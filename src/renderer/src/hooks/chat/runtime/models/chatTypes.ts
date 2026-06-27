@@ -290,11 +290,10 @@ export interface ChatWorkspaceCrewAgentRunRecord {
 }
 
 /**
- * 会话级时间旅行检查点（轻量、按边界而非快照消息）。
+ * 线性回退检查点（轻量、按边界而非快照消息）。
  *
- * 不复制 transcript：`messageCount` / `cutoffTimestamp` 记录捕获时的边界，配合保留完整的
- * `messages` / `trace` / `turnContexts` 数组，即可非破坏式地来回还原视图（前进/后退）。
- * `workspaceSnapshot` 对应多根 git 影子快照（roots 为空时退化为仅对话还原）。
+ * 不复制 transcript：`messageCount` / `cutoffTimestamp` 记录捕获时的边界。回退时会破坏式裁剪未来
+ * 消息与运行上下文；`workspaceSnapshot` 对应多根 git 影子快照（roots 为空时退化为仅对话回退）。
  */
 export interface ConversationCheckpoint {
   id: string
@@ -306,13 +305,13 @@ export interface ConversationCheckpoint {
   cutoffTimestamp: number
   /** 多根工作区文件快照（每个 git 根一个影子提交；空 = 仅对话）。 */
   workspaceSnapshot: WorkspaceCheckpointSnapshot
-  /** 工作区是否支持文件级还原（false 表示仅对话时间旅行）。 */
+  /** 工作区是否支持文件级还原（false 表示仅对话回退）。 */
   workspaceSupported: boolean
 }
 
 export interface ConversationCheckpointTimeline {
   checkpoints: ConversationCheckpoint[]
-  /** 正在时间旅行时指向的检查点 id；null 表示停在最新的「活动头部」。 */
+  /** 旧版非破坏式游标字段；线性回退不使用，运行时始终归一为 null。 */
   activeCheckpointId: Nullable<string>
 }
 
@@ -324,10 +323,7 @@ export interface ChatMessagePaging {
 }
 
 /**
- * 时间旅行期间保存的「头部」会话状态快照，用于非破坏式前进/重做。
- *
- * 后退到过去检查点时，把当前头部的完整会话数组存入此处；`messages` 等可见数组被裁到检查点边界。
- * 前进越过最后一个检查点即从此恢复头部；在过去发新消息（fork）时丢弃本快照（放弃旧未来分支）。
+ * 旧版非破坏式回退头部快照。新运行时不创建该结构，字段仅为旧磁盘数据清理/兼容保留。
  */
 export interface ChatSessionHeadSnapshot {
   messages: ChatMessage[]
@@ -335,17 +331,14 @@ export interface ChatSessionHeadSnapshot {
   messageRunMarkers: ChatMessageRunMarker[]
   trace: ChatTraceEvent[]
   turnContexts: ChatTurnContextSnapshot[]
-  /** 进入时间旅行时捕获的「头部」多根工作区快照，用于回到头部时原地复原文件。 */
+  /** 旧头部多根工作区快照，用于加载旧数据后清理底层 git ref。 */
   workspaceSnapshot: WorkspaceCheckpointSnapshot
   /** 头部工作区快照的检查点 id（回到头部后据此清理底层 git ref）。 */
   workspaceCheckpointId: Nullable<string>
 }
 
 /**
- * 会话内分支（session 级的「类 git」分支）的完整状态快照。
- *
- * 归档分支（非活动）整份保存自己的对话数组 + 检查点时间线 + 工作区 tip 引用；活动分支的状态即
- * session 的活动字段（messages / checkpoints / headSnapshot 等），其 `state` 为 null。
+ * 旧版会话分支状态。新运行时不再创建分支；字段仅为旧磁盘数据清理/兼容保留。
  */
 export interface ConversationBranchState {
   messages: ChatMessage[]
@@ -355,7 +348,7 @@ export interface ConversationBranchState {
   turnContexts: ChatTurnContextSnapshot[]
   checkpoints: ConversationCheckpointTimeline
   headSnapshot: Nullable<ChatSessionHeadSnapshot>
-  /** 分支 tip 的多根工作区快照（切走该分支时捕获）。 */
+  /** 旧分支 tip 的多根工作区快照，用于加载旧数据后清理底层 git ref。 */
   workspaceSnapshot: WorkspaceCheckpointSnapshot
   /** 分支 tip 工作区快照的检查点 id（删除分支时据此清理底层 git ref）。 */
   workspaceCheckpointId: Nullable<string>
@@ -364,9 +357,9 @@ export interface ConversationBranchState {
 export interface ConversationBranch {
   id: string
   name: string
-  /** 派生自哪个分支（main 为 null）。 */
+  /** 旧版派生来源（新运行时不再创建分支）。 */
   parentBranchId: Nullable<string>
-  /** 在父分支的哪个检查点处分叉（用于展示血缘）。 */
+  /** 旧版分叉检查点（新运行时不再创建分支）。 */
   forkedFromCheckpointId: Nullable<string>
   createdAt: number
   updatedAt: number
@@ -375,7 +368,7 @@ export interface ConversationBranch {
    * 字段保留仅为持久化兼容（始终为 null）。
    */
   worktreePath: Nullable<string>
-  /** null = 当前活动分支（状态即 session 活动字段）；非 null = 归档分支的完整状态。 */
+  /** 旧版分支状态；新运行时归一为空数组，不再暴露可切换分支。 */
   state: Nullable<ConversationBranchState>
 }
 
@@ -407,10 +400,13 @@ export interface ChatWorkspaceContext {
   workerThreads: ChatWorkerThread[]
   /** Crew workspace 后台 lane 的薄投影；完整 transcript/debug 仍通过 ref 指向既有存储。 */
   crewAgentRuns: ChatWorkspaceCrewAgentRunRecord[]
-  /** 当前 workspace context 内的时间旅行检查点。 */
+  /** 当前 workspace context 内的线性回退检查点。 */
   checkpoints: ConversationCheckpointTimeline
+  /** 旧版头部快照字段；新运行时保持 null。 */
   headSnapshot: Nullable<ChatSessionHeadSnapshot>
+  /** 旧版会话分支字段；新运行时保持空数组。 */
   branches: ConversationBranch[]
+  /** 线性主线 id，仍用于持久化 timeline key 与分页加载。 */
   activeBranchId: string
   workspaceSourceRoot: Nullable<string>
   messagePaging: LooseOptional<ChatMessagePaging>
@@ -447,18 +443,17 @@ export interface ChatSession {
   workerThreads: ChatWorkerThread[]
   /** Crew workspace 后台 lane 的薄投影；完整 transcript/debug 仍通过 ref 指向既有存储。 */
   crewAgentRuns: ChatWorkspaceCrewAgentRunRecord[]
-  /** 会话级时间旅行：检查点时间线（非破坏式前进/后退）。属于当前活动分支。 */
+  /** 会话级线性回退检查点。 */
   checkpoints: ConversationCheckpointTimeline
-  /** 时间旅行期间暂存的头部状态；null 表示停在头部（未在时间旅行）。属于当前活动分支。 */
+  /** 旧版头部快照字段；新运行时保持 null。 */
   headSnapshot: Nullable<ChatSessionHeadSnapshot>
-  /** 会话内分支（类 git）：全部分支元信息 + 归档分支状态；活动分支状态即上方活动字段。 */
+  /** 旧版会话分支字段；新运行时保持空数组。 */
   branches: ConversationBranch[]
-  /** 当前活动分支 id。 */
+  /** 线性主线 id，仍用于持久化 timeline key 与分页加载。 */
   activeBranchId: string
   /**
-   * 标志位：首个捕获到至少一个 git 根时记录其一（任意一个 git 根路径），表示该会话支持文件级
-   * 快照 / 分支隔离。null = 尚未捕获或纯非 git 根会话（分支/时间旅行退化为仅对话）。
-   * 原地多根方案下不再用它做单根隔离，仅用于 UI 判定「是否展示分支/文件还原」。
+   * 标志位：首个捕获到至少一个 git 根时记录其一（任意一个 git 根路径），表示该会话支持文件级回退。
+   * null = 尚未捕获或纯非 git 根会话（回退退化为仅对话）。
    */
   workspaceSourceRoot: Nullable<string>
   /**

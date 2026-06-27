@@ -36,7 +36,6 @@ type ChatRuntimePick = Pick<
   | 'resolveConfirmation'
   | 'rewindToMessage'
   | 'translateThinkingBlock'
-  | 'sessionBranchActions'
   | 'dismissStickyDockItem'
 >
 

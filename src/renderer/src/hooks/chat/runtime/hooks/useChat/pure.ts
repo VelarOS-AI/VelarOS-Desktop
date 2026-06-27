@@ -37,29 +37,18 @@ export function buildSessionLineageContext(
     cutoffTimestamp?: LooseOptional<number>
   } = {}
 ): SessionLineageContext {
-  const branchById = new Map(session.branches.map((branch) => [branch.id, branch]))
-  const visibleBranchIds: string[] = []
-  const seen = new Set<string>()
-  let currentBranchId: Nullable<string> = session.activeBranchId
-
-  while (isNonBlankString(currentBranchId) && !seen.has(currentBranchId)) {
-    visibleBranchIds.push(currentBranchId)
-    seen.add(currentBranchId)
-    currentBranchId = branchById.get(currentBranchId)?.parentBranchId ?? null
-  }
-
-  const activeCheckpointId =
-    overrides.activeCheckpointId ?? session.checkpoints.activeCheckpointId ?? undefined
+  const activeCheckpointId = overrides.activeCheckpointId
   const activeCheckpoint = activeCheckpointId
     ? session.checkpoints.checkpoints.find((checkpoint) => checkpoint.id === activeCheckpointId)
     : null
-  const cutoffTimestamp =
-    overrides.cutoffTimestamp ?? activeCheckpoint?.cutoffTimestamp ?? undefined
+  const cutoffTimestamp = isNumber(overrides.cutoffTimestamp)
+    ? overrides.cutoffTimestamp
+    : activeCheckpoint?.cutoffTimestamp
 
   return {
     sessionId: session.id,
     activeBranchId: session.activeBranchId,
-    visibleBranchIds,
+    visibleBranchIds: [session.activeBranchId],
     activeCheckpointId,
     cutoffTimestamp,
   }

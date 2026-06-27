@@ -32,7 +32,6 @@ import type {
   ChatComposerSubmission,
   ChatSession,
   ChatState,
-  ConversationCheckpoint,
   QueuedChatSubmission,
 } from '@hooks/chat/runtime/models/chatTypes'
 import { prepareWorkspaceForOutboundMessage } from '@hooks/workspace/sessionWorkspace/chatSessionWorkspaceBridge'
@@ -53,12 +52,10 @@ import {
   serializeMessages,
   updateSessionWorkspaceContext,
 } from '../../../state/session/chatSessionState'
-import { forkSessionTimelineOnSend } from '../../../state/session/chatSessionTimeTravel.pure'
 import {
   appendCheckpoint,
   buildCheckpointLabel,
 } from '../../../state/session/conversationCheckpoints.pure'
-import { buildBranchName, divergeIntoNewBranch } from '../../../state/session/sessionBranches.pure'
 import { buildSessionLineageContext } from '../useChat/pure'
 
 function createUserMessage(
@@ -356,14 +353,13 @@ export function useChatExecutionSendMessage({
       return
     }
 
-    // 会话级时间旅行：本回合开始前（编辑发生前）全自动捕获工作区 + 对话边界检查点（自动命名）。
+    // 本回合开始前自动捕获工作区 + 对话边界检查点，用于之后的线性回退。
     const checkpointId = genId()
     const checkpointLabel = buildCheckpointLabel(
       submission.summary || normalizedText,
       userMessage.timestamp
     )
     const checkpointBoundaryCount = currentSession.messages.length
-    // 排队式锁：若此刻仍有 travel / branch 的 git 操作在跑，等其完成再捕获，避免并发改工作树。
     let checkpointCapture: Awaited<ReturnType<typeof captureWorkspaceCheckpoint>>
     try {
       checkpointCapture = await runWorkspaceMutationQueued(() =>
@@ -395,23 +391,7 @@ export function useChatExecutionSendMessage({
 
     updateSession(sessionId, (current) =>
       updateSessionWorkspaceContext(current, activeWorkspaceContextId, (session) => {
-        // 文件快照是否可用（≥1 个 git 根）决定分支策略：可用时把被放弃的未来「非破坏」归档成新分支
-        // （保留其多根工作区快照）；纯非 git 根会话分支整套关闭，退回破坏式 fork（丢弃旧未来并清理其
-        // 快照），避免产生看不见、无法切入的分支。两条路径在「未时间旅行」时都为 no-op。
-        const branchingSupported = isPresent(session.workspaceSourceRoot)
-        let base = session
-        let futureEvicted: ConversationCheckpoint[] = []
-        if (branchingSupported) {
-          base = divergeIntoNewBranch(session, {
-            id: genId(),
-            name: buildBranchName(checkpointLabel, userMessage.timestamp),
-          })
-        } else {
-          const fork = forkSessionTimelineOnSend(session)
-          base = { ...session, checkpoints: fork.checkpoints, headSnapshot: fork.headSnapshot }
-          futureEvicted = fork.evicted
-        }
-        const { timeline, evicted } = appendCheckpoint(base.checkpoints, {
+        const { timeline, evicted } = appendCheckpoint(session.checkpoints, {
           id: checkpointId,
           label: checkpointLabel,
           createdAt: userMessage.timestamp,
@@ -420,18 +400,17 @@ export function useChatExecutionSendMessage({
           workspaceSnapshot: checkpointCapture.snapshot,
           workspaceSupported: checkpointCapture.supported,
         })
-        const evictedAll = [...futureEvicted, ...evicted]
-        if (!evictedAll.isEmpty) {
+        if (!evicted.isEmpty) {
           void deleteWorkspaceCheckpoints(
             sessionId,
-            evictedAll.map((entry) => ({ checkpointId: entry.id, snapshot: entry.workspaceSnapshot }))
+            evicted.map((entry) => ({ checkpointId: entry.id, snapshot: entry.workspaceSnapshot }))
           )
         }
-        // 标志位：首个捕获到 git 根时记录其一，表示此会话支持文件级快照 / 分支隔离（原地多根）。
+        // 标志位：首个捕获到 git 根时记录其一，表示此会话支持文件级检查点回退。
         const sourceRoot = isPresent(session.workspaceSourceRoot)
           ? session.workspaceSourceRoot
           : toNullable(checkpointCapture.snapshot.roots.first?.root)
-        return { ...base, checkpoints: timeline, workspaceSourceRoot: sourceRoot }
+        return { ...session, checkpoints: timeline, workspaceSourceRoot: sourceRoot }
       })
     )
 

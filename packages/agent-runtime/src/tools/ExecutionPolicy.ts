@@ -80,7 +80,9 @@ interface ToolExecutionPolicyRegistry {
     allowList?: string[],
     scope?: ToolAvailabilityScope
   ): Array<{ name: string }>
-  getDescriptor(toolName: string): LooseOptional<{ categoryId?: ToolCategoryId; role?: ToolRole }>
+  getDescriptor(
+    toolName: string
+  ): LooseOptional<{ categoryId?: ToolCategoryId; role?: ToolRole; outputInline?: boolean }>
 }
 
 interface ToolExecutionPolicyCodingSession {
@@ -686,6 +688,12 @@ class ToolExecutionPolicy {
   public getToolCategoryId(toolName: string): LooseOptional<ToolCategoryId> {
     const canonicalToolName = this.resolveCanonicalToolName(toolName)
     return this.toolRegistry.getDescriptor(canonicalToolName)?.categoryId
+  }
+
+  /** 工具是否声明 outputInline（输出禁止 page-out、始终内联）。 */
+  public isToolOutputInline(toolName: string): boolean {
+    const canonicalToolName = this.resolveCanonicalToolName(toolName)
+    return this.toolRegistry.getDescriptor(canonicalToolName)?.outputInline === true
   }
 
   private evaluatePlanningModeToolPolicy(

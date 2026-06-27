@@ -153,6 +153,7 @@ import type {
   SystemWorkspaceGitSummariesResult,
   SystemWorkspaceGitSummary,
   SystemWorkspaceGitSwitchBranchResult,
+  SystemWorkspaceRootAddOptions,
   SystemWorkspaceRootsChangedEvent,
   SystemWorkspaceRootScope,
   ToolOverview,
@@ -607,7 +608,11 @@ export interface RendererIpcMethodTable {
   installSystemTool: (request: SystemToolInstallRequest) => Promise<Result<SystemToolInstallResult>>
   pickDirectory: () => Promise<Result<Nullable<string>>>
   rescanProjectDiscovery: (sessionId?: string) => Promise<Result<SystemProjectRescanResult>>
-  addWorkspaceRoot: (sessionId: string, path: string) => Promise<Result<SystemOverview>>
+  addWorkspaceRoot: (
+    sessionId: string,
+    path: string,
+    options?: SystemWorkspaceRootAddOptions
+  ) => Promise<Result<SystemOverview>>
   removeWorkspaceRoot: (sessionId: string, path: string) => Promise<Result<SystemOverview>>
   setActiveWorkspaceRoot: (
     sessionId: string,

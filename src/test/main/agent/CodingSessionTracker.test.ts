@@ -99,12 +99,12 @@ test('CodingSessionTracker tracks enabled prompt features independently from cat
   const tracker = new CodingSessionTracker(['general'], ['widget'])
 
   assert.equal(tracker.hasPromptFeatureAccess('widget'), true)
-  assert.equal(tracker.hasPromptFeatureAccess('browser'), false)
+  assert.equal(tracker.hasPromptFeatureAccess('office'), false)
 
-  tracker.enablePromptFeatures?.(['browser', 'office-pdf-convert'])
+  tracker.enablePromptFeatures?.(['office', 'office-pdf-convert'])
 
   const enabledFeatures = tracker.getEnabledPromptFeatures?.() ?? []
-  assert.deepEqual([...enabledFeatures].sort(), ['browser', 'office-pdf-convert', 'widget'])
+  assert.deepEqual([...enabledFeatures].sort(), ['office', 'office-pdf-convert', 'widget'])
 })
 
 test('CodingSessionTracker enables widget prompt guidance by default', () => {

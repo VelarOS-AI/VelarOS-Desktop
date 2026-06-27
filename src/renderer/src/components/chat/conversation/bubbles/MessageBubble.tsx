@@ -60,7 +60,6 @@ interface MessageBubbleProps {
   onOpenFileChange?: (entry: FileChangeSummaryListEntry) => void | Promise<void>
   onOpenWorkspacePath?: (path: string) => unknown
   onReviewFileChanges?: (entries: FileChangeSummaryListEntry[]) => void | Promise<void>
-  onCreateBranch?: (messageId: string, name: string) => void | Promise<void>
   activeUserActionCardIds?: readonly string[]
   onResolveUserActionCard?: (request: UserActionCardResult) => void | Promise<void>
   onRewindToMessage?: (messageId: string, options?: { restoreFiles?: boolean }) => Promise<void>
@@ -233,9 +232,6 @@ function MessageBubbleInner(props: MessageBubbleProps): Nullable<ReactElement> {
       onOpenFileChange={props.onOpenFileChange}
       onOpenWorkspacePath={props.onOpenWorkspacePath}
       onReviewFileChanges={props.onReviewFileChanges}
-      onCreateBranch={
-        props.onCreateBranch ? (name) => props.onCreateBranch?.(props.message.id, name) : undefined
-      }
       activeUserActionCardIds={props.activeUserActionCardIds}
       onResolveUserActionCard={props.onResolveUserActionCard}
       onTranslateThinkingBlock={props.onTranslateThinkingBlock}
@@ -272,7 +268,6 @@ function areMessageBubblePropsEqual(
     prev.onOpenFileChange === next.onOpenFileChange &&
     prev.onOpenWorkspacePath === next.onOpenWorkspacePath &&
     prev.onReviewFileChanges === next.onReviewFileChanges &&
-    prev.onCreateBranch === next.onCreateBranch &&
     prev.onRewindToMessage === next.onRewindToMessage &&
     prev.onTranslateThinkingBlock === next.onTranslateThinkingBlock &&
     prev.canRewindToMessage === next.canRewindToMessage &&

@@ -10,7 +10,11 @@
  */
 import { isProjectWorkspaceRootSource } from '@velaros/core/constants/workspaceSpaces'
 import { Result, type Result as ResultValue } from '@velaros/core/result'
-import type { SystemOverview, SystemWorkspaceRootScope } from '@velaros/core/types'
+import type {
+  SystemOverview,
+  SystemWorkspaceRootAddOptions,
+  SystemWorkspaceRootScope,
+} from '@velaros/core/types'
 
 import { loadPersistedSessionWorkspace, type PersistedSessionWorkspace } from './persistedWorkspace'
 import { persistSessionWorkspaceOverview } from './sessionSync'
@@ -18,7 +22,8 @@ import { persistSessionWorkspaceOverview } from './sessionSync'
 export interface SessionWorkspaceHydrationApi {
   addWorkspaceRoot: (
     sessionId: string,
-    path: string
+    path: string,
+    options?: SystemWorkspaceRootAddOptions
   ) => Promise<ResultValue<SystemOverview>>
   enterBrowserSite: (sessionId: string, url: string) => Promise<ResultValue<SystemOverview>>
   getSystemOverview: (sessionId: string) => Promise<ResultValue<SystemOverview>>
@@ -33,15 +38,15 @@ function shouldHydrateSessionWorkspace(
   overview: SystemOverview,
   workspace: PersistedSessionWorkspace
 ): boolean {
-  const configuredRoots = overview.workspaceRoots.filter((root) =>
-    isProjectWorkspaceRootSource(root.source)
-  )
+  const configuredRoots = getProjectWorkspaceRoots(overview)
   const hasPersistedProjectActiveRoot = workspace.activeRoot
     ? workspace.roots.includes(workspace.activeRoot)
     : false
-  return (
-    configuredRoots.isEmpty && (!workspace.roots.isEmpty || hasPersistedProjectActiveRoot)
-  )
+  return configuredRoots.isEmpty && (!workspace.roots.isEmpty || hasPersistedProjectActiveRoot)
+}
+
+function getProjectWorkspaceRoots(overview: SystemOverview) {
+  return overview.workspaceRoots.filter((root) => isProjectWorkspaceRootSource(root.source))
 }
 
 /**
@@ -70,7 +75,8 @@ async function reconcileActiveWorkspaceWithPersist(
       isProjectWorkspaceRootSource(currentActiveEntry.source) &&
       isProjectWorkspaceRootSource(persistedActiveRootEntry.source) &&
       persistedActiveRootEntry.path !== currentActiveEntry.path
-    ) return overview
+    )
+      return overview
 
     return Result.unwrap(await api.setActiveWorkspaceRoot(sessionId, persistedActiveRootEntry.path))
   }
@@ -90,6 +96,28 @@ async function reconcileActiveWorkspaceWithPersist(
     : Result.unwrap(await api.setActiveWorkspaceRoot(sessionId, fallbackProjectRoot))
 }
 
+async function pushMissingPersistedRootsToMainProcess(
+  sessionId: string,
+  overview: SystemOverview,
+  persistedWorkspace: PersistedSessionWorkspace,
+  api: SessionWorkspaceHydrationApi
+): Promise<SystemOverview> {
+  const knownRoots = new Set(getProjectWorkspaceRoots(overview).map((root) => root.path))
+  let next = overview
+
+  for (const root of persistedWorkspace.roots) {
+    if (knownRoots.has(root)) continue
+
+    next = Result.unwrap(await api.addWorkspaceRoot(sessionId, root, { activate: false }))
+
+    for (const projectRoot of getProjectWorkspaceRoots(next)) {
+      knownRoots.add(projectRoot.path)
+    }
+  }
+
+  return next
+}
+
 async function pushPersistedRootsToMainProcess(
   sessionId: string,
   overview: SystemOverview,
@@ -105,9 +133,8 @@ async function pushPersistedRootsToMainProcess(
     isProjectWorkspaceRootSource(root.source)
   )
   const preferredProjectRoot = projectRoots.at(-1)?.path || null
-  const persistedActiveProjectRoot = projectRoots.find(
-    (root) => root.path === persistedWorkspace.activeRoot
-  )?.path || null
+  const persistedActiveProjectRoot =
+    projectRoots.find((root) => root.path === persistedWorkspace.activeRoot)?.path || null
   const restoreActiveRoot = persistedActiveProjectRoot ?? preferredProjectRoot
 
   if (restoreActiveRoot) {
@@ -143,6 +170,12 @@ async function runSessionWorkspaceHydration(
   if (shouldHydrateSessionWorkspace(overview, persistedWorkspace)) {
     overview = await pushPersistedRootsToMainProcess(sessionId, overview, persistedWorkspace, api)
   } else {
+    overview = await pushMissingPersistedRootsToMainProcess(
+      sessionId,
+      overview,
+      persistedWorkspace,
+      api
+    )
     overview = await reconcileActiveWorkspaceWithPersist(
       sessionId,
       overview,

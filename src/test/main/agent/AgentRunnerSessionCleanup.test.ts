@@ -947,7 +947,8 @@ test('AgentRunner passes runtime browser prompt feature into SoloLoop config', a
   )
 
   assert.ok(executeArgs)
-  assert.deepEqual(executeArgs.config.promptFeatures, ['browser'])
+  // 浏览器是独立工作区：浏览器模式由 browserModeActive 直接驱动，不再注入 browser prompt feature。
+  assert.deepEqual(executeArgs.config.promptFeatures, [])
   assert.equal(executeArgs.refreshCodingSignals, undefined)
 })
 

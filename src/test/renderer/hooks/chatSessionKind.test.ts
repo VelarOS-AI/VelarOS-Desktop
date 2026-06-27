@@ -169,7 +169,8 @@ test('fresh sessions create an isolated default workspace context', () => {
   assert.equal(context.title, 'repo-alpha')
   assert.notEqual(context.messages, session.messages)
   assert.notEqual(context.runtime, session.runtime)
-  assert.notEqual(context.branches, session.branches)
+  assert.deepEqual(session.branches, [])
+  assert.deepEqual(context.branches, [])
 
   const userMessage: ChatSession['messages'][number] = {
     id: 'ctx-message-1',
@@ -2072,26 +2073,20 @@ test('session disk snapshot separates metadata from message timelines', () => {
   assert.equal(snapshot.workerThreads?.length, 1)
   assert.equal((snapshot.workerThreads?.[0] as any).threadId, 'thread-snapshot-1')
   assert.equal((snapshot.workerThreads?.[0] as any).messages[0].id, 'thread-message-1')
-  assert.deepEqual(metadata.headSnapshot.messages, [])
-  assert.deepEqual(metadata.branches[1].state.messages, [])
+  assert.equal(metadata.headSnapshot, null)
+  assert.deepEqual(metadata.branches, [])
   assert.deepEqual(metadata.workspaceContexts[0].messages, [])
-  assert.deepEqual(metadata.workspaceContexts[0].headSnapshot.messages, [])
-  assert.deepEqual(metadata.workspaceContexts[0].branches[1].state.messages, [])
+  assert.equal(metadata.workspaceContexts[0].headSnapshot, null)
+  assert.deepEqual(metadata.workspaceContexts[0].branches, [])
 
   const timelineSummary = snapshot.timelines.map((timeline) => [
     timeline.key,
     timeline.messages.map((item) => item.id),
   ])
   const workspaceContextId = metadata.activeWorkspaceContextId
-  assert.deepEqual(timelineSummary.slice(0, 3), [
+  assert.deepEqual(timelineSummary, [
     ['branch:branch-main', ['active-1', 'active-2']],
-    ['branch:branch-main:head', ['head-1']],
-    ['branch:branch-archived', ['archived-1']],
-  ])
-  assert.deepEqual(timelineSummary.slice(3), [
     [`workspace:${workspaceContextId}:branch:branch-main`, ['active-1', 'active-2']],
-    [`workspace:${workspaceContextId}:branch:branch-main:head`, ['head-1']],
-    [`workspace:${workspaceContextId}:branch:branch-archived`, ['archived-1']],
   ])
   assert.deepEqual(snapshot.timelines[0]?.messagePaging, { loadedFromIndex: 70, totalCount: 72 })
 })

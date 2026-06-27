@@ -175,9 +175,9 @@ export interface MemorySearchResult extends MemoryRecord {
 }
 
 /**
- * 当前会话可见历史的分支/检查点血缘。
+ * 当前会话可见历史的线性边界。
  *
- * 用于非破坏式时间旅行后过滤“同一 session 旧未来”产生的记忆；跨 session 或老数据缺少该元数据时保持可见。
+ * 用于线性回退后过滤“同一 session 旧未来”产生的记忆；跨 session 或老数据缺少该元数据时保持可见。
  */
 export interface SessionLineageContext {
   sessionId: string

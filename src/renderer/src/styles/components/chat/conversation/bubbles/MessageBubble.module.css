@@ -1477,6 +1477,14 @@
   transform: translateY(1px);
 }
 
+.statusMarkerRow {
+  display: flex;
+  align-items: center;
+  width: fit-content;
+  margin-top: 0.35rem;
+  line-height: 1;
+}
+
 .statusMarker:focus-visible {
   box-shadow: 0 0 0 3px rgba(var(--status-blue-rgb), 0.12);
 }

@@ -80,5 +80,10 @@ function isToolCategoryAvailable(
   return decideToolCategoryAccess(categoryId, state).allowed
 }
 
-export { decideToolCategoryAccess, isToolCategoryAvailable, shouldIsolateBrowserMode }
+export {
+  decideToolCategoryAccess,
+  isToolCategoryAvailable,
+  resolveActiveWorkspaceSpace,
+  shouldIsolateBrowserMode,
+}
 export type { ToolAccessRuntimeState, ToolCategoryAccessDecision, ToolCategoryUnavailableReason }

@@ -4,7 +4,6 @@ import { getToolPromptFeatureGate as getRequiredPromptFeatureForTool } from './t
 
 export type PromptFeatureIconId =
   | 'office'
-  | 'browser'
   | 'computer'
   | 'widget'
   | 'word'
@@ -102,15 +101,6 @@ const PromptFeatureManifestDefinitions = [
     toolCategoryIds: ['office'],
     parentId: 'office',
     pluginFeature: true,
-  },
-  {
-    id: 'browser',
-    label: 'Browser Use',
-    labelKey: 'chat.composerPluginBrowser',
-    iconId: 'browser',
-    toolCategoryIds: ['browser'],
-    pluginFeature: true,
-    categoryDefault: true,
   },
   {
     id: 'computer-use',

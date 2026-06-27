@@ -32,7 +32,7 @@ test('memory manager surface exposes only memory tools and skips coding context'
   const runPolicy = AgentSurfaceRegistry.deriveRunPolicy({
     profile,
     hasProjectWorkspace: true,
-    promptFeatures: ['browser', 'office'],
+    promptFeatures: ['office'],
     previousApprovedCategories: ['workspace-edit', 'browser', 'memory'],
     autoMemoryEnabled: true,
   })
@@ -51,7 +51,7 @@ test('chat surface preserves aggregate default behavior', () => {
     profile,
     hasProjectWorkspace: true,
     browserModeActive: false,
-    promptFeatures: ['browser'],
+    promptFeatures: [],
     previousApprovedCategories: ['office', 'code-intelligence', 'web'],
     autoMemoryEnabled: true,
   })
@@ -71,7 +71,7 @@ test('chat surface preserves aggregate default behavior', () => {
     'workspace-inspect',
     'memory',
   ])
-  assert.deepEqual(runPolicy.initialPromptFeatures, ['browser'])
+  assert.deepEqual(runPolicy.initialPromptFeatures, [])
   assert.deepEqual(runPolicy.restoredApprovedCategories, ['code-intelligence', 'web'])
   assert.equal(runPolicy.memoryAutonomyEnabled, true)
   assert.equal(runPolicy.shouldCollectCodingContext, true)
@@ -100,7 +100,7 @@ test('chat surface defaults to the system workspace when no project workspace is
     profile,
     hasProjectWorkspace: false,
     browserModeActive: false,
-    promptFeatures: ['browser'],
+    promptFeatures: [],
     previousApprovedCategories: [],
     autoMemoryEnabled: false,
   })
@@ -116,7 +116,7 @@ test('chat surface opens browser tools only while browser workspace is active', 
     profile,
     hasProjectWorkspace: false,
     browserModeActive: true,
-    promptFeatures: ['browser'],
+    promptFeatures: [],
     previousApprovedCategories: ['web', 'office'],
     autoMemoryEnabled: false,
   })
@@ -138,7 +138,7 @@ test('chat and dev workbench surfaces derive identical initial tool policy', () 
     {
       hasProjectWorkspace: true,
       browserModeActive: false,
-      promptFeatures: ['browser'],
+      promptFeatures: [],
       previousApprovedCategories: ['office'],
       autoMemoryEnabled: true,
     },

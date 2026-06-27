@@ -19,6 +19,7 @@ export type VelarHookCommandKind =
   | 'abort_session'
   | 'provide_guidance'
   | 'get_status'
+  | 'get_transcript'
 
 export interface VelarHookEvent {
   id: string
@@ -79,11 +80,19 @@ export interface VelarHookGetStatusCommand extends VelarHookBaseCommand {
   kind: 'get_status'
 }
 
+/** 读取会话转录（messages：role/text/工具调用 + 截断后的工具结果），用于外部调试分析。 */
+export interface VelarHookGetTranscriptCommand extends VelarHookBaseCommand {
+  kind: 'get_transcript'
+  /** 只取最近 N 条消息；省略取全部。 */
+  limit?: number
+}
+
 export type VelarHookCommand =
   | VelarHookSendTaskCommand
   | VelarHookAbortSessionCommand
   | VelarHookProvideGuidanceCommand
   | VelarHookGetStatusCommand
+  | VelarHookGetTranscriptCommand
 
 export interface VelarHookCommandResult {
   ok: boolean

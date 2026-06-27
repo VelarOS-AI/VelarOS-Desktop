@@ -162,7 +162,8 @@ class ProviderTurnRequestHelper {
   /** 为本轮 provider 消息构建工具 payload 引用；无 session/store 或无引用时返回 undefined。 */
   public async buildToolPayloadRefs(
     toolContext: ProviderTurnPayloadContext,
-    messages: ModelMessage[]
+    messages: ModelMessage[],
+    isOutputInlineToolName?: (toolName: string) => boolean
   ): Promise<LooseOptional<Record<string, string>>> {
     if (!toolContext.sessionId || !toolContext.contextPayloadStore) return undefined
 
@@ -170,6 +171,7 @@ class ProviderTurnRequestHelper {
       sessionId: toolContext.sessionId,
       messages,
       store: toolContext.contextPayloadStore,
+      isOutputInlineToolName,
     })
 
     return Object.keys(refs).isEmpty ? undefined : refs

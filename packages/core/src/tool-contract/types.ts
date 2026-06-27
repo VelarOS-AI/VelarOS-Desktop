@@ -65,6 +65,12 @@ export interface ToolContractRuntimeSpec<
   permissions: TPermission[]
   capabilities?: ToolCapabilitySchema
   exposure?: ToolExposurePolicy
+  /**
+   * 工具输出是否必须**保持内联**、禁止被 page-out 成 payload 引用（__kernelRef）。
+   * 用于发现/索引/目录类工具（如 tool_map）——它们的输出就是模型当下要读的内容，
+   * 被卸载后模型还得 recall_context 召回，自我抵消。声明在工具上、单一来源、易维护。
+   */
+  outputInline?: boolean
   isAvailable?: (ctx: TContext) => boolean
   isConcurrencySafe?: (input: TInput) => boolean
   resolveToolEffect?: (input: TInput, ctx: TContext) => ToolEffectDescriptor
@@ -95,6 +101,8 @@ export interface DefineToolRuntimeSpecInput<
   permissions: TPermission[]
   capabilities?: ToolCapabilitySchema
   exposure?: ToolExposurePolicy
+  /** 见 ToolContractRuntimeSpec.outputInline：输出禁止 page-out，始终内联。 */
+  outputInline?: boolean
   isAvailable?: (ctx: TContext) => boolean
   isConcurrencySafe?: (input: TInput) => boolean
   resolveToolEffect?: (input: TInput, ctx: TContext) => ToolEffectDescriptor

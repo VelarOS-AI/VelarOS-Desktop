@@ -707,11 +707,6 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
     resolveConfirmation,
     stopStreaming,
     rewindToMessage: rewindSessionToMessage,
-    travelToCheckpoint,
-    travelStepBack,
-    travelStepForward,
-    travelToHead,
-    sessionBranchActions,
   } = useChatExecutionActions({
     locale,
     stateRef,
@@ -724,7 +719,6 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
     updateSession,
     bumpConversationVersion,
     runWorkspaceMutationQueued: workspaceMutationLock.runQueued,
-    withWorkspaceMutationLock: workspaceMutationLock.runExclusive,
     markSessionStreaming,
     isSessionStreaming,
     setPendingClientRequest,
@@ -733,8 +727,18 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
 
   const handleHookSendTask = useMemoizedFn((event: ChatHookSendTaskEvent): void => {
     const messageText = event.message.trim()
-    const sourceSession = stateRef.current.sessions.find((session) => session.id === event.sessionId)
-    if (!sourceSession || messageText.isBlank) return
+    if (messageText.isBlank) return
+    let sourceSession = stateRef.current.sessions.find((session) => session.id === event.sessionId)
+    if (!sourceSession) {
+      // hook 发往不存在的 session：用调用方给的 id 自动新建一个干净的系统工作区会话并置为前台。
+      // 让外部调试能在「全新会话 + 干净状态」上测试，不污染已有会话。
+      const created = createFreshSession({ id: event.sessionId, kind: 'chat' })
+      setState((prev) => ({
+        sessions: sortSessions([created, ...prev.sessions]),
+        activeSessionId: created.id,
+      }))
+      sourceSession = created
+    }
 
     const workspaceContextId =
       event.workspaceContextId?.trim() || sourceSession.activeWorkspaceContextId
@@ -1195,11 +1199,6 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
       stopStreaming,
       translateThinkingBlock,
       rewindToMessage,
-      travelToCheckpoint,
-      travelStepBack,
-      travelStepForward,
-      travelToHead,
-      sessionBranchActions,
       appendMemorySaveCard,
       dismissStickyDockItem,
     }),
@@ -1211,13 +1210,8 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
       restoreContextView,
       rewindToMessage,
       sendMessage,
-      sessionBranchActions,
       stopStreaming,
       translateThinkingBlock,
-      travelStepBack,
-      travelStepForward,
-      travelToCheckpoint,
-      travelToHead,
     ]
   )
   const sessionActionsValue = useMemo<ChatContextSessionActionSlice>(

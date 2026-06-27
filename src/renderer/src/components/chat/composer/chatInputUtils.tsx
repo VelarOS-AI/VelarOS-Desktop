@@ -2,7 +2,7 @@ import React from 'react'
 import {
   CardsIcon,
   ChartBarIcon,
-  DesktopIcon,
+  CursorClickIcon,
   FileCodeIcon,
   FileDocIcon,
   FilePdfIcon,
@@ -27,8 +27,6 @@ import {
   PromptFeatureOrder,
 } from '@velaros/core/constants/promptFeatures'
 import type { ChatPromptFeatureId } from '@velaros/core/types'
-
-import { ChromeBrowserIcon } from '@components/chat/icons/ChromeBrowserIcon'
 
 import type {
   BrowserSpeechRecognitionConstructor,
@@ -119,8 +117,7 @@ export function getManualTestPromptIcon(promptId: string): React.ReactNode {
 
 const PromptFeatureIconMap: Record<PromptFeatureIconId, ChatInputIconComponent> = {
   office: OfficeSuiteIcon,
-  browser: ChromeBrowserIcon,
-  computer: DesktopIcon,
+  computer: CursorClickIcon,
   widget: ChartBarIcon,
   word: FileDocIcon,
   spreadsheet: FileXlsIcon,

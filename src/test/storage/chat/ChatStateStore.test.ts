@@ -1095,16 +1095,15 @@ test('ChatStateStore startup hydrate restores only the latest active session win
     const restored = JSON.parse(startup.activeEntry?.data ?? '{}') as {
       messages: ChatMessage[]
       messagePaging: any
-      branches: Array<{ id: string; state: any }>
+      branches: unknown[]
+      headSnapshot: unknown
     }
-    const archived = restored.branches.find((branch) => branch.id === 'branch-archived')
 
     assert.equal(restored.messages.length, 60)
     assert.equal(restored.messages[0].id, 'msg-70')
     assert.deepEqual(restored.messagePaging, { loadedFromIndex: 70, totalCount: 130 })
-    assert.ok(archived?.state)
-    assert.deepEqual(archived.state.messages, [])
-    assert.equal(archived.state.messagePaging, null)
+    assert.deepEqual(restored.branches, [])
+    assert.equal(restored.headSnapshot, null)
   } finally {
     storagePathService.getSessionWorkspaceDir = originalGetSessionWorkspaceDir
     storagePathService.getRootDir = originalGetRootDir
@@ -1184,22 +1183,15 @@ test('ChatStateStore saves renderer split session snapshots', async () => {
     const restored = JSON.parse(entry.data) as {
       messages: ChatMessage[]
       messagePaging: any
-      branches: Array<{ id: string; state: any }>
+      branches: unknown[]
+      headSnapshot: unknown
     }
 
     assert.equal(restored.messages.length, 60)
     assert.equal(restored.messages[0].id, 'msg-30')
     assert.deepEqual(restored.messagePaging, { loadedFromIndex: 30, totalCount: 90 })
-    assert.deepEqual(restored.branches[0], {
-      id: 'branch-main',
-      name: 'main',
-      parentBranchId: null,
-      forkedFromCheckpointId: null,
-      createdAt: 1,
-      updatedAt: 1,
-      worktreePath: null,
-      state: null,
-    })
+    assert.deepEqual(restored.branches, [])
+    assert.equal(restored.headSnapshot, null)
   } finally {
     storagePathService.getSessionWorkspaceDir = originalGetSessionWorkspaceDir
     storagePathService.getRootDir = originalGetRootDir
@@ -1556,7 +1548,7 @@ test('ChatStateStore ignores sync empty snapshots over existing messages', async
   }
 })
 
-test('ChatStateStore chunks archived branch states and pages them by branch id', async () => {
+test('ChatStateStore ignores archived branch timelines and pages only linear history', async () => {
   const rootDir = await mkdtemp(join(tmpdir(), 'vela-chat-state-'))
   const originalGetSessionWorkspacePath =
     storagePathService.getSessionWorkspacePath.bind(storagePathService)
@@ -1573,7 +1565,7 @@ test('ChatStateStore chunks archived branch states and pages them by branch id',
     await store.saveSession('session-1', branchSessionData(130, 95))
 
     const chunkNames = await listChunkFiles(rootDir)
-    assert.equal(chunkNames.length, 10)
+    assert.equal(chunkNames.length, 6)
 
     const [entry] = await store.loadAllSessions()
     assert.ok(entry)
@@ -1582,22 +1574,21 @@ test('ChatStateStore chunks archived branch states and pages them by branch id',
     const restored = JSON.parse(entry.data) as {
       messages: ChatMessage[]
       messagePaging: any
-      branches: Array<{ id: string; state: any }>
+      branches: unknown[]
+      headSnapshot: unknown
     }
-    const archived = restored.branches.find((branch) => branch.id === 'branch-archived')
 
     assert.equal(restored.messages.length, 60)
     assert.deepEqual(restored.messagePaging, { loadedFromIndex: 70, totalCount: 130 })
-    assert.ok(archived?.state)
-    assert.equal(archived.state.messages.length, 60)
-    assert.equal(archived.state.messages[0].id, 'branch-msg-35')
-    assert.deepEqual(archived.state.messagePaging, { loadedFromIndex: 35, totalCount: 95 })
+    assert.deepEqual(restored.branches, [])
+    assert.equal(restored.headSnapshot, null)
 
     const older = await store.loadOlderMessages('session-1', 35, 20, 'branch-archived')
-    assert.equal(older.loadedFromIndex, 16)
-    assert.equal(older.messages[0].id, 'branch-msg-16')
-    assert.equal(older.messages.at(-1)?.id, 'branch-msg-34')
-    assert.equal(older.hasMore, true)
+    assert.deepEqual(older, {
+      messages: [],
+      loadedFromIndex: 35,
+      hasMore: false,
+    })
 
     assert.deepEqual(await store.loadOlderMessages('session-1', 35, 20, 'missing-branch'), {
       messages: [],
@@ -1615,7 +1606,7 @@ test('ChatStateStore chunks archived branch states and pages them by branch id',
   }
 })
 
-test('ChatStateStore only loads existing messages for partial timelines during split saves', async () => {
+test('ChatStateStore does not load ignored archived branch partial timelines during split saves', async () => {
   const rootDir = await mkdtemp(join(tmpdir(), 'vela-chat-state-'))
   const originalGetSessionWorkspaceDir =
     storagePathService.getSessionWorkspaceDir.bind(storagePathService)
@@ -1691,7 +1682,7 @@ test('ChatStateStore only loads existing messages for partial timelines during s
       ],
     })
 
-    assert.deepEqual(loadedTimelineKeys, ['branch:branch-archived'])
+    assert.deepEqual(loadedTimelineKeys, [])
   } finally {
     storagePathService.getSessionWorkspaceDir = originalGetSessionWorkspaceDir
     storagePathService.getRootDir = originalGetRootDir

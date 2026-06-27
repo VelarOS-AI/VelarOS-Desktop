@@ -8,7 +8,7 @@ import { deleteWorkspaceCheckpoints } from '@hooks/chat/runtime/effects/chatExec
 import { normalizeManualSessionTitle } from '@hooks/chat/runtime/hooks/useChat/pure'
 import { deletePersistedChatSession } from '@hooks/chat/runtime/ipc/chatSessionIpcEffects'
 import type { ChatSession, ChatSessionKind, ChatState } from '@hooks/chat/runtime/models/chatTypes'
-import { collectSessionWorkspaceSnapshots } from '@hooks/chat/state/session/sessionBranches.pure'
+import { collectSessionWorkspaceSnapshots } from '@hooks/chat/state/session/sessionWorkspaceSnapshots.pure'
 import {
   syncBrowserWorkspaceForSelectedWorkspaceContext,
   syncSystemWorkspaceForSelectedWorkspaceContext,

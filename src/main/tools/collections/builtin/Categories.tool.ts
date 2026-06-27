@@ -15,6 +15,9 @@ const toolSpaceMap = defineVelaTool<z.input<typeof toolSpaceQueryMethodSchema>>(
   name: 'tool_map',
   role: 'control',
   category: 'general',
+  // 工具地图就是模型当下要读的内容：禁止 page-out 成 payload 引用，否则模型还得
+  // recall_context 召回，白白多花轮次（见 debug：tool_map→卸载→recall）。
+  outputInline: true,
   summary:
     'ContextOS 统一查询入口：按分类展开工具地图，也可用 op=find/page/read 查询工具页状态。',
   suitable: [
@@ -41,6 +44,7 @@ const toolSpaceMap = defineVelaTool<z.input<typeof toolSpaceQueryMethodSchema>>(
   ],
   notes: [
     '这是首选查询入口：先看结构化状态清单、依赖关系和一类激活路径，再决定是否 tool_replace。',
+    '只列出当前工作区（项目/浏览器/系统）的工具——三套工作区互相隔离，其他工作区的工具不会在这里出现，也无法 tool_replace 换入。需要其他工作区能力时：① 用 dispatch_agent 派子 agent 到目标工作区（kind=project/browser/system，无需用户批准、自动续跑）；② 工作主体确实要转移时，用 workspace_switch_root 申请整体切换（需用户批准）。',
   ],
   schema: toolSpaceQueryMethodSchema,
   permissions: [],
@@ -55,6 +59,8 @@ const toolSpaceRead = defineVelaTool<z.input<typeof toolSpaceReadMethodSchema>>(
   name: 'tool_read',
   role: 'control',
   category: 'general',
+  // 同 tool_map：工具页详情是模型当下要读的内容，禁止 page-out。
+  outputInline: true,
   summary: '内部读取指定工具页详情；当前不作为主模型工具空间入口。',
   suitable: [
     '内部诊断或兼容路径需要确认某个工具页的风险标签、底层能力、reasons 和激活路径。',

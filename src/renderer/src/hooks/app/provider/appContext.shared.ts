@@ -9,7 +9,6 @@ import type {
   ContextSummarizerConfig,
   MemoryEmbeddingConfig,
   OpenRouterRoutingConfig,
-  ReasoningLanguagePreference,
   SystemAdvancedRuntimeConfig,
   SystemBrowserConfig,
   SystemDefaultEditorId,
@@ -69,14 +68,7 @@ export interface SystemConfigSkillsContextValue {
 
 export interface SystemConfigThinkingContextValue {
   autoTranslateThinking: boolean
-  reasoningLanguage: ReasoningLanguagePreference
   setAutoTranslateThinking: (enabled: boolean) => Promise<Result<void>>
-  setConfig: (
-    patch: Partial<{
-      autoTranslateThinking: boolean
-      reasoningLanguage: ReasoningLanguagePreference
-    }>
-  ) => Promise<Result<void>>
 }
 
 export interface SystemConfigModelProviderContextValue {

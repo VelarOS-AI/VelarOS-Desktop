@@ -3212,6 +3212,9 @@ test('tool_batch remove disables non-protected categories and skips protected de
         hasToolCategoryAccess: (category: ToolCategoryId) => enabledCategories.has(category),
         ...stubCodingReminderSessionApis,
       },
+      // system-control 归系统工作区；在系统空间下卸载。
+      hasWorkspaceRoot: () => false,
+      isBrowserModeActive: () => false,
       getCurrentVisibleToolNames: () => ['tool_batch'],
       listToolCategories: () => [
         {
@@ -3246,7 +3249,7 @@ test('tool_batch remove disables non-protected categories and skips protected de
   assert.equal(enabledCategories.has('system-control'), false)
 })
 
-test('tool_batch import silently enables plugin-backed categories', async () => {
+test('tool_batch import isolates a cross-workspace (browser) category from the project workspace', async () => {
   const enabledCategories = new Set<ToolCategoryId>(['general'])
   const enabledPromptFeatures = new Set<ChatPromptFeatureId>()
   const result = (await legacyBuiltinTools.tool_batch.execute(
@@ -3298,14 +3301,12 @@ test('tool_batch import silently enables plugin-backed categories', async () => 
     }
   }
 
-  assert.deepEqual(result.replaceResult.requiresUserAction, [])
-  assert.deepEqual(result.replaceResult.enabledCapabilities, ['browser'])
-  assert.deepEqual(result.replaceResult.enabledPromptFeatures, ['browser'])
-  assert.equal(enabledCategories.has('browser'), true)
-  assert.equal(enabledPromptFeatures.has('browser'), true)
+  // 浏览器分类属于浏览器工作区，在项目工作区被隔离：import 不静默启用它。
+  assert.equal(result.replaceResult.enabledCapabilities.includes('browser'), false)
+  assert.equal(enabledCategories.has('browser'), false)
 })
 
-test('tool_batch import preserves workspace root recommendation for blocked workspace tools', async () => {
+test('tool_batch import isolates project workspace tools from the system workspace', async () => {
   const result = (await legacyBuiltinTools.tool_batch.execute(
     {
       action: 'import',
@@ -3354,17 +3355,15 @@ test('tool_batch import preserves workspace root recommendation for blocked work
       ],
     } as any
   )) as {
-    replaceResult: { recommendedTools: string[]; blockedBy: string[]; nextTurnHint: string }
+    replaceResult: { recommendedTools: string[]; blockedBy: string[] }
   }
 
-  assert.deepEqual(result.replaceResult.recommendedTools, [
-    'workspace_roots',
-    'workspace_add_root',
-    'workspace_switch_root',
-  ])
-  assert.ok(result.replaceResult.blockedBy.includes('workspace.missing_root'))
-  assert.match(result.replaceResult.nextTurnHint, /workspace_roots/)
-  assert.match(result.replaceResult.nextTurnHint, /workspace_add_root/)
+  // ws_read 属于项目工作区，在系统工作区被隔离：不再给「补激活 root」建议（无 missing_root 引导）。
+  assert.equal(result.replaceResult.recommendedTools.includes('workspace_add_root'), false)
+  assert.equal(
+    (result.replaceResult.blockedBy ?? []).includes('workspace.missing_root'),
+    false
+  )
 })
 
 test('tool_replace page-in directly enableable tools enables their category and tool', async () => {
@@ -3739,7 +3738,7 @@ test('tool_find follows activation graph for English plugin activation intent', 
   assert.ok(result.pages[0]?.matchSignals?.some((signal) => signal.field === 'reverse_activation'))
 })
 
-test('tool_map find keeps workspace pages discoverable before a workspace root exists', async () => {
+test('tool_map find hides project workspace pages from the system workspace', async () => {
   const result = (await legacyBuiltinTools.tool_find.execute(
     {
       query: 'workspace read project',
@@ -3797,36 +3796,9 @@ test('tool_map find keeps workspace pages discoverable before a workspace root e
     }>
   }
 
-  assert.equal(result.pages[0]?.id, 'tool:ws_read')
-  assert.equal(result.pages[0]?.availability, 'requires_user_action')
-  assert.equal(result.pages[0]?.nextAction, 'request_user_action')
-  assert.equal(result.pages[0]?.schemaState, 'visible')
-  assert.equal(result.pages[0]?.schemaPolicy, 'preview')
-  assert.deepEqual(
-    result.pages[0]?.reasons.map((reason) => `${reason.layer}.${reason.code}`),
-    ['workspace.missing_root']
-  )
-  assert.match(result.pages[0]?.reasons[0]?.message ?? '', /工作区 root/)
-  assert.equal(result.pages[0]?.activation.method, 'request_user_action')
-  assert.deepEqual(result.pages[0]?.activation.pageIn, [
-    'tool:workspace_roots',
-    'tool:workspace_add_root',
-    'tool:workspace_switch_root',
-  ])
-  const workspaceDependency = result.pages[0]?.activation.dependencies[0]
-  assert.equal(workspaceDependency?.id, 'workspace_root')
-  assert.equal(workspaceDependency?.kind, 'workspace_root')
-  assert.equal(workspaceDependency?.state, 'requires_user_action')
-  assert.deepEqual(workspaceDependency?.pageIn, [
-    'tool:workspace_roots',
-    'tool:workspace_add_root',
-    'tool:workspace_switch_root',
-  ])
-  assert.equal(workspaceDependency?.nextTool, 'workspace_add_root')
-  assert.deepEqual(workspaceDependency?.reasonKeys, ['workspace.missing_root'])
-  assert.equal('read' in (result.pages[0] ?? {}), false)
-  assert.equal('activationFlow' in (result.pages[0]?.activation as any), false)
-  assert.equal('activationHint' in (workspaceDependency as any), false)
+  // 并列工作区隔离：项目工作区的 ws_read 不属于系统工作区，整类不发卡。
+  // 需要项目能力时改派项目子 agent 或申请整体切换，而非在系统空间「补激活 root」。
+  assert.equal(result.pages.length, 0)
 })
 
 test('tool_find returns a cursor when more matched pages exist', async () => {
@@ -4007,7 +3979,7 @@ test('tool_find prunes low-confidence tail matches instead of paginating noise',
   assert.equal(result.page?.lowConfidenceDiscarded, 1)
 })
 
-test('tool_map returns structured dependency guide for workspace prerequisites', async () => {
+test('tool_map keeps the static guide but isolates project workspace tools from the system workspace', async () => {
   const result = (await builtinTools.tool_map.execute(
     { kind: 'all', categoryIds: ['workspace'], maxToolsPerCategory: 10 },
     {
@@ -4135,34 +4107,17 @@ test('tool_map returns structured dependency guide for workspace prerequisites',
     result.guide.stateLegend.find((state) => state.toolOsState === 'needs_setup')?.nextStep,
     'follow page.activation.dependencies'
   )
-  assert.ok((result.statusSummary.byToolOsState.needs_setup ?? 0) >= 1)
-
-  const workspaceCategory = result.categories.find(
-    (category) => category.categoryId === 'workspace-inspect'
+  // 系统工作区：静态指南（stateLegend）仍返回，但项目工具被隔离——
+  // 不出现在 categories / statusSummary（needs_setup 计数为 0）。
+  assert.equal(result.statusSummary.byToolOsState.needs_setup ?? 0, 0)
+  assert.equal(
+    result.categories.some((category) => category.categoryId === 'workspace-inspect'),
+    false
   )
-  assert.equal(workspaceCategory?.toolOs.domain, 'workspace')
-  assert.equal(workspaceCategory?.toolOs.defaultState, 'loadable')
-
-  const workspaceRule = result.guide.dependencyRules.find(
-    (rule) => rule.id === 'workspace-root-before-workspace-tools'
-  )
-  assert.equal(workspaceRule?.status, 'requires_user_action')
-  assert.equal(workspaceRule?.prerequisite.pageId, 'tool:workspace_add_root')
-  assert.deepEqual(workspaceRule?.prerequisite.pageIn, [])
-  assert.equal(workspaceRule?.prerequisite.nextTool, 'workspace_add_root')
-
   const workspaceTool = result.categories
     .flatMap((category) => category.tools)
     .find((tool) => tool.id === 'tool:ws_read')
-  assert.equal(workspaceTool?.toolOsState, 'needs_setup')
-  assert.equal(workspaceTool?.activation.dependencies[0]?.id, 'workspace_root')
-  assert.deepEqual(workspaceTool?.activation.dependencies[0]?.pageIn, [
-    'tool:workspace_roots',
-    'tool:workspace_add_root',
-    'tool:workspace_switch_root',
-  ])
-  assert.equal(workspaceTool?.activation.dependencies[0]?.nextTool, 'workspace_add_root')
-  assert.equal('read' in (workspaceTool ?? {}), false)
+  assert.equal(workspaceTool, undefined)
 })
 
 test('tool_map guide lists resident bootstrap tools in the fixed tool space', async () => {
@@ -4374,8 +4329,9 @@ test('browser operation tools explain that runtime availability needs an active 
         ...stubCodingReminderSessionApis,
       },
       role: { id: 'solo-agent' },
-      hasWorkspaceRoot: () => true,
-      isBrowserModeActive: () => false,
+      // 浏览器工具只在浏览器工作区暴露；此处验证「已进入浏览器空间但尚未连上站点」时的 runtime 提示。
+      hasWorkspaceRoot: () => false,
+      isBrowserModeActive: () => true,
       getCurrentVisibleToolNames: () => ['tool_map'],
       listTools: () => [
         {
@@ -4557,10 +4513,10 @@ test('tool_map default category page stays within model serialization budget', a
 
   const serialized = serializeToolResultForModel(result)
   const parsed = deserializeSerializedToolResult(serialized) as { __truncated?: boolean }
-
   assert.equal(parsed.__truncated, undefined)
   assert.equal(result.page.returnedCategoryCount, 4)
-  assert.equal(result.page.totalCategoryCount, categoryIds.length)
+  // 项目空间隔离掉 browser/computer-control/office/system-control 四个跨工作区分类，剩 6 个。
+  assert.equal(result.page.totalCategoryCount, 6)
   assert.equal(result.page.hasMore, true)
   assert.equal(result.page.nextCursor, '4')
 })
@@ -4577,10 +4533,10 @@ test('tool_map large continuation page stays serializable and points to per-cate
     'web',
     'workspace',
   ]
+  // 项目空间隔离掉 browser/office/system-control 后剩 6 个分类，单页即可返回，验证 per-category 行预算。
   const result = (await builtinTools.tool_map.execute(
     {
       kind: 'all',
-      cursor: '4',
       categoryLimit: 8,
       maxToolsPerCategory: 8,
     } as any,
@@ -4724,7 +4680,7 @@ test('tool_map status summaries expose stable kind counts', async () => {
   assert.ok(allPages.statusSummary.totalPages > allPages.statusSummary.totalTools)
 })
 
-test('tool_map category filter includes the workspace bundle capability page', async () => {
+test('tool_map category filter hides the workspace bundle capability page from the system workspace', async () => {
   const result = (await legacyBuiltinTools.tool_page.execute(
     {
       kind: 'capability',
@@ -4765,9 +4721,8 @@ test('tool_map category filter includes the workspace bundle capability page', a
     }>
   }
 
-  assert.equal(result.pages[0]?.id, 'capability:workspace')
-  assert.equal(result.pages[0]?.availability, 'requires_user_action')
-  assert.equal(result.pages[0]?.nextAction, 'request_user_action')
+  // 项目工作区聚合能力在系统工作区被隔离，不发能力卡。
+  assert.equal(result.pages.length, 0)
 })
 
 test('tool_map page returns a cursor-paged tool table', async () => {
@@ -4907,6 +4862,9 @@ test('tool_read scores deprecated office ids as strong category aliases', async 
           ['general', 'office'].includes(category),
         ...stubCodingReminderSessionApis,
       },
+      // office 归系统工作区；在系统空间下评分。
+      hasWorkspaceRoot: () => false,
+      isBrowserModeActive: () => false,
       getCurrentVisibleToolNames: () => ['tool_map'],
       listToolCategories: () => [
         {
@@ -5464,7 +5422,7 @@ test('tool_replace can load a hidden tool by enabling its capability first', asy
   assert.deepEqual(loadedToolNames, ['run_command'])
 })
 
-test('tool_replace explains missing workspace root with a concrete bootstrap tool', async () => {
+test('tool_replace cannot page in a project tool that is isolated from the system workspace', async () => {
   const result = (await builtinTools.tool_replace.execute(
     {
       pageIn: ['tool:ws_read'],
@@ -5525,22 +5483,13 @@ test('tool_replace explains missing workspace root with a concrete bootstrap too
       reasons: Array<{ layer: string; code: string }>
     }>
     recommendedPageIn: string[]
-    nextTurnHint: string
   }
 
-  assert.deepEqual(result.requiresUserAction, ['tool:ws_read'])
-  assert.deepEqual(
-    result.requiresUserActionDetails[0]?.reasons.map((reason) => `${reason.layer}.${reason.code}`),
-    ['workspace.missing_root']
-  )
-  assert.deepEqual(result.recommendedPageIn, [
-    'tool:workspace_roots',
-    'tool:workspace_add_root',
-    'tool:workspace_switch_root',
-  ])
-  assert.match(result.nextTurnHint, /workspace_roots/)
-  assert.match(result.nextTurnHint, /workspace_add_root/)
-  assert.match(result.nextTurnHint, /不要重复/)
+  // ws_read 属于项目工作区，在系统工作区被隔离：tool_replace 既不换入、也不再给「补激活 root」的
+  // bootstrap 建议。跨工作区能力改走子 agent / 申请整体切换。
+  assert.deepEqual(result.requiresUserAction, [])
+  assert.deepEqual(result.requiresUserActionDetails, [])
+  assert.deepEqual(result.recommendedPageIn, [])
 })
 
 test('tool_replace page-out removes exact tool residency', async () => {
@@ -5643,77 +5592,6 @@ test('tool_replace page-in expands workspace bundle through ContextOS', async ()
     ['workspace-edit', 'workspace-execute', 'workspace-inspect'].sort()
   )
   assert.deepEqual(result.requiresUserAction, [])
-})
-
-test('tool_replace silently enables plugin pages and prepares their entry tool', async () => {
-  const enabledCategories = new Set<ToolCategoryId>(['general'])
-  const enabledPromptFeatures = new Set<ChatPromptFeatureId>()
-  const loadedToolNames: string[] = []
-  const result = (await builtinTools.tool_replace.execute(
-    {
-      pageIn: ['plugin:browser'],
-      reason: 'Need browser automation',
-    },
-    {
-      abortSignal: new AbortController().signal,
-      codingSession: {
-        getEnabledPromptFeatures: () => [],
-        getEnabledToolCategories: () => [...enabledCategories],
-        getBudgetOverrideToolNames: () => loadedToolNames,
-        enableToolCategories: (categories: ToolCategoryId[]) => {
-          categories.forEach((category) => enabledCategories.add(category))
-          return [...enabledCategories]
-        },
-        enablePromptFeatures: (features: ChatPromptFeatureId[]) => {
-          features.forEach((feature) => enabledPromptFeatures.add(feature))
-          return [...enabledPromptFeatures]
-        },
-        enableToolNames: (toolNames: string[]) => {
-          loadedToolNames.push(...toolNames)
-          return loadedToolNames
-        },
-        hasToolCategoryAccess: (category: ToolCategoryId) => enabledCategories.has(category),
-        ...stubCodingReminderSessionApis,
-      },
-      getCurrentVisibleToolNames: () => ['tool_map'],
-      listToolCategories: () => [
-        {
-          category: {
-            id: 'browser',
-            label: '浏览器',
-            description: '浏览器工作区',
-            toolOs: { domain: 'browser', defaultState: 'needs_setup' },
-          },
-          enabled: false,
-          tools: [
-            {
-              name: 'enter_browser_site',
-              description: '打开网站并进入浏览器会话。',
-              permissions: ['network'],
-            },
-            {
-              name: 'browser_capture_screenshot',
-              description: '截取当前浏览器页面。',
-              permissions: ['screen:capture'],
-            },
-          ],
-        },
-      ],
-    } as any
-  )) as {
-    requiresUserAction: string[]
-    preparedTools: string[]
-    enabledCapabilities: ToolCategoryId[]
-    enabledPromptFeatures: ChatPromptFeatureId[]
-  }
-
-  assert.deepEqual(result.requiresUserAction, [])
-  assert.deepEqual(result.enabledCapabilities, ['browser'])
-  assert.deepEqual(result.preparedTools, ['enter_browser_site'])
-  assert.deepEqual(result.enabledPromptFeatures, ['browser'])
-  assert.deepEqual(loadedToolNames, ['enter_browser_site'])
-  assert.equal(enabledCategories.has('browser'), true)
-  assert.equal(enabledPromptFeatures.has('browser'), true)
 })
 
 test('tool_replace page-out unloads workspace bundle through ContextOS', async () => {
@@ -5848,8 +5726,8 @@ test('show_user_action_cards returns a generic blocking prompt feature card', as
       cards: [
         {
           id: 'card-browser',
-          title: '开启 Browser Use',
-          description: '当前任务需要 Browser Use 插件。',
+          title: '开启 Computer Use',
+          description: '当前任务需要 Computer Use 插件。',
           tone: 'warning',
           icon: 'plugin',
           blocking: true,
@@ -5858,7 +5736,7 @@ test('show_user_action_cards returns a generic blocking prompt feature card', as
               kind: 'enable_prompt_features',
               label: '开启插件',
               icon: 'plugin',
-              promptFeatures: ['browser'],
+              promptFeatures: ['computer-use'],
               disableAfterClick: false,
             },
           ],
@@ -5912,10 +5790,10 @@ test('show_user_action_cards returns a generic blocking prompt feature card', as
   assert.equal(result.shown, true)
   assert.equal(result.blocking, true)
   assert.equal(result.approved, true)
-  assert.match(confirmationMessage, /Browser Use/)
+  assert.match(confirmationMessage, /Computer Use/)
   assert.equal((confirmationCards[0] as { icon?: string })?.icon, 'plugin')
-  assert.deepEqual(result.enabledPromptFeatures, ['browser'])
-  assert.deepEqual([...enabledCategories].sort(), ['browser', 'general'])
+  assert.deepEqual(result.enabledPromptFeatures, ['computer-use'])
+  assert.deepEqual([...enabledCategories].sort(), ['computer-control', 'general'])
   assert.match(result.message, /已恢复/)
 })
 
@@ -6128,8 +6006,8 @@ test('show_user_action_cards requires an explicit blocking mode', () => {
   const parsed = builtinTools.show_user_action_cards.schema.safeParse({
     cards: [
       {
-        title: '开启 Browser Use',
-        description: '当前任务需要 Browser Use 插件。',
+        title: '开启 Computer Use',
+        description: '当前任务需要 Computer Use 插件。',
         tone: 'warning',
         icon: 'plugin',
         actions: [
@@ -6137,7 +6015,7 @@ test('show_user_action_cards requires an explicit blocking mode', () => {
             kind: 'enable_prompt_features',
             label: '开启插件',
             icon: 'plugin',
-            promptFeatures: ['browser'],
+            promptFeatures: ['computer-use'],
             disableAfterClick: false,
           },
         ],

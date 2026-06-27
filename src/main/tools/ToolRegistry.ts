@@ -9,6 +9,8 @@ import {
   ToolRegistryHelper,
 } from '@velaros/agent-runtime'
 import { ResidentControlToolNames } from '@velaros/core/constants/residentTools'
+import { isToolCategoryHiddenByWorkspaceIsolation } from '@velaros/core/constants/toolSpacePolicy'
+import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import { AppError } from '@velaros/core/error'
 import type { ToolSurfaceProfileId } from '@velaros/core/types'
 import type {
@@ -212,6 +214,7 @@ class ToolRegistry {
       permissions: entry.tool.permissions,
       capabilities: entry.tool.capabilities,
       exposure: entry.tool.exposure,
+      outputInline: entry.tool.outputInline,
       categoryId: entry.categoryId,
       systemEnabled: true,
       providerId: entry.providerId,
@@ -241,7 +244,24 @@ class ToolRegistry {
       this.helper.listAvailableEntries(this.registry, ctx, allowList, 'enabled'),
       allowList
     )
+    // 并列工作区隔离：归属其他工作区的工具（系统类 system-control、项目类 ws_*/git_*、浏览器类）
+    // 不暴露为可调用工具。逃生门（workspace_*/dispatch_agent/tool_map，均为 general）与共享能力
+    // （web/memory/knowledge）不受影响。历史占位工具单独追加，不走此过滤以保历史完整。
+    const browserModeActive = !!ctx.isBrowserModeActive?.()
+    const hasProjectWorkspace = ctx.hasWorkspaceRoot?.() ?? true
+    const activeSpace = browserModeActive
+      ? WorkspaceSpaceKind.Browser
+      : hasProjectWorkspace
+        ? WorkspaceSpaceKind.Project
+        : WorkspaceSpaceKind.System
     for (const [name, entry] of entries) {
+      if (
+        isToolCategoryHiddenByWorkspaceIsolation(entry.categoryId, {
+          activeSpace,
+          hasProjectWorkspace,
+        })
+      )
+        continue
       const selectedSurface = this.surfaceCatalog.selectForContext(name, entry.tool, ctx)
       visibleSurfaceProfiles[name] = selectedSurface.profileId
       result[name] = tool({

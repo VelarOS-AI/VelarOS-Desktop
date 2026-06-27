@@ -212,7 +212,7 @@ class SystemService {
   public captureWorkspaceCheckpoint(
     request: SystemCaptureWorkspaceCheckpointRequest
   ): Promise<SystemCaptureWorkspaceCheckpointResult> {
-    // 会话级时间旅行的工作区快照属于 workspace domain；这里只负责按 session 包上下文。
+    // 线性回退的工作区快照属于 workspace domain；这里只负责按 session 包上下文。
     return this.workspaceRootService.runWithSessionContext(request.sessionId, () =>
       this.workspaceDomainService.captureWorkspaceCheckpoint({
         sessionId: request.sessionId,
@@ -424,7 +424,9 @@ class SystemService {
 
   public addWorkspaceRoot(request: SystemWorkspaceRootMutationRequest): SystemOverview {
     // mutation 后立即返回最新 overview，renderer 不需要再发一次刷新请求。
-    this.systemDomainService.addWorkspaceRoot(request.sessionId, request.path)
+    this.systemDomainService.addWorkspaceRoot(request.sessionId, request.path, {
+      activate: request.activate,
+    })
     return this.systemDomainService.getOverview(request.sessionId)
   }
 

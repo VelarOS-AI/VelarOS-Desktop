@@ -35,10 +35,6 @@ import { useI18n } from '@/i18n'
 
 import styles from '@/styles/components/chat/conversation/bubbles/MessageBubble.module.css'
 
-/** 预留槽位，确保光标和运行标记只挂到一个语法节点上。 */
-export type MarkdownTailUiSlot = { consumed: boolean }
-
-const TailMarkerEligibleTags = ['p', 'li', 'h1', 'h2', 'h3', 'h4'] as const
 const CodeLanguageClassPattern = /(?:^|\s)language-([^\s]+)/u
 const NonExpandableCodeBlockLanguages = new Set(['mermaid'])
 const RenderableHtmlCodeBlockLanguages = new Set(['html', 'htm'])
@@ -47,22 +43,6 @@ interface ExpandableCodeBlockState {
   code: string
   visibleLines: number
   measuredTotalLines: Nullable<number>
-}
-
-function isTailMarkdownNode(node: unknown, sourceText: string): boolean {
-  if (!node || !isObject(node)) return false
-
-  const position = (node as Record<string, unknown>).position
-  const end = optionalWhenLazy(
-    position && isObject(position),
-    () => (position as Record<string, unknown>).end
-  )
-  const endOffset = optionalWhenLazy(
-    end && isObject(end),
-    () => (end as Record<string, unknown>).offset
-  )
-
-  return isNumber(endOffset) && endOffset >= sourceText.trimEnd().length
 }
 
 function readCodeLanguage(className: unknown): string {
@@ -455,57 +435,15 @@ function useBaseMarkdownComponents({
 }
 
 export function useMessageMarkdownComponents(
-  sourceText: string,
-  tailNode?: LooseOptional<ReactElement>,
   onOpenBrowserLink?: (url: string) => void | Promise<void>,
   onOpenWorkspacePath?: (path: string) => unknown,
   externalOpenLabel = 'Open in external browser',
-  tailUiSlotRef?: React.RefObject<Nullable<MarkdownTailUiSlot>>,
   options?: { isStreaming?: boolean }
 ): StreamdownComponents {
-  const baseMarkdownComponents = useBaseMarkdownComponents({
+  return useBaseMarkdownComponents({
     isStreaming: !!options?.isStreaming,
     onOpenBrowserLink,
     onOpenWorkspacePath,
     externalOpenLabel,
   })
-
-  return useMemo(() => {
-    if (!tailNode) return baseMarkdownComponents
-
-    const tailAwareEntries: Record<string, unknown> = {}
-    for (const tag of TailMarkerEligibleTags) {
-      tailAwareEntries[tag] = (
-        { node, children, ...props }: React.HTMLAttributes<HTMLElement> & { node?: any }
-      ) => {
-          const atTail = isTailMarkdownNode(node, sourceText)
-          const tailUiSlot = toNullable(tailUiSlotRef?.current)
-          let showTail = false
-          if (tailUiSlot) {
-            if (atTail && !tailUiSlot.consumed) {
-              tailUiSlot.consumed = true
-              showTail = true
-            }
-          } else {
-            showTail = atTail
-          }
-
-          return React.createElement(
-            tag,
-            props,
-            children,
-            showTail
-              ? React.cloneElement(tailNode, {
-                  key: `marker:${tag}:${sourceText.length}`,
-                })
-              : null
-          )
-        }
-    }
-
-    return {
-      ...baseMarkdownComponents,
-      ...tailAwareEntries,
-    } as StreamdownComponents
-  }, [baseMarkdownComponents, sourceText, tailNode, tailUiSlotRef])
 }

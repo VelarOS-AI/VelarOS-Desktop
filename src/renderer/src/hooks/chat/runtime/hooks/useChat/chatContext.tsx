@@ -22,8 +22,6 @@ import type {
 } from '@hooks/chat/runtime/models/chatTypes'
 import type { ChatSessionKind } from '@hooks/chat/runtime/models/chatTypes'
 
-import type { SessionBranchActions } from '../useChatExecutionActions/types'
-
 export interface UseChatReturn {
   sessions: ChatSession[]
   activeSessionId: string
@@ -54,11 +52,6 @@ export interface UseChatReturn {
     messageId: string,
     options?: { restoreFiles?: boolean }
   ) => Promise<Nullable<ChatMessage>>
-  travelToCheckpoint: (checkpointId: string, options?: { restoreFiles?: boolean }) => Promise<void>
-  travelStepBack: (options?: { restoreFiles?: boolean }) => Promise<void>
-  travelStepForward: (options?: { restoreFiles?: boolean }) => Promise<void>
-  travelToHead: (options?: { restoreFiles?: boolean }) => Promise<void>
-  sessionBranchActions: SessionBranchActions
   appendMemorySaveCard: (event: MemoryBackgroundJobFinishedEvent) => void
   startNewChat: () => string
   startNewDevSession: () => string
@@ -142,11 +135,6 @@ type ChatContextActionSlice = Pick<
   | 'stopStreaming'
   | 'translateThinkingBlock'
   | 'rewindToMessage'
-  | 'travelToCheckpoint'
-  | 'travelStepBack'
-  | 'travelStepForward'
-  | 'travelToHead'
-  | 'sessionBranchActions'
   | 'appendMemorySaveCard'
   | 'dismissStickyDockItem'
 >

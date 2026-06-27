@@ -162,6 +162,7 @@ function defineToolRuntimeSpec<
     permissions: input.permissions,
     capabilities: input.capabilities,
     exposure: input.exposure,
+    outputInline: input.outputInline,
     isAvailable: input.isAvailable,
     isConcurrencySafe: input.isConcurrencySafe,
     resolveToolEffect: input.resolveToolEffect,

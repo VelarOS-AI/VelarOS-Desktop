@@ -1,10 +1,6 @@
 import type { PromptSegmentDefinition } from '../registry'
 
-import {
-  hasPromptFeatureLabel,
-  PromptSegmentPriority,
-  type RuntimePromptSnapshot,
-} from './shared'
+import { PromptSegmentPriority, type RuntimePromptSnapshot } from './shared'
 
 export function createBrowserRuntimePromptSegments(
   snapshot: RuntimePromptSnapshot
@@ -29,9 +25,9 @@ export function createBrowserRuntimePromptSegments(
         switch (hint.action) {
           case 'request-browser-plugin':
             lines.push(
-              '- 需要检查网页时仍以内部浏览器为目标；当前只是浏览器插件尚未加载。',
-              '- 直接用 tool_replace(pageIn:["plugin:browser"]) 或 tool_replace(pageIn:["capability:browser"]) 静默启用浏览器能力；不要创建用户动作卡。',
-              '- 下一轮真实浏览器工具暴露后，第一步调用 enter_browser_site 进入目标网站，再继续 inspect、screenshot 或受控页面动作。'
+              '- 需要检查网页时以内部浏览器为目标；浏览器是独立工作区，当前工作区不直接暴露浏览器工具。',
+              '- 优先用 dispatch_agent(target:{kind:"browser"}) 派浏览器子 agent 去目标网站执行（侧边栏后台，无需用户批准）。',
+              '- 若需要把工作主体整体切到浏览器工作区，用 workspace_switch_root 申请切换（需用户批准）；进入后第一步 enter_browser_site，再 inspect/screenshot/受控页面动作。'
             )
             break
           case 'enter-site':
@@ -100,7 +96,7 @@ export function createBrowserRuntimePromptSegments(
       stability: 'dynamic',
       source: 'runtime',
       priority: PromptSegmentPriority.runtime + 11,
-      when: () => snapshot.browserModeActive || hasPromptFeatureLabel(snapshot, 'Browser Use'),
+      when: () => snapshot.browserModeActive,
       render: () =>
         (snapshot.browserControlMode ?? 'code-first') === 'screen-first'
           ? [

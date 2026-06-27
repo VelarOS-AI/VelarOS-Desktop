@@ -371,7 +371,10 @@ function stripUndefinedFields(input: Record<string, unknown>): Record<string, un
 }
 
 function parseToolSpaceQueryByOp(input: z.output<typeof toolSpaceQueryMethodObjectSchema>) {
-  const op = input.op ?? 'map'
+  // 省略 op 但带了 query → 模型意图就是按短语搜索，按 find 解析。否则默认 map（按分类展开）。
+  // 不这样推断的话，tool_map({query}) 会落到严格的 map schema 上被 "Unrecognized key: query" 拒绝，
+  // 模型只能白白多花一轮改 op，是高频可观测的失败模式。
+  const op = input.op ?? (isNotUndefined(input.query) ? 'find' : 'map')
   const normalized = stripUndefinedFields({ ...input, op })
   switch (op) {
     case 'find':

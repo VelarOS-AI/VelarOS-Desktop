@@ -272,7 +272,11 @@ class QueryTurn<TToolContext extends QueryTurnToolContext = QueryTurnToolContext
           contextAttentionRouterEnabled: args.contextAttentionRouterEnabled,
           contextAttentionRouterMode: args.contextAttentionRouterMode,
           buildToolPayloadRefs: (providerMessages) =>
-            this.turnRequestHelper.buildToolPayloadRefs(args.toolContext, providerMessages),
+            this.turnRequestHelper.buildToolPayloadRefs(
+              args.toolContext,
+              providerMessages,
+              (toolName) => this.executionPolicy.isToolOutputInline(toolName)
+            ),
         },
         this.requestCompiler
       )

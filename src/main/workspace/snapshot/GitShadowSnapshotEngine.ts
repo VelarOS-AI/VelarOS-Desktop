@@ -91,7 +91,7 @@ function parseNonNegativeInteger(value: string): number {
 }
 
 /**
- * 基于 git「影子快照」的工作区时间旅行引擎。
+ * 基于 git「影子快照」的工作区线性回退引擎。
  *
  * 设计要点（安全隔离）：
  * - 捕获时用每个 `(session, root)` 独立的持久 `GIT_INDEX_FILE` 增量暂存整棵工作树（`git add -A`，遵守 .gitignore），写出 tree 与 commit

@@ -611,11 +611,6 @@
   --composer-plugin-bg: var(--status-emerald-soft);
 }
 
-.activePluginChip[data-plugin-id='browser'] {
-  --composer-plugin-bg: var(--brand-chrome-soft-gradient);
-  box-shadow: inset 0 0 0 1px var(--brand-chrome-blue-ring);
-}
-
 .activePluginChip[data-tone='experimental'] {
   --composer-plugin-bg: var(--status-red-soft);
 }
@@ -626,6 +621,10 @@
 
 .activePluginChip[data-plugin-id='widget'] {
   --composer-plugin-bg: var(--status-violet-soft);
+}
+
+.activePluginChip[data-plugin-id='computer-use'] {
+  --composer-plugin-bg: var(--status-amber-soft);
 }
 
 .activePluginChip[data-plugin-id='office-spreadsheet'] {
@@ -1070,14 +1069,14 @@
   --composer-plugin-bg: var(--status-red-soft);
 }
 
-.composerPluginItem[data-plugin-id='browser'] {
-  --composer-plugin-fg: var(--brand-chrome-fg);
-  --composer-plugin-bg: var(--brand-chrome-soft-gradient);
-}
-
 .composerPluginItem[data-plugin-id='widget'] {
   --composer-plugin-fg: var(--status-violet);
   --composer-plugin-bg: var(--status-violet-soft);
+}
+
+.composerPluginItem[data-plugin-id='computer-use'] {
+  --composer-plugin-fg: var(--status-amber);
+  --composer-plugin-bg: var(--status-amber-soft);
 }
 
 .composerPluginItem.selected,

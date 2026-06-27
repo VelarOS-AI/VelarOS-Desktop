@@ -151,7 +151,6 @@ export interface ChatConversationPaneProps {
   onOpenRecalledMemory?: (memory: RecalledMemoryTrace) => void
   onOpenWorkspacePath?: (path: string) => unknown
   onReviewFileChanges?: (entries: FileChangeSummaryListEntry[]) => void | Promise<void>
-  onCreateSessionBranch?: (name: string) => Promise<void>
   onResolveConfirmation?: (
     approved: boolean,
     rejectionMessage?: LooseOptional<string>,
@@ -222,7 +221,6 @@ export function ChatConversationPane({
   onOpenRecalledMemory,
   onOpenWorkspacePath,
   onReviewFileChanges,
-  onCreateSessionBranch,
   onResolveConfirmation,
   onSubmitInput,
   onRewindToMessage,
@@ -251,7 +249,6 @@ export function ChatConversationPane({
     sessionLineage,
     space,
     activeWorkspaceRoot,
-    workspaceSourceRoot,
     workspaceRoots = EmptyWorkspaceRoots,
     billingModel = null,
     hasOlderMessages = false,
@@ -310,7 +307,6 @@ export function ChatConversationPane({
   }, [displayedLiveTraceSummary, inlineNotice?.tone, runtime])
   const {
     messageRunMarkerMap,
-    latestCompletedAssistantMessageId,
     runtimeCostContextMap,
     recalledMemoryMap,
     planUpdateIndexByToolCallId,
@@ -499,23 +495,6 @@ export function ChatConversationPane({
     (message: ChatMessage) => toNullable(goalCompletionSummaryByMessageId.get(message.id)),
     [goalCompletionSummaryByMessageId]
   )
-  const getTranscriptCanCreateBranch = useCallback(
-    (message: ChatMessage) =>
-      !!onCreateSessionBranch &&
-      !!workspaceSourceRoot &&
-      canRewindToMessage &&
-      message.id === latestCompletedAssistantMessageId,
-    [
-      canRewindToMessage,
-      latestCompletedAssistantMessageId,
-      onCreateSessionBranch,
-      workspaceSourceRoot,
-    ]
-  )
-  const handleTranscriptCreateBranch = useCallback(
-    (_messageId: string, name: string) => onCreateSessionBranch?.(name),
-    [onCreateSessionBranch]
-  )
   const workerThreadPlacement = useMemo(
     () => groupWorkerThreadsByTranscriptAnchor(visibleMessages, workerThreads),
     [visibleMessages, workerThreads]
@@ -635,8 +614,6 @@ export function ChatConversationPane({
               onOpenFileChange={onOpenFileChange}
               onOpenWorkspacePath={onOpenWorkspacePath}
               onReviewFileChanges={onReviewFileChanges}
-              getCanCreateBranch={getTranscriptCanCreateBranch}
-              onCreateBranch={handleTranscriptCreateBranch}
               activeUserActionCardIds={transcriptActiveUserActionCardIds}
               onResolveUserActionCard={resolveUserActionCard}
               onRewindToMessage={onRewindToMessage}

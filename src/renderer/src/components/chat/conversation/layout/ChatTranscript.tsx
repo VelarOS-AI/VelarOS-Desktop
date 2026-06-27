@@ -78,8 +78,6 @@ export interface ChatTranscriptProps {
   onOpenFileChange?: (entry: FileChangeSummaryListEntry) => void | Promise<void>
   onOpenWorkspacePath?: (path: string) => unknown
   onReviewFileChanges?: (entries: FileChangeSummaryListEntry[]) => void | Promise<void>
-  getCanCreateBranch?: (message: ChatMessage) => boolean
-  onCreateBranch?: (messageId: string, name: string) => void | Promise<void>
   activeUserActionCardIds?: readonly string[]
   onResolveUserActionCard?: (request: UserActionCardResult) => void | Promise<void>
   onRewindToMessage?: (messageId: string, options?: { restoreFiles?: boolean }) => Promise<void>
@@ -125,8 +123,6 @@ function ChatTranscriptInner({
   onOpenFileChange,
   onOpenWorkspacePath,
   onReviewFileChanges,
-  getCanCreateBranch,
-  onCreateBranch,
   activeUserActionCardIds,
   onResolveUserActionCard,
   onRewindToMessage,
@@ -168,7 +164,6 @@ function ChatTranscriptInner({
           onOpenFileChange={onOpenFileChange}
           onOpenWorkspacePath={onOpenWorkspacePath}
           onReviewFileChanges={onReviewFileChanges}
-          onCreateBranch={optionalWhen(getCanCreateBranch?.(message), onCreateBranch)}
           activeUserActionCardIds={activeUserActionCardIds}
           onResolveUserActionCard={onResolveUserActionCard}
           onRewindToMessage={onRewindToMessage}

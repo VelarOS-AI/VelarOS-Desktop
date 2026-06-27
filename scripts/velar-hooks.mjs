@@ -14,6 +14,7 @@ Usage:
   node scripts/velar-hooks.mjs guide --session ID [--workspace-context ID] <message>
   node scripts/velar-hooks.mjs abort --session ID [--workspace-context ID] [reason]
   node scripts/velar-hooks.mjs status --session ID [--workspace-context ID]
+  node scripts/velar-hooks.mjs transcript --session ID [--limit N]
 
 Environment:
   VELAR_HOOKS_ENDPOINT_FILE  Endpoint JSON file path. Defaults to ${DefaultEndpointFile}
@@ -181,6 +182,26 @@ async function main() {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(buildScopedCommand('get_status', flags)),
+        }),
+        null,
+        2
+      )
+    )
+    return
+  }
+
+  if (command === 'transcript') {
+    const limitFlag = optionalFlag(flags, 'limit')
+    const limit = limitFlag ? Number(limitFlag) : undefined
+    console.log(
+      JSON.stringify(
+        await request('/v1/hooks/commands', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            ...buildScopedCommand('get_transcript', flags),
+            ...(Number.isFinite(limit) ? { limit } : {}),
+          }),
         }),
         null,
         2

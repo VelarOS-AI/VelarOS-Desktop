@@ -36,8 +36,6 @@ import type {
   ChatWorkspaceCrewAgentRunRecord,
   ChatWorkspaceCrewEnvelopeStatus,
   ChatWorkspaceCrewRunStatus,
-  ConversationBranch,
-  ConversationBranchState,
   ConversationCheckpoint,
   ConversationCheckpointTimeline,
   StickyDockItem,
@@ -57,9 +55,7 @@ import {
 import { sanitizeSessionModelPayloads } from './chatSessionWorkspacePayloads'
 import {
   createCheckpointTimeline,
-  reconcileCheckpointTimelineWithHead,
 } from './conversationCheckpoints.pure'
-import { createMainBranch } from './sessionBranches.pure'
 
 // ─── 分页常量 ─────────────────────────────────────────────────────────────────
 
@@ -720,11 +716,7 @@ function normalizeStoredWorkspaceContext(
   if (!isNonBlankString(record.id)) return null
 
   const contextView = normalizeRestoredContextView(record.contextView as StoredChatSession['contextView'])
-  const headSnapshot = normalizeStoredHeadSnapshot(record.headSnapshot)
-  const checkpoints = reconcileCheckpointTimelineWithHead(
-    normalizeStoredCheckpoints(record.checkpoints),
-    headSnapshot
-  )
+  const checkpoints = normalizeStoredCheckpoints(record.checkpoints)
   const storedSpace = normalizeWorkspaceContextSpace(record.space, WorkspaceSpaceKind.Project)
   const storedRootPath = normalizeProjectRef(record.rootPath)
   // 迁移：历史上「无根 Project」被 UI 当作系统工作区，但 space 仍是 Project，导致切回系统会
@@ -785,7 +777,7 @@ function normalizeStoredWorkspaceContext(
     workerThreads: normalizeStoredWorkerThreads(record.workerThreads),
     crewAgentRuns: normalizeStoredCrewAgentRuns(record.crewAgentRuns),
     checkpoints,
-    headSnapshot,
+    headSnapshot: null,
     ...normalizeStoredBranches(
       record.branches,
       isString(record.activeBranchId) ? record.activeBranchId : defaultContext.activeBranchId,
@@ -1070,27 +1062,6 @@ function normalizeStoredCheckpoint(value: unknown): Nullable<ConversationCheckpo
   }
 }
 
-function normalizeStoredHeadSnapshot(value: unknown): ChatSession['headSnapshot'] {
-  if (!isObject(value)) return null
-  const candidate = value as Partial<NonNullable<ChatSession['headSnapshot']>>
-  if (!isArray(candidate.messages)) return null
-  return {
-    messages: candidate.messages,
-    messagePaging: normalizeStoredMessagePaging(candidate.messagePaging),
-    messageRunMarkers: isArray(candidate.messageRunMarkers) ? candidate.messageRunMarkers : [],
-    trace: isArray(candidate.trace) ? candidate.trace : [],
-    turnContexts: isArray(candidate.turnContexts) ? candidate.turnContexts : [],
-    workspaceSnapshot: normalizeStoredWorkspaceSnapshot(candidate.workspaceSnapshot),
-    workspaceCheckpointId: isString(candidate.workspaceCheckpointId)
-      ? candidate.workspaceCheckpointId
-      : null,
-  }
-}
-
-function normalizeStoredMessageArray(value: unknown): ChatMessage[] {
-  return isArray(value) ? (value as ChatMessage[]) : []
-}
-
 function normalizeStoredMessagePaging(value: unknown): Nullable<ChatMessagePaging> {
   if (!isObject(value)) return null
   const candidate = value as Partial<ChatMessagePaging>
@@ -1103,72 +1074,12 @@ function normalizeStoredMessagePaging(value: unknown): Nullable<ChatMessagePagin
     : null
 }
 
-function normalizeStoredBranchState(value: unknown): Nullable<ConversationBranchState> {
-  if (!isObject(value)) return null
-  const candidate = value as Partial<ConversationBranchState>
-  return {
-    messages: normalizeStoredMessageArray(candidate.messages),
-    messagePaging: normalizeStoredMessagePaging(candidate.messagePaging),
-    messageRunMarkers: isArray(candidate.messageRunMarkers)
-      ? (candidate.messageRunMarkers as ConversationBranchState['messageRunMarkers'])
-      : [],
-    trace: isArray(candidate.trace) ? (candidate.trace as ConversationBranchState['trace']) : [],
-    turnContexts: isArray(candidate.turnContexts)
-      ? (candidate.turnContexts as ConversationBranchState['turnContexts'])
-      : [],
-    checkpoints: normalizeStoredCheckpoints(candidate.checkpoints),
-    headSnapshot: normalizeStoredHeadSnapshot(candidate.headSnapshot),
-    workspaceSnapshot: normalizeStoredWorkspaceSnapshot(candidate.workspaceSnapshot),
-    workspaceCheckpointId: isString(candidate.workspaceCheckpointId)
-      ? candidate.workspaceCheckpointId
-      : null,
-  }
-}
-
-function normalizeStoredBranch(value: unknown): Nullable<ConversationBranch> {
-  if (!isObject(value)) return null
-  const candidate = value as Partial<ConversationBranch>
-  if (!isString(candidate.id) || candidate.id.isBlank) return null
-  return {
-    id: candidate.id,
-    name: isString(candidate.name) ? candidate.name : '',
-    parentBranchId: isString(candidate.parentBranchId) ? candidate.parentBranchId : null,
-    forkedFromCheckpointId: isString(candidate.forkedFromCheckpointId)
-      ? candidate.forkedFromCheckpointId
-      : null,
-    createdAt: isNumber(candidate.createdAt) ? candidate.createdAt : 0,
-    updatedAt: isNumber(candidate.updatedAt) ? candidate.updatedAt : 0,
-    // @deprecated 原地多根方案不再使用 worktree；旧数据里的路径一律丢弃。
-    worktreePath: null,
-    state: normalizeStoredBranchState(candidate.state),
-  }
-}
-
 function normalizeStoredBranches(
-  branchesValue: unknown,
-  activeValue: unknown,
+  _branchesValue: unknown,
+  _activeValue: unknown,
   createdAt: number
-): { branches: ConversationBranch[]; activeBranchId: string } {
-  const branches = (isArray(branchesValue) ? branchesValue : [])
-    .map((branch) => normalizeStoredBranch(branch))
-    .filter((branch): branch is ConversationBranch => isPresent(branch))
-
-  if (branches.isEmpty) {
-    const main = createMainBranch(createdAt)
-    return { branches: [main], activeBranchId: main.id }
-  }
-
-  const activeBranchId =
-    isString(activeValue) && branches.some((branch) => branch.id === activeValue)
-      ? activeValue
-      : branches[0].id
-
-  // 强约束：活动分支状态必为 null（其状态即 session 活动字段），其余分支必须携带状态。
-  const reconciled = branches
-    .map((branch) => (branch.id === activeBranchId ? { ...branch, state: null } : branch))
-    .filter((branch) => branch.id === activeBranchId || isPresent(branch.state))
-
-  return { branches: reconciled, activeBranchId }
+): { branches: ChatSession['branches']; activeBranchId: string } {
+  return { branches: [], activeBranchId: `main-${createdAt}` }
 }
 
 function normalizeStoredCheckpoints(value: unknown): ConversationCheckpointTimeline {
@@ -1177,13 +1088,7 @@ function normalizeStoredCheckpoints(value: unknown): ConversationCheckpointTimel
   const checkpoints = (isArray(stored.checkpoints) ? stored.checkpoints : [])
     .map((checkpoint) => normalizeStoredCheckpoint(checkpoint))
     .filter((checkpoint): checkpoint is ConversationCheckpoint => isPresent(checkpoint))
-  // 游标只在仍存在的检查点上有效，否则停回头部。
-  const activeCheckpointId =
-    isString(stored.activeCheckpointId) &&
-    checkpoints.some((checkpoint) => checkpoint.id === stored.activeCheckpointId)
-      ? stored.activeCheckpointId
-      : null
-  return { checkpoints, activeCheckpointId }
+  return { checkpoints, activeCheckpointId: null }
 }
 
 // ─── 工作区自动批准：从旧版消息块提升到 runtime，避免重复渲染与进入模型上下文 ───
@@ -1265,11 +1170,7 @@ export function restoreSessionFromDisk(stored: StoredChatSession): ChatSession {
     messagePaging = { loadedFromIndex: alignedStart, totalCount }
   }
   const contextView = normalizeRestoredContextView(stored.contextView)
-  const headSnapshot = normalizeStoredHeadSnapshot(stored.headSnapshot)
-  const checkpoints = reconcileCheckpointTimelineWithHead(
-    normalizeStoredCheckpoints(stored.checkpoints),
-    headSnapshot
-  )
+  const checkpoints = normalizeStoredCheckpoints(stored.checkpoints)
   const storedTitle = (stored.title ?? '').trim()
   const derivedTitle = deriveSessionTitle(messages)
   const hasStoredManualTitleFlag = Object.prototype.hasOwnProperty.call(
@@ -1323,7 +1224,7 @@ export function restoreSessionFromDisk(stored: StoredChatSession): ChatSession {
       crewAgentRuns: normalizeStoredCrewAgentRuns(stored.crewAgentRuns),
       projectRef: normalizeProjectRef(stored.projectRef) ?? normalizeProjectRef(stored.workspaceSourceRoot),
       checkpoints,
-      headSnapshot,
+      headSnapshot: null,
       ...normalizeStoredBranches(
         stored.branches,
         stored.activeBranchId,
@@ -1386,10 +1287,6 @@ export function serializeSessionForDisk(session: ChatSession): string {
 
 function branchTimelineKey(branchId: string): string {
   return `branch:${branchId}`
-}
-
-function headTimelineKey(parentTimelineKey: string): string {
-  return `${parentTimelineKey}:head`
 }
 
 function workspaceContextTimelineKey(contextId: string, timelineKey: string): string {
@@ -1686,33 +1583,6 @@ export function selectOrCreateSessionBrowserWorkspaceContext(
   return selectSessionWorkspaceContext(sessionWithContext, target.id)
 }
 
-function stripHeadSnapshotMessages(value: unknown): unknown {
-  if (!isObject(value)) return value
-  return {
-    ...(value as Record<string, unknown>),
-    messages: [],
-    messagePaging: null,
-  }
-}
-
-function stripBranchMessages(value: unknown): unknown {
-  if (!isObject(value)) return value
-
-  const branch = value as Record<string, unknown>
-  if (!isObject(branch.state)) return branch
-
-  const state = branch.state as Record<string, unknown>
-  return {
-    ...branch,
-    state: {
-      ...state,
-      messages: [],
-      messagePaging: null,
-      headSnapshot: stripHeadSnapshotMessages(state.headSnapshot),
-    },
-  }
-}
-
 function stripWorkspaceContextMessages(value: unknown): unknown {
   if (!isObject(value)) return value
   const context = value as Record<string, unknown>
@@ -1720,10 +1590,8 @@ function stripWorkspaceContextMessages(value: unknown): unknown {
     ...context,
     messages: [],
     messagePaging: null,
-    headSnapshot: stripHeadSnapshotMessages(context.headSnapshot),
-    branches: isArray(context.branches)
-      ? context.branches.map((branch) => stripBranchMessages(branch))
-      : context.branches,
+    headSnapshot: null,
+    branches: [],
     workerThreads: [],
     executionGraph: null,
   }
@@ -1736,10 +1604,8 @@ function stripSessionSnapshotMessages(stored: Record<string, unknown>): Record<s
     ...sessionMetadata,
     messages: [],
     messagePaging: null,
-    headSnapshot: stripHeadSnapshotMessages(stored.headSnapshot),
-    branches: isArray(stored.branches)
-      ? stored.branches.map((branch) => stripBranchMessages(branch))
-      : stored.branches,
+    headSnapshot: null,
+    branches: [],
     workspaceContexts: isArray(stored.workspaceContexts)
       ? stored.workspaceContexts.map((context) => stripWorkspaceContextMessages(context))
       : stored.workspaceContexts,
@@ -1762,72 +1628,18 @@ export function serializeSessionForDiskSnapshot(
   const normalizedSession = syncSessionActiveWorkspaceContext(session)
   const stored = JSON.parse(serializeSessionForDisk(normalizedSession)) as Record<string, unknown>
   const timelines: ChatSessionStateTimelineSnapshot[] = []
-  const activeBranchId = normalizedSession.activeBranchId || 'active'
+  const activeBranchId = normalizedSession.activeBranchId || 'main'
   const activeTimelineKey = branchTimelineKey(activeBranchId)
 
   pushTimeline(timelines, activeTimelineKey, normalizedSession.messages, normalizedSession.messagePaging)
-  if (normalizedSession.headSnapshot) {
-    pushTimeline(
-      timelines,
-      headTimelineKey(activeTimelineKey),
-      normalizedSession.headSnapshot.messages,
-      normalizedSession.headSnapshot.messagePaging
-    )
-  }
-
-  for (const branch of normalizedSession.branches) {
-    if (!branch.state) {
-      continue
-    }
-    const timelineKey = branchTimelineKey(branch.id)
-    pushTimeline(timelines, timelineKey, branch.state.messages, branch.state.messagePaging)
-    if (branch.state.headSnapshot) {
-      pushTimeline(
-        timelines,
-        headTimelineKey(timelineKey),
-        branch.state.headSnapshot.messages,
-        branch.state.headSnapshot.messagePaging
-      )
-    }
-  }
 
   for (const context of normalizedSession.workspaceContexts) {
-    const contextActiveBranchId = context.activeBranchId || 'active'
+    const contextActiveBranchId = context.activeBranchId || 'main'
     const contextActiveTimelineKey = workspaceContextTimelineKey(
       context.id,
       branchTimelineKey(contextActiveBranchId)
     )
     pushTimeline(timelines, contextActiveTimelineKey, context.messages, context.messagePaging)
-    if (context.headSnapshot) {
-      pushTimeline(
-        timelines,
-        headTimelineKey(contextActiveTimelineKey),
-        context.headSnapshot.messages,
-        context.headSnapshot.messagePaging
-      )
-    }
-
-    for (const branch of context.branches) {
-      if (!branch.state) continue
-      const contextBranchTimelineKey = workspaceContextTimelineKey(
-        context.id,
-        branchTimelineKey(branch.id)
-      )
-      pushTimeline(
-        timelines,
-        contextBranchTimelineKey,
-        branch.state.messages,
-        branch.state.messagePaging
-      )
-      if (branch.state.headSnapshot) {
-        pushTimeline(
-          timelines,
-          headTimelineKey(contextBranchTimelineKey),
-          branch.state.headSnapshot.messages,
-          branch.state.headSnapshot.messagePaging
-        )
-      }
-    }
   }
 
   return {

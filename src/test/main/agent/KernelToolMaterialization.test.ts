@@ -64,6 +64,27 @@ test('KernelToolResultMaterializer keeps display output full while projecting mo
   assert.deepEqual(materialized.notices, [])
 })
 
+test('KernelToolResultMaterializer keeps output inline (no page-out) when keepOutputInline is set', async () => {
+  const outputStore = new ContextPayloadKernelToolOutputStore(new InMemoryContextPayloadStore(), {
+    projectionChars: 6,
+  })
+  const materializer = new KernelToolResultMaterializer({ outputStore })
+
+  const materialized = await materializer.materialize({
+    sessionId: 'session-1',
+    toolCallId: 'tool-1',
+    toolName: 'tool_map',
+    args: {},
+    result: 'abcdefghijklmnopqrstuvwxyz',
+    // 发现/索引类工具：即便超出 projectionChars 也不卸载，模型直接拿到完整输出。
+    keepOutputInline: true,
+  })
+
+  assert.equal(materialized.displayResult, 'abcdefghijklmnopqrstuvwxyz')
+  assert.equal(materialized.modelResult, 'abcdefghijklmnopqrstuvwxyz')
+  assert.equal(materialized.storedOutput, null)
+})
+
 test('KernelToolResultMaterializer stores oversized error output while keeping display output full', async () => {
   const payloadStore = new InMemoryContextPayloadStore()
   const outputStore = new ContextPayloadKernelToolOutputStore(payloadStore, {

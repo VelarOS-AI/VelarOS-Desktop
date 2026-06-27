@@ -602,6 +602,39 @@ class ChatService {
     return entries
   }
 
+  /**
+   * 读取会话转录（外部调试 hook 用）：从磁盘权威源取出 messages，压缩成
+   * role/text/思考/工具调用(toolName+args)+截断后的工具结果，便于外部分析模型实际行为。
+   */
+  public async handleLoadSessionTranscript(payload: {
+    sessionId: string
+    limit?: number
+  }): Promise<Record<string, unknown>> {
+    const sessionId = payload.sessionId.trim()
+    const entries = await this.sessionStateStore.loadAllSessions()
+    const entry = entries.find((candidate) => candidate.sessionId === sessionId)
+    if (!entry) return { found: false, sessionId }
+
+    let session: Record<string, unknown>
+    try {
+      session = JSON.parse(entry.data) as Record<string, unknown>
+    } catch {
+      return { found: false, sessionId, error: 'session_data_parse_failed' }
+    }
+
+    const allMessages = isArray(session.messages) ? session.messages : []
+    const limit = payload.limit && payload.limit > 0 ? payload.limit : allMessages.length
+    return {
+      found: true,
+      sessionId,
+      title: session.title,
+      space: session.space,
+      pureChatMode: session.pureChatMode,
+      messageCount: allMessages.length,
+      messages: allMessages.slice(-limit).map((message) => compactHookTranscriptMessage(message)),
+    }
+  }
+
   /** 启动首屏快速加载最近会话的可显示窗口。 */
   public async handleLoadStartupSessionState(): Promise<ChatStartupSessionStateResponse> {
     const response = await this.sessionStateStore.loadStartupSessionState()
@@ -761,4 +794,56 @@ class ChatService {
     return write
   }
 }
+
+function truncateHookText(value: string, max: number): string {
+  return value.length > max ? `${value.slice(0, max)}…(+${value.length - max} chars)` : value
+}
+
+function compactHookTranscriptBlock(block: unknown): Nullable<Record<string, unknown>> {
+  if (!isPlainObject(block)) return null
+  const type = (block as { type?: unknown }).type
+  if (type === 'text') {
+    const text = (block as { text?: unknown }).text
+    return isNonBlankString(text) ? { kind: 'text', text: truncateHookText(text, 4000) } : null
+  }
+  if (type === 'thinking') {
+    const text = (block as { text?: unknown }).text
+    return isNonBlankString(text) ? { kind: 'thinking', text: truncateHookText(text, 1200) } : null
+  }
+  if (type === 'tool-call') {
+    const call = block as {
+      toolName?: unknown
+      args?: unknown
+      result?: unknown
+      serializedResult?: unknown
+      error?: unknown
+      isRunning?: unknown
+    }
+    const resultText = isNonBlankString(call.serializedResult)
+      ? call.serializedResult
+      : isPresent(call.result)
+        ? JSON.stringify(call.result)
+        : null
+    return {
+      kind: 'tool',
+      tool: isString(call.toolName) ? call.toolName : 'unknown',
+      args: call.args ?? {},
+      ...(call.isRunning ? { running: true } : {}),
+      ...(isNonBlankString(call.error) ? { error: truncateHookText(call.error, 600) } : {}),
+      ...(resultText ? { result: truncateHookText(resultText, 4000) } : {}),
+    }
+  }
+  return { kind: isString(type) ? type : 'block' }
+}
+
+function compactHookTranscriptMessage(message: unknown): Record<string, unknown> {
+  const record = isPlainObject(message) ? (message as Record<string, unknown>) : {}
+  const blocks = isArray(record.blocks) ? record.blocks : []
+  return {
+    role: record.role,
+    timestamp: record.timestamp,
+    blocks: blocks.map(compactHookTranscriptBlock).filter(isPresent),
+  }
+}
+
 export { ChatService }

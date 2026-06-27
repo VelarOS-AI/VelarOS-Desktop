@@ -202,6 +202,86 @@ test('ensureSessionWorkspaceHydrated does not revert to system root when main pi
   assert.equal(overview.activeWorkspaceRoot, '/brand-new-project')
 })
 
+test('ensureSessionWorkspaceHydrated restores persisted roots when main already has one project root', async () => {
+  const overviewRef = {
+    current: {
+      providers: [],
+      workspaceRoots: [createRoot('/repo-alpha', '/repo-alpha')],
+      activeWorkspaceRoot: '/repo-alpha',
+      browserSiteContext: null,
+    } satisfies SystemOverview,
+    addedRoots: [] as string[],
+    selectedRoots: [] as string[],
+  }
+
+  const setActiveRoot = (path: string): void => {
+    overviewRef.current = {
+      ...overviewRef.current,
+      workspaceRoots: overviewRef.current.workspaceRoots.map((root) => ({
+        ...root,
+        active: root.path === path,
+      })),
+      activeWorkspaceRoot: path,
+    }
+  }
+
+  const mockApi = {
+    getSystemOverview: async () => Result.ok(overviewRef.current),
+    addWorkspaceRoot: async (sessionId: string, path: string, options?: { activate?: boolean }) => {
+      overviewRef.addedRoots.push(`${sessionId}:${path}`)
+      assert.equal(options?.activate, false)
+      if (!overviewRef.current.workspaceRoots.some((root) => root.path === path)) {
+        overviewRef.current = {
+          ...overviewRef.current,
+          workspaceRoots: [
+            ...overviewRef.current.workspaceRoots,
+            createRoot(
+              path,
+              options?.activate === false ? overviewRef.current.activeWorkspaceRoot : path
+            ),
+          ],
+          activeWorkspaceRoot:
+            options?.activate === false ? overviewRef.current.activeWorkspaceRoot : path,
+        }
+      } else {
+        if (options?.activate !== false) {
+          setActiveRoot(path)
+        }
+      }
+      return Result.ok(overviewRef.current)
+    },
+    enterBrowserSite: async () => Result.ok(overviewRef.current),
+    setActiveWorkspaceRoot: async (sessionId: string, path: string) => {
+      overviewRef.selectedRoots.push(`${sessionId}:${path}`)
+      setActiveRoot(path)
+      return Result.ok(overviewRef.current)
+    },
+  } as any
+
+  persistSessionWorkspace('session-partial-restore', {
+    roots: ['/repo-alpha', '/repo-beta'],
+    activeRoot: '/repo-beta',
+    browserSiteUrl: null,
+    browserSiteUrls: [],
+    browserNavigationHistory: [],
+    browserNavigationHistoryIndex: -1,
+  })
+
+  const overview = await ensureSessionWorkspaceHydrated('session-partial-restore', mockApi)
+
+  assert.deepEqual(overviewRef.addedRoots, ['session-partial-restore:/repo-beta'])
+  assert.deepEqual(overviewRef.selectedRoots, [])
+  assert.deepEqual(
+    overview.workspaceRoots.map((root) => root.path),
+    ['/repo-alpha', '/repo-beta']
+  )
+  assert.equal(overview.activeWorkspaceRoot, '/repo-alpha')
+  assert.deepEqual(loadPersistedSessionWorkspace('session-partial-restore').roots, [
+    '/repo-alpha',
+    '/repo-beta',
+  ])
+})
+
 test('useSessionWorkspace subscribes to main-process workspace root changes', () => {
   const source = readFileSync(UseSessionWorkspaceSourcePath, 'utf8')
 

@@ -311,7 +311,9 @@ class StreamTurn<TToolContext extends StreamTurnToolContext = StreamTurnToolCont
                   buildToolPayloadRefs: (providerMessages) =>
                     this.turnRequestHelper.buildToolPayloadRefs(
                       args.toolContext,
-                      providerMessages
+                      providerMessages,
+                      (toolName) =>
+                        this.toolRegistry.getDescriptor(toolName)?.outputInline === true
                     ),
                 },
                 this.requestCompiler

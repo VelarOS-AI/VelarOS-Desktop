@@ -285,7 +285,7 @@ test('searchMemories penalizes stale memories during final ranking', async () =>
   assert.ok((results[0]?.score ?? 0) > (results[1]?.score ?? 0))
 })
 
-test('searchMemories filters same-session future branch memories by lineage', async () => {
+test('searchMemories filters same-session abandoned future memories by lineage', async () => {
   let touchedIds: string[] = []
   const repository = {
     searchText: () => [
@@ -301,7 +301,7 @@ test('searchMemories filters same-session future branch memories by lineage', as
         memory_id: 'abandoned-future',
         title: '旧未来记忆',
         summary: '',
-        content: '已经被时间旅行放弃的未来',
+        content: '已经被线性回退放弃的未来',
         tags: 'coding',
         rank: -11,
       },

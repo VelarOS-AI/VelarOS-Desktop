@@ -79,7 +79,6 @@ export interface ChatSessionPaneComposerCapabilities {
 }
 
 export interface ChatSessionPaneExecutionCapabilities {
-  createSessionBranch?: (name: string) => Promise<void>
   dismissStickyDockItem: (itemId: string) => void
   resolveConfirmation: (...args: ResolveConfirmationArgs) => void | Promise<void>
   rewindToMessage: (
@@ -186,10 +185,6 @@ export function ChatSessionPaneSurface({
         onOpenRecalledMemory={onOpenRecalledMemory}
         onOpenWorkspacePath={onOpenWorkspacePath}
         onReviewFileChanges={onReviewFileChanges}
-        onCreateSessionBranch={optionalWhen(
-          !conversationReadOnly,
-          capabilities.execution.createSessionBranch
-        )}
         onResolveConfirmation={optionalWhen(!conversationReadOnly, (...args) => {
           void capabilities.execution.resolveConfirmation(...args)
         })}

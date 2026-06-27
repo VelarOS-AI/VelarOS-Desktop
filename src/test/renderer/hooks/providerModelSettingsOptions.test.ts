@@ -93,6 +93,9 @@ test('model settings exposes automatic thinking translation as a model behavior 
   const sectionSource = readRepoFile(
     'src/renderer/src/components/settings/model/ModelSettingsSection.tsx'
   )
+  const cardSource = readRepoFile(
+    'src/renderer/src/components/business/model/ThinkingTranslationSettingsCard.tsx'
+  )
   const contextSource = readRepoFile('src/renderer/src/hooks/app/provider/appContext.shared.ts')
   const providerSource = readRepoFile('src/renderer/src/hooks/app/provider/AppConfigProvider.tsx')
   const actionSource = readRepoFile('src/renderer/src/hooks/app/provider/useSystemConfigActions.ts')
@@ -108,6 +111,10 @@ test('model settings exposes automatic thinking translation as a model behavior 
   assert.match(sectionSource, /ThinkingTranslationSettingsCard/u)
   assert.match(zhMessages, /thinkingAutoTranslateLabel: '自动翻译思考过程'/u)
   assert.match(enMessages, /thinkingAutoTranslateLabel: 'Auto-translate thinking'/u)
+  assert.doesNotMatch(hookSource, /reasoningLanguageOptions/u)
+  assert.doesNotMatch(cardSource, /reasoningLanguageLabel/u)
+  assert.doesNotMatch(cardSource, /onReasoningLanguageChange/u)
+  assert.doesNotMatch(cardSource, /<Select/u)
 })
 
 test('model settings exposes default model as editable remote suggestions', () => {

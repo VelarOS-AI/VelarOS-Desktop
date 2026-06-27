@@ -971,6 +971,44 @@ test('ToolRegistry emits history-compatible schemas for registered unavailable h
   assert.deepEqual(currentVisibleToolNames, [])
 })
 
+test('ToolRegistry toAiTools isolates cross-workspace tools by active space', () => {
+  const registry = new ToolRegistry()
+  const leaf: VelaTool<Record<string, never>> = {
+    description: createToolDescription('leaf tool'),
+    schema: z.object({}),
+    permissions: [],
+    execute: async () => null,
+  }
+  registry.register('bash', leaf, 'system-control')
+  registry.register('ws_read', leaf, 'workspace-inspect')
+  registry.register('tool_map', leaf, 'general')
+
+  const ctxFor = (hasRoot: boolean): ToolContext =>
+    ({
+      ...createToolContext(),
+      hasWorkspaceRoot: () => hasRoot,
+      isBrowserModeActive: () => false,
+      getCurrentVisibleToolNames: () => [],
+      setCurrentVisibleToolNames: () => undefined,
+      codingSession: {
+        ...createToolContext().codingSession,
+        hasActiveToolCategoryAccess: () => true,
+      },
+    }) as ToolContext
+
+  // 系统工作区（无 root）：系统类工具 + 共享(general)在；项目类工具被隔离。
+  const systemKeys = Object.keys(registry.toAiTools(ctxFor(false)))
+  assert.equal(systemKeys.includes('bash'), true)
+  assert.equal(systemKeys.includes('tool_map'), true)
+  assert.equal(systemKeys.includes('ws_read'), false)
+
+  // 项目工作区（有 root）：项目类工具 + 共享在；系统类工具被隔离。
+  const projectKeys = Object.keys(registry.toAiTools(ctxFor(true)))
+  assert.equal(projectKeys.includes('ws_read'), true)
+  assert.equal(projectKeys.includes('tool_map'), true)
+  assert.equal(projectKeys.includes('bash'), false)
+})
+
 test('ToolRegistry serializes model tools in the prepared allow-list order', () => {
   const registry = new ToolRegistry()
   registry.register('resident_first', visibleTool, 'general')

@@ -17,6 +17,7 @@ import type {
 import { useHtmlArtifactRepairBridge } from '@hooks/chat/bridges/useHtmlArtifactRepairBridge'
 import { usePromptFeaturesEnabledBridge } from '@hooks/chat/bridges/usePromptFeaturesEnabledBridge'
 import { useWidgetPromptBridge } from '@hooks/chat/bridges/useWidgetPromptBridge'
+import { useWorkspaceSwitchContinueBridge } from '@hooks/chat/bridges/useWorkspaceSwitchContinueBridge'
 import { useChatComposerDraftState } from '@hooks/chat/composer/useChatComposerDraftState'
 import { useChatComposerOptions } from '@hooks/chat/composer/useChatComposerOptions'
 import { useChatComposerSubmission } from '@hooks/chat/composer/useChatComposerSubmission'
@@ -31,7 +32,6 @@ import { useWorkbenchChatActionBridge } from '@/features/workbench'
 
 import type { UseChatPageComposerSurfaceParams } from './composerSurfaceParams'
 import { createPreflightDecisionPendingMessage } from './pendingPreflightDecisionMessage.pure'
-import { useChatPageComposerCheckpointPromptRestore } from './useChatPageComposerCheckpointPromptRestore'
 import { useChatPageComposerDraftInteractions } from './useChatPageComposerDraftInteractions'
 import { useChatPageComposerMonotonicSessionSync } from './useChatPageComposerMonotonicSessionSync'
 import { useChatPageComposerRestoreMessage } from './useChatPageComposerRestoreMessage'
@@ -277,6 +277,26 @@ export function useChatPageComposerDraftQueueSubmission({
     workspaceContextId: currentSession.activeWorkspaceContextId,
   })
 
+  // 批准整体切换工作区后自动续跑：发一条 guidance 消息，让 agent 在新工作区继续之前暂停的任务。
+  const handleWorkspaceSwitchedContinue = useMemoizedFn(
+    async ({ targetPath }: { targetPath: string }): Promise<void> => {
+      const text = `已切换到工作区「${targetPath}」。请在新工作区继续执行之前因切换工作区而暂停的任务。`
+      await sendMessage({
+        displayText: text,
+        summary: text.truncate(160),
+        attachments: [],
+        isGuidance: true,
+        serialized: { role: 'user', textBlocks: [text], toolCalls: [] },
+      })
+    }
+  )
+
+  useWorkspaceSwitchContinueBridge({
+    onContinue: handleWorkspaceSwitchedContinue,
+    sessionId: currentSession.id,
+    workspaceContextId: currentSession.activeWorkspaceContextId,
+  })
+
   const submitQueuedComposerDraft = useMemoizedFn(
     (item: QueuedComposerDraft): Promise<boolean> =>
       submitComposerDraft({
@@ -323,11 +343,6 @@ export function useChatPageComposerDraftQueueSubmission({
     sessionId: currentSession.id,
     composerDraftLatest,
     monotonic: { start, completeIfActive, isActive },
-  })
-
-  useChatPageComposerCheckpointPromptRestore({
-    currentSession,
-    composerDraftLatest,
   })
 
   return {

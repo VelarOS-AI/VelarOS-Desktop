@@ -29,10 +29,7 @@ import { BubbleTooltip } from '@velaros/ui/primitives/overlays/Tooltip'
 
 import { useSystemConfig } from '@hooks/app/provider/AppConfigProvider'
 import type { ChatMessageRunMarker } from '@hooks/chat'
-import {
-  type MarkdownTailUiSlot,
-  useMessageMarkdownComponents,
-} from '@hooks/chat/messages/useMessageMarkdownComponents'
+import { useMessageMarkdownComponents } from '@hooks/chat/messages/useMessageMarkdownComponents'
 import { useTimerScope } from '@hooks/generic'
 import { useDisclosurePresence } from '@hooks/ui/useDisclosurePresence'
 import {
@@ -863,29 +860,15 @@ function MessageMarkdownBlockInner({
   onOpenWorkspacePath?: (path: string) => unknown
 }): Nullable<ReactElement> {
   const { t } = useI18n()
-  const tailUiSlotRef = useRef<MarkdownTailUiSlot>(null)
-  if (tailMarker && !tailUiSlotRef.current) {
-    tailUiSlotRef.current = { consumed: false }
-  }
-  if (!tailMarker) {
-    tailUiSlotRef.current = null
-  }
-  if (tailUiSlotRef.current) {
-    tailUiSlotRef.current.consumed = false
-  }
-
   const tailMarkerNode = useMemo(
     () => (tailMarker ? <MessageStatusMarker marker={tailMarker} /> : null),
     [tailMarker]
   )
   const streamdownText = useMemo(() => prepareStreamdownMarkdownText(block.text), [block.text])
   const components = useMessageMarkdownComponents(
-    streamdownText,
-    tailMarkerNode,
     onOpenBrowserLink,
     onOpenWorkspacePath,
     t('browser.openExternal'),
-    optionalWhen(tailMarker, tailUiSlotRef),
     { isStreaming: false }
   )
 
@@ -894,6 +877,7 @@ function MessageMarkdownBlockInner({
   return (
     <div className={cx('markdownContent', block.tone === 'error' && 'markdownError')}>
       <MessageStreamdown text={streamdownText} isStreaming={false} components={components} />
+      {tailMarkerNode ? <div className={styles.statusMarkerRow}>{tailMarkerNode}</div> : null}
     </div>
   )
 }
@@ -916,17 +900,6 @@ function StreamingTextBlockInner({
   onOpenWorkspacePath?: (path: string) => unknown
 }): Nullable<ReactElement> {
   const { t } = useI18n()
-  const tailUiSlotRef = useRef<MarkdownTailUiSlot>(null)
-  if (tailMarker && !tailUiSlotRef.current) {
-    tailUiSlotRef.current = { consumed: false }
-  }
-  if (!tailMarker) {
-    tailUiSlotRef.current = null
-  }
-  if (tailUiSlotRef.current) {
-    tailUiSlotRef.current.consumed = false
-  }
-
   const tailMarkerNode = useMemo(
     () => (tailMarker ? <MessageStatusMarker marker={tailMarker} /> : null),
     [tailMarker]
@@ -939,12 +912,9 @@ function StreamingTextBlockInner({
   })
   const streamdownText = visibleStreamdownText
   const components = useMessageMarkdownComponents(
-    streamdownText,
-    tailMarkerNode,
     onOpenBrowserLink,
     onOpenWorkspacePath,
     t('browser.openExternal'),
-    optionalWhen(tailMarker, tailUiSlotRef),
     { isStreaming: animateText }
   )
 
@@ -958,6 +928,7 @@ function StreamingTextBlockInner({
           isStreaming={animateText}
           components={components}
         />
+        {tailMarkerNode ? <div className={styles.statusMarkerRow}>{tailMarkerNode}</div> : null}
       </div>
     </div>
   )

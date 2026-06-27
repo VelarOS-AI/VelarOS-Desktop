@@ -23,12 +23,6 @@ import {
 const StopRewindSourcePath = resolve(
   'src/renderer/src/hooks/chat/runtime/hooks/useChatExecutionActions/useChatExecutionStopRewind.ts'
 )
-const BranchesSourcePath = resolve(
-  'src/renderer/src/hooks/chat/runtime/hooks/useChatExecutionActions/useChatExecutionBranches.ts'
-)
-const CheckpointTravelSourcePath = resolve(
-  'src/renderer/src/hooks/chat/runtime/hooks/useChatExecutionActions/useChatExecutionCheckpointTravel.ts'
-)
 const SendMessageSourcePath = resolve(
   'src/renderer/src/hooks/chat/runtime/hooks/useChatExecutionActions/useChatExecutionSendMessage.ts'
 )
@@ -175,43 +169,22 @@ test('prepared chat execution does not start after a user abort', () => {
 
 test('history mutation guards check only the active workspace context stream', () => {
   const stopRewindSource = readFileSync(StopRewindSourcePath, 'utf8')
-  const branchesSource = readFileSync(BranchesSourcePath, 'utf8')
-  const checkpointTravelSource = readFileSync(CheckpointTravelSourcePath, 'utf8')
 
   assert.match(
     stopRewindSource,
     /isChatStreamActive\(\s*currentSession\.id,\s*currentSession\.activeWorkspaceContextId\s*\)/u
   )
-  assert.match(
-    branchesSource,
-    /isChatStreamActive\(\s*session\.id,\s*session\.activeWorkspaceContextId\s*\)/u
-  )
-  assert.match(
-    checkpointTravelSource,
-    /isChatStreamActive\(\s*session\.id,\s*session\.activeWorkspaceContextId\s*\)/u
-  )
   assert.doesNotMatch(stopRewindSource, /isAnyChatStreamActiveForSourceSession/u)
-  assert.doesNotMatch(branchesSource, /isAnyChatStreamActiveForSourceSession/u)
-  assert.doesNotMatch(checkpointTravelSource, /isAnyChatStreamActiveForSourceSession/u)
   assert.doesNotMatch(stopRewindSource, /streamingRef\.current/u)
-  assert.doesNotMatch(branchesSource, /hasActiveRun\(session,\s*streamingRef\.current\)/u)
-  assert.doesNotMatch(
-    checkpointTravelSource,
-    /hasActiveRun\(session,\s*streamingRef\.current\)/u
-  )
 })
 
 test('workspace checkpoint captures are limited to the active workspace context root', () => {
   const stopRewindSource = readFileSync(StopRewindSourcePath, 'utf8')
-  const branchesSource = readFileSync(BranchesSourcePath, 'utf8')
-  const checkpointTravelSource = readFileSync(CheckpointTravelSourcePath, 'utf8')
   const sendMessageSource = readFileSync(SendMessageSourcePath, 'utf8')
   const checkpointDiffSource = readFileSync(WorkspaceCheckpointDiffCaptureSourcePath, 'utf8')
 
   assert.match(sendMessageSource, /rootPath:\s*currentSession\.projectRef/u)
-  assert.match(branchesSource, /rootPath:\s*session\.projectRef/u)
-  assert.match(checkpointTravelSource, /rootPath:\s*session\.projectRef/u)
-  assert.match(stopRewindSource, /rootPath:\s*currentSession\.projectRef/u)
+  assert.doesNotMatch(stopRewindSource, /captureWorkspaceCheckpoint/u)
   assert.match(checkpointDiffSource, /rootPath:\s*completedSession\.projectRef/u)
 })
 
@@ -244,28 +217,15 @@ test('rewind state mutation is scoped to the active workspace context', () => {
   assert.doesNotMatch(stopRewindSource, /rewindSessionBeforeMessage\(/u)
 })
 
-test('checkpoint travel and branch mutations are scoped to the active workspace context', () => {
-  const branchesSource = readFileSync(BranchesSourcePath, 'utf8')
-  const checkpointTravelSource = readFileSync(CheckpointTravelSourcePath, 'utf8')
+test('rewind keeps a linear destructive history instead of archiving future branches', () => {
+  const stopRewindSource = readFileSync(StopRewindSourcePath, 'utf8')
 
-  assert.match(checkpointTravelSource, /updateSessionWorkspaceContext/u)
-  assert.match(
-    checkpointTravelSource,
-    /updateSessionWorkspaceContext\(\s*current,\s*workspaceContextId,/u
-  )
-  assert.match(branchesSource, /updateSessionWorkspaceContext/u)
-  assert.match(
-    branchesSource,
-    /updateSessionWorkspaceContext\(\s*current,\s*workspaceContextId,/u
-  )
-  assert.doesNotMatch(
-    checkpointTravelSource,
-    /updateSession\(sessionId,\s*\(current\)\s*=>\s*restoreSessionTo/u
-  )
-  assert.doesNotMatch(
-    branchesSource,
-    /updateSession\(sessionId,\s*\(current\)\s*=>\s*\{\s*const next = createBranchFromSource\(current/u
-  )
+  assert.doesNotMatch(stopRewindSource, /archiveRewindFutureIntoBranch/u)
+  assert.doesNotMatch(stopRewindSource, /archiveFutureBranch/u)
+  assert.doesNotMatch(stopRewindSource, /futureBranch/u)
+  assert.doesNotMatch(stopRewindSource, /futureWorkspace/u)
+  assert.doesNotMatch(stopRewindSource, /captureWorkspaceCheckpoint/u)
+  assert.match(stopRewindSource, /deleteWorkspaceCheckpoints/u)
 })
 
 test('interrupting a workspace context stream updates the source session workspace context', () => {

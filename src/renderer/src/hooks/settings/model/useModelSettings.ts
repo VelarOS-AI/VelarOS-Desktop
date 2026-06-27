@@ -8,7 +8,6 @@ import { isOpenRouterCompatibleProvider } from '@velaros/core/constants/modelCat
 import type {
   AgentProviderAdapterConfig,
   ChatProviderId,
-  ReasoningLanguagePreference,
 } from '@velaros/core/types'
 
 import type {
@@ -191,21 +190,10 @@ export function useModelSettings(): UseModelSettingsReturn {
     copy: {
       autoTranslateLabel: t('settings.thinkingAutoTranslateLabel'),
       autoTranslateHint: t('settings.thinkingAutoTranslateHint'),
-      reasoningLanguageLabel: t('settings.reasoningLanguageLabel'),
-      reasoningLanguageHint: t('settings.reasoningLanguageHint'),
     },
     autoTranslateThinking: thinking.autoTranslateThinking,
-    reasoningLanguage: thinking.reasoningLanguage,
-    reasoningLanguageOptions: [
-      { value: 'auto', label: t('settings.reasoningLanguageAuto') },
-      { value: 'zh', label: t('settings.reasoningLanguageChinese') },
-      { value: 'en', label: t('settings.reasoningLanguageEnglish') },
-    ],
     onAutoTranslateThinkingChange: (enabled: boolean) => {
       void thinking.setAutoTranslateThinking(enabled)
-    },
-    onReasoningLanguageChange: (preference: ReasoningLanguagePreference) => {
-      void thinking.setConfig({ reasoningLanguage: preference })
     },
   }
 

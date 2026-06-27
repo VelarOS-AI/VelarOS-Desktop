@@ -4,6 +4,7 @@ import { AppError } from '@velaros/core/error'
 import { Result } from '@velaros/core/result'
 import type { ContentBlock } from '@velaros/core/types'
 
+import { WorkspaceSwitchedContinueEventName } from '@hooks/chat/bridges/useWorkspaceSwitchContinueBridge'
 import { useLatest, useLockFn } from '@hooks/generic'
 import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
 import { persistSessionWorkspaceOverview } from '@hooks/workspace/sessionWorkspacePersistence'
@@ -58,6 +59,16 @@ export function useWorkspaceSwitchSuggestionViewModel({
 
       persistSessionWorkspaceOverview(owningSessionId, overview)
       setStatus('done')
+      // 切换成功后让当前任务在新工作区自动续跑（类比子 agent 收到任务自动继续）：
+      // 派发事件，由 chat 运行时桥接成一条 guidance 续跑消息。
+      window.dispatchEvent(
+        new CustomEvent(WorkspaceSwitchedContinueEventName, {
+          detail: {
+            sessionId: owningSessionId,
+            targetPath,
+          },
+        })
+      )
       messageLatest.current.success({
         title: tLatest.current('workspaceSwitchSuggestion.switchedTitle'),
         description: tLatest.current('workspaceSwitchSuggestion.switchedDescription', {

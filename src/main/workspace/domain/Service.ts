@@ -748,12 +748,12 @@ class WorkspaceDomainService {
     return [...paths]
   }
 
-  // ── 会话级时间旅行：工作区检查点（git 影子快照）─────────────────────────
+  // ── 线性回退：工作区检查点（git 影子快照）───────────────────────────────
 
   /**
    * 捕获当前工作区为一个会话检查点。
    *
-   * 非 git 根（或捕获失败）时返回 `unsupported`，检查点退化为仅对话时间旅行（不报错）。
+   * 非 git 根（或捕获失败）时返回 `unsupported`，检查点退化为仅对话回退（不报错）。
    * 底层只写私有 ref、用隔离 index，绝不触碰用户分支/HEAD/index/stash。
    */
   public async captureWorkspaceCheckpoint(input: {

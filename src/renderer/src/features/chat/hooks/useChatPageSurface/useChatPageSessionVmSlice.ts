@@ -20,8 +20,6 @@ import { buildChatManualTestPrompts } from '@/features/chat/models/chatManualTes
 import type { UseChatPageChatContextSliceResult } from './useChatPageChatContextSlice'
 import type { UseChatPageWorkspaceBrowserSliceResult } from './useChatPageWorkspaceBrowserSlice'
 
-const BrowserWorkspacePromptFeatureId = 'browser' satisfies ChatPromptFeatureId
-const BrowserWorkspaceLockedPromptFeatures: ChatPromptFeatureId[] = [BrowserWorkspacePromptFeatureId]
 const EmptyLockedPromptFeatures: ChatPromptFeatureId[] = []
 
 export interface UseChatPageSessionVmSliceParams {
@@ -51,9 +49,8 @@ export function useChatPageSessionVmSlice({
 }: UseChatPageSessionVmSliceParams): UseChatPageSessionVmSliceResult {
   const { browserSurface, workspaceOverview } = workspaceBrowser
   const isBrowserLayoutActive = browserSurface.isBrowserLayoutActive || browserStartPageActive
-  const lockedPromptFeatures: ChatPromptFeatureId[] = isBrowserLayoutActive
-    ? BrowserWorkspaceLockedPromptFeatures
-    : EmptyLockedPromptFeatures
+  // 浏览器是独立工作区，不再作为 prompt feature 锁定；这里恒为空锁定集。
+  const lockedPromptFeatures: ChatPromptFeatureId[] = EmptyLockedPromptFeatures
 
   const chrome = useChatPageChromeState({
     isBrowserLayoutActive,
@@ -93,33 +90,6 @@ export function useChatPageSessionVmSlice({
     [chat.chatRuntime.queuedMessages, composer.preflightDecisionMessages]
   )
   const { clearBrowserElementSelections } = composer
-  const composerPromptFeatures = composer.control.input.features?.promptFeatures ?? []
-  const setComposerPromptFeatures = composer.control.input.features?.onPromptFeaturesChange
-  const wasBrowserLayoutActiveRef = useRef(isBrowserLayoutActive)
-
-  useEffect(() => {
-    if (!setComposerPromptFeatures) {
-      wasBrowserLayoutActiveRef.current = isBrowserLayoutActive
-      return
-    }
-
-    const hasBrowserPlugin = composerPromptFeatures.includes(BrowserWorkspacePromptFeatureId)
-    if (isBrowserLayoutActive) {
-      if (!hasBrowserPlugin) {
-        setComposerPromptFeatures([...composerPromptFeatures, BrowserWorkspacePromptFeatureId])
-      }
-      wasBrowserLayoutActiveRef.current = true
-      return
-    }
-
-    if (wasBrowserLayoutActiveRef.current && hasBrowserPlugin) {
-      setComposerPromptFeatures(
-        composerPromptFeatures.filter((feature) => feature !== BrowserWorkspacePromptFeatureId)
-      )
-    }
-
-    wasBrowserLayoutActiveRef.current = false
-  }, [composerPromptFeatures, isBrowserLayoutActive, setComposerPromptFeatures])
 
   useEffect(() => {
     if (isBrowserLayoutActive) return

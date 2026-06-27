@@ -100,9 +100,7 @@ function AppConfigProvider({ children }: { children: React.ReactNode }): React.R
     modelProvider: {
       thinking: {
         autoTranslateThinking: runtimeConfig.autoTranslateThinking,
-        reasoningLanguage: runtimeConfig.reasoningLanguage,
         setAutoTranslateThinking: systemConfigActions.setAutoTranslateThinking,
-        setConfig: systemConfigActions.setThinkingConfig,
       },
       providerRuntimeConfigs: runtimeConfig.providerRuntimeConfigs,
       openRouter: runtimeConfig.openRouter,

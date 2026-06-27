@@ -107,7 +107,6 @@ export function AssistantMessageBubble({
   onOpenFileChange,
   onOpenWorkspacePath,
   onReviewFileChanges,
-  onCreateBranch,
   activeUserActionCardIds,
   onResolveUserActionCard,
   onTranslateThinkingBlock,
@@ -142,7 +141,6 @@ export function AssistantMessageBubble({
   onOpenFileChange?: (entry: FileChangeSummaryListEntry) => void | Promise<void>
   onOpenWorkspacePath?: (path: string) => unknown
   onReviewFileChanges?: (entries: FileChangeSummaryListEntry[]) => void | Promise<void>
-  onCreateBranch?: (name: string) => void | Promise<void>
   activeUserActionCardIds?: readonly string[]
   onResolveUserActionCard?: (request: UserActionCardResult) => void | Promise<void>
   onTranslateThinkingBlock?: (request: {
@@ -319,9 +317,7 @@ export function AssistantMessageBubble({
             answerCostEstimate={answerCostEstimate}
             copyLabel={t('chat.copyAnswer')}
             copiedLabel={t('chat.codeBlockCopied')}
-            createBranchLabel={t('chat.branchCreateFromMessage')}
             locale={locale}
-            onCreateBranch={onCreateBranch}
           />
         )}
       </div>

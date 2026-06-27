@@ -49,7 +49,7 @@ function createContext(
 ): ToolContext {
   const permissions = input.permissions ?? ['fs:read']
   const activeCategories = input.activeCategories
-  const enabledPromptFeatures = input.enabledPromptFeatures ?? ['office', 'browser', 'widget']
+  const enabledPromptFeatures = input.enabledPromptFeatures ?? ['office', 'widget']
   const visibleToolNames = input.visibleToolNames ?? []
 
   return {
@@ -314,7 +314,7 @@ test('ToolSpace resolver uses capability pages instead of rebuilding tool pages 
     codingSession: {
       hasToolCategoryAccess: () => true,
       isToolCategoryAllowed: () => true,
-      getEnabledPromptFeatures: () => ['browser'],
+      getEnabledPromptFeatures: () => ['office'],
     },
     hasWorkspaceRoot: () => true,
     isBrowserModeActive: () => false,
@@ -338,7 +338,8 @@ test('ToolSpace resolver uses capability pages instead of rebuilding tool pages 
   const toolPage = pages.find((page) => page.id === 'tool:capability_only_tool')
 
   assert.ok(pages.some((page) => page.id === 'capability:workspace-inspect'))
-  assert.ok(pages.some((page) => page.kind === 'plugin'))
+  // office 插件归系统工作区，在项目工作区被隔离，不再追加为插件页。
+  assert.equal(pages.some((page) => page.kind === 'plugin'), false)
   assert.equal(pages.some((page) => page.id === 'tool:legacy_rebuilt_tool'), false)
   assert.equal(listToolsCalled, false)
   assert.equal(toolPage?.availability, 'requires_user_action')

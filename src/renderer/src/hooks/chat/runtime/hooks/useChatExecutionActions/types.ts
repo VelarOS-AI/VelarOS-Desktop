@@ -26,7 +26,6 @@ export interface UseChatExecutionActionsOptions {
   updateSession: (sessionId: string, updater: (session: ChatSession) => ChatSession) => void
   bumpConversationVersion: () => void
   runWorkspaceMutationQueued: WithWorkspaceMutationLock
-  withWorkspaceMutationLock: WithWorkspaceMutationLock
   markSessionStreaming: (sessionId: string, streaming: boolean) => void
   isSessionStreaming: (sessionId: string) => boolean
   setPendingClientRequest: (sessionId: string, request: Nullable<SerializedMessage[]>) => void
@@ -44,22 +43,4 @@ export interface UseChatExecutionActionsReturn {
     messageId: string,
     options?: { restoreFiles?: boolean }
   ) => Promise<Nullable<ChatMessage>>
-  travelToCheckpoint: (checkpointId: string, options?: { restoreFiles?: boolean }) => Promise<void>
-  travelStepBack: (options?: { restoreFiles?: boolean }) => Promise<void>
-  travelStepForward: (options?: { restoreFiles?: boolean }) => Promise<void>
-  travelToHead: (options?: { restoreFiles?: boolean }) => Promise<void>
-  /** 会话内分支动作按域分组，避免在消费侧打散成扁平字段。 */
-  sessionBranchActions: SessionBranchActions
-}
-
-export interface SessionBranchSwitchOptions {
-  /** 是否同时还原工作区文件（false 时仅切换对话分支，不动磁盘）。默认 false。 */
-  restoreFiles?: boolean
-}
-
-export interface SessionBranchActions {
-  createSessionBranch: (name: string, sourceBranchId?: LooseOptional<string>) => Promise<void>
-  switchSessionBranch: (branchId: string, options?: SessionBranchSwitchOptions) => Promise<void>
-  renameSessionBranch: (branchId: string, name: string) => void
-  deleteSessionBranch: (branchId: string) => Promise<void>
 }

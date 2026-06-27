@@ -85,7 +85,6 @@ import { CodingSessionTracker } from './CodingSessionTracker'
 import { type ModelRuntime } from './ModelRuntime'
 import { resolveSubAgentExecutionKey, type SubAgentDispatcher } from './SubAgentDispatcher'
 
-const BrowserPromptFeatureId = 'browser' satisfies ChatPromptFeatureId
 interface AgentRunnerConfig extends AgentConfig {
   /** Coordinator 预解析出的单次执行 surface，进入 loop 前会被消费并移出通用 AgentConfig。 */
   surfaceProfile?: AgentSurfaceProfile
@@ -387,7 +386,6 @@ class AgentRunner {
       // promptFeatures 会打开额外工具类别；运行态事实（如浏览器模式）在这里统一补齐。
       const requestedPromptFeatures = this.resolveRuntimePromptFeatures({
         promptFeatures: runtimeConfig.promptFeatures,
-        browserModeActive,
       })
       const surfaceProfile =
         resolvedSurfaceProfile ?? this.resolveAgentSurfaceProfile(runtimeConfig)
@@ -920,13 +918,10 @@ class AgentRunner {
 
   private resolveRuntimePromptFeatures(args: {
     promptFeatures?: readonly ChatPromptFeatureId[]
-    browserModeActive: boolean
   }): ChatPromptFeatureId[] {
-    const runtimePromptFeatures: ChatPromptFeatureId[] = args.browserModeActive
-      ? [BrowserPromptFeatureId]
-      : []
-
-    return normalizePromptFeatures([...(args.promptFeatures ?? []), ...runtimePromptFeatures])
+    // 浏览器不再是 prompt feature，而是独立工作区；浏览器模式由 browserModeActive 直接驱动
+    // prompt 段落与工具暴露，这里不再注入 browser 特性。
+    return normalizePromptFeatures([...(args.promptFeatures ?? [])])
   }
 
   private createWorkspaceCrewRuntimeForTurn(args: {
@@ -1196,7 +1191,7 @@ class AgentRunner {
       workspaceContextId: targetWorkspaceContextId,
       abortController: delegateAbortController,
       workspaceSandboxEnabled: !readonly,
-      promptFeatures: browserTarget ? [BrowserPromptFeatureId] : [],
+      promptFeatures: [],
       browserControlMode: backgroundBrowserTarget ? 'code-first' : args.config.browserControlMode,
     }
     const targetDispatchConfig: AgentConfig = {
@@ -1205,7 +1200,7 @@ class AgentRunner {
       workspaceContextId: targetWorkspaceContextId,
       abortController: delegateAbortController,
       workspaceSandboxEnabled: !readonly,
-      promptFeatures: browserTarget ? [BrowserPromptFeatureId] : [],
+      promptFeatures: [],
       browserControlMode: backgroundBrowserTarget
         ? 'code-first'
         : args.dispatchConfig.browserControlMode,

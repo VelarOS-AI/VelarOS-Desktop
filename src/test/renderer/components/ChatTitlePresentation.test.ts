@@ -64,30 +64,13 @@ test('app top bar does not render a session title before the workspace control',
 test('app top bar no longer renders branch history in the top-left workspace slot', () => {
   const source = readRendererFile('App.tsx')
   const controls = readRendererFile('features/chat/surfaces/ChatTopBarControls.tsx')
-  const control = readRendererFile('components/chat/ChatSessionBranchTopBarControl.tsx')
-  const styles = readRendererFile('styles/components/chat/ChatBranchControl.module.css')
-  const topBarAnchorRule = readCssRuleBody(styles, '.anchorTopBar')
 
   assert.match(source, /LazyChatTopBarControls/u)
   assert.match(controls, /region === 'dock'[\s\S]*ChatSpaceSwitcher/u)
   assert.doesNotMatch(controls, /topBarWorkspaceControls/u)
   assert.doesNotMatch(controls, /ChatSessionBranchTopBarControl/u)
-  assert.doesNotMatch(control, /TopBarControlFrame/u)
-  assert.doesNotMatch(control, /TopBarControlMain/u)
-  assert.doesNotMatch(control, /TopBarControlActionGroup/u)
-  assert.doesNotMatch(control, /resolveHistoryTurnUserTitle/u)
-  assert.doesNotMatch(control, /getBranchDisplayName/u)
-  assert.doesNotMatch(control, /checkpointHistory/u)
-  assert.doesNotMatch(
-    control,
-    /styles\/components\/chat\/ChatSessionBranchTopBarControl\.module\.css/u
-  )
-  assert.match(control, /<ChatBranchControl variant="topbar" \/>/u)
-  assert.match(topBarAnchorRule, /width:\s*var\(--ui-icon-button-sm\)/u)
-  assert.match(topBarAnchorRule, /height:\s*var\(--ui-icon-button-sm\)/u)
-  assert.match(topBarAnchorRule, /min-width:\s*var\(--ui-icon-button-sm\)/u)
-  assert.match(topBarAnchorRule, /min-height:\s*var\(--ui-icon-button-sm\)/u)
-  assert.doesNotMatch(topBarAnchorRule, /height:\s*100%/u)
+  assert.doesNotMatch(source, /ChatSessionBranchTopBarControl/u)
+  assert.doesNotMatch(source, /ChatBranchControl/u)
 })
 
 test('app delegates chat top bar business controls to the chat surface boundary', () => {
@@ -206,25 +189,16 @@ test('sail mark removes wave rendering globally', () => {
   assert.doesNotMatch(examples, /showWaves/u)
 })
 
-test('completed assistant footer exposes a create branch action next to copy and memory', () => {
+test('completed assistant footer no longer exposes a create branch action', () => {
   const footer = readRendererFile('components/chat/conversation/bubbles/AssistantMessageFooter.tsx')
   const bubbleActions = readRendererFile(
     'components/chat/conversation/actions/MessageBubbleActions.tsx'
   )
 
-  assert.match(footer, /MessageCreateBranchButton/u)
-  assert.match(footer, /onCreateBranch/u)
-  assert.match(bubbleActions, /export function MessageCreateBranchButton/u)
-  assert.match(bubbleActions, /GitBranchIcon/u)
-})
-
-test('assistant footer create branch action is not scoped to system space', () => {
-  const viewModel = readRendererFile('hooks/chat/conversation/useChatConversationViewModel.ts')
-  const pane = readRendererFile('components/chat/conversation/layout/ChatConversationPane.tsx')
-
-  assert.match(viewModel, /space:\s*currentSession\.space/u)
-  assert.doesNotMatch(pane, /canMutateSessionBranches/u)
-  assert.doesNotMatch(pane, /canMutateSessionBranches\(\{\s*space\s*\}\)/u)
+  assert.doesNotMatch(footer, /MessageCreateBranchButton/u)
+  assert.doesNotMatch(footer, /onCreateBranch/u)
+  assert.doesNotMatch(bubbleActions, /export function MessageCreateBranchButton/u)
+  assert.doesNotMatch(bubbleActions, /GitBranchIcon/u)
 })
 
 test('message rewind dialog keeps file rollback choice scoped and concise', () => {
@@ -306,59 +280,4 @@ test('browser stage owns a browser-style error page for failed loads', () => {
   assert.match(browserStageStyles, /\.browserErrorFileIcon/u)
   assert.match(browserStageStyles, /\.browserErrorSuggestions/u)
   assert.match(browserStageStyles, /\.browserErrorCode/u)
-})
-
-test('branch control keeps the persistent tree and moves timeline details into a right-side hierarchy panel', () => {
-  const source = readRendererFile('components/chat/ChatBranchControl.tsx')
-  const panelSource = readRendererFile('components/chat/ChatBranchControlPanel.tsx')
-  const viewModel = readRendererFile('hooks/chat/state/useChatBranchControlViewModel.ts')
-  const styles = readRendererFile('styles/components/chat/ChatBranchControl.module.css')
-
-  assert.match(viewModel, /useState<Nullable<string>>\(null\)/u)
-  assert.doesNotMatch(source, /useState\(currentSession\.activeBranchId\)/u)
-  assert.doesNotMatch(viewModel, /useState\(currentSession\.activeBranchId\)/u)
-  assert.match(
-    viewModel,
-    /const showTimeline = historyCapabilities\.showTimeline && isPresent\(detailBranchId\)/u
-  )
-  assert.match(source, /LazyChatBranchControlPanel/u)
-  assert.match(source, /ClockCounterClockwiseIcon/u)
-  assert.doesNotMatch(source, /TreeStructureIcon/u)
-  assert.doesNotMatch(source, /const Icon = showBranchTree \?/u)
-  assert.match(panelSource, /ClockCounterClockwiseIcon/u)
-  assert.doesNotMatch(panelSource, /TreeStructureIcon/u)
-  assert.doesNotMatch(panelSource, /AnchorIcon/u)
-  assert.match(
-    panelSource,
-    /const historyTitle = viewModel\.historyTurnTitle \|\| fallbackHistoryTitle/u
-  )
-  assert.match(panelSource, /title=\{historyTitle\}/u)
-  assert.match(viewModel, /resolveHistoryTurnUserTitle/u)
-  assert.match(viewModel, /historyTurnTitle/u)
-  assert.match(panelSource, /StructureTreeView/u)
-  assert.match(
-    viewModel,
-    /setSelectedBranchId\(\(current\) => \(current === branchId \? null : branchId\)\)/u
-  )
-  assert.match(panelSource, /onSelectNode=\{viewModel\.handleSelectBranchNode\}/u)
-  assert.match(panelSource, /showTimeline && selectedTimeline \? \(/u)
-  assert.match(panelSource, /className=\{styles\.timelineFlyout\}/u)
-  assert.doesNotMatch(panelSource, /BusinessCascadingMenu/u)
-  assert.doesNotMatch(panelSource, /className=\{styles\.panelFooter\}/u)
-  assert.doesNotMatch(panelSource, /forms\/Switch/u)
-  assert.doesNotMatch(panelSource, /<Switch/u)
-  assert.doesNotMatch(viewModel, /showRestoreFilesControl/u)
-  assert.doesNotMatch(viewModel, /canToggleRestoreFiles/u)
-  assert.doesNotMatch(viewModel, /setRestoreFiles/u)
-  assert.doesNotMatch(panelSource, /timelineFlyout[\s\S]*panelFooter/u)
-  assert.match(styles, /\.timelineFlyout/u)
-  assert.match(styles, /overflow:\s*visible/u)
-  assert.match(
-    styles,
-    /\.panelTitle\s*\{[\s\S]*overflow-hidden[\s\S]*text-ellipsis[\s\S]*whitespace-nowrap/u
-  )
-  assert.match(styles, /\.panelShell\s*\{[\s\S]*border-radius:\s*inherit/u)
-  assert.match(styles, /\.timelineFlyout\s*\{[\s\S]*border-radius:\s*inherit/u)
-  assert.doesNotMatch(styles, /\.panelExpanded\[data-slot='popover-content'\]/u)
-  assert.doesNotMatch(styles, /\.panelBodyWithTimeline/u)
 })

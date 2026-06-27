@@ -14,8 +14,44 @@ import {
   getDefaultToolCategoriesForSpace,
   getToolCategoriesDisabledBySpaceSwitch,
   getToolSpaceCategoryRule,
+  isToolCategoryHiddenByWorkspaceIsolation,
 } from '@velaros/core/constants/toolSpacePolicy'
 import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
+
+test('isToolCategoryHiddenByWorkspaceIsolation isolates peer workspaces symmetrically', () => {
+  const { Project, Browser, System } = WorkspaceSpaceKind
+  const hidden = (categoryId: Parameters<typeof isToolCategoryHiddenByWorkspaceIsolation>[0], space: WorkspaceSpaceKind) =>
+    isToolCategoryHiddenByWorkspaceIsolation(categoryId, {
+      activeSpace: space,
+      hasProjectWorkspace: space === Project,
+    })
+
+  // 项目工作区：系统类(system-control/office/computer-control)与浏览器类隐藏；项目类与共享保留。
+  assert.equal(hidden('system-control', Project), true)
+  assert.equal(hidden('office', Project), true)
+  assert.equal(hidden('browser', Project), true)
+  assert.equal(hidden('workspace-inspect', Project), false)
+  assert.equal(hidden('code-intelligence', Project), false)
+  assert.equal(hidden('general', Project), false)
+  assert.equal(hidden('web', Project), false)
+  assert.equal(hidden('memory', Project), false)
+
+  // 系统工作区：项目类(workspace-*/code-intelligence/虚拟 workspace)与浏览器类隐藏；系统类与共享保留。
+  assert.equal(hidden('workspace-inspect', System), true)
+  assert.equal(hidden('workspace', System), true)
+  assert.equal(hidden('code-intelligence', System), true)
+  assert.equal(hidden('browser', System), true)
+  assert.equal(hidden('system-control', System), false)
+  assert.equal(hidden('office', System), false)
+  assert.equal(hidden('general', System), false)
+
+  // 浏览器工作区：项目类与系统类隐藏；浏览器类与共享保留。
+  assert.equal(hidden('workspace-inspect', Browser), true)
+  assert.equal(hidden('system-control', Browser), true)
+  assert.equal(hidden('browser', Browser), false)
+  assert.equal(hidden('general', Browser), false)
+  assert.equal(hidden('memory', Browser), false)
+})
 
 test('ToolSpacePolicy classifies category ownership and tiers centrally', () => {
   assert.deepEqual(getToolSpaceCategoryRule('office'), {

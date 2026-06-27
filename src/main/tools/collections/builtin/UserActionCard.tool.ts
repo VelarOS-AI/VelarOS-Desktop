@@ -43,7 +43,7 @@ const showUserActionCards = defineVelaTool<ShowUserActionCardsInput>({
       suitable: ['低成本模型需要快速生成插件、表单、确认或信息卡。'],
       forbidden: ['不要用于自定义表单。'],
       usage: ['传 cards；按 kind 补 formPreset 或 promptFeatures。'],
-      examples: [{ cards: [{ kind: "plugin", title: "开启浏览器", description: "...", blocking: true, promptFeatures: ["browser"] }] }],
+      examples: [{ cards: [{ kind: "plugin", title: "开启办公文档", description: "...", blocking: true, promptFeatures: ["office"] }] }],
       notes: ['复杂卡片使用 guided 或 expert。'],
       schema: presetUserActionCardsSchema,
       normalize: normalizePresetUserActionCards,

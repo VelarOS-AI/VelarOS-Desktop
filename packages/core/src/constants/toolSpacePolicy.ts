@@ -218,6 +218,29 @@ function canUseToolCategoryInSpace(
   return { allowed: true, reason: null }
 }
 
+/**
+ * 该分类是否因「并列工作区隔离」而对当前空间隐藏。
+ *
+ * 三套并列工作区（项目/浏览器/系统）各自的工具禁止在其他工作区暴露。判定：
+ * 1. 分类归属某个具体空间（project/system/browser）且不是当前激活空间 → 隔离；
+ * 2. 需要项目 root 的虚拟聚合页（如 `workspace` 总开关）在非项目空间 → 隔离。
+ *
+ * 与 `canUseToolCategoryInSpace` 的区别：这里只回答「是否跨工作区隐藏」，不掺杂
+ * deniedIn / missing-root / virtual 的可用性细节——发现层据此「整类不发卡」，是
+ * 用户确认的「完全隔离、不做 bootstrap 引导」语义的单一真值。
+ */
+function isToolCategoryHiddenByWorkspaceIsolation(
+  categoryId: ToolCategoryId,
+  state: ToolSpaceRuntimeState
+): boolean {
+  const rule = getToolSpaceCategoryRule(categoryId)
+  const owningSpace = categoryScopeToWorkspaceSpace(rule.scope)
+  if (owningSpace && owningSpace !== state.activeSpace) return true
+  if (rule.requiresProjectRoot && state.activeSpace !== WorkspaceSpaceKind.Project) return true
+
+  return false
+}
+
 function filterToolCategoriesForSpace(
   categories: readonly ToolCategoryId[],
   state: ToolSpaceRuntimeState
@@ -277,6 +300,7 @@ export {
   getToolCategoriesDisabledBySpaceSwitch,
   getToolSpaceCategoriesByScope,
   getToolSpaceCategoryRule,
+  isToolCategoryHiddenByWorkspaceIsolation,
   isToolCategoryOwnedBySpace,
   isWorkspaceBundleMemberCategory,
   toolCategoryRequiresProjectRoot,

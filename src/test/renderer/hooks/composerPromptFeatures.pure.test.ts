@@ -33,10 +33,7 @@ test('Office PDF child features collapse to the PDF active plugin chip', () => {
 })
 
 test('active plugin chips keep prompt feature order across Office children and other plugins', () => {
-  assert.deepEqual(activePluginIds(['widget', 'office-spreadsheet', 'browser']), [
-    'office-spreadsheet',
-    'browser',
-  ])
+  assert.deepEqual(activePluginIds(['widget', 'office-spreadsheet']), ['office-spreadsheet'])
 })
 
 test('workspace sandbox is not modeled as an active plugin chip', () => {
@@ -48,7 +45,8 @@ test('available plugin options include Office parent and child plugin groups', (
 
   assert.equal(optionIds.includes('office'), true)
   assert.equal(optionIds.includes('office-pdf'), true)
-  assert.equal(optionIds.includes('browser'), true)
+  // 浏览器是独立工作区，不再作为「+」菜单插件选项。
+  assert.equal(optionIds.includes('browser'), false)
 })
 
 test('selecting full Office plugin clears Office child selections', () => {

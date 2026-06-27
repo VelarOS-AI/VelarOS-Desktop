@@ -21,44 +21,8 @@ function timelineHasPersistableMessages(
 export function sessionHasPersistableConversation(session: ChatSession): boolean {
   if (timelineHasPersistableMessages(session.messages, session.messagePaging)) return true
 
-  if (
-    session.headSnapshot &&
-    timelineHasPersistableMessages(
-      session.headSnapshot.messages,
-      session.headSnapshot.messagePaging
-    )
-  ) return true
-
-  if (session.branches.some((branch) => {
-    const state = branch.state
-    if (!state) return false
-    if (timelineHasPersistableMessages(state.messages, state.messagePaging)) return true
-    return !!state.headSnapshot &&
-      timelineHasPersistableMessages(
-        state.headSnapshot.messages,
-        state.headSnapshot.messagePaging
-      )
-  })) return true
-
   return session.workspaceContexts.some((context) => {
-    if (timelineHasPersistableMessages(context.messages, context.messagePaging)) return true
-    if (
-      context.headSnapshot &&
-      timelineHasPersistableMessages(
-        context.headSnapshot.messages,
-        context.headSnapshot.messagePaging
-      )
-    ) return true
-    return context.branches.some((branch) => {
-      const state = branch.state
-      if (!state) return false
-      if (timelineHasPersistableMessages(state.messages, state.messagePaging)) return true
-      return !!state.headSnapshot &&
-        timelineHasPersistableMessages(
-          state.headSnapshot.messages,
-          state.headSnapshot.messagePaging
-        )
-    })
+    return timelineHasPersistableMessages(context.messages, context.messagePaging)
   })
 }
 
@@ -92,39 +56,10 @@ function buildCheckpointStructureFingerprint(
 ): Record<string, unknown> {
   const lastCheckpoint = timeline.checkpoints.at(-1)
   return {
-    activeCheckpointId: timeline.activeCheckpointId,
     count: timeline.checkpoints.length,
     lastId: toNullable(lastCheckpoint?.id),
     lastMessageCount: toNullable(lastCheckpoint?.messageCount),
     lastWorkspaceRootCount: toNullable(lastCheckpoint?.workspaceSnapshot.roots.length),
-  }
-}
-
-function buildBranchStructureFingerprint(
-  branch: ChatSession['branches'][number]
-): Record<string, unknown> {
-  return {
-    id: branch.id,
-    name: branch.name,
-    parentBranchId: branch.parentBranchId,
-    forkedFromCheckpointId: branch.forkedFromCheckpointId,
-    updatedAt: branch.updatedAt,
-    worktreePath: branch.worktreePath,
-    state: branch.state
-      ? {
-          active: buildTimelineStructureFingerprint(
-            branch.state.messages,
-            branch.state.messagePaging
-          ),
-          head: branch.state.headSnapshot
-            ? buildTimelineStructureFingerprint(
-                branch.state.headSnapshot.messages,
-                branch.state.headSnapshot.messagePaging
-              )
-            : null,
-          checkpoints: buildCheckpointStructureFingerprint(branch.state.checkpoints),
-        }
-      : null,
   }
 }
 
@@ -179,16 +114,8 @@ function buildWorkspaceContextFingerprint(
     title: context.title,
     space: context.space,
     rootPath: context.rootPath,
-    activeBranchId: context.activeBranchId,
     active: buildTimelineStructureFingerprint(context.messages, context.messagePaging),
-    head: context.headSnapshot
-      ? buildTimelineStructureFingerprint(
-          context.headSnapshot.messages,
-          context.headSnapshot.messagePaging
-        )
-      : null,
     checkpoints: buildCheckpointStructureFingerprint(context.checkpoints),
-    branches: context.branches.map(buildBranchStructureFingerprint),
     runtimeInteraction: {
       isStreaming: context.isStreaming,
       status: context.runtime.status,
@@ -206,16 +133,8 @@ export function buildImmediateChatSessionPersistenceFingerprint(session: ChatSes
   if (!shouldPersistChatSessionToDisk(session)) return ''
 
   return JSON.stringify({
-    activeBranchId: session.activeBranchId,
     active: buildTimelineStructureFingerprint(session.messages, session.messagePaging),
-    head: session.headSnapshot
-      ? buildTimelineStructureFingerprint(
-          session.headSnapshot.messages,
-          session.headSnapshot.messagePaging
-        )
-      : null,
     checkpoints: buildCheckpointStructureFingerprint(session.checkpoints),
-    branches: session.branches.map(buildBranchStructureFingerprint),
     runtimeInteraction: buildRuntimeInteractionFingerprint(session),
     crewAgentRuns: buildCrewAgentRunsFingerprint(session),
     workspaceContexts: session.workspaceContexts.map(buildWorkspaceContextFingerprint),

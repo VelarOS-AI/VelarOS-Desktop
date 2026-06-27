@@ -315,7 +315,12 @@ export class ChatStreamPacer {
       (sum, block) => sum + (block.kind === 'event' ? block.events.length : 0),
       0
     )
-    const budget = resolveStreamPaceBudget({ backlogChars, backlogEvents }, this.options.tuning)
+    // 平滑收尾中禁用 hardCap 整批排空：哪怕积压很大也按 maxChars 上限逐帧吐完，正文不再瞬现。
+    const budget = resolveStreamPaceBudget(
+      { backlogChars, backlogEvents },
+      this.options.tuning,
+      { smooth: draining }
+    )
 
     if (budget.forceDrain) {
       this.flushAllBlocks(sessionId, state)

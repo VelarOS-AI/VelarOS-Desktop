@@ -138,6 +138,43 @@ test('buildToolPayloadRefsForProviderMessages canonicalizes identical payload co
   assert.equal((await store.listForSession('session-1')).length, 1)
 })
 
+test('buildToolPayloadRefsForProviderMessages skips outputInline tools so they are never page-out referenced', async () => {
+  const store = new InMemoryContextPayloadStore()
+  const messages: ModelMessage[] = [
+    {
+      role: 'tool',
+      content: [
+        {
+          type: 'tool-result',
+          toolCallId: 'call_map',
+          toolName: 'tool_map',
+          output: { type: 'text', value: '{"op":"map","pages":["large tool map"]}' },
+        },
+        {
+          type: 'tool-result',
+          toolCallId: 'call_find',
+          toolName: 'tool_find',
+          output: { type: 'text', value: '{"op":"find","pages":["large"]}' },
+        },
+      ],
+    },
+  ]
+
+  const refs = await buildToolPayloadRefsForProviderMessages({
+    sessionId: 'session-1',
+    messages,
+    store,
+    isOutputInlineToolName: (toolName) => toolName === 'tool_map',
+  })
+
+  // tool_map 被豁免：既不入库也不产生 ref（下游 dedupe 因 !payloadRef 自然内联）。
+  assert.equal(refs.call_map, undefined)
+  assert.equal(refs[buildToolPayloadRefOccurrenceKey(0, 0)], undefined)
+  // 非豁免工具照常落库并生成 ref。
+  assert.match(refs.call_find ?? '', /^ctx-payload:session-1:/)
+  assert.equal((await store.listForSession('session-1')).length, 1)
+})
+
 test('buildToolPayloadRefsForProviderMessages batches store access for multiple tool results', async () => {
   const store = new CountingContextPayloadStore()
   const messages: ModelMessage[] = [

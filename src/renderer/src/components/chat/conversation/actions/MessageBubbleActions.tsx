@@ -3,7 +3,6 @@ import {
   CheckIcon,
   ClockCounterClockwiseIcon,
   DatabaseIcon,
-  GitBranchIcon,
   SpinnerGapIcon,
 } from '@phosphor-icons/react'
 
@@ -291,30 +290,6 @@ export function MessageMemoryButton({
       ) : (
         <DatabaseIcon size={14} />
       )}
-    </IconButton>
-  )
-}
-
-export function MessageCreateBranchButton({
-  label,
-  disabled = false,
-  onClick,
-}: {
-  label: string
-  disabled?: boolean
-  onClick: () => void
-}): ReactElement {
-  return (
-    <IconButton
-      label={label}
-      variant="ghost"
-      size={MESSAGE_ACTION_ICON_SIZE}
-      shape="round"
-      className={styles.assistantBranchButton}
-      disabled={disabled}
-      onClick={onClick}
-    >
-      <GitBranchIcon size={14} />
     </IconButton>
   )
 }

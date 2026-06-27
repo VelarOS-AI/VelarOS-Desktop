@@ -113,31 +113,21 @@ function createHarness(options: { streaming?: () => boolean } = {}): Harness {
   return { host, pacer, applied, emittedText, emittedReasoning }
 }
 
-test('gates a sealed thinking block fully before applying the next block', () => {
+test('reasoning applies immediately without gating the following tool', () => {
   const h = createHarness()
   const thinking = 'abcdefghijklmnopqrstuvwxyz0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'
-  const firstChunk = thinking.slice(0, 61)
-  const secondChunk = thinking.slice(61)
 
+  // reasoning 不进 FIFO、不独占节流：登记即应用，无需排帧。
   h.pacer.enqueueLiveEvent('s', 1, createReasoningEvent('A', thinking))
+  assert.deepEqual(h.emittedReasoning, [thinking])
+
+  // 工具不再被思考压住：下一帧即应用（与思考并行渲染）。
   h.pacer.enqueueLiveEvent('s', 2, createToolEvent('tool-1'))
-
-  // Frame 1: thinking is the sealed front block; emit its first budget, tool held.
-  h.host.runFrame()
-  assert.deepEqual(h.emittedReasoning, [firstChunk])
-  assert.deepEqual(h.applied, [])
-
-  // Frame 2: finish thinking; tool still held this frame.
-  h.host.runFrame()
-  assert.deepEqual(h.emittedReasoning, [firstChunk, secondChunk])
-  assert.deepEqual(h.applied, [])
-
-  // Frame 3: thinking sealed + drained -> tool finally applies.
   h.host.runFrame()
   assert.deepEqual(h.applied, ['tool:tool-1'])
 })
 
-test('merges reasoning by id across intervening text and tool events before rendering followers', () => {
+test('reasoning merges by id (dedup) and applies immediately; text and tool pace after', () => {
   const h = createHarness()
 
   h.pacer.enqueueLiveEvent('s', 1, createReasoningEvent('A', 'abcdefghijklmnop'))
@@ -145,11 +135,10 @@ test('merges reasoning by id across intervening text and tool events before rend
   h.pacer.enqueueLiveEvent('s', 3, createToolEvent('tool-1'))
   h.pacer.enqueueLiveEvent('s', 4, createReasoningEvent('A', 'abcdefghijklmnopQRST'))
 
-  h.host.runFrame()
-  assert.deepEqual(h.emittedReasoning, ['abcdefghijklmnopQRST'])
-  assert.deepEqual(h.emittedText, [])
-  assert.deepEqual(h.applied, [])
+  // reasoning 立即应用，按 id 去重只补增量 'QRST'。
+  assert.deepEqual(h.emittedReasoning, ['abcdefghijklmnop', 'QRST'])
 
+  // text/tool 不再被思考压住，按序逐帧吐。
   h.host.runFrame()
   assert.deepEqual(h.emittedText, ['visible text'])
   assert.deepEqual(h.applied, [])
@@ -158,7 +147,7 @@ test('merges reasoning by id across intervening text and tool events before rend
   assert.deepEqual(h.applied, ['tool:tool-1'])
 })
 
-test('keeps later text and tool events queued until all earlier reasoning ids drain', () => {
+test('multiple reasoning ids all apply immediately; later text and tool still pace in order', () => {
   const h = createHarness()
 
   h.pacer.enqueueLiveEvent('s', 1, createReasoningEvent('A', 'abcdefghijklmnop'))
@@ -166,15 +155,8 @@ test('keeps later text and tool events queued until all earlier reasoning ids dr
   h.pacer.enqueueLiveEvent('s', 3, createReasoningEvent('B', 'qrstuvwxyz123456'))
   h.pacer.enqueueLiveEvent('s', 4, createToolEvent('tool-1'))
 
-  h.host.runFrame()
-  assert.deepEqual(h.emittedReasoning, ['abcdefghijklmnop'])
-  assert.deepEqual(h.emittedText, [])
-  assert.deepEqual(h.applied, [])
-
-  h.host.runFrame()
+  // 两个 reasoning id 都立即应用。
   assert.deepEqual(h.emittedReasoning, ['abcdefghijklmnop', 'qrstuvwxyz123456'])
-  assert.deepEqual(h.emittedText, [])
-  assert.deepEqual(h.applied, [])
 
   h.host.runFrame()
   assert.deepEqual(h.emittedText, ['txt'])
@@ -208,7 +190,7 @@ test('applies at most one structural block-changing event per frame', () => {
   assert.deepEqual(h.applied, ['tool:tool-1', 'tool:tool-2', 'tool:tool-3'])
 })
 
-test('an immediate terminal event flushes buffered blocks in order then applies', () => {
+test('a clean terminal smooth-drains the backlog over frames then finalizes', () => {
   const h = createHarness()
 
   h.pacer.enqueueLiveEvent('s', 1, createReasoningEvent('A', 'think'))
@@ -216,24 +198,54 @@ test('an immediate terminal event flushes buffered blocks in order then applies'
   h.pacer.enqueueLiveEvent('s', 3, createToolEvent('tool-1'))
   h.pacer.enqueueLiveEvent('s', 4, createDoneEvent())
 
-  // Terminal drains synchronously, in block order.
+  // reasoning 立即；done 不再强排空，挂起待积压吐完。
   assert.deepEqual(h.emittedReasoning, ['think'])
-  assert.deepEqual(h.emittedText, ['txt'])
+  assert.deepEqual(h.emittedText, [])
+  assert.deepEqual(h.applied, [])
+
+  // 逐帧平滑吐完 text → tool，最后才 finalize（done），正文不再一次性闪现。
+  let frames = 0
+  while (h.host.frameCount > 0 && frames < 50) {
+    h.host.runFrame()
+    frames += 1
+  }
+  assert.equal(h.emittedText.join(''), 'txt')
   assert.deepEqual(h.applied, ['tool:tool-1', 'state:done'])
-  assert.equal(h.host.frameCount, 0)
 })
 
-test('force-drains a large backlog in one frame in block order', () => {
+test('force-drains a large text backlog in one frame during live streaming', () => {
   const h = createHarness()
 
-  h.pacer.enqueueLiveEvent('s', 1, createReasoningEvent('A', 'x'.repeat(20000)))
+  // 直播中（未收尾）文本积压超 hardCap → 整批排空，避免无界滞后。
+  h.pacer.enqueueText('s', 1, 'x'.repeat(20000))
   h.pacer.enqueueLiveEvent('s', 2, createToolEvent('tool-1'))
 
   h.host.runFrame()
-  assert.equal(h.emittedReasoning.length, 1)
-  assert.equal(h.emittedReasoning[0].length, 20000)
+  assert.equal(h.emittedText.join('').length, 20000)
   assert.deepEqual(h.applied, ['tool:tool-1'])
   assert.equal(h.host.frameCount, 0)
+})
+
+test('smooth-drains a large text backlog over frames when finalizing (no flash)', () => {
+  const h = createHarness()
+
+  // 超 hardCap 的正文 + done：收尾时不再整批排空，按 maxChars 上限逐帧吐完再 finalize。
+  h.pacer.enqueueText('s', 1, 'x'.repeat(20000))
+  h.pacer.enqueueLiveEvent('s', 2, createDoneEvent())
+
+  // 第一帧只吐 maxChars 上限，不会一次性 20000 全出。
+  h.host.runFrame()
+  assert.ok(h.emittedText.join('').length > 0)
+  assert.ok(h.emittedText.join('').length < 20000)
+  assert.deepEqual(h.applied, [])
+
+  let frames = 0
+  while (h.host.frameCount > 0 && frames < 100) {
+    h.host.runFrame()
+    frames += 1
+  }
+  assert.equal(h.emittedText.join('').length, 20000)
+  assert.deepEqual(h.applied, ['state:done'])
 })
 
 test('flushImmediate commits all buffered blocks synchronously', () => {
@@ -248,21 +260,20 @@ test('flushImmediate commits all buffered blocks synchronously', () => {
   assert.equal(h.host.frameCount, 0)
 })
 
-test('orders blocks by sequence even when channels deliver out of order', () => {
+test('orders FIFO blocks by sequence even when channels deliver out of order', () => {
   const h = createHarness()
 
-  // Text delta (seq 2) arrives on its channel before the reasoning event (seq 1)
-  // that precedes it on the other channel.
-  h.pacer.enqueueText('s', 2, 'txt')
-  h.pacer.enqueueLiveEvent('s', 1, createReasoningEvent('A', 'think'))
+  // Tool (seq 2) arrives on its channel before the text (seq 1) that precedes it.
+  h.pacer.enqueueLiveEvent('s', 2, createToolEvent('tool-1'))
+  h.pacer.enqueueText('s', 1, 'txt')
 
-  // Reasoning (seq 1) must render before text (seq 2) despite arriving later.
-  h.host.runFrame() // emit reasoning 'think' (front by sequence)
-  assert.deepEqual(h.emittedReasoning, ['think'])
-  assert.deepEqual(h.emittedText, [])
-
+  // Text (seq 1) must render before the tool (seq 2) despite arriving later.
   h.host.runFrame()
   assert.deepEqual(h.emittedText, ['txt'])
+  assert.deepEqual(h.applied, [])
+
+  h.host.runFrame()
+  assert.deepEqual(h.applied, ['tool:tool-1'])
 })
 
 test('shouldApplyStreamEventImmediately flags terminal/blocking events only', () => {

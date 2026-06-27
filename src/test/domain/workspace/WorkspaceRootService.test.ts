@@ -657,6 +657,41 @@ test('WorkspaceRootService authorizes user-selected workspace roots for the sess
   }
 })
 
+test('WorkspaceRootService can add a workspace root without activating it', async () => {
+  const rootDir = await mkdtemp(join(tmpdir(), 'vela-workspace-root-'))
+  const originalGetSessionWorkspacePath =
+    storagePathService.getSessionWorkspacePath.bind(storagePathService)
+  const originalGetSessionWorkspaceDir =
+    storagePathService.getSessionWorkspaceDir.bind(storagePathService)
+
+  try {
+    storagePathService.getSessionWorkspacePath = (sessionId: string) => join(rootDir, sessionId)
+    storagePathService.getSessionWorkspaceDir = (sessionId: string) => join(rootDir, sessionId)
+
+    const service = new WorkspaceRootService()
+    const projectA = join(rootDir, 'project-a')
+    const projectB = join(rootDir, 'project-b')
+
+    service.addRoot('session-1', projectA)
+    const roots = service.addRoot('session-1', projectB, { activate: false })
+
+    assert.equal(service.getActiveRootPath('session-1'), projectA)
+    assert.deepEqual(
+      roots.map((root) => [root.path, root.active]),
+      [
+        [projectA, true],
+        [projectB, false],
+      ]
+    )
+    assert.equal(service.hasWorkspaceSwitchAuthorization('session-1', projectB), true)
+    assert.equal(service.hasWorkspaceMutationAuthorization('session-1', projectB), true)
+  } finally {
+    storagePathService.getSessionWorkspacePath = originalGetSessionWorkspacePath
+    storagePathService.getSessionWorkspaceDir = originalGetSessionWorkspaceDir
+    await rm(rootDir, { recursive: true, force: true })
+  }
+})
+
 test('WorkspaceRootService reports affected session ids for root changes', async () => {
   const rootDir = await mkdtemp(join(tmpdir(), 'vela-workspace-root-'))
   const originalGetSessionWorkspacePath =

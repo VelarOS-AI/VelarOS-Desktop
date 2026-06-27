@@ -2,8 +2,6 @@ import type {
   UseChatExecutionActionsOptions,
   UseChatExecutionActionsReturn,
 } from './types'
-import { useChatExecutionBranches } from './useChatExecutionBranches'
-import { useChatExecutionCheckpointTravel } from './useChatExecutionCheckpointTravel'
 import { useChatExecutionFailureHandler } from './useChatExecutionFailureHandler'
 import { useChatExecutionResolveConfirmation } from './useChatExecutionResolveConfirmation'
 import { useChatExecutionSendMessage } from './useChatExecutionSendMessage'
@@ -23,7 +21,6 @@ export function useChatExecutionActions({
   updateSession,
   bumpConversationVersion,
   runWorkspaceMutationQueued,
-  withWorkspaceMutationLock,
   markSessionStreaming,
   isSessionStreaming,
   setPendingClientRequest,
@@ -67,32 +64,10 @@ export function useChatExecutionActions({
     updateSession,
   })
 
-  const { travelToCheckpoint, travelStepBack, travelStepForward, travelToHead } =
-    useChatExecutionCheckpointTravel({
-      locale,
-      stateRef,
-      bumpConversationVersion,
-      updateSession,
-      withWorkspaceMutationLock,
-    })
-
-  const sessionBranchActions = useChatExecutionBranches({
-    locale,
-    stateRef,
-    bumpConversationVersion,
-    updateSession,
-    withWorkspaceMutationLock,
-  })
-
   return {
     sendMessage,
     resolveConfirmation,
     stopStreaming,
     rewindToMessage,
-    travelToCheckpoint,
-    travelStepBack,
-    travelStepForward,
-    travelToHead,
-    sessionBranchActions,
   }
 }

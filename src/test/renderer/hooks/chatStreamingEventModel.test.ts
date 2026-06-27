@@ -70,9 +70,9 @@ function createRuntimeModel(overrides: Partial<RuntimeModel> = {}): RuntimeModel
 test('stream event model extracts unique supported prompt features', () => {
   assert.deepEqual(
     readEnabledPromptFeatures({
-      enabledPromptFeatures: ['office', 'widget', 'office', 'unknown', 7, 'browser'],
+      enabledPromptFeatures: ['office', 'widget', 'office', 'unknown', 7, 'computer-use'],
     }),
-    ['office', 'browser']
+    ['office', 'computer-use']
   )
 })
 

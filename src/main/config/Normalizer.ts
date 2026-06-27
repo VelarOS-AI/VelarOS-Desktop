@@ -36,7 +36,6 @@ import type {
   AgentSkillConfig,
   ChatConfig,
   ChatProviderId,
-  ReasoningLanguagePreference,
   SystemConfig,
   TeamModelMatrix,
   TeamModelProviderTarget,
@@ -185,7 +184,7 @@ class ConfigNormalizer {
       thinkingDepth: isNotUndefined(input?.thinkingDepth)
         ? assertThinkingDepth(input.thinkingDepth, 'system.thinkingDepth')
         : DefaultSystemConfig.thinkingDepth,
-      reasoningLanguage: this.normalizeReasoningLanguage(input?.reasoningLanguage),
+      reasoningLanguage: DefaultSystemConfig.reasoningLanguage,
       autoTranslateThinking: isBoolean(input?.autoTranslateThinking)
         ? input.autoTranslateThinking
         : DefaultSystemConfig.autoTranslateThinking,
@@ -214,12 +213,6 @@ class ConfigNormalizer {
       browser: this.normalizeBrowserConfig(input?.browser),
       advancedRuntime: this.normalizeAdvancedRuntimeConfig(input?.advancedRuntime),
     }
-  }
-
-  private normalizeReasoningLanguage(value: unknown): ReasoningLanguagePreference {
-    return value === 'zh' || value === 'en' || value === 'auto'
-      ? value
-      : DefaultSystemConfig.reasoningLanguage
   }
 
   /** 归一化子 Agent 策略/角色模型矩阵。 */

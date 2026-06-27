@@ -687,7 +687,7 @@ test('tool metadata catalog drives render, prompt feature and orchestration sema
 
   assert.equal(getToolPromptFeatureGate('create_spreadsheet', 'office'), 'office-spreadsheet')
   assert.equal(getToolPromptFeatureGate('show_widget', 'general'), null)
-  assert.equal(getToolPromptFeatureGate('browser_click', 'browser'), 'browser')
+  assert.equal(getToolPromptFeatureGate('browser_click', 'browser'), null)
 
   assert.equal(
     getToolOrchestrationMetadata('ws_prepare_edit')?.transactionWrite,
@@ -770,12 +770,11 @@ test('prompt feature manifests only reference registered tools and categories', 
     null
   )
 
-  assert.deepEqual(getToolCategoriesForPromptFeatures(['office-pdf-edit', 'browser', 'widget']), [
+  assert.deepEqual(getToolCategoriesForPromptFeatures(['office-pdf-edit', 'widget']), [
     'office',
-    'browser',
     'general',
   ])
-  assert.deepEqual(normalizePromptFeatures(['plan', 'browser']), ['plan', 'browser'])
+  assert.deepEqual(normalizePromptFeatures(['plan']), ['plan'])
   assert.equal(PluginPromptFeatures.includes('plan'), false)
   assert.equal(PluginPromptFeatures.includes('widget'), false)
 })

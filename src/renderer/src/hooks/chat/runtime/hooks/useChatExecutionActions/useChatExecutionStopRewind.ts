@@ -3,7 +3,6 @@ import type { AppLocale, ChatMessage } from '@velaros/core/types'
 
 import { useMemoizedFn } from '@hooks/ahooks'
 import {
-  captureWorkspaceCheckpoint,
   deleteWorkspaceCheckpoints,
   restoreWorkspaceCheckpoint,
 } from '@hooks/chat/runtime/effects/chatExecutionCheckpointEffects'
@@ -14,17 +13,12 @@ import {
 import { isChatStreamActive } from '@hooks/chat/runtime/models/chatStreamingStore'
 import type { ChatSession, ChatState } from '@hooks/chat/runtime/models/chatTypes'
 import { readMessage } from '@/i18n'
-import { resolveHistoryMessageRewindFileEffects } from '@/utils/chat/chatBranchControl.utils'
+import { resolveHistoryMessageRewindFileEffects } from '@/utils/chat/chatHistoryRewind.utils'
 
 import {
-  genId,
   getActiveSession,
   rewindSessionWorkspaceContextBeforeMessage,
 } from '../../../state/session/chatSessionState'
-import {
-  archiveRewindFutureIntoBranch,
-  buildBranchName,
-} from '../../../state/session/sessionBranches.pure'
 
 interface UseChatExecutionStopRewindParams {
   locale: AppLocale
@@ -91,21 +85,6 @@ export function useChatExecutionStopRewind({
         },
         options
       )
-      const archiveFutureBranch =
-        isPresent(currentSession.workspaceSourceRoot) && checkpoint.removedMessageCount > 0
-      const futureBranchCreatedAt = Date.now()
-      const futureBranchId = archiveFutureBranch ? genId() : null
-      const futureWorkspaceCheckpointId = archiveFutureBranch ? genId() : null
-      const futureBranchName = buildBranchName(currentSession.title, futureBranchCreatedAt)
-      const futureWorkspace =
-        archiveFutureBranch && futureWorkspaceCheckpointId
-          ? await captureWorkspaceCheckpoint({
-              sessionId: currentSession.id,
-              checkpointId: futureWorkspaceCheckpointId,
-              label: futureBranchName,
-              rootPath: currentSession.projectRef,
-            })
-          : null
 
       if (fileEffects.restoreCheckpoint && checkpoint.workspaceCheckpoint) {
         await restoreWorkspaceCheckpoint(
@@ -141,24 +120,9 @@ export function useChatExecutionStopRewind({
             views: [],
           },
         }
-
-        if (!archiveFutureBranch || !futureBranchId) return rewoundSession
-
-        return archiveRewindFutureIntoBranch(session, {
-          id: futureBranchId,
-          name: futureBranchName,
-          rewoundSession,
-          forkedFromCheckpointId: toNullable(nextCheckpoint.workspaceCheckpoint?.id),
-          currentWorkspace: futureWorkspace
-            ? {
-                snapshot: futureWorkspace.snapshot,
-                checkpointId: futureWorkspace.supported ? futureWorkspaceCheckpointId : null,
-              }
-            : undefined,
-          now: futureBranchCreatedAt,
-        })
+        return rewoundSession
       })
-      if (!archiveFutureBranch && !checkpoint.evictedCheckpoints.isEmpty) {
+      if (!checkpoint.evictedCheckpoints.isEmpty) {
         void deleteWorkspaceCheckpoints(
           currentSession.id,
           checkpoint.evictedCheckpoints.map((entry) => ({

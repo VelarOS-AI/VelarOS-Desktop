@@ -1718,9 +1718,15 @@ export interface SystemBrowserScreenshotRequest
 /** 活动根切换语义：`project` 写入项目 roots。 */
 export type SystemWorkspaceRootScope = 'project'
 
+export interface SystemWorkspaceRootAddOptions {
+  /** 默认添加后激活；恢复持久化 roots 时可关闭，避免抢占当前活动工作区。 */
+  activate?: boolean
+}
+
 export interface SystemWorkspaceRootMutationRequest extends SystemSessionRequest {
   path: string
   scope?: SystemWorkspaceRootScope
+  activate?: boolean
 }
 
 export interface SystemWorkspaceGitCommitRequest extends SystemSessionRequest {
@@ -1934,11 +1940,11 @@ export interface SystemRestoreFileChangeResult {
 }
 
 /**
- * 工作区检查点引用：随会话检查点一起持久化，把「对话时间旅行」与「工作区文件还原」对齐。
+ * 工作区检查点引用：随会话检查点一起持久化，把「对话线性回退」与「工作区文件还原」对齐。
  *
  * - `git`：git 影子快照提交 id（`refs/velaros/checkpoints/*` 私有 ref 可达，
  *   捕获/还原全程不触碰用户分支、HEAD、index、stash）。
- * - `unsupported`：当前根不支持文件级快照（如非 git 根），检查点退化为仅对话时间旅行。
+ * - `unsupported`：当前根不支持文件级快照（如非 git 根），检查点退化为仅对话回退。
  */
 export type WorkspaceCheckpointRef = { kind: 'git'; commitId: string } | { kind: 'unsupported' }
 
@@ -1955,7 +1961,7 @@ export interface WorkspaceRootCheckpoint {
 
 /**
  * 一次工作区检查点：覆盖会话当时的**所有 git 根**（每根一个影子提交），实现「原地多根」
- * 时间旅行 / 分支切换。`roots` 为空数组表示当时没有任何可快照的 git 根（检查点退化为仅对话）。
+ * 线性回退。`roots` 为空数组表示当时没有任何可快照的 git 根（检查点退化为仅对话）。
  *
  * 不记录非 git 根（还原时直接跳过未记录的根）。底层仍是 GitShadowSnapshotEngine 的逐根私有 ref，
  * 绝不触碰用户分支/HEAD/index/stash。

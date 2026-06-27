@@ -21,8 +21,6 @@ const NullishNormalizationBoundaryFiles = [
   'utils/chat/chatSessionDelete.utils.ts',
   'hooks/chat/state/session/chatSessionPersistence.ts',
   'hooks/chat/state/session/chatSessionPersistencePolicy.pure.ts',
-  'hooks/chat/state/session/chatSessionTimeTravel.pure.ts',
-  'hooks/chat/state/session/sessionBranches.pure.ts',
   'utils/chat/workerThreadDisplay.utils.ts',
 ] as const
 

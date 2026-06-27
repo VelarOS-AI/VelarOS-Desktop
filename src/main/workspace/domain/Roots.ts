@@ -53,6 +53,10 @@ interface WorkspaceRootServiceOptions {
   getBrowserSearchEngine?: () => BrowserSearchEngineId
 }
 
+interface WorkspaceRootAddOptions {
+  activate?: boolean
+}
+
 interface WorkspaceRootsChangedEvent {
   sessionIds: string[]
 }
@@ -436,14 +440,21 @@ class WorkspaceRootService {
     }))
   }
 
-  /** 添加 root 并设为 active，同时写入切换/修改授权。 */
-  public addRoot(sessionId: string, path: string): WorkspaceRootEntry[] {
+  /** 添加 root；默认设为 active，恢复持久化 roots 时可只注册不激活。 */
+  public addRoot(
+    sessionId: string,
+    path: string,
+    options: WorkspaceRootAddOptions = {}
+  ): WorkspaceRootEntry[] {
     const state = this.ensureSessionState(sessionId)
     const resolvedPath = resolve(path)
+    const shouldActivate = options.activate ?? true
     this.assertRootPathIsSelectable(state, resolvedPath)
     state.roots = this.mergeRoots(state.roots, resolvedPath)
-    state.activeRoot = resolvedPath
-    state.browserSiteContext = null
+    if (shouldActivate) {
+      state.activeRoot = resolvedPath
+      state.browserSiteContext = null
+    }
     this.syncScopedStateAfterRootMutation(sessionId, state)
     const roots = this.listRoots(sessionId)
     this.notifyWorkspaceRootsChanged([sessionId])

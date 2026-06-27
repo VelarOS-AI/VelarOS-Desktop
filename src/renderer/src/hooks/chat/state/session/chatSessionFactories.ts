@@ -19,7 +19,6 @@ import type {
 import { normalizeBrowserDisplayUrl } from '@utils/browser/browserAddress.utils'
 
 import { createCheckpointTimeline } from './conversationCheckpoints.pure'
-import { createMainBranch } from './sessionBranches.pure'
 
 let msgCounter = 0
 let traceCounter = 0
@@ -165,7 +164,6 @@ const createEmptyContextViewStore = (): ChatWorkspaceContext['contextViewStore']
 })
 
 const createWorkspaceContextRuntimeFields = (createdAt: number): WorkspaceContextRuntimeFields => {
-  const mainBranch = createMainBranch(createdAt)
   return {
     messages: [],
     messageRunMarkers: [],
@@ -182,8 +180,8 @@ const createWorkspaceContextRuntimeFields = (createdAt: number): WorkspaceContex
     crewAgentRuns: [],
     checkpoints: createCheckpointTimeline(),
     headSnapshot: null,
-    branches: [mainBranch],
-    activeBranchId: mainBranch.id,
+    branches: [],
+    activeBranchId: `main-${createdAt}`,
     workspaceSourceRoot: null,
     messagePaging: {
       loadedFromIndex: 0,

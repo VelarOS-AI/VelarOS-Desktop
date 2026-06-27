@@ -7,10 +7,10 @@ import { useMemoizedFn } from '@hooks/ahooks'
 import { readMessage } from '@/i18n'
 
 /**
- * 串行化工作区变更（时间旅行 / 分支切换 / 发送前快照捕获等），避免并发 git 写工作树损坏文件。
+ * 串行化工作区变更（线性回退 / 发送前快照捕获等），避免并发 git 写工作树损坏文件。
  *
  * 两种语义：
- * - {@link runExclusive}：用户主动触发的互斥操作（travel / branch）。已有变更在跑时直接抛错，
+ * - {@link runExclusive}：用户主动触发的互斥操作（rewind）。已有变更在跑时直接抛错，
  *   避免连点叠加。
  * - {@link runQueued}：被动的串行操作（sendMessage 的发送前快照）。等待在跑的变更完成后再执行，
  *   不打断用户发送。

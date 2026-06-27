@@ -9,7 +9,7 @@ import type {
 import { rendererIpc } from '@/ipc'
 
 /**
- * 会话级时间旅行 / 分支切换的工作区快照副作用层（包 IPC，原地多根）。
+ * 线性回退的工作区快照副作用层（包 IPC，原地多根）。
  *
  * 捕获失败不应阻断对话——上层据此退化为「仅对话」（snapshot.roots 为空）。
  * 还原 / 删除按多根快照逐仓库原地操作；不建 worktree、不切活动根。

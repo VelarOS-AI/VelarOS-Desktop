@@ -112,7 +112,7 @@ test('user message hover actions align copy and rewind controls', () => {
   assert.match(actions, /MessageRewindButton[\s\S]*size=\{MESSAGE_ACTION_ICON_SIZE\}/u)
 })
 
-test('assistant message footer actions align copy, memory, and branch controls', () => {
+test('assistant message footer actions align copy and memory controls', () => {
   const styles = readMessageBubbleStyles()
   const actions = readMessageBubbleActionsSource()
   const assistantCopyFooter = extractCssRuleBlock(styles, '.assistantCopyFooter')
@@ -126,7 +126,7 @@ test('assistant message footer actions align copy, memory, and branch controls',
   assert.doesNotMatch(assistantActionButtons, /width\s*:/u)
   assert.doesNotMatch(assistantActionButtons, /height\s*:/u)
   assert.match(actions, /MessageMemoryButton[\s\S]*size=\{MESSAGE_ACTION_ICON_SIZE\}/u)
-  assert.match(actions, /MessageCreateBranchButton[\s\S]*size=\{MESSAGE_ACTION_ICON_SIZE\}/u)
+  assert.doesNotMatch(actions, /MessageCreateBranchButton/u)
 })
 
 test('copy button sizing defers to icon-sm instead of hard-coded dimensions', () => {
@@ -201,6 +201,26 @@ test('processed activity disclosure uses stable segment keys across streaming re
     segmentsSource,
     /key=\{`processed-activity:\$\{renderedSegments\.length\}`\}/u
   )
+})
+
+test('assistant run status marker renders outside markdown syntax nodes', () => {
+  const styles = readMessageBubbleStyles()
+  const markdownSource = readMessageMarkdownBlocksSource()
+  const markdownComponentsSource = readFileSync(
+    resolve(
+      TestDir,
+      '../../../renderer/src/hooks/chat/messages/useMessageMarkdownComponents.tsx'
+    ),
+    'utf8'
+  )
+
+  assert.match(markdownSource, /className=\{styles\.statusMarkerRow\}/u)
+  assert.match(markdownSource, /<MessageStreamdown[\s\S]*\/>\s*\{tailMarkerNode/u)
+  assert.doesNotMatch(markdownComponentsSource, /TailMarkerEligibleTags/u)
+  assert.doesNotMatch(markdownComponentsSource, /tailUiSlotRef/u)
+  assert.doesNotMatch(markdownComponentsSource, /cloneElement\(tailNode/u)
+  assert.match(styles, /\.statusMarkerRow\s*\{[\s\S]*display\s*:\s*flex/u)
+  assert.match(styles, /\.statusMarkerRow\s*\{[\s\S]*align-items\s*:\s*center/u)
 })
 
 test('chat markdown overrides Streamdown block nodes with compact local styling', () => {

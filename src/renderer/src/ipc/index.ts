@@ -2,7 +2,12 @@ import { IpcEmitter, IpcListener } from '@electron-toolkit/typed-ipc/renderer'
 
 import { ConfigKey } from '@velaros/core/constants/config'
 import type { Result } from '@velaros/core/result'
-import type { ChatConfig, SystemConfig, SystemOpenPathOptions } from '@velaros/core/types'
+import type {
+  ChatConfig,
+  SystemConfig,
+  SystemOpenPathOptions,
+  SystemWorkspaceRootAddOptions,
+} from '@velaros/core/types'
 import {
   IpcChannel,
   type IpcEventChannel,
@@ -371,8 +376,12 @@ export const rendererIpc = {
   workspace: {
     getSystemOverview: (sessionId) => invokeIpc(IpcChannel.System_GetOverview, { sessionId }),
     pickDirectory: () => invokeIpc(IpcChannel.System_PickDirectory),
-    addWorkspaceRoot: (sessionId, path) =>
-      invokeIpc(IpcChannel.System_AddWorkspaceRoot, { sessionId, path }),
+    addWorkspaceRoot: (sessionId, path, options?: SystemWorkspaceRootAddOptions) =>
+      invokeIpc(IpcChannel.System_AddWorkspaceRoot, {
+        sessionId,
+        path,
+        activate: toOptional(options?.activate),
+      }),
     removeWorkspaceRoot: (sessionId, path) =>
       invokeIpc(IpcChannel.System_RemoveWorkspaceRoot, { sessionId, path }),
     setActiveWorkspaceRoot: (sessionId, path, scope?) =>

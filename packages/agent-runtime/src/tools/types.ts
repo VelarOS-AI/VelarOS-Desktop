@@ -35,6 +35,8 @@ interface RegistryTool<TContext extends ToolRegistryContext = ToolRegistryContex
   permissions: ToolPermission[]
   capabilities?: ToolCapabilitySchema
   exposure?: ToolExposurePolicy
+  /** 输出禁止 page-out、始终内联（发现/索引类工具，如 tool_map）。 */
+  outputInline?: boolean
   isAvailable?: (ctx: TContext) => boolean
 }
 

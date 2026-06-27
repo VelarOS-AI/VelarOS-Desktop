@@ -45,6 +45,7 @@ import type {
   SystemToolInstallResult,
   SystemToolInstallSuggestion,
   SystemToolPromptHint,
+  SystemWorkspaceRootAddOptions,
   SystemWorkspaceRootScope,
   WorkspaceRootEntry,
 } from '@velaros/core/types'
@@ -184,8 +185,12 @@ class SystemDomainService {
   }
 
   /** 为 session 添加工作区根。 */
-  public addWorkspaceRoot(sessionId: string, path: string): WorkspaceRootEntry[] {
-    return this.workspaceSessions.addWorkspaceRoot(sessionId, path)
+  public addWorkspaceRoot(
+    sessionId: string,
+    path: string,
+    options?: SystemWorkspaceRootAddOptions
+  ): WorkspaceRootEntry[] {
+    return this.workspaceSessions.addWorkspaceRoot(sessionId, path, options)
   }
 
   /** 从 session 中移除工作区根。 */

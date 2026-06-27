@@ -18,6 +18,8 @@ export interface MaterializeKernelToolResultInput {
   args: Record<string, unknown>
   result: unknown
   error?: LooseOptional<string>
+  /** 工具声明 outputInline：跳过 page-out，输出始终内联（不卸载为 payload 引用）。 */
+  keepOutputInline?: boolean
 }
 
 export interface MaterializedKernelToolResult {
@@ -37,7 +39,8 @@ export class KernelToolResultMaterializer {
     input: MaterializeKernelToolResultInput
   ): Promise<MaterializedKernelToolResult> {
     const meta = resolveToolResultMeta(input.toolName, input.result, toOptional(input.error))
-    if (!this.options.outputStore)
+    // outputInline 工具：跳过整个 page-out 存储，输出原样内联给模型。
+    if (!this.options.outputStore || input.keepOutputInline)
       return {
         displayResult: meta.cleanResult,
         modelResult: await this.attachLocalWorkspaceInstructions(input, meta.cleanResult),

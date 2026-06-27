@@ -183,7 +183,7 @@ test('ConfigStoreNormalizer defaults automatic thinking translation off and pres
   assert.equal(invalidStore.system.autoTranslateThinking, false)
 })
 
-test('ConfigStoreNormalizer defaults reasoning language to auto and preserves explicit preferences', () => {
+test('ConfigStoreNormalizer forces reasoning language to auto and ignores legacy preferences', () => {
   const normalizer = new ConfigStoreNormalizer()
   const defaultStore = normalizer.normalizeStore({} as any)
   const zhStore = normalizer.normalizeStore({
@@ -203,8 +203,8 @@ test('ConfigStoreNormalizer defaults reasoning language to auto and preserves ex
   } as any)
 
   assert.equal(defaultStore.system.reasoningLanguage, 'auto')
-  assert.equal(zhStore.system.reasoningLanguage, 'zh')
-  assert.equal(enStore.system.reasoningLanguage, 'en')
+  assert.equal(zhStore.system.reasoningLanguage, 'auto')
+  assert.equal(enStore.system.reasoningLanguage, 'auto')
   assert.equal(invalidStore.system.reasoningLanguage, 'auto')
 })
 

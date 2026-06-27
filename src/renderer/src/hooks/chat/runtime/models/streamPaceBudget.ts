@@ -45,14 +45,23 @@ function clamp(value: number, lo: number, hi: number): number {
   return Math.min(hi, Math.max(lo, value))
 }
 
+export interface ResolveStreamPaceBudgetOptions {
+  /**
+   * 平滑收尾模式：禁用 hardCap 整批排空（forceDrain），即使积压很大也按 maxChars 上限
+   * 逐帧匀速吐完。收到 end/done 后用它把残余积压"平滑收尾"，避免正文一次性闪现。
+   */
+  smooth?: boolean
+}
+
 export function resolveStreamPaceBudget(
   backlog: StreamPaceBacklog,
-  tuning: StreamPaceTuning = DefaultStreamPaceTuning
+  tuning: StreamPaceTuning = DefaultStreamPaceTuning,
+  options: ResolveStreamPaceBudgetOptions = {}
 ): StreamPaceBudget {
   const backlogChars = Math.max(0, backlog.backlogChars)
   const eventBudget = Math.max(1, Math.floor(tuning.baseEvents))
 
-  if (backlogChars >= tuning.hardCapChars) return {
+  if (!options.smooth && backlogChars >= tuning.hardCapChars) return {
       charBudget: Math.max(backlogChars, tuning.maxChars),
       eventBudget,
       forceDrain: true,

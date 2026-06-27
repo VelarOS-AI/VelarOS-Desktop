@@ -34,7 +34,6 @@ export interface UseAgentSurfaceSessionResult {
   conversation: ReturnType<typeof useChatConversationViewModel>
   session: ChatSession
   execution: {
-    createSessionBranch: ReturnType<typeof useChat>['sessionBranchActions']['createSessionBranch']
     resolveConfirmation: ReturnType<typeof useChat>['resolveConfirmation']
     rewindToMessage: ReturnType<typeof useChat>['rewindToMessage']
     translateThinkingBlock: ReturnType<typeof useChat>['translateThinkingBlock']
@@ -83,7 +82,7 @@ export function useAgentSurfaceSessionFromRuntimeContext({
   })
   const conversationQueuedMessages = useMemo(
     () =>
-      composer.preflightDecisionMessages.length
+      !composer.preflightDecisionMessages.isEmpty
         ? [...chat.chatRuntime.queuedMessages, ...composer.preflightDecisionMessages]
         : chat.chatRuntime.queuedMessages,
     [chat.chatRuntime.queuedMessages, composer.preflightDecisionMessages]
@@ -101,7 +100,7 @@ export function useAgentSurfaceSessionFromRuntimeContext({
     messages: chat.chatRuntime.messages,
     queuedComposerDrafts: composer.queuedDrafts,
     queuedMessages: conversationQueuedMessages,
-    preflightUserActionCardId: composer.planModePreflightCard?.id ?? null,
+    preflightUserActionCardId: toNullable(composer.planModePreflightCard?.id),
     runningLabel: chat.i18n.t('chat.running'),
     runtime: chat.chatRuntime.runtime,
     trace: chat.chatRuntime.trace,
@@ -116,7 +115,6 @@ export function useAgentSurfaceSessionFromRuntimeContext({
     conversation,
     session: chat.chatRuntime.currentSession,
     execution: {
-      createSessionBranch: chat.chatRuntime.sessionBranchActions.createSessionBranch,
       resolveConfirmation: chat.chatRuntime.resolveConfirmation,
       rewindToMessage: chat.chatRuntime.rewindToMessage,
       translateThinkingBlock: chat.chatRuntime.translateThinkingBlock,

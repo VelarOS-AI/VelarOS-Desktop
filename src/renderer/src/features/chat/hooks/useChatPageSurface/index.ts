@@ -50,7 +50,6 @@ export interface UseChatPageSurfaceResult {
     >['selectOrCreateActiveSessionSystemWorkspaceContext']
   }
   execution: {
-    createSessionBranch: ReturnType<typeof useChat>['sessionBranchActions']['createSessionBranch']
     resolveConfirmation: ReturnType<typeof useChat>['resolveConfirmation']
     rewindToMessage: ReturnType<typeof useChat>['rewindToMessage']
     translateThinkingBlock: ReturnType<typeof useChat>['translateThinkingBlock']
@@ -131,7 +130,6 @@ export function useChatPageSurface({
         chatContext.chatRuntime.selectOrCreateActiveSessionSystemWorkspaceContext,
     },
     execution: {
-      createSessionBranch: chatContext.chatRuntime.sessionBranchActions.createSessionBranch,
       resolveConfirmation: chatContext.chatRuntime.resolveConfirmation,
       rewindToMessage: chatContext.chatRuntime.rewindToMessage,
       translateThinkingBlock: chatContext.chatRuntime.translateThinkingBlock,

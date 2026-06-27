@@ -20,7 +20,7 @@ function createContext(
   workspaceMode: 'none' | 'project',
   browserModeActive = false,
   roleId: AgentRoleId = 'coder',
-  enabledPromptFeatures: ChatPromptFeatureId[] = ['office', 'browser', 'widget'],
+  enabledPromptFeatures: ChatPromptFeatureId[] = ['office', 'widget'],
   activeCategories?: ToolCategoryId[],
   hasWorkspaceRoot = true
 ): ToolContext {
@@ -247,7 +247,7 @@ test('ToolRegistryHelper injects only active categories for the current turn', (
 
   const visibleTools = helper.listAvailable(
     registry,
-    createContext('project', false, 'coder', ['office', 'browser', 'widget'], ['workspace-inspect'])
+    createContext('project', false, 'coder', ['office', 'widget'], ['workspace-inspect'])
   )
 
   assert.deepEqual(

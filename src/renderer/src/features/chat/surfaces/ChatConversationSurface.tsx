@@ -59,7 +59,6 @@ interface ChatConversationSurfaceProps {
   onOpenRecalledMemory?: ChatConversationPaneProps['onOpenRecalledMemory']
   onOpenWorkspacePath?: (path: string) => unknown
   onReviewFileChanges?: (entries: FileChangeSummaryListEntry[]) => void | Promise<void>
-  onCreateSessionBranch?: ChatConversationPaneProps['onCreateSessionBranch']
   onResolveConfirmation?: ChatConversationPaneProps['onResolveConfirmation']
   onSubmitInput?: (answer: string) => void | Promise<void>
   onRewindToMessage?: ChatConversationPaneProps['onRewindToMessage']
@@ -94,7 +93,6 @@ export function ChatConversationSurface({
   onOpenRecalledMemory,
   onOpenWorkspacePath,
   onReviewFileChanges,
-  onCreateSessionBranch,
   onResolveConfirmation,
   onSubmitInput,
   onRewindToMessage,
@@ -149,7 +147,6 @@ export function ChatConversationSurface({
       onOpenRecalledMemory={onOpenRecalledMemory}
       onOpenWorkspacePath={onOpenWorkspacePath}
       onReviewFileChanges={onReviewFileChanges}
-      onCreateSessionBranch={onCreateSessionBranch}
       onResolveConfirmation={onResolveConfirmation}
       onSubmitInput={onSubmitInput}
       onRewindToMessage={onRewindToMessage}

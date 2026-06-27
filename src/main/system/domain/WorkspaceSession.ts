@@ -1,6 +1,7 @@
 import type {
   SystemIntegrationDescriptor,
   SystemOverview,
+  SystemWorkspaceRootAddOptions,
   SystemWorkspaceRootScope,
   WorkspaceRootEntry,
 } from '@velaros/core/types'
@@ -44,8 +45,12 @@ class WorkspaceSessions {
   }
 
   /** 添加 workspace root。 */
-  public addWorkspaceRoot(sessionId: string, path: string): WorkspaceRootEntry[] {
-    return this.workspaceRootService.addRoot(sessionId, path)
+  public addWorkspaceRoot(
+    sessionId: string,
+    path: string,
+    options?: SystemWorkspaceRootAddOptions
+  ): WorkspaceRootEntry[] {
+    return this.workspaceRootService.addRoot(sessionId, path, options)
   }
 
   /** 移除 workspace root。 */

@@ -762,6 +762,9 @@ export class ToolExecutor {
       args: tool.args,
       result: result.result,
       error: result.error,
+      // 发现/索引类工具（如 tool_map）声明 outputInline：输出禁止 page-out，
+      // 否则模型拿到的是 __kernelRef 桩、还得 recall_context 召回，自我抵消。
+      keepOutputInline: this.executionPolicy.isToolOutputInline(result.toolName),
     })
 
     // 推送结果对象里提取出来的 notice 事件

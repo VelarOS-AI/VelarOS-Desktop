@@ -42,16 +42,10 @@ class SystemToolContext {
       terminateBackgroundTask: (request) =>
         systemDomainService.terminateBackgroundTask({ ...request, sessionId }),
       listWorkspaceRoots: () => systemDomainService.listWorkspaceRoots(sessionId),
-      addWorkspaceRoot: (path: string) => {
-        const roots = systemDomainService.addWorkspaceRoot(sessionId, path)
-        if (args.codingSession) {
-          restoreProjectWorkspaceToolMode(
-            args.codingSession,
-            '已加入项目工作区，自动恢复项目工具模式'
-          )
-        }
-        return roots
-      },
+      // 只添加 root，不自动激活/切换工作区，也不切换工具模式：激活只走「申请整体切换」
+      // （需用户批准）或用户手动切换。模型若要在项目里干活，应派项目子 agent 或申请切换。
+      addWorkspaceRoot: (path: string) =>
+        systemDomainService.addWorkspaceRoot(sessionId, path, { activate: false }),
       removeWorkspaceRoot: (path: string) =>
         systemDomainService.removeWorkspaceRoot(sessionId, path),
       setActiveWorkspaceRoot: (path) => {

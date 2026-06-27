@@ -53,6 +53,19 @@ test('text backlog at or beyond the hard cap force-drains text only', () => {
   assert.equal(budget.eventBudget, 1)
 })
 
+test('smooth mode never force-drains: caps a huge backlog to the soft cap for平滑收尾', () => {
+  const budget = resolveStreamPaceBudget(
+    { backlogChars: 50000, backlogEvents: 40 },
+    undefined,
+    { smooth: true }
+  )
+
+  // 平滑收尾：禁用 hardCap 整批排空，按 maxChars 上限逐帧匀速吐，正文不一次性闪现。
+  assert.equal(budget.forceDrain, false)
+  assert.equal(budget.charBudget, T.maxChars)
+  assert.equal(budget.eventBudget, 1)
+})
+
 test('event backlog alone never force-drains structural updates', () => {
   const byChars = resolveStreamPaceBudget({ backlogChars: T.hardCapChars, backlogEvents: 0 })
   const byEvents = resolveStreamPaceBudget({ backlogChars: 0, backlogEvents: 200 })

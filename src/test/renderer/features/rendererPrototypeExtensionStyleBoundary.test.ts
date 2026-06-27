@@ -15,7 +15,6 @@ const TestDir = dirname(fileURLToPath(import.meta.url))
 const RendererDir = resolve(TestDir, '../../../renderer/src')
 
 const PrototypeExtensionBoundaryFiles = [
-  'components/chat/ChatBranchControl.tsx',
   'components/chat/composer/chatInputInteractionState.pure.ts',
   'components/shell/sidebar/sidebarSessionTitleAnimation.pure.ts',
   'hooks/chat/composer/useComposerPromptFeatures.pure.ts',

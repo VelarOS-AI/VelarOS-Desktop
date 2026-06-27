@@ -51,7 +51,6 @@ export type ChatPromptFeatureId =
   | 'office-pdf-convert'
   | 'office-pdf-edit'
   | 'office-latex-pdf'
-  | 'browser'
   | 'computer-use'
   | 'html-artifact'
   | 'widget'

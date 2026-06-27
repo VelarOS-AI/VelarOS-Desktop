@@ -57,8 +57,8 @@ interface MessageChunkRef {
 }
 
 /**
- * 一条消息时间线（分支或 head snapshot）在 manifest 中的引用。
- * key 形如 `branch:{branchId}` 或 `branch:{id}:head`。
+ * 一条消息时间线在 manifest 中的引用。
+ * 线性主线仍沿用旧 `branch:{id}` key，避免迁移既有 chunk 目录。
  */
 interface MessageTimelineRef {
   key: string
@@ -74,11 +74,11 @@ interface SessionManifestV3 {
   version: typeof SessionStateSchemaVersion
   savedAt: number
   sessionId: string
-  /** 当前活跃分支对应的 timeline key。 */
+  /** 当前线性主线对应的 timeline key。 */
   activeTimelineKey: string
   chunkSize: typeof MessageChunkSize
   timelines: MessageTimelineRef[]
-  /** StoredChatSession 元数据（title、contextView、branches 等），messages 已 strip。 */
+  /** StoredChatSession 元数据（title、contextView 等），messages 已 strip。 */
   session: Record<string, any>
 }
 
@@ -177,7 +177,7 @@ interface EvidenceLedgerCandidate {
  * ## 设计要点
  * - **消息与元数据分离**：`manifest.session` 不含 `messages`，避免大 `JSON` 全量重写
  * - **`Chunk` 增量写**：`hash` 不变则 `skip chunk` 文件
- * - **多 `timeline`**：活跃分支、归档分支、`headSnapshot` 各一条 `timeline`
+ * - **线性 `timeline`**：只保存活动主线与各 workspace context 的活动主线
  * - **`partial save`**：`virtual scroll` 只传窗口时 `merge` 到已有 `timeline`
  * - **防误删**：已有消息时 `ignore` 空 `snapshot save`
  *
@@ -369,7 +369,7 @@ class ChatStateStore {
 
   /**
    * 启动首屏快速恢复：只挑最近会话，并且只恢复当前 active timeline 的最新窗口。
-   * 其它 session 以及分支/headSnapshot 窗口由 loadAllSessions 后台补全。
+   * 其它 session 由 loadAllSessions 后台补全。
    */
   public async loadStartupSessionState(): Promise<ChatStartupSessionStateResponse> {
     const entries = this.listSessionStateDirectoryNames()
@@ -554,13 +554,39 @@ class ChatStateStore {
       return null
     }
 
+    const timelines = isArray(input.timelines)
+      ? input.timelines.flatMap((timeline) => this.normalizeTimelineSaveInput(timeline))
+      : []
+
     return {
       session,
-      timelines: isArray(input.timelines)
-        ? input.timelines.flatMap((timeline) => this.normalizeTimelineSaveInput(timeline))
-        : [],
+      timelines: this.filterLinearTimelineInputs(session, timelines),
       workerThreads: this.normalizeWorkerThreads(input.workerThreads),
     }
+  }
+
+  private filterLinearTimelineInputs(
+    session: Record<string, any>,
+    timelines: TimelineSaveInput[]
+  ): TimelineSaveInput[] {
+    const allowedTimelineKeys = new Set<string>([
+      this.branchTimelineKey(this.resolveActiveBranchId(session)),
+    ])
+    if (isArray(session.workspaceContexts)) {
+      for (const context of session.workspaceContexts) {
+        const record = asRecord(context)
+        const contextId = readStringScalar(record?.id)
+        if (!record || !contextId) continue
+        allowedTimelineKeys.add(
+          this.workspaceContextTimelineKey(
+            contextId,
+            this.branchTimelineKey(this.resolveActiveBranchId(record))
+          )
+        )
+      }
+    }
+
+    return timelines.filter((timeline) => allowedTimelineKeys.has(timeline.key))
   }
 
   /** 强制 session.id 与 IPC 传入的 sessionId 对齐。 */
@@ -761,8 +787,8 @@ class ChatStateStore {
     } = session
     return {
       ...metadata,
-      branches: this.stripMessagesFromBranches(metadata.branches),
-      headSnapshot: this.stripMessagesFromHeadSnapshot(metadata.headSnapshot),
+      branches: [],
+      headSnapshot: null,
       workspaceContexts: this.stripMessagesFromWorkspaceContexts(metadata.workspaceContexts),
       messages: [],
       messagePaging: null,
@@ -777,8 +803,8 @@ class ChatStateStore {
       if (!record) return context
       const next: Record<string, unknown> = {
         ...record,
-        branches: this.stripMessagesFromBranches(record.branches),
-        headSnapshot: this.stripMessagesFromHeadSnapshot(record.headSnapshot),
+        branches: [],
+        headSnapshot: null,
       }
       if (Object.prototype.hasOwnProperty.call(record, 'messages')) next.messages = []
       if (Object.prototype.hasOwnProperty.call(record, 'messagePaging')) next.messagePaging = null
@@ -786,36 +812,6 @@ class ChatStateStore {
       if (Object.prototype.hasOwnProperty.call(record, 'executionGraph')) next.executionGraph = null
       return next
     })
-  }
-
-  /** 递归 strip branches[].state 与 headSnapshot 中的内联 messages。 */
-  private stripMessagesFromBranches(value: unknown): unknown {
-    if (!isArray(value)) return value
-    return value.map((branch) => {
-      const record = asRecord(branch)
-      const state = asRecord(record?.state)
-      if (!record || !state) return branch
-      return {
-        ...record,
-        state: {
-          ...state,
-          headSnapshot: this.stripMessagesFromHeadSnapshot(state.headSnapshot),
-          messages: [],
-          messagePaging: null,
-        },
-      }
-    })
-  }
-
-  /** strip 单个 headSnapshot 对象中的 messages/messagePaging。 */
-  private stripMessagesFromHeadSnapshot(value: unknown): unknown {
-    const record = asRecord(value)
-    if (!record) return value
-    return {
-      ...record,
-      messages: [],
-      messagePaging: null,
-    }
   }
 
   /** 校验并归一化 virtual scroll 的 messagePaging；非法则视为全量 timeline。 */
@@ -1392,23 +1388,21 @@ class ChatStateStore {
     return summaries
   }
 
-  /** 为 session.branches 与各 headSnapshot 附加对应 timeline 窗口。 */
+  /** 为 workspace context 附加活动线性 timeline 窗口。 */
   private async rehydrateNestedTimelineWindows(
     manifest: SessionManifestV3,
     session: Record<string, any>,
     workerThreads: Array<Record<string, unknown>> = []
   ): Promise<Record<string, any>> {
-    const activeBranchId = this.resolveActiveBranchId(session)
-    const activeTimelineKey = this.branchTimelineKey(activeBranchId)
-    const [headSnapshot, branches, workspaceContexts] = await Promise.all([
-      this.rehydrateHeadSnapshot(manifest, session.headSnapshot, this.headTimelineKey(activeTimelineKey)),
-      this.rehydrateBranches(manifest, session.branches),
-      this.rehydrateWorkspaceContexts(manifest, session.workspaceContexts, workerThreads),
-    ])
+    const workspaceContexts = await this.rehydrateWorkspaceContexts(
+      manifest,
+      session.workspaceContexts,
+      workerThreads
+    )
     return {
       ...session,
-      branches,
-      headSnapshot,
+      branches: [],
+      headSnapshot: null,
       workspaceContexts,
     }
   }
@@ -1431,13 +1425,9 @@ class ChatStateStore {
           this.branchTimelineKey(activeBranchId)
         )
         const activeTimeline = this.resolveTimelineRefByKey(manifest, activeTimelineKey)
-        const [window, headSnapshot, branches] = await Promise.all([
-          activeTimeline
-            ? this.loadLatestTimelineWindow(manifest, activeTimeline)
-            : Promise.resolve(null),
-          this.rehydrateHeadSnapshot(manifest, record.headSnapshot, this.headTimelineKey(activeTimelineKey)),
-          this.rehydrateWorkspaceContextBranches(manifest, contextId, record.branches),
-        ])
+        const window = activeTimeline
+          ? await this.loadLatestTimelineWindow(manifest, activeTimeline)
+          : null
         const contextWorkerThreads = this.selectWorkerThreadSummariesForWorkspaceContext(
           workerThreads,
           contextId
@@ -1451,94 +1441,11 @@ class ChatStateStore {
                 messagePaging: window.messagePaging,
               }
             : {}),
-          headSnapshot,
-          branches,
+          headSnapshot: null,
+          branches: [],
         }
       })
     )
-  }
-
-  private async rehydrateWorkspaceContextBranches(
-    manifest: SessionManifestV3,
-    contextId: string,
-    branchesValue: unknown
-  ): Promise<unknown> {
-    if (!isArray(branchesValue)) return branchesValue
-    return Promise.all(
-      branchesValue.map(async (branch) => {
-        const record = asRecord(branch)
-        const branchId = readStringScalar(record?.id)
-        const state = asRecord(record?.state)
-        if (!record || !branchId || !state) return branch
-
-        const timelineKey = this.workspaceContextTimelineKey(contextId, this.branchTimelineKey(branchId))
-        const timeline = this.resolveTimelineRefByKey(manifest, timelineKey)
-        if (!timeline) return branch
-        const [window, headSnapshot] = await Promise.all([
-          this.loadLatestTimelineWindow(manifest, timeline),
-          this.rehydrateHeadSnapshot(manifest, state.headSnapshot, this.headTimelineKey(timelineKey)),
-        ])
-        return {
-          ...record,
-          state: {
-            ...state,
-            messages: window.messages,
-            messagePaging: window.messagePaging,
-            headSnapshot,
-          },
-        }
-      })
-    )
-  }
-
-  /** 为每个 branch.state 填充 messages/messagePaging 与 headSnapshot 窗口。 */
-  private async rehydrateBranches(
-    manifest: SessionManifestV3,
-    branchesValue: unknown
-  ): Promise<unknown> {
-    if (!isArray(branchesValue)) return branchesValue
-    return Promise.all(
-      branchesValue.map(async (branch) => {
-        const record = asRecord(branch)
-        const branchId = readStringScalar(record?.id)
-        const state = asRecord(record?.state)
-        if (!record || !branchId || !state) return branch
-
-        const timelineKey = this.branchTimelineKey(branchId)
-        const [window, headSnapshot] = await Promise.all([
-          this.loadLatestTimelineWindow(manifest, this.resolveTimelineRef(manifest, branchId)),
-          this.rehydrateHeadSnapshot(manifest, state.headSnapshot, this.headTimelineKey(timelineKey)),
-        ])
-        return {
-          ...record,
-          state: {
-            ...state,
-            messages: window.messages,
-            messagePaging: window.messagePaging,
-            headSnapshot,
-          },
-        }
-      })
-    )
-  }
-
-  /** 为单个 headSnapshot 填充其独立 timeline 的消息窗口。 */
-  private async rehydrateHeadSnapshot(
-    manifest: SessionManifestV3,
-    headSnapshotValue: unknown,
-    timelineKey: string
-  ): Promise<unknown> {
-    const headSnapshot = asRecord(headSnapshotValue)
-    if (!headSnapshot) return headSnapshotValue
-    const window = await this.loadLatestTimelineWindow(
-      manifest,
-      this.resolveTimelineRefByKey(manifest, timelineKey)
-    )
-    return {
-      ...headSnapshot,
-      messages: window.messages,
-      messagePaging: window.messagePaging,
-    }
   }
 
   /** 按 sessionId 异步读取 manifest-v4.json。 */
@@ -1823,19 +1730,14 @@ class ChatStateStore {
     return String(start).padStart(8, '0')
   }
 
-  /** 从 session.activeBranchId 或首个 branch 推断活跃分支 id，默认 `active`。 */
+  /** 从 session.activeBranchId 推断线性主线 id，默认 `active`。 */
   private resolveActiveBranchId(session: Record<string, any>): string {
     const activeBranchId = readStringScalar(session.activeBranchId)
     if (activeBranchId) return activeBranchId
-    const branches = isArray(session.branches) ? session.branches : []
-    for (const branch of branches) {
-      const branchId = readStringScalar(asRecord(branch)?.id)
-      if (branchId) return branchId
-    }
     return 'active'
   }
 
-  /** 解析活跃或指定 branch 的 timeline ref。 */
+  /** 解析线性主线或指定历史主线 id 的 timeline ref。 */
   private resolveTimelineRef(
     manifest: SessionManifestV3,
     branchId?: LooseOptional<string>,
@@ -1894,18 +1796,13 @@ class ChatStateStore {
     return toNullable(manifest.timelines.find((timeline) => timeline.key === key))
   }
 
-  /** 分支 timeline 命名：`branch:` + branchId。 */
+  /** 线性主线 timeline 命名沿用旧 `branch:` 前缀，避免迁移既有 chunk 目录。 */
   private branchTimelineKey(branchId: string): string {
     return `branch:${branchId}`
   }
 
   private workspaceContextTimelineKey(contextId: string, timelineKey: string): string {
     return `workspace:${contextId}:${timelineKey}`
-  }
-
-  /** headSnapshot 独立 timeline：`parentTimelineKey:head`。 */
-  private headTimelineKey(parentTimelineKey: string): string {
-    return `${parentTimelineKey}:head`
   }
 
   /** timeline key 哈希后作为 messages/ 下子目录名，避免非法字符。 */

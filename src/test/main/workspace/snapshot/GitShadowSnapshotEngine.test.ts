@@ -1,7 +1,7 @@
 /**
  * @test-meta
  * title: Git 影子快照引擎
- * summary: 主进程 · 工作区快照：会话级时间旅行的 git 影子快照捕获/还原与隔离性。
+ * summary: 主进程 · 工作区快照：线性回退的 git 影子快照捕获/还原与隔离性。
  * area: main
  */
 import '../../../../shared/extensions'

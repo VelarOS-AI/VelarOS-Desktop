@@ -275,6 +275,11 @@ function createVelarHookCommandGateway(
         limit: 50,
       }),
     }),
+    getTranscript: async (command) =>
+      chatService.handleLoadSessionTranscript({
+        sessionId: command.sessionId.trim(),
+        limit: command.limit,
+      }),
   })
 }
 

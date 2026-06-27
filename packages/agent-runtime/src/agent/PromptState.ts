@@ -318,8 +318,7 @@ class PromptStateBuilder {
     const browserModeActive = toolContext.isBrowserModeActive()
     const browserToolsLoaded =
       roleResolution.allowedTools.includes('enter_browser_site') &&
-      toolContext.codingSession.hasToolCategoryAccess('browser') &&
-      toolContext.codingSession.hasPromptFeatureAccess('browser')
+      toolContext.codingSession.hasToolCategoryAccess('browser')
     const browserIntentHint = detectBrowserIntentHint(messages, {
       browserModeActive,
       browserToolsAvailable: browserToolsLoaded,

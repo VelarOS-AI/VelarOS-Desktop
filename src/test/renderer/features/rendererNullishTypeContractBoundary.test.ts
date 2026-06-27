@@ -16,11 +16,6 @@ const RendererDir = resolve(TestDir, '../../../renderer/src')
 
 const NullishTypeContractBoundaries = [
   {
-    name: 'branch-control-event-target',
-    path: 'components/chat/ChatBranchControl.tsx',
-    pattern: /EventTarget\s*\|\s*null/u,
-  },
-  {
     name: 'chat-debug-pane-optional-nullable',
     path: 'components/chat/panes/ChatDebugPane.tsx',
     pattern: /lastContextUsageEstimate\?:\s*Nullable<ChatRuntimeContextUsageEstimate>/u,

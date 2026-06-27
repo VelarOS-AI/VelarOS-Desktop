@@ -26,7 +26,6 @@ const StartupCriticalFiles = [
   'components/business/workspace/WorkspaceSessionAddButton.tsx',
   'components/business/workspace/WorkspaceSessionControl.tsx',
   'components/business/workspace/WorkspaceSessionFlyout.tsx',
-  'components/chat/ChatBranchControl.tsx',
   'components/chat/ChatContextUsageIndicator.tsx',
   'components/chat/composer/ChatComposer.tsx',
   'components/chat/composer/ChatInput.tsx',
@@ -123,7 +122,6 @@ test('App keeps standalone page and heavy topbar controls out of the startup mod
   const staticStartupHeavyImports = [
     /import\s+\{[^}]*WorkspaceGitCommitControl[^}]*\}\s+from/u,
     /import\s+\{[^}]*WorkspaceSessionControl[^}]*\}\s+from/u,
-    /import\s+\{[^}]*ChatSessionBranchTopBarControl[^}]*\}\s+from/u,
     /import\s+\{[^}]*LightEditorPage[^}]*\}\s+from/u,
     /import\s+WorkbenchPage\s+from/u,
   ]
@@ -158,14 +156,6 @@ test('App shell prewarms the conversation pane without statically importing it',
     source,
     /from ['"]@components\/chat\/conversation\/layout\/ChatConversationPane['"]/u
   )
-})
-
-test('session branch topbar keeps the branch switch panel out of the first-paint module graph', () => {
-  const source = readFileSync(resolve(RendererDir, 'components/chat/ChatBranchControl.tsx'), 'utf8')
-
-  assert.doesNotMatch(source, /useChatBranchControlViewModel/u)
-  assert.doesNotMatch(source, /StructureTreeView/u)
-  assert.match(source, /import\(['"]\.\/ChatBranchControlPanel['"]\)/u)
 })
 
 test('ChatTranscript exposes stable DOM markers for restored message profiling', () => {

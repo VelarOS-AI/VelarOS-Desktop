@@ -91,10 +91,7 @@ const DefaultToolMetadataByCategory: Record<ToolCategoryId, ToolMetadata> = {
   'code-intelligence': { exposure: { tier: 'situational', rank: 250 } },
   memory: { exposure: { tier: 'situational', rank: 600 } },
   knowledge: { exposure: { tier: 'situational', rank: 650 } },
-  browser: {
-    exposure: { tier: 'situational', rank: 700 },
-    promptFeatureGate: 'browser',
-  },
+  browser: { exposure: { tier: 'situational', rank: 700 } },
   web: { exposure: { tier: 'situational', rank: 750 } },
   office: { exposure: { tier: 'specialized', rank: 800 } },
   'system-control': { exposure: { tier: 'specialized', rank: 900 } },

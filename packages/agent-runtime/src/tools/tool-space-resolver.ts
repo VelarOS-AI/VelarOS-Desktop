@@ -7,7 +7,10 @@ import {
 } from '@velaros/core/constants/promptFeatures'
 import { isHiddenToolSpaceToolName } from '@velaros/core/constants/residentTools'
 import { ToolCategoryDefinitions } from '@velaros/core/constants/toolCategories'
-import { expandToolSpaceCategoryList } from '@velaros/core/constants/toolSpacePolicy'
+import {
+  expandToolSpaceCategoryList,
+  isToolCategoryHiddenByWorkspaceIsolation,
+} from '@velaros/core/constants/toolSpacePolicy'
 import type {
   AgentRoleId,
   ChatPromptFeatureId,
@@ -25,6 +28,7 @@ import {
 import { buildToolAccessDecision, type ToolAccessDecision } from './access-decision'
 import {
   decideToolCategoryAccess,
+  resolveActiveWorkspaceSpace,
   type ToolCategoryAccessDecision,
   type ToolCategoryUnavailableReason,
 } from './access-policy'
@@ -120,7 +124,8 @@ interface PluginEntry {
   enabled: boolean
 }
 
-const PluginBackedToolCategoryIds = new Set<ToolCategoryId>(['browser', 'office'])
+// 浏览器是独立工作区（不是插件能力）；office 仍是系统工作区里的插件式能力。
+const PluginBackedToolCategoryIds = new Set<ToolCategoryId>(['office'])
 
 const PluginFeatureDescriptions: Partial<Record<ChatPromptFeatureId, string>> = {
   office: '完整 Office 产物能力：Word、Excel、PowerPoint、PDF 转换/编辑和 LaTeX PDF。',
@@ -130,7 +135,6 @@ const PluginFeatureDescriptions: Partial<Record<ChatPromptFeatureId, string>> = 
   'office-pdf-convert': '在 Word 与 PDF 之间转换，适合把文档导出为 PDF 或提取 PDF 文本到 Word。',
   'office-pdf-edit': '编辑 PDF 页面、标注、旋转和元数据，适合轻量 PDF 处理。',
   'office-latex-pdf': '用 LaTeX 生成 PDF，适合公式密集或排版要求较强的文档。',
-  browser: '打开、检查和操作网页；可保存页面状态、截图或受控页面动作。',
 }
 
 function isPluginBackedToolCategory(categoryId: ToolCategoryId): boolean {
@@ -808,13 +812,22 @@ function buildToolSpacePages(ctx: ToolSpaceResolverContext): ToolSpacePage[] {
       : runtimeTools.map((tool) => tool.categoryId).filter(isPresent)
   )
   const cards: ToolSpacePage[] = []
+  const runtimeState = {
+    roleId: ctx.role?.id ?? 'solo-agent',
+    browserModeActive: !!ctx.isBrowserModeActive?.(),
+    hasWorkspaceRoot: ctx.hasWorkspaceRoot?.() ?? true,
+  }
+  // 并列工作区隔离：归属其他工作区（项目/浏览器/系统）的分类整类不发卡——不暴露
+  // 工具页/能力页/插件页/toolNames。跨工作区能力改走「派子 agent」或「申请整体切换」。
+  const activeSpace = resolveActiveWorkspaceSpace(runtimeState)
+  const isCategoryIsolated = (categoryId: ToolCategoryId): boolean =>
+    isToolCategoryHiddenByWorkspaceIsolation(categoryId, {
+      activeSpace,
+      hasProjectWorkspace: runtimeState.hasWorkspaceRoot,
+    })
 
   for (const entry of catalog) {
-    const runtimeState = {
-      roleId: ctx.role?.id ?? 'solo-agent',
-      browserModeActive: !!ctx.isBrowserModeActive?.(),
-      hasWorkspaceRoot: ctx.hasWorkspaceRoot?.() ?? true,
-    }
+    if (isCategoryIsolated(entry.category.id)) continue
     const access = decideToolCategoryAccess(entry.category.id, runtimeState)
     const capabilityAccess = resolveCapabilityCategoryAccess(
       entry.category.id,
@@ -866,7 +879,9 @@ function buildToolSpacePages(ctx: ToolSpaceResolverContext): ToolSpacePage[] {
 
   const enabledFeatures = new Set(ctx.codingSession.getEnabledPromptFeatures())
   cards.push(
-    ...buildPluginEntries(PluginPromptFeatures, enabledFeatures, true).map(createPluginPage)
+    ...buildPluginEntries(PluginPromptFeatures, enabledFeatures, true)
+      .map(createPluginPage)
+      .filter((card) => !isCategoryIsolated(card.categoryId))
   )
 
   return cards
