@@ -220,8 +220,8 @@ export function AssistantMessageBubble({
       visibleBlocks,
       hasVisibleToolBlocks: visibleBlocks.some((block) => block.type === 'tool-call'),
       hasRenderableContent: nextRenderableSegments.some(hasVisibleSegmentContent),
-      streamingTextSegmentKey: getStreamingTextSegmentKey(nextRenderableSegments),
       lastTextSegmentKey: getLastTextSegmentKey(nextRenderableSegments),
+      streamingTextSegmentKey: getStreamingTextSegmentKey(nextRenderableSegments),
     }
   }, [hideGoalToolBlocks, hidePlanToolBlocks, latestPlanUpdateToolCallId, message, showToolDetails])
   const hasBrowserScreenshotGroup = useMemo(

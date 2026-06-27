@@ -26,6 +26,7 @@ const getGitCommits = defineVelaTool<GitCommitsInput>({
     limit: z.number().int().positive().max(100).optional().describe(
       parameterDescription({
         description: '最多返回多少条提交。',
+        notes: ['省略时默认 12 条。'],
       })
     ),
     author: z.string().min(1).max(120).optional().describe(

@@ -781,6 +781,14 @@
     margin-left: 0.38rem;
   }
 
+  & .markdownTailMarkerSlot {
+    display: none;
+  }
+
+  & .markdownTailMarkerSlot[data-active-tail-marker='true'] {
+    display: inline-flex;
+  }
+
   & :where(em) {
     color: var(--foreground-secondary);
   }

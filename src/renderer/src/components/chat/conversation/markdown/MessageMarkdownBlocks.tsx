@@ -13,11 +13,7 @@ import {
   CaretDoubleDownIcon,
   CaretDoubleUpIcon,
   CaretRightIcon,
-  CheckCircleIcon,
   GlobeHemisphereWestIcon,
-  PauseCircleIcon,
-  StopCircleIcon,
-  XCircleIcon,
 } from '@phosphor-icons/react'
 import { type Components as StreamdownComponents, Streamdown } from 'streamdown'
 
@@ -25,14 +21,11 @@ import type { TextBlock, ThinkingBlock as ThinkingContentBlock } from '@velaros/
 import type { TimerLease } from '@velaros/core/utils/TimerScope'
 import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
 import { Link } from '@velaros/ui/primitives/display/Link'
-import { BubbleTooltip } from '@velaros/ui/primitives/overlays/Tooltip'
 
+import { MessageStatusMarker } from '@components/chat/conversation/bubbles/MessageStatusMarker'
 import { useSystemConfig } from '@hooks/app/provider/AppConfigProvider'
 import type { ChatMessageRunMarker } from '@hooks/chat'
-import {
-  type MarkdownTailUiSlot,
-  useMessageMarkdownComponents,
-} from '@hooks/chat/messages/useMessageMarkdownComponents'
+import { useMessageMarkdownComponents } from '@hooks/chat/messages/useMessageMarkdownComponents'
 import { useTimerScope } from '@hooks/generic'
 import { useDisclosurePresence } from '@hooks/ui/useDisclosurePresence'
 import {
@@ -84,6 +77,21 @@ interface ExpandableCodeBlockState {
   code: string
   visibleLines: number
   measuredTotalLines: Nullable<number>
+}
+
+function activateLastMarkdownTailMarkerSlot(container: Nullable<HTMLElement>): void {
+  const slots = Array.from(
+    container?.querySelectorAll<HTMLElement>(`.${styles.markdownTailMarkerSlot}`) ?? []
+  )
+
+  for (const slot of slots) {
+    delete slot.dataset.activeTailMarker
+  }
+
+  const tailSlot = slots[slots.length - 1]
+  if (tailSlot) {
+    tailSlot.dataset.activeTailMarker = 'true'
+  }
 }
 
 function pruneOldestThinkingRevealKey(): void {
@@ -926,102 +934,6 @@ function MessageStreamdownInner({
 const MessageStreamdown = memo(MessageStreamdownInner)
 MessageStreamdown.displayName = 'MessageStreamdown'
 
-function getRunMarkerMeta(
-  marker: ChatMessageRunMarker,
-  t: ReturnType<typeof useI18n>['t']
-): {
-  label: string
-  turnLabel: Nullable<string>
-  detail: Nullable<string>
-  toneClass: 'statusSuccess' | 'statusWarning' | 'statusError'
-  icon: ReactElement
-} {
-  const turnLabel =
-    marker.turnCount && marker.turnKind
-      ? marker.turnKind === 'turn'
-        ? t('status.turn', { count: marker.turnCount })
-        : t('status.totalTurns', { count: marker.turnCount })
-      : null
-
-  switch (marker.status) {
-    case 'completed':
-      return {
-        label: t('status.completed'),
-        turnLabel,
-        detail: null,
-        toneClass: 'statusSuccess',
-        icon: <CheckCircleIcon size={14} weight="fill" />,
-      }
-    case 'failed':
-      return {
-        label: t('status.failed'),
-        turnLabel,
-        detail: marker.detail ?? t('status.seeErrorInContent'),
-        toneClass: 'statusError',
-        icon: <XCircleIcon size={14} weight="fill" />,
-      }
-    case 'aborted':
-      return {
-        label: t('status.aborted'),
-        turnLabel,
-        detail: marker.detail ?? t('status.runAbortedDescription'),
-        toneClass: 'statusWarning',
-        icon: <StopCircleIcon size={14} weight="fill" />,
-      }
-    case 'awaiting-confirmation':
-      return {
-        label: t('status.awaitingConfirmation'),
-        turnLabel,
-        detail: marker.detail ?? t('status.awaitingConfirmationDescription'),
-        toneClass: 'statusWarning',
-        icon: <PauseCircleIcon size={14} weight="fill" />,
-      }
-    case 'awaiting-input':
-      return {
-        label: t('status.awaitingInput'),
-        turnLabel,
-        detail: marker.detail ?? t('status.awaitingInputDescription'),
-        toneClass: 'statusWarning',
-        icon: <PauseCircleIcon size={14} weight="fill" />,
-      }
-  }
-}
-
-function MessageStatusMarkerInner({ marker }: { marker: ChatMessageRunMarker }): ReactElement {
-  const { t } = useI18n()
-  const meta = getRunMarkerMeta(marker, t)
-  const tooltip = meta.turnLabel ? `${meta.label}\n${meta.turnLabel}` : meta.label
-
-  return (
-    <BubbleTooltip
-      side="top"
-      align="center"
-      sideOffset={6}
-      delayDuration={80}
-      disableHoverableContent
-      ariaLabel={tooltip}
-      content={
-        <div className={styles.statusMarkerTooltip}>
-          <div className={styles.statusMarkerTooltipTitle}>{meta.label}</div>
-          {!!meta.turnLabel && (
-            <>
-              <span className={styles.statusMarkerTooltipSeparator} aria-hidden="true" />
-              <div className={styles.statusMarkerTooltipMeta}>{meta.turnLabel}</div>
-            </>
-          )}
-        </div>
-      }
-    >
-      <span className={cx('statusMarker', meta.toneClass)} aria-label={tooltip}>
-        {meta.icon}
-      </span>
-    </BubbleTooltip>
-  )
-}
-
-const MessageStatusMarker = memo(MessageStatusMarkerInner)
-MessageStatusMarker.displayName = 'MessageStatusMarker'
-
 function MessageMarkdownBlockInner({
   block,
   tailMarker,
@@ -1035,36 +947,34 @@ function MessageMarkdownBlockInner({
   onOpenWorkspacePath?: (path: string) => unknown
 }): Nullable<ReactElement> {
   const { t } = useI18n()
-  const tailUiSlotRef = useRef<MarkdownTailUiSlot>(null)
-  if (tailMarker && !tailUiSlotRef.current) {
-    tailUiSlotRef.current = { consumed: false }
-  }
-  if (!tailMarker) {
-    tailUiSlotRef.current = null
-  }
-  if (tailUiSlotRef.current) {
-    tailUiSlotRef.current.consumed = false
-  }
-
+  const markdownContentRef = useRef<HTMLDivElement>(null)
+  const streamdownText = useMemo(() => prepareStreamdownMarkdownText(block.text), [block.text])
   const tailMarkerNode = useMemo(
     () => (tailMarker ? <MessageStatusMarker marker={tailMarker} /> : null),
     [tailMarker]
   )
-  const streamdownText = useMemo(() => prepareStreamdownMarkdownText(block.text), [block.text])
   const components = useMessageMarkdownComponents(
-    streamdownText,
-    tailMarkerNode,
     onOpenBrowserLink,
     onOpenWorkspacePath,
     t('browser.openExternal'),
-    optionalWhen(tailMarker, tailUiSlotRef),
-    { isStreaming: false }
+    { isStreaming: false, tailNode: tailMarkerNode }
   )
+
+  useLayoutEffect(() => {
+    activateLastMarkdownTailMarkerSlot(markdownContentRef.current)
+  }, [streamdownText, tailMarker])
 
   if (block.text.isBlank) return null
 
   return (
-    <div className={cx('markdownContent', block.tone === 'error' && 'markdownError')}>
+    <div
+      ref={markdownContentRef}
+      className={cx(
+        'markdownContent',
+        !!tailMarker && 'markdownContentWithTailMarker',
+        block.tone === 'error' && 'markdownError'
+      )}
+    >
       <MessageStreamdown text={streamdownText} isStreaming={false} components={components} />
     </div>
   )
@@ -1090,17 +1000,7 @@ function StreamingTextBlockInner({
   onOpenWorkspacePath?: (path: string) => unknown
 }): Nullable<ReactElement> {
   const { t } = useI18n()
-  const tailUiSlotRef = useRef<MarkdownTailUiSlot>(null)
-  if (tailMarker && !tailUiSlotRef.current) {
-    tailUiSlotRef.current = { consumed: false }
-  }
-  if (!tailMarker) {
-    tailUiSlotRef.current = null
-  }
-  if (tailUiSlotRef.current) {
-    tailUiSlotRef.current.consumed = false
-  }
-
+  const markdownContentRef = useRef<HTMLDivElement>(null)
   const tailMarkerNode = useMemo(
     () => (tailMarker ? <MessageStatusMarker marker={tailMarker} /> : null),
     [tailMarker]
@@ -1114,20 +1014,28 @@ function StreamingTextBlockInner({
   })
   const streamdownText = visibleStreamdownText
   const components = useMessageMarkdownComponents(
-    streamdownText,
-    tailMarkerNode,
     onOpenBrowserLink,
     onOpenWorkspacePath,
     t('browser.openExternal'),
-    optionalWhen(tailMarker, tailUiSlotRef),
-    { isStreaming: animateText }
+    { isStreaming: animateText, tailNode: tailMarkerNode }
   )
+
+  useLayoutEffect(() => {
+    activateLastMarkdownTailMarkerSlot(markdownContentRef.current)
+  }, [streamdownText, tailMarker])
 
   if (block.text.isBlank) return null
 
   return (
     <div className={styles.streamingMarkdownStack}>
-      <div className={cx('markdownContent', 'streamingMarkdownChunk')}>
+      <div
+        ref={markdownContentRef}
+        className={cx(
+          'markdownContent',
+          'streamingMarkdownChunk',
+          !!tailMarker && 'markdownContentWithTailMarker'
+        )}
+      >
         <MessageStreamdown
           text={streamdownText}
           isStreaming={animateText}

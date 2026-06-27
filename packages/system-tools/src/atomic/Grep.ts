@@ -1,4 +1,4 @@
-import { lstat } from 'node:fs/promises'
+import { realpath, stat } from 'node:fs/promises'
 
 import { AppError } from '@velaros/core/error'
 
@@ -102,25 +102,28 @@ export async function executeAtomicGrep(
   ctx: ToolContext
 ): Promise<AtomicGrepResult> {
   const resolvedPath = resolveSystemPathInput(input.path)
-  const stats = await lstat(resolvedPath).catch(() => null)
+  // 用 stat 跟随入口 symlink，并 realpath 解析到真实路径，与 list 入口行为保持一致
+  // （macOS 上 /etc → /private/etc）；否则 symlink 目录会被误判为「既非文件也非目录」而拒绝。
+  const stats = await stat(resolvedPath).catch(() => null)
   if (!stats) {
     throw new AppError('NOT_FOUND', `Path not found: ${resolvedPath}`)
   }
+  const rootPath = await realpath(resolvedPath).catch(() => resolvedPath)
 
   const matcher = buildMatcher(input)
   const perFileLimit = input.maxResultsPerFile ?? 5
   const matches: AtomicGrepMatch[] = []
 
   if (stats.isFile()) {
-    const textFile = await readSystemTextFile(resolvedPath)
+    const textFile = await readSystemTextFile(rootPath)
     matches.push(
-      ...grepFileContent(resolvedPath, textFile.content, matcher, perFileLimit).slice(
+      ...grepFileContent(rootPath, textFile.content, matcher, perFileLimit).slice(
         0,
         input.limit
       )
     )
     return {
-      rootPath: resolvedPath,
+      rootPath,
       pattern: input.pattern,
       count: matches.length,
       truncated: matches.length >= input.limit,
@@ -136,7 +139,7 @@ export async function executeAtomicGrep(
     {
       query: input.pattern,
       mode: 'content',
-      rootPath: resolvedPath,
+      rootPath,
       limit: input.limit,
       maxDepth: input.maxDepth ?? 8,
       maxResultsPerFile: perFileLimit,
@@ -157,7 +160,7 @@ export async function executeAtomicGrep(
   }
 
   return {
-    rootPath: resolvedPath,
+    rootPath,
     pattern: input.pattern,
     count: matches.length,
     truncated: matches.length >= input.limit || search.truncated,

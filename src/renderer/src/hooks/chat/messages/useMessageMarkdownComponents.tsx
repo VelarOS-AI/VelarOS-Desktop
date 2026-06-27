@@ -35,49 +35,15 @@ import { useI18n } from '@/i18n'
 
 import styles from '@/styles/components/chat/conversation/bubbles/MessageBubble.module.css'
 
-/** 预留槽位，确保运行标记只挂到一个行内容节点上。 */
-export type MarkdownTailUiSlot = { consumed: boolean }
-
-const TailMarkerEligibleTags = ['p', 'li', 'h1', 'h2', 'h3', 'h4'] as const
 const CodeLanguageClassPattern = /(?:^|\s)language-([^\s]+)/u
 const NonExpandableCodeBlockLanguages = new Set(['mermaid'])
 const RenderableHtmlCodeBlockLanguages = new Set(['html', 'htm'])
-const ListItemTailChildNodeTypes = new Set(['paragraph', 'heading'])
+const TailMarkerCandidateTags = ['p', 'li', 'h1', 'h2', 'h3', 'h4'] as const
 
 interface ExpandableCodeBlockState {
   code: string
   visibleLines: number
   measuredTotalLines: Nullable<number>
-}
-
-function isTailMarkdownNode(node: unknown, sourceText: string): boolean {
-  if (!node || !isObject(node)) return false
-
-  const position = (node as Record<string, unknown>).position
-  const end = optionalWhenLazy(
-    position && isObject(position),
-    () => (position as Record<string, unknown>).end
-  )
-  const endOffset = optionalWhenLazy(
-    end && isObject(end),
-    () => (end as Record<string, unknown>).offset
-  )
-
-  return isNumber(endOffset) && endOffset >= sourceText.trimEnd().length
-}
-
-function shouldDeferListItemTailMarkerToChild(node: unknown, sourceText: string): boolean {
-  if (!node || !isObject(node)) return false
-
-  const children = (node as Record<string, unknown>).children
-  if (!isArray(children)) return false
-
-  return children.some((child) => {
-    if (!child || !isObject(child)) return false
-
-    const type = (child as Record<string, unknown>).type
-    return isString(type) && ListItemTailChildNodeTypes.has(type) && isTailMarkdownNode(child, sourceText)
-  })
 }
 
 function readCodeLanguage(className: unknown): string {
@@ -330,8 +296,7 @@ function MarkdownPreWithExpandableCode({
 
   if (NonExpandableCodeBlockLanguages.has(language)) return blockChild
 
-  if (isRenderableHtmlCodeBlockLanguage(language)) {
-    return (
+  if (isRenderableHtmlCodeBlockLanguage(language)) return (
       <RenderableHtmlCodeBlockFrame
         code={readCodeText(childProps.children)}
         isStreaming={isStreaming}
@@ -339,7 +304,6 @@ function MarkdownPreWithExpandableCode({
         {blockChild}
       </RenderableHtmlCodeBlockFrame>
     )
-  }
 
   return (
     <ExpandableCodeBlockFrame code={readCodeText(childProps.children)} isStreaming={isStreaming}>
@@ -470,13 +434,10 @@ function useBaseMarkdownComponents({
 }
 
 export function useMessageMarkdownComponents(
-  sourceText: string,
-  tailNode?: LooseOptional<ReactElement>,
   onOpenBrowserLink?: (url: string) => void | Promise<void>,
   onOpenWorkspacePath?: (path: string) => unknown,
   externalOpenLabel = 'Open in external browser',
-  tailUiSlotRef?: React.RefObject<Nullable<MarkdownTailUiSlot>>,
-  options?: { isStreaming?: boolean }
+  options?: { isStreaming?: boolean; tailNode?: LooseOptional<ReactElement> }
 ): StreamdownComponents {
   const baseMarkdownComponents = useBaseMarkdownComponents({
     isStreaming: !!options?.isStreaming,
@@ -484,48 +445,28 @@ export function useMessageMarkdownComponents(
     onOpenWorkspacePath,
     externalOpenLabel,
   })
+  const tailNode = options?.tailNode
 
   return useMemo(() => {
     if (!tailNode) return baseMarkdownComponents
 
-    const tailAwareEntries: Record<string, unknown> = {}
-    for (const tag of TailMarkerEligibleTags) {
-      tailAwareEntries[tag] = (
-        { node, children, ...props }: React.HTMLAttributes<HTMLElement> & { node?: unknown }
-      ) => {
-          const atTail = isTailMarkdownNode(node, sourceText)
-          const tailUiSlot = toNullable(tailUiSlotRef?.current)
-          let showTail = false
-          if (tailUiSlot) {
-            if (
-              atTail &&
-              !tailUiSlot.consumed &&
-              !(tag === 'li' && shouldDeferListItemTailMarkerToChild(node, sourceText))
-            ) {
-              tailUiSlot.consumed = true
-              showTail = true
-            }
-          } else {
-            showTail =
-              atTail && !(tag === 'li' && shouldDeferListItemTailMarkerToChild(node, sourceText))
-          }
-
-          return React.createElement(
-            tag,
-            props,
-            children,
-            showTail
-              ? React.cloneElement(tailNode, {
-                  key: `marker:${tag}:${sourceText.length}`,
-                })
-              : null
-          )
-        }
+    const tailMarkerCandidates: Record<string, unknown> = {}
+    for (const tag of TailMarkerCandidateTags) {
+      tailMarkerCandidates[tag] = ({
+        children,
+        ...props
+      }: React.HTMLAttributes<HTMLElement>) =>
+        React.createElement(
+          tag,
+          props,
+          children,
+          <span className={styles.markdownTailMarkerSlot}>{tailNode}</span>
+        )
     }
 
     return {
       ...baseMarkdownComponents,
-      ...tailAwareEntries,
+      ...tailMarkerCandidates,
     } as StreamdownComponents
-  }, [baseMarkdownComponents, sourceText, tailNode, tailUiSlotRef])
+  }, [baseMarkdownComponents, tailNode])
 }

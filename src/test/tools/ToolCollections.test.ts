@@ -65,7 +65,10 @@ import {
   ToolRenderToolNames,
 } from '../../shared/constants/toolRendering'
 
-const MaxRegisteredToolDescriptionChars = 43_500
+// 已注册工具描述（model-face）总字符软上限，用于控制每轮注入提示词的体积。
+// 这是可调阈值、不是硬约束：当确需补充准确的工具描述或参数说明时，可在权衡提示词
+// 开销后上调本值。优先保证「描述与实际行为一致」，不要为压字数而牺牲描述准确性。
+const MaxRegisteredToolDescriptionChars = 44_500
 const MaxRegisteredToolCount = 129
 const MaxToolSpaceRuntimeModuleLines = 2300
 

@@ -32,6 +32,14 @@ const AssistantMessageSegmentsPath = resolve(
   TestDir,
   '../../../renderer/src/components/chat/conversation/bubbles/AssistantMessageSegments.tsx'
 )
+const AssistantMessageBubblePath = resolve(
+  TestDir,
+  '../../../renderer/src/components/chat/conversation/bubbles/AssistantMessageBubble.tsx'
+)
+const MessageStatusMarkerPath = resolve(
+  TestDir,
+  '../../../renderer/src/components/chat/conversation/bubbles/MessageStatusMarker.tsx'
+)
 const ProductStylesPath = resolve(
   TestDir,
   '../../../../packages/ui/src/styles/components/product.css'
@@ -55,6 +63,14 @@ function readMessageContentBlockSource(): string {
 
 function readAssistantMessageSegmentsSource(): string {
   return readFileSync(AssistantMessageSegmentsPath, 'utf8')
+}
+
+function readAssistantMessageBubbleSource(): string {
+  return readFileSync(AssistantMessageBubblePath, 'utf8')
+}
+
+function readMessageStatusMarkerSource(): string {
+  return readFileSync(MessageStatusMarkerPath, 'utf8')
 }
 
 function readProductStyles(): string {
@@ -216,9 +232,11 @@ test('processed activity disclosure uses stable segment keys across streaming re
   )
 })
 
-test('assistant run status marker appends inline at the markdown tail', () => {
+test('assistant run status marker renders after bubble content without markdown tail inference', () => {
   const styles = readMessageBubbleStyles()
   const markdownSource = readMessageMarkdownBlocksSource()
+  const assistantBubbleSource = readAssistantMessageBubbleSource()
+  const statusMarkerSource = readMessageStatusMarkerSource()
   const markdownComponentsSource = readFileSync(
     resolve(
       TestDir,
@@ -227,16 +245,24 @@ test('assistant run status marker appends inline at the markdown tail', () => {
     'utf8'
   )
 
-  assert.match(markdownSource, /tailUiSlotRef/u)
-  assert.match(markdownSource, /optionalWhen\(tailMarker,\s*tailUiSlotRef\)/u)
-  assert.doesNotMatch(markdownSource, /statusMarkerRow/u)
-  assert.match(
-    markdownComponentsSource,
-    /const TailMarkerEligibleTags = \['p', 'li', 'h1', 'h2', 'h3', 'h4'\]/u
-  )
-  assert.match(markdownComponentsSource, /shouldDeferListItemTailMarkerToChild/u)
-  assert.match(markdownComponentsSource, /cloneElement\(tailNode/u)
-  assert.doesNotMatch(styles, /\.statusMarkerRow/u)
+  assert.doesNotMatch(markdownSource, /tailUiSlotRef/u)
+  assert.doesNotMatch(markdownComponentsSource, /TailMarkerEligibleTags/u)
+  assert.doesNotMatch(markdownComponentsSource, /isTailMarkdownNode/u)
+  assert.doesNotMatch(markdownComponentsSource, /\.position/u)
+  assert.doesNotMatch(markdownComponentsSource, /\.offset/u)
+  assert.doesNotMatch(markdownComponentsSource, /cloneElement\(tailNode/u)
+  assert.match(assistantBubbleSource, /lastTextSegmentKey: getLastTextSegmentKey/u)
+  assert.match(readAssistantMessageSegmentsSource(), /segment\.key === lastTextSegmentKey/u)
+  assert.match(markdownComponentsSource, /TailMarkerCandidateTags/u)
+  assert.match(markdownComponentsSource, /markdownTailMarkerSlot/u)
+  assert.match(markdownSource, /markdownContentWithTailMarker/u)
+  assert.match(markdownSource, /<MessageStatusMarker marker=\{tailMarker\}/u)
+  assert.match(statusMarkerSource, /BubbleTooltip/u)
+  assert.doesNotMatch(styles, /\.assistantStatusMarkerRow/u)
+  assert.doesNotMatch(styles, /\.assistantStatusMarkerFloat/u)
+  assert.match(styles, /\.markdownTailMarkerSlot\s*\{[\s\S]*display\s*:\s*none/u)
+  assert.match(styles, /markdownTailMarkerSlot\[data-active-tail-marker=['"]true['"]\]/u)
+  assert.match(markdownSource, /activateLastMarkdownTailMarkerSlot/u)
   assert.match(styles, /\.statusMarker\s*\{[\s\S]*margin-left\s*:\s*0\.25rem/u)
 })
 

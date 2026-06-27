@@ -187,7 +187,10 @@ const list = defineSystemTool<{
   forbidden: ['不要省略 limit 做开放式递归枚举。'],
   usage: ['传 path 和 limit；recursive=true 时必须传 maxDepth。'],
   examples: [{ path: '~/.config', recursive: true, maxDepth: 2, limit: 100 }],
-  notes: ['入口目录 symlink 会解析到真实目录；子项 symlink 标为 type="symlink"，且不递归展开。'],
+  notes: [
+    '入口目录 symlink 会解析到真实目录；子项 symlink 标为 type="symlink"，且不递归展开。',
+    'truncated=true 表示已达 limit 且还有更多条目，需缩小范围或增大 limit。',
+  ],
   schema: z
     .object({
       path: z.string().min(1).describe(parameterDescription({ description: '要列出的目录路径。' })),
@@ -230,7 +233,10 @@ const grep = defineSystemTool<{
   protocol: ['先用较小 limit 定位候选；如需查看上下文，使用当前可见的读取工具。'],
   usage: ['传 path、pattern、limit；目录搜索可传 maxDepth 和 maxResultsPerFile。'],
   examples: [{ path: '/tmp', pattern: 'ERROR', limit: 20, maxDepth: 3 }],
-  notes: ['用于系统路径；工作区内正文搜索优先使用 ws_search。'],
+  notes: [
+    '用于系统路径；工作区内正文搜索优先使用 ws_search。',
+    '入口 symlink 目录会解析到真实路径；truncated=true 表示已达 limit 且还有更多匹配。',
+  ],
   schema: z.object({
     path: z.string().min(1).describe(parameterDescription({ description: '要搜索的文件或目录路径。' })),
     pattern: z.string().min(1).describe(parameterDescription({ description: '要匹配的文本或正则。' })),

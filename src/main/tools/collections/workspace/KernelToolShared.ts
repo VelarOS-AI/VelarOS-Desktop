@@ -674,7 +674,8 @@ export const WorkspacePrepareEditOperationItemSchema = editIntentSchema
 export const WorkspacePrepareEditSchema = prepareEditInputSchema.extend({
   dryRun: z.boolean().optional().default(false).describe(
     parameterDescription({
-      description: '是否只预览不写盘。',
+      description:
+        'true 时只预览 diff 并丢弃事务，不返回 transactionId（无法后续 apply/commit）；默认 false 保留事务供 apply/commit。注意 prepare 本就不写盘，差别只在是否保留事务。',
     })
   ),
   cwd: z.string().optional().describe(workspaceCwdDescription),
@@ -771,7 +772,8 @@ export const WorkspacePrepareEditPresetSchema = z.object({
     ),
   dryRun: z.boolean().optional().default(false).describe(
     parameterDescription({
-      description: '是否只预览不写盘。',
+      description:
+        'true 时只预览 diff 并丢弃事务，不返回 transactionId（无法后续 apply/commit）；默认 false 保留事务供 apply/commit。注意 prepare 本就不写盘，差别只在是否保留事务。',
     })
   ),
   cwd: z.string().optional().describe(workspaceCwdDescription),
@@ -857,7 +859,8 @@ export const WorkspacePrepareEditGuidedSchema = z.object({
     ),
   dryRun: z.boolean().optional().default(false).describe(
     parameterDescription({
-      description: '是否只预览不写盘。',
+      description:
+        'true 时只预览 diff 并丢弃事务，不返回 transactionId（无法后续 apply/commit）；默认 false 保留事务供 apply/commit。注意 prepare 本就不写盘，差别只在是否保留事务。',
     })
   ),
   cwd: z.string().optional().describe(workspaceCwdDescription),
@@ -1196,7 +1199,7 @@ export function buildModelReviewResult(
     changed: false,
     applied: false,
     message:
-      '本次编辑已停止在模型审核阶段；工具没有写盘。模型可以审阅 diff/diagnostics，用 amend_edit 修补一个或多个点，或拆小后重试。',
+      `本次编辑已停止在模型审核阶段；工具没有写盘。模型可以审阅 diff/diagnostics，用 ${wsTool.amendEdit} 修补一个或多个点，或拆小后重试。`,
     reasons,
     nextActions: [
       `如果只是局部问题，用 ${wsTool.amendEdit} 对对应 transactionId 追加一个或多个修补 operation，然后重新 validate/commit。`,
