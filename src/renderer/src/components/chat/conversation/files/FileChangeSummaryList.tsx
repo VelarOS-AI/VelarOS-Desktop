@@ -403,10 +403,6 @@ function FileChangeSummaryRow({
           <span className={styles.filePath} title={displayPath}>
             {displayPath}
           </span>
-          <span className={styles.fileStats} aria-label={`+${entry.added} -${entry.removed}`}>
-            <span className={styles.added}>{entry.addedLabel ?? `+${entry.added}`}</span>
-            <span className={styles.removed}>{entry.removedLabel ?? `-${entry.removed}`}</span>
-          </span>
         </Button>
         <span className={styles.fileActions}>
           {onToggleChanges ? (
@@ -438,6 +434,10 @@ function FileChangeSummaryRow({
               <ArrowSquareOutIcon size={14} />
             </IconButton>
           ) : null}
+        </span>
+        <span className={styles.fileStats} aria-label={`+${entry.added} -${entry.removed}`}>
+          <span className={styles.added}>{entry.addedLabel ?? `+${entry.added}`}</span>
+          <span className={styles.removed}>{entry.removedLabel ?? `-${entry.removed}`}</span>
         </span>
         <IconButton
           size="icon-sm"

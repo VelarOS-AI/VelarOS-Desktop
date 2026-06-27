@@ -103,14 +103,8 @@ function buildMessageSegmentSuffixStates(
   return suffixStates
 }
 
-function shouldCollapseActivityGroupSegment(
-  segment: MessageRenderSegment,
-  shouldCollapseCompletedActivityGroups: boolean
-): boolean {
-  if (!shouldCollapseCompletedActivityGroups) return false
-  if (segment.kind !== 'activity-group' || segment.blocks.isEmpty) return false
-
-  return !segment.blocks.some((block) => block.isRunning)
+function shouldRenderActivityGroupDisclosure(segment: MessageRenderSegment): boolean {
+  return segment.kind === 'activity-group' && !segment.blocks.isEmpty
 }
 
 function shouldRenderOutsideProcessedActivityDisclosure(segment: MessageRenderSegment): boolean {
@@ -292,8 +286,6 @@ function AssistantMessageSegmentsInner({
     () => buildMessageSegmentSuffixStates(visibleMessageRenderSegments),
     [visibleMessageRenderSegments]
   )
-  const shouldCollapseCompletedActivityGroups = !isStreaming
-
   const renderAfterToolCallElements = (
     segment: MessageRenderSegment,
     keyPrefix: string
@@ -373,7 +365,12 @@ function AssistantMessageSegmentsInner({
           activeUserActionCardIds={activeUserActionCardIds}
           onResolveUserActionCard={onResolveUserActionCard}
           onTranslateThinkingBlock={onTranslateThinkingBlock}
-          streamingThinkingSegmentKey={segment.block.type === 'thinking' ? segment.key : undefined}
+          streamingTextRevealSegmentKey={
+            segment.block.type === 'text' ? segment.key : undefined
+          }
+          streamingThinkingSegmentKey={
+            segment.block.type === 'thinking' ? segment.key : undefined
+          }
           onStreamingThinkingRevealStateChange={onStreamingThinkingRevealStateChange}
         />
       </React.Fragment>
@@ -403,8 +400,8 @@ function AssistantMessageSegmentsInner({
     const renderActivityGroupChildren = (): ReactNode[] =>
       segment.segments.map((childSegment) => renderToolRenderSegment(childSegment))
 
-    return shouldCollapseActivityGroupSegment(segment, shouldCollapseCompletedActivityGroups) ? (
-      <ToolActivityDisclosure key={segment.key} blocks={segment.blocks} isRunning={isStreaming}>
+    return shouldRenderActivityGroupDisclosure(segment) ? (
+      <ToolActivityDisclosure key={segment.key} blocks={segment.blocks} defaultExpanded={true}>
         {() => renderActivityGroupChildren()}
       </ToolActivityDisclosure>
     ) : (
@@ -474,11 +471,9 @@ function AssistantMessageSegmentsInner({
           <ToolActivityDisclosure
             key={`processed-activity:${key ?? renderedSegments.length}`}
             blocks={blocks}
-            isRunning={isStreaming}
             label={getProcessedActivityDisclosureLabel(blocks, locale, {
               goalCompletionSummary,
               responseDurationMs,
-              isRunning: isStreaming,
             })}
           >
             {() => renderSegments()}
@@ -565,11 +560,9 @@ function AssistantMessageSegmentsInner({
             <ToolActivityDisclosure
               key={`processed-activity:${key ?? 'unknown'}`}
               blocks={blocks}
-              isRunning={isStreaming}
               label={getProcessedActivityDisclosureLabel(blocks, locale, {
                 goalCompletionSummary,
                 responseDurationMs,
-                isRunning: isStreaming,
               })}
             >
               {() => renderProcessedActivitySegments()}

@@ -168,7 +168,7 @@ test('tool result evidence is appended to the runtime ledger and trace', () => {
   const session = applyToolCallToSession(createSession('session-evidence-ledger', 1), {
     toolCallId: 'tool-1',
     toolName: 'ws_read',
-    args: { paths: ['/repo/src/app.ts'], maxChars: 20_000 },
+    args: { path: '/repo/src/app.ts', maxChars: 20_000 },
   })
   const evidence: ChatContextEvidenceRecord[] = [
     {

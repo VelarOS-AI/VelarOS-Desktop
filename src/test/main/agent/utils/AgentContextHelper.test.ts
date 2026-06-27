@@ -1314,7 +1314,7 @@ test('shell refresh and background commands are always allowed', () => {
   assert.equal(context.system.canStartBackgroundCommands(), true)
 })
 
-test('explicit cwd mutation enters the target workspace before running', async () => {
+test('explicit cwd mutation into a non-active workspace requests a switch instead of entering', async () => {
   const helper = createToolContextBuilder()
   const calls: string[] = []
   const context = helper.buildToolContext({
@@ -1382,15 +1382,16 @@ test('explicit cwd mutation enters the target workspace before running', async (
     operation: '编辑文件',
   })
 
-  assert.equal(decision.approved, true)
+  // agent 不直接切后端激活根：进入非激活工作区需用户确认 → 产出切换建议卡，绝不 set-active。
+  assert.equal(decision.approved, false)
   assert.equal(decision.rootPath, '/repo-b')
-  assert.equal(decision.switched, true)
+  assert.equal(decision.switched, false)
   assert.equal(decision.authorizationScope, 'workspace')
-  assert.deepEqual(calls, ['set-active'])
-  assert.match(decision.message, /已进入目标工作区/)
+  assert.deepEqual(calls, [])
+  assert.equal(decision.workspaceSwitchSuggestion?.path, '/repo-b')
 })
 
-test('explicit cwd mutation always grants workspace-scoped authorization', async () => {
+test('explicit cwd mutation into a non-active workspace stays workspace-scoped but requires approval', async () => {
   const helper = createToolContextBuilder()
   const calls: string[] = []
   const context = helper.buildToolContext({
@@ -1458,11 +1459,11 @@ test('explicit cwd mutation always grants workspace-scoped authorization', async
     operation: '运行可能修改文件的命令',
   })
 
-  assert.equal(decision.approved, true)
+  assert.equal(decision.approved, false)
   assert.equal(decision.authorizationScope, 'workspace')
-  assert.equal(decision.switched, true)
-  assert.deepEqual(calls, ['set-active'])
-  assert.match(decision.message, /已进入目标工作区/)
+  assert.equal(decision.switched, false)
+  assert.deepEqual(calls, [])
+  assert.equal(decision.workspaceSwitchSuggestion?.path, '/repo-b')
 })
 
 test('workspace switch does not need a confirmation execution channel', async () => {
@@ -1520,11 +1521,12 @@ test('workspace switch does not need a confirmation execution channel', async ()
 
   const decision = await context.workspace.prepareWorkspaceSwitch('/repo-b', '进入项目目录')
 
-  assert.equal(decision.approved, true)
+  // 不需要确认执行通道（execution: undefined）：切换请求只产出一张建议卡，绝不直接 set-active。
+  assert.equal(decision.approved, false)
   assert.equal(decision.rootPath, '/repo-b')
-  assert.equal(decision.switched, true)
-  assert.equal(decision.autoApproved, true)
-  assert.deepEqual(calls, ['set-active'])
+  assert.equal(decision.switched, false)
+  assert.deepEqual(calls, [])
+  assert.equal(decision.workspaceSwitchSuggestion?.path, '/repo-b')
 })
 
 test('sandbox execution root is treated as the active mutation workspace', async () => {
@@ -1604,7 +1606,7 @@ test('sandbox execution root is treated as the active mutation workspace', async
   assert.deepEqual(calls, [])
 })
 
-test('workspace switch exits browser isolation even when the project root is already active', async () => {
+test('workspace switch out of browser isolation requests a foreground switch instead of exiting directly', async () => {
   const helper = createToolContextBuilder()
   const tracker = new CodingSessionTracker([
     'general',
@@ -1667,17 +1669,16 @@ test('workspace switch exits browser isolation even when the project root is alr
 
   const decision = await context.workspace.prepareWorkspaceSwitch('/repo', '切回项目工作区')
 
-  assert.equal(decision.approved, true)
-  assert.equal(decision.switched, true)
-  assert.deepEqual(calls, ['set-active'])
-  assert.equal(browserActive, false)
-  assert.equal(tracker.hasToolCategoryAccess('browser'), false)
-  assert.equal(tracker.hasToolCategoryAccess('workspace-inspect'), true)
-  assert.equal(tracker.hasToolCategoryAccess('workspace-edit'), true)
-  assert.equal(tracker.hasToolCategoryAccess('workspace-execute'), true)
+  // 浏览器是独立工作区：agent 不直接退出浏览器隔离，只产出切换建议卡由用户在前台确认。
+  assert.equal(decision.approved, false)
+  assert.equal(decision.switched, false)
+  assert.deepEqual(calls, [])
+  assert.equal(decision.workspaceSwitchSuggestion?.path, '/repo')
+  assert.equal(browserActive, true)
+  assert.equal(tracker.hasToolCategoryAccess('browser'), true)
 })
 
-test('workspace switch to an authorized existing root switches directly', async () => {
+test('workspace switch to an authorized existing root requests a foreground switch', async () => {
   const helper = createToolContextBuilder()
   const calls: string[] = []
   const context = helper.buildToolContext({
@@ -1733,11 +1734,12 @@ test('workspace switch to an authorized existing root switches directly', async 
     action: 'switch',
   })
 
-  assert.equal(decision.approved, true)
+  // 即便目标根已注册/已授权，agent 也只「申请」前台切换，不直接 set-active。
+  assert.equal(decision.approved, false)
   assert.equal(decision.deferred, false)
-  assert.equal(decision.switched, true)
-  assert.equal(decision.workspaceSwitchSuggestion ?? null, null)
-  assert.deepEqual(calls, ['set-active'])
+  assert.equal(decision.switched, false)
+  assert.equal(decision.workspaceSwitchSuggestion?.path, '/repo-b')
+  assert.deepEqual(calls, [])
 })
 
 test('workspace add of a new root registers it without switching or activating', async () => {

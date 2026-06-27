@@ -977,7 +977,7 @@ test('AgentRunner records a foreground yield request when a background browser d
   }
 })
 
-test('AgentRunner blocks workspace sandbox writeback when latest edits are not verified', async () => {
+test('AgentRunner preserves sandbox without crashing when latest edits are not verified', async () => {
   const rootDir = await mkdtemp(join(tmpdir(), 'vela-agent-sandbox-unverified-'))
   try {
     const projectRoot = join(rootDir, 'project')
@@ -1098,18 +1098,16 @@ test('AgentRunner blocks workspace sandbox writeback when latest edits are not v
     const messages: ModelMessage[] = [
       { role: 'user', content: '请修改这个项目里的文件' },
     ]
-    await assert.rejects(
-      runner.streamSoloWorker(messages, {
-        sessionId: 'session-1',
-        windowId: 1,
-        workspaceSandboxEnabled: true,
-        execution: { executionId: 'execution-1' } as any,
-      } as any, {
-        emitState: () => undefined,
-        emitRuntime: () => undefined,
-      } as any),
-      /verification_failed|验证/
-    )
+    // 写回校验未通过不再抛错让 execution 失败：正常收尾，但沙箱保留（改动不丢、不写回真实工作区）。
+    await runner.streamSoloWorker(messages, {
+      sessionId: 'session-1',
+      windowId: 1,
+      workspaceSandboxEnabled: true,
+      execution: { executionId: 'execution-1' } as any,
+    } as any, {
+      emitState: () => undefined,
+      emitRuntime: () => undefined,
+    } as any)
 
     assert.equal(verificationResults[0]?.passed, false)
     assert.equal(cleaned.length, 0)

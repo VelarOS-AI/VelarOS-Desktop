@@ -376,9 +376,16 @@ test('deferred workspace sync ignores stale sessions after cleanup', () => {
   const missingCancellation = files.flatMap((relativePath) => {
     const source = readFileSync(resolve(RendererDir, relativePath), 'utf8')
 
-    return /let cancelled = false/u.test(source) && /if \(cancelled\) return/u.test(source)
-      ? []
-      : [relativePath]
+    // 两种等价的「忽略已清理/陈旧 session」保护：
+    // (1) cancelled 旗标（effect cleanup 置位，异步回来先 if (cancelled) return）；
+    // (2) 按 id keyed 的 setState 更新（prev.sessions.map + entry.id === sessionId 三元）——
+    //     session 若已被移除，map 找不到匹配项即天然丢弃，不会写陈旧数据。
+    const hasCancellationGuard =
+      /let cancelled = false/u.test(source) && /if \(cancelled\) return/u.test(source)
+    const hasIdKeyedGuard =
+      /\.sessions\.map\(/u.test(source) && /entry\.id === sessionId \?/u.test(source)
+
+    return hasCancellationGuard || hasIdKeyedGuard ? [] : [relativePath]
   })
 
   assert.deepEqual(missingCancellation, [])

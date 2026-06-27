@@ -391,22 +391,38 @@ class ChatKernelSessionBridge {
   private buildExecutionRunOptions(
     sessionId: string
   ): ChatExecutionCoordinatorRunOptions | undefined {
-    this.backgroundJobManager.recordStalledJobs({ sessionId })
-    const backgroundUpdate = this.backgroundJobManager.drainCompletedNote(sessionId)
+    // 子 agent 后台 job 注册在「原始 source sessionId」下（SubAgentDispatcher 用 parentCtx.sessionId
+    // = AgentRunner config.sessionId = 原始 request.sessionId），而本类对外用的是 scope key
+    // (`sessionId::workspaceContextId`)。两者不一致会导致 job 对 read/wait/drain/隐式等待全部「不可见」。
+    // 这里统一回退到原始 source sessionId，确保注册与查询用同一个 key。
+    const jobSessionId = isNonBlankString(sessionId)
+      ? readChatStreamSourceSessionId(sessionId)
+      : sessionId
+    this.backgroundJobManager.recordStalledJobs({ sessionId: jobSessionId })
+    const backgroundUpdate = this.backgroundJobManager.drainCompletedNote(jobSessionId)
     const options: ChatExecutionCoordinatorRunOptions = {
+      // 每轮开头排空「已完成后台任务/子 agent」备注，注入父 agent 历史——让父在下一轮立刻收到
+      // 子 agent 完成通知，而不是空转轮询。run-start 的 internalFollowUps 只覆盖起跑那一刻。
+      drainCompletedBackgroundNote: () => this.backgroundJobManager.drainCompletedNote(jobSessionId),
+      // 隐式等待：模型想收尾时若本会话仍有后台子 agent 在跑，阻塞等它们完成（waitForSession 对
+      // 当下仍在运行的 job 会阻塞，返回其快照；无在跑 job 时立即返回 []）。返回是否等过 → 决定是否续跑。
+      awaitPendingBackgroundJobs: async () => {
+        const snapshots = await this.backgroundJobManager.waitForSession(jobSessionId, {})
+        return snapshots.length > 0
+      },
       readBackgroundJobOutput: async (input) => {
         const reader =
           input.mode === 'snapshot'
             ? this.backgroundJobManager.snapshotOutputForSession.bind(this.backgroundJobManager)
             : this.backgroundJobManager.readOutputForSession.bind(this.backgroundJobManager)
-        return reader(sessionId, input.jobId)
+        return reader(jobSessionId, input.jobId)
       },
       waitBackgroundJobs: async (input) =>
-        this.backgroundJobManager.waitForSession(sessionId, input),
+        this.backgroundJobManager.waitForSession(jobSessionId, input),
       cancelBackgroundJob: async (input) => {
-        const job = this.backgroundJobManager.cancelForSession(sessionId, input.jobId)
+        const job = this.backgroundJobManager.cancelForSession(jobSessionId, input.jobId)
         if (!job) return null
-        return this.backgroundJobManager.snapshotOutputForSession(sessionId, job.id)
+        return this.backgroundJobManager.snapshotOutputForSession(jobSessionId, job.id)
       },
     }
     if (!isPresent(backgroundUpdate)) return options

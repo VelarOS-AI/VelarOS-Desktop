@@ -17,6 +17,7 @@ import {
 } from '@components/chat/conversation/files/FileChangeSummaryList'
 import { useChatToolRenderCapabilities } from '@hooks/chat/toolRender/chatToolRenderCapabilitiesContext'
 import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
+import { buildInlineWriteFileChangePreview } from '@utils/chat/messageFileChangeSummary.utils'
 import { getToolDisplayName, getToolStatusLabel } from '@utils/tool/toolCallSummary.utils'
 import { buildFileDiffSummary } from '@utils/workspace/fileChangeDiff.utils'
 
@@ -312,8 +313,10 @@ const SingleFileChangeToolRender = memo(
     } = useStableGlobalMessageTranslate()
     const change =
       readChangeDescriptor(block.result) ?? readKernelTransactionDescriptor(block.result)
+    const inlinePreview = useMemo(() => buildInlineWriteFileChangePreview(block), [block])
     const path =
       change?.path ??
+      inlinePreview?.path ??
       readStringPreserveOuterWhitespace(asRecord(block.result), 'path') ??
       readStringPreserveOuterWhitespace(asRecord(block.args), 'path') ??
       t('chat.fileChangeUnknownFile')
@@ -321,20 +324,22 @@ const SingleFileChangeToolRender = memo(
     const [isLoadingPreview, setIsLoadingPreview] = useState(false)
     const [expandedKeys, setExpandedKeys] = useState<ReadonlySet<string>>(() => new Set())
     const [isTogglingChange, setIsTogglingChange] = useState(false)
-    const entryKey = change?.changeId ?? path
+    const effectivePreview = preview ?? inlinePreview
+    const entryKey = change?.changeId ?? inlinePreview?.changeId ?? path
     const diffSummary = useMemo(
-      () => (preview ? buildFileDiffSummary(preview.beforeContent, preview.afterContent) : null),
-      [preview]
+      () => (effectivePreview ? buildFileDiffSummary(effectivePreview.beforeContent, effectivePreview.afterContent) : null),
+      [effectivePreview]
     )
+    const canToggleChange = !!change?.changeId && !isFalse(effectivePreview?.revertAvailable)
     const entry: FileChangeSummaryListEntry = {
       key: entryKey,
       path,
       added: diffSummary?.added ?? 0,
       removed: diffSummary?.removed ?? 0,
       diffSummaries: diffSummary ? [diffSummary] : [],
-      changeIds: change?.changeId ? [change.changeId] : [],
+      changeIds: canToggleChange ? [change.changeId] : [],
       disabled: !diffSummary,
-      rolledBack: !!preview?.rolledBack,
+      rolledBack: !!effectivePreview?.rolledBack,
       isToggling: isTogglingChange,
       addedLabel: optionalWhenLazy((isLoadingPreview && change?.changeId && !diffSummary), () => '+...'),
       removedLabel: optionalWhenLazy((isLoadingPreview && change?.changeId && !diffSummary), () => '-...'),

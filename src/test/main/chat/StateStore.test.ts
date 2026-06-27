@@ -64,6 +64,7 @@ function sessionSnapshot(args: {
   branchId: string
   messages: ChatMessage[]
   messagePaging?: ChatSessionStateSaveSnapshot['timelines'][number]['messagePaging']
+  workerThreads?: ChatSessionStateSaveSnapshot['workerThreads']
 }): ChatSessionStateSaveSnapshot {
   const workspaceContextId = `ctx-${args.sessionId}`
 
@@ -100,6 +101,7 @@ function sessionSnapshot(args: {
         messagePaging: args.messagePaging ?? null,
       },
     ],
+    workerThreads: args.workerThreads ?? [],
   }
 }
 
@@ -197,5 +199,48 @@ test('ChatStateStore ignores partial windows that would create timeline index ga
       messages.map((entry) => entry.id),
       textMessages(0, 100).map((entry) => entry.id)
     )
+  })
+})
+
+test('ChatStateStore restores worker thread cards into the startup active workspace context', async () => {
+  await withTempSessionStorage(async () => {
+    const store = new ChatStateStore()
+    const sessionId = 'session-worker-startup'
+    const workspaceContextId = `ctx-${sessionId}`
+
+    await store.saveSession(
+      sessionId,
+      sessionSnapshot({
+        sessionId,
+        branchId: 'active',
+        messages: [textMessage('message-1', 'dispatch sub agent')],
+        workerThreads: [
+          {
+            threadId: 'thread-1',
+            workspaceContextId,
+            title: 'Scan project',
+            agentName: 'Scout',
+            startedAt: 10,
+            updatedAt: 20,
+            status: 'completed',
+            messages: [],
+          },
+        ],
+      }),
+      { activeSessionId: sessionId }
+    )
+
+    const startup = await store.loadStartupSessionState()
+    const data = JSON.parse(startup.activeEntry?.data ?? '{}') as {
+      workerThreads?: Array<{ threadId?: string }>
+      workspaceContexts?: Array<{
+        id?: string
+        workerThreads?: Array<{ threadId?: string }>
+      }>
+    }
+    const activeContext = data.workspaceContexts?.find((context) => context.id === workspaceContextId)
+
+    assert.deepEqual(data.workerThreads?.map((thread) => thread.threadId), ['thread-1'])
+    assert.deepEqual(activeContext?.workerThreads?.map((thread) => thread.threadId), ['thread-1'])
   })
 })

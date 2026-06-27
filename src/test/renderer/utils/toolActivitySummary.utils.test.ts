@@ -64,12 +64,12 @@ test('tool activity summaries dedupe explored files', () => {
   assert.equal(summary, 'explored 2 files, ran 1 command')
 })
 
-test('tool activity summaries collect workspace read paths from paths args', () => {
+test('tool activity summaries collect workspace read paths from path args', () => {
   const summary = getToolActivityGroupSummary(
     [
       createToolBlock({
         toolName: 'ws_read',
-        args: { paths: ['src/a.ts', 'src/b.ts'], maxChars: 20_000 },
+        args: { path: ['src/a.ts', 'src/b.ts'], maxChars: 20_000 },
       }),
     ],
     'en-US'

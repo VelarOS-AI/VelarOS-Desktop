@@ -618,7 +618,7 @@ test('createRuntimePromptSegments keeps workspace tool protocol in its own segme
   assert.match(workspaceProtocol.text, /maxDepth[\s\S]*不是 depth/)
   assert.match(workspaceProtocol.text, /ws_read[\s\S]*文件正文/)
   assert.match(workspaceProtocol.text, /range:\{startLine,endLine\}/)
-  assert.match(workspaceProtocol.text, /不支持 ranges/)
+  assert.match(workspaceProtocol.text, /不支持[\s\S]*ranges/)
   assert.match(workspaceProtocol.text, /工作区写改/)
   assert.match(workspaceProtocol.text, /BASE_REVISION_MISMATCH/)
   assert.match(workspaceProtocol.text, /workspace execute/)

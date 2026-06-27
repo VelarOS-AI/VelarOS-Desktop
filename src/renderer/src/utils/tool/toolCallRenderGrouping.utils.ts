@@ -4,7 +4,7 @@ import { isFileChangeToolName } from './toolCallSummary.utils'
 
 export const TOOL_GROUP_COLLAPSE_MIN = 4
 export const TOOL_ACTIVITY_SUMMARY_EXCLUDED_TOOL_NAMES = ['show_widget', 'update_plan'] as const
-export const TOOL_ACTIVITY_SUMMARY_PENDING_INTERACTION_TOOL_NAMES = [
+export const TOOL_ACTIVITY_SUMMARY_INTERACTION_TOOL_NAMES = [
   'show_user_action_cards',
   'request_confirmation',
 ] as const
@@ -12,8 +12,8 @@ export const TOOL_ACTIVITY_SUMMARY_PENDING_INTERACTION_TOOL_NAMES = [
 export const ToolActivitySummaryExcludedToolNameSet = new Set<string>(
   TOOL_ACTIVITY_SUMMARY_EXCLUDED_TOOL_NAMES
 )
-const ToolActivitySummaryPendingInteractionToolNameSet = new Set<string>(
-  TOOL_ACTIVITY_SUMMARY_PENDING_INTERACTION_TOOL_NAMES
+const ToolActivitySummaryInteractionToolNameSet = new Set<string>(
+  TOOL_ACTIVITY_SUMMARY_INTERACTION_TOOL_NAMES
 )
 
 export interface MergedToolCallGroup {
@@ -39,12 +39,10 @@ export interface ToolRenderGroupingOptions {
 export function isToolActivitySummaryExcludedToolCall(
   block: Pick<ToolCallBlockType, 'toolName' | 'isRunning' | 'error'>
 ): boolean {
+  if (ToolActivitySummaryInteractionToolNameSet.has(block.toolName)) return true
   if (!block.isRunning && isPresent(block.error)) return false
 
-  return (
-    ToolActivitySummaryExcludedToolNameSet.has(block.toolName) ||
-    !!(block.isRunning && ToolActivitySummaryPendingInteractionToolNameSet.has(block.toolName))
-  )
+  return ToolActivitySummaryExcludedToolNameSet.has(block.toolName)
 }
 
 export function pickRepresentativeToolBlock(blocks: ToolCallBlockType[]): ToolCallBlockType {

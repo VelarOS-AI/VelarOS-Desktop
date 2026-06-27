@@ -147,6 +147,20 @@ interface SoloTurnPlanningSnapshot {
 const PlanPromptFeatureId = 'plan' satisfies ChatPromptFeatureId
 const PlanModeRequiredToolNames = ['update_plan', 'show_user_action_cards'] as const
 const GoalModeRequiredToolNames = ['get_goal', 'create_goal', 'update_goal'] as const
+const GoalLifecycleToolNameSet = new Set<string>(GoalModeRequiredToolNames)
+
+/**
+ * goal 生命周期工具（get/create/update_goal）只在 goal 模式下可用：
+ * 开启时它们被保护（见 resolvePromptFeatureProtectedToolNames），关闭时则不应进入 allowed 集。
+ * 对称地把它们从 configured/role-allowed 输入里剔除，避免非 goal 轮把它们暴露为常驻工具。
+ */
+function excludeGoalLifecycleToolsWhenDisabled<T extends readonly string[] | undefined>(
+  tools: T,
+  goalMode?: boolean
+): T {
+  if (!tools || isTrue(goalMode)) return tools
+  return tools.filter((tool) => !GoalLifecycleToolNameSet.has(tool)) as unknown as T
+}
 
 function mergeToolCategoryCatalog(
   categories: ReadonlyArray<SoloRunPlanToolCategory<ToolDescriptor>>
@@ -375,14 +389,23 @@ async function prepareSoloRunPlanForTurn<TContext extends SoloRunPlanToolContext
     budgetOverrideToolNames: input.toolContext.codingSession.getBudgetOverrideToolNames(),
   })
   const hasWorkspaceRoot = input.toolContext.hasWorkspaceRoot()
+  // 非 goal 轮剔除 goal 生命周期工具，后续所有 allowed/configured 派生都用这两个有效集。
+  const effectiveConfiguredTools = excludeGoalLifecycleToolsWhenDisabled(
+    input.configuredTools,
+    input.goalMode
+  )
+  const effectiveRoleAllowedTools = excludeGoalLifecycleToolsWhenDisabled(
+    input.roleAllowedTools,
+    input.goalMode
+  )
   const planningSnapshotSignature = buildTurnPlanningSnapshotSignature({
     providerId: input.roleRuntime.providerId,
     model: input.roleRuntime.model,
     contextWindow: effectiveContextWindow,
     requestedRunProfile,
     runProfile,
-    configuredTools: input.configuredTools,
-    roleAllowedTools: input.roleAllowedTools,
+    configuredTools: effectiveConfiguredTools,
+    roleAllowedTools: effectiveRoleAllowedTools,
     currentVisibleToolNames,
     enabledToolCategoryIds,
     budgetOverrideToolCategoryIds,
@@ -458,8 +481,8 @@ async function prepareSoloRunPlanForTurn<TContext extends SoloRunPlanToolContext
       }
     }
     toolSchemaCandidateTools = resolveSoloLoopTools({
-      configuredTools: input.configuredTools,
-      roleAllowedTools: input.roleAllowedTools,
+      configuredTools: effectiveConfiguredTools,
+      roleAllowedTools: effectiveRoleAllowedTools,
       enabledToolNames: collectToolNamesFromCategories(runtimeToolCategories),
     })
     visibleEnabledToolCategories = input.toolContext.listToolCategories('enabled')
@@ -498,8 +521,8 @@ async function prepareSoloRunPlanForTurn<TContext extends SoloRunPlanToolContext
     },
   } satisfies Pick<BuildAgentRunPlanInput, 'roleRuntime'>
   const runPlanToolInput = {
-    configuredTools: input.configuredTools ? [...input.configuredTools] : undefined,
-    roleAllowedTools: [...input.roleAllowedTools],
+    configuredTools: effectiveConfiguredTools ? [...effectiveConfiguredTools] : undefined,
+    roleAllowedTools: [...effectiveRoleAllowedTools],
     currentVisibleToolNames,
     enabledToolCategoryIds,
     budgetOverrideToolCategoryIds,

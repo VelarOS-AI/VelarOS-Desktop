@@ -220,6 +220,11 @@ export interface ChatMessage {
   serializedStoredInWorkspace?: boolean
   /** 用户在运行中补充给下一轮的引导消息状态。 */
   guidanceStatus?: 'awaiting-decision' | 'pending' | 'sent'
+  /**
+   * 该用户消息是从另一个工作区「转交」过来的接力开场消息（用户确认切换工作区后注入）。
+   * 仅用于前端展示与会话恢复——记录来源工作区，渲染「由X工作区转交」标记。
+   */
+  handoffFromSpace?: WorkspaceSpaceKind
   /** 毫秒时间戳，由客户端本地生成 */
   timestamp: number
 }

@@ -149,12 +149,23 @@ test('streaming markdown and thinking text use one-shot live reveal without bloc
   assert.doesNotMatch(source, /\bcaret=/u)
   assert.match(source, /useStreamingRevealDisplayText/u)
   assert.match(source, /useThinkingRevealAnimationOnce/u)
+  assert.match(source, /ThinkingRevealAnimatedTextLengthByKey/u)
+  assert.match(source, /StreamingRevealInstantTextLengthByKey/u)
+  assert.match(source, /useStreamingThinkingAnimationStartIndex/u)
+  assert.match(source, /rememberStreamingRevealInstantTextLength\(revealKey,\s*targetText\)/u)
+  assert.doesNotMatch(source, /readRememberedStreamingRevealText\(revealKey,\s*targetText\) \?\? targetText/u)
   assert.match(source, /takeNextStreamingRevealText/u)
-  assert.match(source, /renderStreamingThinkingText\(visibleDisplayText,\s*shouldAnimateStreamingText\)/u)
+  assert.match(source, /renderStreamingThinkingText\(visibleDisplayText,\s*animatedTextStartIndex\)/u)
   assert.match(source, /targetStreamdownText\s*=\s*useMemo/)
   assert.match(source, /visibleStreamdownText\s*=\s*useStreamingRevealDisplayText/)
+  assert.match(source, /revealKey,\s*rememberVisibleText:\s*animateText/u)
+  assert.doesNotMatch(source, /revealKey:\s*block\.tone\s*\?\?\s*'default'/u)
   assert.match(source, /MessageStreamdown[\s\S]*text=\{streamdownText\}/u)
   assert.match(segmentsSource, /recentlyStreamingMessageIdRef/u)
+  assert.match(
+    segmentsSource,
+    /streamingTextRevealSegmentKey=\{\s*segment\.block\.type === 'text' \? segment\.key : undefined\s*\}/u
+  )
   assert.match(
     segmentsSource,
     /shouldRevealStreamingText && segment\.key === streamingTextSegmentKey/u
@@ -162,6 +173,8 @@ test('streaming markdown and thinking text use one-shot live reveal without bloc
   assert.match(contentBlockSource, /shouldUseLiveTextRenderer/u)
   assert.match(contentBlockSource, /hasRenderedLiveTextRef/u)
   assert.match(contentBlockSource, /if\s*\(useLiveTextRenderer\)\s*\{/u)
+  assert.match(contentBlockSource, /const streamingTextRevealKey = /u)
+  assert.match(contentBlockSource, /revealKey=\{streamingTextRevealKey\}/u)
   assert.match(contentBlockSource, /animateText=\{isStreaming && animateStreamingText\}/u)
   assert.doesNotMatch(styles, /\.streamingMarkdownChunk\s*\{[\s\S]*streaming-text-block-fade-in/u)
   assert.doesNotMatch(styles, /\.thinkingPlainTextStreaming\s*\{/u)

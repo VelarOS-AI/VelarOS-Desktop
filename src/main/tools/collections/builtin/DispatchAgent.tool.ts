@@ -14,17 +14,15 @@ const dispatchAgent = defineVelaTool<DispatchAgentInput>({
   name: 'dispatch_agent',
   role: 'control',
   category: 'general',
-  summary: '派发独立 worker/sub-agent 执行子任务；可派到当前工作区或跨工作区代理。',
+  summary: '派发独立 sub-agent 执行复杂/多步/可并行子任务；可跨工作区代理。',
   suitable: [
-    '需要并行探索多个目录、文件或方案时。',
-    '需要通过跨工作区代理访问另一个已登记工作区，但不切换当前工作区主线程时。',
-    '子任务边界清晰、可独立完成后汇总。',
-    '主对话上下文不应被大量中间步骤污染时。',
+    '仅复杂任务：并行探索多目录/方案，或单条子任务本身就需很多步。',
+    '跨工作区代理访问另一已登记工作区，但不切当前主线程。',
   ],
   forbidden: [
-    '不要用子 Agent 执行一步就能完成的 trivial 操作。',
-    '不要派发依赖彼此实时同步的中间状态的串行任务。',
-    '子 Agent 不能再派发子 Agent。',
+    '默认不派：简单/单步任务（读文件、跑命令）自己直接做，更快。',
+    '工具调不出时用 tool_map/tool_replace 换入自用，别拿子 Agent 绕过。',
+    '不派彼此实时同步的串行任务；子 Agent 不能再派子 Agent。',
   ],
   usage: [
     '同一轮可多次调用 dispatch_agent 实现并行；系统会自动限制并发数。',

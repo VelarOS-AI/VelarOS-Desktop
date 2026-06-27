@@ -1338,17 +1338,49 @@ class ChatStateStore {
       this.resolveTimelineRef(manifest)
     )
     const allWorkerThreads = await this.loadWorkerThreadSummariesForManifest(sessionDir)
+    const activeWorkspaceContextId = readStringScalar(manifest.session.activeWorkspaceContextId)
     const workerThreads = this.selectWorkerThreadSummariesForWorkspaceContext(
       allWorkerThreads,
-      readStringScalar(manifest.session.activeWorkspaceContextId)
+      activeWorkspaceContextId
+    )
+    const workspaceContexts = this.rehydrateStartupActiveWorkspaceContext(
+      manifest.session.workspaceContexts,
+      activeWorkspaceContextId,
+      activeWindow,
+      workerThreads
     )
     return {
       ...manifest.session,
       id: manifest.sessionId,
+      workspaceContexts,
       messages: activeWindow.messages,
       messagePaging: activeWindow.messagePaging,
       workerThreads,
     }
+  }
+
+  private rehydrateStartupActiveWorkspaceContext(
+    workspaceContextsValue: unknown,
+    activeWorkspaceContextId: Nullable<string>,
+    activeWindow: TimelineWindow,
+    workerThreads: Array<Record<string, unknown>>
+  ): unknown {
+    if (!isArray(workspaceContextsValue) || !activeWorkspaceContextId) return workspaceContextsValue
+
+    return workspaceContextsValue.map((context) => {
+      const record = asRecord(context)
+      const contextId = readStringScalar(record?.id)
+      if (!record || contextId !== activeWorkspaceContextId) return context
+
+      return {
+        ...record,
+        messages: activeWindow.messages,
+        messagePaging: activeWindow.messagePaging,
+        workerThreads,
+        headSnapshot: null,
+        branches: [],
+      }
+    })
   }
 
   /** 将 manifest 还原为 renderer 可用的 StoredChatSession 形状（含活跃 timeline 窗口）。 */

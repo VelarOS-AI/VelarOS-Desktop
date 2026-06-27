@@ -16,6 +16,10 @@ const AssistantMessageSegmentsSourcePath = resolve(
   TestDir,
   '../../../renderer/src/components/chat/conversation/bubbles/AssistantMessageSegments.tsx'
 )
+const ToolRenderGroupingSourcePath = resolve(
+  TestDir,
+  '../../../renderer/src/utils/tool/toolCallRenderGrouping.utils.ts'
+)
 const MessageToolActivitySourcePath = resolve(
   TestDir,
   '../../../renderer/src/components/chat/conversation/tools/MessageToolActivity.tsx'
@@ -54,13 +58,14 @@ test('assistant activity disclosure does not wire following content into delayed
   assert.doesNotMatch(segmentsSource, /hasFollowingContent=\{hasFollowingActivityContent\}/u)
 })
 
-test('assistant tool activity disclosures inherit the streaming running state', () => {
+test('assistant tool activity disclosures derive running state from tool blocks', () => {
   const segmentsSource = readFileSync(AssistantMessageSegmentsSourcePath, 'utf8')
-  const disclosureUsages = segmentsSource.match(/<ToolActivityDisclosure\b/gu) ?? []
-  const streamingRunningProps = segmentsSource.match(/isRunning=\{isStreaming\}/gu) ?? []
 
-  assert.ok(disclosureUsages.length > 0)
-  assert.equal(streamingRunningProps.length, disclosureUsages.length)
+  assert.match(
+    segmentsSource,
+    /<ToolActivityDisclosure\s+key=\{segment\.key\}\s+blocks=\{segment\.blocks\}\s+defaultExpanded=\{true\}\s*>/u
+  )
+  assert.doesNotMatch(segmentsSource, /isRunning=\{isStreaming\}/u)
 })
 
 test('assistant streaming preloads tool activity details before the first running tool appears', () => {
@@ -75,22 +80,43 @@ test('assistant streaming preloads tool activity details before the first runnin
   )
 })
 
-test('assistant keeps completed tool activity groups behind disclosure rows', () => {
+test('assistant keeps running and completed tool activity groups behind disclosure rows', () => {
   const segmentsSource = readFileSync(AssistantMessageSegmentsSourcePath, 'utf8')
 
+  assert.match(segmentsSource, /function shouldRenderActivityGroupDisclosure/u)
   assert.match(
     segmentsSource,
-    /const shouldCollapseCompletedActivityGroups\s*=\s*!isStreaming/u
+    /shouldRenderActivityGroupDisclosure\(segment\)[\s\S]*<ToolActivityDisclosure key=\{segment\.key\}/u
   )
   assert.doesNotMatch(
     segmentsSource,
-    /const shouldCollapseCompletedActivityGroups\s*=\s*!isStreaming && !hasFinalSummaryText/u
+    /shouldCollapseActivityGroupSegment\(segment, shouldCollapseCompletedActivityGroups\)/u
+  )
+  assert.doesNotMatch(
+    segmentsSource,
+    /const shouldCollapseCompletedActivityGroups/u
   )
   assert.doesNotMatch(
     segmentsSource,
     /shouldCollapseCompletedActivityGroups\s*=\s*!hasFinalSummaryText &&\s*!mountStreamingStateRef\.current\.hasStreamed/u
   )
   assert.doesNotMatch(segmentsSource, /shouldCollapseCompletedToolActivityGroups/u)
+})
+
+test('assistant keeps user interaction cards outside processed activity disclosure after handling', () => {
+  const segmentsSource = readFileSync(AssistantMessageSegmentsSourcePath, 'utf8')
+  const groupingSource = readFileSync(ToolRenderGroupingSourcePath, 'utf8')
+
+  assert.match(segmentsSource, /shouldRenderOutsideProcessedActivityDisclosure/u)
+  assert.match(
+    segmentsSource,
+    /isToolActivitySummaryExcludedToolCall\(segment\.segment\.block\)/u
+  )
+  assert.match(groupingSource, /TOOL_ACTIVITY_SUMMARY_INTERACTION_TOOL_NAMES/u)
+  assert.doesNotMatch(
+    groupingSource,
+    /block\.isRunning\s*&&\s*ToolActivitySummaryInteractionToolNameSet\.has/u
+  )
 })
 
 test('chat disclosure toggles suspend auto-scroll before resizing content', () => {

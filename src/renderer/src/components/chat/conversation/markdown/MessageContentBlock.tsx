@@ -65,6 +65,7 @@ type MessageContentBlockRenderContext = {
     blockIndex: number
     text: string
   }) => Promise<void>
+  streamingTextRevealSegmentKey?: string
   streamingThinkingSegmentKey?: string
   onStreamingThinkingRevealStateChange?: (request: {
     segmentKey: string
@@ -97,6 +98,7 @@ interface MessageContentBlockProps {
     blockIndex: number
     text: string
   }) => Promise<void>
+  streamingTextRevealSegmentKey?: string
   streamingThinkingSegmentKey?: string
   onStreamingThinkingRevealStateChange?: (request: {
     segmentKey: string
@@ -277,6 +279,7 @@ function MessageContentBlockInner({
   activeUserActionCardIds,
   onResolveUserActionCard,
   onTranslateThinkingBlock,
+  streamingTextRevealSegmentKey,
   streamingThinkingSegmentKey,
   onStreamingThinkingRevealStateChange,
 }: MessageContentBlockProps): Nullable<ReactElement> {
@@ -314,12 +317,16 @@ function MessageContentBlockInner({
 
   if (useLiveTextRenderer) {
     hasRenderedLiveTextRef.current = true
+    const streamingTextRevealKey = `${sessionId}:${messageId}:${
+      blockIndex ?? streamingTextRevealSegmentKey ?? 'text'
+    }:${block.tone ?? 'default'}`
 
     return (
       <Suspense fallback={<PlainTextBlockFallback block={block} />}>
         <LazyStreamingTextBlock
           block={block}
           animateText={isStreaming && animateStreamingText}
+          revealKey={streamingTextRevealKey}
           tailMarker={!isStreaming && runMarker ? runMarker : null}
           formatPathForDisplay={formatPathForDisplay}
           onOpenBrowserLink={onOpenBrowserLink}
@@ -351,6 +358,8 @@ function areTextBlockPropsEqual(
     prev.onOpenBrowserLink === next.onOpenBrowserLink &&
     prev.onOpenWorkspacePath === next.onOpenWorkspacePath &&
     (!prev.isStreaming || prev.animateStreamingText === next.animateStreamingText) &&
+    (!prev.isStreaming ||
+      prev.streamingTextRevealSegmentKey === next.streamingTextRevealSegmentKey) &&
     (prev.isStreaming || areRunMarkersEqual(prev.runMarker, next.runMarker))
   )
 }

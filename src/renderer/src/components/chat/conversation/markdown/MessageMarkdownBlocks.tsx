@@ -75,6 +75,10 @@ const CodeLanguageClassPattern = /(?:^|\s)language-([^\s]+)/u
 const NonExpandableCodeBlockLanguages = new Set(['mermaid'])
 const MaxAnimatedThinkingRevealKeys = 500
 const AnimatedThinkingRevealKeys = new Set<string>()
+const ThinkingRevealAnimatedTextLengthByKey = new Map<string, number>()
+const MaxRememberedStreamingRevealKeys = 500
+const StreamingRevealVisibleTextByKey = new Map<string, string>()
+const StreamingRevealInstantTextLengthByKey = new Map<string, number>()
 
 interface ExpandableCodeBlockState {
   code: string
@@ -82,26 +86,148 @@ interface ExpandableCodeBlockState {
   measuredTotalLines: Nullable<number>
 }
 
+function pruneOldestThinkingRevealKey(): void {
+  if (AnimatedThinkingRevealKeys.size >= MaxAnimatedThinkingRevealKeys) {
+    const oldestKey = AnimatedThinkingRevealKeys.values().next().value
+    if (isString(oldestKey)) {
+      AnimatedThinkingRevealKeys.delete(oldestKey)
+      ThinkingRevealAnimatedTextLengthByKey.delete(oldestKey)
+      StreamingRevealVisibleTextByKey.delete(oldestKey)
+      StreamingRevealInstantTextLengthByKey.delete(oldestKey)
+    }
+  }
+}
+
 function reserveThinkingRevealAnimation(revealKey: string): boolean {
   if (AnimatedThinkingRevealKeys.has(revealKey)) return false
 
-  if (AnimatedThinkingRevealKeys.size >= MaxAnimatedThinkingRevealKeys) {
-    const oldestKey = AnimatedThinkingRevealKeys.values().next().value
-    if (isString(oldestKey)) AnimatedThinkingRevealKeys.delete(oldestKey)
-  }
+  pruneOldestThinkingRevealKey()
 
   AnimatedThinkingRevealKeys.add(revealKey)
   return true
 }
 
-function renderStreamingThinkingText(text: string, shouldAnimate: boolean): React.ReactNode {
-  if (!shouldAnimate) return text
+function countDisplayCharacters(text: string): number {
+  return Array.from(text).length
+}
 
-  return Array.from(text).map((char, index) => (
-    <span key={`${index}-${char}`} className={styles.thinkingPlainTextStreamingChar}>
-      {char}
-    </span>
-  ))
+function rememberStreamingRevealInstantTextLength(revealKey: string, text: string): void {
+  StreamingRevealInstantTextLengthByKey.set(revealKey, countDisplayCharacters(text))
+}
+
+function rememberThinkingRevealAnimatedTextLength(revealKey: string, textLength: number): void {
+  const previousLength = ThinkingRevealAnimatedTextLengthByKey.get(revealKey) ?? 0
+  if (textLength > previousLength) {
+    ThinkingRevealAnimatedTextLengthByKey.set(revealKey, textLength)
+  }
+}
+
+function renderStreamingThinkingText(
+  text: string,
+  animatedTextStartIndex: number
+): React.ReactNode {
+  const characters = Array.from(text)
+  const normalizedStartIndex = Math.max(
+    0,
+    Math.min(animatedTextStartIndex, characters.length)
+  )
+  if (normalizedStartIndex >= characters.length) return text
+
+  return (
+    <>
+      {characters.slice(0, normalizedStartIndex).join('')}
+      {characters.slice(normalizedStartIndex).map((char, offset) => {
+        const index = normalizedStartIndex + offset
+
+        return (
+          <span key={`${index}-${char}`} className={styles.thinkingPlainTextStreamingChar}>
+            {char}
+          </span>
+        )
+      })}
+    </>
+  )
+}
+
+function useStreamingThinkingAnimationStartIndex({
+  isStreaming,
+  revealKey,
+  text,
+  shouldAnimateInitialText,
+}: {
+  isStreaming: boolean
+  revealKey: string
+  text: string
+  shouldAnimateInitialText: boolean
+}): number {
+  const textLength = useMemo(() => countDisplayCharacters(text), [text])
+  const animatedTextStartIndex = useMemo(() => {
+    if (!isStreaming) return textLength
+
+    const rememberedLength = ThinkingRevealAnimatedTextLengthByKey.get(revealKey)
+    if (isPresent(rememberedLength)) return Math.min(rememberedLength, textLength)
+
+    const instantLength = StreamingRevealInstantTextLengthByKey.get(revealKey)
+    if (isPresent(instantLength)) return Math.min(instantLength, textLength)
+
+    return shouldAnimateInitialText ? 0 : textLength
+  }, [isStreaming, revealKey, shouldAnimateInitialText, textLength])
+
+  useLayoutEffect(() => {
+    if (!isStreaming) return
+    if (
+      !shouldAnimateInitialText &&
+      !ThinkingRevealAnimatedTextLengthByKey.has(revealKey) &&
+      !StreamingRevealInstantTextLengthByKey.has(revealKey)
+    ) return
+
+    rememberThinkingRevealAnimatedTextLength(revealKey, textLength)
+  }, [isStreaming, revealKey, shouldAnimateInitialText, textLength])
+
+  return animatedTextStartIndex
+}
+
+function readStreamingRevealInitialText({
+  targetText,
+  isStreaming,
+  revealKey,
+  rememberVisibleText,
+}: {
+  targetText: string
+  isStreaming: boolean
+  revealKey: string
+  rememberVisibleText: boolean
+}): string {
+  if (!isStreaming) return targetText
+  if (!rememberVisibleText) return ''
+
+  rememberStreamingRevealInstantTextLength(revealKey, targetText)
+  return targetText
+}
+
+function rememberStreamingRevealVisibleText({
+  revealKey,
+  text,
+  rememberVisibleText,
+}: {
+  revealKey: string
+  text: string
+  rememberVisibleText: boolean
+}): void {
+  if (!rememberVisibleText) return
+
+  if (StreamingRevealVisibleTextByKey.has(revealKey)) {
+    StreamingRevealVisibleTextByKey.delete(revealKey)
+  } else if (StreamingRevealVisibleTextByKey.size >= MaxRememberedStreamingRevealKeys) {
+    const oldestKey = StreamingRevealVisibleTextByKey.keys().next().value
+    if (isString(oldestKey)) {
+      StreamingRevealVisibleTextByKey.delete(oldestKey)
+      StreamingRevealInstantTextLengthByKey.delete(oldestKey)
+      ThinkingRevealAnimatedTextLengthByKey.delete(oldestKey)
+    }
+  }
+
+  StreamingRevealVisibleTextByKey.set(revealKey, text)
 }
 
 function useThinkingRevealAnimationOnce({
@@ -134,15 +260,25 @@ function useStreamingRevealDisplayText({
   targetText,
   isStreaming,
   revealKey,
+  rememberVisibleText = false,
 }: {
   targetText: string
   isStreaming: boolean
   revealKey: string
+  rememberVisibleText?: boolean
 }): string {
-  const [visibleText, setVisibleText] = useState(() => (isStreaming ? '' : targetText))
+  const [visibleText, setVisibleText] = useState(() =>
+    readStreamingRevealInitialText({
+      targetText,
+      isStreaming,
+      revealKey,
+      rememberVisibleText,
+    })
+  )
   const targetTextRef = useRef(targetText)
   const visibleTextRef = useRef(visibleText)
   const revealKeyRef = useRef(revealKey)
+  const rememberVisibleTextRef = useRef(rememberVisibleText)
   const hasRevealedStreamingTextRef = useRef(isStreaming)
   const isStreamingRef = useRef(isStreaming)
   const revealTimerRef = useRef<LooseOptional<TimerLease>>(null)
@@ -161,6 +297,11 @@ function useStreamingRevealDisplayText({
     setVisibleText((currentText) => {
       const nextText = takeNextStreamingRevealText(currentText, targetTextRef.current)
       visibleTextRef.current = nextText
+      rememberStreamingRevealVisibleText({
+        revealKey: revealKeyRef.current,
+        text: nextText,
+        rememberVisibleText: rememberVisibleTextRef.current,
+      })
       if (nextText === targetTextRef.current && !isStreamingRef.current) {
         hasRevealedStreamingTextRef.current = false
       }
@@ -171,13 +312,20 @@ function useStreamingRevealDisplayText({
   useLayoutEffect(() => {
     targetTextRef.current = targetText
     isStreamingRef.current = isStreaming
+    rememberVisibleTextRef.current = rememberVisibleText
 
     if (revealKeyRef.current !== revealKey) {
       revealKeyRef.current = revealKey
       hasRevealedStreamingTextRef.current = isStreaming
       clearRevealTimer()
-      const nextText = isStreaming ? '' : targetText
+      const nextText = readStreamingRevealInitialText({
+        targetText,
+        isStreaming,
+        revealKey,
+        rememberVisibleText,
+      })
       visibleTextRef.current = nextText
+      rememberStreamingRevealVisibleText({ revealKey, text: nextText, rememberVisibleText })
       setVisibleText(nextText)
     }
 
@@ -191,6 +339,7 @@ function useStreamingRevealDisplayText({
     if (!shouldReveal) {
       clearRevealTimer()
       visibleTextRef.current = targetText
+      rememberStreamingRevealVisibleText({ revealKey, text: targetText, rememberVisibleText })
       setVisibleText(targetText)
       return
     }
@@ -205,7 +354,15 @@ function useStreamingRevealDisplayText({
         { label: 'chat.markdown.streamingReveal.next' }
       )
     }
-  }, [clearRevealTimer, isStreaming, revealKey, revealNextCharacter, targetText, timers])
+  }, [
+    clearRevealTimer,
+    isStreaming,
+    rememberVisibleText,
+    revealKey,
+    revealNextCharacter,
+    targetText,
+    timers,
+  ])
 
   useEffect(() => clearRevealTimer, [clearRevealTimer])
 
@@ -264,10 +421,17 @@ function ThinkingBlockInner({
     targetText: displayText,
     isStreaming,
     revealKey,
+    rememberVisibleText: true,
   })
   const shouldAnimateStreamingText = useThinkingRevealAnimationOnce({
     isStreaming,
     revealKey,
+  })
+  const animatedTextStartIndex = useStreamingThinkingAnimationStartIndex({
+    isStreaming,
+    revealKey,
+    text: visibleDisplayText,
+    shouldAnimateInitialText: shouldAnimateStreamingText,
   })
   const buttonKind = getThinkingTranslationButtonKind(block, locale)
   const canTranslate =
@@ -388,7 +552,9 @@ function ThinkingBlockInner({
           <div className={styles.toolActivityBodyFrame}>
             <div className={styles.toolActivityBody}>
               <pre className={styles.thinkingPlainText}>
-                {isStreaming ? renderStreamingThinkingText(visibleDisplayText, shouldAnimateStreamingText) : displayText}
+                {isStreaming
+                  ? renderStreamingThinkingText(visibleDisplayText, animatedTextStartIndex)
+                  : displayText}
               </pre>
               {canTranslate ? (
                 <div className={styles.thinkingTranslateRow}>
@@ -910,12 +1076,14 @@ MessageMarkdownBlock.displayName = 'MessageMarkdownBlock'
 function StreamingTextBlockInner({
   block,
   animateText,
+  revealKey,
   tailMarker,
   onOpenBrowserLink,
   onOpenWorkspacePath,
 }: {
   block: TextBlock
   animateText: boolean
+  revealKey: string
   tailMarker?: LooseOptional<ChatMessageRunMarker>
   formatPathForDisplay?: (path: string) => string
   onOpenBrowserLink?: (url: string) => void | Promise<void>
@@ -941,7 +1109,8 @@ function StreamingTextBlockInner({
   const visibleStreamdownText = useStreamingRevealDisplayText({
     targetText: targetStreamdownText,
     isStreaming: animateText,
-    revealKey: block.tone ?? 'default',
+    revealKey,
+    rememberVisibleText: animateText,
   })
   const streamdownText = visibleStreamdownText
   const components = useMessageMarkdownComponents(

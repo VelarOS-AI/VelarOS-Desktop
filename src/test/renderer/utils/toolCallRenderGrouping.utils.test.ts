@@ -20,7 +20,7 @@ import {
   isToolActivitySummaryExcludedToolCall,
   mergeToolCallGroups,
   TOOL_ACTIVITY_SUMMARY_EXCLUDED_TOOL_NAMES,
-  TOOL_ACTIVITY_SUMMARY_PENDING_INTERACTION_TOOL_NAMES,
+  TOOL_ACTIVITY_SUMMARY_INTERACTION_TOOL_NAMES,
   TOOL_GROUP_COLLAPSE_MIN,
 } from '../../../renderer/src/utils/tool/toolCallRenderGrouping.utils'
 
@@ -294,7 +294,7 @@ test('tool render grouping keeps pending user-interaction tools outside activity
   ]
   const segments = buildToolRenderSegments(blocks)
 
-  assert.deepEqual(TOOL_ACTIVITY_SUMMARY_PENDING_INTERACTION_TOOL_NAMES, [
+  assert.deepEqual(TOOL_ACTIVITY_SUMMARY_INTERACTION_TOOL_NAMES, [
     'show_user_action_cards',
     'request_confirmation',
   ])
@@ -310,7 +310,7 @@ test('tool render grouping keeps pending user-interaction tools outside activity
   )
 })
 
-test('tool render grouping folds completed user-interaction tools with other activity', () => {
+test('tool render grouping keeps completed user-interaction tools outside activity groups', () => {
   const blocks: ContentBlock[] = [
     createToolBlock('read_file', 'read-1', { path: 'src/a.ts' }),
     createToolBlock('show_user_action_cards', 'ask-1', { question: 'Which option?' }),
@@ -319,6 +319,14 @@ test('tool render grouping folds completed user-interaction tools with other act
   ]
   const segments = buildToolRenderSegments(blocks)
 
-  assert.equal(segments.length, 1)
-  assert.equal(segments[0]?.kind, 'tool-group')
+  assert.deepEqual(
+    segments.map((segment) =>
+      segment.kind === 'merged-tool'
+        ? `${segment.group.toolName}:x${segment.group.blocks.length}`
+        : segment.kind === 'block' && segment.block.type === 'tool-call'
+          ? `${segment.block.toolName}:x1`
+          : segment.kind
+    ),
+    ['read_file:x1', 'show_user_action_cards:x1', 'request_confirmation:x1', 'search_in_files:x1']
+  )
 })

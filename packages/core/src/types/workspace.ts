@@ -4,8 +4,18 @@ export interface WorkspaceSwitchSuggestion {
   id: string
   path: string
   reason: string
+  /**
+   * agent 写给目标工作区的接力任务：用户确认切换后，作为「用户侧转交消息」注入目标工作区
+   * 并在那边启动全新 agent 循环。为空则只切换、不自动续跑。
+   */
+  task: Nullable<string>
   currentRoot: Nullable<string>
   requestedAt: number
+  /**
+   * 用户是否已批准（阻断式委托路径：origin run 已停下等确认、用户在确认卡上点了批准）。
+   * 为 true 时前台无需再渲染建议卡，直接执行切换+接力；缺省/false 走旧的非阻断建议卡。
+   */
+  approved?: boolean
 }
 
 export interface WorkspaceSwitchSuggestionBlock {

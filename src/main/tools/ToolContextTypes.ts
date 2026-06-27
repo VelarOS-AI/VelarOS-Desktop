@@ -267,6 +267,10 @@ export interface WorkspaceMutationAuthorizationInput {
 
 export interface WorkspaceSwitchPreparationOptions {
   action?: 'add' | 'switch'
+  /** agent 写给目标工作区的接力任务，用户确认切换后作为开场用户消息注入并启动 agent 循环。 */
+  task?: string
+  /** 显式切换（workspace_switch_root）：阻断 origin run 等用户确认；mutation 触发的切换不设。 */
+  interactive?: boolean
 }
 
 export type WorkspaceMutationAuthorizationScope = 'operation' | 'workspace'

@@ -14,6 +14,7 @@ export interface MessageFileChangeDescriptor {
   path: string
   created: boolean
   toolCallId: string
+  preview?: SystemFileChangePreviewResult
 }
 
 export interface MessageFileChangeSummaryEntry {
@@ -81,6 +82,46 @@ function readChangeDescriptor(
   }
 }
 
+function readFirstStringValue(...values: unknown[]): Nullable<string> {
+  for (const value of values) {
+    if (isString(value) && !value.trim().isBlank) return value
+  }
+
+  return null
+}
+
+export function buildInlineWriteFileChangePreview(
+  block: ToolCallBlock
+): Nullable<SystemFileChangePreviewResult> {
+  if (block.toolName !== 'write') return null
+
+  const result = asRecord(block.result)
+  const args = asRecord(block.args)
+  if (!result || !args || isFalse(result.changed)) return null
+
+  const path = readFirstStringValue(result.path, args.path)
+  const content = args.content
+  if (!path || !isString(content)) return null
+
+  const created = isTrue(result.created)
+  const beforeContent = created
+    ? ''
+    : isString(result.beforeContent)
+      ? result.beforeContent
+      : null
+  if (!isPresent(beforeContent)) return null
+
+  return {
+    changeId: `inline:${block.toolCallId}:${path}`,
+    path,
+    created,
+    rolledBack: false,
+    revertAvailable: false,
+    beforeContent,
+    afterContent: content,
+  }
+}
+
 function readFileChangeDescriptors(block: ToolCallBlock): MessageFileChangeDescriptor[] {
   const result = asRecord(block.result)
   if (!result) return []
@@ -117,6 +158,18 @@ function readFileChangeDescriptors(block: ToolCallBlock): MessageFileChangeDescr
       }
     })
     if (!descriptors.isEmpty) return descriptors
+  }
+
+  const inlineWritePreview = buildInlineWriteFileChangePreview(block)
+  if (inlineWritePreview) {
+    descriptors.push({
+      changeId: inlineWritePreview.changeId,
+      path: inlineWritePreview.path,
+      created: inlineWritePreview.created,
+      toolCallId: block.toolCallId,
+      preview: inlineWritePreview,
+    })
+    return descriptors
   }
 
   // 兼容旧格式：顶层 change 或 files[].change

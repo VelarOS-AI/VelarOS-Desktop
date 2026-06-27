@@ -14,6 +14,7 @@ import type {
   ThinkingBlock,
   ThinkingDepth,
 } from '@velaros/core/types'
+import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import { ContextUsageCompactionPercent } from '@velaros/core/utils/contextUsage'
 
 import { useSystemConfig } from '@hooks/app/provider/AppConfigProvider'
@@ -22,6 +23,7 @@ import { useChatExecutionActions } from '@hooks/chat/runtime/hooks/useChatExecut
 import { useChatMessagePaging } from '@hooks/chat/runtime/hooks/useChatMessagePaging'
 import { useChatPersistence } from '@hooks/chat/runtime/hooks/useChatPersistence'
 import { useChatSessionActions } from '@hooks/chat/runtime/hooks/useChatSessionActions'
+import { WorkspaceSwitchApprovedEventName } from '@hooks/chat/messages/useWorkspaceSwitchSuggestionViewModel'
 import { useChatStreaming } from '@hooks/chat/runtime/hooks/useChatStreaming'
 import { ACTIVE_CHAT_RUN_STATUSES } from '@hooks/chat/runtime/models/chatRuntimeLifecycle'
 import { getChatStreamScopeId } from '@hooks/chat/runtime/models/chatStreamingStore'
@@ -47,6 +49,7 @@ import {
   appendTraceEvent,
   createFreshSession,
   createTraceEvent,
+  genId,
   genRunId,
   getActiveSession,
   makeTextBlock,
@@ -93,6 +96,8 @@ import { useChatSupportedModelsGateEffect } from './useChatSupportedModelsGate'
 import { useChatWorkspaceCrewRunProjectionSyncEffect } from './useChatWorkspaceCrewRunProjectionSync'
 import { useChatWorkspaceFilesChangedSyncEffect } from './useChatWorkspaceFilesChangedSync'
 import { useChatWorkspaceSessionSyncEffect } from './useChatWorkspaceSessionSync'
+import { prepareWorkspaceForOutboundMessage } from '@hooks/workspace/sessionWorkspace/chatSessionWorkspaceBridge'
+
 import { useEnsureSessionWorkspacePayloadsHydrated } from './useWorkspacePayloadHydration'
 
 const log = Log.tag('use-chat')
@@ -979,6 +984,127 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
 
     return rendererIpc.chat.onDevSessionUpsert(upsertGatewayDevSession)
   }, [isDiskSessionHydrated, upsertGatewayDevSession])
+
+  // 在目标项目工作区注入一条「用户侧转交消息」（带来源工作区标记）并启动全新 agent 循环。
+  // 调用前提：前台已切到该项目工作区（context 已提交）。镜像 handleHookSendTask 的发送投影。
+  const startWorkspaceHandoffRun = useMemoizedFn(
+    async (projectRef: string, task: string, fromSpace: WorkspaceSpaceKind): Promise<void> => {
+      const messageText = task.trim()
+      if (messageText.isBlank) return
+      const normalizedRef = projectRef.trim()
+      const session = getActiveSession(stateRef.current)
+      const targetContext = session.workspaceContexts.find(
+        (context) =>
+          context.space === WorkspaceSpaceKind.Project &&
+          context.rootPath?.trim() === normalizedRef
+      )
+      const workspaceContextId = targetContext?.id ?? session.activeWorkspaceContextId
+      const targetSession = deriveSessionWorkspaceContextView(session, workspaceContextId)
+
+      // 关键：发接力 run 前，必须先把后端项目根持久化激活到该工作区（与正常发消息同一条
+      // prepareWorkspaceForOutboundMessage 路径）。否则 run 会落在 system space，被工作区隔离
+      // 策略挡掉所有 ws_*/git_* 工具——agent page-in 了也调不出来，只能空转派子 agent。
+      try {
+        await prepareWorkspaceForOutboundMessage(session.id, {
+          ensureWorkspacePayloadsHydrated: ensureSessionWorkspacePayloadsHydrated,
+          activeWorkspaceContextRootPath: normalizedRef,
+          activeWorkspaceContextBrowserSiteUrl: targetContext?.browserSiteUrl,
+          activeWorkspaceContextSpace: WorkspaceSpaceKind.Project,
+          workspaceRootApi: rendererIpc.workspace,
+        })
+      } catch (error) {
+        log.error('workspace handoff prepare failed', {
+          error,
+          sessionId: session.id,
+          workspaceContextId,
+        })
+        return
+      }
+
+      const runId = genRunId()
+      const timestamp = Date.now()
+      const userMessage: ChatMessage = {
+        id: genId(),
+        role: 'user',
+        runId,
+        turnId: runId,
+        blocks: [makeTextBlock(messageText)],
+        handoffFromSpace: fromSpace,
+        timestamp,
+      }
+      const requestPayload = serializeMessages([...targetSession.messages, userMessage])
+      const streamScopeId = getChatStreamScopeId(session.id, workspaceContextId)
+
+      prepareSessionStreamStart(session.id, {
+        htmlArtifactProtocolEnabled: false,
+        workspaceContextId,
+      })
+      markSessionStreaming(streamScopeId, true)
+      setPendingClientRequest(streamScopeId, requestPayload)
+      updateSession(session.id, (current) =>
+        updateSessionWorkspaceContext(current, workspaceContextId, (contextSession) =>
+          applyOptimisticUserMessageToSession(contextSession, userMessage)
+        )
+      )
+
+      void rendererIpc.chat
+        .sendChat({
+          sessionId: session.id,
+          workspaceContextId,
+          workspaceRoot: normalizedRef,
+          messages: requestPayload,
+          locale,
+          space: targetSession.space,
+          goalMode: targetSession.space === 'system' ? false : targetSession.goalMode,
+          provider: targetSession.selectedProvider || undefined,
+          model: targetSession.selectedModel || undefined,
+        })
+        .catch((error) => {
+          const message = AppError.getMessage(error)
+          log.error('workspace handoff run failed', {
+            error,
+            sessionId: session.id,
+            workspaceContextId,
+          })
+          setPendingClientRequest(streamScopeId, null)
+          markSessionStreaming(streamScopeId, false)
+          discardSessionStreamState(streamScopeId)
+          updateSession(session.id, (current) =>
+            updateSessionWorkspaceContext(current, workspaceContextId, (contextSession) =>
+              applyExecutionFailureToSession(contextSession, message)
+            )
+          )
+        })
+    }
+  )
+
+  // 用户批准「切换工作区」建议卡：把前台工作区切到目标项目工作区（没有则新建，页面从头开始），
+  // 激活的唯一真值是前台 workspaceContext，后端 root 随前台同步——不再由 agent 直接改根。
+  // 若建议卡带 task 接力指令，则在目标工作区注入「用户侧转交消息」并起全新 agent 循环。
+  const handleWorkspaceSwitchApproved = useMemoizedFn((event: Event): void => {
+    if (!(event instanceof CustomEvent)) return
+    const detail = event.detail ?? {}
+    const targetPath = isNonBlankString(detail.targetPath) ? detail.targetPath.trim() : ''
+    if (!targetPath) return
+    const task = isNonBlankString(detail.task) ? detail.task.trim() : ''
+
+    // 接力来源 = 切换前所在工作区的 space，用于在目标工作区标注「由 X 工作区转交」。
+    const fromSpace = getActiveSession(stateRef.current).space
+
+    const switched = sessionActions.selectOrCreateActiveSessionProjectWorkspaceContext(targetPath)
+    if (!switched || !task) return
+
+    // 切换的 setState 已排期；下一拍（新激活 context 已提交）再激活后端根、注入转交消息并起循环。
+    timers.after(0, () => void startWorkspaceHandoffRun(targetPath, task, fromSpace), {
+      label: 'workspace-handoff-run',
+    })
+  })
+
+  useEffect(() => {
+    window.addEventListener(WorkspaceSwitchApprovedEventName, handleWorkspaceSwitchApproved)
+    return () =>
+      window.removeEventListener(WorkspaceSwitchApprovedEventName, handleWorkspaceSwitchApproved)
+  }, [handleWorkspaceSwitchApproved])
 
   useEffect(() => {
     if (!isDiskSessionHydrated) return

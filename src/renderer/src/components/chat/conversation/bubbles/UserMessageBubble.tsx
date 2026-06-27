@@ -1,11 +1,12 @@
 import { memo, type ReactElement, useEffect, useMemo, useState } from 'react'
-import { CursorClickIcon, SignpostIcon } from '@phosphor-icons/react'
+import { CursorClickIcon, SignInIcon, SignpostIcon } from '@phosphor-icons/react'
 
 import type {
   ChatAttachmentMeta,
   ChatMessage,
   SerializedImageAttachment,
 } from '@velaros/core/types'
+import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
 import { Text } from '@velaros/ui/primitives/display/Text'
 import { ImagePreviewDialog } from '@velaros/ui/primitives/overlays/ImagePreviewDialog'
@@ -92,6 +93,15 @@ function UserMessageBubbleInner({
       : guidanceStatus === 'sent'
         ? t('chat.guidedConversation')
         : null
+  // 该用户消息从其他工作区「转交」过来时，标注来源工作区（仿引导消息小标记）。
+  const handoffLabel =
+    message.handoffFromSpace === WorkspaceSpaceKind.System
+      ? t('workspaceSwitchSuggestion.handoffFromSystem')
+      : message.handoffFromSpace === WorkspaceSpaceKind.Browser
+      ? t('workspaceSwitchSuggestion.handoffFromBrowser')
+      : message.handoffFromSpace === WorkspaceSpaceKind.Project
+        ? t('workspaceSwitchSuggestion.handoffFromProject')
+        : null
   return (
     <div
       className={cx('root', 'user')}
@@ -100,13 +110,19 @@ function UserMessageBubbleInner({
       data-guided-input={optionalWhenLazy(isGuidedInput, () => 'true')}
     >
       <div className={styles.userRow}>
-        {(hasUserActions || guidanceLabel) && (
+        {(hasUserActions || guidanceLabel || handoffLabel) && (
           <div
             className={cx(
               'userLeftMeta',
-              optionalWhenLazy(guidanceLabel, () => 'userLeftMetaWithGuidance')
+              optionalWhenLazy(guidanceLabel || handoffLabel, () => 'userLeftMetaWithGuidance')
             )}
           >
+            {handoffLabel && (
+              <div className={styles.guidedInputLabel} title={handoffLabel}>
+                <SignInIcon size={11} weight="bold" className={styles.guidedInputLabelIcon} />
+                <Text>{handoffLabel}</Text>
+              </div>
+            )}
             {hasUserActions && (
               <div className={styles.userCopySlot}>
                 {canShowRewindAction && (

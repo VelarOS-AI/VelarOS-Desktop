@@ -18,6 +18,7 @@ import type {
 } from '@velaros/core/types'
 
 import {
+  buildInlineWriteFileChangePreview,
   buildMessageFileChangeSummaryModel,
   extractMessageFileChangeDescriptors,
   visitFileChangeIdsInToggleOrder,
@@ -35,13 +36,14 @@ function createMessage(blocks: ToolCallBlock[]): ChatMessage {
 function createToolBlock(
   toolName: string,
   result: Record<string, unknown>,
-  id = toolName
+  id = toolName,
+  args: Record<string, unknown> = {}
 ): ToolCallBlock {
   return {
     type: 'tool-call',
     toolCallId: id,
     toolName,
-    args: {},
+    args,
     result,
   }
 }
@@ -92,6 +94,39 @@ test('message file change summary extracts primary and per-file descriptors', ()
       { changeId: 'change-bc', path: '/repo/c.ts', toolCallId: 'ws_apply_edit' },
     ]
   )
+})
+
+test('message file change summary builds display-only diff for system write file creates', () => {
+  const block = createToolBlock(
+    'write',
+    {
+      path: '/tmp/velar-test-proj/hello.txt',
+      bytes: 2,
+      created: true,
+      changed: true,
+    },
+    'write-1',
+    {
+      path: '/tmp/velar-test-proj/hello.txt',
+      content: 'hi',
+    }
+  )
+  const descriptors = extractMessageFileChangeDescriptors(createMessage([block]))
+  const preview = buildInlineWriteFileChangePreview(block)
+
+  assert.equal(descriptors.length, 1)
+  assert.equal(descriptors[0]?.path, '/tmp/velar-test-proj/hello.txt')
+  assert.equal(descriptors[0]?.preview?.afterContent, 'hi')
+  assert.equal(preview?.revertAvailable, false)
+
+  const model = buildMessageFileChangeSummaryModel([descriptors[0]!.preview!])
+
+  assert.equal(model.entries.length, 1)
+  assert.equal(model.entries[0]?.added, 1)
+  assert.equal(model.entries[0]?.removed, 0)
+  assert.deepEqual(model.entries[0]?.changeIds, [])
+  assert.equal(model.totalAdded, 1)
+  assert.equal(model.totalRemoved, 0)
 })
 
 test('message file change summary aggregates line stats by path', () => {

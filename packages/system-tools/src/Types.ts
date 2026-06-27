@@ -69,7 +69,7 @@ export interface SystemToolWorkspaceApi {
   prepareWorkspaceSwitch: (
     path: string,
     reason: string,
-    options?: { action?: 'add' | 'switch' }
+    options?: { action?: 'add' | 'switch'; task?: string; interactive?: boolean }
   ) => Promise<WorkspaceAuthorizationDecision>
 }
 

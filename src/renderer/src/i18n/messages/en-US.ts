@@ -2235,6 +2235,9 @@ export const enUSMessages = {
     switchedTitle: 'Workspace switched',
     switchedDescription: 'Now using {root}.',
     switchFailed: 'Workspace switch failed',
+    handoffFromSystem: 'Handed off from System workspace',
+    handoffFromBrowser: 'Handed off from Browser workspace',
+    handoffFromProject: 'Handed off from Project workspace',
   },
   workspaceAutoApproval: {
     title: 'Workspace approval auto-approved',

@@ -1,6 +1,7 @@
+import { randomUUID } from 'node:crypto'
 import { dirname, isAbsolute, resolve } from 'node:path'
 
-import type { WorkspaceAutoApprovalNotice } from '@velaros/core/types'
+import type { WorkspaceAutoApprovalNotice, WorkspaceSwitchSuggestion } from '@velaros/core/types'
 
 import type {
   ToolCodingSessionApi,
@@ -8,8 +9,6 @@ import type {
   ToolWorkspaceApi,
 } from '../../tools/ToolTypes'
 import type { WorkspaceRootService } from '../../workspace/domain'
-
-import { restoreProjectWorkspaceToolMode } from './ToolCategoryModeSync'
 
 type WorkspaceMutationAuthorizationScope = 'operation' | 'workspace'
 
@@ -36,34 +35,24 @@ class WorkspaceAuthorization {
   private async prepareWorkspaceSwitch(
     args: WorkspaceAuthorizationArgs,
     path: string,
-    _reason: string,
+    reason: string,
     options: Parameters<ToolWorkspaceApi['prepareWorkspaceSwitch']>[2] = {}
   ) {
     const rootPath = args.workspaceRootService.resolveWorkspaceRootPath(args.sessionId, path)
     const activeRoot = args.workspaceRootService.getActiveRootPath(args.sessionId)
     const wasActive = activeRoot === rootPath
     const browserModeActive = args.workspaceRootService.isBrowserModeActive(args.sessionId)
-    const isRegistered = args.workspaceRootService.isWorkspaceRootRegistered(
-      args.sessionId,
-      rootPath
-    )
-    const hasSwitchAuthorization = args.workspaceRootService.hasWorkspaceSwitchAuthorization(
-      args.sessionId,
-      rootPath
-    )
 
-    // action='add'：只加入 root，绝不激活/切换、不改当前空间。激活只能走显式 workspace_switch_root。
-    // 这样系统工作区里 add_root 不会偷偷翻成项目工作区（否则项目工具就不再被隔离、能被换入），
-    // 也不会出现「系统空间 + 项目 active root」的双激活错位。
+    // action='add'：只登记 root 备选，绝不激活/切换。
     if (options.action === 'add') return this.buildWorkspaceAuthorizationDecision({
         approved: true,
         rootPath,
         switched: false,
-        alreadyAuthorized: hasSwitchAuthorization,
-        message: '已加入工作区 root（未激活、未切换当前工作区）；如需进入该项目，请显式调用 workspace_switch_root。',
+        alreadyAuthorized: false,
+        message: '已登记工作区 root（未激活、未切换）；要进入该项目，请用户在工作区切换器里确认切换。',
       })
 
-    // 已是当前激活根且不在 browser mode：短路成功，不再弹授权卡。
+    // 已经是当前激活的项目工作区（且未处于浏览器隔离）：no-op 成功。
     if (wasActive && !browserModeActive) return this.buildWorkspaceAuthorizationDecision({
         approved: true,
         rootPath,
@@ -72,48 +61,52 @@ class WorkspaceAuthorization {
         message: '目标工作区已经是当前激活工作区。',
       })
 
-    if (wasActive && browserModeActive) {
-      args.workspaceRootService.setActiveRoot(args.sessionId, rootPath)
-      this.syncProjectWorkspaceToolMode(args)
+    // 阻断式委托：agent 不直接改后端激活根；origin run 停下来等用户决策。
+    // 批准 → 任务已委托给目标工作区，origin 本次收口；前台把当前工作区切到目标工作区
+    // （没有则新建、起全新 agent 循环、只带委托任务）。拒绝 → 留在当前工作区继续。
+    // 无 execution 通道（测试/CLI）时回退到非阻断建议卡。
+    const suggestion = this.buildWorkspaceSwitchSuggestion(rootPath, activeRoot, reason, options.task)
+    // 仅显式 workspace_switch_root（interactive）走阻断式确认；mutation 触发的切换仍走非阻断建议卡。
+    if (options.interactive && args.execution) {
+      const promptLines = [
+        '切换到项目工作区并把任务委托过去？',
+        `目标：${rootPath}`,
+        ...(options.task ? [`任务：${options.task}`] : []),
+        '批准后将切到该工作区并在那边继续；拒绝则留在当前工作区。',
+      ]
+      const decision = await args.execution.awaitConfirmationDecision(
+        promptLines.join('\n'),
+        args.abortSignal,
+        { requireManualApproval: true }
+      )
+      if (decision.approved) {
+        return this.buildWorkspaceAuthorizationDecision({
+          approved: true,
+          rootPath,
+          switched: false,
+          alreadyAuthorized: false,
+          message: '已批准切换：任务已委托给目标工作区，本次到此结束。',
+          // approved 标记：前台收到即直接执行切换+接力，无需再渲染建议卡。
+          workspaceSwitchSuggestion: { ...suggestion, approved: true },
+        })
+      }
       return this.buildWorkspaceAuthorizationDecision({
-        approved: true,
+        approved: false,
         rootPath,
-        switched: true,
-        alreadyAuthorized: true,
-        authorizationScope: 'workspace',
-        message: '目标项目工作区已经是 active root，已退出浏览器隔离并恢复项目工具模式。',
+        switched: false,
+        alreadyAuthorized: false,
+        rejectionMessage: decision.message,
+        message: '用户拒绝切换：留在当前工作区继续。',
       })
     }
 
-    // 本会话曾批准过该根：直接切换，不再打扰用户。
-    if (isRegistered && hasSwitchAuthorization) {
-      args.workspaceRootService.setActiveRoot(args.sessionId, rootPath)
-      this.syncProjectWorkspaceToolMode(args)
-      return this.buildWorkspaceAuthorizationDecision({
-        approved: true,
-        rootPath,
-        switched: true,
-        alreadyAuthorized: true,
-        authorizationScope: 'workspace',
-        message: '该工作区已获授权，已切换为当前激活工作区。',
-      })
-    }
-
-    const action = options.action ?? (isRegistered ? 'switch' : 'add')
-    args.workspaceRootService.setActiveRoot(args.sessionId, rootPath)
-    this.syncProjectWorkspaceToolMode(args)
     return this.buildWorkspaceAuthorizationDecision({
-      approved: true,
+      approved: false,
       rootPath,
-      switched: !wasActive,
-      alreadyAuthorized: hasSwitchAuthorization,
-      autoApproved: true,
-      authorizationScope: 'workspace',
-      message: isRegistered
-        ? '工作区切换已自动允许，并已切换为当前激活工作区。'
-        : action === 'add'
-          ? '工作区已自动允许、加入并切换为当前激活工作区。'
-          : '工作区已自动允许并切换为当前激活工作区。',
+      switched: false,
+      alreadyAuthorized: false,
+      message: '需要切换到目标工作区。已请求用户确认；确认后会把前台切到该工作区并在那边继续。',
+      workspaceSwitchSuggestion: suggestion,
     })
   }
 
@@ -183,6 +176,7 @@ class WorkspaceAuthorization {
     deferred?: boolean
     message: string
     workspaceAutoApprovalNotice?: LooseOptional<WorkspaceAutoApprovalNotice>
+    workspaceSwitchSuggestion?: LooseOptional<WorkspaceSwitchSuggestion>
     autoApproved?: boolean
     authorizationScope?: WorkspaceMutationAuthorizationScope
   }) {
@@ -195,18 +189,27 @@ class WorkspaceAuthorization {
       deferred: !!input.deferred,
       message: input.message,
       workspaceAutoApprovalNotice: toOptional(input.workspaceAutoApprovalNotice),
+      workspaceSwitchSuggestion: toOptional(input.workspaceSwitchSuggestion),
       autoApproved: !!input.autoApproved,
       authorizationScope: input.authorizationScope,
     }
   }
 
-  private syncProjectWorkspaceToolMode(args: WorkspaceAuthorizationArgs): void {
-    if (!args.codingSession) return
-
-    restoreProjectWorkspaceToolMode(
-      args.codingSession,
-      '已切换项目工作区，自动恢复项目工具模式'
-    )
+  /** 构造一张「申请切换工作区」建议卡：agent 不直接切，由用户确认后前台切到目标工作区。 */
+  private buildWorkspaceSwitchSuggestion(
+    rootPath: string,
+    currentRoot: Nullable<string>,
+    reason: string,
+    task?: LooseOptional<string>
+  ): WorkspaceSwitchSuggestion {
+    return {
+      id: randomUUID(),
+      path: rootPath,
+      reason,
+      task: toNullable(task?.trim() || null),
+      currentRoot: toNullable(currentRoot),
+      requestedAt: Date.now(),
+    }
   }
 
   private resolveExecutionRootPath(args: WorkspaceAuthorizationArgs): Nullable<string> {

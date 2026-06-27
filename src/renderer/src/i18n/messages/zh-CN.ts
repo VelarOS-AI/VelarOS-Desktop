@@ -2154,6 +2154,9 @@ export const zhCNMessages = {
     switchedTitle: '已切换工作区',
     switchedDescription: '当前工作区已切换为 {root}。',
     switchFailed: '切换工作区失败',
+    handoffFromSystem: '由系统工作区转交',
+    handoffFromBrowser: '由浏览器工作区转交',
+    handoffFromProject: '由项目工作区转交',
   },
   workspaceAutoApproval: {
     title: '已自动批准工作区授权',

@@ -251,7 +251,8 @@ test('browser companion controls live in the browser stage toolbar', () => {
   assert.match(browserSurface, /stageToolbarSlot/u)
   assert.match(browserSurface, /LazyBrowserHeaderControls/u)
   assert.doesNotMatch(browserSurface, /ChatBrowserHeaderPortal/u)
-  assert.doesNotMatch(browserSurface, /createPortal/u)
+  // 浏览器联动控件不再走浏览器专属 host，而是 portal 到共享顶栏 host（见 ChatBrowserExitAction.test）。
+  assert.match(browserSurface, /createPortal\(topBarControls, topBarControlsHost\)/u)
   assert.doesNotMatch(browserSurface, /browserTopBarControlsHost/u)
   assert.match(browserStage, /toolbarSlot/u)
   assert.match(browserHeader, /HouseIcon/u)

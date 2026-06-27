@@ -66,3 +66,20 @@ test('file change diff row backgrounds share one horizontal scroll width', () =>
   assert.match(styles, /\.diffVirtualSpacer\s*\{[^}]*width:\s*100%/su)
   assert.match(styles, /\.diffSummarySeparator\s*\{[^}]*width:\s*100%/su)
 })
+
+test('file change row keeps expand button at the far right', () => {
+  const list = readRendererFile('components/chat/conversation/files/FileChangeSummaryList.tsx')
+  const styles = readRendererFile(
+    'styles/components/chat/conversation/files/MessageFileChangeSummary.module.css'
+  )
+
+  assert.match(
+    list,
+    /<span className=\{styles\.fileActions\}>[\s\S]*<span className=\{styles\.fileStats\}[\s\S]*<IconButton[\s\S]*className=\{styles\.fileExpandButton\}/u
+  )
+  assert.match(
+    styles,
+    /\.fileButton\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)\s+auto\s+auto\s+22px/su
+  )
+  assert.match(styles, /\.fileStats\s*\{[^}]*justify-self:\s*end/su)
+})

@@ -53,11 +53,11 @@ const workspaceAddRoot = defineSystemTool<{ path: string; reason?: string }>({
   role: 'control',
   summary: '只把项目 root 加入会话（不激活、不切换工作区）。',
   suitable: ['用户给出项目目录，先登记备用；进入该项目需另用 workspace_switch_root。'],
-  forbidden: ['不要加入无关目录；本工具不会激活/切换工作区，别指望调用后就能用项目工具。'],
-  protocol: ['确认 path 后调用；只登记 root，要进入项目再调用 workspace_switch_root。'],
+  forbidden: ['不加无关目录；不激活/切换，别指望调用后就能用项目工具。'],
+  protocol: ['确认 path 后调用；只登记 root，进入项目再调 workspace_switch_root。'],
   usage: ['path 必填；reason 可选。'],
   examples: [{ path: "/repo/app" }],
-  notes: ['只添加不激活：当前工作区不变；项目工具仍不暴露，直到显式切换进该项目。'],
+  notes: ['只添加不激活：当前工作区不变；显式切换进该项目前项目工具不暴露。'],
   schema: z.object({
     path: z.string().min(1).describe(
       parameterDescription({
@@ -105,16 +105,27 @@ const workspaceAddRoot = defineSystemTool<{ path: string; reason?: string }>({
   },
 })
 
-const workspaceSwitchRoot = defineSystemTool<{ path: string; reason?: string }>({
+const workspaceSwitchRoot = defineSystemTool<{ path: string; reason?: string; task?: string }>({
   name: 'workspace_switch_root',
   role: 'control',
-  summary: '切换 activeRoot。',
-  suitable: ['目标项目已知，但 activeRoot 不是该项目。'],
-  forbidden: ['不要无目标切换。'],
-  protocol: ['确认 path；成功后重读证据。'],
-  usage: ['path 必填；reason 可选。'],
-  examples: [{ path: "/repo/api" }],
-  notes: ['目标未登记时会校验并加入 roots。'],
+  summary: '申请把前台切到目标项目工作区（需用户确认）。',
+  suitable: ['工作主体要整体转到某项目工作区时申请切换。'],
+  forbidden: ['不直接切，只产出申请卡由用户确认。'],
+  protocol: [
+    '确认 path 后调用 → 返回申请卡；用户确认后才切到该工作区。',
+    'task 要自洽：目标是从头开始的新会话、看不到当前历史，把要做的事和上下文都写进去。',
+  ],
+  usage: [
+    'path 必填；reason 可选短句（显示在申请卡上）。',
+    'task 强烈建议填：确认后作为开场消息在目标工作区启动循环；留空只切换不续跑。',
+  ],
+  examples: [
+    {
+      path: "/repo/api",
+      task: '给登录接口加速率限制：改 src/middleware/auth.ts 加 IP 限流。',
+    },
+  ],
+  notes: ['只发起申请：不改后端激活根；确认后该工作区起全新循环。'],
   schema: z.object({
     path: z.string().min(1).describe(
       parameterDescription({
@@ -123,7 +134,13 @@ const workspaceSwitchRoot = defineSystemTool<{ path: string; reason?: string }>(
     ),
     reason: z.string().optional().describe(
       parameterDescription({
-        description: '原因。',
+        description: '原因（短句，显示在申请卡上）。',
+      })
+    ),
+    task: z.string().optional().describe(
+      parameterDescription({
+        description:
+          '接力任务：写给目标工作区的完整指令（含上下文摘要）。目标是从头开始、看不到当前历史；确认后作为开场消息启动循环。留空只切换不续跑。',
       })
     ),
   }),
@@ -137,16 +154,16 @@ const workspaceSwitchRoot = defineSystemTool<{ path: string; reason?: string }>(
     phaseHints: ['Discovery'],
     reason: 'switch active project workspace root',
   },
-  execute: async ({ path, reason }, ctx) => {
+  execute: async ({ path, reason, task }, ctx) => {
     ctx.abortSignal.throwIfAborted()
     const authorization = await ctx.workspace.prepareWorkspaceSwitch(
       path,
       reason?.trim() || `切换到项目工作区：${path}`,
-      { action: 'switch' }
+      { action: 'switch', task: task?.trim() || undefined, interactive: true }
     )
-    const roots = authorization.approved
-      ? ctx.system.setActiveWorkspaceRoot(authorization.rootPath)
-      : ctx.system.listWorkspaceRoots()
+    // agent 不直接切：approved=true 仅当目标已是当前激活工作区（no-op）。其余返回切换申请卡，
+    // 顶层带上 workspaceSwitchSuggestion 让前端渲染确认卡；不调用 setActiveWorkspaceRoot。
+    const roots = ctx.system.listWorkspaceRoots()
     const activeRoot = ctx.system.getOverview().activeWorkspaceRoot
     const runtimeEnvironment = buildWorkspaceRuntimeEnvironment(ctx, activeRoot)
 
@@ -158,6 +175,9 @@ const workspaceSwitchRoot = defineSystemTool<{ path: string; reason?: string }>(
       roots,
       authorization,
       message: authorization.message,
+      ...(authorization.workspaceSwitchSuggestion
+        ? { workspaceSwitchSuggestion: authorization.workspaceSwitchSuggestion }
+        : {}),
     }
   },
 })

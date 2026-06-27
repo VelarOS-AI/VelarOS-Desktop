@@ -88,6 +88,10 @@ import { resolveSubAgentExecutionKey, type SubAgentDispatcher } from './SubAgent
 interface AgentRunnerConfig extends AgentConfig {
   /** Coordinator 预解析出的单次执行 surface，进入 loop 前会被消费并移出通用 AgentConfig。 */
   surfaceProfile?: AgentSurfaceProfile
+  /** 每轮开头排空已完成后台任务/子 agent 备注（返回合并文案或 null），由循环注入历史。 */
+  drainCompletedBackgroundNote?: () => Nullable<string>
+  /** 隐式等待：收尾前若仍有后台子 agent 在跑则阻塞等待（返回 true），不让对话结束。 */
+  awaitPendingBackgroundJobs?: () => Promise<boolean>
   /** 读取当前 renderer session 拥有的内核后台 job 输出。 */
   readBackgroundJobOutput?: ToolContext['readBackgroundJobOutput']
   /** 等待当前 renderer session 拥有的内核后台 job。 */
@@ -611,6 +615,8 @@ class AgentRunner {
             ),
             events,
             consumeGuidance: options.consumeGuidance,
+            drainCompletedBackgroundNote: loopConfig.drainCompletedBackgroundNote,
+            awaitPendingBackgroundJobs: loopConfig.awaitPendingBackgroundJobs,
           })
         const loopResult = workspaceSandbox
           ? await this.workspaceRootService.runWithSandboxRoot(
@@ -630,9 +636,15 @@ class AgentRunner {
               )
               workspaceSandboxWritebackCompleted = true
             } catch (error) {
+              // 写回校验未通过不再让整个 execution 失败（agent 已产出回答）。沙箱保留 → 改动不丢，
+              // 下次复用；这里记日志后正常收尾。典型成因：沙箱有改动但未记录为工作区编辑（命令副
+              // 产物/增量构建），或编辑未跑/未通过验证。
               preserveWorkspaceSandbox = true
               preserveWorkspaceSandboxReason = 'writeback_failed'
-              throw error
+              this.log.warn(
+                'primary agent sandbox writeback skipped (verification not passed); sandbox preserved',
+                AppError.from(error)
+              )
             }
           }
           // 循环正常结束后补发 done，执行服务会据此完成 execution。
@@ -752,12 +764,22 @@ class AgentRunner {
     )
     if (preserved) return preserved
 
-    return this.workspaceSandboxService.createSandbox({
-      sourceRoot,
-      sessionId: args.sessionId,
-      ownerExecutionId: args.config.execution?.executionId ?? args.sessionId,
-      ownerAgentId: 'primary',
-    })
+    try {
+      return await this.workspaceSandboxService.createSandbox({
+        sourceRoot,
+        sessionId: args.sessionId,
+        ownerExecutionId: args.config.execution?.executionId ?? args.sessionId,
+        ownerAgentId: 'primary',
+      })
+    } catch (error) {
+      // 沙箱创建失败（最常见：工作区不是 git 仓库，影子快照拿不到 base commit）不应让整个对话崩。
+      // 退化为「不沙箱、直接在工作区运行」——非 git 工作区本就无法 git 沙箱化，直接跑是唯一可行路径。
+      this.log.warn(
+        'workspace sandbox creation failed; running without sandbox',
+        AppError.from(error)
+      )
+      return null
+    }
   }
 
   private shouldUseWorkspaceSandbox(args: {

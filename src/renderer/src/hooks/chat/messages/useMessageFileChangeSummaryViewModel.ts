@@ -109,7 +109,7 @@ export function useMessageFileChangeSummaryViewModel({
     const getFileChangePreview = capabilities.getFileChangePreview
     const currentDescriptors = descriptorsRef.current
 
-    if (!sessionId || currentDescriptors.length === 0 || !getFileChangePreview) {
+    if (!sessionId || currentDescriptors.length === 0) {
       completeIfActive(generation, () => {
         setPreviews([])
         setLoading(false)
@@ -122,8 +122,26 @@ export function useMessageFileChangeSummaryViewModel({
     setLoadFailed(false)
 
     try {
+      const inlinePreviews: SystemFileChangePreviewResult[] = []
+      const fetchDescriptors = currentDescriptors.filter((descriptor) => {
+        if (descriptor.preview) {
+          inlinePreviews.push(descriptor.preview)
+          return false
+        }
+
+        return true
+      })
+
+      if (fetchDescriptors.isEmpty || !getFileChangePreview) {
+        if (!isActive(generation)) return
+
+        setPreviews(inlinePreviews)
+        setLoadFailed(!fetchDescriptors.isEmpty)
+        return
+      }
+
       const previewTasks: Array<Promise<Nullable<SystemFileChangePreviewResult>>> = []
-      for (const descriptor of currentDescriptors) {
+      for (const descriptor of fetchDescriptors) {
         previewTasks.push(
           (async () => {
             try {
@@ -143,7 +161,7 @@ export function useMessageFileChangeSummaryViewModel({
         )
       }
       const results = await Promise.all(previewTasks)
-      const nextPreviews: SystemFileChangePreviewResult[] = []
+      const nextPreviews: SystemFileChangePreviewResult[] = [...inlinePreviews]
       for (const preview of results) {
         if (preview) nextPreviews.push(preview)
       }
@@ -151,7 +169,7 @@ export function useMessageFileChangeSummaryViewModel({
       if (!isActive(generation)) return
 
       setPreviews(nextPreviews)
-      setLoadFailed(nextPreviews.length < currentDescriptors.length)
+      setLoadFailed(results.filter(isPresent).length < fetchDescriptors.length)
     } finally {
       completeIfActive(generation, () => setLoading(false))
     }

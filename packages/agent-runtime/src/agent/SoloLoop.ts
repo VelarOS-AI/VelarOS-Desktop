@@ -271,6 +271,17 @@ interface ExecuteSoloModeStreamLoopArgs<
   refreshCodingSignals?: (history: ModelMessage[]) => Promise<Nullable<CodingContextSignals>>
   /** 读取并移除运行中用户引导；有结果时作为下一轮 user message 追加到 history。 */
   consumeGuidance?: () => Nullable<ModelMessage> | Promise<Nullable<ModelMessage>>
+  /**
+   * 每轮开头排空「已完成后台任务/子 agent」备注；有结果时作为 user message 追加到 history，
+   * 让父 agent 在下一轮立刻收到子 agent 完成通知，而不是空转轮询。
+   */
+  drainCompletedBackgroundNote?: () => Nullable<string>
+  /**
+   * 隐式等待：模型想收尾时，若本会话还有后台子 agent 在跑，则阻塞等它们完成（返回 true），
+   * 不让对话结束；没有在跑的则返回 false 正常收尾。配合 drainCompletedBackgroundNote 形成
+   * 「派发 async → 父继续/等待 → 子完成注入结果 → 父收口」的闭环。
+   */
+  awaitPendingBackgroundJobs?: () => Promise<boolean>
   /** 向 UI 输出 agent/state/debug 事件的总线。 */
   events: TEvents
 }
@@ -392,6 +403,14 @@ class SoloStreamLoop<
         consumeGuidance: args.consumeGuidance,
         log: this.log,
       })
+
+      // 子 agent / 后台任务完成通知：每轮开头排空已完成备注，作为 user 消息注入历史，让父 agent
+      // 在下一轮立刻收到子 agent 完成（不必空转轮询 read_background_job_output）。
+      const completedBackgroundNote = args.drainCompletedBackgroundNote?.()
+      if (completedBackgroundNote) {
+        args.history.push({ role: 'user', content: completedBackgroundNote })
+        this.log.info('background completion note injected at turn start', { turn })
+      }
 
       const windDown = runSoloTurnWindDown({
         turn,
@@ -737,6 +756,17 @@ class SoloStreamLoop<
         })
         if (finishingGate.status === 'continue') {
           continue
+        }
+        // 隐式等待：模型想收尾，但本会话还有后台子 agent 在跑 → 不结束对话，阻塞等它们完成再继续。
+        // 下一轮 turn-start 由 drainCompletedBackgroundNote 把完成结果注入历史，模型据此续作/收口。
+        if (finishingGate.status === 'completed' && args.awaitPendingBackgroundJobs) {
+          const waitedForPending = await args.awaitPendingBackgroundJobs()
+          if (waitedForPending) {
+            this.log.info('implicit wait for pending background sub-agents before finishing', {
+              turn,
+            })
+            continue
+          }
         }
         return { status: finishingGate.status }
       } catch (error) {

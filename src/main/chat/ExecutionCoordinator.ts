@@ -36,6 +36,10 @@ import { ChatStreamBridge } from './StreamBridge'
 
 interface ChatExecutionCoordinatorRunOptions {
   internalFollowUps?: readonly ModelMessage[]
+  /** 每轮开头排空已完成后台任务/子 agent 备注（返回合并文案或 null），由 agent 循环注入历史。 */
+  drainCompletedBackgroundNote?: () => Nullable<string>
+  /** 隐式等待：收尾前若仍有后台子 agent 在跑则阻塞等待（返回 true），不让对话结束。 */
+  awaitPendingBackgroundJobs?: () => Promise<boolean>
   readBackgroundJobOutput?: ToolContext['readBackgroundJobOutput']
   waitBackgroundJobs?: ToolContext['waitBackgroundJobs']
   cancelBackgroundJob?: ToolContext['cancelBackgroundJob']
@@ -201,6 +205,8 @@ class ChatExecutionCoordinator {
             surfaceProfile,
             developerContext: toNullable(request.developerContext),
             grantedPermissions: this.permissionPolicy.resolveGrantedPermissions(),
+            drainCompletedBackgroundNote: options.drainCompletedBackgroundNote,
+            awaitPendingBackgroundJobs: options.awaitPendingBackgroundJobs,
             readBackgroundJobOutput: options.readBackgroundJobOutput,
             waitBackgroundJobs: options.waitBackgroundJobs,
             cancelBackgroundJob: options.cancelBackgroundJob,

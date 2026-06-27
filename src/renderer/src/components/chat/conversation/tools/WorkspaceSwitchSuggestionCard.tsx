@@ -22,6 +22,10 @@ function WorkspaceSwitchSuggestionCardInner({
   const displayPath = formatPathForDisplay?.(suggestion.path) ?? suggestion.path
   const detail = `${t('workspaceSwitchSuggestion.compactDescription')} ${displayPath}`
 
+  // 阻断式委托：suggestion.approved 表示用户已在确认卡上点过批准，切换+接力由 LIVE notice 事件
+  // 在 ChatStreamEventApplicator 里一次性触发（不在持久化卡片上触发，避免重载/重挂载重复执行）。
+  // 这里只负责不再渲染这张建议卡。非阻断回退路径（无 execution）才渲染下面带按钮的建议卡。
+  if (suggestion.approved) return null
   if (switchAction.status === 'done' || switchAction.status === 'rejected') return null
 
   return (
