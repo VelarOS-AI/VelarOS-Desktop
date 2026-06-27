@@ -268,6 +268,8 @@ export interface ChatSendRequest {
   model?: string
   promptFeatures?: ChatPromptFeatureId[]
   goalMode?: boolean
+  /** 纯聊天模式，与 space 正交：由 active context 的 pureChatMode 显式传入，不再由 space===System 推断。 */
+  pureChatMode?: boolean
   space?: WorkspaceSpaceKind
   browserControlMode?: BrowserControlMode
   orchestratorMode?: CodingOrchestratorMode

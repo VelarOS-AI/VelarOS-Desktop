@@ -50,6 +50,35 @@ test('scope key blank workspace context is treated as no context', () => {
   assert.equal(readChatStreamWorkspaceContextId(scopeKey), null)
 })
 
+// ─── Consumer sequence gap（两通道竞态防尾部丢失）───────────────────────────────
+
+test('consumer reports no gap when terminal sequence immediately follows applied delta', () => {
+  const consumer = new ChatStreamConsumer('session-gap-1')
+  consumer.prepareForStreamStart()
+  consumer.acceptAppliedSequence(1)
+  consumer.acceptAppliedSequence(2)
+  // 已应用到 2；终止事件序号 3（紧跟），无缺口。
+  assert.equal(consumer.hasSequenceGapBefore(3), false)
+})
+
+test('consumer reports a gap when a trailing delta has not been applied before terminal', () => {
+  const consumer = new ChatStreamConsumer('session-gap-2')
+  consumer.prepareForStreamStart()
+  consumer.acceptAppliedSequence(1)
+  // delta 2 仍在途，appliedSequence=1；终止事件序号 3 之前有缺口（2 未到）。
+  assert.equal(consumer.hasSequenceGapBefore(3), true)
+
+  // 尾部 delta 2 补齐后，缺口闭合。
+  consumer.acceptAppliedSequence(2)
+  assert.equal(consumer.hasSequenceGapBefore(3), false)
+})
+
+test('consumer treats non-finite terminal sequence as no gap', () => {
+  const consumer = new ChatStreamConsumer('session-gap-3')
+  consumer.prepareForStreamStart()
+  assert.equal(consumer.hasSequenceGapBefore(undefined), false)
+})
+
 // ─── Protocol ───────────────────────────────────────────────────────────────
 
 test('protocol registry covers every runtime state kind', () => {

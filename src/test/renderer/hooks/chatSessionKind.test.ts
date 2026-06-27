@@ -146,7 +146,8 @@ test('fresh sessions reset chip-producing configuration to defaults', () => {
   assert.equal('webSearchEnabled' in session, false)
   assert.equal('toolSurfaceProfile' in session, false)
   assert.equal('workspaceSandboxEnabled' in session, false)
-  assert.equal(session.space, 'project')
+  // 无 projectRef 的新会话归为 System 工作区（不再是无根 Project）。
+  assert.equal(session.space, 'system')
   assert.equal(session.projectRef, null)
   assert.equal('runProfile' in session, false)
   assert.equal(session.selectedProvider, null)
@@ -948,7 +949,8 @@ test('system workspace selection creates an isolated context and restores projec
 
   assert.equal(systemSession.space, WorkspaceSpaceKind.System)
   assert.equal(systemSession.projectRef, null)
-  assert.equal(systemSession.pureChatMode, true)
+  // 切到 System 工作区不再强制纯聊天：pureChatMode 与 space 已解耦，默认 false。
+  assert.equal(systemSession.pureChatMode, false)
   assert.equal(systemSession.goalMode, false)
   assert.equal(systemSession.messages.length, 0)
   assert.equal(alphaContext?.messages[0]?.id, 'alpha-project-1')
@@ -1656,6 +1658,7 @@ test('disk restore drops incomplete runtime context usage estimates', () => {
 })
 
 test('goal mode is persisted while legacy run profile is dropped', () => {
+  // goalMode 仅在 Project 工作区有效，故显式给一个有根项目（System 会强制 goalMode=false）。
   const session = createSession(
     'run-control-1',
     100,
@@ -1666,7 +1669,11 @@ test('goal mode is persisted while legacy run profile is dropped', () => {
     'expert',
     'expanded',
     true,
-    true
+    true,
+    null,
+    false,
+    WorkspaceSpaceKind.Project,
+    '/repo-run-control'
   )
   const stored = JSON.parse(serializeSessionForDisk(session)) as Record<string, unknown>
 
@@ -1695,6 +1702,7 @@ test('goal mode is persisted while legacy run profile is dropped', () => {
 })
 
 test('legacy run profile is ignored while goal mode survives disk serialization', () => {
+  // goalMode 仅在 Project 工作区有效，故显式给一个有根项目（System 会强制 goalMode=false）。
   const session = createSession(
     'budget-1',
     100,
@@ -1705,7 +1713,11 @@ test('legacy run profile is ignored while goal mode survives disk serialization'
     'guided',
     'tiny',
     true,
-    true
+    true,
+    null,
+    false,
+    WorkspaceSpaceKind.Project,
+    '/repo-budget'
   )
   const restored = restoreSessionFromDisk(
     JSON.parse(serializeSessionForDisk(session)) as StoredChatSession

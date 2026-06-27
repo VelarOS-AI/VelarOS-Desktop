@@ -75,7 +75,7 @@ test('composer add menu primary panel no longer exposes pure chat switch', () =>
   assert.doesNotMatch(source, /showPureChatControl/u)
 })
 
-test('send request shape derives pure chat from space instead of carrying pureChatMode', () => {
+test('send request shape carries explicit pureChatMode (decoupled from space)', () => {
   const sendMessageSource = readFileSync(UseChatExecutionSendMessagePath, 'utf8')
   const coreTypesSource = readFileSync(CoreChatTypesPath, 'utf8')
   const chatSendRequestBody = coreTypesSource.match(
@@ -83,6 +83,7 @@ test('send request shape derives pure chat from space instead of carrying pureCh
   )?.groups?.body
 
   assert.ok(chatSendRequestBody)
-  assert.doesNotMatch(sendMessageSource, /\bpureChatMode\b/u)
-  assert.doesNotMatch(chatSendRequestBody, /\bpureChatMode\b/u)
+  // 纯聊天与 space 解耦：请求显式携带 pureChatMode，不再由 space===System 推断。
+  assert.match(sendMessageSource, /\bpureChatMode\b/u)
+  assert.match(chatSendRequestBody, /pureChatMode\?: boolean/u)
 })

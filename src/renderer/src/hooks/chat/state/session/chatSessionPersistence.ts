@@ -725,13 +725,22 @@ function normalizeStoredWorkspaceContext(
     normalizeStoredCheckpoints(record.checkpoints),
     headSnapshot
   )
+  const storedSpace = normalizeWorkspaceContextSpace(record.space, WorkspaceSpaceKind.Project)
+  const storedRootPath = normalizeProjectRef(record.rootPath)
+  // 迁移：历史上「无根 Project」被 UI 当作系统工作区，但 space 仍是 Project，导致切回系统会
+  // 新建空 System context、把对话遗弃在此。规整为正规 System，旧内容自动归位。
+  const migratedSpace =
+    storedSpace === WorkspaceSpaceKind.Project && !storedRootPath?.trim()
+      ? WorkspaceSpaceKind.System
+      : storedSpace
   const defaultContext = createWorkspaceContext({
     id: record.id,
     title: optionalWhen(isString, record.title),
-    space: normalizeWorkspaceContextSpace(record.space, WorkspaceSpaceKind.Project),
-    rootPath: normalizeProjectRef(record.rootPath),
+    space: migratedSpace,
+    rootPath: storedRootPath,
     browserSiteUrl: normalizeBrowserWorkspaceContextUrl(record.browserSiteUrl),
     goalMode: Object.hasOwn(record, 'goalMode') ? isTrue(record.goalMode) : false,
+    pureChatMode: Object.hasOwn(record, 'pureChatMode') ? isTrue(record.pureChatMode) : false,
     workspaceVersion:
       Object.hasOwn(record, 'workspaceVersion') && isFiniteNumber(record.workspaceVersion)
         ? record.workspaceVersion
@@ -794,13 +803,14 @@ function normalizeStoredWorkspaceContext(
  * 单一真实来源。project（context→view）与 pick（view→context）两个方向都由它驱动，
  * 机械保证两边永远全等，杜绝「某字段只加在一边、切换时悄悄丢失」的反复回归。
  *
- * 名称不一致或需派生的字段（space / projectRef↔rootPath / pureChatMode / goalMode 的
+ * 名称不一致或需派生的字段（space / projectRef↔rootPath / goalMode 的
  * System 覆盖 / title / updatedAt）不在此列，由各调用点显式处理。
  */
 const WORKSPACE_CONTEXT_VIEW_FIELDS = [
   'messages',
   'messageRunMarkers',
   'goalMode',
+  'pureChatMode',
   'selectedProvider',
   'selectedModel',
   'workspaceVersion',
@@ -847,8 +857,8 @@ function applyWorkspaceContextView(
     ...session,
     ...pickWorkspaceContextViewFields(context),
     // 名称不一致 / 需派生的字段显式覆盖（须在 spread 之后）。
+    // pureChatMode 已是 context 自有字段，由上面的逐字投影带出，不再从 space 派生。
     space: context.space,
-    pureChatMode: context.space === WorkspaceSpaceKind.System,
     goalMode: context.space === WorkspaceSpaceKind.System ? false : context.goalMode,
     projectRef: context.rootPath,
   }
@@ -1578,6 +1588,9 @@ export function selectOrCreateSessionProjectWorkspaceContext(
 
 export function selectOrCreateSessionSystemWorkspaceContext(session: ChatSession): ChatSession {
   const synced = syncSessionActiveWorkspaceContext(session)
+  // space 是工作区的唯一真值：System context 直接按 space 查找即可。
+  // 旧的「无根 Project = 系统」歧义已在 createSession 默认与 normalizeStoredWorkspaceContext 迁移处消除，
+  // 因此这里不再需要 rootless/有内容兜底 heuristic。
   const existing = synced.workspaceContexts.find(
     (context) => context.space === WorkspaceSpaceKind.System
   )

@@ -413,30 +413,21 @@ export function useChatSessionActions({
 
   const setSessionPureChatMode = useCallback(
     (pureChatMode: ChatSessionPureChatMode): void => {
-      const space = pureChatMode ? WorkspaceSpaceKind.System : WorkspaceSpaceKind.Project
+      // pureChatMode 与 space 正交：只切换当前工作区的纯聊天开关，不再切换/改写 space。
+      // 切换工作区由 selectOrCreate*WorkspaceContext 系列独立负责。
       setState((prev) => ({
         ...prev,
         sessions: prev.sessions.map((session) =>
-          session.id === prev.activeSessionId &&
-          (session.pureChatMode !== pureChatMode || session.space !== space)
-            ? (() => {
-                const selected = pureChatMode
-                  ? selectOrCreateSessionSystemWorkspaceContext(session)
-                  : session.projectRef
-                    ? selectOrCreateSessionProjectWorkspaceContext(session, session.projectRef)
-                    : session
-                return updateSessionWorkspaceContext(
-                  selected,
-                  selected.activeWorkspaceContextId,
-                  (contextSession) => ({
-                    ...contextSession,
-                    goalMode: pureChatMode ? false : contextSession.goalMode,
-                    space,
-                    pureChatMode,
-                    updatedAt: Date.now(),
-                  })
-                )
-              })()
+          session.id === prev.activeSessionId && session.pureChatMode !== pureChatMode
+            ? updateSessionWorkspaceContext(
+                session,
+                session.activeWorkspaceContextId,
+                (contextSession) => ({
+                  ...contextSession,
+                  pureChatMode,
+                  updatedAt: Date.now(),
+                })
+              )
             : session
         ),
       }))

@@ -292,7 +292,7 @@ function AssistantMessageSegmentsInner({
     () => buildMessageSegmentSuffixStates(visibleMessageRenderSegments),
     [visibleMessageRenderSegments]
   )
-  const shouldCollapseCompletedActivityGroups = !isStreaming && !hasFinalSummaryText
+  const shouldCollapseCompletedActivityGroups = !isStreaming
 
   const renderAfterToolCallElements = (
     segment: MessageRenderSegment,

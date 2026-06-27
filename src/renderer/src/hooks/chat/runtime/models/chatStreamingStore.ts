@@ -8,7 +8,11 @@ import {
   readChatStreamSourceSessionId,
   readChatStreamWorkspaceContextId,
 } from '@velaros/core/chat-stream'
-import type { SerializedMessage, StreamDonePayload } from '@velaros/core/types'
+import type {
+  ChatStreamEventEnvelope,
+  SerializedMessage,
+  StreamDonePayload,
+} from '@velaros/core/types'
 import { type TimerLease, TimerScope } from '@velaros/core/utils/TimerScope'
 
 import type { HtmlArtifactProtocolStreamState } from '@hooks/chat/state/stream/chatHtmlArtifactProtocolState'
@@ -19,7 +23,14 @@ interface ChatStreamingStore {
   /** 每个 stream scope 的 IPC 消费侧状态（lifecycle + pending + applied sequence）。 */
   streamConsumers: Map<string, ChatStreamConsumer>
   streamSessions: Map<string, PendingStreamSessionState>
+  /** 因序号缺口而暂缓收尾的终止事件（end/done）；待尾部 delta 补齐或 grace 超时再重放。 */
+  deferredTerminals: Map<string, DeferredChatStreamTerminal>
   timers: TimerScope
+}
+
+export interface DeferredChatStreamTerminal {
+  envelope: ChatStreamEventEnvelope
+  timer: TimerLease
 }
 
 export interface PendingStreamSessionState {
@@ -38,6 +49,7 @@ function createChatStreamingStore(): ChatStreamingStore {
     pendingClientRequests: new Map(),
     streamConsumers: new Map(),
     streamSessions: new Map(),
+    deferredTerminals: new Map(),
     timers: new TimerScope({ name: 'chatStreamingStore' }),
   }
 }
@@ -51,6 +63,8 @@ function normalizeChatStreamingStore(candidate?: Partial<ChatStreamingStore>): C
     streamConsumers:
       candidate.streamConsumers instanceof Map ? candidate.streamConsumers : new Map(),
     streamSessions: candidate.streamSessions instanceof Map ? candidate.streamSessions : new Map(),
+    deferredTerminals:
+      candidate.deferredTerminals instanceof Map ? candidate.deferredTerminals : new Map(),
     timers:
       candidate.timers instanceof TimerScope
         ? candidate.timers
@@ -88,6 +102,14 @@ export function readChatStreamWorkspaceContextIdFromScope(
   streamScopeId: string
 ): Nullable<string> {
   return readChatStreamWorkspaceContextId(streamScopeId)
+}
+
+/** 取消并清除某 scope 暂缓的终止事件（重开流/丢弃/中断时调用，避免陈旧 grace 定时器触发）。 */
+export function clearChatStreamDeferredTerminal(streamScopeId: string): void {
+  const entry = store.deferredTerminals.get(streamScopeId)
+  if (!entry) return
+  entry.timer.cancel()
+  store.deferredTerminals.delete(streamScopeId)
 }
 
 export function listChatStreamScopeIdsForSourceSession(sessionId: string): string[] {

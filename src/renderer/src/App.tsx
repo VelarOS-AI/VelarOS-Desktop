@@ -294,6 +294,7 @@ function MainApp(): ReactElement {
     ? {
         id: currentSession.id,
         kind: currentSession.kind,
+        space: currentSession.space,
         projectRef: currentSession.projectRef,
         activeWorkspaceContextId: currentSession.activeWorkspaceContextId,
         workspaceContexts: currentSession.workspaceContexts.map((context) => ({

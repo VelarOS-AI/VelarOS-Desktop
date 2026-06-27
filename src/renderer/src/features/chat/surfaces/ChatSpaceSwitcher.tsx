@@ -113,6 +113,7 @@ export function ChatSpaceSwitcher({
     sessionId: currentSession.id,
     refreshKey,
     readOnly,
+    activeWorkspaceSpace: currentSession.space,
   })
   const items = resolveChatSpaceSwitcherItems({
     currentSession,

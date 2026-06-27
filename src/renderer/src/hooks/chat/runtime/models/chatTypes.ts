@@ -386,6 +386,8 @@ export interface ChatWorkspaceContext {
   rootPath: Nullable<string>
   browserSiteUrl: Nullable<string>
   goalMode: boolean
+  /** 纯聊天模式，与 space 正交：任意工作区都可独立开关，不再由 space===System 派生。 */
+  pureChatMode: boolean
   selectedProvider: Nullable<ChatProviderId>
   selectedModel: string
   workspaceVersion: number

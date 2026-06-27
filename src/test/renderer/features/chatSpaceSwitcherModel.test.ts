@@ -58,6 +58,7 @@ test('space switcher keeps inactive workspace targets selectable while a run is 
     currentSession: {
       id: 'session-a',
       kind: 'chat',
+      space: WorkspaceSpaceKind.Project,
       projectRef: '/repo-a',
     },
     workspace,
@@ -74,6 +75,7 @@ test('space switcher menu only disables the active workspace and add-project dur
     currentSession: {
       id: 'session-a',
       kind: 'chat',
+      space: WorkspaceSpaceKind.Project,
       projectRef: '/repo-a',
     },
     workspace,
@@ -100,6 +102,7 @@ test('space switcher menu exposes browser workspace contexts as addressable targ
     currentSession: {
       id: 'session-a',
       kind: 'chat',
+      space: WorkspaceSpaceKind.Browser,
       projectRef: '/repo-a',
       activeWorkspaceContextId: 'ctx-browser-docs',
       workspaceContexts: [
@@ -157,6 +160,7 @@ test('browser workspace context active state is keyed by context id instead of s
     currentSession: {
       id: 'session-a',
       kind: 'chat',
+      space: WorkspaceSpaceKind.Browser,
       projectRef: '/repo-a',
       activeWorkspaceContextId: 'ctx-browser-guide',
       workspaceContexts: [

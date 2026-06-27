@@ -132,7 +132,7 @@ test('resolveChatRunPlan disables orchestrator outside the project workspace spa
   assert.equal(browserPlan.orchestratorMode, 'off')
 })
 
-test('resolveChatRunPlan derives pure chat from system space', () => {
+test('resolveChatRunPlan 不再由 system space 推断纯聊天', () => {
   const plan = resolveChatRunPlan({
     request: requestWithSpace(
       {
@@ -145,7 +145,27 @@ test('resolveChatRunPlan derives pure chat from system space', () => {
     systemConfig: createSystemConfig(),
   })
 
+  // 解耦：System 工作区默认是完整 Agent，未显式传 pureChatMode 即 false。
   assert.equal(plan.requestOptions.space, 'system')
+  assert.equal(plan.requestOptions.pureChatMode, false)
+})
+
+test('resolveChatRunPlan 按显式 pureChatMode 进入纯聊天（与 space 无关）', () => {
+  const plan = resolveChatRunPlan({
+    request: requestWithSpace(
+      {
+        sessionId: 'session-pure',
+        messages: [],
+        pureChatMode: true,
+        goalMode: true,
+        promptFeatures: ['plan'],
+      } as ChatSendRequest,
+      'system'
+    ),
+    chatConfig: createChatConfig(),
+    systemConfig: createSystemConfig(),
+  })
+
   assert.equal(plan.requestOptions.pureChatMode, true)
   assert.equal(plan.requestOptions.goalMode, false)
   assert.deepEqual(plan.requestOptions.promptFeatures, [])
@@ -157,7 +177,6 @@ test('resolveChatRunPlan keeps workspace space on the agent path and ignores old
       {
         sessionId: 'session-project-space',
         messages: [],
-        pureChatMode: true,
         autoMemoryEnabled: false,
         workspaceSandboxEnabled: false,
         webSearchEnabled: false,

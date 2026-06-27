@@ -184,6 +184,9 @@ export function useChatExecutionSendMessage({
     const sessionSpace = currentSession.space ?? WorkspaceSpaceKind.Project
     const isSystemSpace = sessionSpace === WorkspaceSpaceKind.System
     const isProjectSpace = sessionSpace === WorkspaceSpaceKind.Project
+    // pureChatMode 与 space 解耦：纯聊天是独立开关（剥离提示特性/技能/agent），
+    // 与「在哪个工作区」无关。System 工作区默认仍是完整 Agent。
+    const pureChatMode = currentSession.pureChatMode
     const hasAttachments =
       !submission.attachments.isEmpty ||
       (!!submission.serialized.imageAttachments && !submission.serialized.imageAttachments.isEmpty)
@@ -453,11 +456,12 @@ export function useChatExecutionSendMessage({
       provider: toOptionalProvider(currentSession.selectedProvider),
       goalMode: isSystemSpace ? false : submission.goalMode ?? currentSession.goalMode,
       space: sessionSpace,
+      pureChatMode,
       model: currentSession.selectedModel || undefined,
-      runProfile: isSystemSpace ? 'auto' : submission.runProfile,
-      promptFeatures: isSystemSpace ? [] : submission.promptFeatures,
-      orchestratorMode: isProjectSpace ? submission.orchestratorMode : 'off',
-      selectedSkillIds: isSystemSpace ? [] : submission.selectedSkillIds,
+      runProfile: pureChatMode ? 'auto' : submission.runProfile,
+      promptFeatures: pureChatMode ? [] : submission.promptFeatures,
+      orchestratorMode: isProjectSpace && !pureChatMode ? submission.orchestratorMode : 'off',
+      selectedSkillIds: pureChatMode ? [] : submission.selectedSkillIds,
       agentSurfaceId: toNullable(submission.agentSurfaceId),
       developerContext: toNullable(submission.developerContext),
     }).catch((error) => {

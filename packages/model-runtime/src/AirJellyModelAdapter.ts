@@ -54,6 +54,9 @@ const REASONING_MODEL_MATCHERS: Record<string, RegExp[]> = {
   openrouter: [...CLAUDE_REASONING_MODEL_MATCHERS, /reasoner|reasoning|thinking/i],
 }
 
+/** Gateway 别名 provider；非具体底层 provider，不能直接用于创建模型。 */
+const AirJellyGatewayProviderId = 'airjelly'
+
 function resolveAirJellyGatewayTier(modelId: string): Nullable<AirJellyModelTierId> {
   const normalizedModelId = modelId.trim()
   return isAirJellyModelTierId(normalizedModelId) ? normalizedModelId : null
@@ -167,8 +170,17 @@ class AirJellyDynamicLanguageModel implements LanguageModelV3 {
 
   /** 从 Gateway 读取实际 provider/model 配置并创建底层模型。 */
   private async resolveModel(): Promise<ResolvedAirJellyModel> {
+    // resolvedConfig 可能是 Gateway 元数据不可用时的「兜底配置」，其 provider 仍是别名
+    // 'airjelly'（仅用于上下文窗口估算，无法创建真实模型）。此时必须重新向 Gateway 解析
+    // 出具体 provider；否则会以 'airjelly' 命中 createProviderModel 的 default，
+    // 抛出「AirJelly Gateway 返回了未知 provider：airjelly」。Gateway 仍不可用时则抛出真实的
+    // gateway 错误，而非误导性的 unknown-provider。
+    const usableResolvedConfig =
+      this.resolvedConfig && this.resolvedConfig.provider !== AirJellyGatewayProviderId
+        ? this.resolvedConfig
+        : null
     const config =
-      this.resolvedConfig ??
+      usableResolvedConfig ??
       (await airJellyGatewayClient.getAgentModelConfig(this.gatewayUrl, this.gatewayTier))
     const runtimeConfig = {
       ...config,

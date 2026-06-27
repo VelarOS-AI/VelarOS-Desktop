@@ -67,10 +67,14 @@ test('assistant streaming preloads tool activity details before the first runnin
   )
 })
 
-test('assistant collapses completed streamed activity groups after execution leaves running state', () => {
+test('assistant keeps completed tool activity groups behind disclosure rows', () => {
   const segmentsSource = readFileSync(AssistantMessageSegmentsSourcePath, 'utf8')
 
   assert.match(
+    segmentsSource,
+    /const shouldCollapseCompletedActivityGroups\s*=\s*!isStreaming/u
+  )
+  assert.doesNotMatch(
     segmentsSource,
     /const shouldCollapseCompletedActivityGroups\s*=\s*!isStreaming && !hasFinalSummaryText/u
   )

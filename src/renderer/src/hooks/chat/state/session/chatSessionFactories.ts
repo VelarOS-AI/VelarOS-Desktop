@@ -150,6 +150,7 @@ type WorkspaceContextRuntimeFields = Omit<
   | 'rootPath'
   | 'browserSiteUrl'
   | 'goalMode'
+  | 'pureChatMode'
   | 'selectedProvider'
   | 'selectedModel'
   | 'workspaceVersion'
@@ -212,6 +213,7 @@ export interface CreateWorkspaceContextOptions {
   rootPath?: LooseOptional<string>
   browserSiteUrl?: LooseOptional<string>
   goalMode?: boolean
+  pureChatMode?: boolean
   selectedProvider?: LooseOptional<ChatProviderId>
   selectedModel?: string
   workspaceVersion?: number
@@ -226,6 +228,7 @@ export function createWorkspaceContext({
   rootPath = null,
   browserSiteUrl = null,
   goalMode = false,
+  pureChatMode = false,
   selectedProvider = null,
   selectedModel = '',
   workspaceVersion = 0,
@@ -248,6 +251,7 @@ export function createWorkspaceContext({
     rootPath: normalizedRootPath,
     browserSiteUrl: normalizedBrowserSiteUrl,
     goalMode: space === WorkspaceSpaceKind.System ? false : goalMode,
+    pureChatMode,
     selectedProvider,
     selectedModel: selectedModel.trim(),
     workspaceVersion,
@@ -270,12 +274,11 @@ export function createSession(
   goalMode: boolean = false,
   _legacyWorkspaceSandboxSelection: unknown = null,
   pureChatMode: boolean = false,
-  space: WorkspaceSpaceKindValue = pureChatMode
-    ? WorkspaceSpaceKind.System
-    : WorkspaceSpaceKind.Project,
+  // space 不再由 pureChatMode 派生：二者正交。无 projectRef 即 System 工作区。
+  space: WorkspaceSpaceKindValue = WorkspaceSpaceKind.System,
   projectRef: Nullable<string> = null
 ): ChatSession {
-  const resolvedPureChatMode = space === WorkspaceSpaceKind.System
+  const resolvedGoalMode = space === WorkspaceSpaceKind.System ? false : goalMode
   const sessionIdentity = {
     id,
     kind,
@@ -285,9 +288,9 @@ export function createSession(
     updatedAt: createdAt,
   }
   const sessionConfiguration = {
-    goalMode: resolvedPureChatMode ? false : goalMode,
+    goalMode: resolvedGoalMode,
     space,
-    pureChatMode: resolvedPureChatMode,
+    pureChatMode,
     selectedProvider,
     selectedModel,
     projectRef: toNullable(projectRef?.trim()),
@@ -296,7 +299,8 @@ export function createSession(
   const activeWorkspaceContext = createWorkspaceContext({
     space,
     rootPath: toNullable(projectRef?.trim()),
-    goalMode: sessionConfiguration.goalMode,
+    goalMode: resolvedGoalMode,
+    pureChatMode,
     selectedProvider,
     selectedModel,
     workspaceVersion: sessionConfiguration.workspaceVersion,
@@ -333,8 +337,11 @@ export function createFreshSession({
   thinkingDepth: _thinkingDepth = DefaultSystemConfig.thinkingDepth,
   goalMode = false,
   pureChatMode = false,
-  space = pureChatMode ? WorkspaceSpaceKind.System : WorkspaceSpaceKind.Project,
   projectRef = null,
+  // 工作区由 projectRef 决定（无 root 即 System），不再由 pureChatMode 派生 space。
+  space = toNullable(projectRef?.trim())
+    ? WorkspaceSpaceKind.Project
+    : WorkspaceSpaceKind.System,
 }: CreateFreshSessionOptions = {}): ChatSession {
   return createSession(
     id,

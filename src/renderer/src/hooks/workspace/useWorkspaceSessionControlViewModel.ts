@@ -1,6 +1,9 @@
 import { useMemo } from 'react'
 
-import { isProjectWorkspaceRootSource } from '@velaros/core/constants/workspaceSpaces'
+import {
+  isProjectWorkspaceRootSource,
+  WorkspaceSpaceKind,
+} from '@velaros/core/constants/workspaceSpaces'
 
 import {
   getBrowserWorkspaceLabel,
@@ -19,6 +22,12 @@ export interface UseWorkspaceSessionControlViewModelOptions {
   refreshKey?: number
   mode?: WorkspaceSessionControlProps['mode']
   readOnly?: boolean
+  /**
+   * 当前 active workspace context 的 space——系统工作区的唯一真值来源。
+   * 传入时按 space===System 判断；省略时回退到后端 overview 的「无 root」推断
+   * （迁移后二者等价：无 root ⟺ System）。
+   */
+  activeWorkspaceSpace?: WorkspaceSpaceKind
 }
 
 export interface UseWorkspaceSessionControlViewModelResult {
@@ -39,6 +48,7 @@ export function useWorkspaceSessionControlViewModel({
   refreshKey,
   mode = 'default',
   readOnly = false,
+  activeWorkspaceSpace,
 }: UseWorkspaceSessionControlViewModelOptions): UseWorkspaceSessionControlViewModelResult {
   const { t } = useI18n()
   const {
@@ -66,7 +76,9 @@ export function useWorkspaceSessionControlViewModel({
   ])
 
   const activeRootEntry = toNullable(workspaceRoots.find((root) => root.active))
-  const isSystemWorkspaceActive = !browserSiteContext && !activeRootEntry
+  const isSystemWorkspaceActive = isPresent(activeWorkspaceSpace)
+    ? activeWorkspaceSpace === WorkspaceSpaceKind.System
+    : !browserSiteContext && !activeRootEntry
   const activeRootLabel = browserSiteContext
     ? getBrowserWorkspaceLabel(browserSiteContext.url)
     : activeRootEntry

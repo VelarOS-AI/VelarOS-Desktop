@@ -87,7 +87,7 @@ Reflect.set(globalThis, 'Log', {
   }),
 })
 
-test('system space routes to PureChatExecutionService', async () => {
+test('pureChatMode routes to PureChatExecutionService', async () => {
   let soloCalls = 0
   let pureCalls = 0
   let capturedWorkspaceContextId: unknown = undefined
@@ -106,8 +106,10 @@ test('system space routes to PureChatExecutionService', async () => {
   await embeddingChatProviderContext.runWithAnswerProvider('openrouter', async () => {
     await coordinator.run(
       createWindow(),
+      // 解耦：纯聊天由显式 pureChatMode 决定，与 space 无关。
       createSendRequest({
         space: WorkspaceSpaceKind.System,
+        pureChatMode: true,
         agentSurfaceId: 'chat',
         workspaceContextId: 'ctx-system',
       })
@@ -117,6 +119,35 @@ test('system space routes to PureChatExecutionService', async () => {
   assert.equal(soloCalls, 0)
   assert.equal(pureCalls, 1)
   assert.equal(capturedWorkspaceContextId, 'ctx-system')
+})
+
+test('system space without pureChatMode stays on SoloExecutionService', async () => {
+  let soloCalls = 0
+  let pureCalls = 0
+  const coordinator = createCoordinator({
+    soloRun: async () => {
+      soloCalls += 1
+      return {} as any
+    },
+    pureChatRun: async () => {
+      pureCalls += 1
+      return {} as any
+    },
+  })
+
+  await embeddingChatProviderContext.runWithAnswerProvider('openrouter', async () => {
+    await coordinator.run(
+      createWindow(),
+      createSendRequest({
+        space: WorkspaceSpaceKind.System,
+        agentSurfaceId: 'chat',
+        workspaceContextId: 'ctx-system',
+      })
+    )
+  })
+
+  assert.equal(soloCalls, 1)
+  assert.equal(pureCalls, 0)
 })
 
 test('default send still routes to SoloExecutionService', async () => {
@@ -160,6 +191,7 @@ test('system space on non-chat surface falls back to SoloExecutionService', asyn
       createWindow(),
       createSendRequest({
         space: WorkspaceSpaceKind.System,
+        pureChatMode: true,
         agentSurfaceId: 'memory-manager',
       })
     )

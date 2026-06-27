@@ -48,6 +48,8 @@ export interface ChatSpaceSwitcherMenuAction {
 export interface ChatSpaceSwitcherSessionContext {
   id: string
   kind: 'chat' | 'dev'
+  /** active workspace context 的 space——系统/项目/浏览器判断的唯一真值。 */
+  space: WorkspaceSpaceKind
   /**
    * 会话最初进入的项目（持久化记录）。模型 A（§12.6 修正）下不再驱动 active/切换判断 ——
    * 那些由真实 activeRoot 决定。仅用于无 activeRoot 时的项目段标签 fallback。

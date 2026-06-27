@@ -36,7 +36,9 @@ function resolveRequestSpace(request: ChatSendRequest): NonNullable<ChatSendRequ
 /** 解析 chat:send 可选强类型字段：缺省走默认，存在但非法则抛 VALIDATION。 */
 function resolveChatSendRequestOptions(request: ChatSendRequest): ResolvedChatSendRequestOptions {
   const space = resolveRequestSpace(request)
-  const pureChatMode = space === WorkspaceSpaceKind.System
+  // pureChatMode 与 space 解耦：取请求显式字段（前端发送 active context 的 pureChatMode），
+  // 不再由 space===System 推断——否则 System 工作区会被误判为纯聊天，注入纯聊天提示词。
+  const pureChatMode = isTrue(request.pureChatMode)
 
   return {
     browserControlMode: 'code-first',

@@ -5,7 +5,7 @@
  * 对外按浏览器、组合器、会话区、会话、执行和调试分组，让页面只做布局拼装。
  */
 
-import { WorkspaceRootSource } from '@velaros/core/constants/workspaceSpaces'
+import { WorkspaceRootSource, WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import type { AgentDeveloperContext, AgentSurfaceId, WorkspaceRootEntry } from '@velaros/core/types'
 
 import { type useChat } from '@hooks/chat'
@@ -115,10 +115,9 @@ export function useChatPageSurface({
       activeProjectRootPath: workspaceBrowser.workspaceOverview
         ? getActiveProjectWorkspaceRootPath(workspaceBrowser.workspaceOverview)
         : null,
-      isSystemWorkspaceActive: workspaceBrowser.workspaceOverview
-        ? !workspaceBrowser.workspaceOverview.browserSiteContext &&
-          !workspaceBrowser.workspaceOverview.workspaceRoots.some((root) => root.active)
-        : false,
+      // 系统工作区的唯一真值是 active context 的 space，而非后端 overview 的「无 root」推断。
+      isSystemWorkspaceActive:
+        chatContext.chatRuntime.currentSession.space === WorkspaceSpaceKind.System,
       projectRoots: workspaceBrowser.workspaceOverview?.workspaceRoots.filter(
         (root) => root.source === WorkspaceRootSource.Project
       ) ?? [],

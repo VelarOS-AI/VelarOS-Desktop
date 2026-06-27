@@ -1,16 +1,16 @@
 /**
  * 聊天流式起搏器：单个会话一条动画帧链 + 块级串行门控。
  *
- * 后端可能把同一条回答里的「思考 / 工具 / 正文」按 token 交错下发（sequence 交错），
- * 但用户要的是「一个块渲完再渲下一个」。所以起搏器把增量归并成 **块 FIFO**：
+ * 后端把「思考 / 工具 / 正文」按 token 交错下发（sequence 交错）。起搏器策略：
  *
- *  - 同类增量并入同一个块（思考只按 reasoning id、工具按 toolCallId、正文按文本 run）。
- *  - 每帧只渲染队首块：思考/正文按字符预算逐帧吐，工具/结构事件逐帧应用一个。
- *  - 队首块只有在「已有更新的块排在后面（说明它不会再长）」且自身吐空后才出队（收尾）。
- *    => 思考块没收尾前，后面的工具和正文一律压住不渲染，消除并行渲染。
+ *  - **思考（reasoning）不进 FIFO、不独占节流**：去重后立即应用，与正文/工具并行渲染，
+ *    不再把思考后面的工具/正文压住到思考吐完（否则思考一长，下面就被藏、收尾时一次性闪现）。
+ *  - **正文/工具/结构事件归并成块 FIFO**：每帧只渲染队首块，正文按字符预算逐帧吐、
+ *    工具/结构事件逐帧应用一个；队首吐空且后面有更新块时出队。
  *  - 队首块若仍是最后一个块（还在持续接收），就保持直播逐帧吐。
  *  - 文本积压越大单帧字符预算越大；超上限整批排空（有界滞后）。
- *  - 终止/交互类事件立即按序排空全部块再应用，保持原有立即收尾语义。
+ *  - **干净收尾（end/done）平滑收尾**：挂起为 pendingTerminal，等 FIFO 积压逐帧吐完后才
+ *    finalize，避免正文一次性闪现；其余终止/交互事件（error/aborted/awaiting/…）仍立即排空应用。
  */
 import type { ChatStreamEvent } from '@velaros/core/types'
 import type { TimerLease, TimerScope } from '@velaros/core/utils/TimerScope'
@@ -81,6 +81,15 @@ type PacerBlock = PacerTextBlock | PacerReasoningBlock | PacerEventBlock
 interface PacerSessionState {
   blocks: PacerBlock[]
   frame: Nullable<TimerLease>
+  /** 平滑收尾：挂起的终止事件（end/done）；积压逐帧吐完后才应用（finalize），避免一次性闪现。 */
+  pendingTerminal: Nullable<ChatStreamEvent>
+  /** reasoning 不进 FIFO、立即应用；这里按 id 记录已登记原文用于增量去重。 */
+  reasoningRawText: Map<string, string>
+}
+
+/** 干净收尾事件（end / done）——平滑吐完积压后再 finalize，而非立即强排空。 */
+function isSmoothDrainTerminalEvent(event: ChatStreamEvent): boolean {
+  return event.type === 'end' || (event.type === 'state' && event.payload.kind === 'done')
 }
 
 interface ChatStreamPacerOptions {
@@ -113,14 +122,6 @@ function blockIsDrained(block: PacerBlock): boolean {
   return block.kind === 'event' ? block.events.isEmpty : block.pendingChars.isEmpty
 }
 
-function appendReasoningText(block: PacerReasoningBlock, text: string): void {
-  const appendText = getReasoningAppendText(block.rawText, text)
-  if (!appendText) return
-
-  block.rawText += appendText
-  block.pendingChars += appendText
-}
-
 export class ChatStreamPacer {
   private readonly sessions = new Map<string, PacerSessionState>()
 
@@ -140,8 +141,18 @@ export class ChatStreamPacer {
     this.scheduleSession(sessionId, state)
   }
 
-  /** live 结构事件入块（终止类立即应用）。 */
+  /** live 结构事件入块（终止类平滑收尾 / 立即应用）。 */
   public enqueueLiveEvent(sessionId: string, sequence: number, event: ChatStreamEvent): void {
+    // 干净收尾（end/done）：挂起，等队列里积压的 tool/text 逐帧吐完再 finalize，
+    // 而非立即强排空导致正文一次性闪现。
+    if (isSmoothDrainTerminalEvent(event)) {
+      const state = this.getSessionState(sessionId)
+      state.pendingTerminal = event
+      this.scheduleSession(sessionId, state)
+      return
+    }
+
+    // error / aborted / awaiting-* / notice / turn-context 仍需立即处理。
     if (shouldApplyStreamEventImmediately(event)) {
       this.applyImmediateEvent(sessionId, event)
       return
@@ -150,8 +161,17 @@ export class ChatStreamPacer {
     const state = this.getSessionState(sessionId)
 
     if (event.type === 'reasoning') {
-      this.appendReasoning(state, sequence, event.payload.id, event.payload.text)
-      this.scheduleSession(sessionId, state)
+      // reasoning 不进 FIFO、不独占节流：去重后立即应用，与 FIFO 里的 tool/text 真实并行渲染，
+      // 不再把思考后面的工具/正文压住到思考吐完。
+      const previousRaw = state.reasoningRawText.get(event.payload.id) ?? ''
+      const appendText = getReasoningAppendText(previousRaw, event.payload.text)
+      if (appendText) {
+        state.reasoningRawText.set(event.payload.id, previousRaw + appendText)
+        this.options.applyDeferredLiveEvent(sessionId, {
+          type: 'reasoning',
+          payload: { id: event.payload.id, text: appendText },
+        })
+      }
       return
     }
 
@@ -184,26 +204,6 @@ export class ChatStreamPacer {
     state.blocks.splice(index, 0, block)
   }
 
-  /**
-   * 思考块的展示优先级高于尚未开始渲染的正文/工具/结构事件：
-   * 后端可交错下发 text/tool/event，但前端必须先把当前思考队列串行吐完。
-   */
-  private insertReasoningBlock(state: PacerSessionState, block: PacerReasoningBlock): void {
-    const lowerBound = state.blocks[0]?.started ? 1 : 0
-    let index = state.blocks.length
-
-    while (index > lowerBound) {
-      const previous = state.blocks[index - 1]
-      if (previous.kind !== 'reasoning' || previous.seq > block.seq) {
-        index -= 1
-        continue
-      }
-      break
-    }
-
-    state.blocks.splice(index, 0, block)
-  }
-
   public clearSession(sessionId: string): void {
     const state = this.sessions.get(sessionId)
     if (!state) return
@@ -221,30 +221,6 @@ export class ChatStreamPacer {
     state.frame = null
     this.flushAllBlocks(sessionId, state)
     this.sessions.delete(sessionId)
-  }
-
-  private appendReasoning(
-    state: PacerSessionState,
-    sequence: number,
-    reasoningId: string,
-    text: string
-  ): void {
-    const existing = state.blocks.find(
-      (block) => block.kind === 'reasoning' && block.reasoningId === reasoningId
-    )
-    if (existing?.kind === 'reasoning') {
-      appendReasoningText(existing, text)
-      return
-    }
-
-    this.insertReasoningBlock(state, {
-      kind: 'reasoning',
-      key: `reasoning:${reasoningId}:${sequence}`,
-      seq: sequence,
-      reasoningId,
-      rawText: text,
-      pendingChars: text,
-    })
   }
 
   private applyImmediateEvent(sessionId: string, event: ChatStreamEvent): void {
@@ -315,17 +291,21 @@ export class ChatStreamPacer {
     state.frame = null
 
     if (!this.options.isSessionStreaming(sessionId)) {
+      // 会话已被外部收尾（如中断）：排空并丢弃挂起的终止事件（已由别处 finalize）。
       this.flushAllBlocks(sessionId, state)
       this.clearSession(sessionId)
       return
     }
 
-    // 已收尾（后面还有更新块）且吐空的队首块出队。
-    while (state.blocks.length > 1 && blockIsDrained(state.blocks[0])) {
+    // 平滑收尾中（已收到 end/done）：连最后一个吐空的块也出队，直至队列排空再 finalize。
+    const draining = isPresent(state.pendingTerminal)
+    while (state.blocks.length > (draining ? 0 : 1) && blockIsDrained(state.blocks[0])) {
       state.blocks.shift()
     }
 
     if (state.blocks.isEmpty) {
+      // 积压逐帧吐完 → 此刻才应用挂起的终止事件（finalize），正文不再一次性闪现。
+      this.applyPendingTerminal(sessionId, state)
       this.sessions.delete(sessionId)
       return
     }
@@ -339,6 +319,7 @@ export class ChatStreamPacer {
 
     if (budget.forceDrain) {
       this.flushAllBlocks(sessionId, state)
+      this.applyPendingTerminal(sessionId, state)
       this.sessions.delete(sessionId)
       return
     }
@@ -370,7 +351,8 @@ export class ChatStreamPacer {
     const hasPending = state.blocks.some(
       (block) => blockPendingCharCount(block) > 0 || (block.kind === 'event' && !block.events.isEmpty)
     )
-    if (hasPending) {
+    // 平滑收尾中即使队首已吐空也要继续排帧，下一帧出队收尾块并应用终止事件。
+    if (hasPending || isPresent(state.pendingTerminal)) {
       this.scheduleSession(sessionId, state)
       return
     }
@@ -382,10 +364,17 @@ export class ChatStreamPacer {
   private getSessionState(sessionId: string): PacerSessionState {
     let state = this.sessions.get(sessionId)
     if (!state) {
-      state = { blocks: [], frame: null }
+      state = { blocks: [], frame: null, pendingTerminal: null, reasoningRawText: new Map() }
       this.sessions.set(sessionId, state)
     }
     return state
+  }
+
+  private applyPendingTerminal(sessionId: string, state: PacerSessionState): void {
+    if (!state.pendingTerminal) return
+    const terminal = state.pendingTerminal
+    state.pendingTerminal = null
+    this.options.applyImmediateLiveEvent(sessionId, terminal)
   }
 
   private scheduleSession(sessionId: string, state: PacerSessionState): void {

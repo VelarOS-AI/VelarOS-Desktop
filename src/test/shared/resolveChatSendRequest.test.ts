@@ -77,7 +77,7 @@ test('resolveChatSendRequestOptions drops legacy permission approval mode', () =
   )
 })
 
-test('resolveChatSendRequestOptions derives pure chat and clears goal mode from system space', () => {
+test('resolveChatSendRequestOptions 不再由 system space 推断纯聊天', () => {
   const resolved = resolveChatSendRequestOptions({
     sessionId: 'session-system-space',
     messages: [],
@@ -85,7 +85,21 @@ test('resolveChatSendRequestOptions derives pure chat and clears goal mode from 
     goalMode: true,
   })
 
+  // 解耦：System 工作区不再等同纯聊天；未显式传 pureChatMode 即为 false。
   assert.equal(resolved.space, 'system')
+  assert.equal(resolved.pureChatMode, false)
+  assert.equal(resolved.goalMode, true)
+})
+
+test('resolveChatSendRequestOptions 按显式 pureChatMode 进入纯聊天并清空 goalMode', () => {
+  const resolved = resolveChatSendRequestOptions({
+    sessionId: 'session-pure',
+    messages: [],
+    space: 'system',
+    pureChatMode: true,
+    goalMode: true,
+  })
+
   assert.equal(resolved.pureChatMode, true)
   assert.equal(resolved.goalMode, false)
 })

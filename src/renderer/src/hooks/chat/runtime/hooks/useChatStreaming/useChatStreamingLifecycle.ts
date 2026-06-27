@@ -4,6 +4,7 @@ import { ACTIVE_CHAT_RUN_STATUSES } from '@hooks/chat/runtime/models/chatRuntime
 import { setPendingHtmlArtifactProtocolEnabled } from '@hooks/chat/runtime/models/chatStreamingPendingState'
 import {
   chatStreamingStore,
+  clearChatStreamDeferredTerminal,
   getChatStreamConsumer,
   getChatStreamScopeId,
   readChatStreamSourceSessionIdFromScope,
@@ -141,6 +142,7 @@ export function useChatStreamingLifecycle({
       getChatStreamConsumer(streamScopeId).markUserAborted()
       markSessionStreaming(streamScopeId, false)
       clearPendingStreamState(streamScopeId)
+      clearChatStreamDeferredTerminal(streamScopeId)
       abortChatStream(sourceSessionId)
       return
     }
@@ -152,12 +154,14 @@ export function useChatStreamingLifecycle({
     getChatStreamConsumer(streamScopeId).markUserAborted()
     markSessionStreaming(streamScopeId, false)
     clearPendingStreamState(streamScopeId)
+    clearChatStreamDeferredTerminal(streamScopeId)
     abortChatStream(sourceSessionId, streamWorkspaceContextId)
   })
 
   const discardSessionStreamState = useMemoizedFn((streamScopeId: string): void => {
     pacer.clearSession(streamScopeId)
     clearPendingStreamState(streamScopeId)
+    clearChatStreamDeferredTerminal(streamScopeId)
     setPendingClientRequest(streamScopeId, null)
     getChatStreamConsumer(streamScopeId).resetToIdle()
     markSessionStreaming(streamScopeId, false)
@@ -170,6 +174,7 @@ export function useChatStreamingLifecycle({
     const streamScopeId = getChatStreamScopeId(sessionId, options.workspaceContextId)
     pacer.clearSession(streamScopeId)
     clearPendingStreamState(streamScopeId)
+    clearChatStreamDeferredTerminal(streamScopeId)
     setPendingHtmlArtifactProtocolEnabled(
       getPendingStreamState(streamScopeId),
       !!options.htmlArtifactProtocolEnabled
