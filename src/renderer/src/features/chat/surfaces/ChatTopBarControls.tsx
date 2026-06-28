@@ -1,5 +1,7 @@
 import { type ReactElement } from 'react'
 
+import type { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
+
 import { ChatSpaceSwitcher } from './ChatSpaceSwitcher'
 import type { ChatSpaceSwitcherSessionContext } from './chatSpaceSwitcherModel'
 
@@ -23,6 +25,8 @@ interface ChatTopBarControlsProps {
     contextId?: LooseOptional<string>
   ) => boolean
   onSelectSystemWorkspaceContext: () => boolean
+  onSelectWorkspaceContext?: (contextId: string) => void
+  onAddWorkspace?: (space: WorkspaceSpaceKind) => void
 }
 
 export function ChatTopBarControls({
@@ -36,6 +40,8 @@ export function ChatTopBarControls({
   onSelectProjectWorkspaceContext,
   onSelectBrowserWorkspaceContext,
   onSelectSystemWorkspaceContext,
+  onSelectWorkspaceContext,
+  onAddWorkspace,
 }: ChatTopBarControlsProps): Nullable<ReactElement> {
   if (!enabled) return null
 
@@ -54,6 +60,8 @@ export function ChatTopBarControls({
         onSelectProjectWorkspaceContext={onSelectProjectWorkspaceContext}
         onSelectBrowserWorkspaceContext={onSelectBrowserWorkspaceContext}
         onSelectSystemWorkspaceContext={onSelectSystemWorkspaceContext}
+        onSelectWorkspaceContext={onSelectWorkspaceContext}
+        onAddWorkspace={onAddWorkspace}
         onCloseBrowserStartPage={onCloseBrowserStartPage}
         onOpenBrowserStartPage={onOpenBrowserStartPage}
       />

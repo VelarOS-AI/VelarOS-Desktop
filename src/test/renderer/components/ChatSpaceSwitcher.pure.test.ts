@@ -265,10 +265,12 @@ test('space switcher menu exposes all roots, browser sites, and add project acti
     ]),
     [
       ['system', WorkspaceSpaceKind.System, 'System', false, false, null],
+      ['add-system', WorkspaceSpaceKind.System, 'Add', false, false, null],
       ['project-root', WorkspaceSpaceKind.Project, 'repo-a', false, false, '/repo-a'],
       ['project-root', WorkspaceSpaceKind.Project, 'repo-b', false, false, '/repo-b'],
       ['browser-site', WorkspaceSpaceKind.Browser, 'docs.example.com', true, true, 'https://docs.example.com/path'],
       ['browser-site', WorkspaceSpaceKind.Browser, 'app.other.com', false, false, 'https://app.other.com'],
+      ['add-browser', WorkspaceSpaceKind.Browser, 'Add', false, false, null],
       ['add-project', WorkspaceSpaceKind.Project, 'Add', false, false, null],
     ]
   )

@@ -5,6 +5,7 @@
 import { lazy, type ReactElement, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 
+import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import { AppShell } from '@velaros/ui/product/layout/AppShell'
 
 import { Sidebar, TopBar } from '@components/shell'
@@ -141,9 +142,11 @@ function MainApp(): ReactElement {
     activeFolderMembers,
     conversationVersion,
     ensureSessionKind,
+    selectActiveSessionWorkspaceContext,
     selectOrCreateActiveSessionProjectWorkspaceContext,
     selectOrCreateActiveSessionBrowserWorkspaceContext,
     selectOrCreateActiveSessionSystemWorkspaceContext,
+    addWorkspaceToFolder,
   } = useChat()
   const browserLayoutWasActiveRef = useRef(false)
   const page = getPageIdFromPath(location.pathname)
@@ -217,6 +220,15 @@ function MainApp(): ReactElement {
   const showBrowserStartPage = useCallback((): void => {
     setBrowserStartPageActive(true)
   }, [])
+  // 顶部切换器「+」在当前 folder 新增一个工作区（系统/浏览器直接建，项目走选目录）；浏览器顺带进入。
+  const addWorkspaceToActiveFolder = useCallback(
+    (space: WorkspaceSpaceKind): void => {
+      void addWorkspaceToFolder(currentSession.folderId, space).then((added) => {
+        if (added && space === WorkspaceSpaceKind.Browser) setBrowserStartPageActive(true)
+      })
+    },
+    [addWorkspaceToFolder, currentSession.folderId]
+  )
   const closeBrowserStartPage = useCallback((): void => {
     setBrowserStartPageActive(false)
     setBrowserLayoutActive(false)
@@ -333,6 +345,8 @@ function MainApp(): ReactElement {
           onSelectProjectWorkspaceContext={selectOrCreateActiveSessionProjectWorkspaceContext}
           onSelectBrowserWorkspaceContext={selectOrCreateActiveSessionBrowserWorkspaceContext}
           onSelectSystemWorkspaceContext={selectOrCreateActiveSessionSystemWorkspaceContext}
+          onSelectWorkspaceContext={selectActiveSessionWorkspaceContext}
+          onAddWorkspace={addWorkspaceToActiveFolder}
           onCloseBrowserStartPage={closeBrowserStartPage}
           onOpenBrowserStartPage={optionalWhen(isBrowserLayoutCapablePage, openBrowserStartPage)}
         />

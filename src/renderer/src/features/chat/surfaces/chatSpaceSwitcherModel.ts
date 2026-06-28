@@ -12,7 +12,9 @@ export type ChatSpaceSwitcherMenuActionKind =
   | 'project-root'
   | 'browser-start'
   | 'browser-site'
+  | 'add-system'
   | 'add-project'
+  | 'add-browser'
 
 export interface ChatSpaceSwitcherWorkspaceContextSummary {
   id: string
@@ -113,6 +115,16 @@ function listProjectWorkspaceContexts(
   return (
     currentSession?.workspaceContexts?.filter(
       (context) => context.space === WorkspaceSpaceKind.Project
+    ) ?? []
+  )
+}
+
+function listSystemWorkspaceContexts(
+  currentSession?: LooseOptional<ChatSpaceSwitcherSessionContext>
+): ChatSpaceSwitcherWorkspaceContextSummary[] {
+  return (
+    currentSession?.workspaceContexts?.filter(
+      (context) => context.space === WorkspaceSpaceKind.System
     ) ?? []
   )
 }
@@ -227,16 +239,44 @@ export function resolveChatSpaceSwitcherMenuActions({
       : null
   const isBrowserWorkspaceActive =
     !!activeBrowserWorkspaceContext || !!activeBrowserUrl || isBrowserStartPageActive
-  const actions: ChatSpaceSwitcherMenuAction[] = [
-    {
+  const actions: ChatSpaceSwitcherMenuAction[] = []
+
+  // 系统工作区：每个系统成员一行（可多个），选中即切到该成员；末尾「+」新增一个系统工作区。
+  const systemContexts = listSystemWorkspaceContexts(currentSession)
+  if (systemContexts.isEmpty) {
+    actions.push({
       kind: 'system',
       space: WorkspaceSpaceKind.System,
       label: t('workspace.systemRoot'),
       detail: t('workspace.systemRoot'),
       active: workspace.isSystemWorkspaceActive && !isBrowserWorkspaceActive,
       disabled: workspace.isSystemWorkspaceActive && !isBrowserWorkspaceActive,
-    },
-  ]
+    })
+  } else {
+    systemContexts.forEach((context, index) => {
+      const active = context.id === activeWorkspaceContextId && !isBrowserWorkspaceActive
+      actions.push({
+        kind: 'system',
+        space: WorkspaceSpaceKind.System,
+        label:
+          systemContexts.length > 1
+            ? `${t('workspace.systemRoot')} ${index + 1}`
+            : t('workspace.systemRoot'),
+        detail: t('workspace.systemRoot'),
+        active,
+        disabled: active,
+        targetContextId: context.id,
+      })
+    })
+  }
+  actions.push({
+    kind: 'add-system',
+    space: WorkspaceSpaceKind.System,
+    label: t('workspace.add'),
+    detail: t('workspace.systemRoot'),
+    active: false,
+    disabled: workspace.isMutating,
+  })
 
   // Folder+Session 模型：每个项目成员会话 = 一个项目工作区；选中即切到该成员会话。
   listProjectWorkspaceContexts(currentSession).forEach((context) => {
@@ -291,6 +331,15 @@ export function resolveChatSpaceSwitcherMenuActions({
       t,
       url,
     })
+  })
+
+  actions.push({
+    kind: 'add-browser',
+    space: WorkspaceSpaceKind.Browser,
+    label: t('workspace.add'),
+    detail: t('workspace.browserSite'),
+    active: false,
+    disabled: workspace.isMutating,
   })
 
   actions.push({

@@ -48,6 +48,10 @@ interface ChatSpaceSwitcherProps {
     contextId?: LooseOptional<string>
   ) => boolean
   onSelectSystemWorkspaceContext?: () => boolean
+  /** 选中当前 folder 内任意工作区成员（按成员 id），用于多系统/多浏览器间切换。 */
+  onSelectWorkspaceContext?: (contextId: string) => void
+  /** 在当前 folder 新增一个该类型工作区（系统/浏览器直接建，项目走选目录）。 */
+  onAddWorkspace?: (space: WorkspaceSpaceKind) => void
   onCloseBrowserStartPage?: () => void
   onOpenBrowserStartPage?: () => void
 }
@@ -64,7 +68,12 @@ function renderSpaceIcon(space: WorkspaceSpaceKind): ReactElement {
 }
 
 function renderMenuActionIcon(action: ChatSpaceSwitcherMenuAction): ReactElement {
-  if (action.kind === 'add-project' || action.kind === 'browser-start')
+  if (
+    action.kind === 'add-project' ||
+    action.kind === 'add-system' ||
+    action.kind === 'add-browser' ||
+    action.kind === 'browser-start'
+  )
     return <PlusIcon size={12} weight="bold" />
 
   return renderSpaceIcon(action.space)
@@ -94,12 +103,15 @@ export function ChatSpaceSwitcher({
   onSelectProjectWorkspaceContext,
   onSelectBrowserWorkspaceContext,
   onSelectSystemWorkspaceContext,
+  onSelectWorkspaceContext,
+  onAddWorkspace,
   onCloseBrowserStartPage,
   onOpenBrowserStartPage,
   readOnly = false,
   variant = 'topbar',
 }: ChatSpaceSwitcherProps): ReactElement {
   const [menuOpen, setMenuOpen] = useState(false)
+  const [systemMenuOpen, setSystemMenuOpen] = useState(false)
   const [projectMenuOpen, setProjectMenuOpen] = useState(false)
   const [browserMenuOpen, setBrowserMenuOpen] = useState(false)
   const {
@@ -134,24 +146,15 @@ export function ChatSpaceSwitcher({
   const systemItem = items.find((item) => item.space === WorkspaceSpaceKind.System)
   const projectItem = items.find((item) => item.space === WorkspaceSpaceKind.Project)
   const browserItem = items.find((item) => item.space === WorkspaceSpaceKind.Browser)
+  const systemMenuActions = menuActions.filter(
+    (action) => action.kind === 'system' || action.kind === 'add-system'
+  )
   const projectMenuActions = menuActions.filter(
     (action) => action.kind === 'project-root' || action.kind === 'add-project'
   )
-  const activeBrowserUrl = flyoutWorkspace.activeBrowserSiteContext?.url
-  const browserStartAction: ChatSpaceSwitcherMenuAction = {
-    kind: 'browser-start',
-    space: WorkspaceSpaceKind.Browser,
-    label: t('workspace.add'),
-    detail: t('workspace.browserSite'),
-    active: browserStartPageActive && !activeBrowserUrl,
-    disabled:
-      (browserStartPageActive && !activeBrowserUrl) ||
-      !onOpenBrowserStartPage,
-  }
-  const browserMenuActions = [
-    browserStartAction,
-    ...menuActions.filter((action) => action.kind === 'browser-site'),
-  ]
+  const browserMenuActions = menuActions.filter(
+    (action) => action.kind === 'browser-site' || action.kind === 'add-browser'
+  )
 
   const selectProjectChatContext = (targetPath: string): boolean =>
     onSelectProjectWorkspaceContext?.(targetPath) ?? true
@@ -206,7 +209,9 @@ export function ChatSpaceSwitcher({
     switch (action.kind) {
       case 'system':
         onCloseBrowserStartPage?.()
-        onSelectSystemWorkspaceContext?.()
+        // 多系统工作区：带 targetContextId 时按成员 id 切换；否则回落选/建系统工作区。
+        if (action.targetContextId) onSelectWorkspaceContext?.(action.targetContextId)
+        else onSelectSystemWorkspaceContext?.()
         void setSystemWorkspaceActive()
         return
       case 'project-root':
@@ -223,8 +228,15 @@ export function ChatSpaceSwitcher({
         if (!selectBrowserChatContext(action.targetUrl, action.targetContextId)) return
         void enterBrowserSite(action.targetUrl)
         return
+      case 'add-system':
+        onCloseBrowserStartPage?.()
+        onAddWorkspace?.(WorkspaceSpaceKind.System)
+        return
+      case 'add-browser':
+        onAddWorkspace?.(WorkspaceSpaceKind.Browser)
+        return
       case 'add-project':
-        // 模型 A（§12.6 修正）：把新项目挂载到当前会话并切过去，不再跳转/新建会话。
+        // 项目走 switcher 自带的选目录 + 挂载流（与历史 add-project 行为一致）。
         void pickAndOpenProjectTarget().catch(() => undefined)
     }
   }
@@ -305,7 +317,7 @@ export function ChatSpaceSwitcher({
     title,
   }: {
     actions: readonly ChatSpaceSwitcherMenuAction[]
-    dataMenuKind: 'project' | 'browser'
+    dataMenuKind: 'system' | 'project' | 'browser'
     item: ChatSpaceSwitcherItem
     open: boolean
     setOpen: (open: boolean) => void
@@ -371,8 +383,17 @@ export function ChatSpaceSwitcher({
           {variant === 'dock' ? (
             <>
               {systemItem ? (
-                <div className={cx('workspaceCell', 'workspaceCellSystem')}>
-                  {renderSegmentButton(systemItem)}
+                <div className={cx('workspaceCell', 'workspaceCellSystem')} data-menu-kind="system">
+                  {!readOnly
+                    ? renderSegmentMenu({
+                        actions: systemMenuActions,
+                        dataMenuKind: 'system',
+                        item: systemItem,
+                        open: systemMenuOpen,
+                        setOpen: setSystemMenuOpen,
+                        title: t('workspace.systemRoot'),
+                      })
+                    : renderSegmentButton(systemItem)}
                 </div>
               ) : null}
               {projectItem ? (
