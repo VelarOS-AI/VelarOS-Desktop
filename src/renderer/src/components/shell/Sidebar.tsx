@@ -1,4 +1,4 @@
-import { type ReactElement, useMemo } from 'react'
+import { type ReactElement } from 'react'
 import { StopIcon } from '@phosphor-icons/react'
 
 import { Button } from '@velaros/ui/primitives/buttons/Button'
@@ -221,8 +221,6 @@ export function Sidebar({ control }: SidebarProps): ReactElement {
     onToggleMenu: toggleMenu,
     onCloseMenu: closeMenu,
   }
-  const knownSessionIds = useMemo(() => sessions.map((session) => session.id), [sessions])
-  const uniqueKnownSessionIds = useMemo(() => [...new Set(knownSessionIds)], [knownSessionIds])
 
   return (
     <aside className={cx('root', collapsed ? 'collapsed' : 'expanded')}>
@@ -254,7 +252,6 @@ export function Sidebar({ control }: SidebarProps): ReactElement {
               control={{
                 collapsed,
                 sessions: sessionPane.sessions,
-                knownSessionIds: uniqueKnownSessionIds,
                 newSessionKind: activeSessionKind,
                 activeSessionId,
                 activeWorkspaceContextId,

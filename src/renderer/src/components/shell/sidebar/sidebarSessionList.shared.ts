@@ -1,8 +1,6 @@
 import type { ChatSessionListItem } from '@hooks/chat'
 import type { PageDefinition, PageId, PageSessionKind } from '@/config/pages.config'
 
-import type { SidebarSessionFolder } from './sidebarSessionFolders'
-
 interface SidebarSessionTitleLabels {
   chat: string
   dev: string
@@ -10,7 +8,7 @@ interface SidebarSessionTitleLabels {
 
 export const SidebarSessionKeyboardItemAttribute = 'data-sidebar-session-keyboard-item'
 
-export function getSidebarSessionKeyboardItemId(kind: 'folder' | 'session', id: string): string {
+export function getSidebarSessionKeyboardItemId(kind: 'session', id: string): string {
   return `${kind}:${id}`
 }
 
@@ -60,7 +58,6 @@ export interface SidebarSessionListActions {
 export interface SidebarSessionListControl {
   collapsed: boolean
   sessions: ChatSessionListItem[]
-  knownSessionIds: readonly string[]
   newSessionKind: PageSessionKind
   activeSessionId: string
   activeWorkspaceContextId: string
@@ -72,8 +69,6 @@ export interface SidebarSessionListControl {
 
 export interface SidebarSessionRowControl {
   session: ChatSessionListItem
-  folders: SidebarSessionFolder[]
-  sessionFolderId: Nullable<string>
   activeSessionId: string
   activeWorkspaceContextId: string
   isDeleteDisabled: boolean
@@ -82,9 +77,6 @@ export interface SidebarSessionRowControl {
   onRefreshRunningBackgroundTasks: () => void
   state: SidebarSessionListState
   actions: SidebarSessionListActions
-  onAssignSessionToFolder: (sessionId: string, folderId: string) => void
-  onMoveSessionToNewFolder: (sessionId: string) => void
-  onRemoveSessionFromFolder: (sessionId: string) => void
 }
 
 export function getSidebarSessionDisplayTitle(

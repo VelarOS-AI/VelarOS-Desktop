@@ -1,7 +1,6 @@
 import { type ReactElement, useEffect, useRef, useState } from 'react'
 import {
   DotsThreeIcon,
-  FolderSimpleIcon,
   PencilSimpleIcon,
   SpinnerGapIcon,
   TrashIcon,
@@ -52,7 +51,6 @@ interface SessionTitleRenderState {
 export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactElement {
   const { t, messageLatest, tLatest } = useStableGlobalMessageTranslate()
   const titleAnimationTimers = useTimerScope('SidebarSessionRow.titleAnimation')
-  const [folderMenuOpen, setFolderMenuOpen] = useState(false)
   const [terminatingBackgroundTasks, setTerminatingBackgroundTasks] = useState(false)
   const { session, state, actions } = control
   const actionsLatest = useLatest(actions)
@@ -92,7 +90,6 @@ export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactEle
   const isDeletingThisSession = control.deletingSessionId === session.id
   const isDeleteActionDisabled = control.isDeleteDisabled || isPresent(control.deletingSessionId)
   const isEmptySession = session.isEmpty
-  const hasFolderTargets = !control.folders.isEmpty
 
   useEffect(() => {
     visibleTitleFrameRef.current = titleRenderState.frame
@@ -150,12 +147,6 @@ export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactEle
     titleRenderState.key,
     titleRenderState.stepMs,
   ])
-
-  useEffect(() => {
-    if (state.openMenuItemId !== session.itemId) {
-      setFolderMenuOpen(false)
-    }
-  }, [session.itemId, state.openMenuItemId])
 
   const handleTerminateSessionBackgroundTasks = async (): Promise<void> => {
     if (terminatingBackgroundTasks) return
@@ -331,45 +322,6 @@ export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactEle
                 >
                   <PencilSimpleIcon size={12} />
                 </IconButton>
-                <div className={styles.sessionFolderMenuRoot}>
-                  <IconButton
-                    label={t('sidebar.moveToFolder')}
-                    size="icon-sm"
-                    className={styles.sessionMenuItem}
-                    disabled={isDeletingThisSession || !hasFolderTargets}
-                    aria-expanded={folderMenuOpen}
-                    onClick={(event) => {
-                      event.stopPropagation()
-                      setFolderMenuOpen((open) => !open)
-                    }}
-                  >
-                    <FolderSimpleIcon size={12} />
-                  </IconButton>
-
-                  {folderMenuOpen && (
-                    <div className={styles.sessionFolderSubmenu}>
-                      {control.folders.map((folder) => (
-                        <Button
-                          key={folder.id}
-                          variant="ghost"
-                          size="sm"
-                          className={styles.sessionFolderSubmenuItem}
-                          disabled={folder.id === control.sessionFolderId}
-                          onClick={(event) => {
-                            event.stopPropagation()
-                            control.onAssignSessionToFolder(session.id, folder.id)
-                            actions.onCloseMenu()
-                          }}
-                        >
-                          <FolderSimpleIcon size={13} />
-                          <Text className={styles.sessionFolderSubmenuLabel} truncate>
-                            {folder.name}
-                          </Text>
-                        </Button>
-                      ))}
-                    </div>
-                  )}
-                </div>
                 <IconButton
                   label={t('sidebar.delete')}
                   variant="destructiveGhost"
