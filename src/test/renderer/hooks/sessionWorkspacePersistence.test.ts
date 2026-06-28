@@ -540,7 +540,7 @@ test('active workspace context selection invokes active-root synchronization', (
 
   assert.match(source, /syncWorkspaceRootForSelectedWorkspaceContext/u)
   assert.match(source, /rendererIpc\.workspace/u)
-  assert.match(source, /targetContext\.rootPath/u)
+  assert.match(source, /target\.rootPath/u)
 })
 
 test('active workspace context selection activates system contexts explicitly', () => {
@@ -549,11 +549,11 @@ test('active workspace context selection activates system contexts explicitly', 
   assert.match(source, /syncSystemWorkspaceForSelectedWorkspaceContext/u)
   assert.match(
     source,
-    /targetContext\.space\s*===\s*WorkspaceSpaceKind\.System[\s\S]*syncSystemWorkspaceForSelectedWorkspaceContext\(\s*current\.id,\s*rendererIpc\.workspace\s*\)/u
+    /target\.space\s*===\s*WorkspaceSpaceKind\.System[\s\S]*syncSystemWorkspaceForSelectedWorkspaceContext\(\s*current\.id,\s*rendererIpc\.workspace\s*\)/u
   )
   assert.match(
     source,
-    /if \(targetContext\)\s*\{[\s\S]*targetContext\.space\s*===\s*WorkspaceSpaceKind\.System[\s\S]*syncSystemWorkspaceForSelectedWorkspaceContext\(\s*sessionId,\s*rendererIpc\.workspace\s*\)/u
+    /if \(targetContext\)\s*\{[\s\S]*target\.space\s*===\s*WorkspaceSpaceKind\.System[\s\S]*syncSystemWorkspaceForSelectedWorkspaceContext\(\s*sessionId,\s*rendererIpc\.workspace\s*\)/u
   )
 })
 
