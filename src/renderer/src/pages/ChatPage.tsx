@@ -165,7 +165,7 @@ function ChatPage({
   })
   const scopedConversationRefreshKey = [
     conversationRefreshKey,
-    conversation.conversationState.id,
+    conversation.conversationState.activeWorkspaceContextId,
   ].join(':workspace:')
   const renderChatPane = (
     workspaceStageActions: ChatWorkspaceStageFileActions = EmptyChatWorkspaceStageFileActions

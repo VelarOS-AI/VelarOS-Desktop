@@ -292,7 +292,7 @@ export function rewindSessionBeforeMessage(
   return {
     session: {
       ...session,
-      title: session.titleManuallyEdited ? session.title : deriveSessionTitle(messages),
+      title: false ? session.title : deriveSessionTitle(messages),
       updatedAt: now,
       messages,
       messageRunMarkers: session.messageRunMarkers.filter((marker) =>

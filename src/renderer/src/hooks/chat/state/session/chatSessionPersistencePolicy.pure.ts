@@ -107,7 +107,7 @@ function buildCrewAgentRunFingerprint(
 }
 
 function buildWorkspaceContextFingerprint(
-  context: ChatSession['workspaceContexts'][number]
+  context: ChatSession
 ): Record<string, unknown> {
   return {
     id: context.id,

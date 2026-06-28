@@ -118,7 +118,7 @@ function pushBrowserSiteAction(
   }
 ): void {
   const active = input.context?.id
-    ? input.context.id === input.id
+    ? input.context.id === input.activeWorkspaceContextId
     : areBrowserSiteUrlsEquivalent(input.activeBrowserUrl, input.url)
 
   actions.push({

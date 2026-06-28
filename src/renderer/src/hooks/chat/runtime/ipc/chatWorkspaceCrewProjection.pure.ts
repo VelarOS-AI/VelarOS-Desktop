@@ -243,13 +243,7 @@ export function applyWorkspaceCrewDebugSnapshotToSession(
 ): ChatSession {
   const crewAgentRuns = projectWorkspaceCrewRunsFromDebugSnapshot(session.id, snapshot)
   if (!crewAgentRuns) return session
-  if (![session].isEmpty)
-    return applyWorkspaceCrewRunsToWorkspaceContexts(session, crewAgentRuns)
-  if (areWorkspaceCrewRunListsEqual(session.crewAgentRuns, crewAgentRuns)) return session
-  return {
-    ...session,
-    crewAgentRuns,
-  }
+  return applyWorkspaceCrewRunsToWorkspaceContexts(session, crewAgentRuns)
 }
 
 export function hasActiveWorkspaceCrewRun(
@@ -262,36 +256,7 @@ function applyWorkspaceCrewRunsToWorkspaceContexts(
   session: ChatSession,
   crewAgentRuns: ChatWorkspaceCrewAgentRunRecord[]
 ): ChatSession {
-  let changed = false
-  const resolveRunContextId = (
-    run: ChatWorkspaceCrewAgentRunRecord
-  ): Nullable<string> => {
-    const workspaceRoot = run.workspaceRoot?.trim()
-    if (workspaceRoot) {
-      const matchingContext = [session].find(
-        (context) => context.rootPath?.trim() === workspaceRoot
-      )
-      if (matchingContext) return matchingContext.id
-    }
-
-    return null
-  }
-  const workspaceContexts = [session].map((context) => {
-    const nextRuns = crewAgentRuns.filter((run) => resolveRunContextId(run) === context.id)
-    if (areWorkspaceCrewRunListsEqual(context.crewAgentRuns, nextRuns)) return context
-    changed = true
-    return {
-      ...context,
-      crewAgentRuns: nextRuns,
-    }
-  })
-  const topLevelChanged = !areWorkspaceCrewRunListsEqual(session.crewAgentRuns, crewAgentRuns)
-
-  if (!changed && !topLevelChanged) return session
-
-  return {
-    ...session,
-    crewAgentRuns,
-    workspaceContexts,
-  }
+  // 成员即工作区：crew runs 直接落到该成员会话。
+  if (areWorkspaceCrewRunListsEqual(session.crewAgentRuns, crewAgentRuns)) return session
+  return { ...session, crewAgentRuns }
 }

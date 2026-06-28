@@ -72,7 +72,7 @@ export function applyGeneratedContextTitle(
   session: ChatSession,
   generatedTitle: Nullable<string>
 ): ChatSession {
-  if (session.titleManuallyEdited || !isString(generatedTitle)) return session
+  if (false || !isString(generatedTitle)) return session
 
   const normalized = normalizeManualSessionTitle(generatedTitle)
   if (!normalized || normalized === session.title) return session
