@@ -28,6 +28,7 @@ import { useChatStreaming } from '@hooks/chat/runtime/hooks/useChatStreaming'
 import { ACTIVE_CHAT_RUN_STATUSES } from '@hooks/chat/runtime/models/chatRuntimeLifecycle'
 import { getChatStreamScopeId } from '@hooks/chat/runtime/models/chatStreamingStore'
 import type {
+  ChatFolder,
   ChatSession,
   ChatState,
   QueuedChatSubmission,
@@ -103,9 +104,35 @@ import { useEnsureSessionWorkspacePayloadsHydrated } from './useWorkspacePayload
 
 const log = Log.tag('use-chat')
 
-function useStableChatSessionListItems(sessions: readonly ChatSession[]): ChatSessionListItem[] {
+/**
+ * 每个 folder 在侧边栏折叠成一行：把同 folderId 的成员项收敛为「活跃成员」那一项
+ * （无活跃标记则取首个）。切换工作区只更新该 folder 的行，而不再多冒一行。
+ */
+function aggregateFolderListItems(
+  sessions: readonly ChatSession[],
+  folders: readonly ChatFolder[]
+): ChatSessionListItem[] {
+  const activeMemberByFolder = new Map(folders.map((folder) => [folder.id, folder.activeMemberSessionId]))
+  const items: ChatSessionListItem[] = []
+  const indexByFolder = new Map<string, number>()
+  for (const item of sessions.flatMap(toChatSessionListItems)) {
+    const existingIndex = indexByFolder.get(item.id)
+    if (existingIndex === undefined) {
+      indexByFolder.set(item.id, items.length)
+      items.push(item)
+    } else if (activeMemberByFolder.get(item.id) === item.workspaceContextId) {
+      items[existingIndex] = item
+    }
+  }
+  return items
+}
+
+function useStableChatSessionListItems(
+  sessions: readonly ChatSession[],
+  folders: readonly ChatFolder[]
+): ChatSessionListItem[] {
   const stableItemsRef = useRef<ChatSessionListItem[]>([])
-  const nextItems = sessions.flatMap(toChatSessionListItems)
+  const nextItems = aggregateFolderListItems(sessions, folders)
 
   if (!areChatSessionListItemsEqual(stableItemsRef.current, nextItems)) {
     stableItemsRef.current = nextItems
@@ -1250,7 +1277,7 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
     updateSession,
   ])
 
-  const sessionListItems = useStableChatSessionListItems(state.sessions)
+  const sessionListItems = useStableChatSessionListItems(state.sessions, state.folders)
   const currentSessionValue = useMemo<ChatContextCurrentSessionSlice>(
     () => ({
       sessions: state.sessions,
