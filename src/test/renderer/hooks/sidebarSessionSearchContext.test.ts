@@ -33,5 +33,5 @@ test('sidebar search result selection passes workspace context id to session sel
   assert.match(searchDialogSource, /onSelectSession\(view\.group\.sessionId,\s*workspaceContextId\)/u)
   assert.match(sidebarSharedSource, /onSelectSession: \(sessionId: string,\s*workspaceContextId\?:/u)
   assert.match(sessionActionsSource, /selectSession = useCallback\(\s*\(\s*sessionId: string,\s*workspaceContextId\?:/u)
-  assert.match(sessionActionsSource, /selectSessionWorkspaceContext\(session,\s*normalizedWorkspaceContextId\)/u)
+  assert.match(sessionActionsSource, /selectFolderMemberSession\(prev,\s*memberId\)/u)
 })

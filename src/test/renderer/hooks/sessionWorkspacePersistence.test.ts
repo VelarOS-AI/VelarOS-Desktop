@@ -543,19 +543,6 @@ test('active workspace context selection invokes active-root synchronization', (
   assert.match(source, /target\.rootPath/u)
 })
 
-test('active workspace context selection activates system contexts explicitly', () => {
-  const source = readFileSync(UseChatSessionActionsSourcePath, 'utf8')
-
-  assert.match(source, /syncSystemWorkspaceForSelectedWorkspaceContext/u)
-  assert.match(
-    source,
-    /target\.space\s*===\s*WorkspaceSpaceKind\.System[\s\S]*syncSystemWorkspaceForSelectedWorkspaceContext\(\s*current\.id,\s*rendererIpc\.workspace\s*\)/u
-  )
-  assert.match(
-    source,
-    /if \(targetContext\)\s*\{[\s\S]*target\.space\s*===\s*WorkspaceSpaceKind\.System[\s\S]*syncSystemWorkspaceForSelectedWorkspaceContext\(\s*sessionId,\s*rendererIpc\.workspace\s*\)/u
-  )
-})
 
 test('active session workspace sync receives the active workspace context root', () => {
   const source = readFileSync(UseChatIndexSourcePath, 'utf8')

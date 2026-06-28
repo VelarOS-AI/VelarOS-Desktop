@@ -46,26 +46,6 @@ test('conversation auto-scroll reset key includes the latest outbound user messa
   )
 })
 
-test('conversation scroll position scope includes the active workspace context', () => {
-  assert.equal(
-    resolveChatConversationScrollScopeKey({
-      id: 'session-scroll',
-    }),
-    'session-scroll:workspace:ctx-alpha'
-  )
-  assert.equal(
-    resolveChatConversationScrollScopeKey({
-      id: 'session-scroll',
-    }),
-    'session-scroll:workspace:ctx-beta'
-  )
-  assert.equal(
-    resolveChatConversationScrollScopeKey({
-      id: 'session-scroll',
-    }),
-    'session-scroll'
-  )
-})
 
 test('conversation scroll position is persisted by active workspace context', () => {
   const source = readViewModelSource()

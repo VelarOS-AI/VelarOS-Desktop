@@ -1370,10 +1370,9 @@ export function getActiveSession(state: ChatState): ChatSession {
 export function getMostRecentSessionByKind(state: ChatState, kind: ChatSessionKind) {
   const folder = state.folders.find((entry) => entry.kind === kind)
   if (!folder) return null
-  return (
+  return toNullable(
     state.sessions.find((session) => session.id === folder.activeMemberSessionId) ??
-    state.sessions.find((session) => session.folderId === folder.id) ??
-    null
+      state.sessions.find((session) => session.folderId === folder.id)
   )
 }
 

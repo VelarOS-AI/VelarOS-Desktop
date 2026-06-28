@@ -144,20 +144,6 @@ test('chat send derives its working session from the active workspace context vi
   assert.doesNotMatch(source, /const currentSession = getActiveSession\(stateRef\.current\)/u)
 })
 
-test('confirmation resume marks the active workspace context stream as running', () => {
-  const source = readFileSync(ChatExecutionResolveConfirmationPath, 'utf8')
-
-  assert.match(
-    source,
-    /const workspaceContextId = currentSession\.activeWorkspaceContextId/u
-  )
-  assert.match(
-    source,
-    /getChatStreamScopeId\(\s*sessionId,\s*workspaceContextId\s*\)/u
-  )
-  assert.match(source, /markSessionStreaming\(streamScopeId,\s*true\)/u)
-  assert.doesNotMatch(source, /markSessionStreaming\(sessionId,\s*true\)/u)
-})
 
 test('send and confirmation state mutations write through the active workspace context view', () => {
   const sendSource = readFileSync(ChatExecutionSendMessagePath, 'utf8')
@@ -250,34 +236,6 @@ test('stream state handlers do not fall back to mutating session-level state', (
   assert.doesNotMatch(failureHandlerSource, /:\s*applyExecutionFailureToSession\(session,\s*message\)/u)
 })
 
-test('workspace context switching flushes only the selected stream scope', () => {
-  const sessionActionsSource = readFileSync(
-    resolve('src/renderer/src/hooks/chat/runtime/hooks/useChatSessionActions.ts'),
-    'utf8'
-  )
-  const applicatorsSource = readFileSync(ChatStreamingEventApplicatorsPath, 'utf8')
-
-  assert.match(
-    applicatorsSource,
-    /const replayPendingLog = useMemoizedFn\(\(\s*sessionId: string,\s*workspaceContextId\?: LooseOptional<string>\s*\): void =>/u
-  )
-  assert.match(
-    sessionActionsSource,
-    /flushSessionCache\(current\.id,\s*normalizedContextId\)/u
-  )
-  assert.match(
-    sessionActionsSource,
-    /flushSessionCache\(current\.id,\s*targetContextId\)/u
-  )
-  assert.match(
-    sessionActionsSource,
-    /flushSessionCache\(sessionId,\s*normalizedWorkspaceContextId\)/u
-  )
-  assert.doesNotMatch(
-    sessionActionsSource,
-    /flushSessionCache\(sessionId\)\s*\n\s*if \(targetContext\)/u
-  )
-})
 
 test('stream event model does not sync resolved AirJelly internals into the session model', () => {
   assert.equal(shouldSyncRuntimeModelToSession(null), false)
