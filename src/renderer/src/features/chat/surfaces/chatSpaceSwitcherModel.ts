@@ -251,15 +251,13 @@ export function resolveChatSpaceSwitcherMenuActions({
       disabled: workspace.isSystemWorkspaceActive && !isBrowserWorkspaceActive,
     })
   } else {
-    systemContexts.forEach((context, index) => {
+    systemContexts.forEach((context) => {
       const active = context.id === activeWorkspaceContextId && !isBrowserWorkspaceActive
       actions.push({
         kind: 'system',
         space: WorkspaceSpaceKind.System,
-        label:
-          systemContexts.length > 1
-            ? `${t('workspace.systemRoot')} ${index + 1}`
-            : t('workspace.systemRoot'),
+        // 展示工作区存储的名称（创建时已本地化 + 去重编号，如「系统工作区 2」）。
+        label: context.title.trim() || t('workspace.systemRoot'),
         detail: t('workspace.systemRoot'),
         active,
         disabled: active,

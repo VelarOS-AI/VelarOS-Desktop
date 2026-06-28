@@ -288,6 +288,8 @@ export interface CreateSessionOptions {
   /** 所属 folder id；省略时默认 = 该会话自身 id（自成一个 folder，主要用于测试/独立成员）。 */
   folderId?: string
   kind?: ChatSessionKind
+  /** 工作区名称；省略时由 space/projectRef 派生（系统→Workspace，项目→repo 名，浏览器→站点）。 */
+  title?: LooseOptional<string>
   createdAt?: number
   selectedModel?: string
   selectedProvider?: Nullable<ChatProviderId>
@@ -354,6 +356,7 @@ export function createSession(
     id,
     folderId,
     kind: options.kind ?? 'chat',
+    title: toOptional(options.title),
     space: options.space ?? WorkspaceSpaceKind.System,
     rootPath: options.projectRef,
     browserSiteUrl: options.browserSiteUrl,
@@ -376,6 +379,8 @@ export interface CreateFreshSessionOptions {
   pureChatMode?: boolean
   space?: WorkspaceSpaceKindValue
   projectRef?: LooseOptional<string>
+  /** 首个成员（默认系统工作区）的名称；省略时由工厂派生。 */
+  title?: LooseOptional<string>
 }
 
 /**
@@ -389,6 +394,7 @@ export function createFreshFolder({
   goalMode = false,
   pureChatMode = false,
   projectRef = null,
+  title,
   space = toNullable(projectRef?.trim())
     ? WorkspaceSpaceKind.Project
     : WorkspaceSpaceKind.System,
@@ -402,6 +408,7 @@ export function createFreshFolder({
     pureChatMode,
     space,
     projectRef,
+    title,
   })
   return {
     folder: { ...folder, memberSessionIds: [session.id], activeMemberSessionId: session.id },

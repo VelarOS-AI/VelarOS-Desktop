@@ -1224,6 +1224,23 @@ export interface CreateFolderMemberSessionOptions {
   space: WorkspaceSpaceKind
   projectRef?: LooseOptional<string>
   browserSiteUrl?: LooseOptional<string>
+  /** 工作区基础名（本地化，由调用层提供）；与 folder 内同名成员冲突时自动追加「 2」「 3」。 */
+  title?: LooseOptional<string>
+}
+
+/** folder 内成员命名去重：基础名已存在则追加最小可用编号。 */
+function dedupeFolderMemberTitle(state: ChatState, folderId: string, baseTitle: string): string {
+  const base = baseTitle.trim()
+  if (!base) return base
+  const existing = new Set(
+    state.sessions
+      .filter((session) => session.folderId === folderId)
+      .map((session) => session.title.trim())
+  )
+  if (!existing.has(base)) return base
+  let suffix = 2
+  while (existing.has(`${base} ${suffix}`)) suffix += 1
+  return `${base} ${suffix}`
 }
 
 /** 在某 folder 内新建一个工作区固定的成员会话并置活跃（允许同类型多个）。 */
@@ -1234,12 +1251,14 @@ export function createFolderMemberSession(
 ): ChatState {
   const folder = state.folders.find((entry) => entry.id === folderId)
   if (!folder) return state
+  const baseTitle = toNullable(options.title?.trim())
   const session = createSession({
     folderId,
     kind: folder.kind,
     space: options.space,
     projectRef: options.projectRef,
     browserSiteUrl: options.browserSiteUrl,
+    title: baseTitle ? dedupeFolderMemberTitle(state, folderId, baseTitle) : undefined,
   })
   return {
     ...state,

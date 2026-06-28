@@ -5,6 +5,7 @@ import { AppError } from '@velaros/core/error'
 import { Result } from '@velaros/core/result'
 import type { AppLocale, ChatProviderId } from '@velaros/core/types'
 
+import { getWorkspaceLabel } from '@components/business/workspace/workspaceSessionControl.shared'
 import { deleteWorkspaceCheckpoints } from '@hooks/chat/runtime/effects/chatExecutionCheckpointEffects'
 import { normalizeManualSessionTitle } from '@hooks/chat/runtime/hooks/useChat/pure'
 import { deletePersistedChatSession } from '@hooks/chat/runtime/ipc/chatSessionIpcEffects'
@@ -98,10 +99,23 @@ export function useChatSessionActions({
     })
   }, [])
 
+  // 工作区基础名（本地化）：系统/浏览器用分类名，项目用 repo 名；去重编号由 state 原语负责。
+  const resolveWorkspaceBaseTitle = useCallback(
+    (space: WorkspaceSpaceKind, projectRef?: LooseOptional<string>): string => {
+      if (space === WorkspaceSpaceKind.Project) {
+        const ref = toNullable(projectRef?.trim())
+        return ref ? getWorkspaceLabel(ref) : readMessage(locale, 'workspace.projectRoot')
+      }
+      if (space === WorkspaceSpaceKind.Browser) return readMessage(locale, 'workspace.browserSite')
+      return readMessage(locale, 'workspace.systemRoot')
+    },
+    [locale]
+  )
+
   const startNewSession = useCallback(
     (kind: ChatSessionKind): string => {
       // 显式「新建」= 新建一个 folder（目录）+ 一个默认 system 成员会话。
-      const { folder, session } = createFreshFolder({ kind })
+      const { folder, session } = createFreshFolder({ kind, title: resolveWorkspaceBaseTitle(WorkspaceSpaceKind.System) })
       setState((prev) => ({
         ...prev,
         folders: [folder, ...prev.folders],
@@ -132,7 +146,7 @@ export function useChatSessionActions({
         return
       }
 
-      const { folder, session } = createFreshFolder({ kind })
+      const { folder, session } = createFreshFolder({ kind, title: resolveWorkspaceBaseTitle(WorkspaceSpaceKind.System) })
       setState((prev) => {
         const inState = prev.folders.find((entry) => entry.kind === kind)
         if (inState) return { ...prev, activeFolderId: inState.id }
@@ -205,6 +219,7 @@ export function useChatSessionActions({
         selectOrCreateFolderMemberSession(prev, folder.id, {
           space: WorkspaceSpaceKind.Project,
           projectRef: normalizedProjectRef,
+          title: resolveWorkspaceBaseTitle(WorkspaceSpaceKind.Project, normalizedProjectRef),
         })
       )
       bumpConversationVersion()
@@ -262,6 +277,7 @@ export function useChatSessionActions({
         selectOrCreateFolderMemberSession(prev, folder.id, {
           space: WorkspaceSpaceKind.Project,
           projectRef: normalizedProjectRef,
+          title: resolveWorkspaceBaseTitle(WorkspaceSpaceKind.Project, normalizedProjectRef),
         })
       )
       bumpConversationVersion()
@@ -291,6 +307,7 @@ export function useChatSessionActions({
           : selectOrCreateFolderMemberSession(prev, folder.id, {
               space: WorkspaceSpaceKind.Browser,
               browserSiteUrl: url,
+              title: resolveWorkspaceBaseTitle(WorkspaceSpaceKind.Browser),
             })
       )
       bumpConversationVersion()
@@ -317,7 +334,10 @@ export function useChatSessionActions({
         session.folderId === folder.id && session.space === WorkspaceSpaceKind.System
     )
     setState((prev) =>
-      selectOrCreateFolderMemberSession(prev, folder.id, { space: WorkspaceSpaceKind.System })
+      selectOrCreateFolderMemberSession(prev, folder.id, {
+        space: WorkspaceSpaceKind.System,
+        title: resolveWorkspaceBaseTitle(WorkspaceSpaceKind.System),
+      })
     )
     bumpConversationVersion()
     if (existing) flushSessionCache(existing.id)
@@ -350,6 +370,7 @@ export function useChatSessionActions({
         const next = selectOrCreateFolderMemberSession(activated, folderId, {
           space,
           projectRef,
+          title: resolveWorkspaceBaseTitle(space, projectRef),
           // 系统工作区无区分键：强制新建以支持一个 folder 内多个系统工作区。
           forceNew: space === WorkspaceSpaceKind.System,
         })
@@ -552,7 +573,7 @@ export function useChatSessionActions({
           const remainingSessions = prev.sessions.filter((session) => session.folderId !== sessionId)
 
           if (remainingFolders.isEmpty) {
-            const { folder, session } = createFreshFolder({ kind: targetFolder.kind })
+            const { folder, session } = createFreshFolder({ kind: targetFolder.kind, title: resolveWorkspaceBaseTitle(WorkspaceSpaceKind.System) })
             return { folders: [folder], sessions: [session], activeFolderId: folder.id }
           }
 
