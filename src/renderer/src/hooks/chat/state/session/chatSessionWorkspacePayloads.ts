@@ -296,10 +296,8 @@ function collectAssistantMessages(
 }
 
 function listWorkspacePayloadScopes(session: ChatSession): Array<Pick<ChatSession | ChatWorkspaceContext, 'messages' | 'trace'>> {
-  return [
-    session,
-    ...(isArray(session.workspaceContexts) ? session.workspaceContexts : []),
-  ]
+  // 成员即工作区：单个成员会话就是唯一的 payload scope。
+  return [session]
 }
 
 function collectWidgetArtifacts(
@@ -331,12 +329,6 @@ function collectWidgetArtifacts(
   }
 
   collectScope(session, session.id)
-  if (isArray(session.workspaceContexts)) {
-    session.workspaceContexts.forEach((context) => {
-      collectScope(context, context.id)
-    })
-  }
-
   return artifacts
 }
 
@@ -366,10 +358,6 @@ function collectWidgetArtifactKeys(session: ChatSession): string[] {
   }
 
   collectScope(session)
-  if (isArray(session.workspaceContexts)) {
-    session.workspaceContexts.forEach((context) => collectScope(context))
-  }
-
   return Array.from(keys).toSorted()
 }
 
@@ -433,13 +421,6 @@ export function stripSessionForStorage(session: SessionStorageShape): SessionSto
   const turnContexts = optionalWhenLazy(isArray(chatSession.turnContexts), () =>
     chatSession.turnContexts!.map(stripTurnContextForStorage)
   )
-  const workspaceContexts = optionalWhenLazy(isArray(chatSession.workspaceContexts), () =>
-    chatSession.workspaceContexts!.map((context) => ({
-      ...context,
-      messages: stripMessagesForStorage(context.messages),
-      trace: stripTraceForStorage(context.trace),
-    }))
-  )
 
   const {
     workerThreads: _workerThreads,
@@ -454,7 +435,6 @@ export function stripSessionForStorage(session: SessionStorageShape): SessionSto
   } as SessionStorageShape
 
   const chatStrippedSession = strippedSession as ChatSession
-  if (isArray(workspaceContexts)) chatStrippedSession.workspaceContexts = workspaceContexts
   if (isArray(turnContexts)) chatStrippedSession.turnContexts = turnContexts
 
   return strippedSession
@@ -528,16 +508,8 @@ export function applyWorkspacePayloadSnapshotToSession(
   }
 
   const hydratedSessionView = hydrateScope(session)
-  const workspaceContexts = isArray(session.workspaceContexts)
-    ? session.workspaceContexts.map((context) => hydrateScope(context))
-    : session.workspaceContexts
 
-  return didChange
-    ? {
-        ...hydratedSessionView,
-        workspaceContexts,
-      }
-    : session
+  return didChange ? { ...hydratedSessionView } : session
 }
 
 // ─── 持久化层所需的高阶工具函数 ────────────────────────────────────────────────
