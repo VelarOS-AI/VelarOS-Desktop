@@ -74,7 +74,7 @@ function findLastUserMessage(messages: readonly ChatMessage[]): Nullable<ChatMes
 export function resolveChatConversationScrollScopeKey(
   session: Pick<ChatSession, 'id' | 'activeWorkspaceContextId'>
 ): string {
-  const workspaceContextId = session.activeWorkspaceContextId.trim()
+  const workspaceContextId = session.id.trim()
   if (workspaceContextId.isBlank) return session.id
 
   return `${session.id}:workspace:${workspaceContextId}`
@@ -171,7 +171,7 @@ export function useChatConversationViewModel({
   const hasStreamingThinkingBlock = hasActiveStreamingThinkingBlock(streamingAssistantMessage)
   const conversationIdentityState = {
     sessionId: currentSession.id,
-    activeWorkspaceContextId: currentSession.activeWorkspaceContextId,
+    activeWorkspaceContextId: currentSession.id,
     space: currentSession.space,
     sessionLineage: buildSessionLineageContext(currentSession),
   }

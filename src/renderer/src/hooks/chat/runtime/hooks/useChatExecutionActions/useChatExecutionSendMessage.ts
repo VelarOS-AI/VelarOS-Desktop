@@ -171,7 +171,7 @@ export function useChatExecutionSendMessage({
   return useMemoizedFn(async (submission: ChatComposerSubmission): Promise<void> => {
     const sourceSession = getActiveSession(stateRef.current)
     const sessionId = sourceSession.id
-    const activeWorkspaceContextId = sourceSession.activeWorkspaceContextId
+    const activeWorkspaceContextId = sourceSession.id
     const currentSession = deriveSessionWorkspaceContextView(
       sourceSession,
       activeWorkspaceContextId

@@ -66,9 +66,9 @@ function hasIsolatedWorkspaceContextMetadata(value: unknown): boolean {
   if (!value || !isObject(value)) return false
 
   const record = value as Record<string, unknown>
-  if (!isString(record.activeWorkspaceContextId)) return false
+  if (!isString(record.id)) return false
 
-  const activeWorkspaceContextId = record.activeWorkspaceContextId.trim()
+  const activeWorkspaceContextId = record.id.trim()
   if (activeWorkspaceContextId.isBlank || !isArray(record.workspaceContexts)) return false
 
   return record.workspaceContexts.some((context) => {

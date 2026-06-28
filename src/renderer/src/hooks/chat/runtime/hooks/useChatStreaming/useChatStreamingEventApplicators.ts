@@ -51,7 +51,7 @@ export function useChatStreamingEventApplicators({
         // contextId 来自 scope key（恒可解析）；仅历史遗留的裸 sessionId scope 才回退到
         // 当前 active context——回退即打 dev warning，绝不静默丢弃整条流更新。
         const targetContextId =
-          scopeWorkspaceContextId ?? toNullable(session.activeWorkspaceContextId?.trim() || null)
+          scopeWorkspaceContextId ?? toNullable(session.id?.trim() || null)
         if (!targetContextId) {
           if (import.meta.env.DEV) {
             console.warn(

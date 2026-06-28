@@ -167,7 +167,7 @@ export function buildAutoMemoryRequestPlan(session: ChatSession): Nullable<AutoM
 
   const workspaceRoot = session.workspaceSourceRoot?.trim() ?? ''
   if (workspaceRoot.isBlank) return null
-  const workspaceContextId = session.activeWorkspaceContextId?.trim() ?? ''
+  const workspaceContextId = session.id?.trim() ?? ''
 
   const markerByMessageId = new Map(
     session.messageRunMarkers.map((marker) => [marker.messageId, marker])

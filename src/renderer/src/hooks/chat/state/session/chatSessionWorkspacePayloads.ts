@@ -330,7 +330,7 @@ function collectWidgetArtifacts(
     })
   }
 
-  collectScope(session, session.activeWorkspaceContextId)
+  collectScope(session, session.id)
   if (isArray(session.workspaceContexts)) {
     session.workspaceContexts.forEach((context) => {
       collectScope(context, context.id)

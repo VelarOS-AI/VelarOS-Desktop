@@ -56,7 +56,7 @@ export function useChatExecutionResolveConfirmation({
       if (currentSession.runtime.status !== 'awaiting-confirmation') return
 
       const sessionId = currentSession.id
-      const workspaceContextId = currentSession.activeWorkspaceContextId
+      const workspaceContextId = currentSession.id
       const reconciled = await reconcileSessionPendingInteractionWithMain(currentSession)
       if (reconciled.runtime.status !== 'awaiting-confirmation') {
         const notice = translateMessage(locale, 'chat.stalePendingInteraction')

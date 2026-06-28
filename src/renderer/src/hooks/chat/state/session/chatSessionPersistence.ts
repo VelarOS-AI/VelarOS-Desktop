@@ -673,7 +673,7 @@ function normalizeStoredWorkspaceContexts(
     .map((context) => normalizeStoredWorkspaceContext(context, session))
     .filter((context): context is ChatWorkspaceContext => !!context)
   const storedActiveWorkspaceContextId =
-    (stored as { activeWorkspaceContextId?: unknown }).activeWorkspaceContextId
+    (stored as { activeWorkspaceContextId?: unknown }).id
   const activeWorkspaceContextId =
     isNonBlankString(storedActiveWorkspaceContextId) &&
     workspaceContexts.some((context) => context.id === storedActiveWorkspaceContextId.trim())
@@ -687,7 +687,7 @@ function normalizeStoredWorkspaceContexts(
 }
 
 function hasIsolatedStoredWorkspaceContextMetadata(stored: StoredChatSession): boolean {
-  const activeWorkspaceContextId = (stored as { activeWorkspaceContextId?: unknown }).activeWorkspaceContextId
+  const activeWorkspaceContextId = (stored as { activeWorkspaceContextId?: unknown }).id
   if (!isNonBlankString(activeWorkspaceContextId)) return false
 
   const workspaceContexts = (stored as { workspaceContexts?: unknown }).workspaceContexts
@@ -1241,12 +1241,12 @@ export function restoreSessionFromDisk(stored: StoredChatSession): ChatSession {
   const workspaceContextState = normalizeStoredWorkspaceContexts(restored, stored)
   const sessionWithWorkspaceContexts = {
     ...restored,
-    activeWorkspaceContextId: workspaceContextState.activeWorkspaceContextId,
+    activeWorkspaceContextId: workspaceContextState.id,
     workspaceContexts: workspaceContextState.workspaceContexts,
   }
   const activeWorkspaceContext =
     workspaceContextState.workspaceContexts.find(
-      (context) => context.id === workspaceContextState.activeWorkspaceContextId
+      (context) => context.id === workspaceContextState.id
     ) ?? workspaceContextState.workspaceContexts[0]
 
   return activeWorkspaceContext
@@ -1305,7 +1305,7 @@ function pickWorkspaceContextStateFromSessionView(session: ChatSession): Workspa
 }
 
 export function syncSessionActiveWorkspaceContext(session: ChatSession): ChatSession {
-  const activeWorkspaceContextId = session.activeWorkspaceContextId.trim()
+  const activeWorkspaceContextId = session.id.trim()
   if (activeWorkspaceContextId.isBlank) return session
 
   const activeContext = session.workspaceContexts.find(
@@ -1375,6 +1375,23 @@ export function deriveSessionWorkspaceContextView(
 
 export function canSelectSessionWorkspaceContext(folderId: LooseOptional<string>): boolean {
   return !!toNullable(folderId?.trim())
+}
+
+/** 迁移期 shim：成员即工作区视图，直接返回该成员会话（不再有容器内 context 维度）。 */
+export function deriveSessionWorkspaceContextView(
+  session: ChatSession,
+  _workspaceContextId: string
+): ChatSession {
+  return session
+}
+
+/** 迁移期 shim：在成员会话上原地应用更新。 */
+export function updateSessionWorkspaceContext(
+  session: ChatSession,
+  _contextId: string,
+  updater: (session: ChatSession) => ChatSession
+): ChatSession {
+  return updater(session)
 }
 
 /** 更新指定成员会话（成员即视图，不再有容器投影）。 */

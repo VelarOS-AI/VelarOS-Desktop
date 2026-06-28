@@ -70,7 +70,7 @@ export function toChatSessionFolderGroups(
       members,
       activeMemberItemId: resolveChatSessionListItemId(
         session.id,
-        session.activeWorkspaceContextId
+        session.id
       ),
     }
   })

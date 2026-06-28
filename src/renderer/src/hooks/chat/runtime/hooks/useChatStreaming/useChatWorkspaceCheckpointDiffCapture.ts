@@ -52,7 +52,7 @@ export function useChatWorkspaceCheckpointDiffCapture({
       const target = resolveWorkspaceCheckpointDiffTarget(completedSession)
       if (!target) return
       const sourceSessionId = readChatStreamSourceSessionIdFromScope(streamScopeId)
-      const workspaceContextId = completedSession.activeWorkspaceContextId
+      const workspaceContextId = completedSession.id
 
       if (target.before.roots.isEmpty) {
         applyDiffState(updateSession, sourceSessionId, workspaceContextId, target.messageId, {

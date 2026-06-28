@@ -69,11 +69,11 @@ export function useChatStreamingLifecycle({
     const session = stateRef.current.sessions.find((entry) => entry.id === activeSessionId)
     const streamScopeId = getChatStreamScopeId(
       activeSessionId,
-      session?.activeWorkspaceContextId
+      session?.id
     )
     const streamWorkspaceContextId =
       getSessionStreamWorkspaceContextId(streamScopeId) ??
-      toNullable(session?.activeWorkspaceContextId?.trim() || null)
+      toNullable(session?.id?.trim() || null)
     const streamSession =
       session && streamWorkspaceContextId
         ? deriveSessionWorkspaceContextView(session, streamWorkspaceContextId)

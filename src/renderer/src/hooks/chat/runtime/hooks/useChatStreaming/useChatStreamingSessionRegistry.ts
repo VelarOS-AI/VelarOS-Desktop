@@ -38,7 +38,7 @@ export function useChatStreamingSessionRegistry({
   const getActiveStreamScopeId = useMemoizedFn((): string => {
     const activeSessionId = getActiveSessionId()
     const activeSession = stateRef.current.sessions.find((entry) => entry.id === activeSessionId)
-    return getChatStreamScopeId(activeSessionId, activeSession?.activeWorkspaceContextId)
+    return getChatStreamScopeId(activeSessionId, activeSession?.id)
   })
 
   // contextId 编码在 scope key 内，直接解析即可——无需并行 Map，杜绝映射缺失/竞态导致的丢更新。

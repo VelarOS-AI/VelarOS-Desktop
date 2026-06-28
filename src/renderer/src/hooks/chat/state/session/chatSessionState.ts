@@ -27,6 +27,7 @@ export {
   canSelectSessionWorkspaceContext,
   createFolderMemberSession,
   createInitialState,
+  deriveSessionWorkspaceContextView,
   getActiveFolder,
   getActiveSession,
   getMostRecentSessionByKind,
@@ -42,6 +43,7 @@ export {
   sortSessions,
   updateActiveSession,
   updateSession,
+  updateSessionWorkspaceContext,
 } from './chatSessionPersistence'
 export {
   appendAssistantRaw,

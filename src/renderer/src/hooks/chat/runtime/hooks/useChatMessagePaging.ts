@@ -77,7 +77,7 @@ export function applyOlderMessagesToWorkspaceContext(
             },
     }
   }
-  const workspaceContextId = input.workspaceContextId?.trim() || session.activeWorkspaceContextId.trim()
+  const workspaceContextId = input.workspaceContextId?.trim() || session.id.trim()
 
   return workspaceContextId
     ? updateSessionWorkspaceContext(session, workspaceContextId, prependOlderMessages)
@@ -110,7 +110,7 @@ export function useChatMessagePaging({
     if (!session?.messagePaging?.loadedFromIndex) return   // 0 = 已加载全部
 
     const { loadedFromIndex } = session.messagePaging
-    const workspaceContextId = session.activeWorkspaceContextId
+    const workspaceContextId = session.id
     const scopeKey = createMessagePagingScopeKey(sessionId, workspaceContextId)
     if (!shouldStartMessagePagingRequest(inFlightScopeIdsRef.current, sessionId, workspaceContextId))
       return
@@ -163,7 +163,7 @@ export function useChatMessagePaging({
   }, [sessionId, stateRef, updateSessionLatest])
 
   const activeWorkspaceContextId =
-    stateRef.current.sessions.find((session) => session.id === sessionId)?.activeWorkspaceContextId
+    stateRef.current.sessions.find((session) => session.id === sessionId)?.id
 
   return {
     isLoading: isMessagePagingScopeLoading(loadingScopeIds, sessionId, activeWorkspaceContextId),

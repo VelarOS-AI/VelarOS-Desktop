@@ -54,7 +54,7 @@ export function useChatExecutionStopRewind({
     ): Promise<Nullable<ChatMessage>> => {
       const currentSession = getActiveSession(stateRef.current)
       const hasActiveRun =
-        isChatStreamActive(currentSession.id, currentSession.activeWorkspaceContextId) ||
+        isChatStreamActive(currentSession.id, currentSession.id) ||
         currentSession.isStreaming ||
         currentSession.runtime.status === 'running' ||
         currentSession.runtime.status === 'awaiting-confirmation' ||
@@ -67,7 +67,7 @@ export function useChatExecutionStopRewind({
       const rewindedAt = Date.now()
       const checkpoint = rewindSessionWorkspaceContextBeforeMessage(
         currentSession,
-        currentSession.activeWorkspaceContextId,
+        currentSession.id,
         messageId,
         rewindedAt
       )
@@ -98,14 +98,14 @@ export function useChatExecutionStopRewind({
       await deleteMemoriesAfterCheckpoint(
         currentSession.id,
         checkpoint.cutoffTimestamp,
-        currentSession.activeWorkspaceContextId
+        currentSession.id
       )
 
       pendingClientRequestRef.current = null
       updateSession(currentSession.id, (session) => {
         const nextCheckpoint = rewindSessionWorkspaceContextBeforeMessage(
           session,
-          currentSession.activeWorkspaceContextId,
+          currentSession.id,
           messageId,
           rewindedAt
         )
