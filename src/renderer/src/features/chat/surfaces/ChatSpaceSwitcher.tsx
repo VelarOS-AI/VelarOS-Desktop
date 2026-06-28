@@ -334,7 +334,7 @@ export function ChatSpaceSwitcher({
       side="bottom"
       align="center"
       sideOffset={6}
-      widthStrategy="content"
+      widthStrategy="anchor"
       anchor={({ getAnchorProps }) => (
         <Button
           {...getAnchorProps<HTMLButtonElement>({
