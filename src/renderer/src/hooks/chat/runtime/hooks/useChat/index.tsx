@@ -48,16 +48,15 @@ import { saveSessionToDisk } from '../../../state/session/chatSessionDiskIO'
 import { shouldPersistChatSessionToDisk } from '../../../state/session/chatSessionPersistencePolicy.pure'
 import {
   appendTraceEvent,
-  createFreshSession,
+  createFreshFolder,
   createTraceEvent,
-  deriveSessionWorkspaceContextView,
   genId,
   genRunId,
+  getActiveFolder,
   getActiveSession,
   makeTextBlock,
   serializeMessages,
   sortSessions,
-  updateSessionWorkspaceContext,
 } from '../../../state/session/chatSessionState'
 import { useWorkspaceMutationLock } from '../workspaceMutationLock'
 
@@ -115,17 +114,28 @@ function useStableChatSessionListItems(sessions: readonly ChatSession[]): ChatSe
   return stableItemsRef.current
 }
 
+/** 迁移期 shim：成员即工作区视图，deriveSessionWorkspaceContextView 直接返回该成员会话。 */
+function deriveSessionWorkspaceContextView(
+  session: ChatSession,
+  _workspaceContextId: string
+): ChatSession {
+  return session
+}
+
+/** 迁移期 shim：在成员会话上原地应用更新（不再有容器内 context 维度）。 */
+function updateSessionWorkspaceContext(
+  session: ChatSession,
+  _contextId: string,
+  updater: (session: ChatSession) => ChatSession
+): ChatSession {
+  return updater(session)
+}
+
+/** 迁移期 shim：单个成员会话即一个工作区视图。 */
 function listWorkspaceContextViews(
   session: ChatSession
 ): Array<{ workspaceContextId: string; session: ChatSession }> {
-  const contextIds = session.workspaceContexts
-    .map((context) => context.id.trim())
-    .filter((id) => !id.isBlank)
-
-  return contextIds.map((workspaceContextId) => ({
-    workspaceContextId,
-    session: deriveSessionWorkspaceContextView(session, workspaceContextId),
-  }))
+  return [{ workspaceContextId: session.id, session }]
 }
 
 function resolveRuntimeContextUsagePressureKind(
@@ -276,7 +286,7 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
 
   const dismissStickyDockItem = useMemoizedFn((itemId: string) => {
     const session = getActiveSession(stateRef.current)
-    const workspaceContextId = session.activeWorkspaceContextId
+    const workspaceContextId = session.id
     updateSession(session.id, (current) =>
       updateSessionWorkspaceContext(current, workspaceContextId, (contextSession) => ({
         ...contextSession,
@@ -453,7 +463,7 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
 
     const blocker = getContextViewRestoreBlocker(session, view)
     if (blocker) {
-      const workspaceContextId = session.activeWorkspaceContextId
+      const workspaceContextId = session.id
       updateSession(session.id, (current) =>
         updateSessionWorkspaceContext(current, workspaceContextId, (contextSession) => ({
           ...contextSession,
@@ -468,7 +478,7 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
       return
     }
 
-    const workspaceContextId = session.activeWorkspaceContextId
+    const workspaceContextId = session.id
     updateSession(session.id, (current) =>
       updateSessionWorkspaceContext(current, workspaceContextId, (contextSession) => ({
         ...contextSession,
@@ -590,7 +600,7 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
     immediatePersistenceReady: isDiskSessionHydrated,
   })
   useChatWorkspaceCrewRunProjectionSyncEffect({
-    activeSessionId: state.activeSessionId,
+    activeSessionId: state.activeFolderId,
     enabled: isDiskSessionHydrated,
     sessions: state.sessions,
     updateSession,
@@ -613,7 +623,7 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
               applySnapshot
             )
             if (shouldPersistChatSessionToDisk(nextSession)) {
-              saveSessionToDisk(nextSession, { activeSessionId: stateRef.current.activeSessionId })
+              saveSessionToDisk(nextSession, { activeSessionId: stateRef.current.activeFolderId })
             }
             return nextSession
           }
@@ -621,7 +631,7 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
             ...applySnapshot(session),
           }
           if (shouldPersistChatSessionToDisk(nextSession)) {
-            saveSessionToDisk(nextSession, { activeSessionId: stateRef.current.activeSessionId })
+            saveSessionToDisk(nextSession, { activeSessionId: stateRef.current.activeFolderId })
           }
           return nextSession
         })
@@ -655,20 +665,25 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
   const handleHookSendTask = useMemoizedFn((event: ChatHookSendTaskEvent): void => {
     const messageText = event.message.trim()
     if (messageText.isBlank) return
-    let sourceSession = stateRef.current.sessions.find((session) => session.id === event.sessionId)
+    let sourceSession = stateRef.current.sessions.find(
+      (session) =>
+        session.id === event.sessionId || session.folderId === event.sessionId
+    )
     if (!sourceSession) {
-      // hook 发往不存在的 session：用调用方给的 id 自动新建一个干净的系统工作区会话并置为前台。
-      // 让外部调试能在「全新会话 + 干净状态」上测试，不污染已有会话。
-      const created = createFreshSession({ id: event.sessionId, kind: 'chat' })
+      // hook 发往不存在的 session：用调用方给的 id 自动新建一个干净的 folder + 默认 system 成员会话并置前台。
+      const { folder, session } = createFreshFolder({ id: event.sessionId, kind: 'chat' })
       setState((prev) => ({
-        sessions: sortSessions([created, ...prev.sessions]),
-        activeSessionId: created.id,
+        ...prev,
+        folders: [folder, ...prev.folders],
+        sessions: sortSessions([session, ...prev.sessions]),
+        activeFolderId: folder.id,
       }))
-      sourceSession = created
+      sourceSession = session
     }
+    const resolvedSourceSession: ChatSession = sourceSession
 
     const workspaceContextId =
-      event.workspaceContextId?.trim() || sourceSession.activeWorkspaceContextId
+      event.workspaceContextId?.trim() || resolvedSourceSession.id
     const targetSession = deriveSessionWorkspaceContextView(sourceSession, workspaceContextId)
     const runId = genRunId()
     const timestamp = event.timestamp || Date.now()
@@ -705,7 +720,7 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
       .sendChat({
         sessionId: event.sessionId,
         workspaceContextId,
-        workspaceRoot: event.workspaceRoot?.trim() || targetSession.projectRef || undefined,
+        workspaceRoot: event.workspaceRoot?.trim() || targetSession.rootPath || undefined,
         messages: requestPayload,
         locale,
         space: targetSession.space,
@@ -737,7 +752,7 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
       messageId: string,
       options?: { restoreFiles?: boolean }
     ): Promise<Nullable<ChatMessage>> => {
-      const sessionId = stateRef.current.activeSessionId
+      const sessionId = stateRef.current.activeFolderId
       const rewoundMessage = await rewindSessionToMessage(messageId, options)
       clearQueuedSubmissionsForSession(sessionId)
 
@@ -764,7 +779,7 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
       }
 
       const sourceText = block.text.trim() || text.trim()
-      const workspaceContextId = session.activeWorkspaceContextId
+      const workspaceContextId = session.id
       if (sourceText.isBlank) {
         throw new RendererError('没有可翻译的思考过程。')
       }
@@ -790,7 +805,7 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
 
         if (nextSessionForDisk) {
           saveSessionToDisk(nextSessionForDisk, {
-            activeSessionId: stateRef.current.activeSessionId,
+            activeSessionId: stateRef.current.activeFolderId,
           })
         }
         return
@@ -840,7 +855,7 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
       })
 
       if (nextSessionForDisk) {
-        saveSessionToDisk(nextSessionForDisk, { activeSessionId: stateRef.current.activeSessionId })
+        saveSessionToDisk(nextSessionForDisk, { activeSessionId: stateRef.current.activeFolderId })
       }
     }
   )
@@ -866,18 +881,16 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
     }
 
     setState((prev) => {
-      const existingSession = prev.sessions.find((session) => session.id === event.sessionId)
-      const baseSession =
-        existingSession ??
-        createFreshSession({
-          id: event.sessionId,
-          createdAt: event.createdAt || timestamp,
-          kind: 'dev',
-        })
+      // event.sessionId 映射为 folder（dev 对话）；成员是其默认会话。
+      const existingFolder = prev.folders.find((folder) => folder.id === event.sessionId)
+      const existingSession = prev.sessions.find((session) => session.folderId === event.sessionId)
+      const fresh = existingFolder
+        ? null
+        : createFreshFolder({ id: event.sessionId, createdAt: event.createdAt || timestamp, kind: 'dev' })
+      const baseSession = existingSession ?? fresh!.session
       const isStreaming = event.isStreaming ?? baseSession.isStreaming
       const nextSession: ChatSession = {
         ...baseSession,
-        kind: 'dev',
         title: event.title,
         updatedAt: timestamp,
         messages: ensureGatewayTaskMessage(baseSession.messages, event),
@@ -895,12 +908,21 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
       }
       const sessions = [
         nextSession,
-        ...prev.sessions.filter((session) => session.id !== event.sessionId),
+        ...prev.sessions.filter((session) => session.id !== baseSession.id),
       ]
+      const folders = existingFolder
+        ? prev.folders.map((folder) =>
+            folder.id === event.sessionId
+              ? { ...folder, title: event.title, updatedAt: timestamp }
+              : folder
+          )
+        : [fresh!.folder, ...prev.folders]
 
       return {
+        ...prev,
+        folders,
         sessions: sortSessions(sessions),
-        activeSessionId: isFalse(event.activate) ? prev.activeSessionId : event.sessionId,
+        activeFolderId: isFalse(event.activate) ? prev.activeFolderId : event.sessionId,
       }
     })
     bumpConversationVersion()
@@ -923,13 +945,15 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
       if (messageText.isBlank) return
       const normalizedRef = projectRef.trim()
       const session = getActiveSession(stateRef.current)
-      const targetContext = session.workspaceContexts.find(
-        (context) =>
-          context.space === WorkspaceSpaceKind.Project &&
-          context.rootPath?.trim() === normalizedRef
+      // 在同 folder 的成员里找匹配 project 工作区的成员会话。
+      const targetContext = stateRef.current.sessions.find(
+        (member) =>
+          member.folderId === session.folderId &&
+          member.space === WorkspaceSpaceKind.Project &&
+          member.rootPath?.trim() === normalizedRef
       )
-      const workspaceContextId = targetContext?.id ?? session.activeWorkspaceContextId
-      const targetSession = deriveSessionWorkspaceContextView(session, workspaceContextId)
+      const workspaceContextId = targetContext?.id ?? session.id
+      const targetSession = targetContext ?? session
 
       const runId = genRunId()
       const timestamp = Date.now()
@@ -1057,29 +1081,22 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
     () =>
       deriveSessionWorkspaceContextView(
         currentSession,
-        currentSession.activeWorkspaceContextId
+        currentSession.id
       ),
     [currentSession]
   )
-  const currentWorkspaceContext = useMemo(
-    () =>
-      toNullable(
-        currentSession.workspaceContexts.find(
-          (context) => context.id === currentSession.activeWorkspaceContextId
-        )
-      ),
-    [currentSession]
-  )
+  // 成员即工作区：当前工作区 context 就是当前会话本身。
+  const currentWorkspaceContext = useMemo(() => toNullable(currentSession), [currentSession])
   const queuedSubmissions = selectQueuedSubmissionsForWorkspaceContext(
     queuedSubmissionsBySession,
     currentSession.id,
-    currentSession.activeWorkspaceContextId
+    currentSession.id
   )
   const queuedMessages = queuedSubmissions.map((item) => item.message)
   const nextQueuedSubmission = toNullable(queuedSubmissions[0])
   const activeWorkspaceContextStreamScopeId = getChatStreamScopeId(
     currentSession.id,
-    currentSession.activeWorkspaceContextId
+    currentSession.id
   )
 
   const { isLoading: isLoadingOlderMessages, loadOlderMessages } = useChatMessagePaging({
@@ -1113,7 +1130,7 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
     enabled: isDiskSessionHydrated,
     sessionId: currentSession.id,
     workspaceVersion: currentSession.workspaceVersion,
-    activeWorkspaceContextRootPath: currentWorkspaceSession.projectRef,
+    activeWorkspaceContextRootPath: currentWorkspaceSession.rootPath,
     activeWorkspaceContextBrowserSiteUrl: currentWorkspaceContext?.browserSiteUrl,
     activeWorkspaceContextSpace: currentWorkspaceSession.space,
     workspaceRootApi: rendererIpc.workspace,
@@ -1237,7 +1254,7 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
   const currentSessionValue = useMemo<ChatContextCurrentSessionSlice>(
     () => ({
       sessions: state.sessions,
-      activeSessionId: state.activeSessionId,
+      activeSessionId: state.activeFolderId,
       currentSession: currentWorkspaceSession,
       messages: currentWorkspaceSession.messages,
       queuedMessages,
@@ -1252,7 +1269,7 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
       conversationVersion,
       currentWorkspaceSession,
       queuedMessages,
-      state.activeSessionId,
+      state.activeFolderId,
       state.sessions,
     ]
   )
@@ -1319,21 +1336,21 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
   )
   const sessionListValue = useMemo<ChatSessionListContextValue>(() => {
     const activeSessionIsStreaming = sessionListItems.some(
-      (session) => session.id === state.activeSessionId && session.isStreaming
+      (session) => session.id === state.activeFolderId && session.isStreaming
     )
 
     return {
       sessions: sessionListItems,
-      activeSessionId: state.activeSessionId,
-      activeWorkspaceContextId: currentWorkspaceSession.activeWorkspaceContextId,
+      activeSessionId: state.activeFolderId,
+      activeWorkspaceContextId: currentWorkspaceSession.id,
       isStreaming: activeSessionIsStreaming,
       deletingSessionId: sessionActions.deletingSessionId,
     }
   }, [
-    currentWorkspaceSession.activeWorkspaceContextId,
+    currentWorkspaceSession.id,
     sessionActions.deletingSessionId,
     sessionListItems,
-    state.activeSessionId,
+    state.activeFolderId,
   ])
   const pagingValue = useMemo<ChatContextPagingSlice>(
     () => ({
