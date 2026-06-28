@@ -321,14 +321,14 @@ function MainApp(): ReactElement {
     </Suspense>
   )
   const chatSpaceDock = optionalWhen(
-    isBrowserLayoutCapablePage && hasStartedChatSession && !!chatTopBarSession,
+    isBrowserLayoutCapablePage && !!chatTopBarSession,
     <div className={styles.chatSpaceDock} data-chat-space-dock>
       <Suspense fallback={null}>
         <LazyChatTopBarControls
           currentSession={chatTopBarSession!}
           enabled={isBrowserLayoutCapablePage}
           region="dock"
-          showWorkspaceSwitcher={hasStartedChatSession}
+          showWorkspaceSwitcher
           browserStartPageActive={effectiveBrowserStartPageActive}
           onSelectProjectWorkspaceContext={selectOrCreateActiveSessionProjectWorkspaceContext}
           onSelectBrowserWorkspaceContext={selectOrCreateActiveSessionBrowserWorkspaceContext}

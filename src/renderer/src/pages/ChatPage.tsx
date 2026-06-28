@@ -185,6 +185,7 @@ function ChatPage({
         onCloseBrowserStartPage,
         onOpenBrowserStartPage,
       }}
+      showLandingWorkspaceControl={false}
       variant={chatPaneVariant}
       onOpenBrowserLink={browserSurface.openBrowserLink}
       onOpenFileChange={workspaceStageActions.onOpenFileChange}
