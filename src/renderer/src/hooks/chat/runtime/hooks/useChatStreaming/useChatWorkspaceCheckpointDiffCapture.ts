@@ -73,7 +73,7 @@ export function useChatWorkspaceCheckpointDiffCapture({
             sessionId: sourceSessionId,
             checkpointId,
             label: 'Run workspace diff',
-            rootPath: completedSession.projectRef,
+            rootPath: completedSession.rootPath,
           })
           deleteSnapshot = after
 

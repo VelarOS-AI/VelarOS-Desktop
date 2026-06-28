@@ -338,12 +338,12 @@ export function useChatExecutionSendMessage({
     )
 
     try {
-      const activeWorkspaceContext = currentSession.workspaceContexts.find(
+      const activeWorkspaceContext = [currentSession].find(
         (context) => context.id === activeWorkspaceContextId
       )
       await prepareWorkspaceForOutboundMessage(sessionId, {
         ensureWorkspacePayloadsHydrated: ensureSessionWorkspacePayloadsHydrated,
-        activeWorkspaceContextRootPath: currentSession.projectRef,
+        activeWorkspaceContextRootPath: currentSession.rootPath,
         activeWorkspaceContextBrowserSiteUrl: activeWorkspaceContext?.browserSiteUrl,
         activeWorkspaceContextSpace: currentSession.space,
         workspaceRootApi: rendererIpc.workspace,
@@ -367,7 +367,7 @@ export function useChatExecutionSendMessage({
           sessionId,
           checkpointId,
           label: checkpointLabel,
-          rootPath: currentSession.projectRef,
+          rootPath: currentSession.rootPath,
         })
       )
     } catch (error) {
@@ -415,7 +415,7 @@ export function useChatExecutionSendMessage({
     )
 
     if (currentSession.kind === 'dev') {
-      const activeRoot = currentSession.projectRef?.trim()
+      const activeRoot = currentSession.rootPath?.trim()
       if (activeRoot) {
         triggerInitSessionBranch(activeRoot, sessionId)
       }
@@ -424,7 +424,7 @@ export function useChatExecutionSendMessage({
     void sendChatExecutionRequest({
       sessionId,
       workspaceContextId: activeWorkspaceContextId,
-      workspaceRoot: currentSession.projectRef || undefined,
+      workspaceRoot: currentSession.rootPath || undefined,
       messages: requestPayload,
       modelContextView: buildModelContextViewPayload(currentSession, nextMessages),
       sessionLineage: buildSessionLineageContext(currentSession, {

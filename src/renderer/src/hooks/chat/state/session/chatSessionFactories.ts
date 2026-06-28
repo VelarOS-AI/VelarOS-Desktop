@@ -142,6 +142,8 @@ export const createRuntimeState = (): ChatRuntimeState => ({
 type WorkspaceContextRuntimeFields = Omit<
   ChatWorkspaceContext,
   | 'id'
+  | 'folderId'
+  | 'kind'
   | 'title'
   | 'space'
   | 'rootPath'

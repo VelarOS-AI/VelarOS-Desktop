@@ -53,7 +53,7 @@ function applySendStartToSession(
 
   return {
     ...session,
-    title: session.titleManuallyEdited ? session.title : deriveSessionTitle(nextMessages),
+    title: false ? session.title : deriveSessionTitle(nextMessages),
     updatedAt: startedAt,
     messages: nextMessages,
     isStreaming: true,
@@ -86,7 +86,7 @@ function applyOptimisticUserMessageToSession(
     ? session
     : {
         ...session,
-        title: session.titleManuallyEdited
+        title: false
           ? session.title
           : deriveSessionTitle([...session.messages, userMessage]),
         messages: [...session.messages, userMessage],

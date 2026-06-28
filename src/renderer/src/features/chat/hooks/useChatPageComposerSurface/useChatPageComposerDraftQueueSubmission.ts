@@ -135,10 +135,10 @@ export function useChatPageComposerDraftQueueSubmission({
     skills,
   })
 
-  const activeProjectRoot = currentSession.projectRef?.trim() || null
+  const activeProjectRoot = currentSession.rootPath?.trim() || null
   const activeOrchestratorProjectKey =
     currentSession.space === WorkspaceSpaceKind.Project && !currentSession.pureChatMode
-      ? activeProjectRoot?.trim() || currentSession.projectRef?.trim() || null
+      ? activeProjectRoot?.trim() || currentSession.rootPath?.trim() || null
       : null
   const composerDraft = useChatComposerDraftState({
     defaultGoalMode: currentSession.goalMode,

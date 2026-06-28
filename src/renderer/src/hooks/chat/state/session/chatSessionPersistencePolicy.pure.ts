@@ -21,7 +21,7 @@ function timelineHasPersistableMessages(
 export function sessionHasPersistableConversation(session: ChatSession): boolean {
   if (timelineHasPersistableMessages(session.messages, session.messagePaging)) return true
 
-  return session.workspaceContexts.some((context) => {
+  return [session].some((context) => {
     return timelineHasPersistableMessages(context.messages, context.messagePaging)
   })
 }
@@ -137,8 +137,8 @@ export function buildImmediateChatSessionPersistenceFingerprint(session: ChatSes
     checkpoints: buildCheckpointStructureFingerprint(session.checkpoints),
     runtimeInteraction: buildRuntimeInteractionFingerprint(session),
     crewAgentRuns: buildCrewAgentRunsFingerprint(session),
-    workspaceContexts: session.workspaceContexts.map(buildWorkspaceContextFingerprint),
-    projectRef: session.projectRef,
+    workspaceContexts: [session].map(buildWorkspaceContextFingerprint),
+    projectRef: session.rootPath,
     workspaceSourceRoot: session.workspaceSourceRoot,
   })
 }
