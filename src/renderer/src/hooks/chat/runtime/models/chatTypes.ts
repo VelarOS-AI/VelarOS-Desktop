@@ -381,6 +381,8 @@ export interface ChatSession {
   id: string
   /** 所属 folder id（= 容器/目录 id）。 */
   folderId: string
+  /** 从所属 folder 反范式下来的会话类型（chat/dev）；folder 内成员一致、创建即固定。 */
+  kind: ChatSessionKind
   title: string
   space: WorkspaceSpaceKind
   rootPath: Nullable<string>

@@ -204,6 +204,8 @@ export interface CreateWorkspaceContextOptions {
   id?: string
   /** 所属 folder id（= 容器 session id）；迁移期把分组键落到每个工作区上。 */
   folderId?: LooseOptional<string>
+  /** 从 folder 反范式下来的会话类型。 */
+  kind?: ChatSessionKind
   title?: string
   space?: WorkspaceSpaceKindValue
   rootPath?: LooseOptional<string>
@@ -220,6 +222,7 @@ export interface CreateWorkspaceContextOptions {
 export function createWorkspaceContext({
   id = genWorkspaceContextId(),
   folderId,
+  kind = 'chat',
   title,
   space = WorkspaceSpaceKind.Project,
   rootPath = null,
@@ -240,6 +243,7 @@ export function createWorkspaceContext({
   return {
     id,
     folderId: toNullable(folderId?.trim()) ?? '',
+    kind,
     title:
       title?.trim() ||
       (space === WorkspaceSpaceKind.Browser
@@ -280,6 +284,7 @@ export function createFolder({
 export interface CreateSessionOptions {
   id?: string
   folderId: string
+  kind?: ChatSessionKind
   createdAt?: number
   selectedModel?: string
   selectedProvider?: Nullable<ChatProviderId>
@@ -295,6 +300,7 @@ export interface CreateSessionOptions {
 export function createSession({
   id = genSessionId(),
   folderId,
+  kind = 'chat',
   createdAt = Date.now(),
   selectedModel = '',
   selectedProvider = null,
@@ -307,6 +313,7 @@ export function createSession({
   return createWorkspaceContext({
     id,
     folderId,
+    kind,
     space,
     rootPath: toNullable(projectRef?.trim()),
     browserSiteUrl,
@@ -349,6 +356,7 @@ export function createFreshFolder({
   const folder = createFolder({ id, createdAt, kind })
   const session = createSession({
     folderId: folder.id,
+    kind,
     createdAt,
     goalMode,
     pureChatMode,

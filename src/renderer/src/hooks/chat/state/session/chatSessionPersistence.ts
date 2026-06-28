@@ -1422,6 +1422,7 @@ export function createFolderMemberSession(
   if (!folder) return state
   const session = createSession({
     folderId,
+    kind: folder.kind,
     space: options.space,
     projectRef: options.projectRef,
     browserSiteUrl: options.browserSiteUrl,

@@ -66,13 +66,9 @@ function isPageSessionKind(kind: string): kind is PageSessionKind {
 }
 
 function hasSessionOrWorkspaceContextMessages(
-  session: Pick<ChatSession, 'messages' | 'messagePaging' | 'workspaceContexts'>
+  session: Pick<ChatSession, 'messages' | 'messagePaging'>
 ): boolean {
-  if (!session.messages.isEmpty || (session.messagePaging?.totalCount ?? 0) > 0) return true
-
-  return session.workspaceContexts.some(
-    (context) => !context.messages.isEmpty || (context.messagePaging?.totalCount ?? 0) > 0
-  )
+  return !session.messages.isEmpty || (session.messagePaging?.totalCount ?? 0) > 0
 }
 
 function App(): ReactElement {
@@ -285,15 +281,18 @@ function MainApp(): ReactElement {
         id: currentSession.id,
         kind: currentSession.kind,
         space: currentSession.space,
-        projectRef: currentSession.projectRef,
-        activeWorkspaceContextId: currentSession.activeWorkspaceContextId,
-        workspaceContexts: currentSession.workspaceContexts.map((context) => ({
-          id: context.id,
-          space: context.space,
-          title: context.title,
-          rootPath: context.rootPath,
-          browserSiteUrl: context.browserSiteUrl,
-        })),
+        // 成员即工作区：当前活跃成员投影为单条工作区；同 folder 兄弟成员在 Stage 5 切换器接入。
+        projectRef: currentSession.rootPath,
+        activeWorkspaceContextId: currentSession.id,
+        workspaceContexts: [
+          {
+            id: currentSession.id,
+            space: currentSession.space,
+            title: currentSession.title,
+            rootPath: currentSession.rootPath,
+            browserSiteUrl: currentSession.browserSiteUrl,
+          },
+        ],
         workspaceVersion: currentSession.workspaceVersion,
       }
     : null
