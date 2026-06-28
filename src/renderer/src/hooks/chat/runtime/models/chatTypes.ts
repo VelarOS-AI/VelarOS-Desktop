@@ -372,13 +372,15 @@ export interface ConversationBranch {
   state: Nullable<ConversationBranchState>
 }
 
-export interface ChatWorkspaceContext {
+/**
+ * ChatSession：工作区固定的「会话」（由旧 ChatWorkspaceContext 提升为一等公民）。
+ * 隶属于一个 ChatFolder（folderId）；workspace（space/rootPath/browserSiteUrl）创建即固定、不可改。
+ * state.sessions 是所有成员会话的扁平表；分组由 ChatFolder.memberSessionIds 表达。
+ */
+export interface ChatSession {
   id: string
-  /**
-   * 所属 folder id（迁移期可选）。终态：每个 workspaceContext 即一个工作区固定的 Session，
-   * 隶属于一个 ChatFolder；workspace（space/rootPath/browserSiteUrl）创建即固定。
-   */
-  folderId?: string
+  /** 所属 folder id（= 容器/目录 id）。 */
+  folderId: string
   title: string
   space: WorkspaceSpaceKind
   rootPath: Nullable<string>
@@ -417,61 +419,12 @@ export interface ChatWorkspaceContext {
   messagePaging: LooseOptional<ChatMessagePaging>
 }
 
-export interface ChatSession {
-  id: string
-  kind: ChatSessionKind
-  title: string
-  titleManuallyEdited: boolean
-  createdAt: number
-  updatedAt: number
-  goalMode: boolean
-  space: WorkspaceSpaceKind
-  pureChatMode: boolean
-  selectedProvider: Nullable<ChatProviderId>
-  selectedModel: string
-  /** 当前 active workspace context 的 project root 兼容投影。 */
-  projectRef: Nullable<string>
-  workspaceVersion: number
-  activeWorkspaceContextId: string
-  workspaceContexts: ChatWorkspaceContext[]
-  messages: ChatMessage[]
-  messageRunMarkers: ChatMessageRunMarker[]
-  isStreaming: boolean
-  runtime: ChatRuntimeState
-  contextView: Nullable<ChatSessionContextView>
-  contextViewStore: ChatSessionContextViewStore
-  trace: ChatTraceEvent[]
-  turnContexts: ChatTurnContextSnapshot[]
-  debugNetworkTrace: DebugNetworkEntry[]
-  debugIpcTrace: DebugIpcTapEvent[]
-  executionGraph: Nullable<StreamExecutionGraphPayload>
-  workerThreads: ChatWorkerThread[]
-  /** Crew workspace 后台 lane 的薄投影；完整 transcript/debug 仍通过 ref 指向既有存储。 */
-  crewAgentRuns: ChatWorkspaceCrewAgentRunRecord[]
-  /** 会话级线性回退检查点。 */
-  checkpoints: ConversationCheckpointTimeline
-  /** 旧版头部快照字段；新运行时保持 null。 */
-  headSnapshot: Nullable<ChatSessionHeadSnapshot>
-  /** 旧版会话分支字段；新运行时保持空数组。 */
-  branches: ConversationBranch[]
-  /** 线性主线 id，仍用于持久化 timeline key 与分页加载。 */
-  activeBranchId: string
-  /**
-   * 标志位：首个捕获到至少一个 git 根时记录其一（任意一个 git 根路径），表示该会话支持文件级回退。
-   * null = 尚未捕获或纯非 git 根会话（回退退化为仅对话）。
-   */
-  workspaceSourceRoot: Nullable<string>
-  /**
-   * 存在则表示该 session 的消息仅被部分加载，尚有更老的内容在磁盘上等待加载。
-   * null 表示全量加载完毕。
-   */
-  messagePaging: LooseOptional<ChatMessagePaging>
-}
+/** 过渡别名：旧 ChatWorkspaceContext 即新 ChatSession（成员会话）。逐簇迁移完后移除。 */
+export type ChatWorkspaceContext = ChatSession
 
 /**
  * Folder（用户语义的「目录」/一段对话）：旧 ChatSession 容器收缩成的轻量分组。
- * 成员是各自工作区固定的 ChatSession（由 ChatWorkspaceContext 提升而来）。
- * 迁移期：先引入类型，逐阶段把 workspaceContexts 迁到 folder.memberSessionIds。
+ * 成员是各自工作区固定的 ChatSession；分组由 memberSessionIds 表达，活跃成员 activeMemberSessionId。
  */
 export interface ChatFolder {
   id: string
@@ -487,8 +440,12 @@ export interface ChatFolder {
 }
 
 export interface ChatState {
+  /** 目录（旧 ChatSession 容器）。 */
+  folders: ChatFolder[]
+  /** 所有成员会话的扁平表（每个会话工作区固定）。 */
   sessions: ChatSession[]
-  activeSessionId: string
+  /** 当前活跃 folder；活跃成员会话 = folders.find(activeFolderId).activeMemberSessionId。 */
+  activeFolderId: string
 }
 
 export interface ChatComposerSubmission {
