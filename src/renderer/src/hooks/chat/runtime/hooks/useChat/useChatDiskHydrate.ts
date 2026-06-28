@@ -11,8 +11,23 @@ import {
   loadAllSessionsFromDisk,
   loadStartupSessionFromDisk,
 } from '../../../state/session/chatSessionDiskIO'
+import { deriveFoldersFromSessions } from '../../../state/session/chatSessionState'
 
 import { mergeDiskSessionsPreservingInMemory } from './chatDiskHydrateMerge.pure'
+
+/** 由活跃成员会话推出活跃 folder id（成员的 folderId）。 */
+function resolveActiveFolderId(
+  prev: ChatState,
+  sessions: readonly ChatSession[],
+  activeMemberId: string
+): string {
+  return (
+    sessions.find((session) => session.id === activeMemberId)?.folderId ||
+    prev.activeFolderId ||
+    sessions[0]?.folderId ||
+    ''
+  )
+}
 
 interface UseChatDiskHydrateOptions {
   initiallyHydrated?: boolean
@@ -59,13 +74,12 @@ export function useChatDiskHydrateEffect(
           queueMicrotask(() => {
             hydrateDebugTraceStoreFromSessions(merged)
           })
+          const activeMemberId = selectMergedActiveSessionId(prev, merged, startupState.activeSessionId)
           return {
+            ...prev,
+            folders: deriveFoldersFromSessions(prev.folders, merged),
             sessions: merged,
-            activeSessionId: selectMergedActiveSessionId(
-              prev,
-              merged,
-              startupState.activeFolderId
-            ),
+            activeFolderId: resolveActiveFolderId(prev, merged, activeMemberId),
           }
         })
       }
@@ -80,9 +94,12 @@ export function useChatDiskHydrateEffect(
         queueMicrotask(() => {
           hydrateDebugTraceStoreFromSessions(merged)
         })
+        const activeMemberId = selectMergedActiveSessionId(prev, merged, prev.activeFolderId)
         return {
+          ...prev,
+          folders: deriveFoldersFromSessions(prev.folders, merged),
           sessions: merged,
-          activeSessionId: selectMergedActiveSessionId(prev, merged, prev.activeFolderId),
+          activeFolderId: resolveActiveFolderId(prev, merged, activeMemberId),
         }
       })
     })()

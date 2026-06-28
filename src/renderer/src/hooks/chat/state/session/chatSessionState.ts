@@ -27,6 +27,7 @@ export {
   canSelectSessionWorkspaceContext,
   createFolderMemberSession,
   createInitialState,
+  deriveFoldersFromSessions,
   deriveSessionWorkspaceContextView,
   getActiveFolder,
   getActiveSession,

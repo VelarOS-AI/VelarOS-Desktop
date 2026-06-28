@@ -95,6 +95,40 @@ export function createInitialState(
   return { folders: [folder], sessions: [session], activeFolderId: folder.id }
 }
 
+/** 从成员会话（按 folderId 分组）派生/补全 folder 列表；磁盘恢复时把扁平成员重新归组。 */
+export function deriveFoldersFromSessions(
+  existingFolders: readonly ChatFolder[],
+  sessions: readonly ChatSession[]
+): ChatFolder[] {
+  const byId = new Map<string, ChatFolder>(existingFolders.map((folder) => [folder.id, folder]))
+  for (const session of sessions) {
+    const folderId = session.folderId?.trim()
+    if (!folderId) continue
+    const existing = byId.get(folderId)
+    if (existing) {
+      if (!existing.memberSessionIds.includes(session.id)) {
+        byId.set(folderId, {
+          ...existing,
+          memberSessionIds: [...existing.memberSessionIds, session.id],
+          updatedAt: Math.max(existing.updatedAt, session.updatedAt),
+        })
+      }
+      continue
+    }
+    byId.set(folderId, {
+      id: folderId,
+      kind: session.kind,
+      title: session.title,
+      titleManuallyEdited: false,
+      createdAt: session.createdAt,
+      updatedAt: session.updatedAt,
+      memberSessionIds: [session.id],
+      activeMemberSessionId: session.id,
+    })
+  }
+  return [...byId.values()]
+}
+
 function normalizeStoredChatProvider(value: unknown): Nullable<ChatProviderId> {
   return isString(value) && !value.isBlank ? (value as ChatProviderId) : null
 }
