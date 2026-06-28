@@ -89,7 +89,7 @@ function normalizeProjectRef(projectRef: LooseOptional<string>): Nullable<string
 function getActiveWorkspaceContext(
   currentSession?: LooseOptional<ChatSpaceSwitcherSessionContext>
 ): Nullable<ChatSpaceSwitcherWorkspaceContextSummary> {
-  const activeContextId = currentSession?.activeWorkspaceContextId?.trim()
+  const activeContextId = currentSession?.id?.trim()
   if (!activeContextId) return null
 
   return toNullable(
@@ -118,7 +118,7 @@ function pushBrowserSiteAction(
   }
 ): void {
   const active = input.context?.id
-    ? input.context.id === input.activeWorkspaceContextId
+    ? input.context.id === input.id
     : areBrowserSiteUrlsEquivalent(input.activeBrowserUrl, input.url)
 
   actions.push({
@@ -205,7 +205,7 @@ export function resolveChatSpaceSwitcherMenuActions({
   const activeBrowserUrl = toNullable(workspace.activeBrowserSiteContext?.url)
   const isBrowserStartPageActive = !!workspace.isBrowserStartPageActive && !activeBrowserUrl
   const activeWorkspaceContext = getActiveWorkspaceContext(currentSession)
-  const activeWorkspaceContextId = toNullable(currentSession?.activeWorkspaceContextId)
+  const activeWorkspaceContextId = toNullable(currentSession?.id)
   const activeBrowserWorkspaceContext =
     activeWorkspaceContext?.space === WorkspaceSpaceKind.Browser
       ? activeWorkspaceContext

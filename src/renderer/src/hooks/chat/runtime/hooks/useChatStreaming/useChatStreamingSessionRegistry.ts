@@ -48,14 +48,13 @@ export function useChatStreamingSessionRegistry({
   )
 
   const getSessionTextTail = useMemoizedFn((streamScopeId: string): string => {
-    const sourceSessionId = readChatStreamSourceSessionIdFromScope(streamScopeId)
-    const session = stateRef.current.sessions.find((entry) => entry.id === sourceSessionId)
     const streamWorkspaceContextId = getSessionStreamWorkspaceContextId(streamScopeId)
     if (!streamWorkspaceContextId) return ''
 
+    // 成员即工作区会话：直接按 streamWorkspaceContextId 找成员会话。
     const messages =
-      session?.workspaceContexts.find((context) => context.id === streamWorkspaceContextId)
-        ?.messages ?? []
+      stateRef.current.sessions.find((entry) => entry.id === streamWorkspaceContextId)?.messages ??
+      []
     const lastAssistantMessage = (messages ?? [])
       .slice()
       .reverse()
@@ -91,14 +90,11 @@ export function useChatStreamingSessionRegistry({
   )
 
   const isSessionAwaitingInteraction = useMemoizedFn((streamScopeId: string): boolean => {
-    const sourceSessionId = readChatStreamSourceSessionIdFromScope(streamScopeId)
     const streamWorkspaceContextId = getSessionStreamWorkspaceContextId(streamScopeId)
-    const session = stateRef.current.sessions.find((entry) => entry.id === sourceSessionId)
-    if (!session) return false
     if (!streamWorkspaceContextId) return false
 
-    const targetSession = session.workspaceContexts.find(
-      (context) => context.id === streamWorkspaceContextId
+    const targetSession = stateRef.current.sessions.find(
+      (entry) => entry.id === streamWorkspaceContextId
     )
     return !!targetSession && isAwaitingInteractionRunStatus(targetSession.runtime.status)
   })

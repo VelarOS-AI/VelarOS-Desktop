@@ -73,7 +73,7 @@ export function resolveChatComposerWorkspaceContextDraftScopeKey(session: {
   id: string
   activeWorkspaceContextId?: LooseOptional<string>
 }): string {
-  const workspaceContextId = session.activeWorkspaceContextId?.trim() ?? ''
+  const workspaceContextId = session.id?.trim() ?? ''
   if (workspaceContextId.isBlank) return session.id
 
   return `${session.id}:workspace:${workspaceContextId}`
@@ -276,7 +276,7 @@ export function useChatPageComposerDraftQueueSubmission({
   usePromptFeaturesEnabledBridge({
     onPromptFeaturesEnabled: handlePromptFeaturesEnabled,
     sessionId: currentSession.id,
-    workspaceContextId: currentSession.activeWorkspaceContextId,
+    workspaceContextId: currentSession.id,
   })
 
   // 批准整体切换工作区后自动续跑：发一条 guidance 消息，让 agent 在新工作区继续之前暂停的任务。
@@ -296,7 +296,7 @@ export function useChatPageComposerDraftQueueSubmission({
   useWorkspaceSwitchContinueBridge({
     onContinue: handleWorkspaceSwitchedContinue,
     sessionId: currentSession.id,
-    workspaceContextId: currentSession.activeWorkspaceContextId,
+    workspaceContextId: currentSession.id,
   })
 
   const submitQueuedComposerDraft = useMemoizedFn(

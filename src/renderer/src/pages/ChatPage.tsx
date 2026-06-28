@@ -127,7 +127,7 @@ function ChatPage({
     setRequestedSystemWorkspacePath(null)
     setSelectedWorkerThreadId(null)
     setSelectedRecalledMemory(null)
-  }, [session.activeWorkspaceContextId])
+  }, [session.id])
   const openWorkspacePathInStage = useMemoizedFn(async (path: string): Promise<boolean> => {
     const projectRoot = findWorkspaceRootForPath(path, workspace.projectRoots)
     if (!projectRoot) {
@@ -165,7 +165,7 @@ function ChatPage({
   })
   const scopedConversationRefreshKey = [
     conversationRefreshKey,
-    conversation.conversationState.activeWorkspaceContextId,
+    conversation.conversationState.id,
   ].join(':workspace:')
   const renderChatPane = (
     workspaceStageActions: ChatWorkspaceStageFileActions = EmptyChatWorkspaceStageFileActions
@@ -229,7 +229,7 @@ function ChatPage({
     <Suspense fallback={null}>
       <LazyChatDebugPaneSurface
         sessionId={session.id}
-        workspaceContextId={session.activeWorkspaceContextId}
+        workspaceContextId={session.id}
         workspaceRoot={session.rootPath}
         open={debug.open}
         onOpenChange={debug.onOpenChange}

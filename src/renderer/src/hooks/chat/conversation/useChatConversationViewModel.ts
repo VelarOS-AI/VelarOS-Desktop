@@ -72,7 +72,7 @@ function findLastUserMessage(messages: readonly ChatMessage[]): Nullable<ChatMes
 }
 
 export function resolveChatConversationScrollScopeKey(
-  session: Pick<ChatSession, 'id' | 'activeWorkspaceContextId'>
+  session: Pick<ChatSession, 'id'>
 ): string {
   const workspaceContextId = session.id.trim()
   if (workspaceContextId.isBlank) return session.id
