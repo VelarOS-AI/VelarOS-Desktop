@@ -189,12 +189,10 @@ export function resolveChatSpaceSwitcherItems({
     activeBrowserWorkspaceContext?.browserSiteUrl ??
     activeBrowserUrl ??
     toNullable(workspace.browserSiteUrls[0])
-  const projectLabel = projectRootPath
-    ? getWorkspaceLabel(projectRootPath)
-    : t('workspace.projectRoot')
-  const browserLabel = browserUrl
-    ? getBrowserWorkspaceLabel(browserUrl)
-    : t('workspace.browserSite')
+  // 顶部段标题固定为分类名（系统/项目/浏览器工作区），不随活跃成员变化；
+  // 具体工作区的名称在各自下拉里逐项展示。
+  const projectLabel = t('workspace.projectRoot')
+  const browserLabel = t('workspace.browserSite')
 
   return [
     {

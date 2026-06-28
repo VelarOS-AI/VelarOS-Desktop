@@ -68,8 +68,9 @@ test('space switcher marks system active when no project or browser context is a
     items.map((item) => [item.space, item.active, item.disabled, item.label]),
     [
       [WorkspaceSpaceKind.System, true, true, 'System'],
-      [WorkspaceSpaceKind.Project, false, false, 'repo'],
-      [WorkspaceSpaceKind.Browser, false, false, 'example.com'],
+      // 段标题固定为分类名（不再随活跃项目/浏览器变成 repo/url）。
+      [WorkspaceSpaceKind.Project, false, false, 'Project'],
+      [WorkspaceSpaceKind.Browser, false, false, 'Browser'],
     ]
   )
 })
@@ -94,8 +95,8 @@ test('space switcher keeps browser active while project remains selectable', () 
     items.map((item) => [item.space, item.active, item.disabled, item.label]),
     [
       [WorkspaceSpaceKind.System, false, false, 'System'],
-      [WorkspaceSpaceKind.Project, false, false, 'repo'],
-      [WorkspaceSpaceKind.Browser, true, true, 'docs.example.com'],
+      [WorkspaceSpaceKind.Project, false, false, 'Project'],
+      [WorkspaceSpaceKind.Browser, true, true, 'Browser'],
     ]
   )
 })
