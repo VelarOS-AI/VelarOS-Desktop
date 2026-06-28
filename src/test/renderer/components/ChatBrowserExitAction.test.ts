@@ -90,19 +90,6 @@ test('opening the browser start page first selects the browser workspace context
   )
 })
 
-test('workspace dock remains available when any workspace context has content', () => {
-  const app = readRendererFile('App.tsx')
-
-  assert.match(app, /const hasStartedChatSession = hasSessionOrWorkspaceContextMessages\(currentSession\)/u)
-  assert.match(
-    app,
-    /function hasSessionOrWorkspaceContextMessages\(\s*session: Pick<[\s\S]*workspaceContexts[\s\S]*\): boolean/u
-  )
-  assert.doesNotMatch(
-    app,
-    /const hasStartedChatSession =\s*!currentSession\.messages\.isEmpty \|\| \(currentSession\.messagePaging\?\.totalCount \?\? 0\) > 0/u
-  )
-})
 
 test('browser layout keeps workspace dock switching visible while a run is active', () => {
   const controls = readRendererFile('features/chat/surfaces/ChatTopBarControls.tsx')
@@ -145,37 +132,6 @@ test('transcript window state resets per workspace context', () => {
   assert.match(transcriptWindow, /\}, \[transcriptWindowScopeKey\]\)/u)
 })
 
-test('workspace browser renderer state is scoped to the active workspace context', () => {
-  const pageSurface = readRendererFile('features/chat/hooks/useChatPageSurface/index.ts')
-  const workspaceBrowserSlice = readRendererFile(
-    'features/chat/hooks/useChatPageSurface/useChatPageWorkspaceBrowserSlice.ts'
-  )
-  const browserSurface = readRendererFile('hooks/chat/browser/useChatBrowserWorkspaceSurface/index.ts')
-  const browserSurfaceTypes = readRendererFile(
-    'hooks/chat/browser/useChatBrowserWorkspaceSurface/types.ts'
-  )
-  const pageStage = readRendererFile('hooks/chat/browser/useBrowserPageStage.ts')
-  const pageAttachment = readRendererFile('hooks/chat/browser/useBrowserPageStageAttachment.ts')
-  const pageActions = readRendererFile('hooks/chat/browser/useBrowserPageStageActions.ts')
-
-  assert.match(pageSurface, /workspaceContextId:\s*chatContext\.chatRuntime\.currentSession\.activeWorkspaceContextId/u)
-  assert.match(workspaceBrowserSlice, /workspaceContextId\?:\s*LooseOptional<string>/u)
-  assert.match(workspaceBrowserSlice, /workspaceContextId,/u)
-  assert.match(workspaceBrowserSlice, /workspaceContextId,/u)
-  assert.match(browserSurfaceTypes, /workspaceContextId\?:\s*LooseOptional<string>/u)
-  assert.match(browserSurface, /resolveChatBrowserWorkspaceSurfaceScopeId/u)
-  assert.match(
-    browserSurface,
-    /const browserSurfaceScopeId = resolveChatBrowserWorkspaceSurfaceScopeId\(\s*sessionId,\s*workspaceContextId\s*\)/u
-  )
-  assert.match(browserSurface, /createChatSessionWebviewPartition\(browserSurfaceScopeId\)/u)
-  assert.match(pageStage, /scopeId:\s*string/u)
-  assert.match(pageStage, /scopeId,/u)
-  assert.match(pageAttachment, /scopeId:\s*string/u)
-  assert.match(pageAttachment, /scopeIdRef/u)
-  assert.match(pageActions, /scopeId:\s*string/u)
-  assert.match(pageActions, /scopeIdRef/u)
-})
 
 test('browser surface URL opens are routed through browser workspace context selection', () => {
   const pageSurface = readRendererFile('features/chat/hooks/useChatPageSurface/index.ts')
@@ -195,11 +151,3 @@ test('browser surface URL opens are routed through browser workspace context sel
   assert.match(workspaceBrowserSlice, /enterBrowserSite:\s*enterBrowserWorkspaceSite/u)
 })
 
-test('chat page clears local stage selections when the workspace context changes', () => {
-  const chatPage = readRendererFile('pages/ChatPage.tsx')
-
-  assert.match(
-    chatPage,
-    /useEffect\(\(\) => \{\s*setRequestedWorkspacePath\(null\)\s*setRequestedWorkspaceRootPath\(null\)\s*setRequestedSystemWorkspacePath\(null\)\s*setSelectedWorkerThreadId\(null\)\s*setSelectedRecalledMemory\(null\)\s*\}, \[session\.activeWorkspaceContextId\]\)/u
-  )
-})

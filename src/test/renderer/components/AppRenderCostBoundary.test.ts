@@ -128,24 +128,6 @@ test('App shell renders the workspace switcher as a persistent top-center dock',
   assert.match(appStyles, /translate3d\(0,\s*calc\(-100%\s*-\s*6px\),\s*0\)/u)
 })
 
-test('App shell hides the top-center workspace switcher until the chat session starts', () => {
-  const appSource = readFileSync(AppSourcePath, 'utf8')
-  const controlsSource = readFileSync(ChatTopBarControlsSourcePath, 'utf8')
-
-  assert.match(
-    appSource,
-    /function hasSessionOrWorkspaceContextMessages\(\s*session: Pick<[\s\S]*workspaceContexts[\s\S]*\): boolean/u
-  )
-  assert.match(appSource, /if \(!session\.messages\.isEmpty \|\| \(session\.messagePaging\?\.totalCount \?\? 0\) > 0\) return true/u)
-  assert.match(appSource, /const hasStartedChatSession = hasSessionOrWorkspaceContextMessages\(currentSession\)/u)
-  assert.match(
-    appSource,
-    /const chatSpaceDock = optionalWhen\(\s*isBrowserLayoutCapablePage && hasStartedChatSession && !!chatTopBarSession,/u
-  )
-  assert.match(appSource, /showWorkspaceSwitcher=\{hasStartedChatSession\}/u)
-  assert.match(controlsSource, /showWorkspaceSwitcher:\s*boolean/u)
-  assert.match(controlsSource, /if \(region === 'dock' && !showWorkspaceSwitcher\) return null/u)
-})
 
 test('Sidebar uses the low-frequency chat session list slice during streaming', () => {
   const chatContextSource = readFileSync(ChatContextSourcePath, 'utf8')

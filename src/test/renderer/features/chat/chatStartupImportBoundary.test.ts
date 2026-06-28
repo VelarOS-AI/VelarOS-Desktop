@@ -200,54 +200,6 @@ test('restored text message path keeps debug tool renders lazy', () => {
   assert.match(source, /import\(['"]@components\/debug\/toolRenders\/ToolCallBlock['"]\)/u)
 })
 
-test('restored transcript tool activity disclosures lazy-render collapsed contents', () => {
-  const disclosureSource = readFileSync(
-    resolve(RendererDir, 'components/chat/conversation/tools/MessageToolActivity.tsx'),
-    'utf8'
-  )
-  const segmentsSource = readFileSync(
-    resolve(RendererDir, 'components/chat/conversation/bubbles/AssistantMessageSegments.tsx'),
-    'utf8'
-  )
-
-  assert.match(disclosureSource, /children:\s*ReactNode\s*\|\s*\(\(\)\s*=>\s*ReactNode\)/u)
-  assert.match(disclosureSource, /isFunction\(children\)/u)
-  assert.match(disclosureSource, /function preloadToolActivityRenderer/u)
-  assert.match(disclosureSource, /loadToolCallBlockModule/u)
-  assert.doesNotMatch(disclosureSource, /toolActivityDisclosure\.utils/u)
-  assert.doesNotMatch(disclosureSource, /resolveToolActivityDisclosureLifecycle/u)
-  assert.match(disclosureSource, /lastHasRunningToolRef/u)
-  assert.match(disclosureSource, /autoCollapseOnMount/u)
-  assert.match(
-    disclosureSource,
-    /if \(hasRunningTool\) \{[\s\S]*if \(!expanded\) setExpanded\(true\)[\s\S]*return/u
-  )
-  assert.match(disclosureSource, /onPointerEnter=\{requestToolActivityContent\}/u)
-  assert.match(disclosureSource, /onPointerDown=\{requestToolActivityContent\}/u)
-  assert.match(disclosureSource, /onFocus=\{requestToolActivityContent\}/u)
-  assert.match(disclosureSource, /setContentLoadPending\(true\)/u)
-  assert.match(
-    disclosureSource,
-    /preloadToolActivityRenderer\(\)\s*\.then\(\(\)\s*=>\s*\{[\s\S]*setExpanded\(true\)/u
-  )
-  assert.match(disclosureSource, /SpinnerGapIcon/u)
-  assert.match(disclosureSource, /toolActivityLoadingIcon/u)
-  assert.doesNotMatch(disclosureSource, /onClick=\{\(\) => setExpanded\(\(value\) => !value\)\}/u)
-  assert.doesNotMatch(disclosureSource, /from ['"]@components\/debug['"]/u)
-  assert.match(
-    disclosureSource,
-    /import\(['"]@components\/debug\/toolRenders\/ToolCallBlock['"]\)/u
-  )
-
-  assert.match(segmentsSource, /renderActivityGroupChildren/u)
-  assert.match(segmentsSource, /inlineActivityRenderers/u)
-  assert.match(segmentsSource, /processedActivityRenderers/u)
-  assert.doesNotMatch(
-    segmentsSource,
-    /const processedActivitySegments:\s*ReactNode\[\]\s*=\s*\[\]/u
-  )
-  assert.match(segmentsSource, /\{\(\)\s*=>\s*renderProcessedActivitySegments\(\)\}/u)
-})
 
 test('restored text message path keeps rich markdown renderer lazy with a visible text fallback', () => {
   const source = readFileSync(

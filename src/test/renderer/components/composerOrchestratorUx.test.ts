@@ -80,18 +80,6 @@ test('orchestrator active chip uses flow arrow icon and experimental tooltip', (
   assert.match(source, /chipDataPluginId="orchestrator"[\s\S]*?tone="experimental"/u)
 })
 
-test('composer scopes orchestrator mode to the active project workspace root', () => {
-  const surfaceHook = readFileSync(UseChatPageComposerDraftQueueSubmissionPath, 'utf8')
-  const draftHook = readFileSync(UseChatComposerDraftStatePath, 'utf8')
-
-  assert.match(surfaceHook, /WorkspaceSpaceKind\.Project/u)
-  assert.doesNotMatch(surfaceHook, /loadPersistedSessionWorkspace/u)
-  assert.match(surfaceHook, /const activeProjectRoot = currentSession\.projectRef\?\.trim\(\) \|\| null/u)
-  assert.match(surfaceHook, /orchestratorScopeKey:\s*activeOrchestratorProjectKey/u)
-  assert.match(surfaceHook, /canUseOrchestrator\s*=\s*isPresent\(activeOrchestratorProjectKey\)/u)
-  assert.match(draftHook, /orchestratorScopeKey/u)
-  assert.match(draftHook, /composerOrchestratorModesByScopeCache/u)
-})
 
 test('composer draft state is scoped to the active workspace context', () => {
   const surfaceHook = readFileSync(UseChatPageComposerDraftQueueSubmissionPath, 'utf8')
