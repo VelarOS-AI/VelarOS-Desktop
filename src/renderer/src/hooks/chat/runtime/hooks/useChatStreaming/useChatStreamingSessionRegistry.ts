@@ -33,7 +33,7 @@ export function useChatStreamingSessionRegistry({
 }: UseChatStreamingSessionRegistryOptions): ChatStreamingSessionRegistry {
   const s = chatStreamingStore
 
-  const getActiveSessionId = useMemoizedFn((): string => stateRef.current.activeSessionId)
+  const getActiveSessionId = useMemoizedFn((): string => stateRef.current.activeFolderId)
 
   const getActiveStreamScopeId = useMemoizedFn((): string => {
     const activeSessionId = getActiveSessionId()

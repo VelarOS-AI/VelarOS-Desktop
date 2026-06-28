@@ -25,9 +25,9 @@ function selectMergedActiveSessionId(
 ): string {
   if (merged.some((session) => session.id === preferredActiveSessionId)) return preferredActiveSessionId
 
-  if (merged.some((session) => session.id === prev.activeSessionId)) return prev.activeSessionId
+  if (merged.some((session) => session.id === prev.activeFolderId)) return prev.activeFolderId
 
-  return merged[0]?.id ?? prev.activeSessionId
+  return merged[0]?.id ?? prev.activeFolderId
 }
 
 export function useChatDiskHydrateEffect(
@@ -64,7 +64,7 @@ export function useChatDiskHydrateEffect(
             activeSessionId: selectMergedActiveSessionId(
               prev,
               merged,
-              startupState.activeSessionId
+              startupState.activeFolderId
             ),
           }
         })
@@ -82,7 +82,7 @@ export function useChatDiskHydrateEffect(
         })
         return {
           sessions: merged,
-          activeSessionId: selectMergedActiveSessionId(prev, merged, prev.activeSessionId),
+          activeSessionId: selectMergedActiveSessionId(prev, merged, prev.activeFolderId),
         }
       })
     })()

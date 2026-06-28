@@ -71,9 +71,9 @@ export function useChatPersistence(
     }
 
     for (const session of plan.sessions) {
-      saveSessionToDisk(session, { activeSessionId: state.activeSessionId })
+      saveSessionToDisk(session, { activeSessionId: state.activeFolderId })
     }
-  }, [immediatePersistenceReady, state.activeSessionId, state.sessions])
+  }, [immediatePersistenceReady, state.activeFolderId, state.sessions])
 
   // ── 检测 isStreaming: true → false，立即写磁盘 ────────────────────────────
   useEffect(() => {
@@ -90,7 +90,7 @@ export function useChatPersistence(
     if (persistableFinished.isEmpty) return
 
     for (const session of persistableFinished) {
-      saveSessionToDisk(session, { activeSessionId: state.activeSessionId })
+      saveSessionToDisk(session, { activeSessionId: state.activeFolderId })
     }
 
     const sessionsForPayloads = getPersistableChatSessionsForDisk(state.sessions)
@@ -110,7 +110,7 @@ export function useChatPersistence(
       const current = stateRef.current
       const sessions = getPersistableChatSessionsForDisk(current.sessions)
       for (const session of sessions) {
-        saveSessionToDisk(session, { activeSessionId: current.activeSessionId })
+        saveSessionToDisk(session, { activeSessionId: current.activeFolderId })
       }
       if (sessions.isEmpty) return
       const fp = buildSessionWorkspacePayloadStateFingerprint(sessions)
@@ -130,7 +130,7 @@ export function useChatPersistence(
     const current = stateRef.current
     const sessions = getPersistableChatSessionsForDisk(current.sessions)
     for (const session of sessions) {
-      saveSessionToDiskSync(session, { activeSessionId: current.activeSessionId })
+      saveSessionToDiskSync(session, { activeSessionId: current.activeFolderId })
     }
     if (sessions.isEmpty) return
     persistChatSessionWorkspacePayloadsSync({

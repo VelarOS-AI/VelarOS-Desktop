@@ -19,9 +19,9 @@ function hasUsableChatState(candidate: unknown): candidate is ChatState {
   if (!isObject(candidate)) return false
 
   const state = candidate as Partial<ChatState>
-  if (!isArray(state.sessions) || !isString(state.activeSessionId)) return false
+  if (!isArray(state.sessions) || !isString(state.activeFolderId)) return false
 
-  return state.sessions.some((session) => session?.id === state.activeSessionId)
+  return state.sessions.some((session) => session?.id === state.activeFolderId)
 }
 
 function normalizeConversationVersion(value: unknown): number {

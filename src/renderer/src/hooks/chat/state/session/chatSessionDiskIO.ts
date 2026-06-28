@@ -34,7 +34,7 @@ export function saveSessionToDisk(
 ): void {
   void rendererIpc.chat.saveSessionState({
     sessionId: session.id,
-    activeSessionId: toOptional(options.activeSessionId),
+    activeSessionId: toOptional(options.activeFolderId),
     snapshot: serializeSessionForDiskSnapshot(session),
   })
 }
@@ -45,7 +45,7 @@ export function saveSessionToDiskSync(
 ): void {
   rendererIpc.chat.saveSessionStateSync({
     sessionId: session.id,
-    activeSessionId: toOptional(options.activeSessionId),
+    activeSessionId: toOptional(options.activeFolderId),
     snapshot: serializeSessionForDiskSnapshot(session),
   })
 }
