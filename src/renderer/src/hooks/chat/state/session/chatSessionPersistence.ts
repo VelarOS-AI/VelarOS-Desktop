@@ -47,6 +47,7 @@ import type {
 import {
   createFreshFolder,
   createRuntimeState,
+  createSession,
   createWorkspaceContext,
 } from './chatSessionFactories'
 import {
@@ -659,130 +660,6 @@ function normalizeBrowserWorkspaceContextUrl(value: unknown): Nullable<string> {
   return toNullable(normalizeBrowserDisplayUrl(value))
 }
 
-function normalizeStoredWorkspaceContexts(
-  session: ChatSession,
-  stored: StoredChatSession
-): {
-  activeWorkspaceContextId: string
-  workspaceContexts: ChatWorkspaceContext[]
-} {
-  const rawContexts = isArray((stored as { workspaceContexts?: unknown }).workspaceContexts)
-    ? ((stored as { workspaceContexts: unknown[] }).workspaceContexts)
-    : []
-  const workspaceContexts = rawContexts
-    .map((context) => normalizeStoredWorkspaceContext(context, session))
-    .filter((context): context is ChatWorkspaceContext => !!context)
-  const storedActiveWorkspaceContextId =
-    (stored as { activeWorkspaceContextId?: unknown }).id
-  const activeWorkspaceContextId =
-    isNonBlankString(storedActiveWorkspaceContextId) &&
-    workspaceContexts.some((context) => context.id === storedActiveWorkspaceContextId.trim())
-      ? storedActiveWorkspaceContextId.trim()
-      : (workspaceContexts[0]?.id ?? '')
-
-  return {
-    activeWorkspaceContextId,
-    workspaceContexts,
-  }
-}
-
-function hasIsolatedStoredWorkspaceContextMetadata(stored: StoredChatSession): boolean {
-  const activeWorkspaceContextId = (stored as { activeWorkspaceContextId?: unknown }).id
-  if (!isNonBlankString(activeWorkspaceContextId)) return false
-
-  const workspaceContexts = (stored as { workspaceContexts?: unknown }).workspaceContexts
-  if (!isArray(workspaceContexts)) return false
-
-  return workspaceContexts.some((context) => {
-    if (!context || !isObject(context)) return false
-
-    const contextId = (context as Record<string, unknown>).id
-    return isNonBlankString(contextId) && contextId.trim() === activeWorkspaceContextId.trim()
-  })
-}
-
-function normalizeStoredWorkspaceContext(
-  value: unknown,
-  session: ChatSession
-): Nullable<ChatWorkspaceContext> {
-  if (!value || !isObject(value)) return null
-  const record = value as Record<string, unknown>
-  if (!isNonBlankString(record.id)) return null
-
-  const contextView = normalizeRestoredContextView(record.contextView as StoredChatSession['contextView'])
-  const checkpoints = normalizeStoredCheckpoints(record.checkpoints)
-  const storedSpace = normalizeWorkspaceContextSpace(record.space, WorkspaceSpaceKind.Project)
-  const storedRootPath = normalizeProjectRef(record.rootPath)
-  // 迁移：历史上「无根 Project」被 UI 当作系统工作区，但 space 仍是 Project，导致切回系统会
-  // 新建空 System context、把对话遗弃在此。规整为正规 System，旧内容自动归位。
-  const migratedSpace =
-    storedSpace === WorkspaceSpaceKind.Project && !storedRootPath?.trim()
-      ? WorkspaceSpaceKind.System
-      : storedSpace
-  const defaultContext = createWorkspaceContext({
-    id: record.id,
-    title: optionalWhen(isString, record.title),
-    space: migratedSpace,
-    rootPath: storedRootPath,
-    browserSiteUrl: normalizeBrowserWorkspaceContextUrl(record.browserSiteUrl),
-    goalMode: Object.hasOwn(record, 'goalMode') ? isTrue(record.goalMode) : false,
-    pureChatMode: Object.hasOwn(record, 'pureChatMode') ? isTrue(record.pureChatMode) : false,
-    workspaceVersion:
-      Object.hasOwn(record, 'workspaceVersion') && isFiniteNumber(record.workspaceVersion)
-        ? record.workspaceVersion
-        : 0,
-    selectedProvider: Object.hasOwn(record, 'selectedProvider')
-      ? normalizeStoredChatProvider(record.selectedProvider)
-      : null,
-    selectedModel: Object.hasOwn(record, 'selectedModel') && isString(record.selectedModel)
-      ? record.selectedModel.trim()
-      : '',
-    createdAt: isNumber(record.createdAt) ? record.createdAt : session.createdAt,
-    updatedAt: isNumber(record.updatedAt) ? record.updatedAt : session.updatedAt,
-  })
-
-  return {
-    ...defaultContext,
-    messages: isArray(record.messages) ? (record.messages as ChatMessage[]) : [],
-    messageRunMarkers: isArray(record.messageRunMarkers)
-      ? (record.messageRunMarkers as ChatSession['messageRunMarkers'])
-      : [],
-    isStreaming: false,
-    runtime: normalizeRestoredRuntime({
-      isStreaming: isTrue(record.isStreaming),
-      runtime: isObject(record.runtime) ? (record.runtime as ChatSession['runtime']) : undefined,
-    } as StoredChatSession),
-    contextView,
-    contextViewStore: normalizeRestoredContextViewStore(
-      record as StoredChatSession,
-      contextView
-    ),
-    trace: isArray(record.trace) ? (record.trace as ChatSession['trace']) : [],
-    turnContexts: isArray(record.turnContexts)
-      ? (record.turnContexts as ChatSession['turnContexts'])
-      : [],
-    debugNetworkTrace: isArray(record.debugNetworkTrace)
-      ? (record.debugNetworkTrace as ChatSession['debugNetworkTrace'])
-      : [],
-    debugIpcTrace: isArray(record.debugIpcTrace)
-      ? (record.debugIpcTrace as ChatSession['debugIpcTrace'])
-      : [],
-    executionGraph: null,
-    workerThreads: normalizeStoredWorkerThreads(record.workerThreads),
-    crewAgentRuns: normalizeStoredCrewAgentRuns(record.crewAgentRuns),
-    checkpoints,
-    headSnapshot: null,
-    ...normalizeStoredBranches(
-      record.branches,
-      isString(record.activeBranchId) ? record.activeBranchId : defaultContext.activeBranchId,
-      isNumber(record.createdAt) ? record.createdAt : session.createdAt
-    ),
-    workspaceSourceRoot: isNonBlankString(record.workspaceSourceRoot)
-      ? record.workspaceSourceRoot
-      : null,
-    messagePaging: normalizeStoredMessagePaging(record.messagePaging),
-  }
-}
 
 /**
  * workspace context 与顶层 session 视图之间「同名逐字 round-trip」的字段清单——
@@ -824,31 +701,6 @@ type WorkspaceContextStateFields = Pick<
   (typeof WORKSPACE_CONTEXT_VIEW_FIELDS)[number]
 >
 
-/** 从 session 视图或 context 中提取同名逐字字段（两个方向共用，保证对称）。 */
-function pickWorkspaceContextViewFields(
-  source: Pick<ChatSession, (typeof WORKSPACE_CONTEXT_VIEW_FIELDS)[number]>
-): WorkspaceContextStateFields {
-  const result = {} as Record<string, unknown>
-  for (const field of WORKSPACE_CONTEXT_VIEW_FIELDS) {
-    result[field] = source[field]
-  }
-  return result as WorkspaceContextStateFields
-}
-
-function applyWorkspaceContextView(
-  session: ChatSession,
-  context: ChatWorkspaceContext
-): ChatSession {
-  return {
-    ...session,
-    ...pickWorkspaceContextViewFields(context),
-    // 名称不一致 / 需派生的字段显式覆盖（须在 spread 之后）。
-    // pureChatMode 已是 context 自有字段，由上面的逐字投影带出，不再从 space 派生。
-    space: context.space,
-    goalMode: context.space === WorkspaceSpaceKind.System ? false : context.goalMode,
-    projectRef: context.rootPath,
-  }
-}
 
 const WorkspaceCrewRunStatuses = new Set<ChatWorkspaceCrewRunStatus>([
   'idle',
@@ -1139,10 +991,7 @@ function liftWorkspaceAutoApprovalNoticeFromMessages(session: ChatSession): Chat
 // ─── 磁盘恢复 ─────────────────────────────────────────────────────────────────
 
 export function restoreSessionFromDisk(stored: StoredChatSession): ChatSession {
-  if (!hasIsolatedStoredWorkspaceContextMetadata(stored)) {
-    throw new AppError('VALIDATION', 'Cannot restore chat session without isolated workspace context metadata')
-  }
-
+  // 成员即会话：每条磁盘记录就是一个工作区固定的成员会话，无需容器内 context 隔离元数据校验。
   const allMessages = stored.messages ?? []
   const totalCount = allMessages.length
   const storedMessagePaging = normalizeStoredMessagePaging(stored.messagePaging)
@@ -1207,7 +1056,6 @@ export function restoreSessionFromDisk(stored: StoredChatSession): ChatSession {
         pureChatMode: stored.pureChatMode,
       }),
       title: storedTitle || derivedTitle,
-      titleManuallyEdited,
       selectedProvider: normalizeStoredChatProvider(stored.selectedProvider),
       selectedModel: (stored.selectedModel ?? '').trim(),
       turnContexts: stored.turnContexts ?? [],
@@ -1216,7 +1064,7 @@ export function restoreSessionFromDisk(stored: StoredChatSession): ChatSession {
       executionGraph: null,
       workerThreads: normalizeStoredWorkerThreads(stored.workerThreads),
       crewAgentRuns: normalizeStoredCrewAgentRuns(stored.crewAgentRuns),
-      projectRef: normalizeProjectRef(stored.projectRef) ?? normalizeProjectRef(stored.workspaceSourceRoot),
+      rootPath: normalizeProjectRef((stored as { rootPath?: unknown }).rootPath) ?? normalizeProjectRef(stored.workspaceSourceRoot),
       checkpoints,
       headSnapshot: null,
       ...normalizeStoredBranches(
@@ -1238,20 +1086,8 @@ export function restoreSessionFromDisk(stored: StoredChatSession): ChatSession {
       workspaceVersion: stored.workspaceVersion ?? 0,
     }) as ChatSession
   )
-  const workspaceContextState = normalizeStoredWorkspaceContexts(restored, stored)
-  const sessionWithWorkspaceContexts = {
-    ...restored,
-    activeWorkspaceContextId: workspaceContextState.id,
-    workspaceContexts: workspaceContextState.workspaceContexts,
-  }
-  const activeWorkspaceContext =
-    workspaceContextState.workspaceContexts.find(
-      (context) => context.id === workspaceContextState.id
-    ) ?? workspaceContextState.workspaceContexts[0]
-
-  return activeWorkspaceContext
-    ? applyWorkspaceContextView(sessionWithWorkspaceContexts, activeWorkspaceContext)
-    : sessionWithWorkspaceContexts
+  // 成员即会话：恢复出的 restored 本身就是一个工作区固定的成员会话，无需再水化容器内 contexts。
+  return restored
 }
 
 // ─── 磁盘序列化 ───────────────────────────────────────────────────────────────
@@ -1298,79 +1134,6 @@ function pushTimeline(
     messages,
     messagePaging: toNullable(messagePaging),
   })
-}
-
-function pickWorkspaceContextStateFromSessionView(session: ChatSession): WorkspaceContextStateFields {
-  return pickWorkspaceContextViewFields(session)
-}
-
-export function syncSessionActiveWorkspaceContext(session: ChatSession): ChatSession {
-  const activeWorkspaceContextId = session.id.trim()
-  if (activeWorkspaceContextId.isBlank) return session
-
-  const activeContext = session.workspaceContexts.find(
-    (context) => context.id === activeWorkspaceContextId
-  )
-  if (!activeContext) return session
-  // 仅当顶层视图确为更新的提交（updatedAt 推进过 active context）才回灌规范态：
-  // 真实写入一律走 updateSessionWorkspaceContext 并推进 updatedAt，因此该门控不会丢失
-  // 已提交改动；它同时保证「未推进 updatedAt 的陈旧顶层投影」不会在切换时覆盖 outgoing context。
-  if (session.updatedAt <= activeContext.updatedAt) return session
-
-  const syncedContext: ChatWorkspaceContext = {
-    ...activeContext,
-    title: activeContext.title || session.title || 'Workspace',
-    space: session.space,
-    rootPath: session.projectRef ?? activeContext.rootPath,
-    updatedAt: session.updatedAt,
-    ...pickWorkspaceContextStateFromSessionView(session),
-  }
-
-  return {
-    ...session,
-    workspaceContexts: session.workspaceContexts.map((context) =>
-      context.id === activeWorkspaceContextId ? syncedContext : context
-    ),
-  }
-}
-
-export function selectSessionWorkspaceContext(
-  session: ChatSession,
-  contextId: string
-): ChatSession {
-  const normalizedContextId = contextId.trim()
-  if (!normalizedContextId) return session
-
-  const synced = syncSessionActiveWorkspaceContext(session)
-  const target = synced.workspaceContexts.find((context) => context.id === normalizedContextId)
-  if (!target) return synced
-
-  return applyWorkspaceContextView(
-    {
-      ...synced,
-      activeWorkspaceContextId: target.id,
-    },
-    target
-  )
-}
-
-export function deriveSessionWorkspaceContextView(
-  session: ChatSession,
-  contextId: string
-): ChatSession {
-  const normalizedContextId = contextId.trim()
-  if (!normalizedContextId) return session
-
-  const target = session.workspaceContexts.find((context) => context.id === normalizedContextId)
-  if (!target) return session
-
-  return applyWorkspaceContextView(
-    {
-      ...session,
-      activeWorkspaceContextId: target.id,
-    },
-    target
-  )
 }
 
 export function canSelectSessionWorkspaceContext(folderId: LooseOptional<string>): boolean {
@@ -1528,18 +1291,17 @@ function stripSessionSnapshotMessages(stored: Record<string, unknown>): Record<s
 }
 
 function collectWorkspaceContextWorkerThreads(session: ChatSession): Array<Record<string, unknown>> {
-  return session.workspaceContexts.flatMap((context) =>
-    context.workerThreads.map((thread) => ({
-      ...thread,
-      workspaceContextId: context.id,
-    }))
-  )
+  // 成员即工作区：worker threads 直接取自该成员会话。
+  return session.workerThreads.map((thread) => ({
+    ...thread,
+    workspaceContextId: session.id,
+  }))
 }
 
 export function serializeSessionForDiskSnapshot(
   session: ChatSession
 ): ChatSessionStateSaveSnapshot {
-  const normalizedSession = syncSessionActiveWorkspaceContext(session)
+  const normalizedSession = session
   const stored = JSON.parse(serializeSessionForDisk(normalizedSession)) as Record<string, unknown>
   const timelines: ChatSessionStateTimelineSnapshot[] = []
   const activeBranchId = normalizedSession.activeBranchId || 'main'
@@ -1547,14 +1309,6 @@ export function serializeSessionForDiskSnapshot(
 
   pushTimeline(timelines, activeTimelineKey, normalizedSession.messages, normalizedSession.messagePaging)
 
-  for (const context of normalizedSession.workspaceContexts) {
-    const contextActiveBranchId = context.activeBranchId || 'main'
-    const contextActiveTimelineKey = workspaceContextTimelineKey(
-      context.id,
-      branchTimelineKey(contextActiveBranchId)
-    )
-    pushTimeline(timelines, contextActiveTimelineKey, context.messages, context.messagePaging)
-  }
 
   return {
     version: 4,
