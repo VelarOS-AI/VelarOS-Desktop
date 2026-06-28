@@ -21,23 +21,29 @@ function resolveWorkspaceContextUpdatedAt(context: ChatWorkspaceContext): number
   return context.runtime.lastRunStartedAt ?? context.updatedAt
 }
 
+/**
+ * 一个成员会话 → 一个列表项。`id` = folderId（分组/会话维度），`workspaceContextId` = 成员会话 id
+ * （选择维度，selectSession(folderId, memberId) 用）。同 folder 的成员项共享 id，天然可按 folder 分组。
+ */
 export function toChatSessionListItems(session: ChatSession): ChatSessionListItem[] {
-  return [session].map((context) => ({
-    id: session.id,
-    itemId: resolveChatSessionListItemId(session.id, context.id),
-    workspaceContextId: context.id,
-    workspaceTitle: context.title,
-    workspaceSpace: context.space as WorkspaceSpaceKind,
-    workspaceRoot: context.rootPath,
-    browserSiteUrl: context.browserSiteUrl,
-    kind: session.kind,
-    title: session.title,
-    createdAt: context.createdAt,
-    updatedAt: resolveWorkspaceContextUpdatedAt(context),
-    isStreaming: context.isStreaming,
-    isEmpty: !hasWorkspaceContextMessages(context),
-    crewAgentRuns: session.crewAgentRuns,
-  }))
+  return [
+    {
+      id: session.folderId,
+      itemId: resolveChatSessionListItemId(session.folderId, session.id),
+      workspaceContextId: session.id,
+      workspaceTitle: session.title,
+      workspaceSpace: session.space as WorkspaceSpaceKind,
+      workspaceRoot: session.rootPath,
+      browserSiteUrl: session.browserSiteUrl,
+      kind: session.kind,
+      title: session.title,
+      createdAt: session.createdAt,
+      updatedAt: resolveWorkspaceContextUpdatedAt(session),
+      isStreaming: session.isStreaming,
+      isEmpty: !hasWorkspaceContextMessages(session),
+      crewAgentRuns: session.crewAgentRuns,
+    },
+  ]
 }
 
 /**
