@@ -239,7 +239,7 @@ export function createWorkspaceContext({
       : null
   return {
     id,
-    ...(toNullable(folderId?.trim()) ? { folderId: folderId!.trim() } : {}),
+    folderId: toNullable(folderId?.trim()) ?? '',
     title:
       title?.trim() ||
       (space === WorkspaceSpaceKind.Browser
