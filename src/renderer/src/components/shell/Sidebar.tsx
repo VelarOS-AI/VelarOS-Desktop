@@ -1,7 +1,7 @@
 import { type ReactElement } from 'react'
 import { StopIcon } from '@phosphor-icons/react'
 
-import { type WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
+import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import { Button } from '@velaros/ui/primitives/buttons/Button'
 import { Text } from '@velaros/ui/primitives/display/Text'
 import { Divider } from '@velaros/ui/primitives/layout/Divider'
@@ -114,7 +114,14 @@ export function SidebarPreview(): ReactElement {
 const cx = StyleUtils.bindCx(styles)
 
 export function Sidebar({ control }: SidebarProps): ReactElement {
-  const { activePageId, onNavigate, collapsed, onToggleSidebar, onOpenChatDebugPanel } = control
+  const {
+    activePageId,
+    onNavigate,
+    collapsed,
+    onToggleSidebar,
+    onOpenChatDebugPanel,
+    onShowBrowserStartPage,
+  } = control
   const { debugFeaturesEnabled } = useRendererPreferences()
   const pageGateContext: PageGateContext = { debugFeaturesEnabled }
   const visibleNavigationPages = getVisibleNavigationPageDefinitions(pageGateContext)
@@ -218,7 +225,10 @@ export function Sidebar({ control }: SidebarProps): ReactElement {
     },
     onAddWorkspaceToFolder: (folderId: string, space: WorkspaceSpaceKind): void => {
       void addWorkspaceToFolder(folderId, space).then((added) => {
-        if (added) routeToSessionKind(activeSessionKind ?? 'chat')
+        if (!added) return
+        routeToSessionKind(activeSessionKind ?? 'chat')
+        // 浏览器工作区:成员已建好,翻开浏览器起始页进入浏览器视图。
+        if (space === WorkspaceSpaceKind.Browser) onShowBrowserStartPage?.()
       })
     },
     onSelectSession: selectSession,

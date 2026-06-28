@@ -213,6 +213,10 @@ function MainApp(): ReactElement {
 
     setBrowserStartPageActive(true)
   }, [selectOrCreateActiveSessionBrowserWorkspaceContext])
+  // 侧边栏新增浏览器工作区后进入浏览器：成员已由 addWorkspaceToFolder 创建+选中，这里只翻起始页开关。
+  const showBrowserStartPage = useCallback((): void => {
+    setBrowserStartPageActive(true)
+  }, [])
   const closeBrowserStartPage = useCallback((): void => {
     setBrowserStartPageActive(false)
     setBrowserLayoutActive(false)
@@ -385,6 +389,7 @@ function MainApp(): ReactElement {
               collapsed: sidebarCollapsed,
               onToggleSidebar: toggleSidebar,
               onOpenChatDebugPanel: openChatDebugPanel,
+              onShowBrowserStartPage: showBrowserStartPage,
             }}
           />
         }
