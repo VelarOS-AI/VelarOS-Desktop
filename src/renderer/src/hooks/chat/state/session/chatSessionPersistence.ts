@@ -659,14 +659,6 @@ function normalizeBrowserWorkspaceContextUrl(value: unknown): Nullable<string> {
   return toNullable(normalizeBrowserDisplayUrl(value))
 }
 
-function deriveBrowserWorkspaceContextTitle(browserSiteUrl: Nullable<string>): string {
-  if (!browserSiteUrl) return 'Browser'
-  const withoutProtocol = browserSiteUrl.replace(/^[a-z][a-z0-9+.-]*:\/\//iu, '')
-  const hostWithAuth = withoutProtocol.split(/[/?#]/u)[0]?.trim()
-  const host = hostWithAuth?.split('@').pop()?.split(':')[0]?.trim()
-  return host || 'Browser'
-}
-
 function normalizeStoredWorkspaceContexts(
   session: ChatSession,
   stored: StoredChatSession
@@ -1381,211 +1373,110 @@ export function deriveSessionWorkspaceContextView(
   )
 }
 
-export function canSelectSessionWorkspaceContext(session: ChatSession): boolean {
-  return !!session
+export function canSelectSessionWorkspaceContext(folderId: LooseOptional<string>): boolean {
+  return !!toNullable(folderId?.trim())
 }
 
-export function updateSessionWorkspaceContext(
-  session: ChatSession,
-  contextId: string,
+/** 更新指定成员会话（成员即视图，不再有容器投影）。 */
+export function updateSession(
+  state: ChatState,
+  sessionId: string,
   updater: (session: ChatSession) => ChatSession
-): ChatSession {
-  const normalizedContextId = contextId.trim()
-  if (!normalizedContextId) return session
-
-  const synced = syncSessionActiveWorkspaceContext(session)
-  const targetContext = synced.workspaceContexts.find(
-    (context) => context.id === normalizedContextId
-  )
-  if (!targetContext) return synced
-
-  const targetView = applyWorkspaceContextView(
-    {
-      ...synced,
-      activeWorkspaceContextId: targetContext.id,
-    },
-    targetContext
-  )
-  const updatedView = updater(targetView)
-  const updatedContext: ChatWorkspaceContext = {
-    ...targetContext,
-    title: targetContext.title || updatedView.title || 'Workspace',
-    space: updatedView.space,
-    rootPath: updatedView.projectRef,
-    updatedAt: updatedView.updatedAt,
-    ...pickWorkspaceContextStateFromSessionView(updatedView),
+): ChatState {
+  return {
+    ...state,
+    sessions: state.sessions.map((session) =>
+      session.id === sessionId ? updater(session) : session
+    ),
   }
-  const workspaceContexts = synced.workspaceContexts.map((context) =>
-    context.id === targetContext.id ? updatedContext : context
-  )
-  const withUpdatedContext: ChatSession = {
-    ...synced,
-    updatedAt: Math.max(synced.updatedAt, updatedView.updatedAt),
-    workspaceContexts,
+}
+
+/** 把某成员会话设为活跃（并把其所属 folder 设为活跃 folder）。 */
+export function selectFolderMemberSession(state: ChatState, sessionId: string): ChatState {
+  const session = state.sessions.find((entry) => entry.id === sessionId)
+  if (!session) return state
+  return {
+    ...state,
+    activeFolderId: session.folderId,
+    folders: state.folders.map((folder) =>
+      folder.id === session.folderId
+        ? { ...folder, activeMemberSessionId: sessionId, updatedAt: Date.now() }
+        : folder
+    ),
   }
+}
 
-  if (synced.activeWorkspaceContextId !== targetContext.id) return withUpdatedContext
+export interface CreateFolderMemberSessionOptions {
+  space: WorkspaceSpaceKind
+  projectRef?: LooseOptional<string>
+  browserSiteUrl?: LooseOptional<string>
+}
 
-  return applyWorkspaceContextView(withUpdatedContext, updatedContext)
+/** 在某 folder 内新建一个工作区固定的成员会话并置活跃（允许同类型多个）。 */
+export function createFolderMemberSession(
+  state: ChatState,
+  folderId: string,
+  options: CreateFolderMemberSessionOptions
+): ChatState {
+  const folder = state.folders.find((entry) => entry.id === folderId)
+  if (!folder) return state
+  const session = createSession({
+    folderId,
+    space: options.space,
+    projectRef: options.projectRef,
+    browserSiteUrl: options.browserSiteUrl,
+  })
+  return {
+    ...state,
+    sessions: [...state.sessions, session],
+    activeFolderId: folderId,
+    folders: state.folders.map((entry) =>
+      entry.id === folderId
+        ? {
+            ...entry,
+            memberSessionIds: [...entry.memberSessionIds, session.id],
+            activeMemberSessionId: session.id,
+            updatedAt: Date.now(),
+          }
+        : entry
+    ),
+  }
+}
+
+/** 在某 folder 找同 space+target 的成员；有则选中，无则新建（forceNew 强制新建）。 */
+export function selectOrCreateFolderMemberSession(
+  state: ChatState,
+  folderId: string,
+  options: CreateFolderMemberSessionOptions & { forceNew?: boolean }
+): ChatState {
+  if (!options.forceNew) {
+    const projectRef = toNullable(options.projectRef?.trim())
+    const browserSiteUrl = normalizeBrowserWorkspaceContextUrl(options.browserSiteUrl)
+    const existing = state.sessions.find((session) => {
+      if (session.folderId !== folderId || session.space !== options.space) return false
+      if (options.space === WorkspaceSpaceKind.Project) return session.rootPath?.trim() === projectRef
+      if (options.space === WorkspaceSpaceKind.Browser) return session.browserSiteUrl === browserSiteUrl
+      return true
+    })
+    if (existing) return selectFolderMemberSession(state, existing.id)
+  }
+  return createFolderMemberSession(state, folderId, options)
 }
 
 export function rewindSessionWorkspaceContextBeforeMessage(
   session: ChatSession,
-  contextId: string,
+  _contextId: string,
   messageId: string,
   now: number = Date.now()
 ): Nullable<RewindSessionBeforeMessageResult> {
-  const rewindResult: { current: Nullable<RewindSessionBeforeMessageResult> } = { current: null }
-  const nextSession = updateSessionWorkspaceContext(session, contextId, (contextSession) => {
-    rewindResult.current = rewindSessionBeforeMessage(contextSession, messageId, now)
-    return rewindResult.current?.session ?? contextSession
-  })
-  const result = rewindResult.current
-
-  if (!result) return null
-
-  return {
-    session: nextSession,
-    cutoffTimestamp: result.cutoffTimestamp,
-    removedMessageCount: result.removedMessageCount,
-    removedMessages: result.removedMessages,
-    workspaceCheckpoint: result.workspaceCheckpoint,
-    evictedCheckpoints: result.evictedCheckpoints,
-  }
+  // 成员即会话：直接对该成员会话回退（不再有容器内 context 维度）。
+  return rewindSessionBeforeMessage(session, messageId, now)
 }
 
-export function selectOrCreateSessionProjectWorkspaceContext(
-  session: ChatSession,
-  projectRef: string
-): ChatSession {
-  const normalizedProjectRef = projectRef.trim()
-  if (!normalizedProjectRef) return session
-
-  const synced = syncSessionActiveWorkspaceContext(session)
-  const existing = synced.workspaceContexts.find(
-    (context) =>
-      context.space === WorkspaceSpaceKind.Project &&
-      context.rootPath?.trim() === normalizedProjectRef
-  )
-  const target =
-    existing ??
-    createWorkspaceContext({
-      folderId: synced.id,
-      space: WorkspaceSpaceKind.Project,
-      rootPath: normalizedProjectRef,
-      createdAt: Date.now(),
-      updatedAt: Date.now(),
-    })
-  const sessionWithContext = existing
-    ? synced
-    : {
-        ...synced,
-        workspaceContexts: [...synced.workspaceContexts, target],
-      }
-
-  return selectSessionWorkspaceContext(sessionWithContext, target.id)
-}
-
-export function selectOrCreateSessionSystemWorkspaceContext(session: ChatSession): ChatSession {
-  const synced = syncSessionActiveWorkspaceContext(session)
-  // space 是工作区的唯一真值：System context 直接按 space 查找即可。
-  // 旧的「无根 Project = 系统」歧义已在 createSession 默认与 normalizeStoredWorkspaceContext 迁移处消除，
-  // 因此这里不再需要 rootless/有内容兜底 heuristic。
-  const existing = synced.workspaceContexts.find(
-    (context) => context.space === WorkspaceSpaceKind.System
-  )
-  const now = Date.now()
-  const target =
-    existing ??
-    createWorkspaceContext({
-      folderId: synced.id,
-      space: WorkspaceSpaceKind.System,
-      rootPath: null,
-      createdAt: now,
-      updatedAt: now,
-    })
-  const sessionWithContext = existing
-    ? synced
-    : {
-        ...synced,
-        workspaceContexts: [...synced.workspaceContexts, target],
-      }
-
-  return selectSessionWorkspaceContext(sessionWithContext, target.id)
-}
-
+/** @deprecated 容器内 context 选择已坍缩为 folder 成员 create/select；保留 options 形状给 browser 调用方。 */
 export interface SelectOrCreateSessionBrowserWorkspaceContextOptions {
   url?: LooseOptional<string>
   forceNew?: boolean
-}
-
-function getBrowserWorkspaceContextTitle(browserSiteUrl: Nullable<string>): string {
-  return deriveBrowserWorkspaceContextTitle(browserSiteUrl)
-}
-
-export function selectOrCreateSessionBrowserWorkspaceContext(
-  session: ChatSession,
-  options: SelectOrCreateSessionBrowserWorkspaceContextOptions = {}
-): ChatSession {
-  const synced = syncSessionActiveWorkspaceContext(session)
-  const normalizedBrowserSiteUrl = normalizeBrowserWorkspaceContextUrl(options.url)
-  const matchingUrlContext = synced.workspaceContexts.find(
-    (context) =>
-      !options.forceNew &&
-      context.space === WorkspaceSpaceKind.Browser &&
-      normalizedBrowserSiteUrl &&
-      context.browserSiteUrl === normalizedBrowserSiteUrl
-  )
-  const activeEmptyBrowserContext = synced.workspaceContexts.find(
-    (context) =>
-      !options.forceNew &&
-      normalizedBrowserSiteUrl &&
-      context.id === synced.activeWorkspaceContextId &&
-      context.space === WorkspaceSpaceKind.Browser &&
-      !context.browserSiteUrl
-  )
-  const emptyBrowserContext = synced.workspaceContexts.find(
-    (context) =>
-      !options.forceNew &&
-      !normalizedBrowserSiteUrl &&
-      context.space === WorkspaceSpaceKind.Browser &&
-      !context.browserSiteUrl
-  )
-  const existing = matchingUrlContext ?? activeEmptyBrowserContext ?? emptyBrowserContext
-  const now = Date.now()
-  const target =
-    existing && normalizedBrowserSiteUrl && !existing.browserSiteUrl
-      ? {
-          ...existing,
-          title: existing.title === 'Browser'
-            ? getBrowserWorkspaceContextTitle(normalizedBrowserSiteUrl)
-            : existing.title,
-          browserSiteUrl: normalizedBrowserSiteUrl,
-          updatedAt: now,
-        }
-    : existing ??
-        createWorkspaceContext({
-          folderId: synced.id,
-          title: getBrowserWorkspaceContextTitle(normalizedBrowserSiteUrl),
-          space: WorkspaceSpaceKind.Browser,
-          rootPath: null,
-          browserSiteUrl: normalizedBrowserSiteUrl,
-          createdAt: now,
-          updatedAt: now,
-        })
-  const sessionWithContext = existing
-    ? {
-        ...synced,
-        workspaceContexts: synced.workspaceContexts.map((context) =>
-          context.id === target.id ? target : context
-        ),
-      }
-    : {
-        ...synced,
-        workspaceContexts: [...synced.workspaceContexts, target],
-      }
-
-  return selectSessionWorkspaceContext(sessionWithContext, target.id)
 }
 
 function stripWorkspaceContextMessages(value: unknown): unknown {
