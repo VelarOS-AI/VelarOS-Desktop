@@ -137,7 +137,6 @@ test('sub-agent context never exposes parent orchestration resident controls', (
     'workspace_switch_root',
     'request_confirmation',
     'show_user_action_cards',
-    'switch_run_profile',
   ]
   const safeResidentControls = ['tool_map', 'tool_replace', 'workspace_roots', 'get_goal']
   const parentTools = [

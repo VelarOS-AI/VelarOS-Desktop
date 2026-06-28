@@ -6,7 +6,7 @@ import { AppError } from '@velaros/core/error'
 import type { ToolCategoryId } from '@velaros/core/types'
 import { knowledgeTools, memoryTools } from '@velaros/memory'
 import { officeTools } from '@velaros/office-tools'
-import { systemTools } from '@velaros/system-tools'
+import { systemProjectTools, systemTools } from '@velaros/system-tools'
 
 import { builtinTools } from './collections/builtin/Collection'
 import { richOutputTools, webTools } from './collections/richOutput/Collection'
@@ -39,7 +39,7 @@ const ToolCollectionsByCategory = {
   memory: memoryTools,
   knowledge: knowledgeTools,
   office: officeTools,
-  'system-control': systemTools,
+  'system-control': { ...systemTools, ...systemProjectTools },
   'computer-control': computerTools,
   /** 虚拟 bundle：无直接挂载工具，由 expandToolSpaceCategoryList 映射到三个子类。 */
   workspace: {},

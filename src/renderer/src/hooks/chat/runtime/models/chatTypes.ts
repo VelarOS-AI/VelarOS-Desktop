@@ -31,7 +31,7 @@ import type {
   WorkspaceCheckpointFileDiff,
   WorkspaceCheckpointSnapshot,
 } from '@velaros/core/types'
-import type { TeamExecutionPhase, ThinkingDepth } from '@velaros/core/types'
+import type { ReasoningLevel, TeamExecutionPhase, ThinkingDepth } from '@velaros/core/types'
 
 import type { DebugIpcTapEvent, DebugNetworkEntry } from '@hooks/debug/debugTraceTypes'
 
@@ -478,6 +478,8 @@ export interface ChatComposerSubmission {
   promptFeatures?: ChatPromptFeatureId[]
   orchestratorMode?: CodingOrchestratorMode
   runProfile?: RunProfileSelectionId
+  /** Composer 思考力度 5 档（off/low/medium/high/ultra）；映射到 chat:send 的 reasoningLevel。 */
+  thinkingDepth?: ReasoningLevel
   selectedSkillIds?: string[]
   goalMode?: boolean
   space?: WorkspaceSpaceKind

@@ -2,6 +2,7 @@ import type {
   AgentProviderAdapterConfig,
   ChatConfig,
   ChatProviderId,
+  ReasoningLevel,
   RunProfileSelectionId,
   SystemConfig,
   ThinkingDepth,
@@ -27,6 +28,7 @@ class AgentModelRuntime {
       provider?: ChatProviderId
       adapter?: LooseOptional<AgentProviderAdapterConfig>
       thinkingDepth?: LooseOptional<ThinkingDepth>
+      reasoningLevel?: LooseOptional<ReasoningLevel>
     }
   ): AgentProvider {
     return modelAdapterRegistry.createLanguageModelFactory({
@@ -35,12 +37,14 @@ class AgentModelRuntime {
       baseURL: config.baseURL,
       adapter: config.adapter,
       thinkingDepth: config.thinkingDepth,
+      reasoningLevel: config.reasoningLevel,
     })
   }
 
   public async resolveRoleRuntime(
     config: Pick<ChatConfig, 'provider' | 'model' | 'apiKey' | 'baseURL'> & {
       thinkingDepth?: LooseOptional<ThinkingDepth>
+      reasoningLevel?: LooseOptional<ReasoningLevel>
       runProfile?: LooseOptional<RunProfileSelectionId>
     },
     systemConfig: Pick<SystemConfig, 'providerRuntimeConfigs' | 'openRouter'>

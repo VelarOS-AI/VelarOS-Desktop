@@ -68,8 +68,11 @@ import {
 // 已注册工具描述（model-face）总字符软上限，用于控制每轮注入提示词的体积。
 // 这是可调阈值、不是硬约束：当确需补充准确的工具描述或参数说明时，可在权衡提示词
 // 开销后上调本值。优先保证「描述与实际行为一致」，不要为压字数而牺牲描述准确性。
-const MaxRegisteredToolDescriptionChars = 44_500
-const MaxRegisteredToolCount = 129
+// 2026-06-28：接入 7 个 loadable 项目发现/诊断工具(不进每轮常驻面、仅 tool_map 浏览时出现)后 44500→46000。
+const MaxRegisteredToolDescriptionChars = 46_000
+// 已注册工具总数软上限(含 loadable)。同样可调:接入有价值的 loadable 工具时按需上调。
+// 2026-06-28 接入项目发现/开发诊断 7 个 loadable 工具(discover_projects 等)后 129→136。
+const MaxRegisteredToolCount = 136
 const MaxToolSpaceRuntimeModuleLines = 2300
 
 function createSnapshotToolContext() {
@@ -566,13 +569,13 @@ test('resident tool constants are backed by profile exposure metadata', () => {
     'get_goal',
     'create_goal',
     'update_goal',
+    'recall_context',
     'request_confirmation',
     'show_user_action_cards',
     'dispatch_agent',
     'workspace_roots',
     'workspace_add_root',
     'workspace_switch_root',
-    'switch_run_profile',
     'ws_read',
     'ws_search',
     'ws_edit',

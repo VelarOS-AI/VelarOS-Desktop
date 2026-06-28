@@ -15,6 +15,18 @@ const TestDir = dirname(fileURLToPath(import.meta.url))
 const RootDir = resolve(TestDir, '../../../..')
 const AppSourcePath = resolve(RootDir, 'src/renderer/src/App.tsx')
 const AppStylesPath = resolve(RootDir, 'src/renderer/src/styles/app/App.module.css')
+const ChatChromeStatePath = resolve(
+  RootDir,
+  'src/renderer/src/hooks/chat/browser/useChatPageChromeState/index.ts'
+)
+const ChatBrowserStageSurfacePath = resolve(
+  RootDir,
+  'src/renderer/src/features/chat/surfaces/ChatBrowserStageSurface.tsx'
+)
+const ChatWindowStylesPath = resolve(
+  RootDir,
+  'src/renderer/src/styles/components/chat/ChatWindow.module.css'
+)
 
 function readFile(path: string): string {
   return readFileSync(path, 'utf8')
@@ -24,11 +36,24 @@ test('main app renders a keyed sweep layer when the route pathname changes', () 
   const source = readFile(AppSourcePath)
 
   assert.match(source, /pageTransitionKey/u)
-  assert.match(source, /previousPagePathRef/u)
-  assert.match(source, /location\.pathname/u)
+  assert.match(source, /previousPageTransitionSignalRef/u)
+  assert.match(source, /pageTransitionSignal/u)
+  assert.match(source, /currentSession\.id/u)
   assert.match(source, /setPageTransitionKey\(\(key\) => key \+ 1\)/u)
   assert.match(source, /key=\{pageTransitionKey\}/u)
   assert.match(source, /data-testid="page-transition-sweep"/u)
+})
+
+test('chat session changes reuse the app sweep instead of a second chat-window sweep', () => {
+  const appSource = readFile(AppSourcePath)
+  const chromeStateSource = readFile(ChatChromeStatePath)
+  const browserStageSource = readFile(ChatBrowserStageSurfacePath)
+  const chatWindowStyles = readFile(ChatWindowStylesPath)
+
+  assert.match(appSource, /isBrowserLayoutCapablePage\s*\?\s*`\$\{location\.pathname\}:\$\{currentSession\.id\}`/u)
+  assert.doesNotMatch(chromeStateSource, /useSessionTransitionReady|showSessionTransition/u)
+  assert.doesNotMatch(browserStageSource, /sessionTransitionOverlayClassName/u)
+  assert.doesNotMatch(chatWindowStyles, /sessionTransitionOverlay|session-overlay-shine/u)
 })
 
 test('page transition sweep styles animate once and respect reduced motion', () => {

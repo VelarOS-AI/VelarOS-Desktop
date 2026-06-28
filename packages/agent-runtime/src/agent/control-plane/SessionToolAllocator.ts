@@ -89,7 +89,6 @@ const DefaultToolAllocatorBaselineToolNames = [
   'workspace_add_root',
   'workspace_switch_root',
   'show_user_action_cards',
-  'switch_run_profile',
   'bash',
 ] as const
 

@@ -26,6 +26,8 @@ test('VelarHookCommandGateway dispatches send_task through the supplied adapter 
     getStatus: async () => ({ running: false }),
     getTranscript: async () => ({ found: false }),
     getDebug: async () => ({ found: false }),
+    resolveConfirmation: async () => ({ resolved: true, approved: true }),
+    getRuntimeStatus: async () => ({ running: false }),
   })
 
   const result = await gateway.execute({
@@ -60,6 +62,8 @@ test('VelarHookCommandGateway rejects invalid commands without calling adapters'
     getStatus: async () => ({ running: false }),
     getTranscript: async () => ({ found: false }),
     getDebug: async () => ({ found: false }),
+    resolveConfirmation: async () => ({ resolved: true, approved: true }),
+    getRuntimeStatus: async () => ({ running: false }),
   })
 
   const result = await gateway.execute({
@@ -76,4 +80,36 @@ test('VelarHookCommandGateway rejects invalid commands without calling adapters'
     runtime.listEvents().events.map((event) => event.kind),
     ['command.received', 'command.rejected']
   )
+})
+
+test('VelarHookCommandGateway dispatches resolve_confirmation through the supplied adapter', async () => {
+  const runtime = new VelarHookRuntime({ now: () => 100 })
+  const calls: unknown[] = []
+  const gateway = new VelarHookCommandGateway(runtime, {
+    sendTask: async () => ({}),
+    abortSession: async () => ({ aborted: true }),
+    provideGuidance: async () => ({ delivered: true }),
+    getStatus: async () => ({ running: false }),
+    getTranscript: async () => ({ found: false }),
+    getDebug: async () => ({ found: false }),
+    resolveConfirmation: async (command) => {
+      calls.push(command)
+      return { resolved: true, approved: command.approved }
+    },
+    getRuntimeStatus: async () => ({ running: false }),
+  })
+
+  const result = await gateway.execute({
+    id: 'command-approve',
+    kind: 'resolve_confirmation',
+    source: 'codex',
+    sessionId: 'session-a',
+    approved: true,
+  })
+
+  assert.equal(result.ok, true)
+  assert.equal(result.status, 'completed')
+  assert.equal(calls.length, 1)
+  assert.equal((calls[0] as { approved: boolean }).approved, true)
+  assert.deepEqual(result.data, { resolved: true, approved: true })
 })

@@ -398,6 +398,13 @@ class ExecutionService {
     )
   }
 
+  public isRunningForSourceSession(
+    sessionId: string,
+    workspaceContextId?: LooseOptional<string>
+  ): boolean {
+    return this.interactionFacade.isRunningForSourceSession(sessionId, workspaceContextId)
+  }
+
   public getPendingInteractionForSourceSession(
     sessionId: string,
     kind: 'confirmation' | 'input',

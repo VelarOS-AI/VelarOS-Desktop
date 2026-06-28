@@ -56,6 +56,7 @@ test('ChatKernelSessionBridge serializes sends and stores admitted chat input', 
       provideInputForSourceSession: () => undefined,
       resolveConfirmationForSourceSession: () => undefined,
       hasPendingInteractionForSourceSession: () => false,
+      isRunningForSourceSession: () => false,
     } as any,
     executionCoordinator: {
       run: async (_window: unknown, payload: { messages: Array<{ messageId?: string }> }) => {
@@ -105,6 +106,7 @@ test('ChatKernelSessionBridge runs different workspace contexts independently', 
       resolveConfirmationForSourceSession: () => undefined,
       hasPendingInteractionForSourceSession: () => false,
       getPendingInteractionForSourceSession: () => null,
+      isRunningForSourceSession: () => false,
     } as any,
     executionCoordinator: {
       run: async (_window: unknown, payload: { workspaceContextId?: LooseOptional<string> }) => {
@@ -156,6 +158,7 @@ test('ChatKernelSessionBridge removes queued payload when admission fails', asyn
       provideInputForSourceSession: () => undefined,
       resolveConfirmationForSourceSession: () => undefined,
       hasPendingInteractionForSourceSession: () => false,
+      isRunningForSourceSession: () => false,
     } as any,
     executionCoordinator: {
       run: async (_window: unknown, payload: { messages: Array<{ messageId?: string }> }) => {
@@ -209,6 +212,7 @@ test('ChatKernelSessionBridge drops promoted input lane state after drain comple
       provideInputForSourceSession: () => undefined,
       resolveConfirmationForSourceSession: () => undefined,
       hasPendingInteractionForSourceSession: () => false,
+      isRunningForSourceSession: () => false,
     } as any,
     executionCoordinator: {
       run: async () => undefined,
@@ -240,6 +244,7 @@ test('ChatKernelSessionBridge steers guidance through the active execution and s
       provideInputForSourceSession: () => undefined,
       resolveConfirmationForSourceSession: () => undefined,
       hasPendingInteractionForSourceSession: () => false,
+      isRunningForSourceSession: () => false,
     } as any,
     executionCoordinator: {
       run: async () => undefined,
@@ -306,6 +311,7 @@ test('ChatKernelSessionBridge routes input, approval, and pending status through
         calls.push(`pending:${sessionId}:${kind}`)
         return kind === 'confirmation'
       },
+      isRunningForSourceSession: () => false,
       provideGuidanceForSourceSession: async () => undefined,
     } as any,
     executionCoordinator: {
@@ -362,6 +368,7 @@ test('ChatKernelSessionBridge cancel aborts immediately and waits for lane clean
       provideInputForSourceSession: () => undefined,
       resolveConfirmationForSourceSession: () => undefined,
       hasPendingInteractionForSourceSession: () => false,
+      isRunningForSourceSession: () => false,
     } as any,
     executionCoordinator: {
       run: async () => {
@@ -405,6 +412,7 @@ test('ChatKernelSessionBridge session cancel aborts known workspace context scop
       provideInputForSourceSession: () => undefined,
       resolveConfirmationForSourceSession: () => undefined,
       hasPendingInteractionForSourceSession: () => false,
+      isRunningForSourceSession: () => false,
     } as any,
     executionCoordinator: {
       run: async () => {
@@ -443,6 +451,7 @@ test('ChatKernelSessionBridge preserves sends admitted after the cancel boundary
       provideInputForSourceSession: () => undefined,
       resolveConfirmationForSourceSession: () => undefined,
       hasPendingInteractionForSourceSession: () => false,
+      isRunningForSourceSession: () => false,
     } as any,
     executionCoordinator: {
       run: async (_window: unknown, payload: { messages: Array<{ messageId?: string }> }) => {
@@ -500,6 +509,7 @@ test('ChatKernelSessionBridge injects drained background updates into the next e
       provideInputForSourceSession: () => undefined,
       resolveConfirmationForSourceSession: () => undefined,
       hasPendingInteractionForSourceSession: () => false,
+      isRunningForSourceSession: () => false,
     } as any,
     executionCoordinator: {
       run: async (...args: any[]) => {
@@ -550,6 +560,7 @@ test('ChatKernelSessionBridge exposes session background job output to execution
       provideInputForSourceSession: () => undefined,
       resolveConfirmationForSourceSession: () => undefined,
       hasPendingInteractionForSourceSession: () => false,
+      isRunningForSourceSession: () => false,
     } as any,
     executionCoordinator: {
       run: async (...args: any[]) => {
@@ -596,6 +607,7 @@ test('ChatKernelSessionBridge scans stalled background jobs before executing the
       provideInputForSourceSession: () => undefined,
       resolveConfirmationForSourceSession: () => undefined,
       hasPendingInteractionForSourceSession: () => false,
+      isRunningForSourceSession: () => false,
     } as any,
     executionCoordinator: {
       run: async (...args: any[]) => {

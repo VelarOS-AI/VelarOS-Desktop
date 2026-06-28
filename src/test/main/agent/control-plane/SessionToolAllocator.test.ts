@@ -59,7 +59,6 @@ const runtimeToolCategories = [
       descriptor('tool_read', 'general'),
       descriptor('workspace_roots', 'general'),
       descriptor('show_user_action_cards', 'general'),
-      descriptor('switch_run_profile', 'general'),
     ],
   },
   {
@@ -106,7 +105,6 @@ test('allocator keeps baseline tools resident before task-specific grants', asyn
     'tool_replace',
     'workspace_roots',
     'show_user_action_cards',
-    'switch_run_profile',
     'bash',
   ])
   assert.deepEqual(plan.grantedCategoryIds, [])

@@ -913,7 +913,7 @@
 }
 
 .composerModelRunMenuPrimary {
-  width: 13rem;
+  width: 15rem;
   padding: var(--ui-space-control-y-sm);
 }
 
@@ -924,6 +924,132 @@
   font-size: var(--ui-font-caption);
   font-weight: 600;
   line-height: var(--ui-line-compact);
+}
+
+.composerModelRunMenuHeaderRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.composerModelRunMenuHelp {
+  display: inline-flex;
+  align-items: center;
+  padding-right: var(--ui-space-control-x-sm);
+  color: var(--foreground-tertiary);
+  cursor: help;
+}
+
+.composerModelRunMenuHelp:hover {
+  color: var(--foreground-secondary);
+}
+
+.composerModelRunMenuHelpTip {
+  display: block;
+  max-width: 16rem;
+  white-space: normal;
+  line-height: var(--ui-line-compact);
+}
+
+.composerModelRunMenuSegment {
+  padding: 4px var(--ui-space-control-x-sm) 10px;
+}
+
+.composerTierSlider {
+  --tier-track: rgba(17, 17, 17, 0.1);
+  --tier-fill: #111111;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.composerTierSlider[data-disabled='true'] {
+  opacity: 0.5;
+}
+
+.composerTierSliderInput {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 4px;
+  margin: 6px 0 2px;
+  border-radius: 999px;
+  background: linear-gradient(
+    to right,
+    var(--tier-fill) 0%,
+    var(--tier-fill) calc(var(--tier-progress, 0) * 100%),
+    var(--tier-track) calc(var(--tier-progress, 0) * 100%),
+    var(--tier-track) 100%
+  );
+  cursor: pointer;
+  outline: none;
+}
+
+.composerTierSlider[data-disabled='true'] .composerTierSliderInput {
+  cursor: not-allowed;
+}
+
+.composerTierSliderInput::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 13px;
+  height: 13px;
+  border-radius: 999px;
+  background: var(--tier-fill);
+  border: 2px solid var(--color-white, #fff);
+  box-shadow: 0 1px 3px rgba(15, 15, 15, 0.28);
+  cursor: pointer;
+}
+
+.composerTierSliderInput:focus-visible::-webkit-slider-thumb {
+  box-shadow: 0 0 0 3px rgba(17, 17, 17, 0.18);
+}
+
+.composerTierSliderTicks {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--ui-space-1);
+}
+
+.composerTierSliderTick,
+.composerTierSliderTickActive {
+  flex: 1 1 0;
+  padding: 0;
+  border: none;
+  background: none;
+  font-size: 11px;
+  line-height: var(--ui-line-compact);
+  text-align: center;
+  cursor: pointer;
+  transition: color var(--ui-transition-fast);
+}
+
+.composerTierSliderTick:first-child,
+.composerTierSliderTickActive:first-child {
+  text-align: left;
+}
+
+.composerTierSliderTick:last-child,
+.composerTierSliderTickActive:last-child {
+  text-align: right;
+}
+
+.composerTierSliderTick {
+  color: var(--foreground-tertiary);
+}
+
+.composerTierSliderTick:hover {
+  color: var(--foreground-secondary);
+}
+
+.composerTierSliderTickActive {
+  color: var(--foreground);
+  font-weight: var(--font-weight-medium, 500);
+}
+
+.composerTierSlider[data-disabled='true'] .composerTierSliderTick,
+.composerTierSlider[data-disabled='true'] .composerTierSliderTickActive {
+  cursor: not-allowed;
 }
 
 .composerPluginHeader {

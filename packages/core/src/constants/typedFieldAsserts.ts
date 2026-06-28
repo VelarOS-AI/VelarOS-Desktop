@@ -6,7 +6,7 @@ import type {
   ChatPromptFeatureId,
   CodingOrchestratorMode,
 } from '../types/agent'
-import type { AutoVerificationMode, ThinkingDepth } from '../types/team'
+import type { AutoVerificationMode, ReasoningLevel, ThinkingDepth } from '../types/team'
 
 import { WorkspaceSpaceKind, type WorkspaceSpaceKind as WorkspaceSpaceKindValue } from './workspaceSpaces'
 
@@ -52,6 +52,23 @@ function createTypedEnumAsserts<const T extends string>(
 
 const ThinkingDepthValues = ['fast', 'balanced', 'deep'] as const satisfies readonly ThinkingDepth[]
 const thinkingDepthField = createTypedEnumAsserts(ThinkingDepthValues, 'thinkingDepth')
+
+const ReasoningLevelValues = ['off', 'low', 'medium', 'high', 'ultra'] as const satisfies readonly ReasoningLevel[]
+const reasoningLevelField = createTypedEnumAsserts(ReasoningLevelValues, 'reasoningLevel')
+
+/** 把 Composer 的 5 档思考力度映射到团队 3 档 ThinkingDepth（用于 prompt 段/编码追踪等既有运行时消费方）。 */
+function reasoningLevelToThinkingDepth(level?: LooseOptional<ReasoningLevel>): ThinkingDepth {
+  switch (level) {
+    case 'off':
+    case 'low':
+      return 'fast'
+    case 'high':
+    case 'ultra':
+      return 'deep'
+    default:
+      return 'balanced'
+  }
+}
 
 const AutoVerificationModeValues = ['off', 'remind', 'quick', 'standard'] as const satisfies readonly AutoVerificationMode[]
 const autoVerificationModeField = createTypedEnumAsserts(
@@ -132,6 +149,13 @@ const {
   parseOptional: parseOptionalThinkingDepth,
   resolve: resolveThinkingDepth,
 } = thinkingDepthField
+
+const {
+  is: isReasoningLevel,
+  assert: assertReasoningLevel,
+  parseOptional: parseOptionalReasoningLevel,
+  resolve: resolveReasoningLevel,
+} = reasoningLevelField
 
 const {
   is: isAutoVerificationMode,
@@ -221,6 +245,7 @@ export {
   assertBrowserControlMode,
   assertChatPromptFeatureIds,
   assertCodingOrchestratorMode,
+  assertReasoningLevel,
   assertRunProfileId,
   assertRunProfileSelectionId,
   assertStoredChatSessionKind,
@@ -235,6 +260,7 @@ export {
   isAutoVerificationMode,
   isBrowserControlMode,
   isCodingOrchestratorMode,
+  isReasoningLevel,
   isRunProfileId,
   isRunProfileSelectionId,
   isStoredChatSessionKind,
@@ -245,6 +271,7 @@ export {
   parseOptionalAutoVerificationMode,
   parseOptionalBrowserControlMode,
   parseOptionalCodingOrchestratorMode,
+  parseOptionalReasoningLevel,
   parseOptionalRunProfileId,
   parseOptionalRunProfileSelectionId,
   parseOptionalStoredChatSessionKind,
@@ -255,6 +282,9 @@ export {
   resolveAutoVerificationMode,
   resolveBrowserControlMode,
   resolveCodingOrchestratorMode,
+  reasoningLevelToThinkingDepth,
+  ReasoningLevelValues,
+  resolveReasoningLevel,
   resolveRunProfileId,
   resolveRunProfileSelectionId,
   resolveStoredChatSessionKind,

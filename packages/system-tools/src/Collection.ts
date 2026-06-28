@@ -12,7 +12,6 @@ const systemProjectExtensionTools = {
   list_recent_projects: systemProjectDiscoveryTools.list_recent_projects,
   infer_active_project: systemProjectDiscoveryTools.infer_active_project,
   get_project_context: systemProjectDiscoveryTools.get_project_context,
-  read_recent_logs: systemProjectRuntimeTools.read_recent_logs,
   associate_processes_with_projects: systemProjectRuntimeTools.associate_processes_with_projects,
   summarize_current_dev_environment: systemProjectRuntimeTools.summarize_current_dev_environment,
   diagnose_dev_runtime: systemProjectRuntimeTools.diagnose_dev_runtime,
@@ -45,6 +44,12 @@ const rawSystemExtensionTools = {
 }
 
 export const systemTools = structureToolDescriptionsForCategory(rawSystemTools, 'system-control')
+// 项目发现 + 开发现场诊断工具：作为 loadable 接入 system-control（默认面只放正交基础工具，
+// 这组按需 page-in），让模型在系统空间能发现/理解本机项目，而不只是列已登记的 root。
+export const systemProjectTools = structureToolDescriptionsForCategory(
+  systemProjectExtensionTools,
+  'system-control'
+)
 export const systemExtensionTools = structureToolDescriptionsForCategory(
   rawSystemExtensionTools,
   'system-control'

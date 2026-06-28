@@ -30,6 +30,7 @@ interface SidebarSessionSearchDialogProps {
   sessions: ChatSessionListItem[]
   sessionKind: PageSessionKind
   activeSessionId: string
+  activeWorkspaceContextId: string
   onOpenChange: (open: boolean) => void
   onNavigateChat: () => void
   onNavigateDev: () => void
@@ -72,6 +73,7 @@ export function SidebarSessionSearchDialog({
   sessions,
   sessionKind,
   activeSessionId,
+  activeWorkspaceContextId,
   onOpenChange,
   onNavigateChat,
   onNavigateDev,
@@ -101,7 +103,7 @@ export function SidebarSessionSearchDialog({
 
   const handleSelectSession = useCallback(
     (session: ChatSessionListItem, workspaceContextId?: LooseOptional<string>): void => {
-      onSelectSession(session.id, workspaceContextId)
+      onSelectSession(session.id, workspaceContextId ?? session.workspaceContextId)
       if (session.kind === 'dev') {
         onNavigateDev()
       } else {
@@ -177,13 +179,19 @@ export function SidebarSessionSearchDialog({
             <ul className={styles.sessionSearchList}>
               {groupedResults.map((view) => {
                 const session = view.session
-                const active = view.group.sessionId === activeSessionId
+                const workspaceContextId = view.group.matches[0]?.workspaceContextId
+                const active =
+                  view.group.sessionId === activeSessionId &&
+                  (!workspaceContextId || workspaceContextId === activeWorkspaceContextId)
                 const createdAt = formatSessionSearchTime(locale, view.group.createdAt)
                 const updatedAt = formatSessionSearchTime(locale, view.group.updatedAt)
                 const timeRange = `${createdAt} - ${updatedAt}`
 
                 return (
-                  <li key={view.group.sessionId} className={styles.sessionSearchListItem}>
+                  <li
+                    key={[view.group.sessionId, workspaceContextId ?? 'session'].join(':')}
+                    className={styles.sessionSearchListItem}
+                  >
                     <Button
                       variant="ghost"
                       className={cx(
@@ -241,13 +249,15 @@ export function SidebarSessionSearchDialog({
           ) : (
             <ul className={styles.sessionSearchList}>
               {localResults.map(({ session, title }) => {
-                const active = session.id === activeSessionId
+                const active =
+                  session.id === activeSessionId &&
+                  session.workspaceContextId === activeWorkspaceContextId
                 const createdAt = formatSessionSearchTime(locale, session.createdAt)
                 const updatedAt = formatSessionSearchTime(locale, session.updatedAt)
                 const timeRange = `${createdAt} - ${updatedAt}`
 
                 return (
-                  <li key={session.id} className={styles.sessionSearchListItem}>
+                  <li key={session.itemId} className={styles.sessionSearchListItem}>
                     <Button
                       variant="ghost"
                       className={cx(

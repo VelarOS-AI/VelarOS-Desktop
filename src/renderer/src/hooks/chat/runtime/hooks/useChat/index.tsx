@@ -76,6 +76,10 @@ import {
   type UseChatReturn,
 } from './chatContext'
 import {
+  areChatSessionListItemsEqual,
+  toChatSessionListItems,
+} from './chatSessionListItems.pure'
+import {
   publishChatProviderHmrSnapshot,
   readChatProviderHmrSnapshot,
 } from './chatProviderHmrState.pure'
@@ -102,60 +106,9 @@ import { useEnsureSessionWorkspacePayloadsHydrated } from './useWorkspacePayload
 
 const log = Log.tag('use-chat')
 
-function toChatSessionListItem(session: ChatSession): ChatSessionListItem {
-  const contextStreaming = session.workspaceContexts.some((context) => context.isStreaming)
-  const contextLastRunStartedAt = session.workspaceContexts
-    .map((context) => context.runtime.lastRunStartedAt)
-    .filter((value): value is number => isNumber(value))
-  const latestContextRunStartedAt = contextLastRunStartedAt.isEmpty
-    ? null
-    : Math.max(...contextLastRunStartedAt)
-  const sessionStreaming = session.isStreaming || contextStreaming
-  const sessionHasMessages =
-    !session.messages.isEmpty || (session.messagePaging?.totalCount ?? 0) > 0
-  const contextHasMessages = session.workspaceContexts.some(
-    (context) => !context.messages.isEmpty || (context.messagePaging?.totalCount ?? 0) > 0
-  )
-
-  return {
-    id: session.id,
-    kind: session.kind,
-    title: session.title,
-    createdAt: session.createdAt,
-    updatedAt: sessionStreaming
-      ? (latestContextRunStartedAt ?? session.runtime.lastRunStartedAt ?? session.updatedAt)
-      : session.updatedAt,
-    isStreaming: session.isStreaming || contextStreaming,
-    isEmpty: !(sessionHasMessages || contextHasMessages),
-    crewAgentRuns: session.crewAgentRuns,
-  }
-}
-
-function areChatSessionListItemsEqual(
-  left: readonly ChatSessionListItem[],
-  right: readonly ChatSessionListItem[]
-): boolean {
-  if (left.length !== right.length) return false
-
-  return left.every((item, index) => {
-    const next = right[index]
-    return (
-      !!next &&
-      item.id === next.id &&
-      item.kind === next.kind &&
-      item.title === next.title &&
-      item.createdAt === next.createdAt &&
-      item.updatedAt === next.updatedAt &&
-      item.isStreaming === next.isStreaming &&
-      item.isEmpty === next.isEmpty &&
-      item.crewAgentRuns === next.crewAgentRuns
-    )
-  })
-}
-
 function useStableChatSessionListItems(sessions: readonly ChatSession[]): ChatSessionListItem[] {
   const stableItemsRef = useRef<ChatSessionListItem[]>([])
-  const nextItems = sessions.map(toChatSessionListItem)
+  const nextItems = sessions.flatMap(toChatSessionListItems)
 
   if (!areChatSessionListItemsEqual(stableItemsRef.current, nextItems)) {
     stableItemsRef.current = nextItems
@@ -343,7 +296,7 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
     async (
       sessionId: string,
       workspaceContextId: string,
-      trigger: ChatContextCompactionTrigger = 'manual'
+      trigger: ChatContextCompactionTrigger
     ): Promise<void> => {
       const scopeId = getChatStreamScopeId(sessionId, workspaceContextId)
       if (compactingScopeIdsRef.current.has(scopeId)) return
@@ -454,7 +407,7 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
               trace: appendTraceEvent(
                 current.trace,
                 createTraceEvent('context-compaction', {
-                  summary: trigger === 'auto' ? '自动上下文视图已压缩' : '手动上下文视图已压缩',
+                  summary: '自动上下文视图已压缩',
                 })
               ),
             }
@@ -491,35 +444,6 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
       }
     }
   )
-
-  const requestContextCompaction = useMemoizedFn((): void => {
-    const session = getActiveSession(stateRef.current)
-    const workspaceContextId = session.activeWorkspaceContextId
-    const status = session.runtime.contextCompaction.status
-    if (status === 'pending-after-run' || status === 'compacting' || status === 'auto-armed') return
-
-    if (session.isStreaming || ACTIVE_CHAT_RUN_STATUSES.has(session.runtime.status)) {
-      updateSession(session.id, (current) =>
-        updateSessionWorkspaceContext(current, workspaceContextId, (contextSession) => ({
-          ...contextSession,
-          runtime: {
-            ...contextSession.runtime,
-            contextCompaction: {
-              status: 'pending-after-run',
-              trigger: 'manual',
-              requestedAt: Date.now(),
-              startedAt: null,
-              finishedAt: null,
-              error: null,
-            },
-          },
-        }))
-      )
-      return
-    }
-
-    void compactSessionContext(session.id, workspaceContextId, 'manual')
-  })
 
   const restoreContextView = useMemoizedFn((viewId: string): void => {
     const targetViewId = viewId.trim()
@@ -1210,7 +1134,7 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
         void compactSessionContext(
           session.id,
           workspaceContextId,
-          session.runtime.contextCompaction.trigger ?? 'manual'
+          session.runtime.contextCompaction.trigger ?? 'auto'
         )
         continue
       }
@@ -1222,7 +1146,7 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
             ...contextSession.runtime,
             contextCompaction: {
               status: 'failed',
-              trigger: contextSession.runtime.contextCompaction.trigger ?? 'manual',
+              trigger: contextSession.runtime.contextCompaction.trigger ?? 'auto',
               requestedAt: contextSession.runtime.contextCompaction.requestedAt,
               startedAt: null,
               finishedAt: Date.now(),
@@ -1329,7 +1253,6 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
   const actionsValue = useMemo<ChatContextActionSlice>(
     () => ({
       sendMessage,
-      requestContextCompaction,
       restoreContextView,
       resolveConfirmation,
       stopStreaming,
@@ -1341,7 +1264,6 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
     [
       appendMemorySaveCard,
       dismissStickyDockItem,
-      requestContextCompaction,
       resolveConfirmation,
       restoreContextView,
       rewindToMessage,
@@ -1390,15 +1312,23 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
     ]
   )
   const sessionListValue = useMemo<ChatSessionListContextValue>(() => {
-    const activeSession = sessionListItems.find((session) => session.id === state.activeSessionId)
+    const activeSessionIsStreaming = sessionListItems.some(
+      (session) => session.id === state.activeSessionId && session.isStreaming
+    )
 
     return {
       sessions: sessionListItems,
       activeSessionId: state.activeSessionId,
-      isStreaming: !!activeSession?.isStreaming,
+      activeWorkspaceContextId: currentWorkspaceSession.activeWorkspaceContextId,
+      isStreaming: activeSessionIsStreaming,
       deletingSessionId: sessionActions.deletingSessionId,
     }
-  }, [sessionActions.deletingSessionId, sessionListItems, state.activeSessionId])
+  }, [
+    currentWorkspaceSession.activeWorkspaceContextId,
+    sessionActions.deletingSessionId,
+    sessionListItems,
+    state.activeSessionId,
+  ])
   const pagingValue = useMemo<ChatContextPagingSlice>(
     () => ({
       hasOlderMessages: (currentWorkspaceSession.messagePaging?.loadedFromIndex ?? 0) > 0,

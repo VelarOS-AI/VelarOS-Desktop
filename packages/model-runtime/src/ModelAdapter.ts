@@ -11,6 +11,7 @@ import type {
   ChatConfig,
   ChatProviderId,
   ModelRequestOptions,
+  ReasoningLevel,
   ThinkingDepth,
 } from '@velaros/core/types'
 
@@ -27,6 +28,8 @@ export interface ModelAdapterConfig {
   adapter?: LooseOptional<AgentProviderAdapterConfig>
   /** 本次请求期望的模型运行策略；adapter 会按 provider 能力映射为 reasoning/thinking 参数。 */
   thinkingDepth?: LooseOptional<ThinkingDepth>
+  /** Composer 思考力度 5 档；存在时优先于 thinkingDepth 决定 reasoning 开关/力度/预算。 */
+  reasoningLevel?: LooseOptional<ReasoningLevel>
   /** AirJelly Gateway 已解析的本次运行模型快照；执行阶段复用它，避免同一轮运行二次解析漂移。 */
   airJellyAgentModelConfig?: LooseOptional<AirJellyAgentModelConfig>
 }

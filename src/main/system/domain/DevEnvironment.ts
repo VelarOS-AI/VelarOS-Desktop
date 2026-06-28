@@ -341,7 +341,7 @@ class DevEnvironmentAnalyzer {
     }
 
     if (recentLogs.some((entry) => entry.level === 'error')) {
-      risks.push('最近日志里出现了错误线索，建议优先查看 read_recent_logs 结果。')
+      risks.push('最近日志里出现了错误线索，建议优先排查最近的开发日志。')
     }
 
     return [...new Set(risks)]

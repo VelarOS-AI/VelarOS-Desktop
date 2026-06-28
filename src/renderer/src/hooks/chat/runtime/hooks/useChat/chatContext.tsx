@@ -12,6 +12,7 @@ import type {
   StreamExecutionGraphPayload,
   UserActionCardResult,
 } from '@velaros/core/types'
+import type { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 
 import type {
   ChatComposerSubmission,
@@ -35,7 +36,6 @@ export interface UseChatReturn {
   executionGraph: LooseOptional<StreamExecutionGraphPayload>
   conversationVersion: number
   sendMessage: (submission: ChatComposerSubmission) => Promise<void>
-  requestContextCompaction: () => void
   restoreContextView: (viewId: string) => void
   resolveConfirmation: (
     approved: boolean,
@@ -102,6 +102,12 @@ type ChatContextStateSlice = Pick<
 
 export interface ChatSessionListItem {
   id: string
+  itemId: string
+  workspaceContextId: string
+  workspaceTitle: string
+  workspaceSpace: WorkspaceSpaceKind
+  workspaceRoot: Nullable<string>
+  browserSiteUrl: Nullable<string>
   kind: ChatSessionKind
   title: string
   createdAt: number
@@ -129,7 +135,6 @@ type ChatContextCurrentSessionSlice = Pick<
 type ChatContextActionSlice = Pick<
   UseChatReturn,
   | 'sendMessage'
-  | 'requestContextCompaction'
   | 'restoreContextView'
   | 'resolveConfirmation'
   | 'stopStreaming'
@@ -169,6 +174,7 @@ type ChatContextPagingSlice = Pick<
 export interface ChatSessionListContextValue {
   sessions: ChatSessionListItem[]
   activeSessionId: string
+  activeWorkspaceContextId: string
   isStreaming: boolean
   deletingSessionId: Nullable<string>
 }

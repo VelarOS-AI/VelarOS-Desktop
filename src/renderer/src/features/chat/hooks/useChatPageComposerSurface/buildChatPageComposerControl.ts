@@ -103,6 +103,7 @@ export function buildChatPageComposerControl({
   })
 
   return {
+    scopeKey: wiring.composerDraft.scopeKey,
     input: {
       input: {
         value: draft.input,
@@ -144,6 +145,12 @@ export function buildChatPageComposerControl({
         disabled:
           wiring.isStreaming || wiring.isAwaitingInteraction || wiring.isPlanModePreflightPending,
         onChange: wiring.composerDraft.setRunProfile,
+      },
+      thinkingDepth: {
+        value: draft.thinkingDepth,
+        disabled:
+          wiring.isStreaming || wiring.isAwaitingInteraction || wiring.isPlanModePreflightPending,
+        onChange: wiring.composerDraft.setThinkingDepth,
       },
       pureChat: optionalWhen(isPresent(wiring.composerModeControls.setPureChatMode), {
         value: wiring.composerModeControls.pureChatMode,

@@ -246,6 +246,17 @@ class ChatService {
   }
 
   /**
+   * 查询某 session 的实时运行态（running / 待确认 / 待输入 / 排队 / 后台 job 数），
+   * 供外部 hook 实时观测与「何时该 approve」的自动放行决策。
+   */
+  public async handleRuntimeStatus(payload: {
+    sessionId: string
+    workspaceContextId?: string
+  }): Promise<Awaited<ReturnType<ChatKernelSessionBridge['runtimeStatus']>>> {
+    return this.kernelSessionBridge.runtimeStatus(payload.sessionId, payload.workspaceContextId)
+  }
+
+  /**
    * 中止指定 workspace context 的活跃执行；未指定 context 时按已知 scope 兜底。
    * 若存在活跃执行，立即向发起 abort 的窗口推送 aborted/end 流事件，避免 renderer 仅依赖 agent 收尾。
    */

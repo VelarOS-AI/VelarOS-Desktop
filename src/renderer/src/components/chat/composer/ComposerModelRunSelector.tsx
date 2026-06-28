@@ -1,10 +1,12 @@
 import { memo, type ReactElement, useCallback, useMemo, useState } from 'react'
-import { CaretDownIcon, CaretRightIcon } from '@phosphor-icons/react'
+import { CaretDownIcon, CaretRightIcon, QuestionIcon } from '@phosphor-icons/react'
 
 import type { RunProfileSelectionId } from '@velaros/core/types'
+import type { ReasoningLevel } from '@velaros/core/types/team'
 import { Button } from '@velaros/ui/primitives/buttons/Button'
 import { Text } from '@velaros/ui/primitives/display/Text'
 import { Switch } from '@velaros/ui/primitives/forms/Switch'
+import { BubbleTooltip } from '@velaros/ui/primitives/overlays/Tooltip'
 
 import {
   BusinessCascadingMenu,
@@ -15,7 +17,12 @@ import type { ModelSelectOption, ProviderModelSelectOption } from '@utils/model/
 import type { MessageKey } from '@/i18n'
 
 import type { ChatComposerModelSelectorControl } from './ChatComposer'
-import type { ChatInputPureChatControl, ChatInputRunProfileControl } from './chatInputTypes'
+import type {
+  ChatInputPureChatControl,
+  ChatInputRunProfileControl,
+  ChatInputThinkingDepthControl,
+} from './chatInputTypes'
+import { ComposerTierSlider } from './ComposerTierSlider'
 
 import styles from '@/styles/components/chat/composer/ChatInput.module.css'
 
@@ -24,19 +31,32 @@ interface ComposerRunProfileOption {
   labelKey: MessageKey
 }
 
+interface ComposerThinkingDepthOption {
+  value: ReasoningLevel
+  labelKey: MessageKey
+}
+
 export interface ComposerModelRunSelectorProps {
   t: (key: MessageKey) => string
   modelSelector?: ChatComposerModelSelectorControl
   runProfile?: ChatInputRunProfileControl
+  thinkingDepth?: ChatInputThinkingDepthControl
   pureChat?: ChatInputPureChatControl
 }
 
 const RunProfileOptions: ComposerRunProfileOption[] = [
-  { value: 'auto', labelKey: 'chat.composerRunProfile_auto' },
   { value: 'tiny', labelKey: 'chat.composerRunProfile_tiny' },
   { value: 'compact', labelKey: 'chat.composerRunProfile_compact' },
   { value: 'balanced', labelKey: 'chat.composerRunProfile_balanced' },
   { value: 'expanded', labelKey: 'chat.composerRunProfile_expanded' },
+]
+
+const ThinkingDepthOptions: ComposerThinkingDepthOption[] = [
+  { value: 'off', labelKey: 'chat.composerThinkingDepth_off' },
+  { value: 'low', labelKey: 'chat.composerThinkingDepth_low' },
+  { value: 'medium', labelKey: 'chat.composerThinkingDepth_medium' },
+  { value: 'high', labelKey: 'chat.composerThinkingDepth_high' },
+  { value: 'ultra', labelKey: 'chat.composerThinkingDepth_ultra' },
 ]
 
 function getSelectedModelLabel(
@@ -72,10 +92,28 @@ function resolveVisibleProviderModel(
   return providerOption.defaultModel || providerOption.models.first?.value || candidate
 }
 
+function MenuSectionHeader({ label, hint }: { label: string; hint: string }): ReactElement {
+  return (
+    <div className={styles.composerModelRunMenuHeaderRow}>
+      <Text className={styles.composerModelRunMenuHeader}>{label}</Text>
+      <BubbleTooltip
+        content={<span className={styles.composerModelRunMenuHelpTip}>{hint}</span>}
+        side="top"
+        align="end"
+      >
+        <span className={styles.composerModelRunMenuHelp} aria-label={hint}>
+          <QuestionIcon size={12} weight="bold" />
+        </span>
+      </BubbleTooltip>
+    </div>
+  )
+}
+
 function ComposerModelRunSelectorImpl({
   t,
   modelSelector,
   runProfile,
+  thinkingDepth,
   pureChat,
 }: ComposerModelRunSelectorProps): ReactElement {
   const [open, setOpen] = useState(false)
@@ -112,6 +150,7 @@ function ComposerModelRunSelectorImpl({
   const disabled =
     (!modelSelector || modelSelector.disabled || modelSelector.providers.isEmpty) &&
     (!runProfile || runProfile.disabled) &&
+    (!thinkingDepth || thinkingDepth.disabled) &&
     (!pureChat || pureChat.disabled)
   const handleOpenChange = useCallback((nextOpen: boolean): void => {
     setOpen(nextOpen)
@@ -156,25 +195,46 @@ function ComposerModelRunSelectorImpl({
               className: styles.composerModelRunMenuPrimary,
             })}
           >
-            <Text className={styles.composerModelRunMenuHeader}>
-              {t('chat.composerRunProfile')}
-            </Text>
-            {runProfile
-              ? RunProfileOptions.map((option) => (
-                  <BusinessCascadingMenuItem
-                    key={option.value}
-                    menu={menu}
-                    interaction="leaf"
-                    selected={runProfile.value === option.value}
-                    label={t(option.labelKey)}
-                    disabled={runProfile.disabled}
-                    onClick={() => {
-                      runProfile.onChange(option.value)
-                      menu.close()
-                    }}
-                  />
-                ))
-              : null}
+            {runProfile ? (
+              <MenuSectionHeader
+                label={t('chat.composerRunProfile')}
+                hint={t('chat.composerRunProfileHint')}
+              />
+            ) : null}
+            {runProfile ? (
+              <div className={styles.composerModelRunMenuSegment}>
+                <ComposerTierSlider
+                  value={runProfile.value}
+                  options={RunProfileOptions.map((option) => ({
+                    value: option.value,
+                    label: t(option.labelKey),
+                  }))}
+                  onChange={runProfile.onChange}
+                  disabled={runProfile.disabled}
+                  ariaLabel={t('chat.composerRunProfile')}
+                />
+              </div>
+            ) : null}
+
+            {thinkingDepth ? (
+              <Text className={styles.composerModelRunMenuHeader}>
+                {t('chat.composerThinkingDepth')}
+              </Text>
+            ) : null}
+            {thinkingDepth ? (
+              <div className={styles.composerModelRunMenuSegment}>
+                <ComposerTierSlider
+                  value={thinkingDepth.value}
+                  options={ThinkingDepthOptions.map((option) => ({
+                    value: option.value,
+                    label: t(option.labelKey),
+                  }))}
+                  onChange={thinkingDepth.onChange}
+                  disabled={thinkingDepth.disabled}
+                  ariaLabel={t('chat.composerThinkingDepth')}
+                />
+              </div>
+            ) : null}
 
             {modelSelector ? (
               <Text className={styles.composerModelRunMenuHeader}>

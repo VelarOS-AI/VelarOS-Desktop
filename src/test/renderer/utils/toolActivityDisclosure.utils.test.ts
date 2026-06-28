@@ -40,15 +40,16 @@ test('tool activity disclosure owns running lifecycle state without a detached h
   assert.doesNotMatch(activitySource, /resolveToolActivityDisclosureLifecycle/u)
   assert.doesNotMatch(activitySource, /\bhasFollowingContent\b/u)
   assert.doesNotMatch(activitySource, /userInteractedRef/u)
-  assert.match(activitySource, /const shouldInitiallyExpand = defaultExpanded \|\| hasRunningTool/u)
+  assert.match(activitySource, /const shouldInitiallyExpand = defaultExpanded \|\| shouldKeepExpanded/u)
   assert.match(activitySource, /const wasRunning = lastHasRunningToolRef\.current/u)
+  assert.match(activitySource, /const wasKeptExpanded = lastShouldKeepExpandedRef\.current/u)
   assert.match(
     activitySource,
-    /if \(hasRunningTool\) \{[\s\S]*if \(!expanded\) setExpanded\(true\)[\s\S]*setContentRequested\(true\)[\s\S]*return/u
+    /if \(shouldKeepExpanded\) \{[\s\S]*if \(!expanded\) setExpanded\(true\)[\s\S]*setContentRequested\(true\)[\s\S]*return/u
   )
   assert.match(
     activitySource,
-    /if \(wasRunning && expanded\) \{[\s\S]*setExpanded\(false\)[\s\S]*\}/u
+    /if \(\(wasRunning \|\| wasKeptExpanded\) && expanded\) \{[\s\S]*setExpanded\(false\)[\s\S]*\}/u
   )
 })
 
@@ -58,15 +59,18 @@ test('assistant activity disclosure does not wire following content into delayed
   assert.doesNotMatch(segmentsSource, /hasFollowingContent=\{hasFollowingActivityContent\}/u)
 })
 
-test('assistant live tool activity group stays expanded for the whole run via isStreaming', () => {
+test('assistant live tool activity group stays expanded for the whole run without forcing running dot', () => {
   const segmentsSource = readFileSync(AssistantMessageSegmentsSourcePath, 'utf8')
+  const activitySource = readFileSync(MessageToolActivitySourcePath, 'utf8')
 
-  // 实时活动组用 isStreaming（整轮 run 级信号）驱动展开/收起：整轮执行期间稳定展开、不随单个工具
-  // 起止反复收展；run 结束（isStreaming=false）才折叠。重载历史 isStreaming=false → 默认折叠。
+  // 实时活动组用 isStreaming（整轮 run 级信号）只驱动展开保持；绿点必须只反映工具块自身 running。
   assert.match(
     segmentsSource,
-    /<ToolActivityDisclosure[\s\S]*?key=\{segment\.key\}[\s\S]*?blocks=\{segment\.blocks\}[\s\S]*?defaultExpanded=\{isStreaming\}[\s\S]*?isRunning=\{isStreaming\}[\s\S]*?>/u
+    /<ToolActivityDisclosure[\s\S]*?key=\{segment\.key\}[\s\S]*?blocks=\{segment\.blocks\}[\s\S]*?defaultExpanded=\{isStreaming\}[\s\S]*?keepExpanded=\{isStreaming\}[\s\S]*?>/u
   )
+  assert.doesNotMatch(segmentsSource, /isRunning=\{isStreaming\}/u)
+  assert.match(activitySource, /const hasRunningTool = isRunning \?\? activityBlocks\.some\(\(block\) => block\.isRunning\)/u)
+  assert.match(activitySource, /const shouldKeepExpanded = keepExpanded \|\| hasRunningTool/u)
   assert.doesNotMatch(segmentsSource, /defaultExpanded=\{true\}/u)
 })
 
@@ -88,7 +92,7 @@ test('assistant keeps running and completed tool activity groups behind disclosu
   assert.match(segmentsSource, /function shouldRenderActivityGroupDisclosure/u)
   assert.match(
     segmentsSource,
-    /shouldRenderActivityGroupDisclosure\(segment\)[\s\S]*<ToolActivityDisclosure key=\{segment\.key\}/u
+    /shouldRenderActivityGroupDisclosure\(segment\)[\s\S]*<ToolActivityDisclosure[\s\S]*key=\{segment\.key\}/u
   )
   assert.doesNotMatch(
     segmentsSource,
@@ -135,7 +139,7 @@ test('processed activity disclosures animate the just-finished collapse without 
     activitySource,
     /const shouldInitiallyExpand = defaultExpanded \|\| hasRunningTool \|\| autoCollapseOnMount/u
   )
-  assert.match(activitySource, /const shouldInitiallyExpand = defaultExpanded \|\| hasRunningTool/u)
+  assert.match(activitySource, /const shouldInitiallyExpand = defaultExpanded \|\| shouldKeepExpanded/u)
 })
 
 test('assistant keeps user interaction cards outside processed activity disclosure after handling', () => {

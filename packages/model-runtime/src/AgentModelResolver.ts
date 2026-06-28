@@ -26,6 +26,7 @@ import type {
   ModelRequestOptions,
   ModelRequestPolicy,
   OpenRouterRoutingConfig,
+  ReasoningLevel,
   RunProfileRuntimePolicy,
   RunProfileSelectionId,
   SystemConfig,
@@ -90,6 +91,7 @@ class AgentModelResolver {
   public async resolve(
     chatConfig: Pick<ChatConfig, 'provider' | 'model' | 'apiKey' | 'baseURL'> & {
       thinkingDepth?: LooseOptional<ThinkingDepth>
+      reasoningLevel?: LooseOptional<ReasoningLevel>
       runProfile?: LooseOptional<RunProfileSelectionId>
     },
     systemConfig: Pick<SystemConfig, 'providerRuntimeConfigs' | 'openRouter'>
@@ -104,6 +106,7 @@ class AgentModelResolver {
   private async resolveSingleRuntime(
     chatConfig: Pick<ChatConfig, 'provider' | 'model' | 'apiKey' | 'baseURL'> & {
       thinkingDepth?: LooseOptional<ThinkingDepth>
+      reasoningLevel?: LooseOptional<ReasoningLevel>
       runProfile?: LooseOptional<RunProfileSelectionId>
     },
     providerRuntimeConfigs: AgentProviderRuntimeConfig[],
@@ -142,6 +145,7 @@ class AgentModelResolver {
         this.resolveRuntimeApiKey(chatConfig.apiKey, chatRuntimeConfig),
         this.resolveRuntimeBaseURL(chatConfig.baseURL, chatRuntimeConfig),
         chatConfig.thinkingDepth,
+        chatConfig.reasoningLevel,
         chatConfig.runProfile,
         openRouterConfig,
         toNullable(chatRuntimeConfig?.adapter),
@@ -243,6 +247,7 @@ class AgentModelResolver {
     apiKey: string,
     baseURL: string,
     thinkingDepth: LooseOptional<ThinkingDepth>,
+    reasoningLevel: LooseOptional<ReasoningLevel>,
     runProfile: LooseOptional<RunProfileSelectionId>,
     openRouterConfig: OpenRouterRoutingConfig,
     adapter: LooseOptional<AgentProviderAdapterConfig>,
@@ -295,6 +300,7 @@ class AgentModelResolver {
         baseURL,
         adapter,
         thinkingDepth: effectiveThinkingDepth,
+        reasoningLevel: toNullable(reasoningLevel) ?? undefined,
         airJellyAgentModelConfig: airJellyMetadata?.config,
       }),
       providerId,

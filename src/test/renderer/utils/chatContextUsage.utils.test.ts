@@ -21,7 +21,9 @@ import { serializeMessages } from '../../../renderer/src/hooks/chat/state/sessio
 import {
   buildChatContextUsageDisplayMetrics,
   buildChatContextUsageSnapshot,
+  resolveChatContextUsageIndicatorActionState,
 } from '../../../renderer/src/utils/chat/chatContextUsage.utils'
+import { readMessage } from '../../../renderer/src/i18n/core/i18n.shared'
 
 function createChatMessage(role: ChatMessage['role'], text: string, index: number): ChatMessage {
   return {
@@ -263,7 +265,7 @@ test('chat context usage uses persisted runtime estimate after restoring a sessi
   assert.ok(snapshot.estimatedTokens < visibleUsage.estimatedTokens)
 })
 
-test('chat context usage prefers newer manual compaction estimate over stale turn context', () => {
+test('chat context usage prefers newer persisted compaction estimate over stale turn context', () => {
   const turnContext = createTurnContext([
     {
       role: 'user',
@@ -385,6 +387,41 @@ test('chat context usage display labels the same usable window used by token per
   assert.equal(metrics.tokenPercentLabel, '50%')
   assert.equal(metrics.usedTokenLabel, '90k')
   assert.equal(metrics.totalTokenLabel, '180k')
+})
+
+test('chat context usage indicator remains read-only outside automatic compaction states', () => {
+  assert.deepEqual(
+    resolveChatContextUsageIndicatorActionState({
+      percent: 60,
+      status: 'idle',
+      isCompacting: false,
+    }),
+    {
+      isInteractive: false,
+      stateLabelKey: null,
+    }
+  )
+  assert.deepEqual(
+    resolveChatContextUsageIndicatorActionState({
+      percent: 85,
+      status: 'failed',
+      isCompacting: false,
+    }),
+    {
+      isInteractive: false,
+      stateLabelKey: null,
+    }
+  )
+  assert.equal(
+    resolveChatContextUsageIndicatorActionState({
+      percent: 85,
+      status: 'auto-armed',
+      isCompacting: false,
+    }).stateLabelKey,
+    'topBar.contextUsageAutoArmed'
+  )
+  assert.doesNotMatch(readMessage('zh-CN', 'topBar.contextUsageThresholds'), /手动|50%/u)
+  assert.doesNotMatch(readMessage('en-US', 'topBar.contextUsageThresholds'), /manual|50%/iu)
 })
 
 test('chat context usage display builds categorized zone rows', () => {

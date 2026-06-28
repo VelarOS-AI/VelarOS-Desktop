@@ -41,6 +41,28 @@ test('resolveChatSendRequestOptions preserves explicit run profile', () => {
   assert.equal(resolved.runProfile, 'expanded')
 })
 
+test('resolveChatSendRequestOptions 解析独立思考深度(与 runProfile 解耦)', () => {
+  const resolved = resolveChatSendRequestOptions({
+    sessionId: 'session-thinking-depth',
+    messages: [],
+    runProfile: 'balanced',
+    thinkingDepth: 'fast',
+  } as any)
+
+  // 思考深度从运行模式抽离：显式选 fast 时独立生效,不被 runProfile 覆盖。
+  assert.equal(resolved.thinkingDepth, 'fast')
+  assert.equal(resolved.runProfile, 'balanced')
+})
+
+test('resolveChatSendRequestOptions 未指定思考深度时为 undefined(下游回落 profile 默认)', () => {
+  const resolved = resolveChatSendRequestOptions({
+    sessionId: 'session-no-thinking-depth',
+    messages: [],
+  })
+
+  assert.equal(resolved.thinkingDepth, undefined)
+})
+
 test('resolveChatSendRequestOptions omits web search from control output', () => {
   const resolved = resolveChatSendRequestOptions({
     sessionId: 'session-default-web-search',

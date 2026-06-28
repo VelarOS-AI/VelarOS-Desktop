@@ -1,6 +1,5 @@
 /**
  * 聊天旁侧的浏览器外壳，委托：
- *   会话过渡就绪检测。
  *   浏览器布局激活回调桥接和卸载清理。
  */
 
@@ -9,7 +8,6 @@ import { useEffect, useState } from 'react'
 import { useMemoizedFn } from '@hooks/generic'
 
 import { useBrowserLayoutActiveCallbackBridge } from './useBrowserLayoutActiveCallbackBridge'
-import { useSessionTransitionReady } from './useSessionTransitionReady'
 
 interface UseChatPageChromeStateOptions {
   isBrowserLayoutActive: boolean
@@ -20,7 +18,6 @@ export function useChatPageChromeState({
   isBrowserLayoutActive,
   onBrowserLayoutActiveChange,
 }: UseChatPageChromeStateOptions) {
-  const showSessionTransition = useSessionTransitionReady()
   const [browserChatPopoutOpen, setBrowserChatPopoutOpen] = useState(false)
   const openBrowserChatPopout = useMemoizedFn(() => {
     setBrowserChatPopoutOpen(true)
@@ -41,6 +38,5 @@ export function useChatPageChromeState({
     browserChatPopoutOpen,
     closeBrowserChatPopout,
     openBrowserChatPopout,
-    showSessionTransition,
   }
 }

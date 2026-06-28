@@ -403,7 +403,12 @@ function AssistantMessageSegmentsInner({
       segment.segments.map((childSegment) => renderToolRenderSegment(childSegment))
 
     return shouldRenderActivityGroupDisclosure(segment) ? (
-      <ToolActivityDisclosure key={segment.key} blocks={segment.blocks} defaultExpanded={isStreaming} isRunning={isStreaming}>
+      <ToolActivityDisclosure
+        key={segment.key}
+        blocks={segment.blocks}
+        defaultExpanded={isStreaming}
+        keepExpanded={isStreaming}
+      >
         {() => renderActivityGroupChildren()}
       </ToolActivityDisclosure>
     ) : (

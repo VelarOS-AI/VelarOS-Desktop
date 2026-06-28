@@ -8,6 +8,7 @@ import type {
   CodingOrchestratorMode,
   RunProfileSelectionId,
 } from '@velaros/core/types'
+import type { ReasoningLevel } from '@velaros/core/types/team'
 
 import type { ChatInputQueuedDraft } from '@components/chat/composer/chatInputTypes'
 import { useLatest } from '@hooks/generic'
@@ -18,6 +19,7 @@ export interface QueuedComposerDraft extends ChatInputQueuedDraft {
   browserElementSelections: BrowserElementSelection[]
   orchestratorMode: CodingOrchestratorMode
   runProfile: RunProfileSelectionId
+  thinkingDepth: ReasoningLevel
   promptFeatures: ChatPromptFeatureId[]
   goalMode: boolean
   selectedSkillIds: string[]
@@ -34,6 +36,7 @@ interface EnqueueQueuedComposerDraftInput {
   browserElementSelections: readonly BrowserElementSelection[]
   orchestratorMode: CodingOrchestratorMode
   runProfile: RunProfileSelectionId
+  thinkingDepth: ReasoningLevel
   promptFeatures: ChatPromptFeatureId[]
   goalMode: boolean
   selectedSkillIds: readonly string[]

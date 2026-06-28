@@ -21,6 +21,8 @@ export type VelarHookCommandKind =
   | 'get_status'
   | 'get_transcript'
   | 'get_debug'
+  | 'resolve_confirmation'
+  | 'get_runtime_status'
 
 export interface VelarHookEvent {
   id: string
@@ -95,6 +97,20 @@ export interface VelarHookGetDebugCommand extends VelarHookBaseCommand {
   limit?: number
 }
 
+/** 程序化 resolve 工具确认流（permission/confirmation 卡片），等价前端点「批准/拒绝」。 */
+export interface VelarHookResolveConfirmationCommand extends VelarHookBaseCommand {
+  kind: 'resolve_confirmation'
+  /** true=批准，false=拒绝。 */
+  approved: boolean
+  /** 拒绝时给模型的说明（可选）。 */
+  rejectionMessage?: string
+}
+
+/** 查询会话实时运行态（running / 待确认 / 待输入 / 排队 / 后台 job），用于实时观测与自动放行决策。 */
+export interface VelarHookGetRuntimeStatusCommand extends VelarHookBaseCommand {
+  kind: 'get_runtime_status'
+}
+
 export type VelarHookCommand =
   | VelarHookSendTaskCommand
   | VelarHookAbortSessionCommand
@@ -102,6 +118,8 @@ export type VelarHookCommand =
   | VelarHookGetStatusCommand
   | VelarHookGetTranscriptCommand
   | VelarHookGetDebugCommand
+  | VelarHookResolveConfirmationCommand
+  | VelarHookGetRuntimeStatusCommand
 
 export interface VelarHookCommandResult {
   ok: boolean

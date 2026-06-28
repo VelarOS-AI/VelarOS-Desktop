@@ -3,6 +3,7 @@ import type React from 'react'
 
 import type { PromptFeatureLabelKey } from '@velaros/core/constants/promptFeatures'
 import type { ChatPromptFeatureId, RunProfileSelectionId } from '@velaros/core/types'
+import type { ReasoningLevel } from '@velaros/core/types/team'
 
 import type { ChatVirtualPasteReference } from '@utils/chat/chatVirtualPasteReferences'
 
@@ -16,6 +17,13 @@ export interface ChatInputRunProfileControl {
   value: RunProfileSelectionId
   disabled?: boolean
   onChange: (value: RunProfileSelectionId) => void
+}
+
+/** Composer 思考力度 5 档（off/low/medium/high/ultra）；映射到 chat:send 的 reasoningLevel。 */
+export interface ChatInputThinkingDepthControl {
+  value: ReasoningLevel
+  disabled?: boolean
+  onChange: (value: ReasoningLevel) => void
 }
 
 export interface ChatInputPureChatControl {

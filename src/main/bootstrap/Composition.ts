@@ -285,6 +285,27 @@ function createVelarHookCommandGateway(
         sessionId: command.sessionId.trim(),
         limit: command.limit,
       }),
+    resolveConfirmation: async (command) => {
+      // 复用前端「批准/拒绝」确认卡的同一条后端路径，让 hook 能 headless 放行工具确认流。
+      await chatService.handleResolveConfirmation({
+        sessionId: command.sessionId.trim(),
+        workspaceContextId: toOptional(normalizeHookText(command.workspaceContextId)),
+        approved: command.approved,
+        rejectionMessage: toOptional(normalizeHookText(command.rejectionMessage)),
+      })
+      return {
+        resolved: true,
+        approved: command.approved,
+      }
+    },
+    getRuntimeStatus: async (command) => {
+      // KernelRuntimeStatus 是定型接口(无 index 签名),包成 Record 满足 adapter 返回类型。
+      const status = await chatService.handleRuntimeStatus({
+        sessionId: command.sessionId.trim(),
+        workspaceContextId: toOptional(normalizeHookText(command.workspaceContextId)),
+      })
+      return { ...status }
+    },
   })
 }
 

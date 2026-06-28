@@ -463,17 +463,13 @@ export const enUSMessages = {
     contextUsageSourceRuntimeShort: 'Runtime estimate',
     contextUsageSourceFallbackShort: 'Session estimate',
     contextUsageThresholds:
-      'Measured against the usable input window; manual compaction above 50%; auto compaction at 80%.',
+      'Measured against the usable input window; automatic compaction starts at 80%.',
     contextUsageModel: 'Estimated against the {model} context window',
     contextUsageCompactingShort: 'Compacting',
     contextUsageCompactingDetail:
       'Earlier turns are being folded down to make room for this request.',
-    contextUsageManualReady: 'Click to schedule context compaction',
-    contextUsageManualUnavailable: 'Manual compaction is available above 50%',
     contextUsagePendingAfterRun: 'Compaction will run after this task finishes',
     contextUsageAutoArmed: 'Automatic 80% compaction is armed',
-    contextUsageRetry: 'Click to retry context compaction',
-    contextUsageManualFailed: 'Context compaction failed',
     contextUsageCostMeta: 'Source: {source} · confidence: {confidence}',
     contextUsageCostSourceProvider: 'provider usage',
     contextUsageCostSourceProviderCount: 'provider count',
@@ -874,6 +870,14 @@ export const enUSMessages = {
     composerToolSurface_expert_hint:
       'Open batch, structured form, script, and other advanced entrances for strong models.',
     composerRunProfile: 'Run mode',
+    composerThinkingDepth: 'Thinking',
+    composerThinkingDepthHint:
+      'Controls reasoning effort, independent of run mode: Off = no thinking & fastest, Ultra = max thinking budget & steadiest.',
+    composerThinkingDepth_off: 'Off',
+    composerThinkingDepth_low: 'Low',
+    composerThinkingDepth_medium: 'Medium',
+    composerThinkingDepth_high: 'High',
+    composerThinkingDepth_ultra: 'Ultra',
     composerRunProfileHint:
       'Presets tool count, system-prompt budget, run strategy, and tool parameter complexity.',
     composerRunProfile_auto: 'Smart',
@@ -3115,7 +3119,6 @@ export const enUSMessages = {
       search_replace_in_files: 'Search & replace',
       rename_symbol: 'Rename symbol',
       run_command: 'Run command',
-      switch_run_profile: 'Switch run mode',
     },
     toolDescriptions: {
       dispatch_agent: 'Dispatch independent sub-agents in parallel and return their summaries.',
@@ -3379,8 +3382,6 @@ export const enUSMessages = {
       rename_symbol: 'Precisely rename a symbol across the entire project.',
       run_command:
         'Run a shell command in the workspace or any directory. Replaces both workspace and system command runners. Default cwd is the active workspace root; pass an absolute path to run anywhere.',
-      switch_run_profile:
-        'Switch the overall run mode used by later model requests, affecting tool exposure, prompt budget, and runtime defaults.',
     },
   },
 } as const

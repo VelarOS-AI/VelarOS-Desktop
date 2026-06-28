@@ -262,7 +262,12 @@ export class LogRuntime implements GlobalLog {
     const tag = formatConsoleTag(record.level, record.timestamp, record.scope)
     const payload = buildConsolePayload(record)
 
-    console[method](tag, ...payload)
+    try {
+      console[method](tag, ...payload)
+    } catch {
+      // stdout/stderr 写入失败（EIO/EPIPE，如父进程关闭了管道、终端断开、dev 启动进程退出）
+      // 时静默丢弃这条日志：一次控制台写入失败绝不能冒泡成 uncaughtException 把主进程拖崩。
+    }
   }
 
   private track(task: void | Promise<void>, transportId = INTERNAL_CONSOLE_TRANSPORT_ID): void {
@@ -272,7 +277,11 @@ export class LogRuntime implements GlobalLog {
     this.pendingTasks.add(pending)
     pending
       .catch((error) => {
-        console.error('[ERR] [LogRuntime] transport failed', { transportId, error })
+        try {
+          console.error('[ERR] [LogRuntime] transport failed', { transportId, error })
+        } catch {
+          // 同 writeToConsole：控制台写入失败（EIO/EPIPE）不再向上抛。
+        }
       })
       .finally(() => {
         this.pendingTasks.delete(pending)

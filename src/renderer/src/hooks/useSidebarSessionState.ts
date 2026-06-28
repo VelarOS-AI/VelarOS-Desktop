@@ -8,13 +8,14 @@ interface UseSidebarSessionStateOptions {
 
 export interface UseSidebarSessionStateReturn {
   editingSessionId?: string
+  editingItemId?: string
   editingTitle: string
-  openMenuSessionId?: string
+  openMenuItemId?: string
   setEditingTitle: (title: string) => void
-  beginRename: (sessionId: string, title: string) => void
+  beginRename: (sessionId: string, itemId: string, title: string) => void
   commitRename: () => void
   cancelRename: () => void
-  toggleMenu: (sessionId: string) => void
+  toggleMenu: (itemId: string) => void
   closeMenu: () => void
 }
 
@@ -24,11 +25,13 @@ export function useSidebarSessionState({
   renameSession,
 }: UseSidebarSessionStateOptions): UseSidebarSessionStateReturn {
   const [editingSessionId, setEditingSessionId] = useState<string>()
+  const [editingItemId, setEditingItemId] = useState<string>()
   const [editingTitle, setEditingTitle] = useState('')
-  const [openMenuSessionId, setOpenMenuSessionId] = useState<string>()
+  const [openMenuItemId, setOpenMenuItemId] = useState<string>()
 
-  const beginRename = useCallback((sessionId: string, title: string): void => {
+  const beginRename = useCallback((sessionId: string, itemId: string, title: string): void => {
     setEditingSessionId(sessionId)
+    setEditingItemId(itemId)
     setEditingTitle(title)
   }, [])
 
@@ -38,27 +41,27 @@ export function useSidebarSessionState({
     if (!renameSession(editingSessionId, editingTitle)) return
 
     setEditingSessionId(undefined)
+    setEditingItemId(undefined)
     setEditingTitle('')
   }, [editingSessionId, editingTitle, renameSession])
 
   const cancelRename = useCallback((): void => {
     setEditingSessionId(undefined)
+    setEditingItemId(undefined)
     setEditingTitle('')
   }, [])
 
-  const toggleMenu = useCallback((sessionId: string): void => {
-    setOpenMenuSessionId((currentSessionId) =>
-      optionalWhen(!(currentSessionId === sessionId), sessionId)
-    )
+  const toggleMenu = useCallback((itemId: string): void => {
+    setOpenMenuItemId((currentItemId) => optionalWhen(!(currentItemId === itemId), itemId))
   }, [])
 
   const closeMenu = useCallback((): void => {
-    setOpenMenuSessionId(undefined)
+    setOpenMenuItemId(undefined)
   }, [])
 
   const handleDocumentPointerDown = useCallback(
     (event: PointerEvent): void => {
-      if (!openMenuSessionId) return
+      if (!openMenuItemId) return
 
       const target = event.target
       if (!(target instanceof Element)) {
@@ -70,19 +73,20 @@ export function useSidebarSessionState({
 
       closeMenu()
     },
-    [closeMenu, openMenuSessionId]
+    [closeMenu, openMenuItemId]
   )
 
   useEventListener('pointerdown', handleDocumentPointerDown, {
     capture: true,
-    enable: !!openMenuSessionId,
+    enable: !!openMenuItemId,
     target: (): Document => document,
   })
 
   return {
     editingSessionId,
+    editingItemId,
     editingTitle,
-    openMenuSessionId,
+    openMenuItemId,
     setEditingTitle,
     beginRename,
     commitRename,

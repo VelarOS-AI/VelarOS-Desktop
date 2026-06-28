@@ -47,7 +47,6 @@ const defaultGeneralToolCategory = createToolCategorySummary('general', '通用�
   'tool_replace',
   'tool_reflect',
   'show_user_action_cards',
-  'switch_run_profile',
   'list_active_directives',
   'upsert_active_directive',
   'archive_active_directive',

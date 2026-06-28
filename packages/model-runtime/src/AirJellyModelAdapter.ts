@@ -21,9 +21,10 @@ import type { EmbeddingRequest, LanguageModelFactory, ModelAdapterConfig } from 
 import { ModelAdapter } from './ModelAdapter'
 import { applyPromptCacheProviderOptions } from './PromptCacheModelOptions'
 import {
+  isReasoningDisabledByLevel,
   mergeOpenRouterReasoning,
-  resolveThinkingBudget,
-  resolveThinkingDepthEffort,
+  resolveReasoningBudget,
+  resolveReasoningEffort,
 } from './ThinkingDepthModelOptions'
 
 type GatewayFetch = typeof fetch
@@ -32,6 +33,7 @@ type ProviderOptions = NonNullable<LanguageModelV3CallOptions['providerOptions']
 type ProviderOptionValue = NonNullable<ProviderOptions[string]>
 
 const openRouterReasoningMergeLog = logRuntime.tag('AirJellyOpenRouterReasoningMerge')
+const airJellyReasoningLog = logRuntime.tag('AirJellyReasoning')
 const AirJellyMaxOutputTokensHardLimit = 32_000
 
 const CLAUDE_REASONING_MODEL_MATCHERS = [
@@ -68,7 +70,7 @@ interface ResolvedAirJellyModel {
 }
 
 type AirJellyRuntimeModelConfig = AirJellyAgentModelConfig &
-  Pick<ModelAdapterConfig, 'thinkingDepth'>
+  Pick<ModelAdapterConfig, 'thinkingDepth' | 'reasoningLevel'>
 
 /**
  * AirJelly Gateway 模型适配器。
@@ -89,6 +91,7 @@ class AirJellyModelAdapter extends ModelAdapter {
         new AirJellyDynamicLanguageModel(
           gatewayUrl,
           config.thinkingDepth,
+          config.reasoningLevel,
           resolveAirJellyGatewayTier(modelId),
           toNullable(config.airJellyAgentModelConfig)
         )
@@ -150,6 +153,7 @@ class AirJellyDynamicLanguageModel implements LanguageModelV3 {
   constructor(
     private readonly gatewayUrl: string,
     private readonly thinkingDepth: ModelAdapterConfig['thinkingDepth'],
+    private readonly reasoningLevel: ModelAdapterConfig['reasoningLevel'],
     private readonly gatewayTier: Nullable<AirJellyModelTierId>,
     private readonly resolvedConfig: Nullable<AirJellyAgentModelConfig>
   ) {}
@@ -185,6 +189,7 @@ class AirJellyDynamicLanguageModel implements LanguageModelV3 {
     const runtimeConfig = {
       ...config,
       thinkingDepth: this.thinkingDepth,
+      reasoningLevel: this.reasoningLevel,
     }
     return {
       model: this.createProviderModel(runtimeConfig),
@@ -203,6 +208,16 @@ class AirJellyDynamicLanguageModel implements LanguageModelV3 {
     config: AirJellyRuntimeModelConfig
   ): LanguageModelV3CallOptions {
     const reasoningOptions = createAirJellyReasoningProviderOptions(config)
+    // 可观测性：把 reasoning 注入决策记下来，便于排查"思考力度开关是否真生效"。
+    // reasoningEnabled=true 但 injected=false 即"开关已开、却因 provider 未覆盖而落空"的死开关情况。
+    airJellyReasoningLog.debug('reasoning 注入决策', {
+      provider: config.provider,
+      thinkingDepth: config.thinkingDepth,
+      reasoningLevel: config.reasoningLevel,
+      reasoningEnabled: shouldEnableAirJellyReasoning(config),
+      injected: !!reasoningOptions,
+      injectedProviders: reasoningOptions ? Object.keys(reasoningOptions) : [],
+    })
     const gatewayMaxOutputTokens = resolveAirJellyMaxOutputTokens(config)
     const requestMaxOutputTokens = toPositiveInteger(options.maxOutputTokens)
     const maxOutputTokens =
@@ -307,7 +322,7 @@ class AirJellyDynamicLanguageModel implements LanguageModelV3 {
 /** AI SDK OpenAI provider 不会生成 OpenRouter reasoning 字段，这里在 Gateway 代理前补齐。 */
 function applyAirJellyOpenRouterReasoningRequestBody(
   init: GatewayFetchInit,
-  config: AirJellyAgentModelConfig & Pick<ModelAdapterConfig, 'thinkingDepth'>
+  config: AirJellyAgentModelConfig & Pick<ModelAdapterConfig, 'thinkingDepth' | 'reasoningLevel'>
 ): GatewayFetchInit {
   if (config.provider !== 'openrouter' || !shouldEnableAirJellyReasoning(config)) return init
 
@@ -319,11 +334,23 @@ function applyAirJellyOpenRouterReasoningRequestBody(
     const body = JSON.parse(rawBody)
     if (!isPlainObject(body)) return init
 
+    const mergedReasoning = mergeOpenRouterReasoning(
+      body.reasoning,
+      config.thinkingDepth,
+      config.reasoningLevel
+    )
+    // 可观测性：这才是真机生效路径（auto→openrouter）。记下按 thinkingDepth 实际下发的 reasoning.effort。
+    airJellyReasoningLog.debug('openrouter reasoning effort', {
+      provider: config.provider,
+      thinkingDepth: config.thinkingDepth,
+      reasoning: mergedReasoning,
+    })
+
     return {
       ...init,
       body: JSON.stringify({
         ...body,
-        reasoning: mergeOpenRouterReasoning(body.reasoning, config.thinkingDepth),
+        reasoning: mergedReasoning,
       }),
     }
   } catch (error) {
@@ -335,7 +362,11 @@ function applyAirJellyOpenRouterReasoningRequestBody(
 }
 
 /** 根据显式 reasoning 开关或模型名判断是否开启推理参数。 */
-function shouldEnableAirJellyReasoning(config: AirJellyAgentModelConfig): boolean {
+function shouldEnableAirJellyReasoning(
+  config: AirJellyAgentModelConfig & Pick<ModelAdapterConfig, 'reasoningLevel'>
+): boolean {
+  // off 档：用户显式要求本次请求完全不思考，优先级高于模型默认能力。
+  if (isReasoningDisabledByLevel(config.reasoningLevel)) return false
   if (isBoolean(config.reasoning)) return config.reasoning
 
   const matchers = REASONING_MODEL_MATCHERS[config.provider]
@@ -363,7 +394,7 @@ function resolveAirJellyMaxOutputTokens(config: AirJellyAgentModelConfig): numbe
 
 /** 为支持 reasoning 的 provider 构造对应 providerOptions。 */
 function createAirJellyReasoningProviderOptions(
-  config: AirJellyAgentModelConfig & Pick<ModelAdapterConfig, 'thinkingDepth'>
+  config: AirJellyAgentModelConfig & Pick<ModelAdapterConfig, 'thinkingDepth' | 'reasoningLevel'>
 ): Nullable<ProviderOptions> {
   if (!shouldEnableAirJellyReasoning(config)) return null
 
@@ -384,7 +415,11 @@ function createAirJellyReasoningProviderOptions(
       const googleOptions = {
         thinkingConfig: {
           includeThoughts: true,
-          thinkingBudget: resolveThinkingBudget(maxOutputTokens, config.thinkingDepth),
+          thinkingBudget: resolveReasoningBudget(
+            maxOutputTokens,
+            config.reasoningLevel,
+            config.thinkingDepth
+          ),
         },
       }
 
@@ -393,13 +428,28 @@ function createAirJellyReasoningProviderOptions(
         vertex: googleOptions,
       }
     }
+    case 'openai':
+    case 'deepseek':
+    case 'volc':
+    case 'local': {
+      // OpenAI-compatible reasoning 模型（如 deepseek-reasoner）用 reasoning_effort 控制思考力度，
+      // 无对应 token budget 概念。未支持该字段的 endpoint 会忽略它，因此注入是安全的。
+      const openAiCompatibleOptions = {
+        reasoningEffort: resolveReasoningEffort(config.reasoningLevel, config.thinkingDepth),
+      }
+
+      return {
+        openai: openAiCompatibleOptions,
+        airjelly: openAiCompatibleOptions,
+      }
+    }
     default:
       return null
   }
 }
 
 function createAirJellyAnthropicReasoningOptions(
-  config: AirJellyAgentModelConfig & Pick<ModelAdapterConfig, 'thinkingDepth'>,
+  config: AirJellyAgentModelConfig & Pick<ModelAdapterConfig, 'thinkingDepth' | 'reasoningLevel'>,
   maxOutputTokens?: number
 ): ProviderOptionValue {
   if (supportsAirJellyAdaptiveClaudeThinking(config.model)) return {
@@ -408,14 +458,18 @@ function createAirJellyAnthropicReasoningOptions(
         type: 'adaptive',
         display: 'summarized',
       },
-      effort: resolveThinkingDepthEffort(config.thinkingDepth),
+      effort: resolveReasoningEffort(config.reasoningLevel, config.thinkingDepth),
     }
 
   return {
     sendReasoning: true,
     thinking: {
       type: 'enabled',
-      budgetTokens: resolveThinkingBudget(maxOutputTokens, config.thinkingDepth),
+      budgetTokens: resolveReasoningBudget(
+        maxOutputTokens,
+        config.reasoningLevel,
+        config.thinkingDepth
+      ),
     },
   }
 }

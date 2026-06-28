@@ -37,8 +37,9 @@ export interface SidebarNavigationControl {
 
 export interface SidebarSessionListState {
   editingSessionId?: string
+  editingItemId?: string
   editingTitle: string
-  openMenuSessionId?: string
+  openMenuItemId?: string
 }
 
 export interface SidebarSessionListActions {
@@ -48,11 +49,11 @@ export interface SidebarSessionListActions {
   onSelectSession: (sessionId: string, workspaceContextId?: LooseOptional<string>) => void
   onDeleteSession: (sessionId: string) => Promise<void>
   onTerminateSessionBackgroundTasks: (sessionId: string) => Promise<number>
-  onBeginRename: (sessionId: string, title: string) => void
+  onBeginRename: (sessionId: string, itemId: string, title: string) => void
   onCommitRename: () => void
   onCancelRename: () => void
   onEditingTitleChange: (title: string) => void
-  onToggleMenu: (sessionId: string) => void
+  onToggleMenu: (itemId: string) => void
   onCloseMenu: () => void
 }
 
@@ -62,6 +63,7 @@ export interface SidebarSessionListControl {
   knownSessionIds: readonly string[]
   newSessionKind: PageSessionKind
   activeSessionId: string
+  activeWorkspaceContextId: string
   isDeleteDisabled: boolean
   deletingSessionId: Nullable<string>
   state: SidebarSessionListState
@@ -73,6 +75,7 @@ export interface SidebarSessionRowControl {
   folders: SidebarSessionFolder[]
   sessionFolderId: Nullable<string>
   activeSessionId: string
+  activeWorkspaceContextId: string
   isDeleteDisabled: boolean
   deletingSessionId: Nullable<string>
   hasRunningBackgroundTasks: boolean
@@ -85,8 +88,13 @@ export interface SidebarSessionRowControl {
 }
 
 export function getSidebarSessionDisplayTitle(
-  session: Pick<ChatSessionListItem, 'kind' | 'title'>,
+  session: Pick<ChatSessionListItem, 'kind' | 'title' | 'workspaceTitle'>,
   labels: SidebarSessionTitleLabels
 ): string {
-  return session.title.trim() || (session.kind === 'dev' ? labels.dev : labels.chat)
+  const sessionTitle = session.title.trim() || (session.kind === 'dev' ? labels.dev : labels.chat)
+  const workspaceTitle = session.workspaceTitle.trim()
+
+  if (workspaceTitle.isBlank || workspaceTitle === sessionTitle) return sessionTitle
+
+  return `${sessionTitle} - ${workspaceTitle}`
 }

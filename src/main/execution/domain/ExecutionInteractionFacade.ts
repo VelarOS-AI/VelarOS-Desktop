@@ -90,6 +90,20 @@ class ExecutionInteractionFacade {
     )
   }
 
+  /**
+   * 该 source session 是否有正在执行（pending/running）的 execution。
+   * 用 source-aware 查找（同 confirmation 路径），不依赖 runCoordinator 的精确 scope key——
+   * 否则 hook 发起、由 renderer 分配 workspaceContextId 的 run 会因 scope 不匹配被误判为未运行。
+   */
+  public isRunningForSourceSession(
+    sessionId: string,
+    sourceWorkspaceContextId?: LooseOptional<string>
+  ): boolean {
+    return isPresent(
+      this.findExecutionForSourceSession(sessionId, ['pending', 'running'], sourceWorkspaceContextId)
+    )
+  }
+
   public getPendingInteractionForSourceSession(
     sessionId: string,
     kind: ExecutionPendingInteractionKind,

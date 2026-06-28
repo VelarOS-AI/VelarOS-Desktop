@@ -28,6 +28,14 @@ const UseChatComposerDraftStatePath = resolve(
   TestDir,
   '../../../renderer/src/hooks/chat/composer/useChatComposerDraftState.ts'
 )
+const BuildChatPageComposerControlPath = resolve(
+  TestDir,
+  '../../../renderer/src/features/chat/hooks/useChatPageComposerSurface/buildChatPageComposerControl.ts'
+)
+const ChatComposerPath = resolve(
+  TestDir,
+  '../../../renderer/src/components/chat/composer/ChatComposer.tsx'
+)
 const UsePlanModePreflightPath = resolve(
   TestDir,
   '../../../renderer/src/hooks/chat/composer/usePlanModePreflight.ts'
@@ -87,6 +95,8 @@ test('composer scopes orchestrator mode to the active project workspace root', (
 
 test('composer draft state is scoped to the active workspace context', () => {
   const surfaceHook = readFileSync(UseChatPageComposerDraftQueueSubmissionPath, 'utf8')
+  const buildComposerControl = readFileSync(BuildChatPageComposerControlPath, 'utf8')
+  const chatComposer = readFileSync(ChatComposerPath, 'utf8')
   const draftStateCall = surfaceHook.match(
     /const composerDraft = useChatComposerDraftState\(\{(?<body>[\s\S]*?)\n  \}\)/u
   )?.groups?.body
@@ -96,6 +106,9 @@ test('composer draft state is scoped to the active workspace context', () => {
 
   assert.match(surfaceHook, /resolveChatComposerWorkspaceContextDraftScopeKey\(currentSession\)/u)
   assert.match(surfaceHook, /useChatPageComposerMonotonicSessionSync\(composerDraftScopeKey/u)
+  assert.match(surfaceHook, /scopeKey:\s*composerDraftScopeKey/u)
+  assert.match(buildComposerControl, /scopeKey:\s*wiring\.composerDraft\.scopeKey/u)
+  assert.match(chatComposer, /<ChatInput[\s\S]*?key=\{control\.scopeKey\}/u)
   assert.ok(draftStateCall)
   assert.match(draftStateCall, /scopeId:\s*composerDraftScopeKey/u)
   assert.doesNotMatch(draftStateCall, /currentSession\.id/u)

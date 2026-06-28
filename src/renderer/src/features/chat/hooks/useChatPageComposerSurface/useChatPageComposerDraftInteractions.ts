@@ -6,6 +6,7 @@ import type {
   CodingOrchestratorMode,
   RunProfileSelectionId,
 } from '@velaros/core/types'
+import type { ReasoningLevel } from '@velaros/core/types/team'
 
 import type { QueuedComposerDraft } from '@hooks/chat/composer/useQueuedComposerDrafts'
 import { useMemoizedFn } from '@hooks/generic'
@@ -17,6 +18,7 @@ interface ComposerDraftSlice {
   browserElementSelections: readonly BrowserElementSelection[]
   orchestratorMode: CodingOrchestratorMode
   runProfile: RunProfileSelectionId
+  thinkingDepth: ReasoningLevel
   promptFeatures: ChatPromptFeatureId[]
   goalMode: boolean
   selectedSkillIds: readonly string[]
@@ -39,6 +41,7 @@ interface QueuedComposerDraftsLike {
     browserElementSelections: readonly BrowserElementSelection[]
     orchestratorMode: CodingOrchestratorMode
     runProfile: RunProfileSelectionId
+    thinkingDepth: ReasoningLevel
     promptFeatures: ChatPromptFeatureId[]
     goalMode: boolean
     selectedSkillIds: readonly string[]
@@ -63,6 +66,7 @@ interface SubmitComposerDraftFn {
     isGuidance?: boolean
     orchestratorMode: CodingOrchestratorMode
     runProfile: RunProfileSelectionId
+    thinkingDepth: ReasoningLevel
     promptFeatures: ChatPromptFeatureId[]
     goalMode: boolean
     selectedSkillIds: readonly string[]
@@ -138,6 +142,7 @@ export function useChatPageComposerDraftInteractions({
           virtualPasteReferences,
           orchestratorMode: canUseOrchestrator ? draft.orchestratorMode : 'off',
           runProfile: draft.runProfile,
+          thinkingDepth: draft.thinkingDepth,
           promptFeatures: resolvePromptFeatures(draft.promptFeatures),
           goalMode: draft.goalMode,
           selectedSkillIds: draft.selectedSkillIds,
@@ -164,6 +169,7 @@ export function useChatPageComposerDraftInteractions({
           virtualPasteReferences,
           orchestratorMode: canUseOrchestrator ? draft.orchestratorMode : 'off',
           runProfile: draft.runProfile,
+          thinkingDepth: draft.thinkingDepth,
           promptFeatures: resolvePromptFeatures(draft.promptFeatures),
           goalMode: draft.goalMode,
           selectedSkillIds: draft.selectedSkillIds,
@@ -213,6 +219,7 @@ export function useChatPageComposerDraftInteractions({
       isGuidance: true,
       orchestratorMode: canUseOrchestrator ? item.orchestratorMode : 'off',
       runProfile: item.runProfile,
+      thinkingDepth: item.thinkingDepth,
       promptFeatures: resolvePromptFeatures(item.promptFeatures),
       goalMode: item.goalMode,
       selectedSkillIds: item.selectedSkillIds,
@@ -230,6 +237,7 @@ export function useChatPageComposerDraftInteractions({
       virtualPasteReferences: item.virtualPasteReferences,
       orchestratorMode: item.orchestratorMode,
       runProfile: item.runProfile,
+      thinkingDepth: item.thinkingDepth,
       promptFeatures: resolvePromptFeatures(item.promptFeatures),
       goalMode: item.goalMode,
       selectedSkillIds: item.selectedSkillIds,

@@ -3,7 +3,7 @@ import type { ReactElement, ReactNode } from 'react'
 
 import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
 
-import type { DebugModuleId } from '@hooks/debug/debugPanelStore'
+import type { DebugModuleId, DebugPanelStoreScope } from '@hooks/debug/debugPanelStore'
 import { useDebugPanelStore } from '@hooks/debug/debugPanelStore'
 
 import styles from '@/styles/components/debug/panel/DebugPanelShell.module.css'
@@ -12,6 +12,7 @@ interface DebugSectionAccordionProps {
   sectionId: DebugModuleId
   title: string
   badgeCount?: number
+  storeScope?: DebugPanelStoreScope
   children: ReactNode
 }
 
@@ -19,9 +20,10 @@ export function DebugSectionAccordion({
   sectionId,
   title,
   badgeCount = 0,
+  storeScope,
   children,
 }: DebugSectionAccordionProps): ReactElement {
-  const { isSectionCollapsed, toggleSectionCollapsed } = useDebugPanelStore()
+  const { isSectionCollapsed, toggleSectionCollapsed } = useDebugPanelStore(storeScope)
   const collapsed = isSectionCollapsed(sectionId)
   const badgeLabel = badgeCount > 0 ? String(badgeCount) : null
 

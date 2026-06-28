@@ -28,6 +28,7 @@ import type {
 } from './system'
 import type {
   PlanTaskDagContract,
+  ReasoningLevel,
   TeamExecutionPhase,
   TeamModelMatrix,
   ThinkingDepth,
@@ -487,6 +488,8 @@ export interface AgentConfig {
   tools?: string[]
   teamModelMatrix?: TeamModelMatrix
   thinkingDepth?: ThinkingDepth
+  /** 本次请求的 Composer 思考力度 5 档；adapter 会据此决定 reasoning 开关/力度/预算。 */
+  reasoningLevel?: ReasoningLevel
   autoMemoryEnabled?: boolean
   sessionLineage?: LooseOptional<SessionLineageContext>
   grantedPermissions?: ToolPermission[]

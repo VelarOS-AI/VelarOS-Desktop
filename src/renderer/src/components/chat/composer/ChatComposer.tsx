@@ -25,6 +25,7 @@ export type ChatComposerInputControl = Omit<ChatInputControl, 'chrome'> & {
 }
 
 export interface ChatComposerControl {
+  scopeKey?: string
   input: ChatComposerInputControl
   modelSelector?: ChatComposerModelSelectorControl
   leftSlot?: React.ReactNode
@@ -45,11 +46,12 @@ export function ChatComposer({
   const { input, modelSelector, leftSlot, rightSlot, bottomSlot } = control
 
   const combinedModelRunSelectorAction =
-    modelSelector || input.runProfile || input.pureChat ? (
+    modelSelector || input.runProfile || input.thinkingDepth || input.pureChat ? (
       <ComposerModelRunSelector
         t={t}
         modelSelector={modelSelector}
         runProfile={input.runProfile}
+        thinkingDepth={input.thinkingDepth}
         pureChat={input.pureChat}
       />
     ) : null
@@ -76,6 +78,7 @@ export function ChatComposer({
 
   return (
     <ChatInput
+      key={control.scopeKey}
       density={density}
       control={chatInputControl}
     />

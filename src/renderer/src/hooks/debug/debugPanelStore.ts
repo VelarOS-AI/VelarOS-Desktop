@@ -1,5 +1,8 @@
 import { useCallback, useSyncExternalStore } from 'react'
 
+import { isNumber, isString } from '@velaros/core'
+import { createChatStreamScopeKey } from '@velaros/core/chat-stream'
+
 import {
   clampDebugPanelWidth,
   DEBUG_PANEL_DEFAULT_WIDTH_PX,
@@ -36,10 +39,10 @@ const DEBUG_MODULE_IDS: DebugModuleId[] = [
 ]
 
 function isDebugModuleId(value: unknown): value is DebugModuleId {
-  return typeof value === 'string' && DEBUG_MODULE_IDS.includes(value as DebugModuleId)
+  return isString(value) && DEBUG_MODULE_IDS.includes(value as DebugModuleId)
 }
 
-/** @deprecated Legacy tab id before IPC / backend requests split. */
+/** @deprecated IPC / 后端请求拆分前的旧 tab id。 */
 const LEGACY_DEBUG_MODULE_ALIASES: Record<string, DebugModuleId> = {
   network: 'requests',
 }
@@ -54,6 +57,14 @@ interface DebugPanelStoreState {
 }
 
 const STORAGE_KEY = 'velaros.debugPanel.ui.v1'
+const DEFAULT_DEBUG_PANEL_SCOPE_KEY = 'global'
+
+export interface DebugPanelStoreScope {
+  sessionId?: LooseOptional<string>
+  workspaceContextId?: LooseOptional<string>
+}
+
+type DebugPanelStoreScopeInput = LooseOptional<string | DebugPanelStoreScope>
 
 const defaultState: DebugPanelStoreState = {
   widthMode: 'normal',
@@ -68,9 +79,39 @@ function resolvePanelWidthPx(parsed: Partial<DebugPanelStoreState>): number {
   return parsed.widthMode === 'expanded' ? 560 : DEBUG_PANEL_DEFAULT_WIDTH_PX
 }
 
-function readStoredState(): DebugPanelStoreState {
+function optionalScopePart(value?: LooseOptional<string>): string | undefined {
+  if (!value) return undefined
+  return value
+}
+
+export function createDebugPanelScopeKey(
+  sessionId?: LooseOptional<string>,
+  workspaceContextId?: LooseOptional<string>
+): string {
+  const normalizedSessionId = sessionId?.trim()
+  if (!normalizedSessionId) return DEFAULT_DEBUG_PANEL_SCOPE_KEY
+
+  const normalizedWorkspaceContextId = workspaceContextId?.trim()
+  return createChatStreamScopeKey(
+    normalizedSessionId,
+    optionalScopePart(normalizedWorkspaceContextId)
+  )
+}
+
+function normalizeDebugPanelScopeKey(scope?: DebugPanelStoreScopeInput): string {
+  if (!scope) return DEFAULT_DEBUG_PANEL_SCOPE_KEY
+  if (isString(scope)) return scope.trim() || DEFAULT_DEBUG_PANEL_SCOPE_KEY
+
+  return createDebugPanelScopeKey(scope.sessionId, scope.workspaceContextId)
+}
+
+function getScopedStorageKey(scopeKey: string): string {
+  return scopeKey === DEFAULT_DEBUG_PANEL_SCOPE_KEY ? STORAGE_KEY : `${STORAGE_KEY}:${scopeKey}`
+}
+
+function readStoredState(scopeKey: string = DEFAULT_DEBUG_PANEL_SCOPE_KEY): DebugPanelStoreState {
   try {
-    const raw = sessionStorage.getItem(STORAGE_KEY)
+    const raw = sessionStorage.getItem(getScopedStorageKey(scopeKey))
     if (!raw) return { ...defaultState }
 
     const parsed = JSON.parse(raw) as Partial<DebugPanelStoreState>
@@ -86,74 +127,106 @@ function readStoredState(): DebugPanelStoreState {
   }
 }
 
-function writeStoredState(next: DebugPanelStoreState): void {
+function writeStoredState(scopeKey: string, next: DebugPanelStoreState): void {
   try {
-    sessionStorage.setItem(STORAGE_KEY, JSON.stringify(next))
+    sessionStorage.setItem(getScopedStorageKey(scopeKey), JSON.stringify(next))
   } catch {
-    // sessionStorage may be unavailable in tests.
+    // 测试或受限环境里 sessionStorage 可能不可用。
   }
 }
 
-let state: DebugPanelStoreState = readStoredState()
+const states = new Map<string, DebugPanelStoreState>()
 const listeners = new Set<() => void>()
 
 function emit(): void {
   listeners.forEach((listener) => listener())
 }
 
-function setState(partial: Partial<DebugPanelStoreState>): void {
-  state = { ...state, ...partial }
-  writeStoredState(state)
+function getState(scopeKey: string = DEFAULT_DEBUG_PANEL_SCOPE_KEY): DebugPanelStoreState {
+  const cached = states.get(scopeKey)
+  if (cached) return cached
+
+  const next = readStoredState(scopeKey)
+  states.set(scopeKey, next)
+  return next
+}
+
+function setState(
+  partial: Partial<DebugPanelStoreState>,
+  scope?: DebugPanelStoreScopeInput
+): void {
+  const scopeKey = normalizeDebugPanelScopeKey(scope)
+  const next = { ...getState(scopeKey), ...partial }
+  states.set(scopeKey, next)
+  writeStoredState(scopeKey, next)
   emit()
 }
 
-export function getDebugPanelWidthPx(): number {
-  return state.panelWidthPx
+export function getDebugPanelWidthPx(scope?: DebugPanelStoreScopeInput): number {
+  return getState(normalizeDebugPanelScopeKey(scope)).panelWidthPx
 }
 
-export function getDebugPanelWidthCssValue(panelWidthPx: number = state.panelWidthPx): string {
+export function getDebugPanelWidthCssValue(panelWidthPx: number = getDebugPanelWidthPx()): string {
   return `${clampDebugPanelWidth(panelWidthPx)}px`
 }
 
-export function setDebugPanelWidthPx(panelWidthPx: number): void {
+export function setDebugPanelWidthPx(
+  panelWidthPx: number,
+  scope?: DebugPanelStoreScopeInput
+): void {
+  const scopeKey = normalizeDebugPanelScopeKey(scope)
+  const state = getState(scopeKey)
   const nextWidth = clampDebugPanelWidth(panelWidthPx)
   if (state.panelWidthPx === nextWidth) return
 
   setState({
     panelWidthPx: nextWidth,
     widthMode: nextWidth >= DEBUG_PANEL_EXPANDED_THRESHOLD_PX ? 'expanded' : 'normal',
-  })
+  }, scopeKey)
 }
 
-export function toggleDebugPanelWidthMode(): void {
-  setDebugPanelWidthPx(state.widthMode === 'normal' ? 560 : DEBUG_PANEL_DEFAULT_WIDTH_PX)
+export function toggleDebugPanelWidthMode(scope?: DebugPanelStoreScopeInput): void {
+  const state = getState(normalizeDebugPanelScopeKey(scope))
+  setDebugPanelWidthPx(state.widthMode === 'normal' ? 560 : DEBUG_PANEL_DEFAULT_WIDTH_PX, scope)
 }
 
-export function setDebugPanelWidthMode(widthMode: DebugPanelWidthMode): void {
-  setDebugPanelWidthPx(widthMode === 'expanded' ? 560 : DEBUG_PANEL_DEFAULT_WIDTH_PX)
+export function setDebugPanelWidthMode(
+  widthMode: DebugPanelWidthMode,
+  scope?: DebugPanelStoreScopeInput
+): void {
+  setDebugPanelWidthPx(widthMode === 'expanded' ? 560 : DEBUG_PANEL_DEFAULT_WIDTH_PX, scope)
 }
 
-export function resetDebugPanelWidthPx(): void {
-  setDebugPanelWidthPx(DEBUG_PANEL_DEFAULT_WIDTH_PX)
+export function resetDebugPanelWidthPx(scope?: DebugPanelStoreScopeInput): void {
+  setDebugPanelWidthPx(DEBUG_PANEL_DEFAULT_WIDTH_PX, scope)
 }
 
-export function isDebugSectionCollapsed(sectionId: DebugModuleId): boolean {
-  return state.collapsedSections[sectionId] ?? true
+export function isDebugSectionCollapsed(
+  sectionId: DebugModuleId,
+  scope?: DebugPanelStoreScopeInput
+): boolean {
+  return getState(normalizeDebugPanelScopeKey(scope)).collapsedSections[sectionId] ?? true
 }
 
-export function toggleDebugSectionCollapsed(sectionId: DebugModuleId): void {
-  const collapsed = !(state.collapsedSections[sectionId] ?? false)
+export function toggleDebugSectionCollapsed(
+  sectionId: DebugModuleId,
+  scope?: DebugPanelStoreScopeInput
+): void {
+  const scopeKey = normalizeDebugPanelScopeKey(scope)
+  const state = getState(scopeKey)
+  const collapsed = !isDebugSectionCollapsed(sectionId, scopeKey)
   setState({
     collapsedSections: {
       ...state.collapsedSections,
       [sectionId]: collapsed,
     },
-  })
+  }, scopeKey)
 }
 
 export function normalizeDebugModuleFilter(moduleFilter: unknown): DebugModuleFilter {
   if (moduleFilter === 'all') return 'all'
-  if (typeof moduleFilter === 'string' && moduleFilter in LEGACY_DEBUG_MODULE_ALIASES) return LEGACY_DEBUG_MODULE_ALIASES[moduleFilter]!
+  if (isString(moduleFilter) && moduleFilter in LEGACY_DEBUG_MODULE_ALIASES)
+    return LEGACY_DEBUG_MODULE_ALIASES[moduleFilter]!
   if (isDebugModuleId(moduleFilter)) return moduleFilter
   return 'runtime'
 }
@@ -162,18 +235,27 @@ export function resolveDebugActiveModule(moduleFilter: DebugModuleFilter): Debug
   return moduleFilter === 'all' ? 'runtime' : moduleFilter
 }
 
-export function setDebugActiveModule(moduleId: DebugModuleId): void {
+export function setDebugActiveModule(
+  moduleId: DebugModuleId,
+  scope?: DebugPanelStoreScopeInput
+): void {
+  const scopeKey = normalizeDebugPanelScopeKey(scope)
+  const state = getState(scopeKey)
   if (state.moduleFilter === moduleId) return
-  setState({ moduleFilter: moduleId })
+  setState({ moduleFilter: moduleId }, scopeKey)
 }
 
-export function setDebugModuleFilter(moduleFilter: DebugModuleFilter): void {
-  setDebugActiveModule(resolveDebugActiveModule(normalizeDebugModuleFilter(moduleFilter)))
+export function setDebugModuleFilter(
+  moduleFilter: DebugModuleFilter,
+  scope?: DebugPanelStoreScopeInput
+): void {
+  setDebugActiveModule(resolveDebugActiveModule(normalizeDebugModuleFilter(moduleFilter)), scope)
 }
 
-export function resetDebugPanelStore(): void {
-  state = { ...defaultState }
-  writeStoredState(state)
+export function resetDebugPanelStore(scope?: DebugPanelStoreScopeInput): void {
+  const scopeKey = normalizeDebugPanelScopeKey(scope)
+  states.set(scopeKey, { ...defaultState })
+  writeStoredState(scopeKey, { ...defaultState })
   emit()
 }
 
@@ -184,11 +266,11 @@ function subscribe(listener: () => void): () => void {
   }
 }
 
-function getSnapshot(): DebugPanelStoreState {
-  return state
+function getSnapshot(scopeKey: string = DEFAULT_DEBUG_PANEL_SCOPE_KEY): DebugPanelStoreState {
+  return getState(scopeKey)
 }
 
-export function useDebugPanelStore(): {
+export function useDebugPanelStore(scope?: DebugPanelStoreScopeInput): {
   widthMode: DebugPanelWidthMode
   panelWidthPx: number
   moduleFilter: DebugModuleFilter
@@ -203,7 +285,9 @@ export function useDebugPanelStore(): {
   setActiveModule: (moduleId: DebugModuleId) => void
   isModuleVisible: (sectionId: DebugModuleId) => boolean
 } {
-  const snapshot = useSyncExternalStore(subscribe, getSnapshot, getSnapshot)
+  const scopeKey = normalizeDebugPanelScopeKey(scope)
+  const getScopedSnapshot = useCallback(() => getSnapshot(scopeKey), [scopeKey])
+  const snapshot = useSyncExternalStore(subscribe, getScopedSnapshot, getScopedSnapshot)
 
   const activeModule = resolveDebugActiveModule(snapshot.moduleFilter)
 
@@ -211,20 +295,46 @@ export function useDebugPanelStore(): {
     (sectionId: DebugModuleId): boolean => activeModule === sectionId,
     [activeModule]
   )
+  const toggleWidthMode = useCallback(() => toggleDebugPanelWidthMode(scopeKey), [scopeKey])
+  const setWidthMode = useCallback(
+    (widthMode: DebugPanelWidthMode): void => setDebugPanelWidthMode(widthMode, scopeKey),
+    [scopeKey]
+  )
+  const setPanelWidth = useCallback(
+    (panelWidthPx: number): void => setDebugPanelWidthPx(panelWidthPx, scopeKey),
+    [scopeKey]
+  )
+  const resetPanelWidth = useCallback(() => resetDebugPanelWidthPx(scopeKey), [scopeKey])
+  const isSectionCollapsed = useCallback(
+    (sectionId: DebugModuleId): boolean => isDebugSectionCollapsed(sectionId, scopeKey),
+    [scopeKey]
+  )
+  const toggleSectionCollapsed = useCallback(
+    (sectionId: DebugModuleId): void => toggleDebugSectionCollapsed(sectionId, scopeKey),
+    [scopeKey]
+  )
+  const setModuleFilter = useCallback(
+    (moduleFilter: DebugModuleFilter): void => setDebugModuleFilter(moduleFilter, scopeKey),
+    [scopeKey]
+  )
+  const setActiveModule = useCallback(
+    (moduleId: DebugModuleId): void => setDebugActiveModule(moduleId, scopeKey),
+    [scopeKey]
+  )
 
   return {
     widthMode: snapshot.widthMode,
     panelWidthPx: snapshot.panelWidthPx,
     moduleFilter: snapshot.moduleFilter,
     activeModule,
-    toggleWidthMode: toggleDebugPanelWidthMode,
-    setWidthMode: setDebugPanelWidthMode,
-    setPanelWidthPx: setDebugPanelWidthPx,
-    resetPanelWidthPx: resetDebugPanelWidthPx,
-    isSectionCollapsed: isDebugSectionCollapsed,
-    toggleSectionCollapsed: toggleDebugSectionCollapsed,
-    setModuleFilter: setDebugModuleFilter,
-    setActiveModule: setDebugActiveModule,
+    toggleWidthMode,
+    setWidthMode,
+    setPanelWidthPx: setPanelWidth,
+    resetPanelWidthPx: resetPanelWidth,
+    isSectionCollapsed,
+    toggleSectionCollapsed,
+    setModuleFilter,
+    setActiveModule,
     isModuleVisible,
   }
 }

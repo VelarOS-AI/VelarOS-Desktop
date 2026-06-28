@@ -553,7 +553,6 @@ test('prepareSoloRunPlanForTurn applies tool allocator leases before exposure bu
         descriptor('tool_map', 'general'),
         descriptor('workspace_roots', 'general'),
         descriptor('show_user_action_cards', 'general'),
-        descriptor('switch_run_profile', 'general'),
         descriptor('run_command', 'general'),
       ],
     },

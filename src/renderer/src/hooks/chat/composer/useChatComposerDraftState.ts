@@ -6,6 +6,7 @@ import type {
   CodingOrchestratorMode,
   RunProfileSelectionId,
 } from '@velaros/core/types'
+import type { ReasoningLevel } from '@velaros/core/types/team'
 
 import type { ChatInputSelectionRange } from '@components/chat/composer/chatInputTypes'
 import { clampChatComposerInput } from '@utils/chat/chatComposerLimits'
@@ -17,6 +18,7 @@ interface ComposerDraftState {
   input: string
   orchestratorMode: CodingOrchestratorMode
   runProfile: RunProfileSelectionId
+  thinkingDepth: ReasoningLevel
   promptFeatures: ChatPromptFeatureId[]
   goalMode: boolean
   selection: Nullable<ChatInputSelectionRange>
@@ -29,6 +31,7 @@ interface ComposerQueuedDraftLike {
   browserElementSelections?: BrowserElementSelection[]
   orchestratorMode: CodingOrchestratorMode
   runProfile: RunProfileSelectionId
+  thinkingDepth: ReasoningLevel
   promptFeatures: ChatPromptFeatureId[]
   goalMode: boolean
   selectedSkillIds: string[]
@@ -58,6 +61,7 @@ export interface UseChatComposerDraftStateReturn {
   setInput: (input: string) => void
   setOrchestratorMode: (mode: CodingOrchestratorMode) => void
   setRunProfile: (profile: RunProfileSelectionId) => void
+  setThinkingDepth: (depth: ReasoningLevel) => void
   setPromptFeatures: (promptFeatures: ChatPromptFeatureId[]) => void
   setGoalMode: (enabled: boolean) => void
   setSelection: (selection: ChatInputSelectionRange) => void
@@ -109,7 +113,8 @@ function createEmptyComposerDraftState(
     files: [],
     browserElementSelections: [],
     orchestratorMode: input.orchestratorMode ?? 'off',
-    runProfile: 'auto',
+    runProfile: 'balanced',
+    thinkingDepth: 'medium',
     promptFeatures: [],
     goalMode: isTrue(input.goalMode),
     selection: null,
@@ -325,6 +330,7 @@ export function useChatComposerDraftState({
           ],
           orchestratorMode: item.orchestratorMode === 'on' ? 'on' : previous.orchestratorMode,
           runProfile: item.runProfile,
+          thinkingDepth: item.thinkingDepth,
           promptFeatures: uniqueValues([...previous.promptFeatures, ...item.promptFeatures]),
           goalMode: previous.goalMode || item.goalMode,
           selection: {
@@ -358,6 +364,12 @@ export function useChatComposerDraftState({
   const setRunProfile = useCallback(
     (runProfile: RunProfileSelectionId): void => {
       setDraft({ runProfile })
+    },
+    [setDraft]
+  )
+  const setThinkingDepth = useCallback(
+    (thinkingDepth: ReasoningLevel): void => {
+      setDraft({ thinkingDepth })
     },
     [setDraft]
   )
@@ -420,6 +432,7 @@ export function useChatComposerDraftState({
     setInput,
     setOrchestratorMode,
     setRunProfile,
+    setThinkingDepth,
     setPromptFeatures,
     setGoalMode,
     setSelection,

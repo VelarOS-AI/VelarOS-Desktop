@@ -41,7 +41,7 @@ import type {
   ChatProviderId,
 } from './system'
 import type { SystemToolInstallSuggestionBlock } from './systemTool'
-import type { ThinkingDepth } from './team'
+import type { ReasoningLevel, ThinkingDepth } from './team'
 import type {
   CapabilityAutoApprovalNoticeBlock,
   ToolCategoryId,
@@ -270,6 +270,8 @@ export interface ChatSendRequest {
   locale?: AppLocale
   provider?: ChatProviderId
   thinkingDepth?: ThinkingDepth
+  /** Composer 思考力度 5 档（off/low/medium/high/ultra）；优先于 thinkingDepth，决定本次请求 reasoning 力度。 */
+  reasoningLevel?: ReasoningLevel
   model?: string
   promptFeatures?: ChatPromptFeatureId[]
   goalMode?: boolean

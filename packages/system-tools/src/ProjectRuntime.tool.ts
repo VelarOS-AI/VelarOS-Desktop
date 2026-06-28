@@ -11,99 +11,6 @@ import {
 } from './Helpers'
 import { defineSystemTool } from './Types'
 
-// 读取与开发现场相关的近期日志线索：后台任务、命令运行和应用日志。
-const readRecentLogs = defineSystemTool<{
-  limit?: number
-  sources?: Array<'background-task' | 'command-run' | 'application'>
-  projectPath?: string
-  taskId?: string
-  runId?: string
-  onlyErrors?: boolean
-}>({
-  name: 'read_recent_logs',
-  role: 'inspect',
-  summary: '读取近期开发日志线索。',
-  suitable: [
-      '排查服务无响应、构建失败或后台任务异常。',
-      '需要汇总后台任务、命令运行和应用日志中的错误线索。',
-  ],
-  forbidden: [
-      '不要用它读取任意日志文件正文；系统路径内容用 read，工作区内容用 ws_read。',
-      '不要把历史日志当成当前运行状态；需要状态时查看后台任务或端口。',
-    ],
-  usage: ['按项目、任务、命令运行或错误级别过滤日志。'],
-  examples: [{ projectPath: "/repo", onlyErrors: true, limit: 20 }],
-  notes: ['返回的是系统汇总后的近期线索，不是完整日志流。'],
-  schema: z.object({
-    limit: z.number().int().positive().max(50).optional().describe(
-      parameterDescription({
-        description: '最多返回的日志线索数。',
-        usage: ['用于限制返回体积，最大 50。'],
-      })
-    ),
-    sources: z
-      .array(z.enum(['background-task', 'command-run', 'application']))
-      .max(3)
-      .optional()
-      .describe(
-        parameterDescription({
-          description: '日志来源过滤器。',
-          values: [
-            'background-task：后台任务输出。',
-            'command-run：命令运行记录。',
-            'application：应用自身 warn/error 日志。',
-          ],
-          usage: ['省略时包含全部来源。'],
-        })
-      ),
-    projectPath: z
-      .string()
-      .optional()
-      .describe(
-        parameterDescription({
-          description: '项目路径过滤器。',
-          usage: ['只保留与该项目目录相关的日志。'],
-        })
-      ),
-    taskId: z.string().optional().describe(
-      parameterDescription({
-        description: '后台任务 id 过滤器。',
-        usage: ['只查看指定后台任务的日志线索。'],
-      })
-    ),
-    runId: z.string().optional().describe(
-      parameterDescription({
-        description: '命令运行 id 过滤器。',
-        usage: ['只查看指定命令运行的日志线索。'],
-      })
-    ),
-    onlyErrors: z.boolean().optional().describe(
-      parameterDescription({
-        description: '是否只返回错误线索。',
-        usage: ['排查失败原因时传 true。'],
-      })
-    ),
-  }),
-  permissions: ['fs:read'],
-  isConcurrencySafe: () => true,
-  execute: async ({ limit, sources, projectPath, taskId, runId, onlyErrors }, ctx) => {
-    // 具体日志聚合由系统层完成，这里只负责把过滤条件传下去。
-    const logs = await ctx.system.readRecentLogs({
-      limit,
-      sources,
-      projectPath,
-      taskId,
-      runId,
-      onlyErrors,
-    })
-
-    return {
-      // count 用于快速判断是否拿到了排障线索。
-      count: logs.length,
-      logs,
-    }
-  },
-})
 
 // 将当前系统进程尽量归属到项目，帮助判断某个 dev server 属于哪个仓库。
 const associateProcessesWithProjects = defineSystemTool<{
@@ -400,7 +307,6 @@ const diagnoseDevRuntime = defineSystemTool<{
 
 // 项目运行态工具注册表，供 systemProjectTools 聚合。
 const systemProjectRuntimeTools = {
-  read_recent_logs: readRecentLogs,
   associate_processes_with_projects: associateProcessesWithProjects,
   summarize_current_dev_environment: summarizeCurrentDevEnvironment,
   diagnose_dev_runtime: diagnoseDevRuntime,

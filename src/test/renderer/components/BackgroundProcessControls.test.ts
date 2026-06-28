@@ -62,6 +62,10 @@ test('sidebar workspace crew lanes select the scoped crew debug instance', () =>
   const app = readRendererFile('App.tsx')
 
   assert.match(sidebar, /selectWorkspaceCrewDebugScopeForSession/u)
+  assert.match(
+    sidebar,
+    /selectWorkspaceCrewDebugScopeForSession\(\s*group\.parentCrewSessionId,\s*activeWorkspaceContextId,/u
+  )
   assert.match(sidebar, /onOpenChatDebugPanel/u)
   assert.match(sidebar, /kind:\s*'instance'/u)
   assert.match(sidebar, /instanceId:\s*group\.instanceId/u)

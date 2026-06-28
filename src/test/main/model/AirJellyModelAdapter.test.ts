@@ -11,7 +11,7 @@ import { join } from 'node:path'
 
 import { test } from 'bun:test'
 
-import type { ThinkingDepth } from '@velaros/core/types'
+import type { ReasoningLevel, ThinkingDepth } from '@velaros/core/types'
 import type { AirJellyAgentModelConfig } from '@velaros/model-runtime'
 import {
   applyAirJellyOpenRouterReasoningRequestBody,
@@ -25,8 +25,11 @@ import {
 import { AirJellyGatewayClient } from '../../../../packages/model-runtime/src/AirJellyGatewayClient'
 
 function createConfig(
-  overrides: Partial<AirJellyAgentModelConfig> & { thinkingDepth?: ThinkingDepth } = {}
-): AirJellyAgentModelConfig & { thinkingDepth?: ThinkingDepth } {
+  overrides: Partial<AirJellyAgentModelConfig> & {
+    thinkingDepth?: ThinkingDepth
+    reasoningLevel?: ReasoningLevel
+  } = {}
+): AirJellyAgentModelConfig & { thinkingDepth?: ThinkingDepth; reasoningLevel?: ReasoningLevel } {
   return {
     provider: 'anthropic',
     model: 'anthropic/us.anthropic.claude-sonnet-4-6',
@@ -179,6 +182,29 @@ test('AirJelly reasoning enables Gemini thoughts when the gateway marks it suppo
   assert.deepEqual(providerOptions.google, providerOptions.vertex)
 })
 
+test('AirJelly reasoning maps thinking depth to OpenAI-compatible reasoning effort', () => {
+  const providerOptions = createAirJellyReasoningProviderOptions(
+    createConfig({
+      provider: 'deepseek',
+      model: 'deepseek-reasoner',
+      thinkingDepth: 'fast',
+    })
+  ) as Record<string, { reasoningEffort: string }>
+
+  assert.deepEqual(providerOptions.openai, { reasoningEffort: 'low' })
+  assert.deepEqual(providerOptions.airjelly, providerOptions.openai)
+
+  const deepProviderOptions = createAirJellyReasoningProviderOptions(
+    createConfig({
+      provider: 'deepseek',
+      model: 'deepseek-reasoner',
+      thinkingDepth: 'deep',
+    })
+  ) as Record<string, { reasoningEffort: string }>
+
+  assert.equal(deepProviderOptions.openai.reasoningEffort, 'high')
+})
+
 test('AirJelly reasoning adds OpenRouter reasoning effort to request bodies', () => {
   const init = {
     method: 'POST',
@@ -204,6 +230,70 @@ test('AirJelly reasoning adds OpenRouter reasoning effort to request bodies', ()
     max_tokens: 2048,
     effort: 'medium',
   })
+})
+
+test('AirJelly reasoning level "off" disables reasoning regardless of model capability', () => {
+  assert.equal(
+    shouldEnableAirJellyReasoning(createConfig({ reasoningLevel: 'off' })),
+    false
+  )
+  // model 默认会开 reasoning，但 off 档优先级更高
+  assert.equal(
+    shouldEnableAirJellyReasoning(createConfig({ reasoning: true, reasoningLevel: 'off' })),
+    false
+  )
+
+  // off 档下 OpenRouter 请求体不应被注入 reasoning。
+  const init = {
+    method: 'POST',
+    body: JSON.stringify({ model: 'anthropic/claude-sonnet-4.6', messages: [] }),
+  }
+  const next = applyAirJellyOpenRouterReasoningRequestBody(
+    init,
+    createConfig({
+      provider: 'openrouter',
+      model: 'anthropic/claude-sonnet-4.6',
+      reasoningLevel: 'off',
+    })
+  )
+  assert.equal(next, init)
+})
+
+test('AirJelly reasoning level maps low/high to OpenRouter effort', () => {
+  const build = (reasoningLevel: ReasoningLevel): Record<string, unknown> => {
+    const init = {
+      method: 'POST',
+      body: JSON.stringify({ model: 'anthropic/claude-sonnet-4.6', messages: [] }),
+    }
+    const next = applyAirJellyOpenRouterReasoningRequestBody(
+      init,
+      createConfig({ provider: 'openrouter', model: 'anthropic/claude-sonnet-4.6', reasoningLevel })
+    ) as typeof init
+    return JSON.parse(next.body).reasoning
+  }
+
+  assert.deepEqual(build('low'), { effort: 'low' })
+  assert.deepEqual(build('high'), { effort: 'high' })
+})
+
+test('AirJelly reasoning level "ultra" lifts OpenRouter budget above plain high', () => {
+  const init = {
+    method: 'POST',
+    body: JSON.stringify({ model: 'anthropic/claude-sonnet-4.6', messages: [] }),
+  }
+  const next = applyAirJellyOpenRouterReasoningRequestBody(
+    init,
+    createConfig({
+      provider: 'openrouter',
+      model: 'anthropic/claude-sonnet-4.6',
+      reasoningLevel: 'ultra',
+    })
+  ) as typeof init
+
+  const reasoning = JSON.parse(next.body).reasoning
+  assert.equal(reasoning.effort, 'high')
+  assert.equal(typeof reasoning.max_tokens, 'number')
+  assert.ok(reasoning.max_tokens > 0)
 })
 
 test('AirJelly reasoning maps run strategy to OpenRouter effort', () => {

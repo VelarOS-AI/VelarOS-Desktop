@@ -14,7 +14,6 @@ import {
   RobotIcon,
   SealQuestionIcon,
   ShieldCheckIcon,
-  SlidersHorizontalIcon,
   TargetIcon,
   TrayArrowUpIcon,
 } from '@phosphor-icons/react'
@@ -28,7 +27,6 @@ function iconTypeForTool(toolName: string): unknown {
 
 test('toolLeadingPhosphorIconForTool maps control-plane tools to semantic icons', () => {
   assert.equal(iconTypeForTool('create_goal'), TargetIcon)
-  assert.equal(iconTypeForTool('switch_run_profile'), SlidersHorizontalIcon)
   assert.equal(iconTypeForTool('list_active_directives'), ShieldCheckIcon)
   assert.equal(iconTypeForTool('archive_active_directive'), ArchiveIcon)
   assert.equal(iconTypeForTool('archive_memory'), ArchiveIcon)

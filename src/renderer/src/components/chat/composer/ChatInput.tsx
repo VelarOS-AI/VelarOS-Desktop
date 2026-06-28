@@ -59,6 +59,7 @@ import type {
   ChatInputSelectionRange,
   ChatInputSendDraft,
   ChatInputSkillOption,
+  ChatInputThinkingDepthControl,
   ChatVirtualPasteReference,
 } from './chatInputTypes'
 import { formatChatInputFileSize, hasDraggedFiles } from './chatInputUtils'
@@ -144,6 +145,7 @@ export interface ChatInputControl {
   execution?: ChatInputExecutionControl
   orchestrator?: ChatInputOrchestratorControl
   runProfile?: ChatInputRunProfileControl
+  thinkingDepth?: ChatInputThinkingDepthControl
   pureChat?: ChatInputPureChatControl
   features?: ChatInputFeaturesControl
   chrome?: ChatInputChromeControl

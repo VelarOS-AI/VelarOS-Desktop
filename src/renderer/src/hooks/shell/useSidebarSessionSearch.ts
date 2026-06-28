@@ -72,7 +72,15 @@ export function useSidebarSessionSearch({
             dev: devFallbackTitle,
           })
           const searchableText = normalizeSessionSearchText(
-            `${title} ${session.kind === 'dev' ? devKindLabel : chatKindLabel} ${session.id}`
+            [
+              title,
+              session.workspaceTitle,
+              session.workspaceRoot ?? '',
+              session.browserSiteUrl ?? '',
+              session.kind === 'dev' ? devKindLabel : chatKindLabel,
+              session.id,
+              session.workspaceContextId,
+            ].join(' ')
           )
 
           return { session, title, searchableText }
@@ -86,7 +94,14 @@ export function useSidebarSessionSearch({
     if (!hasContentQuery || searching || remoteGroups.isEmpty) return []
 
     return remoteGroups.map((group) => {
-      const session = toNullable(sessions.find((item) => item.id === group.sessionId))
+      const workspaceContextId = group.matches[0]?.workspaceContextId
+      const session = toNullable(
+        sessions.find(
+          (item) =>
+            item.id === group.sessionId &&
+            (!workspaceContextId || item.workspaceContextId === workspaceContextId)
+        ) ?? sessions.find((item) => item.id === group.sessionId)
+      )
       const title =
         group.title.trim() ||
         (session

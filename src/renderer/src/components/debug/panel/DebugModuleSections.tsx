@@ -139,7 +139,7 @@ export function DebugModuleSections({
   collectorsEnabled,
 }: DebugModuleSectionsProps): ReactElement {
   const { t, locale } = useI18n()
-  const { activeModule, setActiveModule } = useDebugPanelStore()
+  const { activeModule, setActiveModule } = useDebugPanelStore({ sessionId, workspaceContextId })
 
   const networkEntries = useDebugNetworkTrace(collectorsEnabled, sessionId, workspaceContextId)
   const ipcEvents = useDebugIpcTrace(collectorsEnabled, sessionId, workspaceContextId)

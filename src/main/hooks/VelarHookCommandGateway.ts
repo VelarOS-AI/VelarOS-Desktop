@@ -25,6 +25,12 @@ interface VelarHookCommandAdapters {
   getDebug: (
     command: Extract<VelarHookCommand, { kind: 'get_debug' }>
   ) => Promise<Record<string, unknown>>
+  resolveConfirmation: (
+    command: Extract<VelarHookCommand, { kind: 'resolve_confirmation' }>
+  ) => Promise<Record<string, unknown>>
+  getRuntimeStatus: (
+    command: Extract<VelarHookCommand, { kind: 'get_runtime_status' }>
+  ) => Promise<Record<string, unknown>>
 }
 
 class VelarHookCommandGateway {
@@ -90,6 +96,10 @@ class VelarHookCommandGateway {
         return this.adapters.getTranscript(command)
       case 'get_debug':
         return this.adapters.getDebug(command)
+      case 'resolve_confirmation':
+        return this.adapters.resolveConfirmation(command)
+      case 'get_runtime_status':
+        return this.adapters.getRuntimeStatus(command)
     }
   }
 
@@ -105,6 +115,8 @@ class VelarHookCommandGateway {
       case 'get_status':
       case 'get_transcript':
       case 'get_debug':
+      case 'resolve_confirmation':
+      case 'get_runtime_status':
         return null
       default:
         return { code: 'INVALID_COMMAND', message: 'unsupported hook command.' }

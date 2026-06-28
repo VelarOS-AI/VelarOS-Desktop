@@ -24,7 +24,6 @@ test('debug pane takes the browser workspace right rail instead of linked chat',
   const layout = computeChatBrowserWindowLayout({
     isBrowserLayoutActive: true,
     browserChatPopoutOpen: false,
-    showSessionTransition: false,
     hasDebugPane: true,
   })
 

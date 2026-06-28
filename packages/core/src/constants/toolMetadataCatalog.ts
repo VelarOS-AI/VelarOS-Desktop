@@ -152,6 +152,11 @@ const DefaultToolMetadataByName = Object.fromEntries([
     exposure: residentToolExposure(33),
     render: { leadingKind: 'goal', dedicatedRender: true },
   }),
+  // 高频上下文召回工具：常驻（compact 及以上 profile）以省去 tool_map→tool_replace 发现/换入开销。
+  metadataEntry('recall_context', {
+    exposure: residentToolExposure(35, CompactAndLargerExposureProfiles),
+    render: { leadingKind: 'search', activityKinds: ['search'] },
+  }),
   metadataEntry('list_active_directives', {
     exposure: {
       tier: 'essential',
@@ -172,10 +177,6 @@ const DefaultToolMetadataByName = Object.fromEntries([
       rank: 36,
     },
     render: { leadingKind: 'archive' },
-  }),
-  metadataEntry('switch_run_profile', {
-    exposure: residentToolExposure(40, CompactAndLargerExposureProfiles),
-    render: { leadingKind: 'run-profile' },
   }),
   metadataEntry('bash', {
     exposure: residentToolExposure(50),
@@ -350,12 +351,6 @@ const DefaultToolMetadataByName = Object.fromEntries([
     },
   }),
 
-  metadataEntry('global_search', {
-    render: {
-      leadingKind: 'search',
-      activityKinds: ['search'],
-    },
-  }),
   metadataEntry('git_status', {
     exposure: residentToolExposure(152, CompactAndLargerExposureProfiles),
     render: { leadingKind: 'git' },
@@ -414,10 +409,6 @@ const DefaultToolMetadataByName = Object.fromEntries([
   metadataEntry('read_symbol', {
     render: { leadingKind: 'read-local' },
   }),
-  metadataEntry('read_recent_logs', {
-    render: { leadingKind: 'read-local' },
-  }),
-
   metadataEntry('move_file', {
     render: {
       leadingKind: 'file-move',
@@ -451,7 +442,6 @@ const DefaultToolMetadataByName = Object.fromEntries([
       'find_references',
       'find_importers',
       'list_exports',
-      'recall_context',
       'search_in_files',
       'search_knowledge',
       'list_files',
@@ -535,16 +525,10 @@ const DefaultToolMetadataByName = Object.fromEntries([
   }),
   ...metadataEntries(
     [
-      'inspect_system_environment',
-      'get_system_metrics',
-      'open_path',
-      'reveal_path',
-      'open_application',
       'refresh_shell_environment',
       'list_background_tasks',
       'terminate_background_task',
       'associate_processes_with_projects',
-      'list_open_ports',
       'get_session_edit_log',
     ],
     {

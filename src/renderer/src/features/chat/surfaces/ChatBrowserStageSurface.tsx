@@ -6,7 +6,7 @@
  *   ├─ 浏览器联动聊天面板或调试面板
  *   ├─ 浏览器联动聊天浮窗
  *   ├─ 浏览器舞台工具条控件
- *   └─ 聊天窗口网格和会话过渡遮罩
+ *   └─ 聊天窗口网格
  */
 
 import {
@@ -142,7 +142,6 @@ export function ChatBrowserStageSurface({
     hasDebugPane: !!debugPane,
     debugSidePaneExpanded,
     isBrowserLayoutActive,
-    showSessionTransition: chromeState.showSessionTransition,
   })
   const hasBrowserSidePaneOverride = !!sidePaneOverride
   const showBrowserSidePaneOverride =
@@ -394,12 +393,7 @@ export function ChatBrowserStageSurface({
         sidePane={sidePane}
         sidePaneClassName={sidePaneClassName}
         sidePaneStyle={resolvedSidePaneStyle}
-        overlay={
-          <>
-            <div className={layout.sessionTransitionOverlayClassName} aria-hidden="true" />
-            {overlay}
-          </>
-        }
+        overlay={overlay}
       />
       {isBrowserLayoutActive && topBarControlsHost
         ? createPortal(topBarControls, topBarControlsHost)

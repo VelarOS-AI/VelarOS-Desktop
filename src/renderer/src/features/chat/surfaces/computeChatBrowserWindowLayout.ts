@@ -7,7 +7,6 @@ import styles from '@/styles/components/chat/ChatWindow.module.css'
 
 export interface ChatBrowserWindowLayout {
   browserPopoutOpen: boolean
-  sessionTransitionOverlayClassName: string
   showBrowserSidePane: boolean
   sidePaneClassName?: string
 }
@@ -15,14 +14,12 @@ export interface ChatBrowserWindowLayout {
 export function computeChatBrowserWindowLayout(input: {
   isBrowserLayoutActive: boolean
   browserChatPopoutOpen: boolean
-  showSessionTransition: boolean
   hasDebugPane: boolean
   debugSidePaneExpanded?: boolean
 }): ChatBrowserWindowLayout {
   const {
     isBrowserLayoutActive,
     browserChatPopoutOpen,
-    showSessionTransition,
     hasDebugPane,
     debugSidePaneExpanded = false,
   } = input
@@ -34,9 +31,6 @@ export function computeChatBrowserWindowLayout(input: {
 
   return {
     browserPopoutOpen: isBrowserLayoutActive && browserChatPopoutOpen,
-    sessionTransitionOverlayClassName: `${styles.sessionTransitionOverlay} ${
-      showSessionTransition ? styles.sessionTransitionOverlayActive : ''
-    }`.trim(),
     showBrowserSidePane: isBrowserLayoutActive && !browserChatPopoutOpen && !hasDebugPane,
     sidePaneClassName: debugSidePaneClassName,
   }

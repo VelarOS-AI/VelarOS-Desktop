@@ -1,22 +1,17 @@
 import { type CSSProperties, useMemo, useState } from 'react'
 
-import { ContextUsageManualCompactionPercent } from '@velaros/core/utils/contextUsage'
-
 import { useChatConfig } from '@hooks/chat/config/useChatConfig'
 import { useChat } from '@hooks/chat/runtime/hooks/useChat'
 import { useTimeout } from '@hooks/generic'
 import {
   buildChatContextUsageDisplayMetrics,
   buildChatContextUsageSnapshot,
+  resolveChatContextUsageIndicatorActionState,
 } from '@utils/chat/chatContextUsage.utils'
 import {
   ContextCompactionVisualDurationMs,
   isContextCompactionVisible,
 } from '@utils/chat/chatStatus.utils'
-import {
-  estimateSessionCost,
-  formatMessageCostEstimate,
-} from '@utils/chat/messageCostEstimate.utils'
 import { formatBadgePercent } from '@utils/format/numberFormat.utils'
 import { useI18n } from '@/i18n'
 
@@ -24,10 +19,7 @@ export interface ChatContextUsageIndicatorViewModel {
   hidden: boolean
   isIconOnly: boolean
   isCompacting: boolean
-  canRequestManualCompaction: boolean
-  requestContextCompaction: () => void
   ariaLabel: string
-  actionLabel: string
   badgeLabel: string
   progressStyle: CSSProperties
   rootClassNameArgs: {
@@ -39,17 +31,6 @@ export interface ChatContextUsageIndicatorViewModel {
     tokenPercentLabel: string
     usedTokenLabel: string
     totalTokenLabel: string
-    zoneBreakdownLabel: Nullable<string>
-    zoneRows: Array<{
-      zone: string
-      usedTokens: number
-      limitTokens: number
-      overBudgetTokens: number
-      usagePercent: number
-      pressureLabel: string
-    }>
-    sessionCostLabel: Nullable<string>
-    sessionCostTitle: string
   }
 }
 
@@ -57,10 +38,9 @@ export function useChatContextUsageIndicatorViewModel(
   variant: 'badge' | 'icon' = 'badge'
 ): ChatContextUsageIndicatorViewModel {
   const { t, locale } = useI18n()
-  const { currentSession, requestContextCompaction } = useChat()
+  const { currentSession } = useChat()
   const { config } = useChatConfig()
   const [renderClock, setRenderClock] = useState(() => Date.now())
-  const selectedProvider = currentSession.selectedProvider ?? config.provider
   const selectedModel = currentSession.selectedModel || config.model
   const usage = useMemo(
     () =>
@@ -81,24 +61,6 @@ export function useChatContextUsageIndicatorViewModel(
       config.systemPromptAppend,
     ]
   )
-  const sessionCostEstimate = useMemo(
-    () =>
-      estimateSessionCost({
-        provider: selectedProvider,
-        model: selectedModel,
-        messages: currentSession.messages,
-        turnContexts: currentSession.turnContexts,
-        usageTelemetry: currentSession.runtime.usageTelemetry,
-      }),
-    [
-      selectedProvider,
-      currentSession.messages,
-      currentSession.runtime.usageTelemetry,
-      currentSession.turnContexts,
-      selectedModel,
-    ]
-  )
-
   const compactionVisualDelayMs = useMemo(() => {
     const lastCompactionAt = currentSession.runtime.lastContextCompactionAt
 
@@ -125,44 +87,26 @@ export function useChatContextUsageIndicatorViewModel(
   const isManualCompacting = compactionStatus === 'compacting'
   const isPendingAfterRun = compactionStatus === 'pending-after-run'
   const isAutoArmed = compactionStatus === 'auto-armed'
-  const isFailed = compactionStatus === 'failed'
   const isCompacting =
     isManualCompacting || isContextCompactionVisible(currentSession.runtime, renderClock)
-  const canRequestManualCompaction =
-    !!usage &&
-    usage.percent > ContextUsageManualCompactionPercent &&
-    !isCompacting &&
-    !isPendingAfterRun &&
-    !isAutoArmed
-  const { tokenPercentLabel, usedTokenLabel, totalTokenLabel, zoneBreakdownLabel, zoneRows } = usage
+  const { tokenPercentLabel, usedTokenLabel, totalTokenLabel } = usage
     ? buildChatContextUsageDisplayMetrics(usage, locale, currentSession.runtime.lastContextUsageEstimate)
     : {
         tokenPercentLabel: '',
         usedTokenLabel: '',
         totalTokenLabel: '',
-        zoneBreakdownLabel: null,
-        zoneRows: [],
       }
-  const sessionCostLabel = sessionCostEstimate
-    ? formatMessageCostEstimate(locale, sessionCostEstimate.usd)
-    : null
-  const sessionCostTitle = locale.startsWith('zh') ? '费用' : 'Cost'
-  const sessionCostAria = sessionCostLabel ? `, ${sessionCostTitle}: ${sessionCostLabel}` : ''
   const ringProgress = usage ? `${Math.min(100, Math.max(0, usage.percent))}%` : '0%'
-  const actionLabel = canRequestManualCompaction
-    ? t('topBar.contextUsageManualReady')
-    : isPendingAfterRun
-      ? t('topBar.contextUsagePendingAfterRun')
-      : isAutoArmed
-        ? t('topBar.contextUsageAutoArmed')
-        : isManualCompacting
-          ? t('topBar.contextUsageCompactingDetail')
-          : isFailed
-            ? t('topBar.contextUsageRetry')
-            : t('topBar.contextUsageManualUnavailable')
+  const actionState = resolveChatContextUsageIndicatorActionState({
+    percent: usage?.percent ?? 0,
+    status: compactionStatus,
+    isCompacting,
+  })
+  const stateLabel = actionState.stateLabelKey ? t(actionState.stateLabelKey) : null
+  const stateAria = stateLabel ? `, ${stateLabel}` : ''
   const ariaLabel = isCompacting
-    ? `${t('topBar.contextUsage')}: ${t('topBar.contextUsageCompactingDetail')}, ${t('topBar.contextTokenEstimate')}: ${usedTokenLabel} / ${totalTokenLabel} tokens${sessionCostAria}`
-    : `${t('topBar.contextUsage')}: ${t('topBar.contextTokenEstimate')}: ${tokenPercentLabel}, ${usedTokenLabel} / ${totalTokenLabel} tokens${sessionCostAria}`
+    ? `${t('topBar.contextUsage')}: ${t('topBar.contextUsageCompactingDetail')}, ${t('topBar.contextTokenEstimate')}: ${usedTokenLabel} / ${totalTokenLabel} tokens`
+    : `${t('topBar.contextUsage')}: ${t('topBar.contextTokenEstimate')}: ${tokenPercentLabel}, ${usedTokenLabel} / ${totalTokenLabel} tokens${stateAria}`
   const progressStyle = {
     '--usage-progress': ringProgress,
   } as CSSProperties
@@ -176,10 +120,7 @@ export function useChatContextUsageIndicatorViewModel(
     hidden: !usage,
     isIconOnly,
     isCompacting,
-    canRequestManualCompaction,
-    requestContextCompaction,
     ariaLabel,
-    actionLabel,
     badgeLabel,
     progressStyle,
     rootClassNameArgs: {
@@ -191,10 +132,6 @@ export function useChatContextUsageIndicatorViewModel(
       tokenPercentLabel,
       usedTokenLabel,
       totalTokenLabel,
-      zoneBreakdownLabel,
-      zoneRows,
-      sessionCostLabel,
-      sessionCostTitle,
     },
   }
 }

@@ -166,8 +166,7 @@ function createRuntimePromptSegments(snapshot: RuntimePromptSnapshot): PromptSeg
       when: () => snapshot.runProfile !== 'tiny',
       text: [
         `运行模式：当前生效 ${snapshot.runProfile}。auto 由模型上下文窗口解析；balanced 保持默认稳定体验；compact/tiny 压缩工具和提示词；expanded 面向大上下文强模型。`,
-        `工具参数复杂度由运行模式内置决定，当前为 ${snapshot.toolSurfaceProfile}。不要把它当作独立开关；需要更强或更省的运行策略时只切换运行模式。`,
-        '当前模式不够时，先简短说明需要更多上下文/工具，再调用 switch_run_profile 申请切换。',
+        `工具参数复杂度由运行模式内置决定，当前为 ${snapshot.toolSurfaceProfile}；它不是独立开关。`,
       ].join('\n'),
     }),
     ...createMemoryRuntimePromptSegments(snapshot),

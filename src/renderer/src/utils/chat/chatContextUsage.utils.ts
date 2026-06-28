@@ -7,6 +7,7 @@ import {
 } from '@velaros/core/utils/contextUsage'
 
 import type {
+  ChatContextCompactionUiStatus,
   ChatRuntimeContextUsageEstimate,
   ChatTurnContextSnapshot,
 } from '@hooks/chat/runtime/models/chatTypes'
@@ -38,6 +39,22 @@ export interface ChatContextUsageZoneRow {
   overBudgetTokens: number
   usagePercent: number
   pressureLabel: string
+}
+
+export type ChatContextUsageIndicatorStateLabelKey =
+  | 'topBar.contextUsagePendingAfterRun'
+  | 'topBar.contextUsageAutoArmed'
+  | 'topBar.contextUsageCompactingDetail'
+
+export interface ChatContextUsageIndicatorActionState {
+  isInteractive: false
+  stateLabelKey: Nullable<ChatContextUsageIndicatorStateLabelKey>
+}
+
+export interface ResolveChatContextUsageIndicatorActionStateInput {
+  percent: number
+  status: ChatContextCompactionUiStatus
+  isCompacting: boolean
 }
 
 interface BuildChatContextUsageArgs {
@@ -107,6 +124,24 @@ export function buildChatContextUsageSnapshot({
     tone: resolveChatContextUsageTone(usage.percent),
     isRuntimeBacked,
     isEarlyEstimate: !isRuntimeBacked,
+  }
+}
+
+export function resolveChatContextUsageIndicatorActionState({
+  status,
+  isCompacting,
+}: ResolveChatContextUsageIndicatorActionStateInput): ChatContextUsageIndicatorActionState {
+  const stateLabelKey = isCompacting
+    ? 'topBar.contextUsageCompactingDetail'
+    : status === 'pending-after-run'
+      ? 'topBar.contextUsagePendingAfterRun'
+      : status === 'auto-armed'
+        ? 'topBar.contextUsageAutoArmed'
+        : null
+
+  return {
+    isInteractive: false,
+    stateLabelKey,
   }
 }
 
@@ -206,7 +241,7 @@ function buildZoneBreakdownLabel(
     .filter((zone) => zone.overBudgetTokens > 0)
     .slice(0, 3)
     .map((zone) => `${zone.zone} +${zone.overBudgetTokens}`)
-  if (!topZones.length) return null
+  if (topZones.isEmpty) return null
 
   return locale.startsWith('zh')
     ? `分区压力：${topZones.join(' · ')}`

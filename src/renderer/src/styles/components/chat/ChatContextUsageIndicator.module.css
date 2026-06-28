@@ -23,21 +23,13 @@
     inset 0 1px 0 color-mix(in srgb, var(--card) 72%, transparent),
     0 8px 20px color-mix(in srgb, var(--foreground) 5%, transparent);
   color: var(--foreground-secondary);
-  cursor: pointer;
+  cursor: default;
   font: inherit;
   outline: none;
   transition:
     transform 150ms ease,
     box-shadow 150ms ease,
     border-color 150ms ease;
-}
-
-.root[aria-disabled='true'] {
-  cursor: default;
-}
-
-.root[aria-disabled='true']:hover {
-  transform: none;
 }
 
 .root:hover {
@@ -203,72 +195,9 @@
   color: var(--foreground-secondary);
 }
 
-.tooltipMetric {
-  display: inline-flex;
-  align-items: center;
-  white-space: nowrap;
-  font-size: 12px;
-  line-height: 1.2;
-  font-weight: 600;
-  color: var(--foreground);
-}
-
-.tooltipCost {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  white-space: nowrap;
-  font-size: 12px;
-  line-height: 1.2;
-}
-
-.tooltipCostLabel {
-  font-weight: 500;
-  color: var(--foreground-secondary);
-}
-
-.tooltipCostValue {
-  font-weight: 700;
-  color: var(--foreground);
-}
-
-.tooltipState {
-  font-size: 11px;
-  line-height: 1.3;
-  color: var(--foreground-secondary);
-}
-
 .tooltipMeta {
   font-size: 11px;
   line-height: 1.3;
-  color: var(--foreground-tertiary);
-}
-
-.tooltipZoneList {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  width: 100%;
-  padding-top: 4px;
-}
-
-.tooltipZoneRow {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-  width: 100%;
-}
-
-.tooltipZoneName {
-  font-size: 11px;
-  line-height: 1.2;
-  font-weight: 600;
-  color: var(--foreground-secondary);
-}
-
-.tooltipZoneMeta {
-  font-size: 11px;
-  line-height: 1.2;
   color: var(--foreground-tertiary);
 }
 

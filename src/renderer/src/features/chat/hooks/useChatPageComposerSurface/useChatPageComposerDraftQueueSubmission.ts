@@ -42,7 +42,9 @@ export interface UseChatPageComposerDraftQueueSubmissionReturn {
     pureChatMode: boolean
     setPureChatMode?: (enabled: boolean) => void
   }
-  composerDraft: ReturnType<typeof useChatComposerDraftState>
+  composerDraft: ReturnType<typeof useChatComposerDraftState> & {
+    scopeKey: string
+  }
   composerOptions: ReturnType<typeof useChatComposerOptions>
   handleSend: ReturnType<typeof useChatPageComposerDraftInteractions>['handleSend']
   isAwaitingInput: boolean
@@ -306,6 +308,7 @@ export function useChatPageComposerDraftQueueSubmission({
         isGuidance: true,
         orchestratorMode: canUseOrchestrator ? item.orchestratorMode : 'off',
         runProfile: item.runProfile,
+        thinkingDepth: item.thinkingDepth,
         promptFeatures: resolveLockedPromptFeatures(item.promptFeatures),
         goalMode: item.goalMode,
         selectedSkillIds: item.selectedSkillIds,
@@ -353,6 +356,7 @@ export function useChatPageComposerDraftQueueSubmission({
     },
     composerDraft: {
       ...composerDraft,
+      scopeKey: composerDraftScopeKey,
       setGoalMode: setComposerGoalMode,
     },
     composerOptions,

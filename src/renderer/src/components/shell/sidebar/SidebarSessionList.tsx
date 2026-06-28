@@ -69,6 +69,7 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
     knownSessionIds,
     newSessionKind,
     activeSessionId,
+    activeWorkspaceContextId,
     isDeleteDisabled,
     deletingSessionId,
     state,
@@ -93,8 +94,9 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
     onStartNewSession: actions.onStartNewSession,
   })
   const sessionIds = useMemo(() => sessions.map((session) => session.id), [sessions])
+  const uniqueSessionIds = useMemo(() => [...new Set(sessionIds)], [sessionIds])
   const { runningSessionIds, refresh: refreshRunningBackgroundTasks } =
-    useSidebarSessionBackgroundTasks(sessionIds, { enabled: !collapsed })
+    useSidebarSessionBackgroundTasks(uniqueSessionIds, { enabled: !collapsed })
   const keyboardItems = useMemo<SidebarSessionKeyboardItem[]>(() => {
     const items: SidebarSessionKeyboardItem[] = []
 
@@ -110,7 +112,7 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
 
       for (const session of folderSessions) {
         items.push({
-          id: getSidebarSessionKeyboardItemId('session', session.id),
+          id: getSidebarSessionKeyboardItemId('session', session.itemId),
           kind: 'session',
         })
       }
@@ -118,7 +120,7 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
 
     for (const session of folderModel.state.groupedSessions.ungrouped) {
       items.push({
-        id: getSidebarSessionKeyboardItemId('session', session.id),
+        id: getSidebarSessionKeyboardItemId('session', session.itemId),
         kind: 'session',
       })
     }
@@ -156,7 +158,14 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
   }, [])
 
   const focusActiveKeyboardItem = useCallback((): void => {
-    const activeItemId = getSidebarSessionKeyboardItemId('session', activeSessionId)
+    const activeSessionItem = sessions.find(
+      (session) =>
+        session.id === activeSessionId && session.workspaceContextId === activeWorkspaceContextId
+    )
+    const activeItemId = getSidebarSessionKeyboardItemId(
+      'session',
+      activeSessionItem?.itemId ?? activeSessionId
+    )
     const nextItemId = keyboardItems.some((item) => item.id === activeItemId)
       ? activeItemId
       : keyboardItems[0]?.id
@@ -164,7 +173,7 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
     if (nextItemId) {
       focusKeyboardItem(nextItemId)
     }
-  }, [activeSessionId, focusKeyboardItem, keyboardItems])
+  }, [activeSessionId, activeWorkspaceContextId, focusKeyboardItem, keyboardItems, sessions])
 
   const focusAdjacentKeyboardItem = useCallback(
     (currentItemId: Nullable<string>, direction: 1 | -1): void => {
@@ -173,14 +182,21 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
       const currentIndex = currentItemId
         ? keyboardItems.findIndex((item) => item.id === currentItemId)
         : -1
-      const activeItemId = getSidebarSessionKeyboardItemId('session', activeSessionId)
+      const activeSessionItem = sessions.find(
+        (session) =>
+          session.id === activeSessionId && session.workspaceContextId === activeWorkspaceContextId
+      )
+      const activeItemId = getSidebarSessionKeyboardItemId(
+        'session',
+        activeSessionItem?.itemId ?? activeSessionId
+      )
       const fallbackIndex = keyboardItems.findIndex((item) => item.id === activeItemId)
       const baseIndex = currentIndex >= 0 ? currentIndex : Math.max(fallbackIndex, 0)
       const nextIndex = (baseIndex + direction + keyboardItems.length) % keyboardItems.length
 
       focusKeyboardItem(keyboardItems[nextIndex].id)
     },
-    [activeSessionId, focusKeyboardItem, keyboardItems]
+    [activeSessionId, activeWorkspaceContextId, focusKeyboardItem, keyboardItems, sessions]
   )
 
   const pulseTransientKeyboardNavigation = useCallback((): void => {
@@ -306,7 +322,7 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
       if (
         searchOpen ||
         isPresent(folderModel.state.renamingFolderId) ||
-        isPresent(state.openMenuSessionId) ||
+        isPresent(state.openMenuItemId) ||
         isPresent(folderModel.state.openFolderMenuId) ||
         isEditableKeyboardTarget(event.target)
       )
@@ -340,7 +356,7 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
     folderModel.state.renamingFolderId,
     pulseTransientKeyboardNavigation,
     searchOpen,
-    state.openMenuSessionId,
+    state.openMenuItemId,
   ])
 
   const renderFolder = (folder: SidebarSessionFolder, folderSessions: typeof sessions) => {
@@ -473,12 +489,13 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
           <ul className={styles.sessionFolderList}>
             {folderSessions.map((session) => (
               <SidebarSessionRow
-                key={session.id}
+                key={session.itemId}
                 control={{
                   session,
                   folders: folderModel.state.folderConfig.folders,
                   sessionFolderId: folder.id,
                   activeSessionId,
+                  activeWorkspaceContextId,
                   isDeleteDisabled,
                   deletingSessionId,
                   hasRunningBackgroundTasks: runningSessionIds.has(session.id),
@@ -518,6 +535,7 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
         sessions={sessions}
         sessionKind={newSessionKind}
         activeSessionId={activeSessionId}
+        activeWorkspaceContextId={activeWorkspaceContextId}
         onOpenChange={setSearchOpen}
         onNavigateChat={actions.onNavigateChat}
         onNavigateDev={actions.onNavigateDev}
@@ -543,7 +561,7 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
               )}
               {folderModel.state.groupedSessions.ungrouped.map((session) => (
                 <SidebarSessionRow
-                  key={session.id}
+                  key={session.itemId}
                   control={{
                     session,
                     folders: folderModel.state.folderConfig.folders,
@@ -551,6 +569,7 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
                       folderModel.state.folderConfig.sessionFolderMap[session.id]
                     ),
                     activeSessionId,
+                    activeWorkspaceContextId,
                     isDeleteDisabled,
                     deletingSessionId,
                     hasRunningBackgroundTasks: runningSessionIds.has(session.id),

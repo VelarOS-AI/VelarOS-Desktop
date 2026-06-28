@@ -4,6 +4,7 @@ import type { BrowserWindow } from 'electron'
 import type { ChatMessageHelper } from '@velaros/agent-runtime'
 import { type AgentPermissionPolicy } from '@velaros/agent-runtime'
 import { chatStreamProtocol } from '@velaros/core/chat-stream'
+import { reasoningLevelToThinkingDepth } from '@velaros/core/constants/typedFieldAsserts'
 import { AppError } from '@velaros/core/error'
 import type {
   AgentEvent,
@@ -192,7 +193,13 @@ class ChatExecutionCoordinator {
             goalMode: resolved.goalMode,
             space: resolved.space,
             orchestratorMode,
-            thinkingDepth: runProfilePolicy.defaults.thinkingDepth,
+            // 思考力度 5 档（off/low/medium/high/ultra）与运行模式解耦：
+            // reasoningLevel 透传给 adapter 决定 reasoning 开关/力度/预算；
+            // 同时映射回团队 3 档 thinkingDepth，供 prompt 段/编码追踪等既有运行时消费方使用。
+            reasoningLevel: resolved.reasoningLevel,
+            thinkingDepth: resolved.reasoningLevel
+              ? reasoningLevelToThinkingDepth(resolved.reasoningLevel)
+              : (resolved.thinkingDepth ?? runProfilePolicy.defaults.thinkingDepth),
             autoMemoryEnabled: resolved.autoMemoryEnabled,
             sessionLineage: request.sessionLineage,
             selectedSkillIds: request.selectedSkillIds,

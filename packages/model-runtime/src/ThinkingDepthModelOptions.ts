@@ -6,13 +6,20 @@ import type {
 } from '@ai-sdk/provider'
 import type { LanguageModel } from 'ai'
 
-import { resolveThinkingDepth } from '@velaros/core/constants/typedFieldAsserts'
-import type { ChatProviderId, ThinkingDepth } from '@velaros/core/types'
+import {
+  reasoningLevelToThinkingDepth,
+  resolveThinkingDepth,
+} from '@velaros/core/constants/typedFieldAsserts'
+import type { ChatProviderId, ReasoningLevel, ThinkingDepth } from '@velaros/core/types'
 
 type ReasoningEffort = 'low' | 'medium' | 'high'
 type ProviderOptions = NonNullable<LanguageModelV3CallOptions['providerOptions']>
 
 const DefaultThinkingDepth: ThinkingDepth = 'balanced'
+/** ultra 档无显式 maxOutputTokens 时使用的 thinking budget 下限。 */
+const UltraReasoningBudgetFloor = 16_000
+/** ultra 档相对 maxOutputTokens 的预算系数与硬上限。 */
+const UltraReasoningBudgetCeil = 24_000
 
 function requireThinkingDepth(depth?: LooseOptional<ThinkingDepth>): ThinkingDepth {
   return resolveThinkingDepth(depth, DefaultThinkingDepth, 'thinkingDepth')
@@ -27,6 +34,47 @@ function resolveThinkingDepthEffort(depth?: LooseOptional<ThinkingDepth>): Reaso
     default:
       return 'medium'
   }
+}
+
+/** off 档：本次请求完全不发 reasoning。 */
+function isReasoningDisabledByLevel(level?: LooseOptional<ReasoningLevel>): boolean {
+  return level === 'off'
+}
+
+/** reasoning 力度：有 5 档 level 时优先按 level，否则回落到 3 档 thinkingDepth。ultra 与 high 同为 high effort（力度轴上限），差异体现在 budget。 */
+function resolveReasoningEffort(
+  level?: LooseOptional<ReasoningLevel>,
+  depth?: LooseOptional<ThinkingDepth>
+): ReasoningEffort {
+  switch (level) {
+    case 'off':
+    case 'low':
+      return 'low'
+    case 'medium':
+      return 'medium'
+    case 'high':
+    case 'ultra':
+      return 'high'
+    default:
+      return resolveThinkingDepthEffort(depth)
+  }
+}
+
+/** thinking budget：ultra 档在 deep 基础上进一步抬高，其余按 level→thinkingDepth 映射。 */
+function resolveReasoningBudget(
+  maxOutputTokens?: number,
+  level?: LooseOptional<ReasoningLevel>,
+  depth?: LooseOptional<ThinkingDepth>
+): number {
+  const effectiveDepth = level ? reasoningLevelToThinkingDepth(level) : depth
+  const base = resolveThinkingBudget(maxOutputTokens, effectiveDepth)
+  if (level !== 'ultra') return base
+
+  const boosted =
+    maxOutputTokens && Number.isFinite(maxOutputTokens)
+      ? Math.min(UltraReasoningBudgetCeil, Math.floor(maxOutputTokens * 0.6))
+      : UltraReasoningBudgetFloor
+  return Math.max(base, boosted)
 }
 
 function resolveThinkingBudget(
@@ -59,13 +107,24 @@ function resolveThinkingBudget(
 
 function mergeOpenRouterReasoning(
   existing: unknown,
-  depth?: LooseOptional<ThinkingDepth>
+  depth?: LooseOptional<ThinkingDepth>,
+  level?: LooseOptional<ReasoningLevel>
 ): Record<string, unknown> {
   const base = isPlainObject(existing) ? existing : {}
 
+  // off：显式关闭 reasoning（即便上游漏掉 enable 门控也兜底）。
+  if (level === 'off') return { ...base, enabled: false, exclude: true }
+
+  // ultra：高 effort 之外再抬高 token 预算，使其在支持 max_tokens 的 provider 上区别于 high。
+  if (level === 'ultra') return {
+      ...base,
+      effort: 'high',
+      max_tokens: isNumber(base.max_tokens) ? base.max_tokens : UltraReasoningBudgetCeil,
+    }
+
   return {
     ...base,
-    effort: isString(base.effort) ? base.effort : resolveThinkingDepthEffort(depth),
+    effort: isString(base.effort) ? base.effort : resolveReasoningEffort(level, depth),
   }
 }
 
@@ -222,8 +281,11 @@ function matchesGoogleReasoningModel(model: string): boolean {
 export {
   applyThinkingDepthProviderOptions,
   createThinkingDepthProviderOptions,
+  isReasoningDisabledByLevel,
   mergeOpenRouterReasoning,
   requireThinkingDepth,
+  resolveReasoningBudget,
+  resolveReasoningEffort,
   resolveThinkingBudget,
   resolveThinkingDepthEffort,
 }

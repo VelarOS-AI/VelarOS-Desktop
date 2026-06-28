@@ -120,6 +120,7 @@ export function Sidebar({ control }: SidebarProps): ReactElement {
   const {
     sessions,
     activeSessionId,
+    activeWorkspaceContextId,
     isStreaming,
     deletingSessionId,
     ensureSessionKind,
@@ -131,8 +132,9 @@ export function Sidebar({ control }: SidebarProps): ReactElement {
   } = useChatSessionList()
   const {
     editingSessionId,
+    editingItemId,
     editingTitle,
-    openMenuSessionId,
+    openMenuItemId,
     setEditingTitle,
     beginRename,
     commitRename,
@@ -174,8 +176,9 @@ export function Sidebar({ control }: SidebarProps): ReactElement {
   }
   const sessionListState = {
     editingSessionId,
+    editingItemId,
     editingTitle,
-    openMenuSessionId,
+    openMenuItemId,
   }
   const activePageDefinition = getPageDefinition(activePageId)
   const sessionPane = resolveSidebarSessionPane({
@@ -219,6 +222,7 @@ export function Sidebar({ control }: SidebarProps): ReactElement {
     onCloseMenu: closeMenu,
   }
   const knownSessionIds = useMemo(() => sessions.map((session) => session.id), [sessions])
+  const uniqueKnownSessionIds = useMemo(() => [...new Set(knownSessionIds)], [knownSessionIds])
 
   return (
     <aside className={cx('root', collapsed ? 'collapsed' : 'expanded')}>
@@ -250,9 +254,10 @@ export function Sidebar({ control }: SidebarProps): ReactElement {
               control={{
                 collapsed,
                 sessions: sessionPane.sessions,
-                knownSessionIds,
+                knownSessionIds: uniqueKnownSessionIds,
                 newSessionKind: activeSessionKind,
                 activeSessionId,
+                activeWorkspaceContextId,
                 isDeleteDisabled: isStreaming,
                 deletingSessionId,
                 state: sessionListState,
@@ -291,10 +296,14 @@ export function Sidebar({ control }: SidebarProps): ReactElement {
                           aria-label={`Inspect workspace lane ${latestRun.title}`}
                           title={`Inspect workspace lane ${latestRun.title}`}
                           onClick={() => {
-                            selectWorkspaceCrewDebugScopeForSession(group.parentCrewSessionId, {
-                              kind: 'instance',
-                              instanceId: group.instanceId,
-                            })
+                            selectWorkspaceCrewDebugScopeForSession(
+                              group.parentCrewSessionId,
+                              activeWorkspaceContextId,
+                              {
+                                kind: 'instance',
+                                instanceId: group.instanceId,
+                              }
+                            )
                             onOpenChatDebugPanel?.()
                           }}
                         >

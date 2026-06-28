@@ -32,7 +32,6 @@ test('inferToolLeadingKind maps tool space kernel tools to distinct render kinds
 })
 
 test('inferToolLeadingKind maps session control tools to semantic render kinds', () => {
-  assert.equal(inferToolLeadingKind('switch_run_profile'), 'run-profile')
   assert.equal(inferToolLeadingKind('list_active_directives'), 'active-directive')
   assert.equal(inferToolLeadingKind('upsert_active_directive'), 'active-directive')
   assert.equal(inferToolLeadingKind('archive_active_directive'), 'archive')

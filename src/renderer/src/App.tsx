@@ -149,8 +149,6 @@ function MainApp(): ReactElement {
     selectOrCreateActiveSessionSystemWorkspaceContext,
   } = useChat()
   const browserLayoutWasActiveRef = useRef(false)
-  const previousPagePathRef = useRef(location.pathname)
-  const [pageTransitionKey, setPageTransitionKey] = useState(0)
   const page = getPageIdFromPath(location.pathname)
   const pageDefinition = getPageDefinition(page)
   const isChatPage = page === 'chat'
@@ -159,6 +157,11 @@ function MainApp(): ReactElement {
   const isDevWorkbenchPage =
     page === 'devWorkbench' && devWorkbenchEnabled && currentSession.kind === 'dev'
   const isBrowserLayoutCapablePage = isChatPage || isDevWorkbenchPage
+  const pageTransitionSignal = isBrowserLayoutCapablePage
+    ? `${location.pathname}:${currentSession.id}`
+    : location.pathname
+  const previousPageTransitionSignalRef = useRef(pageTransitionSignal)
+  const [pageTransitionKey, setPageTransitionKey] = useState(0)
   const effectiveBrowserStartPageActive = isBrowserLayoutCapablePage && browserStartPageActive
   const isChatBrowserLayoutActive =
     isBrowserLayoutCapablePage && (browserLayoutActive || effectiveBrowserStartPageActive)
@@ -232,11 +235,11 @@ function MainApp(): ReactElement {
   )
 
   useEffect(() => {
-    if (previousPagePathRef.current === location.pathname) return
+    if (previousPageTransitionSignalRef.current === pageTransitionSignal) return
 
-    previousPagePathRef.current = location.pathname
+    previousPageTransitionSignalRef.current = pageTransitionSignal
     setPageTransitionKey((key) => key + 1)
-  }, [location.pathname])
+  }, [pageTransitionSignal])
 
   useEffect(() => {
     if (page === 'settings' && requestedTabParam === 'memory') {

@@ -93,7 +93,8 @@ export const ChatDebugPanel = memo(
     onRestoreContextView,
   }: ChatDebugPanelProps): ReactElement => {
     const { locale } = useI18n()
-    const { activeModule, panelWidthPx, setPanelWidthPx, resetPanelWidthPx } = useDebugPanelStore()
+    const { activeModule, panelWidthPx, setPanelWidthPx, resetPanelWidthPx } =
+      useDebugPanelStore({ sessionId, workspaceContextId })
 
     useEffect(() => {
       onWidthExpandedChange?.(isDebugPanelExpandedWidth(panelWidthPx))

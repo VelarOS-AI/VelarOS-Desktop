@@ -438,6 +438,7 @@ export function useChatExecutionSendMessage({
       pureChatMode,
       model: currentSession.selectedModel || undefined,
       runProfile: pureChatMode ? 'auto' : submission.runProfile,
+      reasoningLevel: submission.thinkingDepth,
       promptFeatures: pureChatMode ? [] : submission.promptFeatures,
       orchestratorMode: isProjectSpace && !pureChatMode ? submission.orchestratorMode : 'off',
       selectedSkillIds: pureChatMode ? [] : submission.selectedSkillIds,

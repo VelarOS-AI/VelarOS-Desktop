@@ -54,19 +54,7 @@ export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactEle
   const titleAnimationTimers = useTimerScope('SidebarSessionRow.titleAnimation')
   const [folderMenuOpen, setFolderMenuOpen] = useState(false)
   const [terminatingBackgroundTasks, setTerminatingBackgroundTasks] = useState(false)
-  const {
-    session,
-    folders,
-    sessionFolderId,
-    activeSessionId,
-    isDeleteDisabled,
-    deletingSessionId,
-    hasRunningBackgroundTasks,
-    onRefreshRunningBackgroundTasks,
-    state,
-    actions,
-    onAssignSessionToFolder,
-  } = control
+  const { session, state, actions } = control
   const actionsLatest = useLatest(actions)
   const showDeleteError = useMemoizedFn((error: AppError): void => {
     messageLatest.current.open({
@@ -81,7 +69,7 @@ export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactEle
     actions,
     showDeleteError,
   })
-  const isEditing = state.editingSessionId === session.id
+  const isEditing = state.editingSessionId === session.id && state.editingItemId === session.itemId
   const resolvedSessionTitle = getSidebarSessionDisplayTitle(session, {
     chat: t('sidebar.newChat'),
     dev: t('sidebar.newDevSession'),
@@ -101,10 +89,10 @@ export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactEle
   const visibleTitleFrameRef = useRef(titleRenderState.frame)
   const titleAnimationKey = titleRenderState.key
   const titleAnimationActive = titleRenderState.frame.caretVisible
-  const isDeletingThisSession = deletingSessionId === session.id
-  const isDeleteActionDisabled = isDeleteDisabled || isPresent(deletingSessionId)
+  const isDeletingThisSession = control.deletingSessionId === session.id
+  const isDeleteActionDisabled = control.isDeleteDisabled || isPresent(control.deletingSessionId)
   const isEmptySession = session.isEmpty
-  const hasFolderTargets = folders.length > 0
+  const hasFolderTargets = !control.folders.isEmpty
 
   useEffect(() => {
     visibleTitleFrameRef.current = titleRenderState.frame
@@ -164,10 +152,10 @@ export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactEle
   ])
 
   useEffect(() => {
-    if (state.openMenuSessionId !== session.id) {
+    if (state.openMenuItemId !== session.itemId) {
       setFolderMenuOpen(false)
     }
-  }, [session.id, state.openMenuSessionId])
+  }, [session.itemId, state.openMenuItemId])
 
   const handleTerminateSessionBackgroundTasks = async (): Promise<void> => {
     if (terminatingBackgroundTasks) return
@@ -198,7 +186,7 @@ export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactEle
       })
     } finally {
       setTerminatingBackgroundTasks(false)
-      onRefreshRunningBackgroundTasks()
+      control.onRefreshRunningBackgroundTasks()
     }
   }
 
@@ -206,14 +194,17 @@ export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactEle
     <li
       className={cx(
         'sessionItem',
-        session.id === activeSessionId ? 'sessionItemActive' : 'sessionItemInactive'
+        session.id === control.activeSessionId &&
+          session.workspaceContextId === control.activeWorkspaceContextId
+          ? 'sessionItemActive'
+          : 'sessionItemInactive'
       )}
     >
       <Button
         {...{
           [SidebarSessionKeyboardItemAttribute]: getSidebarSessionKeyboardItemId(
             'session',
-            session.id
+            session.itemId
           ),
         }}
         variant="ghost"
@@ -221,7 +212,7 @@ export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactEle
         className={styles.sessionMain}
         disabled={isDeletingThisSession}
         onClick={() => {
-          actions.onSelectSession(session.id)
+          actions.onSelectSession(session.id, session.workspaceContextId)
           if (session.kind === 'dev') {
             actions.onNavigateDev()
           } else {
@@ -275,13 +266,15 @@ export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactEle
       <div
         className={cx(
           'sessionActions',
-          !hasRunningBackgroundTasks && !terminatingBackgroundTasks && 'sessionActionsCompact',
-          state.openMenuSessionId === session.id && 'sessionActionsOpen'
+          !control.hasRunningBackgroundTasks &&
+            !terminatingBackgroundTasks &&
+            'sessionActionsCompact',
+          state.openMenuItemId === session.itemId && 'sessionActionsOpen'
         )}
       >
         {isEditing ? null : (
           <>
-            {(hasRunningBackgroundTasks || terminatingBackgroundTasks) && (
+            {(control.hasRunningBackgroundTasks || terminatingBackgroundTasks) && (
               <IconButton
                 label={
                   terminatingBackgroundTasks
@@ -307,23 +300,23 @@ export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactEle
               {...{ [SidebarSessionMenuRootAttribute]: 'true' }}
               className={cx(
                 'sessionMenuRoot',
-                state.openMenuSessionId === session.id && 'sessionMenuRootOpen'
+                state.openMenuItemId === session.itemId && 'sessionMenuRootOpen'
               )}
             >
             <IconButton
               label={t('sidebar.more')}
               size="icon-sm"
               className={styles.sessionAction}
-              aria-expanded={state.openMenuSessionId === session.id}
+              aria-expanded={state.openMenuItemId === session.itemId}
               onClick={(event) => {
                 event.stopPropagation()
-                actions.onToggleMenu(session.id)
+                actions.onToggleMenu(session.itemId)
               }}
             >
               <DotsThreeIcon size={14} weight="bold" />
             </IconButton>
 
-            {state.openMenuSessionId === session.id && (
+            {state.openMenuItemId === session.itemId && (
               <div className={styles.sessionMenu} onClick={(event) => event.stopPropagation()}>
                 <IconButton
                   label={t('sidebar.rename')}
@@ -333,7 +326,7 @@ export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactEle
                   onClick={(event) => {
                     event.stopPropagation()
                     actions.onCloseMenu()
-                    actions.onBeginRename(session.id, resolvedSessionTitle)
+                    actions.onBeginRename(session.id, session.itemId, resolvedSessionTitle)
                   }}
                 >
                   <PencilSimpleIcon size={12} />
@@ -355,16 +348,16 @@ export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactEle
 
                   {folderMenuOpen && (
                     <div className={styles.sessionFolderSubmenu}>
-                      {folders.map((folder) => (
+                      {control.folders.map((folder) => (
                         <Button
                           key={folder.id}
                           variant="ghost"
                           size="sm"
                           className={styles.sessionFolderSubmenuItem}
-                          disabled={folder.id === sessionFolderId}
+                          disabled={folder.id === control.sessionFolderId}
                           onClick={(event) => {
                             event.stopPropagation()
-                            onAssignSessionToFolder(session.id, folder.id)
+                            control.onAssignSessionToFolder(session.id, folder.id)
                             actions.onCloseMenu()
                           }}
                         >

@@ -144,7 +144,13 @@ interface SoloLoopRuntime<TEvents extends SoloLoopEvents> extends AgentLoopRunti
   resolveRoleRuntime(
     config: Pick<
       AgentConfig,
-      'provider' | 'model' | 'apiKey' | 'baseURL' | 'thinkingDepth' | 'runProfile'
+      | 'provider'
+      | 'model'
+      | 'apiKey'
+      | 'baseURL'
+      | 'thinkingDepth'
+      | 'reasoningLevel'
+      | 'runProfile'
     >,
     systemRuntimeConfig: Pick<SystemConfig, 'providerRuntimeConfigs' | 'openRouter'>
   ): Promise<SoloLoopRoleRuntime>

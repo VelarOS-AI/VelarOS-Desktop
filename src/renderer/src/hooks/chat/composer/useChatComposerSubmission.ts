@@ -10,6 +10,7 @@ import type {
   CodingOrchestratorMode,
   RunProfileSelectionId,
 } from '@velaros/core/types'
+import type { ReasoningLevel } from '@velaros/core/types/team'
 
 import { useLatest } from '@hooks/generic'
 import { buildComposerMessage } from '@utils/chat/chatComposer.utils'
@@ -30,6 +31,7 @@ interface SubmitComposerDraftInput {
   isGuidance?: boolean
   orchestratorMode: CodingOrchestratorMode
   runProfile: RunProfileSelectionId
+  thinkingDepth: ReasoningLevel
   promptFeatures: ChatPromptFeatureId[]
   goalMode: boolean
   selectedSkillIds: readonly string[]
@@ -167,6 +169,7 @@ export function useChatComposerSubmission({
       isGuidance = false,
       orchestratorMode,
       runProfile,
+      thinkingDepth,
       promptFeatures,
       goalMode,
       selectedSkillIds,
@@ -213,6 +216,7 @@ export function useChatComposerSubmission({
         },
         orchestratorMode,
         runProfile,
+        thinkingDepth,
         promptFeatures,
         goalMode,
         selectedSkillIds: [...selectedSkillIds],

@@ -29,6 +29,9 @@ const SendMessageSourcePath = resolve(
 const UseChatIndexSourcePath = resolve(
   'src/renderer/src/hooks/chat/runtime/hooks/useChat/index.tsx'
 )
+const ChatSessionListItemsSourcePath = resolve(
+  'src/renderer/src/hooks/chat/runtime/hooks/useChat/chatSessionListItems.pure.ts'
+)
 const WorkspaceCheckpointDiffCaptureSourcePath = resolve(
   'src/renderer/src/hooks/chat/runtime/hooks/useChatStreaming/useChatWorkspaceCheckpointDiffCapture.ts'
 )
@@ -345,12 +348,23 @@ test('live stream listener encodes workspace context ownership into the scope ke
 })
 
 test('session list item status includes inactive workspace context activity', () => {
+  const listItemsSource = readFileSync(ChatSessionListItemsSourcePath, 'utf8')
+
+  assert.match(listItemsSource, /session\.workspaceContexts\.map\(\(context\) =>/u)
+  assert.match(listItemsSource, /isStreaming:\s*context\.isStreaming/u)
+  assert.match(listItemsSource, /isEmpty:\s*!hasWorkspaceContextMessages\(context\)/u)
+  assert.match(listItemsSource, /resolveWorkspaceContextUpdatedAt\(context\)/u)
+})
+
+test('session list delete guard aggregates active session workspace context activity', () => {
   const useChatSource = readFileSync(UseChatIndexSourcePath, 'utf8')
 
-  assert.match(useChatSource, /const contextStreaming = session\.workspaceContexts\.some/u)
-  assert.match(useChatSource, /isStreaming: session\.isStreaming \|\| contextStreaming/u)
-  assert.match(useChatSource, /const contextHasMessages = session\.workspaceContexts\.some/u)
-  assert.match(useChatSource, /isEmpty:\s*!\(sessionHasMessages \|\| contextHasMessages\)/u)
+  assert.match(useChatSource, /const activeSessionIsStreaming = sessionListItems\.some/u)
+  assert.match(
+    useChatSource,
+    /\(session\) => session\.id === state\.activeSessionId && session\.isStreaming/u
+  )
+  assert.match(useChatSource, /isStreaming:\s*activeSessionIsStreaming/u)
 })
 
 test('current chat context exposes the active workspace context view to the UI', () => {

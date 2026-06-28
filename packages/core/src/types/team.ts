@@ -3,6 +3,11 @@ import type { ToolCategoryId } from './tool'
 import type { WorkspaceVerificationStatus } from './workspace'
 
 export type ThinkingDepth = 'fast' | 'balanced' | 'deep'
+/**
+ * Composer 思考力度滑条的 5 档（与团队模型矩阵的 ThinkingDepth 解耦）：
+ * off=不发 reasoning，low/medium/high=对应 reasoning_effort，ultra=最高力度并抬高 thinking budget。
+ */
+export type ReasoningLevel = 'off' | 'low' | 'medium' | 'high' | 'ultra'
 export type AutoVerificationMode = 'off' | 'remind' | 'quick' | 'standard'
 export type TeamExecutionPhase =
   | 'creating-task'

@@ -58,6 +58,7 @@ interface ChatKernelSessionBridgeOptions {
     | 'resolveConfirmationForSourceSession'
     | 'hasPendingInteractionForSourceSession'
     | 'getPendingInteractionForSourceSession'
+    | 'isRunningForSourceSession'
   >
   executionCoordinator: Pick<ChatExecutionCoordinator, 'run'>
   inputStore?: KernelSessionInputStore
@@ -256,7 +257,12 @@ class ChatKernelSessionBridge {
             'input',
             source.workspaceContextId
           ),
-          running: this.runCoordinator.isRunning(target.sessionId),
+          running:
+            this.runCoordinator.isRunning(target.sessionId) ||
+            this.options.executionService.isRunningForSourceSession(
+              source.sessionId,
+              source.workspaceContextId
+            ),
           cancelRequested: false,
           queuedInputs,
           backgroundJobs: this.backgroundJobManager.runningForSession(target.sessionId).length,
