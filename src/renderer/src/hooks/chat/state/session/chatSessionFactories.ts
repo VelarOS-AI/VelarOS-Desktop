@@ -285,7 +285,8 @@ export function createFolder({
 
 export interface CreateSessionOptions {
   id?: string
-  folderId: string
+  /** 所属 folder id；省略时默认 = 该会话自身 id（自成一个 folder，主要用于测试/独立成员）。 */
+  folderId?: string
   kind?: ChatSessionKind
   createdAt?: number
   selectedModel?: string
@@ -299,32 +300,69 @@ export interface CreateSessionOptions {
 }
 
 /** 创建一个工作区固定的成员会话（ChatSession）。 */
-export function createSession({
-  id = genSessionId(),
-  folderId,
-  kind = 'chat',
-  createdAt = Date.now(),
-  selectedModel = '',
-  selectedProvider = null,
-  goalMode = false,
-  pureChatMode = false,
-  space = WorkspaceSpaceKind.System,
-  projectRef = null,
-  browserSiteUrl = null,
-}: CreateSessionOptions): ChatSession {
+export function createSession(options?: CreateSessionOptions): ChatSession
+/** @deprecated 旧位置参数签名，仅供既有测试夹具调用。 */
+export function createSession(
+  id: string,
+  createdAt?: number,
+  thinkingDepth?: unknown,
+  selectedModel?: string,
+  kind?: ChatSessionKind,
+  selectedProvider?: Nullable<ChatProviderId>,
+  toolSurfaceProfile?: unknown,
+  legacyRunProfile?: unknown,
+  legacyAutoMemory?: unknown,
+  goalMode?: boolean,
+  legacyWorkspaceSandbox?: unknown,
+  pureChatMode?: boolean,
+  space?: WorkspaceSpaceKindValue,
+  projectRef?: Nullable<string>
+): ChatSession
+export function createSession(
+  arg?: string | CreateSessionOptions,
+  legacyCreatedAt?: number,
+  _thinkingDepth?: unknown,
+  legacySelectedModel?: string,
+  legacyKind?: ChatSessionKind,
+  legacySelectedProvider?: Nullable<ChatProviderId>,
+  _toolSurfaceProfile?: unknown,
+  _legacyRunProfile?: unknown,
+  _legacyAutoMemory?: unknown,
+  legacyGoalMode?: boolean,
+  _legacyWorkspaceSandbox?: unknown,
+  legacyPureChatMode?: boolean,
+  legacySpace?: WorkspaceSpaceKindValue,
+  legacyProjectRef?: Nullable<string>
+): ChatSession {
+  const options: CreateSessionOptions =
+    typeof arg === 'object' && arg !== null
+      ? arg
+      : {
+          id: arg,
+          createdAt: legacyCreatedAt,
+          selectedModel: legacySelectedModel,
+          kind: legacyKind,
+          selectedProvider: legacySelectedProvider,
+          goalMode: legacyGoalMode,
+          pureChatMode: legacyPureChatMode,
+          space: legacySpace,
+          projectRef: legacyProjectRef,
+        }
+  const id = options.id ?? genSessionId()
+  const folderId = toNullable(options.folderId?.trim()) ?? id
   return createWorkspaceContext({
     id,
     folderId,
-    kind,
-    space,
-    rootPath: toNullable(projectRef?.trim()),
-    browserSiteUrl,
-    goalMode: space === WorkspaceSpaceKind.System ? false : goalMode,
-    pureChatMode,
-    selectedProvider,
-    selectedModel,
-    createdAt,
-    updatedAt: createdAt,
+    kind: options.kind ?? 'chat',
+    space: options.space ?? WorkspaceSpaceKind.System,
+    rootPath: options.projectRef,
+    browserSiteUrl: options.browserSiteUrl,
+    goalMode: options.goalMode ?? false,
+    pureChatMode: options.pureChatMode ?? false,
+    selectedProvider: options.selectedProvider ?? null,
+    selectedModel: options.selectedModel ?? '',
+    createdAt: options.createdAt ?? Date.now(),
+    updatedAt: options.createdAt ?? Date.now(),
   })
 }
 
