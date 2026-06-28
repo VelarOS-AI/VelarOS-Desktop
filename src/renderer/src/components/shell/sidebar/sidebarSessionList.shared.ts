@@ -1,3 +1,5 @@
+import type { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
+
 import type { ChatSessionListItem } from '@hooks/chat'
 import type { SidebarFolderGroup } from '@hooks/chat/runtime/hooks/useChat/chatSessionListItems.pure'
 import type { PageDefinition, PageId, PageSessionKind } from '@/config/pages.config'
@@ -45,6 +47,8 @@ export interface SidebarSessionListActions {
   onNavigateChat: () => void
   onNavigateDev: () => void
   onStartNewSession: (kind?: PageSessionKind) => string
+  /** 在指定 folder 上新增一个工作区成员（系统/项目/浏览器）并切过去。 */
+  onAddWorkspaceToFolder: (folderId: string, space: WorkspaceSpaceKind) => void
   onSelectSession: (sessionId: string, workspaceContextId?: LooseOptional<string>) => void
   onDeleteSession: (sessionId: string) => Promise<void>
   onTerminateSessionBackgroundTasks: (sessionId: string) => Promise<number>

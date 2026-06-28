@@ -8,10 +8,20 @@ import {
   useRef,
   useState,
 } from 'react'
-import { CaretDownIcon, CaretRightIcon, FolderSimpleIcon } from '@phosphor-icons/react'
+import {
+  CaretDownIcon,
+  CaretRightIcon,
+  FolderOpenIcon,
+  FolderSimpleIcon,
+  GlobeIcon,
+  HouseIcon,
+  PlusIcon,
+} from '@phosphor-icons/react'
 
+import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import type { TimerLease } from '@velaros/core/utils/TimerScope'
 import { Button } from '@velaros/ui/primitives/buttons/Button'
+import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
 import { Text } from '@velaros/ui/primitives/display/Text'
 import { ScrollArea } from '@velaros/ui/primitives/layout/ScrollArea'
 import { Stack } from '@velaros/ui/primitives/layout/Stack'
@@ -34,6 +44,8 @@ import styles from '@/styles/components/shell/Sidebar.module.css'
 interface SidebarSessionListProps {
   control: SidebarSessionListControl
 }
+
+const SidebarFolderAddMenuRootAttribute = 'data-sidebar-folder-add-menu-root'
 
 function isEditableKeyboardTarget(target: Nullable<EventTarget>): boolean {
   if (!(target instanceof HTMLElement)) return false
@@ -63,6 +75,7 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
   const [scrollBarVisible, setScrollBarVisible] = useState(false)
   const [searchOpen, setSearchOpen] = useState(false)
   const [collapsedFolderIds, setCollapsedFolderIds] = useState<ReadonlySet<string>>(new Set())
+  const [openAddMenuFolderId, setOpenAddMenuFolderId] = useState<Nullable<string>>(null)
   const [keyboardNavigationActive, setKeyboardNavigationActive] = useState(false)
   const [transientKeyboardNavigationActive, setTransientKeyboardNavigationActive] = useState(false)
   const restoreKeyboardNavigationOnExpandRef = useRef(false)
@@ -86,6 +99,33 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
       return next
     })
   }, [])
+
+  const addWorkspaceToFolder = useCallback(
+    (folderId: string, space: WorkspaceSpaceKind): void => {
+      setOpenAddMenuFolderId(null)
+      actions.onAddWorkspaceToFolder(folderId, space)
+    },
+    [actions]
+  )
+
+  useEffect(() => {
+    if (!openAddMenuFolderId) return
+
+    const handlePointerDown = (event: PointerEvent): void => {
+      if (
+        event.target instanceof Element &&
+        event.target.closest(`[${SidebarFolderAddMenuRootAttribute}="${openAddMenuFolderId}"]`)
+      )
+        return
+
+      setOpenAddMenuFolderId(null)
+    }
+
+    document.addEventListener('pointerdown', handlePointerDown, { capture: true })
+    return (): void => {
+      document.removeEventListener('pointerdown', handlePointerDown, { capture: true })
+    }
+  }, [openAddMenuFolderId])
 
   // 可见的键盘导航项：每个 folder 头 + （展开时）其成员行。
   const keyboardItemIds = useMemo(() => {
@@ -319,6 +359,66 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
             </Text>
             <span className={styles.sessionFolderCount}>{group.members.length}</span>
           </Button>
+
+          <div
+            {...{ [SidebarFolderAddMenuRootAttribute]: group.folderId }}
+            className={`${styles.sessionActions} ${styles.sessionFolderActions} ${
+              openAddMenuFolderId === group.folderId ? styles.sessionFolderActionsOpen : ''
+            } ${styles.sessionMenuRoot}`}
+          >
+            <IconButton
+              label={t('sidebar.addWorkspaceToFolder')}
+              size="icon-sm"
+              className={styles.sessionAction}
+              aria-expanded={openAddMenuFolderId === group.folderId}
+              onClick={(event) => {
+                event.stopPropagation()
+                setOpenAddMenuFolderId((current) =>
+                  current === group.folderId ? null : group.folderId
+                )
+              }}
+            >
+              <PlusIcon className={styles.sessionActionIcon} />
+            </IconButton>
+
+            {openAddMenuFolderId === group.folderId && (
+              <div className={styles.sessionMenu} onClick={(event) => event.stopPropagation()}>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className={styles.sessionFolderSubmenuItem}
+                  onClick={() => addWorkspaceToFolder(group.folderId, WorkspaceSpaceKind.System)}
+                >
+                  <HouseIcon size={13} />
+                  <Text className={styles.sessionFolderSubmenuLabel} truncate>
+                    {t('workspace.systemRoot')}
+                  </Text>
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className={styles.sessionFolderSubmenuItem}
+                  onClick={() => addWorkspaceToFolder(group.folderId, WorkspaceSpaceKind.Project)}
+                >
+                  <FolderOpenIcon size={13} />
+                  <Text className={styles.sessionFolderSubmenuLabel} truncate>
+                    {t('workspace.projectRoot')}
+                  </Text>
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className={styles.sessionFolderSubmenuItem}
+                  onClick={() => addWorkspaceToFolder(group.folderId, WorkspaceSpaceKind.Browser)}
+                >
+                  <GlobeIcon size={13} />
+                  <Text className={styles.sessionFolderSubmenuLabel} truncate>
+                    {t('workspace.browserSite')}
+                  </Text>
+                </Button>
+              </div>
+            )}
+          </div>
         </div>
 
         {!folderCollapsed && !group.members.isEmpty ? (

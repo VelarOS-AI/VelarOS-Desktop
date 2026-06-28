@@ -2,6 +2,7 @@ import { type Dispatch, type SetStateAction, useCallback, useState } from 'react
 
 import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import { AppError } from '@velaros/core/error'
+import { Result } from '@velaros/core/result'
 import type { AppLocale, ChatProviderId } from '@velaros/core/types'
 
 import { deleteWorkspaceCheckpoints } from '@hooks/chat/runtime/effects/chatExecutionCheckpointEffects'
@@ -19,23 +20,17 @@ import {
   loadPersistedSessionWorkspace,
   persistSessionWorkspace,
 } from '@hooks/workspace/sessionWorkspacePersistence'
-import {
-  pickNextActiveSessionIdAfterDelete,
-  shouldCreateSessionAfterDelete,
-} from '@utils/chat/chatSessionDelete.utils'
 import { readMessage } from '@/i18n'
 import { rendererIpc } from '@/ipc'
 
 import {
   canSelectSessionWorkspaceContext,
-  createFolderMemberSession,
   createFreshFolder,
   getActiveFolder,
   getActiveSession,
   selectFolderMemberSession,
   selectOrCreateFolderMemberSession,
   sortSessions,
-  updateSession,
 } from '../../state/session/chatSessionState'
 
 type ChatSessionGoalMode = ChatSession['goalMode']
@@ -65,6 +60,11 @@ export interface UseChatSessionActionsReturn {
     contextId?: LooseOptional<string>
   ) => boolean
   selectOrCreateActiveSessionSystemWorkspaceContext: () => boolean
+  addWorkspaceToFolder: (
+    folderId: string,
+    space: WorkspaceSpaceKind,
+    options?: { projectRef?: LooseOptional<string> }
+  ) => Promise<boolean>
   bindActiveSessionProject: (projectRef: string) => boolean
   setSessionGoalMode: (enabled: ChatSessionGoalMode) => void
   setSessionPureChatMode: (enabled: ChatSessionPureChatMode) => void
@@ -159,9 +159,8 @@ export function useChatSessionActions({
         const target = state.sessions.find((session) => session.id === memberId)
         if (!target) return
         const folder = state.folders.find((entry) => entry.id === target.folderId)
-        if (state.activeFolderId === target.folderId && folder?.activeMemberSessionId === memberId) {
+        if (state.activeFolderId === target.folderId && folder?.activeMemberSessionId === memberId)
           return
-        }
         setState((prev) => selectFolderMemberSession(prev, memberId))
         bumpConversationVersion()
         flushSessionCache(memberId)
@@ -324,6 +323,59 @@ export function useChatSessionActions({
     if (existing) flushSessionCache(existing.id)
     return true
   }, [bumpConversationVersion, flushSessionCache, setState, stateRef])
+
+  /**
+   * 在指定 folder（不必是当前活跃 folder）上新增一个工作区成员并切过去：原子地激活该 folder +
+   * selectOrCreate 成员，再触发对应工作区同步。项目工作区先选目录并挂载根。供侧边栏 folder「+」用。
+   */
+  const addWorkspaceToFolder = useCallback(
+    async (
+      folderId: string,
+      space: WorkspaceSpaceKind,
+      options?: { projectRef?: LooseOptional<string> }
+    ): Promise<boolean> => {
+      const folder = stateRef.current.folders.find((entry) => entry.id === folderId)
+      if (!folder || !canSelectSessionWorkspaceContext(folderId)) return false
+
+      let projectRef: Nullable<string> = toNullable(options?.projectRef?.trim())
+      if (space === WorkspaceSpaceKind.Project && !projectRef) {
+        projectRef = toNullable(Result.unwrap(await rendererIpc.workspace.pickDirectory()))?.trim() ?? null
+        if (!projectRef) return false
+      }
+
+      let memberId = ''
+      setState((prev) => {
+        const activated =
+          prev.activeFolderId === folderId ? prev : { ...prev, activeFolderId: folderId }
+        const next = selectOrCreateFolderMemberSession(activated, folderId, {
+          space,
+          projectRef,
+          // 系统工作区无区分键：强制新建以支持一个 folder 内多个系统工作区。
+          forceNew: space === WorkspaceSpaceKind.System,
+        })
+        memberId = toNullable(getActiveSession(next))?.id ?? ''
+        return next
+      })
+      bumpConversationVersion()
+      if (!memberId) return false
+      flushSessionCache(memberId)
+
+      if (space === WorkspaceSpaceKind.Project && projectRef) {
+        try {
+          Result.unwrap(await rendererIpc.workspace.addWorkspaceRoot(memberId, projectRef))
+        } catch {
+          // 挂载失败不阻断工作区切换：保持已创建的成员，用户可重试。
+        }
+        void syncWorkspaceRootForSelectedWorkspaceContext(folderId, projectRef, rendererIpc.workspace)
+      } else if (space === WorkspaceSpaceKind.Browser) {
+        void syncBrowserWorkspaceForSelectedWorkspaceContext(folderId, null, rendererIpc.workspace)
+      } else {
+        void syncSystemWorkspaceForSelectedWorkspaceContext(folderId, rendererIpc.workspace)
+      }
+      return true
+    },
+    [bumpConversationVersion, flushSessionCache, setState, stateRef]
+  )
 
   const setSessionGoalMode = useCallback(
     (goalMode: ChatSessionGoalMode): void => {
@@ -539,6 +591,7 @@ export function useChatSessionActions({
     selectOrCreateActiveSessionProjectWorkspaceContext,
     selectOrCreateActiveSessionBrowserWorkspaceContext,
     selectOrCreateActiveSessionSystemWorkspaceContext,
+    addWorkspaceToFolder,
     bindActiveSessionProject,
     setSessionGoalMode,
     setSessionPureChatMode,

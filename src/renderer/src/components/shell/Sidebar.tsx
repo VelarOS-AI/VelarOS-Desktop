@@ -1,6 +1,7 @@
 import { type ReactElement } from 'react'
 import { StopIcon } from '@phosphor-icons/react'
 
+import { type WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import { Button } from '@velaros/ui/primitives/buttons/Button'
 import { Text } from '@velaros/ui/primitives/display/Text'
 import { Divider } from '@velaros/ui/primitives/layout/Divider'
@@ -128,6 +129,7 @@ export function Sidebar({ control }: SidebarProps): ReactElement {
     selectSession,
     startNewChat,
     startNewDevSession,
+    addWorkspaceToFolder,
     renameSession,
     deleteSession,
   } = useChatSessionList()
@@ -213,6 +215,11 @@ export function Sidebar({ control }: SidebarProps): ReactElement {
         requestedKind: requestedKind ?? activeSessionKind ?? 'chat',
       })
       return startNewSessionByKind(kind)
+    },
+    onAddWorkspaceToFolder: (folderId: string, space: WorkspaceSpaceKind): void => {
+      void addWorkspaceToFolder(folderId, space).then((added) => {
+        if (added) routeToSessionKind(activeSessionKind ?? 'chat')
+      })
     },
     onSelectSession: selectSession,
     onDeleteSession: deleteSession,

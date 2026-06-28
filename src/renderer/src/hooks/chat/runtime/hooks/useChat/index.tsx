@@ -1376,6 +1376,7 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
         sessionActions.selectOrCreateActiveSessionBrowserWorkspaceContext,
       selectOrCreateActiveSessionSystemWorkspaceContext:
         sessionActions.selectOrCreateActiveSessionSystemWorkspaceContext,
+      addWorkspaceToFolder: sessionActions.addWorkspaceToFolder,
       bindActiveSessionProject: sessionActions.bindActiveSessionProject,
       setSessionGoalMode: sessionActions.setSessionGoalMode,
       setSessionPureChatMode: sessionActions.setSessionPureChatMode,
@@ -1385,6 +1386,7 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
       deleteSession: sessionActions.deleteSession,
     }),
     [
+      sessionActions.addWorkspaceToFolder,
       sessionActions.bindActiveSessionProject,
       sessionActions.deleteSession,
       sessionActions.ensureSessionKind,

@@ -68,6 +68,11 @@ export interface UseChatReturn {
     contextId?: LooseOptional<string>
   ) => boolean
   selectOrCreateActiveSessionSystemWorkspaceContext: () => boolean
+  addWorkspaceToFolder: (
+    folderId: string,
+    space: WorkspaceSpaceKind,
+    options?: { projectRef?: LooseOptional<string> }
+  ) => Promise<boolean>
   bindActiveSessionProject: (projectRef: string) => boolean
   setSessionGoalMode: (enabled: ChatSession['goalMode']) => void
   setSessionPureChatMode: (enabled: ChatSession['pureChatMode']) => void
@@ -159,6 +164,7 @@ type ChatContextSessionSlice = Pick<
   | 'selectOrCreateActiveSessionProjectWorkspaceContext'
   | 'selectOrCreateActiveSessionBrowserWorkspaceContext'
   | 'selectOrCreateActiveSessionSystemWorkspaceContext'
+  | 'addWorkspaceToFolder'
   | 'bindActiveSessionProject'
   | 'setSessionGoalMode'
   | 'setSessionPureChatMode'

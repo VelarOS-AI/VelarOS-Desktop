@@ -571,6 +571,7 @@ export const enUSMessages = {
     newDevSession: 'Dev session',
     newFolder: 'New folder',
     newSessionInFolder: 'New session in folder',
+    addWorkspaceToFolder: 'Add workspace to this folder',
     defaultFolderName: 'New Folder',
     sessionSearchTitle: 'Search sessions',
     sessionSearchAriaLabel: 'Search sessions',

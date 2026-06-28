@@ -552,6 +552,7 @@ export const zhCNMessages = {
     newDevSession: '开发会话',
     newFolder: '新建文件夹',
     newSessionInFolder: '在文件夹中新建会话',
+    addWorkspaceToFolder: '在此目录添加工作区',
     defaultFolderName: '新建文件夹',
     sessionSearchTitle: '搜索会话',
     sessionSearchAriaLabel: '搜索会话',
