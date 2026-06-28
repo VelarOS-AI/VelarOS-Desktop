@@ -149,63 +149,47 @@ export function useChatSessionActions({
     [bumpConversationVersion, flushSessionCache, setState, stateRef]
   )
 
+  // sessionId 现在是 folder id；workspaceContextId 是成员会话 id（成员即工作区）。
   const selectSession = useCallback(
     (sessionId: string, workspaceContextId?: LooseOptional<string>): void => {
-      const normalizedWorkspaceContextId = workspaceContextId?.trim()
-      if (
-        sessionId === stateRef.current.activeSessionId &&
-        (!normalizedWorkspaceContextId ||
-          normalizedWorkspaceContextId === getActiveSession(stateRef.current).activeWorkspaceContextId)
-      ) return
-      const targetSession = stateRef.current.sessions.find((session) => session.id === sessionId)
-      const targetContext = normalizedWorkspaceContextId
-        ? targetSession?.workspaceContexts.find(
-            (context) => context.id === normalizedWorkspaceContextId
-          )
-        : null
+      const state = stateRef.current
+      const memberId = workspaceContextId?.trim()
 
-      // 切换 session：不 abort 后台 execution，直接切换 activeSessionId。
-      // 切走时该 session 的新事件会进入 ChatStreamConsumer pending；
-      // 切回来时 flushSessionCache 按 sequence 回放。
-      setState((prev) => {
-        if (!prev.sessions.some((session) => session.id === sessionId)) return prev
-
-        return {
-          ...prev,
-          activeSessionId: sessionId,
-          sessions: prev.sessions.map((session) => {
-            if (session.id !== sessionId || !normalizedWorkspaceContextId) return session
-
-            const contextExists = session.workspaceContexts.some(
-              (context) => context.id === normalizedWorkspaceContextId
-            )
-            return contextExists
-              ? selectSessionWorkspaceContext(session, normalizedWorkspaceContextId)
-              : session
-          }),
+      if (memberId) {
+        const target = state.sessions.find((session) => session.id === memberId)
+        if (!target) return
+        const folder = state.folders.find((entry) => entry.id === target.folderId)
+        if (state.activeFolderId === target.folderId && folder?.activeMemberSessionId === memberId) {
+          return
         }
-      })
-      bumpConversationVersion()
-
-      // flush 目标 session 切换期间积压的后台事件
-      flushSessionCache(sessionId, normalizedWorkspaceContextId)
-      if (targetContext) {
-        if (targetContext.space === WorkspaceSpaceKind.System) {
-          void syncSystemWorkspaceForSelectedWorkspaceContext(sessionId, rendererIpc.workspace)
-        } else if (targetContext.space === WorkspaceSpaceKind.Browser) {
+        setState((prev) => selectFolderMemberSession(prev, memberId))
+        bumpConversationVersion()
+        flushSessionCache(memberId)
+        if (target.space === WorkspaceSpaceKind.System) {
+          void syncSystemWorkspaceForSelectedWorkspaceContext(target.folderId, rendererIpc.workspace)
+        } else if (target.space === WorkspaceSpaceKind.Browser) {
           void syncBrowserWorkspaceForSelectedWorkspaceContext(
-            sessionId,
-            targetContext.browserSiteUrl,
+            target.folderId,
+            target.browserSiteUrl,
             rendererIpc.workspace
           )
         } else {
           void syncWorkspaceRootForSelectedWorkspaceContext(
-            sessionId,
-            targetContext.rootPath,
+            target.folderId,
+            target.rootPath,
             rendererIpc.workspace
           )
         }
+        return
       }
+
+      // 只给 folder：激活该 folder（成员保持其活跃成员）。
+      if (state.activeFolderId === sessionId) return
+      const folder = state.folders.find((entry) => entry.id === sessionId)
+      if (!folder) return
+      setState((prev) => ({ ...prev, activeFolderId: sessionId }))
+      bumpConversationVersion()
+      flushSessionCache(folder.activeMemberSessionId)
     },
     [bumpConversationVersion, flushSessionCache, setState, stateRef]
   )
@@ -214,19 +198,16 @@ export function useChatSessionActions({
     (projectRef: string): boolean => {
       const normalizedProjectRef = projectRef.trim()
       if (!normalizedProjectRef) return false
+      const folder = toNullable(getActiveFolder(stateRef.current))
+      if (!folder) return false
 
-      const current = getActiveSession(stateRef.current)
-      if (current.projectRef && current.projectRef !== normalizedProjectRef) return false
-
-      persistProjectBindingWorkspace(current.id, normalizedProjectRef)
-      setState((prev) => ({
-        ...prev,
-        sessions: prev.sessions.map((session) =>
-          session.id === prev.activeSessionId
-            ? selectOrCreateSessionProjectWorkspaceContext(session, normalizedProjectRef)
-            : session
-        ),
-      }))
+      persistProjectBindingWorkspace(folder.id, normalizedProjectRef)
+      setState((prev) =>
+        selectOrCreateFolderMemberSession(prev, folder.id, {
+          space: WorkspaceSpaceKind.Project,
+          projectRef: normalizedProjectRef,
+        })
+      )
       bumpConversationVersion()
       return true
     },
@@ -346,46 +327,35 @@ export function useChatSessionActions({
 
   const setSessionGoalMode = useCallback(
     (goalMode: ChatSessionGoalMode): void => {
-      setState((prev) => ({
-        ...prev,
-        sessions: prev.sessions.map((session) =>
-          session.id === prev.activeSessionId && session.goalMode !== goalMode
-            ? updateSessionWorkspaceContext(
-                session,
-                session.activeWorkspaceContextId,
-                (contextSession) => ({
-                  ...contextSession,
-                  goalMode,
-                  updatedAt: Date.now(),
-                })
-              )
-            : session
-        ),
-      }))
+      setState((prev) => {
+        const activeId = toNullable(getActiveSession(prev))?.id
+        return {
+          ...prev,
+          sessions: prev.sessions.map((session) =>
+            session.id === activeId && session.goalMode !== goalMode
+              ? { ...session, goalMode, updatedAt: Date.now() }
+              : session
+          ),
+        }
+      })
     },
     [setState]
   )
 
   const setSessionPureChatMode = useCallback(
     (pureChatMode: ChatSessionPureChatMode): void => {
-      // pureChatMode 与 space 正交：只切换当前工作区的纯聊天开关，不再切换/改写 space。
-      // 切换工作区由 selectOrCreate*WorkspaceContext 系列独立负责。
-      setState((prev) => ({
-        ...prev,
-        sessions: prev.sessions.map((session) =>
-          session.id === prev.activeSessionId && session.pureChatMode !== pureChatMode
-            ? updateSessionWorkspaceContext(
-                session,
-                session.activeWorkspaceContextId,
-                (contextSession) => ({
-                  ...contextSession,
-                  pureChatMode,
-                  updatedAt: Date.now(),
-                })
-              )
-            : session
-        ),
-      }))
+      // pureChatMode 与 space 正交：只切换当前成员会话的纯聊天开关，不改 space。
+      setState((prev) => {
+        const activeId = toNullable(getActiveSession(prev))?.id
+        return {
+          ...prev,
+          sessions: prev.sessions.map((session) =>
+            session.id === activeId && session.pureChatMode !== pureChatMode
+              ? { ...session, pureChatMode, updatedAt: Date.now() }
+              : session
+          ),
+        }
+      })
     },
     [setState]
   )
@@ -397,33 +367,32 @@ export function useChatSessionActions({
       const nextSelectedModel =
         normalizedModel.isBlank || normalizedModel === normalizedDefaultModel ? '' : normalizedModel
 
-      setState((prev) => ({
-        ...prev,
-        sessions: prev.sessions.map((session) => {
-          const shouldUpdateSession =
-            session.id === prev.activeSessionId &&
-            (isPresent(session.selectedProvider) || session.selectedModel !== nextSelectedModel)
+      setState((prev) => {
+        const activeId = toNullable(getActiveSession(prev))?.id
+        return {
+          ...prev,
+          sessions: prev.sessions.map((session) => {
+            const shouldUpdateSession =
+              session.id === activeId &&
+              (isPresent(session.selectedProvider) || session.selectedModel !== nextSelectedModel)
 
-          return shouldUpdateSession
-            ? updateSessionWorkspaceContext(
-                session,
-                session.activeWorkspaceContextId,
-                (contextSession) => ({
-                  ...contextSession,
+            return shouldUpdateSession
+              ? {
+                  ...session,
                   selectedProvider: null,
                   selectedModel: nextSelectedModel,
                   contextView: null,
                   contextViewStore: {
-                    ...contextSession.contextViewStore,
+                    ...session.contextViewStore,
                     activeViewId: null,
                     views: [],
                   },
                   updatedAt: Date.now(),
-                })
-              )
-            : session
-        }),
-      }))
+                }
+              : session
+          }),
+        }
+      })
     },
     [setState]
   )
@@ -446,31 +415,30 @@ export function useChatSessionActions({
           ? ''
           : normalizedModel
 
-      setState((prev) => ({
-        ...prev,
-        sessions: prev.sessions.map((session) =>
-          session.id === prev.activeSessionId &&
-          (session.selectedProvider !== nextSelectedProvider ||
-            session.selectedModel !== nextSelectedModel)
-            ? updateSessionWorkspaceContext(
-                session,
-                session.activeWorkspaceContextId,
-                (contextSession) => ({
-                  ...contextSession,
+      setState((prev) => {
+        const activeId = toNullable(getActiveSession(prev))?.id
+        return {
+          ...prev,
+          sessions: prev.sessions.map((session) =>
+            session.id === activeId &&
+            (session.selectedProvider !== nextSelectedProvider ||
+              session.selectedModel !== nextSelectedModel)
+              ? {
+                  ...session,
                   selectedProvider: nextSelectedProvider,
                   selectedModel: nextSelectedModel,
                   contextView: null,
                   contextViewStore: {
-                    ...contextSession.contextViewStore,
+                    ...session.contextViewStore,
                     activeViewId: null,
                     views: [],
                   },
                   updatedAt: Date.now(),
-                })
-              )
-            : session
-        ),
-      }))
+                }
+              : session
+          ),
+        }
+      })
     },
     [setState]
   )
@@ -500,56 +468,48 @@ export function useChatSessionActions({
     [setState, stateRef]
   )
 
+  // sessionId = folder id（侧边栏删除一段对话 = 删整个 folder 及其全部成员会话）。
   const deleteSession = useCallback(
     async (sessionId: string): Promise<void> => {
-      const targetSession = stateRef.current.sessions.find((session) => session.id === sessionId)
-      if (targetSession?.isStreaming) {
+      const currentState = stateRef.current
+      const targetFolder = currentState.folders.find((folder) => folder.id === sessionId)
+      if (!targetFolder) return
+      const folderMembers = currentState.sessions.filter((session) => session.folderId === sessionId)
+      if (folderMembers.some((member) => member.isStreaming)) {
         throw new AppError('VALIDATION', readMessage(locale, 'sidebar.deleteWhileStreaming'))
       }
-
       if (deletingSessionId) {
         throw new AppError('VALIDATION', readMessage(locale, 'sidebar.deleteAlreadyInProgress'))
       }
 
-      const currentState = stateRef.current
-
-      if (!currentState.sessions.some((session) => session.id === sessionId)) return
-      if (!isPresent(targetSession)) return
-
       setDeletingSessionId(sessionId)
 
       try {
-        // 原地多根方案：删除会话前清理其所有分支/检查点的影子快照 ref（残留在用户仓库的私有 ref）。
-        const evicted = collectSessionWorkspaceSnapshots(targetSession)
+        // 删除前清理各成员分支/检查点的影子快照 ref（残留在用户仓库的私有 ref）。
+        const evicted = folderMembers.flatMap((member) => collectSessionWorkspaceSnapshots(member))
         if (!evicted.isEmpty) {
           await deleteWorkspaceCheckpoints(sessionId, evicted)
         }
 
         await deletePersistedChatSession(sessionId)
 
-        const shouldRefreshConversation = stateRef.current.activeSessionId === sessionId
+        const shouldRefreshConversation = stateRef.current.activeFolderId === sessionId
 
         setState((prev) => {
-          const remainingSessions = prev.sessions.filter((session) => session.id !== sessionId)
+          const remainingFolders = prev.folders.filter((folder) => folder.id !== sessionId)
+          const remainingSessions = prev.sessions.filter((session) => session.folderId !== sessionId)
 
-          if (shouldCreateSessionAfterDelete(targetSession.kind, remainingSessions)) {
-            const nextSession = createFreshSession({
-              kind: targetSession.kind,
-            })
-            return {
-              sessions: sortSessions([nextSession, ...remainingSessions]),
-              activeSessionId: nextSession.id,
-            }
+          if (remainingFolders.isEmpty) {
+            const { folder, session } = createFreshFolder({ kind: targetFolder.kind })
+            return { folders: [folder], sessions: [session], activeFolderId: folder.id }
           }
 
           return {
+            ...prev,
+            folders: remainingFolders,
             sessions: remainingSessions,
-            activeSessionId:
-              pickNextActiveSessionIdAfterDelete(
-                targetSession,
-                remainingSessions,
-                prev.activeSessionId
-              ) ?? remainingSessions[0]!.id,
+            activeFolderId:
+              prev.activeFolderId === sessionId ? remainingFolders[0]!.id : prev.activeFolderId,
           }
         })
         clearPersistedSessionWorkspace(sessionId)
