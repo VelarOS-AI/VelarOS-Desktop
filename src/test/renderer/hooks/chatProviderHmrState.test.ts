@@ -13,7 +13,7 @@ import { test } from 'bun:test'
 
 import { normalizeChatProviderHmrSnapshot } from '../../../renderer/src/hooks/chat/runtime/hooks/useChat/chatProviderHmrState.pure'
 import type { ChatState } from '../../../renderer/src/hooks/chat/runtime/models/chatTypes'
-import { createFreshSession } from '../../../renderer/src/hooks/chat/state/session/chatSessionFactories'
+import { createSession } from '../../../renderer/src/hooks/chat/state/session/chatSessionFactories'
 
 const TestDir = dirname(fileURLToPath(import.meta.url))
 const RootDir = resolve(TestDir, '../../../..')
@@ -31,7 +31,7 @@ function readFile(path: string): string {
 }
 
 test('HMR snapshot reuses the active chat state instead of creating a fresh session', () => {
-  const session = createFreshSession({
+  const session = createSession({
     id: 'session-hot-active',
     createdAt: 100,
     kind: 'chat',

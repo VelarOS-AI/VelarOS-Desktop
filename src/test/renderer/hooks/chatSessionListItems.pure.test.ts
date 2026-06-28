@@ -17,12 +17,12 @@ import {
 } from '../../../renderer/src/hooks/chat/runtime/hooks/useChat/chatSessionListItems.pure'
 import type { ChatSession } from '../../../renderer/src/hooks/chat/runtime/models/chatTypes'
 import {
-  createFreshSession,
+  createSession,
   makeTextBlock,
 } from '../../../renderer/src/hooks/chat/state/session/chatSessionFactories'
 
 test('chat session list exposes one sidebar item per workspace context', () => {
-  const base = createFreshSession({
+  const base = createSession({
     id: 'session-sidebar-contexts',
     createdAt: 100,
     projectRef: '/repo-alpha',
@@ -96,7 +96,7 @@ test('chat session list exposes one sidebar item per workspace context', () => {
 
 test('chat session list does not synthesize sidebar items without workspace contexts', () => {
   const session = {
-    ...createFreshSession({
+    ...createSession({
       id: 'session-without-contexts',
       createdAt: 100,
       projectRef: '/repo-alpha',
@@ -109,7 +109,7 @@ test('chat session list does not synthesize sidebar items without workspace cont
 })
 
 test('browser workspace contexts keep their own sidebar identity', () => {
-  const base = createFreshSession({
+  const base = createSession({
     id: 'session-browser-context',
     createdAt: 100,
   })

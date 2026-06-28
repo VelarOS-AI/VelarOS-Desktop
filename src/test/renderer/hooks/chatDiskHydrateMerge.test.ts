@@ -13,7 +13,7 @@ import { test } from 'bun:test'
 import { mergeDiskSessionsPreservingInMemory } from '../../../renderer/src/hooks/chat/runtime/hooks/useChat/chatDiskHydrateMerge.pure'
 import type { ChatSession, ChatState } from '../../../renderer/src/hooks/chat/runtime/models/chatTypes'
 import {
-  createFreshSession,
+  createSession,
   createWorkspaceContext,
   makeTextBlock,
 } from '../../../renderer/src/hooks/chat/state/session/chatSessionFactories'
@@ -29,12 +29,12 @@ function message(id: string, text = id): ChatSession['messages'][number] {
 
 test('disk hydrate keeps disk transcript when newer in-memory session has no messages', () => {
   const diskSession: ChatSession = {
-    ...createFreshSession({ id: 'session-1', createdAt: 100 }),
+    ...createSession({ id: 'session-1', createdAt: 100 }),
     updatedAt: 200,
     messages: [message('disk-message')],
   }
   const emptyInMemoryShell: ChatSession = {
-    ...createFreshSession({ id: 'session-1', createdAt: 100 }),
+    ...createSession({ id: 'session-1', createdAt: 100 }),
     updatedAt: 300,
     messages: [],
     messagePaging: null,
@@ -51,12 +51,12 @@ test('disk hydrate keeps disk transcript when newer in-memory session has no mes
 
 test('disk hydrate keeps newer in-memory transcript when it has messages', () => {
   const diskSession: ChatSession = {
-    ...createFreshSession({ id: 'session-1', createdAt: 100 }),
+    ...createSession({ id: 'session-1', createdAt: 100 }),
     updatedAt: 200,
     messages: [message('disk-message')],
   }
   const inMemorySession: ChatSession = {
-    ...createFreshSession({ id: 'session-1', createdAt: 100 }),
+    ...createSession({ id: 'session-1', createdAt: 100 }),
     updatedAt: 300,
     messages: [message('memory-message')],
   }
@@ -71,12 +71,12 @@ test('disk hydrate keeps newer in-memory transcript when it has messages', () =>
 
 test('disk hydrate keeps active streaming in-memory session even before visible output', () => {
   const diskSession: ChatSession = {
-    ...createFreshSession({ id: 'session-1', createdAt: 100 }),
+    ...createSession({ id: 'session-1', createdAt: 100 }),
     updatedAt: 200,
     messages: [message('disk-message')],
   }
   const streamingSession: ChatSession = {
-    ...createFreshSession({ id: 'session-1', createdAt: 100 }),
+    ...createSession({ id: 'session-1', createdAt: 100 }),
     updatedAt: 300,
     isStreaming: true,
     messages: [],
@@ -97,7 +97,7 @@ test('disk hydrate keeps active streaming in-memory session even before visible 
 
 test('disk hydrate keeps in-memory session when an inactive workspace context is running', () => {
   const diskSession: ChatSession = {
-    ...createFreshSession({ id: 'session-1', createdAt: 100 }),
+    ...createSession({ id: 'session-1', createdAt: 100 }),
     updatedAt: 400,
     messages: [message('disk-message')],
   }
@@ -110,7 +110,7 @@ test('disk hydrate keeps in-memory session when an inactive workspace context is
     updatedAt: 300,
   })
   const inMemorySession: ChatSession = {
-    ...createFreshSession({ id: 'session-1', createdAt: 100 }),
+    ...createSession({ id: 'session-1', createdAt: 100 }),
     activeWorkspaceContextId: activeContext.id,
     workspaceContexts: [
       activeContext,
@@ -147,7 +147,7 @@ test('disk hydrate keeps memory-only sessions with inactive workspace context co
     id: 'ctx-background',
   })
   const inMemoryOnlySession: ChatSession = {
-    ...createFreshSession({ id: 'memory-only', createdAt: 100 }),
+    ...createSession({ id: 'memory-only', createdAt: 100 }),
     activeWorkspaceContextId: activeContext.id,
     workspaceContexts: [
       activeContext,

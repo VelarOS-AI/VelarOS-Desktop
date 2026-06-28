@@ -14,7 +14,7 @@ import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 
 import type { ChatSession } from '../../../renderer/src/hooks/chat/runtime/models/chatTypes'
 import {
-  createFreshSession,
+  createSession,
   createWorkspaceContext,
   makeTextBlock,
 } from '../../../renderer/src/hooks/chat/state/session/chatSessionFactories'
@@ -45,7 +45,7 @@ function withMessage(session: ChatSession, text: string): ChatSession {
 
 test('immediate persistence baselines restored sessions without rewriting them', () => {
   const restored = withMessage(
-    createFreshSession({
+    createSession({
       id: 'session-restored',
       createdAt: 100,
       kind: 'chat',
@@ -60,7 +60,7 @@ test('immediate persistence baselines restored sessions without rewriting them',
 })
 
 test('immediate persistence writes when an existing placeholder receives a user message', () => {
-  const placeholder = createFreshSession({
+  const placeholder = createSession({
     id: 'session-1',
     createdAt: 100,
     kind: 'chat',
@@ -75,7 +75,7 @@ test('immediate persistence writes when an existing placeholder receives a user 
 
 test('immediate persistence ignores token-only updates for the same last message', () => {
   const base = withMessage(
-    createFreshSession({
+    createSession({
       id: 'session-1',
       createdAt: 100,
       kind: 'chat',
@@ -115,7 +115,7 @@ test('immediate persistence ignores token-only updates for the same last message
 
 test('immediate persistence writes when workspace crew run projection changes', () => {
   const base = withMessage(
-    createFreshSession({
+    createSession({
       id: 'session-crew',
       createdAt: 100,
       kind: 'chat',
@@ -153,7 +153,7 @@ test('immediate persistence writes when workspace crew run projection changes', 
 
 test('immediate persistence writes when non-active workspace context crew run changes', () => {
   const base = withMessage(
-    createFreshSession({
+    createSession({
       id: 'session-context-crew',
       createdAt: 100,
       kind: 'chat',

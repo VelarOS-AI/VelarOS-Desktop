@@ -18,7 +18,7 @@ import {
 } from '../../../renderer/src/hooks/chat/runtime/hooks/useChatMessagePaging'
 import type { ChatSession } from '../../../renderer/src/hooks/chat/runtime/models/chatTypes'
 import {
-  createFreshSession,
+  createSession,
   makeTextBlock,
 } from '../../../renderer/src/hooks/chat/state/session/chatSessionFactories'
 import { selectSessionWorkspaceContext } from '../../../renderer/src/hooks/chat/state/session/chatSessionState'
@@ -33,7 +33,7 @@ function message(id: string): ChatSession['messages'][number] {
 }
 
 test('older message paging prepends into the active workspace context', () => {
-  const base = createFreshSession({
+  const base = createSession({
     id: 'session-paging-context',
     createdAt: 100,
     projectRef: '/repo-alpha',
@@ -82,7 +82,7 @@ test('older message paging prepends into the active workspace context', () => {
 })
 
 test('older message paging uses the request workspace context after active context switches', () => {
-  const base = createFreshSession({
+  const base = createSession({
     id: 'session-paging-race',
     createdAt: 100,
     projectRef: '/repo-alpha',

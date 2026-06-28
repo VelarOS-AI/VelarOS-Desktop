@@ -19,7 +19,7 @@ import type { ChatWorkerThread } from '@hooks/chat'
 
 import { applyOptimisticUserMessageToSession } from '../../../renderer/src/hooks/chat/state/session/chatExecutionActions'
 import {
-  createFreshSession,
+  createSession,
   makeTextBlock,
 } from '../../../renderer/src/hooks/chat/state/session/chatSessionState'
 
@@ -53,7 +53,7 @@ function createVisibleUserMessage(): ChatMessage {
 }
 
 test('applyOptimisticUserMessageToSession appends the user message and clears stale terminal state', () => {
-  const baseSession = createFreshSession({ id: 'session-1', createdAt: 1 })
+  const baseSession = createSession({ id: 'session-1', createdAt: 1 })
   const session = {
     ...baseSession,
     executionGraph: {

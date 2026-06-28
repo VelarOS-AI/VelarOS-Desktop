@@ -15,7 +15,7 @@ import type { MemoryBackgroundJobFinishedEvent, MemoryRecord } from '@velaros/co
 import { appendMemorySaveCardToSession } from '../../../renderer/src/hooks/chat/runtime/hooks/useChat/pure'
 import type { ChatSession } from '../../../renderer/src/hooks/chat/runtime/models/chatTypes'
 import {
-  createFreshSession,
+  createSession,
   createWorkspaceContext,
   makeTextBlock,
 } from '../../../renderer/src/hooks/chat/state/session/chatSessionFactories'
@@ -74,7 +74,7 @@ function finishedEvent(): MemoryBackgroundJobFinishedEvent {
 }
 
 test('memory save cards append only to the workspace context from the finished event', () => {
-  const base = createFreshSession({
+  const base = createSession({
     id: 'memory-card-session',
     createdAt: 1,
     projectRef: '/repo/beta',

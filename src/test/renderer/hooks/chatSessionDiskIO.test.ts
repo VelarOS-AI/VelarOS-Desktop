@@ -14,7 +14,7 @@ import { Result } from '@velaros/core/result'
 
 import { rendererIpc } from '../../../renderer/src/ipc'
 import { loadAllSessionsFromDisk } from '../../../renderer/src/hooks/chat/state/session/chatSessionDiskIO'
-import { createFreshSession } from '../../../renderer/src/hooks/chat/state/session/chatSessionFactories'
+import { createSession } from '../../../renderer/src/hooks/chat/state/session/chatSessionFactories'
 
 const originalLoadAllSessionStates = rendererIpc.chat.loadAllSessionStates
 const originalReconcileWorkspaceCrewSession = rendererIpc.chat.reconcileWorkspaceCrewSession
@@ -26,7 +26,7 @@ afterEach(() => {
 
 function createLegacyNonIsolatedSessionJson(sessionId: string): string {
   const session = {
-    ...createFreshSession({
+    ...createSession({
       id: sessionId,
       createdAt: 100,
       projectRef: '/repo-legacy',

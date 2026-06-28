@@ -15,7 +15,7 @@ import type { ChatMessage } from '@velaros/core/types'
 import { applyGuidanceAcceptedToSession } from '../../../renderer/src/hooks/chat/state/session/chatExecutionActions'
 import {
   createAssistantTextMessage,
-  createFreshSession,
+  createSession,
   makeTextBlock,
 } from '../../../renderer/src/hooks/chat/state/session/chatSessionState'
 
@@ -37,7 +37,7 @@ test('applyGuidanceAcceptedToSession appends accepted guidance once as sent', ()
     turnId: 'run-1',
   })
   const session = {
-    ...createFreshSession({ id: 'session-1' }),
+    ...createSession({ id: 'session-1' }),
     messages: [assistant],
   }
   const guidance = createPendingGuidanceMessage('guidance-1')
