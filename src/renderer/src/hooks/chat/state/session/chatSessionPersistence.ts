@@ -28,6 +28,7 @@ import { resolveStoredChatSessionFields } from '@velaros/core/utils/resolveStore
 import { normalizeBrowserDisplayUrl } from '@utils/browser/browserAddress.utils'
 
 import type {
+  ChatFolder,
   ChatMessagePaging,
   ChatSession,
   ChatSessionKind,
@@ -44,7 +45,7 @@ import type {
 } from '../../runtime/models/chatTypes'
 
 import {
-  createFreshSession,
+  createFreshFolder,
   createRuntimeState,
   createWorkspaceContext,
 } from './chatSessionFactories'
@@ -89,8 +90,8 @@ export function sortSessions(sessions: ChatSession[]): ChatSession[] {
 export function createInitialState(
   _defaultRunStrategy = DefaultSystemConfig.thinkingDepth
 ): ChatState {
-  const initialSession = createFreshSession()
-  return { sessions: [initialSession], activeSessionId: initialSession.id }
+  const { folder, session } = createFreshFolder()
+  return { folders: [folder], sessions: [session], activeFolderId: folder.id }
 }
 
 function normalizeStoredChatProvider(value: unknown): Nullable<ChatProviderId> {
@@ -1654,23 +1655,41 @@ export function serializeSessionForDiskSnapshot(
   }
 }
 
-export function getActiveSession(state: ChatState): ChatSession {
-  return state.sessions.find((s) => s.id === state.activeSessionId) ?? state.sessions[0]
+export function getActiveFolder(state: ChatState): ChatFolder {
+  return state.folders.find((folder) => folder.id === state.activeFolderId) ?? state.folders[0]
 }
 
+/** 当前活跃成员会话 = 活跃 folder 的 activeMemberSessionId 指向的会话。 */
+export function getActiveSession(state: ChatState): ChatSession {
+  const folder = toNullable(getActiveFolder(state))
+  return (
+    state.sessions.find((session) => session.id === folder?.activeMemberSessionId) ??
+    state.sessions.find((session) => session.folderId === folder?.id) ??
+    state.sessions[0]
+  )
+}
+
+/** 返回某 kind 的最近 folder 的活跃成员会话（kind 现在是 folder 级属性）。 */
 export function getMostRecentSessionByKind(state: ChatState, kind: ChatSessionKind) {
-  return state.sessions.find((s) => s.kind === kind) || null
+  const folder = state.folders.find((entry) => entry.kind === kind)
+  if (!folder) return null
+  return (
+    state.sessions.find((session) => session.id === folder.activeMemberSessionId) ??
+    state.sessions.find((session) => session.folderId === folder.id) ??
+    null
+  )
 }
 
 export function updateActiveSession(
   state: ChatState,
   updater: (session: ChatSession) => ChatSession
 ): ChatState {
-  const active = getActiveSession(state)
+  const active = toNullable(getActiveSession(state))
+  if (!active) return state
   const next = updater(active)
   return {
-    sessions: sortSessions(state.sessions.map((s) => (s.id === active.id ? next : s))),
-    activeSessionId: next.id,
+    ...state,
+    sessions: sortSessions(state.sessions.map((session) => (session.id === active.id ? next : session))),
   }
 }
 

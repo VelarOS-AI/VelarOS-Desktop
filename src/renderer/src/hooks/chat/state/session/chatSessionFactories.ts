@@ -1,5 +1,3 @@
-import { DefaultSystemConfig } from '@velaros/core/constants/config'
-import { DefaultToolSurfaceProfileId } from '@velaros/core/constants/toolSurfaceProfiles'
 import { WorkspaceSpaceKind, type WorkspaceSpaceKind as WorkspaceSpaceKindValue } from '@velaros/core/constants/workspaceSpaces'
 import type {
   ChatMessage,
@@ -7,10 +5,10 @@ import type {
   TextBlock,
   ThinkingBlock,
   ThinkingDepth,
-  ToolSurfaceProfileId,
 } from '@velaros/core/types'
 
 import type {
+  ChatFolder,
   ChatRuntimeState,
   ChatSession,
   ChatSessionKind,
@@ -261,62 +259,64 @@ export function createWorkspaceContext({
   }
 }
 
-export function createSession(
+/** 创建一个空 Folder（目录/容器）；成员后续由 createSession 加入。 */
+export function createFolder({
   id = genSessionId(),
   createdAt = Date.now(),
-  _thinkingDepth: ThinkingDepth = DefaultSystemConfig.thinkingDepth,
-  selectedModel = '',
-  kind: ChatSessionKind = 'chat',
-  selectedProvider: Nullable<ChatProviderId> = null,
-  _toolSurfaceProfile: ToolSurfaceProfileId = DefaultToolSurfaceProfileId,
-  _legacyRunProfileSelection: unknown = null,
-  _legacyAutoMemorySelection: unknown = null,
-  goalMode: boolean = false,
-  _legacyWorkspaceSandboxSelection: unknown = null,
-  pureChatMode: boolean = false,
-  // space 不再由 pureChatMode 派生：二者正交。无 projectRef 即 System 工作区。
-  space: WorkspaceSpaceKindValue = WorkspaceSpaceKind.System,
-  projectRef: Nullable<string> = null
-): ChatSession {
-  const resolvedGoalMode = space === WorkspaceSpaceKind.System ? false : goalMode
-  const sessionIdentity = {
+  kind = 'chat',
+}: { id?: string; createdAt?: number; kind?: ChatSessionKind } = {}): ChatFolder {
+  return {
     id,
     kind,
     title: '',
     titleManuallyEdited: false,
     createdAt,
     updatedAt: createdAt,
+    memberSessionIds: [],
+    activeMemberSessionId: '',
   }
-  const sessionConfiguration = {
-    goalMode: resolvedGoalMode,
-    space,
-    pureChatMode,
-    selectedProvider,
-    selectedModel,
-    projectRef: toNullable(projectRef?.trim()),
-    workspaceVersion: 0,
-  }
-  const activeWorkspaceContext = createWorkspaceContext({
-    folderId: id,
+}
+
+export interface CreateSessionOptions {
+  id?: string
+  folderId: string
+  createdAt?: number
+  selectedModel?: string
+  selectedProvider?: Nullable<ChatProviderId>
+  goalMode?: boolean
+  pureChatMode?: boolean
+  /** 工作区创建即固定。无 projectRef 即 System。 */
+  space?: WorkspaceSpaceKindValue
+  projectRef?: LooseOptional<string>
+  browserSiteUrl?: LooseOptional<string>
+}
+
+/** 创建一个工作区固定的成员会话（ChatSession）。 */
+export function createSession({
+  id = genSessionId(),
+  folderId,
+  createdAt = Date.now(),
+  selectedModel = '',
+  selectedProvider = null,
+  goalMode = false,
+  pureChatMode = false,
+  space = WorkspaceSpaceKind.System,
+  projectRef = null,
+  browserSiteUrl = null,
+}: CreateSessionOptions): ChatSession {
+  return createWorkspaceContext({
+    id,
+    folderId,
     space,
     rootPath: toNullable(projectRef?.trim()),
-    goalMode: resolvedGoalMode,
+    browserSiteUrl,
+    goalMode: space === WorkspaceSpaceKind.System ? false : goalMode,
     pureChatMode,
     selectedProvider,
     selectedModel,
-    workspaceVersion: sessionConfiguration.workspaceVersion,
     createdAt,
     updatedAt: createdAt,
   })
-  const activeWorkspaceFields = createWorkspaceContextRuntimeFields(createdAt)
-
-  return {
-    ...sessionIdentity,
-    ...sessionConfiguration,
-    activeWorkspaceContextId: activeWorkspaceContext.id,
-    workspaceContexts: [activeWorkspaceContext],
-    ...activeWorkspaceFields,
-  }
 }
 
 export interface CreateFreshSessionOptions {
@@ -331,33 +331,39 @@ export interface CreateFreshSessionOptions {
   projectRef?: LooseOptional<string>
 }
 
-export function createFreshSession({
+/**
+ * 新建一段对话：一个 Folder + 一个默认成员会话（按 projectRef 决定 system/project）。
+ * 返回 folder 与其首个成员；调用方放入 state.folders / state.sessions 并置活跃。
+ */
+export function createFreshFolder({
   id,
-  createdAt,
+  createdAt = Date.now(),
   kind = 'chat',
-  thinkingDepth: _thinkingDepth = DefaultSystemConfig.thinkingDepth,
   goalMode = false,
   pureChatMode = false,
   projectRef = null,
-  // 工作区由 projectRef 决定（无 root 即 System），不再由 pureChatMode 派生 space。
   space = toNullable(projectRef?.trim())
     ? WorkspaceSpaceKind.Project
     : WorkspaceSpaceKind.System,
-}: CreateFreshSessionOptions = {}): ChatSession {
-  return createSession(
-    id,
+}: CreateFreshSessionOptions = {}): { folder: ChatFolder; session: ChatSession } {
+  const folder = createFolder({ id, createdAt, kind })
+  const session = createSession({
+    folderId: folder.id,
     createdAt,
-    _thinkingDepth,
-    '',
-    kind,
-    null,
-    DefaultToolSurfaceProfileId,
-    null,
-    null,
     goalMode,
-    null,
     pureChatMode,
     space,
-    projectRef
-  )
+    projectRef,
+  })
+  return {
+    folder: { ...folder, memberSessionIds: [session.id], activeMemberSessionId: session.id },
+    session,
+  }
+}
+
+/** @deprecated 用 createFreshFolder。保留薄封装便于逐步迁移调用点。 */
+export function createFreshSession(
+  options: CreateFreshSessionOptions = {}
+): { folder: ChatFolder; session: ChatSession } {
+  return createFreshFolder(options)
 }
