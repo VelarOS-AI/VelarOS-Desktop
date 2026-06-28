@@ -243,7 +243,7 @@ export function applyWorkspaceCrewDebugSnapshotToSession(
 ): ChatSession {
   const crewAgentRuns = projectWorkspaceCrewRunsFromDebugSnapshot(session.id, snapshot)
   if (!crewAgentRuns) return session
-  if (!session.workspaceContexts.isEmpty)
+  if (![session].isEmpty)
     return applyWorkspaceCrewRunsToWorkspaceContexts(session, crewAgentRuns)
   if (areWorkspaceCrewRunListsEqual(session.crewAgentRuns, crewAgentRuns)) return session
   return {
@@ -268,7 +268,7 @@ function applyWorkspaceCrewRunsToWorkspaceContexts(
   ): Nullable<string> => {
     const workspaceRoot = run.workspaceRoot?.trim()
     if (workspaceRoot) {
-      const matchingContext = session.workspaceContexts.find(
+      const matchingContext = [session].find(
         (context) => context.rootPath?.trim() === workspaceRoot
       )
       if (matchingContext) return matchingContext.id
@@ -276,7 +276,7 @@ function applyWorkspaceCrewRunsToWorkspaceContexts(
 
     return null
   }
-  const workspaceContexts = session.workspaceContexts.map((context) => {
+  const workspaceContexts = [session].map((context) => {
     const nextRuns = crewAgentRuns.filter((run) => resolveRunContextId(run) === context.id)
     if (areWorkspaceCrewRunListsEqual(context.crewAgentRuns, nextRuns)) return context
     changed = true

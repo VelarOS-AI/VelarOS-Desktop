@@ -15,11 +15,11 @@ function hasLiveRuntime(session: Pick<ChatSession, 'isStreaming' | 'runtime'>): 
 }
 
 function hasLiveWorkspaceContext(session: ChatSession): boolean {
-  return session.workspaceContexts.some((context) => hasLiveRuntime(context))
+  return [session].some((context) => hasLiveRuntime(context))
 }
 
 function hasWorkspaceContextContent(session: ChatSession): boolean {
-  return session.workspaceContexts.some((context) => !context.messages.isEmpty)
+  return [session].some((context) => !context.messages.isEmpty)
 }
 
 function hasInMemoryContentOrLiveRun(session: ChatSession): boolean {

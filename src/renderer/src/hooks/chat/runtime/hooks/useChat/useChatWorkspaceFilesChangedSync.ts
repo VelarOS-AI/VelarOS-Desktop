@@ -29,7 +29,7 @@ export function applyWorkspaceFilesChangedToChatState(
     if (!changedSessionIds.has(session.id)) return session
 
     const matchingContext = changedRootPath
-      ? session.workspaceContexts.find((context) => context.rootPath?.trim() === changedRootPath)
+      ? [session].find((context) => context.rootPath?.trim() === changedRootPath)
       : null
 
     didChange = true

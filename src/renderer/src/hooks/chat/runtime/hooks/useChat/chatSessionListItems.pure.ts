@@ -22,7 +22,7 @@ function resolveWorkspaceContextUpdatedAt(context: ChatWorkspaceContext): number
 }
 
 export function toChatSessionListItems(session: ChatSession): ChatSessionListItem[] {
-  return session.workspaceContexts.map((context) => ({
+  return [session].map((context) => ({
     id: session.id,
     itemId: resolveChatSessionListItemId(session.id, context.id),
     workspaceContextId: context.id,

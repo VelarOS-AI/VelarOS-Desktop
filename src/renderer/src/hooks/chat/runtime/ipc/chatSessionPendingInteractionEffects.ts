@@ -36,10 +36,10 @@ async function readPendingInteractionFromMain(
 export async function reconcileSessionPendingInteractionWithMain(
   session: ChatSession
 ): Promise<ChatSession> {
-  if (session.workspaceContexts.isEmpty) return session
+  if ([session].isEmpty) return session
 
   let next = session
-  const workspaceContextIds = next.workspaceContexts.map((context) => context.id)
+  const workspaceContextIds = [next].map((context) => context.id)
   for (const workspaceContextId of workspaceContextIds) {
     const contextView = deriveSessionWorkspaceContextView(next, workspaceContextId)
     if (!sessionNeedsPendingInteractionReconcile(contextView)) continue

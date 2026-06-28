@@ -13,10 +13,10 @@ export function selectWorkspaceCrewProjectionSessionIds({
   sessions: readonly ChatSession[]
 }): string[] {
   return sessions.flatMap((session) => {
-    const hasWorkspaceContextCrewRuns = session.workspaceContexts.some(
+    const hasWorkspaceContextCrewRuns = [session].some(
       (context) => !context.crewAgentRuns.isEmpty
     )
-    const hasStreamingWorkspaceContext = session.workspaceContexts.some(
+    const hasStreamingWorkspaceContext = [session].some(
       (context) => context.isStreaming
     )
     if (
