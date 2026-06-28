@@ -31,8 +31,10 @@ test('renderer hook send_task handler appends a user message and prepares the wo
 
   assert.match(source, /onHookSendTask/u)
   assert.match(source, /applyOptimisticUserMessageToSession/u)
-  assert.match(source, /prepareSessionStreamStart\(event\.sessionId/u)
-  assert.match(source, /getChatStreamScopeId\(event\.sessionId,\s*workspaceContextId\)/u)
+  // 新模型：folder/成员解析为目标成员会话后，用 memberId 一致地驱动 stream scope 与发送。
+  assert.match(source, /resolveHookTargetMemberSession/u)
+  assert.match(source, /prepareSessionStreamStart\(memberId/u)
+  assert.match(source, /getChatStreamScopeId\(memberId,\s*memberId\)/u)
   assert.match(source, /markSessionStreaming\(streamScopeId,\s*true\)/u)
   assert.match(source, /setPendingClientRequest\(streamScopeId,\s*requestPayload\)/u)
 })

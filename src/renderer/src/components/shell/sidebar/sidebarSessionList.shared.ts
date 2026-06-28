@@ -1,4 +1,5 @@
 import type { ChatSessionListItem } from '@hooks/chat'
+import type { SidebarFolderGroup } from '@hooks/chat/runtime/hooks/useChat/chatSessionListItems.pure'
 import type { PageDefinition, PageId, PageSessionKind } from '@/config/pages.config'
 
 interface SidebarSessionTitleLabels {
@@ -8,7 +9,7 @@ interface SidebarSessionTitleLabels {
 
 export const SidebarSessionKeyboardItemAttribute = 'data-sidebar-session-keyboard-item'
 
-export function getSidebarSessionKeyboardItemId(kind: 'session', id: string): string {
+export function getSidebarSessionKeyboardItemId(kind: 'folder' | 'session', id: string): string {
   return `${kind}:${id}`
 }
 
@@ -58,6 +59,8 @@ export interface SidebarSessionListActions {
 export interface SidebarSessionListControl {
   collapsed: boolean
   sessions: ChatSessionListItem[]
+  /** folder 分组（折叠目录 + 嵌套工作区成员）。主列表据此渲染；sessions 仍供搜索/键盘导航。 */
+  folderGroups: SidebarFolderGroup[]
   newSessionKind: PageSessionKind
   activeSessionId: string
   activeWorkspaceContextId: string

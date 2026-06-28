@@ -49,7 +49,9 @@ import { saveSessionToDisk } from '../../../state/session/chatSessionDiskIO'
 import { shouldPersistChatSessionToDisk } from '../../../state/session/chatSessionPersistencePolicy.pure'
 import {
   appendTraceEvent,
+  createFolder,
   createFreshFolder,
+  createSession,
   createTraceEvent,
   genId,
   genRunId,
@@ -82,6 +84,7 @@ import {
 import {
   areChatSessionListItemsEqual,
   toChatSessionListItems,
+  toSidebarFolderGroups,
 } from './chatSessionListItems.pure'
 import {
   appendMemorySaveCardToSession,
@@ -163,6 +166,31 @@ function listWorkspaceContextViews(
   session: ChatSession
 ): Array<{ workspaceContextId: string; session: ChatSession }> {
   return [{ workspaceContextId: session.id, session }]
+}
+
+/**
+ * hook send_task 的目标成员会话解析：event.sessionId 既可能是 folder（对话）id，也可能是
+ * 成员（工作区）会话 id。优先级：显式 workspaceContextId 命中成员 → sessionId 直接命中成员 →
+ * sessionId 当 folder 取其活跃成员 → 任意属于该 folderId 的成员。都不命中返回 null（调用方据此新建）。
+ */
+function resolveHookTargetMemberSession(
+  state: ChatState,
+  event: Pick<ChatHookSendTaskEvent, 'sessionId' | 'workspaceContextId'>
+): Nullable<ChatSession> {
+  const workspaceContextId = event.workspaceContextId?.trim()
+  if (workspaceContextId) {
+    const member = state.sessions.find((session) => session.id === workspaceContextId)
+    if (member) return member
+  }
+  const directMember = state.sessions.find((session) => session.id === event.sessionId)
+  if (directMember) return directMember
+  const folder = state.folders.find((candidate) => candidate.id === event.sessionId)
+  if (folder) {
+    const activeMemberId = folder.activeMemberSessionId || toNullable(folder.memberSessionIds[0])
+    const activeMember = state.sessions.find((session) => session.id === activeMemberId)
+    if (activeMember) return activeMember
+  }
+  return toNullable(state.sessions.find((session) => session.folderId === event.sessionId))
 }
 
 function resolveRuntimeContextUsagePressureKind(
@@ -692,26 +720,27 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
   const handleHookSendTask = useMemoizedFn((event: ChatHookSendTaskEvent): void => {
     const messageText = event.message.trim()
     if (messageText.isBlank) return
-    let sourceSession = stateRef.current.sessions.find(
-      (session) =>
-        session.id === event.sessionId || session.folderId === event.sessionId
-    )
-    if (!sourceSession) {
-      // hook 发往不存在的 session：用调用方给的 id 自动新建一个干净的 folder + 默认 system 成员会话并置前台。
-      const { folder, session } = createFreshFolder({ id: event.sessionId, kind: 'chat' })
+    let targetSession = resolveHookTargetMemberSession(stateRef.current, event)
+    if (!targetSession) {
+      // hook 发往不存在的目标：把调用方给的 id 作为成员(工作区/chat 单元)会话 id 新建一个干净 folder
+      // （folder 用生成 id）。执行层按成员 id keyed，因此 send/follow/runtime 都能用同一个 id 寻址。
+      const folder = createFolder({ kind: 'chat' })
+      const session = createSession({ id: event.sessionId, folderId: folder.id, kind: 'chat' })
+      const seededFolder: ChatFolder = {
+        ...folder,
+        memberSessionIds: [session.id],
+        activeMemberSessionId: session.id,
+      }
       setState((prev) => ({
         ...prev,
-        folders: [folder, ...prev.folders],
+        folders: [seededFolder, ...prev.folders],
         sessions: sortSessions([session, ...prev.sessions]),
-        activeFolderId: folder.id,
+        activeFolderId: seededFolder.id,
       }))
-      sourceSession = session
+      targetSession = session
     }
-    const resolvedSourceSession: ChatSession = sourceSession
-
-    const workspaceContextId =
-      event.workspaceContextId?.trim() || resolvedSourceSession.id
-    const targetSession = deriveSessionWorkspaceContextView(sourceSession, workspaceContextId)
+    // 新模型：一个成员会话即一个 chat 单元，sessionId === workspaceContextId === 成员 id。
+    const memberId = targetSession.id
     const runId = genRunId()
     const timestamp = event.timestamp || Date.now()
     const userMessage: ChatMessage = {
@@ -726,18 +755,16 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
       ? targetSession.messages
       : [...targetSession.messages, userMessage]
     const requestPayload = serializeMessages(nextMessages)
-    const streamScopeId = getChatStreamScopeId(event.sessionId, workspaceContextId)
+    const streamScopeId = getChatStreamScopeId(memberId, memberId)
 
-    prepareSessionStreamStart(event.sessionId, {
+    prepareSessionStreamStart(memberId, {
       htmlArtifactProtocolEnabled: false,
-      workspaceContextId,
+      workspaceContextId: memberId,
     })
     markSessionStreaming(streamScopeId, true)
     setPendingClientRequest(streamScopeId, requestPayload)
-    updateSession(event.sessionId, (session) =>
-      updateSessionWorkspaceContext(session, workspaceContextId, (contextSession) =>
-        applyOptimisticUserMessageToSession(contextSession, userMessage)
-      )
+    updateSession(memberId, (session) =>
+      applyOptimisticUserMessageToSession(session, userMessage)
     )
 
     // 外部 hook 可像 UI composer 一样覆盖本次发送的运行参数；省略字段回落上下文默认。
@@ -745,8 +772,8 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
     const isSystemSpace = targetSession.space === 'system'
     void rendererIpc.chat
       .sendChat({
-        sessionId: event.sessionId,
-        workspaceContextId,
+        sessionId: memberId,
+        workspaceContextId: memberId,
         workspaceRoot: event.workspaceRoot?.trim() || targetSession.rootPath || undefined,
         messages: requestPayload,
         locale,
@@ -762,14 +789,12 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
       })
       .catch((error) => {
         const message = AppError.getMessage(error)
-        log.error('hook send task failed', { error, sessionId: event.sessionId, workspaceContextId })
+        log.error('hook send task failed', { error, sessionId: memberId })
         setPendingClientRequest(streamScopeId, null)
         markSessionStreaming(streamScopeId, false)
         discardSessionStreamState(streamScopeId)
-        updateSession(event.sessionId, (session) =>
-          updateSessionWorkspaceContext(session, workspaceContextId, (contextSession) =>
-            applyExecutionFailureToSession(contextSession, message)
-          )
+        updateSession(memberId, (session) =>
+          applyExecutionFailureToSession(session, message)
         )
       })
   })
@@ -1288,6 +1313,10 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
   ])
 
   const sessionListItems = useStableChatSessionListItems(state.sessions, state.folders)
+  const sessionFolderGroups = useMemo(
+    () => toSidebarFolderGroups(state.sessions, state.folders),
+    [state.sessions, state.folders]
+  )
   const currentSessionValue = useMemo<ChatContextCurrentSessionSlice>(
     () => ({
       sessions: state.sessions,
@@ -1380,6 +1409,7 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
 
     return {
       sessions: sessionListItems,
+      folderGroups: sessionFolderGroups,
       activeSessionId: state.activeFolderId,
       activeWorkspaceContextId: currentWorkspaceSession.id,
       isStreaming: activeSessionIsStreaming,
@@ -1387,6 +1417,7 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
     }
   }, [
     currentWorkspaceSession.id,
+    sessionFolderGroups,
     sessionActions.deletingSessionId,
     sessionListItems,
     state.activeFolderId,

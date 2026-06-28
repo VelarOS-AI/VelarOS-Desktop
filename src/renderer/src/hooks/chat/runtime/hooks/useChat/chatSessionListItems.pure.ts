@@ -1,6 +1,11 @@
 import type { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 
-import type { ChatSession, ChatSessionKind, ChatWorkspaceContext } from '../../models/chatTypes'
+import type {
+  ChatFolder,
+  ChatSession,
+  ChatSessionKind,
+  ChatWorkspaceContext,
+} from '../../models/chatTypes'
 
 import type { ChatSessionListItem } from './chatContext'
 
@@ -47,38 +52,61 @@ export function toChatSessionListItems(session: ChatSession): ChatSessionListIte
 }
 
 /**
- * Folder 分组视图（侧边栏折叠态 + 右侧切换器共用的同一份数据）：
- * 一个 folder = 一个容器 session，其成员 = 各工作区会话（迁移期即 workspaceContexts）。
- * 这是「切浏览器在侧边栏多冒一行」的修复基础：不再平铺每个工作区一行，而是按 folder 折叠、展开见成员。
+ * 侧边栏 folder 分组视图：一个 folder（目录/对话）一行，可折叠，展开后是它的各工作区成员行。
+ * 这是「切浏览器在侧边栏多冒一行」的修复：工作区不再平铺为顶层独立行，而是嵌套在其 folder 下。
  */
-export interface ChatSessionFolderGroup {
+export interface SidebarFolderGroup {
   folderId: string
   title: string
   kind: ChatSessionKind
   createdAt: number
   updatedAt: number
+  /** 该 folder 的工作区成员行（系统/项目/浏览器各一行）。 */
   members: ChatSessionListItem[]
-  /** 活跃成员的 itemId（折叠态显示它；右侧切换器高亮它）。 */
+  /** 活跃成员的 itemId（折叠态显示它、展开态高亮它）。 */
   activeMemberItemId: string
 }
 
-export function toChatSessionFolderGroups(
-  sessions: readonly ChatSession[]
-): ChatSessionFolderGroup[] {
-  return sessions.map((session) => {
-    const members = toChatSessionListItems(session)
-    return {
-      folderId: session.id,
-      title: session.title,
-      kind: session.kind,
-      createdAt: session.createdAt,
-      updatedAt: session.updatedAt,
-      members,
-      activeMemberItemId: resolveChatSessionListItemId(
-        session.id,
-        session.id
-      ),
-    }
+/**
+ * 按 folder 分组：folder 顺序取自已排序 sessions 里各 folder 的首次出现（保持近用优先），
+ * 成员顺序取自 folder.memberSessionIds。空 folder（无任何成员）被跳过。
+ */
+export function toSidebarFolderGroups(
+  sessions: readonly ChatSession[],
+  folders: readonly ChatFolder[]
+): SidebarFolderGroup[] {
+  const sessionById = new Map(sessions.map((session) => [session.id, session]))
+  const folderById = new Map(folders.map((folder) => [folder.id, folder]))
+  const orderedFolderIds: string[] = []
+  const seen = new Set<string>()
+  for (const session of sessions) {
+    if (seen.has(session.folderId) || !folderById.has(session.folderId)) continue
+    seen.add(session.folderId)
+    orderedFolderIds.push(session.folderId)
+  }
+
+  return orderedFolderIds.flatMap((folderId) => {
+    const folder = folderById.get(folderId)
+    if (!folder) return []
+    const members = folder.memberSessionIds
+      .map((memberId) => sessionById.get(memberId))
+      .filter((session): session is ChatSession => !!session)
+      .flatMap(toChatSessionListItems)
+    if (members.isEmpty) return []
+    return [
+      {
+        folderId: folder.id,
+        title: folder.title,
+        kind: folder.kind,
+        createdAt: folder.createdAt,
+        updatedAt: folder.updatedAt,
+        members,
+        activeMemberItemId: resolveChatSessionListItemId(
+          folder.id,
+          folder.activeMemberSessionId
+        ),
+      },
+    ]
   })
 }
 

@@ -8,13 +8,17 @@ import {
   useRef,
   useState,
 } from 'react'
+import { CaretDownIcon, CaretRightIcon, FolderSimpleIcon } from '@phosphor-icons/react'
 
 import type { TimerLease } from '@velaros/core/utils/TimerScope'
+import { Button } from '@velaros/ui/primitives/buttons/Button'
+import { Text } from '@velaros/ui/primitives/display/Text'
 import { ScrollArea } from '@velaros/ui/primitives/layout/ScrollArea'
 import { Stack } from '@velaros/ui/primitives/layout/Stack'
 
 import { useTimerScope } from '@hooks/generic'
 import { useSidebarSessionBackgroundTasks } from '@hooks/shell/useSidebarSessionBackgroundTasks'
+import { useI18n } from '@/i18n'
 
 import { SidebarSessionHeader } from './SidebarSessionHeader'
 import {
@@ -38,10 +42,12 @@ function isEditableKeyboardTarget(target: Nullable<EventTarget>): boolean {
 }
 
 export function SidebarSessionList({ control }: SidebarSessionListProps): ReactElement {
+  const { t } = useI18n()
   const timers = useTimerScope('SidebarSessionList')
   const {
     collapsed,
     sessions,
+    folderGroups,
     newSessionKind,
     activeSessionId,
     activeWorkspaceContextId,
@@ -56,21 +62,43 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
   const scrollHideTimerRef = useRef<Nullable<TimerLease>>(null)
   const [scrollBarVisible, setScrollBarVisible] = useState(false)
   const [searchOpen, setSearchOpen] = useState(false)
+  const [collapsedFolderIds, setCollapsedFolderIds] = useState<ReadonlySet<string>>(new Set())
   const [keyboardNavigationActive, setKeyboardNavigationActive] = useState(false)
   const [transientKeyboardNavigationActive, setTransientKeyboardNavigationActive] = useState(false)
   const restoreKeyboardNavigationOnExpandRef = useRef(false)
   const sidebarWasCollapsedRef = useRef(collapsed)
   const keyboardNavigationWasActiveRef = useRef(false)
   const transientKeyboardNavigationTimerRef = useRef<Nullable<TimerLease>>(null)
-  const sessionIds = useMemo(() => sessions.map((session) => session.id), [sessions])
-  const uniqueSessionIds = useMemo(() => [...new Set(sessionIds)], [sessionIds])
+
+  const memberSessionIds = useMemo(
+    () => folderGroups.flatMap((group) => group.members.map((member) => member.workspaceContextId)),
+    [folderGroups]
+  )
+  const uniqueSessionIds = useMemo(() => [...new Set(memberSessionIds)], [memberSessionIds])
   const { runningSessionIds, refresh: refreshRunningBackgroundTasks } =
     useSidebarSessionBackgroundTasks(uniqueSessionIds, { enabled: !collapsed })
-  // 一行一个 folder（对话）。工作区成员的切换由右侧顶部切换器承担，侧边栏不再内嵌分组。
-  const keyboardItemIds = useMemo(
-    () => sessions.map((session) => getSidebarSessionKeyboardItemId('session', session.itemId)),
-    [sessions]
-  )
+
+  const toggleFolder = useCallback((folderId: string): void => {
+    setCollapsedFolderIds((prev) => {
+      const next = new Set(prev)
+      if (next.has(folderId)) next.delete(folderId)
+      else next.add(folderId)
+      return next
+    })
+  }, [])
+
+  // 可见的键盘导航项：每个 folder 头 + （展开时）其成员行。
+  const keyboardItemIds = useMemo(() => {
+    const ids: string[] = []
+    for (const group of folderGroups) {
+      ids.push(getSidebarSessionKeyboardItemId('folder', group.folderId))
+      if (collapsedFolderIds.has(group.folderId)) continue
+      for (const member of group.members) {
+        ids.push(getSidebarSessionKeyboardItemId('session', member.itemId))
+      }
+    }
+    return ids
+  }, [collapsedFolderIds, folderGroups])
   const visualKeyboardNavigationActive =
     keyboardNavigationActive || transientKeyboardNavigationActive
 
@@ -101,42 +129,38 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
     target?.focus({ preventScroll: false })
   }, [])
 
-  const focusActiveKeyboardItem = useCallback((): void => {
-    const activeSessionItem = sessions.find(
-      (session) =>
-        session.id === activeSessionId && session.workspaceContextId === activeWorkspaceContextId
-    )
-    const activeItemId = getSidebarSessionKeyboardItemId(
-      'session',
-      activeSessionItem?.itemId ?? activeSessionId
-    )
-    const nextItemId = keyboardItemIds.includes(activeItemId) ? activeItemId : keyboardItemIds[0]
-
-    if (nextItemId) {
-      focusKeyboardItem(nextItemId)
+  const resolveActiveKeyboardItemId = useCallback((): Nullable<string> => {
+    const activeMemberItemId = folderGroups
+      .find((group) => group.folderId === activeSessionId)
+      ?.members.find((member) => member.workspaceContextId === activeWorkspaceContextId)?.itemId
+    if (activeMemberItemId) {
+      const id = getSidebarSessionKeyboardItemId('session', activeMemberItemId)
+      if (keyboardItemIds.includes(id)) return id
     }
-  }, [activeSessionId, activeWorkspaceContextId, focusKeyboardItem, keyboardItemIds, sessions])
+    if (activeSessionId) {
+      const folderId = getSidebarSessionKeyboardItemId('folder', activeSessionId)
+      if (keyboardItemIds.includes(folderId)) return folderId
+    }
+    return toNullable(keyboardItemIds[0])
+  }, [activeSessionId, activeWorkspaceContextId, folderGroups, keyboardItemIds])
+
+  const focusActiveKeyboardItem = useCallback((): void => {
+    const nextItemId = resolveActiveKeyboardItemId()
+    if (nextItemId) focusKeyboardItem(nextItemId)
+  }, [focusKeyboardItem, resolveActiveKeyboardItemId])
 
   const focusAdjacentKeyboardItem = useCallback(
     (currentItemId: Nullable<string>, direction: 1 | -1): void => {
       if (keyboardItemIds.isEmpty) return
 
       const currentIndex = currentItemId ? keyboardItemIds.indexOf(currentItemId) : -1
-      const activeSessionItem = sessions.find(
-        (session) =>
-          session.id === activeSessionId && session.workspaceContextId === activeWorkspaceContextId
-      )
-      const activeItemId = getSidebarSessionKeyboardItemId(
-        'session',
-        activeSessionItem?.itemId ?? activeSessionId
-      )
-      const fallbackIndex = keyboardItemIds.indexOf(activeItemId)
+      const fallbackIndex = keyboardItemIds.indexOf(resolveActiveKeyboardItemId() ?? '')
       const baseIndex = currentIndex >= 0 ? currentIndex : Math.max(fallbackIndex, 0)
       const nextIndex = (baseIndex + direction + keyboardItemIds.length) % keyboardItemIds.length
 
       focusKeyboardItem(keyboardItemIds[nextIndex])
     },
-    [activeSessionId, activeWorkspaceContextId, focusKeyboardItem, keyboardItemIds, sessions]
+    [focusKeyboardItem, keyboardItemIds, resolveActiveKeyboardItemId]
   )
 
   const pulseTransientKeyboardNavigation = useCallback((): void => {
@@ -261,6 +285,68 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
     state.openMenuItemId,
   ])
 
+  const renderFolderGroup = (group: (typeof folderGroups)[number]): ReactElement => {
+    const folderCollapsed = collapsedFolderIds.has(group.folderId)
+    const folderTitle =
+      group.title.trim() || (group.kind === 'dev' ? t('sidebar.newDevSession') : t('sidebar.newChat'))
+    const folderHasActiveMember = group.folderId === activeSessionId
+
+    return (
+      <li key={group.folderId} className={styles.sessionFolderGroup}>
+        <div className={styles.sessionFolderHeader}>
+          <Button
+            {...{
+              [SidebarSessionKeyboardItemAttribute]: getSidebarSessionKeyboardItemId(
+                'folder',
+                group.folderId
+              ),
+            }}
+            variant="ghost"
+            size="sm"
+            className={styles.sessionFolderMain}
+            aria-expanded={!folderCollapsed}
+            data-active={optionalWhen(folderHasActiveMember, 'true')}
+            onClick={() => toggleFolder(group.folderId)}
+          >
+            {folderCollapsed ? (
+              <CaretRightIcon className={styles.sessionFolderChevronIcon} />
+            ) : (
+              <CaretDownIcon className={styles.sessionFolderChevronIcon} />
+            )}
+            <FolderSimpleIcon className={styles.sessionFolderGlyphIcon} />
+            <Text className={styles.sessionFolderTitle} truncate>
+              {folderTitle}
+            </Text>
+            <span className={styles.sessionFolderCount}>{group.members.length}</span>
+          </Button>
+        </div>
+
+        {!folderCollapsed && !group.members.isEmpty ? (
+          <ul className={styles.sessionFolderList}>
+            {group.members.map((member) => (
+              <SidebarSessionRow
+                key={member.itemId}
+                control={{
+                  session: member,
+                  activeSessionId,
+                  activeWorkspaceContextId,
+                  isDeleteDisabled,
+                  deletingSessionId,
+                  hasRunningBackgroundTasks: runningSessionIds.has(member.workspaceContextId),
+                  onRefreshRunningBackgroundTasks: () => {
+                    void refreshRunningBackgroundTasks()
+                  },
+                  state,
+                  actions,
+                }}
+              />
+            ))}
+          </ul>
+        ) : null}
+      </li>
+    )
+  }
+
   return (
     <>
       {!collapsed && (
@@ -300,24 +386,7 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
               aria-labelledby={sessionsLabelId}
               onKeyDown={handleSessionListKeyDown}
             >
-              {sessions.map((session) => (
-                <SidebarSessionRow
-                  key={session.itemId}
-                  control={{
-                    session,
-                    activeSessionId,
-                    activeWorkspaceContextId,
-                    isDeleteDisabled,
-                    deletingSessionId,
-                    hasRunningBackgroundTasks: runningSessionIds.has(session.id),
-                    onRefreshRunningBackgroundTasks: () => {
-                      void refreshRunningBackgroundTasks()
-                    },
-                    state,
-                    actions,
-                  }}
-                />
-              ))}
+              {folderGroups.map((group) => renderFolderGroup(group))}
             </ul>
           </Stack>
         )}

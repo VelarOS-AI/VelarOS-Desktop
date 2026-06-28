@@ -119,6 +119,7 @@ export function Sidebar({ control }: SidebarProps): ReactElement {
   const visibleNavigationPages = getVisibleNavigationPageDefinitions(pageGateContext)
   const {
     sessions,
+    folderGroups,
     activeSessionId,
     activeWorkspaceContextId,
     isStreaming,
@@ -186,6 +187,8 @@ export function Sidebar({ control }: SidebarProps): ReactElement {
     pageGateContext,
     sessions,
   })
+  // folder 分组按当前页 session 类型过滤（chat / dev 各自的 folder）。
+  const paneFolderGroups = folderGroups.filter((group) => group.kind === sessionPane.mode)
   const crewAgentRunGroups = resolveActiveSidebarCrewAgentRunGroups({
     activeSessionId,
     sessions,
@@ -252,6 +255,7 @@ export function Sidebar({ control }: SidebarProps): ReactElement {
               control={{
                 collapsed,
                 sessions: sessionPane.sessions,
+                folderGroups: paneFolderGroups,
                 newSessionKind: activeSessionKind,
                 activeSessionId,
                 activeWorkspaceContextId,

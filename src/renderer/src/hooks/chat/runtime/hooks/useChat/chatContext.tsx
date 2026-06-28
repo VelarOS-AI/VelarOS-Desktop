@@ -23,6 +23,8 @@ import type {
 } from '@hooks/chat/runtime/models/chatTypes'
 import type { ChatSessionKind } from '@hooks/chat/runtime/models/chatTypes'
 
+import type { SidebarFolderGroup } from './chatSessionListItems.pure'
+
 export interface UseChatReturn {
   sessions: ChatSession[]
   activeSessionId: string
@@ -176,6 +178,8 @@ type ChatContextPagingSlice = Pick<
 
 export interface ChatSessionListContextValue {
   sessions: ChatSessionListItem[]
+  /** 侧边栏 folder 分组（折叠目录 + 嵌套工作区成员行）。 */
+  folderGroups: SidebarFolderGroup[]
   activeSessionId: string
   activeWorkspaceContextId: string
   isStreaming: boolean

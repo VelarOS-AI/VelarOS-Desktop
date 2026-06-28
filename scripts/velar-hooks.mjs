@@ -8,7 +8,8 @@ const DefaultEndpointFile = join(tmpdir(), 'velaros-hooks-endpoint.json')
 function printUsage() {
   console.log(`Velar Hooks CLI
 
-所有命令按 session + workspace-context 分区：省略 --workspace-context 时落到该 session 的活跃工作区上下文。
+Folder+Session 模型：--session 既可是对话(folder)id，也可是其中某工作区(成员会话)id。
+send 省略 --workspace-context 时落到该对话的活跃工作区成员；读/控命令直接用工作区(成员)会话 id。
 
 Usage:
   node scripts/velar-hooks.mjs events [--after N] [--session ID] [--workspace-context ID] [--kind KIND]
