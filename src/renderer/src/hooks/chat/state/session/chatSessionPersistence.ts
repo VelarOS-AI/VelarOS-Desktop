@@ -24,6 +24,7 @@ import type {
   WorkspaceCheckpointSnapshot,
 } from '@velaros/core/types'
 import { resolveStoredChatSessionFields } from '@velaros/core/utils/resolveStoredChatSession'
+
 import { normalizeBrowserDisplayUrl } from '@utils/browser/browserAddress.utils'
 
 import type {
@@ -1468,6 +1469,7 @@ export function selectOrCreateSessionProjectWorkspaceContext(
   const target =
     existing ??
     createWorkspaceContext({
+      folderId: synced.id,
       space: WorkspaceSpaceKind.Project,
       rootPath: normalizedProjectRef,
       createdAt: Date.now(),
@@ -1495,6 +1497,7 @@ export function selectOrCreateSessionSystemWorkspaceContext(session: ChatSession
   const target =
     existing ??
     createWorkspaceContext({
+      folderId: synced.id,
       space: WorkspaceSpaceKind.System,
       rootPath: null,
       createdAt: now,
@@ -1561,6 +1564,7 @@ export function selectOrCreateSessionBrowserWorkspaceContext(
         }
     : existing ??
         createWorkspaceContext({
+          folderId: synced.id,
           title: getBrowserWorkspaceContextTitle(normalizedBrowserSiteUrl),
           space: WorkspaceSpaceKind.Browser,
           rootPath: null,

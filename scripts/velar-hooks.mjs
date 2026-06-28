@@ -8,18 +8,30 @@ const DefaultEndpointFile = join(tmpdir(), 'velaros-hooks-endpoint.json')
 function printUsage() {
   console.log(`Velar Hooks CLI
 
+所有命令按 session + workspace-context 分区：省略 --workspace-context 时落到该 session 的活跃工作区上下文。
+
 Usage:
   node scripts/velar-hooks.mjs events [--after N] [--session ID] [--workspace-context ID] [--kind KIND]
-  node scripts/velar-hooks.mjs send --session ID [--workspace-context ID] [--workspace-root PATH] <message>
+  node scripts/velar-hooks.mjs send --session ID [--workspace-context ID] [--workspace-root PATH] [发送配置] <message>
   node scripts/velar-hooks.mjs guide --session ID [--workspace-context ID] <message>
   node scripts/velar-hooks.mjs abort --session ID [--workspace-context ID] [reason]
   node scripts/velar-hooks.mjs approve --session ID [--workspace-context ID]          # 批准待确认的工具调用
   node scripts/velar-hooks.mjs reject --session ID [--workspace-context ID] [reason]  # 拒绝待确认的工具调用
   node scripts/velar-hooks.mjs runtime --session ID [--workspace-context ID]          # 实时运行态（running/待确认/待输入/排队/后台job）
-  node scripts/velar-hooks.mjs follow --session ID [--timeout S] [--interval S] [--auto-approve]  # 实时监督循环
+  node scripts/velar-hooks.mjs follow --session ID [--workspace-context ID] [--timeout S] [--interval S] [--auto-approve]  # 实时监督循环
   node scripts/velar-hooks.mjs status --session ID [--workspace-context ID]
-  node scripts/velar-hooks.mjs transcript --session ID [--limit N]
-  node scripts/velar-hooks.mjs debug --session ID [--limit N]   # providerTurns（调试面板下载等价）
+  node scripts/velar-hooks.mjs transcript --session ID [--workspace-context ID] [--limit N]
+  node scripts/velar-hooks.mjs debug --session ID [--workspace-context ID] [--limit N]   # providerTurns（调试面板下载等价，按工作区分区）
+
+发送配置（send，等价 UI composer 的选择，省略则用上下文默认）:
+  --reasoning off|low|medium|high|ultra   思考力度 5 档
+  --run-profile tiny|compact|balanced|expanded|auto   运行模式
+  --model ID                              指定模型
+  --provider ID                           指定 provider
+  --prompt-features a,b,c                  逗号分隔的提示词特性
+  --orchestrator on|off                   单人编码编排器
+  --goal-mode / --no-goal-mode            目标导向模式开关
+  --pure-chat / --no-pure-chat            纯聊天模式开关
 
 Environment:
   VELAR_HOOKS_ENDPOINT_FILE  Endpoint JSON file path. Defaults to ${DefaultEndpointFile}
@@ -95,6 +107,39 @@ function optionalFlag(flags, name) {
   return typeof value === 'string' && value.trim() ? value.trim() : undefined
 }
 
+function optionalBooleanFlag(flags, name) {
+  if (flags[name] === true || flags[name] === 'true') return true
+  if (flags[`no-${name}`] === true || flags[name] === 'false') return false
+  return undefined
+}
+
+/** 把 send 的发送配置 flags 收成 config 对象（全可选，省略字段后端回落默认）。 */
+function buildSendConfig(flags) {
+  const config = {}
+  const reasoningLevel = optionalFlag(flags, 'reasoning')
+  if (reasoningLevel) config.reasoningLevel = reasoningLevel
+  const runProfile = optionalFlag(flags, 'run-profile')
+  if (runProfile) config.runProfile = runProfile
+  const model = optionalFlag(flags, 'model')
+  if (model) config.model = model
+  const provider = optionalFlag(flags, 'provider')
+  if (provider) config.provider = provider
+  const orchestrator = optionalFlag(flags, 'orchestrator')
+  if (orchestrator) config.orchestratorMode = orchestrator
+  const promptFeatures = optionalFlag(flags, 'prompt-features')
+  if (promptFeatures) {
+    config.promptFeatures = promptFeatures
+      .split(',')
+      .map((item) => item.trim())
+      .filter(Boolean)
+  }
+  const goalMode = optionalBooleanFlag(flags, 'goal-mode')
+  if (goalMode !== undefined) config.goalMode = goalMode
+  const pureChatMode = optionalBooleanFlag(flags, 'pure-chat')
+  if (pureChatMode !== undefined) config.pureChatMode = pureChatMode
+  return Object.keys(config).length > 0 ? config : undefined
+}
+
 function buildScopedCommand(kind, flags, message) {
   return {
     kind,
@@ -136,6 +181,7 @@ async function main() {
           body: JSON.stringify({
             ...buildScopedCommand('send_task', flags, message),
             workspaceRoot: optionalFlag(flags, 'workspace-root'),
+            config: buildSendConfig(flags),
           }),
         }),
         null,

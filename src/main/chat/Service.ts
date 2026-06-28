@@ -620,6 +620,7 @@ class ChatService {
    */
   public async handleLoadSessionDebug(payload: {
     sessionId: string
+    workspaceContextId?: string
     limit?: number
   }): Promise<Record<string, unknown>> {
     const sessionId = payload.sessionId.trim()
@@ -634,15 +635,50 @@ class ChatService {
       return { found: false, sessionId, error: 'session_data_parse_failed' }
     }
 
-    const turns = isArray(session.turnContexts) ? session.turnContexts : []
+    // 调试面板已按 workspace context 分区：turnContexts 落在 workspaceContexts[].turnContexts，
+    // 顶层 turnContexts 在新会话里恒为空。按指定/活跃 context 取对应分区（旧会话回落顶层）。
+    const resolved = this.resolveSessionWorkspaceContextScope(session, payload.workspaceContextId)
+    const turns = isArray(resolved.context.turnContexts) ? resolved.context.turnContexts : []
     const limit = payload.limit && payload.limit > 0 ? payload.limit : turns.length
     return {
       found: true,
       sessionId,
-      space: session.space,
+      space: resolved.context.space ?? session.space,
+      workspaceContextId: toNullable(resolved.workspaceContextId),
+      workspaceContextCount: resolved.contextCount,
       turnCount: turns.length,
       // turnContexts 若未随会话落盘则为空——此时需调试面板/round-trip，hook 会如实返回 0。
       turns: turns.slice(-limit).map((turn) => compactHookDebugTurn(turn)),
+    }
+  }
+
+  /**
+   * 解析会话的 workspace context 分区：按 workspaceContextId 命中，否则取 activeWorkspaceContextId，
+   * 再否则取第一个；旧会话（无 workspaceContexts）回落到顶层 session 自身。
+   */
+  private resolveSessionWorkspaceContextScope(
+    session: Record<string, unknown>,
+    workspaceContextId?: string
+  ): {
+    context: Record<string, unknown>
+    workspaceContextId: LooseOptional<string>
+    contextCount: number
+  } {
+    const contexts = isArray(session.workspaceContexts)
+      ? (session.workspaceContexts.filter((item) => isObject(item)) as Array<Record<string, unknown>>)
+      : []
+    if (contexts.isEmpty) return { context: session, workspaceContextId: undefined, contextCount: 0 }
+
+    const requested = this.normalizeHookText(workspaceContextId)
+    const activeId = this.normalizeHookText(session.activeWorkspaceContextId)
+    const match =
+      (requested ? contexts.find((item) => this.normalizeHookText(item.id) === requested) : null) ??
+      (activeId ? contexts.find((item) => this.normalizeHookText(item.id) === activeId) : null) ??
+      contexts.first!
+    return {
+      context: match,
+      workspaceContextId: toOptional(this.normalizeHookText(match.id)),
+      contextCount: contexts.length,
     }
   }
 
@@ -652,6 +688,7 @@ class ChatService {
    */
   public async handleLoadSessionTranscript(payload: {
     sessionId: string
+    workspaceContextId?: string
     limit?: number
   }): Promise<Record<string, unknown>> {
     const sessionId = payload.sessionId.trim()
@@ -666,14 +703,18 @@ class ChatService {
       return { found: false, sessionId, error: 'session_data_parse_failed' }
     }
 
-    const allMessages = isArray(session.messages) ? session.messages : []
+    // messages 已按 workspace context 分区，落在 workspaceContexts[].messages。
+    const resolved = this.resolveSessionWorkspaceContextScope(session, payload.workspaceContextId)
+    const allMessages = isArray(resolved.context.messages) ? resolved.context.messages : []
     const limit = payload.limit && payload.limit > 0 ? payload.limit : allMessages.length
     return {
       found: true,
       sessionId,
       title: session.title,
-      space: session.space,
-      pureChatMode: session.pureChatMode,
+      space: resolved.context.space ?? session.space,
+      pureChatMode: resolved.context.pureChatMode ?? session.pureChatMode,
+      workspaceContextId: toNullable(resolved.workspaceContextId),
+      workspaceContextCount: resolved.contextCount,
       messageCount: allMessages.length,
       messages: allMessages.slice(-limit).map((message) => compactHookTranscriptMessage(message)),
     }

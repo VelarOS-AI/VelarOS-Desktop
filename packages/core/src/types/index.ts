@@ -27,6 +27,7 @@ import type {
   ExecutionTaskExecutionAdvice,
   ExecutionTaskRecord,
 } from './execution'
+import type { VelarHookSendTaskConfig } from './hooks'
 import type { RunProfileSelectionId } from './runProfile'
 import type {
   MemorySaveCardBlock,
@@ -1235,6 +1236,8 @@ export interface ChatHookSendTaskEvent {
   messageId: string
   message: string
   timestamp: number
+  /** 外部 hook 指定的发送配置覆盖（模型/运行模式/思考力度等）；省略则用目标上下文默认。 */
+  config?: VelarHookSendTaskConfig
 }
 
 export type BackendLogNotificationLevel = 'warn' | 'error' | 'fatal'

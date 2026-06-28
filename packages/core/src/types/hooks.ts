@@ -1,3 +1,8 @@
+import type { ChatPromptFeatureId, CodingOrchestratorMode } from './agent'
+import type { RunProfileSelectionId } from './runProfile'
+import type { ChatProviderId } from './system'
+import type { ReasoningLevel } from './team'
+
 export type VelarHookEventKind =
   | 'chat.send.accepted'
   | 'chat.abort.requested'
@@ -63,10 +68,35 @@ interface VelarHookBaseCommand {
   metadata?: Record<string, unknown>
 }
 
+/**
+ * send_task 可选的发送配置覆盖：让外部 hook 像 UI composer 一样指定本次请求的运行参数。
+ * 省略的字段回落到目标 session/workspace 上下文的默认值。非法值由后端 resolveChatSendRequest 兜底校验。
+ */
+export interface VelarHookSendTaskConfig {
+  /** 思考力度 5 档（off/low/medium/high/ultra）。 */
+  reasoningLevel?: ReasoningLevel
+  /** 运行模式（工具面/提示词预算/上下文窗口）。 */
+  runProfile?: RunProfileSelectionId
+  /** 指定 provider（不指定用上下文已选 provider）。 */
+  provider?: ChatProviderId
+  /** 指定模型（不指定用上下文已选模型）。 */
+  model?: string
+  /** 提示词特性开关。 */
+  promptFeatures?: ChatPromptFeatureId[]
+  /** 目标导向模式。 */
+  goalMode?: boolean
+  /** 纯聊天模式（与 space 正交）。 */
+  pureChatMode?: boolean
+  /** 单人编码编排器模式。 */
+  orchestratorMode?: CodingOrchestratorMode
+}
+
 export interface VelarHookSendTaskCommand extends VelarHookBaseCommand {
   kind: 'send_task'
   message: string
   workspaceRoot?: string
+  /** 本次发送的运行参数覆盖；等价 UI composer 的模型/运行模式/思考力度等选择。 */
+  config?: VelarHookSendTaskConfig
 }
 
 export interface VelarHookAbortSessionCommand extends VelarHookBaseCommand {

@@ -37,6 +37,31 @@ test('renderer hook send_task handler appends a user message and prepares the wo
   assert.match(source, /setPendingClientRequest\(streamScopeId,\s*requestPayload\)/u)
 })
 
+test('hook send_task forwards send config (model/run mode/reasoning) overrides end to end', () => {
+  const composition = readFileSync(CompositionSourcePath, 'utf8')
+  const sendTaskBlock = composition.match(/sendTask:\s*async \(command\) => \{[\s\S]*?abortSession:/u)
+  assert.ok(sendTaskBlock)
+  // 主进程把 command.config 透传到 renderer 事件
+  assert.match(sendTaskBlock[0], /config:\s*toOptional\(command\.config\)/u)
+
+  // 渲染层把 config 覆盖映射进 sendChat（省略字段回落上下文默认）
+  const renderer = readFileSync(UseChatSourcePath, 'utf8')
+  const hookHandler = renderer.match(/handleHookSendTask = useMemoizedFn[\s\S]*?\n {2}\}\)/u)
+  assert.ok(hookHandler)
+  assert.match(hookHandler[0], /const config = event\.config \?\? \{\}/u)
+  assert.match(hookHandler[0], /reasoningLevel:\s*config\.reasoningLevel/u)
+  assert.match(hookHandler[0], /runProfile:\s*config\.runProfile/u)
+  assert.match(hookHandler[0], /model:\s*config\.model/u)
+})
+
+test('hook debug/transcript readers are workspace-context partitioned', () => {
+  const service = readFileSync(resolve('src/main/chat/Service.ts'), 'utf8')
+  assert.match(service, /resolveSessionWorkspaceContextScope/u)
+  // 读取分区上下文的 turnContexts / messages，而非顶层（新会话顶层恒空）
+  assert.match(service, /resolved\.context\.turnContexts/u)
+  assert.match(service, /resolved\.context\.messages/u)
+})
+
 test('IPC exposes a typed Chat_HookSendTask event to renderer chat runtime', () => {
   const channels = readFileSync(IpcChannelsPath, 'utf8')
   const contracts = readFileSync(IpcContractsPath, 'utf8')

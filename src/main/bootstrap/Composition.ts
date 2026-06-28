@@ -22,6 +22,7 @@ import { createExecutionRuntime } from '../execution/Runtime'
 import { VelarHookCommandGateway } from '../hooks/VelarHookCommandGateway'
 import { VelarHookHttpServer } from '../hooks/VelarHookHttpServer'
 import { VelarHookRuntime } from '../hooks/VelarHookRuntime'
+import { typedIpc } from '../ipc/TypedIpc'
 import { createKnowledgeRuntime } from '../knowledge/Runtime'
 import { KnowledgeService } from '../knowledge/Service'
 import { createMemoryRelevanceReranker } from '../memory/RelevanceRerankerFactory'
@@ -40,7 +41,6 @@ import { VelarHookEndpointStore } from '../storage/hooks/VelarHookEndpointStore'
 import { ScheduledTaskTranscriptFileStore } from '../storage/scheduler/ScheduledTaskTranscriptStore'
 import { createSystemRuntime, type SystemRuntimeDesktopActions } from '../system/Runtime'
 import { SystemService } from '../system/service/SystemService'
-import { typedIpc } from '../ipc/TypedIpc'
 import { BuiltinProvider } from '../tools/BuiltinProvider'
 import { ToolService } from '../tools/Service'
 import { ToolBootstrap } from '../tools/ToolBootstrap'
@@ -236,6 +236,7 @@ function createVelarHookCommandGateway(
         messageId: command.id?.trim() || `hook:${randomUUID()}`,
         message: command.message.trim(),
         timestamp: Date.now(),
+        config: toOptional(command.config),
       })
       return {
         accepted: true,
@@ -278,11 +279,13 @@ function createVelarHookCommandGateway(
     getTranscript: async (command) =>
       chatService.handleLoadSessionTranscript({
         sessionId: command.sessionId.trim(),
+        workspaceContextId: toOptional(normalizeHookText(command.workspaceContextId)),
         limit: command.limit,
       }),
     getDebug: async (command) =>
       chatService.handleLoadSessionDebug({
         sessionId: command.sessionId.trim(),
+        workspaceContextId: toOptional(normalizeHookText(command.workspaceContextId)),
         limit: command.limit,
       }),
     resolveConfirmation: async (command) => {

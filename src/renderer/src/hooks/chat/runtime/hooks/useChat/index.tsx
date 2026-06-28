@@ -3,6 +3,7 @@
  */
 import React, { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 
+import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import type {
   ChatContextCompactionTrigger,
   ChatDevSessionUpsertEvent,
@@ -14,16 +15,15 @@ import type {
   ThinkingBlock,
   ThinkingDepth,
 } from '@velaros/core/types'
-import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import { ContextUsageCompactionPercent } from '@velaros/core/utils/contextUsage'
 
 import { useSystemConfig } from '@hooks/app/provider/AppConfigProvider'
 import { useChatConfig } from '@hooks/chat/config/useChatConfig'
+import { WorkspaceSwitchApprovedEventName } from '@hooks/chat/messages/useWorkspaceSwitchSuggestionViewModel'
 import { useChatExecutionActions } from '@hooks/chat/runtime/hooks/useChatExecutionActions'
 import { useChatMessagePaging } from '@hooks/chat/runtime/hooks/useChatMessagePaging'
 import { useChatPersistence } from '@hooks/chat/runtime/hooks/useChatPersistence'
 import { useChatSessionActions } from '@hooks/chat/runtime/hooks/useChatSessionActions'
-import { WorkspaceSwitchApprovedEventName } from '@hooks/chat/messages/useWorkspaceSwitchSuggestionViewModel'
 import { useChatStreaming } from '@hooks/chat/runtime/hooks/useChatStreaming'
 import { ACTIVE_CHAT_RUN_STATUSES } from '@hooks/chat/runtime/models/chatRuntimeLifecycle'
 import { getChatStreamScopeId } from '@hooks/chat/runtime/models/chatStreamingStore'
@@ -34,6 +34,7 @@ import type {
 } from '@hooks/chat/runtime/models/chatTypes'
 import { registerDebugTracePersistenceSink } from '@hooks/debug/debugTracePersistence'
 import { useLatest, useMemoizedFn, useTimerScope } from '@hooks/generic'
+import { prepareWorkspaceForOutboundMessage } from '@hooks/workspace/sessionWorkspace/chatSessionWorkspaceBridge'
 import { buildChatContextUsageSnapshot } from '@utils/chat/chatContextUsage.utils'
 import { resolveThinkingTranslationClick } from '@utils/chat/thinkingTranslation.utils'
 import { useI18n } from '@/i18n'
@@ -49,12 +50,11 @@ import {
   appendTraceEvent,
   createFreshSession,
   createTraceEvent,
+  deriveSessionWorkspaceContextView,
   genId,
   genRunId,
   getActiveSession,
   makeTextBlock,
-  deriveSessionWorkspaceContextView,
-  selectSessionWorkspaceContext,
   serializeMessages,
   sortSessions,
   updateSessionWorkspaceContext,
@@ -76,13 +76,13 @@ import {
   type UseChatReturn,
 } from './chatContext'
 import {
-  areChatSessionListItemsEqual,
-  toChatSessionListItems,
-} from './chatSessionListItems.pure'
-import {
   publishChatProviderHmrSnapshot,
   readChatProviderHmrSnapshot,
 } from './chatProviderHmrState.pure'
+import {
+  areChatSessionListItemsEqual,
+  toChatSessionListItems,
+} from './chatSessionListItems.pure'
 import {
   appendMemorySaveCardToSession,
   applyGeneratedContextTitle,
@@ -100,8 +100,6 @@ import { useChatSupportedModelsGateEffect } from './useChatSupportedModelsGate'
 import { useChatWorkspaceCrewRunProjectionSyncEffect } from './useChatWorkspaceCrewRunProjectionSync'
 import { useChatWorkspaceFilesChangedSyncEffect } from './useChatWorkspaceFilesChangedSync'
 import { useChatWorkspaceSessionSyncEffect } from './useChatWorkspaceSessionSync'
-import { prepareWorkspaceForOutboundMessage } from '@hooks/workspace/sessionWorkspace/chatSessionWorkspaceBridge'
-
 import { useEnsureSessionWorkspacePayloadsHydrated } from './useWorkspacePayloadHydration'
 
 const log = Log.tag('use-chat')
@@ -700,6 +698,9 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
       )
     )
 
+    // 外部 hook 可像 UI composer 一样覆盖本次发送的运行参数；省略字段回落上下文默认。
+    const config = event.config ?? {}
+    const isSystemSpace = targetSession.space === 'system'
     void rendererIpc.chat
       .sendChat({
         sessionId: event.sessionId,
@@ -708,9 +709,14 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
         messages: requestPayload,
         locale,
         space: targetSession.space,
-        goalMode: targetSession.space === 'system' ? false : targetSession.goalMode,
-        provider: targetSession.selectedProvider || undefined,
-        model: targetSession.selectedModel || undefined,
+        pureChatMode: config.pureChatMode,
+        goalMode: isSystemSpace ? false : config.goalMode ?? targetSession.goalMode,
+        provider: config.provider || targetSession.selectedProvider || undefined,
+        model: config.model?.trim() || targetSession.selectedModel || undefined,
+        runProfile: config.runProfile,
+        reasoningLevel: config.reasoningLevel,
+        promptFeatures: config.promptFeatures,
+        orchestratorMode: config.orchestratorMode,
       })
       .catch((error) => {
         const message = AppError.getMessage(error)

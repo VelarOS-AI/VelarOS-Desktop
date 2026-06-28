@@ -1,6 +1,7 @@
 import type { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 
-import type { ChatSession, ChatWorkspaceContext } from '../../models/chatTypes'
+import type { ChatSession, ChatSessionKind, ChatWorkspaceContext } from '../../models/chatTypes'
+
 import type { ChatSessionListItem } from './chatContext'
 
 export function resolveChatSessionListItemId(
@@ -37,6 +38,42 @@ export function toChatSessionListItems(session: ChatSession): ChatSessionListIte
     isEmpty: !hasWorkspaceContextMessages(context),
     crewAgentRuns: session.crewAgentRuns,
   }))
+}
+
+/**
+ * Folder 分组视图（侧边栏折叠态 + 右侧切换器共用的同一份数据）：
+ * 一个 folder = 一个容器 session，其成员 = 各工作区会话（迁移期即 workspaceContexts）。
+ * 这是「切浏览器在侧边栏多冒一行」的修复基础：不再平铺每个工作区一行，而是按 folder 折叠、展开见成员。
+ */
+export interface ChatSessionFolderGroup {
+  folderId: string
+  title: string
+  kind: ChatSessionKind
+  createdAt: number
+  updatedAt: number
+  members: ChatSessionListItem[]
+  /** 活跃成员的 itemId（折叠态显示它；右侧切换器高亮它）。 */
+  activeMemberItemId: string
+}
+
+export function toChatSessionFolderGroups(
+  sessions: readonly ChatSession[]
+): ChatSessionFolderGroup[] {
+  return sessions.map((session) => {
+    const members = toChatSessionListItems(session)
+    return {
+      folderId: session.id,
+      title: session.title,
+      kind: session.kind,
+      createdAt: session.createdAt,
+      updatedAt: session.updatedAt,
+      members,
+      activeMemberItemId: resolveChatSessionListItemId(
+        session.id,
+        session.activeWorkspaceContextId
+      ),
+    }
+  })
 }
 
 export function areChatSessionListItemsEqual(

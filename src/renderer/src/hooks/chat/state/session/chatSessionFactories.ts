@@ -163,8 +163,7 @@ const createEmptyContextViewStore = (): ChatWorkspaceContext['contextViewStore']
   maxViews: 8,
 })
 
-const createWorkspaceContextRuntimeFields = (createdAt: number): WorkspaceContextRuntimeFields => {
-  return {
+const createWorkspaceContextRuntimeFields = (createdAt: number): WorkspaceContextRuntimeFields => ({
     messages: [],
     messageRunMarkers: [],
     isStreaming: false,
@@ -187,8 +186,7 @@ const createWorkspaceContextRuntimeFields = (createdAt: number): WorkspaceContex
       loadedFromIndex: 0,
       totalCount: 0,
     },
-  }
-}
+  })
 
 function deriveWorkspaceContextTitle(rootPath: Nullable<string>, fallback: string): string {
   if (!rootPath) return fallback
@@ -206,6 +204,8 @@ function deriveBrowserWorkspaceContextTitle(browserSiteUrl: Nullable<string>): s
 
 export interface CreateWorkspaceContextOptions {
   id?: string
+  /** 所属 folder id（= 容器 session id）；迁移期把分组键落到每个工作区上。 */
+  folderId?: LooseOptional<string>
   title?: string
   space?: WorkspaceSpaceKindValue
   rootPath?: LooseOptional<string>
@@ -221,6 +221,7 @@ export interface CreateWorkspaceContextOptions {
 
 export function createWorkspaceContext({
   id = genWorkspaceContextId(),
+  folderId,
   title,
   space = WorkspaceSpaceKind.Project,
   rootPath = null,
@@ -240,6 +241,7 @@ export function createWorkspaceContext({
       : null
   return {
     id,
+    ...(toNullable(folderId?.trim()) ? { folderId: folderId!.trim() } : {}),
     title:
       title?.trim() ||
       (space === WorkspaceSpaceKind.Browser
@@ -295,6 +297,7 @@ export function createSession(
     workspaceVersion: 0,
   }
   const activeWorkspaceContext = createWorkspaceContext({
+    folderId: id,
     space,
     rootPath: toNullable(projectRef?.trim()),
     goalMode: resolvedGoalMode,

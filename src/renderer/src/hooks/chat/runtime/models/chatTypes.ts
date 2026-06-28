@@ -374,6 +374,11 @@ export interface ConversationBranch {
 
 export interface ChatWorkspaceContext {
   id: string
+  /**
+   * 所属 folder id（迁移期可选）。终态：每个 workspaceContext 即一个工作区固定的 Session，
+   * 隶属于一个 ChatFolder；workspace（space/rootPath/browserSiteUrl）创建即固定。
+   */
+  folderId?: string
   title: string
   space: WorkspaceSpaceKind
   rootPath: Nullable<string>
@@ -461,6 +466,24 @@ export interface ChatSession {
    * null 表示全量加载完毕。
    */
   messagePaging: LooseOptional<ChatMessagePaging>
+}
+
+/**
+ * Folder（用户语义的「目录」/一段对话）：旧 ChatSession 容器收缩成的轻量分组。
+ * 成员是各自工作区固定的 ChatSession（由 ChatWorkspaceContext 提升而来）。
+ * 迁移期：先引入类型，逐阶段把 workspaceContexts 迁到 folder.memberSessionIds。
+ */
+export interface ChatFolder {
+  id: string
+  kind: ChatSessionKind
+  title: string
+  titleManuallyEdited: boolean
+  createdAt: number
+  updatedAt: number
+  /** 成员会话 id（每个成员一个固定工作区）。 */
+  memberSessionIds: string[]
+  /** 当前活跃成员会话 id（侧边栏折叠态 + 右侧切换器共用）。 */
+  activeMemberSessionId: string
 }
 
 export interface ChatState {
