@@ -28,31 +28,18 @@ import { rendererIpc } from '@/ipc'
 
 import {
   canSelectSessionWorkspaceContext,
-  createFreshSession,
+  createFolderMemberSession,
+  createFreshFolder,
+  getActiveFolder,
   getActiveSession,
-  getMostRecentSessionByKind,
-  selectOrCreateSessionProjectWorkspaceContext,
-  selectOrCreateSessionBrowserWorkspaceContext,
-  selectOrCreateSessionSystemWorkspaceContext,
-  selectSessionWorkspaceContext,
+  selectFolderMemberSession,
+  selectOrCreateFolderMemberSession,
   sortSessions,
-  updateSessionWorkspaceContext,
+  updateSession,
 } from '../../state/session/chatSessionState'
 
 type ChatSessionGoalMode = ChatSession['goalMode']
 type ChatSessionPureChatMode = ChatSession['pureChatMode']
-
-function bumpActiveWorkspaceContextVersion(session: ChatSession): ChatSession {
-  return updateSessionWorkspaceContext(
-    session,
-    session.activeWorkspaceContextId,
-    (contextSession) => ({
-      ...contextSession,
-      workspaceVersion: contextSession.workspaceVersion + 1,
-      updatedAt: Date.now(),
-    })
-  )
-}
 
 interface UseChatSessionActionsOptions {
   locale: AppLocale
@@ -113,17 +100,16 @@ export function useChatSessionActions({
 
   const startNewSession = useCallback(
     (kind: ChatSessionKind): string => {
-      // 显式新建 session 应始终创建新工作上下文；原 session 的执行继续在后台跑。
-      const nextSession = createFreshSession({
-        kind,
-      })
-
+      // 显式「新建」= 新建一个 folder（目录）+ 一个默认 system 成员会话。
+      const { folder, session } = createFreshFolder({ kind })
       setState((prev) => ({
-        sessions: sortSessions([nextSession, ...prev.sessions]),
-        activeSessionId: nextSession.id,
+        ...prev,
+        folders: [folder, ...prev.folders],
+        sessions: sortSessions([session, ...prev.sessions]),
+        activeFolderId: folder.id,
       }))
       bumpConversationVersion()
-      return nextSession.id
+      return folder.id
     },
     [bumpConversationVersion, setState]
   )
@@ -135,41 +121,32 @@ export function useChatSessionActions({
   const ensureSessionKind = useCallback(
     (kind: ChatSessionKind): void => {
       const currentState = stateRef.current
-      if (getActiveSession(currentState).kind === kind) return
+      if (toNullable(getActiveFolder(currentState))?.kind === kind) return
 
-      // 切换 session 类型时：后台 execution 继续运行（不 abort），
-      // 切回时 flushSessionCache 会自动回放积压事件。
-      // 流式状态仍留在全局 store，让事件继续被路由到缓存。
+      // 切换 folder 类型时：后台 execution 继续运行（不 abort），切回时 flushSessionCache 回放积压事件。
+      const existingFolder = currentState.folders.find((folder) => folder.kind === kind)
+      if (existingFolder) {
+        setState((prev) => ({ ...prev, activeFolderId: existingFolder.id }))
+        bumpConversationVersion()
+        flushSessionCache(existingFolder.activeMemberSessionId)
+        return
+      }
 
-      const existingSession = getMostRecentSessionByKind(currentState, kind)
-      const nextSession =
-        existingSession ??
-        createFreshSession({
-          kind,
-        })
-      const nextSessionId = nextSession.id
-
+      const { folder, session } = createFreshFolder({ kind })
       setState((prev) => {
-        const existingSessionInState = getMostRecentSessionByKind(prev, kind)
-        if (existingSessionInState) return {
-            ...prev,
-            activeSessionId: existingSessionInState.id,
-          }
-
+        const inState = prev.folders.find((entry) => entry.kind === kind)
+        if (inState) return { ...prev, activeFolderId: inState.id }
         return {
-          sessions: sortSessions([nextSession, ...prev.sessions]),
-          activeSessionId: nextSession.id,
+          ...prev,
+          folders: [folder, ...prev.folders],
+          sessions: sortSessions([session, ...prev.sessions]),
+          activeFolderId: folder.id,
         }
       })
       bumpConversationVersion()
-      flushSessionCache(nextSessionId)
+      flushSessionCache(session.id)
     },
-    [
-      bumpConversationVersion,
-      flushSessionCache,
-      setState,
-      stateRef,
-    ]
+    [bumpConversationVersion, flushSessionCache, setState, stateRef]
   )
 
   const selectSession = useCallback(
@@ -256,39 +233,29 @@ export function useChatSessionActions({
     [bumpConversationVersion, persistProjectBindingWorkspace, setState, stateRef]
   )
 
+  // contextId 现在就是「成员会话 id」（成员即工作区会话）。
   const selectActiveSessionWorkspaceContext = useCallback(
     (contextId: string): boolean => {
-      const current = getActiveSession(stateRef.current)
-      const normalizedContextId = contextId.trim()
-      if (!normalizedContextId) return false
-      if (!canSelectSessionWorkspaceContext(current)) return false
-      const targetContext = current.workspaceContexts.find(
-        (context) => context.id === normalizedContextId
-      )
-      if (!targetContext) return false
+      const normalizedId = contextId.trim()
+      if (!normalizedId) return false
+      const target = stateRef.current.sessions.find((session) => session.id === normalizedId)
+      if (!target) return false
 
-      setState((prev) => ({
-        ...prev,
-        sessions: prev.sessions.map((session) =>
-          session.id === prev.activeSessionId
-            ? selectSessionWorkspaceContext(session, normalizedContextId)
-            : session
-        ),
-      }))
+      setState((prev) => selectFolderMemberSession(prev, normalizedId))
       bumpConversationVersion()
-      flushSessionCache(current.id, normalizedContextId)
-      if (targetContext.space === WorkspaceSpaceKind.System) {
-        void syncSystemWorkspaceForSelectedWorkspaceContext(current.id, rendererIpc.workspace)
-      } else if (targetContext.space === WorkspaceSpaceKind.Browser) {
+      flushSessionCache(normalizedId)
+      if (target.space === WorkspaceSpaceKind.System) {
+        void syncSystemWorkspaceForSelectedWorkspaceContext(target.folderId, rendererIpc.workspace)
+      } else if (target.space === WorkspaceSpaceKind.Browser) {
         void syncBrowserWorkspaceForSelectedWorkspaceContext(
-          current.id,
-          targetContext.browserSiteUrl,
+          target.folderId,
+          target.browserSiteUrl,
           rendererIpc.workspace
         )
       } else {
         void syncWorkspaceRootForSelectedWorkspaceContext(
-          current.id,
-          targetContext.rootPath,
+          target.folderId,
+          target.rootPath,
           rendererIpc.workspace
         )
       }
@@ -301,91 +268,79 @@ export function useChatSessionActions({
     (projectRef: string): boolean => {
       const normalizedProjectRef = projectRef.trim()
       if (!normalizedProjectRef) return false
+      const folder = toNullable(getActiveFolder(stateRef.current))
+      if (!folder || !canSelectSessionWorkspaceContext(folder.id)) return false
 
-      const current = getActiveSession(stateRef.current)
-      if (!canSelectSessionWorkspaceContext(current)) return false
-      const targetContextId = current.workspaceContexts.find(
-        (context) =>
-          context.space === WorkspaceSpaceKind.Project &&
-          context.rootPath?.trim() === normalizedProjectRef
-      )?.id
-      persistProjectBindingWorkspace(current.id, normalizedProjectRef)
-      setState((prev) => ({
-        ...prev,
-        sessions: prev.sessions.map((session) =>
-          session.id === prev.activeSessionId
-            ? bumpActiveWorkspaceContextVersion(
-                selectOrCreateSessionProjectWorkspaceContext(session, normalizedProjectRef)
-              )
-            : session
-        ),
-      }))
+      const existing = stateRef.current.sessions.find(
+        (session) =>
+          session.folderId === folder.id &&
+          session.space === WorkspaceSpaceKind.Project &&
+          session.rootPath?.trim() === normalizedProjectRef
+      )
+      persistProjectBindingWorkspace(folder.id, normalizedProjectRef)
+      setState((prev) =>
+        selectOrCreateFolderMemberSession(prev, folder.id, {
+          space: WorkspaceSpaceKind.Project,
+          projectRef: normalizedProjectRef,
+        })
+      )
       bumpConversationVersion()
-      if (targetContextId) flushSessionCache(current.id, targetContextId)
+      if (existing) flushSessionCache(existing.id)
       return true
     },
     [bumpConversationVersion, flushSessionCache, persistProjectBindingWorkspace, setState, stateRef]
   )
 
-  const selectOrCreateActiveSessionBrowserWorkspaceContext = useCallback((
-    url?: LooseOptional<string>,
-    contextId?: LooseOptional<string>
-  ): boolean => {
-    const current = getActiveSession(stateRef.current)
-    if (!canSelectSessionWorkspaceContext(current)) return false
-    const normalizedContextId = contextId?.trim()
-    const targetContext = normalizedContextId
-      ? current.workspaceContexts.find(
-          (context) =>
-            context.id === normalizedContextId &&
-            context.space === WorkspaceSpaceKind.Browser
-        )
-      : null
-    const targetContextId = targetContext
-      ? targetContext.id
-      : selectOrCreateSessionBrowserWorkspaceContext(current, { url }).activeWorkspaceContextId
+  const selectOrCreateActiveSessionBrowserWorkspaceContext = useCallback(
+    (url?: LooseOptional<string>, contextId?: LooseOptional<string>): boolean => {
+      const folder = toNullable(getActiveFolder(stateRef.current))
+      if (!folder || !canSelectSessionWorkspaceContext(folder.id)) return false
+      const normalizedContextId = contextId?.trim()
+      const targetMember = normalizedContextId
+        ? stateRef.current.sessions.find(
+            (session) =>
+              session.id === normalizedContextId &&
+              session.folderId === folder.id &&
+              session.space === WorkspaceSpaceKind.Browser
+          )
+        : null
 
-      setState((prev) => ({
-        ...prev,
-        sessions: prev.sessions.map((session) =>
-          session.id === prev.activeSessionId
-            ? bumpActiveWorkspaceContextVersion(
-                targetContext
-                  ? selectSessionWorkspaceContext(session, targetContext.id)
-                  : selectOrCreateSessionBrowserWorkspaceContext(session, { url })
-              )
-            : session
-        ),
-      }))
-    bumpConversationVersion()
-    flushSessionCache(current.id, targetContextId)
-    if (targetContext?.browserSiteUrl) {
-      void syncBrowserWorkspaceForSelectedWorkspaceContext(
-        current.id,
-        targetContext.browserSiteUrl,
-        rendererIpc.workspace
+      setState((prev) =>
+        targetMember
+          ? selectFolderMemberSession(prev, targetMember.id)
+          : selectOrCreateFolderMemberSession(prev, folder.id, {
+              space: WorkspaceSpaceKind.Browser,
+              browserSiteUrl: url,
+            })
       )
-    }
-    return true
-  }, [bumpConversationVersion, flushSessionCache, setState, stateRef])
+      bumpConversationVersion()
+      if (targetMember) {
+        flushSessionCache(targetMember.id)
+        if (targetMember.browserSiteUrl) {
+          void syncBrowserWorkspaceForSelectedWorkspaceContext(
+            folder.id,
+            targetMember.browserSiteUrl,
+            rendererIpc.workspace
+          )
+        }
+      }
+      return true
+    },
+    [bumpConversationVersion, flushSessionCache, setState, stateRef]
+  )
 
   const selectOrCreateActiveSessionSystemWorkspaceContext = useCallback((): boolean => {
-    const current = getActiveSession(stateRef.current)
-    if (!canSelectSessionWorkspaceContext(current)) return false
-    const targetContextId = current.workspaceContexts.find(
-      (context) => context.space === WorkspaceSpaceKind.System
-    )?.id
-
-    setState((prev) => ({
-        ...prev,
-        sessions: prev.sessions.map((session) =>
-          session.id === prev.activeSessionId
-            ? bumpActiveWorkspaceContextVersion(selectOrCreateSessionSystemWorkspaceContext(session))
-            : session
-        ),
-      }))
+    const folder = toNullable(getActiveFolder(stateRef.current))
+    if (!folder || !canSelectSessionWorkspaceContext(folder.id)) return false
+    const existing = stateRef.current.sessions.find(
+      (session) =>
+        session.folderId === folder.id && session.space === WorkspaceSpaceKind.System
+    )
+    setState((prev) =>
+      selectOrCreateFolderMemberSession(prev, folder.id, { space: WorkspaceSpaceKind.System })
+    )
     bumpConversationVersion()
-    if (targetContextId) flushSessionCache(current.id, targetContextId)
+    if (existing) flushSessionCache(existing.id)
     return true
   }, [bumpConversationVersion, flushSessionCache, setState, stateRef])
 
