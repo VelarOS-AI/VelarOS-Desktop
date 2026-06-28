@@ -273,7 +273,7 @@ export function resolveChatSpaceSwitcherMenuActions({
     kind: 'add-system',
     space: WorkspaceSpaceKind.System,
     label: t('workspace.add'),
-    detail: t('workspace.systemRoot'),
+    detail: t('workspace.add'),
     active: false,
     disabled: workspace.isMutating,
   })
@@ -337,7 +337,7 @@ export function resolveChatSpaceSwitcherMenuActions({
     kind: 'add-browser',
     space: WorkspaceSpaceKind.Browser,
     label: t('workspace.add'),
-    detail: t('workspace.browserSite'),
+    detail: t('workspace.add'),
     active: false,
     disabled: workspace.isMutating,
   })
@@ -346,7 +346,7 @@ export function resolveChatSpaceSwitcherMenuActions({
     kind: 'add-project',
     space: WorkspaceSpaceKind.Project,
     label: t('workspace.add'),
-    detail: t('workspace.projectRoot'),
+    detail: t('workspace.add'),
     active: false,
     disabled: workspace.isMutating,
   })

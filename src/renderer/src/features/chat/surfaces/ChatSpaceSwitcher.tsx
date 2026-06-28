@@ -374,7 +374,10 @@ export function ChatSpaceSwitcher({
       accent={variant !== 'dock'}
       data-variant={variant}
       data-space-dock-menu-open={
-        optionalWhen(variant === 'dock' && (projectMenuOpen || browserMenuOpen), 'true')
+        optionalWhen(
+          variant === 'dock' && (systemMenuOpen || projectMenuOpen || browserMenuOpen),
+          'true'
+        )
       }
       title={items.find((item) => item.active)?.label}
     >
