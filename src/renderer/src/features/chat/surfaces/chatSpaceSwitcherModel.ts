@@ -3,7 +3,7 @@ import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import type { WorkspaceSessionFlyoutWorkspaceState } from '@components/business/workspace/workspaceSessionControl.shared'
 import {
   getBrowserWorkspaceLabel,
-  getWorkspaceRootDisplayName,
+  getWorkspaceLabel,
 } from '@components/business/workspace/workspaceSessionControl.shared'
 import { areBrowserSiteUrlsEquivalent } from '@utils/browser/browserAddress.utils'
 
@@ -107,6 +107,16 @@ function listBrowserWorkspaceContexts(
   )
 }
 
+function listProjectWorkspaceContexts(
+  currentSession?: LooseOptional<ChatSpaceSwitcherSessionContext>
+): ChatSpaceSwitcherWorkspaceContextSummary[] {
+  return (
+    currentSession?.workspaceContexts?.filter(
+      (context) => context.space === WorkspaceSpaceKind.Project
+    ) ?? []
+  )
+}
+
 function pushBrowserSiteAction(
   actions: ChatSpaceSwitcherMenuAction[],
   input: {
@@ -151,19 +161,24 @@ export function resolveChatSpaceSwitcherItems({
   const boundProjectRoot = currentProjectRef
     ? toNullable(workspace.workspaceRoots.find((root) => root.path === currentProjectRef))
     : null
-  // 模型 A（§12.6 修正）：active 由真实 activeRoot 驱动，不再用 projectRef 绑定判断，
-  // 否则会话内切到另一个 root 后 UI 仍标在旧项目。
+  // Folder+Session 模型：active 由活跃成员决定；项目段在存在任意项目成员时即可见可切。
   const activeProjectRoot = !isBrowserWorkspaceActive ? workspace.activeRootEntry : null
-  const projectRoot =
-    activeProjectRoot ??
-    boundProjectRoot ??
-    toNullable(workspace.workspaceRoots.find((root) => root.source === 'project'))
+  const activeProjectContext =
+    activeWorkspaceContext?.space === WorkspaceSpaceKind.Project ? activeWorkspaceContext : null
+  const firstProjectContext = toNullable(listProjectWorkspaceContexts(currentSession)[0])
+  const projectRootPath =
+    toNullable(activeProjectContext?.rootPath) ??
+    activeProjectRoot?.path ??
+    boundProjectRoot?.path ??
+    toNullable(firstProjectContext?.rootPath) ??
+    toNullable(workspace.workspaceRoots.find((root) => root.source === 'project'))?.path
+  const hasProjectTarget = !!projectRootPath
   const browserUrl =
     activeBrowserWorkspaceContext?.browserSiteUrl ??
     activeBrowserUrl ??
     toNullable(workspace.browserSiteUrls[0])
-  const projectLabel = projectRoot
-    ? getWorkspaceRootDisplayName(projectRoot)
+  const projectLabel = projectRootPath
+    ? getWorkspaceLabel(projectRootPath)
     : t('workspace.projectRoot')
   const browserLabel = browserUrl
     ? getBrowserWorkspaceLabel(browserUrl)
@@ -181,9 +196,9 @@ export function resolveChatSpaceSwitcherItems({
       space: WorkspaceSpaceKind.Project,
       label: projectLabel,
       detail: t('workspace.projectRoot'),
-      active: !!activeProjectRoot,
-      disabled: !projectRoot || !!activeProjectRoot,
-      targetPath: projectRoot?.path,
+      active: !!activeProjectContext,
+      disabled: !hasProjectTarget || !!activeProjectContext,
+      targetPath: toOptional(projectRootPath),
     },
     {
       space: WorkspaceSpaceKind.Browser,
@@ -212,7 +227,6 @@ export function resolveChatSpaceSwitcherMenuActions({
       : null
   const isBrowserWorkspaceActive =
     !!activeBrowserWorkspaceContext || !!activeBrowserUrl || isBrowserStartPageActive
-  const projectRoots = workspace.workspaceRoots.filter((root) => root.source === 'project')
   const actions: ChatSpaceSwitcherMenuAction[] = [
     {
       kind: 'system',
@@ -224,17 +238,18 @@ export function resolveChatSpaceSwitcherMenuActions({
     },
   ]
 
-  projectRoots.forEach((root) => {
-    // 模型 A（§12.6 修正）：active 由真实 activeRoot 驱动；选中即在当前会话内切 activeRoot。
-    const active = !isBrowserWorkspaceActive && root.active
+  // Folder+Session 模型：每个项目成员会话 = 一个项目工作区；选中即切到该成员会话。
+  listProjectWorkspaceContexts(currentSession).forEach((context) => {
+    const active = context.id === activeWorkspaceContextId && !isBrowserWorkspaceActive
     actions.push({
       kind: 'project-root',
       space: WorkspaceSpaceKind.Project,
-      label: getWorkspaceRootDisplayName(root),
+      label: context.rootPath ? getWorkspaceLabel(context.rootPath) : t('workspace.projectRoot'),
       detail: t('workspace.projectRoot'),
       active,
       disabled: active,
-      targetPath: root.path,
+      targetPath: toOptional(context.rootPath),
+      targetContextId: context.id,
     })
   })
 

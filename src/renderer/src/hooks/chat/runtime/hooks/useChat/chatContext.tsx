@@ -5,6 +5,7 @@
 import { createContext } from 'react'
 import type React from 'react'
 
+import type { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import type {
   ChatMessage,
   ChatProviderId,
@@ -12,7 +13,6 @@ import type {
   StreamExecutionGraphPayload,
   UserActionCardResult,
 } from '@velaros/core/types'
-import type { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 
 import type {
   ChatComposerSubmission,
@@ -27,6 +27,8 @@ export interface UseChatReturn {
   sessions: ChatSession[]
   activeSessionId: string
   currentSession: ChatSession
+  /** 当前 folder 的全部成员会话（=各工作区），驱动右侧切换器的多工作区列表。 */
+  activeFolderMembers: ChatSession[]
   messages: ChatMessage[]
   queuedMessages: ChatMessage[]
   isStreaming: boolean
@@ -122,6 +124,7 @@ type ChatContextCurrentSessionSlice = Pick<
   | 'sessions'
   | 'activeSessionId'
   | 'currentSession'
+  | 'activeFolderMembers'
   | 'messages'
   | 'queuedMessages'
   | 'isStreaming'

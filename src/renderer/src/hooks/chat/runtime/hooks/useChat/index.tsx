@@ -1104,6 +1104,16 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
   }, [handleHookSendTask, isDiskSessionHydrated])
 
   const currentSession = getActiveSession(state)
+  // 当前 folder 的全部成员会话（=各工作区）。右侧切换器据此列出系统/项目/浏览器多工作区。
+  const activeFolderMembers = useMemo(() => {
+    const folder = toNullable(getActiveFolder(state))
+    if (!folder) return [currentSession]
+    const byId = new Map(state.sessions.map((session) => [session.id, session]))
+    const members = folder.memberSessionIds
+      .map((memberId) => byId.get(memberId))
+      .filter((session): session is typeof currentSession => !!session)
+    return members.isEmpty ? [currentSession] : members
+  }, [state, currentSession])
   const currentWorkspaceSession = useMemo(
     () =>
       deriveSessionWorkspaceContextView(
@@ -1283,6 +1293,7 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
       sessions: state.sessions,
       activeSessionId: state.activeFolderId,
       currentSession: currentWorkspaceSession,
+      activeFolderMembers,
       messages: currentWorkspaceSession.messages,
       queuedMessages,
       isStreaming: currentWorkspaceSession.isStreaming,
@@ -1293,6 +1304,7 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
       conversationVersion,
     }),
     [
+      activeFolderMembers,
       conversationVersion,
       currentWorkspaceSession,
       queuedMessages,

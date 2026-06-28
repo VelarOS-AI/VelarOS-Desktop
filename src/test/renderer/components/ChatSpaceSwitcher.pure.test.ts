@@ -223,6 +223,23 @@ test('space switcher menu exposes all roots, browser sites, and add project acti
       kind: 'chat',
       space: WorkspaceSpaceKind.Project,
       projectRef: '/repo-a',
+      activeWorkspaceContextId: 'session-a',
+      workspaceContexts: [
+        {
+          id: 'session-a',
+          space: WorkspaceSpaceKind.Project,
+          title: 'repo-a',
+          rootPath: '/repo-a',
+          browserSiteUrl: null,
+        },
+        {
+          id: 'session-b',
+          space: WorkspaceSpaceKind.Project,
+          title: 'repo-b',
+          rootPath: '/repo-b',
+          browserSiteUrl: null,
+        },
+      ],
     },
     workspace: {
       activeBrowserSiteContext: {
@@ -294,6 +311,23 @@ test('project-root action targets the root for in-session switching', () => {
       kind: 'chat',
       space: WorkspaceSpaceKind.System,
       projectRef: null,
+      activeWorkspaceContextId: 'session-new',
+      workspaceContexts: [
+        {
+          id: 'session-new',
+          space: WorkspaceSpaceKind.System,
+          title: 'System',
+          rootPath: null,
+          browserSiteUrl: null,
+        },
+        {
+          id: 'session-proj',
+          space: WorkspaceSpaceKind.Project,
+          title: 'repo-a',
+          rootPath: '/repo-a',
+          browserSiteUrl: null,
+        },
+      ],
     },
     workspace: {
       activeBrowserSiteContext: null,
@@ -307,8 +341,8 @@ test('project-root action targets the root for in-session switching', () => {
 
   const projectAction = actions.find((action) => action.kind === 'project-root')
 
-  // 模型 A（§12.6 修正）：project-root 仅暴露 targetPath 供当前会话内切 activeRoot，
-  // 不再产出跨会话导航信息；active 由 root.active 驱动。
+  // Folder+Session 模型：project-root = 项目成员会话，targetPath 供选中切到该成员；
+  // active 由活跃成员决定（此处活跃成员是 system，故项目成员非 active）。
   assert.equal(projectAction?.targetPath, '/repo-a')
   assert.equal(projectAction?.active, false)
 })
@@ -321,6 +355,16 @@ test('project-root action remains selectable from the empty browser workspace', 
       kind: 'chat',
       space: WorkspaceSpaceKind.Project,
       projectRef: '/repo-a',
+      activeWorkspaceContextId: 'session-browser-start',
+      workspaceContexts: [
+        {
+          id: 'session-browser-start',
+          space: WorkspaceSpaceKind.Project,
+          title: 'repo-a',
+          rootPath: '/repo-a',
+          browserSiteUrl: null,
+        },
+      ],
     },
     workspace: {
       activeBrowserSiteContext: null,

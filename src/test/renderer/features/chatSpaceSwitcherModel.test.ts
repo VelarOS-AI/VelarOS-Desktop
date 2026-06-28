@@ -19,6 +19,40 @@ import {
 
 const t = (key: string): string => key
 
+// Folder+Session 模型：项目/浏览器工作区 = folder 的成员会话，投影进 workspaceContexts。
+const projectMemberContexts = [
+  {
+    id: 'session-a',
+    space: WorkspaceSpaceKind.Project,
+    title: 'repo-a',
+    rootPath: '/repo-a',
+    browserSiteUrl: null,
+  },
+  {
+    id: 'session-b',
+    space: WorkspaceSpaceKind.Project,
+    title: 'repo-b',
+    rootPath: '/repo-b',
+    browserSiteUrl: null,
+  },
+  {
+    id: 'session-browser',
+    space: WorkspaceSpaceKind.Browser,
+    title: 'example',
+    rootPath: null,
+    browserSiteUrl: 'https://example.com',
+  },
+]
+
+const projectMemberSession = {
+  id: 'session-a',
+  kind: 'chat' as const,
+  space: WorkspaceSpaceKind.Project,
+  projectRef: '/repo-a',
+  activeWorkspaceContextId: 'session-a',
+  workspaceContexts: projectMemberContexts,
+}
+
 const workspace = {
   activeBrowserSiteContext: null,
   activeRootEntry: {
@@ -55,12 +89,7 @@ const workspace = {
 
 test('space switcher keeps inactive workspace targets selectable while a run is active', () => {
   const items = resolveChatSpaceSwitcherItems({
-    currentSession: {
-      id: 'session-a',
-      kind: 'chat',
-      space: WorkspaceSpaceKind.Project,
-      projectRef: '/repo-a',
-    },
+    currentSession: projectMemberSession,
     workspace,
     t,
   })
@@ -72,12 +101,7 @@ test('space switcher keeps inactive workspace targets selectable while a run is 
 
 test('space switcher menu only disables the active workspace and add-project during mutation', () => {
   const actions = resolveChatSpaceSwitcherMenuActions({
-    currentSession: {
-      id: 'session-a',
-      kind: 'chat',
-      space: WorkspaceSpaceKind.Project,
-      projectRef: '/repo-a',
-    },
+    currentSession: projectMemberSession,
     workspace,
     t,
   })
