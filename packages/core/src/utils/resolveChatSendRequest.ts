@@ -1,8 +1,8 @@
 import { DefaultRunProfileSelectionId } from '../constants/runProfiles'
 import {
   assertChatPromptFeatureIds,
+  isThinkingDepth,
   parseOptionalReasoningLevel,
-  parseOptionalThinkingDepth,
   resolveCodingOrchestratorMode,
   resolveRunProfileSelectionId,
   resolveWorkspaceSpaceKind,
@@ -54,7 +54,8 @@ function resolveChatSendRequestOptions(request: ChatSendRequest): ResolvedChatSe
       DefaultRunProfileSelectionId,
       'ChatSendRequest.runProfile'
     ),
-    thinkingDepth: parseOptionalThinkingDepth(request.thinkingDepth),
+    // legacy thinkingDepth 已被 reasoningLevel 取代：宽松解析，非法值忽略而不抛错。
+    thinkingDepth: isThinkingDepth(request.thinkingDepth) ? request.thinkingDepth : undefined,
     reasoningLevel: parseOptionalReasoningLevel(request.reasoningLevel),
     requestedOrchestratorMode: resolveCodingOrchestratorMode(
       request.orchestratorMode,

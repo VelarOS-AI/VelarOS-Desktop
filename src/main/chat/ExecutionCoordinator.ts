@@ -197,9 +197,11 @@ class ChatExecutionCoordinator {
             // reasoningLevel 透传给 adapter 决定 reasoning 开关/力度/预算；
             // 同时映射回团队 3 档 thinkingDepth，供 prompt 段/编码追踪等既有运行时消费方使用。
             reasoningLevel: resolved.reasoningLevel,
+            // 思考力度的唯一显式入口是 reasoningLevel(composer 滑条);未指定则回落运行模式默认。
+            // 旧版请求里的 legacy thinkingDepth 字段不再参与覆盖(由 reasoningLevel 取代)。
             thinkingDepth: resolved.reasoningLevel
               ? reasoningLevelToThinkingDepth(resolved.reasoningLevel)
-              : (resolved.thinkingDepth ?? runProfilePolicy.defaults.thinkingDepth),
+              : runProfilePolicy.defaults.thinkingDepth,
             autoMemoryEnabled: resolved.autoMemoryEnabled,
             sessionLineage: request.sessionLineage,
             selectedSkillIds: request.selectedSkillIds,
