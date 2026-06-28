@@ -37,8 +37,9 @@ test('HMR snapshot reuses the active chat state instead of creating a fresh sess
     kind: 'chat',
   })
   const state: ChatState = {
+    folders: [],
     sessions: [session],
-    activeSessionId: session.id,
+    activeFolderId: session.folderId,
   }
 
   const snapshot = normalizeChatProviderHmrSnapshot({
@@ -47,7 +48,7 @@ test('HMR snapshot reuses the active chat state instead of creating a fresh sess
     diskSessionHydrated: true,
   })
 
-  assert.equal(snapshot.state.activeSessionId, 'session-hot-active')
+  assert.equal(snapshot.state.activeFolderId, 'session-hot-active')
   assert.equal(snapshot.state.sessions[0], session)
   assert.equal(snapshot.conversationVersion, 12)
   assert.equal(snapshot.diskSessionHydrated, true)
@@ -64,7 +65,7 @@ test('HMR snapshot falls back when the cached active session is invalid', () => 
   })
 
   assert.equal(snapshot.state.sessions.length, 1)
-  assert.equal(snapshot.state.activeSessionId, snapshot.state.sessions[0].id)
+  assert.equal(snapshot.state.activeFolderId, snapshot.state.sessions[0].id)
   assert.equal(snapshot.conversationVersion, 0)
   assert.equal(snapshot.diskSessionHydrated, false)
 })
