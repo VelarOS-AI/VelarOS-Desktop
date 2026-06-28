@@ -130,7 +130,7 @@ test('chat execution request carries workspace context routing metadata', () => 
   const source = readFileSync(ChatExecutionSendMessagePath, 'utf8')
 
   assert.match(source, /workspaceContextId:\s*activeWorkspaceContextId/u)
-  assert.match(source, /workspaceRoot:\s*currentSession\.projectRef\s*\|\|\s*undefined/u)
+  assert.match(source, /workspaceRoot:\s*currentSession\.rootPath\s*\|\|\s*undefined/u)
 })
 
 test('chat send derives its working session from the active workspace context view', () => {
@@ -205,7 +205,7 @@ test('execution failure handling preserves workspace context stream scope', () =
 test('dev branch initialization uses the active workspace context project root', () => {
   const source = readFileSync(ChatExecutionSendMessagePath, 'utf8')
 
-  assert.match(source, /const activeRoot = currentSession\.projectRef\?\.trim\(\)/u)
+  assert.match(source, /const activeRoot = currentSession\.rootPath\?\.trim\(\)/u)
   assert.doesNotMatch(
     source,
     /const activeRoot = loadPersistedSessionWorkspace\(sessionId\)\.activeRoot/u

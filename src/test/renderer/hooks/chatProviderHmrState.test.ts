@@ -66,7 +66,7 @@ test('HMR snapshot falls back when the cached active session is invalid', () => 
   })
 
   assert.equal(snapshot.state.sessions.length, 1)
-  assert.equal(snapshot.state.activeFolderId, snapshot.state.sessions[0].id)
+  assert.equal(snapshot.state.activeFolderId, snapshot.state.sessions[0].folderId)
   assert.equal(snapshot.conversationVersion, 0)
   assert.equal(snapshot.diskSessionHydrated, false)
 })

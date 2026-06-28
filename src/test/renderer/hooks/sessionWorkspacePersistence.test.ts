@@ -560,7 +560,7 @@ test('active workspace context selection activates system contexts explicitly', 
 test('active session workspace sync receives the active workspace context root', () => {
   const source = readFileSync(UseChatIndexSourcePath, 'utf8')
 
-  assert.match(source, /activeWorkspaceContextRootPath:\s*currentWorkspaceSession\.projectRef/u)
+  assert.match(source, /activeWorkspaceContextRootPath:\s*currentWorkspaceSession\.rootPath/u)
   assert.match(source, /activeWorkspaceContextSpace:\s*currentWorkspaceSession\.space/u)
   assert.match(source, /workspaceRootApi:\s*rendererIpc\.workspace/u)
 })

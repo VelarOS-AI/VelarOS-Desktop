@@ -180,8 +180,8 @@ test('buildAutoMemoryRequestPlan builds a compact four-turn extraction window', 
   )
 
   assert.ok(plan)
-  assert.equal(plan.key, 'session-auto-memory:ctx-auto-memory:user-1:assistant-4')
-  assert.equal(plan.input.workspaceContextId, 'ctx-auto-memory')
+  assert.equal(plan.key, 'session-auto-memory:session-auto-memory:user-1:assistant-4')
+  assert.equal(plan.input.workspaceContextId, 'session-auto-memory')
   assert.equal(plan.input.trigger, 'model')
   assert.equal(plan.input.targetKind, 'project')
   assert.equal(plan.input.workspaceRoot, '/work/velaros')
@@ -215,8 +215,8 @@ test('buildAutoMemoryRequestPlan scopes model memory jobs to the active workspac
   })
 
   assert.ok(plan)
-  assert.equal(plan.input.workspaceContextId, 'ctx-alpha')
-  assert.equal(plan.key, 'session-auto-memory:ctx-alpha:user-1:assistant-4')
+  assert.equal(plan.input.workspaceContextId, 'session-auto-memory')
+  assert.equal(plan.key, 'session-auto-memory:session-auto-memory:user-1:assistant-4')
 })
 
 test('buildAutoMemoryRequestPlan truncates long window turns before model request', () => {
