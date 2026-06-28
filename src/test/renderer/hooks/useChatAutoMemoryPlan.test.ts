@@ -79,7 +79,6 @@ function completedSession(question: string, answer: string) {
 function completedProjectSessionWithTurns(turns: Array<[string, string]>) {
   return {
     ...completedSessionWithTurns(turns, '/work/velaros'),
-    activeWorkspaceContextId: 'ctx-auto-memory',
   }
 }
 
@@ -213,7 +212,6 @@ test('buildAutoMemoryRequestPlan scopes model memory jobs to the active workspac
       ['修复 alpha 记忆页异常', '根因是 alpha 空数组处理不完整，已补测试。'],
       ['总结 alpha 实现结论', 'alpha 项目记忆必须只写回 alpha 工作区上下文。'],
     ]),
-    activeWorkspaceContextId: 'ctx-alpha',
   })
 
   assert.ok(plan)

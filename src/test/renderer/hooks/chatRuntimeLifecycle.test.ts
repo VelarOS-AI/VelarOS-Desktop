@@ -48,9 +48,11 @@ function createSession(
 ): ChatSession {
   return {
     id: 'session-1',
+    folderId: 'session-1',
+    rootPath: null,
+    browserSiteUrl: null,
     kind: 'chat',
     title: 'Test',
-    titleManuallyEdited: false,
     createdAt: 1,
     updatedAt: 1,
     goalMode: false,
@@ -58,10 +60,7 @@ function createSession(
     pureChatMode: false,
     selectedProvider: null,
     selectedModel: '',
-    projectRef: null,
     workspaceVersion: 0,
-    activeWorkspaceContextId: 'ctx-main',
-    workspaceContexts: [],
     messages: [],
     messageRunMarkers: [],
     isStreaming,

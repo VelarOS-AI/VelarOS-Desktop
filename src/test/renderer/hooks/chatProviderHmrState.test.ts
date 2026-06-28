@@ -57,8 +57,9 @@ test('HMR snapshot reuses the active chat state instead of creating a fresh sess
 test('HMR snapshot falls back when the cached active session is invalid', () => {
   const snapshot = normalizeChatProviderHmrSnapshot({
     state: {
+      folders: [],
       sessions: [],
-      activeSessionId: 'missing-session',
+      activeFolderId: 'missing-session',
     },
     conversationVersion: 5,
     diskSessionHydrated: true,

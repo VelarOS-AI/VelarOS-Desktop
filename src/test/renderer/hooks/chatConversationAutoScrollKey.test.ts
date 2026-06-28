@@ -50,21 +50,18 @@ test('conversation scroll position scope includes the active workspace context',
   assert.equal(
     resolveChatConversationScrollScopeKey({
       id: 'session-scroll',
-      activeWorkspaceContextId: 'ctx-alpha',
     }),
     'session-scroll:workspace:ctx-alpha'
   )
   assert.equal(
     resolveChatConversationScrollScopeKey({
       id: 'session-scroll',
-      activeWorkspaceContextId: 'ctx-beta',
     }),
     'session-scroll:workspace:ctx-beta'
   )
   assert.equal(
     resolveChatConversationScrollScopeKey({
       id: 'session-scroll',
-      activeWorkspaceContextId: '   ',
     }),
     'session-scroll'
   )
