@@ -1,6 +1,5 @@
 import React from 'react'
 import {
-  CardsIcon,
   ChartBarIcon,
   CursorClickIcon,
   FileCodeIcon,
@@ -101,8 +100,6 @@ export function getManualTestPromptIcon(promptId: string): React.ReactNode {
       return <FolderOpenIcon size={14} />
     case 'workspace-add-approval':
       return <FolderPlusIcon size={14} />
-    case 'workspace-switch-suggestion':
-      return <CardsIcon size={14} />
     case 'workspace-package-read':
       return <FileTextIcon size={14} />
     case 'confirmation-card':

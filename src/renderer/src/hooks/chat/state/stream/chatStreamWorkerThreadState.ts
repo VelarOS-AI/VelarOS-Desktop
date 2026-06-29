@@ -10,7 +10,6 @@ import type {
   ToolCallBlock,
   UserActionCard,
   WorkspaceAutoApprovalNotice,
-  WorkspaceSwitchSuggestion,
 } from '@velaros/core/types'
 import {
   extractSerializationHintsFromToolInput,
@@ -369,18 +368,6 @@ function appendNotice(
             messages,
             threadId,
             { type: 'user-action-card', card: payload as UserActionCard },
-            timestamp
-          )
-    case 'workspace-switch':
-      return hasNoticeBlock(
-        messages,
-        (block) => block.type === 'workspace-switch-suggestion' && block.suggestion.id === id
-      )
-        ? messages
-        : appendAssistantBlock(
-            messages,
-            threadId,
-            { type: 'workspace-switch-suggestion', suggestion: payload as WorkspaceSwitchSuggestion },
             timestamp
           )
     case 'system-tool-install':

@@ -1050,9 +1050,9 @@ test('createRuntimePromptSegments requests silent browser plugin activation befo
     .dynamicParts.find((part) => part.id === 'runtime.browser-intent')
 
   assert.ok(browserIntent)
-  // 浏览器是独立工作区：不再走 plugin:browser 静默启用，改派浏览器子 agent 或申请整体切换。
+  // 浏览器是独立工作区：不再走 plugin:browser 静默启用，改派浏览器子 agent（系统不支持 agent 切换工作区）。
   assert.match(browserIntent.text, /dispatch_agent/)
-  assert.match(browserIntent.text, /workspace_switch_root/)
+  assert.doesNotMatch(browserIntent.text, /workspace_switch_root/)
   assert.match(browserIntent.text, /enter_browser_site/)
   assert.doesNotMatch(browserIntent.text, /plugin:browser|capability:browser/)
   assert.doesNotMatch(browserIntent.text, /tool_read/)

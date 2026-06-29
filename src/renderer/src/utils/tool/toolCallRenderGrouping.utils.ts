@@ -151,11 +151,9 @@ export function buildToolRenderSegments(
                 ? `capability-auto-approval:${block.notice.id}`
                 : block.type === 'user-action-card'
                   ? `user-action-card:${block.card.id}`
-                  : block.type === 'workspace-switch-suggestion'
-                    ? `workspace-switch:${block.suggestion.id}`
-                    : block.type === 'workspace-auto-approval'
-                      ? `workspace-auto-approval:${block.notice.id}`
-                      : `text:${index}`,
+                  : block.type === 'workspace-auto-approval'
+                    ? `workspace-auto-approval:${block.notice.id}`
+                    : `text:${index}`,
     })
   })
 

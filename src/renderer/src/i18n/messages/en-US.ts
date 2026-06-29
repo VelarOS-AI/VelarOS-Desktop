@@ -1079,11 +1079,6 @@ export const enUSMessages = {
       'Verify that project binding is handled by session navigation, not in-session root switching.',
     manualTestWorkspaceAddPrompt:
       'Use workspace_roots to inspect the current project root. If /tmp is not the active root, only say that the /tmp project session must be opened; do not try to switch.',
-    manualTestWorkspaceSwitchTitle: 'Read-only workspace roots',
-    manualTestWorkspaceSwitchDescription:
-      'Verify that workspace_roots only lists roots and does not produce switch suggestions or approval cards.',
-    manualTestWorkspaceSwitchPrompt:
-      'Use workspace_roots to list the current roots and active root. Do not add, remove, or switch workspaces.',
     manualTestWorkspaceReadTitle: 'Read file in current workspace',
     manualTestWorkspaceReadDescription:
       'Verify that the model prioritizes the active workspace and read actions do not require extra approval.',
@@ -2233,20 +2228,6 @@ export const enUSMessages = {
     tellModel: 'Tell model',
     doNotInstall: 'Do not install',
   },
-  workspaceSwitchSuggestion: {
-    title: 'Switch workspace?',
-    compactDescription: 'Future tools will use this project by default.',
-    description:
-      'The model can keep working, but switching makes future prompts and default tools use this project.',
-    approve: 'Switch',
-    reject: 'Dismiss',
-    switchedTitle: 'Workspace switched',
-    switchedDescription: 'Now using {root}.',
-    switchFailed: 'Workspace switch failed',
-    handoffFromSystem: 'Handed off from System workspace',
-    handoffFromBrowser: 'Handed off from Browser workspace',
-    handoffFromProject: 'Handed off from Project workspace',
-  },
   workspaceAutoApproval: {
     title: 'Workspace approval auto-approved',
     description: 'The current session permission mode allowed this workspace confirmation.',
@@ -3062,7 +3043,6 @@ export const enUSMessages = {
       global_search: 'Global search',
       workspace_roots: 'Workspace roots',
       workspace_add_root: 'Add workspace root',
-      workspace_switch_root: 'Switch workspace root',
       refresh_shell_environment: 'Refresh shell environment',
       list_background_tasks: 'Background tasks',
       terminate_background_task: 'Terminate background task',
@@ -3306,8 +3286,7 @@ export const enUSMessages = {
       list_open_ports: 'List currently listening ports.',
       global_search: 'Search paths and file content outside the active workspace.',
       workspace_roots: 'Read-only list of project workspace roots visible to the current session.',
-      workspace_add_root: 'Add a project directory and activate it as the workspace root.',
-      workspace_switch_root: 'Switch the active workspace root for the current session.',
+      workspace_add_root: 'Register a project directory into the current session (no activation or switch).',
       refresh_shell_environment: 'Reload the login shell environment and PATH.',
       list_background_tasks: 'List background commands and long-running task state.',
       terminate_background_task: 'Terminate a background task tracked by the current session.',

@@ -12,7 +12,6 @@ import type {
   ToolCategoryId,
   UserActionCard,
   WorkspaceAutoApprovalNotice,
-  WorkspaceSwitchSuggestion,
 } from '@velaros/core/types'
 import {
   extractSerializationHintsFromToolInput,
@@ -139,18 +138,6 @@ function hasShownCapabilityAutoApprovalNotice(session: ChatSession): boolean {
 function hasShownUserActionCard(session: ChatSession, card: UserActionCard): boolean {
   return session.messages.some((message) =>
     message.blocks.some((block) => block.type === 'user-action-card' && block.card.id === card.id)
-  )
-}
-
-function hasShownWorkspaceSwitchSuggestion(
-  session: ChatSession,
-  suggestion: WorkspaceSwitchSuggestion
-): boolean {
-  return session.messages.some((message) =>
-    message.blocks.some(
-      (block) =>
-        block.type === 'workspace-switch-suggestion' && block.suggestion.id === suggestion.id
-    )
   )
 }
 
@@ -424,7 +411,7 @@ export function applyToolResultToSession(
 
 /**
  * 处理独立 notice 事件（capability-auto-approval / user-action-card /
- * workspace-auto-approval / workspace-switch / system-tool-install），将对应 block 或
+ * workspace-auto-approval / system-tool-install），将对应 block 或
  * runtime 更新写入 session。
  */
 export function applyNoticeToSession(
@@ -460,12 +447,6 @@ export function applyNoticeToSession(
           ],
         },
       }
-    }
-
-    case 'workspace-switch': {
-      const suggestion = event.payload as WorkspaceSwitchSuggestion
-      if (!suggestion?.id || hasShownWorkspaceSwitchSuggestion(session, suggestion)) return session
-      return appendAssistantBlock(session, { type: 'workspace-switch-suggestion', suggestion })
     }
 
     case 'user-action-card': {

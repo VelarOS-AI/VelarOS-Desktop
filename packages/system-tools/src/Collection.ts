@@ -33,7 +33,6 @@ const rawSystemTools = {
   terminate_background_task: systemRuntimeTools.terminate_background_task,
   workspace_roots: systemWorkspaceTools.workspace_roots,
   workspace_add_root: systemWorkspaceTools.workspace_add_root,
-  workspace_switch_root: systemWorkspaceTools.workspace_switch_root,
 }
 
 const rawSystemExtensionTools = {

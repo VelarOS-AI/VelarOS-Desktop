@@ -323,7 +323,6 @@ export function hasVisibleSegmentContent(segment: ToolRenderSegment): boolean {
     case 'capability-auto-approval':
     case 'html-artifact':
     case 'user-action-card':
-    case 'workspace-switch-suggestion':
     case 'memory-save-card':
     case 'scheduled-task-proposal':
       return true

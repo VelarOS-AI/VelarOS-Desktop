@@ -20,12 +20,10 @@ import {
   serializeToolResultForModel,
 } from '@velaros/core/utils/toolResultSerialization'
 
-import { runToolBatch } from '../../../main/tools/collections/builtin/Categories'
 import { builtinTools } from '../../../main/tools/collections/builtin/Collection'
 import { timedToolCallTools } from '../../../main/tools/collections/builtin/TimedToolCall.tool'
 import { workspaceInspectTools } from '../../../main/tools/collections/workspace/Collection'
 import {
-  structureToolDescriptionForModel,
   structureToolDescriptionsForCategory,
 } from '../../../main/tools/ToolDescription'
 
@@ -80,29 +78,12 @@ Reflect.set(globalThis, 'Log', {
   }),
 })
 
-const staleToolBatchImplementationText = /后续任务实现|待实现/
 const legacyBuiltinTools = structureToolDescriptionsForCategory(
   {
     ...timedToolCallTools,
   },
   'general'
 )
-
-function stringifyToolResult(value: unknown): string {
-  if (typeof value === 'string') return value
-  if (value === null || value === undefined) return ''
-  if (value instanceof Error) return `${value.name}\n${value.message}\n${value.stack ?? ''}`
-  if (typeof value !== 'object') return String(value)
-  if (Array.isArray(value)) return value.map(stringifyToolResult).join('\n')
-
-  return Object.values(value as Record<string, unknown>)
-    .map(stringifyToolResult)
-    .join('\n')
-}
-
-function assertNoStaleToolBatchImplementationText(value: unknown): void {
-  assert.doesNotMatch(stringifyToolResult(value), staleToolBatchImplementationText)
-}
 
 function createGoalToolTestContext() {
   const artifacts: any[] = []
@@ -2370,7 +2351,6 @@ test('tool_map keeps the static guide but isolates project workspace tools from 
         'tool_reflect',
         'workspace_roots',
         'workspace_add_root',
-        'workspace_switch_root',
       ],
       listToolCategories: () => [
         {
@@ -2385,11 +2365,6 @@ test('tool_map keeps the static guide but isolates project workspace tools from 
             {
               name: 'workspace_add_root',
               description: '将项目目录加入当前会话。',
-              permissions: ['workspace:root'],
-            },
-            {
-              name: 'workspace_switch_root',
-              description: '切换当前会话 active workspace root。',
               permissions: ['workspace:root'],
             },
           ],
@@ -2511,7 +2486,6 @@ test('tool_map guide lists resident bootstrap tools in the fixed tool space', as
         'tool_reflect',
         'workspace_roots',
         'workspace_add_root',
-        'workspace_switch_root',
         'show_user_action_cards',
       ],
       listToolCategories: () => [
@@ -2522,7 +2496,6 @@ test('tool_map guide lists resident bootstrap tools in the fixed tool space', as
             { name: 'tool_map', description: '工具地图。', permissions: [] },
             { name: 'workspace_roots', description: '只读列出工作区 root。', permissions: [] },
             { name: 'workspace_add_root', description: '加入工作区 root。', permissions: [] },
-            { name: 'workspace_switch_root', description: '切换工作区 root。', permissions: [] },
             { name: 'show_user_action_cards', description: '请求用户动作。', permissions: [] },
           ],
         },
@@ -2541,7 +2514,7 @@ test('tool_map guide lists resident bootstrap tools in the fixed tool space', as
   )
   assert.equal(residentTools.get('workspace_roots'), true)
   assert.equal(residentTools.get('workspace_add_root'), true)
-  assert.equal(residentTools.get('workspace_switch_root'), true)
+  assert.equal(residentTools.has('workspace_switch_root'), false)
   assert.equal(residentTools.get('show_user_action_cards'), true)
   assert.equal(residentTools.has('switch_tool_surface_profile'), false)
   assert.equal(residentTools.has('suggest_system_tool_install'), true)
@@ -3519,11 +3492,6 @@ test('tool_replace cannot page in a project tool that is isolated from the syste
             {
               name: 'workspace_add_root',
               description: '将项目目录加入当前会话。',
-              permissions: ['workspace:root'],
-            },
-            {
-              name: 'workspace_switch_root',
-              description: '切换当前会话 active workspace root。',
               permissions: ['workspace:root'],
             },
           ],

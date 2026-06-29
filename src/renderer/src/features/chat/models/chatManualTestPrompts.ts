@@ -38,7 +38,7 @@ export const ChatManualSmokeTestConfig: ChatManualSmokeTestConfigEntry[] = [
   },
   {
     id: 'workspace-readonly-roots',
-    scope: 'workspace-switch',
+    scope: 'workspace-roots',
     title: '只读工作区 roots',
     description: '验证 workspace_roots 只读列出 roots，不产生切换建议或授权卡。',
     useWhen:
@@ -90,12 +90,6 @@ export function buildChatManualTestPrompts(t: Translate): ChatManualTestPrompt[]
       title: t('chat.manualTestWorkspaceAddTitle'),
       description: t('chat.manualTestWorkspaceAddDescription'),
       prompt: t('chat.manualTestWorkspaceAddPrompt'),
-    },
-    {
-      id: 'workspace-switch-suggestion',
-      title: t('chat.manualTestWorkspaceSwitchTitle'),
-      description: t('chat.manualTestWorkspaceSwitchDescription'),
-      prompt: t('chat.manualTestWorkspaceSwitchPrompt'),
     },
     {
       id: 'workspace-package-read',

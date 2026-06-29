@@ -44,7 +44,6 @@ import type {
   WorkspaceRunVerificationOptions,
   WorkspaceSearchMatch,
   WorkspaceSearchOptions,
-  WorkspaceSwitchSuggestion,
   WorkspaceVerificationRunResult,
 } from '@velaros/core/types'
 import type { WorkspaceKernel } from '@velaros/workspace'
@@ -161,11 +160,10 @@ export interface ToolWorkspaceApi {
   kernel: () => Promise<WorkspaceKernel>
   /** 返回指定 root 的工作区内核实例，用于只读跨执行根画像。 */
   kernelForRoot: (rootPath: string) => Promise<WorkspaceKernel>
-  /** 写入/切换工作区前的授权检查。 */
+  /** 登记项目 root 前的授权检查（系统不再支持 agent 切换工作区，仅 add 语义）。 */
   prepareWorkspaceSwitch: (
     path: string,
-    reason: string,
-    options?: WorkspaceSwitchPreparationOptions
+    reason: string
   ) => Promise<WorkspaceAuthorizationDecision>
   /** 工作区相关操作前确认目标项目已激活；必要时请求进入/切换工作区。 */
   prepareMutationWorkspace: (
@@ -265,14 +263,6 @@ export interface WorkspaceMutationAuthorizationInput {
   activate?: boolean
 }
 
-export interface WorkspaceSwitchPreparationOptions {
-  action?: 'add' | 'switch'
-  /** agent 写给目标工作区的接力任务，用户确认切换后作为开场用户消息注入并启动 agent 循环。 */
-  task?: string
-  /** 显式切换（workspace_switch_root）：阻断 origin run 等用户确认；mutation 触发的切换不设。 */
-  interactive?: boolean
-}
-
 export type WorkspaceMutationAuthorizationScope = 'operation' | 'workspace'
 
 /** 工作区授权决策结果。 */
@@ -289,10 +279,8 @@ export interface WorkspaceAuthorizationDecision {
   rejectionMessage: Nullable<string>
   /** 成功或拒绝的可读说明。 */
   message: string
-  /** 本次没有立即切换，而是发出了非阻塞建议卡。 */
+  /** 本次没有立即激活，而是发出了非阻塞提示。 */
   deferred?: boolean
-  /** 非阻塞工作区切换建议；用户可在 UI 上选择是否执行。 */
-  workspaceSwitchSuggestion?: WorkspaceSwitchSuggestion
   /** 会话风险确认自动批准触发时的可见 UI 记录。 */
   workspaceAutoApprovalNotice?: WorkspaceAutoApprovalNotice
   /** 本次确认是否由会话风险确认策略完成。 */

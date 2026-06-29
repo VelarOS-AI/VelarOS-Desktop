@@ -17,7 +17,6 @@ import type {
 import { useHtmlArtifactRepairBridge } from '@hooks/chat/bridges/useHtmlArtifactRepairBridge'
 import { usePromptFeaturesEnabledBridge } from '@hooks/chat/bridges/usePromptFeaturesEnabledBridge'
 import { useWidgetPromptBridge } from '@hooks/chat/bridges/useWidgetPromptBridge'
-import { useWorkspaceSwitchContinueBridge } from '@hooks/chat/bridges/useWorkspaceSwitchContinueBridge'
 import { useChatComposerDraftState } from '@hooks/chat/composer/useChatComposerDraftState'
 import { useChatComposerOptions } from '@hooks/chat/composer/useChatComposerOptions'
 import { useChatComposerSubmission } from '@hooks/chat/composer/useChatComposerSubmission'
@@ -275,26 +274,6 @@ export function useChatPageComposerDraftQueueSubmission({
 
   usePromptFeaturesEnabledBridge({
     onPromptFeaturesEnabled: handlePromptFeaturesEnabled,
-    sessionId: currentSession.id,
-    workspaceContextId: currentSession.id,
-  })
-
-  // 批准整体切换工作区后自动续跑：发一条 guidance 消息，让 agent 在新工作区继续之前暂停的任务。
-  const handleWorkspaceSwitchedContinue = useMemoizedFn(
-    async ({ targetPath }: { targetPath: string }): Promise<void> => {
-      const text = `已切换到工作区「${targetPath}」。请在新工作区继续执行之前因切换工作区而暂停的任务。`
-      await sendMessage({
-        displayText: text,
-        summary: text.truncate(160),
-        attachments: [],
-        isGuidance: true,
-        serialized: { role: 'user', textBlocks: [text], toolCalls: [] },
-      })
-    }
-  )
-
-  useWorkspaceSwitchContinueBridge({
-    onContinue: handleWorkspaceSwitchedContinue,
     sessionId: currentSession.id,
     workspaceContextId: currentSession.id,
   })

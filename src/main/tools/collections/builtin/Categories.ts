@@ -353,7 +353,6 @@ function isControlRoleToolPage(card: ToolDiscoveryCard): boolean {
 const WorkspaceRootSetupToolNames = [
   'workspace_roots',
   'workspace_add_root',
-  'workspace_switch_root',
 ] as const
 const WorkspaceRootSetupPageIds = WorkspaceRootSetupToolNames.map((name) => `tool:${name}`)
 
@@ -381,13 +380,13 @@ function buildToolDependencyGuides(card: ToolDiscoveryCard): ToolDependencyGuide
       state: 'requires_user_action',
       required: true,
       summary:
-        '工作区类工具必须先有 active workspace root；先确认 roots，用户已给目标路径时可直接加入或切换项目。',
+        '工作区类工具必须先有 active workspace root；先确认 roots，用户已给目标路径时可登记项目（add_root）。系统不支持 agent 切换工作区，进入项目须用户手动切换或派子 agent。',
       pageId: 'tool:workspace_add_root',
       pageIn: WorkspaceRootSetupPageIds,
       nextTool: 'workspace_add_root',
       reasonKeys: ['workspace.missing_root'],
       activationHint:
-        '先 tool_replace(pageIn:["tool:workspace_roots","tool:workspace_add_root","tool:workspace_switch_root"])；下一轮用 workspace_roots(action:list) 确认 roots。若用户已给目标目录，直接调用 workspace_add_root 或 workspace_switch_root。',
+        '先 tool_replace(pageIn:["tool:workspace_roots","tool:workspace_add_root"])；下一轮用 workspace_roots(action:list) 确认 roots。若用户已给目标目录，调用 workspace_add_root 登记，再派 dispatch_agent 子 agent 进入。',
     })
   }
 
@@ -631,7 +630,7 @@ function buildToolActivationGuide(card: ToolDiscoveryCard): ToolActivationGuide 
     return withActivationDependencies(card, {
       method: 'request_user_action',
       summary: missingWorkspaceRoot
-        ? '缺少 active workspace root；先确认 roots，用户已给目标目录时调用 workspace_add_root 或 workspace_switch_root。'
+        ? '缺少 active workspace root；先确认 roots，用户已给目标目录时调用 workspace_add_root 登记（再派子 agent 进入）。'
         : pluginUserAction
           ? '外部连接器或用户侧动作尚未完成；先用 show_user_action_cards 请求用户动作。'
           : '需要先完成用户动作；查看 reasons 决定是工作区、插件还是连接器。',
@@ -1883,8 +1882,8 @@ function buildReplaceNextTurnHint(input: {
   missingWorkspaceRoot: boolean
 }): string {
   if (input.missingWorkspaceRoot) {
-    if (!input.recommendedTools.isEmpty) return '检测到目标工具缺少 active workspace root；不要重复 page-in 原工具，也不要只发 acknowledge。下一步先调用 workspace_roots(action=list) 确认 roots；如果用户已给目标目录，直接调用 workspace_add_root 或 workspace_switch_root 进入目标项目。'
-    if (!input.recommendedPageIn.isEmpty) return `检测到目标工具缺少 active workspace root；不要重复 page-in 原工具，也不要只发 acknowledge。先换入 ${input.recommendedPageIn.join(', ')}；下一轮确认 roots，或在用户已给目标目录时调用 workspace_add_root/workspace_switch_root。`
+    if (!input.recommendedTools.isEmpty) return '检测到目标工具缺少 active workspace root；不要重复 page-in 原工具，也不要只发 acknowledge。下一步先调用 workspace_roots(action=list) 确认 roots；如果用户已给目标目录，调用 workspace_add_root 登记后派 dispatch_agent 子 agent 进入（系统不支持 agent 切换工作区）。'
+    if (!input.recommendedPageIn.isEmpty) return `检测到目标工具缺少 active workspace root；不要重复 page-in 原工具，也不要只发 acknowledge。先换入 ${input.recommendedPageIn.join(', ')}；下一轮确认 roots，或在用户已给目标目录时调用 workspace_add_root 登记后派子 agent 进入。`
     return `检测到目标工具缺少 active workspace root；不要重复 page-in 原工具，也不要只发 acknowledge。${input.userActionHint ?? '请用户提供目标项目目录，或先在界面中加入/切换 active workspace root。'}`
   }
 

@@ -594,11 +594,6 @@ const DefaultToolMetadataByName = Object.fromEntries([
     exposure: residentToolExposure(7),
     render: { leadingKind: 'workspace-roots' },
   }),
-  metadataEntry('workspace_switch_root', {
-    categoryId: 'general',
-    exposure: residentToolExposure(8),
-    render: { leadingKind: 'workspace-roots' },
-  }),
   ...metadataEntries(['discover_projects', 'list_recent_projects'], {
     render: { leadingKind: 'project-catalog' },
   }),

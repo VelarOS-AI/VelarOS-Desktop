@@ -31,7 +31,7 @@ const conversationTools = Object.keys(builtinTools)
 /** 记忆和知识工具通常作为上下文能力一起给角色。 */
 const contextTools = getToolNamesForCategories(['memory', 'knowledge'])
 /** 项目 root 导航工具物理来自 system-control，但模型应在各角色里直接可用。 */
-const workspaceRootTools = ['workspace_roots', 'workspace_add_root', 'workspace_switch_root']
+const workspaceRootTools = ['workspace_roots', 'workspace_add_root']
 
 /**
  * 内置角色注册表。

@@ -98,7 +98,7 @@ const searchKnowledge = defineMemoryTool<{
   summary: '搜索工作区 knowledge。',
   suitable: ['召回文档或代码知识。'],
   forbidden: ['不要替代读取已知文件。'],
-  usage: ['传 query；无 active workspace root 时传 workspaceRoot，或先 workspace_add_root/workspace_switch_root。'],
+  usage: ['传 query；无 active workspace root 时传 workspaceRoot，或先 workspace_add_root 登记项目。'],
   examples: [{ query: "auth token refresh", limit: 5 }],
   notes: ['绑定工作区；不跨项目兜底。'],
   schema: z.object({

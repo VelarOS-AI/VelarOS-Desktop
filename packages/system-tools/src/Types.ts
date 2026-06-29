@@ -59,17 +59,16 @@ export interface WorkspaceAuthorizationDecision {
   rejectionMessage: Nullable<string>
   message: string
   deferred?: boolean
-  workspaceSwitchSuggestion?: unknown
   workspaceAutoApprovalNotice?: unknown
   autoApproved?: boolean
   authorizationScope?: 'operation' | 'workspace'
 }
 
 export interface SystemToolWorkspaceApi {
+  // 只登记项目 root（add 语义）；系统不再支持 agent 切换工作区。
   prepareWorkspaceSwitch: (
     path: string,
-    reason: string,
-    options?: { action?: 'add' | 'switch'; task?: string; interactive?: boolean }
+    reason: string
   ) => Promise<WorkspaceAuthorizationDecision>
 }
 

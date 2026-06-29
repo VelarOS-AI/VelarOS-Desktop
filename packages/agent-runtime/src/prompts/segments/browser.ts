@@ -26,8 +26,7 @@ export function createBrowserRuntimePromptSegments(
           case 'request-browser-plugin':
             lines.push(
               '- 需要检查网页时以内部浏览器为目标；浏览器是独立工作区，当前工作区不直接暴露浏览器工具。',
-              '- 优先用 dispatch_agent(target:{kind:"browser"}) 派浏览器子 agent 去目标网站执行（侧边栏后台，无需用户批准）。',
-              '- 若需要把工作主体整体切到浏览器工作区，用 workspace_switch_root 申请切换（需用户批准）；进入后第一步 enter_browser_site，再 inspect/screenshot/受控页面动作。'
+              '- 用 dispatch_agent(target:{kind:"browser"}) 派浏览器子 agent 去目标网站执行（侧边栏后台，无需用户批准）：进入后第一步 enter_browser_site，再 inspect/screenshot/受控页面动作。系统不支持 agent 主动切换工作区，需要用户操作浏览器工作区请由用户手动切换。'
             )
             break
           case 'enter-site':

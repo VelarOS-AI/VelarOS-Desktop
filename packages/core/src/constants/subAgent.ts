@@ -65,7 +65,6 @@ const SubAgentBlockedToolNames = [
   'update_goal',
   'update_plan',
   'workspace_add_root',
-  'workspace_switch_root',
   'request_confirmation',
   'show_user_action_cards',
   'read_background_job_output',

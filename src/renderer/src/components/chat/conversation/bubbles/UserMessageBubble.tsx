@@ -1,12 +1,11 @@
 import { memo, type ReactElement, useEffect, useMemo, useState } from 'react'
-import { CursorClickIcon, SignInIcon, SignpostIcon } from '@phosphor-icons/react'
+import { CursorClickIcon, SignpostIcon } from '@phosphor-icons/react'
 
 import type {
   ChatAttachmentMeta,
   ChatMessage,
   SerializedImageAttachment,
 } from '@velaros/core/types'
-import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
 import { Text } from '@velaros/ui/primitives/display/Text'
 import { ImagePreviewDialog } from '@velaros/ui/primitives/overlays/ImagePreviewDialog'
@@ -93,19 +92,8 @@ function UserMessageBubbleInner({
       : guidanceStatus === 'sent'
         ? t('chat.guidedConversation')
         : null
-  // 该用户消息从其他工作区「转交」过来时，标注来源工作区（仿引导消息小标记）。
-  const handoffLabel =
-    message.handoffFromSpace === WorkspaceSpaceKind.System
-      ? t('workspaceSwitchSuggestion.handoffFromSystem')
-      : message.handoffFromSpace === WorkspaceSpaceKind.Browser
-      ? t('workspaceSwitchSuggestion.handoffFromBrowser')
-      : message.handoffFromSpace === WorkspaceSpaceKind.Project
-        ? t('workspaceSwitchSuggestion.handoffFromProject')
-        : null
-  const statusLabel = handoffLabel ?? guidanceLabel
-  const statusIcon = handoffLabel ? (
-    <SignInIcon size={11} weight="bold" className={styles.guidedInputLabelIcon} />
-  ) : guidanceLabel ? (
+  const statusLabel = guidanceLabel
+  const statusIcon = guidanceLabel ? (
     <SignpostIcon
       size={11}
       weight={guidanceStatus === 'sent' ? 'fill' : 'regular'}
@@ -120,11 +108,11 @@ function UserMessageBubbleInner({
       data-guided-input={optionalWhenLazy(isGuidedInput, () => 'true')}
     >
       <div className={styles.userRow}>
-        {(hasUserActions || guidanceLabel || handoffLabel) && (
+        {(hasUserActions || guidanceLabel) && (
           <div
             className={cx(
               'userLeftMeta',
-              optionalWhenLazy(guidanceLabel || handoffLabel, () => 'userLeftMetaWithGuidance')
+              optionalWhenLazy(guidanceLabel, () => 'userLeftMetaWithGuidance')
             )}
           >
             {hasUserActions && (

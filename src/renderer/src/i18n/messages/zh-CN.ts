@@ -1024,11 +1024,6 @@ export const zhCNMessages = {
     manualTestWorkspaceAddDescription: '验证项目绑定由会话导航完成，而不是模型在会话内切 root。',
     manualTestWorkspaceAddPrompt:
       '请用 workspace_roots 查看当前项目 root；如果 /tmp 不是当前 active root，只说明需要切到 /tmp 的项目会话，不要尝试切换。',
-    manualTestWorkspaceSwitchTitle: '只读工作区 roots',
-    manualTestWorkspaceSwitchDescription:
-      '验证 workspace_roots 只读列出 roots，不产生切换建议或授权卡。',
-    manualTestWorkspaceSwitchPrompt:
-      '请用 workspace_roots 列出当前 roots 和 active root。不要加入、移除或切换工作区。',
     manualTestWorkspaceReadTitle: '当前工作区读文件',
     manualTestWorkspaceReadDescription: '验证模型优先操作当前工作区，读操作不需要额外授权。',
     manualTestWorkspaceReadPrompt:
@@ -2152,19 +2147,6 @@ export const zhCNMessages = {
     tellModel: '告诉模型',
     doNotInstall: '不安装',
   },
-  workspaceSwitchSuggestion: {
-    title: '切换工作区？',
-    compactDescription: '后续工具将默认使用该项目。',
-    description: '模型会继续执行；切换后，后续提示词和默认工具会使用这个项目。',
-    approve: '切换',
-    reject: '忽略',
-    switchedTitle: '已切换工作区',
-    switchedDescription: '当前工作区已切换为 {root}。',
-    switchFailed: '切换工作区失败',
-    handoffFromSystem: '由系统工作区转交',
-    handoffFromBrowser: '由浏览器工作区转交',
-    handoffFromProject: '由项目工作区转交',
-  },
   workspaceAutoApproval: {
     title: '已自动批准工作区授权',
     description: '当前会话权限模式已允许这次工作区确认。',
@@ -2940,7 +2922,6 @@ export const zhCNMessages = {
       global_search: '全局搜索',
       workspace_roots: '工作区 roots',
       workspace_add_root: '加入工作区 root',
-      workspace_switch_root: '切换工作区 root',
       refresh_shell_environment: '刷新 Shell 环境',
       list_background_tasks: '后台任务',
       terminate_background_task: '终止后台任务',
@@ -3135,8 +3116,7 @@ export const zhCNMessages = {
       list_open_ports: '列出当前正在监听的端口。',
       global_search: '在工作区之外做全局路径和内容搜索。',
       workspace_roots: '只读列出当前会话可见的项目工作区 root。',
-      workspace_add_root: '加入项目目录并激活为当前工作区 root。',
-      workspace_switch_root: '切换当前会话的活动工作区 root。',
+      workspace_add_root: '把项目目录登记进当前会话（不激活、不切换）。',
       refresh_shell_environment: '重新加载登录 shell 环境和 PATH。',
       list_background_tasks: '列出后台命令和长期任务状态。',
       terminate_background_task: '终止当前会话记录的后台任务。',

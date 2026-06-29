@@ -196,7 +196,6 @@ function cloneToolResult(
       key === 'systemToolSuggestion' ||
       key === 'capabilityAutoApprovalNotice' ||
       key === 'userActionCards' ||
-      key === 'workspaceSwitchSuggestion' ||
       key === 'workspaceAutoApprovalNotice'
     ) {
       continue
@@ -401,9 +400,7 @@ function compactToolInputValue(
   seen: WeakSet<object> = new WeakSet()
 ): unknown {
   if (isString(value)) {
-    if (parentKey === 'widget_code' && value.length <= WidgetCodeModelReplayMaxLength) {
-      return value
-    }
+    if (parentKey === 'widget_code' && value.length <= WidgetCodeModelReplayMaxLength) return value
 
     const isLikelyLargeToolField =
       !!parentKey &&

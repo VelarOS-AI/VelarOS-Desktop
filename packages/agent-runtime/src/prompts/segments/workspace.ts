@@ -192,10 +192,10 @@ export function createWorkspaceRuntimePromptSegments(
       text: [
         '文件放置：临时文件、导出稿、一次性脚本和测试产物放系统工作区；项目代码、配置和仓库资产放项目工作区。',
         '工作空间分为项目工作区、浏览器工作区、系统工作区三套并列空间，三者互斥；隐藏共享空间只承载会话载荷、日志和内部工具文件，不作为前端可选工作区呈现。',
-        '系统工具默认在系统工作区运行；需要跨区使用其他空间的工具时，优先派遣子 Agent 到对应空间执行，或在工作重心转移时先切换到目标工作区。',
-        '需要读取、执行或修改另一个项目时，先用 workspace_roots 确认当前 roots；用户明确给出目标目录时用 workspace_add_root 或 workspace_switch_root 进入目标项目。',
-        '跨项目改动按项目分开处理：每次切换项目后都要重新读取目标文件和状态，再 prepare/apply；不要复用上一个项目的文件证据。',
-        'workspace_roots 只读确认当前会话 roots 和 activeRoot；加入项目用 workspace_add_root，切换项目用 workspace_switch_root。',
+        '系统工具默认在系统工作区运行；需要跨区使用其他空间的工具时，派遣子 Agent（dispatch_agent）到对应空间执行——系统不支持 agent 主动切换工作区。',
+        '需要读取、执行或修改另一个项目时，先用 workspace_roots 确认当前 roots；用户明确给出目标目录时用 workspace_add_root 登记，再派 dispatch_agent 子 agent 到该项目执行。',
+        '跨项目改动按项目分开处理：交给对应项目的子 agent，每个子 agent 都要重新读取目标文件和状态，再 prepare/apply；不要复用其他项目的文件证据。',
+        'workspace_roots 只读确认当前会话 roots 和 activeRoot；登记项目用 workspace_add_root；进入项目由用户手动切换，或派子 agent 访问。',
       ].join('\n'),
     }),
     {

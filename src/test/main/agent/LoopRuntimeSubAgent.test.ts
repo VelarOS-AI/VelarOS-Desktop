@@ -134,7 +134,6 @@ test('sub-agent context never exposes parent orchestration resident controls', (
     'create_goal',
     'update_goal',
     'workspace_add_root',
-    'workspace_switch_root',
     'request_confirmation',
     'show_user_action_cards',
   ]

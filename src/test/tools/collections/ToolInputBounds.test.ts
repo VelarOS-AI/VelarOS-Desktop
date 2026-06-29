@@ -691,18 +691,10 @@ test('workspace root mutation tools expose explicit add and switch schemas', () 
     }).success,
     true
   )
-  assert.equal(
-    systemTools.workspace_switch_root.schema.safeParse({
-      path: '/repo/api',
-      reason: '切换到 API 项目',
-    }).success,
-    true
-  )
   assert.equal(systemTools.workspace_add_root.schema.safeParse({ reason: 'missing path' }).success, false)
   assert.match(systemTools.workspace_add_root.description, /加入/)
-  assert.match(systemTools.workspace_switch_root.description, /切换/)
+  assert.equal((systemTools as Record<string, unknown>).workspace_switch_root, undefined)
   assert.match(systemTools.workspace_roots.description, /workspace_add_root/)
-  assert.match(systemTools.workspace_roots.description, /workspace_switch_root/)
 })
 
 test('search_knowledge describes the no-active-root requirement', () => {
@@ -713,7 +705,6 @@ test('search_knowledge describes the no-active-root requirement', () => {
 
   assert.match(description, /active workspace root/)
   assert.match(description, /workspace_add_root/)
-  assert.match(description, /workspace_switch_root/)
   assert.match(workspaceRootDescription, /active workspace root/)
 })
 

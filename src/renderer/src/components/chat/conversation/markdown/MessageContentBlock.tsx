@@ -10,7 +10,6 @@ import { ScheduledTaskProposalCard } from '@components/chat/conversation/tools/S
 import { SystemToolInstallSuggestionCard } from '@components/chat/conversation/tools/SystemToolInstallSuggestionCard'
 import { UserActionCard } from '@components/chat/conversation/tools/UserActionCard'
 import { shouldRenderUserActionCard } from '@components/chat/conversation/tools/userActionCardVisibility'
-import { WorkspaceSwitchSuggestionCard } from '@components/chat/conversation/tools/WorkspaceSwitchSuggestionCard'
 import type { ChatMessageRunMarker } from '@hooks/chat/runtime/models/chatTypes'
 import { useTimerScope } from '@hooks/generic'
 import { shouldUseLiveTextRenderer } from '@utils/chat/liveTextRendererMode.utils'
@@ -174,13 +173,6 @@ const STRUCTURED_BLOCK_RENDERERS = {
       />
     )
   },
-  'workspace-switch-suggestion': (block, ctx) => (
-    <WorkspaceSwitchSuggestionCard
-      block={block as Extract<ContentBlock, { type: 'workspace-switch-suggestion' }>}
-      sessionId={ctx.sessionId}
-      formatPathForDisplay={ctx.formatPathForDisplay}
-    />
-  ),
   'workspace-auto-approval': () => null,
   'memory-save-card': (block) => (
     <MemorySaveCard block={block as Extract<ContentBlock, { type: 'memory-save-card' }>} />
@@ -418,11 +410,6 @@ function areMessageContentBlockPropsEqual(
       return true
     case 'user-action-card':
       return areUserActionCardBlockPropsEqual(prev, next)
-    case 'workspace-switch-suggestion':
-      return (
-        prev.sessionId === next.sessionId &&
-        prev.formatPathForDisplay === next.formatPathForDisplay
-      )
     case 'system-tool-install-suggestion':
     case 'capability-auto-approval':
     case 'workspace-auto-approval':

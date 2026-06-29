@@ -30,7 +30,6 @@ test('TurnRunner excludes parent orchestration controls from sub-agent tools', (
     tool_map: 'control',
     workspace_roots: 'control',
     workspace_add_root: 'control',
-    workspace_switch_root: 'control',
     request_confirmation: 'control',
     show_user_action_cards: 'control',
     read_background_job_output: 'control',
@@ -47,7 +46,6 @@ test('TurnRunner excludes parent orchestration controls from sub-agent tools', (
       'tool_map',
       'workspace_roots',
       'workspace_add_root',
-      'workspace_switch_root',
       'request_confirmation',
       'show_user_action_cards',
       'read_background_job_output',
@@ -67,7 +65,6 @@ test('TurnRunner excludes parent orchestration controls from sub-agent tools', (
   assert.ok(allowed.includes('tool_map'))
   assert.ok(allowed.includes('workspace_roots'))
   assert.ok(!allowed.includes('workspace_add_root'))
-  assert.ok(!allowed.includes('workspace_switch_root'))
   assert.ok(!allowed.includes('request_confirmation'))
   assert.ok(!allowed.includes('show_user_action_cards'))
   assert.ok(!allowed.includes('switch_run_profile'))

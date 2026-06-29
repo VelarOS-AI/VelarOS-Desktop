@@ -17,7 +17,6 @@ import type {
   WorkspaceRunVerificationOptions,
   WorkspaceSearchMatch,
   WorkspaceSearchOptions,
-  WorkspaceSwitchSuggestion,
   WorkspaceVerificationRunResult,
   WorkspaceVerificationStatus,
 } from '@velaros/core/types'
@@ -43,7 +42,6 @@ export interface WorkspaceAuthorizationDecision {
   rejectionMessage: Nullable<string>
   message: string
   deferred?: boolean
-  workspaceSwitchSuggestion?: WorkspaceSwitchSuggestion
   workspaceAutoApprovalNotice?: WorkspaceAutoApprovalNotice
   autoApproved?: boolean
   authorizationScope?: WorkspaceMutationAuthorizationScope

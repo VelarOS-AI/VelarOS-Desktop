@@ -70,7 +70,6 @@ function extractNoticeFields(result: unknown): {
   const noticeKeys = [
     'systemToolSuggestion',
     'workspaceAutoApprovalNotice',
-    'workspaceSwitchSuggestion',
     'capabilityAutoApprovalNotice',
     'userActionCards',
     'scheduledTaskProposal',
@@ -79,7 +78,6 @@ function extractNoticeFields(result: unknown): {
   const kindMap: Record<string, NoticeLike['kind']> = {
     systemToolSuggestion: 'system-tool-install',
     workspaceAutoApprovalNotice: 'workspace-auto-approval',
-    workspaceSwitchSuggestion: 'workspace-switch',
     capabilityAutoApprovalNotice: 'capability-auto-approval',
     userActionCards: 'user-action-card',
     scheduledTaskProposal: 'scheduled-task-proposal',
@@ -221,7 +219,6 @@ export function resolveToolResultMeta(
 
   const { cleanResult, notices } = extractNoticeFields(result)
 
-  // 判断原始结果里是否有 workspaceSwitchSuggestion（影响 effects 计算）
   const effects = computeEffects(toolName, cleanResult, error)
 
   return { cleanResult, effects, notices }

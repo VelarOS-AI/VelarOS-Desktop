@@ -7,10 +7,7 @@ import type {
   SerializedMessage,
   StreamStatePayload,
   StreamTurnContextPayload,
-  WorkspaceSwitchSuggestion,
 } from '@velaros/core/types'
-
-import { WorkspaceSwitchApprovedEventName } from '@hooks/chat/messages/useWorkspaceSwitchSuggestionViewModel'
 
 import { formatChatErrorMessage } from '../../state/session/chatSessionState'
 import {
@@ -134,19 +131,6 @@ export class ChatStreamEventApplicator {
       case 'notice':
         if (flushFirst) this.context.flushPendingTextDelta(sessionId, true)
         this.context.updateSession(sessionId, (session) => applyNoticeToSession(session, event))
-        // 阻断式委托：已批准的切换 notice 在 LIVE 到达这一刻一次性触发切换+接力（用户已在确认卡上
-        // 点过批准）。放在 LIVE 事件边界而非持久化卡片上——重载历史/重新挂载都不会再走这里，
-        // 从根上杜绝「切回系统又被弹回项目」的死循环。
-        if (event.kind === 'workspace-switch') {
-          const suggestion = event.payload as WorkspaceSwitchSuggestion
-          if (suggestion?.approved && isNonBlankString(suggestion.path)) {
-            window.dispatchEvent(
-              new CustomEvent(WorkspaceSwitchApprovedEventName, {
-                detail: { sessionId, targetPath: suggestion.path, task: suggestion.task },
-              })
-            )
-          }
-        }
         return
       case 'debug':
         if (flushFirst) this.context.flushPendingTextDelta(sessionId, true)
