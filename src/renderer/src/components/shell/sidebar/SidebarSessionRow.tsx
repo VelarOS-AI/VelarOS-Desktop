@@ -67,7 +67,10 @@ export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactEle
     actions,
     showDeleteError,
   })
-  const isEditing = state.editingSessionId === session.id && state.editingItemId === session.itemId
+  // 重命名作用于成员（工作区）会话：用 workspaceContextId（成员 id），而非 session.id（=folderId）。
+  const isEditing =
+    state.editingSessionId === session.workspaceContextId &&
+    state.editingItemId === session.itemId
   const resolvedSessionTitle = getSidebarSessionDisplayTitle(session, {
     chat: t('sidebar.newChat'),
     dev: t('sidebar.newDevSession'),
@@ -317,7 +320,11 @@ export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactEle
                   onClick={(event) => {
                     event.stopPropagation()
                     actions.onCloseMenu()
-                    actions.onBeginRename(session.id, session.itemId, resolvedSessionTitle)
+                    actions.onBeginRename(
+                      session.workspaceContextId,
+                      session.itemId,
+                      resolvedSessionTitle
+                    )
                   }}
                 >
                   <PencilSimpleIcon size={12} />

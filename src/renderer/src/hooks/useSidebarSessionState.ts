@@ -38,7 +38,9 @@ export function useSidebarSessionState({
   const commitRename = useCallback((): void => {
     if (!editingSessionId) return
 
-    if (!renameSession(editingSessionId, editingTitle)) return
+    // 应用重命名（无效/失败时保留原标题），但无论成败都要退出编辑态——
+    // 否则失焦/失败会把输入框「卡住」无法退出。
+    renameSession(editingSessionId, editingTitle)
 
     setEditingSessionId(undefined)
     setEditingItemId(undefined)
