@@ -330,6 +330,18 @@ button.sessionFolderMain {
   margin-inline-end: 2px;
 }
 
+/* 目录删除按钮：默认隐藏，悬浮目录头或聚焦时显现。 */
+.sessionFolderDeleteButton {
+  @apply shrink-0 opacity-0 transition-opacity;
+  pointer-events: none;
+}
+
+.sessionFolderHeader:hover .sessionFolderDeleteButton,
+.sessionFolderDeleteButton:focus-visible {
+  @apply opacity-100;
+  pointer-events: auto;
+}
+
 /* 常驻「+」：始终可见；悬浮其上在正下方浮出三个工作区图标按钮（系统/项目/浏览器）。 */
 .folderAddControl {
   @apply relative flex shrink-0 items-center;

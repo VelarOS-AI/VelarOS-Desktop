@@ -591,6 +591,9 @@ export const enUSMessages = {
     removeFromFolder: 'Remove from folder',
     delete: 'Delete session',
     deleteFolder: 'Delete folder',
+    deleteFolderDialogTitle: 'Delete folder “{title}”?',
+    deleteFolderDialogDescription:
+      'All workspaces in this folder and their messages will be permanently deleted.',
     previewGreeting: 'Hello',
     previewComplexityPrompt: 'Analyze the complexity of the current project',
     deleteDialogTitle: 'Delete "{title}"?',

@@ -558,13 +558,16 @@ export function useChatSessionActions({
       setDeletingSessionId(sessionId)
 
       try {
-        // 删除前清理各成员分支/检查点的影子快照 ref（残留在用户仓库的私有 ref）。
-        const evicted = folderMembers.flatMap((member) => collectSessionWorkspaceSnapshots(member))
-        if (!evicted.isEmpty) {
-          await deleteWorkspaceCheckpoints(sessionId, evicted)
+        // 新模型：磁盘按成员会话 id 存储（没有 folder 条目）。按成员逐个清理，且容错——
+        // 某成员未落盘/删除失败不应阻断整段对话的删除（否则会出现「文件夹没法删除」）。
+        for (const member of folderMembers) {
+          const evicted = collectSessionWorkspaceSnapshots(member)
+          if (!evicted.isEmpty) {
+            await deleteWorkspaceCheckpoints(member.id, evicted).catch(() => undefined)
+          }
+          await deletePersistedChatSession(member.id).catch(() => undefined)
+          clearPersistedSessionWorkspace(member.id)
         }
-
-        await deletePersistedChatSession(sessionId)
 
         const shouldRefreshConversation = stateRef.current.activeFolderId === sessionId
 
@@ -585,7 +588,6 @@ export function useChatSessionActions({
               prev.activeFolderId === sessionId ? remainingFolders[0]!.id : prev.activeFolderId,
           }
         })
-        clearPersistedSessionWorkspace(sessionId)
 
         if (shouldRefreshConversation) {
           bumpConversationVersion()

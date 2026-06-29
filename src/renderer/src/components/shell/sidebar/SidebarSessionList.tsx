@@ -17,14 +17,24 @@ import {
   GlobeIcon,
   HouseIcon,
   PlusIcon,
+  TrashIcon,
 } from '@phosphor-icons/react'
 
 import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import type { TimerLease } from '@velaros/core/utils/TimerScope'
 import { Button } from '@velaros/ui/primitives/buttons/Button'
+import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
 import { Text } from '@velaros/ui/primitives/display/Text'
 import { ScrollArea } from '@velaros/ui/primitives/layout/ScrollArea'
 import { Stack } from '@velaros/ui/primitives/layout/Stack'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@velaros/ui/primitives/overlays/Dialog'
 
 import { useTimerScope } from '@hooks/generic'
 import { useSidebarSessionBackgroundTasks } from '@hooks/shell/useSidebarSessionBackgroundTasks'
@@ -76,6 +86,9 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
   const [addMenu, setAddMenu] = useState<Nullable<{ folderId: string; top: number; left: number }>>(
     null
   )
+  const [pendingDeleteFolder, setPendingDeleteFolder] = useState<
+    Nullable<{ folderId: string; title: string }>
+  >(null)
   const addMenuCloseTimerRef = useRef<Nullable<TimerLease>>(null)
   const [keyboardNavigationActive, setKeyboardNavigationActive] = useState(false)
   const [transientKeyboardNavigationActive, setTransientKeyboardNavigationActive] = useState(false)
@@ -366,6 +379,20 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
             </Text>
           </Button>
 
+          <IconButton
+            label={t('sidebar.deleteFolder')}
+            size="icon-sm"
+            variant="destructiveGhost"
+            className={`${styles.sessionAction} ${styles.sessionFolderDeleteButton}`}
+            disabled={isDeleteDisabled || deletingSessionId === group.folderId}
+            onClick={(event) => {
+              event.stopPropagation()
+              setPendingDeleteFolder({ folderId: group.folderId, title: folderTitle })
+            }}
+          >
+            <TrashIcon className={styles.sessionActionIcon} />
+          </IconButton>
+
           <span className={styles.sessionFolderCount}>{group.members.length}</span>
 
           <div
@@ -491,6 +518,39 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
             document.body
           )
         : null}
+
+      <Dialog
+        open={!!pendingDeleteFolder}
+        onOpenChange={(open) => {
+          if (!open) setPendingDeleteFolder(null)
+        }}
+      >
+        <DialogContent className="velar-confirm-dialog">
+          <DialogHeader>
+            <DialogTitle>
+              {t('sidebar.deleteFolderDialogTitle', { title: pendingDeleteFolder?.title ?? '' })}
+            </DialogTitle>
+            <DialogDescription>{t('sidebar.deleteFolderDialogDescription')}</DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" size="sm" onClick={() => setPendingDeleteFolder(null)}>
+              {t('common.cancel')}
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              className={styles.deleteConfirmButton}
+              onClick={() => {
+                const folderId = pendingDeleteFolder?.folderId
+                setPendingDeleteFolder(null)
+                if (folderId) void actions.onDeleteSession(folderId)
+              }}
+            >
+              {t('sidebar.deleteConfirmAction')}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </>
   )
 }
