@@ -17,7 +17,10 @@ import {
   readChatStreamWorkspaceContextIdFromScope,
 } from '@hooks/chat/runtime/models/chatStreamingStore'
 import type { ChatSession, ChatState } from '@hooks/chat/runtime/models/chatTypes'
-import { updateSessionWorkspaceContext } from '@hooks/chat/state/session/chatSessionState'
+import {
+  getActiveSession,
+  updateSessionWorkspaceContext,
+} from '@hooks/chat/state/session/chatSessionState'
 import { createHtmlArtifactProtocolStreamState } from '@hooks/chat/state/stream/chatHtmlArtifactProtocolState'
 
 import type { ChatStreamingSessionRegistry } from './types'
@@ -33,7 +36,10 @@ export function useChatStreamingSessionRegistry({
 }: UseChatStreamingSessionRegistryOptions): ChatStreamingSessionRegistry {
   const s = chatStreamingStore
 
-  const getActiveSessionId = useMemoizedFn((): string => stateRef.current.activeFolderId)
+  // 活跃成员会话 id（= folder.activeMemberSessionId），而非 folder id。
+  // stream scope 全程按成员会话 id 编址（见发送路径），这里必须返回同一个 id，
+  // 否则中断/收尾会算出错配的 scope 而找不到在跑的流，留下卡在「准备中」的孤儿状态。
+  const getActiveSessionId = useMemoizedFn((): string => getActiveSession(stateRef.current).id)
 
   const getActiveStreamScopeId = useMemoizedFn((): string => {
     const activeSessionId = getActiveSessionId()
