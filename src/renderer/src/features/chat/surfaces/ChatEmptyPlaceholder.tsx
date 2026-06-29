@@ -2,14 +2,17 @@ import { type PointerEvent as ReactPointerEvent, type ReactElement, useEffect, u
 
 import styles from '@/styles/features/chat/ChatEmptyPlaceholder.module.css'
 
+type Rgb = [number, number, number]
+
 interface WaveLayer {
   baseFrac: number
   amp: number
   freq: number
   speed: number
-  alpha: number
+  aTop: number
+  aBot: number
   phase: number
-  warm: boolean
+  foam: boolean
 }
 
 interface WindStreak {
@@ -20,15 +23,36 @@ interface WindStreak {
   alpha: number
 }
 
+/** 把任意 CSS 颜色（含 oklch/hex/var）经浏览器解析成 rgb 三元组，便于做明暗混合与透明度。 */
+function resolveRgb(input: string, fallback: Rgb): Rgb {
+  const probe = document.createElement('span')
+  probe.style.color = input
+  probe.style.display = 'none'
+  document.body.appendChild(probe)
+  const resolved = getComputedStyle(probe).color
+  probe.remove()
+  const nums = resolved.match(/[\d.]+/g)
+  if (!nums || nums.length < 3) return fallback
+  return [Number(nums[0]), Number(nums[1]), Number(nums[2])]
+}
+
+const mix = (c: Rgb, target: Rgb, t: number): Rgb => [
+  Math.round(c[0] + (target[0] - c[0]) * t),
+  Math.round(c[1] + (target[1] - c[1]) * t),
+  Math.round(c[2] + (target[2] - c[2]) * t),
+]
+const rgba = (c: Rgb, a: number): string => `rgba(${c[0]}, ${c[1]}, ${c[2]}, ${a})`
+
 /**
- * 无任何会话时右侧的占位页：一片随主题着色的「乘风破浪」海面 —— 多层视差波浪起伏推进、
- * 浪尖泛光、上方风线疾掠。鼠标移动会鼓起一阵风（浪更急、风线更快、浪更高）。
- * 不渲染聊天框、不放图标按钮——纯氛围页（新建走侧边栏「+」）。
+ * 无任何会话时右侧的占位页：随主题着色的「乘风破浪」海面 —— 多层视差海浪起伏推进，
+ * 纵深用明暗渐变表现（浪面亮、深处暗），浪尖一抹柔光泡沫，上方风线轻掠。
+ * 鼠标移动会鼓起一阵风（浪更高更急、风线更快），随后自然衰减。
+ * 不渲染聊天框、不放图标——纯氛围页（新建走侧边栏「+」）。
  */
 export function ChatEmptyPlaceholder(): ReactElement {
   const containerRef = useRef<HTMLDivElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
-  const pointerRef = useRef({ x: 0, lastX: 0, gust: 0, active: false })
+  const pointerRef = useRef({ lastX: 0, gust: 0 })
 
   useEffect(() => {
     const container = containerRef.current
@@ -38,22 +62,21 @@ export function ChatEmptyPlaceholder(): ReactElement {
     if (!ctx) return
 
     const prefersReduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-
     const rootStyle = getComputedStyle(document.documentElement)
-    const colorVar = (name: string, fallback: string): string =>
-      rootStyle.getPropertyValue(name).trim() || fallback
-    const seaColor = colorVar('--primary', '#3f7bff')
-    const crestColor = colorVar('--memory-accent', colorVar('--status-amber', '#7fd1ff'))
+    const seaRaw = rootStyle.getPropertyValue('--primary').trim() || '#3f7bff'
+    const base = resolveRgb(seaRaw, [63, 123, 255])
+    const light = mix(base, [255, 255, 255], 0.45)
+    const deep = mix(base, [8, 18, 42], 0.55)
+    const foam = mix(base, [255, 255, 255], 0.82)
 
     let width = 1
     let height = 1
 
-    // 由远及近：越近的浪越靠下、振幅越大、滚动越快、越不透明（视差纵深）。
     const layers: WaveLayer[] = [
-      { baseFrac: 0.58, amp: 16, freq: 0.0115, speed: 0.006, alpha: 0.1, phase: 0, warm: true },
-      { baseFrac: 0.68, amp: 22, freq: 0.009, speed: 0.0095, alpha: 0.14, phase: 1.7, warm: false },
-      { baseFrac: 0.79, amp: 30, freq: 0.0072, speed: 0.014, alpha: 0.2, phase: 3.1, warm: false },
-      { baseFrac: 0.92, amp: 40, freq: 0.006, speed: 0.02, alpha: 0.3, phase: 4.6, warm: false },
+      { baseFrac: 0.54, amp: 13, freq: 0.0082, speed: 0.005, aTop: 0.05, aBot: 0.16, phase: 0, foam: false },
+      { baseFrac: 0.66, amp: 19, freq: 0.0064, speed: 0.008, aTop: 0.07, aBot: 0.22, phase: 1.9, foam: false },
+      { baseFrac: 0.79, amp: 27, freq: 0.005, speed: 0.012, aTop: 0.09, aBot: 0.3, phase: 3.4, foam: true },
+      { baseFrac: 0.93, amp: 37, freq: 0.0041, speed: 0.017, aTop: 0.11, aBot: 0.42, phase: 5.0, foam: true },
     ]
     let streaks: WindStreak[] = []
 
@@ -67,13 +90,13 @@ export function ChatEmptyPlaceholder(): ReactElement {
       canvas.style.width = `${width}px`
       canvas.style.height = `${height}px`
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
-      const streakCount = prefersReduce ? 0 : Math.round(Math.min(width / 26, 46))
-      streaks = Array.from({ length: streakCount }, () => ({
+      const count = prefersReduce ? 0 : Math.round(Math.min(width / 34, 34))
+      streaks = Array.from({ length: count }, () => ({
         x: Math.random() * width,
-        y: Math.random() * height * 0.5,
-        len: 40 + Math.random() * 140,
-        speed: 1.4 + Math.random() * 2.6,
-        alpha: 0.04 + Math.random() * 0.1,
+        y: Math.random() * height * 0.42,
+        len: 50 + Math.random() * 150,
+        speed: 1.2 + Math.random() * 2.2,
+        alpha: 0.03 + Math.random() * 0.06,
       }))
     }
 
@@ -87,8 +110,8 @@ export function ChatEmptyPlaceholder(): ReactElement {
       return (
         height * layer.baseFrac -
         amp * Math.sin(x * layer.freq + p) -
-        amp * 0.45 * Math.sin(x * layer.freq * 2.2 - p * 1.5 + 1.3) -
-        amp * 0.2 * Math.sin(x * layer.freq * 4.1 + p * 0.7)
+        amp * 0.32 * Math.sin(x * layer.freq * 2.1 - p * 1.4 + 1.1) -
+        amp * 0.12 * Math.sin(x * layer.freq * 3.7 + p * 0.6)
       )
     }
 
@@ -99,15 +122,21 @@ export function ChatEmptyPlaceholder(): ReactElement {
       const dt = Math.min(48, now - prev)
       prev = now
       const pointer = pointerRef.current
-      pointer.gust *= 0.94 // 阵风逐帧衰减
+      pointer.gust *= 0.94
       const gust = pointer.gust
-      const ampScale = 1 + Math.min(gust * 0.5, 0.9)
+      const ampScale = 1 + Math.min(gust * 0.45, 0.85)
 
       ctx.clearRect(0, 0, width, height)
+      ctx.lineJoin = 'round'
 
-      const step = Math.max(4, Math.round(width / 220))
+      const step = Math.max(3, Math.round(width / 260))
       for (const layer of layers) {
-        layer.phase += layer.speed * dt * (1 + Math.min(gust, 2.4))
+        layer.phase += layer.speed * dt * (1 + Math.min(gust, 2.2))
+
+        const crestTop = height * layer.baseFrac - layer.amp * ampScale * 1.7
+        const grad = ctx.createLinearGradient(0, crestTop, 0, height)
+        grad.addColorStop(0, rgba(light, layer.aTop))
+        grad.addColorStop(1, rgba(deep, layer.aBot))
 
         ctx.beginPath()
         ctx.moveTo(0, height)
@@ -115,33 +144,34 @@ export function ChatEmptyPlaceholder(): ReactElement {
         for (let x = step; x <= width; x += step) ctx.lineTo(x, waveY(x, layer, ampScale))
         ctx.lineTo(width, height)
         ctx.closePath()
-        ctx.globalAlpha = layer.alpha
-        ctx.fillStyle = layer.warm ? crestColor : seaColor
+        ctx.globalAlpha = 1
+        ctx.fillStyle = grad
         ctx.fill()
 
-        // 浪尖泛光线
-        ctx.globalAlpha = Math.min(0.5, layer.alpha + 0.12)
-        ctx.lineWidth = 1.4
-        ctx.strokeStyle = crestColor
-        ctx.beginPath()
-        ctx.moveTo(0, waveY(0, layer, ampScale))
-        for (let x = step; x <= width; x += step) ctx.lineTo(x, waveY(x, layer, ampScale))
-        ctx.stroke()
+        if (layer.foam) {
+          ctx.globalAlpha = 0.16
+          ctx.lineWidth = 1.4
+          ctx.strokeStyle = rgba(foam, 1)
+          ctx.beginPath()
+          ctx.moveTo(0, waveY(0, layer, ampScale))
+          for (let x = step; x <= width; x += step) ctx.lineTo(x, waveY(x, layer, ampScale))
+          ctx.stroke()
+        }
       }
 
-      // 风线：自右向左疾掠（含阵风加速），越界后从右侧重生。
+      // 风线：自右向左轻掠，鼓风时加速；越界从右侧重生。
       ctx.lineWidth = 1
-      ctx.strokeStyle = seaColor
+      ctx.strokeStyle = rgba(foam, 1)
       for (const s of streaks) {
-        s.x -= (s.speed + gust * 6) * (dt / 16)
+        s.x -= (s.speed + gust * 5) * (dt / 16)
         if (s.x + s.len < 0) {
           s.x = width + Math.random() * 80
-          s.y = Math.random() * height * 0.5
+          s.y = Math.random() * height * 0.42
         }
         ctx.globalAlpha = s.alpha
         ctx.beginPath()
         ctx.moveTo(s.x, s.y)
-        ctx.lineTo(s.x + s.len, s.y - s.len * 0.06)
+        ctx.lineTo(s.x + s.len, s.y - s.len * 0.05)
         ctx.stroke()
       }
 
@@ -162,23 +192,12 @@ export function ChatEmptyPlaceholder(): ReactElement {
     if (!rect) return
     const x = event.clientX - rect.left
     const pointer = pointerRef.current
-    const delta = Math.abs(x - pointer.lastX)
+    pointer.gust = Math.min(pointer.gust + Math.abs(x - pointer.lastX) * 0.01, 2.6)
     pointer.lastX = x
-    pointer.x = x
-    pointer.active = true
-    // 鼠标越快，鼓起的风越大（封顶避免过冲）。
-    pointer.gust = Math.min(pointer.gust + delta * 0.012, 3)
   }
 
   return (
-    <div
-      ref={containerRef}
-      className={styles.root}
-      onPointerMove={handlePointerMove}
-      onPointerLeave={() => {
-        pointerRef.current.active = false
-      }}
-    >
+    <div ref={containerRef} className={styles.root} onPointerMove={handlePointerMove}>
       <canvas ref={canvasRef} className={styles.canvas} aria-hidden="true" />
     </div>
   )
