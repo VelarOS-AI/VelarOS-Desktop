@@ -329,12 +329,17 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
           return updater(session)
         })
 
-        return didUpdate
-          ? {
-              ...prev,
-              sessions: sortSessions(sessions),
-            }
-          : prev
+        if (didUpdate) return { ...prev, sessions: sortSessions(sessions) }
+
+        // 向占位会话写入（删空后首次发送/输入）→ 实体化为真实对话，进入侧边栏。
+        const placeholder = placeholderSessionRef.current
+        if (prev.folders.isEmpty && placeholder && placeholder.session.id === sessionId) return {
+            folders: [placeholder.folder],
+            sessions: [updater(placeholder.session)],
+            activeFolderId: placeholder.folder.id,
+          }
+
+        return prev
       })
     }
   )
@@ -1128,7 +1133,16 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
     return rendererIpc.chat.onHookSendTask(handleHookSendTask)
   }, [handleHookSendTask, isDiskSessionHydrated])
 
-  const currentSession = getActiveSession(state)
+  const placeholderSessionRef = useRef<Nullable<{ folder: ChatFolder; session: ChatSession }>>(null)
+  // 占位会话：state 删空后没有真实会话，用一个稳定的占位 folder+成员渲染右侧欢迎页（占位界面）。
+  // 它不在 state.folders 里（侧边栏因此为空）；用户向它写入（发送/输入）时由 updateSession 实体化。
+  // state 非空时清空 ref，下次删空会重新生成一个全新占位（避免复用已实体化的 id）。
+  if (state.folders.isEmpty) {
+    placeholderSessionRef.current ??= createFreshFolder({ kind: 'chat' })
+  } else {
+    placeholderSessionRef.current = null
+  }
+  const currentSession = getActiveSession(state) ?? placeholderSessionRef.current!.session
   // 当前 folder 的全部成员会话（=各工作区）。右侧切换器据此列出系统/项目/浏览器多工作区。
   const activeFolderMembers = useMemo(() => {
     const folder = toNullable(getActiveFolder(state))

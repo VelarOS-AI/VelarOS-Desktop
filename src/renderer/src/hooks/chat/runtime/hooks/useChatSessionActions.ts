@@ -575,10 +575,9 @@ export function useChatSessionActions({
           const remainingFolders = prev.folders.filter((folder) => folder.id !== sessionId)
           const remainingSessions = prev.sessions.filter((session) => session.folderId !== sessionId)
 
-          if (remainingFolders.isEmpty) {
-            const { folder, session } = createFreshFolder({ kind: targetFolder.kind, title: resolveWorkspaceBaseTitle(WorkspaceSpaceKind.System) })
-            return { folders: [folder], sessions: [session], activeFolderId: folder.id }
-          }
+          // 删到空就保持空（不再自动补建一段对话）：右侧由 useChat 的占位会话渲染欢迎页，
+          // 用户输入/发送时再实体化为真实对话。
+          if (remainingFolders.isEmpty) return { folders: [], sessions: [], activeFolderId: '' }
 
           return {
             ...prev,
