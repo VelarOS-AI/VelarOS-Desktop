@@ -31,6 +31,8 @@ export interface UseChatReturn {
   currentSession: ChatSession
   /** 当前 folder 的全部成员会话（=各工作区），驱动右侧切换器的多工作区列表。 */
   activeFolderMembers: ChatSession[]
+  /** 是否存在真实对话；为 false 时右侧渲染占位页（currentSession 为占位会话）。 */
+  hasConversation: boolean
   messages: ChatMessage[]
   queuedMessages: ChatMessage[]
   isStreaming: boolean
@@ -132,6 +134,7 @@ type ChatContextCurrentSessionSlice = Pick<
   | 'activeSessionId'
   | 'currentSession'
   | 'activeFolderMembers'
+  | 'hasConversation'
   | 'messages'
   | 'queuedMessages'
   | 'isStreaming'

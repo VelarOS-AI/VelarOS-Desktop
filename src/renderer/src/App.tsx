@@ -35,6 +35,7 @@ import {
 
 import { GlobalMessageProvider } from './contexts/GlobalMessageContext'
 import { scheduleChatConversationPanePreload } from './features/chat/hooks/useChatConversationPaneLazyLoad'
+import { ChatEmptyPlaceholder } from './features/chat/surfaces/ChatEmptyPlaceholder'
 import { ChatWorkspaceStageTopBarControlsId } from './features/chat/surfaces/chatTopBarControlsHost'
 import { useLayout } from './hooks/app/navigation/useLayout'
 import { useSearchParamValues } from './hooks/app/navigation/useSearchParamValues'
@@ -140,6 +141,7 @@ function MainApp(): ReactElement {
   const {
     currentSession,
     activeFolderMembers,
+    hasConversation,
     conversationVersion,
     ensureSessionKind,
     selectActiveSessionWorkspaceContext,
@@ -333,7 +335,7 @@ function MainApp(): ReactElement {
     </Suspense>
   )
   const chatSpaceDock = optionalWhen(
-    isBrowserLayoutCapablePage && !!chatTopBarSession,
+    isBrowserLayoutCapablePage && hasConversation && !!chatTopBarSession,
     <div className={styles.chatSpaceDock} data-chat-space-dock>
       <Suspense fallback={null}>
         <LazyChatTopBarControls
@@ -410,17 +412,21 @@ function MainApp(): ReactElement {
         header={appHeader}
       >
         <div className={styles.pageTransitionRoot}>
-          <Routes>
-            <Route path="/" element={<Navigate to={DefaultPagePath} replace />} />
-            {PageDefinitions.map((definition) => (
-              <Route
-                key={definition.id}
-                path={definition.path}
-                element={renderPageRoute(definition, routeRenderContext, pageGateContext)}
-              />
-            ))}
-            <Route path="*" element={<Navigate to={DefaultPagePath} replace />} />
-          </Routes>
+          {!hasConversation && isChatPage ? (
+            <ChatEmptyPlaceholder />
+          ) : (
+            <Routes>
+              <Route path="/" element={<Navigate to={DefaultPagePath} replace />} />
+              {PageDefinitions.map((definition) => (
+                <Route
+                  key={definition.id}
+                  path={definition.path}
+                  element={renderPageRoute(definition, routeRenderContext, pageGateContext)}
+                />
+              ))}
+              <Route path="*" element={<Navigate to={DefaultPagePath} replace />} />
+            </Routes>
+          )}
           {pageTransitionKey > 0 ? (
             <div
               key={pageTransitionKey}

@@ -1337,6 +1337,7 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
       activeSessionId: state.activeFolderId,
       currentSession: currentWorkspaceSession,
       activeFolderMembers,
+      hasConversation: state.folders.length > 0,
       messages: currentWorkspaceSession.messages,
       queuedMessages,
       isStreaming: currentWorkspaceSession.isStreaming,

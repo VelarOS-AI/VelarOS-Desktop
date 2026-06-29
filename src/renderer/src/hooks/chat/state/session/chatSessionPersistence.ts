@@ -91,8 +91,8 @@ export function sortSessions(sessions: ChatSession[]): ChatSession[] {
 export function createInitialState(
   _defaultRunStrategy = DefaultSystemConfig.thinkingDepth
 ): ChatState {
-  const { folder, session } = createFreshFolder()
-  return { folders: [folder], sessions: [session], activeFolderId: folder.id }
+  // 空起步：无会话时右侧由占位页承载（带「新建会话」按钮），不再自动补建一段对话。
+  return { folders: [], sessions: [], activeFolderId: '' }
 }
 
 /** 从成员会话（按 folderId 分组）派生/补全 folder 列表；磁盘恢复时把扁平成员重新归组。 */

@@ -65,8 +65,10 @@ test('HMR snapshot falls back when the cached active session is invalid', () => 
     diskSessionHydrated: true,
   })
 
-  assert.equal(snapshot.state.sessions.length, 1)
-  assert.equal(snapshot.state.activeFolderId, snapshot.state.sessions[0].folderId)
+  // 空起步：无效缓存回落到 createInitialState（现为空状态，右侧由占位页承载）。
+  assert.equal(snapshot.state.sessions.length, 0)
+  assert.equal(snapshot.state.folders.length, 0)
+  assert.equal(snapshot.state.activeFolderId, '')
   assert.equal(snapshot.conversationVersion, 0)
   assert.equal(snapshot.diskSessionHydrated, false)
 })
