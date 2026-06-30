@@ -76,14 +76,12 @@ test('AgentRunner registers execution deadline through TimerScope', () => {
   assert.doesNotMatch(source, /\b(?:setTimeout|clearTimeout)\s*\(/)
 })
 
-test('AgentRunner loads tool session context from the active workspace context', () => {
+test('AgentRunner loads tool session context for the flat workspace session', () => {
   const source = readFileSync(AgentRunnerSourcePath, 'utf8')
 
-  assert.match(
-    source,
-    /loadSessionContextSnapshot\(\s*sessionId,\s*loopConfig\.workspaceContextId\s*\)/u
-  )
-  assert.doesNotMatch(source, /loadSessionContextSnapshot\(\s*sessionId\s*\)/u)
+  // v5：成员即工作区，按 sessionId 直接读会话上下文快照（不再传 workspaceContextId）。
+  assert.match(source, /loadSessionContextSnapshot\(\s*sessionId\s*\)/u)
+  assert.doesNotMatch(source, /loadSessionContextSnapshot\(\s*sessionId,\s*loopConfig\.workspaceContextId\s*\)/u)
 })
 
 test('createExecutionRuntime clears workspace crew runtime when a system session is deleted', () => {

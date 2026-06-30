@@ -79,7 +79,7 @@ export function useSidebarSessionSearch({
               session.browserSiteUrl ?? '',
               session.kind === 'dev' ? devKindLabel : chatKindLabel,
               session.id,
-              session.workspaceContextId,
+              session.memberSessionId,
             ].join(' ')
           )
 
@@ -94,14 +94,8 @@ export function useSidebarSessionSearch({
     if (!hasContentQuery || searching || remoteGroups.isEmpty) return []
 
     return remoteGroups.map((group) => {
-      const workspaceContextId = group.matches[0]?.workspaceContextId
-      const session = toNullable(
-        sessions.find(
-          (item) =>
-            item.id === group.sessionId &&
-            (!workspaceContextId || item.workspaceContextId === workspaceContextId)
-        ) ?? sessions.find((item) => item.id === group.sessionId)
-      )
+      // member=session：搜索结果按 sessionId 直接定位成员会话。
+      const session = toNullable(sessions.find((item) => item.id === group.sessionId))
       const title =
         group.title.trim() ||
         (session

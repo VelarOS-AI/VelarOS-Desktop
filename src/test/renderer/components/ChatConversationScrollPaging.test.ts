@@ -4,9 +4,10 @@ import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { test } from 'bun:test'
-import type { ChatMessage } from '@velaros/core/types'
-import type * as ChatTranscriptWindowModule from '../../../renderer/src/hooks/chat/conversation/useChatTranscriptWindow'
 
+import type { ChatMessage } from '@velaros/core/types'
+
+import type * as ChatTranscriptWindowModule from '../../../renderer/src/hooks/chat/conversation/useChatTranscriptWindow'
 import {
   findNextSectionTop,
   findPreviousSectionTop,
@@ -221,7 +222,7 @@ test('older-message prepend state updates run in a transition', () => {
 
   assert.match(paging, /startTransition/u)
   assert.match(paging, /startTransition\(\(\)\s*=>\s*\{/u)
-  assert.match(paging, /applyOlderMessagesToWorkspaceContext\(prev,/u)
+  assert.match(paging, /applyOlderMessagesToSession\(prev,/u)
 })
 
 test('chat transcript model derives message indexes with a shared pass', () => {

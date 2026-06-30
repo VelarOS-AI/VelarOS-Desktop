@@ -206,7 +206,7 @@ function resolveSubAgentExecutionKey(args: {
 }): string {
   const executionId = args.executionId?.trim()
   if (executionId) return executionId
-  return createChatStreamScopeKey(args.sessionId, args.workspaceContextId)
+  return createChatStreamScopeKey(args.sessionId)
 }
 
 function sameStringSet(left: readonly string[], right: readonly string[]): boolean {

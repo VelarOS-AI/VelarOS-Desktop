@@ -225,9 +225,7 @@ export interface RendererIpcMethodTable {
 
   // Chat
   sendChat: (request: ChatSendRequest) => Promise<void>
-  abortChat: (
-    input: string | { sessionId: string; workspaceContextId?: LooseOptional<string> }
-  ) => Promise<void>
+  abortChat: (input: string | { sessionId: string }) => Promise<void>
   translateThinking: (
     request: ChatTranslateThinkingRequest
   ) => Promise<Result<ChatTranslateThinkingResponse>>

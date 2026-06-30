@@ -12,10 +12,7 @@
 import { startTransition, useCallback, useEffect, useRef, useState } from 'react'
 
 import type { ChatSession, ChatState } from '@hooks/chat/runtime/models/chatTypes'
-import {
-  MESSAGE_LOAD_CHUNK,
-  updateSessionWorkspaceContext,
-} from '@hooks/chat/state/session/chatSessionState'
+import { MESSAGE_LOAD_CHUNK } from '@hooks/chat/state/session/chatSessionState'
 import { useLatest } from '@hooks/generic'
 import { rendererIpc } from '@/ipc'
 
@@ -30,58 +27,45 @@ export interface UseChatMessagePagingReturn {
   loadOlderMessages: () => Promise<void>
 }
 
-export function createMessagePagingScopeKey(
-  sessionId: string,
-  workspaceContextId?: LooseOptional<string>
-): string {
-  const contextId = workspaceContextId?.trim()
-  return contextId ? `${sessionId}:workspace:${contextId}` : sessionId
+// member=session：分页 scope key 即 sessionId。
+export function createMessagePagingScopeKey(sessionId: string): string {
+  return sessionId
 }
 
 export function isMessagePagingScopeLoading(
   loadingScopeIds: ReadonlySet<string>,
-  sessionId: string,
-  workspaceContextId?: LooseOptional<string>
+  sessionId: string
 ): boolean {
-  return loadingScopeIds.has(createMessagePagingScopeKey(sessionId, workspaceContextId))
+  return loadingScopeIds.has(createMessagePagingScopeKey(sessionId))
 }
 
 export function shouldStartMessagePagingRequest(
   inFlightScopeIds: ReadonlySet<string>,
-  sessionId: string,
-  workspaceContextId?: LooseOptional<string>
+  sessionId: string
 ): boolean {
-  return !inFlightScopeIds.has(createMessagePagingScopeKey(sessionId, workspaceContextId))
+  return !inFlightScopeIds.has(createMessagePagingScopeKey(sessionId))
 }
 
-export function applyOlderMessagesToWorkspaceContext(
+export function applyOlderMessagesToSession(
   session: ChatSession,
   input: {
-    workspaceContextId?: LooseOptional<string>
     olderMessages: ChatSession['messages']
     loadedFromIndex: number
     hasMore: boolean
   }
 ): ChatSession {
-  const prependOlderMessages = (targetSession: ChatSession): ChatSession => {
-    const nextMessages = [...input.olderMessages, ...targetSession.messages]
-    return {
-      ...targetSession,
-      messages: nextMessages,
-      messagePaging:
-        input.loadedFromIndex === 0 && !input.hasMore
-          ? null
-          : {
-              loadedFromIndex: input.loadedFromIndex,
-              totalCount: targetSession.messagePaging?.totalCount ?? nextMessages.length,
-            },
-    }
+  const nextMessages = [...input.olderMessages, ...session.messages]
+  return {
+    ...session,
+    messages: nextMessages,
+    messagePaging:
+      input.loadedFromIndex === 0 && !input.hasMore
+        ? null
+        : {
+            loadedFromIndex: input.loadedFromIndex,
+            totalCount: session.messagePaging?.totalCount ?? nextMessages.length,
+          },
   }
-  const workspaceContextId = input.workspaceContextId?.trim() || session.id.trim()
-
-  return workspaceContextId
-    ? updateSessionWorkspaceContext(session, workspaceContextId, prependOlderMessages)
-    : prependOlderMessages(session)
 }
 
 export function useChatMessagePaging({
@@ -110,9 +94,8 @@ export function useChatMessagePaging({
     if (!session?.messagePaging?.loadedFromIndex) return   // 0 = 已加载全部
 
     const { loadedFromIndex } = session.messagePaging
-    const workspaceContextId = session.id
-    const scopeKey = createMessagePagingScopeKey(sessionId, workspaceContextId)
-    if (!shouldStartMessagePagingRequest(inFlightScopeIdsRef.current, sessionId, workspaceContextId))
+    const scopeKey = createMessagePagingScopeKey(sessionId)
+    if (!shouldStartMessagePagingRequest(inFlightScopeIdsRef.current, sessionId))
       return
 
     const generation = sessionGenerationRef.current
@@ -122,7 +105,6 @@ export function useChatMessagePaging({
     try {
       const result = await rendererIpc.chat.loadOlderMessages({
         sessionId,
-        workspaceContextId,
         branchId: session.activeBranchId,
         beforeIndex: loadedFromIndex,
         count: MESSAGE_LOAD_CHUNK,
@@ -142,8 +124,7 @@ export function useChatMessagePaging({
 
       startTransition(() => {
         updateSessionLatest.current(sessionId, (prev) =>
-          applyOlderMessagesToWorkspaceContext(prev, {
-            workspaceContextId,
+          applyOlderMessagesToSession(prev, {
             olderMessages,
             loadedFromIndex: newFrom,
             hasMore,
@@ -151,22 +132,20 @@ export function useChatMessagePaging({
         )
       })
     } finally {
-      if (sessionGenerationRef.current !== generation) return
-
-      inFlightScopeIdsRef.current.delete(scopeKey)
-      setLoadingScopeIds((current) => {
-        const next = new Set(current)
-        next.delete(scopeKey)
-        return next
-      })
+      // 仅当本次加载仍是该 session 的最新代时才清理；过期代留给新代自行收尾。
+      if (sessionGenerationRef.current === generation) {
+        inFlightScopeIdsRef.current.delete(scopeKey)
+        setLoadingScopeIds((current) => {
+          const next = new Set(current)
+          next.delete(scopeKey)
+          return next
+        })
+      }
     }
   }, [sessionId, stateRef, updateSessionLatest])
 
-  const activeWorkspaceContextId =
-    stateRef.current.sessions.find((session) => session.id === sessionId)?.id
-
   return {
-    isLoading: isMessagePagingScopeLoading(loadingScopeIds, sessionId, activeWorkspaceContextId),
+    isLoading: isMessagePagingScopeLoading(loadingScopeIds, sessionId),
     loadOlderMessages,
   }
 }

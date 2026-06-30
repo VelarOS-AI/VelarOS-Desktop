@@ -13,7 +13,6 @@
 
 import { DefaultSystemConfig } from '@velaros/core/constants/config'
 import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
-import { AppError } from '@velaros/core/error'
 import type {
   ChatMessage,
   ChatProviderId,
@@ -34,7 +33,6 @@ import type {
   ChatSessionKind,
   ChatState,
   ChatWorkerThread,
-  ChatWorkspaceContext,
   ChatWorkspaceCrewAgentRunRecord,
   ChatWorkspaceCrewEnvelopeStatus,
   ChatWorkspaceCrewRunStatus,
@@ -45,10 +43,8 @@ import type {
 } from '../../runtime/models/chatTypes'
 
 import {
-  createFreshFolder,
   createRuntimeState,
   createSession,
-  createWorkspaceContext,
 } from './chatSessionFactories'
 import {
   deriveSessionTitle,
@@ -680,60 +676,10 @@ function normalizeStoredWorkerThreads(value: unknown): ChatWorkerThread[] {
     }))
 }
 
-function normalizeWorkspaceContextSpace(value: unknown, fallback: WorkspaceSpaceKind): WorkspaceSpaceKind {
-  if (
-    value === WorkspaceSpaceKind.Project ||
-    value === WorkspaceSpaceKind.Browser ||
-    value === WorkspaceSpaceKind.System
-  ) return value
-  return fallback
-}
-
 function normalizeBrowserWorkspaceContextUrl(value: unknown): Nullable<string> {
   if (!isString(value)) return null
   return toNullable(normalizeBrowserDisplayUrl(value))
 }
-
-
-/**
- * workspace context 与顶层 session 视图之间「同名逐字 round-trip」的字段清单——
- * 单一真实来源。project（context→view）与 pick（view→context）两个方向都由它驱动，
- * 机械保证两边永远全等，杜绝「某字段只加在一边、切换时悄悄丢失」的反复回归。
- *
- * 名称不一致或需派生的字段（space / projectRef↔rootPath / goalMode 的
- * System 覆盖 / title / updatedAt）不在此列，由各调用点显式处理。
- */
-const WORKSPACE_CONTEXT_VIEW_FIELDS = [
-  'messages',
-  'messageRunMarkers',
-  'goalMode',
-  'pureChatMode',
-  'selectedProvider',
-  'selectedModel',
-  'workspaceVersion',
-  'isStreaming',
-  'runtime',
-  'contextView',
-  'contextViewStore',
-  'trace',
-  'turnContexts',
-  'debugNetworkTrace',
-  'debugIpcTrace',
-  'executionGraph',
-  'workerThreads',
-  'crewAgentRuns',
-  'checkpoints',
-  'headSnapshot',
-  'branches',
-  'activeBranchId',
-  'workspaceSourceRoot',
-  'messagePaging',
-] as const satisfies ReadonlyArray<keyof ChatWorkspaceContext & keyof ChatSession>
-
-type WorkspaceContextStateFields = Pick<
-  ChatWorkspaceContext,
-  (typeof WORKSPACE_CONTEXT_VIEW_FIELDS)[number]
->
 
 
 const WorkspaceCrewRunStatuses = new Set<ChatWorkspaceCrewRunStatus>([
@@ -1050,16 +996,6 @@ export function restoreSessionFromDisk(stored: StoredChatSession): ChatSession {
   const checkpoints = normalizeStoredCheckpoints(stored.checkpoints)
   const storedTitle = (stored.title ?? '').trim()
   const derivedTitle = deriveSessionTitle(messages)
-  const hasStoredManualTitleFlag = Object.prototype.hasOwnProperty.call(
-    stored,
-    'titleManuallyEdited'
-  )
-  const titleManuallyEdited =
-    isTrue(stored.titleManuallyEdited) ||
-    (!hasStoredManualTitleFlag &&
-      !storedTitle.isBlank &&
-      !derivedTitle.isBlank &&
-      storedTitle !== derivedTitle)
   const storedWithLegacyFields = stored as StoredChatSession & {
     thinkingDepth?: unknown
     toolSurfaceProfile?: unknown
@@ -1153,10 +1089,6 @@ function branchTimelineKey(branchId: string): string {
   return `branch:${branchId}`
 }
 
-function workspaceContextTimelineKey(contextId: string, timelineKey: string): string {
-  return `workspace:${contextId}:${timelineKey}`
-}
-
 function pushTimeline(
   timelines: ChatSessionStateTimelineSnapshot[],
   key: string,
@@ -1174,18 +1106,9 @@ export function canSelectSessionWorkspaceContext(folderId: LooseOptional<string>
   return !!toNullable(folderId?.trim())
 }
 
-/** 迁移期 shim：成员即工作区视图，直接返回该成员会话（不再有容器内 context 维度）。 */
-export function deriveSessionWorkspaceContextView(
-  session: ChatSession,
-  _workspaceContextId: string
-): ChatSession {
-  return session
-}
-
-/** 迁移期 shim：在成员会话上原地应用更新。 */
+/** 迁移期 shim：在成员会话上原地应用更新（成员即工作区，不再有容器内 context 维度）。 */
 export function updateSessionWorkspaceContext(
   session: ChatSession,
-  _contextId: string,
   updater: (session: ChatSession) => ChatSession
 ): ChatSession {
   return updater(session)
@@ -1313,20 +1236,7 @@ export interface SelectOrCreateSessionBrowserWorkspaceContextOptions {
   forceNew?: boolean
 }
 
-function stripWorkspaceContextMessages(value: unknown): unknown {
-  if (!isObject(value)) return value
-  const context = value as Record<string, unknown>
-  return {
-    ...context,
-    messages: [],
-    messagePaging: null,
-    headSnapshot: null,
-    branches: [],
-    workerThreads: [],
-    executionGraph: null,
-  }
-}
-
+/** v5：扁平会话快照——剥离内联 messages 等大字段，不再有内嵌 workspaceContexts。 */
 function stripSessionSnapshotMessages(stored: Record<string, unknown>): Record<string, unknown> {
   const { workerThreads: _workerThreads, ...sessionMetadata } = stored
 
@@ -1336,19 +1246,13 @@ function stripSessionSnapshotMessages(stored: Record<string, unknown>): Record<s
     messagePaging: null,
     headSnapshot: null,
     branches: [],
-    workspaceContexts: isArray(stored.workspaceContexts)
-      ? stored.workspaceContexts.map((context) => stripWorkspaceContextMessages(context))
-      : stored.workspaceContexts,
     executionGraph: null,
   }
 }
 
-function collectWorkspaceContextWorkerThreads(session: ChatSession): Array<Record<string, unknown>> {
-  // 成员即工作区：worker threads 直接取自该成员会话。
-  return session.workerThreads.map((thread) => ({
-    ...thread,
-    workspaceContextId: session.id,
-  }))
+/** v5：worker threads 直接取自该成员会话，单独存储（不再按 workspaceContextId 分区）。 */
+function collectSessionWorkerThreads(session: ChatSession): Array<Record<string, unknown>> {
+  return session.workerThreads.map((thread) => ({ ...thread }))
 }
 
 export function serializeSessionForDiskSnapshot(
@@ -1364,10 +1268,10 @@ export function serializeSessionForDiskSnapshot(
 
 
   return {
-    version: 4,
+    version: 5,
     session: stripSessionSnapshotMessages(stored),
     timelines,
-    workerThreads: collectWorkspaceContextWorkerThreads(normalizedSession),
+    workerThreads: collectSessionWorkerThreads(normalizedSession),
   }
 }
 

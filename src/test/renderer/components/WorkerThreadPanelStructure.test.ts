@@ -87,7 +87,7 @@ test('worker thread panel uses disclosure cards and renders completed detail inl
   assert.match(source, /<span className=\{styles\.workerThreadTarget\}>\{targetText\}<\/span>/u)
   assert.match(
     source,
-    /meta=\{\s*threadIsActive \? \(\s*<WorkerThreadStopButton[\s\S]*sessionId=\{sessionId\}[\s\S]*workspaceContextId=\{workspaceContextId\}[\s\S]*thread=\{thread\}[\s\S]*\/>\s*\) : undefined\s*\}/u
+    /meta=\{\s*threadIsActive \? \(\s*<WorkerThreadStopButton[\s\S]*sessionId=\{sessionId\}[\s\S]*thread=\{thread\}[\s\S]*\/>\s*\) : undefined\s*\}/u
   )
   assert.doesNotMatch(source, /workerThreadHeaderActions/u)
   assert.doesNotMatch(source, /workerThreadRunningDot/u)

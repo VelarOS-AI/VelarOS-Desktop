@@ -17,22 +17,13 @@ const ipcSnapshotCache: {
   }>
 } = { current: null }
 
-function getStableIpcSnapshot(
-  sessionId?: LooseOptional<string>,
-  workspaceContextId?: LooseOptional<string>
-): DebugIpcTapEvent[] {
-  return readStableDebugTraceSnapshot(
-    sessionId,
-    workspaceContextId,
-    getDebugIpcEntries,
-    ipcSnapshotCache
-  )
+function getStableIpcSnapshot(sessionId?: LooseOptional<string>): DebugIpcTapEvent[] {
+  return readStableDebugTraceSnapshot(sessionId, getDebugIpcEntries, ipcSnapshotCache)
 }
 
 export function useDebugIpcTrace(
   enabled: boolean,
-  sessionId?: LooseOptional<string>,
-  workspaceContextId?: LooseOptional<string>
+  sessionId?: LooseOptional<string>
 ): DebugIpcTapEvent[] {
   const subscribe = useCallback(
     (listener: () => void) => {
@@ -44,8 +35,8 @@ export function useDebugIpcTrace(
   )
 
   const getSnapshot = useCallback(
-    () => (enabled ? getStableIpcSnapshot(sessionId, workspaceContextId) : EMPTY_IPC_EVENTS),
-    [enabled, sessionId, workspaceContextId]
+    () => (enabled ? getStableIpcSnapshot(sessionId) : EMPTY_IPC_EVENTS),
+    [enabled, sessionId]
   )
 
   return useSyncExternalStore(subscribe, getSnapshot, getSnapshot)

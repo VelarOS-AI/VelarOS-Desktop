@@ -34,7 +34,7 @@ export function applyWorkspaceFilesChangedToChatState(
 
     didChange = true
     return matchingContext
-      ? updateSessionWorkspaceContext(session, matchingContext.id, bumpWorkspaceVersion)
+      ? updateSessionWorkspaceContext(session, bumpWorkspaceVersion)
       : bumpWorkspaceVersion(session)
   })
 

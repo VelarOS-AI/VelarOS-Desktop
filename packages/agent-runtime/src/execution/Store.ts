@@ -418,17 +418,13 @@ class ExecutionStore {
   /** 按 source session 和状态集合找最近更新的 execution。 */
   public findLatestBySourceSession(
     sourceSessionId: string,
-    statuses: Array<ExecutionRecord['status']>,
-    sourceWorkspaceContextId?: LooseOptional<string>
+    statuses: Array<ExecutionRecord['status']>
   ): Nullable<ExecutionRecord> {
-    const normalizedContextId = sourceWorkspaceContextId?.trim() || null
     return (
       toNullable([...this.executions.values()]
         .filter(
           (record) =>
             record.sourceSessionId === sourceSessionId &&
-            (!normalizedContextId ||
-              record.sourceWorkspaceContextId === normalizedContextId) &&
             statuses.includes(record.status)
         )
         .sort((left, right) => right.updatedAt - left.updatedAt)[0])

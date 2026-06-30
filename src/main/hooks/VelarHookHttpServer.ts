@@ -117,7 +117,6 @@ class VelarHookHttpServer {
       afterSequence: this.parseNumber(url.searchParams.get('afterSequence')),
       limit: this.parseNumber(url.searchParams.get('limit')),
       sessionId: toOptional(url.searchParams.get('sessionId')),
-      workspaceContextId: toOptional(url.searchParams.get('workspaceContextId')),
       kinds: this.parseKinds(url.searchParams.get('kinds')),
     }
   }

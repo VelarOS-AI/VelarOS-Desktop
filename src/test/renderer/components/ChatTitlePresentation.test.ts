@@ -228,15 +228,16 @@ test('message rewind dialog keeps file rollback choice scoped and concise', () =
   )
 })
 
-test('workspace handoff label uses the guided input status slot', () => {
+test('user message status label uses the guided input status slot', () => {
   const userBubble = readRendererFile('components/chat/conversation/bubbles/UserMessageBubble.tsx')
   const copySlotIndex = userBubble.indexOf('styles.userCopySlot')
   const statusRenderIndex = userBubble.indexOf('statusLabel &&')
 
   assert.ok(copySlotIndex > 0)
   assert.ok(statusRenderIndex > copySlotIndex)
-  assert.match(userBubble, /const statusLabel = handoffLabel \?\? guidanceLabel/u)
-  assert.match(userBubble, /const statusIcon = handoffLabel \?/u)
+  // 工作区切换/转交已移除：状态标签只剩引导消息状态。
+  assert.match(userBubble, /const statusLabel = guidanceLabel/u)
+  assert.match(userBubble, /const statusIcon = guidanceLabel \?/u)
   assert.match(userBubble, /<Text>\{statusLabel\}<\/Text>/u)
 })
 

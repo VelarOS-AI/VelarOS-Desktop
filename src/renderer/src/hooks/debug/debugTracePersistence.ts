@@ -10,15 +10,14 @@ export interface DebugTracePersistenceSnapshot {
 
 type DebugTracePersistenceSink = (
   sessionId: string,
-  snapshot: DebugTracePersistenceSnapshot,
-  workspaceContextId?: LooseOptional<string>
+  snapshot: DebugTracePersistenceSnapshot
 ) => void
 
 const PERSIST_DEBOUNCE_MS = 400
 const persistenceTimers = new TimerScope({ name: 'debugTracePersistence' })
 
 let sink: Nullable<DebugTracePersistenceSink> = null
-const pendingScopes = new Map<string, { sessionId: string; workspaceContextId?: string }>()
+const pendingScopes = new Map<string, { sessionId: string }>()
 let persistTimer: Nullable<TimerLease> = null
 
 export function registerDebugTracePersistenceSink(nextSink: DebugTracePersistenceSink): () => void {
@@ -40,34 +39,20 @@ function flushPendingDebugTracePersistence(): void {
   const scopes = [...pendingScopes.values()]
   pendingScopes.clear()
 
-  for (const { sessionId, workspaceContextId } of scopes) {
-    const traces = exportDebugTraceStoreForSession(sessionId, workspaceContextId)
-    sink(
-      sessionId,
-      {
-        debugNetworkTrace: traces.network,
-        debugIpcTrace: traces.ipc,
-      },
-      workspaceContextId
-    )
+  for (const { sessionId } of scopes) {
+    const traces = exportDebugTraceStoreForSession(sessionId)
+    sink(sessionId, {
+      debugNetworkTrace: traces.network,
+      debugIpcTrace: traces.ipc,
+    })
   }
 }
 
-export function notifyDebugTracePersistence(
-  sessionId: string,
-  workspaceContextId?: LooseOptional<string>
-): void {
+export function notifyDebugTracePersistence(sessionId: string): void {
   const normalizedSessionId = sessionId.trim()
   if (!normalizedSessionId) return
-  const normalizedContextId = workspaceContextId?.trim()
-  const scopeKey = normalizedContextId
-    ? `${normalizedSessionId}\0${normalizedContextId}`
-    : normalizedSessionId
 
-  pendingScopes.set(scopeKey, {
-    sessionId: normalizedSessionId,
-    workspaceContextId: toOptional(normalizedContextId),
-  })
+  pendingScopes.set(normalizedSessionId, { sessionId: normalizedSessionId })
   if (persistTimer) return
 
   persistTimer = persistenceTimers.after(PERSIST_DEBOUNCE_MS, flushPendingDebugTracePersistence, {

@@ -20,7 +20,6 @@ const EmptyRuntimeCostContexts: ChatTurnContextSnapshot[] = []
 
 export interface WorkerThreadThreadBodyProps {
   sessionId: string
-  workspaceContextId?: LooseOptional<string>
   thread: ChatWorkerThread
   shouldScrollThreadBody: boolean
   activeWorkspaceRoot?: LooseOptional<string>
@@ -34,7 +33,6 @@ export interface WorkerThreadThreadBodyProps {
 
 export function WorkerThreadThreadBody({
   sessionId,
-  workspaceContextId,
   thread,
   shouldScrollThreadBody,
   activeWorkspaceRoot,
@@ -84,7 +82,6 @@ export function WorkerThreadThreadBody({
       {showGuidanceInput ? (
         <WorkerThreadGuidanceInput
           sessionId={sessionId}
-          workspaceContextId={workspaceContextId}
           thread={thread}
           onGuidanceSent={handleGuidanceSent}
         />

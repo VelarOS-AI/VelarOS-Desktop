@@ -17,15 +17,15 @@ import {
 
 import type {
   ChatSession,
-  ChatWorkspaceContext,
   ChatTraceEvent,
   ChatTurnContextSnapshot,
+  ChatWorkspaceContext,
 } from '../../runtime/models/chatTypes'
 
 import {
   attachWidgetArtifactSnapshot,
-  buildWidgetArtifactRef,
   buildWidgetArtifactKey,
+  buildWidgetArtifactRef,
   hydrateWidgetArtifactSnapshot,
   stripWidgetArtifactSnapshot,
 } from './chatSessionWidgetArtifacts'
@@ -304,10 +304,7 @@ function collectWidgetArtifacts(
   session: ChatSession
 ): Record<string, ChatSessionWidgetArtifactVersion> {
   const artifacts: Record<string, ChatSessionWidgetArtifactVersion> = {}
-  const collectScope = (
-    scope: Pick<ChatSession | ChatWorkspaceContext, 'messages'>,
-    workspaceContextId?: string
-  ): void => {
+  const collectScope = (scope: Pick<ChatSession | ChatWorkspaceContext, 'messages'>): void => {
     scope.messages.forEach((message) => {
       message.blocks.forEach((block) => {
         if (block.type !== 'tool-call') return
@@ -316,7 +313,6 @@ function collectWidgetArtifacts(
           block.widgetArtifactSnapshot ??
           attachWidgetArtifactSnapshot({
             sessionId: session.id,
-            workspaceContextId,
             messageId: message.id,
             block,
             createdAt: message.timestamp,
@@ -328,7 +324,7 @@ function collectWidgetArtifacts(
     })
   }
 
-  collectScope(session, session.id)
+  collectScope(session)
   return artifacts
 }
 

@@ -60,28 +60,16 @@ class ContextRetrievalIndexBuilder {
    *
    * evidence = contextView.evidenceLedger ∪ runtime evidenceLedger，按 id 去重。
    */
-  public async build(
-    sessionId: string,
-    workspaceContextId?: LooseOptional<string>
-  ): Promise<ChatContextRetrievalIndexSnapshot> {
+  public async build(sessionId: string): Promise<ChatContextRetrievalIndexSnapshot> {
     const [messages, payloads, contextSnapshot] = await Promise.all([
-      this.stateStore.loadSessionMessages(sessionId, workspaceContextId),
+      this.stateStore.loadSessionMessages(sessionId),
       this.payloadStore.loadSessionPayloads(sessionId),
-      this.loadSessionContextSnapshotForIndex(sessionId, workspaceContextId),
+      this.loadSessionContextSnapshotForIndex(sessionId),
     ])
     const evidence = this.dedupeEvidence([
       ...(contextSnapshot.contextView?.evidenceLedger ?? []),
       ...contextSnapshot.evidenceLedger,
     ])
-    const visibleToolCallIds = workspaceContextId?.trim()
-      ? new Set(
-          messages.flatMap((message) =>
-            chatSearchMessages
-              .getMessageToolBlocks(message)
-              .map((block) => block.toolCallId)
-          )
-        )
-      : null
 
     return {
       version: ChatContextRetrievalIndexVersion,
@@ -108,12 +96,6 @@ class ContextRetrievalIndexBuilder {
         }
       }),
       toolPayloads: Object.entries(payloads.toolResults)
-        .filter(([storageKey, payload]) => {
-          if (!visibleToolCallIds) return true
-
-          const toolCallId = payload.toolCallId ?? storageKey
-          return visibleToolCallIds.has(toolCallId)
-        })
         .map(([storageKey, payload]) => {
           const payloadRef = payload.payloadRef ?? (storageKey.startsWith('ctx-payload:')
             ? storageKey
@@ -155,13 +137,11 @@ class ContextRetrievalIndexBuilder {
    * 使用 duck typing，避免强依赖具体 Store 实现。
    */
   private async loadSessionContextSnapshotForIndex(
-    sessionId: string,
-    workspaceContextId?: LooseOptional<string>
+    sessionId: string
   ): Promise<SessionContextSnapshotForIndex> {
     const maybeStateStore = this.stateStore as {
       loadSessionContextSnapshot?: (
-        sessionId: string,
-        workspaceContextId?: LooseOptional<string>
+        sessionId: string
       ) => Promise<SessionContextSnapshotForIndex>
     }
     if (!isFunction(maybeStateStore.loadSessionContextSnapshot)) return {
@@ -169,7 +149,7 @@ class ContextRetrievalIndexBuilder {
         evidenceLedger: [],
       }
 
-    const snapshot = await maybeStateStore.loadSessionContextSnapshot(sessionId, workspaceContextId)
+    const snapshot = await maybeStateStore.loadSessionContextSnapshot(sessionId)
     return {
       contextView: snapshot.contextView,
       evidenceLedger: isArray(snapshot.evidenceLedger) ? snapshot.evidenceLedger : [],

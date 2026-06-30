@@ -2,7 +2,6 @@ type DebugChatRequestScopeRunner<T> = () => Promise<T>
 
 export interface DebugChatRequestScope {
   sessionId: string
-  workspaceContextId?: LooseOptional<string>
 }
 
 let activeDebugChatRequestScope: Nullable<DebugChatRequestScope> = null
@@ -13,22 +12,11 @@ function normalizeSessionId(sessionId: string): Nullable<string> {
   return normalized ? normalized : null
 }
 
-function normalizeWorkspaceContextId(workspaceContextId?: LooseOptional<string>): Nullable<string> {
-  const normalized = workspaceContextId?.trim()
-  return normalized ? normalized : null
-}
-
 function normalizeScope(input: string | DebugChatRequestScope): Nullable<DebugChatRequestScope> {
   const normalizedSessionId = normalizeSessionId(isString(input) ? input : input.sessionId)
   if (!normalizedSessionId) return null
 
-  const workspaceContextId = isString(input)
-    ? null
-    : normalizeWorkspaceContextId(input.workspaceContextId)
-  return {
-    sessionId: normalizedSessionId,
-    workspaceContextId: toOptional(workspaceContextId),
-  }
+  return { sessionId: normalizedSessionId }
 }
 
 export function getActiveDebugChatRequestScope(): Nullable<DebugChatRequestScope> {

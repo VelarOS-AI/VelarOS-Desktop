@@ -47,7 +47,6 @@ export interface ChatTranscriptProps {
   messages: ChatMessage[]
   sessionId: string
   sessionLineage?: LooseOptional<SessionLineageContext>
-  workspaceContextId?: LooseOptional<string>
   className?: string
   itemClassName?: string
   getQuestionMessage?: (message: ChatMessage) => Nullable<ChatMessage>
@@ -95,7 +94,6 @@ function ChatTranscriptInner({
   messages,
   sessionId,
   sessionLineage,
-  workspaceContextId,
   className,
   itemClassName,
   getQuestionMessage,
@@ -140,7 +138,6 @@ function ChatTranscriptInner({
           browserScreenshotDisplayMode={browserScreenshotDisplayMode}
           sessionId={sessionId}
           sessionLineage={sessionLineage}
-          workspaceContextId={workspaceContextId}
           questionMessage={toNullable(getQuestionMessage?.(message))}
           isGuidedInput={!!getIsGuidedInput?.(message)}
           isStreaming={!!getIsStreaming?.(message)}

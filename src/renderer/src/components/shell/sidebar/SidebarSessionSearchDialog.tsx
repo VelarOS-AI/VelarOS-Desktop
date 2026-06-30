@@ -30,11 +30,11 @@ interface SidebarSessionSearchDialogProps {
   sessions: ChatSessionListItem[]
   sessionKind: PageSessionKind
   activeSessionId: string
-  activeWorkspaceContextId: string
+  activeMemberSessionId: string
   onOpenChange: (open: boolean) => void
   onNavigateChat: () => void
   onNavigateDev: () => void
-  onSelectSession: (sessionId: string, workspaceContextId?: LooseOptional<string>) => void
+  onSelectSession: (sessionId: string, memberSessionId?: LooseOptional<string>) => void
 }
 
 function formatSessionSearchTime(locale: string, timestamp: number): string {
@@ -73,7 +73,7 @@ export function SidebarSessionSearchDialog({
   sessions,
   sessionKind,
   activeSessionId,
-  activeWorkspaceContextId,
+  activeMemberSessionId,
   onOpenChange,
   onNavigateChat,
   onNavigateDev,
@@ -102,8 +102,8 @@ export function SidebarSessionSearchDialog({
   })
 
   const handleSelectSession = useCallback(
-    (session: ChatSessionListItem, workspaceContextId?: LooseOptional<string>): void => {
-      onSelectSession(session.id, workspaceContextId ?? session.workspaceContextId)
+    (session: ChatSessionListItem, memberSessionId?: LooseOptional<string>): void => {
+      onSelectSession(session.id, memberSessionId ?? session.memberSessionId)
       if (session.kind === 'dev') {
         onNavigateDev()
       } else {
@@ -116,13 +116,12 @@ export function SidebarSessionSearchDialog({
 
   const handleSelectGroup = useCallback(
     (view: SidebarSessionSearchGroupView): void => {
-      const workspaceContextId = view.group.matches[0]?.workspaceContextId
       if (view.session) {
-        handleSelectSession(view.session, workspaceContextId)
+        handleSelectSession(view.session)
         return
       }
 
-      onSelectSession(view.group.sessionId, workspaceContextId)
+      onSelectSession(view.group.sessionId)
       if (view.group.kind === 'dev') {
         onNavigateDev()
       } else {
@@ -179,17 +178,14 @@ export function SidebarSessionSearchDialog({
             <ul className={styles.sessionSearchList}>
               {groupedResults.map((view) => {
                 const session = view.session
-                const workspaceContextId = view.group.matches[0]?.workspaceContextId
-                const active =
-                  view.group.sessionId === activeSessionId &&
-                  (!workspaceContextId || workspaceContextId === activeWorkspaceContextId)
+                const active = view.group.sessionId === activeSessionId
                 const createdAt = formatSessionSearchTime(locale, view.group.createdAt)
                 const updatedAt = formatSessionSearchTime(locale, view.group.updatedAt)
                 const timeRange = `${createdAt} - ${updatedAt}`
 
                 return (
                   <li
-                    key={[view.group.sessionId, workspaceContextId ?? 'session'].join(':')}
+                    key={view.group.sessionId}
                     className={styles.sessionSearchListItem}
                   >
                     <Button
@@ -226,7 +222,6 @@ export function SidebarSessionSearchDialog({
                               {view.group.matches.map((match) => (
                                 <li
                                   key={[
-                                    match.workspaceContextId ?? 'session',
                                     match.messageId,
                                     match.messageIndex,
                                   ].join(':')}
@@ -251,7 +246,7 @@ export function SidebarSessionSearchDialog({
               {localResults.map(({ session, title }) => {
                 const active =
                   session.id === activeSessionId &&
-                  session.workspaceContextId === activeWorkspaceContextId
+                  session.memberSessionId === activeMemberSessionId
                 const createdAt = formatSessionSearchTime(locale, session.createdAt)
                 const updatedAt = formatSessionSearchTime(locale, session.updatedAt)
                 const timeRange = `${createdAt} - ${updatedAt}`

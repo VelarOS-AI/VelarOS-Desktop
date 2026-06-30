@@ -318,12 +318,10 @@ test('handleSend and handleAbort publish Velar hook events without bypassing the
 
   await service.handleSend({} as any, {
     sessionId: 'session-hooks-chat',
-    workspaceContextId: 'workspace-hooks-chat',
     messages: [{ messageId: 'message-1', role: 'user', textBlocks: ['hello'], toolCalls: [] }],
   } as any)
   service.handleAbort(null, {
     sessionId: 'session-hooks-chat',
-    workspaceContextId: 'workspace-hooks-chat',
   })
   await waitEventLoopTurns(2)
 
@@ -332,11 +330,10 @@ test('handleSend and handleAbort publish Velar hook events without bypassing the
     hookRuntime.listEvents().events.map((event) => [
       event.kind,
       event.sessionId,
-      event.workspaceContextId,
     ]),
     [
-      ['chat.send.accepted', 'session-hooks-chat', 'workspace-hooks-chat'],
-      ['chat.abort.requested', 'session-hooks-chat', 'workspace-hooks-chat'],
+      ['chat.send.accepted', 'session-hooks-chat'],
+      ['chat.abort.requested', 'session-hooks-chat'],
     ]
   )
 })
@@ -349,7 +346,7 @@ test('session state save and load publish Velar hook lifecycle events', async ()
       id: 'session-hooks-life',
       title: 'Hooks lifecycle',
       kind: 'chat',
-      activeWorkspaceContextId: 'workspace-hooks-life',
+      activeMemberSessionId: 'workspace-hooks-life',
       workspaceContexts: [{ id: 'workspace-hooks-life', title: 'Hooks lifecycle' }],
     },
     timelines: [
@@ -372,7 +369,7 @@ test('session state save and load publish Velar hook lifecycle events', async ()
           data: JSON.stringify({
             title: 'Loaded session',
             kind: 'chat',
-            activeWorkspaceContextId: 'workspace-loaded',
+            activeMemberSessionId: 'workspace-loaded',
           }),
         },
       ],
@@ -382,7 +379,7 @@ test('session state save and load publish Velar hook lifecycle events', async ()
           data: JSON.stringify({
             title: 'Startup session',
             kind: 'chat',
-            activeWorkspaceContextId: 'workspace-startup',
+            activeMemberSessionId: 'workspace-startup',
           }),
         },
         sessionCount: 1,
@@ -405,14 +402,13 @@ test('session state save and load publish Velar hook lifecycle events', async ()
     hookRuntime.listEvents().events.map((event) => [
       event.kind,
       event.sessionId,
-      event.workspaceContextId,
       event.payload.title,
     ]),
     [
-      ['session.created', 'session-hooks-life', 'workspace-hooks-life', 'Hooks lifecycle'],
-      ['session.saved', 'session-hooks-life', 'workspace-hooks-life', 'Hooks lifecycle'],
-      ['session.loaded', 'session-loaded', 'workspace-loaded', 'Loaded session'],
-      ['session.loaded', 'session-startup', 'workspace-startup', 'Startup session'],
+      ['session.created', 'session-hooks-life', 'Hooks lifecycle'],
+      ['session.saved', 'session-hooks-life', 'Hooks lifecycle'],
+      ['session.loaded', 'session-loaded', 'Loaded session'],
+      ['session.loaded', 'session-startup', 'Startup session'],
     ]
   )
 })

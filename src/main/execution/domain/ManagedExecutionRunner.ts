@@ -127,15 +127,10 @@ class ManagedExecutionRunner {
     // TODO[主链路-20]: 托管执行模板第一步创建 execution record；后续 state/debug/工具等待都围绕这个 executionId 展开。
     const execution = records.createExecution({
       sourceSessionId: params.sourceSessionId,
-      sourceWorkspaceContextId: params.sourceWorkspaceContextId,
       messages: params.messages,
     })
-    const sourceScopeId = createChatStreamScopeKey(
-      params.sourceSessionId,
-      params.sourceWorkspaceContextId
-    )
-    // 同一 source scope 只保留一个活跃执行；scope 可细到 workspace context，
-    // 因此同一 chat session 的不同 workspace context 可以并行运行。
+    const sourceScopeId = createChatStreamScopeKey(params.sourceSessionId)
+    // member=session：一个成员会话即一个 source scope，单活跃执行。
     const { abortController, generation, supersededExecutionId } = sourceSessionGuard.start(
       sourceScopeId,
       execution.id

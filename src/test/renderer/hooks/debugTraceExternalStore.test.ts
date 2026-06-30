@@ -31,13 +31,11 @@ test('debug trace external store keeps stable snapshot until store revision bump
 
   const first = readStableDebugTraceSnapshot(
     'session-stable',
-    undefined,
     getDebugIpcEntries,
     cache
   )
   const second = readStableDebugTraceSnapshot(
     'session-stable',
-    undefined,
     getDebugIpcEntries,
     cache
   )
@@ -63,7 +61,6 @@ test('debug trace external store keeps stable snapshot until store revision bump
 
   const third = readStableDebugTraceSnapshot(
     'session-stable',
-    undefined,
     getDebugIpcEntries,
     cache
   )
@@ -84,43 +81,16 @@ test('debug trace external store caches per session id', () => {
 
   const sessionA = readStableDebugTraceSnapshot(
     'session-a-cache',
-    undefined,
     getDebugIpcEntries,
     cache
   )
   const sessionB = readStableDebugTraceSnapshot(
     'session-b-cache',
-    undefined,
     getDebugIpcEntries,
     cache
   )
 
   assert.notEqual(sessionA, sessionB)
-})
-
-test('debug trace external store caches per workspace context id', () => {
-  const cache: {
-    current: {
-      scopeKey: string
-      storeRevision: number
-      snapshot: ReturnType<typeof getDebugIpcEntries>
-    } | null
-  } = { current: null }
-
-  const contextA = readStableDebugTraceSnapshot(
-    'session-context-cache',
-    'ctx-a',
-    getDebugIpcEntries,
-    cache
-  )
-  const contextB = readStableDebugTraceSnapshot(
-    'session-context-cache',
-    'ctx-b',
-    getDebugIpcEntries,
-    cache
-  )
-
-  assert.notEqual(contextA, contextB)
 })
 
 test('debug trace store revision bumps once per emit with multiple external subscribers', () => {

@@ -12,14 +12,8 @@ import { fileURLToPath } from 'node:url'
 import { test } from 'bun:test'
 
 import {
-  getDebugPanelWidthPx,
-  isDebugSectionCollapsed,
   normalizeDebugModuleFilter,
   resolveDebugActiveModule,
-  resetDebugPanelStore,
-  setDebugActiveModule,
-  setDebugPanelWidthPx,
-  toggleDebugSectionCollapsed,
 } from '../../../renderer/src/hooks/debug/debugPanelStore'
 
 const TestDir = dirname(fileURLToPath(import.meta.url))
@@ -55,29 +49,11 @@ test('DebugModuleSections declares separate ipc and requests tabs', () => {
   assert.doesNotMatch(source, /case 'network':/u)
 })
 
-test('debug panel UI state is isolated by session workspace context', () => {
-  const alphaScope = { sessionId: 'session-a', workspaceContextId: 'ctx-alpha' }
-  const betaScope = { sessionId: 'session-a', workspaceContextId: 'ctx-beta' }
-
-  resetDebugPanelStore(alphaScope)
-  resetDebugPanelStore(betaScope)
-
-  setDebugActiveModule('ipc', alphaScope)
-  setDebugActiveModule('requests', betaScope)
-  toggleDebugSectionCollapsed('runtime', alphaScope)
-  setDebugPanelWidthPx(620, alphaScope)
-
-  assert.equal(resolveDebugActiveModule(normalizeDebugModuleFilter('ipc')), 'ipc')
-  assert.equal(isDebugSectionCollapsed('runtime', alphaScope), false)
-  assert.equal(isDebugSectionCollapsed('runtime', betaScope), true)
-  assert.equal(getDebugPanelWidthPx(alphaScope), 620)
-  assert.notEqual(getDebugPanelWidthPx(betaScope), 620)
-})
-
-test('debug panel components bind UI state to the active workspace scope', () => {
+test('debug panel components bind UI state to the session scope', () => {
   const panelSource = readFileSync(ChatDebugPanelPath, 'utf8')
   const sectionsSource = readFileSync(DebugModuleSectionsPath, 'utf8')
 
-  assert.match(panelSource, /useDebugPanelStore\(\{\s*sessionId,\s*workspaceContextId\s*\}\)/u)
-  assert.match(sectionsSource, /useDebugPanelStore\(\{\s*sessionId,\s*workspaceContextId\s*\}\)/u)
+  // member=session：debug 面板按 sessionId 绑定 UI 状态（不再带 workspaceContextId）。
+  assert.match(panelSource, /useDebugPanelStore\(\{\s*sessionId\s*\}\)/u)
+  assert.match(sectionsSource, /useDebugPanelStore\(\{\s*sessionId\s*\}\)/u)
 })

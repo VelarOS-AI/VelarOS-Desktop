@@ -50,7 +50,6 @@ function isFiniteDebugNumber(value: unknown): value is number {
 export interface StructuredDebugDownloadPackageInput {
   locale: AppLocale
   sessionId: string
-  workspaceContextId?: LooseOptional<string>
   activeModule: DebugModuleId
   snapshot: DebugSessionSnapshot
   lastContextUsageEstimate?: LooseOptional<ChatRuntimeContextUsageEstimate>
@@ -129,7 +128,6 @@ export interface StructuredDebugProviderTurn {
 export interface StructuredDebugRunScope {
   identity: {
     sessionId: string
-    workspaceContextId: Nullable<string>
   }
   provider: {
     turnIds: string[]
@@ -152,15 +150,7 @@ export interface StructuredDebugRunScope {
       network: string[]
       ipc: string[]
     }
-    workspaceContextIds: {
-      network: string[]
-      ipc: string[]
-    }
     sessionScope: {
-      allNetworkEventsScoped: boolean
-      allIpcEventsScoped: boolean
-    }
-    workspaceContextScope: {
       allNetworkEventsScoped: boolean
       allIpcEventsScoped: boolean
     }
@@ -203,7 +193,6 @@ export interface StructuredDebugDownloadPackage {
   locale: AppLocale
   session: {
     id: string
-    workspaceContextId: Nullable<string>
     activeModule: DebugModuleId
     isStreaming: boolean
     goalMode: boolean
@@ -373,43 +362,6 @@ function uniqueSessionIds(values: readonly unknown[]): string[] {
   ).sort((left, right) => left.localeCompare(right))
 }
 
-function uniqueWorkspaceContextIds(values: readonly unknown[]): string[] {
-  return Array.from(
-    new Set(
-      values.flatMap((value) => {
-        const workspaceContextId = readDebugObjectStringField(value, 'workspaceContextId')
-        return workspaceContextId ? [workspaceContextId] : []
-      })
-    )
-  ).sort((left, right) => left.localeCompare(right))
-}
-
-function allEventsScopedToWorkspaceContext(
-  values: readonly unknown[],
-  workspaceContextId: Nullable<string>
-): boolean {
-  return values.every((value) =>
-    readDebugObjectStringField(value, 'workspaceContextId') === workspaceContextId
-  )
-}
-
-function filterValuesByWorkspaceContext<T>(
-  values: readonly T[],
-  workspaceContextId: Nullable<string>
-): T[] {
-  if (!workspaceContextId) return [...values]
-
-  const hasWorkspaceContextScopedValues = values.some((value) =>
-    !!readDebugObjectStringField(value, 'workspaceContextId')
-  )
-  if (!hasWorkspaceContextScopedValues) return [...values]
-
-  return values.filter((value) => {
-    const valueWorkspaceContextId = readDebugObjectStringField(value, 'workspaceContextId')
-    return !valueWorkspaceContextId || valueWorkspaceContextId === workspaceContextId
-  })
-}
-
 function extractProviderRequestSnapshot(
   value: ChatTurnContextSnapshot['assistantResponse']
 ): Nullable<Record<string, unknown>> {
@@ -544,7 +496,6 @@ function buildStructuredDebugProviderTurn(
 
 function buildStructuredDebugRunScope(input: {
   sessionId: string
-  workspaceContextId: Nullable<string>
   providerTurns: StructuredDebugProviderTurn[]
   workerThreads: ChatWorkerThread[]
   trace: unknown[]
@@ -555,13 +506,10 @@ function buildStructuredDebugRunScope(input: {
   const networkSessionIds = uniqueSessionIds(input.debugTraces.network)
   const ipcSessionIds = uniqueSessionIds(input.debugTraces.ipc)
   const traceSessionIds = uniqueSessionIds(input.trace)
-  const networkWorkspaceContextIds = uniqueWorkspaceContextIds(input.debugTraces.network)
-  const ipcWorkspaceContextIds = uniqueWorkspaceContextIds(input.debugTraces.ipc)
 
   return {
     identity: {
       sessionId: input.sessionId,
-      workspaceContextId: input.workspaceContextId,
     },
     provider: {
       turnIds: providerTurnIds,
@@ -584,23 +532,9 @@ function buildStructuredDebugRunScope(input: {
         network: networkSessionIds,
         ipc: ipcSessionIds,
       },
-      workspaceContextIds: {
-        network: networkWorkspaceContextIds,
-        ipc: ipcWorkspaceContextIds,
-      },
       sessionScope: {
         allNetworkEventsScoped: networkSessionIds.every((id) => id === input.sessionId),
         allIpcEventsScoped: ipcSessionIds.every((id) => id === input.sessionId),
-      },
-      workspaceContextScope: {
-        allNetworkEventsScoped: allEventsScopedToWorkspaceContext(
-          input.debugTraces.network,
-          input.workspaceContextId
-        ),
-        allIpcEventsScoped: allEventsScopedToWorkspaceContext(
-          input.debugTraces.ipc,
-          input.workspaceContextId
-        ),
       },
     },
   }
@@ -615,13 +549,6 @@ function countWorkerThreadsByStatus(
 
 function countWorkerThreadMessages(workerThreads: readonly ChatWorkerThread[]): number {
   return workerThreads.reduce((total, thread) => total + thread.messages.length, 0)
-}
-
-function filterWorkerThreadsByWorkspaceContext(
-  workerThreads: readonly ChatWorkerThread[],
-  workspaceContextId: Nullable<string>
-): ChatWorkerThread[] {
-  return filterValuesByWorkspaceContext(workerThreads, workspaceContextId)
 }
 
 interface RawResponseToolCallDiagnostic extends StructuredDebugAgentToolCallDiagnostic {
@@ -776,7 +703,6 @@ function buildStructuredDebugDiagnostics(input: {
 export function buildStructuredDebugDownloadPackage({
   locale,
   sessionId,
-  workspaceContextId,
   activeModule,
   snapshot,
   lastContextUsageEstimate = null,
@@ -789,30 +715,21 @@ export function buildStructuredDebugDownloadPackage({
   consoleEntries,
   logRecords,
 }: StructuredDebugDownloadPackageInput): StructuredDebugDownloadPackage {
-  const normalizedWorkspaceContextId = debugStringOrNull(workspaceContextId)
   const runtime = snapshot.runtime as unknown as Record<string, unknown>
   const executionGraph = nullableDebugValue(snapshot.executionGraph)
   const rawProviderTurns = snapshot.turnContexts.map(buildStructuredDebugProviderTurn)
   const providerTurns = rawProviderTurns.map((turnContext) => redact(turnContext))
-  const workerThreads = filterWorkerThreadsByWorkspaceContext(
-    snapshot.workerThreads ?? [],
-    normalizedWorkspaceContextId
-  )
-  const scopedDebugTraces = {
-    network: filterValuesByWorkspaceContext(debugTraces.network, normalizedWorkspaceContextId),
-    ipc: filterValuesByWorkspaceContext(debugTraces.ipc, normalizedWorkspaceContextId),
-  }
+  const workerThreads = snapshot.workerThreads ?? []
   const diagnostics = buildStructuredDebugDiagnostics({
     providerTurns: rawProviderTurns,
     trace: snapshot.trace,
   })
   const runScope = buildStructuredDebugRunScope({
     sessionId,
-    workspaceContextId: normalizedWorkspaceContextId,
     providerTurns,
     workerThreads,
     trace: snapshot.trace,
-    debugTraces: scopedDebugTraces,
+    debugTraces,
   })
 
   return {
@@ -822,7 +739,6 @@ export function buildStructuredDebugDownloadPackage({
     locale,
     session: {
       id: sessionId,
-      workspaceContextId: normalizedWorkspaceContextId,
       activeModule,
       isStreaming: snapshot.isStreaming,
       goalMode: snapshot.goalMode,
@@ -852,8 +768,8 @@ export function buildStructuredDebugDownloadPackage({
       },
       observability: {
         traceEventCount: snapshot.trace.length,
-        networkEventCount: scopedDebugTraces.network.length,
-        ipcEventCount: scopedDebugTraces.ipc.length,
+        networkEventCount: debugTraces.network.length,
+        ipcEventCount: debugTraces.ipc.length,
         consoleEntryCount: consoleEntries.length,
         logRecordCount: logRecords.length,
         hasMemoryDiagnostics: !!memoryDiagnostics,
@@ -886,8 +802,8 @@ export function buildStructuredDebugDownloadPackage({
     diagnostics: redact(diagnostics) as StructuredDebugDiagnostics,
     trace: redact(snapshot.trace),
     observability: {
-      network: redact(scopedDebugTraces.network),
-      ipc: redact(scopedDebugTraces.ipc),
+      network: redact(debugTraces.network),
+      ipc: redact(debugTraces.ipc),
       console: redact(consoleEntries),
       logs: redact(logRecords),
       memory: redact(memoryDiagnostics),

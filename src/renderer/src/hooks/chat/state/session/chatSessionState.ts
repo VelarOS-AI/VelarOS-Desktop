@@ -28,7 +28,6 @@ export {
   createFolderMemberSession,
   createInitialState,
   deriveFoldersFromSessions,
-  deriveSessionWorkspaceContextView,
   getActiveFolder,
   getActiveSession,
   getMostRecentSessionByKind,

@@ -627,7 +627,6 @@ test('ChatExecutionCoordinator runs project context requests under their workspa
     sessionId: 'session-1',
     locale: 'en-US',
     space: 'project',
-    workspaceContextId: 'ctx-alpha',
     workspaceRoot: '/repo-alpha',
     developerContext: 'dev-workbench',
     messages: [createUserMessage('hello')],

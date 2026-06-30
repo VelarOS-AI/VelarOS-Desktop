@@ -36,7 +36,6 @@ const log = Log.tag('worker-thread-panel')
 export interface WorkerThreadPanelProps {
   threads: ChatWorkerThread[]
   sessionId: string
-  workspaceContextId?: LooseOptional<string>
   variant?: 'default' | 'side'
   selectedThreadId?: LooseOptional<string>
   onOpenThread?: (threadId: string) => void
@@ -44,11 +43,9 @@ export interface WorkerThreadPanelProps {
 
 function WorkerThreadStopButton({
   sessionId,
-  workspaceContextId,
   thread,
 }: {
   sessionId: string
-  workspaceContextId?: LooseOptional<string>
   thread: ChatWorkerThread
 }): Nullable<ReactElement> {
   const { t } = useI18n()
@@ -62,7 +59,6 @@ function WorkerThreadStopButton({
       const response = Result.unwrap(
         await rendererIpc.chat.abortSubAgentWorker({
           sessionId,
-          workspaceContextId: toOptional(workspaceContextId?.trim()),
           threadId: thread.threadId,
           reason: t('chat.workerThreadStopReason'),
         })
@@ -74,13 +70,12 @@ function WorkerThreadStopButton({
       log.debug('停止 worker thread 失败，等待状态事件修正最终状态', {
         error: String(error),
         sessionId,
-        workspaceContextId: toOptional(workspaceContextId?.trim()),
         threadId: thread.threadId,
       })
     } finally {
       setIsAborting(false)
     }
-  }, [isAborting, sessionId, t, thread.threadId, workspaceContextId])
+  }, [isAborting, sessionId, t, thread.threadId])
 
   if (!isWorkerThreadActive(thread)) return null
 
@@ -139,7 +134,6 @@ function renderWorkerThreadStatusIcon(
 export function WorkerThreadPanel({
   threads,
   sessionId,
-  workspaceContextId,
   variant,
   selectedThreadId = null,
   onOpenThread,
@@ -252,7 +246,6 @@ export function WorkerThreadPanel({
                   threadIsActive ? (
                     <WorkerThreadStopButton
                       sessionId={sessionId}
-                      workspaceContextId={workspaceContextId}
                       thread={thread}
                     />
                   ) : undefined
@@ -281,7 +274,6 @@ export function WorkerThreadPanel({
                 {threadIsOpen ? (
                   <WorkerThreadThreadBody
                     sessionId={sessionId}
-                    workspaceContextId={workspaceContextId}
                     thread={thread}
                     shouldScrollThreadBody={false}
                     showGuidanceInput={false}

@@ -69,8 +69,7 @@ class ExecutionInteractionFacade {
   public provideInputForSourceSession(request: ExecutionProvideInputRequest): ExecutionRecord {
     const execution = this.findExecutionForSourceSession(
       request.sessionId,
-      ['awaiting_input'],
-      request.workspaceContextId
+      ['awaiting_input']
     )
 
     if (!execution) {
@@ -83,10 +82,9 @@ class ExecutionInteractionFacade {
   public hasPendingInteractionForSourceSession(
     sessionId: string,
     kind: ExecutionPendingInteractionKind,
-    sourceWorkspaceContextId?: LooseOptional<string>
   ): boolean {
     return isPresent(
-      this.getPendingInteractionForSourceSession(sessionId, kind, sourceWorkspaceContextId)
+      this.getPendingInteractionForSourceSession(sessionId, kind)
     )
   }
 
@@ -97,24 +95,21 @@ class ExecutionInteractionFacade {
    */
   public isRunningForSourceSession(
     sessionId: string,
-    sourceWorkspaceContextId?: LooseOptional<string>
   ): boolean {
     return isPresent(
-      this.findExecutionForSourceSession(sessionId, ['pending', 'running'], sourceWorkspaceContextId)
+      this.findExecutionForSourceSession(sessionId, ['pending', 'running'])
     )
   }
 
   public getPendingInteractionForSourceSession(
     sessionId: string,
     kind: ExecutionPendingInteractionKind,
-    sourceWorkspaceContextId?: LooseOptional<string>
   ): Nullable<ExecutionPendingInteractionSnapshot> {
     const statuses: Array<ExecutionRecord['status']> =
       kind === 'confirmation' ? ['awaiting_confirmation'] : ['awaiting_input']
     const execution = this.findExecutionForSourceSession(
       sessionId,
-      statuses,
-      sourceWorkspaceContextId
+      statuses
     )
 
     if (!execution) return null
@@ -144,7 +139,7 @@ class ExecutionInteractionFacade {
   ): ExecutionRecord {
     const execution = this.findExecutionForSourceSession(request.sessionId, [
       'awaiting_confirmation',
-    ], request.workspaceContextId)
+    ])
 
     if (!execution) {
       throw new AppError('NOT_FOUND', '当前会话没有等待确认的执行。')
@@ -164,9 +159,8 @@ class ExecutionInteractionFacade {
   private findExecutionForSourceSession(
     sourceSessionId: string,
     statuses: Array<ExecutionRecord['status']>,
-    sourceWorkspaceContextId?: LooseOptional<string>
   ): Nullable<ExecutionRecord> {
-    const sourceScopeId = createChatStreamScopeKey(sourceSessionId, sourceWorkspaceContextId)
+    const sourceScopeId = createChatStreamScopeKey(sourceSessionId)
     const activeExecutionId = this.sourceSessionGuard.getActiveExecutionId(sourceScopeId)
     if (activeExecutionId) {
       const activeExecution = this.store.require(activeExecutionId)
@@ -174,11 +168,7 @@ class ExecutionInteractionFacade {
       return null
     }
 
-    return this.records.findLatestBySourceSession(
-      sourceSessionId,
-      statuses,
-      sourceWorkspaceContextId
-    )
+    return this.records.findLatestBySourceSession(sourceSessionId, statuses)
   }
 }
 

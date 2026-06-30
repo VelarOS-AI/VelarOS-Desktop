@@ -403,7 +403,6 @@ test('ChatPayloadStore saves and loads widget artifact blobs separately', async 
           htmlSource: '<div>demo</div>',
           compiledHtml: '<!doctype html><html><body><div>demo</div></body></html>',
           sessionId: 'session-1',
-          workspaceContextId: 'workspace-context-1',
           createdFromMessageId: 'assistant-1',
           createdFromToolCallId: 'call-1',
           createdAt: 123,

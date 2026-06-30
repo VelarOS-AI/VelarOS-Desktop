@@ -8,30 +8,15 @@ const PromptFeaturesEnabledEventName = 'velaros:prompt-features-enabled'
 interface UsePromptFeaturesEnabledBridgeOptions {
   onPromptFeaturesEnabled: (promptFeatures: ChatPromptFeatureId[]) => void | Promise<void>
   sessionId: string
-  workspaceContextId?: LooseOptional<string>
 }
 
 type PromptFeaturesEnabledSettlement = (result: { ok: boolean }) => void
 
-export function isPromptFeaturesEnabledEventInWorkspaceContext(
-  eventWorkspaceContextId: unknown,
-  activeWorkspaceContextId: LooseOptional<string>
-): boolean {
-  if (!isString(eventWorkspaceContextId) || eventWorkspaceContextId.isBlank) return true
-
-  const normalizedActiveWorkspaceContextId = activeWorkspaceContextId?.trim()
-  if (!normalizedActiveWorkspaceContextId) return true
-
-  return eventWorkspaceContextId.trim() === normalizedActiveWorkspaceContextId
-}
-
 export function usePromptFeaturesEnabledBridge({
   onPromptFeaturesEnabled,
   sessionId,
-  workspaceContextId,
 }: UsePromptFeaturesEnabledBridgeOptions): void {
   const sessionIdLatest = useLatest(sessionId)
-  const workspaceContextIdLatest = useLatest(workspaceContextId)
   const onPromptFeaturesEnabledLatest = useLatest(onPromptFeaturesEnabled)
 
   const handlePromptFeaturesEnabled = useMemoizedFn((event: Event): void => {
@@ -41,14 +26,8 @@ export function usePromptFeaturesEnabledBridge({
       ? (event.detail.settle as PromptFeaturesEnabledSettlement)
       : null
 
+    // member=session：事件按 sessionId 寻址即可（一个会话即一个工作区）。
     if (event.detail?.sessionId !== sessionIdLatest.current) return
-    if (
-      !isPromptFeaturesEnabledEventInWorkspaceContext(
-        event.detail?.workspaceContextId,
-        workspaceContextIdLatest.current
-      )
-    )
-      return
 
     const promptFeatures = normalizePromptFeatures(
       isArray(event.detail?.promptFeatures)

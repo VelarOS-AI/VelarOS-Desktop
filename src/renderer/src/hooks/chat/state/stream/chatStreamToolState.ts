@@ -384,7 +384,6 @@ export function applyToolResultToSession(
 
             return attachWidgetArtifactSnapshot({
               sessionId: session.id,
-              workspaceContextId: session.id,
               messageId: message.id,
               block: completedBlock,
               createdAt: message.timestamp,

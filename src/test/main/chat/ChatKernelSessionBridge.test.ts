@@ -93,57 +93,6 @@ test('ChatKernelSessionBridge serializes sends and stores admitted chat input', 
   assert.deepEqual(starts, ['message-1', 'message-2'])
 })
 
-test('ChatKernelSessionBridge runs different workspace contexts independently', async () => {
-  const firstStarted = createDeferred()
-  const firstRelease = createDeferred()
-  const secondStarted = createDeferred()
-  const starts: string[] = []
-  const bridge = new ChatKernelSessionBridge({
-    executionService: {
-      abortSourceSession: () => false,
-      provideGuidanceForSourceSession: async () => undefined,
-      provideInputForSourceSession: () => undefined,
-      resolveConfirmationForSourceSession: () => undefined,
-      hasPendingInteractionForSourceSession: () => false,
-      getPendingInteractionForSourceSession: () => null,
-      isRunningForSourceSession: () => false,
-    } as any,
-    executionCoordinator: {
-      run: async (_window: unknown, payload: { workspaceContextId?: LooseOptional<string> }) => {
-        starts.push(payload.workspaceContextId ?? 'none')
-        if (payload.workspaceContextId === 'ctx-a') {
-          firstStarted.resolve()
-          await firstRelease.promise
-          return
-        }
-        secondStarted.resolve()
-      },
-    },
-  })
-
-  await bridge.send({} as any, {
-    sessionId: 'session-context-kernel',
-    workspaceContextId: 'ctx-a',
-    messages: [{ messageId: 'message-a', role: 'user', textBlocks: ['first'], toolCalls: [] }],
-  } as any)
-  await firstStarted.promise
-
-  await bridge.send({} as any, {
-    sessionId: 'session-context-kernel',
-    workspaceContextId: 'ctx-b',
-    messages: [{ messageId: 'message-b', role: 'user', textBlocks: ['second'], toolCalls: [] }],
-  } as any)
-  const secondStartedBeforeFirstRelease = await Promise.race([
-    secondStarted.promise.then(() => true),
-    waitEventLoopTurns(5).then(() => false),
-  ])
-
-  assert.equal(secondStartedBeforeFirstRelease, true)
-  assert.deepEqual(starts, ['ctx-a', 'ctx-b'])
-
-  firstRelease.resolve()
-})
-
 test('ChatKernelSessionBridge removes queued payload when admission fails', async () => {
   const inputStore = new InMemoryKernelSessionInputStore()
   const firstStarted = createDeferred()
@@ -398,7 +347,7 @@ test('ChatKernelSessionBridge cancel aborts immediately and waits for lane clean
   assert.equal(cancelSettled, true)
 })
 
-test('ChatKernelSessionBridge session cancel aborts known workspace context scopes', async () => {
+test('ChatKernelSessionBridge session cancel aborts the source session', async () => {
   const firstStarted = createDeferred()
   const firstRelease = createDeferred()
   const aborts: string[] = []
@@ -424,7 +373,6 @@ test('ChatKernelSessionBridge session cancel aborts known workspace context scop
 
   await bridge.send({} as any, {
     sessionId: 'session-cancel-context',
-    workspaceContextId: 'ctx-a',
     messages: [{ messageId: 'message-1', role: 'user', textBlocks: ['first'], toolCalls: [] }],
   } as any)
   await firstStarted.promise
@@ -432,7 +380,7 @@ test('ChatKernelSessionBridge session cancel aborts known workspace context scop
   const cancelPromise = bridge.cancel('session-cancel-context')
   await waitEventLoopTurns(2)
 
-  assert.deepEqual(aborts, ['session-cancel-context:ctx-a'])
+  assert.deepEqual(aborts, ['session-cancel-context:none'])
   firstRelease.resolve()
   assert.deepEqual(await cancelPromise, { aborted: true })
 })

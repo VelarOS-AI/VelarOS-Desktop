@@ -53,7 +53,7 @@ export function saveSessionToDiskSync(
 function restoreSessionDataFromDisk(data: string): Nullable<ChatSession> {
   try {
     const parsed = JSON.parse(data) as unknown
-    if (!hasIsolatedWorkspaceContextMetadata(parsed)) return null
+    if (!isFlatWorkspaceSessionRecord(parsed)) return null
 
     return restoreSessionFromDisk(parsed as StoredChatSession)
   } catch (error) {
@@ -62,21 +62,14 @@ function restoreSessionDataFromDisk(data: string): Nullable<ChatSession> {
   }
 }
 
-function hasIsolatedWorkspaceContextMetadata(value: unknown): boolean {
+/**
+ * v5：扁平「一 session = 一工作区」，只要求会话有非空 id。
+ * 旧 v4「内嵌 workspaceContexts」格式已废弃，不再读取（main 侧也只读 manifest-v5）。
+ */
+function isFlatWorkspaceSessionRecord(value: unknown): boolean {
   if (!value || !isObject(value)) return false
-
   const record = value as Record<string, unknown>
-  if (!isString(record.id)) return false
-
-  const activeWorkspaceContextId = record.id.trim()
-  if (activeWorkspaceContextId.isBlank || !isArray(record.workspaceContexts)) return false
-
-  return record.workspaceContexts.some((context) => {
-    if (!context || !isObject(context)) return false
-
-    const contextId = (context as Record<string, unknown>).id
-    return isString(contextId) && contextId.trim() === activeWorkspaceContextId
-  })
+  return isString(record.id) && !record.id.trim().isBlank
 }
 
 export async function loadStartupSessionFromDisk(

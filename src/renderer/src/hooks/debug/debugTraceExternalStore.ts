@@ -17,13 +17,11 @@ export function subscribeDebugTraceExternalStore(listener: () => void): () => vo
 
 export function readStableDebugTraceSnapshot<T>(
   sessionId: LooseOptional<string>,
-  workspaceContextId: LooseOptional<string>,
-  readEntries: (sessionId?: LooseOptional<string>, workspaceContextId?: LooseOptional<string>) => T,
+  readEntries: (sessionId?: LooseOptional<string>) => T,
   cache: { current: Nullable<SnapshotCache<T>> }
 ): T {
   const normalizedSessionId = trimmedStringOrEmpty(sessionId)
-  const normalizedContextId = trimmedStringOrEmpty(workspaceContextId)
-  const scopeKey = createChatStreamScopeKey(normalizedSessionId, toOptional(normalizedContextId))
+  const scopeKey = createChatStreamScopeKey(normalizedSessionId)
   const storeRevision = getDebugTraceStoreRevision()
   if (
     cache.current &&
@@ -31,7 +29,7 @@ export function readStableDebugTraceSnapshot<T>(
     cache.current.storeRevision === storeRevision
   ) return cache.current.snapshot
 
-  const snapshot = readEntries(normalizedSessionId, toOptional(normalizedContextId))
+  const snapshot = readEntries(normalizedSessionId)
   cache.current = {
     scopeKey,
     storeRevision,

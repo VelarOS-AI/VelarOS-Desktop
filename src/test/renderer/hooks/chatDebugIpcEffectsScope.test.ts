@@ -27,18 +27,17 @@ afterEach(() => {
   rendererIpc.chat.applyActiveContextGovernance = originalApplyGovernance
 })
 
-test('debug retrieval diagnostics IPC includes workspace context scope', async () => {
+test('debug retrieval diagnostics IPC scopes by session', async () => {
   let captured: unknown = null
   rendererIpc.chat.getChatContextRetrievalIndexDiagnostics = async (request: any) => {
     captured = request
     return { ok: true, data: null } as any
   }
 
-  await getChatContextRetrievalIndexDiagnostics('session-debug', 'ctx-alpha')
+  await getChatContextRetrievalIndexDiagnostics('session-debug')
 
   assert.deepEqual(captured, {
     sessionId: 'session-debug',
-    workspaceContextId: 'ctx-alpha',
   })
 })
 

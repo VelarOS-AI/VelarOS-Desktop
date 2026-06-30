@@ -164,7 +164,7 @@ class ChatService {
    * 不 await 模型细节——Coordinator 内部 Solo run + stream 异步完成。
    */
   public async handleSend(win: BrowserWindow, payload: ChatSendRequest): Promise<void> {
-    this.recordHookEvent('chat.send.accepted', payload.sessionId, payload.workspaceContextId, {
+    this.recordHookEvent('chat.send.accepted', payload.sessionId, {
       messageCount: isArray(payload.messages) ? payload.messages.length : 0,
       workspaceRoot: toNullable(payload.workspaceRoot),
       agentSurfaceId: toNullable(payload.agentSurfaceId),
@@ -234,8 +234,7 @@ class ChatService {
   ): Promise<ExecutionHasPendingInteractionResult> {
     const interaction = await this.kernelSessionBridge.pendingInteraction(
       payload.sessionId,
-      payload.kind,
-      payload.workspaceContextId
+      payload.kind
     )
     if (!interaction) return { available: false }
 
@@ -251,9 +250,8 @@ class ChatService {
    */
   public async handleRuntimeStatus(payload: {
     sessionId: string
-    workspaceContextId?: string
   }): Promise<Awaited<ReturnType<ChatKernelSessionBridge['runtimeStatus']>>> {
-    return this.kernelSessionBridge.runtimeStatus(payload.sessionId, payload.workspaceContextId)
+    return this.kernelSessionBridge.runtimeStatus(payload.sessionId)
   }
 
   /**
@@ -263,7 +261,7 @@ class ChatService {
   public handleAbort(window: Nullable<BrowserWindow>, payload: ChatAbortRequest): void {
     if (!payload?.sessionId) return
 
-    this.recordHookEvent('chat.abort.requested', payload.sessionId, payload.workspaceContextId, {
+    this.recordHookEvent('chat.abort.requested', payload.sessionId, {
       source: 'chat-service',
     })
 
@@ -274,8 +272,7 @@ class ChatService {
           this.emitSourceSessionStreamAborted(
             window,
             payload.sessionId,
-            '用户停止了运行。',
-            payload.workspaceContextId
+            '用户停止了运行。'
           )
         }
 
@@ -294,8 +291,7 @@ class ChatService {
   private emitSourceSessionStreamAborted(
     window: BrowserWindow,
     sourceSessionId: string,
-    message: string,
-    sourceWorkspaceContextId?: LooseOptional<string>
+    message: string
   ): void {
     const serializeError = (payload: { message: string; code?: string }): SerializedError => ({
       code: payload.code ?? 'UNKNOWN',
@@ -310,7 +306,7 @@ class ChatService {
       typedIpc.renderer.send(
         window.webContents,
         IpcChannel.Chat_StreamEvent,
-        chatStreamSnapshotStore.recordEvent(sourceSessionId, event, sourceWorkspaceContextId)
+        chatStreamSnapshotStore.recordEvent(sourceSessionId, event)
       )
     }
   }
@@ -409,7 +405,6 @@ class ChatService {
   private recordHookEvent(
     kind: Parameters<VelarHookRuntime['recordEvent']>[0]['kind'],
     sessionId: string,
-    workspaceContextId: LooseOptional<string>,
     payload: Record<string, unknown>
   ): void {
     if (!this.velarHookRuntime) return
@@ -419,7 +414,6 @@ class ChatService {
         kind,
         source: 'velar',
         sessionId,
-        workspaceContextId: toOptional(workspaceContextId),
         payload,
       })
     } catch (error) {
@@ -437,7 +431,6 @@ class ChatService {
     this.recordHookEvent(
       known ? 'session.saved' : 'session.created',
       sessionId,
-      summary.workspaceContextId,
       {
         source: 'session-state-save',
         ...summary.payload,
@@ -451,38 +444,30 @@ class ChatService {
   ): void {
     this.knownHookSessionIds.add(entry.sessionId)
     const summary = this.summarizeSessionDiskEntry(entry)
-    this.recordHookEvent('session.loaded', entry.sessionId, summary.workspaceContextId, {
+    this.recordHookEvent('session.loaded', entry.sessionId, {
       source: loadSource,
       ...summary.payload,
     })
   }
 
   private summarizeSessionSaveSnapshot(snapshot: NonNullable<ChatSaveSessionStateRequest['snapshot']>): {
-    workspaceContextId: LooseOptional<string>
     payload: Record<string, unknown>
   } {
     const session = isObject(snapshot.session) ? (snapshot.session as Record<string, unknown>) : {}
-    const activeWorkspaceContextId = this.normalizeHookText(session.activeWorkspaceContextId)
     return {
-      workspaceContextId: toOptional(activeWorkspaceContextId),
       payload: {
         title: toNullable(this.normalizeHookText(session.title)),
         kind: toNullable(this.normalizeHookText(session.kind)),
-        workspaceContextCount: isArray(session.workspaceContexts)
-          ? session.workspaceContexts.length
-          : 0,
         timelineCount: isArray(snapshot.timelines) ? snapshot.timelines.length : 0,
       },
     }
   }
 
   private summarizeSessionDiskEntry(entry: ChatSessionStateDiskEntry): {
-    workspaceContextId: LooseOptional<string>
     payload: Record<string, unknown>
   } {
     const session = this.parseSessionDiskData(entry.data)
     return {
-      workspaceContextId: toOptional(this.normalizeHookText(session.activeWorkspaceContextId)),
       payload: {
         title: toNullable(this.normalizeHookText(session.title)),
         kind: toNullable(this.normalizeHookText(session.kind)),
@@ -620,7 +605,6 @@ class ChatService {
    */
   public async handleLoadSessionDebug(payload: {
     sessionId: string
-    workspaceContextId?: string
     limit?: number
   }): Promise<Record<string, unknown>> {
     const sessionId = payload.sessionId.trim()
@@ -635,50 +619,16 @@ class ChatService {
       return { found: false, sessionId, error: 'session_data_parse_failed' }
     }
 
-    // 调试面板已按 workspace context 分区：turnContexts 落在 workspaceContexts[].turnContexts，
-    // 顶层 turnContexts 在新会话里恒为空。按指定/活跃 context 取对应分区（旧会话回落顶层）。
-    const resolved = this.resolveSessionWorkspaceContextScope(session, payload.workspaceContextId)
-    const turns = isArray(resolved.context.turnContexts) ? resolved.context.turnContexts : []
+    // member=session：会话即工作区，turnContexts 直接落在 session 顶层。
+    const turns = isArray(session.turnContexts) ? session.turnContexts : []
     const limit = payload.limit && payload.limit > 0 ? payload.limit : turns.length
     return {
       found: true,
       sessionId,
-      space: resolved.context.space ?? session.space,
-      workspaceContextId: toNullable(resolved.workspaceContextId),
-      workspaceContextCount: resolved.contextCount,
+      space: session.space,
       turnCount: turns.length,
       // turnContexts 若未随会话落盘则为空——此时需调试面板/round-trip，hook 会如实返回 0。
       turns: turns.slice(-limit).map((turn) => compactHookDebugTurn(turn)),
-    }
-  }
-
-  /**
-   * 解析会话的 workspace context 分区：按 workspaceContextId 命中，否则取 activeWorkspaceContextId，
-   * 再否则取第一个；旧会话（无 workspaceContexts）回落到顶层 session 自身。
-   */
-  private resolveSessionWorkspaceContextScope(
-    session: Record<string, unknown>,
-    workspaceContextId?: string
-  ): {
-    context: Record<string, unknown>
-    workspaceContextId: LooseOptional<string>
-    contextCount: number
-  } {
-    const contexts = isArray(session.workspaceContexts)
-      ? (session.workspaceContexts.filter((item) => isObject(item)) as Array<Record<string, unknown>>)
-      : []
-    if (contexts.isEmpty) return { context: session, workspaceContextId: undefined, contextCount: 0 }
-
-    const requested = this.normalizeHookText(workspaceContextId)
-    const activeId = this.normalizeHookText(session.activeWorkspaceContextId)
-    const match =
-      (requested ? contexts.find((item) => this.normalizeHookText(item.id) === requested) : null) ??
-      (activeId ? contexts.find((item) => this.normalizeHookText(item.id) === activeId) : null) ??
-      contexts.first!
-    return {
-      context: match,
-      workspaceContextId: toOptional(this.normalizeHookText(match.id)),
-      contextCount: contexts.length,
     }
   }
 
@@ -688,7 +638,6 @@ class ChatService {
    */
   public async handleLoadSessionTranscript(payload: {
     sessionId: string
-    workspaceContextId?: string
     limit?: number
   }): Promise<Record<string, unknown>> {
     const sessionId = payload.sessionId.trim()
@@ -703,18 +652,15 @@ class ChatService {
       return { found: false, sessionId, error: 'session_data_parse_failed' }
     }
 
-    // messages 已按 workspace context 分区，落在 workspaceContexts[].messages。
-    const resolved = this.resolveSessionWorkspaceContextScope(session, payload.workspaceContextId)
-    const allMessages = isArray(resolved.context.messages) ? resolved.context.messages : []
+    // member=session：会话即工作区，messages 直接落在 session 顶层。
+    const allMessages = isArray(session.messages) ? session.messages : []
     const limit = payload.limit && payload.limit > 0 ? payload.limit : allMessages.length
     return {
       found: true,
       sessionId,
       title: session.title,
-      space: resolved.context.space ?? session.space,
-      pureChatMode: resolved.context.pureChatMode ?? session.pureChatMode,
-      workspaceContextId: toNullable(resolved.workspaceContextId),
-      workspaceContextCount: resolved.contextCount,
+      space: session.space,
+      pureChatMode: session.pureChatMode,
       messageCount: allMessages.length,
       messages: allMessages.slice(-limit).map((message) => compactHookTranscriptMessage(message)),
     }
@@ -740,8 +686,7 @@ class ChatService {
       payload.sessionId,
       payload.beforeIndex,
       payload.count,
-      payload.branchId,
-      payload.workspaceContextId
+      payload.branchId
     )
   }
 
@@ -751,8 +696,7 @@ class ChatService {
     return {
       workerThread: await this.sessionStateStore.loadWorkerThreadDetail(
         payload.sessionId,
-        payload.threadId,
-        payload.workspaceContextId
+        payload.threadId
       ),
     }
   }
@@ -768,10 +712,7 @@ class ChatService {
   public async handleGetContextRetrievalIndexDiagnostics(
     payload: ChatContextRetrievalIndexDiagnosticsRequest
   ): Promise<Nullable<ChatContextRetrievalIndexDiagnostics>> {
-    return this.contextRetrievalService.getRetrievalIndexDiagnostics(
-      payload.sessionId,
-      payload.workspaceContextId
-    )
+    return this.contextRetrievalService.getRetrievalIndexDiagnostics(payload.sessionId)
   }
 
   public handleGetWorkspaceCrewPresenceSnapshot(

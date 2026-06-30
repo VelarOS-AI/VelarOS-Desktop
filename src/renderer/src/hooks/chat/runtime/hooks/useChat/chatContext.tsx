@@ -62,7 +62,7 @@ export interface UseChatReturn {
   startNewChat: () => string
   startNewDevSession: () => string
   ensureSessionKind: (kind: ChatSession['kind']) => void
-  selectSession: (sessionId: string, workspaceContextId?: LooseOptional<string>) => void
+  selectSession: (sessionId: string, memberSessionId?: LooseOptional<string>) => void
   selectActiveSessionWorkspaceContext: (contextId: string) => boolean
   selectOrCreateActiveSessionProjectWorkspaceContext: (projectRef: string) => boolean
   selectOrCreateActiveSessionBrowserWorkspaceContext: (
@@ -114,7 +114,7 @@ type ChatContextStateSlice = Pick<
 export interface ChatSessionListItem {
   id: string
   itemId: string
-  workspaceContextId: string
+  memberSessionId: string
   workspaceTitle: string
   workspaceSpace: WorkspaceSpaceKind
   workspaceRoot: Nullable<string>
@@ -190,7 +190,7 @@ export interface ChatSessionListContextValue {
   /** 侧边栏 folder 分组（折叠目录 + 嵌套工作区成员行）。 */
   folderGroups: SidebarFolderGroup[]
   activeSessionId: string
-  activeWorkspaceContextId: string
+  activeMemberSessionId: string
   isStreaming: boolean
   deletingSessionId: Nullable<string>
 }

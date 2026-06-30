@@ -30,14 +30,10 @@ export function useChatStreamSnapshotRecovery({
 
     const recoverSnapshots = async (): Promise<void> => {
       try {
-        const cursors = stateRef.current.sessions.flatMap((session) => {
-          const workspaceContextCursors = [session].map((context) => ({
-            sessionId: session.id,
-            workspaceContextId: context.id,
-            afterSequence: getChatStreamConsumer(session.id, context.id).latestAppliedSequence,
-          }))
-          return workspaceContextCursors
-        })
+        const cursors = stateRef.current.sessions.map((session) => ({
+          sessionId: session.id,
+          afterSequence: getChatStreamConsumer(session.id).latestAppliedSequence,
+        }))
         const snapshots = await rendererIpc.chat.getChatStreamSnapshots({ cursors })
 
         if (!isActive(generation)) return

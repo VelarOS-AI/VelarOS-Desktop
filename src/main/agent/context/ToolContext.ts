@@ -534,7 +534,6 @@ class ToolContextBuilder {
         return service.searchConversationHistory({
           ...input,
           sessionId,
-          workspaceContextId,
           retrievalScopeId: execution?.executionId ?? sessionId,
           sessionLineage,
         })
@@ -544,7 +543,6 @@ class ToolContextBuilder {
         return service.readEvidence({
           ...input,
           sessionId,
-          workspaceContextId,
           retrievalScopeId: execution?.executionId ?? sessionId,
           sessionLineage,
         })
@@ -554,7 +552,6 @@ class ToolContextBuilder {
         return service.readToolPayload({
           ...input,
           sessionId,
-          workspaceContextId,
           retrievalScopeId: execution?.executionId ?? sessionId,
           sessionLineage,
         })
@@ -564,7 +561,6 @@ class ToolContextBuilder {
         return service.retrieveContextPayload({
           ...input,
           sessionId,
-          workspaceContextId,
           retrievalScopeId: execution?.executionId ?? sessionId,
           sessionLineage,
         })
@@ -574,7 +570,6 @@ class ToolContextBuilder {
         return service.searchTerminalOutput({
           ...input,
           sessionId,
-          workspaceContextId,
           retrievalScopeId: execution?.executionId ?? sessionId,
           sessionLineage,
         })

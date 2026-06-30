@@ -133,7 +133,6 @@ class VelarHookCommandGateway {
       kind,
       source: this.normalizeText(command.source, 'external'),
       sessionId: command.sessionId,
-      workspaceContextId: command.workspaceContextId,
       payload: {
         commandId,
         commandKind: command.kind,

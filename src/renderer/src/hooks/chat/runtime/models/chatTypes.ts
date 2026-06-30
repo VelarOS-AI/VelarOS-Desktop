@@ -473,7 +473,6 @@ export interface ChatComposerSubmission {
 export interface QueuedChatSubmission {
   id: string
   sessionId: string
-  workspaceContextId: string
   message: ChatMessage
   submission: ChatComposerSubmission
 }

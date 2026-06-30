@@ -13,7 +13,7 @@ import { resolve } from 'node:path'
 import { test } from 'bun:test'
 
 import {
-  selectQueuedSubmissionsForWorkspaceContext,
+  selectQueuedSubmissionsForSession,
   shouldDrainQueuedSubmission,
 } from '../../../renderer/src/hooks/chat/runtime/hooks/useChat/useChatQueuedSubmissionDrain'
 import {
@@ -36,14 +36,10 @@ const ChatStreamingStorePath = resolve(
   'src/renderer/src/hooks/chat/runtime/models/chatStreamingStore.ts'
 )
 
-function createQueuedSubmission(
-  id: string,
-  workspaceContextId: string
-): QueuedChatSubmission {
+function createQueuedSubmission(id: string): QueuedChatSubmission {
   return {
     id,
     sessionId: 'session-1',
-    workspaceContextId,
     message: {
       id: `message-${id}`,
       role: 'user',
@@ -63,31 +59,24 @@ function createQueuedSubmission(
   }
 }
 
-test('queued submissions are visible only in their workspace context', () => {
+test('queued submissions for a session are returned in order', () => {
   const queue: Record<string, QueuedChatSubmission[]> = {
     'session-1': [
-      createQueuedSubmission('alpha-1', 'ctx-alpha'),
-      createQueuedSubmission('beta-1', 'ctx-beta'),
-      createQueuedSubmission('alpha-2', 'ctx-alpha'),
+      createQueuedSubmission('alpha-1'),
+      createQueuedSubmission('beta-1'),
+      createQueuedSubmission('alpha-2'),
     ],
   }
 
   assert.deepEqual(
-    selectQueuedSubmissionsForWorkspaceContext(queue, 'session-1', 'ctx-alpha').map(
-      (entry) => entry.id
-    ),
-    ['alpha-1', 'alpha-2']
+    selectQueuedSubmissionsForSession(queue, 'session-1').map((entry) => entry.id),
+    ['alpha-1', 'beta-1', 'alpha-2']
   )
-  assert.deepEqual(
-    selectQueuedSubmissionsForWorkspaceContext(queue, 'session-1', 'ctx-beta').map(
-      (entry) => entry.id
-    ),
-    ['beta-1']
-  )
+  assert.deepEqual(selectQueuedSubmissionsForSession(queue, 'session-2'), [])
 })
 
 test('queued submissions wait only for their workspace context stream', () => {
-  const nextQueuedSubmission = createQueuedSubmission('beta-1', 'ctx-beta')
+  const nextQueuedSubmission = createQueuedSubmission('beta-1')
 
   assert.equal(
     shouldDrainQueuedSubmission({
@@ -111,9 +100,9 @@ test('queued submissions wait only for their workspace context stream', () => {
   )
 })
 
-test('session stream activity detects active streams in any workspace context', () => {
+test('session stream activity detects an active stream for the source session', () => {
   const sessionId = 'session-queued-any-context-stream'
-  const contextStream = getChatStreamConsumer(sessionId, 'ctx-alpha')
+  const contextStream = getChatStreamConsumer(sessionId)
 
   contextStream.activate()
   assert.equal(isAnyChatStreamActiveForSourceSession(sessionId), true)
@@ -132,8 +121,8 @@ test('session stream scope listing does not synthesize legacy session-level stre
 test('session list items do not synthesize missing workspace contexts', () => {
   const source = readFileSync(UseChatIndexSourcePath, 'utf8')
 
-  assert.doesNotMatch(source, /contextIds\.isEmpty[\s\S]*activeWorkspaceContextId/u)
-  assert.doesNotMatch(source, /workspaceContextId:\s*session\.activeWorkspaceContextId/u)
+  assert.doesNotMatch(source, /contextIds\.isEmpty[\s\S]*activeMemberSessionId/u)
+  assert.doesNotMatch(source, /workspaceContextId:\s*session\.activeMemberSessionId/u)
 })
 
 test('chat streaming store has no legacy session-level migration path', () => {
@@ -178,8 +167,8 @@ test('direct send queues only behind the active workspace context stream', () =>
   const source = readFileSync(ChatExecutionSendMessagePath, 'utf8')
 
   assert.match(source, /const activeWorkspaceContextStreamActive\s*=/u)
-  assert.match(source, /isChatStreamActive\(sessionId,\s*activeWorkspaceContextId\)/u)
+  // member=session：直接按 sessionId 判活跃流（scope key 即成员会话 id）。
+  assert.match(source, /isChatStreamActive\(sessionId\)/u)
   assert.match(source, /if \(activeWorkspaceContextStreamActive && submission\.isGuidance\)/u)
-  assert.doesNotMatch(source, /isAnyChatStreamActiveForSourceSession\(sessionId\)/u)
   assert.doesNotMatch(source, /const hasActiveStream\s*=\s*streamingRef\.current/u)
 })

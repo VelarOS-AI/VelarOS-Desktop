@@ -25,7 +25,6 @@ const log = Log.tag('worker-thread-guidance-input')
 
 export interface WorkerThreadGuidanceInputProps {
   sessionId: string
-  workspaceContextId?: LooseOptional<string>
   thread: ChatWorkerThread
   onGuidanceSent?: (message: ChatMessage) => void
 }
@@ -43,7 +42,6 @@ function createGuidanceUserMessage(threadId: string, text: string): ChatMessage 
 
 export function WorkerThreadGuidanceInput({
   sessionId,
-  workspaceContextId,
   thread,
   onGuidanceSent,
 }: WorkerThreadGuidanceInputProps): Nullable<ReactElement> {
@@ -62,7 +60,6 @@ export function WorkerThreadGuidanceInput({
       const response = Result.unwrap(
         await rendererIpc.chat.relaySubAgentGuidance({
           sessionId,
-          workspaceContextId: toOptional(workspaceContextId?.trim()),
           threadId: thread.threadId,
           message: trimmed,
         })
@@ -77,13 +74,12 @@ export function WorkerThreadGuidanceInput({
       log.debug('发送 worker thread 指导失败，可能已在输入期间结束', {
         error: String(error),
         sessionId,
-        workspaceContextId: toOptional(workspaceContextId?.trim()),
         threadId: thread.threadId,
       })
     } finally {
       setIsSending(false)
     }
-  }, [isSending, message, onGuidanceSent, sessionId, t, thread, workspaceContextId])
+  }, [isSending, message, onGuidanceSent, sessionId, t, thread])
 
   function handleKeyDown(event: KeyboardEvent<HTMLTextAreaElement>): void {
     if (isComposingRef.current) return

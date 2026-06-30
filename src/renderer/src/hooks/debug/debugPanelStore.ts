@@ -61,7 +61,6 @@ const DEFAULT_DEBUG_PANEL_SCOPE_KEY = 'global'
 
 export interface DebugPanelStoreScope {
   sessionId?: LooseOptional<string>
-  workspaceContextId?: LooseOptional<string>
 }
 
 type DebugPanelStoreScopeInput = LooseOptional<string | DebugPanelStoreScope>
@@ -79,30 +78,18 @@ function resolvePanelWidthPx(parsed: Partial<DebugPanelStoreState>): number {
   return parsed.widthMode === 'expanded' ? 560 : DEBUG_PANEL_DEFAULT_WIDTH_PX
 }
 
-function optionalScopePart(value?: LooseOptional<string>): string | undefined {
-  if (!value) return undefined
-  return value
-}
-
-export function createDebugPanelScopeKey(
-  sessionId?: LooseOptional<string>,
-  workspaceContextId?: LooseOptional<string>
-): string {
+export function createDebugPanelScopeKey(sessionId?: LooseOptional<string>): string {
   const normalizedSessionId = sessionId?.trim()
   if (!normalizedSessionId) return DEFAULT_DEBUG_PANEL_SCOPE_KEY
 
-  const normalizedWorkspaceContextId = workspaceContextId?.trim()
-  return createChatStreamScopeKey(
-    normalizedSessionId,
-    optionalScopePart(normalizedWorkspaceContextId)
-  )
+  return createChatStreamScopeKey(normalizedSessionId)
 }
 
 function normalizeDebugPanelScopeKey(scope?: DebugPanelStoreScopeInput): string {
   if (!scope) return DEFAULT_DEBUG_PANEL_SCOPE_KEY
   if (isString(scope)) return scope.trim() || DEFAULT_DEBUG_PANEL_SCOPE_KEY
 
-  return createDebugPanelScopeKey(scope.sessionId, scope.workspaceContextId)
+  return createDebugPanelScopeKey(scope.sessionId)
 }
 
 function getScopedStorageKey(scopeKey: string): string {

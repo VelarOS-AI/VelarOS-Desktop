@@ -19,12 +19,10 @@ export type ActiveContextGovernanceApplyData = Extract<
 >['data']
 
 export async function getChatContextRetrievalIndexDiagnostics(
-  sessionId: string,
-  workspaceContextId?: LooseOptional<string>
+  sessionId: string
 ): Promise<Nullable<ChatContextRetrievalIndexDiagnostics>> {
   const result = await rendererIpc.chat.getChatContextRetrievalIndexDiagnostics({
     sessionId,
-    workspaceContextId,
   })
   return result.ok ? result.data : null
 }

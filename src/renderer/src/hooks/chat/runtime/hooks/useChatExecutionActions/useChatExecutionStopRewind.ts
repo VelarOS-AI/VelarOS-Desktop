@@ -54,7 +54,7 @@ export function useChatExecutionStopRewind({
     ): Promise<Nullable<ChatMessage>> => {
       const currentSession = getActiveSession(stateRef.current)
       const hasActiveRun =
-        isChatStreamActive(currentSession.id, currentSession.id) ||
+        isChatStreamActive(currentSession.id) ||
         currentSession.isStreaming ||
         currentSession.runtime.status === 'running' ||
         currentSession.runtime.status === 'awaiting-confirmation' ||
@@ -95,11 +95,7 @@ export function useChatExecutionStopRewind({
       if (fileEffects.rollbackFileChanges) {
         await rollbackRemovedMessageFileChanges(currentSession.id, checkpoint.removedMessages)
       }
-      await deleteMemoriesAfterCheckpoint(
-        currentSession.id,
-        checkpoint.cutoffTimestamp,
-        currentSession.id
-      )
+      await deleteMemoriesAfterCheckpoint(currentSession.id, checkpoint.cutoffTimestamp)
 
       pendingClientRequestRef.current = null
       updateSession(currentSession.id, (session) => {

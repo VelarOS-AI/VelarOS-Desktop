@@ -11,13 +11,10 @@ import { replayAcceptedPendingLogEntries } from '@hooks/chat/runtime/models/chat
 import {
   getChatStreamConsumer,
   getChatStreamScopeId,
-  listChatStreamScopeIdsForSourceSession,
   readChatStreamSourceSessionIdFromScope,
-  readChatStreamWorkspaceContextIdFromScope,
   wasChatStreamUserAborted,
 } from '@hooks/chat/runtime/models/chatStreamingStore'
 import type { ChatSession } from '@hooks/chat/runtime/models/chatTypes'
-import { updateSessionWorkspaceContext } from '@hooks/chat/state/session/chatSessionState'
 
 import { ChatStreamEventApplicator } from '../../effects/ChatStreamEventApplicator'
 
@@ -44,24 +41,9 @@ export function useChatStreamingEventApplicators({
 }: UseChatStreamingEventApplicatorsParams) {
   const updateStreamScopeSession = useMemoizedFn(
     (streamScopeId: string, updater: (session: ChatSession) => ChatSession): void => {
+      // member=session：scope key 就是成员会话 id，直接对该会话写流更新。
       const sourceSessionId = readChatStreamSourceSessionIdFromScope(streamScopeId)
-      const scopeWorkspaceContextId = readChatStreamWorkspaceContextIdFromScope(streamScopeId)
-
-      updateSession(sourceSessionId, (session) => {
-        // contextId 来自 scope key（恒可解析）；仅历史遗留的裸 sessionId scope 才回退到
-        // 当前 active context——回退即打 dev warning，绝不静默丢弃整条流更新。
-        const targetContextId =
-          scopeWorkspaceContextId ?? toNullable(session.id?.trim() || null)
-        if (!targetContextId) {
-          if (import.meta.env.DEV) {
-            console.warn(
-              `[chat-stream] 无法从 scope "${streamScopeId}" 解析 workspaceContextId，且 session 无 active context，跳过该流更新。`
-            )
-          }
-          return session
-        }
-        return updateSessionWorkspaceContext(session, targetContextId, updater)
-      })
+      updateSession(sourceSessionId, updater)
     }
   )
 
@@ -80,16 +62,14 @@ export function useChatStreamingEventApplicators({
           ? (features, streamScopeId) =>
               onPromptFeaturesEnabled(
                 features,
-                readChatStreamSourceSessionIdFromScope(streamScopeId),
-                registry.getSessionStreamWorkspaceContextId(streamScopeId)
+                readChatStreamSourceSessionIdFromScope(streamScopeId)
               )
           : undefined,
         onRuntimeModelFallback: onRuntimeModelFallback
           ? (runtimeModel, streamScopeId) =>
               onRuntimeModelFallback(
                 runtimeModel,
-                readChatStreamSourceSessionIdFromScope(streamScopeId),
-                registry.getSessionStreamWorkspaceContextId(streamScopeId)
+                readChatStreamSourceSessionIdFromScope(streamScopeId)
               )
           : undefined,
         setPendingClientRequest: registry.setPendingClientRequest,
@@ -112,32 +92,21 @@ export function useChatStreamingEventApplicators({
     ]
   )
 
-  const replayPendingLog = useMemoizedFn((
-    sessionId: string,
-    workspaceContextId?: LooseOptional<string>
-  ): void => {
-    const normalizedWorkspaceContextId = workspaceContextId?.trim()
-    const streamScopeIds = normalizedWorkspaceContextId
-      ? [getChatStreamScopeId(sessionId, normalizedWorkspaceContextId)]
-      : listChatStreamScopeIdsForSourceSession(sessionId)
-
-    for (const streamScopeId of streamScopeIds) {
-      const consumer = getChatStreamConsumer(streamScopeId)
-      replayAcceptedPendingLogEntries({
-        consumer,
-        finalizePendingStop: typing.finalizePendingStop,
-        flushPendingTextDelta: typing.flushPendingTextDelta,
-        replayLogEntry: applicator.replayLogEntry.bind(applicator),
-        sessionId: streamScopeId,
-      })
-    }
+  const replayPendingLog = useMemoizedFn((sessionId: string): void => {
+    // member=session：每个会话只有一个 scope（= sessionId）。
+    const streamScopeId = getChatStreamScopeId(sessionId)
+    const consumer = getChatStreamConsumer(streamScopeId)
+    replayAcceptedPendingLogEntries({
+      consumer,
+      finalizePendingStop: typing.finalizePendingStop,
+      flushPendingTextDelta: typing.flushPendingTextDelta,
+      replayLogEntry: applicator.replayLogEntry.bind(applicator),
+      sessionId: streamScopeId,
+    })
   })
 
   const applyStreamSnapshot = useMemoizedFn((snapshot: ChatStreamSnapshot): void => {
-    const streamScopeId = getChatStreamScopeId(
-      snapshot.sourceSessionId,
-      snapshot.sourceWorkspaceContextId
-    )
+    const streamScopeId = getChatStreamScopeId(snapshot.sourceSessionId)
     const consumer = getChatStreamConsumer(streamScopeId)
 
     if (shouldDropLateStreamInput(consumer)) {
@@ -150,7 +119,7 @@ export function useChatStreamingEventApplicators({
     if (
       shouldRecoverStreamSnapshot(
         snapshot,
-        wasChatStreamUserAborted(snapshot.sourceSessionId, snapshot.sourceWorkspaceContextId)
+        wasChatStreamUserAborted(snapshot.sourceSessionId)
       )
     ) {
       registry.markSessionRecoveredStreaming(streamScopeId)

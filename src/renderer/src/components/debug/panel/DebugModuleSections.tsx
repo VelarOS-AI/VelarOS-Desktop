@@ -59,7 +59,6 @@ const DEBUG_MODULE_ORDER: DebugModuleId[] = [
 
 interface DebugModuleSectionsProps {
   sessionId: string
-  workspaceContextId?: LooseOptional<string>
   snapshot: DebugSessionSnapshot
   lastContextUsageEstimate?: LooseOptional<ChatRuntimeContextUsageEstimate>
   contextView?: LooseOptional<ChatSessionContextView>
@@ -127,7 +126,6 @@ function DebugNetworkSubsection({
 
 export function DebugModuleSections({
   sessionId,
-  workspaceContextId,
   snapshot,
   lastContextUsageEstimate = null,
   contextView = null,
@@ -139,10 +137,10 @@ export function DebugModuleSections({
   collectorsEnabled,
 }: DebugModuleSectionsProps): ReactElement {
   const { t, locale } = useI18n()
-  const { activeModule, setActiveModule } = useDebugPanelStore({ sessionId, workspaceContextId })
+  const { activeModule, setActiveModule } = useDebugPanelStore({ sessionId })
 
-  const networkEntries = useDebugNetworkTrace(collectorsEnabled, sessionId, workspaceContextId)
-  const ipcEvents = useDebugIpcTrace(collectorsEnabled, sessionId, workspaceContextId)
+  const networkEntries = useDebugNetworkTrace(collectorsEnabled, sessionId)
+  const ipcEvents = useDebugIpcTrace(collectorsEnabled, sessionId)
   const memoryDiagnostics = useDebugMemoryDiagnostics(collectorsEnabled && activeModule === 'memory')
   const consoleEntries = useDebugConsoleEntries(collectorsEnabled)
   const logRecords = useDebugLogRecords(collectorsEnabled)

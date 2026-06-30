@@ -28,7 +28,6 @@ import {
 
 interface ChatDebugPaneSurfaceProps {
   sessionId: string
-  workspaceContextId?: LooseOptional<string>
   workspaceRoot?: LooseOptional<string>
   open: boolean
   onOpenChange?: (open: boolean) => void
@@ -55,12 +54,10 @@ function buildCrewDebugDownloadFilename(snapshot: CrewDebugSnapshot): string {
 function renderWorkspaceCrewRunDetail({
   detail,
   sessionId,
-  workspaceContextId,
   workerThreads,
 }: {
   detail: CrewDebugRunDetailHandoff
   sessionId: string
-  workspaceContextId?: LooseOptional<string>
   workerThreads: readonly ChatWorkerThread[]
 }) {
   const runWorkerThreads = resolveCrewRunWorkerThreads(detail, workerThreads)
@@ -81,7 +78,6 @@ function renderWorkspaceCrewRunDetail({
           <WorkerThreadEditorPanel
             key={thread.threadId}
             sessionId={sessionId}
-            workspaceContextId={workspaceContextId}
             thread={thread}
           />
         ))
@@ -92,7 +88,6 @@ function renderWorkspaceCrewRunDetail({
 
 export function ChatDebugPaneSurface({
   sessionId,
-  workspaceContextId,
   workspaceRoot,
   open,
   onOpenChange,
@@ -112,7 +107,6 @@ export function ChatDebugPaneSurface({
   const debugPaneModel = useChatDebugPaneModel({
     open,
     sessionId,
-    workspaceContextId,
     workspaceRoot,
   })
   const crewDebugSnapshot =
@@ -139,7 +133,7 @@ export function ChatDebugPaneSurface({
           onClearSession={debugPaneModel.clearWorkspaceCrewSession}
           onRetryEnvelope={debugPaneModel.retryWorkspaceCrewEnvelope}
           renderRunDetail={(detail) =>
-            renderWorkspaceCrewRunDetail({ detail, sessionId, workspaceContextId, workerThreads })
+            renderWorkspaceCrewRunDetail({ detail, sessionId, workerThreads })
           }
           stoppingInstanceIds={debugPaneModel.stoppingWorkspaceCrewInstanceIds}
           retryingEnvelopeIds={debugPaneModel.retryingWorkspaceCrewEnvelopeIds}
@@ -156,7 +150,6 @@ export function ChatDebugPaneSurface({
           }),
           session: chatDebugPaneSessionSlice({
             sessionId,
-            workspaceContextId,
             turnContexts,
             workerThreads,
           }),

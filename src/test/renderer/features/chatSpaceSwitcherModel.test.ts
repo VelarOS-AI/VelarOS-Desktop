@@ -49,7 +49,7 @@ const projectMemberSession = {
   kind: 'chat' as const,
   space: WorkspaceSpaceKind.Project,
   projectRef: '/repo-a',
-  activeWorkspaceContextId: 'session-a',
+  activeMemberSessionId: 'session-a',
   workspaceContexts: projectMemberContexts,
 }
 

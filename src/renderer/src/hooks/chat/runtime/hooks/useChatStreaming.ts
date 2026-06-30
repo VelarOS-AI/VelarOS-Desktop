@@ -1,6 +1,5 @@
 import { useChatStreamSnapshotRecovery } from '@hooks/chat/runtime/hooks/useChatStreamSnapshotRecovery'
 import { readChatStreamSourceSessionIdFromScope } from '@hooks/chat/runtime/models/chatStreamingStore'
-import { updateSessionWorkspaceContext } from '@hooks/chat/state/session/chatSessionState'
 import { useMemoizedFn } from '@hooks/generic'
 
 import type { UseChatStreamingOptions, UseChatStreamingReturn } from './useChatStreaming/types'
@@ -25,13 +24,8 @@ export function useChatStreaming({
   const registry = useChatStreamingSessionRegistry({ stateRef, updateSession })
   const updateStreamSession = useMemoizedFn(
     (streamScopeId: string, updater: Parameters<typeof updateSession>[1]): void => {
-      const sourceSessionId = readChatStreamSourceSessionIdFromScope(streamScopeId)
-      const workspaceContextId = registry.getSessionStreamWorkspaceContextId(streamScopeId)
-      if (!workspaceContextId) return
-
-      updateSession(sourceSessionId, (session) =>
-        updateSessionWorkspaceContext(session, workspaceContextId, updater)
-      )
+      // member=session：scope key 即成员会话 id，直接对该会话写更新。
+      updateSession(readChatStreamSourceSessionIdFromScope(streamScopeId), updater)
     }
   )
 

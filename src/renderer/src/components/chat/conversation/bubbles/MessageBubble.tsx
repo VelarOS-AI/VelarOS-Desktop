@@ -33,7 +33,6 @@ interface MessageBubbleProps {
   message: ChatMessage
   sessionId: string
   sessionLineage?: LooseOptional<SessionLineageContext>
-  workspaceContextId?: LooseOptional<string>
   questionMessage?: LooseOptional<ChatMessage>
   isGuidedInput?: boolean
   isStreaming?: boolean
@@ -209,7 +208,6 @@ function MessageBubbleInner(props: MessageBubbleProps): Nullable<ReactElement> {
       browserScreenshotDisplayMode={props.browserScreenshotDisplayMode}
       sessionId={props.sessionId}
       sessionLineage={props.sessionLineage}
-      workspaceContextId={props.workspaceContextId}
       questionMessage={props.questionMessage}
       isStreaming={props.isStreaming}
       runMarker={props.runMarker}
@@ -247,7 +245,6 @@ function areMessageBubblePropsEqual(
     prev.message === next.message &&
     prev.browserScreenshotDisplayMode === next.browserScreenshotDisplayMode &&
     prev.sessionId === next.sessionId &&
-    prev.workspaceContextId === next.workspaceContextId &&
     prev.questionMessage === next.questionMessage &&
     prev.isGuidedInput === next.isGuidedInput &&
     prev.isStreaming === next.isStreaming &&

@@ -180,7 +180,7 @@ test('buildAutoMemoryRequestPlan builds a compact four-turn extraction window', 
   )
 
   assert.ok(plan)
-  assert.equal(plan.key, 'session-auto-memory:session-auto-memory:user-1:assistant-4')
+  assert.equal(plan.key, 'session-auto-memory:user-1:assistant-4')
   assert.equal(plan.input.workspaceContextId, 'session-auto-memory')
   assert.equal(plan.input.trigger, 'model')
   assert.equal(plan.input.targetKind, 'project')
@@ -216,7 +216,7 @@ test('buildAutoMemoryRequestPlan scopes model memory jobs to the active workspac
 
   assert.ok(plan)
   assert.equal(plan.input.workspaceContextId, 'session-auto-memory')
-  assert.equal(plan.key, 'session-auto-memory:session-auto-memory:user-1:assistant-4')
+  assert.equal(plan.key, 'session-auto-memory:user-1:assistant-4')
 })
 
 test('buildAutoMemoryRequestPlan truncates long window turns before model request', () => {

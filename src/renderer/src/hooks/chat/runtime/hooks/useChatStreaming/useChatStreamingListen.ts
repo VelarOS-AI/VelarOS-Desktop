@@ -53,8 +53,8 @@ export function useChatStreamingListen({
 
   // 真正处理一个 stream 事件（不含暂缓逻辑）。终止事件的暂缓在 handleStreamEvent 里把关。
   const processStreamEvent = useMemoizedFn((envelope: ChatStreamEventEnvelope): void => {
-    const { sourceSessionId, sourceWorkspaceContextId, event, sequence } = envelope
-    const streamScopeId = getChatStreamScopeId(sourceSessionId, sourceWorkspaceContextId)
+    const { sourceSessionId, event, sequence } = envelope
+    const streamScopeId = getChatStreamScopeId(sourceSessionId)
     const consumer = getChatStreamConsumer(streamScopeId)
     const activeSessionId = getActiveSessionId()
 
@@ -130,8 +130,8 @@ export function useChatStreamingListen({
   )
 
   const handleStreamDelta = useMemoizedFn((envelope: ChatStreamDeltaEnvelope): void => {
-    const { sourceSessionId, sourceWorkspaceContextId, text, sequence } = envelope
-    const streamScopeId = getChatStreamScopeId(sourceSessionId, sourceWorkspaceContextId)
+    const { sourceSessionId, text, sequence } = envelope
+    const streamScopeId = getChatStreamScopeId(sourceSessionId)
     const consumer = getChatStreamConsumer(streamScopeId)
     const activeSessionId = getActiveSessionId()
 
@@ -172,7 +172,7 @@ export function useChatStreamingListen({
 
   const handleStreamEvent = useMemoizedFn((envelope: ChatStreamEventEnvelope): void => {
     const { sourceSessionId, event, sequence } = envelope
-    const streamScopeId = getChatStreamScopeId(sourceSessionId, envelope.sourceWorkspaceContextId)
+    const streamScopeId = getChatStreamScopeId(sourceSessionId)
     const consumer = getChatStreamConsumer(streamScopeId)
 
     // 终止事件（end/done）抢先于尾部 delta 到达时（两条 IPC 通道抖动），暂缓收尾，

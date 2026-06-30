@@ -24,21 +24,13 @@ function emit(): void {
   listeners.forEach((listener) => listener())
 }
 
-function normalizeWorkspaceContextId(workspaceContextId?: LooseOptional<string>): Nullable<string> {
-  const normalized = workspaceContextId?.trim()
-  return normalized ? normalized : null
+// member=session：debug trace 按 sessionId 唯一分区（scope key 即 sessionId）。
+function traceScopeKey(sessionId: string): string {
+  return createChatStreamScopeKey(sessionId.trim())
 }
 
-function traceScopeKey(sessionId: string, workspaceContextId?: LooseOptional<string>): string {
-  return createChatStreamScopeKey(sessionId.trim(), workspaceContextId)
-}
-
-function getOrCreateSessionTraces(
-  sessionId: string,
-  workspaceContextId?: LooseOptional<string>
-): SessionDebugTraces {
-  const normalizedSessionId = sessionId.trim()
-  const key = traceScopeKey(normalizedSessionId, workspaceContextId)
+function getOrCreateSessionTraces(sessionId: string): SessionDebugTraces {
+  const key = traceScopeKey(sessionId.trim())
   let traces = sessions.get(key)
   if (!traces) {
     traces = { network: [], ipc: [] }
@@ -50,33 +42,18 @@ function getOrCreateSessionTraces(
 export function hydrateDebugTraceStoreFromSession(
   input: {
     id: string
-    workspaceContextId?: LooseOptional<string>
     debugNetworkTrace?: DebugNetworkEntry[]
     debugIpcTrace?: DebugIpcTapEvent[]
-    workspaceContexts?: Array<{
-      id: string
-      debugNetworkTrace?: DebugNetworkEntry[]
-      debugIpcTrace?: DebugIpcTapEvent[]
-    }>
   },
   options: { emit?: boolean } = {}
 ): void {
   const normalizedSessionId = input.id.trim()
   if (!normalizedSessionId) return
 
-  sessions.set(traceScopeKey(normalizedSessionId, input.workspaceContextId), {
+  sessions.set(traceScopeKey(normalizedSessionId), {
     network: [...(input.debugNetworkTrace ?? [])],
     ipc: [...(input.debugIpcTrace ?? [])],
   })
-  for (const context of input.workspaceContexts ?? []) {
-    const workspaceContextId = normalizeWorkspaceContextId(context.id)
-    if (!workspaceContextId) continue
-
-    sessions.set(traceScopeKey(normalizedSessionId, workspaceContextId), {
-      network: [...(context.debugNetworkTrace ?? [])],
-      ipc: [...(context.debugIpcTrace ?? [])],
-    })
-  }
   if (!isFalse(options.emit)) {
     emit()
   }
@@ -87,11 +64,6 @@ export function hydrateDebugTraceStoreFromSessions(
     id: string
     debugNetworkTrace?: DebugNetworkEntry[]
     debugIpcTrace?: DebugIpcTapEvent[]
-    workspaceContexts?: Array<{
-      id: string
-      debugNetworkTrace?: DebugNetworkEntry[]
-      debugIpcTrace?: DebugIpcTapEvent[]
-    }>
   }>
 ): void {
   for (const session of sessionList) {
@@ -100,11 +72,8 @@ export function hydrateDebugTraceStoreFromSessions(
   emit()
 }
 
-export function exportDebugTraceStoreForSession(
-  sessionId: string,
-  workspaceContextId?: LooseOptional<string>
-): SessionDebugTraces {
-  const traces = sessions.get(traceScopeKey(sessionId, workspaceContextId))
+export function exportDebugTraceStoreForSession(sessionId: string): SessionDebugTraces {
+  const traces = sessions.get(traceScopeKey(sessionId))
   return {
     network: traces ? [...traces.network] : [],
     ipc: traces ? [...traces.ipc] : [],
@@ -113,54 +82,48 @@ export function exportDebugTraceStoreForSession(
 
 export function appendDebugNetworkEntry(entry: Omit<DebugNetworkEntry, 'id'>): DebugNetworkEntry {
   const normalizedSessionId = entry.sessionId.trim()
-  const workspaceContextId = normalizeWorkspaceContextId(entry.workspaceContextId)
-  const traces = getOrCreateSessionTraces(normalizedSessionId, workspaceContextId)
+  const traces = getOrCreateSessionTraces(normalizedSessionId)
   const nextEntry: DebugNetworkEntry = {
     ...entry,
     sessionId: normalizedSessionId,
-    workspaceContextId: toOptional(workspaceContextId),
     id: `network-${entry.startedAt}-${Math.random().toString(36).slice(2, 8)}`,
   }
   traces.network = [...traces.network.slice(-(MAX_NETWORK_ENTRIES_PER_SESSION - 1)), nextEntry]
   emit()
-  notifyDebugTracePersistence(normalizedSessionId, workspaceContextId)
+  notifyDebugTracePersistence(normalizedSessionId)
   return nextEntry
 }
 
 export function appendDebugIpcEntry(entry: DebugIpcTapEvent): void {
   const normalizedSessionId = entry.sessionId.trim()
-  const workspaceContextId = normalizeWorkspaceContextId(entry.workspaceContextId)
-  const traces = getOrCreateSessionTraces(normalizedSessionId, workspaceContextId)
+  const traces = getOrCreateSessionTraces(normalizedSessionId)
   traces.ipc = [
     ...traces.ipc.slice(-(MAX_IPC_EVENTS_PER_SESSION - 1)),
     {
       ...entry,
       sessionId: normalizedSessionId,
-      workspaceContextId: toOptional(workspaceContextId),
     },
   ]
   emit()
-  notifyDebugTracePersistence(normalizedSessionId, workspaceContextId)
+  notifyDebugTracePersistence(normalizedSessionId)
 }
 
 export function getDebugNetworkEntries(
-  sessionId?: LooseOptional<string>,
-  workspaceContextId?: LooseOptional<string>
+  sessionId?: LooseOptional<string>
 ): DebugNetworkEntry[] {
   const normalizedSessionId = trimmedStringOrEmpty(sessionId)
   if (!normalizedSessionId) return [...sessions.values()].flatMap((traces) => traces.network)
 
-  return [...(sessions.get(traceScopeKey(normalizedSessionId, workspaceContextId))?.network ?? [])]
+  return [...(sessions.get(traceScopeKey(normalizedSessionId))?.network ?? [])]
 }
 
 export function getDebugIpcEntries(
-  sessionId?: LooseOptional<string>,
-  workspaceContextId?: LooseOptional<string>
+  sessionId?: LooseOptional<string>
 ): DebugIpcTapEvent[] {
   const normalizedSessionId = trimmedStringOrEmpty(sessionId)
   if (!normalizedSessionId) return [...sessions.values()].flatMap((traces) => traces.ipc)
 
-  return [...(sessions.get(traceScopeKey(normalizedSessionId, workspaceContextId))?.ipc ?? [])]
+  return [...(sessions.get(traceScopeKey(normalizedSessionId))?.ipc ?? [])]
 }
 
 export function subscribeDebugTraceStore(listener: () => void): () => void {

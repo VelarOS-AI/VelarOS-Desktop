@@ -66,37 +66,21 @@ function sessionSnapshot(args: {
   messagePaging?: ChatSessionStateSaveSnapshot['timelines'][number]['messagePaging']
   workerThreads?: ChatSessionStateSaveSnapshot['workerThreads']
 }): ChatSessionStateSaveSnapshot {
-  const workspaceContextId = `ctx-${args.sessionId}`
-
+  // v5：扁平「一 session = 一工作区」，单条线性主线，无内嵌 workspaceContexts。
   return {
-    version: 4,
+    version: 5,
     session: {
       id: args.storedSessionId ?? args.sessionId,
+      title: args.sessionId,
+      space: 'system',
       activeBranchId: args.branchId,
-      activeWorkspaceContextId: workspaceContextId,
       messages: [],
       messagePaging: null,
-      workspaceContexts: [
-        {
-          id: workspaceContextId,
-          title: args.sessionId,
-          space: 'project',
-          rootPath: null,
-          activeBranchId: args.branchId,
-          messages: [],
-          messagePaging: null,
-          branches: [],
-        },
-      ],
+      branches: [],
     },
     timelines: [
       {
         key: `branch:${args.branchId}`,
-        messages: args.messages,
-        messagePaging: args.messagePaging ?? null,
-      },
-      {
-        key: `workspace:${workspaceContextId}:branch:${args.branchId}`,
         messages: args.messages,
         messagePaging: args.messagePaging ?? null,
       },
@@ -202,11 +186,10 @@ test('ChatStateStore ignores partial windows that would create timeline index ga
   })
 })
 
-test('ChatStateStore restores worker thread cards into the startup active workspace context', async () => {
+test('ChatStateStore restores worker thread cards into the startup session', async () => {
   await withTempSessionStorage(async () => {
     const store = new ChatStateStore()
     const sessionId = 'session-worker-startup'
-    const workspaceContextId = `ctx-${sessionId}`
 
     await store.saveSession(
       sessionId,
@@ -217,7 +200,6 @@ test('ChatStateStore restores worker thread cards into the startup active worksp
         workerThreads: [
           {
             threadId: 'thread-1',
-            workspaceContextId,
             title: 'Scan project',
             agentName: 'Scout',
             startedAt: 10,
@@ -233,14 +215,9 @@ test('ChatStateStore restores worker thread cards into the startup active worksp
     const startup = await store.loadStartupSessionState()
     const data = JSON.parse(startup.activeEntry?.data ?? '{}') as {
       workerThreads?: Array<{ threadId?: string }>
-      workspaceContexts?: Array<{
-        id?: string
-        workerThreads?: Array<{ threadId?: string }>
-      }>
     }
-    const activeContext = data.workspaceContexts?.find((context) => context.id === workspaceContextId)
 
+    // v5 扁平：worker threads 直接挂在会话上，不再分到内嵌 workspaceContexts。
     assert.deepEqual(data.workerThreads?.map((thread) => thread.threadId), ['thread-1'])
-    assert.deepEqual(activeContext?.workerThreads?.map((thread) => thread.threadId), ['thread-1'])
   })
 })

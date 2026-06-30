@@ -51,7 +51,7 @@ export interface SidebarSessionListActions {
   onStartNewSession: (kind?: PageSessionKind) => string
   /** 在指定 folder 上新增一个工作区成员（系统/项目/浏览器）并切过去。 */
   onAddWorkspaceToFolder: (folderId: string, space: WorkspaceSpaceKind) => void
-  onSelectSession: (sessionId: string, workspaceContextId?: LooseOptional<string>) => void
+  onSelectSession: (sessionId: string, memberSessionId?: LooseOptional<string>) => void
   onDeleteSession: (sessionId: string) => Promise<void>
   onTerminateSessionBackgroundTasks: (sessionId: string) => Promise<number>
   onBeginRename: (sessionId: string, itemId: string, title: string) => void
@@ -69,7 +69,7 @@ export interface SidebarSessionListControl {
   folderGroups: SidebarFolderGroup[]
   newSessionKind: PageSessionKind
   activeSessionId: string
-  activeWorkspaceContextId: string
+  activeMemberSessionId: string
   isDeleteDisabled: boolean
   deletingSessionId: Nullable<string>
   state: SidebarSessionListState
@@ -79,7 +79,7 @@ export interface SidebarSessionListControl {
 export interface SidebarSessionRowControl {
   session: ChatSessionListItem
   activeSessionId: string
-  activeWorkspaceContextId: string
+  activeMemberSessionId: string
   isDeleteDisabled: boolean
   deletingSessionId: Nullable<string>
   hasRunningBackgroundTasks: boolean

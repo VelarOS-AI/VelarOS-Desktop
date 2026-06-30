@@ -90,15 +90,13 @@ Reflect.set(globalThis, 'Log', {
 test('pureChatMode routes to PureChatExecutionService', async () => {
   let soloCalls = 0
   let pureCalls = 0
-  let capturedWorkspaceContextId: unknown = undefined
   const coordinator = createCoordinator({
     soloRun: async () => {
       soloCalls += 1
       return {} as any
     },
-    pureChatRun: async (params) => {
+    pureChatRun: async () => {
       pureCalls += 1
-      capturedWorkspaceContextId = params.sourceWorkspaceContextId
       return {} as any
     },
   })
@@ -111,14 +109,12 @@ test('pureChatMode routes to PureChatExecutionService', async () => {
         space: WorkspaceSpaceKind.System,
         pureChatMode: true,
         agentSurfaceId: 'chat',
-        workspaceContextId: 'ctx-system',
       })
     )
   })
 
   assert.equal(soloCalls, 0)
   assert.equal(pureCalls, 1)
-  assert.equal(capturedWorkspaceContextId, 'ctx-system')
 })
 
 test('system space without pureChatMode stays on SoloExecutionService', async () => {
@@ -141,7 +137,6 @@ test('system space without pureChatMode stays on SoloExecutionService', async ()
       createSendRequest({
         space: WorkspaceSpaceKind.System,
         agentSurfaceId: 'chat',
-        workspaceContextId: 'ctx-system',
       })
     )
   })

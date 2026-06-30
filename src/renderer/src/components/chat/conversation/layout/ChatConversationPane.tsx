@@ -96,7 +96,7 @@ const LazyWorkerThreadPanel = lazy(async () =>
 
 export interface ChatConversationState {
   sessionId: string
-  activeWorkspaceContextId: string
+  activeMemberSessionId: string
   space: WorkspaceSpaceKind
   messages: ChatMessage[]
   queuedMessages?: ChatMessage[]
@@ -326,7 +326,6 @@ export function ChatConversationPane({
   const { windowMessages, isWindowAtLoadedTop } = useChatTranscriptWindow({
     messages: visibleMessages,
     sessionId,
-    workspaceContextId: conversation.activeWorkspaceContextId,
     scrollRef,
     transcriptNavigationRef,
     pinnedMessageId: activeAssistantMessageId,
@@ -501,7 +500,6 @@ export function ChatConversationPane({
         <LazyWorkerThreadPanel
           threads={threads}
           sessionId={sessionId}
-          workspaceContextId={conversation.activeWorkspaceContextId}
           variant={variant}
           selectedThreadId={selectedWorkerThreadId}
           onOpenThread={onOpenWorkerThread}
@@ -509,7 +507,7 @@ export function ChatConversationPane({
       </Suspense>
     ),
     [
-      conversation.activeWorkspaceContextId,
+      conversation.activeMemberSessionId,
       onOpenWorkerThread,
       selectedWorkerThreadId,
       sessionId,
@@ -584,7 +582,6 @@ export function ChatConversationPane({
               browserScreenshotDisplayMode={browserScreenshotDisplayMode}
               sessionId={sessionId}
               sessionLineage={sessionLineage}
-              workspaceContextId={conversation.activeWorkspaceContextId}
               className={styles.messageSequence}
               getQuestionMessage={getTranscriptQuestionMessage}
               getIsGuidedInput={getTranscriptIsGuidedInput}

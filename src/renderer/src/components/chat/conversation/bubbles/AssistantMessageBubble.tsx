@@ -84,7 +84,6 @@ export function AssistantMessageBubble({
   message,
   sessionId,
   sessionLineage,
-  workspaceContextId,
   questionMessage = null,
   isStreaming = false,
   runMarker = null,
@@ -115,7 +114,6 @@ export function AssistantMessageBubble({
   message: ChatMessage
   sessionId: string
   sessionLineage?: LooseOptional<SessionLineageContext>
-  workspaceContextId?: LooseOptional<string>
   questionMessage?: LooseOptional<ChatMessage>
   isStreaming?: boolean
   runMarker?: LooseOptional<ChatMessageRunMarker>
@@ -310,7 +308,6 @@ export function AssistantMessageBubble({
             message={message}
             sessionId={sessionId}
             sessionLineage={sessionLineage}
-            workspaceContextId={workspaceContextId}
             questionMessage={questionMessage}
             questionText={questionText}
             answerText={copyText}

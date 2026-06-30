@@ -57,7 +57,7 @@ export interface ChatSpaceSwitcherSessionContext {
    * 那些由真实 activeRoot 决定。仅用于无 activeRoot 时的项目段标签 fallback。
    */
   projectRef: Nullable<string>
-  activeWorkspaceContextId?: LooseOptional<string>
+  activeMemberSessionId?: LooseOptional<string>
   workspaceContexts?: ChatSpaceSwitcherWorkspaceContextSummary[]
   updatedAt?: number
 }
@@ -133,14 +133,14 @@ function pushBrowserSiteAction(
   actions: ChatSpaceSwitcherMenuAction[],
   input: {
     activeBrowserUrl: Nullable<string>
-    activeWorkspaceContextId: Nullable<string>
+    activeMemberSessionId: Nullable<string>
     context?: LooseOptional<ChatSpaceSwitcherWorkspaceContextSummary>
     t: ResolveChatSpaceSwitcherItemsInput['t']
     url: string
   }
 ): void {
   const active = input.context?.id
-    ? input.context.id === input.activeWorkspaceContextId
+    ? input.context.id === input.activeMemberSessionId
     : areBrowserSiteUrlsEquivalent(input.activeBrowserUrl, input.url)
 
   actions.push({
@@ -230,7 +230,7 @@ export function resolveChatSpaceSwitcherMenuActions({
   const activeBrowserUrl = toNullable(workspace.activeBrowserSiteContext?.url)
   const isBrowserStartPageActive = !!workspace.isBrowserStartPageActive && !activeBrowserUrl
   const activeWorkspaceContext = getActiveWorkspaceContext(currentSession)
-  const activeWorkspaceContextId = toNullable(currentSession?.id)
+  const activeMemberSessionId = toNullable(currentSession?.id)
   const activeBrowserWorkspaceContext =
     activeWorkspaceContext?.space === WorkspaceSpaceKind.Browser
       ? activeWorkspaceContext
@@ -252,7 +252,7 @@ export function resolveChatSpaceSwitcherMenuActions({
     })
   } else {
     systemContexts.forEach((context) => {
-      const active = context.id === activeWorkspaceContextId && !isBrowserWorkspaceActive
+      const active = context.id === activeMemberSessionId && !isBrowserWorkspaceActive
       actions.push({
         kind: 'system',
         space: WorkspaceSpaceKind.System,
@@ -276,7 +276,7 @@ export function resolveChatSpaceSwitcherMenuActions({
 
   // Folder+Session 模型：每个项目成员会话 = 一个项目工作区；选中即切到该成员会话。
   listProjectWorkspaceContexts(currentSession).forEach((context) => {
-    const active = context.id === activeWorkspaceContextId && !isBrowserWorkspaceActive
+    const active = context.id === activeMemberSessionId && !isBrowserWorkspaceActive
     actions.push({
       kind: 'project-root',
       space: WorkspaceSpaceKind.Project,
@@ -309,7 +309,7 @@ export function resolveChatSpaceSwitcherMenuActions({
     seenBrowserSiteKeys.add(key)
     pushBrowserSiteAction(actions, {
       activeBrowserUrl,
-      activeWorkspaceContextId,
+      activeMemberSessionId,
       context,
       t,
       url: context.browserSiteUrl,
@@ -323,7 +323,7 @@ export function resolveChatSpaceSwitcherMenuActions({
     seenBrowserSiteKeys.add(key)
     pushBrowserSiteAction(actions, {
       activeBrowserUrl,
-      activeWorkspaceContextId,
+      activeMemberSessionId,
       t,
       url,
     })

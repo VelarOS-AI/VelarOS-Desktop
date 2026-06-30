@@ -6,7 +6,6 @@ import {
   ChatStreamConsumer,
   createChatStreamScopeKey,
   readChatStreamSourceSessionId,
-  readChatStreamWorkspaceContextId,
 } from '@velaros/core/chat-stream'
 import type {
   ChatStreamEventEnvelope,
@@ -83,25 +82,13 @@ if (import.meta.hot) {
   import.meta.hot.data.chatStreamingStore = store
 }
 
-export function getChatStreamScopeId(
-  sessionId: string,
-  workspaceContextId?: LooseOptional<string>
-): string {
-  return createChatStreamScopeKey(sessionId, workspaceContextId)
+// member=session：scope key 就是 sessionId 本身。
+export function getChatStreamScopeId(sessionId: string): string {
+  return createChatStreamScopeKey(sessionId)
 }
 
 export function readChatStreamSourceSessionIdFromScope(streamScopeId: string): string {
   return readChatStreamSourceSessionId(streamScopeId)
-}
-
-/**
- * 从 scope key 解析其所属 workspace context（无则 null）。
- * contextId 始终编码在 scope key 里，是 stream→context 归属的唯一来源。
- */
-export function readChatStreamWorkspaceContextIdFromScope(
-  streamScopeId: string
-): Nullable<string> {
-  return readChatStreamWorkspaceContextId(streamScopeId)
 }
 
 /** 取消并清除某 scope 暂缓的终止事件（重开流/丢弃/中断时调用，避免陈旧 grace 定时器触发）。 */
@@ -123,11 +110,8 @@ export function listChatStreamScopeIdsForSourceSession(sessionId: string): strin
   return [...keys]
 }
 
-export function getChatStreamConsumer(
-  sessionId: string,
-  workspaceContextId?: LooseOptional<string>
-): ChatStreamConsumer {
-  const streamScopeId = getChatStreamScopeId(sessionId, workspaceContextId)
+export function getChatStreamConsumer(sessionId: string): ChatStreamConsumer {
+  const streamScopeId = getChatStreamScopeId(sessionId)
   let consumer = store.streamConsumers.get(streamScopeId)
   if (!consumer) {
     consumer = new ChatStreamConsumer(streamScopeId, { initialPhase: 'idle' })
@@ -136,19 +120,13 @@ export function getChatStreamConsumer(
   return consumer
 }
 
-export function wasChatStreamUserAborted(
-  sessionId: string,
-  workspaceContextId?: LooseOptional<string>
-): boolean {
-  return getChatStreamConsumer(sessionId, workspaceContextId).wasUserAborted
+export function wasChatStreamUserAborted(sessionId: string): boolean {
+  return getChatStreamConsumer(sessionId).wasUserAborted
 }
 
 /** consumer lifecycle 为 SSOT：该 session IPC 流是否仍在进行。 */
-export function isChatStreamActive(
-  sessionId: string,
-  workspaceContextId?: LooseOptional<string>
-): boolean {
-  return getChatStreamConsumer(sessionId, workspaceContextId).isActive
+export function isChatStreamActive(sessionId: string): boolean {
+  return getChatStreamConsumer(sessionId).isActive
 }
 
 export function isAnyChatStreamActiveForSourceSession(sessionId: string): boolean {

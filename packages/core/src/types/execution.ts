@@ -37,13 +37,11 @@ export interface ExecutionConfirmationRequest {
 
 export interface ExecutionProvideInputRequest {
   sessionId: string
-  workspaceContextId?: LooseOptional<string>
   answer: string
 }
 
 export interface ExecutionResolveConfirmationRequest {
   sessionId: string
-  workspaceContextId?: LooseOptional<string>
   approved: boolean
   rejectionMessage?: LooseOptional<string>
   userActionCardResults?: LooseOptional<UserActionCardResult[]>
@@ -53,7 +51,6 @@ export type ExecutionPendingInteractionKind = 'confirmation' | 'input'
 
 export interface ExecutionHasPendingInteractionRequest {
   sessionId: string
-  workspaceContextId?: LooseOptional<string>
   kind: ExecutionPendingInteractionKind
 }
 
@@ -77,7 +74,6 @@ export interface ExecutionHasPendingInteractionResult {
 
 export interface ExecutionAbortSubAgentWorkerRequest {
   sessionId: string
-  workspaceContextId?: LooseOptional<string>
   threadId: string
   reason?: LooseOptional<string>
 }
@@ -88,7 +84,6 @@ export interface ExecutionAbortSubAgentWorkerResult {
 
 export interface ExecutionRelaySubAgentGuidanceRequest {
   sessionId: string
-  workspaceContextId?: LooseOptional<string>
   threadId: string
   message: string
 }
@@ -236,7 +231,6 @@ export interface ExecutionTaskRecord {
 export interface ExecutionRecord {
   id: string
   sourceSessionId: string
-  sourceWorkspaceContextId?: LooseOptional<string>
   status: ExecutionStatus
   summary: string
   workspaceRoot: Nullable<string>

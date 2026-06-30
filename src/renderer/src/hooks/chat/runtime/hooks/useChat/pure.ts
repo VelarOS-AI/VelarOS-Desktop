@@ -72,7 +72,7 @@ export function applyGeneratedContextTitle(
   session: ChatSession,
   generatedTitle: Nullable<string>
 ): ChatSession {
-  if (false || !isString(generatedTitle)) return session
+  if (!isString(generatedTitle)) return session
 
   const normalized = normalizeManualSessionTitle(generatedTitle)
   if (!normalized || normalized === session.title) return session
@@ -167,7 +167,6 @@ export function buildAutoMemoryRequestPlan(session: ChatSession): Nullable<AutoM
 
   const workspaceRoot = session.workspaceSourceRoot?.trim() ?? ''
   if (workspaceRoot.isBlank) return null
-  const workspaceContextId = session.id?.trim() ?? ''
 
   const markerByMessageId = new Map(
     session.messageRunMarkers.map((marker) => [marker.messageId, marker])
@@ -201,10 +200,11 @@ export function buildAutoMemoryRequestPlan(session: ChatSession): Nullable<AutoM
   )
 
   return {
-    key: `${session.id}:${workspaceContextId || 'session'}:${firstTurn.userMessage.id}:${lastTurn.assistantMessage.id}`,
+    key: `${session.id}:${firstTurn.userMessage.id}:${lastTurn.assistantMessage.id}`,
     input: {
       sessionId: session.id,
-      workspaceContextId: workspaceContextId || undefined,
+      // member=session：会话即工作区，记忆 scope 用 sessionId。
+      workspaceContextId: session.id,
       userMessageId: firstTurn.userMessage.id,
       assistantMessageId: lastTurn.assistantMessage.id,
       sourceMessageIds: windowTurns.flatMap((turn) => [

@@ -92,7 +92,6 @@ class ChatExecutionCoordinator {
     const streamBridge = new ChatStreamBridge({
       window,
       sourceSessionId: request.sessionId,
-      sourceWorkspaceContextId: request.workspaceContextId,
     })
     let hasStreamFailureEvent = false
     const events = new ExecutionEventBus({
@@ -157,7 +156,6 @@ class ChatExecutionCoordinator {
             async () => {
               await this.pureChatExecutionService.run({
                 sourceSessionId: request.sessionId,
-                sourceWorkspaceContextId: request.workspaceContextId,
                 messages: modelMessages,
                 config: {
                   provider: effectiveChatConfig.provider,
@@ -177,7 +175,6 @@ class ChatExecutionCoordinator {
 
         const executionParams = {
           sourceSessionId: request.sessionId,
-          sourceWorkspaceContextId: request.workspaceContextId,
           messages: modelMessages,
           config: {
             provider: effectiveChatConfig.provider,
@@ -186,7 +183,6 @@ class ChatExecutionCoordinator {
             baseURL: effectiveChatConfig.baseURL,
             locale: request.locale,
             sessionId: request.sessionId,
-            workspaceContextId: request.workspaceContextId,
             windowId: window.id,
             promptFeatures: resolved.promptFeatures,
             workspaceSandboxEnabled: resolved.workspaceSandboxEnabled,
@@ -274,7 +270,6 @@ class ChatExecutionCoordinator {
         kind,
         source: 'velar',
         sessionId: request.sessionId,
-        workspaceContextId: toOptional(request.workspaceContextId),
         payload,
       })
     } catch (error) {

@@ -48,19 +48,6 @@ export function extractDebugIpcSessionId(args: readonly unknown[]): Nullable<str
   return null
 }
 
-export function extractDebugIpcWorkspaceContextId(args: readonly unknown[]): Nullable<string> {
-  for (const arg of args) {
-    if (!isObject(arg) || !('workspaceContextId' in arg)) continue
-
-    const workspaceContextId = (arg as { workspaceContextId?: unknown }).workspaceContextId
-    if (!isNonBlankString(workspaceContextId)) continue
-
-    return workspaceContextId.trim()
-  }
-
-  return null
-}
-
 export function shouldRecordDebugIpcEvent(channel: string, args: readonly unknown[]): boolean {
   return ChatExecutionDebugIpcChannels.has(channel) && !!extractDebugIpcSessionId(args)
 }
@@ -78,7 +65,6 @@ export function installDebugIpcInvokeTap(
     const id = `ipc-${startedAt}-${Math.random().toString(36).slice(2, 8)}`
     const argsPreview = serializeDebugPreviewArgs(args)
     const sessionId = extractDebugIpcSessionId(args)
-    const workspaceContextId = extractDebugIpcWorkspaceContextId(args)
     const shouldRecord = !!sessionId && shouldRecordDebugIpcEvent(channel, args)
 
     return invoke(channel, ...args)
@@ -90,7 +76,6 @@ export function installDebugIpcInvokeTap(
           id,
           channel,
           sessionId,
-          workspaceContextId,
           startedAt,
           finishedAt: Date.now(),
           durationMs: Date.now() - startedAt,
@@ -109,7 +94,6 @@ export function installDebugIpcInvokeTap(
             id,
             channel,
             sessionId,
-            workspaceContextId,
             startedAt,
             finishedAt: Date.now(),
             durationMs: Date.now() - startedAt,
@@ -126,10 +110,9 @@ export function installDebugIpcInvokeTap(
 }
 
 export function getDebugIpcEvents(
-  sessionId?: LooseOptional<string>,
-  workspaceContextId?: LooseOptional<string>
+  sessionId?: LooseOptional<string>
 ): DebugIpcTapEvent[] {
-  return getDebugIpcEntries(sessionId, workspaceContextId)
+  return getDebugIpcEntries(sessionId)
 }
 
 export function subscribeDebugIpcEvents(listener: DebugIpcTapListener): () => void {

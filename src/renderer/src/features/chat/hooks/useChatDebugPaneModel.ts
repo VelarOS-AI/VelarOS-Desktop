@@ -55,12 +55,10 @@ export interface ChatDebugPaneModel {
 export function useChatDebugPaneModel({
   open,
   sessionId,
-  workspaceContextId,
   workspaceRoot,
 }: {
   open: boolean
   sessionId: string
-  workspaceContextId?: LooseOptional<string>
   workspaceRoot?: LooseOptional<string>
 }): ChatDebugPaneModel {
   const [retrievalIndexDiagnostics, setRetrievalIndexDiagnostics] =
@@ -69,7 +67,7 @@ export function useChatDebugPaneModel({
     useState<Nullable<Record<string, unknown>>>(null)
   const [selectedWorkspaceCrewDebugScope, setSelectedWorkspaceCrewDebugScope] =
     useState<ChatWorkspaceCrewDebugScope>(() =>
-      getSelectedWorkspaceCrewDebugScope(sessionId, workspaceContextId)
+      getSelectedWorkspaceCrewDebugScope(sessionId)
     )
   const [stoppingWorkspaceCrewInstanceIds, setStoppingWorkspaceCrewInstanceIds] = useState<
     string[]
@@ -108,9 +106,9 @@ export function useChatDebugPaneModel({
 
   const selectWorkspaceCrewDebugScope = useCallback(
     (scope: ChatWorkspaceCrewDebugScope): void => {
-      selectWorkspaceCrewDebugScopeForSession(sessionId, workspaceContextId, scope)
+      selectWorkspaceCrewDebugScopeForSession(sessionId, scope)
     },
-    [sessionId, workspaceContextId]
+    [sessionId]
   )
 
   const stopWorkspaceCrewInstance = useCallback(
@@ -145,7 +143,7 @@ export function useChatDebugPaneModel({
             kind: 'envelope',
             envelopeId: retryEnvelopeId,
           }
-          selectWorkspaceCrewDebugScopeForSession(sessionId, workspaceContextId, retryScope)
+          selectWorkspaceCrewDebugScopeForSession(sessionId, retryScope)
           setWorkspaceCrewDebugSnapshot(
             scopeWorkspaceCrewDebugSnapshot(
               await getWorkspaceCrewDebugSnapshot(sessionId, retryScope)
@@ -162,7 +160,6 @@ export function useChatDebugPaneModel({
       refreshWorkspaceCrewDebugSnapshot,
       scopeWorkspaceCrewDebugSnapshot,
       sessionId,
-      workspaceContextId,
     ]
   )
 
@@ -186,12 +183,12 @@ export function useChatDebugPaneModel({
         sessionId,
         reason: 'Cleared from the crew debug pane.',
       })
-      selectWorkspaceCrewDebugScopeForSession(sessionId, workspaceContextId, { kind: 'crew' })
+      selectWorkspaceCrewDebugScopeForSession(sessionId, { kind: 'crew' })
       setWorkspaceCrewDebugSnapshot(null)
     } finally {
       setClearingWorkspaceCrewSession(false)
     }
-  }, [sessionId, workspaceContextId])
+  }, [sessionId])
 
   const refreshGovernanceReport = useCallback(async (): Promise<void> => {
     setActiveContextGovernanceReport(
@@ -235,7 +232,7 @@ export function useChatDebugPaneModel({
       }
     }
 
-    void getChatContextRetrievalIndexDiagnostics(sessionId, workspaceContextId).then((data) => {
+    void getChatContextRetrievalIndexDiagnostics(sessionId).then((data) => {
       if (!active) return
       setRetrievalIndexDiagnostics(data)
     })
@@ -252,22 +249,18 @@ export function useChatDebugPaneModel({
     scopeWorkspaceCrewDebugSnapshot,
     selectedWorkspaceCrewDebugScope,
     sessionId,
-    workspaceContextId,
   ])
 
   useEffect(() => {
-    setSelectedWorkspaceCrewDebugScope(getSelectedWorkspaceCrewDebugScope(sessionId, workspaceContextId))
-  }, [sessionId, workspaceContextId])
+    setSelectedWorkspaceCrewDebugScope(getSelectedWorkspaceCrewDebugScope(sessionId))
+  }, [sessionId])
 
   useEffect(() => subscribeWorkspaceCrewDebugScopeSelection((selection) => {
-      const expectedKey = createWorkspaceCrewDebugSelectionKey(sessionId, workspaceContextId)
-      const selectionKey = createWorkspaceCrewDebugSelectionKey(
-        selection.sessionId,
-        selection.workspaceContextId
-      )
+      const expectedKey = createWorkspaceCrewDebugSelectionKey(sessionId)
+      const selectionKey = createWorkspaceCrewDebugSelectionKey(selection.sessionId)
       if (selectionKey !== expectedKey) return
       setSelectedWorkspaceCrewDebugScope(selection.scope)
-    }), [sessionId, workspaceContextId])
+    }), [sessionId])
 
   useEffect(() => {
     if (!open) {

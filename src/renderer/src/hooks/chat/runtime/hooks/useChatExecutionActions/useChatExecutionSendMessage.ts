@@ -48,7 +48,6 @@ import {
   genRunId,
   getActiveSession,
   makeTextBlock,
-  deriveSessionWorkspaceContextView,
   serializeMessages,
   updateSessionWorkspaceContext,
 } from '../../../state/session/chatSessionState'
@@ -171,12 +170,9 @@ export function useChatExecutionSendMessage({
   return useMemoizedFn(async (submission: ChatComposerSubmission): Promise<void> => {
     const sourceSession = getActiveSession(stateRef.current)
     const sessionId = sourceSession.id
-    const activeWorkspaceContextId = sourceSession.id
-    const currentSession = deriveSessionWorkspaceContextView(
-      sourceSession,
-      activeWorkspaceContextId
-    )
-    const streamScopeId = getChatStreamScopeId(sessionId, activeWorkspaceContextId)
+    const activeMemberSessionId = sourceSession.id
+    const currentSession = sourceSession
+    const streamScopeId = getChatStreamScopeId(sessionId)
     const normalizedText = submission.displayText.trim()
     const sessionSpace = currentSession.space ?? WorkspaceSpaceKind.Project
     const isSystemSpace = sessionSpace === WorkspaceSpaceKind.System
@@ -193,7 +189,7 @@ export function useChatExecutionSendMessage({
     const orphanStreamClaim =
       currentSession.isStreaming &&
       ACTIVE_CHAT_RUN_STATUSES.has(currentSession.runtime.status) &&
-      !isChatStreamActive(sessionId, activeWorkspaceContextId) &&
+      !isChatStreamActive(sessionId) &&
       !chatStreamingStore.streamSessions.has(streamScopeId)
 
     const sessionForStreamingChecks = orphanStreamClaim
@@ -203,27 +199,20 @@ export function useChatExecutionSendMessage({
     if (orphanStreamClaim) {
       discardSessionStreamState(streamScopeId)
       updateSession(sessionId, (session) =>
-        updateSessionWorkspaceContext(
-          session,
-          activeWorkspaceContextId,
+        updateSessionWorkspaceContext(session,
           repairOrphanStreamingClaim
         )
       )
     }
 
-    const activeWorkspaceContextStreamActive = isChatStreamActive(
-      sessionId,
-      activeWorkspaceContextId
-    )
+    const activeWorkspaceContextStreamActive = isChatStreamActive(sessionId)
     const streamClaimIsStale =
       activeWorkspaceContextStreamActive && hasStaleStreamClaim(sessionForStreamingChecks)
 
     if (streamClaimIsStale) {
       discardSessionStreamState(streamScopeId)
       updateSession(sessionId, (session) =>
-        updateSessionWorkspaceContext(
-          session,
-          activeWorkspaceContextId,
+        updateSessionWorkspaceContext(session,
           clearInactiveStreamingFlag
         )
       )
@@ -232,10 +221,10 @@ export function useChatExecutionSendMessage({
     if (
       hasStaleUserAbortForFreshSend(
         sessionForStreamingChecks,
-        wasChatStreamUserAborted(sessionId, activeWorkspaceContextId)
+        wasChatStreamUserAborted(sessionId)
       )
     ) {
-      getChatStreamConsumer(sessionId, activeWorkspaceContextId).resetToIdle()
+      getChatStreamConsumer(sessionId).resetToIdle()
     }
 
     const hasActiveStream = activeWorkspaceContextStreamActive && !streamClaimIsStale
@@ -254,11 +243,10 @@ export function useChatExecutionSendMessage({
 
         await provideChatExecutionGuidance({
           sessionId,
-          workspaceContextId: activeWorkspaceContextId,
           message: serializedGuidance,
         })
         updateSession(sessionId, (session) =>
-          updateSessionWorkspaceContext(session, activeWorkspaceContextId, (contextSession) =>
+          updateSessionWorkspaceContext(session, (contextSession) =>
             applyGuidanceAcceptedToSession(contextSession, message)
           )
         )
@@ -274,7 +262,6 @@ export function useChatExecutionSendMessage({
       enqueueDeferredSubmission({
         id: message.id,
         sessionId,
-        workspaceContextId: activeWorkspaceContextId,
         message,
         submission,
       })
@@ -293,20 +280,18 @@ export function useChatExecutionSendMessage({
       }
 
       updateSession(sessionId, (session) =>
-        updateSessionWorkspaceContext(session, activeWorkspaceContextId, (contextSession) =>
+        updateSessionWorkspaceContext(session, (contextSession) =>
           applyAwaitingInputSubmitToSession(contextSession, userMessage)
         )
       )
       prepareSessionStreamStart(sessionId, {
         htmlArtifactProtocolEnabled: false,
-        workspaceContextId: activeWorkspaceContextId,
       })
       markSessionStreaming(streamScopeId, true)
 
       try {
         await provideChatExecutionInput({
           sessionId,
-          workspaceContextId: activeWorkspaceContextId,
           answer: normalizedText,
         })
       } catch (error) {
@@ -328,18 +313,17 @@ export function useChatExecutionSendMessage({
 
     prepareSessionStreamStart(sessionId, {
       htmlArtifactProtocolEnabled: false,
-      workspaceContextId: activeWorkspaceContextId,
     })
     markSessionStreaming(streamScopeId, true)
     updateSession(sessionId, (session) =>
-      updateSessionWorkspaceContext(session, activeWorkspaceContextId, (contextSession) =>
+      updateSessionWorkspaceContext(session, (contextSession) =>
         applyOptimisticUserMessageToSession(contextSession, userMessage)
       )
     )
 
     try {
       const activeWorkspaceContext = [currentSession].find(
-        (context) => context.id === activeWorkspaceContextId
+        (context) => context.id === activeMemberSessionId
       )
       await prepareWorkspaceForOutboundMessage(sessionId, {
         ensureWorkspacePayloadsHydrated: ensureSessionWorkspacePayloadsHydrated,
@@ -375,7 +359,7 @@ export function useChatExecutionSendMessage({
       return
     }
 
-    if (wasChatStreamUserAborted(sessionId, activeWorkspaceContextId)) {
+    if (wasChatStreamUserAborted(sessionId)) {
       void deleteWorkspaceCheckpoints(sessionId, [
         { checkpointId, snapshot: checkpointCapture.snapshot },
       ])
@@ -383,14 +367,14 @@ export function useChatExecutionSendMessage({
     }
 
     updateSession(sessionId, (session) =>
-      updateSessionWorkspaceContext(session, activeWorkspaceContextId, (contextSession) =>
+      updateSessionWorkspaceContext(session, (contextSession) =>
         applySendStartToSession(contextSession, nextMessages, submission.summary)
       )
     )
     setPendingClientRequest(streamScopeId, requestPayload)
 
     updateSession(sessionId, (current) =>
-      updateSessionWorkspaceContext(current, activeWorkspaceContextId, (session) => {
+      updateSessionWorkspaceContext(current, (session) => {
         const { timeline, evicted } = appendCheckpoint(session.checkpoints, {
           id: checkpointId,
           label: checkpointLabel,
@@ -423,7 +407,6 @@ export function useChatExecutionSendMessage({
 
     void sendChatExecutionRequest({
       sessionId,
-      workspaceContextId: activeWorkspaceContextId,
       workspaceRoot: currentSession.rootPath || undefined,
       messages: requestPayload,
       modelContextView: buildModelContextViewPayload(currentSession, nextMessages),

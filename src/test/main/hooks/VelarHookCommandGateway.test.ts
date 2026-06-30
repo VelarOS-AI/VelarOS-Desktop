@@ -35,7 +35,6 @@ test('VelarHookCommandGateway dispatches send_task through the supplied adapter 
     kind: 'send_task',
     source: 'codex',
     sessionId: 'session-a',
-    workspaceContextId: 'workspace-a',
     message: 'hello from codex',
   })
 

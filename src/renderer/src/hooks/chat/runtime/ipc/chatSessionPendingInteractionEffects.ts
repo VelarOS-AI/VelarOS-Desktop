@@ -12,19 +12,14 @@ import {
 import { rendererIpc } from '@/ipc'
 
 import type { ChatSession } from '../models/chatTypes'
-import {
-  deriveSessionWorkspaceContextView,
-  updateSessionWorkspaceContext,
-} from '../../state/session/chatSessionPersistence'
 
 async function readPendingInteractionFromMain(
   sessionId: string,
-  kind: ExecutionPendingInteractionKind,
-  workspaceContextId?: LooseOptional<string>
+  kind: ExecutionPendingInteractionKind
 ): Promise<Nullable<ExecutionPendingInteractionSnapshot>> {
   try {
     const result = Result.unwrap(
-      await rendererIpc.chat.hasPendingExecutionInteraction({ sessionId, workspaceContextId, kind })
+      await rendererIpc.chat.hasPendingExecutionInteraction({ sessionId, kind })
     )
     return result.available ? toNullable(result.interaction) : null
   } catch (error) {
@@ -33,38 +28,15 @@ async function readPendingInteractionFromMain(
   }
 }
 
+// member=session：会话即工作区，直接对该成员会话对账等待交互态。
 export async function reconcileSessionPendingInteractionWithMain(
   session: ChatSession
 ): Promise<ChatSession> {
-  if ([session].isEmpty) return session
-
-  let next = session
-  const workspaceContextIds = [next].map((context) => context.id)
-  for (const workspaceContextId of workspaceContextIds) {
-    const contextView = deriveSessionWorkspaceContextView(next, workspaceContextId)
-    if (!sessionNeedsPendingInteractionReconcile(contextView)) continue
-    const reconciledView = await reconcilePendingInteractionViewWithMain(
-      contextView,
-      workspaceContextId
-    )
-    next = updateSessionWorkspaceContext(
-      next,
-      workspaceContextId,
-      () => reconciledView
-    )
-  }
-
-  return next
-}
-
-async function reconcilePendingInteractionViewWithMain(
-  session: ChatSession,
-  workspaceContextId?: LooseOptional<string>
-): Promise<ChatSession> {
   if (!sessionNeedsPendingInteractionReconcile(session)) return session
+
   const kind: ExecutionPendingInteractionKind =
     session.runtime.status === 'awaiting-input' ? 'input' : 'confirmation'
-  const interaction = await readPendingInteractionFromMain(session.id, kind, workspaceContextId)
+  const interaction = await readPendingInteractionFromMain(session.id, kind)
 
   return interaction
     ? applyRestoredPendingInteraction(session, interaction)

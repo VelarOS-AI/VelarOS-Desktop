@@ -87,7 +87,6 @@ export function useChatPageSurface({
   const chatContext = useChatPageChatContextSlice({ onOpenSettingsLocation })
   const workspaceBrowser = useChatPageWorkspaceBrowserSlice({
     sessionId: chatContext.chatRuntime.currentSession.id,
-    workspaceContextId: chatContext.chatRuntime.currentSession.id,
     workspaceRefreshKey: chatContext.workspaceRefreshKey,
     selectOrCreateBrowserWorkspaceContext:
       chatContext.chatRuntime.selectOrCreateActiveSessionBrowserWorkspaceContext,

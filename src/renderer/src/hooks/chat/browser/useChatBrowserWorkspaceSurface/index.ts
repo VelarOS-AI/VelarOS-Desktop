@@ -25,14 +25,9 @@ export type {
   UseChatBrowserWorkspaceSurfaceReturn,
 } from '@hooks/chat/browser/useChatBrowserWorkspaceSurface/types'
 
-export function resolveChatBrowserWorkspaceSurfaceScopeId(
-  sessionId: string,
-  workspaceContextId?: LooseOptional<string>
-): string {
-  const normalizedWorkspaceContextId = workspaceContextId?.trim()
-  if (!normalizedWorkspaceContextId) return sessionId
-
-  return `${sessionId}:workspace:${normalizedWorkspaceContextId}`
+export function resolveChatBrowserWorkspaceSurfaceScopeId(sessionId: string): string {
+  // member=session：会话即工作区，浏览器表面 scope key 就是 sessionId。
+  return sessionId
 }
 
 export function useChatBrowserWorkspaceSurface({
@@ -43,15 +38,11 @@ export function useChatBrowserWorkspaceSurface({
   persistedBrowserNavigationHistoryIndex,
   persistedBrowserSiteUrls,
   sessionId,
-  workspaceContextId,
 }: UseChatBrowserWorkspaceSurfaceOptions): ChatBrowserWorkspaceSurfaceModel {
   const {
     browser: { config: browserConfig },
   } = useSystemConfig()
-  const browserSurfaceScopeId = resolveChatBrowserWorkspaceSurfaceScopeId(
-    sessionId,
-    workspaceContextId
-  )
+  const browserSurfaceScopeId = resolveChatBrowserWorkspaceSurfaceScopeId(sessionId)
   const browserSiteUrls = useMemo(
     () => deriveChatBrowserSiteUrls(browserContext, persistedBrowserSiteUrls),
     [browserContext, persistedBrowserSiteUrls]

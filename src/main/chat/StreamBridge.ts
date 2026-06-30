@@ -57,10 +57,7 @@ class ChatStreamBridge {
   })
 
   constructor(private readonly options: ChatStreamBridgeOptions) {
-    chatStreamSnapshotStore.start(
-      options.sourceSessionId,
-      options.sourceWorkspaceContextId
-    )
+    chatStreamSnapshotStore.start(options.sourceSessionId)
   }
 
   /**
@@ -123,11 +120,7 @@ class ChatStreamBridge {
   private sendDelta(text: string): void {
     this.sendToWindow(
       IpcChannel.Chat_StreamDelta,
-      chatStreamSnapshotStore.recordDelta(
-        this.options.sourceSessionId,
-        text,
-        this.options.sourceWorkspaceContextId
-      )
+      chatStreamSnapshotStore.recordDelta(this.options.sourceSessionId, text)
     )
   }
 
@@ -138,11 +131,7 @@ class ChatStreamBridge {
   private sendEvent(event: ChatStreamEvent): void {
     this.sendToWindow(
       IpcChannel.Chat_StreamEvent,
-      chatStreamSnapshotStore.recordEvent(
-        this.options.sourceSessionId,
-        event,
-        this.options.sourceWorkspaceContextId
-      )
+      chatStreamSnapshotStore.recordEvent(this.options.sourceSessionId, event)
     )
   }
 

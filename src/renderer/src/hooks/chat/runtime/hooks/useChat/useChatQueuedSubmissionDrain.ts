@@ -15,17 +15,12 @@ const BlockingContextCompactionStatuses = new Set<ChatContextCompactionUiStatus>
   'compacting',
 ])
 
-export function selectQueuedSubmissionsForWorkspaceContext(
+export function selectQueuedSubmissionsForSession(
   queue: Record<string, QueuedChatSubmission[]>,
-  sessionId: string,
-  workspaceContextId: string
+  sessionId: string
 ): QueuedChatSubmission[] {
-  const normalizedContextId = workspaceContextId.trim()
-  if (!normalizedContextId) return []
-
-  return (queue[sessionId] ?? []).filter(
-    (entry) => entry.workspaceContextId.trim() === normalizedContextId
-  )
+  // member=session：每个会话即一个工作区，直接返回该会话排队的提交。
+  return queue[sessionId] ?? []
 }
 
 export function shouldDrainQueuedSubmission(input: {

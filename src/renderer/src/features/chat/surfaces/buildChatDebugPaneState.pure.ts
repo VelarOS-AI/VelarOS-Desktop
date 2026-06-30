@@ -30,13 +30,11 @@ export function chatDebugPanePresentationSlice(input: {
 
 export function chatDebugPaneSessionSlice(input: {
   sessionId: string
-  workspaceContextId?: LooseOptional<string>
   turnContexts: ChatTurnContextSnapshot[]
   workerThreads: ChatWorkerThread[]
-}): Pick<ChatDebugPaneState, 'sessionId' | 'workspaceContextId' | 'turnContexts' | 'workerThreads'> {
+}): Pick<ChatDebugPaneState, 'sessionId' | 'turnContexts' | 'workerThreads'> {
   return {
     sessionId: input.sessionId,
-    workspaceContextId: input.workspaceContextId,
     turnContexts: input.turnContexts,
     workerThreads: input.workerThreads,
   }

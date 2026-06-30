@@ -45,7 +45,7 @@ interface UseChatSessionActionsOptions {
    * 将某个 session 积压的后台事件全部 flush 到 UI。
    * 在 selectSession 切回时调用，重放切换期间缓存的 delta/event。
    */
-  flushSessionCache: (sessionId: string, workspaceContextId?: LooseOptional<string>) => void
+  flushSessionCache: (sessionId: string) => void
   bumpConversationVersion: () => void
 }
 
@@ -53,7 +53,7 @@ export interface UseChatSessionActionsReturn {
   startNewChat: () => string
   startNewDevSession: () => string
   ensureSessionKind: (kind: ChatSessionKind) => void
-  selectSession: (sessionId: string, workspaceContextId?: LooseOptional<string>) => void
+  selectSession: (sessionId: string, memberSessionId?: LooseOptional<string>) => void
   selectActiveSessionWorkspaceContext: (contextId: string) => boolean
   selectOrCreateActiveSessionProjectWorkspaceContext: (projectRef: string) => boolean
   selectOrCreateActiveSessionBrowserWorkspaceContext: (
@@ -163,11 +163,11 @@ export function useChatSessionActions({
     [bumpConversationVersion, flushSessionCache, setState, stateRef]
   )
 
-  // sessionId 现在是 folder id；workspaceContextId 是成员会话 id（成员即工作区）。
+  // sessionId 现在是 folder id；memberSessionId 是成员会话 id（成员即工作区）。
   const selectSession = useCallback(
-    (sessionId: string, workspaceContextId?: LooseOptional<string>): void => {
+    (sessionId: string, memberSessionId?: LooseOptional<string>): void => {
       const state = stateRef.current
-      const memberId = workspaceContextId?.trim()
+      const memberId = memberSessionId?.trim()
 
       if (memberId) {
         const target = state.sessions.find((session) => session.id === memberId)

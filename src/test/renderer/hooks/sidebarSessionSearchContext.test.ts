@@ -16,22 +16,13 @@ const SearchDialogSourcePath = resolve(
 const SessionActionsSourcePath = resolve(
   'src/renderer/src/hooks/chat/runtime/hooks/useChatSessionActions.ts'
 )
-const SidebarSharedSourcePath = resolve(
-  'src/renderer/src/components/shell/sidebar/sidebarSessionList.shared.ts'
-)
 
-test('sidebar search result selection passes workspace context id to session selection', () => {
+test('sidebar search result selection targets the source session (member=session)', () => {
   const searchDialogSource = readFileSync(SearchDialogSourcePath, 'utf8')
   const sessionActionsSource = readFileSync(SessionActionsSourcePath, 'utf8')
-  const sidebarSharedSource = readFileSync(SidebarSharedSourcePath, 'utf8')
 
-  assert.match(
-    searchDialogSource,
-    /const workspaceContextId = view\.group\.matches\[0\]\?\.workspaceContextId/u
-  )
-  assert.match(searchDialogSource, /handleSelectSession\(view\.session,\s*workspaceContextId\)/u)
-  assert.match(searchDialogSource, /onSelectSession\(view\.group\.sessionId,\s*workspaceContextId\)/u)
-  assert.match(sidebarSharedSource, /onSelectSession: \(sessionId: string,\s*workspaceContextId\?:/u)
-  assert.match(sessionActionsSource, /selectSession = useCallback\(\s*\(\s*sessionId: string,\s*workspaceContextId\?:/u)
+  // member=session：搜索结果按 sessionId 选中成员会话，不再携带 workspaceContextId。
+  assert.match(searchDialogSource, /handleSelectSession\(view\.session\)/u)
+  assert.match(searchDialogSource, /onSelectSession\(view\.group\.sessionId\)/u)
   assert.match(sessionActionsSource, /selectFolderMemberSession\(prev,\s*memberId\)/u)
 })

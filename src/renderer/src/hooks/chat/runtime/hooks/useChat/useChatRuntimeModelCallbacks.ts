@@ -7,7 +7,6 @@ import {
 } from '@velaros/core/types'
 
 import { type ChatSession } from '@hooks/chat/runtime/models/chatTypes'
-import { updateSessionWorkspaceContext } from '@hooks/chat/state/session/chatSessionState'
 import { useMemoizedFn } from '@hooks/generic'
 
 import { PromptFeaturesEnabledEventName } from './pure'
@@ -47,13 +46,11 @@ export function useChatRuntimeModelSyncCallbacks(params: {
 }): {
   syncFallbackRuntimeModel: (
     runtimeModel: StreamTurnContextPayload['roleRuntimeModel'],
-    sessionId: string,
-    workspaceContextId?: LooseOptional<string>
+    sessionId: string
   ) => void
   emitPromptFeaturesEnabled: (
     features: ChatPromptFeatureId[],
-    sessionId: string,
-    workspaceContextId?: LooseOptional<string>
+    sessionId: string
   ) => void
 } {
   const { chatConfigRef, updateSession } = params
@@ -61,30 +58,22 @@ export function useChatRuntimeModelSyncCallbacks(params: {
   const syncFallbackRuntimeModel = useMemoizedFn(
     (
       runtimeModel: StreamTurnContextPayload['roleRuntimeModel'],
-      sessionId: string,
-      workspaceContextId?: LooseOptional<string>
+      sessionId: string
     ): void => {
-      updateSession(sessionId, (session) => {
-        const applyFallback = (targetSession: ChatSession): ChatSession =>
-          applyRuntimeModelFallbackToSession({
-            currentProvider: chatConfigRef.current.provider,
-            runtimeModel,
-            session: targetSession,
-          })
-
-        const normalizedWorkspaceContextId = workspaceContextId?.trim()
-        return normalizedWorkspaceContextId
-          ? updateSessionWorkspaceContext(session, normalizedWorkspaceContextId, applyFallback)
-          : applyFallback(session)
-      })
+      updateSession(sessionId, (session) =>
+        applyRuntimeModelFallbackToSession({
+          currentProvider: chatConfigRef.current.provider,
+          runtimeModel,
+          session,
+        })
+      )
     }
   )
 
   const emitPromptFeaturesEnabled = useMemoizedFn(
     (
       features: ChatPromptFeatureId[],
-      sessionId: string,
-      workspaceContextId?: LooseOptional<string>
+      sessionId: string
     ): void => {
       if (features.isEmpty) return
 
@@ -92,7 +81,6 @@ export function useChatRuntimeModelSyncCallbacks(params: {
         new CustomEvent(PromptFeaturesEnabledEventName, {
           detail: {
             sessionId,
-            workspaceContextId: workspaceContextId?.trim() || null,
             promptFeatures: features,
           },
         })

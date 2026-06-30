@@ -12,11 +12,11 @@ import { test } from 'bun:test'
 
 import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 
+import { toSidebarFolderGroups } from '../../../renderer/src/hooks/chat/runtime/hooks/useChat/chatSessionListItems.pure'
 import {
   createFolder,
   createSession,
 } from '../../../renderer/src/hooks/chat/state/session/chatSessionState'
-import { toSidebarFolderGroups } from '../../../renderer/src/hooks/chat/runtime/hooks/useChat/chatSessionListItems.pure'
 
 test('toSidebarFolderGroups nests each workspace member under its folder', () => {
   const folder = createFolder({ id: 'folder-a', kind: 'chat' })
@@ -44,7 +44,7 @@ test('toSidebarFolderGroups nests each workspace member under its folder', () =>
   assert.equal(group.folderId, 'folder-a')
   // 一个 folder 行，成员按 memberSessionIds 顺序嵌套
   assert.deepEqual(
-    group.members.map((member) => member.workspaceContextId),
+    group.members.map((member) => member.memberSessionId),
     ['m-system', 'm-project']
   )
   // 成员行的分组维度 id = folderId（同 folder 共享）
@@ -52,7 +52,7 @@ test('toSidebarFolderGroups nests each workspace member under its folder', () =>
   // 活跃成员 itemId 指向 activeMemberSessionId
   assert.equal(
     group.activeMemberItemId,
-    group.members.find((member) => member.workspaceContextId === 'm-project')?.itemId
+    group.members.find((member) => member.memberSessionId === 'm-project')?.itemId
   )
 })
 

@@ -56,12 +56,11 @@ export function useChatExecutionResolveConfirmation({
       if (currentSession.runtime.status !== 'awaiting-confirmation') return
 
       const sessionId = currentSession.id
-      const workspaceContextId = currentSession.id
       const reconciled = await reconcileSessionPendingInteractionWithMain(currentSession)
       if (reconciled.runtime.status !== 'awaiting-confirmation') {
         const notice = translateMessage(locale, 'chat.stalePendingInteraction')
         updateSession(sessionId, (session) =>
-          updateSessionWorkspaceContext(session, workspaceContextId, (contextSession) =>
+          updateSessionWorkspaceContext(session, (contextSession) =>
             applyStalePendingInteractionNoticeToSession(contextSession, notice)
           )
         )
@@ -69,24 +68,19 @@ export function useChatExecutionResolveConfirmation({
       }
 
       updateSession(sessionId, (session) =>
-        updateSessionWorkspaceContext(session, workspaceContextId, (contextSession) =>
+        updateSessionWorkspaceContext(session, (contextSession) =>
           applyConfirmationResolveToSession(contextSession)
         )
       )
-      const streamScopeId = getChatStreamScopeId(
-        sessionId,
-        workspaceContextId
-      )
+      const streamScopeId = getChatStreamScopeId(sessionId)
       prepareSessionStreamStart(sessionId, {
         htmlArtifactProtocolEnabled: false,
-        workspaceContextId,
       })
       markSessionStreaming(streamScopeId, true)
 
       try {
         await resolveChatExecutionConfirmation({
           sessionId,
-          workspaceContextId,
           approved,
           rejectionMessage: rejectionMessage?.trim() || null,
           userActionCardResults: toNullable(options?.userActionCardResults),

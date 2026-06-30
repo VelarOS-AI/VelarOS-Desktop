@@ -34,7 +34,8 @@ test('renderer hook send_task handler appends a user message and prepares the wo
   // 新模型：folder/成员解析为目标成员会话后，用 memberId 一致地驱动 stream scope 与发送。
   assert.match(source, /resolveHookTargetMemberSession/u)
   assert.match(source, /prepareSessionStreamStart\(memberId/u)
-  assert.match(source, /getChatStreamScopeId\(memberId,\s*memberId\)/u)
+  // member=session：scope key 就是 memberId。
+  assert.match(source, /getChatStreamScopeId\(memberId\)/u)
   assert.match(source, /markSessionStreaming\(streamScopeId,\s*true\)/u)
   assert.match(source, /setPendingClientRequest\(streamScopeId,\s*requestPayload\)/u)
 })
@@ -56,12 +57,12 @@ test('hook send_task forwards send config (model/run mode/reasoning) overrides e
   assert.match(hookHandler[0], /model:\s*config\.model/u)
 })
 
-test('hook debug/transcript readers are workspace-context partitioned', () => {
+test('hook debug/transcript readers read flat session timeline (member=session)', () => {
   const service = readFileSync(resolve('src/main/chat/Service.ts'), 'utf8')
-  assert.match(service, /resolveSessionWorkspaceContextScope/u)
-  // 读取分区上下文的 turnContexts / messages，而非顶层（新会话顶层恒空）
-  assert.match(service, /resolved\.context\.turnContexts/u)
-  assert.match(service, /resolved\.context\.messages/u)
+  // v5：会话即工作区，turnContexts / messages 直接落在 session 顶层，不再有 workspace context 分区。
+  assert.doesNotMatch(service, /resolveSessionWorkspaceContextScope/u)
+  assert.match(service, /session\.turnContexts/u)
+  assert.match(service, /session\.messages/u)
 })
 
 test('IPC exposes a typed Chat_HookSendTask event to renderer chat runtime', () => {

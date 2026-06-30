@@ -164,10 +164,7 @@ export const rendererIpc = {
         IpcChannel.Chat_Abort,
         isString(input)
           ? { sessionId: input }
-          : {
-              sessionId: input.sessionId,
-              workspaceContextId: input.workspaceContextId,
-            }
+          : { sessionId: input.sessionId }
       ),
     translateThinking: (request) => invokeIpc(IpcChannel.Chat_TranslateThinking, request),
     compactChatContext: (request) => invokeIpc(IpcChannel.Chat_CompactContext, request),
@@ -190,10 +187,7 @@ export const rendererIpc = {
         IpcChannel.Chat_GetContextRetrievalIndexDiagnostics,
         isString(input)
           ? { sessionId: input }
-          : {
-              sessionId: input.sessionId,
-              workspaceContextId: input.workspaceContextId,
-            }
+          : { sessionId: input.sessionId }
       ),
     getWorkspaceCrewPresenceSnapshot: (sessionId) =>
       invokeIpc(IpcChannel.Chat_GetWorkspaceCrewPresenceSnapshot, { sessionId }),

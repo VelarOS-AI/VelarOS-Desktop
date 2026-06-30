@@ -41,9 +41,6 @@ class VelarHookRuntime {
       ...(this.normalizeOptionalText(input.sessionId)
         ? { sessionId: this.normalizeOptionalText(input.sessionId) as string }
         : {}),
-      ...(this.normalizeOptionalText(input.workspaceContextId)
-        ? { workspaceContextId: this.normalizeOptionalText(input.workspaceContextId) as string }
-        : {}),
       ...(this.normalizeOptionalText(input.executionId)
         ? { executionId: this.normalizeOptionalText(input.executionId) as string }
         : {}),
@@ -61,13 +58,11 @@ class VelarHookRuntime {
       : 0
     const limit = this.normalizeLimit(query.limit)
     const sessionId = this.normalizeOptionalText(query.sessionId)
-    const workspaceContextId = this.normalizeOptionalText(query.workspaceContextId)
     const kinds = new Set(query.kinds ?? [])
 
     const events = this.events
       .filter((event) => event.sequence > afterSequence)
       .filter((event) => !sessionId || event.sessionId === sessionId)
-      .filter((event) => !workspaceContextId || event.workspaceContextId === workspaceContextId)
       .filter((event) => kinds.size === 0 || kinds.has(event.kind))
       .slice(-limit)
       .map((event) => this.cloneEvent(event))

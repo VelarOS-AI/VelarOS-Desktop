@@ -65,9 +65,9 @@ test('workspace tool context boundary uses explicit shared types instead of any 
   ]
 
   for (const source of sources) {
-    assert.match(source, /workspaceSwitchSuggestion\?: WorkspaceSwitchSuggestion/)
+    // workspace_switch_root 已移除：不再有 workspaceSwitchSuggestion 字段。
+    assert.doesNotMatch(source, /workspaceSwitchSuggestion/)
     assert.match(source, /workspaceAutoApprovalNotice\?: WorkspaceAutoApprovalNotice/)
-    assert.doesNotMatch(source, /workspaceSwitchSuggestion\?: any/)
     assert.doesNotMatch(source, /workspaceAutoApprovalNotice\?: any/)
   }
 

@@ -70,12 +70,9 @@ function mergeLockedPromptFeatures(
 
 export function resolveChatComposerWorkspaceContextDraftScopeKey(session: {
   id: string
-  activeWorkspaceContextId?: LooseOptional<string>
 }): string {
-  const workspaceContextId = session.id?.trim() ?? ''
-  if (workspaceContextId.isBlank) return session.id
-
-  return `${session.id}:workspace:${workspaceContextId}`
+  // member=session：会话即工作区，草稿 scope key 就是 sessionId。
+  return session.id
 }
 
 export function useChatPageComposerDraftQueueSubmission({
@@ -275,7 +272,6 @@ export function useChatPageComposerDraftQueueSubmission({
   usePromptFeaturesEnabledBridge({
     onPromptFeaturesEnabled: handlePromptFeaturesEnabled,
     sessionId: currentSession.id,
-    workspaceContextId: currentSession.id,
   })
 
   const submitQueuedComposerDraft = useMemoizedFn(

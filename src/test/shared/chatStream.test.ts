@@ -16,7 +16,6 @@ import {
   ChatStreamSessionLog,
   createChatStreamScopeKey,
   readChatStreamSourceSessionId,
-  readChatStreamWorkspaceContextId,
 } from '@velaros/core/chat-stream'
 import type { ChatStreamEvent, StreamStatePayload } from '@velaros/core/types'
 import {
@@ -32,22 +31,10 @@ const serializeError = (payload: Extract<StreamStatePayload, { kind: 'error' }>)
 
 // ─── Scope key ────────────────────────────────────────────────────────────────
 
-test('scope key round-trips session id and workspace context id', () => {
-  const scopeKey = createChatStreamScopeKey('session-1', 'ctx-A')
-  assert.equal(readChatStreamSourceSessionId(scopeKey), 'session-1')
-  assert.equal(readChatStreamWorkspaceContextId(scopeKey), 'ctx-A')
-})
-
-test('scope key without workspace context parses to null context', () => {
+test('scope key is the source session id (member=session)', () => {
   const scopeKey = createChatStreamScopeKey('session-1')
-  assert.equal(readChatStreamSourceSessionId(scopeKey), 'session-1')
-  assert.equal(readChatStreamWorkspaceContextId(scopeKey), null)
-})
-
-test('scope key blank workspace context is treated as no context', () => {
-  const scopeKey = createChatStreamScopeKey('session-1', '   ')
   assert.equal(scopeKey, 'session-1')
-  assert.equal(readChatStreamWorkspaceContextId(scopeKey), null)
+  assert.equal(readChatStreamSourceSessionId(scopeKey), 'session-1')
 })
 
 // ─── Consumer sequence gap（两通道竞态防尾部丢失）───────────────────────────────

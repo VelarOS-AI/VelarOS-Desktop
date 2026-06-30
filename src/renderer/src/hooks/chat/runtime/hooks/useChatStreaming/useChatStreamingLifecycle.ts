@@ -18,7 +18,6 @@ import type {
 import {
   appendTraceEvent,
   createTraceEvent,
-  deriveSessionWorkspaceContextView,
   updateSessionWorkspaceContext,
 } from '../../../state/session/chatSessionState'
 import {
@@ -67,16 +66,13 @@ export function useChatStreamingLifecycle({
   const interruptActiveStream = useMemoizedFn((summary: string): void => {
     const activeSessionId = getActiveSessionId()
     const session = stateRef.current.sessions.find((entry) => entry.id === activeSessionId)
-    const streamScopeId = getChatStreamScopeId(
-      activeSessionId,
-      session?.id
-    )
+    const streamScopeId = getChatStreamScopeId(activeSessionId)
     const streamWorkspaceContextId =
       getSessionStreamWorkspaceContextId(streamScopeId) ??
       toNullable(session?.id?.trim() || null)
     const streamSession =
       session && streamWorkspaceContextId
-        ? deriveSessionWorkspaceContextView(session, streamWorkspaceContextId)
+        ? session
         : null
     const hasActiveSourceRun =
       !!session &&
@@ -137,25 +133,13 @@ export function useChatStreamingLifecycle({
       )
     }
 
-    if (!streamWorkspaceContextId) {
-      updateSession(sourceSessionId, markAborted)
-      getChatStreamConsumer(streamScopeId).markUserAborted()
-      markSessionStreaming(streamScopeId, false)
-      clearPendingStreamState(streamScopeId)
-      clearChatStreamDeferredTerminal(streamScopeId)
-      abortChatStream(sourceSessionId)
-      return
-    }
-
-    updateSession(sourceSessionId, (sourceSession) => {
-      return updateSessionWorkspaceContext(sourceSession, streamWorkspaceContextId, markAborted)
-    })
-
+    // member=session：成员即工作区，中断直接落在源成员会话上。
+    updateSession(sourceSessionId, markAborted)
     getChatStreamConsumer(streamScopeId).markUserAborted()
     markSessionStreaming(streamScopeId, false)
     clearPendingStreamState(streamScopeId)
     clearChatStreamDeferredTerminal(streamScopeId)
-    abortChatStream(sourceSessionId, streamWorkspaceContextId)
+    abortChatStream(sourceSessionId)
   })
 
   const discardSessionStreamState = useMemoizedFn((streamScopeId: string): void => {
@@ -171,7 +155,7 @@ export function useChatStreamingLifecycle({
     sessionId: string,
     options: PrepareSessionStreamStartOptions = {}
   ): void => {
-    const streamScopeId = getChatStreamScopeId(sessionId, options.workspaceContextId)
+    const streamScopeId = getChatStreamScopeId(sessionId)
     pacer.clearSession(streamScopeId)
     clearPendingStreamState(streamScopeId)
     clearChatStreamDeferredTerminal(streamScopeId)
@@ -206,11 +190,9 @@ export function useChatStreamingLifecycle({
         continue
       }
 
-      const targetSession = deriveSessionWorkspaceContextView(session, streamWorkspaceContextId)
+      const targetSession = session
       const commitTargetSession = (nextTargetSession: ChatSession): void => {
-        sessions[sessionIndex] = updateSessionWorkspaceContext(
-          session,
-          streamWorkspaceContextId,
+        sessions[sessionIndex] = updateSessionWorkspaceContext(session,
           () => nextTargetSession
         )
       }

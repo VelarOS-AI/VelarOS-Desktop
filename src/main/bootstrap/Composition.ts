@@ -231,7 +231,6 @@ function createVelarHookCommandGateway(
 
       typedIpc.renderer.send(window.webContents, IpcChannel.Chat_HookSendTask, {
         sessionId: command.sessionId.trim(),
-        workspaceContextId: toOptional(normalizeHookText(command.workspaceContextId)),
         workspaceRoot: toOptional(normalizeHookText(command.workspaceRoot)),
         messageId: command.id?.trim() || `hook:${randomUUID()}`,
         message: command.message.trim(),
@@ -241,13 +240,11 @@ function createVelarHookCommandGateway(
       return {
         accepted: true,
         sessionId: command.sessionId.trim(),
-        workspaceContextId: toNullable(normalizeHookText(command.workspaceContextId)),
       }
     },
     abortSession: async (command) => {
       chatService.handleAbort(getVelarHookTargetWindow(), {
         sessionId: command.sessionId.trim(),
-        workspaceContextId: toOptional(normalizeHookText(command.workspaceContextId)),
       })
       return {
         requested: true,
@@ -256,7 +253,6 @@ function createVelarHookCommandGateway(
     provideGuidance: async (command) => {
       await chatService.handleProvideGuidance({
         sessionId: command.sessionId.trim(),
-        workspaceContextId: toOptional(normalizeHookText(command.workspaceContextId)),
         message: {
           messageId: command.id?.trim() || `hook-guidance:${randomUUID()}`,
           timestamp: Date.now(),
@@ -272,27 +268,23 @@ function createVelarHookCommandGateway(
     getStatus: async (command) => ({
       snapshot: velarHookRuntime.listEvents({
         sessionId: command.sessionId.trim(),
-        workspaceContextId: toOptional(normalizeHookText(command.workspaceContextId)),
         limit: 50,
       }),
     }),
     getTranscript: async (command) =>
       chatService.handleLoadSessionTranscript({
         sessionId: command.sessionId.trim(),
-        workspaceContextId: toOptional(normalizeHookText(command.workspaceContextId)),
         limit: command.limit,
       }),
     getDebug: async (command) =>
       chatService.handleLoadSessionDebug({
         sessionId: command.sessionId.trim(),
-        workspaceContextId: toOptional(normalizeHookText(command.workspaceContextId)),
         limit: command.limit,
       }),
     resolveConfirmation: async (command) => {
       // 复用前端「批准/拒绝」确认卡的同一条后端路径，让 hook 能 headless 放行工具确认流。
       await chatService.handleResolveConfirmation({
         sessionId: command.sessionId.trim(),
-        workspaceContextId: toOptional(normalizeHookText(command.workspaceContextId)),
         approved: command.approved,
         rejectionMessage: toOptional(normalizeHookText(command.rejectionMessage)),
       })
@@ -305,7 +297,6 @@ function createVelarHookCommandGateway(
       // KernelRuntimeStatus 是定型接口(无 index 签名),包成 Record 满足 adapter 返回类型。
       const status = await chatService.handleRuntimeStatus({
         sessionId: command.sessionId.trim(),
-        workspaceContextId: toOptional(normalizeHookText(command.workspaceContextId)),
       })
       return { ...status }
     },

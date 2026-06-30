@@ -87,7 +87,6 @@ async function recordNetworkSuccess(input: {
   pathname: string
   searchParams: Record<string, string>
   sessionId: string
-  workspaceContextId?: LooseOptional<string>
   startedAt: number
   response: Response
 }): Promise<void> {
@@ -97,7 +96,6 @@ async function recordNetworkSuccess(input: {
 
   appendDebugNetworkEntry({
     sessionId: input.sessionId,
-    workspaceContextId: input.workspaceContextId,
     method: input.method,
     url: input.url,
     pathname: input.pathname,
@@ -128,7 +126,6 @@ async function recordNetworkFailure(input: {
   pathname: string
   searchParams: Record<string, string>
   sessionId: string
-  workspaceContextId?: LooseOptional<string>
   startedAt: number
   error: unknown
 }): Promise<void> {
@@ -137,7 +134,6 @@ async function recordNetworkFailure(input: {
 
   appendDebugNetworkEntry({
     sessionId: input.sessionId,
-    workspaceContextId: input.workspaceContextId,
     method: input.method,
     url: input.url,
     pathname: input.pathname,
@@ -187,7 +183,6 @@ export function installDebugNetworkTrace(): void {
         pathname,
         searchParams,
         sessionId: scope.sessionId,
-        workspaceContextId: scope.workspaceContextId,
         startedAt,
         response,
       })
@@ -201,7 +196,6 @@ export function installDebugNetworkTrace(): void {
         pathname,
         searchParams,
         sessionId: scope.sessionId,
-        workspaceContextId: scope.workspaceContextId,
         startedAt,
         error,
       })

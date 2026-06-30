@@ -1,10 +1,10 @@
 import { logRuntime } from '@velaros/core/logger'
 import type {
+  ChatMessage,
   ChatSessionSearchMatch,
   ChatSessionSearchRequest,
   ChatSessionSearchResponse,
   ChatSessionSearchResultGroup,
-  ChatMessage,
   StoredChatSession,
 } from '@velaros/core/types'
 import { normalizeSessionSearchText } from '@velaros/core/utils/sessionSearchText'
@@ -22,8 +22,6 @@ const log = logRuntime.tag('SessionSearchService')
 interface KeywordCandidate {
   /** 命中的会话完整快照（含 messages）。 */
   session: StoredChatSession
-  /** 命中的 workspace context；缺省表示旧 session.messages fallback。 */
-  workspaceContextId?: string
   /** 命中的消息行，或标题占位行（messageIndex=-1）。 */
   message: IndexedSessionMessage
   /** rankContextText 得到的 score（已含 recency 微调）。 */
@@ -42,7 +40,6 @@ type RankedCandidate = KeywordCandidate & {
 }
 
 interface SearchMessageScope {
-  workspaceContextId?: string
   title: string
   messages: ChatMessage[]
 }
@@ -219,7 +216,6 @@ class SessionSearchService {
           messageMatched = true
           candidates.push({
             session,
-            workspaceContextId: scope.workspaceContextId,
             message,
             keywordScore: ranking.score,
             titleBoost,
@@ -229,9 +225,8 @@ class SessionSearchService {
         if (titleBoost > 0 && !messageMatched) {
           candidates.push({
             session,
-            workspaceContextId: scope.workspaceContextId,
             message: {
-              messageId: `${session.id}:${scope.workspaceContextId ?? 'session'}:title`,
+              messageId: `${session.id}:title`,
               messageIndex: -1,
               role: 'user',
               timestamp: session.updatedAt,
@@ -257,28 +252,7 @@ class SessionSearchService {
   }
 
   private listSearchMessageScopes(session: StoredChatSession): SearchMessageScope[] {
-    const contexts = isArray(session.workspaceContexts)
-      ? session.workspaceContexts
-          .map((context): Nullable<SearchMessageScope> => {
-            if (!isObject(context)) return null
-
-            const record = context as Record<string, unknown>
-            if (!isString(record.id) || record.id.trim().isBlank) return null
-
-            return {
-              workspaceContextId: record.id.trim(),
-              title:
-                isString(record.title) && !record.title.trim().isBlank
-                  ? record.title.trim()
-                  : record.id.trim(),
-              messages: isArray(record.messages) ? (record.messages as ChatMessage[]) : [],
-            }
-          })
-          .compact()
-      : []
-
-    if (!contexts.isEmpty) return contexts
-
+    // v5：会话即工作区，直接搜索其线性消息（不再有内嵌 workspaceContexts 分区）。
     return [
       {
         title: session.title,
@@ -337,7 +311,6 @@ class SessionSearchService {
     for (const candidate of candidates) {
       const existing = grouped.get(candidate.session.id)
       const match: ChatSessionSearchMatch = {
-        workspaceContextId: candidate.workspaceContextId,
         messageId: candidate.message.messageId,
         messageIndex: candidate.message.messageIndex,
         role: candidate.message.role,

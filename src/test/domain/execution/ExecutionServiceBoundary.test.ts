@@ -159,7 +159,7 @@ test('ExecutionService delegates agent event ledger and turn context handling to
   assert.match(source, /private readonly agentEventFacade: ExecutionAgentEventFacade/)
   assert.match(
     source,
-    /return this\.agentEventFacade\.getLatestTurnContextForSourceSession\(\s*sourceSessionId,\s*sourceWorkspaceContextId\s*\)/
+    /return this\.agentEventFacade\.getLatestTurnContextForSourceSession\(sourceSessionId\)/
   )
   assert.match(source, /this\.agentEventFacade\.handleAgentEvent\(executionId,\s*event\)/)
   assert.equal(

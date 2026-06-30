@@ -132,7 +132,6 @@ export interface ChatSessionWidgetArtifactVersion extends ChatSessionWidgetArtif
   htmlSource: string
   compiledHtml: string
   sessionId: string
-  workspaceContextId?: string
   createdFromMessageId: string
   createdFromToolCallId: string
   createdAt: number
@@ -257,7 +256,6 @@ export interface SerializedMessage {
 
 export interface ChatSendRequest {
   sessionId: string
-  workspaceContextId?: LooseOptional<string>
   workspaceRoot?: LooseOptional<string>
   messages: SerializedMessage[]
   modelContextView?: LooseOptional<ChatSendContextView>
@@ -284,7 +282,6 @@ export interface ChatSendRequest {
 
 export interface ExecutionProvideGuidanceRequest {
   sessionId: string
-  workspaceContextId?: LooseOptional<string>
   message: SerializedMessage
 }
 
@@ -427,7 +424,6 @@ export interface ChatContextRetrievalHandle {
 
 export interface ChatContextRetrievePayloadRequest {
   sessionId: string
-  workspaceContextId?: LooseOptional<string>
   handleId: string
   jsonPath?: LooseOptional<string>
   retrievalScopeId?: LooseOptional<string>
@@ -450,7 +446,6 @@ export interface ChatContextRetrievedPayload {
 
 export interface ChatContextSearchConversationHistoryRequest {
   sessionId: string
-  workspaceContextId?: LooseOptional<string>
   query: string
   retrievalScopeId?: LooseOptional<string>
   sessionLineage?: LooseOptional<SessionLineageContext>
@@ -487,7 +482,6 @@ export interface ChatContextSearchConversationHistoryResult {
 
 export interface ChatContextReadEvidenceRequest {
   sessionId: string
-  workspaceContextId?: LooseOptional<string>
   evidenceId: string
   retrievalScopeId?: LooseOptional<string>
   sessionLineage?: LooseOptional<SessionLineageContext>
@@ -507,7 +501,6 @@ export interface ChatContextReadEvidenceResult {
 
 export interface ChatContextReadToolPayloadRequest {
   sessionId: string
-  workspaceContextId?: LooseOptional<string>
   toolCallId?: string
   payloadRef?: string
   jsonPath?: LooseOptional<string>
@@ -519,7 +512,6 @@ export interface ChatContextReadToolPayloadRequest {
 
 export interface ChatContextSearchTerminalOutputRequest {
   sessionId: string
-  workspaceContextId?: LooseOptional<string>
   query: string
   retrievalScopeId?: LooseOptional<string>
   sessionLineage?: LooseOptional<SessionLineageContext>
@@ -599,7 +591,6 @@ export type ChatContextRetrievalIndexLoadSource =
 
 export interface ChatContextRetrievalIndexDiagnostics {
   sessionId: string
-  workspaceContextId?: LooseOptional<string>
   indexPath: string
   exists: boolean
   fresh: boolean
@@ -620,7 +611,6 @@ export interface ChatContextRetrievalIndexDiagnostics {
 
 export interface ChatContextRetrievalIndexDiagnosticsRequest {
   sessionId: string
-  workspaceContextId?: LooseOptional<string>
 }
 
 export type ChatWorkspaceCrewDebugScope =
@@ -782,7 +772,6 @@ export interface ChatCompactContextResponse {
 
 export interface ChatAbortRequest {
   sessionId: string
-  workspaceContextId?: LooseOptional<string>
 }
 
 export type ActiveContextArtifactKind = 'plan' | 'decision' | 'requirement'
@@ -991,7 +980,7 @@ export interface StoredChatSession {
 }
 
 export interface ChatSessionStateSaveSnapshot {
-  version: 4
+  version: 5
   /** 已移除时间线消息数组的 `StoredChatSession` 元数据。 */
   session: Record<string, unknown>
   timelines: ChatSessionStateTimelineSnapshot[]
@@ -1037,7 +1026,6 @@ export interface ChatLoadAllSessionStatesResponse {
 export interface ChatLoadOlderMessagesRequest {
   sessionId: string
   /** 当前 workspace context；省略时读取 session 顶层 timeline。 */
-  workspaceContextId?: LooseOptional<string>
   /** 当前活动分支；省略时由磁盘 manifest 的 activeBranchId 兜底。 */
   branchId?: LooseOptional<string>
   /** 已在内存中的消息在全量数组里的起始位置 */
@@ -1059,7 +1047,6 @@ export interface ChatLoadOlderMessagesResponse {
 /** 按需加载子 Agent 执行线程详情。 */
 export interface ChatLoadWorkerThreadDetailRequest {
   sessionId: string
-  workspaceContextId?: LooseOptional<string>
   threadId: string
 }
 
@@ -1078,7 +1065,6 @@ export interface ChatSessionSearchRequest {
 }
 
 export interface ChatSessionSearchMatch {
-  workspaceContextId?: LooseOptional<string>
   messageId: string
   messageIndex: number
   role: SerializedMessage['role'] | ChatMessage['role']
@@ -1105,7 +1091,6 @@ export interface ChatSessionSearchResponse {
 
 export interface ChatStreamSnapshotCursor {
   sessionId: string
-  workspaceContextId?: LooseOptional<string>
   afterSequence?: LooseOptional<number>
 }
 
@@ -1198,14 +1183,12 @@ export type ChatStreamEvent =
 /** IPC 信封：所有 stream 事件都携带 sourceSessionId，前端据此路由到正确 session */
 export interface ChatStreamDeltaEnvelope {
   sourceSessionId: string
-  sourceWorkspaceContextId?: LooseOptional<string>
   text: string
   sequence?: number
 }
 
 export interface ChatStreamEventEnvelope {
   sourceSessionId: string
-  sourceWorkspaceContextId?: LooseOptional<string>
   event: ChatStreamEvent
   sequence?: number
 }
@@ -1224,7 +1207,6 @@ export interface ChatDevSessionUpsertEvent {
 
 export interface ChatHookSendTaskEvent {
   sessionId: string
-  workspaceContextId?: LooseOptional<string>
   workspaceRoot?: LooseOptional<string>
   messageId: string
   message: string
@@ -1251,7 +1233,6 @@ export type ChatStreamSnapshotItem =
 
 export interface ChatStreamSnapshot {
   sourceSessionId: string
-  sourceWorkspaceContextId?: LooseOptional<string>
   isStreaming: boolean
   latestSequence: number
   items: ChatStreamSnapshotItem[]

@@ -18,13 +18,9 @@ const networkSnapshotCache: {
   }>
 } = { current: null }
 
-function getStableNetworkSnapshot(
-  sessionId?: LooseOptional<string>,
-  workspaceContextId?: LooseOptional<string>
-) {
+function getStableNetworkSnapshot(sessionId?: LooseOptional<string>) {
   return readStableDebugTraceSnapshot(
     sessionId,
-    workspaceContextId,
     getDebugNetworkEntries,
     networkSnapshotCache
   )
@@ -32,8 +28,7 @@ function getStableNetworkSnapshot(
 
 export function useDebugNetworkTrace(
   enabled: boolean,
-  sessionId?: LooseOptional<string>,
-  workspaceContextId?: LooseOptional<string>
+  sessionId?: LooseOptional<string>
 ) {
   const subscribe = useCallback(
     (listener: () => void) => {
@@ -45,8 +40,8 @@ export function useDebugNetworkTrace(
   )
 
   const getSnapshot = useCallback(
-    () => (enabled ? getStableNetworkSnapshot(sessionId, workspaceContextId) : EMPTY_NETWORK_ENTRIES),
-    [enabled, sessionId, workspaceContextId]
+    () => (enabled ? getStableNetworkSnapshot(sessionId) : EMPTY_NETWORK_ENTRIES),
+    [enabled, sessionId]
   )
 
   return useSyncExternalStore(subscribe, getSnapshot, getSnapshot)

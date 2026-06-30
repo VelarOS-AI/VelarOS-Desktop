@@ -12,7 +12,6 @@ import type { WithWorkspaceMutationLock } from '../workspaceMutationLock'
 
 export interface PrepareSessionStreamStartOptions {
   htmlArtifactProtocolEnabled?: boolean
-  workspaceContextId?: LooseOptional<string>
 }
 
 export interface UseChatStreamingOptions {
@@ -23,12 +22,10 @@ export interface UseChatStreamingOptions {
   onRuntimeModelFallback?: (
     runtimeModel: StreamTurnContextPayload['roleRuntimeModel'],
     sessionId: string,
-    workspaceContextId?: LooseOptional<string>
   ) => void
   onPromptFeaturesEnabled?: (
     features: ChatPromptFeatureId[],
     sessionId: string,
-    workspaceContextId?: LooseOptional<string>
   ) => void
 }
 
@@ -44,7 +41,7 @@ export interface UseChatStreamingReturn {
   ) => void
   interruptActiveStream: (summary: string) => void
   discardSessionStreamState: (streamScopeId: string) => void
-  flushSessionCache: (sessionId: string, workspaceContextId?: LooseOptional<string>) => void
+  flushSessionCache: (sessionId: string) => void
   markSessionStreaming: (streamScopeId: string, streaming: boolean) => void
   isSessionStreaming: (streamScopeId: string) => boolean
   setPendingClientRequest: (

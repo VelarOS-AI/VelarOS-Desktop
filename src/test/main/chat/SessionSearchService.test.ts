@@ -110,39 +110,3 @@ test('SessionSearchService includes title-only matches', async () => {
   assert.equal(result.groups[0]?.matches[0]?.snippet, 'Deployment checklist')
 })
 
-test('SessionSearchService finds messages inside inactive workspace contexts', async () => {
-  const service = new SessionSearchService({
-    loadAllSessions: async () => [
-      buildSessionEntry({
-        sessionId: 'session-multi',
-        title: 'Multi workspace chat',
-        messages: [{ id: 'active-1', role: 'user', text: 'Active context has no matching term.' }],
-        workspaceContexts: [
-          {
-            id: 'ctx-alpha',
-            title: 'Alpha',
-            messages: [{ id: 'ctx-alpha-1', role: 'user', text: 'Still unrelated.' }],
-          },
-          {
-            id: 'ctx-beta',
-            title: 'Beta',
-            messages: [
-              {
-                id: 'ctx-beta-1',
-                role: 'assistant',
-                text: 'The hidden workspace contains vector search notes.',
-              },
-            ],
-          },
-        ],
-      }),
-    ],
-  } as any)
-
-  const result = await service.searchSessions({ query: 'vector search' })
-
-  assert.equal(result.groups.length, 1)
-  assert.equal(result.groups[0]?.sessionId, 'session-multi')
-  assert.equal(result.groups[0]?.matches[0]?.messageId, 'ctx-beta-1')
-  assert.equal(result.groups[0]?.matches[0]?.workspaceContextId, 'ctx-beta')
-})

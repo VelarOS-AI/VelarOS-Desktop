@@ -165,7 +165,7 @@ function ChatPage({
   })
   const scopedConversationRefreshKey = [
     conversationRefreshKey,
-    conversation.conversationState.activeWorkspaceContextId,
+    conversation.conversationState.activeMemberSessionId,
   ].join(':workspace:')
   const renderChatPane = (
     workspaceStageActions: ChatWorkspaceStageFileActions = EmptyChatWorkspaceStageFileActions
@@ -230,7 +230,6 @@ function ChatPage({
     <Suspense fallback={null}>
       <LazyChatDebugPaneSurface
         sessionId={session.id}
-        workspaceContextId={session.id}
         workspaceRoot={session.rootPath}
         open={debug.open}
         onOpenChange={debug.onOpenChange}

@@ -301,8 +301,8 @@ function MainApp(): ReactElement {
         kind: currentSession.kind,
         space: currentSession.space,
         projectRef: currentSession.rootPath,
-        // 活跃成员为 activeWorkspaceContextId；同 folder 全部成员投影为各工作区，供切换器列出。
-        activeWorkspaceContextId: currentSession.id,
+        // 活跃成员为 activeMemberSessionId；同 folder 全部成员投影为各工作区，供切换器列出。
+        activeMemberSessionId: currentSession.id,
         workspaceContexts: activeFolderMembers.map((member) => ({
           id: member.id,
           space: member.space,

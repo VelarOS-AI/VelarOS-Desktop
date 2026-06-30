@@ -34,8 +34,7 @@ class ExecutionAgentEventFacade {
   }
 
   public getLatestTurnContextForSourceSession(
-    sourceSessionId: string,
-    sourceWorkspaceContextId?: LooseOptional<string>
+    sourceSessionId: string
   ): Nullable<{ execution: ExecutionRecord; turnContext: StreamTurnContextPayload }> {
     const execution = this.dependencies.records.findLatestBySourceSession(sourceSessionId, [
       'running',
@@ -44,7 +43,7 @@ class ExecutionAgentEventFacade {
       'completed',
       'failed',
       'aborted',
-    ], sourceWorkspaceContextId)
+    ])
     if (!execution) return null
 
     const turnContext = this.latestTurnContextByExecutionId.get(execution.id)

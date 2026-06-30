@@ -1,7 +1,6 @@
 export interface DebugNetworkEntry {
   id: string
   sessionId: string
-  workspaceContextId?: LooseOptional<string>
   method: string
   url: string
   pathname: string
@@ -27,7 +26,6 @@ export interface DebugIpcTapEvent {
   id: string
   channel: string
   sessionId: string
-  workspaceContextId?: LooseOptional<string>
   startedAt: number
   finishedAt: number
   durationMs: number

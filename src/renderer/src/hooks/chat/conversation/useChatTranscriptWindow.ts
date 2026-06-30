@@ -28,7 +28,6 @@ const ScrollEdgeThreshold = 8
 interface UseChatTranscriptWindowOptions {
   messages: ChatMessage[]
   sessionId: string
-  workspaceContextId: string
   scrollRef: RefObject<Nullable<HTMLDivElement>>
   transcriptNavigationRef: RefObject<Nullable<ChatTranscriptNavigationHandle>>
   pinnedMessageId?: LooseOptional<string>
@@ -143,12 +142,10 @@ function extendWindowRangeToIncludeMessage(
   if (messageIndex < 0) return range
   if (messageIndex >= range.startIndex && messageIndex < range.endIndex) return range
 
-  if (messageIndex < range.startIndex) {
-    return {
+  if (messageIndex < range.startIndex) return {
       startIndex: snapToSectionStart(sectionStarts, messageIndex),
       endIndex: range.endIndex,
     }
-  }
 
   return {
     startIndex: range.startIndex,
@@ -201,7 +198,6 @@ function collectRenderedSectionTops(scrollEl: HTMLDivElement): SectionMetric[] {
 export function useChatTranscriptWindow({
   messages,
   sessionId,
-  workspaceContextId,
   scrollRef,
   transcriptNavigationRef,
   pinnedMessageId = null,
@@ -210,7 +206,8 @@ export function useChatTranscriptWindow({
 }: UseChatTranscriptWindowOptions): UseChatTranscriptWindowReturn {
   const [state, setState] = useState<TranscriptWindowState>(InitialWindowState)
   const pendingScrollRef = useRef<Nullable<PendingScroll>>(null)
-  const transcriptWindowScopeKey = `${sessionId}:workspace:${workspaceContextId}`
+  // member=session：会话即工作区，transcript 窗口 scope key 就是 sessionId。
+  const transcriptWindowScopeKey = sessionId
 
   const sectionStarts = useMemo(() => computeSectionStarts(messages), [messages])
   const range = useMemo(

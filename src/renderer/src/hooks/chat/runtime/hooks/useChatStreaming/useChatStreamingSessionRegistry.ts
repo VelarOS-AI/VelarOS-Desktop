@@ -14,7 +14,6 @@ import {
   getChatStreamScopeId,
   isChatStreamActive,
   readChatStreamSourceSessionIdFromScope,
-  readChatStreamWorkspaceContextIdFromScope,
 } from '@hooks/chat/runtime/models/chatStreamingStore'
 import type { ChatSession, ChatState } from '@hooks/chat/runtime/models/chatTypes'
 import {
@@ -41,16 +40,14 @@ export function useChatStreamingSessionRegistry({
   // 否则中断/收尾会算出错配的 scope 而找不到在跑的流，留下卡在「准备中」的孤儿状态。
   const getActiveSessionId = useMemoizedFn((): string => getActiveSession(stateRef.current).id)
 
-  const getActiveStreamScopeId = useMemoizedFn((): string => {
-    const activeSessionId = getActiveSessionId()
-    const activeSession = stateRef.current.sessions.find((entry) => entry.id === activeSessionId)
-    return getChatStreamScopeId(activeSessionId, activeSession?.id)
-  })
+  const getActiveStreamScopeId = useMemoizedFn((): string =>
+    getChatStreamScopeId(getActiveSessionId())
+  )
 
-  // contextId 编码在 scope key 内，直接解析即可——无需并行 Map，杜绝映射缺失/竞态导致的丢更新。
+  // member=session：stream 的目标工作区会话就是 scope key 编码的 source session 本身。
   const getSessionStreamWorkspaceContextId = useMemoizedFn(
     (streamScopeId: string): Nullable<string> =>
-      readChatStreamWorkspaceContextIdFromScope(streamScopeId)
+      readChatStreamSourceSessionIdFromScope(streamScopeId)
   )
 
   const getSessionTextTail = useMemoizedFn((streamScopeId: string): string => {
@@ -145,9 +142,7 @@ export function useChatStreamingSessionRegistry({
         }
       }
 
-      return updateSessionWorkspaceContext(
-        session,
-        streamWorkspaceContextId,
+      return updateSessionWorkspaceContext(session,
         updateRecoveredSession
       )
     })

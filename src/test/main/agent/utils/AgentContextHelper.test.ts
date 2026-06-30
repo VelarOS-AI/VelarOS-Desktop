@@ -206,7 +206,7 @@ test('ToolContext scopes memory queries to the active workspace context', async 
   ])
 })
 
-test('ToolContext scopes conversation retrieval to the active workspace context', async () => {
+test('ToolContext scopes conversation retrieval by execution id', async () => {
   const receivedInputs: unknown[] = []
   const contextRetrievalService = {
     searchConversationHistory: async (input: unknown) => {
@@ -247,10 +247,7 @@ test('ToolContext scopes conversation retrieval to the active workspace context'
   await context.conversation?.retrieveContextPayload({ handleId: 'message:0' } as any)
   await context.conversation?.searchTerminalOutput({ query: 'alpha logs' } as any)
 
-  assert.deepEqual(
-    receivedInputs.map((input) => (input as { workspaceContextId?: string }).workspaceContextId),
-    ['ctx-alpha', 'ctx-alpha', 'ctx-alpha', 'ctx-alpha', 'ctx-alpha']
-  )
+  // member=session：检索请求不再携带 workspaceContextId，按 execution id 划 retrieval scope。
   assert.deepEqual(
     receivedInputs.map((input) => (input as { retrievalScopeId?: string }).retrievalScopeId),
     ['execution-1', 'execution-1', 'execution-1', 'execution-1', 'execution-1']

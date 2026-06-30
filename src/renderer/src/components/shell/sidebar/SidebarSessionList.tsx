@@ -70,7 +70,7 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
     folderGroups,
     newSessionKind,
     activeSessionId,
-    activeWorkspaceContextId,
+    activeMemberSessionId,
     isDeleteDisabled,
     deletingSessionId,
     state,
@@ -98,7 +98,7 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
   const transientKeyboardNavigationTimerRef = useRef<Nullable<TimerLease>>(null)
 
   const memberSessionIds = useMemo(
-    () => folderGroups.flatMap((group) => group.members.map((member) => member.workspaceContextId)),
+    () => folderGroups.flatMap((group) => group.members.map((member) => member.memberSessionId)),
     [folderGroups]
   )
   const uniqueSessionIds = useMemo(() => [...new Set(memberSessionIds)], [memberSessionIds])
@@ -192,7 +192,7 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
   const resolveActiveKeyboardItemId = useCallback((): Nullable<string> => {
     const activeMemberItemId = folderGroups
       .find((group) => group.folderId === activeSessionId)
-      ?.members.find((member) => member.workspaceContextId === activeWorkspaceContextId)?.itemId
+      ?.members.find((member) => member.memberSessionId === activeMemberSessionId)?.itemId
     if (activeMemberItemId) {
       const id = getSidebarSessionKeyboardItemId('session', activeMemberItemId)
       if (keyboardItemIds.includes(id)) return id
@@ -202,7 +202,7 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
       if (keyboardItemIds.includes(folderId)) return folderId
     }
     return toNullable(keyboardItemIds[0])
-  }, [activeSessionId, activeWorkspaceContextId, folderGroups, keyboardItemIds])
+  }, [activeSessionId, activeMemberSessionId, folderGroups, keyboardItemIds])
 
   const focusActiveKeyboardItem = useCallback((): void => {
     const nextItemId = resolveActiveKeyboardItemId()
@@ -418,10 +418,10 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
                 control={{
                   session: member,
                   activeSessionId,
-                  activeWorkspaceContextId,
+                  activeMemberSessionId,
                   isDeleteDisabled,
                   deletingSessionId,
-                  hasRunningBackgroundTasks: runningSessionIds.has(member.workspaceContextId),
+                  hasRunningBackgroundTasks: runningSessionIds.has(member.memberSessionId),
                   onRefreshRunningBackgroundTasks: () => {
                     void refreshRunningBackgroundTasks()
                   },
@@ -454,7 +454,7 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
         sessions={sessions}
         sessionKind={newSessionKind}
         activeSessionId={activeSessionId}
-        activeWorkspaceContextId={activeWorkspaceContextId}
+        activeMemberSessionId={activeMemberSessionId}
         onOpenChange={setSearchOpen}
         onNavigateChat={actions.onNavigateChat}
         onNavigateDev={actions.onNavigateDev}

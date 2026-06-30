@@ -129,7 +129,7 @@ export function Sidebar({ control }: SidebarProps): ReactElement {
     sessions,
     folderGroups,
     activeSessionId,
-    activeWorkspaceContextId,
+    activeMemberSessionId,
     isStreaming,
     deletingSessionId,
     ensureSessionKind,
@@ -275,7 +275,7 @@ export function Sidebar({ control }: SidebarProps): ReactElement {
                 folderGroups: paneFolderGroups,
                 newSessionKind: activeSessionKind,
                 activeSessionId,
-                activeWorkspaceContextId,
+                activeMemberSessionId,
                 isDeleteDisabled: isStreaming,
                 deletingSessionId,
                 state: sessionListState,
@@ -316,7 +316,6 @@ export function Sidebar({ control }: SidebarProps): ReactElement {
                           onClick={() => {
                             selectWorkspaceCrewDebugScopeForSession(
                               group.parentCrewSessionId,
-                              activeWorkspaceContextId,
                               {
                                 kind: 'instance',
                                 instanceId: group.instanceId,

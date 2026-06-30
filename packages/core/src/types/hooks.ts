@@ -36,7 +36,6 @@ export interface VelarHookEvent {
   kind: VelarHookEventKind
   source: string
   sessionId?: string
-  workspaceContextId?: string
   executionId?: string
   payload: Record<string, unknown>
 }
@@ -50,7 +49,6 @@ export interface VelarHookEventQuery {
   afterSequence?: number
   limit?: number
   sessionId?: string
-  workspaceContextId?: string
   kinds?: VelarHookEventKind[]
 }
 
@@ -64,7 +62,6 @@ interface VelarHookBaseCommand {
   id?: string
   source?: string
   sessionId: string
-  workspaceContextId?: string
   metadata?: Record<string, unknown>
 }
 

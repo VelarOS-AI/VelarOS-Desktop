@@ -224,7 +224,7 @@ test('space switcher menu exposes all roots, browser sites, and add project acti
       kind: 'chat',
       space: WorkspaceSpaceKind.Project,
       projectRef: '/repo-a',
-      activeWorkspaceContextId: 'session-a',
+      activeMemberSessionId: 'session-a',
       workspaceContexts: [
         {
           id: 'session-a',
@@ -314,7 +314,7 @@ test('project-root action targets the root for in-session switching', () => {
       kind: 'chat',
       space: WorkspaceSpaceKind.System,
       projectRef: null,
-      activeWorkspaceContextId: 'session-new',
+      activeMemberSessionId: 'session-new',
       workspaceContexts: [
         {
           id: 'session-new',
@@ -358,7 +358,7 @@ test('project-root action remains selectable from the empty browser workspace', 
       kind: 'chat',
       space: WorkspaceSpaceKind.Project,
       projectRef: '/repo-a',
-      activeWorkspaceContextId: 'session-browser-start',
+      activeMemberSessionId: 'session-browser-start',
       workspaceContexts: [
         {
           id: 'session-browser-start',

@@ -41,7 +41,6 @@ export interface ChatDebugPanelProps {
   showCloseButton?: boolean
   headerAction?: ReactNode
   sessionId: string
-  workspaceContextId?: LooseOptional<string>
   turnContexts: ChatTurnContextSnapshot[]
   trace: ChatTraceEvent[]
   workerThreads?: ChatWorkerThread[]
@@ -75,7 +74,6 @@ export const ChatDebugPanel = memo(
     showCloseButton = true,
     headerAction,
     sessionId,
-    workspaceContextId,
     turnContexts,
     trace,
     workerThreads = [],
@@ -94,7 +92,7 @@ export const ChatDebugPanel = memo(
   }: ChatDebugPanelProps): ReactElement => {
     const { locale } = useI18n()
     const { activeModule, panelWidthPx, setPanelWidthPx, resetPanelWidthPx } =
-      useDebugPanelStore({ sessionId, workspaceContextId })
+      useDebugPanelStore({ sessionId })
 
     useEffect(() => {
       onWidthExpandedChange?.(isDebugPanelExpandedWidth(panelWidthPx))
@@ -109,8 +107,8 @@ export const ChatDebugPanel = memo(
       isStreaming,
       goalMode,
     })
-    const networkEntries = useDebugNetworkTrace(open, sessionId, workspaceContextId)
-    const ipcEvents = useDebugIpcTrace(open, sessionId, workspaceContextId)
+    const networkEntries = useDebugNetworkTrace(open, sessionId)
+    const ipcEvents = useDebugIpcTrace(open, sessionId)
     const memoryDiagnostics = useDebugMemoryDiagnostics(open)
     const consoleEntries = useDebugConsoleEntries(open)
     const logRecords = useDebugLogRecords(open)
@@ -120,7 +118,6 @@ export const ChatDebugPanel = memo(
         JSON.stringifyPretty(buildStructuredDebugDownloadPackage({
           locale,
           sessionId,
-          workspaceContextId,
           activeModule,
           snapshot,
           lastContextUsageEstimate,
@@ -151,7 +148,6 @@ export const ChatDebugPanel = memo(
         retrievalIndexDiagnostics,
         sessionId,
         snapshot,
-        workspaceContextId,
       ]
     )
 
@@ -178,7 +174,6 @@ export const ChatDebugPanel = memo(
         {open ? (
           <DebugModuleSections
             sessionId={sessionId}
-            workspaceContextId={workspaceContextId}
             snapshot={snapshot}
             lastContextUsageEstimate={lastContextUsageEstimate}
             contextView={contextView}

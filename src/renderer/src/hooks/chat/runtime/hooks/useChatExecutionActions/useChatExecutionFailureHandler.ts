@@ -4,10 +4,8 @@ import type { AppLocale } from '@velaros/core/types'
 import { useMemoizedFn } from '@hooks/ahooks'
 import {
   readChatStreamSourceSessionIdFromScope,
-  readChatStreamWorkspaceContextIdFromScope,
 } from '@hooks/chat/runtime/models/chatStreamingStore'
 import type { ChatSession } from '@hooks/chat/runtime/models/chatTypes'
-import { updateSessionWorkspaceContext } from '@hooks/chat/state/session/chatSessionState'
 
 import { applyExecutionFailureToSession } from '../../../state/session/chatExecutionActions'
 import { formatChatErrorMessage } from '../../../state/session/chatSessionState'
@@ -31,16 +29,10 @@ export function useChatExecutionFailureHandler({
     const appError = AppError.from(error, 'IPC')
     const message = formatChatErrorMessage(appError, locale)
     const sourceSessionId = readChatStreamSourceSessionIdFromScope(streamScopeId)
-    const workspaceContextId = readChatStreamWorkspaceContextIdFromScope(streamScopeId)
-    if (!workspaceContextId) {
-      discardSessionStreamState(streamScopeId)
-      return
-    }
 
+    // member=session：直接对该成员会话写入执行失败。
     updateSession(sourceSessionId, (session) =>
-      updateSessionWorkspaceContext(session, workspaceContextId, (contextSession) =>
-        applyExecutionFailureToSession(contextSession, message)
-      )
+      applyExecutionFailureToSession(session, message)
     )
     discardSessionStreamState(streamScopeId)
   })

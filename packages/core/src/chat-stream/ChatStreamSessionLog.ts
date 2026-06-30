@@ -6,7 +6,6 @@ import type {
 } from '../types'
 
 import { type ChatStreamProtocol,chatStreamProtocol } from './ChatStreamProtocol'
-import { normalizeChatStreamWorkspaceContextId } from './ChatStreamScope'
 import type { ChatStreamLogEntry } from './types'
 
 const DEFAULT_LOG_CAPACITY = 10_000
@@ -17,7 +16,6 @@ const DEFAULT_LOG_CAPACITY = 10_000
  */
 export class ChatStreamSessionLog {
   readonly sessionId: string
-  readonly workspaceContextId: Nullable<string>
 
   private open = true
   private entries: ChatStreamLogEntry[] = []
@@ -31,11 +29,9 @@ export class ChatStreamSessionLog {
       carrySequence?: number
       maxEntries?: number
       protocol?: ChatStreamProtocol
-      workspaceContextId?: LooseOptional<string>
     } = {}
   ) {
     this.sessionId = sessionId
-    this.workspaceContextId = normalizeChatStreamWorkspaceContextId(options.workspaceContextId)
     this.appendSequence = options.carrySequence ?? 0
     this.maxEntries = options.maxEntries ?? DEFAULT_LOG_CAPACITY
     this.protocol = options.protocol ?? chatStreamProtocol
@@ -60,7 +56,6 @@ export class ChatStreamSessionLog {
 
     return {
       sourceSessionId: this.sessionId,
-      sourceWorkspaceContextId: this.workspaceContextId,
       text,
       sequence,
     }
@@ -78,7 +73,6 @@ export class ChatStreamSessionLog {
     return {
       envelope: {
         sourceSessionId: this.sessionId,
-        sourceWorkspaceContextId: this.workspaceContextId,
         event,
         sequence,
       },
@@ -89,7 +83,6 @@ export class ChatStreamSessionLog {
   public snapshot(afterSequence = 0): ChatStreamSnapshot {
     return {
       sourceSessionId: this.sessionId,
-      sourceWorkspaceContextId: this.workspaceContextId,
       isStreaming: this.open,
       latestSequence: this.appendSequence,
       items: this.entries.filter((entry) => entry.sequence > afterSequence),

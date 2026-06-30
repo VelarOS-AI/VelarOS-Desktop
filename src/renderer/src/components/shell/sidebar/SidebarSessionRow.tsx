@@ -69,7 +69,7 @@ export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactEle
   })
   // 重命名作用于成员（工作区）会话：用 workspaceContextId（成员 id），而非 session.id（=folderId）。
   const isEditing =
-    state.editingSessionId === session.workspaceContextId &&
+    state.editingSessionId === session.memberSessionId &&
     state.editingItemId === session.itemId
   const resolvedSessionTitle = getSidebarSessionDisplayTitle(session, {
     chat: t('sidebar.newChat'),
@@ -189,7 +189,7 @@ export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactEle
       className={cx(
         'sessionItem',
         session.id === control.activeSessionId &&
-          session.workspaceContextId === control.activeWorkspaceContextId
+          session.memberSessionId === control.activeMemberSessionId
           ? 'sessionItemActive'
           : 'sessionItemInactive'
       )}
@@ -206,7 +206,7 @@ export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactEle
         className={styles.sessionMain}
         disabled={isDeletingThisSession}
         onClick={() => {
-          actions.onSelectSession(session.id, session.workspaceContextId)
+          actions.onSelectSession(session.id, session.memberSessionId)
           if (session.kind === 'dev') {
             actions.onNavigateDev()
           } else {
@@ -321,7 +321,7 @@ export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactEle
                     event.stopPropagation()
                     actions.onCloseMenu()
                     actions.onBeginRename(
-                      session.workspaceContextId,
+                      session.memberSessionId,
                       session.itemId,
                       resolvedSessionTitle
                     )

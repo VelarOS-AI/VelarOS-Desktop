@@ -1,4 +1,5 @@
 
+import { AppError } from '@velaros/core/error'
 import type {
   ChatContextEvidenceRecord,
   ChatContextRetrievedPayload,
@@ -7,7 +8,6 @@ import type {
   ChatSessionWorkspaceToolResultPayload,
   SerializedMessage,
 } from '@velaros/core/types'
-import { AppError } from '@velaros/core/error'
 
 import type { ChatPayloadStore } from '../../storage/chat/PayloadStore'
 import type { ChatStateStore } from '../../storage/chat/StateStore'
@@ -528,7 +528,6 @@ class ContextRetrievalPayloadReader {
    */
   public async retrieveMessagePayload(input: {
     sessionId: string
-    workspaceContextId?: LooseOptional<string>
     handleId: string
     retrievalScopeId: string
     maxChars: number
@@ -550,8 +549,7 @@ class ContextRetrievalPayloadReader {
 
     const message = await this.stateStore.loadSessionMessage(
       input.sessionId,
-      index,
-      input.workspaceContextId
+      index
     )
     if (!message) return {
         handleId: input.handleId,

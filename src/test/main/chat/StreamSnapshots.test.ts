@@ -30,27 +30,3 @@ test('stream snapshots treat terminal state events as completed streams', () => 
 
   assert.deepEqual(consumed, [])
 })
-
-test('stream snapshots isolate workspace contexts under the same source session', () => {
-  const store = new ChatStreamSnapshotStore()
-  const sessionId = 'session-context-stream'
-
-  store.start(sessionId, 'ctx-a')
-  store.recordDelta(sessionId, 'a1', 'ctx-a')
-
-  store.start(sessionId, 'ctx-b')
-  store.recordDelta(sessionId, 'b1', 'ctx-b')
-  store.start(sessionId, 'ctx-b')
-  store.recordDelta(sessionId, 'b2', 'ctx-b')
-
-  const [contextA] = store.getSnapshots([{ sessionId, workspaceContextId: 'ctx-a' }])
-  const [contextB] = store.getSnapshots([{ sessionId, workspaceContextId: 'ctx-b' }])
-
-  assert.equal(contextA?.sourceSessionId, sessionId)
-  assert.equal(contextA?.sourceWorkspaceContextId, 'ctx-a')
-  assert.deepEqual(contextA?.items, [{ kind: 'delta', sequence: 1, text: 'a1' }])
-
-  assert.equal(contextB?.sourceSessionId, sessionId)
-  assert.equal(contextB?.sourceWorkspaceContextId, 'ctx-b')
-  assert.deepEqual(contextB?.items, [{ kind: 'delta', sequence: 2, text: 'b2' }])
-})

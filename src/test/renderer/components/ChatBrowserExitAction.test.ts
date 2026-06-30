@@ -112,23 +112,19 @@ test('conversation body remount key is scoped to the active workspace context', 
 
   assert.match(
     chatPage,
-    /const scopedConversationRefreshKey = \[\s*conversationRefreshKey,\s*conversation\.conversationState\.activeWorkspaceContextId,\s*\]\.join\(':workspace:'\)/u
+    /const scopedConversationRefreshKey = \[\s*conversationRefreshKey,\s*conversation\.conversationState\.activeMemberSessionId,\s*\]\.join\(':workspace:'\)/u
   )
   assert.match(chatPage, /conversationRefreshKey=\{scopedConversationRefreshKey\}/u)
 })
 
-test('transcript window state resets per workspace context', () => {
-  const pane = readRendererFile('components/chat/conversation/layout/ChatConversationPane.tsx')
+test('transcript window state resets per session (member=session)', () => {
   const transcriptWindow = readRendererFile(
     'hooks/chat/conversation/useChatTranscriptWindow.ts'
   )
 
-  assert.match(pane, /workspaceContextId:\s*conversation\.activeWorkspaceContextId/u)
-  assert.match(transcriptWindow, /workspaceContextId:\s*string/u)
-  assert.match(
-    transcriptWindow,
-    /const transcriptWindowScopeKey = `\$\{sessionId\}:workspace:\$\{workspaceContextId\}`/u
-  )
+  // v5：会话即工作区，transcript 窗口 scope key 就是 sessionId。
+  assert.doesNotMatch(transcriptWindow, /workspaceContextId/u)
+  assert.match(transcriptWindow, /const transcriptWindowScopeKey = sessionId/u)
   assert.match(transcriptWindow, /\}, \[transcriptWindowScopeKey\]\)/u)
 })
 

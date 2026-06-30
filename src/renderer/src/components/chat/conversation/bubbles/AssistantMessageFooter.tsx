@@ -16,7 +16,6 @@ function AssistantMessageFooterInner({
   message,
   sessionId,
   sessionLineage,
-  workspaceContextId,
   questionMessage,
   questionText,
   answerText,
@@ -28,7 +27,6 @@ function AssistantMessageFooterInner({
   message: ChatMessage
   sessionId: string
   sessionLineage?: LooseOptional<SessionLineageContext>
-  workspaceContextId?: LooseOptional<string>
   questionMessage: Nullable<ChatMessage>
   questionText: string
   answerText: string
@@ -50,7 +48,6 @@ function AssistantMessageFooterInner({
         <MessageMemoryButton
           sessionId={sessionId}
           sessionLineage={sessionLineage}
-          workspaceContextId={workspaceContextId}
           questionMessageId={questionMessage.id}
           assistantMessageId={message.id}
           question={questionText}

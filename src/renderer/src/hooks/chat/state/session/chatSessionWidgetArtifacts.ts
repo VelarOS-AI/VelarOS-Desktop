@@ -42,7 +42,6 @@ export function buildWidgetArtifactKey(
 
 export function createWidgetArtifactVersion(input: {
   sessionId: string
-  workspaceContextId?: string
   messageId: string
   block: ToolCallBlock
   createdAt: number
@@ -60,7 +59,6 @@ export function createWidgetArtifactVersion(input: {
     htmlSource,
     compiledHtml: buildWidgetHtml(htmlSource),
     sessionId: input.sessionId,
-    workspaceContextId: input.workspaceContextId,
     createdFromMessageId: input.messageId,
     createdFromToolCallId: block.toolCallId,
     createdAt: block.finishedAt ?? input.createdAt,

@@ -10,10 +10,10 @@ import type {
 import type { ChatSessionListItem } from './chatContext'
 
 export function resolveChatSessionListItemId(
-  sessionId: string,
-  workspaceContextId: string
+  folderId: string,
+  memberSessionId: string
 ): string {
-  return `${sessionId}:workspace:${workspaceContextId}`
+  return `${folderId}:member:${memberSessionId}`
 }
 
 function hasWorkspaceContextMessages(context: ChatWorkspaceContext): boolean {
@@ -27,7 +27,7 @@ function resolveWorkspaceContextUpdatedAt(context: ChatWorkspaceContext): number
 }
 
 /**
- * 一个成员会话 → 一个列表项。`id` = folderId（分组/会话维度），`workspaceContextId` = 成员会话 id
+ * 一个成员会话 → 一个列表项。`id` = folderId（分组/会话维度），`memberSessionId` = 成员会话 id
  * （选择维度，selectSession(folderId, memberId) 用）。同 folder 的成员项共享 id，天然可按 folder 分组。
  */
 export function toChatSessionListItems(session: ChatSession): ChatSessionListItem[] {
@@ -35,7 +35,7 @@ export function toChatSessionListItems(session: ChatSession): ChatSessionListIte
     {
       id: session.folderId,
       itemId: resolveChatSessionListItemId(session.folderId, session.id),
-      workspaceContextId: session.id,
+      memberSessionId: session.id,
       workspaceTitle: session.title,
       workspaceSpace: session.space as WorkspaceSpaceKind,
       workspaceRoot: session.rootPath,
@@ -122,7 +122,7 @@ export function areChatSessionListItemsEqual(
       !!next &&
       item.id === next.id &&
       item.itemId === next.itemId &&
-      item.workspaceContextId === next.workspaceContextId &&
+      item.memberSessionId === next.memberSessionId &&
       item.workspaceTitle === next.workspaceTitle &&
       item.workspaceSpace === next.workspaceSpace &&
       item.workspaceRoot === next.workspaceRoot &&

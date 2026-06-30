@@ -62,9 +62,10 @@ test('sidebar workspace crew lanes select the scoped crew debug instance', () =>
   const app = readRendererFile('App.tsx')
 
   assert.match(sidebar, /selectWorkspaceCrewDebugScopeForSession/u)
+  // member=session：crew debug 选择按 sessionId（不再传 workspaceContextId）。
   assert.match(
     sidebar,
-    /selectWorkspaceCrewDebugScopeForSession\(\s*group\.parentCrewSessionId,\s*activeWorkspaceContextId,/u
+    /selectWorkspaceCrewDebugScopeForSession\(\s*group\.parentCrewSessionId,\s*\{/u
   )
   assert.match(sidebar, /onOpenChatDebugPanel/u)
   assert.match(sidebar, /kind:\s*'instance'/u)

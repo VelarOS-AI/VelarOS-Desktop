@@ -496,7 +496,7 @@ class AgentRunner {
           ? this.createWorkspaceSandboxApi(workspaceSandbox, 'primary')
           : undefined
         const sessionContextSnapshot =
-          await this.chatStateStore.loadSessionContextSnapshot(sessionId, loopConfig.workspaceContextId)
+          await this.chatStateStore.loadSessionContextSnapshot(sessionId)
         const workspaceCrew = this.createWorkspaceCrewRuntimeForTurn({
           parentCrewSessionId: sessionId,
           abortController,

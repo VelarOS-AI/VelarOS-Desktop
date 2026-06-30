@@ -24,7 +24,6 @@ interface UseChatMessageMemoryActionViewModelOptions {
   questionMessageId: string
   sessionId: string
   sessionLineage?: LooseOptional<SessionLineageContext>
-  workspaceContextId?: LooseOptional<string>
 }
 
 export interface UseChatMessageMemoryActionViewModelReturn {
@@ -42,7 +41,6 @@ export function useChatMessageMemoryActionViewModel({
   questionMessageId,
   sessionId,
   sessionLineage,
-  workspaceContextId,
 }: UseChatMessageMemoryActionViewModelOptions): UseChatMessageMemoryActionViewModelReturn {
   const { t, messageLatest, tLatest } = useStableGlobalMessageTranslate()
   const [status, setStatus] = useState<ChatMessageMemoryActionStatus>('idle')
@@ -103,7 +101,7 @@ export function useChatMessageMemoryActionViewModel({
     clearPendingJobSubscription()
     setStatus('idle')
     setSavedMemory(null)
-  }, [assistantMessageId, questionMessageId, sessionId, workspaceContextId])
+  }, [assistantMessageId, questionMessageId, sessionId])
 
   useEffect(() => () => {
     clearPendingJobSubscription()
@@ -170,7 +168,8 @@ export function useChatMessageMemoryActionViewModel({
       const result = Result.unwrap(
         await rendererIpc.chat.createMemoryFromChatQaBackground({
           sessionId,
-          workspaceContextId: workspaceContextId?.trim() || undefined,
+          // member=session：会话即工作区，记忆 scope 用 sessionId。
+          workspaceContextId: sessionId,
           userMessageId: questionMessageId,
           assistantMessageId,
           question,

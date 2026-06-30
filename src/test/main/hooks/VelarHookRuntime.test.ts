@@ -47,28 +47,24 @@ test('VelarHookRuntime filters by cursor, session, workspace context, and kind',
     kind: 'chat.send.accepted',
     source: 'test',
     sessionId: 'session-a',
-    workspaceContextId: 'workspace-a',
     payload: { value: 1 },
   })
   runtime.recordEvent({
     kind: 'execution.agent',
     source: 'test',
     sessionId: 'session-a',
-    workspaceContextId: 'workspace-a',
     payload: { value: 2 },
   })
   runtime.recordEvent({
     kind: 'execution.agent',
     source: 'test',
     sessionId: 'session-b',
-    workspaceContextId: 'workspace-b',
     payload: { value: 3 },
   })
 
   const snapshot = runtime.listEvents({
     afterSequence: 1,
     sessionId: 'session-a',
-    workspaceContextId: 'workspace-a',
     kinds: ['execution.agent'],
     limit: 10,
   })

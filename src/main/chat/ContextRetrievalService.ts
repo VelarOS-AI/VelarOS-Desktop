@@ -161,34 +161,21 @@ class ChatContextRetrievalService {
     request: ChatContextRetrievePayloadRequest
   ): Promise<ChatContextRetrievedPayload> {
     const sessionId = request.sessionId.trim()
-    const workspaceContextId = request.workspaceContextId?.trim() || undefined
     const handleId = request.handleId.trim()
     const jsonPath = request.jsonPath?.trim() || null
     const retrievalScopeId = this.resolveRetrievalScopeId(
       sessionId,
       request.retrievalScopeId,
-      request.sessionLineage,
-      workspaceContextId
+      request.sessionLineage
     )
     const maxChars = chatSearchText.clampMaxChars(request.maxChars)
     const countKey = `${sessionId}:${retrievalScopeId}:${handleId}:${jsonPath ?? ''}`
     const retrievalCount = this.retrievalCounts.increment(countKey)
     const repeated = retrievalCount > 1
 
-    if (handleId.startsWith('tool:') || handleId.startsWith('ctx-payload:')) {
-      const allowed = await this.isToolPayloadHandleVisibleInWorkspaceContext({
-        sessionId,
-        workspaceContextId,
-        handleId,
-      })
-      if (!allowed) return this.buildWorkspaceContextHiddenPayloadResult({
-          sessionId,
-          handleId,
-          repeated,
-          retrievalCount,
-        })
-
-      return this.payloadReader.retrieveToolPayload({
+    // member=session：会话即工作区，工具 payload handle 不再做跨 context 可见性闸门；
+    // 直接展开（句柄无效时 payloadReader 自然返回 found=false）。
+    if (handleId.startsWith('tool:') || handleId.startsWith('ctx-payload:')) return this.payloadReader.retrieveToolPayload({
         sessionId,
         handleId,
         retrievalScopeId,
@@ -197,11 +184,9 @@ class ChatContextRetrievalService {
         repeated,
         retrievalCount,
       })
-    }
 
     if (handleId.startsWith('message:')) return this.payloadReader.retrieveMessagePayload({
         sessionId,
-        workspaceContextId,
         handleId,
         retrievalScopeId,
         maxChars,
@@ -237,13 +222,11 @@ class ChatContextRetrievalService {
     request: ChatContextSearchConversationHistoryRequest
   ): Promise<ChatContextSearchConversationHistoryResult> {
     const sessionId = request.sessionId.trim()
-    const workspaceContextId = request.workspaceContextId?.trim() || undefined
     const query = request.query.trim()
     const retrievalScopeId = this.resolveRetrievalScopeId(
       sessionId,
       request.retrievalScopeId,
-      request.sessionLineage,
-      workspaceContextId
+      request.sessionLineage
     )
     const maxResults = chatSearchText.clampMaxResults(request.maxResults)
     const maxChars = chatSearchText.clampMaxChars(request.maxChars)
@@ -255,7 +238,7 @@ class ChatContextRetrievalService {
       query,
       terms,
     })
-    const index = await this.loadRetrievalIndex(sessionId, workspaceContextId)
+    const index = await this.loadRetrievalIndex(sessionId)
     const totalMessages = index.messages.length
 
     const matchedItems = index.messages
@@ -343,19 +326,17 @@ class ChatContextRetrievalService {
     request: ChatContextReadEvidenceRequest
   ): Promise<ChatContextReadEvidenceResult> {
     const sessionId = request.sessionId.trim()
-    const workspaceContextId = request.workspaceContextId?.trim() || undefined
     const evidenceId = request.evidenceId.trim()
     const retrievalScopeId = this.resolveRetrievalScopeId(
       sessionId,
       request.retrievalScopeId,
-      request.sessionLineage,
-      workspaceContextId
+      request.sessionLineage
     )
     const maxChars = chatSearchText.clampMaxChars(request.maxChars)
     const countKey = `${sessionId}:${retrievalScopeId}:evidence:${evidenceId}`
     const retrievalCount = this.retrievalCounts.increment(countKey)
     const repeated = retrievalCount > 1
-    const index = await this.loadRetrievalIndex(sessionId, workspaceContextId)
+    const index = await this.loadRetrievalIndex(sessionId)
     const evidence = index.evidence.find((record) => record.id === evidenceId)
 
     if (!evidence) return {
@@ -410,7 +391,6 @@ class ChatContextRetrievalService {
 
     return this.retrieveContextPayload({
       sessionId: request.sessionId,
-      workspaceContextId: request.workspaceContextId,
       handleId: payloadRef || `tool:${toolCallId ?? ''}`,
       jsonPath: request.jsonPath,
       retrievalScopeId: request.retrievalScopeId,
@@ -435,13 +415,11 @@ class ChatContextRetrievalService {
     request: ChatContextSearchTerminalOutputRequest
   ): Promise<ChatContextSearchTerminalOutputResult> {
     const sessionId = request.sessionId.trim()
-    const workspaceContextId = request.workspaceContextId?.trim() || undefined
     const query = request.query.trim()
     const retrievalScopeId = this.resolveRetrievalScopeId(
       sessionId,
       request.retrievalScopeId,
-      request.sessionLineage,
-      workspaceContextId
+      request.sessionLineage
     )
     const terms = chatSearchRanking.normalizeSearchTerms(query)
     const queryRegistration = this.queryTraceStore.register({
@@ -453,7 +431,7 @@ class ChatContextRetrievalService {
     })
     const maxResults = chatSearchText.clampMaxResults(request.maxResults)
     const maxChars = chatSearchText.clampMaxChars(request.maxChars)
-    const index = await this.loadRetrievalIndex(sessionId, workspaceContextId)
+    const index = await this.loadRetrievalIndex(sessionId)
     const items: ChatContextSearchTerminalOutputItem[] = []
     const logSnippetByPath = new Map<string, LogReadSnippet>()
     const payloadCandidates = this.selectTerminalOutputPayloadCandidates({
@@ -543,17 +521,9 @@ class ChatContextRetrievalService {
    * 若 indexStore 报告 !fresh，会先 loadRetrievalIndex 触发 rebuild 再读 diagnostics。
    */
   public async getRetrievalIndexDiagnostics(
-    sessionId: string,
-    workspaceContextId?: LooseOptional<string>
+    sessionId: string
   ): Promise<Nullable<ChatContextRetrievalIndexDiagnostics>> {
     const normalizedSessionId = sessionId.trim()
-    const normalizedContextId = workspaceContextId?.trim()
-    if (normalizedContextId) {
-      return this.getWorkspaceContextRetrievalIndexDiagnostics(
-        normalizedSessionId,
-        normalizedContextId
-      )
-    }
 
     let diagnostics = await (this.indexStore.getDiagnostics?.(normalizedSessionId))
     if (!diagnostics) return null
@@ -570,108 +540,37 @@ class ChatContextRetrievalService {
       lastLoadSource: telemetry?.lastLoadSource ?? diagnostics.lastLoadSource,
       lastBuildDurationMs: telemetry?.lastBuildDurationMs ?? diagnostics.lastBuildDurationMs,
       lastBuiltAt: telemetry?.lastBuiltAt ?? diagnostics.lastBuiltAt,
-      recentQueries: this.getRecentQueriesForWorkspaceContext(normalizedSessionId),
+      recentQueries: this.queryTraceStore.getRecent(normalizedSessionId),
     }
-  }
-
-  private async getWorkspaceContextRetrievalIndexDiagnostics(
-    sessionId: string,
-    workspaceContextId: string
-  ): Promise<ChatContextRetrievalIndexDiagnostics> {
-    const index = await this.loadRetrievalIndex(sessionId, workspaceContextId)
-    const cacheKey = this.createRetrievalIndexCacheKey(sessionId, workspaceContextId)
-    const telemetry = this.indexBuildTelemetryBySession.get(cacheKey)
-    const logReferenceCount = index.toolPayloads.reduce(
-      (total, toolPayload) => total + toolPayload.logReferences.length,
-      0
-    )
-    const artifactReferenceCount = index.toolPayloads.reduce(
-      (total, toolPayload) => total + toolPayload.artifactReferences.length,
-      0
-    )
-
-    return {
-      sessionId,
-      workspaceContextId,
-      indexPath: `workspace-context:${workspaceContextId}`,
-      exists: true,
-      fresh: true,
-      staleReason: null,
-      builtAt: index.builtAt,
-      sourceFingerprint: index.sourceFingerprint,
-      currentFingerprint: index.sourceFingerprint,
-      messageCount: index.messages.length,
-      toolPayloadCount: index.toolPayloads.length,
-      evidenceCount: index.evidence.length,
-      logReferenceCount,
-      artifactReferenceCount,
-      lastLoadSource: telemetry?.lastLoadSource ?? 'rebuilt-index',
-      lastBuildDurationMs: toNullable(telemetry?.lastBuildDurationMs),
-      lastBuiltAt: telemetry?.lastBuiltAt ?? index.builtAt,
-      recentQueries: this.getRecentQueriesForWorkspaceContext(sessionId, workspaceContextId),
-    }
-  }
-
-  private getRecentQueriesForWorkspaceContext(
-    sessionId: string,
-    workspaceContextId?: LooseOptional<string>
-  ): ChatContextRetrievalIndexDiagnostics['recentQueries'] {
-    const recentQueries = this.queryTraceStore.getRecent(sessionId)
-    const normalizedContextId = workspaceContextId?.trim()
-    if (!normalizedContextId) return recentQueries
-
-    const workspaceScopeToken = `workspace=${normalizedContextId}`
-    return recentQueries.filter((query) => query.retrievalScopeId.includes(workspaceScopeToken))
   }
 
   /**
-   * 加载会话检索索引的核心路径。
+   * 加载会话检索索引的核心路径（member=session：索引按 sessionId 唯一）。
    *
    * 1. indexStore.loadFresh(sessionId) — 磁盘有且未过期则直接返回
    * 2. 否则 indexBuilder.build → indexStore.save（save 失败仍返回内存 snapshot）
    * 3. 写入 indexBuildTelemetryBySession 供 diagnostics
    */
   private async loadRetrievalIndex(
-    sessionId: string,
-    workspaceContextId?: LooseOptional<string>
+    sessionId: string
   ): Promise<ChatContextRetrievalIndexSnapshot> {
     const normalizedSessionId = sessionId.trim()
-    const normalizedContextId = workspaceContextId?.trim() || undefined
-    const cacheKey = this.createRetrievalIndexCacheKey(normalizedSessionId, normalizedContextId)
-    const pending = this.pendingIndexLoads.get(cacheKey)
+    const pending = this.pendingIndexLoads.get(normalizedSessionId)
     if (pending) return pending
 
-    const load = this.loadRetrievalIndexUncoalesced(
-      normalizedSessionId,
-      normalizedContextId
-    ).finally(() => {
-      this.pendingIndexLoads.delete(cacheKey)
+    const load = this.loadRetrievalIndexUncoalesced(normalizedSessionId).finally(() => {
+      this.pendingIndexLoads.delete(normalizedSessionId)
     })
-    this.pendingIndexLoads.set(cacheKey, load)
+    this.pendingIndexLoads.set(normalizedSessionId, load)
     return load
   }
 
   private async loadRetrievalIndexUncoalesced(
-    normalizedSessionId: string,
-    workspaceContextId?: LooseOptional<string>
+    normalizedSessionId: string
   ): Promise<ChatContextRetrievalIndexSnapshot> {
-    const cacheKey = this.createRetrievalIndexCacheKey(normalizedSessionId, workspaceContextId)
-    if (workspaceContextId?.trim()) {
-      const buildStartedAt = Date.now()
-      const rebuiltIndex = await this.indexBuilder.build(normalizedSessionId, workspaceContextId)
-      this.indexBuildTelemetryBySession.set(cacheKey, {
-        lastLoadSource: 'rebuilt-index',
-        lastBuildDurationMs: Date.now() - buildStartedAt,
-        lastBuiltAt: rebuiltIndex.builtAt,
-      })
-      return rebuiltIndex
-    }
-
-    const freshIndex = await this.indexStore
-      .loadFresh(normalizedSessionId)
-      .catch(() => null)
+    const freshIndex = await this.indexStore.loadFresh(normalizedSessionId).catch(() => null)
     if (freshIndex) {
-      this.indexBuildTelemetryBySession.set(cacheKey, {
+      this.indexBuildTelemetryBySession.set(normalizedSessionId, {
         lastLoadSource: 'fresh-index',
         lastBuildDurationMs: null,
         lastBuiltAt: freshIndex.builtAt,
@@ -682,53 +581,12 @@ class ChatContextRetrievalService {
     const buildStartedAt = Date.now()
     const rebuiltIndex = await this.indexBuilder.build(normalizedSessionId)
     await this.indexStore.save(normalizedSessionId, rebuiltIndex).catch(() => undefined)
-    this.indexBuildTelemetryBySession.set(cacheKey, {
+    this.indexBuildTelemetryBySession.set(normalizedSessionId, {
       lastLoadSource: 'rebuilt-index',
       lastBuildDurationMs: Date.now() - buildStartedAt,
       lastBuiltAt: rebuiltIndex.builtAt,
     })
     return rebuiltIndex
-  }
-
-  private createRetrievalIndexCacheKey(
-    sessionId: string,
-    workspaceContextId?: LooseOptional<string>
-  ): string {
-    const normalizedContextId = workspaceContextId?.trim()
-    return normalizedContextId ? `${sessionId}\u0000workspace:${normalizedContextId}` : sessionId
-  }
-
-  private async isToolPayloadHandleVisibleInWorkspaceContext(input: {
-    sessionId: string
-    workspaceContextId?: LooseOptional<string>
-    handleId: string
-  }): Promise<boolean> {
-    const workspaceContextId = input.workspaceContextId?.trim()
-    if (!workspaceContextId) return true
-
-    const index = await this.loadRetrievalIndex(input.sessionId, workspaceContextId)
-    return index.toolPayloads.some((payload) => {
-      if (payload.handleId === input.handleId) return true
-      return `tool:${payload.toolCallId}` === input.handleId
-    })
-  }
-
-  private buildWorkspaceContextHiddenPayloadResult(input: {
-    sessionId: string
-    handleId: string
-    repeated: boolean
-    retrievalCount: number
-  }): ChatContextRetrievedPayload {
-    return {
-      sessionId: input.sessionId,
-      handleId: input.handleId,
-      found: false,
-      kind: 'tool-result',
-      content: null,
-      repeated: input.repeated,
-      retrievalCount: input.retrievalCount,
-      warning: '该 payload handle 不属于当前工作区上下文，已阻止跨上下文读取。',
-    }
   }
 
   private selectTerminalOutputPayloadCandidates(input: {
@@ -841,15 +699,11 @@ class ChatContextRetrievalService {
   private resolveRetrievalScopeId(
     sessionId: string,
     retrievalScopeId: LooseOptional<string>,
-    lineage: LooseOptional<SessionLineageContext>,
-    workspaceContextId?: LooseOptional<string>
+    lineage: LooseOptional<SessionLineageContext>
   ): string {
     const baseScope = retrievalScopeId?.trim() || sessionId
     const lineageScope = this.buildLineageScopeKey(sessionId, lineage)
-    const workspaceScope = workspaceContextId?.trim()
-      ? `workspace=${workspaceContextId.trim()}`
-      : null
-    return [baseScope, workspaceScope, lineageScope].filter((item): item is string => !!item).join(':')
+    return [baseScope, lineageScope].filter((item): item is string => !!item).join(':')
   }
 
   private buildLineageScopeKey(

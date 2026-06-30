@@ -652,7 +652,7 @@ class ChatPayloadStore {
 
   private optionalWidgetArtifacts(
     widgetArtifacts: Record<string, ChatSessionWidgetArtifactVersion>
-  ): Pick<ChatSessionWorkspacePayloadSnapshot, 'widgetArtifacts'> | {} {
+  ): Partial<Pick<ChatSessionWorkspacePayloadSnapshot, 'widgetArtifacts'>> {
     return Object.keys(widgetArtifacts).isEmpty ? {} : { widgetArtifacts }
   }
 
@@ -847,8 +847,6 @@ class ChatPayloadStore {
       createdFromToolCallId,
       createdAt,
     }
-    const workspaceContextId = this.optionalTrimmedString(payload.workspaceContextId)
-    if (workspaceContextId) normalized.workspaceContextId = workspaceContextId
 
     return normalized
   }
