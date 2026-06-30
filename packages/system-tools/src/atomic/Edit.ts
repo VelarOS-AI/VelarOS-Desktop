@@ -10,7 +10,10 @@ import {
   resolveSystemPathInput,
   writeSystemFileAtomically,
 } from './Filesystem.js'
-import { assertAtomicWritePathOutsideActiveWorkspace } from './WorkspaceBoundary.js'
+import {
+  assertAtomicWritePathOutsideActiveWorkspace,
+  confirmSensitiveSystemMutation,
+} from './WorkspaceBoundary.js'
 
 export interface AtomicEditInput {
   path: string
@@ -34,6 +37,7 @@ export async function executeAtomicEdit(
 ): Promise<AtomicEditResult> {
   assertAtomicWritePathOutsideActiveWorkspace(input.path, ctx)
   const resolvedPath = resolveSystemPathInput(input.path)
+  await confirmSensitiveSystemMutation(ctx, resolvedPath, 'edit')
   const textFile = await readSystemTextFile(resolvedPath)
   const expectedReplacementCount = input.expectedReplacements ?? 1
   const maxEditableBytes = input.maxFileBytes ?? 500_000

@@ -83,7 +83,8 @@ test('planCapabilityRun preloads workspace inspection and forces tool_map', () =
   ]
 
   const plan = capabilityRunPlanner.plan({
-    messages: [user('去读代码，根据当前系统实现判断')],
+    // 模糊意图（capability-uncertainty）触发强制发现，同时仍预载 workspace-inspect。
+    messages: [user('我不确定用什么工具读代码，根据当前系统实现判断')],
     runProfile: 'balanced',
     configuredTools: [
       ...ToolSpaceTools,
@@ -163,7 +164,8 @@ test('planCapabilityRun exposes individually page-in tools even when their categ
 
 test('planCapabilityRun does not pass illegal forced toolChoice when discovery tool is dropped', () => {
   const plan = capabilityRunPlanner.plan({
-    messages: [user('去读代码')],
+    // 模糊意图请求强制发现，但 tool_map 不在可见集 → 不下发非法 toolChoice，记一条 role-boundary 缺页。
+    messages: [user('我不确定用什么工具读代码')],
     runProfile: 'balanced',
     configuredTools: [],
     roleAllowedTools: [],

@@ -2656,11 +2656,12 @@ test('tool_map default category page stays within model serialization budget', a
   const serialized = serializeToolResultForModel(result)
   const parsed = deserializeSerializedToolResult(serialized) as { __truncated?: boolean }
   assert.equal(parsed.__truncated, undefined)
-  assert.equal(result.page.returnedCategoryCount, 4)
-  // 项目空间隔离掉 browser/computer-control/office/system-control 四个跨工作区分类，剩 6 个。
+  // 默认 categoryLimit=12：一次返回全部分类（项目空间隔离掉 browser/computer-control/office/
+  // system-control 后剩 6 个），无需翻页，且仍在模型序列化预算内（__truncated 未触发）。
+  assert.equal(result.page.returnedCategoryCount, 6)
   assert.equal(result.page.totalCategoryCount, 6)
-  assert.equal(result.page.hasMore, true)
-  assert.equal(result.page.nextCursor, '4')
+  assert.equal(result.page.hasMore, false)
+  assert.equal(result.page.nextCursor, null)
 })
 
 test('tool_map large continuation page stays serializable and points to per-category follow-up', async () => {

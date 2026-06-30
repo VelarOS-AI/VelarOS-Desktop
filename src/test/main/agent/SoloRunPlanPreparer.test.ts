@@ -87,7 +87,8 @@ test('prepareSoloRunPlanForTurn applies run profile and capability page-in side 
       tools: [descriptor('knowledge_search', 'knowledge')],
     },
   ]
-  const history = [user('去读代码，根据当前系统实现判断')] satisfies ModelMessage[]
+  // 模糊意图触发强制发现（bootstrapToolChoice=tool_map），同时仍预载 workspace-inspect。
+  const history = [user('我不确定用什么工具读代码，根据当前系统实现判断')] satisfies ModelMessage[]
   const enabledCategories: ToolCategoryId[] = ['general']
   const enableCalls: Array<{ categories: ToolCategoryId[]; reason: string | undefined }> = []
   const visibleToolSets: string[][] = []

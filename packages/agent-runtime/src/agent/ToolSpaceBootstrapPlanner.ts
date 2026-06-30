@@ -183,8 +183,11 @@ function planToolSpaceBootstrap(input: ToolSpaceBootstrapPlannerInput): ToolSpac
       nextState: emptyState,
     }
 
-  const hasDiscoveryNeed =
-    domains.some((domain) => domain.requiresDiscovery) || !pageInCategories.isEmpty
+  // 已确认的发现策略：只有意图模糊（capability-uncertainty 命中的 unknown 域）或跨 ≥2 能力域的
+  // 复杂任务才强制全局 tool_map 发现；能直接定位到具体类别（如 workspace-*）的单域意图改走静默
+  // 预载（下方 pageInCategories → 'preload'），不再每次干活前都逼模型先调一次 tool_map。
+  const complex = domains.length >= 2 || domains.some((domain) => domain.id === 'unknown')
+  const hasDiscoveryNeed = complex
   const requestedDiscoveryTool = hasDiscoveryNeed ? resolveDiscoveryTool(domains) : null
   const discoveryToolVisible =
     requestedDiscoveryTool && input.currentVisibleToolNames.includes(requestedDiscoveryTool)
@@ -209,8 +212,6 @@ function planToolSpaceBootstrap(input: ToolSpaceBootstrapPlannerInput): ToolSpac
     : !pageInCategories.isEmpty
       ? 'preload'
       : 'none'
-  const complex = domains.length >= 2 || domains.some((domain) => domain.id === 'unknown')
-
   return {
     decision: {
       kind: effectiveDecisionKind,

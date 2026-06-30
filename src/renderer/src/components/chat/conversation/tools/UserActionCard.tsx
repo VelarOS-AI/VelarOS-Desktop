@@ -372,6 +372,7 @@ export function UserActionCard({
   if (viewModel.isHidden) return null
 
   const renderSkipButton = (className: string): Nullable<ReactElement> => {
+    if (cardVisualIcon === 'plugin') return null
     if (!viewModel.shouldShowSkipButton) return null
 
     return (

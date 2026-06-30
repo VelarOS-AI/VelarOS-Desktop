@@ -239,6 +239,10 @@ class ToolContextBuilder {
     permissionConfirmationMode: PermissionConfirmationMode,
     options?: ToolConfirmationDecisionOptions
   ): boolean {
+    // 显式要求人工确认（计划执行/浏览器动作/阻塞式用户动作卡等硬门禁）在任何权限模式下都不自动放行，
+    // 包括 never-ask。否则「实施此计划？」这类确认会被一律放行，门禁形同虚设。
+    if (options?.requireManualApproval) return false
+
     switch (permissionConfirmationMode) {
       case 'never-ask':
         return true
@@ -248,7 +252,6 @@ class ToolContextBuilder {
         break
     }
 
-    if (options?.requireManualApproval) return false
     if (this.resolveApprovalRisk(options) === 'low') return true
 
     const riskScope = this.resolveConfirmationRiskScope(options)

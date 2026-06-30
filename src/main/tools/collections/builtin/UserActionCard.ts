@@ -790,10 +790,17 @@ export function normalizePresetUserActionCards(
       } else if (card.promptFeatures?.length) {
         actions.push({
           kind: 'enable_prompt_features',
-          label: '开启',
-          completedLabel: '已开启',
+          label: '批准',
+          completedLabel: '已批准',
+          icon: 'confirm',
           promptFeatures: card.promptFeatures,
           disableAfterClick: true,
+        })
+        actions.push({
+          kind: 'reject',
+          label: '拒绝',
+          completedLabel: '已拒绝',
+          disableAfterClick: false,
         })
       } else if (card.blocking) {
         actions.push({

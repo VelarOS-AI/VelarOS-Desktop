@@ -20,6 +20,7 @@ import {
   type ChatWorkspaceStageFileActions,
   EmptyChatWorkspaceStageFileActions,
 } from '@/features/chat/surfaces/chatWorkspaceStageFileActions'
+import { rendererIpc } from '@/ipc'
 
 const LazyChatDebugPaneSurface = lazy(async () =>
   import('@/features/chat/surfaces/ChatDebugPaneSurface').then((module) => ({
@@ -31,6 +32,7 @@ const LazyChatWorkspaceStageChrome = lazy(async () =>
     default: module.ChatWorkspaceStageChrome,
   }))
 )
+const log = Log.tag('chat-page')
 
 interface ChatPageProps {
   conversationRefreshKey: number
@@ -128,8 +130,46 @@ function ChatPage({
     setSelectedWorkerThreadId(null)
     setSelectedRecalledMemory(null)
   }, [session.id])
+  const canOpenWorkspacePathInStage = useMemoizedFn(async (
+    path: string,
+    projectRootPath: Nullable<string>
+  ): Promise<boolean> => {
+    const normalizedPath = path.trim()
+    if (!normalizedPath) return false
+
+    try {
+      if (projectRootPath) {
+        return (
+          await rendererIpc.workbench.readWorkbenchFile({
+            projectRoot: projectRootPath,
+            path: normalizedPath,
+            maxChars: 1,
+          })
+        ).ok
+      }
+
+      if (!workspace.isSystemWorkspaceActive) return false
+
+      return (
+        await rendererIpc.chat.readLocalAttachmentFile({
+          sessionId: session.id,
+          path: normalizedPath,
+        })
+      ).ok
+    } catch (error) {
+      log.debug('聊天文件链接预读失败，跳过工作区侧栏打开', {
+        error,
+        path: normalizedPath,
+        projectRootPath,
+      })
+      return false
+    }
+  })
   const openWorkspacePathInStage = useMemoizedFn(async (path: string): Promise<boolean> => {
     const projectRoot = findWorkspaceRootForPath(path, workspace.projectRoots)
+    const canOpenPath = await canOpenWorkspacePathInStage(path, toNullable(projectRoot?.path))
+    if (!canOpenPath) return false
+
     if (!projectRoot) {
       if (workspace.isSystemWorkspaceActive) {
         setRequestedSystemWorkspacePath(path)

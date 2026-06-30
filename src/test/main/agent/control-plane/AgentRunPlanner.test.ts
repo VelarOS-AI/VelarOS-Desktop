@@ -56,7 +56,8 @@ test('buildAgentRunPlan composes a workspace discovery run plan', () => {
   ]
   const plan = agentRunPlanComposer.build({
     turn: 1,
-    history: [user('去读代码，根据当前系统实现判断')],
+    // 模糊意图触发强制发现，同时仍预载 workspace-inspect。
+    history: [user('我不确定用什么工具读代码，根据当前系统实现判断')],
     roleRuntime: {
       providerId: 'openai',
       model: 'gpt-test',
@@ -107,7 +108,8 @@ test('buildAgentRunPlan composes a workspace discovery run plan', () => {
 test('buildAgentRunPlan records capability page faults in the ledger', () => {
   const plan = agentRunPlanComposer.build({
     turn: 1,
-    history: [user('去读代码')],
+    // 模糊意图请求强制发现，但 tool_map 不在可见集 → 记一条 role-boundary 缺页。
+    history: [user('我不确定用什么工具读代码')],
     roleRuntime: {
       providerId: 'openai',
       model: 'gpt-test',

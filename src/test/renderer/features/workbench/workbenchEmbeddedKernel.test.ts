@@ -44,6 +44,15 @@ function readLastCssRule(source: string, selector: string): string {
   return source.slice(selectorIndex, blockEnd + 1)
 }
 
+function assertSourceOrder(source: string, earlier: string, later: string): void {
+  const earlierIndex = source.indexOf(earlier)
+  const laterIndex = source.indexOf(later)
+
+  assert.notEqual(earlierIndex, -1)
+  assert.notEqual(laterIndex, -1)
+  assert.ok(earlierIndex < laterIndex)
+}
+
 test('WorkbenchEmbeddedKernel owns only the embeddable file editor and change panels', () => {
   const kernel = readRendererFile(
     'features/workbench/components/embedded/WorkbenchEmbeddedKernel.tsx'
@@ -602,4 +611,16 @@ test('workspace session restore and historical chat stage opens avoid global mis
   assert.match(treeController, /if \(!options\.quiet\) \{\s*messageLatest\.current\.error/u)
   assert.match(editorController, /if \(!options\.quiet\) \{\s*messageLatest\.current\.error/u)
   assert.match(chatStage, /quiet: requestedPath !== path/u)
+})
+
+test('chat workspace file links probe readability before opening workspace stages', () => {
+  const chatPage = readRendererFile('pages/ChatPage.tsx')
+
+  assert.match(chatPage, /canOpenWorkspacePathInStage/u)
+  assert.match(chatPage, /rendererIpc\.workbench\.readWorkbenchFile/u)
+  assert.match(chatPage, /rendererIpc\.chat\.readLocalAttachmentFile/u)
+  assert.match(chatPage, /const canOpenPath = await canOpenWorkspacePathInStage/u)
+  assert.match(chatPage, /if \(!canOpenPath\) return false/u)
+  assertSourceOrder(chatPage, 'const canOpenPath = await canOpenWorkspacePathInStage', 'setRequestedWorkspacePath(path)')
+  assertSourceOrder(chatPage, 'const canOpenPath = await canOpenWorkspacePathInStage', 'setRequestedSystemWorkspacePath(path)')
 })

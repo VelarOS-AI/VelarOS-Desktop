@@ -293,7 +293,7 @@ test('SoloStreamLoop preloads workspace inspection and forces tool_map discovery
 
   const result = await loop.execute(
     createExecuteArgs(
-      [{ role: 'user', content: '去读代码，根据当前系统实现判断' }],
+      [{ role: 'user', content: '我不确定，去读代码，根据当前系统实现判断' }],
       toolContext,
       events
     )
@@ -385,7 +385,7 @@ test('SoloStreamLoop retries forced discovery once when the model ignores toolCh
   const loop = createLoop(turnRunner)
 
   const result = await loop.execute(
-    createExecuteArgs([{ role: 'user', content: '去读代码，根据当前系统实现判断' }])
+    createExecuteArgs([{ role: 'user', content: '我不确定，去读代码，根据当前系统实现判断' }])
   )
 
   assert.deepEqual(result, { status: 'completed' })
@@ -457,7 +457,7 @@ test('SoloStreamLoop uses deterministic tool allocation by default', async () =>
 
   const result = await loop.execute(
     createExecuteArgs(
-      [{ role: 'user', content: '修改文件' }],
+      [{ role: 'user', content: '我不确定，修改文件' }],
       createToolContext(),
       createEvents(turnContexts, runtimeEvents)
     )
@@ -485,7 +485,7 @@ test('SoloStreamLoop clearSession removes bootstrap state and allocator for one 
   const executeDiscovery = () =>
     loop.execute(
       createExecuteArgs(
-        [{ role: 'user', content: '去读代码，根据当前系统实现判断' }],
+        [{ role: 'user', content: '我不确定，去读代码，根据当前系统实现判断' }],
         toolContext
       )
     )

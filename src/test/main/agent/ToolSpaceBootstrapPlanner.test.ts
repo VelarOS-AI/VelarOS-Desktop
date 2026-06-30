@@ -59,22 +59,24 @@ test('planToolSpaceBootstrap preloads workspace inspection for code-reading requ
     plannerInput('去读代码，根据当前系统实现判断这个问题')
   )
 
-  assert.equal(result.decision.kind, 'discover')
+  // 单一具体类别意图（workspace-inspect）走静默预载，不再强制先调 tool_map。
+  assert.equal(result.decision.kind, 'preload')
   assert.deepEqual(result.pageInCategories, ['workspace-inspect'])
-  assert.equal(result.forcedToolChoice?.toolName, 'tool_map')
-  assert.match(result.internalReminder ?? '', /workspace-inspect/)
+  assert.equal(result.forcedToolChoice, null)
+  assert.equal(result.internalReminder, null)
 })
 
 test('planToolSpaceBootstrap adds edit and execute categories for implementation requests', () => {
   const result = planToolSpaceBootstrap(plannerInput('修一下这个 bug，然后跑测试验证'))
 
-  assert.equal(result.decision.kind, 'discover')
+  // 仍是单一 workspace 域 → 预载 inspect/edit/execute，但不强制发现。
+  assert.equal(result.decision.kind, 'preload')
   assert.deepEqual(result.pageInCategories.sort(), [
     'workspace-edit',
     'workspace-execute',
     'workspace-inspect',
   ])
-  assert.equal(result.forcedToolChoice?.toolName, 'tool_map')
+  assert.equal(result.forcedToolChoice, null)
 })
 
 test('planToolSpaceBootstrap preloads execute tools for mutation requests that require verification', () => {
@@ -110,7 +112,8 @@ test('planToolSpaceBootstrap points discovery at current tool_map filters', () =
 })
 
 test('planToolSpaceBootstrap does not duplicate the raw user message in hidden reminders', () => {
-  const userText = '分析这份报告并修复 sys_note 拼接 bug，然后跑测试验证'
+  // 用模糊意图触发强制发现，才会产出 internalReminder，用以验证不回灌原文。
+  const userText = '我不确定用什么工具：分析这份报告并修复 sys_note 拼接 bug，然后跑测试验证'
   const result = planToolSpaceBootstrap(plannerInput(userText))
 
   assert.equal(result.forcedToolChoice?.toolName, 'tool_map')
@@ -171,19 +174,20 @@ test('planToolSpaceBootstrap does not preload categories outside the role bounda
   )
 
   assert.deepEqual(result.pageInCategories, ['workspace-inspect'])
-  assert.equal(result.decision.kind, 'discover')
+  assert.equal(result.decision.kind, 'preload')
 })
 
 test('markToolSpaceBootstrapDiscoverySatisfied suppresses the next same forced discovery', () => {
-  const first = planToolSpaceBootstrap(plannerInput('去读代码'))
+  // 用模糊意图触发强制发现，再验证 mark 后同一指纹被抑制。
+  const intent = '我不确定用什么工具处理这个复杂任务'
+  const first = planToolSpaceBootstrap(plannerInput(intent))
   const satisfied = markToolSpaceBootstrapDiscoverySatisfied(first.nextState)
   const second = planToolSpaceBootstrap(
-    plannerInput('去读代码', {
+    plannerInput(intent, {
       state: satisfied,
     })
   )
 
   assert.equal(first.forcedToolChoice?.toolName, 'tool_map')
-  assert.equal(second.decision.kind, 'preload')
   assert.equal(second.forcedToolChoice, null)
 })

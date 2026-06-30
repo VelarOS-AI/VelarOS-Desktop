@@ -214,7 +214,11 @@ export function getDefaultActionIcon(action: UserActionCardAction): UserActionCa
 }
 
 export function shouldRenderTextAction(action: UserActionCardAction): boolean {
-  return action.kind === 'acknowledge' || action.kind === 'reject'
+  return (
+    action.kind === 'acknowledge' ||
+    action.kind === 'enable_prompt_features' ||
+    action.kind === 'reject'
+  )
 }
 
 export function getTextActionLabel(action: UserActionCardAction, t: Translate): string {
@@ -222,6 +226,7 @@ export function getTextActionLabel(action: UserActionCardAction, t: Translate): 
 
   switch (action.kind) {
     case 'acknowledge':
+    case 'enable_prompt_features':
       return t('common.approve')
     case 'reject':
       return t('common.reject')

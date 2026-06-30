@@ -124,8 +124,10 @@ interface PluginEntry {
   enabled: boolean
 }
 
-// 浏览器是独立工作区（不是插件能力）；office 仍是系统工作区里的插件式能力。
-const PluginBackedToolCategoryIds = new Set<ToolCategoryId>(['office'])
+// 浏览器是独立工作区（不是插件能力）；office 与 computer-control（桌面控制）都是系统工作区里的
+// 插件式能力——OS 级桌面控制能移动鼠标/输入，必须像 office 一样由用户显式开启 computer-use 插件
+// 后才能换入使用（needs_setup），不允许 agent 直接 tool_replace。
+const PluginBackedToolCategoryIds = new Set<ToolCategoryId>(['office', 'computer-control'])
 
 const PluginFeatureDescriptions: Partial<Record<ChatPromptFeatureId, string>> = {
   office: '完整 Office 产物能力：Word、Excel、PowerPoint、PDF 转换/编辑和 LaTeX PDF。',
@@ -874,7 +876,13 @@ function buildToolSpacePages(ctx: ToolSpaceResolverContext): ToolSpacePage[] {
   }
 
   if (capabilityPages) {
-    cards.push(...buildToolSpacePagesFromCapabilities(capabilityPages))
+    // 并列工作区隔离同样适用于 capability 衍生的工具卡：归属其他工作区的分类整类不发卡，
+    // 与上面 catalog 能力页 / 下面插件页保持一致，避免系统工作区泄漏 ws_*/git_*/code_graph。
+    cards.push(
+      ...buildToolSpacePagesFromCapabilities(capabilityPages).filter(
+        (card) => !isCategoryIsolated(card.categoryId)
+      )
+    )
   }
 
   const enabledFeatures = new Set(ctx.codingSession.getEnabledPromptFeatures())

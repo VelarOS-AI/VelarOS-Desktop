@@ -494,7 +494,7 @@ test('ToolContext ask-every-time mode confirms low-risk actions', async () => {
   assert.equal(tracker.getToolLayerTelemetryMetrics().confirmCardsPerSession, 1)
 })
 
-test('ToolContext never-ask mode auto-approves high-risk and manual confirmations', async () => {
+test('ToolContext requireManualApproval is never auto-approved, even in never-ask mode', async () => {
   const helper = createToolContextBuilder()
   const tracker = new CodingSessionTracker(['general'])
   const calls: string[] = []
@@ -559,9 +559,10 @@ test('ToolContext never-ask mode auto-approves high-risk and manual confirmation
     { approvalRisk: 'high', requireManualApproval: true }
   )
 
-  assert.deepEqual(calls, [])
-  assert.deepEqual(decision, { approved: true, message: null, autoApproved: true })
-  assert.equal(tracker.getToolLayerTelemetryMetrics().confirmCardsPerSession, 0)
+  // requireManualApproval 的硬门禁即便在 never-ask 下也不自动放行：底层确认被真正调用，拒绝结果透传。
+  assert.deepEqual(calls, ['confirm:dangerous action', 'decision:manual gate'])
+  assert.deepEqual(decision, { approved: false, message: 'user rejected' })
+  assert.ok(tracker.getToolLayerTelemetryMetrics().confirmCardsPerSession >= 1)
 })
 
 test('ToolContext remembers approved confirmation risk scopes within the session', async () => {

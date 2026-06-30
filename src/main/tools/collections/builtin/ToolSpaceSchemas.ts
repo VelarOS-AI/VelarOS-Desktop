@@ -195,10 +195,11 @@ export const toolSpaceMapSchema = toolSpaceBaseSchema.extend({
     .int()
     .min(1)
     .max(12)
-    .default(4)
+    .default(12)
     .describe(
       parameterDescription({
-        description: '本页最多返回多少个分类；全量扫描时用 nextCursor 继续下一页。',
+        description:
+          '本页最多返回多少个分类；默认 12 一次返回全部分类（每类附完整 toolNames 索引），无需翻页。需要精简时再调小，配 nextCursor 翻页。',
       })
     ),
   cursor: z
