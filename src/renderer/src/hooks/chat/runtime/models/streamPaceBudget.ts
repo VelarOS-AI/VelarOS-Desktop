@@ -34,9 +34,11 @@ export interface StreamPaceTuning {
 
 /** 默认起搏参数；可在起搏器构造时覆盖，落地后按手感调。 */
 export const DefaultStreamPaceTuning: StreamPaceTuning = {
-  baseChars: 48,
-  charGain: 0.18,
-  maxChars: 2000,
+  // 正文逐字打字效果：每帧只吐少量字符，避免一次性把整段答案瞬现。
+  // baseChars 为空闲匀速；charGain 为积压追赶增益；maxChars 封顶单帧吐字（防瞬现）。
+  baseChars: 16,
+  charGain: 0.08,
+  maxChars: 240,
   hardCapChars: 12000,
   baseEvents: 1,
 }

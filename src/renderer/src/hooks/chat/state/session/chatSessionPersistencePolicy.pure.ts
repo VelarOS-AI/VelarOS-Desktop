@@ -20,10 +20,11 @@ function timelineHasPersistableMessages(
 
 export function sessionHasPersistableConversation(session: ChatSession): boolean {
   if (timelineHasPersistableMessages(session.messages, session.messagePaging)) return true
+  // 工作区被实际使用过也值得持久化：浏览器工作区记录了网址 / 项目工作区挂载了根目录。
+  if (isNonBlankString(session.browserSiteUrl)) return true
+  if (isNonBlankString(session.rootPath)) return true
 
-  return [session].some((context) => {
-    return timelineHasPersistableMessages(context.messages, context.messagePaging)
-  })
+  return false
 }
 
 export const shouldPersistChatSessionToDisk = sessionHasPersistableConversation
@@ -31,7 +32,12 @@ export const shouldPersistChatSessionToDisk = sessionHasPersistableConversation
 export function getPersistableChatSessionsForDisk(
   sessions: readonly ChatSession[]
 ): ChatSession[] {
-  return sessions.filter(shouldPersistChatSessionToDisk)
+  // folder 级完整持久化：只要 folder 内有任一可持久化成员，就连同其它成员（含空的系统成员）一起存，
+  // 保证重启后对话结构完整、不丢成员。
+  const persistableFolderIds = new Set(
+    sessions.filter(shouldPersistChatSessionToDisk).map((session) => session.folderId)
+  )
+  return sessions.filter((session) => persistableFolderIds.has(session.folderId))
 }
 
 export { getPersistableChatSessionsForDisk as chooseRestoredChatSessionsForStartup }
@@ -114,6 +120,7 @@ function buildWorkspaceContextFingerprint(
     title: context.title,
     space: context.space,
     rootPath: context.rootPath,
+    browserSiteUrl: context.browserSiteUrl,
     active: buildTimelineStructureFingerprint(context.messages, context.messagePaging),
     checkpoints: buildCheckpointStructureFingerprint(context.checkpoints),
     runtimeInteraction: {

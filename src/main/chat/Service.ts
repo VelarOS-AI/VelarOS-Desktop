@@ -250,8 +250,83 @@ class ChatService {
    */
   public async handleRuntimeStatus(payload: {
     sessionId: string
-  }): Promise<Awaited<ReturnType<ChatKernelSessionBridge['runtimeStatus']>>> {
-    return this.kernelSessionBridge.runtimeStatus(payload.sessionId)
+  }): Promise<Record<string, unknown>> {
+    const resolved = await this.resolveHookMemberSessionId(payload.sessionId)
+    const status = await this.kernelSessionBridge.runtimeStatus(resolved.sessionId)
+    // found 让调用方区分「会话存在且空闲」与「id 不存在」；sessionId 回传解析后的成员 id。
+    return { ...status, found: resolved.found, sessionId: resolved.sessionId }
+  }
+
+  /**
+   * 解析 hook 传入的会话 id 到「成员（工作区）会话 id」：
+   * 精确命中成员 → 该成员；否则按 folder（对话）id 取其最近更新的成员（≈活跃成员）；都不命中 found:false。
+   * 统一 send（renderer 解析）与读/控命令（main 解析）的 id 语义，并让事件流落到同一成员 id 下。
+   */
+  public async resolveHookMemberSessionId(
+    rawSessionId: string
+  ): Promise<{ sessionId: string; found: boolean }> {
+    const sessionId = (rawSessionId ?? '').trim()
+    if (!sessionId) return { sessionId, found: false }
+
+    const entries = await this.sessionStateStore.loadAllSessions()
+    if (entries.some((entry) => entry.sessionId === sessionId)) return { sessionId, found: true }
+
+    let best: Nullable<{ id: string; updatedAt: number }> = null
+    for (const entry of entries) {
+      let session: Record<string, unknown>
+      try {
+        session = JSON.parse(entry.data) as Record<string, unknown>
+      } catch {
+        continue
+      }
+      if (this.normalizeHookText(session.folderId) !== sessionId) continue
+      const updatedAt = typeof session.updatedAt === 'number' ? session.updatedAt : 0
+      if (!best || updatedAt > best.updatedAt) best = { id: entry.sessionId, updatedAt }
+    }
+    return best ? { sessionId: best.id, found: true } : { sessionId, found: false }
+  }
+
+  /** 列出所有 folder（对话）及其工作区成员（id/space/标题/消息数/活跃），供 hook 发现成员会话 id。 */
+  public async handleListHookSessions(): Promise<Record<string, unknown>> {
+    const entries = await this.sessionStateStore.loadAllSessions()
+    const byFolder = new Map<
+      string,
+      Array<{ sessionId: string; space: Nullable<string>; title: Nullable<string>; messageCount: number; updatedAt: number }>
+    >()
+
+    for (const entry of entries) {
+      let session: Record<string, unknown>
+      try {
+        session = JSON.parse(entry.data) as Record<string, unknown>
+      } catch {
+        continue
+      }
+      const folderId = this.normalizeHookText(session.folderId) ?? entry.sessionId
+      const member = {
+        sessionId: entry.sessionId,
+        space: toNullable(this.normalizeHookText(session.space)),
+        title: toNullable(this.normalizeHookText(session.title)),
+        messageCount: isArray(session.messages) ? session.messages.length : 0,
+        updatedAt: typeof session.updatedAt === 'number' ? session.updatedAt : 0,
+      }
+      const list = byFolder.get(folderId)
+      if (list) list.push(member)
+      else byFolder.set(folderId, [member])
+    }
+
+    const folders = Array.from(byFolder.entries())
+      .map(([folderId, members]) => {
+        const active = members.reduce((a, b) => (b.updatedAt > a.updatedAt ? b : a))
+        return {
+          folderId,
+          activeMemberSessionId: active.sessionId,
+          updatedAt: active.updatedAt,
+          members: [...members].sort((a, b) => b.updatedAt - a.updatedAt),
+        }
+      })
+      .sort((a, b) => b.updatedAt - a.updatedAt)
+
+    return { folderCount: folders.length, folders }
   }
 
   /**

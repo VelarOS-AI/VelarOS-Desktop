@@ -28,6 +28,8 @@ test('VelarHookCommandGateway dispatches send_task through the supplied adapter 
     getDebug: async () => ({ found: false }),
     resolveConfirmation: async () => ({ resolved: true, approved: true }),
     getRuntimeStatus: async () => ({ running: false }),
+    listSessions: async () => ({ folders: [] }),
+    resolveSessionId: async (rawSessionId) => ({ sessionId: rawSessionId, found: true }),
   })
 
   const result = await gateway.execute({
@@ -63,6 +65,8 @@ test('VelarHookCommandGateway rejects invalid commands without calling adapters'
     getDebug: async () => ({ found: false }),
     resolveConfirmation: async () => ({ resolved: true, approved: true }),
     getRuntimeStatus: async () => ({ running: false }),
+    listSessions: async () => ({ folders: [] }),
+    resolveSessionId: async (rawSessionId) => ({ sessionId: rawSessionId, found: true }),
   })
 
   const result = await gateway.execute({
@@ -96,6 +100,8 @@ test('VelarHookCommandGateway dispatches resolve_confirmation through the suppli
       return { resolved: true, approved: command.approved }
     },
     getRuntimeStatus: async () => ({ running: false }),
+    listSessions: async () => ({ folders: [] }),
+    resolveSessionId: async (rawSessionId) => ({ sessionId: rawSessionId, found: true }),
   })
 
   const result = await gateway.execute({
@@ -110,5 +116,11 @@ test('VelarHookCommandGateway dispatches resolve_confirmation through the suppli
   assert.equal(result.status, 'completed')
   assert.equal(calls.length, 1)
   assert.equal((calls[0] as { approved: boolean }).approved, true)
-  assert.deepEqual(result.data, { resolved: true, approved: true })
+  // 结果附带解析后的成员 id + 是否命中，便于调用方知道命令实际落到哪个成员。
+  assert.deepEqual(result.data, {
+    resolved: true,
+    approved: true,
+    resolvedSessionId: 'session-a',
+    sessionFound: true,
+  })
 })

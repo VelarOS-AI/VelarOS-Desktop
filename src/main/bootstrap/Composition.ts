@@ -300,6 +300,9 @@ function createVelarHookCommandGateway(
       })
       return { ...status }
     },
+    listSessions: async () => chatService.handleListHookSessions(),
+    resolveSessionId: async (rawSessionId) =>
+      chatService.resolveHookMemberSessionId(rawSessionId),
   })
 }
 

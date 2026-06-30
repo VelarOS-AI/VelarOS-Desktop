@@ -170,9 +170,17 @@ test('streams the active (last) block live without waiting for a seal', () => {
   const h = createHarness()
 
   h.pacer.enqueueText('s', 1, 'abcdefghijklmnopqrstuvwxyz0123456789')
-  h.host.runFrame()
 
-  assert.deepEqual(h.emittedText, ['abcdefghijklmnopqrstuvwxyz0123456789'])
+  // 活跃（未封口）块也立即开始吐字（live），不等 seal；逐帧吐完全部内容。
+  h.host.runFrame()
+  assert.ok(h.emittedText.join('').length > 0)
+
+  let frames = 0
+  while (h.host.frameCount > 0 && frames < 50) {
+    h.host.runFrame()
+    frames += 1
+  }
+  assert.equal(h.emittedText.join(''), 'abcdefghijklmnopqrstuvwxyz0123456789')
 })
 
 test('applies at most one structural block-changing event per frame', () => {
@@ -257,7 +265,7 @@ test('smooth-drains a large text backlog over frames when finalizing (no flash)'
   assert.deepEqual(h.applied, [])
 
   let frames = 0
-  while (h.host.frameCount > 0 && frames < 100) {
+  while (h.host.frameCount > 0 && frames < 1000) {
     h.host.runFrame()
     frames += 1
   }

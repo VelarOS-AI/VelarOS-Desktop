@@ -31,6 +31,11 @@ interface VelarHookCommandAdapters {
   getRuntimeStatus: (
     command: Extract<VelarHookCommand, { kind: 'get_runtime_status' }>
   ) => Promise<Record<string, unknown>>
+  listSessions: (
+    command: Extract<VelarHookCommand, { kind: 'list_sessions' }>
+  ) => Promise<Record<string, unknown>>
+  /** 把传入 id（可能是 folder 或成员 id）解析到「成员（工作区）会话 id」，统一 send/读/控的寻址。 */
+  resolveSessionId: (rawSessionId: string) => Promise<{ sessionId: string; found: boolean }>
 }
 
 class VelarHookCommandGateway {
@@ -41,10 +46,10 @@ class VelarHookCommandGateway {
 
   public async execute(command: VelarHookCommand): Promise<VelarHookCommandResult> {
     const commandId = this.normalizeCommandId(command.id)
-    this.recordCommandEvent('command.received', command, commandId)
 
     const validationError = this.validateCommand(command)
     if (validationError) {
+      this.recordCommandEvent('command.received', command, commandId)
       this.recordCommandEvent('command.rejected', command, commandId, {
         error: validationError,
       })
@@ -57,21 +62,31 @@ class VelarHookCommandGateway {
       }
     }
 
-    this.recordCommandEvent('command.accepted', command, commandId)
+    // 统一寻址：把 folder/成员 id 解析到成员 id，用解析后的 command 记录事件 + 派发，
+    // 让命令生命周期事件与 agent 执行事件落在同一成员 id 下（修复事件流被拆成两半）。
+    const resolved = await this.resolveCommandSession(command)
+    const resolvedCommand = { ...command, sessionId: resolved.sessionId } as VelarHookCommand
+
+    this.recordCommandEvent('command.received', resolvedCommand, commandId)
+    this.recordCommandEvent('command.accepted', resolvedCommand, commandId)
 
     try {
-      const data = await this.dispatch(command)
-      this.recordCommandEvent('command.completed', command, commandId, { result: data })
+      const data = await this.dispatch(resolvedCommand)
+      const enriched =
+        command.kind === 'list_sessions'
+          ? data
+          : { ...data, resolvedSessionId: resolved.sessionId, sessionFound: resolved.found }
+      this.recordCommandEvent('command.completed', resolvedCommand, commandId, { result: enriched })
       return {
         ok: true,
         commandId,
         kind: command.kind,
         status: 'completed',
-        data,
+        data: enriched,
       }
     } catch (error) {
       const normalized = this.normalizeError(error)
-      this.recordCommandEvent('command.failed', command, commandId, { error: normalized })
+      this.recordCommandEvent('command.failed', resolvedCommand, commandId, { error: normalized })
       return {
         ok: false,
         commandId,
@@ -80,6 +95,16 @@ class VelarHookCommandGateway {
         error: normalized,
       }
     }
+  }
+
+  /** list_sessions 无需 sessionId；其余命令把 folder/成员 id 解析到成员 id。 */
+  private async resolveCommandSession(
+    command: VelarHookCommand
+  ): Promise<{ sessionId: string; found: boolean }> {
+    if (command.kind === 'list_sessions' || !this.isNonBlank(command.sessionId)) {
+      return { sessionId: (command.sessionId ?? '').trim(), found: true }
+    }
+    return this.adapters.resolveSessionId(command.sessionId.trim())
   }
 
   private dispatch(command: VelarHookCommand): Promise<Record<string, unknown>> {
@@ -100,10 +125,15 @@ class VelarHookCommandGateway {
         return this.adapters.resolveConfirmation(command)
       case 'get_runtime_status':
         return this.adapters.getRuntimeStatus(command)
+      case 'list_sessions':
+        return this.adapters.listSessions(command)
     }
   }
 
   private validateCommand(command: VelarHookCommand): Nullable<{ code: string; message: string }> {
+    // list_sessions 是会话发现命令，无需 sessionId。
+    if (command.kind === 'list_sessions') return null
+
     if (!this.isNonBlank(command.sessionId)) return { code: 'INVALID_SESSION', message: 'sessionId is required.' }
 
     switch (command.kind) {

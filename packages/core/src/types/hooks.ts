@@ -28,6 +28,7 @@ export type VelarHookCommandKind =
   | 'get_debug'
   | 'resolve_confirmation'
   | 'get_runtime_status'
+  | 'list_sessions'
 
 export interface VelarHookEvent {
   id: string
@@ -138,6 +139,15 @@ export interface VelarHookGetRuntimeStatusCommand extends VelarHookBaseCommand {
   kind: 'get_runtime_status'
 }
 
+/** 列出所有 folder（对话）及其工作区成员（id/space/标题/活跃），用于发现成员会话 id。无需 sessionId。 */
+export interface VelarHookListSessionsCommand {
+  kind: 'list_sessions'
+  id?: string
+  source?: string
+  sessionId?: string
+  metadata?: Record<string, unknown>
+}
+
 export type VelarHookCommand =
   | VelarHookSendTaskCommand
   | VelarHookAbortSessionCommand
@@ -147,6 +157,7 @@ export type VelarHookCommand =
   | VelarHookGetDebugCommand
   | VelarHookResolveConfirmationCommand
   | VelarHookGetRuntimeStatusCommand
+  | VelarHookListSessionsCommand
 
 export interface VelarHookCommandResult {
   ok: boolean

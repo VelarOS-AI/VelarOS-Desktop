@@ -9,10 +9,12 @@ function printUsage() {
   console.log(`Velar Hooks CLI
 
 Folder+Session 模型：--session 既可是对话(folder)id，也可是其中某工作区(成员会话)id。
-send 省略 --workspace-context 时落到该对话的活跃工作区成员；读/控命令直接用工作区(成员)会话 id。
+所有命令统一解析：folder id → 该对话最近活跃的工作区成员；成员 id 直接命中。
+不知道 id 就先跑 list 发现；命令返回里的 resolvedSessionId / sessionFound 告诉你实际命中的成员。
 
 Usage:
-  node scripts/velar-hooks.mjs events [--after N] [--session ID] [--workspace-context ID] [--kind KIND]
+  node scripts/velar-hooks.mjs list                                                   # 列出所有对话+工作区成员(id/space/标题/活跃)
+  node scripts/velar-hooks.mjs events [--after N] [--session ID] [--kind KIND]
   node scripts/velar-hooks.mjs send --session ID [--workspace-context ID] [--workspace-root PATH] [发送配置] <message>
   node scripts/velar-hooks.mjs guide --session ID [--workspace-context ID] <message>
   node scripts/velar-hooks.mjs abort --session ID [--workspace-context ID] [reason]
@@ -367,6 +369,22 @@ async function main() {
             ...buildScopedCommand(kind, flags),
             ...(Number.isFinite(limit) ? { limit } : {}),
           }),
+        }),
+        null,
+        2
+      )
+    )
+    return
+  }
+
+  if (command === 'list') {
+    // 列出所有 folder（对话）+ 工作区成员（id/space/标题/消息数/活跃），用于发现成员会话 id。
+    console.log(
+      JSON.stringify(
+        await request('/v1/hooks/commands', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ kind: 'list_sessions' }),
         }),
         null,
         2

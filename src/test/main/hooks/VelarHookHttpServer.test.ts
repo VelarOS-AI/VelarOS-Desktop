@@ -35,6 +35,8 @@ test('VelarHookHttpServer requires a token and exposes events plus command execu
     getDebug: async () => ({ found: false }),
     resolveConfirmation: async () => ({ resolved: true, approved: true }),
     getRuntimeStatus: async () => ({ running: false }),
+    listSessions: async () => ({ folders: [] }),
+    resolveSessionId: async (rawSessionId) => ({ sessionId: rawSessionId, found: true }),
   })
   const server = new VelarHookHttpServer({
     runtime,
