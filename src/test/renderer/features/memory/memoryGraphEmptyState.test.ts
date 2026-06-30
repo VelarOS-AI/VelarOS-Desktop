@@ -40,6 +40,15 @@ function readCssRuleBody(source: string, selector: string): string {
   return match.groups.body
 }
 
+function readLastCssRuleBody(source: string, selector: string): string {
+  const escapedSelector = selector.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&')
+  const matches = [...source.matchAll(new RegExp(`${escapedSelector}\\s*\\{(?<body>[^}]*)\\}`, 'gu'))]
+  const match = matches.at(-1)
+
+  assert.ok(match?.groups?.body, `Missing CSS rule for ${selector}`)
+  return match.groups.body
+}
+
 function escapedPattern(value: string): RegExp {
   return new RegExp(value.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&'), 'iu')
 }
@@ -59,14 +68,31 @@ test('memory graph renders empty copy through a dedicated centered state layer',
   assert.match(emptyStateRule, /text-muted-foreground/u)
 })
 
-test('memory graph idle chat sparkle follows the memory accent token', () => {
+test('memory graph highlighted controls follow the app theme color', () => {
   const rootRule = readCssRuleBody(GraphStylesSource, '.root')
   const idleMarkRule = readCssRuleBody(ChatStylesSource, '.chatIdleMarkIcon')
+  const sliderThumbRule = readCssRuleBody(
+    GraphRuntimeStylesSource,
+    '.mg-range::-webkit-slider-thumb'
+  )
 
-  assert.match(rootRule, /--memory-chat-idle-mark:\s*var\(--memory-page-rose\)/u)
+  assert.match(rootRule, /--memory-page-ui-accent:\s*var\(--primary\)/u)
+  assert.match(rootRule, /--memory-chat-idle-mark:\s*var\(--memory-page-ui-accent\)/u)
   assert.match(idleMarkRule, /--memory-chat-idle-mark/u)
-  assert.match(idleMarkRule, /var\(--memory-page-rose,\s*#be3455\)/u)
+  assert.match(idleMarkRule, /var\(--memory-page-ui-accent,\s*var\(--primary,\s*#111111\)\)/u)
+  assert.match(sliderThumbRule, /background:\s*var\(--memory-page-ui-accent,\s*var\(--primary,\s*#111111\)\)/u)
   assert.doesNotMatch(idleMarkRule, /#3f9c8b/iu)
+  assert.doesNotMatch(sliderThumbRule, /#be3455/iu)
+})
+
+test('memory graph detail text wraps without horizontal scrolling', () => {
+  const detailBodyRule = readCssRuleBody(GraphStylesSource, '.detailBody')
+  const detailSummaryRule = readLastCssRuleBody(GraphStylesSource, '.detailSummary')
+
+  assert.match(detailBodyRule, /overflow-x:\s*hidden/u)
+  assert.match(detailSummaryRule, /white-space:\s*pre-wrap/u)
+  assert.match(detailSummaryRule, /overflow-wrap:\s*anywhere/u)
+  assert.match(detailSummaryRule, /word-break:\s*break-word/u)
 })
 
 test('memory graph uses its fixed mixed palette instead of the old blue and teal colors', () => {

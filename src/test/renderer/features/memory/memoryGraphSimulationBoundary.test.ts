@@ -24,6 +24,15 @@ test('memory graph batches drag link writes through animation frames', () => {
   assert.doesNotMatch(SimulationSource, /\.on\('drag'[\s\S]*?positionLinksForNode\(d\.id\)/u)
 })
 
+test('memory graph drag interrupts pending zoom transitions and moves the node immediately', () => {
+  assert.match(SimulationSource, /\.on\('start'[\s\S]*?svg\.interrupt\(\)/u)
+  assert.match(SimulationSource, /\.on\('drag'[\s\S]*?d\.x = e\.x[\s\S]*?d\.y = e\.y/u)
+  assert.match(
+    SimulationSource,
+    /\.on\('drag'[\s\S]*?setNodeTransform\(d\.id,\s*e\.x,\s*e\.y\)[\s\S]*?requestPositionLinksForNode\(d\.id\)/u
+  )
+})
+
 test('memory graph delays hover clear to prevent flicker between adjacent nodes', () => {
   assert.match(SimulationSource, /scheduleHoverClear/u)
   assert.match(SimulationSource, /cancelHoverClear/u)

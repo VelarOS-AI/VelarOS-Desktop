@@ -58,11 +58,14 @@ test('chat session changes reuse the app sweep instead of a second chat-window s
 
 test('page transition sweep styles animate once and respect reduced motion', () => {
   const styles = readFile(AppStylesPath)
+  const sweepBeforeStyles = styles.match(/\.pageTransitionSweep::before\s*\{[\s\S]*?\n\}/u)?.[0] ?? ''
 
   assert.match(styles, /\.pageTransitionRoot/u)
   assert.match(styles, /\.pageTransitionSweep/u)
   assert.match(styles, /pointer-events:\s*none/u)
   assert.match(styles, /animation:\s*page-transition-sweep/u)
+  assert.match(sweepBeforeStyles, /rgba\(255,\s*255,\s*255,\s*0\.82\)/u)
+  assert.doesNotMatch(sweepBeforeStyles, /var\(--background\)/u)
   assert.match(styles, /@keyframes\s+page-transition-sweep/u)
   assert.match(styles, /prefers-reduced-motion:\s*reduce/u)
 })

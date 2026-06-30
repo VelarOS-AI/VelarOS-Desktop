@@ -513,6 +513,45 @@ test('SubAgentDispatcher runs writable sub-agent without upfront approval but st
   assert.equal(rec.calls.length, 1)
 })
 
+test('SubAgentDispatcher escalates system-level ultra-high-risk confirmations to the parent', async () => {
+  installLogStub()
+  const { router } = createStubModelRouter()
+  const dispatcher = createDispatcher(router)
+  const rec = createRecordingExecution(true)
+  let capturedCtx: any = null
+  dispatcher.bindAgentRunner({
+    query: async (_instruction: string, ctx: any) => {
+      capturedCtx = ctx
+      return 'done'
+    },
+  } as any)
+
+  await dispatcher.dispatch({
+    input: { subagentType: 'edit', prompt: 'edit files' },
+    parentCtx: { ...createParentCtx(), execution: rec.execution },
+    events: createStubEvents(),
+    config: baseConfig as any,
+  })
+
+  // bash 危险命令与敏感路径写现在也统一升级给父线程，不再被子 Agent 静默放行。
+  const bashHigh = await capturedCtx.execution.awaitConfirmationDecision('rm -rf ~', undefined, {
+    approvalRisk: 'high',
+    riskScope: 'system-command:dangerous',
+  })
+  assert.equal(bashHigh.approved, true)
+  assert.notEqual(bashHigh.autoApproved, true)
+  assert.equal(rec.calls.length, 1)
+
+  const sensitiveWrite = await capturedCtx.execution.awaitConfirmationDecision(
+    'write ~/.ssh/authorized_keys',
+    undefined,
+    { approvalRisk: 'high', riskScope: 'system-mutation:sensitive-path' }
+  )
+  assert.equal(sensitiveWrite.approved, true)
+  assert.notEqual(sensitiveWrite.autoApproved, true)
+  assert.equal(rec.calls.length, 2)
+})
+
 test('SubAgentDispatcher mirrors dangerous command confirmation into the worker status stream', async () => {
   installLogStub()
   const { router } = createStubModelRouter()

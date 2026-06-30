@@ -29,6 +29,7 @@ const systemProjectExtensionTools = {
 const rawSystemTools = {
   ...systemPrimitiveTools,
   get_system_overview: systemOverviewTools.get_system_overview,
+  refresh_shell_environment: systemRuntimeTools.refresh_shell_environment,
   list_background_tasks: systemRuntimeTools.list_background_tasks,
   terminate_background_task: systemRuntimeTools.terminate_background_task,
   workspace_roots: systemWorkspaceTools.workspace_roots,

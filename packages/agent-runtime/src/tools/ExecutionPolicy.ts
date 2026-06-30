@@ -516,21 +516,9 @@ class ToolExecutionPolicy {
       toolArgsSchemaValidator.replaceRecordContents(args, parseResult.args)
     }
 
-    const freshApprovalSkipped = await this.ensureFreshToolApproval({
-      toolName,
-      tool: prepared.tool,
-      toolContext: prepared.toolContext,
-    })
-    if (freshApprovalSkipped) {
-      this.recordSuccess({
-        toolName,
-        args: parseResult.args,
-        output: freshApprovalSkipped,
-        toolContext: prepared.toolContext,
-      })
-      return freshApprovalSkipped
-    }
-
+    // 按权限模型（除超高风险外不弹人工确认；插件除外）：memory:write 不是超高风险，不再强制
+    // 人工确认——原 requireManualApproval 会让主 agent 每次存记忆都问，且会卡死 never-ask 的
+    // 后台 agent。记忆写入直接放行。
     const approvalSkipped = await this.ensureSessionToolApproval({
       toolName,
       toolContext: prepared.toolContext,
@@ -740,71 +728,6 @@ class ToolExecutionPolicy {
         })
       return false
     }
-  }
-
-  /**
-   * 高影响工具必须每次新鲜确认。
-   *
-   * `memory:write` 会改变长期记忆状态，影响后续会话默认召回；它不能被运行模式、
-   * 已确认 riskScope 或会话类别授权复用绕过。
-   */
-  private async ensureFreshToolApproval(input: {
-    toolName: string
-    tool: ToolExecutionPolicyTool<any>
-    toolContext: ToolExecutionPolicyContext
-  }): Promise<LooseOptional<Record<string, unknown>>> {
-    if (!this.requiresFreshToolApproval(input.tool)) return null
-
-    const execution = input.toolContext.execution
-    if (!execution) return {
-        approved: false,
-        skipped: true,
-        changed: false,
-        toolName: input.toolName,
-        permission: 'memory:write',
-        message: `当前运行上下文不支持记忆写入确认，已跳过 ${input.toolName}。`,
-      }
-
-    const decision = await execution.awaitConfirmationDecision(
-      this.formatFreshToolApprovalMessage({
-        toolName: input.toolName,
-      }),
-      input.toolContext.abortSignal,
-      {
-        approvalRisk: 'high',
-        rememberRiskScope: false,
-        requireManualApproval: true,
-        riskScope: `memory-write:${input.toolName}`,
-      }
-    )
-
-    if (!decision.approved) return {
-        approved: false,
-        skipped: true,
-        changed: false,
-        toolName: input.toolName,
-        permission: 'memory:write',
-        rejectionMessage: decision.message,
-        message: decision.message?.trim()
-          ? `用户拒绝本次记忆写入，并说明：${decision.message.trim()}`
-          : '用户拒绝本次记忆写入。',
-      }
-
-    return null
-  }
-
-  private requiresFreshToolApproval(tool: ToolExecutionPolicyTool<any>): boolean {
-    return !!tool.permissions?.includes('memory:write')
-  }
-
-  private formatFreshToolApprovalMessage(input: { toolName: string }): string {
-    return [
-      '记忆写入确认',
-      `工具：${input.toolName}`,
-      '影响：该操作会保存、合并或归档长期记忆，未来会影响模型默认召回和协作行为。',
-      '授权范围：只允许当前这一次工具调用；不会创建会话授权或永久允许规则。',
-      '拒绝时可以填写原因；模型会收到拒绝原因后继续处理。',
-    ].join('\n')
   }
 
   /** 对需要会话级批准的工具类别弹确认；批准后同类工具本会话不再重复问。 */

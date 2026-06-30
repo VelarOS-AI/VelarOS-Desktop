@@ -238,15 +238,16 @@ test('smooth-drains backend done and transport end as an ordered terminal pair',
   assert.deepEqual(h.applied, ['state:done', 'end'])
 })
 
-test('force-drains a large text backlog in one frame during live streaming', () => {
+test('force-drains a pathologically large text backlog in one frame during live streaming', () => {
   const h = createHarness()
 
-  // 直播中（未收尾）文本积压超 hardCap → 整批排空，避免无界滞后。
-  h.pacer.enqueueText('s', 1, 'x'.repeat(20000))
+  // 直播中（未收尾）文本积压超 hardCap（病态级，>10 万字）→ 整批排空，避免无界滞后。
+  // 正常长度回答不会触达此阈值，始终逐帧平滑吐字。
+  h.pacer.enqueueText('s', 1, 'x'.repeat(120000))
   h.pacer.enqueueLiveEvent('s', 2, createToolEvent('tool-1'))
 
   h.host.runFrame()
-  assert.equal(h.emittedText.join('').length, 20000)
+  assert.equal(h.emittedText.join('').length, 120000)
   assert.deepEqual(h.applied, ['tool:tool-1'])
   assert.equal(h.host.frameCount, 0)
 })

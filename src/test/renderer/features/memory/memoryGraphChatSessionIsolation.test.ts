@@ -13,6 +13,17 @@ const GraphChatSource = readFileSync(
   'src/renderer/src/features/memory/graph/useMemoryGraphChat.ts',
   'utf8'
 )
+const GraphChatPanelSource = readFileSync(
+  'src/renderer/src/features/memory/graph/MemoryGraphChatPanel.tsx',
+  'utf8'
+)
+
+function readTextareaTag(): string {
+  const match = GraphChatPanelSource.match(/<textarea[\s\S]*?\/>/u)
+
+  assert.ok(match, 'Missing memory graph composer textarea')
+  return match[0]
+}
 
 test('memory graph chat is isolated from normal chat sessions', () => {
   assert.match(GraphChatSource, /ensureSessionKind\('memory'\)/u)
@@ -22,4 +33,17 @@ test('memory graph chat is isolated from normal chat sessions', () => {
   assert.match(GraphChatSource, /const visibleMessages = sessionReady \? messages : \[\]/u)
   assert.match(GraphChatSource, /messages: visibleMessages/u)
   assert.match(GraphChatSource, /sessionReady,/u)
+})
+
+test('memory graph composer remains clickable while the memory session is becoming ready', () => {
+  const textareaTag = readTextareaTag()
+
+  assert.match(GraphChatPanelSource, /handleComposerSurfaceMouseDown/u)
+  assert.match(
+    GraphChatPanelSource,
+    /className=\{`mg-panel mg-chat-input-surface \$\{styles\.chatInputSurface\}`\}[\s\S]*?onMouseDown=\{handleComposerSurfaceMouseDown\}/u
+  )
+  assert.doesNotMatch(GraphChatPanelSource, /disabled=\{!sessionReady \|\| !!initError\}/u)
+  assert.doesNotMatch(textareaTag, /disabled=/u)
+  assert.match(GraphChatPanelSource, /disabled=\{!sessionReady \|\| \(!isStreaming && note\.trim\(\)\.isEmpty\)\}/u)
 })

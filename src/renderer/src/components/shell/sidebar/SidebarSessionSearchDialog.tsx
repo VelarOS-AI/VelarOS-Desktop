@@ -1,6 +1,7 @@
 import { type ReactElement, type ReactNode, useCallback } from 'react'
 import { MagnifyingGlassIcon } from '@phosphor-icons/react'
 
+import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import {
   extractSessionSearchTerms,
 } from '@velaros/core/utils/sessionSearchText'
@@ -20,6 +21,8 @@ import { type SidebarSessionSearchGroupView, useSidebarSessionSearch } from '@ho
 import { StyleUtils } from '@utils/style/style.utils'
 import type { PageSessionKind } from '@/config/pages.config'
 import { useI18n } from '@/i18n'
+
+import { SidebarSessionWorkspaceIcon } from './SidebarSessionWorkspaceIcon'
 
 import styles from '@/styles/components/shell/Sidebar.module.css'
 
@@ -196,11 +199,9 @@ export function SidebarSessionSearchDialog({
                       )}
                       onClick={() => handleSelectGroup(view)}
                     >
-                      <span
-                        className={cx(
-                          'sessionDot',
-                          session?.isStreaming && 'sessionDotRunning'
-                        )}
+                      <SidebarSessionWorkspaceIcon
+                        space={session?.workspaceSpace ?? WorkspaceSpaceKind.Project}
+                        running={session?.isStreaming ?? false}
                       />
                       <span className={styles.sessionSearchResultContent}>
                         <span className={styles.sessionSearchResultBody}>
@@ -261,8 +262,9 @@ export function SidebarSessionSearchDialog({
                       )}
                       onClick={() => handleSelectSession(session)}
                     >
-                      <span
-                        className={cx('sessionDot', session.isStreaming && 'sessionDotRunning')}
+                      <SidebarSessionWorkspaceIcon
+                        space={session.workspaceSpace}
+                        running={session.isStreaming}
                       />
                       <span className={styles.sessionSearchResultContent}>
                         <span className={styles.sessionSearchResultBody}>

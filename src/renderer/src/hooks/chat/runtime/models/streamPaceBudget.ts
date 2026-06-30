@@ -37,9 +37,12 @@ export const DefaultStreamPaceTuning: StreamPaceTuning = {
   // 正文逐字打字效果：每帧只吐少量字符，避免一次性把整段答案瞬现。
   // baseChars 为空闲匀速；charGain 为积压追赶增益；maxChars 封顶单帧吐字（防瞬现）。
   baseChars: 16,
-  charGain: 0.08,
-  maxChars: 240,
-  hardCapChars: 12000,
+  charGain: 0.06,
+  maxChars: 160,
+  // hardCap 触发 forceDrain（整批瞬排）——这是"正文突然出现一大块"的根因：快模型/大块 IPC
+  // delta 把积压瞬间顶过阈值时，整段正文会在一帧里全吐出。调高到只对病态级（>10 万字）兜底，
+  // 正常长度的回答即使来得很快，也始终按 maxChars 逐帧平滑吐字；收尾残余由 smooth 模式吐完。
+  hardCapChars: 100000,
   baseEvents: 1,
 }
 

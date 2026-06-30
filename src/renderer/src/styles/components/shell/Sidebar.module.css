@@ -454,13 +454,19 @@ button.sessionMain {
   transform: none;
 }
 
-/* 成员（工作区）行右侧的工作区类型图标：系统/项目/浏览器一目了然。 */
+/* 成员（工作区）行左侧图标：系统/项目/浏览器，同时承担执行态提示。 */
 .sessionWorkspaceIcon {
   display: inline-flex;
-  margin-inline-start: auto;
   flex-shrink: 0;
   align-items: center;
+  justify-content: center;
+  width: 13px;
+  height: 16px;
   color: var(--muted-foreground);
+}
+
+.sessionWorkspaceIconRunning {
+  color: var(--status-green);
 }
 
 .sessionActions {
@@ -514,15 +520,6 @@ button.sessionAction:hover {
   height: 8px;
   border-radius: 1px;
   background: currentColor;
-}
-
-.sessionDot {
-  @apply h-1.5 w-1.5 shrink-0 rounded-full bg-muted-foreground/35;
-}
-
-.sessionDotRunning {
-  background: var(--status-green);
-  animation: session-dot-running 2.2s ease-in-out infinite;
 }
 
 .sessionTitleWrap {
@@ -790,7 +787,7 @@ button.sessionSearchResult {
   transform: none;
 }
 
-.sessionSearchResult .sessionDot {
+.sessionSearchResult .sessionWorkspaceIcon {
   @apply mt-[6px];
 }
 

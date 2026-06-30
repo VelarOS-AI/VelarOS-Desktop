@@ -125,6 +125,10 @@ export function MemoryGraphChatPanel({
     [onSend]
   )
 
+  const handleComposerSurfaceMouseDown = useCallback(() => {
+    composerRef?.current?.focus()
+  }, [composerRef])
+
   return (
     <section className={styles.chatRoot}>
       {!isChatExpanded ? (
@@ -180,14 +184,16 @@ export function MemoryGraphChatPanel({
         ) : null}
 
         <div className={`mg-chat-composer-row ${styles.chatComposerRow}`}>
-          <div className={`mg-panel mg-chat-input-surface ${styles.chatInputSurface}`}>
+          <div
+            className={`mg-panel mg-chat-input-surface ${styles.chatInputSurface}`}
+            onMouseDown={handleComposerSurfaceMouseDown}
+          >
             <textarea
               ref={composerRef}
               value={note}
               onChange={(event) => setNote(event.target.value)}
               onKeyDown={handleInputKeyDown}
               placeholder={placeholder}
-              disabled={!sessionReady || !!initError}
               rows={1}
               className={styles.chatTextarea}
               onInput={(event) => {

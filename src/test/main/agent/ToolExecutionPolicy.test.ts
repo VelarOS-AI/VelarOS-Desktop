@@ -756,7 +756,7 @@ test('ToolExecutionPolicy tags session category approval with a reusable risk sc
   ])
 })
 
-test('ToolExecutionPolicy requires fresh manual approval for each memory write', async () => {
+test('ToolExecutionPolicy runs each memory write without manual approval', async () => {
   const registry = new ToolRegistry()
   let writes = 0
   registry.register(
@@ -802,27 +802,12 @@ test('ToolExecutionPolicy requires fresh manual approval for each memory write',
     await policy.executePrepared(decision.prepared, {}, 'save_memory')
   }
 
+  // memory:write 不再强制人工确认（权限模型：除超高风险外不弹）：两次写入都直接执行，零确认。
   assert.equal(writes, 2)
-  assert.equal(confirmations.length, 2)
-  assert.deepEqual(confirmations.map((entry) => entry.options), [
-    {
-      approvalRisk: 'high',
-      rememberRiskScope: false,
-      requireManualApproval: true,
-      riskScope: 'memory-write:save_memory',
-    },
-    {
-      approvalRisk: 'high',
-      rememberRiskScope: false,
-      requireManualApproval: true,
-      riskScope: 'memory-write:save_memory',
-    },
-  ])
-  assert.match(confirmations[0]?.message ?? '', /记忆写入确认/)
-  assert.match(confirmations[1]?.message ?? '', /save_memory/)
+  assert.equal(confirmations.length, 0)
 })
 
-test('ToolExecutionPolicy skips memory writes when fresh approval is rejected or unavailable', async () => {
+test('ToolExecutionPolicy runs memory writes even without an execution channel (no stick)', async () => {
   const registry = new ToolRegistry()
   let writes = 0
   registry.register(
@@ -837,25 +822,7 @@ test('ToolExecutionPolicy skips memory writes when fresh approval is rejected or
   )
   const policy = new ToolExecutionPolicy(registry)
 
-  const rejectedDecision = policy.prepareExecution({
-    toolCallId: 'tool-rejected',
-    toolName: 'archive_memory',
-    args: {},
-    baseContext: createContext({
-      execution: {
-        awaitConfirmationDecision: async () => ({ approved: false, message: '不要改记忆' }),
-      } as any,
-    }),
-    abortSignal: new AbortController().signal,
-  })
-  assert.equal(rejectedDecision.allowed, true)
-  if (!rejectedDecision.allowed) throw new Error('expected archive_memory to prepare')
-  const rejectedOutput = await policy.executePrepared(
-    rejectedDecision.prepared,
-    {},
-    'archive_memory'
-  )
-
+  // 无确认通道（后台/无人值守）：不再跳过、不再卡——直接执行。
   const unavailableDecision = policy.prepareExecution({
     toolCallId: 'tool-unavailable',
     toolName: 'archive_memory',
@@ -871,11 +838,8 @@ test('ToolExecutionPolicy skips memory writes when fresh approval is rejected or
     'archive_memory'
   )
 
-  assert.equal(writes, 0)
-  assert.equal((rejectedOutput as { skipped?: boolean }).skipped, true)
-  assert.match(String((rejectedOutput as { message?: string }).message), /用户拒绝/)
-  assert.equal((unavailableOutput as { skipped?: boolean }).skipped, true)
-  assert.match(String((unavailableOutput as { message?: string }).message), /不支持记忆写入确认/)
+  assert.equal(writes, 1)
+  assert.equal((unavailableOutput as { archived?: boolean }).archived, true)
 })
 
 test('ToolExecutionPolicy denies missing or system-disabled tools before execution', () => {

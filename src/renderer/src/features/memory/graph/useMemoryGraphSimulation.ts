@@ -227,6 +227,7 @@ export function useMemoryGraphSimulation({
         d3
           .drag<SVGGElement, GraphNode>()
           .on('start', (_e, d) => {
+            svg.interrupt()
             dragNodeId = d.id
             svg.classed('mg-dragging', true)
             hullG.attr('visibility', 'hidden')

@@ -78,15 +78,13 @@ test('executeAtomicWrite does not request confirmation for a temp-dir path', asy
   }
 })
 
-test('confirmSensitiveSystemMutation refuses sensitive writes when no confirmation channel exists', async () => {
+test('confirmSensitiveSystemMutation proceeds without blocking when no confirmation channel exists', async () => {
+  // 无确认通道（后台/子 Agent 等无人值守）：按"不卡住 agent"的权限模型直接放行，不抛错。
   const ctx: any = {
     abortSignal: new AbortController().signal,
     execution: null,
     system: { getOverview: () => ({ activeWorkspaceRoot: null }) },
   }
 
-  await assert.rejects(
-    confirmSensitiveSystemMutation(ctx, '/etc/hosts', 'write'),
-    /PERMISSION|敏感/
-  )
+  await assert.doesNotReject(confirmSensitiveSystemMutation(ctx, '/etc/hosts', 'write'))
 })

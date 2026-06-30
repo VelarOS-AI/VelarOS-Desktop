@@ -1,4 +1,4 @@
-import { KeyboardIcon, MagnifyingGlassIcon, PlusIcon } from '@phosphor-icons/react'
+import { FolderSimpleIcon, KeyboardIcon, MagnifyingGlassIcon } from '@phosphor-icons/react'
 import type { ReactElement } from 'react'
 
 import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
@@ -70,12 +70,12 @@ export function SidebarSessionHeader({
           <MagnifyingGlassIcon size={13} />
         </IconButton>
         <IconButton
-          label={t('sidebar.newChat')}
+          label={t('sidebar.newFolder')}
           size="icon-sm"
           className={styles.sessionNewButton}
           onClick={() => startNewSession()}
         >
-          <PlusIcon size={13} />
+          <FolderSimpleIcon size={13} />
         </IconButton>
       </span>
     </Inline>

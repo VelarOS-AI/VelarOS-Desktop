@@ -36,6 +36,7 @@ import { useI18n } from '@/i18n'
 import { SidebarHeader } from './sidebar/SidebarHeader'
 import { SidebarNavigation } from './sidebar/SidebarNavigation'
 import { SidebarSessionList } from './sidebar/SidebarSessionList'
+import { SidebarSessionWorkspaceIcon } from './sidebar/SidebarSessionWorkspaceIcon'
 import type { SidebarControl } from './sidebar/sidebarSessionList.shared'
 
 import styles from '@/styles/components/shell/Sidebar.module.css'
@@ -94,12 +95,9 @@ export function SidebarPreview(): ReactElement {
                 key={session}
                 className={`${styles.sessionItem} ${index === 0 ? styles.sessionItemActive : styles.sessionItemInactive}`}
               >
-                <span
-                  className={
-                    index === 1
-                      ? `${styles.sessionDot} ${styles.sessionDotRunning}`
-                      : styles.sessionDot
-                  }
+                <SidebarSessionWorkspaceIcon
+                  space={WorkspaceSpaceKind.Project}
+                  running={index === 1}
                 />
                 <Text className={styles.sessionTitle}>{session}</Text>
               </div>

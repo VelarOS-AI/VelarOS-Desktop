@@ -124,7 +124,7 @@ export function MemoryGraphStyles() {
 .mg-chip{background:rgba(255,255,255,.3);border:1px solid rgba(0,0,0,.055);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);cursor:pointer}
 [data-theme="dark"] .mg-chip{background:rgba(32,32,31,.38);border-color:rgba(255,255,255,.065)}
 .mg-range{-webkit-appearance:none;appearance:none;height:3px;border-radius:3px;background:var(--border-primary,rgba(0,0,0,.12));outline:none}
-.mg-range::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;border-radius:50%;background:var(--memory-page-rose,#be3455);cursor:pointer}
+.mg-range::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;border-radius:50%;background:var(--memory-page-ui-accent,var(--primary,#111111));cursor:pointer}
 
 .mg-detail{transition:opacity .3s,transform .3s}
 

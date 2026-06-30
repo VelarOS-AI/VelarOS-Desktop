@@ -46,16 +46,25 @@ test('text budget is clamped to the soft cap below the hard cap', () => {
 })
 
 test('text backlog at or beyond the hard cap force-drains text only', () => {
-  const budget = resolveStreamPaceBudget({ backlogChars: 50000, backlogEvents: 40 })
+  const backlog = T.hardCapChars + 1000
+  const budget = resolveStreamPaceBudget({ backlogChars: backlog, backlogEvents: 40 })
 
   assert.equal(budget.forceDrain, true)
-  assert.equal(budget.charBudget, 50000)
+  assert.equal(budget.charBudget, backlog)
   assert.equal(budget.eventBudget, 1)
+})
+
+test('normal-length fast bursts below the hard cap never force-drain (no sudden block)', () => {
+  // 正常长度回答即使瞬间到达（积压远高于 maxChars 但低于 hardCap）也不整批排空，逐帧平滑吐。
+  const budget = resolveStreamPaceBudget({ backlogChars: 30000, backlogEvents: 10 })
+
+  assert.equal(budget.forceDrain, false)
+  assert.equal(budget.charBudget, T.maxChars)
 })
 
 test('smooth mode never force-drains: caps a huge backlog to the soft cap for平滑收尾', () => {
   const budget = resolveStreamPaceBudget(
-    { backlogChars: 50000, backlogEvents: 40 },
+    { backlogChars: T.hardCapChars + 1000, backlogEvents: 40 },
     undefined,
     { smooth: true }
   )

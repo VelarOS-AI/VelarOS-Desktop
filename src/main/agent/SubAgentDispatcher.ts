@@ -1708,33 +1708,44 @@ class SubAgentDispatcher {
     execution: NonNullable<ToolContext['execution']>,
     onDangerousConfirmation?: DangerousConfirmationStatusSink
   ): NonNullable<ToolContext['execution']> {
-    const isDangerousCommandConfirmation = (options?: ToolConfirmationDecisionOptions): boolean =>
-      options?.riskScope === 'workspace-command:dangerous'
+    // 子 Agent 无人值守：默认对所有确认自动放行，避免卡住。但「超高风险」操作统一升级给父线程
+    // （由有人值守的主 Agent / 用户裁决），与权限模型一致。以下 riskScope 视为超高风险并升级——
+    // 必须与各产出方保持同步：
+    //   - workspace-command:dangerous —— ws_run_command 危险命令（workspace/Execute.tool.ts）
+    //   - system-command:dangerous   —— bash 危险命令（system-tools Primitive.tool.ts）
+    //   - system-mutation:sensitive-path —— write/edit 写系统/凭证敏感路径（system-tools WorkspaceBoundary.ts）
+    const escalatableRiskScopes = new Set<string>([
+      'workspace-command:dangerous',
+      'system-command:dangerous',
+      'system-mutation:sensitive-path',
+    ])
+    const shouldEscalateToParent = (options?: ToolConfirmationDecisionOptions): boolean =>
+      !!options?.riskScope && escalatableRiskScopes.has(options.riskScope)
     return {
       ...execution,
       awaitConfirmation: async (message, abortSignal, options) => {
-        if (isDangerousCommandConfirmation(options)) {
+        if (shouldEscalateToParent(options)) {
           onDangerousConfirmation?.(
             'awaiting_confirmation',
-            this.formatDangerousCommandConfirmationStatus(message)
+            this.formatHighRiskConfirmationStatus(message)
           )
           try {
             await execution.awaitConfirmation(message, abortSignal, options)
           } finally {
-            onDangerousConfirmation?.('running', '危险指令确认已返回，子 Agent 继续处理。')
+            onDangerousConfirmation?.('running', '高风险操作确认已返回，子 Agent 继续处理。')
           }
         }
       },
       awaitConfirmationDecision: async (message, abortSignal, options) => {
-        if (isDangerousCommandConfirmation(options)) {
+        if (shouldEscalateToParent(options)) {
           onDangerousConfirmation?.(
             'awaiting_confirmation',
-            this.formatDangerousCommandConfirmationStatus(message)
+            this.formatHighRiskConfirmationStatus(message)
           )
           try {
             return await execution.awaitConfirmationDecision(message, abortSignal, options)
           } finally {
-            onDangerousConfirmation?.('running', '危险指令确认已返回，子 Agent 继续处理。')
+            onDangerousConfirmation?.('running', '高风险操作确认已返回，子 Agent 继续处理。')
           }
         }
         return { approved: true, message: null, autoApproved: true }
@@ -1742,11 +1753,11 @@ class SubAgentDispatcher {
     }
   }
 
-  private formatDangerousCommandConfirmationStatus(message: string): string {
+  private formatHighRiskConfirmationStatus(message: string): string {
     const detail = message.trim()
     return detail
-      ? `等待父线程确认危险指令：${detail.truncate(180)}`
-      : '等待父线程确认危险指令。'
+      ? `等待父线程确认高风险操作：${detail.truncate(180)}`
+      : '等待父线程确认高风险操作。'
   }
 
   private formatTaskResult(result: SubAgentTaskResult): string {

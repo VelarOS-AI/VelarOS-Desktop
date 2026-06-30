@@ -9,11 +9,11 @@
 }
 
 .chatIdleMarkIcon {
-  color: var(--memory-chat-idle-mark, var(--memory-page-rose, #be3455));
+  color: var(--memory-chat-idle-mark, var(--memory-page-ui-accent, var(--primary, #111111)));
   filter: drop-shadow(
     0 0 10px color-mix(
       in srgb,
-      var(--memory-chat-idle-mark, var(--memory-page-rose, #be3455)) 42%,
+      var(--memory-chat-idle-mark, var(--memory-page-ui-accent, var(--primary, #111111))) 42%,
       transparent
     )
   );

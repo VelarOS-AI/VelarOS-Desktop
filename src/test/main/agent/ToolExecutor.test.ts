@@ -3146,14 +3146,8 @@ test('ToolExecutor restricts memory writes to orchestrator synthesis phase', asy
   assert.match(results[0]?.error ?? '', /Discovery/)
   assert.equal(results[1]?.error, undefined)
   assert.equal(writes, 1)
-  assert.deepEqual(approvalOptions, [
-    {
-      approvalRisk: 'high',
-      rememberRiskScope: false,
-      requireManualApproval: true,
-      riskScope: 'memory-write:save_memory',
-    },
-  ])
+  // memory:write 不再强制人工确认：成功的那次写入零确认。
+  assert.deepEqual(approvalOptions, [])
 })
 
 test('ToolExecutor rejects batch and non-transactional workspace writes in orchestrator mode', async () => {
