@@ -251,13 +251,17 @@ export function resolveChatSpaceSwitcherMenuActions({
       disabled: workspace.isSystemWorkspaceActive && !isBrowserWorkspaceActive,
     })
   } else {
-    systemContexts.forEach((context) => {
+    systemContexts.forEach((context, index) => {
       const active = context.id === activeMemberSessionId && !isBrowserWorkspaceActive
+      // 工作区名 = 身份（系统工作区），不用 context.title（那是对话主题）；多个时按序号区分。
+      const label =
+        systemContexts.length > 1
+          ? `${t('workspace.systemRoot')} ${index + 1}`
+          : t('workspace.systemRoot')
       actions.push({
         kind: 'system',
         space: WorkspaceSpaceKind.System,
-        // 展示工作区存储的名称（创建时已本地化 + 去重编号，如「系统工作区 2」）。
-        label: context.title.trim() || t('workspace.systemRoot'),
+        label,
         detail: t('workspace.systemRoot'),
         active,
         disabled: active,
@@ -300,32 +304,18 @@ export function resolveChatSpaceSwitcherMenuActions({
     })
   }
 
+  // 一个会话一个浏览器工作区：下拉只列「浏览器成员会话」（每个成员 = 一个浏览器工作区，URL=当前页），
+  // 不再按历史 browserSiteUrls 一个网址列一项（那会出现同 host 不同 URL 的重复项）。
   const seenBrowserSiteKeys = new Set<string>()
   listBrowserWorkspaceContexts(currentSession).forEach((context) => {
-    if (!context.browserSiteUrl) return
-    const key = context.browserSiteUrl.trim()
-    if (!key || seenBrowserSiteKeys.has(key)) return
-
-    seenBrowserSiteKeys.add(key)
+    if (seenBrowserSiteKeys.has(context.id)) return
+    seenBrowserSiteKeys.add(context.id)
     pushBrowserSiteAction(actions, {
       activeBrowserUrl,
       activeMemberSessionId,
       context,
       t,
-      url: context.browserSiteUrl,
-    })
-  })
-
-  workspace.browserSiteUrls.forEach((url) => {
-    const key = url.trim()
-    if (!key || seenBrowserSiteKeys.has(key)) return
-
-    seenBrowserSiteKeys.add(key)
-    pushBrowserSiteAction(actions, {
-      activeBrowserUrl,
-      activeMemberSessionId,
-      t,
-      url,
+      url: context.browserSiteUrl ?? '',
     })
   })
 

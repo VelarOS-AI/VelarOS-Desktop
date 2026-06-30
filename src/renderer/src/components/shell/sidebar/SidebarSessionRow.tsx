@@ -1,11 +1,15 @@
 import { type ReactElement, useEffect, useRef, useState } from 'react'
 import {
+  DesktopIcon,
   DotsThreeIcon,
+  FolderOpenIcon,
+  GlobeIcon,
   PencilSimpleIcon,
   SpinnerGapIcon,
   TrashIcon,
 } from '@phosphor-icons/react'
 
+import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import { AppError } from '@velaros/core/error'
 import { Button } from '@velaros/ui/primitives/buttons/Button'
 import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
@@ -35,6 +39,18 @@ import {
 import styles from '@/styles/components/shell/Sidebar.module.css'
 
 const cx = StyleUtils.bindCx(styles)
+
+/** 工作区类型图标：系统→显示器 / 项目→文件夹 / 浏览器→地球。 */
+function renderWorkspaceSpaceIcon(space: WorkspaceSpaceKind): ReactElement {
+  switch (space) {
+    case WorkspaceSpaceKind.Project:
+      return <FolderOpenIcon size={13} weight="bold" />
+    case WorkspaceSpaceKind.Browser:
+      return <GlobeIcon size={13} weight="bold" />
+    default:
+      return <DesktopIcon size={13} weight="bold" />
+  }
+}
 
 interface SidebarSessionRowProps {
   control: SidebarSessionRowControl
@@ -253,6 +269,15 @@ export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactEle
                 {t('sidebar.devSessionBadge')}
               </Text>
             )}
+          </span>
+        )}
+        {!isEditing && (
+          <span
+            className={styles.sessionWorkspaceIcon}
+            aria-hidden="true"
+            title={displayTitle}
+          >
+            {renderWorkspaceSpaceIcon(session.workspaceSpace)}
           </span>
         )}
       </Button>

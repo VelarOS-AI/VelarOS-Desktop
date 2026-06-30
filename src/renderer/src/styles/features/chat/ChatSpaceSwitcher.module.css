@@ -153,22 +153,31 @@
 }
 
 .menuPanel {
-  min-width: 230px;
+  /* 悬浮下拉宽度对齐所在段（widthStrategy="anchor"）；不再用 230px 下限把它撑得比段宽。 */
+  min-width: 0;
 }
 
 .menuList {
   display: flex;
-  min-width: 0;
+  /* 列表铺满面板宽（覆盖原语 min-width，否则会塌到内容宽，选项高亮填不满）。 */
+  width: 100%;
+  min-width: 100%;
   flex-direction: column;
   gap: 2px;
   padding: 4px;
 }
 
 .menuItem {
-  display: grid;
-  grid-template-columns: 16px minmax(0, 1fr) auto 14px;
+  /* flex 兼容两种行：添加动作（+图标 + 文案）与工作区条目（仅名称 + 勾选）。 */
+  display: flex;
+  width: 100%;
   align-items: center;
   gap: 7px;
+}
+
+.menuCheck {
+  /* 勾选推到行尾。 */
+  margin-left: auto;
 }
 
 .menuGlyph {

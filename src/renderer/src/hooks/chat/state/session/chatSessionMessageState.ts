@@ -292,7 +292,7 @@ export function rewindSessionBeforeMessage(
   return {
     session: {
       ...session,
-      title: false ? session.title : deriveSessionTitle(messages),
+      // member.title = 工作区身份名，rewind 不改它；对话名由 folder 层按消息派生。
       updatedAt: now,
       messages,
       messageRunMarkers: session.messageRunMarkers.filter((marker) =>

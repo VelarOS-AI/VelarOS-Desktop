@@ -115,7 +115,11 @@ export function useChatSessionActions({
   const startNewSession = useCallback(
     (kind: ChatSessionKind): string => {
       // 显式「新建」= 新建一个 folder（目录）+ 一个默认 system 成员会话。
-      const { folder, session } = createFreshFolder({ kind, title: resolveWorkspaceBaseTitle(WorkspaceSpaceKind.System) })
+      // 成员（工作区）保留自己的身份名（系统工作区）；对话名由 folder 层按消息派生（空→新会话）。
+      const { folder, session } = createFreshFolder({
+        kind,
+        title: resolveWorkspaceBaseTitle(WorkspaceSpaceKind.System),
+      })
       setState((prev) => ({
         ...prev,
         folders: [folder, ...prev.folders],
@@ -146,7 +150,11 @@ export function useChatSessionActions({
         return
       }
 
-      const { folder, session } = createFreshFolder({ kind, title: resolveWorkspaceBaseTitle(WorkspaceSpaceKind.System) })
+      // 成员（工作区）保留自己的身份名（系统工作区）；对话名由 folder 层按消息派生（空→新会话）。
+      const { folder, session } = createFreshFolder({
+        kind,
+        title: resolveWorkspaceBaseTitle(WorkspaceSpaceKind.System),
+      })
       setState((prev) => {
         const inState = prev.folders.find((entry) => entry.kind === kind)
         if (inState) return { ...prev, activeFolderId: inState.id }

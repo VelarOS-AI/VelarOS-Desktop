@@ -191,18 +191,14 @@ test('space switcher selects the browser chat context before opening browser wor
   )
 })
 
-test('space switcher selects the picked project chat context after adding a root', () => {
+test('space switcher add-project adds the workspace via onAddWorkspace (mounts root on new member)', () => {
   const source = readFileSync(ChatSpaceSwitcherSourcePath, 'utf8')
 
-  assert.match(source, /const pickAndOpenProjectTarget = async \(\): Promise<void> => \{/u)
-  assert.match(source, /const targetPath = await pickAndAddRoot\(\)/u)
-  assert.match(source, /if \(!targetPath\) return/u)
-  assert.match(source, /selectProjectChatContext\(targetPath\)/u)
-  assert.match(
-    source,
-    /const pickAndOpenProjectTarget = async \(\): Promise<void> => \{[\s\S]*onCloseBrowserStartPage\?\.\(\)[\s\S]*selectWorkspaceRootAndLeaveBrowserSite\(targetPath\)/u
-  )
-  assert.match(source, /case 'add-project':[\s\S]*void pickAndOpenProjectTarget\(\)/u)
+  // add-project 与 add-system/add-browser 一致，走 addWorkspaceToFolder：在新建的项目成员上挂载根并切换右侧页面。
+  assert.match(source, /case 'add-project':[\s\S]*onAddWorkspace\?\.\(WorkspaceSpaceKind\.Project\)/u)
+  // 旧的把根挂在「切换前活跃成员」上的流程已移除（那会导致右侧页面不切换）。
+  assert.doesNotMatch(source, /pickAndOpenProjectTarget/u)
+  assert.doesNotMatch(source, /pickAndAddRoot/u)
 })
 
 test('space switcher does not bind the current projection before switching project context', () => {
@@ -240,6 +236,14 @@ test('space switcher menu exposes all roots, browser sites, and add project acti
           rootPath: '/repo-b',
           browserSiteUrl: null,
         },
+        // 一个会话一个浏览器工作区：下拉的浏览器项来自该浏览器成员（URL=当前页），不再按历史网址展开。
+        {
+          id: 'session-browser',
+          space: WorkspaceSpaceKind.Browser,
+          title: 'Browser',
+          rootPath: null,
+          browserSiteUrl: 'https://docs.example.com/path',
+        },
       ],
     },
     workspace: {
@@ -269,8 +273,8 @@ test('space switcher menu exposes all roots, browser sites, and add project acti
       ['add-system', WorkspaceSpaceKind.System, 'Add', false, false, null],
       ['project-root', WorkspaceSpaceKind.Project, 'repo-a', false, false, '/repo-a'],
       ['project-root', WorkspaceSpaceKind.Project, 'repo-b', false, false, '/repo-b'],
-      ['browser-site', WorkspaceSpaceKind.Browser, 'docs.example.com', true, true, 'https://docs.example.com/path'],
-      ['browser-site', WorkspaceSpaceKind.Browser, 'app.other.com', false, false, 'https://app.other.com'],
+      // 仅一个浏览器项（来自浏览器成员），不再因历史 browserSiteUrls 出现重复。
+      ['browser-site', WorkspaceSpaceKind.Browser, 'docs.example.com', false, false, 'https://docs.example.com/path'],
       ['add-browser', WorkspaceSpaceKind.Browser, 'Add', false, false, null],
       ['add-project', WorkspaceSpaceKind.Project, 'Add', false, false, null],
     ]
@@ -392,7 +396,6 @@ test('space switcher owns its contextual root and site menu', () => {
 
   assert.match(source, /BusinessCascadingMenu/u)
   assert.match(source, /resolveChatSpaceSwitcherMenuActions/u)
-  assert.match(source, /pickAndAddRoot/u)
   assert.match(source, /executeMenuAction/u)
   // 模型 A（§12.6 修正）：project 切换走会话内 activeRoot 切换。
   assert.match(source, /selectWorkspaceRootAndLeaveBrowserSite/u)
@@ -402,16 +405,15 @@ test('space switcher owns its contextual root and site menu', () => {
   )
 })
 
-test('space switcher hides the right-side detail when it duplicates the left label', () => {
+test('space switcher menu items show only the workspace name (no left icon / right detail)', () => {
   const source = readFileSync(ChatSpaceSwitcherSourcePath, 'utf8')
 
-  assert.match(source, /resolveChatSpaceSwitcherMenuActionPresentation/u)
-  assert.match(source, /detail:\s*Nullable<string>/u)
-  assert.match(source, /label:\s*action\.label/u)
-  assert.match(
-    source,
-    /\{presentation\.detail \? \(\s*<span className=\{styles\.menuDetail\}>\{presentation\.detail\}<\/span>\s*\) : null\}/u
-  )
+  // 工作区条目仅显示名称（+ 勾选）：去掉了左侧图标与右侧分类标志。
+  assert.doesNotMatch(source, /styles\.menuDetail/u)
+  assert.match(source, /<span className=\{menu\.classes\.itemLabel\}>\{presentation\.label\}<\/span>/u)
+  // 仅「添加工作区 / 起始页」动作保留 + 图标。
+  assert.match(source, /isAddAction/u)
+  assert.match(source, /isAddAction \? \(\s*<span className=\{styles\.menuGlyph\}/u)
 })
 
 test('space switcher can run inside the persistent top-center dock', () => {

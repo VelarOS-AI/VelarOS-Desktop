@@ -11,7 +11,6 @@ import {
   buildAssistantFailureMessage,
   createRuntimeState,
   createTraceEvent,
-  deriveSessionTitle,
 } from './chatSessionState'
 
 function applyAwaitingInputSubmitToSession(
@@ -53,7 +52,7 @@ function applySendStartToSession(
 
   return {
     ...session,
-    title: false ? session.title : deriveSessionTitle(nextMessages),
+    // member.title = 工作区身份名，保持不变；对话名由 folder 层按消息派生。
     updatedAt: startedAt,
     messages: nextMessages,
     isStreaming: true,
@@ -85,10 +84,8 @@ function applyOptimisticUserMessageToSession(
   const baseSession = session.messages.some((message) => message.id === userMessage.id)
     ? session
     : {
+        // member.title = 工作区身份名，保持不变；对话名由 folder 层按消息派生。
         ...session,
-        title: false
-          ? session.title
-          : deriveSessionTitle([...session.messages, userMessage]),
         messages: [...session.messages, userMessage],
       }
 

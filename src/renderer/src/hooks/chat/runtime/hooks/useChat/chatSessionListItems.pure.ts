@@ -1,5 +1,6 @@
 import type { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 
+import { deriveSessionTitle } from '../../../state/session/chatSessionMessageState'
 import type {
   ChatFolder,
   ChatSession,
@@ -88,15 +89,21 @@ export function toSidebarFolderGroups(
   return orderedFolderIds.flatMap((folderId) => {
     const folder = folderById.get(folderId)
     if (!folder) return []
-    const members = folder.memberSessionIds
+    const memberSessions = folder.memberSessionIds
       .map((memberId) => sessionById.get(memberId))
       .filter((session): session is ChatSession => !!session)
-      .flatMap(toChatSessionListItems)
+    const members = memberSessions.flatMap(toChatSessionListItems)
     if (members.isEmpty) return []
+    // 对话名（侧边栏一行）= 活跃成员对话内容派生的主题；为空（新会话）时交由侧边栏兜底文案。
+    // 与 member.title（工作区身份名）解耦：成员行/切换器仍显示工作区自己的名称。
+    const activeMemberSession =
+      memberSessions.find((session) => session.id === folder.activeMemberSessionId) ??
+      memberSessions[0]
+    const conversationTitle = deriveSessionTitle(activeMemberSession?.messages ?? [])
     return [
       {
         folderId: folder.id,
-        title: folder.title,
+        title: conversationTitle,
         kind: folder.kind,
         createdAt: folder.createdAt,
         updatedAt: folder.updatedAt,

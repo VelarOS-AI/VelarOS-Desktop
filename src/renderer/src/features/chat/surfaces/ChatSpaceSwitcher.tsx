@@ -2,9 +2,9 @@ import { type ReactElement, useState } from 'react'
 import {
   CaretDownIcon,
   CheckIcon,
+  DesktopIcon,
   FolderOpenIcon,
   GlobeIcon,
-  HouseIcon,
   PlusIcon,
 } from '@phosphor-icons/react'
 
@@ -59,24 +59,12 @@ interface ChatSpaceSwitcherProps {
 function renderSpaceIcon(space: WorkspaceSpaceKind): ReactElement {
   switch (space) {
     case WorkspaceSpaceKind.System:
-      return <HouseIcon size={13} weight="bold" />
+      return <DesktopIcon size={13} weight="bold" />
     case WorkspaceSpaceKind.Project:
       return <FolderOpenIcon size={13} weight="bold" />
     case WorkspaceSpaceKind.Browser:
       return <GlobeIcon size={13} weight="bold" />
   }
-}
-
-function renderMenuActionIcon(action: ChatSpaceSwitcherMenuAction): ReactElement {
-  if (
-    action.kind === 'add-project' ||
-    action.kind === 'add-system' ||
-    action.kind === 'add-browser' ||
-    action.kind === 'browser-start'
-  )
-    return <PlusIcon size={12} weight="bold" />
-
-  return renderSpaceIcon(action.space)
 }
 
 function normalizeMenuActionText(value: string): string {
@@ -117,7 +105,6 @@ export function ChatSpaceSwitcher({
   const {
     t,
     flyoutWorkspace,
-    pickAndAddRoot,
     selectWorkspaceRootAndLeaveBrowserSite,
     enterBrowserSite,
     setSystemWorkspaceActive,
@@ -168,16 +155,6 @@ export function ChatSpaceSwitcher({
     if (!selectProjectChatContext(targetPath)) return
 
     void selectWorkspaceRootAndLeaveBrowserSite(targetPath).catch(() => undefined)
-  }
-
-  const pickAndOpenProjectTarget = async (): Promise<void> => {
-    const targetPath = await pickAndAddRoot()
-    if (!targetPath) return
-
-    if (!selectProjectChatContext(targetPath)) return
-
-    onCloseBrowserStartPage?.()
-    await selectWorkspaceRootAndLeaveBrowserSite(targetPath)
   }
 
   const switchSpace = (item: ChatSpaceSwitcherItem): void => {
@@ -236,8 +213,10 @@ export function ChatSpaceSwitcher({
         onAddWorkspace?.(WorkspaceSpaceKind.Browser)
         return
       case 'add-project':
-        // 项目走 switcher 自带的选目录 + 挂载流（与历史 add-project 行为一致）。
-        void pickAndOpenProjectTarget().catch(() => undefined)
+        // 与 add-system/add-browser 一致：走 addWorkspaceToFolder，在「新建的项目成员」上挂载根并切换右侧页面。
+        // （旧流程把根挂在切换前的活跃成员上，导致右侧页面不切换。）
+        onCloseBrowserStartPage?.()
+        onAddWorkspace?.(WorkspaceSpaceKind.Project)
     }
   }
   const renderSegmentButton = (item: ChatSpaceSwitcherItem): ReactElement => {
@@ -275,6 +254,12 @@ export function ChatSpaceSwitcher({
         const disabled =
           action.disabled || (action.kind === 'browser-start' && !onOpenBrowserStartPage)
         const presentation = resolveChatSpaceSwitcherMenuActionPresentation(action)
+        // 仅「添加工作区 / 浏览器起始页」这类动作保留 + 图标；工作区条目去掉左图标与右侧分类标志。
+        const isAddAction =
+          action.kind === 'add-system' ||
+          action.kind === 'add-project' ||
+          action.kind === 'add-browser' ||
+          action.kind === 'browser-start'
 
         return (
           <Button
@@ -295,14 +280,15 @@ export function ChatSpaceSwitcher({
               executeMenuAction(action)
             }}
           >
-            <span className={styles.menuGlyph} aria-hidden="true">
-              {renderMenuActionIcon(action)}
-            </span>
-            <span className={menu.classes.itemLabel}>{presentation.label}</span>
-            {presentation.detail ? (
-              <span className={styles.menuDetail}>{presentation.detail}</span>
+            {isAddAction ? (
+              <span className={styles.menuGlyph} aria-hidden="true">
+                <PlusIcon size={12} weight="bold" />
+              </span>
             ) : null}
-            {action.active ? <CheckIcon size={12} weight="bold" /> : null}
+            <span className={menu.classes.itemLabel}>{presentation.label}</span>
+            {action.active ? (
+              <CheckIcon className={styles.menuCheck} size={12} weight="bold" />
+            ) : null}
           </Button>
         )
       })}

@@ -1212,10 +1212,29 @@ export function selectOrCreateFolderMemberSession(
     const existing = state.sessions.find((session) => {
       if (session.folderId !== folderId || session.space !== options.space) return false
       if (options.space === WorkspaceSpaceKind.Project) return session.rootPath?.trim() === projectRef
-      if (options.space === WorkspaceSpaceKind.Browser) return session.browserSiteUrl === browserSiteUrl
+      // 一个会话一个浏览器工作区：folder 内已有任意浏览器成员就复用它，不再按 URL 区分成员。
+      if (options.space === WorkspaceSpaceKind.Browser) return true
       return true
     })
-    if (existing) return selectFolderMemberSession(state, existing.id)
+    if (existing) {
+      // 浏览器工作区导航到新网址时，原地更新该成员的 browserSiteUrl（= 当前所在网址），而非新建成员。
+      if (
+        options.space === WorkspaceSpaceKind.Browser &&
+        browserSiteUrl &&
+        existing.browserSiteUrl !== browserSiteUrl
+      ) {
+        const stateWithUrl: ChatState = {
+          ...state,
+          sessions: state.sessions.map((session) =>
+            session.id === existing.id
+              ? { ...session, browserSiteUrl, updatedAt: Date.now() }
+              : session
+          ),
+        }
+        return selectFolderMemberSession(stateWithUrl, existing.id)
+      }
+      return selectFolderMemberSession(state, existing.id)
+    }
   }
   return createFolderMemberSession(state, folderId, options)
 }

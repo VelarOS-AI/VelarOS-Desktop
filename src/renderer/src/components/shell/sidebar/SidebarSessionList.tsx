@@ -12,10 +12,10 @@ import { createPortal } from 'react-dom'
 import {
   CaretDownIcon,
   CaretRightIcon,
+  DesktopIcon,
   FolderOpenIcon,
   FolderSimpleIcon,
   GlobeIcon,
-  HouseIcon,
   PlusIcon,
   TrashIcon,
 } from '@phosphor-icons/react'
@@ -348,7 +348,8 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
   const renderFolderGroup = (group: (typeof folderGroups)[number]): ReactElement => {
     const folderCollapsed = collapsedFolderIds.has(group.folderId)
     const folderTitle =
-      group.title.trim() || (group.kind === 'dev' ? t('sidebar.newDevSession') : t('sidebar.newChat'))
+      group.title.trim() ||
+      (group.kind === 'dev' ? t('sidebar.newDevSession') : t('sidebar.newConversationTitle'))
     const folderHasActiveMember = group.folderId === activeSessionId
 
     return (
@@ -495,7 +496,7 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
                 className={styles.folderAddItem}
                 onClick={() => addWorkspaceToFolder(addMenu.folderId, WorkspaceSpaceKind.System)}
               >
-                <HouseIcon size={15} />
+                <DesktopIcon size={15} />
                 <span className={styles.folderAddItemTip}>{t('workspace.systemRoot')}</span>
               </button>
               <button

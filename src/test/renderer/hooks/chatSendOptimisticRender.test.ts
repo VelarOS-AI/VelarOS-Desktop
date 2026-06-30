@@ -111,7 +111,8 @@ test('applyOptimisticUserMessageToSession appends the user message and clears st
 
   assert.equal(updated.messages.length, 1)
   assert.equal(updated.messages[0]?.id, userMessage.id)
-  assert.equal(updated.title, '先显示这条消息')
+  // member.title = 工作区身份名，乐观追加不再用首条消息覆盖它（对话名由 folder 层按消息派生）。
+  assert.equal(updated.title, baseSession.title)
   assert.equal(updated.isStreaming, true)
   assert.equal(updated.runtime.status, 'running')
   assert.equal(updated.runtime.teamPhase, 'creating-task')

@@ -70,18 +70,11 @@ export function normalizeManualSessionTitle(title: string): Nullable<string> {
 
 export function applyGeneratedContextTitle(
   session: ChatSession,
-  generatedTitle: Nullable<string>
+  _generatedTitle: Nullable<string>
 ): ChatSession {
-  if (!isString(generatedTitle)) return session
-
-  const normalized = normalizeManualSessionTitle(generatedTitle)
-  if (!normalized || normalized === session.title) return session
-
-  return {
-    ...session,
-    title: normalized,
-    updatedAt: Date.now(),
-  }
+  // member.title = 工作区身份名，不被 AI 语义标题改写；对话名由 folder 层按消息派生。
+  // （AI 对话标题待后续接入 folder 层时再启用。）
+  return session
 }
 
 export function removeQueuedSubmission(

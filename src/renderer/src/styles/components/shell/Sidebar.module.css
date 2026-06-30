@@ -454,6 +454,15 @@ button.sessionMain {
   transform: none;
 }
 
+/* 成员（工作区）行右侧的工作区类型图标：系统/项目/浏览器一目了然。 */
+.sessionWorkspaceIcon {
+  display: inline-flex;
+  margin-inline-start: auto;
+  flex-shrink: 0;
+  align-items: center;
+  color: var(--muted-foreground);
+}
+
 .sessionActions {
   @apply flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity;
   width: var(--shell-sidebar-row-actions-width);
