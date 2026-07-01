@@ -169,7 +169,8 @@ function ChatScrollNavigatorInner({
     const scrollEl = scrollRef.current
     if (!scrollEl) return
 
-    scrollEl.scrollTo({ top: 0, behavior: 'smooth' })
+    // 回顶瞬时跳转：平滑滚动动画无收益，直接到位。
+    scrollEl.scrollTo({ top: 0, behavior: 'auto' })
   }, [scrollRef, transcriptNavigationRef])
 
   const scrollToBottom = useCallback((): void => {
@@ -178,9 +179,10 @@ function ChatScrollNavigatorInner({
     const scrollEl = scrollRef.current
     if (!scrollEl) return
 
+    // 回底瞬时跳转：平滑滚动动画无收益，直接到位。
     scrollEl.scrollTo({
       top: scrollEl.scrollHeight - scrollEl.clientHeight,
-      behavior: 'smooth',
+      behavior: 'auto',
     })
   }, [scrollRef, transcriptNavigationRef])
 

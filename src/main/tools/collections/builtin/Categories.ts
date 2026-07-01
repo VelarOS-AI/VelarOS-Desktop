@@ -1870,6 +1870,33 @@ function resolveWorkspaceRootBootstrapRecommendation(
   }
 }
 
+/** 从结构化工具描述里抽出「示例：」整段，作为换入后首调的正确形状参考。 */
+function extractToolExampleSection(description: string | null | undefined): Nullable<string> {
+  if (!description) return null
+  const block = description
+    .split(/\n{2,}/)
+    .find((section) => section.trimStart().startsWith('示例：'))
+  return block ? block.trim() : null
+}
+
+/**
+ * 为本轮换入的工具各取一条正确调用示例。
+ *
+ * 解决「agent 首次调用某工具时凭摘要猜参数、被 schema 打回、白费一轮」的门槛：换入即把每个
+ * 工具的示例（含确切字段名/必填项/结构形态）回给模型，照抄即可，无需先猜错再重试。
+ */
+function buildPreparedToolExamples(
+  toolNames: readonly string[],
+  cardsById: Map<string, { name: string; description?: string }>
+): Array<{ tool: string; example: string }> {
+  const examples: Array<{ tool: string; example: string }> = []
+  for (const name of toolNames) {
+    const example = extractToolExampleSection(cardsById.get(`tool:${name}`)?.description)
+    if (example) examples.push({ tool: name, example })
+  }
+  return examples
+}
+
 function buildReplaceNextTurnHint(input: {
   preparedTools: readonly string[]
   enabledCapabilities: readonly ToolCategoryId[]
@@ -1887,7 +1914,7 @@ function buildReplaceNextTurnHint(input: {
     return `检测到目标工具缺少 active workspace root；不要重复 page-in 原工具，也不要只发 acknowledge。${input.userActionHint ?? '请用户提供目标项目目录，或先在界面中加入/切换 active workspace root。'}`
   }
 
-  if (!input.preparedTools.isEmpty || !input.enabledCapabilities.isEmpty) return '工具页替换已记录；下一轮 AI SDK tools 会按动态工具空间预算暴露实际可调用工具 schema。'
+  if (!input.preparedTools.isEmpty || !input.enabledCapabilities.isEmpty) return '工具页替换已记录；下一轮 AI SDK tools 会按动态工具空间预算暴露实际可调用工具 schema。preparedToolExamples 给出了每个换入工具的正确调用示例，请照其字段名与结构调用，不要凭摘要猜参数。'
 
   if (!input.recommendedTools.isEmpty) return `没有新的工具页被换入；目标页不可用。下一步直接调用 ${input.recommendedTools.join(', ')}，不要重复 page-in unavailable targets。`
 
@@ -2085,6 +2112,8 @@ async function planToolSpaceReplacement(
     pageIn,
     pageOut,
     preparedTools: [...new Set(preparedTools)],
+    // 换入即给正确示例：照其字段名与结构调用，避免首调凭摘要猜参数被 schema 打回。
+    preparedToolExamples: buildPreparedToolExamples([...preparedToolSet], cardsById),
     pageOutTools: [...new Set(pageOutTools)],
     enabledCapabilities: [...new Set(enabledCapabilities)],
     disabledCapabilities: [...new Set(disabledCapabilities)],

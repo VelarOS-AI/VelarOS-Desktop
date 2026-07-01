@@ -2069,9 +2069,10 @@ test('browser page control tools expose navigation, scrolling, element query, an
     browserTools.browser_act.schema.safeParse({ action: 'navigate', navigationAction: 'goto' }).success,
     false
   )
+  // limit 现在可选（省略用默认上限）；query_elements 仅必填 selector，故 { selector } 即合法。
   assert.equal(
     browserTools.browser_query_elements.schema.safeParse({ selector: 'button' }).success,
-    false
+    true
   )
 
   const navigation = await browserTools.browser_act.execute(

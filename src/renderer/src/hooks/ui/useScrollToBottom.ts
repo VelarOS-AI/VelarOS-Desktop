@@ -15,6 +15,10 @@ import {
 
 const AutoScrollThresholdPx = 24
 const UpwardScrollTolerancePx = 1
+// 内容增长（流式吐字 / 工具卡片插入）触发的 resize / 调度帧里，浏览器滚动锚定会让 scrollTop
+// 轻微向下抖动。用比"用户主动上滑"更宽的容差判定，避免把这种抖动误当成用户上滑而中断跟随
+// （真正的用户上滑幅度远大于此，仍会被滚动事件以 1px 容差精确解除钉底）。
+const ContentGrowthUpwardTolerancePx = 48
 const UnsetRestoreKey = Symbol('unset-scroll-restore-key')
 
 export interface UseScrollToBottomOptions {
@@ -117,7 +121,7 @@ export function useScrollToBottom<T extends HTMLElement>(
       previousScrollTop: lastScrollTopRef.current,
       currentScrollTop,
       isNearBottom: isNearBottom(element),
-      movementTolerancePx: UpwardScrollTolerancePx,
+      movementTolerancePx: ContentGrowthUpwardTolerancePx,
     })
 
     if (!shouldAutoScroll) {
@@ -208,7 +212,7 @@ export function useScrollToBottom<T extends HTMLElement>(
       previousScrollTop: lastScrollTopRef.current,
       currentScrollTop,
       isNearBottom: isNearBottom(element),
-      movementTolerancePx: UpwardScrollTolerancePx,
+      movementTolerancePx: ContentGrowthUpwardTolerancePx,
     })
 
     if (!shouldAutoScroll) {
@@ -232,7 +236,7 @@ export function useScrollToBottom<T extends HTMLElement>(
           scheduledScrollTop,
           currentScrollTop: latestElement.scrollTop,
           isNearBottom: isNearBottom(latestElement),
-          movementTolerancePx: UpwardScrollTolerancePx,
+          movementTolerancePx: ContentGrowthUpwardTolerancePx,
         })
       ) {
         scrollToBottom(latestElement)

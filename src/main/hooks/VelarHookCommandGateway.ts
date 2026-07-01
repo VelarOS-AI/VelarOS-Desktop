@@ -31,6 +31,9 @@ interface VelarHookCommandAdapters {
   getRuntimeStatus: (
     command: Extract<VelarHookCommand, { kind: 'get_runtime_status' }>
   ) => Promise<Record<string, unknown>>
+  waitForIdle: (
+    command: Extract<VelarHookCommand, { kind: 'wait_for_idle' }>
+  ) => Promise<Record<string, unknown>>
   listSessions: (
     command: Extract<VelarHookCommand, { kind: 'list_sessions' }>
   ) => Promise<Record<string, unknown>>
@@ -125,6 +128,8 @@ class VelarHookCommandGateway {
         return this.adapters.resolveConfirmation(command)
       case 'get_runtime_status':
         return this.adapters.getRuntimeStatus(command)
+      case 'wait_for_idle':
+        return this.adapters.waitForIdle(command)
       case 'list_sessions':
         return this.adapters.listSessions(command)
     }
@@ -147,6 +152,7 @@ class VelarHookCommandGateway {
       case 'get_debug':
       case 'resolve_confirmation':
       case 'get_runtime_status':
+      case 'wait_for_idle':
         return null
       default:
         return { code: 'INVALID_COMMAND', message: 'unsupported hook command.' }

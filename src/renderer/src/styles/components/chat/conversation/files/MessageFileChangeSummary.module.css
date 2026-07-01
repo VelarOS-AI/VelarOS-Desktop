@@ -309,6 +309,93 @@
   line-height: inherit;
 }
 
+.diffTokenKeyword {
+  color: #0033b3;
+  font-weight: 500;
+}
+
+.diffTokenOperator {
+  color: #1f2328;
+}
+
+.diffTokenString {
+  color: #067d17;
+}
+
+.diffTokenNumber {
+  color: #1750eb;
+}
+
+.diffTokenComment {
+  color: #707070;
+  font-style: italic;
+}
+
+.diffTokenFunction {
+  color: #795e26;
+}
+
+.diffTokenType,
+.diffTokenTag {
+  color: #007070;
+}
+
+.diffTokenProperty,
+.diffTokenAttribute {
+  color: #871094;
+}
+
+.diffTokenVariable {
+  color: #5f4b8b;
+}
+
+.diffTokenPunctuation {
+  color: color-mix(in srgb, var(--foreground) 68%, transparent);
+}
+
+:global(html[data-theme='dark']) .diffTokenKeyword {
+  color: #cf8efa;
+}
+
+:global(html[data-theme='dark']) .diffTokenOperator {
+  color: #bfc7d5;
+}
+
+:global(html[data-theme='dark']) .diffTokenString {
+  color: #6aab73;
+}
+
+:global(html[data-theme='dark']) .diffTokenNumber {
+  color: #2aacb8;
+}
+
+:global(html[data-theme='dark']) .diffTokenComment {
+  color: #7a808b;
+}
+
+:global(html[data-theme='dark']) .diffTokenFunction {
+  color: #dcdcaa;
+}
+
+:global(html[data-theme='dark']) .diffTokenType,
+:global(html[data-theme='dark']) .diffTokenTag {
+  color: #56c3d6;
+}
+
+:global(html[data-theme='dark']) .diffTokenProperty,
+:global(html[data-theme='dark']) .diffTokenAttribute {
+  color: #bababa;
+}
+
+:global(html[data-theme='dark']) .diffTokenVariable {
+  color: #c8a56c;
+}
+
+.diffRowAdd .diffTokenPunctuation,
+.diffRowRemove .diffTokenPunctuation {
+  color: color-mix(in srgb, var(--foreground) 74%, transparent);
+}
+
 .collapsedRow {
   box-sizing: border-box;
   display: flex;

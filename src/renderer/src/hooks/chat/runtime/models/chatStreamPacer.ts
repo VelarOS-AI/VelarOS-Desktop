@@ -3,10 +3,11 @@
  *
  * 后端把「思考 / 工具 / 正文」按 token 交错下发（sequence 交错）。起搏器策略：
  *
- *  - **思考（reasoning）不进 FIFO、不独占节流**：去重后立即应用，与正文/工具并行渲染，
- *    不再把思考后面的工具/正文压住到思考吐完（否则思考一长，下面就被藏、收尾时一次性闪现）。
- *  - **正文/工具/结构事件归并成块 FIFO**：每帧只渲染队首块，正文按字符预算逐帧吐、
- *    工具/结构事件逐帧应用一个；队首吐空且后面有更新块时出队。
+ *  - **思考 / 正文 / 工具 / 结构事件全部归并成同一条块 FIFO**：每帧只渲染队首块，
+ *    思考与正文都按字符预算逐帧吐字、工具/结构事件逐帧应用一个；队首吐空且后面有更新块时出队。
+ *    思考也进 FIFO（去重后入块、不再每个 token 立即全量 apply）——消除"思考流与被起搏的正文
+ *    并发抢渲染（每 token 一次全量 session 更新）"导致的卡顿与闪现；代价是思考与正文按到达
+ *    顺序串行逐帧吐（模型通常先想后写，因此基本是先把思考打完再打正文）。
  *  - 队首块若仍是最后一个块（还在持续接收），就保持直播逐帧吐。
  *  - 文本积压越大单帧字符预算越大；超上限整批排空（有界滞后）。
  *  - **干净收尾（end/done）平滑收尾**：挂起为 pendingTerminal，等 FIFO 积压逐帧吐完后才
@@ -61,9 +62,7 @@ interface PacerReasoningBlock {
   seq: number
   started?: boolean
   reasoningId: string
-  /** 已登记的全部原始思考文本（用于增量去重）。 */
-  rawText: string
-  /** 尚未吐出的思考文本。 */
+  /** 尚未吐出的思考文本（增量去重在 state.reasoningRawText 完成）。 */
   pendingChars: string
 }
 
@@ -160,17 +159,28 @@ export class ChatStreamPacer {
     const state = this.getSessionState(sessionId)
 
     if (event.type === 'reasoning') {
-      // reasoning 不进 FIFO、不独占节流：去重后立即应用，与 FIFO 里的 tool/text 真实并行渲染，
-      // 不再把思考后面的工具/正文压住到思考吐完。
+      // 思考也进 FIFO，与正文/工具按到达顺序串行逐帧吐字：先按 id 去重只取增量，
+      // 再并入队列（同 id 续接到末尾的思考块），消除"思考每 token 立即全量 apply"
+      // 与被起搏的正文并发抢渲染导致的卡顿/闪现。
       const previousRaw = state.reasoningRawText.get(event.payload.id) ?? ''
       const appendText = getReasoningAppendText(previousRaw, event.payload.text)
-      if (appendText) {
-        state.reasoningRawText.set(event.payload.id, previousRaw + appendText)
-        this.options.applyDeferredLiveEvent(sessionId, {
-          type: 'reasoning',
-          payload: { id: event.payload.id, text: appendText },
+      if (!appendText) return
+
+      state.reasoningRawText.set(event.payload.id, previousRaw + appendText)
+      const reasoningKey = `reasoning:${event.payload.id}`
+      const last = state.blocks.at(-1)
+      if (last?.kind === 'reasoning' && last.key === reasoningKey) {
+        last.pendingChars += appendText
+      } else {
+        this.insertBlock(state, {
+          kind: 'reasoning',
+          key: reasoningKey,
+          seq: sequence,
+          reasoningId: event.payload.id,
+          pendingChars: appendText,
         })
       }
+      this.scheduleSession(sessionId, state)
       return
     }
 

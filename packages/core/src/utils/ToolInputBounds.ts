@@ -166,7 +166,16 @@ function normalizeParameterDescription(description: string): string {
 }
 
 function requiredResultLimit(max: number, description: string) {
-  return z.number().int().positive().max(max).describe(normalizeParameterDescription(description))
+  // 可选 + 以 max 为默认上限：省略 limit 时按 max 兜底（结果仍有界），消除"首次调用必漏 limit
+  // 导致 schema 失败"的门槛；仍可显式传更小的 limit 收窄范围。名字保留 required 仅为兼容既有引用，
+  // 语义上是"有界结果上限"。
+  return z
+    .number()
+    .int()
+    .positive()
+    .max(max)
+    .default(max)
+    .describe(normalizeParameterDescription(description))
 }
 
 /** 必填正整数递归深度，适合要求至少进入一层子目录的工具。 */

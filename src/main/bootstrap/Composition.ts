@@ -171,6 +171,7 @@ class MainComposition {
       host: '127.0.0.1',
       port: resolveVelarHookHttpPort(),
       token: resolveVelarHookToken(),
+      resolveSessionId: (rawSessionId) => chatService.resolveHookMemberSessionId(rawSessionId),
       endpointStore: new VelarHookEndpointStore(resolveVelarHookEndpointFilePath()),
     })
 
@@ -232,6 +233,8 @@ function createVelarHookCommandGateway(
       typedIpc.renderer.send(window.webContents, IpcChannel.Chat_HookSendTask, {
         sessionId: command.sessionId.trim(),
         workspaceRoot: toOptional(normalizeHookText(command.workspaceRoot)),
+        folderId: toOptional(normalizeHookText(command.folderId)),
+        browserSiteUrl: toOptional(normalizeHookText(command.browserSiteUrl)),
         messageId: command.id?.trim() || `hook:${randomUUID()}`,
         message: command.message.trim(),
         timestamp: Date.now(),
@@ -297,6 +300,13 @@ function createVelarHookCommandGateway(
       // KernelRuntimeStatus 是定型接口(无 index 签名),包成 Record 满足 adapter 返回类型。
       const status = await chatService.handleRuntimeStatus({
         sessionId: command.sessionId.trim(),
+      })
+      return { ...status }
+    },
+    waitForIdle: async (command) => {
+      const status = await chatService.handleWaitForRuntimeIdle({
+        sessionId: command.sessionId.trim(),
+        timeoutMs: command.timeoutMs,
       })
       return { ...status }
     },

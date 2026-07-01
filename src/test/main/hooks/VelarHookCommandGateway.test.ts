@@ -28,6 +28,7 @@ test('VelarHookCommandGateway dispatches send_task through the supplied adapter 
     getDebug: async () => ({ found: false }),
     resolveConfirmation: async () => ({ resolved: true, approved: true }),
     getRuntimeStatus: async () => ({ running: false }),
+    waitForIdle: async () => ({ running: false, waited: true, timedOut: false }),
     listSessions: async () => ({ folders: [] }),
     resolveSessionId: async (rawSessionId) => ({ sessionId: rawSessionId, found: true }),
   })
@@ -65,6 +66,7 @@ test('VelarHookCommandGateway rejects invalid commands without calling adapters'
     getDebug: async () => ({ found: false }),
     resolveConfirmation: async () => ({ resolved: true, approved: true }),
     getRuntimeStatus: async () => ({ running: false }),
+    waitForIdle: async () => ({ running: false, waited: true, timedOut: false }),
     listSessions: async () => ({ folders: [] }),
     resolveSessionId: async (rawSessionId) => ({ sessionId: rawSessionId, found: true }),
   })
@@ -100,6 +102,7 @@ test('VelarHookCommandGateway dispatches resolve_confirmation through the suppli
       return { resolved: true, approved: command.approved }
     },
     getRuntimeStatus: async () => ({ running: false }),
+    waitForIdle: async () => ({ running: false, waited: true, timedOut: false }),
     listSessions: async () => ({ folders: [] }),
     resolveSessionId: async (rawSessionId) => ({ sessionId: rawSessionId, found: true }),
   })

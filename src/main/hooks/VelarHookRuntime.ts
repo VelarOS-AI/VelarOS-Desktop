@@ -24,6 +24,8 @@ class VelarHookRuntime {
   private events: VelarHookEvent[] = []
   private nextSequence = 1
   private droppedBeforeSequence = 1
+  /** 事件订阅者（SSE 实时推送等）；recordEvent 追加后同步通知。 */
+  private readonly listeners = new Set<(event: VelarHookEvent) => void>()
 
   constructor(options: VelarHookRuntimeOptions = {}) {
     this.retentionLimit = Math.max(1, Math.floor(options.retentionLimit ?? DefaultRetentionLimit))
@@ -49,7 +51,23 @@ class VelarHookRuntime {
     this.nextSequence += 1
     this.events.push(event)
     this.trimEvents()
-    return this.cloneEvent(event)
+    const snapshot = this.cloneEvent(event)
+    for (const listener of this.listeners) {
+      try {
+        listener(snapshot)
+      } catch {
+        // 单个订阅者(如已断开的 SSE 连接)异常不影响记录与其它订阅者。
+      }
+    }
+    return snapshot
+  }
+
+  /** 订阅新记录的事件（SSE 实时推送）；返回取消订阅函数。 */
+  public subscribe(listener: (event: VelarHookEvent) => void): () => void {
+    this.listeners.add(listener)
+    return () => {
+      this.listeners.delete(listener)
+    }
   }
 
   public listEvents(query: VelarHookEventQuery = {}): VelarHookSnapshot {

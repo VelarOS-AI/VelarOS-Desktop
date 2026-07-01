@@ -337,14 +337,15 @@ function useBaseMarkdownComponents({
       const filePath = !language
         ? normalizeMessageMarkdownFileReference(readCodeText(children))
         : null
+      const renderInlineCode = (content: React.ReactNode): ReactElement => (
+        <code className={className} {...props}>
+          {content}
+        </code>
+      )
 
-      if (!filePath || !onOpenWorkspacePath) return (
-          <code className={className} {...props}>
-            {children}
-          </code>
-        )
+      if (!filePath || !onOpenWorkspacePath) return renderInlineCode(children)
 
-      return (
+      return renderInlineCode(
         <Link
           href={filePath}
           className={styles.markdownFileLink}

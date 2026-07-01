@@ -1,15 +1,19 @@
 import { useCallback, useMemo } from 'react'
 
+import { AppError } from '@velaros/core/error'
 import { Result } from '@velaros/core/result'
 import type { ChatMessage, WorkspaceRootEntry } from '@velaros/core/types'
 
 import { SystemDefaultEditorLightId } from '@shared/constants/defaultEditor'
+import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
 import {
   type ChatActionItem,
   extractChatActionItems,
 } from '@utils/chat/chatActionItems.utils'
 import { formatWorkspacePathForDisplay, resolveWorkspacePath } from '@utils/workspace/workspacePath.utils'
 import { rendererIpc } from '@/ipc'
+
+const log = Log.tag('chat-message-action-view-model')
 
 export interface ChatMessageActionRowViewModel {
   item: ChatActionItem
@@ -41,6 +45,7 @@ export function useChatMessageActionViewModel({
   sessionId,
   workspaceRoots,
 }: UseChatMessageActionViewModelOptions): UseChatMessageActionViewModelReturn {
+  const { messageLatest, tLatest } = useStableGlobalMessageTranslate()
   const actionItems = useMemo(() => extractChatActionItems(message), [message.blocks])
   const actionPathCandidates = useMemo(() => {
     const candidates = new Set<string>()
@@ -67,39 +72,70 @@ export function useChatMessageActionViewModel({
     (path: string) => formatWorkspacePathForDisplay(resolveMessagePath(path), workspaceRoots),
     [resolveMessagePath, workspaceRoots]
   )
+  const notifyOpenError = useCallback(
+    (error: unknown): void => {
+      messageLatest.current.open({
+        title: tLatest.current('chat.fileChangeOpenErrorTitle'),
+        description: AppError.from(error).message,
+        tone: 'error',
+      })
+    },
+    [messageLatest, tLatest]
+  )
   const openWorkspaceStageOrMessagePath = useCallback(
     async (path: string): Promise<void> => {
       const resolvedPath = resolveMessagePath(path)
       if (onOpenWorkspacePath) {
         const workspacePathHandled = await onOpenWorkspacePath(resolvedPath)
-        if (workspacePathHandled !== false) return
+        if (!isFalse(workspacePathHandled)) return
       }
 
-      Result.unwrap(await rendererIpc.workspace.openPath(sessionId, resolvedPath))
+      try {
+        Result.unwrap(await rendererIpc.workspace.openPath(sessionId, resolvedPath))
+      } catch (error) {
+        log.debug('打开消息文件动作失败', { error, path: resolvedPath })
+        notifyOpenError(error)
+      }
     },
-    [onOpenWorkspacePath, resolveMessagePath, sessionId]
+    [notifyOpenError, onOpenWorkspacePath, resolveMessagePath, sessionId]
   )
   const openPathInLight = useCallback(
     async (path: string): Promise<void> => {
       const resolvedPath = resolveMessagePath(path)
       if (onOpenWorkspacePath) {
         const workspacePathHandled = await onOpenWorkspacePath(resolvedPath)
-        if (workspacePathHandled !== false) return
+        if (!isFalse(workspacePathHandled)) return
       }
 
-      Result.unwrap(
-        await rendererIpc.workspace.openPath(sessionId, resolvedPath, {
-          editor: SystemDefaultEditorLightId,
-        })
-      )
+      try {
+        Result.unwrap(
+          await rendererIpc.workspace.openPath(sessionId, resolvedPath, {
+            editor: SystemDefaultEditorLightId,
+          })
+        )
+      } catch (error) {
+        log.debug('用 Light 打开消息文件失败', { error, path: resolvedPath })
+        notifyOpenError(error)
+      }
     },
-    [onOpenWorkspacePath, resolveMessagePath, sessionId]
+    [notifyOpenError, onOpenWorkspacePath, resolveMessagePath, sessionId]
   )
   const revealMessagePath = useCallback(
     async (path: string): Promise<void> => {
-      Result.unwrap(await rendererIpc.workspace.revealPath(sessionId, resolveMessagePath(path)))
+      const resolvedPath = resolveMessagePath(path)
+      if (onOpenWorkspacePath) {
+        const workspacePathHandled = await onOpenWorkspacePath(resolvedPath)
+        if (!isFalse(workspacePathHandled)) return
+      }
+
+      try {
+        Result.unwrap(await rendererIpc.workspace.revealPath(sessionId, resolvedPath))
+      } catch (error) {
+        log.debug('定位消息文件失败', { error, path: resolvedPath })
+        notifyOpenError(error)
+      }
     },
-    [resolveMessagePath, sessionId]
+    [notifyOpenError, onOpenWorkspacePath, resolveMessagePath, sessionId]
   )
   const handleOpenAction = useCallback(
     (item: ChatActionItem): void => {

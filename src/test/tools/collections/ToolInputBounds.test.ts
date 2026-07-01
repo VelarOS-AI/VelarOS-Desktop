@@ -1090,7 +1090,8 @@ test('desktop workspace tool definitions reject examples outside the final schem
       validateDesktopWorkspaceToolExamples(
         'ws_list_files',
         desktopListFilesSchema,
-        [{ path: 'src', recursive: true, maxDepth: 4, maxFiles: 50 }]
+        // limit 现在可选，故用 limit:0（违反 positive 约束）构造一个仍然越界的非法示例。
+        [{ path: 'src', recursive: true, maxDepth: 4, limit: 0 }]
       ),
     /description example.*schema/
   )

@@ -18,11 +18,32 @@ interface VelarHookHttpServerOptions {
   host?: string
   port?: number
   token: string
+  /** 把传入 id（folder 或成员 id）解析到成员会话 id，供 SSE 按成员过滤事件。省略则按原样匹配。 */
+  resolveSessionId?: (rawSessionId: string) => Promise<{ sessionId: string; found: boolean }>
   endpointStore?: {
     write: (record: VelarHookHttpEndpoint & { token: string; updatedAt: number }) => Promise<void>
     remove: () => Promise<void>
   }
 }
+
+/** SSE 心跳间隔；即使无事件也让订阅方知道"还活着"+已空转多久（idleMs）。 */
+const StreamHeartbeatIntervalMs = 10_000
+/** 只推送这几类"有意义的节点"事件；chat 持久化、execution-graph 编排内部等噪声不推。 */
+const StreamRelayEventKinds = new Set(['execution.agent', 'execution.state'])
+/** execution.agent 里这些子类型是高频/低价值（token 增量、内部快照），只刷新 idle 不逐条推。 */
+const StreamNoiseAgentEventTypes = new Set([
+  'text-delta',
+  'reasoning-delta',
+  'turn-context',
+  'assistant-raw',
+  'worker-thread',
+])
+/** runtime 事件里这些 kind 是遥测/重连噪声，不推。 */
+const StreamNoiseRuntimeKinds = new Set([
+  'usage-telemetry',
+  'context-usage-estimate',
+  'reconnecting',
+])
 
 const MaxRequestBodyBytes = 1024 * 1024
 
@@ -97,6 +118,11 @@ class VelarHookHttpServer {
         return
       }
 
+      if (request.method === 'GET' && url.pathname === '/v1/hooks/stream') {
+        await this.handleStream(request, response, url)
+        return
+      }
+
       if (request.method === 'POST' && url.pathname === '/v1/hooks/commands') {
         const command = (await this.readJson(request)) as VelarHookCommand
         this.writeJson(response, 200, await this.options.gateway.execute(command))
@@ -110,6 +136,85 @@ class VelarHookHttpServer {
         error: AppError.getMessage(error),
       })
     }
+  }
+
+  /**
+   * SSE 实时进度流：把该会话的运行事件（phase/tool/turn/done/error/等用户…）实时推给订阅方，
+   * 高频 token 增量只刷新活跃时间、不逐条推；外加每 {@link StreamHeartbeatIntervalMs} 一条 heartbeat
+   * （带 idleMs），即使无事件也让订阅方知道「还活着 + 已空转多久」，由订阅方自行判断卡死并决定 abort。
+   */
+  private async handleStream(
+    request: IncomingMessage,
+    response: ServerResponse,
+    url: URL
+  ): Promise<void> {
+    const rawSessionId = (
+      url.searchParams.get('session') ??
+      url.searchParams.get('sessionId') ??
+      ''
+    ).trim()
+    if (!rawSessionId) {
+      this.writeJson(response, 400, { ok: false, error: 'session is required' })
+      return
+    }
+
+    const resolved = this.options.resolveSessionId
+      ? await this.options.resolveSessionId(rawSessionId)
+      : { sessionId: rawSessionId, found: true }
+    const memberSessionId = resolved.sessionId
+
+    response.writeHead(200, {
+      'Content-Type': 'text/event-stream; charset=utf-8',
+      'Cache-Control': 'no-cache, no-transform',
+      Connection: 'keep-alive',
+      'X-Accel-Buffering': 'no',
+    })
+
+    let lastActivityAt = Date.now()
+    const send = (event: Record<string, unknown>): void => {
+      if (response.writableEnded) return
+      response.write(`data: ${JSON.stringify(event)}\n\n`)
+    }
+
+    send({ type: 'connected', at: Date.now(), sessionId: memberSessionId, found: resolved.found })
+
+    const unsubscribe = this.options.runtime.subscribe((hookEvent) => {
+      if (hookEvent.sessionId !== memberSessionId) return
+      // 任一事件（含被过滤的噪声）都刷新活跃时间，让 idleMs 如实反映「多久没动静」。
+      lastActivityAt = Date.now()
+      const payload = (hookEvent.payload ?? {}) as Record<string, unknown>
+      const isCommandLifecycle = hookEvent.kind.startsWith('command.')
+      // 只推有意义的节点：execution.agent / execution.state / command.*；其余(chat 持久化、
+      // execution-graph 编排内部)不推。
+      if (!StreamRelayEventKinds.has(hookEvent.kind) && !isCommandLifecycle) return
+      if (hookEvent.kind === 'execution.agent') {
+        const agentType = String(payload.type)
+        if (StreamNoiseAgentEventTypes.has(agentType)) return
+        if (agentType === 'runtime' && StreamNoiseRuntimeKinds.has(String(payload.runtimeKind)))
+          return
+      }
+      // 注意：payload 里也有 type/kind，不能直接 spread 覆盖信封字段——嵌套到 payload 下保持清晰。
+      send({
+        type: 'event',
+        at: hookEvent.timestamp,
+        sequence: hookEvent.sequence,
+        hookKind: hookEvent.kind,
+        sessionId: memberSessionId,
+        payload,
+      })
+    })
+
+    const heartbeat = setInterval(() => {
+      send({ type: 'heartbeat', at: Date.now(), idleMs: Date.now() - lastActivityAt })
+    }, StreamHeartbeatIntervalMs)
+
+    const cleanup = (): void => {
+      clearInterval(heartbeat)
+      unsubscribe()
+      if (!response.writableEnded) response.end()
+    }
+    request.on('close', cleanup)
+    request.on('error', cleanup)
   }
 
   private parseEventQuery(url: URL): VelarHookEventQuery {

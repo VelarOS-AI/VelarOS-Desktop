@@ -28,6 +28,7 @@ export type VelarHookCommandKind =
   | 'get_debug'
   | 'resolve_confirmation'
   | 'get_runtime_status'
+  | 'wait_for_idle'
   | 'list_sessions'
 
 export interface VelarHookEvent {
@@ -93,6 +94,13 @@ export interface VelarHookSendTaskCommand extends VelarHookBaseCommand {
   kind: 'send_task'
   message: string
   workspaceRoot?: string
+  /**
+   * 目标 folder（对话）id。给了且该 folder 存在时，把本次 sessionId 作为**新成员**追加进该
+   * folder（一 folder 多工作区成员）；省略则按现状新建独立 folder + 单成员。
+   */
+  folderId?: string
+  /** 浏览器工作区成员的目标站点 URL；给了则把新成员建成 browser 工作区。 */
+  browserSiteUrl?: string
   /** 本次发送的运行参数覆盖；等价 UI composer 的模型/运行模式/思考力度等选择。 */
   config?: VelarHookSendTaskConfig
 }
@@ -139,6 +147,16 @@ export interface VelarHookGetRuntimeStatusCommand extends VelarHookBaseCommand {
   kind: 'get_runtime_status'
 }
 
+/**
+ * 长轮询等待：挂起直到目标会话**空闲**（running=false）、或出现**待确认/待输入**、或到达
+ * timeoutMs 上限才返回，避免调用方 sleep 轮询。返回内容同 get_runtime_status，另带 waited/timedOut。
+ */
+export interface VelarHookWaitForIdleCommand extends VelarHookBaseCommand {
+  kind: 'wait_for_idle'
+  /** 本次等待的最长挂起时间（ms）；省略用服务端默认，服务端会 clamp 到安全上限。 */
+  timeoutMs?: number
+}
+
 /** 列出所有 folder（对话）及其工作区成员（id/space/标题/活跃），用于发现成员会话 id。无需 sessionId。 */
 export interface VelarHookListSessionsCommand {
   kind: 'list_sessions'
@@ -157,6 +175,7 @@ export type VelarHookCommand =
   | VelarHookGetDebugCommand
   | VelarHookResolveConfirmationCommand
   | VelarHookGetRuntimeStatusCommand
+  | VelarHookWaitForIdleCommand
   | VelarHookListSessionsCommand
 
 export interface VelarHookCommandResult {

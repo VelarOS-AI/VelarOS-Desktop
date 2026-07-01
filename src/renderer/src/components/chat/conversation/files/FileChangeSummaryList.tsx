@@ -23,6 +23,12 @@ import { Button } from '@velaros/ui/primitives/buttons/Button'
 import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
 
 import { useEventListener, useTimerScope } from '@hooks/generic'
+import {
+  inferDiffCodeLanguageFromPath,
+  tokenizeDiffCodeLine,
+  type DiffCodeLanguage,
+  type DiffCodeTokenKind,
+} from '@utils/chat/fileChangeDiffHighlight.utils'
 import { StyleUtils } from '@utils/style/style.utils'
 import type { FileDiffRow, FileDiffSummary } from '@utils/workspace/fileChangeDiff.utils'
 import { useI18n } from '@/i18n'
@@ -38,6 +44,20 @@ const DIFF_TABLE_FALLBACK_HEIGHT = 420
 const DIFF_ROW_OVERSCAN = 8
 
 const DIFF_TABLE_SUPPORTS_RESIZE_OBSERVER = !!window.ResizeObserver
+const DIFF_TOKEN_CLASS: Partial<Record<DiffCodeTokenKind, string>> = {
+  attribute: styles.diffTokenAttribute,
+  comment: styles.diffTokenComment,
+  function: styles.diffTokenFunction,
+  keyword: styles.diffTokenKeyword,
+  number: styles.diffTokenNumber,
+  operator: styles.diffTokenOperator,
+  property: styles.diffTokenProperty,
+  punctuation: styles.diffTokenPunctuation,
+  string: styles.diffTokenString,
+  tag: styles.diffTokenTag,
+  type: styles.diffTokenType,
+  variable: styles.diffTokenVariable,
+}
 
 export interface FileChangeSummaryListEntry {
   key: string
@@ -78,13 +98,26 @@ type VirtualDiffItem =
 
 type Translate = ReturnType<typeof useI18n>['t']
 
-const DiffCodeText = memo(
-  ({ text }: { text: string }): ReactElement => (
+const DiffCodeText = memo(({ text, language }: { text: string; language: DiffCodeLanguage }): ReactElement => {
+  const tokens = useMemo(() => tokenizeDiffCodeLine(text, language), [language, text])
+
+  return (
     <span className={styles.diffText}>
-      <span className={styles.diffCode}>{text || ' '}</span>
+      <span className={styles.diffCode}>
+        {tokens.map((token, index) => {
+          const tokenClass = DIFF_TOKEN_CLASS[token.kind]
+          if (!tokenClass) return token.text
+
+          return (
+            <span key={`${index}:${token.kind}`} className={tokenClass}>
+              {token.text}
+            </span>
+          )
+        })}
+      </span>
     </span>
   )
-)
+})
 
 DiffCodeText.displayName = 'FileChangeSummaryDiffCodeText'
 
@@ -117,7 +150,11 @@ function buildVirtualDiffItems(summaries: readonly FileDiffSummary[]): VirtualDi
   return items
 }
 
-function renderVirtualDiffItem(item: VirtualDiffItem, t: Translate): ReactElement {
+function renderVirtualDiffItem(
+  item: VirtualDiffItem,
+  t: Translate,
+  language: DiffCodeLanguage
+): ReactElement {
   if (item.type === 'separator') return <div key={item.key} className={styles.diffSummarySeparator} />
 
   const { row } = item
@@ -140,7 +177,7 @@ function renderVirtualDiffItem(item: VirtualDiffItem, t: Translate): ReactElemen
       <span className={styles.diffMarker}>
         {row.kind === 'add' ? '+' : row.kind === 'remove' ? '-' : ' '}
       </span>
-      <DiffCodeText text={row.text} />
+      <DiffCodeText text={row.text} language={language} />
     </div>
   )
 }
@@ -149,13 +186,14 @@ function renderVisibleDiffItems(
   items: readonly VirtualDiffItem[],
   startIndex: number,
   endIndex: number,
-  t: Translate
+  t: Translate,
+  language: DiffCodeLanguage
 ): ReactElement[] {
   const renderedItems: ReactElement[] = []
 
   for (let index = startIndex; index < endIndex; index += 1) {
     const item = items[index]
-    if (item) renderedItems.push(renderVirtualDiffItem(item, t))
+    if (item) renderedItems.push(renderVirtualDiffItem(item, t, language))
   }
 
   return renderedItems
@@ -230,8 +268,15 @@ function findVisibleItemIndex(offsets: readonly number[], targetOffset: number):
   return Math.min(low, rowCount - 1)
 }
 
-function DiffTable({ summaries }: { summaries: readonly FileDiffSummary[] }): ReactElement {
+function DiffTable({
+  summaries,
+  path,
+}: {
+  summaries: readonly FileDiffSummary[]
+  path: string
+}): ReactElement {
   const { t } = useI18n()
+  const language = useMemo(() => inferDiffCodeLanguageFromPath(path), [path])
   const tableRef = useRef<HTMLDivElement>(null)
   const timers = useTimerScope('FileChangeSummaryList')
   const scrollFrameRef = useRef<TimerLease>(null)
@@ -355,7 +400,13 @@ function DiffTable({ summaries }: { summaries: readonly FileDiffSummary[] }): Re
           className={styles.diffVirtualSpacer}
           style={{ height: visibleWindow.topSpacerHeight }}
         />
-        {renderVisibleDiffItems(items, visibleWindow.startIndex, visibleWindow.endIndex, t)}
+        {renderVisibleDiffItems(
+          items,
+          visibleWindow.startIndex,
+          visibleWindow.endIndex,
+          t,
+          language
+        )}
         <div
           className={styles.diffVirtualSpacer}
           style={{ height: visibleWindow.bottomSpacerHeight }}
@@ -458,7 +509,7 @@ function FileChangeSummaryRow({
       </div>
       {expanded && (
         <div className={styles.fileBody}>
-          <DiffTable summaries={entry.diffSummaries} />
+          <DiffTable summaries={entry.diffSummaries} path={entry.path} />
         </div>
       )}
     </div>

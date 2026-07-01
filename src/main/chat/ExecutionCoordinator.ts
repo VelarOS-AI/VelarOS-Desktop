@@ -285,6 +285,14 @@ class ChatExecutionCoordinator {
     for (const key of ['toolCallId', 'toolName', 'categoryId', 'id', 'code', 'kind']) {
       if (isPresent(record[key])) summary[key] = record[key]
     }
+    // runtime 事件的判别信息（done/error/phase/awaiting-*）在 payload.kind 里，提到顶层，
+    // 让 SSE 订阅方能识别「跑完 / 出错 / 换阶段 / 等用户」等节点，而不只看到笼统的 type=runtime。
+    if (record.type === 'runtime' && isPresent(record.payload) && typeof record.payload === 'object') {
+      const payload = record.payload as Record<string, unknown>
+      if (isPresent(payload.kind)) summary.runtimeKind = payload.kind
+      if (isPresent(payload.phase)) summary.phase = payload.phase
+      if (isString(payload.message)) summary.message = payload.message.truncate(200)
+    }
     if (isString(record.text)) {
       summary.textLength = record.text.length
     }

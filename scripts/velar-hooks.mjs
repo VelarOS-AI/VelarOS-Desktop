@@ -21,6 +21,8 @@ Usage:
   node scripts/velar-hooks.mjs approve --session ID [--workspace-context ID]          # 批准待确认的工具调用
   node scripts/velar-hooks.mjs reject --session ID [--workspace-context ID] [reason]  # 拒绝待确认的工具调用
   node scripts/velar-hooks.mjs runtime --session ID [--workspace-context ID]          # 实时运行态（running/待确认/待输入/排队/后台job）
+  node scripts/velar-hooks.mjs wait --session ID [--timeout-ms N]                       # 长轮询：挂起直到空闲/待确认/待输入/超时才返回（免 sleep 轮询）
+  node scripts/velar-hooks.mjs stream --session ID [--keep] [--timeout-ms N]            # SSE 实时进度流：运行事件+心跳(idleMs)逐行推送，默认遇终态自动结束
   node scripts/velar-hooks.mjs follow --session ID [--workspace-context ID] [--timeout S] [--interval S] [--auto-approve]  # 实时监督循环
   node scripts/velar-hooks.mjs status --session ID [--workspace-context ID]
   node scripts/velar-hooks.mjs transcript --session ID [--workspace-context ID] [--limit N]
@@ -184,6 +186,8 @@ async function main() {
           body: JSON.stringify({
             ...buildScopedCommand('send_task', flags, message),
             workspaceRoot: optionalFlag(flags, 'workspace-root'),
+            folderId: optionalFlag(flags, 'folder'),
+            browserSiteUrl: optionalFlag(flags, 'browser-site'),
             config: buildSendConfig(flags),
           }),
         }),
@@ -261,6 +265,85 @@ async function main() {
         2
       )
     )
+    return
+  }
+
+  if (command === 'wait') {
+    // 长轮询：服务端挂起直到会话空闲/待确认/待输入/超时才返回，免客户端 sleep 轮询。
+    const timeoutMs = optionalFlag(flags, 'timeout-ms')
+    console.log(
+      JSON.stringify(
+        await request('/v1/hooks/commands', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            ...buildScopedCommand('wait_for_idle', flags),
+            timeoutMs: timeoutMs ? Number(timeoutMs) : undefined,
+          }),
+        }),
+        null,
+        2
+      )
+    )
+    return
+  }
+
+  if (command === 'stream') {
+    // SSE 实时进度流：把该会话的运行事件+心跳(带 idleMs)一行一行打印。默认遇到终态
+    // (runtimeKind done/aborted/error)自动结束；--keep 保持连接；--timeout-ms 兜底超时。
+    const session = requireFlag(flags, 'session')
+    const keep = flags['keep'] === true || flags['keep'] === 'true'
+    const timeoutFlag = optionalFlag(flags, 'timeout-ms')
+    const endpoint = await resolveEndpoint()
+    const controller = new AbortController()
+    if (timeoutFlag) setTimeout(() => controller.abort(), Number(timeoutFlag))
+    const res = await fetch(
+      `${endpoint.url}/v1/hooks/stream?session=${encodeURIComponent(session)}`,
+      {
+        headers: { Authorization: `Bearer ${endpoint.token}`, Accept: 'text/event-stream' },
+        signal: controller.signal,
+      }
+    )
+    if (!res.ok || !res.body) throw new Error(`Velar hooks stream failed (${res.status}).`)
+    const TerminalRuntimeKinds = new Set(['done', 'aborted', 'error'])
+    const reader = res.body.getReader()
+    const decoder = new TextDecoder()
+    let buffer = ''
+    try {
+      for (;;) {
+        const { done, value } = await reader.read()
+        if (done) break
+        buffer += decoder.decode(value, { stream: true })
+        let boundary
+        while ((boundary = buffer.indexOf('\n\n')) >= 0) {
+          const block = buffer.slice(0, boundary)
+          buffer = buffer.slice(boundary + 2)
+          for (const line of block.split('\n')) {
+            if (!line.startsWith('data:')) continue
+            const json = line.slice(5).trim()
+            if (!json) continue
+            let event
+            try {
+              event = JSON.parse(json)
+            } catch {
+              continue
+            }
+            console.log(JSON.stringify(event))
+            if (
+              !keep &&
+              event.type === 'event' &&
+              TerminalRuntimeKinds.has(event.payload?.runtimeKind)
+            ) {
+              controller.abort()
+              return
+            }
+          }
+        }
+      }
+    } catch (error) {
+      if (controller.signal.aborted) return
+      throw error
+    }
     return
   }
 

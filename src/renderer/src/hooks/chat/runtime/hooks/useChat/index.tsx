@@ -14,6 +14,7 @@ import type {
   ThinkingBlock,
   ThinkingDepth,
 } from '@velaros/core/types'
+import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import { ContextUsageCompactionPercent } from '@velaros/core/utils/contextUsage'
 
 import { useSystemConfig } from '@hooks/app/provider/AppConfigProvider'
@@ -673,22 +674,68 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
     if (messageText.isBlank) return
     let targetSession = resolveHookTargetMemberSession(stateRef.current, event)
     if (!targetSession) {
-      // hook 发往不存在的目标：把调用方给的 id 作为成员(工作区/chat 单元)会话 id 新建一个干净 folder
-      // （folder 用生成 id）。执行层按成员 id keyed，因此 send/follow/runtime 都能用同一个 id 寻址。
-      const folder = createFolder({ kind: 'chat' })
-      const session = createSession({ id: event.sessionId, folderId: folder.id, kind: 'chat' })
-      const seededFolder: ChatFolder = {
-        ...folder,
-        memberSessionIds: [session.id],
-        activeMemberSessionId: session.id,
+      // hook 发往不存在的目标：把调用方给的 id 作为成员(工作区/chat 单元)会话 id。执行层按成员 id
+      // keyed，因此 send/follow/runtime 都能用同一个 id 寻址。工作区按参数决定：
+      // - workspaceRoot → 项目工作区成员（space=project + rootPath），项目工具可用；
+      // - browserSiteUrl → 浏览器工作区成员；
+      // - 都没有 → 系统工作区成员。
+      const hookProjectRoot = event.workspaceRoot?.trim()
+      const hookBrowserSite = event.browserSiteUrl?.trim()
+      const memberSpaceOptions = hookProjectRoot
+        ? { space: WorkspaceSpaceKind.Project, projectRef: hookProjectRoot }
+        : hookBrowserSite
+          ? { space: WorkspaceSpaceKind.Browser, browserSiteUrl: hookBrowserSite }
+          : {}
+      // 给了 folderId 且该 folder 存在 → 作为**新成员**追加进该 folder（一 folder 多工作区成员）；
+      // 否则新建独立 folder + 单成员（现状）。
+      const requestedFolderId = event.folderId?.trim()
+      const existingFolder = requestedFolderId
+        ? stateRef.current.folders.find((folder) => folder.id === requestedFolderId)
+        : undefined
+
+      if (existingFolder) {
+        const session = createSession({
+          id: event.sessionId,
+          folderId: existingFolder.id,
+          kind: 'chat',
+          ...memberSpaceOptions,
+        })
+        setState((prev) => ({
+          ...prev,
+          folders: prev.folders.map((folder) =>
+            folder.id === existingFolder.id
+              ? {
+                  ...folder,
+                  memberSessionIds: [...folder.memberSessionIds, session.id],
+                  activeMemberSessionId: session.id,
+                }
+              : folder
+          ),
+          sessions: sortSessions([session, ...prev.sessions]),
+          activeFolderId: existingFolder.id,
+        }))
+        targetSession = session
+      } else {
+        const folder = createFolder({ kind: 'chat' })
+        const session = createSession({
+          id: event.sessionId,
+          folderId: folder.id,
+          kind: 'chat',
+          ...memberSpaceOptions,
+        })
+        const seededFolder: ChatFolder = {
+          ...folder,
+          memberSessionIds: [session.id],
+          activeMemberSessionId: session.id,
+        }
+        setState((prev) => ({
+          ...prev,
+          folders: [seededFolder, ...prev.folders],
+          sessions: sortSessions([session, ...prev.sessions]),
+          activeFolderId: seededFolder.id,
+        }))
+        targetSession = session
       }
-      setState((prev) => ({
-        ...prev,
-        folders: [seededFolder, ...prev.folders],
-        sessions: sortSessions([session, ...prev.sessions]),
-        activeFolderId: seededFolder.id,
-      }))
-      targetSession = session
     }
     // 新模型：一个成员会话即一个 chat 单元，sessionId === workspaceContextId === 成员 id。
     const memberId = targetSession.id

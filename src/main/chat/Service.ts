@@ -258,6 +258,50 @@ class ChatService {
   }
 
   /**
+   * 长轮询等待会话空闲：服务端每 {@link PollIntervalMs} 轮询自身运行态，直到 running=false、或出现
+   * 待确认/待输入、或到达 timeoutMs（clamp 到安全上限）才返回；让 hook 调用方一条请求挂起到结束，
+   * 免客户端 sleep 轮询。返回内容同 handleRuntimeStatus，另带 waited/waitedMs/timedOut。
+   */
+  public async handleWaitForRuntimeIdle(payload: {
+    sessionId: string
+    timeoutMs?: number
+  }): Promise<Record<string, unknown>> {
+    const DefaultWaitMs = 110_000
+    const MaxWaitMs = 300_000
+    const PollIntervalMs = 400
+    const timeoutMs = Math.min(MaxWaitMs, Math.max(1_000, payload.timeoutMs ?? DefaultWaitMs))
+    const resolved = await this.resolveHookMemberSessionId(payload.sessionId)
+    // 启动宽限：send 派发到 run 真正 running=true 之间有一小段窗口，此时 running 仍是 false，
+    // 不能误判成「已空闲」立刻返回。宽限期内即使不忙也继续等（待用户处理除外）。
+    const StartupGraceMs = 3_000
+    const startedAt = Date.now()
+
+    for (;;) {
+      const status = await this.kernelSessionBridge.runtimeStatus(resolved.sessionId)
+      const busy =
+        status.running === true ||
+        status.pendingPrompt === true ||
+        (status.queuedInputs ?? 0) > 0
+      const pendingUser = status.hasPendingConfirmation === true || status.hasPendingInput === true
+      const elapsed = Date.now() - startedAt
+      const idleSettled = !busy && elapsed >= StartupGraceMs
+      const timedOut = busy && elapsed >= timeoutMs
+
+      // 收尾条件：id 不存在 / 待用户处理 / 过启动窗口后确认空闲 / 超时。
+      if (!resolved.found || pendingUser || idleSettled || timedOut) return {
+          ...status,
+          found: resolved.found,
+          sessionId: resolved.sessionId,
+          waited: true,
+          waitedMs: elapsed,
+          timedOut,
+        }
+
+      await new Promise<void>((resolve) => setTimeout(resolve, PollIntervalMs))
+    }
+  }
+
+  /**
    * 解析 hook 传入的会话 id 到「成员（工作区）会话 id」：
    * 精确命中成员 → 该成员；否则按 folder（对话）id 取其最近更新的成员（≈活跃成员）；都不命中 found:false。
    * 统一 send（renderer 解析）与读/控命令（main 解析）的 id 语义，并让事件流落到同一成员 id 下。

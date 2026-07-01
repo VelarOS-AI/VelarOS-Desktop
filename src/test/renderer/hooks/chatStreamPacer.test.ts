@@ -113,21 +113,30 @@ function createHarness(options: { streaming?: () => boolean } = {}): Harness {
   return { host, pacer, applied, emittedText, emittedReasoning }
 }
 
-test('reasoning applies immediately without gating the following tool', () => {
+test('reasoning is paced in the FIFO and serializes ahead of the following tool', () => {
   const h = createHarness()
   const thinking = 'abcdefghijklmnopqrstuvwxyz0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'
 
-  // reasoning 不进 FIFO、不独占节流：登记即应用，无需排帧。
+  // 思考也进 FIFO、逐帧吐字（不再每 token 立即整块 apply）。
   h.pacer.enqueueLiveEvent('s', 1, createReasoningEvent('A', thinking))
-  assert.deepEqual(h.emittedReasoning, [thinking])
-
-  // 工具不再被思考压住：下一帧即应用（与思考并行渲染）。
   h.pacer.enqueueLiveEvent('s', 2, createToolEvent('tool-1'))
+
+  // 首帧只吐一段思考、不会一次性全出；工具排在思考之后串行等待。
   h.host.runFrame()
+  assert.ok(h.emittedReasoning.join('').length > 0)
+  assert.ok(h.emittedReasoning.join('').length < thinking.length)
+  assert.deepEqual(h.applied, [])
+
+  let frames = 0
+  while (h.host.frameCount > 0 && frames < 50) {
+    h.host.runFrame()
+    frames += 1
+  }
+  assert.equal(h.emittedReasoning.join(''), thinking)
   assert.deepEqual(h.applied, ['tool:tool-1'])
 })
 
-test('reasoning merges by id (dedup) and applies immediately; text and tool pace after', () => {
+test('reasoning merges by id (dedup) then paces serially before later text and tool', () => {
   const h = createHarness()
 
   h.pacer.enqueueLiveEvent('s', 1, createReasoningEvent('A', 'abcdefghijklmnop'))
@@ -135,19 +144,19 @@ test('reasoning merges by id (dedup) and applies immediately; text and tool pace
   h.pacer.enqueueLiveEvent('s', 3, createToolEvent('tool-1'))
   h.pacer.enqueueLiveEvent('s', 4, createReasoningEvent('A', 'abcdefghijklmnopQRST'))
 
-  // reasoning 立即应用，按 id 去重只补增量 'QRST'。
-  assert.deepEqual(h.emittedReasoning, ['abcdefghijklmnop', 'QRST'])
+  let frames = 0
+  while (h.host.frameCount > 0 && frames < 50) {
+    h.host.runFrame()
+    frames += 1
+  }
 
-  // text/tool 不再被思考压住，按序逐帧吐。
-  h.host.runFrame()
-  assert.deepEqual(h.emittedText, ['visible text'])
-  assert.deepEqual(h.applied, [])
-
-  h.host.runFrame()
+  // 思考按 id 去重（只补增量 QRST），全部逐帧吐完。
+  assert.equal(h.emittedReasoning.join(''), 'abcdefghijklmnopQRST')
+  assert.equal(h.emittedText.join(''), 'visible text')
   assert.deepEqual(h.applied, ['tool:tool-1'])
 })
 
-test('multiple reasoning ids all apply immediately; later text and tool still pace in order', () => {
+test('multiple reasoning ids all pace through the FIFO in sequence order', () => {
   const h = createHarness()
 
   h.pacer.enqueueLiveEvent('s', 1, createReasoningEvent('A', 'abcdefghijklmnop'))
@@ -155,14 +164,14 @@ test('multiple reasoning ids all apply immediately; later text and tool still pa
   h.pacer.enqueueLiveEvent('s', 3, createReasoningEvent('B', 'qrstuvwxyz123456'))
   h.pacer.enqueueLiveEvent('s', 4, createToolEvent('tool-1'))
 
-  // 两个 reasoning id 都立即应用。
-  assert.deepEqual(h.emittedReasoning, ['abcdefghijklmnop', 'qrstuvwxyz123456'])
+  let frames = 0
+  while (h.host.frameCount > 0 && frames < 50) {
+    h.host.runFrame()
+    frames += 1
+  }
 
-  h.host.runFrame()
-  assert.deepEqual(h.emittedText, ['txt'])
-  assert.deepEqual(h.applied, [])
-
-  h.host.runFrame()
+  assert.equal(h.emittedReasoning.join(''), 'abcdefghijklmnopqrstuvwxyz123456')
+  assert.equal(h.emittedText.join(''), 'txt')
   assert.deepEqual(h.applied, ['tool:tool-1'])
 })
 
@@ -206,17 +215,16 @@ test('a clean terminal smooth-drains the backlog over frames then finalizes', ()
   h.pacer.enqueueLiveEvent('s', 3, createToolEvent('tool-1'))
   h.pacer.enqueueLiveEvent('s', 4, createDoneEvent())
 
-  // reasoning 立即；done 不再强排空，挂起待积压吐完。
-  assert.deepEqual(h.emittedReasoning, ['think'])
-  assert.deepEqual(h.emittedText, [])
+  // done 不强排空，挂起待积压吐完；思考也进 FIFO 逐帧吐。
   assert.deepEqual(h.applied, [])
 
-  // 逐帧平滑吐完 text → tool，最后才 finalize（done），正文不再一次性闪现。
+  // 逐帧平滑吐完 reasoning → text → tool，最后才 finalize（done），正文不再一次性闪现。
   let frames = 0
   while (h.host.frameCount > 0 && frames < 50) {
     h.host.runFrame()
     frames += 1
   }
+  assert.equal(h.emittedReasoning.join(''), 'think')
   assert.equal(h.emittedText.join(''), 'txt')
   assert.deepEqual(h.applied, ['tool:tool-1', 'state:done'])
 })

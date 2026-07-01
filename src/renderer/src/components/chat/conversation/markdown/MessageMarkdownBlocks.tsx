@@ -209,6 +209,17 @@ function readStreamingRevealInitialText({
   if (!isStreaming) return targetText
   if (!rememberVisibleText) return ''
 
+  // 首次出现的 revealKey（map 里还没有任何记录）→ 从空开始逐字揭示。
+  // 关键场景：思考揭示门控解除后，正文块才首次挂载，此刻 session 往往已积累整段正文；
+  // 若把它当作"已揭示"返回整段，就会一帧瞬现（正文"一帧出一堆"的根因）。从空开始即可逐字打出。
+  // 已有记录的 key（重挂载 / HMR / 滚出再滚回视口）维持原状：把当前文本视为已揭示，避免重复动画。
+  // 注意：fresh 分支不写 map（保持 useState 惰性初始化在 StrictMode 双调用下幂等），
+  // 由后续揭示流程首帧自行登记可见文本。
+  const hasRevealedBefore =
+    StreamingRevealVisibleTextByKey.has(revealKey) ||
+    StreamingRevealInstantTextLengthByKey.has(revealKey)
+  if (!hasRevealedBefore) return ''
+
   rememberStreamingRevealInstantTextLength(revealKey, targetText)
   return targetText
 }
@@ -812,14 +823,18 @@ function useBaseMarkdownComponents({
       const filePath = !language
         ? normalizeMessageMarkdownFileReference(readCodeText(children))
         : null
+      const codeProps = props as React.ComponentPropsWithoutRef<'code'> & {
+        'data-block'?: unknown
+      }
+      const renderCode = (content: React.ReactNode): ReactElement => (
+        <code className={className} {...props}>
+          {content}
+        </code>
+      )
 
-      if (!filePath || !onOpenWorkspacePath) return (
-          <code className={className} {...props}>
-            {children}
-          </code>
-        )
+      if (codeProps['data-block'] || !filePath || !onOpenWorkspacePath) return renderCode(children)
 
-      return (
+      return renderCode(
         <Link
           href={filePath}
           className={styles.markdownFileLink}

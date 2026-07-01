@@ -212,11 +212,14 @@ function ChatWorkspaceWorkbenchStageContent({
     if (!path || !activeProjectRootPath) return
 
     const autoOpenKey = `${activeProjectRootPath}:${path}`
-    if (lastAutoOpenedPathRef.current === autoOpenKey) return
-    lastAutoOpenedPathRef.current = autoOpenKey
-
     const requestedPath = requestedWorkspacePath?.trim()
     const consumeRequestedPath = requestedPath === path ? onRequestedWorkspacePathConsumed : null
+    if (lastAutoOpenedPathRef.current === autoOpenKey) {
+      consumeRequestedPath?.()
+      return
+    }
+    lastAutoOpenedPathRef.current = autoOpenKey
+
     void handleWorkbenchChatWorkspacePathOpen(path, { quiet: requestedPath !== path }).then(() =>
       consumeRequestedPath?.()
     )

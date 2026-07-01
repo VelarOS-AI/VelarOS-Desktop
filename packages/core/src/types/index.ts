@@ -1208,6 +1208,10 @@ export interface ChatDevSessionUpsertEvent {
 export interface ChatHookSendTaskEvent {
   sessionId: string
   workspaceRoot?: LooseOptional<string>
+  /** 目标 folder id：存在则把 sessionId 作为新成员追加进该 folder（一 folder 多工作区成员）。 */
+  folderId?: LooseOptional<string>
+  /** 浏览器工作区成员的站点 URL；给了则把新成员建成 browser 工作区。 */
+  browserSiteUrl?: LooseOptional<string>
   messageId: string
   message: string
   timestamp: number
