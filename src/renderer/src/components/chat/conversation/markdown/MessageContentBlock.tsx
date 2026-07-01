@@ -8,7 +8,11 @@ import { CapabilityAutoApprovalNoticeCard } from '@components/chat/conversation/
 import { MemorySaveCard } from '@components/chat/conversation/tools/MemorySaveCard'
 import { ScheduledTaskProposalCard } from '@components/chat/conversation/tools/ScheduledTaskProposalCard'
 import { SystemToolInstallSuggestionCard } from '@components/chat/conversation/tools/SystemToolInstallSuggestionCard'
-import { UserActionCard } from '@components/chat/conversation/tools/UserActionCard'
+import { AskUserCarousel } from '@components/chat/conversation/tools/AskUserCarousel'
+import {
+  UserActionCard,
+  type UserActionResolution,
+} from '@components/chat/conversation/tools/UserActionCard'
 import { shouldRenderUserActionCard } from '@components/chat/conversation/tools/userActionCardVisibility'
 import type { ChatMessageRunMarker } from '@hooks/chat/runtime/models/chatTypes'
 import { useTimerScope } from '@hooks/generic'
@@ -154,22 +158,35 @@ const STRUCTURED_BLOCK_RENDERERS = {
     const isActiveBlockingCard = card.blocking && !!ctx.activeUserActionCardIds?.includes(card.id)
     if (!shouldRenderUserActionCard(card, ctx.sessionId, ctx.activeUserActionCardIds)) return null
 
+    const onActionComplete = optionalWhenLazy(
+      isActiveBlockingCard,
+      () => (resolution: UserActionResolution) =>
+        ctx.onResolveUserActionCard?.({
+          cardId: card.id,
+          approved: resolution.approved,
+          actionKind: resolution.actionKind,
+          message: resolution.message,
+          values: resolution.values,
+          timedOut: resolution.timedOut,
+        })
+    )
+
+    if (card.form?.presentation === 'wizard')
+      return (
+        <AskUserCarousel
+          block={userActionBlock}
+          sessionId={ctx.sessionId}
+          disabled={card.blocking && !isActiveBlockingCard}
+          onActionComplete={onActionComplete}
+        />
+      )
+
     return (
       <UserActionCard
         block={userActionBlock}
         sessionId={ctx.sessionId}
         disabled={card.blocking && !isActiveBlockingCard}
-        onActionComplete={
-          optionalWhenLazy(isActiveBlockingCard, () => (resolution) =>
-                ctx.onResolveUserActionCard?.({
-                  cardId: card.id,
-                  approved: resolution.approved,
-                  actionKind: resolution.actionKind,
-                  message: resolution.message,
-                  values: resolution.values,
-                  timedOut: resolution.timedOut,
-                }))
-        }
+        onActionComplete={onActionComplete}
       />
     )
   },

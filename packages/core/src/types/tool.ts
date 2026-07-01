@@ -421,6 +421,8 @@ export interface UserActionFormOption {
   value: string
   label: string
   description?: string
+  /** 模型推荐项：渲染时显示"推荐"标记，帮用户在拿不准时有个默认倾向。 */
+  recommended?: boolean
 }
 
 export interface UserActionFormField {
@@ -443,6 +445,11 @@ export interface UserActionForm {
   submitLabel?: string
   cancelLabel?: string
   fields: UserActionFormField[]
+  /**
+   * 展示形态。'wizard' 表示把 fields 按问题分页，用左右切换的轮播逐题作答、全部填完后统一提交。
+   * 仅 ask_user 提问卡使用；省略时按普通表单一次性平铺渲染。
+   */
+  presentation?: 'wizard'
 }
 
 export interface UserActionCardEnablePromptFeaturesAction {

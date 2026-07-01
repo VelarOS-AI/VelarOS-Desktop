@@ -23,7 +23,7 @@
 }
 
 .cardIcon:global(.velar-action-card-icon) {
-  align-self: center;
+  align-self: flex-start;
   width: 28px;
   height: 28px;
   border-radius: 8px;
@@ -382,16 +382,201 @@
 }
 
 .formOptionLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   color: var(--foreground);
   font-size: 12px;
-  font-weight: 560;
+  font-weight: 400;
   line-height: 1.25;
+}
+
+.formOptionRecommended {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--status-blue) 14%, transparent);
+  color: var(--status-blue);
+  font-size: 10px;
+  font-weight: 500;
+  line-height: 1.4;
+  white-space: nowrap;
 }
 
 .formOptionDescription {
   color: var(--foreground-tertiary);
   font-size: 11px;
   line-height: 1.35;
+}
+
+.wizardPanel {
+  @apply grid;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--background-muted) 40%, transparent);
+}
+
+.wizardQuestionBlock {
+  @apply grid;
+  gap: 8px;
+}
+
+.wizardQuestionRow {
+  @apply flex min-w-0 items-baseline gap-2;
+}
+
+.wizardQuestionNo {
+  flex: 0 0 auto;
+  color: var(--foreground);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.wizardQuestion {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: var(--foreground);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.wizardQuestionTag {
+  flex: 0 0 auto;
+  color: var(--foreground-tertiary);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.35;
+}
+
+.optionButtons {
+  @apply grid;
+  gap: 6px;
+}
+
+.optionButton {
+  @apply flex min-w-0 items-start;
+  gap: 9px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--foreground);
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.16s ease;
+}
+
+.optionLetter {
+  @apply flex items-center justify-center;
+  flex: 0 0 auto;
+  width: 20px;
+  height: 20px;
+  border-radius: 6px;
+  background: var(--background-muted-strong);
+  color: var(--foreground-secondary);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+}
+
+.optionButtonSelected .optionLetter {
+  background: var(--status-blue);
+  color: var(--background);
+}
+
+.optionBody {
+  @apply grid min-w-0;
+  gap: 3px;
+}
+
+.optionButton:hover:not(:disabled) {
+  background: var(--background-muted);
+}
+
+.optionButton:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+.optionButton:disabled {
+  cursor: default;
+  opacity: 0.62;
+}
+
+.optionButtonSelected,
+.optionButtonSelected:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--status-blue) 7%, transparent);
+}
+
+.optionButtonHeader {
+  @apply flex min-w-0 items-center gap-2;
+}
+
+.optionButtonLabel {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: var(--foreground);
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.25;
+}
+
+.optionButtonSelected .optionButtonLabel {
+  color: var(--status-blue);
+}
+
+.optionButtonDesc {
+  color: var(--foreground-tertiary);
+  font-size: 11px;
+  line-height: 1.35;
+}
+
+.wizardStepRow {
+  @apply flex items-center justify-between gap-3;
+}
+
+.wizardStepLabel {
+  color: var(--foreground-tertiary);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.wizardDots {
+  @apply flex items-center gap-1.5;
+}
+
+.wizardDot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--background-muted-strong);
+  transition:
+    background 0.16s ease,
+    transform 0.16s ease;
+}
+
+.wizardDotDone {
+  background: color-mix(in srgb, var(--status-blue) 55%, transparent);
+}
+
+.wizardDotActive {
+  background: var(--status-blue);
+  transform: scale(1.35);
+}
+
+.wizardNav {
+  @apply flex items-center gap-2;
+  margin-top: 2px;
+}
+
+.wizardNavSpacer {
+  flex: 1 1 auto;
 }
 
 .timeoutTrack {

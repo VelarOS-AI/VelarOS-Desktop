@@ -69,7 +69,8 @@ import {
 // 这是可调阈值、不是硬约束：当确需补充准确的工具描述或参数说明时，可在权衡提示词
 // 开销后上调本值。优先保证「描述与实际行为一致」，不要为压字数而牺牲描述准确性。
 // 2026-06-28：接入 7 个 loadable 项目发现/诊断工具(不进每轮常驻面、仅 tool_map 浏览时出现)后 44500→46000。
-const MaxRegisteredToolDescriptionChars = 46_000
+// 2026-07-01：新增常驻 ask_user(专门的"提问卡")后 46000→46500。
+const MaxRegisteredToolDescriptionChars = 46_500
 // 已注册工具总数软上限(含 loadable)。同样可调:接入有价值的 loadable 工具时按需上调。
 // 2026-06-28 接入项目发现/开发诊断 7 个 loadable 工具(discover_projects 等)后 129→136。
 const MaxRegisteredToolCount = 136
@@ -565,6 +566,7 @@ test('resident tool constants are backed by profile exposure metadata', () => {
     'recall_context',
     'request_confirmation',
     'show_user_action_cards',
+    'ask_user',
     'dispatch_agent',
     'workspace_roots',
     'workspace_add_root',

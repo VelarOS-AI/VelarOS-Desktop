@@ -39,6 +39,7 @@ import {
   type ChatTranscriptNavigationHandle,
 } from '@components/chat/conversation/layout/ChatTranscript'
 import type { BrowserScreenshotDisplayMode } from '@components/chat/conversation/tools/BrowserScreenshotGroup'
+import { AskUserCarousel } from '@components/chat/conversation/tools/AskUserCarousel'
 import { UserActionCard } from '@components/chat/conversation/tools/UserActionCard'
 import { groupWorkerThreadsByTranscriptAnchor } from '@components/chat/conversation/worker-threads/workerThreadTimeline.pure'
 import { useAwaitingConfirmationUserActionCards } from '@hooks/chat/conversation/useAwaitingConfirmationUserActionCards'
@@ -383,16 +384,16 @@ export function ChatConversationPane({
       )
 
       if (item.kind === 'user-action-card') {
+        const dockBlock = { type: 'user-action-card' as const, card: item.card }
         dockItems.push({
           id: item.id,
           createdAt: item.createdAt,
-          content: (
-            <UserActionCard
-              block={{ type: 'user-action-card', card: item.card }}
-              sessionId={sessionId}
-              onDismiss={onDismiss}
-            />
-          ),
+          content:
+            item.card.form?.presentation === 'wizard' ? (
+              <AskUserCarousel block={dockBlock} sessionId={sessionId} onDismiss={onDismiss} />
+            ) : (
+              <UserActionCard block={dockBlock} sessionId={sessionId} onDismiss={onDismiss} />
+            ),
         })
         continue
       }

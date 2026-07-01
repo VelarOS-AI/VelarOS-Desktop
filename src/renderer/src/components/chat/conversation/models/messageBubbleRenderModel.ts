@@ -43,6 +43,8 @@ export interface MessageRenderSegmentOptions {
 export interface VisibleMessageBlockOptions {
   hidePlanToolBlocks?: boolean
   hideGoalToolBlocks?: boolean
+  /** 当前仍在等待作答的阻塞式动作卡 id；用于判断卡片是「待答」还是「已答」，据此决定是否隐藏同消息内的叙述文本。 */
+  activeUserActionCardIds?: readonly string[]
 }
 
 export interface GoalCompletionActivitySummary {
@@ -281,28 +283,33 @@ export function getVisibleMessageBlocks(
   showToolDetails: boolean,
   options: VisibleMessageBlockOptions = {}
 ): ContentBlock[] {
-  let hasBlockingUserActionCard = false
-  for (const block of message.blocks) {
-    if (block.type === 'user-action-card' && block.card.blocking) {
-      hasBlockingUserActionCard = true
-      break
-    }
-  }
+  // 阻塞式动作卡（含 ask_user 提问卡）「等待作答期间」，把同一条消息里的 text 叙述隐藏、让卡片成为焦点。
+  // 一旦卡片被作答/解除（不再出现在 activeUserActionCardIds 里），模型在同一条消息追加的最终答复必须照常渲染，
+  // 否则 ask_user 作答后的结论会被吞掉。仅凭 block.card.blocking 无法区分「待答/已答」——它始终为 true。
+  const activeUserActionCardIds = options.activeUserActionCardIds
+  const hasPendingBlockingUserActionCard =
+    !!activeUserActionCardIds &&
+    message.blocks.some(
+      (block) =>
+        block.type === 'user-action-card' &&
+        block.card.blocking &&
+        activeUserActionCardIds.includes(block.card.id)
+    )
 
   const visibleBlocks: ContentBlock[] = []
-  for (const block of message.blocks) {
-    if (block.type === 'workspace-auto-approval') continue
-    if (hasBlockingUserActionCard && block.type === 'text') continue
+  message.blocks.forEach((block) => {
+    if (block.type === 'workspace-auto-approval') return
+    if (hasPendingBlockingUserActionCard && block.type === 'text') return
     if (block.type !== 'tool-call') {
       visibleBlocks.push(block)
-      continue
+      return
     }
 
-    if (options.hidePlanToolBlocks && block.toolName === 'update_plan') continue
-    if (options.hideGoalToolBlocks && isGoalToolStateToolName(block.toolName)) continue
+    if (options.hidePlanToolBlocks && block.toolName === 'update_plan') return
+    if (options.hideGoalToolBlocks && isGoalToolStateToolName(block.toolName)) return
 
     if (showToolDetails && !HiddenToolCallNames.has(block.toolName)) visibleBlocks.push(block)
-  }
+  })
 
   return coalesceTextBlocksAcrossThinking(coalesceWorkspaceEditToolBlocks(visibleBlocks))
 }

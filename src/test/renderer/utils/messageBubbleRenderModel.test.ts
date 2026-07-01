@@ -774,10 +774,19 @@ test('blocking user action cards suppress stale assistant prose in the same mess
     timestamp: 1,
   }
 
-  const visibleBlocks = getVisibleMessageBlocks(message, false)
+  const pendingVisibleBlocks = getVisibleMessageBlocks(message, false, {
+    activeUserActionCardIds: ['user-action-card:browser'],
+  })
 
-  assert.equal(visibleBlocks.length, 1)
-  assert.equal(visibleBlocks[0]?.type, 'user-action-card')
+  assert.equal(pendingVisibleBlocks.length, 1)
+  assert.equal(pendingVisibleBlocks[0]?.type, 'user-action-card')
+
+  // 卡片被作答/解除后（不再出现在 activeUserActionCardIds 里），同消息内的后续答复必须照常渲染。
+  const resolvedVisibleBlocks = getVisibleMessageBlocks(message, false)
+
+  assert.equal(resolvedVisibleBlocks.length, 2)
+  assert.equal(resolvedVisibleBlocks[0]?.type, 'user-action-card')
+  assert.equal(resolvedVisibleBlocks[1]?.type, 'text')
 })
 
 test('visible message blocks coalesce text split by trailing thinking blocks', () => {

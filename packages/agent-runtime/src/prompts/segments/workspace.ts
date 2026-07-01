@@ -62,6 +62,12 @@ function buildWorkspaceToolProtocol(snapshot: RuntimePromptSnapshot): string {
     )
   }
 
+  if (hasRuntimeTool(snapshot, 'ask_user')) {
+    lines.push(
+      '- 决策分叉：遇到真正的岔路口——≥2 个都成立的实现方案、关键需求/约束不明、破坏性或不可逆取舍——用 ask_user 发一张提问卡让用户在选项间拍板（每题 2~5 个互斥选项、每项一句 trade-off），不要在正文里埋选项、也不要按未确认的假设继续改。仅在真分叉处触发；能自行判断的琐碎细节不要问，避免频繁打断。'
+    )
+  }
+
   if (hasWorkspaceInspectCapability(snapshot)) {
     lines.push(
       '- workspace inspect：遵循 ws_list_files/ws_search -> ws_file_stat/ws_read(bounded) -> ws_resolve_target -> ws_build_evidence；路径、目录树、glob 和深度发现用 ws_list_files，limit 必传，深度字段是 maxDepth 不是 depth；使用 query、glob 或 extensions 时必须同时传 maxDepth。ws_read 只用于文件正文窗口读取，字段是 path/range:{startLine,endLine}/maxChars/maxBytes；path 可传单个字符串或字符串数组；不支持 paths、ranges 或顶层 startLine/endLine，也不要把 maxDepth 等目录发现字段传给 read。先定位候选，再有界读取，再解析目标，最后形成带 revision/citation 的 EvidencePack。禁止整文件盲读；读结果 stale:true 必须重读。'

@@ -217,7 +217,8 @@ export function shouldRenderTextAction(action: UserActionCardAction): boolean {
   return (
     action.kind === 'acknowledge' ||
     action.kind === 'enable_prompt_features' ||
-    action.kind === 'reject'
+    action.kind === 'reject' ||
+    action.kind === 'submit_form'
   )
 }
 

@@ -2155,12 +2155,20 @@ export const zhCNMessages = {
   },
   userActionForm: {
     required: '必填',
+    recommended: '推荐',
     requiredError: '请填写此项',
     selectPlaceholder: '请选择',
     invalidNumber: '请输入有效数字',
     minNumber: '不能小于 {min}',
     maxNumber: '不能大于 {max}',
     maxLength: '最多 {max} 个字符',
+    wizardStep: '问题 {current} / {total}',
+    wizardPrev: '上一个',
+    wizardNext: '下一个',
+    wizardSend: '发送',
+    wizardIncomplete: '还有未作答的问题',
+    wizardSingle: '单选',
+    wizardMulti: '多选',
   },
   sessionStickyDock: {
     barLabel: '会话提醒',
@@ -2818,6 +2826,7 @@ export const zhCNMessages = {
       tool_reflect: '反射调用工具',
       show_user_action_card: '推送行动卡片',
       show_user_action_cards: '推送动作卡片组',
+      ask_user: '提问卡',
       propose_scheduled_task: '提议定时任务',
       recall_context: '找回上下文',
       update_plan: '计划',
@@ -3000,6 +3009,8 @@ export const zhCNMessages = {
         '展示一张用户动作卡片；可配置动作、阻塞行为、表单预设/JSON 表单和可选超时。',
       show_user_action_cards:
         '展示一张或多张用户动作卡片；可配置动作、阻塞行为、表单预设/JSON 表单和可选超时。',
+      ask_user:
+        '在决策分叉处给用户几道带选项的问题让其拍板；用户选完把所选回传，用于在多个可行方案间选择。',
       propose_scheduled_task:
         '在对话中提议创建一条定时任务，弹出可编辑确认卡，用户复核/修改并确认后才创建。',
       recall_context:

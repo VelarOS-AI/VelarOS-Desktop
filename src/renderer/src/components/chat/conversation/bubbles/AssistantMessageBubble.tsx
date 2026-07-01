@@ -203,6 +203,7 @@ export function AssistantMessageBubble({
     const visibleBlocks = getVisibleMessageBlocks(message, showToolDetails, {
       hidePlanToolBlocks,
       hideGoalToolBlocks,
+      activeUserActionCardIds,
     })
     const isPlanAwareToolActivityExcluded = createPlanAwareToolActivityExclusionPredicate(
       latestPlanUpdateToolCallId
@@ -221,7 +222,14 @@ export function AssistantMessageBubble({
       lastTextSegmentKey: getLastTextSegmentKey(nextRenderableSegments),
       streamingTextSegmentKey: getStreamingTextSegmentKey(nextRenderableSegments),
     }
-  }, [hideGoalToolBlocks, hidePlanToolBlocks, latestPlanUpdateToolCallId, message, showToolDetails])
+  }, [
+    activeUserActionCardIds,
+    hideGoalToolBlocks,
+    hidePlanToolBlocks,
+    latestPlanUpdateToolCallId,
+    message,
+    showToolDetails,
+  ])
   const hasBrowserScreenshotGroup = useMemo(
     () => hasVisibleBrowserScreenshots(visibleBlocks),
     [visibleBlocks]

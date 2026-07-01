@@ -66,6 +66,8 @@ const userActionFormOptionSchema = z.object({
   value: z.string().trim().min(1).max(120),
   label: z.string().trim().min(1).max(120),
   description: z.string().trim().min(1).max(240).optional(),
+  /** 模型推荐项：渲染时显示"推荐"标记，帮用户在拿不准时有个默认倾向。 */
+  recommended: z.boolean().optional(),
 })
 const userActionFormFieldSchema = z
   .object({
@@ -132,6 +134,7 @@ const userActionFormSchema = z.object({
   submitLabel: z.string().trim().min(1).max(40).optional(),
   cancelLabel: z.string().trim().min(1).max(40).optional(),
   fields: z.array(userActionFormFieldSchema).min(1).max(12),
+  presentation: z.enum(['wizard']).optional(),
 })
 export const presetCardKindSchema = z.enum(['info', 'plugin', 'form', 'confirm']).default('info')
 export const DefaultNonBlockingCardTimeoutMs = 20_000

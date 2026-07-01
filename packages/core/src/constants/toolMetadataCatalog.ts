@@ -132,6 +132,14 @@ const DefaultToolMetadataByName = Object.fromEntries([
       dedicatedRender: true,
     },
   }),
+  metadataEntry('ask_user', {
+    exposure: residentToolExposure(11, CompactAndLargerExposureProfiles),
+    render: {
+      leadingKind: 'user-action',
+      activityKinds: ['user-input'],
+      dedicatedRender: true,
+    },
+  }),
   metadataEntry('update_plan', {
     exposure: discoverableToolExposure(20),
     render: { leadingKind: 'plan', dedicatedRender: true },

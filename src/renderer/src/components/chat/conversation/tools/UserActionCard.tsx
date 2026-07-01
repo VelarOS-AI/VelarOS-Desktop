@@ -171,9 +171,6 @@ function UserActionFormFields({
             <Label className={styles.formLabel} htmlFor={id}>
               {field.label}
             </Label>
-            {field.required ? (
-              <span className={styles.formRequired}>{t('userActionForm.required')}</span>
-            ) : null}
           </div>
         )
         const help = error ? (
@@ -231,7 +228,14 @@ function UserActionFormFields({
                     <div key={option.value} className={styles.formOptionRow}>
                       <Radio size="sm" value={option.value} />
                       <span className={styles.formOptionText}>
-                        <span className={styles.formOptionLabel}>{option.label}</span>
+                        <span className={styles.formOptionLabel}>
+                          {option.label}
+                          {option.recommended ? (
+                            <span className={styles.formOptionRecommended}>
+                              {t('userActionForm.recommended')}
+                            </span>
+                          ) : null}
+                        </span>
                         {option.description ? (
                           <span className={styles.formOptionDescription}>{option.description}</span>
                         ) : null}
@@ -255,9 +259,6 @@ function UserActionFormFields({
                   />
                   <span className={styles.formOptionText}>
                     <span className={styles.formOptionLabel}>{field.label}</span>
-                    {field.required ? (
-                      <span className={styles.formRequired}>{t('userActionForm.required')}</span>
-                    ) : null}
                     {field.help ? (
                       <span className={styles.formOptionDescription}>{field.help}</span>
                     ) : null}
@@ -292,7 +293,14 @@ function UserActionFormFields({
                           }
                         />
                         <span className={styles.formOptionText}>
-                          <span className={styles.formOptionLabel}>{option.label}</span>
+                          <span className={styles.formOptionLabel}>
+                            {option.label}
+                            {option.recommended ? (
+                              <span className={styles.formOptionRecommended}>
+                                {t('userActionForm.recommended')}
+                              </span>
+                            ) : null}
+                          </span>
                           {option.description ? (
                             <span className={styles.formOptionDescription}>
                               {option.description}

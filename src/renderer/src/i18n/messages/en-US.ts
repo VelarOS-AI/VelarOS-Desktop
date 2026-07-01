@@ -2236,12 +2236,20 @@ export const enUSMessages = {
   },
   userActionForm: {
     required: 'Required',
+    recommended: 'Recommended',
     requiredError: 'Fill out this field',
     selectPlaceholder: 'Select an option',
     invalidNumber: 'Enter a valid number',
     minNumber: 'Must be at least {min}',
     maxNumber: 'Must be at most {max}',
     maxLength: 'Up to {max} characters',
+    wizardStep: 'Question {current} / {total}',
+    wizardPrev: 'Back',
+    wizardNext: 'Next',
+    wizardSend: 'Send',
+    wizardIncomplete: 'Some questions are unanswered',
+    wizardSingle: 'Single choice',
+    wizardMulti: 'Multiple choice',
   },
   sessionStickyDock: {
     barLabel: 'Session notices',
@@ -2939,6 +2947,7 @@ export const enUSMessages = {
       tool_reflect: 'Reflect tool',
       show_user_action_card: 'User action card',
       show_user_action_cards: 'User action cards',
+      ask_user: 'Ask user',
       propose_scheduled_task: 'Propose scheduled task',
       recall_context: 'Recall context',
       update_plan: 'Plan',
@@ -3124,6 +3133,8 @@ export const enUSMessages = {
         'Show one user action card with actions, blocking behavior, form presets/JSON forms, and optional timeout.',
       show_user_action_cards:
         'Show one or more user action cards with actions, blocking behavior, form presets/JSON forms, and optional timeout.',
+      ask_user:
+        'Ask the user a few option-based questions at a genuine decision fork; returns their choices.',
       propose_scheduled_task:
         'Propose creating a scheduled task in the conversation via an editable confirmation card; the task is only created after the user reviews, edits, and confirms.',
       recall_context:
