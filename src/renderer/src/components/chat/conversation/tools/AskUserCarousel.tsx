@@ -68,12 +68,15 @@ export function AskUserCarousel({
     page.some((field) => isFieldAnswered(field, viewModel.formValues[field.id]))
   const allAnswered = pages.every(isPageAnswered)
 
-  const navDisabled =
-    viewModel.interactionDisabled || viewModel.settled || !!viewModel.pendingActionKey
-  const formDisabled = viewModel.isFormDisabled
+  // 作答后（settled / 已消费 / 被禁用）锁定选择与发送，但仍允许左右翻页回看各题答案——面板不消失，只禁用。
+  const locked =
+    viewModel.interactionDisabled ||
+    viewModel.settled ||
+    !!viewModel.pendingActionKey ||
+    viewModel.isFormDisabled
+  const formDisabled = locked
+  const sendDisabled = locked || !allAnswered
   const submitEntry = viewModel.actionEntries.find((entry) => entry.action.kind === 'submit_form')
-
-  if (viewModel.isHidden) return null
 
   const primaryField =
     currentPage.find(
@@ -112,7 +115,7 @@ export function AskUserCarousel({
     setPageIndex((current) => Math.max(0, Math.min(current, pages.length - 1) - 1))
   const goNext = (): void => setPageIndex((current) => Math.min(pages.length - 1, current + 1))
   const send = (): void => {
-    if (!submitEntry || navDisabled || !allAnswered) return
+    if (!submitEntry || sendDisabled) return
     viewModel.submitAction(submitEntry)
   }
 
@@ -204,7 +207,7 @@ export function AskUserCarousel({
             size="sm"
             variant="ghost"
             className={styles.actionTextButton}
-            disabled={navDisabled || safeIndex === 0}
+            disabled={safeIndex === 0}
             onClick={goPrev}
           >
             <span className={styles.actionTextButtonIcon} aria-hidden="true">
@@ -220,7 +223,7 @@ export function AskUserCarousel({
               size="sm"
               variant="ghost"
               className={styles.actionTextButton}
-              disabled={navDisabled || !allAnswered}
+              disabled={sendDisabled}
               title={allAnswered ? undefined : t('userActionForm.wizardIncomplete')}
               onClick={send}
             >
@@ -234,7 +237,6 @@ export function AskUserCarousel({
               size="sm"
               variant="ghost"
               className={styles.actionTextButton}
-              disabled={navDisabled}
               onClick={goNext}
             >
               {t('userActionForm.wizardNext')}

@@ -156,7 +156,13 @@ const STRUCTURED_BLOCK_RENDERERS = {
     const userActionBlock = block as Extract<ContentBlock, { type: 'user-action-card' }>
     const card = userActionBlock.card
     const isActiveBlockingCard = card.blocking && !!ctx.activeUserActionCardIds?.includes(card.id)
-    if (!shouldRenderUserActionCard(card, ctx.sessionId, ctx.activeUserActionCardIds)) return null
+    // 提问卡（wizard）作答后不消失、只禁用：跳过"已消费即隐藏"的全局规则，保持挂载并展示用户所选。
+    const isWizardCard = card.form?.presentation === 'wizard'
+    if (
+      !isWizardCard &&
+      !shouldRenderUserActionCard(card, ctx.sessionId, ctx.activeUserActionCardIds)
+    )
+      return null
 
     const onActionComplete = optionalWhenLazy(
       isActiveBlockingCard,
