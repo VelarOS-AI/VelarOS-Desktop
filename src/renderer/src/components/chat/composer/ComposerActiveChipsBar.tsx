@@ -3,7 +3,6 @@ import {
   CodeIcon,
   CursorClickIcon,
   FileCodeIcon,
-  FlowArrowIcon,
   ListChecksIcon,
   TargetIcon,
 } from '@phosphor-icons/react'
@@ -17,7 +16,6 @@ import { Inline } from '@velaros/ui/primitives/layout/Inline'
 import { StyleUtils } from '@utils/style/style.utils'
 import type { MessageKey } from '@/i18n'
 
-import { formatComposerMenuItemHelp } from './addMenu/ComposerMenuItemChrome'
 import type { ChatInputPromptFeatureGroupOption, ChatInputSkillOption } from './chatInputTypes'
 import { ComposerActiveChip } from './ComposerActiveChip'
 import {
@@ -73,14 +71,12 @@ export interface ComposerActiveChipsBarProps {
   goalModeActive: boolean
   onClearPlanMode: () => void
   onClearGoalMode: () => void
-  isOrchestratorModeActive: boolean
   browserElementSelections: BrowserElementSelection[]
   onRemoveBrowserElementSelection?: (id: string) => void
   activePluginOptions: ChatInputPromptFeatureGroupOption[]
   activeSkillOptions: ChatInputSkillOption[]
   lockedPromptFeatures?: ChatPromptFeatureId[]
   updateHtmlArtifacts: (next: boolean) => void
-  updateOrchestratorMode: (next: boolean) => void
   updatePromptFeatureGroup: (option: ChatInputPromptFeatureGroupOption, enabled: boolean) => void
   updateSelectedSkill: (skillId: string, selected: boolean) => void
 }
@@ -95,14 +91,12 @@ function ComposerActiveChipsBarInner({
   goalModeActive,
   onClearPlanMode,
   onClearGoalMode,
-  isOrchestratorModeActive,
   browserElementSelections,
   onRemoveBrowserElementSelection,
   activePluginOptions,
   activeSkillOptions,
   lockedPromptFeatures = EmptyLockedPromptFeatures,
   updateHtmlArtifacts,
-  updateOrchestratorMode,
   updatePromptFeatureGroup,
   updateSelectedSkill,
 }: ComposerActiveChipsBarProps): Nullable<ReactElement> {
@@ -165,28 +159,6 @@ function ComposerActiveChipsBarInner({
                   disabled={disabled}
                   onRemove={onClearGoalMode}
                   removeAriaLabel={t('chat.composerGoalMode')}
-                />,
-              ]
-            : []),
-        ]
-      case 'experimental':
-        return [
-          ...(isOrchestratorModeActive
-            ? [
-                <ComposerActiveChip
-                  key="experimental-orchestrator"
-                  className={resolveComposerFunctionBarChipClassName(slot)}
-                  chipDataPluginId="orchestrator"
-                  title={formatComposerMenuItemHelp(t('chat.composerOrchestratorModeHint'), {
-                    experimental: true,
-                    experimentalLabel: t('chat.composerExperimentalBadge'),
-                  })}
-                  label={t('chat.composerOrchestratorMode')}
-                  icon={<FlowArrowIcon size={12} weight="bold" />}
-                  tone="experimental"
-                  disabled={disabled}
-                  onRemove={() => updateOrchestratorMode(false)}
-                  removeAriaLabel={t('chat.composerOrchestratorMode')}
                 />,
               ]
             : []),

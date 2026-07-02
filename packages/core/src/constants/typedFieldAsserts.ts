@@ -1,11 +1,7 @@
 import { AppError } from '../error'
 import { isString } from '../typeGuards'
 import type { RunProfileId, RunProfileSelectionId, ToolSurfaceProfileId } from '../types'
-import type {
-  BrowserControlMode,
-  ChatPromptFeatureId,
-  CodingOrchestratorMode,
-} from '../types/agent'
+import type { ChatPromptFeatureId } from '../types/agent'
 import type { AutoVerificationMode, ReasoningLevel, ThinkingDepth } from '../types/team'
 
 import { WorkspaceSpaceKind, type WorkspaceSpaceKind as WorkspaceSpaceKindValue } from './workspaceSpaces'
@@ -74,18 +70,6 @@ const AutoVerificationModeValues = ['off', 'remind', 'quick', 'standard'] as con
 const autoVerificationModeField = createTypedEnumAsserts(
   AutoVerificationModeValues,
   'autoVerificationMode'
-)
-
-const BrowserControlModeValues = ['code-first', 'screen-first'] as const satisfies readonly BrowserControlMode[]
-const browserControlModeField = createTypedEnumAsserts(
-  BrowserControlModeValues,
-  'browserControlMode'
-)
-
-const CodingOrchestratorModeValues = ['off', 'on'] as const satisfies readonly CodingOrchestratorMode[]
-const orchestratorModeField = createTypedEnumAsserts(
-  CodingOrchestratorModeValues,
-  'orchestratorMode'
 )
 
 const StoredChatSessionKindValues = [
@@ -165,20 +149,6 @@ const {
 } = autoVerificationModeField
 
 const {
-  is: isBrowserControlMode,
-  assert: assertBrowserControlMode,
-  parseOptional: parseOptionalBrowserControlMode,
-  resolve: resolveBrowserControlMode,
-} = browserControlModeField
-
-const {
-  is: isCodingOrchestratorMode,
-  assert: assertCodingOrchestratorMode,
-  parseOptional: parseOptionalCodingOrchestratorMode,
-  resolve: resolveCodingOrchestratorMode,
-} = orchestratorModeField
-
-const {
   is: isStoredChatSessionKind,
   assert: assertStoredChatSessionKind,
   parseOptional: parseOptionalStoredChatSessionKind,
@@ -242,9 +212,7 @@ function assertChatPromptFeatureIds(
 
 export {
   assertAutoVerificationMode,
-  assertBrowserControlMode,
   assertChatPromptFeatureIds,
-  assertCodingOrchestratorMode,
   assertReasoningLevel,
   assertRunProfileId,
   assertRunProfileSelectionId,
@@ -254,12 +222,8 @@ export {
   assertToolSurfaceProfileId,
   assertWorkspaceSpaceKind,
   AutoVerificationModeValues,
-  BrowserControlModeValues,
-  CodingOrchestratorModeValues,
   createTypedEnumAsserts,
   isAutoVerificationMode,
-  isBrowserControlMode,
-  isCodingOrchestratorMode,
   isReasoningLevel,
   isRunProfileId,
   isRunProfileSelectionId,
@@ -269,8 +233,6 @@ export {
   isToolSurfaceProfileId,
   isWorkspaceSpaceKind,
   parseOptionalAutoVerificationMode,
-  parseOptionalBrowserControlMode,
-  parseOptionalCodingOrchestratorMode,
   parseOptionalReasoningLevel,
   parseOptionalRunProfileId,
   parseOptionalRunProfileSelectionId,
@@ -279,11 +241,9 @@ export {
   parseOptionalThinkingDepth,
   parseOptionalToolSurfaceProfileId,
   parseOptionalWorkspaceSpaceKind,
-  resolveAutoVerificationMode,
-  resolveBrowserControlMode,
-  resolveCodingOrchestratorMode,
   reasoningLevelToThinkingDepth,
   ReasoningLevelValues,
+  resolveAutoVerificationMode,
   resolveReasoningLevel,
   resolveRunProfileId,
   resolveRunProfileSelectionId,

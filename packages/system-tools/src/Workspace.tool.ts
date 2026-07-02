@@ -34,7 +34,6 @@ const workspaceRoots = defineSystemTool<{
     readScopes: ['workspace', 'system'],
     workspace: { mutation: 'none' },
     concurrency: 'safe',
-    phaseHints: ['Discovery', 'Synthesis'],
     reason: 'read-only workspace root listing',
   },
   execute: async ({ action }, ctx) => {
@@ -81,7 +80,6 @@ const workspaceAddRoot = defineSystemTool<{ path: string; reason?: string }>({
     writeScopes: ['workspace'],
     workspace: { mutation: 'none' },
     concurrency: 'unsafe',
-    phaseHints: ['Discovery'],
     reason: 'register a project workspace root without activating it',
   },
   execute: async ({ path, reason }, ctx) => {

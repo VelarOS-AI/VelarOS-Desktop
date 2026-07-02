@@ -16,25 +16,8 @@ interface AgentHistoryCodingSession {
   getWorkspaceExternallyTouchedPaths: () => readonly string[]
 }
 
-type AgentHistoryOrchestratorTraceEffect = {
-  effectKind: string
-  memoryAccess?: string
-}
-
-interface AgentHistoryOrchestratorTrace {
-  toolCallId: string
-  phase: string
-  effect: AgentHistoryOrchestratorTraceEffect
-}
-
-interface AgentHistoryOrchestrator {
-  getSnapshot: () => Nullable<{ mode?: string; phase?: string }>
-  listToolTraces: () => AgentHistoryOrchestratorTrace[]
-}
-
 interface AgentHistoryToolContext {
   codingSession: AgentHistoryCodingSession
-  orchestrator?: LooseOptional<AgentHistoryOrchestrator>
   sessionId?: string
   evidenceLedger?: readonly ChatContextEvidenceRecord[]
   /** Context OS 派生视图已激活时，跳过 conversation 级 fold，避免与 view compaction 重复。 */
@@ -74,43 +57,10 @@ function workspaceSanitizeOptions(
   }
 }
 
-function collectOrchestratorRedactedToolCallIds(toolContext: AgentHistoryToolContext): string[] {
-  const snapshot = toolContext.orchestrator?.getSnapshot()
-  if (!snapshot || snapshot.mode !== 'on') return []
-
-  if (snapshot.phase === 'Discovery' || snapshot.phase === 'Replay') return []
-
-  const traces = toolContext.orchestrator!.listToolTraces()
-  const redactedIds = new Set<string>()
-  for (const trace of traces) {
-    if (trace.phase !== 'Discovery') {
-      continue
-    }
-
-    const effectKind = trace.effect.effectKind
-    const shouldRedact =
-      effectKind === 'read' ||
-      effectKind === 'browser' ||
-      (effectKind === 'memory' && trace.effect.memoryAccess === 'read')
-    if (shouldRedact) {
-      redactedIds.add(trace.toolCallId)
-    }
-  }
-
-  return [...redactedIds]
-}
-
 function modelSanitizeOptions(
   toolContext: AgentHistoryToolContext
 ): SanitizeModelHistoryOptions | undefined {
-  const workspaceOptions = workspaceSanitizeOptions(toolContext.codingSession)
-  const redactedToolCallIds = collectOrchestratorRedactedToolCallIds(toolContext)
-  if (!workspaceOptions && redactedToolCallIds.isEmpty) return undefined
-
-  return {
-    ...(workspaceOptions ?? {}),
-    orchestratorRedactedToolCallIds: optionalWhen((!redactedToolCallIds.isEmpty), redactedToolCallIds),
-  }
+  return workspaceSanitizeOptions(toolContext.codingSession)
 }
 
 export {
@@ -119,11 +69,6 @@ export {
   workspaceSanitizeOptions,
 }
 export type { ModelHistoryRequestPhase, SanitizeModelHistoryOptions }
-export type {
-  AgentHistoryCodingSession,
-  AgentHistoryOrchestrator,
-  AgentHistoryOrchestratorTrace,
-  AgentHistoryToolContext,
-}
+export type { AgentHistoryCodingSession, AgentHistoryToolContext }
 export { workspaceSanitizeOptions as buildWorkspaceHistorySanitizeOptions }
 export { modelSanitizeOptions as buildModelHistorySanitizeOptions }

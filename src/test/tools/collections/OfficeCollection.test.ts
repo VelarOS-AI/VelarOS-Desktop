@@ -125,7 +125,6 @@ function createToolContext(rootPath: string, options: ToolContextOptions = {}): 
       listRoleSkills: () => [],
       readRoleSkill: () => null,
     },
-    browserControlMode: 'code-first',
     hasWorkspaceRoot: () => true,
     isBrowserModeActive: () => false,
     isToolSystemEnabled: () => true,

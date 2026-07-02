@@ -60,7 +60,6 @@ function createContext(
     locale: 'zh-CN',
     grantedPermissions: new Set(permissions),
     selectedSkillIds: [],
-    browserControlMode: 'code-first',
     hasWorkspaceRoot: () => input.hasWorkspaceRoot ?? true,
     isBrowserModeActive: () => false,
     isToolSystemEnabled: () => input.systemEnabled ?? true,

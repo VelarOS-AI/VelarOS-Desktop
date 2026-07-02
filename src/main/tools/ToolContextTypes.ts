@@ -1,10 +1,6 @@
 import type { ModelMessage } from 'ai'
 
-import type {
-  ContextPayloadStore,
-  ToolCapabilityPage,
-  ToolOrchestratorApi,
-} from '@velaros/agent-runtime'
+import type { ContextPayloadStore, ToolCapabilityPage } from '@velaros/agent-runtime'
 import type { SubAgentTypeId } from '@velaros/core/constants/subAgent'
 import type { Logger } from '@velaros/core/logger'
 import type {
@@ -15,7 +11,6 @@ import type {
   AgentSkillDescriptor,
   AgentSurfaceId,
   AppLocale,
-  BrowserControlMode,
   ChatContextEvidenceRecord,
   ChatProviderId,
   ModelRequestOptions,
@@ -316,8 +311,6 @@ export interface ToolContext {
   developerContext?: LooseOptional<AgentDeveloperContext>
   /** 当前 AI surface；用于隔离场景工具、上下文和 prompt。 */
   agentSurfaceId?: LooseOptional<AgentSurfaceId>
-  /** 浏览器操作优先级：默认结构化代码驱动，或屏幕视觉驱动。 */
-  browserControlMode: BrowserControlMode
   /** 本次执行的模型运行时；后台测试上下文可能不注入。 */
   runtime?: ToolRuntimeApi
   /** 已授予权限集合，ToolRegistry 会据此过滤工具。 */
@@ -370,8 +363,6 @@ export interface ToolContext {
   contextViewActive?: boolean
   /** 当前角色信息。 */
   role: ToolRoleApi
-  /** Solo coding workflow orchestrator；未启用时为空。 */
-  orchestrator?: ToolOrchestratorApi
   /** 执行 API；后台查询场景可能为空。 */
   execution: Nullable<ToolExecutionApi>
   /** 列出工具：enabled=本轮可执行，all=当前运行态可用全集，catalog=注册目录全集。 */

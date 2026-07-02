@@ -136,7 +136,6 @@ class ChatExecutionCoordinator {
           surfaceProfile,
           requestOptions: resolved,
           runProfilePolicy,
-          orchestratorMode,
         } = runPlan
 
         const canUsePureChat =
@@ -194,7 +193,6 @@ class ChatExecutionCoordinator {
             workspaceSandboxEnabled: resolved.workspaceSandboxEnabled,
             goalMode: resolved.goalMode,
             space: resolved.space,
-            orchestratorMode,
             // 思考力度 5 档（off/low/medium/high/ultra）与运行模式解耦：
             // reasoningLevel 透传给 adapter 决定 reasoning 开关/力度/预算；
             // 同时映射回团队 3 档 thinkingDepth，供 prompt 段/编码追踪等既有运行时消费方使用。
@@ -207,7 +205,6 @@ class ChatExecutionCoordinator {
             autoMemoryEnabled: resolved.autoMemoryEnabled,
             sessionLineage: request.sessionLineage,
             selectedSkillIds: request.selectedSkillIds,
-            browserControlMode: resolved.browserControlMode,
             toolSurfaceProfile: runProfilePolicy.defaults.toolSurfaceProfile,
             runProfile: resolved.runProfile,
             permissionConfirmationMode:

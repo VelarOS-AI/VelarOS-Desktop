@@ -25,7 +25,6 @@ test('dev workbench keeps chat controls without pure chat capability branching',
   assert.equal(Object.hasOwn(capabilities, 'webSearch'), false)
   assert.equal(Object.hasOwn(capabilities, 'runProfile'), false)
   assert.equal(capabilities.goalMode, true)
-  assert.equal(capabilities.orchestrator, true)
 })
 
 test('memory manager keeps its reduced composer capability set', () => {
@@ -33,7 +32,6 @@ test('memory manager keeps its reduced composer capability set', () => {
 
   assert.equal(Object.hasOwn(capabilities, 'pureChat'), false)
   assert.equal(Object.hasOwn(capabilities, 'webSearch'), false)
-  assert.equal(capabilities.orchestrator, false)
   assert.equal(Object.hasOwn(capabilities, 'runProfile'), false)
   assert.equal(Object.hasOwn(capabilities, 'permissions'), false)
 })

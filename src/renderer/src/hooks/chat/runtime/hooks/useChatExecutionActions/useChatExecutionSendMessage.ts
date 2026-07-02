@@ -171,7 +171,6 @@ export function useChatExecutionSendMessage({
     const normalizedText = submission.displayText.trim()
     const sessionSpace = currentSession.space ?? WorkspaceSpaceKind.Project
     const isSystemSpace = sessionSpace === WorkspaceSpaceKind.System
-    const isProjectSpace = sessionSpace === WorkspaceSpaceKind.Project
     // pureChatMode 与 space 解耦：纯聊天是独立开关（剥离提示特性/技能/agent），
     // 与「在哪个工作区」无关。System 工作区默认仍是完整 Agent。
     const pureChatMode = currentSession.pureChatMode
@@ -418,7 +417,6 @@ export function useChatExecutionSendMessage({
       runProfile: pureChatMode ? 'auto' : submission.runProfile,
       reasoningLevel: submission.thinkingDepth,
       promptFeatures: pureChatMode ? [] : submission.promptFeatures,
-      orchestratorMode: isProjectSpace && !pureChatMode ? submission.orchestratorMode : 'off',
       selectedSkillIds: pureChatMode ? [] : submission.selectedSkillIds,
       agentSurfaceId: toNullable(submission.agentSurfaceId),
       developerContext: toNullable(submission.developerContext),

@@ -175,7 +175,7 @@ test('chat composer places the combined model and run-profile selector in the ac
   assert.doesNotMatch(combinedSelector, /flattenModelOptions/u)
 })
 
-test('composer add menu primary surface owns content, plan, artifacts, goal, orchestration, plugins, and skills', async () => {
+test('composer add menu primary surface owns content, plan, artifacts, goal, plugins, and skills', async () => {
   const {
     COMPOSER_FUNCTION_BAR_CHIP_CONFIG,
     COMPOSER_FUNCTION_BAR_CHIP_ORDER,
@@ -191,7 +191,6 @@ test('composer add menu primary surface owns content, plan, artifacts, goal, orc
       'plan',
       'html-artifact',
       'goal',
-      'orchestrator',
       'plugins',
       'skills',
     ]
@@ -202,7 +201,6 @@ test('composer add menu primary surface owns content, plan, artifacts, goal, orc
       'plan',
       'html-artifact',
       'goal',
-      'experimental',
       'browser-elements',
       'plugins',
       'skills',
@@ -219,7 +217,6 @@ test('composer add menu primary surface owns content, plan, artifacts, goal, orc
       plan: 'execution',
       'html-artifact': 'execution',
       goal: 'execution',
-      experimental: 'legacy',
       'browser-elements': 'legacy',
       plugins: 'legacy',
       skills: 'legacy',
@@ -236,7 +233,6 @@ test('composer add menu primary surface owns content, plan, artifacts, goal, orc
       plan: 'persistent',
       'html-artifact': 'persistent',
       goal: 'persistent',
-      experimental: 'legacy',
       'browser-elements': 'legacy',
       plugins: 'legacy',
       skills: 'legacy',

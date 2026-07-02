@@ -137,7 +137,6 @@ export const OfficeDocumentWriteCapability = {
   },
   canMutateWorkspace: true,
   concurrency: 'unsafe',
-  phaseHints: ['Mutate', 'Synthesis'],
   reason: 'office document creation or conversion',
 } satisfies ToolCapabilitySchema
 

@@ -859,10 +859,6 @@ export const enUSMessages = {
     goalModePreflightCancel: 'Cancel',
     composerRunMode: 'Run mode',
     composerRunModeHint: 'Switch how this message is organized for execution.',
-    composerOrchestratorMode: 'Orchestration',
-    composerOrchestratorModeHint:
-      'When on, the primary agent runs through Discovery→Mutate→Verify orchestration phases instead of a single direct edit loop.',
-    composerOrchestratorSoloOnly: 'Orchestration is available only with Experimental run mode',
     composerExperimentalExpandedOnly:
       'Experimental capabilities are available only in Experimental run mode.',
     composerExperimentalFeatures: 'Experimental',
@@ -934,13 +930,6 @@ export const enUSMessages = {
     composerPluginLatexPdf: 'LaTeX',
     composerPluginBrowser: 'Browser Use',
     composerPluginComputerUse: 'Computer Use',
-    composerBrowserControlModeTitle: 'Browser behavior mode',
-    'composerBrowserControlMode_code-first': 'Code first',
-    'composerBrowserControlMode_code-first_hint':
-      'Default: prefer DOM, selectors, and scripted actions, then fall back to screen, mouse, and visual control when structure fails.',
-    'composerBrowserControlMode_screen-first': 'Screen first',
-    'composerBrowserControlMode_screen-first_hint':
-      'After each browser operation, wait for the page to settle and automatically send a screenshot to the next model step.',
     composerWorkspaceSandbox: 'Workspace Sandbox',
     composerWorkspaceSandboxHint:
       'Runs the primary agent in an isolated Git worktree and writes changes back to the workspace when done.',
@@ -2407,9 +2396,6 @@ export const enUSMessages = {
     runProfileCompact: 'Light',
     runProfileBalanced: 'Balanced',
     runProfileExpanded: 'Experimental',
-    orchestratorModeLabel: 'Orchestration mode',
-    orchestratorModeHint:
-      'When enabled, the primary agent runs through Discovery→Mutate→Verify phases; otherwise it uses the default direct loop.',
     autoMemoryEnabledLabel: 'Auto memory',
     autoMemoryEnabledHint:
       'Allow the runtime to write and reuse project/session memory when appropriate.',
@@ -2960,6 +2946,7 @@ export const enUSMessages = {
       action_card_read_me: 'Action card usage',
       propose_scheduled_task: 'Propose scheduled task',
       recall_context: 'Recall context',
+      distill_context: 'Distill context',
       update_plan: 'Plan',
       get_plan: 'Read plan',
       get_goal: 'Read goal',
@@ -3151,6 +3138,8 @@ export const enUSMessages = {
         'Propose creating a scheduled task in the conversation via an editable confirmation card; the task is only created after the user reviews, edits, and confirms.',
       recall_context:
         'Search or retrieve prior context from this session, including older chat, evidence, tool payloads, compacted context, and terminal logs.',
+      distill_context:
+        'Record distilled key facts plus a progress note, folding digested older tool results into recallable handles to slim future turns.',
       update_plan: 'Create or update the visible plan for a multi-step task.',
       get_plan: 'Read the current visible plan and recommended next step.',
       get_goal: 'Read the current goal-mode objective and terminal status.',

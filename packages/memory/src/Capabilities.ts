@@ -5,7 +5,6 @@ export const MemoryReadCapability = {
   readScopes: ['memory'],
   memoryAccess: 'read',
   concurrency: 'safe',
-  phaseHints: ['Discovery', 'Replay'],
   reason: 'memory read',
 } satisfies ToolCapabilitySchema
 
@@ -15,7 +14,6 @@ export const MemoryWriteCapability = {
   writeScopes: ['memory'],
   memoryAccess: 'write',
   concurrency: 'unsafe',
-  phaseHints: ['Synthesis'],
   reason: 'memory write',
 } satisfies ToolCapabilitySchema
 
@@ -24,7 +22,6 @@ export const KnowledgeReadCapability = {
   readScopes: ['memory', 'workspace'],
   memoryAccess: 'read',
   concurrency: 'safe',
-  phaseHints: ['Discovery', 'Replay'],
   reason: 'knowledge index read',
 } satisfies ToolCapabilitySchema
 
@@ -34,7 +31,6 @@ export const KnowledgeWriteCapability = {
   writeScopes: ['memory'],
   memoryAccess: 'write',
   concurrency: 'unsafe',
-  phaseHints: ['Synthesis'],
   reason: 'knowledge index write',
 } satisfies ToolCapabilitySchema
 

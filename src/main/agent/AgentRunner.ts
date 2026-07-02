@@ -1,11 +1,8 @@
-import { randomUUID } from 'node:crypto'
-
 import type { ModelMessage } from 'ai'
 
 import {
   type AgentRunRecord,
   type CodingContextCoordinator,
-  createOrchestratorRuntimeState,
   type CrewDebugSnapshot,
   extractLatestUserTextFromMessages,
   parseSubAgentToolResult,
@@ -444,15 +441,6 @@ class AgentRunner {
           activeToolCategories: initialActiveToolCategories,
         }
       )
-      const orchestrator = optionalWhen(
-        loopConfig.orchestratorMode === 'on',
-        createOrchestratorRuntimeState({
-          mode: 'on',
-          phase: 'Discovery',
-          phaseRunId: `solo:${sessionId}:${randomUUID()}`,
-          workUnitId: 'solo-work-unit-1',
-        })
-      )
       // 角色配置解析决定主 Agent 允许暴露给模型的工具和角色提示。
       const resolution = this.primaryAgentProfile.resolve({
         browserModeActive,
@@ -535,7 +523,6 @@ class AgentRunner {
           computerRuntime: this.resolveComputerRuntime(),
           execution: loopConfig.execution,
           events,
-          orchestrator,
           workspaceCrew: workspaceCrew
             ? workspaceCrew.runtime.createToolContext(workspaceCrew.sourceInstanceId, true)
             : undefined,
@@ -1150,8 +1137,6 @@ class AgentRunner {
 
     const readonly = input.envelope.constraints.readonly
     const browserTarget = input.targetInstance.spaceKind === WorkspaceSpaceKind.Browser
-    const backgroundBrowserTarget =
-      browserTarget && input.sourceInstance.instanceId !== input.targetInstance.instanceId
     const enabledToolCategories: ToolCategoryId[] = browserTarget
       ? ['general', 'browser']
       : readonly
@@ -1214,7 +1199,6 @@ class AgentRunner {
       abortController: delegateAbortController,
       workspaceSandboxEnabled: !readonly,
       promptFeatures: [],
-      browserControlMode: backgroundBrowserTarget ? 'code-first' : args.config.browserControlMode,
     }
     const targetDispatchConfig: AgentConfig = {
       ...args.dispatchConfig,
@@ -1223,9 +1207,6 @@ class AgentRunner {
       abortController: delegateAbortController,
       workspaceSandboxEnabled: !readonly,
       promptFeatures: [],
-      browserControlMode: backgroundBrowserTarget
-        ? 'code-first'
-        : args.dispatchConfig.browserControlMode,
     }
     const targetToolContextRef: { current: Nullable<ToolContext> } = { current: null }
     const targetToolContext = this.contextHelper.buildToolContext({

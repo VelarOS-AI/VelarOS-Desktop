@@ -14,7 +14,6 @@ import {
   resolveRunProfileForRuntime,
   RunProfileDefinitions,
 } from '@velaros/agent-runtime'
-import { isRunProfileExperimentalFeatureAllowed } from '@velaros/core/constants/runProfiles'
 import type { ToolDescriptor } from '@velaros/core/types'
 
 function toolDescriptor(name: string, overrides: Partial<ToolDescriptor> = {}): ToolDescriptor {
@@ -759,9 +758,4 @@ test('run profiles act as full run profile presets', () => {
   assert.equal(RunProfileDefinitions.expanded.budget.maxSystemPromptChars, null)
   assert.equal(RunProfileDefinitions.expanded.budget.maxToolSchemaChars, null)
   assert.ok(RunProfileDefinitions.expanded.automaticToolCategories.includes('web'))
-})
-
-test('experimental run features require expanded profile', () => {
-  assert.equal(isRunProfileExperimentalFeatureAllowed('expanded', 'orchestrator'), true)
-  assert.equal(isRunProfileExperimentalFeatureAllowed('auto', 'orchestrator'), false)
 })

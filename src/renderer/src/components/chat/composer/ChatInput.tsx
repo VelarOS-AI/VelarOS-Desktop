@@ -1,10 +1,6 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 
-import type {
-  BrowserElementSelection,
-  ChatPromptFeatureId,
-  CodingOrchestratorMode,
-} from '@velaros/core/types'
+import type { BrowserElementSelection, ChatPromptFeatureId } from '@velaros/core/types'
 import { Text } from '@velaros/ui/primitives/display/Text'
 import { Textarea } from '@velaros/ui/primitives/forms/Textarea'
 import { Stack } from '@velaros/ui/primitives/layout/Stack'
@@ -20,7 +16,6 @@ import { useChatInputInsertDraftBridge } from '@hooks/chat/composer/useChatInput
 import { useChatInputVoiceRecognition } from '@hooks/chat/composer/useChatInputVoiceRecognition'
 import { useChatMicrophoneSettingsAction } from '@hooks/chat/composer/useChatMicrophoneSettingsAction'
 import { useComposerAddMenuState } from '@hooks/chat/composer/useComposerAddMenuState'
-import { useComposerOrchestratorMode } from '@hooks/chat/composer/useComposerOrchestratorMode'
 import { useComposerPromptFeatures } from '@hooks/chat/composer/useComposerPromptFeatures'
 import { useComposerSkillSelection } from '@hooks/chat/composer/useComposerSkillSelection'
 import { useLatest, useTimerScope } from '@hooks/generic'
@@ -100,12 +95,6 @@ export interface ChatInputQueueControl {
   onQueuedDraftRunNow?: (id: string) => void | Promise<void>
 }
 
-export interface ChatInputOrchestratorControl {
-  orchestratorMode?: CodingOrchestratorMode
-  canUseOrchestrator?: boolean
-  onOrchestratorModeChange?: (mode: CodingOrchestratorMode) => void
-}
-
 export interface ChatInputExecutionControl {
   goalMode?: boolean
   onGoalModeChange?: (enabled: boolean) => void
@@ -143,7 +132,6 @@ export interface ChatInputControl {
   attachments: ChatInputAttachmentsControl
   queue?: ChatInputQueueControl
   execution?: ChatInputExecutionControl
-  orchestrator?: ChatInputOrchestratorControl
   runProfile?: ChatInputRunProfileControl
   thinkingDepth?: ChatInputThinkingDepthControl
   pureChat?: ChatInputPureChatControl
@@ -252,11 +240,6 @@ export function ChatInput({ control, density = 'default' }: ChatInputProps): Rea
     onQueuedDraftReturnToInput,
     onQueuedDraftRunNow,
   } = control.queue ?? {}
-  const {
-    orchestratorMode = 'off',
-    canUseOrchestrator = false,
-    onOrchestratorModeChange,
-  } = control.orchestrator ?? {}
   const executionControl = control.execution
   const goalMode = !!executionControl?.goalMode
   const onGoalModeChange = executionControl?.onGoalModeChange
@@ -451,18 +434,6 @@ export function ChatInput({ control, density = 'default' }: ChatInputProps): Rea
     onSelectedSkillIdsChange,
   })
   const {
-    isOrchestratorModeActive,
-    updateOrchestratorMode,
-    orchestratorModeSelection,
-    hasOrchestratorControl,
-    canUseOrchestratorMode,
-  } = useComposerOrchestratorMode({
-    orchestratorMode,
-    canUseOrchestrator,
-    onOrchestratorModeChange,
-  })
-
-  const {
     voiceBaseValueRef,
     isVoiceListening,
     voiceInputError,
@@ -514,7 +485,6 @@ export function ChatInput({ control, density = 'default' }: ChatInputProps): Rea
     !!onFilesChange ||
     !!onPromptFeaturesChange ||
     !!onGoalModeChange ||
-    hasOrchestratorControl ||
     (!!onSelectedSkillIdsChange && !!availableSkills.length) ||
     !!quickPrompts.length
   const showVoiceInput = !hideSubmit
@@ -779,11 +749,6 @@ export function ChatInput({ control, density = 'default' }: ChatInputProps): Rea
     canToggleGoalMode: !!onGoalModeChange,
     goalModeActive: goalMode,
     updateGoalMode: onGoalModeChange ?? (() => {}),
-    canToggleOrchestratorMode: hasOrchestratorControl,
-    canUseOrchestratorMode,
-    orchestratorModeActive: isOrchestratorModeActive,
-    updateOrchestratorMode,
-    orchestratorModeSelection,
     canTogglePlugins: !!onPromptFeaturesChange,
     pluginOptions,
     selectedPromptFeatures,
@@ -879,14 +844,12 @@ export function ChatInput({ control, density = 'default' }: ChatInputProps): Rea
             goalModeActive={goalMode}
             onClearPlanMode={handleClearPlanMode}
             onClearGoalMode={handleClearGoalMode}
-            isOrchestratorModeActive={isOrchestratorModeActive}
             browserElementSelections={browserElementSelections}
             onRemoveBrowserElementSelection={onRemoveBrowserElementSelection}
             activePluginOptions={activePluginOptions}
             activeSkillOptions={activeSkillOptions}
             lockedPromptFeatures={lockedPromptFeatures}
             updateHtmlArtifacts={handleHtmlArtifactsChange}
-            updateOrchestratorMode={updateOrchestratorMode}
             updatePromptFeatureGroup={updatePromptFeatureGroup}
             updateSelectedSkill={updateSelectedSkill}
           />
@@ -996,14 +959,12 @@ export function ChatInput({ control, density = 'default' }: ChatInputProps): Rea
                 goalModeActive={goalMode}
                 onClearPlanMode={handleClearPlanMode}
                 onClearGoalMode={handleClearGoalMode}
-                isOrchestratorModeActive={isOrchestratorModeActive}
                 browserElementSelections={browserElementSelections}
                 onRemoveBrowserElementSelection={onRemoveBrowserElementSelection}
                 activePluginOptions={activePluginOptions}
                 activeSkillOptions={activeSkillOptions}
                 lockedPromptFeatures={lockedPromptFeatures}
                 updateHtmlArtifacts={handleHtmlArtifactsChange}
-                updateOrchestratorMode={updateOrchestratorMode}
                 updatePromptFeatureGroup={updatePromptFeatureGroup}
                 updateSelectedSkill={updateSelectedSkill}
               />

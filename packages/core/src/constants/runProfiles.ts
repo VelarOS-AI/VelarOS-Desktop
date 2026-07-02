@@ -1,6 +1,4 @@
 import type {
-  ExperimentalRunFeatureDefinition,
-  ExperimentalRunFeatureId,
   RunProfileBudget,
   RunProfileDefaults,
   RunProfileDefinition,
@@ -34,17 +32,6 @@ const RunProfileSelectionIds = [
   ...RunProfileIds,
 ] as const satisfies readonly RunProfileSelectionId[]
 const DefaultRunProfileSelectionId: RunProfileSelectionId = AutoRunProfileSelectionId
-
-const ExperimentalRunFeatureDefinitions: Record<
-  ExperimentalRunFeatureId,
-  ExperimentalRunFeatureDefinition
-> = {
-  orchestrator: {
-    id: 'orchestrator',
-    label: 'Orchestrator',
-    requiredRunProfile: 'expanded',
-  },
-}
 
 const RunProfileDefinitions: Record<
   RunProfileId,
@@ -170,13 +157,6 @@ function getRunProfileAutomaticToolCategories(
   return getRunProfileDefinition(profile).automaticToolCategories
 }
 
-function isRunProfileExperimentalFeatureAllowed(
-  profile: RunProfileSelectionId,
-  feature: ExperimentalRunFeatureId
-): boolean {
-  return profile === ExperimentalRunFeatureDefinitions[feature].requiredRunProfile
-}
-
 function resolveRunProfileContextWindow(input: {
   contextWindow?: LooseOptional<number>
   model?: LooseOptional<string>
@@ -267,13 +247,11 @@ export {
   AutoRunProfileSelectionId,
   DefaultRunProfileId,
   DefaultRunProfileSelectionId,
-  ExperimentalRunFeatureDefinitions,
   getRunProfileAutomaticToolCategories,
   getRunProfileBudget,
   getRunProfileDefaults,
   getRunProfileDefinition,
   getRunProfileSelectionDefaults,
-  isRunProfileExperimentalFeatureAllowed,
   resolveRunProfileForRuntime,
   resolveRunProfilePolicyForRuntime,
   RunProfileDefinitions,

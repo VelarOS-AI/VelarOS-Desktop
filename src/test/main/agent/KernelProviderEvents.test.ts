@@ -1974,7 +1974,6 @@ function createQueryTurnToolContext() {
   return {
     abortSignal: new AbortController().signal,
     sessionId: 'query/cache key',
-    browserControlMode: 'code-first',
     browser: {
       isActive: () => false,
       captureScreenshot: async () => {

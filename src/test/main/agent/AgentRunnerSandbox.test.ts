@@ -615,7 +615,6 @@ test('AgentRunner registers browser crew instances and injects a browser lease g
     ], {
       sessionId: 'session-1',
       windowId: 1,
-      browserControlMode: 'screen-first',
       workspaceSandboxEnabled: false,
       execution: { executionId: 'execution-1' } as any,
     } as any, {
@@ -627,7 +626,6 @@ test('AgentRunner registers browser crew instances and injects a browser lease g
     assert.equal(crewResult?.summary, 'browser inspected Example')
     assert.equal(dispatches[0]?.input?.subagentType, 'browser')
     assert.deepEqual(dispatches[0]?.input?.toolCategories, ['browser'])
-    assert.equal(dispatches[0]?.config?.browserControlMode, 'code-first')
     assert.equal(backgroundLaunches.length, 1)
     assert.equal(backgroundLaunches[0]?.[0], dispatches[0]?.parentCtx?.sessionId)
     assert.deepEqual(browserActions, ['model-action', `inspect:${dispatches[0]?.parentCtx?.sessionId}`])

@@ -6,7 +6,6 @@ import type {
   AgentSkillDescriptor,
   AgentSurfaceId,
   AppLocale,
-  BrowserControlMode,
   RunProfileId,
   SystemToolPromptHint,
   ThinkingDepth,
@@ -75,7 +74,6 @@ export interface RuntimePromptSnapshot {
   developerContext: Nullable<AgentDeveloperContext>
   agentSurfaceId: AgentSurfaceId
   browserModeActive: boolean
-  browserControlMode?: BrowserControlMode
   browserUrl: Nullable<string>
   browserWorkspaceRoot: Nullable<string>
   browserIntentHint: Nullable<BrowserIntentHint>

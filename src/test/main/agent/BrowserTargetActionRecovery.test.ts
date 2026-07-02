@@ -98,7 +98,6 @@ test('recoverBrowserTargetActionMiss reports matched clicks with no observable e
 test('BrowserToolResultEnhancer enriches matched browser_act target effects', async () => {
   const enhancer = new BrowserToolResultEnhancer({
     ctx: {
-      browserControlMode: 'code-first',
       browser: {
         isActive: () => {
           throw new Error('matched action should not require coordinate recovery')
@@ -134,7 +133,6 @@ test('BrowserToolResultEnhancer reports covered target clicks without coordinate
   const enhancer = new BrowserToolResultEnhancer({
     ctx: {
       abortSignal: new AbortController().signal,
-      browserControlMode: 'code-first',
       browser: {
         isActive: () => true,
         captureScreenshot: async () => {

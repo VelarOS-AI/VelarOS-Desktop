@@ -12,14 +12,12 @@ import { test } from 'bun:test'
 
 function createPureChatExclusiveDraftPatch(): {
   pureChatMode: boolean
-  orchestratorMode: 'off'
   goalMode: boolean
   promptFeatures: []
   selectedSkillIds: []
 } {
   return {
     pureChatMode: true,
-    orchestratorMode: 'off',
     goalMode: false,
     promptFeatures: [],
     selectedSkillIds: [],
@@ -29,7 +27,6 @@ function createPureChatExclusiveDraftPatch(): {
 test('pure chat patch clears agent execution options', () => {
   const patch = createPureChatExclusiveDraftPatch()
   assert.equal(patch.pureChatMode, true)
-  assert.equal(patch.orchestratorMode, 'off')
   assert.equal(patch.goalMode, false)
   assert.deepEqual(patch.promptFeatures, [])
   assert.deepEqual(patch.selectedSkillIds, [])

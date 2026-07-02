@@ -39,6 +39,5 @@ test('composer surface wires the HTML artifact repair bridge as an idle side cha
   assert.doesNotMatch(bridgeSource, /\.then\(\(sent\)/u)
   assert.match(bridgeSource, /buildComposerMessage/u)
   assert.match(bridgeSource, /promptFeatures:\s*\['html-artifact'\]/u)
-  assert.match(bridgeSource, /orchestratorMode:\s*'off'/u)
   assert.match(bridgeSource, /isGuidance:\s*true/u)
 })

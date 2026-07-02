@@ -560,7 +560,6 @@ test('ChatExecutionCoordinator routes chat requests into SoloExecutionService', 
     locale: 'en-US',
     model: 'override-model',
     thinkingDepth: 'deep',
-    orchestratorMode: 'off',
     developerContext: 'dev-workbench',
     messages: [createUserMessage('hello')],
   } satisfies ChatSendRequest)
@@ -574,7 +573,6 @@ test('ChatExecutionCoordinator routes chat requests into SoloExecutionService', 
   assert.equal(soloParams.config.sessionId, 'session-1')
   assert.equal(soloParams.config.windowId, 42)
   assert.equal(soloParams.config.locale, 'en-US')
-  assert.equal(soloParams.config.orchestratorMode, 'off')
   assert.equal(soloParams.config.thinkingDepth, 'fast')
   assert.equal(soloParams.config.runProfile, 'auto')
   assert.equal(soloParams.config.developerContext, 'dev-workbench')
@@ -820,7 +818,7 @@ test('ChatExecutionCoordinator ignores stale context view when covered boundary 
   assert.equal(soloParams.messages[1]?.content, 'new user')
 })
 
-test('ChatExecutionCoordinator uses request orchestration mode and request run profile', async () => {
+test('ChatExecutionCoordinator uses the request run profile', async () => {
   setTestLogger()
   const captured: { soloParams?: SoloRunParams } = {}
   const coordinator = createCoordinator({
@@ -834,7 +832,6 @@ test('ChatExecutionCoordinator uses request orchestration mode and request run p
     sessionId: 'session-solo-coordinator',
     messages: [createUserMessage('touch two projects')],
     runProfile: 'balanced',
-    orchestratorMode: 'on',
     thinkingDepth: 'fast',
     autoMemoryEnabled: false,
   } as any)
@@ -843,7 +840,6 @@ test('ChatExecutionCoordinator uses request orchestration mode and request run p
   assert.equal(captured.soloParams?.config.runProfile, 'balanced')
   assert.equal(captured.soloParams?.config.thinkingDepth, 'balanced')
   assert.equal(captured.soloParams?.config.autoMemoryEnabled, true)
-  assert.equal(captured.soloParams?.config.orchestratorMode, 'on')
 })
 
 test('ChatExecutionCoordinator forwards goal mode to SoloExecutionService', async () => {
@@ -905,12 +901,10 @@ test('ChatExecutionCoordinator uses unified execution with system run strategy',
     sessionId: 'session-unified-system-depth',
     messages: [createUserMessage('build a plan')],
     runProfile: 'expanded',
-    orchestratorMode: 'on',
   } as any)
 
   assert.equal(captured.soloParams?.config.runProfile, 'expanded')
   assert.equal(captured.soloParams?.config.thinkingDepth, 'deep')
-  assert.equal(captured.soloParams?.config.orchestratorMode, 'on')
 })
 
 test('ChatExecutionCoordinator lets run profile defaults outrank legacy request strategy', async () => {
@@ -967,7 +961,6 @@ test('ChatExecutionCoordinator derives expanded defaults for auto profile on 1M 
   assert.equal(captured.soloParams?.config.runProfile, 'auto')
   assert.equal(captured.soloParams?.config.thinkingDepth, 'deep')
   assert.equal(captured.soloParams?.config.toolSurfaceProfile, 'expert')
-  assert.equal(captured.soloParams?.config.orchestratorMode, 'off')
 })
 
 test('ChatExecutionCoordinator ignores invalid legacy thinkingDepth on send requests', async () => {

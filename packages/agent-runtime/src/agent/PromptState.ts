@@ -14,7 +14,6 @@ import type {
   AgentRoleId,
   AgentSkillDescriptor,
   AgentSurfaceId,
-  BrowserControlMode,
   BrowserSiteContext,
   ChatPromptFeatureId,
   ExecutionTaskPlanStep,
@@ -115,7 +114,6 @@ interface PromptStateToolContext {
   sessionId: string
   developerContext?: LooseOptional<AgentDeveloperContext>
   agentSurfaceId?: LooseOptional<AgentSurfaceId>
-  browserControlMode: BrowserControlMode
   codingSession: PromptStateCodingSession
   system: PromptStateSystemApi
   browser: PromptStateBrowserApi
@@ -387,7 +385,6 @@ class PromptStateBuilder {
       developerContext: toNullable(toolContext.developerContext),
       agentSurfaceId: toolContext.agentSurfaceId ?? 'chat',
       browserModeActive,
-      browserControlMode: toolContext.browserControlMode,
       browserUrl: toNullable(browserContext?.url),
       browserWorkspaceRoot: toNullable(browserContext?.workspaceRoot),
       browserIntentHint,

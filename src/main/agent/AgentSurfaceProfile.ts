@@ -60,10 +60,6 @@ interface AgentSurfaceMemoryPolicy {
   allowArchive: boolean
 }
 
-interface AgentSurfaceModelPolicy {
-  allowOrchestratorMode: boolean
-}
-
 interface AgentSurfaceUnsupportedBehavior {
   message: string
 }
@@ -76,7 +72,6 @@ interface AgentSurfaceProfile {
   toolPolicy: AgentSurfaceToolPolicy
   contextPolicy: AgentSurfaceContextPolicy
   memoryPolicy: AgentSurfaceMemoryPolicy
-  modelPolicy: AgentSurfaceModelPolicy
   unsupportedBehavior: AgentSurfaceUnsupportedBehavior
 }
 
@@ -131,10 +126,6 @@ const ChatLikeMemoryPolicy: AgentSurfaceMemoryPolicy = {
   allowArchive: false,
 }
 
-const ChatLikeModelPolicy: AgentSurfaceModelPolicy = {
-  allowOrchestratorMode: true,
-}
-
 function filterActiveWorkspaceCategories(categoryId: ToolCategoryId): boolean {
   return categoryId !== 'workspace-edit' && categoryId !== 'workspace-execute'
 }
@@ -148,7 +139,6 @@ const AgentSurfaceProfiles: Record<AgentSurfaceId, AgentSurfaceProfile> = {
     toolPolicy: ChatLikeToolPolicy,
     contextPolicy: ChatLikeContextPolicy,
     memoryPolicy: ChatLikeMemoryPolicy,
-    modelPolicy: ChatLikeModelPolicy,
     unsupportedBehavior: {
       message: '当前聊天场景支持完整 AI 能力。',
     },
@@ -176,9 +166,6 @@ const AgentSurfaceProfiles: Record<AgentSurfaceId, AgentSurfaceProfile> = {
       allowAutoRecall: false,
       allowAutoWrite: false,
       allowArchive: true,
-    },
-    modelPolicy: {
-      allowOrchestratorMode: false,
     },
     unsupportedBehavior: {
       message: '当前记忆管理场景只支持检索、读取、保存、合并和归档记忆。',
@@ -210,9 +197,6 @@ const AgentSurfaceProfiles: Record<AgentSurfaceId, AgentSurfaceProfile> = {
       includeBrowserSignals: false,
     },
     memoryPolicy: ChatLikeMemoryPolicy,
-    modelPolicy: {
-      allowOrchestratorMode: true,
-    },
     unsupportedBehavior: {
       message: '当前 Workbench AI 场景只支持当前项目内的理解、编辑、运行和验证。',
     },
@@ -230,7 +214,6 @@ const AgentSurfaceProfiles: Record<AgentSurfaceId, AgentSurfaceProfile> = {
       includeBrowserSignals: true,
     },
     memoryPolicy: ChatLikeMemoryPolicy,
-    modelPolicy: ChatLikeModelPolicy,
     unsupportedBehavior: {
       message: '当前开发控制台场景用于可审计地观察和驱动内部 AI。',
     },
@@ -258,9 +241,6 @@ const AgentSurfaceProfiles: Record<AgentSurfaceId, AgentSurfaceProfile> = {
       allowAutoRecall: false,
       allowAutoWrite: false,
       allowArchive: false,
-    },
-    modelPolicy: {
-      allowOrchestratorMode: false,
     },
     unsupportedBehavior: {
       message: '当前浏览器控制场景只支持受控网页观察和操作。',

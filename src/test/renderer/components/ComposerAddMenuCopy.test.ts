@@ -69,7 +69,7 @@ const ComposerAddMenuHiddenCapabilityHints = [
   'chat.composerTestsHint',
 ] as const satisfies MessageKey[]
 
-test('composer add menu primary panel includes plan, goal, orchestration, plugins, and skills', async () => {
+test('composer add menu primary panel includes plan, goal, plugins, and skills', async () => {
   const { COMPOSER_PRIMARY_PANEL_SLOT_ORDER } = await import(
     '../../../renderer/src/components/chat/composer/composerPrimaryPanelOrder'
   )
@@ -81,7 +81,6 @@ test('composer add menu primary panel includes plan, goal, orchestration, plugin
     'plan',
     'html-artifact',
     'goal',
-    'orchestrator',
     'plugins',
     'skills',
   ])
@@ -90,7 +89,6 @@ test('composer add menu primary panel includes plan, goal, orchestration, plugin
   assert.match(source, /case 'plan':/u)
   assert.match(source, /case 'html-artifact':/u)
   assert.match(source, /case 'goal':/u)
-  assert.match(source, /case 'orchestrator':/u)
   assert.match(source, /case 'plugins':/u)
   assert.match(source, /case 'skills':/u)
   assert.doesNotMatch(source, /case 'experimental':/u)
@@ -103,14 +101,12 @@ test('composer plan and goal rows expose right-side switches', () => {
   assert.match(source, /import \{ Switch \} from '@velaros\/ui\/primitives\/forms\/Switch'/u)
   assert.match(source, /checked=\{planModeActive\}/u)
   assert.match(source, /checked=\{goalModeActive\}/u)
-  assert.match(source, /checked=\{orchestratorModeActive\}/u)
   assert.match(source, /className=\{styles\.composerMenuSwitch\}/u)
   assert.match(source, /onCheckedChange=\{updatePlanMode\}/u)
   assert.match(source, /onCheckedChange=\{updateGoalMode\}/u)
-  assert.match(source, /onCheckedChange=\{updateOrchestratorMode\}/u)
 })
 
-test('composer plan, goal, and orchestration rows expose help slots', () => {
+test('composer plan and goal rows expose help slots', () => {
   const source = readComposerAddMenuPrimaryPanelSource()
 
   assert.match(source, /import \{ ComposerMenuItemBody \} from '\.\/ComposerMenuItemChrome'/u)
@@ -121,10 +117,6 @@ test('composer plan, goal, and orchestration rows expose help slots', () => {
   assert.match(
     source,
     /<ComposerMenuItemBody[\s\S]*?label=\{t\('chat\.composerGoalMode'\)\}[\s\S]*?help=\{t\('chat\.composerGoalModeHint'\)\}/u
-  )
-  assert.match(
-    source,
-    /<ComposerMenuItemBody[\s\S]*?label=\{t\('chat\.composerOrchestratorMode'\)\}[\s\S]*?help=\{t\('chat\.composerOrchestratorModeHint'\)\}/u
   )
 })
 

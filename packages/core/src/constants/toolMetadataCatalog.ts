@@ -6,7 +6,6 @@ import type {
   ToolExposurePolicy,
   ToolExposureTier,
   ToolMetadata,
-  ToolOrchestrationMetadata,
   ToolRenderKind,
 } from '../types'
 
@@ -112,14 +111,6 @@ function metadataEntries(
   return toolNames.map((toolName) => metadataEntry(toolName, metadata))
 }
 
-const transactionWriteOrchestration = {
-  transactionWrite: true,
-} satisfies ToolOrchestrationMetadata
-
-const nonTransactionalWorkspaceWriteOrchestration = {
-  nonTransactionalWorkspaceWrite: true,
-} satisfies ToolOrchestrationMetadata
-
 const DefaultToolMetadataByName = Object.fromEntries([
   metadataEntry('tool_map', toolSpaceMethodMetadata(2, 'tool-map')),
   metadataEntry('tool_read', hiddenToolSpaceMethodMetadata(5, 'tool-read')),
@@ -167,6 +158,11 @@ const DefaultToolMetadataByName = Object.fromEntries([
   metadataEntry('recall_context', {
     exposure: residentToolExposure(35, CompactAndLargerExposureProfiles),
     render: { leadingKind: 'search', activityKinds: ['search'] },
+  }),
+  // 与 recall_context 配对的蒸馏折叠工具：记录蒸馏事实并触发已消化工具结果的历史折叠。
+  metadataEntry('distill_context', {
+    exposure: residentToolExposure(36, CompactAndLargerExposureProfiles),
+    render: { leadingKind: 'memory' },
   }),
   metadataEntry('list_active_directives', {
     exposure: {
@@ -258,7 +254,6 @@ const DefaultToolMetadataByName = Object.fromEntries([
       activityKinds: ['file-change'],
       dedicatedRender: true,
     },
-    orchestration: transactionWriteOrchestration,
   }),
   metadataEntry(wsTool.commitEdit, {
     exposure: discoverableToolExposure(210),
@@ -267,12 +262,10 @@ const DefaultToolMetadataByName = Object.fromEntries([
       activityKinds: ['file-change'],
       dedicatedRender: true,
     },
-    orchestration: transactionWriteOrchestration,
   }),
   metadataEntry(wsTool.prepareEdit, {
     exposure: discoverableToolExposure(220),
     render: { leadingKind: 'edit-preview', dedicatedRender: true },
-    orchestration: transactionWriteOrchestration,
   }),
   metadataEntry(wsTool.applyEdit, {
     exposure: discoverableToolExposure(230),
@@ -281,7 +274,6 @@ const DefaultToolMetadataByName = Object.fromEntries([
       activityKinds: ['file-change'],
       dedicatedRender: true,
     },
-    orchestration: transactionWriteOrchestration,
   }),
   metadataEntry(wsTool.validate, {
     exposure: discoverableToolExposure(240),
@@ -312,7 +304,6 @@ const DefaultToolMetadataByName = Object.fromEntries([
   metadataEntry(wsTool.amendEdit, {
     exposure: discoverableToolExposure(530),
     render: { leadingKind: 'edit-preview', dedicatedRender: true },
-    orchestration: transactionWriteOrchestration,
   }),
   metadataEntry(wsTool.rollback, {
     exposure: discoverableToolExposure(540),
@@ -321,7 +312,6 @@ const DefaultToolMetadataByName = Object.fromEntries([
       activityKinds: ['file-change'],
       dedicatedRender: true,
     },
-    orchestration: transactionWriteOrchestration,
   }),
   metadataEntry(wsTool.runBatch, {
     exposure: discoverableToolExposure(700),
@@ -329,10 +319,6 @@ const DefaultToolMetadataByName = Object.fromEntries([
       leadingKind: 'batch-run',
       activityKinds: ['file-change'],
       dedicatedRender: true,
-    },
-    orchestration: {
-      transactionWrite: true,
-      disabledInOrchestrator: true,
     },
   }),
 
@@ -426,7 +412,6 @@ const DefaultToolMetadataByName = Object.fromEntries([
       activityKinds: ['file-change', 'file-move'],
       dedicatedRender: true,
     },
-    orchestration: nonTransactionalWorkspaceWriteOrchestration,
   }),
   ...metadataEntries(['search_replace_in_files', 'rename_symbol'], {
     render: {
@@ -434,13 +419,11 @@ const DefaultToolMetadataByName = Object.fromEntries([
       activityKinds: ['file-change'],
       dedicatedRender: true,
     },
-    orchestration: nonTransactionalWorkspaceWriteOrchestration,
   }),
   ...metadataEntries(
     ['write_file', 'edit_file', 'delete_file', 'edit_symbol', 'replace_lines', 'add_import'],
     {
       render: { leadingKind: 'file-change' },
-      orchestration: nonTransactionalWorkspaceWriteOrchestration,
     }
   ),
 
@@ -724,10 +707,6 @@ function getToolPromptFeatureGate(
   return categoryId ? nullableValue(getToolCategoryMetadata(categoryId).promptFeatureGate) : null
 }
 
-function getToolOrchestrationMetadata(toolName: string): Nullable<ToolOrchestrationMetadata> {
-  return nullableValue(getToolMetadata(toolName)?.orchestration)
-}
-
 export {
   DefaultToolExposureByCategory,
   DefaultToolExposureByName,
@@ -739,7 +718,6 @@ export {
   getToolMetadataCategoryId,
   getToolNamesByActivityKind,
   getToolNamesByRenderKind,
-  getToolOrchestrationMetadata,
   getToolPromptFeatureGate,
   getToolRenderKind,
   hasDedicatedToolRender,

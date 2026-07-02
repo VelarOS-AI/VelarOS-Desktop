@@ -3,7 +3,6 @@ import type { z } from 'zod'
 import type {
   ToolCapabilitySchema,
   ToolCategoryId,
-  ToolEffectDescriptor,
   ToolExposurePolicy,
   ToolPermission,
   ToolRole,
@@ -73,7 +72,6 @@ export interface ToolContractRuntimeSpec<
   outputInline?: boolean
   isAvailable?: (ctx: TContext) => boolean
   isConcurrencySafe?: (input: TInput) => boolean
-  resolveToolEffect?: (input: TInput, ctx: TContext) => ToolEffectDescriptor
   execute: ToolContractExecute<TInput, TContext, TResult>
 }
 
@@ -105,7 +103,6 @@ export interface DefineToolRuntimeSpecInput<
   outputInline?: boolean
   isAvailable?: (ctx: TContext) => boolean
   isConcurrencySafe?: (input: TInput) => boolean
-  resolveToolEffect?: (input: TInput, ctx: TContext) => ToolEffectDescriptor
   execute: ToolContractExecute<TInput, TContext, TResult>
 }
 
@@ -123,7 +120,6 @@ export interface DefineToolContractInput<
   exposure?: ToolExposurePolicy
   isAvailable?: (ctx: TContext) => boolean
   isConcurrencySafe?: (input: TInput) => boolean
-  resolveToolEffect?: (input: TInput, ctx: TContext) => ToolEffectDescriptor
   execute: (input: TInput, ctx: TContext) => Promise<unknown> | unknown
 }
 

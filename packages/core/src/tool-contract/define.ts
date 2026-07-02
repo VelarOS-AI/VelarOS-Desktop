@@ -95,7 +95,6 @@ function defineToolContract<
     exposure: input.exposure,
     isAvailable: input.isAvailable,
     isConcurrencySafe: input.isConcurrencySafe,
-    resolveToolEffect: input.resolveToolEffect,
     execute: input.execute,
   }
 }
@@ -165,7 +164,6 @@ function defineToolRuntimeSpec<
     outputInline: input.outputInline,
     isAvailable: input.isAvailable,
     isConcurrencySafe: input.isConcurrencySafe,
-    resolveToolEffect: input.resolveToolEffect,
     execute: input.execute,
   }
 }

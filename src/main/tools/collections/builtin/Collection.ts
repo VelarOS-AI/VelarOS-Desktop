@@ -4,6 +4,7 @@ import { structureToolDescriptionsForCategory } from '../../ToolDescription'
 import { activeDirectiveTools } from './ActiveDirectives.tool'
 import { backgroundJobTools } from './BackgroundJobs.tool'
 import { categoriesTools } from './Categories.tool'
+import { contextDistillTools } from './ContextDistill.tool'
 import { contextRetrievalTools } from './ContextRetrieval.tool'
 import { dispatchAgentTools } from './DispatchAgent.tool'
 import { goalTools } from './Goals.tool'
@@ -27,6 +28,7 @@ const rawBuiltinTools = {
   ...dispatchAgentTools,
   ...backgroundJobTools,
   ...contextRetrievalTools,
+  ...contextDistillTools,
   ...goalTools,
   ...plansTools,
   ...systemUtilityTools,

@@ -52,10 +52,3 @@ test('composer chip and memory pill presets share accent and background registry
     background: TintedSurfaceBackgroundHex.tealSoft,
   })
 })
-
-test('experimental composer chips use red accent on red soft background', () => {
-  assert.deepEqual(
-    resolveComposerChipTintedPreset({ chipDataPluginId: 'orchestrator', tone: 'experimental' }),
-    { accent: TintedSurfaceAccentHex.red, background: TintedSurfaceBackgroundHex.redSoft }
-  )
-})

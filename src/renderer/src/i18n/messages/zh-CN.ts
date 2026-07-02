@@ -829,10 +829,6 @@ export const zhCNMessages = {
     goalModePreflightCancel: '取消',
     composerRunMode: '运行模式',
     composerRunModeHint: '切换本次消息的执行组织方式。',
-    composerOrchestratorMode: '编排模式',
-    composerOrchestratorModeHint:
-      '开启后主 Agent 执行 Discovery→Mutate→Verify 等编排阶段，而非单轮直接改代码。',
-    composerOrchestratorSoloOnly: '编排模式仅在「实验」运行档位下可用',
     composerExperimentalExpandedOnly: '实验能力仅在「实验」运行档位下可用。',
     composerExperimentalFeatures: '实验功能',
     composerExperimentalFeaturesHint: '不稳定或仍在验证中的能力。',
@@ -892,13 +888,6 @@ export const zhCNMessages = {
     composerPluginLatexPdf: 'LaTeX',
     composerPluginBrowser: 'Browser Use',
     composerPluginComputerUse: 'Computer Use',
-    composerBrowserControlModeTitle: '浏览器行为模式',
-    'composerBrowserControlMode_code-first': '代码驱动优先',
-    'composerBrowserControlMode_code-first_hint':
-      '默认：优先用 DOM、选择器和脚本化动作，结构化失败时再切到屏幕、鼠标和视觉方式。',
-    'composerBrowserControlMode_screen-first': '屏幕驱动优先',
-    'composerBrowserControlMode_screen-first_hint':
-      '每次浏览器操作后等待页面稳定并自动把截图带给下一步模型，适合强视觉和可见鼠标操作。',
     composerWorkspaceSandbox: '工作区沙箱',
     composerWorkspaceSandboxHint: '主 Agent 在独立 Git worktree 中执行，完成后将变更写回原工作区。',
     composerExperimentalBadge: '实验',
@@ -2313,9 +2302,6 @@ export const zhCNMessages = {
     runProfileCompact: '轻量',
     runProfileBalanced: '均衡',
     runProfileExpanded: '实验',
-    orchestratorModeLabel: '编排模式',
-    orchestratorModeHint:
-      '开启后主 Agent 按 Discovery→Mutate→Verify 阶段组织执行；关闭时使用默认直接执行循环。',
     autoMemoryEnabledLabel: '自动记忆',
     autoMemoryEnabledHint: '允许运行时在合适时机写入和复用项目/会话记忆。',
     workspaceSandboxEnabledLabel: '工作区沙箱',
@@ -2839,6 +2825,7 @@ export const zhCNMessages = {
       action_card_read_me: '动作卡用法',
       propose_scheduled_task: '提议定时任务',
       recall_context: '找回上下文',
+      distill_context: '蒸馏上下文',
       update_plan: '计划',
       get_plan: '读取计划',
       get_goal: '读取目标',
@@ -3027,6 +3014,8 @@ export const zhCNMessages = {
         '在对话中提议创建一条定时任务，弹出可编辑确认卡，用户复核/修改并确认后才创建。',
       recall_context:
         '统一搜索或按 ref 取回本会话历史上下文，包括较早对话、证据、工具 payload、压缩上下文和终端日志。',
+      distill_context:
+        '记录蒸馏后的关键事实与进度便签，并把已消化的旧工具结果折叠成可召回句柄，为后续轮次瘦身上下文。',
       update_plan: '建立或更新当前多步骤任务的可见执行计划。',
       get_plan: '读取当前可见执行计划和推荐下一步。',
       get_goal: '读取当前目标模式目标及其终态状态。',

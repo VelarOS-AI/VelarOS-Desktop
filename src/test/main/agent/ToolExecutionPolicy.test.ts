@@ -45,7 +45,6 @@ function createContext(
     setCurrentVisibleToolSurfaceProfiles?: (
       profiles: Record<string, ToolSurfaceProfileId | 'base'>
     ) => void
-    orchestratorMode?: 'off' | 'on'
     hasWorkspaceRoot?: boolean
     planningMode?: boolean
   } = {}
@@ -94,20 +93,6 @@ function createContext(
       description: 'coder',
       nextAllowedRoles: [],
     },
-    orchestrator: options.orchestratorMode
-      ? {
-          getSnapshot: () => ({
-            mode: options.orchestratorMode,
-            phase: 'Mutate',
-            phaseRunId: 'phase-1',
-          }),
-          recordTrace: () => undefined,
-          listToolTraces: () => [],
-          bindActiveTransaction: () => undefined,
-          markTransactionApplied: () => undefined,
-          markTransactionRolledBack: () => undefined,
-        }
-      : null,
   } as any
 }
 
@@ -974,25 +959,6 @@ test('ToolExecutionPolicy treats non-object concurrency input as unsafe without 
 
   assert.equal(policy.resolveConcurrencySafe('safe_tool', 'not-an-object' as any), false)
   assert.equal(inspected, false)
-})
-
-test('ToolExecutionPolicy describes stale orchestrator errors only when orchestrator is active', () => {
-  const policy = new ToolExecutionPolicy(new ToolRegistry())
-  const error = {
-    cause: {
-      code: 'NEED_REBASE',
-    },
-  }
-
-  assert.equal(policy.describeOrchestratorError(error, createContext()), null)
-  assert.equal(policy.describeOrchestratorError(error, createContext({ orchestratorMode: 'off' })), null)
-
-  const description = policy.describeOrchestratorError(
-    error,
-    createContext({ orchestratorMode: 'on' })
-  )
-  assert.match(description ?? '', /^stale-evidence:need-replay/)
-  assert.match(description ?? '', /NEED_REBASE/)
 })
 
 test('ToolExecutionPolicy preserves embedded tool failures and adds diagnosis guidance', () => {

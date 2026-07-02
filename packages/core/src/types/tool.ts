@@ -64,40 +64,6 @@ export type ToolCapabilityFilesystemScope = 'none' | 'workspace' | 'browser' | '
 
 export type ToolCapabilityConcurrency = 'safe' | 'unsafe' | 'input-dependent'
 
-export type ToolCapabilityPhaseHint = 'Discovery' | 'Replay' | 'Mutate' | 'Verify' | 'Synthesis'
-
-export type ToolEffectKind = ToolCapabilityEffectKind
-
-export type MemoryToolAccess = 'read' | 'write'
-
-export interface ToolEffectDescriptor {
-  /** 粗粒度副作用类型；最终准入仍由运行时策略决定。 */
-  effectKind: ToolEffectKind
-  /** memory 工具的读/写方向；仅当 effectKind='memory' 时有意义。 */
-  memoryAccess?: MemoryToolAccess
-  /** 是否可能读取任意工作区/source 内容，而不是只查看本轮事务产物。 */
-  canReadArbitrarySource?: boolean
-  /** 是否会修改工作区。 */
-  canMutateWorkspace?: boolean
-  /** 是否只读取显式事务 scope。 */
-  transactionScoped?: boolean
-  /** 当前调用声明的事务 scope。 */
-  scopedTransactionIds?: string[]
-  /** 是否是 prepare/apply 之间的事务校验。 */
-  preApplyValidation?: boolean
-  /** 是否是未走 workspace transaction 的写入能力。 */
-  nonTransactionalWorkspaceWrite?: boolean
-  /** 是否在 orchestrator mode 下整体禁用。 */
-  disabledInOrchestrator?: boolean
-  /**
-   * 弱提示：resolver 可以表达工具通常适合哪些阶段。
-   * 这不构成权限，且不得跳过运行时准入策略。
-   */
-  phaseHints?: ToolCapabilityPhaseHint[]
-  /** 给 ledger / 错误文案的简短解释。 */
-  reason?: string
-}
-
 export type ToolWorkspaceMutationKind =
   | 'none'
   | 'transaction-prepare'
@@ -148,8 +114,6 @@ export interface ToolCapabilitySchema {
   concurrency?: ToolCapabilityConcurrency
   canReadArbitrarySource?: boolean
   canMutateWorkspace?: boolean
-  disabledInOrchestrator?: boolean
-  phaseHints?: readonly ToolCapabilityPhaseHint[]
   reason?: string
 }
 
@@ -298,15 +262,6 @@ export interface ToolRenderMetadata {
   dedicatedRender?: boolean
 }
 
-export interface ToolOrchestrationMetadata {
-  /** 事务型 workspace 写入，可在 orchestrator Mutate 阶段运行。 */
-  transactionWrite?: boolean
-  /** 未走 workspace transaction 的写入能力，orchestrator 下应拒绝。 */
-  nonTransactionalWorkspaceWrite?: boolean
-  /** 明确不暴露给 orchestrator 自动执行。 */
-  disabledInOrchestrator?: boolean
-}
-
 export interface ToolMetadata {
   /** 工具的产品归属类别；用于覆盖物理集合带来的默认分类。 */
   categoryId?: ToolCategoryId
@@ -316,8 +271,6 @@ export interface ToolMetadata {
   render?: ToolRenderMetadata
   /** 该工具需要的聊天输入 feature / 插件开关。 */
   promptFeatureGate?: ChatPromptFeatureId
-  /** 编排器策略需要的补充语义；优先使用 capabilities，metadata 用作产品级兜底。 */
-  orchestration?: ToolOrchestrationMetadata
 }
 
 /**

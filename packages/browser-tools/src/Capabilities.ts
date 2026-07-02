@@ -6,7 +6,6 @@ export const BrowserObserveCapability = {
   browserAccess: 'observe',
   canReadArbitrarySource: true,
   concurrency: 'safe',
-  phaseHints: ['Discovery', 'Replay'],
   reason: 'browser page observation',
 } satisfies ToolCapabilitySchema
 
@@ -18,7 +17,6 @@ export const BrowserControlCapability = {
   canReadArbitrarySource: true,
   canMutateWorkspace: false,
   concurrency: 'unsafe',
-  phaseHints: ['Discovery'],
   reason: 'browser page control',
 } satisfies ToolCapabilitySchema
 
@@ -29,7 +27,6 @@ export const BrowserArtifactReadCapability = {
   browserAccess: 'artifact',
   canReadArbitrarySource: false,
   concurrency: 'safe',
-  phaseHints: ['Discovery', 'Replay'],
   reason: 'browser workspace artifact read',
 } satisfies ToolCapabilitySchema
 
@@ -42,7 +39,6 @@ export const BrowserArtifactWriteCapability = {
   canReadArbitrarySource: true,
   canMutateWorkspace: false,
   concurrency: 'unsafe',
-  phaseHints: ['Discovery'],
   reason: 'browser workspace artifact write',
 } satisfies ToolCapabilitySchema
 
@@ -55,7 +51,6 @@ export const BrowserSessionCapability = {
   canReadArbitrarySource: true,
   canMutateWorkspace: false,
   concurrency: 'unsafe',
-  phaseHints: ['Discovery'],
   reason: 'browser session management',
 } satisfies ToolCapabilitySchema
 

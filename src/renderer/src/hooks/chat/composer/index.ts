@@ -19,7 +19,6 @@ export {
   type UseComposerAddMenuViewModelOptions,
   type UseComposerAddMenuViewModelResult,
 } from './useComposerAddMenuViewModel'
-export { useComposerOrchestratorMode } from './useComposerOrchestratorMode'
 export { useComposerPromptFeatures } from './useComposerPromptFeatures'
 export { useComposerSkillSelection } from './useComposerSkillSelection'
 export { useGoalModePreflight } from './useGoalModePreflight'

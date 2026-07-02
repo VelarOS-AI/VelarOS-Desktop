@@ -12,7 +12,6 @@ export const COMPOSER_PRIMARY_PANEL_SLOT_ORDER = [
   'plan',
   'html-artifact',
   'goal',
-  'orchestrator',
   'plugins',
   'skills',
 ] as const
@@ -24,7 +23,6 @@ export const COMPOSER_FUNCTION_BAR_CHIP_ORDER = [
   'plan',
   'html-artifact',
   'goal',
-  'experimental',
   'browser-elements',
   'plugins',
   'skills',
@@ -47,10 +45,6 @@ export const COMPOSER_FUNCTION_BAR_CHIP_CONFIG = {
   goal: {
     chipStyle: 'execution',
     placement: 'persistent',
-  },
-  experimental: {
-    chipStyle: 'legacy',
-    placement: 'legacy',
   },
   'browser-elements': {
     chipStyle: 'legacy',

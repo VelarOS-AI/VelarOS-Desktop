@@ -40,7 +40,6 @@ import {
   DefaultToolExposureByName,
   DefaultToolMetadataByName,
   getToolMetadataCategoryId,
-  getToolOrchestrationMetadata,
   getToolPromptFeatureGate,
   inferToolRenderKind,
 } from '@velaros/core/constants/toolMetadataCatalog'
@@ -70,10 +69,12 @@ import {
 // 开销后上调本值。优先保证「描述与实际行为一致」，不要为压字数而牺牲描述准确性。
 // 2026-06-28：接入 7 个 loadable 项目发现/诊断工具(不进每轮常驻面、仅 tool_map 浏览时出现)后 44500→46000。
 // 2026-07-01：新增常驻 ask_user(专门的"提问卡")后 46000→46500。
-const MaxRegisteredToolDescriptionChars = 46_500
+// 2026-07-02：新增常驻 distill_context(蒸馏折叠,与 recall_context 配对)后 46500→47000。
+const MaxRegisteredToolDescriptionChars = 47_000
 // 已注册工具总数软上限(含 loadable)。同样可调:接入有价值的 loadable 工具时按需上调。
 // 2026-06-28 接入项目发现/开发诊断 7 个 loadable 工具(discover_projects 等)后 129→136。
-const MaxRegisteredToolCount = 136
+// 2026-07-02 新增常驻 distill_context(蒸馏折叠,与 recall_context 配对)后 136→137。
+const MaxRegisteredToolCount = 137
 const MaxToolSpaceRuntimeModuleLines = 2300
 
 function createSnapshotToolContext() {
@@ -564,6 +565,7 @@ test('resident tool constants are backed by profile exposure metadata', () => {
     'create_goal',
     'update_goal',
     'recall_context',
+    'distill_context',
     'request_confirmation',
     'show_user_action_cards',
     'ask_user',
@@ -675,7 +677,7 @@ test('tool rendering name lists only reference registered tools', () => {
   }
 })
 
-test('tool metadata catalog drives render, prompt feature and orchestration semantics', () => {
+test('tool metadata catalog drives render and prompt feature semantics', () => {
   assert.equal(inferToolRenderKind('ws_prepare_edit'), 'edit-preview')
   assert.equal(inferToolRenderKind('ws_apply_edit'), 'edit-apply')
   assert.equal(inferToolRenderKind('browser_click'), 'browser')
@@ -683,16 +685,6 @@ test('tool metadata catalog drives render, prompt feature and orchestration sema
   assert.equal(getToolPromptFeatureGate('create_spreadsheet', 'office'), 'office-spreadsheet')
   assert.equal(getToolPromptFeatureGate('show_widget', 'general'), null)
   assert.equal(getToolPromptFeatureGate('browser_click', 'browser'), null)
-
-  assert.equal(
-    getToolOrchestrationMetadata('ws_prepare_edit')?.transactionWrite,
-    true
-  )
-  assert.equal(getToolOrchestrationMetadata('move_file')?.nonTransactionalWorkspaceWrite, true)
-  assert.equal(
-    getToolOrchestrationMetadata('ws_run_batch')?.disabledInOrchestrator,
-    true
-  )
 })
 
 test('tool space methods use semantic render kinds with generic wrench fallback', () => {

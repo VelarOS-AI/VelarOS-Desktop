@@ -42,7 +42,6 @@ const getSessionEditLog = defineWorkspaceVelaTool<{ limit?: number }>({
     workspace: { mutation: 'transaction-inspect' },
     canReadArbitrarySource: false,
     concurrency: 'safe',
-    phaseHints: ['Mutate', 'Verify'],
     reason: 'session edit log inspection',
   },
   isConcurrencySafe: () => true,

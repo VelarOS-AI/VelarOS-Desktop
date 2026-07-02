@@ -95,7 +95,6 @@ export function useHtmlArtifactRepairBridge({
           ...baseSubmission,
           goalMode: false,
           isGuidance: true,
-          orchestratorMode: 'off',
           promptFeatures: ['html-artifact'],
           selectedSkillIds: [],
         })

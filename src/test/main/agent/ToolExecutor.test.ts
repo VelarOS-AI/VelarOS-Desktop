@@ -2761,685 +2761,6 @@ test('ToolExecutor keeps solo workspace tools available after entering browser m
   assert.equal(writeToolExecuted, true)
 })
 
-test('ToolExecutor does not apply orchestrator phase gates when mode is off', async () => {
-  Reflect.set(globalThis, 'Log', {
-    tag: () => ({
-      debug: () => undefined,
-      warn: () => undefined,
-    }),
-  })
-
-  const { ToolExecutor } = await import('@velaros/agent-runtime')
-  const { OrchestratorRuntimeState } = await import('@velaros/agent-runtime')
-  const toolRegistry = createToolRegistryStub()
-  let executed = false
-
-  toolRegistry.get = () =>
-    ({
-      schema: passthroughSchema,
-      permissions: ['fs:read'],
-      execute: async () => {
-        executed = true
-        return { ok: true }
-      },
-    }) as any
-  toolRegistry.getDescriptor = (toolName: string) =>
-    ({
-      name: toolName,
-      description: '',
-      permissions: ['fs:read'],
-      categoryId: 'workspace-inspect',
-      systemEnabled: true,
-    }) as any
-  toolRegistry.listAvailable = (_ctx, allowList) => [{ name: allowList?.[0] ?? 'unknown' }] as any
-
-  const orchestrator = new OrchestratorRuntimeState({
-    mode: 'off',
-    phase: 'Mutate',
-    phaseRunId: 'phase-off',
-  })
-  const executor = new ToolExecutor(
-    {
-      ...createToolExecutorBaseContext(),
-      abortSignal: new AbortController().signal,
-      isBrowserModeActive: () => false,
-      codingSession: createToolExecutorCodingSession(),
-      orchestrator,
-    } as any,
-    createEventsStub() as any,
-    await createToolExecutionPolicyStub(toolRegistry)
-  )
-
-  executor.enqueue('tool-1', 'ws_search', { query: 'needle' }, true)
-  const results = await executor.collectAll()
-
-  assert.equal(results[0]?.error, undefined)
-  assert.equal(executed, true)
-  assert.equal(orchestrator.listToolTraces().length, 0)
-})
-
-test('ToolExecutor blocks arbitrary workspace reads during orchestrator mutate phase', async () => {
-  Reflect.set(globalThis, 'Log', {
-    tag: () => ({
-      debug: () => undefined,
-      warn: () => undefined,
-    }),
-  })
-
-  const { ToolExecutor } = await import('@velaros/agent-runtime')
-  const { OrchestratorRuntimeState } = await import('@velaros/agent-runtime')
-  const toolRegistry = createToolRegistryStub()
-  let executed = false
-
-  toolRegistry.get = () =>
-    ({
-      schema: passthroughSchema,
-      permissions: ['fs:read'],
-      execute: async () => {
-        executed = true
-        return { ok: true }
-      },
-    }) as any
-  toolRegistry.getDescriptor = (toolName: string) =>
-    ({
-      name: toolName,
-      description: '',
-      permissions: ['fs:read'],
-      categoryId: 'workspace-inspect',
-      systemEnabled: true,
-    }) as any
-  toolRegistry.listAvailable = (_ctx, allowList) => [{ name: allowList?.[0] ?? 'unknown' }] as any
-
-  const orchestrator = new OrchestratorRuntimeState({
-    mode: 'on',
-    phase: 'Mutate',
-    phaseRunId: 'phase-mutate',
-  })
-  const executor = new ToolExecutor(
-    {
-      ...createToolExecutorBaseContext(),
-      abortSignal: new AbortController().signal,
-      isBrowserModeActive: () => false,
-      codingSession: createToolExecutorCodingSession(),
-      orchestrator,
-    } as any,
-    createEventsStub() as any,
-    await createToolExecutionPolicyStub(toolRegistry)
-  )
-
-  executor.enqueue('tool-1', 'ws_search', { query: 'needle' }, true)
-  const results = await executor.collectAll()
-
-  assert.match(results[0]?.error ?? '', /Orchestrator policy denied/)
-  assert.equal(executed, false)
-  const traces = orchestrator.listToolTraces()
-  assert.equal(traces.length, 1)
-  assert.equal(traces[0]?.allowed, false)
-  assert.equal(traces[0]?.phase, 'Mutate')
-})
-
-test('ToolExecutor tracks orchestrator workspace transaction lifecycle', async () => {
-  Reflect.set(globalThis, 'Log', {
-    tag: () => ({
-      debug: () => undefined,
-      warn: () => undefined,
-    }),
-  })
-
-  const { ToolExecutor } = await import('@velaros/agent-runtime')
-  const { OrchestratorRuntimeState } = await import('@velaros/agent-runtime')
-  const toolRegistry = createToolRegistryStub()
-  const recorded: Array<{ toolName: string; output: unknown }> = []
-
-  toolRegistry.get = (toolName: string) =>
-    ({
-      schema: passthroughSchema,
-      permissions: ['fs:read', 'fs:write'],
-      execute: async () => ({ transactionId: 'tx-1', toolName }),
-    }) as any
-  toolRegistry.getDescriptor = (toolName: string) =>
-    ({
-      name: toolName,
-      description: '',
-      permissions: ['fs:read', 'fs:write'],
-      categoryId: 'workspace-edit',
-      systemEnabled: true,
-    }) as any
-  toolRegistry.listAvailable = (_ctx, allowList) => [{ name: allowList?.[0] ?? 'unknown' }] as any
-
-  const orchestrator = new OrchestratorRuntimeState({
-    mode: 'on',
-    phase: 'Mutate',
-    phaseRunId: 'phase-mutate',
-  })
-  const executor = new ToolExecutor(
-    {
-      ...createToolExecutorBaseContext(),
-      abortSignal: new AbortController().signal,
-      isBrowserModeActive: () => false,
-      codingSession: createToolExecutorCodingSession({
-        recordToolResult: (toolName: string, output: unknown) =>
-          recorded.push({ toolName, output }),
-      }),
-      orchestrator,
-    } as any,
-    createEventsStub() as any,
-    await createToolExecutionPolicyStub(toolRegistry)
-  )
-
-  executor.enqueue('tool-1', 'ws_prepare_edit', { operations: [] }, false)
-  executor.enqueue('tool-2', 'ws_apply_edit', { transactionId: 'tx-1' }, false)
-  const results = await executor.collectAll()
-
-  assert.equal(results.length, 2)
-  assert.equal(
-    results.every((result) => !result.error),
-    true
-  )
-  assert.deepEqual(
-    recorded.map((entry) => entry.toolName),
-    ['ws_prepare_edit', 'ws_apply_edit']
-  )
-  assert.equal(orchestrator.getSnapshot().activeTransactionId, null)
-  assert.deepEqual(orchestrator.getSnapshot().sessionTransactionIds, ['tx-1'])
-})
-
-test('ToolExecutor allows only scoped workspace diff during orchestrator mutate phase', async () => {
-  Reflect.set(globalThis, 'Log', {
-    tag: () => ({
-      debug: () => undefined,
-      warn: () => undefined,
-    }),
-  })
-
-  const { ToolExecutor } = await import('@velaros/agent-runtime')
-  const { OrchestratorRuntimeState } = await import('@velaros/agent-runtime')
-  const toolRegistry = createToolRegistryStub()
-  const executedArgs: Array<Record<string, unknown>> = []
-
-  toolRegistry.get = () =>
-    ({
-      schema: passthroughSchema,
-      permissions: ['fs:read'],
-      execute: async (args: Record<string, unknown>) => {
-        executedArgs.push(args)
-        return { diff: '', changedFiles: [], changedLines: 0 }
-      },
-    }) as any
-  toolRegistry.getDescriptor = (toolName: string) =>
-    ({
-      name: toolName,
-      description: '',
-      permissions: ['fs:read'],
-      categoryId: 'workspace-inspect',
-      systemEnabled: true,
-    }) as any
-  toolRegistry.listAvailable = (_ctx, allowList) => [{ name: allowList?.[0] ?? 'unknown' }] as any
-
-  const orchestrator = new OrchestratorRuntimeState({
-    mode: 'on',
-    phase: 'Mutate',
-    phaseRunId: 'phase-mutate',
-  })
-  const executor = new ToolExecutor(
-    {
-      ...createToolExecutorBaseContext(),
-      abortSignal: new AbortController().signal,
-      isBrowserModeActive: () => false,
-      codingSession: createToolExecutorCodingSession(),
-      orchestrator,
-    } as any,
-    createEventsStub() as any,
-    await createToolExecutionPolicyStub(toolRegistry)
-  )
-
-  executor.enqueue('tool-1', 'ws_diff', {}, true)
-  executor.enqueue('tool-2', 'ws_diff', { transactionId: 'tx-1' }, true)
-  const results = await executor.collectAll()
-
-  assert.match(results[0]?.error ?? '', /unscoped workspace diff/i)
-  assert.equal(results[1]?.error, undefined)
-  assert.deepEqual(executedArgs, [{ transactionId: 'tx-1' }])
-})
-
-test('ToolExecutor freezes orchestrator phase snapshot when enqueueing tools', async () => {
-  Reflect.set(globalThis, 'Log', {
-    tag: () => ({
-      debug: () => undefined,
-      warn: () => undefined,
-    }),
-  })
-
-  const { ToolExecutor } = await import('@velaros/agent-runtime')
-  const { OrchestratorRuntimeState } = await import('@velaros/agent-runtime')
-  const toolRegistry = createToolRegistryStub()
-  let releasePlan!: () => void
-  const executed: string[] = []
-
-  toolRegistry.get = (toolName: string) => {
-    if (toolName === 'update_plan')
-      return {
-        schema: passthroughSchema,
-        permissions: [],
-        execute: async () => {
-          executed.push(toolName)
-          await new Promise<void>((resolve) => {
-            releasePlan = resolve
-          })
-          return { ok: true }
-        },
-      } as any
-    return {
-      schema: passthroughSchema,
-      permissions: ['fs:read'],
-      execute: async () => {
-        executed.push(toolName)
-        return { hits: [] }
-      },
-    } as any
-  }
-  toolRegistry.getDescriptor = (toolName: string) =>
-    ({
-      name: toolName,
-      description: '',
-      permissions: toolName === 'update_plan' ? [] : ['fs:read'],
-      categoryId: toolName === 'update_plan' ? 'general' : 'workspace-inspect',
-      systemEnabled: true,
-    }) as any
-  toolRegistry.listAvailable = (_ctx, allowList) => [{ name: allowList?.[0] ?? 'unknown' }] as any
-
-  const orchestrator = new OrchestratorRuntimeState({
-    mode: 'on',
-    phase: 'Discovery',
-    phaseRunId: 'phase-discovery',
-  })
-  const executor = new ToolExecutor(
-    {
-      ...createToolExecutorBaseContext(),
-      abortSignal: new AbortController().signal,
-      isBrowserModeActive: () => false,
-      codingSession: createToolExecutorCodingSession(),
-      orchestrator,
-    } as any,
-    createEventsStub() as any,
-    await createToolExecutionPolicyStub(toolRegistry)
-  )
-
-  executor.enqueue('tool-1', 'update_plan', {}, false)
-  await waitEventLoopTurn()
-  executor.enqueue('tool-2', 'ws_search', { query: 'needle' }, true)
-  orchestrator.setPhase('Mutate', 'phase-mutate')
-  releasePlan()
-  const results = await executor.collectAll()
-
-  assert.deepEqual(
-    results.map((result) => result.error),
-    [undefined, undefined]
-  )
-  assert.deepEqual(executed, ['update_plan', 'ws_search'])
-  const traces = orchestrator.listToolTraces()
-  assert.equal(traces[1]?.phase, 'Discovery')
-  assert.equal(traces[1]?.phaseRunId, 'phase-discovery')
-})
-
-test('ToolExecutor restricts memory writes to orchestrator synthesis phase', async () => {
-  Reflect.set(globalThis, 'Log', {
-    tag: () => ({
-      debug: () => undefined,
-      warn: () => undefined,
-    }),
-  })
-
-  const { ToolExecutor } = await import('@velaros/agent-runtime')
-  const { OrchestratorRuntimeState } = await import('@velaros/agent-runtime')
-  const toolRegistry = createToolRegistryStub()
-  const approvalOptions: unknown[] = []
-  let writes = 0
-
-  toolRegistry.get = () =>
-    ({
-      schema: passthroughSchema,
-      permissions: ['memory:write'],
-      execute: async () => {
-        writes += 1
-        return { saved: true }
-      },
-    }) as any
-  toolRegistry.getDescriptor = (toolName: string) =>
-    ({
-      name: toolName,
-      description: '',
-      permissions: ['memory:write'],
-      categoryId: 'memory',
-      systemEnabled: true,
-    }) as any
-  toolRegistry.listAvailable = (_ctx, allowList) => [{ name: allowList?.[0] ?? 'unknown' }] as any
-
-  const orchestrator = new OrchestratorRuntimeState({
-    mode: 'on',
-    phase: 'Discovery',
-    phaseRunId: 'phase-discovery',
-  })
-  const executor = new ToolExecutor(
-    {
-      ...createToolExecutorBaseContext(),
-      abortSignal: new AbortController().signal,
-      isBrowserModeActive: () => false,
-      codingSession: createToolExecutorCodingSession(),
-      execution: {
-        awaitConfirmationDecision: async (_message: string, _signal: AbortSignal, options: any) => {
-          approvalOptions.push(options)
-          return { approved: true, message: null }
-        },
-      },
-      orchestrator,
-    } as any,
-    createEventsStub() as any,
-    await createToolExecutionPolicyStub(toolRegistry)
-  )
-
-  executor.enqueue('tool-1', 'save_memory', { content: 'early' }, false)
-  orchestrator.setPhase('Synthesis', 'phase-synthesis')
-  executor.enqueue('tool-2', 'save_memory', { content: 'done' }, false)
-  const results = await executor.collectAll()
-
-  assert.match(results[0]?.error ?? '', /Discovery/)
-  assert.equal(results[1]?.error, undefined)
-  assert.equal(writes, 1)
-  // memory:write 不再强制人工确认：成功的那次写入零确认。
-  assert.deepEqual(approvalOptions, [])
-})
-
-test('ToolExecutor rejects batch and non-transactional workspace writes in orchestrator mode', async () => {
-  Reflect.set(globalThis, 'Log', {
-    tag: () => ({
-      debug: () => undefined,
-      warn: () => undefined,
-    }),
-  })
-
-  const { ToolExecutor } = await import('@velaros/agent-runtime')
-  const { OrchestratorRuntimeState } = await import('@velaros/agent-runtime')
-  const toolRegistry = createToolRegistryStub()
-  let executions = 0
-
-  toolRegistry.get = () =>
-    ({
-      schema: passthroughSchema,
-      permissions: ['fs:read', 'fs:write'],
-      execute: async () => {
-        executions += 1
-        return { ok: true }
-      },
-    }) as any
-  toolRegistry.getDescriptor = (toolName: string) =>
-    ({
-      name: toolName,
-      description: '',
-      permissions: ['fs:read', 'fs:write'],
-      categoryId: 'workspace-edit',
-      systemEnabled: true,
-    }) as any
-  toolRegistry.listAvailable = (_ctx, allowList) => [{ name: allowList?.[0] ?? 'unknown' }] as any
-
-  const orchestrator = new OrchestratorRuntimeState({
-    mode: 'on',
-    phase: 'Mutate',
-    phaseRunId: 'phase-mutate',
-  })
-  const executor = new ToolExecutor(
-    {
-      ...createToolExecutorBaseContext(),
-      abortSignal: new AbortController().signal,
-      isBrowserModeActive: () => false,
-      codingSession: createToolExecutorCodingSession(),
-      orchestrator,
-    } as any,
-    createEventsStub() as any,
-    await createToolExecutionPolicyStub(toolRegistry)
-  )
-
-  executor.enqueue('tool-1', 'ws_run_batch', { tasks: [] }, false)
-  executor.enqueue('tool-2', 'search_replace_in_files', { query: 'a', replace: 'b' }, false)
-  const results = await executor.collectAll()
-
-  assert.match(results[0]?.error ?? '', /batch/i)
-  assert.match(results[1]?.error ?? '', /workspace writes must go through workspace transactions/i)
-  assert.equal(executions, 0)
-})
-
-test('ToolExecutor classifies validate args for mutate phase', async () => {
-  Reflect.set(globalThis, 'Log', {
-    tag: () => ({
-      debug: () => undefined,
-      warn: () => undefined,
-    }),
-  })
-
-  const { ToolExecutor } = await import('@velaros/agent-runtime')
-  const { OrchestratorRuntimeState } = await import('@velaros/agent-runtime')
-  const toolRegistry = createToolRegistryStub()
-  const executedArgs: Array<Record<string, unknown>> = []
-
-  toolRegistry.get = () =>
-    ({
-      schema: passthroughSchema,
-      permissions: ['fs:read'],
-      execute: async (args: Record<string, unknown>) => {
-        executedArgs.push(args)
-        return { ok: true }
-      },
-    }) as any
-  toolRegistry.getDescriptor = (toolName: string) =>
-    ({
-      name: toolName,
-      description: '',
-      permissions: ['fs:read'],
-      categoryId: 'workspace-edit',
-      systemEnabled: true,
-    }) as any
-  toolRegistry.listAvailable = (_ctx, allowList) => [{ name: allowList?.[0] ?? 'unknown' }] as any
-
-  const orchestrator = new OrchestratorRuntimeState({
-    mode: 'on',
-    phase: 'Mutate',
-    phaseRunId: 'phase-mutate',
-  })
-  const executor = new ToolExecutor(
-    {
-      ...createToolExecutorBaseContext(),
-      abortSignal: new AbortController().signal,
-      isBrowserModeActive: () => false,
-      codingSession: createToolExecutorCodingSession(),
-      orchestrator,
-    } as any,
-    createEventsStub() as any,
-    await createToolExecutionPolicyStub(toolRegistry)
-  )
-
-  executor.enqueue('tool-1', 'ws_validate', { paths: ['src/a.ts'] }, true)
-  executor.enqueue('tool-2', 'ws_validate', { transactionId: 'tx-1' }, true)
-  const results = await executor.collectAll()
-
-  assert.match(results[0]?.error ?? '', /not allowed during Mutate/i)
-  assert.equal(results[1]?.error, undefined)
-  assert.deepEqual(executedArgs, [{ transactionId: 'tx-1' }])
-})
-
-test('ToolExecutor records rollback lifecycle in orchestrator runtime state', async () => {
-  Reflect.set(globalThis, 'Log', {
-    tag: () => ({
-      debug: () => undefined,
-      warn: () => undefined,
-    }),
-  })
-
-  const { ToolExecutor } = await import('@velaros/agent-runtime')
-  const { OrchestratorRuntimeState } = await import('@velaros/agent-runtime')
-  const toolRegistry = createToolRegistryStub()
-
-  toolRegistry.get = () =>
-    ({
-      schema: passthroughSchema,
-      permissions: ['fs:read', 'fs:write'],
-      execute: async (args: Record<string, unknown>) => ({
-        status: 'rolled_back',
-        transactionId: args.transactionId,
-      }),
-    }) as any
-  toolRegistry.getDescriptor = (toolName: string) =>
-    ({
-      name: toolName,
-      description: '',
-      permissions: ['fs:read', 'fs:write'],
-      categoryId: 'workspace-edit',
-      systemEnabled: true,
-    }) as any
-  toolRegistry.listAvailable = (_ctx, allowList) => [{ name: allowList?.[0] ?? 'unknown' }] as any
-
-  const orchestrator = new OrchestratorRuntimeState({
-    mode: 'on',
-    phase: 'Mutate',
-    phaseRunId: 'phase-mutate',
-    activeTransactionId: 'tx-1',
-    sessionTransactionIds: ['tx-1'],
-  })
-  const executor = new ToolExecutor(
-    {
-      ...createToolExecutorBaseContext(),
-      abortSignal: new AbortController().signal,
-      isBrowserModeActive: () => false,
-      codingSession: createToolExecutorCodingSession(),
-      orchestrator,
-    } as any,
-    createEventsStub() as any,
-    await createToolExecutionPolicyStub(toolRegistry)
-  )
-
-  executor.enqueue('tool-1', 'ws_rollback', { transactionId: 'tx-1' }, false)
-  const results = await executor.collectAll()
-
-  assert.equal(results[0]?.error, undefined)
-  assert.equal(orchestrator.getSnapshot().activeTransactionId, null)
-  assert.deepEqual(orchestrator.getSnapshot().sessionTransactionIds, ['tx-1'])
-  assert.deepEqual(orchestrator.getSnapshot().rolledBackTransactionIds, ['tx-1'])
-})
-
-test('ToolExecutor appends orchestrator stable error mapping for revision mismatch', async () => {
-  Reflect.set(globalThis, 'Log', {
-    tag: () => ({
-      debug: () => undefined,
-      warn: () => undefined,
-    }),
-  })
-
-  const { ToolExecutor } = await import('@velaros/agent-runtime')
-  const { OrchestratorRuntimeState } = await import('@velaros/agent-runtime')
-  const toolRegistry = createToolRegistryStub()
-
-  toolRegistry.get = () =>
-    ({
-      schema: passthroughSchema,
-      permissions: ['fs:read', 'fs:write'],
-      execute: async () => {
-        throw Object.assign(new Error('Base revision mismatch'), {
-          reason: 'BASE_REVISION_MISMATCH',
-        })
-      },
-    }) as any
-  toolRegistry.getDescriptor = (toolName: string) =>
-    ({
-      name: toolName,
-      description: '',
-      permissions: ['fs:read', 'fs:write'],
-      categoryId: 'workspace-edit',
-      systemEnabled: true,
-    }) as any
-  toolRegistry.listAvailable = (_ctx, allowList) => [{ name: allowList?.[0] ?? 'unknown' }] as any
-
-  const orchestrator = new OrchestratorRuntimeState({
-    mode: 'on',
-    phase: 'Mutate',
-    phaseRunId: 'phase-mutate',
-  })
-  const executor = new ToolExecutor(
-    {
-      ...createToolExecutorBaseContext(),
-      abortSignal: new AbortController().signal,
-      isBrowserModeActive: () => false,
-      codingSession: createToolExecutorCodingSession(),
-      orchestrator,
-    } as any,
-    createEventsStub() as any,
-    await createToolExecutionPolicyStub(toolRegistry)
-  )
-
-  executor.enqueue('tool-1', 'ws_prepare_edit', { operations: [] }, false)
-  const results = await executor.collectAll()
-
-  assert.match(results[0]?.error ?? '', /stale-evidence:need-replay/)
-  assert.match(results[0]?.error ?? '', /BASE_REVISION_MISMATCH/)
-})
-
-test('OrchestratorRuntimeState lifecycle status gates tool execution', async () => {
-  Reflect.set(globalThis, 'Log', {
-    tag: () => ({
-      debug: () => undefined,
-      warn: () => undefined,
-    }),
-  })
-
-  const { ToolExecutor } = await import('@velaros/agent-runtime')
-  const { OrchestratorRuntimeState } = await import('@velaros/agent-runtime')
-  const toolRegistry = createToolRegistryStub()
-  let executed = false
-
-  toolRegistry.get = () =>
-    ({
-      schema: passthroughSchema,
-      permissions: ['fs:read'],
-      execute: async () => {
-        executed = true
-        return { ok: true }
-      },
-    }) as any
-  toolRegistry.getDescriptor = (toolName: string) =>
-    ({
-      name: toolName,
-      description: '',
-      permissions: ['fs:read'],
-      categoryId: 'workspace-inspect',
-      systemEnabled: true,
-    }) as any
-  toolRegistry.listAvailable = (_ctx, allowList) => [{ name: allowList?.[0] ?? 'unknown' }] as any
-
-  const orchestrator = new OrchestratorRuntimeState({
-    mode: 'on',
-    phase: 'Discovery',
-    phaseRunId: 'phase-discovery',
-  })
-  orchestrator.pause('awaiting user resume')
-  const executor = new ToolExecutor(
-    {
-      ...createToolExecutorBaseContext(),
-      abortSignal: new AbortController().signal,
-      isBrowserModeActive: () => false,
-      codingSession: createToolExecutorCodingSession(),
-      orchestrator,
-    } as any,
-    createEventsStub() as any,
-    await createToolExecutionPolicyStub(toolRegistry)
-  )
-
-  executor.enqueue('tool-1', 'ws_read', { path: 'a.ts', maxChars: 1000 }, true)
-  const results = await executor.collectAll()
-
-  assert.match(results[0]?.error ?? '', /orchestrator status is paused/)
-  assert.equal(executed, false)
-  assert.equal(orchestrator.getSnapshot().lastStablePhase, 'Discovery')
-  assert.equal(orchestrator.getSnapshot().pendingUserAction, 'awaiting user resume')
-})
-
 test('ToolExecutor only emits non-blocking user action card notices', async () => {
   Reflect.set(globalThis, 'Log', {
     tag: () => ({
@@ -3525,216 +2846,7 @@ test('ToolExecutor only emits non-blocking user action card notices', async () =
   assert.equal(blocking.notices.length, 0)
 })
 
-test('ToolExecutor attaches a stable browser screenshot for screen-first browser tools', async () => {
-  Reflect.set(globalThis, 'Log', {
-    tag: () => ({
-      debug: () => undefined,
-      warn: () => undefined,
-      info: () => undefined,
-    }),
-  })
-
-  const { ToolExecutor } = await import('@velaros/agent-runtime')
-  const toolRegistry = createToolRegistryStub()
-  const screenshotDir = await mkdtemp(join(tmpdir(), 'velaros-browser-shot-'))
-
-  try {
-    const screenshotPath = join(screenshotDir, 'screen.png')
-    let capturedOptions: Nullable<Record<string, unknown>> = null
-    const phases: string[] = []
-    const toolDoneResults: unknown[] = []
-
-    toolRegistry.get = () =>
-      ({
-        schema: passthroughSchema,
-        permissions: [],
-        execute: async () => ({ ok: true }),
-      }) as any
-    toolRegistry.getDescriptor = (toolName: string) =>
-      ({
-        name: toolName,
-        description: '',
-        permissions: [],
-        categoryId: 'browser',
-        systemEnabled: true,
-      }) as any
-    toolRegistry.listAvailable = (_ctx, allowList) => [{ name: allowList?.[0] ?? 'unknown' }] as any
-
-    const executor = new ToolExecutor(
-      {
-        ...createToolExecutorBaseContext(),
-        abortSignal: new AbortController().signal,
-        browserControlMode: 'screen-first',
-        browser: {
-          isActive: () => true,
-          captureScreenshot: async (options: Record<string, unknown>) => {
-            capturedOptions = options
-            return {
-              url: 'https://example.com/',
-              path: screenshotPath,
-              relativePath: 'artifacts/screenshots/auto/screen.png',
-              width: 1200,
-              height: 800,
-              bytes: 4,
-              capturedAt: 123,
-              metadata: {
-                viewportWidth: 1200,
-                viewportHeight: 800,
-                scrollX: 0,
-                scrollY: 20,
-                documentWidth: 1200,
-                documentHeight: 1600,
-                deviceScaleFactor: 2,
-                zoomFactor: 1,
-                cursor: { x: 40, y: 60, pressed: false },
-                elementLabels: [],
-                stability: {
-                  stable: true,
-                  reason: 'stable',
-                  durationMs: 160,
-                  frames: 5,
-                },
-                recentEvents: [],
-                login: {
-                  requiresLogin: false,
-                  confidence: 0,
-                  reason: '未检测到明确登录墙。',
-                  signals: [],
-                  passwordInputs: 0,
-                  usernameInputs: 0,
-                  loginButtons: 0,
-                  loginLinks: 0,
-                  forms: 0,
-                },
-              },
-              diff: {
-                changed: true,
-                reason: 'first-capture',
-                fingerprint: 'abc123',
-                previousFingerprint: null,
-              },
-              modelImage: {
-                data: Buffer.from([0xff, 0xd8, 0xff]).toString('base64'),
-                mediaType: 'image/jpeg',
-                width: 900,
-                height: 600,
-                bytes: 3,
-                sourceWidth: 1200,
-                sourceHeight: 800,
-                scale: 0.75,
-                quality: 72,
-              },
-            }
-          },
-        },
-        isBrowserModeActive: () => true,
-        codingSession: createToolExecutorCodingSession(),
-      } as any,
-      {
-        emitRuntime: (event: { kind: string; teamPhase?: string }) => {
-          if (event.kind === 'phase' && event.teamPhase) {
-            phases.push(event.teamPhase)
-          }
-        },
-        emitNotice: () => undefined,
-        emitToolDone: (event: { result: unknown }) => {
-          toolDoneResults.push(event.result)
-        },
-      } as any,
-      await createToolExecutionPolicyStub(toolRegistry)
-    )
-
-    executor.enqueue('tool-1', 'browser_scroll_page', { direction: 'down' }, false)
-    const results = await executor.collectAll()
-
-    const options = capturedOptions as any
-    assert.equal(options?.waitForNetworkIdle, 700)
-    assert.deepEqual(options?.includeModelImage, {
-      maxWidth: 1280,
-      maxHeight: 900,
-      quality: 72,
-      highlightViewport: true,
-    })
-    assert.equal(options?.fullPage, true)
-    assert.deepEqual(options?.waitForDomStable, {
-      stableFrames: 5,
-      sampleIntervalMs: 80,
-      maxWaitMs: 2500,
-    })
-    assert.equal(options?.annotateElements, undefined)
-    assert.equal(options?.compareWithPrevious, true)
-    assert.equal(phases[0], 'capturing-browser-screenshot')
-    assert.equal(results[0]?.modelImage?.mediaType, 'image/jpeg')
-    assert.equal(results[0]?.modelImage?.data, Buffer.from([0xff, 0xd8, 0xff]).toString('base64'))
-    assert.deepEqual((results[0]?.result as { automaticScreenshot?: any }).automaticScreenshot, {
-      ok: true,
-      source: 'screen-first-browser-control',
-      url: 'https://example.com/',
-      path: screenshotPath,
-      relativePath: 'artifacts/screenshots/auto/screen.png',
-      width: 1200,
-      height: 800,
-      bytes: 4,
-      capture: undefined,
-      capturedAt: 123,
-      metadata: {
-        viewportWidth: 1200,
-        viewportHeight: 800,
-        scrollX: 0,
-        scrollY: 20,
-        documentWidth: 1200,
-        documentHeight: 1600,
-        deviceScaleFactor: 2,
-        zoomFactor: 1,
-        cursor: { x: 40, y: 60, pressed: false },
-        elementLabels: [],
-        stability: {
-          stable: true,
-          reason: 'stable',
-          durationMs: 160,
-          frames: 5,
-        },
-        recentEvents: [],
-        login: {
-          requiresLogin: false,
-          confidence: 0,
-          reason: '未检测到明确登录墙。',
-          signals: [],
-          passwordInputs: 0,
-          usernameInputs: 0,
-          loginButtons: 0,
-          loginLinks: 0,
-          forms: 0,
-        },
-      },
-      diff: {
-        changed: true,
-        reason: 'first-capture',
-        fingerprint: 'abc123',
-        previousFingerprint: null,
-      },
-      loginGate: null,
-      modelImage: {
-        mediaType: 'image/jpeg',
-        path: undefined,
-        relativePath: undefined,
-        width: 900,
-        height: 600,
-        bytes: 3,
-        sourceWidth: 1200,
-        sourceHeight: 800,
-        scale: 0.75,
-        quality: 72,
-        coordinateMap: undefined,
-      },
-    })
-    assert.deepEqual(toolDoneResults[0], results[0]?.result)
-  } finally {
-    await rm(screenshotDir, { recursive: true, force: true })
-  }
-})
-
-test('ToolExecutor does not auto screenshot browser tools in code-first mode', async () => {
+test('ToolExecutor never captures screenshots automatically for browser action tools', async () => {
   Reflect.set(globalThis, 'Log', {
     tag: () => ({
       debug: () => undefined,
@@ -3768,12 +2880,11 @@ test('ToolExecutor does not auto screenshot browser tools in code-first mode', a
     {
       ...createToolExecutorBaseContext(),
       abortSignal: new AbortController().signal,
-      browserControlMode: 'code-first',
       browser: {
         isActive: () => true,
         captureScreenshot: async () => {
           captureCount += 1
-          throw new Error('code-first should not capture screenshots automatically')
+          throw new Error('browser action tools should not capture screenshots automatically')
         },
       },
       isBrowserModeActive: () => true,
@@ -3800,353 +2911,7 @@ test('ToolExecutor does not auto screenshot browser tools in code-first mode', a
   assert.equal((results[0]?.result as { automaticScreenshot?: any }).automaticScreenshot, undefined)
 })
 
-test('ToolExecutor probes read-only browser tools in screen-first mode but skips unchanged screenshots', async () => {
-  Reflect.set(globalThis, 'Log', {
-    tag: () => ({
-      debug: () => undefined,
-      warn: () => undefined,
-      info: () => undefined,
-    }),
-  })
-
-  const { ToolExecutor } = await import('@velaros/agent-runtime')
-  const toolRegistry = createToolRegistryStub()
-  let captureCount = 0
-  const phases: string[] = []
-
-  toolRegistry.get = () =>
-    ({
-      schema: passthroughSchema,
-      permissions: [],
-      execute: async () => ({ ok: true }),
-    }) as any
-  toolRegistry.getDescriptor = (toolName: string) =>
-    ({
-      name: toolName,
-      description: '',
-      permissions: [],
-      categoryId: 'browser',
-      systemEnabled: true,
-    }) as any
-  toolRegistry.listAvailable = (_ctx, allowList) => [{ name: allowList?.[0] ?? 'unknown' }] as any
-
-  const executor = new ToolExecutor(
-    {
-      ...createToolExecutorBaseContext(),
-      abortSignal: new AbortController().signal,
-      browserControlMode: 'screen-first',
-      browser: {
-        isActive: () => true,
-        captureScreenshot: async () => {
-          captureCount += 1
-          return {
-            url: 'https://example.com/',
-            path: '/tmp/unchanged-inspect.png',
-            relativePath: 'artifacts/screenshots/auto/unchanged-inspect.png',
-            width: 1200,
-            height: 800,
-            bytes: 4,
-            capturedAt: 123,
-            metadata: {
-              viewportWidth: 1200,
-              viewportHeight: 800,
-              scrollX: 0,
-              scrollY: 0,
-              documentWidth: 1200,
-              documentHeight: 800,
-              deviceScaleFactor: 2,
-              zoomFactor: 1,
-              cursor: null,
-              elementLabels: [],
-              stability: null,
-              recentEvents: [],
-              login: {
-                requiresLogin: false,
-                confidence: 0,
-                reason: '未检测到明确登录墙。',
-                signals: [],
-                passwordInputs: 0,
-                usernameInputs: 0,
-                loginButtons: 0,
-                loginLinks: 0,
-                forms: 0,
-              },
-            },
-            diff: {
-              changed: false,
-              reason: 'unchanged',
-              fingerprint: 'same',
-              previousFingerprint: 'same',
-              changedRatio: 0,
-            },
-            modelImage: {
-              data: 'unchanged-inspect-image',
-              mediaType: 'image/jpeg',
-              width: 900,
-              height: 600,
-              bytes: 3,
-              sourceWidth: 1200,
-              sourceHeight: 800,
-              scale: 0.75,
-              quality: 72,
-            },
-          }
-        },
-      },
-      isBrowserModeActive: () => true,
-      codingSession: createToolExecutorCodingSession(),
-    } as any,
-    {
-      emitRuntime: (event: { kind: string; teamPhase?: string }) => {
-        if (event.kind === 'phase' && event.teamPhase) {
-          phases.push(event.teamPhase)
-        }
-      },
-      emitNotice: () => undefined,
-      emitToolDone: () => undefined,
-    } as any,
-    await createToolExecutionPolicyStub(toolRegistry)
-  )
-
-  executor.enqueue('tool-1', 'browser_inspect_page', {}, false)
-  const results = await executor.collectAll()
-
-  assert.equal(captureCount, 1)
-  assert.equal(phases[0], 'capturing-browser-screenshot')
-  assert.equal(results[0]?.modelImage, undefined)
-  assert.equal((results[0]?.result as { automaticScreenshot?: any }).automaticScreenshot, undefined)
-})
-
-test('ToolExecutor sends a read-only screen-first screenshot when the browser page changed', async () => {
-  Reflect.set(globalThis, 'Log', {
-    tag: () => ({
-      debug: () => undefined,
-      warn: () => undefined,
-      info: () => undefined,
-    }),
-  })
-
-  const { ToolExecutor } = await import('@velaros/agent-runtime')
-  const toolRegistry = createToolRegistryStub()
-  let captureCount = 0
-
-  toolRegistry.get = () =>
-    ({
-      schema: passthroughSchema,
-      permissions: [],
-      execute: async () => ({ ok: true }),
-    }) as any
-  toolRegistry.getDescriptor = (toolName: string) =>
-    ({
-      name: toolName,
-      description: '',
-      permissions: [],
-      categoryId: 'browser',
-      systemEnabled: true,
-    }) as any
-  toolRegistry.listAvailable = (_ctx, allowList) => [{ name: allowList?.[0] ?? 'unknown' }] as any
-
-  const executor = new ToolExecutor(
-    {
-      ...createToolExecutorBaseContext(),
-      abortSignal: new AbortController().signal,
-      browserControlMode: 'screen-first',
-      browser: {
-        isActive: () => true,
-        captureScreenshot: async () => {
-          captureCount += 1
-          return {
-            url: 'https://example.com/',
-            path: '/tmp/changed-inspect.png',
-            relativePath: 'artifacts/screenshots/auto/changed-inspect.png',
-            width: 1200,
-            height: 800,
-            bytes: 4,
-            capturedAt: 123,
-            metadata: {
-              viewportWidth: 1200,
-              viewportHeight: 800,
-              scrollX: 0,
-              scrollY: 0,
-              documentWidth: 1200,
-              documentHeight: 800,
-              deviceScaleFactor: 2,
-              zoomFactor: 1,
-              cursor: null,
-              elementLabels: [],
-              stability: null,
-              recentEvents: [],
-              login: {
-                requiresLogin: false,
-                confidence: 0,
-                reason: '未检测到明确登录墙。',
-                signals: [],
-                passwordInputs: 0,
-                usernameInputs: 0,
-                loginButtons: 0,
-                loginLinks: 0,
-                forms: 0,
-              },
-            },
-            diff: {
-              changed: true,
-              reason: 'changed',
-              fingerprint: 'new',
-              previousFingerprint: 'old',
-              changedRatio: 0.12,
-            },
-            modelImage: {
-              data: 'changed-inspect-image',
-              mediaType: 'image/jpeg',
-              width: 900,
-              height: 600,
-              bytes: 3,
-              sourceWidth: 1200,
-              sourceHeight: 800,
-              scale: 0.75,
-              quality: 72,
-            },
-          }
-        },
-      },
-      isBrowserModeActive: () => true,
-      codingSession: createToolExecutorCodingSession(),
-    } as any,
-    {
-      emitRuntime: () => undefined,
-      emitNotice: () => undefined,
-      emitToolDone: () => undefined,
-    } as any,
-    await createToolExecutionPolicyStub(toolRegistry)
-  )
-
-  executor.enqueue('tool-1', 'browser_inspect_page', {}, false)
-  const results = await executor.collectAll()
-  const automaticScreenshot = (results[0]?.result as { automaticScreenshot?: any })
-    .automaticScreenshot
-
-  assert.equal(captureCount, 1)
-  assert.equal(results[0]?.modelImage?.data, 'changed-inspect-image')
-  assert.equal(automaticScreenshot?.source, 'screen-first-browser-control')
-  assert.equal(automaticScreenshot?.diff?.changed, true)
-})
-
-test('ToolExecutor skips unchanged automatic browser screenshots', async () => {
-  Reflect.set(globalThis, 'Log', {
-    tag: () => ({
-      debug: () => undefined,
-      warn: () => undefined,
-      info: () => undefined,
-    }),
-  })
-
-  const { ToolExecutor } = await import('@velaros/agent-runtime')
-  const toolRegistry = createToolRegistryStub()
-  let captureCount = 0
-  const toolDoneResults: unknown[] = []
-
-  toolRegistry.get = () =>
-    ({
-      schema: passthroughSchema,
-      permissions: [],
-      execute: async () => ({ ok: true }),
-    }) as any
-  toolRegistry.getDescriptor = (toolName: string) =>
-    ({
-      name: toolName,
-      description: '',
-      permissions: [],
-      categoryId: 'browser',
-      systemEnabled: true,
-    }) as any
-  toolRegistry.listAvailable = (_ctx, allowList) => [{ name: allowList?.[0] ?? 'unknown' }] as any
-
-  const executor = new ToolExecutor(
-    {
-      ...createToolExecutorBaseContext(),
-      abortSignal: new AbortController().signal,
-      browserControlMode: 'screen-first',
-      browser: {
-        isActive: () => true,
-        captureScreenshot: async () => {
-          captureCount += 1
-          return {
-            url: 'https://example.com/',
-            path: '/tmp/unchanged.png',
-            relativePath: 'artifacts/screenshots/auto/unchanged.png',
-            width: 1200,
-            height: 800,
-            bytes: 4,
-            capturedAt: 123,
-            metadata: {
-              viewportWidth: 1200,
-              viewportHeight: 800,
-              scrollX: 0,
-              scrollY: 0,
-              documentWidth: 1200,
-              documentHeight: 800,
-              deviceScaleFactor: 2,
-              zoomFactor: 1,
-              cursor: null,
-              elementLabels: [],
-              stability: null,
-              recentEvents: [],
-              login: {
-                requiresLogin: false,
-                confidence: 0,
-                reason: '未检测到明确登录墙。',
-                signals: [],
-                passwordInputs: 0,
-                usernameInputs: 0,
-                loginButtons: 0,
-                loginLinks: 0,
-                forms: 0,
-              },
-            },
-            diff: {
-              changed: false,
-              reason: 'unchanged',
-              fingerprint: 'same',
-              previousFingerprint: 'same',
-              changedRatio: 0,
-            },
-            modelImage: {
-              data: 'unchanged-image',
-              mediaType: 'image/jpeg',
-              width: 900,
-              height: 600,
-              bytes: 3,
-              sourceWidth: 1200,
-              sourceHeight: 800,
-              scale: 0.75,
-              quality: 72,
-            },
-          }
-        },
-      },
-      isBrowserModeActive: () => true,
-      codingSession: createToolExecutorCodingSession(),
-    } as any,
-    {
-      emitRuntime: () => undefined,
-      emitNotice: () => undefined,
-      emitToolDone: (event: { result: unknown }) => {
-        toolDoneResults.push(event.result)
-      },
-    } as any,
-    await createToolExecutionPolicyStub(toolRegistry)
-  )
-
-  executor.enqueue('tool-1', 'browser_move_mouse', { x: 10, y: 20 }, false)
-  const results = await executor.collectAll()
-
-  assert.equal(captureCount, 1)
-  assert.equal(results[0]?.modelImage, undefined)
-  assert.deepEqual(results[0]?.result, { ok: true })
-  assert.deepEqual(toolDoneResults[0], { ok: true })
-})
-
-test('ToolExecutor pauses screen-first browser flow for detected login and recaptures after approval', async () => {
+test('ToolExecutor pauses explicit browser screenshot for detected login and recaptures after approval', async () => {
   Reflect.set(globalThis, 'Log', {
     tag: () => ({
       debug: () => undefined,
@@ -4168,7 +2933,7 @@ test('ToolExecutor pauses screen-first browser flow for detected login and recap
       Buffer.from([0xff, 0xd8, 0x01]).toString('base64'),
       Buffer.from([0xff, 0xd8, 0x02]).toString('base64'),
     ]
-    let captureCount = 0
+    let recaptureCount = 0
 
     const createMetadata = (requiresLogin: boolean) => ({
       viewportWidth: 1200,
@@ -4212,12 +2977,41 @@ test('ToolExecutor pauses screen-first browser flow for detected login and recap
             forms: 0,
           },
     })
+    const createArtifact = (isBefore: boolean) => ({
+      url: isBefore ? 'https://example.com/login' : 'https://example.com/app',
+      path: isBefore ? beforePath : afterPath,
+      relativePath: isBefore
+        ? 'artifacts/screenshots/before.png'
+        : 'artifacts/screenshots/auto/after.png',
+      width: 1200,
+      height: 800,
+      bytes: isBefore ? 10 : 12,
+      capturedAt: isBefore ? 100 : 200,
+      metadata: createMetadata(isBefore),
+      diff: {
+        changed: true,
+        reason: isBefore ? 'first-capture' : 'changed',
+        fingerprint: isBefore ? 'before' : 'after',
+        previousFingerprint: isBefore ? null : 'before',
+      },
+      modelImage: {
+        data: modelImages[isBefore ? 0 : 1],
+        mediaType: 'image/jpeg',
+        width: 900,
+        height: 600,
+        bytes: 3,
+        sourceWidth: 1200,
+        sourceHeight: 800,
+        scale: 0.75,
+        quality: 72,
+      },
+    })
 
     toolRegistry.get = () =>
       ({
         schema: passthroughSchema,
         permissions: [],
-        execute: async () => ({ ok: true }),
+        execute: async () => createArtifact(true),
       }) as any
     toolRegistry.getDescriptor = (toolName: string) =>
       ({
@@ -4233,43 +3027,11 @@ test('ToolExecutor pauses screen-first browser flow for detected login and recap
       {
         ...createToolExecutorBaseContext(),
         abortSignal: new AbortController().signal,
-        browserControlMode: 'screen-first',
         browser: {
           isActive: () => true,
           captureScreenshot: async () => {
-            const isBefore = captureCount === 0
-            captureCount += 1
-
-            return {
-              url: isBefore ? 'https://example.com/login' : 'https://example.com/app',
-              path: isBefore ? beforePath : afterPath,
-              relativePath: isBefore
-                ? 'artifacts/screenshots/auto/before.png'
-                : 'artifacts/screenshots/auto/after.png',
-              width: 1200,
-              height: 800,
-              bytes: isBefore ? 10 : 12,
-              capturedAt: isBefore ? 100 : 200,
-              metadata: createMetadata(isBefore),
-              diff: {
-                changed: true,
-                reason: isBefore ? 'first-capture' : 'changed',
-                fingerprint: isBefore ? 'before' : 'after',
-                previousFingerprint: isBefore ? null : 'before',
-                changedRatio: isBefore ? undefined : 0.4,
-              },
-              modelImage: {
-                data: modelImages[isBefore ? 0 : 1],
-                mediaType: 'image/jpeg',
-                width: 900,
-                height: 600,
-                bytes: 3,
-                sourceWidth: 1200,
-                sourceHeight: 800,
-                scale: 0.75,
-                quality: 72,
-              },
-            }
+            recaptureCount += 1
+            return createArtifact(false)
           },
         },
         execution: {
@@ -4315,55 +3077,106 @@ test('ToolExecutor pauses screen-first browser flow for detected login and recap
       await createToolExecutionPolicyStub(toolRegistry)
     )
 
-    executor.enqueue('tool-1', 'browser_click_coordinates', { x: 10, y: 20 }, false)
+    executor.enqueue('tool-1', 'browser_capture_screenshot', {}, false)
     const results = await executor.collectAll()
-    const automaticScreenshot = (results[0]?.result as { automaticScreenshot?: any })
-      .automaticScreenshot
+    const artifactResult = results[0]?.result as any
 
-    assert.equal(captureCount, 2)
+    assert.equal(recaptureCount, 1)
     assert.equal(cards.length, 1)
     assert.equal(cards[0]?.title, '需要登录后继续')
     assert.equal(cards[0]?.blocking, true)
-    assert.deepEqual(phases, [
-      'capturing-browser-screenshot',
-      'waiting-confirmation',
-      'capturing-browser-screenshot',
-    ])
-    assert.equal(automaticScreenshot.path, afterPath)
-    assert.equal(automaticScreenshot.loginGate.prompted, true)
-    assert.equal(automaticScreenshot.loginGate.approved, true)
-    assert.equal(automaticScreenshot.loginGate.reason, 'user-completed-login')
-    assert.equal(automaticScreenshot.loginGate.beforePath, beforePath)
-    assert.equal(automaticScreenshot.loginGate.afterPath, afterPath)
+    assert.deepEqual(phases, ['waiting-confirmation', 'capturing-browser-screenshot'])
+    assert.equal(artifactResult.path, afterPath)
+    assert.equal(artifactResult.loginGate.prompted, true)
+    assert.equal(artifactResult.loginGate.approved, true)
+    assert.equal(artifactResult.loginGate.reason, 'user-completed-login')
+    assert.equal(artifactResult.loginGate.beforePath, beforePath)
+    assert.equal(artifactResult.loginGate.afterPath, afterPath)
+    assert.equal(artifactResult.modelImage.data, undefined)
     assert.equal(results[0]?.modelImage?.data, modelImages[1])
   } finally {
     await rm(screenshotDir, { recursive: true, force: true })
   }
 })
 
-test('ToolExecutor reports missing confirmation channel for screen-first login gate without dropping screenshot', async () => {
+test('ToolExecutor reports missing confirmation channel for screenshot login gate without dropping screenshot', async () => {
   Reflect.set(globalThis, 'Log', {
     tag: () => ({
       debug: () => undefined,
       warn: () => undefined,
       info: () => undefined,
-      error: () => undefined,
     }),
   })
 
   const { ToolExecutor } = await import('@velaros/agent-runtime')
   const toolRegistry = createToolRegistryStub()
-  const screenshotDir = await mkdtemp(join(tmpdir(), 'velaros-browser-login-no-exec-shot-'))
+  const screenshotDir = await mkdtemp(join(tmpdir(), 'velaros-browser-login-nochannel-'))
 
   try {
     const screenshotPath = join(screenshotDir, 'login.png')
     const modelImage = Buffer.from([0xff, 0xd8, 0x03]).toString('base64')
+    const artifact = {
+      url: 'https://example.com/login',
+      path: screenshotPath,
+      relativePath: 'artifacts/screenshots/login.png',
+      width: 1200,
+      height: 800,
+      bytes: 10,
+      capturedAt: 100,
+      metadata: {
+        viewportWidth: 1200,
+        viewportHeight: 800,
+        scrollX: 0,
+        scrollY: 0,
+        documentWidth: 1200,
+        documentHeight: 800,
+        deviceScaleFactor: 2,
+        zoomFactor: 1,
+        cursor: null,
+        elementLabels: [],
+        stability: {
+          stable: true,
+          reason: 'stable',
+          durationMs: 160,
+          frames: 5,
+        },
+        recentEvents: [],
+        login: {
+          requiresLogin: true,
+          confidence: 0.91,
+          reason: '检测到密码输入框和登录按钮。',
+          signals: ['password-input', 'login-button'],
+          passwordInputs: 1,
+          usernameInputs: 1,
+          loginButtons: 1,
+          loginLinks: 0,
+          forms: 1,
+        },
+      },
+      diff: {
+        changed: true,
+        reason: 'first-capture',
+        fingerprint: 'login',
+        previousFingerprint: null,
+      },
+      modelImage: {
+        data: modelImage,
+        mediaType: 'image/jpeg',
+        width: 900,
+        height: 600,
+        bytes: 3,
+        sourceWidth: 1200,
+        sourceHeight: 800,
+        scale: 0.75,
+        quality: 72,
+      },
+    }
 
     toolRegistry.get = () =>
       ({
         schema: passthroughSchema,
         permissions: [],
-        execute: async () => ({ ok: true }),
+        execute: async () => artifact,
       }) as any
     toolRegistry.getDescriptor = (toolName: string) =>
       ({
@@ -4379,65 +3192,11 @@ test('ToolExecutor reports missing confirmation channel for screen-first login g
       {
         ...createToolExecutorBaseContext(),
         abortSignal: new AbortController().signal,
-        browserControlMode: 'screen-first',
         browser: {
           isActive: () => true,
-          captureScreenshot: async () => ({
-            url: 'https://example.com/login',
-            path: screenshotPath,
-            relativePath: 'artifacts/screenshots/auto/login.png',
-            width: 1200,
-            height: 800,
-            bytes: 10,
-            capturedAt: 100,
-            metadata: {
-              viewportWidth: 1200,
-              viewportHeight: 800,
-              scrollX: 0,
-              scrollY: 0,
-              documentWidth: 1200,
-              documentHeight: 800,
-              deviceScaleFactor: 2,
-              zoomFactor: 1,
-              cursor: null,
-              elementLabels: [],
-              stability: {
-                stable: true,
-                reason: 'stable',
-                durationMs: 160,
-                frames: 5,
-              },
-              recentEvents: [],
-              login: {
-                requiresLogin: true,
-                confidence: 0.91,
-                reason: '检测到密码输入框和登录按钮。',
-                signals: ['password-input', 'login-button'],
-                passwordInputs: 1,
-                usernameInputs: 1,
-                loginButtons: 1,
-                loginLinks: 0,
-                forms: 1,
-              },
-            },
-            diff: {
-              changed: true,
-              reason: 'first-capture',
-              fingerprint: 'login',
-              previousFingerprint: null,
-            },
-            modelImage: {
-              data: modelImage,
-              mediaType: 'image/jpeg',
-              width: 900,
-              height: 600,
-              bytes: 3,
-              sourceWidth: 1200,
-              sourceHeight: 800,
-              scale: 0.75,
-              quality: 72,
-            },
-          }),
+          captureScreenshot: async () => {
+            throw new Error('missing channel should not trigger post-login recapture')
+          },
         },
         execution: null,
         isBrowserModeActive: () => true,
@@ -4451,16 +3210,14 @@ test('ToolExecutor reports missing confirmation channel for screen-first login g
       await createToolExecutionPolicyStub(toolRegistry)
     )
 
-    executor.enqueue('tool-1', 'browser_click_coordinates', { x: 10, y: 20 }, false)
+    executor.enqueue('tool-1', 'browser_capture_screenshot', {}, false)
     const results = await executor.collectAll()
-    const automaticScreenshot = (results[0]?.result as { automaticScreenshot?: any })
-      .automaticScreenshot
+    const artifactResult = results[0]?.result as any
 
-    assert.equal(automaticScreenshot.ok, true)
-    assert.equal(automaticScreenshot.path, screenshotPath)
-    assert.equal(automaticScreenshot.loginGate.prompted, false)
-    assert.equal(automaticScreenshot.loginGate.approved, false)
-    assert.equal(automaticScreenshot.loginGate.reason, 'missing-confirmation-channel')
+    assert.equal(artifactResult.path, screenshotPath)
+    assert.equal(artifactResult.loginGate.prompted, false)
+    assert.equal(artifactResult.loginGate.approved, false)
+    assert.equal(artifactResult.loginGate.reason, 'missing-confirmation-channel')
     assert.equal(results[0]?.modelImage?.data, modelImage)
   } finally {
     await rm(screenshotDir, { recursive: true, force: true })

@@ -19,7 +19,6 @@ function createComposerWiring(): any {
       input: '',
       files: [],
       browserElementSelections: [],
-      orchestratorMode: 'off' as const,
       promptFeatures: [],
       goalMode: true,
       runProfile: 'auto' as const,
@@ -40,7 +39,6 @@ function createComposerWiring(): any {
     setSelection: () => undefined,
     setFiles: () => undefined,
     setVirtualPasteReferences: () => undefined,
-    setOrchestratorMode: () => undefined,
     setPromptFeatures: () => undefined,
     setRunProfile: () => undefined,
     setGoalMode: () => undefined,
@@ -49,7 +47,6 @@ function createComposerWiring(): any {
   }
 
   return {
-    canUseOrchestrator: false,
     composerDraft,
     composerModeControls: {
       pureChatMode: false,

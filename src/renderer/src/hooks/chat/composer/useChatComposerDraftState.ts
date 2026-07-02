@@ -3,7 +3,6 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import type {
   BrowserElementSelection,
   ChatPromptFeatureId,
-  CodingOrchestratorMode,
   RunProfileSelectionId,
 } from '@velaros/core/types'
 import type { ReasoningLevel } from '@velaros/core/types/team'
@@ -16,7 +15,6 @@ interface ComposerDraftState {
   files: File[]
   browserElementSelections: BrowserElementSelection[]
   input: string
-  orchestratorMode: CodingOrchestratorMode
   runProfile: RunProfileSelectionId
   thinkingDepth: ReasoningLevel
   promptFeatures: ChatPromptFeatureId[]
@@ -29,7 +27,6 @@ interface ComposerDraftState {
 interface ComposerQueuedDraftLike {
   files: File[]
   browserElementSelections?: BrowserElementSelection[]
-  orchestratorMode: CodingOrchestratorMode
   runProfile: RunProfileSelectionId
   thinkingDepth: ReasoningLevel
   promptFeatures: ChatPromptFeatureId[]
@@ -43,7 +40,6 @@ interface UseChatComposerDraftStateOptions {
   defaultGoalMode: boolean
   enabledSkillIds: string[]
   isAwaitingInput: boolean
-  orchestratorScopeKey?: LooseOptional<string>
   scopeId: string
 }
 
@@ -59,7 +55,6 @@ export interface UseChatComposerDraftStateReturn {
   replaceWithPrompt: (prompt: string) => void
   setFiles: (files: File[]) => void
   setInput: (input: string) => void
-  setOrchestratorMode: (mode: CodingOrchestratorMode) => void
   setRunProfile: (profile: RunProfileSelectionId) => void
   setThinkingDepth: (depth: ReasoningLevel) => void
   setPromptFeatures: (promptFeatures: ChatPromptFeatureId[]) => void
@@ -70,7 +65,6 @@ export interface UseChatComposerDraftStateReturn {
 }
 
 let composerDraftsByScopeCache: Record<string, ComposerDraftState> = {}
-let composerOrchestratorModesByScopeCache: Record<string, CodingOrchestratorMode> = {}
 const BrowserElementSelectionLimit = 6
 
 function uniqueValues<T>(values: T[]): T[] {
@@ -105,14 +99,12 @@ function normalizeBrowserElementSelections(
 function createEmptyComposerDraftState(
   input: {
     goalMode?: boolean
-    orchestratorMode?: CodingOrchestratorMode
   } = {}
 ): ComposerDraftState {
   return {
     input: '',
     files: [],
     browserElementSelections: [],
-    orchestratorMode: input.orchestratorMode ?? 'off',
     runProfile: 'balanced',
     thinkingDepth: 'medium',
     promptFeatures: [],
@@ -120,26 +112,6 @@ function createEmptyComposerDraftState(
     selection: null,
     selectedSkillIds: [],
     virtualPasteReferences: [],
-  }
-}
-
-function readScopedOrchestratorMode(
-  orchestratorScopeKey: LooseOptional<string>
-): CodingOrchestratorMode {
-  if (!orchestratorScopeKey) return 'off'
-
-  return composerOrchestratorModesByScopeCache[orchestratorScopeKey] ?? 'off'
-}
-
-function writeScopedOrchestratorMode(
-  orchestratorScopeKey: LooseOptional<string>,
-  mode: CodingOrchestratorMode
-): void {
-  if (!orchestratorScopeKey) return
-
-  composerOrchestratorModesByScopeCache = {
-    ...composerOrchestratorModesByScopeCache,
-    [orchestratorScopeKey]: mode,
   }
 }
 
@@ -171,26 +143,20 @@ export function useChatComposerDraftState({
   defaultGoalMode,
   enabledSkillIds,
   isAwaitingInput,
-  orchestratorScopeKey = null,
   scopeId,
 }: UseChatComposerDraftStateOptions): UseChatComposerDraftStateReturn {
   const [draftsByScope, setDraftsByScope] = useState<Record<string, ComposerDraftState>>(
     () => composerDraftsByScopeCache
   )
   const draft = useMemo(() => {
-    const orchestratorMode = readScopedOrchestratorMode(orchestratorScopeKey)
     const baseDraft =
       draftsByScope[scopeId] ??
       createEmptyComposerDraftState({
         goalMode: defaultGoalMode,
-        orchestratorMode,
       })
 
-    return normalizeComposerDraftState({
-      ...baseDraft,
-      orchestratorMode,
-    })
-  }, [defaultGoalMode, draftsByScope, orchestratorScopeKey, scopeId])
+    return normalizeComposerDraftState(baseDraft)
+  }, [defaultGoalMode, draftsByScope, scopeId])
 
   const setDraft = useCallback(
     (
@@ -199,26 +165,17 @@ export function useChatComposerDraftState({
         | ((previous: ComposerDraftState) => Partial<ComposerDraftState>)
     ): void => {
       setDraftsByScope(() => {
-        const scopedOrchestratorMode = readScopedOrchestratorMode(orchestratorScopeKey)
         const previousDraftBase =
           composerDraftsByScopeCache[scopeId] ??
           createEmptyComposerDraftState({
             goalMode: defaultGoalMode,
-            orchestratorMode: scopedOrchestratorMode,
           })
-        const previousDraft = normalizeComposerDraftState({
-          ...previousDraftBase,
-          orchestratorMode: scopedOrchestratorMode,
-        })
+        const previousDraft = normalizeComposerDraftState(previousDraftBase)
         const nextPatch = isFunction(updater) ? updater(previousDraft) : updater
-        if ('orchestratorMode' in nextPatch) {
-          writeScopedOrchestratorMode(orchestratorScopeKey, nextPatch.orchestratorMode ?? 'off')
-        }
 
         const nextDraft = normalizeComposerDraftState({
           ...previousDraft,
           ...nextPatch,
-          orchestratorMode: readScopedOrchestratorMode(orchestratorScopeKey),
         })
         const nextDraftsByScope = {
           ...composerDraftsByScopeCache,
@@ -229,7 +186,7 @@ export function useChatComposerDraftState({
         return nextDraftsByScope
       })
     },
-    [defaultGoalMode, orchestratorScopeKey, scopeId]
+    [defaultGoalMode, scopeId]
   )
 
   const appendPrompt = useCallback(
@@ -328,7 +285,6 @@ export function useChatComposerDraftState({
             ...previous.virtualPasteReferences,
             ...(item.virtualPasteReferences ?? []),
           ],
-          orchestratorMode: item.orchestratorMode === 'on' ? 'on' : previous.orchestratorMode,
           runProfile: item.runProfile,
           thinkingDepth: item.thinkingDepth,
           promptFeatures: uniqueValues([...previous.promptFeatures, ...item.promptFeatures]),
@@ -352,12 +308,6 @@ export function useChatComposerDraftState({
   const setFiles = useCallback(
     (files: File[]): void => {
       setDraft({ files })
-    },
-    [setDraft]
-  )
-  const setOrchestratorMode = useCallback(
-    (orchestratorMode: CodingOrchestratorMode): void => {
-      setDraft({ orchestratorMode })
     },
     [setDraft]
   )
@@ -430,7 +380,6 @@ export function useChatComposerDraftState({
     removeBrowserElementSelection,
     setFiles,
     setInput,
-    setOrchestratorMode,
     setRunProfile,
     setThinkingDepth,
     setPromptFeatures,

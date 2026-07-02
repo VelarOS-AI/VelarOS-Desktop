@@ -1,7 +1,7 @@
 /**
  * @test-meta
  * title: 聊天运行计划
- * summary: 服务 · 聊天：验证单次聊天执行的模型、surface、run profile 与编排器开关在同一处解析。
+ * summary: 服务 · 聊天：验证单次聊天执行的模型、surface 与 run profile 在同一处解析。
  * area: services
  */
 import assert from 'node:assert/strict'
@@ -46,14 +46,13 @@ function createSystemConfig(
   }
 }
 
-test('resolveChatRunPlan gates orchestrator defaults through the resolved surface policy', () => {
+test('resolveChatRunPlan resolves surface profile and run profile from the request', () => {
   const plan = resolveChatRunPlan({
     request: {
       sessionId: 'session-memory-plan',
       messages: [],
       agentSurfaceId: 'memory-manager',
       runProfile: 'expanded',
-      orchestratorMode: 'on',
     } as ChatSendRequest,
     chatConfig: createChatConfig(),
     systemConfig: createSystemConfig(),
@@ -61,7 +60,6 @@ test('resolveChatRunPlan gates orchestrator defaults through the resolved surfac
 
   assert.equal(plan.surfaceProfile.id, 'memory-manager')
   assert.equal(plan.requestOptions.runProfile, 'expanded')
-  assert.equal(plan.orchestratorMode, 'off')
 })
 
 test('resolveChatRunPlan treats explicit agentSurfaceId as the canonical surface decision', () => {
@@ -71,65 +69,12 @@ test('resolveChatRunPlan treats explicit agentSurfaceId as the canonical surface
       messages: [],
       agentSurfaceId: 'chat',
       developerContext: 'memory-manager',
-      orchestratorMode: 'on',
     } satisfies ChatSendRequest,
     chatConfig: createChatConfig(),
     systemConfig: createSystemConfig(),
   })
 
   assert.equal(plan.surfaceProfile.id, 'chat')
-  assert.equal(plan.orchestratorMode, 'on')
-})
-
-test('resolveChatRunPlan uses the project-scoped request orchestrator selection', () => {
-  const projectOn = resolveChatRunPlan({
-    request: requestWithSpace(
-      {
-        sessionId: 'session-project-orchestrator-on',
-        messages: [],
-        agentSurfaceId: 'chat',
-        orchestratorMode: 'on',
-      } satisfies ChatSendRequest,
-      'project'
-    ),
-    chatConfig: createChatConfig(),
-    systemConfig: createSystemConfig(),
-  })
-  const projectOff = resolveChatRunPlan({
-    request: requestWithSpace(
-      {
-        sessionId: 'session-project-orchestrator-off',
-        messages: [],
-        agentSurfaceId: 'chat',
-        orchestratorMode: 'off',
-      } satisfies ChatSendRequest,
-      'project'
-    ),
-    chatConfig: createChatConfig(),
-    systemConfig: createSystemConfig(),
-  })
-
-  assert.equal(projectOn.orchestratorMode, 'on')
-  assert.equal(projectOff.orchestratorMode, 'off')
-})
-
-test('resolveChatRunPlan disables orchestrator outside the project workspace space', () => {
-  const browserPlan = resolveChatRunPlan({
-    request: requestWithSpace(
-      {
-        sessionId: 'session-browser-orchestrator',
-        messages: [],
-        agentSurfaceId: 'chat',
-        orchestratorMode: 'on',
-      } satisfies ChatSendRequest,
-      'browser'
-    ),
-    chatConfig: createChatConfig(),
-    systemConfig: createSystemConfig(),
-  })
-
-  assert.equal(browserPlan.requestOptions.space, 'browser')
-  assert.equal(browserPlan.orchestratorMode, 'off')
 })
 
 test('resolveChatRunPlan 不再由 system space 推断纯聊天', () => {
@@ -206,7 +151,6 @@ test('resolveChatRunPlan preserves browser space while leaving browser control a
       {
         sessionId: 'session-browser-space',
         messages: [],
-        browserControlMode: 'screen-first',
       } satisfies ChatSendRequest,
       'browser'
     ),
@@ -216,7 +160,6 @@ test('resolveChatRunPlan preserves browser space while leaving browser control a
 
   assert.equal(plan.requestOptions.space, 'browser')
   assert.equal(plan.requestOptions.pureChatMode, false)
-  assert.equal(plan.requestOptions.browserControlMode, 'code-first')
 })
 
 test('resolveChatRunPlan preserves run profile while applying global advanced runtime booleans', () => {

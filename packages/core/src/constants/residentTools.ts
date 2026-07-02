@@ -38,6 +38,8 @@ const CompactResidentBootstrapToolNames = [
   'open',
   // recall_context 是高频上下文召回工具：常驻可省去每次 tool_map→tool_replace 发现+换入的仪式开销。
   'recall_context',
+  // distill_context 与 recall_context 配对：蒸馏事实并折叠已消化的旧工具结果，越常用越省上下文。
+  'distill_context',
   'request_confirmation',
   'show_user_action_cards',
   'ask_user',
@@ -79,6 +81,7 @@ const ResidentBootstrapToolNames = [
   'create_goal',
   'update_goal',
   'recall_context',
+  'distill_context',
   'request_confirmation',
   'show_user_action_cards',
   'ask_user',

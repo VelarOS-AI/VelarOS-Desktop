@@ -1,9 +1,7 @@
 import { resolveRunProfilePolicyForRuntime } from '@velaros/core/constants/runProfiles'
-import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import type {
   ChatConfig,
   ChatSendRequest,
-  CodingOrchestratorMode,
   RunProfileRuntimePolicy,
   SystemConfig,
 } from '@velaros/core/types'
@@ -26,7 +24,6 @@ interface ChatRunPlan {
   surfaceProfile: AgentSurfaceProfile
   requestOptions: ResolvedChatSendRequestOptions
   runProfilePolicy: RunProfileRuntimePolicy
-  orchestratorMode: CodingOrchestratorMode
 }
 
 function resolveChatRunPlan({
@@ -52,21 +49,12 @@ function resolveChatRunPlan({
     requested: resolvedRequestOptions.runProfile,
     model: effectiveChatConfig.model,
   })
-  const requestedOrchestratorMode: CodingOrchestratorMode =
-    resolvedRequestOptions.requestedOrchestratorMode === 'on' ? 'on' : 'off'
-  const orchestratorMode: CodingOrchestratorMode =
-    requestedOrchestratorMode === 'on' &&
-    resolvedRequestOptions.space === WorkspaceSpaceKind.Project &&
-    surfaceProfile.modelPolicy.allowOrchestratorMode
-      ? 'on'
-      : 'off'
 
   return {
     chatConfig: effectiveChatConfig,
     surfaceProfile,
     requestOptions: resolvedRequestOptions,
     runProfilePolicy,
-    orchestratorMode,
   }
 }
 

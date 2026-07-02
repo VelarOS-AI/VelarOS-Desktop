@@ -5,6 +5,13 @@ import { isInternalFollowUpMessage } from './internalMessages'
 /** 单个 conversation 内保留完整正文的最近工具结果条数。 */
 export const MinRecentToolResultsPerConversation = 6
 
+/**
+ * 蒸馏折叠工具名：模型调用它声明「之前的工具结果已消化」。
+ * 该结果在 conversation 内构成消化边界——边界前的非失败工具结果立即折叠成
+ * recall 句柄（不再等 keep 窗口被动触发）；蒸馏便签本身永久保留充当断点锚。
+ */
+export const ContextDistillToolName = 'distill_context'
+
 /** 单条 user 正文超过该长度时触发安全阀截断。 */
 export const MaxUserMessageInlineChars = 48_000
 
@@ -165,6 +172,9 @@ export interface ConversationScopedToolCompactionResult {
 /**
  * conversation 级 micro-compact：每个 user conversation 内只保留最近 K 条工具结果全文，
  * 更早结果替换为 excerpt + recall_context 句柄。
+ *
+ * 消化边界：conversation 内最后一次 distill_context 之前的非失败工具结果不受 keep 窗口
+ * 保护，立即折叠；keep 窗口只作用于边界之后的结果。蒸馏便签自身永不折叠。
  */
 export function enforceConversationScopedToolResultBudget(
   history: ModelMessage[],
@@ -175,15 +185,22 @@ export function enforceConversationScopedToolResultBudget(
 
   for (const slice of splitConversationSlices(history)) {
     const slots = collectToolResultSlots(history, slice)
-    if (slots.length <= keepCount) continue
+    const lastDistillOrdinal = slots.findLastIndex(
+      (slot) => slot.toolName === ContextDistillToolName
+    )
+    const postBoundarySlots = lastDistillOrdinal >= 0
+      ? slots.slice(lastDistillOrdinal + 1)
+      : slots
+    if (lastDistillOrdinal < 0 && slots.length <= keepCount) continue
 
     const protectedIndexes = new Set(
-      slots.slice(-keepCount).map((slot) => `${slot.messageIndex}:${slot.partIndex}`)
+      postBoundarySlots.slice(-keepCount).map((slot) => `${slot.messageIndex}:${slot.partIndex}`)
     )
 
     for (const slot of slots) {
       const key = `${slot.messageIndex}:${slot.partIndex}`
       if (
+        slot.toolName === ContextDistillToolName ||
         protectedIndexes.has(key) ||
         isAlreadyMicroCompacted(slot.value) ||
         isFailureLikeToolResultValue(slot.value)

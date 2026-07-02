@@ -9,7 +9,6 @@ export const ComputerObserveCapability = {
   readScopes: ['system'],
   canReadArbitrarySource: true,
   concurrency: 'safe',
-  phaseHints: ['Discovery'],
   reason: 'desktop screen observation',
 } satisfies ToolCapabilitySchema
 
@@ -25,6 +24,5 @@ export const ComputerControlCapability = {
   canReadArbitrarySource: true,
   canMutateWorkspace: false,
   concurrency: 'unsafe',
-  phaseHints: ['Mutate'],
   reason: 'desktop input control (mouse/keyboard)',
 } satisfies ToolCapabilitySchema

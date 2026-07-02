@@ -96,7 +96,6 @@ export interface SanitizeModelHistoryOptions {
    * 供应方回放前必须替换工具结果正文的工具调用标识。
    * 编码编排器用它避免原始发现阶段输出流入变更、验证和综合阶段。
    */
-  orchestratorRedactedToolCallIds?: readonly string[]
   /** 跳过 conversation 级 micro-compact（例如 compiler reclaim 已处理时）。 */
   skipConversationScopedToolCompaction?: boolean
   /** 跳过超大 user 正文安全阀。 */
@@ -1498,71 +1497,6 @@ function rewriteStaleWorkspaceReadsInMessages(
   return { history: nextHistory, changedMessages }
 }
 
-function buildOrchestratorRedactedToolResultValue(toolName: string, toolCallId: string): string {
-  return serializeToolResultForModel({
-    orchestratorRedacted: true,
-    reason:
-      'Raw tool result was removed from provider replay by the solo coding orchestrator replay policy.',
-    toolName,
-    toolCallId,
-  })
-}
-
-function redactOrchestratorToolResultsInMessages(
-  history: ModelMessage[],
-  toolCallIds: ReadonlySet<string>
-): ModelHistorySanitizationResult {
-  if (!toolCallIds.size) return { history, changedMessages: 0 }
-
-  let changedMessages = 0
-  const nextHistory = history.map((message) => {
-    if (!isArray(message.content)) return message
-
-    let changed = false
-    const content: unknown[] = message.content
-    const nextContent = content.map((part) => {
-      if (!isRecord(part) || part.type !== 'tool-result') return part
-
-      const toolCallId = part.toolCallId
-      const toolName = part.toolName
-      const outputRaw = part.output
-      if (
-        !isString(toolCallId) ||
-        !toolCallIds.has(toolCallId) ||
-        !isString(toolName) ||
-        !isRecord(outputRaw)
-      ) return part
-
-      const outputType = outputRaw.type
-      const outputValue = outputRaw.value
-      if ((outputType !== 'text' && outputType !== 'error-text') || !isString(outputValue)) return part
-
-      const replacement = buildOrchestratorRedactedToolResultValue(toolName, toolCallId)
-      if (replacement === outputValue) return part
-
-      changed = true
-      return {
-        ...part,
-        output: {
-          ...outputRaw,
-          type: 'text',
-          value: replacement,
-        },
-      }
-    })
-
-    if (!changed) return message
-
-    changedMessages += 1
-    return {
-      ...message,
-      content: nextContent as ModelMessage['content'],
-    } as ModelMessage
-  })
-
-  return { history: nextHistory, changedMessages }
-}
-
 export function sanitizeModelMessage(
   message: ModelMessage,
   options: ModelMessageSanitizationOptions = {}
@@ -1627,16 +1561,6 @@ export function sanitizeModelHistory(
     )
     workingHistory = staleRewrite.history
     changedMessages += staleRewrite.changedMessages
-  }
-
-  const redactedToolCallIds = options?.orchestratorRedactedToolCallIds
-  if (redactedToolCallIds && !(redactedToolCallIds as string[]).isEmpty) {
-    const redaction = redactOrchestratorToolResultsInMessages(
-      workingHistory,
-      new Set(redactedToolCallIds)
-    )
-    workingHistory = redaction.history
-    changedMessages += redaction.changedMessages
   }
 
   if (!options?.skipOversizedUserTextSafetyValve) {

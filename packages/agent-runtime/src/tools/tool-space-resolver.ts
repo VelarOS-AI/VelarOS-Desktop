@@ -182,7 +182,6 @@ function capabilitySearchHints(tool: ToolDescriptor): string[] {
     capabilities.process?.execution,
     ...(capabilities.readScopes ?? []),
     ...(capabilities.writeScopes ?? []),
-    ...(capabilities.phaseHints ?? []),
   ])
 }
 

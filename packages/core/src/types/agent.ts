@@ -56,8 +56,6 @@ export type ChatPromptFeatureId =
   | 'html-artifact'
   | 'widget'
 
-export type BrowserControlMode = 'code-first' | 'screen-first'
-
 export type AgentDeveloperContext = 'dev-workbench' | 'memory-manager'
 
 export type AgentSurfaceId =
@@ -100,8 +98,6 @@ export interface RecalledMemoryTrace {
   score?: LooseOptional<number>
 }
 
-export type ExperimentalRunFeatureId = 'orchestrator'
-
 export interface RunProfileBudget {
   maxToolCount: Nullable<number>
   maxSystemPromptChars: Nullable<number>
@@ -137,12 +133,6 @@ export interface RunProfileRuntimePolicy {
   contextWindow: number
   defaults: RunProfileDefaults
   budget: RunProfileBudget
-}
-
-export interface ExperimentalRunFeatureDefinition {
-  id: ExperimentalRunFeatureId
-  label: string
-  requiredRunProfile: RunProfileId
 }
 
 export interface ToolSchemaTelemetryPayload {
@@ -461,8 +451,6 @@ export interface ToolExecutionApi {
   }
 }
 
-export type CodingOrchestratorMode = 'off' | 'on'
-
 export type BrowserActionPolicyDefault = 'allow' | 'deny'
 
 export interface BrowserActionPolicyConfig {
@@ -497,7 +485,6 @@ export interface AgentConfig {
   workspaceSandboxEnabled?: boolean
   goalMode?: boolean
   space?: WorkspaceSpaceKind
-  browserControlMode?: BrowserControlMode
   browserActionPolicy?: LooseOptional<BrowserActionPolicyConfig>
   toolSurfaceProfile?: ToolSurfaceProfileId
   runProfile?: RunProfileSelectionId
@@ -505,11 +492,6 @@ export interface AgentConfig {
   windowId?: number
   abortController?: AbortController
   execution?: LooseOptional<ToolExecutionApi>
-  /**
-   * 单人编码工作流编排器开关。
-   * 关闭或未设置时沿用旧行为；开启后启用阶段策略约束。
-   */
-  orchestratorMode?: CodingOrchestratorMode
   selectedSkillIds?: string[]
   agentSurfaceId?: LooseOptional<AgentSurfaceId>
   developerContext?: LooseOptional<AgentDeveloperContext>

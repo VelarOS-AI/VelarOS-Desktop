@@ -115,7 +115,6 @@ const terminateBackgroundTask = defineSystemTool<{
     effectKind: 'execute',
     filesystem: { read: 'none', write: 'none' },
     concurrency: 'unsafe',
-    phaseHints: ['Mutate', 'Verify'],
     reason: 'terminate managed background task',
   },
   isConcurrencySafe: () => false,

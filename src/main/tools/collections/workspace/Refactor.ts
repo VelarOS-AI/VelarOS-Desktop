@@ -22,7 +22,6 @@ export const RefactorWorkspaceTransactionCapability = {
     arbitraryRead: true,
   },
   concurrency: 'unsafe',
-  phaseHints: ['Mutate'],
   reason: 'workspace refactor transaction',
 } satisfies ToolCapabilitySchema
 

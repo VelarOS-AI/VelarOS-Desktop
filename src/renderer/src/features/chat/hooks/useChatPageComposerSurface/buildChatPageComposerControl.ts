@@ -23,7 +23,6 @@ export interface ChatComposerCapabilities {
   skills: boolean
   manualTests: boolean
   goalMode: boolean
-  orchestrator: boolean
 }
 
 /** 聊天页默认拥有全部组合器能力。 */
@@ -33,7 +32,6 @@ export const FullChatComposerCapabilities: ChatComposerCapabilities = {
   skills: true,
   manualTests: true,
   goalMode: true,
-  orchestrator: true,
 }
 
 export interface BuildChatPageComposerControlArgs {
@@ -46,7 +44,6 @@ export interface BuildChatPageComposerControlArgs {
   stopStreaming: () => void
   wiring: Pick<
     UseChatPageComposerDraftQueueSubmissionReturn,
-    | 'canUseOrchestrator'
     | 'composerDraft'
     | 'composerModeControls'
     | 'composerOptions'
@@ -158,14 +155,6 @@ export function buildChatPageComposerControl({
           wiring.isStreaming || wiring.isAwaitingInteraction || wiring.isPlanModePreflightPending,
         onChange: wiring.composerModeControls.setPureChatMode!,
       }),
-      orchestrator: {
-        orchestratorMode: draft.orchestratorMode,
-        canUseOrchestrator: wiring.canUseOrchestrator,
-        onOrchestratorModeChange: optionalWhen(
-          capabilities.orchestrator,
-          wiring.composerDraft.setOrchestratorMode
-        ),
-      },
       features: {
         browserElementSelections: draft.browserElementSelections,
         lockedPromptFeatures,

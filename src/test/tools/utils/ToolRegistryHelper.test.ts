@@ -37,7 +37,6 @@ function createContext(
       listRoleSkills: () => [],
       readRoleSkill: () => null,
     },
-    browserControlMode: 'code-first',
     hasWorkspaceRoot: () => hasWorkspaceRoot,
     isBrowserModeActive: () => browserModeActive,
     isToolSystemEnabled: () => true,

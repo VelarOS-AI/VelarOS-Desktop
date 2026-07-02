@@ -81,6 +81,12 @@ function buildRuntimeToolCapabilityMap(snapshot: RuntimePromptSnapshot): string 
     )
   }
 
+  if (hasAnyRuntimeTool(snapshot, ['distill_context'])) {
+    lines.push(
+      '12) 上下文蒸馏：一批读取/搜索/命令结果完成使命后，调用 distill_context 记录带 file:line 的关键事实和一句话进度便签；它会把已消化的旧工具结果折叠成 recall 句柄，后续每轮都省上下文。长任务的阶段转折点（探索完动手前、大改完验证前）是最佳时机；蒸馏便签在压缩后仍保留，凭它恢复现场而不是重读文件。'
+    )
+  }
+
   return lines.join('\n')
 }
 

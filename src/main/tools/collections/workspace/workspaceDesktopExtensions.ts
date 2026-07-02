@@ -102,7 +102,7 @@ export const desktopDiffSchema = diffInputSchema.extend({
     .optional()
     .describe(
       parameterDescription({
-        description: '当前 orchestrator 会话事务 ID 集合。',
+        description: '当前会话工作区事务 ID 集合。',
         notes: ['只合并查看这些事务的 diff。'],
       })
     ),

@@ -222,7 +222,6 @@ export function useChatGatewayBridges({
         runProfile: config.runProfile,
         reasoningLevel: config.reasoningLevel,
         promptFeatures: config.promptFeatures,
-        orchestratorMode: config.orchestratorMode,
       })
       .catch((error) => {
         const message = AppError.getMessage(error)

@@ -1,5 +1,4 @@
 import type { ChatPromptFeatureId } from '@velaros/core/types'
-import type { CodingOrchestratorMode } from '@velaros/core/types'
 
 import type { MessageKey } from '@/i18n'
 
@@ -42,11 +41,6 @@ export interface ComposerAddMenuFeaturesProps {
   canToggleGoalMode: boolean
   goalModeActive: boolean
   updateGoalMode: (enabled: boolean) => void
-  canToggleOrchestratorMode: boolean
-  canUseOrchestratorMode: boolean
-  orchestratorModeActive: boolean
-  updateOrchestratorMode: (enabled: boolean) => void
-  orchestratorModeSelection: CodingOrchestratorMode
   availableSkills: ChatInputSkillOption[]
   quickPrompts: ChatInputManualTestPromptOption[]
   pluginOptions: ChatInputPromptFeatureGroupOption[]

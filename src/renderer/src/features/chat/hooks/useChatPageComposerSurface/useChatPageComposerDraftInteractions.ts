@@ -3,7 +3,6 @@ import type {
   AgentSurfaceId,
   BrowserElementSelection,
   ChatPromptFeatureId,
-  CodingOrchestratorMode,
   RunProfileSelectionId,
 } from '@velaros/core/types'
 import type { ReasoningLevel } from '@velaros/core/types/team'
@@ -16,7 +15,6 @@ interface ComposerDraftSlice {
   input: string
   files: readonly File[]
   browserElementSelections: readonly BrowserElementSelection[]
-  orchestratorMode: CodingOrchestratorMode
   runProfile: RunProfileSelectionId
   thinkingDepth: ReasoningLevel
   promptFeatures: ChatPromptFeatureId[]
@@ -39,7 +37,6 @@ interface QueuedComposerDraftsLike {
     value: string
     files: readonly File[]
     browserElementSelections: readonly BrowserElementSelection[]
-    orchestratorMode: CodingOrchestratorMode
     runProfile: RunProfileSelectionId
     thinkingDepth: ReasoningLevel
     promptFeatures: ChatPromptFeatureId[]
@@ -64,7 +61,6 @@ interface SubmitComposerDraftFn {
     files: readonly File[]
     browserElementSelections: readonly BrowserElementSelection[]
     isGuidance?: boolean
-    orchestratorMode: CodingOrchestratorMode
     runProfile: RunProfileSelectionId
     thinkingDepth: ReasoningLevel
     promptFeatures: ChatPromptFeatureId[]
@@ -80,7 +76,6 @@ interface SubmitComposerDraftFn {
 interface UseChatPageComposerDraftInteractionsParams {
   draft: ComposerDraftSlice
   canQueueComposerDraft: boolean
-  canUseOrchestrator: boolean
   composerDraftLatest: { current: ComposerDraftMutableLike }
   agentSurfaceId?: LooseOptional<AgentSurfaceId>
   developerContext?: LooseOptional<AgentDeveloperContext>
@@ -95,7 +90,6 @@ interface UseChatPageComposerDraftInteractionsParams {
 export function useChatPageComposerDraftInteractions({
   draft,
   canQueueComposerDraft,
-  canUseOrchestrator,
   composerDraftLatest,
   agentSurfaceId = null,
   developerContext = null,
@@ -140,7 +134,6 @@ export function useChatPageComposerDraftInteractions({
           files: [...files],
           browserElementSelections,
           virtualPasteReferences,
-          orchestratorMode: canUseOrchestrator ? draft.orchestratorMode : 'off',
           runProfile: draft.runProfile,
           thinkingDepth: draft.thinkingDepth,
           promptFeatures: resolvePromptFeatures(draft.promptFeatures),
@@ -167,7 +160,6 @@ export function useChatPageComposerDraftInteractions({
           files,
           browserElementSelections,
           virtualPasteReferences,
-          orchestratorMode: canUseOrchestrator ? draft.orchestratorMode : 'off',
           runProfile: draft.runProfile,
           thinkingDepth: draft.thinkingDepth,
           promptFeatures: resolvePromptFeatures(draft.promptFeatures),
@@ -197,9 +189,7 @@ export function useChatPageComposerDraftInteractions({
       ...item,
       promptFeatures: resolvePromptFeatures(item.promptFeatures),
     }
-    composerDraftLatest.current.mergeQueuedDraftToInput(
-      canUseOrchestrator ? resolvedItem : { ...resolvedItem, orchestratorMode: 'off' }
-    )
+    composerDraftLatest.current.mergeQueuedDraftToInput(resolvedItem)
     if (item.workbenchActionRunId) {
       workbenchActionBridge.setPendingActionRunId(item.workbenchActionRunId)
     }
@@ -217,7 +207,6 @@ export function useChatPageComposerDraftInteractions({
       browserElementSelections: item.browserElementSelections,
       virtualPasteReferences: item.virtualPasteReferences,
       isGuidance: true,
-      orchestratorMode: canUseOrchestrator ? item.orchestratorMode : 'off',
       runProfile: item.runProfile,
       thinkingDepth: item.thinkingDepth,
       promptFeatures: resolvePromptFeatures(item.promptFeatures),
@@ -235,7 +224,6 @@ export function useChatPageComposerDraftInteractions({
       files: item.files,
       browserElementSelections: item.browserElementSelections,
       virtualPasteReferences: item.virtualPasteReferences,
-      orchestratorMode: item.orchestratorMode,
       runProfile: item.runProfile,
       thinkingDepth: item.thinkingDepth,
       promptFeatures: resolvePromptFeatures(item.promptFeatures),

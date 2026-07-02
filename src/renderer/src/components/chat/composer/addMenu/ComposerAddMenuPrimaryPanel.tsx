@@ -3,7 +3,6 @@ import {
   ChatsCircleIcon,
   CodeIcon,
   FileCodeIcon,
-  FlowArrowIcon,
   ListChecksIcon,
   PaperclipIcon,
   PuzzlePieceIcon,
@@ -58,10 +57,6 @@ export function ComposerAddMenuPrimaryPanel({
     canToggleGoalMode,
     goalModeActive,
     updateGoalMode,
-    canToggleOrchestratorMode,
-    canUseOrchestratorMode,
-    orchestratorModeActive,
-    updateOrchestratorMode,
   },
 }: ComposerAddMenuPrimaryPanelProps): ReactElement {
   function primaryPanelSlotNode(slot: ComposerPrimaryPanelSlotId): ReactNode {
@@ -180,36 +175,6 @@ export function ComposerAddMenuPrimaryPanel({
             />
           </Button>
         ) : null
-      case 'orchestrator': {
-        const orchestratorDisabled = disabled || !canUseOrchestratorMode
-        return canToggleOrchestratorMode ? (
-          <Button
-            variant="ghost"
-            size="block"
-            {...menu.getLeafItemProps<HTMLButtonElement>({
-              className: menu.classes.item,
-            })}
-            aria-pressed={orchestratorModeActive}
-            data-active={orchestratorModeActive ? 'true' : 'false'}
-            onClick={() => updateOrchestratorMode(!orchestratorModeActive)}
-            disabled={orchestratorDisabled}
-          >
-            <FlowArrowIcon size={14} />
-            <ComposerMenuItemBody
-              label={t('chat.composerOrchestratorMode')}
-              help={t('chat.composerOrchestratorModeHint')}
-            />
-            <Switch
-              size="xs"
-              checked={orchestratorModeActive}
-              disabled={orchestratorDisabled}
-              className={styles.composerMenuSwitch}
-              onClick={(event) => event.stopPropagation()}
-              onCheckedChange={updateOrchestratorMode}
-            />
-          </Button>
-        ) : null
-      }
       case 'plugins':
         return showPluginsSubmenu ? (
           <Button

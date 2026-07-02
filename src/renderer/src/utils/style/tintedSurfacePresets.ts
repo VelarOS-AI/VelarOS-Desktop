@@ -119,7 +119,6 @@ export function resolveComposerChipTintedPreset(input: {
     case 'browser-element':
     case 'plan':
     case 'auto-memory':
-    case 'orchestrator':
     default:
       return {
         accent: TintedSurfaceAccentHex.blue,

@@ -63,7 +63,6 @@ function createToolContext(args: {
       listRoleSkills: () => [],
       readRoleSkill: () => null,
     },
-    browserControlMode: 'code-first',
     hasWorkspaceRoot: () => true,
     isBrowserModeActive: () => false,
     isToolSystemEnabled: () => true,

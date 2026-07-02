@@ -47,6 +47,7 @@ export type {
   OversizedUserTextCompactionResult,
 } from './microCompaction'
 export {
+  ContextDistillToolName,
   enforceConversationScopedToolResultBudget,
   enforceOversizedUserTextSafetyValve,
   MaxUserMessageInlineChars,
@@ -55,8 +56,6 @@ export {
 } from './microCompaction'
 export type {
   AgentHistoryCodingSession,
-  AgentHistoryOrchestrator,
-  AgentHistoryOrchestratorTrace,
   AgentHistoryToolContext,
   ModelHistoryRequestPhase,
   SanitizeModelHistoryOptions,

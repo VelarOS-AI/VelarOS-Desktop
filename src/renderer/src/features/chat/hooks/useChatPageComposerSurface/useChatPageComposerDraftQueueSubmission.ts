@@ -5,7 +5,6 @@
 import { useEffect, useMemo, useState } from 'react'
 
 import { normalizePromptFeatures } from '@velaros/core/constants/promptFeatures'
-import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import type {
   ChatMessage,
   ChatPromptFeatureId,
@@ -41,7 +40,6 @@ import { useChatPageComposerMonotonicSessionSync } from './useChatPageComposerMo
 import { useChatPageComposerRestoreMessage } from './useChatPageComposerRestoreMessage'
 
 export interface UseChatPageComposerDraftQueueSubmissionReturn {
-  canUseOrchestrator: boolean
   composerModeControls: {
     pureChatMode: boolean
     setPureChatMode?: (enabled: boolean) => void
@@ -137,21 +135,14 @@ export function useChatPageComposerDraftQueueSubmission({
     skills,
   })
 
-  const activeProjectRoot = currentSession.rootPath?.trim() || null
-  const activeOrchestratorProjectKey =
-    currentSession.space === WorkspaceSpaceKind.Project && !currentSession.pureChatMode
-      ? activeProjectRoot?.trim() || currentSession.rootPath?.trim() || null
-      : null
   const composerDraft = useChatComposerDraftState({
     defaultGoalMode: currentSession.goalMode,
     enabledSkillIds: composerOptions.enabledSkillIds,
     isAwaitingInput,
-    orchestratorScopeKey: activeOrchestratorProjectKey,
     scopeId: composerDraftScopeKey,
   })
   const composerDraftLatest = useLatest(composerDraft)
   const { draft } = composerDraft
-  const canUseOrchestrator = isPresent(activeOrchestratorProjectKey)
   const resolveLockedPromptFeatures = useMemoizedFn(
     (promptFeatures: readonly ChatPromptFeatureId[]): ChatPromptFeatureId[] =>
       mergeLockedPromptFeatures(promptFeatures, lockedPromptFeatures)
@@ -287,7 +278,6 @@ export function useChatPageComposerDraftQueueSubmission({
         files: item.files,
         browserElementSelections: item.browserElementSelections,
         isGuidance: true,
-        orchestratorMode: canUseOrchestrator ? item.orchestratorMode : 'off',
         runProfile: item.runProfile,
         thinkingDepth: item.thinkingDepth,
         promptFeatures: resolveLockedPromptFeatures(item.promptFeatures),
@@ -311,7 +301,6 @@ export function useChatPageComposerDraftQueueSubmission({
     useChatPageComposerDraftInteractions({
       draft,
       canQueueComposerDraft,
-      canUseOrchestrator,
       composerDraftLatest,
       developerContext,
       agentSurfaceId,
@@ -330,7 +319,6 @@ export function useChatPageComposerDraftQueueSubmission({
   })
 
   return {
-    canUseOrchestrator,
     composerModeControls: {
       pureChatMode: currentSession.pureChatMode,
       setPureChatMode: optionalWhen(isPresent(setSessionPureChatMode), setPureChatMode),

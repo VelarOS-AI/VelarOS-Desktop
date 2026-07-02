@@ -20,7 +20,8 @@ import {
 function createToolResultMessage(
   toolCallId: string,
   value: string,
-  outputType: 'text' | 'error-text' = 'text'
+  outputType: 'text' | 'error-text' = 'text',
+  toolName = 'tool_find'
 ): ModelMessage {
   return {
     role: 'tool',
@@ -28,7 +29,7 @@ function createToolResultMessage(
       {
         type: 'tool-result',
         toolCallId,
-        toolName: 'tool_find',
+        toolName,
         output: { type: outputType, value },
       },
     ],
@@ -88,6 +89,82 @@ test('enforceConversationScopedToolResultBudget keeps error tool results visible
     .content[0]
   const parsed = JSON.parse(compactedSuccess.output.value)
   assert.equal(parsed.__contextRef, 'micro-compacted-tool-result')
+})
+
+function readToolResultValue(history: ModelMessage[], index: number): string {
+  const message = history[index] as { content: Array<{ output: { value: string } }> }
+  return message.content[0].output.value
+}
+
+function isMicroCompactedValue(value: string): boolean {
+  try {
+    return JSON.parse(value).__contextRef === 'micro-compacted-tool-result'
+  } catch {
+    return false
+  }
+}
+
+test('distill_context 消化边界立即折叠边界前的工具结果并保护蒸馏便签', () => {
+  const distillValue = JSON.stringify({
+    distilled: true,
+    facts: ['折叠逻辑在 microCompaction.ts:169'],
+    note: '开始实现常驻注册',
+  })
+  const history: ModelMessage[] = [
+    { role: 'user', content: 'turn-1' },
+    // 边界前 3 条读取结果：即使在 keep 窗口内也应立即折叠。
+    createToolResultMessage('call_read_1', `read-1-${'x'.repeat(200)}`),
+    createToolResultMessage('call_read_2', `read-2-${'x'.repeat(200)}`),
+    createToolResultMessage('call_fail', 'error: not found', 'error-text'),
+    createToolResultMessage('call_distill', distillValue, 'text', 'distill_context'),
+    // 边界后 2 条：受 keep 窗口正常保护。
+    createToolResultMessage('call_after_1', `after-1-${'y'.repeat(200)}`),
+    createToolResultMessage('call_after_2', `after-2-${'y'.repeat(200)}`),
+  ]
+
+  const result = enforceConversationScopedToolResultBudget(history, 6)
+
+  // 边界前的成功结果被折叠（哪怕总数远小于 keep=6）。
+  assert.ok(isMicroCompactedValue(readToolResultValue(result.history, 1)))
+  assert.ok(isMicroCompactedValue(readToolResultValue(result.history, 2)))
+  // 失败结果仍保持可见。
+  assert.equal(readToolResultValue(result.history, 3), 'error: not found')
+  // 蒸馏便签全文保留。
+  assert.equal(readToolResultValue(result.history, 4), distillValue)
+  // 边界后的结果不受影响。
+  assert.ok(readToolResultValue(result.history, 5).includes('after-1'))
+  assert.ok(readToolResultValue(result.history, 6).includes('after-2'))
+})
+
+test('多次 distill 时旧便签仍受保护且边界取最后一次', () => {
+  const firstDistill = JSON.stringify({ distilled: true, facts: ['fact-1'] })
+  const secondDistill = JSON.stringify({ distilled: true, facts: ['fact-2'] })
+  const history: ModelMessage[] = [
+    { role: 'user', content: 'turn-1' },
+    createToolResultMessage('call_distill_1', firstDistill, 'text', 'distill_context'),
+    createToolResultMessage('call_mid', `mid-${'x'.repeat(200)}`),
+    createToolResultMessage('call_distill_2', secondDistill, 'text', 'distill_context'),
+    createToolResultMessage('call_after', `after-${'y'.repeat(200)}`),
+  ]
+
+  const result = enforceConversationScopedToolResultBudget(history, 6)
+
+  assert.equal(readToolResultValue(result.history, 1), firstDistill)
+  assert.ok(isMicroCompactedValue(readToolResultValue(result.history, 2)))
+  assert.equal(readToolResultValue(result.history, 3), secondDistill)
+  assert.ok(readToolResultValue(result.history, 4).includes('after-'))
+})
+
+test('没有 distill 时 keep 窗口行为保持不变', () => {
+  const history: ModelMessage[] = [
+    { role: 'user', content: 'turn-1' },
+    createToolResultMessage('call_1', `payload-1-${'x'.repeat(200)}`),
+    createToolResultMessage('call_2', `payload-2-${'x'.repeat(200)}`),
+  ]
+
+  const result = enforceConversationScopedToolResultBudget(history, 6)
+  assert.equal(result.compactedCount, 0)
+  assert.equal(result.changedMessages, 0)
 })
 
 test('enforceOversizedUserTextSafetyValve truncates giant user messages', () => {

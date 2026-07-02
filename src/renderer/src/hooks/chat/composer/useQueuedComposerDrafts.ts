@@ -5,7 +5,6 @@ import type {
   AgentSurfaceId,
   BrowserElementSelection,
   ChatPromptFeatureId,
-  CodingOrchestratorMode,
   RunProfileSelectionId,
 } from '@velaros/core/types'
 import type { ReasoningLevel } from '@velaros/core/types/team'
@@ -17,7 +16,6 @@ import type { ChatVirtualPasteReference } from '@utils/chat/chatVirtualPasteRefe
 
 export interface QueuedComposerDraft extends ChatInputQueuedDraft {
   browserElementSelections: BrowserElementSelection[]
-  orchestratorMode: CodingOrchestratorMode
   runProfile: RunProfileSelectionId
   thinkingDepth: ReasoningLevel
   promptFeatures: ChatPromptFeatureId[]
@@ -34,7 +32,6 @@ interface EnqueueQueuedComposerDraftInput {
   value: string
   files: readonly File[]
   browserElementSelections: readonly BrowserElementSelection[]
-  orchestratorMode: CodingOrchestratorMode
   runProfile: RunProfileSelectionId
   thinkingDepth: ReasoningLevel
   promptFeatures: ChatPromptFeatureId[]

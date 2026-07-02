@@ -11,7 +11,6 @@ import type {
   ChatProviderId,
   ChatSessionContextView,
   ChatSessionContextViewStore,
-  CodingOrchestratorMode,
   RunProfileSelectionId,
   SerializedMessage,
   StreamAssistantRawPayload,
@@ -466,7 +465,6 @@ export interface ChatComposerSubmission {
   serialized: SerializedMessage
   isGuidance?: boolean
   promptFeatures?: ChatPromptFeatureId[]
-  orchestratorMode?: CodingOrchestratorMode
   runProfile?: RunProfileSelectionId
   /** Composer 思考力度 5 档（off/low/medium/high/ultra）；映射到 chat:send 的 reasoningLevel。 */
   thinkingDepth?: ReasoningLevel

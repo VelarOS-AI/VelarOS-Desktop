@@ -7,7 +7,6 @@ import type {
   BrowserElementSelection,
   BrowserElementSelectionStep,
   ChatPromptFeatureId,
-  CodingOrchestratorMode,
   RunProfileSelectionId,
 } from '@velaros/core/types'
 import type { ReasoningLevel } from '@velaros/core/types/team'
@@ -29,7 +28,6 @@ interface SubmitComposerDraftInput {
   browserElementSelections: readonly BrowserElementSelection[]
   input: string
   isGuidance?: boolean
-  orchestratorMode: CodingOrchestratorMode
   runProfile: RunProfileSelectionId
   thinkingDepth: ReasoningLevel
   promptFeatures: ChatPromptFeatureId[]
@@ -167,7 +165,6 @@ export function useChatComposerSubmission({
       files,
       browserElementSelections,
       isGuidance = false,
-      orchestratorMode,
       runProfile,
       thinkingDepth,
       promptFeatures,
@@ -214,7 +211,6 @@ export function useChatComposerSubmission({
             ? [...baseSubmission.serialized.textBlocks, browserElementContext]
             : baseSubmission.serialized.textBlocks,
         },
-        orchestratorMode,
         runProfile,
         thinkingDepth,
         promptFeatures,

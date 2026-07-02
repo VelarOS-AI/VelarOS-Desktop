@@ -10,7 +10,6 @@ import type {
   BrowserCaptureScreenshotOptions,
   BrowserClickCoordinatesOptions,
   BrowserClickCoordinatesResult,
-  BrowserControlMode,
   BrowserEvaluateScriptOptions,
   BrowserEvaluateScriptResult,
   BrowserScreenshotArtifact,
@@ -28,15 +27,6 @@ import type {
   ToolSurfaceProfileId,
 } from '@velaros/core/types'
 
-import {
-  cloneOrchestratorSnapshot,
-  evaluateAndRecordOrchestratorToolPolicy,
-  formatOrchestratorDenial,
-  type OrchestratorRuntimeSnapshot,
-  type ToolEffectDescriptor,
-  type ToolOrchestratorApi,
-} from '../orchestration'
-
 import { decideToolCategoryAccess } from './access-policy'
 import {
   buildExecutionFailureResult,
@@ -44,10 +34,6 @@ import {
   extractWorkspaceErrorReason,
   type ToolFailureResult,
 } from './ExecutionPolicyFailures'
-import {
-  describeOrchestratorStableError,
-  updateOrchestratorTransactionState,
-} from './ExecutionPolicyOrchestrator'
 import { buildToolSpaceRecoveryGuide } from './tool-space-recovery'
 import {
   toolArgsSchemaValidator,
@@ -67,9 +53,6 @@ interface ToolExecutionPolicyTool<TInput = any> {
   surfaces?: Partial<Record<ToolSurfaceProfileId, ToolExecutionPolicySurface<any, TInput>>>
   permissions?: readonly ToolPermission[]
   capabilities?: ToolCapabilitySchema
-  resolveToolEffect?: LooseOptional<
-    (input: TInput, ctx: any) => LooseOptional<ToolEffectDescriptor>
-  >
   execute(input: TInput, context: ToolExecutionPolicyContext): Promise<unknown> | unknown
   isConcurrencySafe?: (input: Record<string, unknown>) => boolean
 }
@@ -139,7 +122,6 @@ interface ToolExecutionPolicyContext {
   planningMode?: boolean
   codingSession: ToolExecutionPolicyCodingSession
   browser: ToolExecutionPolicyBrowserApi
-  browserControlMode: BrowserControlMode
   role: { id: AgentRoleId }
   hasWorkspaceRoot: () => boolean
   isBrowserModeActive: () => boolean
@@ -149,7 +131,6 @@ interface ToolExecutionPolicyContext {
   getCurrentVisibleToolNames?: () => string[]
   getCurrentVisibleToolRegistrationSignature?: (toolName: string) => LooseOptional<string>
   execution: LooseOptional<ToolExecutionPolicyExecution>
-  orchestrator?: LooseOptional<ToolOrchestratorApi>
   emitProgress?: (chunk: string) => void
   updateMetadata?: (payload: { title?: string; metadata?: Record<string, unknown> }) => void
   runtimeEvidence?: {
@@ -175,8 +156,6 @@ interface ToolExecutionRequest {
   emitProgress?: (chunk: string) => void
   /** 当前 tool call 的结构化展示元数据回调，由 ToolExecutor 按 toolCallId 绑定。 */
   updateMetadata?: (payload: { title?: string; metadata?: Record<string, unknown> }) => void
-  /** 模型发出调用时冻结的 orchestrator phase 快照。 */
-  orchestratorSnapshot?: LooseOptional<OrchestratorRuntimeSnapshot>
   /** Registry 可用性过滤范围；普通调用只允许 enabled，反射代理可请求 all 以覆盖 loadable 工具。 */
   availabilityScope?: ToolAvailabilityScope
 }
@@ -190,10 +169,6 @@ interface ToolExecutionPrepared {
   selectedSurface?: LooseOptional<ToolExecutionPolicySurface<any, any>>
   /** 为当前工具覆写过 log/abortSignal 的上下文。 */
   toolContext: ToolExecutionPolicyContext
-  /** 运行时准入时使用的 orchestrator 快照。 */
-  orchestratorSnapshot?: LooseOptional<OrchestratorRuntimeSnapshot>
-  /** 运行时准入时解析出的工具副作用。 */
-  orchestratorEffect?: LooseOptional<ToolEffectDescriptor>
 }
 
 type ToolExecutionDecision =
@@ -428,7 +403,6 @@ class ToolExecutionPolicy {
       args: request.args,
       toolContext,
     })
-    const policyArgs = normalizedForPolicy.success ? normalizedForPolicy.args : requestArgs
     if (
       request.args &&
       !selectedSurface &&
@@ -437,27 +411,6 @@ class ToolExecutionPolicy {
     ) {
       toolArgsSchemaValidator.replaceRecordContents(request.args, normalizedForPolicy.args)
     }
-
-    const orchestratorSnapshot = this.resolveOrchestratorSnapshot(request, toolContext)
-    const descriptor = this.toolRegistry.getDescriptor(toolName)
-    const evaluation = evaluateAndRecordOrchestratorToolPolicy({
-      toolCallId: request.toolCallId,
-      toolName,
-      tool,
-      args: policyArgs,
-      toolContext,
-      categoryId: descriptor?.categoryId,
-      snapshot: orchestratorSnapshot,
-    })
-    if (!evaluation.decision.allowed && orchestratorSnapshot) return {
-        allowed: false,
-        error: formatOrchestratorDenial({
-          toolName,
-          snapshot: orchestratorSnapshot,
-          decision: evaluation.decision,
-        }),
-        ...canonicalNamePatch,
-      }
 
     const planningModeDecision = this.evaluatePlanningModeToolPolicy(toolContext)
     if (!planningModeDecision.allowed) return {
@@ -473,8 +426,6 @@ class ToolExecutionPolicy {
         tool,
         selectedSurface,
         toolContext,
-        orchestratorSnapshot,
-        orchestratorEffect: evaluation.effect,
       },
     }
   }
@@ -568,12 +519,6 @@ class ToolExecutionPolicy {
   public recordSuccess(input: ToolExecutionSuccessInput): void {
     input.toolContext.codingSession.recordToolResult(input.toolName, input.output)
     input.toolContext.codingSession.recordToolCallResult?.(input.toolName, input.args, input.output)
-    updateOrchestratorTransactionState({
-      toolName: input.toolName,
-      args: input.args,
-      output: input.output,
-      orchestrator: input.toolContext.orchestrator,
-    })
   }
 
   /**
@@ -610,16 +555,6 @@ class ToolExecutionPolicy {
   /** 这些错误表示执行应整体终止，而不是只作为普通工具错误交给模型修复。 */
   public isTerminalExecutionError(error: AppError): boolean {
     return error.code === 'EXECUTION_ABORTED' || error.code === 'EXECUTION_DENIED'
-  }
-
-  /** 将 workspace/kernel 原始错误映射为 orchestrator 稳定语义，仅在 orchestrator=on 时附加。 */
-  public describeOrchestratorError(
-    error: unknown,
-    toolContext: ToolExecutionPolicyContext
-  ): LooseOptional<string> {
-    if (toolContext.orchestrator?.getSnapshot().mode !== 'on') return null
-
-    return describeOrchestratorStableError(error)
   }
 
   /** 把准入失败变成模型和 UI 都能读懂的结构化工具结果。 */
@@ -819,14 +754,6 @@ class ToolExecutionPolicy {
       emitProgress: emitProgress ?? baseContext.emitProgress,
       updateMetadata: updateMetadata ?? baseContext.updateMetadata,
     }
-  }
-
-  private resolveOrchestratorSnapshot(
-    request: ToolExecutionRequest,
-    toolContext: ToolExecutionPolicyContext
-  ): LooseOptional<OrchestratorRuntimeSnapshot> {
-    const snapshot = request.orchestratorSnapshot ?? toolContext.orchestrator?.getSnapshot()
-    return snapshot ? cloneOrchestratorSnapshot(snapshot) : null
   }
 
 }

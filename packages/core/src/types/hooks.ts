@@ -1,4 +1,4 @@
-import type { ChatPromptFeatureId, CodingOrchestratorMode } from './agent'
+import type { ChatPromptFeatureId } from './agent'
 import type { RunProfileSelectionId } from './runProfile'
 import type { ChatProviderId } from './system'
 import type { ReasoningLevel } from './team'
@@ -86,8 +86,6 @@ export interface VelarHookSendTaskConfig {
   goalMode?: boolean
   /** 纯聊天模式（与 space 正交）。 */
   pureChatMode?: boolean
-  /** 单人编码编排器模式。 */
-  orchestratorMode?: CodingOrchestratorMode
 }
 
 export interface VelarHookSendTaskCommand extends VelarHookBaseCommand {

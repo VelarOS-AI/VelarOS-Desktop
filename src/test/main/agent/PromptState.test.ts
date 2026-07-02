@@ -183,7 +183,6 @@ test('PromptStateBuilder filters prompts through exposed tools and keeps tiny mi
     toolContext: {
       locale: 'zh-CN',
       sessionId: 'session-test',
-      browserControlMode: 'code-first',
       getEnabledToolCategories: () => ['general', 'memory'],
       listToolCategories: (scope: string) =>
         scope === 'enabled'
@@ -265,7 +264,6 @@ test('PromptStateBuilder reuses prepared tool categories when building runtime p
     toolContext: {
       locale: 'zh-CN',
       sessionId: 'session-test',
-      browserControlMode: 'code-first',
       getEnabledToolCategories: () => ['general'],
       listToolCategories: () => {
         categoryListCalls += 1
@@ -356,7 +354,6 @@ test('PromptStateBuilder avoids filtering enabled categories when every tool is 
     toolContext: {
       locale: 'zh-CN',
       sessionId: 'session-test',
-      browserControlMode: 'code-first',
       getEnabledToolCategories: () => ['general'],
       listToolCategories: () => {
         throw new Error('prepared tool categories should avoid registry scans')
@@ -433,7 +430,6 @@ test('PromptStateBuilder keeps browser user activity out of the dynamic prompt l
     toolContext: {
       locale: 'zh-CN',
       sessionId: 'session-test',
-      browserControlMode: 'code-first',
       getEnabledToolCategories: () => ['browser'],
       listToolCategories: () => [createToolCategoryOverview('browser', ['enter_browser_site'])],
       isBrowserModeActive: () => true,
@@ -565,7 +561,6 @@ test('PromptStateBuilder derives enabled tool names without flatMap materializat
       toolContext: {
         locale: 'zh-CN',
         sessionId: 'session-test',
-        browserControlMode: 'code-first',
         getEnabledToolCategories: () => ['general'],
         listToolCategories: () => {
           throw new Error('prepared tool categories should avoid registry scans')
@@ -658,7 +653,6 @@ test('PromptStateBuilder skips unused requestable tool descriptions', async () =
     toolContext: {
       locale: 'zh-CN',
       sessionId: 'session-test',
-      browserControlMode: 'code-first',
       getEnabledToolCategories: () => ['general'],
       listToolCategories: () => {
         throw new Error('prepared tool categories should avoid registry scans')
@@ -744,7 +738,6 @@ test('PromptStateBuilder counts requestable tools without filtering tool arrays'
     toolContext: {
       locale: 'zh-CN',
       sessionId: 'session-test',
-      browserControlMode: 'code-first',
       getEnabledToolCategories: () => ['general'],
       listToolCategories: () => {
         throw new Error('prepared tool categories should avoid registry scans')
@@ -836,7 +829,6 @@ test('PromptStateBuilder exposes non-builtin role skills as tool_read pages', as
     toolContext: {
       locale: 'zh-CN',
       sessionId: 'session-test',
-      browserControlMode: 'code-first',
       getEnabledToolCategories: () => ['general'],
       listToolCategories: () => [createToolCategoryOverview('general', ['tool_map', 'tool_read'])],
       isBrowserModeActive: () => false,
@@ -941,7 +933,6 @@ test('PromptStateBuilder treats truncated tool results as recent evidence gaps',
     toolContext: {
       locale: 'zh-CN',
       sessionId: 'session-test',
-      browserControlMode: 'code-first',
       getEnabledToolCategories: () => ['general', 'workspace-inspect'],
       listToolCategories: (scope: string) =>
         scope === 'enabled'

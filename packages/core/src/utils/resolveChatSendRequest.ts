@@ -3,7 +3,6 @@ import {
   assertChatPromptFeatureIds,
   isThinkingDepth,
   parseOptionalReasoningLevel,
-  resolveCodingOrchestratorMode,
   resolveRunProfileSelectionId,
   resolveWorkspaceSpaceKind,
 } from '../constants/typedFieldAsserts'
@@ -12,13 +11,11 @@ import type { ChatSendRequest, RunProfileSelectionId } from '../types'
 import type { ReasoningLevel, ThinkingDepth } from '../types/team'
 
 interface ResolvedChatSendRequestOptions {
-  browserControlMode: NonNullable<ChatSendRequest['browserControlMode']>
   runProfile: RunProfileSelectionId
   /** 用户在前端独立选择的思考深度；与 runProfile 解耦。未指定时为 undefined，由下游回落到 profile 默认。 */
   thinkingDepth?: ThinkingDepth
   /** Composer 思考力度 5 档（off/low/medium/high/ultra）；优先于 thinkingDepth 决定 reasoning 力度。 */
   reasoningLevel?: ReasoningLevel
-  requestedOrchestratorMode: NonNullable<ChatSendRequest['orchestratorMode']>
   promptFeatures: NonNullable<ChatSendRequest['promptFeatures']>
   space: NonNullable<ChatSendRequest['space']>
   autoMemoryEnabled: boolean
@@ -48,7 +45,6 @@ function resolveChatSendRequestOptions(request: ChatSendRequest): ResolvedChatSe
   const pureChatMode = isTrue(request.pureChatMode)
 
   return {
-    browserControlMode: 'code-first',
     runProfile: resolveRunProfileSelectionId(
       request.runProfile,
       DefaultRunProfileSelectionId,
@@ -57,11 +53,6 @@ function resolveChatSendRequestOptions(request: ChatSendRequest): ResolvedChatSe
     // legacy thinkingDepth 已被 reasoningLevel 取代：宽松解析，非法值忽略而不抛错。
     thinkingDepth: isThinkingDepth(request.thinkingDepth) ? request.thinkingDepth : undefined,
     reasoningLevel: parseOptionalReasoningLevel(request.reasoningLevel),
-    requestedOrchestratorMode: resolveCodingOrchestratorMode(
-      request.orchestratorMode,
-      'off',
-      'ChatSendRequest.orchestratorMode'
-    ),
     promptFeatures: pureChatMode
       ? []
       : assertChatPromptFeatureIds(request.promptFeatures, 'ChatSendRequest.promptFeatures'),

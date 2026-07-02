@@ -276,7 +276,6 @@ export const WorkspaceReadCapability = {
     arbitraryRead: true,
   },
   concurrency: 'safe',
-  phaseHints: ['Discovery', 'Replay'],
   reason: 'workspace inspection',
 } satisfies ToolCapabilitySchema
 
@@ -293,7 +292,6 @@ export const WorkspaceTransactionPrepareCapability = {
   canReadArbitrarySource: false,
   canMutateWorkspace: false,
   concurrency: 'unsafe',
-  phaseHints: ['Mutate'],
   reason: 'prepare workspace transaction',
 } satisfies ToolCapabilitySchema
 
@@ -310,7 +308,6 @@ export const WorkspaceTransactionAmendCapability = {
   canReadArbitrarySource: false,
   canMutateWorkspace: false,
   concurrency: 'unsafe',
-  phaseHints: ['Mutate'],
   reason: 'amend prepared workspace transaction',
 } satisfies ToolCapabilitySchema
 
@@ -326,7 +323,6 @@ export const WorkspaceTransactionApplyCapability = {
   transaction: { scopeFields: ['transactionId'] },
   canReadArbitrarySource: false,
   concurrency: 'unsafe',
-  phaseHints: ['Mutate'],
   reason: 'apply workspace transaction',
 } satisfies ToolCapabilitySchema
 
@@ -343,7 +339,6 @@ export const WorkspaceTransactionCommitCapability = {
   canReadArbitrarySource: false,
   canMutateWorkspace: true,
   concurrency: 'unsafe',
-  phaseHints: ['Mutate', 'Verify'],
   reason: 'prepare, validate and apply workspace transaction',
 } satisfies ToolCapabilitySchema
 
@@ -359,7 +354,6 @@ export const WorkspaceTransactionRollbackCapability = {
   transaction: { scopeFields: ['transactionId'] },
   canReadArbitrarySource: false,
   concurrency: 'unsafe',
-  phaseHints: ['Mutate'],
   reason: 'rollback workspace transaction',
 } satisfies ToolCapabilitySchema
 
@@ -374,7 +368,6 @@ export const WorkspaceTransactionValidateCapability = {
   },
   transaction: { scopeFields: ['transactionId'], preApplyValidationWhenScoped: true },
   concurrency: 'safe',
-  phaseHints: ['Discovery', 'Replay', 'Mutate'],
   reason: 'workspace transaction or path validation',
 } satisfies ToolCapabilitySchema
 
@@ -388,7 +381,6 @@ export const WorkspaceTransactionInspectCapability = {
   },
   transaction: { scopeFields: ['transactionId', 'sessionTransactionIds'] },
   concurrency: 'safe',
-  phaseHints: ['Mutate', 'Verify'],
   reason: 'workspace transaction diff inspection',
 } satisfies ToolCapabilitySchema
 
@@ -402,8 +394,6 @@ export const WorkspaceTransactionBatchCapability = {
     mutation: 'transaction-batch',
   },
   concurrency: 'unsafe',
-  disabledInOrchestrator: true,
-  phaseHints: [],
   reason: 'workspace batch mixes read, write and validation phases',
 } satisfies ToolCapabilitySchema
 

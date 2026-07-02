@@ -1,8 +1,6 @@
-import type { ToolOrchestratorApi } from '@velaros/agent-runtime'
 import type { ComputerSidecarManager } from '@velaros/computer-runtime'
 import { MemoryKinds } from '@velaros/core/constants/storage'
 import { getToolSpaceCategoriesByScope } from '@velaros/core/constants/toolSpacePolicy'
-import { resolveBrowserControlMode } from '@velaros/core/constants/typedFieldAsserts'
 import type {
   ActiveContextGovernanceOptions,
   ActiveContextListOptions,
@@ -116,7 +114,6 @@ interface BuildToolContextArgs {
     | 'sessionLineage'
     | 'developerContext'
     | 'agentSurfaceId'
-    | 'browserControlMode'
     | 'browserActionPolicy'
     | 'permissionConfirmationMode'
     | 'workspaceSandboxEnabled'
@@ -163,8 +160,6 @@ interface BuildToolContextArgs {
   execution?: LooseOptional<ToolExecutionApi>
   /** 执行事件总线，用于工具上下文发出 runtime phase。 */
   events?: ExecutionEventBus
-  /** 单人工作流编排器；MVP 默认不注入，开启时由调用方提供。 */
-  orchestrator?: ToolOrchestratorApi
   /** 委派治理检查器。 */
   inspectDelegation?: (input: DelegationInspectionInput) => Promise<DelegationInspectionResult>
   /** 子智能体查询入口。 */
@@ -355,11 +350,6 @@ class ToolContextBuilder {
     const developerContext = args.config.developerContext
     const agentSurfaceId = args.config.agentSurfaceId
     const planningMode = !!args.config.promptFeatures?.includes('plan')
-    const browserControlMode = resolveBrowserControlMode(
-      args.config.browserControlMode,
-      'code-first',
-      'AgentConfig.browserControlMode'
-    )
     let runtime: ToolContext['runtime'] | undefined
     if (args.config.provider) {
       runtime = {
@@ -659,7 +649,6 @@ class ToolContextBuilder {
       selectedSkillIds,
       developerContext,
       agentSurfaceId,
-      browserControlMode,
       runtime,
       grantedPermissions,
       planningMode,
@@ -682,7 +671,6 @@ class ToolContextBuilder {
       conversation,
       contextPayloadStore: this.contextPayloadStore,
       role,
-      orchestrator: args.orchestrator,
       execution,
       evidenceLedger: args.sessionContext?.evidenceLedger,
       runtimeEvidence,

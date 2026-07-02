@@ -135,7 +135,6 @@ class ControlToolRunner {
       abortSignal: toolAbort.signal,
       emitProgress: (chunk) => this.emitToolProgress(wrapperTool.toolCallId, chunk),
       updateMetadata: (payload) => this.emitToolMetadata(wrapperTool.toolCallId, payload),
-      orchestratorSnapshot: wrapperTool.orchestratorSnapshot,
     })
     if (!wrapperDecision.allowed)
       return {
@@ -282,7 +281,6 @@ class ControlToolRunner {
       abortSignal: toolAbort.signal,
       emitProgress: (chunk) => this.emitToolProgress(wrapperTool.toolCallId, chunk),
       updateMetadata: (payload) => this.emitToolMetadata(wrapperTool.toolCallId, payload),
-      orchestratorSnapshot: wrapperTool.orchestratorSnapshot,
     })
     if (!wrapperDecision.allowed)
       return {
@@ -414,7 +412,6 @@ class ControlToolRunner {
       abortSignal: toolAbort.signal,
       emitProgress: (chunk) => this.emitToolProgress(wrapperTool.toolCallId, chunk),
       updateMetadata: (payload) => this.emitToolMetadata(wrapperTool.toolCallId, payload),
-      orchestratorSnapshot: wrapperTool.orchestratorSnapshot,
     })
     if (!wrapperDecision.allowed)
       return {
@@ -568,7 +565,6 @@ class ControlToolRunner {
       toolName,
       args: input.args,
       isConcurrencySafe: this.executionPolicy.resolveConcurrencySafe(toolName, input.args),
-      orchestratorSnapshot: input.wrapperTool.orchestratorSnapshot,
       status: 'executing',
     }
     const decision = this.executionPolicy.prepareExecution({
@@ -579,7 +575,6 @@ class ControlToolRunner {
       abortSignal: input.toolAbort.signal,
       emitProgress: (chunk) => this.emitToolProgress(nestedTool.toolCallId, chunk),
       updateMetadata: (payload) => this.emitToolMetadata(nestedTool.toolCallId, payload),
-      orchestratorSnapshot: nestedTool.orchestratorSnapshot,
       availabilityScope: input.availabilityScope,
     })
     this.events.emitToolStart({

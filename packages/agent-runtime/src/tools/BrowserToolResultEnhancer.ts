@@ -25,7 +25,7 @@ import type { PendingTool, ToolExecutorEvents, ToolResult } from './Executor'
 
 const log = logRuntime.tag('BrowserToolResultEnhancer')
 const AutomaticBrowserScreenshotLoginConfidenceThreshold = 0.62
-const BrowserScreenFollowupTools = new Set([
+const BrowserPageStateFollowupTools = new Set([
   'enter_browser_site',
   'browser_show_page',
   'browser_get_page_state',
@@ -117,15 +117,17 @@ class BrowserToolResultEnhancer {
       result: modelScreenshot?.result ?? resolvedOutput,
       modelImage: toOptional(modelScreenshot?.modelImage),
     }
-    const automaticScreenshot = await this.captureScreenFirstBrowserScreenshot(tool)
-    if (automaticScreenshot) {
-      result = {
-        ...result,
-        result: this.attachAutomaticScreenshotMetadata(result.result, automaticScreenshot.metadata),
-        modelImage: toOptional(automaticScreenshot.modelImage),
+    if (modelScreenshot?.modelImage.artifact) {
+      const gated = await this.applyBrowserLoginGate(tool, modelScreenshot.modelImage.artifact)
+      if (gated) {
+        result = {
+          ...result,
+          result: gated.result,
+          modelImage: toOptional(gated.modelImage),
+        }
       }
     }
-    const pageStateSnapshot = this.buildCodeFirstPageStateSnapshot(tool)
+    const pageStateSnapshot = this.buildPageStateSnapshot(tool)
     if (pageStateSnapshot) {
       result = {
         ...result,
@@ -136,17 +138,16 @@ class BrowserToolResultEnhancer {
   }
 
   /**
-   * code-first 模式下给浏览器工具结果附一份轻量页面状态（对齐 screen-first 的自动截图待遇）。
+   * 给浏览器工具结果附一份轻量页面状态：结构优先策略下模型的常规观察通道。
    *
    * 快照来自主进程缓存态，零页面往返；让模型在轮内不必反复调 browser_get_page_state 确认。
    */
-  private buildCodeFirstPageStateSnapshot(tool: PendingTool): Nullable<Record<string, unknown>> {
+  private buildPageStateSnapshot(tool: PendingTool): Nullable<Record<string, unknown>> {
     // 先探测快照能力再碰其它 browser API：无能力时保持零接触（部分调用方注入的是精简 browser 桩）。
     const getTurnContextSnapshot = this.ctx.browser.getTurnContextSnapshot
     if (
       !getTurnContextSnapshot ||
-      this.ctx.browserControlMode === 'screen-first' ||
-      !BrowserScreenFollowupTools.has(tool.toolName) ||
+      !BrowserPageStateFollowupTools.has(tool.toolName) ||
       !this.ctx.browser.isActive()
     ) return null
 
@@ -201,112 +202,50 @@ class BrowserToolResultEnhancer {
     }
   }
 
-  private shouldCaptureScreenFirstBrowserScreenshot(tool: PendingTool): boolean {
-    return (
-      this.ctx.browserControlMode === 'screen-first' &&
-      BrowserScreenFollowupTools.has(tool.toolName) &&
-      this.ctx.browser.isActive()
-    )
-  }
+  /**
+   * 显式截图的登录门控：截图高置信命中登录/验证页时，先弹阻塞卡等用户在浏览器里完成登录，
+   * 确认后重拍一张 post-login 截图替换原结果，让模型直接拿到登录后的页面。
+   */
+  private async applyBrowserLoginGate(
+    tool: PendingTool,
+    artifact: BrowserScreenshotArtifact
+  ): Promise<Nullable<{ result: unknown; modelImage?: ToolResultModelImage }>> {
+    const loginGate = await this.maybeWaitForBrowserLogin(artifact)
+    if (!loginGate) return null
 
-  private async captureScreenFirstBrowserScreenshot(tool: PendingTool): Promise<
-    Nullable<{
-      metadata: Record<string, unknown>
-      modelImage?: ToolResultModelImage
-    }>
-  > {
-    if (!this.shouldCaptureScreenFirstBrowserScreenshot(tool)) return null
+    const finalArtifact = loginGate.approved
+      ? await this.capturePostLoginBrowserScreenshot(tool, artifact, loginGate)
+      : artifact
+    const modelImage = finalArtifact.modelImage
+    const modelImageMediaType = modelImage?.mediaType
 
-    try {
-      this.events.emitRuntime(ChatRuntimeEvents.phase('capturing-browser-screenshot'))
-      const firstArtifact = await this.ctx.browser.captureScreenshot(
-        this.buildAutomaticBrowserScreenshotOptions(tool)
-      )
-      if (!this.shouldSendAutomaticBrowserScreenshot(firstArtifact)) return null
-
-      const loginGate = await this.maybeWaitForBrowserLogin(firstArtifact)
-      const artifact = loginGate?.approved
-        ? await this.capturePostLoginBrowserScreenshot(tool, firstArtifact, loginGate)
-        : firstArtifact
-
-      return {
-        metadata: this.buildAutomaticBrowserScreenshotMetadata(artifact, loginGate),
-        modelImage: optionalWhenLazy(artifact.modelImage, () => ({
-          data: artifact.modelImage!.data,
-          mediaType: artifact.modelImage!.mediaType,
-          artifact,
-        })),
-      }
-    } catch (error) {
-      const appError = AppError.from(error)
-      log.warn('automatic browser screenshot failed', {
-        toolName: tool.toolName,
-        code: appError.code,
-      })
-      return {
-        metadata: {
-          ok: false,
-          source: 'screen-first-browser-control',
-          reason: appError.message,
-        },
-      }
+    return {
+      result: {
+        ...finalArtifact,
+        modelImage: modelImage
+          ? this.buildBrowserScreenshotModelImageMetadata(modelImage)
+          : null,
+        loginGate,
+      },
+      modelImage:
+        modelImage &&
+        isNonBlankString(modelImage.data) &&
+        (modelImageMediaType === 'image/png' || modelImageMediaType === 'image/jpeg')
+          ? {
+              data: modelImage.data,
+              mediaType: modelImageMediaType,
+              artifact: finalArtifact,
+            }
+          : undefined,
     }
   }
 
-  private shouldSendAutomaticBrowserScreenshot(artifact: BrowserScreenshotArtifact): boolean {
-    const diff = artifact.diff
-    if (!diff) return true
-
-    return diff.changed || diff.reason === 'first-capture'
-  }
-
-  private buildAutomaticBrowserScreenshotOptions(
-    tool: PendingTool,
-    suffix?: string
-  ): BrowserCaptureScreenshotOptions {
-    const suffixPart = suffix ? `-${suffix}` : ''
-
+  private buildBrowserLoginRecaptureOptions(tool: PendingTool): BrowserCaptureScreenshotOptions {
     return buildBrowserScreenshotOptions({
-      path: `artifacts/screenshots/auto/${this.safeArtifactName(tool.toolName)}${suffixPart}-${Date.now()}.png`,
+      path: `artifacts/screenshots/auto/${this.safeArtifactName(tool.toolName)}-after-login-${Date.now()}.png`,
       modelFacing: true,
       compareWithPrevious: true,
     })
-  }
-
-  private buildAutomaticBrowserScreenshotMetadata(
-    artifact: BrowserScreenshotArtifact,
-    loginGate: Nullable<BrowserLoginGateMetadata>
-  ): Record<string, unknown> {
-    return {
-      ok: true,
-      source: 'screen-first-browser-control',
-      url: artifact.url,
-      path: artifact.path,
-      relativePath: artifact.relativePath,
-      width: artifact.width,
-      height: artifact.height,
-      bytes: artifact.bytes,
-      capturedAt: artifact.capturedAt,
-      capture: toOptional(artifact.capture),
-      metadata: artifact.metadata,
-      diff: artifact.diff,
-      loginGate,
-      modelImage: artifact.modelImage
-        ? {
-            mediaType: artifact.modelImage.mediaType,
-            path: toOptional(artifact.modelImage.path),
-            relativePath: toOptional(artifact.modelImage.relativePath),
-            width: artifact.modelImage.width,
-            height: artifact.modelImage.height,
-            bytes: artifact.modelImage.bytes,
-            sourceWidth: artifact.modelImage.sourceWidth,
-            sourceHeight: artifact.modelImage.sourceHeight,
-            scale: artifact.modelImage.scale,
-            quality: artifact.modelImage.quality,
-            coordinateMap: toOptional(artifact.modelImage.coordinateMap),
-          }
-        : null,
-    }
   }
 
   private extractModelFacingBrowserScreenshot(
@@ -368,7 +307,7 @@ class BrowserToolResultEnhancer {
     try {
       this.events.emitRuntime(ChatRuntimeEvents.phase('capturing-browser-screenshot'))
       const artifact = await this.ctx.browser.captureScreenshot(
-        this.buildAutomaticBrowserScreenshotOptions(tool, 'after-login')
+        this.buildBrowserLoginRecaptureOptions(tool)
       )
 
       loginGate.afterPath = artifact.path
@@ -403,7 +342,7 @@ class BrowserToolResultEnhancer {
       decisionMessage: null,
       detection,
     }
-    // @arch-guard:suspend velaros/code-style/prefer-tool-context-non-null-assertion 理由：screen-first 截图已成功捕获；缺少确认通道时应保留截图并给模型可诊断的 loginGate，而不是把整次截图折叠为空指针失败。
+    // @arch-guard:suspend velaros/code-style/prefer-tool-context-non-null-assertion 理由：截图已成功捕获；缺少确认通道时应保留截图并给模型可诊断的 loginGate，而不是把整次截图折叠为空指针失败。
     if (!this.ctx.execution) return {
         ...base,
         reason: 'missing-confirmation-channel',
@@ -492,21 +431,6 @@ class BrowserToolResultEnhancer {
     } catch (error) {
       log.warn('failed to parse browser host', { error, url })
       return url || '当前页面'
-    }
-  }
-
-  private attachAutomaticScreenshotMetadata(
-    result: unknown,
-    automaticScreenshot: Record<string, unknown>
-  ): unknown {
-    if (isPlainObject(result)) return {
-        ...result,
-        automaticScreenshot,
-      }
-
-    return {
-      result,
-      automaticScreenshot,
     }
   }
 

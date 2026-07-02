@@ -26,7 +26,6 @@ import {
   type ProviderTurnEventReducer,
   type ProviderTurnSnapshot,
 } from '../kernel'
-import { cloneOrchestratorSnapshot, type OrchestratorRuntimeSnapshot } from '../orchestration'
 
 import { BrowserToolResultEnhancer, type ToolResultModelImage } from './BrowserToolResultEnhancer'
 import {
@@ -89,8 +88,6 @@ export interface PendingTool {
   args: Record<string, unknown>
   /** 是否可与其他工具并发执行 */
   isConcurrencySafe: boolean
-  /** 模型发出工具调用时冻结的 orchestrator 快照。 */
-  orchestratorSnapshot?: LooseOptional<OrchestratorRuntimeSnapshot>
   status: 'queued' | 'executing' | 'done'
   promise?: Promise<ToolResult>
   result?: ToolResult
@@ -222,7 +219,6 @@ export class ToolExecutor {
       toolName: canonicalToolName,
       args: pendingArgs,
       isConcurrencySafe: canonicalConcurrencySafe,
-      orchestratorSnapshot: this.captureOrchestratorSnapshot(),
       status: 'queued',
     }
     this.tools.push(pending)
@@ -272,7 +268,6 @@ export class ToolExecutor {
         abortSignal: this.ctx.abortSignal,
         emitProgress: (chunk) => this.emitToolProgress(toolCallId, chunk),
         updateMetadata: (payload) => this.emitToolMetadata(toolCallId, payload),
-        orchestratorSnapshot: pending.orchestratorSnapshot,
       })
       if (unavailableDecision) {
         const executionToolName = unavailableDecision.toolName ?? canonicalToolName
@@ -428,7 +423,6 @@ export class ToolExecutor {
           abortSignal: toolAbort.signal,
           emitProgress: (chunk) => this.emitToolProgress(tool.toolCallId, chunk),
           updateMetadata: (payload) => this.emitToolMetadata(tool.toolCallId, payload),
-          orchestratorSnapshot: tool.orchestratorSnapshot,
         })
         if (!decision.allowed) {
           const executionToolName = decision.toolName ?? tool.toolName
@@ -589,19 +583,9 @@ export class ToolExecutor {
 
   private buildExecutionAppError(
     error: unknown,
-    toolContext?: LooseOptional<ToolExecutionPolicyContext>
+    _toolContext?: LooseOptional<ToolExecutionPolicyContext>
   ): AppError {
-    const rawAppError = AppError.from(error)
-    const orchestratorMessage = toolContext
-      ? this.executionPolicy.describeOrchestratorError(error, toolContext)
-      : null
-    if (!orchestratorMessage) return rawAppError
-
-    return new AppError(
-      rawAppError.code,
-      `${rawAppError.message}\n${orchestratorMessage}`,
-      rawAppError
-    )
+    return AppError.from(error)
   }
 
   private applyExecutionFailureSideEffects(input: {
@@ -986,11 +970,6 @@ export class ToolExecutor {
       'tool_loop_guard',
       'tool_unavailable',
     ].includes(error)
-  }
-
-  private captureOrchestratorSnapshot(): LooseOptional<OrchestratorRuntimeSnapshot> {
-    const snapshot = this.ctx.orchestrator?.getSnapshot()
-    return snapshot ? cloneOrchestratorSnapshot(snapshot) : null
   }
 }
 

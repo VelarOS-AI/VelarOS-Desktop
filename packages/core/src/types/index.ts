@@ -5,9 +5,7 @@ import type { ContextUsageEstimate } from '../utils/contextUsage'
 import type {
   AgentDeveloperContext,
   AgentSurfaceId,
-  BrowserControlMode,
   ChatPromptFeatureId,
-  CodingOrchestratorMode,
   DebugModelMessage,
   StreamAssistantRawPayload,
   StreamToolResultEffects,
@@ -271,8 +269,6 @@ export interface ChatSendRequest {
   /** 纯聊天模式，与 space 正交：由 active context 的 pureChatMode 显式传入，不再由 space===System 推断。 */
   pureChatMode?: boolean
   space?: WorkspaceSpaceKind
-  browserControlMode?: BrowserControlMode
-  orchestratorMode?: CodingOrchestratorMode
   runProfile?: RunProfileSelectionId
   selectedSkillIds?: string[]
   toolSurfaceProfile?: ToolSurfaceProfileId
