@@ -4,8 +4,6 @@ import type { ChatMessage, SerializedMessage, UserActionCardResult } from '@vela
 import type { PrepareSessionStreamStartOptions } from '@hooks/chat/runtime/hooks/useChatStreaming/types'
 import type {
   ChatComposerSubmission,
-  ChatSession,
-  ChatState,
   QueuedChatSubmission,
 } from '@hooks/chat/runtime/models/chatTypes'
 
@@ -13,7 +11,6 @@ import type { WithWorkspaceMutationLock } from '../workspaceMutationLock'
 
 export interface UseChatExecutionActionsOptions {
   locale: AppLocale
-  stateRef: { current: ChatState }
   pendingClientRequestRef: { current: Nullable<SerializedMessage[]> }
   prepareSessionStreamStart: (
     sessionId: string,
@@ -23,7 +20,6 @@ export interface UseChatExecutionActionsOptions {
   discardSessionStreamState: (sessionId: string) => void
   enqueueDeferredSubmission: (queued: QueuedChatSubmission) => void
   ensureSessionWorkspacePayloadsHydrated: (sessionId: string) => Promise<void>
-  updateSession: (sessionId: string, updater: (session: ChatSession) => ChatSession) => void
   bumpConversationVersion: () => void
   runWorkspaceMutationQueued: WithWorkspaceMutationLock
   markSessionStreaming: (sessionId: string, streaming: boolean) => void

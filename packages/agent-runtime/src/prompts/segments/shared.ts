@@ -7,7 +7,6 @@ import type {
   AgentSurfaceId,
   AppLocale,
   BrowserControlMode,
-  BrowserUserActivitySummary,
   RunProfileId,
   SystemToolPromptHint,
   ThinkingDepth,
@@ -79,7 +78,6 @@ export interface RuntimePromptSnapshot {
   browserControlMode?: BrowserControlMode
   browserUrl: Nullable<string>
   browserWorkspaceRoot: Nullable<string>
-  browserUserActivitySummary: Nullable<BrowserUserActivitySummary>
   browserIntentHint: Nullable<BrowserIntentHint>
   browserAssetSummary: Nullable<BrowserWorkspaceAssetSummary>
   activeWorkspaceRoot: Nullable<string>

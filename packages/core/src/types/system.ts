@@ -276,6 +276,36 @@ export interface BrowserSiteContext {
   workspaceRoot: string
 }
 
+/** 每回合浏览器上下文快照里的 pending 阻塞事件计数。 */
+export interface BrowserTurnContextPendingEvents {
+  dialog: number
+  download: number
+  permission: number
+}
+
+/**
+ * 每回合浏览器上下文快照。
+ *
+ * 只允许来自主进程事件驱动的缓存态（session URL/标题/导航错误/pending 事件/诊断计数），
+ * 严禁做 CDP 往返或页面脚本求值——该快照挂在消息发送路径上，不能引入可感知延迟。
+ */
+export interface BrowserTurnContextSnapshot {
+  url: Nullable<string>
+  title: Nullable<string>
+  loadState: 'loaded' | 'error' | 'unknown'
+  lastNavigationError: Nullable<{
+    url: string
+    errorCode: number
+    errorDescription: string
+  }>
+  /** 受控页面当前是否展示在 UI 中。 */
+  visible: boolean
+  pendingEvents: BrowserTurnContextPendingEvents
+  /** 最近窗口期内的 console/page error 级诊断条数。 */
+  recentErrorCount: number
+  capturedAt: number
+}
+
 export type BrowserUserActivityKind =
   | 'click'
   | 'keyboard'

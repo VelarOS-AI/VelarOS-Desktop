@@ -20,7 +20,6 @@ import { useChatStreaming } from '@hooks/chat/runtime/hooks/useChatStreaming'
 import { resolveChatSessionInteractionState } from '@hooks/chat/runtime/models/chatRuntimeLifecycle'
 import {
   bumpChatConversationVersion,
-  chatStateRef,
   chatStore,
   type ChatStoreState,
   clearQueuedChatSubmissionsForSession,
@@ -28,7 +27,6 @@ import {
   getChatState,
   getCurrentChatSession,
   setChatQueueDrainVersion,
-  setChatState,
   setQueuedChatSubmissionsBySession,
   updateChatSession,
   useChatStore,
@@ -88,12 +86,9 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
   const chatConfigRef = useLatest(chatConfig)
 
   const chat = useChatStore((state) => state.chat)
-  const isDiskSessionHydrated = useChatDiskHydrateEffect(defaultRunStrategy, setChatState)
+  const isDiskSessionHydrated = useChatDiskHydrateEffect(defaultRunStrategy)
 
-  const ensureSessionWorkspacePayloadsHydrated = useEnsureSessionWorkspacePayloadsHydrated(
-    chatStateRef,
-    setChatState
-  )
+  const ensureSessionWorkspacePayloadsHydrated = useEnsureSessionWorkspacePayloadsHydrated()
 
   const { restoreContextView } = useChatContextCompaction({
     ensureSessionWorkspacePayloadsHydrated,
@@ -102,7 +97,6 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
 
   const { syncFallbackRuntimeModel, emitPromptFeaturesEnabled } = useChatRuntimeModelSyncCallbacks({
     chatConfigRef,
-    updateSession: updateChatSession,
   })
   const workspaceMutationLock = useWorkspaceMutationLock(locale)
 
@@ -118,8 +112,6 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
     flushAllPendingText,
   } = useChatStreaming({
     locale,
-    stateRef: chatStateRef,
-    updateSession: updateChatSession,
     runWorkspaceMutationQueued: workspaceMutationLock.runQueued,
     onRuntimeModelFallback: syncFallbackRuntimeModel,
     onPromptFeaturesEnabled: emitPromptFeaturesEnabled,
@@ -130,7 +122,6 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
     activeSessionId: chat.activeFolderId,
     enabled: isDiskSessionHydrated,
     sessions: chat.sessions,
-    updateSession: updateChatSession,
   })
 
   useEffect(
@@ -157,14 +148,12 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
     rewindToMessage: rewindSessionToMessage,
   } = useChatExecutionActions({
     locale,
-    stateRef: chatStateRef,
     pendingClientRequestRef,
     prepareSessionStreamStart,
     interruptActiveStream,
     discardSessionStreamState,
     enqueueDeferredSubmission: enqueueDeferredChatSubmission,
     ensureSessionWorkspacePayloadsHydrated,
-    updateSession: updateChatSession,
     bumpConversationVersion: bumpChatConversationVersion,
     runWorkspaceMutationQueued: workspaceMutationLock.runQueued,
     markSessionStreaming,
@@ -200,8 +189,6 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
 
   const sessionActions = useChatSessionActions({
     locale,
-    setState: setChatState,
-    stateRef: chatStateRef,
     flushSessionCache,
     bumpConversationVersion: bumpChatConversationVersion,
   })
@@ -226,8 +213,6 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
 
   const { isLoading: isLoadingOlderMessages, loadOlderMessages } = useChatMessagePaging({
     sessionId: currentSession.id,
-    stateRef: chatStateRef,
-    updateSession: updateChatSession,
   })
 
   useChatQueuedSubmissionDrainEffect({
@@ -247,7 +232,6 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
   useChatSupportedModelsGateEffect({
     chatProvider: chatConfig.provider,
     isChatConfigReady,
-    setState: setChatState,
   })
 
   // 等磁盘会话水合完成再同步 workspace root，否则启动期的占位会话会被当成用户切换会话，
@@ -264,7 +248,6 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
   })
   useChatWorkspaceFilesChangedSyncEffect({
     enabled: isDiskSessionHydrated,
-    setState: setChatState,
   })
 
   // @arch-guard:suspend velaros/code-style/prefer-meaningful-use-memo 理由：Context value 需要引用稳定；Provider 随 store 每次变更重渲染，不缓存会击穿全部动作消费方。
@@ -385,6 +368,105 @@ function useChatSessionList(): ChatSessionListContextValue & ChatContextSessionA
   }
 }
 
+/** 动作门面：只取动作集合，不订阅任何会话状态（消费方自行用细粒度 selector 订阅）。 */
+function useChatActions(): ChatRuntimeActionsContextValue {
+  return useRequiredChatActions()
+}
+
+/** App 外壳需要的低频会话字段；值比较后流式 delta 不再触发根组件重渲染。 */
+export interface ChatAppShellSlice {
+  currentSessionId: string
+  currentSessionKind: ChatSession['kind']
+  currentSessionFolderId: string
+  currentSessionSpace: ChatSession['space']
+  currentSessionRootPath: Nullable<string>
+  currentSessionWorkspaceVersion: number
+  /** 当前会话是否已有对话内容（消息或分页历史）。 */
+  hasStartedChatSession: boolean
+  hasConversation: boolean
+  conversationVersion: number
+  /** 当前 folder 成员的工作区投影（顶栏切换器消费的窄字段集）。 */
+  activeFolderMemberProjections: ChatAppShellMemberProjection[]
+}
+
+export interface ChatAppShellMemberProjection {
+  id: string
+  space: ChatSession['space']
+  title: string
+  rootPath: Nullable<string>
+  browserSiteUrl: Nullable<string>
+}
+
+function selectChatAppShellSlice(state: ChatStoreState): ChatAppShellSlice {
+  const currentSession = getCurrentChatSession(state)
+  const folder = toNullable(getActiveFolder(state.chat))
+  const byId = new Map(state.chat.sessions.map((session) => [session.id, session]))
+  const members = folder
+    ? folder.memberSessionIds
+        .map((memberId) => byId.get(memberId))
+        .filter((session): session is ChatSession => !!session)
+    : []
+  const memberSources = members.isEmpty ? [currentSession] : members
+
+  return {
+    currentSessionId: currentSession.id,
+    currentSessionKind: currentSession.kind,
+    currentSessionFolderId: currentSession.folderId,
+    currentSessionSpace: currentSession.space,
+    currentSessionRootPath: currentSession.rootPath,
+    currentSessionWorkspaceVersion: currentSession.workspaceVersion,
+    hasStartedChatSession:
+      !currentSession.messages.isEmpty || (currentSession.messagePaging?.totalCount ?? 0) > 0,
+    hasConversation: state.chat.folders.length > 0,
+    conversationVersion: state.conversationVersion,
+    activeFolderMemberProjections: memberSources.map((member) => ({
+      id: member.id,
+      space: member.space,
+      title: member.title,
+      rootPath: member.rootPath,
+      browserSiteUrl: member.browserSiteUrl,
+    })),
+  }
+}
+
+function areChatAppShellSlicesEqual(left: ChatAppShellSlice, right: ChatAppShellSlice): boolean {
+  return (
+    left.currentSessionId === right.currentSessionId &&
+    left.currentSessionKind === right.currentSessionKind &&
+    left.currentSessionFolderId === right.currentSessionFolderId &&
+    left.currentSessionSpace === right.currentSessionSpace &&
+    left.currentSessionRootPath === right.currentSessionRootPath &&
+    left.currentSessionWorkspaceVersion === right.currentSessionWorkspaceVersion &&
+    left.hasStartedChatSession === right.hasStartedChatSession &&
+    left.hasConversation === right.hasConversation &&
+    left.conversationVersion === right.conversationVersion &&
+    left.activeFolderMemberProjections.length === right.activeFolderMemberProjections.length &&
+    left.activeFolderMemberProjections.every((member, index) => {
+      const next = right.activeFolderMemberProjections[index]
+      return (
+        !!next &&
+        member.id === next.id &&
+        member.space === next.space &&
+        member.title === next.title &&
+        member.rootPath === next.rootPath &&
+        member.browserSiteUrl === next.browserSiteUrl
+      )
+    })
+  )
+}
+
+/** App 外壳门面：按域分组返回（session=低频切片，actions=动作集），避免扁平总线式解构。 */
+function useChatAppShell(): { session: ChatAppShellSlice; actions: ChatRuntimeActionsContextValue } {
+  const actions = useRequiredChatActions()
+  const session = useStoreWithEqualityFn(
+    chatStore,
+    selectChatAppShellSlice,
+    areChatAppShellSlicesEqual
+  )
+
+  return { session, actions }
+}
+
 function useChat(): UseChatReturn {
   const actions = useRequiredChatActions()
   const chat = useChatStore((state) => state.chat)
@@ -431,7 +513,7 @@ function useChat(): UseChatReturn {
   }
 }
 
-export { ChatProvider, useChat, useChatSessionList }
+export { ChatProvider, useChat, useChatActions, useChatAppShell, useChatSessionList }
 export type { ChatSessionListItem } from './chatContext'
 export type { ChatSessionInteractionState } from '@hooks/chat/runtime/models/chatRuntimeLifecycle'
 export {

@@ -17,6 +17,9 @@ import { type TimerLease, TimerScope } from '@velaros/core/utils/TimerScope'
 import type { HtmlArtifactProtocolStreamState } from '@hooks/chat/state/stream/chatHtmlArtifactProtocolState'
 import type { StreamingMarkdownBlockBuffer } from '@utils/markdown/streamingMarkdownFlush.utils'
 
+import { updateChatSession } from './chatStore'
+import type { ChatSession } from './chatTypes'
+
 interface ChatStreamingStore {
   pendingClientRequests: Map<string, SerializedMessage[]>
   /** 每个 stream scope 的 IPC 消费侧状态（lifecycle + pending + applied sequence）。 */
@@ -89,6 +92,14 @@ export function getChatStreamScopeId(sessionId: string): string {
 
 export function readChatStreamSourceSessionIdFromScope(streamScopeId: string): string {
   return readChatStreamSourceSessionId(streamScopeId)
+}
+
+/** 按 stream scope 更新其 source 成员会话（member=session：scope key 即会话 id）。 */
+export function updateChatStreamScopeSession(
+  streamScopeId: string,
+  updater: (session: ChatSession) => ChatSession
+): void {
+  updateChatSession(readChatStreamSourceSessionId(streamScopeId), updater)
 }
 
 /** 取消并清除某 scope 暂缓的终止事件（重开流/丢弃/中断时调用，避免陈旧 grace 定时器触发）。 */

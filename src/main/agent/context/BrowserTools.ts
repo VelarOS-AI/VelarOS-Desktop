@@ -474,6 +474,11 @@ class BrowserToolContext {
         ),
       consumeUserActivitySummary: () =>
         toNullable(args.browserRuntime?.consumeUserActivitySummary?.(args.browserSessionId)),
+      // 快照只读缓存态，不走 runWithActiveBrowserRuntime：不能触发 openPage/等待用户空闲。
+      getTurnContextSnapshot: () =>
+        args.isBrowserModeActive()
+          ? toNullable(args.browserRuntime?.getTurnContextSnapshot?.(args.browserSessionId))
+          : null,
       listFiles: (options) => this.getBrowserFileAccess(args).listFiles(options),
       readFile: (path, startLine, endLine, maxChars) =>
         this.getBrowserFileAccess(args).readFile(path, startLine, endLine, maxChars),

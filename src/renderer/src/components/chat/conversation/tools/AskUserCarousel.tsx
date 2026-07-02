@@ -9,9 +9,9 @@ import { useUserActionCardViewModel } from '@hooks/chat/messages/useUserActionCa
 import { StyleUtils } from '@utils/style/style.utils'
 import { useI18n } from '@/i18n'
 
-import styles from '@/styles/components/chat/conversation/tools/UserActionCard.module.css'
-
 import type { UserActionResolution } from './UserActionCard'
+
+import styles from '@/styles/components/chat/conversation/tools/UserActionCard.module.css'
 
 const cx = StyleUtils.bindCx(styles)
 

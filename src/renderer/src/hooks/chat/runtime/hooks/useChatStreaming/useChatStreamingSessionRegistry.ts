@@ -2,6 +2,7 @@ import type { SerializedMessage } from '@velaros/core/types'
 
 import { useMemoizedFn } from '@hooks/ahooks'
 import { isAwaitingInteractionRunStatus } from '@hooks/chat/runtime/models/chatRuntimeLifecycle'
+import { getChatState, updateChatSession } from '@hooks/chat/runtime/models/chatStore'
 import {
   createPendingStreamSessionState,
   setPendingHtmlArtifactProtocolEnabled,
@@ -15,7 +16,7 @@ import {
   isChatStreamActive,
   readChatStreamSourceSessionIdFromScope,
 } from '@hooks/chat/runtime/models/chatStreamingStore'
-import type { ChatSession, ChatState } from '@hooks/chat/runtime/models/chatTypes'
+import type { ChatSession } from '@hooks/chat/runtime/models/chatTypes'
 import {
   getActiveSession,
   updateSessionWorkspaceContext,
@@ -24,21 +25,13 @@ import { createHtmlArtifactProtocolStreamState } from '@hooks/chat/state/stream/
 
 import type { ChatStreamingSessionRegistry } from './types'
 
-interface UseChatStreamingSessionRegistryOptions {
-  stateRef: { current: ChatState }
-  updateSession: (sessionId: string, updater: (session: ChatSession) => ChatSession) => void
-}
-
-export function useChatStreamingSessionRegistry({
-  stateRef,
-  updateSession,
-}: UseChatStreamingSessionRegistryOptions): ChatStreamingSessionRegistry {
+export function useChatStreamingSessionRegistry(): ChatStreamingSessionRegistry {
   const s = chatStreamingStore
 
   // 活跃成员会话 id（= folder.activeMemberSessionId），而非 folder id。
   // stream scope 全程按成员会话 id 编址（见发送路径），这里必须返回同一个 id，
   // 否则中断/收尾会算出错配的 scope 而找不到在跑的流，留下卡在「准备中」的孤儿状态。
-  const getActiveSessionId = useMemoizedFn((): string => getActiveSession(stateRef.current).id)
+  const getActiveSessionId = useMemoizedFn((): string => getActiveSession(getChatState()).id)
 
   const getActiveStreamScopeId = useMemoizedFn((): string =>
     getChatStreamScopeId(getActiveSessionId())
@@ -56,7 +49,7 @@ export function useChatStreamingSessionRegistry({
 
     // 成员即工作区会话：直接按 streamWorkspaceContextId 找成员会话。
     const messages =
-      stateRef.current.sessions.find((entry) => entry.id === streamWorkspaceContextId)?.messages ??
+      getChatState().sessions.find((entry) => entry.id === streamWorkspaceContextId)?.messages ??
       []
     const lastAssistantMessage = (messages ?? [])
       .slice()
@@ -96,7 +89,7 @@ export function useChatStreamingSessionRegistry({
     const streamWorkspaceContextId = getSessionStreamWorkspaceContextId(streamScopeId)
     if (!streamWorkspaceContextId) return false
 
-    const targetSession = stateRef.current.sessions.find(
+    const targetSession = getChatState().sessions.find(
       (entry) => entry.id === streamWorkspaceContextId
     )
     return !!targetSession && isAwaitingInteractionRunStatus(targetSession.runtime.status)
@@ -122,7 +115,7 @@ export function useChatStreamingSessionRegistry({
 
     markSessionStreaming(streamScopeId, true)
     const sourceSessionId = readChatStreamSourceSessionIdFromScope(streamScopeId)
-    updateSession(sourceSessionId, (session) => {
+    updateChatSession(sourceSessionId, (session) => {
       const updateRecoveredSession = (targetSession: ChatSession): ChatSession => {
         if (targetSession.isStreaming && targetSession.runtime.status !== 'idle')
           return targetSession

@@ -6,6 +6,7 @@ import {
   type StreamTurnContextPayload,
 } from '@velaros/core/types'
 
+import { updateChatSession } from '@hooks/chat/runtime/models/chatStore'
 import { type ChatSession } from '@hooks/chat/runtime/models/chatTypes'
 import { useMemoizedFn } from '@hooks/generic'
 
@@ -42,7 +43,6 @@ export function applyRuntimeModelFallbackToSession({
 
 export function useChatRuntimeModelSyncCallbacks(params: {
   chatConfigRef: MutableRefObject<ChatConfig>
-  updateSession: (sessionId: string, updater: (session: ChatSession) => ChatSession) => void
 }): {
   syncFallbackRuntimeModel: (
     runtimeModel: StreamTurnContextPayload['roleRuntimeModel'],
@@ -53,14 +53,14 @@ export function useChatRuntimeModelSyncCallbacks(params: {
     sessionId: string
   ) => void
 } {
-  const { chatConfigRef, updateSession } = params
+  const { chatConfigRef } = params
 
   const syncFallbackRuntimeModel = useMemoizedFn(
     (
       runtimeModel: StreamTurnContextPayload['roleRuntimeModel'],
       sessionId: string
     ): void => {
-      updateSession(sessionId, (session) =>
+      updateChatSession(sessionId, (session) =>
         applyRuntimeModelFallbackToSession({
           currentProvider: chatConfigRef.current.provider,
           runtimeModel,

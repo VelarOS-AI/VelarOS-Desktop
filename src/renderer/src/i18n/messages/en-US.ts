@@ -23,6 +23,9 @@ export const enUSMessages = {
     unknown: 'Unknown',
     close: 'Close',
     shortListSeparator: ', ',
+    renderErrorTitle: 'The interface failed to render',
+    renderErrorSubtitle: 'A rendering error occurred. Reloading should recover; details were logged.',
+    renderErrorReload: 'Reload',
     paginationPrev: 'Previous',
     paginationNext: 'Next',
     paginationPageSize: 'Rows per page',
@@ -807,6 +810,8 @@ export const enUSMessages = {
     rewindWhileActive:
       'The current run is still active, so the conversation cannot be rewound yet.',
     rewindMessageNotFound: 'The message to rewind to could not be found.',
+    messageRenderFailed: 'This message failed to render. The rest of the conversation is unaffected.',
+    messageRenderRetry: 'Retry rendering',
     workspaceMutationInFlight: 'A workspace change is still in progress. Please wait.',
     thinkingProcess: 'Reasoning',
     thinkingTranslate: 'Translate',

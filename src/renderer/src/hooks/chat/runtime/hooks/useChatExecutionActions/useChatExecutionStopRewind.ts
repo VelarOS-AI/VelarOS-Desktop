@@ -11,8 +11,8 @@ import {
   rollbackRemovedMessageFileChanges,
 } from '@hooks/chat/runtime/effects/chatExecutionRewindEffects'
 import { isChatSessionBusy } from '@hooks/chat/runtime/models/chatRuntimeLifecycle'
+import { getChatState, updateChatSession } from '@hooks/chat/runtime/models/chatStore'
 import { isChatStreamActive } from '@hooks/chat/runtime/models/chatStreamingStore'
-import type { ChatSession, ChatState } from '@hooks/chat/runtime/models/chatTypes'
 import { readMessage } from '@/i18n'
 import { resolveHistoryMessageRewindFileEffects } from '@/utils/chat/chatHistoryRewind.utils'
 
@@ -23,20 +23,16 @@ import {
 
 interface UseChatExecutionStopRewindParams {
   locale: AppLocale
-  stateRef: { current: ChatState }
   pendingClientRequestRef: { current: any }
   interruptActiveStream: (summary: string) => void
   bumpConversationVersion: () => void
-  updateSession: (sessionId: string, updater: (session: ChatSession) => ChatSession) => void
 }
 
 export function useChatExecutionStopRewind({
   locale,
-  stateRef,
   pendingClientRequestRef,
   interruptActiveStream,
   bumpConversationVersion,
-  updateSession,
 }: UseChatExecutionStopRewindParams): {
   stopStreaming: () => void
   rewindToMessage: (
@@ -53,7 +49,7 @@ export function useChatExecutionStopRewind({
       messageId: string,
       options?: { restoreFiles?: boolean }
     ): Promise<Nullable<ChatMessage>> => {
-      const currentSession = getActiveSession(stateRef.current)
+      const currentSession = getActiveSession(getChatState())
       const hasActiveRun =
         isChatStreamActive(currentSession.id) || isChatSessionBusy(currentSession)
 
@@ -95,7 +91,7 @@ export function useChatExecutionStopRewind({
       await deleteMemoriesAfterCheckpoint(currentSession.id, checkpoint.cutoffTimestamp)
 
       pendingClientRequestRef.current = null
-      updateSession(currentSession.id, (session) => {
+      updateChatSession(currentSession.id, (session) => {
         const nextCheckpoint = rewindSessionWorkspaceContextBeforeMessage(
           session,
           currentSession.id,

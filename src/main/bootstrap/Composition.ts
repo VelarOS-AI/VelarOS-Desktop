@@ -8,6 +8,7 @@ import { AgentPermissionPolicy, ChatMessageHelper } from '@velaros/agent-runtime
 import { AppError } from '@velaros/core/error'
 import { IpcChannel } from '@velaros/ipc'
 
+import { BrowserTurnContextAttacher } from '../chat/BrowserTurnContext'
 import { ChatContextRetrievalService } from '../chat/ContextRetrievalService'
 import { ChatExecutionCoordinator } from '../chat/ExecutionCoordinator'
 import { PureChatExecutionService } from '../chat/PureChatExecutionService'
@@ -145,7 +146,13 @@ class MainComposition {
       configService,
       undefined,
       workspaceRuntime.workspaceRootService,
-      velarHookRuntime
+      velarHookRuntime,
+      new BrowserTurnContextAttacher({
+        isBrowserModeActive: (sessionId) =>
+          workspaceRuntime.workspaceRootService.isBrowserModeActive(sessionId),
+        getSnapshot: (sessionId) =>
+          executionRuntime.browserRuntime.getTurnContextSnapshot(sessionId),
+      })
     )
     const chatService = new ChatService(
       executionRuntime.executionService,

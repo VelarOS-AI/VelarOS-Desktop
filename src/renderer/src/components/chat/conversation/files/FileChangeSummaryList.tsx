@@ -24,10 +24,10 @@ import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
 
 import { useEventListener, useTimerScope } from '@hooks/generic'
 import {
-  inferDiffCodeLanguageFromPath,
-  tokenizeDiffCodeLine,
   type DiffCodeLanguage,
   type DiffCodeTokenKind,
+  inferDiffCodeLanguageFromPath,
+  tokenizeDiffCodeLine,
 } from '@utils/chat/fileChangeDiffHighlight.utils'
 import { StyleUtils } from '@utils/style/style.utils'
 import type { FileDiffRow, FileDiffSummary } from '@utils/workspace/fileChangeDiff.utils'

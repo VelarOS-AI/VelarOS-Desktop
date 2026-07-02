@@ -20,6 +20,7 @@ import {
   isAwaitingInputRunStatus,
   repairOrphanStreamingClaim,
 } from '@hooks/chat/runtime/models/chatRuntimeLifecycle'
+import { getChatState, updateChatSession } from '@hooks/chat/runtime/models/chatStore'
 import {
   chatStreamingStore,
   getChatStreamConsumer,
@@ -30,7 +31,6 @@ import {
 import type {
   ChatComposerSubmission,
   ChatSession,
-  ChatState,
   QueuedChatSubmission,
 } from '@hooks/chat/runtime/models/chatTypes'
 import { prepareWorkspaceForOutboundMessage } from '@hooks/workspace/sessionWorkspace/chatSessionWorkspaceBridge'
@@ -134,7 +134,6 @@ function toOptionalProvider(provider: Nullable<ChatProviderId>): ChatProviderId 
 
 interface UseChatExecutionSendMessageParams {
   locale: AppLocale
-  stateRef: { current: ChatState }
   prepareSessionStreamStart: (
     sessionId: string,
     options?: PrepareSessionStreamStartOptions
@@ -142,7 +141,6 @@ interface UseChatExecutionSendMessageParams {
   discardSessionStreamState: (sessionId: string) => void
   enqueueDeferredSubmission: (queued: QueuedChatSubmission) => void
   ensureSessionWorkspacePayloadsHydrated: (sessionId: string) => Promise<void>
-  updateSession: (sessionId: string, updater: (session: ChatSession) => ChatSession) => void
   markSessionStreaming: (sessionId: string, streaming: boolean) => void
   setPendingClientRequest: (
     sessionId: string,
@@ -155,19 +153,17 @@ interface UseChatExecutionSendMessageParams {
 
 export function useChatExecutionSendMessage({
   locale,
-  stateRef,
   prepareSessionStreamStart,
   discardSessionStreamState,
   enqueueDeferredSubmission,
   ensureSessionWorkspacePayloadsHydrated,
-  updateSession,
   markSessionStreaming,
   setPendingClientRequest,
   handleExecutionFailureForSession,
   runWorkspaceMutationQueued,
 }: UseChatExecutionSendMessageParams): (submission: ChatComposerSubmission) => Promise<void> {
   return useMemoizedFn(async (submission: ChatComposerSubmission): Promise<void> => {
-    const sourceSession = getActiveSession(stateRef.current)
+    const sourceSession = getActiveSession(getChatState())
     const sessionId = sourceSession.id
     const activeMemberSessionId = sourceSession.id
     const currentSession = sourceSession
@@ -197,7 +193,7 @@ export function useChatExecutionSendMessage({
 
     if (orphanStreamClaim) {
       discardSessionStreamState(streamScopeId)
-      updateSession(sessionId, (session) =>
+      updateChatSession(sessionId, (session) =>
         updateSessionWorkspaceContext(session,
           repairOrphanStreamingClaim
         )
@@ -210,7 +206,7 @@ export function useChatExecutionSendMessage({
 
     if (streamClaimIsStale) {
       discardSessionStreamState(streamScopeId)
-      updateSession(sessionId, (session) =>
+      updateChatSession(sessionId, (session) =>
         updateSessionWorkspaceContext(session,
           clearInactiveStreamingFlag
         )
@@ -244,7 +240,7 @@ export function useChatExecutionSendMessage({
           sessionId,
           message: serializedGuidance,
         })
-        updateSession(sessionId, (session) =>
+        updateChatSession(sessionId, (session) =>
           updateSessionWorkspaceContext(session, (contextSession) =>
             applyGuidanceAcceptedToSession(contextSession, message)
           )
@@ -278,7 +274,7 @@ export function useChatExecutionSendMessage({
         timestamp: Date.now(),
       }
 
-      updateSession(sessionId, (session) =>
+      updateChatSession(sessionId, (session) =>
         updateSessionWorkspaceContext(session, (contextSession) =>
           applyAwaitingInputSubmitToSession(contextSession, userMessage)
         )
@@ -314,7 +310,7 @@ export function useChatExecutionSendMessage({
       htmlArtifactProtocolEnabled: false,
     })
     markSessionStreaming(streamScopeId, true)
-    updateSession(sessionId, (session) =>
+    updateChatSession(sessionId, (session) =>
       updateSessionWorkspaceContext(session, (contextSession) =>
         applyOptimisticUserMessageToSession(contextSession, userMessage)
       )
@@ -365,14 +361,14 @@ export function useChatExecutionSendMessage({
       return
     }
 
-    updateSession(sessionId, (session) =>
+    updateChatSession(sessionId, (session) =>
       updateSessionWorkspaceContext(session, (contextSession) =>
         applySendStartToSession(contextSession, nextMessages, submission.summary)
       )
     )
     setPendingClientRequest(streamScopeId, requestPayload)
 
-    updateSession(sessionId, (current) =>
+    updateChatSession(sessionId, (current) =>
       updateSessionWorkspaceContext(current, (session) => {
         const { timeline, evicted } = appendCheckpoint(session.checkpoints, {
           id: checkpointId,

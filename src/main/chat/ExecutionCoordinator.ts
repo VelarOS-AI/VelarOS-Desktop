@@ -27,6 +27,7 @@ import { embeddingChatProviderContext } from '../memory/EmbeddingChatProviderCon
 import type { ToolContext } from '../tools/ToolTypes'
 import type { WorkspaceRootService } from '../workspace/domain/Roots'
 
+import type { BrowserTurnContextAttacher } from './BrowserTurnContext'
 import {
   ContextViewCompactionService,
   type ContextViewSemanticSummarizeFn,
@@ -75,7 +76,9 @@ class ChatExecutionCoordinator {
     private readonly configService: ConfigService,
     contextSemanticSummarizer?: ContextViewSemanticSummarizeFn,
     private readonly workspaceRootService?: Pick<WorkspaceRootService, 'runWithRootOverride'>,
-    private readonly velarHookRuntime?: VelarHookRuntime
+    private readonly velarHookRuntime?: VelarHookRuntime,
+    /** 浏览器工作区 turn-attached 上下文块；缺省时不附加（如测试或纯聊天组合）。 */
+    private readonly browserTurnContext?: BrowserTurnContextAttacher
   ) {
     this.contextViewCompaction = new ContextViewCompactionService(
       messageHelper,
@@ -136,11 +139,14 @@ class ChatExecutionCoordinator {
           orchestratorMode,
         } = runPlan
 
-        const modelMessages = this.buildRequestModelMessages(request, options.internalFollowUps)
         const canUsePureChat =
           resolved.pureChatMode &&
           surfaceProfile.id === 'chat' &&
           !isPresent(request.developerContext)
+        // 纯聊天没有浏览器工具，不附加浏览器上下文块。
+        const modelMessages = this.buildRequestModelMessages(request, options.internalFollowUps, {
+          attachBrowserTurnContext: !canUsePureChat,
+        })
 
         if (resolved.pureChatMode && !canUsePureChat) {
           this.log.warn('忽略非 chat surface 的纯净聊天模式请求，回退 Agent 路径', {
@@ -381,12 +387,18 @@ class ChatExecutionCoordinator {
 
   private buildRequestModelMessages(
     request: ChatSendRequest,
-    internalFollowUps: readonly ModelMessage[] = []
+    internalFollowUps: readonly ModelMessage[] = [],
+    options: { attachBrowserTurnContext: boolean } = { attachBrowserTurnContext: true }
   ): ModelMessage[] {
+    // 浏览器模式下给最新 user 消息挂实时上下文块，历史消息按 messageId 重放已存块。
+    const requestMessages =
+      options.attachBrowserTurnContext && this.browserTurnContext
+        ? this.browserTurnContext.attach(request.sessionId, request.messages)
+        : request.messages
     const contextView = request.modelContextView
-    if (!this.isUsableContextView(contextView, request.messages))
+    if (!this.isUsableContextView(contextView, requestMessages))
       return appendInternalFollowUps(
-        this.messageHelper.toModelMessages(request.messages),
+        this.messageHelper.toModelMessages(requestMessages),
         internalFollowUps
       )
 
@@ -397,13 +409,13 @@ class ChatExecutionCoordinator {
         viewId: contextView.viewId,
       })
       return appendInternalFollowUps(
-        this.messageHelper.toModelMessages(request.messages),
+        this.messageHelper.toModelMessages(requestMessages),
         internalFollowUps
       )
     }
 
     const appendedMessages = this.messageHelper.toModelMessages(
-      request.messages.slice(contextView.coveredMessageCount)
+      requestMessages.slice(contextView.coveredMessageCount)
     )
     return appendInternalFollowUps(
       [...contextViewMessages, ...appendedMessages],

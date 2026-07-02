@@ -3,8 +3,8 @@ import type { AppLocale, UserActionCardResult } from '@velaros/core/types'
 import { useMemoizedFn } from '@hooks/ahooks'
 import type { PrepareSessionStreamStartOptions } from '@hooks/chat/runtime/hooks/useChatStreaming/types'
 import { resolveChatExecutionConfirmation } from '@hooks/chat/runtime/ipc/chatExecutionIpcEffects'
+import { getChatState, updateChatSession } from '@hooks/chat/runtime/models/chatStore'
 import { getChatStreamScopeId } from '@hooks/chat/runtime/models/chatStreamingStore'
-import type { ChatSession, ChatState } from '@hooks/chat/runtime/models/chatTypes'
 import { translateMessage } from '@/i18n'
 
 import {
@@ -19,8 +19,6 @@ import { reconcileSessionPendingInteractionWithMain } from '../../ipc/chatSessio
 
 interface UseChatExecutionResolveConfirmationParams {
   locale: AppLocale
-  stateRef: { current: ChatState }
-  updateSession: (sessionId: string, updater: (session: ChatSession) => ChatSession) => void
   prepareSessionStreamStart: (
     sessionId: string,
     options?: PrepareSessionStreamStartOptions
@@ -35,8 +33,6 @@ interface ResolveConfirmationOptions {
 
 export function useChatExecutionResolveConfirmation({
   locale,
-  stateRef,
-  updateSession,
   prepareSessionStreamStart,
   markSessionStreaming,
   handleExecutionFailureForSession,
@@ -51,7 +47,7 @@ export function useChatExecutionResolveConfirmation({
       rejectionMessage?: LooseOptional<string>,
       options?: ResolveConfirmationOptions
     ): Promise<void> => {
-      const currentSession = getActiveSession(stateRef.current)
+      const currentSession = getActiveSession(getChatState())
 
       if (currentSession.runtime.status !== 'awaiting-confirmation') return
 
@@ -59,7 +55,7 @@ export function useChatExecutionResolveConfirmation({
       const reconciled = await reconcileSessionPendingInteractionWithMain(currentSession)
       if (reconciled.runtime.status !== 'awaiting-confirmation') {
         const notice = translateMessage(locale, 'chat.stalePendingInteraction')
-        updateSession(sessionId, (session) =>
+        updateChatSession(sessionId, (session) =>
           updateSessionWorkspaceContext(session, (contextSession) =>
             applyStalePendingInteractionNoticeToSession(contextSession, notice)
           )
@@ -67,7 +63,7 @@ export function useChatExecutionResolveConfirmation({
         return
       }
 
-      updateSession(sessionId, (session) =>
+      updateChatSession(sessionId, (session) =>
         updateSessionWorkspaceContext(session, (contextSession) =>
           applyConfirmationResolveToSession(contextSession)
         )

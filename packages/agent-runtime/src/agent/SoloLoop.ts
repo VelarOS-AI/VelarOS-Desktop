@@ -51,6 +51,7 @@ import {
   type AgentLoopToolRegistry,
   type SemanticHistorySummarizeFn,
 } from './LoopHistory'
+import { renderBrowserUserActivityNote } from './prompt'
 import type { PromptStatePreparedToolCategories } from './PromptState'
 import type { AgentRoleResolution } from './RoleTypes'
 import { refreshSoloCodingSignalsForTurn } from './SoloCodingSignalsRefresher'
@@ -416,6 +417,22 @@ class SoloStreamLoop<
       if (completedBackgroundNote) {
         args.history.push({ role: 'user', content: completedBackgroundNote })
         this.log.info('background completion note injected at turn start', { turn })
+      }
+
+      // 用户浏览器手动活动：每轮开头消费摘要并追加 user note（append-only，
+      // 不进 dynamic system 层，保护历史前缀缓存）。防御式访问：部分调用方注入精简 toolContext。
+      const browserUserActivitySummary = args.toolContext.isBrowserModeActive?.()
+        ? toNullable(args.toolContext.browser?.consumeUserActivitySummary?.())
+        : null
+      if (browserUserActivitySummary) {
+        args.history.push({
+          role: 'user',
+          content: renderBrowserUserActivityNote(browserUserActivitySummary),
+        })
+        this.log.info('browser user activity note injected at turn start', {
+          turn,
+          itemCount: browserUserActivitySummary.itemCount,
+        })
       }
 
       const windDown = runSoloTurnWindDown({

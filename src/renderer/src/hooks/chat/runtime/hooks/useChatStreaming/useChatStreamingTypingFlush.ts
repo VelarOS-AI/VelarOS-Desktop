@@ -1,6 +1,9 @@
 import { useMemoizedFn } from '@hooks/ahooks'
 import type { PendingStreamSessionState } from '@hooks/chat/runtime/models/chatStreamingStore'
-import { chatStreamingStore } from '@hooks/chat/runtime/models/chatStreamingStore'
+import {
+  chatStreamingStore,
+  updateChatStreamScopeSession,
+} from '@hooks/chat/runtime/models/chatStreamingStore'
 import type { ChatSession } from '@hooks/chat/runtime/models/chatTypes'
 import {
   appendStreamingMarkdownTextTail,
@@ -20,7 +23,6 @@ import type { ChatStreamingSessionRegistry } from './types'
 
 interface UseChatStreamingTypingFlushOptions {
   registry: ChatStreamingSessionRegistry
-  updateSession: (streamScopeId: string, updater: (session: ChatSession) => ChatSession) => void
   onRunCompleted?: (streamScopeId: string, completedSession: ChatSession) => void
 }
 
@@ -38,7 +40,6 @@ export interface ChatStreamingTypingFlushApi {
 
 export function useChatStreamingTypingFlush({
   registry,
-  updateSession,
   onRunCompleted,
 }: UseChatStreamingTypingFlushOptions): ChatStreamingTypingFlushApi {
   const s = chatStreamingStore
@@ -49,7 +50,7 @@ export function useChatStreamingTypingFlush({
       if (!text) return
 
       pending.emittedTextTail = appendStreamingMarkdownTextTail(pending.emittedTextTail, text)
-      updateSession(streamScopeId, (session) =>
+      updateChatStreamScopeSession(streamScopeId, (session) =>
         applyHtmlArtifactProtocolDeltaToSession(session, pending.htmlArtifactProtocolState, text)
       )
     }
@@ -57,7 +58,7 @@ export function useChatStreamingTypingFlush({
 
   const finalizeHtmlArtifactProtocol = useMemoizedFn(
     (streamScopeId: string, pending: PendingStreamSessionState): void => {
-      updateSession(streamScopeId, (session) =>
+      updateChatStreamScopeSession(streamScopeId, (session) =>
         finalizeHtmlArtifactProtocolSession(session, pending.htmlArtifactProtocolState)
       )
     }
@@ -85,7 +86,7 @@ export function useChatStreamingTypingFlush({
 
       let shouldStopStreaming = false
       let completedSession: Nullable<ChatSession> = null
-      updateSession(streamScopeId, (session) => {
+      updateChatStreamScopeSession(streamScopeId, (session) => {
         const result = applyStreamStateToSession(session, donePayload)
         shouldStopStreaming = !!result.shouldStopStreaming
         completedSession = result.session
@@ -105,7 +106,7 @@ export function useChatStreamingTypingFlush({
     if (pending.pendingStreamEnd) {
       pending.pendingStreamEnd = false
       let completedSession: Nullable<ChatSession> = null
-      updateSession(streamScopeId, (session) => {
+      updateChatStreamScopeSession(streamScopeId, (session) => {
         completedSession = applyStreamEndToSession(session)
         return completedSession
       })

@@ -125,7 +125,57 @@ class BrowserToolResultEnhancer {
         modelImage: toOptional(automaticScreenshot.modelImage),
       }
     }
+    const pageStateSnapshot = this.buildCodeFirstPageStateSnapshot(tool)
+    if (pageStateSnapshot) {
+      result = {
+        ...result,
+        result: this.attachPageStateSnapshot(result.result, pageStateSnapshot),
+      }
+    }
     return result
+  }
+
+  /**
+   * code-first 模式下给浏览器工具结果附一份轻量页面状态（对齐 screen-first 的自动截图待遇）。
+   *
+   * 快照来自主进程缓存态，零页面往返；让模型在轮内不必反复调 browser_get_page_state 确认。
+   */
+  private buildCodeFirstPageStateSnapshot(tool: PendingTool): Nullable<Record<string, unknown>> {
+    // 先探测快照能力再碰其它 browser API：无能力时保持零接触（部分调用方注入的是精简 browser 桩）。
+    const getTurnContextSnapshot = this.ctx.browser.getTurnContextSnapshot
+    if (
+      !getTurnContextSnapshot ||
+      this.ctx.browserControlMode === 'screen-first' ||
+      !BrowserScreenFollowupTools.has(tool.toolName) ||
+      !this.ctx.browser.isActive()
+    ) return null
+
+    const snapshot = getTurnContextSnapshot.call(this.ctx.browser)
+    if (!snapshot) return null
+
+    return {
+      url: snapshot.url,
+      title: snapshot.title,
+      loadState: snapshot.loadState,
+      lastNavigationError: snapshot.lastNavigationError,
+      pendingEvents: snapshot.pendingEvents,
+      recentErrorCount: snapshot.recentErrorCount,
+    }
+  }
+
+  private attachPageStateSnapshot(
+    result: unknown,
+    pageState: Record<string, unknown>
+  ): unknown {
+    if (isPlainObject(result)) return {
+        ...result,
+        pageState,
+      }
+
+    return {
+      result,
+      pageState,
+    }
   }
 
   private async recoverTargetActionMissIfNeeded(

@@ -1,10 +1,10 @@
 import { useEffect } from 'react'
-import type { Dispatch, SetStateAction } from 'react'
 
 import type { ThinkingDepth } from '@velaros/core/types'
 
 import {
   setChatDiskSessionHydrated,
+  setChatState,
   useChatStore,
 } from '@hooks/chat/runtime/models/chatStore'
 import type { ChatSession, ChatState } from '@hooks/chat/runtime/models/chatTypes'
@@ -45,10 +45,7 @@ function selectMergedActiveSessionId(
   return merged[0]?.id ?? prev.activeFolderId
 }
 
-export function useChatDiskHydrateEffect(
-  defaultRunStrategy: ThinkingDepth,
-  setState: Dispatch<SetStateAction<ChatState>>
-): boolean {
+export function useChatDiskHydrateEffect(defaultRunStrategy: ThinkingDepth): boolean {
   // 水合标记放 store：HMR 重挂载后不重复触发磁盘加载，依赖它的副作用也能拿到一致值。
   const isHydrated = useChatStore((state) => state.diskSessionHydrated)
   const {
@@ -68,7 +65,7 @@ export function useChatDiskHydrateEffect(
       if (!isDiskSessionHydrateGenerationActive(generation)) return
 
       if (startupState) {
-        setState((prev) => {
+        setChatState((prev) => {
           const merged = mergeDiskSessionsPreservingInMemory(prev, [startupState.session])
           queueMicrotask(() => {
             hydrateDebugTraceStoreFromSessions(merged)
@@ -88,7 +85,7 @@ export function useChatDiskHydrateEffect(
 
       if (!diskState) return
 
-      setState((prev) => {
+      setChatState((prev) => {
         const merged = mergeDiskSessionsPreservingInMemory(prev, diskState.sessions)
         queueMicrotask(() => {
           hydrateDebugTraceStoreFromSessions(merged)

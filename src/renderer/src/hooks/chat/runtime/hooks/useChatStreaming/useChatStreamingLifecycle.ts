@@ -1,6 +1,7 @@
 import { useMemoizedFn } from '@hooks/ahooks'
 import { abortChatStream } from '@hooks/chat/runtime/ipc/chatStreamingIpcEffects'
 import { isChatSessionBusy } from '@hooks/chat/runtime/models/chatRuntimeLifecycle'
+import { getChatState, updateChatSession } from '@hooks/chat/runtime/models/chatStore'
 import { setPendingHtmlArtifactProtocolEnabled } from '@hooks/chat/runtime/models/chatStreamingPendingState'
 import {
   chatStreamingStore,
@@ -12,7 +13,6 @@ import {
 import type {
   ChatMessageRunMarker,
   ChatSession,
-  ChatState,
 } from '@hooks/chat/runtime/models/chatTypes'
 
 import {
@@ -37,16 +37,12 @@ import type { ChatStreamingTypingFlushApi } from './useChatStreamingTypingFlush'
 import type { ChatStreamPacerApi } from './useChatStreamPacer'
 
 interface UseChatStreamingLifecycleOptions {
-  stateRef: { current: ChatState }
-  updateSession: (sessionId: string, updater: (session: ChatSession) => ChatSession) => void
   registry: ChatStreamingSessionRegistry
   typing: ChatStreamingTypingFlushApi
   pacer: ChatStreamPacerApi
 }
 
 export function useChatStreamingLifecycle({
-  stateRef,
-  updateSession,
   registry,
   typing,
   pacer,
@@ -65,7 +61,7 @@ export function useChatStreamingLifecycle({
 
   const interruptActiveStream = useMemoizedFn((summary: string): void => {
     const activeSessionId = getActiveSessionId()
-    const session = stateRef.current.sessions.find((entry) => entry.id === activeSessionId)
+    const session = getChatState().sessions.find((entry) => entry.id === activeSessionId)
     const streamScopeId = getChatStreamScopeId(activeSessionId)
     const streamWorkspaceContextId =
       getSessionStreamWorkspaceContextId(streamScopeId) ??
@@ -129,7 +125,7 @@ export function useChatStreamingLifecycle({
     }
 
     // member=session：成员即工作区，中断直接落在源成员会话上。
-    updateSession(sourceSessionId, markAborted)
+    updateChatSession(sourceSessionId, markAborted)
     getChatStreamConsumer(streamScopeId).markUserAborted()
     markSessionStreaming(streamScopeId, false)
     clearPendingStreamState(streamScopeId)
@@ -172,7 +168,7 @@ export function useChatStreamingLifecycle({
         continue
       }
 
-      const sessions = stateRef.current.sessions
+      const sessions = getChatState().sessions
       const sourceSessionId = readChatStreamSourceSessionIdFromScope(streamScopeId)
       const sessionIndex = sessions.findIndex((entry) => entry.id === sourceSessionId)
       if (sessionIndex < 0) {

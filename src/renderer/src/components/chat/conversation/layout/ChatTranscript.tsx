@@ -13,6 +13,10 @@ import { MessageBubble } from '@components/chat/conversation/bubbles/MessageBubb
 import type { FileChangeSummaryListEntry } from '@components/chat/conversation/files/FileChangeSummaryList'
 import type { GoalCompletionActivitySummary } from '@components/chat/conversation/models/messageBubbleRenderModel'
 import type { BrowserScreenshotDisplayMode } from '@components/chat/conversation/tools/BrowserScreenshotGroup'
+import {
+  ChatMessageRenderFailureAlert,
+  RenderErrorBoundary,
+} from '@components/shell/RenderErrorBoundary'
 import type {
   ChatMessageRunMarker,
   ChatTurnContextSnapshot,
@@ -133,41 +137,50 @@ function ChatTranscriptInner({
 
     return (
       <div className={itemClassName} data-chat-message={message.id}>
-        <MessageBubble
-          message={message}
-          browserScreenshotDisplayMode={browserScreenshotDisplayMode}
-          sessionId={sessionId}
-          sessionLineage={sessionLineage}
-          questionMessage={toNullable(getQuestionMessage?.(message))}
-          isGuidedInput={!!getIsGuidedInput?.(message)}
-          isStreaming={!!getIsStreaming?.(message)}
-          runMarker={toNullable(getRunMarker?.(message))}
-          inlineNotice={inlineNotice}
-          inlineNoticeRuntimeSource={inlineNotice ? inlineNoticeRuntimeSource : null}
-          showToolDetails={showToolDetails}
-          hidePlanToolBlocks={hidePlanToolBlocks}
-          hideGoalToolBlocks={hideGoalToolBlocks}
-          planUpdateIndexByToolCallId={planUpdateIndexByToolCallId}
-          latestPlanUpdateToolCallId={latestPlanUpdateToolCallId}
-          activeWorkspaceRoot={activeWorkspaceRoot}
-          workspaceRoots={workspaceRoots}
-          canShowFileChangeSummary={canShowFileChangeSummary}
-          billingModel={billingModel}
-          runtimeCostContexts={getRuntimeCostContexts?.(message) ?? EmptyRuntimeCostContexts}
-          goalCompletionSummary={toNullable(getGoalCompletionSummary?.(message))}
-          activityLeadingElement={renderActivityLeadingElement?.(message)}
-          renderAfterToolCall={renderAfterToolCall}
-          onOpenBrowserLink={onOpenBrowserLink}
-          onOpenFileChange={onOpenFileChange}
-          onOpenWorkspacePath={onOpenWorkspacePath}
-          onReviewFileChanges={onReviewFileChanges}
-          activeUserActionCardIds={activeUserActionCardIds}
-          onResolveUserActionCard={onResolveUserActionCard}
-          onRewindToMessage={onRewindToMessage}
-          onTranslateThinkingBlock={onTranslateThinkingBlock}
-          canRewindToMessage={canRewindToMessage}
-          canChooseRewindFiles={canChooseRewindFiles}
-        />
+        {/* 消息级渲染兜底：模型生成内容渲染异常只牺牲该消息；message 引用变化自动重试。 */}
+        <RenderErrorBoundary
+          scope="chat-message"
+          resetKeys={[message]}
+          fallback={(error, reset) => (
+            <ChatMessageRenderFailureAlert error={error} onRetry={reset} />
+          )}
+        >
+          <MessageBubble
+            message={message}
+            browserScreenshotDisplayMode={browserScreenshotDisplayMode}
+            sessionId={sessionId}
+            sessionLineage={sessionLineage}
+            questionMessage={toNullable(getQuestionMessage?.(message))}
+            isGuidedInput={!!getIsGuidedInput?.(message)}
+            isStreaming={!!getIsStreaming?.(message)}
+            runMarker={toNullable(getRunMarker?.(message))}
+            inlineNotice={inlineNotice}
+            inlineNoticeRuntimeSource={inlineNotice ? inlineNoticeRuntimeSource : null}
+            showToolDetails={showToolDetails}
+            hidePlanToolBlocks={hidePlanToolBlocks}
+            hideGoalToolBlocks={hideGoalToolBlocks}
+            planUpdateIndexByToolCallId={planUpdateIndexByToolCallId}
+            latestPlanUpdateToolCallId={latestPlanUpdateToolCallId}
+            activeWorkspaceRoot={activeWorkspaceRoot}
+            workspaceRoots={workspaceRoots}
+            canShowFileChangeSummary={canShowFileChangeSummary}
+            billingModel={billingModel}
+            runtimeCostContexts={getRuntimeCostContexts?.(message) ?? EmptyRuntimeCostContexts}
+            goalCompletionSummary={toNullable(getGoalCompletionSummary?.(message))}
+            activityLeadingElement={renderActivityLeadingElement?.(message)}
+            renderAfterToolCall={renderAfterToolCall}
+            onOpenBrowserLink={onOpenBrowserLink}
+            onOpenFileChange={onOpenFileChange}
+            onOpenWorkspacePath={onOpenWorkspacePath}
+            onReviewFileChanges={onReviewFileChanges}
+            activeUserActionCardIds={activeUserActionCardIds}
+            onResolveUserActionCard={onResolveUserActionCard}
+            onRewindToMessage={onRewindToMessage}
+            onTranslateThinkingBlock={onTranslateThinkingBlock}
+            canRewindToMessage={canRewindToMessage}
+            canChooseRewindFiles={canChooseRewindFiles}
+          />
+        </RenderErrorBoundary>
       </div>
     )
   }

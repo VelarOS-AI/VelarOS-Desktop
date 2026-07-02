@@ -7,6 +7,6 @@ export {
   setTranslationKeyDebugMode,
   translateMessage,
 } from './core/i18n.shared'
-export { I18nProvider, useI18n } from './core/I18nProvider'
+export { I18nProvider, StaticI18nProvider, useI18n } from './core/I18nProvider'
 export type { MessageKey } from './messages'
 export { messages } from './messages'

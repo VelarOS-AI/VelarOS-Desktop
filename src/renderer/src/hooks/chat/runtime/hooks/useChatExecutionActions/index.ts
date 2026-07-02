@@ -11,14 +11,12 @@ export type { UseChatExecutionActionsOptions, UseChatExecutionActionsReturn } fr
 
 export function useChatExecutionActions({
   locale,
-  stateRef,
   pendingClientRequestRef,
   prepareSessionStreamStart,
   interruptActiveStream,
   discardSessionStreamState,
   enqueueDeferredSubmission,
   ensureSessionWorkspacePayloadsHydrated,
-  updateSession,
   bumpConversationVersion,
   runWorkspaceMutationQueued,
   markSessionStreaming,
@@ -28,18 +26,15 @@ export function useChatExecutionActions({
   const handleExecutionFailureForSession = useChatExecutionFailureHandler({
     locale,
     isSessionStreaming,
-    updateSession,
     discardSessionStreamState,
   })
 
   const sendMessage = useChatExecutionSendMessage({
     locale,
-    stateRef,
     prepareSessionStreamStart,
     discardSessionStreamState,
     enqueueDeferredSubmission,
     ensureSessionWorkspacePayloadsHydrated,
-    updateSession,
     markSessionStreaming,
     setPendingClientRequest,
     handleExecutionFailureForSession,
@@ -48,8 +43,6 @@ export function useChatExecutionActions({
 
   const resolveConfirmation = useChatExecutionResolveConfirmation({
     locale,
-    stateRef,
-    updateSession,
     prepareSessionStreamStart,
     markSessionStreaming,
     handleExecutionFailureForSession,
@@ -57,11 +50,9 @@ export function useChatExecutionActions({
 
   const { stopStreaming, rewindToMessage } = useChatExecutionStopRewind({
     locale,
-    stateRef,
     pendingClientRequestRef,
     interruptActiveStream,
     bumpConversationVersion,
-    updateSession,
   })
 
   return {

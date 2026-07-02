@@ -1,17 +1,15 @@
 import { useEffect } from 'react'
-import type { Dispatch, SetStateAction } from 'react'
 
 import { getModelProviderManifest, getVisibleProviderModels } from '@velaros/core/constants/chat'
 import type { ChatProviderId } from '@velaros/core/types'
 
-import type { ChatState } from '@hooks/chat/runtime/models/chatTypes'
+import { setChatState } from '@hooks/chat/runtime/models/chatStore'
 
 export function useChatSupportedModelsGateEffect(params: {
   chatProvider: ChatProviderId
   isChatConfigReady: boolean
-  setState: Dispatch<SetStateAction<ChatState>>
 }): void {
-  const { chatProvider, isChatConfigReady, setState } = params
+  const { chatProvider, isChatConfigReady } = params
 
   useEffect(() => {
     if (!isChatConfigReady) return
@@ -20,7 +18,7 @@ export function useChatSupportedModelsGateEffect(params: {
       getVisibleProviderModels(chatProvider, getModelProviderManifest(chatProvider).modelSuggestions)
     )
 
-    setState((prev) => {
+    setChatState((prev) => {
       let didChange = false
       const sessions = prev.sessions.map((session) => {
         const provider = session.selectedProvider ?? chatProvider
@@ -51,5 +49,5 @@ export function useChatSupportedModelsGateEffect(params: {
           }
         : prev
     })
-  }, [chatProvider, isChatConfigReady, setState])
+  }, [chatProvider, isChatConfigReady])
 }

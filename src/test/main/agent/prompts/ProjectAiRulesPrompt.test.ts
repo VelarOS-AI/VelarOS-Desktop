@@ -40,7 +40,6 @@ function createSnapshot(overrides: Partial<RuntimePromptSnapshot> = {}): Runtime
     browserModeActive: false,
     browserUrl: null,
     browserWorkspaceRoot: null,
-    browserUserActivitySummary: null,
     browserIntentHint: null,
     browserAssetSummary: null,
     activeWorkspaceRoot: '/repo',

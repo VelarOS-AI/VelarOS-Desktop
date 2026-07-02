@@ -87,19 +87,6 @@ export function getChatState(): ChatState {
   return chatStore.getState().chat
 }
 
-/**
- * 兼容旧 `stateRef: { current: ChatState }` 形参的只读视图；始终反映 store 最新值。
- * 迁移完成后调用方应直接改用 {@link getChatState}。
- */
-export const chatStateRef: { current: ChatState } = {
-  get current(): ChatState {
-    return getChatState()
-  },
-  set current(_value: ChatState) {
-    throw new RendererError('chatStateRef 是只读视图，请通过 setChatState 更新状态。')
-  },
-}
-
 /** 与 React `Dispatch<SetStateAction<ChatState>>` 同构，旧 setState 调用方零改动接入。 */
 export const setChatState: Dispatch<SetStateAction<ChatState>> = (action) => {
   chatStore.setState((prev) => {

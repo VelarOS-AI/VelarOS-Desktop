@@ -40,8 +40,7 @@ import { ChatWorkspaceStageTopBarControlsId } from './features/chat/surfaces/cha
 import { useLayout } from './hooks/app/navigation/useLayout'
 import { useSearchParamValues } from './hooks/app/navigation/useSearchParamValues'
 import { useRendererPreferences } from './hooks/app/provider/AppConfigProvider'
-import { ChatProvider, useChat } from './hooks/chat/runtime/hooks/useChat'
-import type { ChatSession } from './hooks/chat/runtime/models/chatTypes'
+import { ChatProvider, useChatAppShell } from './hooks/chat/runtime/hooks/useChat'
 
 import styles from '@/styles/app/App.module.css'
 
@@ -65,12 +64,6 @@ function preloadChatPageRoute(): Promise<unknown> {
 
 function isPageSessionKind(kind: string): kind is PageSessionKind {
   return kind === 'chat' || kind === 'dev'
-}
-
-function hasSessionOrWorkspaceContextMessages(
-  session: Pick<ChatSession, 'messages' | 'messagePaging'>
-): boolean {
-  return !session.messages.isEmpty || (session.messagePaging?.totalCount ?? 0) > 0
 }
 
 function App(): ReactElement {
@@ -138,18 +131,8 @@ function MainApp(): ReactElement {
   const { debugFeaturesEnabled } = useRendererPreferences()
   const [browserLayoutActive, setBrowserLayoutActive] = useState(false)
   const [browserStartPageActive, setBrowserStartPageActive] = useState(false)
-  const {
-    currentSession,
-    activeFolderMembers,
-    hasConversation,
-    conversationVersion,
-    ensureSessionKind,
-    selectActiveSessionWorkspaceContext,
-    selectOrCreateActiveSessionProjectWorkspaceContext,
-    selectOrCreateActiveSessionBrowserWorkspaceContext,
-    selectOrCreateActiveSessionSystemWorkspaceContext,
-    addWorkspaceToFolder,
-  } = useChat()
+  // App 外壳只订阅低频切片：流式 delta 不触发根组件重渲染（值比较 selector）。
+  const { session: chatShellSession, actions: chatShellActions } = useChatAppShell()
   const browserLayoutWasActiveRef = useRef(false)
   const page = getPageIdFromPath(location.pathname)
   const pageDefinition = getPageDefinition(page)
@@ -157,10 +140,10 @@ function MainApp(): ReactElement {
   const pageGateContext: PageGateContext = { debugFeaturesEnabled }
   const devWorkbenchEnabled = isPageVisible(getPageDefinition('devWorkbench'), pageGateContext)
   const isDevWorkbenchPage =
-    page === 'devWorkbench' && devWorkbenchEnabled && currentSession.kind === 'dev'
+    page === 'devWorkbench' && devWorkbenchEnabled && chatShellSession.currentSessionKind === 'dev'
   const isBrowserLayoutCapablePage = isChatPage || isDevWorkbenchPage
   const pageTransitionSignal = isBrowserLayoutCapablePage
-    ? `${location.pathname}:${currentSession.id}`
+    ? `${location.pathname}:${chatShellSession.currentSessionId}`
     : location.pathname
   const previousPageTransitionSignalRef = useRef(pageTransitionSignal)
   const [pageTransitionKey, setPageTransitionKey] = useState(0)
@@ -214,22 +197,22 @@ function MainApp(): ReactElement {
     setChatDebugPanelOpen(true)
   }, [navigate, page, setChatDebugPanelOpen])
   const openBrowserStartPage = useCallback((): void => {
-    if (!selectOrCreateActiveSessionBrowserWorkspaceContext()) return
+    if (!chatShellActions.selectOrCreateActiveSessionBrowserWorkspaceContext()) return
 
     setBrowserStartPageActive(true)
-  }, [selectOrCreateActiveSessionBrowserWorkspaceContext])
-  // 侧边栏新增浏览器工作区后进入浏览器：成员已由 addWorkspaceToFolder 创建+选中，这里只翻起始页开关。
+  }, [chatShellActions.selectOrCreateActiveSessionBrowserWorkspaceContext])
+  // 侧边栏新增浏览器工作区后进入浏览器：成员已由 chatShellActions.addWorkspaceToFolder 创建+选中，这里只翻起始页开关。
   const showBrowserStartPage = useCallback((): void => {
     setBrowserStartPageActive(true)
   }, [])
   // 顶部切换器「+」在当前 folder 新增一个工作区（系统/浏览器直接建，项目走选目录）；浏览器顺带进入。
   const addWorkspaceToActiveFolder = useCallback(
     (space: WorkspaceSpaceKind): void => {
-      void addWorkspaceToFolder(currentSession.folderId, space).then((added) => {
+      void chatShellActions.addWorkspaceToFolder(chatShellSession.currentSessionFolderId, space).then((added) => {
         if (added && space === WorkspaceSpaceKind.Browser) setBrowserStartPageActive(true)
       })
     },
-    [addWorkspaceToFolder, currentSession.folderId]
+    [chatShellActions.addWorkspaceToFolder, chatShellSession.currentSessionFolderId]
   )
   const closeBrowserStartPage = useCallback((): void => {
     setBrowserStartPageActive(false)
@@ -268,9 +251,9 @@ function MainApp(): ReactElement {
     }
 
     // 仅让 URL 跟随会话类型，避免反向改 kind；首屏恢复会话时常用 navigate 规避路由竞态。
-    if (pageDefinition.sessionKind && currentSession.kind !== pageDefinition.sessionKind) {
-      const sessionPageDefinition = isPageSessionKind(currentSession.kind)
-        ? getPageDefinitionForSessionKind(currentSession.kind)
+    if (pageDefinition.sessionKind && chatShellSession.currentSessionKind !== pageDefinition.sessionKind) {
+      const sessionPageDefinition = isPageSessionKind(chatShellSession.currentSessionKind)
+        ? getPageDefinitionForSessionKind(chatShellSession.currentSessionKind)
         : null
       if (sessionPageDefinition && isPageVisible(sessionPageDefinition, pageGateContext)) {
         void navigate(sessionPageDefinition.path, { replace: true })
@@ -278,39 +261,32 @@ function MainApp(): ReactElement {
       }
 
       if (pageDefinition.sessionKind === 'chat') {
-        ensureSessionKind('chat')
+        chatShellActions.ensureSessionKind('chat')
         return
       }
 
       void navigate(DefaultPagePath, { replace: true })
     }
   }, [
-    currentSession.kind,
+    chatShellSession.currentSessionKind,
     debugFeaturesEnabled,
-    ensureSessionKind,
+    chatShellActions.ensureSessionKind,
     navigate,
     page,
     pageDefinition,
     requestedTabParam,
   ])
 
-  const hasStartedChatSession = hasSessionOrWorkspaceContextMessages(currentSession)
-  const chatTopBarSession = isPageSessionKind(currentSession.kind)
+  const chatTopBarSession = isPageSessionKind(chatShellSession.currentSessionKind)
     ? {
-        id: currentSession.id,
-        kind: currentSession.kind,
-        space: currentSession.space,
-        projectRef: currentSession.rootPath,
+        id: chatShellSession.currentSessionId,
+        kind: chatShellSession.currentSessionKind,
+        space: chatShellSession.currentSessionSpace,
+        projectRef: chatShellSession.currentSessionRootPath,
         // 活跃成员为 activeMemberSessionId；同 folder 全部成员投影为各工作区，供切换器列出。
-        activeMemberSessionId: currentSession.id,
-        workspaceContexts: activeFolderMembers.map((member) => ({
-          id: member.id,
-          space: member.space,
-          title: member.title,
-          rootPath: member.rootPath,
-          browserSiteUrl: member.browserSiteUrl,
-        })),
-        workspaceVersion: currentSession.workspaceVersion,
+        activeMemberSessionId: chatShellSession.currentSessionId,
+        workspaceContexts: chatShellSession.activeFolderMemberProjections,
+        workspaceVersion: chatShellSession.currentSessionWorkspaceVersion,
       }
     : null
 
@@ -324,18 +300,18 @@ function MainApp(): ReactElement {
         currentSession={chatTopBarSession!}
         enabled={isBrowserLayoutCapablePage}
         region="actions"
-        showWorkspaceSwitcher={hasStartedChatSession}
+        showWorkspaceSwitcher={chatShellSession.hasStartedChatSession}
         browserStartPageActive={effectiveBrowserStartPageActive}
-        onSelectProjectWorkspaceContext={selectOrCreateActiveSessionProjectWorkspaceContext}
-        onSelectBrowserWorkspaceContext={selectOrCreateActiveSessionBrowserWorkspaceContext}
-        onSelectSystemWorkspaceContext={selectOrCreateActiveSessionSystemWorkspaceContext}
+        onSelectProjectWorkspaceContext={chatShellActions.selectOrCreateActiveSessionProjectWorkspaceContext}
+        onSelectBrowserWorkspaceContext={chatShellActions.selectOrCreateActiveSessionBrowserWorkspaceContext}
+        onSelectSystemWorkspaceContext={chatShellActions.selectOrCreateActiveSessionSystemWorkspaceContext}
         onCloseBrowserStartPage={closeBrowserStartPage}
         onOpenBrowserStartPage={optionalWhen(isBrowserLayoutCapablePage, openBrowserStartPage)}
       />
     </Suspense>
   )
   const chatSpaceDock = optionalWhen(
-    isBrowserLayoutCapablePage && hasConversation && !!chatTopBarSession,
+    isBrowserLayoutCapablePage && chatShellSession.hasConversation && !!chatTopBarSession,
     <div className={styles.chatSpaceDock} data-chat-space-dock>
       <Suspense fallback={null}>
         <LazyChatTopBarControls
@@ -344,10 +320,10 @@ function MainApp(): ReactElement {
           region="dock"
           showWorkspaceSwitcher
           browserStartPageActive={effectiveBrowserStartPageActive}
-          onSelectProjectWorkspaceContext={selectOrCreateActiveSessionProjectWorkspaceContext}
-          onSelectBrowserWorkspaceContext={selectOrCreateActiveSessionBrowserWorkspaceContext}
-          onSelectSystemWorkspaceContext={selectOrCreateActiveSessionSystemWorkspaceContext}
-          onSelectWorkspaceContext={selectActiveSessionWorkspaceContext}
+          onSelectProjectWorkspaceContext={chatShellActions.selectOrCreateActiveSessionProjectWorkspaceContext}
+          onSelectBrowserWorkspaceContext={chatShellActions.selectOrCreateActiveSessionBrowserWorkspaceContext}
+          onSelectSystemWorkspaceContext={chatShellActions.selectOrCreateActiveSessionSystemWorkspaceContext}
+          onSelectWorkspaceContext={chatShellActions.selectActiveSessionWorkspaceContext}
           onAddWorkspace={addWorkspaceToActiveFolder}
           onCloseBrowserStartPage={closeBrowserStartPage}
           onOpenBrowserStartPage={optionalWhen(isBrowserLayoutCapablePage, openBrowserStartPage)}
@@ -375,9 +351,9 @@ function MainApp(): ReactElement {
     </div>
   )
   const routeRenderContext: PageRouteRenderContext = {
-    currentSessionKind: currentSession.kind,
+    currentSessionKind: chatShellSession.currentSessionKind,
     chat: {
-      conversationVersion,
+      conversationVersion: chatShellSession.conversationVersion,
       browserStartPageActive: effectiveBrowserStartPageActive,
       debugOpen: chatDebugPanelOpen,
       onCloseBrowserStartPage: closeBrowserStartPage,
@@ -412,7 +388,7 @@ function MainApp(): ReactElement {
         header={appHeader}
       >
         <div className={styles.pageTransitionRoot}>
-          {!hasConversation && isChatPage ? (
+          {!chatShellSession.hasConversation && isChatPage ? (
             <ChatEmptyPlaceholder />
           ) : (
             <Routes>

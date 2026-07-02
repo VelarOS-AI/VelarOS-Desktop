@@ -2,6 +2,25 @@ import type { PromptSegmentDefinition } from '../registry'
 
 import { PromptSegmentPriority, type RuntimePromptSnapshot } from './shared'
 
+/** 项目操作提醒的最小次数阈值；低于该值不提示，避免 dynamic 层小步变化打破缓存。 */
+const BrowserModeProjectActivityNudgeThreshold = 5
+
+/** 把项目操作次数向下取整到 5 的倍数，减少 dynamic system 层的逐轮抖动。 */
+function quantizeBrowserModeProjectActivityCount(count: number): number {
+  return (
+    Math.floor(count / BrowserModeProjectActivityNudgeThreshold) *
+    BrowserModeProjectActivityNudgeThreshold
+  )
+}
+
+/** 提取站点 host：同站导航期间保持稳定，避免完整 URL 逐轮变化污染 dynamic 层。 */
+function describeBrowserSiteHost(url: Nullable<string>): Nullable<string> {
+  if (!url) return null
+  if (!URL.canParse(url)) return url
+
+  return new URL(url).host || url
+}
+
 export function createBrowserRuntimePromptSegments(
   snapshot: RuntimePromptSnapshot
 ): PromptSegmentDefinition[] {
@@ -50,40 +69,24 @@ export function createBrowserRuntimePromptSegments(
       },
     },
     {
-      id: 'runtime.browser-user-activity',
-      label: 'Browser User Activity',
-      stability: 'dynamic',
-      source: 'runtime',
-      priority: PromptSegmentPriority.runtime + 9,
-      when: () => !!snapshot.browserUserActivitySummary,
-      render: () => {
-        const summary = snapshot.browserUserActivitySummary
-        if (!summary) return null
-
-        return [
-          '用户在浏览器中手动操作过页面：',
-          summary.text,
-          '- 这些操作发生在模型上次观察之后；不要基于旧 DOM/截图继续操作。',
-          '- 下一步先重新观察当前页面状态，再决定是否点击、输入、滚动或导航。',
-        ].join('\n')
-      },
-    },
-    {
       id: 'runtime.browser',
       label: 'Browser Runtime',
       stability: 'dynamic',
       source: 'runtime',
       priority: PromptSegmentPriority.runtime + 10,
       when: () => snapshot.browserModeActive,
+      // 注意：这里只放低频变化的事实（站点 host、工区路径、行为约定）。
+      // 实时 URL/标题/pending 事件走最新 user 消息附带的 turn 上下文块，导航后的
+      // 变化由工具结果承载——system prompt 每轮变化会打破整段历史的前缀缓存。
       render: () =>
         [
           '浏览器运行态：',
-          `- 当前网站：${snapshot.browserUrl ?? '未知'}`,
+          `- 当前站点：${describeBrowserSiteHost(snapshot.browserUrl) ?? '未知'}（发消息时的实时页面状态见最新用户消息附带的 browser-workspace-context 块；导航后以工具结果为准）`,
           `- 当前网站工区：${snapshot.browserWorkspaceRoot ?? '未知'}`,
           '- 网站工区只供浏览器能力访问；页面稳定后保存状态和可复用流程；执行前先预演，再执行受控动作。',
           isPresent(snapshot.browserModeProjectActivityCount) &&
-          snapshot.browserModeProjectActivityCount > 0
-            ? `- 当前已在浏览器工作区外持续执行了 ${snapshot.browserModeProjectActivityCount} 次项目操作；如果不再需要浏览器能力，请用户切回当前绑定项目空间。`
+          snapshot.browserModeProjectActivityCount >= BrowserModeProjectActivityNudgeThreshold
+            ? `- 当前已在浏览器工作区外持续执行了 ${quantizeBrowserModeProjectActivityCount(snapshot.browserModeProjectActivityCount)}+ 次项目操作；如果不再需要浏览器能力，请用户切回当前绑定项目空间。`
             : null,
         ]
           .filter(Boolean)
@@ -136,7 +139,7 @@ export function createBrowserRuntimePromptSegments(
 
         const lines = [
           '当前网站已有可复用产物：',
-          `- 网站：${summary.siteUrl}`,
+          `- 站点：${describeBrowserSiteHost(summary.siteUrl) ?? summary.siteUrl}`,
           `- 网站工区：${summary.workspaceRoot}`,
           '- 优先复用这些路径；执行已有流程前先读取并预演。',
         ]

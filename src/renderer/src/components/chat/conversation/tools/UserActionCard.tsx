@@ -384,7 +384,7 @@ export function UserActionCard({
     const total = viewModel.effectiveTimeoutMs
     if (!total || total <= 0 || !viewModel.card.createdAt) return 0
     return -Math.min(total, Math.max(0, Date.now() - viewModel.card.createdAt))
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+     
   }, [viewModel.card.id, viewModel.card.createdAt, viewModel.effectiveTimeoutMs])
   const isModePreflightCard = cardVisualIcon === 'plan' || cardVisualIcon === 'target'
   const shouldRenderPlanChoiceCard = isPlanChoiceCard({

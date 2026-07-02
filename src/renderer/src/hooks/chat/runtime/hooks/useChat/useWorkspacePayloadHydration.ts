@@ -1,17 +1,16 @@
 import { useCallback, useRef } from 'react'
-import type { Dispatch, MutableRefObject, SetStateAction } from 'react'
+import type { MutableRefObject } from 'react'
 
-import type { ChatState } from '@hooks/chat/runtime/models/chatTypes'
+import { getChatState, setChatState } from '@hooks/chat/runtime/models/chatStore'
 
 import {
   applyWorkspacePayloadSnapshotToSession,
   sessionNeedsWorkspacePayloadHydration,
 } from '../../../state/session/chatSessionState'
 
-export function useEnsureSessionWorkspacePayloadsHydrated(
-  stateRef: MutableRefObject<ChatState>,
-  setState: Dispatch<SetStateAction<ChatState>>
-): (sessionId: string) => Promise<void> {
+export function useEnsureSessionWorkspacePayloadsHydrated(): (
+  sessionId: string
+) => Promise<void> {
   const workspacePayloadHydrationRef = useRef(new Map<string, Promise<void>>())
 
   return useCallback(
@@ -22,7 +21,7 @@ export function useEnsureSessionWorkspacePayloadsHydrated(
         return
       }
 
-      const session = stateRef.current.sessions.find((entry) => entry.id === sessionId)
+      const session = getChatState().sessions.find((entry) => entry.id === sessionId)
       if (!session || !sessionNeedsWorkspacePayloadHydration(session)) return
 
       const hydrationPromise = (async () => {
@@ -31,7 +30,7 @@ export function useEnsureSessionWorkspacePayloadsHydrated(
         )
         const snapshot = await loadChatSessionWorkspacePayloadSnapshot(sessionId)
 
-        setState((prev) => ({
+        setChatState((prev) => ({
           ...prev,
           sessions: prev.sessions.map((entry) =>
             entry.id === sessionId ? applyWorkspacePayloadSnapshotToSession(entry, snapshot) : entry
@@ -44,7 +43,7 @@ export function useEnsureSessionWorkspacePayloadsHydrated(
       workspacePayloadHydrationRef.current.set(sessionId, hydrationPromise)
       await hydrationPromise
     },
-    [setState, stateRef]
+    []
   )
 }
 

@@ -2,20 +2,18 @@ import { useEffect } from 'react'
 
 import type { ChatStreamSnapshot } from '@velaros/core/types'
 
+import { getChatState } from '@hooks/chat/runtime/models/chatStore'
 import { getChatStreamConsumer } from '@hooks/chat/runtime/models/chatStreamingStore'
-import type { ChatState } from '@hooks/chat/runtime/models/chatTypes'
 import { useMonotonicAsyncRequest } from '@hooks/generic'
 import { rendererIpc } from '@/ipc'
 
 const log = Log.tag('chat-stream-snapshot-recovery')
 
 interface UseChatStreamSnapshotRecoveryOptions {
-  stateRef: { current: ChatState }
   applyStreamSnapshot: (snapshot: ChatStreamSnapshot) => void
 }
 
 export function useChatStreamSnapshotRecovery({
-  stateRef,
   applyStreamSnapshot,
 }: UseChatStreamSnapshotRecoveryOptions): void {
   const {
@@ -30,7 +28,7 @@ export function useChatStreamSnapshotRecovery({
 
     const recoverSnapshots = async (): Promise<void> => {
       try {
-        const cursors = stateRef.current.sessions.map((session) => ({
+        const cursors = getChatState().sessions.map((session) => ({
           sessionId: session.id,
           afterSequence: getChatStreamConsumer(session.id).latestAppliedSequence,
         }))
@@ -56,5 +54,5 @@ export function useChatStreamSnapshotRecovery({
     return () => {
       abandonInFlightRequests()
     }
-  }, [abandonInFlightRequests, applyStreamSnapshot, completeIfActive, isActive, start, stateRef])
+  }, [abandonInFlightRequests, applyStreamSnapshot, completeIfActive, isActive, start])
 }

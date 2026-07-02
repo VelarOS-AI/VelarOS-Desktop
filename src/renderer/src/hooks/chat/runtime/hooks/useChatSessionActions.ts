@@ -1,4 +1,4 @@
-import { type Dispatch, type SetStateAction, useCallback, useState } from 'react'
+import { useCallback, useState } from 'react'
 
 import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import { AppError } from '@velaros/core/error'
@@ -9,7 +9,8 @@ import { getWorkspaceLabel } from '@components/business/workspace/workspaceSessi
 import { deleteWorkspaceCheckpoints } from '@hooks/chat/runtime/effects/chatExecutionCheckpointEffects'
 import { normalizeManualSessionTitle } from '@hooks/chat/runtime/hooks/useChat/pure'
 import { deletePersistedChatSession } from '@hooks/chat/runtime/ipc/chatSessionIpcEffects'
-import type { ChatSession, ChatSessionKind, ChatState } from '@hooks/chat/runtime/models/chatTypes'
+import { getChatState, setChatState } from '@hooks/chat/runtime/models/chatStore'
+import type { ChatSession, ChatSessionKind } from '@hooks/chat/runtime/models/chatTypes'
 import { collectSessionWorkspaceSnapshots } from '@hooks/chat/state/session/sessionWorkspaceSnapshots.pure'
 import {
   syncBrowserWorkspaceForSelectedWorkspaceContext,
@@ -41,8 +42,6 @@ type ChatSessionPureChatMode = ChatSession['pureChatMode']
 
 interface UseChatSessionActionsOptions {
   locale: AppLocale
-  setState: Dispatch<SetStateAction<ChatState>>
-  stateRef: { current: ChatState }
   /**
    * 将某个 session 积压的后台事件全部 flush 到 UI。
    * 在 selectSession 切回时调用，重放切换期间缓存的 delta/event。
@@ -86,8 +85,6 @@ export interface UseChatSessionActionsReturn {
 
 export function useChatSessionActions({
   locale,
-  setState,
-  stateRef,
   flushSessionCache,
   bumpConversationVersion,
 }: UseChatSessionActionsOptions): UseChatSessionActionsReturn {
@@ -124,7 +121,7 @@ export function useChatSessionActions({
         kind,
         title: resolveWorkspaceBaseTitle(WorkspaceSpaceKind.System),
       })
-      setState((prev) => ({
+      setChatState((prev) => ({
         ...prev,
         folders: [folder, ...prev.folders],
         sessions: sortSessions([session, ...prev.sessions]),
@@ -133,7 +130,7 @@ export function useChatSessionActions({
       bumpConversationVersion()
       return folder.id
     },
-    [bumpConversationVersion, setState]
+    [bumpConversationVersion]
   )
 
   const startNewChat = useCallback((): string => startNewSession('chat'), [startNewSession])
@@ -142,13 +139,13 @@ export function useChatSessionActions({
 
   const ensureSessionKind = useCallback(
     (kind: ChatSessionKind): void => {
-      const currentState = stateRef.current
+      const currentState = getChatState()
       if (toNullable(getActiveFolder(currentState))?.kind === kind) return
 
       // 切换 folder 类型时：后台 execution 继续运行（不 abort），切回时 flushSessionCache 回放积压事件。
       const existingFolder = currentState.folders.find((folder) => folder.kind === kind)
       if (existingFolder) {
-        setState((prev) => ({ ...prev, activeFolderId: existingFolder.id }))
+        setChatState((prev) => ({ ...prev, activeFolderId: existingFolder.id }))
         bumpConversationVersion()
         flushSessionCache(existingFolder.activeMemberSessionId)
         return
@@ -159,7 +156,7 @@ export function useChatSessionActions({
         kind,
         title: resolveWorkspaceBaseTitle(WorkspaceSpaceKind.System),
       })
-      setState((prev) => {
+      setChatState((prev) => {
         const inState = prev.folders.find((entry) => entry.kind === kind)
         if (inState) return { ...prev, activeFolderId: inState.id }
         return {
@@ -172,13 +169,13 @@ export function useChatSessionActions({
       bumpConversationVersion()
       flushSessionCache(session.id)
     },
-    [bumpConversationVersion, flushSessionCache, setState, stateRef]
+    [bumpConversationVersion, flushSessionCache]
   )
 
   // sessionId 现在是 folder id；memberSessionId 是成员会话 id（成员即工作区）。
   const selectSession = useCallback(
     (sessionId: string, memberSessionId?: LooseOptional<string>): void => {
-      const state = stateRef.current
+      const state = getChatState()
       const memberId = memberSessionId?.trim()
 
       if (memberId) {
@@ -187,7 +184,7 @@ export function useChatSessionActions({
         const folder = state.folders.find((entry) => entry.id === target.folderId)
         if (state.activeFolderId === target.folderId && folder?.activeMemberSessionId === memberId)
           return
-        setState((prev) => selectFolderMemberSession(prev, memberId))
+        setChatState((prev) => selectFolderMemberSession(prev, memberId))
         bumpConversationVersion()
         flushSessionCache(memberId)
         if (target.space === WorkspaceSpaceKind.System) {
@@ -212,22 +209,22 @@ export function useChatSessionActions({
       if (state.activeFolderId === sessionId) return
       const folder = state.folders.find((entry) => entry.id === sessionId)
       if (!folder) return
-      setState((prev) => ({ ...prev, activeFolderId: sessionId }))
+      setChatState((prev) => ({ ...prev, activeFolderId: sessionId }))
       bumpConversationVersion()
       flushSessionCache(folder.activeMemberSessionId)
     },
-    [bumpConversationVersion, flushSessionCache, setState, stateRef]
+    [bumpConversationVersion, flushSessionCache]
   )
 
   const bindActiveSessionProject = useCallback(
     (projectRef: string): boolean => {
       const normalizedProjectRef = projectRef.trim()
       if (!normalizedProjectRef) return false
-      const folder = toNullable(getActiveFolder(stateRef.current))
+      const folder = toNullable(getActiveFolder(getChatState()))
       if (!folder) return false
 
       persistProjectBindingWorkspace(folder.id, normalizedProjectRef)
-      setState((prev) =>
+      setChatState((prev) =>
         selectOrCreateFolderMemberSession(prev, folder.id, {
           space: WorkspaceSpaceKind.Project,
           projectRef: normalizedProjectRef,
@@ -237,21 +234,21 @@ export function useChatSessionActions({
       bumpConversationVersion()
       return true
     },
-    [bumpConversationVersion, persistProjectBindingWorkspace, setState, stateRef]
+    [bumpConversationVersion, persistProjectBindingWorkspace]
   )
 
   const reorderSidebarFolderGroups = useCallback(
     (orderedFolderIds: readonly string[]): void => {
-      setState((prev) => reorderSidebarFolders(prev, orderedFolderIds))
+      setChatState((prev) => reorderSidebarFolders(prev, orderedFolderIds))
     },
-    [setState]
+    []
   )
 
   const setSidebarFolderPinnedState = useCallback(
     (folderId: string, pinned: boolean): void => {
-      setState((prev) => setSidebarFolderPinned(prev, folderId, pinned))
+      setChatState((prev) => setSidebarFolderPinned(prev, folderId, pinned))
     },
-    [setState]
+    []
   )
 
   // contextId 现在就是「成员会话 id」（成员即工作区会话）。
@@ -259,10 +256,10 @@ export function useChatSessionActions({
     (contextId: string): boolean => {
       const normalizedId = contextId.trim()
       if (!normalizedId) return false
-      const target = stateRef.current.sessions.find((session) => session.id === normalizedId)
+      const target = getChatState().sessions.find((session) => session.id === normalizedId)
       if (!target) return false
 
-      setState((prev) => selectFolderMemberSession(prev, normalizedId))
+      setChatState((prev) => selectFolderMemberSession(prev, normalizedId))
       bumpConversationVersion()
       flushSessionCache(normalizedId)
       if (target.space === WorkspaceSpaceKind.System) {
@@ -282,24 +279,24 @@ export function useChatSessionActions({
       }
       return true
     },
-    [bumpConversationVersion, flushSessionCache, setState, stateRef]
+    [bumpConversationVersion, flushSessionCache]
   )
 
   const selectOrCreateActiveSessionProjectWorkspaceContext = useCallback(
     (projectRef: string): boolean => {
       const normalizedProjectRef = projectRef.trim()
       if (!normalizedProjectRef) return false
-      const folder = toNullable(getActiveFolder(stateRef.current))
+      const folder = toNullable(getActiveFolder(getChatState()))
       if (!folder || !canSelectSessionWorkspaceContext(folder.id)) return false
 
-      const existing = stateRef.current.sessions.find(
+      const existing = getChatState().sessions.find(
         (session) =>
           session.folderId === folder.id &&
           session.space === WorkspaceSpaceKind.Project &&
           session.rootPath?.trim() === normalizedProjectRef
       )
       persistProjectBindingWorkspace(folder.id, normalizedProjectRef)
-      setState((prev) =>
+      setChatState((prev) =>
         selectOrCreateFolderMemberSession(prev, folder.id, {
           space: WorkspaceSpaceKind.Project,
           projectRef: normalizedProjectRef,
@@ -310,16 +307,16 @@ export function useChatSessionActions({
       if (existing) flushSessionCache(existing.id)
       return true
     },
-    [bumpConversationVersion, flushSessionCache, persistProjectBindingWorkspace, setState, stateRef]
+    [bumpConversationVersion, flushSessionCache, persistProjectBindingWorkspace]
   )
 
   const selectOrCreateActiveSessionBrowserWorkspaceContext = useCallback(
     (url?: LooseOptional<string>, contextId?: LooseOptional<string>): boolean => {
-      const folder = toNullable(getActiveFolder(stateRef.current))
+      const folder = toNullable(getActiveFolder(getChatState()))
       if (!folder || !canSelectSessionWorkspaceContext(folder.id)) return false
       const normalizedContextId = contextId?.trim()
       const targetMember = normalizedContextId
-        ? stateRef.current.sessions.find(
+        ? getChatState().sessions.find(
             (session) =>
               session.id === normalizedContextId &&
               session.folderId === folder.id &&
@@ -327,7 +324,7 @@ export function useChatSessionActions({
           )
         : null
 
-      setState((prev) =>
+      setChatState((prev) =>
         targetMember
           ? selectFolderMemberSession(prev, targetMember.id)
           : selectOrCreateFolderMemberSession(prev, folder.id, {
@@ -349,17 +346,17 @@ export function useChatSessionActions({
       }
       return true
     },
-    [bumpConversationVersion, flushSessionCache, setState, stateRef]
+    [bumpConversationVersion, flushSessionCache]
   )
 
   const selectOrCreateActiveSessionSystemWorkspaceContext = useCallback((): boolean => {
-    const folder = toNullable(getActiveFolder(stateRef.current))
+    const folder = toNullable(getActiveFolder(getChatState()))
     if (!folder || !canSelectSessionWorkspaceContext(folder.id)) return false
-    const existing = stateRef.current.sessions.find(
+    const existing = getChatState().sessions.find(
       (session) =>
         session.folderId === folder.id && session.space === WorkspaceSpaceKind.System
     )
-    setState((prev) =>
+    setChatState((prev) =>
       selectOrCreateFolderMemberSession(prev, folder.id, {
         space: WorkspaceSpaceKind.System,
         title: resolveWorkspaceBaseTitle(WorkspaceSpaceKind.System),
@@ -368,7 +365,7 @@ export function useChatSessionActions({
     bumpConversationVersion()
     if (existing) flushSessionCache(existing.id)
     return true
-  }, [bumpConversationVersion, flushSessionCache, setState, stateRef])
+  }, [bumpConversationVersion, flushSessionCache])
 
   /**
    * 在指定 folder（不必是当前活跃 folder）上新增一个工作区成员并切过去：原子地激活该 folder +
@@ -380,7 +377,7 @@ export function useChatSessionActions({
       space: WorkspaceSpaceKind,
       options?: { projectRef?: LooseOptional<string> }
     ): Promise<boolean> => {
-      const folder = stateRef.current.folders.find((entry) => entry.id === folderId)
+      const folder = getChatState().folders.find((entry) => entry.id === folderId)
       if (!folder || !canSelectSessionWorkspaceContext(folderId)) return false
 
       let projectRef: Nullable<string> = toNullable(options?.projectRef?.trim())
@@ -390,7 +387,7 @@ export function useChatSessionActions({
       }
 
       let memberId = ''
-      setState((prev) => {
+      setChatState((prev) => {
         const activated =
           prev.activeFolderId === folderId ? prev : { ...prev, activeFolderId: folderId }
         const next = selectOrCreateFolderMemberSession(activated, folderId, {
@@ -421,12 +418,12 @@ export function useChatSessionActions({
       }
       return true
     },
-    [bumpConversationVersion, flushSessionCache, setState, stateRef]
+    [bumpConversationVersion, flushSessionCache]
   )
 
   const setSessionGoalMode = useCallback(
     (goalMode: ChatSessionGoalMode): void => {
-      setState((prev) => {
+      setChatState((prev) => {
         const activeId = toNullable(getActiveSession(prev))?.id
         return {
           ...prev,
@@ -438,13 +435,13 @@ export function useChatSessionActions({
         }
       })
     },
-    [setState]
+    []
   )
 
   const setSessionPureChatMode = useCallback(
     (pureChatMode: ChatSessionPureChatMode): void => {
       // pureChatMode 与 space 正交：只切换当前成员会话的纯聊天开关，不改 space。
-      setState((prev) => {
+      setChatState((prev) => {
         const activeId = toNullable(getActiveSession(prev))?.id
         return {
           ...prev,
@@ -456,7 +453,7 @@ export function useChatSessionActions({
         }
       })
     },
-    [setState]
+    []
   )
 
   const setSessionModel = useCallback(
@@ -466,7 +463,7 @@ export function useChatSessionActions({
       const nextSelectedModel =
         normalizedModel.isBlank || normalizedModel === normalizedDefaultModel ? '' : normalizedModel
 
-      setState((prev) => {
+      setChatState((prev) => {
         const activeId = toNullable(getActiveSession(prev))?.id
         return {
           ...prev,
@@ -493,7 +490,7 @@ export function useChatSessionActions({
         }
       })
     },
-    [setState]
+    []
   )
 
   const setSessionModelSelection = useCallback(
@@ -514,7 +511,7 @@ export function useChatSessionActions({
           ? ''
           : normalizedModel
 
-      setState((prev) => {
+      setChatState((prev) => {
         const activeId = toNullable(getActiveSession(prev))?.id
         return {
           ...prev,
@@ -539,7 +536,7 @@ export function useChatSessionActions({
         }
       })
     },
-    [setState]
+    []
   )
 
   const renameSession = useCallback(
@@ -547,9 +544,9 @@ export function useChatSessionActions({
       const normalizedTitle = normalizeManualSessionTitle(title)
       if (!normalizedTitle) return false
 
-      if (!stateRef.current.sessions.some((session) => session.id === sessionId)) return false
+      if (!getChatState().sessions.some((session) => session.id === sessionId)) return false
 
-      setState((prev) => ({
+      setChatState((prev) => ({
         ...prev,
         sessions: prev.sessions.map((session) =>
           session.id === sessionId
@@ -564,13 +561,13 @@ export function useChatSessionActions({
       }))
       return true
     },
-    [setState, stateRef]
+    []
   )
 
   // sessionId = folder id（侧边栏删除一段对话 = 删整个 folder 及其全部成员会话）。
   const deleteSession = useCallback(
     async (sessionId: string): Promise<void> => {
-      const currentState = stateRef.current
+      const currentState = getChatState()
       const targetFolder = currentState.folders.find((folder) => folder.id === sessionId)
       if (!targetFolder) return
       const folderMembers = currentState.sessions.filter((session) => session.folderId === sessionId)
@@ -595,9 +592,9 @@ export function useChatSessionActions({
           clearPersistedSessionWorkspace(member.id)
         }
 
-        const shouldRefreshConversation = stateRef.current.activeFolderId === sessionId
+        const shouldRefreshConversation = getChatState().activeFolderId === sessionId
 
-        setState((prev) => {
+        setChatState((prev) => {
           const remainingFolders = prev.folders.filter((folder) => folder.id !== sessionId)
           const remainingSessions = prev.sessions.filter((session) => session.folderId !== sessionId)
 
@@ -625,8 +622,6 @@ export function useChatSessionActions({
       bumpConversationVersion,
       deletingSessionId,
       locale,
-      setState,
-      stateRef,
     ]
   )
 

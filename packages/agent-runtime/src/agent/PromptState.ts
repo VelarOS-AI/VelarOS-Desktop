@@ -16,7 +16,6 @@ import type {
   AgentSurfaceId,
   BrowserControlMode,
   BrowserSiteContext,
-  BrowserUserActivitySummary,
   ChatPromptFeatureId,
   ExecutionTaskPlanStep,
   ExecutionTaskPlanStepStatus,
@@ -87,7 +86,6 @@ interface PromptStateSystemApi {
 
 interface PromptStateBrowserApi {
   getContext(): Nullable<BrowserSiteContext>
-  consumeUserActivitySummary?(): Nullable<BrowserUserActivitySummary>
   listFiles(options: {
     path?: string
     recursive?: boolean
@@ -331,9 +329,8 @@ class PromptStateBuilder {
       browserModeActive && browserContext
         ? await summarizeBrowserWorkspaceAssets(toolContext.browser, browserContext)
         : null
-    const browserUserActivitySummary = browserModeActive
-      ? toNullable(toolContext.browser.consumeUserActivitySummary?.())
-      : null
+    // 用户浏览器手动活动摘要不再进 dynamic system 层（每轮变化会打破历史前缀缓存），
+    // 改由 solo loop 在每轮开头消费并作为 user note 追加进历史（见 SoloLoop）。
     // devEnvironmentContext 和 projectExecutionWorkflow 改为按需拉取。
     // 模型如果需要环境上下文，主动调用 summarize_current_dev_environment / get_project_info。
     // 自动注入会在每轮带入大量未必相关的环境状态，增加信号引导模型进行不必要验证的概率。
@@ -393,7 +390,6 @@ class PromptStateBuilder {
       browserControlMode: toolContext.browserControlMode,
       browserUrl: toNullable(browserContext?.url),
       browserWorkspaceRoot: toNullable(browserContext?.workspaceRoot),
-      browserUserActivitySummary,
       browserIntentHint,
       browserAssetSummary,
       activeWorkspaceRoot: overview.activeWorkspaceRoot,

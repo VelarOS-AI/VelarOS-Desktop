@@ -418,7 +418,7 @@ test('PromptStateBuilder avoids filtering enabled categories when every tool is 
   assert.ok(composition.dynamicParts.find((part) => part.id === 'runtime.tool-capability-map'))
 })
 
-test('PromptStateBuilder injects consumed browser user activity into runtime prompt', async () => {
+test('PromptStateBuilder keeps browser user activity out of the dynamic prompt layer', async () => {
   const builder = new PromptStateBuilder(fakeWorkspaceAgentSignals)
   let consumed = false
 
@@ -506,10 +506,17 @@ test('PromptStateBuilder injects consumed browser user activity into runtime pro
   const browserActivitySegment = composition.dynamicParts.find(
     (part) => part.id === 'runtime.browser-user-activity'
   )
+  const browserRuntimeSegment = composition.dynamicParts.find(
+    (part) => part.id === 'runtime.browser'
+  )
 
-  assert.equal(consumed, true)
-  assert.match(browserActivitySegment?.text ?? '', /用户在浏览器中点击页面/)
-  assert.match(browserActivitySegment?.text ?? '', /不要基于旧 DOM\/截图继续操作/)
+  // 用户活动摘要改由 solo loop 每轮开头消费并注入历史，prompt 构建不再触碰，
+  // 避免 dynamic system 层逐轮变化打破历史前缀缓存。
+  assert.equal(consumed, false)
+  assert.equal(browserActivitySegment, undefined)
+  // dynamic 层只保留稳定的站点 host，不再暴露逐轮变化的完整 URL。
+  assert.match(browserRuntimeSegment?.text ?? '', /example\.com/)
+  assert.doesNotMatch(browserRuntimeSegment?.text ?? '', /example\.com\/checkout/)
 })
 
 test('PromptStateBuilder derives enabled tool names without flatMap materialization', async () => {

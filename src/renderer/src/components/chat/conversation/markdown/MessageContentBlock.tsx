@@ -4,11 +4,11 @@ import type { ContentBlock, TextBlock, UserActionCardResult } from '@velaros/cor
 
 import { areRunMarkersEqual } from '@components/chat/conversation/models/messageBubbleRenderModel'
 import { shouldRenderToolBlockCompact } from '@components/chat/conversation/models/messageBubbleToolModel'
+import { AskUserCarousel } from '@components/chat/conversation/tools/AskUserCarousel'
 import { CapabilityAutoApprovalNoticeCard } from '@components/chat/conversation/tools/CapabilityAutoApprovalNoticeCard'
 import { MemorySaveCard } from '@components/chat/conversation/tools/MemorySaveCard'
 import { ScheduledTaskProposalCard } from '@components/chat/conversation/tools/ScheduledTaskProposalCard'
 import { SystemToolInstallSuggestionCard } from '@components/chat/conversation/tools/SystemToolInstallSuggestionCard'
-import { AskUserCarousel } from '@components/chat/conversation/tools/AskUserCarousel'
 import {
   UserActionCard,
   type UserActionResolution,

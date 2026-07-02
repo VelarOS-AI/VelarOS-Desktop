@@ -86,7 +86,7 @@ test('opening the browser start page first selects the browser workspace context
   assert.match(app, /selectOrCreateActiveSessionBrowserWorkspaceContext/u)
   assert.match(
     app,
-    /const openBrowserStartPage = useCallback\(\(\): void => \{\s*if \(!selectOrCreateActiveSessionBrowserWorkspaceContext\(\)\) return\s*setBrowserStartPageActive\(true\)\s*\}, \[selectOrCreateActiveSessionBrowserWorkspaceContext\]\)/u
+    /const openBrowserStartPage = useCallback\(\(\): void => \{\s*if \(!chatShellActions\.selectOrCreateActiveSessionBrowserWorkspaceContext\(\)\) return\s*setBrowserStartPageActive\(true\)\s*\}, \[chatShellActions(?:\.selectOrCreateActiveSessionBrowserWorkspaceContext)?\]\)/u
   )
 })
 

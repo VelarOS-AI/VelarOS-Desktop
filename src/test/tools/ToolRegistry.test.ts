@@ -6,7 +6,7 @@
  */
 import assert from 'node:assert/strict'
 
-import { test } from 'bun:test'
+import { afterAll, test } from 'bun:test'
 import { z } from 'zod'
 
 import { ResidentControlToolNames } from '@velaros/core/constants/residentTools'
@@ -22,13 +22,23 @@ import { defineVelaTool, type ToolContext, type VelaTool } from '../../main/tool
 
 const debugLogEntries: Array<{ message: string; args: unknown[] }> = []
 
+// 捕获 debug 日志断言用；stub 必须覆盖完整 logger 面并在文件结束恢复原全局，
+// 否则同进程后续测试拿到残缺 Log（曾导致 error 调用点在别的测试里抛 TypeError）。
+const originalGlobalLog = Reflect.get(globalThis, 'Log')
+
 Reflect.set(globalThis, 'Log', {
   tag: () => ({
     debug: (message: string, ...args: unknown[]) => {
       debugLogEntries.push({ message, args })
     },
+    info: () => undefined,
     warn: () => undefined,
+    error: () => undefined,
   }),
+})
+
+afterAll(() => {
+  Reflect.set(globalThis, 'Log', originalGlobalLog)
 })
 
 function resetDebugLogs(): void {

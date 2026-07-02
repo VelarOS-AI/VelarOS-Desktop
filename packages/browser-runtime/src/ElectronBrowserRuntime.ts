@@ -87,6 +87,7 @@ import type {
   BrowserTargetActionOptions,
   BrowserTargetActionResult,
   BrowserTargetActionTextDiff,
+  BrowserTurnContextSnapshot,
   BrowserTypeTextOptions,
   BrowserTypeTextResult,
   BrowserUploadFileOptions,
@@ -187,6 +188,7 @@ const DefaultScreenshotElementLabelLimit = 40
 const DefaultFetchResourceMaxBytes = 50 * 1024 * 1024
 const DefaultListMediaSourcesLimit = 80
 const BrowserTargetActionEffectSampleLineLimit = 200
+const TurnContextRecentErrorWindowMs = 5 * 60 * 1000
 
 /**
  * Electron 内嵌浏览器运行时。
@@ -308,6 +310,59 @@ class ElectronBrowserRuntime {
       const loadState = session.lastNavigationError ? 'error' : url ? 'loaded' : 'unknown'
       return { url, title, loadState, lastNavigationError: toNullable(session.lastNavigationError) }
     })
+  }
+
+  /**
+   * 每回合浏览器上下文快照：只读取事件驱动的缓存态，同步返回。
+   *
+   * 与 getPageState 不同，这里不进 actionQueue、不等待在跑动作、不触发 CDP 往返，
+   * 专供消息发送路径附加上下文使用；会话不存在或已销毁时返回 null。
+   */
+  public getTurnContextSnapshot(sessionId: string): Nullable<BrowserTurnContextSnapshot> {
+    const pending = this.sessionManager.getPendingEventsBroker().listPendingEvents(sessionId)
+    const pendingEvents = {
+      dialog: pending.filter((event) => event.kind === 'dialog').length,
+      download: pending.filter((event) => event.kind === 'download').length,
+      permission: pending.filter((event) => event.kind === 'permission').length,
+    }
+
+    const externalSession = this.externalPageSessions.get(sessionId)
+    if (externalSession) return {
+        url: externalSession.url,
+        title: externalSession.title,
+        loadState: externalSession.url ? 'loaded' : 'unknown',
+        lastNavigationError: null,
+        visible: externalSession.visible,
+        pendingEvents,
+        recentErrorCount: 0,
+        capturedAt: Date.now(),
+      }
+
+    const session = this.sessionManager.getSession(sessionId)
+    if (!session || session.webContents.isDestroyed()) return null
+
+    const url = this.getLoadedPageUrl(session) ?? session.url
+    const lastNavigationError = session.lastNavigationError
+    return {
+      url,
+      title: session.webContents.getTitle() || null,
+      loadState: lastNavigationError ? 'error' : url ? 'loaded' : 'unknown',
+      lastNavigationError: lastNavigationError
+        ? {
+            url: lastNavigationError.url,
+            errorCode: lastNavigationError.errorCode,
+            errorDescription: lastNavigationError.errorDescription,
+          }
+        : null,
+      visible: session.visible,
+      pendingEvents,
+      recentErrorCount: session.diagnostics.filter(
+        (entry) =>
+          entry.level === 'error' &&
+          entry.capturedAt >= Date.now() - TurnContextRecentErrorWindowMs
+      ).length,
+      capturedAt: Date.now(),
+    }
   }
 
   /** 枚举当前受控页面 target。WebView 暴露单页 synthetic target，外部 CDP 读取真实 target list。 */

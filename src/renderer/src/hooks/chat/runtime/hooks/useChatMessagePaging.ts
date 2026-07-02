@@ -11,15 +11,13 @@
  */
 import { startTransition, useCallback, useEffect, useRef, useState } from 'react'
 
-import type { ChatSession, ChatState } from '@hooks/chat/runtime/models/chatTypes'
+import { getChatState, updateChatSession } from '@hooks/chat/runtime/models/chatStore'
+import type { ChatSession } from '@hooks/chat/runtime/models/chatTypes'
 import { MESSAGE_LOAD_CHUNK } from '@hooks/chat/state/session/chatSessionState'
-import { useLatest } from '@hooks/generic'
 import { rendererIpc } from '@/ipc'
 
 interface UseChatMessagePagingOptions {
   sessionId: string
-  stateRef: { current: ChatState }
-  updateSession: (sessionId: string, updater: (session: ChatSession) => ChatSession) => void
 }
 
 export interface UseChatMessagePagingReturn {
@@ -70,13 +68,10 @@ export function applyOlderMessagesToSession(
 
 export function useChatMessagePaging({
   sessionId,
-  stateRef,
-  updateSession,
 }: UseChatMessagePagingOptions): UseChatMessagePagingReturn {
   const [loadingScopeIds, setLoadingScopeIds] = useState<Set<string>>(() => new Set())
   const inFlightScopeIdsRef = useRef<Set<string>>(new Set())
   const sessionGenerationRef = useRef(0)
-  const updateSessionLatest = useLatest(updateSession)
 
   useEffect(() => {
     sessionGenerationRef.current += 1
@@ -90,7 +85,7 @@ export function useChatMessagePaging({
   }, [sessionId])
 
   const loadOlderMessages = useCallback(async (): Promise<void> => {
-    const session = stateRef.current.sessions.find((s) => s.id === sessionId)
+    const session = getChatState().sessions.find((s) => s.id === sessionId)
     if (!session?.messagePaging?.loadedFromIndex) return   // 0 = 已加载全部
 
     const { loadedFromIndex } = session.messagePaging
@@ -123,7 +118,7 @@ export function useChatMessagePaging({
       const olderMessages = rawMessages
 
       startTransition(() => {
-        updateSessionLatest.current(sessionId, (prev) =>
+        updateChatSession(sessionId, (prev) =>
           applyOlderMessagesToSession(prev, {
             olderMessages,
             loadedFromIndex: newFrom,
@@ -142,7 +137,7 @@ export function useChatMessagePaging({
         })
       }
     }
-  }, [sessionId, stateRef, updateSessionLatest])
+  }, [sessionId])
 
   return {
     isLoading: isMessagePagingScopeLoading(loadingScopeIds, sessionId),

@@ -1,7 +1,7 @@
 /**
  * @test-meta
  * title: Chat store 状态不变式
- * summary: 渲染层 · 状态：chatStore 的占位会话不变式、占位实体化、排队投递与只读 stateRef。
+ * summary: 渲染层 · 状态：chatStore 的占位会话不变式、占位实体化与排队投递。
  * area: renderer
  */
 import assert from 'node:assert/strict'
@@ -9,11 +9,9 @@ import assert from 'node:assert/strict'
 import { beforeEach, test } from 'bun:test'
 
 import {
-  chatStateRef,
   chatStore,
   clearQueuedChatSubmissionsForSession,
   enqueueDeferredChatSubmission,
-  getChatState,
   getCurrentChatSession,
   resetChatStoreForTesting,
   setChatState,
@@ -79,14 +77,4 @@ test('排队投递按会话分组入队与清空', () => {
   assert.equal(chatStore.getState().queuedSubmissionsBySession, before)
   clearQueuedChatSubmissionsForSession('session-a')
   assert.equal(chatStore.getState().queuedSubmissionsBySession['session-a'], undefined)
-})
-
-test('chatStateRef 是最新值的只读视图', () => {
-  assert.equal(chatStateRef.current, getChatState())
-  const placeholder = chatStore.getState().placeholder!
-  updateChatSession(placeholder.session.id, (session) => session)
-  assert.equal(chatStateRef.current, getChatState())
-  assert.throws(() => {
-    chatStateRef.current = getChatState()
-  })
 })

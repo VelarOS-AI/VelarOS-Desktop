@@ -57,6 +57,7 @@ import type {
   BrowserSwitchPageTargetResult,
   BrowserTargetActionOptions,
   BrowserTargetActionResult,
+  BrowserTurnContextSnapshot,
   BrowserTypeTextOptions,
   BrowserTypeTextResult,
   BrowserUploadFileOptions,
@@ -180,6 +181,8 @@ export interface ToolBrowserApi {
   evaluateScript: (options: BrowserEvaluateScriptOptions) => Promise<BrowserEvaluateScriptResult>
   /** 获取当前页轻量状态，通常用于动作后的确认。 */
   getPageState: () => Promise<BrowserPageState>
+  /** 每回合浏览器上下文快照：同步读取缓存态，不进动作队列、不做页面往返。 */
+  getTurnContextSnapshot?: () => Nullable<BrowserTurnContextSnapshot>
   /** 消费用户在浏览器中手动操作后的后台摘要。 */
   consumeUserActivitySummary?: () => Nullable<BrowserUserActivitySummary>
   /** 列出 browser 工作区里的私有文件产物。 */
@@ -470,6 +473,8 @@ export interface ToolBrowserRuntimeApi {
   ) => Promise<BrowserPageWindowState>
   /** 消费用户浏览器活动摘要，供下一轮 prompt 注入。 */
   consumeUserActivitySummary?: (sessionId: string) => Nullable<BrowserUserActivitySummary>
+  /** 每回合浏览器上下文快照：同步读取缓存态，供消息发送路径与工具结果增强使用。 */
+  getTurnContextSnapshot?: (sessionId: string) => Nullable<BrowserTurnContextSnapshot>
   /** 应用退出或运行时重建时释放全部 browser 资源。 */
   dispose: () => void
 }

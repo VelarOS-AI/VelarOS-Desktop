@@ -2,6 +2,7 @@ import { useEffect } from 'react'
 
 import { getWorkspaceCrewDebugSnapshot } from '@hooks/chat/runtime/ipc/chatDebugIpcEffects'
 import { applyWorkspaceCrewDebugSnapshotToSession } from '@hooks/chat/runtime/ipc/chatWorkspaceCrewProjection.pure'
+import { updateChatSession } from '@hooks/chat/runtime/models/chatStore'
 import type { ChatSession } from '@hooks/chat/runtime/models/chatTypes'
 import { rendererIpc } from '@/ipc'
 
@@ -34,12 +35,10 @@ export function useChatWorkspaceCrewRunProjectionSyncEffect({
   activeSessionId,
   enabled,
   sessions,
-  updateSession,
 }: {
   activeSessionId: string
   enabled: boolean
   sessions: readonly ChatSession[]
-  updateSession: (sessionId: string, updater: (session: ChatSession) => ChatSession) => void
 }): void {
   const sessionIdsKey = selectWorkspaceCrewProjectionSessionIds({
     activeSessionId,
@@ -61,7 +60,7 @@ export function useChatWorkspaceCrewRunProjectionSyncEffect({
         await Promise.all(requestedSessionIds.map(async (sessionId) => {
           const snapshot = await getWorkspaceCrewDebugSnapshot(sessionId, { kind: 'crew' })
           if (!active || !snapshot) return
-          updateSession(sessionId, (session) =>
+          updateChatSession(sessionId, (session) =>
             applyWorkspaceCrewDebugSnapshotToSession(session, snapshot)
           )
         }))
@@ -80,5 +79,5 @@ export function useChatWorkspaceCrewRunProjectionSyncEffect({
       active = false
       unsubscribe()
     }
-  }, [enabled, sessionIdsKey, updateSession])
+  }, [enabled, sessionIdsKey])
 }

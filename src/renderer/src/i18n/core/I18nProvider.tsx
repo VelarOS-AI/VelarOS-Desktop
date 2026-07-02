@@ -4,6 +4,8 @@ import React, {
   useContext,
 } from 'react'
 
+import type { AppLocale } from '@velaros/core/types'
+
 import { useRendererPreferences } from '@hooks/app/provider/appConfigContexts'
 
 import {
@@ -47,6 +49,29 @@ function I18nProvider({ children }: { children: React.ReactNode }): React.ReactE
   )
 }
 
+/**
+ * 固定 locale 的轻量 Provider：组件渲染测试与不挂偏好设置上下文的独立入口使用。
+ * 不读 useRendererPreferences，setLocale 为 no-op。
+ */
+function StaticI18nProvider({
+  locale = 'zh-CN',
+  children,
+}: {
+  locale?: AppLocale
+  children: React.ReactNode
+}): React.ReactElement {
+  const t = useCallback<I18nContextValue['t']>(
+    (key, params) => translateMessage(locale, key, params),
+    [locale]
+  )
+
+  return (
+    <I18nContext.Provider value={{ locale, setLocale: async () => undefined, t }}>
+      {children}
+    </I18nContext.Provider>
+  )
+}
+
 function useI18n(): I18nContextValue {
   const context = useContext(I18nContext)
 
@@ -57,4 +82,4 @@ function useI18n(): I18nContextValue {
   return context
 }
 
-export { I18nProvider, useI18n }
+export { I18nProvider, StaticI18nProvider, useI18n }

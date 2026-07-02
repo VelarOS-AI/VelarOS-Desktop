@@ -1,8 +1,8 @@
 import { useEffect } from 'react'
-import type { Dispatch, SetStateAction } from 'react'
 
 import type { SystemWorkspaceFilesChangedEvent } from '@velaros/core/types'
 
+import { setChatState } from '@hooks/chat/runtime/models/chatStore'
 import type { ChatSession, ChatState } from '@hooks/chat/runtime/models/chatTypes'
 import { updateSessionWorkspaceContext } from '@hooks/chat/state/session/chatSessionState'
 import { useMemoizedFn } from '@hooks/generic'
@@ -48,15 +48,13 @@ export function applyWorkspaceFilesChangedToChatState(
 
 export function useChatWorkspaceFilesChangedSyncEffect({
   enabled = true,
-  setState,
 }: {
   enabled?: boolean
-  setState: Dispatch<SetStateAction<ChatState>>
 }): void {
   const handleChanged = useMemoizedFn((event: SystemWorkspaceFilesChangedEvent): void => {
     if (!enabled) return
 
-    setState((state) => applyWorkspaceFilesChangedToChatState(state, event))
+    setChatState((state) => applyWorkspaceFilesChangedToChatState(state, event))
   })
 
   useEffect(() => {

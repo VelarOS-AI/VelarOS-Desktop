@@ -120,7 +120,8 @@ test('chat send derives its working session from the active member session', () 
   const source = readFileSync(ChatExecutionSendMessagePath, 'utf8')
 
   // member=session：当前会话即活跃成员会话本身（不再有容器内 workspace context 投影）。
-  assert.match(source, /const sourceSession = getActiveSession\(stateRef\.current\)/u)
+  // stateRef 穿透已清理：发送路径直接读 chatStore 的最新状态。
+  assert.match(source, /const sourceSession = getActiveSession\(getChatState\(\)\)/u)
   assert.match(source, /const currentSession = sourceSession/u)
 })
 

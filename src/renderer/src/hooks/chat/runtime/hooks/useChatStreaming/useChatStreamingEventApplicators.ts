@@ -12,9 +12,9 @@ import {
   getChatStreamConsumer,
   getChatStreamScopeId,
   readChatStreamSourceSessionIdFromScope,
+  updateChatStreamScopeSession,
   wasChatStreamUserAborted,
 } from '@hooks/chat/runtime/models/chatStreamingStore'
-import type { ChatSession } from '@hooks/chat/runtime/models/chatTypes'
 
 import { ChatStreamEventApplicator } from '../../effects/ChatStreamEventApplicator'
 
@@ -28,7 +28,6 @@ interface UseChatStreamingEventApplicatorsParams
   > {
   registry: ChatStreamingSessionRegistry
   typing: ChatStreamingTypingFlushApi
-  updateSession: (sessionId: string, updater: (session: ChatSession) => ChatSession) => void
 }
 
 export function useChatStreamingEventApplicators({
@@ -37,15 +36,7 @@ export function useChatStreamingEventApplicators({
   onPromptFeaturesEnabled,
   registry,
   typing,
-  updateSession,
 }: UseChatStreamingEventApplicatorsParams) {
-  const updateStreamScopeSession = useMemoizedFn(
-    (streamScopeId: string, updater: (session: ChatSession) => ChatSession): void => {
-      // member=session：scope key 就是成员会话 id，直接对该会话写流更新。
-      const sourceSessionId = readChatStreamSourceSessionIdFromScope(streamScopeId)
-      updateSession(sourceSessionId, updater)
-    }
-  )
 
   const applicator = useMemo(
     () =>
@@ -73,7 +64,7 @@ export function useChatStreamingEventApplicators({
               )
           : undefined,
         setPendingClientRequest: registry.setPendingClientRequest,
-        updateSession: updateStreamScopeSession,
+        updateSession: updateChatStreamScopeSession,
       }),
     [
       locale,
@@ -88,7 +79,6 @@ export function useChatStreamingEventApplicators({
       registry.setPendingClientRequest,
       typing.finalizePendingStop,
       typing.flushPendingTextDelta,
-      updateStreamScopeSession,
     ]
   )
 

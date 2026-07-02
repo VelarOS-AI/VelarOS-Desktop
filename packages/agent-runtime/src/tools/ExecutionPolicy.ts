@@ -14,6 +14,8 @@ import type {
   BrowserEvaluateScriptOptions,
   BrowserEvaluateScriptResult,
   BrowserScreenshotArtifact,
+  BrowserTurnContextSnapshot,
+  BrowserUserActivitySummary,
   CapabilityAutoApprovalNotice,
   ChatContextEvidenceRecord,
   RunProfileSelectionId,
@@ -125,6 +127,10 @@ interface ToolExecutionPolicyBrowserApi {
   captureScreenshot(options?: BrowserCaptureScreenshotOptions): Promise<BrowserScreenshotArtifact>
   clickCoordinates(options: BrowserClickCoordinatesOptions): Promise<BrowserClickCoordinatesResult>
   evaluateScript(options: BrowserEvaluateScriptOptions): Promise<BrowserEvaluateScriptResult>
+  /** 每回合浏览器上下文快照：同步读缓存态，供工具结果附带轻量页面状态。 */
+  getTurnContextSnapshot?(): Nullable<BrowserTurnContextSnapshot>
+  /** 消费用户浏览器手动活动摘要；solo loop 每轮开头调用并注入历史。 */
+  consumeUserActivitySummary?(): Nullable<BrowserUserActivitySummary>
 }
 
 interface ToolExecutionPolicyContext {
