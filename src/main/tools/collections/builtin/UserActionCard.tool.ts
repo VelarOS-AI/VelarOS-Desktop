@@ -17,87 +17,82 @@ import type { ShowUserActionCardsInput } from './UserActionCard'
 const parameterDescriptionText = (text: string): string =>
   renderParameterDescription({ description: text })
 import { buildConfirmationMessage, buildUserActionCards, enablePromptFeatureActions, guidedUserActionCardsSchema, hasBlockingUserActionCard, normalizeGuidedUserActionCards, normalizePresetUserActionCards, presetUserActionCardsSchema, readActionCardResults, userActionCardsSchema } from './UserActionCard'
+import { ActionCardGuideModules, getActionCardGuide } from './ActionCardGuide'
+
+// ─── action_card_read_me：按需加载 show_user_action_cards 的完整用法（省常驻 token） ───
+const actionCardReadMeSchema = z.object({
+  modules: z
+    .array(z.enum(ActionCardGuideModules))
+    .min(1)
+    .max(3)
+    .describe(
+      parameterDescriptionText(
+        '要加载的说明模块：basics（卡片字段/动作/tone/timeout）、form（表单字段类型与校验）、surfaces（preset/guided/expert 形态）。'
+      )
+    ),
+})
+
+type ActionCardReadMeInput = z.infer<typeof actionCardReadMeSchema>
+
+const actionCardReadMe = defineVelaTool<ActionCardReadMeInput>({
+  name: 'action_card_read_me',
+  role: 'inspect',
+  category: 'general',
+  summary: '读取 show_user_action_cards 的完整用法（字段/表单/形态）。',
+  suitable: ['首次展示复杂卡或自定义表单前加载。'],
+  forbidden: ['不要告诉用户这个准备步骤。'],
+  usage: ['传需要的 modules。'],
+  examples: [{ modules: ['form'] }],
+  notes: ['纯读取、无副作用。'],
+  schema: actionCardReadMeSchema,
+  permissions: [],
+  isConcurrencySafe: () => true,
+  execute: async ({ modules }) => ({ modules, content: getActionCardGuide(modules) }),
+})
 
 const showUserActionCards = defineVelaTool<ShowUserActionCardsInput>({
   name: 'show_user_action_cards',
   role: 'control',
   category: 'general',
-  summary: '展示一组通用用户动作卡片。',
-  suitable: ['需要请求用户确认、开启插件、收集输入或展示可选操作。'],
-  forbidden: ['不要把它当作普通通知刷屏；没有用户决策价值时不要调用。'],
-  protocol: ['需要表单时传 formPreset 或 form，并提供 submit_form action。'],
-  usage: ['传 cards；每张卡显式设置 blocking 和 actions。'],
-  examples: [
-    {
-      cards: [
-        {
-          title: '确认',
-          description: '请确认是否继续。',
-          tone: 'warning',
-          blocking: true,
-          actions: [{ kind: 'acknowledge', label: '确认' }],
-        },
-      ],
-    },
-  ],
-  notes: ['存在 blocking 卡时会等待用户完成、拒绝或超时后返回。'],
+  summary: '展示用户动作卡片：确认、开启插件、收集表单输入或展示可选操作。',
+  suitable: ['请求确认、开启插件、收集输入或展示可选操作。'],
+  forbidden: ['无决策价值不调用；纯选项拍板用 ask_user。'],
+  protocol: ['首次展示较复杂的卡/自定义表单前，先调用 action_card_read_me 获取完整用法。'],
+  usage: ['传 cards；每张卡设 blocking 和 actions；表单传 form 或 formPreset + submit_form。'],
+  examples: [{ cards: [{ title: '确认', description: '继续吗？', tone: 'warning', blocking: true, actions: [{ kind: 'acknowledge', label: '批准' }, { kind: 'reject', label: '拒绝' }] }] }],
+  notes: ['blocking 卡会等待用户；细节见 action_card_read_me。'],
   schema: userActionCardsSchema,
   surfaces: {
     preset: {
       role: 'control',
-      summary: '用预制形态展示用户动作卡片。',
-      suitable: ['低成本模型需要快速生成插件、表单、确认或信息卡。'],
-      forbidden: ['不要用于自定义表单。'],
-      usage: ['传 cards；按 kind 补 formPreset 或 promptFeatures。'],
-      examples: [{ cards: [{ kind: "plugin", title: "开启办公文档", description: "...", blocking: true, promptFeatures: ["office"] }] }],
-      notes: ['复杂卡片使用 guided 或 expert。'],
+      summary: '预制形态：低成本模型按 kind 快速生成插件/表单/确认/信息卡。',
+      suitable: ['低成本模型快速生成插件/表单/确认/信息卡。'],
+      forbidden: ['自定义表单用 expert。'],
+      usage: ['按 kind 补 formPreset 或 promptFeatures。细节见 action_card_read_me。'],
+      examples: [{ cards: [{ kind: 'plugin', title: '开启插件', description: '需要 office 插件', blocking: true, promptFeatures: ['office'] }] }],
+      notes: ['细节见 action_card_read_me。'],
       schema: presetUserActionCardsSchema,
       normalize: normalizePresetUserActionCards,
     },
     guided: {
       role: 'control',
-      summary: '展示结构化用户动作卡片组。',
-      suitable: ['需要常用按钮、插件开启或内置 formPreset 表单。'],
-      forbidden: ['不要传自定义 form；需要自定义表单时切到 expert。'],
-      usage: ['传 cards；action.kind 使用支持的五类动作。'],
-      examples: [
-        {
-          cards: [
-            {
-              title: '补充需求',
-              description: '请补充项目背景。',
-              blocking: true,
-              formPreset: 'general_requirements',
-              actions: [{ kind: 'submit_form', label: '提交' }],
-            },
-          ],
-        },
-      ],
-      notes: ['支持 enable_prompt_features、acknowledge、reject、submit_input、submit_form。'],
+      summary: '结构化卡片组：常用按钮、插件开启或内置 formPreset 表单。',
+      suitable: ['需要常用按钮/插件开启/内置 formPreset 表单。'],
+      forbidden: ['自定义表单切到 expert。'],
+      usage: ['action.kind 用五类之一。细节见 action_card_read_me。'],
+      examples: [{ cards: [{ title: '补充需求', description: '补充背景', blocking: true, formPreset: 'general_requirements', actions: [{ kind: 'submit_form', label: '提交' }] }] }],
+      notes: ['细节见 action_card_read_me。'],
       schema: guidedUserActionCardsSchema,
       normalize: normalizeGuidedUserActionCards,
     },
     expert: {
       role: 'control',
-      summary: '展示完整结构的用户动作卡片组。',
-      suitable: ['需要自定义结构化表单、完整 action 配置或精细卡片字段。'],
-      forbidden: ['不要用它发送普通无交互通知。'],
-      protocol: ['需要表单时传 formPreset 或 form，并提供 submit_form action。'],
-      usage: ['传 cards；每张卡显式设置 blocking 和 actions。'],
-      examples: [
-        {
-          cards: [
-            {
-              title: '确认',
-              description: '请确认是否继续。',
-              tone: 'warning',
-              blocking: true,
-              actions: [{ kind: 'acknowledge', label: '确认' }],
-            },
-          ],
-        },
-      ],
-      notes: ['存在 blocking 卡时会等待用户完成、拒绝或超时后返回。'],
+      summary: '完整结构：自定义 form、精细 action 配置。',
+      suitable: ['需要自定义表单或精细 action 配置。'],
+      forbidden: ['纯无交互通知不要用。'],
+      usage: ['每张卡设 blocking 和 actions。细节见 action_card_read_me。'],
+      examples: [{ cards: [{ title: '确认', description: '继续吗？', tone: 'warning', blocking: true, actions: [{ kind: 'acknowledge', label: '批准' }, { kind: 'reject', label: '拒绝' }] }] }],
+      notes: ['细节见 action_card_read_me。'],
       schema: userActionCardsSchema,
     },
   },
@@ -338,6 +333,7 @@ const askUser = defineVelaTool<AskUserInput>({
 const userActionCardTools = {
   show_user_action_cards: showUserActionCards,
   ask_user: askUser,
+  action_card_read_me: actionCardReadMe,
 }
 
 export { userActionCardTools }

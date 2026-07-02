@@ -141,6 +141,13 @@ function isPlanChoiceCard({
   return hasImplementationChoice && hasAdjustmentChoice
 }
 
+// 独占整行的字段类型（内容较高/较宽）；其余短字段在紧凑网格里自动并排。
+const FullWidthFormFieldTypes = new Set<UserActionFormField['type']>([
+  'textarea',
+  'radio',
+  'checkboxes',
+])
+
 function UserActionFormFields({
   cardId,
   form,
@@ -161,11 +168,13 @@ function UserActionFormFields({
   const { t } = useI18n()
 
   return (
-    <div className={form.layout === 'grid' ? styles.formGrid : styles.formStack}>
+    <div className={styles.formCompact}>
       {fields.map((field) => {
         const id = fieldHtmlId(cardId, field.id)
         const error = errors[field.id]
         const value = values[field.id]
+        // 紧凑布局：短字段（text/number/select/checkbox）自动并排，长字段（textarea/radio/checkboxes）独占整行。
+        const fieldClassName = cx('formField', FullWidthFormFieldTypes.has(field.type) && 'formFieldFull')
         const label = (
           <div className={styles.formLabelRow}>
             <Label className={styles.formLabel} htmlFor={id}>
@@ -182,7 +191,7 @@ function UserActionFormFields({
         switch (field.type) {
           case 'textarea':
             return (
-              <div key={field.id} className={styles.formField}>
+              <div key={field.id} className={fieldClassName}>
                 {label}
                 <Textarea
                   id={id}
@@ -200,7 +209,7 @@ function UserActionFormFields({
             )
           case 'select':
             return (
-              <div key={field.id} className={styles.formField}>
+              <div key={field.id} className={fieldClassName}>
                 {label}
                 <Select
                   id={id}
@@ -216,7 +225,7 @@ function UserActionFormFields({
             )
           case 'radio':
             return (
-              <div key={field.id} className={styles.formField}>
+              <div key={field.id} className={fieldClassName}>
                 {label}
                 <RadioGroup
                   className={styles.formOptionGroup}
@@ -248,7 +257,7 @@ function UserActionFormFields({
             )
           case 'checkbox':
             return (
-              <div key={field.id} className={styles.formField}>
+              <div key={field.id} className={fieldClassName}>
                 <div className={styles.formCheckboxRow}>
                   <Checkbox
                     id={id}
@@ -271,7 +280,7 @@ function UserActionFormFields({
             const selectedValues = isArray(value) ? value : []
 
             return (
-              <div key={field.id} className={styles.formField}>
+              <div key={field.id} className={fieldClassName}>
                 {label}
                 <div className={styles.formOptionGroup}>
                   {(field.options ?? []).map((option) => {
@@ -317,7 +326,7 @@ function UserActionFormFields({
           }
           default:
             return (
-              <div key={field.id} className={styles.formField}>
+              <div key={field.id} className={fieldClassName}>
                 {label}
                 <Input
                   id={id}
@@ -370,14 +379,74 @@ export function UserActionCard({
     () => cx('cardIcon', userActionCardVisualIconClassName(cardVisualIcon)),
     [cardVisualIcon]
   )
+  // 倒计时进度条以 createdAt 为锚：用负 animation-delay 让它从「已过去的位置」接着走，重挂载不重头。
+  const timeoutFillDelayMs = useMemo(() => {
+    const total = viewModel.effectiveTimeoutMs
+    if (!total || total <= 0 || !viewModel.card.createdAt) return 0
+    return -Math.min(total, Math.max(0, Date.now() - viewModel.card.createdAt))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [viewModel.card.id, viewModel.card.createdAt, viewModel.effectiveTimeoutMs])
   const isModePreflightCard = cardVisualIcon === 'plan' || cardVisualIcon === 'target'
   const shouldRenderPlanChoiceCard = isPlanChoiceCard({
     actionEntries: viewModel.actionEntries,
     cardVisualIcon,
     blocking: viewModel.card.blocking,
   })
+  // 表单卡：不要图标/标题/描述那套卡壳，只保留表单内容 + 右下角一个「提交」按钮。
+  const isFormCard = !!viewModel.card.form && !shouldRenderPlanChoiceCard
+  const formSubmitEntry = isFormCard
+    ? viewModel.actionEntries.find((entry) => entry.action.kind === 'submit_form')
+    : undefined
 
   if (viewModel.isHidden) return null
+
+  if (isFormCard && viewModel.card.form)
+    return (
+      <div
+        className={cx(
+          'cardFrame',
+          viewModel.isConsumed &&
+            shouldForceDisableConsumedUserActionCard(viewModel.isConsumed, viewModel.isTimedOut) &&
+            styles.cardConsumed
+        )}
+      >
+        <div className={styles.formCardPanel}>
+          <UserActionFormFields
+            cardId={viewModel.card.id}
+            form={viewModel.card.form}
+            fields={viewModel.formFields}
+            values={viewModel.formValues}
+            errors={viewModel.formErrors}
+            disabled={viewModel.isFormDisabled}
+            onChange={viewModel.handleFormFieldChange}
+          />
+          {formSubmitEntry ? (
+            <div className={styles.formSubmitRow}>
+              <Button
+                size="sm"
+                variant="ghost"
+                className={cx('actionTextButton', 'actionApprove')}
+                disabled={viewModel.isActionButtonDisabled(formSubmitEntry)}
+                onClick={() => viewModel.submitAction(formSubmitEntry)}
+              >
+                {t('userActionForm.submit')}
+              </Button>
+            </div>
+          ) : null}
+        </div>
+        {onDismiss ? (
+          <button
+            type="button"
+            className={styles.dismissButton}
+            aria-label={t('sessionStickyDock.dismissAria')}
+            title={t('sessionStickyDock.dismissAria')}
+            onClick={onDismiss}
+          >
+            <XIcon size={11} weight="bold" />
+          </button>
+        ) : null}
+      </div>
+    )
 
   const renderSkipButton = (className: string): Nullable<ReactElement> => {
     if (cardVisualIcon === 'plugin') return null
@@ -429,7 +498,6 @@ export function UserActionCard({
             </button>
           )
         })}
-        {renderSkipButton(styles.skipTextButton)}
       </div>
     )
   }
@@ -461,7 +529,9 @@ export function UserActionCard({
         }
         actionsClassName={styles.actions}
         actions={
-          !shouldRenderPlanChoiceCard && viewModel.shouldShowCardActions ? (
+          shouldRenderPlanChoiceCard ? (
+            renderSkipButton(styles.skipTextButton)
+          ) : !shouldRenderPlanChoiceCard && viewModel.shouldShowCardActions ? (
             <>
               {viewModel.actionEntries.map((entry) => {
                 const { action } = entry
@@ -490,18 +560,19 @@ export function UserActionCard({
                   )
 
                 if (shouldRenderTextAction(action))
+                  // 只留文字（卡片左侧已有语义图标）；对齐确认卡的配色：拒绝红、其它正向动作绿。
                   return (
                     <Button
                       key={entry.key}
                       size="sm"
-                      variant={action.kind === 'reject' ? 'destructiveGhost' : 'ghost'}
-                      className={styles.actionTextButton}
+                      variant="ghost"
+                      className={cx(
+                        'actionTextButton',
+                        action.kind === 'reject' ? 'actionReject' : 'actionApprove'
+                      )}
                       disabled={buttonDisabled}
                       onClick={() => viewModel.submitAction(entry)}
                     >
-                      <span className={styles.actionTextButtonIcon} aria-hidden="true">
-                        {renderActionIcon(action, isCompleted)}
-                      </span>
                       {label}
                     </Button>
                   )
@@ -605,11 +676,18 @@ export function UserActionCard({
             </div>
           </div>
         ) : null}
-        {viewModel.effectiveTimeoutMs && viewModel.effectiveTimeoutMs > 0 ? (
+        {viewModel.effectiveTimeoutMs &&
+        viewModel.effectiveTimeoutMs > 0 &&
+        !viewModel.settled &&
+        !viewModel.interactionDisabled &&
+        !disabled ? (
           <div className={styles.timeoutTrack} aria-hidden="true">
             <span
               className={`${styles.timeoutFill} ${viewModel.timeoutPaused ? styles.timeoutFillPaused : ''}`}
-              style={{ animationDuration: `${viewModel.effectiveTimeoutMs}ms` }}
+              style={{
+                animationDuration: `${viewModel.effectiveTimeoutMs}ms`,
+                animationDelay: `${timeoutFillDelayMs}ms`,
+              }}
             />
           </div>
         ) : null}

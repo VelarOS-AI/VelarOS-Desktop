@@ -1,21 +1,14 @@
 /**
- * 聊天全局状态：会话列表、流式运行时、持久化与副作用桥接，经 Context 向下分发。
+ * 聊天 Provider 与门面 hook。
+ *
+ * 状态一律在 chatStore（zustand，模块级、跨 HMR 保留），组件经 selector 订阅；
+ * Provider 只做两件事：装配需要 React 编排的动作（流式/执行/会话管理），经单一
+ * ChatRuntimeActionsContext 下发；挂接副作用（磁盘水合、持久化、压缩看门、网关桥接）。
  */
-import React, { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
+import React, { useCallback, useContext, useEffect, useMemo } from 'react'
+import { useStoreWithEqualityFn } from 'zustand/traditional'
 
-import type {
-  ChatContextCompactionTrigger,
-  ChatDevSessionUpsertEvent,
-  ChatHookSendTaskEvent,
-  ChatMessage,
-  ChatSessionContextView,
-  MemoryBackgroundJobFinishedEvent,
-  StreamContextUsagePressureKind,
-  ThinkingBlock,
-  ThinkingDepth,
-} from '@velaros/core/types'
-import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
-import { ContextUsageCompactionPercent } from '@velaros/core/utils/contextUsage'
+import type { ChatMessage } from '@velaros/core/types'
 
 import { useSystemConfig } from '@hooks/app/provider/AppConfigProvider'
 import { useChatConfig } from '@hooks/chat/config/useChatConfig'
@@ -24,231 +17,67 @@ import { useChatMessagePaging } from '@hooks/chat/runtime/hooks/useChatMessagePa
 import { useChatPersistence } from '@hooks/chat/runtime/hooks/useChatPersistence'
 import { useChatSessionActions } from '@hooks/chat/runtime/hooks/useChatSessionActions'
 import { useChatStreaming } from '@hooks/chat/runtime/hooks/useChatStreaming'
-import { ACTIVE_CHAT_RUN_STATUSES } from '@hooks/chat/runtime/models/chatRuntimeLifecycle'
+import { resolveChatSessionInteractionState } from '@hooks/chat/runtime/models/chatRuntimeLifecycle'
+import {
+  bumpChatConversationVersion,
+  chatStateRef,
+  chatStore,
+  type ChatStoreState,
+  clearQueuedChatSubmissionsForSession,
+  enqueueDeferredChatSubmission,
+  getChatState,
+  getCurrentChatSession,
+  setChatQueueDrainVersion,
+  setChatState,
+  setQueuedChatSubmissionsBySession,
+  updateChatSession,
+  useChatStore,
+} from '@hooks/chat/runtime/models/chatStore'
 import { getChatStreamScopeId } from '@hooks/chat/runtime/models/chatStreamingStore'
-import type {
-  ChatFolder,
-  ChatSession,
-  ChatState,
-  QueuedChatSubmission,
-} from '@hooks/chat/runtime/models/chatTypes'
+import type { ChatSession } from '@hooks/chat/runtime/models/chatTypes'
 import { registerDebugTracePersistenceSink } from '@hooks/debug/debugTracePersistence'
-import { useLatest, useMemoizedFn, useTimerScope } from '@hooks/generic'
-import { buildChatContextUsageSnapshot } from '@utils/chat/chatContextUsage.utils'
-import { resolveThinkingTranslationClick } from '@utils/chat/thinkingTranslation.utils'
+import { useLatest, useMemoizedFn } from '@hooks/generic'
 import { useI18n } from '@/i18n'
 import { rendererIpc } from '@/ipc'
 
-import {
-  applyExecutionFailureToSession,
-  applyOptimisticUserMessageToSession,
-} from '../../../state/session/chatExecutionActions'
-import { saveSessionToDisk } from '../../../state/session/chatSessionDiskIO'
-import { shouldPersistChatSessionToDisk } from '../../../state/session/chatSessionPersistencePolicy.pure'
-import {
-  appendTraceEvent,
-  createFolder,
-  createFreshFolder,
-  createSession,
-  createTraceEvent,
-  genRunId,
-  getActiveFolder,
-  getActiveSession,
-  makeTextBlock,
-  serializeMessages,
-  sortSessions,
-} from '../../../state/session/chatSessionState'
+import { getActiveFolder, getActiveSession } from '../../../state/session/chatSessionState'
+import { persistChatSessionToDiskNow } from '../useChatPersistence'
 import { useWorkspaceMutationLock } from '../workspaceMutationLock'
 
 import {
-  ChatActionsContext,
-  type ChatContextActionSlice,
-  type ChatContextCurrentSessionSlice,
-  type ChatContextPagingSlice,
   type ChatContextSessionActionSlice,
-  ChatCurrentSessionContext,
-  ChatPagingContext,
-  ChatSessionActionsContext,
-  ChatSessionListContext,
+  ChatRuntimeActionsContext,
+  type ChatRuntimeActionsContextValue,
   type ChatSessionListContextValue,
-  type ChatSessionListItem,
   type UseChatReturn,
 } from './chatContext'
 import {
-  publishChatProviderHmrSnapshot,
-  readChatProviderHmrSnapshot,
-} from './chatProviderHmrState.pure'
-import {
-  areChatSessionListItemsEqual,
-  toChatSessionListItems,
+  aggregateFolderListItems,
+  areChatSessionListStateSlicesEqual,
+  type ChatSessionListStateSlice,
   toSidebarFolderGroups,
 } from './chatSessionListItems.pure'
-import {
-  appendMemorySaveCardToSession,
-  applyGeneratedContextTitle,
-  buildAutoMemoryRequestPlan,
-  resolveLatestRunCompactionBoundary,
-} from './pure'
+import { useChatContextCompaction } from './useChatContextCompaction'
 import { useChatDiskHydrateEffect } from './useChatDiskHydrate'
-import { useMemoryBackgroundJobSubscription } from './useChatMemoryBridge'
+import { useChatGatewayBridges } from './useChatGatewayBridges'
+import { useChatMemoryBridge } from './useChatMemoryBridge'
 import {
   selectQueuedSubmissionsForSession,
   useChatQueuedSubmissionDrainEffect,
 } from './useChatQueuedSubmissionDrain'
 import { useChatRuntimeModelSyncCallbacks } from './useChatRuntimeModelCallbacks'
 import { useChatSupportedModelsGateEffect } from './useChatSupportedModelsGate'
+import { useChatThinkingTranslation } from './useChatThinkingTranslation'
 import { useChatWorkspaceCrewRunProjectionSyncEffect } from './useChatWorkspaceCrewRunProjectionSync'
 import { useChatWorkspaceFilesChangedSyncEffect } from './useChatWorkspaceFilesChangedSync'
 import { useChatWorkspaceSessionSyncEffect } from './useChatWorkspaceSessionSync'
 import { useEnsureSessionWorkspacePayloadsHydrated } from './useWorkspacePayloadHydration'
 
-const log = Log.tag('use-chat')
-
-/**
- * 每个 folder 在侧边栏折叠成一行：把同 folderId 的成员项收敛为「活跃成员」那一项
- * （无活跃标记则取首个）。切换工作区只更新该 folder 的行，而不再多冒一行。
- */
-function aggregateFolderListItems(
-  sessions: readonly ChatSession[],
-  folders: readonly ChatFolder[]
-): ChatSessionListItem[] {
-  const activeMemberByFolder = new Map(folders.map((folder) => [folder.id, folder.activeMemberSessionId]))
-  const items: ChatSessionListItem[] = []
-  const indexByFolder = new Map<string, number>()
-  for (const item of sessions.flatMap(toChatSessionListItems)) {
-    const existingIndex = indexByFolder.get(item.id)
-    if (existingIndex === undefined) {
-      indexByFolder.set(item.id, items.length)
-      items.push(item)
-    } else if (activeMemberByFolder.get(item.id) === item.memberSessionId) {
-      items[existingIndex] = item
-    }
-  }
-  return items
-}
-
-function useStableChatSessionListItems(
-  sessions: readonly ChatSession[],
-  folders: readonly ChatFolder[]
-): ChatSessionListItem[] {
-  const stableItemsRef = useRef<ChatSessionListItem[]>([])
-  const nextItems = aggregateFolderListItems(sessions, folders)
-
-  if (!areChatSessionListItemsEqual(stableItemsRef.current, nextItems)) {
-    stableItemsRef.current = nextItems
-  }
-
-  return stableItemsRef.current
-}
-
-/** 迁移期 shim：在成员会话上原地应用更新（成员即工作区，不再有容器内 context 维度）。 */
-function updateSessionWorkspaceContext(
-  session: ChatSession,
-  updater: (session: ChatSession) => ChatSession
-): ChatSession {
-  return updater(session)
-}
-
-/**
- * hook send_task 的目标成员会话解析：event.sessionId 既可能是 folder（对话）id，也可能是
- * 成员（工作区）会话 id。优先级：sessionId 直接命中成员 → sessionId 当 folder 取其活跃成员 →
- * 任意属于该 folderId 的成员。都不命中返回 null（调用方据此新建）。
- */
-function resolveHookTargetMemberSession(
-  state: ChatState,
-  event: Pick<ChatHookSendTaskEvent, 'sessionId'>
-): Nullable<ChatSession> {
-  const directMember = state.sessions.find((session) => session.id === event.sessionId)
-  if (directMember) return directMember
-  const folder = state.folders.find((candidate) => candidate.id === event.sessionId)
-  if (folder) {
-    const activeMemberId = folder.activeMemberSessionId || toNullable(folder.memberSessionIds[0])
-    const activeMember = state.sessions.find((session) => session.id === activeMemberId)
-    if (activeMember) return activeMember
-  }
-  return toNullable(state.sessions.find((session) => session.folderId === event.sessionId))
-}
-
-function resolveRuntimeContextUsagePressureKind(
-  estimate: ChatSessionContextView['estimatedAfter']
-): StreamContextUsagePressureKind {
-  if (estimate.tokenPercent < ContextUsageCompactionPercent) return 'none'
-
-  return 'tokens'
-}
-
-function getContextViewRestoreBlocker(
-  session: ChatSession,
-  view: ChatSessionContextView
-): Nullable<string> {
-  if (view.sourceMessageCount > session.messages.length)
-    return '视图覆盖的消息数量超过当前可见会话。'
-
-  if (view.sourceMessageCount <= 0) return null
-
-  const boundaryMessage = toNullable(session.messages[view.sourceMessageCount - 1])
-  if (view.sourceLastMessageId && boundaryMessage?.id !== view.sourceLastMessageId)
-    return '视图源消息边界已经变化。'
-
-  if (
-    isNumber(view.sourceLastMessageTimestamp) &&
-    boundaryMessage?.timestamp !== view.sourceLastMessageTimestamp
-  )
-    return '视图源消息时间戳已经变化。'
-
-  return null
-}
-
-function createGatewayTaskMessage(event: ChatDevSessionUpsertEvent): ChatMessage {
-  const timestamp = event.createdAt || Date.now()
-  const runId = genRunId()
-  return {
-    id: `msg-gateway-task:${event.sessionId}`,
-    role: 'user',
-    runId,
-    turnId: runId,
-    blocks: [makeTextBlock(event.objective.trim() || event.title)],
-    timestamp,
-  }
-}
-
-function ensureGatewayTaskMessage(
-  messages: ChatMessage[],
-  event: ChatDevSessionUpsertEvent
-): ChatMessage[] {
-  const messageId = `msg-gateway-task:${event.sessionId}`
-  if (messages.some((message) => message.id === messageId)) return messages
-
-  return [createGatewayTaskMessage(event), ...messages]
-}
-
-function updateThinkingBlockInSession(
-  session: ChatSession,
-  messageId: string,
-  blockIndex: number,
-  updateBlock: (block: ThinkingBlock) => ThinkingBlock
-): ChatSession {
-  return {
-    ...session,
-    updatedAt: Date.now(),
-    messages: session.messages.map((item) => {
-      if (item.id !== messageId || item.role !== 'assistant') return item
-
-      return {
-        ...item,
-        blocks: item.blocks.map((entry, index) =>
-          index === blockIndex && entry.type === 'thinking' ? updateBlock(entry) : entry
-        ),
-      }
-    }),
-  }
-}
-
-function deriveSessionRunStrategy(
-  _session: ChatSession,
-  defaultRunStrategy: ThinkingDepth
-): ThinkingDepth {
-  return defaultRunStrategy
+/** 当前会话 = 活跃 folder 的活跃成员；无真实会话时回落占位会话（占位不变式保证非空）。 */
+function useCurrentChatSession(): ChatSession {
+  const chat = useChatStore((state) => state.chat)
+  const placeholder = useChatStore((state) => state.placeholder)
+  return getActiveSession(chat) ?? placeholder!.session
 }
 
 function ChatProvider({ children }: { children: React.ReactNode }): React.ReactElement {
@@ -256,345 +85,24 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
   const { execution } = useSystemConfig()
   const defaultRunStrategy = execution.defaultRunStrategy
   const { config: chatConfig, isReady: isChatConfigReady } = useChatConfig()
-  const initialHmrSnapshotRef =
-    useRef<Nullable<ReturnType<typeof readChatProviderHmrSnapshot>>>(null)
-  if (!initialHmrSnapshotRef.current) {
-    initialHmrSnapshotRef.current = readChatProviderHmrSnapshot(defaultRunStrategy)
-  }
-  const initialHmrSnapshot = initialHmrSnapshotRef.current
-  const [state, setState] = useState<ChatState>(() => initialHmrSnapshot.state)
-  const [conversationVersion, setConversationVersion] = useState(
-    initialHmrSnapshot.conversationVersion
-  )
-
-  const isDiskSessionHydrated = useChatDiskHydrateEffect(defaultRunStrategy, setState, {
-    initiallyHydrated: initialHmrSnapshot.diskSessionHydrated,
-  })
-
-  const [queueDrainVersion, setQueueDrainVersion] = useState(0)
-  const [queuedSubmissionsBySession, setQueuedSubmissionsBySession] = useState<
-    Record<string, QueuedChatSubmission[]>
-  >({})
-  const stateRef = useLatest(state)
   const chatConfigRef = useLatest(chatConfig)
-  const compactingScopeIdsRef = useRef(new Set<string>())
-  const autoMemoryAttemptedKeysRef = useRef(new Set<string>())
-  const autoMemoryHydratedRef = useRef(false)
-  const timers = useTimerScope('useChat')
 
-  useEffect(() => {
-    publishChatProviderHmrSnapshot({
-      state,
-      conversationVersion,
-      diskSessionHydrated: isDiskSessionHydrated,
-    })
-  }, [conversationVersion, isDiskSessionHydrated, state])
-
-  const bumpConversationVersion = useMemoizedFn((): void => {
-    setConversationVersion((value) => value + 1)
-  })
-
-  const updateSession = useMemoizedFn(
-    (sessionId: string, updater: (session: ChatSession) => ChatSession): void => {
-      setState((prev) => {
-        let didUpdate = false
-        const sessions = prev.sessions.map((session) => {
-          if (session.id !== sessionId) return session
-
-          didUpdate = true
-          return updater(session)
-        })
-
-        if (didUpdate) return { ...prev, sessions: sortSessions(sessions) }
-
-        // 向占位会话写入（删空后首次发送/输入）→ 实体化为真实对话，进入侧边栏。
-        const placeholder = placeholderSessionRef.current
-        if (prev.folders.isEmpty && placeholder && placeholder.session.id === sessionId) return {
-            folders: [placeholder.folder],
-            sessions: [updater(placeholder.session)],
-            activeFolderId: placeholder.folder.id,
-          }
-
-        return prev
-      })
-    }
-  )
-
-  const dismissStickyDockItem = useMemoizedFn((itemId: string) => {
-    const session = getActiveSession(stateRef.current)
-    updateSession(session.id, (current) =>
-      updateSessionWorkspaceContext(current, (contextSession) => ({
-        ...contextSession,
-        runtime: {
-          ...contextSession.runtime,
-          stickyDockItems: contextSession.runtime.stickyDockItems.filter(
-            (item) => item.id !== itemId
-          ),
-        },
-      }))
-    )
-  })
-
-  const compactSessionContext = useMemoizedFn(
-    async (
-      sessionId: string,
-      trigger: ChatContextCompactionTrigger
-    ): Promise<void> => {
-      const scopeId = getChatStreamScopeId(sessionId)
-      if (compactingScopeIdsRef.current.has(scopeId)) return
-
-      compactingScopeIdsRef.current.add(scopeId)
-      const now = Date.now()
-      updateSession(sessionId, (session) =>
-        updateSessionWorkspaceContext(session, (contextSession) => ({
-          ...contextSession,
-          runtime: {
-            ...contextSession.runtime,
-            isContextCompacting: true,
-            contextCompaction: {
-              status: 'compacting',
-              trigger,
-              requestedAt: contextSession.runtime.contextCompaction.requestedAt ?? now,
-              startedAt: now,
-              finishedAt: null,
-              error: null,
-            },
-          },
-        }))
-      )
-
-      try {
-        await ensureSessionWorkspacePayloadsHydrated(sessionId)
-        const sourceSession = stateRef.current.sessions.find((entry) => entry.id === sessionId)
-        const session = sourceSession
-          ? sourceSession
-          : null
-        if (!session || session.messages.isEmpty) {
-          throw new RendererError('当前会话没有可压缩的上下文。')
-        }
-
-        const boundary = resolveLatestRunCompactionBoundary(session.messages)
-        if (!boundary) {
-          throw new RendererError('当前最后一轮之前没有可压缩的显式运行上下文。')
-        }
-
-        const usage = buildChatContextUsageSnapshot({
-          messages: session.messages,
-          turnContexts: session.turnContexts,
-          lastRuntimeEstimate: session.runtime.lastContextUsageEstimate,
-          selectedModel: session.selectedModel || chatConfigRef.current.model,
-          systemPromptAppend: chatConfigRef.current.systemPromptAppend,
-        })
-        const result = await rendererIpc.chat.compactChatContext({
-          sessionId,
-          messages: serializeMessages(boundary.sourceMessages),
-          sourceMessageCount: boundary.sourceMessageCount,
-          sourceLastMessageId: boundary.sourceLastMessageId,
-          sourceLastMessageTimestamp: boundary.sourceLastMessageTimestamp,
-          parentViewId: toNullable(session.contextView?.id),
-          trigger,
-          model: usage?.model ?? session.selectedModel ?? chatConfigRef.current.model,
-          contextWindow: usage?.contextWindow,
-          systemPromptAppend: chatConfigRef.current.systemPromptAppend,
-          minPercent: 0,
-          evidenceLedger: session.runtime.evidenceLedger,
-        })
-
-        if (!result.ok) {
-          throw new RendererError(result.error.message)
-        }
-
-        const view = result.data.view
-        if (!result.data.compacted || !view) {
-          const skippedReason = result.data.skippedReason ?? 'no-reduction'
-          throw new RendererError(`上下文压缩未产生有效视图：${skippedReason}`)
-        }
-
-        const finishedAt = Date.now()
-        updateSession(sessionId, (session) =>
-          updateSessionWorkspaceContext(session, (current) => {
-            const nextSession: ChatSession = {
-              ...current,
-              contextView: view,
-              contextViewStore: {
-                maxViews: current.contextViewStore.maxViews,
-                activeViewId: view.id,
-                views: [
-                  ...current.contextViewStore.views.filter((item) => item.id !== view.id),
-                  view,
-                ].slice(-current.contextViewStore.maxViews),
-              },
-              runtime: {
-                ...current.runtime,
-                isContextCompacting: false,
-                contextCompaction: {
-                  status: 'completed',
-                  trigger,
-                  requestedAt: current.runtime.contextCompaction.requestedAt,
-                  startedAt: current.runtime.contextCompaction.startedAt,
-                  finishedAt,
-                  error: null,
-                },
-                lastContextCompactionAt: finishedAt,
-                lastContextUsageEstimate: {
-                  ...view.estimatedAfter,
-                  turn: null,
-                  model: view.model,
-                  source: 'context-view-compaction',
-                  pressureKind: resolveRuntimeContextUsagePressureKind(view.estimatedAfter),
-                  ledger: [],
-                  timestamp: finishedAt,
-                },
-              },
-              trace: appendTraceEvent(
-                current.trace,
-                createTraceEvent('context-compaction', {
-                  summary: '自动上下文视图已压缩',
-                })
-              ),
-            }
-            return applyGeneratedContextTitle(nextSession, toNullable(view.generatedTitle))
-          })
-        )
-      } catch (error) {
-        const message = AppError.getMessage(error)
-        log.debug('上下文压缩失败，已写入会话运行态', {
-          sessionId,
-          trigger,
-          error: message,
-        })
-        updateSession(sessionId, (session) =>
-          updateSessionWorkspaceContext(session, (contextSession) => ({
-            ...contextSession,
-            runtime: {
-              ...contextSession.runtime,
-              isContextCompacting: false,
-              contextCompaction: {
-                status: 'failed',
-                trigger,
-                requestedAt: contextSession.runtime.contextCompaction.requestedAt,
-                startedAt: contextSession.runtime.contextCompaction.startedAt,
-                finishedAt: Date.now(),
-                error: message,
-              },
-            },
-          }))
-        )
-      } finally {
-        compactingScopeIdsRef.current.delete(scopeId)
-      }
-    }
-  )
-
-  const restoreContextView = useMemoizedFn((viewId: string): void => {
-    const targetViewId = viewId.trim()
-    if (!targetViewId) return
-
-    const session = getActiveSession(stateRef.current)
-    const view = session.contextViewStore.views.find((item) => item.id === targetViewId)
-    if (!view || session.contextView?.id === view.id) return
-
-    const blocker = getContextViewRestoreBlocker(session, view)
-    if (blocker) {
-      updateSession(session.id, (current) =>
-        updateSessionWorkspaceContext(current, (contextSession) => ({
-          ...contextSession,
-          trace: appendTraceEvent(
-            contextSession.trace,
-            createTraceEvent('context-compaction', {
-              summary: `Context OS 视图恢复失败：${blocker}`,
-            })
-          ),
-        }))
-      )
-      return
-    }
-
-    updateSession(session.id, (current) =>
-      updateSessionWorkspaceContext(current, (contextSession) => ({
-        ...contextSession,
-        updatedAt: Date.now(),
-        contextView: view,
-        contextViewStore: {
-          ...contextSession.contextViewStore,
-          activeViewId: view.id,
-          views: contextSession.contextViewStore.views.some((item) => item.id === view.id)
-            ? contextSession.contextViewStore.views
-            : [...contextSession.contextViewStore.views, view].slice(
-                -contextSession.contextViewStore.maxViews
-              ),
-        },
-        trace: appendTraceEvent(
-          contextSession.trace,
-          createTraceEvent('context-compaction', {
-            summary: '已恢复 Context OS 视图',
-          })
-        ),
-      }))
-    )
-  })
-
-  const appendMemorySaveCard = useMemoizedFn((event: MemoryBackgroundJobFinishedEvent): void => {
-    updateSession(event.input.sessionId, (session) =>
-      appendMemorySaveCardToSession(session, event)
-    )
-  })
-
-  useMemoryBackgroundJobSubscription(appendMemorySaveCard)
-
-  useEffect(() => {
-    if (!isDiskSessionHydrated) return
-
-    if (!autoMemoryHydratedRef.current) {
-      for (const session of state.sessions) {
-        const plan = buildAutoMemoryRequestPlan(session)
-        if (plan) {
-          autoMemoryAttemptedKeysRef.current.add(plan.key)
-        }
-      }
-      autoMemoryHydratedRef.current = true
-      return
-    }
-
-    for (const session of state.sessions) {
-      const plan = buildAutoMemoryRequestPlan(session)
-      if (!plan || autoMemoryAttemptedKeysRef.current.has(plan.key)) {
-        continue
-      }
-
-      autoMemoryAttemptedKeysRef.current.add(plan.key)
-      void rendererIpc.chat.createMemoryFromChatQaBackground(plan.input).catch((error) => {
-        log.warn('自动记忆后台任务创建失败', { error })
-      })
-    }
-  }, [isDiskSessionHydrated, state.sessions])
+  const chat = useChatStore((state) => state.chat)
+  const isDiskSessionHydrated = useChatDiskHydrateEffect(defaultRunStrategy, setChatState)
 
   const ensureSessionWorkspacePayloadsHydrated = useEnsureSessionWorkspacePayloadsHydrated(
-    stateRef,
-    setState
+    chatStateRef,
+    setChatState
   )
 
-  const enqueueDeferredSubmission = useMemoizedFn((queued: QueuedChatSubmission): void => {
-    setQueuedSubmissionsBySession((prev) => ({
-      ...prev,
-      [queued.sessionId]: [...(prev[queued.sessionId] ?? []), queued],
-    }))
+  const { restoreContextView } = useChatContextCompaction({
+    ensureSessionWorkspacePayloadsHydrated,
   })
-
-  const clearQueuedSubmissionsForSession = useMemoizedFn((sessionId: string): void => {
-    setQueuedSubmissionsBySession((prev) => {
-      const pending = prev[sessionId]
-      if (!pending || pending.isEmpty) return prev
-
-      const next = { ...prev }
-      delete next[sessionId]
-      return next
-    })
-  })
+  const { appendMemorySaveCard } = useChatMemoryBridge()
 
   const { syncFallbackRuntimeModel, emitPromptFeaturesEnabled } = useChatRuntimeModelSyncCallbacks({
     chatConfigRef,
-    updateSession,
+    updateSession: updateChatSession,
   })
   const workspaceMutationLock = useWorkspaceMutationLock(locale)
 
@@ -610,40 +118,36 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
     flushAllPendingText,
   } = useChatStreaming({
     locale,
-    stateRef,
-    updateSession,
+    stateRef: chatStateRef,
+    updateSession: updateChatSession,
     runWorkspaceMutationQueued: workspaceMutationLock.runQueued,
     onRuntimeModelFallback: syncFallbackRuntimeModel,
     onPromptFeaturesEnabled: emitPromptFeaturesEnabled,
   })
 
-  useChatPersistence(state, stateRef, flushAllPendingText, {
-    immediatePersistenceReady: isDiskSessionHydrated,
-  })
+  useChatPersistence(flushAllPendingText)
   useChatWorkspaceCrewRunProjectionSyncEffect({
-    activeSessionId: state.activeFolderId,
+    activeSessionId: chat.activeFolderId,
     enabled: isDiskSessionHydrated,
-    sessions: state.sessions,
-    updateSession,
+    sessions: chat.sessions,
+    updateSession: updateChatSession,
   })
 
   useEffect(
     () =>
       registerDebugTracePersistenceSink((sessionId, snapshot) => {
-        updateSession(sessionId, (session) => {
+        updateChatSession(sessionId, (session) => {
           const nextSession: ChatSession = {
             ...session,
             debugNetworkTrace: snapshot.debugNetworkTrace,
             debugIpcTrace: snapshot.debugIpcTrace,
             updatedAt: Date.now(),
           }
-          if (shouldPersistChatSessionToDisk(nextSession)) {
-            saveSessionToDisk(nextSession, { activeSessionId: stateRef.current.activeFolderId })
-          }
+          persistChatSessionToDiskNow(nextSession)
           return nextSession
         })
       }),
-    [updateSession]
+    []
   )
 
   const {
@@ -653,15 +157,15 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
     rewindToMessage: rewindSessionToMessage,
   } = useChatExecutionActions({
     locale,
-    stateRef,
+    stateRef: chatStateRef,
     pendingClientRequestRef,
     prepareSessionStreamStart,
     interruptActiveStream,
     discardSessionStreamState,
-    enqueueDeferredSubmission,
+    enqueueDeferredSubmission: enqueueDeferredChatSubmission,
     ensureSessionWorkspacePayloadsHydrated,
-    updateSession,
-    bumpConversationVersion,
+    updateSession: updateChatSession,
+    bumpConversationVersion: bumpChatConversationVersion,
     runWorkspaceMutationQueued: workspaceMutationLock.runQueued,
     markSessionStreaming,
     isSessionStreaming,
@@ -669,130 +173,13 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
   })
   const sendMessageRef = useLatest(sendMessage)
 
-  const handleHookSendTask = useMemoizedFn((event: ChatHookSendTaskEvent): void => {
-    const messageText = event.message.trim()
-    if (messageText.isBlank) return
-    let targetSession = resolveHookTargetMemberSession(stateRef.current, event)
-    if (!targetSession) {
-      // hook 发往不存在的目标：把调用方给的 id 作为成员(工作区/chat 单元)会话 id。执行层按成员 id
-      // keyed，因此 send/follow/runtime 都能用同一个 id 寻址。工作区按参数决定：
-      // - workspaceRoot → 项目工作区成员（space=project + rootPath），项目工具可用；
-      // - browserSiteUrl → 浏览器工作区成员；
-      // - 都没有 → 系统工作区成员。
-      const hookProjectRoot = event.workspaceRoot?.trim()
-      const hookBrowserSite = event.browserSiteUrl?.trim()
-      const memberSpaceOptions = hookProjectRoot
-        ? { space: WorkspaceSpaceKind.Project, projectRef: hookProjectRoot }
-        : hookBrowserSite
-          ? { space: WorkspaceSpaceKind.Browser, browserSiteUrl: hookBrowserSite }
-          : {}
-      // 给了 folderId 且该 folder 存在 → 作为**新成员**追加进该 folder（一 folder 多工作区成员）；
-      // 否则新建独立 folder + 单成员（现状）。
-      const requestedFolderId = event.folderId?.trim()
-      const existingFolder = requestedFolderId
-        ? stateRef.current.folders.find((folder) => folder.id === requestedFolderId)
-        : undefined
-
-      if (existingFolder) {
-        const session = createSession({
-          id: event.sessionId,
-          folderId: existingFolder.id,
-          kind: 'chat',
-          ...memberSpaceOptions,
-        })
-        setState((prev) => ({
-          ...prev,
-          folders: prev.folders.map((folder) =>
-            folder.id === existingFolder.id
-              ? {
-                  ...folder,
-                  memberSessionIds: [...folder.memberSessionIds, session.id],
-                  activeMemberSessionId: session.id,
-                }
-              : folder
-          ),
-          sessions: sortSessions([session, ...prev.sessions]),
-          activeFolderId: existingFolder.id,
-        }))
-        targetSession = session
-      } else {
-        const folder = createFolder({ kind: 'chat' })
-        const session = createSession({
-          id: event.sessionId,
-          folderId: folder.id,
-          kind: 'chat',
-          ...memberSpaceOptions,
-        })
-        const seededFolder: ChatFolder = {
-          ...folder,
-          memberSessionIds: [session.id],
-          activeMemberSessionId: session.id,
-        }
-        setState((prev) => ({
-          ...prev,
-          folders: [seededFolder, ...prev.folders],
-          sessions: sortSessions([session, ...prev.sessions]),
-          activeFolderId: seededFolder.id,
-        }))
-        targetSession = session
-      }
-    }
-    // 新模型：一个成员会话即一个 chat 单元，sessionId === workspaceContextId === 成员 id。
-    const memberId = targetSession.id
-    const runId = genRunId()
-    const timestamp = event.timestamp || Date.now()
-    const userMessage: ChatMessage = {
-      id: event.messageId,
-      role: 'user',
-      runId,
-      turnId: runId,
-      blocks: [makeTextBlock(messageText)],
-      timestamp,
-    }
-    const nextMessages = targetSession.messages.some((message) => message.id === userMessage.id)
-      ? targetSession.messages
-      : [...targetSession.messages, userMessage]
-    const requestPayload = serializeMessages(nextMessages)
-    const streamScopeId = getChatStreamScopeId(memberId)
-
-    prepareSessionStreamStart(memberId, {
-      htmlArtifactProtocolEnabled: false,
-    })
-    markSessionStreaming(streamScopeId, true)
-    setPendingClientRequest(streamScopeId, requestPayload)
-    updateSession(memberId, (session) =>
-      applyOptimisticUserMessageToSession(session, userMessage)
-    )
-
-    // 外部 hook 可像 UI composer 一样覆盖本次发送的运行参数；省略字段回落上下文默认。
-    const config = event.config ?? {}
-    const isSystemSpace = targetSession.space === 'system'
-    void rendererIpc.chat
-      .sendChat({
-        sessionId: memberId,
-        workspaceRoot: event.workspaceRoot?.trim() || targetSession.rootPath || undefined,
-        messages: requestPayload,
-        locale,
-        space: targetSession.space,
-        pureChatMode: config.pureChatMode,
-        goalMode: isSystemSpace ? false : config.goalMode ?? targetSession.goalMode,
-        provider: config.provider || targetSession.selectedProvider || undefined,
-        model: config.model?.trim() || targetSession.selectedModel || undefined,
-        runProfile: config.runProfile,
-        reasoningLevel: config.reasoningLevel,
-        promptFeatures: config.promptFeatures,
-        orchestratorMode: config.orchestratorMode,
-      })
-      .catch((error) => {
-        const message = AppError.getMessage(error)
-        log.error('hook send task failed', { error, sessionId: memberId })
-        setPendingClientRequest(streamScopeId, null)
-        markSessionStreaming(streamScopeId, false)
-        discardSessionStreamState(streamScopeId)
-        updateSession(memberId, (session) =>
-          applyExecutionFailureToSession(session, message)
-        )
-      })
+  useChatGatewayBridges({
+    locale,
+    prepareSessionStreamStart,
+    markSessionStreaming,
+    setPendingClientRequest,
+    discardSessionStreamState,
+    flushSessionCache,
   })
 
   const rewindToMessage = useCallback(
@@ -800,404 +187,88 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
       messageId: string,
       options?: { restoreFiles?: boolean }
     ): Promise<Nullable<ChatMessage>> => {
-      const sessionId = stateRef.current.activeFolderId
+      const sessionId = getChatState().activeFolderId
       const rewoundMessage = await rewindSessionToMessage(messageId, options)
-      clearQueuedSubmissionsForSession(sessionId)
+      clearQueuedChatSubmissionsForSession(sessionId)
 
       return rewoundMessage
     },
-    [clearQueuedSubmissionsForSession, rewindSessionToMessage, stateRef]
+    [rewindSessionToMessage]
   )
 
-  const translateThinkingBlock = useMemoizedFn(
-    async ({
-      messageId,
-      blockIndex,
-      text,
-    }: {
-      messageId: string
-      blockIndex: number
-      text: string
-    }): Promise<void> => {
-      const session = getActiveSession(stateRef.current)
-      const message = session.messages.find((item) => item.id === messageId)
-      const block = message?.blocks[blockIndex]
-      if (!message || message.role !== 'assistant' || block?.type !== 'thinking') {
-        throw new RendererError('未找到要翻译的思考过程。')
-      }
-
-      const sourceText = block.text.trim() || text.trim()
-      if (sourceText.isBlank) {
-        throw new RendererError('没有可翻译的思考过程。')
-      }
-
-      const clickResolution = resolveThinkingTranslationClick(block, locale)
-      if (clickResolution.kind === 'noop') return
-
-      if (clickResolution.kind === 'show-original' || clickResolution.kind === 'show-cached') {
-        let nextSessionForDisk: Nullable<ChatSession> = null
-        updateSession(session.id, (current) => {
-          const nextSession = updateSessionWorkspaceContext(current,
-            (contextSession) =>
-              updateThinkingBlockInSession(contextSession, messageId, blockIndex, (entry) => ({
-                ...entry,
-                translationVisible: clickResolution.kind === 'show-cached',
-              }))
-          )
-          nextSessionForDisk = nextSession
-          return nextSession
-        })
-
-        if (nextSessionForDisk) {
-          saveSessionToDisk(nextSessionForDisk, {
-            activeSessionId: stateRef.current.activeFolderId,
-          })
-        }
-        return
-      }
-
-      const translationRequest: Parameters<typeof rendererIpc.chat.translateThinking>[0] = {
-        sessionId: session.id,
-        messageId,
-        blockIndex,
-        text: clickResolution.sourceText,
-        locale,
-        thinkingDepth: deriveSessionRunStrategy(session, defaultRunStrategy),
-      }
-      if (session.selectedProvider) {
-        translationRequest.provider = session.selectedProvider
-      }
-      if (session.selectedModel) {
-        translationRequest.model = session.selectedModel
-      }
-
-      const result = await rendererIpc.chat.translateThinking(translationRequest)
-      if (!result.ok) {
-        throw new RendererError(result.error.message)
-      }
-
-      const translatedText = result.data.text.trim()
-      if (translatedText.isBlank) {
-        throw new RendererError('模型没有返回翻译结果。')
-      }
-
-      let nextSessionForDisk: Nullable<ChatSession> = null
-      updateSession(session.id, (current) => {
-        const nextSession = updateSessionWorkspaceContext(current,
-          (contextSession) =>
-            updateThinkingBlockInSession(contextSession, messageId, blockIndex, (entry) => ({
-              ...entry,
-              text: entry.text.trim().isBlank ? sourceText : entry.text,
-              translatedText,
-              translatedLocale: locale,
-              translationVisible: true,
-            }))
-        )
-        nextSessionForDisk = nextSession
-        return nextSession
-      })
-
-      if (nextSessionForDisk) {
-        saveSessionToDisk(nextSessionForDisk, { activeSessionId: stateRef.current.activeFolderId })
-      }
-    }
-  )
+  const translateThinkingBlock = useChatThinkingTranslation({ locale, defaultRunStrategy })
 
   const sessionActions = useChatSessionActions({
     locale,
-    setState,
-    stateRef,
+    setState: setChatState,
+    stateRef: chatStateRef,
     flushSessionCache,
-    bumpConversationVersion,
+    bumpConversationVersion: bumpChatConversationVersion,
   })
 
-  const upsertGatewayDevSession = useMemoizedFn((event: ChatDevSessionUpsertEvent): void => {
-    const timestamp = Date.now()
-    const sessionExists = stateRef.current.sessions.some(
-      (session) => session.id === event.sessionId
-    )
-    if (!sessionExists || event.isStreaming) {
-      prepareSessionStreamStart(event.sessionId)
-    }
-    if (event.isStreaming) {
-      markSessionStreaming(event.sessionId, true)
-    }
-
-    setState((prev) => {
-      // event.sessionId 映射为 folder（dev 对话）；成员是其默认会话。
-      const existingFolder = prev.folders.find((folder) => folder.id === event.sessionId)
-      const existingSession = prev.sessions.find((session) => session.folderId === event.sessionId)
-      const fresh = existingFolder
-        ? null
-        : createFreshFolder({ id: event.sessionId, createdAt: event.createdAt || timestamp, kind: 'dev' })
-      const baseSession = existingSession ?? fresh!.session
-      const isStreaming = event.isStreaming ?? baseSession.isStreaming
-      const nextSession: ChatSession = {
-        ...baseSession,
-        title: event.title,
-        updatedAt: timestamp,
-        messages: ensureGatewayTaskMessage(baseSession.messages, event),
-        isStreaming,
-        runtime: isStreaming
-          ? {
-              ...baseSession.runtime,
-              status: 'running',
-              teamPhase: baseSession.runtime.teamPhase ?? 'creating-task',
-              lastRunStartedAt: baseSession.runtime.lastRunStartedAt ?? timestamp,
-              lastRunFinishedAt: null,
-              lastError: null,
-            }
-          : baseSession.runtime,
-      }
-      const sessions = [
-        nextSession,
-        ...prev.sessions.filter((session) => session.id !== baseSession.id),
-      ]
-      const folders = existingFolder
-        ? prev.folders.map((folder) =>
-            folder.id === event.sessionId
-              ? { ...folder, title: event.title, updatedAt: timestamp }
-              : folder
-          )
-        : [fresh!.folder, ...prev.folders]
-
-      return {
-        ...prev,
-        folders,
-        sessions: sortSessions(sessions),
-        activeFolderId: isFalse(event.activate) ? prev.activeFolderId : event.sessionId,
-      }
-    })
-    bumpConversationVersion()
-    timers.after(0, () => flushSessionCache(event.sessionId), {
-      label: 'flush-session-cache',
-    })
+  const dismissStickyDockItem = useMemoizedFn((itemId: string) => {
+    const session = getActiveSession(getChatState())
+    updateChatSession(session.id, (current) => ({
+      ...current,
+      runtime: {
+        ...current.runtime,
+        stickyDockItems: current.runtime.stickyDockItems.filter((item) => item.id !== itemId),
+      },
+    }))
   })
 
-  useEffect(() => {
-    if (!isDiskSessionHydrated) return
-
-    return rendererIpc.chat.onDevSessionUpsert(upsertGatewayDevSession)
-  }, [isDiskSessionHydrated, upsertGatewayDevSession])
-
-  useEffect(() => {
-    if (!isDiskSessionHydrated) return
-
-    return rendererIpc.chat.onHookSendTask(handleHookSendTask)
-  }, [handleHookSendTask, isDiskSessionHydrated])
-
-  const placeholderSessionRef = useRef<Nullable<{ folder: ChatFolder; session: ChatSession }>>(null)
-  // 占位会话：state 删空后没有真实会话，用一个稳定的占位 folder+成员渲染右侧欢迎页（占位界面）。
-  // 它不在 state.folders 里（侧边栏因此为空）；用户向它写入（发送/输入）时由 updateSession 实体化。
-  // state 非空时清空 ref，下次删空会重新生成一个全新占位（避免复用已实体化的 id）。
-  if (state.folders.isEmpty) {
-    placeholderSessionRef.current ??= createFreshFolder({ kind: 'chat' })
-  } else {
-    placeholderSessionRef.current = null
-  }
-  const currentSession = getActiveSession(state) ?? placeholderSessionRef.current!.session
-  // 当前 folder 的全部成员会话（=各工作区）。右侧切换器据此列出系统/项目/浏览器多工作区。
-  const activeFolderMembers = useMemo(() => {
-    const folder = toNullable(getActiveFolder(state))
-    if (!folder) return [currentSession]
-    const byId = new Map(state.sessions.map((session) => [session.id, session]))
-    const members = folder.memberSessionIds
-      .map((memberId) => byId.get(memberId))
-      .filter((session): session is typeof currentSession => !!session)
-    return members.isEmpty ? [currentSession] : members
-  }, [state, currentSession])
-  const currentWorkspaceSession = useMemo(
-    () =>
-      currentSession,
-    [currentSession]
+  const currentSession = useCurrentChatSession()
+  const queuedSubmissionsBySession = useChatStore((state) => state.queuedSubmissionsBySession)
+  const queueDrainVersion = useChatStore((state) => state.queueDrainVersion)
+  const nextQueuedSubmission = toNullable(
+    selectQueuedSubmissionsForSession(queuedSubmissionsBySession, currentSession.id)[0]
   )
-  // 成员即工作区：当前工作区 context 就是当前会话本身。
-  const currentWorkspaceContext = useMemo(() => toNullable(currentSession), [currentSession])
-  const queuedSubmissions = selectQueuedSubmissionsForSession(
-    queuedSubmissionsBySession,
-    currentSession.id
-  )
-  const queuedMessages = queuedSubmissions.map((item) => item.message)
-  const nextQueuedSubmission = toNullable(queuedSubmissions[0])
-  const activeWorkspaceContextStreamScopeId = getChatStreamScopeId(currentSession.id)
 
   const { isLoading: isLoadingOlderMessages, loadOlderMessages } = useChatMessagePaging({
     sessionId: currentSession.id,
-    stateRef,
-    updateSession,
+    stateRef: chatStateRef,
+    updateSession: updateChatSession,
   })
 
   useChatQueuedSubmissionDrainEffect({
     nextQueuedSubmission,
     currentSessionId: currentSession.id,
-    runtimeStatus: currentWorkspaceSession.runtime.status,
-    contextCompactionStatus: currentWorkspaceSession.runtime.contextCompaction.status,
-    activeWorkspaceContextStreamActive: isSessionStreaming(activeWorkspaceContextStreamScopeId),
+    runtimeStatus: currentSession.runtime.status,
+    contextCompactionStatus: currentSession.runtime.contextCompaction.status,
+    activeWorkspaceContextStreamActive: isSessionStreaming(
+      getChatStreamScopeId(currentSession.id)
+    ),
     sendMessageRef,
     queueDrainVersion,
-    setQueuedSubmissionsBySession,
-    setQueueDrainVersion,
+    setQueuedSubmissionsBySession: setQueuedChatSubmissionsBySession,
+    setQueueDrainVersion: setChatQueueDrainVersion,
   })
 
   useChatSupportedModelsGateEffect({
     chatProvider: chatConfig.provider,
     isChatConfigReady,
-    setState,
+    setState: setChatState,
   })
 
-  // Wait for disk sessions before syncing workspace roots. Otherwise the initial
-  // placeholder session makes disk restore look like a user session switch and
-  // triggers a full project-discovery rescan on startup.
+  // 等磁盘会话水合完成再同步 workspace root，否则启动期的占位会话会被当成用户切换会话，
+  // 触发一次完整的项目发现扫描。
   useChatWorkspaceSessionSyncEffect({
     enabled: isDiskSessionHydrated,
     sessionId: currentSession.id,
     workspaceVersion: currentSession.workspaceVersion,
-    activeWorkspaceContextRootPath: currentWorkspaceSession.rootPath,
-    activeWorkspaceContextBrowserSiteUrl: currentWorkspaceContext?.browserSiteUrl,
-    activeWorkspaceContextSpace: currentWorkspaceSession.space,
+    activeWorkspaceContextRootPath: currentSession.rootPath,
+    activeWorkspaceContextBrowserSiteUrl: currentSession.browserSiteUrl,
+    activeWorkspaceContextSpace: currentSession.space,
     workspaceRootApi: rendererIpc.workspace,
     ensureSessionWorkspacePayloadsHydrated,
   })
   useChatWorkspaceFilesChangedSyncEffect({
     enabled: isDiskSessionHydrated,
-    setState,
+    setState: setChatState,
   })
 
-  useEffect(() => {
-    for (const session of state.sessions) {
-      if (
-        (session.runtime.contextCompaction.status !== 'pending-after-run' &&
-          session.runtime.contextCompaction.status !== 'auto-armed') ||
-        session.isStreaming ||
-        ACTIVE_CHAT_RUN_STATUSES.has(session.runtime.status)
-      ) {
-        continue
-      }
-
-      if (session.runtime.status === 'completed') {
-        void compactSessionContext(
-          session.id,
-          session.runtime.contextCompaction.trigger ?? 'auto'
-        )
-        continue
-      }
-
-      updateSession(session.id, (current) =>
-        updateSessionWorkspaceContext(current, (contextSession) => ({
-          ...contextSession,
-          runtime: {
-            ...contextSession.runtime,
-            contextCompaction: {
-              status: 'failed',
-              trigger: contextSession.runtime.contextCompaction.trigger ?? 'auto',
-              requestedAt: contextSession.runtime.contextCompaction.requestedAt,
-              startedAt: null,
-              finishedAt: Date.now(),
-              error: '任务未正常完成，已取消本次上下文压缩。',
-            },
-          },
-        }))
-      )
-    }
-  }, [compactSessionContext, state.sessions, updateSession])
-
-  useEffect(() => {
-    for (const session of state.sessions) {
-      const compactionStatus = session.runtime.contextCompaction.status
-      if (
-        compactionStatus === 'pending-after-run' ||
-        compactionStatus === 'auto-armed' ||
-        compactionStatus === 'compacting' ||
-        compactionStatus === 'failed' ||
-        compactingScopeIdsRef.current.has(getChatStreamScopeId(session.id))
-      ) {
-        continue
-      }
-
-      const boundary = resolveLatestRunCompactionBoundary(session.messages)
-      if (!boundary) {
-        continue
-      }
-
-      if (
-        session.contextView?.sourceLastMessageId === boundary.sourceLastMessageId &&
-        session.contextView.coveredMessageCount >= boundary.sourceMessageCount
-      ) {
-        continue
-      }
-
-      const usage = buildChatContextUsageSnapshot({
-        messages: session.messages,
-        turnContexts: session.turnContexts,
-        lastRuntimeEstimate: session.runtime.lastContextUsageEstimate,
-        selectedModel: session.selectedModel || chatConfig.model,
-        systemPromptAppend: chatConfig.systemPromptAppend,
-      })
-      if (!usage || usage.percent < ContextUsageCompactionPercent) {
-        continue
-      }
-
-      if (session.isStreaming || ACTIVE_CHAT_RUN_STATUSES.has(session.runtime.status)) {
-        updateSession(session.id, (current) =>
-          updateSessionWorkspaceContext(current, (contextSession) => ({
-            ...contextSession,
-            runtime: {
-              ...contextSession.runtime,
-              contextCompaction: {
-                status: 'auto-armed',
-                trigger: 'auto',
-                requestedAt: contextSession.runtime.contextCompaction.requestedAt ?? Date.now(),
-                startedAt: null,
-                finishedAt: null,
-                error: null,
-              },
-            },
-          }))
-        )
-        continue
-      }
-
-      void compactSessionContext(session.id, 'auto')
-    }
-  }, [
-    chatConfig.model,
-    chatConfig.systemPromptAppend,
-    compactSessionContext,
-    state.sessions,
-    updateSession,
-  ])
-
-  const sessionListItems = useStableChatSessionListItems(state.sessions, state.folders)
-  const sessionFolderGroups = useMemo(
-    () => toSidebarFolderGroups(state.sessions, state.folders),
-    [state.sessions, state.folders]
-  )
-  const currentSessionValue = useMemo<ChatContextCurrentSessionSlice>(
-    () => ({
-      sessions: state.sessions,
-      activeSessionId: state.activeFolderId,
-      currentSession: currentWorkspaceSession,
-      activeFolderMembers,
-      hasConversation: state.folders.length > 0,
-      messages: currentWorkspaceSession.messages,
-      queuedMessages,
-      isStreaming: currentWorkspaceSession.isStreaming,
-      runtime: currentWorkspaceSession.runtime,
-      trace: currentWorkspaceSession.trace,
-      turnContexts: currentWorkspaceSession.turnContexts,
-      executionGraph: currentWorkspaceSession.executionGraph,
-      conversationVersion,
-    }),
-    [
-      activeFolderMembers,
-      conversationVersion,
-      currentWorkspaceSession,
-      queuedMessages,
-      state.activeFolderId,
-      state.sessions,
-    ]
-  )
-  const actionsValue = useMemo<ChatContextActionSlice>(
+  // @arch-guard:suspend velaros/code-style/prefer-meaningful-use-memo 理由：Context value 需要引用稳定；Provider 随 store 每次变更重渲染，不缓存会击穿全部动作消费方。
+  const actionsValue = useMemo<ChatRuntimeActionsContextValue>(
     () => ({
       sendMessage,
       restoreContextView,
@@ -1207,20 +278,6 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
       rewindToMessage,
       appendMemorySaveCard,
       dismissStickyDockItem,
-    }),
-    [
-      appendMemorySaveCard,
-      dismissStickyDockItem,
-      resolveConfirmation,
-      restoreContextView,
-      rewindToMessage,
-      sendMessage,
-      stopStreaming,
-      translateThinkingBlock,
-    ]
-  )
-  const sessionActionsValue = useMemo<ChatContextSessionActionSlice>(
-    () => ({
       startNewChat: sessionActions.startNewChat,
       startNewDevSession: sessionActions.startNewDevSession,
       ensureSessionKind: sessionActions.ensureSessionKind,
@@ -1234,80 +291,60 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
         sessionActions.selectOrCreateActiveSessionSystemWorkspaceContext,
       addWorkspaceToFolder: sessionActions.addWorkspaceToFolder,
       bindActiveSessionProject: sessionActions.bindActiveSessionProject,
+      reorderSidebarFolders: sessionActions.reorderSidebarFolders,
+      setSidebarFolderPinned: sessionActions.setSidebarFolderPinned,
       setSessionGoalMode: sessionActions.setSessionGoalMode,
       setSessionPureChatMode: sessionActions.setSessionPureChatMode,
       setSessionModel: sessionActions.setSessionModel,
       setSessionModelSelection: sessionActions.setSessionModelSelection,
       renameSession: sessionActions.renameSession,
       deleteSession: sessionActions.deleteSession,
+      deletingSessionId: sessionActions.deletingSessionId,
+      isLoadingOlderMessages,
+      loadOlderMessages,
     }),
     [
+      appendMemorySaveCard,
+      dismissStickyDockItem,
+      isLoadingOlderMessages,
+      loadOlderMessages,
+      resolveConfirmation,
+      restoreContextView,
+      rewindToMessage,
+      sendMessage,
       sessionActions.addWorkspaceToFolder,
       sessionActions.bindActiveSessionProject,
       sessionActions.deleteSession,
+      sessionActions.deletingSessionId,
       sessionActions.ensureSessionKind,
       sessionActions.renameSession,
+      sessionActions.reorderSidebarFolders,
       sessionActions.selectActiveSessionWorkspaceContext,
       sessionActions.selectOrCreateActiveSessionBrowserWorkspaceContext,
       sessionActions.selectOrCreateActiveSessionProjectWorkspaceContext,
       sessionActions.selectOrCreateActiveSessionSystemWorkspaceContext,
       sessionActions.selectSession,
       sessionActions.setSessionGoalMode,
+      sessionActions.setSidebarFolderPinned,
       sessionActions.setSessionModel,
       sessionActions.setSessionModelSelection,
       sessionActions.setSessionPureChatMode,
       sessionActions.startNewChat,
       sessionActions.startNewDevSession,
-    ]
-  )
-  const sessionListValue = useMemo<ChatSessionListContextValue>(() => {
-    const activeSessionIsStreaming = sessionListItems.some(
-      (session) => session.id === state.activeFolderId && session.isStreaming
-    )
-
-    return {
-      sessions: sessionListItems,
-      folderGroups: sessionFolderGroups,
-      activeSessionId: state.activeFolderId,
-      activeMemberSessionId: currentWorkspaceSession.id,
-      isStreaming: activeSessionIsStreaming,
-      deletingSessionId: sessionActions.deletingSessionId,
-    }
-  }, [
-    currentWorkspaceSession.id,
-    sessionFolderGroups,
-    sessionActions.deletingSessionId,
-    sessionListItems,
-    state.activeFolderId,
-  ])
-  const pagingValue = useMemo<ChatContextPagingSlice>(
-    () => ({
-      hasOlderMessages: (currentWorkspaceSession.messagePaging?.loadedFromIndex ?? 0) > 0,
-      isLoadingOlderMessages,
-      loadOlderMessages,
-    }),
-    [
-      currentWorkspaceSession.messagePaging?.loadedFromIndex,
-      isLoadingOlderMessages,
-      loadOlderMessages,
+      stopStreaming,
+      translateThinkingBlock,
     ]
   )
 
   return (
-    <ChatActionsContext.Provider value={actionsValue}>
-      <ChatSessionActionsContext.Provider value={sessionActionsValue}>
-        <ChatSessionListContext.Provider value={sessionListValue}>
-          <ChatCurrentSessionContext.Provider value={currentSessionValue}>
-            <ChatPagingContext.Provider value={pagingValue}>{children}</ChatPagingContext.Provider>
-          </ChatCurrentSessionContext.Provider>
-        </ChatSessionListContext.Provider>
-      </ChatSessionActionsContext.Provider>
-    </ChatActionsContext.Provider>
+    <ChatRuntimeActionsContext.Provider value={actionsValue}>
+      {children}
+    </ChatRuntimeActionsContext.Provider>
   )
 }
 
-function useRequiredChatContext<T>(context: React.Context<Nullable<T>>): T {
-  const value = useContext(context)
+function useRequiredChatActions(): ChatRuntimeActionsContextValue {
+  const value = useContext(ChatRuntimeActionsContext)
 
   if (!value) {
     throw new RendererError('useChat must be used within ChatProvider')
@@ -1316,34 +353,94 @@ function useRequiredChatContext<T>(context: React.Context<Nullable<T>>): T {
   return value
 }
 
+/**
+ * 侧边栏低频切片：派生列表项/分组后按值比较，消息级高频变更（流式 delta 等）不触发
+ * 消费方重渲染，仅列表结构/标题/流式标记变化时更新。
+ */
+function selectChatSessionListStateSlice(state: ChatStoreState): ChatSessionListStateSlice {
+  const items = aggregateFolderListItems(state.chat.sessions, state.chat.folders)
+  return {
+    sessions: items,
+    folderGroups: toSidebarFolderGroups(state.chat.sessions, state.chat.folders),
+    activeSessionId: state.chat.activeFolderId,
+    activeMemberSessionId: getCurrentChatSession(state).id,
+    isStreaming: items.some(
+      (item) => item.id === state.chat.activeFolderId && item.isStreaming
+    ),
+  }
+}
+
 function useChatSessionList(): ChatSessionListContextValue & ChatContextSessionActionSlice {
-  const sessionList = useRequiredChatContext(ChatSessionListContext)
-  const sessionActions = useRequiredChatContext(ChatSessionActionsContext)
+  const actions = useRequiredChatActions()
+  const listSlice = useStoreWithEqualityFn(
+    chatStore,
+    selectChatSessionListStateSlice,
+    areChatSessionListStateSlicesEqual
+  )
 
   return {
-    ...sessionList,
-    ...sessionActions,
+    ...actions,
+    ...listSlice,
+    deletingSessionId: actions.deletingSessionId,
   }
 }
 
 function useChat(): UseChatReturn {
-  const currentSessionContext = useRequiredChatContext(ChatCurrentSessionContext)
-  const actionsContext = useRequiredChatContext(ChatActionsContext)
-  const sessionActionsContext = useRequiredChatContext(ChatSessionActionsContext)
-  const sessionListContext = useRequiredChatContext(ChatSessionListContext)
-  const pagingContext = useRequiredChatContext(ChatPagingContext)
+  const actions = useRequiredChatActions()
+  const chat = useChatStore((state) => state.chat)
+  const conversationVersion = useChatStore((state) => state.conversationVersion)
+  const queuedSubmissionsBySession = useChatStore((state) => state.queuedSubmissionsBySession)
+  const currentSession = useCurrentChatSession()
+
+  // 当前 folder 的全部成员会话（=各工作区）。右侧切换器据此列出系统/项目/浏览器多工作区。
+  const activeFolderMembers = useMemo(() => {
+    const folder = toNullable(getActiveFolder(chat))
+    if (!folder) return [currentSession]
+    const byId = new Map(chat.sessions.map((session) => [session.id, session]))
+    const members = folder.memberSessionIds
+      .map((memberId) => byId.get(memberId))
+      .filter((session): session is typeof currentSession => !!session)
+    return members.isEmpty ? [currentSession] : members
+  }, [chat, currentSession])
+
+  const queuedMessages = useMemo(
+    () =>
+      selectQueuedSubmissionsForSession(queuedSubmissionsBySession, currentSession.id).map(
+        (item) => item.message
+      ),
+    [currentSession.id, queuedSubmissionsBySession]
+  )
 
   return {
-    ...currentSessionContext,
-    ...actionsContext,
-    ...sessionActionsContext,
-    deletingSessionId: sessionListContext.deletingSessionId,
-    ...pagingContext,
+    ...actions,
+    sessions: chat.sessions,
+    activeSessionId: chat.activeFolderId,
+    currentSession,
+    activeFolderMembers,
+    hasConversation: chat.folders.length > 0,
+    messages: currentSession.messages,
+    queuedMessages,
+    isStreaming: currentSession.isStreaming,
+    interactionState: resolveChatSessionInteractionState(currentSession),
+    runtime: currentSession.runtime,
+    trace: currentSession.trace,
+    turnContexts: currentSession.turnContexts,
+    executionGraph: currentSession.executionGraph,
+    conversationVersion,
+    hasOlderMessages: (currentSession.messagePaging?.loadedFromIndex ?? 0) > 0,
   }
 }
 
 export { ChatProvider, useChat, useChatSessionList }
 export type { ChatSessionListItem } from './chatContext'
+export type { ChatSessionInteractionState } from '@hooks/chat/runtime/models/chatRuntimeLifecycle'
+export {
+  isChatInteractionAwaiting,
+  isChatInteractionBusy,
+  isChatInteractionRunActive,
+  resolveChatInteractionState,
+  resolveChatSessionInteractionState,
+} from '@hooks/chat/runtime/models/chatRuntimeLifecycle'
 export type {
   ChatMessageRunMarker,
   ChatMessageRunMarkerStatus,

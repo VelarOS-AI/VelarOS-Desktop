@@ -10,6 +10,7 @@ import {
   deleteMemoriesAfterCheckpoint,
   rollbackRemovedMessageFileChanges,
 } from '@hooks/chat/runtime/effects/chatExecutionRewindEffects'
+import { isChatSessionBusy } from '@hooks/chat/runtime/models/chatRuntimeLifecycle'
 import { isChatStreamActive } from '@hooks/chat/runtime/models/chatStreamingStore'
 import type { ChatSession, ChatState } from '@hooks/chat/runtime/models/chatTypes'
 import { readMessage } from '@/i18n'
@@ -54,11 +55,7 @@ export function useChatExecutionStopRewind({
     ): Promise<Nullable<ChatMessage>> => {
       const currentSession = getActiveSession(stateRef.current)
       const hasActiveRun =
-        isChatStreamActive(currentSession.id) ||
-        currentSession.isStreaming ||
-        currentSession.runtime.status === 'running' ||
-        currentSession.runtime.status === 'awaiting-confirmation' ||
-        currentSession.runtime.status === 'awaiting-input'
+        isChatStreamActive(currentSession.id) || isChatSessionBusy(currentSession)
 
       if (hasActiveRun) {
         throw new AppError('VALIDATION', readMessage(locale, 'chat.rewindWhileActive'))

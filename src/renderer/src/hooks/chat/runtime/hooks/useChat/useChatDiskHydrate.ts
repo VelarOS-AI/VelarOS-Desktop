@@ -1,8 +1,12 @@
-import { useEffect, useState } from 'react'
+import { useEffect } from 'react'
 import type { Dispatch, SetStateAction } from 'react'
 
 import type { ThinkingDepth } from '@velaros/core/types'
 
+import {
+  setChatDiskSessionHydrated,
+  useChatStore,
+} from '@hooks/chat/runtime/models/chatStore'
 import type { ChatSession, ChatState } from '@hooks/chat/runtime/models/chatTypes'
 import { hydrateDebugTraceStoreFromSessions } from '@hooks/debug/debugTraceSessionStore'
 import { useMonotonicAsyncRequest } from '@hooks/generic'
@@ -29,10 +33,6 @@ function resolveActiveFolderId(
   )
 }
 
-interface UseChatDiskHydrateOptions {
-  initiallyHydrated?: boolean
-}
-
 function selectMergedActiveSessionId(
   prev: ChatState,
   merged: ChatSession[],
@@ -47,11 +47,10 @@ function selectMergedActiveSessionId(
 
 export function useChatDiskHydrateEffect(
   defaultRunStrategy: ThinkingDepth,
-  setState: Dispatch<SetStateAction<ChatState>>,
-  options: UseChatDiskHydrateOptions = {}
+  setState: Dispatch<SetStateAction<ChatState>>
 ): boolean {
-  const initiallyHydrated = isTrue(options.initiallyHydrated)
-  const [isHydrated, setIsHydrated] = useState(initiallyHydrated)
+  // 水合标记放 store：HMR 重挂载后不重复触发磁盘加载，依赖它的副作用也能拿到一致值。
+  const isHydrated = useChatStore((state) => state.diskSessionHydrated)
   const {
     abandonInFlightRequests: abandonDiskSessionHydrate,
     completeIfActive: completeDiskSessionHydrateIfActive,
@@ -60,7 +59,7 @@ export function useChatDiskHydrateEffect(
   } = useMonotonicAsyncRequest()
 
   useEffect(() => {
-    if (initiallyHydrated) return
+    if (isHydrated) return
 
     const generation = startDiskSessionHydrate()
 
@@ -108,7 +107,7 @@ export function useChatDiskHydrateEffect(
       })
       .finally(() => {
         completeDiskSessionHydrateIfActive(generation, () => {
-          setIsHydrated(true)
+          setChatDiskSessionHydrated(true)
         })
       })
 

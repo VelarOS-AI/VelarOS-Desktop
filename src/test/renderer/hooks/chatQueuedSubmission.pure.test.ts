@@ -137,10 +137,10 @@ test('chat streaming store has no legacy session-level migration path', () => {
 test('queued drain is blocked only by the active workspace context stream', () => {
   const source = readFileSync(UseChatIndexSourcePath, 'utf8')
 
-  assert.match(source, /const activeWorkspaceContextStreamScopeId\s*=\s*getChatStreamScopeId/u)
+  // member=session：drain 闸门按当前成员会话的 stream scope 判断，而不是 source session 聚合。
   assert.match(
     source,
-    /activeWorkspaceContextStreamActive:\s*isSessionStreaming\(activeWorkspaceContextStreamScopeId\)/u
+    /activeWorkspaceContextStreamActive:\s*isSessionStreaming\(\s*getChatStreamScopeId\(currentSession\.id\)\s*\)/u
   )
   assert.doesNotMatch(
     source,
@@ -151,13 +151,10 @@ test('queued drain is blocked only by the active workspace context stream', () =
 test('queued drain reads the active workspace context runtime, not the source session runtime', () => {
   const source = readFileSync(UseChatIndexSourcePath, 'utf8')
 
-  assert.match(source, /runtimeStatus:\s*currentWorkspaceSession\.runtime\.status/u)
+  // member=session：currentSession 即活跃工作区成员（useCurrentChatSession → getActiveSession）。
+  assert.match(source, /getActiveSession\(chat\)/u)
+  assert.match(source, /runtimeStatus:\s*currentSession\.runtime\.status/u)
   assert.match(
-    source,
-    /contextCompactionStatus:\s*currentWorkspaceSession\.runtime\.contextCompaction\.status/u
-  )
-  assert.doesNotMatch(source, /runtimeStatus:\s*currentSession\.runtime\.status/u)
-  assert.doesNotMatch(
     source,
     /contextCompactionStatus:\s*currentSession\.runtime\.contextCompaction\.status/u
   )

@@ -14,7 +14,6 @@ import {
 } from '@hooks/chat/runtime/ipc/chatExecutionIpcEffects'
 import { triggerInitSessionBranch } from '@hooks/chat/runtime/ipc/chatSessionIpcEffects'
 import {
-  ACTIVE_CHAT_RUN_STATUSES,
   clearInactiveStreamingFlag,
   hasStaleStreamClaim,
   hasStaleUserAbortForFreshSend,
@@ -186,9 +185,9 @@ export function useChatExecutionSendMessage({
     const hasSerializedText = !submission.serialized.textBlocks.isEmpty
     const shouldAppendUserMessage = !normalizedText.isBlank || hasAttachments || hasSerializedText
 
+    // 会话仍声称在跑（未过期的 stream claim）但底层流与缓冲都已不存在 → 孤儿声明，修复后放行发送。
     const orphanStreamClaim =
-      currentSession.isStreaming &&
-      ACTIVE_CHAT_RUN_STATUSES.has(currentSession.runtime.status) &&
+      !hasStaleStreamClaim(currentSession) &&
       !isChatStreamActive(sessionId) &&
       !chatStreamingStore.streamSessions.has(streamScopeId)
 

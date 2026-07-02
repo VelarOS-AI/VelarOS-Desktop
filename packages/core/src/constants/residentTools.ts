@@ -15,6 +15,7 @@ function isHiddenToolSpaceToolName(toolName: string): boolean {
 const AlwaysResidentGlobalToolNames = [
   'visualize_read_me',
   'show_widget',
+  'action_card_read_me',
 ] as const
 
 const TinyResidentBootstrapToolNames = [

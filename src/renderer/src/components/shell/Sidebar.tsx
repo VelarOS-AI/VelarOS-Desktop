@@ -36,8 +36,8 @@ import { useI18n } from '@/i18n'
 import { SidebarHeader } from './sidebar/SidebarHeader'
 import { SidebarNavigation } from './sidebar/SidebarNavigation'
 import { SidebarSessionList } from './sidebar/SidebarSessionList'
-import { SidebarSessionWorkspaceIcon } from './sidebar/SidebarSessionWorkspaceIcon'
 import type { SidebarControl } from './sidebar/sidebarSessionList.shared'
+import { SidebarSessionWorkspaceIcon } from './sidebar/SidebarSessionWorkspaceIcon'
 
 import styles from '@/styles/components/shell/Sidebar.module.css'
 
@@ -123,21 +123,7 @@ export function Sidebar({ control }: SidebarProps): ReactElement {
   const { debugFeaturesEnabled } = useRendererPreferences()
   const pageGateContext: PageGateContext = { debugFeaturesEnabled }
   const visibleNavigationPages = getVisibleNavigationPageDefinitions(pageGateContext)
-  const {
-    sessions,
-    folderGroups,
-    activeSessionId,
-    activeMemberSessionId,
-    isStreaming,
-    deletingSessionId,
-    ensureSessionKind,
-    selectSession,
-    startNewChat,
-    startNewDevSession,
-    addWorkspaceToFolder,
-    renameSession,
-    deleteSession,
-  } = useChatSessionList()
+  const chatSessionList = useChatSessionList()
   const {
     editingSessionId,
     editingItemId,
@@ -150,7 +136,7 @@ export function Sidebar({ control }: SidebarProps): ReactElement {
     toggleMenu,
     closeMenu,
   } = useSidebarSessionState({
-    renameSession,
+    renameSession: chatSessionList.renameSession,
   })
   const routeToDefaultPage = (): void => {
     onNavigate(DefaultPageId)
@@ -165,7 +151,7 @@ export function Sidebar({ control }: SidebarProps): ReactElement {
     routeToDefaultPage()
   }
   const navigateToSessionKind = (kind: PageSessionKind): void => {
-    ensureSessionKind(kind)
+    chatSessionList.ensureSessionKind(kind)
     routeToSessionKind(kind)
   }
   const navigateToPage = (pageId: PageId): void => {
@@ -177,7 +163,7 @@ export function Sidebar({ control }: SidebarProps): ReactElement {
     }
 
     if (pageDefinition.sessionKind) {
-      ensureSessionKind(pageDefinition.sessionKind)
+      chatSessionList.ensureSessionKind(pageDefinition.sessionKind)
     }
 
     onNavigate(pageId)
@@ -192,23 +178,25 @@ export function Sidebar({ control }: SidebarProps): ReactElement {
   const sessionPane = resolveSidebarSessionPane({
     activePageDefinition,
     pageGateContext,
-    sessions,
+    sessions: chatSessionList.sessions,
   })
   // folder 分组按当前页 session 类型过滤（chat / dev 各自的 folder）。
-  const paneFolderGroups = folderGroups.filter((group) => group.kind === sessionPane.mode)
+  const paneFolderGroups = chatSessionList.folderGroups.filter(
+    (group) => group.kind === sessionPane.mode
+  )
   const crewAgentRunGroups = resolveActiveSidebarCrewAgentRunGroups({
-    activeSessionId,
-    sessions,
+    activeSessionId: chatSessionList.activeSessionId,
+    sessions: chatSessionList.sessions,
   })
   const activeSessionKind = sessionPane.mode
   const startNewSessionByKind = (kind: PageSessionKind): string => {
     if (kind === 'dev') {
-      const sessionId = startNewDevSession()
+      const sessionId = chatSessionList.startNewDevSession()
       routeToSessionKind('dev')
       return sessionId
     }
 
-    const sessionId = startNewChat()
+    const sessionId = chatSessionList.startNewChat()
     routeToSessionKind('chat')
     return sessionId
   }
@@ -222,15 +210,17 @@ export function Sidebar({ control }: SidebarProps): ReactElement {
       return startNewSessionByKind(kind)
     },
     onAddWorkspaceToFolder: (folderId: string, space: WorkspaceSpaceKind): void => {
-      void addWorkspaceToFolder(folderId, space).then((added) => {
+      void chatSessionList.addWorkspaceToFolder(folderId, space).then((added) => {
         if (!added) return
         routeToSessionKind(activeSessionKind ?? 'chat')
         // 浏览器工作区:成员已建好,翻开浏览器起始页进入浏览器视图。
         if (space === WorkspaceSpaceKind.Browser) onShowBrowserStartPage?.()
       })
     },
-    onSelectSession: selectSession,
-    onDeleteSession: deleteSession,
+    onReorderFolders: chatSessionList.reorderSidebarFolders,
+    onSetFolderPinned: chatSessionList.setSidebarFolderPinned,
+    onSelectSession: chatSessionList.selectSession,
+    onDeleteSession: chatSessionList.deleteSession,
     onTerminateSessionBackgroundTasks: terminateSessionBackgroundTasks,
     onBeginRename: beginRename,
     onCommitRename: commitRename,
@@ -272,10 +262,10 @@ export function Sidebar({ control }: SidebarProps): ReactElement {
                 sessions: sessionPane.sessions,
                 folderGroups: paneFolderGroups,
                 newSessionKind: activeSessionKind,
-                activeSessionId,
-                activeMemberSessionId,
-                isDeleteDisabled: isStreaming,
-                deletingSessionId,
+                activeSessionId: chatSessionList.activeSessionId,
+                activeMemberSessionId: chatSessionList.activeMemberSessionId,
+                isDeleteDisabled: chatSessionList.isStreaming,
+                deletingSessionId: chatSessionList.deletingSessionId,
                 state: sessionListState,
                 actions: sessionListActions,
               }}

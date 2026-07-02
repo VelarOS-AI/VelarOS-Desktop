@@ -554,6 +554,9 @@ export const zhCNMessages = {
     newSessionInFolder: '在文件夹中新建会话',
     newConversationTitle: '新会话',
     addWorkspaceToFolder: '在此目录添加工作区',
+    reorderFolder: '拖拽调整文件夹顺序',
+    pinFolder: '置顶文件夹',
+    unpinFolder: '取消置顶文件夹',
     defaultFolderName: '新建文件夹',
     sessionSearchTitle: '搜索会话',
     sessionSearchAriaLabel: '搜索会话',
@@ -2169,6 +2172,7 @@ export const zhCNMessages = {
     wizardIncomplete: '还有未作答的问题',
     wizardSingle: '单选',
     wizardMulti: '多选',
+    submit: '提交',
   },
   sessionStickyDock: {
     barLabel: '会话提醒',
@@ -2827,6 +2831,7 @@ export const zhCNMessages = {
       show_user_action_card: '推送行动卡片',
       show_user_action_cards: '推送动作卡片组',
       ask_user: '提问卡',
+      action_card_read_me: '动作卡用法',
       propose_scheduled_task: '提议定时任务',
       recall_context: '找回上下文',
       update_plan: '计划',
@@ -3011,6 +3016,8 @@ export const zhCNMessages = {
         '展示一张或多张用户动作卡片；可配置动作、阻塞行为、表单预设/JSON 表单和可选超时。',
       ask_user:
         '在决策分叉处给用户几道带选项的问题让其拍板；用户选完把所选回传，用于在多个可行方案间选择。',
+      action_card_read_me:
+        '读取 show_user_action_cards 的完整用法（卡片字段、表单字段类型、preset/guided/expert 形态）。',
       propose_scheduled_task:
         '在对话中提议创建一条定时任务，弹出可编辑确认卡，用户复核/修改并确认后才创建。',
       recall_context:

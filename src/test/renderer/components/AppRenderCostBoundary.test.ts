@@ -136,12 +136,10 @@ test('Sidebar uses the low-frequency chat session list slice during streaming', 
   const sidebarSharedSource = readFileSync(SidebarSharedSourcePath, 'utf8')
   const sidebarRowSource = readFileSync(SidebarRowSourcePath, 'utf8')
 
-  assert.match(chatContextSource, /ChatSessionListContext/u)
-  assert.match(chatContextSource, /ChatCurrentSessionContext/u)
-  assert.match(chatContextSource, /ChatActionsContext/u)
-  assert.match(chatProviderSource, /<ChatActionsContext\.Provider/u)
-  assert.match(chatProviderSource, /<ChatSessionListContext\.Provider/u)
-  assert.match(chatProviderSource, /<ChatCurrentSessionContext\.Provider/u)
+  // store 架构：动作走单一 Context，列表状态走带值比较的低频 selector 切片。
+  assert.match(chatContextSource, /ChatRuntimeActionsContext/u)
+  assert.match(chatProviderSource, /<ChatRuntimeActionsContext\.Provider/u)
+  assert.match(chatProviderSource, /useStoreWithEqualityFn\(\s*chatStore,\s*selectChatSessionListStateSlice,\s*areChatSessionListStateSlicesEqual\s*\)/u)
   assert.match(sidebarSource, /useChatSessionList/u)
   assert.doesNotMatch(sidebarSource, /useChat\(\)/u)
   assert.doesNotMatch(sidebarSharedSource, /import type \{ ChatSession \}/u)

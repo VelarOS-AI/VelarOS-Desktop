@@ -80,8 +80,8 @@
 }
 
 .cardIconInput:global(.velar-action-card-icon) {
-  background: color-mix(in srgb, var(--control-checked) 10%, transparent);
-  color: var(--status-blue);
+  background: color-mix(in srgb, var(--status-teal) 12%, transparent);
+  color: var(--status-teal);
 }
 
 .dismissButton {
@@ -120,12 +120,20 @@
 }
 
 .choiceCard :global(.velar-action-card-body) {
+  position: relative;
   align-items: stretch;
 }
 
 .choiceCard :global(.velar-action-card-main) {
   width: 100%;
   min-width: 0;
+}
+
+/* 选择卡的动作区（跳过）脱离流、绝对定位到右上角，让选项列表占满整卡宽度。 */
+.choiceCard :global(.velar-action-card-actions) {
+  position: absolute;
+  top: 0;
+  right: 0;
 }
 
 .card :global(.velar-action-card-title) {
@@ -165,7 +173,7 @@
 }
 
 .actions {
-  gap: 8px;
+  gap: 2px;
 }
 
 .choiceActionList {
@@ -182,7 +190,7 @@
   width: 100%;
   min-height: 42px;
   padding: 8px 10px;
-  border: 1px solid transparent;
+  border: 0;
   border-radius: var(--ui-radius-control);
   background: transparent;
   color: var(--foreground);
@@ -190,13 +198,11 @@
   cursor: pointer;
   transition:
     background 0.16s ease,
-    border-color 0.16s ease,
     color 0.16s ease;
 }
 
 .choiceActionButton:hover:not(:disabled),
 .choiceActionButton:focus-visible {
-  border-color: var(--border);
   background: var(--background-muted);
 }
 
@@ -265,13 +271,16 @@
   color: color-mix(in srgb, var(--status-red) 86%, var(--foreground));
 }
 
-.actionTextButton {
+/* 动作区里的文字按钮（确认/取消/跳过…）贴合内容宽度，配对紧凑（对齐确认卡）。 */
+.actionTextButton,
+.skipTextButton {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 5px;
-  min-width: 64px;
+  min-width: 0;
   height: 30px;
-  padding-inline: 10px;
+  padding-inline: 8px;
   border: 0;
   border-radius: var(--ui-radius-control);
   background: transparent;
@@ -285,6 +294,27 @@
   font-weight: 650;
   text-align: center;
   white-space: nowrap;
+}
+
+/* 对齐确认卡（ChatConfirmationCard）的配色：正向动作绿、拒绝红。 */
+.actionApprove:global(.velar-button) {
+  color: var(--status-green);
+}
+
+.actionApprove:global(.velar-button:hover),
+.actionApprove:global(.velar-button:focus-visible) {
+  color: color-mix(in srgb, var(--status-green) 82%, var(--foreground));
+  background: transparent;
+}
+
+.actionReject:global(.velar-button) {
+  color: var(--status-red);
+}
+
+.actionReject:global(.velar-button:hover),
+.actionReject:global(.velar-button:focus-visible) {
+  color: color-mix(in srgb, var(--status-red) 82%, var(--foreground));
+  background: transparent;
 }
 
 .actionTextButton:global(.velar-button):hover:not(:disabled),
@@ -313,10 +343,42 @@
 }
 
 .formStack,
-.formGrid {
+.formGrid,
+.formCompact {
   @apply grid;
   gap: 12px;
   margin-top: 10px;
+}
+
+/* 紧凑网格：短字段自动并排，长字段（.formFieldFull）独占整行，减少大片留白。 */
+.formCompact {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+  gap: 10px 14px;
+}
+
+.formFieldFull {
+  grid-column: 1 / -1;
+}
+
+/* 表单卡：无图标/标题/描述，只有表单内容 + 右下角提交按钮。 */
+.formCardPanel {
+  @apply grid w-full min-w-0;
+  max-width: 760px;
+  padding: 12px 14px;
+  border-radius: var(--ui-radius-panel);
+  background: var(--surface-interaction-card);
+}
+
+.formCardPanel > .formStack:first-child,
+.formCardPanel > .formGrid:first-child,
+.formCardPanel > .formCompact:first-child {
+  margin-top: 0;
+}
+
+/* 表单卡的提交按钮：内容下方、右下角。 */
+.formSubmitRow {
+  @apply flex justify-end;
+  margin-top: 12px;
 }
 
 .formGrid {
@@ -348,7 +410,7 @@
 }
 
 .formTextarea {
-  min-height: 78px;
+  min-height: 58px;
 }
 
 .formHelp,

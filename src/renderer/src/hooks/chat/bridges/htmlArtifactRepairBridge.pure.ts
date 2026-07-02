@@ -6,6 +6,10 @@ import {
   type HtmlArtifactRuntimeError,
 } from '@velaros/html-artifacts'
 
+import {
+  isChatInteractionBusy,
+  resolveChatInteractionState,
+} from '../runtime/models/chatRuntimeLifecycle'
 import type { ChatRuntimeState } from '../runtime/models/chatTypes'
 
 export interface HtmlArtifactRepairErrorInput extends HtmlArtifactRuntimeError {
@@ -49,11 +53,6 @@ export interface ResolveNextHtmlArtifactRepairResult {
   state: HtmlArtifactRepairSchedulerState
 }
 
-const BusyRuntimeStatuses = new Set<ChatRuntimeState['status']>([
-  'running',
-  'awaiting-confirmation',
-  'awaiting-input',
-])
 const DefaultRepairLimits = {
   maxDispatchesPerArtifact: 2,
   maxErrorMessageLength: 2_000,
@@ -167,7 +166,7 @@ function findArtifactBlock(
 }
 
 function isRuntimeBusy(input: ResolveNextHtmlArtifactRepairInput): boolean {
-  return input.isStreaming || BusyRuntimeStatuses.has(input.runtimeStatus)
+  return isChatInteractionBusy(resolveChatInteractionState(input.isStreaming, input.runtimeStatus))
 }
 
 function hasRepairInFlight(input: ResolveNextHtmlArtifactRepairInput): boolean {

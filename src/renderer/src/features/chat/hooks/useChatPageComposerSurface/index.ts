@@ -6,16 +6,17 @@
  *   └─ buildChatPageComposerControl             → 将接线映射为组合器控制对象
  */
 
+import { readStringScalar } from '@utils'
+
 import type { BrowserElementSelection, ChatMessage, UserActionCardResult } from '@velaros/core/types'
 
 import type { ChatComposerControl } from '@components/chat/composer/ChatComposer'
 import type { QueuedComposerDraft } from '@hooks/chat/composer/useQueuedComposerDrafts'
-import { readStringScalar } from '@utils'
+import { rendererIpc } from '@/ipc'
 
 import { buildChatPageComposerControl } from './buildChatPageComposerControl'
 import type { UseChatPageComposerSurfaceParams } from './composerSurfaceParams'
 import { useChatPageComposerDraftQueueSubmission } from './useChatPageComposerDraftQueueSubmission'
-import { rendererIpc } from '@/ipc'
 
 export {
   type ChatComposerCapabilities,

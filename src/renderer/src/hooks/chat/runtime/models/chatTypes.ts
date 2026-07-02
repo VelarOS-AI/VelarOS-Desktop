@@ -384,6 +384,10 @@ export interface ChatSession {
   /** 从所属 folder 反范式下来的会话类型（chat/dev）；folder 内成员一致、创建即固定。 */
   kind: ChatSessionKind
   title: string
+  /** 所属 folder 的侧边栏置顶状态，持久化在成员会话上用于启动恢复。 */
+  isPinned: boolean
+  /** 所属 folder 的侧边栏手动排序序号；null 表示回退到 createdAt 排序。 */
+  sidebarOrder: Nullable<number>
   space: WorkspaceSpaceKind
   rootPath: Nullable<string>
   browserSiteUrl: Nullable<string>
@@ -433,6 +437,10 @@ export interface ChatFolder {
   kind: ChatSessionKind
   title: string
   titleManuallyEdited: boolean
+  /** 侧边栏置顶状态。 */
+  isPinned: boolean
+  /** 侧边栏手动排序序号；null 表示回退到 createdAt 排序。 */
+  sidebarOrder: Nullable<number>
   createdAt: number
   updatedAt: number
   /** 成员会话 id（每个成员一个固定工作区）。 */

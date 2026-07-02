@@ -53,6 +53,31 @@ export function toChatSessionListItems(session: ChatSession): ChatSessionListIte
 }
 
 /**
+ * 每个 folder 在侧边栏折叠成一行：把同 folderId 的成员项收敛为「活跃成员」那一项
+ * （无活跃标记则取首个）。切换工作区只更新该 folder 的行，而不再多冒一行。
+ */
+export function aggregateFolderListItems(
+  sessions: readonly ChatSession[],
+  folders: readonly ChatFolder[]
+): ChatSessionListItem[] {
+  const activeMemberByFolder = new Map(
+    folders.map((folder) => [folder.id, folder.activeMemberSessionId])
+  )
+  const items: ChatSessionListItem[] = []
+  const indexByFolder = new Map<string, number>()
+  for (const item of sessions.flatMap(toChatSessionListItems)) {
+    const existingIndex = indexByFolder.get(item.id)
+    if (!isPresent(existingIndex)) {
+      indexByFolder.set(item.id, items.length)
+      items.push(item)
+    } else if (activeMemberByFolder.get(item.id) === item.memberSessionId) {
+      items[existingIndex] = item
+    }
+  }
+  return items
+}
+
+/**
  * 侧边栏 folder 分组视图：一个 folder（目录/对话）一行，可折叠，展开后是它的各工作区成员行。
  * 这是「切浏览器在侧边栏多冒一行」的修复：工作区不再平铺为顶层独立行，而是嵌套在其 folder 下。
  */
@@ -60,6 +85,7 @@ export interface SidebarFolderGroup {
   folderId: string
   title: string
   kind: ChatSessionKind
+  isPinned: boolean
   createdAt: number
   updatedAt: number
   /** 该 folder 的工作区成员行（系统/项目/浏览器各一行）。 */
@@ -69,7 +95,7 @@ export interface SidebarFolderGroup {
 }
 
 /**
- * 按 folder 分组：folder 顺序取自已排序 sessions 里各 folder 的首次出现（保持近用优先），
+ * 按 folder 分组：置顶优先，其次手动 sidebarOrder，最后按 createdAt 新到旧。
  * 成员顺序取自 folder.memberSessionIds。空 folder（无任何成员）被跳过。
  */
 export function toSidebarFolderGroups(
@@ -77,18 +103,26 @@ export function toSidebarFolderGroups(
   folders: readonly ChatFolder[]
 ): SidebarFolderGroup[] {
   const sessionById = new Map(sessions.map((session) => [session.id, session]))
-  const folderById = new Map(folders.map((folder) => [folder.id, folder]))
-  const orderedFolderIds: string[] = []
-  const seen = new Set<string>()
-  for (const session of sessions) {
-    if (seen.has(session.folderId) || !folderById.has(session.folderId)) continue
-    seen.add(session.folderId)
-    orderedFolderIds.push(session.folderId)
-  }
+  const orderedFolders = [...folders].sort((left, right) => {
+    if (left.isPinned !== right.isPinned) return left.isPinned ? -1 : 1
 
-  return orderedFolderIds.flatMap((folderId) => {
-    const folder = folderById.get(folderId)
-    if (!folder) return []
+    const leftSidebarOrder = left.sidebarOrder
+    const rightSidebarOrder = right.sidebarOrder
+    const leftHasSidebarOrder = isPresent(leftSidebarOrder)
+    const rightHasSidebarOrder = isPresent(rightSidebarOrder)
+    if (leftHasSidebarOrder && rightHasSidebarOrder) {
+      const orderDelta = leftSidebarOrder - rightSidebarOrder
+      if (orderDelta !== 0) return orderDelta
+    }
+    if (leftHasSidebarOrder) return -1
+    if (rightHasSidebarOrder) return 1
+
+    const createdDelta = right.createdAt - left.createdAt
+    if (createdDelta !== 0) return createdDelta
+    return left.id.localeCompare(right.id)
+  })
+
+  return orderedFolders.flatMap((folder) => {
     const memberSessions = folder.memberSessionIds
       .map((memberId) => sessionById.get(memberId))
       .filter((session): session is ChatSession => !!session)
@@ -105,6 +139,7 @@ export function toSidebarFolderGroups(
         folderId: folder.id,
         title: conversationTitle,
         kind: folder.kind,
+        isPinned: folder.isPinned,
         createdAt: folder.createdAt,
         updatedAt: folder.updatedAt,
         members,
@@ -115,6 +150,50 @@ export function toSidebarFolderGroups(
       },
     ]
   })
+}
+
+export function areSidebarFolderGroupsEqual(
+  left: readonly SidebarFolderGroup[],
+  right: readonly SidebarFolderGroup[]
+): boolean {
+  if (left.length !== right.length) return false
+
+  return left.every((group, index) => {
+    const next = right[index]
+    return (
+      !!next &&
+      group.folderId === next.folderId &&
+      group.title === next.title &&
+      group.kind === next.kind &&
+      group.isPinned === next.isPinned &&
+      group.createdAt === next.createdAt &&
+      group.updatedAt === next.updatedAt &&
+      group.activeMemberItemId === next.activeMemberItemId &&
+      areChatSessionListItemsEqual(group.members, next.members)
+    )
+  })
+}
+
+/** 侧边栏会话列表低频切片：仅列表结构/标题/流式标记变化时更新，隔离消息级高频重渲染。 */
+export interface ChatSessionListStateSlice {
+  sessions: ChatSessionListItem[]
+  folderGroups: SidebarFolderGroup[]
+  activeSessionId: string
+  activeMemberSessionId: string
+  isStreaming: boolean
+}
+
+export function areChatSessionListStateSlicesEqual(
+  left: ChatSessionListStateSlice,
+  right: ChatSessionListStateSlice
+): boolean {
+  return (
+    left.activeSessionId === right.activeSessionId &&
+    left.activeMemberSessionId === right.activeMemberSessionId &&
+    left.isStreaming === right.isStreaming &&
+    areChatSessionListItemsEqual(left.sessions, right.sessions) &&
+    areSidebarFolderGroupsEqual(left.folderGroups, right.folderGroups)
+  )
 }
 
 export function areChatSessionListItemsEqual(

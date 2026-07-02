@@ -1,6 +1,8 @@
 /**
- * 聊天 Context 契约：useChat 的公开返回类型、按域切片，以及跨 HMR 复用的 Context 实例。
- * 从 useChat/index.tsx 抽出，分离「Context 契约」与「Provider 实现」。
+ * 聊天 Context 契约：useChat 的公开返回类型与动作 Context。
+ *
+ * 状态（会话列表/当前会话/分页游标等）一律经 chatStore selector 订阅，不再走 Context；
+ * Context 只分发 Provider 内装配的动作集合（发送/确认/会话管理等需要 React 侧编排的函数）。
  */
 import { createContext } from 'react'
 import type React from 'react'
@@ -14,6 +16,7 @@ import type {
   UserActionCardResult,
 } from '@velaros/core/types'
 
+import type { ChatSessionInteractionState } from '@hooks/chat/runtime/models/chatRuntimeLifecycle'
 import type {
   ChatComposerSubmission,
   ChatRuntimeState,
@@ -36,6 +39,11 @@ export interface UseChatReturn {
   messages: ChatMessage[]
   queuedMessages: ChatMessage[]
   isStreaming: boolean
+  /**
+   * 当前会话交互状态 —— isStreaming 与 runtime.status 的唯一合并读法（等待交互优先）。
+   * 新消费方优先读它，不要再自行组合 isStreaming/runtime.status。
+   */
+  interactionState: ChatSessionInteractionState
   runtime: ChatRuntimeState
   trace: ChatTraceEvent[]
   turnContexts: ChatTurnContextSnapshot[]
@@ -76,6 +84,8 @@ export interface UseChatReturn {
     options?: { projectRef?: LooseOptional<string> }
   ) => Promise<boolean>
   bindActiveSessionProject: (projectRef: string) => boolean
+  reorderSidebarFolders: (orderedFolderIds: readonly string[]) => void
+  setSidebarFolderPinned: (folderId: string, pinned: boolean) => void
   setSessionGoalMode: (enabled: ChatSession['goalMode']) => void
   setSessionPureChatMode: (enabled: ChatSession['pureChatMode']) => void
   setSessionModel: (model: string, defaultModel: string) => void
@@ -96,21 +106,6 @@ export interface UseChatReturn {
   dismissStickyDockItem: (itemId: string) => void
 }
 
-type ChatContextStateSlice = Pick<
-  UseChatReturn,
-  | 'sessions'
-  | 'activeSessionId'
-  | 'currentSession'
-  | 'messages'
-  | 'queuedMessages'
-  | 'isStreaming'
-  | 'runtime'
-  | 'trace'
-  | 'turnContexts'
-  | 'executionGraph'
-  | 'conversationVersion'
->
-
 export interface ChatSessionListItem {
   id: string
   itemId: string
@@ -128,23 +123,6 @@ export interface ChatSessionListItem {
   crewAgentRuns: ChatSession['crewAgentRuns']
 }
 
-type ChatContextCurrentSessionSlice = Pick<
-  UseChatReturn,
-  | 'sessions'
-  | 'activeSessionId'
-  | 'currentSession'
-  | 'activeFolderMembers'
-  | 'hasConversation'
-  | 'messages'
-  | 'queuedMessages'
-  | 'isStreaming'
-  | 'runtime'
-  | 'trace'
-  | 'turnContexts'
-  | 'executionGraph'
-  | 'conversationVersion'
->
-
 type ChatContextActionSlice = Pick<
   UseChatReturn,
   | 'sendMessage'
@@ -157,7 +135,7 @@ type ChatContextActionSlice = Pick<
   | 'dismissStickyDockItem'
 >
 
-type ChatContextSessionSlice = Pick<
+type ChatContextSessionActionSlice = Pick<
   UseChatReturn,
   | 'startNewChat'
   | 'startNewDevSession'
@@ -169,21 +147,23 @@ type ChatContextSessionSlice = Pick<
   | 'selectOrCreateActiveSessionSystemWorkspaceContext'
   | 'addWorkspaceToFolder'
   | 'bindActiveSessionProject'
+  | 'reorderSidebarFolders'
+  | 'setSidebarFolderPinned'
   | 'setSessionGoalMode'
   | 'setSessionPureChatMode'
   | 'setSessionModel'
   | 'setSessionModelSelection'
   | 'renameSession'
-  | 'deletingSessionId'
   | 'deleteSession'
 >
 
-type ChatContextSessionActionSlice = Omit<ChatContextSessionSlice, 'deletingSessionId'>
-
-type ChatContextPagingSlice = Pick<
-  UseChatReturn,
-  'hasOlderMessages' | 'isLoadingOlderMessages' | 'loadOlderMessages'
->
+/**
+ * Provider 装配的全部动作 + 少量随动作生命周期变化的标记（删除中/加载更早消息中）。
+ * 动作本体都是 memoized 函数，Context value 仅在这两个标记变化时更换引用。
+ */
+export type ChatRuntimeActionsContextValue = ChatContextActionSlice &
+  ChatContextSessionActionSlice &
+  Pick<UseChatReturn, 'deletingSessionId' | 'isLoadingOlderMessages' | 'loadOlderMessages'>
 
 export interface ChatSessionListContextValue {
   sessions: ChatSessionListItem[]
@@ -195,51 +175,17 @@ export interface ChatSessionListContextValue {
   deletingSessionId: Nullable<string>
 }
 
-export interface ChatContextValue {
-  state: ChatContextStateSlice
-  actions: ChatContextActionSlice
-  session: ChatContextSessionSlice
-  paging: ChatContextPagingSlice
-}
-
 const chatContextHotData = import.meta.hot?.data as LooseOptional<{
-  chatContext?: React.Context<Nullable<ChatContextValue>>
-  chatCurrentSessionContext?: React.Context<Nullable<ChatContextCurrentSessionSlice>>
-  chatActionsContext?: React.Context<Nullable<ChatContextActionSlice>>
-  chatSessionActionsContext?: React.Context<Nullable<ChatContextSessionActionSlice>>
-  chatSessionListContext?: React.Context<Nullable<ChatSessionListContextValue>>
-  chatPagingContext?: React.Context<Nullable<ChatContextPagingSlice>>
+  chatRuntimeActionsContext?: React.Context<Nullable<ChatRuntimeActionsContextValue>>
 }>
 
 /** 热更新时复用同一 Context，避免 Provider 与 useChat 指向不同实例。 */
-export const ChatContext =
-  chatContextHotData?.chatContext ?? createContext<Nullable<ChatContextValue>>(null)
-export const ChatCurrentSessionContext =
-  chatContextHotData?.chatCurrentSessionContext ??
-  createContext<Nullable<ChatContextCurrentSessionSlice>>(null)
-export const ChatActionsContext =
-  chatContextHotData?.chatActionsContext ?? createContext<Nullable<ChatContextActionSlice>>(null)
-export const ChatSessionActionsContext =
-  chatContextHotData?.chatSessionActionsContext ??
-  createContext<Nullable<ChatContextSessionActionSlice>>(null)
-export const ChatSessionListContext =
-  chatContextHotData?.chatSessionListContext ??
-  createContext<Nullable<ChatSessionListContextValue>>(null)
-export const ChatPagingContext =
-  chatContextHotData?.chatPagingContext ?? createContext<Nullable<ChatContextPagingSlice>>(null)
+export const ChatRuntimeActionsContext =
+  chatContextHotData?.chatRuntimeActionsContext ??
+  createContext<Nullable<ChatRuntimeActionsContextValue>>(null)
 
 if (import.meta.hot) {
-  import.meta.hot.data.chatContext = ChatContext
-  import.meta.hot.data.chatCurrentSessionContext = ChatCurrentSessionContext
-  import.meta.hot.data.chatActionsContext = ChatActionsContext
-  import.meta.hot.data.chatSessionActionsContext = ChatSessionActionsContext
-  import.meta.hot.data.chatSessionListContext = ChatSessionListContext
-  import.meta.hot.data.chatPagingContext = ChatPagingContext
+  import.meta.hot.data.chatRuntimeActionsContext = ChatRuntimeActionsContext
 }
 
-export type {
-  ChatContextActionSlice,
-  ChatContextCurrentSessionSlice,
-  ChatContextPagingSlice,
-  ChatContextSessionActionSlice,
-}
+export type { ChatContextActionSlice, ChatContextSessionActionSlice }

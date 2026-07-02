@@ -1,19 +1,24 @@
 /**
- * useChatPersistence — 写入触发钩子
+ * 会话持久化控制器 —— renderer 侧唯一写盘路径。
  *
- * 写入时机：
- *  1. 关键会话结构变化（首条用户消息、交互等待、检查点/分支结构）→ 异步写磁盘
- *  2. isStreaming: true → false（模型回复完成）→ 异步写磁盘
- *  3. 组件 unmount → 异步写磁盘
- *  4. beforeunload → 同步写磁盘（所有 session）
+ * 所有会话写盘调用收敛到本模块（saveSessionToDisk 只允许在这里出现）：
+ *  1. store 订阅：关键会话结构变化（首条用户消息、交互等待、检查点结构）→ 异步写；
+ *  2. store 订阅：isStreaming true → false（模型回复完成）→ 异步写 + workspace payloads；
+ *  3. Provider unmount → 异步写全部；
+ *  4. beforeunload → 同步写全部；
+ *  5. {@link persistChatSessionToDiskNow} —— 局部更新后的显式写（调试 trace、思考翻译等）。
+ *
+ * 触发基于 chatStore.subscribe 而非 React effect，写盘时机不再依赖组件渲染批次；
+ * 结构变化在 setState 当拍即可入盘，避免 HMR/重启发生在流结束前丢失当前轮次。
  */
-import { useEffect, useRef } from 'react'
+import { useEffect } from 'react'
 
 import {
   persistChatSessionWorkspacePayloads,
   persistChatSessionWorkspacePayloadsSync,
 } from '@hooks/chat/runtime/ipc/chatPersistenceIpcEffects'
-import type { ChatState } from '@hooks/chat/runtime/models/chatTypes'
+import { chatStore, type ChatStoreState,getChatState } from '@hooks/chat/runtime/models/chatStore'
+import type { ChatSession } from '@hooks/chat/runtime/models/chatTypes'
 import { flushDebugTracePersistenceNow } from '@hooks/debug/debugTracePersistence'
 import { useEventListener, useLatest, useMemoizedFn } from '@hooks/generic'
 
@@ -31,113 +36,139 @@ import {
   buildSessionWorkspacePayloadStateFingerprint,
 } from '../../state/session/chatSessionState'
 
-interface ChatStateRef {
-  current: ChatState
+/** 局部更新（调试 trace、思考翻译等）后的显式写盘；统一走持久化策略闸门。 */
+export function persistChatSessionToDiskNow(session: ChatSession): void {
+  if (!shouldPersistChatSessionToDisk(session)) return
+
+  saveSessionToDisk(session, { activeSessionId: getChatState().activeFolderId })
 }
 
-interface UseChatPersistenceOptions {
-  immediatePersistenceReady?: boolean
+interface ChatPersistenceSubscription {
+  dispose: () => void
 }
 
-export function useChatPersistence(
-  state: ChatState,
-  stateRef: ChatStateRef,
-  flushPendingStreamText?: () => void,
-  options: UseChatPersistenceOptions = {}
-): void {
-  const immediatePersistenceFingerprintRef = useRef<Record<string, string>>({})
-  const immediatePersistenceInitializedRef = useRef(false)
-  const workspacePayloadFingerprintRef = useRef('')
-  const prevStreamingRef = useRef<Record<string, boolean>>({})
-  const flushPendingStreamTextLatest = useLatest(flushPendingStreamText)
-  const immediatePersistenceReady = options.immediatePersistenceReady ?? true
+/** workspace payloads 只在指纹变化时重写；async/sync 两条出口共享同一指纹。 */
+function createWorkspacePayloadWriter(): {
+  writeIfChanged: (sessions: ChatSession[], sync: boolean) => void
+} {
+  let fingerprint = ''
 
-  // ── 关键结构变化即时写盘，防止重启 / HMR 发生在流结束前导致当前轮次丢失 ─────────────
-  useEffect(() => {
-    const baselineOnly =
-      !immediatePersistenceReady || !immediatePersistenceInitializedRef.current
-    const plan = planImmediateChatSessionPersistence(
-      state.sessions,
-      immediatePersistenceFingerprintRef.current,
-      { baselineOnly }
-    )
-    immediatePersistenceFingerprintRef.current = plan.fingerprints
+  return {
+    writeIfChanged: (sessions: ChatSession[], sync: boolean): void => {
+      if (sessions.isEmpty) return
 
-    if (!immediatePersistenceReady) return
+      const next = buildSessionWorkspacePayloadStateFingerprint(sessions)
+      if (next === fingerprint) return
 
-    if (!immediatePersistenceInitializedRef.current) {
-      immediatePersistenceInitializedRef.current = true
+      fingerprint = next
+      const payloads = { sessions: buildPersistableSessionWorkspacePayloads(sessions) }
+      if (sync) {
+        persistChatSessionWorkspacePayloadsSync(payloads)
+      } else {
+        persistChatSessionWorkspacePayloads(payloads)
+      }
+    },
+  }
+}
+
+function createChatPersistenceSubscription(): ChatPersistenceSubscription {
+  let immediateFingerprints: Record<string, string> = {}
+  let immediateInitialized = false
+  let prevStreaming: Record<string, boolean> = {}
+  const payloadWriter = createWorkspacePayloadWriter()
+
+  // ── 关键结构变化即时写盘（磁盘水合完成前只登记基线，不写） ─────────────────────
+  const evaluateImmediatePersistence = (state: ChatStoreState): void => {
+    const ready = state.diskSessionHydrated
+    const baselineOnly = !ready || !immediateInitialized
+    const plan = planImmediateChatSessionPersistence(state.chat.sessions, immediateFingerprints, {
+      baselineOnly,
+    })
+    immediateFingerprints = plan.fingerprints
+
+    if (!ready) return
+
+    if (!immediateInitialized) {
+      immediateInitialized = true
       return
     }
 
     for (const session of plan.sessions) {
-      saveSessionToDisk(session, { activeSessionId: state.activeFolderId })
+      saveSessionToDisk(session, { activeSessionId: state.chat.activeFolderId })
     }
-  }, [immediatePersistenceReady, state.activeFolderId, state.sessions])
+  }
 
-  // ── 检测 isStreaming: true → false，立即写磁盘 ────────────────────────────
-  useEffect(() => {
-    const prevStreaming = prevStreamingRef.current
+  // ── 检测 isStreaming: true → false，立即写盘 + workspace payloads ────────────
+  const evaluateStreamingFallingEdge = (state: ChatStoreState): void => {
     const nextStreaming: Record<string, boolean> = {}
-    const justFinished = state.sessions.filter((s) => {
-      nextStreaming[s.id] = s.isStreaming
-      return !s.isStreaming && prevStreaming[s.id]
+    const justFinished = state.chat.sessions.filter((session) => {
+      nextStreaming[session.id] = session.isStreaming
+      return !session.isStreaming && prevStreaming[session.id]
     })
-    prevStreamingRef.current = nextStreaming
+    prevStreaming = nextStreaming
 
     const persistableFinished = justFinished.filter(shouldPersistChatSessionToDisk)
-
     if (persistableFinished.isEmpty) return
 
     for (const session of persistableFinished) {
-      saveSessionToDisk(session, { activeSessionId: state.activeFolderId })
+      saveSessionToDisk(session, { activeSessionId: state.chat.activeFolderId })
     }
 
-    const sessionsForPayloads = getPersistableChatSessionsForDisk(state.sessions)
-    const fp = buildSessionWorkspacePayloadStateFingerprint(sessionsForPayloads)
-    if (fp !== workspacePayloadFingerprintRef.current) {
-      workspacePayloadFingerprintRef.current = fp
-      persistChatSessionWorkspacePayloads({
-        sessions: buildPersistableSessionWorkspacePayloads(sessionsForPayloads),
-      })
-    }
-  }, [state])
+    payloadWriter.writeIfChanged(getPersistableChatSessionsForDisk(state.chat.sessions), false)
+  }
 
-  // ── 组件 unmount 兜底 ────────────────────────────────────────────────────
-  useEffect(
-    () => () => {
-      flushDebugTracePersistenceNow()
-      const current = stateRef.current
-      const sessions = getPersistableChatSessionsForDisk(current.sessions)
-      for (const session of sessions) {
-        saveSessionToDisk(session, { activeSessionId: current.activeFolderId })
-      }
-      if (sessions.isEmpty) return
-      const fp = buildSessionWorkspacePayloadStateFingerprint(sessions)
-      if (fp !== workspacePayloadFingerprintRef.current) {
-        workspacePayloadFingerprintRef.current = fp
-        persistChatSessionWorkspacePayloads({
-          sessions: buildPersistableSessionWorkspacePayloads(sessions),
-        })
-      }
-    },
-    [stateRef]
-  )
+  const evaluate = (state: ChatStoreState): void => {
+    evaluateImmediatePersistence(state)
+    evaluateStreamingFallingEdge(state)
+  }
+
+  // 订阅时先跑一遍记录基线（等价于旧实现的挂载首轮 effect）。
+  evaluate(chatStore.getState())
+  const unsubscribe = chatStore.subscribe(evaluate)
+
+  // ── Provider unmount 兜底：异步写全部 ───────────────────────────────────────
+  const dispose = (): void => {
+    unsubscribe()
+    flushDebugTracePersistenceNow()
+    const state = chatStore.getState()
+    const sessions = getPersistableChatSessionsForDisk(state.chat.sessions)
+    for (const session of sessions) {
+      saveSessionToDisk(session, { activeSessionId: state.chat.activeFolderId })
+    }
+    payloadWriter.writeIfChanged(sessions, false)
+  }
+
+  return { dispose }
+}
+
+/** beforeunload 同步写全部（渲染进程即将销毁，异步 IPC 来不及送达）。 */
+function persistAllChatSessionsSync(): void {
+  flushDebugTracePersistenceNow()
+  const state = chatStore.getState()
+  const sessions = getPersistableChatSessionsForDisk(state.chat.sessions)
+  for (const session of sessions) {
+    saveSessionToDiskSync(session, { activeSessionId: state.chat.activeFolderId })
+  }
+  if (sessions.isEmpty) return
+  persistChatSessionWorkspacePayloadsSync({
+    sessions: buildPersistableSessionWorkspacePayloads(sessions),
+  })
+}
+
+export function useChatPersistence(flushPendingStreamText?: () => void): void {
+  const flushPendingStreamTextLatest = useLatest(flushPendingStreamText)
+
+  useEffect(() => {
+    const subscription = createChatPersistenceSubscription()
+    return () => {
+      subscription.dispose()
+    }
+  }, [])
 
   const handleBeforeUnload = useMemoizedFn((): void => {
     flushPendingStreamTextLatest.current?.()
-    flushDebugTracePersistenceNow()
-    const current = stateRef.current
-    const sessions = getPersistableChatSessionsForDisk(current.sessions)
-    for (const session of sessions) {
-      saveSessionToDiskSync(session, { activeSessionId: current.activeFolderId })
-    }
-    if (sessions.isEmpty) return
-    persistChatSessionWorkspacePayloadsSync({
-      sessions: buildPersistableSessionWorkspacePayloads(sessions),
-    })
+    persistAllChatSessionsSync()
   })
 
-  // ── beforeunload 同步写盘 ─────────────────────────────────────────────────
   useEventListener('beforeunload', handleBeforeUnload)
 }

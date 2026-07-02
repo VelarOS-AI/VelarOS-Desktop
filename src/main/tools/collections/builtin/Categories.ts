@@ -433,7 +433,7 @@ function buildToolDependencyGuides(card: ToolDiscoveryCard): ToolDependencyGuide
       nextTool: 'show_user_action_cards',
       reasonKeys: ['plugin.user_action_required'],
       activationHint:
-        '先定位阻塞页；再换入 show_user_action_cards，构造 blocking=true 的用户动作卡等待用户完成。',
+        '先定位阻塞页；再换入 show_user_action_cards，构造 blocking=true 的插件卡（enable_prompt_features 标"批准" + 一个 reject 标"拒绝"）等待用户完成。',
     })
   }
 

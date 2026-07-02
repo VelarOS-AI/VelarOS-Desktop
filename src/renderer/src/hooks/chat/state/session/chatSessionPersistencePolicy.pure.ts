@@ -118,6 +118,8 @@ function buildWorkspaceContextFingerprint(
   return {
     id: context.id,
     title: context.title,
+    isPinned: context.isPinned,
+    sidebarOrder: context.sidebarOrder,
     space: context.space,
     rootPath: context.rootPath,
     browserSiteUrl: context.browserSiteUrl,

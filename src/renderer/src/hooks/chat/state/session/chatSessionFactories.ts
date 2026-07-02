@@ -145,6 +145,8 @@ type WorkspaceContextRuntimeFields = Omit<
   | 'folderId'
   | 'kind'
   | 'title'
+  | 'isPinned'
+  | 'sidebarOrder'
   | 'space'
   | 'rootPath'
   | 'browserSiteUrl'
@@ -251,6 +253,8 @@ export function createWorkspaceContext({
       (space === WorkspaceSpaceKind.Browser
         ? deriveBrowserWorkspaceContextTitle(normalizedBrowserSiteUrl)
         : deriveWorkspaceContextTitle(normalizedRootPath, 'Workspace')),
+    isPinned: false,
+    sidebarOrder: null,
     space,
     rootPath: normalizedRootPath,
     browserSiteUrl: normalizedBrowserSiteUrl,
@@ -276,6 +280,8 @@ export function createFolder({
     kind,
     title: '',
     titleManuallyEdited: false,
+    isPinned: false,
+    sidebarOrder: null,
     createdAt,
     updatedAt: createdAt,
     memberSessionIds: [],
@@ -337,7 +343,7 @@ export function createSession(
   legacyProjectRef?: Nullable<string>
 ): ChatSession {
   const options: CreateSessionOptions =
-    typeof arg === 'object' && arg !== null
+    isObject(arg)
       ? arg
       : {
           id: arg,
@@ -360,9 +366,9 @@ export function createSession(
     space: options.space ?? WorkspaceSpaceKind.System,
     rootPath: options.projectRef,
     browserSiteUrl: options.browserSiteUrl,
-    goalMode: options.goalMode ?? false,
-    pureChatMode: options.pureChatMode ?? false,
-    selectedProvider: options.selectedProvider ?? null,
+    goalMode: !!options.goalMode,
+    pureChatMode: !!options.pureChatMode,
+    selectedProvider: toNullable(options.selectedProvider),
     selectedModel: options.selectedModel ?? '',
     createdAt: options.createdAt ?? Date.now(),
     updatedAt: options.createdAt ?? Date.now(),

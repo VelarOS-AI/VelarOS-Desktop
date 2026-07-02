@@ -149,23 +149,7 @@ export const cardActionSchema = z.discriminatedUnion('kind', [
       .describe(parameterDescription({ description: '按钮可访问标签。' })),
     completedLabel: z.string().trim().min(1).max(40).optional(),
     icon: actionIconSchema.describe(
-      parameterDescription({
-        description: '按钮图标。',
-        values: [
-          'confirm：确认图标。',
-          'plugin：插件图标。',
-          'plan：计划图标。',
-          'target：目标图标。',
-          'open：打开图标。',
-          'send：发送图标。',
-          'reject：拒绝图标。',
-          'input：输入图标。',
-          'tool：工具图标。',
-          'workspace：工作区图标。',
-          'memory：记忆图标。',
-        ],
-        notes: ['省略时按动作语义选择。'],
-      })
+      parameterDescription({ description: '按钮图标；省略时按动作语义自动选。取值见 action_card_read_me。' })
     ),
     promptFeatures: z
       .array(promptFeatureSchema)

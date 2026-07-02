@@ -29,8 +29,10 @@ import {
   createFreshFolder,
   getActiveFolder,
   getActiveSession,
+  reorderSidebarFolders,
   selectFolderMemberSession,
   selectOrCreateFolderMemberSession,
+  setSidebarFolderPinned,
   sortSessions,
 } from '../../state/session/chatSessionState'
 
@@ -67,6 +69,8 @@ export interface UseChatSessionActionsReturn {
     options?: { projectRef?: LooseOptional<string> }
   ) => Promise<boolean>
   bindActiveSessionProject: (projectRef: string) => boolean
+  reorderSidebarFolders: (orderedFolderIds: readonly string[]) => void
+  setSidebarFolderPinned: (folderId: string, pinned: boolean) => void
   setSessionGoalMode: (enabled: ChatSessionGoalMode) => void
   setSessionPureChatMode: (enabled: ChatSessionPureChatMode) => void
   setSessionModel: (model: string, defaultModel: string) => void
@@ -234,6 +238,20 @@ export function useChatSessionActions({
       return true
     },
     [bumpConversationVersion, persistProjectBindingWorkspace, setState, stateRef]
+  )
+
+  const reorderSidebarFolderGroups = useCallback(
+    (orderedFolderIds: readonly string[]): void => {
+      setState((prev) => reorderSidebarFolders(prev, orderedFolderIds))
+    },
+    [setState]
+  )
+
+  const setSidebarFolderPinnedState = useCallback(
+    (folderId: string, pinned: boolean): void => {
+      setState((prev) => setSidebarFolderPinned(prev, folderId, pinned))
+    },
+    [setState]
   )
 
   // contextId 现在就是「成员会话 id」（成员即工作区会话）。
@@ -623,6 +641,8 @@ export function useChatSessionActions({
     selectOrCreateActiveSessionSystemWorkspaceContext,
     addWorkspaceToFolder,
     bindActiveSessionProject,
+    reorderSidebarFolders: reorderSidebarFolderGroups,
+    setSidebarFolderPinned: setSidebarFolderPinnedState,
     setSessionGoalMode,
     setSessionPureChatMode,
     setSessionModel,

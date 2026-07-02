@@ -56,33 +56,94 @@ test('toSidebarFolderGroups nests each workspace member under its folder', () =>
   )
 })
 
-test('toSidebarFolderGroups orders folders by recency of their members and skips empty folders', () => {
+test('toSidebarFolderGroups orders folders by createdAt descending and skips empty folders', () => {
   const folderOld = {
-    ...createFolder({ id: 'folder-old', kind: 'chat' }),
+    ...createFolder({ id: 'folder-old', kind: 'chat', createdAt: 1 }),
     memberSessionIds: ['old-system'],
     activeMemberSessionId: 'old-system',
   }
   const folderNew = {
-    ...createFolder({ id: 'folder-new', kind: 'chat' }),
+    ...createFolder({ id: 'folder-new', kind: 'chat', createdAt: 2 }),
     memberSessionIds: ['new-system'],
     activeMemberSessionId: 'new-system',
   }
   const emptyFolder = {
-    ...createFolder({ id: 'folder-empty', kind: 'chat' }),
+    ...createFolder({ id: 'folder-empty', kind: 'chat', createdAt: 3 }),
     memberSessionIds: [],
     activeMemberSessionId: '',
   }
   const oldMember = createSession({ id: 'old-system', folderId: 'folder-old' })
   const newMember = createSession({ id: 'new-system', folderId: 'folder-new' })
 
-  // sessions 已按近用排序（新在前）→ folder 顺序跟随首次出现
+  // sessions 顺序不参与 folder 排序；folder.createdAt 新的在上。
   const groups = toSidebarFolderGroups(
-    [newMember, oldMember],
+    [oldMember, newMember],
     [folderOld, folderNew, emptyFolder]
   )
 
   assert.deepEqual(
     groups.map((group) => group.folderId),
     ['folder-new', 'folder-old']
+  )
+})
+
+test('toSidebarFolderGroups gives manual order priority over createdAt', () => {
+  const folderOld = {
+    ...createFolder({ id: 'folder-old', kind: 'chat', createdAt: 1 }),
+    sidebarOrder: 1,
+    memberSessionIds: ['old-system'],
+    activeMemberSessionId: 'old-system',
+  }
+  const folderNew = {
+    ...createFolder({ id: 'folder-new', kind: 'chat', createdAt: 2 }),
+    sidebarOrder: 2,
+    memberSessionIds: ['new-system'],
+    activeMemberSessionId: 'new-system',
+  }
+  const oldMember = createSession({ id: 'old-system', folderId: 'folder-old' })
+  const newMember = createSession({ id: 'new-system', folderId: 'folder-new' })
+
+  const groups = toSidebarFolderGroups(
+    [newMember, oldMember],
+    [folderNew, folderOld]
+  )
+
+  assert.deepEqual(
+    groups.map((group) => group.folderId),
+    ['folder-old', 'folder-new']
+  )
+})
+
+test('toSidebarFolderGroups places pinned folders before manual and createdAt ordering', () => {
+  const folderPinned = {
+    ...createFolder({ id: 'folder-pinned', kind: 'chat', createdAt: 1 }),
+    isPinned: true,
+    sidebarOrder: 3,
+    memberSessionIds: ['pinned-system'],
+    activeMemberSessionId: 'pinned-system',
+  }
+  const folderManual = {
+    ...createFolder({ id: 'folder-manual', kind: 'chat', createdAt: 3 }),
+    sidebarOrder: 1,
+    memberSessionIds: ['manual-system'],
+    activeMemberSessionId: 'manual-system',
+  }
+  const folderNewest = {
+    ...createFolder({ id: 'folder-newest', kind: 'chat', createdAt: 4 }),
+    memberSessionIds: ['newest-system'],
+    activeMemberSessionId: 'newest-system',
+  }
+  const pinnedMember = createSession({ id: 'pinned-system', folderId: 'folder-pinned' })
+  const manualMember = createSession({ id: 'manual-system', folderId: 'folder-manual' })
+  const newestMember = createSession({ id: 'newest-system', folderId: 'folder-newest' })
+
+  const groups = toSidebarFolderGroups(
+    [newestMember, manualMember, pinnedMember],
+    [folderNewest, folderManual, folderPinned]
+  )
+
+  assert.deepEqual(
+    groups.map((group) => group.folderId),
+    ['folder-pinned', 'folder-manual', 'folder-newest']
   )
 })

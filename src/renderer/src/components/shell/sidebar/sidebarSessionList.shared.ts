@@ -51,6 +51,8 @@ export interface SidebarSessionListActions {
   onStartNewSession: (kind?: PageSessionKind) => string
   /** 在指定 folder 上新增一个工作区成员（系统/项目/浏览器）并切过去。 */
   onAddWorkspaceToFolder: (folderId: string, space: WorkspaceSpaceKind) => void
+  onReorderFolders: (orderedFolderIds: readonly string[]) => void
+  onSetFolderPinned: (folderId: string, pinned: boolean) => void
   onSelectSession: (sessionId: string, memberSessionId?: LooseOptional<string>) => void
   onDeleteSession: (sessionId: string) => Promise<void>
   onTerminateSessionBackgroundTasks: (sessionId: string) => Promise<number>

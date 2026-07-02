@@ -247,14 +247,27 @@ button.navItem.collapsed {
   @apply m-0 list-none flex min-w-0 flex-col gap-1;
 }
 
+.sessionFolderGroup[data-dragging='true'] {
+  position: relative;
+  z-index: 3;
+  border-radius: var(--shell-sidebar-item-radius);
+  background: var(--shell-sidebar-hover-bg);
+  box-shadow: 0 14px 36px color-mix(in srgb, var(--foreground) 18%, transparent);
+  transform: translateY(-1px);
+}
+
 .sessionFolderHeader {
-  @apply flex w-full max-w-full min-w-0 items-center gap-1 border-transparent py-0 text-left shadow-none transition-colors;
+  @apply relative flex w-full max-w-full min-w-0 items-center gap-1 border-transparent py-0 text-left shadow-none transition-colors;
   color: var(--foreground-secondary);
   height: var(--shell-sidebar-item-height);
   padding-inline: 0 var(--shell-sidebar-row-action-padding-end);
   border-radius: var(--shell-sidebar-item-radius);
+  cursor: default;
   user-select: none;
   -webkit-app-region: no-drag;
+  transition-property: color, background-color, box-shadow, transform;
+  transition-duration: 0.12s;
+  transition-timing-function: ease;
 }
 
 .sessionFolderHeader:hover {
@@ -266,6 +279,31 @@ button.navItem.collapsed {
 .sessionFolderHeader:focus-within:not(:hover) {
   color: var(--foreground-secondary);
   background: transparent;
+}
+
+.sessionFolderGroup[data-dragging='true'] .sessionFolderHeader {
+  @apply text-foreground;
+  background: var(--shell-sidebar-hover-bg);
+  cursor: grabbing;
+}
+
+.sessionFolderGroup[data-drop-placement='before'] .sessionFolderHeader::before,
+.sessionFolderGroup[data-drop-placement='after'] .sessionFolderHeader::after {
+  content: '';
+  position: absolute;
+  inset-inline: 8px;
+  height: 2px;
+  border-radius: 999px;
+  background: var(--foreground);
+  opacity: 0.22;
+}
+
+.sessionFolderGroup[data-drop-placement='before'] .sessionFolderHeader::before {
+  top: -2px;
+}
+
+.sessionFolderGroup[data-drop-placement='after'] .sessionFolderHeader::after {
+  bottom: -2px;
 }
 
 .sessionFolderHeader:hover .sessionFolderActions,
@@ -290,6 +328,11 @@ button.sessionFolderMain {
   padding-inline: var(--shell-sidebar-item-padding-x);
   padding-inline-start: var(--shell-sidebar-folder-padding-start);
   border-radius: inherit;
+  cursor: default;
+}
+
+.sessionFolderGroup[data-dragging='true'] button.sessionFolderMain {
+  cursor: grabbing;
 }
 
 .sessionFolderHeader button.sessionFolderMain:hover {
@@ -311,9 +354,42 @@ button.sessionFolderMain {
   @apply shrink-0;
 }
 
+.sessionFolderLeadIconSlot {
+  @apply relative flex shrink-0 items-center justify-center;
+  width: var(--shell-sidebar-folder-icon-size);
+  height: var(--shell-sidebar-folder-icon-size);
+  cursor: grab;
+}
+
+.sessionFolderLeadIconSlot:active,
+.sessionFolderGroup[data-dragging='true'] .sessionFolderLeadIconSlot {
+  cursor: grabbing;
+}
+
+.sessionFolderLeadIconSlot svg {
+  position: absolute;
+  inset: 0;
+  width: var(--shell-sidebar-folder-icon-size);
+  height: var(--shell-sidebar-folder-icon-size);
+  transition: opacity 0.12s ease;
+}
+
 .sessionFolderMain .sessionFolderChevronIcon.sessionFolderChevronIcon {
-  width: var(--shell-sidebar-folder-chevron-size);
-  height: var(--shell-sidebar-folder-chevron-size);
+  opacity: 1;
+}
+
+.sessionFolderMain .sessionFolderDragIcon.sessionFolderDragIcon {
+  opacity: 0;
+}
+
+.sessionFolderHeader:hover .sessionFolderChevronIcon,
+.sessionFolderGroup[data-dragging='true'] .sessionFolderChevronIcon {
+  opacity: 0;
+}
+
+.sessionFolderHeader:hover .sessionFolderDragIcon,
+.sessionFolderGroup[data-dragging='true'] .sessionFolderDragIcon {
+  opacity: 1;
 }
 
 .sessionFolderMain .sessionFolderGlyphIcon.sessionFolderGlyphIcon {
@@ -334,6 +410,23 @@ button.sessionFolderMain {
 .sessionFolderDeleteButton {
   @apply shrink-0 opacity-0 transition-opacity;
   pointer-events: none;
+}
+
+.sessionFolderPinButton {
+  @apply shrink-0 opacity-0 transition-opacity;
+  pointer-events: none;
+}
+
+.sessionFolderPinButton[data-pinned='true'] {
+  @apply opacity-100;
+  pointer-events: auto;
+  color: var(--foreground);
+}
+
+.sessionFolderHeader:hover .sessionFolderPinButton,
+.sessionFolderPinButton:focus-visible {
+  @apply opacity-100;
+  pointer-events: auto;
 }
 
 .sessionFolderHeader:hover .sessionFolderDeleteButton,

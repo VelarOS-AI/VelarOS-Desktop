@@ -157,16 +157,21 @@ export function useUserActionCardViewModel({
   }, [pendingActionKey])
 
   useEffect(() => {
-    timeoutRemainingMsRef.current = toNullable(effectiveTimeoutMs)
+    // 以 card.createdAt 为锚点计算剩余时间，重新进入/重挂载时不从头重新计时。
+    const anchoredRemainingMs =
+      effectiveTimeoutMs && card.createdAt
+        ? Math.max(0, card.createdAt + effectiveTimeoutMs - Date.now())
+        : effectiveTimeoutMs
+    timeoutRemainingMsRef.current = toNullable(anchoredRemainingMs)
     timeoutStartedAtRef.current = null
     setTimeoutPaused(false)
-  }, [card.id, effectiveTimeoutMs])
+  }, [card.id, card.createdAt, effectiveTimeoutMs])
 
   useEffect(() => {
     if (!effectiveTimeoutMs || effectiveTimeoutMs <= 0 || timeoutPaused || settledRef.current) return undefined
 
-    const remainingMs = timeoutRemainingMsRef.current ?? effectiveTimeoutMs
-    if (remainingMs <= 0) return undefined
+    // 重新进入时若已过期（remaining 为 0），也要立即结算，而不是不再触发。
+    const remainingMs = Math.max(0, timeoutRemainingMsRef.current ?? effectiveTimeoutMs)
 
     timeoutStartedAtRef.current = window.performance.now()
     const timer = timers.after(remainingMs, () => {

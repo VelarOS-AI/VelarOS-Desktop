@@ -140,6 +140,9 @@ const DefaultToolMetadataByName = Object.fromEntries([
       dedicatedRender: true,
     },
   }),
+  metadataEntry('action_card_read_me', {
+    render: { leadingKind: 'search' },
+  }),
   metadataEntry('update_plan', {
     exposure: discoverableToolExposure(20),
     render: { leadingKind: 'plan', dedicatedRender: true },

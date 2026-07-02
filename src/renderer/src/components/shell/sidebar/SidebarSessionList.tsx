@@ -1,4 +1,5 @@
 import {
+  type DragEvent,
   type KeyboardEvent,
   type ReactElement,
   useCallback,
@@ -13,10 +14,13 @@ import {
   CaretDownIcon,
   CaretRightIcon,
   DesktopIcon,
+  DotsSixVerticalIcon,
   FolderOpenIcon,
   FolderSimpleIcon,
   GlobeIcon,
   PlusIcon,
+  PushPinSimpleIcon,
+  PushPinSimpleSlashIcon,
   TrashIcon,
 } from '@phosphor-icons/react'
 
@@ -40,6 +44,10 @@ import { useTimerScope } from '@hooks/generic'
 import { useSidebarSessionBackgroundTasks } from '@hooks/shell/useSidebarSessionBackgroundTasks'
 import { useI18n } from '@/i18n'
 
+import {
+  readCollapsedSidebarFolderIds,
+  saveCollapsedSidebarFolderIds,
+} from './sidebarFolderCollapseStore'
 import { SidebarSessionHeader } from './SidebarSessionHeader'
 import {
   getSidebarSessionKeyboardItemId,
@@ -53,6 +61,14 @@ import styles from '@/styles/components/shell/Sidebar.module.css'
 
 interface SidebarSessionListProps {
   control: SidebarSessionListControl
+}
+
+type FolderDropPlacement = 'before' | 'after'
+
+interface FolderDragState {
+  draggingFolderId: string
+  overFolderId: Nullable<string>
+  placement: FolderDropPlacement
 }
 
 function isEditableKeyboardTarget(target: Nullable<EventTarget>): boolean {
@@ -82,13 +98,17 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
   const scrollHideTimerRef = useRef<Nullable<TimerLease>>(null)
   const [scrollBarVisible, setScrollBarVisible] = useState(false)
   const [searchOpen, setSearchOpen] = useState(false)
-  const [collapsedFolderIds, setCollapsedFolderIds] = useState<ReadonlySet<string>>(new Set())
+  const [collapsedFolderIds, setCollapsedFolderIds] = useState<ReadonlySet<string>>(
+    () => readCollapsedSidebarFolderIds()
+  )
   const [addMenu, setAddMenu] = useState<Nullable<{ folderId: string; top: number; left: number }>>(
     null
   )
   const [pendingDeleteFolder, setPendingDeleteFolder] = useState<
     Nullable<{ folderId: string; title: string }>
   >(null)
+  const [folderDragState, setFolderDragState] = useState<Nullable<FolderDragState>>(null)
+  const folderDragStateRef = useRef<Nullable<FolderDragState>>(null)
   const addMenuCloseTimerRef = useRef<Nullable<TimerLease>>(null)
   const [keyboardNavigationActive, setKeyboardNavigationActive] = useState(false)
   const [transientKeyboardNavigationActive, setTransientKeyboardNavigationActive] = useState(false)
@@ -105,12 +125,24 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
   const { runningSessionIds, refresh: refreshRunningBackgroundTasks } =
     useSidebarSessionBackgroundTasks(uniqueSessionIds, { enabled: !collapsed })
 
+  useEffect(() => {
+    if (folderGroups.isEmpty) return
+
+    const folderIds = new Set(folderGroups.map((group) => group.folderId))
+    setCollapsedFolderIds((prev) => {
+      const next = new Set([...prev].filter((folderId) => folderIds.has(folderId)))
+      if (next.size === prev.size) return prev
+
+      return saveCollapsedSidebarFolderIds(next)
+    })
+  }, [folderGroups])
+
   const toggleFolder = useCallback((folderId: string): void => {
     setCollapsedFolderIds((prev) => {
       const next = new Set(prev)
       if (next.has(folderId)) next.delete(folderId)
       else next.add(folderId)
-      return next
+      return saveCollapsedSidebarFolderIds(next)
     })
   }, [])
 
@@ -144,6 +176,101 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
     },
     [actions, cancelAddMenuClose]
   )
+
+  const resolveReorderedFolderIds = useCallback(
+    (
+      draggedFolderId: string,
+      targetFolderId: string,
+      placement: FolderDropPlacement
+    ): string[] => {
+      const folderIds = folderGroups.map((group) => group.folderId)
+      const draggedIndex = folderIds.indexOf(draggedFolderId)
+      const targetIndex = folderIds.indexOf(targetFolderId)
+      if (draggedIndex < 0 || targetIndex < 0 || draggedFolderId === targetFolderId) return folderIds
+
+      const next = [...folderIds]
+      const [dragged] = next.splice(draggedIndex, 1)
+      const targetIndexAfterRemoval = next.indexOf(targetFolderId)
+      const insertIndex = targetIndexAfterRemoval + (placement === 'after' ? 1 : 0)
+      next.splice(insertIndex, 0, dragged!)
+      return next
+    },
+    [folderGroups]
+  )
+
+  const beginFolderDrag = useCallback(
+    (event: DragEvent<HTMLElement>, folderId: string): void => {
+      const targetElement = event.target instanceof HTMLElement ? event.target : null
+      if (targetElement?.closest('[data-folder-drag-exempt="true"]')) {
+        event.preventDefault()
+        return
+      }
+
+      actions.onCloseMenu()
+      event.dataTransfer.effectAllowed = 'move'
+      event.dataTransfer.setData('text/plain', folderId)
+      const nextState: FolderDragState = {
+        draggingFolderId: folderId,
+        overFolderId: null,
+        placement: 'before',
+      }
+      folderDragStateRef.current = nextState
+      setFolderDragState(nextState)
+    },
+    [actions]
+  )
+
+  const updateFolderDragTarget = useCallback(
+    (event: DragEvent<HTMLElement>, folderId: string): void => {
+      const draggingFolderId = folderDragStateRef.current?.draggingFolderId
+      if (!draggingFolderId || draggingFolderId === folderId) return
+
+      event.preventDefault()
+      event.dataTransfer.dropEffect = 'move'
+      const rect = event.currentTarget.getBoundingClientRect()
+      const placement: FolderDropPlacement =
+        event.clientY > rect.top + rect.height / 2 ? 'after' : 'before'
+
+      const prev = folderDragStateRef.current
+      if (
+        prev?.draggingFolderId === draggingFolderId &&
+        prev.overFolderId === folderId &&
+        prev.placement === placement
+      )
+        return
+
+      const nextState: FolderDragState = { draggingFolderId, overFolderId: folderId, placement }
+      folderDragStateRef.current = nextState
+      setFolderDragState(nextState)
+    },
+    []
+  )
+
+  const finishFolderDrop = useCallback(
+    (event: DragEvent<HTMLElement>, targetFolderId: string): void => {
+      const draggingFolderId =
+        folderDragStateRef.current?.draggingFolderId || event.dataTransfer.getData('text/plain')
+      if (!draggingFolderId || draggingFolderId === targetFolderId) {
+        folderDragStateRef.current = null
+        setFolderDragState(null)
+        return
+      }
+
+      event.preventDefault()
+      const placement = folderDragStateRef.current?.placement ?? 'before'
+      actions.onReorderFolders(
+        resolveReorderedFolderIds(draggingFolderId, targetFolderId, placement)
+      )
+      folderDragStateRef.current = null
+      setFolderDragState(null)
+    },
+    [actions, resolveReorderedFolderIds]
+  )
+
+  const endFolderDrag = useCallback((): void => {
+    folderDragStateRef.current = null
+    setFolderDragState(null)
+  }, [])
 
   useEffect(() => cancelAddMenuClose, [cancelAddMenuClose])
 
@@ -353,8 +480,24 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
     const folderHasActiveMember = group.folderId === activeSessionId
 
     return (
-      <li key={group.folderId} className={styles.sessionFolderGroup}>
-        <div className={styles.sessionFolderHeader}>
+      <li
+        key={group.folderId}
+        className={styles.sessionFolderGroup}
+        data-dragging={optionalWhen(folderDragState?.draggingFolderId === group.folderId, 'true')}
+        data-drop-placement={optionalWhen(
+          folderDragState?.overFolderId === group.folderId,
+          folderDragState?.placement
+        )}
+        onDragOver={(event) => updateFolderDragTarget(event, group.folderId)}
+        onDrop={(event) => finishFolderDrop(event, group.folderId)}
+        onDragEnd={endFolderDrag}
+      >
+        <div
+          className={styles.sessionFolderHeader}
+          draggable
+          title={t('sidebar.reorderFolder')}
+          onDragStart={(event) => beginFolderDrag(event, group.folderId)}
+        >
           <Button
             {...{
               [SidebarSessionKeyboardItemAttribute]: getSidebarSessionKeyboardItemId(
@@ -369,11 +512,14 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
             data-active={optionalWhen(folderHasActiveMember, 'true')}
             onClick={() => toggleFolder(group.folderId)}
           >
-            {folderCollapsed ? (
-              <CaretRightIcon className={styles.sessionFolderChevronIcon} />
-            ) : (
-              <CaretDownIcon className={styles.sessionFolderChevronIcon} />
-            )}
+            <span className={styles.sessionFolderLeadIconSlot} aria-hidden="true">
+              {folderCollapsed ? (
+                <CaretRightIcon className={styles.sessionFolderChevronIcon} />
+              ) : (
+                <CaretDownIcon className={styles.sessionFolderChevronIcon} />
+              )}
+              <DotsSixVerticalIcon className={styles.sessionFolderDragIcon} />
+            </span>
             <FolderSimpleIcon className={styles.sessionFolderGlyphIcon} />
             <Text className={styles.sessionFolderTitle} truncate>
               {folderTitle}
@@ -381,11 +527,33 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
           </Button>
 
           <IconButton
+            label={group.isPinned ? t('sidebar.unpinFolder') : t('sidebar.pinFolder')}
+            size="icon-sm"
+            variant="ghost"
+            className={`${styles.sessionAction} ${styles.sessionFolderPinButton}`}
+            data-pinned={optionalWhen(group.isPinned, 'true')}
+            data-folder-drag-exempt="true"
+            draggable={false}
+            onClick={(event) => {
+              event.stopPropagation()
+              actions.onSetFolderPinned(group.folderId, !group.isPinned)
+            }}
+          >
+            {group.isPinned ? (
+              <PushPinSimpleSlashIcon className={styles.sessionActionIcon} />
+            ) : (
+              <PushPinSimpleIcon className={styles.sessionActionIcon} />
+            )}
+          </IconButton>
+
+          <IconButton
             label={t('sidebar.deleteFolder')}
             size="icon-sm"
             variant="destructiveGhost"
             className={`${styles.sessionAction} ${styles.sessionFolderDeleteButton}`}
             disabled={isDeleteDisabled || deletingSessionId === group.folderId}
+            data-folder-drag-exempt="true"
+            draggable={false}
             onClick={(event) => {
               event.stopPropagation()
               setPendingDeleteFolder({ folderId: group.folderId, title: folderTitle })
@@ -398,6 +566,8 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
 
           <div
             className={styles.folderAddControl}
+            data-folder-drag-exempt="true"
+            draggable={false}
             onMouseEnter={(event) => openAddMenu(group.folderId, event.currentTarget)}
             onMouseLeave={scheduleAddMenuClose}
           >

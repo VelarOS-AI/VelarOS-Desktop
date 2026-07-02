@@ -573,6 +573,9 @@ export const enUSMessages = {
     newSessionInFolder: 'New session in folder',
     newConversationTitle: 'New conversation',
     addWorkspaceToFolder: 'Add workspace to this folder',
+    reorderFolder: 'Drag to reorder folder',
+    pinFolder: 'Pin folder',
+    unpinFolder: 'Unpin folder',
     defaultFolderName: 'New Folder',
     sessionSearchTitle: 'Search sessions',
     sessionSearchAriaLabel: 'Search sessions',
@@ -2250,6 +2253,7 @@ export const enUSMessages = {
     wizardIncomplete: 'Some questions are unanswered',
     wizardSingle: 'Single choice',
     wizardMulti: 'Multiple choice',
+    submit: 'Submit',
   },
   sessionStickyDock: {
     barLabel: 'Session notices',
@@ -2948,6 +2952,7 @@ export const enUSMessages = {
       show_user_action_card: 'User action card',
       show_user_action_cards: 'User action cards',
       ask_user: 'Ask user',
+      action_card_read_me: 'Action card usage',
       propose_scheduled_task: 'Propose scheduled task',
       recall_context: 'Recall context',
       update_plan: 'Plan',
@@ -3135,6 +3140,8 @@ export const enUSMessages = {
         'Show one or more user action cards with actions, blocking behavior, form presets/JSON forms, and optional timeout.',
       ask_user:
         'Ask the user a few option-based questions at a genuine decision fork; returns their choices.',
+      action_card_read_me:
+        'Load the full show_user_action_cards usage (card fields, form field types, preset/guided/expert surfaces).',
       propose_scheduled_task:
         'Propose creating a scheduled task in the conversation via an editable confirmation card; the task is only created after the user reviews, edits, and confirms.',
       recall_context:

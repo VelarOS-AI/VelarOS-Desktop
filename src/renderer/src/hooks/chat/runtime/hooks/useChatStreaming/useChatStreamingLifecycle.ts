@@ -1,6 +1,6 @@
 import { useMemoizedFn } from '@hooks/ahooks'
 import { abortChatStream } from '@hooks/chat/runtime/ipc/chatStreamingIpcEffects'
-import { ACTIVE_CHAT_RUN_STATUSES } from '@hooks/chat/runtime/models/chatRuntimeLifecycle'
+import { isChatSessionBusy } from '@hooks/chat/runtime/models/chatRuntimeLifecycle'
 import { setPendingHtmlArtifactProtocolEnabled } from '@hooks/chat/runtime/models/chatStreamingPendingState'
 import {
   chatStreamingStore,
@@ -74,14 +74,9 @@ export function useChatStreamingLifecycle({
       session && streamWorkspaceContextId
         ? session
         : null
-    const hasActiveSourceRun =
-      !!session &&
-      !streamWorkspaceContextId &&
-      (session.isStreaming || ACTIVE_CHAT_RUN_STATUSES.has(session.runtime.status))
+    const hasActiveSourceRun = !!session && !streamWorkspaceContextId && isChatSessionBusy(session)
     const hasActiveSessionRun =
-      hasActiveSourceRun ||
-      (!!streamSession &&
-        (streamSession.isStreaming || ACTIVE_CHAT_RUN_STATUSES.has(streamSession.runtime.status)))
+      hasActiveSourceRun || (!!streamSession && isChatSessionBusy(streamSession))
 
     if (!isSessionStreaming(streamScopeId) && !hasActiveSessionRun) return
 

@@ -547,7 +547,8 @@ test('active workspace context selection invokes active-root synchronization', (
 test('active session workspace sync receives the active workspace context root', () => {
   const source = readFileSync(UseChatIndexSourcePath, 'utf8')
 
-  assert.match(source, /activeWorkspaceContextRootPath:\s*currentWorkspaceSession\.rootPath/u)
-  assert.match(source, /activeWorkspaceContextSpace:\s*currentWorkspaceSession\.space/u)
+  // member=session：currentSession 即活跃工作区成员，root/space 直接取自它。
+  assert.match(source, /activeWorkspaceContextRootPath:\s*currentSession\.rootPath/u)
+  assert.match(source, /activeWorkspaceContextSpace:\s*currentSession\.space/u)
   assert.match(source, /workspaceRootApi:\s*rendererIpc\.workspace/u)
 })

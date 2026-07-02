@@ -26,6 +26,11 @@ import {
   type QueuedComposerDraft,
   useQueuedComposerDrafts,
 } from '@hooks/chat/composer/useQueuedComposerDrafts'
+import {
+  isChatInteractionAwaiting,
+  isChatInteractionRunActive,
+  resolveChatInteractionState,
+} from '@hooks/chat/runtime/models/chatRuntimeLifecycle'
 import { useLatest, useMemoizedFn, useMonotonicAsyncRequest } from '@hooks/generic'
 import { useWorkbenchChatActionBridge } from '@/features/workbench'
 
@@ -101,10 +106,11 @@ export function useChatPageComposerDraftQueueSubmission({
 
   useChatPageComposerMonotonicSessionSync(composerDraftScopeKey, abandonInFlightRequests)
 
-  const isAwaitingConfirmation = runtime.status === 'awaiting-confirmation'
-  const isAwaitingInput = runtime.status === 'awaiting-input'
-  const isAwaitingInteraction = isAwaitingConfirmation || isAwaitingInput
-  const hasActiveRun = isStreaming || runtime.status === 'running'
+  // 单一交互状态：run 推进（流式/运行中）与等待交互互斥，不再各自组合原始信号。
+  const interactionState = resolveChatInteractionState(isStreaming, runtime.status)
+  const isAwaitingInput = interactionState === 'awaiting-input'
+  const isAwaitingInteraction = isChatInteractionAwaiting(interactionState)
+  const hasActiveRun = isChatInteractionRunActive(interactionState)
   const hasDeferredQueuedMessages = queuedMessages.length > 0
   const canQueueComposerDraft = hasActiveRun && !isAwaitingInteraction
   const [pendingPreflightDecisionMessage, setPendingPreflightDecisionMessage] =

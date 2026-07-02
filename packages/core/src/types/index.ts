@@ -948,6 +948,8 @@ export interface StoredChatSession {
   kind?: LooseOptional<'chat' | 'dev' | 'memory'>
   title: string
   titleManuallyEdited?: boolean
+  isPinned?: boolean
+  sidebarOrder?: LooseOptional<number>
   createdAt: number
   updatedAt: number
   thinkingDepth?: ThinkingDepth

@@ -38,8 +38,8 @@ import {
   ChatTranscript,
   type ChatTranscriptNavigationHandle,
 } from '@components/chat/conversation/layout/ChatTranscript'
-import type { BrowserScreenshotDisplayMode } from '@components/chat/conversation/tools/BrowserScreenshotGroup'
 import { AskUserCarousel } from '@components/chat/conversation/tools/AskUserCarousel'
+import type { BrowserScreenshotDisplayMode } from '@components/chat/conversation/tools/BrowserScreenshotGroup'
 import { UserActionCard } from '@components/chat/conversation/tools/UserActionCard'
 import { groupWorkerThreadsByTranscriptAnchor } from '@components/chat/conversation/worker-threads/workerThreadTimeline.pure'
 import { useAwaitingConfirmationUserActionCards } from '@hooks/chat/conversation/useAwaitingConfirmationUserActionCards'
@@ -47,6 +47,10 @@ import { useChatConversationScroll } from '@hooks/chat/conversation/useChatConve
 import { useChatConversationTranscriptModel } from '@hooks/chat/conversation/useChatConversationTranscriptModel'
 import { useChatTranscriptWindow } from '@hooks/chat/conversation/useChatTranscriptWindow'
 import { useQueuedLiveStatusText } from '@hooks/chat/conversation/useQueuedLiveStatusText'
+import {
+  isChatInteractionRunActive,
+  resolveChatInteractionState,
+} from '@hooks/chat/runtime/models/chatRuntimeLifecycle'
 import type {
   ChatMessageRunMarker,
   ChatRuntimeState,
@@ -247,15 +251,19 @@ export function ChatConversationPane({
     onLoadOlderMessages,
   } = objectAssemblySource524
 
+  // 单一交互状态：等待交互优先于流式标记（isStreaming 残留不再被当作运行中）。
+  const interactionState = resolveChatInteractionState(isStreaming, runtime.status)
+  const isRunActive = isChatInteractionRunActive(interactionState)
+
   const liveStatusResetKey = [sessionId, runtime.lastRunStartedAt ?? ''].join(':')
   const displayedLiveTraceSummary = useQueuedLiveStatusText(
     liveTraceSummary,
-    isStreaming || runtime.status === 'running',
+    isRunActive,
     liveStatusResetKey
   )
 
-  const isAwaitingInput = runtime.status === 'awaiting-input'
-  const isAwaitingConfirmation = runtime.status === 'awaiting-confirmation'
+  const isAwaitingInput = interactionState === 'awaiting-input'
+  const isAwaitingConfirmation = interactionState === 'awaiting-confirmation'
   const shouldRenderAwaitingInputCard = isAwaitingInput && !!onSubmitInput
   const { activeUserActionCards, activeUserActionCardIds, resolveUserActionCard } =
     useAwaitingConfirmationUserActionCards({
@@ -282,8 +290,7 @@ export function ChatConversationPane({
 
     return [...activeUserActionCardIds, ...stickyUserActionCardIds]
   }, [activeUserActionCardIds, stickyUserActionCardIds])
-  const canRewindToMessage =
-    !isStreaming && runtime.status !== 'running' && !isAwaitingInput && !isAwaitingConfirmation
+  const canRewindToMessage = interactionState === 'idle'
   const inlineNotice = shouldHideInlineNoticeForAwaitingInteraction
     ? null
     : getChatInlineNoticeMeta(runtime, t, {
@@ -315,7 +322,7 @@ export function ChatConversationPane({
     billingModel,
     shouldRenderAwaitingInputCard,
   })
-  const isTranscriptRunActive = isStreaming || runtime.status === 'running'
+  const isTranscriptRunActive = isRunActive
   const fallbackAssistantMessageId = optionalWhenLazy(
     visibleMessages.last?.role === 'assistant',
     () => visibleMessages.last!.id

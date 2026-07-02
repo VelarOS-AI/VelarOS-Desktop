@@ -135,10 +135,12 @@ test('conversation pane maps recalled memories to the owning assistant response'
 test('conversation pane treats runtime running as transcript streaming', () => {
   const paneSource = readFileSync(ChatConversationPaneSourcePath, 'utf8')
 
+  // 单一交互状态：流式与运行中统一为 isChatInteractionRunActive（等待交互不算推进）。
   assert.match(
     paneSource,
-    /const isTranscriptRunActive = isStreaming \|\| runtime\.status === 'running'/u
+    /const isRunActive = isChatInteractionRunActive\(interactionState\)/u
   )
+  assert.match(paneSource, /const isTranscriptRunActive = isRunActive/u)
   assert.match(paneSource, /const activeAssistantMessageId = isTranscriptRunActive/u)
   assert.match(paneSource, /const fallbackAssistantMessageId = optionalWhenLazy/u)
   assert.match(paneSource, /streamingAssistantMessageId \?\? fallbackAssistantMessageId/u)

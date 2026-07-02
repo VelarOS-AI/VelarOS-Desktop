@@ -164,5 +164,6 @@ test('live status queue resets when a new run starts in the same session', () =>
 
   assert.match(source, /const liveStatusResetKey = \[/u)
   assert.match(source, /runtime\.lastRunStartedAt/u)
-  assert.match(source, /useQueuedLiveStatusText\(\s*liveTraceSummary,\s*isStreaming \|\| runtime\.status === 'running',\s*liveStatusResetKey/us)
+  // 运行推进判定统一走 interaction state（isRunActive）。
+  assert.match(source, /useQueuedLiveStatusText\(\s*liveTraceSummary,\s*isRunActive,\s*liveStatusResetKey/us)
 })

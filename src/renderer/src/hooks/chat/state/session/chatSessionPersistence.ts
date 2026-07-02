@@ -97,18 +97,29 @@ export function deriveFoldersFromSessions(
   sessions: readonly ChatSession[]
 ): ChatFolder[] {
   const byId = new Map<string, ChatFolder>(existingFolders.map((folder) => [folder.id, folder]))
+  const mergeSidebarOrder = (
+    existingOrder: Nullable<number>,
+    sessionOrder: Nullable<number>
+  ): Nullable<number> => {
+    if (!isPresent(existingOrder)) return sessionOrder
+    if (!isPresent(sessionOrder)) return existingOrder
+    return Math.min(existingOrder, sessionOrder)
+  }
+
   for (const session of sessions) {
     const folderId = session.folderId?.trim()
     if (!folderId) continue
     const existing = byId.get(folderId)
     if (existing) {
-      if (!existing.memberSessionIds.includes(session.id)) {
-        byId.set(folderId, {
-          ...existing,
-          memberSessionIds: [...existing.memberSessionIds, session.id],
-          updatedAt: Math.max(existing.updatedAt, session.updatedAt),
-        })
-      }
+      byId.set(folderId, {
+        ...existing,
+        memberSessionIds: existing.memberSessionIds.includes(session.id)
+          ? existing.memberSessionIds
+          : [...existing.memberSessionIds, session.id],
+        isPinned: existing.isPinned || session.isPinned,
+        sidebarOrder: mergeSidebarOrder(existing.sidebarOrder, session.sidebarOrder),
+        updatedAt: Math.max(existing.updatedAt, session.updatedAt),
+      })
       continue
     }
     byId.set(folderId, {
@@ -116,6 +127,8 @@ export function deriveFoldersFromSessions(
       kind: session.kind,
       title: session.title,
       titleManuallyEdited: false,
+      isPinned: session.isPinned,
+      sidebarOrder: session.sidebarOrder,
       createdAt: session.createdAt,
       updatedAt: session.updatedAt,
       memberSessionIds: [session.id],
@@ -1025,6 +1038,8 @@ export function restoreSessionFromDisk(stored: StoredChatSession): ChatSession {
         space: stored.space,
         pureChatMode: stored.pureChatMode,
       }),
+      isPinned: isTrue(stored.isPinned),
+      sidebarOrder: isFiniteNumber(stored.sidebarOrder) ? stored.sidebarOrder : null,
       title: storedTitle || derivedTitle,
       selectedProvider: normalizeStoredChatProvider(stored.selectedProvider),
       selectedModel: (stored.selectedModel ?? '').trim(),
@@ -1124,6 +1139,41 @@ export function updateSession(
     ...state,
     sessions: state.sessions.map((session) =>
       session.id === sessionId ? updater(session) : session
+    ),
+  }
+}
+
+export function reorderSidebarFolders(
+  state: ChatState,
+  orderedFolderIds: readonly string[]
+): ChatState {
+  const orderByFolderId = new Map(orderedFolderIds.map((folderId, index) => [folderId, index]))
+
+  return {
+    ...state,
+    folders: state.folders.map((folder) => {
+      const sidebarOrder = orderByFolderId.get(folder.id)
+      return isPresent(sidebarOrder) ? { ...folder, sidebarOrder } : folder
+    }),
+    sessions: state.sessions.map((session) => {
+      const sidebarOrder = orderByFolderId.get(session.folderId)
+      return isPresent(sidebarOrder) ? { ...session, sidebarOrder } : session
+    }),
+  }
+}
+
+export function setSidebarFolderPinned(
+  state: ChatState,
+  folderId: string,
+  isPinned: boolean
+): ChatState {
+  return {
+    ...state,
+    folders: state.folders.map((folder) =>
+      folder.id === folderId ? { ...folder, isPinned } : folder
+    ),
+    sessions: state.sessions.map((session) =>
+      session.folderId === folderId ? { ...session, isPinned } : session
     ),
   }
 }

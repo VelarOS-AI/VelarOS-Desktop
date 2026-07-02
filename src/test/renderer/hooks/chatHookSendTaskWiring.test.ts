@@ -11,7 +11,10 @@ import { resolve } from 'node:path'
 import { test } from 'bun:test'
 
 const CompositionSourcePath = resolve('src/main/bootstrap/Composition.ts')
-const UseChatSourcePath = resolve('src/renderer/src/hooks/chat/runtime/hooks/useChat/index.tsx')
+// hook send_task 的 renderer 处理链在 gateway 桥接模块（从 useChat Provider 拆出）。
+const UseChatSourcePath = resolve(
+  'src/renderer/src/hooks/chat/runtime/hooks/useChat/useChatGatewayBridges.ts'
+)
 const IpcChannelsPath = resolve('packages/ipc/src/channels.ts')
 const IpcContractsPath = resolve('packages/ipc/src/contracts.ts')
 const RendererIpcPath = resolve('src/renderer/src/ipc/index.ts')
