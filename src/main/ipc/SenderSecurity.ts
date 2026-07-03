@@ -10,11 +10,16 @@ import {
 } from '../security/RendererIpcAdmission'
 
 interface IpcSenderEventLike {
-  senderFrame?: LooseOptional<{
-    url?: string
-  }>
+  senderFrame?: LooseOptional<IpcSenderFrameLike>
   sender?: LooseOptional<{
     getURL?: () => string
+  }>
+}
+
+interface IpcSenderFrameLike {
+  url?: string
+  top?: LooseOptional<{
+    url?: string
   }>
 }
 
@@ -22,7 +27,7 @@ export interface IpcSenderSecurityOptions {
   trustedOrigins?: readonly string[]
 }
 
-const HighRiskRendererIpcChannels: ReadonlySet<string> = new Set([
+const HighRiskRendererIpcChannels: ReadonlySet<IpcRequestChannel> = new Set([
   IpcChannel.Chat_PersistSessionWorkspacePayloads,
   IpcChannel.Chat_PersistSessionWorkspacePayloadsSync,
   IpcChannel.Chat_CancelWorkspaceCrewInstance,
@@ -100,12 +105,27 @@ export function isHighRiskRendererIpcChannel(channel: IpcRequestChannel): boolea
   return HighRiskRendererIpcChannels.has(channel)
 }
 
+export function listHighRiskRendererIpcChannels(): readonly IpcRequestChannel[] {
+  return Array.from(HighRiskRendererIpcChannels)
+}
+
+function isMainIpcSenderFrame(frame: LooseOptional<IpcSenderFrameLike>): boolean {
+  if (!frame) return false
+  if (!frame.top) return true
+  return frame.top === frame
+}
+
 export function assertTrustedIpcSender(
   channel: IpcRequestChannel,
   event: IpcSenderEventLike,
   options: IpcSenderSecurityOptions = {}
 ): void {
   if (!isHighRiskRendererIpcChannel(channel)) return
+  if (!isMainIpcSenderFrame(event.senderFrame)) {
+    throw new AppError('FORBIDDEN', '拒绝非主 frame 调用高危 IPC channel', undefined, {
+      channel,
+    })
+  }
 
   const trustedOrigins = new Set(options.trustedOrigins ?? resolveTrustedRendererIpcOrigins())
   const candidateUrls = [event.senderFrame?.url, event.sender?.getURL?.()]
@@ -113,7 +133,9 @@ export function assertTrustedIpcSender(
 
   if (admitted) return
 
-  throw new AppError('FORBIDDEN', '拒绝非可信 renderer 来源调用高危 IPC channel', { channel })
+  throw new AppError('FORBIDDEN', '拒绝非可信 renderer 来源调用高危 IPC channel', undefined, {
+    channel,
+  })
 }
 
 export type IpcSenderSecurityEvent = IpcMainEvent | IpcMainInvokeEvent
