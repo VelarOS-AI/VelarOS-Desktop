@@ -1147,18 +1147,20 @@ export class BrowserPageDataEngine {
     abortSignal?: AbortSignal
   ): Promise<BrowserEmulationResult> {
     abortSignal?.throwIfAborted()
-    const externalSession = this.getExternalPageSession(sessionId)
-    if (!externalSession) {
-      throw new AppError('VALIDATION', '环境模拟仅支持外部 CDP 浏览器。')
-    }
-    if (!externalSession.driver.configureEmulation) {
-      throw new AppError('VALIDATION', '当前外部浏览器 driver 不支持环境模拟。')
+    // 多态:嵌入式 webview 与外部 CDP 都经 webContents.debugger/WebSocket 走 CDP Emulation。
+    const pageSession = await this.kernel.getLivePageDriverSession(sessionId, abortSignal)
+    if (!pageSession.driver.configureEmulation) {
+      throw new AppError('VALIDATION', '当前浏览器页面 driver 不支持环境模拟。')
     }
 
-    const emulationState = await externalSession.driver.configureEmulation(options)
-    const state = await this.refreshExternalPageState(sessionId, externalSession, context.url)
+    const emulationState = await pageSession.driver.configureEmulation(options)
+    const pageState = await this.kernel.refreshPageDriverSessionState(
+      sessionId,
+      pageSession,
+      context.url
+    )
     return {
-      url: state.url || context.url,
+      url: pageState.url || context.url,
       colorScheme: emulationState.colorScheme,
       reducedMotion: emulationState.reducedMotion,
       timezoneId: emulationState.timezoneId,

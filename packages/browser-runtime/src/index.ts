@@ -4,6 +4,13 @@ export {
   type BrowserUserActivityWaitResult,
   type BrowserUserActivityWaitState,
 } from './BrowserActivityCoordinator'
+export {
+  applyCdpEmulation,
+  CdpNetworkThrottlingPresets,
+  type CdpSend,
+  createDefaultCdpEmulationState,
+  syncCdpNetworkConditions,
+} from './BrowserCdpEmulation'
 export { BrowserDiagnosticsRecorder } from './BrowserDiagnosticsRecorder'
 export { BrowserDragTargetScriptBuilder } from './BrowserDragTargetScriptBuilder'
 export { BrowserElementQueryScriptBuilder } from './BrowserElementQueryScriptBuilder'

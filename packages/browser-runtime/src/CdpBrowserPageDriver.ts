@@ -39,6 +39,7 @@ import type {
 } from '@velaros/core/types'
 import { type TimerLease, TimerScope } from '@velaros/core/utils/TimerScope'
 
+import { CdpNetworkThrottlingPresets } from './BrowserCdpEmulation'
 import { normalizeBrowserPressKeyOptions } from './BrowserKeyChord'
 import type {
   BrowserPageDriver,
@@ -329,32 +330,6 @@ const MaxCdpDiagnosticEntries = 300
  * 网络节流预设 → CDP Network.emulateNetworkConditions 参数。
  * 吞吐单位 bytes/s，-1 表示不限速；数值与 DevTools 前端预设保持一致。
  */
-const CdpNetworkThrottlingPresets: Record<
-  BrowserNetworkThrottlingPreset,
-  { latencyMs: number; downloadBytesPerSecond: number; uploadBytesPerSecond: number }
-> = {
-  none: { latencyMs: 0, downloadBytesPerSecond: -1, uploadBytesPerSecond: -1 },
-  'slow-3g': {
-    latencyMs: 2000,
-    downloadBytesPerSecond: (500 * 1000) / 8 * 0.8,
-    uploadBytesPerSecond: (500 * 1000) / 8 * 0.8,
-  },
-  'fast-3g': {
-    latencyMs: 562.5,
-    downloadBytesPerSecond: (1.6 * 1000 * 1000) / 8 * 0.9,
-    uploadBytesPerSecond: (750 * 1000) / 8 * 0.9,
-  },
-  'slow-4g': {
-    latencyMs: 562.5,
-    downloadBytesPerSecond: (1.6 * 1000 * 1000) / 8 * 0.9,
-    uploadBytesPerSecond: (750 * 1000) / 8 * 0.9,
-  },
-  'fast-4g': {
-    latencyMs: 165,
-    downloadBytesPerSecond: (9 * 1000 * 1000) / 8 * 0.9,
-    uploadBytesPerSecond: (1.5 * 1000 * 1000) / 8 * 0.9,
-  },
-}
 const CdpNetworkResourceTypeByKey: Record<string, string> = {
   cspviolationreport: 'CSPViolationReport',
   document: 'Document',

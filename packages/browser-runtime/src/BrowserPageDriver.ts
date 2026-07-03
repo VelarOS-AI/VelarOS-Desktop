@@ -1,5 +1,6 @@
 import type electron from 'electron'
 
+import { isPresent } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 import type {
   BrowserClickCoordinatesOptions,
@@ -24,6 +25,11 @@ import type {
   BrowserViewportOptions,
 } from '@velaros/core/types'
 
+import {
+  applyCdpEmulation,
+  type CdpSend,
+  createDefaultCdpEmulationState,
+} from './BrowserCdpEmulation'
 import {
   captureCdpHeapSnapshot,
   CdpTraceCollector,
@@ -251,6 +257,17 @@ const webContentsScreencastSessions = new WeakMap<
   { recorder: CdpScreencastRecorder; detachAfterStop: boolean }
 >()
 
+/**
+ * 嵌入式页面的环境模拟状态。
+ *
+ * CDP Emulation override 在 debugger detach 后失效,所以模拟一旦配置就需要**持久
+ * attach** —— 有此登记项即表示 debugger 由模拟持有,trace/截图等临时操作不得 detach。
+ */
+const webContentsEmulationHolds = new WeakMap<
+  electron.WebContents,
+  { state: BrowserPageDriverEmulationState; networkEnabled: boolean }
+>()
+
 class ElectronWebContentsBrowserPageDriver implements BrowserPageDriver {
   public readonly kind = 'webview'
 
@@ -267,12 +284,44 @@ class ElectronWebContentsBrowserPageDriver implements BrowserPageDriver {
 
   private detachDebugger(shouldDetach: boolean): void {
     if (!shouldDetach || this.webContents.isDestroyed()) return
+    // 模拟持有 debugger 时,临时操作不得 detach(否则 Emulation override 失效)。
+    if (webContentsEmulationHolds.has(this.webContents)) return
     if (!this.webContents.debugger.isAttached()) return
     try {
       this.webContents.debugger.detach()
     } catch {
       // 页面销毁竞态；静默。
     }
+  }
+
+  private debuggerSend: CdpSend = (method, params) =>
+    this.webContents.debugger.sendCommand(method, params)
+
+  /** 配置环境模拟(CPU/网络节流、色彩、时区、locale、地理位置)。需持久 attach。 */
+  public async configureEmulation(
+    options: BrowserEmulationOptions
+  ): Promise<BrowserPageDriverEmulationState> {
+    // 持久 attach:不经 attachDebugger 的临时语义,attach 后由 emulation hold 持有。
+    if (!this.webContents.debugger.isAttached()) {
+      this.webContents.debugger.attach('1.3')
+    }
+    let hold = webContentsEmulationHolds.get(this.webContents)
+    if (!hold) {
+      hold = { state: createDefaultCdpEmulationState(), networkEnabled: false }
+      webContentsEmulationHolds.set(this.webContents, hold)
+    }
+    // Network.emulateNetworkConditions 需要 Network domain;只 enable 一次。
+    if (isPresent(options.networkThrottling) && !hold.networkEnabled) {
+      await this.debuggerSend('Network.enable')
+      hold.networkEnabled = true
+    }
+
+    hold.state = await applyCdpEmulation(this.debuggerSend, hold.state, options)
+    return hold.state
+  }
+
+  public getEmulationState(): BrowserPageDriverEmulationState {
+    return webContentsEmulationHolds.get(this.webContents)?.state ?? createDefaultCdpEmulationState()
   }
 
   public async startTracing(): Promise<void> {
