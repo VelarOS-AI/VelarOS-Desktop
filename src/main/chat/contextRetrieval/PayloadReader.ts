@@ -274,7 +274,19 @@ class ContextRetrievalPayloadReader {
   }): Promise<ChatContextRetrievedPayload> {
     const resolved = await this.resolveToolPayload(input.sessionId, input.handleId)
 
-    if (!resolved) return {
+    if (!resolved) {
+      // 死胡同会逼模型幻觉 id 空转:列出当前可召回的 tool-payload,让它自纠。
+      const available = await this.listAvailableToolPayloadRefs(input.sessionId)
+      const hint =
+        available.length > 0
+          ? `未找到该 payload(handle 可能是幻觉或已过期)。当前可召回的工具结果(用 refKind=tool-payload + 下列 ref):\n${available
+              .map(
+                (entry) =>
+                  `- ref=${entry.ref} · ${entry.toolName ?? 'tool'} · ${entry.chars} 字`
+              )
+              .join('\n')}`
+          : '未找到该 payload,且当前会话没有可召回的工具结果。请改用其他上下文或直接向用户说明。'
+      return {
         handleId: input.handleId,
         sessionId: input.sessionId,
         found: false,
@@ -282,9 +294,13 @@ class ContextRetrievalPayloadReader {
         content: null,
         repeated: input.repeated,
         retrievalCount: input.retrievalCount,
-        warning: '未在隐藏系统工作区 payload 存储中找到工具 payload。',
-        metadata: this.buildMissingToolPayloadMetadata(input.handleId),
+        warning: hint,
+        metadata: {
+          ...this.buildMissingToolPayloadMetadata(input.handleId),
+          availableToolPayloadRefs: available.map((entry) => entry.ref),
+        },
       }
+    }
     const { payload, toolCallId, payloadRef, storageKey } = resolved
     const jsonPath = input.jsonPath?.trim() || null
     const jsonSelection = jsonPath ? selectJsonPath(payload.serializedResult, jsonPath) : null
@@ -339,8 +355,13 @@ class ContextRetrievalPayloadReader {
     const artifactManifests =
       await this.referenceReader.readReferencedArtifactManifests(artifactReferences)
     const hasReferences = !logSnippets.isEmpty || !artifactManifests.isEmpty
+    // content-addressed payload 的 displayResult 与 serializedResult 完全相同(存储适配器直接赋
+    // 同值),重复输出白吃一半预算。仅在两者真不同时才额外给 displayResult。
+    const displayDiffersFromSerialized =
+      isNonBlankString(payload.displayResult) &&
+      payload.displayResult !== payload.serializedResult
     const serializedBudget = hasReferences
-      ? Math.max(1_000, Math.floor(input.maxChars * 0.42))
+      ? Math.max(1_000, Math.floor(input.maxChars * (displayDiffersFromSerialized ? 0.42 : 0.6)))
       : input.maxChars
     const displayBudget = hasReferences
       ? Math.max(1_000, Math.floor(input.maxChars * 0.16))
@@ -351,8 +372,10 @@ class ContextRetrievalPayloadReader {
       payloadRef ? `payloadRef: ${payloadRef}` : null,
       'serializedResult:',
       chatSearchText.truncate(payload.serializedResult, serializedBudget),
-      'displayResult:',
-      chatSearchText.stringifyPayload(payload.displayResult, displayBudget),
+      displayDiffersFromSerialized ? 'displayResult:' : null,
+      displayDiffersFromSerialized
+        ? chatSearchText.stringifyPayload(payload.displayResult, displayBudget)
+        : null,
       !logSnippets.isEmpty
         ? `referencedLogs:\n${this.referenceReader.formatLogSnippets(logSnippets)}`
         : null,
@@ -527,6 +550,32 @@ class ContextRetrievalPayloadReader {
     if (handleId.startsWith(this.contentAddressedPayloadRefPrefix)) return { payloadRef: handleId }
 
     return { handleId }
+  }
+
+  /** 列出当前会话可召回的工具结果(供 not-found 自纠提示);最多返回最近 20 条。 */
+  private async listAvailableToolPayloadRefs(
+    sessionId: string
+  ): Promise<Array<{ ref: string; toolName: Nullable<string>; chars: number }>> {
+    try {
+      const snapshot = await this.payloadStore.loadSessionPayloads(sessionId)
+      const seen = new Set<string>()
+      const entries: Array<{ ref: string; toolName: Nullable<string>; chars: number }> = []
+      for (const [storageKey, payload] of Object.entries(snapshot.toolResults)) {
+        // 优先给 toolCallId(模型手里的 handle 多是 call_*),回退 payloadRef。
+        const ref = payload.toolCallId?.trim() || payload.payloadRef?.trim() || storageKey
+        if (seen.has(ref)) continue
+        seen.add(ref)
+        entries.push({
+          ref,
+          toolName: toNullable(payload.toolName),
+          chars: payload.serializedResult.length,
+        })
+      }
+      // 大结果通常是模型想召回的;按体量降序,截前 20。
+      return entries.sort((left, right) => right.chars - left.chars).slice(0, 20)
+    } catch {
+      return []
+    }
   }
 
   /**

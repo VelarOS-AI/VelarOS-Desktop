@@ -1,4 +1,5 @@
 export * from './ContextAttentionActionOptimizer'
+export * from './ContextAttentionExcerpt'
 export * from './ContextAttentionOutcomeRecorder'
 export * from './ContextAttentionPolicyEngine'
 export * from './ContextAttentionReplayBenchmark'

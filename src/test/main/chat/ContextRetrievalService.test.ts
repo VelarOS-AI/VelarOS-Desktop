@@ -1687,3 +1687,85 @@ test('ChatContextRetrievalService bounds terminal log reads with indexed payload
     await rm(dir, { recursive: true, force: true })
   }
 })
+
+test('recall not-found lists available tool payload refs so the model can self-correct', async () => {
+  const service = new ChatContextRetrievalService(
+    {
+      loadSessionPayloads: async () => ({
+        sessionId: 'session-1',
+        userMessages: {},
+        assistantMessages: {},
+        toolResults: {
+          'ctx-payload:session-1:aaa': {
+            serializedResult: `{"summary":"${'x'.repeat(3000)}"}`,
+            displayResult: `{"summary":"${'x'.repeat(3000)}"}`,
+            toolCallId: 'call_real_trace',
+            toolName: 'browser_performance',
+            payloadRef: 'ctx-payload:session-1:aaa',
+          },
+          'ctx-payload:session-1:bbb': {
+            serializedResult: '{"ok":true}',
+            displayResult: '{"ok":true}',
+            toolCallId: 'call_small',
+            toolName: 'browser_act',
+            payloadRef: 'ctx-payload:session-1:bbb',
+          },
+        },
+      }),
+    } as any,
+    { loadSessionMessages: async () => [] } as any
+  )
+
+  // 幻觉/过期 id → 死胡同曾逼模型空转;现在应返回可召回清单。
+  const result = await service.retrieveContextPayload({
+    sessionId: 'session-1',
+    handleId: 'tool:call_9f2e9e9e9e9e9e9e',
+    reason: 'hallucinated id',
+  })
+
+  assert.equal(result.found, false)
+  assert.match(result.warning ?? '', /call_real_trace/)
+  assert.match(result.warning ?? '', /browser_performance/)
+  assert.deepEqual(
+    (result.metadata?.availableToolPayloadRefs as string[]).sort(),
+    ['call_real_trace', 'call_small']
+  )
+})
+
+test('recall does not duplicate identical serialized/display payload content', async () => {
+  const body = `{"keyMetrics":"LCP 499 ms, CLS 0.00","summary":"${'y'.repeat(2000)}"}`
+  const service = new ChatContextRetrievalService(
+    {
+      loadSessionPayloads: async () => ({
+        sessionId: 'session-1',
+        userMessages: {},
+        assistantMessages: {},
+        toolResults: {
+          'ctx-payload:session-1:aaa': {
+            serializedResult: body,
+            displayResult: body, // content-addressed:与 serialized 完全相同
+            toolCallId: 'call_1',
+            toolName: 'browser_performance',
+            payloadRef: 'ctx-payload:session-1:aaa',
+          },
+        },
+      }),
+    } as any,
+    { loadSessionMessages: async () => [] } as any
+  )
+
+  const result = await service.retrieveContextPayload({
+    sessionId: 'session-1',
+    handleId: 'tool:call_1',
+    reason: 'recall trace',
+    maxChars: 8000,
+  })
+
+  assert.equal(result.found, true)
+  // serializedResult 段在,displayResult 重复段不应再出现。
+  assert.match(result.content ?? '', /serializedResult:/)
+  assert.doesNotMatch(result.content ?? '', /displayResult:/)
+  assert.match(result.content ?? '', /keyMetrics/)
+  // 内容不应把 2000 字正文塞两遍。
+  assert.ok((result.content?.length ?? 0) < body.length * 1.5)
+})

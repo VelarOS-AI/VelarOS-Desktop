@@ -8,6 +8,7 @@ import {
   ContextAttentionActionOptimizer,
   type ContextAttentionRouteOptimization,
 } from './ContextAttentionActionOptimizer'
+import { buildStructuredExcerpt } from './ContextAttentionExcerpt'
 import type { ContextAttentionBlockOutcome } from './ContextAttentionOutcomeRecorder'
 import {
   type ContextAttentionDecision,
@@ -162,6 +163,9 @@ function buildToolPayloadAttentionHandle(input: {
       recall: input.codePruning.recall,
     })
 
+  // 结构感知预览:保留全部顶层字段、只截断大嵌套值(取代盲砍前 N 字)。
+  const structured = buildStructuredExcerpt(input.value)
+
   return JSON.stringify({
     __contextRef: 'attention-context-handle',
     blockId: input.blockId,
@@ -169,17 +173,21 @@ function buildToolPayloadAttentionHandle(input: {
     toolName: input.toolName,
     payloadHash: shortHash(input.value),
     originalLength: input.value.length,
-    excerpt: input.value.slice(0, ContextAttentionInlineExcerptChars),
+    excerpt: structured.excerpt,
+    excerptKind: structured.kind,
+    excerptTruncated: structured.truncated,
     reason: input.reason,
-    recall: {
-      tool: 'recall_context',
-      args: {
-        ref: input.toolCallId,
-        refKind: 'tool-payload',
-        reason: 'need full historical tool result',
-        maxChars: 8_000,
-      },
-    },
+    recall: structured.truncated
+      ? {
+          tool: 'recall_context',
+          args: {
+            ref: input.toolCallId,
+            refKind: 'tool-payload',
+            reason: 'need full historical tool result',
+            maxChars: 8_000,
+          },
+        }
+      : undefined,
   })
 }
 

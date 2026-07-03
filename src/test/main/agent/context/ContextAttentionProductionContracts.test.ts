@@ -499,3 +499,65 @@ test('ContextCodeEditRecallGuard only parses pruned-code recall handle candidate
     true
   )
 })
+
+test('folded tool payload keeps post-preamble top-level fields via structure-aware excerpt', () => {
+  // 复刻事故形状:巨型 summary 在前,关键字段(durationMs/insightSetIds/rawTraceRelativePath)在后。
+  // 旧盲砍前 360 字会把它们全砍掉;结构感知折叠必须保留。
+  const traceResult = JSON.stringify({
+    url: 'https://www.wikipedia.org/',
+    keyMetrics: 'NAVIGATION_0: LCP 499 ms, CLS 0.00',
+    summary: `URL: https://www.wikipedia.org/\n${'insight boilerplate '.repeat(200)}`,
+    insightSetIds: ['NAVIGATION_0'],
+    rawTraceRelativePath: 'artifacts/performance/trace-2026.json.gz',
+    durationMs: 5703,
+    frameLimitReached: false,
+  })
+  const messages: ModelMessage[] = [
+    {
+      role: 'assistant',
+      content: [
+        {
+          type: 'tool-call',
+          toolCallId: 'call_trace',
+          toolName: 'browser_performance',
+          input: { action: 'start_trace' },
+        },
+      ],
+    },
+    {
+      role: 'tool',
+      content: [
+        {
+          type: 'tool-result',
+          toolCallId: 'call_trace',
+          toolName: 'browser_performance',
+          output: { type: 'text', value: traceResult },
+        },
+      ],
+    },
+    { role: 'assistant', content: 'trace 已完成。' },
+    // 末尾问句与 trace 内容无关,压低相关度分 → 触发折叠(相关时路由正确地保持内联)。
+    { role: 'user', content: '换个话题,帮我看看登录页的按钮颜色' },
+  ]
+
+  const classified = new ContextMemoryOS().classify({ systemPrompt: 'system', messages })
+  const route = new ContextAttentionRouter().route({
+    messages,
+    blocks: classified.blocks,
+    mode: 'active',
+    budgetTokens: 64,
+  })
+
+  const toolMessage = route.messages.find((message) => message.role === 'tool')
+  const folded = JSON.stringify(toolMessage?.content)
+  // 确认确实折叠成了 handle
+  assert.match(folded, /attention-context-handle/)
+  // 关键:summary 后面的顶层字段在折叠预览里依然可见(旧实现会全丢)
+  assert.match(folded, /durationMs/)
+  assert.match(folded, /5703/)
+  assert.match(folded, /insightSetIds/)
+  assert.match(folded, /NAVIGATION_0/)
+  assert.match(folded, /rawTraceRelativePath/)
+  // 大 summary 被截断标记
+  assert.match(folded, /截断/)
+})
