@@ -1,6 +1,6 @@
 import { z } from 'zod'
 
-import { BrowserPageScriptBuilder } from '@velaros/browser-runtime'
+import { BrowserPageScriptBuilder, buildBrowserPageSnapshotName } from '@velaros/browser-runtime'
 import { buildBrowserScreenshotOptions } from '@velaros/core/utils/BrowserScreenshotPolicy'
 import { renderParameterDescription as parameterDescription } from '@velaros/core/utils/ToolDescription'
 
@@ -207,10 +207,16 @@ const browserExportPage = defineBrowserTool<{
       }
       case 'snapshot': {
         const inspection = await ctx.browser.inspectPage({ maxTextChars: 20_000 })
+        // 未指定名称时用时间戳唯一名(与截图一致),避免同页重复导出撞名硬报错。
+        const snapshotName =
+          args.name?.trim() ||
+          `${buildBrowserPageSnapshotName(inspection.url, inspection.title)}-${new Date()
+            .toISOString()
+            .replace(/[:.]/g, '-')}`
         const saved = await createArtifactManager(ctx).savePageSnapshot({
           context,
           inspection,
-          name: args.name,
+          name: snapshotName,
         })
         return {
           kind: args.kind,
