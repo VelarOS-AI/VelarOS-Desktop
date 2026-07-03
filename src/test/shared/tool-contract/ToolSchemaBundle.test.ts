@@ -63,8 +63,9 @@ test('createToolSchemaBundle extracts shared definitions and keeps refs resolvab
 })
 
 test('schemaToInputSchema adds model-visible read bounds for read-like schemas', () => {
+  // 字段名与真实 read 工具 schema 对齐:path(值可为数组),而不是 paths。
   const readSchema = z.strictObject({
-    paths: z.array(z.string()).min(1),
+    path: z.array(z.string()).min(1),
     range: z.strictObject({
       startLine: z.number().optional(),
       endLine: z.number().optional(),

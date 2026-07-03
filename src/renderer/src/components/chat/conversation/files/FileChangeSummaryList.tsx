@@ -43,7 +43,9 @@ const DIFF_SUMMARY_SEPARATOR_HEIGHT = 1
 const DIFF_TABLE_FALLBACK_HEIGHT = 420
 const DIFF_ROW_OVERSCAN = 8
 
-const DIFF_TABLE_SUPPORTS_RESIZE_OBSERVER = !!window.ResizeObserver
+// 模块可能被无 DOM 的测试环境导入(如 node 直跑的 registry 测试),window 访问需防御。
+const DIFF_TABLE_SUPPORTS_RESIZE_OBSERVER =
+  typeof window !== 'undefined' && !!window.ResizeObserver
 const DIFF_TOKEN_CLASS: Partial<Record<DiffCodeTokenKind, string>> = {
   attribute: styles.diffTokenAttribute,
   comment: styles.diffTokenComment,

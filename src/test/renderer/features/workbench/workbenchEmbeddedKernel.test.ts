@@ -589,7 +589,7 @@ test('workspace file links activate project or system workspace stages before fa
   assert.doesNotMatch(systemStage, /FileTree/u)
   assert.match(readCssRule(chromeStyles, '.systemFilePreview'), /flex-1/u)
   assert.match(viewModel, /const workspacePathHandled = await onOpenWorkspacePath\(resolvedPath\)/u)
-  assert.match(viewModel, /if \(workspacePathHandled !== false\) return/u)
+  assert.match(viewModel, /if \(!isFalse\(workspacePathHandled\)\) return/u)
 })
 
 test('workspace session restore and historical chat stage opens avoid global missing-path toasts', () => {

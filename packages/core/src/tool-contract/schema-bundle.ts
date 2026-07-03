@@ -1,3 +1,6 @@
+// 本模块用到 .isEmpty 等原型扩展;deep-import(绕过包入口)时也要保证已装载。
+import '../extensions'
+
 import { z } from 'zod'
 
 import { isArray, isRecord, isString } from '../typeGuards'

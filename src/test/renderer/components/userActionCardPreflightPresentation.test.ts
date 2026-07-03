@@ -82,7 +82,8 @@ test('model generated text action buttons are chromeless', () => {
   const styles = readRendererFile(
     'styles/components/chat/conversation/tools/UserActionCard.module.css'
   )
-  const actionTextButtonRule = readRule(styles, '.actionTextButton')
+  // 2026-07 起 .actionTextButton 与 .skipTextButton 合并声明,规则头随之更新。
+  const actionTextButtonRule = readRule(styles, '.actionTextButton,\n.skipTextButton')
   const actionTextButtonHoverRule = readRule(
     styles,
     '.actionTextButton:global(.velar-button):hover:not(:disabled),\n.actionTextButton:global(.velar-button):focus-visible'
