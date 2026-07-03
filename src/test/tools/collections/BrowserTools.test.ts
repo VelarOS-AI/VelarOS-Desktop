@@ -79,6 +79,7 @@ function createBrowserHarness(
       accuracy?: number
     }
   }>
+  performanceCalls: Array<{ kind: 'start' | 'stop' | 'insight' | 'heapsnapshot'; options?: unknown }>
   networkControls: Array<{
     offline?: boolean
     extraHTTPHeaders?: Record<string, string>
@@ -135,6 +136,7 @@ function createBrowserHarness(
       accuracy?: number
     }
   }> = []
+  const performanceCalls: Array<{ kind: 'start' | 'stop' | 'insight' | 'heapsnapshot'; options?: unknown }> = []
   const networkControls: Array<{
     offline?: boolean
     extraHTTPHeaders?: Record<string, string>
@@ -800,6 +802,8 @@ function createBrowserHarness(
           longitude: number
           accuracy?: number
         }
+        cpuThrottlingRate?: number
+        networkThrottling?: 'none' | 'slow-3g' | 'fast-3g' | 'slow-4g' | 'fast-4g'
       }) => {
         emulationControls.push(options)
         return {
@@ -809,6 +813,8 @@ function createBrowserHarness(
           timezoneId: options.timezoneId ?? null,
           locale: options.locale ?? null,
           geolocation: options.geolocation ?? null,
+          cpuThrottlingRate: options.cpuThrottlingRate ?? 1,
+          networkThrottling: options.networkThrottling ?? 'none',
           capturedAt: 1,
         }
       },
@@ -849,6 +855,50 @@ function createBrowserHarness(
           resultTruncated: false,
           error: null,
           durationMs: 2,
+          capturedAt: 1,
+        }
+      },
+      startPerformanceTrace: async (options: { reload?: boolean; autoStopMs?: number | null }) => {
+        performanceCalls.push({ kind: 'start', options })
+        return {
+          status: 'completed' as const,
+          url: browserContext?.url ?? 'https://example.com',
+          summary: 'trace summary with insight list',
+          insightSetIds: ['NAV-1'],
+          rawTracePath: '/tmp/browser-workspace/artifacts/performance/trace-test.json.gz',
+          rawTraceRelativePath: 'artifacts/performance/trace-test.json.gz',
+          durationMs: 5000,
+          capturedAt: 1,
+        }
+      },
+      stopPerformanceTrace: async () => {
+        performanceCalls.push({ kind: 'stop' })
+        return {
+          url: browserContext?.url ?? 'https://example.com',
+          summary: 'trace summary with insight list',
+          insightSetIds: ['NAV-1'],
+          rawTracePath: '/tmp/browser-workspace/artifacts/performance/trace-test.json.gz',
+          rawTraceRelativePath: 'artifacts/performance/trace-test.json.gz',
+          durationMs: 1200,
+          capturedAt: 1,
+        }
+      },
+      analyzePerformanceInsight: async (options: { insightSetId: string; insightName: string }) => {
+        performanceCalls.push({ kind: 'insight', options })
+        return {
+          insightSetId: options.insightSetId,
+          insightName: options.insightName,
+          output: 'insight detail',
+          capturedAt: 1,
+        }
+      },
+      captureHeapSnapshot: async (options?: { path?: string }) => {
+        performanceCalls.push({ kind: 'heapsnapshot', options })
+        return {
+          url: browserContext?.url ?? 'https://example.com',
+          path: `/tmp/browser-workspace/${options?.path ?? 'artifacts/memory/heap-test.heapsnapshot'}`,
+          relativePath: options?.path ?? 'artifacts/memory/heap-test.heapsnapshot',
+          bytes: 2048,
           capturedAt: 1,
         }
       },
@@ -980,6 +1030,7 @@ function createBrowserHarness(
     viewportChanges,
     pageZoomChanges,
     emulationControls,
+    performanceCalls,
     networkControls,
     networkResponseBodyReads,
     networkRequestDetailReads,
@@ -2752,6 +2803,21 @@ test('browser generic interaction tools expose keyboard, mouse, coordinates, wai
     }).success,
     true
   )
+  assert.equal(
+    browserTools.browser_act.schema.safeParse({
+      action: 'configure_emulation',
+      cpuThrottlingRate: 4,
+      networkThrottling: 'slow-3g',
+    }).success,
+    true
+  )
+  assert.equal(
+    browserTools.browser_act.schema.safeParse({
+      action: 'configure_emulation',
+      cpuThrottlingRate: 0.5,
+    }).success,
+    false
+  )
 
   const typed = await browserTools.browser_act.execute(
     {
@@ -3075,6 +3141,8 @@ test('browser generic interaction tools expose keyboard, mouse, coordinates, wai
       longitude: 121.4737,
       accuracy: 12,
     },
+    cpuThrottlingRate: 1,
+    networkThrottling: 'none',
     capturedAt: 1,
   })
   assert.deepEqual(harness.emulationControls, [
@@ -3088,6 +3156,8 @@ test('browser generic interaction tools expose keyboard, mouse, coordinates, wai
         longitude: 121.4737,
         accuracy: 12,
       },
+      cpuThrottlingRate: undefined,
+      networkThrottling: undefined,
     },
   ])
   assert.equal((storage as { cookies?: Array<{ name: string }> }).cookies?.[0]?.name, 'seen')
@@ -3646,4 +3716,75 @@ test('agent-browser style get and is evaluate presets build element state script
 test('browser fetch tools are registered in collection', () => {
   assert.equal(typeof browserTools.browser_fetch_resource.execute, 'function')
   assert.equal(typeof browserTools.browser_list_media_sources.execute, 'function')
+})
+
+test('browser_performance validates actions and passes through to the browser api', async () => {
+  const harness = createBrowserHarness(true)
+
+  // schema：start 可裸传；analyze_insight 必须带 insightSetId + insightName
+  assert.equal(
+    browserTools.browser_performance.schema.safeParse({ action: 'start_trace' }).success,
+    true
+  )
+  assert.equal(
+    browserTools.browser_performance.schema.safeParse({
+      action: 'start_trace',
+      reload: false,
+      autoStopMs: null,
+    }).success,
+    true
+  )
+  assert.equal(
+    browserTools.browser_performance.schema.safeParse({
+      action: 'analyze_insight',
+      insightSetId: 'NAV-1',
+    }).success,
+    false
+  )
+  assert.equal(
+    browserTools.browser_performance.schema.safeParse({
+      action: 'analyze_insight',
+      insightSetId: 'NAV-1',
+      insightName: 'LCPBreakdown',
+    }).success,
+    true
+  )
+  assert.equal(
+    browserTools.browser_performance.schema.safeParse({
+      action: 'start_trace',
+      autoStopMs: 100,
+    }).success,
+    false
+  )
+
+  const started = await browserTools.browser_performance.execute(
+    { action: 'start_trace', reload: false, autoStopMs: null },
+    harness.ctx
+  )
+  const stopped = await browserTools.browser_performance.execute(
+    { action: 'stop_trace' },
+    harness.ctx
+  )
+  const insight = await browserTools.browser_performance.execute(
+    { action: 'analyze_insight', insightSetId: 'NAV-1', insightName: 'LCPBreakdown' },
+    harness.ctx
+  )
+
+  assert.equal((started as { status: string }).status, 'completed')
+  assert.equal((stopped as { insightSetIds: string[] }).insightSetIds[0], 'NAV-1')
+  assert.equal((insight as { output: string }).output, 'insight detail')
+  const heap = await browserTools.browser_performance.execute(
+    { action: 'take_heapsnapshot', path: 'artifacts/memory/baseline.heapsnapshot' },
+    harness.ctx
+  )
+  assert.equal(
+    (heap as { relativePath: string }).relativePath,
+    'artifacts/memory/baseline.heapsnapshot'
+  )
+  assert.deepEqual(harness.performanceCalls, [
+    { kind: 'start', options: { reload: false, autoStopMs: null } },
+    { kind: 'stop' },
+    { kind: 'insight', options: { insightSetId: 'NAV-1', insightName: 'LCPBreakdown' } },
+    { kind: 'heapsnapshot', options: { path: 'artifacts/memory/baseline.heapsnapshot' } },
+  ])
 })

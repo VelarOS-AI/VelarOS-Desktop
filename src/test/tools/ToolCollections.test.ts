@@ -70,11 +70,13 @@ import {
 // 2026-06-28：接入 7 个 loadable 项目发现/诊断工具(不进每轮常驻面、仅 tool_map 浏览时出现)后 44500→46000。
 // 2026-07-01：新增常驻 ask_user(专门的"提问卡")后 46000→46500。
 // 2026-07-02：新增常驻 distill_context(蒸馏折叠,与 recall_context 配对)后 46500→47000。
-const MaxRegisteredToolDescriptionChars = 47_000
+// 2026-07-03：新增 browser_performance + emulate 节流参数(吸收自 chrome-devtools-mcp)后 47000→47500。
+const MaxRegisteredToolDescriptionChars = 47_500
 // 已注册工具总数软上限(含 loadable)。同样可调:接入有价值的 loadable 工具时按需上调。
 // 2026-06-28 接入项目发现/开发诊断 7 个 loadable 工具(discover_projects 等)后 129→136。
 // 2026-07-02 新增常驻 distill_context(蒸馏折叠,与 recall_context 配对)后 136→137。
-const MaxRegisteredToolCount = 137
+// 2026-07-03 新增 browser_performance(trace/insight/堆快照,吸收自 chrome-devtools-mcp)后 137→138。
+const MaxRegisteredToolCount = 138
 const MaxToolSpaceRuntimeModuleLines = 2300
 
 function createSnapshotToolContext() {

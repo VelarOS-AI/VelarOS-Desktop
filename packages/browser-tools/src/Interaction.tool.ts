@@ -1064,6 +1064,8 @@ const browserAct = defineBrowserTool<z.input<typeof browserActSchema>>({
           timezoneId: parsed.timezoneId,
           locale: parsed.locale,
           geolocation: parsed.geolocation,
+          cpuThrottlingRate: parsed.cpuThrottlingRate,
+          networkThrottling: parsed.networkThrottling,
         })
       default:
         parsed satisfies never

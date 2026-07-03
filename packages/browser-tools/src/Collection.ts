@@ -8,6 +8,7 @@ import { browserFetchTools } from './Fetch.tool'
 import { browserInspectionTools } from './Inspection.tool'
 import { browserInteractionTools } from './Interaction.tool'
 import { browserPageDataTools } from './PageData.tool'
+import { browserPerformanceTools } from './Performance.tool'
 import { browserRecipeTools } from './Recipe.tool'
 import { browserSessionTools } from './Sessions.tool'
 import { browserUploadTools } from './Upload.tool'
@@ -57,6 +58,8 @@ const rawBrowserTools = {
   /** WYSIWYG 统一导出入口。 */
   browser_export_page: browserExportTools.browser_export_page,
   browser_capture_region: browserInspectionTools.browser_capture_region,
+  /** 性能 trace 录制与 insight 分析。 */
+  browser_performance: browserPerformanceTools.browser_performance,
   /** 展开 artifact/recipe 工具，保持公开工具名由子模块定义。 */
   ...browserArtifactTools,
   ...browserRecipeTools,

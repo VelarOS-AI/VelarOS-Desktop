@@ -1,0 +1,136 @@
+import { z } from 'zod'
+
+import { renderParameterDescription as parameterDescription } from '@velaros/core/utils/ToolDescription'
+
+import { BrowserControlCapability } from './Capabilities'
+import { requireActiveBrowserSite } from './Context'
+import { defineBrowserTool } from './Types'
+
+/**
+ * 性能分析工具（吸收自 chrome-devtools-mcp 的 performance_* 工具组）。
+ *
+ * 背后是 DevTools 官方 trace 引擎：录制 CDP Tracing → 解析出 LCP/INP/CLS
+ * 等指标与 insights → 按需对单个 insight 深挖。
+ */
+const browserPerformance = defineBrowserTool<{
+  action: 'start_trace' | 'stop_trace' | 'analyze_insight' | 'take_heapsnapshot'
+  reload?: boolean
+  autoStopMs?: number | null
+  insightSetId?: string
+  insightName?: string
+  path?: string
+}>({
+  name: 'browser_performance',
+  role: 'control',
+  summary: '页面性能与内存分析：trace 出 CWV 指标与瓶颈 insight，堆快照排查内存泄漏。',
+  suitable: [
+    '定位加载慢、LCP/INP/CLS 差、长任务卡顿，或配合节流压测页面。',
+    '怀疑内存泄漏时按「基线→操作→回退」采集堆快照对比。',
+  ],
+  forbidden: [
+    '只要页面内容或结构时不要用；那是 inspect/extract 的事。',
+    '不要读 .heapsnapshot 进上下文；用 memlab 等外部工具分析。',
+  ],
+  usage: [
+    'start_trace 默认重载录完整加载，5 秒自动停止返回分析；录交互传 autoStopMs=null 再 stop_trace。',
+    'analyze_insight 需要 insightSetId + insightName（取自 trace 摘要）。',
+  ],
+  examples: [
+    { action: 'start_trace' },
+    { action: 'analyze_insight', insightSetId: 'NAV-1', insightName: 'LCPBreakdown' },
+  ],
+  notes: [
+    'trace 与堆快照落盘 artifacts/ 下，DevTools 面板或 memlab 可直接消费。',
+  ],
+  schema: z
+    .object({
+      action: z.enum(['start_trace', 'stop_trace', 'analyze_insight', 'take_heapsnapshot']).describe(
+        parameterDescription({
+          description: '性能/内存分析动作。',
+          values: [
+            'start_trace：开始录制性能 trace。',
+            'stop_trace：停止录制并返回分析摘要。',
+            'analyze_insight：对最近一次 trace 的指定 insight 输出详细分析。',
+            'take_heapsnapshot：采集 V8 堆快照并落盘。',
+          ],
+        })
+      ),
+      reload: z.boolean().optional().describe(
+        parameterDescription({
+          description: 'start_trace 是否先重载页面录完整加载；默认 true，录交互时传 false。',
+        })
+      ),
+      autoStopMs: z.number().int().min(1000).max(60_000).nullable().optional().describe(
+        parameterDescription({
+          description: 'start_trace 录制窗口毫秒数；默认 5000，null 表示录到 stop_trace。',
+        })
+      ),
+      insightSetId: z.string().min(1).max(120).optional().describe(
+        parameterDescription({
+          description: 'analyze_insight 的 insight 集合 id（取自 trace 摘要清单）。',
+        })
+      ),
+      insightName: z.string().min(1).max(120).optional().describe(
+        parameterDescription({
+          description: 'analyze_insight 的 insight 名称，例如 LCPBreakdown。',
+        })
+      ),
+      path: z.string().min(1).max(300).optional().describe(
+        parameterDescription({
+          description: 'take_heapsnapshot 保存相对路径；缺省 artifacts/memory/ 下按时间戳命名。',
+        })
+      ),
+    })
+    .strict()
+    .superRefine((input, ctx) => {
+      if (input.action === 'analyze_insight') {
+        if (!input.insightSetId?.trim()) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: ['insightSetId'],
+            message: 'analyze_insight 动作必须提供 insightSetId。',
+          })
+        }
+        if (!input.insightName?.trim()) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: ['insightName'],
+            message: 'analyze_insight 动作必须提供 insightName。',
+          })
+        }
+      }
+    }),
+  permissions: ['network', 'fs:write'],
+  capabilities: BrowserControlCapability,
+  isAvailable: (ctx) => ctx.browser.isActive(),
+  isConcurrencySafe: () => false,
+  execute: async (args, ctx) => {
+    ctx.abortSignal.throwIfAborted()
+    requireActiveBrowserSite(ctx)
+
+    switch (args.action) {
+      case 'start_trace':
+        return ctx.browser.startPerformanceTrace({
+          reload: args.reload,
+          autoStopMs: args.autoStopMs,
+        })
+      case 'stop_trace':
+        return ctx.browser.stopPerformanceTrace()
+      case 'analyze_insight':
+        return ctx.browser.analyzePerformanceInsight({
+          insightSetId: args.insightSetId!,
+          insightName: args.insightName!,
+        })
+      case 'take_heapsnapshot':
+        return ctx.browser.captureHeapSnapshot({ path: args.path })
+      default:
+        args.action satisfies never
+        throw new Error('Unsupported browser_performance action.')
+    }
+  },
+})
+
+const browserPerformanceTools = {
+  browser_performance: browserPerformance,
+}
+export { browserPerformanceTools }

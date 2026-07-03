@@ -5,3 +5,4 @@ build
 *.log
 bun.lockb
 package-lock.json
+packages/browser-runtime/vendor/

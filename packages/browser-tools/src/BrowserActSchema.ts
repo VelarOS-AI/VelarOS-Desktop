@@ -616,6 +616,24 @@ const browserActConfigureEmulationSchema = z
         notes: ['页面仍可能需要先授权 geolocation 权限。'],
       })
     ),
+    cpuThrottlingRate: z.number().min(1).max(20).optional().describe(
+      parameterDescription({
+        description: '模拟 CPU 减速倍率。',
+        notes: ['1 = 不减速；4 ≈ 中端手机；20 为上限。用于性能压测与复现低端设备表现。'],
+      })
+    ),
+    networkThrottling: z.enum(['none', 'slow-3g', 'fast-3g', 'slow-4g', 'fast-4g']).optional().describe(
+      parameterDescription({
+        description: '模拟网络节流预设。',
+        values: [
+          'none：恢复原速。',
+          'slow-3g：约 500kbps / 2s 延迟。',
+          'fast-3g / slow-4g：约 1.6Mbps / 562ms 延迟（同档）。',
+          'fast-4g：约 9Mbps / 165ms 延迟。',
+        ],
+        notes: ['与 configure_network 的 offline 独立叠加。'],
+      })
+    ),
   })
   .strict()
   .superRefine((input, ctx) => {
@@ -625,11 +643,14 @@ const browserActConfigureEmulationSchema = z
       && !isPresent(input.timezoneId)
       && !isPresent(input.locale)
       && !isPresent(input.geolocation)
+      && !isPresent(input.cpuThrottlingRate)
+      && !isPresent(input.networkThrottling)
     ) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ['colorScheme'],
-        message: 'configure_emulation 动作必须提供 colorScheme、reducedMotion、timezoneId、locale 或 geolocation。',
+        message:
+          'configure_emulation 动作必须提供 colorScheme、reducedMotion、timezoneId、locale、geolocation、cpuThrottlingRate 或 networkThrottling。',
       })
     }
   })
@@ -886,6 +907,16 @@ const browserActSchema = z
         description: 'configure_emulation 动作模拟的浏览器地理位置。',
       })
     ),
+    cpuThrottlingRate: z.number().min(1).max(20).optional().describe(
+      parameterDescription({
+        description: 'configure_emulation 动作模拟的 CPU 减速倍率（1 = 不减速）。',
+      })
+    ),
+    networkThrottling: z.enum(['none', 'slow-3g', 'fast-3g', 'slow-4g', 'fast-4g']).optional().describe(
+      parameterDescription({
+        description: 'configure_emulation 动作模拟的网络节流预设。',
+      })
+    ),
   })
   .strict()
   .superRefine((input, ctx) => {
@@ -996,6 +1027,8 @@ type ParsedBrowserActInput =
       timezoneId?: BrowserEmulationOptions['timezoneId']
       locale?: BrowserEmulationOptions['locale']
       geolocation?: BrowserEmulationOptions['geolocation']
+      cpuThrottlingRate?: BrowserEmulationOptions['cpuThrottlingRate']
+      networkThrottling?: BrowserEmulationOptions['networkThrottling']
     }
 
 function normalizeBrowserActInput(input: BrowserActExactInput): ParsedBrowserActInput {

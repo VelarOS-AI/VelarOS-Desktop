@@ -27,6 +27,19 @@ export { BrowserPageStorageScriptBuilder } from './BrowserPageStorageScriptBuild
 export { BrowserPageWaiter } from './BrowserPageWaiter'
 export { BrowserPageWaitScriptBuilder } from './BrowserPageWaitScriptBuilder'
 export {
+  type BrowserParsedTraceRecording,
+  formatBrowserTraceInsight,
+  formatBrowserTraceSummary,
+  parseBrowserTraceEvents,
+  serializeBrowserTraceToGzip,
+} from './BrowserPerformanceTraceEngine'
+export {
+  BrowserPerformanceTraceCategories,
+  captureCdpHeapSnapshot,
+  CdpTraceCollector,
+  type CdpTraceTransport,
+} from './BrowserPerformanceTracing'
+export {
   applyBrowserRecipeTemplate,
   type BrowserRecipeTemplate,
   buildBrowserRecipeSkeleton,
@@ -67,21 +80,21 @@ export {
   type CdpExternalBrowserSession,
 } from './CdpExternalBrowserLauncher'
 export {
+  type CdpWebSocketLike,
+  CdpWebSocketTransport,
+  type CdpWebSocketTransportOptions,
+} from './CdpWebSocketTransport'
+export {
   CloakBrowserLauncher,
   type CloakBrowserLauncherDependencies,
   PlaywrightCdpSessionTransport,
 } from './CloakBrowserLauncher'
 export {
-  cloakBrowserRuntimeResolver,
-  CloakBrowserRuntimeResolver,
   type CloakBrowserRuntimeProvider,
+  CloakBrowserRuntimeResolver,
+  cloakBrowserRuntimeResolver,
   type CloakBrowserRuntimeResolverOptions,
   type CloakBrowserRuntimeSpec,
 } from './CloakBrowserRuntimeResolver'
-export {
-  type CdpWebSocketLike,
-  CdpWebSocketTransport,
-  type CdpWebSocketTransportOptions,
-} from './CdpWebSocketTransport'
 export { ElectronBrowserRuntime } from './ElectronBrowserRuntime'
 export type * from './types'

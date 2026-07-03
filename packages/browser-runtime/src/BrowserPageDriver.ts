@@ -1,5 +1,6 @@
 import type electron from 'electron'
 
+import { AppError } from '@velaros/core/error'
 import type {
   BrowserClickCoordinatesOptions,
   BrowserDragCoordinatesOptions,
@@ -10,6 +11,7 @@ import type {
   BrowserNetworkRequestDetailsOptions,
   BrowserNetworkRequestDetailsResult,
   BrowserNetworkResponseBodyOptions,
+  BrowserNetworkThrottlingPreset,
   BrowserOriginStorage,
   BrowserPageDiagnosticEntry,
   BrowserPageTargetInfo,
@@ -21,6 +23,12 @@ import type {
   BrowserTypeTextOptions,
   BrowserViewportOptions,
 } from '@velaros/core/types'
+
+import {
+  captureCdpHeapSnapshot,
+  CdpTraceCollector,
+  createWebContentsCdpTraceTransport,
+} from './BrowserPerformanceTracing'
 
 export type BrowserPageDriverKind = 'webview' | 'external'
 
@@ -126,6 +134,8 @@ export interface BrowserPageDriverEmulationState {
   timezoneId: Nullable<string>
   locale: Nullable<string>
   geolocation: Nullable<BrowserGeolocationState>
+  cpuThrottlingRate: number
+  networkThrottling: BrowserNetworkThrottlingPreset
 }
 
 export interface BrowserPageDriverDownloadItem {
@@ -194,6 +204,14 @@ export interface BrowserPageDriver {
   configureEmulation?(
     options: BrowserEmulationOptions
   ): Promise<BrowserPageDriverEmulationState>
+  getEmulationState?(): BrowserPageDriverEmulationState
+  /** 开始录制性能 trace（CDP Tracing domain）。 */
+  startTracing?(): Promise<void>
+  /** 停止录制并返回全部 trace 事件。 */
+  stopTracing?(): Promise<unknown[]>
+  isTracing?(): boolean
+  /** 采集 V8 堆快照，流式写入 sink。 */
+  captureHeapSnapshot?(sink: (chunk: string) => void): Promise<{ chunks: number; bytes: number }>
   getURL(): string
   getTitle(): string
   isDestroyed(): boolean
@@ -207,10 +225,86 @@ export interface BrowserPageDriverFactoryInput {
 
 export type BrowserPageDriverFactory = (input: BrowserPageDriverFactoryInput) => BrowserPageDriver
 
+/**
+ * 嵌入式页面的 trace 状态。
+ *
+ * driver 实例按调用临时创建，而录制跨多次工具调用，所以状态挂在 WebContents 上。
+ */
+const webContentsTraceSessions = new WeakMap<
+  electron.WebContents,
+  { collector: CdpTraceCollector; detachAfterStop: boolean }
+>()
+
 class ElectronWebContentsBrowserPageDriver implements BrowserPageDriver {
   public readonly kind = 'webview'
 
   constructor(private readonly webContents: electron.WebContents) {}
+
+  /** trace/堆快照共用：确保 debugger 已 attach，返回是否由本次调用负责 detach。 */
+  private attachDebugger(): boolean {
+    const wasAttached = this.webContents.debugger.isAttached()
+    if (!wasAttached) {
+      this.webContents.debugger.attach('1.3')
+    }
+    return !wasAttached
+  }
+
+  private detachDebugger(shouldDetach: boolean): void {
+    if (!shouldDetach || this.webContents.isDestroyed()) return
+    if (!this.webContents.debugger.isAttached()) return
+    try {
+      this.webContents.debugger.detach()
+    } catch {
+      // 页面销毁竞态；静默。
+    }
+  }
+
+  public async startTracing(): Promise<void> {
+    if (webContentsTraceSessions.get(this.webContents)?.collector.isRunning()) {
+      throw new AppError('VALIDATION', '性能 trace 已在录制中，请先 stop_trace。')
+    }
+
+    const detachAfterStop = this.attachDebugger()
+    const collector = new CdpTraceCollector(createWebContentsCdpTraceTransport(this.webContents))
+    try {
+      await collector.start()
+    } catch (error) {
+      this.detachDebugger(detachAfterStop)
+      throw error
+    }
+    webContentsTraceSessions.set(this.webContents, { collector, detachAfterStop })
+  }
+
+  public async stopTracing(): Promise<unknown[]> {
+    const session = webContentsTraceSessions.get(this.webContents)
+    if (!session) {
+      throw new AppError('VALIDATION', '当前没有正在录制的性能 trace。')
+    }
+    try {
+      return await session.collector.stop()
+    } finally {
+      webContentsTraceSessions.delete(this.webContents)
+      this.detachDebugger(session.detachAfterStop)
+    }
+  }
+
+  public isTracing(): boolean {
+    return webContentsTraceSessions.get(this.webContents)?.collector.isRunning() ?? false
+  }
+
+  public async captureHeapSnapshot(
+    sink: (chunk: string) => void
+  ): Promise<{ chunks: number; bytes: number }> {
+    const detachAfter = this.attachDebugger()
+    try {
+      return await captureCdpHeapSnapshot(
+        createWebContentsCdpTraceTransport(this.webContents),
+        sink
+      )
+    } finally {
+      this.detachDebugger(detachAfter)
+    }
+  }
 
   public executeJavaScript<T = unknown>(script: string, userGesture?: boolean): Promise<T> {
     return this.webContents.executeJavaScript(script, userGesture) as Promise<T>

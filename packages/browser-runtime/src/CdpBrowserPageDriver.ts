@@ -26,6 +26,7 @@ import type {
   BrowserNetworkMockResponse,
   BrowserNetworkRequestDetailsOptions,
   BrowserNetworkResponseBodyOptions,
+  BrowserNetworkThrottlingPreset,
   BrowserOriginStorage,
   BrowserPageDiagnosticEntry,
   BrowserPageDiagnosticLevel,
@@ -61,6 +62,7 @@ import type {
   BrowserPageDriverState,
   BrowserPageDriverStorageOriginOptions,
 } from './BrowserPageDriver'
+import { captureCdpHeapSnapshot, CdpTraceCollector } from './BrowserPerformanceTracing'
 import {
   CdpWebSocketTransport,
   type CdpWebSocketTransportConnectOptions,
@@ -317,6 +319,37 @@ const CDP_KEY_MODIFIER_MASKS: Record<BrowserKeyModifier, number> = {
   shift: 8,
 }
 const MaxCdpDiagnosticEntries = 300
+
+/**
+ * 网络节流预设 → CDP Network.emulateNetworkConditions 参数。
+ * 吞吐单位 bytes/s，-1 表示不限速；数值与 DevTools 前端预设保持一致。
+ */
+const CdpNetworkThrottlingPresets: Record<
+  BrowserNetworkThrottlingPreset,
+  { latencyMs: number; downloadBytesPerSecond: number; uploadBytesPerSecond: number }
+> = {
+  none: { latencyMs: 0, downloadBytesPerSecond: -1, uploadBytesPerSecond: -1 },
+  'slow-3g': {
+    latencyMs: 2000,
+    downloadBytesPerSecond: (500 * 1000) / 8 * 0.8,
+    uploadBytesPerSecond: (500 * 1000) / 8 * 0.8,
+  },
+  'fast-3g': {
+    latencyMs: 562.5,
+    downloadBytesPerSecond: (1.6 * 1000 * 1000) / 8 * 0.9,
+    uploadBytesPerSecond: (750 * 1000) / 8 * 0.9,
+  },
+  'slow-4g': {
+    latencyMs: 562.5,
+    downloadBytesPerSecond: (1.6 * 1000 * 1000) / 8 * 0.9,
+    uploadBytesPerSecond: (750 * 1000) / 8 * 0.9,
+  },
+  'fast-4g': {
+    latencyMs: 165,
+    downloadBytesPerSecond: (9 * 1000 * 1000) / 8 * 0.9,
+    uploadBytesPerSecond: (1.5 * 1000 * 1000) / 8 * 0.9,
+  },
+}
 const CdpNetworkResourceTypeByKey: Record<string, string> = {
   cspviolationreport: 'CSPViolationReport',
   document: 'Document',
@@ -538,6 +571,9 @@ class CdpBrowserPageDriver implements BrowserPageDriver {
   private readonly pendingNetworkRequestIds = new Set<string>()
   private readonly networkIdleStateListeners = new Set<() => void>()
   private networkOffline = false
+  private networkThrottling: BrowserNetworkThrottlingPreset = 'none'
+  private cpuThrottlingRate = 1
+  private traceCollector: Nullable<CdpTraceCollector> = null
   private extraHTTPHeaders: Record<string, string> = {}
   private blockedURLPatterns: string[] = []
   private blockedResourceTypes: string[] = []
@@ -907,12 +943,7 @@ class CdpBrowserPageDriver implements BrowserPageDriver {
 
     if (isBoolean(options.offline)) {
       this.networkOffline = options.offline
-      await this.options.transport.send('Network.emulateNetworkConditions', {
-        offline: this.networkOffline,
-        latency: 0,
-        downloadThroughput: -1,
-        uploadThroughput: -1,
-      })
+      await this.syncNetworkConditions()
     }
 
     if (isPresent(options.blockedURLPatterns)) {
@@ -1108,13 +1139,107 @@ class CdpBrowserPageDriver implements BrowserPageDriver {
       })
     }
 
+    if (isPresent(options.cpuThrottlingRate)) {
+      this.cpuThrottlingRate = this.normalizeCpuThrottlingRate(options.cpuThrottlingRate)
+      await this.options.transport.send('Emulation.setCPUThrottlingRate', {
+        rate: this.cpuThrottlingRate,
+      })
+    }
+
+    if (isPresent(options.networkThrottling)) {
+      this.networkThrottling = options.networkThrottling
+      await this.syncNetworkConditions()
+    }
+
     return {
       colorScheme: this.colorScheme,
       reducedMotion: this.reducedMotion,
       timezoneId: this.timezoneId,
       locale: this.locale,
       geolocation: this.cloneGeolocation(this.geolocation),
+      cpuThrottlingRate: this.cpuThrottlingRate,
+      networkThrottling: this.networkThrottling,
     }
+  }
+
+  /** 开始录制性能 trace（CDP Tracing domain）。 */
+  public async startTracing(): Promise<void> {
+    if (this.traceCollector?.isRunning()) {
+      throw new AppError('VALIDATION', '性能 trace 已在录制中，请先 stop_trace。')
+    }
+    if (!this.options.transport.onEvent) {
+      throw new AppError('VALIDATION', '当前外部浏览器连接不支持事件订阅，无法录制性能 trace。')
+    }
+    this.traceCollector = new CdpTraceCollector({
+      send: (method, params) => this.options.transport.send(method, params),
+      onEvent: (method, listener) => this.options.transport.onEvent!(method, listener),
+    })
+    await this.traceCollector.start()
+  }
+
+  /** 停止录制并读回全部 trace 事件。 */
+  public async stopTracing(): Promise<unknown[]> {
+    if (!this.traceCollector) {
+      throw new AppError('VALIDATION', '当前没有正在录制的性能 trace。')
+    }
+    try {
+      return await this.traceCollector.stop()
+    } finally {
+      this.traceCollector = null
+    }
+  }
+
+  public isTracing(): boolean {
+    return this.traceCollector?.isRunning() ?? false
+  }
+
+  /** 采集 V8 堆快照，流式写入 sink。 */
+  public async captureHeapSnapshot(
+    sink: (chunk: string) => void
+  ): Promise<{ chunks: number; bytes: number }> {
+    if (!this.options.transport.onEvent) {
+      throw new AppError('VALIDATION', '当前外部浏览器连接不支持事件订阅，无法采集堆快照。')
+    }
+    return captureCdpHeapSnapshot(
+      {
+        send: (method, params) => this.options.transport.send(method, params),
+        onEvent: (method, listener) => this.options.transport.onEvent!(method, listener),
+      },
+      sink
+    )
+  }
+
+  /** 读取当前环境模拟状态（trace 元数据等旁路消费，不触发 CDP 调用）。 */
+  public getEmulationState(): BrowserPageDriverEmulationState {
+    return {
+      colorScheme: this.colorScheme,
+      reducedMotion: this.reducedMotion,
+      timezoneId: this.timezoneId,
+      locale: this.locale,
+      geolocation: this.cloneGeolocation(this.geolocation),
+      cpuThrottlingRate: this.cpuThrottlingRate,
+      networkThrottling: this.networkThrottling,
+    }
+  }
+
+  private normalizeCpuThrottlingRate(rate: number): number {
+    if (!Number.isFinite(rate)) return 1
+    return Math.min(20, Math.max(1, rate))
+  }
+
+  /**
+   * offline 与网络节流共用 Network.emulateNetworkConditions，
+   * 统一在这里按当前状态合成下发，避免互相覆盖。
+   * 预设数值与 DevTools「Network conditions」面板同源（吸收自 chrome-devtools-mcp）。
+   */
+  private async syncNetworkConditions(): Promise<void> {
+    const preset = CdpNetworkThrottlingPresets[this.networkThrottling]
+    await this.options.transport.send('Network.emulateNetworkConditions', {
+      offline: this.networkOffline,
+      latency: preset.latencyMs,
+      downloadThroughput: preset.downloadBytesPerSecond,
+      uploadThroughput: preset.uploadBytesPerSecond,
+    })
   }
 
   public readDiagnostics(options: BrowserPageDriverDiagnosticsOptions): BrowserPageDiagnosticEntry[] {
@@ -1352,6 +1477,10 @@ class CdpBrowserPageDriver implements BrowserPageDriver {
   public dispose(): void {
     if (this.destroyed) return
     this.destroyed = true
+    if (this.traceCollector) {
+      void this.traceCollector.abort()
+      this.traceCollector = null
+    }
     for (const unsubscribe of this.eventUnsubscribers) {
       unsubscribe()
     }

@@ -196,6 +196,8 @@ export default [
       '**/*.config.cjs',
       'bun.lock',
       'src/renderer/public/**',
+      // vendor 生成产物（DevTools trace 引擎 bundle）
+      'packages/browser-runtime/vendor/**',
     ],
   },
   js.configs.recommended,

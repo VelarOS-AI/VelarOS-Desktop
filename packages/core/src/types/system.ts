@@ -1498,12 +1498,19 @@ export interface BrowserGeolocationState {
   accuracy: number
 }
 
+/** 网络节流预设；数值与 DevTools「Network conditions」面板同源。 */
+export type BrowserNetworkThrottlingPreset = 'none' | 'slow-3g' | 'fast-3g' | 'slow-4g' | 'fast-4g'
+
 export interface BrowserEmulationOptions {
   colorScheme?: BrowserColorScheme
   reducedMotion?: BrowserReducedMotion
   timezoneId?: string
   locale?: string
   geolocation?: BrowserGeolocationOptions
+  /** CPU 减速倍率（1 = 不减速，4 = 4 倍减速）。 */
+  cpuThrottlingRate?: number
+  /** 网络节流预设；none 恢复原速。与 configure_network 的 offline 互相独立。 */
+  networkThrottling?: BrowserNetworkThrottlingPreset
 }
 
 export interface BrowserEmulationResult {
@@ -1513,6 +1520,63 @@ export interface BrowserEmulationResult {
   timezoneId: Nullable<string>
   locale: Nullable<string>
   geolocation: Nullable<BrowserGeolocationState>
+  cpuThrottlingRate: number
+  networkThrottling: BrowserNetworkThrottlingPreset
+  capturedAt: number
+}
+
+export interface BrowserPerformanceTraceStartOptions {
+  /** true（默认）：先跳 about:blank 再回跳原 URL，录制完整加载过程；false：从当前页面状态原地开录。 */
+  reload?: boolean
+  /** 录制这么久后自动停止并返回分析；null/0 表示保持录制直到显式 stop_trace。默认 5000ms。 */
+  autoStopMs?: Nullable<number>
+}
+
+export interface BrowserPerformanceTraceStopResult {
+  url: string
+  /** DevTools trace 引擎生成的整体摘要（含 CWV 指标与可用 insight 清单）。 */
+  summary: string
+  /** 可传给 analyze_insight 的 insightSetId 列表。 */
+  insightSetIds: string[]
+  /** 原始 trace 落盘绝对路径（.json.gz，可直接拖进 DevTools Performance 面板）。 */
+  rawTracePath: string
+  rawTraceRelativePath: string
+  durationMs: number
+  capturedAt: number
+}
+
+export type BrowserPerformanceTraceStartResult =
+  | {
+      status: 'recording'
+      url: string
+      startedAt: number
+      /** 给模型的操作提示：怎么停、能做什么。 */
+      note: string
+    }
+  | ({ status: 'completed' } & BrowserPerformanceTraceStopResult)
+
+export interface BrowserPerformanceInsightOptions {
+  insightSetId: string
+  insightName: string
+}
+
+export interface BrowserHeapSnapshotOptions {
+  /** 保存相对路径（工作区内）；缺省 artifacts/memory/heap-<ts>.heapsnapshot。 */
+  path?: string
+}
+
+export interface BrowserHeapSnapshotResult {
+  url: string
+  path: string
+  relativePath: string
+  bytes: number
+  capturedAt: number
+}
+
+export interface BrowserPerformanceInsightResult {
+  insightSetId: string
+  insightName: string
+  output: string
   capturedAt: number
 }
 

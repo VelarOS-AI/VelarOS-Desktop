@@ -26,6 +26,8 @@ import type {
   BrowserHandleDownloadResult,
   BrowserHandlePermissionOptions,
   BrowserHandlePermissionResult,
+  BrowserHeapSnapshotOptions,
+  BrowserHeapSnapshotResult,
   BrowserInspectPageOptions,
   BrowserListMediaSourcesOptions,
   BrowserListMediaSourcesResult,
@@ -55,6 +57,11 @@ import type {
   BrowserPageZoomOptions,
   BrowserPageZoomResult,
   BrowserPendingEventsResult,
+  BrowserPerformanceInsightOptions,
+  BrowserPerformanceInsightResult,
+  BrowserPerformanceTraceStartOptions,
+  BrowserPerformanceTraceStartResult,
+  BrowserPerformanceTraceStopResult,
   BrowserPressKeyOptions,
   BrowserPressKeyResult,
   BrowserScreenshotArtifact,
@@ -124,6 +131,20 @@ export interface ToolBrowserApi {
     options: BrowserNetworkRequestDetailsOptions
   ) => Promise<BrowserNetworkRequestDetailsResult>
   configureEmulation: (options: BrowserEmulationOptions) => Promise<BrowserEmulationResult>
+  /** 开始录制性能 trace。 */
+  startPerformanceTrace: (
+    options: BrowserPerformanceTraceStartOptions
+  ) => Promise<BrowserPerformanceTraceStartResult>
+  /** 停止录制并返回 DevTools trace 引擎分析摘要。 */
+  stopPerformanceTrace: () => Promise<BrowserPerformanceTraceStopResult>
+  /** 对最近一次 trace 的指定 insight 输出详细分析。 */
+  analyzePerformanceInsight: (
+    options: BrowserPerformanceInsightOptions
+  ) => Promise<BrowserPerformanceInsightResult>
+  /** 采集 V8 堆快照并落盘到浏览器工作区。 */
+  captureHeapSnapshot: (
+    options?: BrowserHeapSnapshotOptions
+  ) => Promise<BrowserHeapSnapshotResult>
   listPendingEvents: () => Promise<BrowserPendingEventsResult>
   listPageTargets: () => Promise<BrowserPageTargetsResult>
   switchPageTarget: (

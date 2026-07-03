@@ -43,6 +43,11 @@ export default defineConfig(({ mode }) => {
           ],
         },
         sourcemap: enableSourceMaps,
+        // vendor 的 DevTools trace 引擎 bundle 里有懒加载 worker 的变量拼接 import，
+        // 运行时不会触发，跳过 dynamic-import-vars 插件的转换检查。
+        dynamicImportVarsOptions: {
+          exclude: [resolve('packages/browser-runtime/vendor/**')],
+        },
         rollupOptions: {
           treeshake: mode === 'development' ? false : undefined,
           // @napi-rs/canvas is optional/native — keep it external

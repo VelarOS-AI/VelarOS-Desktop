@@ -321,6 +321,53 @@ class BrowserToolContext {
               args.abortSignal
             )
         ),
+      startPerformanceTrace: (options) =>
+        this.runPolicyCheckedBrowserRuntimeAction(
+          args,
+          { action: 'performance.trace_start', aliases: ['performance', 'trace'] },
+          (browserContext) =>
+            args.browserRuntime!.startPerformanceTrace(
+              args.browserSessionId,
+              browserContext,
+              options,
+              args.abortSignal
+            )
+        ),
+      stopPerformanceTrace: () =>
+        this.runPolicyCheckedBrowserRuntimeAction(
+          args,
+          { action: 'performance.trace_stop', aliases: ['performance', 'trace'] },
+          (browserContext) =>
+            args.browserRuntime!.stopPerformanceTrace(
+              args.browserSessionId,
+              browserContext,
+              args.abortSignal
+            )
+        ),
+      analyzePerformanceInsight: (options) =>
+        this.runPolicyCheckedBrowserRuntimeAction(
+          args,
+          { action: 'performance.insight', aliases: ['performance'] },
+          (browserContext) =>
+            args.browserRuntime!.analyzePerformanceInsight(
+              args.browserSessionId,
+              browserContext,
+              options,
+              args.abortSignal
+            )
+        ),
+      captureHeapSnapshot: (options) =>
+        this.runPolicyCheckedBrowserRuntimeAction(
+          args,
+          { action: 'performance.heapsnapshot', aliases: ['performance', 'memory'] },
+          (browserContext) =>
+            args.browserRuntime!.captureHeapSnapshot(
+              args.browserSessionId,
+              browserContext,
+              options,
+              args.abortSignal
+            )
+        ),
       listPendingEvents: () =>
         this.runPolicyCheckedBrowserRuntimeAction(
           args,

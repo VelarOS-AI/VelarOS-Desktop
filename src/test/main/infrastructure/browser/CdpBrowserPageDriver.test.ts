@@ -771,7 +771,80 @@ test('CdpBrowserPageDriver configures media emulation through CDP', async () => 
     timezoneId: null,
     locale: null,
     geolocation: null,
+    cpuThrottlingRate: 1,
+    networkThrottling: 'none',
   })
+})
+
+test('CdpBrowserPageDriver configures cpu and network throttling through CDP emulation', async () => {
+  const calls: Array<{ method: string; params?: Record<string, unknown> }> = []
+  const transport: CdpBrowserPageDriverTransport = {
+    send: async <T = unknown>(
+      method: string,
+      params?: Record<string, unknown>
+    ): Promise<T> => {
+      calls.push({ method, params })
+      return {} as T
+    },
+  }
+  const driver = new CdpBrowserPageDriver({ transport })
+
+  const result = await driver.configureEmulation({
+    cpuThrottlingRate: 4,
+    networkThrottling: 'slow-3g',
+  })
+
+  assert.deepEqual(calls, [
+    {
+      method: 'Emulation.setCPUThrottlingRate',
+      params: { rate: 4 },
+    },
+    {
+      method: 'Network.emulateNetworkConditions',
+      params: {
+        offline: false,
+        latency: 2000,
+        downloadThroughput: (500 * 1000) / 8 * 0.8,
+        uploadThroughput: (500 * 1000) / 8 * 0.8,
+      },
+    },
+  ])
+  assert.equal(result.cpuThrottlingRate, 4)
+  assert.equal(result.networkThrottling, 'slow-3g')
+
+  // offline 与节流共用同一 CDP 命令：开 offline 不应丢掉节流参数
+  calls.length = 0
+  await driver.configureNetwork({ offline: true })
+  assert.deepEqual(calls, [
+    {
+      method: 'Network.emulateNetworkConditions',
+      params: {
+        offline: true,
+        latency: 2000,
+        downloadThroughput: (500 * 1000) / 8 * 0.8,
+        uploadThroughput: (500 * 1000) / 8 * 0.8,
+      },
+    },
+  ])
+
+  // 关闭节流恢复原速
+  calls.length = 0
+  await driver.configureEmulation({ networkThrottling: 'none', cpuThrottlingRate: 1 })
+  assert.deepEqual(calls, [
+    {
+      method: 'Emulation.setCPUThrottlingRate',
+      params: { rate: 1 },
+    },
+    {
+      method: 'Network.emulateNetworkConditions',
+      params: {
+        offline: true,
+        latency: 0,
+        downloadThroughput: -1,
+        uploadThroughput: -1,
+      },
+    },
+  ])
 })
 
 test('CdpBrowserPageDriver configures timezone, locale, and geolocation through CDP emulation', async () => {
@@ -829,6 +902,8 @@ test('CdpBrowserPageDriver configures timezone, locale, and geolocation through 
       longitude: 121.4737,
       accuracy: 12,
     },
+    cpuThrottlingRate: 1,
+    networkThrottling: 'none',
   })
 })
 
