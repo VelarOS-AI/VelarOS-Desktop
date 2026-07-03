@@ -1,6 +1,7 @@
 node_modules/
 out/
 dist/
+dist-plugins/
 
 package-lock.json
 
@@ -28,3 +29,4 @@ Thumbs.db
 !.arch-guard/baseline.json
 .tmp
 .codegraph/
+dist-skills/

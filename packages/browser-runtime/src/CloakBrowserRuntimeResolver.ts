@@ -2,6 +2,7 @@ import { existsSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { delimiter, dirname, join, resolve } from 'node:path'
 
+import { appResourceRuntime } from '@velaros/core'
 import { logRuntime } from '@velaros/core/logger'
 import { asRecord, readString } from '@velaros/core/utils/unknownJsonRecord'
 
@@ -62,21 +63,32 @@ function buildDefaultResourceRoots(): string[] {
 }
 
 class CloakBrowserRuntimeResolver implements CloakBrowserRuntimeProvider {
-  private readonly resourceRoots: string[]
+  private readonly configuredResourceRoots: Nullable<string[]>
   private readonly packageResolver: (specifier: string) => Nullable<string>
 
   constructor(options: CloakBrowserRuntimeResolverOptions = {}) {
-    this.resourceRoots = options.resourceRoots ?? buildDefaultResourceRoots()
+    this.configuredResourceRoots = options.resourceRoots ?? null
     this.packageResolver = options.packageResolver ?? defaultPackageResolver
   }
 
   public resolve(): Nullable<CloakBrowserRuntimeSpec> {
+    if (appResourceRuntime.isDisabled('cloakbrowser')) return null
+    return this.resolveIgnoringDisabled()
+  }
+
+  /** 忽略用户停用开关，仅回答「物理上是否已安装」。 */
+  public resolveIgnoringDisabled(): Nullable<CloakBrowserRuntimeSpec> {
     return this.resolveBundledRuntime() ?? this.resolveInstalledRuntime()
+  }
+
+  private effectiveResourceRoots(): string[] {
+    if (this.configuredResourceRoots) return this.configuredResourceRoots
+    return [...appResourceRuntime.extraResourceRoots(), ...buildDefaultResourceRoots()]
   }
 
   private resolveBundledRuntime(): Nullable<CloakBrowserRuntimeSpec> {
     const packageName = `cloakbrowser-${process.platform}-${process.arch}`
-    for (const root of this.resourceRoots) {
+    for (const root of this.effectiveResourceRoots()) {
       const candidates = [join(root, 'cloakbrowser', packageName), join(root, packageName)]
       for (const packageRoot of candidates) {
         const moduleEntry = this.resolveModuleEntry(packageRoot)

@@ -12,11 +12,30 @@ export const StoragePaths = {
   FILE_CHANGE_SNAPSHOT_FILE: 'file-change-snapshots.json',
   VECTOR_DIR: 'vector',
   LANCE_DATABASE_DIR: 'lancedb',
-  SESSION_WORKSPACE_DIR: 'sessions',
+  /** chat 存储根（folders.json 注册表 + sessions/ 成员目录）。 */
+  CHAT_DIR: 'chat',
+  /** 成员会话容器目录名（storage/chat/sessions/<memberId>）。 */
+  CHAT_SESSIONS_DIR: 'sessions',
+  /** folder 注册表文件（虚拟文件夹的唯一落盘形态）。 */
+  CHAT_FOLDERS_FILE: 'folders.json',
+  /** 成员目录下 app 私有存档区（manifest/消息/载荷/索引），永远在模型执行根之外。 */
+  CHAT_SESSION_ARCHIVE_DIR: 'archive',
+  /** 成员目录下 system 空间执行根（模型可见 scratch）。 */
+  CHAT_SESSION_SCRATCH_DIR: 'workspace',
+  /** 成员目录下浏览器站点工作区根（browser/<siteKey>）。 */
+  CHAT_SESSION_BROWSER_DIR: 'browser',
   /** 任务级 sandbox worktree 的 app 受管容器目录。 */
   SANDBOX_WORKTREE_DIR: 'sandbox-worktrees',
   /** 定时任务单次运行 transcript 的单文件存储目录（每个 runId 一个 JSON）。 */
   SCHEDULED_TASK_RUNS_DIR: 'scheduled-task-runs',
+  /** 用户在插件市场下载安装的资源插件根目录（结构与 out/resources 一致：<tool>/<pkg>）。 */
+  PLUGIN_RESOURCES_DIR: 'plugin-resources',
+  /** 文件式技能目录（每个技能一个 markdown 文件，frontmatter 带元数据）。 */
+  SKILLS_DIR: 'skills',
+  /** 文件式自定义子智能体目录（每个 agent 一个 markdown 文件，frontmatter 带元数据）。 */
+  AGENTS_DIR: 'agents',
+  /** 注意力路由回放记录目录（每个会话一个 JSONL，供 context:replay / context:benchmark 消费）。 */
+  CONTEXT_REPLAYS_DIR: 'context-replays',
 } as const
 
 /**

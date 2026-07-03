@@ -12,7 +12,6 @@ import { join } from 'node:path'
 import { test } from 'bun:test'
 
 import { StoragePaths } from '@velaros/core/constants/storage'
-import { WorkspaceInternalDirectoryNames } from '@velaros/core/constants/workspaceVisibility'
 
 import { storagePathService } from '../../../main/storage/core/PathService'
 
@@ -41,11 +40,11 @@ test('StoragePathService keeps development Electron data under .data', () => {
 
 test('StoragePathService groups browser site workspaces under a hidden session directory', async () => {
   const rootDir = await mkdtemp(join(tmpdir(), 'vela-browser-workspaces-'))
-  const originalGetSessionWorkspacePath =
-    storagePathService.getSessionWorkspacePath.bind(storagePathService)
+  const originalGetMemberSessionPath =
+    storagePathService.getMemberSessionPath.bind(storagePathService)
 
   try {
-    storagePathService.getSessionWorkspacePath = (sessionId: string) => join(rootDir, sessionId)
+    storagePathService.getMemberSessionPath = (sessionId: string) => join(rootDir, sessionId)
 
     const browserRoot = storagePathService.getSessionBrowserWorkspacesDir('session-1')
     const docsWorkspace = storagePathService.getSessionBrowserSiteWorkspacePath(
@@ -87,7 +86,7 @@ test('StoragePathService groups browser site workspaces under a hidden session d
 
     assert.equal(
       browserRoot,
-      join(rootDir, 'session-1', WorkspaceInternalDirectoryNames.BROWSER_WORKSPACES)
+      join(rootDir, 'session-1', StoragePaths.CHAT_SESSION_BROWSER_DIR)
     )
     assert.ok(docsWorkspace.startsWith(`${browserRoot}/`))
     assert.equal(docsWorkspace, docsWorkspaceSameOrigin)
@@ -96,7 +95,7 @@ test('StoragePathService groups browser site workspaces under a hidden session d
     assert.equal(shopWorkspace, accountWorkspace)
     assert.equal(localWorkspace, localWorkspaceSameOrigin)
   } finally {
-    storagePathService.getSessionWorkspacePath = originalGetSessionWorkspacePath
+    storagePathService.getMemberSessionPath = originalGetMemberSessionPath
     await rm(rootDir, { recursive: true, force: true })
   }
 })

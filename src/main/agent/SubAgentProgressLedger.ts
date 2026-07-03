@@ -3,12 +3,14 @@ import {
   SubAgentFindingsMaxRecords,
   SubAgentMaxIdenticalDispatches,
   SubAgentMaxRoundsPerTarget,
-  type SubAgentTypeId,
 } from '@velaros/core/constants/subAgent'
+
+/** 类型键：内置类型名或自定义 agent id。 */
+type SubAgentTypeKey = string
 
 /** 一次派发的归一化指纹，用于"无进展"判定与目标分组。 */
 interface DispatchSignature {
-  type: SubAgentTypeId
+  type: SubAgentTypeKey
   /** 归一化提示词指纹（type:hash），用于硬拦截「完全冗余的重复派发」。 */
   promptFingerprint: string
   /** 目标归一化键（description 优先，否则归一化提示词），用于探测同目标反复横跳。 */
@@ -22,13 +24,13 @@ type DispatchDecision =
   | { kind: 'hard-stop'; note: string }
 
 interface LedgerEntry {
-  type: SubAgentTypeId
+  type: SubAgentTypeKey
   promptFingerprint: string
   targetKey: string
 }
 
 interface FindingRecord {
-  type: SubAgentTypeId
+  type: SubAgentTypeKey
   title: string
   summary: string
 }
@@ -67,7 +69,7 @@ class SubAgentProgressLedger {
 
   /** 根据原始入参构造归一化指纹。 */
   public buildSignature(
-    type: SubAgentTypeId,
+    type: SubAgentTypeKey,
     prompt: string,
     description: LooseOptional<string>
   ): DispatchSignature {
@@ -100,7 +102,7 @@ class SubAgentProgressLedger {
       }
 
     const targetEntries = entries.filter((entry) => entry.targetKey === signature.targetKey)
-    const typesOnTarget = new Set<SubAgentTypeId>(targetEntries.map((entry) => entry.type))
+    const typesOnTarget = new Set<SubAgentTypeKey>(targetEntries.map((entry) => entry.type))
     typesOnTarget.add(signature.type)
     if (targetEntries.length + 1 >= SubAgentMaxRoundsPerTarget && typesOnTarget.size >= 2) return {
         kind: 'soft-nudge',
@@ -127,7 +129,7 @@ class SubAgentProgressLedger {
   /** 子智能体完成后留存一条发现摘要（截断 + 仅保留最近若干条）。 */
   public recordFinding(
     executionKey: string,
-    finding: { type: SubAgentTypeId; title: string; summary: string }
+    finding: { type: SubAgentTypeKey; title: string; summary: string }
   ): void {
     const summary = finding.summary.trim()
     if (summary.isBlank) return

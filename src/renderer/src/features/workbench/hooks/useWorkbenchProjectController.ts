@@ -1,13 +1,17 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 
 import { AppError } from '@velaros/core/error'
 import { Result } from '@velaros/core/result'
+import type { SystemOverview } from '@velaros/core/types'
 
 import { useLatest, useMemoizedFn } from '@hooks/generic'
+import { persistSessionWorkspaceOverview } from '@/hooks/workspace/sessionWorkspacePersistence'
 import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
 import {
   createWorkbenchProject,
   getWorkbenchSessionId,
+  normalizeWorkbenchProjectList,
+  normalizeWorkbenchProjectRootPath,
   readWorkbenchProjects,
   saveWorkbenchProjects,
   type WorkbenchProject,
@@ -20,28 +24,60 @@ type OpenProjectHandler = (
   sourceProjects?: WorkbenchProject[]
 ) => Promise<void>
 
+interface WorkbenchProjectWorkspaceBindingApi {
+  addWorkspaceRoot: (sessionId: string, path: string) => Promise<Result<SystemOverview>>
+  setActiveWorkspaceRoot: (sessionId: string, path: string) => Promise<Result<SystemOverview>>
+}
+
 interface UseWorkbenchProjectControllerOptions {
   bootstrapActiveProjectId?: LooseOptional<string>
+  bootstrapProjects?: readonly WorkbenchProject[]
+  persistProjectList?: boolean
 }
 
 function resolveBootstrapActiveProjectId(
-  bootstrapActiveProjectId: LooseOptional<string>
+  bootstrapActiveProjectId: LooseOptional<string>,
+  projects: readonly WorkbenchProject[]
 ): Nullable<string> {
   if (!bootstrapActiveProjectId) return null
 
-  const projects = readWorkbenchProjects()
   return projects.some((project) => project.id === bootstrapActiveProjectId)
     ? bootstrapActiveProjectId
     : null
+}
+
+function readInitialWorkbenchProjects(
+  bootstrapProjects: readonly WorkbenchProject[] = []
+): WorkbenchProject[] {
+  return normalizeWorkbenchProjectList([...readWorkbenchProjects(), ...bootstrapProjects])
+}
+
+export async function bindWorkbenchProjectWorkspace(
+  project: WorkbenchProject,
+  api: WorkbenchProjectWorkspaceBindingApi = rendererIpc.workspace
+): Promise<SystemOverview> {
+  const sessionId = getWorkbenchSessionId(project.id)
+  Result.unwrap(await api.addWorkspaceRoot(sessionId, project.rootPath))
+  const overview = Result.unwrap(await api.setActiveWorkspaceRoot(sessionId, project.rootPath))
+  persistSessionWorkspaceOverview(sessionId, overview)
+  return overview
 }
 
 export function useWorkbenchProjectController(
   options: UseWorkbenchProjectControllerOptions = {}
 ) {
   const { messageLatest, tLatest } = useStableGlobalMessageTranslate()
-  const [projects, setProjects] = useState<WorkbenchProject[]>(() => readWorkbenchProjects())
+  const initialProjectsRef = useRef<Nullable<WorkbenchProject[]>>(null)
+  if (!initialProjectsRef.current) {
+    initialProjectsRef.current = readInitialWorkbenchProjects(options.bootstrapProjects)
+  }
+  const shouldPersistProjectList = options.persistProjectList ?? true
+  const [projects, setProjects] = useState<WorkbenchProject[]>(() => initialProjectsRef.current ?? [])
   const [activeProjectId, setActiveProjectId] = useState<Nullable<string>>(() =>
-    resolveBootstrapActiveProjectId(options.bootstrapActiveProjectId)
+    resolveBootstrapActiveProjectId(
+      options.bootstrapActiveProjectId,
+      initialProjectsRef.current ?? []
+    )
   )
   const [isPicking, setIsPicking] = useState(false)
   const projectsRef = useLatest(projects)
@@ -50,8 +86,11 @@ export function useWorkbenchProjectController(
   const activeProject = toNullable(projects.find((project) => project.id === activeProjectId))
 
   function persistProjects(nextProjects: WorkbenchProject[]): void {
-    setProjects(nextProjects)
-    saveWorkbenchProjects(nextProjects)
+    const normalizedProjects = normalizeWorkbenchProjectList(nextProjects)
+    setProjects(normalizedProjects)
+    if (shouldPersistProjectList) {
+      saveWorkbenchProjects(normalizedProjects)
+    }
   }
 
   function markProjectOpened(
@@ -72,9 +111,7 @@ export function useWorkbenchProjectController(
   }
 
   async function bindProjectWorkspace(project: WorkbenchProject): Promise<void> {
-    const sessionId = getWorkbenchSessionId(project.id)
-    Result.unwrap(await rendererIpc.workspace.addWorkspaceRoot(sessionId, project.rootPath))
-    Result.unwrap(await rendererIpc.workspace.setActiveWorkspaceRoot(sessionId, project.rootPath))
+    await bindWorkbenchProjectWorkspace(project)
   }
 
   const addProject = useMemoizedFn(async (openProjectHandler: OpenProjectHandler): Promise<void> => {
@@ -84,14 +121,17 @@ export function useWorkbenchProjectController(
       if (!selectedPath) return
 
       const currentProjects = projectsRef.current
+      const selectedRootPath = normalizeWorkbenchProjectRootPath(selectedPath)
 
-      const existing = currentProjects.find((project) => project.rootPath === selectedPath)
+      const existing = currentProjects.find(
+        (project) => normalizeWorkbenchProjectRootPath(project.rootPath) === selectedRootPath
+      )
       if (existing) {
         await openProjectHandler(existing)
         return
       }
 
-      const created = createWorkbenchProject(selectedPath)
+      const created = createWorkbenchProject(selectedRootPath)
       const nextProjects = [created, ...currentProjects]
       persistProjects(nextProjects)
       await openProjectHandler(created, nextProjects)

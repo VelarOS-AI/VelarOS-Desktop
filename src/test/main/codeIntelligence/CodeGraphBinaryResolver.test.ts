@@ -96,3 +96,56 @@ test('CodeGraphBinaryResolver resolve can use bundled app resources without node
       assert.equal(spec.command, join(packageRoot, 'bin', 'codegraph'))
     })
 })
+
+test('CodeGraphBinaryResolver resolve honors user disable while resolveIgnoringDisabled does not', async () => {
+    await withTempDir(async (resourcesRoot) => {
+      const packageName = `@colbymchenry/codegraph-${process.platform}-${process.arch}`
+      const packageRoot = join(resourcesRoot, 'codegraph', packageName)
+      await mkdir(join(packageRoot, 'bin'), { recursive: true })
+      await writeFile(join(packageRoot, 'package.json'), JSON.stringify({ version: '9.9.9' }))
+      await writeFile(join(packageRoot, 'bin', 'codegraph'), '#!/bin/sh\n')
+
+      const { CodeGraphBinaryResolver } = await import(
+        '../../../main/codeIntelligence/codegraph/CodeGraphBinaryResolver'
+      )
+      const { appResourceRuntime } = await import('@velaros/core')
+      const resolver = new CodeGraphBinaryResolver({
+        packageResolver: () => null,
+        resourceRoots: [resourcesRoot],
+      })
+
+      appResourceRuntime.setDisabledPlugins(['codegraph'])
+      try {
+        assert.equal(resolver.resolve(), null)
+        const spec = resolver.resolveIgnoringDisabled()
+        assert.ok(spec, 'expected physical install state to ignore the disable switch')
+        assert.equal(spec.packageRoot, packageRoot)
+      } finally {
+        appResourceRuntime.setDisabledPlugins([])
+      }
+    })
+})
+
+test('CodeGraphBinaryResolver scans registry extra roots ahead of defaults', async () => {
+    await withTempDir(async (resourcesRoot) => {
+      const packageName = `@colbymchenry/codegraph-${process.platform}-${process.arch}`
+      const packageRoot = join(resourcesRoot, 'codegraph', packageName)
+      await mkdir(join(packageRoot, 'bin'), { recursive: true })
+      await writeFile(join(packageRoot, 'package.json'), JSON.stringify({ version: '1.2.3' }))
+      await writeFile(join(packageRoot, 'bin', 'codegraph'), '#!/bin/sh\n')
+
+      const { CodeGraphBinaryResolver } = await import(
+        '../../../main/codeIntelligence/codegraph/CodeGraphBinaryResolver'
+      )
+      const { appResourceRuntime } = await import('@velaros/core')
+      appResourceRuntime.registerExtraResourceRoots([resourcesRoot])
+      try {
+        const resolver = new CodeGraphBinaryResolver({ packageResolver: () => null })
+        const spec = resolver.resolveIgnoringDisabled()
+        assert.ok(spec, 'expected resolver to find resource via registry extra root')
+        assert.equal(spec.packageRoot, packageRoot)
+      } finally {
+        // 注册表无移除接口：额外根指向临时目录，测试结束后目录删除即自然失效。
+      }
+    })
+})

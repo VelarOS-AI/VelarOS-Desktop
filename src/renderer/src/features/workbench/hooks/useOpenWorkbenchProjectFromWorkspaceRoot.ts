@@ -3,10 +3,7 @@ import { AppError } from '@velaros/core/error'
 import { useMemoizedFn } from '@hooks/generic'
 import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
 import { resolveWorkbenchProjectForRootPath } from '@/features/workbench/models/project/workbenchProjectResolution'
-import {
-  readWorkbenchProjects,
-  saveWorkbenchProjects,
-} from '@/features/workbench/models/project/workbenchProjects'
+import { readWorkbenchProjects } from '@/features/workbench/models/project/workbenchProjects'
 import { rendererIpc } from '@/ipc'
 
 export function useOpenWorkbenchProjectFromWorkspaceRoot(
@@ -22,9 +19,9 @@ export function useOpenWorkbenchProjectFromWorkspaceRoot(
         workspaceRootPath,
         readWorkbenchProjects()
       )
-      saveWorkbenchProjects(resolution.projects)
       await rendererIpc.app.openWorkbenchWindow({
-        projectId: resolution.project.id,
+        projectId: resolution.created ? null : resolution.project.id,
+        projectRootPath: resolution.created ? resolution.project.rootPath : null,
         projectName: resolution.project.name,
       })
     } catch (error) {

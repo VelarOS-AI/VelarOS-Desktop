@@ -5,9 +5,16 @@ import { join } from 'node:path'
 import { BrowserWindow } from 'electron'
 
 import { AgentPermissionPolicy, ChatMessageHelper } from '@velaros/agent-runtime'
+import { appResourceRuntime } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 import { IpcChannel } from '@velaros/ipc'
 
+import { installContextAttentionReplayPersistence } from '../agent/context/ContextAttentionReplayWiring'
+import { customAgentFileStore } from '../agent/custom-agents/CustomAgentFileStore'
+import { CustomAgentMarketClient } from '../agent/custom-agents/CustomAgentMarketClient'
+import { migrateLegacyConfigSkills } from '../agent/skills/LegacySkillMigration'
+import { skillFileStore } from '../agent/skills/SkillFileStore'
+import { SkillMarketClient } from '../agent/skills/SkillMarketClient'
 import { BrowserTurnContextAttacher } from '../chat/BrowserTurnContext'
 import { ChatContextRetrievalService } from '../chat/ContextRetrievalService'
 import { ChatExecutionCoordinator } from '../chat/ExecutionCoordinator'
@@ -30,6 +37,7 @@ import { createMemoryRelevanceReranker } from '../memory/RelevanceRerankerFactor
 import { createMemoryRuntime } from '../memory/Runtime'
 import { MemoryService } from '../memory/Service'
 import { ModelService } from '../model/Service'
+import { AppResourcePluginInstaller } from '../resources/AppResourcePluginInstaller'
 import { AppResourcePluginService } from '../resources/AppResourcePluginService'
 import { AgentScheduledTaskRunner } from '../scheduler/AgentTaskRunner'
 import { ScheduledTaskRepository } from '../scheduler/ScheduledTaskRepository'
@@ -38,6 +46,7 @@ import { ActiveContextStore } from '../storage/chat/ActiveContextStore'
 import { ChatPayloadStore } from '../storage/chat/PayloadStore'
 import { ChatStateStore } from '../storage/chat/StateStore'
 import { httpClient } from '../storage/core/HttpClient'
+import { storagePathService } from '../storage/core/PathService'
 import { VelarHookEndpointStore } from '../storage/hooks/VelarHookEndpointStore'
 import { ScheduledTaskTranscriptFileStore } from '../storage/scheduler/ScheduledTaskTranscriptStore'
 import { createSystemRuntime, type SystemRuntimeDesktopActions } from '../system/Runtime'
@@ -85,6 +94,17 @@ class MainComposition {
     // 配置和工具注册表是横向依赖，先创建，后面的运行时都会用到。
     const configStore = new ConfigStore()
     const configService = new ConfigService(configStore)
+    // 注意力路由内置常开；回放记录落盘给 context:replay / context:benchmark 用。
+    installContextAttentionReplayPersistence()
+    // 资源插件运行时状态先于任何 resolver 使用方注册：
+    // 用户安装根参与扫描、持久化的停用集立即生效（消费方走各 resolver 的 resolve() 收口）。
+    appResourceRuntime.registerExtraResourceRoots([storagePathService.getPluginResourcesDir()])
+    appResourceRuntime.setDisabledPlugins(configService.getDisabledAppResourcePlugins())
+    const appResourcePluginInstaller = new AppResourcePluginInstaller()
+    // 旧配置式 skill → 技能文件（marker 保证只跑一次）。
+    migrateLegacyConfigSkills(skillFileStore)
+    const skillMarketClient = new SkillMarketClient({ store: skillFileStore })
+    const customAgentMarketClient = new CustomAgentMarketClient({ store: customAgentFileStore })
     const toolRegistry = new ToolRegistry()
     const toolBootstrap = new ToolBootstrap(toolRegistry, [new BuiltinProvider()])
     const projectMemoryLifecycle = new ProjectMemoryLifecycle(codeIntelligenceService)
@@ -214,7 +234,15 @@ class MainComposition {
       modelService: new ModelService(),
       scheduledTaskService,
       toolService: new ToolService(toolBootstrap, toolRegistry, configService),
-      appResourcePluginService: new AppResourcePluginService(),
+      skillFileStore,
+      customAgentFileStore,
+      customAgentMarketClient,
+      skillMarketClient,
+      appResourcePluginInstaller,
+      appResourcePluginService: new AppResourcePluginService({
+        disabledPlugins: () => configService.getDisabledAppResourcePlugins(),
+        installState: (id) => appResourcePluginInstaller.installState(id),
+      }),
       // ExecutionService 暴露给 bundle 只是为了在 disposeAsync 时 flush 节流写盘，
       // IPC 链路仍然走 chatService -> ChatExecutionCoordinator -> SoloExecutionService。
       executionService: executionRuntime.executionService,

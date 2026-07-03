@@ -14,10 +14,14 @@ export interface WorkbenchProject {
 const STORAGE_KEY = 'velaros.workbench.projects.v1'
 const log = Log.tag('workbench-projects')
 
+export function normalizeWorkbenchProjectRootPath(rootPath: string): string {
+  return rootPath.trim().replace(/[\\/]+$/g, '')
+}
+
 function getProjectName(rootPath: string): string {
-  const normalized = rootPath.replace(/[\\/]+$/g, '')
+  const normalized = normalizeWorkbenchProjectRootPath(rootPath)
   const name = normalized.split(/[\\/]/).findLast((value) => !!value)
-  return name || rootPath
+  return name || normalized || rootPath
 }
 
 function createProjectId(): string {
@@ -26,27 +30,76 @@ function createProjectId(): string {
   return `project-${randomId}`
 }
 
+function hashProjectRootPath(rootPath: string): string {
+  let hash = 0x811c9dc5
+  for (let index = 0; index < rootPath.length; index += 1) {
+    hash ^= rootPath.charCodeAt(index)
+    hash = Math.imul(hash, 0x01000193)
+  }
+
+  return (hash >>> 0).toString(16).padStart(8, '0')
+}
+
 export function createWorkbenchProject(rootPath: string, now = Date.now()): WorkbenchProject {
+  const normalizedRootPath = normalizeWorkbenchProjectRootPath(rootPath)
+
   return {
     id: createProjectId(),
-    name: getProjectName(rootPath),
-    rootPath,
+    name: getProjectName(normalizedRootPath),
+    rootPath: normalizedRootPath,
     createdAt: now,
     lastOpenedAt: null,
     pinned: false,
   }
 }
 
+export function createTransientWorkbenchProject(
+  rootPath: string,
+  now = Date.now()
+): WorkbenchProject {
+  const normalizedRootPath = normalizeWorkbenchProjectRootPath(rootPath)
+
+  return {
+    id: `transient-project-${hashProjectRootPath(normalizedRootPath)}`,
+    name: getProjectName(normalizedRootPath),
+    rootPath: normalizedRootPath,
+    createdAt: now,
+    lastOpenedAt: now,
+    pinned: false,
+  }
+}
+
+export function normalizeWorkbenchProjectList(
+  projects: readonly WorkbenchProject[]
+): WorkbenchProject[] {
+  const seenRoots = new Set<string>()
+  const normalizedProjects: WorkbenchProject[] = []
+
+  for (const project of projects) {
+    const normalizedRootPath = normalizeWorkbenchProjectRootPath(project.rootPath)
+    if (!normalizedRootPath || seenRoots.has(normalizedRootPath)) continue
+
+    seenRoots.add(normalizedRootPath)
+    normalizedProjects.push({
+      ...project,
+      name: project.name || getProjectName(normalizedRootPath),
+      rootPath: normalizedRootPath,
+    })
+  }
+
+  return normalizedProjects
+}
+
 function normalizeWorkbenchProjects(value: unknown): WorkbenchProject[] {
   if (!isArray(value)) return []
 
-  return value
+  const projects = value
     .map((item): Nullable<WorkbenchProject> => {
       if (!isRecord(item)) return null
 
       const id = readString(item.id)
       const name = readString(item.name)
-      const rootPath = readString(item.rootPath)
+      const rootPath = normalizeWorkbenchProjectRootPath(readString(item.rootPath) ?? '')
       const createdAt = readNumber(item.createdAt)
       if (!id || !name || !rootPath || !createdAt) return null
 
@@ -60,6 +113,8 @@ function normalizeWorkbenchProjects(value: unknown): WorkbenchProject[] {
       }
     })
     .filter((project): project is WorkbenchProject => !!project)
+
+  return normalizeWorkbenchProjectList(projects)
 }
 
 const workbenchProjectsStore = createLocalStorageJsonStore<WorkbenchProject[]>({
@@ -76,7 +131,7 @@ export function readWorkbenchProjects(storage?: StorageLike): WorkbenchProject[]
 }
 
 export function saveWorkbenchProjects(projects: WorkbenchProject[], storage?: StorageLike): void {
-  workbenchProjectsStore.write(projects, storage)
+  workbenchProjectsStore.write(normalizeWorkbenchProjectList(projects), storage)
 }
 
 export function getWorkbenchSessionId(projectId: string): string {

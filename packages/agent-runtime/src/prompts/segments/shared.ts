@@ -64,6 +64,13 @@ export interface RuntimePromptWorkspaceCrewInstance {
   laneSourceSessionId: string
 }
 
+/** 已安装的文件式自定义子智能体描述符（注入 sub-agent dispatch 提示词段）。 */
+export interface RuntimePromptCustomSubAgent {
+  id: string
+  description: string
+  base: string
+}
+
 /** 本轮运行态快照，RuntimePromptStateBuilder 会把主进程状态整理成这个形状。 */
 export interface RuntimePromptSnapshot {
   locale: AppLocale
@@ -101,6 +108,8 @@ export interface RuntimePromptSnapshot {
   selectedPromptFeatureLabels: string[]
   autoPromptFeatureLabels: string[]
   availableSkills: AgentSkillDescriptor[]
+  /** 已安装的文件式自定义子智能体；空数组表示无。 */
+  customSubAgents: RuntimePromptCustomSubAgent[]
   executionPlanPreview: Nullable<string>
   activeContextArtifacts: ActiveContextArtifact[]
   activeContextGovernanceReport: Nullable<ActiveContextGovernanceReport>

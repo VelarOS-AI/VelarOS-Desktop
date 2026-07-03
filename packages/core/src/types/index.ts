@@ -955,10 +955,11 @@ export interface StoredChatSession {
   toolSurfaceProfile?: ToolSurfaceProfileId
   selectedProvider?: LooseOptional<string>
   selectedModel?: string
-  projectRef?: LooseOptional<string>
+  /** 成员固定工作区 binding：项目根路径（space=project 时有值）。 */
+  rootPath?: LooseOptional<string>
+  /** 成员固定工作区 binding：浏览器站点地址（space=browser 时有值）。 */
+  browserSiteUrl?: LooseOptional<string>
   workspaceVersion?: number
-  activeWorkspaceContextId?: string
-  workspaceContexts?: unknown[]
   messages: ChatMessage[]
   messageRunMarkers?: unknown[]
   isStreaming?: boolean
@@ -978,7 +979,7 @@ export interface StoredChatSession {
 }
 
 export interface ChatSessionStateSaveSnapshot {
-  version: 5
+  version: 6
   /** 已移除时间线消息数组的 `StoredChatSession` 元数据。 */
   session: Record<string, unknown>
   timelines: ChatSessionStateTimelineSnapshot[]
@@ -993,8 +994,39 @@ export interface ChatSessionStateSaveSnapshot {
 export interface ChatSaveSessionStateRequest {
   sessionId: string
   snapshot?: LooseOptional<ChatSessionStateSaveSnapshot>
-  /** Renderer 当前 active session；用于下次启动恢复关闭前所在会话。 */
-  activeSessionId?: LooseOptional<string>
+}
+
+/**
+ * folder 注册表单条：虚拟文件夹（会话组）元数据的唯一落盘真值。
+ * 成员会话不再反范式复制 pin/排序等 folder 级字段。
+ */
+export interface ChatFolderRegistryEntry {
+  id: string
+  kind: 'chat' | 'dev' | 'memory'
+  title: string
+  titleManuallyEdited: boolean
+  isPinned: boolean
+  sidebarOrder: Nullable<number>
+  createdAt: number
+  updatedAt: number
+  /** 成员会话 id（每个成员一个固定工作区）。 */
+  memberSessionIds: string[]
+  /** 当前活跃成员会话 id。 */
+  activeMemberSessionId: string
+}
+
+/** folder 注册表磁盘快照（storage/chat/folders.json）。 */
+export interface ChatFolderRegistrySnapshot {
+  version: 1
+  /** 当前活跃 folder；启动恢复 = 其 activeMemberSessionId 指向的成员会话。 */
+  activeFolderId: string
+  folders: ChatFolderRegistryEntry[]
+  updatedAt: number
+}
+
+/** folder 注册表保存请求（整表覆盖写）。 */
+export interface ChatSaveFolderRegistryRequest {
+  snapshot: ChatFolderRegistrySnapshot
 }
 
 /** 单个 session 磁盘文件记录。 */

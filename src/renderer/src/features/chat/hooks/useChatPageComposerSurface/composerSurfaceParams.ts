@@ -6,13 +6,13 @@
 import type {
   AgentDeveloperContext,
   AgentProviderRuntimeConfig,
-  AgentSkillConfig,
   AgentSurfaceId,
   AppLocale,
   ChatConfig,
   ChatMessage,
   ChatPromptFeatureId,
   ChatProviderId,
+  SkillSummary,
 } from '@velaros/core/types'
 
 import type { ChatInputManualTestPromptOption } from '@components/chat/composer/chatInputTypes'
@@ -52,7 +52,7 @@ export interface UseChatPageComposerSurfaceParams {
   ) => void
   setSessionGoalMode: (enabled: ChatSession['goalMode']) => void
   setSessionPureChatMode?: (enabled: ChatSession['pureChatMode']) => void
-  skills: AgentSkillConfig[]
+  skills: SkillSummary[]
   stopStreaming: () => void
   validateBeforeSend: () => Promise<boolean>
 }

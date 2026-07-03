@@ -61,14 +61,14 @@ test('WorkspaceAgentSignalsCoordinator creates watcher on execution and reuses i
   const touched: string[][] = []
   let release: LooseOptional<() => void> = null
   const originalGetSessionWorkspacePath =
-    storagePathService.getSessionWorkspacePath.bind(storagePathService)
+    storagePathService.getSessionScratchPath.bind(storagePathService)
   const originalGetSessionWorkspaceDir =
-    storagePathService.getSessionWorkspaceDir.bind(storagePathService)
+    storagePathService.getSessionScratchDir.bind(storagePathService)
 
   try {
-    storagePathService.getSessionWorkspacePath = (nextSessionId: string) =>
+    storagePathService.getSessionScratchPath = (nextSessionId: string) =>
       join(projectRoot, '.sessions', nextSessionId)
-    storagePathService.getSessionWorkspaceDir = (nextSessionId: string) =>
+    storagePathService.getSessionScratchDir = (nextSessionId: string) =>
       join(projectRoot, '.sessions', nextSessionId)
 
     coordinator.start()
@@ -127,8 +127,8 @@ test('WorkspaceAgentSignalsCoordinator creates watcher on execution and reuses i
   } finally {
     release?.()
     coordinator.dispose()
-    storagePathService.getSessionWorkspacePath = originalGetSessionWorkspacePath
-    storagePathService.getSessionWorkspaceDir = originalGetSessionWorkspaceDir
+    storagePathService.getSessionScratchPath = originalGetSessionWorkspacePath
+    storagePathService.getSessionScratchDir = originalGetSessionWorkspaceDir
     await rm(projectRoot, { recursive: true, force: true })
   }
 })
@@ -141,14 +141,14 @@ test('WorkspaceAgentSignalsCoordinator only watches active project root and foll
   const sessionId = 'sess-active-root'
   let release: LooseOptional<() => void> = null
   const originalGetSessionWorkspacePath =
-    storagePathService.getSessionWorkspacePath.bind(storagePathService)
+    storagePathService.getSessionScratchPath.bind(storagePathService)
   const originalGetSessionWorkspaceDir =
-    storagePathService.getSessionWorkspaceDir.bind(storagePathService)
+    storagePathService.getSessionScratchDir.bind(storagePathService)
 
   try {
-    storagePathService.getSessionWorkspacePath = (nextSessionId: string) =>
+    storagePathService.getSessionScratchPath = (nextSessionId: string) =>
       join(projectA, '.sessions', nextSessionId)
-    storagePathService.getSessionWorkspaceDir = (nextSessionId: string) =>
+    storagePathService.getSessionScratchDir = (nextSessionId: string) =>
       join(projectA, '.sessions', nextSessionId)
 
     coordinator.start()
@@ -189,8 +189,8 @@ test('WorkspaceAgentSignalsCoordinator only watches active project root and foll
   } finally {
     release?.()
     coordinator.dispose()
-    storagePathService.getSessionWorkspacePath = originalGetSessionWorkspacePath
-    storagePathService.getSessionWorkspaceDir = originalGetSessionWorkspaceDir
+    storagePathService.getSessionScratchPath = originalGetSessionWorkspacePath
+    storagePathService.getSessionScratchDir = originalGetSessionWorkspaceDir
     await rm(projectA, { recursive: true, force: true })
     await rm(projectB, { recursive: true, force: true })
   }
@@ -205,14 +205,14 @@ test('WorkspaceAgentSignalsCoordinator keeps same-root touches isolated per exec
   let releaseA: LooseOptional<() => void> = null
   let releaseB: LooseOptional<() => void> = null
   const originalGetSessionWorkspacePath =
-    storagePathService.getSessionWorkspacePath.bind(storagePathService)
+    storagePathService.getSessionScratchPath.bind(storagePathService)
   const originalGetSessionWorkspaceDir =
-    storagePathService.getSessionWorkspaceDir.bind(storagePathService)
+    storagePathService.getSessionScratchDir.bind(storagePathService)
 
   try {
-    storagePathService.getSessionWorkspacePath = (nextSessionId: string) =>
+    storagePathService.getSessionScratchPath = (nextSessionId: string) =>
       join(projectRoot, '.sessions', nextSessionId)
-    storagePathService.getSessionWorkspaceDir = (nextSessionId: string) =>
+    storagePathService.getSessionScratchDir = (nextSessionId: string) =>
       join(projectRoot, '.sessions', nextSessionId)
 
     coordinator.start()
@@ -241,8 +241,8 @@ test('WorkspaceAgentSignalsCoordinator keeps same-root touches isolated per exec
     releaseA?.()
     releaseB?.()
     coordinator.dispose()
-    storagePathService.getSessionWorkspacePath = originalGetSessionWorkspacePath
-    storagePathService.getSessionWorkspaceDir = originalGetSessionWorkspaceDir
+    storagePathService.getSessionScratchPath = originalGetSessionWorkspacePath
+    storagePathService.getSessionScratchDir = originalGetSessionWorkspaceDir
     await rm(projectRoot, { recursive: true, force: true })
   }
 })
@@ -256,14 +256,14 @@ test('WorkspaceAgentSignalsCoordinator keeps shared root watcher until last sess
   let releaseA: LooseOptional<() => void> = null
   let releaseB: LooseOptional<() => void> = null
   const originalGetSessionWorkspacePath =
-    storagePathService.getSessionWorkspacePath.bind(storagePathService)
+    storagePathService.getSessionScratchPath.bind(storagePathService)
   const originalGetSessionWorkspaceDir =
-    storagePathService.getSessionWorkspaceDir.bind(storagePathService)
+    storagePathService.getSessionScratchDir.bind(storagePathService)
 
   try {
-    storagePathService.getSessionWorkspacePath = (nextSessionId: string) =>
+    storagePathService.getSessionScratchPath = (nextSessionId: string) =>
       join(projectRoot, '.sessions', nextSessionId)
-    storagePathService.getSessionWorkspaceDir = (nextSessionId: string) =>
+    storagePathService.getSessionScratchDir = (nextSessionId: string) =>
       join(projectRoot, '.sessions', nextSessionId)
 
     coordinator.start()
@@ -302,8 +302,8 @@ test('WorkspaceAgentSignalsCoordinator keeps shared root watcher until last sess
     releaseA?.()
     releaseB?.()
     coordinator.dispose()
-    storagePathService.getSessionWorkspacePath = originalGetSessionWorkspacePath
-    storagePathService.getSessionWorkspaceDir = originalGetSessionWorkspaceDir
+    storagePathService.getSessionScratchPath = originalGetSessionWorkspacePath
+    storagePathService.getSessionScratchDir = originalGetSessionWorkspaceDir
     await rm(projectRoot, { recursive: true, force: true })
   }
 })
@@ -312,16 +312,16 @@ test('WorkspaceAgentSignalsCoordinator ignores session-only workspace roots', as
   const workspaceRoot = await mkdtemp(join(tmpdir(), 'velaros-agent-signals-session-only-'))
   const sessionId = 'sess-session-only'
   const originalGetSessionWorkspacePath =
-    storagePathService.getSessionWorkspacePath.bind(storagePathService)
+    storagePathService.getSessionScratchPath.bind(storagePathService)
   const originalGetSessionWorkspaceDir =
-    storagePathService.getSessionWorkspaceDir.bind(storagePathService)
+    storagePathService.getSessionScratchDir.bind(storagePathService)
   let release: LooseOptional<() => void> = null
   let coordinator: LooseOptional<WorkspaceAgentSignalsCoordinator> = null
 
   try {
-    storagePathService.getSessionWorkspacePath = (nextSessionId: string) =>
+    storagePathService.getSessionScratchPath = (nextSessionId: string) =>
       join(workspaceRoot, nextSessionId)
-    storagePathService.getSessionWorkspaceDir = (nextSessionId: string) =>
+    storagePathService.getSessionScratchDir = (nextSessionId: string) =>
       join(workspaceRoot, nextSessionId)
 
     const rootService = new WorkspaceRootService()
@@ -345,8 +345,8 @@ test('WorkspaceAgentSignalsCoordinator ignores session-only workspace roots', as
   } finally {
     release?.()
     coordinator?.dispose()
-    storagePathService.getSessionWorkspacePath = originalGetSessionWorkspacePath
-    storagePathService.getSessionWorkspaceDir = originalGetSessionWorkspaceDir
+    storagePathService.getSessionScratchPath = originalGetSessionWorkspacePath
+    storagePathService.getSessionScratchDir = originalGetSessionWorkspaceDir
     await rm(workspaceRoot, { recursive: true, force: true })
   }
 })

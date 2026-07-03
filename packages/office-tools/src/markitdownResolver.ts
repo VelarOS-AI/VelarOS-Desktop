@@ -2,6 +2,7 @@ import { existsSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { delimiter, join, resolve } from 'node:path'
 
+import { appResourceRuntime } from '@velaros/core'
 import { asRecord, readString } from '@velaros/core/utils/unknownJsonRecord'
 
 export interface MarkItDownLaunchSpec {
@@ -55,6 +56,12 @@ class MarkItDownBinaryResolver {
   }
 
   public resolve(): Nullable<MarkItDownLaunchSpec> {
+    if (appResourceRuntime.isDisabled('markitdown')) return null
+    return this.resolveIgnoringDisabled()
+  }
+
+  /** 忽略用户停用开关，仅回答「物理上是否已安装」。 */
+  public resolveIgnoringDisabled(): Nullable<MarkItDownLaunchSpec> {
     const packageRoot = this.resolveBundledPackageRoot()
     if (!packageRoot) return null
 
@@ -68,9 +75,14 @@ class MarkItDownBinaryResolver {
     }
   }
 
+  private effectiveResourceRoots(): string[] {
+    if (this.configuredResourceRoots) return this.configuredResourceRoots
+    return [...appResourceRuntime.extraResourceRoots(), ...buildDefaultResourceRoots()]
+  }
+
   private resolveBundledPackageRoot(): Nullable<string> {
     const packageName = `markitdown-${process.platform}-${process.arch}`
-    for (const root of this.configuredResourceRoots ?? buildDefaultResourceRoots()) {
+    for (const root of this.effectiveResourceRoots()) {
       const candidates = [join(root, 'markitdown', packageName), join(root, packageName)]
       const packageRoot = candidates.find((candidate) =>
         existsSync(join(candidate, 'package.json'))

@@ -1,12 +1,5 @@
 import { type ReactElement, useState } from 'react'
-import {
-  CaretDownIcon,
-  CheckIcon,
-  DesktopIcon,
-  FolderOpenIcon,
-  GlobeIcon,
-  PlusIcon,
-} from '@phosphor-icons/react'
+import { CaretDownIcon, CheckIcon, PlusIcon } from '@phosphor-icons/react'
 
 import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import { Button } from '@velaros/ui/primitives/buttons/Button'
@@ -21,6 +14,8 @@ import {
   TopBarControlFrame,
   TopBarControlMain,
 } from '@components/business/topbar'
+import { getWorkspaceSpaceDescriptor } from '@components/business/workspace/workspaceSpaceDescriptors'
+import { WorkspaceSpaceIcon } from '@components/business/workspace/WorkspaceSpaceIcon'
 import { useWorkspaceSessionControlViewModel } from '@hooks/workspace/useWorkspaceSessionControlViewModel'
 import { StyleUtils } from '@utils/style/style.utils'
 
@@ -54,17 +49,6 @@ interface ChatSpaceSwitcherProps {
   onAddWorkspace?: (space: WorkspaceSpaceKind) => void
   onCloseBrowserStartPage?: () => void
   onOpenBrowserStartPage?: () => void
-}
-
-function renderSpaceIcon(space: WorkspaceSpaceKind): ReactElement {
-  switch (space) {
-    case WorkspaceSpaceKind.System:
-      return <DesktopIcon size={13} weight="bold" />
-    case WorkspaceSpaceKind.Project:
-      return <FolderOpenIcon size={13} weight="bold" />
-    case WorkspaceSpaceKind.Browser:
-      return <GlobeIcon size={13} weight="bold" />
-  }
 }
 
 function normalizeMenuActionText(value: string): string {
@@ -239,7 +223,7 @@ export function ChatSpaceSwitcher({
         onClick={() => switchSpace(item)}
       >
         <span className={styles.segmentGlyph} aria-hidden="true">
-          {renderSpaceIcon(item.space)}
+          <WorkspaceSpaceIcon space={item.space} size={13} weight="bold" />
         </span>
         <span className={styles.segmentLabel}>{item.label}</span>
       </Button>
@@ -338,7 +322,7 @@ export function ChatSpaceSwitcher({
           aria-label={title}
         >
           <span className={styles.segmentGlyph} aria-hidden="true">
-            {renderSpaceIcon(item.space)}
+            <WorkspaceSpaceIcon space={item.space} size={13} weight="bold" />
           </span>
           <span className={styles.segmentLabel}>{item.label}</span>
           <CaretDownIcon
@@ -368,7 +352,7 @@ export function ChatSpaceSwitcher({
       title={items.find((item) => item.active)?.label}
     >
       <TopBarControlMain className={styles.main}>
-        <div className={styles.segmentGroup} role="group" aria-label={t('workspace.systemRoot')}>
+        <div className={styles.segmentGroup} role="group" aria-label={t('workspace.select')}>
           {variant === 'dock' ? (
             <>
               {systemItem ? (
@@ -380,7 +364,7 @@ export function ChatSpaceSwitcher({
                         item: systemItem,
                         open: systemMenuOpen,
                         setOpen: setSystemMenuOpen,
-                        title: t('workspace.systemRoot'),
+                        title: t(getWorkspaceSpaceDescriptor(WorkspaceSpaceKind.System).labelKey),
                       })
                     : renderSegmentButton(systemItem)}
                 </div>
@@ -394,7 +378,7 @@ export function ChatSpaceSwitcher({
                         item: projectItem,
                         open: projectMenuOpen,
                         setOpen: setProjectMenuOpen,
-                        title: t('workspace.projectRoot'),
+                        title: t(getWorkspaceSpaceDescriptor(WorkspaceSpaceKind.Project).labelKey),
                       })
                     : renderSegmentButton(projectItem)}
                 </div>
@@ -408,7 +392,7 @@ export function ChatSpaceSwitcher({
                         item: browserItem,
                         open: browserMenuOpen,
                         setOpen: setBrowserMenuOpen,
-                        title: t('workspace.browserSite'),
+                        title: t(getWorkspaceSpaceDescriptor(WorkspaceSpaceKind.Browser).labelKey),
                       })
                     : renderSegmentButton(browserItem)}
                 </div>

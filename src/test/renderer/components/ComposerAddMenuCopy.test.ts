@@ -200,9 +200,17 @@ test('non-composer permission copy still uses standard permission wording', () =
   }
 })
 
-test('workspace source copy names the hidden root as the system workspace', () => {
-  assert.equal(readMessage('zh-CN', 'workspace.systemRoot'), '系统工作区')
-  assert.equal(readMessage('en-US', 'workspace.systemRoot'), 'System workspace')
+test('workspace copy states each space positioning (daily / project coding / browser automation)', () => {
+  assert.equal(readMessage('zh-CN', 'workspace.systemRoot'), '日常任务')
+  assert.equal(readMessage('en-US', 'workspace.systemRoot'), 'Daily tasks')
+  assert.equal(readMessage('zh-CN', 'workspace.projectRoot'), '项目开发')
+  assert.equal(readMessage('en-US', 'workspace.projectRoot'), 'Project coding')
+  assert.equal(readMessage('zh-CN', 'workspace.browserSite'), '浏览器自动化')
+  assert.equal(readMessage('en-US', 'workspace.browserSite'), 'Browser automation')
+  // 定位说明（hint）用于悬浮提示，须与分类名一一配套存在。
+  assert.match(readMessage('zh-CN', 'workspace.systemRootHint'), /日常/u)
+  assert.match(readMessage('zh-CN', 'workspace.projectRootHint'), /代码|项目/u)
+  assert.match(readMessage('zh-CN', 'workspace.browserSiteHint'), /浏览器|网页/u)
 })
 
 test('workspace source tags are hidden when they duplicate the visible workspace label', () => {

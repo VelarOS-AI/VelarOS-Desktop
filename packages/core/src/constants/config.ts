@@ -1,6 +1,5 @@
 import { createDefaultProviderRuntimeConfigs } from '@velaros/core/constants/chat'
 import { createDefaultTeamModelMatrix } from '@velaros/core/constants/team'
-import { WorkspaceInternalEntryNameList } from '@velaros/core/constants/workspaceVisibility'
 import type { ChatConfig, RendererPreferences, SystemConfig } from '@velaros/core/types'
 
 export const DefaultSessionAutoMemoryEnabled = true
@@ -45,15 +44,12 @@ export const DefaultSystemConfig: SystemConfig = {
   projectDiscovery: {
     scanRoots: [],
     maxDepth: 5,
-    excludeNames: [...WorkspaceInternalEntryNameList],
+    excludeNames: [],
   },
   git: {
     githubToken: '',
     privateKeyPath: '',
     sshKeyPath: '',
-  },
-  skills: {
-    entries: [],
   },
   prompt: {
     segmentOverrides: [],
@@ -75,12 +71,14 @@ export const DefaultSystemConfig: SystemConfig = {
     searchEngine: 'google',
     automationMode: 'webview',
   },
+  appResourcePlugins: {
+    disabled: [],
+  },
   advancedRuntime: {
     runProfileOverride: 'auto',
     autoMemoryEnabled: true,
+    maxConcurrentSubAgents: 4,
     workspaceSandboxEnabled: true,
-    contextAttentionRouterEnabled: false,
-    contextAttentionRouterMode: 'off',
     permissionConfirmationMode: 'standard-open',
   },
 }

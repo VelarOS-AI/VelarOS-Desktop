@@ -630,6 +630,7 @@ class ToolContextBuilder {
           markdown,
         }
       },
+      isSkillSelected: (skillId: string) => selectedSkillIds.includes(skillId.trim()),
     } satisfies ToolContext['skills']
     const buildContextShell = (
       listTools: ToolContext['listTools'],

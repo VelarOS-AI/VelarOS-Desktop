@@ -1,5 +1,6 @@
 import {
-  createWorkbenchProject,
+  createTransientWorkbenchProject,
+  normalizeWorkbenchProjectRootPath,
   type WorkbenchProject,
 } from '@/features/workbench/models/project/workbenchProjects'
 
@@ -7,10 +8,6 @@ export interface WorkbenchProjectResolution {
   project: WorkbenchProject
   projects: WorkbenchProject[]
   created: boolean
-}
-
-function normalizeWorkbenchProjectRoot(rootPath: string): string {
-  return rootPath.replace(/[\\/]+$/g, '')
 }
 
 function markWorkbenchProjectOpened(
@@ -28,9 +25,9 @@ export function resolveWorkbenchProjectForRootPath(
   projects: WorkbenchProject[],
   openedAt = Date.now()
 ): WorkbenchProjectResolution {
-  const normalizedRootPath = normalizeWorkbenchProjectRoot(rootPath)
+  const normalizedRootPath = normalizeWorkbenchProjectRootPath(rootPath)
   const existing = projects.find(
-    (project) => normalizeWorkbenchProjectRoot(project.rootPath) === normalizedRootPath
+    (project) => normalizeWorkbenchProjectRootPath(project.rootPath) === normalizedRootPath
   )
 
   if (existing) {
@@ -43,13 +40,13 @@ export function resolveWorkbenchProjectForRootPath(
   }
 
   const project = markWorkbenchProjectOpened(
-    createWorkbenchProject(normalizedRootPath, openedAt),
+    createTransientWorkbenchProject(normalizedRootPath, openedAt),
     openedAt
   )
 
   return {
     project,
-    projects: [project, ...projects],
+    projects,
     created: true,
   }
 }

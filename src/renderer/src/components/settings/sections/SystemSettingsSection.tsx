@@ -123,17 +123,6 @@ export function SystemSettingsSection(): ReactElement {
             />
           </SettingsRow>
 
-          <SettingsRow
-            title={settings.advancedRuntime.contextAttentionRouterMode.label}
-            description={settings.advancedRuntime.contextAttentionRouterMode.hint}
-          >
-            <Select
-              size="sm"
-              value={settings.advancedRuntime.contextAttentionRouterMode.value}
-              options={settings.advancedRuntime.contextAttentionRouterMode.options}
-              onChange={settings.advancedRuntime.contextAttentionRouterMode.onChange}
-            />
-          </SettingsRow>
         </SettingsCard>
       </SettingsSection>
 

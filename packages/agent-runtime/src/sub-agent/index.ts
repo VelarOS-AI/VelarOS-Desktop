@@ -23,6 +23,7 @@ export {
   mapSubAgentWorkerPhase,
   mapTeamWorkerRole,
   mapTeamWorkerRouteCategory,
+  resolveCustomSubAgentTypeConfig,
   resolveSubAgentTypeConfig,
   resolveSubAgentTypeDefinition,
   SubAgentTypeToWorkerType,

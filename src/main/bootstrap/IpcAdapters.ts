@@ -1,3 +1,5 @@
+import { CustomAgentIpc } from '../agent/custom-agents/Ipc'
+import { SkillIpc } from '../agent/skills/Ipc'
 import { ChatIpc } from '../chat/Ipc'
 import { ConfigIpc } from '../config/Ipc'
 import { DevWorkbenchIpc } from '../execution/devWorkbench/Ipc'
@@ -43,9 +45,24 @@ const IpcDefinitions = [
       new VelarHooksIpc(services.velarHookRuntime, services.velarHookCommandGateway),
   },
   {
+    id: 'skill',
+    create: (services): IpcAdapter =>
+      new SkillIpc(services.skillFileStore, services.skillMarketClient),
+  },
+  {
+    id: 'custom-agent',
+    create: (services): IpcAdapter =>
+      new CustomAgentIpc(services.customAgentFileStore, services.customAgentMarketClient),
+  },
+  {
     id: 'system',
     create: (services): IpcAdapter =>
-      new SystemIpc(services.systemService, services.appResourcePluginService),
+      new SystemIpc(
+        services.systemService,
+        services.appResourcePluginService,
+        services.appResourcePluginInstaller,
+        services.configService
+      ),
   },
   {
     id: 'workbench',

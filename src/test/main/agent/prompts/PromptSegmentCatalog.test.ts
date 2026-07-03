@@ -118,6 +118,7 @@ function createSnapshot(overrides: Partial<RuntimePromptSnapshot> = {}): Runtime
     selectedPromptFeatureLabels: [],
     autoPromptFeatureLabels: [],
     availableSkills: [],
+    customSubAgents: [],
     executionPlanPreview: null,
     activeContextArtifacts: [],
     activeContextGovernanceReport: null,

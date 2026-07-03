@@ -18,6 +18,7 @@ import {
 } from '@utils/settings/settingsRouteGuards'
 import {
   getStandaloneWorkbenchProjectId,
+  getStandaloneWorkbenchProjectRootPath,
   isStandaloneWorkbenchRoute,
 } from '@utils/workbench/workbenchRoute.utils'
 import {
@@ -73,7 +74,10 @@ function App(): ReactElement {
 
   if (isStandaloneWorkbenchRoute(location.pathname, location.search))
     return (
-      <StandaloneWorkbenchApp lockedProjectId={getStandaloneWorkbenchProjectId(location.search)} />
+      <StandaloneWorkbenchApp
+        lockedProjectId={getStandaloneWorkbenchProjectId(location.search)}
+        lockedProjectRootPath={getStandaloneWorkbenchProjectRootPath(location.search)}
+      />
     )
 
   return (
@@ -103,8 +107,10 @@ function LightEditorApp(): ReactElement {
 
 function StandaloneWorkbenchApp({
   lockedProjectId,
+  lockedProjectRootPath,
 }: {
   lockedProjectId: Nullable<string>
+  lockedProjectRootPath: Nullable<string>
 }): ReactElement {
   return (
     <GlobalMessageProvider>
@@ -113,7 +119,11 @@ function StandaloneWorkbenchApp({
           path={getPagePath('workbench')}
           element={
             <Suspense fallback={null}>
-              <LazyWorkbenchPage standalone lockedProjectId={lockedProjectId} />
+              <LazyWorkbenchPage
+                standalone
+                lockedProjectId={lockedProjectId}
+                lockedProjectRootPath={lockedProjectRootPath}
+              />
             </Suspense>
           }
         />

@@ -428,8 +428,55 @@
   padding-block: var(--ui-space-2);
   flex-wrap: wrap;
   position: relative;
+  overflow: visible;
   border-radius: var(--ui-radius-control);
   background: rgba(15, 23, 42, 0.04);
+}
+
+.velar-compact-tool-row-detail-bubble {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 8px);
+  z-index: 30;
+  width: max-content;
+  max-width: min(520px, calc(100vw - 48px));
+  padding: 7px 9px;
+  border-radius: 8px;
+  border: 1px solid rgba(15, 23, 42, 0.12);
+  background: rgba(255, 255, 255, 0.98);
+  color: var(--foreground);
+  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.16);
+  font-size: 11px;
+  font-weight: var(--font-weight-medium);
+  line-height: 16px;
+  opacity: 0;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+  text-align: left;
+  transform: translate(-50%, 4px);
+  transition: opacity 140ms ease, transform 140ms ease, visibility 140ms ease;
+  visibility: hidden;
+  white-space: normal;
+}
+
+.velar-compact-tool-row-detail-bubble::after {
+  position: absolute;
+  left: 50%;
+  bottom: -4px;
+  width: 8px;
+  height: 8px;
+  background: inherit;
+  border-right: 1px solid rgba(15, 23, 42, 0.12);
+  border-bottom: 1px solid rgba(15, 23, 42, 0.12);
+  content: '';
+  transform: translateX(-50%) rotate(45deg);
+}
+
+.velar-compact-tool-row[data-overflowing='true']:hover > .velar-compact-tool-row-detail-bubble,
+.velar-compact-tool-row[data-overflowing='true']:focus-within > .velar-compact-tool-row-detail-bubble {
+  opacity: 1;
+  transform: translate(-50%, 0);
+  visibility: visible;
 }
 
 .velar-compact-tool-row-neutral {

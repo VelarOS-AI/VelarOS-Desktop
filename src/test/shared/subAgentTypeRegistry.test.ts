@@ -8,7 +8,12 @@ import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'
 
-import { resolveSubAgentTypeConfig, resolveSubAgentTypeDefinition } from '@velaros/agent-runtime'
+import {
+  resolveCustomSubAgentTypeConfig,
+  resolveSubAgentTypeConfig,
+  resolveSubAgentTypeDefinition,
+} from '@velaros/agent-runtime'
+import type { CustomSubAgentDefinition } from '@velaros/core/constants/subAgent'
 
 test('resolveSubAgentTypeConfig covers extended Cursor-aligned types', () => {
   for (const typeId of ['shell', 'review', 'ci', 'experiment'] as const) {
@@ -59,4 +64,50 @@ test('sub-agent prompts stay VelarOS-specific instead of naming copied upstream 
   for (const typeId of ['explore', 'review', 'ci', 'verify'] as const) {
     assert.doesNotMatch(requirePromptAppend(typeId), /Claude Code|Anthropic/i)
   }
+})
+
+function createCustomDefinition(
+  overrides: Partial<CustomSubAgentDefinition> = {}
+): CustomSubAgentDefinition {
+  return {
+    id: 'api-doc-writer',
+    name: 'API Doc Writer',
+    description: '只在需要生成 API 文档时派发',
+    base: 'explore',
+    toolCategories: null,
+    model: null,
+    readonly: null,
+    promptMarkdown: '你是 API 文档写手。',
+    filePath: '/tmp/api-doc-writer.md',
+    updatedAt: 0,
+    ...overrides,
+  }
+}
+
+test('resolveCustomSubAgentTypeConfig inherits base routing and appends custom prompt after base boundary', () => {
+  const config = resolveCustomSubAgentTypeConfig(createCustomDefinition())
+  const base = resolveSubAgentTypeConfig('explore')
+  assert.equal(config.subagentType, 'explore')
+  assert.equal(config.workerType, base.workerType)
+  assert.equal(config.routeCategory, base.routeCategory)
+  assert.equal(config.customAgentId, 'api-doc-writer')
+  assert.equal(config.customAgentName, 'API Doc Writer')
+  assert.deepEqual(config.toolCategories, base.toolCategories)
+  assert.equal(config.readonlyDefault, base.readonlyDefault)
+  // base 的安全边界文案先行，自定义提示词追加在后
+  assert.ok(config.promptAppend?.startsWith(base.promptAppend ?? ''))
+  assert.match(config.promptAppend ?? '', /API 文档写手/u)
+})
+
+test('resolveCustomSubAgentTypeConfig applies tool/readonly overrides', () => {
+  const config = resolveCustomSubAgentTypeConfig(
+    createCustomDefinition({
+      base: 'general',
+      toolCategories: ['workspace-inspect'],
+      readonly: true,
+    })
+  )
+  assert.equal(config.subagentType, 'general')
+  assert.deepEqual(config.toolCategories, ['workspace-inspect'])
+  assert.equal(config.readonlyDefault, true)
 })

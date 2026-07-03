@@ -3044,6 +3044,94 @@ test('tool_read returns role skill pages without adding a resident skill tool', 
   assert.ok(result.pages[0]?.fullDetails?.readGuidance.some((line) => /按需读取/.test(line)))
 })
 
+function buildSkillConfirmationToolContext(options: {
+  approved: boolean
+  selected?: boolean
+  confirmations: Array<{ message: string; riskScope?: string }>
+}) {
+  return {
+    codingSession: {
+      getEnabledPromptFeatures: () => [],
+      getEnabledToolCategories: () => ['general'],
+      getBudgetOverrideToolNames: () => [],
+      enableToolNames: () => [],
+      hasToolCategoryAccess: (category: ToolCategoryId) => category === 'general',
+      ...stubCodingReminderSessionApis,
+    },
+    getCurrentVisibleToolNames: () => ['tool_map', 'tool_read'],
+    listToolCategories: () => [],
+    execution: {
+      awaitConfirmationDecision: async (
+        message: string,
+        _abortSignal: unknown,
+        confirmOptions?: { riskScope?: string }
+      ) => {
+        options.confirmations.push({ message, riskScope: confirmOptions?.riskScope })
+        return { approved: options.approved }
+      },
+    },
+    skills: {
+      listRoleSkills: () => [],
+      isSkillSelected: () => options.selected ?? false,
+      readRoleSkill: (skillId: string) =>
+        skillId === 'frontend-style'
+          ? {
+              descriptor: {
+                id: 'frontend-style',
+                label: '前端实现规范',
+                description: 'React 约定',
+                sourceKind: 'global',
+                sourceId: 'skill-files',
+                roleIds: ['coder'],
+                priority: 100,
+              },
+              markdown: '# 规范\n\n用函数组件。',
+            }
+          : null,
+    },
+  } as any
+}
+
+test('tool_read asks user confirmation before auto-loading an unselected skill and honors denial', async () => {
+  const confirmations: Array<{ message: string; riskScope?: string }> = []
+  const result = (await builtinTools.tool_read.execute(
+    { ids: ['skill:frontend-style'], detail: 'full' },
+    buildSkillConfirmationToolContext({ approved: false, confirmations })
+  )) as { pages: unknown[]; deniedSkillIds?: string[]; message: string }
+
+  assert.equal(confirmations.length, 1)
+  assert.match(confirmations[0]?.message ?? '', /技能加载申请/)
+  assert.match(confirmations[0]?.message ?? '', /前端实现规范/)
+  assert.equal(confirmations[0]?.riskScope, 'skill-load:frontend-style')
+  assert.deepEqual(result.deniedSkillIds, ['skill:frontend-style'])
+  assert.equal(result.pages.length, 0)
+  assert.match(result.message, /用户拒绝加载技能/)
+})
+
+test('tool_read loads the skill after user approval', async () => {
+  const confirmations: Array<{ message: string; riskScope?: string }> = []
+  const result = (await builtinTools.tool_read.execute(
+    { ids: ['skill:frontend-style'], detail: 'full' },
+    buildSkillConfirmationToolContext({ approved: true, confirmations })
+  )) as { pages: Array<{ id: string; markdown?: string }>; deniedSkillIds?: string[] }
+
+  assert.equal(confirmations.length, 1)
+  assert.equal(result.deniedSkillIds, undefined)
+  assert.equal(result.pages[0]?.id, 'skill:frontend-style')
+  assert.match(result.pages[0]?.markdown ?? '', /函数组件/)
+})
+
+test('tool_read skips confirmation for skills the user already selected via slash', async () => {
+  const confirmations: Array<{ message: string; riskScope?: string }> = []
+  const result = (await builtinTools.tool_read.execute(
+    { ids: ['skill:frontend-style'], detail: 'full' },
+    buildSkillConfirmationToolContext({ approved: false, selected: true, confirmations })
+  )) as { pages: Array<{ id: string }> }
+
+  assert.equal(confirmations.length, 0)
+  assert.equal(result.pages[0]?.id, 'skill:frontend-style')
+})
+
 test('workspace inspect tool descriptions match desktop schemas', () => {
   const listDescription = workspaceInspectTools.ws_list_files.description
   assert.match(listDescription, /limit/)

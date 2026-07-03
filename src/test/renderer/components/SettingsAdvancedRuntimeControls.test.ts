@@ -28,14 +28,17 @@ test('system config stores global runtime defaults for advanced settings', () =>
     'runProfileOverride',
     'autoMemoryEnabled',
     'workspaceSandboxEnabled',
-    'contextAttentionRouterEnabled',
-    'contextAttentionRouterMode',
     'permissionConfirmationMode',
   ]) {
     assert.match(types, new RegExp(`${field}:`, 'u'))
     assert.match(defaults, new RegExp(`${field}:`, 'u'))
     assert.match(schema, new RegExp(`${field}:`, 'u'))
     assert.match(normalizer, new RegExp(`\\b${field}\\b`, 'u'))
+  }
+
+  // 注意力路由已内置常开（active），不再作为配置面存在。
+  for (const source of [types, defaults, schema, normalizer]) {
+    assert.doesNotMatch(source, /contextAttentionRouter/u)
   }
 })
 
@@ -68,10 +71,11 @@ test('settings pages render runtime memory, sandbox, and open permission control
   assert.doesNotMatch(systemSection, /orchestratorMode/u)
   assert.match(systemSection, /autoMemoryEnabled/u)
   assert.match(systemSection, /workspaceSandboxEnabled/u)
-  assert.match(systemSection, /contextAttentionRouterMode/u)
+  // 注意力路由内置常开，设置页不再暴露开关。
+  assert.doesNotMatch(systemSection, /contextAttentionRouter/u)
   assert.doesNotMatch(settingsHook, /orchestratorMode/u)
   assert.doesNotMatch(settingsHook, /runProfileOverrideOptions/u)
-  assert.match(settingsHook, /contextAttentionRouterModeOptions/u)
+  assert.doesNotMatch(settingsHook, /contextAttentionRouter/u)
   assert.match(permissionSection, /Select/u)
   assert.doesNotMatch(permissionSection, /SegmentedControl/u)
   assert.match(permissionHook, /permissionConfirmationModeOptions/u)
@@ -80,15 +84,11 @@ test('settings pages render runtime memory, sandbox, and open permission control
   assert.match(zhMessages, /permissionConfirmationModeStandardOpenLabel: '标准开放'/u)
   assert.match(zhMessages, /permissionConfirmationModeNeverAskLabel: '完全放开'/u)
   assert.match(zhMessages, /permissionConfirmationModeAskEveryTimeLabel: '手动确认'/u)
-  assert.match(zhMessages, /contextAttentionRouterModeShadowLabel: '仅记录'/u)
-  assert.match(zhMessages, /contextAttentionRouterModeGuardedLabel: '受控接管'/u)
-  assert.match(zhMessages, /contextAttentionRouterModeActiveLabel: '主动优化'/u)
   assert.match(enMessages, /permissionConfirmationModeStandardOpenLabel: 'Standard open'/u)
   assert.match(enMessages, /permissionConfirmationModeNeverAskLabel: 'Never ask'/u)
   assert.match(enMessages, /permissionConfirmationModeAskEveryTimeLabel: 'Manual confirm'/u)
-  assert.match(enMessages, /contextAttentionRouterModeShadowLabel: 'Trace only'/u)
-  assert.match(enMessages, /contextAttentionRouterModeGuardedLabel: 'Guarded routing'/u)
-  assert.match(enMessages, /contextAttentionRouterModeActiveLabel: 'Active optimization'/u)
+  assert.doesNotMatch(zhMessages, /contextAttentionRouter/u)
+  assert.doesNotMatch(enMessages, /contextAttentionRouter/u)
 })
 
 test('settings page folds editor roots and prompt appendix into the primary system card', () => {

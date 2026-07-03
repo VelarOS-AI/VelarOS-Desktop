@@ -84,6 +84,7 @@ test('applyOptimisticUserMessageToSession appends the user message and clears st
         workspaceTarget: null,
         dag: null,
         subagentType: null,
+        customAgentName: null,
         mode: null,
         model: null,
         startedAt: 2,

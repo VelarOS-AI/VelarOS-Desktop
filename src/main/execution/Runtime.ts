@@ -29,7 +29,8 @@ import { AgentRunner } from '../agent/AgentRunner'
 import { RunContext } from '../agent/context/RunContext'
 import { type CodingContextSignals, ToolContextBuilder } from '../agent/context/ToolContext'
 import { ModelRuntime } from '../agent/ModelRuntime'
-import { AgentSkillRepository, BuiltinRoleProvider, ConfigSkillProvider } from '../agent/skills'
+import { customAgentFileStore } from '../agent/custom-agents/CustomAgentFileStore'
+import { AgentSkillRepository, BuiltinRoleProvider, FileSkillProvider, skillFileStore } from '../agent/skills'
 import { SubAgentDispatcher } from '../agent/SubAgentDispatcher'
 import { SubAgentGuidanceRelayService } from '../agent/SubAgentGuidanceRelayService'
 import type {
@@ -130,7 +131,7 @@ function createExecutionRuntime(
   const contextBuilder = new ContextBuilder()
   const skillRepository = new AgentSkillRepository([
     new BuiltinRoleProvider(),
-    new ConfigSkillProvider(configService),
+    new FileSkillProvider(skillFileStore),
   ])
   const contextHelper = new ToolContextBuilder(
     toolRegistry,
@@ -204,7 +205,13 @@ function createExecutionRuntime(
     contextHelper,
     memoryHelper,
     knowledgeHelper,
-    workspaceRuntime.workspaceAgentSignals
+    workspaceRuntime.workspaceAgentSignals,
+    () =>
+      customAgentFileStore.listDescriptors().map((descriptor) => ({
+        id: descriptor.id,
+        description: descriptor.description,
+        base: descriptor.base,
+      }))
   )
   const modelRouter = new TeamModelRouter()
   const writeLeaseCoordinator = new WriteLeaseCoordinator()
@@ -220,7 +227,8 @@ function createExecutionRuntime(
     configService,
     guidanceRelayRegistry,
     workspaceRuntime.workspaceCollaborationCoordinator,
-    backgroundJobManager
+    backgroundJobManager,
+    customAgentFileStore
   )
   const agentRunner = new AgentRunner(
     {

@@ -1,10 +1,11 @@
 import { DefaultSystemConfig } from '@velaros/core/constants/config'
+import type { ChatFolderRegistrySnapshot } from '@velaros/core/types'
 
 import { rendererIpc } from '@/ipc'
 
 import { reconcileSessionsPendingInteractionWithMain } from '../../runtime/ipc/chatSessionPendingInteractionEffects'
 import { reconcileSessionsWorkspaceCrewWithMain } from '../../runtime/ipc/chatWorkspaceCrewRecoveryEffects'
-import type { ChatSession, StoredChatSession } from '../../runtime/models/chatTypes'
+import type { ChatSession, ChatState, StoredChatSession } from '../../runtime/models/chatTypes'
 
 import {
   chooseRestoredChatSessionsForStartup,
@@ -24,30 +25,57 @@ interface RestoredStartupChatDiskState {
   sessionCount: number
 }
 
-interface SaveChatSessionToDiskOptions {
-  activeSessionId?: LooseOptional<string>
-}
-
-export function saveSessionToDisk(
-  session: ChatSession,
-  options: SaveChatSessionToDiskOptions = {}
-): void {
+export function saveSessionToDisk(session: ChatSession): void {
   void rendererIpc.chat.saveSessionState({
     sessionId: session.id,
-    activeSessionId: toOptional(options.activeSessionId),
     snapshot: serializeSessionForDiskSnapshot(session),
   })
 }
 
-export function saveSessionToDiskSync(
-  session: ChatSession,
-  options: SaveChatSessionToDiskOptions = {}
-): void {
+export function saveSessionToDiskSync(session: ChatSession): void {
   rendererIpc.chat.saveSessionStateSync({
     sessionId: session.id,
-    activeSessionId: toOptional(options.activeSessionId),
     snapshot: serializeSessionForDiskSnapshot(session),
   })
+}
+
+/** folder 注册表整表快照：虚拟文件夹元数据的唯一落盘真值。 */
+export function serializeFolderRegistry(state: ChatState): ChatFolderRegistrySnapshot {
+  return {
+    version: 1,
+    activeFolderId: state.activeFolderId,
+    folders: state.folders.map((folder) => ({
+      id: folder.id,
+      kind: folder.kind,
+      title: folder.title,
+      titleManuallyEdited: folder.titleManuallyEdited,
+      isPinned: folder.isPinned,
+      sidebarOrder: folder.sidebarOrder,
+      createdAt: folder.createdAt,
+      updatedAt: folder.updatedAt,
+      memberSessionIds: [...folder.memberSessionIds],
+      activeMemberSessionId: folder.activeMemberSessionId,
+    })),
+    updatedAt: Date.now(),
+  }
+}
+
+export function saveFolderRegistryToDisk(state: ChatState): void {
+  void rendererIpc.chat.saveFolderRegistry({ snapshot: serializeFolderRegistry(state) })
+}
+
+export function saveFolderRegistryToDiskSync(state: ChatState): void {
+  rendererIpc.chat.saveFolderRegistrySync({ snapshot: serializeFolderRegistry(state) })
+}
+
+export async function loadFolderRegistryFromDisk(): Promise<Nullable<ChatFolderRegistrySnapshot>> {
+  try {
+    const result = await rendererIpc.chat.loadFolderRegistry()
+    return result.ok ? result.data : null
+  } catch (error) {
+    Log.tag('chat-persistence').error('loadFolderRegistryFromDisk failed', { error })
+    return null
+  }
 }
 
 function restoreSessionDataFromDisk(data: string): Nullable<ChatSession> {

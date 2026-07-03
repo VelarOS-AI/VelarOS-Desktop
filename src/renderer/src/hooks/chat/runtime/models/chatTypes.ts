@@ -233,6 +233,7 @@ export interface ChatWorkerThread {
   workspaceTarget: Nullable<StreamWorkerThreadPayload['workspaceTarget']>
   dag: Nullable<StreamWorkerThreadPayload['dag']>
   subagentType: Nullable<string>
+  customAgentName: Nullable<string>
   mode: Nullable<StreamWorkerThreadPayload['mode']>
   model: Nullable<string>
   startedAt: number
@@ -498,9 +499,15 @@ export type StoredChatSession = Omit<
   | 'workerThreads'
   | 'goalMode'
   | 'pureChatMode'
+  | 'isPinned'
+  | 'sidebarOrder'
 > & {
   kind?: ChatSessionKind
   titleManuallyEdited?: boolean
+  /** @deprecated folder 级元数据已收进 folders.json 注册表，成员不再落盘。 */
+  isPinned?: boolean
+  /** @deprecated folder 级元数据已收进 folders.json 注册表，成员不再落盘。 */
+  sidebarOrder?: LooseOptional<number>
   /** @deprecated 旧版持久化的运行策略字段；当前会话改由 `runProfile` 推导。 */
   thinkingDepth?: ThinkingDepth
   /** @deprecated 旧版持久化的工具参数配置字段；当前会话改由 `runProfile` 推导。 */

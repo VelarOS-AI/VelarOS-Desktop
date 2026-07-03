@@ -306,9 +306,22 @@ button.navItem.collapsed {
   bottom: -2px;
 }
 
-.sessionFolderHeader:hover .sessionFolderActions,
-.sessionFolderActionsOpen {
-  @apply opacity-100;
+.sessionFolderControls {
+  @apply flex shrink-0 items-center gap-0.5;
+  width: 0;
+  overflow: hidden;
+  opacity: 0;
+  transition:
+    width 0.14s ease,
+    opacity 0.12s ease;
+  pointer-events: none;
+}
+
+.sessionFolderHeader:hover .sessionFolderControls,
+.sessionListKeyboardActive .sessionFolderHeader:focus-within .sessionFolderControls,
+.sessionFolderControls:focus-within {
+  width: calc(var(--shell-sidebar-action-size) * 2 + 2px);
+  opacity: 1;
   pointer-events: auto;
 }
 
@@ -393,8 +406,12 @@ button.sessionFolderMain {
 }
 
 .sessionFolderMain .sessionFolderGlyphIcon.sessionFolderGlyphIcon {
-  width: var(--shell-sidebar-folder-icon-size);
-  height: var(--shell-sidebar-folder-icon-size);
+  width: 16px;
+  height: 16px;
+}
+
+.sessionFolderHeader[data-pinned='true'] .sessionFolderGlyphIcon {
+  color: var(--status-amber);
 }
 
 .sessionFolderTitle {
@@ -403,41 +420,40 @@ button.sessionFolderMain {
 
 .sessionFolderCount {
   @apply shrink-0 text-[10px] tabular-nums text-muted-foreground/70;
-  margin-inline-end: 2px;
+  margin-inline: 3px 2px;
 }
 
-/* 目录删除按钮：默认隐藏，悬浮目录头或聚焦时显现。 */
+/* 目录操作收进 .sessionFolderControls，默认不占标题宽度。 */
 .sessionFolderDeleteButton {
-  @apply shrink-0 opacity-0 transition-opacity;
-  pointer-events: none;
+  @apply shrink-0;
 }
 
 .sessionFolderPinButton {
-  @apply shrink-0 opacity-0 transition-opacity;
-  pointer-events: none;
+  @apply shrink-0;
 }
 
 .sessionFolderPinButton[data-pinned='true'] {
-  @apply opacity-100;
-  pointer-events: auto;
   color: var(--foreground);
 }
 
-.sessionFolderHeader:hover .sessionFolderPinButton,
-.sessionFolderPinButton:focus-visible {
-  @apply opacity-100;
-  pointer-events: auto;
-}
-
-.sessionFolderHeader:hover .sessionFolderDeleteButton,
-.sessionFolderDeleteButton:focus-visible {
-  @apply opacity-100;
-  pointer-events: auto;
-}
-
-/* 常驻「+」：始终可见；悬浮其上在正下方浮出三个工作区图标按钮（系统/项目/浏览器）。 */
+/* 「+」默认折叠；悬浮目录头时显现，悬浮其上在正下方浮出三个工作区图标按钮。 */
 .folderAddControl {
   @apply relative flex shrink-0 items-center;
+  width: 0;
+  overflow: hidden;
+  opacity: 0;
+  transition:
+    width 0.14s ease,
+    opacity 0.12s ease;
+  pointer-events: none;
+}
+
+.sessionFolderHeader:hover .folderAddControl,
+.sessionListKeyboardActive .sessionFolderHeader:focus-within .folderAddControl,
+.folderAddControl:focus-within {
+  width: var(--shell-sidebar-action-size);
+  opacity: 1;
+  pointer-events: auto;
 }
 
 .folderAddButton {
@@ -553,8 +569,8 @@ button.sessionMain {
   flex-shrink: 0;
   align-items: center;
   justify-content: center;
-  width: 13px;
-  height: 16px;
+  width: 11px;
+  height: 14px;
   color: var(--muted-foreground);
 }
 

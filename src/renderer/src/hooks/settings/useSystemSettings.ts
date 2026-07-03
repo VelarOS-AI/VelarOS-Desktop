@@ -7,7 +7,6 @@ import type {
   AutoVerificationMode,
   BrowserAutomationMode,
   BrowserSearchEngineId,
-  ContextAttentionRouterMode,
   SystemAdvancedRuntimeConfig,
   SystemDefaultEditorId,
   SystemDefaultEditorOption,
@@ -175,10 +174,6 @@ export interface UseSystemSettingsReturn {
       hint: string
       value: boolean
       onChange: (value: boolean) => void
-    }
-    contextAttentionRouterMode: SystemSettingsSelectControl<ContextAttentionRouterMode> & {
-      label: string
-      hint: string
     }
   }
   projectDiscoveryRoots: {
@@ -422,17 +417,6 @@ export function useSystemSettings(): UseSystemSettingsReturn {
     [t]
   )
 
-  const contextAttentionRouterModeOptions = useMemo(
-    () =>
-      [
-        { value: 'off' as const, label: t('settings.contextAttentionRouterModeOffLabel') },
-        { value: 'shadow' as const, label: t('settings.contextAttentionRouterModeShadowLabel') },
-        { value: 'guarded' as const, label: t('settings.contextAttentionRouterModeGuardedLabel') },
-        { value: 'active' as const, label: t('settings.contextAttentionRouterModeActiveLabel') },
-      ] satisfies Array<SelectOption<ContextAttentionRouterMode>>,
-    [t]
-  )
-
   const updateAdvancedRuntimeConfig = useMemoizedFn(
     (patch: Partial<SystemAdvancedRuntimeConfig>): void => {
       void setAdvancedRuntimeConfig(patch)
@@ -552,15 +536,6 @@ export function useSystemSettings(): UseSystemSettingsReturn {
         value: advancedRuntime.workspaceSandboxEnabled,
         onChange: (workspaceSandboxEnabled) => {
           updateAdvancedRuntimeConfig({ workspaceSandboxEnabled })
-        },
-      },
-      contextAttentionRouterMode: {
-        label: t('settings.contextAttentionRouterModeLabel'),
-        hint: t('settings.contextAttentionRouterModeHint'),
-        value: advancedRuntime.contextAttentionRouterMode,
-        options: contextAttentionRouterModeOptions,
-        onChange: (contextAttentionRouterMode) => {
-          updateAdvancedRuntimeConfig({ contextAttentionRouterMode })
         },
       },
     },

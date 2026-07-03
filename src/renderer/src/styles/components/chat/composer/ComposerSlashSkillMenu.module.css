@@ -1,0 +1,74 @@
+@reference "../../../../index.css";
+
+.panel {
+  border-bottom: 1px solid var(--chat-input-menu-divider, var(--border));
+  background: var(--card);
+}
+
+.header {
+  padding: 8px 14px 4px;
+  color: var(--muted-foreground);
+  font-size: 11px;
+  letter-spacing: 0.02em;
+}
+
+.list {
+  display: flex;
+  max-height: 240px;
+  flex-direction: column;
+  padding: 4px 6px 8px;
+  overflow-y: auto;
+}
+
+.item {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 7px 8px;
+  border: none;
+  border-radius: var(--radius-sm, 6px);
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+
+.itemHighlighted {
+  background: var(--chat-input-menu-selected-bg, var(--surface-subtle));
+}
+
+.itemIcon {
+  display: inline-flex;
+  flex-shrink: 0;
+  color: var(--muted-foreground);
+}
+
+.itemMain {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.itemLabel {
+  color: var(--foreground);
+  font-size: var(--ui-font-body-sm);
+  font-weight: var(--font-weight-medium);
+  line-height: var(--ui-line-compact);
+}
+
+.itemDescription {
+  overflow: hidden;
+  color: var(--muted-foreground);
+  font-size: 12px;
+  line-height: var(--ui-line-compact);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.itemSlug {
+  flex-shrink: 0;
+  color: var(--muted-foreground);
+  font-family: var(--font-mono, monospace);
+  font-size: 11px;
+}

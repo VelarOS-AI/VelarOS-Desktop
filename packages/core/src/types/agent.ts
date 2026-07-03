@@ -362,8 +362,10 @@ export interface StreamWorkerThreadPayload {
   summary?: LooseOptional<string>
   error?: LooseOptional<string>
   chatEvent?: LooseOptional<StreamWorkerThreadChatEvent>
-  /** dispatch schema v2：worker thread 投影使用的 sub-agent 类型 id。 */
+  /** dispatch schema v2：worker thread 投影使用的 sub-agent 类型 id（自定义 agent 为其 slug id）。 */
   subagentType?: LooseOptional<string>
+  /** 文件式自定义 agent 的展示名；内置类型派发时为空，UI 用它替代 subagentType id 显示。 */
+  customAgentName?: LooseOptional<string>
   /** dispatch schema v2：sync 表示主链路需要较快收束，async 表示长尾后台任务。 */
   mode?: LooseOptional<'sync' | 'async'>
   /** dispatch schema v2：已解析或覆写后的 model id。 */

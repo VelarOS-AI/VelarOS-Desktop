@@ -46,6 +46,11 @@ import type {
 import type { ToolContext } from '../../ToolTypes'
 
 import {
+  confirmAutoLoadedSkillPages,
+  readSkillPageId,
+  SkillPagePrefix,
+} from './SkillLoadConfirmation'
+import {
   buildFullToolReadDetails,
   buildToolSchemaPreview,
   readToolInputSchema,
@@ -1534,16 +1539,6 @@ interface SkillReadPage {
   }
 }
 
-const SkillPagePrefix = 'skill:'
-
-function readSkillPageId(id: string): Nullable<string> {
-  const trimmed = id.trim()
-  if (!trimmed.toLowerCase().startsWith(SkillPagePrefix)) return null
-
-  const skillId = trimmed.slice(SkillPagePrefix.length).trim()
-  return skillId || null
-}
-
 function buildSkillReadPage(
   descriptor: AgentSkillDescriptor,
   markdown: string,
@@ -1658,11 +1653,12 @@ function suggestMissingToolSpaceIds(
   }))
 }
 
-export function describeToolDiscoveryCards(
+export async function describeToolDiscoveryCards(
   ctx: ToolContext,
   input: z.output<typeof toolSpaceReadSchema>
 ) {
   const cardsById = new Map(buildToolDiscoveryCards(ctx).map((card) => [card.id, card]))
+  const deniedSkillPageIds = await confirmAutoLoadedSkillPages(ctx, input.ids)
   const pages: Array<{
     id: string
     kind: ToolReadPageKind
@@ -1687,7 +1683,13 @@ export function describeToolDiscoveryCards(
   const missingIds: string[] = []
   const cards = [...cardsById.values()]
 
+  const deniedSkillIds: string[] = []
   for (const id of input.ids) {
+    if (deniedSkillPageIds.has(id)) {
+      deniedSkillIds.push(id)
+      continue
+    }
+
     const skillPage = readRequestedSkillPage(ctx, id, input.detail)
     if (skillPage) {
       pages.push(skillPage)
@@ -1740,11 +1742,14 @@ export function describeToolDiscoveryCards(
     op: 'read' as const,
     pages,
     missingIds,
+    deniedSkillIds: optionalWhenLazy(!deniedSkillIds.isEmpty, () => deniedSkillIds),
     missingSuggestions: suggestMissingToolSpaceIds(missingIds, cards)
       .filter((entry) => !entry.suggestions.isEmpty),
-    message: missingIds.isEmpty
-      ? '已读取工具页详情；该路径仅保留给内部诊断或兼容调用。'
-      : '部分工具页 id 不存在；请查看 missingSuggestions 或回到 tool_map(op:"find") 重新选择。',
+    message: !deniedSkillIds.isEmpty
+      ? `用户拒绝加载技能：${deniedSkillIds.join('、')}。不要再次尝试读取这些技能，按用户意图继续当前任务。`
+      : missingIds.isEmpty
+        ? '已读取工具页详情；该路径仅保留给内部诊断或兼容调用。'
+        : '部分工具页 id 不存在；请查看 missingSuggestions 或回到 tool_map(op:"find") 重新选择。',
   }
 }
 

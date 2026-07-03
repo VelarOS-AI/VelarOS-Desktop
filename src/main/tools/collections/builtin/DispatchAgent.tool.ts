@@ -1,4 +1,5 @@
 import { resolveReadonlyMode } from '@velaros/agent-runtime'
+import { isSubAgentTypeId } from '@velaros/core/constants/subAgent'
 import { AppError } from '@velaros/core/error'
 
 import { defineVelaTool } from '../../ToolTypes'
@@ -27,6 +28,7 @@ const dispatchAgent = defineVelaTool<DispatchAgentInput>({
   usage: [
     '同一轮可多次调用 dispatch_agent 实现并行；系统会自动限制并发数。',
     'explore/review/ci 默认只读；edit/experiment 可写；verify 跑测试；shell 专注命令；browser 浏览器任务。',
+    'subagent_type 也可以填系统提示词中列出的自定义 agent id；仅当任务明确匹配其描述时才用，不要因为自定义 agent 存在就倾向派发。',
     'dispatch_agent 返回后父 Agent 可以继续非重叠工作；下一步依赖子 Agent 结果时，用 read_background_job_output/wait_background_jobs 主动收束。',
     'mode=sync 表示当前主链路需要较快收束的子任务，真实运行态仍会返回可等待 job；mode=async 表示长尾/通知式后台任务。',
     'thread_id 续跑已有 worker；interrupt 配合 thread_id 中断运行中 worker。',
@@ -74,7 +76,11 @@ const dispatchAgent = defineVelaTool<DispatchAgentInput>({
         targetInstanceId: target.workspace_id,
         verb: 'notify',
         prompt: input.prompt,
-        readonly: resolveReadonlyMode(input.subagent_type ?? 'general', input.readonly),
+        // 跨工作区代理只认内置类型语义；自定义 agent id 在目标工作区未必存在，按 general 处理。
+        readonly: resolveReadonlyMode(
+          isSubAgentTypeId(input.subagent_type) ? input.subagent_type : 'general',
+          input.readonly
+        ),
         priority: input.mode === 'async' ? 'background' : 'normal',
         deadlineMs: target.deadline_ms ?? 30_000,
         idempotencyKey: target.idempotency_key ?? createWorkspaceProxyIdempotencyKey(input),

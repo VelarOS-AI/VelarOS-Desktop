@@ -1,19 +1,93 @@
-import { ArrowClockwiseIcon } from '@phosphor-icons/react'
+import {
+  ArrowClockwiseIcon,
+  ChatCircleDotsIcon,
+  DownloadSimpleIcon,
+  GithubLogoIcon,
+} from '@phosphor-icons/react'
 import type { ReactElement } from 'react'
+import { useNavigate } from 'react-router-dom'
 
-import { Button } from '@velaros/ui/primitives/buttons/Button'
 import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
-import { Badge } from '@velaros/ui/primitives/display/Badge'
+import { Progress } from '@velaros/ui/primitives/display/Progress'
+import { Switch } from '@velaros/ui/primitives/forms/Switch'
+import { BubbleTooltip } from '@velaros/ui/primitives/overlays/Tooltip'
 import { SettingsCard, SettingsSection } from '@velaros/ui/product/layout/Settings'
 
+import { useMemoizedFn, useTimerScope } from '@hooks/generic'
+import type {
+  AppResourcePluginActionViewModel,
+  AppResourcePluginCardViewModel,
+} from '@hooks/settings/useAppResourcePluginSettings'
 import { useAppResourcePluginSettings } from '@hooks/settings/useAppResourcePluginSettings'
+import { requestInsertChatDraft } from '@utils/chat/chatDraftInsertion.utils'
 import { useI18n } from '@/i18n'
 
 import styles from '@/styles/components/settings/AppResourcePluginMarketplacePanel.module.css'
 
+function PluginActionZone(props: {
+  plugin: AppResourcePluginCardViewModel
+  action: AppResourcePluginActionViewModel
+  onInstall: () => void
+  onToggle: (enabled: boolean) => void
+  onAskModel: () => void
+  askModelLabel: string
+}): ReactElement {
+  const { plugin, action, onInstall, onToggle, onAskModel, askModelLabel } = props
+
+  switch (action.kind) {
+    case 'install':
+      return (
+        <>
+          <BubbleTooltip content={action.label}>
+            <IconButton label={action.label} variant="ghost" size="icon-sm" onClick={onInstall}>
+              <DownloadSimpleIcon size={17} />
+            </IconButton>
+          </BubbleTooltip>
+          <BubbleTooltip content={askModelLabel}>
+            <IconButton label={askModelLabel} variant="ghost" size="icon-sm" onClick={onAskModel}>
+              <ChatCircleDotsIcon size={17} />
+            </IconButton>
+          </BubbleTooltip>
+        </>
+      )
+    case 'progress':
+      return (
+        <div className={styles.progressZone}>
+          <Progress size="sm" value={action.percent ?? 0} indeterminate={action.percent === null} />
+          <span className={styles.progressLabel}>{action.phaseLabel}</span>
+        </div>
+      )
+    case 'toggle':
+      return (
+        <Switch
+          size="sm"
+          checked={action.enabled}
+          aria-label={`${action.label} · ${plugin.title}`}
+          onCheckedChange={onToggle}
+        />
+      )
+  }
+}
+
 export function AppResourcePluginMarketplacePanel(): ReactElement {
   const { t } = useI18n()
   const model = useAppResourcePluginSettings()
+  const navigate = useNavigate()
+  const timers = useTimerScope('AppResourcePluginMarketplacePanel')
+
+  // 跳到聊天页并预填「让模型帮我装 X」：聊天页懒加载，输入框挂载前重试派发。
+  const askModelToInstall = useMemoizedFn((plugin: AppResourcePluginCardViewModel): void => {
+    const prompt = t('settings.pluginAskModelPrompt', { plugin: plugin.title })
+    void navigate('/chat')
+
+    const tryInsert = (attempt: number): void => {
+      if (requestInsertChatDraft(prompt) || attempt >= 15) return
+      timers.after(200, () => tryInsert(attempt + 1), {
+        label: 'pluginMarketplace.askModelDraftRetry',
+      })
+    }
+    tryInsert(0)
+  })
 
   return (
     <SettingsSection
@@ -31,66 +105,56 @@ export function AppResourcePluginMarketplacePanel(): ReactElement {
         </IconButton>
       }
     >
-      <SettingsCard className={styles.pluginList}>
-        {model.stateMessage ? (
+      {model.stateMessage ? (
+        <SettingsCard>
           <div className={styles.stateRow}>{model.stateMessage}</div>
-        ) : null}
+        </SettingsCard>
+      ) : null}
 
-        {!model.stateMessage && model.plugins.isEmpty ? (
+      {!model.stateMessage && model.plugins.isEmpty ? (
+        <SettingsCard>
           <div className={styles.stateRow}>
             {model.loading ? t('settings.pluginCatalogLoading') : t('settings.pluginCatalogEmpty')}
           </div>
-        ) : null}
+        </SettingsCard>
+      ) : null}
 
-        {model.plugins.map((plugin) => (
-          <div key={plugin.id} className={styles.pluginRow}>
-            <div className={styles.pluginMain}>
-              <div className={styles.pluginTitleRow}>
-                <div className={styles.pluginTitleGroup}>
-                  <h3 className={styles.pluginTitle}>{plugin.title}</h3>
-                  <p className={styles.pluginDescription}>{plugin.description}</p>
-                </div>
-                <Badge variant={plugin.statusBadgeVariant}>{plugin.statusLabel}</Badge>
-              </div>
-
-              <div className={styles.metaList}>
-                <span>{plugin.installStateLabel}</span>
-                <span>{plugin.sourceLabel}</span>
-                <span>{plugin.versionLabel}</span>
-              </div>
-
-              {plugin.fallbackLabel ? (
-                <p className={styles.noteText}>{plugin.fallbackLabel}</p>
+      {model.plugins.map((plugin) => (
+        <SettingsCard key={plugin.id} className={styles.pluginCard}>
+          <div className={styles.pluginMain}>
+            <div className={styles.pluginTitleRow}>
+              <BubbleTooltip content={plugin.upstreamLabel}>
+                <a
+                  className={styles.upstreamLink}
+                  href={plugin.upstreamUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  aria-label={`${plugin.upstreamLabel} · ${plugin.title}`}
+                >
+                  <GithubLogoIcon size={16} />
+                </a>
+              </BubbleTooltip>
+              <h3 className={styles.pluginTitle}>{plugin.title}</h3>
+              {plugin.versionLabel ? (
+                <span className={styles.pluginVersion}>{plugin.versionLabel}</span>
               ) : null}
-              {plugin.missingLabel ? (
-                <p className={styles.noteText}>{plugin.missingLabel}</p>
-              ) : null}
-
-              <div className={styles.capabilityList}>
-                {plugin.capabilities.map((capability) => (
-                  <div key={capability.id} className={styles.capabilityItem}>
-                    <span className={styles.capabilityLabel}>{capability.label}</span>
-                    <Badge variant={capability.badgeVariant}>{capability.statusLabel}</Badge>
-                    {capability.reason ? (
-                      <span className={styles.capabilityReason}>{capability.reason}</span>
-                    ) : null}
-                  </div>
-                ))}
-              </div>
             </div>
-
-            <div className={styles.pluginAction}>
-              <Button
-                size="sm"
-                variant="outline"
-                disabled={plugin.installActionDisabled}
-              >
-                {plugin.installActionLabel}
-              </Button>
-            </div>
+            <p className={styles.pluginDescription}>{plugin.description}</p>
+            {plugin.errorLabel ? <p className={styles.errorText}>{plugin.errorLabel}</p> : null}
           </div>
-        ))}
-      </SettingsCard>
+
+          <div className={styles.pluginAction}>
+            <PluginActionZone
+              plugin={plugin}
+              action={plugin.action}
+              onInstall={() => model.install(plugin.id)}
+              onToggle={(enabled) => model.setEnabled(plugin.id, enabled)}
+              onAskModel={() => askModelToInstall(plugin)}
+              askModelLabel={t('settings.pluginAskModelAction')}
+            />
+          </div>
+        </SettingsCard>
+      ))}
     </SettingsSection>
   )
 }

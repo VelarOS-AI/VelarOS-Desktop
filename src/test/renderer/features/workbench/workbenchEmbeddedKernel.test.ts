@@ -381,6 +381,7 @@ test('chat workspace stage lazy-loads the embedded workbench companion', () => {
   assert.match(stage, /changes: \{\s*kind: 'session'/u)
   assert.doesNotMatch(stage, /changeItems: gitState\.changeItems/u)
   assert.match(stage, /resolveWorkbenchProjectForRootPath/u)
+  assert.doesNotMatch(stage, /saveWorkbenchProjects/u)
   assert.match(
     stage,
     /useStandaloneWorkbenchPageModel\(\{\s*lockedProjectId: project\.id,\s*surface: 'embedded'/u

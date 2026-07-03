@@ -6,9 +6,14 @@ import {
   type CloakBrowserRuntimeSpec,
 } from '@velaros/browser-runtime'
 import type {
+  AppResourcePluginCapability,
   AppResourcePluginCatalog,
+  AppResourcePluginCategory,
+  AppResourcePluginId,
   AppResourcePluginInstallSource,
+  AppResourcePluginInstallState,
   AppResourcePluginRecord,
+  AppResourcePluginRuntime,
 } from '@velaros/core/types'
 import { markItDownBinaryResolver, type MarkItDownLaunchSpec } from '@velaros/office-tools'
 
@@ -16,28 +21,91 @@ import {
   codeGraphBinaryResolver,
   type CodeGraphLaunchSpec,
 } from '../codeIntelligence/codegraph/CodeGraphBinaryResolver'
+import { storagePathService } from '../storage/core/PathService'
 
 interface AppResourceResolver<T> {
   resolve(): Nullable<T>
+  /** 物理安装视图：真实 resolver 提供；测试注入的 mock 可以省略。 */
+  resolveIgnoringDisabled?(): Nullable<T>
 }
 
 interface AppResourcePluginServiceDependencies {
   codeGraphResolver?: AppResourceResolver<CodeGraphLaunchSpec>
   markItDownResolver?: AppResourceResolver<MarkItDownLaunchSpec>
-  cloakBrowserResolver?: CloakBrowserRuntimeProvider
+  cloakBrowserResolver?: CloakBrowserRuntimeProvider & AppResourceResolver<CloakBrowserRuntimeSpec>
+  /** 用户停用集（来源：持久化配置）。 */
+  disabledPlugins?: () => readonly AppResourcePluginId[]
+  /** 安装进行中/失败状态（来源：AppResourcePluginInstaller）。 */
+  installState?: (id: AppResourcePluginId) => Nullable<AppResourcePluginInstallState>
+  /** 用户安装根，用于把 installSource 标成 user-data。 */
+  userInstallRoot?: () => string
   now?: () => number
 }
 
+/** 每个插件的静态目录描述：能力矩阵 + 兜底语义 + 上游项目。 */
+interface AppResourcePluginDescriptor {
+  id: AppResourcePluginId
+  category: AppResourcePluginCategory
+  upstreamUrl: string
+  /** 安装并启用后点亮的增强能力。 */
+  enhancedCapabilities: string[]
+  /** 缺失/停用时顶上的兜底能力；没有则功能整体禁用。 */
+  fallbackCapability?: string
+  fallbackReason?: string
+  missingReason: string
+}
+
+const PluginDescriptors: Record<AppResourcePluginId, AppResourcePluginDescriptor> = {
+  codegraph: {
+    id: 'codegraph',
+    category: 'code-intelligence',
+    upstreamUrl: 'https://github.com/colbymchenry/codegraph',
+    enhancedCapabilities: ['workbench-code-graph', 'code-intelligence-tool'],
+    fallbackCapability: 'language-service-fallback',
+    fallbackReason: 'built-in-language-services',
+    missingReason: 'codegraph-resource-missing',
+  },
+  markitdown: {
+    id: 'markitdown',
+    category: 'document',
+    upstreamUrl: 'https://github.com/microsoft/markitdown',
+    enhancedCapabilities: ['convert-document-to-markdown'],
+    missingReason: 'markitdown-resource-missing',
+  },
+  cloakbrowser: {
+    id: 'cloakbrowser',
+    category: 'browser',
+    upstreamUrl: 'https://github.com/CloakHQ/cloakbrowser',
+    enhancedCapabilities: ['background-browser-delegate'],
+    fallbackCapability: 'foreground-webview-browser',
+    fallbackReason: 'foreground-webview-browser',
+    missingReason: 'cloakbrowser-resource-missing',
+  },
+}
+
+/**
+ * 应用托管资源插件目录服务。
+ *
+ * 把「物理安装状态（resolver）+ 用户启停（config）+ 安装进度（installer）」
+ * 合成一份 catalog：未安装走兜底并可下载；已安装可随时停用回兜底。
+ */
 class AppResourcePluginService {
   private readonly codeGraphResolver: AppResourceResolver<CodeGraphLaunchSpec>
   private readonly markItDownResolver: AppResourceResolver<MarkItDownLaunchSpec>
   private readonly cloakBrowserResolver: AppResourceResolver<CloakBrowserRuntimeSpec>
+  private readonly disabledPlugins: () => readonly AppResourcePluginId[]
+  private readonly installState: (id: AppResourcePluginId) => Nullable<AppResourcePluginInstallState>
+  private readonly userInstallRoot: () => string
   private readonly now: () => number
 
   constructor(dependencies: AppResourcePluginServiceDependencies = {}) {
     this.codeGraphResolver = dependencies.codeGraphResolver ?? codeGraphBinaryResolver
     this.markItDownResolver = dependencies.markItDownResolver ?? markItDownBinaryResolver
     this.cloakBrowserResolver = dependencies.cloakBrowserResolver ?? cloakBrowserRuntimeResolver
+    this.disabledPlugins = dependencies.disabledPlugins ?? (() => [])
+    this.installState = dependencies.installState ?? (() => null)
+    this.userInstallRoot =
+      dependencies.userInstallRoot ?? (() => storagePathService.getPluginResourcesDir())
     this.now = dependencies.now ?? Date.now
   }
 
@@ -45,170 +113,107 @@ class AppResourcePluginService {
     return {
       generatedAt: this.now(),
       plugins: [
-        this.describeCodeGraph(this.codeGraphResolver.resolve()),
-        this.describeMarkItDown(this.markItDownResolver.resolve()),
-        this.describeCloakBrowser(this.cloakBrowserResolver.resolve()),
+        this.describePlugin('codegraph', this.resolvePhysical(this.codeGraphResolver), toRuntime),
+        this.describePlugin('markitdown', this.resolvePhysical(this.markItDownResolver), toRuntime),
+        this.describePlugin(
+          'cloakbrowser',
+          this.resolvePhysical(this.cloakBrowserResolver),
+          toCloakBrowserRuntime
+        ),
       ],
     }
   }
 
-  private describeCodeGraph(spec: Nullable<CodeGraphLaunchSpec>): AppResourcePluginRecord {
-    return spec ? describeAvailableCodeGraph(spec) : describeMissingCodeGraph()
+  private resolvePhysical<T>(resolver: AppResourceResolver<T>): Nullable<T> {
+    return resolver.resolveIgnoringDisabled ? resolver.resolveIgnoringDisabled() : resolver.resolve()
   }
 
-  private describeMarkItDown(spec: Nullable<MarkItDownLaunchSpec>): AppResourcePluginRecord {
-    return spec ? describeAvailableMarkItDown(spec) : describeMissingMarkItDown()
+  private describePlugin<T extends { packageRoot: string }>(
+    id: AppResourcePluginId,
+    spec: Nullable<T>,
+    runtimeOf: (spec: T) => AppResourcePluginRuntime
+  ): AppResourcePluginRecord {
+    const descriptor = PluginDescriptors[id]
+    const installed = isPresent(spec)
+    const enabled = installed && !this.disabledPlugins().includes(id)
+    const fallbackAvailable = isPresent(descriptor.fallbackCapability)
+
+    const record: AppResourcePluginRecord = {
+      id,
+      category: descriptor.category,
+      status: installed ? (enabled ? 'available' : 'disabled') : fallbackAvailable ? 'fallback' : 'missing',
+      installed,
+      enabled,
+      installSource: installed ? this.detectInstallSource(spec.packageRoot) : 'not-installed',
+      canInstall: !installed,
+      fallbackAvailable,
+      upstreamUrl: descriptor.upstreamUrl,
+      capabilities: this.describeCapabilities(descriptor, { installed, enabled }),
+    }
+
+    if (fallbackAvailable && descriptor.fallbackReason) record.fallbackReason = descriptor.fallbackReason
+    if (!installed) record.missingReason = descriptor.missingReason
+    if (installed) record.runtime = runtimeOf(spec)
+
+    const install = this.installState(id)
+    if (install) record.install = install
+
+    return record
   }
 
-  private describeCloakBrowser(spec: Nullable<CloakBrowserRuntimeSpec>): AppResourcePluginRecord {
-    return spec ? describeAvailableCloakBrowser(spec) : describeMissingCloakBrowser()
-  }
-}
+  private describeCapabilities(
+    descriptor: AppResourcePluginDescriptor,
+    state: { installed: boolean; enabled: boolean }
+  ): AppResourcePluginCapability[] {
+    const enhanced = descriptor.enhancedCapabilities.map((capabilityId): AppResourcePluginCapability => {
+      if (state.enabled) return { id: capabilityId, status: 'available' }
 
-function describeAvailableCodeGraph(spec: CodeGraphLaunchSpec): AppResourcePluginRecord {
-  return {
-    id: 'codegraph',
-    category: 'code-intelligence',
-    status: 'available',
-    installed: true,
-    installSource: detectInstallSource(spec.packageRoot),
-    canInstall: false,
-    fallbackAvailable: true,
-    fallbackReason: 'built-in-language-services',
-    runtime: {
-      packageRoot: spec.packageRoot,
-      command: spec.command,
-      version: spec.version,
-    },
-    capabilities: [
-      { id: 'workbench-code-graph', status: 'available' },
-      { id: 'code-intelligence-tool', status: 'available' },
-      { id: 'language-service-fallback', status: 'fallback' },
-    ],
-  }
-}
-
-function describeMissingCodeGraph(): AppResourcePluginRecord {
-  return {
-    id: 'codegraph',
-    category: 'code-intelligence',
-    status: 'fallback',
-    installed: false,
-    installSource: 'not-installed',
-    canInstall: false,
-    fallbackAvailable: true,
-    fallbackReason: 'built-in-language-services',
-    missingReason: 'codegraph-resource-missing',
-    capabilities: [
-      {
-        id: 'workbench-code-graph',
+      return {
+        id: capabilityId,
         status: 'disabled',
-        reason: 'codegraph-resource-missing',
-      },
-      {
-        id: 'code-intelligence-tool',
-        status: 'disabled',
-        reason: 'codegraph-resource-missing',
-      },
-      { id: 'language-service-fallback', status: 'fallback' },
-    ],
+        reason: state.installed ? 'disabled-by-user' : descriptor.missingReason,
+      }
+    })
+
+    if (!descriptor.fallbackCapability) return enhanced
+
+    return [...enhanced, { id: descriptor.fallbackCapability, status: 'fallback' }]
+  }
+
+  private detectInstallSource(packageRoot: string): AppResourcePluginInstallSource {
+    const normalized = normalize(packageRoot)
+    if (normalized.startsWith(normalize(this.userInstallRoot()))) return 'user-data'
+
+    const resourceMarkers = [
+      join('out', 'resources'),
+      `${sep}Resources${sep}`,
+      `${sep}resources${sep}`,
+      `${sep}app.asar.unpacked${sep}`,
+    ]
+    if (resourceMarkers.some((marker) => normalized.includes(marker))) return 'app-resource'
+
+    return 'node-package'
   }
 }
 
-function describeAvailableMarkItDown(spec: MarkItDownLaunchSpec): AppResourcePluginRecord {
+function toRuntime(spec: {
+  packageRoot: string
+  command?: string
+  version?: string
+}): AppResourcePluginRuntime {
   return {
-    id: 'markitdown',
-    category: 'document',
-    status: 'available',
-    installed: true,
-    installSource: detectInstallSource(spec.packageRoot),
-    canInstall: false,
-    fallbackAvailable: false,
-    runtime: {
-      packageRoot: spec.packageRoot,
-      command: spec.command,
-      version: spec.version,
-    },
-    capabilities: [{ id: 'convert-document-to-markdown', status: 'available' }],
+    packageRoot: spec.packageRoot,
+    command: spec.command,
+    version: spec.version,
   }
 }
 
-function describeMissingMarkItDown(): AppResourcePluginRecord {
+function toCloakBrowserRuntime(spec: CloakBrowserRuntimeSpec): AppResourcePluginRuntime {
   return {
-    id: 'markitdown',
-    category: 'document',
-    status: 'missing',
-    installed: false,
-    installSource: 'not-installed',
-    canInstall: false,
-    fallbackAvailable: false,
-    missingReason: 'markitdown-resource-missing',
-    capabilities: [
-      {
-        id: 'convert-document-to-markdown',
-        status: 'disabled',
-        reason: 'markitdown-resource-missing',
-      },
-    ],
+    packageRoot: spec.packageRoot,
+    moduleEntry: spec.moduleEntry,
+    version: spec.version,
   }
-}
-
-function describeAvailableCloakBrowser(spec: CloakBrowserRuntimeSpec): AppResourcePluginRecord {
-  return {
-    id: 'cloakbrowser',
-    category: 'browser',
-    status: 'available',
-    installed: true,
-    installSource: detectInstallSource(spec.packageRoot),
-    canInstall: false,
-    fallbackAvailable: true,
-    fallbackReason: 'foreground-webview-browser',
-    runtime: {
-      packageRoot: spec.packageRoot,
-      moduleEntry: spec.moduleEntry,
-      version: spec.version,
-    },
-    capabilities: [
-      { id: 'background-browser-delegate', status: 'available' },
-      { id: 'foreground-webview-browser', status: 'fallback' },
-    ],
-  }
-}
-
-function describeMissingCloakBrowser(): AppResourcePluginRecord {
-  return {
-    id: 'cloakbrowser',
-    category: 'browser',
-    status: 'fallback',
-    installed: false,
-    installSource: 'not-installed',
-    canInstall: false,
-    fallbackAvailable: true,
-    fallbackReason: 'foreground-webview-browser',
-    missingReason: 'cloakbrowser-resource-missing',
-    capabilities: [
-      {
-        id: 'background-browser-delegate',
-        status: 'disabled',
-        reason: 'cloakbrowser-resource-missing',
-      },
-      { id: 'foreground-webview-browser', status: 'fallback' },
-    ],
-  }
-}
-
-function detectInstallSource(packageRoot: string): AppResourcePluginInstallSource {
-  const normalized = normalize(packageRoot)
-  const resourceMarkers = [
-    join('out', 'resources'),
-    `${sep}Resources${sep}`,
-    `${sep}resources${sep}`,
-    `${sep}app.asar.unpacked${sep}`,
-  ]
-
-  if (resourceMarkers.some((marker) => normalized.includes(marker))) return 'app-resource'
-
-  return 'node-package'
 }
 
 export { AppResourcePluginService, type AppResourcePluginServiceDependencies }

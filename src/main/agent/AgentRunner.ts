@@ -414,6 +414,8 @@ class AgentRunner {
         profile: surfaceProfile,
         hasProjectWorkspace,
         browserModeActive,
+        // 成员会话声明的固定工作区 space（chat:send 透传）；声明式优先于运行态推断。
+        declaredSpace: runtimeConfig.space,
         promptFeatures: requestedPromptFeatures,
         previousApprovedCategories: (previousApprovedCategories
           ? [...previousApprovedCategories]

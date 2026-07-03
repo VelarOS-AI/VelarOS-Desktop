@@ -59,9 +59,8 @@ export const PersistedAdvancedRuntimeConfigSchema = z
   .object({
     runProfileOverride: z.enum(['auto', 'tiny', 'compact', 'balanced', 'expanded']).optional(),
     autoMemoryEnabled: z.boolean().optional(),
+    maxConcurrentSubAgents: z.number().int().min(1).max(16).optional(),
     workspaceSandboxEnabled: z.boolean().optional(),
-    contextAttentionRouterEnabled: z.boolean().optional(),
-    contextAttentionRouterMode: z.enum(['off', 'shadow', 'guarded', 'active']).optional(),
     permissionConfirmationMode: z.enum(['standard-open', 'never-ask', 'ask-every-time']).optional(),
     /** 旧版 boolean，仅用于 ConfigNormalizer 迁移历史持久化配置。 */
     cautiousPermissionMode: z.boolean().optional(),
@@ -76,23 +75,18 @@ export const PersistedBrowserConfigSchema = z
   })
   .partial()
 
+/** 应用资源插件（插件市场）配置：仅记录用户手动停用的插件。 */
+export const PersistedAppResourcePluginConfigSchema = z
+  .object({
+    disabled: z.array(z.string().trim()).optional(),
+  })
+  .partial()
+
 /** 提示词段启用状态覆盖。 */
 export const PersistedPromptSegmentOverrideSchema = z.object({
   id: z.string().trim(),
   enabled: z.boolean().default(true),
   reason: z.string().trim().nullable().optional(),
-  updatedAt: z.number().int().nonnegative().optional(),
-})
-
-/** 全局技能持久化条目。 */
-export const PersistedAgentSkillConfigSchema = z.object({
-  id: z.string().trim().optional(),
-  label: z.string().trim().default(''),
-  description: z.string().trim().default(''),
-  enabled: z.boolean().default(true),
-  roleIds: z.array(z.string().trim()).default([]),
-  priority: z.number().int().optional(),
-  markdown: z.string().trim().default(''),
   updatedAt: z.number().int().nonnegative().optional(),
 })
 
@@ -150,12 +144,6 @@ export const PersistedSystemConfigSchema = z.looseObject({
     })
     .partial()
     .optional(),
-  skills: z
-    .object({
-      entries: z.array(PersistedAgentSkillConfigSchema).optional(),
-    })
-    .partial()
-    .optional(),
   prompt: z
     .object({
       segmentOverrides: z.array(PersistedPromptSegmentOverrideSchema).optional(),
@@ -168,6 +156,7 @@ export const PersistedSystemConfigSchema = z.looseObject({
   contextSummarizer: PersistedContextSummarizerConfigSchema.optional(),
   auxiliaryModels: z.record(z.string(), PersistedAuxiliaryModelConfigSchema).optional(),
   browser: PersistedBrowserConfigSchema.optional(),
+  appResourcePlugins: PersistedAppResourcePluginConfigSchema.optional(),
   advancedRuntime: PersistedAdvancedRuntimeConfigSchema.optional(),
 })
 

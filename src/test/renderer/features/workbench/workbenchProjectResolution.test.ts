@@ -1,9 +1,11 @@
 /**
  * @test-meta
  * title: Workbench 工程解析
- * summary: 渲染层 · Workbench：验证聊天 workspace root 打开完整 IDE 时复用或创建工程记录。
+ * summary: 渲染层 · Workbench：验证 workspace root 打开 Workbench 时复用收藏工程或生成临时工程。
  * area: renderer
  */
+import '../../../../shared/extensions'
+
 import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'
@@ -32,13 +34,13 @@ test('resolveWorkbenchProjectForRootPath reuses an existing root and marks it op
   assert.equal(result.projects[0]?.lastOpenedAt, 200)
 })
 
-test('resolveWorkbenchProjectForRootPath creates a project when the root is new', () => {
+test('resolveWorkbenchProjectForRootPath creates a transient project without appending a new root', () => {
   const existing = makeProject('project-existing', '/repo/demo')
   const result = resolveWorkbenchProjectForRootPath('/repo/new-app', [existing], 300)
 
   assert.equal(result.created, true)
   assert.equal(result.project.rootPath, '/repo/new-app')
   assert.equal(result.project.lastOpenedAt, 300)
-  assert.equal(result.projects[0]?.id, result.project.id)
-  assert.equal(result.projects[1]?.id, existing.id)
+  assert.equal(result.projects.length, 1)
+  assert.equal(result.projects[0]?.id, existing.id)
 })

@@ -44,6 +44,22 @@ const ProductStylesPath = resolve(
   TestDir,
   '../../../../packages/ui/src/styles/components/product.css'
 )
+const CompactToolRowPath = resolve(
+  TestDir,
+  '../../../../packages/ui/src/product/layout/CompactToolRow.tsx'
+)
+const ToolDisclosureCardPath = resolve(
+  TestDir,
+  '../../../../packages/ui/src/product/layout/ToolDisclosureCard.tsx'
+)
+const DefaultToolRenderPath = resolve(
+  TestDir,
+  '../../../renderer/src/components/debug/toolRenders/DefaultToolRender.section.tsx'
+)
+const MessageToolActivityPath = resolve(
+  TestDir,
+  '../../../renderer/src/components/chat/conversation/tools/MessageToolActivity.tsx'
+)
 
 function readMessageBubbleStyles(): string {
   return readFileSync(MessageBubbleStylesPath, 'utf8')
@@ -75,6 +91,22 @@ function readMessageStatusMarkerSource(): string {
 
 function readProductStyles(): string {
   return readFileSync(ProductStylesPath, 'utf8')
+}
+
+function readCompactToolRowSource(): string {
+  return readFileSync(CompactToolRowPath, 'utf8')
+}
+
+function readToolDisclosureCardSource(): string {
+  return readFileSync(ToolDisclosureCardPath, 'utf8')
+}
+
+function readDefaultToolRenderSource(): string {
+  return readFileSync(DefaultToolRenderPath, 'utf8')
+}
+
+function readMessageToolActivitySource(): string {
+  return readFileSync(MessageToolActivityPath, 'utf8')
 }
 
 function extractCssRuleBlock(styles: string, selector: string): string {
@@ -150,6 +182,43 @@ test('copy button sizing defers to icon-sm instead of hard-coded dimensions', ()
 
   assert.doesNotMatch(productStyles, /\.velar-copy-button\s*\{[^}]*width\s*:/u)
   assert.doesNotMatch(productStyles, /\.velar-copy-button\s*\{[^}]*height\s*:/u)
+})
+
+test('compact tool rows expose full detail only when the detail text is truncated', () => {
+  const productStyles = readProductStyles()
+  const compactToolRowSource = readCompactToolRowSource()
+  const toolDisclosureCardSource = readToolDisclosureCardSource()
+  const defaultToolRenderSource = readDefaultToolRenderSource()
+  const messageToolActivitySource = readMessageToolActivitySource()
+  const messageBubbleStyles = readMessageBubbleStyles()
+  const bubbleRule = extractExactCssRuleBlock(productStyles, '.velar-compact-tool-row-detail-bubble')
+  const expandedShellRule = extractExactCssRuleBlock(messageBubbleStyles, '.toolActivityBodyShellExpanded')
+
+  assert.match(compactToolRowSource, /const detailRef = useRef<HTMLSpanElement>\(null\)/u)
+  assert.match(compactToolRowSource, /scrollWidth > detailNode\.clientWidth/u)
+  assert.match(compactToolRowSource, /data-overflowing=\{detailOverflowing \|\| undefined\}/u)
+  assert.match(compactToolRowSource, /velar-compact-tool-row-detail-bubble/u)
+  assert.doesNotMatch(compactToolRowSource, /title=\{detailTitle\}/u)
+  assert.doesNotMatch(toolDisclosureCardSource, /executionDetail/u)
+  assert.doesNotMatch(defaultToolRenderSource, /getToolExecutionDetailBubbleText/u)
+  assert.doesNotMatch(defaultToolRenderSource, /executionDetail/u)
+  assert.doesNotMatch(messageToolActivitySource, /getMergedToolExecutionDetailBubbleText/u)
+  assert.doesNotMatch(messageToolActivitySource, /executionDetail:/u)
+  assert.match(bubbleRule, /position:\s*absolute/u)
+  assert.match(bubbleRule, /bottom:\s*calc\(100% \+ 8px\)/u)
+  assert.match(bubbleRule, /background:\s*rgba\(255,\s*255,\s*255,\s*0\.98\)/u)
+  assert.match(bubbleRule, /color:\s*var\(--foreground\)/u)
+  assert.match(bubbleRule, /opacity:\s*0/u)
+  assert.match(expandedShellRule, /overflow:\s*visible/u)
+  assert.match(
+    messageBubbleStyles,
+    /\.toolActivityBodyShellExpanded \.toolActivityBodyFrame\s*\{[^}]*overflow:\s*visible/su
+  )
+  assert.match(
+    productStyles,
+    /\.velar-compact-tool-row\[data-overflowing='true'\]:hover > \.velar-compact-tool-row-detail-bubble,[\s\S]*\.velar-compact-tool-row\[data-overflowing='true'\]:focus-within > \.velar-compact-tool-row-detail-bubble/u
+  )
+  assert.doesNotMatch(productStyles, /velar-tool-disclosure-card:hover > \.velar-compact-tool-row-detail-bubble/u)
 })
 
 test('streaming markdown and thinking text use one-shot live reveal without block fade', () => {

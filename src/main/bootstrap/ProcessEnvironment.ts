@@ -11,6 +11,7 @@ import {
   shouldAdmitRendererIpcPermission,
 } from '../security/RendererIpcAdmission'
 import { defaultRendererPermissionRequestGateway } from '../security/RendererPermissionRequestGateway'
+import { cleanupLegacyBrowserPartitions } from '../storage/core/BrowserPartitionMaintenance'
 import { storagePathService } from '../storage/core/PathService'
 
 import { backendLogNotificationTransport, mainFileLog } from './FileLog'
@@ -47,6 +48,19 @@ class MainProcessEnvironment {
     this.configureModelRuntimeHost()
     this.configureRendererPermissions()
     this.registerAppIpcHandlers()
+    this.cleanupLegacyBrowserPartitions()
+  }
+
+  /** 登录态已全局化：启动时 GC 旧的按会话浏览器 partition（必须在 webview 挂载前）。 */
+  private cleanupLegacyBrowserPartitions(): void {
+    try {
+      const cleanedCount = cleanupLegacyBrowserPartitions(app.getPath('userData'))
+      if (cleanedCount > 0) {
+        this.log.info('cleaned legacy per-session browser partitions', { count: cleanedCount })
+      }
+    } catch (error) {
+      this.log.warn('legacy browser partition cleanup failed', { error })
+    }
   }
 
   private configureLogging(): void {

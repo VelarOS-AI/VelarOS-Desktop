@@ -1532,3 +1532,109 @@ test('SubAgentDispatcher blocks resume with a different sub-agent type', async (
   assert.match(payload.summary, /sub-agent type/)
   assert.equal(calls.length, 1)
 })
+
+test('SubAgentDispatcher rejects unknown subagent_type with available id listing', async () => {
+  installLogStub()
+  const { router } = createStubModelRouter()
+  const registry = {
+    get: () => null,
+    listDescriptors: () => [
+      {
+        id: 'api-doc-writer',
+        name: 'API Doc Writer',
+        description: 'API 文档',
+        base: 'explore' as const,
+        updatedAt: 0,
+      },
+    ],
+  }
+  const dispatcher = new SubAgentDispatcher(
+    router as any,
+    { runWithLease: async (_r: any, _s: any, _i: any, action: any) => action() } as any,
+    { systemConfig: { thinkingDepth: 'balanced' }, chatConfig: baseConfig } as any,
+    new SubAgentGuidanceRelayRegistry(),
+    undefined,
+    undefined,
+    registry as any
+  )
+  let queried = false
+  dispatcher.bindAgentRunner({
+    query: async () => {
+      queried = true
+      return 'should not run'
+    },
+  } as any)
+
+  const result = await dispatcher.dispatch({
+    input: { subagentType: 'made-up-agent', prompt: 'Do a complex multi step research task now.' },
+    parentCtx: createParentCtx(),
+    events: createStubEvents(),
+    config: baseConfig as any,
+  })
+  const payload = readDispatchPayload(result)
+  assert.equal(payload.status, 'failed')
+  assert.match(payload.summary, /made-up-agent/u)
+  assert.match(payload.summary, /api-doc-writer/u)
+  assert.match(payload.summary, /explore/u)
+  assert.equal(queried, false)
+})
+
+test('SubAgentDispatcher resolves custom agent as base preset with prompt/tool/model overrides', async () => {
+  installLogStub()
+  const { router } = createStubModelRouter()
+  const definition = {
+    id: 'api-doc-writer',
+    name: 'API Doc Writer',
+    description: '只在生成 API 文档时派发',
+    base: 'explore' as const,
+    toolCategories: ['workspace-inspect' as const],
+    model: 'custom/doc-model',
+    readonly: null,
+    promptMarkdown: '你是 API 文档写手。',
+    filePath: '/tmp/api-doc-writer.md',
+    updatedAt: 0,
+  }
+  const registry = {
+    get: (id: string) => (id === 'api-doc-writer' ? definition : null),
+    listDescriptors: () => [definition],
+  }
+  const dispatcher = new SubAgentDispatcher(
+    router as any,
+    { runWithLease: async (_r: any, _s: any, _i: any, action: any) => action() } as any,
+    { systemConfig: { thinkingDepth: 'balanced' }, chatConfig: baseConfig } as any,
+    new SubAgentGuidanceRelayRegistry(),
+    undefined,
+    undefined,
+    registry as any
+  )
+  let capturedInstruction = ''
+  let capturedOptions: any = null
+  dispatcher.bindAgentRunner({
+    query: async (instruction: string, _ctx: any, opts: any) => {
+      capturedInstruction = instruction
+      capturedOptions = opts
+      return 'doc draft ready'
+    },
+  } as any)
+
+  const result = await dispatcher.dispatch({
+    input: {
+      subagentType: 'api-doc-writer',
+      description: 'Write API docs',
+      prompt: 'Read the auth module and draft API documentation with request/response examples.',
+    },
+    parentCtx: createParentCtx(),
+    events: createStubEvents(),
+    config: baseConfig as any,
+  })
+  const payload = readDispatchPayload(result)
+  assert.equal(payload.status, 'completed')
+  assert.match(payload.summary, /doc draft ready/u)
+  // 自定义提示词与身份注入指令；base 类型保留
+  assert.match(capturedInstruction, /API 文档写手/u)
+  assert.match(capturedInstruction, /api-doc-writer/u)
+  assert.match(capturedInstruction, /explore/u)
+  // 工具/模型覆盖生效
+  assert.ok(capturedOptions.toolCategories.includes('workspace-inspect'))
+  assert.equal(capturedOptions.runtimeOverride.model, 'custom/doc-model')
+})

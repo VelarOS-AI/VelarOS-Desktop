@@ -404,10 +404,15 @@
 
 .toolActivityBodyShellExpanded {
   grid-template-rows: 1fr;
+  overflow: visible;
   opacity: 1;
   transform: translateY(0);
   visibility: visible;
   pointer-events: auto;
+}
+
+.toolActivityBodyShellExpanded .toolActivityBodyFrame {
+  overflow: visible;
 }
 
 .toolActivityBodyFrame {

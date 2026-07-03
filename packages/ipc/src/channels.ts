@@ -36,6 +36,12 @@ export enum IpcChannel {
   Chat_LoadAllSessionStates = 'chat:load-all-session-states',
   /** 启动首屏快速加载最近 session 的可显示状态。 */
   Chat_LoadStartupSessionState = 'chat:load-startup-session-state',
+  /** 异步整表保存 folder 注册表（虚拟文件夹元数据唯一落盘真值）。 */
+  Chat_SaveFolderRegistry = 'chat:save-folder-registry',
+  /** 同步保存 folder 注册表（beforeunload 专用）。 */
+  Chat_SaveFolderRegistrySync = 'chat:save-folder-registry-sync',
+  /** 启动时加载 folder 注册表。 */
+  Chat_LoadFolderRegistry = 'chat:load-folder-registry',
   /** 跨会话关键词搜索聊天内容。 */
   Chat_SearchSessions = 'chat:search-sessions',
   /** 启动后按需加载某个 session 的较老消息（向上翻页）。 */
@@ -72,6 +78,29 @@ export enum IpcChannel {
   DevWorkbench_AppendEvent = 'dev-workbench:append-event',
   DevWorkbench_UpdateRun = 'dev-workbench:update-run',
   DevWorkbench_InitSessionBranch = 'dev-workbench:init-session-branch',
+
+  // Skills（文件式技能）
+  Skill_List = 'skill:list',
+  Skill_Read = 'skill:read',
+  Skill_Delete = 'skill:delete',
+  Skill_ImportFile = 'skill:import-file',
+  Skill_ExportFile = 'skill:export-file',
+  Skill_RevealInFolder = 'skill:reveal-in-folder',
+  Skill_ListMarket = 'skill:list-market',
+  Skill_InstallFromMarket = 'skill:install-from-market',
+  Skill_Changed = 'skill:changed',
+  Skill_MarketChanged = 'skill:market-changed',
+
+  CustomAgent_List = 'custom-agent:list',
+  CustomAgent_Read = 'custom-agent:read',
+  CustomAgent_Save = 'custom-agent:save',
+  CustomAgent_Delete = 'custom-agent:delete',
+  CustomAgent_ImportFile = 'custom-agent:import-file',
+  CustomAgent_RevealInFolder = 'custom-agent:reveal-in-folder',
+  CustomAgent_ListMarket = 'custom-agent:list-market',
+  CustomAgent_InstallFromMarket = 'custom-agent:install-from-market',
+  CustomAgent_Changed = 'custom-agent:changed',
+  CustomAgent_MarketChanged = 'custom-agent:market-changed',
 
   // Config
   Config_Get = 'config:get',
@@ -156,6 +185,9 @@ export enum IpcChannel {
   // System
   System_GetOverview = 'system:get-overview',
   System_ListAppResourcePlugins = 'system:list-app-resource-plugins',
+  System_InstallAppResourcePlugin = 'system:install-app-resource-plugin',
+  System_SetAppResourcePluginEnabled = 'system:set-app-resource-plugin-enabled',
+  System_AppResourcePluginsChanged = 'system:app-resource-plugins-changed',
   System_ListDefaultEditors = 'system:list-default-editors',
   System_GetBrowserWorkspaceArtifacts = 'system:get-browser-workspace-artifacts',
   System_GetBrowserRecipeSkeletonPreview = 'system:get-browser-recipe-skeleton-preview',

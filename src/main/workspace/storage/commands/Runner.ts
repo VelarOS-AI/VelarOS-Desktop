@@ -77,7 +77,6 @@ class CommandRunner {
     abortSignal?: AbortSignal
   ): Promise<WorkspaceCommandResult> {
     const normalizedCommand = this.commandHelper.validateCommand(command, allowDangerous)
-    this.workspacePaths.assertCommandIsModelVisible(normalizedCommand)
     const cwdPath = this.workspacePaths.resolveWithinRoot(options.cwd ?? '.')
     this.workspacePaths.assertPathIsModelVisible(cwdPath)
     const absoluteCwd = this.workspacePaths.toAbsolutePath(cwdPath)

@@ -42,6 +42,11 @@ import {
   getWorkbenchProjectAiIndexDecision,
   setWorkbenchProjectAiIndexDecision,
 } from '@/features/workbench/models/project/workbenchProjectAiIndexDecision'
+import {
+  createTransientWorkbenchProject,
+  normalizeWorkbenchProjectList,
+  type WorkbenchProject,
+} from '@/features/workbench/models/project/workbenchProjects'
 import type { PersistedWorkbenchEditorCursor } from '@/features/workbench/models/project/workbenchProjectSessionModel'
 import type { WorkbenchLightEditorTab } from '@/features/workbench/types/workbenchTypes'
 import { rendererIpc } from '@/ipc'
@@ -51,7 +56,9 @@ const WORKBENCH_NATIVE_AI_RULES_PATH = '.velar/rules.md'
 const log = Log.tag('workbench-page')
 
 interface UseStandaloneWorkbenchPageModelOptions {
+  bootstrapProjects?: readonly WorkbenchProject[]
   lockedProjectId?: LooseOptional<string>
+  lockedProjectRootPath?: LooseOptional<string>
   surface?: 'standalone' | 'embedded'
 }
 
@@ -140,8 +147,30 @@ export function useStandaloneWorkbenchPageModel(
   options: LooseOptional<string> | UseStandaloneWorkbenchPageModelOptions = null
 ) {
   const optionRecord = options && isObject(options) ? options : null
-  const lockedProjectId = isString(options) ? options : toNullable(optionRecord?.lockedProjectId)
+  const lockedProjectRootPath = isString(options)
+    ? null
+    : toNullable(optionRecord?.lockedProjectRootPath)
+  const transientLockedProject = useMemo(
+    () =>
+      lockedProjectRootPath
+        ? createTransientWorkbenchProject(lockedProjectRootPath)
+        : null,
+    [lockedProjectRootPath]
+  )
+  const explicitLockedProjectId = isString(options)
+    ? options
+    : toNullable(optionRecord?.lockedProjectId)
+  const lockedProjectId = toNullable(explicitLockedProjectId ?? transientLockedProject?.id)
+  const bootstrapProjects = useMemo(
+    () =>
+      normalizeWorkbenchProjectList([
+        ...((optionRecord?.bootstrapProjects ?? []) as readonly WorkbenchProject[]),
+        ...(transientLockedProject ? [transientLockedProject] : []),
+      ]),
+    [optionRecord?.bootstrapProjects, transientLockedProject]
+  )
   const surfaceMode = optionRecord?.surface ?? 'standalone'
+  const shouldPersistProjectList = surfaceMode === 'standalone' && !transientLockedProject
   const translate = useStableGlobalMessageTranslate()
   const { locale, t } = translate
   const {
@@ -152,7 +181,9 @@ export function useStandaloneWorkbenchPageModel(
   const sessionCursorByPathRef = useRef<Record<string, PersistedWorkbenchEditorCursor>>({})
   const shouldUseProjectSession = surfaceMode === 'standalone'
   const workbench = useWorkbenchController({
+    bootstrapProjects,
     lockedProjectId,
+    persistProjectList: shouldPersistProjectList,
     persistProjectSession: shouldUseProjectSession,
     restoreProjectSession: shouldUseProjectSession,
     sessionCursorByPathRef,

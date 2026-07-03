@@ -3,11 +3,12 @@ import type { AgentRoleId, AgentSkillDescriptor } from '@velaros/core/types'
 import type { AgentSkillDefinition, AgentSkillProvider } from './AgentSkillProvider'
 
 /**
- * 智能体技能仓库：聚合内置与用户配置的技能，按角色生成可注入的文档段。
+ * 智能体技能仓库：聚合内置与文件式技能，按角色生成可注入的文档段。
  *
  * 技能合并规则：
  *  - 多个供应方注册同一技能时，后注册者覆盖先注册者，重载顺序按供应方数组。
- *  - 内置技能始终启用；非内置技能必须出现在已选技能集合里才会注入。
+ *  - 可见性（Claude Code 同款）：descriptor 对角色始终可见、全文可随时 tool_read 按需读取；
+ *    但**全文注入系统提示**仍需内置身份或出现在已选技能集合里（/ 手动选中）。
  *  - 输出按优先级升序加标识字母序排序，保证提示结构稳定，利于缓存。
  *
  * 每次按角色列出技能或读取技能文档时都会重载，
@@ -39,32 +40,39 @@ class AgentSkillRepository {
     this.lastProviderVersions = this.snapshotProviderVersions()
   }
 
-  public listSkillsForRole(roleId: AgentRoleId, selectedSkillIds: string[] = []): AgentSkillDescriptor[] {
+  /** 角色可见的技能 descriptor（不含全文）；不按选中过滤，模型据此按需 tool_read。 */
+  public listSkillsForRole(
+    roleId: AgentRoleId,
+    _selectedSkillIds: string[] = []
+  ): AgentSkillDescriptor[] {
     this.reloadIfNeeded()
-    return this.getDefinitionsForRole(roleId, selectedSkillIds).map((skill) =>
-      this.toDescriptor(skill)
-    )
+    return this.getDefinitionsForRole(roleId).map((skill) => this.toDescriptor(skill))
   }
 
+  /** 注入系统提示的全文：内置技能始终注入，其余需被 / 选中。 */
   public getSkillMarkdownForRole(roleId: AgentRoleId, selectedSkillIds: string[] = []): string {
     this.reloadIfNeeded()
-    return this.getDefinitionsForRole(roleId, selectedSkillIds)
+    const selected = new Set(selectedSkillIds.map((id) => id.trim()).filter(Boolean))
+    return this.getDefinitionsForRole(roleId)
+      .filter((skill) => skill.sourceKind === 'builtin' || selected.has(skill.id))
       .map((skill) => skill.markdown.trim())
       .filter(Boolean)
       .join('\n\n')
   }
 
+  /** 按需读取单个技能全文（tool_read skill:<id>）；角色可见即可读，不要求选中。 */
   public readSkillForRole(
     roleId: AgentRoleId,
     skillId: string,
-    selectedSkillIds: string[] = []
+    _selectedSkillIds: string[] = []
   ): Nullable<AgentSkillDefinition> {
     this.reloadIfNeeded()
     const normalizedId = skillId.trim()
     if (!normalizedId) return null
 
-    const skill = this.getDefinitionsForRole(roleId, selectedSkillIds)
-      .find((candidate) => candidate.id === normalizedId)
+    const skill = this.getDefinitionsForRole(roleId).find(
+      (candidate) => candidate.id === normalizedId
+    )
     return skill ? { ...skill } : null
   }
 
@@ -119,16 +127,10 @@ class AgentSkillRepository {
     }
   }
 
-  private getDefinitionsForRole(
-    roleId: AgentRoleId,
-    selectedSkillIds: string[]
-  ): AgentSkillDefinition[] {
-    const selected = new Set(selectedSkillIds.map((id) => id.trim()).filter(Boolean))
-
+  private getDefinitionsForRole(roleId: AgentRoleId): AgentSkillDefinition[] {
     return [...(this.roleSkillIds.get(roleId) ?? [])]
       .map((skillId) => this.skillsById.get(skillId))
       .filter((skill): skill is AgentSkillDefinition => !!skill)
-      .filter((skill) => skill.sourceKind === 'builtin' || selected.has(skill.id))
       .sort((left, right) => left.priority - right.priority || left.id.localeCompare(right.id))
   }
 

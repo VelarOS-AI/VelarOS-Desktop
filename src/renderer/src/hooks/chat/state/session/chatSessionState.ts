@@ -35,6 +35,7 @@ export {
   MESSAGE_INITIAL_WINDOW,
   MESSAGE_LOAD_CHUNK,
   reorderSidebarFolders,
+  restoreFoldersFromRegistry,
   restoreSessionFromDisk,
   rewindSessionWorkspaceContextBeforeMessage,
   selectFolderMemberSession,

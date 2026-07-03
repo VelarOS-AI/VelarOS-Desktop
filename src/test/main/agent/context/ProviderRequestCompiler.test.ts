@@ -38,7 +38,7 @@ test('ProviderRequestCompiler measures final messages and tool schema blocks by 
   assert.ok(result.ledger.some((entry) => entry.zone === 'tool-schemas'))
 })
 
-test('ProviderRequestCompiler leaves provider payloads unchanged when context attention router is disabled', () => {
+test('ProviderRequestCompiler leaves provider payloads unchanged when context attention router is explicitly off', () => {
   const compiler = new ProviderRequestCompiler()
   const longPayload = 'x'.repeat(2_400)
   const messages: ModelMessage[] = [
@@ -70,6 +70,7 @@ test('ProviderRequestCompiler leaves provider payloads unchanged when context at
   const result = compiler.compile({
     model: 'unknown-model',
     systemPrompt: 'system',
+    contextAttentionRouterMode: 'off',
     messages,
     contextWindow: 100_000,
   })
@@ -78,14 +79,13 @@ test('ProviderRequestCompiler leaves provider payloads unchanged when context at
   assert.deepEqual(result.messages, messages)
 })
 
-test('ProviderRequestCompiler emits attention trace and guarded handles for old tool payloads', () => {
+test('ProviderRequestCompiler routes attention by default and emits handles for old tool payloads', () => {
   const compiler = new ProviderRequestCompiler()
   const longPayload = 'x'.repeat(2_400)
 
   const result = compiler.compile({
     model: 'unknown-model',
     systemPrompt: 'system',
-    contextAttentionRouterEnabled: true,
     messages: [
       {
         role: 'assistant',

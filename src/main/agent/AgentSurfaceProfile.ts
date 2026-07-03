@@ -84,6 +84,8 @@ interface DeriveSurfaceRunPolicyInput {
   profile: AgentSurfaceProfile
   hasProjectWorkspace: boolean
   browserModeActive?: boolean
+  /** 成员会话声明的固定工作区 space（一 session = 一工作区）；有值时优先于运行态推断。 */
+  declaredSpace?: LooseOptional<WorkspaceSpaceKind>
   promptFeatures: readonly ChatPromptFeatureId[]
   previousApprovedCategories: readonly ToolCategoryId[]
   autoMemoryEnabled: boolean
@@ -292,7 +294,11 @@ function addActiveCategoryIfEnabled(
 function resolveActiveWorkspaceSpace(input: {
   browserModeActive: boolean
   hasProjectWorkspace: boolean
+  declaredSpace?: LooseOptional<WorkspaceSpaceKind>
 }): WorkspaceSpaceKind {
+  // 声明式优先：成员会话的 space 创建即固定，是事实而非推断；
+  // 运行态推断只作为无声明请求（子 agent、旧调用方）的回退。
+  if (input.declaredSpace) return input.declaredSpace
   if (input.browserModeActive) return WorkspaceSpaceKind.Browser
   if (input.hasProjectWorkspace) return WorkspaceSpaceKind.Project
 
@@ -334,6 +340,7 @@ function deriveAgentSurfaceRunPolicy({
   profile,
   hasProjectWorkspace,
   browserModeActive = false,
+  declaredSpace,
   promptFeatures,
   previousApprovedCategories,
   autoMemoryEnabled,
@@ -347,6 +354,7 @@ function deriveAgentSurfaceRunPolicy({
   const activeSpace = resolveActiveWorkspaceSpace({
     browserModeActive,
     hasProjectWorkspace,
+    declaredSpace,
   })
   const toolSpaceState = {
     activeSpace,

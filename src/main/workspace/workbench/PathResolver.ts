@@ -2,11 +2,7 @@ import { realpathSync, statSync } from 'node:fs'
 import { realpath,stat } from 'node:fs/promises'
 import { basename, resolve } from 'node:path'
 
-import {
-  shouldSkipWorkspaceToolDirectory,
-  WorkspaceInternalDirectoryNameSet,
-  WorkspaceInternalEntryNameSet,
-} from '@velaros/core/constants/workspaceVisibility'
+import { shouldSkipWorkspaceToolDirectory } from '@velaros/core/constants/workspaceVisibility'
 import { AppError } from '@velaros/core/error'
 import { LoggerFactory } from '@velaros/core/logger'
 import {
@@ -84,16 +80,6 @@ class PathResolver {
       throw new AppError('PERMISSION', `路径超出工程范围：${inputPath}`)
     }
 
-    const segments = toPortableRelativePath(relativePath)
-      .split('/')
-      .filter((segment) => segment && segment !== '.')
-    const blocked = segments.find(
-      (segment) =>
-        WorkspaceInternalDirectoryNameSet.has(segment) || WorkspaceInternalEntryNameSet.has(segment)
-    )
-    if (blocked) {
-      throw new AppError('PERMISSION', `工作台不直接读取内部目录：${blocked}`)
-    }
   }
 
   public isAllowedProjectPath(projectRoot: string, absolutePath: string): boolean {
@@ -139,10 +125,7 @@ class PathResolver {
       throw new AppError('VALIDATION', '当前工作台暂不直接管理隐藏项。')
     }
 
-    if (
-      shouldSkipWorkspaceToolDirectory(trimmedName) ||
-      WorkspaceInternalEntryNameSet.has(trimmedName)
-    ) {
+    if (shouldSkipWorkspaceToolDirectory(trimmedName)) {
       throw new AppError('VALIDATION', '当前名称属于内部或重型目录，不能在工作台中直接管理。')
     }
 

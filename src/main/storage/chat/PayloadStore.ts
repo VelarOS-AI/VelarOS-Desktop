@@ -565,14 +565,14 @@ class ChatPayloadStore {
     return createHash('sha256').update(key).digest('hex')
   }
 
-  /** 隐藏系统工作区下 payloads/ 根路径。 */
+  /** 成员 archive/ 存档区下 payloads/ 根路径。 */
   private getPayloadRootPath(
     sessionId: string,
     options: { ensureSessionDir?: boolean } = {}
   ): string {
     const sessionRoot = options.ensureSessionDir
-      ? storagePathService.getSessionWorkspaceDir(sessionId)
-      : storagePathService.getSessionWorkspacePath(sessionId)
+      ? storagePathService.getSessionArchiveDir(sessionId)
+      : storagePathService.getSessionArchivePath(sessionId)
     return join(sessionRoot, PayloadRootDirectoryName)
   }
 
@@ -605,14 +605,14 @@ class ChatPayloadStore {
   }
 
   private async removeSessionWorkspaceIfEmpty(sessionId: string): Promise<void> {
-    await rmdir(storagePathService.getSessionWorkspacePath(sessionId)).catch(() => undefined)
+    await rmdir(storagePathService.getSessionArchivePath(sessionId)).catch(() => undefined)
   }
 
   private removeSessionWorkspaceIfEmptySync(sessionId: string): void {
     try {
-      rmdirSync(storagePathService.getSessionWorkspacePath(sessionId))
+      rmdirSync(storagePathService.getSessionArchivePath(sessionId))
     } catch {
-      // arch-guard:silent-catch-ok 非空或已删除的 session workspace 仍可能由其他 store 持有。
+      // arch-guard:silent-catch-ok 非空或已删除的存档区仍可能由其他 store 持有。
     }
   }
 

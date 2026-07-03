@@ -56,6 +56,32 @@ class ConfigService {
     })
   }
 
+  /** 读取用户停用的资源插件集合。 */
+  public getDisabledAppResourcePlugins(): SystemConfig['appResourcePlugins']['disabled'] {
+    return this.systemConfig.appResourcePlugins.disabled
+  }
+
+  /** 持久化资源插件启停：enabled=false 加入停用集，enabled=true 移出。 */
+  public setAppResourcePluginEnabled(
+    id: SystemConfig['appResourcePlugins']['disabled'][number],
+    enabled: boolean
+  ): SystemConfig['appResourcePlugins']['disabled'] {
+    const system = this.systemConfig
+    const disabled = new Set(system.appResourcePlugins.disabled)
+    if (enabled) {
+      disabled.delete(id)
+    } else {
+      disabled.add(id)
+    }
+
+    this.systemConfig = {
+      ...system,
+      appResourcePlugins: { ...system.appResourcePlugins, disabled: [...disabled] },
+    }
+
+    return [...disabled]
+  }
+
   /**
    * 按提示段标识持久化启停覆盖。
    *

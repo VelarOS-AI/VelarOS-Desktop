@@ -670,10 +670,6 @@ class SoloStreamLoop<
               reasoningLanguage: args.systemConfig.reasoningLanguage,
               contextWindow: roleRuntime.contextWindow,
               contextUsageOptions,
-              contextAttentionRouterEnabled:
-                args.systemConfig.advancedRuntime.contextAttentionRouterEnabled,
-              contextAttentionRouterMode:
-                args.systemConfig.advancedRuntime.contextAttentionRouterMode,
               toolContext: args.toolContext,
               allowTools: allowedTools,
               toolSchemaChars,

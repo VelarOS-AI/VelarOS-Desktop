@@ -1,11 +1,7 @@
 import { readdir, realpath, stat } from 'node:fs/promises'
 import { basename } from 'node:path'
 
-import {
-  shouldSkipWorkspaceToolDirectory,
-  WorkspaceInternalDirectoryNameSet,
-  WorkspaceInternalEntryNameSet,
-} from '@velaros/core/constants/workspaceVisibility'
+import { shouldSkipWorkspaceToolDirectory } from '@velaros/core/constants/workspaceVisibility'
 import type { WorkbenchDirectoryEntry } from '@velaros/core/types'
 
 import type { PathResolver } from './PathResolver'
@@ -36,8 +32,6 @@ class DirectoryEntries {
   }
 
   public shouldIncludeEntry(name: string, isDirectory: boolean, includeHidden: boolean): boolean {
-    if (WorkspaceInternalEntryNameSet.has(name)) return false
-
     if (isDirectory && shouldSkipWorkspaceToolDirectory(name)) return false
 
     if (!includeHidden && name.startsWith('.')) return false
@@ -50,8 +44,6 @@ class DirectoryEntries {
     isDirectory: boolean,
     includeHidden: boolean
   ): boolean {
-    if (WorkspaceInternalEntryNameSet.has(name) || WorkspaceInternalDirectoryNameSet.has(name)) return false
-
     if (isDirectory && name === '.git') return false
 
     if (!includeHidden && name.startsWith('.')) return false

@@ -3,7 +3,6 @@ import { z } from 'zod'
 import {
   SubAgentBlockedToolCategories,
   type SubAgentTypeId,
-  SubAgentTypeIds,
 } from '@velaros/core/constants/subAgent'
 import { ToolCategoryDefinitions } from '@velaros/core/constants/toolCategories'
 import type { TeamModelRouteCategory, ToolCategoryId } from '@velaros/core/types'
@@ -142,12 +141,15 @@ const dispatchAgentSchema = z.object({
       })
     ),
   subagent_type: z
-    .enum(SubAgentTypeIds)
+    .string()
+    .trim()
+    .min(1)
+    .max(64)
     .default('general')
     .describe(
       parameterDescription({
         description:
-          '子 Agent 类型：explore 只读探索、edit 代码编辑、verify 验证、browser 浏览器、general 通用、shell 命令执行、review 只读审查、ci CI 诊断、experiment 隔离试验、office 办公产物、recipe 浏览器流程配方、memory 记忆管理。',
+          '子 Agent 类型。内置：explore 只读探索、edit 代码编辑、verify 验证、browser 浏览器、general 通用、shell 命令执行、review 只读审查、ci CI 诊断、experiment 隔离试验、office 办公产物、recipe 浏览器流程配方、memory 记忆管理。也可以填系统提示词中列出的已安装自定义 agent id；仅当任务明确匹配其描述时才使用自定义 agent。',
       })
     ),
   tool_scope: z

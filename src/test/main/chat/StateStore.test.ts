@@ -24,20 +24,23 @@ async function withTempSessionStorage<T>(
   const dir = await mkdtemp(join(tmpdir(), 'velaros-chat-state-'))
   const originalGetRootDir = storagePathService.getRootDir.bind(storagePathService)
   const originalGetSessionWorkspacePath =
-    storagePathService.getSessionWorkspacePath.bind(storagePathService)
+    storagePathService.getSessionArchivePath.bind(storagePathService)
   const originalGetSessionWorkspaceDir =
-    storagePathService.getSessionWorkspaceDir.bind(storagePathService)
+    storagePathService.getSessionArchiveDir.bind(storagePathService)
 
   storagePathService.getRootDir = () => dir
-  storagePathService.getSessionWorkspacePath = (sessionId: string) => join(dir, 'sessions', sessionId)
-  storagePathService.getSessionWorkspaceDir = (sessionId: string) => join(dir, 'sessions', sessionId)
+  // v6 布局：与 getChatSessionsPath 枚举（rootDir/chat/sessions/<id>/archive）保持一致。
+  storagePathService.getSessionArchivePath = (sessionId: string) =>
+    join(dir, 'chat', 'sessions', sessionId, 'archive')
+  storagePathService.getSessionArchiveDir = (sessionId: string) =>
+    join(dir, 'chat', 'sessions', sessionId, 'archive')
 
   try {
     return await run(dir)
   } finally {
     storagePathService.getRootDir = originalGetRootDir
-    storagePathService.getSessionWorkspacePath = originalGetSessionWorkspacePath
-    storagePathService.getSessionWorkspaceDir = originalGetSessionWorkspaceDir
+    storagePathService.getSessionArchivePath = originalGetSessionWorkspacePath
+    storagePathService.getSessionArchiveDir = originalGetSessionWorkspaceDir
     await rm(dir, { recursive: true, force: true })
   }
 }
@@ -66,9 +69,9 @@ function sessionSnapshot(args: {
   messagePaging?: ChatSessionStateSaveSnapshot['timelines'][number]['messagePaging']
   workerThreads?: ChatSessionStateSaveSnapshot['workerThreads']
 }): ChatSessionStateSaveSnapshot {
-  // v5：扁平「一 session = 一工作区」，单条线性主线，无内嵌 workspaceContexts。
+  // v6：扁平「一 session = 一工作区」，单条线性主线，无内嵌 workspaceContexts。
   return {
-    version: 5,
+    version: 6,
     session: {
       id: args.storedSessionId ?? args.sessionId,
       title: args.sessionId,
@@ -122,7 +125,7 @@ test('ChatStateStore treats missing async message chunks as empty instead of fai
         messages: [textMessage('message-1', 'message persisted before chunk loss')],
       })
     )
-    await rm(join(dir, 'sessions', 'session-1', 'messages'), {
+    await rm(join(dir, 'chat', 'sessions', 'session-1', 'archive', 'messages'), {
       recursive: true,
       force: true,
     })
@@ -208,11 +211,10 @@ test('ChatStateStore restores worker thread cards into the startup session', asy
             messages: [],
           },
         ],
-      }),
-      { activeSessionId: sessionId }
+      })
     )
 
-    const startup = await store.loadStartupSessionState()
+    const startup = await store.loadStartupSessionState(sessionId)
     const data = JSON.parse(startup.activeEntry?.data ?? '{}') as {
       workerThreads?: Array<{ threadId?: string }>
     }

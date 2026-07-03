@@ -5,7 +5,6 @@ import { join, resolve } from 'node:path'
 import electron from 'electron'
 
 import { StoragePaths } from '@velaros/core/constants/storage'
-import { WorkspaceInternalDirectoryNames } from '@velaros/core/constants/workspaceVisibility'
 import { AppError } from '@velaros/core/error'
 import { logRuntime } from '@velaros/core/logger'
 import {
@@ -94,6 +93,11 @@ class StoragePathService extends Singleton {
     return this.ensureDir(join(this.getBaseDataDir(), StoragePaths.APP_ROOT_DIR))
   }
 
+  /** 注意力路由回放记录目录。 */
+  public getContextReplaysDir(): string {
+    return this.ensureDir(join(this.getRootDir(), StoragePaths.CONTEXT_REPLAYS_DIR))
+  }
+
   /** SQLite 数据库目录。 */
   public getDatabaseDir(): string {
     return this.ensureDir(join(this.getRootDir(), StoragePaths.DATABASE_DIR))
@@ -129,6 +133,21 @@ class StoragePathService extends Singleton {
     return join(this.getScheduledTaskRunsDir(), `${runId}.json`)
   }
 
+  /** 用户下载安装的资源插件根目录（resolver 额外扫描根，结构 <tool>/<pkg>）。 */
+  public getPluginResourcesDir(): string {
+    return this.ensureDir(join(this.getRootDir(), StoragePaths.PLUGIN_RESOURCES_DIR))
+  }
+
+  /** 文件式技能目录（每个技能一个 markdown 文件）。 */
+  public getSkillsDir(): string {
+    return this.ensureDir(join(this.getRootDir(), StoragePaths.SKILLS_DIR))
+  }
+
+  /** 文件式自定义子智能体目录（每个 agent 一个 markdown 文件）。 */
+  public getAgentsDir(): string {
+    return this.ensureDir(join(this.getRootDir(), StoragePaths.AGENTS_DIR))
+  }
+
   /** 向量存储目录。 */
   public getVectorDir(): string {
     return this.ensureDir(join(this.getRootDir(), StoragePaths.VECTOR_DIR))
@@ -162,23 +181,65 @@ class StoragePathService extends Singleton {
     )
   }
 
-  /** 隐藏系统工作区基础路径；sessionId 会哈希，避免泄露原始 id 或生成非法路径。 */
-  public getSessionWorkspacePath(sessionId: string): string {
+  /**
+   * chat 存储根（v6 布局）：folders.json 注册表 + sessions/<memberId>/ 成员目录。
+   * 成员目录内三分区：archive/（app 私有存档）、workspace/（system 执行根）、browser/<site>/。
+   * 旧 storage/sessions 布局（v5，哈希目录名 + 存档与执行根混放）clean break，不再读取。
+   */
+  public getChatDir(): string {
+    return this.ensureDir(join(this.getRootDir(), StoragePaths.CHAT_DIR))
+  }
+
+  /** folder 注册表文件路径（虚拟文件夹唯一落盘形态）。 */
+  public getChatFoldersRegistryPath(): string {
+    return join(this.getChatDir(), StoragePaths.CHAT_FOLDERS_FILE)
+  }
+
+  /** 所有成员会话容器的父目录路径（枚举用，不建目录）。 */
+  public getChatSessionsPath(): string {
+    return join(this.getRootDir(), StoragePaths.CHAT_DIR, StoragePaths.CHAT_SESSIONS_DIR)
+  }
+
+  /** 成员会话目录名：直接用内部生成的 sessionId，仅做文件名安全清洗。 */
+  private getMemberSessionDirectoryName(sessionId: string): string {
+    const sanitized = sessionId
+      .trim()
+      .replace(/[^a-zA-Z0-9._-]+/gu, '-')
+      .replace(/^[.-]+|[.-]+$/gu, '')
+    if (sanitized) return sanitized
+
     const digest = createHash('sha1').update(sessionId).digest('hex').slice(0, 12)
-    return join(this.getRootDir(), StoragePaths.SESSION_WORKSPACE_DIR, `session-${digest}`)
+    return `session-${digest}`
   }
 
-  /** 确保并返回隐藏系统工作区目录。 */
-  public getSessionWorkspaceDir(sessionId: string): string {
-    return this.ensureDir(this.getSessionWorkspacePath(sessionId))
+  /** 成员会话容器目录路径（archive/workspace/browser 的父级）。 */
+  public getMemberSessionPath(sessionId: string): string {
+    return join(this.getChatSessionsPath(), this.getMemberSessionDirectoryName(sessionId))
   }
 
-  /** session 下浏览器 workspace 根路径。 */
+  /** app 私有存档区路径（聊天 manifest/消息/载荷/索引）；在模型执行根之外，天然不可见。 */
+  public getSessionArchivePath(sessionId: string): string {
+    return join(this.getMemberSessionPath(sessionId), StoragePaths.CHAT_SESSION_ARCHIVE_DIR)
+  }
+
+  /** 确保并返回成员存档目录。 */
+  public getSessionArchiveDir(sessionId: string): string {
+    return this.ensureDir(this.getSessionArchivePath(sessionId))
+  }
+
+  /** system 空间执行根路径（模型可见 scratch）。 */
+  public getSessionScratchPath(sessionId: string): string {
+    return join(this.getMemberSessionPath(sessionId), StoragePaths.CHAT_SESSION_SCRATCH_DIR)
+  }
+
+  /** 确保并返回 system 空间执行根目录。 */
+  public getSessionScratchDir(sessionId: string): string {
+    return this.ensureDir(this.getSessionScratchPath(sessionId))
+  }
+
+  /** session 下浏览器 workspace 根路径（workspace/ 的兄弟目录，不在 system 执行根内）。 */
   public getSessionBrowserWorkspacesPath(sessionId: string): string {
-    return join(
-      this.getSessionWorkspacePath(sessionId),
-      WorkspaceInternalDirectoryNames.BROWSER_WORKSPACES
-    )
+    return join(this.getMemberSessionPath(sessionId), StoragePaths.CHAT_SESSION_BROWSER_DIR)
   }
 
   /** 确保并返回 session 下浏览器 workspace 根目录。 */

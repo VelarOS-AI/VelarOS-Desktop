@@ -14,6 +14,7 @@
 import { DefaultSystemConfig } from '@velaros/core/constants/config'
 import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import type {
+  ChatFolderRegistrySnapshot,
   ChatMessage,
   ChatProviderId,
   ChatSessionStateSaveSnapshot,
@@ -136,6 +137,45 @@ export function deriveFoldersFromSessions(
     })
   }
   return [...byId.values()]
+}
+
+/**
+ * 用磁盘 folder 注册表恢复 folder 列表：注册表是元数据唯一真值；
+ * 注册表缺失/损坏或有成员不在表内时，回退到 deriveFoldersFromSessions 分组兜底。
+ * 成员引用按实际存在的会话收敛，空 folder 丢弃。
+ */
+export function restoreFoldersFromRegistry(
+  registry: Nullable<ChatFolderRegistrySnapshot>,
+  sessions: readonly ChatSession[]
+): ChatFolder[] {
+  const registryFolders: ChatFolder[] = (registry?.folders ?? []).map((entry) => ({
+    id: entry.id,
+    kind: entry.kind,
+    title: entry.title,
+    titleManuallyEdited: entry.titleManuallyEdited,
+    isPinned: entry.isPinned,
+    sidebarOrder: entry.sidebarOrder,
+    createdAt: entry.createdAt,
+    updatedAt: entry.updatedAt,
+    memberSessionIds: [...entry.memberSessionIds],
+    activeMemberSessionId: entry.activeMemberSessionId,
+  }))
+  const sessionIds = new Set(sessions.map((session) => session.id))
+
+  return deriveFoldersFromSessions(registryFolders, sessions)
+    .map((folder) => {
+      const memberSessionIds = folder.memberSessionIds.filter((memberId) =>
+        sessionIds.has(memberId)
+      )
+      return {
+        ...folder,
+        memberSessionIds,
+        activeMemberSessionId: memberSessionIds.includes(folder.activeMemberSessionId)
+          ? folder.activeMemberSessionId
+          : memberSessionIds[0] ?? folder.activeMemberSessionId,
+      }
+    })
+    .filter((folder) => !folder.memberSessionIds.isEmpty)
 }
 
 function normalizeStoredChatProvider(value: unknown): Nullable<ChatProviderId> {
@@ -677,6 +717,7 @@ function normalizeStoredWorkerThreads(value: unknown): ChatWorkerThread[] {
       workspaceTarget: thread.workspaceTarget || null,
       dag: normalizeStoredWorkerThreadDag(thread.dag),
       subagentType: isString(thread.subagentType) ? thread.subagentType : null,
+      customAgentName: isString(thread.customAgentName) ? thread.customAgentName : null,
       mode: thread.mode === 'sync' || thread.mode === 'async' ? thread.mode : null,
       model: isString(thread.model) ? thread.model : null,
       startedAt: isNumber(thread.startedAt) ? thread.startedAt : 0,
@@ -1087,6 +1128,9 @@ export function serializeSessionForDisk(session: ChatSession): string {
     autoMemoryEnabled: _legacyAutoMemoryEnabled,
     workspaceSandboxEnabled: _legacyWorkspaceSandboxEnabled,
     runProfile: _legacyRunProfile,
+    // folder 级元数据唯一落盘真值是 folders.json 注册表，成员会话不再反范式落盘。
+    isPinned: _folderLevelIsPinned,
+    sidebarOrder: _folderLevelSidebarOrder,
     ...stored
   } = session as ChatSession & {
     thinkingDepth?: unknown
@@ -1337,7 +1381,7 @@ export function serializeSessionForDiskSnapshot(
 
 
   return {
-    version: 5,
+    version: 6,
     session: stripSessionSnapshotMessages(stored),
     timelines,
     workerThreads: collectSessionWorkerThreads(normalizedSession),

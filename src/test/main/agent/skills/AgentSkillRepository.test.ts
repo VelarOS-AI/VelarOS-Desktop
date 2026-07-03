@@ -105,7 +105,11 @@ test('AgentSkillRepository reads one role-visible skill by id', () => {
   assert.equal(skill?.id, 'project:coding-style')
   assert.match(skill?.markdown ?? '', /focused tests/)
   assert.equal(repository.readSkillForRole('chat', 'project:coding-style', ['project:coding-style']), null)
-  assert.equal(repository.readSkillForRole('coder', 'project:coding-style'), null)
+  // Claude Code 语义：角色可见即可按需读取，不要求先被选中。
+  assert.equal(
+    repository.readSkillForRole('coder', 'project:coding-style')?.id,
+    'project:coding-style'
+  )
 })
 
 test('AgentSkillRepository replaces duplicate skill ids and updates role indexes', () => {

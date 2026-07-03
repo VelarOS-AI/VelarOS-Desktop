@@ -676,7 +676,6 @@ test('StreamTurn snapshots provider-visible tools after request-time recall_cont
     abortSignal: scenario.abortController.signal,
     turn: 1,
     allowTools: ['read_file'],
-    contextAttentionRouterEnabled: true,
     onProviderTurnSnapshot: (snapshot: any) => providerSnapshots.push(snapshot),
   })
 

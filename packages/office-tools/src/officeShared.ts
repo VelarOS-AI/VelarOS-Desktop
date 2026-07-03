@@ -12,10 +12,6 @@ import { basename, dirname, extname, isAbsolute, join, resolve, sep } from 'node
 
 import { z } from 'zod'
 
-import {
-  WorkspaceInternalDirectoryNameSet,
-  WorkspaceInternalEntryNameSet,
-} from '@velaros/core/constants/workspaceVisibility'
 import { AppError } from '@velaros/core/error'
 import {
   defineToolRuntimeSpec,
@@ -269,15 +265,6 @@ export function assertOfficePathInsideWorkspace(
     throw new AppError('PERMISSION', `路径超出工作区范围：${originalPath}`)
   }
 
-  const segments = relativePath.split(sep).filter(Boolean)
-  // .velaros、内部隐藏入口等目录由系统管理，工具不可写入或读取。
-  if (
-    segments.some(
-      (s) => WorkspaceInternalEntryNameSet.has(s) || WorkspaceInternalDirectoryNameSet.has(s)
-    )
-  ) {
-    throw new AppError('PERMISSION', `路径属于内部保留工作区，模型不可访问：${originalPath}`)
-  }
 }
 
 /** 准备 Office 输出路径：校验扩展名、覆盖策略并创建父目录。 */

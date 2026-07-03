@@ -17,14 +17,17 @@ import {
   persistChatSessionWorkspacePayloads,
   persistChatSessionWorkspacePayloadsSync,
 } from '@hooks/chat/runtime/ipc/chatPersistenceIpcEffects'
-import { chatStore, type ChatStoreState,getChatState } from '@hooks/chat/runtime/models/chatStore'
+import { chatStore, type ChatStoreState } from '@hooks/chat/runtime/models/chatStore'
 import type { ChatSession } from '@hooks/chat/runtime/models/chatTypes'
 import { flushDebugTracePersistenceNow } from '@hooks/debug/debugTracePersistence'
 import { useEventListener, useLatest, useMemoizedFn } from '@hooks/generic'
 
 import {
+  saveFolderRegistryToDisk,
+  saveFolderRegistryToDiskSync,
   saveSessionToDisk,
   saveSessionToDiskSync,
+  serializeFolderRegistry,
 } from '../../state/session/chatSessionDiskIO'
 import {
   getPersistableChatSessionsForDisk,
@@ -40,7 +43,13 @@ import {
 export function persistChatSessionToDiskNow(session: ChatSession): void {
   if (!shouldPersistChatSessionToDisk(session)) return
 
-  saveSessionToDisk(session, { activeSessionId: getChatState().activeFolderId })
+  saveSessionToDisk(session)
+}
+
+/** folder 注册表指纹：folders 元数据或 activeFolderId 变化才重写整表。 */
+function buildFolderRegistryFingerprint(state: ChatStoreState['chat']): string {
+  const snapshot = serializeFolderRegistry(state)
+  return JSON.stringify({ activeFolderId: snapshot.activeFolderId, folders: snapshot.folders })
 }
 
 interface ChatPersistenceSubscription {
@@ -75,7 +84,25 @@ function createChatPersistenceSubscription(): ChatPersistenceSubscription {
   let immediateFingerprints: Record<string, string> = {}
   let immediateInitialized = false
   let prevStreaming: Record<string, boolean> = {}
+  let folderRegistryFingerprint = ''
+  let folderRegistryInitialized = false
   const payloadWriter = createWorkspacePayloadWriter()
+
+  // ── folder 注册表：folders/activeFolderId 变化即整表重写（磁盘水合完成前只登记基线） ──
+  const evaluateFolderRegistryPersistence = (state: ChatStoreState): void => {
+    const next = buildFolderRegistryFingerprint(state.chat)
+    if (next === folderRegistryFingerprint) return
+
+    folderRegistryFingerprint = next
+    if (!state.diskSessionHydrated) return
+    if (!folderRegistryInitialized) {
+      folderRegistryInitialized = true
+      return
+    }
+    if (state.chat.folders.isEmpty) return
+
+    saveFolderRegistryToDisk(state.chat)
+  }
 
   // ── 关键结构变化即时写盘（磁盘水合完成前只登记基线，不写） ─────────────────────
   const evaluateImmediatePersistence = (state: ChatStoreState): void => {
@@ -94,7 +121,7 @@ function createChatPersistenceSubscription(): ChatPersistenceSubscription {
     }
 
     for (const session of plan.sessions) {
-      saveSessionToDisk(session, { activeSessionId: state.chat.activeFolderId })
+      saveSessionToDisk(session)
     }
   }
 
@@ -111,7 +138,7 @@ function createChatPersistenceSubscription(): ChatPersistenceSubscription {
     if (persistableFinished.isEmpty) return
 
     for (const session of persistableFinished) {
-      saveSessionToDisk(session, { activeSessionId: state.chat.activeFolderId })
+      saveSessionToDisk(session)
     }
 
     payloadWriter.writeIfChanged(getPersistableChatSessionsForDisk(state.chat.sessions), false)
@@ -120,6 +147,7 @@ function createChatPersistenceSubscription(): ChatPersistenceSubscription {
   const evaluate = (state: ChatStoreState): void => {
     evaluateImmediatePersistence(state)
     evaluateStreamingFallingEdge(state)
+    evaluateFolderRegistryPersistence(state)
   }
 
   // 订阅时先跑一遍记录基线（等价于旧实现的挂载首轮 effect）。
@@ -133,7 +161,10 @@ function createChatPersistenceSubscription(): ChatPersistenceSubscription {
     const state = chatStore.getState()
     const sessions = getPersistableChatSessionsForDisk(state.chat.sessions)
     for (const session of sessions) {
-      saveSessionToDisk(session, { activeSessionId: state.chat.activeFolderId })
+      saveSessionToDisk(session)
+    }
+    if (state.diskSessionHydrated && !state.chat.folders.isEmpty) {
+      saveFolderRegistryToDisk(state.chat)
     }
     payloadWriter.writeIfChanged(sessions, false)
   }
@@ -147,7 +178,10 @@ function persistAllChatSessionsSync(): void {
   const state = chatStore.getState()
   const sessions = getPersistableChatSessionsForDisk(state.chat.sessions)
   for (const session of sessions) {
-    saveSessionToDiskSync(session, { activeSessionId: state.chat.activeFolderId })
+    saveSessionToDiskSync(session)
+  }
+  if (state.diskSessionHydrated && !state.chat.folders.isEmpty) {
+    saveFolderRegistryToDiskSync(state.chat)
   }
   if (sessions.isEmpty) return
   persistChatSessionWorkspacePayloadsSync({

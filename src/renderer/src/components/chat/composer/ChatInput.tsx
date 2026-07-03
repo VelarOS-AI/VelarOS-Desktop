@@ -18,6 +18,7 @@ import { useChatMicrophoneSettingsAction } from '@hooks/chat/composer/useChatMic
 import { useComposerAddMenuState } from '@hooks/chat/composer/useComposerAddMenuState'
 import { useComposerPromptFeatures } from '@hooks/chat/composer/useComposerPromptFeatures'
 import { useComposerSkillSelection } from '@hooks/chat/composer/useComposerSkillSelection'
+import { useComposerSlashSkillMenu } from '@hooks/chat/composer/useComposerSlashSkillMenu'
 import { useLatest, useTimerScope } from '@hooks/generic'
 import { useAutoFocus } from '@hooks/ui/useAutoFocus'
 import { useAutoResize } from '@hooks/ui/useAutoResize'
@@ -60,6 +61,7 @@ import type {
 import { formatChatInputFileSize, hasDraggedFiles } from './chatInputUtils'
 import { ComposerDropOverlay } from './ComposerDropOverlay'
 import { ComposerFilePreview } from './ComposerFilePreview'
+import { ComposerSlashSkillMenu } from './ComposerSlashSkillMenu'
 import { ComposerToolbarLeading } from './ComposerToolbarLeading'
 import { ComposerToolbarRight } from './ComposerToolbarRight'
 import { ComposerVirtualPastePreview } from './ComposerVirtualPastePreview'
@@ -432,6 +434,13 @@ export function ChatInput({ control, density = 'default' }: ChatInputProps): Rea
     availableSkills,
     selectedSkillIds,
     onSelectedSkillIdsChange,
+  })
+  const slashSkillMenu = useComposerSlashSkillMenu({
+    value,
+    disabled: composerDisabled || !onSelectedSkillIdsChange,
+    availableSkills,
+    updateSelectedSkill,
+    clearInput: () => applyTextareaValue('', textareaRef.current),
   })
   const {
     voiceBaseValueRef,
@@ -822,6 +831,8 @@ export function ChatInput({ control, density = 'default' }: ChatInputProps): Rea
         onQueuedDraftRunNow={onQueuedDraftRunNow}
       />
 
+      <ComposerSlashSkillMenu menu={slashSkillMenu} header={t('chat.composerSlashSkillHeader')} />
+
       <ChatInputCore
         filePreview={
           <ComposerFilePreview
@@ -914,7 +925,10 @@ export function ChatInput({ control, density = 'default' }: ChatInputProps): Rea
                   insertTextAtCursor(pastedText)
                 }
               }}
-              onKeyDown={handleKeyDown}
+              onKeyDown={(event) => {
+                if (slashSkillMenu.handleKeyDown(event)) return
+                handleKeyDown(event)
+              }}
               onCompositionStart={() => {
                 isComposing.current = true
               }}

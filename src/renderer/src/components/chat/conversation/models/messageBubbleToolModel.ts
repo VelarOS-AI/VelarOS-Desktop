@@ -9,7 +9,10 @@ import {
   type PlanToolStepPreview,
 } from '@utils/tool/planToolBlock.utils'
 import type { MergedToolCallGroup } from '@utils/tool/toolCallRenderGrouping.utils'
-import { getToolDetailItems, normalizeInline } from '@utils/tool/toolCallSummary.utils'
+import {
+  getToolDetailItems,
+  normalizeInline,
+} from '@utils/tool/toolCallSummary.utils'
 
 function getCurrentPlanDetailStep(steps: PlanToolStepPreview[]): Nullable<PlanToolStepPreview> {
   return (

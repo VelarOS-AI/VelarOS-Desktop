@@ -26,12 +26,14 @@ import type {
   ChatContextRetrievalIndexDiagnostics,
   ChatContextRetrievalIndexDiagnosticsRequest,
   ChatDevSessionUpsertEvent,
+  ChatFolderRegistrySnapshot,
   ChatHookSendTaskEvent,
   ChatLoadOlderMessagesRequest,
   ChatLoadOlderMessagesResponse,
   ChatLoadWorkerThreadDetailRequest,
   ChatLoadWorkerThreadDetailResponse,
   ChatPersistSessionWorkspacePayloadsRequest,
+  ChatSaveFolderRegistryRequest,
   ChatSaveSessionStateRequest,
   ChatSendRequest,
   ChatSessionSearchRequest,
@@ -51,6 +53,8 @@ import type {
   ChatWorkspaceCrewInstanceCancelRequest,
   ChatWorkspaceCrewSessionClearRequest,
   ChatWorkspaceCrewSessionReconcileRequest,
+  CustomAgentMarketCatalog,
+  CustomSubAgentDescriptor,
   DevWorkbenchAbortRunRequest,
   DevWorkbenchAbortRunResult,
   DevWorkbenchAppendEventRequest,
@@ -102,6 +106,8 @@ import type {
   ScheduledTaskRunTranscript,
   ScheduledTasksChangedEvent,
   ScheduledTaskUpdateInput,
+  SkillMarketCatalog,
+  SkillSummary,
   SystemBackgroundTaskQueryOptions,
   SystemBackgroundTaskRecord,
   SystemBackgroundTasksChangedEvent,
@@ -215,6 +221,14 @@ import type {
   WorkbenchTerminalStopRequest,
 } from '@velaros/core/types'
 
+import type {
+  CustomAgentIdRequest,
+  CustomAgentSaveRequest,
+  SkillIdRequest,
+  SystemInstallAppResourcePluginRequest,
+  SystemSetAppResourcePluginEnabledRequest,
+} from './contracts'
+
 export interface RendererIpcMethodTable {
   getVersion: () => Promise<string>
   openChatWindow: () => Promise<void>
@@ -236,6 +250,9 @@ export interface RendererIpcMethodTable {
   saveSessionStateSync: (request: ChatSaveSessionStateRequest) => void
   loadAllSessionStates: () => Promise<Result<ChatSessionStateDiskEntry[]>>
   loadStartupSessionState: () => Promise<Result<ChatStartupSessionStateResponse>>
+  saveFolderRegistry: (request: ChatSaveFolderRegistryRequest) => Promise<Result<void>>
+  saveFolderRegistrySync: (request: ChatSaveFolderRegistryRequest) => void
+  loadFolderRegistry: () => Promise<Result<Nullable<ChatFolderRegistrySnapshot>>>
   searchSessions: (request: ChatSessionSearchRequest) => Promise<Result<ChatSessionSearchResponse>>
   loadOlderMessages: (
     request: ChatLoadOlderMessagesRequest
@@ -502,6 +519,41 @@ export interface RendererIpcMethodTable {
   // System
   getSystemOverview: (sessionId: string) => Promise<Result<SystemOverview>>
   listAppResourcePlugins: () => Promise<Result<AppResourcePluginCatalog>>
+  listSkills: () => Promise<Result<SkillSummary[]>>
+  readSkill: (request: SkillIdRequest) => Promise<Result<string>>
+  deleteSkill: (request: SkillIdRequest) => Promise<Result<SkillSummary[]>>
+  importSkillFile: () => Promise<Result<Nullable<SkillSummary>>>
+  exportSkillFile: (request: SkillIdRequest) => Promise<Result<boolean>>
+  revealSkillInFolder: (request: SkillIdRequest) => Promise<Result<void>>
+  listSkillMarket: () => Promise<Result<SkillMarketCatalog>>
+  installSkillFromMarket: (request: SkillIdRequest) => Promise<Result<void>>
+  onSkillsChanged: (listener: (skills: SkillSummary[]) => void) => () => void
+  onSkillMarketChanged: (listener: (catalog: SkillMarketCatalog) => void) => () => void
+  listCustomAgents: () => Promise<Result<CustomSubAgentDescriptor[]>>
+  readCustomAgent: (request: CustomAgentIdRequest) => Promise<Result<string>>
+  saveCustomAgent: (request: CustomAgentSaveRequest) => Promise<Result<CustomSubAgentDescriptor>>
+  deleteCustomAgent: (
+    request: CustomAgentIdRequest
+  ) => Promise<Result<CustomSubAgentDescriptor[]>>
+  importCustomAgentFile: () => Promise<Result<Nullable<CustomSubAgentDescriptor>>>
+  revealCustomAgentInFolder: (request: CustomAgentIdRequest) => Promise<Result<void>>
+  listCustomAgentMarket: () => Promise<Result<CustomAgentMarketCatalog>>
+  installCustomAgentFromMarket: (request: CustomAgentIdRequest) => Promise<Result<void>>
+  onCustomAgentsChanged: (
+    listener: (agents: CustomSubAgentDescriptor[]) => void
+  ) => () => void
+  onCustomAgentMarketChanged: (
+    listener: (catalog: CustomAgentMarketCatalog) => void
+  ) => () => void
+  installAppResourcePlugin: (
+    request: SystemInstallAppResourcePluginRequest
+  ) => Promise<Result<AppResourcePluginCatalog>>
+  setAppResourcePluginEnabled: (
+    request: SystemSetAppResourcePluginEnabledRequest
+  ) => Promise<Result<AppResourcePluginCatalog>>
+  onAppResourcePluginsChanged: (
+    listener: (catalog: AppResourcePluginCatalog) => void
+  ) => () => void
   listDefaultEditors: () => Promise<Result<SystemDefaultEditorOption[]>>
   getBrowserWorkspaceArtifacts: (
     sessionId: string,
@@ -693,6 +745,9 @@ export interface RendererIpcApi {
     | 'saveSessionStateSync'
     | 'loadAllSessionStates'
     | 'loadStartupSessionState'
+    | 'saveFolderRegistry'
+    | 'saveFolderRegistrySync'
+    | 'loadFolderRegistry'
     | 'searchSessions'
     | 'loadOlderMessages'
     | 'loadWorkerThreadDetail'
@@ -837,6 +892,9 @@ export interface RendererIpcApi {
     | 'setChatConfig'
     | 'getToolOverview'
     | 'listAppResourcePlugins'
+    | 'installAppResourcePlugin'
+    | 'setAppResourcePluginEnabled'
+    | 'onAppResourcePluginsChanged'
     | 'listMemories'
     | 'searchMemories'
     | 'getMemory'
@@ -856,6 +914,30 @@ export interface RendererIpcApi {
     | 'refreshShellEnvironment'
     | 'installSystemTool'
     | 'openMicrophoneSettings'
+  >
+  skill: RendererIpcMethodPick<
+    | 'listSkills'
+    | 'readSkill'
+    | 'deleteSkill'
+    | 'importSkillFile'
+    | 'exportSkillFile'
+    | 'revealSkillInFolder'
+    | 'listSkillMarket'
+    | 'installSkillFromMarket'
+    | 'onSkillsChanged'
+    | 'onSkillMarketChanged'
+  >
+  customAgent: RendererIpcMethodPick<
+    | 'listCustomAgents'
+    | 'readCustomAgent'
+    | 'saveCustomAgent'
+    | 'deleteCustomAgent'
+    | 'importCustomAgentFile'
+    | 'revealCustomAgentInFolder'
+    | 'listCustomAgentMarket'
+    | 'installCustomAgentFromMarket'
+    | 'onCustomAgentsChanged'
+    | 'onCustomAgentMarketChanged'
   >
   devWorkbench: RendererIpcMethodPick<
     | 'getDevelopmentWorkspaceRoot'

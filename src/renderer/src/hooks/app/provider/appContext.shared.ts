@@ -14,7 +14,6 @@ import type {
   SystemDefaultEditorId,
   SystemGitConfig,
   SystemProjectDiscoveryConfig,
-  SystemSkillsConfig,
   TeamModelMatrix,
   TeamWorkerModelConfig,
   TeamWorkerType,
@@ -59,11 +58,6 @@ export interface SystemConfigProjectDiscoveryContextValue {
 export interface SystemConfigGitContextValue {
   config: SystemGitConfig
   setConfig: (patch: Partial<SystemGitConfig>) => Promise<Result<void>>
-}
-
-export interface SystemConfigSkillsContextValue {
-  config: SystemSkillsConfig
-  setConfig: (skills: SystemSkillsConfig) => Promise<Result<void>>
 }
 
 export interface SystemConfigThinkingContextValue {
@@ -112,7 +106,6 @@ export interface SystemConfigContextValue {
   teamModel: SystemConfigTeamModelContextValue
   projectDiscovery: SystemConfigProjectDiscoveryContextValue
   git: SystemConfigGitContextValue
-  skills: SystemConfigSkillsContextValue
   modelProvider: SystemConfigModelProviderContextValue
   tools: SystemConfigToolsContextValue
   browser: SystemConfigBrowserContextValue

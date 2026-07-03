@@ -1,13 +1,7 @@
 import { homedir } from 'node:os'
 import { dirname, isAbsolute, resolve } from 'node:path'
 
-import {
-  shouldSkipWorkspaceToolDirectory,
-  WorkspaceInternalDirectoryNames,
-  WorkspaceInternalDirectoryNameSet,
-  WorkspaceInternalEntryNameList,
-  WorkspaceInternalEntryNameSet,
-} from '@velaros/core/constants/workspaceVisibility'
+import { shouldSkipWorkspaceToolDirectory } from '@velaros/core/constants/workspaceVisibility'
 import { AppError } from '@velaros/core/error'
 import {
   getRelativePathInsideRoot,
@@ -91,41 +85,12 @@ class WorkspacePaths {
     return shouldSkipWorkspaceToolDirectory(name)
   }
 
-  /** 判断文件名是否属于内部保留入口。 */
-  public shouldSkipFile(name: string): boolean {
-    return WorkspaceInternalEntryNameSet.has(name)
-  }
-
-  /**
-   * 校验命令文本没有引用内部保留工作区。
-   *
-   * 命令不是结构化路径，所以这里只能做保留入口名扫描；
-   * browser workspace 作为当前根目录时会放开对应内部段。
-   */
-  public assertCommandIsModelVisible(command: string): void {
-    const canAccessBrowserWorkspace = this.isBrowserWorkspaceRootActive()
-    const blockedEntry = WorkspaceInternalEntryNameList.find((entryName) => {
-      if (!command.includes(entryName)) return false
-
-      if (
-        entryName === WorkspaceInternalDirectoryNames.BROWSER_WORKSPACES &&
-        canAccessBrowserWorkspace
-      ) return false
-
-      return true
-    })
-
-    if (blockedEntry) {
-      throw new AppError('PERMISSION', `命令不能引用内部保留工作区：${blockedEntry}`)
-    }
-  }
-
   /**
    * 校验路径对模型可见。
    *
-   * 与 resolveWithinRoot 不同，这里额外检查路径片段中是否包含内部保留目录/文件名，
-   * 也拦截 shouldSkipWorkspaceToolDirectory 覆盖的目录（如 .data、.git、node_modules），
-   * 防止模型绕过遍历排除、直接通过绝对路径读写这些目录内的文件。
+   * v6 布局下 app 私有存档（archive/）物理上在执行根外，resolveWithinRoot 的根禁闭
+   * 已天然挡掉——不再需要保留名黑名单。这里只拦截 shouldSkipWorkspaceToolDirectory
+   * 覆盖的目录（如 .git、node_modules），防止模型绕过遍历排除、直接用绝对路径读写。
    */
   public assertPathIsModelVisible(inputPath: string): void {
     const resolvedPath = this.resolveWithinRoot(inputPath)
@@ -133,34 +98,9 @@ class WorkspacePaths {
     const relativePath = getRelativePathInsideRoot(rootPath, resolvedPath)
     const normalizedRelativePath = platformCompatibility.splitPathTextSegments(relativePath ?? '')
 
-    if (
-      normalizedRelativePath.some(
-        (segment) =>
-          this.shouldSkipFile(segment) ||
-          WorkspaceInternalDirectoryNameSet.has(segment) ||
-          shouldSkipWorkspaceToolDirectory(segment)
-      )
-    ) {
-      throw new AppError('PERMISSION', `路径属于内部保留工作区，模型不可访问：${inputPath}`)
+    if (normalizedRelativePath.some((segment) => shouldSkipWorkspaceToolDirectory(segment))) {
+      throw new AppError('PERMISSION', `路径属于工具排除目录，模型不可访问：${inputPath}`)
     }
-  }
-
-  /**
-   * 判断当前执行根是否落在 browser workspace 内部。
-   *
-   * 这种情况下访问当前根目录本身是合法的，否则所有内部目录都要对模型隐藏。
-   */
-  private isBrowserWorkspaceRootActive(): boolean {
-    const systemWorkspaceRoot = this.workspaceRootService.getSystemWorkspaceRootPath()
-    if (!systemWorkspaceRoot) return false
-
-    const relativePath = getRelativePathInsideRoot(systemWorkspaceRoot, this.getRootPath())
-    if (!relativePath || relativePath === '.') return false
-
-    return platformCompatibility
-      .toPortablePathText(relativePath)
-      .split('/')
-      .some((segment) => WorkspaceInternalDirectoryNameSet.has(segment))
   }
 }
 

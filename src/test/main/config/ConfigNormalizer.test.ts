@@ -70,51 +70,6 @@ test('ConfigStoreNormalizer migrates legacy cautious permission flag to confirma
   assert.equal(explicitMode.system.advancedRuntime.permissionConfirmationMode, 'never-ask')
 })
 
-test('ConfigStoreNormalizer defaults context attention router experiment off and preserves explicit opt-in', () => {
-  const normalizer = new ConfigStoreNormalizer()
-  const defaultStore = normalizer.normalizeStore({} as any)
-  const shadowStore = normalizer.normalizeStore({
-    system: {
-      advancedRuntime: {
-        contextAttentionRouterMode: 'shadow',
-      },
-    },
-  } as any)
-  const activeStore = normalizer.normalizeStore({
-    system: {
-      advancedRuntime: {
-        contextAttentionRouterMode: 'active',
-      },
-    },
-  } as any)
-  const enabledStore = normalizer.normalizeStore({
-    system: {
-      advancedRuntime: {
-        contextAttentionRouterEnabled: true,
-      },
-    },
-  } as any)
-  const invalidStore = normalizer.normalizeStore({
-    system: {
-      advancedRuntime: {
-        contextAttentionRouterEnabled: 'yes',
-        contextAttentionRouterMode: 'learning',
-      },
-    },
-  } as any)
-
-  assert.equal(defaultStore.system.advancedRuntime.contextAttentionRouterEnabled, false)
-  assert.equal(defaultStore.system.advancedRuntime.contextAttentionRouterMode, 'off')
-  assert.equal(shadowStore.system.advancedRuntime.contextAttentionRouterEnabled, true)
-  assert.equal(shadowStore.system.advancedRuntime.contextAttentionRouterMode, 'shadow')
-  assert.equal(activeStore.system.advancedRuntime.contextAttentionRouterEnabled, true)
-  assert.equal(activeStore.system.advancedRuntime.contextAttentionRouterMode, 'active')
-  assert.equal(enabledStore.system.advancedRuntime.contextAttentionRouterEnabled, true)
-  assert.equal(enabledStore.system.advancedRuntime.contextAttentionRouterMode, 'guarded')
-  assert.equal(invalidStore.system.advancedRuntime.contextAttentionRouterEnabled, false)
-  assert.equal(invalidStore.system.advancedRuntime.contextAttentionRouterMode, 'off')
-})
-
 test('ConfigStoreNormalizer defaults browser search to google and normalizes unknown engines', () => {
   const normalizer = new ConfigStoreNormalizer()
   const defaultStore = normalizer.normalizeStore({} as any)

@@ -55,13 +55,13 @@ test('ChatContextRetrievalIndexFileStore deduplicates concurrent source fingerpr
 test('ChatContextRetrievalIndexFileStore read diagnostics do not create empty session workspaces', async () => {
   const rootDir = await mkdtemp(join(tmpdir(), 'vela-context-index-'))
   const originalGetSessionWorkspacePath =
-    storagePathService.getSessionWorkspacePath.bind(storagePathService)
+    storagePathService.getSessionArchivePath.bind(storagePathService)
   const originalGetSessionWorkspaceDir =
-    storagePathService.getSessionWorkspaceDir.bind(storagePathService)
+    storagePathService.getSessionArchiveDir.bind(storagePathService)
 
   try {
-    storagePathService.getSessionWorkspacePath = (sessionId: string) => join(rootDir, sessionId)
-    storagePathService.getSessionWorkspaceDir = (sessionId: string) => {
+    storagePathService.getSessionArchivePath = (sessionId: string) => join(rootDir, sessionId)
+    storagePathService.getSessionArchiveDir = (sessionId: string) => {
       const dir = join(rootDir, sessionId)
       mkdirSync(dir, { recursive: true })
       return dir
@@ -73,8 +73,8 @@ test('ChatContextRetrievalIndexFileStore read diagnostics do not create empty se
 
     assert.deepEqual(await readdir(rootDir), [])
   } finally {
-    storagePathService.getSessionWorkspacePath = originalGetSessionWorkspacePath
-    storagePathService.getSessionWorkspaceDir = originalGetSessionWorkspaceDir
+    storagePathService.getSessionArchivePath = originalGetSessionWorkspacePath
+    storagePathService.getSessionArchiveDir = originalGetSessionWorkspaceDir
     await rm(rootDir, { recursive: true, force: true })
   }
 })

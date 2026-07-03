@@ -1,56 +1,263 @@
-import { PlusIcon } from '@phosphor-icons/react'
+import { useState } from 'react'
+import {
+  ArrowClockwiseIcon,
+  EyeIcon,
+  FolderOpenIcon,
+  TrashIcon,
+  UploadSimpleIcon,
+} from '@phosphor-icons/react'
 import type { ReactElement } from 'react'
+import { Streamdown } from 'streamdown'
 
+import { Button } from '@velaros/ui/primitives/buttons/Button'
 import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
-import { SettingsSection } from '@velaros/ui/product/layout/Settings'
+import { Badge } from '@velaros/ui/primitives/display/Badge'
+import { Empty } from '@velaros/ui/primitives/display/Empty'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@velaros/ui/primitives/layout/Tabs'
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from '@velaros/ui/primitives/overlays/Dialog'
+import { BubbleTooltip } from '@velaros/ui/primitives/overlays/Tooltip'
+import { SettingsCard, SettingsSection } from '@velaros/ui/product/layout/Settings'
 
-import { SkillManagementPanel } from '@components/business/skill'
-import { SettingsSectionSearchPopover } from '@components/settings/shared/SettingsSectionSearchPopover'
-import { useMemorySectionSearchPopover } from '@hooks/settings/memory/useMemorySectionSearchPopover'
-import { useSkillSettings } from '@hooks/settings/skill/useSkillSettings'
+import type {
+  InstalledSkillCardViewModel,
+  MarketSkillCardViewModel,
+} from '@hooks/settings/useSkillMarketplaceSettings'
+import { useSkillMarketplaceSettings } from '@hooks/settings/useSkillMarketplaceSettings'
+import {
+  resolveStreamdownMarkdownMode,
+  STREAMDOWN_MARKDOWN_CONTROLS,
+  STREAMDOWN_MARKDOWN_LINK_SAFETY,
+  STREAMDOWN_MARKDOWN_PLUGINS,
+} from '@utils/markdown/streamdownMarkdown.config'
 import { useI18n } from '@/i18n'
 
-import styles from '@/styles/components/settings/skill/SkillSettingsPanel.module.css'
+import styles from '@/styles/components/settings/SkillSettingsPanel.module.css'
+
+function InstalledSkillCard(props: {
+  skill: InstalledSkillCardViewModel
+  onPreview: () => void
+  onExport: () => void
+  onReveal: () => void
+  onDelete: () => void
+}): ReactElement {
+  const { skill, onPreview, onExport, onReveal, onDelete } = props
+  const { t } = useI18n()
+  const [confirmingDelete, setConfirmingDelete] = useState(false)
+
+  return (
+    <SettingsCard className={styles.skillCard}>
+      <div className={styles.skillMain}>
+        <div className={styles.skillTitleRow}>
+          <h3 className={styles.skillTitle}>{skill.name}</h3>
+          {skill.versionLabel ? (
+            <span className={styles.skillMeta}>{skill.versionLabel}</span>
+          ) : null}
+          <span className={styles.skillMeta}>{skill.updatedLabel}</span>
+        </div>
+        {skill.description ? (
+          <p className={styles.skillDescription}>{skill.description}</p>
+        ) : null}
+      </div>
+
+      <div className={styles.skillActions}>
+        <BubbleTooltip content={t('settings.skillPreviewAction')}>
+          <IconButton
+            label={t('settings.skillPreviewAction')}
+            variant="ghost"
+            size="icon-sm"
+            onClick={onPreview}
+          >
+            <EyeIcon size={16} />
+          </IconButton>
+        </BubbleTooltip>
+        <BubbleTooltip content={t('settings.skillExportAction')}>
+          <IconButton
+            label={t('settings.skillExportAction')}
+            variant="ghost"
+            size="icon-sm"
+            onClick={onExport}
+          >
+            <UploadSimpleIcon size={16} />
+          </IconButton>
+        </BubbleTooltip>
+        <BubbleTooltip content={t('settings.skillRevealAction')}>
+          <IconButton
+            label={t('settings.skillRevealAction')}
+            variant="ghost"
+            size="icon-sm"
+            onClick={onReveal}
+          >
+            <FolderOpenIcon size={16} />
+          </IconButton>
+        </BubbleTooltip>
+        {confirmingDelete ? (
+          <Button
+            size="sm"
+            variant="destructive"
+            onMouseLeave={() => setConfirmingDelete(false)}
+            onClick={onDelete}
+          >
+            {t('settings.skillDeleteConfirmAction')}
+          </Button>
+        ) : (
+          <BubbleTooltip content={t('settings.skillDeleteAction')}>
+            <IconButton
+              label={t('settings.skillDeleteAction')}
+              variant="ghost"
+              size="icon-sm"
+              onClick={() => setConfirmingDelete(true)}
+            >
+              <TrashIcon size={16} />
+            </IconButton>
+          </BubbleTooltip>
+        )}
+      </div>
+    </SettingsCard>
+  )
+}
+
+function MarketSkillCard(props: {
+  skill: MarketSkillCardViewModel
+  onInstall: () => void
+}): ReactElement {
+  const { skill, onInstall } = props
+
+  return (
+    <SettingsCard className={styles.skillCard}>
+      <div className={styles.skillMain}>
+        <div className={styles.skillTitleRow}>
+          <h3 className={styles.skillTitle}>{skill.name}</h3>
+          <span className={styles.skillMeta}>{skill.versionLabel}</span>
+        </div>
+        {skill.description ? (
+          <p className={styles.skillDescription}>{skill.description}</p>
+        ) : null}
+        {skill.errorLabel ? <p className={styles.errorText}>{skill.errorLabel}</p> : null}
+      </div>
+
+      <div className={styles.skillActions}>
+        {skill.action.kind === 'installed' ? (
+          <Badge variant="secondary">{skill.action.label}</Badge>
+        ) : (
+          <Button
+            size="sm"
+            variant={skill.action.kind === 'update' ? 'outline' : 'default'}
+            disabled={skill.action.kind === 'busy'}
+            onClick={onInstall}
+          >
+            {skill.action.label}
+          </Button>
+        )}
+      </div>
+    </SettingsCard>
+  )
+}
 
 export function SkillSettingsPanel(): ReactElement {
-  const vm = useSkillSettings()
-  const sectionSearch = useMemorySectionSearchPopover()
   const { t } = useI18n()
-  const { search, onCreate, ...panelProps } = vm
+  const model = useSkillMarketplaceSettings()
 
   return (
     <SettingsSection
       title={t('settings.tabSkills')}
-      description={t('settings.skillSectionDescription')}
+      description={t('settings.skillPageDescription')}
       titleAddon={
         <div className={styles.titleAddons}>
-          <SettingsSectionSearchPopover
-            open={sectionSearch.open}
-            onOpenChange={sectionSearch.setOpen}
-            panelRef={sectionSearch.panelRef}
-            query={search.query}
-            onQueryChange={search.setQuery}
-            ariaLabelKey="settings.skillSectionSearchAriaLabel"
-            placeholderKey="settings.skillSearchPlaceholder"
-            anchorClassName={styles.searchAnchor}
-            popoverClassName={styles.searchPopover}
-            innerClassName={styles.searchPopoverInner}
-            inputClassName={styles.searchInput}
-            iconButtonClassName={styles.searchIconBtn}
-          />
           <IconButton
-            label={t('settings.skillCreate')}
+            label={t('common.refresh')}
             variant="ghost"
             size="icon-sm"
-            className={styles.searchIconBtn}
-            onClick={onCreate}
+            disabled={model.loading}
+            onClick={model.refresh}
           >
-            <PlusIcon size={18} />
+            <ArrowClockwiseIcon size={17} />
           </IconButton>
         </div>
       }
     >
-      <SkillManagementPanel {...panelProps} />
+      <Tabs defaultValue="installed">
+        <div className={styles.tabsToolbar}>
+          <TabsList className={styles.tabsList}>
+            <TabsTrigger value="installed">{t('settings.skillTabInstalled')}</TabsTrigger>
+            <TabsTrigger value="market">{t('settings.skillTabMarket')}</TabsTrigger>
+          </TabsList>
+          <IconButton
+            className={styles.importAction}
+            label={t('settings.skillImportAction')}
+            variant="ghost"
+            size="icon-sm"
+            onClick={model.importFile}
+          >
+            <UploadSimpleIcon size={17} />
+          </IconButton>
+        </div>
+
+        <TabsContent value="installed" className={styles.tabContent}>
+          {model.installed.isEmpty ? (
+            <SettingsCard>
+              <Empty
+                className={styles.empty}
+                title={t('settings.skillInstalledEmptyTitle')}
+                description={t('settings.skillInstalledEmptyDescription')}
+              />
+            </SettingsCard>
+          ) : (
+            model.installed.map((skill) => (
+              <InstalledSkillCard
+                key={skill.id}
+                skill={skill}
+                onPreview={() => model.openPreview(skill.id)}
+                onExport={() => model.exportFile(skill.id)}
+                onReveal={() => model.revealSkill(skill.id)}
+                onDelete={() => model.deleteSkill(skill.id)}
+              />
+            ))
+          )}
+        </TabsContent>
+
+        <TabsContent value="market" className={styles.tabContent}>
+          {model.marketErrorLabel ? (
+            <SettingsCard>
+              <Empty className={styles.empty} title={model.marketErrorLabel} />
+            </SettingsCard>
+          ) : model.market.isEmpty ? (
+            <SettingsCard>
+              <Empty className={styles.empty} title={t('settings.skillMarketEmpty')} />
+            </SettingsCard>
+          ) : (
+            model.market.map((skill) => (
+              <MarketSkillCard
+                key={skill.id}
+                skill={skill}
+                onInstall={() => model.installFromMarket(skill.id)}
+              />
+            ))
+          )}
+        </TabsContent>
+      </Tabs>
+
+      <Dialog open={model.preview.open} onOpenChange={(open) => !open && model.closePreview()}>
+        <DialogContent className={styles.previewDialog}>
+          <DialogHeader>
+            <DialogTitle>{model.preview.title}</DialogTitle>
+          </DialogHeader>
+          <div className={styles.previewBody}>
+            <Streamdown
+              mode={resolveStreamdownMarkdownMode({ isStreaming: false })}
+              plugins={STREAMDOWN_MARKDOWN_PLUGINS}
+              controls={STREAMDOWN_MARKDOWN_CONTROLS}
+              linkSafety={STREAMDOWN_MARKDOWN_LINK_SAFETY}
+            >
+              {model.preview.content}
+            </Streamdown>
+          </div>
+        </DialogContent>
+      </Dialog>
     </SettingsSection>
   )
 }

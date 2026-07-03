@@ -1,4 +1,4 @@
-import type { SubAgentTypeId } from '@velaros/core/constants/subAgent'
+import type { CustomSubAgentDefinition, SubAgentTypeId } from '@velaros/core/constants/subAgent'
 import {
   SubAgentToolCategoriesByType,
   SubAgentToolNamesByType,
@@ -129,6 +129,10 @@ interface ResolvedSubAgentTypeConfig {
   writeScope: Nullable<string>
   readonlyDefault: boolean
   promptAppend: Nullable<string>
+  /** 文件式自定义 agent id；内置类型派发时为 null。 */
+  customAgentId?: Nullable<string>
+  /** 自定义 agent 展示名；内置类型派发时为 null。 */
+  customAgentName?: Nullable<string>
 }
 
 function resolveSubAgentTypeDefinition(subagentType: SubAgentTypeId): SubAgentTypeDefinition {
@@ -148,6 +152,28 @@ function resolveSubAgentTypeDefinition(subagentType: SubAgentTypeId): SubAgentTy
 
 function resolveSubAgentTypeConfig(subagentType: SubAgentTypeId): ResolvedSubAgentTypeConfig {
   return resolveSubAgentTypeDefinition(subagentType)
+}
+
+/**
+ * 从文件式自定义 agent 定义解析运行配置：路由/角色/阶段/写租约全部沿用 base 内置类型，
+ * 自定义只覆盖工具分类、只读默认值，并把正文提示词追加在 base promptAppend 之后
+ * （base 的安全边界文案先行，自定义提示词不能顶掉它）。
+ */
+function resolveCustomSubAgentTypeConfig(
+  definition: CustomSubAgentDefinition
+): ResolvedSubAgentTypeConfig {
+  const base = resolveSubAgentTypeDefinition(definition.base)
+  const promptAppend = [base.promptAppend, definition.promptMarkdown.trim() || null]
+    .filter(Boolean)
+    .join('\n\n')
+  return {
+    ...base,
+    toolCategories: definition.toolCategories ?? base.toolCategories,
+    readonlyDefault: definition.readonly ?? base.readonlyDefault,
+    promptAppend: promptAppend || null,
+    customAgentId: definition.id,
+    customAgentName: definition.name,
+  }
 }
 
 function mapSubAgentWorkerPhase(subagentType: SubAgentTypeId): TeamExecutionPhase {
@@ -175,6 +201,7 @@ export {
   mapSubAgentWorkerPhase,
   mapTeamWorkerRole,
   mapTeamWorkerRouteCategory,
+  resolveCustomSubAgentTypeConfig,
   resolveSubAgentTypeConfig,
   resolveSubAgentTypeDefinition,
   SubAgentTypeToWorkerType,

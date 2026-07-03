@@ -2,11 +2,12 @@ export type AppResourcePluginId = 'codegraph' | 'markitdown' | 'cloakbrowser'
 
 export type AppResourcePluginCategory = 'code-intelligence' | 'document' | 'browser'
 
-export type AppResourcePluginStatus = 'available' | 'fallback' | 'missing'
+export type AppResourcePluginStatus = 'available' | 'disabled' | 'fallback' | 'missing'
 
 export type AppResourcePluginInstallSource =
   | 'app-resource'
   | 'node-package'
+  | 'user-data'
   | 'not-installed'
 
 export type AppResourcePluginCapabilityStatus = 'available' | 'fallback' | 'disabled'
@@ -24,16 +25,34 @@ export interface AppResourcePluginCapability {
   reason?: string
 }
 
+export type AppResourcePluginInstallPhase =
+  | 'downloading'
+  | 'verifying'
+  | 'extracting'
+  | 'failed'
+
+export interface AppResourcePluginInstallState {
+  phase: AppResourcePluginInstallPhase
+  /** 0-100，仅 downloading 且已知总大小时存在。 */
+  percent?: number
+  error?: string
+}
+
 export interface AppResourcePluginRecord {
   id: AppResourcePluginId
   category: AppResourcePluginCategory
   status: AppResourcePluginStatus
   installed: boolean
+  /** 已安装时是否被用户启用；未安装恒为 false。 */
+  enabled: boolean
   installSource: AppResourcePluginInstallSource
   canInstall: boolean
   fallbackAvailable: boolean
   fallbackReason?: string
   missingReason?: string
+  /** 上游开源项目主页。 */
+  upstreamUrl: string
+  install?: AppResourcePluginInstallState
   runtime?: AppResourcePluginRuntime
   capabilities: AppResourcePluginCapability[]
 }

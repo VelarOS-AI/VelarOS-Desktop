@@ -2,21 +2,6 @@ import type { AgentRoleId } from './system'
 
 export type AgentSkillSourceKind = 'builtin' | 'global' | 'project' | 'plugin'
 
-export interface AgentSkillConfig {
-  id: string
-  label: string
-  description: string
-  enabled: boolean
-  roleIds: AgentRoleId[]
-  priority: number
-  markdown: string
-  updatedAt: number
-}
-
-export interface SystemSkillsConfig {
-  entries: AgentSkillConfig[]
-}
-
 export interface AgentSkillDescriptor {
   id: string
   label: string
@@ -25,4 +10,31 @@ export interface AgentSkillDescriptor {
   sourceId: string
   roleIds: AgentRoleId[]
   priority: number
+}
+
+/** 文件式技能的对外摘要（设置页/聊天 / 列表用，不含正文）。 */
+export interface SkillSummary {
+  id: string
+  name: string
+  description: string
+  version: Nullable<string>
+  updatedAt: number
+}
+
+/** 技能市场条目（远端 manifest + 本地安装状态合成）。 */
+export interface SkillMarketEntry {
+  id: string
+  name: string
+  description: string
+  version: string
+  installState: 'not-installed' | 'installed' | 'update-available'
+  install?: {
+    phase: 'installing' | 'failed'
+    error?: string
+  }
+}
+
+export interface SkillMarketCatalog {
+  generatedAt: number
+  entries: SkillMarketEntry[]
 }

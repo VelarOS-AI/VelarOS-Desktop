@@ -93,10 +93,6 @@ function AppConfigProvider({ children }: { children: React.ReactNode }): React.R
       config: runtimeConfig.git,
       setConfig: systemConfigActions.setGitConfig,
     },
-    skills: {
-      config: runtimeConfig.skills,
-      setConfig: systemConfigActions.setSkillsConfig,
-    },
     modelProvider: {
       thinking: {
         autoTranslateThinking: runtimeConfig.autoTranslateThinking,

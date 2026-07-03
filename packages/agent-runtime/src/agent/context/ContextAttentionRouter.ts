@@ -8,6 +8,7 @@ import {
   ContextAttentionActionOptimizer,
   type ContextAttentionRouteOptimization,
 } from './ContextAttentionActionOptimizer'
+import type { ContextAttentionBlockOutcome } from './ContextAttentionOutcomeRecorder'
 import {
   type ContextAttentionDecision,
   ContextAttentionInlineExcerptChars,
@@ -47,6 +48,10 @@ export interface ContextAttentionRouterInput {
   budgetTokens?: LooseOptional<number>
   evidenceGraph?: LooseOptional<ContextEvidenceGraph>
   queryEmbedding?: LooseOptional<readonly number[]>
+  /** 上一次已应用路由的降级动作，用于跨回合粘滞：已折叠的块保持折叠，稳定提供方前缀缓存。 */
+  previousActionsByBlockId?: LooseOptional<ReadonlyMap<string, ChatContextDebugTraceEntry['action']>>
+  /** recall_context 回学信号：反复召回或召回失败的块不再降级。 */
+  blockOutcomes?: LooseOptional<ReadonlyMap<string, ContextAttentionBlockOutcome>>
 }
 
 export interface ContextAttentionRouterResult {
@@ -334,6 +339,99 @@ function applyPlans(
   return changed ? nextMessages : messages
 }
 
+const StickyDowngradeActions = new Set<ChatContextDebugTraceEntry['action']>([
+  'handle',
+  'summarize',
+])
+
+/**
+ * 跨回合粘滞：上一轮已应用的降级在本轮策略想恢复 inline 时保持降级。
+ *
+ * 目的不是省 token 而是稳定前缀缓存——已折叠块每回翻回原文都会把提供方缓存
+ * 从该消息起打断。只有块重新变得重要（显式提及/失败证据/有状态结果/硬保留）才解除粘滞。
+ */
+function applyStickyDowngrades(
+  decisions: readonly ContextAttentionDecision[],
+  messages: readonly ModelMessage[],
+  previousActionsByBlockId: LooseOptional<ReadonlyMap<string, ChatContextDebugTraceEntry['action']>>
+): ContextAttentionDecision[] {
+  if (!previousActionsByBlockId || previousActionsByBlockId.size === 0) return [...decisions]
+
+  return decisions.map((decision) => {
+    const previousAction = previousActionsByBlockId.get(decision.blockId)
+    if (!previousAction || !StickyDowngradeActions.has(previousAction)) return decision
+    if (decision.action !== 'inline' && decision.action !== 'retain') return decision
+    if (decision.hardRetained || isNull(decision.messageIndex)) return decision
+    if (
+      decision.features.explicitlyMentioned ||
+      decision.features.toolFailureReason ||
+      decision.features.statefulToolResult ||
+      decision.features.currentTaskEvidence
+    ) return decision
+
+    const message = messages[decision.messageIndex]
+    if (previousAction === 'handle') {
+      if (message?.role !== 'tool' || !decision.features.recoverable) return decision
+      return {
+        ...decision,
+        action: 'handle',
+        ledgerAction: 'reference',
+        reason: `sticky downgrade keeps previously handled payload folded for prefix cache stability; ${decision.reason}`,
+      }
+    }
+
+    if (message?.role === 'tool') return decision
+    return {
+      ...decision,
+      action: 'summarize',
+      ledgerAction: 'summary',
+      reason: `sticky downgrade keeps previously summarized turn folded for prefix cache stability; ${decision.reason}`,
+    }
+  })
+}
+
+/** 模型对同一折叠块的召回达到该次数即视为折叠抖动，回学为常驻 inline。 */
+const RecallThrashThreshold = 2
+
+/**
+ * 结果信号回学：把 recall_context 的实际使用反馈应用到本轮决策。
+ *
+ * - 召回失败（missing-context）：折叠被证明不可恢复，该块永不再降级；
+ * - 反复召回（≥{@link RecallThrashThreshold} 次）：模型持续需要这块内容，
+ *   继续折叠只会制造"召回→再折叠→再召回"的抖动循环，提升为 inline 打断它。
+ *
+ * 单次召回不改变路由——召回结果本身已作为新工具消息进入历史，旧块保持折叠反而省 token。
+ */
+function applyOutcomeProtections(
+  decisions: readonly ContextAttentionDecision[],
+  blockOutcomes: LooseOptional<ReadonlyMap<string, ContextAttentionBlockOutcome>>
+): ContextAttentionDecision[] {
+  if (!blockOutcomes || blockOutcomes.size === 0) return [...decisions]
+
+  return decisions.map((decision) => {
+    if (decision.action !== 'handle' && decision.action !== 'summarize' && decision.action !== 'drop') return decision
+
+    const outcome = blockOutcomes.get(decision.blockId)
+    if (!outcome) return decision
+
+    if (outcome.missingContextCount > 0) return {
+        ...decision,
+        action: 'inline',
+        ledgerAction: 'inline',
+        reason: `outcome learning keeps block inline: previous recall of this block failed (${outcome.missingContextCount}x missing-context); ${decision.reason}`,
+      }
+
+    if (outcome.recallCount >= RecallThrashThreshold) return {
+        ...decision,
+        action: 'inline',
+        ledgerAction: 'inline',
+        reason: `outcome learning keeps block inline: model recalled this block ${outcome.recallCount}x, folding it again causes recall thrash; ${decision.reason}`,
+      }
+
+    return decision
+  })
+}
+
 function toTraceEntry(
   decision: ContextAttentionDecision,
   optimization: ContextAttentionRouteOptimization,
@@ -427,7 +525,7 @@ export class ContextAttentionRouter {
   }
 
   private routeInternal(input: ContextAttentionRouterInput): ContextAttentionRouterResult {
-    const mode = input.mode ?? 'guarded'
+    const mode = input.mode ?? 'active'
     const latestUserIndex = resolveLatestUserIndex(input.messages)
     const query = resolveQuery(input.messages, latestUserIndex)
     const decisions = input.blocks.map((block) => {
@@ -444,13 +542,19 @@ export class ContextAttentionRouter {
         queryEmbedding: input.queryEmbedding,
       })
     })
-    const optimized = this.actionOptimizer.optimize({
+    const stickyDecisions = applyStickyDowngrades(
       decisions,
+      input.messages,
+      input.previousActionsByBlockId
+    )
+    const optimized = this.actionOptimizer.optimize({
+      decisions: stickyDecisions,
       mode,
       budgetTokens: input.budgetTokens,
     })
+    const finalDecisions = applyOutcomeProtections(optimized.decisions, input.blockOutcomes)
     const validation = this.routeValidator.validate({
-      decisions: optimized.decisions,
+      decisions: finalDecisions,
     })
     const routeValidation: ContextAttentionRouteValidation = validation.passed
       ? validation
@@ -460,7 +564,7 @@ export class ContextAttentionRouter {
         }
     const codePruningByBlockId = new Map<string, ContextCodePruningTrace>()
 
-    optimized.decisions.forEach((decision) => {
+    finalDecisions.forEach((decision) => {
       if (isNull(decision.messageIndex)) return
 
       const pruningInput = readCodePruningInput(input.messages[decision.messageIndex])
@@ -483,7 +587,7 @@ export class ContextAttentionRouter {
     const shouldApplyRouting = (mode === 'guarded' || mode === 'active') && validation.passed
 
     if (shouldApplyRouting) {
-      optimized.decisions.forEach((decision) => {
+      finalDecisions.forEach((decision) => {
         ledgerActionsByBlockId.set(decision.blockId, {
           action: decision.ledgerAction,
           reason: decision.reason,
@@ -491,7 +595,7 @@ export class ContextAttentionRouter {
       })
     }
 
-    const trace = optimized.decisions.map((decision) =>
+    const trace = finalDecisions.map((decision) =>
       toTraceEntry(
         decision,
         optimized.optimization,
@@ -503,7 +607,7 @@ export class ContextAttentionRouter {
 
     return {
       messages: shouldApplyRouting
-        ? applyPlans(input.messages, optimized.decisions, codePruningByBlockId, query)
+        ? applyPlans(input.messages, finalDecisions, codePruningByBlockId, query)
         : input.messages,
       trace,
       ledgerActionsByBlockId,
@@ -520,7 +624,7 @@ function buildExceptionFallbackRoute(
   input: ContextAttentionRouterInput,
   error: unknown
 ): ContextAttentionRouterResult {
-  const mode = input.mode ?? 'guarded'
+  const mode = input.mode ?? 'active'
   const violation: ContextAttentionRouteViolation = {
     severity: 'fatal',
     code: 'router-exception',

@@ -1,5 +1,8 @@
 import { BrowserWindow } from 'electron'
 
+import { appResourceRuntime } from '@velaros/core'
+import { isAppResourcePluginId } from '@velaros/core/constants/appResourcePlugins'
+import { AppError } from '@velaros/core/error'
 import type {
   AppResourcePluginCatalog,
   BrowserPageNavigationResult,
@@ -74,8 +77,10 @@ import type {
 } from '@velaros/core/types'
 import { IpcChannel } from '@velaros/ipc'
 
+import type { ConfigService } from '../config/Service'
 import { IpcEndpoint } from '../ipc/Base'
 import { typedIpc } from '../ipc/TypedIpc'
+import type { AppResourcePluginInstaller } from '../resources/AppResourcePluginInstaller'
 import type { AppResourcePluginService } from '../resources/AppResourcePluginService'
 
 import type { SystemService } from './service/SystemService'
@@ -91,12 +96,15 @@ import {
 class SystemIpc extends IpcEndpoint {
   constructor(
     private readonly systemService: SystemService,
-    private readonly appResourcePluginService: AppResourcePluginService
+    private readonly appResourcePluginService: AppResourcePluginService,
+    private readonly appResourcePluginInstaller: AppResourcePluginInstaller,
+    private readonly configService: ConfigService
   ) {
     super()
   }
 
   protected registerHandlers(): void {
+    this.registerAppResourcePluginIpc()
     this.registerBackgroundTaskPushEvents()
     this.registerOverviewIpc()
     this.registerBrowserIpc()
@@ -104,6 +112,49 @@ class SystemIpc extends IpcEndpoint {
     this.registerAppIpc()
     this.registerWorkspaceIpc()
     this.registerGitIpc()
+  }
+
+  /**
+   * 资源插件安装/启停链路。
+   *
+   * install 为长任务：请求立即返回带 downloading 状态的 catalog，
+   * 后续进度和完成态通过 System_AppResourcePluginsChanged 推送。
+   */
+  private registerAppResourcePluginIpc(): void {
+    this.appResourcePluginInstaller.subscribe(() => this.broadcastAppResourcePluginsChanged())
+
+    this.handleResult(IpcChannel.System_InstallAppResourcePlugin, (_event, request) => {
+      if (!isAppResourcePluginId(request?.id)) {
+        throw new AppError('VALIDATION', `未知资源插件：${String(request?.id)}`)
+      }
+
+      // 后台执行；失败会落在 installer 的 failed 状态并随事件推送。
+      void this.appResourcePluginInstaller.install(request.id)
+      return this.appResourcePluginService.listCatalog()
+    })
+
+    this.handleResult(IpcChannel.System_SetAppResourcePluginEnabled, (_event, request) => {
+      if (!isAppResourcePluginId(request?.id)) {
+        throw new AppError('VALIDATION', `未知资源插件：${String(request?.id)}`)
+      }
+
+      const disabled = this.configService.setAppResourcePluginEnabled(
+        request.id,
+        isTrue(request.enabled)
+      )
+      appResourceRuntime.setDisabledPlugins(disabled)
+      const catalog = this.appResourcePluginService.listCatalog()
+      this.broadcastAppResourcePluginsChanged(catalog)
+      return catalog
+    })
+  }
+
+  private broadcastAppResourcePluginsChanged(catalog?: AppResourcePluginCatalog): void {
+    const payload = catalog ?? this.appResourcePluginService.listCatalog()
+    for (const window of BrowserWindow.getAllWindows()) {
+      if (window.isDestroyed() || window.webContents.isDestroyed()) continue
+      typedIpc.renderer.send(window.webContents, IpcChannel.System_AppResourcePluginsChanged, payload)
+    }
   }
 
   private registerBackgroundTaskPushEvents(): void {

@@ -1,16 +1,10 @@
 import { useCallback } from 'react'
 
 import { getDefaultProviderRuntimeConfig } from '@velaros/core/constants/chat'
-import {
-  AgentSkillRoleIds,
-  DefaultAgentSkillPriority,
-  DefaultAgentSkillRoleId,
-} from '@velaros/core/constants/skills'
 import { resolveRunProfileSelectionId } from '@velaros/core/constants/typedFieldAsserts'
 import type { Result } from '@velaros/core/result'
 import type {
   AgentProviderRuntimeConfig,
-  AgentRoleId,
   AutoVerificationMode,
   AuxiliaryModelConfig,
   AuxiliaryModelTaskId,
@@ -23,7 +17,6 @@ import type {
   SystemDefaultEditorId,
   SystemGitConfig,
   SystemProjectDiscoveryConfig,
-  SystemSkillsConfig,
   TeamModelMatrix,
   TeamWorkerModelConfig,
   TeamWorkerType,
@@ -44,7 +37,6 @@ export interface UseSystemConfigActionsReturn {
   setDefaultEditor: (editor: SystemDefaultEditorId) => Promise<Result<void>>
   setProjectDiscoveryConfig: (patch: Partial<SystemProjectDiscoveryConfig>) => Promise<Result<void>>
   setGitConfig: (patch: Partial<SystemGitConfig>) => Promise<Result<void>>
-  setSkillsConfig: (skills: SystemSkillsConfig) => Promise<Result<void>>
   setOpenRouterConfig: (patch: Partial<OpenRouterRoutingConfig>) => Promise<Result<void>>
   setMemoryEmbeddingConfig: (patch: Partial<MemoryEmbeddingConfig>) => Promise<Result<void>>
   setContextSummarizerConfig: (patch: Partial<ContextSummarizerConfig>) => Promise<Result<void>>
@@ -140,15 +132,6 @@ export function useSystemConfigActions({
           privateKeyPath: patch.privateKeyPath?.trim() ?? current.git.privateKeyPath,
           sshKeyPath: patch.sshKeyPath?.trim() ?? current.git.sshKeyPath,
         },
-      })),
-    [persistConfig]
-  )
-
-  const setSkillsConfig = useCallback(
-    async (skills: SystemSkillsConfig): Promise<Result<void>> =>
-      persistConfig((current) => ({
-        ...current,
-        skills: normalizeSkillsConfig(skills),
       })),
     [persistConfig]
   )
@@ -302,20 +285,7 @@ export function useSystemConfigActions({
 
   const setAdvancedRuntimeConfig = useCallback(
     async (patch: Partial<SystemAdvancedRuntimeConfig>): Promise<Result<void>> =>
-      persistConfig((current) => {
-        const contextAttentionRouterMode =
-          patch.contextAttentionRouterMode === 'off' ||
-          patch.contextAttentionRouterMode === 'shadow' ||
-          patch.contextAttentionRouterMode === 'guarded' ||
-          patch.contextAttentionRouterMode === 'active'
-            ? patch.contextAttentionRouterMode
-            : isBoolean(patch.contextAttentionRouterEnabled)
-              ? patch.contextAttentionRouterEnabled
-                ? 'guarded'
-                : 'off'
-              : current.advancedRuntime.contextAttentionRouterMode
-
-        return {
+      persistConfig((current) => ({
           ...current,
           advancedRuntime: {
             ...current.advancedRuntime,
@@ -331,13 +301,10 @@ export function useSystemConfigActions({
             workspaceSandboxEnabled: isBoolean(patch.workspaceSandboxEnabled)
               ? patch.workspaceSandboxEnabled
               : current.advancedRuntime.workspaceSandboxEnabled,
-            contextAttentionRouterEnabled: contextAttentionRouterMode !== 'off',
-            contextAttentionRouterMode,
             permissionConfirmationMode:
               patch.permissionConfirmationMode ?? current.advancedRuntime.permissionConfirmationMode,
           },
-        }
-      }),
+        })),
     [persistConfig]
   )
 
@@ -370,7 +337,6 @@ export function useSystemConfigActions({
     setDefaultEditor,
     setGitConfig,
     setProjectDiscoveryConfig,
-    setSkillsConfig,
     setOpenRouterConfig,
     setMemoryEmbeddingConfig,
     setContextSummarizerConfig,
@@ -387,31 +353,4 @@ export function useSystemConfigActions({
 
 function normalizeStringList(values: string[]): string[] {
   return [...new Set(values.map((value) => value.trim()).filter((value) => !!value))]
-}
-
-function normalizeSkillsConfig(skills: SystemSkillsConfig): SystemSkillsConfig {
-  const knownRoleIds = new Set<AgentRoleId>(AgentSkillRoleIds)
-  const entries = skills.entries
-    .map((skill) => {
-      const roleIds = normalizeStringList(skill.roleIds).filter((roleId): roleId is AgentRoleId =>
-        knownRoleIds.has(roleId as AgentRoleId)
-      )
-
-      return {
-        ...skill,
-        label: skill.label.trim(),
-        description: skill.description.trim(),
-        roleIds: !roleIds.isEmpty ? roleIds : [DefaultAgentSkillRoleId],
-        priority:
-          Number.isFinite(skill.priority) && Number.isInteger(skill.priority)
-            ? skill.priority
-            : DefaultAgentSkillPriority,
-        markdown: skill.markdown.trim(),
-      }
-    })
-    .filter((skill) => !skill.id.isBlank && !skill.label.isBlank && !skill.markdown.isBlank)
-
-  return {
-    entries,
-  }
 }

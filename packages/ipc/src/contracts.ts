@@ -13,6 +13,7 @@ import type {
   ActiveContextGovernanceReport,
   AppOpenWorkbenchWindowRequest,
   AppResourcePluginCatalog,
+  AppResourcePluginId,
   BackendLogNotificationEvent,
   BrowserPageNavigationResult,
   BrowserPageWindowState,
@@ -29,6 +30,7 @@ import type {
   ChatContextRetrievalIndexDiagnostics,
   ChatContextRetrievalIndexDiagnosticsRequest,
   ChatDevSessionUpsertEvent,
+  ChatFolderRegistrySnapshot,
   ChatHookSendTaskEvent,
   ChatLoadOlderMessagesRequest,
   ChatLoadOlderMessagesResponse,
@@ -36,6 +38,7 @@ import type {
   ChatLoadWorkerThreadDetailRequest,
   ChatLoadWorkerThreadDetailResponse,
   ChatPersistSessionWorkspacePayloadsRequest,
+  ChatSaveFolderRegistryRequest,
   ChatSaveSessionStateRequest,
   ChatSendRequest,
   ChatSessionSearchRequest,
@@ -56,6 +59,8 @@ import type {
   ChatWorkspaceCrewPresenceSnapshotRequest,
   ChatWorkspaceCrewSessionClearRequest,
   ChatWorkspaceCrewSessionReconcileRequest,
+  CustomAgentMarketCatalog,
+  CustomSubAgentDescriptor,
   DevWorkbenchAbortRunRequest,
   DevWorkbenchAbortRunResult,
   DevWorkbenchAppendEventRequest,
@@ -107,6 +112,8 @@ import type {
   ScheduledTaskRunTranscript,
   ScheduledTasksChangedEvent,
   ScheduledTaskUpdateInput,
+  SkillMarketCatalog,
+  SkillSummary,
   SystemBackgroundTaskQueryOptions,
   SystemBackgroundTaskRecord,
   SystemBackgroundTasksChangedEvent,
@@ -245,6 +252,30 @@ export interface IpcEventContract<Payload> {
   payload: Payload
 }
 
+export interface SystemInstallAppResourcePluginRequest {
+  id: AppResourcePluginId
+}
+
+export interface SkillIdRequest {
+  id: string
+}
+
+export interface CustomAgentIdRequest {
+  id: string
+}
+
+export interface CustomAgentSaveRequest {
+  /** 覆盖保存已有 agent 时传 id；缺省时从 frontmatter name 派生 slug。 */
+  id?: string
+  /** 完整 markdown 内容（含 frontmatter）。 */
+  content: string
+}
+
+export interface SystemSetAppResourcePluginEnabledRequest {
+  id: AppResourcePluginId
+  enabled: boolean
+}
+
 export interface DevWorkbenchInitSessionBranchRequest {
   workspaceRoot: string
   sessionId: string
@@ -331,6 +362,15 @@ export type IpcRequestContracts = {
   [IpcChannel.Chat_LoadStartupSessionState]: IpcRequestContract<
     void,
     Result<ChatStartupSessionStateResponse>
+  >
+  [IpcChannel.Chat_SaveFolderRegistry]: IpcRequestContract<
+    ChatSaveFolderRegistryRequest,
+    Result<void>
+  >
+  [IpcChannel.Chat_SaveFolderRegistrySync]: IpcRequestContract<ChatSaveFolderRegistryRequest, void>
+  [IpcChannel.Chat_LoadFolderRegistry]: IpcRequestContract<
+    void,
+    Result<Nullable<ChatFolderRegistrySnapshot>>
   >
   [IpcChannel.Chat_SearchSessions]: IpcRequestContract<
     ChatSessionSearchRequest,
@@ -423,6 +463,32 @@ export type IpcRequestContracts = {
     [key: ConfigKeyValue, value: AppConfigMap[ConfigKeyValue]],
     Result<void>
   >
+
+  [IpcChannel.Skill_List]: IpcRequestContract<void, Result<SkillSummary[]>>
+  [IpcChannel.Skill_Read]: IpcRequestContract<SkillIdRequest, Result<string>>
+  [IpcChannel.Skill_Delete]: IpcRequestContract<SkillIdRequest, Result<SkillSummary[]>>
+  [IpcChannel.Skill_ImportFile]: IpcRequestContract<void, Result<Nullable<SkillSummary>>>
+  [IpcChannel.Skill_ExportFile]: IpcRequestContract<SkillIdRequest, Result<boolean>>
+  [IpcChannel.Skill_RevealInFolder]: IpcRequestContract<SkillIdRequest, Result<void>>
+  [IpcChannel.Skill_ListMarket]: IpcRequestContract<void, Result<SkillMarketCatalog>>
+  [IpcChannel.Skill_InstallFromMarket]: IpcRequestContract<SkillIdRequest, Result<void>>
+  [IpcChannel.CustomAgent_List]: IpcRequestContract<void, Result<CustomSubAgentDescriptor[]>>
+  [IpcChannel.CustomAgent_Read]: IpcRequestContract<CustomAgentIdRequest, Result<string>>
+  [IpcChannel.CustomAgent_Save]: IpcRequestContract<
+    CustomAgentSaveRequest,
+    Result<CustomSubAgentDescriptor>
+  >
+  [IpcChannel.CustomAgent_Delete]: IpcRequestContract<
+    CustomAgentIdRequest,
+    Result<CustomSubAgentDescriptor[]>
+  >
+  [IpcChannel.CustomAgent_ImportFile]: IpcRequestContract<
+    void,
+    Result<Nullable<CustomSubAgentDescriptor>>
+  >
+  [IpcChannel.CustomAgent_RevealInFolder]: IpcRequestContract<CustomAgentIdRequest, Result<void>>
+  [IpcChannel.CustomAgent_ListMarket]: IpcRequestContract<void, Result<CustomAgentMarketCatalog>>
+  [IpcChannel.CustomAgent_InstallFromMarket]: IpcRequestContract<CustomAgentIdRequest, Result<void>>
 
   [IpcChannel.Memory_Upsert]: IpcRequestContract<MemoryUpsertInput, Result<MemoryRecord>>
   [IpcChannel.Memory_ApproveCandidate]: IpcRequestContract<string, Result<MemoryRecord>>
@@ -633,6 +699,14 @@ export type IpcRequestContracts = {
   [IpcChannel.System_GetOverview]: IpcRequestContract<SystemSessionRequest, Result<SystemOverview>>
   [IpcChannel.System_ListAppResourcePlugins]: IpcRequestContract<
     void,
+    Result<AppResourcePluginCatalog>
+  >
+  [IpcChannel.System_InstallAppResourcePlugin]: IpcRequestContract<
+    SystemInstallAppResourcePluginRequest,
+    Result<AppResourcePluginCatalog>
+  >
+  [IpcChannel.System_SetAppResourcePluginEnabled]: IpcRequestContract<
+    SystemSetAppResourcePluginEnabledRequest,
     Result<AppResourcePluginCatalog>
   >
   [IpcChannel.System_ListDefaultEditors]: IpcRequestContract<
@@ -852,6 +926,11 @@ export type IpcEventContracts = {
   [IpcChannel.System_WorkspaceRootsChanged]: IpcEventContract<SystemWorkspaceRootsChangedEvent>
   [IpcChannel.System_WorkspaceFilesChanged]: IpcEventContract<SystemWorkspaceFilesChangedEvent>
   [IpcChannel.System_BackgroundTasksChanged]: IpcEventContract<SystemBackgroundTasksChangedEvent>
+  [IpcChannel.System_AppResourcePluginsChanged]: IpcEventContract<AppResourcePluginCatalog>
+  [IpcChannel.Skill_Changed]: IpcEventContract<SkillSummary[]>
+  [IpcChannel.Skill_MarketChanged]: IpcEventContract<SkillMarketCatalog>
+  [IpcChannel.CustomAgent_Changed]: IpcEventContract<CustomSubAgentDescriptor[]>
+  [IpcChannel.CustomAgent_MarketChanged]: IpcEventContract<CustomAgentMarketCatalog>
 }
 
 export type IpcChannelContracts = IpcRequestContracts & IpcEventContracts

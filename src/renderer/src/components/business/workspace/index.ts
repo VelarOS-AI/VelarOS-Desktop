@@ -4,3 +4,5 @@ export type {
   WorkspaceSessionControlVariant,
 } from './workspaceSessionControl.shared'
 export * from './workspaceSessionControl.shared'
+export * from './workspaceSpaceDescriptors'
+export * from './WorkspaceSpaceIcon'

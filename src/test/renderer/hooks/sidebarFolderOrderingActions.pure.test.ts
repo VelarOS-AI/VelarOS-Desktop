@@ -65,6 +65,39 @@ test('setSidebarFolderPinned writes pinned state to folders and their member ses
   assert.equal(next.sessions[0]?.isPinned, true)
 })
 
+test('setSidebarFolderPinned allows multiple folders to stay pinned together', () => {
+  const folderA = {
+    ...createFolder({ id: 'folder-a', kind: 'chat', createdAt: 1 }),
+    memberSessionIds: ['session-a'],
+    activeMemberSessionId: 'session-a',
+  }
+  const folderB = {
+    ...createFolder({ id: 'folder-b', kind: 'chat', createdAt: 2 }),
+    isPinned: true,
+    memberSessionIds: ['session-b'],
+    activeMemberSessionId: 'session-b',
+  }
+  const state: ChatState = {
+    folders: [folderA, folderB],
+    sessions: [
+      createSession({ id: 'session-a', folderId: 'folder-a' }),
+      { ...createSession({ id: 'session-b', folderId: 'folder-b' }), isPinned: true },
+    ],
+    activeFolderId: 'folder-a',
+  }
+
+  const next = setSidebarFolderPinned(state, 'folder-a', true)
+
+  assert.deepEqual(
+    next.folders.filter((folder) => folder.isPinned).map((folder) => folder.id),
+    ['folder-a', 'folder-b']
+  )
+  assert.deepEqual(
+    next.sessions.filter((session) => session.isPinned).map((session) => session.id),
+    ['session-a', 'session-b']
+  )
+})
+
 test('deriveFoldersFromSessions merges ordering metadata for existing folder members', () => {
   const existingFolder = {
     ...createFolder({ id: 'folder-a', kind: 'chat', createdAt: 1 }),

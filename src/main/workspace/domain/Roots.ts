@@ -1,13 +1,9 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
-import { existsSync } from 'node:fs'
+import { existsSync, mkdirSync } from 'node:fs'
 import { rm } from 'node:fs/promises'
-import { isAbsolute, resolve, sep } from 'node:path'
+import { dirname, isAbsolute, resolve } from 'node:path'
 
 import { WorkspaceRootSource } from '@velaros/core/constants/workspaceSpaces'
-import {
-  WorkspaceInternalDirectoryNameSet,
-  WorkspaceInternalEntryNameSet,
-} from '@velaros/core/constants/workspaceVisibility'
 import { AppError } from '@velaros/core/error'
 import type { BrowserSearchEngineId, BrowserSiteContext, WorkspaceRootEntry } from '@velaros/core/types'
 import { resolveBrowserSearchOrNavigationInput } from '@velaros/core/utils/BrowserAddressHelper'
@@ -17,10 +13,21 @@ import { storagePathService } from '../../storage/core/PathService'
 
 const log = Log.tag('WorkspaceRootService')
 
+/**
+ * 成员会话的工作区状态。
+ *
+ * v6 模型不变量（Folder+Session）：一个成员会话 = 一个创建即固定的工作区
+ * （space + 身份键），会话内不存在工作区切换——「切换」发生在 folder 层
+ * （切到另一个成员会话）。据此：
+ * - roots 是「授权备选」列表（workspace_add_root 登记，供派发子 agent 用），
+ *   正常成员至多持有一个与 binding 对应的项目根；
+ * - activeRoot 即该成员 binding 的项目根（system/browser 成员为 null）；
+ * - executionRootOverride/sandboxRootOverride 是单次执行的临时覆盖，不属于 binding。
+ */
 interface WorkspaceSessionState {
   /** renderer/source 会话 id。 */
   sessionId: string
-  /** 每个会话固定拥有的隐藏系统工作区根目录。 */
+  /** 每个成员固定拥有的 scratch 执行根（<member>/workspace，system 空间执行根）。 */
   systemWorkspaceRoot: Nullable<string>
   /** 用户显式添加的项目根目录。 */
   roots: string[]
@@ -521,7 +528,7 @@ class WorkspaceRootService {
     const firstFailure = childResults.find((result) => result.status === 'rejected')
 
     try {
-      const sessionWorkspacePath = storagePathService.getSessionWorkspacePath(sessionId)
+      const sessionWorkspacePath = storagePathService.getMemberSessionPath(sessionId)
       await rm(sessionWorkspacePath, {
         recursive: true,
         force: true,
@@ -568,7 +575,9 @@ class WorkspaceRootService {
 
     const nextState: WorkspaceSessionState = {
       sessionId,
-      systemWorkspaceRoot: storagePathService.getSessionWorkspacePath(sessionId),
+      // v6 布局：system 执行根 = 成员目录下 workspace/ 分区；archive/（聊天存档）在执行根外，
+      // 模型天然不可见，不再依赖保留名黑名单遮掩。目录惰性创建（首次作为执行根时）。
+      systemWorkspaceRoot: storagePathService.getSessionScratchPath(sessionId),
       roots: [],
       activeRoot: null,
       executionRootOverride: null,
@@ -664,31 +673,32 @@ class WorkspaceRootService {
     )
   }
 
-  /** 防止用户把隐藏系统工作区或其内部目录当作普通项目 root 选择。 */
+  /**
+   * 防止把 app 受管的成员会话容器（scratch/archive/browser 分区）当作普通项目 root 选择。
+   * v6 布局下 systemWorkspaceRoot = <member>/workspace，其父级即成员容器目录。
+   */
   private assertRootPathIsSelectable(state: WorkspaceSessionState, resolvedPath: string): void {
     if (!state.systemWorkspaceRoot) return
 
-    const relativePath = getRelativePathInsideRoot(state.systemWorkspaceRoot, resolvedPath)
-    if (!relativePath) return
-
-    if (relativePath === '.') {
-      throw new AppError('PERMISSION', '隐藏系统工作区不能作为项目工作区加入。')
-    }
-
-    const segments = relativePath.split(sep).filter(Boolean)
-    if (
-      segments.some(
-        (segment) =>
-          WorkspaceInternalEntryNameSet.has(segment) || WorkspaceInternalDirectoryNameSet.has(segment)
-      )
-    ) {
-      throw new AppError('PERMISSION', '内部浏览器工作区只能在浏览器模式下单独访问。')
+    const memberContainerPath = dirname(resolve(state.systemWorkspaceRoot))
+    if (getRelativePathInsideRoot(memberContainerPath, resolvedPath)) {
+      throw new AppError('PERMISSION', 'app 受管的会话工作区目录不能作为项目工作区加入。')
     }
   }
 
   /** 判断 childPath 是否等于 parentPath 或位于其内部。 */
   private isSameOrChild(parentPath: string, childPath: string): boolean {
     return isPathInsideRoot(parentPath, childPath)
+  }
+
+  /** 目录惰性物化；创建失败仅记录，真正写文件时调用方会收到更精确的 ENOENT。 */
+  private ensureDirectoryExists(path: string): void {
+    if (existsSync(path)) return
+    try {
+      mkdirSync(path, { recursive: true })
+    } catch (error) {
+      log.debug('failed to materialize execution root directory', { path, error })
+    }
   }
 
   /** 按持久状态判断 root 来源，避免把系统/浏览器/沙箱目录当成项目。 */
@@ -763,12 +773,16 @@ class WorkspaceRootService {
     const activeRoot = this.resolveActiveWorkspaceRoot(state)
     if (activeRoot.path) return activeRoot
 
-    if (state.systemWorkspaceRoot) return this.createResolvedRoot(
+    if (state.systemWorkspaceRoot) {
+      // scratch 执行根惰性物化：状态初始化只记路径，首次真正作为执行根时才建目录。
+      this.ensureDirectoryExists(state.systemWorkspaceRoot)
+      return this.createResolvedRoot(
         state,
         state.systemWorkspaceRoot,
         'system-workspace',
         'system-workspace-fallback'
       )
+    }
 
     return activeRoot
   }

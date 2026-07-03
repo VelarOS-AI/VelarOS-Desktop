@@ -150,9 +150,9 @@ test('GitShadowSnapshotEngine.isAvailable 区分 git 工作树与普通目录', 
 test('GitShadowSnapshotEngine reuses a persistent shadow index per session and root', async () => {
   const storageRoot = await mkdtemp(join(tmpdir(), 'vela-shadow-index-'))
   const originalGetSessionWorkspaceDir =
-    storagePathService.getSessionWorkspaceDir.bind(storagePathService)
+    storagePathService.getSessionArchiveDir.bind(storagePathService)
   try {
-    storagePathService.getSessionWorkspaceDir = (sessionId: string) => join(storageRoot, sessionId)
+    storagePathService.getSessionArchiveDir = (sessionId: string) => join(storageRoot, sessionId)
     const addIndexFiles: string[] = []
     const engine = new GitShadowSnapshotEngine(async (_root, args, extraEnv) => {
       if (args[0] === 'add') {
@@ -174,7 +174,7 @@ test('GitShadowSnapshotEngine reuses a persistent shadow index per session and r
     assert.notEqual(addIndexFiles[0], addIndexFiles[2])
     assert.notEqual(addIndexFiles[0], addIndexFiles[3])
   } finally {
-    storagePathService.getSessionWorkspaceDir = originalGetSessionWorkspaceDir
+    storagePathService.getSessionArchiveDir = originalGetSessionWorkspaceDir
     await rm(storageRoot, { recursive: true, force: true })
   }
 })

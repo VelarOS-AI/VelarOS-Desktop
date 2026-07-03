@@ -1,3 +1,4 @@
+import { recordContextAttentionRecallOutcome } from '@velaros/agent-runtime'
 import type {
   ChatContextReadEvidenceRequest,
   ChatContextReadEvidenceResult,
@@ -175,7 +176,8 @@ class ChatContextRetrievalService {
 
     // member=session：会话即工作区，工具 payload handle 不再做跨 context 可见性闸门；
     // 直接展开（句柄无效时 payloadReader 自然返回 found=false）。
-    if (handleId.startsWith('tool:') || handleId.startsWith('ctx-payload:')) return this.payloadReader.retrieveToolPayload({
+    if (handleId.startsWith('tool:') || handleId.startsWith('ctx-payload:')) {
+      const payload = await this.payloadReader.retrieveToolPayload({
         sessionId,
         handleId,
         retrievalScopeId,
@@ -184,8 +186,12 @@ class ChatContextRetrievalService {
         repeated,
         retrievalCount,
       })
+      recordContextAttentionRecallOutcome(sessionId, { ref: handleId, found: payload.found })
+      return payload
+    }
 
-    if (handleId.startsWith('message:')) return this.payloadReader.retrieveMessagePayload({
+    if (handleId.startsWith('message:')) {
+      const payload = await this.payloadReader.retrieveMessagePayload({
         sessionId,
         handleId,
         retrievalScopeId,
@@ -193,7 +199,11 @@ class ChatContextRetrievalService {
         repeated,
         retrievalCount,
       })
+      recordContextAttentionRecallOutcome(sessionId, { ref: handleId, found: payload.found })
+      return payload
+    }
 
+    recordContextAttentionRecallOutcome(sessionId, { ref: handleId, found: false })
     return {
       handleId,
       sessionId,

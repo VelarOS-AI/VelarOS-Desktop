@@ -1,44 +1,33 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 
 import type {
-  AppResourcePluginCapabilityStatus,
   AppResourcePluginCatalog,
   AppResourcePluginId,
-  AppResourcePluginInstallSource,
   AppResourcePluginRecord,
-  AppResourcePluginStatus,
 } from '@velaros/core/types'
-import type { BadgeProps } from '@velaros/ui/primitives/display/Badge'
 
 import { useResult } from '@hooks/app/useResult'
 import type { MessageKey } from '@/i18n'
 import { useI18n } from '@/i18n'
 import { rendererIpc } from '@/ipc'
 
-type BadgeVariant = NonNullable<BadgeProps['variant']>
+type Translate = (key: MessageKey, params?: Record<string, string>) => string
 
-export interface AppResourcePluginCapabilityViewModel {
-  id: string
-  label: string
-  statusLabel: string
-  badgeVariant: BadgeVariant
-  reason: Nullable<string>
-}
+/** 操作区三态：可下载 / 安装进行中 / 已装可启停。 */
+export type AppResourcePluginActionViewModel =
+  | { kind: 'install'; label: string }
+  | { kind: 'progress'; percent: Nullable<number>; phaseLabel: string }
+  | { kind: 'toggle'; enabled: boolean; label: string }
 
 export interface AppResourcePluginCardViewModel {
   id: AppResourcePluginId
   title: string
   description: string
-  statusLabel: string
-  statusBadgeVariant: BadgeVariant
-  sourceLabel: string
-  installStateLabel: string
   versionLabel: Nullable<string>
-  fallbackLabel: Nullable<string>
-  missingLabel: Nullable<string>
-  installActionLabel: string
-  installActionDisabled: boolean
-  capabilities: AppResourcePluginCapabilityViewModel[]
+  upstreamUrl: string
+  upstreamLabel: string
+  errorLabel: Nullable<string>
+  action: AppResourcePluginActionViewModel
 }
 
 export interface UseAppResourcePluginSettingsReturn {
@@ -46,6 +35,8 @@ export interface UseAppResourcePluginSettingsReturn {
   stateMessage: Nullable<string>
   plugins: AppResourcePluginCardViewModel[]
   refresh(): void
+  install(id: AppResourcePluginId): void
+  setEnabled(id: AppResourcePluginId, enabled: boolean): void
 }
 
 const PluginCopyKeys = {
@@ -63,129 +54,107 @@ const PluginCopyKeys = {
   },
 } as const satisfies Record<AppResourcePluginId, { title: MessageKey; description: MessageKey }>
 
-const CapabilityCopyKeys = {
-  'workbench-code-graph': 'settings.pluginCapabilityWorkbenchCodeGraph',
-  'code-intelligence-tool': 'settings.pluginCapabilityCodeIntelligenceTool',
-  'language-service-fallback': 'settings.pluginCapabilityLanguageServiceFallback',
-  'convert-document-to-markdown': 'settings.pluginCapabilityConvertDocumentToMarkdown',
-  'background-browser-delegate': 'settings.pluginCapabilityBackgroundBrowserDelegate',
-  'foreground-webview-browser': 'settings.pluginCapabilityForegroundWebviewBrowser',
+/** installer 失败原因码 → 用户可读文案。 */
+const InstallErrorCopyKeys = {
+  'manifest-unavailable': 'settings.pluginInstallErrorManifestUnavailable',
+  'manifest-invalid': 'settings.pluginInstallErrorManifestInvalid',
+  'manifest-missing-plugin': 'settings.pluginInstallErrorManifestMissingPlugin',
+  'artifact-unavailable-for-platform': 'settings.pluginInstallErrorArtifactUnavailableForPlatform',
+  'artifact-unavailable': 'settings.pluginInstallErrorArtifactUnavailable',
+  'checksum-mismatch': 'settings.pluginInstallErrorChecksumMismatch',
 } as const satisfies Record<string, MessageKey>
 
-const ReasonCopyKeys = {
-  'built-in-language-services': 'settings.pluginReasonBuiltInLanguageServices',
-  'foreground-webview-browser': 'settings.pluginReasonForegroundWebviewBrowser',
-  'codegraph-resource-missing': 'settings.pluginReasonCodeGraphResourceMissing',
-  'markitdown-resource-missing': 'settings.pluginReasonMarkItDownResourceMissing',
-  'cloakbrowser-resource-missing': 'settings.pluginReasonCloakBrowserResourceMissing',
-} as const satisfies Record<string, MessageKey>
-
-function statusLabelKey(status: AppResourcePluginStatus): MessageKey {
-  switch (status) {
-    case 'available':
-      return 'settings.pluginStatusAvailable'
-    case 'fallback':
-      return 'settings.pluginStatusFallback'
-    case 'missing':
-      return 'settings.pluginStatusMissing'
-  }
+function translateInstallError(error: Nullable<string>, t: Translate): string {
+  const key = error ? InstallErrorCopyKeys[error as keyof typeof InstallErrorCopyKeys] : undefined
+  return t(key ?? 'settings.pluginInstallErrorGeneric')
 }
 
-function statusBadgeVariant(status: AppResourcePluginStatus): BadgeVariant {
-  switch (status) {
-    case 'available':
-      return 'default'
-    case 'fallback':
-      return 'secondary'
-    case 'missing':
-      return 'destructive'
-  }
-}
+/** 安装进行中/失败/常态 → 操作区与错误行。 */
+function buildActionViewModel(
+  plugin: AppResourcePluginRecord,
+  t: Translate
+): { action: AppResourcePluginActionViewModel; errorLabel: Nullable<string> } {
+  const install = plugin.install
 
-function sourceLabelKey(source: AppResourcePluginInstallSource): MessageKey {
-  switch (source) {
-    case 'app-resource':
-      return 'settings.pluginSourceAppResource'
-    case 'node-package':
-      return 'settings.pluginSourceNodePackage'
-    case 'not-installed':
-      return 'settings.pluginSourceNotInstalled'
+  if (install && install.phase !== 'failed') {
+    switch (install.phase) {
+      case 'downloading':
+        return {
+          errorLabel: null,
+          action: isFiniteNumber(install.percent)
+            ? {
+                kind: 'progress',
+                percent: install.percent,
+                phaseLabel: t('settings.pluginInstallPhaseDownloading', {
+                  percent: String(install.percent),
+                }),
+              }
+            : {
+                kind: 'progress',
+                percent: null,
+                phaseLabel: t('settings.pluginInstallPhaseDownloadingIndeterminate'),
+              },
+        }
+      case 'verifying':
+        return {
+          errorLabel: null,
+          action: {
+            kind: 'progress',
+            percent: null,
+            phaseLabel: t('settings.pluginInstallPhaseVerifying'),
+          },
+        }
+      case 'extracting':
+        return {
+          errorLabel: null,
+          action: {
+            kind: 'progress',
+            percent: null,
+            phaseLabel: t('settings.pluginInstallPhaseExtracting'),
+          },
+        }
+    }
   }
-}
 
-function capabilityStatusLabelKey(status: AppResourcePluginCapabilityStatus): MessageKey {
-  switch (status) {
-    case 'available':
-      return 'settings.pluginCapabilityStatusAvailable'
-    case 'fallback':
-      return 'settings.pluginCapabilityStatusFallback'
-    case 'disabled':
-      return 'settings.pluginCapabilityStatusDisabled'
+  if (install?.phase === 'failed') return {
+      errorLabel: t('settings.pluginInstallFailed', {
+        reason: translateInstallError(toNullable(install.error), t),
+      }),
+      action: { kind: 'install', label: t('settings.pluginInstallRetryAction') },
+    }
+
+  if (!plugin.installed) return {
+      errorLabel: null,
+      action: { kind: 'install', label: t('settings.pluginInstallAction') },
+    }
+
+  return {
+    errorLabel: null,
+    action: {
+      kind: 'toggle',
+      enabled: plugin.enabled,
+      label: t('settings.pluginEnableSwitchLabel'),
+    },
   }
-}
-
-function capabilityBadgeVariant(status: AppResourcePluginCapabilityStatus): BadgeVariant {
-  switch (status) {
-    case 'available':
-      return 'default'
-    case 'fallback':
-      return 'secondary'
-    case 'disabled':
-      return 'outline'
-  }
-}
-
-function translateOptionalReason(
-  reason: Nullable<string>,
-  t: (key: MessageKey) => string
-): Nullable<string> {
-  if (!reason) return null
-  const key = ReasonCopyKeys[reason as keyof typeof ReasonCopyKeys]
-  return key ? t(key) : reason
 }
 
 function buildPluginViewModel(
   plugin: AppResourcePluginRecord,
-  t: (key: MessageKey, params?: Record<string, string>) => string
+  t: Translate
 ): AppResourcePluginCardViewModel {
   const copy = PluginCopyKeys[plugin.id]
   const version = plugin.runtime?.version?.trim()
-  const fallbackReason = translateOptionalReason(toNullable(plugin.fallbackReason), t)
-  const missingReason = translateOptionalReason(toNullable(plugin.missingReason), t)
+  const { action, errorLabel } = buildActionViewModel(plugin, t)
 
   return {
     id: plugin.id,
     title: t(copy.title),
     description: t(copy.description),
-    statusLabel: t(statusLabelKey(plugin.status)),
-    statusBadgeVariant: statusBadgeVariant(plugin.status),
-    sourceLabel: t(sourceLabelKey(plugin.installSource)),
-    installStateLabel: plugin.installed
-      ? t('settings.pluginInstalled')
-      : t('settings.pluginNotInstalled'),
-    versionLabel: version
-      ? t('settings.pluginVersion', { version })
-      : t('settings.pluginVersionUnavailable'),
-    fallbackLabel:
-      plugin.fallbackAvailable && fallbackReason
-        ? t('settings.pluginFallbackTemplate', { reason: fallbackReason })
-        : null,
-    missingLabel: missingReason,
-    installActionLabel: plugin.canInstall
-      ? t('settings.pluginInstallAction')
-      : t('settings.pluginInstallActionUnavailable'),
-    installActionDisabled: !plugin.canInstall,
-    capabilities: plugin.capabilities.map((capability) => {
-      const capabilityKey =
-        CapabilityCopyKeys[capability.id as keyof typeof CapabilityCopyKeys]
-      return {
-        id: capability.id,
-        label: capabilityKey ? t(capabilityKey) : capability.id,
-        statusLabel: t(capabilityStatusLabelKey(capability.status)),
-        badgeVariant: capabilityBadgeVariant(capability.status),
-        reason: translateOptionalReason(toNullable(capability.reason), t),
-      }
-    }),
+    versionLabel: version ? t('settings.pluginVersion', { version }) : null,
+    upstreamUrl: plugin.upstreamUrl,
+    upstreamLabel: t('settings.pluginUpstreamLink'),
+    errorLabel,
+    action,
   }
 }
 
@@ -205,6 +174,33 @@ export function useAppResourcePluginSettings(): UseAppResourcePluginSettingsRetu
     refresh()
   }, [refresh])
 
+  // 安装进度与启停结果由主进程实时推送，UI 不需要轮询。
+  useEffect(
+    () =>
+      rendererIpc.settings.onAppResourcePluginsChanged((nextCatalog) => setCatalog(nextCatalog)),
+    []
+  )
+
+  const install = useCallback(
+    (id: AppResourcePluginId): void => {
+      void run(
+        () => rendererIpc.settings.installAppResourcePlugin({ id }),
+        (nextCatalog) => setCatalog(nextCatalog)
+      )
+    },
+    [run]
+  )
+
+  const setEnabled = useCallback(
+    (id: AppResourcePluginId, enabled: boolean): void => {
+      void run(
+        () => rendererIpc.settings.setAppResourcePluginEnabled({ id, enabled }),
+        (nextCatalog) => setCatalog(nextCatalog)
+      )
+    },
+    [run]
+  )
+
   const plugins = useMemo(
     () => (catalog?.plugins ?? []).map((plugin) => buildPluginViewModel(plugin, t)),
     [catalog?.plugins, t]
@@ -218,5 +214,7 @@ export function useAppResourcePluginSettings(): UseAppResourcePluginSettingsRetu
     stateMessage,
     plugins,
     refresh,
+    install,
+    setEnabled,
   }
 }

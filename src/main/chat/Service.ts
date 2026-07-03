@@ -18,12 +18,14 @@ import type {
   ChatCompactContextResponse,
   ChatContextRetrievalIndexDiagnostics,
   ChatContextRetrievalIndexDiagnosticsRequest,
+  ChatFolderRegistrySnapshot,
   ChatLoadOlderMessagesRequest,
   ChatLoadOlderMessagesResponse,
   ChatLoadSessionWorkspacePayloadRequest,
   ChatLoadWorkerThreadDetailRequest,
   ChatLoadWorkerThreadDetailResponse,
   ChatPersistSessionWorkspacePayloadsRequest,
+  ChatSaveFolderRegistryRequest,
   ChatSaveSessionStateRequest,
   ChatSendRequest,
   ChatSessionSearchRequest,
@@ -68,6 +70,7 @@ import { typedIpc } from '../ipc/TypedIpc'
 import { resolveAuxiliaryModelRuntime } from '../model/AuxiliaryModelRuntime'
 import { resolveExecutionChatConfig } from '../model/ExecutionChatConfig'
 import type { ActiveContextStore } from '../storage/chat/ActiveContextStore'
+import { ChatFolderRegistryStore } from '../storage/chat/FolderRegistryStore'
 import type { ChatPayloadStore } from '../storage/chat/PayloadStore'
 import type { ChatStateStore } from '../storage/chat/StateStore'
 
@@ -116,6 +119,8 @@ interface ChatServiceOptions {
  */
 class ChatService {
   private readonly log = Log.tag('ChatService')
+  /** folder 注册表（虚拟文件夹元数据唯一落盘真值）；无状态，直接内部持有。 */
+  private readonly folderRegistryStore = new ChatFolderRegistryStore()
   private readonly modelResolver = new AgentModelResolver()
   private readonly pendingWrites = new Set<Promise<void>>()
   private readonly thinkingTranslationTimeoutMs: number
@@ -686,9 +691,7 @@ class ChatService {
     const write = (async () => {
       const input = payload.snapshot
       if (!input) return
-      await this.sessionStateStore.saveSession(payload.sessionId, input, {
-        activeSessionId: payload.activeSessionId,
-      })
+      await this.sessionStateStore.saveSession(payload.sessionId, input)
       this.recordSessionSavedHookEvent(payload.sessionId, input)
     })()
     return this.trackPendingWrite(write)
@@ -699,13 +702,30 @@ class ChatService {
     try {
       const input = payload.snapshot
       if (!input) return
-      this.sessionStateStore.saveSessionSync(payload.sessionId, input, {
-        activeSessionId: payload.activeSessionId,
-      })
+      this.sessionStateStore.saveSessionSync(payload.sessionId, input)
       this.recordSessionSavedHookEvent(payload.sessionId, input)
     } catch (error) {
       this.log.error('session state sync write failed', { error, sessionId: payload.sessionId })
     }
+  }
+
+  /** 异步整表保存 folder 注册表。 */
+  public handleSaveFolderRegistry(payload: ChatSaveFolderRegistryRequest): Promise<void> {
+    return this.trackPendingWrite(this.folderRegistryStore.save(payload.snapshot))
+  }
+
+  /** 同步保存 folder 注册表（beforeunload sendSync）。 */
+  public handleSaveFolderRegistrySync(payload: ChatSaveFolderRegistryRequest): void {
+    try {
+      this.folderRegistryStore.saveSync(payload.snapshot)
+    } catch (error) {
+      this.log.error('folder registry sync write failed', { error })
+    }
+  }
+
+  /** 启动时加载 folder 注册表；缺失/损坏返回 null，renderer 走成员分组兜底。 */
+  public handleLoadFolderRegistry(): Promise<Nullable<ChatFolderRegistrySnapshot>> {
+    return this.folderRegistryStore.load()
   }
 
   /** 启动时加载全部会话磁盘条目（sessionId + raw data）。 */
@@ -785,9 +805,10 @@ class ChatService {
     }
   }
 
-  /** 启动首屏快速加载最近会话的可显示窗口。 */
+  /** 启动首屏快速加载最近会话的可显示窗口（活跃成员由 folder 注册表决定）。 */
   public async handleLoadStartupSessionState(): Promise<ChatStartupSessionStateResponse> {
-    const response = await this.sessionStateStore.loadStartupSessionState()
+    const activeMemberSessionId = await this.folderRegistryStore.loadActiveMemberSessionId()
+    const response = await this.sessionStateStore.loadStartupSessionState(activeMemberSessionId)
     if (response.activeEntry) {
       this.recordSessionLoadedHookEvent(response.activeEntry, 'startup')
     }

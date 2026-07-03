@@ -11,6 +11,7 @@ import {
   mapSubAgentWorkerPhase,
   preCheckSubAgentDispatch,
   type ResolvedSubAgentTypeConfig,
+  resolveCustomSubAgentTypeConfig,
   resolveReadonlyMode,
   resolveSubAgentTypeConfig,
   type SubAgentGuidanceRelayRegistry,
@@ -22,12 +23,16 @@ import {
 } from '@velaros/agent-runtime'
 import { createChatStreamScopeKey } from '@velaros/core/chat-stream'
 import {
+  type CustomSubAgentDefinition,
+  type CustomSubAgentDescriptor,
   DefaultMaxConcurrentSubAgents,
   DefaultMaxSubAgentsPerExecution,
   DefaultSubAgentSoftDeadlineMs,
+  isSubAgentTypeId,
   resolveSubAgentTypeId,
   SubAgentBlockedToolCategories,
   type SubAgentTypeId,
+  SubAgentTypeIds,
 } from '@velaros/core/constants/subAgent'
 import { expandToolSpaceCategoryList } from '@velaros/core/constants/toolSpacePolicy'
 import { AppError } from '@velaros/core/error'
@@ -55,6 +60,7 @@ import type { WorkspaceCollaborationCoordinator } from '../workspace/collaborati
 import type { WorkspaceSandbox, WorkspaceWritebackInput } from '../workspace/sandbox'
 
 import type { AgentRunner } from './AgentRunner'
+import { SubAgentProgressDigestRecorder } from './SubAgentProgressDigest'
 import { SubAgentProgressLedger } from './SubAgentProgressLedger'
 
 interface SubAgentDispatchRequest {
@@ -161,6 +167,12 @@ interface SubAgentSandboxScope {
   isolatedSandbox: Nullable<WorkspaceSandbox>
 }
 
+/** 文件式自定义子智能体注册表（由 CustomAgentFileStore 实现）。 */
+interface CustomSubAgentRegistry {
+  get(id: string): Nullable<CustomSubAgentDefinition>
+  listDescriptors(): readonly CustomSubAgentDescriptor[]
+}
+
 type DangerousConfirmationStatusSink = (
   status: Extract<ExecutionTaskStatus, 'awaiting_confirmation' | 'running'>,
   summary: string
@@ -239,7 +251,8 @@ class SubAgentDispatcher {
     private readonly configService: ConfigService,
     private readonly guidanceRelayRegistry: SubAgentGuidanceRelayRegistry,
     private readonly workspaceCollaborationCoordinator?: WorkspaceCollaborationCoordinator,
-    private readonly backgroundJobManager?: KernelBackgroundJobManager
+    private readonly backgroundJobManager?: KernelBackgroundJobManager,
+    private readonly customAgentRegistry?: CustomSubAgentRegistry
   ) {}
 
   public bindAgentRunner(agentRunner: AgentRunner): void {
@@ -253,11 +266,14 @@ class SubAgentDispatcher {
     return this.agentRunner
   }
 
-  /** 取得（或惰性创建）某次执行的并发信号量。 */
+  /** 取得（或惰性创建）某次执行的并发信号量；上限取配置（advancedRuntime.maxConcurrentSubAgents）。 */
   private getSemaphore(executionKey: string): Semaphore {
     const existing = this.semaphores.get(executionKey)
     if (existing) return existing
-    const created = new Semaphore(DefaultMaxConcurrentSubAgents)
+    const limit =
+      this.configService.systemConfig.advancedRuntime?.maxConcurrentSubAgents ??
+      DefaultMaxConcurrentSubAgents
+    const created = new Semaphore(limit)
     this.semaphores.set(executionKey, created)
     return created
   }
@@ -290,13 +306,27 @@ class SubAgentDispatcher {
       ? this.buildResumeDispatchRequest(request, existingSession!)
       : request
 
-    const subagentType = resolveSubAgentTypeId(
-      dispatchRequest.input.subagentType,
-      'general',
-      'dispatch_agent.subagentType'
-    )
-    const readonlyMode = resolveReadonlyMode(subagentType, dispatchRequest.input.readonly)
-    const typeConfig = this.resolveEffectiveTypeConfig(subagentType, readonlyMode)
+    const requestedType = dispatchRequest.input.subagentType?.trim()
+    const customAgent =
+      requestedType && !isSubAgentTypeId(requestedType)
+        ? this.customAgentRegistry?.get(requestedType) ?? null
+        : null
+    if (requestedType && !isSubAgentTypeId(requestedType) && !customAgent) return this.formatTaskResult(
+        buildSubAgentTaskResult({
+          threadId: requestedThreadId ?? `subagent:${randomUUID()}`,
+          text: this.formatUnknownSubagentTypeMessage(requestedType),
+          status: 'failed',
+        })
+      )
+
+    const subagentType = customAgent
+      ? customAgent.base
+      : resolveSubAgentTypeId(requestedType, 'general', 'dispatch_agent.subagentType')
+    const readonlyOverride = isBoolean(dispatchRequest.input.readonly)
+      ? dispatchRequest.input.readonly
+      : customAgent?.readonly ?? undefined
+    const readonlyMode = resolveReadonlyMode(subagentType, readonlyOverride)
+    const typeConfig = this.resolveEffectiveTypeConfig(subagentType, readonlyMode, customAgent)
     const initialToolCategories = this.resolveInitialToolCategories(
       dispatchRequest,
       typeConfig,
@@ -361,7 +391,7 @@ class SubAgentDispatcher {
       `${typeConfig.subagentType} sub-agent`
 
     const signature = this.progressLedger.buildSignature(
-      typeConfig.subagentType,
+      this.resolveTypeKey(typeConfig),
       dispatchRequest.input.prompt,
       dispatchRequest.input.description
     )
@@ -403,7 +433,8 @@ class SubAgentDispatcher {
       hasVisibleOutput: false,
       hasToolUse: false,
     }
-    const workerEvents = this.attachRetryProbe(
+    const progressDigest = new SubAgentProgressDigestRecorder()
+    const workerEvents = this.attachWorkerProbes(
       request.events.forWorkerExecution({
         threadId,
         activationId,
@@ -413,10 +444,11 @@ class SubAgentDispatcher {
         roleId: typeConfig.roleId,
         phase: workerPhase,
       }),
-      retryState
+      retryState,
+      progressDigest
     )
 
-    const resolvedModel = dispatchRequest.input.model?.trim() || null
+    const resolvedModel = dispatchRequest.input.model?.trim() || customAgent?.model || null
     const statusBase = {
       request: dispatchRequest,
       threadId,
@@ -467,6 +499,7 @@ class SubAgentDispatcher {
         model: resolvedModel,
         routeCategory: this.resolveRouteCategory(dispatchRequest, typeConfig),
         agentName,
+        request: { custom_agent_id: typeConfig.customAgentId ?? undefined },
       })
     }
 
@@ -561,6 +594,7 @@ class SubAgentDispatcher {
         resolvedModel,
         retryState,
         backgroundJobId,
+        progressDigest,
       }).catch(() => undefined)
       return this.formatTaskResult(
         buildSubAgentTaskResult({
@@ -588,6 +622,7 @@ class SubAgentDispatcher {
       resolvedModel,
       retryState,
       backgroundJobId: null,
+      progressDigest,
     })
   }
 
@@ -608,6 +643,7 @@ class SubAgentDispatcher {
     resolvedModel: Nullable<string>
     retryState: SubAgentRetryState
     backgroundJobId: Nullable<string>
+    progressDigest: SubAgentProgressDigestRecorder
   }): Promise<string> {
     const executionKey = args.statusBase.executionKey
     const semaphore = this.getSemaphore(executionKey)
@@ -621,7 +657,7 @@ class SubAgentDispatcher {
         description: args.request.input.description?.trim() || null,
         prompt: args.request.input.prompt,
         agentName: args.statusBase.agentName,
-        subagentType: args.typeConfig.subagentType,
+        subagentType: this.resolveTypeKey(args.typeConfig),
       })
       const asyncThreadKey = this.asyncThreadKey(executionKey, args.threadId)
       if (this.cancelledAsyncThreads.delete(asyncThreadKey)) {
@@ -629,6 +665,13 @@ class SubAgentDispatcher {
       }
       this.sessionStore.setStatus(args.threadId, 'running')
       this.emitWorkerStatus({ ...args.statusBase, status: 'running', summary: args.title })
+
+      if (args.backgroundJobId && this.backgroundJobManager) {
+        const jobId = args.backgroundJobId
+        args.progressDigest.bindSink((chunk) =>
+          void this.backgroundJobManager?.appendOutput(jobId, chunk)
+        )
+      }
 
       const rawText = await this.runWithOptionalWriteLease(
         args.request,
@@ -666,7 +709,7 @@ class SubAgentDispatcher {
 
       if (!args.isResume) {
         this.progressLedger.recordFinding(executionKey, {
-          type: args.typeConfig.subagentType,
+          type: this.resolveTypeKey(args.typeConfig),
           title: args.title,
           summary: rawText,
         })
@@ -707,7 +750,7 @@ class SubAgentDispatcher {
       const message = appError.message
       const taskResult = buildSubAgentTaskResult({
         threadId: args.threadId,
-        text: message,
+        text: `${message}\n\n${this.formatFailureRedispatchGuidance(args.threadId)}`,
         status: 'failed',
       })
       this.sessionStore.appendRunResult(args.threadId, taskResult)
@@ -821,7 +864,11 @@ class SubAgentDispatcher {
       ...request,
       input: {
         ...request.input,
-        subagentType: request.input.subagentType ?? storedRequest.subagent_type,
+        // 自定义 agent 会话续跑时优先还原 custom id（stored subagent_type 只是它的 base）。
+        subagentType:
+          request.input.subagentType ??
+          toOptional(storedRequest.custom_agent_id) ??
+          storedRequest.subagent_type,
         toolScope: request.input.toolScope ?? storedRequest.tool_scope ?? 'type_default',
         toolCategories: request.input.toolCategories ?? storedToolCategories,
         readonly: isBoolean(request.input.readonly)
@@ -855,6 +902,12 @@ class SubAgentDispatcher {
 
     if (session.subagent_type !== typeConfig.subagentType) return reject(
         `threadId 属于 sub-agent type "${session.subagent_type}"，当前请求是 "${typeConfig.subagentType}"`
+      )
+
+    const storedCustomAgentId = session.request.custom_agent_id ?? null
+    const currentCustomAgentId = typeConfig.customAgentId ?? null
+    if (storedCustomAgentId !== currentCustomAgentId) return reject(
+        `threadId 属于自定义 agent "${storedCustomAgentId ?? '（无）'}"，当前请求是 "${currentCustomAgentId ?? '（无）'}"`
       )
 
     if (session.status === 'failed' || session.status === 'aborted') return reject(
@@ -935,11 +988,33 @@ class SubAgentDispatcher {
 
   private resolveEffectiveTypeConfig(
     subagentType: SubAgentTypeId,
-    readonlyMode: boolean
+    readonlyMode: boolean,
+    customAgent?: Nullable<CustomSubAgentDefinition>
   ): ResolvedSubAgentTypeConfig {
-    const base = resolveSubAgentTypeConfig(subagentType)
+    const base = customAgent
+      ? resolveCustomSubAgentTypeConfig(customAgent)
+      : resolveSubAgentTypeConfig(subagentType)
     if (!readonlyMode) return base
     return { ...base, writeScope: null }
+  }
+
+  /** 派发时展示/记账用的类型键：自定义 agent 用其 id，内置类型用类型名。 */
+  private resolveTypeKey(typeConfig: ResolvedSubAgentTypeConfig): string {
+    return typeConfig.customAgentId ?? typeConfig.subagentType
+  }
+
+  private formatUnknownSubagentTypeMessage(requestedType: string): string {
+    const customIds = (this.customAgentRegistry?.listDescriptors() ?? []).map(
+      (descriptor) => descriptor.id
+    )
+    return [
+      `未知的 subagent_type："${requestedType}"。`,
+      `内置类型：${SubAgentTypeIds.join(', ')}。`,
+      customIds.isEmpty
+        ? '当前没有已安装的自定义子智能体。'
+        : `已安装的自定义子智能体：${customIds.join(', ')}。`,
+      '请改用上述类型之一，或直接自行完成该任务。',
+    ].join('\n')
   }
 
   private resolveRouteCategory(
@@ -983,13 +1058,16 @@ class SubAgentDispatcher {
     return controller.signal
   }
 
-  private attachRetryProbe(
+  private attachWorkerProbes(
     workerEvents: ExecutionEventBus,
-    retryState: SubAgentRetryState
+    retryState: SubAgentRetryState,
+    progressDigest: SubAgentProgressDigestRecorder
   ): ExecutionEventBus {
     if (!isFunction(workerEvents.withAgentTap)) return workerEvents
 
     return workerEvents.withAgentTap((event: AgentEvent) => {
+      progressDigest.record(event)
+
       if (event.type === 'text-delta' && event.text) {
         retryState.hasVisibleOutput = true
         return
@@ -1037,7 +1115,8 @@ class SubAgentDispatcher {
       input: args.request.input.prompt,
       summary: args.summary,
       error: args.error,
-      subagentType: args.typeConfig.subagentType,
+      subagentType: this.resolveTypeKey(args.typeConfig),
+      customAgentName: toNullable(args.typeConfig.customAgentName),
       mode: args.dispatchMode,
       model: toNullable(args.resolvedModel ?? args.request.input.model),
       result: args.result,
@@ -1064,7 +1143,8 @@ class SubAgentDispatcher {
       timestamp,
       input: args.request.input.prompt,
       summary: args.summary,
-      subagentType: args.typeConfig.subagentType,
+      subagentType: this.resolveTypeKey(args.typeConfig),
+      customAgentName: toNullable(args.typeConfig.customAgentName),
       mode: args.dispatchMode,
       model: toNullable(args.resolvedModel ?? args.request.input.model),
       chatEvent: {
@@ -1102,6 +1182,20 @@ class SubAgentDispatcher {
       ],
       createdAt: timestamp,
     }
+  }
+
+  /**
+   * 失败后的结构化重派引导：给父 Agent 明确的收敛路径，同时提醒熔断规则，
+   * 防止"原样重发直到成功"的滥用循环。
+   */
+  private formatFailureRedispatchGuidance(threadId: string): string {
+    return [
+      '下一步建议（按优先级）：',
+      '1. 优先自行接手剩余工作——多数失败任务由主 Agent 直接完成更快。',
+      `2. 若属临时性错误（网络/超时），可带 thread_id="${threadId}" 续跑复用已有上下文。`,
+      '3. 若疑似模型能力不足，可换 model 或 route_category 重派一次；换角度重新拆分任务也算有效路径。',
+      '注意：相同 prompt 的重复派发会被熔断拒跑，不要原样重发。',
+    ].join('\n')
   }
 
   private formatTransientRetryStatus(error: AppError, attempt: number): string {
@@ -1672,7 +1766,9 @@ class SubAgentDispatcher {
   ): string {
     return [
       `子任务：${title}`,
-      `类型：${typeConfig.subagentType}`,
+      typeConfig.customAgentId
+        ? `类型：${typeConfig.customAgentName ?? typeConfig.customAgentId}（自定义 agent "${typeConfig.customAgentId}"，base: ${typeConfig.subagentType}）`
+        : `类型：${typeConfig.subagentType}`,
       readonlyMode ? '模式：只读（不得修改工作区文件）。' : null,
       `初始授权工具分类：${toolCategories.join(', ')}`,
       input.description?.trim() ? `说明：${input.description.trim()}` : null,
@@ -1778,7 +1874,7 @@ class SubAgentDispatcher {
     if (backgroundJobId) {
       lines.push(`后台 job id: ${backgroundJobId}`)
       lines.push(
-        `需要查看后台输出时，调用 read_background_job_output(job_id="${backgroundJobId}")；需要收束结果时，调用 wait_background_jobs(job_ids=["${backgroundJobId}"])。`
+        `需要查看后台输出时，调用 read_background_job_output(job_id="${backgroundJobId}")——它会返回子 Agent 运行中的实时进展轨迹（工具调用/失败）；需要收束结果时，调用 wait_background_jobs(job_ids=["${backgroundJobId}"])。`
       )
     }
     lines.push(

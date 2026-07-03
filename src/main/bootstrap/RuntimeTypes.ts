@@ -16,6 +16,10 @@ import type {
 import type { RunContext } from '../agent/context/RunContext'
 import type { ToolContextBuilder } from '../agent/context/ToolContext'
 import type { ModelRuntime } from '../agent/ModelRuntime'
+import type { CustomAgentFileStore } from '../agent/custom-agents/CustomAgentFileStore'
+import type { CustomAgentMarketClient } from '../agent/custom-agents/CustomAgentMarketClient'
+import type { SkillFileStore } from '../agent/skills/SkillFileStore'
+import type { SkillMarketClient } from '../agent/skills/SkillMarketClient'
 import type { SubAgentDispatcher } from '../agent/SubAgentDispatcher'
 import type { ChatService } from '../chat/Service'
 import type { ConfigService } from '../config/Service'
@@ -29,6 +33,7 @@ import type { VelarHookRuntime } from '../hooks/VelarHookRuntime'
 import type { KnowledgeService } from '../knowledge/Service'
 import type { MemoryService } from '../memory/Service'
 import type { ModelService } from '../model/Service'
+import type { AppResourcePluginInstaller } from '../resources/AppResourcePluginInstaller'
 import type { AppResourcePluginService } from '../resources/AppResourcePluginService'
 import type { ScheduledTaskService } from '../scheduler/ScheduledTaskService'
 import type { SystemDomainService } from '../system/domain/Service'
@@ -75,6 +80,16 @@ interface ServiceBundle {
   scheduledTaskService: ScheduledTaskService
   /** 工具注册、目录和启用状态。 */
   toolService: ToolService
+  /** 文件式技能仓库（storage/skills）。 */
+  skillFileStore: SkillFileStore
+  /** 文件式自定义子智能体仓库（storage/agents）。 */
+  customAgentFileStore: CustomAgentFileStore
+  /** 自定义 agent 市场客户端（远端 manifest + 安装）。 */
+  customAgentMarketClient: CustomAgentMarketClient
+  /** 技能市场客户端（远端 manifest + 安装）。 */
+  skillMarketClient: SkillMarketClient
+  /** 应用托管资源插件下载安装器。 */
+  appResourcePluginInstaller: AppResourcePluginInstaller
   /** 应用托管资源插件状态目录。 */
   appResourcePluginService: AppResourcePluginService
   /** Agent 执行入口；需要在进程退出前 flush 节流持久化。 */

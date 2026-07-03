@@ -804,23 +804,23 @@ class ActiveContextStore {
     return `${input.kind}:${scope}:${scope === 'workspace' ? workspaceKey : sessionId}`
   }
 
-  /** 隐藏系统工作区下 active-context 文件绝对路径。 */
+  /** 成员 archive/ 存档区下 active-context 文件绝对路径。 */
   private getFilePath(sessionId: string): string {
     return join(
-      storagePathService.getSessionWorkspacePath(sessionId.trim()),
+      storagePathService.getSessionArchivePath(sessionId.trim()),
       activeContextStoreFile.fileName
     )
   }
 
   private async removeSessionWorkspaceIfEmpty(sessionId: string): Promise<void> {
-    await rmdir(storagePathService.getSessionWorkspacePath(sessionId.trim())).catch(() => undefined)
+    await rmdir(storagePathService.getSessionArchivePath(sessionId.trim())).catch(() => undefined)
   }
 
   private removeSessionWorkspaceIfEmptySync(sessionId: string): void {
     try {
-      rmdirSync(storagePathService.getSessionWorkspacePath(sessionId.trim()))
+      rmdirSync(storagePathService.getSessionArchivePath(sessionId.trim()))
     } catch {
-      // arch-guard:silent-catch-ok 非空或已删除的 session workspace 仍可能由其他 store 持有。
+      // arch-guard:silent-catch-ok 非空或已删除的存档区仍可能由其他 store 持有。
     }
   }
 

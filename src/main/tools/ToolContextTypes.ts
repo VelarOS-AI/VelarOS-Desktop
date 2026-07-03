@@ -1,7 +1,6 @@
 import type { ModelMessage } from 'ai'
 
 import type { ContextPayloadStore, ToolCapabilityPage } from '@velaros/agent-runtime'
-import type { SubAgentTypeId } from '@velaros/core/constants/subAgent'
 import type { Logger } from '@velaros/core/logger'
 import type {
   AgentDelegationContract,
@@ -112,6 +111,8 @@ export interface ToolSkillsApi {
   listRoleSkills: () => AgentSkillDescriptor[]
   /** 读取当前角色可见技能正文；不可见或不存在时返回 null。 */
   readRoleSkill: (skillId: string) => Nullable<ToolRoleSkillReadResult>
+  /** 本轮是否被用户显式选中（/ 手动加载）；选中的技能自动加载时无需再确认。 */
+  isSkillSelected?: (skillId: string) => boolean
 }
 
 export interface ToolBackgroundJobOutputSnapshot {
@@ -471,7 +472,8 @@ export interface SubAgentOptions {
 /** dispatch_agent 工具入参（ToolContext 派发入口）。 */
 export interface SubAgentDispatchInput {
   agentName?: string
-  subagentType?: SubAgentTypeId
+  /** 内置类型 id 或文件式自定义 agent id；由 SubAgentDispatcher 派发时校验。 */
+  subagentType?: string
   toolScope?: 'type_default' | 'inherit' | 'custom'
   toolCategories?: ToolCategoryId[]
   prompt: string

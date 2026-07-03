@@ -1,0 +1,312 @@
+import { useCallback, useEffect, useMemo, useState } from 'react'
+
+import type {
+  CustomAgentMarketCatalog,
+  CustomAgentMarketEntry,
+  CustomSubAgentDescriptor,
+} from '@velaros/core/types'
+
+import { useResult } from '@hooks/app/useResult'
+import type { MessageKey } from '@/i18n'
+import { useI18n } from '@/i18n'
+import { rendererIpc } from '@/ipc'
+
+type Translate = (key: MessageKey, params?: Record<string, string>) => string
+
+export interface CustomAgentCardViewModel {
+  id: string
+  name: string
+  description: string
+  baseLabel: string
+  updatedLabel: string
+}
+
+export interface CustomAgentMarketCardViewModel {
+  id: string
+  name: string
+  description: string
+  versionLabel: string
+  action:
+    | { kind: 'install'; label: string }
+    | { kind: 'update'; label: string }
+    | { kind: 'installed'; label: string }
+    | { kind: 'busy'; label: string }
+  errorLabel: Nullable<string>
+}
+
+export interface CustomAgentEditorViewModel {
+  open: boolean
+  /** null 表示新建。 */
+  id: Nullable<string>
+  content: string
+  errorLabel: Nullable<string>
+  saving: boolean
+}
+
+export interface UseCustomAgentSettingsReturn {
+  loading: boolean
+  agents: CustomAgentCardViewModel[]
+  market: CustomAgentMarketCardViewModel[]
+  marketErrorLabel: Nullable<string>
+  preview: { open: boolean; title: string; content: string }
+  editor: CustomAgentEditorViewModel
+  openPreview(id: string): void
+  closePreview(): void
+  openCreateEditor(): void
+  openEditEditor(id: string): void
+  closeEditor(): void
+  setEditorContent(content: string): void
+  saveEditor(): void
+  importFile(): void
+  deleteAgent(id: string): void
+  revealAgent(id: string): void
+  installFromMarket(id: string): void
+  refresh(): void
+}
+
+/** 新建自定义 agent 的起始模板：frontmatter 必填项 + 提示词骨架。 */
+const NewAgentTemplate = [
+  '---',
+  'name: My Agent',
+  'description: 一句话说明这个 agent 擅长什么、什么情况下才该派它',
+  'base: general',
+  '# tools: workspace-inspect, web',
+  '# model: <可选，覆盖模型 id>',
+  '# readonly: true',
+  '---',
+  '',
+  '在这里写这个子 agent 的系统提示词：职责、工作方式、输出要求。',
+  '',
+].join('\n')
+
+const CustomAgentErrorCopyKeys = {
+  'agent-frontmatter-name-missing': 'settings.agentErrorFrontmatterName',
+  'agent-frontmatter-description-missing': 'settings.agentErrorFrontmatterDescription',
+  'agent-body-empty': 'settings.agentErrorBodyEmpty',
+  'agent-import-unreadable': 'settings.agentErrorImportUnreadable',
+  'agent-market-unavailable': 'settings.agentErrorMarketUnavailable',
+  'agent-manifest-invalid': 'settings.agentErrorManifestInvalid',
+  'agent-market-entry-missing': 'settings.agentErrorEntryMissing',
+  'agent-checksum-mismatch': 'settings.agentErrorChecksumMismatch',
+} as const satisfies Record<string, MessageKey>
+
+function translateAgentError(error: Nullable<string>, t: Translate): string {
+  if (error?.startsWith('agent-base-invalid')) return t('settings.agentErrorBaseInvalid')
+  if (error?.startsWith('agent-id-conflicts-builtin')) return t('settings.agentErrorIdConflictsBuiltin')
+  const key = error
+    ? CustomAgentErrorCopyKeys[error as keyof typeof CustomAgentErrorCopyKeys]
+    : undefined
+  return key ? t(key) : (error ?? t('settings.agentErrorGeneric'))
+}
+
+function buildCardViewModel(
+  agent: CustomSubAgentDescriptor,
+  t: Translate,
+  locale: string
+): CustomAgentCardViewModel {
+  return {
+    id: agent.id,
+    name: agent.name,
+    description: agent.description,
+    baseLabel: t('settings.agentBaseLabel', { base: agent.base }),
+    updatedLabel: t('settings.agentUpdatedAt', {
+      date: new Date(agent.updatedAt).toLocaleDateString(locale),
+    }),
+  }
+}
+
+function buildMarketViewModel(
+  entry: CustomAgentMarketEntry,
+  t: Translate
+): CustomAgentMarketCardViewModel {
+  const busy = entry.install?.phase === 'installing'
+  const failed = entry.install?.phase === 'failed'
+
+  const action: CustomAgentMarketCardViewModel['action'] = busy
+    ? { kind: 'busy', label: t('settings.agentInstallingLabel') }
+    : entry.installState === 'installed' && !failed
+      ? { kind: 'installed', label: t('settings.agentInstalledBadge') }
+      : entry.installState === 'update-available'
+        ? { kind: 'update', label: t('settings.agentUpdateAction') }
+        : { kind: 'install', label: t('settings.agentInstallAction') }
+
+  return {
+    id: entry.id,
+    name: entry.name,
+    description: entry.description,
+    versionLabel: t('settings.agentVersion', { version: entry.version }),
+    action,
+    errorLabel: failed
+      ? t('settings.agentInstallFailed', {
+          reason: translateAgentError(toNullable(entry.install?.error), t),
+        })
+      : null,
+  }
+}
+
+export function useCustomAgentSettings(): UseCustomAgentSettingsReturn {
+  const { t, locale } = useI18n()
+  const { run, loading } = useResult()
+  const [descriptors, setDescriptors] = useState<CustomSubAgentDescriptor[]>([])
+  const [marketCatalog, setMarketCatalog] = useState<Nullable<CustomAgentMarketCatalog>>(null)
+  const [marketError, setMarketError] = useState<Nullable<string>>(null)
+  const [previewState, setPreviewState] = useState<Nullable<{ title: string; content: string }>>(
+    null
+  )
+  const [editorState, setEditorState] = useState<
+    Nullable<{ id: Nullable<string>; content: string; error: Nullable<string>; saving: boolean }>
+  >(null)
+
+  const refreshMarket = useCallback((): void => {
+    void rendererIpc.customAgent.listCustomAgentMarket().then((result) => {
+      if (result.ok) {
+        setMarketCatalog(result.data)
+        setMarketError(null)
+      } else {
+        setMarketError(result.error.message)
+      }
+    })
+  }, [])
+
+  const refresh = useCallback((): void => {
+    void run(
+      () => rendererIpc.customAgent.listCustomAgents(),
+      (agents) => setDescriptors(agents)
+    )
+    refreshMarket()
+  }, [refreshMarket, run])
+
+  useEffect(() => {
+    refresh()
+  }, [refresh])
+
+  useEffect(
+    () => rendererIpc.customAgent.onCustomAgentsChanged((agents) => setDescriptors(agents)),
+    []
+  )
+  useEffect(
+    () =>
+      rendererIpc.customAgent.onCustomAgentMarketChanged((catalog) => {
+        setMarketCatalog(catalog)
+        setMarketError(null)
+      }),
+    []
+  )
+
+  const openPreview = useCallback(
+    (id: string): void => {
+      const agent = descriptors.find((candidate) => candidate.id === id)
+      void run(
+        () => rendererIpc.customAgent.readCustomAgent({ id }),
+        (content) => setPreviewState({ title: agent?.name ?? id, content })
+      )
+    },
+    [descriptors, run]
+  )
+
+  const closePreview = useCallback((): void => setPreviewState(null), [])
+
+  const openCreateEditor = useCallback((): void => {
+    setEditorState({ id: null, content: NewAgentTemplate, error: null, saving: false })
+  }, [])
+
+  const openEditEditor = useCallback(
+    (id: string): void => {
+      void run(
+        () => rendererIpc.customAgent.readCustomAgent({ id }),
+        (content) => setEditorState({ id, content, error: null, saving: false })
+      )
+    },
+    [run]
+  )
+
+  const closeEditor = useCallback((): void => setEditorState(null), [])
+
+  const setEditorContent = useCallback((content: string): void => {
+    setEditorState((state) => (state ? { ...state, content, error: null } : state))
+  }, [])
+
+  const saveEditor = useCallback((): void => {
+    setEditorState((state) => {
+      if (!state || state.saving) return state
+      void rendererIpc.customAgent
+        .saveCustomAgent({ id: state.id ?? undefined, content: state.content })
+        .then((result) => {
+          if (result.ok) {
+            setEditorState(null)
+            return
+          }
+          setEditorState((current) =>
+            current ? { ...current, saving: false, error: result.error.message } : current
+          )
+        })
+      return { ...state, saving: true, error: null }
+    })
+  }, [])
+
+  const importFile = useCallback((): void => {
+    void run(
+      () => rendererIpc.customAgent.importCustomAgentFile(),
+      () => undefined
+    )
+  }, [run])
+
+  const deleteAgent = useCallback(
+    (id: string): void => {
+      void run(
+        () => rendererIpc.customAgent.deleteCustomAgent({ id }),
+        (agents) => setDescriptors(agents)
+      )
+    },
+    [run]
+  )
+
+  const revealAgent = useCallback((id: string): void => {
+    void rendererIpc.customAgent.revealCustomAgentInFolder({ id })
+  }, [])
+
+  const installFromMarket = useCallback((id: string): void => {
+    void rendererIpc.customAgent.installCustomAgentFromMarket({ id })
+  }, [])
+
+  const agents = useMemo(
+    () => descriptors.map((descriptor) => buildCardViewModel(descriptor, t, locale)),
+    [descriptors, locale, t]
+  )
+  const market = useMemo(
+    () => (marketCatalog?.entries ?? []).map((entry) => buildMarketViewModel(entry, t)),
+    [marketCatalog?.entries, t]
+  )
+  const marketErrorLabel = marketError ? translateAgentError(marketError, t) : null
+
+  return {
+    loading,
+    agents,
+    market,
+    marketErrorLabel,
+    preview: {
+      open: isPresent(previewState),
+      title: previewState?.title ?? '',
+      content: previewState?.content ?? '',
+    },
+    editor: {
+      open: isPresent(editorState),
+      id: editorState?.id ?? null,
+      content: editorState?.content ?? '',
+      errorLabel: editorState?.error ? translateAgentError(editorState.error, t) : null,
+      saving: editorState?.saving ?? false,
+    },
+    openPreview,
+    closePreview,
+    openCreateEditor,
+    openEditEditor,
+    closeEditor,
+    setEditorContent,
+    saveEditor,
+    importFile,
+    deleteAgent,
+    revealAgent,
+    installFromMarket,
+    refresh,
+  }
+}

@@ -14,7 +14,6 @@ import { join } from 'node:path'
 
 import { test } from 'bun:test'
 
-import { WorkspaceInternalDirectoryNames } from '@velaros/core/constants/workspaceVisibility'
 import { AppError } from '@velaros/core/error'
 
 import { storagePathService } from '../../../main/storage/core/PathService'
@@ -23,29 +22,29 @@ import { WorkspaceRootService } from '../../../main/workspace/domain/Roots'
 
 test('WorkspaceRootService blocks internal browser directories from normal workspace selection', async () => {
   const rootDir = await mkdtemp(join(tmpdir(), 'vela-workspace-root-'))
+  const originalGetMemberSessionPath =
+    storagePathService.getMemberSessionPath.bind(storagePathService)
   const originalGetSessionWorkspacePath =
-    storagePathService.getSessionWorkspacePath.bind(storagePathService)
+    storagePathService.getSessionScratchPath.bind(storagePathService)
   const originalGetSessionWorkspaceDir =
-    storagePathService.getSessionWorkspaceDir.bind(storagePathService)
+    storagePathService.getSessionScratchDir.bind(storagePathService)
 
   try {
-    storagePathService.getSessionWorkspacePath = (sessionId: string) => join(rootDir, sessionId)
-    storagePathService.getSessionWorkspaceDir = (sessionId: string) => join(rootDir, sessionId)
+    storagePathService.getMemberSessionPath = (sessionId: string) => join(rootDir, sessionId)
+    storagePathService.getSessionScratchPath = (sessionId: string) =>
+      join(rootDir, sessionId, 'workspace')
+    storagePathService.getSessionScratchDir = (sessionId: string) =>
+      join(rootDir, sessionId, 'workspace')
 
     const service = new WorkspaceRootService()
-    const browserRootPath = join(
-      rootDir,
-      'session-1',
-      WorkspaceInternalDirectoryNames.BROWSER_WORKSPACES,
-      'docs-openai-com-a1b2c3d4'
-    )
+    const browserRootPath = join(rootDir, 'session-1', 'browser', 'docs-openai-com-a1b2c3d4')
 
     assert.throws(
       () => service.addRoot('session-1', browserRootPath),
       (error: any) =>
         error instanceof AppError &&
         error.code === 'PERMISSION' &&
-        error.message.includes('浏览器模式')
+        error.message.includes('项目工作区')
     )
 
     assert.throws(
@@ -53,22 +52,28 @@ test('WorkspaceRootService blocks internal browser directories from normal works
       (error: any) => error instanceof AppError && error.code === 'PERMISSION'
     )
   } finally {
-    storagePathService.getSessionWorkspacePath = originalGetSessionWorkspacePath
-    storagePathService.getSessionWorkspaceDir = originalGetSessionWorkspaceDir
+    storagePathService.getMemberSessionPath = originalGetMemberSessionPath
+    storagePathService.getSessionScratchPath = originalGetSessionWorkspacePath
+    storagePathService.getSessionScratchDir = originalGetSessionWorkspaceDir
     await rm(rootDir, { recursive: true, force: true })
   }
 })
 
 test('WorkspaceRootService can temporarily execute inside a per-site browser workspace', async () => {
   const rootDir = await mkdtemp(join(tmpdir(), 'vela-workspace-root-'))
+  const originalGetMemberSessionPath =
+    storagePathService.getMemberSessionPath.bind(storagePathService)
   const originalGetSessionWorkspacePath =
-    storagePathService.getSessionWorkspacePath.bind(storagePathService)
+    storagePathService.getSessionScratchPath.bind(storagePathService)
   const originalGetSessionWorkspaceDir =
-    storagePathService.getSessionWorkspaceDir.bind(storagePathService)
+    storagePathService.getSessionScratchDir.bind(storagePathService)
 
   try {
-    storagePathService.getSessionWorkspacePath = (sessionId: string) => join(rootDir, sessionId)
-    storagePathService.getSessionWorkspaceDir = (sessionId: string) => join(rootDir, sessionId)
+    storagePathService.getMemberSessionPath = (sessionId: string) => join(rootDir, sessionId)
+    storagePathService.getSessionScratchPath = (sessionId: string) =>
+      join(rootDir, sessionId, 'workspace')
+    storagePathService.getSessionScratchDir = (sessionId: string) =>
+      join(rootDir, sessionId, 'workspace')
 
     const service = new WorkspaceRootService()
     const expectedBrowserRoot = storagePathService.getSessionBrowserSiteWorkspacePath(
@@ -84,53 +89,70 @@ test('WorkspaceRootService can temporarily execute inside a per-site browser wor
 
     assert.equal(activeRootInsideBrowserWorkspace, expectedBrowserRoot)
     assert.equal(service.getActiveRootPath('session-1'), null)
-    assert.equal(service.getSystemWorkspaceRootPath('session-1'), join(rootDir, 'session-1'))
+    assert.equal(
+      service.getSystemWorkspaceRootPath('session-1'),
+      join(rootDir, 'session-1', 'workspace')
+    )
   } finally {
-    storagePathService.getSessionWorkspacePath = originalGetSessionWorkspacePath
-    storagePathService.getSessionWorkspaceDir = originalGetSessionWorkspaceDir
+    storagePathService.getMemberSessionPath = originalGetMemberSessionPath
+    storagePathService.getSessionScratchPath = originalGetSessionWorkspacePath
+    storagePathService.getSessionScratchDir = originalGetSessionWorkspaceDir
     await rm(rootDir, { recursive: true, force: true })
   }
 })
 
 test('WorkspaceRootService session state initialization does not create empty system workspaces', async () => {
   const rootDir = await mkdtemp(join(tmpdir(), 'vela-workspace-root-'))
+  const originalGetMemberSessionPath =
+    storagePathService.getMemberSessionPath.bind(storagePathService)
   const originalGetSessionWorkspacePath =
-    storagePathService.getSessionWorkspacePath.bind(storagePathService)
+    storagePathService.getSessionScratchPath.bind(storagePathService)
   const originalGetSessionWorkspaceDir =
-    storagePathService.getSessionWorkspaceDir.bind(storagePathService)
+    storagePathService.getSessionScratchDir.bind(storagePathService)
 
   try {
-    storagePathService.getSessionWorkspacePath = (sessionId: string) => join(rootDir, sessionId)
-    storagePathService.getSessionWorkspaceDir = (sessionId: string) => {
-      const dir = join(rootDir, sessionId)
+    storagePathService.getMemberSessionPath = (sessionId: string) => join(rootDir, sessionId)
+    storagePathService.getSessionScratchPath = (sessionId: string) =>
+      join(rootDir, sessionId, 'workspace')
+    storagePathService.getSessionScratchDir = (sessionId: string) => {
+      const dir = join(rootDir, sessionId, 'workspace')
       mkdirSync(dir, { recursive: true })
       return dir
     }
 
     const service = new WorkspaceRootService()
 
-    assert.equal(service.getSystemWorkspaceRootPath('session-lazy'), join(rootDir, 'session-lazy'))
-    assert.equal(existsSync(join(rootDir, 'session-lazy')), false)
+    assert.equal(
+      service.getSystemWorkspaceRootPath('session-lazy'),
+      join(rootDir, 'session-lazy', 'workspace')
+    )
+    assert.equal(existsSync(join(rootDir, 'session-lazy', 'workspace')), false)
   } finally {
-    storagePathService.getSessionWorkspacePath = originalGetSessionWorkspacePath
-    storagePathService.getSessionWorkspaceDir = originalGetSessionWorkspaceDir
+    storagePathService.getMemberSessionPath = originalGetMemberSessionPath
+    storagePathService.getSessionScratchPath = originalGetSessionWorkspacePath
+    storagePathService.getSessionScratchDir = originalGetSessionWorkspaceDir
     await rm(rootDir, { recursive: true, force: true })
   }
 })
 
 test('WorkspaceRootService enters and leaves browser mode without changing the stored active root', async () => {
   const rootDir = await mkdtemp(join(tmpdir(), 'vela-workspace-root-'))
+  const originalGetMemberSessionPath =
+    storagePathService.getMemberSessionPath.bind(storagePathService)
   const originalGetSessionWorkspacePath =
-    storagePathService.getSessionWorkspacePath.bind(storagePathService)
+    storagePathService.getSessionScratchPath.bind(storagePathService)
   const originalGetSessionWorkspaceDir =
-    storagePathService.getSessionWorkspaceDir.bind(storagePathService)
+    storagePathService.getSessionScratchDir.bind(storagePathService)
 
   try {
-    storagePathService.getSessionWorkspacePath = (sessionId: string) => join(rootDir, sessionId)
-    storagePathService.getSessionWorkspaceDir = (sessionId: string) => join(rootDir, sessionId)
+    storagePathService.getMemberSessionPath = (sessionId: string) => join(rootDir, sessionId)
+    storagePathService.getSessionScratchPath = (sessionId: string) =>
+      join(rootDir, sessionId, 'workspace')
+    storagePathService.getSessionScratchDir = (sessionId: string) =>
+      join(rootDir, sessionId, 'workspace')
 
     const service = new WorkspaceRootService()
-    const systemWorkspaceRoot = join(rootDir, 'session-1')
+    const systemWorkspaceRoot = join(rootDir, 'session-1', 'workspace')
     const browserContext = service.enterBrowserSiteContext(
       'session-1',
       'https://docs.openai.com/guides'
@@ -148,22 +170,28 @@ test('WorkspaceRootService enters and leaves browser mode without changing the s
     assert.equal(service.getActiveRootPath('session-1'), null)
     assert.equal(service.getExecutionRootPath('session-1'), systemWorkspaceRoot)
   } finally {
-    storagePathService.getSessionWorkspacePath = originalGetSessionWorkspacePath
-    storagePathService.getSessionWorkspaceDir = originalGetSessionWorkspaceDir
+    storagePathService.getMemberSessionPath = originalGetMemberSessionPath
+    storagePathService.getSessionScratchPath = originalGetSessionWorkspacePath
+    storagePathService.getSessionScratchDir = originalGetSessionWorkspaceDir
     await rm(rootDir, { recursive: true, force: true })
   }
 })
 
 test('WorkspaceRootService treats bare browser words as search queries', async () => {
   const rootDir = await mkdtemp(join(tmpdir(), 'vela-workspace-root-'))
+  const originalGetMemberSessionPath =
+    storagePathService.getMemberSessionPath.bind(storagePathService)
   const originalGetSessionWorkspacePath =
-    storagePathService.getSessionWorkspacePath.bind(storagePathService)
+    storagePathService.getSessionScratchPath.bind(storagePathService)
   const originalGetSessionWorkspaceDir =
-    storagePathService.getSessionWorkspaceDir.bind(storagePathService)
+    storagePathService.getSessionScratchDir.bind(storagePathService)
 
   try {
-    storagePathService.getSessionWorkspacePath = (sessionId: string) => join(rootDir, sessionId)
-    storagePathService.getSessionWorkspaceDir = (sessionId: string) => join(rootDir, sessionId)
+    storagePathService.getMemberSessionPath = (sessionId: string) => join(rootDir, sessionId)
+    storagePathService.getSessionScratchPath = (sessionId: string) =>
+      join(rootDir, sessionId, 'workspace')
+    storagePathService.getSessionScratchDir = (sessionId: string) =>
+      join(rootDir, sessionId, 'workspace')
 
     const service = new WorkspaceRootService()
     const browserContext = service.enterBrowserSiteContext('session-1', 'bili')
@@ -172,22 +200,28 @@ test('WorkspaceRootService treats bare browser words as search queries', async (
     assert.equal(browserContext.url, expectedSearchUrl)
     assert.equal(service.getBrowserSiteContext('session-1')?.url, expectedSearchUrl)
   } finally {
-    storagePathService.getSessionWorkspacePath = originalGetSessionWorkspacePath
-    storagePathService.getSessionWorkspaceDir = originalGetSessionWorkspaceDir
+    storagePathService.getMemberSessionPath = originalGetMemberSessionPath
+    storagePathService.getSessionScratchPath = originalGetSessionWorkspacePath
+    storagePathService.getSessionScratchDir = originalGetSessionWorkspaceDir
     await rm(rootDir, { recursive: true, force: true })
   }
 })
 
 test('WorkspaceRootService clears active browser mode when selecting a project root', async () => {
   const rootDir = await mkdtemp(join(tmpdir(), 'vela-workspace-root-'))
+  const originalGetMemberSessionPath =
+    storagePathService.getMemberSessionPath.bind(storagePathService)
   const originalGetSessionWorkspacePath =
-    storagePathService.getSessionWorkspacePath.bind(storagePathService)
+    storagePathService.getSessionScratchPath.bind(storagePathService)
   const originalGetSessionWorkspaceDir =
-    storagePathService.getSessionWorkspaceDir.bind(storagePathService)
+    storagePathService.getSessionScratchDir.bind(storagePathService)
 
   try {
-    storagePathService.getSessionWorkspacePath = (sessionId: string) => join(rootDir, sessionId)
-    storagePathService.getSessionWorkspaceDir = (sessionId: string) => join(rootDir, sessionId)
+    storagePathService.getMemberSessionPath = (sessionId: string) => join(rootDir, sessionId)
+    storagePathService.getSessionScratchPath = (sessionId: string) =>
+      join(rootDir, sessionId, 'workspace')
+    storagePathService.getSessionScratchDir = (sessionId: string) =>
+      join(rootDir, sessionId, 'workspace')
 
     const service = new WorkspaceRootService()
     const projectRoot = join(rootDir, 'project')
@@ -203,25 +237,31 @@ test('WorkspaceRootService clears active browser mode when selecting a project r
     assert.equal(service.getBrowserSiteContext('session-1'), null)
     assert.equal(service.getExecutionRootPath('session-1'), projectRoot)
   } finally {
-    storagePathService.getSessionWorkspacePath = originalGetSessionWorkspacePath
-    storagePathService.getSessionWorkspaceDir = originalGetSessionWorkspaceDir
+    storagePathService.getMemberSessionPath = originalGetMemberSessionPath
+    storagePathService.getSessionScratchPath = originalGetSessionWorkspacePath
+    storagePathService.getSessionScratchDir = originalGetSessionWorkspaceDir
     await rm(rootDir, { recursive: true, force: true })
   }
 })
 
 test('WorkspaceRootService switches browser site workspaces without changing the global active root', async () => {
   const rootDir = await mkdtemp(join(tmpdir(), 'vela-workspace-root-'))
+  const originalGetMemberSessionPath =
+    storagePathService.getMemberSessionPath.bind(storagePathService)
   const originalGetSessionWorkspacePath =
-    storagePathService.getSessionWorkspacePath.bind(storagePathService)
+    storagePathService.getSessionScratchPath.bind(storagePathService)
   const originalGetSessionWorkspaceDir =
-    storagePathService.getSessionWorkspaceDir.bind(storagePathService)
+    storagePathService.getSessionScratchDir.bind(storagePathService)
 
   try {
-    storagePathService.getSessionWorkspacePath = (sessionId: string) => join(rootDir, sessionId)
-    storagePathService.getSessionWorkspaceDir = (sessionId: string) => join(rootDir, sessionId)
+    storagePathService.getMemberSessionPath = (sessionId: string) => join(rootDir, sessionId)
+    storagePathService.getSessionScratchPath = (sessionId: string) =>
+      join(rootDir, sessionId, 'workspace')
+    storagePathService.getSessionScratchDir = (sessionId: string) =>
+      join(rootDir, sessionId, 'workspace')
 
     const service = new WorkspaceRootService()
-    const systemWorkspaceRoot = join(rootDir, 'session-1')
+    const systemWorkspaceRoot = join(rootDir, 'session-1', 'workspace')
     const firstSite = service.enterBrowserSiteContext('session-1', 'https://docs.openai.com/guides')
     const secondSite = service.enterBrowserSiteContext('session-1', 'https://example.org/docs')
 
@@ -235,22 +275,28 @@ test('WorkspaceRootService switches browser site workspaces without changing the
     assert.equal(service.getExecutionRootPath('session-1'), systemWorkspaceRoot)
     assert.equal(service.getActiveRootPath('session-1'), null)
   } finally {
-    storagePathService.getSessionWorkspacePath = originalGetSessionWorkspacePath
-    storagePathService.getSessionWorkspaceDir = originalGetSessionWorkspaceDir
+    storagePathService.getMemberSessionPath = originalGetMemberSessionPath
+    storagePathService.getSessionScratchPath = originalGetSessionWorkspacePath
+    storagePathService.getSessionScratchDir = originalGetSessionWorkspaceDir
     await rm(rootDir, { recursive: true, force: true })
   }
 })
 
 test('WorkspaceRootService keeps the same browser workspace for same-site navigation while updating the current URL', async () => {
   const rootDir = await mkdtemp(join(tmpdir(), 'vela-workspace-root-'))
+  const originalGetMemberSessionPath =
+    storagePathService.getMemberSessionPath.bind(storagePathService)
   const originalGetSessionWorkspacePath =
-    storagePathService.getSessionWorkspacePath.bind(storagePathService)
+    storagePathService.getSessionScratchPath.bind(storagePathService)
   const originalGetSessionWorkspaceDir =
-    storagePathService.getSessionWorkspaceDir.bind(storagePathService)
+    storagePathService.getSessionScratchDir.bind(storagePathService)
 
   try {
-    storagePathService.getSessionWorkspacePath = (sessionId: string) => join(rootDir, sessionId)
-    storagePathService.getSessionWorkspaceDir = (sessionId: string) => join(rootDir, sessionId)
+    storagePathService.getMemberSessionPath = (sessionId: string) => join(rootDir, sessionId)
+    storagePathService.getSessionScratchPath = (sessionId: string) =>
+      join(rootDir, sessionId, 'workspace')
+    storagePathService.getSessionScratchDir = (sessionId: string) =>
+      join(rootDir, sessionId, 'workspace')
 
     const service = new WorkspaceRootService()
     const firstPage = service.enterBrowserSiteContext('session-1', 'https://docs.openai.com/guides')
@@ -270,22 +316,28 @@ test('WorkspaceRootService keeps the same browser workspace for same-site naviga
       'https://platform.openai.com/docs'
     )
   } finally {
-    storagePathService.getSessionWorkspacePath = originalGetSessionWorkspacePath
-    storagePathService.getSessionWorkspaceDir = originalGetSessionWorkspaceDir
+    storagePathService.getMemberSessionPath = originalGetMemberSessionPath
+    storagePathService.getSessionScratchPath = originalGetSessionWorkspacePath
+    storagePathService.getSessionScratchDir = originalGetSessionWorkspaceDir
     await rm(rootDir, { recursive: true, force: true })
   }
 })
 
 test('WorkspaceRootService keeps normal workspace execution separate from active browser site', async () => {
   const rootDir = await mkdtemp(join(tmpdir(), 'vela-workspace-root-'))
+  const originalGetMemberSessionPath =
+    storagePathService.getMemberSessionPath.bind(storagePathService)
   const originalGetSessionWorkspacePath =
-    storagePathService.getSessionWorkspacePath.bind(storagePathService)
+    storagePathService.getSessionScratchPath.bind(storagePathService)
   const originalGetSessionWorkspaceDir =
-    storagePathService.getSessionWorkspaceDir.bind(storagePathService)
+    storagePathService.getSessionScratchDir.bind(storagePathService)
 
   try {
-    storagePathService.getSessionWorkspacePath = (sessionId: string) => join(rootDir, sessionId)
-    storagePathService.getSessionWorkspaceDir = (sessionId: string) => join(rootDir, sessionId)
+    storagePathService.getMemberSessionPath = (sessionId: string) => join(rootDir, sessionId)
+    storagePathService.getSessionScratchPath = (sessionId: string) =>
+      join(rootDir, sessionId, 'workspace')
+    storagePathService.getSessionScratchDir = (sessionId: string) =>
+      join(rootDir, sessionId, 'workspace')
 
     const service = new WorkspaceRootService()
     const projectRoot = join(rootDir, 'project')
@@ -303,22 +355,28 @@ test('WorkspaceRootService keeps normal workspace execution separate from active
     assert.equal(browserExecutionRoot, browserContext.workspaceRoot)
     assert.equal(service.getExecutionRootPath('session-1'), projectRoot)
   } finally {
-    storagePathService.getSessionWorkspacePath = originalGetSessionWorkspacePath
-    storagePathService.getSessionWorkspaceDir = originalGetSessionWorkspaceDir
+    storagePathService.getMemberSessionPath = originalGetMemberSessionPath
+    storagePathService.getSessionScratchPath = originalGetSessionWorkspacePath
+    storagePathService.getSessionScratchDir = originalGetSessionWorkspaceDir
     await rm(rootDir, { recursive: true, force: true })
   }
 })
 
 test('WorkspaceRootService honors explicit sessionId inside another session context', async () => {
   const rootDir = await mkdtemp(join(tmpdir(), 'vela-workspace-root-'))
+  const originalGetMemberSessionPath =
+    storagePathService.getMemberSessionPath.bind(storagePathService)
   const originalGetSessionWorkspacePath =
-    storagePathService.getSessionWorkspacePath.bind(storagePathService)
+    storagePathService.getSessionScratchPath.bind(storagePathService)
   const originalGetSessionWorkspaceDir =
-    storagePathService.getSessionWorkspaceDir.bind(storagePathService)
+    storagePathService.getSessionScratchDir.bind(storagePathService)
 
   try {
-    storagePathService.getSessionWorkspacePath = (sessionId: string) => join(rootDir, sessionId)
-    storagePathService.getSessionWorkspaceDir = (sessionId: string) => join(rootDir, sessionId)
+    storagePathService.getMemberSessionPath = (sessionId: string) => join(rootDir, sessionId)
+    storagePathService.getSessionScratchPath = (sessionId: string) =>
+      join(rootDir, sessionId, 'workspace')
+    storagePathService.getSessionScratchDir = (sessionId: string) =>
+      join(rootDir, sessionId, 'workspace')
 
     const service = new WorkspaceRootService()
     const sessionOneRoot = join(rootDir, 'project-one')
@@ -333,22 +391,28 @@ test('WorkspaceRootService honors explicit sessionId inside another session cont
     assert.equal(explicitSessionRoot, sessionTwoRoot)
     assert.equal(service.getActiveRootPath('session-1'), sessionOneRoot)
   } finally {
-    storagePathService.getSessionWorkspacePath = originalGetSessionWorkspacePath
-    storagePathService.getSessionWorkspaceDir = originalGetSessionWorkspaceDir
+    storagePathService.getMemberSessionPath = originalGetMemberSessionPath
+    storagePathService.getSessionScratchPath = originalGetSessionWorkspacePath
+    storagePathService.getSessionScratchDir = originalGetSessionWorkspaceDir
     await rm(rootDir, { recursive: true, force: true })
   }
 })
 
 test('WorkspaceRootService forks worker session roots without sharing browser mode', async () => {
   const rootDir = await mkdtemp(join(tmpdir(), 'vela-workspace-root-'))
+  const originalGetMemberSessionPath =
+    storagePathService.getMemberSessionPath.bind(storagePathService)
   const originalGetSessionWorkspacePath =
-    storagePathService.getSessionWorkspacePath.bind(storagePathService)
+    storagePathService.getSessionScratchPath.bind(storagePathService)
   const originalGetSessionWorkspaceDir =
-    storagePathService.getSessionWorkspaceDir.bind(storagePathService)
+    storagePathService.getSessionScratchDir.bind(storagePathService)
 
   try {
-    storagePathService.getSessionWorkspacePath = (sessionId: string) => join(rootDir, sessionId)
-    storagePathService.getSessionWorkspaceDir = (sessionId: string) => join(rootDir, sessionId)
+    storagePathService.getMemberSessionPath = (sessionId: string) => join(rootDir, sessionId)
+    storagePathService.getSessionScratchPath = (sessionId: string) =>
+      join(rootDir, sessionId, 'workspace')
+    storagePathService.getSessionScratchDir = (sessionId: string) =>
+      join(rootDir, sessionId, 'workspace')
 
     const service = new WorkspaceRootService()
     const projectRoot = join(rootDir, 'project')
@@ -367,22 +431,28 @@ test('WorkspaceRootService forks worker session roots without sharing browser mo
     assert.equal(service.getBrowserSiteContext('session-1')?.url, 'https://docs.openai.com/')
     assert.equal(service.getBrowserSiteContext('session-1::worker::a')?.url, 'https://example.com/')
   } finally {
-    storagePathService.getSessionWorkspacePath = originalGetSessionWorkspacePath
-    storagePathService.getSessionWorkspaceDir = originalGetSessionWorkspaceDir
+    storagePathService.getMemberSessionPath = originalGetMemberSessionPath
+    storagePathService.getSessionScratchPath = originalGetSessionWorkspacePath
+    storagePathService.getSessionScratchDir = originalGetSessionWorkspaceDir
     await rm(rootDir, { recursive: true, force: true })
   }
 })
 
 test('WorkspaceRootService can bind forked workers to an override root', async () => {
   const rootDir = await mkdtemp(join(tmpdir(), 'vela-workspace-root-'))
+  const originalGetMemberSessionPath =
+    storagePathService.getMemberSessionPath.bind(storagePathService)
   const originalGetSessionWorkspacePath =
-    storagePathService.getSessionWorkspacePath.bind(storagePathService)
+    storagePathService.getSessionScratchPath.bind(storagePathService)
   const originalGetSessionWorkspaceDir =
-    storagePathService.getSessionWorkspaceDir.bind(storagePathService)
+    storagePathService.getSessionScratchDir.bind(storagePathService)
 
   try {
-    storagePathService.getSessionWorkspacePath = (sessionId: string) => join(rootDir, sessionId)
-    storagePathService.getSessionWorkspaceDir = (sessionId: string) => join(rootDir, sessionId)
+    storagePathService.getMemberSessionPath = (sessionId: string) => join(rootDir, sessionId)
+    storagePathService.getSessionScratchPath = (sessionId: string) =>
+      join(rootDir, sessionId, 'workspace')
+    storagePathService.getSessionScratchDir = (sessionId: string) =>
+      join(rootDir, sessionId, 'workspace')
 
     const service = new WorkspaceRootService()
     const frontendRoot = join(rootDir, 'frontend')
@@ -402,32 +472,38 @@ test('WorkspaceRootService can bind forked workers to an override root', async (
       true
     )
   } finally {
-    storagePathService.getSessionWorkspacePath = originalGetSessionWorkspacePath
-    storagePathService.getSessionWorkspaceDir = originalGetSessionWorkspaceDir
+    storagePathService.getMemberSessionPath = originalGetMemberSessionPath
+    storagePathService.getSessionScratchPath = originalGetSessionWorkspacePath
+    storagePathService.getSessionScratchDir = originalGetSessionWorkspaceDir
     await rm(rootDir, { recursive: true, force: true })
   }
 })
 
 test('WorkspaceRootService deletes forked worker hidden system workspaces with the parent session', async () => {
   const rootDir = await mkdtemp(join(tmpdir(), 'vela-workspace-root-'))
+  const originalGetMemberSessionPath =
+    storagePathService.getMemberSessionPath.bind(storagePathService)
   const originalGetSessionWorkspacePath =
-    storagePathService.getSessionWorkspacePath.bind(storagePathService)
+    storagePathService.getSessionScratchPath.bind(storagePathService)
   const originalGetSessionWorkspaceDir =
-    storagePathService.getSessionWorkspaceDir.bind(storagePathService)
+    storagePathService.getSessionScratchDir.bind(storagePathService)
 
   try {
-    storagePathService.getSessionWorkspacePath = (sessionId: string) => join(rootDir, sessionId)
-    storagePathService.getSessionWorkspaceDir = (sessionId: string) => join(rootDir, sessionId)
+    storagePathService.getMemberSessionPath = (sessionId: string) => join(rootDir, sessionId)
+    storagePathService.getSessionScratchPath = (sessionId: string) =>
+      join(rootDir, sessionId, 'workspace')
+    storagePathService.getSessionScratchDir = (sessionId: string) =>
+      join(rootDir, sessionId, 'workspace')
 
     const service = new WorkspaceRootService()
     service.forkSessionContext('session-1', 'session-1::team-worker::mutate')
     service.forkSessionContext('session-1::team-worker::mutate', 'session-1::team-worker::verify')
 
-    const parentSystemWorkspace = storagePathService.getSessionWorkspacePath('session-1')
-    const mutateSystemWorkspace = storagePathService.getSessionWorkspacePath(
+    const parentSystemWorkspace = storagePathService.getSessionScratchPath('session-1')
+    const mutateSystemWorkspace = storagePathService.getSessionScratchPath(
       'session-1::team-worker::mutate'
     )
-    const verifySystemWorkspace = storagePathService.getSessionWorkspacePath(
+    const verifySystemWorkspace = storagePathService.getSessionScratchPath(
       'session-1::team-worker::verify'
     )
 
@@ -447,25 +523,31 @@ test('WorkspaceRootService deletes forked worker hidden system workspaces with t
     assert.equal(existsSync(mutateSystemWorkspace), false)
     assert.equal(existsSync(verifySystemWorkspace), false)
   } finally {
-    storagePathService.getSessionWorkspacePath = originalGetSessionWorkspacePath
-    storagePathService.getSessionWorkspaceDir = originalGetSessionWorkspaceDir
+    storagePathService.getMemberSessionPath = originalGetMemberSessionPath
+    storagePathService.getSessionScratchPath = originalGetSessionWorkspacePath
+    storagePathService.getSessionScratchDir = originalGetSessionWorkspaceDir
     await rm(rootDir, { recursive: true, force: true })
   }
 })
 
 test('WorkspaceRootService treats the hidden system workspace as mutation-only authorization', async () => {
   const rootDir = await mkdtemp(join(tmpdir(), 'vela-workspace-root-'))
+  const originalGetMemberSessionPath =
+    storagePathService.getMemberSessionPath.bind(storagePathService)
   const originalGetSessionWorkspacePath =
-    storagePathService.getSessionWorkspacePath.bind(storagePathService)
+    storagePathService.getSessionScratchPath.bind(storagePathService)
   const originalGetSessionWorkspaceDir =
-    storagePathService.getSessionWorkspaceDir.bind(storagePathService)
+    storagePathService.getSessionScratchDir.bind(storagePathService)
 
   try {
-    storagePathService.getSessionWorkspacePath = (sessionId: string) => join(rootDir, sessionId)
-    storagePathService.getSessionWorkspaceDir = (sessionId: string) => join(rootDir, sessionId)
+    storagePathService.getMemberSessionPath = (sessionId: string) => join(rootDir, sessionId)
+    storagePathService.getSessionScratchPath = (sessionId: string) =>
+      join(rootDir, sessionId, 'workspace')
+    storagePathService.getSessionScratchDir = (sessionId: string) =>
+      join(rootDir, sessionId, 'workspace')
 
     const service = new WorkspaceRootService()
-    const systemWorkspaceRoot = join(rootDir, 'session-1')
+    const systemWorkspaceRoot = join(rootDir, 'session-1', 'workspace')
     const systemWorkspaceChild = join(systemWorkspaceRoot, 'drafts')
     const projectRoot = join(rootDir, 'project')
 
@@ -476,25 +558,31 @@ test('WorkspaceRootService treats the hidden system workspace as mutation-only a
     assert.equal(service.hasWorkspaceSwitchAuthorization('session-1', projectRoot), false)
     assert.equal(service.hasWorkspaceMutationAuthorization('session-1', projectRoot), false)
   } finally {
-    storagePathService.getSessionWorkspacePath = originalGetSessionWorkspacePath
-    storagePathService.getSessionWorkspaceDir = originalGetSessionWorkspaceDir
+    storagePathService.getMemberSessionPath = originalGetMemberSessionPath
+    storagePathService.getSessionScratchPath = originalGetSessionWorkspacePath
+    storagePathService.getSessionScratchDir = originalGetSessionWorkspaceDir
     await rm(rootDir, { recursive: true, force: true })
   }
 })
 
 test('WorkspaceRootService keeps hidden system workspace separate from active project roots', async () => {
   const rootDir = await mkdtemp(join(tmpdir(), 'vela-workspace-root-'))
+  const originalGetMemberSessionPath =
+    storagePathService.getMemberSessionPath.bind(storagePathService)
   const originalGetSessionWorkspacePath =
-    storagePathService.getSessionWorkspacePath.bind(storagePathService)
+    storagePathService.getSessionScratchPath.bind(storagePathService)
   const originalGetSessionWorkspaceDir =
-    storagePathService.getSessionWorkspaceDir.bind(storagePathService)
+    storagePathService.getSessionScratchDir.bind(storagePathService)
 
   try {
-    storagePathService.getSessionWorkspacePath = (sessionId: string) => join(rootDir, sessionId)
-    storagePathService.getSessionWorkspaceDir = (sessionId: string) => join(rootDir, sessionId)
+    storagePathService.getMemberSessionPath = (sessionId: string) => join(rootDir, sessionId)
+    storagePathService.getSessionScratchPath = (sessionId: string) =>
+      join(rootDir, sessionId, 'workspace')
+    storagePathService.getSessionScratchDir = (sessionId: string) =>
+      join(rootDir, sessionId, 'workspace')
 
     const service = new WorkspaceRootService()
-    const systemWorkspaceRoot = join(rootDir, 'session-1')
+    const systemWorkspaceRoot = join(rootDir, 'session-1', 'workspace')
     const projectRoot = join(rootDir, 'project')
     await mkdir(projectRoot, { recursive: true })
 
@@ -516,22 +604,28 @@ test('WorkspaceRootService keeps hidden system workspace separate from active pr
     assert.equal(service.getActiveRootPath('session-1'), null)
     assert.equal(service.getExecutionRootPath('session-1'), systemWorkspaceRoot)
   } finally {
-    storagePathService.getSessionWorkspacePath = originalGetSessionWorkspacePath
-    storagePathService.getSessionWorkspaceDir = originalGetSessionWorkspaceDir
+    storagePathService.getMemberSessionPath = originalGetMemberSessionPath
+    storagePathService.getSessionScratchPath = originalGetSessionWorkspacePath
+    storagePathService.getSessionScratchDir = originalGetSessionWorkspaceDir
     await rm(rootDir, { recursive: true, force: true })
   }
 })
 
 test('WorkspaceSessions overview does not expose hidden shared space as active root', async () => {
   const rootDir = await mkdtemp(join(tmpdir(), 'vela-workspace-root-'))
+  const originalGetMemberSessionPath =
+    storagePathService.getMemberSessionPath.bind(storagePathService)
   const originalGetSessionWorkspacePath =
-    storagePathService.getSessionWorkspacePath.bind(storagePathService)
+    storagePathService.getSessionScratchPath.bind(storagePathService)
   const originalGetSessionWorkspaceDir =
-    storagePathService.getSessionWorkspaceDir.bind(storagePathService)
+    storagePathService.getSessionScratchDir.bind(storagePathService)
 
   try {
-    storagePathService.getSessionWorkspacePath = (sessionId: string) => join(rootDir, sessionId)
-    storagePathService.getSessionWorkspaceDir = (sessionId: string) => join(rootDir, sessionId)
+    storagePathService.getMemberSessionPath = (sessionId: string) => join(rootDir, sessionId)
+    storagePathService.getSessionScratchPath = (sessionId: string) =>
+      join(rootDir, sessionId, 'workspace')
+    storagePathService.getSessionScratchDir = (sessionId: string) =>
+      join(rootDir, sessionId, 'workspace')
 
     const rootService = new WorkspaceRootService()
     const sessions = new WorkspaceSessions(rootService)
@@ -545,22 +639,28 @@ test('WorkspaceSessions overview does not expose hidden shared space as active r
 
     assert.equal(sessions.getOverview('session-1', []).activeWorkspaceRoot, projectRoot)
   } finally {
-    storagePathService.getSessionWorkspacePath = originalGetSessionWorkspacePath
-    storagePathService.getSessionWorkspaceDir = originalGetSessionWorkspaceDir
+    storagePathService.getMemberSessionPath = originalGetMemberSessionPath
+    storagePathService.getSessionScratchPath = originalGetSessionWorkspacePath
+    storagePathService.getSessionScratchDir = originalGetSessionWorkspaceDir
     await rm(rootDir, { recursive: true, force: true })
   }
 })
 
 test('WorkspaceSessions can switch back to the hidden system workspace without exposing it', async () => {
   const rootDir = await mkdtemp(join(tmpdir(), 'vela-workspace-root-'))
+  const originalGetMemberSessionPath =
+    storagePathService.getMemberSessionPath.bind(storagePathService)
   const originalGetSessionWorkspacePath =
-    storagePathService.getSessionWorkspacePath.bind(storagePathService)
+    storagePathService.getSessionScratchPath.bind(storagePathService)
   const originalGetSessionWorkspaceDir =
-    storagePathService.getSessionWorkspaceDir.bind(storagePathService)
+    storagePathService.getSessionScratchDir.bind(storagePathService)
 
   try {
-    storagePathService.getSessionWorkspacePath = (sessionId: string) => join(rootDir, sessionId)
-    storagePathService.getSessionWorkspaceDir = (sessionId: string) => join(rootDir, sessionId)
+    storagePathService.getMemberSessionPath = (sessionId: string) => join(rootDir, sessionId)
+    storagePathService.getSessionScratchPath = (sessionId: string) =>
+      join(rootDir, sessionId, 'workspace')
+    storagePathService.getSessionScratchDir = (sessionId: string) =>
+      join(rootDir, sessionId, 'workspace')
 
     const rootService = new WorkspaceRootService()
     const sessions = new WorkspaceSessions(rootService)
@@ -578,10 +678,14 @@ test('WorkspaceSessions can switch back to the hidden system workspace without e
     assert.equal(overview.activeWorkspaceRoot, null)
     assert.deepEqual(overview.workspaceRoots.map((root) => root.source), ['project'])
     assert.equal(rootService.getActiveRootKind('session-1'), 'detached')
-    assert.equal(rootService.getExecutionRootPath('session-1'), join(rootDir, 'session-1'))
+    assert.equal(
+      rootService.getExecutionRootPath('session-1'),
+      join(rootDir, 'session-1', 'workspace')
+    )
   } finally {
-    storagePathService.getSessionWorkspacePath = originalGetSessionWorkspacePath
-    storagePathService.getSessionWorkspaceDir = originalGetSessionWorkspaceDir
+    storagePathService.getMemberSessionPath = originalGetMemberSessionPath
+    storagePathService.getSessionScratchPath = originalGetSessionWorkspacePath
+    storagePathService.getSessionScratchDir = originalGetSessionWorkspaceDir
     await rm(rootDir, { recursive: true, force: true })
   }
 })
@@ -589,14 +693,19 @@ test('WorkspaceSessions can switch back to the hidden system workspace without e
 
 test('WorkspaceRootService stores workspace authorizations per session and copies them to workers', async () => {
   const rootDir = await mkdtemp(join(tmpdir(), 'vela-workspace-root-'))
+  const originalGetMemberSessionPath =
+    storagePathService.getMemberSessionPath.bind(storagePathService)
   const originalGetSessionWorkspacePath =
-    storagePathService.getSessionWorkspacePath.bind(storagePathService)
+    storagePathService.getSessionScratchPath.bind(storagePathService)
   const originalGetSessionWorkspaceDir =
-    storagePathService.getSessionWorkspaceDir.bind(storagePathService)
+    storagePathService.getSessionScratchDir.bind(storagePathService)
 
   try {
-    storagePathService.getSessionWorkspacePath = (sessionId: string) => join(rootDir, sessionId)
-    storagePathService.getSessionWorkspaceDir = (sessionId: string) => join(rootDir, sessionId)
+    storagePathService.getMemberSessionPath = (sessionId: string) => join(rootDir, sessionId)
+    storagePathService.getSessionScratchPath = (sessionId: string) =>
+      join(rootDir, sessionId, 'workspace')
+    storagePathService.getSessionScratchDir = (sessionId: string) =>
+      join(rootDir, sessionId, 'workspace')
 
     const service = new WorkspaceRootService()
     const projectRoot = join(rootDir, 'project')
@@ -620,22 +729,28 @@ test('WorkspaceRootService stores workspace authorizations per session and copie
       true
     )
   } finally {
-    storagePathService.getSessionWorkspacePath = originalGetSessionWorkspacePath
-    storagePathService.getSessionWorkspaceDir = originalGetSessionWorkspaceDir
+    storagePathService.getMemberSessionPath = originalGetMemberSessionPath
+    storagePathService.getSessionScratchPath = originalGetSessionWorkspacePath
+    storagePathService.getSessionScratchDir = originalGetSessionWorkspaceDir
     await rm(rootDir, { recursive: true, force: true })
   }
 })
 
 test('WorkspaceRootService authorizes user-selected workspace roots for the session', async () => {
   const rootDir = await mkdtemp(join(tmpdir(), 'vela-workspace-root-'))
+  const originalGetMemberSessionPath =
+    storagePathService.getMemberSessionPath.bind(storagePathService)
   const originalGetSessionWorkspacePath =
-    storagePathService.getSessionWorkspacePath.bind(storagePathService)
+    storagePathService.getSessionScratchPath.bind(storagePathService)
   const originalGetSessionWorkspaceDir =
-    storagePathService.getSessionWorkspaceDir.bind(storagePathService)
+    storagePathService.getSessionScratchDir.bind(storagePathService)
 
   try {
-    storagePathService.getSessionWorkspacePath = (sessionId: string) => join(rootDir, sessionId)
-    storagePathService.getSessionWorkspaceDir = (sessionId: string) => join(rootDir, sessionId)
+    storagePathService.getMemberSessionPath = (sessionId: string) => join(rootDir, sessionId)
+    storagePathService.getSessionScratchPath = (sessionId: string) =>
+      join(rootDir, sessionId, 'workspace')
+    storagePathService.getSessionScratchDir = (sessionId: string) =>
+      join(rootDir, sessionId, 'workspace')
 
     const service = new WorkspaceRootService()
     const projectRoot = join(rootDir, 'project')
@@ -651,22 +766,28 @@ test('WorkspaceRootService authorizes user-selected workspace roots for the sess
     assert.equal(service.isWorkspaceRootRegistered('session-1', projectRoot), true)
     assert.equal(service.isWorkspaceRootRegistered('session-1', projectChild), false)
   } finally {
-    storagePathService.getSessionWorkspacePath = originalGetSessionWorkspacePath
-    storagePathService.getSessionWorkspaceDir = originalGetSessionWorkspaceDir
+    storagePathService.getMemberSessionPath = originalGetMemberSessionPath
+    storagePathService.getSessionScratchPath = originalGetSessionWorkspacePath
+    storagePathService.getSessionScratchDir = originalGetSessionWorkspaceDir
     await rm(rootDir, { recursive: true, force: true })
   }
 })
 
 test('WorkspaceRootService can add a workspace root without activating it', async () => {
   const rootDir = await mkdtemp(join(tmpdir(), 'vela-workspace-root-'))
+  const originalGetMemberSessionPath =
+    storagePathService.getMemberSessionPath.bind(storagePathService)
   const originalGetSessionWorkspacePath =
-    storagePathService.getSessionWorkspacePath.bind(storagePathService)
+    storagePathService.getSessionScratchPath.bind(storagePathService)
   const originalGetSessionWorkspaceDir =
-    storagePathService.getSessionWorkspaceDir.bind(storagePathService)
+    storagePathService.getSessionScratchDir.bind(storagePathService)
 
   try {
-    storagePathService.getSessionWorkspacePath = (sessionId: string) => join(rootDir, sessionId)
-    storagePathService.getSessionWorkspaceDir = (sessionId: string) => join(rootDir, sessionId)
+    storagePathService.getMemberSessionPath = (sessionId: string) => join(rootDir, sessionId)
+    storagePathService.getSessionScratchPath = (sessionId: string) =>
+      join(rootDir, sessionId, 'workspace')
+    storagePathService.getSessionScratchDir = (sessionId: string) =>
+      join(rootDir, sessionId, 'workspace')
 
     const service = new WorkspaceRootService()
     const projectA = join(rootDir, 'project-a')
@@ -686,22 +807,28 @@ test('WorkspaceRootService can add a workspace root without activating it', asyn
     assert.equal(service.hasWorkspaceSwitchAuthorization('session-1', projectB), true)
     assert.equal(service.hasWorkspaceMutationAuthorization('session-1', projectB), true)
   } finally {
-    storagePathService.getSessionWorkspacePath = originalGetSessionWorkspacePath
-    storagePathService.getSessionWorkspaceDir = originalGetSessionWorkspaceDir
+    storagePathService.getMemberSessionPath = originalGetMemberSessionPath
+    storagePathService.getSessionScratchPath = originalGetSessionWorkspacePath
+    storagePathService.getSessionScratchDir = originalGetSessionWorkspaceDir
     await rm(rootDir, { recursive: true, force: true })
   }
 })
 
 test('WorkspaceRootService reports affected session ids for root changes', async () => {
   const rootDir = await mkdtemp(join(tmpdir(), 'vela-workspace-root-'))
+  const originalGetMemberSessionPath =
+    storagePathService.getMemberSessionPath.bind(storagePathService)
   const originalGetSessionWorkspacePath =
-    storagePathService.getSessionWorkspacePath.bind(storagePathService)
+    storagePathService.getSessionScratchPath.bind(storagePathService)
   const originalGetSessionWorkspaceDir =
-    storagePathService.getSessionWorkspaceDir.bind(storagePathService)
+    storagePathService.getSessionScratchDir.bind(storagePathService)
 
   try {
-    storagePathService.getSessionWorkspacePath = (sessionId: string) => join(rootDir, sessionId)
-    storagePathService.getSessionWorkspaceDir = (sessionId: string) => join(rootDir, sessionId)
+    storagePathService.getMemberSessionPath = (sessionId: string) => join(rootDir, sessionId)
+    storagePathService.getSessionScratchPath = (sessionId: string) =>
+      join(rootDir, sessionId, 'workspace')
+    storagePathService.getSessionScratchDir = (sessionId: string) =>
+      join(rootDir, sessionId, 'workspace')
 
     const service = new WorkspaceRootService()
     const affectedSessionIds: string[][] = []
@@ -719,22 +846,28 @@ test('WorkspaceRootService reports affected session ids for root changes', async
       ['session-1'],
     ])
   } finally {
-    storagePathService.getSessionWorkspacePath = originalGetSessionWorkspacePath
-    storagePathService.getSessionWorkspaceDir = originalGetSessionWorkspaceDir
+    storagePathService.getMemberSessionPath = originalGetMemberSessionPath
+    storagePathService.getSessionScratchPath = originalGetSessionWorkspacePath
+    storagePathService.getSessionScratchDir = originalGetSessionWorkspaceDir
     await rm(rootDir, { recursive: true, force: true })
   }
 })
 
 test('WorkspaceRootService revokes user root authorization when the root is removed', async () => {
   const rootDir = await mkdtemp(join(tmpdir(), 'vela-workspace-root-'))
+  const originalGetMemberSessionPath =
+    storagePathService.getMemberSessionPath.bind(storagePathService)
   const originalGetSessionWorkspacePath =
-    storagePathService.getSessionWorkspacePath.bind(storagePathService)
+    storagePathService.getSessionScratchPath.bind(storagePathService)
   const originalGetSessionWorkspaceDir =
-    storagePathService.getSessionWorkspaceDir.bind(storagePathService)
+    storagePathService.getSessionScratchDir.bind(storagePathService)
 
   try {
-    storagePathService.getSessionWorkspacePath = (sessionId: string) => join(rootDir, sessionId)
-    storagePathService.getSessionWorkspaceDir = (sessionId: string) => join(rootDir, sessionId)
+    storagePathService.getMemberSessionPath = (sessionId: string) => join(rootDir, sessionId)
+    storagePathService.getSessionScratchPath = (sessionId: string) =>
+      join(rootDir, sessionId, 'workspace')
+    storagePathService.getSessionScratchDir = (sessionId: string) =>
+      join(rootDir, sessionId, 'workspace')
 
     const service = new WorkspaceRootService()
     const projectRoot = join(rootDir, 'project')
@@ -751,25 +884,31 @@ test('WorkspaceRootService revokes user root authorization when the root is remo
     assert.equal(service.hasWorkspaceMutationAuthorization('session-1', projectChild), false)
     assert.equal(service.getActiveRootPath('session-1'), null)
   } finally {
-    storagePathService.getSessionWorkspacePath = originalGetSessionWorkspacePath
-    storagePathService.getSessionWorkspaceDir = originalGetSessionWorkspaceDir
+    storagePathService.getMemberSessionPath = originalGetMemberSessionPath
+    storagePathService.getSessionScratchPath = originalGetSessionWorkspacePath
+    storagePathService.getSessionScratchDir = originalGetSessionWorkspaceDir
     await rm(rootDir, { recursive: true, force: true })
   }
 })
 
 test('WorkspaceRootService resolves hidden system roots as execution-only fallbacks', async () => {
   const rootDir = await mkdtemp(join(tmpdir(), 'vela-workspace-root-'))
+  const originalGetMemberSessionPath =
+    storagePathService.getMemberSessionPath.bind(storagePathService)
   const originalGetSessionWorkspacePath =
-    storagePathService.getSessionWorkspacePath.bind(storagePathService)
+    storagePathService.getSessionScratchPath.bind(storagePathService)
   const originalGetSessionWorkspaceDir =
-    storagePathService.getSessionWorkspaceDir.bind(storagePathService)
+    storagePathService.getSessionScratchDir.bind(storagePathService)
 
   try {
-    storagePathService.getSessionWorkspacePath = (sessionId: string) => join(rootDir, sessionId)
-    storagePathService.getSessionWorkspaceDir = (sessionId: string) => join(rootDir, sessionId)
+    storagePathService.getMemberSessionPath = (sessionId: string) => join(rootDir, sessionId)
+    storagePathService.getSessionScratchPath = (sessionId: string) =>
+      join(rootDir, sessionId, 'workspace')
+    storagePathService.getSessionScratchDir = (sessionId: string) =>
+      join(rootDir, sessionId, 'workspace')
 
     const service = new WorkspaceRootService()
-    const systemWorkspaceRoot = join(rootDir, 'session-1')
+    const systemWorkspaceRoot = join(rootDir, 'session-1', 'workspace')
 
     assert.deepEqual(service.resolveWorkspaceRootState('session-1'), {
       activeRoot: {
@@ -789,22 +928,28 @@ test('WorkspaceRootService resolves hidden system roots as execution-only fallba
     assert.equal(service.getActiveRootKind('session-1'), 'detached')
     assert.equal(service.getExecutionRootPath('session-1'), systemWorkspaceRoot)
   } finally {
-    storagePathService.getSessionWorkspacePath = originalGetSessionWorkspacePath
-    storagePathService.getSessionWorkspaceDir = originalGetSessionWorkspaceDir
+    storagePathService.getMemberSessionPath = originalGetMemberSessionPath
+    storagePathService.getSessionScratchPath = originalGetSessionWorkspacePath
+    storagePathService.getSessionScratchDir = originalGetSessionWorkspaceDir
     await rm(rootDir, { recursive: true, force: true })
   }
 })
 
 test('WorkspaceRootService resolves project roots as active and execution roots', async () => {
   const rootDir = await mkdtemp(join(tmpdir(), 'vela-workspace-root-'))
+  const originalGetMemberSessionPath =
+    storagePathService.getMemberSessionPath.bind(storagePathService)
   const originalGetSessionWorkspacePath =
-    storagePathService.getSessionWorkspacePath.bind(storagePathService)
+    storagePathService.getSessionScratchPath.bind(storagePathService)
   const originalGetSessionWorkspaceDir =
-    storagePathService.getSessionWorkspaceDir.bind(storagePathService)
+    storagePathService.getSessionScratchDir.bind(storagePathService)
 
   try {
-    storagePathService.getSessionWorkspacePath = (sessionId: string) => join(rootDir, sessionId)
-    storagePathService.getSessionWorkspaceDir = (sessionId: string) => join(rootDir, sessionId)
+    storagePathService.getMemberSessionPath = (sessionId: string) => join(rootDir, sessionId)
+    storagePathService.getSessionScratchPath = (sessionId: string) =>
+      join(rootDir, sessionId, 'workspace')
+    storagePathService.getSessionScratchDir = (sessionId: string) =>
+      join(rootDir, sessionId, 'workspace')
 
     const service = new WorkspaceRootService()
     const projectRoot = join(rootDir, 'project')
@@ -828,22 +973,28 @@ test('WorkspaceRootService resolves project roots as active and execution roots'
     assert.equal(service.getActiveRootKind('session-1'), 'project')
     assert.equal(service.getExecutionRootPath('session-1'), projectRoot)
   } finally {
-    storagePathService.getSessionWorkspacePath = originalGetSessionWorkspacePath
-    storagePathService.getSessionWorkspaceDir = originalGetSessionWorkspaceDir
+    storagePathService.getMemberSessionPath = originalGetMemberSessionPath
+    storagePathService.getSessionScratchPath = originalGetSessionWorkspacePath
+    storagePathService.getSessionScratchDir = originalGetSessionWorkspaceDir
     await rm(rootDir, { recursive: true, force: true })
   }
 })
 
 test('WorkspaceRootService resolves browser workspace overrides only for execution roots', async () => {
   const rootDir = await mkdtemp(join(tmpdir(), 'vela-workspace-root-'))
+  const originalGetMemberSessionPath =
+    storagePathService.getMemberSessionPath.bind(storagePathService)
   const originalGetSessionWorkspacePath =
-    storagePathService.getSessionWorkspacePath.bind(storagePathService)
+    storagePathService.getSessionScratchPath.bind(storagePathService)
   const originalGetSessionWorkspaceDir =
-    storagePathService.getSessionWorkspaceDir.bind(storagePathService)
+    storagePathService.getSessionScratchDir.bind(storagePathService)
 
   try {
-    storagePathService.getSessionWorkspacePath = (sessionId: string) => join(rootDir, sessionId)
-    storagePathService.getSessionWorkspaceDir = (sessionId: string) => join(rootDir, sessionId)
+    storagePathService.getMemberSessionPath = (sessionId: string) => join(rootDir, sessionId)
+    storagePathService.getSessionScratchPath = (sessionId: string) =>
+      join(rootDir, sessionId, 'workspace')
+    storagePathService.getSessionScratchDir = (sessionId: string) =>
+      join(rootDir, sessionId, 'workspace')
 
     const service = new WorkspaceRootService()
     const projectRoot = join(rootDir, 'project')
@@ -872,8 +1023,9 @@ test('WorkspaceRootService resolves browser workspace overrides only for executi
     assert.equal(service.getActiveRootPath('session-1'), projectRoot)
     assert.equal(service.getExecutionRootPath('session-1'), projectRoot)
   } finally {
-    storagePathService.getSessionWorkspacePath = originalGetSessionWorkspacePath
-    storagePathService.getSessionWorkspaceDir = originalGetSessionWorkspaceDir
+    storagePathService.getMemberSessionPath = originalGetMemberSessionPath
+    storagePathService.getSessionScratchPath = originalGetSessionWorkspacePath
+    storagePathService.getSessionScratchDir = originalGetSessionWorkspaceDir
     await rm(rootDir, { recursive: true, force: true })
   }
 })
@@ -881,14 +1033,19 @@ test('WorkspaceRootService resolves browser workspace overrides only for executi
 
 test('WorkspaceRootService can route execution through a sandbox root without changing active project root', async () => {
   const rootDir = await mkdtemp(join(tmpdir(), 'vela-workspace-root-'))
+  const originalGetMemberSessionPath =
+    storagePathService.getMemberSessionPath.bind(storagePathService)
   const originalGetSessionWorkspacePath =
-    storagePathService.getSessionWorkspacePath.bind(storagePathService)
+    storagePathService.getSessionScratchPath.bind(storagePathService)
   const originalGetSessionWorkspaceDir =
-    storagePathService.getSessionWorkspaceDir.bind(storagePathService)
+    storagePathService.getSessionScratchDir.bind(storagePathService)
 
   try {
-    storagePathService.getSessionWorkspacePath = (sessionId: string) => join(rootDir, sessionId)
-    storagePathService.getSessionWorkspaceDir = (sessionId: string) => join(rootDir, sessionId)
+    storagePathService.getMemberSessionPath = (sessionId: string) => join(rootDir, sessionId)
+    storagePathService.getSessionScratchPath = (sessionId: string) =>
+      join(rootDir, sessionId, 'workspace')
+    storagePathService.getSessionScratchDir = (sessionId: string) =>
+      join(rootDir, sessionId, 'workspace')
 
     const service = new WorkspaceRootService()
     const projectRoot = join(rootDir, 'project')
@@ -919,22 +1076,28 @@ test('WorkspaceRootService can route execution through a sandbox root without ch
     })
     assert.equal(service.getExecutionRootPath('session-1'), projectRoot)
   } finally {
-    storagePathService.getSessionWorkspacePath = originalGetSessionWorkspacePath
-    storagePathService.getSessionWorkspaceDir = originalGetSessionWorkspaceDir
+    storagePathService.getMemberSessionPath = originalGetMemberSessionPath
+    storagePathService.getSessionScratchPath = originalGetSessionWorkspacePath
+    storagePathService.getSessionScratchDir = originalGetSessionWorkspaceDir
     await rm(rootDir, { recursive: true, force: true })
   }
 })
 
 test('WorkspaceRootService reports canonical roots after switching inside a sandbox scope', async () => {
   const rootDir = await mkdtemp(join(tmpdir(), 'vela-workspace-root-switch-'))
+  const originalGetMemberSessionPath =
+    storagePathService.getMemberSessionPath.bind(storagePathService)
   const originalGetSessionWorkspacePath =
-    storagePathService.getSessionWorkspacePath.bind(storagePathService)
+    storagePathService.getSessionScratchPath.bind(storagePathService)
   const originalGetSessionWorkspaceDir =
-    storagePathService.getSessionWorkspaceDir.bind(storagePathService)
+    storagePathService.getSessionScratchDir.bind(storagePathService)
 
   try {
-    storagePathService.getSessionWorkspacePath = (sessionId: string) => join(rootDir, sessionId)
-    storagePathService.getSessionWorkspaceDir = (sessionId: string) => join(rootDir, sessionId)
+    storagePathService.getMemberSessionPath = (sessionId: string) => join(rootDir, sessionId)
+    storagePathService.getSessionScratchPath = (sessionId: string) =>
+      join(rootDir, sessionId, 'workspace')
+    storagePathService.getSessionScratchDir = (sessionId: string) =>
+      join(rootDir, sessionId, 'workspace')
 
     const service = new WorkspaceRootService()
     const projectA = join(rootDir, 'project-a')
@@ -970,22 +1133,28 @@ test('WorkspaceRootService reports canonical roots after switching inside a sand
     )
     assert.equal(service.getActiveRootPath('session-1'), projectB)
   } finally {
-    storagePathService.getSessionWorkspacePath = originalGetSessionWorkspacePath
-    storagePathService.getSessionWorkspaceDir = originalGetSessionWorkspaceDir
+    storagePathService.getMemberSessionPath = originalGetMemberSessionPath
+    storagePathService.getSessionScratchPath = originalGetSessionWorkspacePath
+    storagePathService.getSessionScratchDir = originalGetSessionWorkspaceDir
     await rm(rootDir, { recursive: true, force: true })
   }
 })
 
 test('WorkspaceRootService forks worker sessions with shared or isolated sandbox roots', async () => {
   const rootDir = await mkdtemp(join(tmpdir(), 'vela-workspace-root-'))
+  const originalGetMemberSessionPath =
+    storagePathService.getMemberSessionPath.bind(storagePathService)
   const originalGetSessionWorkspacePath =
-    storagePathService.getSessionWorkspacePath.bind(storagePathService)
+    storagePathService.getSessionScratchPath.bind(storagePathService)
   const originalGetSessionWorkspaceDir =
-    storagePathService.getSessionWorkspaceDir.bind(storagePathService)
+    storagePathService.getSessionScratchDir.bind(storagePathService)
 
   try {
-    storagePathService.getSessionWorkspacePath = (sessionId: string) => join(rootDir, sessionId)
-    storagePathService.getSessionWorkspaceDir = (sessionId: string) => join(rootDir, sessionId)
+    storagePathService.getMemberSessionPath = (sessionId: string) => join(rootDir, sessionId)
+    storagePathService.getSessionScratchPath = (sessionId: string) =>
+      join(rootDir, sessionId, 'workspace')
+    storagePathService.getSessionScratchDir = (sessionId: string) =>
+      join(rootDir, sessionId, 'workspace')
 
     const service = new WorkspaceRootService()
     const projectRoot = join(rootDir, 'project')
@@ -1012,8 +1181,9 @@ test('WorkspaceRootService forks worker sessions with shared or isolated sandbox
     )
     assert.equal(service.getExecutionRootPath('session-1'), projectRoot)
   } finally {
-    storagePathService.getSessionWorkspacePath = originalGetSessionWorkspacePath
-    storagePathService.getSessionWorkspaceDir = originalGetSessionWorkspaceDir
+    storagePathService.getMemberSessionPath = originalGetMemberSessionPath
+    storagePathService.getSessionScratchPath = originalGetSessionWorkspacePath
+    storagePathService.getSessionScratchDir = originalGetSessionWorkspaceDir
     await rm(rootDir, { recursive: true, force: true })
   }
 })

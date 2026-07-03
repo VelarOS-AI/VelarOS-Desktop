@@ -1,0 +1,298 @@
+import { createHash } from 'node:crypto'
+import { createReadStream, createWriteStream } from 'node:fs'
+import { mkdir, readFile, rename, rm, stat } from 'node:fs/promises'
+import { join } from 'node:path'
+import { Readable } from 'node:stream'
+import { pipeline } from 'node:stream/promises'
+import { fileURLToPath } from 'node:url'
+
+import * as tar from 'tar'
+
+import { AppError } from '@velaros/core/error'
+import type {
+  AppResourcePluginId,
+  AppResourcePluginInstallState,
+} from '@velaros/core/types'
+import { asRecord } from '@velaros/core/utils/unknownJsonRecord'
+
+import { storagePathService } from '../storage/core/PathService'
+
+/**
+ * 产物清单（由 scripts/packagePluginArtifacts.mjs 生成，托管在 artifact base 下）。
+ *
+ * ```json
+ * {
+ *   "plugins": {
+ *     "markitdown": {
+ *       "version": "0.1.6",
+ *       "platforms": {
+ *         "darwin-arm64": { "file": "markitdown-darwin-arm64-0.1.6.tar.gz", "sha256": "…", "size": 123 }
+ *       }
+ *     }
+ *   }
+ * }
+ * ```
+ */
+interface PluginArtifactManifestEntry {
+  version: string
+  platforms: Record<string, { file: string; sha256: string; size: number }>
+}
+
+/**
+ * 产物基地址：默认走仓库 GitHub Releases 的固定资产约定；
+ * 开发/内网可用 VELAROS_PLUGIN_ARTIFACT_BASE 覆盖（支持 http(s):// 与 file://）。
+ */
+const DefaultArtifactBase =
+  'https://github.com/Error-Zhang/VelarOS-Desktop/releases/latest/download'
+
+/** 各插件在安装根下的一级目录名（与 out/resources 及各 resolver 的扫描约定一致）。 */
+const PluginToolDirs: Record<AppResourcePluginId, string> = {
+  codegraph: 'codegraph',
+  markitdown: 'markitdown',
+  cloakbrowser: 'cloakbrowser',
+}
+
+interface AppResourcePluginInstallerDependencies {
+  installRoot?: () => string
+  artifactBase?: () => string
+  fetchImpl?: typeof fetch
+  now?: () => number
+}
+
+type InstallListener = () => void
+
+/**
+ * 资源插件下载安装器。
+ *
+ * install(id)：拉取 manifest → 流式下载产物（进度）→ sha256 校验 → tar.gz 解压到
+ * staging → 原子 rename 到 <installRoot>/<tool>。全程状态经 subscribe 推送，
+ * 完成后各 resolver 因扫描根命中而即时点亮能力，无需重启。
+ */
+class AppResourcePluginInstaller {
+  private readonly log = Log.tag('AppResourcePluginInstaller')
+  private readonly installRoot: () => string
+  private readonly artifactBase: () => string
+  private readonly fetchImpl: typeof fetch
+  private readonly now: () => number
+  private readonly states = new Map<AppResourcePluginId, AppResourcePluginInstallState>()
+  private readonly inflight = new Map<AppResourcePluginId, Promise<void>>()
+  private readonly listeners = new Set<InstallListener>()
+
+  constructor(dependencies: AppResourcePluginInstallerDependencies = {}) {
+    this.installRoot = dependencies.installRoot ?? (() => storagePathService.getPluginResourcesDir())
+    this.artifactBase =
+      dependencies.artifactBase ??
+      (() => process.env.VELAROS_PLUGIN_ARTIFACT_BASE?.trim() || DefaultArtifactBase)
+    this.fetchImpl = dependencies.fetchImpl ?? fetch
+    this.now = dependencies.now ?? Date.now
+  }
+
+  /** 订阅安装状态变化（每次 phase/percent 变化触发一次）。 */
+  public subscribe(listener: InstallListener): () => void {
+    this.listeners.add(listener)
+    return () => this.listeners.delete(listener)
+  }
+
+  public installState(id: AppResourcePluginId): Nullable<AppResourcePluginInstallState> {
+    return this.states.get(id) ?? null
+  }
+
+  /** 安装插件；已有安装进行中时复用同一 Promise。失败状态会被新的 install 重置重试。 */
+  public install(id: AppResourcePluginId): Promise<void> {
+    const running = this.inflight.get(id)
+    if (running) return running
+
+    const task = this.runInstall(id)
+      .catch((error) => {
+        const reason = error instanceof AppError ? error.message : 'install-failed'
+        this.log.warn('插件安装失败', { id, error })
+        this.setState(id, { phase: 'failed', error: reason })
+      })
+      .finally(() => {
+        this.inflight.delete(id)
+      })
+    this.inflight.set(id, task)
+    return task
+  }
+
+  private async runInstall(id: AppResourcePluginId): Promise<void> {
+    this.setState(id, { phase: 'downloading' })
+
+    const artifact = await this.resolveArtifact(id)
+    const root = this.installRoot()
+    const stagingDir = join(root, `.staging-${id}-${this.now()}`)
+    const archivePath = join(stagingDir, artifact.file)
+
+    try {
+      await mkdir(stagingDir, { recursive: true })
+      await this.downloadArtifact(id, artifact, archivePath)
+
+      this.setState(id, { phase: 'verifying' })
+      await this.verifyChecksum(archivePath, artifact.sha256)
+
+      this.setState(id, { phase: 'extracting' })
+      const extractDir = join(stagingDir, 'extracted')
+      await mkdir(extractDir, { recursive: true })
+      await tar.x({ file: archivePath, cwd: extractDir })
+
+      const toolDir = join(root, PluginToolDirs[id])
+      await rm(toolDir, { recursive: true, force: true })
+      await rename(extractDir, toolDir)
+
+      this.clearState(id)
+    } finally {
+      await rm(stagingDir, { recursive: true, force: true }).catch(() => undefined)
+    }
+  }
+
+  /** 拉取 manifest 并定位当前平台产物。 */
+  private async resolveArtifact(
+    id: AppResourcePluginId
+  ): Promise<{ file: string; sha256: string; size: number; url: URL }> {
+    const base = this.normalizedBase()
+    const manifest = await this.fetchManifest(new URL('manifest.json', base))
+    const entry = manifest[id]
+    if (!entry) {
+      throw new AppError('VALIDATION', 'manifest-missing-plugin')
+    }
+
+    const platformKey = `${process.platform}-${process.arch}`
+    const artifact = entry.platforms[platformKey]
+    if (!artifact) {
+      throw new AppError('VALIDATION', 'artifact-unavailable-for-platform')
+    }
+
+    return { ...artifact, url: new URL(artifact.file, base) }
+  }
+
+  private normalizedBase(): string {
+    const base = this.artifactBase()
+    return base.endsWith('/') ? base : `${base}/`
+  }
+
+  private async fetchManifest(
+    url: URL
+  ): Promise<Record<string, PluginArtifactManifestEntry | undefined>> {
+    const raw = await this.readTextResource(url)
+    const parsed = asRecord(JSON.parse(raw))
+    const plugins = asRecord(parsed?.plugins)
+    if (!plugins) {
+      throw new AppError('VALIDATION', 'manifest-invalid')
+    }
+
+    return plugins as Record<string, PluginArtifactManifestEntry | undefined>
+  }
+
+  private async readTextResource(url: URL): Promise<string> {
+    if (url.protocol === 'file:') {
+      try {
+        return await readFile(fileURLToPath(url), 'utf8')
+      } catch {
+        throw new AppError('VALIDATION', 'manifest-unavailable')
+      }
+    }
+
+    const response = await this.fetchImpl(url).catch(() => null)
+    if (!response?.ok) {
+      throw new AppError('VALIDATION', 'manifest-unavailable')
+    }
+    return response.text()
+  }
+
+  /** 流式下载产物到 staging，按已接收字节推送百分比。 */
+  private async downloadArtifact(
+    id: AppResourcePluginId,
+    artifact: { url: URL; size: number },
+    targetPath: string
+  ): Promise<void> {
+    const source = await this.openArtifactStream(artifact.url)
+    const totalBytes = source.totalBytes ?? artifact.size
+    let receivedBytes = 0
+    let lastPercent = -1
+
+    const progress = new TransformStreamCounter((chunkLength) => {
+      receivedBytes += chunkLength
+      if (totalBytes <= 0) return
+      const percent = Math.min(100, Math.floor((receivedBytes / totalBytes) * 100))
+      if (percent === lastPercent) return
+      lastPercent = percent
+      this.setState(id, { phase: 'downloading', percent })
+    })
+
+    await pipeline(source.stream, progress.transform(), createWriteStream(targetPath))
+  }
+
+  private async openArtifactStream(
+    url: URL
+  ): Promise<{ stream: NodeJS.ReadableStream; totalBytes: Nullable<number> }> {
+    if (url.protocol === 'file:') {
+      const filePath = fileURLToPath(url)
+      const fileSize = await stat(filePath)
+        .then((info) => info.size)
+        .catch(() => null)
+      if (fileSize === null) {
+        throw new AppError('VALIDATION', 'artifact-unavailable')
+      }
+      return { stream: createReadStream(filePath), totalBytes: fileSize }
+    }
+
+    const response = await this.fetchImpl(url).catch(() => null)
+    if (!response?.ok || !response.body) {
+      throw new AppError('VALIDATION', 'artifact-unavailable')
+    }
+
+    const contentLength = Number.parseInt(response.headers.get('content-length') ?? '', 10)
+    return {
+      stream: Readable.fromWeb(response.body as import('node:stream/web').ReadableStream),
+      totalBytes: Number.isFinite(contentLength) && contentLength > 0 ? contentLength : null,
+    }
+  }
+
+  private async verifyChecksum(archivePath: string, expected: string): Promise<void> {
+    const hash = createHash('sha256')
+    for await (const chunk of createReadStream(archivePath)) {
+      hash.update(chunk as Buffer)
+    }
+    const actual = hash.digest('hex')
+    if (actual !== expected.trim().toLowerCase()) {
+      throw new AppError('VALIDATION', 'checksum-mismatch')
+    }
+  }
+
+  private setState(id: AppResourcePluginId, state: AppResourcePluginInstallState): void {
+    this.states.set(id, state)
+    this.notify()
+  }
+
+  private clearState(id: AppResourcePluginId): void {
+    this.states.delete(id)
+    this.notify()
+  }
+
+  private notify(): void {
+    for (const listener of this.listeners) {
+      try {
+        listener()
+      } catch (error) {
+        this.log.warn('插件安装状态监听器异常', { error })
+      }
+    }
+  }
+}
+
+/** 计数透传流：只统计经过的字节数，用于下载进度。 */
+class TransformStreamCounter {
+  constructor(private readonly onChunk: (chunkLength: number) => void) {}
+
+  public transform() {
+    const onChunk = this.onChunk
+    return async function* (chunks: AsyncIterable<string | Buffer>) {
+      for await (const chunk of chunks) {
+        onChunk(chunk.length)
+        yield chunk
+      }
+    }
+  }
+}
+
+export { AppResourcePluginInstaller, type AppResourcePluginInstallerDependencies }

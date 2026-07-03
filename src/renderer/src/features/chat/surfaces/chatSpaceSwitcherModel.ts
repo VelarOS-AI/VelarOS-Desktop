@@ -5,7 +5,9 @@ import {
   getBrowserWorkspaceLabel,
   getWorkspaceLabel,
 } from '@components/business/workspace/workspaceSessionControl.shared'
+import { getWorkspaceSpaceDescriptor } from '@components/business/workspace/workspaceSpaceDescriptors'
 import { areBrowserSiteUrlsEquivalent } from '@utils/browser/browserAddress.utils'
+import type { MessageKey } from '@/i18n'
 
 export type ChatSpaceSwitcherMenuActionKind =
   | 'system'
@@ -74,13 +76,15 @@ interface ResolveChatSpaceSwitcherItemsInput {
     | 'isSystemWorkspaceActive'
     | 'workspaceRoots'
   >
-  t: (
-    key:
-      | 'workspace.systemRoot'
-      | 'workspace.projectRoot'
-      | 'workspace.browserSite'
-      | 'workspace.add'
-  ) => string
+  t: (key: MessageKey) => string
+}
+
+function spaceLabelKey(kind: WorkspaceSpaceKind): MessageKey {
+  return getWorkspaceSpaceDescriptor(kind).labelKey
+}
+
+function spaceHintKey(kind: WorkspaceSpaceKind): MessageKey {
+  return getWorkspaceSpaceDescriptor(kind).hintKey
 }
 
 function normalizeProjectRef(projectRef: LooseOptional<string>): Nullable<string> {
@@ -147,7 +151,7 @@ function pushBrowserSiteAction(
     kind: 'browser-site',
     space: WorkspaceSpaceKind.Browser,
     label: getBrowserWorkspaceLabel(input.url),
-    detail: input.t('workspace.browserSite'),
+    detail: input.t(spaceHintKey(WorkspaceSpaceKind.Browser)),
     active,
     disabled: active,
     targetUrl: input.url,
@@ -189,23 +193,23 @@ export function resolveChatSpaceSwitcherItems({
     activeBrowserWorkspaceContext?.browserSiteUrl ??
     activeBrowserUrl ??
     toNullable(workspace.browserSiteUrls[0])
-  // 顶部段标题固定为分类名（系统/项目/浏览器工作区），不随活跃成员变化；
-  // 具体工作区的名称在各自下拉里逐项展示。
-  const projectLabel = t('workspace.projectRoot')
-  const browserLabel = t('workspace.browserSite')
+  // 顶部段标题固定为分类名（日常任务/项目开发/浏览器自动化），不随活跃成员变化；
+  // 具体工作区的名称在各自下拉里逐项展示。detail 为分类定位说明，用于悬浮提示。
+  const projectLabel = t(spaceLabelKey(WorkspaceSpaceKind.Project))
+  const browserLabel = t(spaceLabelKey(WorkspaceSpaceKind.Browser))
 
   return [
     {
       space: WorkspaceSpaceKind.System,
-      label: t('workspace.systemRoot'),
-      detail: t('workspace.systemRoot'),
+      label: t(spaceLabelKey(WorkspaceSpaceKind.System)),
+      detail: t(spaceHintKey(WorkspaceSpaceKind.System)),
       active: workspace.isSystemWorkspaceActive && !isBrowserWorkspaceActive,
       disabled: workspace.isSystemWorkspaceActive && !isBrowserWorkspaceActive,
     },
     {
       space: WorkspaceSpaceKind.Project,
       label: projectLabel,
-      detail: t('workspace.projectRoot'),
+      detail: t(spaceHintKey(WorkspaceSpaceKind.Project)),
       active: !!activeProjectContext,
       disabled: !hasProjectTarget || !!activeProjectContext,
       targetPath: toOptional(projectRootPath),
@@ -213,7 +217,7 @@ export function resolveChatSpaceSwitcherItems({
     {
       space: WorkspaceSpaceKind.Browser,
       label: browserLabel,
-      detail: t('workspace.browserSite'),
+      detail: t(spaceHintKey(WorkspaceSpaceKind.Browser)),
       active: isBrowserWorkspaceActive,
       disabled: isBrowserWorkspaceActive,
       targetUrl: toOptional(browserUrl),
@@ -245,24 +249,24 @@ export function resolveChatSpaceSwitcherMenuActions({
     actions.push({
       kind: 'system',
       space: WorkspaceSpaceKind.System,
-      label: t('workspace.systemRoot'),
-      detail: t('workspace.systemRoot'),
+      label: t(spaceLabelKey(WorkspaceSpaceKind.System)),
+      detail: t(spaceHintKey(WorkspaceSpaceKind.System)),
       active: workspace.isSystemWorkspaceActive && !isBrowserWorkspaceActive,
       disabled: workspace.isSystemWorkspaceActive && !isBrowserWorkspaceActive,
     })
   } else {
     systemContexts.forEach((context, index) => {
       const active = context.id === activeMemberSessionId && !isBrowserWorkspaceActive
-      // 工作区名 = 身份（系统工作区），不用 context.title（那是对话主题）；多个时按序号区分。
+      // 工作区名 = 分类身份（日常任务），不用 context.title（那是对话主题）；多个时按序号区分。
       const label =
         systemContexts.length > 1
-          ? `${t('workspace.systemRoot')} ${index + 1}`
-          : t('workspace.systemRoot')
+          ? `${t(spaceLabelKey(WorkspaceSpaceKind.System))} ${index + 1}`
+          : t(spaceLabelKey(WorkspaceSpaceKind.System))
       actions.push({
         kind: 'system',
         space: WorkspaceSpaceKind.System,
         label,
-        detail: t('workspace.systemRoot'),
+        detail: t(spaceHintKey(WorkspaceSpaceKind.System)),
         active,
         disabled: active,
         targetContextId: context.id,
@@ -284,8 +288,10 @@ export function resolveChatSpaceSwitcherMenuActions({
     actions.push({
       kind: 'project-root',
       space: WorkspaceSpaceKind.Project,
-      label: context.rootPath ? getWorkspaceLabel(context.rootPath) : t('workspace.projectRoot'),
-      detail: t('workspace.projectRoot'),
+      label: context.rootPath
+        ? getWorkspaceLabel(context.rootPath)
+        : t(spaceLabelKey(WorkspaceSpaceKind.Project)),
+      detail: t(spaceHintKey(WorkspaceSpaceKind.Project)),
       active,
       disabled: active,
       targetPath: toOptional(context.rootPath),
@@ -297,8 +303,8 @@ export function resolveChatSpaceSwitcherMenuActions({
     actions.push({
       kind: 'browser-start',
       space: WorkspaceSpaceKind.Browser,
-      label: t('workspace.browserSite'),
-      detail: t('workspace.browserSite'),
+      label: t(spaceLabelKey(WorkspaceSpaceKind.Browser)),
+      detail: t(spaceHintKey(WorkspaceSpaceKind.Browser)),
       active: isBrowserStartPageActive,
       disabled: isBrowserStartPageActive,
     })

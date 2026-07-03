@@ -1,7 +1,7 @@
 import type { WorkspaceRootSource } from '../constants/workspaceSpaces'
 
+import type { AppResourcePluginId } from './appResourcePlugin'
 import type { RunProfileSelectionId } from './runProfile'
-import type { SystemSkillsConfig } from './skill'
 import type { AutoVerificationMode, TeamModelMatrix, ThinkingDepth } from './team'
 import type { ToolCategoryId } from './tool'
 import type {
@@ -30,6 +30,7 @@ export type AppLocale = 'zh-CN' | 'en-US'
 
 export interface AppOpenWorkbenchWindowRequest {
   projectId?: LooseOptional<string>
+  projectRootPath?: LooseOptional<string>
   projectName?: LooseOptional<string>
 }
 
@@ -231,15 +232,19 @@ export interface SystemBrowserConfig {
 }
 
 export type PermissionConfirmationMode = 'standard-open' | 'never-ask' | 'ask-every-time'
-export type ContextAttentionRouterMode = 'off' | 'shadow' | 'guarded' | 'active'
 export type ReasoningLanguagePreference = 'auto' | 'zh' | 'en'
+
+export interface SystemAppResourcePluginConfig {
+  /** 用户在插件市场停用的资源插件（默认全部启用）。 */
+  disabled: AppResourcePluginId[]
+}
 
 export interface SystemAdvancedRuntimeConfig {
   runProfileOverride: RunProfileSelectionId
   autoMemoryEnabled: boolean
+  /** 单次执行内子智能体最大并发数（1-16）；缺省 4。 */
+  maxConcurrentSubAgents: number
   workspaceSandboxEnabled: boolean
-  contextAttentionRouterEnabled: boolean
-  contextAttentionRouterMode: ContextAttentionRouterMode
   permissionConfirmationMode: PermissionConfirmationMode
 }
 
@@ -253,7 +258,6 @@ export interface SystemConfig {
   disabledToolNames: string[]
   projectDiscovery: SystemProjectDiscoveryConfig
   git: SystemGitConfig
-  skills: SystemSkillsConfig
   prompt: SystemPromptConfig
   providerRuntimeConfigs: AgentProviderRuntimeConfig[]
   openRouter: OpenRouterRoutingConfig
@@ -261,6 +265,7 @@ export interface SystemConfig {
   contextSummarizer: ContextSummarizerConfig
   auxiliaryModels: AuxiliaryModelConfigs
   browser: SystemBrowserConfig
+  appResourcePlugins: SystemAppResourcePluginConfig
   advancedRuntime: SystemAdvancedRuntimeConfig
 }
 

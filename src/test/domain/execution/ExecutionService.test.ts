@@ -85,15 +85,15 @@ test('ExecutionService mirrors structured agent events into the execution ledger
   setTestLogger()
   const rootDir = await mkdtemp(join(tmpdir(), 'vela-execution-service-'))
   const originalGetSessionWorkspacePath =
-    storagePathService.getSessionWorkspacePath.bind(storagePathService)
+    storagePathService.getSessionScratchPath.bind(storagePathService)
   const originalGetSessionWorkspaceDir =
-    storagePathService.getSessionWorkspaceDir.bind(storagePathService)
+    storagePathService.getSessionScratchDir.bind(storagePathService)
   const originalGetExecutionRecordsPath =
     storagePathService.getExecutionRecordsPath.bind(storagePathService)
 
   try {
-    storagePathService.getSessionWorkspacePath = (sessionId: string) => join(rootDir, sessionId)
-    storagePathService.getSessionWorkspaceDir = (sessionId: string) => join(rootDir, sessionId)
+    storagePathService.getSessionScratchPath = (sessionId: string) => join(rootDir, sessionId)
+    storagePathService.getSessionScratchDir = (sessionId: string) => join(rootDir, sessionId)
     storagePathService.getExecutionRecordsPath = () => join(rootDir, 'execution-records.json')
 
     const workspaceRootService = new WorkspaceRootService()
@@ -161,8 +161,8 @@ test('ExecutionService mirrors structured agent events into the execution ledger
       true
     )
   } finally {
-    storagePathService.getSessionWorkspacePath = originalGetSessionWorkspacePath
-    storagePathService.getSessionWorkspaceDir = originalGetSessionWorkspaceDir
+    storagePathService.getSessionScratchPath = originalGetSessionWorkspacePath
+    storagePathService.getSessionScratchDir = originalGetSessionWorkspaceDir
     storagePathService.getExecutionRecordsPath = originalGetExecutionRecordsPath
     await rm(rootDir, { recursive: true, force: true })
   }
@@ -172,17 +172,17 @@ test('ExecutionService uses an injected execution store for managed execution ev
   setTestLogger()
   const rootDir = await mkdtemp(join(tmpdir(), 'vela-execution-service-store-'))
   const originalGetSessionWorkspacePath =
-    storagePathService.getSessionWorkspacePath.bind(storagePathService)
+    storagePathService.getSessionScratchPath.bind(storagePathService)
   const originalGetSessionWorkspaceDir =
-    storagePathService.getSessionWorkspaceDir.bind(storagePathService)
+    storagePathService.getSessionScratchDir.bind(storagePathService)
   const originalGetExecutionRecordsPath =
     storagePathService.getExecutionRecordsPath.bind(storagePathService)
   const store = new ExecutionStore({ persist: false, eventRetentionLimit: 2 })
   let service: Nullable<ExecutionService> = null
 
   try {
-    storagePathService.getSessionWorkspacePath = (sessionId: string) => join(rootDir, sessionId)
-    storagePathService.getSessionWorkspaceDir = (sessionId: string) => join(rootDir, sessionId)
+    storagePathService.getSessionScratchPath = (sessionId: string) => join(rootDir, sessionId)
+    storagePathService.getSessionScratchDir = (sessionId: string) => join(rootDir, sessionId)
     storagePathService.getExecutionRecordsPath = () => join(rootDir, 'execution-records.json')
 
     const workspaceRootService = new WorkspaceRootService()
@@ -232,8 +232,8 @@ test('ExecutionService uses an injected execution store for managed execution ev
   } finally {
     await service?.disposeAsync()
     await store.disposeAsync()
-    storagePathService.getSessionWorkspacePath = originalGetSessionWorkspacePath
-    storagePathService.getSessionWorkspaceDir = originalGetSessionWorkspaceDir
+    storagePathService.getSessionScratchPath = originalGetSessionWorkspacePath
+    storagePathService.getSessionScratchDir = originalGetSessionWorkspaceDir
     storagePathService.getExecutionRecordsPath = originalGetExecutionRecordsPath
     await rm(rootDir, { recursive: true, force: true })
   }

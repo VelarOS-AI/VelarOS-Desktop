@@ -10,3 +10,7 @@ export function isStandaloneWorkbenchRoute(pathname: string, search: string): bo
 export function getStandaloneWorkbenchProjectId(search: string): Nullable<string> {
   return new URLSearchParams(search).get('projectId')
 }
+
+export function getStandaloneWorkbenchProjectRootPath(search: string): Nullable<string> {
+  return new URLSearchParams(search).get('projectRootPath')
+}

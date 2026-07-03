@@ -1,8 +1,8 @@
 import { type ReactElement } from 'react'
-import { DesktopIcon, FolderOpenIcon, GlobeIcon } from '@phosphor-icons/react'
 
-import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
+import { type WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 
+import { WorkspaceSpaceIcon } from '@components/business/workspace/WorkspaceSpaceIcon'
 import { StyleUtils } from '@utils/style/style.utils'
 
 import styles from '@/styles/components/shell/Sidebar.module.css'
@@ -14,17 +14,6 @@ interface SidebarSessionWorkspaceIconProps {
   running?: boolean
 }
 
-function renderWorkspaceSpaceIcon(space: WorkspaceSpaceKind): ReactElement {
-  switch (space) {
-    case WorkspaceSpaceKind.Project:
-      return <FolderOpenIcon size={13} weight="bold" />
-    case WorkspaceSpaceKind.Browser:
-      return <GlobeIcon size={13} weight="bold" />
-    default:
-      return <DesktopIcon size={13} weight="bold" />
-  }
-}
-
 export function SidebarSessionWorkspaceIcon({
   space,
   running = false,
@@ -34,7 +23,7 @@ export function SidebarSessionWorkspaceIcon({
       className={cx('sessionWorkspaceIcon', running && 'sessionWorkspaceIconRunning')}
       aria-hidden="true"
     >
-      {renderWorkspaceSpaceIcon(space)}
+      <WorkspaceSpaceIcon space={space} size={11} weight="bold" />
     </span>
   )
 }

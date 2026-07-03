@@ -278,7 +278,7 @@ class GitShadowSnapshotEngine {
   private async getPersistentCaptureIndexFile(input: GitSnapshotCaptureInput): Promise<string> {
     const digest = createHash('sha1').update(resolve(input.root)).digest('hex').slice(0, 12)
     const dir = join(
-      storagePathService.getSessionWorkspaceDir(input.sessionId),
+      storagePathService.getSessionArchiveDir(input.sessionId),
       ShadowIndexDirectoryName,
       `repo-${digest}`
     )

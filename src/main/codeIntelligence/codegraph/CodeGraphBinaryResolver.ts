@@ -2,6 +2,7 @@ import { existsSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { join, resolve } from 'node:path'
 
+import { appResourceRuntime } from '@velaros/core'
 import { asRecord, readString } from '@velaros/core/utils/unknownJsonRecord'
 
 export interface CodeGraphLaunchSpec {
@@ -49,14 +50,20 @@ function buildDefaultResourceRoots(): string[] {
  */
 class CodeGraphBinaryResolver {
   private readonly packageResolver: (specifier: string) => Nullable<string>
-  private readonly resourceRoots: string[]
+  private readonly configuredResourceRoots: Nullable<string[]>
 
   constructor(options: CodeGraphBinaryResolverOptions = {}) {
     this.packageResolver = options.packageResolver ?? defaultPackageResolver
-    this.resourceRoots = options.resourceRoots ?? buildDefaultResourceRoots()
+    this.configuredResourceRoots = options.resourceRoots ?? null
   }
 
   public resolve(): Nullable<CodeGraphLaunchSpec> {
+    if (appResourceRuntime.isDisabled('codegraph')) return null
+    return this.resolveIgnoringDisabled()
+  }
+
+  /** 忽略用户停用开关，仅回答「物理上是否已安装」。 */
+  public resolveIgnoringDisabled(): Nullable<CodeGraphLaunchSpec> {
     const platform = process.platform
     const arch = process.arch
     const packageName = `@colbymchenry/codegraph-${platform}-${arch}`
@@ -109,8 +116,13 @@ class CodeGraphBinaryResolver {
     return this.resolveBundledPackageRoot(packageName)
   }
 
+  private effectiveResourceRoots(): string[] {
+    if (this.configuredResourceRoots) return this.configuredResourceRoots
+    return [...appResourceRuntime.extraResourceRoots(), ...buildDefaultResourceRoots()]
+  }
+
   private resolveBundledPackageRoot(packageName: string): Nullable<string> {
-    for (const root of this.resourceRoots) {
+    for (const root of this.effectiveResourceRoots()) {
       const candidates = [
         join(root, 'codegraph', packageName),
         join(root, packageName),

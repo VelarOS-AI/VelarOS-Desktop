@@ -24,6 +24,10 @@ export const SettingsTabRouteDefinitions = [
     labelKey: 'settings.tabSkills',
   },
   {
+    value: 'agents',
+    labelKey: 'settings.tabAgents',
+  },
+  {
     value: 'plugins',
     labelKey: 'settings.tabPlugins',
   },

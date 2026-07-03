@@ -5,7 +5,6 @@ import { logRuntime } from '@velaros/core/logger'
 import type {
   AgentEvent,
   ChatRuntimeEvent,
-  ContextAttentionRouterMode,
   ModelRequestOptions,
   ReasoningLanguagePreference,
   StreamReasoningPayload,
@@ -128,8 +127,6 @@ export interface ExecuteQueryTurnArgs<
   reasoningLanguage?: ReasoningLanguagePreference
   contextWindow?: LooseOptional<number>
   contextUsageOptions?: EstimateContextUsageOptions
-  contextAttentionRouterEnabled?: boolean
-  contextAttentionRouterMode?: ContextAttentionRouterMode
   toolSchemaChars?: Readonly<Record<string, number>>
   toolContext: TToolContext
   allowedTools: string[]
@@ -219,15 +216,10 @@ class QueryTurn<TToolContext extends QueryTurnToolContext = QueryTurnToolContext
     })
 
     try {
-      const contextAttentionEnabled =
-        args.contextAttentionRouterEnabled ||
-        Boolean(args.contextAttentionRouterMode && args.contextAttentionRouterMode !== 'off')
-      const recallContextRequired = contextAttentionEnabled || Boolean(args.toolContext.contextPayloadStore)
+      // 注意力路由内置常开，历史里随时可能出现 recall 句柄，recall_context 必须恒定可用。
       const providerToolNamePlan = this.turnRequestHelper.resolveProviderToolNamePlan(
         args.history,
-        recallContextRequired && args.allowedTools
-          ? [...args.allowedTools, 'recall_context']
-          : args.allowedTools
+        args.allowedTools ? [...args.allowedTools, 'recall_context'] : args.allowedTools
       )
       const providerToolNames = providerToolNamePlan.providerToolNames ?? []
       const aiTools = this.toolRegistry.toAiTools(args.toolContext, providerToolNames, {
@@ -269,8 +261,6 @@ class QueryTurn<TToolContext extends QueryTurnToolContext = QueryTurnToolContext
           pinnedEvidence: contextMemoryInputs.pinnedEvidence,
           contextWindow: args.contextWindow ?? args.contextUsageOptions?.contextWindow,
           contextUsageOptions: args.contextUsageOptions,
-          contextAttentionRouterEnabled: args.contextAttentionRouterEnabled,
-          contextAttentionRouterMode: args.contextAttentionRouterMode,
           buildToolPayloadRefs: (providerMessages) =>
             this.turnRequestHelper.buildToolPayloadRefs(
               args.toolContext,

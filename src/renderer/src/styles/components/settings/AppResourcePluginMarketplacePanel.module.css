@@ -1,50 +1,35 @@
 @reference "../../../index.css";
 
-.pluginList {
-  overflow: hidden;
-}
-
 .stateRow {
   padding: 18px 16px;
   color: var(--muted-foreground);
   font-size: var(--ui-font-body-sm);
 }
 
-.pluginRow {
-  position: relative;
+.pluginCard {
   display: grid;
   gap: 16px;
   grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
   padding: 16px;
 }
 
-.pluginRow:not(:last-child)::after {
-  content: '';
-  position: absolute;
-  right: 16px;
-  bottom: 0;
-  left: 16px;
-  height: 1px;
-  background: var(--surface-subtle);
+.pluginCard + .pluginCard {
+  margin-top: 12px;
 }
 
 .pluginMain {
   display: flex;
   min-width: 0;
   flex-direction: column;
-  gap: 10px;
+  gap: 6px;
 }
 
 .pluginTitleRow {
   display: flex;
   min-width: 0;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.pluginTitleGroup {
-  min-width: 0;
+  align-items: center;
+  gap: 10px;
 }
 
 .pluginTitle {
@@ -54,77 +39,61 @@
   line-height: var(--ui-line-compact);
 }
 
-.pluginDescription {
-  margin-top: 4px;
+.upstreamLink {
+  display: inline-flex;
+  align-items: center;
   color: var(--muted-foreground);
-  font-size: var(--ui-font-body-sm);
-  line-height: var(--ui-line-compact);
+  transition: color 120ms ease;
 }
 
-.metaList {
-  display: flex;
-  min-width: 0;
-  flex-wrap: wrap;
-  gap: 6px;
+.upstreamLink:hover {
+  color: var(--foreground);
+}
+
+.pluginVersion {
   color: var(--muted-foreground);
   font-size: 12px;
 }
 
-.metaList > span {
-  display: inline-flex;
-  align-items: center;
-  max-width: 100%;
-}
-
-.metaList > span:not(:last-child)::after {
-  content: '/';
-  margin-left: 6px;
-  color: var(--border);
-}
-
-.noteText {
-  color: var(--foreground-secondary);
+.pluginDescription {
+  color: var(--muted-foreground);
   font-size: var(--ui-font-body-sm);
   line-height: var(--ui-line-compact);
 }
 
-.capabilityList {
-  display: grid;
-  gap: 6px;
-}
-
-.capabilityItem {
-  display: flex;
-  min-width: 0;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 7px;
-  color: var(--foreground-secondary);
+.errorText {
+  color: var(--destructive);
   font-size: var(--ui-font-body-sm);
-}
-
-.capabilityLabel {
-  color: var(--foreground);
-  font-weight: var(--font-weight-medium);
-}
-
-.capabilityReason {
-  min-width: min(100%, 260px);
-  color: var(--muted-foreground);
+  line-height: var(--ui-line-compact);
 }
 
 .pluginAction {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: flex-end;
+  gap: 4px;
+  min-width: 148px;
 }
 
-@media (max-width: 760px) {
-  .pluginRow {
+.progressZone {
+  display: flex;
+  min-width: 148px;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.progressLabel {
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+
+@media (max-width: 640px) {
+  .pluginCard {
     grid-template-columns: 1fr;
   }
 
   .pluginAction {
     justify-content: flex-start;
+    min-width: 0;
   }
 }

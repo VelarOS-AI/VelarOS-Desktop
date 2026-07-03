@@ -102,6 +102,7 @@ function thread(threadId: string, startedAt: number): ChatWorkerThread {
     workspaceTarget: null,
     dag: null,
     subagentType: 'explore',
+    customAgentName: null,
     mode: 'sync',
     model: null,
     startedAt,

@@ -90,6 +90,25 @@ function buildRuntimeToolCapabilityMap(snapshot: RuntimePromptSnapshot): string 
   return lines.join('\n')
 }
 
+/** 自定义子智能体注入上限：防止大量安装反向撑爆提示词。 */
+const MaxCustomSubAgentPromptEntries = 12
+
+/**
+ * 渲染已安装自定义子智能体的描述行。
+ * description 是唯一判据——只在任务明确匹配时派发，避免"装了就想用"的滥用倾向。
+ */
+function renderCustomSubAgentLines(snapshot: RuntimePromptSnapshot): string[] {
+  const agents = snapshot.customSubAgents
+  if (!agents || agents.isEmpty) return []
+  const entries = agents
+    .slice(0, MaxCustomSubAgentPromptEntries)
+    .map((agent) => `${agent.id}（base: ${agent.base}）：${agent.description}`)
+  const omitted = agents.length - entries.length
+  return [
+    `- 自定义子 Agent（subagent_type 直接填 id；仅当任务明确匹配其描述时才用，否则用内置类型或自己做）：${entries.join('；')}${omitted > 0 ? `；另有 ${omitted} 个未列出` : ''}。`,
+  ]
+}
+
 /** 根据当前运行态快照生成动态 runtime prompt 段。 */
 function createRuntimePromptSegments(snapshot: RuntimePromptSnapshot): PromptSegmentDefinition[] {
   const responseLanguage = snapshot.locale === 'zh-CN' ? '简体中文' : 'English'
@@ -154,8 +173,9 @@ function createRuntimePromptSegments(snapshot: RuntimePromptSnapshot): PromptSeg
       when: () => snapshot.runProfile !== 'tiny' && hasRuntimeTool(snapshot, 'dispatch_agent'),
       text: [
         '子 Agent 并行派发（dispatch_agent）：',
-        '- 只有当子任务可并行且不阻塞主链路时，才用 dispatch_agent 派发；同一轮可多次调用实现并行。',
+        '- 默认不派：能自己直接完成的事一律自己做。只有当子任务可并行且不阻塞主链路、或单条子任务本身就需要很多步时，才用 dispatch_agent；同一轮可多次调用实现并行。',
         '- explore：只读探索/搜索；edit：代码修改；verify：测试与校验；browser：浏览器任务；general：通用。',
+        ...renderCustomSubAgentLines(snapshot),
         '- dispatch_agent 返回后主 Agent 可以继续非重叠工作；下一步依赖子 Agent 结果时，用 read_background_job_output/wait_background_jobs 主动收束。',
         '- mode=sync 表示主链路需要较快收束的子任务，真实运行态仍会返回可等待 job；mode=async 表示长尾/通知式后台任务。',
         '- 每个子 Agent 在独立上下文中运行，只返回摘要；主 Agent 负责综合与收口。',

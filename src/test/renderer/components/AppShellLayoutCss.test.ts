@@ -22,6 +22,14 @@ const SidebarStylesPath = resolve(
   RootDir,
   'src/renderer/src/styles/components/shell/Sidebar.module.css'
 )
+const SidebarSessionListPath = resolve(
+  RootDir,
+  'src/renderer/src/components/shell/sidebar/SidebarSessionList.tsx'
+)
+const SidebarSessionWorkspaceIconPath = resolve(
+  RootDir,
+  'src/renderer/src/components/shell/sidebar/SidebarSessionWorkspaceIcon.tsx'
+)
 
 function readCss(path: string, seen = new Set<string>()): string {
   if (seen.has(path)) return ''
@@ -82,6 +90,58 @@ test('active sidebar session row uses shared active background token', () => {
   const sessionItemActiveBlock = sliceCssBlock(sidebarStyles, '.sessionItemActive')
 
   assert.match(sessionItemActiveBlock, /background:\s*var\(--shell-sidebar-active-bg\)/u)
+})
+
+test('sidebar folder controls collapse until the folder row is hovered or focused', () => {
+  const source = readFileSync(SidebarSessionListPath, 'utf8')
+  const sidebarStyles = readCss(SidebarStylesPath)
+  const controlsBlock = sliceCssBlock(sidebarStyles, '.sessionFolderControls')
+  const hoverBlock = sliceCssBlock(sidebarStyles, '.sessionFolderHeader:hover .sessionFolderControls')
+  const addControlBlock = sliceCssBlock(sidebarStyles, '.folderAddControl')
+  const addControlHoverBlock = sliceCssBlock(
+    sidebarStyles,
+    '.sessionFolderHeader:hover .folderAddControl'
+  )
+
+  assert.match(source, /className=\{styles\.sessionFolderControls\}/u)
+  assert.match(controlsBlock, /width:\s*0\s*;/u)
+  assert.match(controlsBlock, /overflow:\s*hidden\s*;/u)
+  assert.match(controlsBlock, /opacity:\s*0\s*;/u)
+  assert.match(controlsBlock, /pointer-events:\s*none\s*;/u)
+  assert.match(hoverBlock, /width:\s*calc\(var\(--shell-sidebar-action-size\)\s*\*\s*2\s*\+\s*2px\)/u)
+  assert.match(hoverBlock, /opacity:\s*1\s*;/u)
+  assert.match(hoverBlock, /pointer-events:\s*auto\s*;/u)
+  assert.match(addControlBlock, /width:\s*0\s*;/u)
+  assert.match(addControlBlock, /overflow:\s*hidden\s*;/u)
+  assert.match(addControlHoverBlock, /width:\s*var\(--shell-sidebar-action-size\)/u)
+})
+
+test('pinned sidebar folder rows tint only the folder glyph', () => {
+  const source = readFileSync(SidebarSessionListPath, 'utf8')
+  const workspaceIconSource = readFileSync(SidebarSessionWorkspaceIconPath, 'utf8')
+  const sidebarStyles = readCss(SidebarStylesPath)
+  const folderGlyphBlock = sliceCssBlock(
+    sidebarStyles,
+    '.sessionFolderMain .sessionFolderGlyphIcon.sessionFolderGlyphIcon'
+  )
+  const workspaceIconBlock = sliceCssBlock(sidebarStyles, '.sessionWorkspaceIcon')
+  const pinnedGlyphBlock = sliceCssBlock(
+    sidebarStyles,
+    ".sessionFolderHeader[data-pinned='true'] .sessionFolderGlyphIcon"
+  )
+
+  assert.match(source, /data-pinned=\{optionalWhen\(group\.isPinned,\s*'true'\)\}/u)
+  assert.match(folderGlyphBlock, /width:\s*16px/u)
+  assert.match(folderGlyphBlock, /height:\s*16px/u)
+  assert.match(workspaceIconBlock, /width:\s*11px/u)
+  assert.match(workspaceIconBlock, /height:\s*14px/u)
+  // 图标收敛到 WorkspaceSpaceIcon 单一来源，sidebar 侧只传 size。
+  assert.match(workspaceIconSource, /<WorkspaceSpaceIcon space=\{space\} size=\{11\} weight="bold" \/>/u)
+  assert.match(pinnedGlyphBlock, /color:\s*var\(--status-amber\)/u)
+  assert.doesNotMatch(
+    sidebarStyles,
+    /\.sessionFolderHeader\[data-pinned='true'\]\s*\{[^}]*background:/u
+  )
 })
 
 test('narrow app shell overlays the sidebar instead of reserving layout space', () => {

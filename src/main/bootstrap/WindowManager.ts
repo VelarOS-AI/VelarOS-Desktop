@@ -200,12 +200,13 @@ class MainWindowManager {
     })
   }
 
-  /** 为指定项目创建 standalone Workbench 窗口。 */
+  /** 为指定项目或临时 workspace root 创建 standalone Workbench 窗口。 */
   private async createWorkbenchWindow(
-    projectId: string,
-    projectName?: LooseOptional<string>
+    windowKey: string,
+    projectName: LooseOptional<string>,
+    route: { projectId?: LooseOptional<string>; projectRootPath?: LooseOptional<string> }
   ): Promise<BrowserWindow> {
-    const rendererRoute = this.getWorkbenchRendererRoute(projectId)
+    const rendererRoute = this.getWorkbenchRendererRoute(route)
 
     return this.createManagedWindow({
       ...this.DEFAULT_WORKSPACE_WINDOW_SIZE,
@@ -217,8 +218,8 @@ class MainWindowManager {
       },
       allowEmbeddedWebviews: true,
       rendererRoute,
-      onCreated: (window) => this.workbenchWindows.set(projectId, window),
-      onClosed: () => this.workbenchWindows.delete(projectId),
+      onCreated: (window) => this.workbenchWindows.set(windowKey, window),
+      onClosed: () => this.workbenchWindows.delete(windowKey),
     })
   }
 
@@ -268,16 +269,17 @@ class MainWindowManager {
   }
 
   private async getOrCreateWorkbenchWindow(
-    projectId: string,
-    projectName?: LooseOptional<string>
+    windowKey: string,
+    projectName: LooseOptional<string>,
+    route: { projectId?: LooseOptional<string>; projectRootPath?: LooseOptional<string> }
   ): Promise<BrowserWindow> {
-    const window = this.getAliveWindow(this.workbenchWindows.get(projectId))
+    const window = this.getAliveWindow(this.workbenchWindows.get(windowKey))
     if (window) {
       window.setTitle(this.getWorkbenchWindowTitle(projectName))
       return window
     }
 
-    return this.createWorkbenchWindow(projectId, projectName)
+    return this.createWorkbenchWindow(windowKey, projectName, route)
   }
 
   /** 把主窗口切到指定 hash 路由，并确保窗口可见、聚焦。 */
@@ -374,12 +376,17 @@ class MainWindowManager {
     return this.applicationIcon
   }
 
-  /** Standalone Workbench 通过 hash query 携带 projectId，使 renderer 直接进入目标项目。 */
-  private getWorkbenchRendererRoute(projectId: string): string {
-    const searchParams = new URLSearchParams({
-      standalone: '1',
-      projectId,
-    })
+  /** Standalone Workbench 通过 hash query 携带项目 ID 或临时 root，使 renderer 直接进入目标项目。 */
+  private getWorkbenchRendererRoute({
+    projectId,
+    projectRootPath,
+  }: {
+    projectId?: LooseOptional<string>
+    projectRootPath?: LooseOptional<string>
+  }): string {
+    const searchParams = new URLSearchParams({ standalone: '1' })
+    if (projectId) searchParams.set('projectId', projectId)
+    if (projectRootPath) searchParams.set('projectRootPath', projectRootPath)
 
     return `/workbench?${searchParams.toString()}`
   }
@@ -446,15 +453,20 @@ class MainWindowManager {
     _event: Electron.IpcMainInvokeEvent,
     request?: LooseOptional<AppOpenWorkbenchWindowRequest>
   ): Promise<void> => {
-    const projectId = request?.projectId
+    const projectId = request?.projectId?.trim() || null
+    const projectRootPath = request?.projectRootPath?.trim() || null
     const projectName = request?.projectName
 
-    if (!projectId) {
+    if (!projectId && !projectRootPath) {
       await this.focusMainWindowAtHash('/workbench')
       return
     }
 
-    const window = await this.getOrCreateWorkbenchWindow(projectId, projectName)
+    const windowKey = projectId ?? `workspace-root:${projectRootPath}`
+    const window = await this.getOrCreateWorkbenchWindow(windowKey, projectName, {
+      projectId,
+      projectRootPath,
+    })
     this.openWindow(window)
   }
 }

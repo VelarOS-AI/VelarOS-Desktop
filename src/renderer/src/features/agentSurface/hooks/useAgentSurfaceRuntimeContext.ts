@@ -1,6 +1,9 @@
+import type { SkillSummary } from '@velaros/core/types'
+
 import { useRendererPreferences, useSystemConfig } from '@hooks/app/provider/AppConfigProvider'
 import { useChatConfig } from '@hooks/chat/config/useChatConfig'
 import { useChat } from '@hooks/chat/runtime/hooks/useChat'
+import { useInstalledSkills } from '@hooks/chat/useInstalledSkills'
 import { useI18n } from '@/i18n'
 
 import { agentSurfaceWorkspaceRefreshKey } from '../models/agentSurfaceWorkspaceRefreshKey'
@@ -42,7 +45,7 @@ type ChatRuntimePick = Pick<
 export interface UseAgentSurfaceRuntimeContextResult {
   i18n: Pick<ReturnType<typeof useI18n>, 't' | 'locale'>
   system: {
-    skillsEntries: ReturnType<typeof useSystemConfig>['skills']['config']['entries']
+    skillsEntries: SkillSummary[]
     providerRuntimeConfigs: ReturnType<
       typeof useSystemConfig
     >['modelProvider']['providerRuntimeConfigs']
@@ -58,7 +61,8 @@ export function useAgentSurfaceRuntimeContext({
   onOpenSettingsLocation,
 }: UseAgentSurfaceRuntimeContextParams): UseAgentSurfaceRuntimeContextResult {
   const i18n = useI18n()
-  const { skills, modelProvider } = useSystemConfig()
+  const { modelProvider } = useSystemConfig()
+  const installedSkills = useInstalledSkills()
   const { debugFeaturesEnabled } = useRendererPreferences()
   const chatRuntime = useChat()
 
@@ -76,7 +80,7 @@ export function useAgentSurfaceRuntimeContext({
   return {
     i18n: { t: i18n.t, locale: i18n.locale },
     system: {
-      skillsEntries: skills.config.entries,
+      skillsEntries: installedSkills,
       providerRuntimeConfigs: modelProvider.providerRuntimeConfigs,
     },
     rendererPrefs: { debugFeaturesEnabled },

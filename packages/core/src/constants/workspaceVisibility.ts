@@ -1,20 +1,5 @@
-export const WorkspaceInternalEntryNames = {
-  CHAT_SESSION_PAYLOADS: '.velaros-chat-payloads.json',
-  CHAT_RETRIEVAL_INDEX: '.velaros-context-retrieval-index.json',
-} as const
-
-export const WorkspaceInternalDirectoryNames = {
-  BROWSER_WORKSPACES: '.velaros-browser',
-} as const
-
-const WorkspaceInternalFileNameList: string[] = Object.values(WorkspaceInternalEntryNames)
-export const WorkspaceInternalDirectoryNameList: string[] = Object.values(
-  WorkspaceInternalDirectoryNames
-)
-export const WorkspaceInternalEntryNameList: string[] = [
-  ...WorkspaceInternalFileNameList,
-  ...WorkspaceInternalDirectoryNameList,
-]
+// v6 存储布局起，app 私有存档（archive/）物理上在模型执行根之外，
+// 「内部保留名黑名单」机制整体退役——可见性由目录结构表达，不再靠名单遮掩。
 
 export const WorkspaceToolExcludedDirectoryNames: string[] = [
   '.codegraph',
@@ -67,14 +52,12 @@ export interface SystemSearchProtectedDirectoryInput {
   candidatePath: string
 }
 
-export const WorkspaceInternalEntryNameSet = new Set(WorkspaceInternalFileNameList)
-export const WorkspaceInternalDirectoryNameSet = new Set(WorkspaceInternalDirectoryNameList)
 const WorkspaceToolExcludedDirectoryNameSet = new Set(WorkspaceToolExcludedDirectoryNames)
 const WorkspaceDiscoverySkippedDirectoryNameSet = new Set(WorkspaceDiscoverySkippedDirectoryNames)
 const WorkspaceHiddenDirectoryAllowlistSet = new Set(WorkspaceHiddenDirectoryAllowlist)
 
 export function shouldSkipWorkspaceToolDirectory(name: string): boolean {
-  return WorkspaceInternalDirectoryNameSet.has(name) || WorkspaceToolExcludedDirectoryNameSet.has(name)
+  return WorkspaceToolExcludedDirectoryNameSet.has(name)
 }
 
 export function shouldSkipProjectDiscoveryDirectory(
@@ -95,10 +78,6 @@ export function shouldSkipSystemSearchEntry(
   unrestricted = false
 ): boolean {
   if (unrestricted) return false
-
-  if (!isDirectory && WorkspaceInternalEntryNameSet.has(name)) return true
-
-  if (isDirectory && WorkspaceInternalDirectoryNameSet.has(name)) return true
 
   if (!includeHidden && name.startsWith('.')) return true
 

@@ -49,13 +49,13 @@ test('ExecutionRecords updates the current task plan through the plan ledger API
   setTestLogger()
   const rootDir = await mkdtemp(join(tmpdir(), 'vela-execution-plan-'))
   const originalGetSessionWorkspacePath =
-    storagePathService.getSessionWorkspacePath.bind(storagePathService)
+    storagePathService.getSessionScratchPath.bind(storagePathService)
   const originalGetSessionWorkspaceDir =
-    storagePathService.getSessionWorkspaceDir.bind(storagePathService)
+    storagePathService.getSessionScratchDir.bind(storagePathService)
 
   try {
-    storagePathService.getSessionWorkspacePath = (sessionId: string) => join(rootDir, sessionId)
-    storagePathService.getSessionWorkspaceDir = (sessionId: string) => join(rootDir, sessionId)
+    storagePathService.getSessionScratchPath = (sessionId: string) => join(rootDir, sessionId)
+    storagePathService.getSessionScratchDir = (sessionId: string) => join(rootDir, sessionId)
 
     const manager = createManager()
     const execution = manager.createExecution({
@@ -97,8 +97,8 @@ test('ExecutionRecords updates the current task plan through the plan ledger API
     assert.equal(secondPlan[1]?.id, firstPlan[2]?.id)
     assert.equal(secondPlan[1]?.status, 'running')
   } finally {
-    storagePathService.getSessionWorkspacePath = originalGetSessionWorkspacePath
-    storagePathService.getSessionWorkspaceDir = originalGetSessionWorkspaceDir
+    storagePathService.getSessionScratchPath = originalGetSessionWorkspacePath
+    storagePathService.getSessionScratchDir = originalGetSessionWorkspaceDir
     await rm(rootDir, { recursive: true, force: true })
   }
 })
@@ -134,13 +134,13 @@ test('ExecutionRecords links delegated tasks back to plan steps', async () => {
   setTestLogger()
   const rootDir = await mkdtemp(join(tmpdir(), 'vela-execution-plan-'))
   const originalGetSessionWorkspacePath =
-    storagePathService.getSessionWorkspacePath.bind(storagePathService)
+    storagePathService.getSessionScratchPath.bind(storagePathService)
   const originalGetSessionWorkspaceDir =
-    storagePathService.getSessionWorkspaceDir.bind(storagePathService)
+    storagePathService.getSessionScratchDir.bind(storagePathService)
 
   try {
-    storagePathService.getSessionWorkspacePath = (sessionId: string) => join(rootDir, sessionId)
-    storagePathService.getSessionWorkspaceDir = (sessionId: string) => join(rootDir, sessionId)
+    storagePathService.getSessionScratchPath = (sessionId: string) => join(rootDir, sessionId)
+    storagePathService.getSessionScratchDir = (sessionId: string) => join(rootDir, sessionId)
 
     const store = new ExecutionStore()
     const manager = createManager(store)
@@ -243,8 +243,8 @@ test('ExecutionRecords links delegated tasks back to plan steps', async () => {
       true,
     )
   } finally {
-    storagePathService.getSessionWorkspacePath = originalGetSessionWorkspacePath
-    storagePathService.getSessionWorkspaceDir = originalGetSessionWorkspaceDir
+    storagePathService.getSessionScratchPath = originalGetSessionWorkspacePath
+    storagePathService.getSessionScratchDir = originalGetSessionWorkspaceDir
     await rm(rootDir, { recursive: true, force: true })
   }
 })

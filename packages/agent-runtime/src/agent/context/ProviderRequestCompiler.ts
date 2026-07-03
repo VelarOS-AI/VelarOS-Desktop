@@ -23,6 +23,12 @@ import {
   ContextAttentionRouter,
   type ContextAttentionRouterResult,
 } from './ContextAttentionRouter'
+import {
+  readContextAttentionSessionActions,
+  readContextAttentionSessionOutcomes,
+  resolveContextAttentionReplayRecorder,
+  writeContextAttentionSessionActions,
+} from './ContextAttentionSessionRuntime'
 import { ContextEvidenceGraphBuilder } from './ContextEvidenceGraph'
 import { type ContextLedgerEntry, type ContextMemoryBlock, estimateBlockTokens } from './ContextLedger'
 import {
@@ -55,6 +61,8 @@ export interface CompileProviderRequestInput {
   model: string
   systemPrompt: string
   messages: ModelMessage[]
+  /** 会话标识；提供后注意力路由启用跨回合粘滞与回放落盘。 */
+  sessionId?: string
   availableToolNames?: readonly string[]
   toolChoiceName?: LooseOptional<string>
   toolSchemaChars?: Record<string, number>
@@ -69,7 +77,7 @@ export interface CompileProviderRequestInput {
   reservedOutputTokens?: LooseOptional<number>
   safetyMarginPercent?: LooseOptional<number>
   calibrationFactor?: LooseOptional<number>
-  contextAttentionRouterEnabled?: boolean
+  /** 测试/回放评测用的显式覆盖；生产默认 active，不走配置。 */
   contextAttentionRouterMode?: ContextAttentionRouterMode | 'off'
   contextAttentionReplayRecorder?: LooseOptional<ContextAttentionReplayRecorder>
   historyRewriteSignals?: readonly ProviderHistoryRewriteSignal[]
@@ -423,6 +431,9 @@ function normalizeToolSchemaCharEntries(
     .sort(([left], [right]) => left.localeCompare(right))
 }
 
+/**
+ * 注意力路由内置默认 active（全能力）；mode 仅保留给测试和回放评测做显式覆盖。
+ */
 function resolveContextAttentionRouterMode(
   input: CompileProviderRequestInput
 ): Nullable<ContextAttentionRouterMode> {
@@ -437,7 +448,7 @@ function resolveContextAttentionRouterMode(
       break
   }
 
-  return input.contextAttentionRouterEnabled ? 'guarded' : null
+  return 'active'
 }
 
 function buildProviderRequestFingerprint(
@@ -874,8 +885,12 @@ export class ProviderRequestCompiler {
           mode: attentionMode,
           budgetTokens: toNullable(input.contextWindow),
           evidenceGraph,
+          previousActionsByBlockId: readContextAttentionSessionActions(input.sessionId),
+          blockOutcomes: readContextAttentionSessionOutcomes(input.sessionId),
         })
       : null
+
+    if (attentionRoute) writeContextAttentionSessionActions(input.sessionId, attentionRoute, initialClassified.blocks)
     const providerVisibleMessages = withProviderVisibleRetainedContext(
       attentionRoute?.messages ?? toolResultDedupe.messages,
       initialClassified.blocks
@@ -890,11 +905,20 @@ export class ProviderRequestCompiler {
     assertValidModelHistory(providerMessages, { phase: 'compile', turn: null })
     const requestFingerprint = buildProviderRequestFingerprint(input, providerMessages)
     assertProviderRequestInvariants(input, requestFingerprint, 'compile')
-    if (attentionRoute && input.contextAttentionReplayRecorder) {
-      input.contextAttentionReplayRecorder.record({
-        ...attentionRoute.replayRecord,
-        requestFingerprint,
-      })
+    const attentionReplayRecorder =
+      input.contextAttentionReplayRecorder ??
+      resolveContextAttentionReplayRecorder(input.sessionId)
+    if (attentionRoute && attentionReplayRecorder) {
+      try {
+        attentionReplayRecorder.record({
+          ...attentionRoute.replayRecord,
+          requestFingerprint,
+        })
+      } catch (error) {
+        log.warn('context attention replay record failed; continuing without persistence', {
+          error: String(error),
+        })
+      }
     }
     const classified = attentionRoute
       ? this.memoryOS.classify({

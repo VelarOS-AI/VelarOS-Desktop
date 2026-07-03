@@ -1,30 +1,36 @@
 import { useEffect } from 'react'
 
-import type { ThinkingDepth } from '@velaros/core/types'
+import type { ChatFolderRegistrySnapshot, ThinkingDepth } from '@velaros/core/types'
 
 import {
   setChatDiskSessionHydrated,
   setChatState,
   useChatStore,
 } from '@hooks/chat/runtime/models/chatStore'
-import type { ChatSession, ChatState } from '@hooks/chat/runtime/models/chatTypes'
+import type { ChatFolder, ChatSession, ChatState } from '@hooks/chat/runtime/models/chatTypes'
 import { hydrateDebugTraceStoreFromSessions } from '@hooks/debug/debugTraceSessionStore'
 import { useMonotonicAsyncRequest } from '@hooks/generic'
 
 import {
   loadAllSessionsFromDisk,
+  loadFolderRegistryFromDisk,
   loadStartupSessionFromDisk,
 } from '../../../state/session/chatSessionDiskIO'
-import { deriveFoldersFromSessions } from '../../../state/session/chatSessionState'
+import { restoreFoldersFromRegistry } from '../../../state/session/chatSessionState'
 
 import { mergeDiskSessionsPreservingInMemory } from './chatDiskHydrateMerge.pure'
 
-/** 由活跃成员会话推出活跃 folder id（成员的 folderId）。 */
+/** 活跃 folder：注册表记录优先，其次活跃成员的 folderId，最后回退首个 folder。 */
 function resolveActiveFolderId(
   prev: ChatState,
+  folders: readonly ChatFolder[],
   sessions: readonly ChatSession[],
-  activeMemberId: string
+  activeMemberId: string,
+  registry: Nullable<ChatFolderRegistrySnapshot>
 ): string {
+  const registryActiveFolderId = registry?.activeFolderId
+  if (registryActiveFolderId && folders.some((folder) => folder.id === registryActiveFolderId)) return registryActiveFolderId
+
   return (
     sessions.find((session) => session.id === activeMemberId)?.folderId ||
     prev.activeFolderId ||
@@ -61,6 +67,8 @@ export function useChatDiskHydrateEffect(defaultRunStrategy: ThinkingDepth): boo
     const generation = startDiskSessionHydrate()
 
     void (async (): Promise<void> => {
+      // folder 注册表是 folder 元数据唯一落盘真值；缺失时 restore 内部回退成员分组兜底。
+      const registry = await loadFolderRegistryFromDisk()
       const startupState = await loadStartupSessionFromDisk(defaultRunStrategy)
       if (!isDiskSessionHydrateGenerationActive(generation)) return
 
@@ -71,11 +79,12 @@ export function useChatDiskHydrateEffect(defaultRunStrategy: ThinkingDepth): boo
             hydrateDebugTraceStoreFromSessions(merged)
           })
           const activeMemberId = selectMergedActiveSessionId(prev, merged, startupState.activeSessionId)
+          const folders = restoreFoldersFromRegistry(registry, merged)
           return {
             ...prev,
-            folders: deriveFoldersFromSessions(prev.folders, merged),
+            folders,
             sessions: merged,
-            activeFolderId: resolveActiveFolderId(prev, merged, activeMemberId),
+            activeFolderId: resolveActiveFolderId(prev, folders, merged, activeMemberId, registry),
           }
         })
       }
@@ -91,11 +100,12 @@ export function useChatDiskHydrateEffect(defaultRunStrategy: ThinkingDepth): boo
           hydrateDebugTraceStoreFromSessions(merged)
         })
         const activeMemberId = selectMergedActiveSessionId(prev, merged, prev.activeFolderId)
+        const folders = restoreFoldersFromRegistry(registry, merged)
         return {
           ...prev,
-          folders: deriveFoldersFromSessions(prev.folders, merged),
+          folders,
           sessions: merged,
-          activeFolderId: resolveActiveFolderId(prev, merged, activeMemberId),
+          activeFolderId: resolveActiveFolderId(prev, folders, merged, activeMemberId, registry),
         }
       })
     })()

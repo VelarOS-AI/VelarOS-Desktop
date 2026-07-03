@@ -19,7 +19,6 @@ import { useStandaloneWorkbenchPageModel } from '@/features/workbench/hooks/useS
 import { resolveWorkbenchProjectForRootPath } from '@/features/workbench/models/project/workbenchProjectResolution'
 import {
   readWorkbenchProjects,
-  saveWorkbenchProjects,
   type WorkbenchProject,
 } from '@/features/workbench/models/project/workbenchProjects'
 
@@ -116,7 +115,6 @@ function useWorkspaceWorkbenchProject(rootPath: string): Nullable<WorkbenchProje
     }
 
     const resolution = resolveWorkbenchProjectForRootPath(rootPath, readWorkbenchProjects())
-    saveWorkbenchProjects(resolution.projects)
     setProject(resolution.project)
   }, [rootPath])
 
@@ -158,6 +156,7 @@ function ChatWorkspaceWorkbenchStageContent({
   const model = useStandaloneWorkbenchPageModel({
     lockedProjectId: project.id,
     surface: 'embedded',
+    bootstrapProjects: [project],
   })
   const actionsLatest = useLatest(model.actions)
   const workbenchLatest = useLatest(model.workbench)

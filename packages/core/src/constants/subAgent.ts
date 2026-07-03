@@ -150,6 +150,10 @@ export {
 }
 
 export type {
+  CustomAgentMarketCatalog,
+  CustomAgentMarketEntry,
+  CustomSubAgentDefinition,
+  CustomSubAgentDescriptor,
   SubAgentSessionRecord,
   SubAgentSessionStatus,
   SubAgentTaskMode,

@@ -491,10 +491,6 @@ class QueryLoop<
             reasoningLanguage: args.systemConfig.reasoningLanguage,
             contextWindow: roleRuntime.contextWindow,
             contextUsageOptions,
-            contextAttentionRouterEnabled:
-              args.systemConfig.advancedRuntime.contextAttentionRouterEnabled,
-            contextAttentionRouterMode:
-              args.systemConfig.advancedRuntime.contextAttentionRouterMode,
             toolSchemaChars,
             toolContext: childCtx,
             allowedTools: allowedToolsForTurn,

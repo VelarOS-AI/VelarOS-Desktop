@@ -1,0 +1,117 @@
+@reference "../../../index.css";
+
+.titleAddons {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.tabsToolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.tabsList {
+  flex-shrink: 0;
+}
+
+.importAction {
+  flex-shrink: 0;
+}
+
+.tabContent {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.skillCard {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  padding: 14px 16px;
+}
+
+.skillMain {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.skillTitleRow {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 10px;
+}
+
+.skillTitle {
+  color: var(--foreground);
+  font-size: var(--ui-font-body);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--ui-line-compact);
+}
+
+.skillMeta {
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+
+.skillDescription {
+  color: var(--muted-foreground);
+  font-size: var(--ui-font-body-sm);
+  line-height: var(--ui-line-compact);
+}
+
+.errorText {
+  color: var(--destructive);
+  font-size: var(--ui-font-body-sm);
+  line-height: var(--ui-line-compact);
+}
+
+.skillActions {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 4px;
+}
+
+.empty {
+  padding: 28px 16px;
+}
+
+.previewDialog {
+  display: flex;
+  max-width: 680px;
+  max-height: 72vh;
+  flex-direction: column;
+}
+
+.previewBody {
+  min-height: 0;
+  flex: 1;
+  padding-right: 4px;
+  overflow-y: auto;
+  font-size: var(--ui-font-body-sm);
+}
+
+@media (max-width: 640px) {
+  .tabsToolbar {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .skillCard {
+    grid-template-columns: 1fr;
+  }
+
+  .skillActions {
+    justify-content: flex-start;
+  }
+}

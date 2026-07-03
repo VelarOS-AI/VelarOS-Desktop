@@ -47,6 +47,7 @@ function thread(overrides: Partial<ChatWorkerThread>): ChatWorkerThread {
     workspaceTarget: null,
     dag: null,
     subagentType: 'audit',
+    customAgentName: null,
     mode: 'async',
     model: null,
     startedAt: 10,

@@ -47,13 +47,13 @@ function createDeferred<T = void>(): Deferred<T> {
 test('ActiveContextStore read paths do not create empty session workspace directories', async () => {
   const rootDir = await mkdtemp(join(tmpdir(), 'vela-active-context-'))
   const originalGetSessionWorkspacePath =
-    storagePathService.getSessionWorkspacePath.bind(storagePathService)
+    storagePathService.getSessionArchivePath.bind(storagePathService)
   const originalGetSessionWorkspaceDir =
-    storagePathService.getSessionWorkspaceDir.bind(storagePathService)
+    storagePathService.getSessionArchiveDir.bind(storagePathService)
 
   try {
-    storagePathService.getSessionWorkspacePath = (sessionId: string) => join(rootDir, sessionId)
-    storagePathService.getSessionWorkspaceDir = (sessionId: string) => {
+    storagePathService.getSessionArchivePath = (sessionId: string) => join(rootDir, sessionId)
+    storagePathService.getSessionArchiveDir = (sessionId: string) => {
       const dir = join(rootDir, sessionId)
       mkdirSync(dir, { recursive: true })
       return dir
@@ -63,8 +63,8 @@ test('ActiveContextStore read paths do not create empty session workspace direct
     assert.deepEqual(await store.listActive('session-missing', { status: 'all' }), [])
     assert.deepEqual(await readdir(rootDir), [])
   } finally {
-    storagePathService.getSessionWorkspacePath = originalGetSessionWorkspacePath
-    storagePathService.getSessionWorkspaceDir = originalGetSessionWorkspaceDir
+    storagePathService.getSessionArchivePath = originalGetSessionWorkspacePath
+    storagePathService.getSessionArchiveDir = originalGetSessionWorkspaceDir
     await rm(rootDir, { recursive: true, force: true })
   }
 })
@@ -72,13 +72,13 @@ test('ActiveContextStore read paths do not create empty session workspace direct
 test('ActiveContextStore deleteSession removes empty session workspace directories', async () => {
   const rootDir = await mkdtemp(join(tmpdir(), 'vela-active-context-'))
   const originalGetSessionWorkspacePath =
-    storagePathService.getSessionWorkspacePath.bind(storagePathService)
+    storagePathService.getSessionArchivePath.bind(storagePathService)
   const originalGetSessionWorkspaceDir =
-    storagePathService.getSessionWorkspaceDir.bind(storagePathService)
+    storagePathService.getSessionArchiveDir.bind(storagePathService)
 
   try {
-    storagePathService.getSessionWorkspacePath = (sessionId: string) => join(rootDir, sessionId)
-    storagePathService.getSessionWorkspaceDir = (sessionId: string) => {
+    storagePathService.getSessionArchivePath = (sessionId: string) => join(rootDir, sessionId)
+    storagePathService.getSessionArchiveDir = (sessionId: string) => {
       const dir = join(rootDir, sessionId)
       mkdirSync(dir, { recursive: true })
       return dir
@@ -95,8 +95,8 @@ test('ActiveContextStore deleteSession removes empty session workspace directori
 
     assert.deepEqual(await readdir(rootDir), [])
   } finally {
-    storagePathService.getSessionWorkspacePath = originalGetSessionWorkspacePath
-    storagePathService.getSessionWorkspaceDir = originalGetSessionWorkspaceDir
+    storagePathService.getSessionArchivePath = originalGetSessionWorkspacePath
+    storagePathService.getSessionArchiveDir = originalGetSessionWorkspaceDir
     await rm(rootDir, { recursive: true, force: true })
   }
 })

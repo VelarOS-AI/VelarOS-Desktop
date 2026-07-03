@@ -1,3 +1,4 @@
+import { isAppResourcePluginId } from '@velaros/core/constants/appResourcePlugins'
 import {
   ChatProviderPresets,
   DefaultChatConfig,
@@ -15,11 +16,6 @@ import {
   resolveOllamaEmbeddingModel,
 } from '@velaros/core/constants/localModelEnv'
 import {
-  AgentSkillRoleIds,
-  DefaultAgentSkillPriority,
-  DefaultAgentSkillRoleId,
-} from '@velaros/core/constants/skills'
-import {
   createDefaultTeamModelMatrix,
   TeamWorkerOrder,
   ThinkingDepthOrder,
@@ -32,8 +28,6 @@ import {
 import type {
   AgentProviderAdapterConfig,
   AgentProviderRuntimeConfig,
-  AgentRoleId,
-  AgentSkillConfig,
   ChatConfig,
   ChatProviderId,
   SystemConfig,
@@ -56,7 +50,6 @@ type PersistedSystemConfigInput = PersistedConfigStoreInput['system']
 type PersistedProjectDiscoveryConfigInput =
   NonNullable<PersistedSystemConfigInput>['projectDiscovery']
 type PersistedGitConfigInput = NonNullable<PersistedSystemConfigInput>['git']
-type PersistedSkillsConfigInput = NonNullable<PersistedSystemConfigInput>['skills']
 type PersistedPromptConfigInput = NonNullable<PersistedSystemConfigInput>['prompt']
 type PersistedOpenRouterRoutingConfigInput = NonNullable<PersistedSystemConfigInput>['openRouter']
 type PersistedMemoryEmbeddingConfigInput =
@@ -66,6 +59,8 @@ type PersistedContextSummarizerConfigInput =
 type PersistedAuxiliaryModelConfigsInput =
   NonNullable<PersistedSystemConfigInput>['auxiliaryModels']
 type PersistedBrowserConfigInput = NonNullable<PersistedSystemConfigInput>['browser']
+type PersistedAppResourcePluginConfigInput =
+  NonNullable<PersistedSystemConfigInput>['appResourcePlugins']
 type PersistedAdvancedRuntimeConfigInput =
   NonNullable<PersistedSystemConfigInput>['advancedRuntime']
 type PersistedTeamModelMatrixInput = NonNullable<
@@ -200,7 +195,6 @@ class ConfigNormalizer {
       disabledToolNames: this.normalizeStringList(input?.disabledToolNames),
       projectDiscovery: this.normalizeProjectDiscoveryConfig(input?.projectDiscovery),
       git: this.normalizeGitConfig(input?.git),
-      skills: this.normalizeSkillsConfig(input?.skills),
       prompt: this.normalizePromptConfig(input?.prompt),
       providerRuntimeConfigs: this.normalizeProviderRuntimeConfigs(
         input?.providerRuntimeConfigs ?? [],
@@ -211,6 +205,7 @@ class ConfigNormalizer {
       contextSummarizer: this.normalizeContextSummarizerConfig(input?.contextSummarizer),
       auxiliaryModels: this.normalizeAuxiliaryModelConfigs(input?.auxiliaryModels),
       browser: this.normalizeBrowserConfig(input?.browser),
+      appResourcePlugins: this.normalizeAppResourcePluginConfig(input?.appResourcePlugins),
       advancedRuntime: this.normalizeAdvancedRuntimeConfig(input?.advancedRuntime),
     }
   }
@@ -410,75 +405,6 @@ class ConfigNormalizer {
     }
   }
 
-  /**
-   * 归一化全局技能配置。
-   *
-   * 空 label/markdown、无有效 role 的条目会被丢弃；同 id 条目保留最后一次出现。
-   */
-  private normalizeSkillsConfig(input: PersistedSkillsConfigInput): SystemConfig['skills'] {
-    const entries = new Map<string, AgentSkillConfig>()
-
-    for (const item of input?.entries ?? []) {
-      const markdown = item.markdown.trim()
-      const label = item.label.trim()
-      if (markdown.isBlank || label.isBlank) {
-        continue
-      }
-
-      const roleIds = this.normalizeSkillRoleIds(item.roleIds)
-      if (roleIds.isEmpty) {
-        continue
-      }
-
-      const id = this.normalizeSkillId(item.id, label)
-      if (!id) {
-        continue
-      }
-
-      entries.set(id, {
-        id,
-        label,
-        description: item.description.trim(),
-        enabled: item.enabled,
-        roleIds,
-        priority: isFiniteNumber(item.priority) ? item.priority : DefaultAgentSkillPriority,
-        markdown,
-        updatedAt: item.updatedAt ?? Date.now(),
-      })
-    }
-
-    return {
-      entries: [...entries.values()].sort(
-        (left, right) => left.priority - right.priority || left.id.localeCompare(right.id)
-      ),
-    }
-  }
-
-  /** 过滤技能 role id，缺失时使用默认 role。 */
-  private normalizeSkillRoleIds(values: string[] | undefined): AgentRoleId[] {
-    const knownRoleIds = new Set<AgentRoleId>(AgentSkillRoleIds)
-    const roleIds = this.normalizeStringList(values).filter((roleId): roleId is AgentRoleId =>
-      knownRoleIds.has(roleId as AgentRoleId)
-    )
-
-    return !roleIds.isEmpty ? roleIds : [DefaultAgentSkillRoleId]
-  }
-
-  /** 归一化技能 id；没有 id 时从 label 生成可读 id。 */
-  private normalizeSkillId(id: LooseOptional<string>, label: string): LooseOptional<string> {
-    const normalizedId = id?.trim()
-    if (normalizedId && !normalizedId.isBlank) return normalizedId
-
-    const readable = label
-      .trim()
-      .toLowerCase()
-      .replace(/[^a-z0-9\u4e00-\u9fa5]+/gi, '-')
-      .replace(/^-+|-+$/g, '')
-      .slice(0, 48)
-
-    return readable ? `global:${readable}` : null
-  }
-
   /** 归一化提示词段覆盖配置。 */
   private normalizePromptConfig(input: PersistedPromptConfigInput): SystemConfig['prompt'] {
     const overrides = new Map<string, SystemConfig['prompt']['segmentOverrides'][number]>()
@@ -586,11 +512,19 @@ class ConfigNormalizer {
     }
   }
 
+  /** 归一化资源插件配置：只保留合法插件 id 的停用记录。 */
+  private normalizeAppResourcePluginConfig(
+    input: PersistedAppResourcePluginConfigInput
+  ): SystemConfig['appResourcePlugins'] {
+    return {
+      disabled: [...new Set((input?.disabled ?? []).filter(isAppResourcePluginId))],
+    }
+  }
+
   /** 归一化高级运行时控制。 */
   private normalizeAdvancedRuntimeConfig(
     input: PersistedAdvancedRuntimeConfigInput
   ): SystemConfig['advancedRuntime'] {
-    const contextAttentionRouterMode = this.resolveContextAttentionRouterMode(input)
     return {
       runProfileOverride: resolveRunProfileSelectionId(
         input?.runProfileOverride,
@@ -600,32 +534,18 @@ class ConfigNormalizer {
       autoMemoryEnabled: isBoolean(input?.autoMemoryEnabled)
         ? input.autoMemoryEnabled
         : DefaultSystemConfig.advancedRuntime.autoMemoryEnabled,
+      maxConcurrentSubAgents: this.resolveMaxConcurrentSubAgents(input?.maxConcurrentSubAgents),
       workspaceSandboxEnabled: isBoolean(input?.workspaceSandboxEnabled)
         ? input.workspaceSandboxEnabled
         : DefaultSystemConfig.advancedRuntime.workspaceSandboxEnabled,
-      contextAttentionRouterEnabled: contextAttentionRouterMode !== 'off',
-      contextAttentionRouterMode,
       permissionConfirmationMode: this.resolvePermissionConfirmationMode(input),
     }
   }
 
-  private resolveContextAttentionRouterMode(
-    input: PersistedAdvancedRuntimeConfigInput
-  ): SystemConfig['advancedRuntime']['contextAttentionRouterMode'] {
-    switch (input?.contextAttentionRouterMode) {
-      case 'off':
-      case 'shadow':
-      case 'guarded':
-      case 'active':
-        return input.contextAttentionRouterMode
-      default:
-        break
-    }
-
-    if (isTrue(input?.contextAttentionRouterEnabled)) return 'guarded'
-    if (isFalse(input?.contextAttentionRouterEnabled)) return 'off'
-
-    return DefaultSystemConfig.advancedRuntime.contextAttentionRouterMode
+  /** 子智能体并发上限：整数并夹在 [1,16]，非法值回退默认。 */
+  private resolveMaxConcurrentSubAgents(value: unknown): number {
+    if (typeof value !== 'number' || !Number.isFinite(value)) return DefaultSystemConfig.advancedRuntime.maxConcurrentSubAgents
+    return Math.min(Math.max(Math.floor(value), 1), 16)
   }
 
   private resolvePermissionConfirmationMode(

@@ -94,6 +94,8 @@ function createPendingWorkerThreadFromDispatchToolCall(
     workspaceTarget: null,
     dag: null,
     subagentType: readDispatchArg(args, 'subagent_type'),
+    // 由 dispatch tool-call 参数重建的乐观线程还没有后端注入的展示名。
+    customAgentName: null,
     mode: readDispatchMode(args.mode),
     model: readDispatchArg(args, 'model'),
     startedAt,

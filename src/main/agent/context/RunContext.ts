@@ -98,11 +98,14 @@ class RunContext {
     private readonly memoryHelper: AgentMemoryHelper,
     /** 知识上下文构建器。 */
     private readonly knowledgeHelper: KnowledgeContext,
-    workspaceAgentSignals: WorkspaceAgentSignalsCoordinator
+    workspaceAgentSignals: WorkspaceAgentSignalsCoordinator,
+    /** 已安装的文件式自定义子智能体列表（注入 dispatch 提示词段）。 */
+    listCustomSubAgents?: () => Array<{ id: string; description: string; base: string }>
   ) {
     this.runtimePromptStateBuilder = new PromptStateBuilder(
       workspaceAgentSignals,
-      DesktopPromptFeaturePolicy
+      DesktopPromptFeaturePolicy,
+      listCustomSubAgents
     )
   }
 

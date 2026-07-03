@@ -261,9 +261,20 @@ class PromptStateBuilder {
 
   constructor(
     private readonly workspaceAgentSignals: PromptStateWorkspaceSignalsCoordinator,
-    promptFeaturePolicy: RuntimePromptFeaturePolicy = defaultRuntimePromptFeaturePolicy
+    promptFeaturePolicy: RuntimePromptFeaturePolicy = defaultRuntimePromptFeaturePolicy,
+    private readonly listCustomSubAgents: () => RuntimePromptSnapshot['customSubAgents'] = () => []
   ) {
     this.promptFeaturePolicy = promptFeaturePolicy
+  }
+
+  /** 自定义子智能体列表来自文件扫描，失败不应拖垮整轮提示词构建。 */
+  private safeListCustomSubAgents(): RuntimePromptSnapshot['customSubAgents'] {
+    try {
+      return this.listCustomSubAgents()
+    } catch (error) {
+      this.log.warn('列举自定义子智能体失败，按无处理', { error })
+      return []
+    }
   }
 
   public async build({
@@ -426,6 +437,7 @@ class PromptStateBuilder {
         this.promptFeaturePolicy.getLabel(feature)
       ),
       availableSkills: roleResolution.skillDescriptors ?? [],
+      customSubAgents: this.safeListCustomSubAgents(),
       recentToolFailures,
       autoMemoryEnabled,
       projectExecutionWorkflow: devEnvironmentPromptState.projectExecutionWorkflow,

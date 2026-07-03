@@ -1,7 +1,4 @@
-import {
-  shouldSkipWorkspaceToolDirectory,
-  WorkspaceInternalEntryNameSet,
-} from '@velaros/core/constants/workspaceVisibility'
+import { shouldSkipWorkspaceToolDirectory } from '@velaros/core/constants/workspaceVisibility'
 
 /**
  * 归一化用于智能体信号记录的工作区相对路径。
@@ -17,9 +14,5 @@ export function normalizeWorkspaceRelativePath(raw: string): Nullable<string> {
 export function shouldIgnoreRelativeWorkspacePath(rel: string): boolean {
   const norm = rel.replace(/\\/g, '/')
   const segments = norm.split('/').filter(Boolean)
-  return segments.some(
-    (segment, index) =>
-      shouldSkipWorkspaceToolDirectory(segment) ||
-      (index === segments.length - 1 && WorkspaceInternalEntryNameSet.has(segment)),
-  )
+  return segments.some((segment) => shouldSkipWorkspaceToolDirectory(segment))
 }

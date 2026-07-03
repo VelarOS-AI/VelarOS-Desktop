@@ -37,9 +37,8 @@ function createSystemConfig(
     advancedRuntime: {
       runProfileOverride: 'auto',
       autoMemoryEnabled: true,
+      maxConcurrentSubAgents: 4,
       workspaceSandboxEnabled: true,
-      contextAttentionRouterEnabled: false,
-      contextAttentionRouterMode: 'off',
       permissionConfirmationMode: 'standard-open',
       ...advancedRuntime,
     },

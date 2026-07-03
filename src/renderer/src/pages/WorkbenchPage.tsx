@@ -16,15 +16,22 @@ import {
 interface WorkbenchPageProps {
   standalone?: boolean
   lockedProjectId?: LooseOptional<string>
+  lockedProjectRootPath?: LooseOptional<string>
 }
 
 function WorkbenchPage({
   standalone = false,
   lockedProjectId = null,
+  lockedProjectRootPath = null,
 }: WorkbenchPageProps): ReactElement {
   if (!standalone) return <WorkbenchProjectManagerRoute />
 
-  return <StandaloneWorkbenchPage lockedProjectId={lockedProjectId} />
+  return (
+    <StandaloneWorkbenchPage
+      lockedProjectId={lockedProjectId}
+      lockedProjectRootPath={lockedProjectRootPath}
+    />
+  )
 }
 
 export default WorkbenchPage
@@ -50,18 +57,26 @@ function WorkbenchProjectManagerRoute(): ReactElement {
 
 function StandaloneWorkbenchPage({
   lockedProjectId = null,
-}: Pick<WorkbenchPageProps, 'lockedProjectId'>): ReactElement {
+  lockedProjectRootPath = null,
+}: Pick<WorkbenchPageProps, 'lockedProjectId' | 'lockedProjectRootPath'>): ReactElement {
   return (
     <ChatProvider>
-      <StandaloneWorkbenchPageContent lockedProjectId={lockedProjectId} />
+      <StandaloneWorkbenchPageContent
+        lockedProjectId={lockedProjectId}
+        lockedProjectRootPath={lockedProjectRootPath}
+      />
     </ChatProvider>
   )
 }
 
 function StandaloneWorkbenchPageContent({
   lockedProjectId = null,
-}: Pick<WorkbenchPageProps, 'lockedProjectId'>): ReactElement {
-  const model = useStandaloneWorkbenchPageModel(lockedProjectId)
+  lockedProjectRootPath = null,
+}: Pick<WorkbenchPageProps, 'lockedProjectId' | 'lockedProjectRootPath'>): ReactElement {
+  const model = useStandaloneWorkbenchPageModel({
+    lockedProjectId,
+    lockedProjectRootPath,
+  })
 
   return (
     <WorkbenchPageModelProvider model={model}>

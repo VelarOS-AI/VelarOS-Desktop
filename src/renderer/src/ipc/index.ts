@@ -172,6 +172,10 @@ export const rendererIpc = {
     saveSessionStateSync: (request) => sendSyncIpc(IpcChannel.Chat_SaveSessionStateSync, request),
     loadAllSessionStates: () => invokeIpc(IpcChannel.Chat_LoadAllSessionStates),
     loadStartupSessionState: () => invokeIpc(IpcChannel.Chat_LoadStartupSessionState),
+    saveFolderRegistry: (request) => invokeIpc(IpcChannel.Chat_SaveFolderRegistry, request),
+    saveFolderRegistrySync: (request) =>
+      sendSyncIpc(IpcChannel.Chat_SaveFolderRegistrySync, request),
+    loadFolderRegistry: () => invokeIpc(IpcChannel.Chat_LoadFolderRegistry),
     searchSessions: (request) => invokeIpc(IpcChannel.Chat_SearchSessions, request),
     loadOlderMessages: (request) => invokeIpc(IpcChannel.Chat_LoadOlderMessages, request),
     loadWorkerThreadDetail: (request) =>
@@ -289,6 +293,12 @@ export const rendererIpc = {
     setChatConfig: (config) => invokeIpc(IpcChannel.Config_Set, ConfigKey.CHAT, config),
     getToolOverview: () => invokeIpc(IpcChannel.Tool_GetOverview),
     listAppResourcePlugins: () => invokeIpc(IpcChannel.System_ListAppResourcePlugins),
+    installAppResourcePlugin: (request) =>
+      invokeIpc(IpcChannel.System_InstallAppResourcePlugin, request),
+    setAppResourcePluginEnabled: (request) =>
+      invokeIpc(IpcChannel.System_SetAppResourcePluginEnabled, request),
+    onAppResourcePluginsChanged: (listener) =>
+      onIpc(IpcChannel.System_AppResourcePluginsChanged, listener),
     listMemories: (options?) => invokeIpc(IpcChannel.Memory_List, options),
     searchMemories: (query, options) => invokeIpc(IpcChannel.Memory_Search, query, options),
     getMemory: (id) => invokeIpc(IpcChannel.Memory_Get, id),
@@ -310,6 +320,31 @@ export const rendererIpc = {
     refreshShellEnvironment: () => invokeIpc(IpcChannel.System_RefreshShellEnvironment),
     installSystemTool: (request) => invokeIpc(IpcChannel.System_InstallTool, request),
     openMicrophoneSettings: () => invokeIpc(IpcChannel.System_OpenMicrophoneSettings),
+  },
+  skill: {
+    listSkills: () => invokeIpc(IpcChannel.Skill_List),
+    readSkill: (request) => invokeIpc(IpcChannel.Skill_Read, request),
+    deleteSkill: (request) => invokeIpc(IpcChannel.Skill_Delete, request),
+    importSkillFile: () => invokeIpc(IpcChannel.Skill_ImportFile),
+    exportSkillFile: (request) => invokeIpc(IpcChannel.Skill_ExportFile, request),
+    revealSkillInFolder: (request) => invokeIpc(IpcChannel.Skill_RevealInFolder, request),
+    listSkillMarket: () => invokeIpc(IpcChannel.Skill_ListMarket),
+    installSkillFromMarket: (request) => invokeIpc(IpcChannel.Skill_InstallFromMarket, request),
+    onSkillsChanged: (listener) => onIpc(IpcChannel.Skill_Changed, listener),
+    onSkillMarketChanged: (listener) => onIpc(IpcChannel.Skill_MarketChanged, listener),
+  },
+  customAgent: {
+    listCustomAgents: () => invokeIpc(IpcChannel.CustomAgent_List),
+    readCustomAgent: (request) => invokeIpc(IpcChannel.CustomAgent_Read, request),
+    saveCustomAgent: (request) => invokeIpc(IpcChannel.CustomAgent_Save, request),
+    deleteCustomAgent: (request) => invokeIpc(IpcChannel.CustomAgent_Delete, request),
+    importCustomAgentFile: () => invokeIpc(IpcChannel.CustomAgent_ImportFile),
+    revealCustomAgentInFolder: (request) => invokeIpc(IpcChannel.CustomAgent_RevealInFolder, request),
+    listCustomAgentMarket: () => invokeIpc(IpcChannel.CustomAgent_ListMarket),
+    installCustomAgentFromMarket: (request) =>
+      invokeIpc(IpcChannel.CustomAgent_InstallFromMarket, request),
+    onCustomAgentsChanged: (listener) => onIpc(IpcChannel.CustomAgent_Changed, listener),
+    onCustomAgentMarketChanged: (listener) => onIpc(IpcChannel.CustomAgent_MarketChanged, listener),
   },
   workbench: {
     listWorkbenchDirectory: (request) => invokeIpc(IpcChannel.Workbench_ListDirectory, request),

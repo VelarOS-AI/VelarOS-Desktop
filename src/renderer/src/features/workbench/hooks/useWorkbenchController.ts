@@ -22,7 +22,9 @@ import {
 } from '@/features/workbench/models/project/workbenchProjectSessionModel'
 
 interface UseWorkbenchControllerOptions {
+  bootstrapProjects?: readonly WorkbenchProject[]
   lockedProjectId?: LooseOptional<string>
+  persistProjectList?: boolean
   persistProjectSession?: boolean
   restoreProjectSession?: boolean
   sessionCursorByPathRef?: React.MutableRefObject<
@@ -50,6 +52,8 @@ export function useWorkbenchController(options: UseWorkbenchControllerOptions = 
 
   const project = useWorkbenchProjectController({
     bootstrapActiveProjectId: options.lockedProjectId,
+    bootstrapProjects: options.bootstrapProjects,
+    persistProjectList: options.persistProjectList,
   })
   const tree = useWorkbenchTreeController({ activeProject: project.activeProject })
   const search = useWorkbenchSearchController({ activeProject: project.activeProject })

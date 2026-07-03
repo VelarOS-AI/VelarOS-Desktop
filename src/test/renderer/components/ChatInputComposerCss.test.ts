@@ -5,7 +5,7 @@
  * area: renderer
  */
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -16,9 +16,17 @@ const ChatInputStylesPath = resolve(
   TestDir,
   '../../../renderer/src/styles/components/chat/composer/ChatInput.module.css'
 )
+const ComposerSlashSkillMenuStylesPath = resolve(
+  TestDir,
+  '../../../renderer/src/styles/components/chat/composer/ComposerSlashSkillMenu.module.css'
+)
 
 function readChatInputStyles(): string {
   return readFileSync(ChatInputStylesPath, 'utf8')
+}
+
+function readComposerSlashSkillMenuStyles(): string {
+  return readFileSync(ComposerSlashSkillMenuStylesPath, 'utf8')
 }
 
 function readRule(styles: string, selector: string): string {
@@ -190,4 +198,17 @@ test('virtual paste reference cards keep stable compact sizing', () => {
   assert.match(cardRule, /max-width:\s*26rem/u)
   assert.match(cardRule, /border-radius:\s*var\(--ui-radius-overlay\)/u)
   assert.match(titleRule, /overflow-wrap:\s*anywhere/u)
+})
+
+test('composer slash skill menu references the renderer entry stylesheet with a resolvable path', () => {
+  const styles = readComposerSlashSkillMenuStyles()
+  const referenceMatch = styles.match(/@reference\s+"(?<path>[^"]+)"/u)
+
+  assert.ok(referenceMatch?.groups?.path, 'expected composer slash skill menu to declare a Tailwind reference')
+  assert.equal(referenceMatch.groups.path, '../../../../index.css')
+  assert.equal(
+    existsSync(resolve(dirname(ComposerSlashSkillMenuStylesPath), referenceMatch.groups.path)),
+    true,
+    'expected composer slash skill menu Tailwind reference path to resolve'
+  )
 })

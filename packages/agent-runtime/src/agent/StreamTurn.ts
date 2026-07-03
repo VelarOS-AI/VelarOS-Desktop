@@ -5,7 +5,6 @@ import { logRuntime } from '@velaros/core/logger'
 import type {
   AppLocale,
   ChatRuntimeEvent,
-  ContextAttentionRouterMode,
   ModelRequestOptions,
   ReasoningLanguagePreference,
   StreamAssistantRawPayload,
@@ -150,10 +149,6 @@ export interface ExecuteStreamTurnArgs<
   contextWindow?: LooseOptional<number>
   /** loop 侧已经带上输出预留、安全余量和校准系数的估算配置。 */
   contextUsageOptions?: EstimateContextUsageOptions
-  /** 实验性 ContextOS 注意力式路由开关。 */
-  contextAttentionRouterEnabled?: boolean
-  /** 实验性 ContextOS 注意力式路由模式。 */
-  contextAttentionRouterMode?: ContextAttentionRouterMode
   /** 工具执行上下文。 */
   toolContext: TToolContext
   /** 本轮允许暴露给模型的工具名。 */
@@ -246,19 +241,10 @@ class StreamTurn<TToolContext extends StreamTurnToolContext = StreamTurnToolCont
                 args.stableCutoff
               )
               const providerSystem = systemDelivery.system ?? ''
-              const contextAttentionEnabled =
-                args.contextAttentionRouterEnabled ||
-                Boolean(
-                  args.contextAttentionRouterMode &&
-                    args.contextAttentionRouterMode !== 'off'
-                )
-              const recallContextRequired =
-                contextAttentionEnabled || Boolean(args.toolContext.contextPayloadStore)
+              // 注意力路由内置常开，历史里随时可能出现 recall 句柄，recall_context 必须恒定可用。
               const providerToolNamePlan = this.turnRequestHelper.resolveProviderToolNamePlan(
                 args.history,
-                recallContextRequired && args.allowTools
-                  ? [...args.allowTools, 'recall_context']
-                  : args.allowTools
+                args.allowTools ? [...args.allowTools, 'recall_context'] : args.allowTools
               )
               const aiTools = this.toolRegistry.toAiTools(
                 args.toolContext,
@@ -306,8 +292,6 @@ class StreamTurn<TToolContext extends StreamTurnToolContext = StreamTurnToolCont
                   pinnedEvidence: contextMemoryInputs.pinnedEvidence,
                   contextWindow: args.contextWindow ?? args.contextUsageOptions?.contextWindow,
                   contextUsageOptions: args.contextUsageOptions,
-                  contextAttentionRouterEnabled: args.contextAttentionRouterEnabled,
-                  contextAttentionRouterMode: args.contextAttentionRouterMode,
                   buildToolPayloadRefs: (providerMessages) =>
                     this.turnRequestHelper.buildToolPayloadRefs(
                       args.toolContext,

@@ -2,9 +2,9 @@ import { useMemo } from 'react'
 
 import type {
   AgentProviderRuntimeConfig,
-  AgentSkillConfig,
   ChatConfig,
   ChatProviderId,
+  SkillSummary,
 } from '@velaros/core/types'
 
 import type { ChatComposerModelSelectorControl } from '@components/chat/composer/ChatComposer'
@@ -25,7 +25,7 @@ interface UseChatComposerOptionsInput {
   providerRuntimeConfigs: AgentProviderRuntimeConfig[]
   selectedProvider: Nullable<ChatProviderId>
   selectedModel: string
-  skills: AgentSkillConfig[]
+  skills: SkillSummary[]
 }
 
 export interface UseChatComposerOptionsReturn {
@@ -47,16 +47,16 @@ export function useChatComposerOptions({
   skills,
 }: UseChatComposerOptionsInput): UseChatComposerOptionsReturn {
   const { t } = useI18n()
-  const enabledSkills = useMemo(() => skills.filter((skill) => skill.enabled), [skills])
-  const enabledSkillIds = useMemo(() => enabledSkills.map((skill) => skill.id), [enabledSkills])
+  // 文件式技能：文件在即可用，没有 enabled 开关。
+  const enabledSkillIds = useMemo(() => skills.map((skill) => skill.id), [skills])
   const availableSkillOptions = useMemo(
     () =>
-      enabledSkills.map((skill) => ({
+      skills.map((skill) => ({
         id: skill.id,
-        label: skill.label,
+        label: skill.name,
         description: skill.description,
       })),
-    [enabledSkills]
+    [skills]
   )
   const providerModelOptions = useMemo(
     () =>

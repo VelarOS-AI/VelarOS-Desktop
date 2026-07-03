@@ -2,4 +2,5 @@ export type { AgentSkillDefinition, AgentSkillProvider } from './AgentSkillProvi
 export { createSkillDefinition } from './AgentSkillProvider'
 export { AgentSkillRepository } from './AgentSkillRepository'
 export { BuiltinRoleProvider } from './BuiltinRole'
-export { ConfigSkillProvider } from './ConfigSkillProvider'
+export { FileSkillProvider } from './FileSkillProvider'
+export { type SkillFileRecord,SkillFileStore, skillFileStore } from './SkillFileStore'

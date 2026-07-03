@@ -4,6 +4,7 @@ import { SettingsSection } from '@velaros/ui/product/layout/Settings'
 
 import {
   AppResourcePluginMarketplacePanel,
+  CustomAgentSettingsPanel,
   ModelSettingsSection,
   PermissionsSettingsSection,
   SkillSettingsPanel,
@@ -51,6 +52,7 @@ const SettingsTabRenderers = {
     <ModelSettingsSection providerCardRef={providerCardRef as ModelSettingsProviderCardRef} />
   ),
   skills: () => <SkillSettingsPanel />,
+  agents: () => <CustomAgentSettingsPanel />,
   plugins: () => <AppResourcePluginMarketplacePanel />,
   tools: ({ t }) => (
     <SettingsSection title={t('settings.tabTools')}>

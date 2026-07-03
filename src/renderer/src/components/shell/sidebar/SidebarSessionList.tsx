@@ -13,18 +13,15 @@ import { createPortal } from 'react-dom'
 import {
   CaretDownIcon,
   CaretRightIcon,
-  DesktopIcon,
   DotsSixVerticalIcon,
-  FolderOpenIcon,
   FolderSimpleIcon,
-  GlobeIcon,
   PlusIcon,
   PushPinSimpleIcon,
   PushPinSimpleSlashIcon,
   TrashIcon,
 } from '@phosphor-icons/react'
 
-import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
+import { type WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import type { TimerLease } from '@velaros/core/utils/TimerScope'
 import { Button } from '@velaros/ui/primitives/buttons/Button'
 import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
@@ -40,6 +37,11 @@ import {
   DialogTitle,
 } from '@velaros/ui/primitives/overlays/Dialog'
 
+import {
+  getWorkspaceSpaceDescriptor,
+  WORKSPACE_SPACE_ORDER,
+} from '@components/business/workspace/workspaceSpaceDescriptors'
+import { WorkspaceSpaceIcon } from '@components/business/workspace/WorkspaceSpaceIcon'
 import { useTimerScope } from '@hooks/generic'
 import { useSidebarSessionBackgroundTasks } from '@hooks/shell/useSidebarSessionBackgroundTasks'
 import { useI18n } from '@/i18n'
@@ -494,6 +496,7 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
       >
         <div
           className={styles.sessionFolderHeader}
+          data-pinned={optionalWhen(group.isPinned, 'true')}
           draggable
           title={t('sidebar.reorderFolder')}
           onDragStart={(event) => beginFolderDrag(event, group.folderId)}
@@ -526,41 +529,45 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
             </Text>
           </Button>
 
-          <IconButton
-            label={group.isPinned ? t('sidebar.unpinFolder') : t('sidebar.pinFolder')}
-            size="icon-sm"
-            variant="ghost"
-            className={`${styles.sessionAction} ${styles.sessionFolderPinButton}`}
-            data-pinned={optionalWhen(group.isPinned, 'true')}
+          <div
+            className={styles.sessionFolderControls}
             data-folder-drag-exempt="true"
             draggable={false}
-            onClick={(event) => {
-              event.stopPropagation()
-              actions.onSetFolderPinned(group.folderId, !group.isPinned)
-            }}
           >
-            {group.isPinned ? (
-              <PushPinSimpleSlashIcon className={styles.sessionActionIcon} />
-            ) : (
-              <PushPinSimpleIcon className={styles.sessionActionIcon} />
-            )}
-          </IconButton>
+            <IconButton
+              label={group.isPinned ? t('sidebar.unpinFolder') : t('sidebar.pinFolder')}
+              size="icon-sm"
+              variant="ghost"
+              className={`${styles.sessionAction} ${styles.sessionFolderPinButton}`}
+              data-pinned={optionalWhen(group.isPinned, 'true')}
+              draggable={false}
+              onClick={(event) => {
+                event.stopPropagation()
+                actions.onSetFolderPinned(group.folderId, !group.isPinned)
+              }}
+            >
+              {group.isPinned ? (
+                <PushPinSimpleSlashIcon className={styles.sessionActionIcon} />
+              ) : (
+                <PushPinSimpleIcon className={styles.sessionActionIcon} />
+              )}
+            </IconButton>
 
-          <IconButton
-            label={t('sidebar.deleteFolder')}
-            size="icon-sm"
-            variant="destructiveGhost"
-            className={`${styles.sessionAction} ${styles.sessionFolderDeleteButton}`}
-            disabled={isDeleteDisabled || deletingSessionId === group.folderId}
-            data-folder-drag-exempt="true"
-            draggable={false}
-            onClick={(event) => {
-              event.stopPropagation()
-              setPendingDeleteFolder({ folderId: group.folderId, title: folderTitle })
-            }}
-          >
-            <TrashIcon className={styles.sessionActionIcon} />
-          </IconButton>
+            <IconButton
+              label={t('sidebar.deleteFolder')}
+              size="icon-sm"
+              variant="destructiveGhost"
+              className={`${styles.sessionAction} ${styles.sessionFolderDeleteButton}`}
+              disabled={isDeleteDisabled || deletingSessionId === group.folderId}
+              draggable={false}
+              onClick={(event) => {
+                event.stopPropagation()
+                setPendingDeleteFolder({ folderId: group.folderId, title: folderTitle })
+              }}
+            >
+              <TrashIcon className={styles.sessionActionIcon} />
+            </IconButton>
+          </div>
 
           <span className={styles.sessionFolderCount}>{group.members.length}</span>
 
@@ -661,30 +668,21 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
               onMouseEnter={cancelAddMenuClose}
               onMouseLeave={scheduleAddMenuClose}
             >
-              <button
-                type="button"
-                className={styles.folderAddItem}
-                onClick={() => addWorkspaceToFolder(addMenu.folderId, WorkspaceSpaceKind.System)}
-              >
-                <DesktopIcon size={15} />
-                <span className={styles.folderAddItemTip}>{t('workspace.systemRoot')}</span>
-              </button>
-              <button
-                type="button"
-                className={styles.folderAddItem}
-                onClick={() => addWorkspaceToFolder(addMenu.folderId, WorkspaceSpaceKind.Project)}
-              >
-                <FolderOpenIcon size={15} />
-                <span className={styles.folderAddItemTip}>{t('workspace.projectRoot')}</span>
-              </button>
-              <button
-                type="button"
-                className={styles.folderAddItem}
-                onClick={() => addWorkspaceToFolder(addMenu.folderId, WorkspaceSpaceKind.Browser)}
-              >
-                <GlobeIcon size={15} />
-                <span className={styles.folderAddItemTip}>{t('workspace.browserSite')}</span>
-              </button>
+              {WORKSPACE_SPACE_ORDER.map((space) => {
+                const descriptor = getWorkspaceSpaceDescriptor(space)
+                return (
+                  <button
+                    key={space}
+                    type="button"
+                    className={styles.folderAddItem}
+                    title={t(descriptor.hintKey)}
+                    onClick={() => addWorkspaceToFolder(addMenu.folderId, space)}
+                  >
+                    <WorkspaceSpaceIcon space={space} size={15} />
+                    <span className={styles.folderAddItemTip}>{t(descriptor.labelKey)}</span>
+                  </button>
+                )
+              })}
             </div>,
             document.body
           )

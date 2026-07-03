@@ -2,7 +2,6 @@ import { createHash } from 'node:crypto'
 import { readdir, readFile, stat } from 'node:fs/promises'
 import { join } from 'node:path'
 
-import { WorkspaceInternalEntryNames } from '@velaros/core/constants/workspaceVisibility'
 import type {
   ChatContextEvidenceRecord,
   ChatContextRetrievalIndexDiagnostics,
@@ -20,6 +19,8 @@ import { ChatSessionStateFileName } from './StateStore'
 
 /** 索引 snapshot schema 版本；与 Builder 产出一致。 */
 const ChatContextRetrievalIndexVersion = 1
+/** 索引文件名（位于成员 archive/ 存档区，模型不可见，无需保留名前缀）。 */
+const ChatContextRetrievalIndexFileName = 'context-retrieval-index.json'
 const log = Log.tag('ChatContextRetrievalIndexStore')
 
 /**
@@ -215,7 +216,7 @@ function fingerprintsEqual(
  * 检索索引的**文件系统实现**。
  *
  * ## 文件位置
- * `{sessionWorkspace}/{WorkspaceInternalEntryNames.CHAT_RETRIEVAL_INDEX}`
+ * `{memberArchive}/context-retrieval-index.json`
  *
  * ## 新鲜度（`fresh`）
  * `save`/`load` 时写入 {@link sourceFingerprint}：
@@ -388,7 +389,7 @@ class ChatContextRetrievalIndexFileStore implements ChatContextRetrievalIndexSto
   private async readSourceFingerprint(
     sessionId: string
   ): Promise<ChatContextRetrievalIndexSourceFingerprint> {
-    const sessionDir = storagePathService.getSessionWorkspacePath(sessionId)
+    const sessionDir = storagePathService.getSessionArchivePath(sessionId)
     const pending = this.sourceFingerprintReads.get(sessionDir)
     if (pending) return pending
 
@@ -454,8 +455,8 @@ class ChatContextRetrievalIndexFileStore implements ChatContextRetrievalIndexSto
 
   private getIndexFilePath(sessionId: string): string {
     return join(
-      storagePathService.getSessionWorkspacePath(sessionId),
-      WorkspaceInternalEntryNames.CHAT_RETRIEVAL_INDEX
+      storagePathService.getSessionArchivePath(sessionId),
+      ChatContextRetrievalIndexFileName
     )
   }
 }

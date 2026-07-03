@@ -91,7 +91,6 @@ test('WorkbenchService lists project entries while hiding internal folders', asy
     await writeFile(join(rootPath, 'README.md'), '# Demo\n')
     await writeFile(join(rootPath, '.env'), 'SECRET=1\n')
     await writeFile(join(rootPath, '.gitignore'), 'node_modules\n.env\n')
-    await writeFile(join(rootPath, '.velaros-chat-payloads.json'), '{}')
     initGitRepository(rootPath)
 
     const service = createWorkbenchService()
@@ -573,7 +572,6 @@ test('WorkbenchService streams interactive terminal session output', async () =>
 
 test('WorkbenchService rejects unsafe command inputs and reports timeouts', async () => {
   await withTempProject(async (rootPath) => {
-    await mkdir(join(rootPath, '.velaros-browser'), { recursive: true })
     const service = createWorkbenchService()
     const node = JSON.stringify(process.execPath)
     const waitCode = JSON.stringify('setTimeout(() => {}, 5000)')
@@ -582,16 +580,6 @@ test('WorkbenchService rejects unsafe command inputs and reports timeouts', asyn
       () => service.runCommand({ projectRoot: rootPath, command: '   ' }),
       /命令不能为空/
     )
-    await assert.rejects(
-      () =>
-        service.runCommand({
-          projectRoot: rootPath,
-          command: 'pwd',
-          cwd: '.velaros-browser',
-        }),
-      /内部目录/
-    )
-
     const result = await service.runCommand({
       projectRoot: rootPath,
       command: `${node} -e ${waitCode}`,

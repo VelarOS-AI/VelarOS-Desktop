@@ -29,6 +29,7 @@ import type {
   ChatLoadSessionWorkspacePayloadRequest,
   ChatLoadWorkerThreadDetailRequest,
   ChatPersistSessionWorkspacePayloadsRequest,
+  ChatSaveFolderRegistryRequest,
   ChatSaveSessionStateRequest,
   ChatSendRequest,
   ChatSessionSearchRequest,
@@ -211,6 +212,22 @@ class ChatIpc extends IpcEndpoint {
 
     this.handleResult(IpcChannel.Chat_LoadStartupSessionState, () =>
       this.chatService.handleLoadStartupSessionState()
+    )
+
+    this.handleResult(
+      IpcChannel.Chat_SaveFolderRegistry,
+      (_event, payload: ChatSaveFolderRegistryRequest): Promise<void> =>
+        this.chatService.handleSaveFolderRegistry(payload)
+    )
+
+    this.handleSync(
+      IpcChannel.Chat_SaveFolderRegistrySync,
+      (_event, payload: ChatSaveFolderRegistryRequest): void =>
+        this.chatService.handleSaveFolderRegistrySync(payload)
+    )
+
+    this.handleResult(IpcChannel.Chat_LoadFolderRegistry, () =>
+      this.chatService.handleLoadFolderRegistry()
     )
 
     this.handleResult(IpcChannel.Chat_SearchSessions, (_event, payload: ChatSessionSearchRequest) =>

@@ -49,6 +49,7 @@ function normalizeLoadedWorkerThread(value: unknown): Nullable<ChatWorkerThread>
     workspaceTarget: toNullable(candidate.workspaceTarget),
     dag: toNullable(candidate.dag),
     subagentType: toNullable(candidate.subagentType),
+    customAgentName: toNullable(candidate.customAgentName),
     mode: toNullable(candidate.mode),
     model: toNullable(candidate.model),
     startedAt: isNumber(candidate.startedAt) ? candidate.startedAt : 0,

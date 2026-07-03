@@ -26,6 +26,11 @@ const ChatSpaceSwitcherSourcePath = resolve(
   '../../../renderer/src/features/chat/surfaces/ChatSpaceSwitcher.tsx'
 )
 
+const WorkspaceSpaceIconSourcePath = resolve(
+  dirname(fileURLToPath(import.meta.url)),
+  '../../../renderer/src/components/business/workspace/WorkspaceSpaceIcon.tsx'
+)
+
 const t = (key: string): string => {
   switch (key) {
     case 'workspace.systemRoot':
@@ -150,10 +155,13 @@ test('space switcher can activate an empty browser workspace before a site exist
 
 test('space switcher uses a monochrome browser workspace glyph', () => {
   const source = readFileSync(ChatSpaceSwitcherSourcePath, 'utf8')
+  const iconSource = readFileSync(WorkspaceSpaceIconSourcePath, 'utf8')
 
+  // 图标收敛到 WorkspaceSpaceIcon 单一来源；切换器不再自带 per-kind switch。
   assert.doesNotMatch(source, /ChromeBrowserIcon/u)
-  assert.match(source, /GlobeIcon/u)
-  assert.match(source, /case WorkspaceSpaceKind\.Browser:[\s\S]*<GlobeIcon size=\{13\} weight="bold" \/>/u)
+  assert.match(source, /<WorkspaceSpaceIcon space=\{item\.space\} size=\{13\} weight="bold" \/>/u)
+  assert.doesNotMatch(iconSource, /ChromeBrowserIcon/u)
+  assert.match(iconSource, /\[WorkspaceSpaceKind\.Browser\]: GlobeIcon/u)
 })
 
 test('space switcher selects the system chat context before activating system workspace', () => {

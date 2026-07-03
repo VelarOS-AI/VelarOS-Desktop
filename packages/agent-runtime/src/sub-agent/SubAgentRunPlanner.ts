@@ -12,11 +12,16 @@ const TrivialReadPatterns = [
   /^read\s+(the\s+)?file\s+\S+$/i,
   /^show\s+(me\s+)?\S+\.(ts|tsx|js|jsx|md|json)$/i,
   /^what\s+is\s+in\s+\S+$/i,
+  /^(读取?|查看|看一?下|打开)\s*(文件\s*)?\S+\.[a-z0-9]{1,8}$/i,
+  /^\S+\.[a-z0-9]{1,8}\s*(里|中)(有什么|写了?什么|是什么)[？?]?$/i,
 ]
 
 const TrivialEditPatterns = [
   /^fix\s+typo\s+in\s+\S+$/i,
   /^rename\s+\S+\s+to\s+\S+$/i,
+  /^(修复|修正|改)\s*\S+\s*的?(拼写|错别字|typo)$/i,
+  /^把?\s*\S+\s*(重命名|改名)(为|成)\s*\S+$/,
+  /^(跑|运行|执行)一?下\s*\S+$/,
 ]
 
 function isTrivialSubAgentPrompt(prompt: string): boolean {
