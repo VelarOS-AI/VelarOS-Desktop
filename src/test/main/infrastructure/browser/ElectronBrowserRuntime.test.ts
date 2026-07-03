@@ -152,10 +152,13 @@ interface RuntimeInternals {
   sessionManager: {
     attachWebContents: (sessionId: string, webContents: WebContents) => { url: Nullable<string> }
   }
-  normalizePageResourceOrigins: (
-    value: unknown,
-    fallbackUrl: string
-  ) => BrowserListPageResourcesResult['resourceOrigins']
+  // normalizePageResourceOrigins 已随页面数据域迁入 BrowserPageDataEngine
+  pageData: {
+    normalizePageResourceOrigins: (
+      value: unknown,
+      fallbackUrl: string
+    ) => BrowserListPageResourcesResult['resourceOrigins']
+  }
 }
 
 function getRuntimeInternals(runtime: ElectronBrowserRuntime): RuntimeInternals {
@@ -304,7 +307,7 @@ test('ElectronBrowserRuntime normalizes page resource origins defensively', () =
   const runtime = new ElectronBrowserRuntime()
   const internals = getRuntimeInternals(runtime)
 
-  const result = internals.normalizePageResourceOrigins(
+  const result = internals.pageData.normalizePageResourceOrigins(
     {
       pageOrigin: 'not-a-url',
       sameOrigin: ['https://example.com', 'https://example.com', 'not-a-url'],
@@ -597,7 +600,8 @@ test('ElectronBrowserRuntime builds a readable legend for annotated screenshot e
       height: 24,
     },
   ]
-  const metadata = await (runtime as any).readScreenshotMetadata(
+  // readScreenshotMetadata 已随截图域迁入 BrowserScreenshotEngine
+  const metadata = await (runtime as any).screenshot.readScreenshotMetadata(
     {
       webContents: {
         isDestroyed: () => true,
@@ -2346,6 +2350,8 @@ test('ElectronBrowserRuntime routes emulation control to external page drivers',
           longitude: 121.4737,
           accuracy: 12,
         },
+        cpuThrottlingRate: 1,
+        networkThrottling: 'none' as const,
       }
     },
   }

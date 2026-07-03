@@ -15,8 +15,8 @@ import type {
   CdpExternalBrowserSession,
 } from './CdpExternalBrowserLauncher'
 import {
-  cloakBrowserRuntimeResolver,
   type CloakBrowserRuntimeProvider,
+  cloakBrowserRuntimeResolver,
   type CloakBrowserRuntimeSpec,
 } from './CloakBrowserRuntimeResolver'
 

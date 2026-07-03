@@ -1,10 +1,11 @@
 import { strict as assert } from 'node:assert'
-import { test } from 'node:test'
+
+import { test } from 'bun:test'
 
 import { CloakBrowserLauncher, type CloakBrowserRuntimeSpec } from '@velaros/browser-runtime'
 
 test('CloakBrowserLauncher launches CloakBrowser headless and adapts its page through CDP', async () => {
-  const launchOptions: Record<string, unknown>[] = []
+  const launchOptions: Array<Record<string, unknown>> = []
   const navigatedUrls: string[] = []
   let loadedSpec: CloakBrowserRuntimeSpec | null = null
   let detached = false
@@ -21,8 +22,7 @@ test('CloakBrowserLauncher launches CloakBrowser headless and adapts its page th
   }
   const cdpSession = {
     send: async (method: string) => {
-      if (method === 'Runtime.evaluate') {
-        return {
+      if (method === 'Runtime.evaluate') return {
           result: {
             value: {
               url: 'https://example.com/',
@@ -30,7 +30,6 @@ test('CloakBrowserLauncher launches CloakBrowser headless and adapts its page th
             },
           },
         }
-      }
       return {}
     },
     on: () => undefined,

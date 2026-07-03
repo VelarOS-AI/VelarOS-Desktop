@@ -14,6 +14,8 @@ const IgnoredSegments = [
   '/dist/',
   '/node_modules/',
   '/out/',
+  // vendor 生成产物(eslint 配置里同样 ignore,传给 eslint 只会产生 ignored 警告)
+  '/vendor/',
 ]
 
 function run(command, args, options = {}) {
