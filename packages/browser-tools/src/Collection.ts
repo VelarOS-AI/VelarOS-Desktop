@@ -10,6 +10,7 @@ import { browserInteractionTools } from './Interaction.tool'
 import { browserPageDataTools } from './PageData.tool'
 import { browserPerformanceTools } from './Performance.tool'
 import { browserRecipeTools } from './Recipe.tool'
+import { browserScreencastTools } from './Screencast.tool'
 import { browserSessionTools } from './Sessions.tool'
 import { browserUploadTools } from './Upload.tool'
 
@@ -60,6 +61,8 @@ const rawBrowserTools = {
   browser_capture_region: browserInspectionTools.browser_capture_region,
   /** 性能 trace 录制与 insight 分析。 */
   browser_performance: browserPerformanceTools.browser_performance,
+  /** 页面录屏（GIF 产物）。 */
+  browser_screencast: browserScreencastTools.browser_screencast,
   /** 展开 artifact/recipe 工具，保持公开工具名由子模块定义。 */
   ...browserArtifactTools,
   ...browserRecipeTools,

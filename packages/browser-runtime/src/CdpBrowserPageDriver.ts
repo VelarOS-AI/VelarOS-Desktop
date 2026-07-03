@@ -64,6 +64,11 @@ import type {
 } from './BrowserPageDriver'
 import { captureCdpHeapSnapshot, CdpTraceCollector } from './BrowserPerformanceTracing'
 import {
+  CdpScreencastRecorder,
+  type CdpScreencastStartOptions,
+  type ScreencastCapturedFrame,
+} from './BrowserScreencastRecorder'
+import {
   CdpWebSocketTransport,
   type CdpWebSocketTransportConnectOptions,
 } from './CdpWebSocketTransport'
@@ -574,6 +579,7 @@ class CdpBrowserPageDriver implements BrowserPageDriver {
   private networkThrottling: BrowserNetworkThrottlingPreset = 'none'
   private cpuThrottlingRate = 1
   private traceCollector: Nullable<CdpTraceCollector> = null
+  private screencastRecorder: Nullable<CdpScreencastRecorder> = null
   private extraHTTPHeaders: Record<string, string> = {}
   private blockedURLPatterns: string[] = []
   private blockedResourceTypes: string[] = []
@@ -1209,6 +1215,40 @@ class CdpBrowserPageDriver implements BrowserPageDriver {
     )
   }
 
+  /** 开始页面录屏。 */
+  public async startScreencast(options: CdpScreencastStartOptions): Promise<void> {
+    if (this.screencastRecorder?.isRunning()) {
+      throw new AppError('VALIDATION', '页面录屏已在进行中，请先 stop。')
+    }
+    if (!this.options.transport.onEvent) {
+      throw new AppError('VALIDATION', '当前外部浏览器连接不支持事件订阅，无法录屏。')
+    }
+    this.screencastRecorder = new CdpScreencastRecorder({
+      send: (method, params) => this.options.transport.send(method, params),
+      onEvent: (method, listener) => this.options.transport.onEvent!(method, listener),
+    })
+    await this.screencastRecorder.start(options)
+  }
+
+  /** 停止录屏并取回帧序列。 */
+  public async stopScreencast(): Promise<{
+    frames: ScreencastCapturedFrame[]
+    frameLimitReached: boolean
+  }> {
+    if (!this.screencastRecorder) {
+      throw new AppError('VALIDATION', '当前没有正在进行的页面录屏。')
+    }
+    try {
+      return await this.screencastRecorder.stop()
+    } finally {
+      this.screencastRecorder = null
+    }
+  }
+
+  public isScreencasting(): boolean {
+    return this.screencastRecorder?.isRunning() ?? false
+  }
+
   /** 读取当前环境模拟状态（trace 元数据等旁路消费，不触发 CDP 调用）。 */
   public getEmulationState(): BrowserPageDriverEmulationState {
     return {
@@ -1480,6 +1520,10 @@ class CdpBrowserPageDriver implements BrowserPageDriver {
     if (this.traceCollector) {
       void this.traceCollector.abort()
       this.traceCollector = null
+    }
+    if (this.screencastRecorder) {
+      void this.screencastRecorder.abort()
+      this.screencastRecorder = null
     }
     for (const unsubscribe of this.eventUnsubscribers) {
       unsubscribe()

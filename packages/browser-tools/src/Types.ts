@@ -64,6 +64,10 @@ import type {
   BrowserPerformanceTraceStopResult,
   BrowserPressKeyOptions,
   BrowserPressKeyResult,
+  BrowserScreencastStartOptions,
+  BrowserScreencastStartResult,
+  BrowserScreencastStopOptions,
+  BrowserScreencastStopResult,
   BrowserScreenshotArtifact,
   BrowserSiteContext,
   BrowserSwitchPageTargetOptions,
@@ -145,6 +149,14 @@ export interface ToolBrowserApi {
   captureHeapSnapshot: (
     options?: BrowserHeapSnapshotOptions
   ) => Promise<BrowserHeapSnapshotResult>
+  /** 开始页面录屏。 */
+  startScreencast: (
+    options?: BrowserScreencastStartOptions
+  ) => Promise<BrowserScreencastStartResult>
+  /** 停止录屏并合成 GIF 落盘。 */
+  stopScreencast: (
+    options?: BrowserScreencastStopOptions
+  ) => Promise<BrowserScreencastStopResult>
   listPendingEvents: () => Promise<BrowserPendingEventsResult>
   listPageTargets: () => Promise<BrowserPageTargetsResult>
   switchPageTarget: (

@@ -51,6 +51,13 @@ export {
   type ElectronBrowserRuntimeOptions,
 } from './BrowserRuntimeTypes'
 export { buildSameViewNavigationBridgeScript } from './BrowserSameViewNavigationBridge'
+export {
+  CdpScreencastRecorder,
+  type CdpScreencastStartOptions,
+  encodeScreencastFramesToGif,
+  type ScreencastCapturedFrame,
+  type ScreencastFrameDecoder,
+} from './BrowserScreencastRecorder'
 export { BrowserSessionActionQueue } from './BrowserSessionActionQueue'
 export { BrowserSessionManager } from './BrowserSessionManager'
 export { BrowserTargetActionScriptBuilder } from './BrowserTargetActionScriptBuilder'

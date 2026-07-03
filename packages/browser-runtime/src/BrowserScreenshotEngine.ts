@@ -13,6 +13,10 @@ import type {
   BrowserElementTargetHint,
   BrowserLoginDetection,
   BrowserPageStabilityResult,
+  BrowserScreencastStartOptions,
+  BrowserScreencastStartResult,
+  BrowserScreencastStopOptions,
+  BrowserScreencastStopResult,
   BrowserScreenshotArtifact,
   BrowserScreenshotCaptureRegion,
   BrowserScreenshotDiff,
@@ -42,6 +46,12 @@ import {
   readFiniteNumber,
 } from './BrowserRuntimeInternals'
 import { type BrowserSession, DEFAULT_BROWSER_VIEWPORT } from './BrowserRuntimeTypes'
+import {
+  DefaultScreencastStartOptions,
+  encodeScreencastFramesToGif,
+  type ScreencastCapturedFrame,
+  type ScreencastFrameDecoder,
+} from './BrowserScreencastRecorder'
 import type { BrowserTargetRefStore } from './BrowserTargetRefStore'
 
 interface BrowserScreenshotDiffFrame {
@@ -52,6 +62,26 @@ interface BrowserScreenshotDiffFrame {
 interface BrowserScreenshotImageCapture {
   image: Electron.NativeImage
   capture: BrowserScreenshotCaptureRegion
+}
+
+/** 录屏帧解码：JPEG → RGBA（electron nativeImage,toBitmap 为 BGRA 需换序）。 */
+function createElectronScreencastFrameDecoder(): ScreencastFrameDecoder {
+  return (bytes, maxWidth) => {
+    let image = electron.nativeImage.createFromBuffer(bytes)
+    if (image.isEmpty()) return null
+
+    if (image.getSize().width > maxWidth) {
+      image = image.resize({ width: maxWidth })
+    }
+    const { width, height } = image.getSize()
+    const rgba = Buffer.from(image.toBitmap())
+    for (let offset = 0; offset < rgba.length; offset += 4) {
+      const blue = rgba[offset]!
+      rgba[offset] = rgba[offset + 2]!
+      rgba[offset + 2] = blue
+    }
+    return { width, height, rgba }
+  }
 }
 
 const DefaultScreenshotModelImageMaxWidth = 1280
@@ -76,12 +106,110 @@ export class BrowserScreenshotEngine {
   private readonly log = logRuntime.tag('BrowserScreenshotEngine')
   /** 记录上一次截图采样，用于返回轻量 diff 元数据。 */
   private readonly screenshotDiffFrames = new Map<string, BrowserScreenshotDiffFrame>()
+  /** 录屏中的会话（sessionId → 开始信息）。 */
+  private readonly screencasts = new Map<string, { startedAt: number; url: string }>()
 
   constructor(
     private readonly kernel: BrowserRuntimeKernel,
     private readonly pageWaiter: BrowserPageWaiter,
     private readonly targetRefs: BrowserTargetRefStore
   ) {}
+
+  /** 开始页面录屏（GIF 产物）。 */
+  public async startScreencast(
+    sessionId: string,
+    context: BrowserSiteContext,
+    options: BrowserScreencastStartOptions,
+    abortSignal?: AbortSignal
+  ): Promise<BrowserScreencastStartResult> {
+    abortSignal?.throwIfAborted()
+    if (this.screencasts.has(sessionId)) {
+      throw new AppError('VALIDATION', '页面录屏已在进行中，请先 stop。')
+    }
+
+    const pageSession = await this.kernel.getLivePageDriverSession(sessionId, abortSignal)
+    if (!pageSession.driver.startScreencast || !pageSession.driver.stopScreencast) {
+      throw new AppError('VALIDATION', '当前浏览器页面 driver 不支持录屏。')
+    }
+
+    const pageState = await this.kernel.refreshPageDriverSessionState(
+      sessionId,
+      pageSession,
+      context.url
+    )
+    await pageSession.driver.startScreencast({
+      ...DefaultScreencastStartOptions,
+      maxWidth: clampInteger(options.maxWidth, 240, 1600, DefaultScreencastStartOptions.maxWidth),
+      everyNthFrame: clampInteger(
+        options.everyNthFrame,
+        1,
+        10,
+        DefaultScreencastStartOptions.everyNthFrame
+      ),
+    })
+
+    const startedAt = Date.now()
+    this.screencasts.set(sessionId, { startedAt, url: pageState.url || context.url })
+    return {
+      url: pageState.url || context.url,
+      status: 'recording' as const,
+      startedAt,
+      note: '录屏中：执行需要演示的页面操作，然后调用 stop 合成 GIF。页面无变化时不产生新帧。',
+    }
+  }
+
+  /** 停止录屏，合成 GIF 并落盘 artifacts/recordings/。 */
+  public async stopScreencast(
+    sessionId: string,
+    context: BrowserSiteContext,
+    options: BrowserScreencastStopOptions,
+    abortSignal?: AbortSignal
+  ): Promise<BrowserScreencastStopResult> {
+    abortSignal?.throwIfAborted()
+    const state = this.screencasts.get(sessionId)
+    if (!state) {
+      throw new AppError('VALIDATION', '当前没有正在进行的页面录屏。')
+    }
+
+    const pageSession = await this.kernel.getLivePageDriverSession(sessionId, abortSignal)
+    if (!pageSession.driver.stopScreencast) {
+      this.screencasts.delete(sessionId)
+      throw new AppError('EXECUTION_FAILED', '浏览器页面连接已断开，录屏丢失。')
+    }
+
+    let captured: { frames: ScreencastCapturedFrame[]; frameLimitReached: boolean }
+    try {
+      captured = await pageSession.driver.stopScreencast()
+    } finally {
+      this.screencasts.delete(sessionId)
+    }
+
+    const gif = encodeScreencastFramesToGif(captured.frames, {
+      decode: createElectronScreencastFrameDecoder(),
+    })
+
+    const stem = options.name?.trim().replace(/[^\w一-龥-]+/g, '-').slice(0, 60)
+    const stamp = new Date().toISOString().replace(/[:.]/g, '-')
+    const relativePath = `artifacts/recordings/${stem || `screencast-${stamp}`}.gif`
+    const resolvedRoot = resolve(context.workspaceRoot)
+    const gifPath = resolve(resolvedRoot, relativePath)
+    if (!getRelativePathInsideRoot(resolvedRoot, gifPath)) {
+      throw new AppError('PERMISSION', '录屏产物路径不能离开当前浏览器工作区。')
+    }
+    await mkdir(dirname(gifPath), { recursive: true })
+    await writeFile(gifPath, gif)
+
+    return {
+      url: state.url,
+      path: gifPath,
+      relativePath,
+      frameCount: captured.frames.length,
+      durationMs: Date.now() - state.startedAt,
+      bytes: gif.byteLength,
+      frameLimitReached: captured.frameLimitReached,
+      capturedAt: Date.now(),
+    }
+  }
 
   // ---- kernel 桥接:保持搬入方法体零改写 ----
   private getExternalPageSession(sessionId: string): Nullable<ExternalBrowserPageSession> {

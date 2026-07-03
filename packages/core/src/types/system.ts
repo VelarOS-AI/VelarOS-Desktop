@@ -1560,6 +1560,38 @@ export interface BrowserPerformanceInsightOptions {
   insightName: string
 }
 
+export interface BrowserScreencastStartOptions {
+  /** 帧最大宽度（默认 800，CDP 侧缩放）。 */
+  maxWidth?: number
+  /** 每 N 帧取 1 帧（默认 2）；越大文件越小。 */
+  everyNthFrame?: number
+}
+
+export interface BrowserScreencastStartResult {
+  url: string
+  status: 'recording'
+  startedAt: number
+  note: string
+}
+
+export interface BrowserScreencastStopOptions {
+  /** 产物名（默认按时间戳生成）。 */
+  name?: string
+}
+
+export interface BrowserScreencastStopResult {
+  url: string
+  /** GIF 落盘绝对路径。 */
+  path: string
+  relativePath: string
+  frameCount: number
+  durationMs: number
+  bytes: number
+  /** 达到帧数上限被自动截断。 */
+  frameLimitReached: boolean
+  capturedAt: number
+}
+
 export interface BrowserHeapSnapshotOptions {
   /** 保存相对路径（工作区内）；缺省 artifacts/memory/heap-<ts>.heapsnapshot。 */
   path?: string

@@ -2,7 +2,8 @@ import { strict as assert } from 'node:assert'
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
-import { test } from 'node:test'
+
+import { test } from 'bun:test'
 
 import { CloakBrowserRuntimeResolver } from '@velaros/browser-runtime'
 

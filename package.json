@@ -128,6 +128,7 @@
     "envalid": "^8.1.1",
     "execa": "^9.6.1",
     "file-icon": "^6.0.0",
+    "gifenc": "^1.0.3",
     "iconv-lite": "^0.7.2",
     "pyright": "^1.1.409",
     "react": "^19.2.5",

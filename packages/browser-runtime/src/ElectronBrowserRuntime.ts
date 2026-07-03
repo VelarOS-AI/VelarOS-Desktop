@@ -65,6 +65,10 @@ import type {
   BrowserPerformanceTraceStopResult,
   BrowserPressKeyOptions,
   BrowserPressKeyResult,
+  BrowserScreencastStartOptions,
+  BrowserScreencastStartResult,
+  BrowserScreencastStopOptions,
+  BrowserScreencastStopResult,
   BrowserScreenshotArtifact,
   BrowserSiteContext,
   BrowserSwitchPageTargetOptions,
@@ -1311,6 +1315,30 @@ class ElectronBrowserRuntime {
   ): Promise<BrowserHeapSnapshotResult> {
     return this.actionQueue.run(sessionId, () =>
       this.performance.captureHeapSnapshot(sessionId, context, options, abortSignal)
+    )
+  }
+
+  /** 开始页面录屏（GIF 产物）。 */
+  public async startScreencast(
+    sessionId: string,
+    context: BrowserSiteContext,
+    options: BrowserScreencastStartOptions = {},
+    abortSignal?: AbortSignal
+  ): Promise<BrowserScreencastStartResult> {
+    return this.actionQueue.run(sessionId, () =>
+      this.screenshot.startScreencast(sessionId, context, options, abortSignal)
+    )
+  }
+
+  /** 停止录屏，合成 GIF 并落盘。 */
+  public async stopScreencast(
+    sessionId: string,
+    context: BrowserSiteContext,
+    options: BrowserScreencastStopOptions = {},
+    abortSignal?: AbortSignal
+  ): Promise<BrowserScreencastStopResult> {
+    return this.actionQueue.run(sessionId, () =>
+      this.screenshot.stopScreencast(sessionId, context, options, abortSignal)
     )
   }
 

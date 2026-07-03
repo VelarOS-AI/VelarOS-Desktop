@@ -29,6 +29,11 @@ import {
   CdpTraceCollector,
   createWebContentsCdpTraceTransport,
 } from './BrowserPerformanceTracing'
+import {
+  CdpScreencastRecorder,
+  type CdpScreencastStartOptions,
+  type ScreencastCapturedFrame,
+} from './BrowserScreencastRecorder'
 
 export type BrowserPageDriverKind = 'webview' | 'external'
 
@@ -212,6 +217,11 @@ export interface BrowserPageDriver {
   isTracing?(): boolean
   /** 采集 V8 堆快照，流式写入 sink。 */
   captureHeapSnapshot?(sink: (chunk: string) => void): Promise<{ chunks: number; bytes: number }>
+  /** 开始页面录屏（CDP Page.startScreencast）。 */
+  startScreencast?(options: CdpScreencastStartOptions): Promise<void>
+  /** 停止录屏并取回帧序列。 */
+  stopScreencast?(): Promise<{ frames: ScreencastCapturedFrame[]; frameLimitReached: boolean }>
+  isScreencasting?(): boolean
   getURL(): string
   getTitle(): string
   isDestroyed(): boolean
@@ -233,6 +243,12 @@ export type BrowserPageDriverFactory = (input: BrowserPageDriverFactoryInput) =>
 const webContentsTraceSessions = new WeakMap<
   electron.WebContents,
   { collector: CdpTraceCollector; detachAfterStop: boolean }
+>()
+
+/** 嵌入式页面的录屏状态（同 trace：状态随 WebContents,不随瞬时 driver 实例）。 */
+const webContentsScreencastSessions = new WeakMap<
+  electron.WebContents,
+  { recorder: CdpScreencastRecorder; detachAfterStop: boolean }
 >()
 
 class ElectronWebContentsBrowserPageDriver implements BrowserPageDriver {
@@ -304,6 +320,44 @@ class ElectronWebContentsBrowserPageDriver implements BrowserPageDriver {
     } finally {
       this.detachDebugger(detachAfter)
     }
+  }
+
+  public async startScreencast(options: CdpScreencastStartOptions): Promise<void> {
+    if (webContentsScreencastSessions.get(this.webContents)?.recorder.isRunning()) {
+      throw new AppError('VALIDATION', '页面录屏已在进行中，请先 stop。')
+    }
+
+    const detachAfterStop = this.attachDebugger()
+    const recorder = new CdpScreencastRecorder(
+      createWebContentsCdpTraceTransport(this.webContents)
+    )
+    try {
+      await recorder.start(options)
+    } catch (error) {
+      this.detachDebugger(detachAfterStop)
+      throw error
+    }
+    webContentsScreencastSessions.set(this.webContents, { recorder, detachAfterStop })
+  }
+
+  public async stopScreencast(): Promise<{
+    frames: ScreencastCapturedFrame[]
+    frameLimitReached: boolean
+  }> {
+    const session = webContentsScreencastSessions.get(this.webContents)
+    if (!session) {
+      throw new AppError('VALIDATION', '当前没有正在进行的页面录屏。')
+    }
+    try {
+      return await session.recorder.stop()
+    } finally {
+      webContentsScreencastSessions.delete(this.webContents)
+      this.detachDebugger(session.detachAfterStop)
+    }
+  }
+
+  public isScreencasting(): boolean {
+    return webContentsScreencastSessions.get(this.webContents)?.recorder.isRunning() ?? false
   }
 
   public executeJavaScript<T = unknown>(script: string, userGesture?: boolean): Promise<T> {

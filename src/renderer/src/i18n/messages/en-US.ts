@@ -3028,6 +3028,7 @@ export const enUSMessages = {
       browser_export_page: 'Export page content',
       browser_capture_region: 'Capture region',
       browser_performance: 'Page performance analysis',
+      browser_screencast: 'Page screen recording',
       browser_fetch_resource: 'Fetch page resource',
       browser_list_media_sources: 'List media sources',
       browser_list_page_resources: 'List page resources',
@@ -3254,6 +3255,8 @@ export const enUSMessages = {
       browser_capture_region: 'Capture a PNG screenshot of a DOM region or page rectangle.',
       browser_performance:
         'Record a performance trace and analyze Core Web Vitals and loading bottlenecks with the DevTools engine.',
+      browser_screencast:
+        'Record page interactions and compose them into a GIF for replay, evidence, and demos.',
       browser_fetch_resource:
         'Download an http(s) media resource into the browser workspace downloads/ folder.',
       browser_list_media_sources: 'List image, video, and audio URLs on the current page.',

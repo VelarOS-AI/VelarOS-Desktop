@@ -80,6 +80,7 @@ function createBrowserHarness(
     }
   }>
   performanceCalls: Array<{ kind: 'start' | 'stop' | 'insight' | 'heapsnapshot'; options?: unknown }>
+  screencastCalls: Array<{ kind: 'start' | 'stop'; options?: unknown }>
   networkControls: Array<{
     offline?: boolean
     extraHTTPHeaders?: Record<string, string>
@@ -137,6 +138,7 @@ function createBrowserHarness(
     }
   }> = []
   const performanceCalls: Array<{ kind: 'start' | 'stop' | 'insight' | 'heapsnapshot'; options?: unknown }> = []
+  const screencastCalls: Array<{ kind: 'start' | 'stop'; options?: unknown }> = []
   const networkControls: Array<{
     offline?: boolean
     extraHTTPHeaders?: Record<string, string>
@@ -902,6 +904,28 @@ function createBrowserHarness(
           capturedAt: 1,
         }
       },
+      startScreencast: async (options?: { maxWidth?: number; everyNthFrame?: number }) => {
+        screencastCalls.push({ kind: 'start', options })
+        return {
+          url: browserContext?.url ?? 'https://example.com',
+          status: 'recording' as const,
+          startedAt: 1,
+          note: 'recording',
+        }
+      },
+      stopScreencast: async (options?: { name?: string }) => {
+        screencastCalls.push({ kind: 'stop', options })
+        return {
+          url: browserContext?.url ?? 'https://example.com',
+          path: '/tmp/browser-workspace/artifacts/recordings/screencast-test.gif',
+          relativePath: 'artifacts/recordings/screencast-test.gif',
+          frameCount: 12,
+          durationMs: 3200,
+          bytes: 20480,
+          frameLimitReached: false,
+          capturedAt: 1,
+        }
+      },
       listPendingEvents: async () => ({
         pending: pendingEvents,
         capturedAt: Date.now(),
@@ -1031,6 +1055,7 @@ function createBrowserHarness(
     pageZoomChanges,
     emulationControls,
     performanceCalls,
+    screencastCalls,
     networkControls,
     networkResponseBodyReads,
     networkRequestDetailReads,
@@ -3786,5 +3811,50 @@ test('browser_performance validates actions and passes through to the browser ap
     { kind: 'stop' },
     { kind: 'insight', options: { insightSetId: 'NAV-1', insightName: 'LCPBreakdown' } },
     { kind: 'heapsnapshot', options: { path: 'artifacts/memory/baseline.heapsnapshot' } },
+  ])
+})
+
+test('browser_screencast validates actions and passes through to the browser api', async () => {
+  const harness = createBrowserHarness(true)
+
+  assert.equal(
+    browserTools.browser_screencast.schema.safeParse({ action: 'start' }).success,
+    true
+  )
+  assert.equal(
+    browserTools.browser_screencast.schema.safeParse({
+      action: 'start',
+      maxWidth: 640,
+      everyNthFrame: 3,
+    }).success,
+    true
+  )
+  assert.equal(
+    browserTools.browser_screencast.schema.safeParse({
+      action: 'start',
+      maxWidth: 100,
+    }).success,
+    false
+  )
+  assert.equal(
+    browserTools.browser_screencast.schema.safeParse({ action: 'stop', name: 'login-flow' }).success,
+    true
+  )
+
+  const started = await browserTools.browser_screencast.execute(
+    { action: 'start', maxWidth: 640 },
+    harness.ctx
+  )
+  const stopped = await browserTools.browser_screencast.execute(
+    { action: 'stop', name: 'login-flow' },
+    harness.ctx
+  )
+
+  assert.equal((started as { status: string }).status, 'recording')
+  assert.equal((stopped as { frameCount: number }).frameCount, 12)
+  assert.match((stopped as { relativePath: string }).relativePath, /artifacts\/recordings\//)
+  assert.deepEqual(harness.screencastCalls, [
+    { kind: 'start', options: { maxWidth: 640, everyNthFrame: undefined } },
+    { kind: 'stop', options: { name: 'login-flow' } },
   ])
 })

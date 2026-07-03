@@ -368,6 +368,30 @@ class BrowserToolContext {
               args.abortSignal
             )
         ),
+      startScreencast: (options) =>
+        this.runPolicyCheckedBrowserRuntimeAction(
+          args,
+          { action: 'screencast.start', aliases: ['screencast', 'recording'] },
+          (browserContext) =>
+            args.browserRuntime!.startScreencast(
+              args.browserSessionId,
+              browserContext,
+              options,
+              args.abortSignal
+            )
+        ),
+      stopScreencast: (options) =>
+        this.runPolicyCheckedBrowserRuntimeAction(
+          args,
+          { action: 'screencast.stop', aliases: ['screencast', 'recording'] },
+          (browserContext) =>
+            args.browserRuntime!.stopScreencast(
+              args.browserSessionId,
+              browserContext,
+              options,
+              args.abortSignal
+            )
+        ),
       listPendingEvents: () =>
         this.runPolicyCheckedBrowserRuntimeAction(
           args,

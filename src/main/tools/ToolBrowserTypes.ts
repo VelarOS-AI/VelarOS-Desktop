@@ -58,6 +58,10 @@ import type {
   BrowserPerformanceTraceStopResult,
   BrowserPressKeyOptions,
   BrowserPressKeyResult,
+  BrowserScreencastStartOptions,
+  BrowserScreencastStartResult,
+  BrowserScreencastStopOptions,
+  BrowserScreencastStopResult,
   BrowserScreenshotArtifact,
   BrowserSiteContext,
   BrowserSwitchPageTargetOptions,
@@ -166,6 +170,14 @@ export interface ToolBrowserApi {
   captureHeapSnapshot: (
     options?: BrowserHeapSnapshotOptions
   ) => Promise<BrowserHeapSnapshotResult>
+  /** 开始页面录屏。 */
+  startScreencast: (
+    options?: BrowserScreencastStartOptions
+  ) => Promise<BrowserScreencastStartResult>
+  /** 停止录屏并合成 GIF 落盘。 */
+  stopScreencast: (
+    options?: BrowserScreencastStopOptions
+  ) => Promise<BrowserScreencastStopResult>
   /** 列出待处理的 dialog/download/permission 事件。 */
   listPendingEvents: () => Promise<BrowserPendingEventsResult>
   /** 枚举当前受控页面 target。 */
@@ -477,6 +489,20 @@ export interface ToolBrowserRuntimeApi {
     options?: BrowserHeapSnapshotOptions,
     abortSignal?: AbortSignal
   ) => Promise<BrowserHeapSnapshotResult>
+  /** 开始页面录屏。 */
+  startScreencast: (
+    sessionId: string,
+    context: BrowserSiteContext,
+    options?: BrowserScreencastStartOptions,
+    abortSignal?: AbortSignal
+  ) => Promise<BrowserScreencastStartResult>
+  /** 停止录屏并合成 GIF 落盘。 */
+  stopScreencast: (
+    sessionId: string,
+    context: BrowserSiteContext,
+    options?: BrowserScreencastStopOptions,
+    abortSignal?: AbortSignal
+  ) => Promise<BrowserScreencastStopResult>
   /** 读取页面存储。 */
   readPageStorage: (
     sessionId: string,

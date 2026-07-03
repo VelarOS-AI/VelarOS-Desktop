@@ -5,7 +5,10 @@
  * area: main
  */
 import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
+import { mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { gunzipSync } from 'node:zlib'
 
@@ -126,6 +129,38 @@ test('trace engine rejects empty event lists', async () => {
   await assert.rejects(() => parseBrowserTraceEvents([]), /没有采集到任何事件/)
 })
 
+test('vendored trace engine remains safe for esbuild main-process bundling', async () => {
+  const repoRoot = join(import.meta.dirname, '../../../../..')
+  const tempDir = await mkdtemp(join(tmpdir(), 'velaros-devtools-engine-bundle-'))
+  try {
+    const entry = join(
+      repoRoot,
+      'packages/browser-runtime/vendor/devtools-performance-engine/devtoolsPerformanceEngine.mjs'
+    )
+    const outfile = join(tempDir, 'devtoolsPerformanceEngine.mjs')
+    const result = spawnSync(
+      join(repoRoot, 'node_modules/.bin/esbuild'),
+      [
+        entry,
+        '--bundle',
+        '--format=esm',
+        '--platform=node',
+        '--target=node22',
+        `--outfile=${outfile}`,
+        '--log-limit=0',
+      ],
+      {
+        cwd: repoRoot,
+        encoding: 'utf8',
+      }
+    )
+
+    assert.equal(result.status, 0, `${result.stdout}\n${result.stderr}`.trim())
+  } finally {
+    await rm(tempDir, { recursive: true, force: true })
+  }
+})
+
 test('serializeBrowserTraceToGzip roundtrips raw events', async () => {
   const events = loadFixtureTraceEvents()
   const recording = await parseBrowserTraceEvents(events)
@@ -163,4 +198,76 @@ test('captureCdpHeapSnapshot streams chunks emitted before command resolution', 
   // 无数据视为失败
   const emptyTransport = { ...transport, send: async <T = unknown>(): Promise<T> => undefined as T }
   await assert.rejects(() => captureCdpHeapSnapshot(emptyTransport, () => undefined), /堆快照/)
+})
+
+test('CdpScreencastRecorder acks frames, respects frame limit, and stops cleanly', async () => {
+  const { CdpScreencastRecorder } = await import('@velaros/browser-runtime')
+  const calls: Array<{ method: string; params?: Record<string, unknown> }> = []
+  const listeners = new Map<string, Set<(params: unknown) => void>>()
+  const transport = {
+    send: async <T = unknown>(method: string, params?: Record<string, unknown>): Promise<T> => {
+      calls.push({ method, params })
+      return undefined as T
+    },
+    onEvent: <T = unknown>(method: string, listener: (params: T) => void) => {
+      const set = listeners.get(method) ?? new Set()
+      set.add(listener as (params: unknown) => void)
+      listeners.set(method, set)
+      return () => set.delete(listener as (params: unknown) => void)
+    },
+  }
+
+  const recorder = new CdpScreencastRecorder(transport)
+  await recorder.start({ maxWidth: 800, maxHeight: 1200, everyNthFrame: 2, maxFrames: 2 })
+  assert.equal(recorder.isRunning(), true)
+  assert.equal(calls[0]?.method, 'Page.startScreencast')
+
+  const emit = (sessionId: number) => {
+    for (const listener of listeners.get('Page.screencastFrame') ?? []) {
+      listener({ data: Buffer.from(`frame-${sessionId}`).toString('base64'), sessionId, metadata: { timestamp: sessionId } })
+    }
+  }
+  emit(1)
+  emit(2)
+  emit(3) // 超过 maxFrames,应被丢弃
+  await new Promise((resolve) => setTimeout(resolve, 0))
+
+  const ackCount = calls.filter((call) => call.method === 'Page.screencastFrameAck').length
+  assert.equal(ackCount, 3, '每帧都应 ack(含超限帧)')
+
+  const { frames, frameLimitReached } = await recorder.stop()
+  assert.equal(frames.length, 2)
+  assert.equal(frameLimitReached, true)
+  assert.equal(frames[0]!.bytes.toString('utf8'), 'frame-1')
+  assert.equal(recorder.isRunning(), false)
+  assert.ok(calls.some((call) => call.method === 'Page.stopScreencast'))
+})
+
+test('encodeScreencastFramesToGif composes a playable GIF from decoded frames', async () => {
+  const { encodeScreencastFramesToGif } = await import('@velaros/browser-runtime')
+  const solidFrame = (r: number, g: number, b: number) => {
+    const rgba = Buffer.alloc(4 * 4 * 4)
+    for (let i = 0; i < rgba.length; i += 4) {
+      rgba[i] = r; rgba[i + 1] = g; rgba[i + 2] = b; rgba[i + 3] = 255
+    }
+    return rgba
+  }
+  const frames = [
+    { bytes: Buffer.from('a'), timestamp: 10.0 },
+    { bytes: Buffer.from('b'), timestamp: 10.2 },
+  ]
+  const colors = [solidFrame(255, 0, 0), solidFrame(0, 0, 255)]
+  let decodeIndex = 0
+  const gif = encodeScreencastFramesToGif(frames, {
+    decode: () => ({ width: 4, height: 4, rgba: colors[decodeIndex++]! }),
+  })
+
+  assert.equal(gif.subarray(0, 6).toString('ascii'), 'GIF89a')
+  assert.ok(gif.byteLength > 50)
+
+  // 空帧序列报错
+  assert.throws(
+    () => encodeScreencastFramesToGif([], { decode: () => null }),
+    /没有采集到任何帧/
+  )
 })
