@@ -111,6 +111,11 @@ test('sidebar folder controls collapse until the folder row is hovered or focuse
   assert.match(hoverBlock, /width:\s*calc\(var\(--shell-sidebar-action-size\)\s*\*\s*2\s*\+\s*2px\)/u)
   assert.match(hoverBlock, /opacity:\s*1\s*;/u)
   assert.match(hoverBlock, /pointer-events:\s*auto\s*;/u)
+  assert.doesNotMatch(
+    sidebarStyles,
+    /(^|\n)\.sessionFolderControls:focus-within/u,
+    'mouse-click focus should not leave folder actions permanently expanded'
+  )
   assert.match(addControlBlock, /width:\s*0\s*;/u)
   assert.match(addControlBlock, /overflow:\s*hidden\s*;/u)
   assert.match(addControlHoverBlock, /width:\s*var\(--shell-sidebar-action-size\)/u)

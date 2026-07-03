@@ -37,8 +37,6 @@ declare global {
     sortBy<K>(key: (item: T) => K): T[]
     /** 随机打乱顺序（返回新数组） */
     shuffle(): T[]
-    /** 恢复默认值：返回空数组 `[]` */
-    reset(): T[]
   }
 
   interface String {
@@ -54,8 +52,6 @@ declare global {
     toCamelCase(): string
     /** 转 kebab-case */
     toKebabCase(): string
-    /** 恢复默认值：返回空字符串 `''` */
-    reset(): string
   }
 
   interface Number {
@@ -63,8 +59,6 @@ declare global {
     clamp(min: number, max: number): number
     /** 是否在 [min, max) 范围内 */
     inRange(min: number, max: number): boolean
-    /** 恢复默认值：返回 `0` */
-    reset(): number
   }
 
   interface JSON {
@@ -233,14 +227,6 @@ if (!velarosGlobal[VelarosExtensionsInstalled]) {
       configurable: true,
       writable: true,
     },
-    reset: {
-      value() {
-        return []
-      },
-      enumerable: false,
-      configurable: true,
-      writable: true,
-    },
   })
 
   // ─── String ──────────────────────────────────────────────────────────────────
@@ -294,14 +280,6 @@ if (!velarosGlobal[VelarosExtensionsInstalled]) {
       configurable: true,
       writable: true,
     },
-    reset: {
-      value(): string {
-        return ''
-      },
-      enumerable: false,
-      configurable: true,
-      writable: true,
-    },
   })
 
   // ─── Number ──────────────────────────────────────────────────────────────────
@@ -319,14 +297,6 @@ if (!velarosGlobal[VelarosExtensionsInstalled]) {
       value(min: number, max: number) {
         const n = Number(this)
         return n >= min && n < max
-      },
-      enumerable: false,
-      configurable: true,
-      writable: true,
-    },
-    reset: {
-      value(): number {
-        return 0
       },
       enumerable: false,
       configurable: true,

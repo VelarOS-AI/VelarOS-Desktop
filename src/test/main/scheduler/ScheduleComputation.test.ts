@@ -26,6 +26,17 @@ test('computeNextRunAt(interval) adds the interval', () => {
   assert.equal(computeNextRunAt({ kind: 'interval', everyMs: 60_000 }, 1_000), 61_000)
 })
 
+test('computeNextRunAt(interval) uses a future startAt before applying the interval', () => {
+  assert.equal(
+    computeNextRunAt({ kind: 'interval', everyMs: 60_000, startAt: 120_000 }, 1_000),
+    120_000
+  )
+  assert.equal(
+    computeNextRunAt({ kind: 'interval', everyMs: 60_000, startAt: 120_000 }, 120_000),
+    180_000
+  )
+})
+
 test('computeNextRunAt(interval) guards a non-positive interval to one minute', () => {
   assert.equal(computeNextRunAt({ kind: 'interval', everyMs: 0 }, 1_000), 1_000 + 60_000)
 })

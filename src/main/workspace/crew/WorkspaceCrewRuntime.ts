@@ -2,10 +2,12 @@ import {
   type AgentRunRecord,
   createWorkspaceEnvelopeResult,
   type CrewDebugSnapshot,
-  WorkspaceCrewBroker,
+  isTerminalWorkspaceEnvelopeStatus,
   type WorkspaceCrewDebugEvent,
   type WorkspaceCrewDebugScope,
+  type WorkspaceCrewPresenceSnapshot,
   type WorkspaceEnvelope,
+  WorkspaceEnvelopeLedger,
   type WorkspaceEnvelopeResult,
   WorkspaceEnvelopeStatus,
   type WorkspaceInstance,
@@ -34,10 +36,9 @@ interface WorkspaceCrewRootService {
   ) => void
 }
 
-
 interface WorkspaceCrewRuntimeOptions {
   registry?: WorkspaceInstanceRegistry
-  broker?: WorkspaceCrewBroker
+  ledger?: WorkspaceEnvelopeLedger
   workspaceRootService?: WorkspaceCrewRootService
   executionBridge?: WorkspaceCrewExecutionBridge
   onDebugEvent?: (event: WorkspaceCrewDebugEvent) => void
@@ -74,13 +75,31 @@ interface InFlightWorkspaceCrewDelegate {
   fromInstanceId: string
   toInstanceId: string
   abortController: AbortController
-  cancelDeadline: () => void
-  markSettled?: () => void
 }
 
+interface EnvelopeWaiter {
+  promise: Promise<WorkspaceEnvelopeResult>
+  resolve: (result: WorkspaceEnvelopeResult) => void
+}
+
+function createEnvelopeWaiter(): EnvelopeWaiter {
+  let resolve: (result: WorkspaceEnvelopeResult) => void = () => undefined
+  const promise = new Promise<WorkspaceEnvelopeResult>((res) => {
+    resolve = res
+  })
+  return { promise, resolve }
+}
+
+/**
+ * Crew 工作区委托运行时：跨工作区代理（dispatch_agent target.workspace_id）的接入层。
+ *
+ * 信封被接受后直接经 executionBridge 交给 SubAgentDispatcher 执行——没有排队和并发预算，
+ * dispatcher 自己的并发信号量与 workspace-mutate 写锁负责节流和写串行化。本层只保留：
+ * 幂等去重、截止时间 abort、cancel/retry、presence/debug 投影和 lane 空闲挂起。
+ */
 class WorkspaceCrewRuntime {
   public readonly registry: WorkspaceInstanceRegistry
-  public readonly broker: WorkspaceCrewBroker
+  public readonly ledger: WorkspaceEnvelopeLedger
   private readonly workspaceRootService: Nullable<WorkspaceCrewRootService>
   private executionBridge: Nullable<WorkspaceCrewExecutionBridge>
   private readonly now: () => number
@@ -90,35 +109,33 @@ class WorkspaceCrewRuntime {
   private readonly idleSuspendMs: number
   private readonly scheduleIdleSuspend: (callback: () => void, delayMs: number) => () => void
   private readonly inFlightDelegates = new Map<string, InFlightWorkspaceCrewDelegate>()
+  private readonly waitersByEnvelopeId = new Map<string, EnvelopeWaiter>()
   private readonly deadlineTimersByEnvelopeId = new Map<string, () => void>()
   private readonly idleSuspendTimers = new Map<string, () => void>()
-  private readonly unsubscribeDebugEvents: Nullable<() => void>
   private nextId = 1
 
   constructor(options: WorkspaceCrewRuntimeOptions = {}) {
     this.now = options.now ?? Date.now
     this.registry = options.registry ?? new WorkspaceInstanceRegistry({ now: this.now })
-    this.broker = options.broker ?? new WorkspaceCrewBroker({
+    this.ledger = options.ledger ?? new WorkspaceEnvelopeLedger({
       registry: this.registry,
       now: this.now,
+      onDebugEvent: options.onDebugEvent,
     })
-    this.unsubscribeDebugEvents = options.onDebugEvent
-      ? this.broker.subscribeDebugEvents(options.onDebugEvent)
-      : null
     this.workspaceRootService = toNullable(options.workspaceRootService)
     this.executionBridge = toNullable(options.executionBridge)
     this.createEnvelopeId = options.createEnvelopeId ?? (() => this.createStableId('crew-env'))
     this.createCorrelationId =
       options.createCorrelationId ?? (() => this.createStableId('crew-correlation'))
     this.scheduleDeadline =
-      options.scheduleDeadline ?? WorkspaceCrewRuntime.createDefaultDeadlineScheduler()
+      options.scheduleDeadline ?? WorkspaceCrewRuntime.createDefaultScheduler('delegateDeadline')
     this.idleSuspendMs = options.idleSuspendMs ?? 5 * 60_000
     this.scheduleIdleSuspend =
-      options.scheduleIdleSuspend ?? WorkspaceCrewRuntime.createDefaultIdleSuspendScheduler()
+      options.scheduleIdleSuspend ?? WorkspaceCrewRuntime.createDefaultScheduler('idleSuspend')
   }
 
   /**
-   * 重新绑定本轮 turn 的执行桥。runtime 现在是 session 级长生命周期对象，但桥闭包捕获的
+   * 重新绑定本轮 turn 的执行桥。runtime 是 session 级长生命周期对象，但桥闭包捕获的
    * 是单个 turn 的 abortController/events/config——必须每轮刷新，否则后台委托会用到上一轮
    * 已失效的 turn 上下文。
    */
@@ -127,10 +144,20 @@ class WorkspaceCrewRuntime {
   }
 
   public dispose(): void {
-    for (const inFlight of this.inFlightDelegates.values()) {
+    for (const inFlight of [...this.inFlightDelegates.values()]) {
       this.abortInFlightDelegate(inFlight, 'Workspace crew runtime disposed.')
+      this.settleEnvelope(
+        inFlight.envelopeId,
+        this.createDetachedCancelledResult(inFlight.envelopeId, 'Workspace crew runtime disposed.')
+      )
     }
     this.inFlightDelegates.clear()
+    for (const [envelopeId, waiter] of [...this.waitersByEnvelopeId.entries()]) {
+      waiter.resolve(
+        this.createDetachedCancelledResult(envelopeId, 'Workspace crew runtime disposed.')
+      )
+    }
+    this.waitersByEnvelopeId.clear()
     for (const cancel of this.deadlineTimersByEnvelopeId.values()) {
       cancel()
     }
@@ -139,12 +166,15 @@ class WorkspaceCrewRuntime {
       cancel()
     }
     this.idleSuspendTimers.clear()
-    this.unsubscribeDebugEvents?.()
     this.executionBridge = null
   }
 
   public hasInstance(instanceId: string): boolean {
     return !!this.registry.getInstance(instanceId)
+  }
+
+  public buildPresenceSnapshot(parentCrewSessionId: string): WorkspaceCrewPresenceSnapshot {
+    return this.ledger.buildPresenceSnapshot(parentCrewSessionId)
   }
 
   public buildDebugSnapshot(
@@ -156,7 +186,7 @@ class WorkspaceCrewRuntime {
       const instance = this.registry.getInstance(instanceId)
       if (instance?.parentCrewSessionId === parentCrewSessionId) idleSuspendPendingCount += 1
     }
-    return this.broker.buildDebugSnapshot(parentCrewSessionId, selectedScope, {
+    return this.ledger.buildDebugSnapshot(parentCrewSessionId, selectedScope, {
       idleSuspendPendingCount,
     })
   }
@@ -234,8 +264,10 @@ class WorkspaceCrewRuntime {
   ): WorkspaceEnvelopeResult {
     const inFlight = this.inFlightDelegates.get(envelopeId)
     if (inFlight) this.abortInFlightDelegate(inFlight, reason)
-    else this.cancelEnvelopeDeadline(envelopeId)
-    return this.broker.cancelEnvelope(envelopeId, reason)
+    return this.settleEnvelope(
+      envelopeId,
+      this.createCancelledResult(envelopeId, reason)
+    )
   }
 
   public cancelInstance(
@@ -246,10 +278,16 @@ class WorkspaceCrewRuntime {
       if (inFlight.fromInstanceId !== instanceId && inFlight.toInstanceId !== instanceId) continue
       this.abortInFlightDelegate(inFlight, reason)
     }
-    const cancelled = this.broker.cancelInstance(instanceId, reason)
-    for (const result of cancelled) {
-      this.cancelEnvelopeDeadline(result.envelopeId)
-    }
+    const cancelled = this.ledger
+      .listOpenEnvelopesTouching(instanceId)
+      .map((envelope) =>
+        this.settleEnvelope(
+          envelope.envelopeId,
+          this.createCancelledResult(envelope.envelopeId, reason)
+        )
+      )
+    this.cancelIdleSuspendForInstance(instanceId)
+    this.ledger.suspendInstanceAsInterrupted(instanceId)
     return cancelled
   }
 
@@ -257,10 +295,10 @@ class WorkspaceCrewRuntime {
     envelopeId: string,
     options: RetryWorkspaceCrewEnvelopeOptions = {}
   ): Promise<WorkspaceEnvelopeResult> {
-    const originalEnvelope = this.broker.getEnvelope(envelopeId)
+    const originalEnvelope = this.ledger.getEnvelope(envelopeId)
     if (!originalEnvelope) return this.createEnvelopeMissingRetryResult(envelopeId)
 
-    const originalResult = this.broker.getEnvelopeResult(envelopeId)
+    const originalResult = this.ledger.getEnvelopeResult(envelopeId)
     if (!this.isRetryableEnvelopeResult(originalResult))
       return createWorkspaceEnvelopeResult({
         envelope: originalEnvelope,
@@ -275,7 +313,7 @@ class WorkspaceCrewRuntime {
     const targetInstance = this.registry.getInstance(originalEnvelope.toInstanceId)
     const instance = targetInstance ?? sourceInstance
     if (instance) {
-      this.broker.recordDebugEvent({
+      this.ledger.recordDebugEvent({
         parentCrewSessionId: instance.parentCrewSessionId,
         instanceId: instance.instanceId,
         laneSourceSessionId: instance.laneSourceSessionId,
@@ -334,8 +372,8 @@ class WorkspaceCrewRuntime {
     const sourceInstance = this.registry.getInstance(envelope.fromInstanceId)
     const targetInstance = this.registry.getInstance(envelope.toInstanceId)
     if (!sourceInstance || !targetInstance) {
-      const submitted = this.broker.submitEnvelope(envelope)
-      return submitted.result
+      // 实例缺失由台账校验统一拒绝，保持 rejected 结果与 debug 事件一致。
+      return this.ledger.submit(envelope).result
     }
 
     // 写委托准入：必须落在有 root 的 project 实例上；具体 workspace-mutate
@@ -346,106 +384,162 @@ class WorkspaceCrewRuntime {
     }
 
     this.resumeInstanceForWork(envelope.fromInstanceId)
-    if (!this.broker.markInstanceRunning(envelope.fromInstanceId)) {
-      this.scheduleIdleSuspendForInstance(envelope.fromInstanceId)
-      return this.createBudgetRejectedResult(
-        envelope,
-        'Workspace crew running budget exhausted before envelope submission.'
-      )
-    }
-
-    const submitted = this.broker.submitEnvelope(envelope)
-    if (submitted.kind === 'duplicate' && submitted.future) {
-      this.broker.blockInstanceOnFuture(envelope.fromInstanceId, submitted.existingEnvelopeId)
-      try {
-        return await submitted.future.promise
-      } finally {
-        this.scheduleIdleSuspendForInstance(sourceInstance.instanceId)
-      }
-    }
-    if (submitted.kind !== 'accepted') {
-      this.resetInstanceToIdleAfterDelegate(sourceInstance.instanceId)
+    const submitted = this.ledger.submit(envelope)
+    if (submitted.kind === 'rejected') {
+      this.scheduleIdleSuspendForInstance(sourceInstance.instanceId)
       return submitted.result
     }
-    this.scheduleEnvelopeDeadline(envelope)
-
-    if (envelope.verb === 'notify') {
-      this.resetInstanceToIdleAfterDelegate(sourceInstance.instanceId)
-      if (!this.executionBridge) {
-        this.cancelEnvelopeDeadline(envelope.envelopeId)
-        return this.broker.resolveEnvelope(
-          envelope.envelopeId,
-          this.createExecutionBridgeUnavailableResult(envelope)
+    if (submitted.kind === 'duplicate') {
+      const existingWaiter = this.waitersByEnvelopeId.get(submitted.existingEnvelopeId)
+      if (envelope.verb !== 'notify' && existingWaiter) {
+        this.ledger.blockRequesterOnEnvelope(
+          envelope.fromInstanceId,
+          submitted.existingEnvelopeId
         )
+        try {
+          return await existingWaiter.promise
+        } finally {
+          this.scheduleIdleSuspendForInstance(sourceInstance.instanceId)
+        }
       }
-      this.pumpMailboxForInstance(targetInstance.instanceId)
+      this.scheduleIdleSuspendForInstance(sourceInstance.instanceId)
       return submitted.result
     }
 
-    this.broker.blockInstanceOnFuture(envelope.fromInstanceId, envelope.envelopeId)
-
-    if (!this.executionBridge) {
-      this.cancelEnvelopeDeadline(envelope.envelopeId)
-      return this.broker.resolveEnvelope(
+    const executionBridge = this.executionBridge
+    if (!executionBridge) return this.settleEnvelope(
         envelope.envelopeId,
         this.createExecutionBridgeUnavailableResult(envelope)
       )
+
+    this.scheduleEnvelopeDeadline(envelope)
+
+    if (envelope.verb === 'notify') {
+      this.startEnvelopeExecution(envelope, executionBridge)
+      this.scheduleIdleSuspendForInstance(sourceInstance.instanceId)
+      return submitted.result
     }
 
-    this.pumpMailboxForInstance(targetInstance.instanceId)
+    const waiter = createEnvelopeWaiter()
+    this.waitersByEnvelopeId.set(envelope.envelopeId, waiter)
+    this.ledger.blockRequesterOnEnvelope(envelope.fromInstanceId, envelope.envelopeId)
+    this.startEnvelopeExecution(envelope, executionBridge)
     try {
-      return submitted.future ? await submitted.future.promise : submitted.result
+      return await waiter.promise
     } finally {
       this.scheduleIdleSuspendForInstance(sourceInstance.instanceId)
     }
   }
 
-  private static createDefaultDeadlineScheduler(): (
-    callback: () => void,
-    delayMs: number
-  ) => () => void {
-    return (callback, delayMs) => {
-      const timers = new TimerScope({ name: 'WorkspaceCrewRuntime.delegateDeadline' })
-      const lease = timers.after(
-        delayMs,
-        () => {
-          try {
-            callback()
-          } finally {
-            timers.dispose()
-          }
-        },
-        { label: 'workspace-crew-delegate-deadline', unref: true }
-      )
-      return () => {
-        lease.cancel()
-        timers.dispose()
-      }
+  /** 统一终结路径：幂等落台账终态、取消截止定时器并唤醒等待方。后到的结果直接被忽略。 */
+  private settleEnvelope(
+    envelopeId: string,
+    result: WorkspaceEnvelopeResult
+  ): WorkspaceEnvelopeResult {
+    const current = this.ledger.getEnvelopeResult(envelopeId)
+    const resolved =
+      current && isTerminalWorkspaceEnvelopeStatus(current.status)
+        ? current
+        : this.ledger.resolveEnvelope(envelopeId, result)
+    this.cancelEnvelopeDeadline(envelopeId)
+    const waiter = this.waitersByEnvelopeId.get(envelopeId)
+    if (waiter) {
+      this.waitersByEnvelopeId.delete(envelopeId)
+      waiter.resolve(resolved)
     }
+    return resolved
   }
 
-  private static createDefaultIdleSuspendScheduler(): (
-    callback: () => void,
-    delayMs: number
-  ) => () => void {
-    return (callback, delayMs) => {
-      const timers = new TimerScope({ name: 'WorkspaceCrewRuntime.idleSuspend' })
-      const lease = timers.after(
-        delayMs,
-        () => {
-          try {
-            callback()
-          } finally {
-            timers.dispose()
-          }
-        },
-        { label: 'workspace-crew-idle-suspend', unref: true }
+  private startEnvelopeExecution(
+    envelope: WorkspaceEnvelope,
+    executionBridge: WorkspaceCrewExecutionBridge
+  ): void {
+    const sourceInstance = this.registry.getInstance(envelope.fromInstanceId)
+    if (!sourceInstance || !this.registry.getInstance(envelope.toInstanceId)) {
+      this.settleEnvelope(
+        envelope.envelopeId,
+        createWorkspaceEnvelopeResult({
+          envelope,
+          status: WorkspaceEnvelopeStatus.Failed,
+          summary: 'Workspace delegate instance disappeared before execution.',
+          code: 'delegate-instance-missing',
+          message: 'Workspace delegate instance disappeared before execution.',
+        })
       )
-      return () => {
-        lease.cancel()
-        timers.dispose()
-      }
+      return
     }
+
+    const abortController = new AbortController()
+    this.inFlightDelegates.set(envelope.envelopeId, {
+      envelopeId: envelope.envelopeId,
+      fromInstanceId: envelope.fromInstanceId,
+      toInstanceId: envelope.toInstanceId,
+      abortController,
+    })
+    this.resumeInstanceForWork(envelope.toInstanceId)
+    this.ledger.markEnvelopeRunning(envelope.envelopeId)
+    // markEnvelopeRunning 之后重取目标实例，桥要看到 running 状态的投影。
+    const targetInstance = this.registry.getInstance(envelope.toInstanceId)!
+
+    void (async () => {
+      try {
+        const result = await executionBridge.runDelegate({
+          envelope,
+          sourceInstance,
+          targetInstance,
+          laneSourceSessionId: targetInstance.laneSourceSessionId,
+          workspaceRoot: targetInstance.root,
+          abortSignal: abortController.signal,
+        })
+        this.settleEnvelope(envelope.envelopeId, result)
+      } catch (error) {
+        this.settleEnvelope(
+          envelope.envelopeId,
+          createWorkspaceEnvelopeResult({
+            envelope,
+            status: WorkspaceEnvelopeStatus.Failed,
+            summary: 'Workspace delegate failed before producing a result.',
+            code: 'delegate-execution-error',
+            message: AppError.getMessage(error),
+          })
+        )
+      } finally {
+        this.inFlightDelegates.delete(envelope.envelopeId)
+        this.scheduleIdleSuspendForInstance(envelope.toInstanceId)
+      }
+    })()
+  }
+
+  private abortInFlightDelegate(inFlight: InFlightWorkspaceCrewDelegate, reason: string): void {
+    if (!inFlight.abortController.signal.aborted) inFlight.abortController.abort(reason)
+  }
+
+  private scheduleEnvelopeDeadline(envelope: WorkspaceEnvelope): void {
+    if (!envelope.constraints.deadlineMs) return
+    if (this.deadlineTimersByEnvelopeId.has(envelope.envelopeId)) return
+    const cancel = this.scheduleDeadline(() => {
+      this.deadlineTimersByEnvelopeId.delete(envelope.envelopeId)
+      const inFlight = this.inFlightDelegates.get(envelope.envelopeId)
+      if (inFlight) this.abortInFlightDelegate(inFlight, 'crew-delegate-deadline-exceeded')
+      this.settleEnvelope(
+        envelope.envelopeId,
+        createWorkspaceEnvelopeResult({
+          envelope,
+          status: WorkspaceEnvelopeStatus.Timeout,
+          summary: 'Workspace delegate exceeded its envelope deadline.',
+          code: 'deadline-timeout',
+          message: 'Workspace delegate exceeded its envelope deadline.',
+        })
+      )
+    }, envelope.constraints.deadlineMs)
+    this.deadlineTimersByEnvelopeId.set(envelope.envelopeId, cancel)
+  }
+
+  private cancelEnvelopeDeadline(envelopeId: string): void {
+    const cancel = this.deadlineTimersByEnvelopeId.get(envelopeId)
+    if (!cancel) return
+    this.deadlineTimersByEnvelopeId.delete(envelopeId)
+    cancel()
   }
 
   private createEnvelope(
@@ -517,6 +611,36 @@ class WorkspaceCrewRuntime {
     }
   }
 
+  private createCancelledResult(envelopeId: string, reason: string): WorkspaceEnvelopeResult {
+    const envelope = this.ledger.getEnvelope(envelopeId)
+    if (envelope) return createWorkspaceEnvelopeResult({
+        envelope,
+        status: WorkspaceEnvelopeStatus.Cancelled,
+        summary: reason,
+        code: 'cancelled',
+        message: reason,
+      })
+    return this.createDetachedCancelledResult(envelopeId, reason)
+  }
+
+  private createDetachedCancelledResult(
+    envelopeId: string,
+    reason: string
+  ): WorkspaceEnvelopeResult {
+    const envelope = this.ledger.getEnvelope(envelopeId)
+    return {
+      envelopeId,
+      correlationId: envelope?.correlationId ?? envelopeId,
+      status: WorkspaceEnvelopeStatus.Cancelled,
+      summary: reason,
+      artifacts: [],
+      error: {
+        code: 'cancelled',
+        message: reason,
+      },
+    }
+  }
+
   private validateWriteDelegate(
     envelope: WorkspaceEnvelope,
     targetInstance: WorkspaceInstance
@@ -543,142 +667,12 @@ class WorkspaceCrewRuntime {
     return null
   }
 
-  private pumpMailboxForInstance(instanceId: string): void {
-    const executionBridge = this.executionBridge
-    if (!executionBridge) return
-
-    while (true) {
-      this.resumeInstanceForWork(instanceId)
-      const started = this.broker.startNextEnvelopeForInstance(instanceId)
-      if (started.kind !== 'started') {
-        this.scheduleIdleSuspendForInstance(instanceId)
-        return
-      }
-      this.startEnvelopeExecution(started.envelope, executionBridge)
-    }
-  }
-
-  private startEnvelopeExecution(
-    envelope: WorkspaceEnvelope,
-    executionBridge: WorkspaceCrewExecutionBridge
-  ): void {
-    const sourceInstance = this.registry.getInstance(envelope.fromInstanceId)
-    const targetInstance = this.registry.getInstance(envelope.toInstanceId)
-    if (!sourceInstance || !targetInstance) {
-      this.broker.resolveEnvelope(
-        envelope.envelopeId,
-        createWorkspaceEnvelopeResult({
-          envelope,
-          status: WorkspaceEnvelopeStatus.Failed,
-          summary: 'Workspace delegate instance disappeared before execution.',
-          code: 'delegate-instance-missing',
-          message: 'Workspace delegate instance disappeared before execution.',
-        })
-      )
-      return
-    }
-
-    const deadlineAbort = new AbortController()
-    let settled = false
-    const settleOnce = (): boolean => {
-      if (settled) return false
-      settled = true
-      return true
-    }
-    const inFlight: InFlightWorkspaceCrewDelegate = {
-      envelopeId: envelope.envelopeId,
-      fromInstanceId: sourceInstance.instanceId,
-      toInstanceId: targetInstance.instanceId,
-      abortController: deadlineAbort,
-      cancelDeadline: () => this.cancelEnvelopeDeadline(envelope.envelopeId),
-      markSettled: () => {
-        settled = true
-      },
-    }
-    this.inFlightDelegates.set(envelope.envelopeId, inFlight)
-
-    void (async () => {
-      try {
-        const result = await executionBridge.runDelegate({
-          envelope,
-          sourceInstance,
-          targetInstance,
-          laneSourceSessionId: targetInstance.laneSourceSessionId,
-          workspaceRoot: targetInstance.root,
-          abortSignal: deadlineAbort.signal,
-        })
-        if (settleOnce()) this.broker.resolveEnvelope(envelope.envelopeId, result)
-      } catch (error) {
-        if (!settleOnce()) return
-        return this.broker.resolveEnvelope(
-          envelope.envelopeId,
-          createWorkspaceEnvelopeResult({
-            envelope,
-            status: WorkspaceEnvelopeStatus.Failed,
-            summary: 'Workspace delegate failed before producing a result.',
-            code: 'delegate-execution-error',
-            message: AppError.getMessage(error),
-          })
-        )
-      } finally {
-        this.cancelEnvelopeDeadline(envelope.envelopeId)
-        this.inFlightDelegates.delete(envelope.envelopeId)
-        this.resetInstanceToIdleAfterDelegate(targetInstance.instanceId)
-        this.pumpMailboxForInstance(targetInstance.instanceId)
-      }
-    })()
-  }
-
-  private abortInFlightDelegate(inFlight: InFlightWorkspaceCrewDelegate, reason: string): void {
-    inFlight.cancelDeadline()
-    inFlight.markSettled?.()
-    if (!inFlight.abortController.signal.aborted) inFlight.abortController.abort(reason)
-  }
-
-  private scheduleEnvelopeDeadline(envelope: WorkspaceEnvelope): void {
-    if (!envelope.constraints.deadlineMs) return
-    if (this.deadlineTimersByEnvelopeId.has(envelope.envelopeId)) return
-    const cancel = this.scheduleDeadline(() => {
-      this.deadlineTimersByEnvelopeId.delete(envelope.envelopeId)
-      const inFlight = this.inFlightDelegates.get(envelope.envelopeId)
-      if (inFlight) this.abortInFlightDelegate(inFlight, 'crew-delegate-deadline-exceeded')
-      this.broker.resolveEnvelope(
-        envelope.envelopeId,
-        createWorkspaceEnvelopeResult({
-          envelope,
-          status: WorkspaceEnvelopeStatus.Timeout,
-          summary: 'Workspace delegate exceeded its envelope deadline.',
-          code: 'deadline-timeout',
-          message: 'Workspace delegate exceeded its envelope deadline.',
-        })
-      )
-      this.pumpMailboxForInstance(envelope.toInstanceId)
-    }, envelope.constraints.deadlineMs)
-    this.deadlineTimersByEnvelopeId.set(envelope.envelopeId, cancel)
-  }
-
-  private cancelEnvelopeDeadline(envelopeId: string): void {
-    const cancel = this.deadlineTimersByEnvelopeId.get(envelopeId)
-    if (!cancel) return
-    this.deadlineTimersByEnvelopeId.delete(envelopeId)
-    cancel()
-  }
-
   private resumeInstanceForWork(instanceId: string): void {
     this.cancelIdleSuspendForInstance(instanceId)
     const instance = this.registry.getInstance(instanceId)
     if (instance?.status === WorkspaceInstanceStatus.Suspended) {
       this.registry.setInstanceStatus(instanceId, WorkspaceInstanceStatus.Idle)
     }
-  }
-
-  private resetInstanceToIdleAfterDelegate(instanceId: string): void {
-    const instance = this.registry.getInstance(instanceId)
-    if (!instance || instance.status === WorkspaceInstanceStatus.Suspended) return
-    const remainingWorkerCount = this.broker.releaseInstanceRunning(instanceId)
-    if (remainingWorkerCount > 0) return
-    this.registry.setInstanceStatus(instanceId, WorkspaceInstanceStatus.Idle)
-    this.scheduleIdleSuspendForInstance(instanceId)
   }
 
   private scheduleIdleSuspendForInstance(instanceId: string): void {
@@ -705,19 +699,6 @@ class WorkspaceCrewRuntime {
     cancel()
   }
 
-  private createBudgetRejectedResult(
-    envelope: WorkspaceEnvelope,
-    summary: string
-  ): WorkspaceEnvelopeResult {
-    return createWorkspaceEnvelopeResult({
-      envelope,
-      status: WorkspaceEnvelopeStatus.Rejected,
-      summary,
-      code: 'running-budget-exhausted',
-      message: summary,
-    })
-  }
-
   private createExecutionBridgeUnavailableResult(envelope: WorkspaceEnvelope): WorkspaceEnvelopeResult {
     return createWorkspaceEnvelopeResult({
       envelope,
@@ -732,6 +713,29 @@ class WorkspaceCrewRuntime {
     const id = `${prefix}-${this.nextId}`
     this.nextId += 1
     return id
+  }
+
+  private static createDefaultScheduler(
+    name: string
+  ): (callback: () => void, delayMs: number) => () => void {
+    return (callback, delayMs) => {
+      const timers = new TimerScope({ name: `WorkspaceCrewRuntime.${name}` })
+      const lease = timers.after(
+        delayMs,
+        () => {
+          try {
+            callback()
+          } finally {
+            timers.dispose()
+          }
+        },
+        { label: `workspace-crew-${name}`, unref: true }
+      )
+      return () => {
+        lease.cancel()
+        timers.dispose()
+      }
+    }
   }
 }
 

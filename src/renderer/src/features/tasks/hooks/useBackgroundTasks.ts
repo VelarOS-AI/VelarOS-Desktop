@@ -1,8 +1,8 @@
 /**
- * useBackgroundTasks — 全局后台任务列表 hook。
+ * useBackgroundTasks — 任务页后台任务列表 hook。
  *
- * 复用既有 system IPC：用新增的 listAllBackgroundTasks 拉取不分会话的全部后台任务，
- * 订阅 System_BackgroundTasksChanged 实时刷新，并支持按 taskId 终止（不绑定会话）。
+ * 复用既有 system IPC：按任务页传入的侧边栏会话范围拉取正在运行的后台任务，
+ * 订阅 System_BackgroundTasksChanged 实时刷新，并支持按 taskId 终止。
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
 
@@ -13,6 +13,7 @@ import { rendererIpc } from '@/ipc'
 
 interface UseBackgroundTasksOptions {
   onError: (message: string) => void
+  sessionIds: string[]
 }
 
 export interface UseBackgroundTasksReturn {
@@ -22,7 +23,10 @@ export interface UseBackgroundTasksReturn {
   terminate: (task: SystemBackgroundTaskRecord, force?: boolean) => Promise<boolean>
 }
 
-export function useBackgroundTasks({ onError }: UseBackgroundTasksOptions): UseBackgroundTasksReturn {
+export function useBackgroundTasks({
+  onError,
+  sessionIds,
+}: UseBackgroundTasksOptions): UseBackgroundTasksReturn {
   const [tasks, setTasks] = useState<SystemBackgroundTaskRecord[]>([])
   const [loading, setLoading] = useState(true)
   const mounted = useRef(true)
@@ -30,7 +34,18 @@ export function useBackgroundTasks({ onError }: UseBackgroundTasksOptions): UseB
   onErrorRef.current = onError
 
   const refresh = useCallback(async (): Promise<void> => {
-    const result = await rendererIpc.chat.listAllBackgroundTasks({ limit: 100 })
+    if (sessionIds.isEmpty) {
+      if (mounted.current) {
+        setTasks([])
+        setLoading(false)
+      }
+      return
+    }
+
+    const result = await rendererIpc.chat.listBackgroundTasks(sessionIds, {
+      limit: 100,
+      onlyRunning: true,
+    })
     if (!mounted.current) return
     if (result.ok) {
       setTasks(result.data)
@@ -38,7 +53,7 @@ export function useBackgroundTasks({ onError }: UseBackgroundTasksOptions): UseB
       onErrorRef.current(AppError.getMessage(result.error))
     }
     setLoading(false)
-  }, [])
+  }, [sessionIds])
 
   useEffect(() => {
     mounted.current = true
@@ -54,7 +69,6 @@ export function useBackgroundTasks({ onError }: UseBackgroundTasksOptions): UseB
 
   const terminate = useCallback(
     async (task: SystemBackgroundTaskRecord, force = false): Promise<boolean> => {
-      // 全局视图按 taskId 终止；传空会话 id 以跳过会话归属校验。
       const result = await rendererIpc.chat.terminateBackgroundTask(task.sessionId ?? '', task.id, {
         force,
       })

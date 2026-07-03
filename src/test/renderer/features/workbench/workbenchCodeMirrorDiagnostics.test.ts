@@ -7,6 +7,7 @@
 import '@shared/extensions'
 
 import assert from 'node:assert/strict'
+import { existsSync, readFileSync } from 'node:fs'
 
 import { EditorState } from '@codemirror/state'
 import { test } from 'bun:test'
@@ -21,6 +22,10 @@ import {
   WORKBENCH_TS_UNRESOLVED_NAME_DIAGNOSTIC_CODES,
   WORKBENCH_TS_UNUSED_DIAGNOSTIC_CODES,
 } from '../../../../renderer/src/features/workbench/models/editor/workbenchCodeMirrorDiagnostics'
+import {
+  isRecognizedEnglishSegment,
+  isWorkbenchEnglishWord,
+} from '../../../../renderer/src/features/workbench/models/editor/workbenchEnglishWordSet'
 
 test('isWorkbenchUnusedVariableDiagnosticCode recognizes TS unused codes', () => {
   for (const code of WORKBENCH_TS_UNUSED_DIAGNOSTIC_CODES) {
@@ -171,6 +176,21 @@ test('buildWorkbenchIdentifierSpellDiagnostics skips dictionary-backed camelCase
   const diagnostics = buildWorkbenchIdentifierSpellDiagnostics(content, 'src/app.ts')
 
   assert.equal(diagnostics.length, 0)
+})
+
+test('workbench English dictionary stays in raw asset instead of TypeScript literals', () => {
+  const modulePath =
+    'src/renderer/src/features/workbench/models/editor/workbenchEnglishWordSet.ts'
+  const assetPath =
+    'src/renderer/src/features/workbench/models/editor/workbenchEnglishWords.txt'
+  const moduleSource = readFileSync(modulePath, 'utf8')
+
+  assert.equal(existsSync(assetPath), true)
+  assert.match(moduleSource, /workbenchEnglishWords\.txt\?raw/u)
+  assert.doesNotMatch(moduleSource, /new Set<string>\(\[\s*'/u)
+  assert.ok(moduleSource.split('\n').length < 80)
+  assert.equal(isWorkbenchEnglishWord('work'), true)
+  assert.equal(isRecognizedEnglishSegment('workspace'), true)
 })
 
 test('buildWorkbenchIdentifierSpellDiagnostics skips identifiers with TS unresolved name errors', () => {

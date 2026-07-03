@@ -26,6 +26,12 @@ test('semantic prototype extensions stay non-enumerable', () => {
   assert.deepEqual(arrayKeys, ['0', '1', '2'])
 })
 
+test('semantic prototype extensions do not install reset defaults', () => {
+  assert.equal(Object.hasOwn(Array.prototype, 'reset'), false)
+  assert.equal(Object.hasOwn(String.prototype, 'reset'), false)
+  assert.equal(Object.hasOwn(Number.prototype, 'reset'), false)
+})
+
 test('isPresent is available at runtime', () => {
   assert.equal(isPresent('value'), true)
   assert.equal(isPresent(null), false)

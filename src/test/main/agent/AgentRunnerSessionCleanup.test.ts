@@ -32,6 +32,10 @@ const { WorkspaceRootService } = await import('../../../main/workspace/domain/Ro
 
 const RootDir = resolve(dirname(fileURLToPath(import.meta.url)), '../../../..')
 const AgentRunnerSourcePath = resolve(RootDir, 'src/main/agent/AgentRunner.ts')
+const WorkspaceCrewCoordinatorSourcePath = resolve(
+  RootDir,
+  'src/main/agent/WorkspaceCrewCoordinator.ts'
+)
 const ExecutionRuntimeSourcePath = resolve(RootDir, 'src/main/execution/Runtime.ts')
 const CoreTypesSourcePath = resolve(RootDir, 'packages/core/src/types/index.ts')
 const IpcChannelsSourcePath = resolve(RootDir, 'packages/ipc/src/channels.ts')
@@ -99,7 +103,7 @@ test('workspace crew snapshots are exposed through chat debug IPC to the rendere
   const rendererIpc = readFileSync(RendererIpcSourcePath, 'utf8')
   const chatDebugEffects = readFileSync(ChatDebugIpcEffectsSourcePath, 'utf8')
   const chatDebugModel = readFileSync(ChatDebugPaneModelSourcePath, 'utf8')
-  const agentRunner = readFileSync(AgentRunnerSourcePath, 'utf8')
+  const crewCoordinator = readFileSync(WorkspaceCrewCoordinatorSourcePath, 'utf8')
 
   assert.match(channels, /Chat_GetWorkspaceCrewPresenceSnapshot/u)
   assert.match(channels, /Chat_GetWorkspaceCrewDebugSnapshot/u)
@@ -116,7 +120,7 @@ test('workspace crew snapshots are exposed through chat debug IPC to the rendere
   assert.match(chatDebugModel, /workspaceCrewDebugSnapshot/u)
   assert.match(chatDebugModel, /selectedWorkspaceCrewDebugScope/u)
   assert.match(chatDebugModel, /selectWorkspaceCrewDebugScope/u)
-  assert.match(agentRunner, /onDebugEvent:\s*\(event\)\s*=>\s*this\.broadcastWorkspaceCrewDebugSnapshotChanged/u)
+  assert.match(crewCoordinator, /onDebugEvent:\s*\(event\)\s*=>\s*this\.broadcastDebugSnapshotChanged/u)
 })
 
 test('workspace crew instance stop is exposed through trusted chat debug IPC and UI actions', () => {
@@ -377,7 +381,7 @@ function registerWorkspaceCrewRuntimeForTest(
     runId: 'run-b',
     runKind: 'background',
   })
-  const crewRuntimes = (runner as any).crewRuntimes as Map<
+  const crewRuntimes = (runner as any).workspaceCrew.crewRuntimes as Map<
     string,
     InstanceType<typeof WorkspaceCrewRuntime>
   >
@@ -536,7 +540,7 @@ test('AgentRunner exposes workspace crew instance cancellation and session clean
     runId: 'run-b',
     runKind: 'background',
   })
-  const crewRuntimes = (runner as any).crewRuntimes as Map<string, InstanceType<typeof WorkspaceCrewRuntime>>
+  const crewRuntimes = (runner as any).workspaceCrew.crewRuntimes as Map<string, InstanceType<typeof WorkspaceCrewRuntime>>
   crewRuntimes.set('crew-session', runtime)
 
   const instanceResults = runner.cancelWorkspaceCrewInstance(
@@ -590,7 +594,7 @@ test('AgentRunner clearWorkspaceCrewSession resolves pending workspace crew wait
     runId: 'run-b',
     runKind: 'background',
   })
-  const crewRuntimes = (runner as any).crewRuntimes as Map<
+  const crewRuntimes = (runner as any).workspaceCrew.crewRuntimes as Map<
     string,
     InstanceType<typeof WorkspaceCrewRuntime>
   >

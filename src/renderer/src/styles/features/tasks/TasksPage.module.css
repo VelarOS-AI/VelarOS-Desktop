@@ -68,6 +68,18 @@
   @apply flex flex-shrink-0 items-center gap-2;
 }
 
+.backgroundTaskCard {
+  @apply grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-[var(--ui-radius-panel)] border border-border bg-card px-4 py-3;
+}
+
+.backgroundTaskContent {
+  @apply flex min-w-0 flex-col gap-1.5;
+}
+
+.backgroundTaskLine {
+  @apply min-w-0;
+}
+
 .enabledControl {
   @apply flex items-center gap-2;
 }
@@ -76,8 +88,24 @@
   @apply flex flex-col gap-4;
 }
 
+.scheduledTaskComposerDialog {
+  @apply w-[min(94vw,34rem)];
+}
+
 .formField {
   @apply flex flex-col gap-1.5;
+}
+
+.fieldHeaderRow {
+  @apply flex items-center justify-between gap-3;
+}
+
+.runbookLabelCluster {
+  @apply flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1;
+}
+
+.runbookLabelHint {
+  @apply text-sm text-muted-foreground;
 }
 
 .formLabel {
@@ -92,20 +120,122 @@
   @apply flex items-center justify-end gap-2;
 }
 
-.scheduleModeRow {
-  @apply flex items-center gap-2;
+.skillImportButton {
+  @apply flex-shrink-0 gap-1.5 shadow-none;
+}
+
+.skillImportPopover {
+  @apply max-h-72 w-72 overflow-y-auto p-1.5;
+}
+
+.skillImportList {
+  @apply flex flex-col gap-1;
+}
+
+.skillImportItem {
+  @apply flex w-full flex-col gap-0.5 rounded-[var(--ui-radius-control-sm)] px-2.5 py-2 text-left transition-colors;
+}
+
+.skillImportItem:hover {
+  @apply bg-accent/50;
+}
+
+.skillImportName {
+  @apply truncate text-sm font-medium text-foreground;
+}
+
+.skillImportDescription {
+  @apply line-clamp-2 text-xs text-muted-foreground;
+}
+
+.skillImportEmpty {
+  @apply p-3 text-sm text-muted-foreground;
+}
+
+.scheduleFrequencyGroup {
+  @apply flex flex-nowrap items-center gap-2 overflow-x-auto pb-1;
+  scrollbar-width: none;
+}
+
+.scheduleFrequencyGroup::-webkit-scrollbar {
+  display: none;
+}
+
+.scheduleFrequencyButton {
+  @apply flex-shrink-0 border border-border bg-card px-3 shadow-none;
+}
+
+.scheduleFrequencyButton:hover {
+  @apply bg-accent/50;
+  transform: none;
+}
+
+.scheduleFrequencyButtonActive,
+.scheduleFrequencyButtonActive:hover {
+  @apply border-transparent bg-primary text-primary-foreground;
 }
 
 .inlineNumber {
   @apply w-28;
 }
 
-.timeInputs {
-  @apply flex items-center gap-2;
+.scheduleIntervalControl {
+  @apply flex w-full items-center gap-2;
 }
 
-.timeField {
-  @apply w-20;
+.intervalPlainNumberInput {
+  @apply w-20 flex-shrink-0 text-center;
+}
+
+.scheduleDateFields {
+  @apply flex flex-col gap-3;
+}
+
+.scheduleDateTopGrid {
+  @apply grid grid-cols-[minmax(0,1fr)_minmax(180px,0.92fr)] gap-3;
+}
+
+.scheduleDateTopGridSingle {
+  @apply grid-cols-1;
+}
+
+.scheduleDateTopGridInterval {
+  @apply grid-cols-[minmax(0,1fr)_minmax(7.5rem,0.48fr)];
+}
+
+.scheduleDateTimePair {
+  @apply grid grid-cols-[minmax(0,1fr)_112px] gap-2;
+}
+
+.timezoneSelectTrigger {
+  @apply w-full justify-start text-left;
+}
+
+.timezoneSelectTrigger:global(.velar-select-trigger) {
+  @apply w-full justify-start rounded-[var(--ui-radius-control-sm)] border px-3 text-left font-normal shadow-none;
+  height: var(--ui-control-height-sm);
+  background: var(--card);
+  border-color: var(--border);
+}
+
+.timezoneSelectTrigger:global(.velar-select-trigger:hover),
+.timezoneSelectTrigger:global(.velar-select-trigger[data-state='open']) {
+  background: var(--card);
+  border-color: var(--border);
+}
+
+.timezoneSelectTrigger:global(.velar-select-trigger:focus-visible) {
+  @apply ring-2 ring-ring/30;
+  background: var(--card);
+  border-color: var(--ring);
+}
+
+.timezoneSelectTrigger :global(.velar-select-trigger-content) {
+  @apply min-w-0 flex-1 justify-start;
+}
+
+.timezoneSelectTrigger :global(.velar-select-trigger-caret) {
+  @apply ml-auto;
 }
 
 .rruleFields {
@@ -145,15 +275,43 @@
 }
 
 .endToggle {
-  @apply flex items-center gap-2;
-}
-
-.endToggleLabel {
-  @apply text-xs text-muted-foreground;
+  @apply flex items-center;
 }
 
 .proposalForm {
   @apply mt-2 flex flex-col gap-3;
+}
+
+.workspaceDirectoryPicker {
+  @apply flex;
+}
+
+.workspaceDirectoryValue {
+  @apply w-full min-w-0 justify-start gap-2 px-3 text-left font-normal shadow-none;
+}
+
+.workspaceDirectoryValue:global(.velar-button) {
+  transition: none;
+  transform: none;
+  background: var(--card);
+  border-color: var(--border);
+  box-shadow: none;
+}
+
+.workspaceDirectoryValue:global(.velar-button:hover),
+.workspaceDirectoryValue:global(.velar-button:active) {
+  transform: none;
+  background: var(--card);
+  border-color: var(--border);
+  box-shadow: none;
+}
+
+.workspaceDirectoryValue > span {
+  @apply min-w-0 truncate;
+}
+
+.workspaceDirectoryPlaceholder {
+  @apply text-muted-foreground;
 }
 
 .runHistory {
@@ -181,11 +339,19 @@
 }
 
 .bgTaskCommand {
-  @apply truncate font-mono text-sm text-foreground;
+  @apply block min-w-0 truncate font-mono text-sm text-foreground;
 }
 
 .bgTaskMeta {
-  @apply flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground;
+  @apply flex min-w-0 flex-nowrap items-center gap-x-3 overflow-hidden text-xs text-muted-foreground;
+}
+
+.bgTaskMeta .taskMetaItem {
+  @apply min-w-0 flex-shrink-0;
+}
+
+.bgTaskMeta .taskMetaItem:first-child {
+  @apply flex-shrink truncate;
 }
 
 .loadingRow {

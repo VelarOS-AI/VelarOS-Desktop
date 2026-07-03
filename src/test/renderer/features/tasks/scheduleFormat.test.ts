@@ -30,9 +30,10 @@ function makeDraft(overrides: Partial<ScheduleFormDraft>): ScheduleFormDraft {
 }
 
 test('scheduleToFormDraft maps an interval schedule to minutes', () => {
-  const draft = scheduleToFormDraft({ kind: 'interval', everyMs: 5 * 60_000 })
+  const draft = scheduleToFormDraft({ kind: 'interval', everyMs: 5 * 60_000, startAt: 1_234_000 })
   assert.equal(draft.kind, 'interval')
   assert.equal(draft.intervalMinutes, 5)
+  assert.equal(draft.rruleStartAt, 1_234_000)
 })
 
 test('scheduleToFormDraft maps a daily schedule to hour/minute', () => {
@@ -43,15 +44,18 @@ test('scheduleToFormDraft maps a daily schedule to hour/minute', () => {
 })
 
 test('formDraftToSchedule round-trips an interval draft (clamped to >=1 minute)', () => {
-  const schedule = formDraftToSchedule(makeDraft({ kind: 'interval', intervalMinutes: 0 }))
-  assert.deepEqual(schedule, { kind: 'interval', everyMs: 60_000 })
+  const schedule = formDraftToSchedule(
+    makeDraft({ kind: 'interval', intervalMinutes: 0, rruleStartAt: 1_234_000 })
+  )
+  assert.deepEqual(schedule, { kind: 'interval', everyMs: 60_000, startAt: 1_234_000 })
 })
 
-test('formDraftToSchedule clamps out-of-range daily time', () => {
-  const schedule = formDraftToSchedule(
-    makeDraft({ kind: 'daily', dailyHour: 30, dailyMinute: 99 })
-  )
-  assert.deepEqual(schedule, { kind: 'daily', minuteOfDay: 23 * 60 + 59 })
+test('scheduleToFormDraft maps a legacy daily schedule to a dated start anchor', () => {
+  const draft = scheduleToFormDraft({ kind: 'daily', minuteOfDay: 9 * 60 + 30 })
+  assert.equal(draft.kind, 'daily')
+  assert.equal(draft.dailyHour, 9)
+  assert.equal(draft.dailyMinute, 30)
+  assert.ok(isPresent(draft.rruleStartAt))
 })
 
 test('formDraftToSchedule builds an rrule schedule, preserving timezone and startAt', () => {
@@ -73,7 +77,7 @@ test('formDraftToSchedule builds an rrule schedule, preserving timezone and star
   }
 })
 
-test('scheduleToFormDraft maps an rrule schedule back to a draft', () => {
+test('scheduleToFormDraft maps a common daily rrule schedule back to the daily button draft', () => {
   const draft = scheduleToFormDraft({
     kind: 'rrule',
     rrule: 'FREQ=DAILY',
@@ -82,7 +86,7 @@ test('scheduleToFormDraft maps an rrule schedule back to a draft', () => {
     endAt: null,
     description: '每天',
   })
-  assert.equal(draft.kind, 'rrule')
+  assert.equal(draft.kind, 'daily')
   assert.equal(draft.rrule, 'FREQ=DAILY')
   assert.equal(draft.timezone, 'Asia/Shanghai')
   assert.equal(draft.rruleStartAt, 123)
@@ -91,10 +95,7 @@ test('scheduleToFormDraft maps an rrule schedule back to a draft', () => {
 
 test('isScheduleDraftSubmittable rejects an empty rrule but accepts presets', () => {
   assert.equal(isScheduleDraftSubmittable(makeDraft({ kind: 'rrule', rrule: '' })), false)
-  assert.equal(
-    isScheduleDraftSubmittable(makeDraft({ kind: 'rrule', rrule: 'FREQ=DAILY' })),
-    true
-  )
+  assert.equal(isScheduleDraftSubmittable(makeDraft({ kind: 'rrule', rrule: 'FREQ=DAILY' })), true)
   assert.equal(isScheduleDraftSubmittable(makeDraft({ kind: 'daily' })), true)
 })
 
@@ -102,6 +103,39 @@ test('defaultScheduleFormDraft is a daily 09:00 draft', () => {
   const draft = defaultScheduleFormDraft()
   assert.equal(draft.kind, 'daily')
   assert.equal(minuteOfDayToTime(draft.dailyHour * 60 + draft.dailyMinute), '09:00')
+  assert.ok(isPresent(draft.rruleStartAt))
+})
+
+test('formDraftToSchedule maps common frequency buttons to rrule presets with anchors', () => {
+  const startAt = new Date(2026, 6, 4, 9, 0).getTime()
+  const endAt = new Date(2026, 6, 31, 18, 0).getTime()
+
+  const cases: Array<[ScheduleFormDraft['kind'], string]> = [
+    ['once', 'FREQ=DAILY;COUNT=1'],
+    ['daily', 'FREQ=DAILY'],
+    ['weekday', 'FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR'],
+    ['weekly', 'FREQ=WEEKLY'],
+    ['monthly', 'FREQ=MONTHLY'],
+  ]
+
+  for (const [kind, expectedRRule] of cases) {
+    const schedule = formDraftToSchedule(
+      makeDraft({
+        kind,
+        timezone: 'Asia/Shanghai',
+        rruleStartAt: startAt,
+        rruleEndAt: endAt,
+      })
+    )
+
+    assert.equal(schedule.kind, 'rrule')
+    if (schedule.kind === 'rrule') {
+      assert.equal(schedule.rrule, expectedRRule)
+      assert.equal(schedule.timezone, 'Asia/Shanghai')
+      assert.equal(schedule.startAt, startAt)
+      assert.equal(schedule.endAt, null)
+    }
+  }
 })
 
 test('minuteOfDayToTime renders zero-padded HH:MM and clamps overflow', () => {
@@ -173,6 +207,19 @@ test('isScheduleDraftSubmittable rejects invalid rrule and end<=start', () => {
         rrule: 'FREQ=DAILY',
         rruleStartAt: 1_000,
         rruleEndAt: 2_000,
+      })
+    ),
+    true
+  )
+})
+
+test('isScheduleDraftSubmittable ignores hidden rruleEndAt for common presets', () => {
+  assert.equal(
+    isScheduleDraftSubmittable(
+      makeDraft({
+        kind: 'weekly',
+        rruleStartAt: 2_000,
+        rruleEndAt: 1_000,
       })
     ),
     true

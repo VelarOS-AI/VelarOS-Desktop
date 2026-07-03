@@ -1,5 +1,7 @@
 # 单会话多工作区协同运行时（Crew Runtime）方案
 
+> **【2026-07 现状说明】** 本文描述的 broker/priority-mailbox/correlation-future 分布式协议层已在 2026-07 的编排系统收敛中移除：单进程内三套并发编排（SubAgentDispatcher / crew broker / kernel background-jobs）裁决以 `SubAgentDispatcher` 为正统。crew 现在是 dispatcher 上的薄封装——信封被接受后直接经执行桥交给 dispatcher 执行，并发节流靠 dispatcher 信号量、写串行化靠 workspace-mutate 写租约。保留下来的是：`WorkspaceEnvelopeLedger`（幂等去重、终态生命周期、presence/debug 投影，`packages/agent-runtime/src/workspace-crew/envelope-ledger.ts`）、`WorkspaceInstanceRegistry`、`WorkspaceCrewRuntime`（截止 abort、cancel/retry、lane 空闲挂起）与浏览器租约仲裁。下文的 broker/mailbox/future 设计仅作历史决策记录。
+>
 > 目标：在同一个 chat session 里，让多个项目工作区、浏览器工作区和系统工作区以隔离的 actor 形式协同。它们可以互相委托、发布有限状态、处理插队和共享资源冲突，但不能共享原始 transcript，也不能绕过现有 workspace/tool/browser 边界。
 >
 > 结论：方向可行，但不能按“已有能力 70% 直接拼起来”的方式实现。现有系统已经有工具空间策略、子 agent 执行、执行账本、写租约、浏览器 driver 边界和协作协调器；缺的是面向多 workspace instance 的 broker、寻址注册表、envelope/future 协议，以及把这些能力接进当前 chat/run-plan 入口的薄编排层。

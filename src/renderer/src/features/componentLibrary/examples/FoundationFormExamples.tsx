@@ -6,6 +6,7 @@ import { Label } from '@velaros/ui/primitives/display/Label'
 import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
 import { Text } from '@velaros/ui/primitives/display/Text'
 import { Title } from '@velaros/ui/primitives/display/Title'
+import { CalendarDatePicker } from '@velaros/ui/primitives/forms/Calendar'
 import { Checkbox } from '@velaros/ui/primitives/forms/Checkbox'
 import { Input } from '@velaros/ui/primitives/forms/Input'
 import { NumberInput } from '@velaros/ui/primitives/forms/NumberInput'
@@ -14,6 +15,7 @@ import { SegmentedControl } from '@velaros/ui/primitives/forms/SegmentedControl'
 import { Select } from '@velaros/ui/primitives/forms/Select'
 import { Switch } from '@velaros/ui/primitives/forms/Switch'
 import { Textarea } from '@velaros/ui/primitives/forms/Textarea'
+import { TimePicker } from '@velaros/ui/primitives/forms/TimePicker'
 import { Flex } from '@velaros/ui/primitives/layout/Flex'
 import { Inline } from '@velaros/ui/primitives/layout/Inline'
 import { Panel } from '@velaros/ui/primitives/layout/Panel'
@@ -131,6 +133,26 @@ function MemorySearchInputPreview(): ReactElement {
   )
 }
 
+function ScheduledTaskDatePickerPreview(): ReactElement {
+  const [dateValue, setDateValue] = useState<Nullable<string>>('2026-07-03')
+  const [timeValue, setTimeValue] = useState('09:00')
+
+  return (
+    <Stack gap="xs" className="max-w-[320px]">
+      <Text tone="caption">Scheduled task anchor</Text>
+      <Inline gap="xs" className="grid grid-cols-[minmax(0,1fr)_112px]">
+        <CalendarDatePicker value={dateValue} onChange={setDateValue} />
+        <TimePicker
+          value={timeValue}
+          disabled={!dateValue}
+          aria-label="Scheduled task time"
+          onChange={setTimeValue}
+        />
+      </Inline>
+    </Stack>
+  )
+}
+
 export function ChoiceGeneralComposerMenuSwitchPreview(): ReactElement {
   const [plan, setPlan] = useState(true)
   const { t } = useI18n()
@@ -139,9 +161,7 @@ export function ChoiceGeneralComposerMenuSwitchPreview(): ReactElement {
     <Panel variant="inset" className="max-w-[320px]">
       <Flex align="center" gap="sm">
         <ListChecksIcon size={14} />
-        <Text className="min-w-0 flex-1">
-          {t('componentLibrary.formExample.planModeCaption')}
-        </Text>
+        <Text className="min-w-0 flex-1">{t('componentLibrary.formExample.planModeCaption')}</Text>
         <Switch size="sm" tone="neutral" checked={plan} onCheckedChange={setPlan} />
       </Flex>
     </Panel>
@@ -220,8 +240,7 @@ export const fieldRecommendations = [
   {
     id: 'textarea-notes',
     title: '长文本字段',
-    description:
-      '与 MemoryEditDialog 正文一致：Textarea 使用 size="sm"，承载多行用户输入。',
+    description: '与 MemoryEditDialog 正文一致：Textarea 使用 size="sm"，承载多行用户输入。',
     preview: <MemoryNotesTextareaPreview />,
     code: `// components/settings/memory/MemoryEditDialog.tsx
 <Textarea
@@ -229,6 +248,24 @@ export const fieldRecommendations = [
   value={draft.summary}
   onChange={(event) => onDraftChange({ summary: event.target.value })}
 />`,
+  },
+  {
+    id: 'calendar-date-picker',
+    title: 'Scheduled task date anchor',
+    description:
+      'Use CalendarDatePicker for the date anchor and TimePicker for the timestamp time; keep them as two controls inside the same form field.',
+    preview: <ScheduledTaskDatePickerPreview />,
+    code: `// features/tasks/components/ScheduleDraftFields.tsx
+<div className={styles.scheduleDateTimePair}>
+  <CalendarDatePicker
+    value={dateValue}
+    onChange={(nextDate) => updateTimestamp(nextDate, timeValue)}
+  />
+  <TimePicker
+    value={timeValue}
+    onChange={(nextTime) => updateTimestamp(dateValue, nextTime)}
+  />
+</div>`,
   },
   {
     id: 'settings-memory-and-model-forms',
@@ -267,8 +304,7 @@ export const choiceRecommendations = [
   {
     id: 'tool-catalog-checkbox',
     title: 'Tool row checkbox',
-    description:
-      '与 ToolCatalogPanel 一致：密集工具行末尾放 Checkbox size="sm"，与堆叠文案对齐。',
+    description: '与 ToolCatalogPanel 一致：密集工具行末尾放 Checkbox size="sm"，与堆叠文案对齐。',
     preview: <ToolCatalogCheckboxRowPreview />,
     code: `// components/business/tool/ToolCatalogPanel.tsx
 <Checkbox

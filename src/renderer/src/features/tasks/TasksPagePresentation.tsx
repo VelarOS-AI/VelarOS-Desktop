@@ -1,4 +1,4 @@
-import { type ReactElement, useState } from 'react'
+import { lazy, type ReactElement, Suspense, useState } from 'react'
 import { PlusIcon } from '@phosphor-icons/react'
 
 import type {
@@ -17,15 +17,18 @@ import type { TasksPageModel } from '@/features/tasks/hooks/useTasksPageModel'
 import { useI18n } from '@/i18n'
 
 import { BackgroundTaskList } from './components/BackgroundTaskList'
-import {
-  ScheduledTaskComposerDialog,
-  type ScheduledTaskComposerState,
-} from './components/ScheduledTaskComposerDialog'
+import type { ScheduledTaskComposerState } from './components/ScheduledTaskComposerDialog'
 import { ScheduledTaskList } from './components/ScheduledTaskList'
 
 import styles from '@/styles/features/tasks/TasksPage.module.css'
 
 const cx = StyleUtils.bindCx(styles)
+
+const LazyScheduledTaskComposerDialog = lazy(async () =>
+  import('./components/ScheduledTaskComposerDialog').then((module) => ({
+    default: module.ScheduledTaskComposerDialog,
+  }))
+)
 
 type FormState = ScheduledTaskComposerState
 
@@ -154,17 +157,21 @@ export function TasksPagePresentation({ scheduled, background }: TasksPageModel)
         </div>
       </div>
 
-      <ScheduledTaskComposerDialog
-        state={formState}
-        submitting={submitting}
-        onCreate={(input) => {
-          void handleCreate(input)
-        }}
-        onUpdate={(input) => {
-          void handleUpdate(input)
-        }}
-        onClose={closeForm}
-      />
+      {formState.mode !== 'closed' && (
+        <Suspense fallback={null}>
+          <LazyScheduledTaskComposerDialog
+            state={formState}
+            submitting={submitting}
+            onCreate={(input) => {
+              void handleCreate(input)
+            }}
+            onUpdate={(input) => {
+              void handleUpdate(input)
+            }}
+            onClose={closeForm}
+          />
+        </Suspense>
+      )}
 
       <SettingsPanelDialog
         open={isPresent(deleteTarget)}

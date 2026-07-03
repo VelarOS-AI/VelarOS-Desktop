@@ -5,14 +5,12 @@ import {
   type CodingContextCoordinator,
   type CrewDebugSnapshot,
   extractLatestUserTextFromMessages,
-  parseSubAgentToolResult,
   type QueryLoop,
   type SoloProfile,
   type SoloStreamLoop,
   type WorkspaceCrewDebugScope,
   type WorkspaceCrewPresenceSnapshot,
   type WorkspaceEnvelopeResult,
-  WorkspaceEnvelopeStatus,
 } from '@velaros/agent-runtime'
 import { ComputerSidecarManager } from '@velaros/computer-runtime'
 import { normalizePromptFeatures } from '@velaros/core/constants/promptFeatures'
@@ -20,16 +18,8 @@ import {
   DefaultExecutionWallClockDeadlineMs,
   GoalExecutionWallClockDeadlineMs,
 } from '@velaros/core/constants/subAgent'
-import {
-  isProjectWorkspaceRootSource,
-  WorkspaceSpaceKind,
-} from '@velaros/core/constants/workspaceSpaces'
 import { AppError } from '@velaros/core/error'
-import type {
-  BrowserSiteContext,
-  ChatPromptFeatureId,
-  ChatWorkspaceCrewDebugSnapshotChangedEvent,
-} from '@velaros/core/types'
+import type { ChatPromptFeatureId } from '@velaros/core/types'
 import type { ToolCategoryId } from '@velaros/core/types'
 import { ChatRuntimeEvents } from '@velaros/core/types'
 import { normalizeSessionLineageId } from '@velaros/core/utils/sessionLineage'
@@ -51,9 +41,6 @@ import type {
   ToolHostSandboxApi,
   ToolWorkspaceSandboxApi,
 } from '../tools/ToolTypes'
-import { WorkspaceCrewBrowserLeaseCoordinator } from '../workspace/crew/WorkspaceCrewBrowserLease'
-import type { WorkspaceCrewDelegateExecutionInput } from '../workspace/crew/WorkspaceCrewExecutionBridge'
-import { WorkspaceCrewRuntime } from '../workspace/crew/WorkspaceCrewRuntime'
 import type {
   WorkspaceDomainService,
   WorkspaceKernelRegistry,
@@ -66,7 +53,6 @@ import type {
   WorkspaceWritebackInput,
 } from '../workspace/sandbox'
 
-import type { WorkspaceCrewBrowserLeaseToolGate } from './context/BrowserTools'
 import { type ToolContextBuilder } from './context/ToolContext'
 import type {
   AgentRunnerComponents,
@@ -81,6 +67,7 @@ import {
 import { CodingSessionTracker } from './CodingSessionTracker'
 import { type ModelRuntime } from './ModelRuntime'
 import { resolveSubAgentExecutionKey, type SubAgentDispatcher } from './SubAgentDispatcher'
+import { WorkspaceCrewCoordinator } from './WorkspaceCrewCoordinator'
 
 interface AgentRunnerConfig extends AgentConfig {
   /** Coordinator 预解析出的单次执行 surface，进入 loop 前会被消费并移出通用 AgentConfig。 */
@@ -99,22 +86,6 @@ interface AgentRunnerConfig extends AgentConfig {
 
 interface StreamSoloWorkerOptions {
   consumeGuidance?: () => Nullable<ModelMessage>
-}
-
-interface WorkspaceCrewTurnRuntime {
-  runtime: WorkspaceCrewRuntime
-  sourceInstanceId: string
-}
-
-interface WorkspaceCrewBridgeArgs {
-  abortController: AbortController
-  config: AgentRunnerConfig
-  dispatchConfig: AgentConfig
-  disabledToolNames: string[]
-  events: ExecutionEventBus
-  hostSandbox: ToolHostSandboxApi
-  resolution: ReturnType<SoloProfile['resolve']>
-  thinkingDepth: ConfigService['systemConfig']['thinkingDepth']
 }
 
 /**
@@ -139,13 +110,8 @@ class AgentRunner {
    */
   private readonly sessionApprovalRegistry = new Map<string, Set<ToolCategoryId>>()
   private readonly preservedWorkspaceSandboxes = new Map<string, WorkspaceSandbox>()
-  /** session 级长生命周期 Crew Runtime，按 parentCrewSessionId 复用，跨 turn 存活。 */
-  private readonly crewRuntimes = new Map<string, WorkspaceCrewRuntime>()
-  /** session 级 Crew browser 资源仲裁器，保护前台 WebView 和后台 CloakBrowser 池。 */
-  private readonly crewBrowserLeaseCoordinators = new Map<
-    string,
-    WorkspaceCrewBrowserLeaseCoordinator
-  >()
+  /** Crew 跨工作区代理协调器：持有 session 级 crew runtime 与浏览器租约仲裁器。 */
+  private readonly workspaceCrew: WorkspaceCrewCoordinator
   private readonly log = Log.tag('AgentRunner')
 
   // ─── 聚合依赖（展开保存，保持原有访问模式） ──────────────────────────────────
@@ -194,9 +160,6 @@ class AgentRunner {
   private readonly toolRegistry: ToolRegistry
   /** 会话 manifest / evidence ledger 读取。 */
   private readonly chatStateStore: ChatStateStore
-  private readonly onWorkspaceCrewDebugSnapshotChanged: Nullable<
-    (event: ChatWorkspaceCrewDebugSnapshotChangedEvent) => void
-  >
 
   constructor(
     components: AgentRunnerComponents,
@@ -225,109 +188,70 @@ class AgentRunner {
     this.configService = infrastructure.configService
     this.toolRegistry = infrastructure.toolRegistry
     this.chatStateStore = infrastructure.chatStateStore
-    this.onWorkspaceCrewDebugSnapshotChanged =
-      toNullable(infrastructure.onWorkspaceCrewDebugSnapshotChanged)
+    this.workspaceCrew = new WorkspaceCrewCoordinator({
+      contextHelper: this.contextHelper,
+      subAgentDispatcher: this.subAgentDispatcher,
+      memoryDomainService: this.memoryDomainService,
+      knowledgeDomainService: this.knowledgeDomainService,
+      devWorkbenchDomainService: this.devWorkbenchDomainService,
+      systemDomainService: this.systemDomainService,
+      workspaceRootService: this.workspaceRootService,
+      workspaceDomainService: this.workspaceDomainService,
+      workspaceKernelRegistry: this.workspaceKernelRegistry,
+      workspaceSandboxService: this.workspaceSandboxService,
+      browserRuntime: this.browserRuntime,
+      onDebugSnapshotChanged: toNullable(infrastructure.onWorkspaceCrewDebugSnapshotChanged),
+      resolveComputerRuntime: () => this.resolveComputerRuntime(),
+      createWorkspaceSandboxApi: (sandbox, mode) => this.createWorkspaceSandboxApi(sandbox, mode),
+      writeBackWorkspaceSandbox: (sandbox, owner, verify) =>
+        this.writeBackWorkspaceSandbox(sandbox, owner, verify),
+      createWritebackVerifier: (codingSession, owner) =>
+        this.createWorkspaceSandboxWritebackVerifier(codingSession, owner),
+      query: (task, parentCtx, opts) => this.query(task, parentCtx, opts),
+    })
   }
 
   public cancelWorkspaceCrewInstance(
     parentCrewSessionId: string,
     instanceId: string,
-    reason = 'Workspace crew instance cancelled.'
+    reason?: string
   ): WorkspaceEnvelopeResult[] {
-    const runtime = this.crewRuntimes.get(parentCrewSessionId)
-    if (!runtime) return []
-    return runtime.cancelInstance(instanceId, reason)
+    return this.workspaceCrew.cancelInstance(parentCrewSessionId, instanceId, reason)
   }
 
   public retryWorkspaceCrewEnvelope(
     parentCrewSessionId: string,
     envelopeId: string,
-    reason = 'Workspace crew envelope retried.'
+    reason?: string
   ): Promise<WorkspaceEnvelopeResult> {
-    const runtime = this.crewRuntimes.get(parentCrewSessionId)
-    if (!runtime) return Promise.resolve(this.createWorkspaceCrewSessionMissingRetryResult(envelopeId))
-    return runtime.retryEnvelope(envelopeId, { reason })
+    return this.workspaceCrew.retryEnvelope(parentCrewSessionId, envelopeId, reason)
   }
 
   public reconcileWorkspaceCrewSession(
     parentCrewSessionId: string,
-    reason = 'Workspace crew session restored.'
+    reason?: string
   ): AgentRunRecord[] {
-    const runtime = this.crewRuntimes.get(parentCrewSessionId)
-    if (!runtime) return []
-    return runtime.reconcileOrphanLanes(parentCrewSessionId, reason)
+    return this.workspaceCrew.reconcileSession(parentCrewSessionId, reason)
   }
 
   public clearWorkspaceCrewSession(
     parentCrewSessionId: string,
-    reason = 'Workspace crew session cleared.'
+    reason?: string
   ): WorkspaceEnvelopeResult[] {
-    const runtime = this.crewRuntimes.get(parentCrewSessionId)
-    if (!runtime) return []
-    const results = runtime.registry
-      .listInstancesByCrew(parentCrewSessionId)
-      .flatMap((instance) => runtime.cancelInstance(instance.instanceId, reason))
-    runtime.dispose()
-    this.crewRuntimes.delete(parentCrewSessionId)
-    this.crewBrowserLeaseCoordinators.delete(parentCrewSessionId)
-    return results
+    return this.workspaceCrew.clearSession(parentCrewSessionId, reason)
   }
 
   public getWorkspaceCrewPresenceSnapshot(
     parentCrewSessionId: string
   ): Nullable<WorkspaceCrewPresenceSnapshot> {
-    const runtime = this.crewRuntimes.get(parentCrewSessionId)
-    return runtime ? runtime.broker.buildPresenceSnapshot(parentCrewSessionId) : null
+    return this.workspaceCrew.getPresenceSnapshot(parentCrewSessionId)
   }
 
   public getWorkspaceCrewDebugSnapshot(
     parentCrewSessionId: string,
-    selectedScope: WorkspaceCrewDebugScope = { kind: 'crew' }
+    selectedScope?: WorkspaceCrewDebugScope
   ): Nullable<CrewDebugSnapshot> {
-    const runtime = this.crewRuntimes.get(parentCrewSessionId)
-    if (!runtime) return null
-    const snapshot = runtime.buildDebugSnapshot(parentCrewSessionId, selectedScope)
-    const browserLeaseSnapshot =
-      this.crewBrowserLeaseCoordinators.get(parentCrewSessionId)?.buildSnapshot()
-    if (!browserLeaseSnapshot) return snapshot
-
-    const browserLeases = [
-      browserLeaseSnapshot.foregroundLease,
-      ...browserLeaseSnapshot.externalLeases,
-    ].filter(isPresent)
-    const browserYieldRequests = browserLeaseSnapshot.foregroundYieldRequests.map((request) => ({
-      ...request,
-      kind: 'browser-yield-request',
-    }))
-    if (browserLeases.isEmpty && browserYieldRequests.isEmpty) return snapshot
-
-    return {
-      ...snapshot,
-      leaseSnapshot: {
-        leases: [
-          ...snapshot.leaseSnapshot.leases,
-          ...browserLeases.map((lease) => ({
-            ...lease,
-            kind: 'browser',
-          })),
-          ...browserYieldRequests,
-        ],
-      },
-    }
-  }
-
-  private createWorkspaceCrewSessionMissingRetryResult(envelopeId: string): WorkspaceEnvelopeResult {
-    return {
-      envelopeId,
-      correlationId: envelopeId,
-      status: WorkspaceEnvelopeStatus.Rejected,
-      summary: 'Workspace crew session is not active; envelope cannot be retried.',
-      artifacts: [],
-      error: {
-        code: 'workspace-crew-session-missing',
-        message: 'Workspace crew session is not active; envelope cannot be retried.',
-      },
-    }
+    return this.workspaceCrew.getDebugSnapshot(parentCrewSessionId, selectedScope)
   }
 
   /**
@@ -487,7 +411,7 @@ class AgentRunner {
           : undefined
         const sessionContextSnapshot =
           await this.chatStateStore.loadSessionContextSnapshot(sessionId)
-        const workspaceCrew = this.createWorkspaceCrewRuntimeForTurn({
+        const workspaceCrew = this.workspaceCrew.createRuntimeForTurn({
           parentCrewSessionId: sessionId,
           abortController,
           config: loopConfig,
@@ -934,444 +858,6 @@ class AgentRunner {
     // prompt 段落与工具暴露，这里不再注入 browser 特性。
     return normalizePromptFeatures([...(args.promptFeatures ?? [])])
   }
-
-  private createWorkspaceCrewRuntimeForTurn(args: {
-    parentCrewSessionId: string
-    abortController: AbortController
-    config: AgentRunnerConfig
-    dispatchConfig: AgentConfig
-    disabledToolNames: string[]
-    events: ExecutionEventBus
-    hostSandbox: ToolHostSandboxApi
-    resolution: ReturnType<SoloProfile['resolve']>
-    thinkingDepth: ConfigService['systemConfig']['thinkingDepth']
-  }): Nullable<WorkspaceCrewTurnRuntime> {
-    const { parentCrewSessionId, ...bridgeArgs } = args
-    const projectRoots = this.workspaceRootService
-      .listRoots(parentCrewSessionId)
-      .filter((root) => isProjectWorkspaceRootSource(root.source))
-    if (projectRoots.length < 2) return null
-
-    const activeRootPath = this.workspaceRootService.getActiveRootPath(parentCrewSessionId)
-    const sourceIndex = projectRoots.findIndex(
-      (root) => root.active || root.path === activeRootPath
-    )
-    if (sourceIndex < 0) return null
-
-    // session 级长生命周期 runtime：mailbox/futures/presence/run 记录必须跨 turn 存活。
-    // 每轮只重新绑定本轮 turn 的执行桥并幂等登记实例，不重建 broker/registry。
-    const runtime = this.getOrCreateWorkspaceCrewRuntime(parentCrewSessionId)
-    runtime.setExecutionBridge({
-      runDelegate: (input) => this.runWorkspaceCrewDelegate(input, bridgeArgs),
-    })
-
-    projectRoots.forEach((root, index) => {
-      const instanceId = `project-${index + 1}`
-      runtime.registerInstance({
-        parentCrewSessionId,
-        instanceId,
-        label: this.createWorkspaceCrewProjectLabel(root.path, instanceId),
-        spaceKind: WorkspaceSpaceKind.Project,
-        workspaceRoot: root.path,
-        runKind: index === sourceIndex ? 'principal' : 'background',
-        title: index === sourceIndex
-          ? `Principal workspace ${instanceId}`
-          : `Background workspace ${instanceId}`,
-      })
-    })
-
-    const browserSiteContext = this.workspaceRootService.getBrowserSiteContext(parentCrewSessionId)
-    if (browserSiteContext) {
-      runtime.registerInstance({
-        parentCrewSessionId,
-        instanceId: 'browser-1',
-        label: `Browser ${new URL(browserSiteContext.url).hostname}`,
-        spaceKind: WorkspaceSpaceKind.Browser,
-        workspaceRoot: browserSiteContext.workspaceRoot,
-        runKind: 'background',
-        title: 'Background browser workspace browser-1',
-      })
-    }
-
-    return {
-      runtime,
-      sourceInstanceId: `project-${sourceIndex + 1}`,
-    }
-  }
-
-  private getOrCreateWorkspaceCrewRuntime(parentCrewSessionId: string): WorkspaceCrewRuntime {
-    const existing = this.crewRuntimes.get(parentCrewSessionId)
-    if (existing) return existing
-    const created = new WorkspaceCrewRuntime({
-      workspaceRootService: this.workspaceRootService,
-      onDebugEvent: (event) => this.broadcastWorkspaceCrewDebugSnapshotChanged(event),
-    })
-    this.crewRuntimes.set(parentCrewSessionId, created)
-    return created
-  }
-
-  private broadcastWorkspaceCrewDebugSnapshotChanged(event: {
-    eventId: string
-    parentCrewSessionId: string
-    instanceId: string
-    runId: Nullable<string>
-    envelopeId: Nullable<string>
-    sequence: number
-    kind: string
-  }): void {
-    this.onWorkspaceCrewDebugSnapshotChanged?.({
-      sessionId: event.parentCrewSessionId,
-      eventId: event.eventId,
-      sequence: event.sequence,
-      kind: event.kind,
-      instanceId: event.instanceId,
-      runId: toOptional(event.runId),
-      envelopeId: toOptional(event.envelopeId),
-    })
-  }
-
-  private getOrCreateWorkspaceCrewBrowserLeaseCoordinator(
-    parentCrewSessionId: string
-  ): WorkspaceCrewBrowserLeaseCoordinator {
-    const existing = this.crewBrowserLeaseCoordinators.get(parentCrewSessionId)
-    if (existing) return existing
-    const created = new WorkspaceCrewBrowserLeaseCoordinator({
-      activityCoordinator: {
-        waitForUserIdle: (sessionId, abortSignal) =>
-          this.browserRuntime.waitForUserActivityIdle?.(sessionId, abortSignal) ??
-          Promise.resolve({ waited: false, waitedMs: 0 }),
-        withModelAction: (sessionId, action) =>
-          this.browserRuntime.withModelAction
-            ? this.browserRuntime.withModelAction(sessionId, action)
-            : action(),
-      },
-    })
-    this.crewBrowserLeaseCoordinators.set(parentCrewSessionId, created)
-    return created
-  }
-
-  private createWorkspaceCrewBrowserLeaseGate(
-    input: WorkspaceCrewDelegateExecutionInput
-  ): WorkspaceCrewBrowserLeaseToolGate {
-    const coordinator = this.getOrCreateWorkspaceCrewBrowserLeaseCoordinator(
-      input.targetInstance.parentCrewSessionId
-    )
-    const background = input.sourceInstance.instanceId !== input.targetInstance.instanceId
-
-    return {
-      runPageAction: async <T>({
-        browserSessionId,
-        browserContext,
-        abortSignal,
-        needsCookieCapability,
-        action,
-      }: {
-        browserSessionId: string
-        browserContext: BrowserSiteContext
-        abortSignal: AbortSignal
-        needsCookieCapability?: boolean
-        action: () => Promise<T>
-      }): Promise<T> => {
-        const driverKind = background ? 'external' : 'foreground'
-        const lease = await coordinator.acquireBrowserLease({
-          parentCrewSessionId: input.targetInstance.parentCrewSessionId,
-          instanceId: input.targetInstance.instanceId,
-          laneSourceSessionId: input.laneSourceSessionId,
-          driverKind,
-          background,
-          waitForUserIdle: !background,
-          needsCookieCapability,
-          abortSignal,
-        })
-
-        try {
-          if (driverKind === 'external') {
-            const launchBackgroundBrowserPage =
-              this.browserRuntime.launchBackgroundBrowserPage?.bind(this.browserRuntime)
-            if (!launchBackgroundBrowserPage) {
-              coordinator.requestForegroundYield({
-                parentCrewSessionId: input.targetInstance.parentCrewSessionId,
-                instanceId: input.targetInstance.instanceId,
-                laneSourceSessionId: input.laneSourceSessionId,
-                reason: 'CloakBrowser driver is unavailable for background crew browser lane.',
-              })
-              throw new AppError(
-                'CONFLICT',
-                'Crew background browser delegate requires a CloakBrowser driver.'
-              )
-            }
-
-            await launchBackgroundBrowserPage(browserSessionId, browserContext, {}, abortSignal)
-          }
-
-          return await lease.runWithModelAction(action)
-        } finally {
-          lease.release()
-        }
-      },
-    }
-  }
-
-  private async runWorkspaceCrewDelegate(
-    input: WorkspaceCrewDelegateExecutionInput,
-    args: WorkspaceCrewBridgeArgs
-  ): Promise<WorkspaceEnvelopeResult> {
-    // 委托子 agent 的取消信号 = 本轮 turn 被取消 OR 委托自身截止到点。
-    // 两者任一触发都 abort 目标子 agent，避免超时后 worker 泄漏到整体执行 deadline。
-    const delegateAbortController = new AbortController()
-    const abortDelegate = (reason: unknown): void => {
-      if (!delegateAbortController.signal.aborted) delegateAbortController.abort(reason)
-    }
-    if (args.abortController.signal.aborted) abortDelegate(args.abortController.signal.reason)
-    else
-      args.abortController.signal.addEventListener(
-        'abort',
-        () => abortDelegate(args.abortController.signal.reason),
-        { once: true }
-      )
-    if (input.abortSignal.aborted) abortDelegate(input.abortSignal.reason)
-    else
-      input.abortSignal.addEventListener(
-        'abort',
-        () => abortDelegate(input.abortSignal.reason),
-        { once: true }
-      )
-
-    const readonly = input.envelope.constraints.readonly
-    const browserTarget = input.targetInstance.spaceKind === WorkspaceSpaceKind.Browser
-    const enabledToolCategories: ToolCategoryId[] = browserTarget
-      ? ['general', 'browser']
-      : readonly
-      ? ['general', 'workspace-inspect']
-      : ['general', 'workspace-inspect', 'workspace-edit', 'workspace-execute']
-    const delegateToolCategories: ToolCategoryId[] = browserTarget
-      ? ['browser']
-      : readonly
-      ? ['workspace-inspect']
-      : ['workspace-inspect', 'workspace-edit', 'workspace-execute']
-    let laneWorkspaceSandbox: Nullable<WorkspaceSandbox> = null
-    if (!readonly) {
-      const workspaceRoot = input.workspaceRoot ?? input.targetInstance.root
-      if (!workspaceRoot)
-        return {
-          envelopeId: input.envelope.envelopeId,
-          correlationId: input.envelope.correlationId,
-          status: WorkspaceEnvelopeStatus.Failed,
-          summary: 'Crew write delegate target has no workspace root.',
-          artifacts: [],
-          error: {
-            code: 'CREW_WRITE_TARGET_MISSING_ROOT',
-            message: 'Crew write delegate target has no workspace root.',
-          },
-        }
-      laneWorkspaceSandbox = await this.workspaceSandboxService.createSandbox({
-        sourceRoot: workspaceRoot,
-        sessionId: input.laneSourceSessionId,
-        ownerExecutionId: args.config.execution?.executionId ?? input.laneSourceSessionId,
-        ownerAgentId: 'crew-delegate',
-        ownerTaskId: input.envelope.envelopeId,
-      })
-    }
-    const laneWorkspaceSandboxApi = laneWorkspaceSandbox
-      ? this.createWorkspaceSandboxApi(laneWorkspaceSandbox, 'primary')
-      : undefined
-
-    const targetCodingSession = new CodingSessionTracker(
-      enabledToolCategories,
-      [],
-      [],
-      undefined,
-      {
-        allowedToolCategories: enabledToolCategories,
-        memoryAutonomyEnabled: false,
-        thinkingDepth: args.thinkingDepth,
-        toolSurfaceProfile: args.config.toolSurfaceProfile,
-        runProfile: args.config.runProfile,
-        activeToolCategories: enabledToolCategories,
-      }
-    )
-    const targetWorkspaceContextId =
-      input.targetInstance.instanceId === input.sourceInstance.instanceId
-        ? args.config.workspaceContextId
-        : input.laneSourceSessionId
-    const targetConfig: AgentConfig = {
-      ...args.config,
-      sessionId: input.laneSourceSessionId,
-      workspaceContextId: targetWorkspaceContextId,
-      abortController: delegateAbortController,
-      workspaceSandboxEnabled: !readonly,
-      promptFeatures: [],
-    }
-    const targetDispatchConfig: AgentConfig = {
-      ...args.dispatchConfig,
-      sessionId: input.laneSourceSessionId,
-      workspaceContextId: targetWorkspaceContextId,
-      abortController: delegateAbortController,
-      workspaceSandboxEnabled: !readonly,
-      promptFeatures: [],
-    }
-    const targetToolContextRef: { current: Nullable<ToolContext> } = { current: null }
-    const targetToolContext = this.contextHelper.buildToolContext({
-      abortController: delegateAbortController,
-      config: targetConfig,
-      codingSession: targetCodingSession,
-      sessionContext: {
-        evidenceLedger: [],
-        contextViewActive: false,
-      },
-      roleState: {
-        getAllowedToolNames: () => args.resolution.allowedTools,
-        getEnabledToolCategories: () => enabledToolCategories,
-        getResolution: () => args.resolution,
-      },
-      disabledToolNames: args.disabledToolNames,
-      memoryDomainService: this.memoryDomainService,
-      knowledgeDomainService: this.knowledgeDomainService,
-      devWorkbenchDomainService: this.devWorkbenchDomainService,
-      systemDomainService: this.systemDomainService,
-      workspaceRootService: this.workspaceRootService,
-      workspaceDomainService: this.workspaceDomainService,
-      workspaceKernelRegistry: this.workspaceKernelRegistry,
-      hostSandbox: args.hostSandbox,
-      workspaceSandbox: laneWorkspaceSandboxApi,
-      browserRuntime: this.browserRuntime,
-      workspaceCrewBrowserLease: browserTarget
-        ? this.createWorkspaceCrewBrowserLeaseGate(input)
-        : undefined,
-      computerRuntime: this.resolveComputerRuntime(),
-      execution: args.config.execution,
-      events: args.events,
-      query: async (task, opts) => {
-        if (!targetToolContextRef.current) {
-          throw new AppError('INTERNAL', 'Workspace crew lane context is not ready.')
-        }
-        return this.query(task, targetToolContextRef.current, opts)
-      },
-    })
-    targetToolContextRef.current = targetToolContext
-    targetCodingSession.attachToolContext(targetToolContext)
-
-    try {
-      const dispatchDelegate = () =>
-        this.subAgentDispatcher.dispatch({
-          input: {
-            agentName: 'CrewDelegate',
-            subagentType: browserTarget ? 'browser' : readonly ? 'explore' : 'edit',
-            toolScope: 'custom',
-            toolCategories: delegateToolCategories,
-            prompt: this.buildWorkspaceCrewDelegatePrompt(input),
-            description: `Crew delegate ${input.envelope.envelopeId}`,
-            mode: 'sync',
-            readonly,
-          },
-          parentCtx: targetToolContext,
-          events: args.events,
-          config: targetDispatchConfig,
-        })
-
-      const rawText = await this.workspaceRootService.runWithSessionContext(
-        input.laneSourceSessionId,
-        () =>
-          laneWorkspaceSandbox
-            ? this.workspaceRootService.runWithSandboxRoot(
-                input.laneSourceSessionId,
-                laneWorkspaceSandbox.root,
-                dispatchDelegate
-              )
-            : dispatchDelegate()
-      )
-
-      const result = this.createWorkspaceCrewDelegateResult(input, rawText)
-      if (laneWorkspaceSandbox && result.status === WorkspaceEnvelopeStatus.Completed) {
-        await this.writeBackWorkspaceSandbox(
-          laneWorkspaceSandbox,
-          'crew delegate',
-          this.createWorkspaceSandboxWritebackVerifier(targetCodingSession, 'crew delegate')
-        )
-      }
-      return result
-    } finally {
-      if (laneWorkspaceSandbox) {
-        try {
-          await this.workspaceSandboxService.cleanupSandbox(laneWorkspaceSandbox)
-        } catch (error) {
-          this.log.warn('crew lane workspace sandbox cleanup failed', {
-            sessionId: input.laneSourceSessionId,
-            sandboxId: laneWorkspaceSandbox.id,
-            sandboxRoot: laneWorkspaceSandbox.root,
-            sourceRoot: laneWorkspaceSandbox.sourceRoot,
-            error,
-          })
-        }
-      }
-    }
-  }
-
-  private buildWorkspaceCrewDelegatePrompt(input: WorkspaceCrewDelegateExecutionInput): string {
-    const contextRefs = input.envelope.contextRefs.isEmpty
-      ? 'none'
-      : input.envelope.contextRefs
-          .map((ref) => `- ${ref.kind}:${ref.artifactId} ${ref.label} -> ${ref.ref}`)
-          .join('\n')
-    const constraints = input.envelope.constraints.readonly
-      ? 'Constraints: readonly=true; do not request workspace writes; do not infer or ask for parent transcript.'
-      : 'Constraints: readonly=false; write only through workspace-edit tools in the target root; verify before finishing; do not infer or ask for parent transcript.'
-
-    return [
-      'Crew workspace delegate envelope.',
-      `Envelope: ${input.envelope.envelopeId}`,
-      `Correlation: ${input.envelope.correlationId}`,
-      `From instance: ${input.sourceInstance.instanceId}`,
-      `Target instance: ${input.targetInstance.instanceId}`,
-      `Target root: ${input.workspaceRoot ?? 'none'}`,
-      constraints,
-      `Explicit context refs:\n${contextRefs}`,
-      `Task:\n${input.envelope.prompt}`,
-    ].join('\n\n')
-  }
-
-  private createWorkspaceCrewDelegateResult(
-    input: WorkspaceCrewDelegateExecutionInput,
-    rawText: string
-  ): WorkspaceEnvelopeResult {
-    const parsed = parseSubAgentToolResult(rawText)
-    const summary = parsed?.summary ?? rawText.trim()
-    const status =
-      parsed?.status === 'completed'
-        ? WorkspaceEnvelopeStatus.Completed
-        : parsed?.status === 'aborted'
-          ? WorkspaceEnvelopeStatus.Cancelled
-          : WorkspaceEnvelopeStatus.Failed
-
-    return {
-      envelopeId: input.envelope.envelopeId,
-      correlationId: input.envelope.correlationId,
-      status,
-      summary,
-      artifacts: parsed?.thread_id
-        ? [
-            {
-              artifactId: parsed.thread_id,
-              kind: 'worker-thread',
-              label: 'Crew delegate worker thread',
-              ref: `worker-thread:${input.sourceInstance.parentCrewSessionId}:${parsed.thread_id}`,
-            },
-          ]
-        : [],
-      error:
-        status === WorkspaceEnvelopeStatus.Completed
-          ? undefined
-          : {
-              code: `SUB_AGENT_${parsed?.status?.toUpperCase() ?? 'FAILED'}`,
-              message: summary,
-            },
-    }
-  }
-
-  private createWorkspaceCrewProjectLabel(path: string, fallback: string): string {
-    return path.split(/[\\/]/).filter(Boolean).at(-1) ?? fallback
-  }
-
   // ─── 子智能体：query 模式（ctx.query 调用） ─────────────────────────────────
 
   /**

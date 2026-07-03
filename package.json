@@ -85,6 +85,7 @@
     "@colbymchenry/codegraph": "0.9.7",
     "@electron-toolkit/preload": "^3.0.2",
     "@electron-toolkit/typed-ipc": "^1.0.2",
+    "@js-temporal/polyfill": "^0.5.1",
     "@lezer/highlight": "^1.2.3",
     "@modelcontextprotocol/sdk": "^1.29.0",
     "@napi-rs/canvas": "^1.0.0",

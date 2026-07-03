@@ -147,14 +147,6 @@ if (!velarosGlobal[VelarosExtensionsInstalled]) {
             configurable: true,
             writable: true,
         },
-        reset: {
-            value() {
-                return [];
-            },
-            enumerable: false,
-            configurable: true,
-            writable: true,
-        },
     });
     // ─── String ──────────────────────────────────────────────────────────────────
     Object.defineProperties(String.prototype, {
@@ -206,14 +198,6 @@ if (!velarosGlobal[VelarosExtensionsInstalled]) {
             configurable: true,
             writable: true,
         },
-        reset: {
-            value() {
-                return '';
-            },
-            enumerable: false,
-            configurable: true,
-            writable: true,
-        },
     });
     // ─── Number ──────────────────────────────────────────────────────────────────
     Object.defineProperties(Number.prototype, {
@@ -229,14 +213,6 @@ if (!velarosGlobal[VelarosExtensionsInstalled]) {
             value(min, max) {
                 const n = Number(this);
                 return n >= min && n < max;
-            },
-            enumerable: false,
-            configurable: true,
-            writable: true,
-        },
-        reset: {
-            value() {
-                return 0;
             },
             enumerable: false,
             configurable: true,

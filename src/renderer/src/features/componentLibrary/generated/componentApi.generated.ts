@@ -418,6 +418,107 @@ export const generatedComponentApiRows: Record<string, ComponentLibraryApiRow[]>
       "defaultValue": "true"
     }
   ],
+  Calendar: [
+    {
+      "name": "Calendar.ariaLabel",
+      "description": "Auto-generated from TypeScript props.",
+      "type": "string",
+      "defaultValue": "'Calendar'"
+    },
+    {
+      "name": "Calendar.disabled",
+      "description": "Auto-generated from TypeScript props.",
+      "type": "boolean",
+      "defaultValue": "false"
+    },
+    {
+      "name": "Calendar.localeCode",
+      "description": "Auto-generated from TypeScript props.",
+      "type": "\"en-US\" | \"zh-CN\"",
+      "defaultValue": "'zh-CN'"
+    },
+    {
+      "name": "Calendar.monthValue",
+      "description": "Auto-generated from TypeScript props.",
+      "type": "LooseOptional<string>"
+    },
+    {
+      "name": "Calendar.onChange",
+      "description": "Auto-generated from TypeScript props.",
+      "type": "(value: string) => void",
+      "recommended": "Required"
+    },
+    {
+      "name": "Calendar.onMonthChange",
+      "description": "Auto-generated from TypeScript props.",
+      "type": "((value: string) => void)"
+    },
+    {
+      "name": "Calendar.value",
+      "description": "Auto-generated from TypeScript props.",
+      "type": "LooseOptional<string>"
+    },
+    {
+      "name": "Calendar.weekStartsOn",
+      "description": "Auto-generated from TypeScript props.",
+      "type": "0 | 1 | 2 | 3 | 4 | 5 | 6",
+      "defaultValue": "0"
+    }
+  ],
+  CalendarDatePicker: [
+    {
+      "name": "CalendarDatePicker.ariaLabel",
+      "description": "Auto-generated from TypeScript props.",
+      "type": "string",
+      "defaultValue": "'Choose date'"
+    },
+    {
+      "name": "CalendarDatePicker.calendarLabel",
+      "description": "Auto-generated from TypeScript props.",
+      "type": "string",
+      "defaultValue": "'Calendar'"
+    },
+    {
+      "name": "CalendarDatePicker.clearLabel",
+      "description": "Auto-generated from TypeScript props.",
+      "type": "string",
+      "defaultValue": "'清除'"
+    },
+    {
+      "name": "CalendarDatePicker.disabled",
+      "description": "Auto-generated from TypeScript props.",
+      "type": "boolean",
+      "defaultValue": "false"
+    },
+    {
+      "name": "CalendarDatePicker.id",
+      "description": "Auto-generated from TypeScript props.",
+      "type": "string"
+    },
+    {
+      "name": "CalendarDatePicker.onChange",
+      "description": "Auto-generated from TypeScript props.",
+      "type": "(value: Nullable<string>) => void",
+      "recommended": "Required"
+    },
+    {
+      "name": "CalendarDatePicker.placeholder",
+      "description": "Auto-generated from TypeScript props.",
+      "type": "string",
+      "defaultValue": "'选择日期'"
+    },
+    {
+      "name": "CalendarDatePicker.todayLabel",
+      "description": "Auto-generated from TypeScript props.",
+      "type": "string",
+      "defaultValue": "'今天'"
+    },
+    {
+      "name": "CalendarDatePicker.value",
+      "description": "Auto-generated from TypeScript props.",
+      "type": "LooseOptional<string>"
+    }
+  ],
   Card: [
     {
       "name": "Card.title",
@@ -1882,7 +1983,7 @@ export const generatedComponentApiRows: Record<string, ComponentLibraryApiRow[]>
     {
       "name": "Select.size",
       "description": "Auto-generated from TypeScript props.",
-      "type": "\"sm\" | \"default\" | null",
+      "type": "\"xs\" | \"sm\" | \"default\" | null",
       "defaultValue": "'default'"
     }
   ],
@@ -2170,6 +2271,44 @@ export const generatedComponentApiRows: Record<string, ComponentLibraryApiRow[]>
       "defaultValue": "'default'"
     }
   ],
+  TimePicker: [
+    {
+      "name": "TimePicker.disabled",
+      "description": "Auto-generated from TypeScript props.",
+      "type": "boolean",
+      "defaultValue": "false"
+    },
+    {
+      "name": "TimePicker.onChange",
+      "description": "Auto-generated from TypeScript props.",
+      "type": "(value: string) => void",
+      "recommended": "Required"
+    },
+    {
+      "name": "TimePicker.placeholder",
+      "description": "Auto-generated from TypeScript props.",
+      "type": "string",
+      "defaultValue": "'--:--'"
+    },
+    {
+      "name": "TimePicker.size",
+      "description": "Auto-generated from TypeScript props.",
+      "type": "\"sm\" | \"default\"",
+      "defaultValue": "'default'"
+    },
+    {
+      "name": "TimePicker.value",
+      "description": "Auto-generated from TypeScript props.",
+      "type": "string",
+      "defaultValue": "''"
+    },
+    {
+      "name": "TimePicker.variant",
+      "description": "Auto-generated from TypeScript props.",
+      "type": "\"default\" | \"ghost\"",
+      "defaultValue": "'default'"
+    }
+  ],
   Title: [
     {
       "name": "Title.asChild",
@@ -2180,7 +2319,7 @@ export const generatedComponentApiRows: Record<string, ComponentLibraryApiRow[]>
     {
       "name": "Title.level",
       "description": "Auto-generated from TypeScript props.",
-      "type": "1 | 4 | 3 | 2 | 5 | null",
+      "type": "1 | 2 | 3 | 4 | 5 | null",
       "defaultValue": "4"
     }
   ],

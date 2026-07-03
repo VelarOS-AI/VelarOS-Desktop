@@ -83,6 +83,13 @@
   font-size: var(--ui-font-body-sm);
 }
 
+.velar-select-size-xs {
+  height: var(--ui-control-height-xs);
+  gap: var(--ui-space-control-y-sm);
+  padding-inline: 11px;
+  font-size: var(--ui-font-body-sm);
+}
+
 .velar-select-trigger-content {
   display: flex;
   min-width: 0;
@@ -103,6 +110,16 @@
   color: var(--muted-foreground);
 }
 
+.velar-select-size-xs .velar-select-trigger-icon img {
+  width: 16px;
+  height: 16px;
+}
+
+.velar-select-size-xs .velar-select-trigger-icon svg {
+  width: 14px;
+  height: 14px;
+}
+
 .velar-select-content {
   z-index: 50;
   overflow: hidden;
@@ -121,6 +138,12 @@
   animation: rise-in 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
+.velar-select-content[data-size='xs'] {
+  padding: 4px;
+  border-radius: var(--ui-radius-control);
+  box-shadow: 0 18px 42px rgba(15, 15, 15, 0.12);
+}
+
 .velar-select-viewport {
   display: flex;
   max-height: inherit;
@@ -128,6 +151,10 @@
   gap: var(--ui-space-1);
   overflow-y: auto;
   overscroll-behavior: contain;
+}
+
+.velar-select-content[data-size='xs'] .velar-select-viewport {
+  gap: 2px;
 }
 
 .velar-select-item {
@@ -152,11 +179,22 @@
   background: rgba(17, 17, 17, 0.055);
 }
 
+.velar-select-content[data-size='xs'] .velar-select-item {
+  min-height: 30px;
+  padding-inline: 10px;
+  padding-block: 5px;
+  font-size: var(--ui-font-body-sm);
+}
+
 .velar-select-item-content {
   display: flex;
   min-width: 0;
   align-items: center;
   gap: var(--ui-space-2);
+}
+
+.velar-select-content[data-size='xs'] .velar-select-item-content {
+  gap: 7px;
 }
 
 .velar-select-item-icon {
@@ -167,12 +205,26 @@
   color: var(--foreground);
 }
 
+.velar-select-content[data-size='xs'] .velar-select-item-icon img {
+  width: 16px;
+  height: 16px;
+}
+
+.velar-select-content[data-size='xs'] .velar-select-item-icon svg {
+  width: 14px;
+  height: 14px;
+}
+
 .velar-select-item-meta {
   display: flex;
   min-width: 0;
   flex-direction: column;
   justify-content: center;
   gap: 6px;
+}
+
+.velar-select-content[data-size='xs'] .velar-select-item-meta {
+  gap: 4px;
 }
 
 .velar-select-item-label {
@@ -189,8 +241,18 @@
   line-height: 1.45;
 }
 
+.velar-select-content[data-size='xs'] .velar-select-item-description {
+  font-size: var(--ui-font-xs);
+  line-height: 1.35;
+}
+
 .velar-select-item-indicator {
   flex-shrink: 0;
   align-self: center;
   color: var(--foreground);
+}
+
+.velar-select-content[data-size='xs'] .velar-select-item-indicator svg {
+  width: 14px;
+  height: 14px;
 }

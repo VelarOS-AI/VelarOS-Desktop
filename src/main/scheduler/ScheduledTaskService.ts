@@ -301,6 +301,12 @@ export class ScheduledTaskService {
       if (!Number.isFinite(schedule.everyMs) || schedule.everyMs < MinIntervalMs) {
         throw new AppError('VALIDATION', `间隔触发的最小周期为 ${MinIntervalMs / 1000} 秒。`)
       }
+      if (
+        isPresent(schedule.startAt) &&
+        (!Number.isFinite(schedule.startAt) || schedule.startAt < 0)
+      ) {
+        throw new AppError('VALIDATION', '间隔调度需要合法的开始时间 startAt。')
+      }
       return
     }
     if (schedule.kind === 'daily') {

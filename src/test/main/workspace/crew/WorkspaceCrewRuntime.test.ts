@@ -1,18 +1,14 @@
 /**
  * @test-meta
  * title: Workspace Crew runtime
- * summary: 主进程 · Crew Runtime：验证只读委托 MVP 的 lane root 绑定与目标 workspace 执行上下文。
+ * summary: 主进程 · Crew Runtime：验证委托直通执行、lane root 绑定与目标 workspace 执行上下文。
  * area: main
  */
 import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'
 
-import {
-  WorkspaceCrewBroker,
-  WorkspaceEnvelopeStatus,
-  WorkspaceInstanceRegistry,
-} from '@velaros/agent-runtime'
+import { WorkspaceEnvelopeStatus } from '@velaros/agent-runtime'
 import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 
 import { WorkspaceCrewRuntime } from '../../../../main/workspace/crew/WorkspaceCrewRuntime'
@@ -88,24 +84,7 @@ test('WorkspaceCrewRuntime delegates readonly work through the target instance l
       },
     },
   })
-  runtime.registerInstance({
-    parentCrewSessionId: 'crew-session',
-    instanceId: 'instance-a',
-    label: 'Project A',
-    spaceKind: WorkspaceSpaceKind.Project,
-    workspaceRoot: '/repo/a',
-    runId: 'run-a',
-    runKind: 'principal',
-  })
-  runtime.registerInstance({
-    parentCrewSessionId: 'crew-session',
-    instanceId: 'instance-b',
-    label: 'Project B',
-    spaceKind: WorkspaceSpaceKind.Project,
-    workspaceRoot: '/repo/b',
-    runId: 'run-b',
-    runKind: 'background',
-  })
+  registerProjectPair(runtime)
 
   const result = await runtime.delegateFromInstance('instance-a', {
     targetInstanceId: 'instance-b',
@@ -152,7 +131,7 @@ test('WorkspaceCrewRuntime fails closed when a blocking delegate has no executio
   assert.equal(result.error?.code, 'execution-bridge-unavailable')
   assert.equal(runtime.registry.getInstance('instance-a')?.status, 'idle')
   assert.equal(runtime.registry.getInstance('instance-b')?.status, 'idle')
-  assert.equal(runtime.broker.mailboxDepth('instance-b'), 0)
+  assert.equal(runtime.ledger.pendingEnvelopeCountFor('instance-b'), 0)
   assert.equal(runtime.registry.getAgentRun('run-b')?.lastEnvelopeStatus, 'failed')
 })
 
@@ -179,7 +158,7 @@ test('WorkspaceCrewRuntime fails closed when notify has no execution bridge', as
   assert.equal(result.error?.code, 'execution-bridge-unavailable')
   assert.equal(runtime.registry.getInstance('instance-a')?.status, 'idle')
   assert.equal(runtime.registry.getInstance('instance-b')?.status, 'idle')
-  assert.equal(runtime.broker.mailboxDepth('instance-b'), 0)
+  assert.equal(runtime.ledger.pendingEnvelopeCountFor('instance-b'), 0)
   assert.equal(runtime.registry.getAgentRun('run-b')?.lastEnvelopeStatus, 'failed')
 })
 
@@ -227,9 +206,7 @@ test('WorkspaceCrewRuntime retries a terminal envelope as a new auditable envelo
   })
   assert.equal(firstResult.status, WorkspaceEnvelopeStatus.Failed)
 
-  const retryEnvelope = (runtime as any).retryEnvelope
-  assert.equal(typeof retryEnvelope, 'function')
-  const retryResult = await retryEnvelope.call(runtime, 'env-retry-1', {
+  const retryResult = await runtime.retryEnvelope('env-retry-1', {
     reason: 'Retry from debug pane.',
   })
 
@@ -238,7 +215,7 @@ test('WorkspaceCrewRuntime retries a terminal envelope as a new auditable envelo
   assert.equal(retryResult.correlationId, 'corr-retry-2')
   assert.deepEqual(seenEnvelopeIds, ['env-retry-1', 'env-retry-2'])
   assert.deepEqual(
-    runtime.broker
+    runtime
       .buildDebugSnapshot('crew-session', { kind: 'crew' })
       .envelopes.map((envelope) => ({
         envelopeId: envelope.envelopeId,
@@ -263,193 +240,17 @@ test('WorkspaceCrewRuntime retries a terminal envelope as a new auditable envelo
   )
 })
 
-test('WorkspaceCrewRuntime rejects delegate submission when the crew running budget is exhausted', async () => {
-  const bridgeCalls: unknown[] = []
-  const registry = new WorkspaceInstanceRegistry({ now: () => 1_700_000_000_000 })
-  const broker = new WorkspaceCrewBroker({
-    registry,
-    maxRunningInstancesPerSession: 1,
-    now: () => 1_700_000_000_000,
-  })
-  const runtime = new WorkspaceCrewRuntime({
-    registry,
-    broker,
-    now: () => 1_700_000_000_000,
-    createEnvelopeId: () => 'env-budget-source',
-    createCorrelationId: () => 'correlation-budget-source',
-    executionBridge: {
-      runDelegate: async (input) => {
-        bridgeCalls.push(input)
-        return {
-          envelopeId: input.envelope.envelopeId,
-          correlationId: input.envelope.correlationId,
-          status: WorkspaceEnvelopeStatus.Completed,
-          summary: 'should not run',
-          artifacts: [],
-        }
-      },
-    },
-  })
-
-  for (const [instanceId, workspaceRoot] of [
-    ['instance-a', '/repo/a'],
-    ['instance-b', '/repo/b'],
-    ['instance-c', '/repo/c'],
-  ] as const) {
-    runtime.registerInstance({
-      parentCrewSessionId: 'crew-session',
-      instanceId,
-      label: instanceId,
-      spaceKind: WorkspaceSpaceKind.Project,
-      workspaceRoot,
-      runId: `run-${instanceId}`,
-      runKind: instanceId === 'instance-a' ? 'principal' : 'background',
-    })
-  }
-
-  assert.equal(broker.markInstanceRunning('instance-c'), true)
-
-  const result = await runtime.delegateFromInstance('instance-a', {
-    targetInstanceId: 'instance-b',
-    verb: 'delegate',
-    prompt: 'Read package.json scripts.',
-    readonly: true,
-    deadlineMs: 5_000,
-    idempotencyKey: 'delegate-budget-source',
-    contextRefs: [],
-  })
-
-  assert.equal(result.status, WorkspaceEnvelopeStatus.Rejected)
-  assert.equal(result.error?.code, 'running-budget-exhausted')
-  assert.equal(broker.mailboxDepth('instance-b'), 0)
-  assert.equal(bridgeCalls.length, 0)
-  assert.equal(registry.getInstance('instance-a')?.status, 'idle')
-  assert.equal(registry.getAgentRun('run-instance-b')?.lastEnvelopeStatus, null)
-})
-
-test('WorkspaceCrewRuntime keeps accepted work queued until its admission deadline when the target is busy', async () => {
-  class TargetBudgetBroker extends WorkspaceCrewBroker {
-    private markCount = 0
-
-    public override markInstanceRunning(instanceId: string): boolean {
-      this.markCount += 1
-      if (this.markCount === 2) return false
-      return super.markInstanceRunning(instanceId)
-    }
-  }
-
-  const bridgeCalls: unknown[] = []
-  const deadlineCallbacks: Array<() => void> = []
-  const registry = new WorkspaceInstanceRegistry({ now: () => 1_700_000_000_000 })
-  const broker = new TargetBudgetBroker({
-    registry,
-    maxRunningInstancesPerSession: 2,
-    now: () => 1_700_000_000_000,
-  })
-  const runtime = new WorkspaceCrewRuntime({
-    registry,
-    broker,
-    now: () => 1_700_000_000_000,
-    createEnvelopeId: () => 'env-budget-target',
-    createCorrelationId: () => 'correlation-budget-target',
-    scheduleDeadline: (callback) => {
-      deadlineCallbacks.push(callback)
-      return () => undefined
-    },
-    executionBridge: {
-      runDelegate: async (input) => {
-        bridgeCalls.push(input)
-        return {
-          envelopeId: input.envelope.envelopeId,
-          correlationId: input.envelope.correlationId,
-          status: WorkspaceEnvelopeStatus.Completed,
-          summary: 'should not run',
-          artifacts: [],
-        }
-      },
-    },
-  })
-  runtime.registerInstance({
-    parentCrewSessionId: 'crew-session',
-    instanceId: 'instance-a',
-    label: 'Project A',
-    spaceKind: WorkspaceSpaceKind.Project,
-    workspaceRoot: '/repo/a',
-    runId: 'run-a',
-    runKind: 'principal',
-  })
-  runtime.registerInstance({
-    parentCrewSessionId: 'crew-session',
-    instanceId: 'instance-b',
-    label: 'Project B',
-    spaceKind: WorkspaceSpaceKind.Project,
-    workspaceRoot: '/repo/b',
-    runId: 'run-b',
-    runKind: 'background',
-  })
-
-  const resultPromise = runtime.submitFromInstance('instance-a', {
-    targetInstanceId: 'instance-b',
-    verb: 'query',
-    prompt: 'Check target status.',
-    readonly: true,
-    priority: 'high',
-    deadlineMs: 5_000,
-    idempotencyKey: 'query-budget-target',
-    contextRefs: [],
-  })
-  await flushMicrotasks()
-
-  assert.equal(broker.mailboxDepth('instance-b'), 1)
-  assert.equal(bridgeCalls.length, 0)
-  assert.equal(registry.getInstance('instance-a')?.status, 'blocked')
-  assert.equal(registry.getInstance('instance-b')?.status, 'idle')
-
-  assert.equal(deadlineCallbacks.length, 1)
-  deadlineCallbacks[0]!()
-  const result = await resultPromise
-
-  assert.equal(result.status, WorkspaceEnvelopeStatus.Timeout)
-  assert.equal(result.error?.code, 'deadline-timeout')
-  assert.equal(broker.mailboxDepth('instance-b'), 0)
-  assert.equal(registry.getInstance('instance-a')?.status, 'idle')
-  assert.equal(registry.getInstance('instance-b')?.status, 'idle')
-  assert.equal(registry.getAgentRun('run-b')?.lastEnvelopeStatus, 'timeout')
-})
-
-test('WorkspaceCrewRuntime queues concurrent delegates and starts higher priority work first', async () => {
+test('WorkspaceCrewRuntime runs concurrent delegates to the same target without queueing', async () => {
   let nextEnvelopeId = 1
   const startedPrompts: string[] = []
   const releaseByPrompt = new Map<string, () => void>()
-  const waitersByPrompt = new Map<string, () => void>()
-  const waitForPrompt = (prompt: string): Promise<void> => {
-    if (startedPrompts.includes(prompt)) return Promise.resolve()
-    return new Promise<void>((resolve) => {
-      waitersByPrompt.set(prompt, resolve)
-    })
-  }
-  const releasePrompt = (prompt: string): void => {
-    const release = releaseByPrompt.get(prompt)
-    assert.ok(release, `Expected "${prompt}" to have started.`)
-    release()
-  }
-  const registry = new WorkspaceInstanceRegistry({ now: () => 1_700_000_000_000 })
-  const broker = new WorkspaceCrewBroker({
-    registry,
-    maxRunningInstancesPerSession: 2,
-    maxWorkersPerInstance: 1,
-    now: () => 1_700_000_000_000,
-  })
   const runtime = new WorkspaceCrewRuntime({
-    registry,
-    broker,
     now: () => 1_700_000_000_000,
-    createEnvelopeId: () => `env-worker-budget-${nextEnvelopeId++}`,
-    createCorrelationId: () => `correlation-worker-budget-${nextEnvelopeId}`,
+    createEnvelopeId: () => `env-concurrent-${nextEnvelopeId++}`,
+    createCorrelationId: () => `correlation-concurrent-${nextEnvelopeId}`,
     executionBridge: {
       runDelegate: async (input) => {
         startedPrompts.push(input.envelope.prompt)
-        waitersByPrompt.get(input.envelope.prompt)?.()
         await new Promise<void>((resolve) => {
           releaseByPrompt.set(input.envelope.prompt, resolve)
         })
@@ -471,55 +272,36 @@ test('WorkspaceCrewRuntime queues concurrent delegates and starts higher priorit
     prompt: 'First read.',
     readonly: true,
     deadlineMs: 5_000,
-    idempotencyKey: 'worker-budget-1',
+    idempotencyKey: 'concurrent-1',
     contextRefs: [],
   })
-  await waitForPrompt('First read.')
-
-  const normalResultPromise = runtime.delegateFromInstance('instance-a', {
+  const secondResultPromise = runtime.delegateFromInstance('instance-a', {
     targetInstanceId: 'instance-b',
     verb: 'delegate',
-    prompt: 'Normal read.',
+    prompt: 'Second read.',
     readonly: true,
-    priority: 'normal',
     deadlineMs: 5_000,
-    idempotencyKey: 'worker-budget-2',
+    idempotencyKey: 'concurrent-2',
     contextRefs: [],
   })
   await flushMicrotasks()
 
-  const highResultPromise = runtime.delegateFromInstance('instance-a', {
-    targetInstanceId: 'instance-b',
-    verb: 'delegate',
-    prompt: 'High read.',
-    readonly: true,
-    priority: 'high',
-    deadlineMs: 5_000,
-    idempotencyKey: 'worker-budget-3',
-    contextRefs: [],
-  })
-  await flushMicrotasks()
+  // 并发节流交给 SubAgentDispatcher 的信号量；crew 层不再排队。
+  assert.deepEqual(startedPrompts, ['First read.', 'Second read.'])
+  assert.equal(runtime.ledger.pendingEnvelopeCountFor('instance-b'), 0)
+  assert.equal(runtime.registry.getInstance('instance-b')?.status, 'running')
 
-  assert.deepEqual(startedPrompts, ['First read.'])
-  assert.equal(broker.mailboxDepth('instance-b'), 2)
-
-  releasePrompt('First read.')
+  releaseByPrompt.get('First read.')!()
   const firstResult = await firstResultPromise
   assert.equal(firstResult.status, WorkspaceEnvelopeStatus.Completed)
-  await waitForPrompt('High read.')
-  assert.deepEqual(startedPrompts, ['First read.', 'High read.'])
-  assert.equal(broker.mailboxDepth('instance-b'), 1)
+  // 目标仍有另一个执行中的信封，不应过早回 idle。
+  assert.equal(runtime.registry.getInstance('instance-b')?.status, 'running')
 
-  releasePrompt('High read.')
-  const highResult = await highResultPromise
-  assert.equal(highResult.status, WorkspaceEnvelopeStatus.Completed)
-  await waitForPrompt('Normal read.')
-  assert.deepEqual(startedPrompts, ['First read.', 'High read.', 'Normal read.'])
-
-  releasePrompt('Normal read.')
-  const normalResult = await normalResultPromise
-  assert.equal(normalResult.status, WorkspaceEnvelopeStatus.Completed)
-  assert.equal(broker.mailboxDepth('instance-b'), 0)
+  releaseByPrompt.get('Second read.')!()
+  const secondResult = await secondResultPromise
+  assert.equal(secondResult.status, WorkspaceEnvelopeStatus.Completed)
+  assert.equal(runtime.registry.getInstance('instance-a')?.status, 'idle')
+  assert.equal(runtime.registry.getInstance('instance-b')?.status, 'idle')
 })
 
 test('WorkspaceCrewRuntime duplicate delegates share the original in-flight result', async () => {
@@ -598,7 +380,7 @@ test('WorkspaceCrewRuntime duplicate delegates share the original in-flight resu
   assert.equal(duplicateResult.status, WorkspaceEnvelopeStatus.Completed)
   assert.equal(duplicateResult.summary, 'shared delegate result')
   assert.equal(bridgeCalls, 1)
-  assert.equal(runtime.broker.mailboxDepth('instance-b'), 0)
+  assert.equal(runtime.ledger.pendingEnvelopeCountFor('instance-b'), 0)
   assert.equal(runtime.registry.getInstance('instance-a')?.status, 'idle')
   assert.equal(runtime.registry.getAgentRun('run-b')?.lastEnvelopeStatus, 'completed')
 })
@@ -622,24 +404,7 @@ test('WorkspaceCrewRuntime submits notify envelopes without blocking the request
       },
     },
   })
-  runtime.registerInstance({
-    parentCrewSessionId: 'crew-session',
-    instanceId: 'instance-a',
-    label: 'Project A',
-    spaceKind: WorkspaceSpaceKind.Project,
-    workspaceRoot: '/repo/a',
-    runId: 'run-a',
-    runKind: 'principal',
-  })
-  runtime.registerInstance({
-    parentCrewSessionId: 'crew-session',
-    instanceId: 'instance-b',
-    label: 'Project B',
-    spaceKind: WorkspaceSpaceKind.Project,
-    workspaceRoot: '/repo/b',
-    runId: 'run-b',
-    runKind: 'background',
-  })
+  registerProjectPair(runtime)
 
   const result = await runtime.submitFromInstance('instance-a', {
     targetInstanceId: 'instance-b',
@@ -656,7 +421,7 @@ test('WorkspaceCrewRuntime submits notify envelopes without blocking the request
   assert.equal(runtime.registry.getInstance('instance-a')?.status, 'idle')
 
   await flushMicrotasks()
-  assert.equal(runtime.broker.mailboxDepth('instance-b'), 0)
+  assert.equal(runtime.ledger.pendingEnvelopeCountFor('instance-b'), 0)
   assert.equal(bridgeCalls.length, 1)
   assert.equal(runtime.registry.getAgentRun('run-b')?.lastEnvelopeStatus, 'completed')
 })
@@ -688,24 +453,7 @@ test('WorkspaceCrewRuntime times out a delegate that exceeds its envelope deadli
         }),
     },
   })
-  runtime.registerInstance({
-    parentCrewSessionId: 'crew-session',
-    instanceId: 'instance-a',
-    label: 'Project A',
-    spaceKind: WorkspaceSpaceKind.Project,
-    workspaceRoot: '/repo/a',
-    runId: 'run-a',
-    runKind: 'principal',
-  })
-  runtime.registerInstance({
-    parentCrewSessionId: 'crew-session',
-    instanceId: 'instance-b',
-    label: 'Project B',
-    spaceKind: WorkspaceSpaceKind.Project,
-    workspaceRoot: '/repo/b',
-    runId: 'run-b',
-    runKind: 'background',
-  })
+  registerProjectPair(runtime)
 
   const pending = runtime.delegateFromInstance('instance-a', {
     targetInstanceId: 'instance-b',
@@ -786,24 +534,7 @@ test('WorkspaceCrewRuntime resolves a failed delegate instead of leaking a rejec
       },
     },
   })
-  runtime.registerInstance({
-    parentCrewSessionId: 'crew-session',
-    instanceId: 'instance-a',
-    label: 'Project A',
-    spaceKind: WorkspaceSpaceKind.Project,
-    workspaceRoot: '/repo/a',
-    runId: 'run-a',
-    runKind: 'principal',
-  })
-  runtime.registerInstance({
-    parentCrewSessionId: 'crew-session',
-    instanceId: 'instance-b',
-    label: 'Project B',
-    spaceKind: WorkspaceSpaceKind.Project,
-    workspaceRoot: '/repo/b',
-    runId: 'run-b',
-    runKind: 'background',
-  })
+  registerProjectPair(runtime)
 
   const result = await runtime.delegateFromInstance('instance-a', {
     targetInstanceId: 'instance-b',
@@ -831,27 +562,6 @@ test('WorkspaceCrewRuntime is session-scoped: reused across turns with idempoten
     createCorrelationId: () => `corr-${envSeq}`,
   })
 
-  const registerBothInstances = (): void => {
-    runtime.registerInstance({
-      parentCrewSessionId: 'crew-session',
-      instanceId: 'instance-a',
-      label: 'Project A',
-      spaceKind: WorkspaceSpaceKind.Project,
-      workspaceRoot: '/repo/a',
-      runId: 'run-a',
-      runKind: 'principal',
-    })
-    runtime.registerInstance({
-      parentCrewSessionId: 'crew-session',
-      instanceId: 'instance-b',
-      label: 'Project B',
-      spaceKind: WorkspaceSpaceKind.Project,
-      workspaceRoot: '/repo/b',
-      runId: 'run-b',
-      runKind: 'background',
-    })
-  }
-
   const completed = (
     input: { envelope: { envelopeId: string; correlationId: string } },
     summary: string
@@ -864,7 +574,7 @@ test('WorkspaceCrewRuntime is session-scoped: reused across turns with idempoten
   })
 
   // Turn 1
-  registerBothInstances()
+  registerProjectPair(runtime)
   runtime.setExecutionBridge({
     runDelegate: async (input) => {
       bridgeLog.push('turn-1')
@@ -885,7 +595,7 @@ test('WorkspaceCrewRuntime is session-scoped: reused across turns with idempoten
 
   // Turn 2: the same session-scoped runtime is reused. Re-registration is idempotent and must
   // not reset the persisted run projection; the execution bridge is re-bound for the new turn.
-  registerBothInstances()
+  registerProjectPair(runtime)
   assert.equal(runtime.registry.getAgentRun('run-b')?.lastEnvelopeStatus, 'completed')
   runtime.setExecutionBridge({
     runDelegate: async (input) => {

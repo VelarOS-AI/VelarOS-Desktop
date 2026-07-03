@@ -29,8 +29,6 @@ declare global {
         sortBy<K>(key: (item: T) => K): T[];
         /** 随机打乱顺序（返回新数组） */
         shuffle(): T[];
-        /** 恢复默认值：返回空数组 `[]` */
-        reset(): T[];
     }
     interface String {
         /** 是否为空字符串 */
@@ -45,16 +43,12 @@ declare global {
         toCamelCase(): string;
         /** 转 kebab-case */
         toKebabCase(): string;
-        /** 恢复默认值：返回空字符串 `''` */
-        reset(): string;
     }
     interface Number {
         /** 将数值限制在 [min, max] 范围内 */
         clamp(min: number, max: number): number;
         /** 是否在 [min, max) 范围内 */
         inRange(min: number, max: number): boolean;
-        /** 恢复默认值：返回 `0` */
-        reset(): number;
     }
     interface JSON {
         /** 按默认两空格格式化 JSON。 */

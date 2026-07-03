@@ -1,6 +1,9 @@
 import type { AppLocale } from '@velaros/core/types'
 
-import type { ComponentLibraryEntry, ComponentLibrarySection } from '@/features/componentLibrary/models/componentLibraryTypes'
+import type {
+  ComponentLibraryEntry,
+  ComponentLibrarySection,
+} from '@/features/componentLibrary/models/componentLibraryTypes'
 import type { ComponentLibraryTranslate } from '@/features/componentLibrary/page/componentLibraryPageTypes'
 import type { MessageKey } from '@/i18n'
 
@@ -56,7 +59,8 @@ const zhExampleLabels: Record<string, string> = {
 const zhRecommendationPatches: Record<string, LocalizedRecommendationPatch> = {
   'buttons:primary-command': {
     title: '设置弹窗底部（保存流）',
-    description: '与 MemoryEditDialog 一致：outline 取消 + 主按钮保存，均为 size="sm"，放在 SettingsPanelDialog footer。',
+    description:
+      '与 MemoryEditDialog 一致：outline 取消 + 主按钮保存，均为 size="sm"，放在 SettingsPanelDialog footer。',
   },
   'buttons:secondary-command': {
     title: '危险操作确认底部',
@@ -82,6 +86,11 @@ const zhRecommendationPatches: Record<string, LocalizedRecommendationPatch> = {
     title: '长文本字段',
     description: '与 MemoryEditDialog 正文相同：多行 Textarea size="sm"。',
   },
+  'fields:calendar-date-picker': {
+    title: '定时任务日期锚点',
+    description:
+      '对话框内需要日期锚点时使用 CalendarDatePicker；如果业务存时间戳，再组合独立的 TimePicker。',
+  },
   'choice-controls:quiet-switch': {
     title: '权限行开关',
     description: '与 PermissionToggleCard 相同：SettingsRow + Switch size="sm"，不使用 tone 覆盖。',
@@ -96,11 +105,13 @@ const zhRecommendationPatches: Record<string, LocalizedRecommendationPatch> = {
   },
   'feedback:action-card': {
     title: '对话中的记忆保存卡片',
-    description: '与 MemorySaveCard 相同：success 语气、DatabaseIcon、紧凑标题/描述与 Phosphor 图标按钮。',
+    description:
+      '与 MemorySaveCard 相同：success 语气、DatabaseIcon、紧凑标题/描述与 Phosphor 图标按钮。',
   },
   'tabs:local-tabs': {
     title: '设置页外壳',
-    description: '与 SettingsPage 相同：ScrollArea + Stack + Tabs；请复用 SettingsTabsFrame 避免复制外壳。',
+    description:
+      '与 SettingsPage 相同：ScrollArea + Stack + Tabs；请复用 SettingsTabsFrame 避免复制外壳。',
   },
   'velar-sail-mark:startup-intro': {
     title: '开屏（steady 船标）',
@@ -109,23 +120,28 @@ const zhRecommendationPatches: Record<string, LocalizedRecommendationPatch> = {
   },
   'velar-sail-mark:sidebar-tiny': {
     title: '侧栏收起时的船标',
-    description: 'SidebarHeader 在侧栏收起时于 ghost 品牌 Button 内展示 tiny + steady 船标（展开时显示文字标题）。',
+    description:
+      'SidebarHeader 在侧栏收起时于 ghost 品牌 Button 内展示 tiny + steady 船标（展开时显示文字标题）。',
   },
   'velar-sail-mark:empty-state-large': {
     title: '对话空状态',
-    description: 'EmptyState 在居中 Stack 顶部放 large + steady 船标，其下为 WorkspaceSessionControl。',
+    description:
+      'EmptyState 在居中 Stack 顶部放 large + steady 船标，其下为 WorkspaceSessionControl。',
   },
   'disclosure-surfaces:tool-catalog-category': {
     title: '工具目录分组',
-    description: 'ToolCatalogPanel 用 Disclosure + surface="muted"、meta 计数与行尾 Checkbox 承载每个分类。',
+    description:
+      'ToolCatalogPanel 用 Disclosure + surface="muted"、meta 计数与行尾 Checkbox 承载每个分类。',
   },
   'disclosure-surfaces:tool-call-card': {
     title: '对话工具折叠块',
-    description: 'ToolCallBlock 用 ToolDisclosureCard 展示状态与前导图标，内层 Stack 承载参数/结果；紧凑模式退回 CompactToolRow。',
+    description:
+      'ToolCallBlock 用 ToolDisclosureCard 展示状态与前导图标，内层 Stack 承载参数/结果；紧凑模式退回 CompactToolRow。',
   },
   'disclosure-surfaces:widget-debug-frame': {
     title: 'Widget 调试外框',
-    description: 'WidgetToolRender 使用独立 shell 包裹内联预览，头部有弱背景，左侧标题更醒目，右侧保留复制、下载、重跑与源码 action。',
+    description:
+      'WidgetToolRender 使用独立 shell 包裹内联预览，头部有弱背景，左侧标题更醒目，右侧保留复制、下载、重跑与源码 action。',
   },
   'data-table:settings-business-data-table': {
     title: '设置列表基于 BusinessDataTable',
@@ -178,7 +194,8 @@ const zhEntryPatches: Record<string, LocalizedEntryPatch> = {
     domain: '品牌',
     usage:
       '船标：StartupIntro 在 appStartupSailScene 内使用放大的 steady 船标与滑动风线；侧栏收起时 SidebarHeader 在 ghost 品牌 Button 内用 tiny+steady；EmptyState 在 WorkspaceSessionControl 之上叠 large+steady 与滑动风线。',
-    avoid: '不要在单行密集工具栏里堆多个船标；tiny 留给轨道 chrome，splash 留给开屏，large 留给空状态与大面积留白。',
+    avoid:
+      '不要在单行密集工具栏里堆多个船标；tiny 留给轨道 chrome，splash 留给开屏，large 留给空状态与大面积留白。',
   },
   overlays: {
     domain: '主窗口',
@@ -273,7 +290,8 @@ const zhEntryPatches: Record<string, LocalizedEntryPatch> = {
   },
   'ui-foundation-tokens': {
     domain: '主窗口 + 共享 UI',
-    usage: '用于 UI 和业务组件共享的排版、间距、圆角和控件密度；组件库表格中的数值在渲染时从 `:root` 经 getComputedStyle 读取。',
+    usage:
+      '用于 UI 和业务组件共享的排版、间距、圆角和控件密度；组件库表格中的数值在渲染时从 `:root` 经 getComputedStyle 读取。',
     avoid: '重复组件尺寸不要写一次性 px；优先新增或复用 token。',
   },
   'surface-status-tokens': {
@@ -304,7 +322,9 @@ function getLocalizedExampleLabel(exampleId: string, label: string): string {
   return zhExampleLabels[exampleId] ?? label.replace(/^Fixture: /, '样例：')
 }
 
-function getLocalizedRecommendations(entry: ComponentLibraryEntry): ComponentLibraryEntry['recommendations'] {
+function getLocalizedRecommendations(
+  entry: ComponentLibraryEntry
+): ComponentLibraryEntry['recommendations'] {
   return entry.recommendations?.map((recommendation) => {
     const patch = zhRecommendationPatches[`${entry.id}:${recommendation.id}`]
 
@@ -354,7 +374,8 @@ export function resolveComponentLibraryEntryDisplayName(
 function getLocalizedEntry(entry: ComponentLibraryEntry): ComponentLibraryEntry {
   const patch = zhEntryPatches[entry.id]
 
-  if (!patch) return {
+  if (!patch)
+    return {
       ...entry,
       examples: entry.examples.map((example) => ({
         ...example,
@@ -392,7 +413,6 @@ export function getLocalizedComponentLibrarySections(
   return sections.map((section) => ({
     ...section,
     title: resolveComponentLibrarySectionTitleDisplay(t, section.id, section.title),
-    entries:
-      locale === 'zh-CN' ? section.entries.map(getLocalizedEntry) : section.entries,
+    entries: locale === 'zh-CN' ? section.entries.map(getLocalizedEntry) : section.entries,
   }))
 }

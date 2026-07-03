@@ -118,12 +118,11 @@ export function useSkillMarketplaceSettings(): UseSkillMarketplaceSettingsReturn
   const [installedSkills, setInstalledSkills] = useState<SkillSummary[]>([])
   const [marketCatalog, setMarketCatalog] = useState<Nullable<SkillMarketCatalog>>(null)
   const [marketError, setMarketError] = useState<Nullable<string>>(null)
-  const [previewState, setPreviewState] = useState<Nullable<{ title: string; content: string }>>(
-    null
-  )
+  const [previewState, setPreviewState] =
+    useState<Nullable<{ title: string; content: string }>>(null)
 
   const refreshMarket = useCallback((): void => {
-    void rendererIpc.skill.listSkillMarket().then((result) => {
+    void rendererIpc.settings.listSkillMarket().then((result) => {
       Result.match(result, {
         ok: (catalog) => {
           setMarketCatalog(catalog)
@@ -136,7 +135,7 @@ export function useSkillMarketplaceSettings(): UseSkillMarketplaceSettingsReturn
 
   const refresh = useCallback((): void => {
     void run(
-      () => rendererIpc.skill.listSkills(),
+      () => rendererIpc.settings.listSkills(),
       (skills) => setInstalledSkills(skills)
     )
     refreshMarket()
@@ -146,13 +145,10 @@ export function useSkillMarketplaceSettings(): UseSkillMarketplaceSettingsReturn
     refresh()
   }, [refresh])
 
-  useEffect(
-    () => rendererIpc.skill.onSkillsChanged((skills) => setInstalledSkills(skills)),
-    []
-  )
+  useEffect(() => rendererIpc.settings.onSkillsChanged((skills) => setInstalledSkills(skills)), [])
   useEffect(
     () =>
-      rendererIpc.skill.onSkillMarketChanged((catalog) => {
+      rendererIpc.settings.onSkillMarketChanged((catalog) => {
         setMarketCatalog(catalog)
         setMarketError(null)
       }),
@@ -161,19 +157,19 @@ export function useSkillMarketplaceSettings(): UseSkillMarketplaceSettingsReturn
 
   const importFile = useCallback((): void => {
     void run(
-      () => rendererIpc.skill.importSkillFile(),
+      () => rendererIpc.settings.importSkillFile(),
       () => undefined
     )
   }, [run])
 
   const exportFile = useCallback((id: string): void => {
-    void rendererIpc.skill.exportSkillFile({ id })
+    void rendererIpc.settings.exportSkillFile({ id })
   }, [])
 
   const deleteSkill = useCallback(
     (id: string): void => {
       void run(
-        () => rendererIpc.skill.deleteSkill({ id }),
+        () => rendererIpc.settings.deleteSkill({ id }),
         (skills) => setInstalledSkills(skills)
       )
     },
@@ -181,18 +177,18 @@ export function useSkillMarketplaceSettings(): UseSkillMarketplaceSettingsReturn
   )
 
   const revealSkill = useCallback((id: string): void => {
-    void rendererIpc.skill.revealSkillInFolder({ id })
+    void rendererIpc.settings.revealSkillInFolder({ id })
   }, [])
 
   const installFromMarket = useCallback((id: string): void => {
-    void rendererIpc.skill.installSkillFromMarket({ id })
+    void rendererIpc.settings.installSkillFromMarket({ id })
   }, [])
 
   const openPreview = useCallback(
     (id: string): void => {
       const skill = installedSkills.find((candidate) => candidate.id === id)
       void run(
-        () => rendererIpc.skill.readSkill({ id }),
+        () => rendererIpc.settings.readSkill({ id }),
         (content) => setPreviewState({ title: skill?.name ?? id, content })
       )
     },

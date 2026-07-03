@@ -37,7 +37,7 @@ function DefaultEditorSelectRowImpl({
     <SettingsRow data-business-default-editor-select-row title={title} description={description}>
       <Select<SystemDefaultEditorId>
         className={styles.selectControl}
-        size="sm"
+        size="xs"
         value={value}
         options={options.map((option) => ({
           ...option,

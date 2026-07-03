@@ -1,3 +1,4 @@
+import { Temporal } from '@js-temporal/polyfill'
 import { rrulestr } from 'rrule'
 
 import { AppError } from '@velaros/core/error'
@@ -10,22 +11,11 @@ import type {
 const MinutesPerDay = 24 * 60
 const MsPerMinute = 60_000
 const MsPerDay = MinutesPerDay * MsPerMinute
-const MaxTzConversionAttempts = 4
-const MaxRRuleCursorAttempts = 12
-
-interface ZonedParts {
-  year: number
-  month: number
-  day: number
-  hour: number
-  minute: number
-  second: number
-}
 
 /**
  * 计算严格晚于 `fromMs` 的下一次触发时间（毫秒）。纯函数，便于单测。
  *
- * - interval：`fromMs + everyMs`（everyMs 视为已校验为正）。
+ * - interval：若设置了未来 `startAt` 则先取 startAt，否则 `fromMs + everyMs`。
  * - daily：本地时间下一个 `minuteOfDay` 时刻；若今天的该时刻已 <= fromMs 则取明天。
  * - rrule：在 schedule.timezone 下推算 RRULE 的下一次触发；无未来触发/规则非法时返回 null。
  */
@@ -35,6 +25,12 @@ export function computeNextRunAt(
 ): Nullable<number> {
   if (schedule.kind === 'interval') {
     const step = schedule.everyMs > 0 ? schedule.everyMs : MsPerMinute
+    if (
+      isPresent(schedule.startAt) &&
+      Number.isFinite(schedule.startAt) &&
+      schedule.startAt > fromMs
+    )
+      return schedule.startAt
     return fromMs + step
   }
 
@@ -84,7 +80,7 @@ export function assertValidTimezone(timezone: string): void {
   const tz = timezone.trim()
   if (tz.isBlank) throw new AppError('VALIDATION', '时区不能为空。')
   try {
-    new Intl.DateTimeFormat('en-US', { timeZone: tz }).format(0)
+    Temporal.Instant.fromEpochMilliseconds(0).toZonedDateTimeISO(tz)
   } catch (error) {
     throw new AppError('VALIDATION', `非法时区：${timezone}`, error)
   }
@@ -100,45 +96,93 @@ function computeRRuleNextRunAt(
     assertValidTimezone(timezone)
     body = normalizeRRuleBody(schedule.rrule)
   } catch {
+    // arch-guard:silent-catch-ok 调度计算契约要求非法时区/RRULE 降级为 null。
     return null
   }
 
-  // 在「浮动墙钟」空间里用 rrule 推算：把 epoch 按时区取墙钟分量，作为 UTC 浮动日期喂给
-  // rrule；得到的浮动 occurrence 的 UTC 分量即目标墙钟，再迭代校正回该时区的真实 epoch。
-  const startFloating = partsToFloatingMs(getZonedParts(schedule.startAt, timezone))
+  // 在「浮动墙钟」空间里用 rrule 推算：把 epoch 按时区转成无时区墙钟后喂给
+  // rrule；得到的 occurrence 再由 Temporal 落地到该时区的真实 epoch。
+  const startFloating = epochMsToFloatingWallClockMs(schedule.startAt, timezone)
   // 锚点之前的 fromMs 应从锚点开始找；用 max 保证不会早于 startAt。
-  const fromFloating = partsToFloatingMs(
-    getZonedParts(Math.max(fromMs, schedule.startAt), timezone)
-  )
+  const fromFloating = epochMsToFloatingWallClockMs(Math.max(fromMs, schedule.startAt), timezone)
 
   let rule: ReturnType<typeof rrulestr>
   try {
     rule = rrulestr(`RRULE:${body}`, { dtstart: new Date(startFloating) })
   } catch {
+    // arch-guard:silent-catch-ok 调度计算契约要求无法解析的 RRULE 降级为 null。
     return null
   }
 
   let cursorFloating = fromFloating
-  for (let attempt = 0; attempt < MaxRRuleCursorAttempts; attempt += 1) {
+  while (true) {
     const occurrence = rule.after(new Date(cursorFloating), false)
     if (!occurrence) return null
     const occurrenceFloating = occurrence.getTime()
-    const epoch = zonedPartsToEpochMs(floatingMsToParts(occurrenceFloating), timezone)
-    if (epoch !== null) {
-      if (isPresent(schedule.endAt) && epoch > schedule.endAt) return null
-      if (epoch > fromMs) return epoch
+    const resolved = floatingWallClockMsToEpochMs(occurrenceFloating, timezone)
+    if (isPresent(resolved.epochMs)) {
+      const { epochMs } = resolved
+      if (isPresent(schedule.endAt) && epochMs > schedule.endAt) return null
+      if (epochMs > fromMs) return epochMs
       // 区域校正后落到了 fromMs 之前/相等（DST 边界）；推进游标继续找。
     }
-    cursorFloating = occurrenceFloating
+    if (resolved.nextCursorFloatingMs <= cursorFloating) return null
+    cursorFloating = resolved.nextCursorFloatingMs
   }
-  return null
 }
 
-function partsToFloatingMs(parts: ZonedParts): number {
-  return Date.UTC(parts.year, parts.month - 1, parts.day, parts.hour, parts.minute, parts.second)
+function epochMsToFloatingWallClockMs(epochMs: number, timezone: string): number {
+  return zonedDateTimeToFloatingWallClockMs(
+    Temporal.Instant.fromEpochMilliseconds(epochMs).toZonedDateTimeISO(timezone)
+  )
 }
 
-function floatingMsToParts(ms: number): ZonedParts {
+function floatingWallClockMsToEpochMs(
+  floatingMs: number,
+  timezone: string
+): { epochMs: Nullable<number>; nextCursorFloatingMs: number } {
+  const parts = floatingWallClockMsToParts(floatingMs)
+  const zoned = Temporal.ZonedDateTime.from(
+    {
+      timeZone: timezone,
+      year: parts.year,
+      month: parts.month,
+      day: parts.day,
+      hour: parts.hour,
+      minute: parts.minute,
+      second: parts.second,
+      millisecond: parts.millisecond,
+    },
+    { disambiguation: 'compatible' }
+  )
+  const resolvedFloatingMs = zonedDateTimeToFloatingWallClockMs(zoned)
+  if (resolvedFloatingMs !== floatingMs) {
+    return { epochMs: null, nextCursorFloatingMs: resolvedFloatingMs }
+  }
+  return { epochMs: zoned.epochMilliseconds, nextCursorFloatingMs: floatingMs }
+}
+
+function zonedDateTimeToFloatingWallClockMs(zoned: Temporal.ZonedDateTime): number {
+  return Date.UTC(
+    zoned.year,
+    zoned.month - 1,
+    zoned.day,
+    zoned.hour,
+    zoned.minute,
+    zoned.second,
+    zoned.millisecond
+  )
+}
+
+function floatingWallClockMsToParts(ms: number): {
+  year: number
+  month: number
+  day: number
+  hour: number
+  minute: number
+  second: number
+  millisecond: number
+} {
   const date = new Date(ms)
   return {
     year: date.getUTCFullYear(),
@@ -147,68 +191,8 @@ function floatingMsToParts(ms: number): ZonedParts {
     hour: date.getUTCHours(),
     minute: date.getUTCMinutes(),
     second: date.getUTCSeconds(),
+    millisecond: date.getUTCMilliseconds(),
   }
-}
-
-const zonedFormatterCache = new Map<string, Intl.DateTimeFormat>()
-
-function getZonedFormatter(timezone: string): Intl.DateTimeFormat {
-  const cached = zonedFormatterCache.get(timezone)
-  if (cached) return cached
-  const formatter = new Intl.DateTimeFormat('en-US', {
-    timeZone: timezone,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
-    hourCycle: 'h23',
-  })
-  zonedFormatterCache.set(timezone, formatter)
-  return formatter
-}
-
-const ZonedPartKeys = new Set<string>(['year', 'month', 'day', 'hour', 'minute', 'second'])
-
-function getZonedParts(epochMs: number, timezone: string): ZonedParts {
-  const values: Partial<Record<keyof ZonedParts, number>> = {}
-  for (const part of getZonedFormatter(timezone).formatToParts(new Date(epochMs))) {
-    if (ZonedPartKeys.has(part.type)) {
-      values[part.type as keyof ZonedParts] = Number(part.value)
-    }
-  }
-  return {
-    year: values.year ?? 0,
-    month: values.month ?? 0,
-    day: values.day ?? 0,
-    hour: values.hour ?? 0,
-    minute: values.minute ?? 0,
-    second: values.second ?? 0,
-  }
-}
-
-function sameParts(a: ZonedParts, b: ZonedParts): boolean {
-  return (
-    a.year === b.year &&
-    a.month === b.month &&
-    a.day === b.day &&
-    a.hour === b.hour &&
-    a.minute === b.minute &&
-    a.second === b.second
-  )
-}
-
-/** 把「某时区的墙钟分量」映射回真实 epoch；DST 不存在的本地时刻返回 null。 */
-function zonedPartsToEpochMs(parts: ZonedParts, timezone: string): Nullable<number> {
-  const targetFloating = partsToFloatingMs(parts)
-  let epochMs = targetFloating
-  for (let attempt = 0; attempt < MaxTzConversionAttempts; attempt += 1) {
-    const diff = targetFloating - partsToFloatingMs(getZonedParts(epochMs, timezone))
-    if (diff === 0) return epochMs
-    epochMs += diff
-  }
-  return sameParts(getZonedParts(epochMs, timezone), parts) ? epochMs : null
 }
 
 /** 任务此刻是否到期（已启用、有下次触发时间且已到点）。 */

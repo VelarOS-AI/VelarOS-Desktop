@@ -7,7 +7,10 @@
  * 调度编辑控件 {@link ScheduleDraftFields} 与对话内确认卡复用，避免重复实现。
  */
 import { type ReactElement, useEffect, useState } from 'react'
+import { FolderOpenIcon, PuzzlePieceIcon } from '@phosphor-icons/react'
 
+import { AppError } from '@velaros/core/error'
+import { Result } from '@velaros/core/result'
 import type {
   ScheduledTask,
   ScheduledTaskCreateInput,
@@ -16,10 +19,13 @@ import type {
 import { Button } from '@velaros/ui/primitives/buttons/Button'
 import { Input } from '@velaros/ui/primitives/forms/Input'
 import { Textarea } from '@velaros/ui/primitives/forms/Textarea'
+import { Popover, PopoverAnchor, PopoverContent } from '@velaros/ui/primitives/overlays/Popover'
 import { SettingsPanelDialog } from '@velaros/ui/primitives/overlays/SettingsPanelDialog'
 
+import { useInstalledSkills } from '@hooks/chat/useInstalledSkills'
 import { StyleUtils } from '@utils/style/style.utils'
 import { useI18n } from '@/i18n'
+import { rendererIpc } from '@/ipc'
 
 import {
   defaultScheduleFormDraft,
@@ -64,6 +70,10 @@ export function ScheduledTaskComposerDialog({
   const [prompt, setPrompt] = useState('')
   const [workspaceRoot, setWorkspaceRoot] = useState('')
   const [draft, setDraft] = useState<ScheduleFormDraft>(defaultScheduleFormDraft())
+  const [skillMenuOpen, setSkillMenuOpen] = useState(false)
+  const [pickingWorkspaceRoot, setPickingWorkspaceRoot] = useState(false)
+  const [workspaceRootError, setWorkspaceRootError] = useState<Nullable<string>>(null)
+  const installedSkills = useInstalledSkills()
 
   // 每次打开（或切换编辑目标）时用任务数据/默认值重置表单，避免残留上一次的输入。
   useEffect(() => {
@@ -71,6 +81,7 @@ export function ScheduledTaskComposerDialog({
     setName(task?.name ?? '')
     setPrompt(task?.prompt ?? '')
     setWorkspaceRoot(task?.workspaceRoot ?? '')
+    setWorkspaceRootError(null)
     setDraft(task ? scheduleToFormDraft(task.schedule) : defaultScheduleFormDraft())
   }, [isOpen, task])
 
@@ -110,6 +121,30 @@ export function ScheduledTaskComposerDialog({
     }
   }
 
+  const handleImportSkillPrompt = async (skillId: string): Promise<void> => {
+    const result = await rendererIpc.settings.readSkill({ id: skillId })
+    if (result.ok) {
+      setPrompt(result.data)
+      setSkillMenuOpen(false)
+    }
+  }
+
+  const handlePickWorkspaceRoot = async (): Promise<void> => {
+    if (submitting || pickingWorkspaceRoot) return
+    setPickingWorkspaceRoot(true)
+    setWorkspaceRootError(null)
+    try {
+      const selectedPath = Result.unwrap(await rendererIpc.workspace.pickDirectory())
+      const normalizedPath = selectedPath?.trim()
+      if (!normalizedPath) return
+      setWorkspaceRoot(normalizedPath)
+    } catch (pickError) {
+      setWorkspaceRootError(AppError.getMessage(pickError))
+    } finally {
+      setPickingWorkspaceRoot(false)
+    }
+  }
+
   return (
     <SettingsPanelDialog
       open={isOpen}
@@ -120,6 +155,7 @@ export function ScheduledTaskComposerDialog({
       description={t('tasksPage.scheduledDescription')}
       chroming="soft"
       size="lg"
+      className={cx('scheduledTaskComposerDialog')}
       footer={
         <>
           <Button variant="ghost" size="sm" onClick={onClose} disabled={submitting}>
@@ -146,13 +182,58 @@ export function ScheduledTaskComposerDialog({
         </div>
 
         <div className={cx('formField')}>
-          <label className={cx('formLabel')} htmlFor="scheduled-task-prompt">
-            {t('tasksPage.fieldPrompt')}
-          </label>
+          <div className={cx('fieldHeaderRow')}>
+            <div className={cx('runbookLabelCluster')}>
+              <label className={cx('formLabel')} htmlFor="scheduled-task-prompt">
+                {t('tasksPage.fieldPrompt')}
+              </label>
+              <span className={cx('runbookLabelHint')}>{t('tasksPage.fieldPromptHint')}</span>
+            </div>
+            <Popover open={skillMenuOpen} onOpenChange={setSkillMenuOpen}>
+              <PopoverAnchor asChild>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={submitting}
+                  className={cx('skillImportButton')}
+                  onClick={() => setSkillMenuOpen((open) => !open)}
+                >
+                  <PuzzlePieceIcon size={15} />
+                  {t('tasksPage.importPromptFromSkill')}
+                </Button>
+              </PopoverAnchor>
+              <PopoverContent
+                align="end"
+                sideOffset={8}
+                className={cx('skillImportPopover')}
+                widthStrategy="content"
+              >
+                {installedSkills.isEmpty ? (
+                  <div className={cx('skillImportEmpty')}>{t('tasksPage.skillImportEmpty')}</div>
+                ) : (
+                  <div className={cx('skillImportList')}>
+                    {installedSkills.map((skill) => (
+                      <button
+                        key={skill.id}
+                        type="button"
+                        className={cx('skillImportItem')}
+                        onClick={() => void handleImportSkillPrompt(skill.id)}
+                      >
+                        <span className={cx('skillImportName')}>{skill.name}</span>
+                        {!skill.description.isBlank && (
+                          <span className={cx('skillImportDescription')}>{skill.description}</span>
+                        )}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </PopoverContent>
+            </Popover>
+          </div>
           <Textarea
             id="scheduled-task-prompt"
             value={prompt}
-            rows={3}
+            rows={8}
             placeholder={t('tasksPage.fieldPromptPlaceholder')}
             onChange={(event) => setPrompt(event.target.value)}
           />
@@ -173,12 +254,25 @@ export function ScheduledTaskComposerDialog({
           <label className={cx('formLabel')} htmlFor="scheduled-task-workspace">
             {t('tasksPage.fieldWorkspaceRoot')}
           </label>
-          <Input
-            id="scheduled-task-workspace"
-            value={workspaceRoot}
-            placeholder={t('tasksPage.fieldWorkspaceRootPlaceholder')}
-            onChange={(event) => setWorkspaceRoot(event.target.value)}
-          />
+          <div className={cx('workspaceDirectoryPicker')}>
+            <Button
+              id="scheduled-task-workspace"
+              variant="outline"
+              size="sm"
+              disabled={submitting || pickingWorkspaceRoot}
+              className={cx(
+                'workspaceDirectoryValue',
+                workspaceRoot.trim().isBlank && 'workspaceDirectoryPlaceholder'
+              )}
+              onClick={() => void handlePickWorkspaceRoot()}
+            >
+              <FolderOpenIcon size={16} />
+              <span>{workspaceRoot.trim() || t('tasksPage.fieldWorkspaceRootPlaceholder')}</span>
+            </Button>
+          </div>
+          {isPresent(workspaceRootError) && (
+            <span className={cx('rruleHint', 'rruleHintWarning')}>{workspaceRootError}</span>
+          )}
         </div>
       </div>
     </SettingsPanelDialog>

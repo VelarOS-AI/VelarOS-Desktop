@@ -318,8 +318,7 @@ button.navItem.collapsed {
 }
 
 .sessionFolderHeader:hover .sessionFolderControls,
-.sessionListKeyboardActive .sessionFolderHeader:focus-within .sessionFolderControls,
-.sessionFolderControls:focus-within {
+.sessionListKeyboardActive .sessionFolderHeader:focus-within .sessionFolderControls {
   width: calc(var(--shell-sidebar-action-size) * 2 + 2px);
   opacity: 1;
   pointer-events: auto;

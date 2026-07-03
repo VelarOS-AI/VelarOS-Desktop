@@ -11,6 +11,8 @@ export interface ScheduledTaskIntervalSchedule {
   kind: 'interval'
   /** 触发间隔（毫秒），必须为正。 */
   everyMs: number
+  /** 可选首次触发时间；未设置时从当前时间加间隔起算。 */
+  startAt?: LooseOptional<number>
 }
 
 /** 每天定点触发：本地时间每天 `minuteOfDay`（0–1439）分钟处一次。 */

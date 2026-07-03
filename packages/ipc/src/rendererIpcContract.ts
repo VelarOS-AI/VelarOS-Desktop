@@ -316,9 +316,7 @@ export interface RendererIpcMethodTable {
     request: ExecutionRelaySubAgentGuidanceRequest
   ) => Promise<Result<ExecutionRelaySubAgentGuidanceResult>>
   listVelarHookEvents: (query?: VelarHookEventQuery) => Promise<Result<VelarHookSnapshot>>
-  invokeVelarHookCommand: (
-    command: VelarHookCommand
-  ) => Promise<Result<VelarHookCommandResult>>
+  invokeVelarHookCommand: (command: VelarHookCommand) => Promise<Result<VelarHookCommandResult>>
   listWorkbenchDirectory: (
     request: WorkbenchListDirectoryRequest
   ) => Promise<Result<WorkbenchListDirectoryResult>>
@@ -494,9 +492,7 @@ export interface RendererIpcMethodTable {
   loadScheduledTaskRunTranscript: (
     runId: string
   ) => Promise<Result<Nullable<ScheduledTaskRunTranscript>>>
-  generateScheduleRule: (
-    input: GenerateScheduleRuleInput
-  ) => Promise<Result<GeneratedScheduleRule>>
+  generateScheduleRule: (input: GenerateScheduleRuleInput) => Promise<Result<GeneratedScheduleRule>>
   onScheduledTasksChanged: (cb: (event: ScheduledTasksChangedEvent) => void) => () => void
 
   // Knowledge
@@ -532,28 +528,20 @@ export interface RendererIpcMethodTable {
   listCustomAgents: () => Promise<Result<CustomSubAgentDescriptor[]>>
   readCustomAgent: (request: CustomAgentIdRequest) => Promise<Result<string>>
   saveCustomAgent: (request: CustomAgentSaveRequest) => Promise<Result<CustomSubAgentDescriptor>>
-  deleteCustomAgent: (
-    request: CustomAgentIdRequest
-  ) => Promise<Result<CustomSubAgentDescriptor[]>>
+  deleteCustomAgent: (request: CustomAgentIdRequest) => Promise<Result<CustomSubAgentDescriptor[]>>
   importCustomAgentFile: () => Promise<Result<Nullable<CustomSubAgentDescriptor>>>
   revealCustomAgentInFolder: (request: CustomAgentIdRequest) => Promise<Result<void>>
   listCustomAgentMarket: () => Promise<Result<CustomAgentMarketCatalog>>
   installCustomAgentFromMarket: (request: CustomAgentIdRequest) => Promise<Result<void>>
-  onCustomAgentsChanged: (
-    listener: (agents: CustomSubAgentDescriptor[]) => void
-  ) => () => void
-  onCustomAgentMarketChanged: (
-    listener: (catalog: CustomAgentMarketCatalog) => void
-  ) => () => void
+  onCustomAgentsChanged: (listener: (agents: CustomSubAgentDescriptor[]) => void) => () => void
+  onCustomAgentMarketChanged: (listener: (catalog: CustomAgentMarketCatalog) => void) => () => void
   installAppResourcePlugin: (
     request: SystemInstallAppResourcePluginRequest
   ) => Promise<Result<AppResourcePluginCatalog>>
   setAppResourcePluginEnabled: (
     request: SystemSetAppResourcePluginEnabledRequest
   ) => Promise<Result<AppResourcePluginCatalog>>
-  onAppResourcePluginsChanged: (
-    listener: (catalog: AppResourcePluginCatalog) => void
-  ) => () => void
+  onAppResourcePluginsChanged: (listener: (catalog: AppResourcePluginCatalog) => void) => () => void
   listDefaultEditors: () => Promise<Result<SystemDefaultEditorOption[]>>
   getBrowserWorkspaceArtifacts: (
     sessionId: string,
@@ -718,10 +706,7 @@ export interface RendererIpcMethodTable {
   performWorkspaceGitAction: (
     sessionId: string,
     action: SystemWorkspaceGitActionRequest['action'],
-    options?: Pick<
-      SystemWorkspaceGitActionRequest,
-      'githubToken' | 'privateKeyPath' | 'sshKeyPath'
-    >
+    options?: Pick<SystemWorkspaceGitActionRequest, 'githubToken' | 'privateKeyPath' | 'sshKeyPath'>
   ) => Promise<Result<SystemWorkspaceGitActionResult>>
 }
 
@@ -895,6 +880,16 @@ export interface RendererIpcApi {
     | 'installAppResourcePlugin'
     | 'setAppResourcePluginEnabled'
     | 'onAppResourcePluginsChanged'
+    | 'listSkills'
+    | 'readSkill'
+    | 'deleteSkill'
+    | 'importSkillFile'
+    | 'exportSkillFile'
+    | 'revealSkillInFolder'
+    | 'listSkillMarket'
+    | 'installSkillFromMarket'
+    | 'onSkillsChanged'
+    | 'onSkillMarketChanged'
     | 'listMemories'
     | 'searchMemories'
     | 'getMemory'

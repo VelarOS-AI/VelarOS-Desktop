@@ -4,7 +4,7 @@
  * 组合定时任务（scheduler IPC）与后台任务（system IPC）两个数据 hook，
  * 把错误通过全局消息条上抛，并向 presentation 暴露统一的动作接口。
  */
-import { useCallback } from 'react'
+import { useCallback, useMemo } from 'react'
 
 import type {
   ScheduledTask,
@@ -15,9 +15,11 @@ import type {
 } from '@velaros/core/types'
 
 import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
+import { useChatSessionList } from '@hooks/chat/runtime/hooks/useChat'
 
 import { useBackgroundTasks } from './useBackgroundTasks'
 import { useScheduledTasks } from './useScheduledTasks'
+import { getSidebarBackgroundTaskSessionIds } from '../models/backgroundTaskPresentation'
 
 export interface TasksPageModel {
   scheduled: {
@@ -39,6 +41,7 @@ export interface TasksPageModel {
 
 export function useTasksPageModel(): TasksPageModel {
   const { messageLatest } = useStableGlobalMessageTranslate()
+  const chatSessionList = useChatSessionList()
 
   const reportError = useCallback(
     (message: string): void => {
@@ -51,7 +54,14 @@ export function useTasksPageModel(): TasksPageModel {
   )
 
   const scheduled = useScheduledTasks({ onError: reportError })
-  const background = useBackgroundTasks({ onError: reportError })
+  const backgroundTaskSessionIds = useMemo(
+    () => getSidebarBackgroundTaskSessionIds(chatSessionList.folderGroups),
+    [chatSessionList.folderGroups]
+  )
+  const background = useBackgroundTasks({
+    onError: reportError,
+    sessionIds: backgroundTaskSessionIds,
+  })
 
   return {
     scheduled: {

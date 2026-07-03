@@ -1,9 +1,10 @@
-import { memo, type ReactElement, type ReactNode,useMemo } from 'react'
-import { CaretDownIcon,CheckIcon } from '@phosphor-icons/react'
+import { memo, type ReactElement, type ReactNode, useMemo } from 'react'
+import { CaretDownIcon, CheckIcon } from '@phosphor-icons/react'
 import * as SelectPrimitive from '@radix-ui/react-select'
-import { cva,type VariantProps } from 'class-variance-authority'
+import { cva, type VariantProps } from 'class-variance-authority'
 
 import { cn } from '../../lib/cn'
+
 const selectVariants = cva('velar-select-trigger', {
   variants: {
     variant: {
@@ -13,6 +14,7 @@ const selectVariants = cva('velar-select-trigger', {
     size: {
       default: 'velar-select-size-default',
       sm: 'velar-select-size-sm',
+      xs: 'velar-select-size-xs',
     },
   },
   defaultVariants: {
@@ -52,6 +54,9 @@ function SelectImpl<T extends string>({
   size,
   onChange,
 }: SelectProps<T>): ReactElement {
+  const resolvedSize = size ?? 'default'
+  const iconSize = resolvedSize === 'xs' ? 14 : 16
+  const sideOffset = resolvedSize === 'xs' ? 8 : 10
   let normalizedValue: T | undefined
   if (!isPresent(value)) {
     normalizedValue = undefined
@@ -73,7 +78,7 @@ function SelectImpl<T extends string>({
       <SelectPrimitive.Trigger
         id={id}
         data-slot="select-trigger"
-        className={cn(selectVariants({ variant, size }), className)}
+        className={cn(selectVariants({ variant, size: resolvedSize }), className)}
         aria-label={selected?.label ?? placeholder}
       >
         <span className={'velar-select-trigger-content'}>
@@ -83,16 +88,17 @@ function SelectImpl<T extends string>({
           </SelectPrimitive.Value>
         </span>
         <SelectPrimitive.Icon className={'velar-select-trigger-caret'}>
-          <CaretDownIcon size={16} />
+          <CaretDownIcon size={iconSize} />
         </SelectPrimitive.Icon>
       </SelectPrimitive.Trigger>
 
       <SelectPrimitive.Portal>
         <SelectPrimitive.Content
           data-slot="select-content"
+          data-size={resolvedSize}
           className={'velar-select-content'}
           position="popper"
-          sideOffset={10}
+          sideOffset={sideOffset}
         >
           <SelectPrimitive.Viewport className={'velar-select-viewport'}>
             {options.map((option) => (
@@ -109,7 +115,7 @@ function SelectImpl<T extends string>({
                   </span>
                 </span>
                 <SelectPrimitive.ItemIndicator className={'velar-select-item-indicator'}>
-                  <CheckIcon size={16} weight="bold" />
+                  <CheckIcon size={iconSize} weight="bold" />
                 </SelectPrimitive.ItemIndicator>
               </SelectPrimitive.Item>
             ))}

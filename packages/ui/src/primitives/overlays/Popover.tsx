@@ -56,6 +56,8 @@ interface PopoverContentProps extends Omit<ComponentPropsWithoutRef<'div'>, 'sty
 }
 
 const PopoverContext = createContext<Nullable<PopoverContextValue>>(null)
+const ModalInteractionLayerSelector =
+  '[data-slot="dialog-content"], [data-slot="settings-panel-dialog"]'
 const ViewportPadding = 8
 
 function usePopoverContext(componentName: string): PopoverContextValue {
@@ -94,6 +96,17 @@ function getElementWindow(element: Nullable<HTMLElement>): Window {
   return element?.ownerDocument.defaultView ?? window
 }
 
+function getPopoverPortalElement(anchorElement: Nullable<HTMLElement>): Nullable<HTMLElement> {
+  if (!anchorElement) {
+    return toNullable(globalThis.document?.body)
+  }
+
+  const modalInteractionLayer = anchorElement.closest<HTMLElement>(ModalInteractionLayerSelector)
+  if (isPresent(modalInteractionLayer)) return modalInteractionLayer
+
+  return anchorElement.ownerDocument.body
+}
+
 function isElementNodeForTarget(target: Nullable<EventTarget>, element: Nullable<HTMLElement>): target is Node {
   const ownerWindow = getElementWindow(element)
   return target instanceof (ownerWindow as Window & { Node: typeof Node }).Node
@@ -106,11 +119,16 @@ function getPosition(
   side: PopoverSide,
   align: PopoverAlign,
   sideOffset: number,
-  viewportPadding: number
+  viewportPadding: number,
+  portalElement: HTMLElement
 ): CSSProperties {
   const ownerWindow = getElementWindow(anchorElement)
   const anchorRect = anchorElement.getBoundingClientRect()
   const contentRect = contentElement.getBoundingClientRect()
+  const isBodyPortal = portalElement === ownerWindow.document.body
+  const portalRect = optionalWhen(!isBodyPortal, portalElement.getBoundingClientRect())
+  const originLeft = isPresent(portalRect) ? portalRect.left : 0
+  const originTop = isPresent(portalRect) ? portalRect.top : 0
   const maxAvailableWidth = ownerWindow.innerWidth - viewportPadding * 2
   const contentWidth =
     widthStrategy === 'anchor'
@@ -145,12 +163,16 @@ function getPosition(
   }
 
   return {
-    left: clamp(left, viewportPadding, ownerWindow.innerWidth - contentWidth - viewportPadding),
+    left:
+      clamp(left, viewportPadding, ownerWindow.innerWidth - contentWidth - viewportPadding) -
+      originLeft,
     maxWidth: optionalWhen((widthStrategy === 'adaptive'), maxAvailableWidth),
     minWidth:
       optionalWhen((widthStrategy === 'anchor' || widthStrategy === 'adaptive'), anchorRect.width),
-    position: 'fixed',
-    top: clamp(top, viewportPadding, ownerWindow.innerHeight - contentHeight - viewportPadding),
+    position: isBodyPortal ? 'fixed' : 'absolute',
+    top:
+      clamp(top, viewportPadding, ownerWindow.innerHeight - contentHeight - viewportPadding) -
+      originTop,
     width: optionalWhen((widthStrategy === 'anchor'), anchorRect.width),
   }
 }
@@ -229,6 +251,7 @@ export const PopoverContent = forwardRef<HTMLDivElement, PopoverContentProps>(
       visibility: 'hidden',
     })
     const wasOpenRef = useRef(open)
+    const portalElement = getPopoverPortalElement(anchorElement)
     const composedRef = useMemo(
       () => composeRefs<HTMLDivElement>(ref, setContentElement),
       [ref, setContentElement]
@@ -239,7 +262,7 @@ export const PopoverContent = forwardRef<HTMLDivElement, PopoverContentProps>(
     const onOpenChangeLatest = useLatest(onOpenChange)
 
     const updatePosition = useCallback((): void => {
-      if (!anchorElement || !contentElement) return
+      if (!anchorElement || !contentElement || !portalElement) return
 
       setPositionStyle(
         getPosition(
@@ -249,10 +272,20 @@ export const PopoverContent = forwardRef<HTMLDivElement, PopoverContentProps>(
           side,
           align,
           sideOffset,
-          viewportPadding
+          viewportPadding,
+          portalElement
         )
       )
-    }, [align, anchorElement, contentElement, side, sideOffset, viewportPadding, widthStrategy])
+    }, [
+      align,
+      anchorElement,
+      contentElement,
+      portalElement,
+      side,
+      sideOffset,
+      viewportPadding,
+      widthStrategy,
+    ])
 
     const handleInteractPointerDown = useMemoizedFn((event: PointerEvent): void => {
       const target = event.target
@@ -330,7 +363,7 @@ export const PopoverContent = forwardRef<HTMLDivElement, PopoverContentProps>(
       wasOpenRef.current = open
     }, [anchorElement, open])
 
-    if (!open) return null
+    if (!open || !portalElement) return null
 
     return createPortal(
       <div
@@ -345,7 +378,7 @@ export const PopoverContent = forwardRef<HTMLDivElement, PopoverContentProps>(
       >
         {children}
       </div>,
-      anchorElement?.ownerDocument.body ?? document.body
+      portalElement
     )
   }
 )

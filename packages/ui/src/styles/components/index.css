@@ -6,6 +6,7 @@
 @import './primitives/breadcrumb.css';
 @import './primitives/hover-reveal-row.css';
 @import './primitives/button.css';
+@import './primitives/calendar.css';
 @import './primitives/icon-button.css';
 @import './primitives/card.css';
 @import './primitives/cascading-menu.css';
@@ -51,6 +52,7 @@
 @import './primitives/tag.css';
 @import './primitives/text.css';
 @import './primitives/textarea.css';
+@import './primitives/time-picker.css';
 @import './primitives/title.css';
 @import './primitives/tooltip.css';
 @import './primitives/transient-popup.css';

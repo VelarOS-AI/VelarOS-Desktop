@@ -11,16 +11,32 @@ export default defineComponentLibraryEntry({
   entryOrder: 10,
   entry: {
     id: 'fields',
-    name: 'Input / Select / Textarea / NumberInput / Picker',
+    name: 'Input / Select / Textarea / NumberInput / Picker / Calendar / TimePicker',
     layer: 'UI',
     status: 'ready',
     domain: 'Main window',
     source: '@velaros/ui',
     usage:
-      'Dense settings forms: MemoryEditDialog uses Select + Textarea with size="sm"; Memory/Skill panels use Input inside AnchoredPopover search surfaces. Model, system and memory overview rows reuse the same primitives—see Recommended usage for source index.',
-    avoid: 'Keep IPC DTOs out of raw inputs; map to view models in hooks/settings before rendering.',
+      'Dense settings forms: MemoryEditDialog uses Select + Textarea with size="sm"; Memory/Skill panels use Input inside AnchoredPopover search surfaces. Scheduled tasks compose CalendarDatePicker + TimePicker instead of native datetime popovers. Model, system and memory overview rows reuse the same primitives—see Recommended usage for source index.',
+    avoid:
+      'Keep IPC DTOs out of raw inputs; map to view models in hooks/settings before rendering.',
     recommendations: fieldRecommendations,
-    apiComponents: ['Input', 'Select', 'Textarea', 'NumberInput', 'Picker'],
-    examples: [{ id: 'input-extensions', label: 'Numeric / picker helpers', node: <InputExtensionExamples /> }],
+    apiComponents: [
+      'Input',
+      'Select',
+      'Textarea',
+      'NumberInput',
+      'Picker',
+      'Calendar',
+      'CalendarDatePicker',
+      'TimePicker',
+    ],
+    examples: [
+      {
+        id: 'input-extensions',
+        label: 'Numeric / picker helpers',
+        node: <InputExtensionExamples />,
+      },
+    ],
   },
 })

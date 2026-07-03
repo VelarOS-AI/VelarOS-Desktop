@@ -10,12 +10,13 @@ import {
 
 import { ChatConversationSkeleton } from '@components/chat/conversation/cards/ChatConversationSkeleton'
 
+import TasksPage from '../TasksPage'
+
 import { definePage, type PageDefinition } from './pageTypes'
 
 const LazyChatPage = lazy(() => import('../ChatPage'))
 const LazyWorkbenchPage = lazy(() => import('../WorkbenchPage'))
 const LazyMemoryPage = lazy(() => import('../MemoryPage'))
-const LazyTasksPage = lazy(() => import('../TasksPage'))
 const LazySettingsPage = lazy(() => import('../SettingsPage'))
 
 export const PageDefinitionList = [
@@ -75,11 +76,7 @@ export const PageDefinitionList = [
     icon: ListChecksIcon,
     order: 25,
     showInSidebar: true,
-    render: () => (
-      <Suspense fallback={null}>
-        <LazyTasksPage />
-      </Suspense>
-    ),
+    render: () => <TasksPage />,
   }),
   definePage({
     id: 'devWorkbench',

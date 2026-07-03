@@ -162,9 +162,7 @@ export const rendererIpc = {
     abortChat: (input) =>
       invokeIpc(
         IpcChannel.Chat_Abort,
-        isString(input)
-          ? { sessionId: input }
-          : { sessionId: input.sessionId }
+        isString(input) ? { sessionId: input } : { sessionId: input.sessionId }
       ),
     translateThinking: (request) => invokeIpc(IpcChannel.Chat_TranslateThinking, request),
     compactChatContext: (request) => invokeIpc(IpcChannel.Chat_CompactContext, request),
@@ -178,8 +176,7 @@ export const rendererIpc = {
     loadFolderRegistry: () => invokeIpc(IpcChannel.Chat_LoadFolderRegistry),
     searchSessions: (request) => invokeIpc(IpcChannel.Chat_SearchSessions, request),
     loadOlderMessages: (request) => invokeIpc(IpcChannel.Chat_LoadOlderMessages, request),
-    loadWorkerThreadDetail: (request) =>
-      invokeIpc(IpcChannel.Chat_LoadWorkerThreadDetail, request),
+    loadWorkerThreadDetail: (request) => invokeIpc(IpcChannel.Chat_LoadWorkerThreadDetail, request),
     persistChatSessionWorkspacePayloads: (request) =>
       invokeIpc(IpcChannel.Chat_PersistSessionWorkspacePayloads, request),
     persistChatSessionWorkspacePayloadsSync: (request) =>
@@ -189,9 +186,7 @@ export const rendererIpc = {
     getChatContextRetrievalIndexDiagnostics: (input) =>
       invokeIpc(
         IpcChannel.Chat_GetContextRetrievalIndexDiagnostics,
-        isString(input)
-          ? { sessionId: input }
-          : { sessionId: input.sessionId }
+        isString(input) ? { sessionId: input } : { sessionId: input.sessionId }
       ),
     getWorkspaceCrewPresenceSnapshot: (sessionId) =>
       invokeIpc(IpcChannel.Chat_GetWorkspaceCrewPresenceSnapshot, { sessionId }),
@@ -264,8 +259,7 @@ export const rendererIpc = {
   },
   hooks: {
     listVelarHookEvents: (query?) => invokeIpc(IpcChannel.VelarHooks_ListEvents, query),
-    invokeVelarHookCommand: (command) =>
-      invokeIpc(IpcChannel.VelarHooks_InvokeCommand, command),
+    invokeVelarHookCommand: (command) => invokeIpc(IpcChannel.VelarHooks_InvokeCommand, command),
   },
   devWorkbench: {
     ...devWorkbenchIpc,
@@ -299,6 +293,16 @@ export const rendererIpc = {
       invokeIpc(IpcChannel.System_SetAppResourcePluginEnabled, request),
     onAppResourcePluginsChanged: (listener) =>
       onIpc(IpcChannel.System_AppResourcePluginsChanged, listener),
+    listSkills: () => invokeIpc(IpcChannel.Skill_List),
+    readSkill: (request) => invokeIpc(IpcChannel.Skill_Read, request),
+    deleteSkill: (request) => invokeIpc(IpcChannel.Skill_Delete, request),
+    importSkillFile: () => invokeIpc(IpcChannel.Skill_ImportFile),
+    exportSkillFile: (request) => invokeIpc(IpcChannel.Skill_ExportFile, request),
+    revealSkillInFolder: (request) => invokeIpc(IpcChannel.Skill_RevealInFolder, request),
+    listSkillMarket: () => invokeIpc(IpcChannel.Skill_ListMarket),
+    installSkillFromMarket: (request) => invokeIpc(IpcChannel.Skill_InstallFromMarket, request),
+    onSkillsChanged: (listener) => onIpc(IpcChannel.Skill_Changed, listener),
+    onSkillMarketChanged: (listener) => onIpc(IpcChannel.Skill_MarketChanged, listener),
     listMemories: (options?) => invokeIpc(IpcChannel.Memory_List, options),
     searchMemories: (query, options) => invokeIpc(IpcChannel.Memory_Search, query, options),
     getMemory: (id) => invokeIpc(IpcChannel.Memory_Get, id),
@@ -339,7 +343,8 @@ export const rendererIpc = {
     saveCustomAgent: (request) => invokeIpc(IpcChannel.CustomAgent_Save, request),
     deleteCustomAgent: (request) => invokeIpc(IpcChannel.CustomAgent_Delete, request),
     importCustomAgentFile: () => invokeIpc(IpcChannel.CustomAgent_ImportFile),
-    revealCustomAgentInFolder: (request) => invokeIpc(IpcChannel.CustomAgent_RevealInFolder, request),
+    revealCustomAgentInFolder: (request) =>
+      invokeIpc(IpcChannel.CustomAgent_RevealInFolder, request),
     listCustomAgentMarket: () => invokeIpc(IpcChannel.CustomAgent_ListMarket),
     installCustomAgentFromMarket: (request) =>
       invokeIpc(IpcChannel.CustomAgent_InstallFromMarket, request),
@@ -425,8 +430,7 @@ export const rendererIpc = {
       invokeIpc(IpcChannel.System_EnterBrowserSite, { sessionId, url }),
     leaveBrowserSite: (sessionId) => invokeIpc(IpcChannel.System_LeaveBrowserSite, { sessionId }),
     onBrowserSiteChanged: (listener) => onIpc(IpcChannel.System_BrowserSiteChanged, listener),
-    onWorkspaceRootsChanged: (listener) =>
-      onIpc(IpcChannel.System_WorkspaceRootsChanged, listener),
+    onWorkspaceRootsChanged: (listener) => onIpc(IpcChannel.System_WorkspaceRootsChanged, listener),
     onWorkspaceFilesChanged: (listener) => onIpc(IpcChannel.System_WorkspaceFilesChanged, listener),
     rescanProjectDiscovery: (sessionId?) =>
       invokeIpc(

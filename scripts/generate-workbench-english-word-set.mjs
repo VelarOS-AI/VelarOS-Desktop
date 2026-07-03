@@ -1,15 +1,15 @@
 /**
- * Regenerates workbenchEnglishWordSet.ts from google-10000-english-no-swears.
- * Source: https://github.com/first20hours/google-10000-english (MIT)
+ * 从 google-10000-english-no-swears 重新生成 workbench 英文词表资产。
+ * 来源：https://github.com/first20hours/google-10000-english（MIT）
  */
 import { writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
-const outputPath = path.resolve(
+const assetOutputPath = path.resolve(
   __dirname,
-  '../src/renderer/src/features/workbench/models/editor/workbenchEnglishWordSet.ts'
+  '../src/renderer/src/features/workbench/models/editor/workbenchEnglishWords.txt'
 )
 
 const SOURCE_URL =
@@ -39,38 +39,5 @@ const words = (await response.text())
 
 const allWords = [...new Set([...words, ...TS_KEYWORDS])].sort()
 
-const lines = allWords.map((word) => `  '${word.replace(/'/g, "\\'")}',`).join('\n')
-
-const content = `/**
- * Compact English word set for workbench identifier spell-check.
- * Auto-generated from google-10000-english-no-swears (MIT, ~10k common words).
- * Regenerate: bun scripts/generate-workbench-english-word-set.mjs
- */
-export const WORKBENCH_ENGLISH_WORD_SET = new Set<string>([
-${lines}
-])
-
-export function isWorkbenchEnglishWord(word: string): boolean {
-  return WORKBENCH_ENGLISH_WORD_SET.has(word.toLowerCase())
-}
-
-/** True when the segment is a dictionary word or splits into two dictionary words (e.g. workspace). */
-export function isRecognizedEnglishSegment(segment: string): boolean {
-  const lower = segment.toLowerCase()
-  if (WORKBENCH_ENGLISH_WORD_SET.has(lower)) return true
-  if (lower.length < 6) return false
-
-  for (let splitAt = 3; splitAt <= lower.length - 3; splitAt++) {
-    const left = lower.slice(0, splitAt)
-    const right = lower.slice(splitAt)
-    if (WORKBENCH_ENGLISH_WORD_SET.has(left) && WORKBENCH_ENGLISH_WORD_SET.has(right)) {
-      return true
-    }
-  }
-
-  return false
-}
-`
-
-await writeFile(outputPath, content, 'utf8')
-console.log(`Wrote ${allWords.length} words to ${outputPath}`)
+await writeFile(assetOutputPath, `${allWords.join('\n')}\n`, 'utf8')
+console.log(`Wrote ${allWords.length} words to ${assetOutputPath}`)

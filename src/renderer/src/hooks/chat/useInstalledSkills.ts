@@ -14,7 +14,7 @@ export function useInstalledSkills(): SkillSummary[] {
 
   useEffect(() => {
     let disposed = false
-    void rendererIpc.skill.listSkills().then((result) => {
+    void rendererIpc.settings.listSkills().then((result) => {
       if (disposed) return
       Result.match(result, {
         ok: (list) => setSkills(list),
@@ -22,7 +22,7 @@ export function useInstalledSkills(): SkillSummary[] {
       })
     })
 
-    const unsubscribe = rendererIpc.skill.onSkillsChanged((list) => setSkills(list))
+    const unsubscribe = rendererIpc.settings.onSkillsChanged((list) => setSkills(list))
     return () => {
       disposed = true
       unsubscribe()

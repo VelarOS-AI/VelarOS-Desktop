@@ -25,6 +25,22 @@ function shanghai(y: number, m: number, d: number, h: number, min = 0): number {
   return Date.UTC(y, m - 1, d, h - 8, min, 0)
 }
 
+function getZonedPart(ms: number, timezone: string, partName: string): string {
+  const part = new Intl.DateTimeFormat('en-US', {
+    timeZone: timezone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hourCycle: 'h23',
+  })
+    .formatToParts(new Date(ms))
+    .find((item) => item.type === partName)
+  return part?.value ?? ''
+}
+
 function rrule(body: string, startAt: number, endAt?: number): ScheduledTaskRRuleSchedule {
   return { kind: 'rrule', rrule: body, timezone: TZ, startAt, endAt: endAt ?? null }
 }
@@ -49,6 +65,43 @@ test('computeNextRunAt(rrule every 15 min) aligns to the anchor', () => {
   const schedule = rrule('FREQ=MINUTELY;INTERVAL=15', anchor)
   const from = shanghai(2026, 6, 18, 9, 7)
   assert.equal(computeNextRunAt(schedule, from), shanghai(2026, 6, 18, 9, 15))
+})
+
+test('computeNextRunAt(rrule) skips a DST gap hour without exhausting candidate search', () => {
+  const cases = [
+    {
+      timezone: 'America/New_York',
+      startAt: Date.UTC(2026, 2, 7, 7, 0), // 2026-03-07 02:00 EST。
+      from: Date.UTC(2026, 2, 7, 7, 59), // 紧跟前一个有效 02:59 之后。
+      expected: Date.UTC(2026, 2, 9, 6, 0), // 2026-03-09 02:00 EDT。
+    },
+    {
+      timezone: 'Europe/Berlin',
+      startAt: Date.UTC(2026, 2, 28, 1, 0), // 2026-03-28 02:00 CET。
+      from: Date.UTC(2026, 2, 28, 1, 59),
+      expected: Date.UTC(2026, 2, 30, 0, 0), // 2026-03-30 02:00 CEST。
+    },
+    {
+      timezone: 'Australia/Sydney',
+      startAt: Date.UTC(2026, 9, 3, 16, 0), // 2026-10-04 02:00 AEST。
+      from: Date.UTC(2026, 9, 3, 16, 59),
+      expected: Date.UTC(2026, 9, 4, 15, 0), // 2026-10-05 02:00 AEDT。
+    },
+  ]
+
+  for (const item of cases) {
+    const schedule: ScheduledTaskRRuleSchedule = {
+      kind: 'rrule',
+      rrule: 'FREQ=MINUTELY;INTERVAL=1;BYHOUR=2;BYSECOND=0',
+      timezone: item.timezone,
+      startAt: item.startAt,
+      endAt: null,
+    }
+    const next = computeNextRunAt(schedule, item.from)
+    assert.equal(next, item.expected, item.timezone)
+    assert.equal(getZonedPart(item.expected, item.timezone, 'hour'), '02', item.timezone)
+    assert.equal(getZonedPart(item.expected, item.timezone, 'minute'), '00', item.timezone)
+  }
 })
 
 test('computeNextRunAt(rrule weekly weekdays) picks the next weekday occurrence', () => {

@@ -62,3 +62,34 @@ test('SettingsPage delegates tab state and deep-link effects to settings hooks',
   assert.doesNotMatch(source, /@utils\/dom\/scroll\.utils/u)
   assert.doesNotMatch(source, /getSettingsFocusElement/u)
 })
+
+test('Tasks page is route-eager while its composer stays lazy', () => {
+  const pageDefinitions = readRendererFile('pages/registry/pageDefinitions.tsx')
+  const tasksPagePresentation = readRendererFile('features/tasks/TasksPagePresentation.tsx')
+
+  assert.match(pageDefinitions, /import TasksPage from ['"]\.\.\/TasksPage['"]/u)
+  assert.doesNotMatch(pageDefinitions, /const LazyTasksPage/u)
+  assert.doesNotMatch(
+    pageDefinitions,
+    /id:\s*['"]tasks['"][\s\S]*?<Suspense\s+fallback=\{null\}>[\s\S]*?<LazyTasksPage/u
+  )
+  assert.match(pageDefinitions, /id:\s*['"]tasks['"][\s\S]*?<TasksPage\s*\/>/u)
+
+  assert.match(tasksPagePresentation, /\blazy\(/u)
+  assert.match(
+    tasksPagePresentation,
+    /import\(['"]\.\/components\/ScheduledTaskComposerDialog['"]\)/u
+  )
+  assert.match(
+    tasksPagePresentation,
+    /import\s+type\s+\{\s*ScheduledTaskComposerState\s*\}\s+from\s+['"]\.\/components\/ScheduledTaskComposerDialog['"]/u
+  )
+  assert.doesNotMatch(
+    tasksPagePresentation,
+    /import\s+\{\s*ScheduledTaskComposerDialog[\s\S]*?\}\s+from\s+['"]\.\/components\/ScheduledTaskComposerDialog['"]/u
+  )
+  assert.match(
+    tasksPagePresentation,
+    /formState\.mode !== 'closed' &&[\s\S]*?<Suspense fallback=\{null\}>[\s\S]*?<LazyScheduledTaskComposerDialog/u
+  )
+})
