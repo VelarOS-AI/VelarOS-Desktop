@@ -11,6 +11,7 @@ import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import type {
   AppLocale,
   ChatDevSessionUpsertEvent,
+  ChatHookProvideGuidanceEvent,
   ChatHookSendTaskEvent,
   ChatMessage,
   SerializedMessage,
@@ -235,6 +236,33 @@ export function useChatGatewayBridges({
       })
   })
 
+  /** hook provide_guidance:把引导消息落进目标会话页(内核 steer 由主进程完成,这里只管可见+持久化)。 */
+  const handleHookProvideGuidance = useMemoizedFn((event: ChatHookProvideGuidanceEvent): void => {
+    const messageText = event.message.trim()
+    if (messageText.isBlank) return
+    const targetSession = resolveHookTargetMemberSession(getChatState(), event)
+    if (!targetSession) {
+      log.warn('hook guidance dropped: target session not found', { sessionId: event.sessionId })
+      return
+    }
+    if (targetSession.messages.some((message) => message.id === event.messageId)) return
+
+    const guidanceMessage: ChatMessage = {
+      id: event.messageId,
+      role: 'user',
+      runId: genRunId(),
+      turnId: undefined,
+      blocks: [makeTextBlock(messageText)],
+      timestamp: event.timestamp || Date.now(),
+    }
+    updateChatSession(targetSession.id, (session) => ({
+      ...session,
+      messages: [...session.messages, guidanceMessage],
+      updatedAt: Date.now(),
+    }))
+    bumpChatConversationVersion()
+  })
+
   const upsertGatewayDevSession = useMemoizedFn((event: ChatDevSessionUpsertEvent): void => {
     const timestamp = Date.now()
     const sessionExists = getChatState().sessions.some(
@@ -309,4 +337,9 @@ export function useChatGatewayBridges({
 
     return rendererIpc.chat.onHookSendTask(handleHookSendTask)
   }, [handleHookSendTask, isDiskSessionHydrated])
+
+  useEffect(() => {
+    if (!isDiskSessionHydrated) return
+    return rendererIpc.chat.onHookProvideGuidance(handleHookProvideGuidance)
+  }, [handleHookProvideGuidance, isDiskSessionHydrated])
 }

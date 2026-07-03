@@ -27,6 +27,7 @@ import type {
   ChatContextRetrievalIndexDiagnosticsRequest,
   ChatDevSessionUpsertEvent,
   ChatFolderRegistrySnapshot,
+  ChatHookProvideGuidanceEvent,
   ChatHookSendTaskEvent,
   ChatLoadOlderMessagesRequest,
   ChatLoadOlderMessagesResponse,
@@ -443,6 +444,7 @@ export interface RendererIpcMethodTable {
   onStreamEvent: (cb: (envelope: ChatStreamEventEnvelope) => void) => () => void
   onDevSessionUpsert: (cb: (event: ChatDevSessionUpsertEvent) => void) => () => void
   onHookSendTask: (cb: (event: ChatHookSendTaskEvent) => void) => () => void
+  onHookProvideGuidance: (cb: (event: ChatHookProvideGuidanceEvent) => void) => () => void
   getChatStreamSnapshots: (request?: ChatStreamSnapshotRequest) => Promise<ChatStreamSnapshot[]>
   onBrowserSiteChanged: (cb: (event: SystemBrowserSiteChangedEvent) => void) => () => void
 
@@ -761,6 +763,7 @@ export interface RendererIpcApi {
     | 'onStreamEvent'
     | 'onDevSessionUpsert'
     | 'onHookSendTask'
+    | 'onHookProvideGuidance'
     | 'getChatStreamSnapshots'
     | 'onMemoryBackgroundJobFinished'
     | 'createMemoryFromChatQa'

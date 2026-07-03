@@ -1534,6 +1534,11 @@ export interface BrowserPerformanceTraceStartOptions {
 
 export interface BrowserPerformanceTraceStopResult {
   url: string
+  /**
+   * 每个 insight set 的顶层 Core Web Vitals 紧凑摘要（如 `NAVIGATION_0: LCP 258 ms, CLS 0.00`）。
+   * 从完整 summary 抽出,保证即使 summary 被折叠也能第一眼看到关键指标。
+   */
+  keyMetrics: string
   /** DevTools trace 引擎生成的整体摘要（含 CWV 指标与可用 insight 清单）。 */
   summary: string
   /** 可传给 analyze_insight 的 insightSetId 列表。 */

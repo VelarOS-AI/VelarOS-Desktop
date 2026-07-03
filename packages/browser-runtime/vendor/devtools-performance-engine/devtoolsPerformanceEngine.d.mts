@@ -54,3 +54,22 @@ export class PerformanceInsightFormatter {
   constructor(focus: DevtoolsAgentFocus, insight: unknown, deviceScope?: unknown)
   formatInsight(): string
 }
+
+/** i18n 引导面：insight runner 依赖 locale 初始化，未引导会整体抛错。 */
+export namespace I18n {
+  namespace DevToolsLocale {
+    const DevToolsLocale: {
+      instance(options: {
+        create: boolean
+        data: {
+          navigatorLanguage: string
+          settingLanguage: string
+          lookupClosestDevToolsLocale: (locale: string) => string
+        }
+      }): unknown
+    }
+  }
+  namespace i18n {
+    function registerLocaleDataForTest(locale: string, data: Record<string, unknown>): void
+  }
+}

@@ -31,6 +31,7 @@ import type {
   ChatContextRetrievalIndexDiagnosticsRequest,
   ChatDevSessionUpsertEvent,
   ChatFolderRegistrySnapshot,
+  ChatHookProvideGuidanceEvent,
   ChatHookSendTaskEvent,
   ChatLoadOlderMessagesRequest,
   ChatLoadOlderMessagesResponse,
@@ -915,6 +916,7 @@ export type IpcEventContracts = {
   [IpcChannel.Chat_StreamEvent]: IpcEventContract<ChatStreamEventEnvelope>
   [IpcChannel.Chat_DevSessionUpsert]: IpcEventContract<ChatDevSessionUpsertEvent>
   [IpcChannel.Chat_HookSendTask]: IpcEventContract<ChatHookSendTaskEvent>
+  [IpcChannel.Chat_HookProvideGuidance]: IpcEventContract<ChatHookProvideGuidanceEvent>
   [IpcChannel.Chat_WorkspaceCrewDebugSnapshotChanged]: IpcEventContract<ChatWorkspaceCrewDebugSnapshotChangedEvent>
   [IpcChannel.DevWorkbench_LedgerChanged]: IpcEventContract<DevWorkbenchLedgerChangedEvent>
   [IpcChannel.Memory_BackgroundJobFinished]: IpcEventContract<MemoryBackgroundJobFinishedEvent>

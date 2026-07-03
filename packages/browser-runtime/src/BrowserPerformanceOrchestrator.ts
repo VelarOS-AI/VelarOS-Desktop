@@ -158,6 +158,7 @@ export class BrowserPerformanceOrchestrator {
 
     return {
       url: state.url,
+      keyMetrics: extractKeyMetricsFromSummary(summary),
       summary,
       insightSetIds: recording.insightSetIds,
       rawTracePath: tracePath,
@@ -251,4 +252,44 @@ export class BrowserPerformanceOrchestrator {
     if (!Number.isFinite(value) || value < 0) return DefaultTraceAutoStopMs
     return Math.min(60_000, Math.max(1_000, Math.round(value)))
   }
+}
+
+/**
+ * 从 DevTools trace 摘要里抽出每个 insight set 的顶层 Core Web Vitals。
+ *
+ * 摘要格式稳定:`## insight set id: X` 分段,顶层指标是 2 空格缩进的 `- LCP: …`
+ * (4 空格缩进的是 LCP breakdown 子项,不取)。抽成紧凑一行,保证 summary 被折叠时
+ * 关键数值仍可见,避免 agent 反复 recall 去 summary blob 里挖 CLS/INP。
+ */
+export function extractKeyMetricsFromSummary(summary: string): string {
+  const sections: string[] = []
+  let currentSet: Nullable<string> = null
+  let metrics: string[] = []
+
+  const flush = (): void => {
+    if (currentSet && metrics.length > 0) {
+      sections.push(`${currentSet}: ${metrics.join(', ')}`)
+    }
+    metrics = []
+  }
+
+  for (const line of summary.split('\n')) {
+    const setMatch = /^##\s*insight set id:\s*(.+)$/.exec(line)
+    if (setMatch) {
+      flush()
+      currentSet = setMatch[1]!.trim()
+      continue
+    }
+    // 顶层 CWV:恰好 2 空格 + `- NAME: value`(排除 4 空格的 breakdown 子项)。
+    const metricMatch = /^ {2}-\s*(LCP|CLS|INP|FCP|TTFB):\s*(.+)$/.exec(line)
+    if (metricMatch) {
+      const name = metricMatch[1]!
+      // 去掉 event/nodeId 等尾部细节,只留数值。
+      const value = metricMatch[2]!.replace(/,\s*(event|nodeId|bounds):.*$/, '').trim()
+      metrics.push(`${name} ${value}`)
+    }
+  }
+  flush()
+
+  return sections.length > 0 ? sections.join(' | ') : '(未从摘要解析到 Core Web Vitals)'
 }

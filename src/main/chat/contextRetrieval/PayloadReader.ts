@@ -421,14 +421,14 @@ class ContextRetrievalPayloadReader {
     if (handleId.startsWith(this.toolPayloadHandlePrefix)) {
       const toolCallId = handleId.slice(this.toolPayloadHandlePrefix.length)
       const directLookup = await this.loadDirectToolPayload(sessionId, toolCallId)
-      if (directLookup.checked) return directLookup.payload
-        ? {
-            payload: directLookup.payload,
-            storageKey: toolCallId,
-            toolCallId,
-            payloadRef: toNullable(directLookup.payload.payloadRef),
-          }
-        : null
+      if (directLookup.payload) return {
+          payload: directLookup.payload,
+          storageKey: toolCallId,
+          toolCallId,
+          payloadRef: toNullable(directLookup.payload.payloadRef),
+        }
+      // 直查未命中不能判死:折叠写入的条目键是 payloadRef(ctx-payload:*)，
+      // toolCallId 存在 value 里，落到下方快照扫描按 value 匹配。
     }
 
     if (handleId.startsWith(this.contentAddressedPayloadRefPrefix)) {
@@ -470,15 +470,24 @@ class ContextRetrievalPayloadReader {
     if (handleId.startsWith(this.toolPayloadHandlePrefix)) {
       const toolCallId = handleId.slice(this.toolPayloadHandlePrefix.length)
       const payload = snapshot.toolResults[toolCallId]
+      if (payload) return {
+          payload,
+          storageKey: toolCallId,
+          toolCallId,
+          payloadRef: toNullable(payload.payloadRef),
+        }
 
-      return payload
-        ? {
-            payload,
-            storageKey: toolCallId,
-            toolCallId,
-            payloadRef: toNullable(payload.payloadRef),
-          }
-        : null
+      // 键未命中时按 value.toolCallId 匹配（折叠条目以 payloadRef 为键）。
+      for (const [storageKey, stored] of Object.entries(snapshot.toolResults)) {
+        if (stored.toolCallId !== toolCallId) continue
+        return {
+          payload: stored,
+          storageKey,
+          toolCallId,
+          payloadRef: toNullable(stored.payloadRef ?? storageKey),
+        }
+      }
+      return null
     }
 
     if (!handleId.startsWith(this.contentAddressedPayloadRefPrefix)) return null

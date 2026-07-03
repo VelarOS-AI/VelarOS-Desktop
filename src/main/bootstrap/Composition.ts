@@ -289,16 +289,28 @@ function createVelarHookCommandGateway(
       }
     },
     provideGuidance: async (command) => {
+      const messageId = command.id?.trim() || `hook-guidance:${randomUUID()}`
+      const timestamp = Date.now()
       await chatService.handleProvideGuidance({
         sessionId: command.sessionId.trim(),
         message: {
-          messageId: command.id?.trim() || `hook-guidance:${randomUUID()}`,
-          timestamp: Date.now(),
+          messageId,
+          timestamp,
           role: 'user',
           textBlocks: [command.message.trim()],
           toolCalls: [],
         },
       })
+      // steer 只进内核;同步广播给 renderer 让引导消息落进会话页(可见+持久化)。
+      const guidanceWindow = getVelarHookTargetWindow()
+      if (guidanceWindow) {
+        typedIpc.renderer.send(guidanceWindow.webContents, IpcChannel.Chat_HookProvideGuidance, {
+          sessionId: command.sessionId.trim(),
+          messageId,
+          message: command.message.trim(),
+          timestamp,
+        })
+      }
       return {
         delivered: true,
       }

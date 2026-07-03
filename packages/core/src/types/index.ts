@@ -1249,6 +1249,14 @@ export interface ChatHookSendTaskEvent {
   config?: VelarHookSendTaskConfig
 }
 
+/** hook provide_guidance：向运行中的会话追加用户引导（renderer 负责入会话+持久化）。 */
+export interface ChatHookProvideGuidanceEvent {
+  sessionId: string
+  messageId: string
+  message: string
+  timestamp: number
+}
+
 export type BackendLogNotificationLevel = 'warn' | 'error' | 'fatal'
 export type BackendLogNotificationTone = 'warning' | 'error'
 

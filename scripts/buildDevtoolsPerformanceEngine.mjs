@@ -30,6 +30,20 @@ const vendorDir = join(
   'packages/browser-runtime/vendor/devtools-performance-engine'
 )
 
+function disableLegacyModuleDynamicImport(bundle) {
+  const legacyDynamicImport =
+    /loadLegacyModule\(([A-Za-z_$][\w$]*)\)\{return console\.log\("Loading legacy module: "\+\1\),import\(`\.\.\/\.\.\/\$\{\1\}`\)\.then\(([A-Za-z_$][\w$]*)=>\(console\.log\("Loaded legacy module: "\+\1\),\2\)\)\}/u
+  const next = bundle.replace(
+    legacyDynamicImport,
+    (_match, modulePath) =>
+      `loadLegacyModule(${modulePath}){return Promise.reject(new Error("DevTools legacy module loading is disabled in VelarOS trace engine: "+${modulePath}))}`
+  )
+  if (next === bundle) {
+    throw new Error('DevTools legacy module dynamic import pattern was not found.')
+  }
+  return next
+}
+
 async function downloadTarball(workDir) {
   let lastError = null
   for (const registry of REGISTRIES) {
@@ -108,6 +122,8 @@ async function writeEntry(workDir, packageRoot) {
       `export { PerformanceInsightFormatter } from '${frontEnd}/models/ai_assistance/data_formatters/PerformanceInsightFormatter.js'`,
       `export { PerformanceTraceFormatter } from '${frontEnd}/models/ai_assistance/data_formatters/PerformanceTraceFormatter.js'`,
       `export { AgentFocus } from '${frontEnd}/models/ai_assistance/performance/AIContext.js'`,
+      '// i18n 引导所需（insight runner 依赖 i18nString，未初始化 locale 会整体抛错→model 变空）。',
+      `export * as I18n from '${frontEnd}/core/i18n/i18n.js'`,
       '',
     ].join('\n'),
     'utf8'
@@ -152,7 +168,8 @@ async function main() {
       { stdio: 'inherit' }
     )
 
-    const bundle = await readFile(outfile, 'utf8')
+    const bundle = disableLegacyModuleDynamicImport(await readFile(outfile, 'utf8'))
+    await writeFile(outfile, bundle, 'utf8')
     console.log(`done: ${outfile} (${(bundle.length / 1048576).toFixed(2)} MB)`)
   } finally {
     await rm(workDir, { recursive: true, force: true })

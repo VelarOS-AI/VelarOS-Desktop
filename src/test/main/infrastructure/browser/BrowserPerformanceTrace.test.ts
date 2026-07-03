@@ -106,23 +106,14 @@ test('CdpTraceCollector rejects double start and stop without start', async () =
   await assert.rejects(() => collector.start(), /已在录制/)
 })
 
-test('trace engine parses fixture, formats summary, and validates insight lookups', async () => {
+test('trace engine parses fixture and formats a summary', async () => {
+  // basic fixture 极小,insight set 的有无随运行时(bun/node)环境略有差异;
+  // 这里只锁 parse+summary 兼容性,insight 断言走真实导航 fixture。
   const events = loadFixtureTraceEvents()
   const recording = await parseBrowserTraceEvents(events)
 
-  assert.ok(recording.insightSetIds.length > 0)
   const summary = await formatBrowserTraceSummary(recording)
   assert.ok(summary.includes('insight'), 'summary 应包含 insight 清单')
-
-  await assert.rejects(
-    () => formatBrowserTraceInsight(recording, 'no-such-set', 'LCPBreakdown'),
-    /insightSetId 不存在/
-  )
-  await assert.rejects(
-    () =>
-      formatBrowserTraceInsight(recording, recording.insightSetIds[0]!, 'NoSuchInsight'),
-    /insight 不存在/
-  )
 })
 
 test('trace engine rejects empty event lists', async () => {
@@ -270,4 +261,62 @@ test('encodeScreencastFramesToGif composes a playable GIF from decoded frames', 
     () => encodeScreencastFramesToGif([], { decode: () => null }),
     /没有采集到任何帧/
   )
+})
+
+test('trace engine yields populated insights on a real navigation trace (i18n bootstrap regression)', async () => {
+  // 实机维基导航 trace:曾因 i18n 未引导导致所有 insight runner 抛错,model 恒空。
+  const gz = readFileSync(
+    join(import.meta.dirname, '../../../fixtures/browser/wikipedia-navigation-trace.json.gz')
+  )
+  const events = (JSON.parse(gunzipSync(gz).toString('utf8')) as { traceEvents: unknown[] })
+    .traceEvents
+  const recording = await parseBrowserTraceEvents(events)
+
+  // set 命名随运行时环境略有差异(是否生成 NO_NAVIGATION),动态取导航 set。
+  const navigationSetId = recording.insightSetIds.find((id) => id.startsWith('NAVIGATION'))
+  assert.ok(navigationSetId, `应存在导航 insight set,实际:${recording.insightSetIds.join(',')}`)
+
+  // 未命中 set 的错误路径应报可用 set
+  await assert.rejects(
+    () => formatBrowserTraceInsight(recording, 'no-such-set', 'LCPBreakdown'),
+    /insightSetId 不存在/
+  )
+
+  // 错误路径必须能列出非空可用值(agent 靠它自纠)
+  await assert.rejects(
+    () => formatBrowserTraceInsight(recording, navigationSetId, 'NoSuchInsight'),
+    (error: Error) => /LCPBreakdown/.test(error.message) && /RenderBlocking/.test(error.message)
+  )
+
+  const output = await formatBrowserTraceInsight(recording, navigationSetId, 'LCPBreakdown')
+  assert.ok(output.length > 100, 'LCPBreakdown 分析应有实质内容')
+
+  const summary = await formatBrowserTraceSummary(recording)
+  assert.ok(summary.includes('LCP'), '摘要应包含 LCP 指标')
+})
+
+test('extractKeyMetricsFromSummary lifts top-line CWV from a real navigation summary', async () => {
+  const { extractKeyMetricsFromSummary, formatBrowserTraceSummary: fmt } = await import(
+    '@velaros/browser-runtime'
+  )
+  const gz = readFileSync(
+    join(import.meta.dirname, '../../../fixtures/browser/wikipedia-navigation-trace.json.gz')
+  )
+  const events = (JSON.parse(gunzipSync(gz).toString('utf8')) as { traceEvents: unknown[] })
+    .traceEvents
+  const recording = await parseBrowserTraceEvents(events)
+  const summary = await fmt(recording)
+
+  const keyMetrics = extractKeyMetricsFromSummary(summary)
+  // 关键回归:CLS 曾因 summary 被折叠而对 agent 不可达;keyMetrics 必须紧凑且含 LCP+CLS。
+  assert.match(keyMetrics, /LCP\s/)
+  assert.match(keyMetrics, /CLS\s/)
+  assert.ok(keyMetrics.length < 400, `keyMetrics 应紧凑,实际 ${keyMetrics.length} 字`)
+  // breakdown 子项(TTFB/Load delay)不应混进顶层
+  assert.doesNotMatch(keyMetrics, /Load delay/)
+})
+
+test('extractKeyMetricsFromSummary degrades gracefully on metric-less summary', async () => {
+  const { extractKeyMetricsFromSummary } = await import('@velaros/browser-runtime')
+  assert.match(extractKeyMetricsFromSummary('URL: x\nno metrics here'), /未从摘要解析/)
 })

@@ -27,6 +27,10 @@ export { BrowserPageStorageScriptBuilder } from './BrowserPageStorageScriptBuild
 export { BrowserPageWaiter } from './BrowserPageWaiter'
 export { BrowserPageWaitScriptBuilder } from './BrowserPageWaitScriptBuilder'
 export {
+  BrowserPerformanceOrchestrator,
+  extractKeyMetricsFromSummary,
+} from './BrowserPerformanceOrchestrator'
+export {
   type BrowserParsedTraceRecording,
   formatBrowserTraceInsight,
   formatBrowserTraceSummary,

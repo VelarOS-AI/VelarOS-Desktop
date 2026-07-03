@@ -3,6 +3,7 @@ import { gzipSync } from 'node:zlib'
 import { AppError } from '@velaros/core/error'
 import { logRuntime } from '@velaros/core/logger'
 
+import type * as DevtoolsPerformanceEngineModule from '../vendor/devtools-performance-engine/devtoolsPerformanceEngine.mjs'
 import type {
   DevtoolsParsedTrace,
   DevtoolsTraceModel,
@@ -28,19 +29,40 @@ export interface BrowserTraceParseMetadata {
   networkThrottling?: string
 }
 
-type PerformanceEngineModule = typeof import(
-  '../vendor/devtools-performance-engine/devtoolsPerformanceEngine.mjs'
-)
+type PerformanceEngineModule = typeof DevtoolsPerformanceEngineModule
 
 let engineModulePromise: Nullable<Promise<PerformanceEngineModule>> = null
 let engineInstance: Nullable<DevtoolsTraceModel> = null
+let i18nBootstrapped = false
 
 const log = logRuntime.tag('BrowserPerformanceTraceEngine')
+
+/**
+ * i18n 引导（做法同 chrome-devtools-mcp 的 DevtoolsUtils）：
+ * insight runner 依赖 i18nString，locale 未初始化时每个 runner 都会抛错
+ * 并被引擎静默吞进 errors —— 表象是 insights.model 恒为空对象。
+ */
+function bootstrapEngineI18n(module: PerformanceEngineModule): void {
+  if (i18nBootstrapped) return
+  module.I18n.DevToolsLocale.DevToolsLocale.instance({
+    create: true,
+    data: {
+      navigatorLanguage: 'en-US',
+      settingLanguage: 'en-US',
+      lookupClosestDevToolsLocale: (locale) => locale,
+    },
+  })
+  module.I18n.i18n.registerLocaleDataForTest('en-US', {})
+  i18nBootstrapped = true
+}
 
 async function loadEngineModule(): Promise<PerformanceEngineModule> {
   engineModulePromise ??= import(
     '../vendor/devtools-performance-engine/devtoolsPerformanceEngine.mjs'
-  )
+  ).then((module) => {
+    bootstrapEngineI18n(module)
+    return module
+  })
   return engineModulePromise
 }
 

@@ -221,6 +221,7 @@ export const rendererIpc = {
     onStreamEvent: (listener) => onIpc(IpcChannel.Chat_StreamEvent, listener),
     onDevSessionUpsert: (listener) => onIpc(IpcChannel.Chat_DevSessionUpsert, listener),
     onHookSendTask: (listener) => onIpc(IpcChannel.Chat_HookSendTask, listener),
+    onHookProvideGuidance: (listener) => onIpc(IpcChannel.Chat_HookProvideGuidance, listener),
     getChatStreamSnapshots: (request?) => invokeIpc(IpcChannel.Chat_GetStreamSnapshots, request),
     onMemoryBackgroundJobFinished: (listener) =>
       onIpc(IpcChannel.Memory_BackgroundJobFinished, listener),
