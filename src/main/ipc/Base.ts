@@ -3,6 +3,7 @@ import type { IpcMainEvent, IpcMainInvokeEvent } from 'electron'
 import { Result, type Result as ResultValue } from '@velaros/core/result'
 import type { IpcRequestArgs, IpcRequestChannel, IpcResponse } from '@velaros/ipc'
 
+import { validateIpcRequestArgs } from './RequestValidation'
 import { assertTrustedIpcSender } from './SenderSecurity'
 import { typedIpc } from './TypedIpc'
 
@@ -67,13 +68,12 @@ abstract class IpcEndpoint implements IpcAdapter {
     typedIpc.main.handle(
       channel,
       (event, ...args: IpcRequestArgs<C>) =>
-        Result.wrap(
-          async (): Promise<Awaited<IpcResultResponseValue<C>>> => {
-            assertTrustedIpcSender(channel, event)
+        Result.wrap(async (): Promise<Awaited<IpcResultResponseValue<C>>> => {
+          assertTrustedIpcSender(channel, event)
+          const validatedArgs = validateIpcRequestArgs(channel, args)
 
-            return handler(event, ...args) as Promise<Awaited<IpcResultResponseValue<C>>>
-          }
-        ) as Promise<IpcResponse<C>>
+          return handler(event, ...validatedArgs) as Promise<Awaited<IpcResultResponseValue<C>>>
+        }) as Promise<IpcResponse<C>>
     )
   }
 
@@ -95,8 +95,9 @@ abstract class IpcEndpoint implements IpcAdapter {
   protected handleRaw<C extends IpcRequestChannel>(channel: C, handler: IpcRawHandler<C>): void {
     typedIpc.main.handle(channel, (event, ...args: IpcRequestArgs<C>) => {
       assertTrustedIpcSender(channel, event)
+      const validatedArgs = validateIpcRequestArgs(channel, args)
 
-      return handler(event, ...args)
+      return handler(event, ...validatedArgs)
     })
   }
 
@@ -104,7 +105,8 @@ abstract class IpcEndpoint implements IpcAdapter {
   protected handleSync<C extends IpcRequestChannel>(channel: C, handler: IpcSyncHandler<C>): void {
     typedIpc.main.on(channel, (event, ...args: IpcRequestArgs<C>) => {
       assertTrustedIpcSender(channel, event)
-      event.returnValue = handler(event, ...args)
+      const validatedArgs = validateIpcRequestArgs(channel, args)
+      event.returnValue = handler(event, ...validatedArgs)
     })
   }
 
@@ -116,8 +118,9 @@ abstract class IpcEndpoint implements IpcAdapter {
     typedIpc.main.on(channel, (event, ...args: IpcRequestArgs<C>) => {
       event.returnValue = Result.wrapSync(() => {
         assertTrustedIpcSender(channel, event)
+        const validatedArgs = validateIpcRequestArgs(channel, args)
 
-        return handler(event, ...args)
+        return handler(event, ...validatedArgs)
       })
     })
   }
