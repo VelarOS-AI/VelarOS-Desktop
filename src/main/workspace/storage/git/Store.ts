@@ -67,6 +67,11 @@ class GitStore {
     }
   }
 
+  /** 初始化当前工作区为 Git 仓库。 */
+  public async initializeRepository(): Promise<void> {
+    await this.gitCommandRunner.runGit(['init'])
+  }
+
   /** 快捷返回当前所有变更文件。 */
   public async listChangedFiles(): Promise<WorkspaceGitFileStatusEntry[]> {
     const status = await this.getStatus()

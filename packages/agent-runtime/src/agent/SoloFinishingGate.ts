@@ -3,7 +3,6 @@ import type { ModelMessage } from 'ai'
 import { AppError } from '@velaros/core/error'
 import type { ScopedLog } from '@velaros/core/logger'
 import type {
-  AutoVerificationMode,
   ExecutionTaskPlanStep,
   StreamTurnEndPayload,
 } from '@velaros/core/types'
@@ -26,7 +25,6 @@ interface RunSoloFinishingGateInput<
 > {
   turn: number
   history: ModelMessage[]
-  autoVerificationMode: AutoVerificationMode
   toolContext: TToolContext
   events: TEvents
   abortSignal: AbortSignal
@@ -35,13 +33,9 @@ interface RunSoloFinishingGateInput<
     mode: 'solo'
     phase: 'finishing'
     toolContext: TToolContext
-    autoVerificationMode: AutoVerificationMode
   }): Promise<string[]>
   runAutomaticVerification(input: {
-    mode: AutoVerificationMode
     toolContext: TToolContext
-    turn: number
-    events: TEvents
   }): Promise<AutoVerificationGateResult>
   consumeGuidance?: () => Nullable<ModelMessage> | Promise<Nullable<ModelMessage>>
   goalMode?: boolean
@@ -200,7 +194,6 @@ async function runSoloFinishingGate<
     mode: 'solo',
     phase: 'finishing',
     toolContext: input.toolContext,
-    autoVerificationMode: input.autoVerificationMode,
   })
   if (finishingReminders.length > 0) {
     for (const reminder of finishingReminders) {
@@ -212,10 +205,7 @@ async function runSoloFinishingGate<
   }
 
   const verificationGate = await input.runAutomaticVerification({
-    mode: input.autoVerificationMode,
     toolContext: input.toolContext,
-    turn: input.turn,
-    events: input.events,
   })
 
   if (verificationGate.followupMessage) {
@@ -227,7 +217,6 @@ async function runSoloFinishingGate<
 
   const snapshot = readCodingSessionSnapshot(input.toolContext, input.log)
   const finalReadiness = evaluateKernelFinalReadiness({
-    autoVerificationMode: input.autoVerificationMode,
     snapshot,
   })
   if (!finalReadiness.allowed && finalReadiness.followupMessage) {

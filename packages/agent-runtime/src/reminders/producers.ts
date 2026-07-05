@@ -1,10 +1,4 @@
-import { hasRelevantVerificationPaths } from '../coding/paths'
-
-import {
-  renderFailedVerificationReminder,
-  renderPostEditReminder,
-  renderVerificationReminder,
-} from './renderers'
+import { renderFailedVerificationReminder } from './renderers'
 import type { RuntimeReminderInput, RuntimeReminderProducer } from './types'
 
 function shouldSuppressRuntimeReminder(input: RuntimeReminderInput): boolean {
@@ -30,34 +24,9 @@ export const BUILT_IN_CODING_REMINDER_PRODUCER_IDS = {
  * 接入新提醒只需追加到这里。
  */
 export function createCodingReminderProducers(): RuntimeReminderProducer[] {
-  const postEditFinishing: RuntimeReminderProducer = {
-    id: BUILT_IN_CODING_REMINDER_PRODUCER_IDS.postEditFinishing,
-    triggers: ['finishing'],
-    priority: 200,
-    scope: 'per-edit-version',
-    capabilities: ['workspace-edit', 'workspace-inspect', 'workspace-execute'],
-    when: (input) => {
-      if (shouldSuppressRuntimeReminder(input)) return false
-
-      const { snapshot, autoVerificationMode } = input
-      if (!snapshot.hasWorkspaceEdits) return false
-
-      if (snapshot.reminderIssuedForCurrentEdits) return false
-
-      // remind 模式下「仅缺验证」的场景由 verification-remind-mode producer 独占（否则 post-edit 优先级 200 会先于 300 被选中）。
-      if (
-        autoVerificationMode === 'remind' &&
-        snapshot.needsVerificationCommand &&
-        !snapshot.verificationReminderIssuedForCurrentEdits &&
-        hasRelevantVerificationPaths(snapshot.modifiedPaths)
-      ) return false
-
-      return snapshot.needsChangeInspection || snapshot.needsVerificationCommand
-    },
-    render: ({ snapshot, capabilityToolNames }) =>
-      renderPostEditReminder({ snapshot, capabilityToolNames }),
-  }
-
+  // 注：曾有一条 post-edit「收尾工作流」提醒（"继续批量推进、验证放到收尾"）挂在 finishing 触发点上。
+  // 但它恰好在模型想收尾时触发、内容却是"别急着结束"，模型已经干完就只能回一句"我已经完成了"，
+  // 每轮末尾都多出一段无意义的收尾思考。已移除——收尾阶段只保留「缺验证」提醒和「验证失败」提醒。
   const failedVerification: RuntimeReminderProducer = {
     id: BUILT_IN_CODING_REMINDER_PRODUCER_IDS.failedVerification,
     // 失败提醒既可以在收尾轮注入，也可以在 tool 调用后立即注入（紧急通道）。
@@ -74,29 +43,11 @@ export function createCodingReminderProducers(): RuntimeReminderProducer[] {
       renderFailedVerificationReminder({ snapshot, capabilityToolNames }),
   }
 
-  const verificationRemindMode: RuntimeReminderProducer = {
-    id: BUILT_IN_CODING_REMINDER_PRODUCER_IDS.verificationRemindMode,
-    triggers: ['finishing'],
-    priority: 300,
-    scope: 'per-edit-version',
-    capabilities: ['workspace-execute'],
-    when: (input) => {
-      if (shouldSuppressRuntimeReminder(input)) return false
-
-      const { snapshot, autoVerificationMode } = input
-      if (autoVerificationMode !== 'remind') return false
-
-      if (!snapshot.hasWorkspaceEdits || !snapshot.needsVerificationCommand) return false
-
-      if (snapshot.verificationReminderIssuedForCurrentEdits) return false
-
-      return hasRelevantVerificationPaths(snapshot.modifiedPaths)
-    },
-    render: ({ snapshot, capabilityToolNames }) =>
-      renderVerificationReminder({ snapshot, capabilityToolNames }),
-  }
-
-  return [failedVerification, postEditFinishing, verificationRemindMode]
+  // 注：曾有一条 verification-remind 收尾提醒（"你改了文件但还没验证，去验证一下"）。
+  // 但模型本就会自己跑验证（node --check / test 等，提示词也已引导），它在收尾又催一次，
+  // 且在模型已验证后仍会重复催 → 模型只能回"我已经验证过了"，每轮末尾都多一段无意义收尾思考。
+  // 按用户决策整条移除。收尾只保留「验证**失败**」告警（failedVerification）——那是真问题，不是催促。
+  return [failedVerification]
 }
 
 export { createCodingReminderProducers as createBuiltInCodingReminderProducers, shouldSuppressRuntimeReminder }

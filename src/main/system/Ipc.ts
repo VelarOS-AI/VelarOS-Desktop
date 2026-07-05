@@ -65,6 +65,7 @@ import type {
   SystemWorkspaceGitDiffResult,
   SystemWorkspaceGitFileActionRequest,
   SystemWorkspaceGitFileActionResult,
+  SystemWorkspaceGitInitializeRepositoryResult,
   SystemWorkspaceGitLineStatsSnapshot,
   SystemWorkspaceGitLogRequest,
   SystemWorkspaceGitLogResult,
@@ -573,6 +574,14 @@ class SystemIpc extends IpcEndpoint {
         request: SystemWorkspaceGitFileActionRequest
       ): Promise<SystemWorkspaceGitFileActionResult> =>
         this.systemService.performWorkspaceGitFileAction(withResolvedSystemSession(event, request))
+    )
+
+    this.handleResult(
+      IpcChannel.System_InitializeWorkspaceGitRepository,
+      (event, request?: SystemSessionRequest): Promise<SystemWorkspaceGitInitializeRepositoryResult> =>
+        this.systemService.initializeWorkspaceGitRepository(
+          withResolvedSystemSession(event, request).sessionId
+        )
     )
 
     this.handleResult(

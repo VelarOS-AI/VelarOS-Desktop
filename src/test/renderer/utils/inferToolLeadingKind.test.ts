@@ -14,7 +14,7 @@ test('inferToolLeadingKind maps exact tool names before broad prefixes', () => {
   assert.equal(inferToolLeadingKind(' search_memories '), 'memory')
   assert.equal(inferToolLeadingKind('search_knowledge'), 'search')
   assert.equal(inferToolLeadingKind('analyze_symbol_impact'), 'search')
-  assert.equal(inferToolLeadingKind('ws_validate'), 'edit-validate')
+  assert.equal(inferToolLeadingKind('ws_rollback'), 'edit-rollback')
 })
 
 test('inferToolLeadingKind maps prefix families after exact helpers', () => {

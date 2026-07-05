@@ -1,6 +1,7 @@
 import type { ModelMessage } from 'ai'
 
 import { SoloLoopMaxTurnsHardCap } from '@velaros/core/constants/subAgent'
+import { AppError } from '@velaros/core/error'
 import { logRuntime, type ScopedLog } from '@velaros/core/logger'
 import type {
   ActiveContextArtifact,
@@ -45,6 +46,7 @@ import {
   type ToolAllocatorRequest,
 } from './control-plane'
 import type { AgentHistoryHelper, AgentTurnToolExecutor } from './history'
+import { createInternalFollowUpMessage } from './history'
 import {
   AgentLoopHistoryManager,
   type AgentLoopRuntime,
@@ -306,6 +308,33 @@ type SoloModeStreamLoopResult = { status: 'completed' } | { status: 'aborted' | 
  * 5. 若有工具调用，把 tool result 追加回 history 后进入下一轮。
  * 6. 若没有工具调用，运行自动验证 gate，通过后结束。
  */
+
+/**
+ * 超大工具调用输出被上游 serving 层截断（模型把整文件塞进一次工具调用参数，长流式生成中途断裂
+ * → MODEL_STREAM_INTERRUPTED）时，反应式自纠的最多重试次数。超过则降级为普通错误，避免死循环。
+ */
+const SoloOversizedToolCallRecoveryMaxAttempts = 2
+
+/**
+ * 构造注入给下一轮的纠正提示。**空间感知**：只有当前空间确实有工作区编辑工具时才提
+ * replace_text/分批 ws_edit（系统/浏览器空间没有这些工具，提了会误导）；否则只给通用的
+ * “拆成更小的多次调用”建议。
+ */
+function buildOversizedToolCallRecoveryGuidance(allowedTools: readonly string[]): string {
+  const hasWorkspaceEditTools = allowedTools.includes('ws_edit')
+  const lines = [
+    '上一次工具调用因为一次性输出内容过大，在传输中途被截断、没能执行（这是上游模型服务对超长单次输出的限制，不是你的错）。',
+    '请把这次操作拆成更小的多次工具调用，每次只处理一部分，不要再一口气输出超大内容。',
+  ]
+  if (hasWorkspaceEditTools) {
+    lines.push(
+      '如果是在写/改文件：改动已有文件优先用 replace_text 只写要变的片段；新建或大范围重写先用一次 ws_edit 建出较小骨架（结构/导出签名/占位），再用后续 ws_edit（append_text/insert_text_at_anchor）分几批补全。'
+    )
+  }
+  lines.push('现在就用更小的分批方式重做这次操作。')
+  return lines.join('\n')
+}
+
 class SoloStreamLoop<
   TContext extends SoloLoopToolContext = SoloLoopToolContext,
   TEvents extends SoloLoopEvents = SoloLoopEvents,
@@ -395,6 +424,8 @@ class SoloStreamLoop<
     // AgentTurnCapWindDownMargin 轮工具调用即强制收尾。
     let windDownInjected = false
     let postWindDownTurns = 0
+    // 超大工具调用被上游截断的反应式自纠计数；一旦有工具调用成功即清零（按"卡住的这一段"计，不累计全程）。
+    let oversizedToolCallRecoveryAttempts = 0
     const finishingGateBlockTracker = createSoloFinishingGateBlockTracker()
     for (let turn = 1; ; turn += 1) {
       // TODO[主链路-26]: 一轮模型调用从这里开始；每次循环最多发起一次 LLM 请求，tool result 可能把流程带回下一轮。
@@ -714,6 +745,7 @@ class SoloStreamLoop<
         )
         if (turnResult.hasToolUse) {
           resetSoloFinishingGateBlockTracker(finishingGateBlockTracker)
+          oversizedToolCallRecoveryAttempts = 0
           const toolUseContinuation = await runSoloToolUseContinuation({
             turn,
             history: args.history,
@@ -723,7 +755,6 @@ class SoloStreamLoop<
             setBootstrapState: (state) => this.setToolSpaceBootstrapState(args.toolContext, state),
             appendToolResultsToHistory: (history, turnExecutor) =>
               this.turnHelper.appendToolResultsToHistory(history, turnExecutor),
-            autoVerificationMode: args.systemConfig.autoVerificationMode,
             toolContext: args.toolContext,
             tickLoopReminders,
             windDownInjected,
@@ -755,7 +786,6 @@ class SoloStreamLoop<
         const finishingGate = await runSoloFinishingGate<TContext, TEvents>({
           turn,
           history: args.history,
-          autoVerificationMode: args.systemConfig.autoVerificationMode,
           toolContext: args.toolContext,
           events: args.events,
           abortSignal: args.abortController.signal,
@@ -789,6 +819,27 @@ class SoloStreamLoop<
         }
         return { status: finishingGate.status }
       } catch (error) {
+        // 反应式自纠：超大工具调用输出被上游 serving 层截断（MODEL_STREAM_INTERRUPTED）时，
+        // 不把整条消息判死——注入一条纠正提示引导模型改用定点/分批编辑，continue 重试本轮。
+        // 有限次兜底避免上游持续抽风时死循环；仍在中止信号下则不重试。
+        if (
+          AppError.from(error).code === 'MODEL_STREAM_INTERRUPTED' &&
+          !args.abortController.signal.aborted &&
+          oversizedToolCallRecoveryAttempts < SoloOversizedToolCallRecoveryMaxAttempts
+        ) {
+          oversizedToolCallRecoveryAttempts += 1
+          args.history.push(
+            createInternalFollowUpMessage(
+              buildOversizedToolCallRecoveryGuidance(args.resolution.allowedTools)
+            )
+          )
+          this.log.warn('oversized tool-call output truncated upstream; injecting recovery guidance and retrying', {
+            turn,
+            attempt: oversizedToolCallRecoveryAttempts,
+          })
+          args.events.emitRuntime(ChatRuntimeEvents.turnEnd(turn))
+          continue
+        }
         // runtimeHelper 会区分 abort、network、provider 等错误并发出合适事件。
         this.runtimeHelper.handleStreamError(
           error,

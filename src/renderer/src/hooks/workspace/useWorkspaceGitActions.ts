@@ -7,6 +7,7 @@ import type {
   SystemWorkspaceGitActionResult,
   SystemWorkspaceGitCommitResult,
   SystemWorkspaceGitCreateBranchResult,
+  SystemWorkspaceGitInitializeRepositoryResult,
   SystemWorkspaceGitSwitchBranchResult,
 } from '@velaros/core/types'
 
@@ -15,6 +16,7 @@ import { rendererIpc } from '@/ipc'
 export interface WorkspaceGitActions {
   commitChanges: (locale: AppLocale) => Promise<SystemWorkspaceGitCommitResult>
   createBranch: (branchName: string) => Promise<SystemWorkspaceGitCreateBranchResult>
+  initializeRepository: () => Promise<SystemWorkspaceGitInitializeRepositoryResult>
   performRemoteAction: (
     action: SystemWorkspaceGitActionRequest['action'],
     options?: Pick<
@@ -40,6 +42,12 @@ export function useWorkspaceGitActions(sessionId: string): WorkspaceGitActions {
   const createBranch = useCallback(
     async (branchName: string): Promise<SystemWorkspaceGitCreateBranchResult> =>
       Result.unwrap(await rendererIpc.workspace.createWorkspaceGitBranch(sessionId, branchName)),
+    [sessionId]
+  )
+
+  const initializeRepository = useCallback(
+    async (): Promise<SystemWorkspaceGitInitializeRepositoryResult> =>
+      Result.unwrap(await rendererIpc.workspace.initializeWorkspaceGitRepository(sessionId)),
     [sessionId]
   )
 
@@ -84,6 +92,7 @@ export function useWorkspaceGitActions(sessionId: string): WorkspaceGitActions {
   return {
     commitChanges,
     createBranch,
+    initializeRepository,
     performRemoteAction,
     switchBranch,
     setActiveRoot,

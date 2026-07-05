@@ -15,7 +15,7 @@ const getSystemOverview = defineSystemTool<{ compact?: boolean }>({
       '需要知道当前是否允许打开路径、运行命令、刷新 shell 或启动后台任务。',
     ],
   forbidden: [
-      '不要用它检测具体命令是否存在；命令可用性用 inspect_system_environment。',
+      '不要用它检测具体命令是否存在；命令可用性用 bash 直接探测（如 command -v <cmd>）。',
       '不要用它读取文件或执行命令；它只返回状态概览。',
     ],
   protocol: [
@@ -23,7 +23,12 @@ const getSystemOverview = defineSystemTool<{ compact?: boolean }>({
       '只有需要完整 provider/root 明细时才传 compact=false。',
     ],
   usage: ['传空对象获取紧凑概览；需要完整列表时传 compact=false。'],
-  examples: [{}],
+  examples: [
+    // 紧凑概览（默认）
+    {},
+    // 完整 provider/root 明细
+    { compact: false },
+  ],
   notes: ['返回的是调用时快照，后续切换工作区或能力变化后需要重新读取。'],
   schema: z.object({
     compact: z.boolean().optional().describe(

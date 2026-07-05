@@ -100,15 +100,13 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
   const scrollHideTimerRef = useRef<Nullable<TimerLease>>(null)
   const [scrollBarVisible, setScrollBarVisible] = useState(false)
   const [searchOpen, setSearchOpen] = useState(false)
-  const [collapsedFolderIds, setCollapsedFolderIds] = useState<ReadonlySet<string>>(
-    () => readCollapsedSidebarFolderIds()
+  const [collapsedFolderIds, setCollapsedFolderIds] = useState<ReadonlySet<string>>(() =>
+    readCollapsedSidebarFolderIds()
   )
-  const [addMenu, setAddMenu] = useState<Nullable<{ folderId: string; top: number; left: number }>>(
-    null
-  )
-  const [pendingDeleteFolder, setPendingDeleteFolder] = useState<
-    Nullable<{ folderId: string; title: string }>
-  >(null)
+  const [addMenu, setAddMenu] =
+    useState<Nullable<{ folderId: string; top: number; left: number }>>(null)
+  const [pendingDeleteFolder, setPendingDeleteFolder] =
+    useState<Nullable<{ folderId: string; title: string }>>(null)
   const [folderDragState, setFolderDragState] = useState<Nullable<FolderDragState>>(null)
   const folderDragStateRef = useRef<Nullable<FolderDragState>>(null)
   const addMenuCloseTimerRef = useRef<Nullable<TimerLease>>(null)
@@ -180,15 +178,12 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
   )
 
   const resolveReorderedFolderIds = useCallback(
-    (
-      draggedFolderId: string,
-      targetFolderId: string,
-      placement: FolderDropPlacement
-    ): string[] => {
+    (draggedFolderId: string, targetFolderId: string, placement: FolderDropPlacement): string[] => {
       const folderIds = folderGroups.map((group) => group.folderId)
       const draggedIndex = folderIds.indexOf(draggedFolderId)
       const targetIndex = folderIds.indexOf(targetFolderId)
-      if (draggedIndex < 0 || targetIndex < 0 || draggedFolderId === targetFolderId) return folderIds
+      if (draggedIndex < 0 || targetIndex < 0 || draggedFolderId === targetFolderId)
+        return folderIds
 
       const next = [...folderIds]
       const [dragged] = next.splice(draggedIndex, 1)
@@ -200,27 +195,23 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
     [folderGroups]
   )
 
-  const beginFolderDrag = useCallback(
-    (event: DragEvent<HTMLElement>, folderId: string): void => {
-      const targetElement = event.target instanceof HTMLElement ? event.target : null
-      if (targetElement?.closest('[data-folder-drag-exempt="true"]')) {
-        event.preventDefault()
-        return
-      }
+  const beginFolderDrag = useCallback((event: DragEvent<HTMLElement>, folderId: string): void => {
+    const targetElement = event.target instanceof HTMLElement ? event.target : null
+    if (targetElement?.closest('[data-folder-drag-exempt="true"]')) {
+      event.preventDefault()
+      return
+    }
 
-      actions.onCloseMenu()
-      event.dataTransfer.effectAllowed = 'move'
-      event.dataTransfer.setData('text/plain', folderId)
-      const nextState: FolderDragState = {
-        draggingFolderId: folderId,
-        overFolderId: null,
-        placement: 'before',
-      }
-      folderDragStateRef.current = nextState
-      setFolderDragState(nextState)
-    },
-    [actions]
-  )
+    event.dataTransfer.effectAllowed = 'move'
+    event.dataTransfer.setData('text/plain', folderId)
+    const nextState: FolderDragState = {
+      draggingFolderId: folderId,
+      overFolderId: null,
+      placement: 'before',
+    }
+    folderDragStateRef.current = nextState
+    setFolderDragState(nextState)
+  }, [])
 
   const updateFolderDragTarget = useCallback(
     (event: DragEvent<HTMLElement>, folderId: string): void => {
@@ -426,14 +417,13 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
       if (!currentItemElement && event.target !== event.currentTarget) return
 
       event.preventDefault()
-      actions.onCloseMenu()
 
       const currentItemId = currentItemElement?.getAttribute(SidebarSessionKeyboardItemAttribute)
       const direction = event.key === 'ArrowDown' ? 1 : -1
 
       focusAdjacentKeyboardItem(toNullable(currentItemId), direction)
     },
-    [actions, focusAdjacentKeyboardItem, keyboardNavigationActive]
+    [focusAdjacentKeyboardItem, keyboardNavigationActive]
   )
 
   useEffect(() => {
@@ -444,8 +434,7 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
 
       if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey) return
 
-      if (searchOpen || isPresent(state.openMenuItemId) || isEditableKeyboardTarget(event.target))
-        return
+      if (searchOpen || isEditableKeyboardTarget(event.target)) return
 
       const targetElement = event.target instanceof HTMLElement ? event.target : null
       const currentItemElement = toNullable(
@@ -456,7 +445,6 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
 
       event.preventDefault()
       event.stopPropagation()
-      actions.onCloseMenu()
       pulseTransientKeyboardNavigation()
       focusAdjacentKeyboardItem(toNullable(currentItemId), direction)
     }
@@ -465,14 +453,7 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
     return (): void => {
       window.removeEventListener('keydown', handleWindowKeyDown, { capture: true })
     }
-  }, [
-    actions,
-    collapsed,
-    focusAdjacentKeyboardItem,
-    pulseTransientKeyboardNavigation,
-    searchOpen,
-    state.openMenuItemId,
-  ])
+  }, [collapsed, focusAdjacentKeyboardItem, pulseTransientKeyboardNavigation, searchOpen])
 
   const renderFolderGroup = (group: (typeof folderGroups)[number]): ReactElement => {
     const folderCollapsed = collapsedFolderIds.has(group.folderId)
@@ -557,7 +538,7 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
               label={t('sidebar.deleteFolder')}
               size="icon-sm"
               variant="destructiveGhost"
-              className={`${styles.sessionAction} ${styles.sessionFolderDeleteButton}`}
+              className={`${styles.sessionAction} ${styles.sessionFolderDeleteButton} ${styles.sessionActionDanger}`}
               disabled={isDeleteDisabled || deletingSessionId === group.folderId}
               draggable={false}
               onClick={(event) => {

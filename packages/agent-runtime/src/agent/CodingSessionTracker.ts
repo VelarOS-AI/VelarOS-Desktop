@@ -22,7 +22,6 @@ import {
 import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import { WorkspaceKernelToolNames } from '@velaros/core/constants/workspaceToolNames'
 import type {
-  AutoVerificationMode,
   CapabilityAutoApprovalNotice,
   ChatPromptFeatureId,
   RunProfileSelectionId,
@@ -710,16 +709,13 @@ class CodingSessionTracker {
   }
 
   /** 构建调度器输入：把当前 snapshot / editVersion / 工具名解析器打包给 producer。 */
-  public buildReminderInput(options?: {
-    autoVerificationMode?: AutoVerificationMode
-  }): RuntimeReminderInput {
+  public buildReminderInput(): RuntimeReminderInput {
     return {
       toolContext: this.boundToolContext,
       snapshot: this.getSnapshot(),
       enabledToolCategories: this.getEnabledToolCategories(),
       memoryAutonomyEnabled: this.memoryAutonomyEnabled,
       editVersion: this.editVersion,
-      autoVerificationMode: options?.autoVerificationMode,
       thinkingDepth: this.thinkingDepth,
       capabilityToolNames: this.capabilityToolNamesResolver,
     }

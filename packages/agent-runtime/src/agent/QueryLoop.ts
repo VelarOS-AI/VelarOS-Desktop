@@ -613,7 +613,6 @@ class QueryLoop<
                 mode: 'sub-agent',
                 phase: 'finishing',
                 toolContext: childCtx,
-                autoVerificationMode: args.systemConfig.autoVerificationMode,
               })
             : []
         if (!finishingReminders.isEmpty) {
@@ -662,7 +661,6 @@ class QueryLoop<
         mode: 'sub-agent',
         phase: 'after-tool',
         toolContext: childCtx,
-        autoVerificationMode: args.systemConfig.autoVerificationMode,
       })
       for (const reminder of afterToolReminders) {
         history.push(createInternalFollowUpMessage(reminder))

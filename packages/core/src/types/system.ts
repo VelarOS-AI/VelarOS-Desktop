@@ -2,7 +2,7 @@ import type { WorkspaceRootSource } from '../constants/workspaceSpaces'
 
 import type { AppResourcePluginId } from './appResourcePlugin'
 import type { RunProfileSelectionId } from './runProfile'
-import type { AutoVerificationMode, TeamModelMatrix, ThinkingDepth } from './team'
+import type { TeamModelMatrix, ThinkingDepth } from './team'
 import type { ToolCategoryId } from './tool'
 import type {
   WorkspaceCommandResult,
@@ -252,7 +252,6 @@ export interface SystemConfig {
   thinkingDepth: ThinkingDepth
   reasoningLanguage: ReasoningLanguagePreference
   autoTranslateThinking: boolean
-  autoVerificationMode: AutoVerificationMode
   defaultEditor: SystemDefaultEditorId
   teamModelMatrix: TeamModelMatrix
   disabledToolNames: string[]
@@ -1889,6 +1888,8 @@ export interface SystemWorkspaceGitCreateBranchRequest extends SystemSessionRequ
   branch: string
 }
 
+export interface SystemWorkspaceGitInitializeRepositoryRequest extends SystemSessionRequest {}
+
 export interface SystemWorkspaceGitLogRequest
   extends SystemSessionRequest, WorkspaceGitLogOptions {}
 
@@ -1968,6 +1969,11 @@ export interface SystemWorkspaceGitCreateBranchResult {
   rootPath: string
   currentBranch: Nullable<string>
   branch: string
+  summary: SystemWorkspaceGitSummary
+}
+
+export interface SystemWorkspaceGitInitializeRepositoryResult {
+  rootPath: string
   summary: SystemWorkspaceGitSummary
 }
 

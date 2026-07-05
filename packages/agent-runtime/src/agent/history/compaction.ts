@@ -28,6 +28,7 @@ import {
   type AgentHistoryTurn,
   HistorySummary,
 } from './summary'
+import { stripOrphanToolResultParts } from './validate'
 
 interface HistorySanitizationResult {
   history: ModelMessage[]
@@ -857,6 +858,29 @@ class HistoryHelper {
   }
 }
 
+/**
+ * 仅做结构性修复的共享 HistoryHelper：丢弃孤儿 tool-result、回填/移除缺结果的
+ * tool-call 组，使历史满足 provider 校验。无构造依赖，可安全复用。
+ */
+const sharedHistoryStructureRepairHelper = new HistoryHelper()
+
+/**
+ * provider 编译前的历史结构自愈：清理流中止/异常留下的孤儿 tool-result 与不完整
+ * tool-call 组，避免一次损坏永久锁死会话（每次 send 都被 assertValidModelHistory 拦下）。
+ * 只做结构修复，不做预算截断（skipPerMessageBudget），预算由编译链路自己负责。
+ */
+function repairHistoryStructureForProvider(history: ModelMessage[]): HistorySanitizationResult {
+  // 先剥掉与合法结果混在同一条 tool 消息里的孤儿 tool-result 片段（sanitizeHistory 只能丢整条），
+  // 再走 sanitizeHistory 处理「整条无前驱的 tool 消息」和「缺结果的 tool-call 组」（回填/移除）。
+  const stripped = stripOrphanToolResultParts(history)
+  const base = stripped.changedMessages > 0 ? stripped.history : history
+  const sanitized = sharedHistoryStructureRepairHelper.sanitizeHistory(base, undefined, {
+    skipPerMessageBudget: true,
+  })
+  if (stripped.changedMessages === 0) return sanitized
+  return { ...sanitized, changedMessages: sanitized.changedMessages + stripped.changedMessages }
+}
+
 export type {
   ContextUsageEstimate,
   HistoryCompactionPolicy,
@@ -866,5 +890,5 @@ export type {
   SemanticCompactionPlan,
   SemanticSummaryValidationResult,
 }
-export { HistoryHelper }
+export { HistoryHelper, repairHistoryStructureForProvider }
 export { HistoryHelper as AgentHistoryHelper }

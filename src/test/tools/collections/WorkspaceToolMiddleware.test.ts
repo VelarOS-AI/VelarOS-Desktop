@@ -111,9 +111,12 @@ test('workspace middleware annotates sandboxed object results with source and ex
       cleanupSandbox: async () => undefined,
     })
 
-    const result = await workspaceKernelTools[wsTool.status].execute({}, ctx)
+    const result = await workspaceKernelTools[wsTool.read].execute(
+      { path: 'nonexistent.txt', maxBytes: 100 },
+      ctx
+    )
 
-    assert.equal((result as { root?: string }).root, sandboxRoot)
+    assert.equal((result as { rootPath?: string }).rootPath, sandboxRoot)
     assert.equal((result as { executionRoot?: string }).executionRoot, sandboxRoot)
     assert.equal((result as { sandboxRoot?: string }).sandboxRoot, sandboxRoot)
     assert.equal((result as { sourceRoot?: string }).sourceRoot, sourceRoot)
@@ -155,63 +158,6 @@ test('workspace middleware discovery preflight returns needs_model_review', asyn
   }
 })
 
-test('workspace middleware apply transaction preflight uses kernel.getTransaction', async () => {
-  const root = await mkdtemp(path.join(tmpdir(), 'velaros-mw-tx-'))
-  try {
-    const kernel = await createWorkspace({ root })
-    const prepared = await kernel.prepareEdit({
-      operations: [
-        {
-          operation: {
-            type: 'create_file',
-            path: '.env',
-            content: 'SECRET=demo\n',
-          },
-        },
-      ],
-    })
-    const tx = kernel.getTransaction(prepared.transactionId)
-    assert.ok(tx)
-    assert.equal(tx?.transactionId, prepared.transactionId)
-
-    const ctx = createToolContext(root, kernel)
-    const result = await workspaceKernelTools[wsTool.applyEdit].execute(
-      { transactionId: prepared.transactionId },
-      ctx
-    )
-    assert.equal((result as { status?: string }).status, 'needs_model_review')
-    assert.ok(Array.isArray((result as { advisories?: unknown[] }).advisories))
-  } finally {
-    await rm(root, { recursive: true, force: true })
-  }
-})
-
-test('workspace middleware approval returns a skipped result when execution API is unavailable', async () => {
-  const root = await mkdtemp(path.join(tmpdir(), 'velaros-mw-no-execution-'))
-  try {
-    const kernel = await createWorkspace({ root })
-    installApprovalProvider(kernel)
-    const prepared = await kernel.prepareEdit({
-      operations: [
-        {
-          operation: {
-            type: 'create_file',
-            path: 'src/a.ts',
-            content: 'export const a = 1\n',
-          },
-        },
-      ],
-    })
-
-    const ctx = createToolContext(root, kernel)
-    const result = await workspaceKernelTools[wsTool.applyEdit].execute(
-      { transactionId: prepared.transactionId, confirmRisk: true },
-      ctx
-    )
-
-    assert.equal((result as { skipped?: boolean }).skipped, true)
-    assert.match(String((result as { message?: string }).message), /不支持工作区写入审批/)
-  } finally {
-    await rm(root, { recursive: true, force: true })
-  }
-})
+// 原「apply transaction preflight」「approval skipped」两条中间件测试已移除：
+// 它们的唯一载体 ws_apply_edit 工具已删（transactionPreflight/approval 中间件标志现无任何注册工具使用）。
+// ws_edit 走 editPreflight + executeCommitEditWithGating 的内建门控，不经这两个中间件标志。

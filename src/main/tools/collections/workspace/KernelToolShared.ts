@@ -1249,28 +1249,17 @@ export function splitCommitOperations(
 export function transactionRequiresModelReview(
   tx: PreparedTransaction,
   operations: WorkspaceCommitEditInput['operations'],
-  options?: { usableContextWindowTokens?: LooseOptional<number> }
+  _options?: { usableContextWindowTokens?: LooseOptional<number> }
 ): string[] {
-  const reasons = operations
-    .map((item) => operationRequiresReview(item.operation))
-    .filter(isNonBlankString)
-  if (tx.risk !== 'low') reasons.push(`事务风险为 ${tx.risk}`)
-  if (tx.changedFiles.length > CommitAutoApplyMaxChangedFiles) {
-    reasons.push(`事务涉及 ${tx.changedFiles.length} 个文件`)
-  }
-  if (tx.changedLines > CommitAutoApplyMaxChangedLines) {
-    reasons.push(
-      `事务变更 ${tx.changedLines} 行，超过自动应用阈值 ${CommitAutoApplyMaxChangedLines}`
-    )
-  }
-  // 上下文感知的编辑预算：diff 预估 token 超过可用窗口比例时，强制按文件 / hunk 分批。
-  const diffBudgetReason = transactionDiffBudgetReason(
-    assessTransactionDiffBudget(tx, options?.usableContextWindowTokens)
-  )
-  if (isNonBlankString(diffBudgetReason)) {
-    reasons.push(diffBudgetReason)
-  }
-  return [...new Set(reasons)]
+  // 只对**真正有破坏性**的操作要模型确认：删文件、覆盖已有文件、重命名、custom 扩展编辑。
+  // 新建文件、普通/大批量文本编辑一律直接写盘——不因「风险等级/改动行数/文件数/diff 预算」搞确认
+  // 仪式（那些既不危险、又拖慢每一步）。超大编辑的上下文预算由 executeCommitEditWithGating 内部
+  // 按文件自动拆分处理，不再让模型二次确认。
+  return [
+    ...new Set(
+      operations.map((item) => operationRequiresReview(item.operation)).filter(isNonBlankString)
+    ),
+  ]
 }
 
 export function summarizeCommitGroup(group: CommitEditPreparedGroup) {

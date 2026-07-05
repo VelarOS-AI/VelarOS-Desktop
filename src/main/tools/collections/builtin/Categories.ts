@@ -51,6 +51,11 @@ import {
   SkillPagePrefix,
 } from './SkillLoadConfirmation'
 import {
+  buildRepeatedReadDirective,
+  recordToolPageDeepRead,
+  type ToolRepeatedReadDirective,
+} from './ToolPageReadLedger'
+import {
   buildFullToolReadDetails,
   buildToolSchemaPreview,
   readToolInputSchema,
@@ -1679,9 +1684,15 @@ export async function describeToolDiscoveryCards(
     reasons: ToolDiscoveryReason[]
     activation: ToolActivationGuide
     nextAction: ToolNextAction
+    repeatedRead?: ToolRepeatedReadDirective
   } | SkillReadPage> = []
   const missingIds: string[] = []
   const cards = [...cardsById.values()]
+
+  // 深读(full/schema_preview)记账,拦本会话重复读以免低推理档空转(见 ToolPageReadLedger)。
+  const isDeepRead = input.detail === 'schema_preview' || input.detail === 'full'
+  const repeatedReadIds: string[] = []
+  let freshToolReadCount = 0
 
   const deniedSkillIds: string[] = []
   for (const id of input.ids) {
@@ -1702,10 +1713,33 @@ export async function describeToolDiscoveryCards(
       continue
     }
 
-    // 具体工具页的 input schema 是调用契约，不隐藏；插件、workspace root 和能力开关
-    // 仍由执行策略控制，schema 只帮助内部诊断或下一轮真实工具参数构造。
+    // 深读工具页时记账;本会话第二次起视为重复,合成硬指令并抑制 schema(见下)。
+    let repeatedReadDirective: ToolRepeatedReadDirective | undefined
+    if (isDeepRead && card.kind === 'tool') {
+      // 按 detail 级别分别记账：schema_preview 与 full 独立，「先预览再看全」不互相拦截。
+      const priorReads = recordToolPageDeepRead(
+        ctx.sessionId,
+        card.id,
+        input.detail as 'schema_preview' | 'full'
+      )
+      if (priorReads >= 1) {
+        repeatedReadDirective = buildRepeatedReadDirective(
+          card.availability,
+          card.id,
+          card.name,
+          priorReads
+        )
+        repeatedReadIds.push(card.id)
+      } else {
+        freshToolReadCount += 1
+      }
+    }
+
+    // input schema 是调用契约，正常不隐藏；但本会话重复深读时抑制它——那份 schema 正是喂养
+    // 低推理档空转的奖励，只回 repeatedRead 硬指令即可。
+    const suppressSchema = isPresent(repeatedReadDirective)
     const resolvedSchema =
-      input.detail === 'schema_preview' || input.detail === 'full'
+      !suppressSchema && (input.detail === 'schema_preview' || input.detail === 'full')
         ? readToolInputSchema(ctx, card)
         : null
     const reflectEligible = isReflectEligibleToolCard(card)
@@ -1728,28 +1762,35 @@ export async function describeToolDiscoveryCards(
       activation: buildToolActivationGuide(card),
       inputSchema: resolvedSchema?.schema,
       schemaPreview: optionalWhenLazy(
-        input.detail === 'schema_preview' || input.detail === 'full',
+        !suppressSchema && (input.detail === 'schema_preview' || input.detail === 'full'),
         () => buildToolSchemaPreview(card, resolvedSchema, toNullable(input.surface))
       ),
-      fullDetails: optionalWhenLazy(input.detail === 'full', () =>
+      fullDetails: optionalWhenLazy(!suppressSchema && input.detail === 'full', () =>
         buildFullToolReadDetails(card, resolvedSchema)
       ),
       nextAction: card.nextAction,
+      repeatedRead: repeatedReadDirective,
     })
   }
+
+  // 整批深读全是重复读(0 新 schema)= 空转信号,顶层 message 升级为硬停指令。
+  const isPureRepeatedReadLoop = !repeatedReadIds.isEmpty && freshToolReadCount === 0
 
   return {
     op: 'read' as const,
     pages,
     missingIds,
     deniedSkillIds: optionalWhenLazy(!deniedSkillIds.isEmpty, () => deniedSkillIds),
+    repeatedReadIds: optionalWhenLazy(!repeatedReadIds.isEmpty, () => repeatedReadIds),
     missingSuggestions: suggestMissingToolSpaceIds(missingIds, cards)
       .filter((entry) => !entry.suggestions.isEmpty),
     message: !deniedSkillIds.isEmpty
       ? `用户拒绝加载技能：${deniedSkillIds.join('、')}。不要再次尝试读取这些技能，按用户意图继续当前任务。`
-      : missingIds.isEmpty
-        ? '已读取工具页详情；该路径仅保留给内部诊断或兼容调用。'
-        : '部分工具页 id 不存在；请查看 missingSuggestions 或回到 tool_map(op:"find") 重新选择。',
+      : isPureRepeatedReadLoop
+        ? `停止重复 read：${repeatedReadIds.join('、')} 本会话已深读过,继续 read 不返回新信息。loadable 工具改用 tool_replace pageIn 换入,visible 工具直接调用;按各页 repeatedRead.directive 执行。`
+        : missingIds.isEmpty
+          ? '已读取工具页详情；该路径仅保留给内部诊断或兼容调用。'
+          : '部分工具页 id 不存在；请查看 missingSuggestions 或回到 tool_map(op:"find") 重新选择。',
   }
 }
 

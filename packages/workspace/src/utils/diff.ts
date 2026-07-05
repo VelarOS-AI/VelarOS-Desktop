@@ -44,8 +44,12 @@ export function combineDiffs(diffs: string[]): string {
   return diffs.filter(Boolean).join("\n");
 }
 
-export function estimateRisk(changedFiles: number, changedLines: number): "low" | "medium" | "high" {
-  if (changedFiles > 5 || changedLines > 200) return "high";
-  if (changedFiles > 2 || changedLines > 60) return "medium";
+/**
+ * 改动的“风险”不该由规模（文件数/行数）决定——写一个 500 行的新文件并不比改 3 行更危险，
+ * 只是更大。真正的危险（覆盖已有内容、删除、敏感路径）在操作层单独判定
+ * （operationRequiresReview / riskyPathAdvisories）。因此这里不再按规模贴 high/medium，
+ * 统一返回 low，避免用规模吓唬模型、也不让大改动误触发高风险审批。
+ */
+export function estimateRisk(_changedFiles: number, _changedLines: number): "low" | "medium" | "high" {
   return "low";
 }

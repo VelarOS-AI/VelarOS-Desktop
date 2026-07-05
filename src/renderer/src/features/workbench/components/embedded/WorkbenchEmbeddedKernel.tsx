@@ -73,9 +73,11 @@ export function WorkbenchEmbeddedKernel({
 
   if (embeddedChrome) return (
     <div
-      className={styles.embeddedKernelRoot}
+      className={`${styles.workbenchShell} ${styles.embeddedKernelRoot}`}
       data-file-panel-open={embeddedChrome.isFilePanelOpen ? 'true' : 'false'}
       data-file-panel-inline={embeddedChrome.isFilePanelInline ? 'true' : 'false'}
+      data-workbench-theme={editor.workbenchTheme}
+      data-workbench-density="compact"
       style={
         {
           '--workbench-embedded-file-pane-width': `${embeddedChrome.filePanelWidth}px`,

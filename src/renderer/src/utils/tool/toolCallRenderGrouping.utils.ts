@@ -1,7 +1,5 @@
 import type { ContentBlock, ToolCallBlock as ToolCallBlockType } from '@velaros/core/types'
 
-import { isFileChangeToolName } from './toolCallSummary.utils'
-
 export const TOOL_GROUP_COLLAPSE_MIN = 4
 export const TOOL_ACTIVITY_SUMMARY_EXCLUDED_TOOL_NAMES = ['show_widget', 'update_plan'] as const
 export const TOOL_ACTIVITY_SUMMARY_INTERACTION_TOOL_NAMES = [
@@ -127,11 +125,7 @@ export function buildToolRenderSegments(
   }
 
   blocks.forEach((block, index) => {
-    if (
-      block.type === 'tool-call' &&
-      !isFileChangeToolName(block.toolName) &&
-      !isExcludedToolCall(block)
-    ) {
+    if (block.type === 'tool-call' && !isExcludedToolCall(block)) {
       pendingToolBlocks.push(block)
       return
     }

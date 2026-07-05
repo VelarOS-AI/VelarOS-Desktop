@@ -12,6 +12,7 @@ import {
   type EstimateContextUsageOptions,
 } from '@velaros/core/utils/contextUsage'
 
+import { repairHistoryStructureForProvider } from '../history/compaction'
 import { assertValidModelHistory } from '../history/validate'
 
 import type { ContextAttentionRouterMode } from './ContextAttentionPolicyEngine'
@@ -863,6 +864,25 @@ export class ProviderRequestCompiler {
         )
       ),
     })
+    // 编译前结构自愈：流中止/异常会在持久历史里留下孤儿 tool-result 或不完整 tool-call
+    // 组，导致此后每次 send 都被 assertValidModelHistory 拦下、会话被永久锁死。先做一次结构
+    // 修复（丢弃孤儿、回填/移除缺结果的组），让会话能从损坏中恢复，而不是硬报错。
+    const historyStructureRepair = repairHistoryStructureForProvider(toolResultDedupe.messages)
+    if (
+      historyStructureRepair.removedMessages > 0 ||
+      historyStructureRepair.changedMessages > 0
+    ) {
+      log.warn('provider 历史结构自愈：清理了中止/异常留下的孤儿或不完整 tool 消息', {
+        removedMessages: historyStructureRepair.removedMessages,
+        changedMessages: historyStructureRepair.changedMessages,
+        issues: historyStructureRepair.issues.slice(0, 5).map((issue) => issue.kind),
+      })
+      toolResultDedupe.messages.splice(
+        0,
+        toolResultDedupe.messages.length,
+        ...historyStructureRepair.history
+      )
+    }
     assertValidModelHistory(toolResultDedupe.messages, { phase: 'compile', turn: null })
     const initialClassified = this.memoryOS.classify({
       systemPrompt: input.systemPrompt,
@@ -895,7 +915,12 @@ export class ProviderRequestCompiler {
       attentionRoute?.messages ?? toolResultDedupe.messages,
       initialClassified.blocks
     )
-    const providerMessages = providerVisibleMessages.messages
+    // 注意力路由/保留上下文重排后可能再引入孤儿，最终校验前再自愈一次。
+    const providerMessagesRepair = repairHistoryStructureForProvider(providerVisibleMessages.messages)
+    const providerMessages =
+      providerMessagesRepair.removedMessages > 0 || providerMessagesRepair.changedMessages > 0
+        ? providerMessagesRepair.history
+        : providerVisibleMessages.messages
     const historyRewriteFingerprint = buildProviderHistoryRewriteFingerprint([
       ...(input.historyRewriteSignals ?? []),
       ...buildToolResultRewriteSignals(toolResultDedupe.ledger),

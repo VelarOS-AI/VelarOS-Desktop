@@ -1713,6 +1713,10 @@ export const enUSMessages = {
     gitFileActionFailedFallback: 'Something went wrong while running the file action.',
     gitLoading: 'Reading Git status…',
     gitNoRepository: 'This project is not a Git repository.',
+    gitInitializeRepository: 'Initialize Git repository',
+    gitInitializeRepositorySuccessTitle: 'Git repository initialized',
+    gitInitializeRepositoryFailedTitle: 'Git initialization failed',
+    gitInitializeRepositoryFailedFallback: 'Something went wrong while initializing the repository.',
     gitClean: 'Working tree clean',
     gitGroupStaged: 'Staged',
     gitGroupUnstaged: 'Unstaged',
@@ -2367,13 +2371,6 @@ export const enUSMessages = {
     teamWorkerVerifierDescription: 'Runs checks and confirms outcomes.',
     teamWorkerSynthesizer: 'Synthesizer',
     teamWorkerSynthesizerDescription: 'Combines outputs into the final response.',
-    autoVerificationLabel: 'Auto verification',
-    autoVerificationHint:
-      'Controls whether verification is automatically run before code-editing tasks conclude. Primary-agent and sub-agent verification flows follow this policy.',
-    autoVerificationOff: 'Off',
-    autoVerificationRemind: 'Remind only',
-    autoVerificationQuick: 'Quick',
-    autoVerificationStandard: 'Standard',
     browserSearchEngineLabel: 'Browser search engine',
     browserSearchEngineHint:
       'Used for keyword input in the address bar. Failed Google searches fall back to Bing.',
@@ -3110,24 +3107,15 @@ export const enUSMessages = {
       // Code intelligence (CodeGraph)
       code_graph: 'Code graph',
       // @velaros/workspace kernel tools
-      ws_status: 'Workspace status',
-      ws_read: 'Workspace read',
-      ws_file_stat: 'Workspace file metadata',
-      ws_search: 'Workspace search',
-      ws_list_files: 'Workspace list / find paths',
-      ws_symbols: 'Workspace symbols',
-      ws_resolve_target: 'Resolve edit target',
-      ws_build_evidence: 'Build edit context',
-      ws_prepare_edit: 'Preview edit',
-      ws_amend_edit: 'Amend edit',
-      ws_edit: 'Workspace edit',
-      ws_commit_edit: 'Commit edit',
-      ws_apply_edit: 'Apply edit',
-      ws_validate: 'Validate transaction',
-      ws_rollback: 'Rollback transaction',
-      ws_diff: 'View transaction diff',
-      ws_run_batch: 'Run batch transactions',
-      ws_run_command: 'Workspace command',
+      ws_read: 'Read file',
+      ws_file_stat: 'File info',
+      ws_search: 'Search',
+      ws_list_files: 'List files',
+      ws_symbols: 'Code symbols',
+      ws_edit: 'Edit file',
+      ws_rollback: 'Rollback changes',
+      ws_diff: 'View diff',
+      ws_run_command: 'Run command',
       // legacy names kept for back-compat with stored sessions
       write_file: 'Write file',
       edit_file: 'Edit file',
@@ -3368,8 +3356,6 @@ export const enUSMessages = {
       code_graph:
         'Access CodeGraph index status, symbol search, graph relationships, impact analysis, and architecture maps through one action-based tool.',
       // @velaros/workspace kernel tool descriptions
-      ws_status:
-        'Return workspace kernel status: installed plugins, validators, file locks, and transaction counts.',
       ws_read: 'Read file content with a snapshot revision and optional line range.',
       ws_file_stat:
         'Return lightweight file metadata such as size, line count, revision, and truncation hints before reading content.',
@@ -3379,25 +3365,10 @@ export const enUSMessages = {
         'List a directory or find paths by name, glob, or extension — replaces separate list/find tools.',
       ws_symbols:
         'List code symbols extracted from a file by the registered adapters (TypeScript, JS/TS, tree-sitter).',
-      ws_resolve_target:
-        'Resolve a symbol name, line range, or text anchor into a versioned targetId for stable edits.',
-      ws_build_evidence:
-        'Build a compact evidence pack with relevant code context to improve edit accuracy.',
-      ws_prepare_edit:
-        'Stage edit operations as a transaction and return the full diff. Does not write any files.',
-      ws_amend_edit:
-        'Append one or more repair operations to an existing prepared transaction using its staged content.',
       ws_edit:
         'Perform a single-step workspace edit by preparing, validating, and applying through the workspace transaction kernel.',
-      ws_commit_edit:
-        'Stage edits, validate the staged content with registered plugins, and apply only if validation passes.',
-      ws_apply_edit:
-        'Apply a prepared transaction after revision checks and file lock acquisition.',
-      ws_validate: 'Run registered validators on a transaction or paths.',
       ws_rollback: 'Roll back an applied transaction using the stored patch history.',
       ws_diff: 'Return the unified diff for a staged or applied transaction.',
-      ws_run_batch:
-        'Execute a DAG of workspace tasks with bounded concurrency and optional atomic rollback.',
       ws_run_command:
         'Run a bounded command in the active workspace environment with explicit timeout and output limits.',
       // legacy descriptions kept for back-compat with stored sessions

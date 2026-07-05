@@ -8,7 +8,6 @@ export type ThinkingDepth = 'fast' | 'balanced' | 'deep'
  * off=不发 reasoning，low/medium/high=对应 reasoning_effort，ultra=最高力度并抬高 thinking budget。
  */
 export type ReasoningLevel = 'off' | 'low' | 'medium' | 'high' | 'ultra'
-export type AutoVerificationMode = 'off' | 'remind' | 'quick' | 'standard'
 export type TeamExecutionPhase =
   | 'creating-task'
   | 'collecting-context'

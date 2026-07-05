@@ -29,6 +29,7 @@ function resolveActiveFolderId(
   registry: Nullable<ChatFolderRegistrySnapshot>
 ): string {
   const registryActiveFolderId = registry?.activeFolderId
+  if (registry && !registryActiveFolderId) return ''
   if (registryActiveFolderId && folders.some((folder) => folder.id === registryActiveFolderId)) return registryActiveFolderId
 
   return (

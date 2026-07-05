@@ -36,18 +36,6 @@ export function SystemSettingsSection(): ReactElement {
         </SettingsRow>
 
         <SettingsRow
-          title={settings.autoVerification.label}
-          description={settings.autoVerification.hint}
-        >
-          <Select
-            size="sm"
-            value={settings.autoVerification.value}
-            options={settings.autoVerification.options}
-            onChange={settings.autoVerification.onChange}
-          />
-        </SettingsRow>
-
-        <SettingsRow
           title={settings.browserSearchEngine.label}
           description={settings.browserSearchEngine.hint}
         >

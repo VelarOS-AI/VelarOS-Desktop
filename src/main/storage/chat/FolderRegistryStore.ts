@@ -67,6 +67,7 @@ class ChatFolderRegistryStore {
   public async loadActiveMemberSessionId(): Promise<Nullable<string>> {
     const snapshot = await this.load()
     if (!snapshot) return null
+    if (!snapshot.activeFolderId) return null
 
     const activeFolder = snapshot.folders.find((folder) => folder.id === snapshot.activeFolderId)
     return toNullable(activeFolder?.activeMemberSessionId ?? snapshot.folders[0]?.activeMemberSessionId)

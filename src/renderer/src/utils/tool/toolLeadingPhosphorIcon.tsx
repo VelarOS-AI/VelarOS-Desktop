@@ -83,6 +83,8 @@ export function toolLeadingPhosphorIcon(
       return <SelectionPlusIcon size={s} weight="regular" className={cn} />
     case 'search':
       return <MagnifyingGlassIcon size={s} weight="bold" className={cn} />
+    case 'list-files':
+      return <FoldersIcon size={s} weight="regular" className={cn} />
     case 'browse-remote':
       return <GlobeIcon size={s} className={cn} />
     case 'browser':

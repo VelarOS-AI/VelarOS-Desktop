@@ -48,7 +48,22 @@ const browserExportPage = defineBrowserTool<{
     'kind=pdf 打印为 PDF；kind=media/resources 列出可下载资源。',
     'kind=table 提取表格 JSON；kind=snapshot 保存结构化页面快照。',
   ],
-  examples: [{ kind: 'content', format: 'markdown', save: true }],
+  examples: [
+    // 导出正文为 markdown 并写入 extracts/
+    { kind: 'content', format: 'markdown', save: true },
+    // 全页截图
+    { kind: 'screenshot', fullPage: true },
+    // 区域截图：kind=region 必须给 selector
+    { kind: 'region', selector: '#invoice' },
+    // 打印为 PDF
+    { kind: 'pdf' },
+    // 列出可下载媒体 URL（再用 browser_fetch_resource 下载）
+    { kind: 'media' },
+    // 提取第 0 张表格为 JSON
+    { kind: 'table', tableIndex: 0, maxRows: 200 },
+    // 保存结构化页面快照
+    { kind: 'snapshot' },
+  ],
   notes: [
     '产物默认写入 extracts/、artifacts/screenshots/、artifacts/exports/ 或 pages/。',
     'fetchable 媒体 URL 再用 browser_fetch_resource 下载。',

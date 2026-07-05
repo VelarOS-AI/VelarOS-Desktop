@@ -114,7 +114,6 @@ export const PersistedChatConfigSchema = z.object({
 export const PersistedSystemConfigSchema = z.looseObject({
   thinkingDepth: z.enum(['fast', 'balanced', 'deep']).optional(),
   autoTranslateThinking: z.boolean().optional(),
-  autoVerificationMode: z.enum(['off', 'remind', 'quick', 'standard']).optional(),
   defaultEditor: z
     .enum(
       SystemDefaultEditorDefinitions.map((definition) => definition.id) as [string, ...string[]]

@@ -154,6 +154,7 @@ import type {
   SystemWorkspaceGitDiffResult,
   SystemWorkspaceGitFileActionRequest,
   SystemWorkspaceGitFileActionResult,
+  SystemWorkspaceGitInitializeRepositoryResult,
   SystemWorkspaceGitLineStatsSnapshot,
   SystemWorkspaceGitLogRequest,
   SystemWorkspaceGitLogResult,
@@ -695,6 +696,9 @@ export interface RendererIpcMethodTable {
     path: string,
     action: SystemWorkspaceGitFileActionRequest['action']
   ) => Promise<Result<SystemWorkspaceGitFileActionResult>>
+  initializeWorkspaceGitRepository: (
+    sessionId: string
+  ) => Promise<Result<SystemWorkspaceGitInitializeRepositoryResult>>
   switchWorkspaceGitBranch: (
     sessionId: string,
     branch: string,
@@ -857,6 +861,7 @@ export interface RendererIpcApi {
     | 'getWorkspaceGitLog'
     | 'commitWorkspaceGitChanges'
     | 'createWorkspaceGitBranch'
+    | 'initializeWorkspaceGitRepository'
     | 'performWorkspaceGitAction'
     | 'performWorkspaceGitFileAction'
     | 'switchWorkspaceGitBranch'

@@ -125,7 +125,9 @@ export function toSidebarFolderGroups(
   return orderedFolders.flatMap((folder) => {
     const memberSessions = folder.memberSessionIds
       .map((memberId) => sessionById.get(memberId))
-      .filter((session): session is ChatSession => !!session)
+      .filter(
+        (session): session is ChatSession => !!session && session.folderId === folder.id
+      )
     const members = memberSessions.flatMap(toChatSessionListItems)
     if (members.isEmpty) return []
     // 对话名（侧边栏一行）= 活跃成员对话内容派生的主题；为空（新会话）时交由侧边栏兜底文案。

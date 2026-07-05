@@ -4,7 +4,6 @@ import { AppError } from '@velaros/core/error'
 import { Result } from '@velaros/core/result'
 import type {
   AppLocale,
-  AutoVerificationMode,
   BrowserAutomationMode,
   BrowserSearchEngineId,
   SystemAdvancedRuntimeConfig,
@@ -140,10 +139,6 @@ interface SystemSettingsSelectControl<T extends string> {
 export interface UseSystemSettingsReturn {
   title: string
   language: SystemSettingsSelectControl<LanguageOptionValue> & {
-    label: string
-    hint: string
-  }
-  autoVerification: SystemSettingsSelectControl<AutoVerificationMode> & {
     label: string
     hint: string
   }
@@ -345,7 +340,6 @@ export function useSystemSettings(): UseSystemSettingsReturn {
   } =
     useRendererPreferences()
   const systemConfig = useSystemConfig()
-  const { autoVerificationMode, setAutoVerificationMode } = systemConfig.execution
   const { config: browserConfig, setConfig: setBrowserConfig } = systemConfig.browser
   const { config: advancedRuntime, setConfig: setAdvancedRuntimeConfig } =
     systemConfig.advancedRuntime
@@ -372,17 +366,6 @@ export function useSystemSettings(): UseSystemSettingsReturn {
           : []),
       ] satisfies Array<{ value: LanguageOptionValue; label: string }>,
     [debugFeaturesEnabled, t]
-  )
-
-  const autoVerificationOptions = useMemo(
-    () =>
-      [
-        { value: 'off' as const, label: t('settings.autoVerificationOff') },
-        { value: 'remind' as const, label: t('settings.autoVerificationRemind') },
-        { value: 'quick' as const, label: t('settings.autoVerificationQuick') },
-        { value: 'standard' as const, label: t('settings.autoVerificationStandard') },
-      ] satisfies Array<{ value: AutoVerificationMode; label: string }>,
-    [t]
   )
 
   const browserSearchEngineOptions = useMemo(
@@ -483,15 +466,6 @@ export function useSystemSettings(): UseSystemSettingsReturn {
 
         void setLocale(value)
         void setShowTranslationKeys(false)
-      },
-    },
-    autoVerification: {
-      label: t('settings.autoVerificationLabel'),
-      hint: t('settings.autoVerificationHint'),
-      value: autoVerificationMode,
-      options: autoVerificationOptions,
-      onChange: (value) => {
-        void setAutoVerificationMode(value)
       },
     },
     browserSearchEngine: {

@@ -5,7 +5,6 @@ import { resolveRunProfileSelectionId } from '@velaros/core/constants/typedField
 import type { Result } from '@velaros/core/result'
 import type {
   AgentProviderRuntimeConfig,
-  AutoVerificationMode,
   AuxiliaryModelConfig,
   AuxiliaryModelTaskId,
   ContextSummarizerConfig,
@@ -33,7 +32,6 @@ interface UseSystemConfigActionsOptions {
 export interface UseSystemConfigActionsReturn {
   setDefaultRunStrategy: (strategy: ThinkingDepth) => Promise<Result<void>>
   setAutoTranslateThinking: (enabled: boolean) => Promise<Result<void>>
-  setAutoVerificationMode: (mode: AutoVerificationMode) => Promise<Result<void>>
   setDefaultEditor: (editor: SystemDefaultEditorId) => Promise<Result<void>>
   setProjectDiscoveryConfig: (patch: Partial<SystemProjectDiscoveryConfig>) => Promise<Result<void>>
   setGitConfig: (patch: Partial<SystemGitConfig>) => Promise<Result<void>>
@@ -78,15 +76,6 @@ export function useSystemConfigActions({
       persistConfig((current) => ({
         ...current,
         autoTranslateThinking,
-      })),
-    [persistConfig]
-  )
-
-  const setAutoVerificationMode = useCallback(
-    async (autoVerificationMode: AutoVerificationMode): Promise<Result<void>> =>
-      persistConfig((current) => ({
-        ...current,
-        autoVerificationMode,
       })),
     [persistConfig]
   )
@@ -333,7 +322,6 @@ export function useSystemConfigActions({
   return {
     setDefaultRunStrategy,
     setAutoTranslateThinking,
-    setAutoVerificationMode,
     setDefaultEditor,
     setGitConfig,
     setProjectDiscoveryConfig,

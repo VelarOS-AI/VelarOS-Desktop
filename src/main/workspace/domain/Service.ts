@@ -396,6 +396,11 @@ class WorkspaceDomainService {
     return this.gitStore.getCurrentBranchName()
   }
 
+  /** 初始化当前工作区为 Git 仓库。 */
+  public async initializeGitRepository(): Promise<void> {
+    return this.gitStore.initializeRepository()
+  }
+
   /** 读取当前工作区指定范围的 Git diff。 */
   public async getGitDiff(options?: WorkspaceGitDiffOptions): Promise<WorkspaceGitDiffResult> {
     return this.gitStore.getDiff(options)

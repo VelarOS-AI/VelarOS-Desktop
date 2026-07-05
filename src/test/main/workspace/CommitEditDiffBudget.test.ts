@@ -104,10 +104,11 @@ test('单文件超预算时建议按 hunk 分批', () => {
   assert.ok(reason && reason.includes('hunk'))
 })
 
-test('transactionRequiresModelReview 在超编辑预算时追加 diff 预算原因', () => {
+test('transactionRequiresModelReview 不再因超编辑预算/大改动要求确认（只对破坏性操作）', () => {
+  // 超预算的大改动本身不危险——只是大，不需要模型二次确认；预算拆分由 editBudget 引导（非 review）。
   const tx = makeTransaction([makePatch('a.ts', 100, 12_000)])
   const reasons = transactionRequiresModelReview(tx, [], { usableContextWindowTokens: 4_000 })
-  assert.ok(reasons.some((reason) => reason.includes('编辑预算')))
+  assert.deepEqual(reasons, [])
 })
 
 test('transactionRequiresModelReview 在 diff 未超预算时不追加 diff 预算原因', () => {

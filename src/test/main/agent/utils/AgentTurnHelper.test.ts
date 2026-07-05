@@ -23,6 +23,7 @@ import {
   shouldRecoverEmptyStreamAsContextPressure,
   StreamTurn,
   TurnRunner,
+  validateModelHistoryForProvider,
 } from '@velaros/agent-runtime'
 import { AppError } from '@velaros/core/error'
 import { TimerScope } from '@velaros/core/utils/TimerScope'
@@ -1987,7 +1988,9 @@ test('TurnRunner summarizes large legacy tool-call values before provider replay
   assert.match(String(toolCall.input?.content), /omitted \d+ chars from "content"/)
 })
 
-test('TurnRunner validates provider history immediately before model requests', () => {
+test('TurnRunner self-heals a dangling tool-call before model requests instead of bricking', () => {
+  // 流中止会留下没有 tool-result 的悬空 tool-call。发送前的结构自愈应回填/移除该组，
+  // 让会话继续，而不是每次 send 都抛校验失败、永久锁死。
   const inspector = createInspector()
   const history: unknown[] = [
     {
@@ -2007,14 +2010,9 @@ test('TurnRunner validates provider history immediately before model requests', 
     },
   ]
 
-  assert.throws(
-    () => inspector.sanitizeHistoryForProvider(history, 'stream', 1),
-    (error: any) =>
-      error instanceof AppError &&
-      error.code === 'VALIDATION' &&
-      error.message.includes('模型上下文本地校验失败') &&
-      error.message.includes('已取消发送请求'),
-  )
+  const sanitized = inspector.sanitizeHistoryForProvider(history, 'stream', 1)
+  // 自愈后历史满足 provider 校验（悬空 tool-call 已被回填或移除）。
+  assert.equal(validateModelHistoryForProvider(sanitized).valid, true)
 })
 
 test('TurnRunner fingerprints RetryError lastError and errors details', () => {

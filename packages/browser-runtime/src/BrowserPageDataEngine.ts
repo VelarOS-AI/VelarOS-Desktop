@@ -789,7 +789,14 @@ export class BrowserPageDataEngine {
 
     const session = await this.getLivePageSessionUnlocked(sessionId, abortSignal)
     const limit = clampInteger(options.limit, 1, this.diagnostics.maxEntries, 100)
-    const entries = session.diagnostics.slice(-limit)
+    // 嵌入式:控制台诊断在 session.diagnostics,网络诊断在 driver 的网络采集缓冲(惰性建立)。
+    // 两处按 capturedAt 合并再取窗口,list_network_events 才能拿到嵌入式的网络事件。
+    const driverSession = await this.kernel.getLivePageDriverSession(sessionId, abortSignal)
+    const networkEntries =
+      driverSession.driver.readDiagnostics?.({ limit, clear: options.clear }) ?? []
+    const entries = [...session.diagnostics.slice(-limit), ...networkEntries]
+      .sort((left, right) => left.capturedAt - right.capturedAt)
+      .slice(-limit)
 
     if (options.clear) {
       // clear=true 用于 UI 读取后清空本次诊断窗口。
@@ -1058,16 +1065,14 @@ export class BrowserPageDataEngine {
     abortSignal?: AbortSignal
   ): Promise<BrowserNetworkControlResult> {
     abortSignal?.throwIfAborted()
-    const externalSession = this.getExternalPageSession(sessionId)
-    if (!externalSession) {
-      throw new AppError('VALIDATION', '网络控制仅支持外部 CDP 浏览器。')
-    }
-    if (!externalSession.driver.configureNetwork) {
-      throw new AppError('VALIDATION', '当前外部浏览器 driver 不支持网络控制。')
+    // 多态:嵌入式 webview 与外部 CDP 都经 webContents.debugger/WebSocket 走同一套网络控制。
+    const pageSession = await this.kernel.getLivePageDriverSession(sessionId, abortSignal)
+    if (!pageSession.driver.configureNetwork) {
+      throw new AppError('VALIDATION', '当前浏览器页面 driver 不支持网络控制。')
     }
 
-    const networkState = await externalSession.driver.configureNetwork(options)
-    const state = await this.refreshExternalPageState(sessionId, externalSession, context.url)
+    const networkState = await pageSession.driver.configureNetwork(options)
+    const state = await this.kernel.refreshPageDriverSessionState(sessionId, pageSession, context.url)
     return {
       url: state.url || context.url,
       offline: networkState.offline,
@@ -1087,16 +1092,13 @@ export class BrowserPageDataEngine {
     abortSignal?: AbortSignal
   ): Promise<BrowserNetworkResponseBodyResult> {
     abortSignal?.throwIfAborted()
-    const externalSession = this.getExternalPageSession(sessionId)
-    if (!externalSession) {
-      throw new AppError('VALIDATION', '网络响应体读取仅支持外部 CDP 浏览器。')
-    }
-    if (!externalSession.driver.readNetworkResponseBody) {
-      throw new AppError('VALIDATION', '当前外部浏览器 driver 不支持网络响应体读取。')
+    const pageSession = await this.kernel.getLivePageDriverSession(sessionId, abortSignal)
+    if (!pageSession.driver.readNetworkResponseBody) {
+      throw new AppError('VALIDATION', '当前浏览器页面 driver 不支持网络响应体读取。')
     }
 
-    const body = await externalSession.driver.readNetworkResponseBody(options)
-    const state = await this.refreshExternalPageState(sessionId, externalSession, context.url)
+    const body = await pageSession.driver.readNetworkResponseBody(options)
+    const state = await this.kernel.refreshPageDriverSessionState(sessionId, pageSession, context.url)
     return {
       url: state.url || context.url,
       requestId: body.requestId,
@@ -1117,16 +1119,13 @@ export class BrowserPageDataEngine {
     abortSignal?: AbortSignal
   ): Promise<BrowserNetworkRequestDetailsResult> {
     abortSignal?.throwIfAborted()
-    const externalSession = this.getExternalPageSession(sessionId)
-    if (!externalSession) {
-      throw new AppError('VALIDATION', '网络请求详情读取仅支持外部 CDP 浏览器。')
-    }
-    if (!externalSession.driver.readNetworkRequestDetails) {
-      throw new AppError('VALIDATION', '当前外部浏览器 driver 不支持网络请求详情读取。')
+    const pageSession = await this.kernel.getLivePageDriverSession(sessionId, abortSignal)
+    if (!pageSession.driver.readNetworkRequestDetails) {
+      throw new AppError('VALIDATION', '当前浏览器页面 driver 不支持网络请求详情读取。')
     }
 
-    const details = await externalSession.driver.readNetworkRequestDetails(options)
-    const state = await this.refreshExternalPageState(sessionId, externalSession, context.url)
+    const details = await pageSession.driver.readNetworkRequestDetails(options)
+    const state = await this.kernel.refreshPageDriverSessionState(sessionId, pageSession, context.url)
     return {
       url: state.url || context.url,
       requestId: details.requestId,

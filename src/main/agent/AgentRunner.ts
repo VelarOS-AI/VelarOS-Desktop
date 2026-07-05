@@ -4,7 +4,6 @@ import {
   type AgentRunRecord,
   type CodingContextCoordinator,
   type CrewDebugSnapshot,
-  extractLatestUserTextFromMessages,
   type QueryLoop,
   type SoloProfile,
   type SoloStreamLoop,
@@ -60,7 +59,6 @@ import type {
   AgentRunnerInfrastructure,
 } from './AgentRunnerTypes'
 import {
-  activateToolCategoriesForTurnIntent,
   type AgentSurfaceProfile,
   AgentSurfaceRegistry,
 } from './AgentSurfaceProfile'
@@ -347,12 +345,9 @@ class AgentRunner {
         ),
         autoMemoryEnabled: loopConfig.autoMemoryEnabled ?? true,
       })
-      const latestUserText = extractLatestUserTextFromMessages(messages) ?? ''
-      const initialActiveToolCategories = activateToolCategoriesForTurnIntent({
-        activeCategories: surfaceRunPolicy.initialActiveToolCategories,
-        enabledCategories: surfaceRunPolicy.initialToolCategories,
-        userText: latestUserText,
-      })
+      // 统一理念：当前空间自己的工具默认全部激活+常驻，不再按轮次话术意图临时开
+      // edit/execute，直接采用 run policy 推导出的默认激活集。
+      const initialActiveToolCategories = surfaceRunPolicy.initialActiveToolCategories
       const codingSession = new CodingSessionTracker(
         surfaceRunPolicy.initialToolCategories,
         surfaceRunPolicy.initialPromptFeatures,

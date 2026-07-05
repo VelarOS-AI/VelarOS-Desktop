@@ -57,7 +57,12 @@ const listBackgroundTasks = defineSystemTool<{
   suitable: ['查 dev server、watcher 或长任务状态。'],
   forbidden: ['不要查系统全部进程。'],
   usage: ['传 limit/onlyRunning。'],
-  examples: [{ onlyRunning: true }],
+  examples: [
+    // 全部后台任务（含已结束）
+    {},
+    // 只看还在运行的
+    { onlyRunning: true },
+  ],
   notes: ['只返回产品记录。'],
   schema: z.object({
     limit: z.number().int().positive().max(100).optional().describe(
@@ -96,17 +101,24 @@ const terminateBackgroundTask = defineSystemTool<{
   suitable: ['后台任务不再需要或卡住。'],
   forbidden: ['不要猜 taskId。'],
   usage: ['传 taskId；强制时传 force=true。'],
-  examples: [{ taskId: 'task-abc123' }],
+  examples: [
+    // 正常终止
+    { taskId: 'task-abc123' },
+    // 卡住时强制杀
+    { taskId: 'task-abc123', force: true },
+  ],
   notes: ['仅限当前会话可控任务。'],
   schema: z.object({
     taskId: z.string().min(1).max(120).describe(
       parameterDescription({
         description: '后台任务 id。',
+        usage: ['取自 list_background_tasks 返回的任务条目，不要自己编。'],
       })
     ),
     force: z.boolean().optional().describe(
       parameterDescription({
         description: '是否强制终止。',
+        notes: ['默认优雅停止；进程无响应时传 true 强杀。'],
       })
     ),
   }),

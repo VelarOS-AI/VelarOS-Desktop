@@ -506,6 +506,8 @@ export const rendererIpc = {
         path,
         action,
       }),
+    initializeWorkspaceGitRepository: (sessionId) =>
+      invokeIpc(IpcChannel.System_InitializeWorkspaceGitRepository, { sessionId }),
     switchWorkspaceGitBranch: (sessionId, branch, locale?, options?) =>
       invokeIpc(IpcChannel.System_SwitchWorkspaceGitBranch, {
         sessionId,

@@ -3099,6 +3099,186 @@ test('ToolExecutor pauses explicit browser screenshot for detected login and rec
   }
 })
 
+function createLoginObservationExecutorContext(options: {
+  detection: Record<string, unknown>
+  cards: Array<{ title: string; blocking: boolean }>
+  phases: string[]
+  onEvaluate: () => void
+}) {
+  return {
+    ...createToolExecutorBaseContext(),
+    abortSignal: new AbortController().signal,
+    browser: {
+      isActive: () => true,
+      captureScreenshot: async () => {
+        throw new Error('observation login gate must not screenshot')
+      },
+      evaluateScript: async () => {
+        options.onEvaluate()
+        return {
+          url: 'https://acme.example.com/login',
+          ok: true,
+          mode: 'expression',
+          result: options.detection,
+          resultText: JSON.stringify(options.detection),
+          resultTruncated: false,
+          durationMs: 3,
+          capturedAt: 1,
+        }
+      },
+      getTurnContextSnapshot: () => ({
+        url: 'https://acme.example.com/login',
+        title: 'Sign in',
+        loadState: 'loaded',
+        lastNavigationError: null,
+        pendingEvents: { dialog: 0, download: 0, permission: 0 },
+        recentErrorCount: 0,
+      }),
+    },
+    execution: {
+      awaitConfirmationDecision: async (
+        _message: string,
+        _signal: AbortSignal,
+        confirmOptions?: {
+          userActionCards?: Array<{ id: string; title: string; blocking: boolean }>
+        }
+      ) => {
+        const card = confirmOptions?.userActionCards?.[0]
+        if (card) options.cards.push({ title: card.title, blocking: card.blocking })
+        return {
+          approved: true,
+          message: JSON.stringify({
+            userActionCardResults: [
+              { cardId: card?.id ?? 'missing', actionKind: 'acknowledge', approved: true },
+            ],
+          }),
+        }
+      },
+    },
+    isBrowserModeActive: () => true,
+    codingSession: createToolExecutorCodingSession(),
+  }
+}
+
+test('ToolExecutor gates browser_inspect_page on detected login via on-demand DOM detection', async () => {
+  Reflect.set(globalThis, 'Log', {
+    tag: () => ({ debug: () => undefined, warn: () => undefined, info: () => undefined }),
+  })
+
+  const { ToolExecutor } = await import('@velaros/agent-runtime')
+  const toolRegistry = createToolRegistryStub()
+  const phases: string[] = []
+  const cards: Array<{ title: string; blocking: boolean }> = []
+  let evaluateCount = 0
+
+  toolRegistry.get = () =>
+    ({
+      schema: passthroughSchema,
+      permissions: [],
+      execute: async () => ({ url: 'https://acme.example.com/login', interactiveElements: [] }),
+    }) as any
+  toolRegistry.getDescriptor = (toolName: string) =>
+    ({ name: toolName, description: '', permissions: [], categoryId: 'browser', systemEnabled: true }) as any
+  toolRegistry.listAvailable = (_ctx, allowList) => [{ name: allowList?.[0] ?? 'unknown' }] as any
+
+  const executor = new ToolExecutor(
+    createLoginObservationExecutorContext({
+      detection: {
+        requiresLogin: true,
+        confidence: 0.84,
+        reason: '检测到密码输入框和登录表单。',
+        signals: ['password-input', 'login-form', 'url-login-path'],
+        passwordInputs: 1,
+        usernameInputs: 1,
+        loginButtons: 1,
+        loginLinks: 0,
+        forms: 1,
+      },
+      cards,
+      phases,
+      onEvaluate: () => {
+        evaluateCount += 1
+      },
+    }) as any,
+    {
+      emitRuntime: (event: { kind: string; teamPhase?: string }) => {
+        if (event.kind === 'phase' && event.teamPhase) phases.push(event.teamPhase)
+      },
+      emitNotice: () => undefined,
+      emitToolDone: () => undefined,
+    } as any,
+    await createToolExecutionPolicyStub(toolRegistry)
+  )
+
+  executor.enqueue('t1', 'browser_inspect_page', {}, false)
+  const results = await executor.collectAll()
+  const inspectResult = results[0]?.result as any
+
+  assert.equal(evaluateCount, 1)
+  assert.equal(cards.length, 1)
+  assert.equal(cards[0]?.title, '需要登录后继续')
+  assert.equal(cards[0]?.blocking, true)
+  assert.ok(phases.includes('waiting-confirmation'))
+  assert.equal(inspectResult.loginGate.prompted, true)
+  assert.equal(inspectResult.loginGate.approved, true)
+  assert.equal(inspectResult.loginGate.source, 'observation')
+  assert.equal(inspectResult.loginGate.tool, 'browser_inspect_page')
+  assert.equal(inspectResult.loginGate.reason, 'user-completed-login')
+})
+
+test('ToolExecutor does not gate browser_inspect_page when no login wall detected', async () => {
+  Reflect.set(globalThis, 'Log', {
+    tag: () => ({ debug: () => undefined, warn: () => undefined, info: () => undefined }),
+  })
+
+  const { ToolExecutor } = await import('@velaros/agent-runtime')
+  const toolRegistry = createToolRegistryStub()
+  const phases: string[] = []
+  const cards: Array<{ title: string; blocking: boolean }> = []
+
+  toolRegistry.get = () =>
+    ({
+      schema: passthroughSchema,
+      permissions: [],
+      execute: async () => ({ url: 'https://acme.example.com/dashboard', interactiveElements: [] }),
+    }) as any
+  toolRegistry.getDescriptor = (toolName: string) =>
+    ({ name: toolName, description: '', permissions: [], categoryId: 'browser', systemEnabled: true }) as any
+  toolRegistry.listAvailable = (_ctx, allowList) => [{ name: allowList?.[0] ?? 'unknown' }] as any
+
+  const executor = new ToolExecutor(
+    createLoginObservationExecutorContext({
+      detection: {
+        requiresLogin: false,
+        confidence: 0,
+        reason: '未检测到明确登录墙。',
+        signals: [],
+        passwordInputs: 0,
+        usernameInputs: 0,
+        loginButtons: 0,
+        loginLinks: 0,
+        forms: 0,
+      },
+      cards,
+      phases,
+      onEvaluate: () => undefined,
+    }) as any,
+    {
+      emitRuntime: () => undefined,
+      emitNotice: () => undefined,
+      emitToolDone: () => undefined,
+    } as any,
+    await createToolExecutionPolicyStub(toolRegistry)
+  )
+
+  executor.enqueue('t1', 'browser_inspect_page', {}, false)
+  const results = await executor.collectAll()
+  const inspectResult = results[0]?.result as any
+
+  assert.equal(cards.length, 0)
+  assert.equal(inspectResult.loginGate, undefined)
+})
+
 test('ToolExecutor reports missing confirmation channel for screenshot login gate without dropping screenshot', async () => {
   Reflect.set(globalThis, 'Log', {
     tag: () => ({

@@ -53,7 +53,24 @@ const browserPerformTargetAction = defineBrowserTool<{
       '不要在 target 不稳定时强行操作；先重新查询元素。',
     ],
   usage: ['传 action 和 target；action=fill 或 action=select 时必须传 value。'],
-  examples: [{ action: "click", target: { css: "button[type=submit]" } }],
+  examples: [
+    { action: 'click', target: { css: 'button[type=submit]' } },
+    // fill 必须带字符串 value
+    { action: 'fill', target: { css: 'input[name=email]' }, value: 'user@example.com' },
+    // 清空输入
+    { action: 'clear', target: { css: 'input[name=q]' } },
+    // 原生 select 选一项
+    { action: 'select', target: { css: 'select#country' }, value: 'US' },
+    // 多选 select 传字符串数组
+    { action: 'select', target: { css: 'select[multiple]' }, value: ['red', 'blue'] },
+    // 勾选 / 取消勾选
+    { action: 'check', target: { css: 'input[type=checkbox][name=agree]' } },
+    { action: 'uncheck', target: { css: 'input[type=checkbox][name=news]' } },
+    // 悬停 / 聚焦 / 滚动进视口
+    { action: 'hover', target: { css: 'nav .dropdown' } },
+    { action: 'focus', target: { css: 'input[name=search]' } },
+    { action: 'scroll_into_view', target: { css: 'footer .contact' } },
+  ],
   notes: ['只作用于当前受控页面。'],
   schema: z
     .object({
@@ -888,19 +905,92 @@ const browserAct = defineBrowserTool<z.input<typeof browserActSchema>>({
     'action=navigate 可只传 url，系统会按 goto 处理。',
   ],
   examples: [
+    // 点击定位到的元素
     {
       action: 'target',
       targetAction: 'click',
       target: { css: 'button[type=submit]' },
     },
+    // 填写输入框：targetAction=fill 必须带字符串 value
+    {
+      action: 'target',
+      targetAction: 'fill',
+      target: { css: 'input[name=email]' },
+      value: 'user@example.com',
+    },
+    // 原生 select 多选：value 传字符串数组
+    {
+      action: 'target',
+      targetAction: 'select',
+      target: { css: 'select[multiple]' },
+      value: ['red', 'blue'],
+    },
+    // 只传 url，系统按 goto 处理
     {
       action: 'navigate',
       url: 'https://example.com/settings',
     },
+    // 向下滚动 800 像素触发懒加载
+    {
+      action: 'scroll',
+      direction: 'down',
+      amount: 800,
+    },
+    // 向当前焦点元素输入文本
+    {
+      action: 'type',
+      text: 'VelarOS',
+    },
+    // 提交表单：按 Enter；组合键可直接写 Ctrl+a
+    {
+      action: 'press_key',
+      key: 'Enter',
+    },
+    // 无法稳定定位时按视口坐标点击（兜底）
+    {
+      action: 'click_coordinates',
+      x: 200,
+      y: 320,
+    },
+    // 把一个元素拖到另一个元素
     {
       action: 'drag',
       source: { css: '[data-testid=card]' },
       target: { css: '[data-testid=drop-zone]' },
+    },
+    // 操作后等待结果元素可见
+    {
+      action: 'wait_for_selector',
+      selector: '.results',
+      state: 'visible',
+    },
+    // 等待页面正文出现指定文本
+    {
+      action: 'wait_for_text',
+      text: 'Loaded profile',
+    },
+    // 等待加载状态或短暂停顿
+    {
+      action: 'wait',
+      loadState: 'networkidle',
+    },
+    // 复现移动端布局
+    {
+      action: 'set_viewport',
+      width: 390,
+      height: 844,
+    },
+    // 设置页面缩放：zoomAction=set 必须带 zoomFactor
+    {
+      action: 'set_page_zoom',
+      zoomAction: 'set',
+      zoomFactor: 1.25,
+    },
+    // 模拟深色模式 + 慢速 3G（外部 CDP 浏览器）
+    {
+      action: 'configure_emulation',
+      colorScheme: 'dark',
+      networkThrottling: 'slow-3g',
     },
   ],
   notes: ['这是 browser 页面动作的唯一公开入口；内部仍按 action 复用导航、键鼠、等待和视口控制实现。'],

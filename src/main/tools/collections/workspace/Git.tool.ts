@@ -78,7 +78,14 @@ const gitDiff = defineWorkspaceVelaTool<{
   suitable: ['需要查看工作树或暂存区具体改动。'],
   forbidden: ['不要用它查看提交历史；提交历史用 get_git_commits 或命令。'],
   usage: ['可传 staged、path、maxChars 和 cwd。'],
-  examples: [{ staged: true, maxChars: 20000 }],
+  examples: [
+    // 工作树全部改动
+    { maxChars: 20000 },
+    // 暂存区（已 git add）的改动
+    { staged: true, maxChars: 20000 },
+    // 只看某个文件/目录的 diff
+    { path: 'src/app.ts' },
+  ],
   notes: ['staged=true 时读取暂存区 diff。'],
   schema: z.object({
     cwd: z.string().optional().describe(

@@ -1,6 +1,5 @@
 import { type ReactElement, useEffect, useRef, useState } from 'react'
 import {
-  DotsThreeIcon,
   PencilSimpleIcon,
   SpinnerGapIcon,
   TrashIcon,
@@ -15,13 +14,13 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 
 import { useLatest, useMemoizedFn, useTimerScope } from '@hooks/generic'
 import { useSidebarSessionRowWorktree } from '@hooks/shell/useSidebarSessionRowWorktree'
-import { SidebarSessionMenuRootAttribute } from '@hooks/useSidebarSessionState'
 import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
 import { StyleUtils } from '@utils/style/style.utils'
 
 import {
   getSidebarSessionDisplayTitle,
   getSidebarSessionKeyboardItemId,
+  isSidebarSessionRenameAllowed,
   SidebarSessionKeyboardItemAttribute,
   type SidebarSessionRowControl,
 } from './sidebarSessionList.shared'
@@ -69,7 +68,9 @@ export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactEle
     showDeleteError,
   })
   // 重命名作用于成员（工作区）会话：用 workspaceContextId（成员 id），而非 session.id（=folderId）。
+  const canRenameSession = isSidebarSessionRenameAllowed(session)
   const isEditing =
+    canRenameSession &&
     state.editingSessionId === session.memberSessionId &&
     state.editingItemId === session.itemId
   const resolvedSessionTitle = getSidebarSessionDisplayTitle(session, {
@@ -264,11 +265,10 @@ export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactEle
       <div
         className={cx(
           'sessionActions',
-          !control.hasRunningBackgroundTasks &&
-            !terminatingBackgroundTasks &&
-            'sessionActionsCompact',
-          state.openMenuItemId === session.itemId && 'sessionActionsOpen'
+          (control.hasRunningBackgroundTasks || terminatingBackgroundTasks) &&
+            'sessionActionsWithStatus'
         )}
+        data-can-rename={optionalWhen(canRenameSession, 'true')}
       >
         {isEditing ? null : (
           <>
@@ -294,66 +294,41 @@ export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactEle
                 )}
               </IconButton>
             )}
-            <div
-              {...{ [SidebarSessionMenuRootAttribute]: 'true' }}
-              className={cx(
-                'sessionMenuRoot',
-                state.openMenuItemId === session.itemId && 'sessionMenuRootOpen'
-              )}
-            >
+            {canRenameSession ? (
+              <IconButton
+                label={t('sidebar.rename')}
+                size="icon-sm"
+                className={styles.sessionAction}
+                disabled={isDeletingThisSession}
+                onClick={(event) => {
+                  event.stopPropagation()
+                  actions.onBeginRename(
+                    session.memberSessionId,
+                    session.itemId,
+                    resolvedSessionTitle
+                  )
+                }}
+              >
+                <PencilSimpleIcon className={styles.sessionActionIcon} />
+              </IconButton>
+            ) : null}
             <IconButton
-              label={t('sidebar.more')}
+              label={t('sidebar.delete')}
+              variant="destructiveGhost"
               size="icon-sm"
-              className={styles.sessionAction}
-              aria-expanded={state.openMenuItemId === session.itemId}
+              className={cx('sessionAction', 'sessionActionDanger')}
+              disabled={isDeleteActionDisabled}
               onClick={(event) => {
                 event.stopPropagation()
-                actions.onToggleMenu(session.itemId)
+                if (isEmptySession) {
+                  void worktree.deleteSessionDirectly()
+                  return
+                }
+                worktree.beginDeleteFlow()
               }}
             >
-              <DotsThreeIcon size={14} weight="bold" />
+              <TrashIcon className={styles.sessionActionIcon} />
             </IconButton>
-
-            {state.openMenuItemId === session.itemId && (
-              <div className={styles.sessionMenu} onClick={(event) => event.stopPropagation()}>
-                <IconButton
-                  label={t('sidebar.rename')}
-                  size="icon-sm"
-                  className={styles.sessionMenuItem}
-                  disabled={isDeletingThisSession}
-                  onClick={(event) => {
-                    event.stopPropagation()
-                    actions.onCloseMenu()
-                    actions.onBeginRename(
-                      session.memberSessionId,
-                      session.itemId,
-                      resolvedSessionTitle
-                    )
-                  }}
-                >
-                  <PencilSimpleIcon size={12} />
-                </IconButton>
-                <IconButton
-                  label={t('sidebar.delete')}
-                  variant="destructiveGhost"
-                  size="icon-sm"
-                  className={cx('sessionMenuItem', 'sessionMenuItemDanger')}
-                  disabled={isDeleteActionDisabled}
-                  onClick={(event) => {
-                    event.stopPropagation()
-                    actions.onCloseMenu()
-                    if (isEmptySession) {
-                      void worktree.deleteSessionDirectly()
-                      return
-                    }
-                    worktree.beginDeleteFlow()
-                  }}
-                >
-                  <TrashIcon size={12} />
-                </IconButton>
-              </div>
-            )}
-          </div>
           </>
         )}
       </div>

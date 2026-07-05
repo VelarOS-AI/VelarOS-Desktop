@@ -162,6 +162,161 @@ test('planCapabilityRun exposes individually page-in tools even when their categ
   assert.ok(plan.residentToolNames.includes(runCommand))
 })
 
+const BrowserCoreTools = [
+  'browser_navigate_page',
+  'browser_get_page_state',
+  'browser_inspect_page',
+  'browser_act',
+  'browser_evaluate_script',
+  'browser_extract_page_content',
+]
+
+test('planCapabilityRun makes browser core tools resident and drops project setup tools in browser space', () => {
+  // 角色/bootstrap 列表不含 browser 工具、却含被覆盖进 general 的 workspace_roots/add_root。
+  const generalTools = ['tool_map', 'tool_replace', 'workspace_roots', 'workspace_add_root']
+  const categories = [
+    {
+      category: { id: 'general' as ToolCategoryId },
+      tools: generalTools.map((name) => descriptor(name, 'general')),
+    },
+    {
+      category: { id: 'browser' as ToolCategoryId },
+      tools: BrowserCoreTools.map((name) => descriptor(name, 'browser')),
+    },
+  ]
+  const allNames = [...generalTools, ...BrowserCoreTools]
+
+  const plan = capabilityRunPlanner.plan({
+    messages: [user('继续')],
+    runProfile: 'balanced',
+    configuredTools: generalTools,
+    roleAllowedTools: generalTools,
+    currentVisibleToolNames: ['tool_map', 'tool_replace'],
+    enabledToolCategoryIds: ['general', 'browser'],
+    budgetOverrideToolCategoryIds: [],
+    budgetOverrideToolNames: [],
+    visibleEnabledToolCategories: categories,
+    runtimeToolCategories: categories,
+    allowedToolCategoryIds: ['general', 'browser'],
+    hasWorkspaceRoot: false,
+    turn: 2,
+    toolSchemaChars: Object.fromEntries(allNames.map((name) => [name, 100])),
+    toolSchemaCharBudget: 100_000,
+    toolUsageScores: {},
+  })
+
+  // browser 核心工具即使不在角色列表里,也被注入常驻并保护(免掉 tool_map→tool_replace 换页)。
+  for (const name of BrowserCoreTools) {
+    assert.ok(plan.residentToolNames.includes(name), `${name} 应常驻`)
+    assert.ok(plan.protectedToolNames.includes(name), `${name} 应被保护`)
+  }
+  // 泄漏进 browser space 的项目 setup 工具被剔出默认常驻集。
+  assert.equal(plan.residentToolNames.includes('workspace_roots'), false)
+  assert.equal(plan.residentToolNames.includes('workspace_add_root'), false)
+  assert.equal(plan.baseAllowedToolNames.includes('workspace_roots'), false)
+})
+
+test('planCapabilityRun makes workspace core tools resident in project space regardless of run profile', () => {
+  // tiny profile 的全局 bootstrap 常驻集只含 ws_edit;ws_run_command/ws_list_files/ws_file_stat 都不在。
+  // 项目空间应无条件把这套核心工作集拉成常驻,免掉 tool_map→tool_replace 换入仪式。
+  const generalTools = ['tool_map', 'tool_replace', 'ws_edit']
+  const workspaceCoreTools = [
+    WorkspaceKernelToolNames.read,
+    WorkspaceKernelToolNames.search,
+    WorkspaceKernelToolNames.listFiles,
+    WorkspaceKernelToolNames.stat,
+    WorkspaceKernelToolNames.edit,
+    WorkspaceKernelToolNames.runCommand,
+  ]
+  const categories = [
+    {
+      category: { id: 'general' as ToolCategoryId },
+      tools: generalTools.map((name) => descriptor(name, 'general')),
+    },
+    {
+      category: { id: 'workspace-inspect' as ToolCategoryId },
+      tools: [
+        descriptor(WorkspaceKernelToolNames.read, 'workspace-inspect'),
+        descriptor(WorkspaceKernelToolNames.search, 'workspace-inspect'),
+        descriptor(WorkspaceKernelToolNames.listFiles, 'workspace-inspect'),
+        descriptor(WorkspaceKernelToolNames.stat, 'workspace-inspect'),
+      ],
+    },
+    {
+      category: { id: 'workspace-edit' as ToolCategoryId },
+      tools: [descriptor(WorkspaceKernelToolNames.edit, 'workspace-edit')],
+    },
+    {
+      category: { id: 'workspace-execute' as ToolCategoryId },
+      tools: [descriptor(WorkspaceKernelToolNames.runCommand, 'workspace-execute')],
+    },
+  ]
+  const allNames = [...generalTools, ...workspaceCoreTools]
+
+  const plan = capabilityRunPlanner.plan({
+    messages: [user('继续')],
+    runProfile: 'tiny',
+    configuredTools: generalTools,
+    roleAllowedTools: generalTools,
+    currentVisibleToolNames: ['tool_map', 'tool_replace'],
+    enabledToolCategoryIds: ['general', 'workspace-inspect', 'workspace-edit', 'workspace-execute'],
+    budgetOverrideToolCategoryIds: [],
+    budgetOverrideToolNames: [],
+    visibleEnabledToolCategories: categories,
+    runtimeToolCategories: categories,
+    allowedToolCategoryIds: [
+      'general',
+      'workspace-inspect',
+      'workspace-edit',
+      'workspace-execute',
+    ],
+    hasWorkspaceRoot: true,
+    turn: 2,
+    toolSchemaChars: Object.fromEntries(allNames.map((name) => [name, 100])),
+    toolSchemaCharBudget: 100_000,
+    toolUsageScores: {},
+  })
+
+  // 即使 tiny profile,workspace 核心工具也被注入常驻并保护,无需换入。
+  for (const name of workspaceCoreTools) {
+    assert.ok(plan.residentToolNames.includes(name), `${name} 应常驻`)
+    assert.ok(plan.protectedToolNames.includes(name), `${name} 应被保护`)
+  }
+})
+
+test('planCapabilityRun keeps workspace setup tools and never injects browser tools outside browser space', () => {
+  const generalTools = ['tool_map', 'tool_replace', 'workspace_roots', 'workspace_add_root']
+  const categories = [
+    {
+      category: { id: 'general' as ToolCategoryId },
+      tools: generalTools.map((name) => descriptor(name, 'general')),
+    },
+  ]
+
+  const plan = capabilityRunPlanner.plan({
+    messages: [user('继续')],
+    runProfile: 'balanced',
+    configuredTools: generalTools,
+    roleAllowedTools: generalTools,
+    currentVisibleToolNames: ['tool_map', 'tool_replace'],
+    enabledToolCategoryIds: ['general'],
+    budgetOverrideToolCategoryIds: [],
+    budgetOverrideToolNames: [],
+    visibleEnabledToolCategories: categories,
+    runtimeToolCategories: categories,
+    allowedToolCategoryIds: ['general'],
+    hasWorkspaceRoot: false,
+    turn: 2,
+    toolSchemaChars: Object.fromEntries(generalTools.map((name) => [name, 100])),
+    toolSchemaCharBudget: 100_000,
+    toolUsageScores: {},
+  })
+
+  // 非 browser space:workspace_roots 仍常驻,browser 工具不被注入。
+  assert.ok(plan.residentToolNames.includes('workspace_roots'))
+  assert.equal(plan.residentToolNames.includes('browser_act'), false)
+})
+
 test('planCapabilityRun does not pass illegal forced toolChoice when discovery tool is dropped', () => {
   const plan = capabilityRunPlanner.plan({
     // 模糊意图请求强制发现，但 tool_map 不在可见集 → 不下发非法 toolChoice，记一条 role-boundary 缺页。

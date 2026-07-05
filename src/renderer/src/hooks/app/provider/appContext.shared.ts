@@ -2,7 +2,6 @@ import type { Result } from '@velaros/core/result'
 import type {
   AgentProviderRuntimeConfig,
   AppLocale,
-  AutoVerificationMode,
   AuxiliaryModelConfig,
   AuxiliaryModelConfigs,
   AuxiliaryModelTaskId,
@@ -33,10 +32,8 @@ export interface RendererPreferencesContextValue {
 
 export interface SystemConfigExecutionContextValue {
   defaultRunStrategy: ThinkingDepth
-  autoVerificationMode: AutoVerificationMode
   defaultEditor: SystemDefaultEditorId
   setDefaultRunStrategy: (strategy: ThinkingDepth) => Promise<Result<void>>
-  setAutoVerificationMode: (mode: AutoVerificationMode) => Promise<Result<void>>
   setDefaultEditor: (editor: SystemDefaultEditorId) => Promise<Result<void>>
 }
 

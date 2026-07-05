@@ -6,8 +6,8 @@
  *  - 跨 HMR 天然保留（store 实例挂 hot.data），取代旧 chatProviderHmrState 快照机制；
  *  - React 端经 `useChatStore(selector)` 按需订阅。
  *
- * 占位会话不变式由 store 内部维护：`chat.folders` 为空 ⇔ `placeholder` 存在。
- * 占位 folder+成员用于渲染右侧欢迎页，不进入 `chat.folders`（侧边栏保持为空）；
+ * 占位会话不变式由 store 内部维护：没有当前 active folder 时 `placeholder` 存在。
+ * 占位 folder+成员用于渲染右侧欢迎页，未实体化前不进入 `chat.folders`；
  * 用户向占位会话写入时由 {@link updateChatSession} 实体化为真实对话。
  */
 import type { Dispatch, SetStateAction } from 'react'
@@ -47,9 +47,13 @@ export interface ChatStoreState {
   placeholder: Nullable<PlaceholderConversation>
 }
 
+export function hasSelectedChatFolder(chat: ChatState): boolean {
+  return chat.folders.some((folder) => folder.id === chat.activeFolderId)
+}
+
 /** 维护占位会话不变式；chat 未变时保持原引用，避免多余通知。 */
 function reconcilePlaceholder(next: ChatStoreState): ChatStoreState {
-  if (next.chat.folders.isEmpty) {
+  if (!hasSelectedChatFolder(next.chat)) {
     if (next.placeholder) return next
 
     return { ...next, placeholder: createFreshFolder({ kind: 'chat' }) }
@@ -119,12 +123,12 @@ export function updateChatSession(
       })
 
     const placeholder = prev.placeholder
-    if (prev.chat.folders.isEmpty && placeholder && placeholder.session.id === sessionId)
+    if (!hasSelectedChatFolder(prev.chat) && placeholder && placeholder.session.id === sessionId)
       return reconcilePlaceholder({
         ...prev,
         chat: {
-          folders: [placeholder.folder],
-          sessions: [updater(placeholder.session)],
+          folders: [placeholder.folder, ...prev.chat.folders],
+          sessions: sortSessions([updater(placeholder.session), ...prev.chat.sessions]),
           activeFolderId: placeholder.folder.id,
         },
       })
@@ -182,10 +186,12 @@ export function clearQueuedChatSubmissionsForSession(sessionId: string): void {
 }
 
 /**
- * 当前会话 = 活跃 folder 的活跃成员；无真实会话时回落占位会话。
- * 占位不变式保证 folders 为空时 placeholder 必然存在。
+ * 当前会话 = 活跃 folder 的活跃成员；无当前 active folder 时回落占位会话。
+ * 占位不变式保证没有当前 active folder 时 placeholder 必然存在。
  */
 export function getCurrentChatSession(state: ChatStoreState = chatStore.getState()): ChatSession {
+  if (!hasSelectedChatFolder(state.chat)) return state.placeholder!.session
+
   return getActiveSession(state.chat) ?? state.placeholder!.session
 }
 

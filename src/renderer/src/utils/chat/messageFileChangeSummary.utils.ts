@@ -37,10 +37,53 @@ export interface MessageFileChangeSummaryModel {
   totalRemoved: number
 }
 
+interface PreviewDiffAccumulator {
+  entry: MessageFileChangeSummaryEntry
+  beforeContent: string
+  afterContent: string
+}
+
 function joinWorkspaceDiffPath(root: string, path: string): string {
   const normalizedPath = path.replace(/^\/+/u, '')
   if (!root) return normalizedPath
   return `${root.replace(/\/+$/u, '')}/${normalizedPath}`
+}
+
+function buildEntryKey(rootPath: Nullable<string>, path: string): string {
+  return `${rootPath ?? ''}\0${path}`
+}
+
+function isEmptyFileDiffSummary(summary: FileDiffSummary): boolean {
+  return summary.added === 0 && summary.removed === 0
+}
+
+function createMessageFileChangeSummaryEntry(
+  key: string,
+  rootPath: Nullable<string>,
+  path: string,
+  rolledBack: boolean
+): MessageFileChangeSummaryEntry {
+  return {
+    key,
+    rootPath,
+    path,
+    changeIds: [],
+    previews: [],
+    diffSummaries: [],
+    added: 0,
+    removed: 0,
+    created: false,
+    rolledBack,
+  }
+}
+
+function applyDisplayDiffSummary(
+  entry: MessageFileChangeSummaryEntry,
+  summary: FileDiffSummary
+): void {
+  entry.diffSummaries = [summary]
+  entry.added = summary.added
+  entry.removed = summary.removed
 }
 
 export async function visitFileChangeIdsInToggleOrder(
@@ -128,20 +171,51 @@ function readFileChangeDescriptors(block: ToolCallBlock): MessageFileChangeDescr
 
   const descriptors: MessageFileChangeDescriptor[] = []
 
-  // 工作区内核应用编辑会返回事务标识、变更文件和新修订。
-  // 准备编辑也带事务标识和变更文件，但只是暂存，没有真正写盘，界面不应展示。
-  // 用新修订（仅应用后才有）来区分两者。
-  if (
-    isString(result.transactionId) &&
-    isArray(result.changedFiles) &&
-    isPresent(asRecord(result.newRevisions))
-  ) {
+  // 工作区内核应用编辑会返回事务标识、变更文件和新修订（仅应用后才有——据此和「预览事务」区分）。
+  const newRevisions = asRecord(result.newRevisions)
+  const oldRevisions = asRecord(result.oldRevisions)
+  // 应用前没有旧修订、且不是被删除，即为新建文件——不能一律当作已存在文件。
+  const isCreatedPath = (path: string): boolean =>
+    newRevisions?.[path] !== 'deleted' && !!oldRevisions && !isPresent(oldRevisions[path])
+
+  // 多文件 ws_edit 会**拆成多个并列事务**返回 transactions[]，每个事务对应自己的 changedFiles。
+  // 必须按事务逐一映射 changeId——否则后面几个文件用第一个事务 id 去查预览会查不到，
+  // 汇总卡就只显示第一个文件（这正是「只显示创建了 html」的根因）。
+  if (isArray(result.transactions) && isPresent(newRevisions)) {
+    result.transactions.forEach((entry) => {
+      const txRecord = asRecord(entry)
+      const txId = txRecord?.transactionId
+      const txFiles = txRecord?.changedFiles
+      if (!isString(txId) || !isArray(txFiles)) return
+      txFiles.forEach((path) => {
+        if (isString(path)) {
+          descriptors.push({
+            changeId: txId,
+            path,
+            created: isCreatedPath(path),
+            toolCallId: block.toolCallId,
+          })
+        }
+      })
+    })
+    if (!descriptors.isEmpty) return descriptors
+  }
+
+  // 单事务 / 回退：顶层 transactionId(单数) 或 transactionIds[0] + 顶层 changedFiles。
+  const transactionId = isString(result.transactionId)
+    ? result.transactionId
+    : isArray(result.transactionIds)
+      ? result.transactionIds.find(
+          (entry): entry is string => isString(entry) && !entry.trim().isBlank
+        )
+      : undefined
+  if (isString(transactionId) && isArray(result.changedFiles) && isPresent(newRevisions)) {
     result.changedFiles.forEach((path) => {
       if (isString(path)) {
         descriptors.push({
-          changeId: result.transactionId as string,
+          changeId: transactionId,
           path,
-          created: false,
+          created: isCreatedPath(path),
           toolCallId: block.toolCallId,
         })
       }
@@ -215,45 +289,50 @@ export function buildMessageFileChangeSummaryModel(
   workspaceDiffs: WorkspaceCheckpointFileDiff[] = []
 ): MessageFileChangeSummaryModel {
   const entriesByPath = new Map<string, MessageFileChangeSummaryEntry>()
-  const changeIds: string[] = []
+  const previewAccumulators = new Map<string, PreviewDiffAccumulator>()
+  const orderedPreviewChangeIds: string[] = []
 
   previews.forEach((preview) => {
     const diffSummary = buildFileDiffSummary(preview.beforeContent, preview.afterContent)
 
-    if (diffSummary.added === 0 && diffSummary.removed === 0) return
+    if (isEmptyFileDiffSummary(diffSummary)) return
 
     const canToggleChange = !isFalse(preview.revertAvailable)
     if (canToggleChange) {
-      changeIds.push(preview.changeId)
+      orderedPreviewChangeIds.push(preview.changeId)
     }
 
-    const entryKey = `${preview.rootPath ?? ''}\0${preview.path}`
-    const existing =
-      entriesByPath.get(entryKey) ??
+    const entryKey = buildEntryKey(toNullable(preview.rootPath), preview.path)
+    const accumulator =
+      previewAccumulators.get(entryKey) ??
       ({
-        key: entryKey,
-        rootPath: toNullable(preview.rootPath),
-        path: preview.path,
-        changeIds: [],
-        previews: [],
-        diffSummaries: [],
-        added: 0,
-        removed: 0,
-        created: false,
-        rolledBack: true,
-      } satisfies MessageFileChangeSummaryEntry)
+        entry: createMessageFileChangeSummaryEntry(
+          entryKey,
+          toNullable(preview.rootPath),
+          preview.path,
+          true
+        ),
+        beforeContent: preview.beforeContent,
+        afterContent: preview.afterContent,
+      } satisfies PreviewDiffAccumulator)
 
     if (canToggleChange) {
-      existing.changeIds.push(preview.changeId)
+      accumulator.entry.changeIds.push(preview.changeId)
     }
-    existing.previews.push(preview)
-    existing.diffSummaries.push(diffSummary)
-    existing.rootPath = toNullable(existing.rootPath ?? preview.rootPath)
-    existing.added += diffSummary.added
-    existing.removed += diffSummary.removed
-    existing.created = existing.created || preview.created
-    existing.rolledBack = existing.rolledBack && preview.rolledBack
-    entriesByPath.set(entryKey, existing)
+    accumulator.entry.previews.push(preview)
+    accumulator.entry.rootPath = toNullable(accumulator.entry.rootPath ?? preview.rootPath)
+    accumulator.entry.created = accumulator.entry.created || preview.created
+    accumulator.entry.rolledBack = accumulator.entry.rolledBack && preview.rolledBack
+    accumulator.afterContent = preview.afterContent
+    previewAccumulators.set(entryKey, accumulator)
+  })
+
+  previewAccumulators.forEach((accumulator, entryKey) => {
+    const summary = buildFileDiffSummary(accumulator.beforeContent, accumulator.afterContent)
+    if (isEmptyFileDiffSummary(summary)) return
+
+    applyDisplayDiffSummary(accumulator.entry, summary)
+    entriesByPath.set(entryKey, accumulator.entry)
   })
 
   workspaceDiffs.forEach((diff) => {
@@ -266,31 +345,27 @@ export function buildMessageFileChangeSummaryModel(
     if (diffSummary.added === 0 && diffSummary.removed === 0 && !diff.binary) return
 
     const absolutePath = joinWorkspaceDiffPath(diff.root, diff.path)
-    const entryKey = `${diff.root}\0${absolutePath}`
+    const entryKey = buildEntryKey(diff.root, absolutePath)
+    const fallbackEntryKey = buildEntryKey(null, absolutePath)
+    const existingKey = entriesByPath.has(entryKey)
+      ? entryKey
+      : entriesByPath.has(fallbackEntryKey)
+        ? fallbackEntryKey
+        : entryKey
     const existing =
-      entriesByPath.get(entryKey) ??
-      ({
-        key: entryKey,
-        rootPath: diff.root,
-        path: absolutePath,
-        changeIds: [],
-        previews: [],
-        diffSummaries: [],
-        added: 0,
-        removed: 0,
-        created: false,
-        rolledBack: false,
-      } satisfies MessageFileChangeSummaryEntry)
+      entriesByPath.get(existingKey) ??
+      createMessageFileChangeSummaryEntry(existingKey, diff.root, absolutePath, false)
 
-    existing.diffSummaries.push(diffSummary)
-    existing.added += diffSummary.added
-    existing.removed += diffSummary.removed
+    applyDisplayDiffSummary(existing, diffSummary)
+    existing.rootPath = toNullable(existing.rootPath ?? diff.root)
     existing.created = existing.created || diff.status === 'added'
-    existing.rolledBack = false
-    entriesByPath.set(entryKey, existing)
+    existing.rolledBack = existing.changeIds.isEmpty ? false : existing.rolledBack
+    entriesByPath.set(existingKey, existing)
   })
 
   const entries = [...entriesByPath.values()]
+  const visibleChangeIds = new Set(entries.flatMap((entry) => entry.changeIds))
+  const changeIds = orderedPreviewChangeIds.filter((changeId) => visibleChangeIds.has(changeId))
 
   return {
     entries,

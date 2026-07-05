@@ -233,6 +233,7 @@ export function MemoryGraph({
   const renderChatPanel = (): ReactElement => (
     <MemoryGraphChatPanel
       messages={chat.messages}
+      sessionId={chat.sessionId}
       isStreaming={chat.isStreaming}
       initError={chat.initError}
       note={chat.note}

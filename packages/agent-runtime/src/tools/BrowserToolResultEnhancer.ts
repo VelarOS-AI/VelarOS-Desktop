@@ -14,6 +14,7 @@ import {
   ChatRuntimeEvents,
   type UserActionCard,
 } from '@velaros/core/types'
+import { buildBrowserLoginDetectionScript } from '@velaros/core/utils/BrowserLoginDetection'
 import { buildBrowserScreenshotOptions } from '@velaros/core/utils/BrowserScreenshotPolicy'
 
 import {
@@ -25,6 +26,12 @@ import type { PendingTool, ToolExecutorEvents, ToolResult } from './Executor'
 
 const log = logRuntime.tag('BrowserToolResultEnhancer')
 const AutomaticBrowserScreenshotLoginConfidenceThreshold = 0.62
+/**
+ * 不截图的观察/导航工具:结果落地后按需跑一次 DOM 登录检测,补上「只做 DOM 检查不截图时撞上
+ * 登录墙、截图门控不触发」的缝(见 BrowserLoginDetection)。范围刻意收窄到这两个低频观察入口,
+ * 避免给每个 browser 工具都加一次页面往返。
+ */
+const BrowserLoginObservationTools = new Set(['browser_inspect_page', 'browser_navigate_page'])
 const BrowserPageStateFollowupTools = new Set([
   'enter_browser_site',
   'browser_show_page',
@@ -82,13 +89,19 @@ interface BrowserLoginGateMetadata {
   prompted: boolean
   approved: boolean
   reason: string
-  beforePath: string
-  beforeRelativePath: string
-  beforeCapturedAt: number
+  /** 截图路径专属:门控前后的截图工件;观察/导航路径无截图,留空。 */
+  beforePath?: string
+  beforeRelativePath?: string
+  beforeCapturedAt?: number
   afterPath?: string
   afterRelativePath?: string
   afterCapturedAt?: number
   afterCaptureError?: string
+  /** 门控触发场景:显式截图 or 观察/导航工具的按需 DOM 检测。 */
+  source?: 'screenshot' | 'observation'
+  /** 观察/导航路径:触发门控的工具与页面 URL。 */
+  tool?: string
+  url?: string
   cardId?: string
   decisionMessage: Nullable<string>
   detection: BrowserLoginDetection
@@ -133,6 +146,10 @@ class BrowserToolResultEnhancer {
         ...result,
         result: this.attachPageStateSnapshot(result.result, pageStateSnapshot),
       }
+    }
+    // 观察/导航工具:不截图路径的登录墙门控(截图门控只覆盖 browser_capture_screenshot)。
+    if (BrowserLoginObservationTools.has(tool.toolName) && this.ctx.browser.isActive()) {
+      result = await this.applyObservationLoginGate(tool, result)
     }
     return result
   }
@@ -332,17 +349,31 @@ class BrowserToolResultEnhancer {
     const detection = this.readBlockingBrowserLoginDetection(artifact)
     if (!detection) return null
 
+    const gate = await this.promptBrowserLoginGate(artifact.url, detection)
+    return {
+      ...gate,
+      source: 'screenshot',
+      beforePath: artifact.path,
+      beforeRelativePath: artifact.relativePath,
+      beforeCapturedAt: artifact.capturedAt,
+    }
+  }
+
+  /**
+   * 阻塞式登录门控:弹一张 user action card,暂停 agent 等用户在浏览器里完成登录,返回门控结果。
+   * 场景无关(截图/观察导航共用),不含 before/after 截图等场景专属字段。
+   */
+  private async promptBrowserLoginGate(
+    url: string,
+    detection: BrowserLoginDetection
+  ): Promise<BrowserLoginGateMetadata> {
     const base: BrowserLoginGateMetadata = {
       prompted: false,
       approved: false,
       reason: 'login-detected',
-      beforePath: artifact.path,
-      beforeRelativePath: artifact.relativePath,
-      beforeCapturedAt: artifact.capturedAt,
       decisionMessage: null,
       detection,
     }
-    // @arch-guard:suspend velaros/code-style/prefer-tool-context-non-null-assertion 理由：截图已成功捕获；缺少确认通道时应保留截图并给模型可诊断的 loginGate，而不是把整次截图折叠为空指针失败。
     if (!this.ctx.execution) return {
         ...base,
         reason: 'missing-confirmation-channel',
@@ -350,7 +381,7 @@ class BrowserToolResultEnhancer {
       }
 
     const execution = this.ctx.execution
-    const card = this.buildBrowserLoginActionCard(artifact, detection)
+    const card = this.buildBrowserLoginActionCard(url, detection)
     this.events.emitRuntime(ChatRuntimeEvents.phase('waiting-confirmation'))
     const decision = await execution.awaitConfirmationDecision(
       `${card.title}\n\n${card.description}`,
@@ -371,6 +402,81 @@ class BrowserToolResultEnhancer {
     }
   }
 
+  /**
+   * 观察/导航工具的按需登录门控:落地后跑一次 DOM 登录检测,命中登录墙则弹阻塞卡等用户登录,
+   * 把 loginGate 结果annotate 到工具结果上(不重拍截图,用户完成后模型自行重新检查页面)。
+   */
+  private async applyObservationLoginGate(tool: PendingTool, result: ToolResult): Promise<ToolResult> {
+    const detection = await this.detectObservationLogin()
+    if (!detection) return result
+
+    const url = this.readBrowserSnapshotUrl()
+    const gate = await this.promptBrowserLoginGate(url, detection)
+    const loginGate: BrowserLoginGateMetadata = {
+      ...gate,
+      source: 'observation',
+      tool: tool.toolName,
+      url,
+    }
+    return {
+      ...result,
+      result: this.attachBrowserLoginGate(result.result, loginGate),
+    }
+  }
+
+  /** 跑一次独立 DOM 登录检测脚本;非登录墙 / 低置信 / 无检测能力时返回 null。 */
+  private async detectObservationLogin(): Promise<Nullable<BrowserLoginDetection>> {
+    if (!this.ctx.browser.isActive()) return null
+
+    try {
+      const evaluated = await this.ctx.browser.evaluateScript({
+        script: buildBrowserLoginDetectionScript(),
+        mode: 'expression',
+        timeoutMs: 4000,
+        maxResultChars: 4000,
+      })
+      if (!evaluated.ok || !isPlainObject(evaluated.result)) return null
+
+      const detection = this.parseBrowserLoginDetection(evaluated.result)
+      if (
+        !detection?.requiresLogin ||
+        detection.confidence < AutomaticBrowserScreenshotLoginConfidenceThreshold
+      ) return null
+
+      return detection
+    } catch (error) {
+      log.debug('observation login detection failed', { error: AppError.from(error).message })
+      return null
+    }
+  }
+
+  private parseBrowserLoginDetection(value: Record<string, unknown>): Nullable<BrowserLoginDetection> {
+    if (typeof value.requiresLogin !== 'boolean' || !isNumber(value.confidence)) return null
+
+    return {
+      requiresLogin: value.requiresLogin,
+      confidence: value.confidence,
+      reason: isString(value.reason) ? value.reason : '',
+      signals: Array.isArray(value.signals) ? value.signals.filter(isString) : [],
+      passwordInputs: isNumber(value.passwordInputs) ? value.passwordInputs : 0,
+      usernameInputs: isNumber(value.usernameInputs) ? value.usernameInputs : 0,
+      loginButtons: isNumber(value.loginButtons) ? value.loginButtons : 0,
+      loginLinks: isNumber(value.loginLinks) ? value.loginLinks : 0,
+      forms: isNumber(value.forms) ? value.forms : 0,
+    }
+  }
+
+  private readBrowserSnapshotUrl(): string {
+    const snapshot = this.ctx.browser.getTurnContextSnapshot?.call(this.ctx.browser)
+    return snapshot?.url ?? ''
+  }
+
+  private attachBrowserLoginGate(result: unknown, loginGate: BrowserLoginGateMetadata): unknown {
+    if (isPlainObject(result)) return { ...result, loginGate }
+
+    return { result, loginGate }
+  }
+
   private readBlockingBrowserLoginDetection(
     artifact: BrowserScreenshotArtifact
   ): Nullable<BrowserLoginDetection> {
@@ -383,11 +489,11 @@ class BrowserToolResultEnhancer {
   }
 
   private buildBrowserLoginActionCard(
-    artifact: BrowserScreenshotArtifact,
+    url: string,
     detection: BrowserLoginDetection
   ): UserActionCard {
     const createdAt = Date.now()
-    const host = this.describeBrowserHost(artifact.url)
+    const host = this.describeBrowserHost(url)
     const confidence = `${Math.round(detection.confidence * 100)}%`
     const signals = detection.signals.slice(0, 3).join('、')
     const signalText = signals ? `检测信号：${signals}。` : detection.reason

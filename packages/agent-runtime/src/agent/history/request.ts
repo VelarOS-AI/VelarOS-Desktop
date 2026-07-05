@@ -2,6 +2,7 @@ import type { ModelMessage } from 'ai'
 
 import type { ChatContextEvidenceRecord } from '@velaros/core/types'
 
+import { repairHistoryStructureForProvider } from './compaction'
 import { mapInternalFollowUpsForProvider } from './internalMessages'
 import {
   sanitizeModelHistory,
@@ -36,7 +37,14 @@ function sanitizeHistoryForProvider(
   }
 
   const providerMapping = mapInternalFollowUpsForProvider(history)
-  const providerHistory = providerMapping.history
+  // 结构自愈：在最终校验前一刻，对「即将送校验的确切消息体」清理孤儿 tool-result 与
+  // 悬空 tool-call 组（含内部续跑映射后可能出现的孤儿），避免一次流中止/异常让此后每次
+  // send 都被 assertValidModelHistory 拦下、会话被永久锁死。
+  const structureRepair = repairHistoryStructureForProvider(providerMapping.history)
+  const providerHistory =
+    structureRepair.removedMessages > 0 || structureRepair.changedMessages > 0
+      ? structureRepair.history
+      : providerMapping.history
   assertValidModelHistory(providerHistory, { phase, turn })
   return providerHistory
 }

@@ -55,7 +55,6 @@ const defaultGeneralToolCategory = createToolCategorySummary('general', '通用�
 
 const workspaceToolCategories = [
   createToolCategorySummary('workspace-inspect', '工作区检索', [
-    'ws_status',
     'ws_list_files',
     'ws_search',
     'ws_read',

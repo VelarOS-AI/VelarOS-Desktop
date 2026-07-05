@@ -101,12 +101,6 @@ interface DerivedAgentSurfaceRunPolicy {
   shouldCollectCodingContext: boolean
 }
 
-interface ActivateToolCategoriesForTurnIntentInput {
-  activeCategories: readonly ToolCategoryId[]
-  enabledCategories: readonly ToolCategoryId[]
-  userText: string
-}
-
 const ChatLikeToolPolicy: AgentSurfaceToolPolicy = {
   baseCategories: [...DefaultResidentToolCategories],
   includeWorkspaceBundleWhenActive: true,
@@ -126,10 +120,6 @@ const ChatLikeMemoryPolicy: AgentSurfaceMemoryPolicy = {
   allowAutoRecall: true,
   allowAutoWrite: true,
   allowArchive: false,
-}
-
-function filterActiveWorkspaceCategories(categoryId: ToolCategoryId): boolean {
-  return categoryId !== 'workspace-edit' && categoryId !== 'workspace-execute'
 }
 
 const AgentSurfaceProfiles: Record<AgentSurfaceId, AgentSurfaceProfile> = {
@@ -275,22 +265,6 @@ function isCategoryAllowed(
   return !allowedCategories || allowedCategories.includes(categoryId)
 }
 
-const WorkspaceEditIntentPattern =
-  /修复|修改|改一下|实现|新增|添加|删除|重构|落地|补上|恢复|写入|编辑|fix|change|modify|implement|add|delete|refactor|patch/i
-
-const WorkspaceExecuteIntentPattern =
-  /运行|测试|验证|构建|启动|执行|跑一下|run|test|verify|build|start|execute|lint|typecheck/i
-
-function addActiveCategoryIfEnabled(
-  categories: Set<ToolCategoryId>,
-  enabledCategories: ReadonlySet<ToolCategoryId>,
-  categoryId: ToolCategoryId
-): void {
-  if (enabledCategories.has(categoryId)) {
-    categories.add(categoryId)
-  }
-}
-
 function resolveActiveWorkspaceSpace(input: {
   browserModeActive: boolean
   hasProjectWorkspace: boolean
@@ -311,29 +285,6 @@ function resolveActiveWorkspaceSpaceCategories(input: {
 }): readonly ToolCategoryId[] {
   if (!input.includeWorkspaceBundleWhenActive) return []
   return getDefaultToolCategoriesForSpace(input.activeSpace, { includeShared: false })
-}
-
-function activateToolCategoriesForTurnIntent({
-  activeCategories,
-  enabledCategories,
-  userText,
-}: ActivateToolCategoriesForTurnIntentInput): ToolCategoryId[] {
-  const enabledSet = new Set(enabledCategories)
-  const categories = new Set<ToolCategoryId>(
-    activeCategories.filter((categoryId) => enabledSet.has(categoryId))
-  )
-  const normalizedText = userText.trim()
-
-  // 默认只开 inspect；用户话术命中编辑/执行意图时再临时激活对应工作区类别，
-  // 避免纯聊天轮次把 edit/execute 工具暴露给模型。
-  if (WorkspaceEditIntentPattern.test(normalizedText)) {
-    addActiveCategoryIfEnabled(categories, enabledSet, 'workspace-edit')
-  }
-  if (WorkspaceExecuteIntentPattern.test(normalizedText)) {
-    addActiveCategoryIfEnabled(categories, enabledSet, 'workspace-execute')
-  }
-
-  return [...categories]
 }
 
 function deriveAgentSurfaceRunPolicy({
@@ -358,7 +309,13 @@ function deriveAgentSurfaceRunPolicy({
   })
   const toolSpaceState = {
     activeSpace,
-    hasProjectWorkspace,
+    // 声明式 Project 空间即事实：activeSpace 已由 declaredSpace/推断裁定为 Project。
+    // 工作区根在工具调用时按执行根重新解析；但异步队列会丢失 runWithRootOverride 的
+    // AsyncLocalStorage 作用域，令 hasActiveProjectRoot 在策略推导期误报 false，
+    // 进而把 requiresProjectRoot 的工作区类别(inspect/edit/execute)全部过滤掉。
+    // 类别可用性以 activeSpace 为准，与隔离检查(isToolCategoryHiddenByWorkspaceIsolation)
+    // 及 getDefaultToolCategoriesForSpace 的判定保持一致。
+    hasProjectWorkspace: hasProjectWorkspace || activeSpace === WorkspaceSpaceKind.Project,
   }
   const isCategoryAvailableForRun = (categoryId: ToolCategoryId): boolean =>
     isCategoryAllowed(categoryId, allowedCategories) &&
@@ -388,15 +345,19 @@ function deriveAgentSurfaceRunPolicy({
       ...restoredApprovedCategories,
     ].filter(isCategoryAvailableForRun)
   )
-  // active 是「本轮默认可见」子集：不含 edit/execute，除非轮次意图或后续动态开启。
+  // active 是「本轮默认可见」子集。三个工作区统一理念：**当前空间自己的空间级工具默认全部
+  // 激活+常驻**（系统=system-control / 项目=inspect+edit+execute / 浏览器=browser），
+  // 其他空间的工具由 canUseToolCategoryInSpace 的隔离判定挡在 enabled 之外、根本不可见。
+  // 不再按用户话术意图临时开 edit/execute——那会逼模型每步先 tool_map/tool_replace 换入，
+  // 也与「自己空间常用工具常驻」的产品定义相悖。预算不够时的收敛交给下游 exposure 层。
   const initialActiveToolCategories = uniqueToolCategories(
     [
-      ...profile.toolPolicy.baseCategories.filter(filterActiveWorkspaceCategories),
-      ...activeWorkspaceSpaceCategories.filter(filterActiveWorkspaceCategories),
+      ...profile.toolPolicy.baseCategories,
+      ...activeWorkspaceSpaceCategories,
       ...(profile.toolPolicy.includeMemoryWhenAutoEnabled && memoryAutonomyEnabled
         ? (['memory'] as const)
         : []),
-      ...promptFeatureCategories.filter(filterActiveWorkspaceCategories),
+      ...promptFeatureCategories,
     ].filter(
       (categoryId) =>
         isCategoryAvailableForRun(categoryId) &&
@@ -437,7 +398,6 @@ class AgentSurfaceRegistry {
 }
 
 export {
-  activateToolCategoriesForTurnIntent,
   type AgentSurfaceProfile,
   AgentSurfaceRegistry,
   type DerivedAgentSurfaceRunPolicy,

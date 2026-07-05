@@ -36,8 +36,16 @@ const browserPerformance = defineBrowserTool<{
     'analyze_insight 需要 insightSetId + insightName（取自 trace 摘要）。',
   ],
   examples: [
+    // 录完整加载：默认重载、5 秒自动停止并返回分析
     { action: 'start_trace' },
+    // 录交互：不重载、录到手动 stop_trace（autoStopMs=null）
+    { action: 'start_trace', reload: false, autoStopMs: null },
+    // 手动停止并返回分析摘要
+    { action: 'stop_trace' },
+    // 对 trace 摘要里的某个 insight 出详细分析
     { action: 'analyze_insight', insightSetId: 'NAV-1', insightName: 'LCPBreakdown' },
+    // 采集 V8 堆快照落盘（配合 memlab 排查泄漏）
+    { action: 'take_heapsnapshot' },
   ],
   notes: [
     'trace 与堆快照落盘 artifacts/ 下，DevTools 面板或 memlab 可直接消费。',

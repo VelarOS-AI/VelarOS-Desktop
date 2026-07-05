@@ -72,14 +72,18 @@ import {
 // 2026-07-02：新增常驻 distill_context(蒸馏折叠,与 recall_context 配对)后 46500→47000。
 // 2026-07-03：新增 browser_performance + emulate 节流参数(吸收自 chrome-devtools-mcp)后 47000→47500。
 // 2026-07-03：新增 browser_screencast(页面录屏合成 GIF)后 47500→48000。
-const MaxRegisteredToolDescriptionChars = 48_000
+// 2026-07-05：工具例子补全一轮(browser_act/save_memory/browser 套件/office 结构化/wait_for_observation
+//   等补多场景例子,提高"看到就会用";同期删 4 个仪式感事务工具净减一部分)后 48000→54000,留出继续补参数说明的余量。
+const MaxRegisteredToolDescriptionChars = 54_000
 // 已注册工具总数软上限(含 loadable)。同样可调:接入有价值的 loadable 工具时按需上调。
 // 2026-06-28 接入项目发现/开发诊断 7 个 loadable 工具(discover_projects 等)后 129→136。
 // 2026-07-02 新增常驻 distill_context(蒸馏折叠,与 recall_context 配对)后 136→137。
 // 2026-07-03 新增 browser_performance(trace/insight/堆快照,吸收自 chrome-devtools-mcp)后 137→138。
 // 2026-07-03 新增 browser_screencast(页面录屏合成 GIF)后 138→139。
 const MaxRegisteredToolCount = 139
-const MaxToolSpaceRuntimeModuleLines = 2300
+// 2026-07-03 接入 ToolPageReadLedger(重复深读拦截,空转根治)的运行时 wiring 后 2300→2320;
+// schema 仍在 ToolSpaceSchemas.ts(下方 doesNotMatch 断言守住真正意图),这里只放宽行数棘轮。
+const MaxToolSpaceRuntimeModuleLines = 2320
 
 function createSnapshotToolContext() {
   const activeCategories = Object.keys(ToolCollectionsByCategory) as ToolCategoryId[]
@@ -332,7 +336,7 @@ test('memory category exposes one canonical query tool instead of parallel recal
 test('getToolNamesForCategories expands virtual workspace bundle to concrete tool names', () => {
   const names = getToolNamesForCategories(['workspace'])
   assert.ok(names.includes('ws_read'))
-  assert.ok(names.includes('ws_prepare_edit'))
+  assert.ok(names.includes('ws_edit'))
   assert.ok(names.includes('ws_run_command'))
 })
 
@@ -344,7 +348,7 @@ test('workspace tool collections expose compact ws-prefixed canonical tool names
   ])
 
   assert.ok(names.includes('ws_read'))
-  assert.ok(names.includes('ws_prepare_edit'))
+  assert.ok(names.includes('ws_edit'))
   assert.ok(names.includes('ws_run_command'))
   assert.equal(
     names.some((name) => name.startsWith('velaros_workspace_')),
@@ -682,8 +686,9 @@ test('tool rendering name lists only reference registered tools', () => {
 })
 
 test('tool metadata catalog drives render and prompt feature semantics', () => {
-  assert.equal(inferToolRenderKind('ws_prepare_edit'), 'edit-preview')
-  assert.equal(inferToolRenderKind('ws_apply_edit'), 'edit-apply')
+  // ws_edit=编辑文件→铅笔(file-change)，ws_list_files=列出文件→文件夹(list-files)，语义图标。
+  assert.equal(inferToolRenderKind('ws_edit'), 'file-change')
+  assert.equal(inferToolRenderKind('ws_list_files'), 'list-files')
   assert.equal(inferToolRenderKind('browser_click'), 'browser')
 
   assert.equal(getToolPromptFeatureGate('create_spreadsheet', 'office'), 'office-spreadsheet')

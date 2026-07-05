@@ -826,7 +826,7 @@ test('SubAgentDispatcher gives edit-capable sub-agents an isolated sandbox and w
   dispatcher.bindAgentRunner({
     query: async (_instruction: string, ctx: any) => {
       capturedCtx = ctx
-      ctx.codingSession.recordToolResult('ws_apply_edit', {
+      ctx.codingSession.recordToolResult('ws_edit', {
         status: 'applied',
         changedFiles: ['src/a.ts'],
         oldRevisions: {},
@@ -898,7 +898,7 @@ test('SubAgentDispatcher blocks isolated sandbox writeback when child edits are 
   const rec = createRecordingExecution(true)
   dispatcher.bindAgentRunner({
     query: async (_instruction: string, ctx: any) => {
-      ctx.codingSession.recordToolResult('ws_apply_edit', {
+      ctx.codingSession.recordToolResult('ws_edit', {
         status: 'applied',
         changedFiles: ['src/a.ts'],
         oldRevisions: {},

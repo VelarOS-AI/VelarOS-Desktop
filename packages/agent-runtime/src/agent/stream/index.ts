@@ -29,6 +29,12 @@ export {
   readNextStreamPartWithIdleTimeout,
   returnStreamIteratorQuietly,
 } from './idle-read'
+export type { LeakedToolMarkupFilterState } from './leaked-tool-markup'
+export {
+  createLeakedToolMarkupFilterState,
+  filterLeakedToolMarkupDelta,
+  flushLeakedToolMarkupTail,
+} from './leaked-tool-markup'
 export {
   AgentRawStreamTextExtractor,
   AgentRawStreamTextExtractor as RawStreamText,

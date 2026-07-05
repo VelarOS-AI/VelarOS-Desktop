@@ -25,14 +25,11 @@ const rawWorkspaceInspectTools = {
   get_session_edit_log: codingSessionEditLogTools.get_session_edit_log,
   git_status: codingGitTools.git_status,
   git_diff: codingGitTools.git_diff,
-  [wsTool.status]: workspaceKernelTools[wsTool.status],
   [wsTool.read]: workspaceKernelTools[wsTool.read],
   [wsTool.stat]: workspaceKernelTools[wsTool.stat],
   [wsTool.search]: workspaceKernelTools[wsTool.search],
   [wsTool.listFiles]: workspaceKernelTools[wsTool.listFiles],
   [wsTool.symbols]: workspaceKernelTools[wsTool.symbols],
-  [wsTool.resolveTarget]: workspaceKernelTools[wsTool.resolveTarget],
-  [wsTool.buildEvidence]: workspaceKernelTools[wsTool.buildEvidence],
   [wsTool.diff]: workspaceKernelTools[wsTool.diff],
 }
 
@@ -58,13 +55,7 @@ export const codeIntelligenceWorkspaceTools = structureToolDescriptionsForCatego
  */
 const rawWorkspaceEditTools = {
   [wsTool.edit]: workspaceKernelTools[wsTool.edit],
-  [wsTool.prepareEdit]: workspaceKernelTools[wsTool.prepareEdit],
-  [wsTool.amendEdit]: workspaceKernelTools[wsTool.amendEdit],
-  [wsTool.commitEdit]: workspaceKernelTools[wsTool.commitEdit],
-  [wsTool.applyEdit]: workspaceKernelTools[wsTool.applyEdit],
-  [wsTool.validate]: workspaceKernelTools[wsTool.validate],
   [wsTool.rollback]: workspaceKernelTools[wsTool.rollback],
-  [wsTool.runBatch]: workspaceKernelTools[wsTool.runBatch],
   move_file: ideRefactorTools.move_file,
   search_replace_in_files: ideRefactorTools.search_replace_in_files,
   rename_symbol: ideRefactorTools.rename_symbol,

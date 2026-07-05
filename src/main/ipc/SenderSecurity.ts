@@ -73,6 +73,7 @@ const HighRiskRendererIpcChannels: ReadonlySet<IpcRequestChannel> = new Set([
   IpcChannel.System_InstallTool,
   IpcChannel.System_OpenMicrophoneSettings,
   IpcChannel.System_OpenPath,
+  IpcChannel.System_InitializeWorkspaceGitRepository,
   IpcChannel.System_PerformWorkspaceGitAction,
   IpcChannel.System_PerformWorkspaceGitFileAction,
   IpcChannel.System_RefreshShellEnvironment,

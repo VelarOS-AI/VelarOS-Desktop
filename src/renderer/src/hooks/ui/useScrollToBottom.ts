@@ -14,6 +14,9 @@ import {
 } from '@utils/dom/scrollBehavior.utils'
 
 const AutoScrollThresholdPx = 24
+// 「真正贴底」的判定阈值（远严于 near-bottom 的 24px）：用于「已解除跟随」后判断用户是否回到底部，
+// 从而恢复跟随。小到只覆盖亚像素/滚动惯性误差，保证小幅上滑不会被当成「仍在底部」而被拽回。
+const AtBottomThresholdPx = 2
 const UpwardScrollTolerancePx = 1
 // 内容增长（流式吐字 / 工具卡片插入）触发的 resize / 调度帧里，浏览器滚动锚定会让 scrollTop
 // 轻微向下抖动。用比"用户主动上滑"更宽的容差判定，避免把这种抖动误当成用户上滑而中断跟随
@@ -44,6 +47,10 @@ export function useScrollToBottom<T extends HTMLElement>(
 
   const isNearBottom = useCallback((element: T): boolean => (
       element.scrollHeight - element.clientHeight - element.scrollTop <= AutoScrollThresholdPx
+    ), [])
+
+  const isAtBottom = useCallback((element: T): boolean => (
+      element.scrollHeight - element.clientHeight - element.scrollTop <= AtBottomThresholdPx
     ), [])
 
   const persistScrollTop = useCallback(
@@ -168,12 +175,13 @@ export function useScrollToBottom<T extends HTMLElement>(
       previousScrollTop: lastScrollTopRef.current,
       currentScrollTop,
       isNearBottom: isNearBottom(element),
+      isAtBottom: isAtBottom(element),
       upwardScrollTolerancePx: UpwardScrollTolerancePx,
     })
 
     lastScrollTopRef.current = currentScrollTop
     persistScrollTop(currentScrollTop)
-  }, [isNearBottom, persistScrollTop])
+  }, [isAtBottom, isNearBottom, persistScrollTop])
 
   useEventListener('scroll', updatePinnedState, { target: ref, passive: true })
   useEventListener(AutoScrollSuspendEventName, suspendAutoScroll, { target: ref })

@@ -9,6 +9,7 @@ import { getWorkspaceLabel } from '@components/business/workspace/workspaceSessi
 import { deleteWorkspaceCheckpoints } from '@hooks/chat/runtime/effects/chatExecutionCheckpointEffects'
 import { normalizeManualSessionTitle } from '@hooks/chat/runtime/hooks/useChat/pure'
 import { deletePersistedChatSession } from '@hooks/chat/runtime/ipc/chatSessionIpcEffects'
+import { isWorkspaceSessionRenameAllowed } from '@hooks/chat/runtime/models/chatSessionRenamePolicy'
 import { getChatState, setChatState } from '@hooks/chat/runtime/models/chatStore'
 import type { ChatSession, ChatSessionKind } from '@hooks/chat/runtime/models/chatTypes'
 import { collectSessionWorkspaceSnapshots } from '@hooks/chat/state/session/sessionWorkspaceSnapshots.pure'
@@ -28,6 +29,7 @@ import { rendererIpc } from '@/ipc'
 import {
   canSelectSessionWorkspaceContext,
   createFreshFolder,
+  deleteFolderFromChatState,
   getActiveFolder,
   getActiveSession,
   reorderSidebarFolders,
@@ -544,7 +546,8 @@ export function useChatSessionActions({
       const normalizedTitle = normalizeManualSessionTitle(title)
       if (!normalizedTitle) return false
 
-      if (!getChatState().sessions.some((session) => session.id === sessionId)) return false
+      const targetSession = getChatState().sessions.find((session) => session.id === sessionId)
+      if (!targetSession || !isWorkspaceSessionRenameAllowed(targetSession)) return false
 
       setChatState((prev) => ({
         ...prev,
@@ -594,22 +597,8 @@ export function useChatSessionActions({
 
         const shouldRefreshConversation = getChatState().activeFolderId === sessionId
 
-        setChatState((prev) => {
-          const remainingFolders = prev.folders.filter((folder) => folder.id !== sessionId)
-          const remainingSessions = prev.sessions.filter((session) => session.folderId !== sessionId)
-
-          // 删到空就保持空（不再自动补建一段对话）：右侧由 useChat 的占位会话渲染欢迎页，
-          // 用户输入/发送时再实体化为真实对话。
-          if (remainingFolders.isEmpty) return { folders: [], sessions: [], activeFolderId: '' }
-
-          return {
-            ...prev,
-            folders: remainingFolders,
-            sessions: remainingSessions,
-            activeFolderId:
-              prev.activeFolderId === sessionId ? remainingFolders[0]!.id : prev.activeFolderId,
-          }
-        })
+        // 删除当前 folder 时清空 activeFolderId，让右侧回到占位页；不要自动跳到剩余第一项。
+        setChatState((prev) => deleteFolderFromChatState(prev, sessionId))
 
         if (shouldRefreshConversation) {
           bumpConversationVersion()

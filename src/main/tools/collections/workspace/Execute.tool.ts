@@ -38,7 +38,14 @@ const runVerificationPlan = defineWorkspaceVelaTool<{
   forbidden: ['不要在每次小改后反复运行完整验证。'],
   protocol: ['完成实现并检查 diff 后再运行；快速验证时限制 maxCommands。'],
   usage: ['可传 changedPaths、goal、maxCommands、stopOnFailure、cwd。'],
-  examples: [{ goal: "quick", maxCommands: 3 }],
+  examples: [
+    // 快速验证：限制命令数
+    { goal: 'quick', maxCommands: 3 },
+    // 针对改动文件验证，遇错即停
+    { changedPaths: ['src/app.ts'], stopOnFailure: true, maxCommands: 5 },
+    // 更彻底的验证（goal 可选 quick|standard|thorough）
+    { goal: 'thorough', maxCommands: 8, stopOnFailure: false },
+  ],
   notes: ['不传 maxCommands 时最多执行 10 条推荐命令。'],
   schema: z.object({
     cwd: z.string().optional().describe(
@@ -158,7 +165,16 @@ const runCommand = defineWorkspaceVelaTool<{
   forbidden: ['不要用 shell find 替代已有路径发现，除非内置过滤不够或用户明确要求。'],
   protocol: ['命令可能长期运行或危险时等待确认；truncated=true 时补读输出或 logPath。'],
   usage: ['传 command；按需传 cwd、timeoutMs、background、maxOutputChars。'],
-  examples: [{ command: "bun test", timeoutMs: 120000, maxOutputChars: 20000 }],
+  examples: [
+    // 常规：跑测试，设超时与输出预算
+    { command: 'bun test', timeoutMs: 120000, maxOutputChars: 20000 },
+    // 内联脚本快速验证
+    { command: 'node -e "console.log(1+1)"', timeoutMs: 10000, maxOutputChars: 4000 },
+    // 指定子目录 cwd 跑
+    { command: 'node --test', cwd: 'packages/core', timeoutMs: 60000, maxOutputChars: 20000 },
+    // 长驻进程（dev server）后台运行：background:true，超时只用于确认启动
+    { command: 'npm run dev', background: true, timeoutMs: 5000, maxOutputChars: 8000 },
+  ],
   notes: ['工作区内命令使用本工具；系统级或工作区外 shell 命令使用 bash。cwd 指向其他项目时会先进入或切换工作区并请求授权。'],
   schema: z.object({
     command: z.string().min(1).describe(

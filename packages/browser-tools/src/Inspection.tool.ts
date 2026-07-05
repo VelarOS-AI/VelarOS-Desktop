@@ -88,7 +88,14 @@ const browserInspectPage = defineBrowserTool<{
   suitable: ['需要理解真实网页状态、正文、标题结构、链接摘要和主要交互元素。'],
   forbidden: ['不要用它执行页面动作或读取浏览器工作区文件。'],
   usage: ['按需设置 maxTextChars、maxElements；需要 HTML 时传 includeHtml=true。'],
-  examples: [{ maxTextChars: 20000, maxElements: 120 }],
+  examples: [
+    // 默认检查
+    {},
+    // 收紧上限，节省上下文
+    { maxTextChars: 20000, maxElements: 120 },
+    // 需要原始 HTML 时
+    { includeHtml: true, maxTextChars: 8000 },
+  ],
   notes: ['交互元素按常见控件优先排序。'],
   schema: z.object({
     maxTextChars: z
@@ -237,7 +244,12 @@ const browserCaptureScreenshot = defineBrowserTool<{
   forbidden: ['不要用截图替代可结构化读取的表格、列表或文本。'],
   protocol: ['截图前按需等待网络空闲或 DOM 稳定；截图后使用返回的坐标映射做点击定位。'],
   usage: ['可设置 width/height、fullPage、annotateElements 和等待选项。'],
-  examples: [{ fullPage: true, annotateElements: true }],
+  examples: [
+    // 只截当前视口（默认）
+    {},
+    // 整页 + 元素编号标注（返回 @e1 这类可直接给 browser_act 的 ref）
+    { fullPage: true, annotateElements: true },
+  ],
   notes: [
     '图片保存到当前网站浏览器工作区。',
     'annotateElements=true 时 metadata.elementLegend 会返回编号元素的可读 legend；条目的 target.ref 形如 @e1，可在页面变化前直接交给 browser_act。',

@@ -28,8 +28,18 @@ const browserFiles = defineBrowserTool<z.input<typeof browserFilesSchema>>({
   ],
   usage: ['传 action，再按 action 提供对应参数；覆盖已有内容必须显式 overwrite=true。'],
   examples: [
+    // 列出工作区文件（limit 必填）
+    { action: 'list_files', limit: 100 },
+    // 读取文件：必须传 maxChars 或 endLine
     { action: 'read_file', path: 'recipes/login.json', maxChars: 12000 },
+    // 写普通文件；覆盖已有必须 overwrite=true
+    { action: 'write_file', path: 'notes/todo.md', content: '# TODO\n- ...' },
+    // 列出标准 artifact
+    { action: 'list_artifacts', kind: 'extract', limit: 50 },
+    // 写结构化 artifact
     { action: 'write_artifact', kind: 'extract', format: 'json', content: '{...}' },
+    // 保存当前页面快照
+    { action: 'save_page_snapshot', name: 'login-page' },
   ],
   notes: ['这是 browser 文件/产物的唯一公开入口；内部按 action 分派到有界读写实现。'],
   schema: browserFilesSchema,

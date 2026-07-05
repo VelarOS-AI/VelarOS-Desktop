@@ -32,7 +32,29 @@ const createSpreadsheet = defineOfficeTool<CreateSpreadsheetInput>({
   suitable: ['需要生成表格、公式、多工作表或带格式的 Excel 文件。'],
   forbidden: ['不要用它生成 Word、PowerPoint 或 PDF 文档。'],
   usage: ['传 outputPath，并提供 sheets 或 content；复杂样式用结构化 sheets。'],
-  examples: [{ outputPath: "data.xlsx", content: "name,value\nA,1" }],
+  examples: [
+    // 简单：CSV/TSV/Markdown 表格自动生成单表
+    { outputPath: 'data.xlsx', content: 'name,value\nA,1' },
+    // 结构化：多工作表 + 单元格样式，rows 里可混用原始值与样式对象
+    {
+      outputPath: 'report.xlsx',
+      sheets: [
+        {
+          name: 'Sales',
+          columns: ['Region', 'Q1'],
+          rows: [
+            [
+              { value: 'Region', font: { bold: true } },
+              { value: 'Q1', font: { bold: true } },
+            ],
+            ['North', 1200],
+            ['South', 980],
+          ],
+          freezeRows: 1,
+        },
+      ],
+    },
+  ],
   notes: ['结构化单元格支持字体、填充、边框、数字格式、富文本、链接和合并。'],
   schema: createSpreadsheetSchema as z.ZodType<CreateSpreadsheetInput>,
   surfaces: {

@@ -23,7 +23,6 @@ import type {
   BrowserMouseButton,
   BrowserMoveMouseOptions,
   BrowserNetworkControlOptions,
-  BrowserNetworkMockResponse,
   BrowserNetworkRequestDetailsOptions,
   BrowserNetworkResponseBodyOptions,
   BrowserNetworkThrottlingPreset,
@@ -37,9 +36,8 @@ import type {
   BrowserTypeTextOptions,
   BrowserViewportOptions,
 } from '@velaros/core/types'
-import { type TimerLease, TimerScope } from '@velaros/core/utils/TimerScope'
 
-import { CdpNetworkThrottlingPresets } from './BrowserCdpEmulation'
+import { BrowserCdpNetworkController } from './BrowserCdpNetworkController'
 import { normalizeBrowserPressKeyOptions } from './BrowserKeyChord'
 import type {
   BrowserPageDriver,
@@ -194,11 +192,6 @@ interface CdpNetworkGetCookiesResponse {
   cookies?: unknown
 }
 
-interface CdpNetworkGetResponseBodyResponse {
-  body?: unknown
-  base64Encoded?: unknown
-}
-
 interface CdpPageFrame {
   url?: unknown
 }
@@ -220,62 +213,6 @@ interface CdpJavascriptDialogOpeningEvent {
   type?: unknown
   message?: unknown
   url?: unknown
-}
-
-interface CdpNetworkRequestPayload {
-  headers?: unknown
-  method?: unknown
-  postData?: unknown
-  url?: unknown
-}
-
-interface CdpFetchRequestPausedEvent {
-  requestId?: unknown
-  resourceType?: unknown
-  request?: unknown
-}
-
-interface CdpNetworkRequestWillBeSentEvent {
-  requestId?: unknown
-  type?: unknown
-  request?: unknown
-  timestamp?: unknown
-  wallTime?: unknown
-}
-
-interface CdpNetworkResponsePayload {
-  encodedDataLength?: unknown
-  headers?: unknown
-  protocol?: unknown
-  remoteIPAddress?: unknown
-  remotePort?: unknown
-  url?: unknown
-  status?: unknown
-  statusText?: unknown
-  mimeType?: unknown
-  fromDiskCache?: unknown
-  fromServiceWorker?: unknown
-  timing?: unknown
-}
-
-interface CdpNetworkResponseReceivedEvent {
-  requestId?: unknown
-  type?: unknown
-  response?: unknown
-}
-
-interface CdpNetworkLoadingFinishedEvent {
-  requestId?: unknown
-  encodedDataLength?: unknown
-  timestamp?: unknown
-}
-
-interface CdpNetworkLoadingFailedEvent {
-  requestId?: unknown
-  type?: unknown
-  errorText?: unknown
-  canceled?: unknown
-  timestamp?: unknown
 }
 
 interface CdpRuntimeConsoleAPICalledEvent {
@@ -330,26 +267,6 @@ const MaxCdpDiagnosticEntries = 300
  * 网络节流预设 → CDP Network.emulateNetworkConditions 参数。
  * 吞吐单位 bytes/s，-1 表示不限速；数值与 DevTools 前端预设保持一致。
  */
-const CdpNetworkResourceTypeByKey: Record<string, string> = {
-  cspviolationreport: 'CSPViolationReport',
-  document: 'Document',
-  eventsource: 'EventSource',
-  fetch: 'Fetch',
-  font: 'Font',
-  image: 'Image',
-  manifest: 'Manifest',
-  media: 'Media',
-  other: 'Other',
-  ping: 'Ping',
-  preflight: 'Preflight',
-  script: 'Script',
-  signedexchange: 'SignedExchange',
-  stylesheet: 'Stylesheet',
-  texttrack: 'TextTrack',
-  websocket: 'WebSocket',
-  xhr: 'XHR',
-}
-
 type CdpDownloadDoneState = 'completed' | 'cancelled'
 
 interface CdpBrowserPageDownloadItemOptions {
@@ -359,35 +276,6 @@ interface CdpBrowserPageDownloadItemOptions {
   filename: string
   downloadPath: string
   appendDiagnostic: (entry: BrowserPageDiagnosticEntry) => void
-}
-
-interface CdpNetworkRequestRecord {
-  requestId: string
-  method: string
-  url: string
-  headers: Record<string, string>
-  postData: Nullable<string>
-  resourceType: string
-  timestamp: Nullable<number>
-  wallTime: Nullable<number>
-  response: Nullable<{
-    status: number
-    statusText: string
-    headers: Record<string, string>
-    mimeType: Nullable<string>
-    protocol: Nullable<string>
-    fromDiskCache: boolean
-    fromServiceWorker: boolean
-    encodedDataLength: Nullable<number>
-    remoteIPAddress: Nullable<string>
-    remotePort: Nullable<number>
-    timing: Nullable<Record<string, unknown>>
-  }>
-  failure: Nullable<{
-    errorText: string
-    canceled: boolean
-  }>
-  finishedTimestamp: Nullable<number>
 }
 
 class CdpBrowserPageDownloadItem implements BrowserPageDriverDownloadItem {
@@ -547,24 +435,23 @@ class CdpBrowserPageDriver implements BrowserPageDriver {
   private readonly eventUnsubscribers: Array<() => void> = []
   private readonly downloadListeners = new Set<BrowserPageDriverDownloadListener>()
   private readonly downloads = new Map<string, CdpBrowserPageDownloadItem>()
-  private readonly networkRequests = new Map<string, CdpNetworkRequestRecord>()
-  private readonly pendingNetworkRequestIds = new Set<string>()
-  private readonly networkIdleStateListeners = new Set<() => void>()
-  private networkOffline = false
   private networkThrottling: BrowserNetworkThrottlingPreset = 'none'
   private cpuThrottlingRate = 1
   private traceCollector: Nullable<CdpTraceCollector> = null
   private screencastRecorder: Nullable<CdpScreencastRecorder> = null
-  private extraHTTPHeaders: Record<string, string> = {}
-  private blockedURLPatterns: string[] = []
-  private blockedResourceTypes: string[] = []
-  private networkMockResponses: BrowserNetworkMockResponse[] = []
   private colorScheme: BrowserPageDriverEmulationState['colorScheme'] = 'no-preference'
   private reducedMotion: BrowserPageDriverEmulationState['reducedMotion'] = 'no-preference'
   private timezoneId: Nullable<string> = null
   private locale: Nullable<string> = null
   private geolocation: Nullable<BrowserGeolocationState> = null
   private destroyed = false
+  /** 网络子系统共享控制器:记账 / 详情读取 / Fetch 拦截,与嵌入式 webview 共用同一套逻辑。 */
+  private readonly networkController = new BrowserCdpNetworkController({
+    send: (method, params) => this.options.transport.send(method, params),
+    appendDiagnostic: (entry) => this.appendDiagnostic(entry),
+    getCurrentUrl: () => this.currentUrl,
+    getNetworkThrottling: () => this.networkThrottling,
+  })
 
   public static async connect(
     webSocketUrl: string,
@@ -913,174 +800,23 @@ class CdpBrowserPageDriver implements BrowserPageDriver {
   public async configureNetwork(
     options: BrowserNetworkControlOptions
   ): Promise<BrowserPageDriverNetworkControlState> {
-    let shouldSyncFetchInterception = false
-
-    if (isPresent(options.extraHTTPHeaders)) {
-      this.extraHTTPHeaders = this.normalizeExtraHTTPHeaders(options.extraHTTPHeaders)
-      await this.options.transport.send('Network.setExtraHTTPHeaders', {
-        headers: this.extraHTTPHeaders,
-      })
-    }
-
-    if (isBoolean(options.offline)) {
-      this.networkOffline = options.offline
-      await this.syncNetworkConditions()
-    }
-
-    if (isPresent(options.blockedURLPatterns)) {
-      this.blockedURLPatterns = this.normalizeBlockedURLPatterns(options.blockedURLPatterns)
-      shouldSyncFetchInterception = true
-    }
-
-    if (isPresent(options.blockedResourceTypes)) {
-      this.blockedResourceTypes = this.normalizeBlockedResourceTypes(options.blockedResourceTypes)
-      shouldSyncFetchInterception = true
-    }
-
-    if (isPresent(options.mockResponses)) {
-      this.networkMockResponses = this.normalizeNetworkMockResponses(options.mockResponses)
-      shouldSyncFetchInterception = true
-    }
-
-    if (shouldSyncFetchInterception) {
-      await this.syncFetchInterception()
-    }
-
-    return {
-      offline: this.networkOffline,
-      extraHTTPHeaders: { ...this.extraHTTPHeaders },
-      blockedURLPatterns: [...this.blockedURLPatterns],
-      blockedResourceTypes: [...this.blockedResourceTypes],
-      mockResponses: this.cloneNetworkMockResponses(this.networkMockResponses),
-    }
+    return this.networkController.configureNetwork(options)
   }
 
   public async readNetworkResponseBody(
     options: BrowserNetworkResponseBodyOptions
   ): Promise<BrowserPageDriverNetworkResponseBodyResult> {
-    const requestId = options.requestId.trim()
-    if (!isNonBlankString(requestId)) {
-      throw new AppError('VALIDATION', '网络 requestId 不能为空。')
-    }
-
-    const response = await this.options.transport.send<CdpNetworkGetResponseBodyResponse>(
-      'Network.getResponseBody',
-      { requestId }
-    )
-    const body = isString(response.body) ? response.body : ''
-    const maxChars = Math.min(200_000, this.clampPositiveInteger(options.maxChars, 20_000))
-    const truncatedBody = body.length > maxChars ? body.slice(0, maxChars) : body
-
-    return {
-      requestId,
-      body: truncatedBody,
-      base64Encoded: isTrue(response.base64Encoded),
-      bodyLength: body.length,
-      returnedChars: truncatedBody.length,
-      bodyTruncated: body.length > maxChars,
-    }
+    return this.networkController.readNetworkResponseBody(options)
   }
 
   public async readNetworkRequestDetails(
     options: BrowserNetworkRequestDetailsOptions
   ): Promise<BrowserPageDriverNetworkRequestDetailsResult> {
-    const requestId = options.requestId.trim()
-    if (!isNonBlankString(requestId)) {
-      throw new AppError('VALIDATION', '网络 requestId 不能为空。')
-    }
-
-    const record = this.networkRequests.get(requestId)
-    if (!record) {
-      throw new AppError('NOT_FOUND', `网络请求不存在或已过期：${requestId}`)
-    }
-
-    const result: BrowserPageDriverNetworkRequestDetailsResult = {
-      requestId,
-      request: {
-        method: record.method,
-        url: record.url,
-        headers: { ...record.headers },
-        ...(isNotNull(record.postData) ? { postData: record.postData } : {}),
-        resourceType: record.resourceType,
-        timestamp: record.timestamp,
-        wallTime: record.wallTime,
-      },
-      response: record.response
-        ? {
-            status: record.response.status,
-            statusText: record.response.statusText,
-            headers: { ...record.response.headers },
-            mimeType: record.response.mimeType,
-            protocol: record.response.protocol,
-            fromDiskCache: record.response.fromDiskCache,
-            fromServiceWorker: record.response.fromServiceWorker,
-            encodedDataLength: record.response.encodedDataLength,
-            remoteIPAddress: record.response.remoteIPAddress,
-            remotePort: record.response.remotePort,
-            timing: record.response.timing ? { ...record.response.timing } : null,
-          }
-        : null,
-      failure: record.failure ? { ...record.failure } : null,
-      durationMs: this.computeNetworkRequestDurationMs(record),
-    }
-
-    if (options.includeResponseBody) {
-      const body = await this.readNetworkResponseBody({
-        requestId,
-        maxChars: options.maxBodyChars,
-      })
-      result.responseBody = {
-        body: body.body,
-        base64Encoded: body.base64Encoded,
-        bodyLength: body.bodyLength,
-        returnedChars: body.returnedChars,
-        bodyTruncated: body.bodyTruncated,
-      }
-    }
-
-    return result
+    return this.networkController.readNetworkRequestDetails(options)
   }
 
   public async waitForNetworkIdle(options: BrowserPageDriverNetworkIdleOptions): Promise<void> {
-    const idleMs = Math.min(60_000, this.clampPositiveInteger(options.idleMs, 500))
-    const timeoutMs = Math.min(60_000, this.clampPositiveInteger(options.timeoutMs, 5000))
-
-    return new Promise<void>((resolve) => {
-      let settled = false
-      const timers = new TimerScope({ name: 'CdpBrowserPageDriver.networkIdle' })
-      let idleTimer: Nullable<TimerLease> = null
-      let timeoutTimer: Nullable<TimerLease> = null
-
-      const cancelIdleTimer = (): void => {
-        if (!idleTimer) return
-        idleTimer.cancel()
-        idleTimer = null
-      }
-      const finish = (): void => {
-        if (settled) return
-        settled = true
-        cancelIdleTimer()
-        if (timeoutTimer) {
-          timeoutTimer.cancel()
-          timeoutTimer = null
-        }
-        timers.dispose()
-        this.networkIdleStateListeners.delete(check)
-        resolve()
-      }
-      const check = (): void => {
-        if (this.pendingNetworkRequestIds.size > 0) {
-          cancelIdleTimer()
-          return
-        }
-        if (idleTimer) return
-        idleTimer = timers.after(idleMs, finish)
-      }
-
-      this.networkIdleStateListeners.add(check)
-      timeoutTimer = timers.after(timeoutMs, finish)
-      check()
-    })
+    await this.networkController.waitForNetworkIdle(options)
   }
 
   public async configureEmulation(
@@ -1129,7 +865,8 @@ class CdpBrowserPageDriver implements BrowserPageDriver {
 
     if (isPresent(options.networkThrottling)) {
       this.networkThrottling = options.networkThrottling
-      await this.syncNetworkConditions()
+      // offline↔节流合流由控制器统一下发(读本 driver 的 networkThrottling + 控制器的 offline)。
+      await this.networkController.syncNetworkConditions()
     }
 
     return {
@@ -1247,16 +984,6 @@ class CdpBrowserPageDriver implements BrowserPageDriver {
    * 统一在这里按当前状态合成下发，避免互相覆盖。
    * 预设数值与 DevTools「Network conditions」面板同源（吸收自 chrome-devtools-mcp）。
    */
-  private async syncNetworkConditions(): Promise<void> {
-    const preset = CdpNetworkThrottlingPresets[this.networkThrottling]
-    await this.options.transport.send('Network.emulateNetworkConditions', {
-      offline: this.networkOffline,
-      latency: preset.latencyMs,
-      downloadThroughput: preset.downloadBytesPerSecond,
-      uploadThroughput: preset.uploadBytesPerSecond,
-    })
-  }
-
   public readDiagnostics(options: BrowserPageDriverDiagnosticsOptions): BrowserPageDiagnosticEntry[] {
     const limit = Math.min(
       MaxCdpDiagnosticEntries,
@@ -1506,7 +1233,7 @@ class CdpBrowserPageDriver implements BrowserPageDriver {
     this.eventUnsubscribers.splice(0, this.eventUnsubscribers.length)
     this.downloadListeners.clear()
     this.downloads.clear()
-    this.networkRequests.clear()
+    this.networkController.reset()
     const disposable = this.options.transport as CdpBrowserPageDriverTransport & {
       dispose?: () => void
     }
@@ -1588,30 +1315,18 @@ class CdpBrowserPageDriver implements BrowserPageDriver {
   private subscribeToNetworkEvents(): void {
     if (!this.options.transport.onEvent) return
 
+    // 网络/Fetch 事件统一路由进共享控制器(与嵌入式 webview 同一套记账/拦截逻辑)。
+    const routeToController = (method: string) => (event: unknown) =>
+      this.networkController.handleCdpEvent(method, event)
     this.eventUnsubscribers.push(
-      this.options.transport.onEvent<CdpNetworkRequestWillBeSentEvent>(
-        'Network.requestWillBeSent',
-        (event) => this.recordNetworkRequestWillBeSent(event)
-      ),
-      this.options.transport.onEvent<CdpNetworkResponseReceivedEvent>(
-        'Network.responseReceived',
-        (event) => this.recordNetworkResponseReceived(event)
-      ),
-      this.options.transport.onEvent<CdpNetworkLoadingFinishedEvent>(
-        'Network.loadingFinished',
-        (event) => this.recordNetworkLoadingFinished(event)
-      ),
-      this.options.transport.onEvent<CdpNetworkLoadingFailedEvent>(
-        'Network.loadingFailed',
-        (event) => this.recordNetworkLoadingFailed(event)
-      ),
-      this.options.transport.onEvent<CdpFetchRequestPausedEvent>(
-        'Fetch.requestPaused',
-        (event) => this.handleFetchRequestPaused(event)
-      )
+      this.options.transport.onEvent('Network.requestWillBeSent', routeToController('Network.requestWillBeSent')),
+      this.options.transport.onEvent('Network.responseReceived', routeToController('Network.responseReceived')),
+      this.options.transport.onEvent('Network.loadingFinished', routeToController('Network.loadingFinished')),
+      this.options.transport.onEvent('Network.loadingFailed', routeToController('Network.loadingFailed')),
+      this.options.transport.onEvent('Fetch.requestPaused', routeToController('Fetch.requestPaused'))
     )
 
-    void this.options.transport.send('Network.enable').catch((error) => {
+    void this.networkController.enableNetworkCapture().catch((error) => {
       this.appendDiagnostic({
         kind: 'network',
         level: 'warning',
@@ -1771,345 +1486,6 @@ class CdpBrowserPageDriver implements BrowserPageDriver {
     for (const listener of this.downloadListeners) {
       listener(event)
     }
-  }
-
-  private handleFetchRequestPaused(event: CdpFetchRequestPausedEvent): void {
-    if (!isNonBlankString(event.requestId)) return
-
-    const request = isObject(event.request) ? (event.request as CdpNetworkRequestPayload) : {}
-    const url = isNonBlankString(request.url) ? request.url : this.currentUrl
-    const resourceType = this.normalizeNetworkResourceType(event.resourceType)
-    const mockResponse = this.findNetworkMockResponse(url)
-    if (isPresent(mockResponse)) {
-      this.fulfillMockedRequest(event.requestId, url, mockResponse)
-      return
-    }
-
-    const shouldBlockRequest = this.blockedURLPatterns.some((pattern) =>
-      this.matchesURLPattern(pattern, url)
-    ) && this.matchesBlockedResourceType(resourceType)
-    if (!shouldBlockRequest) {
-      this.continuePausedRequest(event.requestId, url)
-      return
-    }
-
-    this.failBlockedRequest(event.requestId, url)
-  }
-
-  private fulfillMockedRequest(
-    requestId: string,
-    url: string,
-    mockResponse: BrowserNetworkMockResponse
-  ): void {
-    void this.options.transport
-      .send('Fetch.fulfillRequest', {
-        requestId,
-        responseCode: mockResponse.status ?? 200,
-        responseHeaders: this.buildMockResponseHeaders(mockResponse),
-        body: Buffer.from(mockResponse.body ?? '', 'utf8').toString('base64'),
-      })
-      .then(() => {
-        this.appendDiagnostic({
-          kind: 'network',
-          level: 'info',
-          message: `Mocked request: ${url}`,
-          url: toNullable(url),
-          line: null,
-          column: null,
-          code: null,
-          capturedAt: Date.now(),
-          details: {
-            requestId,
-            mocked: true,
-            status: mockResponse.status ?? 200,
-          },
-        })
-      })
-      .catch((error) => {
-        this.appendDiagnostic({
-          kind: 'network',
-          level: 'warning',
-          message: 'CDP 请求 mock 响应失败。',
-          url: toNullable(url),
-          line: null,
-          column: null,
-          code: null,
-          capturedAt: Date.now(),
-          details: {
-            requestId,
-            error: AppError.from(error).message,
-          },
-        })
-      })
-  }
-
-  private failBlockedRequest(requestId: string, url: string): void {
-    void this.options.transport
-      .send('Fetch.failRequest', {
-        requestId,
-        errorReason: 'BlockedByClient',
-      })
-      .then(() => {
-        this.appendDiagnostic({
-          kind: 'network',
-          level: 'warning',
-          message: `Blocked request: ${url}`,
-          url: toNullable(url),
-          line: null,
-          column: null,
-          code: null,
-          capturedAt: Date.now(),
-          details: {
-            requestId,
-            blocked: true,
-          },
-        })
-      })
-      .catch((error) => {
-        this.appendDiagnostic({
-          kind: 'network',
-          level: 'warning',
-          message: 'CDP 请求阻断失败。',
-          url: toNullable(url),
-          line: null,
-          column: null,
-          code: null,
-          capturedAt: Date.now(),
-          details: {
-            requestId,
-            error: AppError.from(error).message,
-          },
-        })
-      })
-  }
-
-  private continuePausedRequest(requestId: string, url: string): void {
-    void this.options.transport
-      .send('Fetch.continueRequest', {
-        requestId,
-      })
-      .catch((error) => {
-        this.appendDiagnostic({
-          kind: 'network',
-          level: 'warning',
-          message: 'CDP 请求继续失败。',
-          url: toNullable(url),
-          line: null,
-          column: null,
-          code: null,
-          capturedAt: Date.now(),
-          details: {
-            requestId,
-            error: AppError.from(error).message,
-          },
-        })
-      })
-  }
-
-  private recordNetworkRequestWillBeSent(event: CdpNetworkRequestWillBeSentEvent): void {
-    if (!isNonBlankString(event.requestId)) return
-
-    const request = isObject(event.request) ? (event.request as CdpNetworkRequestPayload) : {}
-    const method = isNonBlankString(request.method) ? request.method : 'GET'
-    const url = isNonBlankString(request.url) ? request.url : this.currentUrl
-    this.networkRequests.set(event.requestId, {
-      requestId: event.requestId,
-      method,
-      url,
-      headers: this.normalizeHeadersRecord(request.headers),
-      postData: isString(request.postData) ? request.postData : null,
-      resourceType: this.normalizeNetworkResourceType(event.type),
-      timestamp: this.normalizeNullableNumber(event.timestamp),
-      wallTime: this.normalizeNullableNumber(event.wallTime),
-      response: null,
-      failure: null,
-      finishedTimestamp: null,
-    })
-    this.trackPendingNetworkRequest(event.requestId)
-
-    if (this.networkRequests.size > MaxCdpDiagnosticEntries) {
-      const oldestRequestId = this.networkRequests.keys().next().value
-      this.clearNetworkRequest(oldestRequestId)
-    }
-  }
-
-  private recordNetworkResponseReceived(event: CdpNetworkResponseReceivedEvent): void {
-    const response = isObject(event.response)
-      ? (event.response as CdpNetworkResponsePayload)
-      : null
-    const status = this.normalizeNetworkStatus(response?.status)
-    if (!status) return
-
-    const requestId = isNonBlankString(event.requestId) ? event.requestId : ''
-    const request = requestId ? this.networkRequests.get(requestId) : null
-    const method = request?.method ?? 'GET'
-    const url = this.resolveNetworkEventUrl(response?.url, request)
-    const statusText = isString(response?.statusText) ? response.statusText : ''
-    const resourceType = this.normalizeNetworkResourceType(event.type, request)
-    if (requestId && response) {
-      this.recordNetworkResponseDetails(requestId, response)
-    }
-    const details: Record<string, unknown> = {
-      requestId,
-      method,
-      status,
-      statusText,
-      resourceType,
-    }
-    this.assignNetworkStringDetail(details, 'mimeType', response?.mimeType)
-    this.assignNetworkBooleanDetail(details, 'fromDiskCache', response?.fromDiskCache)
-    this.assignNetworkBooleanDetail(details, 'fromServiceWorker', response?.fromServiceWorker)
-    this.appendDiagnostic({
-      kind: 'network',
-      level: this.resolveNetworkResponseDiagnosticLevel(status),
-      message: `${method} ${status} ${url}`,
-      url: toNullable(url),
-      line: null,
-      column: null,
-      code: status,
-      capturedAt: Date.now(),
-      details,
-    })
-  }
-
-  private recordNetworkResponseDetails(
-    requestId: string,
-    response: CdpNetworkResponsePayload
-  ): void {
-    const request = this.networkRequests.get(requestId)
-    if (!request) return
-
-    request.response = {
-      status: this.normalizeNetworkStatus(response.status) ?? 0,
-      statusText: isString(response.statusText) ? response.statusText : '',
-      headers: this.normalizeHeadersRecord(response.headers),
-      mimeType: isString(response.mimeType) ? response.mimeType : null,
-      protocol: isString(response.protocol) ? response.protocol : null,
-      fromDiskCache: isTrue(response.fromDiskCache),
-      fromServiceWorker: isTrue(response.fromServiceWorker),
-      encodedDataLength: this.normalizeNullableNumber(response.encodedDataLength),
-      remoteIPAddress: isString(response.remoteIPAddress) ? response.remoteIPAddress : null,
-      remotePort: this.normalizeNullableInteger(response.remotePort),
-      timing: isObject(response.timing) ? { ...(response.timing as Record<string, unknown>) } : null,
-    }
-  }
-
-  private recordNetworkLoadingFinished(event: CdpNetworkLoadingFinishedEvent): void {
-    const requestId = isNonBlankString(event.requestId) ? event.requestId : ''
-    this.settlePendingNetworkRequest(requestId)
-    const request = requestId ? this.networkRequests.get(requestId) : null
-    if (!request) return
-
-    request.finishedTimestamp = this.normalizeNullableNumber(event.timestamp)
-    const encodedDataLength = this.normalizeNullableNumber(event.encodedDataLength)
-    if (!isNotNull(encodedDataLength)) return
-
-    const response = request.response ?? {
-      status: 0,
-      statusText: '',
-      headers: {},
-      mimeType: null,
-      protocol: null,
-      fromDiskCache: false,
-      fromServiceWorker: false,
-      encodedDataLength: null,
-      remoteIPAddress: null,
-      remotePort: null,
-      timing: null,
-    }
-    response.encodedDataLength = encodedDataLength
-    request.response = response
-  }
-
-  private recordNetworkLoadingFailed(event: CdpNetworkLoadingFailedEvent): void {
-    const requestId = isNonBlankString(event.requestId) ? event.requestId : ''
-    this.settlePendingNetworkRequest(requestId)
-    const request = requestId ? this.networkRequests.get(requestId) : null
-    const resourceType = this.normalizeNetworkResourceType(event.type, request)
-    const errorText = isString(event.errorText) ? event.errorText : 'unknown network error'
-    const details: Record<string, unknown> = {
-      requestId,
-      resourceType,
-      errorText,
-    }
-    this.assignNetworkStringDetail(details, 'method', request?.method)
-    this.assignNetworkBooleanDetail(details, 'canceled', event.canceled)
-    this.appendDiagnostic({
-      kind: 'network',
-      level: 'error',
-      message: `${resourceType} request failed: ${errorText}`,
-      url: toNullable(this.resolveNetworkEventUrl(null, request)),
-      line: null,
-      column: null,
-      code: null,
-      capturedAt: Date.now(),
-      details,
-    })
-    if (request) {
-      request.failure = {
-        errorText,
-        canceled: isTrue(event.canceled),
-      }
-      request.finishedTimestamp = this.normalizeNullableNumber(event.timestamp)
-    }
-  }
-
-  private clearNetworkRequest(requestId: unknown): void {
-    if (!isNonBlankString(requestId)) return
-
-    this.settlePendingNetworkRequest(requestId)
-    this.networkRequests.delete(requestId)
-  }
-
-  private trackPendingNetworkRequest(requestId: string): void {
-    this.pendingNetworkRequestIds.add(requestId)
-    this.notifyNetworkIdleStateChanged()
-  }
-
-  private settlePendingNetworkRequest(requestId: string): void {
-    if (!isNonBlankString(requestId)) return
-    if (!this.pendingNetworkRequestIds.delete(requestId)) return
-
-    this.notifyNetworkIdleStateChanged()
-  }
-
-  private notifyNetworkIdleStateChanged(): void {
-    for (const listener of this.networkIdleStateListeners) {
-      listener()
-    }
-  }
-
-  private computeNetworkRequestDurationMs(record: CdpNetworkRequestRecord): Nullable<number> {
-    if (!isNotNull(record.timestamp) || !isNotNull(record.finishedTimestamp)) return null
-
-    return Math.max(0, Math.round((record.finishedTimestamp - record.timestamp) * 1000))
-  }
-
-  private normalizeHeadersRecord(value: unknown): Record<string, string> {
-    if (!isObject(value)) return {}
-
-    const result: Record<string, string> = {}
-    for (const [name, rawValue] of Object.entries(value)) {
-      if (!isNonBlankString(name)) continue
-
-      if (isString(rawValue)) {
-        result[name] = rawValue
-        continue
-      }
-      if (isFiniteNumber(rawValue) || isBoolean(rawValue)) {
-        result[name] = String(rawValue)
-      }
-    }
-
-    return result
-  }
-
-  private normalizeNullableNumber(value: unknown): Nullable<number> {
-    return isFiniteNumber(value) ? value : null
-  }
-
-  private normalizeNullableInteger(value: unknown): Nullable<number> {
-    return isFiniteNumber(value) ? Math.round(value) : null
   }
 
   private recordConsoleDiagnostic(event: CdpRuntimeConsoleAPICalledEvent): void {
@@ -2392,63 +1768,6 @@ class CdpBrowserPageDriver implements BrowserPageDriver {
     return value
   }
 
-  private normalizeNetworkStatus(status: unknown): Nullable<number> {
-    if (!isFiniteNumber(status)) return null
-
-    return Math.round(status)
-  }
-
-  private resolveNetworkResponseDiagnosticLevel(status: number): BrowserPageDiagnosticLevel {
-    if (status >= 500) return 'error'
-    if (status >= 400) return 'warning'
-
-    return 'info'
-  }
-
-  private normalizeNetworkResourceType(
-    resourceType: unknown,
-    request?: LooseOptional<CdpNetworkRequestRecord>
-  ): string {
-    if (isNonBlankString(resourceType)) return this.normalizeNetworkResourceTypeValue(resourceType)
-
-    return request?.resourceType ?? 'Other'
-  }
-
-  private normalizeNetworkResourceTypeValue(resourceType: string): string {
-    const normalizedKey = resourceType.trim().replace(/[-_\s]/g, '').toLowerCase()
-    return CdpNetworkResourceTypeByKey[normalizedKey] ?? resourceType
-  }
-
-  private resolveNetworkEventUrl(
-    url: unknown,
-    request?: LooseOptional<CdpNetworkRequestRecord>
-  ): string {
-    if (isNonBlankString(url)) return url
-    if (request?.url) return request.url
-
-    return this.currentUrl
-  }
-
-  private assignNetworkStringDetail(
-    details: Record<string, unknown>,
-    key: string,
-    value: unknown
-  ): void {
-    if (isNonBlankString(value)) {
-      details[key] = value
-    }
-  }
-
-  private assignNetworkBooleanDetail(
-    details: Record<string, unknown>,
-    key: string,
-    value: unknown
-  ): void {
-    if (isBoolean(value)) {
-      details[key] = value
-    }
-  }
-
   private updateCachedPageState(value: unknown): void {
     if (!isObject(value)) return
 
@@ -2611,41 +1930,6 @@ class CdpBrowserPageDriver implements BrowserPageDriver {
     return Math.min(Math.max(normalized, 0.25), 3)
   }
 
-  private normalizeExtraHTTPHeaders(headers: Record<string, string>): Record<string, string> {
-    const normalized: Record<string, string> = {}
-    for (const [name, value] of Object.entries(headers)) {
-      const normalizedName = name.trim()
-      if (!isNonBlankString(normalizedName)) continue
-
-      normalized[normalizedName] = String(value)
-    }
-    return normalized
-  }
-
-  private normalizeBlockedURLPatterns(patterns: string[]): string[] {
-    return [...new Set(patterns.map((pattern) => pattern.trim()).filter(isNonBlankString))]
-  }
-
-  private normalizeBlockedResourceTypes(resourceTypes: string[]): string[] {
-    return [
-      ...new Set(
-        resourceTypes
-          .map((resourceType) => this.normalizeNetworkResourceTypeFilter(resourceType))
-          .filter(isNonBlankString)
-      ),
-    ]
-  }
-
-  private normalizeNetworkResourceTypeFilter(resourceType: string): string {
-    const normalizedKey = resourceType.trim().replace(/[-_\s]/g, '').toLowerCase()
-    if (!isNonBlankString(normalizedKey)) return ''
-
-    const normalizedResourceType = CdpNetworkResourceTypeByKey[normalizedKey]
-    if (isNonBlankString(normalizedResourceType)) return normalizedResourceType
-
-    throw new AppError('VALIDATION', `不支持的网络资源类型：${resourceType}`)
-  }
-
   private normalizeNullableEmulationString(value: string): Nullable<string> {
     const normalized = value.trim()
     return isNonBlankString(normalized) ? normalized : null
@@ -2676,140 +1960,6 @@ class CdpBrowserPageDriver implements BrowserPageDriver {
     if (isNotNull(geolocation)) return { ...geolocation }
 
     return null
-  }
-
-  private normalizeNetworkMockResponses(
-    responses: BrowserNetworkMockResponse[]
-  ): BrowserNetworkMockResponse[] {
-    const normalizedResponses: BrowserNetworkMockResponse[] = []
-    const seenURLPatterns = new Set<string>()
-
-    for (const response of responses) {
-      const urlPattern = response.urlPattern.trim()
-      if (!isNonBlankString(urlPattern) || seenURLPatterns.has(urlPattern)) continue
-
-      seenURLPatterns.add(urlPattern)
-      normalizedResponses.push({
-        urlPattern,
-        status: this.normalizeMockResponseStatus(response.status),
-        contentType: isNonBlankString(response.contentType?.trim())
-          ? response.contentType.trim()
-          : 'application/json',
-        body: isString(response.body) ? response.body : '',
-        headers: this.normalizeExtraHTTPHeaders(response.headers ?? {}),
-      })
-    }
-
-    return normalizedResponses
-  }
-
-  private normalizeMockResponseStatus(status: unknown): number {
-    if (!isFiniteNumber(status)) return 200
-
-    return Math.min(Math.max(Math.round(status), 100), 599)
-  }
-
-  private cloneNetworkMockResponses(
-    responses: BrowserNetworkMockResponse[]
-  ): BrowserNetworkMockResponse[] {
-    return responses.map((response) => ({
-      ...response,
-      headers: { ...(response.headers ?? {}) },
-    }))
-  }
-
-  private async syncFetchInterception(): Promise<void> {
-    const patterns = this.buildFetchInterceptionPatterns()
-    if (patterns.isEmpty) {
-      await this.options.transport.send('Fetch.disable')
-      return
-    }
-
-    await this.options.transport.send('Fetch.enable', {
-      patterns,
-    })
-  }
-
-  private buildFetchInterceptionPatterns(): Array<{
-    urlPattern: string
-    resourceType?: string
-    requestStage: 'Request'
-  }> {
-    const patterns: Array<{
-      urlPattern: string
-      resourceType?: string
-      requestStage: 'Request'
-    }> = []
-    const seen = new Set<string>()
-
-    const appendPattern = (urlPattern: string, resourceType?: string): void => {
-      const key = `${urlPattern}\u0000${resourceType ?? ''}`
-      if (seen.has(key)) return
-
-      seen.add(key)
-      patterns.push(
-        isNonBlankString(resourceType)
-          ? { urlPattern, resourceType, requestStage: 'Request' }
-          : { urlPattern, requestStage: 'Request' }
-      )
-    }
-
-    for (const urlPattern of this.blockedURLPatterns) {
-      if (this.blockedResourceTypes.isEmpty) {
-        appendPattern(urlPattern)
-        continue
-      }
-
-      for (const resourceType of this.blockedResourceTypes) {
-        appendPattern(urlPattern, resourceType)
-      }
-    }
-
-    for (const response of this.networkMockResponses) {
-      appendPattern(response.urlPattern)
-    }
-
-    return patterns
-  }
-
-  private matchesBlockedResourceType(resourceType: string): boolean {
-    return this.blockedResourceTypes.isEmpty || this.blockedResourceTypes.includes(resourceType)
-  }
-
-  private findNetworkMockResponse(url: string): Nullable<BrowserNetworkMockResponse> {
-    return toNullable(
-      this.networkMockResponses.find((response) =>
-        this.matchesURLPattern(response.urlPattern, url)
-      )
-    )
-  }
-
-  private buildMockResponseHeaders(
-    mockResponse: BrowserNetworkMockResponse
-  ): Array<{ name: string; value: string }> {
-    const headers: Array<{ name: string; value: string }> = [
-      {
-        name: 'content-type',
-        value: mockResponse.contentType ?? 'application/json',
-      },
-    ]
-
-    for (const [name, value] of Object.entries(mockResponse.headers ?? {})) {
-      if (name.toLowerCase() === 'content-type') continue
-
-      headers.push({ name, value })
-    }
-
-    return headers
-  }
-
-  private matchesURLPattern(pattern: string, url: string): boolean {
-    if (!isNonBlankString(pattern) || !isNonBlankString(url)) return false
-
-    const source = pattern
-      .replace(/[|\\{}()[\]^$+?.]/g, '\\$&')
-      .replace(/\*/g, '.*')
-    return new RegExp(`^${source}$`).test(url)
   }
 
   private buildFetchResourceScript(options: BrowserPageDriverFetchResourceOptions): string {

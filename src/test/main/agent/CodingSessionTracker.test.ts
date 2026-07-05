@@ -10,27 +10,21 @@ import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'
 
-import type { AutoVerificationMode, WorkspaceCommandResult } from '@velaros/core/types'
+import type { WorkspaceCommandResult } from '@velaros/core/types'
 
 import { CodingSessionTracker } from '../../../main/agent/CodingSessionTracker'
 import type { CodingSessionSnapshot } from '../../../main/tools/ToolTypes'
 
-function consumeFinishingReminder(
-  tracker: CodingSessionTracker,
-  opts?: { autoVerificationMode?: AutoVerificationMode }
-): Nullable<string> {
+function consumeFinishingReminder(tracker: CodingSessionTracker): Nullable<string> {
   const sched = tracker.getReminderScheduler()
-  const result = sched.consume('finishing', tracker.buildReminderInput(opts))
+  const result = sched.consume('finishing', tracker.buildReminderInput())
   tracker.finalizeReminderConsumeResult(result)
   return result?.text ?? null
 }
 
-function consumeVerificationFailedReminder(
-  tracker: CodingSessionTracker,
-  opts?: { autoVerificationMode?: AutoVerificationMode }
-): Nullable<string> {
+function consumeVerificationFailedReminder(tracker: CodingSessionTracker): Nullable<string> {
   const sched = tracker.getReminderScheduler()
-  const result = sched.consume('verification-failed', tracker.buildReminderInput(opts))
+  const result = sched.consume('verification-failed', tracker.buildReminderInput())
   tracker.finalizeReminderConsumeResult(result)
   return result?.text ?? null
 }
@@ -237,7 +231,7 @@ test('CodingSessionTracker keeps successful office output out of coding verifica
 test('CodingSessionTracker ignores plain document writes for code verification reminders', () => {
   const tracker = new CodingSessionTracker(['workspace-edit', 'workspace-execute'])
 
-  tracker.recordToolResult('ws_apply_edit', {
+  tracker.recordToolResult('ws_edit', {
     status: 'applied',
     transactionId: 'tx-test',
     changedFiles: ['/tmp/session/会议纪要.md'],
@@ -249,7 +243,7 @@ test('CodingSessionTracker ignores plain document writes for code verification r
   assert.equal(tracker.getSnapshot().needsVerificationCommand, false)
   assert.equal(consumeFinishingReminder(tracker), null)
 
-  tracker.recordToolResult('ws_apply_edit', {
+  tracker.recordToolResult('ws_edit', {
     status: 'applied',
     transactionId: 'tx-test',
     changedFiles: ['/tmp/project/src/main.ts'],
@@ -348,7 +342,7 @@ test('CodingSessionTracker blocks identical repeated plan updates', () => {
 
 test('CodingSessionTracker suppresses repeated passed verification commands for the same edits', () => {
   const tracker = new CodingSessionTracker(['workspace-edit', 'workspace-execute'])
-  tracker.recordToolResult('ws_apply_edit', {
+  tracker.recordToolResult('ws_edit', {
     status: 'applied',
     transactionId: 'tx-test',
     changedFiles: ['src/main.ts'],
@@ -385,7 +379,7 @@ test('CodingSessionTracker suppresses repeated passed verification commands for 
 
 test('CodingSessionTracker suppresses repeated verification commands covered by prior shell segments', () => {
   const tracker = new CodingSessionTracker(['workspace-edit', 'workspace-execute'])
-  tracker.recordToolResult('ws_apply_edit', {
+  tracker.recordToolResult('ws_edit', {
     status: 'applied',
     transactionId: 'tx-test',
     changedFiles: ['src/foo.ts'],
@@ -426,7 +420,7 @@ test('CodingSessionTracker suppresses repeated verification commands covered by 
 
 test('CodingSessionTracker allows the same verification command after new edits', () => {
   const tracker = new CodingSessionTracker(['workspace-edit', 'workspace-execute'])
-  tracker.recordToolResult('ws_apply_edit', {
+  tracker.recordToolResult('ws_edit', {
     status: 'applied',
     transactionId: 'tx-test',
     changedFiles: ['src/main.ts'],
@@ -439,7 +433,7 @@ test('CodingSessionTracker allows the same verification command after new edits'
     { command: 'bun run scripts:run typecheck:node' },
     createCommandResult('bun run scripts:run typecheck:node')
   )
-  tracker.recordToolResult('ws_apply_edit', {
+  tracker.recordToolResult('ws_edit', {
     status: 'applied',
     transactionId: 'tx-test',
     changedFiles: ['src/main.ts'],
@@ -455,13 +449,14 @@ test('CodingSessionTracker allows the same verification command after new edits'
   )
 })
 
-test('CodingSessionTracker post-edit reminder defers verification to final cleanup', () => {
+test('CodingSessionTracker no longer emits a finishing verification reminder for unverified edits', () => {
+  // 按用户决策：收尾不再催「你还没验证」——验证交给模型自己。改了代码但没验证也不发提醒。
   const tracker = new CodingSessionTracker([
     'workspace-edit',
     'workspace-inspect',
     'workspace-execute',
   ])
-  tracker.recordToolResult('ws_apply_edit', {
+  tracker.recordToolResult('ws_edit', {
     status: 'applied',
     transactionId: 'tx-test',
     changedFiles: ['src/main.ts'],
@@ -469,15 +464,7 @@ test('CodingSessionTracker post-edit reminder defers verification to final clean
     newRevisions: {},
   })
 
-  const reminder = consumeFinishingReminder(tracker) ?? ''
-
-  // 新架构：reminder 文案按工具类别描述，示例工具名由 ToolCategoryToolNames 派生。
-  // 不再硬编码特定工具名；工具改名/搬家时文案自动跟着变。
-  assert.match(reminder, /不要因为这条提醒立刻运行 typecheck\/test\/lint\/build/)
-  assert.match(reminder, /工作区检索类工具/)
-  assert.match(reminder, /工作区编辑类工具/)
-  assert.match(reminder, /工作区执行类工具/)
-  assert.match(reminder, /验证只放在最终收尾阶段运行一次/)
+  assert.equal(consumeFinishingReminder(tracker), null)
 })
 
 test('CodingSessionTracker suppresses coding reminders at low run strategy', () => {
@@ -488,7 +475,7 @@ test('CodingSessionTracker suppresses coding reminders at low run strategy', () 
     [],
     { thinkingDepth: 'fast' }
   )
-  tracker.recordToolResult('ws_apply_edit', {
+  tracker.recordToolResult('ws_edit', {
     status: 'applied',
     transactionId: 'tx-test',
     changedFiles: ['src/main.ts'],
@@ -518,7 +505,7 @@ test('CodingSessionTracker keeps memory finishing outside runtime reminder histo
     }
   )
 
-  tracker.recordToolResult('ws_apply_edit', {
+  tracker.recordToolResult('ws_edit', {
     status: 'applied',
     transactionId: 'tx-test',
     changedFiles: ['src/main.ts'],
@@ -568,38 +555,9 @@ test('CodingSessionTracker skips memory finishing reminder when autonomy is disa
   assert.equal(consumeFinishingReminder(tracker), null)
 })
 
-test('CodingSessionTracker post-edit reminder is one per edit version', () => {
-  const tracker = new CodingSessionTracker([
-    'workspace-edit',
-    'workspace-inspect',
-    'workspace-execute',
-  ])
-  tracker.recordToolResult('ws_apply_edit', {
-    status: 'applied',
-    transactionId: 'tx-test',
-    changedFiles: ['src/main.ts'],
-    oldRevisions: {},
-    newRevisions: {},
-  })
-
-  assert.ok(consumeFinishingReminder(tracker))
-  // 第二次消费同一个版本应为空（声明式 scope: per-edit-version）。
-  assert.equal(consumeFinishingReminder(tracker), null)
-
-  // 新一批编辑事务进入后，调度器允许同一 producer 再次触发。
-  tracker.recordToolResult('ws_apply_edit', {
-    status: 'applied',
-    transactionId: 'tx-test-2',
-    changedFiles: ['src/main.ts'],
-    oldRevisions: {},
-    newRevisions: {},
-  })
-  assert.ok(consumeFinishingReminder(tracker))
-})
-
 test('CodingSessionTracker failed-verification reminder is delivered once per edit version', () => {
   const tracker = new CodingSessionTracker(['workspace-edit', 'workspace-execute'])
-  tracker.recordToolResult('ws_apply_edit', {
+  tracker.recordToolResult('ws_edit', {
     status: 'applied',
     transactionId: 'tx-test',
     changedFiles: ['src/main.ts'],
@@ -620,7 +578,7 @@ test('CodingSessionTracker suppresses failed-verification reminders at low run s
   const tracker = new CodingSessionTracker(['workspace-edit', 'workspace-execute'], [], [], [], {
     thinkingDepth: 'fast',
   })
-  tracker.recordToolResult('ws_apply_edit', {
+  tracker.recordToolResult('ws_edit', {
     status: 'applied',
     transactionId: 'tx-test',
     changedFiles: ['src/main.ts'],
@@ -634,7 +592,7 @@ test('CodingSessionTracker suppresses failed-verification reminders at low run s
 
 test('CodingSessionTracker tracks final verification reminders separately from post-edit reminders', () => {
   const tracker = new CodingSessionTracker(['workspace-edit', 'workspace-execute'])
-  tracker.recordToolResult('ws_apply_edit', {
+  tracker.recordToolResult('ws_edit', {
     status: 'applied',
     transactionId: 'tx-test',
     changedFiles: ['src/main.ts'],
@@ -649,7 +607,7 @@ test('CodingSessionTracker tracks final verification reminders separately from p
   assert.equal(tracker.getSnapshot().verificationReminderIssuedForCurrentEdits, true)
   assert.equal(tracker.getSnapshot().reminderIssuedForCurrentEdits, false)
 
-  tracker.recordToolResult('ws_apply_edit', {
+  tracker.recordToolResult('ws_edit', {
     status: 'applied',
     transactionId: 'tx-test',
     changedFiles: ['src/main.ts'],
@@ -669,14 +627,14 @@ test('CodingSessionTracker records workspace read revisions and apply newRevisio
 
   assert.deepEqual(tracker.getWorkspaceRevisionHints(), { 'a.ts': 'r1' })
 
-  tracker.recordToolResult('ws_apply_edit', {
+  tracker.recordToolResult('ws_edit', {
     newRevisions: { 'a.ts': 'r2' },
     changedFiles: ['a.ts'],
   })
 
   assert.deepEqual(tracker.getWorkspaceRevisionHints(), { 'a.ts': 'r2' })
 
-  tracker.recordToolResult('ws_apply_edit', {
+  tracker.recordToolResult('ws_edit', {
     newRevisions: { 'a.ts': 'deleted' },
     changedFiles: ['a.ts'],
   })

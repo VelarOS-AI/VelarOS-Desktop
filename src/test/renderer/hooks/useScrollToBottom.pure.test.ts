@@ -46,11 +46,11 @@ test('auto-scroll unpins only after the user scrolls upward', () => {
   )
 })
 
-test('auto-scroll unpins when the user navigates to the middle of long history', () => {
+test('auto-scroll unpins when the user navigates up to the middle of long history', () => {
   assert.equal(
     resolveAutoScrollPinnedAfterScroll({
       previousPinned: true,
-      previousScrollTop: 0,
+      previousScrollTop: 2400,
       currentScrollTop: 1200,
       isNearBottom: false,
     }),
@@ -58,13 +58,40 @@ test('auto-scroll unpins when the user navigates to the middle of long history',
   )
 })
 
-test('auto-scroll repins when the user returns near the bottom', () => {
+test('auto-scroll repins only when the user returns to the actual bottom', () => {
+  // 回到真正底部：恢复跟随。
   assert.equal(
     resolveAutoScrollPinnedAfterScroll({
       previousPinned: false,
       previousScrollTop: 320,
       currentScrollTop: 980,
       isNearBottom: true,
+      isAtBottom: true,
+    }),
+    true
+  )
+  // 停在 near-bottom 区但没贴底：保持「已解除跟随」，避免小幅上滑被下一帧拽回底部。
+  assert.equal(
+    resolveAutoScrollPinnedAfterScroll({
+      previousPinned: false,
+      previousScrollTop: 320,
+      currentScrollTop: 980,
+      isNearBottom: true,
+      isAtBottom: false,
+    }),
+    false
+  )
+})
+
+test('auto-scroll keeps following once pinned even when settling inside the near-bottom zone', () => {
+  // 已在跟随、无上滑：继续跟随（流式贴底的程序滚动 / near-bottom 内的惯性停顿都走这条）。
+  assert.equal(
+    resolveAutoScrollPinnedAfterScroll({
+      previousPinned: true,
+      previousScrollTop: 980,
+      currentScrollTop: 980,
+      isNearBottom: true,
+      isAtBottom: false,
     }),
     true
   )
@@ -75,7 +102,8 @@ test('auto-scroll follows late assistant content growth only while pinned', () =
   assert.equal(shouldAutoScrollAfterContentResize({ pinned: false }), false)
 })
 
-test('auto-scroll resize unpins when the viewport moved upward before the resize observer runs', () => {
+test('auto-scroll resize follows whenever pinned, ignoring content-driven scrollTop shifts', () => {
+  // 内容重排（工具卡插入 / 折叠）把 scrollTop 上移不是用户意图——仍在跟随就贴底，不误判为上滑而停跟随。
   assert.equal(
     shouldAutoScrollAfterContentResize({
       pinned: true,
@@ -83,11 +111,9 @@ test('auto-scroll resize unpins when the viewport moved upward before the resize
       currentScrollTop: 900,
       isNearBottom: false,
     }),
-    false
+    true
   )
-})
-
-test('auto-scroll resize keeps following browser scroll anchoring drift while pinned', () => {
+  // 滚动锚定引起的小幅漂移同理，继续跟随。
   assert.equal(
     shouldAutoScrollAfterContentResize({
       pinned: true,
@@ -97,9 +123,11 @@ test('auto-scroll resize keeps following browser scroll anchoring drift while pi
     }),
     true
   )
+  // 未跟随时不动。
+  assert.equal(shouldAutoScrollAfterContentResize({ pinned: false }), false)
 })
 
-test('auto-scroll scheduled bottom frame is cancelled after the viewport moved away', () => {
+test('auto-scroll scheduled bottom frame follows whenever pinned', () => {
   assert.equal(
     shouldCommitScheduledAutoScroll({
       pinned: true,
@@ -107,28 +135,16 @@ test('auto-scroll scheduled bottom frame is cancelled after the viewport moved a
       currentScrollTop: 900,
       isNearBottom: false,
     }),
-    false
+    true
   )
   assert.equal(
     shouldCommitScheduledAutoScroll({
-      pinned: true,
+      pinned: false,
       scheduledScrollTop: 2400,
       currentScrollTop: 2400,
       isNearBottom: true,
     }),
-    true
-  )
-})
-
-test('auto-scroll scheduled bottom frame keeps following browser scroll anchoring drift while pinned', () => {
-  assert.equal(
-    shouldCommitScheduledAutoScroll({
-      pinned: true,
-      scheduledScrollTop: 2400,
-      currentScrollTop: 2460,
-      isNearBottom: false,
-    }),
-    true
+    false
   )
 })
 
@@ -143,7 +159,8 @@ test('auto-scroll can be suspended by user interaction inside preserved content'
   assert.match(source, /shouldStickToBottomRef\.current\s*=\s*false/u)
 })
 
-test('auto-scroll immediate layout pass is skipped after the viewport moved away', () => {
+test('auto-scroll immediate layout pass follows whenever pinned', () => {
+  // 流式 tick 的 layout 只要仍在跟随就贴底；是否跟随由 scroll 事件决定，不在这里因内容漂移二次判断。
   assert.equal(
     shouldStartImmediateAutoScroll({
       pinned: true,
@@ -151,20 +168,8 @@ test('auto-scroll immediate layout pass is skipped after the viewport moved away
       currentScrollTop: 900,
       isNearBottom: false,
     }),
-    false
-  )
-  assert.equal(
-    shouldStartImmediateAutoScroll({
-      pinned: true,
-      previousScrollTop: 2400,
-      currentScrollTop: 2400,
-      isNearBottom: true,
-    }),
     true
   )
-})
-
-test('auto-scroll immediate layout pass keeps following browser scroll anchoring drift while pinned', () => {
   assert.equal(
     shouldStartImmediateAutoScroll({
       pinned: true,
@@ -174,6 +179,7 @@ test('auto-scroll immediate layout pass keeps following browser scroll anchoring
     }),
     true
   )
+  assert.equal(shouldStartImmediateAutoScroll({ pinned: false }), false)
 })
 
 test('restored scroll position waits when virtual content height is not ready', () => {

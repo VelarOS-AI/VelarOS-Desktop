@@ -155,7 +155,6 @@ test('QueryLoop reuses prepared tool schema chars for context planning and query
     systemConfig: {
       providerRuntimeConfigs: {},
       openRouter: {},
-      autoVerificationMode: 'off',
       advancedRuntime: {
         contextAttentionRouterEnabled: false,
         contextAttentionRouterMode: 'off',
@@ -232,7 +231,6 @@ test('QueryLoop retries reasoning-only final answers with a visible-answer follo
       providerRuntimeConfigs: {},
       openRouter: {},
       reasoningLanguage: 'zh',
-      autoVerificationMode: 'off',
       advancedRuntime: {
         contextAttentionRouterEnabled: false,
         contextAttentionRouterMode: 'off',

@@ -619,12 +619,45 @@ const codeGraph = defineWorkspaceVelaTool<z.input<typeof codeGraphSchema>>({
     '不要用于即时语言服务符号查找；不需要图谱 nodeId 时使用 ws_symbols 或 workspace inspect 工具。',
   ],
   notes: [
-    'action 选择图谱操作；需要 query 符号名时先 search_symbols，再把返回 node id 传给关系类 action。',
+    'nodeId 形如 "kind:name"（如 function:handleRequest、class:UserService），来自 search_symbols / build_context 的返回结果——先查到 nodeId 再传给关系类 action，不要自己编。',
+    'depth 是关系遍历层数（1-5，默认 2）：1 只看直接调用方/被调方，越大越深、结果越多越慢。',
+    '图谱关系类 action（callers/callees/impact/trace/read_node/type_hierarchy 等）走 CodeGraph 索引，需先建图；按 path/symbol/query 直接查的语言服务类 action 不需预建图。',
   ],
-  usage: ['传 action 以及该 action 对应字段。'],
+  usage: [
+    '传 action，再传该 action 需要的字段：',
+    'search_symbols: query(符号名)+可选 kind/limit；build_context: task(自然语言问题)；explore: nodeIds[]。',
+    'callers/callees/impact: nodeId+可选 depth；trace: fromSymbol+toSymbol；read_node/type_hierarchy: nodeId。',
+    'file_dependencies: path(项目相对路径)；find_cycles: 可选 maxFiles；find_dead_code: 可选 limit；routing_manifest: 可选 framework。',
+    'build_index: 可选 force(默认 true 重建)；index_status: 无参数。',
+    '语言服务类：按 symbol(+可选 path) 查引用/影响；read_symbol 传 path+symbol(+可选 context 行数)；诊断类传 path。',
+  ],
   examples: [
+    // 先按名字搜符号拿 nodeId
     { action: 'search_symbols', query: 'UserService', limit: 20 },
-    { action: 'impact', nodeId: 'function:abc', depth: 2 },
+    // 按符号类型过滤（kind 如 function/class/method/interface）
+    { action: 'search_symbols', query: 'handle', kind: 'function' },
+    // 为架构/流程问题一次性拉相关代码
+    { action: 'build_context', task: 'how does login flow work' },
+    // 谁调用了这个符号（改动前确认影响面）
+    { action: 'callers', nodeId: 'function:handleRequest', depth: 2 },
+    // 这个符号调用了谁（理解实现）
+    { action: 'callees', nodeId: 'function:handleRequest' },
+    // 影响半径聚合计数
+    { action: 'impact', nodeId: 'function:handleRequest', depth: 2 },
+    // 两个符号间的调用路径
+    { action: 'trace', fromSymbol: 'handleRequest', toSymbol: 'saveUser' },
+    // 读单个符号源码
+    { action: 'read_node', nodeId: 'class:UserService' },
+    // 某文件的项目内导入依赖
+    { action: 'file_dependencies', path: 'src/main/index.ts' },
+    // 循环依赖 / 候选死代码
+    { action: 'find_cycles' },
+    { action: 'find_dead_code', limit: 20 },
+    // 语言服务即时查引用（不需预建图）
+    { action: 'find_references', symbol: 'UserService', path: 'src/user.ts' },
+    // 读文件里某符号的源码 + 上下文行
+    { action: 'read_symbol', path: 'src/user.ts', symbol: 'UserService', context: 3 },
+    // 索引诊断
     { action: 'index_status' },
   ],
   permissions: ['fs:read'],

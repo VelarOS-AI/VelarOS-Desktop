@@ -240,7 +240,7 @@ class ToolCallDeduper {
     if (toolName === WorkspaceKernelToolNames.applyEdit) return [
         `已拦截重复的 ${toolName}：上一次已经因为 ${memory.reason} 失败。`,
         '不要原封不动重试同一个 transactionId——该事务的 baseRevision 已经过期。',
-        '请先 ws_read 取最新 snapshot.revision，再 ws_prepare_edit 准备新事务，再 apply。',
+        '请先 ws_read 取最新 snapshot.revision，再用它作为 baseRevision 重新用 ws_edit 提交。',
       ].join('\n')
 
     return [

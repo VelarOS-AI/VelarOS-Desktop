@@ -203,6 +203,7 @@ export type ToolRenderKind =
   | 'refactor'
   | 'plan'
   | 'search'
+  | 'list-files'
   | 'browse-remote'
   | 'browser'
   | 'memory'

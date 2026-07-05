@@ -26,6 +26,7 @@ import {
   enqueueDeferredChatSubmission,
   getChatState,
   getCurrentChatSession,
+  hasSelectedChatFolder,
   setChatQueueDrainVersion,
   setQueuedChatSubmissionsBySession,
   updateChatSession,
@@ -75,6 +76,8 @@ import { useEnsureSessionWorkspacePayloadsHydrated } from './useWorkspacePayload
 function useCurrentChatSession(): ChatSession {
   const chat = useChatStore((state) => state.chat)
   const placeholder = useChatStore((state) => state.placeholder)
+  if (!hasSelectedChatFolder(chat)) return placeholder!.session
+
   return getActiveSession(chat) ?? placeholder!.session
 }
 
@@ -399,7 +402,8 @@ export interface ChatAppShellMemberProjection {
 
 function selectChatAppShellSlice(state: ChatStoreState): ChatAppShellSlice {
   const currentSession = getCurrentChatSession(state)
-  const folder = toNullable(getActiveFolder(state.chat))
+  const hasActiveFolder = hasSelectedChatFolder(state.chat)
+  const folder = hasActiveFolder ? toNullable(getActiveFolder(state.chat)) : null
   const byId = new Map(state.chat.sessions.map((session) => [session.id, session]))
   const members = folder
     ? folder.memberSessionIds
@@ -417,7 +421,7 @@ function selectChatAppShellSlice(state: ChatStoreState): ChatAppShellSlice {
     currentSessionWorkspaceVersion: currentSession.workspaceVersion,
     hasStartedChatSession:
       !currentSession.messages.isEmpty || (currentSession.messagePaging?.totalCount ?? 0) > 0,
-    hasConversation: state.chat.folders.length > 0,
+    hasConversation: hasActiveFolder,
     conversationVersion: state.conversationVersion,
     activeFolderMemberProjections: memberSources.map((member) => ({
       id: member.id,
@@ -476,7 +480,7 @@ function useChat(): UseChatReturn {
 
   // 当前 folder 的全部成员会话（=各工作区）。右侧切换器据此列出系统/项目/浏览器多工作区。
   const activeFolderMembers = useMemo(() => {
-    const folder = toNullable(getActiveFolder(chat))
+    const folder = hasSelectedChatFolder(chat) ? toNullable(getActiveFolder(chat)) : null
     if (!folder) return [currentSession]
     const byId = new Map(chat.sessions.map((session) => [session.id, session]))
     const members = folder.memberSessionIds
@@ -499,7 +503,7 @@ function useChat(): UseChatReturn {
     activeSessionId: chat.activeFolderId,
     currentSession,
     activeFolderMembers,
-    hasConversation: chat.folders.length > 0,
+    hasConversation: hasSelectedChatFolder(chat),
     messages: currentSession.messages,
     queuedMessages,
     isStreaming: currentSession.isStreaming,

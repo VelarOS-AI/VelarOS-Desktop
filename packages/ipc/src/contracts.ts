@@ -173,6 +173,8 @@ import type {
   SystemWorkspaceGitDiffResult,
   SystemWorkspaceGitFileActionRequest,
   SystemWorkspaceGitFileActionResult,
+  SystemWorkspaceGitInitializeRepositoryRequest,
+  SystemWorkspaceGitInitializeRepositoryResult,
   SystemWorkspaceGitLineStatsSnapshot,
   SystemWorkspaceGitLogRequest,
   SystemWorkspaceGitLogResult,
@@ -894,6 +896,10 @@ export type IpcRequestContracts = {
   [IpcChannel.System_PerformWorkspaceGitFileAction]: IpcRequestContract<
     SystemWorkspaceGitFileActionRequest,
     Result<SystemWorkspaceGitFileActionResult>
+  >
+  [IpcChannel.System_InitializeWorkspaceGitRepository]: IpcRequestContract<
+    SystemWorkspaceGitInitializeRepositoryRequest,
+    Result<SystemWorkspaceGitInitializeRepositoryResult>
   >
   [IpcChannel.System_CreateWorkspaceGitBranch]: IpcRequestContract<
     SystemWorkspaceGitCreateBranchRequest,

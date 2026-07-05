@@ -11,11 +11,13 @@ import assert from 'node:assert/strict'
 import { test } from 'bun:test'
 
 import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
+import type { ChatFolderRegistrySnapshot } from '@velaros/core/types'
 
 import { toSidebarFolderGroups } from '../../../renderer/src/hooks/chat/runtime/hooks/useChat/chatSessionListItems.pure'
 import {
   createFolder,
   createSession,
+  restoreFoldersFromRegistry,
 } from '../../../renderer/src/hooks/chat/state/session/chatSessionState'
 
 test('toSidebarFolderGroups nests each workspace member under its folder', () => {
@@ -146,4 +148,57 @@ test('toSidebarFolderGroups places pinned folders before manual and createdAt or
     groups.map((group) => group.folderId),
     ['folder-pinned', 'folder-manual', 'folder-newest']
   )
+})
+
+test('toSidebarFolderGroups ignores member ids that belong to another folder', () => {
+  const outerFolder = {
+    ...createFolder({ id: 'folder-outer', kind: 'chat', createdAt: 1 }),
+    memberSessionIds: ['outer-system', 'child-system'],
+    activeMemberSessionId: 'outer-system',
+  }
+  const childFolder = {
+    ...createFolder({ id: 'folder-child', kind: 'chat', createdAt: 2 }),
+    memberSessionIds: ['child-system'],
+    activeMemberSessionId: 'child-system',
+  }
+  const outerMember = createSession({ id: 'outer-system', folderId: 'folder-outer' })
+  const childMember = createSession({ id: 'child-system', folderId: 'folder-child' })
+
+  const groups = toSidebarFolderGroups([outerMember, childMember], [outerFolder, childFolder])
+  const outerGroup = groups.find((group) => group.folderId === 'folder-outer')
+
+  assert.deepEqual(
+    outerGroup?.members.map((member) => member.memberSessionId),
+    ['outer-system']
+  )
+})
+
+test('restoreFoldersFromRegistry removes cross-folder member references', () => {
+  const registry: ChatFolderRegistrySnapshot = {
+    version: 1,
+    activeFolderId: 'folder-outer',
+    updatedAt: 10,
+    folders: [
+      {
+        ...createFolder({ id: 'folder-outer', kind: 'chat', createdAt: 1 }),
+        memberSessionIds: ['outer-system', 'folder-child'],
+        activeMemberSessionId: 'folder-child',
+      },
+      {
+        ...createFolder({ id: 'folder-child', kind: 'chat', createdAt: 2 }),
+        memberSessionIds: ['folder-child'],
+        activeMemberSessionId: 'folder-child',
+      },
+    ],
+  }
+  const outerMember = createSession({ id: 'outer-system', folderId: 'folder-outer' })
+  const childSelfMember = createSession({ id: 'folder-child', folderId: 'folder-child' })
+
+  const folders = restoreFoldersFromRegistry(registry, [outerMember, childSelfMember])
+  const outerFolder = folders.find((folder) => folder.id === 'folder-outer')
+  const childFolder = folders.find((folder) => folder.id === 'folder-child')
+
+  assert.deepEqual(outerFolder?.memberSessionIds, ['outer-system'])
+  assert.equal(outerFolder?.activeMemberSessionId, 'outer-system')
+  assert.deepEqual(childFolder?.memberSessionIds, ['folder-child'])
 })

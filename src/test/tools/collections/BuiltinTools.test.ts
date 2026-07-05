@@ -6,9 +6,17 @@
  */
 import assert from 'node:assert/strict'
 
-import { test } from 'bun:test'
+import { beforeEach, test } from 'bun:test'
 
 import { RuntimeReminderScheduler } from '@velaros/agent-runtime'
+
+import { resetToolPageReadLedgerForTests } from '../../../main/tools/collections/builtin/ToolPageReadLedger'
+
+// tool_map(op:read) 深读账本是主进程单例、跨用例不重置——用例间共用 sessionId 深读同一页会互相污染。
+// 每个用例前清空，保证隔离。
+beforeEach(() => {
+  resetToolPageReadLedgerForTests()
+})
 import type {
   ChatPromptFeatureId,
   RunProfileSelectionId,
@@ -3251,6 +3259,7 @@ test('tool_read full includes schema metadata and extra detail beyond schema_pre
   )) as {
     pages: Array<{ schemaPreview?: unknown; fullDetails?: unknown }>
   }
+  // 先 schema_preview 再 full：按 detail 级别分别记账，full 属合理升级、不会被「重复深读」拦截。
   const full = (await builtinTools.tool_read.execute(
     { ids: ['tool:web_search'], detail: 'full' },
     ctx
@@ -3419,11 +3428,6 @@ test('tool_replace does not recommend retired workspace edit aliases', async () 
             {
               name: 'ws_prepare_edit',
               description: '准备编辑事务并返回预览 diff。',
-              permissions: ['fs:write'],
-            },
-            {
-              name: 'ws_commit_edit',
-              description: '一步准备、校验并按需应用编辑事务。',
               permissions: ['fs:write'],
             },
           ],

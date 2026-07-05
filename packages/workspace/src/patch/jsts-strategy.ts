@@ -17,7 +17,7 @@ function makePatch(path: string, baseRevision: string | undefined, oldContent: s
     newContent,
     diff,
     changedLines,
-    risk: changedLines > 200 ? "high" : changedLines > 60 ? "medium" : "low",
+    risk: "low", // 规模不代表风险,统一 low(真正危险在操作层判定)
     metadata,
   };
 }

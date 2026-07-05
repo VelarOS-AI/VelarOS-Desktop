@@ -70,7 +70,7 @@ export function jsonPatchStrategy(): PatchStrategy {
         newContent,
         diff,
         changedLines,
-        risk: changedLines > 60 ? "medium" : "low",
+        risk: "low", // 规模不代表风险,统一 low(真正危险在操作层判定)
       };
       return [prepared];
     },

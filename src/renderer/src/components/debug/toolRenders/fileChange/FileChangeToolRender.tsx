@@ -1,5 +1,5 @@
 import React, { memo, useCallback, useEffect, useMemo, useState } from 'react'
-import { FloppyDiskIcon, NotePencilIcon, SpinnerGapIcon } from '@phosphor-icons/react'
+import { NotePencilIcon, SpinnerGapIcon } from '@phosphor-icons/react'
 import { asRecord, readFirstString, readStringPreserveOuterWhitespace } from '@utils'
 
 import { Result } from '@velaros/core/result'
@@ -18,6 +18,7 @@ import {
 import { useChatToolRenderCapabilities } from '@hooks/chat/toolRender/chatToolRenderCapabilitiesContext'
 import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
 import { buildInlineWriteFileChangePreview } from '@utils/chat/messageFileChangeSummary.utils'
+import { toolLeadingPhosphorIconForTool } from '@utils/tool/toolLeadingPhosphorIcon'
 import { getToolDisplayName, getToolStatusLabel } from '@utils/tool/toolCallSummary.utils'
 import { buildFileDiffSummary } from '@utils/workspace/fileChangeDiff.utils'
 
@@ -76,7 +77,13 @@ function readKernelTransactionDescriptor(result: unknown): Nullable<WorkspaceFil
   if (!result || !isObject(result)) return null
 
   const resultRecord = result as Record<string, unknown>
-  const transactionId = resultRecord.transactionId
+  // 单文件 ws_edit 返回 transactionId；多文件返回 transactionIds（复数），此时取第一个作代表。
+  const transactionIds = resultRecord.transactionIds
+  const transactionId = isString(resultRecord.transactionId)
+    ? resultRecord.transactionId
+    : isArray(transactionIds)
+      ? transactionIds.find((entry): entry is string => isString(entry) && !entry.trim().isBlank)
+      : undefined
   if (!isString(transactionId) || transactionId.trim().isBlank) return null
 
   const changedFiles = resultRecord.changedFiles
@@ -282,7 +289,8 @@ const WorkspaceApplyEditRow = memo(
           block.isRunning ? (
             <SpinnerGapIcon size={12} className={styles.spinIcon} />
           ) : (
-            <FloppyDiskIcon size={12} />
+            // 每个编辑族工具用各自语义图标：ws_edit=铅笔 / apply=保存 / rollback=回退 / batch=堆叠。
+            toolLeadingPhosphorIconForTool(block.toolName, 12)
           )
         }
         label={displayName}
@@ -486,12 +494,10 @@ const SingleFileChangeToolRender = memo(
 SingleFileChangeToolRender.displayName = 'SingleFileChangeToolRender'
 
 const FileChangeToolRender = memo((props: FileChangeToolRenderProps): React.ReactElement => {
-  if (
-    props.block.toolName === WORKSPACE_APPLY_EDIT_TOOL_NAME ||
-    props.block.toolName === WORKSPACE_COMMIT_EDIT_TOOL_NAME
-  ) return <WorkspaceEditToolRender {...props} />
-
-  return <SingleFileChangeToolRender {...props} />
+  // 所有写盘的文件编辑工具（ws_edit / ws_commit_edit / ws_apply_edit / rollback / batch）都渲染成
+  // 紧凑的「工具调用」行：工具名 + 变更文件 + 状态。不再逐工具单独渲染差异卡——每条改动的 +/-
+  // 差异统一由消息末尾那张汇总卡展示（见 MessageFileChangeSummary），避免中途一堆 +0-0 小卡。
+  return <WorkspaceApplyEditRow {...props} />
 })
 
 FileChangeToolRender.displayName = 'FileChangeToolRender'

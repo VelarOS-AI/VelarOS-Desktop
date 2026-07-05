@@ -104,6 +104,7 @@ export function buildStandaloneWorkbenchEmbeddedKernelModel(
         variant: 'branch-menu-actions',
         layout: 'pill',
         onRepositoryChanged: model.actions.handleRepositoryChanged,
+        onInitializeRepository: model.actions.initializeRepository,
       },
       handlers: {
         onSelectEntryPath: workbench.selectEntryPath,

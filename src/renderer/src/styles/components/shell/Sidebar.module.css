@@ -578,26 +578,37 @@ button.sessionMain {
 }
 
 .sessionActions {
-  @apply flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity;
-  width: var(--shell-sidebar-row-actions-width);
+  @apply flex shrink-0 items-center gap-0.5;
+  width: 0;
+  overflow: hidden;
+  opacity: 0;
   justify-content: flex-end;
+  transition:
+    width 0.14s ease,
+    opacity 0.12s ease;
   pointer-events: none;
 }
 
-.sessionItem > .sessionActions {
+.sessionItem:hover .sessionActions,
+.sessionItem:focus-within .sessionActions {
+  width: var(--shell-sidebar-action-size);
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.sessionItem:hover .sessionActions[data-can-rename='true'],
+.sessionItem:focus-within .sessionActions[data-can-rename='true'] {
   width: calc(var(--shell-sidebar-action-size) * 2 + 2px);
 }
 
-.sessionItem > .sessionActionsCompact {
-  width: var(--shell-sidebar-action-size);
+.sessionItem:hover .sessionActionsWithStatus,
+.sessionItem:focus-within .sessionActionsWithStatus {
+  width: calc(var(--shell-sidebar-action-size) * 2 + 2px);
 }
 
-.sessionItem:hover .sessionActions,
-.sessionItemActive .sessionActions,
-.sessionItem:focus-within .sessionActions,
-.sessionActionsOpen {
-  @apply opacity-100;
-  pointer-events: auto;
+.sessionItem:hover .sessionActionsWithStatus[data-can-rename='true'],
+.sessionItem:focus-within .sessionActionsWithStatus[data-can-rename='true'] {
+  width: calc(var(--shell-sidebar-action-size) * 3 + 4px);
 }
 
 .sessionAction {
@@ -620,6 +631,15 @@ button.sessionAction:hover {
 .sessionAction .sessionActionIcon.sessionActionIcon {
   width: var(--shell-sidebar-action-icon-size);
   height: var(--shell-sidebar-action-icon-size);
+}
+
+.sessionActionDanger {
+  color: var(--destructive);
+}
+
+button.sessionActionDanger:hover {
+  background: color-mix(in srgb, var(--status-red) 8%, transparent);
+  color: var(--destructive);
 }
 
 .sessionStopIcon {
@@ -750,45 +770,6 @@ button.sessionAction:hover {
   border-color: transparent;
   background: transparent;
   box-shadow: none;
-}
-
-.sessionMenuRoot {
-  @apply relative flex shrink-0;
-}
-
-.sessionFolderMenuRoot {
-  @apply flex shrink-0;
-  position: static;
-}
-
-.sessionMenuRootOpen {
-  z-index: 40;
-}
-
-.sessionMenu {
-  @apply absolute right-0 top-[calc(100%+6px)] z-30 flex items-center gap-0.5 p-1;
-  border-radius: var(--ui-radius-panel);
-  border: 1px solid var(--input);
-  background: var(--card);
-  box-shadow: 0 24px 56px color-mix(in srgb, var(--foreground) 12%, transparent);
-}
-
-.sessionMenuItem {
-  @apply flex h-7 w-7 items-center justify-center rounded-md text-foreground transition-colors border-transparent shadow-none;
-}
-
-.sessionMenuItem:hover {
-  background: var(--chrome-rail-hover-bg);
-  transform: none;
-}
-
-.sessionMenu .sessionMenuItemDanger {
-  color: var(--destructive);
-}
-
-.sessionMenu .sessionMenuItemDanger:hover {
-  background: color-mix(in srgb, var(--status-red) 8%, transparent);
-  color: var(--destructive);
 }
 
 .sessionFolderSubmenu {

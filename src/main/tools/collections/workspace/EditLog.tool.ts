@@ -19,7 +19,12 @@ const getSessionEditLog = defineWorkspaceVelaTool<{ limit?: number }>({
   suitable: ['编辑后需要快速确认自己刚才改了哪些文件。'],
   forbidden: ['不要用它替代最终 diff 或测试验证。'],
   usage: ['可传 limit 限制返回条数。'],
-  examples: [{ limit: 20 }],
+  examples: [
+    // 本次 run 的全部变更
+    {},
+    // 只看最近 20 条
+    { limit: 20 },
+  ],
   notes: ['只包含通过编辑工具写入且成功记录的变更。'],
   schema: z.object({
     limit: z

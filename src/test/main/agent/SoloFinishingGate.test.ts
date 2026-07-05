@@ -42,7 +42,6 @@ test('runSoloFinishingGate injects finishing reminders before verification', asy
   const result = await runSoloFinishingGate({
     turn: 3,
     history,
-    autoVerificationMode: 'quick',
     toolContext: {},
     events: { emitRuntime: (payload) => emitted.push(payload) },
     abortSignal: new AbortController().signal,
@@ -76,7 +75,6 @@ test('runSoloFinishingGate continues when verification needs a follow-up', async
   const result = await runSoloFinishingGate({
     turn: 4,
     history,
-    autoVerificationMode: 'standard',
     toolContext: {},
     events: { emitRuntime: (payload) => emitted.push(payload) },
     abortSignal: new AbortController().signal,
@@ -103,20 +101,24 @@ test('runSoloFinishingGate stops repeated final-readiness blocks', async () => {
   const tracker = createSoloFinishingGateBlockTracker()
   const baseInput = {
     history,
-    autoVerificationMode: 'quick' as const,
     toolContext: {
       codingSession: {
+        // final-readiness 现在只对「验证失败」硬拦截（缺验证不再拦），用活跃失败触发重复拦截。
         getSnapshot: () => ({
           modifiedPaths: ['src/main/chat/Service.ts'],
           hasWorkspaceEdits: true,
           hasWorkspaceInspection: true,
           needsChangeInspection: false,
-          needsVerificationCommand: true,
+          needsVerificationCommand: false,
           reminderIssuedForCurrentEdits: false,
           verificationReminderIssuedForCurrentEdits: false,
-          latestVerificationStatus: null,
-          activeVerificationFailure: null,
-          consecutiveVerificationFailures: 0,
+          latestVerificationStatus: 'failed',
+          activeVerificationFailure: {
+            command: 'bun test src/test/app.test.ts',
+            status: 'failed',
+            issues: ['assertion failed'],
+          },
+          consecutiveVerificationFailures: 1,
         }),
       },
     },
@@ -159,7 +161,6 @@ test('runSoloFinishingGate keeps goal mode running until the goal reaches a term
   const result = await runSoloFinishingGate({
     turn: 7,
     history,
-    autoVerificationMode: 'off',
     toolContext: {},
     events: { emitRuntime: (payload) => emitted.push(payload) },
     abortSignal: new AbortController().signal,
@@ -199,7 +200,6 @@ test('runSoloFinishingGate keeps execution plan running until all steps are term
   const result = await runSoloFinishingGate({
     turn: 8,
     history,
-    autoVerificationMode: 'off',
     toolContext: {
       codingSession: {
         hasPromptFeatureAccess: (featureId: string) => featureId === 'plan',
@@ -245,7 +245,6 @@ test('runSoloFinishingGate treats failed execution plan steps as terminal', asyn
   const result = await runSoloFinishingGate({
     turn: 9,
     history,
-    autoVerificationMode: 'off',
     toolContext: {
       codingSession: {
         hasPromptFeatureAccess: (featureId: string) => featureId === 'plan',
@@ -289,7 +288,6 @@ test('runSoloFinishingGate ignores untouched generated routing plans', async () 
   const result = await runSoloFinishingGate({
     turn: 2,
     history,
-    autoVerificationMode: 'off',
     toolContext: {
       execution: {
         getCurrentPlan: () => [
@@ -336,7 +334,6 @@ test('runSoloFinishingGate rechecks abort before completing', async () => {
   const result = await runSoloFinishingGate({
     turn: 5,
     history,
-    autoVerificationMode: 'quick',
     toolContext: {},
     events: { emitRuntime: (payload) => emitted.push(payload) },
     abortSignal: abortController.signal,
@@ -364,7 +361,6 @@ test('runSoloFinishingGate continues when user guidance arrives before completio
   const result = await runSoloFinishingGate({
     turn: 6,
     history,
-    autoVerificationMode: 'off',
     toolContext: {},
     events: { emitRuntime: (payload) => emitted.push(payload) },
     abortSignal: new AbortController().signal,

@@ -152,7 +152,11 @@ export function ChatSystemWorkspaceStage({
   }, [hasEditorTabs, onStageHasEditorTabsChange])
 
   return (
-    <div className={`${chatStyles.systemFileStage} ${workbenchStyles.embeddedKernelRoot}`}>
+    <div
+      className={`${chatStyles.systemFileStage} ${workbenchStyles.workbenchShell} ${workbenchStyles.embeddedKernelRoot}`}
+      data-workbench-theme="classic"
+      data-workbench-density="compact"
+    >
       <section className={`${chatStyles.systemFilePreview} ${workbenchStyles.ideMainPane}`}>
         {loadingPath ? (
           <div className={chatStyles.systemFileEmpty} aria-busy="true">

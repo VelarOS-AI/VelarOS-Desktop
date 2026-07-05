@@ -21,7 +21,12 @@ const getProjectInfo = defineWorkspaceVelaTool<{ cwd?: string }>({
   suitable: ['需要了解项目类型、标记文件、包管理器、脚本或 JS/TS 配置画像。'],
   forbidden: ['不要用它读取具体源码内容。'],
   usage: ['可传 cwd 检查 monorepo 子项目。'],
-  examples: [{ cwd: "packages/app" }],
+  examples: [
+    // 当前工作区
+    {},
+    // monorepo 子包
+    { cwd: 'packages/app' },
+  ],
   notes: [
     '返回根目录、项目类型和常用脚本摘要。',
     'monorepo 根无 package.json 时部分字段可能为空；传 cwd 到子包。',

@@ -83,6 +83,7 @@ function useChatMessagesHeight() {
 
 interface MemoryGraphChatPanelProps {
   messages: ChatMessage[]
+  sessionId: string
   isStreaming: boolean
   initError: Nullable<string>
   note: string
@@ -99,6 +100,7 @@ interface MemoryGraphChatPanelProps {
 
 export function MemoryGraphChatPanel({
   messages,
+  sessionId,
   isStreaming,
   initError,
   note,
@@ -161,12 +163,17 @@ export function MemoryGraphChatPanel({
                   message.role === 'user' ? (
                     <UserMessageBubble key={message.id} text={getMessageDisplayText(message)} />
                   ) : (
-                    <AssistantMessageBubble key={message.id} message={message} />
+                    <AssistantMessageBubble
+                      key={message.id}
+                      message={message}
+                      sessionId={sessionId}
+                    />
                   )
                 )}
 
                 {isStreaming && messages.last?.role !== 'assistant' ? (
                   <AssistantMessageBubble
+                    sessionId={sessionId}
                     message={{
                       id: '__streaming__',
                       role: 'assistant',

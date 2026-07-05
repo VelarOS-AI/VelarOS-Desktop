@@ -65,6 +65,8 @@ export interface AutoScrollPinnedAfterScrollInput {
   previousScrollTop: number
   currentScrollTop: number
   isNearBottom: boolean
+  /** 是否贴到「真正的底部」（比 near-bottom 更严格）；决定「已解除跟随」后何时恢复跟随。 */
+  isAtBottom?: boolean
   upwardScrollTolerancePx?: number
 }
 
@@ -115,76 +117,38 @@ export function resolveAutoScrollPinnedAfterScroll({
   previousScrollTop,
   currentScrollTop,
   isNearBottom,
+  isAtBottom,
   upwardScrollTolerancePx = 1,
 }: AutoScrollPinnedAfterScrollInput): boolean {
   const isScrollingUp = currentScrollTop < previousScrollTop - upwardScrollTolerancePx
-  const didMoveAwayFromPinnedPosition =
-    Math.abs(currentScrollTop - previousScrollTop) > upwardScrollTolerancePx
 
+  // 用户上滑：立即解除跟随，哪怕只在 near-bottom 区内小幅上滑。
   if (isScrollingUp) return false
 
-  if (isNearBottom) return true
+  // 本来就在跟随、且没有上滑：继续跟随（流式贴底的程序滚动也走这条）。
+  if (previousPinned) return true
 
-  if (previousPinned && didMoveAwayFromPinnedPosition) return false
-
-  return previousPinned
+  // 本来「已解除跟随」：只有用户真正回到底部才恢复跟随。
+  // 不能用 near-bottom（24px 区）恢复——否则小幅上滑停在该区内会被下一帧重新钉底、把用户拽回底部。
+  return isAtBottom ?? isNearBottom
 }
 
+// 内容增长/重排（流式吐字、工具卡插入、活动组折叠）引起的 scrollTop 变化是内容驱动的，
+// 不是用户意图——浏览器的滚动锚定不会派发 scroll 事件，所以「是否跟随」只由 scroll 事件
+// (resolveAutoScrollPinnedAfterScroll) 决定。这里只要仍在跟随就贴底，绝不因内容重排把
+// scrollTop 上移误判成「用户上滑」而停跟随（那正是「工具卡插入后不再自动跟随」的根因）。
 export function shouldAutoScrollAfterContentResize({
   pinned,
-  previousScrollTop,
-  currentScrollTop,
-  isNearBottom,
-  movementTolerancePx = 1,
 }: AutoScrollAfterContentResizeInput): boolean {
-  if (!pinned) return false
-
-  if (
-    isNumber(previousScrollTop) &&
-    isNumber(currentScrollTop) &&
-    isBoolean(isNearBottom) &&
-    currentScrollTop < previousScrollTop - movementTolerancePx &&
-    !isNearBottom
-  ) return false
-
   return pinned
 }
 
-export function shouldStartImmediateAutoScroll({
-  pinned,
-  previousScrollTop,
-  currentScrollTop,
-  isNearBottom,
-  movementTolerancePx = 1,
-}: ImmediateAutoScrollInput): boolean {
-  if (!pinned) return false
-
-  if (
-    isNumber(previousScrollTop) &&
-    isNumber(currentScrollTop) &&
-    isBoolean(isNearBottom) &&
-    currentScrollTop < previousScrollTop - movementTolerancePx &&
-    !isNearBottom
-  ) return false
-
+export function shouldStartImmediateAutoScroll({ pinned }: ImmediateAutoScrollInput): boolean {
   return pinned
 }
 
-export function shouldCommitScheduledAutoScroll({
-  pinned,
-  scheduledScrollTop,
-  currentScrollTop,
-  isNearBottom,
-  movementTolerancePx = 1,
-}: ScheduledAutoScrollInput): boolean {
-  if (!pinned) return false
-
-  if (
-    currentScrollTop < scheduledScrollTop - movementTolerancePx &&
-    !isNearBottom
-  ) return false
-
-  return true
+export function shouldCommitScheduledAutoScroll({ pinned }: ScheduledAutoScrollInput): boolean {
+  return pinned
 }
 
 export function resolveRestoredScrollTop({

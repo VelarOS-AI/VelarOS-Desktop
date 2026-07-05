@@ -444,6 +444,30 @@ export function useStandaloneWorkbenchPageModel(
     await refreshProjectAndGit()
   }
 
+  async function initializeRepository(): Promise<void> {
+    if (!workbench.activeProject) return
+
+    try {
+      Result.unwrap(await rendererIpc.workspace.initializeWorkspaceGitRepository(gitState.sessionId))
+      await refreshProjectAndGit()
+      translate.messageLatest.current.success({
+        title: translate.tLatest.current('workbench.gitInitializeRepositorySuccessTitle'),
+        description: workbench.activeProject.name,
+      })
+    } catch (error) {
+      const appError = AppError.from(error)
+      translate.messageLatest.current.open({
+        title: translate.tLatest.current('workbench.gitInitializeRepositoryFailedTitle'),
+        description:
+          appError.message.trim() ||
+          translate.tLatest.current('workbench.gitInitializeRepositoryFailedFallback'),
+        tone: appError.code === 'VALIDATION' ? 'warning' : 'error',
+        showClose: true,
+      })
+      await gitState.refreshGitPanel()
+    }
+  }
+
   async function saveEmbeddedLightTab(): Promise<void> {
     const tab = editorNavigation.lightTab
     if (!tab || tab.truncated) return
@@ -709,6 +733,7 @@ export function useStandaloneWorkbenchPageModel(
       refreshGitPanel: refreshGitPanelWithWorkspace,
       refreshProjectAndGit,
       handleRepositoryChanged,
+      initializeRepository,
       handleWorkbenchChatFileChangeOpen,
       handleWorkbenchChatFileChangesReview,
       saveEmbeddedLightTab,

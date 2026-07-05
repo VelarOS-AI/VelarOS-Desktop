@@ -44,7 +44,16 @@ const searchReplaceInFiles = defineWorkspaceVelaTool<{
   forbidden: ['不要在未预览影响面时执行高风险替换。'],
   protocol: ['先 dryRun=true 预览；确认范围后再写入。'],
   usage: ['传 search 和 replace；用 glob、path 或 extensions 缩小范围。'],
-  examples: [{ search: "oldName", replace: "newName", dryRun: true }],
+  examples: [
+    // 先 dryRun 预览影响面
+    { search: 'oldName', replace: 'newName', dryRun: true },
+    // 确认后真正写入（dryRun 省略即 false）
+    { search: 'oldName', replace: 'newName' },
+    // 正则替换 + 捕获组，限定到 .ts/.tsx
+    { search: '@old/(\\w+)', replace: '@new/$1', regex: true, extensions: ['ts', 'tsx'] },
+    // 整词匹配、限定子目录
+    { search: 'config', replace: 'settings', wholeWord: true, path: 'src/core' },
+  ],
   notes: ['写入时会作为单个事务提交。'],
   schema: z.object({
     search: z.string().min(1).describe(
@@ -259,7 +268,14 @@ const renameSymbol = defineWorkspaceVelaTool<{
   forbidden: ['不要用它重命名非标识符文本或文件路径。'],
   protocol: ['先 dryRun=true 查看影响范围；确认后再提交。'],
   usage: ['传 oldName 和 newName；可用 path 或 extensions 限定范围。'],
-  examples: [{ oldName: "Foo", newName: "Bar", dryRun: true }],
+  examples: [
+    // 先 dryRun 看影响范围
+    { oldName: 'Foo', newName: 'Bar', dryRun: true },
+    // 确认后提交
+    { oldName: 'Foo', newName: 'Bar' },
+    // 限定到某目录，并连字符串字面量里的一起改
+    { oldName: 'legacyFlag', newName: 'nextFlag', path: 'src/config', includeStrings: true },
+  ],
   notes: ['使用标识符边界匹配，并作为单个事务提交。'],
   schema: z.object({
     oldName: z.string().min(1).describe(
@@ -441,7 +457,16 @@ const moveFileUpdateImports = defineWorkspaceVelaTool<{
   forbidden: ['不要用它做目录级大迁移。'],
   protocol: ['先 dryRun=true 预览影响；确认后再提交。'],
   usage: ['传 fromPath 和 toPath；默认 updateImports=true。'],
-  examples: [{ fromPath: "src/a.ts", toPath: "src/core/a.ts", dryRun: true }],
+  examples: [
+    // 先 dryRun 预览会改哪些引用
+    { fromPath: 'src/a.ts', toPath: 'src/core/a.ts', dryRun: true },
+    // 移动并自动改 import（默认）
+    { fromPath: 'src/a.ts', toPath: 'src/core/a.ts' },
+    // 原地改名
+    { fromPath: 'src/oldName.ts', toPath: 'src/newName.ts' },
+    // 只移动、不动引用路径
+    { fromPath: 'src/a.ts', toPath: 'src/core/a.ts', updateImports: false },
+  ],
   notes: ['文件移动和引用更新会作为单个事务提交。'],
   schema: z.object({
     fromPath: z.string().min(1).describe(

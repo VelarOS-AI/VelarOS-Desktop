@@ -111,7 +111,7 @@ test('AgentRunner routes mutation-capable primary execution through a workspace 
           execute: async ({ toolContext }: any) => {
             loopRoot = toolContext.workspace.getRootPath()
             loopSandboxId = toolContext.workspaceSandbox?.current?.id ?? null
-            toolContext.codingSession.recordToolResult('ws_apply_edit', {
+            toolContext.codingSession.recordToolResult('ws_edit', {
               status: 'applied',
               changedFiles: ['src/a.ts'],
               oldRevisions: {},
@@ -308,7 +308,7 @@ test('AgentRunner routes crew write delegates through a target lane sandbox and 
         subAgentDispatcher: {
           dispatch: async (request: any) => {
             dispatches.push(request)
-            request.parentCtx.codingSession.recordToolResult('ws_apply_edit', {
+            request.parentCtx.codingSession.recordToolResult('ws_edit', {
               status: 'applied',
               changedFiles: ['package.json'],
               oldRevisions: {},
@@ -1017,7 +1017,7 @@ test('AgentRunner preserves sandbox without crashing when latest edits are not v
         },
         primaryAgentStreamLoop: {
           execute: async ({ toolContext }: any) => {
-            toolContext.codingSession.recordToolResult('ws_apply_edit', {
+            toolContext.codingSession.recordToolResult('ws_edit', {
               status: 'applied',
               changedFiles: ['src/a.ts'],
               oldRevisions: {},
@@ -1156,7 +1156,7 @@ test('AgentRunner preserves edited workspace sandbox when execution aborts befor
         },
         primaryAgentStreamLoop: {
           execute: async ({ toolContext }: any) => {
-            toolContext.codingSession.recordToolResult('ws_apply_edit', {
+            toolContext.codingSession.recordToolResult('ws_edit', {
               status: 'applied',
               changedFiles: ['src/a.ts'],
               oldRevisions: {},
@@ -1291,7 +1291,7 @@ test('AgentRunner reuses a preserved edited workspace sandbox on the next execut
           execute: async ({ toolContext }: any) => {
             executionCount += 1
             loopSandboxIds.push(toolContext.workspaceSandbox?.current?.id ?? null)
-            toolContext.codingSession.recordToolResult('ws_apply_edit', {
+            toolContext.codingSession.recordToolResult('ws_edit', {
               status: 'applied',
               changedFiles: ['src/a.ts'],
               oldRevisions: {},
@@ -1435,7 +1435,7 @@ test('AgentRunner reuses a preserved edited workspace sandbox across session ids
           execute: async ({ toolContext }: any) => {
             executionCount += 1
             loopSandboxIds.push(toolContext.workspaceSandbox?.current?.id ?? null)
-            toolContext.codingSession.recordToolResult('ws_apply_edit', {
+            toolContext.codingSession.recordToolResult('ws_edit', {
               status: 'applied',
               changedFiles: ['src/a.ts'],
               oldRevisions: {},

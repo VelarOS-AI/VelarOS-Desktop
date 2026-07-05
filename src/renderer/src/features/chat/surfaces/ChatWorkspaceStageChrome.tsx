@@ -546,10 +546,14 @@ export function ChatWorkspaceStageChrome({
     [hasProjectStage]
   )
 
+  const revealWorkspaceStageProjectFiles = useCallback(function revealWorkspaceStageProjectFiles(): void {
+    openWorkspaceStage({ revealProjectFiles: true })
+  }, [openWorkspaceStage])
+
   const handleChatRailFileChangeOpen = useCallback(
     (entry: FileChangeSummaryListEntry): void => {
       deactivateWorkspaceStageAuxiliaryTab()
-      openWorkspaceStage({ revealProjectFiles: true })
+      openWorkspaceStage()
       setIsWorkspaceStageExpanded(false)
       setPendingReviewFileChangeEntries(null)
       setPendingFileChangeEntry(entry)
@@ -560,7 +564,7 @@ export function ChatWorkspaceStageChrome({
   const handleChatRailFileChangesReview = useCallback(
     (entries: FileChangeSummaryListEntry[]): void => {
       deactivateWorkspaceStageAuxiliaryTab()
-      openWorkspaceStage({ revealProjectFiles: true })
+      openWorkspaceStage()
       setIsWorkspaceStageExpanded(false)
       setPendingFileChangeEntry(null)
       setPendingReviewFileChangeEntries(entries)
@@ -583,7 +587,7 @@ export function ChatWorkspaceStageChrome({
     if (!hasRequestedWorkspaceStagePath) return
 
     deactivateWorkspaceStageAuxiliaryTab()
-    openWorkspaceStage({ revealProjectFiles: true })
+    openWorkspaceStage()
   }, [deactivateWorkspaceStageAuxiliaryTab, hasRequestedWorkspaceStagePath, openWorkspaceStage])
 
   useEffect(() => {
@@ -769,8 +773,13 @@ export function ChatWorkspaceStageChrome({
   )
 
   const toggleWorkspaceStageFilePanel = useCallback((): void => {
-    setIsWorkspaceStageFilePanelOpen((current) => !current)
-  }, [])
+    if (!isWorkspaceStageFilePanelOpen) {
+      revealWorkspaceStageProjectFiles()
+      return
+    }
+
+    setIsWorkspaceStageFilePanelOpen(false)
+  }, [isWorkspaceStageFilePanelOpen, revealWorkspaceStageProjectFiles])
 
   const toggleWorkspaceStageOpen = useCallback((): void => {
     if (isWorkspaceStageOpen) {
@@ -779,7 +788,7 @@ export function ChatWorkspaceStageChrome({
       return
     }
 
-    openWorkspaceStage({ revealProjectFiles: true })
+    openWorkspaceStage()
   }, [isWorkspaceStageOpen, openWorkspaceStage])
 
   const toggleWorkspaceStageExpanded = useCallback((): void => {

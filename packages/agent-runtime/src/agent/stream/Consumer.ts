@@ -30,6 +30,11 @@ import {
   shouldRecoverEmptyStreamAsContextPressure,
 } from './EmptyStreamRecovery'
 import { readNextStreamPartWithIdleTimeout, returnStreamIteratorQuietly } from './idle-read'
+import {
+  createLeakedToolMarkupFilterState,
+  filterLeakedToolMarkupDelta,
+  flushLeakedToolMarkupTail,
+} from './leaked-tool-markup'
 import { createProviderTurnToolCallIdAllocator } from './tool-call-id'
 import {
   applyProviderToolInputStreamPart,
@@ -151,6 +156,21 @@ class StreamConsumer {
     let currentText = ''
     let pendingRawTextFallback = ''
     let hasTextOutput = false
+    // 过滤泄漏的原生工具调用标记（`<｜DSML｜...`），别把它当正文推给 UI/历史。
+    const leakedToolMarkupState = createLeakedToolMarkupFilterState()
+    const emitAssistantTextDelta = (rawText: string): void => {
+      const visible = filterLeakedToolMarkupDelta(leakedToolMarkupState, rawText)
+      if (!visible) return
+      this.appendTextDelta(
+        visible,
+        turnState,
+        args.events,
+        (text) => {
+          currentText += text
+        },
+        args.providerTurnReducer
+      )
+    }
     const pendingToolCalls: PendingStreamToolCall[] = []
     const pendingToolInputDrafts = new Map<string, ProviderToolInputDraft>()
     const allocateToolCallId = createProviderTurnToolCallIdAllocator()
@@ -171,15 +191,7 @@ class StreamConsumer {
       if (hasTextOutput || !pendingRawTextFallback) return
 
       hasTextOutput = true
-      this.appendTextDelta(
-        pendingRawTextFallback,
-        turnState,
-        args.events,
-        (text) => {
-          currentText += text
-        },
-        args.providerTurnReducer
-      )
+      emitAssistantTextDelta(pendingRawTextFallback)
       pendingRawTextFallback = ''
     }
     const flushCurrentText = (): void => {
@@ -299,15 +311,7 @@ class StreamConsumer {
         if (part.type === 'text-delta') {
           // TODO[主链路-45]: 普通文本增量走 ExecutionEventBus.emitTextDelta，最终由 Desktop stream bridge 发回 renderer。
           hasTextOutput = !!part.text || hasTextOutput
-          this.appendTextDelta(
-            part.text,
-            turnState,
-            args.events,
-            (text) => {
-              currentText += text
-            },
-            args.providerTurnReducer
-          )
+          emitAssistantTextDelta(part.text)
           continue
         }
 
@@ -430,6 +434,19 @@ class StreamConsumer {
     }
 
     flushPendingRawTextFallback()
+    // 承接的尾巴始终没凑成泄漏标记 → 是正常正文，补发；已抑制则内部丢弃。
+    const leakedTail = flushLeakedToolMarkupTail(leakedToolMarkupState)
+    if (leakedTail) {
+      this.appendTextDelta(
+        leakedTail,
+        turnState,
+        args.events,
+        (text) => {
+          currentText += text
+        },
+        args.providerTurnReducer
+      )
+    }
     flushCurrentText()
     flushPendingToolCalls()
 

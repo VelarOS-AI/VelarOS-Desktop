@@ -36,7 +36,7 @@ function createToolBlock(toolName: string, result: unknown, toolCallId = toolNam
 test('extractChatActionItems skips file-change tools handled by the dedicated renderer', () => {
   const items = extractChatActionItems(
     createMessage([
-      createToolBlock('ws_apply_edit', {
+      createToolBlock('ws_edit', {
         status: 'applied',
         transactionId: 'tx-1',
         changedFiles: ['/tmp/project/src/main.ts'],

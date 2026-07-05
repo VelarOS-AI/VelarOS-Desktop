@@ -21,7 +21,6 @@ import {
   ThinkingDepthOrder,
 } from '@velaros/core/constants/team'
 import {
-  assertAutoVerificationMode,
   assertThinkingDepth,
   resolveRunProfileSelectionId,
 } from '@velaros/core/constants/typedFieldAsserts'
@@ -183,9 +182,6 @@ class ConfigNormalizer {
       autoTranslateThinking: isBoolean(input?.autoTranslateThinking)
         ? input.autoTranslateThinking
         : DefaultSystemConfig.autoTranslateThinking,
-      autoVerificationMode: isNotUndefined(input?.autoVerificationMode)
-        ? assertAutoVerificationMode(input.autoVerificationMode, 'system.autoVerificationMode')
-        : DefaultSystemConfig.autoVerificationMode,
       defaultEditor:
         isSystemDefaultEditorId(input?.defaultEditor) &&
         input.defaultEditor !== SystemDefaultEditorSystemId

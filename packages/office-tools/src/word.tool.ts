@@ -34,7 +34,28 @@ const createWordDocument = defineOfficeTool<CreateWordDocumentInput>({
   suitable: ['需要生成普通文档、学术论文、论文模板或带表格的 Word 文件。'],
   forbidden: ['不要用它生成 PDF、PPT 或 Excel。'],
   usage: ['传 outputPath，并提供 blocks 或 content；复杂样式用结构化 blocks。'],
-  examples: [{ outputPath: "report.docx", content: "# Summary\nDetails" }],
+  examples: [
+    // 简单：Markdown/纯文本自动排版
+    { outputPath: 'report.docx', content: '# Summary\nDetails' },
+    // 结构化：blocks 精细控制标题/正文/项目符号/表格/分页
+    {
+      outputPath: 'spec.docx',
+      blocks: [
+        { kind: 'heading', text: '设计说明', level: 1 },
+        { kind: 'paragraph', text: '本节描述整体架构。' },
+        { kind: 'bullets', items: ['模块 A', '模块 B'] },
+        {
+          kind: 'table',
+          header: true,
+          rows: [
+            [{ text: '字段' }, { text: '类型' }],
+            [{ text: 'id' }, { text: 'string' }],
+          ],
+        },
+        { kind: 'pageBreak' },
+      ],
+    },
+  ],
   notes: ['结构化 blocks 支持富文本、多级标题、列表、表格和分页符。'],
   schema: createWordDocumentSchema as z.ZodType<CreateWordDocumentInput>,
   surfaces: {

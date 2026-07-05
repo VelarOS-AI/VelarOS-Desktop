@@ -160,19 +160,19 @@ export function restoreFoldersFromRegistry(
     memberSessionIds: [...entry.memberSessionIds],
     activeMemberSessionId: entry.activeMemberSessionId,
   }))
-  const sessionIds = new Set(sessions.map((session) => session.id))
+  const sessionById = new Map(sessions.map((session) => [session.id, session]))
 
   return deriveFoldersFromSessions(registryFolders, sessions)
     .map((folder) => {
       const memberSessionIds = folder.memberSessionIds.filter((memberId) =>
-        sessionIds.has(memberId)
+        sessionById.get(memberId)?.folderId === folder.id
       )
       return {
         ...folder,
         memberSessionIds,
         activeMemberSessionId: memberSessionIds.includes(folder.activeMemberSessionId)
           ? folder.activeMemberSessionId
-          : memberSessionIds[0] ?? folder.activeMemberSessionId,
+          : memberSessionIds[0] ?? '',
       }
     })
     .filter((folder) => !folder.memberSessionIds.isEmpty)
@@ -1219,6 +1219,23 @@ export function setSidebarFolderPinned(
     sessions: state.sessions.map((session) =>
       session.folderId === folderId ? { ...session, isPinned } : session
     ),
+  }
+}
+
+export function deleteFolderFromChatState(state: ChatState, folderId: string): ChatState {
+  const remainingFolders = state.folders.filter((folder) => folder.id !== folderId)
+  const remainingSessions = state.sessions.filter((session) => session.folderId !== folderId)
+  const activeFolderId =
+    state.activeFolderId === folderId ||
+    !remainingFolders.some((folder) => folder.id === state.activeFolderId)
+      ? ''
+      : state.activeFolderId
+
+  return {
+    ...state,
+    folders: remainingFolders,
+    sessions: remainingSessions,
+    activeFolderId,
   }
 }
 

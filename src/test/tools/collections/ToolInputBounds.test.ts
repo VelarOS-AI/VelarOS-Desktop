@@ -483,107 +483,6 @@ test('system read defaults missing runtime bounds to the internal max chars', as
   }
 })
 
-test('ws_run_batch external schema has per-operation read structure', () => {
-  const batchSchema = workspaceEditTools.ws_run_batch.schema
-  const jsonSchema = withReadBoundJsonSchemaConstraints(z.toJSONSchema(batchSchema)) as any
-  const task = jsonSchema.properties.tasks.items
-
-  assert.equal(hasJsonReadBoundRequirement(jsonSchema), true)
-  assert.equal(Boolean(task.properties.type), false)
-  assert.equal(task.properties.op.oneOf.some((branch: any) => branch.properties.kind.const === 'read'), true)
-
-  assert.equal(
-    batchSchema.safeParse({
-      tasks: [
-        {
-          id: 'read-old',
-          type: 'read',
-          input: { path: 'src/index.ts', maxChars: 100 },
-        },
-      ],
-    }).success,
-    false
-  )
-  assert.equal(
-    batchSchema.safeParse({
-      tasks: [
-        {
-          id: 'read-new',
-          op: {
-            kind: 'read',
-            input: { path: 'src/index.ts', maxChars: 100 },
-          },
-        },
-      ],
-    }).success,
-    true
-  )
-  assert.equal(
-    batchSchema.safeParse({
-      tasks: [
-        {
-          id: 'read-unbounded',
-          op: {
-            kind: 'read',
-            input: { path: 'src/index.ts' },
-          },
-        },
-      ],
-    }).success,
-    true
-  )
-  assert.equal(
-    batchSchema.safeParse({
-      tasks: [
-        {
-          id: 'read-unbounded',
-          op: {
-            kind: 'read',
-            input: { path: 'src/index.ts', allowUnbounded: true },
-          },
-        },
-      ],
-    }).success,
-    true
-  )
-  assert.equal(
-    batchSchema.safeParse({
-      tasks: [
-        {
-          id: 'read-offset',
-          op: {
-            kind: 'read',
-            input: {
-              path: 'src/index.ts',
-              range: { startOffset: 1, endOffset: 20 },
-              allowUnbounded: true,
-            },
-          },
-        },
-      ],
-    }).success,
-    false
-  )
-  assert.equal(
-    batchSchema.safeParse({
-      tasks: [
-        {
-          id: 'read-with-revisions',
-          op: {
-            kind: 'read',
-            input: {
-              path: ['src/a.ts', 'src/b.ts'],
-              baseRevisions: { 'src/a.ts': 'rev-a', 'src/b.ts': 'rev-b' },
-              maxChars: 100,
-            },
-          },
-        },
-      ],
-    }).success,
-    true
-  )
-})
-
 test('ws_file_stat has lightweight metadata schema', () => {
   assert.equal(
     workspaceInspectTools.ws_file_stat.schema.safeParse({
@@ -595,64 +494,6 @@ test('ws_file_stat has lightweight metadata schema', () => {
     workspaceInspectTools.ws_file_stat.schema.safeParse({}).success,
     false
   )
-})
-
-test('ws_build_evidence schema matches current window evidence protocol', () => {
-  const tool = workspaceInspectTools.ws_build_evidence
-  const parsed = tool.schema.safeParse({
-    target: {
-      targetId: 'target_123',
-      path: 'src/index.ts',
-      baseRevision: 'abc',
-      range: { startLine: 10, endLine: 12 },
-    },
-    include: {
-      currentWindow: true,
-      windowLinesBefore: 3,
-      windowLinesAfter: 4,
-      symbols: true,
-    },
-  })
-
-  assert.equal(parsed.success, true)
-  if (!parsed.success) {
-    throw new Error('expected build_evidence schema to parse current window protocol')
-  }
-  assert.equal(Object.hasOwn(parsed.data.include ?? {}, 'symbols'), false)
-  assert.deepEqual(parsed.data.include, {
-    currentWindow: true,
-    windowLinesBefore: 3,
-    windowLinesAfter: 4,
-  })
-  assert.match(tool.description, /currentWindow/)
-  assert.doesNotMatch(tool.description, /imports/)
-  assert.doesNotMatch(tool.description, /callers/)
-})
-
-test('workspace build evidence description owns the forced progressive evidence protocol', () => {
-  const inspectToolsWithoutProtocol = [
-    'ws_list_files',
-    'ws_search',
-    'ws_file_stat',
-    'ws_read',
-    'ws_symbols',
-    'ws_resolve_target',
-  ] as const
-
-  for (const toolName of inspectToolsWithoutProtocol) {
-    const description = workspaceInspectTools[toolName].description
-    assert.doesNotMatch(description, /强制流程/)
-  }
-
-  const description = workspaceInspectTools.ws_build_evidence.description
-  assert.match(description, /强制流程/)
-  assert.match(
-    description,
-    /路径发现或正文搜索 -> 轻量元数据或有界读取 -> 目标解析 -> evidence 构建/
-  )
-  assert.match(description, /EvidencePack/)
-  assert.match(description, /citation/)
-  assert.match(description, /revision/)
 })
 
 test('workspace_roots leaves cross-space boundary guidance out of the single tool description', () => {
@@ -708,8 +549,8 @@ test('search_knowledge describes the no-active-root requirement', () => {
   assert.match(workspaceRootDescription, /active workspace root/)
 })
 
-test('ws_prepare_edit schema accepts wrapped operations only', () => {
-  const wrapped = workspaceEditTools.ws_prepare_edit.schema.safeParse({
+test('ws_edit schema accepts wrapped operations only', () => {
+  const wrapped = workspaceEditTools.ws_edit.schema.safeParse({
     operations: [
       {
         operation: {
@@ -722,7 +563,7 @@ test('ws_prepare_edit schema accepts wrapped operations only', () => {
   })
   assert.equal(wrapped.success, true)
 
-  const shorthand = workspaceEditTools.ws_prepare_edit.schema.safeParse({
+  const shorthand = workspaceEditTools.ws_edit.schema.safeParse({
     operations: [
       {
         type: 'replace_text',
@@ -734,7 +575,7 @@ test('ws_prepare_edit schema accepts wrapped operations only', () => {
   })
   assert.equal(shorthand.success, false)
 
-  const jsonString = workspaceEditTools.ws_prepare_edit.schema.safeParse({
+  const jsonString = workspaceEditTools.ws_edit.schema.safeParse({
     operations: JSON.stringify([
       {
         type: 'append_text',
@@ -748,8 +589,8 @@ test('ws_prepare_edit schema accepts wrapped operations only', () => {
 
 // 单一事实来源守卫：App 的编辑 schema 直接消费 @velaros/workspace 的共享联合，
 // 因此必须接受只在包侧定义的 insert_around_symbol，并执行共享的 superRefine 守卫。
-test('ws_prepare_edit consumes the shared package edit union', () => {
-  const schema = workspaceEditTools.ws_prepare_edit.schema
+test('ws_edit consumes the shared package edit union', () => {
+  const schema = workspaceEditTools.ws_edit.schema
 
   const aroundSymbol = schema.safeParse({
     operations: [
@@ -777,50 +618,10 @@ test('App edit schemas are identity-equal to the @velaros/workspace single sourc
   assert.equal(app.WorkspacePrepareEditOperationItemSchema, pkg.editIntentSchema)
 })
 
-test('ws_prepare_edit tool surfaces accept compact edit inputs', () => {
-  const prepareEdit = workspaceEditTools.ws_prepare_edit
-  const preset = prepareEdit.surfaces?.preset?.schema.safeParse({
-    path: 'src/app.ts',
-    oldText: 'return false',
-    newText: 'return true',
-    baseRevision: 'rev-1',
-  })
-  assert.equal(preset?.success, true)
-  if (!preset?.success) {
-    throw new Error('expected preset surface to parse')
-  }
-  assert.deepEqual(prepareEdit.surfaces?.preset?.normalize?.(preset.data, null as any), {
-    operations: [
-      {
-        operation: {
-          type: 'replace_text',
-          path: 'src/app.ts',
-          oldText: 'return false',
-          newText: 'return true',
-        },
-        reason: undefined,
-      },
-    ],
-    baseRevision: 'rev-1',
-    dryRun: false,
-    cwd: undefined,
-    confirmRisk: undefined,
-  })
+// 原「ws_prepare_edit tool surfaces」测试已移除：ws_prepare_edit 工具（含其 preset/guided surface）已删。
 
-  const guided = prepareEdit.surfaces?.guided?.schema.safeParse({
-    edits: [
-      {
-        type: 'append_text',
-        path: 'CHANGELOG.md',
-        text: '\n- Keep schemas smaller.\n',
-      },
-    ],
-  })
-  assert.equal(guided?.success, true)
-})
-
-test('workspace commit and amend schemas accept wrapped repair operations', () => {
-  const commit = workspaceEditTools.ws_commit_edit.schema.safeParse({
+test('workspace commit schema accepts wrapped repair operations', () => {
+  const commit = workspaceEditTools.ws_edit.schema.safeParse({
     operations: [
       {
         operation: {
@@ -835,21 +636,6 @@ test('workspace commit and amend schemas accept wrapped repair operations', () =
     split: 'auto',
   })
   assert.equal(commit.success, true)
-
-  const amend = workspaceEditTools.ws_amend_edit.schema.safeParse({
-    transactionId: 'tx_123',
-    operations: [
-      {
-        operation: {
-          type: 'replace_text',
-          path: 'src/app.ts',
-          oldText: 'bad',
-          newText: 'good',
-        },
-      },
-    ],
-  })
-  assert.equal(amend.success, true)
 })
 
 test('workspace edit aggregate tool exposes single-step commit input', () => {
@@ -872,13 +658,12 @@ test('workspace edit aggregate tool exposes single-step commit input', () => {
     }).success,
     true
   )
-  assert.match(edit.description, /一步|单步|prepare/)
-  assert.match(edit.description, /ws_prepare_edit/)
+  assert.match(edit.description, /一步|单步|准备/)
 })
 
 test('tool argument normalizer restores JSON-string arrays and numeric scalars before schema parse', () => {
   const normalized = validateToolArgsWithNormalization(
-    workspaceEditTools.ws_prepare_edit.schema,
+    workspaceEditTools.ws_edit.schema,
     {
       operations: JSON.stringify([
         {
@@ -905,7 +690,7 @@ test('tool argument normalizer restores JSON-string arrays and numeric scalars b
   }
 
   const invalid = validateToolArgsWithNormalization(
-    workspaceEditTools.ws_prepare_edit.schema,
+    workspaceEditTools.ws_edit.schema,
     {
       operations: '[not json',
     }
@@ -973,7 +758,7 @@ test('tool argument normalizer unwraps double-encoded scalar strings before sche
 
 test('tool argument normalizer leaves JSON-looking strings alone when schema accepts them', () => {
   const normalized = validateToolArgsWithNormalization(
-    workspaceEditTools.ws_prepare_edit.schema,
+    workspaceEditTools.ws_edit.schema,
     {
       operations: [
         {
@@ -1000,7 +785,7 @@ test('tool argument normalizer leaves JSON-looking strings alone when schema acc
 
 test('tool argument normalizer does not accept shorthand operation objects', () => {
   const normalized = validateToolArgsWithNormalization(
-    workspaceEditTools.ws_prepare_edit.schema,
+    workspaceEditTools.ws_edit.schema,
     {
       operations: [
         {
@@ -1033,7 +818,7 @@ test('tool argument normalizer restores object strings such as read ranges', () 
 
 test('tool argument normalizer restores boolean strings only when schema requires boolean', () => {
   const normalized = validateToolArgsWithNormalization(
-    workspaceEditTools.ws_prepare_edit.schema,
+    workspaceEditTools.ws_edit.schema,
     {
       operations: [
         {
@@ -1045,7 +830,7 @@ test('tool argument normalizer restores boolean strings only when schema require
           },
         },
       ],
-      dryRun: 'true',
+      autoApply: 'true',
     }
   )
 
@@ -1054,7 +839,7 @@ test('tool argument normalizer restores boolean strings only when schema require
     const operations = normalized.args.operations as Array<{
       operation: { overwrite?: unknown }
     }>
-    assert.equal(normalized.args.dryRun, true)
+    assert.equal(normalized.args.autoApply, true)
     assert.equal(operations[0]?.operation.overwrite, false)
   }
 })

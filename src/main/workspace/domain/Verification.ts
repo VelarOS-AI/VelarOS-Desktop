@@ -19,7 +19,20 @@ class WorkspaceVerificationService {
   constructor(
     private readonly commandRunner: CommandRunner,
     private readonly getProjectScripts: () => Promise<Record<string, string>>,
+    // 项目包管理器（按 lock 文件探测）。缺省回落 null → `npm run`，因为 npm 在装了 node 的
+    // 机器上普遍可用；旧版硬编码 `bun run` 会在没装 bun / 非 bun 项目上直接失败。
+    private readonly getPackageManager: () => Promise<Nullable<string>> = async () => null,
   ) {}
+
+  /** 按包管理器拼验证命令；未探测到包管理器时回落到 npm。 */
+  private runCommandFor(scriptName: string, packageManager: Nullable<string>): string {
+    switch (packageManager) {
+      case 'bun': return `bun run ${scriptName}`
+      case 'pnpm': return `pnpm ${scriptName}`
+      case 'yarn': return `yarn ${scriptName}`
+      default: return `npm run ${scriptName}`
+    }
+  }
 
   /**
    * 执行验证计划。
@@ -69,23 +82,25 @@ class WorkspaceVerificationService {
   private async buildPlan(options: WorkspaceRunVerificationOptions): Promise<WorkspaceVerificationPlan> {
     const goal = options.goal ?? 'standard'
     const scripts = await this.getProjectScripts()
+    const packageManager = await this.getPackageManager()
+    const run = (scriptName: string) => this.runCommandFor(scriptName, packageManager)
 
     const suggestions: WorkspaceVerificationSuggestion[] = []
 
     // 优先使用目标脚本，否则退回标准脚本名。
-    const typecheck = scripts['typecheck'] ? 'bun run typecheck'
-      : scripts['tsc'] ? 'bun run tsc'
+    const typecheck = scripts['typecheck'] ? run('typecheck')
+      : scripts['tsc'] ? run('tsc')
       : null
 
-    const test = scripts['test'] ? 'bun run test'
-      : scripts['test:unit'] ? 'bun run test:unit'
+    const test = scripts['test'] ? run('test')
+      : scripts['test:unit'] ? run('test:unit')
       : null
 
-    const lint = scripts['lint'] ? 'bun run lint'
-      : scripts['eslint'] ? 'bun run eslint'
+    const lint = scripts['lint'] ? run('lint')
+      : scripts['eslint'] ? run('eslint')
       : null
 
-    const build = scripts['build'] ? 'bun run build' : null
+    const build = scripts['build'] ? run('build') : null
 
     if (typecheck) suggestions.push({ command: typecheck, priority: 1 })
     if (test) suggestions.push({ command: test, priority: 2 })

@@ -31,7 +31,7 @@ test('workbench action result evidence extracts summary, changed files, and comm
       {
         type: 'tool-call',
         toolCallId: 'write-1',
-        toolName: 'ws_apply_edit',
+        toolName: 'ws_edit',
         args: { transactionId: 'change-1' },
         result: {
           status: 'applied',

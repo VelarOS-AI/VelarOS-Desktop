@@ -10,6 +10,7 @@ export type {
 export {
   AgentHistoryHelper,
   AgentHistoryHelper as HistoryHelper,
+  repairHistoryStructureForProvider,
 } from './compaction'
 export type { ParsedContextOSGeneratedMessage } from './contextOSMessage'
 export {
@@ -102,6 +103,7 @@ export type {
 export {
   assertValidModelHistory,
   assertValidModelHistoryForProvider,
+  stripOrphanToolResultParts,
   validateModelHistory,
   validateModelHistoryForProvider,
 } from './validate'

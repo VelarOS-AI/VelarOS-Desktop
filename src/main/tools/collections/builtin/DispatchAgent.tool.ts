@@ -38,12 +38,49 @@ const dispatchAgent = defineVelaTool<DispatchAgentInput>({
     'prompt 必须自洽：写清目标、已知事实、范围边界、成功标准和输出长度；不要把理解外包给子 Agent，主 Agent 负责综合与收口。description 用于 UI 展示。',
   ],
   examples: [
+    // 同步只读探索（默认 mode:sync，返回后再继续）
     {
       agent_name: 'Scout',
       subagent_type: 'explore',
       tool_scope: 'type_default',
       description: 'Scan auth module',
       prompt: 'Read src/auth and summarize login flow, key files, and risks.',
+    },
+    // 异步后台任务：mode:async，父 Agent 先继续，之后用 wait_background_jobs/read_background_job_output 收束
+    {
+      agent_name: 'Builder',
+      subagent_type: 'general',
+      tool_scope: 'type_default',
+      mode: 'async',
+      description: 'Add tests for utils',
+      prompt: 'Write node:test unit tests for every exported function in src/util.js and run them.',
+    },
+    // 强制只读子 Agent（禁止写工作区）
+    {
+      agent_name: 'Reviewer',
+      subagent_type: 'explore',
+      tool_scope: 'type_default',
+      readonly: true,
+      description: 'Review recent changes',
+      prompt: 'Review the diff in src/ and list correctness risks; do not modify anything.',
+    },
+    // 自定义工具面：tool_scope:custom + tool_categories
+    {
+      agent_name: 'Editor',
+      subagent_type: 'general',
+      tool_scope: 'custom',
+      tool_categories: ['workspace-inspect', 'workspace-edit'],
+      description: 'Refactor module',
+      prompt: 'Split src/big.js into src/core.js + src/util.js, keep exports stable.',
+    },
+    // 续跑已有线程：传 thread_id
+    {
+      agent_name: 'Scout',
+      subagent_type: 'explore',
+      tool_scope: 'type_default',
+      thread_id: 'thr_abc123',
+      description: 'Continue scan',
+      prompt: 'Continue: now also check src/session and report token handling.',
     },
   ],
   notes: [

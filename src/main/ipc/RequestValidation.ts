@@ -347,6 +347,8 @@ const SystemWorkspaceGitCreateBranchRequestSchema = withSession({
   branch: RequiredStringSchema,
 })
 
+const SystemWorkspaceGitInitializeRepositoryRequestSchema = withSession({})
+
 const SystemWorkspaceGitActionRequestSchema = withSession({
   action: z.enum(['update', 'upload']),
   githubToken: z.string().optional(),
@@ -434,6 +436,9 @@ const IpcRequestArgSchemas = {
   [IpcChannel.System_PerformWorkspaceGitAction]: single(SystemWorkspaceGitActionRequestSchema),
   [IpcChannel.System_PerformWorkspaceGitFileAction]: single(
     SystemWorkspaceGitFileActionRequestSchema
+  ),
+  [IpcChannel.System_InitializeWorkspaceGitRepository]: single(
+    SystemWorkspaceGitInitializeRepositoryRequestSchema
   ),
   [IpcChannel.System_RefreshShellEnvironment]: EmptyArgsSchema,
   [IpcChannel.System_RelaunchApp]: optionalSingle(SystemRelaunchAppRequestSchema),

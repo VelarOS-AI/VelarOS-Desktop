@@ -49,6 +49,78 @@ function formatIssue(issue: ModelHistoryValidationIssue): string {
   return `${formatMessagePosition(issue.messageIndex)} ${issue.role}: ${issue.message}${suffix}`
 }
 
+/**
+ * 结构自愈的第一步：剥掉「孤儿 tool-result 片段」——即 toolCallId 在紧邻之前的 assistant
+ * tool-call 组里找不到对应项的 tool-result。流中止会留下这种孤儿（对应 tool-call 已丢），
+ * 单靠 HistoryHelper.sanitizeHistory 只能丢弃「整条无前驱的 tool 消息」，无法剥掉与合法结果
+ * 混在同一条 tool 消息里的孤儿片段。剥空的 tool 消息整条丢弃；剥掉结果后遗留的无结果
+ * tool-call 交给后续 sanitizeHistory 回填/移除。语义严格对齐 {@link validateModelHistory}。
+ */
+export function stripOrphanToolResultParts(
+  history: ModelMessage[]
+): { history: ModelMessage[]; changedMessages: number } {
+  let changedMessages = 0
+  const result: ModelMessage[] = []
+  // 只承认「紧邻在前的 assistant tool-call 组」声明的 toolCallId；任何非 tool 消息都重置。
+  let pending = new Set<string>()
+
+  for (const message of history) {
+    if (message.role === 'tool') {
+      if (!isArray(message.content)) {
+        result.push(message)
+        pending = new Set<string>()
+        continue
+      }
+      const parts: unknown[] = message.content
+      const kept: unknown[] = []
+      let dropped = 0
+      parts.forEach((part) => {
+        if (!isRecord(part) || part.type !== 'tool-result') {
+          kept.push(part)
+          return
+        }
+        const toolCallId = coerceTrimmedString(part.toolCallId)
+        // 空 toolCallId 交给下游 repairBlankToolCallIdsByAdjacentResults 按位置修复，这里不碰。
+        if (!toolCallId) {
+          kept.push(part)
+          return
+        }
+        if (pending.has(toolCallId)) {
+          pending.delete(toolCallId)
+          kept.push(part)
+          return
+        }
+        // 非空且在紧邻 assistant 组里找不到对应 tool-call → 真孤儿，丢弃。
+        dropped += 1
+      })
+      if (dropped === 0) {
+        result.push(message)
+        continue
+      }
+      changedMessages += 1
+      // 剥空则整条丢弃，避免留下空 tool 消息。
+      if (!kept.isEmpty) {
+        result.push({ ...message, content: kept } as ModelMessage)
+      }
+      continue
+    }
+
+    // user/assistant/system：重置 pending（对齐 validate 的 closePendingBefore）。
+    pending = new Set<string>()
+    if (message.role === 'assistant' && isArray(message.content)) {
+      const content: unknown[] = message.content
+      content.forEach((part) => {
+        if (!isRecord(part) || part.type !== 'tool-call') return
+        const toolCallId = coerceTrimmedString(part.toolCallId)
+        if (toolCallId) pending.add(toolCallId)
+      })
+    }
+    result.push(message)
+  }
+
+  return { history: result, changedMessages }
+}
+
 export function validateModelHistory(
   history: ModelMessage[]
 ): ModelHistoryValidationResult {

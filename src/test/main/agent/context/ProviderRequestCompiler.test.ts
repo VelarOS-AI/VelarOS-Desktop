@@ -346,35 +346,35 @@ test('ProviderRequestCompiler does not block provider send on payload pressure a
   assert.equal(result.decision.pressureKind, 'none')
 })
 
-test('ProviderRequestCompiler rejects orphan tool results before provider send', () => {
+test('ProviderRequestCompiler self-heals orphan tool results instead of bricking the session', () => {
+  // 回归：流中止/异常会在历史里留下孤儿 tool-result（对应 assistant tool-call 已被丢弃）。
+  // 编译前的结构自愈应丢弃该孤儿、让会话继续，而不是每次 send 都抛「孤儿 tool-result」永久锁死。
   const compiler = new ProviderRequestCompiler()
 
-  assert.throws(
-    () =>
-      compiler.compile({
-        model: 'unknown-model',
-        systemPrompt: 'system',
-        messages: [
+  const result = compiler.compile({
+    model: 'unknown-model',
+    systemPrompt: 'system',
+    messages: [
+      { role: 'user', content: 'build something' },
+      {
+        role: 'tool',
+        content: [
           {
-            role: 'tool',
-            content: [
-              {
-                type: 'tool-result',
-                toolCallId: 'missing-call',
-                toolName: 'tool_find',
-                output: { type: 'text', value: '{"ok":true}' },
-              },
-            ],
+            type: 'tool-result',
+            toolCallId: 'missing-call',
+            toolName: 'tool_find',
+            output: { type: 'text', value: '{"ok":true}' },
           },
         ],
-        contextWindow: 100_000,
-      }),
-    (error: any) =>
-      error instanceof AppError &&
-      error.code === 'VALIDATION' &&
-      error.message.includes('模型上下文本地校验失败') &&
-      error.message.includes('孤儿 tool-result')
-  )
+      },
+      { role: 'user', content: 'continue' },
+    ],
+    contextWindow: 100_000,
+  })
+
+  // 孤儿 tool 消息被丢弃，合法的 user 会话得以保留，编译不抛错。
+  assert.equal(result.messages.some((message) => message.role === 'tool'), false)
+  assert.equal(result.messages.filter((message) => message.role === 'user').length, 2)
 })
 
 test('ProviderRequestCompiler fingerprints history tool calls missing from current provider tools without rejecting', () => {

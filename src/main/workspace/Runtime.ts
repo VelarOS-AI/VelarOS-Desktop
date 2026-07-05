@@ -1,3 +1,6 @@
+import { existsSync } from 'node:fs'
+import { join } from 'node:path'
+
 import { BrowserWindow } from 'electron'
 
 import type { SystemWorkspaceFilesChangedEvent } from '@velaros/core/types'
@@ -129,6 +132,15 @@ function createWorkspaceRuntime(
         log.debug('workspace package script detection failed', { error: String(error) })
         return {}
       }
+    },
+    async () => {
+      // 按 lock 文件探测包管理器；未探测到时回落 null → 验证命令用 `npm run`。
+      const rootPath = workspaceRootService.getExecutionRootPath()
+      if (existsSync(join(rootPath, 'bun.lock')) || existsSync(join(rootPath, 'bun.lockb'))) return 'bun'
+      if (existsSync(join(rootPath, 'pnpm-lock.yaml'))) return 'pnpm'
+      if (existsSync(join(rootPath, 'yarn.lock'))) return 'yarn'
+      if (existsSync(join(rootPath, 'package-lock.json'))) return 'npm'
+      return null
     },
   )
 

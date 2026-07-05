@@ -2,10 +2,7 @@ import type { ModelMessage } from 'ai'
 
 import { AgentTurnCapWindDownMargin } from '@velaros/core/constants/subAgent'
 import type { ScopedLog } from '@velaros/core/logger'
-import type {
-  AutoVerificationMode,
-  StreamTurnEndPayload,
-} from '@velaros/core/types'
+import type { StreamTurnEndPayload } from '@velaros/core/types'
 import { ChatRuntimeEvents } from '@velaros/core/types'
 
 import { createInternalFollowUpMessage } from './history'
@@ -35,13 +32,11 @@ interface RunSoloToolUseContinuationInput<
   getBootstrapState(): ToolSpaceBootstrapState
   setBootstrapState(state: ToolSpaceBootstrapState): void
   appendToolResultsToHistory(history: ModelMessage[], executor: TExecutor): Promise<void>
-  autoVerificationMode: AutoVerificationMode
   toolContext: TToolContext
   tickLoopReminders(input: {
     mode: 'solo'
     phase: 'after-tool'
     toolContext: TToolContext
-    autoVerificationMode: AutoVerificationMode
   }): Promise<string[]>
   windDownInjected: boolean
   postWindDownTurns: number
@@ -74,7 +69,6 @@ async function runSoloToolUseContinuation<
     mode: 'solo',
     phase: 'after-tool',
     toolContext: input.toolContext,
-    autoVerificationMode: input.autoVerificationMode,
   })
   for (const reminder of afterToolReminders) {
     input.history.push(createInternalFollowUpMessage(reminder))

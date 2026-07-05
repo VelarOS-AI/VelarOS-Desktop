@@ -11,8 +11,10 @@ import {
 import {
   FilePlusIcon,
   FolderPlusIcon,
+  GitBranchIcon,
   MagnifyingGlassIcon,
   PencilSimpleIcon,
+  SpinnerGapIcon,
   TrashIcon,
   XIcon,
 } from '@phosphor-icons/react'
@@ -105,6 +107,7 @@ export interface WorkbenchFilePanelGitControlProps {
   variant?: WorkspaceGitCommitControlVariant
   layout?: WorkspaceGitCommitControlLayout
   onRepositoryChanged: () => void | Promise<void>
+  onInitializeRepository: () => Promise<void> | void
 }
 
 interface FilePanelProps {
@@ -162,6 +165,7 @@ export function FilePanel({
     }>
   >(null)
   const [activeSearchResultIndex, setActiveSearchResultIndex] = useState(0)
+  const [initializingRepository, setInitializingRepository] = useState(false)
   const searchEntries = searchResult?.entries ?? []
   const rootTreeEntry = useMemo(
     () =>
@@ -301,6 +305,17 @@ export function FilePanel({
     }
   }
 
+  async function handleInitializeRepository(): Promise<void> {
+    if (!git || initializingRepository) return
+
+    setInitializingRepository(true)
+    try {
+      await git.onInitializeRepository()
+    } finally {
+      setInitializingRepository(false)
+    }
+  }
+
   return (
     <aside className={styles.filePanel}>
       <div className={styles.panelHeader}>
@@ -318,9 +333,26 @@ export function FilePanel({
                 onRepositoryChanged={git.onRepositoryChanged}
               />
             ) : (
-              <span className={styles.filePanelGitPlaceholder}>
-                {git.hasRepository ? t('workbench.gitLoading') : t('workbench.gitNoRepository')}
-              </span>
+              git.hasRepository ? (
+                <span className={styles.filePanelGitPlaceholder}>
+                  {t('workbench.gitLoading')}
+                </span>
+              ) : (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className={styles.filePanelGitInitializeButton}
+                  disabled={initializingRepository}
+                  onClick={() => void handleInitializeRepository()}
+                >
+                  {initializingRepository ? (
+                    <SpinnerGapIcon size={13} className={styles.spinIcon} />
+                  ) : (
+                    <GitBranchIcon size={13} />
+                  )}
+                  <Text truncate>{t('workbench.gitInitializeRepository')}</Text>
+                </Button>
+              )
             )}
           </div>
         ) : (

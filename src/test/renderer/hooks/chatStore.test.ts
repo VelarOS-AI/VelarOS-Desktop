@@ -1,7 +1,7 @@
 /**
  * @test-meta
  * title: Chat store 状态不变式
- * summary: 渲染层 · 状态：chatStore 的占位会话不变式、占位实体化与排队投递。
+ * summary: 渲染层 · 状态：chatStore 的当前会话/占位会话不变式、占位实体化与排队投递。
  * area: renderer
  */
 import assert from 'node:assert/strict'
@@ -18,12 +18,16 @@ import {
   updateChatSession,
 } from '@hooks/chat/runtime/models/chatStore'
 import type { QueuedChatSubmission } from '@hooks/chat/runtime/models/chatTypes'
+import {
+  createFolder,
+  createSession,
+} from '@hooks/chat/state/session/chatSessionState'
 
 beforeEach(() => {
   resetChatStoreForTesting()
 })
 
-test('空状态维持占位会话不变式：folders 为空 ⇔ placeholder 存在', () => {
+test('空状态维持占位会话不变式', () => {
   const initial = chatStore.getState()
   assert.equal(initial.chat.folders.length, 0)
   assert.ok(initial.placeholder)
@@ -53,6 +57,25 @@ test('删空全部会话后重新生成全新占位（不复用已实体化的 i
   const second = chatStore.getState().placeholder
   assert.ok(second)
   assert.notEqual(second!.session.id, first.session.id)
+})
+
+test('有历史会话但没有当前会话时使用占位会话', () => {
+  const folder = {
+    ...createFolder({ id: 'folder-history', kind: 'chat' }),
+    memberSessionIds: ['session-history'],
+    activeMemberSessionId: 'session-history',
+  }
+  const session = createSession({ id: 'session-history', folderId: 'folder-history' })
+
+  setChatState({
+    folders: [folder],
+    sessions: [session],
+    activeFolderId: '',
+  })
+
+  const next = chatStore.getState()
+  assert.ok(next.placeholder)
+  assert.equal(getCurrentChatSession().id, next.placeholder!.session.id)
 })
 
 test('未命中任何会话且非占位 id 的更新是 no-op', () => {

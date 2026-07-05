@@ -2,7 +2,7 @@ import { AppError } from '../error'
 import { isString } from '../typeGuards'
 import type { RunProfileId, RunProfileSelectionId, ToolSurfaceProfileId } from '../types'
 import type { ChatPromptFeatureId } from '../types/agent'
-import type { AutoVerificationMode, ReasoningLevel, ThinkingDepth } from '../types/team'
+import type { ReasoningLevel, ThinkingDepth } from '../types/team'
 
 import { WorkspaceSpaceKind, type WorkspaceSpaceKind as WorkspaceSpaceKindValue } from './workspaceSpaces'
 
@@ -65,12 +65,6 @@ function reasoningLevelToThinkingDepth(level?: LooseOptional<ReasoningLevel>): T
       return 'balanced'
   }
 }
-
-const AutoVerificationModeValues = ['off', 'remind', 'quick', 'standard'] as const satisfies readonly AutoVerificationMode[]
-const autoVerificationModeField = createTypedEnumAsserts(
-  AutoVerificationModeValues,
-  'autoVerificationMode'
-)
 
 const StoredChatSessionKindValues = [
   'chat',
@@ -142,13 +136,6 @@ const {
 } = reasoningLevelField
 
 const {
-  is: isAutoVerificationMode,
-  assert: assertAutoVerificationMode,
-  parseOptional: parseOptionalAutoVerificationMode,
-  resolve: resolveAutoVerificationMode,
-} = autoVerificationModeField
-
-const {
   is: isStoredChatSessionKind,
   assert: assertStoredChatSessionKind,
   parseOptional: parseOptionalStoredChatSessionKind,
@@ -211,7 +198,6 @@ function assertChatPromptFeatureIds(
 }
 
 export {
-  assertAutoVerificationMode,
   assertChatPromptFeatureIds,
   assertReasoningLevel,
   assertRunProfileId,
@@ -221,9 +207,7 @@ export {
   assertThinkingDepth,
   assertToolSurfaceProfileId,
   assertWorkspaceSpaceKind,
-  AutoVerificationModeValues,
   createTypedEnumAsserts,
-  isAutoVerificationMode,
   isReasoningLevel,
   isRunProfileId,
   isRunProfileSelectionId,
@@ -232,7 +216,6 @@ export {
   isThinkingDepth,
   isToolSurfaceProfileId,
   isWorkspaceSpaceKind,
-  parseOptionalAutoVerificationMode,
   parseOptionalReasoningLevel,
   parseOptionalRunProfileId,
   parseOptionalRunProfileSelectionId,
@@ -243,7 +226,6 @@ export {
   parseOptionalWorkspaceSpaceKind,
   reasoningLevelToThinkingDepth,
   ReasoningLevelValues,
-  resolveAutoVerificationMode,
   resolveReasoningLevel,
   resolveRunProfileId,
   resolveRunProfileSelectionId,

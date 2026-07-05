@@ -217,17 +217,13 @@ const DefaultToolMetadataByName = Object.fromEntries([
     render: { leadingKind: 'agent-dispatch' },
   }),
 
-  metadataEntry(wsTool.status, {
-    exposure: { tier: 'common', rank: 110 },
-    render: { leadingKind: 'system-tools' },
-  }),
   metadataEntry(wsTool.read, {
     exposure: residentToolExposure(120, CompactAndLargerExposureProfiles),
     render: { leadingKind: 'read-local' },
   }),
   metadataEntry(wsTool.stat, {
     exposure: { tier: 'common', rank: 125 },
-    render: { leadingKind: 'read-local' },
+    render: { leadingKind: 'project-metadata' },
   }),
   metadataEntry(wsTool.search, {
     exposure: residentToolExposure(130, CompactAndLargerExposureProfiles),
@@ -239,7 +235,7 @@ const DefaultToolMetadataByName = Object.fromEntries([
   metadataEntry(wsTool.listFiles, {
     exposure: { tier: 'common', rank: 140 },
     render: {
-      leadingKind: 'search',
+      leadingKind: 'list-files',
       activityKinds: ['search'],
     },
   }),
@@ -250,34 +246,10 @@ const DefaultToolMetadataByName = Object.fromEntries([
   metadataEntry(wsTool.edit, {
     exposure: residentToolExposure(200),
     render: {
-      leadingKind: 'edit-apply',
+      leadingKind: 'file-change',
       activityKinds: ['file-change'],
       dedicatedRender: true,
     },
-  }),
-  metadataEntry(wsTool.commitEdit, {
-    exposure: discoverableToolExposure(210),
-    render: {
-      leadingKind: 'edit-apply',
-      activityKinds: ['file-change'],
-      dedicatedRender: true,
-    },
-  }),
-  metadataEntry(wsTool.prepareEdit, {
-    exposure: discoverableToolExposure(220),
-    render: { leadingKind: 'edit-preview', dedicatedRender: true },
-  }),
-  metadataEntry(wsTool.applyEdit, {
-    exposure: discoverableToolExposure(230),
-    render: {
-      leadingKind: 'edit-apply',
-      activityKinds: ['file-change'],
-      dedicatedRender: true,
-    },
-  }),
-  metadataEntry(wsTool.validate, {
-    exposure: discoverableToolExposure(240),
-    render: { leadingKind: 'edit-validate' },
   }),
   metadataEntry(wsTool.symbols, {
     exposure: { tier: 'situational', rank: 500 },
@@ -293,30 +265,10 @@ const DefaultToolMetadataByName = Object.fromEntries([
       activityKinds: ['search'],
     },
   }),
-  metadataEntry(wsTool.resolveTarget, {
-    exposure: { tier: 'situational', rank: 510 },
-    render: { leadingKind: 'target-resolve' },
-  }),
-  metadataEntry(wsTool.buildEvidence, {
-    exposure: { tier: 'situational', rank: 520 },
-    render: { leadingKind: 'evidence' },
-  }),
-  metadataEntry(wsTool.amendEdit, {
-    exposure: discoverableToolExposure(530),
-    render: { leadingKind: 'edit-preview', dedicatedRender: true },
-  }),
   metadataEntry(wsTool.rollback, {
     exposure: discoverableToolExposure(540),
     render: {
       leadingKind: 'edit-rollback',
-      activityKinds: ['file-change'],
-      dedicatedRender: true,
-    },
-  }),
-  metadataEntry(wsTool.runBatch, {
-    exposure: discoverableToolExposure(700),
-    render: {
-      leadingKind: 'batch-run',
       activityKinds: ['file-change'],
       dedicatedRender: true,
     },

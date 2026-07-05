@@ -112,6 +112,7 @@ export function useMemoryGraphChat({
 
   return {
     messages: visibleMessages,
+    sessionId: currentSession.id,
     isStreaming: visibleIsStreaming,
     initError,
     note,

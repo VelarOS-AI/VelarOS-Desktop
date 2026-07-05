@@ -86,7 +86,7 @@ test('commit_edit skips Prettier and ESLint by default', async () => {
     })
     const ctx = createToolContext(root, kernel)
 
-    const result = (await workspaceEditTools.ws_commit_edit.execute(
+    const result = (await workspaceEditTools.ws_edit.execute(
       {
         autoApply: true,
         autoFix: true,

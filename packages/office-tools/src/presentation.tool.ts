@@ -32,7 +32,34 @@ const createPresentation = defineOfficeTool<CreatePresentationInput>({
   suitable: ['需要生成自动排版幻灯片，或用结构化元素精细控制 PPTX。'],
   forbidden: ['不要用它生成电子表格或 Word 文档。'],
   usage: ['传 outputPath，并提供 slides 或 content；模板用 template 选择。'],
-  examples: [{ outputPath: "deck.pptx", content: "# Title\n---\n## Agenda" }],
+  examples: [
+    // 简单：用 Markdown/纯文本自动拆页（# 标题、--- 分页）
+    { outputPath: 'deck.pptx', content: '# Title\n---\n## Agenda' },
+    // 结构化：slides + elements 精细控制坐标（x/y/w/h 单位英寸），可加 speaker notes
+    {
+      outputPath: 'q3-review.pptx',
+      template: 'consulting',
+      slides: [
+        {
+          elements: [
+            { kind: 'text', value: 'Q3 Review', x: 0.5, y: 0.4, w: 9, h: 1 },
+            {
+              kind: 'table',
+              rows: [
+                ['Metric', 'Value'],
+                ['Revenue', '1.2M'],
+              ],
+              x: 0.5,
+              y: 2,
+              w: 9,
+              h: 3,
+            },
+          ],
+          notes: '强调环比增长',
+        },
+      ],
+    },
+  ],
   notes: ['direct/expert 可用 elements 控制 text、table、shape、image、chart。'],
   schema: createPresentationSchema,
   surfaces: {

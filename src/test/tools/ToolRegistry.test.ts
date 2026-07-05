@@ -1115,7 +1115,7 @@ test('ToolBootstrap registers system and workspace command tools without name co
   assert.ok(registry.names.includes('bash'))
   assert.ok(registry.names.includes('ws_run_command'))
   assert.ok(registry.names.includes('ws_read'))
-  assert.ok(registry.names.includes('ws_prepare_edit'))
+  assert.ok(registry.names.includes('ws_edit'))
 })
 
 test('ToolBootstrap exposes provider-compatible schemas for enabled builtin tools', () => {

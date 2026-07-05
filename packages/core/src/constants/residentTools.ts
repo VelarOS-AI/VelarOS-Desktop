@@ -103,6 +103,54 @@ const ResidentControlToolNames = [
   ...AlwaysResidentGlobalToolNames,
 ] as const
 
+/**
+ * 浏览器工作区的核心常驻工具。
+ *
+ * browser space 一进来就该能直接 navigate/observe/interact/script,不必先走
+ * tool_map→tool_replace 换页——低推理档会卡在换页里反复深读 schema 空转(见
+ * velar-toolmap-read-loop)。这些工具仅在 browser 类别启用(=browser space)时 materialize
+ * 成常驻,其余工作区不受影响;全局 bootstrap 列表刻意不含 browser 工具,避免污染别的空间。
+ */
+const BrowserSpaceResidentToolNames = [
+  'browser_navigate_page',
+  'browser_get_page_state',
+  'browser_inspect_page',
+  'browser_act',
+  'browser_evaluate_script',
+  'browser_extract_page_content',
+] as const
+
+/**
+ * 项目工作区的核心常驻工具。
+ *
+ * project space 一进来就该能直接读/搜/列/看/写/跑,不必先 tool_map→tool_replace 换入
+ * workspace 能力——读写执行本就是项目空间的本职工作。这些工具仅在 workspace 类别启用
+ * (=project space)时 materialize 成常驻,且**不受 run profile 分档限制**(全局 bootstrap 列表
+ * 把 ws_run_command 压到 balanced 档、ws_list_files/ws_file_stat 根本不常驻,导致低档项目空间
+ * 也要走换入仪式)。这里在项目空间无条件把这套核心工作集拉成常驻,其余工作区不受影响。
+ */
+const ProjectSpaceResidentToolNames = [
+  'ws_read',
+  'ws_search',
+  'ws_list_files',
+  'ws_file_stat',
+  'ws_edit',
+  'ws_run_command',
+] as const
+
+/**
+ * browser space 不应把项目工作区的 setup 工具留在常驻集。
+ *
+ * workspace_roots/workspace_add_root 为了让 system space 能引导建 project root,被显式归入
+ * 'general'(shared),这会顺带让它们在 browser space 也常驻可见——在浏览器工作区登记/查看
+ * project root 越过空间隔离。这里在 browser space 把它们从默认常驻集剔除;它们仍可被 tool_map
+ * 发现、按需 page-in,只是不再默认占用可见工具位。
+ */
+const BrowserSpaceExcludedResidentToolNames = [
+  'workspace_roots',
+  'workspace_add_root',
+] as const
+
 function getResidentBootstrapToolNamesForProfile(
   profile: RunProfileId
 ): readonly string[] {
@@ -111,6 +159,9 @@ function getResidentBootstrapToolNamesForProfile(
 
 export {
   AlwaysResidentGlobalToolNames,
+  BrowserSpaceExcludedResidentToolNames,
+  BrowserSpaceResidentToolNames,
+  ProjectSpaceResidentToolNames,
   getResidentBootstrapToolNamesForProfile,
   HiddenToolSpaceToolNames,
   isHiddenToolSpaceToolName,

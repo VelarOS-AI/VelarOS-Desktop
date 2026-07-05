@@ -291,7 +291,7 @@ export function buildSystemOverview(ctx: ToolContext, compact: boolean) {
       roots: overview.workspaceRoots,
     },
     capabilities,
-    note: '如果要检查 shell、PATH、命令可用性或包管理器状态，请改用 inspect_system_environment。',
+    note: '如果要检查 shell、PATH、命令可用性或包管理器状态，请用 bash 直接探测（如 command -v <cmd>、echo $PATH、<pm> --version）。',
   }
 }
 

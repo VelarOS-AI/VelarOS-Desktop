@@ -1,6 +1,4 @@
-import { AppError } from '@velaros/core/error'
 import type {
-  AutoVerificationMode,
   StreamToolCallPayload,
   StreamToolResultPayload,
   ToolCategoryId,
@@ -15,12 +13,7 @@ import type {
   RuntimeReminderInput,
 } from '../reminders'
 import { shouldSuppressRuntimeReminder } from '../reminders/producers'
-import {
-  renderAutomaticVerificationErrorReminder,
-  renderFailedVerificationReminder,
-  renderVerificationPermissionReminder,
-  renderVerificationReminder,
-} from '../reminders/renderers'
+import { renderFailedVerificationReminder } from '../reminders/renderers'
 
 import { hasVerificationRelevantModifiedPaths } from './paths'
 
@@ -32,9 +25,7 @@ interface AutoVerificationCodingSession {
       input: RuntimeReminderInput
     ) => Nullable<RuntimeReminderConsumeResult>
   }
-  buildReminderInput: (options?: {
-    autoVerificationMode?: AutoVerificationMode
-  }) => RuntimeReminderInput
+  buildReminderInput: () => RuntimeReminderInput
   finalizeReminderConsumeResult: (result: Nullable<RuntimeReminderConsumeResult>) => void
   recordVerificationReminderIssued: () => void
   hasToolCategoryAccess: (category: ToolCategoryId) => boolean
@@ -89,81 +80,38 @@ const AUTO_VERIFY_TOOL_NAME = 'auto_verify'
 
 function buildAutoVerificationReminderInput(
   toolContext: AutoVerificationToolContext,
-  mode: AutoVerificationMode,
   capabilityToolNames: ReminderCapabilityResolver
 ): RuntimeReminderInput {
-  const input = toolContext.codingSession.buildReminderInput({
-    autoVerificationMode: mode,
-  })
+  const input = toolContext.codingSession.buildReminderInput()
   return { ...input, capabilityToolNames }
 }
 
 /**
- * 自动验证模块说明。
+ * 收尾验证提醒模块说明。
  *
- * 该模块基于自动验证模式和编码会话快照，决定在轮次收尾时如何处理验证：
- *  - 关闭：完全不参与；
- *  - 提醒：仅在“有相关编辑但还没发过提醒”时插入一条验证提醒，
- *    引导模型自行调用工作区命令或验证计划工具；
- *  - 快速或标准：尝试自动调用内置验证工具运行验证脚本，并把结果作为
- *    后续消息注入下一轮，让模型基于结果决定下一步。
+ * 基于编码会话快照，在轮次收尾时决定是否插入一条验证**提醒**（只提醒、绝不代跑）：
+ *  - 有相关编辑但还没验证过 → 插入验证提醒，引导模型自行调用工作区命令或验证计划工具；
+ *  - 上一轮验证仍在失败 → 插入失败提醒（顽固失败保护，活跃失败由 CodingSessionTracker 维护）；
+ *  - 其余情况不注入。
  *
  * 用 `hasVerificationRelevantModifiedPaths` 过滤掉只改了非代码资产（如 .png、随机文本）的场景，
- * 避免对非验证相关编辑插入噪声 reminder。
- *
- * `shouldBlockOnVerificationState` 是 “顽固失败保护”：一旦上一轮 auto_verify 报错，
- * 在用户继续指示前不会再自动跑一次同样的验证（活跃失败由 CodingSessionTracker 维护）。
+ * 避免对非验证相关编辑插入噪声 reminder。历史上曾有 quick/standard 模式在收尾时**自动代跑**验证
+ * 并把结果续发进下一轮——已按用户要求移除，收尾只提醒、是否验证交回模型决定。
  */
 export interface AutoVerificationGateResult {
   followupMessage: Nullable<string>
   result: Nullable<WorkspaceVerificationRunResult>
 }
 
-export function resolveAutoVerificationGoal(
-  mode: AutoVerificationMode
-): Nullable<WorkspaceVerificationGoal> {
-  switch (mode) {
-    case 'quick':
-      return 'quick'
-    case 'standard':
-      return 'standard'
-    case 'off':
-    case 'remind':
-    default:
-      return null
-  }
-}
-
-export function shouldAutoRunVerification(
-  mode: AutoVerificationMode,
-  snapshot: CodingSessionSnapshot
-): boolean {
-  if (mode === 'off' || mode === 'remind') return false
-
+export function shouldBlockOnVerificationState(snapshot: CodingSessionSnapshot): boolean {
   return (
-    snapshot.hasWorkspaceEdits &&
-    snapshot.needsVerificationCommand &&
-    hasVerificationRelevantModifiedPaths(snapshot.modifiedPaths)
-  )
-}
-
-export function shouldBlockOnVerificationState(
-  mode: AutoVerificationMode,
-  snapshot: CodingSessionSnapshot
-): boolean {
-  return (
-    mode !== 'off' &&
     !!snapshot.activeVerificationFailure &&
     hasVerificationRelevantModifiedPaths(snapshot.modifiedPaths)
   )
 }
 
-export function shouldRequestVerificationReminder(
-  mode: AutoVerificationMode,
-  snapshot: CodingSessionSnapshot
-): boolean {
+export function shouldRequestVerificationReminder(snapshot: CodingSessionSnapshot): boolean {
   return (
-    mode === 'remind' &&
     snapshot.hasWorkspaceEdits &&
     snapshot.needsVerificationCommand &&
     hasVerificationRelevantModifiedPaths(snapshot.modifiedPaths) &&
@@ -172,22 +120,17 @@ export function shouldRequestVerificationReminder(
 }
 
 export async function runAutomaticVerification(args: {
-  mode: AutoVerificationMode
   toolContext: AutoVerificationToolContext
-  turn?: number
-  events?: AutoVerificationEvents
 }): Promise<AutoVerificationGateResult> {
   const snapshot = args.toolContext.codingSession.getSnapshot()
   const capabilityToolNames = buildCapabilityResolver(args.toolContext)
   const sched = args.toolContext.codingSession.getReminderScheduler()
 
-  const buildInput = (mode: AutoVerificationMode): RuntimeReminderInput =>
-    buildAutoVerificationReminderInput(args.toolContext, mode, capabilityToolNames)
+  const buildInput = (): RuntimeReminderInput =>
+    buildAutoVerificationReminderInput(args.toolContext, capabilityToolNames)
 
-  const finishWithScheduler = (
-    mode: AutoVerificationMode
-  ): Nullable<AutoVerificationGateResult> => {
-    const input = buildInput(mode)
+  const finishWithScheduler = (): Nullable<AutoVerificationGateResult> => {
+    const input = buildInput()
     if (shouldSuppressRuntimeReminder(input)) return null
 
     if (!sched) return null
@@ -200,169 +143,26 @@ export async function runAutomaticVerification(args: {
     }
   }
 
-  if (shouldBlockOnVerificationState(args.mode, snapshot)) {
-    const fromScheduler = finishWithScheduler(args.mode)
+  if (shouldBlockOnVerificationState(snapshot)) {
+    const fromScheduler = finishWithScheduler()
     if (fromScheduler) return {
-        followupMessage: await augmentReminderWithDevEnvironment(
-          fromScheduler.followupMessage ?? '',
-          args.toolContext
-        ),
+        followupMessage: fromScheduler.followupMessage ?? '',
         result: null,
       }
-    if (shouldSuppressRuntimeReminder(buildInput(args.mode))) return {
+    if (shouldSuppressRuntimeReminder(buildInput())) return {
         followupMessage: null,
         result: null,
       }
     return {
-      followupMessage: await augmentReminderWithDevEnvironment(
-        renderFailedVerificationReminder({ snapshot, capabilityToolNames }),
-        args.toolContext
-      ),
+      followupMessage: renderFailedVerificationReminder({ snapshot, capabilityToolNames }),
       result: null,
     }
   }
 
-  if (shouldRequestVerificationReminder(args.mode, snapshot)) {
-    const fromScheduler = finishWithScheduler(args.mode)
-    if (fromScheduler) return {
-        followupMessage: await augmentReminderWithDevEnvironment(
-          fromScheduler.followupMessage ?? '',
-          args.toolContext
-        ),
-        result: null,
-      }
-    if (shouldSuppressRuntimeReminder(buildInput(args.mode))) return {
-        followupMessage: null,
-        result: null,
-      }
-    args.toolContext.codingSession.recordVerificationReminderIssued()
-    return {
-      followupMessage: await augmentReminderWithDevEnvironment(
-        renderVerificationReminder({ snapshot, capabilityToolNames }),
-        args.toolContext
-      ),
-      result: null,
-    }
-  }
-
-  if (!shouldAutoRunVerification(args.mode, snapshot)) return {
-      followupMessage: null,
-      result: null,
-    }
-
-  if (!args.toolContext.codingSession.hasToolCategoryAccess('workspace-execute')) {
-    if (snapshot.verificationReminderIssuedForCurrentEdits) return {
-        followupMessage: null,
-        result: null,
-      }
-
-    if (shouldSuppressRuntimeReminder(buildInput(args.mode))) return {
-        followupMessage: null,
-        result: null,
-      }
-    args.toolContext.codingSession.recordVerificationReminderIssued()
-    return {
-      followupMessage: await augmentReminderWithDevEnvironment(
-        renderVerificationPermissionReminder({ snapshot }),
-        args.toolContext
-      ),
-      result: null,
-    }
-  }
-
-  const goal = resolveAutoVerificationGoal(args.mode)
-  if (!goal) return {
-      followupMessage: null,
-      result: null,
-    }
-
-  // 入口 abort 短路：用户在本轮模型停下来后立刻取消时，跳过整个 verification plan，
-  // 避免触发新的 shell 命令。已经在跑的工具调用由 ToolExecutor 的 abort 流程处理。
-  if (args.toolContext.abortSignal.aborted) return {
-      followupMessage: null,
-      result: null,
-    }
-
-  const toolCallId = `auto-verify-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
-  args.events?.emitToolStart({
-    toolCallId,
-    toolName: AUTO_VERIFY_TOOL_NAME,
-    args: {
-      goal,
-      changedPaths: snapshot.modifiedPaths,
-    },
-  })
-
-  try {
-    const result = await args.toolContext.workspace.runVerificationPlan(
-      {
-        changedPaths: snapshot.modifiedPaths,
-        goal,
-      },
-      args.toolContext.abortSignal
-    )
-    args.toolContext.codingSession.recordVerificationPlanResult(result)
-    args.events?.emitToolDone({
-      toolCallId,
-      result,
-    })
-
-    const nextSnapshot = args.toolContext.codingSession.getSnapshot()
-    if (nextSnapshot.activeVerificationFailure) {
-      const fromSched = finishWithScheduler(args.mode)
-      if (fromSched?.followupMessage) return {
-          followupMessage: await augmentReminderWithDevEnvironment(
-            fromSched.followupMessage,
-            args.toolContext
-          ),
-          result,
-        }
-      if (shouldSuppressRuntimeReminder(buildInput(args.mode))) return {
-          followupMessage: null,
-          result,
-        }
-      return {
-        followupMessage: await augmentReminderWithDevEnvironment(
-          renderFailedVerificationReminder({
-            snapshot: nextSnapshot,
-            capabilityToolNames,
-          }),
-          args.toolContext
-        ),
-        result,
-      }
-    }
-
-    return {
-      followupMessage: null,
-      result,
-    }
-  } catch (error) {
-    const appError = AppError.from(error)
-    args.toolContext.codingSession.recordVerificationFailure(AUTO_VERIFY_TOOL_NAME, 'failed', [
-      appError.message,
-    ])
-    args.events?.emitToolDone({
-      toolCallId,
-      result: null,
-      error: appError.message,
-    })
-
-    if (shouldSuppressRuntimeReminder(buildInput(args.mode))) return {
-        followupMessage: null,
-        result: null,
-      }
-
-    return {
-      followupMessage: await augmentReminderWithDevEnvironment(
-        renderAutomaticVerificationErrorReminder({
-          snapshot: args.toolContext.codingSession.getSnapshot(),
-          errorMessage: appError.message,
-        }),
-        args.toolContext
-      ),
-      result: null,
-    }
+  // 已按用户决策移除「你还没验证，去验证一下」的收尾催促——只保留上面的「验证**失败**」告警。
+  return {
+    followupMessage: null,
+    result: null,
   }
 }
 
@@ -375,21 +175,13 @@ export async function runAutomaticVerification(args: {
  */
 /**
  * 内部 reminder 触发器实际消费实现。trigger 与 reminders/producers.ts 中的 RuntimeReminderTrigger 对齐。
- *
- * autoVerificationMode 必须传：'remind' 模式下 verification-remind producer 与 postEditFinishing 的让位逻辑
- * 都依赖此值；缺省会让 producers.ts 中的相关分支永远命不中，导致 remind 模式提醒退化成普通 postEdit。
  */
 async function pickLoopReminder(
   toolContext: AutoVerificationToolContext,
-  trigger: 'finishing' | 'post-tool',
-  options: { autoVerificationMode: AutoVerificationMode }
+  trigger: 'finishing' | 'post-tool'
 ): Promise<Nullable<string>> {
   const capabilityToolNames = buildCapabilityResolver(toolContext)
-  const input = buildAutoVerificationReminderInput(
-    toolContext,
-    options.autoVerificationMode,
-    capabilityToolNames
-  )
+  const input = buildAutoVerificationReminderInput(toolContext, capabilityToolNames)
   if (shouldSuppressRuntimeReminder(input)) return null
 
   const sched = toolContext.codingSession.getReminderScheduler()
@@ -404,7 +196,7 @@ async function pickLoopReminder(
  * Loop reminder 单一调度入口。
  *
  * 设计意图：让 SoloLoop / QueryLoop 在每个 turn 结尾不需要分别 `if (hasToolUse) buildXxx() else buildYyy()`，
- * 只要把当前 mode + phase + autoVerificationMode 报上来，就能拿到这一刻应该 push 进 history 的全部 user-message。
+ * 只要把当前 mode + phase 报上来，就能拿到这一刻应该 push 进 history 的全部 user-message。
  *
  * 路由矩阵（行为层面与原先散落写法一致）：
  *
@@ -417,8 +209,6 @@ async function pickLoopReminder(
  *
  * 新增 reminder 类别 → 在 producers 加 trigger，再在这里把 phase 映射到 trigger，
  * 不必再去翻 SoloLoop / QueryLoop 的控制流。
- *
- * autoVerificationMode 是必填项；不传会让 'remind' 模式下专属的 verification-remind 提醒全部静默命不中。
  */
 type LoopReminderMode = 'solo' | 'sub-agent'
 type LoopReminderPhase = 'after-tool' | 'finishing'
@@ -427,24 +217,18 @@ interface TickLoopRemindersArgs {
   mode: LoopReminderMode
   phase: LoopReminderPhase
   toolContext: AutoVerificationToolContext
-  /** 当前 systemConfig.autoVerificationMode 的快照，决定 'remind' 模式下提醒分支是否命中。 */
-  autoVerificationMode: AutoVerificationMode
 }
 
 async function tickLoopReminders(args: TickLoopRemindersArgs): Promise<string[]> {
   if (args.phase === 'finishing') {
-    const finishing = await pickLoopReminder(args.toolContext, 'finishing', {
-      autoVerificationMode: args.autoVerificationMode,
-    })
+    const finishing = await pickLoopReminder(args.toolContext, 'finishing')
     return finishing ? [finishing] : []
   }
 
   // after-tool：solo 走 auto-verification gate，不在这里注入；
   // sub-agent 没有 gate，所以单独检查紧急（验证失败）提醒。
   if (args.mode === 'sub-agent') {
-    const urgent = await pickLoopReminder(args.toolContext, 'post-tool', {
-      autoVerificationMode: args.autoVerificationMode,
-    })
+    const urgent = await pickLoopReminder(args.toolContext, 'post-tool')
     return urgent ? [urgent] : []
   }
 

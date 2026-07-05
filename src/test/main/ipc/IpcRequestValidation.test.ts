@@ -49,6 +49,10 @@ test('validates tuple payloads for config and memory IPC channels', () => {
 })
 
 test('allows optional request payloads used by session-resolved system channels', () => {
+  assert.equal(
+    IpcChannel.System_InitializeWorkspaceGitRepository,
+    'system:initialize-workspace-git-repository'
+  )
   assert.deepEqual(
     validateIpcRequestArgs(IpcChannel.System_SetSystemWorkspaceActive, [] as any),
     []
@@ -56,6 +60,12 @@ test('allows optional request payloads used by session-resolved system channels'
   assert.deepEqual(
     validateIpcRequestArgs(IpcChannel.System_CommitWorkspaceGitChanges, [] as any),
     []
+  )
+  assert.deepEqual(
+    validateIpcRequestArgs(IpcChannel.System_InitializeWorkspaceGitRepository, [
+      { sessionId: 'session-1' },
+    ] as any),
+    [{ sessionId: 'session-1' }]
   )
 })
 

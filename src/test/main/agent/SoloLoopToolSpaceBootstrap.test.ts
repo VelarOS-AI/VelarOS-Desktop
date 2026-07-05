@@ -10,6 +10,7 @@ import type { ModelMessage } from 'ai'
 import { test } from 'bun:test'
 
 import { AgentHistoryHelper, SoloStreamLoop } from '@velaros/agent-runtime'
+import { AppError } from '@velaros/core/error'
 import { WorkspaceKernelToolNames } from '@velaros/core/constants/workspaceToolNames'
 import type { StreamTurnContextPayload, ToolCategoryId, ToolDescriptor } from '@velaros/core/types'
 
@@ -250,7 +251,6 @@ function createExecuteArgs(
     systemConfig: {
       providerRuntimeConfigs: {},
       openRouter: {},
-      autoVerificationMode: 'off',
       advancedRuntime: {
         contextAttentionRouterEnabled: false,
         contextAttentionRouterMode: 'off',
@@ -365,7 +365,6 @@ test('SoloStreamLoop resets repeated finishing gate blocks after tool progress',
     }
   }
   const args = createExecuteArgs([{ role: 'user', content: '继续修内核' }], toolContext)
-  args.systemConfig.autoVerificationMode = 'remind'
 
   const result = await loop.execute(args)
 
@@ -392,6 +391,33 @@ test('SoloStreamLoop retries forced discovery once when the model ignores toolCh
   assert.equal(streamTurnCalls.length, 2)
   assert.equal(streamTurnCalls[0]?.toolChoice?.toolName, 'tool_map')
   assert.equal(streamTurnCalls[1]?.toolChoice?.toolName, 'tool_map')
+})
+
+test('SoloStreamLoop reactively self-corrects an oversized-tool-call truncation instead of failing the message', async () => {
+  // 超大工具调用被上游截断(MODEL_STREAM_INTERRUPTED):不判死整条消息,注入纠正提示引导
+  // 模型改用定点/分批编辑并重试;超过 2 次兜底才降级为 error,避免上游持续抽风时死循环。
+  const history: ModelMessage[] = [{ role: 'user', content: '把整个大文件写出来' }]
+  let calls = 0
+  const turnRunner = {
+    executeStreamTurn: async () => {
+      calls += 1
+      throw new AppError('MODEL_STREAM_INTERRUPTED', '模型流在工具参数生成完成后、工具调用可执行前结束，已中止本轮请求。', undefined, {
+        source: 'stream-tool-input',
+      })
+    },
+    appendToolResultsToHistory: async () => undefined,
+  }
+  const loop = createLoop(turnRunner)
+  const result = await loop.execute(createExecuteArgs(history))
+
+  // 2 次自纠重试 + 第 3 次降级 → 共 3 次调用,最终 error。
+  assert.equal(calls, 3)
+  assert.deepEqual(result, { status: 'error' })
+  // 历史里注入了「拆成更小的多次调用」的纠正提示(内部 system follow-up),2 次自纠各一条。
+  const guidanceCount = history.filter(
+    (message) => typeof message.content === 'string' && message.content.includes('拆成更小的多次')
+  ).length
+  assert.equal(guidanceCount, 2)
 })
 
 test('SoloStreamLoop keeps tool allocation deterministic when bootstrap is satisfied', async () => {

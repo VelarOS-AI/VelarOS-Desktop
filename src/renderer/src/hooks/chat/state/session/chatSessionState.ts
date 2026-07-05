@@ -27,6 +27,7 @@ export {
   canSelectSessionWorkspaceContext,
   createFolderMemberSession,
   createInitialState,
+  deleteFolderFromChatState,
   deriveFoldersFromSessions,
   getActiveFolder,
   getActiveSession,

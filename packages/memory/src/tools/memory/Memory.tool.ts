@@ -35,7 +35,50 @@ const saveMemory = defineMemoryTool<SaveMemoryInput>({
     'feedback 记忆要写清 Why（为什么这样要求）与 How to apply（以后如何执行），而不只是结论。',
   ],
   usage: ['传 kind、title 和 content；项目或任务记忆按需传 workspaceRoot、taskKey。'],
-  examples: [{ kind: "project", title: "API auth decision", content: "..." }],
+  examples: [
+    // 项目决策
+    {
+      kind: 'project',
+      title: 'API auth decision',
+      content: '统一用短期 JWT + 刷新令牌；登录走 /auth/session，令牌存 httpOnly cookie。',
+    },
+    // 稳定用户偏好
+    {
+      kind: 'user',
+      title: '偏好简洁中文回复',
+      content: '用户偏好简短中文回答，先给结论再给理由，不要冗长铺垫。',
+    },
+    // 工作方式反馈：写清 Why 与 How to apply
+    {
+      kind: 'feedback',
+      title: '改动前先跑测试',
+      content:
+        '用户要求改代码前先运行相关测试确认基线。\nWhy：避免把已存在的失败误当成本次改动引入。\nHow to apply：编辑前先跑一次目标测试，记录结果，改完再对比。',
+      tags: ['workflow', 'testing'],
+    },
+    // 外部资源指针
+    {
+      kind: 'reference',
+      title: '部署面板',
+      content: '生产部署状态看板：https://dash.example.com/deploys',
+      source: 'user request',
+    },
+    // 合并更新已有记忆：先 search_memories 拿到 id，再传 mergeWithMemoryId
+    {
+      kind: 'project',
+      title: 'API auth decision',
+      content: '补充：刷新令牌有效期 30 天，轮换后旧令牌立即失效。',
+      mergeWithMemoryId: 'mem_123',
+    },
+    // 任务级上下文：限定到具体项目与任务主题
+    {
+      kind: 'task',
+      title: '迁移脚本进度',
+      content: '已完成 users 表迁移；orders 表仍需处理外键顺序问题。',
+      workspaceRoot: '/repo/app',
+      taskKey: 'db-migration',
+    },
+  ],
   notes: ['未传 mergeWithMemoryId 时也会自动查找高置信候选，减少重复记忆。'],
   schema: z.object({
     kind: memoryKindSchema.describe(

@@ -17,6 +17,7 @@ import type {
   SystemWorkspaceGitDiffResult,
   SystemWorkspaceGitFileActionRequest,
   SystemWorkspaceGitFileActionResult,
+  SystemWorkspaceGitInitializeRepositoryResult,
   SystemWorkspaceGitLineStatsSnapshot,
   SystemWorkspaceGitLogRequest,
   SystemWorkspaceGitLogResult,
@@ -413,6 +414,27 @@ class WorkspaceGitService {
       rootPath: activeRoot.path,
       fileAction,
       summary: await this.getWorkspaceGitSummary(request.sessionId),
+    }
+  }
+
+  /** 初始化当前活动工作区为 Git 仓库，并返回刷新后的摘要。 */
+  public async initializeWorkspaceGitRepository(
+    sessionId: string
+  ): Promise<SystemWorkspaceGitInitializeRepositoryResult> {
+    const activeRoot = this.getActiveProjectWorkspaceRoot(
+      sessionId,
+      '当前没有可初始化 Git 仓库的工作区。'
+    )
+
+    await this.runGitMutation(activeRoot.path, sessionId, 'git-head', 'git init', () =>
+      this.workspaceRootService.runWithSessionContext(sessionId, () =>
+        this.workspaceDomainService.initializeGitRepository()
+      )
+    )
+
+    return {
+      rootPath: activeRoot.path,
+      summary: await this.getWorkspaceGitSummary(sessionId),
     }
   }
 

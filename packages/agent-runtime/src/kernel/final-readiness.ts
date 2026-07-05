@@ -1,5 +1,3 @@
-import type { AutoVerificationMode } from '@velaros/core/types'
-
 import {
   hasVerificationRelevantModifiedPaths,
   isVerificationRelevantPath,
@@ -25,7 +23,6 @@ export interface KernelFinalReadinessResult {
 }
 
 export interface EvaluateKernelFinalReadinessInput {
-  autoVerificationMode: AutoVerificationMode
   snapshot?: LooseOptional<CodingSessionSnapshot>
 }
 
@@ -96,20 +93,13 @@ function evaluateKernelFinalReadiness(
 ): KernelFinalReadinessResult {
   const snapshot = input.snapshot
   const audit = buildBaseAudit(snapshot)
-  if (!snapshot || input.autoVerificationMode === 'off') return allowFinalReadiness(audit)
+  if (!snapshot) return allowFinalReadiness(audit)
 
   const relevant = hasVerificationRelevantModifiedPaths(snapshot.modifiedPaths)
   if (!snapshot.hasWorkspaceEdits || !relevant) return allowFinalReadiness(audit)
 
-  if (snapshot.needsVerificationCommand) {
-    audit.missingVerification = 1
-    return blockFinalReadiness(
-      audit,
-      'missing-verification',
-      buildMissingVerificationMessage(snapshot)
-    )
-  }
-
+  // 已按用户决策移除「缺验证」的收尾硬拦截——不再因为「改了代码但没跑验证」阻止模型收尾。
+  // 只保留「验证**失败**」拦截：模型确实跑了验证且红了，才不许收尾。
   if (snapshot.activeVerificationFailure || snapshot.latestVerificationStatus === 'failed') {
     audit.failedVerification = 1
     return blockFinalReadiness(

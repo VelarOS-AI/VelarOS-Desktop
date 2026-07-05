@@ -62,14 +62,14 @@ function createPreview(
 test('message file change summary extracts primary and per-file descriptors', () => {
   const descriptors = extractMessageFileChangeDescriptors(
     createMessage([
-      createToolBlock('ws_apply_edit', {
+      createToolBlock('ws_edit', {
         status: 'applied',
         transactionId: 'change-a',
         changedFiles: ['/repo/a.ts'],
         oldRevisions: {},
         newRevisions: {},
       }),
-      createToolBlock('ws_apply_edit', {
+      createToolBlock('ws_edit', {
         status: 'applied',
         transactionId: 'change-bc',
         changedFiles: ['/repo/b.ts', '/repo/c.ts'],
@@ -89,10 +89,44 @@ test('message file change summary extracts primary and per-file descriptors', ()
       toolCallId: descriptor.toolCallId,
     })),
     [
-      { changeId: 'change-a', path: '/repo/a.ts', toolCallId: 'ws_apply_edit' },
-      { changeId: 'change-bc', path: '/repo/b.ts', toolCallId: 'ws_apply_edit' },
-      { changeId: 'change-bc', path: '/repo/c.ts', toolCallId: 'ws_apply_edit' },
+      { changeId: 'change-a', path: '/repo/a.ts', toolCallId: 'ws_edit' },
+      { changeId: 'change-bc', path: '/repo/b.ts', toolCallId: 'ws_edit' },
+      { changeId: 'change-bc', path: '/repo/c.ts', toolCallId: 'ws_edit' },
     ]
+  )
+})
+
+test('message file change summary maps each file to its own transaction for multi-file ws_edit', () => {
+  // 多文件 ws_edit：顶层只有 transactionIds(复数) + 并列的 transactions[]，每个事务对应一个文件。
+  // 必须按事务逐一映射 changeId，不能把所有文件都键到第一个事务（否则汇总卡只显示第一个文件）。
+  const descriptors = extractMessageFileChangeDescriptors(
+    createMessage([
+      createToolBlock('ws_edit', {
+        transactionIds: ['tx-html', 'tx-css', 'tx-js'],
+        changedFiles: ['index.html', 'style.css', 'app.js'],
+        newRevisions: { 'index.html': 'r1', 'style.css': 'r1', 'app.js': 'r1' },
+        oldRevisions: {},
+        transactions: [
+          { transactionId: 'tx-html', changedFiles: ['index.html'] },
+          { transactionId: 'tx-css', changedFiles: ['style.css'] },
+          { transactionId: 'tx-js', changedFiles: ['app.js'] },
+        ],
+      }),
+    ])
+  )
+
+  assert.deepEqual(
+    descriptors.map((descriptor) => ({ changeId: descriptor.changeId, path: descriptor.path })),
+    [
+      { changeId: 'tx-html', path: 'index.html' },
+      { changeId: 'tx-css', path: 'style.css' },
+      { changeId: 'tx-js', path: 'app.js' },
+    ]
+  )
+  // 空目录新建：oldRevisions 为空 → 三个都识别为「新建」。
+  assert.deepEqual(
+    descriptors.map((descriptor) => descriptor.created),
+    [true, true, true]
   )
 })
 
@@ -187,6 +221,63 @@ test('message file change summary aggregates line stats by path', () => {
   )
   assert.equal(model.totalAdded, 4)
   assert.equal(model.totalRemoved, 1)
+})
+
+test('message file change summary collapses sequential previews into one net file diff', () => {
+  const model = buildMessageFileChangeSummaryModel([
+    createPreview({
+      changeId: 'change-a1',
+      rootPath: '/repo',
+      path: '/repo/a.ts',
+      beforeContent: '',
+      afterContent: 'a\nb\n',
+    }),
+    createPreview({
+      changeId: 'change-a2',
+      rootPath: '/repo',
+      path: '/repo/a.ts',
+      beforeContent: 'a\nb\n',
+      afterContent: 'a\nc\n',
+    }),
+    createPreview({
+      changeId: 'change-a3',
+      rootPath: '/repo',
+      path: '/repo/a.ts',
+      beforeContent: 'a\nc\n',
+      afterContent: 'header\na\nc\n',
+    }),
+  ])
+
+  assert.equal(model.entries.length, 1)
+  assert.deepEqual(model.changeIds, ['change-a1', 'change-a2', 'change-a3'])
+  assert.deepEqual(
+    {
+      path: model.entries[0]?.path,
+      added: model.entries[0]?.added,
+      removed: model.entries[0]?.removed,
+      changeIds: model.entries[0]?.changeIds,
+      summaryCount: model.entries[0]?.diffSummaries.length,
+      rows: model.entries[0]?.diffSummaries[0]?.rows.map((row) => ({
+        kind: row.kind,
+        text: row.text,
+      })),
+    },
+    {
+      path: '/repo/a.ts',
+      added: 4,
+      removed: 0,
+      changeIds: ['change-a1', 'change-a2', 'change-a3'],
+      summaryCount: 1,
+      rows: [
+        { kind: 'add', text: 'header' },
+        { kind: 'add', text: 'a' },
+        { kind: 'add', text: 'c' },
+        { kind: 'add', text: '' },
+      ],
+    }
+  )
+  assert.equal(model.totalAdded, 4)
+  assert.equal(model.totalRemoved, 0)
 })
 
 test('message file change summary keeps display-only snapshots but excludes them from undo', () => {
@@ -293,6 +384,71 @@ test('message file change summary includes workspace checkpoint diffs as display
     ]
   )
   assert.equal(model.totalAdded, 3)
+  assert.equal(model.totalRemoved, 1)
+})
+
+test('message file change summary prefers checkpoint diff display for paths with live previews', () => {
+  const checkpointDiffs: WorkspaceCheckpointFileDiff[] = [
+    {
+      root: '/repo',
+      path: 'src/generated.ts',
+      status: 'modified',
+      additions: 2,
+      deletions: 1,
+      binary: false,
+      patch: [
+        'diff --git a/src/generated.ts b/src/generated.ts',
+        'index 1111111..2222222 100644',
+        '--- a/src/generated.ts',
+        '+++ b/src/generated.ts',
+        '@@ -1,3 +1,4 @@',
+        ' keep',
+        '-old',
+        '+new',
+        '+next',
+        ' tail',
+      ].join('\n'),
+    },
+  ]
+
+  const model = buildMessageFileChangeSummaryModel(
+    [
+      createPreview({
+        changeId: 'change-live',
+        rootPath: '/repo',
+        path: '/repo/src/generated.ts',
+        beforeContent: 'old\n',
+        afterContent: 'intermediate\n',
+      }),
+    ],
+    checkpointDiffs
+  )
+
+  assert.equal(model.entries.length, 1)
+  assert.deepEqual(model.changeIds, ['change-live'])
+  assert.deepEqual(
+    {
+      path: model.entries[0]?.path,
+      rootPath: model.entries[0]?.rootPath,
+      changeIds: model.entries[0]?.changeIds,
+      added: model.entries[0]?.added,
+      removed: model.entries[0]?.removed,
+      summaryCount: model.entries[0]?.diffSummaries.length,
+      diffKinds: model.entries[0]?.diffSummaries.flatMap((summary) =>
+        summary.rows.map((row) => row.kind)
+      ),
+    },
+    {
+      path: '/repo/src/generated.ts',
+      rootPath: '/repo',
+      changeIds: ['change-live'],
+      added: 2,
+      removed: 1,
+      summaryCount: 1,
+      diffKinds: ['context', 'remove', 'add', 'add', 'context'],
+    }
+  )
+  assert.equal(model.totalAdded, 2)
   assert.equal(model.totalRemoved, 1)
 })
 

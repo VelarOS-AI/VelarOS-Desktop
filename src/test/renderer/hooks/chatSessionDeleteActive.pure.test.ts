@@ -8,7 +8,12 @@ import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'
 
-import type { ChatSession } from '../../../renderer/src/hooks/chat/runtime/models/chatTypes'
+import type { ChatSession, ChatState } from '../../../renderer/src/hooks/chat/runtime/models/chatTypes'
+import {
+  createFolder,
+  createSession,
+  deleteFolderFromChatState,
+} from '../../../renderer/src/hooks/chat/state/session/chatSessionState'
 import {
   pickNextActiveSessionIdAfterDelete,
   shouldCreateSessionAfterDelete,
@@ -51,4 +56,38 @@ test('shouldCreateSessionAfterDelete when list empty or missing deleted kind', (
   assert.equal(shouldCreateSessionAfterDelete('dev', []), true)
   assert.equal(shouldCreateSessionAfterDelete('dev', [session('chat-1', 'chat')]), true)
   assert.equal(shouldCreateSessionAfterDelete('dev', [session('dev-2', 'dev')]), false)
+})
+
+test('deleteFolderFromChatState clears active folder instead of selecting another folder', () => {
+  const state: ChatState = {
+    folders: [
+      {
+        ...createFolder({ id: 'folder-active', kind: 'chat' }),
+        memberSessionIds: ['session-active'],
+        activeMemberSessionId: 'session-active',
+      },
+      {
+        ...createFolder({ id: 'folder-history', kind: 'chat' }),
+        memberSessionIds: ['session-history'],
+        activeMemberSessionId: 'session-history',
+      },
+    ],
+    sessions: [
+      createSession({ id: 'session-active', folderId: 'folder-active' }),
+      createSession({ id: 'session-history', folderId: 'folder-history' }),
+    ],
+    activeFolderId: 'folder-active',
+  }
+
+  const next = deleteFolderFromChatState(state, 'folder-active')
+
+  assert.deepEqual(
+    next.folders.map((folder) => folder.id),
+    ['folder-history']
+  )
+  assert.deepEqual(
+    next.sessions.map((entry) => entry.id),
+    ['session-history']
+  )
+  assert.equal(next.activeFolderId, '')
 })

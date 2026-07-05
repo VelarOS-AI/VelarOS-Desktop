@@ -30,6 +30,7 @@ import {
   type CdpSend,
   createDefaultCdpEmulationState,
 } from './BrowserCdpEmulation'
+import { BrowserCdpNetworkController } from './BrowserCdpNetworkController'
 import {
   captureCdpHeapSnapshot,
   CdpTraceCollector,
@@ -268,6 +269,31 @@ const webContentsEmulationHolds = new WeakMap<
   { state: BrowserPageDriverEmulationState; networkEnabled: boolean }
 >()
 
+/**
+ * 嵌入式页面的网络采集状态(同 emulation:随 WebContents 持久,不随瞬时 driver 实例)。
+ *
+ * driver 实例按调用临时创建,而网络记录 / Fetch 拦截规则要跨多次工具调用累积,所以控制器与
+ * 诊断缓冲挂在 WebContents 上。采集从首次网络操作起惰性建立(在此之前发生的请求不回填)。
+ */
+const webContentsNetworkHolds = new WeakMap<
+  electron.WebContents,
+  {
+    controller: BrowserCdpNetworkController
+    diagnostics: BrowserPageDiagnosticEntry[]
+    messageListener: (event: electron.Event, method: string, params: unknown) => void
+  }
+>()
+
+/** 嵌入式网络诊断缓冲上限,与外部 CDP driver 的诊断窗口一致。 */
+const MaxEmbeddedNetworkDiagnostics = 300
+
+function clampEmbeddedDiagnosticLimit(value: unknown): number {
+  const numberValue = Number(value)
+  if (!Number.isFinite(numberValue)) return 100
+
+  return Math.max(1, Math.min(MaxEmbeddedNetworkDiagnostics, Math.round(numberValue)))
+}
+
 class ElectronWebContentsBrowserPageDriver implements BrowserPageDriver {
   public readonly kind = 'webview'
 
@@ -284,8 +310,9 @@ class ElectronWebContentsBrowserPageDriver implements BrowserPageDriver {
 
   private detachDebugger(shouldDetach: boolean): void {
     if (!shouldDetach || this.webContents.isDestroyed()) return
-    // 模拟持有 debugger 时,临时操作不得 detach(否则 Emulation override 失效)。
+    // 模拟或网络采集持有 debugger 时,临时操作不得 detach(否则 override / 事件订阅失效)。
     if (webContentsEmulationHolds.has(this.webContents)) return
+    if (webContentsNetworkHolds.has(this.webContents)) return
     if (!this.webContents.debugger.isAttached()) return
     try {
       this.webContents.debugger.detach()
@@ -322,6 +349,92 @@ class ElectronWebContentsBrowserPageDriver implements BrowserPageDriver {
 
   public getEmulationState(): BrowserPageDriverEmulationState {
     return webContentsEmulationHolds.get(this.webContents)?.state ?? createDefaultCdpEmulationState()
+  }
+
+  /**
+   * 惰性建立嵌入式网络采集:持久 attach debugger、登记 message 监听把 Network/Fetch 事件路由进
+   * 共享控制器、enable Network domain。采集从首次网络操作起生效,与外部 CDP driver 共用同一套
+   * 记账 / 详情读取 / Fetch 拦截逻辑(BrowserCdpNetworkController)。
+   */
+  private async ensureNetworkHold(): Promise<{
+    controller: BrowserCdpNetworkController
+    diagnostics: BrowserPageDiagnosticEntry[]
+  }> {
+    if (!this.webContents.debugger.isAttached()) {
+      this.webContents.debugger.attach('1.3')
+    }
+    const existing = webContentsNetworkHolds.get(this.webContents)
+    if (existing) return existing
+
+    const diagnostics: BrowserPageDiagnosticEntry[] = []
+    const controller = new BrowserCdpNetworkController({
+      send: this.debuggerSend,
+      appendDiagnostic: (entry) => {
+        diagnostics.push(entry)
+        if (diagnostics.length > MaxEmbeddedNetworkDiagnostics) {
+          diagnostics.splice(0, diagnostics.length - MaxEmbeddedNetworkDiagnostics)
+        }
+      },
+      getCurrentUrl: () => this.webContents.getURL(),
+      getNetworkThrottling: () =>
+        webContentsEmulationHolds.get(this.webContents)?.state.networkThrottling ?? 'none',
+    })
+    const messageListener = (
+      _event: electron.Event,
+      method: string,
+      params: unknown
+    ): void => {
+      controller.handleCdpEvent(method, params)
+    }
+    this.webContents.debugger.on('message', messageListener)
+    const hold = { controller, diagnostics, messageListener }
+    webContentsNetworkHolds.set(this.webContents, hold)
+    await controller.enableNetworkCapture()
+    return hold
+  }
+
+  public async configureNetwork(
+    options: BrowserNetworkControlOptions
+  ): Promise<BrowserPageDriverNetworkControlState> {
+    const hold = await this.ensureNetworkHold()
+    return hold.controller.configureNetwork(options)
+  }
+
+  public async readNetworkResponseBody(
+    options: BrowserNetworkResponseBodyOptions
+  ): Promise<BrowserPageDriverNetworkResponseBodyResult> {
+    const hold = await this.ensureNetworkHold()
+    return hold.controller.readNetworkResponseBody(options)
+  }
+
+  public async readNetworkRequestDetails(
+    options: BrowserNetworkRequestDetailsOptions
+  ): Promise<BrowserPageDriverNetworkRequestDetailsResult> {
+    const hold = await this.ensureNetworkHold()
+    return hold.controller.readNetworkRequestDetails(options)
+  }
+
+  public async waitForNetworkIdle(options: BrowserPageDriverNetworkIdleOptions): Promise<void> {
+    const hold = await this.ensureNetworkHold()
+    await hold.controller.waitForNetworkIdle(options)
+  }
+
+  /**
+   * 返回已采集的网络诊断(list_network_events 的嵌入式数据源)。
+   * 网络采集未建立时返回空;控制台诊断走 session.diagnostics,由数据引擎合并。
+   */
+  public readDiagnostics(
+    options: BrowserPageDriverDiagnosticsOptions
+  ): BrowserPageDiagnosticEntry[] {
+    const hold = webContentsNetworkHolds.get(this.webContents)
+    if (!hold) return []
+
+    const limit = clampEmbeddedDiagnosticLimit(options.limit)
+    const entries = hold.diagnostics.slice(-limit)
+    if (options.clear) {
+      hold.diagnostics.splice(0, hold.diagnostics.length)
+    }
+    return entries
   }
 
   public async startTracing(): Promise<void> {

@@ -89,7 +89,14 @@ const browserHandleDialog = defineBrowserTool<{
   suitable: ['页面出现 alert、confirm 或 prompt 弹窗阻塞自动化。'],
   forbidden: ['不要在无 pending dialog 时调用。'],
   usage: ['accept=true 确认；accept=false 取消；prompt 可传 promptText。'],
-  examples: [{ accept: true }],
+  examples: [
+    // 确认 alert/confirm
+    { accept: true },
+    // 取消/拒绝
+    { accept: false },
+    // 给 prompt 弹窗填值并确认
+    { accept: true, promptText: 'VelarOS' },
+  ],
   notes: ['可先调用 browser_list_pending_events 获取 eventId。'],
   schema: z.object({
     eventId: z.string().optional().describe(

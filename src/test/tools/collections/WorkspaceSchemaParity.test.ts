@@ -19,11 +19,9 @@ import {
 
 import { workspaceKernelTools } from '../../../main/tools/collections/workspace/Kernel.tool'
 import {
-  WorkspaceAmendEditSchema,
   WorkspaceCommitEditSchema,
   WorkspaceEditOperationSchema,
   WorkspacePrepareEditOperationItemSchema,
-  WorkspacePrepareEditSchema,
   WorkspaceToolDescriptionDetail,
 } from '../../../main/tools/collections/workspace/KernelToolShared'
 import { workspaceDesktopInputSchemas } from '../../../main/tools/collections/workspace/workspaceDesktopExtensions'
@@ -36,9 +34,6 @@ import {
 const expectedDesktopSchemas = {
   ...workspaceDesktopInputSchemas,
   [wsTool.edit]: WorkspaceCommitEditSchema,
-  [wsTool.prepareEdit]: WorkspacePrepareEditSchema,
-  [wsTool.amendEdit]: WorkspaceAmendEditSchema,
-  [wsTool.commitEdit]: WorkspaceCommitEditSchema,
 } as const
 
 const DesktopWorkspaceDescriptionOverrides = new Set<string>([
@@ -48,8 +43,24 @@ const DesktopWorkspaceDescriptionOverrides = new Set<string>([
   wsTool.edit,
 ])
 
+// 名字常量保留(package/内核层仍用)但已不再注册成 desktop 工具的：commitEdit(并入 ws_edit)、
+// status/resolveTarget/buildEvidence(零使用的内核状态与 EvidencePack 仪式，已从模型暴露面删除)。
+const UnregisteredDesktopWorkspaceTools = new Set([
+  wsTool.runCommand,
+  wsTool.commitEdit,
+  wsTool.status,
+  wsTool.resolveTarget,
+  wsTool.buildEvidence,
+  // run_batch 已删（DAG 编排复杂又不灵活，原子多文件改动走 ws_edit 一次多操作）。
+  wsTool.runBatch,
+  // prepare/amend/apply/validate(两步预备→提交仪式 + 无实义校验)已删，价值并入 ws_edit 的原子 operations。
+  wsTool.prepareEdit,
+  wsTool.amendEdit,
+  wsTool.applyEdit,
+  wsTool.validate,
+])
 const KernelWorkspaceToolNames = Object.values(wsTool).filter(
-  (toolName) => toolName !== wsTool.runCommand
+  (toolName) => !UnregisteredDesktopWorkspaceTools.has(toolName)
 )
 const KernelWorkspacePackageToolNames = KernelWorkspaceToolNames.filter(
   (toolName) => toolName !== wsTool.edit

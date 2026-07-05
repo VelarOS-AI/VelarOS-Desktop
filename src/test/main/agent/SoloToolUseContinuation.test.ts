@@ -59,7 +59,6 @@ test('runSoloToolUseContinuation marks bootstrap discovery and continues after t
       assert.equal(inputExecutor, executor)
       targetHistory.push({ role: 'assistant', content: 'tool result' })
     },
-    autoVerificationMode: 'quick',
     toolContext: {},
     tickLoopReminders: async () => ['after tool reminder'],
     windDownInjected: false,
@@ -94,7 +93,6 @@ test('runSoloToolUseContinuation completes when wind-down margin is exhausted', 
     appendToolResultsToHistory: async () => {
       history.push({ role: 'assistant', content: 'tool result' })
     },
-    autoVerificationMode: 'off',
     toolContext: {},
     tickLoopReminders: async () => [],
     windDownInjected: true,
@@ -130,7 +128,6 @@ test('runSoloToolUseContinuation ignores wind-down margin when turn cap is disab
     appendToolResultsToHistory: async () => {
       history.push({ role: 'assistant', content: 'tool result' })
     },
-    autoVerificationMode: 'off',
     toolContext: {},
     tickLoopReminders: async () => [],
     windDownInjected: true,

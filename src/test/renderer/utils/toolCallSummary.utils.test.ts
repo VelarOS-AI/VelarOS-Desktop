@@ -342,15 +342,11 @@ test('tool group previews dedupe repeated activity labels', () => {
 
 test('tool summary file-change detection mirrors renderer file change tools', () => {
   // @velaros/workspace kernel transaction tools
-  assert.equal(isFileChangeToolName('ws_commit_edit'), true)
-  assert.equal(isFileChangeToolName('ws_apply_edit'), true)
+  assert.equal(isFileChangeToolName('ws_edit'), true)
   assert.equal(isFileChangeToolName('ws_rollback'), true)
-  assert.equal(isFileChangeToolName('ws_run_batch'), true)
   assert.equal(isFileChangeToolName('move_file'), true)
   // these are no longer file-change tools (removed or reclassified)
   assert.equal(isFileChangeToolName('write_file'), false)
   assert.equal(isFileChangeToolName('edit_file'), false)
-  assert.equal(isFileChangeToolName('ws_prepare_edit'), false)
-  assert.equal(isFileChangeToolName('ws_validate'), false)
   assert.equal(isFileChangeToolName('read_file'), false)
 })

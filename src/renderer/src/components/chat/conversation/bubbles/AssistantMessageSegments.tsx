@@ -248,16 +248,9 @@ function AssistantMessageSegmentsInner({
     []
   )
 
-  const visibleMessageRenderSegments = useMemo(() => {
-    const gateLimit = getStreamingThinkingRevealGateSegmentLimit(messageRenderSegments, {
-      isStreaming,
-      completedThinkingSegmentKeys: completedStreamingThinkingSegmentKeys,
-    })
-
-    return gateLimit === messageRenderSegments.length
-      ? messageRenderSegments
-      : messageRenderSegments.slice(0, gateLimit)
-  }, [completedStreamingThinkingSegmentKeys, isStreaming, messageRenderSegments])
+  // 不再因「思考块还在流式揭示」而隐藏其后的工具调用/内容——用户明确不需要这种隐藏。
+  // 思考块自身仍按流式动画揭示，但下方的工具卡与文本照常即时展示。
+  const visibleMessageRenderSegments = messageRenderSegments
 
   const responseDurationMs = useMemo(
     () =>

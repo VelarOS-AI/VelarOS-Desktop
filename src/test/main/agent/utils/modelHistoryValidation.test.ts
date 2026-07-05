@@ -14,6 +14,7 @@ import {
   buildContextOSGeneratedAssistantMessage,
   createInternalFollowUpMessage,
   sanitizeHistoryForProvider,
+  stripOrphanToolResultParts,
   validateModelHistoryForProvider,
 } from '@velaros/agent-runtime'
 import { AppError } from '@velaros/core/error'
@@ -413,4 +414,55 @@ test('validateModelHistoryForProvider rejects orphan tool results', () => {
   assert.equal(validation.valid, false)
   assert.ok(validation.issues.some((issue) => issue.message.includes('孤儿 tool-result')))
   assert.ok(validation.issues.some((issue) => issue.message.includes('没有匹配的待处理 tool-call')))
+})
+
+test('stripOrphanToolResultParts removes a stray orphan result part co-located with a valid result', () => {
+  // 复现 reverify1 的实际形态：流中止后，同一条 tool 消息里既有合法结果(call_valid)
+  // 又混入了一个孤儿结果(call_orphan，对应 assistant tool-call 已丢)。只单靠 sanitizeHistory
+  // 无法剥掉这个片段；strip 后历史应通过校验。
+  const history: ModelMessage[] = [
+    { role: 'user', content: 'go' },
+    {
+      role: 'assistant',
+      content: [
+        { type: 'tool-call', toolCallId: 'call_valid', toolName: 'ws_read', input: { path: 'a.js' } },
+      ],
+    },
+    {
+      role: 'tool',
+      content: [
+        { type: 'tool-result', toolCallId: 'call_valid', toolName: 'ws_read', output: { type: 'text', value: '{"ok":true}' } },
+        { type: 'tool-result', toolCallId: 'call_orphan', toolName: 'ws_edit', output: { type: 'text', value: '{"ok":true}' } },
+      ],
+    },
+    { role: 'user', content: 'continue' },
+  ]
+
+  const stripped = stripOrphanToolResultParts(history)
+  assert.equal(stripped.changedMessages, 1)
+
+  const toolMessage = stripped.history.find((message) => message.role === 'tool')
+  assert.ok(toolMessage && Array.isArray(toolMessage.content))
+  assert.equal((toolMessage!.content as unknown[]).length, 1)
+
+  // 剥离后应满足 provider 校验（合法配对保留、孤儿片段已清）。
+  assert.equal(validateModelHistoryForProvider(stripped.history).valid, true)
+})
+
+test('stripOrphanToolResultParts drops a tool message that is entirely orphan', () => {
+  const history: ModelMessage[] = [
+    { role: 'user', content: 'go' },
+    {
+      role: 'tool',
+      content: [
+        { type: 'tool-result', toolCallId: 'call_orphan', toolName: 'ws_edit', output: { type: 'text', value: '{"ok":true}' } },
+      ],
+    },
+    { role: 'user', content: 'continue' },
+  ]
+
+  const stripped = stripOrphanToolResultParts(history)
+  assert.equal(stripped.changedMessages, 1)
+  assert.equal(stripped.history.some((message) => message.role === 'tool'), false)
+  assert.equal(validateModelHistoryForProvider(stripped.history).valid, true)
 })

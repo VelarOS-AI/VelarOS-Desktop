@@ -431,8 +431,14 @@ const browserExtract = defineBrowserTool<z.input<typeof browserExtractSchema>>({
   protocol: ['分页提取会点击下一页，先确认当前页面处于列表第一页。'],
   usage: ['传 action 选择 table、list、paginate 或 content，再传该动作需要的字段。'],
   examples: [
+    // 提取正文为 markdown
     { action: 'content', format: 'markdown', save: true },
+    // 提取表格为结构化行
     { action: 'table', maxRows: 200 },
+    // 按重复容器 selector 提取列表项
+    { action: 'list', selector: '.result', maxItems: 50 },
+    // 跨分页收集列表：从第一页开始，点击下一页
+    { action: 'paginate', selector: '.result', maxPages: 3, maxItemsPerPage: 40 },
   ],
   notes: ['这是 browser 页面结构化提取的唯一公开入口；内部仍按 action 复用有界提取实现。'],
   schema: browserExtractSchema,

@@ -285,11 +285,11 @@ test('CodingSessionTracker tracks exact tool schema load requests separately fro
 
   assert.deepEqual(tracker.getBudgetOverrideToolNames(), [])
 
-  tracker.enableToolNames(['ws_build_evidence', 'ws_read'])
+  tracker.enableToolNames(['ws_search', 'ws_read'])
   tracker.enableToolNames(['ws_read'])
 
   assert.deepEqual(tracker.getBudgetOverrideToolNames(), [
-    'ws_build_evidence',
+    'ws_search',
     'ws_read',
   ])
 })

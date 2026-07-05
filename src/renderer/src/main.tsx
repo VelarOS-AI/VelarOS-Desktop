@@ -1,4 +1,4 @@
-/** 须最先加载：后续 import 的依赖链可能在模块顶层使用 Log / isBoolean 等全局注入。 */
+/** 须最先加载：后续 import 的依赖链可能在模块顶层使用 Log 等全局注入。 */
 /** Electron 渲染进程入口：配置日志、挂载根组件。 */
 import '@shared/extensions'
 

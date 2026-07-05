@@ -5,7 +5,6 @@ import type {
   ToolAllocatorRequest,
 } from '@velaros/agent-runtime'
 import type {
-  AutoVerificationMode,
   CapabilityAutoApprovalNotice,
   ChatPromptFeatureId,
   RunProfileSelectionId,
@@ -73,10 +72,8 @@ export interface ToolCodingSessionApi {
   getConfirmedRiskScopes?: () => string[]
   /** 运行时提醒调度器（声明式 producer）；调用方应配合 finalizeReminderConsumeResult 同步 tracker 标记。 */
   getReminderScheduler: () => RuntimeReminderScheduler
-  /** 组装一次 producer 评估所需的输入；可选传入自动验证模式供 remind 类 producer 使用。 */
-  buildReminderInput: (options?: {
-    autoVerificationMode?: AutoVerificationMode
-  }) => RuntimeReminderInput
+  /** 组装一次 producer 评估所需的输入。 */
+  buildReminderInput: () => RuntimeReminderInput
   /**
    * 在成功 consume 调度器结果后调用：根据 producerId 同步 reminderIssuedForVersion /
    * verificationReminderIssued 等 tracker 旁路状态（与 per-edit-version scope 互补）。

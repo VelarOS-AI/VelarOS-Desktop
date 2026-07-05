@@ -36,7 +36,10 @@ import { useI18n } from '@/i18n'
 import { SidebarHeader } from './sidebar/SidebarHeader'
 import { SidebarNavigation } from './sidebar/SidebarNavigation'
 import { SidebarSessionList } from './sidebar/SidebarSessionList'
-import type { SidebarControl } from './sidebar/sidebarSessionList.shared'
+import {
+  isSidebarSessionRenameAllowed,
+  type SidebarControl,
+} from './sidebar/sidebarSessionList.shared'
 import { SidebarSessionWorkspaceIcon } from './sidebar/SidebarSessionWorkspaceIcon'
 
 import styles from '@/styles/components/shell/Sidebar.module.css'
@@ -128,14 +131,15 @@ export function Sidebar({ control }: SidebarProps): ReactElement {
     editingSessionId,
     editingItemId,
     editingTitle,
-    openMenuItemId,
     setEditingTitle,
     beginRename,
     commitRename,
     cancelRename,
-    toggleMenu,
-    closeMenu,
   } = useSidebarSessionState({
+    canRenameSession: (sessionId) => {
+      const session = chatSessionList.sessions.find((item) => item.memberSessionId === sessionId)
+      return !!session && isSidebarSessionRenameAllowed(session)
+    },
     renameSession: chatSessionList.renameSession,
   })
   const routeToDefaultPage = (): void => {
@@ -172,7 +176,6 @@ export function Sidebar({ control }: SidebarProps): ReactElement {
     editingSessionId,
     editingItemId,
     editingTitle,
-    openMenuItemId,
   }
   const activePageDefinition = getPageDefinition(activePageId)
   const sessionPane = resolveSidebarSessionPane({
@@ -226,8 +229,6 @@ export function Sidebar({ control }: SidebarProps): ReactElement {
     onCommitRename: commitRename,
     onCancelRename: cancelRename,
     onEditingTitleChange: setEditingTitle,
-    onToggleMenu: toggleMenu,
-    onCloseMenu: closeMenu,
   }
 
   return (

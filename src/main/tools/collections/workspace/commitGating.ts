@@ -81,6 +81,20 @@ export async function executeCommitEditWithGating(options: ExecuteCommitEditOpti
   const { kernel, ctx, input, shouldAutoApply, shouldAutoFix, splitMode } = options
   const { checks, postconditions, ...prepareInput } = input
 
+  // 空 operations 是无意义调用，且极易是模型误把「空 operations + confirmRisk」当成「确认上一次
+  // needs_model_review」——但本工具是无状态的，不保留上一次的待提交事务，空提交会静默写不了盘。
+  // 明确拦截并把正确恢复路径告诉模型，而不是返回一个 changed:true 的幻影成功。
+  if (prepareInput.operations.length === 0) return buildModelReviewResult(wsTool.commitEdit, ['operations 为空：没有任何编辑操作可提交。'], {
+      changedFiles: [],
+      changedLines: 0,
+      message:
+        `operations 为空，工具没有写盘。${wsTool.edit}/${wsTool.commitEdit} 是无状态的：它不会保留上一次 needs_model_review 的待提交事务。要写盘，请带上**相同的 operations** 再次调用，并加 confirmRisk: true。`,
+      nextActions: [
+        `确认上次 diff 无误后：用与上次**完全相同的 operations** 加 confirmRisk: true 重新调用 ${wsTool.edit} 即可写盘。`,
+        '不要用空 operations「确认」上一次的审核——那不会提交任何东西。',
+      ],
+    })
+
   const { checks: validationChecks, deferredFinalizerChecks } =
     await resolveCommitValidationChecks(kernel, checks)
   const pendingGroups = splitCommitOperations(prepareInput.operations, splitMode)
@@ -233,6 +247,20 @@ export async function executeCommitEditWithGating(options: ExecuteCommitEditOpti
   if (!reviewReasons.isEmpty && !input.confirmRisk) return buildModelReviewResult(wsTool.commitEdit, uniqueValues(reviewReasons), {
       ...baseResult,
       editBudget: optionalWhen(!overBudget.isEmpty, buildEditBudgetGuidance(overBudget)),
+      // 纯风险/建议类审核（非超预算、非校验失败）：diff 已备好并通过校验，模型只需带**相同的
+      // operations** 加 confirmRisk 重提交即可写盘。默认文案偏向 amend/拆小，会误导模型用空
+      // operations 去「确认」，所以这里覆盖成明确的 confirmRisk 重提交指引。
+      ...(overBudget.isEmpty
+        ? {
+            message:
+              `本次编辑已通过校验，仅因风险需要模型确认；工具尚未写盘。确认 diff 无误后，用**相同的 operations** 加 confirmRisk: true 重新调用 ${wsTool.edit} 即可写盘。`,
+            nextActions: [
+              `确认无误：用与本次**完全相同的 operations** 加 confirmRisk: true 重新调用 ${wsTool.edit}（不要用空 operations，空 operations 不会提交任何东西）。`,
+              '需要改动：调整 operations 后重新提交。',
+              `需要人工分步审阅：改用 ${wsTool.prepareEdit} → ${wsTool.diff}/${wsTool.validate} → ${wsTool.applyEdit}。`,
+            ],
+          }
+        : {}),
     })
 
   const applyResults: ApplyResult[] = []

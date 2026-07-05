@@ -25,7 +25,7 @@ test('SoloProfile hides workspace tools once browser mode is active', () => {
       'enter_browser_site',
       'browser_inspect_page',
       'ws_read',
-      'ws_apply_edit',
+      'ws_edit',
       'ws_run_command',
       'get_system_overview',
     ],

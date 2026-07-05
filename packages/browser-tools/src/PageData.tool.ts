@@ -93,7 +93,12 @@ const browserEvaluateScript = defineBrowserTool<BrowserEvaluateScriptInput>({
     ],
   protocol: ['先判断是否有专用工具；必须执行脚本时限制 timeoutMs 和 maxResultChars。'],
   usage: ['传 script；按脚本形态选择 mode。'],
-  examples: [{ script: "document.title", mode: "expression" }],
+  examples: [
+    // 单表达式：mode=expression，直接返回表达式的值
+    { script: 'document.title', mode: 'expression' },
+    // 多语句/需要 return：mode=function-body
+    { script: 'const els = document.querySelectorAll("a"); return els.length', mode: 'function-body', maxResultChars: 2000 },
+  ],
   notes: ['结果会结构化序列化并裁剪。'],
   schema: browserEvaluateScriptSchema,
   surfaces: {

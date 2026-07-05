@@ -1,3 +1,8 @@
+import {
+  BrowserSpaceExcludedResidentToolNames,
+  BrowserSpaceResidentToolNames,
+  ProjectSpaceResidentToolNames,
+} from '@velaros/core/constants/residentTools'
 import { expandToolSpaceCategoryList } from '@velaros/core/constants/toolSpacePolicy'
 import { WorkspaceKernelToolNames } from '@velaros/core/constants/workspaceToolNames'
 import type { RunProfileId, ToolCategoryId, ToolDescriptor } from '@velaros/core/types'
@@ -49,6 +54,16 @@ export interface ResolveCapabilityPageFaultsInput {
 
 class CapabilityRunPlanner {
   private readonly workspaceExecuteCommandToolName = 'ws_run_command'
+  /** browser space 一进来就常驻的核心工具(仅在 browser 类别启用时 materialize)。 */
+  private readonly browserSpaceResidentToolNames: readonly string[] =
+    BrowserSpaceResidentToolNames
+  /** browser space 要从默认常驻集剔除的项目 setup 工具(仍可 tool_map 发现/page-in)。 */
+  private readonly browserSpaceExcludedResidentToolNameSet = new Set<string>(
+    BrowserSpaceExcludedResidentToolNames
+  )
+  /** project space 一进来就常驻的核心工作集(仅在 workspace 类别启用时 materialize)。 */
+  private readonly projectSpaceResidentToolNames: readonly string[] =
+    ProjectSpaceResidentToolNames
   private readonly workspaceCoreProtectedToolNames = new Set<string>([
     WorkspaceKernelToolNames.status,
     WorkspaceKernelToolNames.read,
@@ -94,13 +109,40 @@ class CapabilityRunPlanner {
     })
     const protectedToolNames = toolArtifacts.protectedToolNames
     const enabledToolDescriptors = toolArtifacts.enabledToolDescriptors
-    const baseAllowedToolNames = resolveSoloLoopTools({
+    const rawBaseAllowedToolNames = resolveSoloLoopTools({
       configuredTools: input.configuredTools,
       roleAllowedTools: input.roleAllowedTools,
       enabledToolNames: toolArtifacts.enabledToolNames,
     })
+    // browser space 正向编排常驻集:注入 browser 核心工具、剔除泄漏进来的项目 setup 工具。
+    const browserSpaceResidency = this.resolveBrowserSpaceResidency({
+      browserSpaceActive: input.enabledToolCategoryIds.includes('browser'),
+      baseAllowedToolNames: rawBaseAllowedToolNames,
+      enabledToolNames: toolArtifacts.enabledToolNames,
+    })
+    // project space 正向编排常驻集:项目空间无条件注入 workspace 核心工作集(读/搜/列/看/写/跑),
+    // 免去每次先 tool_map→tool_replace 换入 workspace 能力的仪式。
+    const projectSpaceResidency = this.resolveProjectSpaceResidency({
+      projectSpaceActive: input.hasWorkspaceRoot,
+      baseAllowedToolNames: browserSpaceResidency.baseAllowedToolNames,
+      enabledToolNames: toolArtifacts.enabledToolNames,
+    })
+    const baseAllowedToolNames = projectSpaceResidency.baseAllowedToolNames
+    // browser / project 核心工具进 protected,保证预算收紧时也不被换出(它们正是各自空间的主体)。
+    const spaceResidentToolNames = [
+      ...browserSpaceResidency.browserResidentToolNames,
+      ...projectSpaceResidency.projectResidentToolNames,
+    ]
+    const effectiveProtectedToolNames = spaceResidentToolNames.isEmpty
+      ? protectedToolNames
+      : [
+          ...new Set([
+            ...protectedToolNames,
+            ...spaceResidentToolNames,
+          ]),
+        ]
     const exposure = applyRunProfileToolExposure(baseAllowedToolNames, input.runProfile, {
-      protectedTools: protectedToolNames,
+      protectedTools: effectiveProtectedToolNames,
       toolDescriptors: enabledToolDescriptors,
       toolSchemaChars: input.toolSchemaChars,
       maxToolSchemaCharsOverride: input.toolSchemaCharBudget,
@@ -122,7 +164,7 @@ class CapabilityRunPlanner {
     const plan: CapabilityRunPlan = {
       requestedCategories: bootstrap.pageInCategories,
       enabledCategories: nextEnabledCategoryIds,
-      protectedToolNames,
+      protectedToolNames: effectiveProtectedToolNames,
       baseAllowedToolNames,
       residentToolNames: exposure.allowedTools,
       droppedToolNames: exposure.droppedTools,
@@ -138,6 +180,72 @@ class CapabilityRunPlanner {
     }
 
     return plan
+  }
+
+  /**
+   * 按空间正向编排 browser space 的常驻集。
+   *
+   * 全局 bootstrap 列表(roleAllowedTools)不含 browser 工具、却含被覆盖进 'general' 的
+   * workspace_roots/workspace_add_root。进入 browser space 时:注入实际已启用的 browser 核心
+   * 工具作为常驻,并剔除泄漏进来的项目 setup 工具。browserSpaceActive 用 'browser' 类别是否
+   * 启用判断——该类别 scope=browser、tier=space-base,只在 browser space 自动启用,是可靠代理。
+   */
+  private resolveBrowserSpaceResidency(input: {
+    browserSpaceActive: boolean
+    baseAllowedToolNames: string[]
+    enabledToolNames: readonly string[]
+  }): { baseAllowedToolNames: string[]; browserResidentToolNames: string[] } {
+    if (!input.browserSpaceActive) return {
+        baseAllowedToolNames: input.baseAllowedToolNames,
+        browserResidentToolNames: [],
+      }
+
+    const enabledToolNameSet = new Set(input.enabledToolNames)
+    // 只 materialize 真正注册/启用的 browser 核心工具,未注册的名字静默跳过。
+    const browserResidentToolNames = this.browserSpaceResidentToolNames.filter((toolName) =>
+      enabledToolNameSet.has(toolName)
+    )
+    // 剔除泄漏进 browser space 的项目 setup 工具;它们仍在 enabledToolNames 里,可被 tool_map
+    // 发现、按需 page-in,只是不再默认占用可见工具位。
+    const baseWithoutExcluded = input.baseAllowedToolNames.filter(
+      (toolName) => !this.browserSpaceExcludedResidentToolNameSet.has(toolName)
+    )
+    return {
+      baseAllowedToolNames: [...new Set([...baseWithoutExcluded, ...browserResidentToolNames])],
+      browserResidentToolNames,
+    }
+  }
+
+  /**
+   * 按空间正向编排 project space 的常驻集。
+   *
+   * 全局 bootstrap 列表按 run profile 分档(tiny 只有 ws_edit、ws_run_command 要 balanced 才常驻、
+   * ws_list_files/ws_file_stat 根本不常驻),导致项目空间在低推理档下也得先 tool_map→tool_replace
+   * 换入 workspace 能力才能干活。项目空间的本职就是读写执行,这里无条件把 workspace 核心工作集
+   * 拉成常驻(仅注入真正注册/启用的工具),不再依赖 profile 分档。projectSpaceActive 用
+   * hasWorkspaceRoot 判断——有项目 root 即项目空间(见 access-policy)。
+   */
+  private resolveProjectSpaceResidency(input: {
+    projectSpaceActive: boolean
+    baseAllowedToolNames: string[]
+    enabledToolNames: readonly string[]
+  }): { baseAllowedToolNames: string[]; projectResidentToolNames: string[] } {
+    if (!input.projectSpaceActive) return {
+        baseAllowedToolNames: input.baseAllowedToolNames,
+        projectResidentToolNames: [],
+      }
+
+    const enabledToolNameSet = new Set(input.enabledToolNames)
+    // 只 materialize 真正注册/启用的 workspace 核心工具,未注册的名字静默跳过。
+    const projectResidentToolNames = this.projectSpaceResidentToolNames.filter((toolName) =>
+      enabledToolNameSet.has(toolName)
+    )
+    return {
+      baseAllowedToolNames: [
+        ...new Set([...input.baseAllowedToolNames, ...projectResidentToolNames]),
+      ],
+      projectResidentToolNames,
+    }
   }
 
   public resolveToolCategoriesForExposure<TTool extends { name: string }>(input: {

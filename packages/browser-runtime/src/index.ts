@@ -11,6 +11,10 @@ export {
   createDefaultCdpEmulationState,
   syncCdpNetworkConditions,
 } from './BrowserCdpEmulation'
+export {
+  BrowserCdpNetworkController,
+  type BrowserCdpNetworkControllerDeps,
+} from './BrowserCdpNetworkController'
 export { BrowserDiagnosticsRecorder } from './BrowserDiagnosticsRecorder'
 export { BrowserDragTargetScriptBuilder } from './BrowserDragTargetScriptBuilder'
 export { BrowserElementQueryScriptBuilder } from './BrowserElementQueryScriptBuilder'

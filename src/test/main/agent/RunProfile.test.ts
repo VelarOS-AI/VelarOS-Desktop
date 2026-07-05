@@ -442,11 +442,9 @@ test('applyRunProfileToolExposure keeps workspace transaction protocol discovera
     'ws_edit',
     'ws_prepare_edit',
     'ws_amend_edit',
-    'ws_commit_edit',
     'ws_apply_edit',
     'ws_validate',
     'ws_rollback',
-    'ws_run_batch',
   ]
   const descriptors = tools.map((name) =>
     toolDescriptor(name, {
@@ -463,11 +461,9 @@ test('applyRunProfileToolExposure keeps workspace transaction protocol discovera
   for (const transactionTool of [
     'ws_prepare_edit',
     'ws_amend_edit',
-    'ws_commit_edit',
     'ws_apply_edit',
     'ws_validate',
     'ws_rollback',
-    'ws_run_batch',
   ]) {
     assert.equal(
       result.allowedTools.includes(transactionTool),
@@ -483,7 +479,6 @@ test('applyRunProfileToolExposure keeps workspace transaction protocol discovera
   })
 
   assert.ok(prepared.allowedTools.includes('ws_prepare_edit'))
-  assert.equal(prepared.allowedTools.includes('ws_commit_edit'), false)
 })
 
 test('applyRunProfileToolExposure keeps uncommon tools discoverable until prepared', () => {
@@ -730,7 +725,7 @@ test('run profiles act as full run profile presets', () => {
       requestPolicy: {
         temperature: 0.2,
         topP: 0.9,
-        maxOutputTokens: 32_768,
+        maxOutputTokens: 16_384,
       },
       autoCategories: [],
     }
@@ -753,7 +748,7 @@ test('run profiles act as full run profile presets', () => {
   assert.equal(RunProfileDefinitions.balanced.budget.maxToolCount, 160)
   assert.equal(RunProfileDefinitions.balanced.budget.maxSystemPromptChars, 220_000)
   assert.equal(RunProfileDefinitions.balanced.budget.maxToolSchemaChars, 360_000)
-  assert.equal(RunProfileDefinitions.balanced.defaults.modelRequestPolicy.maxOutputTokens, 32_768)
+  assert.equal(RunProfileDefinitions.balanced.defaults.modelRequestPolicy.maxOutputTokens, 16_384)
   assert.equal(RunProfileDefinitions.expanded.budget.maxToolCount, null)
   assert.equal(RunProfileDefinitions.expanded.budget.maxSystemPromptChars, null)
   assert.equal(RunProfileDefinitions.expanded.budget.maxToolSchemaChars, null)

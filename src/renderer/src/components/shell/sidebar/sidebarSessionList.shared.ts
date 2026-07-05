@@ -1,6 +1,7 @@
 import type { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 
 import type { ChatSessionListItem } from '@hooks/chat'
+import { isWorkspaceSessionRenameAllowed } from '@hooks/chat/runtime/models/chatSessionRenamePolicy'
 import type { SidebarFolderGroup } from '@hooks/chat/runtime/hooks/useChat/chatSessionListItems.pure'
 import type { PageDefinition, PageId, PageSessionKind } from '@/config/pages.config'
 
@@ -42,7 +43,6 @@ export interface SidebarSessionListState {
   editingSessionId?: string
   editingItemId?: string
   editingTitle: string
-  openMenuItemId?: string
 }
 
 export interface SidebarSessionListActions {
@@ -60,8 +60,6 @@ export interface SidebarSessionListActions {
   onCommitRename: () => void
   onCancelRename: () => void
   onEditingTitleChange: (title: string) => void
-  onToggleMenu: (itemId: string) => void
-  onCloseMenu: () => void
 }
 
 export interface SidebarSessionListControl {
@@ -100,4 +98,10 @@ export function getSidebarSessionDisplayTitle(
   if (workspaceTitle.isBlank || workspaceTitle === sessionTitle) return sessionTitle
 
   return `${sessionTitle} - ${workspaceTitle}`
+}
+
+export function isSidebarSessionRenameAllowed(
+  session: Pick<ChatSessionListItem, 'workspaceSpace'>
+): boolean {
+  return isWorkspaceSessionRenameAllowed({ space: session.workspaceSpace })
 }

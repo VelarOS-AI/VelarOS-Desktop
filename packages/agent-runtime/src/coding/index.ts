@@ -8,9 +8,7 @@ export type {
   TickLoopRemindersArgs,
 } from './AutoVerification'
 export {
-  resolveAutoVerificationGoal,
   runAutomaticVerification,
-  shouldAutoRunVerification,
   shouldBlockOnVerificationState,
   shouldRequestVerificationReminder,
   tickLoopReminders,

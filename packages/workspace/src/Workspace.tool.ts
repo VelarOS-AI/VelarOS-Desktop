@@ -48,7 +48,16 @@ const WorkspaceAgentToolSpecs: AgentToolSpec[] = [
     suitable: ['需要读取已定位文件的有界正文窗口。', '编辑前需要取得最新 revision。'],
     forbidden: ['不要用于路径发现或正文搜索。', '不要默认无界读取整文件。'],
     usage: [C.boundedRead, '读取单文件传 path: "..."，读取多个文件传 path: ["...", "..."]。'],
-    examples: [{ path: 'src/app.ts', range: { startLine: 1, endLine: 120 }, maxBytes: 40000 }],
+    examples: [
+      // 单文件按行范围读
+      { path: 'src/app.ts', range: { startLine: 1, endLine: 120 }, maxBytes: 40000 },
+      // 一次读多个文件（path 传数组）
+      { path: ['src/a.ts', 'src/b.ts'], maxBytes: 20000 },
+      // 读较小整文件：不传 range，用 maxChars/maxBytes 兜住预算
+      { path: 'src/config.ts', maxChars: 8000 },
+      // 读尾部：只给 startLine（不给 endLine）= 从该行读到文件末尾
+      { path: 'src/app.ts', range: { startLine: 400 }, maxBytes: 20000 },
+    ],
     notes: ['结果统一返回 { count, files }，files 内每项是单文件 read 结果。', C.revisionGuard],
     schema: readInputSchema,
     execute: executeWorkspaceRead,
@@ -73,7 +82,21 @@ const WorkspaceAgentToolSpecs: AgentToolSpec[] = [
     forbidden: ['不要用它搜索文件正文。', '不要递归遍历时省略限制。'],
     usage: ['用 path、recursive、maxDepth、maxFiles 和 include/exclude 控制范围。'],
     examples: [
+        // 按 glob 递归找（如所有测试文件）：递归必须给 maxDepth + maxFiles
         { path: 'src', include: ['**/*.test.ts'], recursive: true, maxDepth: 4, maxFiles: 50 },
+        // 只列某目录一层（不递归）
+        { path: 'src', maxFiles: 50 },
+        // 按扩展名找（用 glob 表达）
+        { path: '.', include: ['**/*.ts', '**/*.tsx'], recursive: true, maxDepth: 6, maxFiles: 100 },
+        // 递归但排除常见噪音目录
+        {
+          path: '.',
+          include: ['**/*.js'],
+          exclude: ['**/node_modules/**', '**/dist/**'],
+          recursive: true,
+          maxDepth: 5,
+          maxFiles: 80,
+        },
       ],
     notes: [C.pathDiscovery],
     schema: listFilesInputSchema,
@@ -87,7 +110,20 @@ const WorkspaceAgentToolSpecs: AgentToolSpec[] = [
     forbidden: ['不要用路径片段当正文查询。', '不要在整仓库运行过宽正则。'],
     usage: ['用 query 搜正文，并用 root/include/exclude/maxResults 收窄候选。'],
     examples: [
+        // 字面量搜索，限定目录与文件类型
         { query: 'function normalizePath', root: 'src', include: ['**/*.ts'], maxResults: 20 },
+        // 正则搜索：regex:true，query 是正则字符串
+        {
+          query: 'export\\s+(async\\s+)?function\\s+\\w+',
+          regex: true,
+          root: 'src',
+          include: ['**/*.ts'],
+          maxResults: 30,
+        },
+        // 区分大小写
+        { query: 'TODO', caseSensitive: true, maxResults: 50 },
+        // 全仓搜但排除测试文件
+        { query: 'import', root: '.', exclude: ['**/*.test.ts'], maxResults: 40 },
       ],
     notes: [C.pathDiscovery],
     schema: searchInputSchema,

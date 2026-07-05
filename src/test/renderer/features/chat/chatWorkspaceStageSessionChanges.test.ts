@@ -39,7 +39,7 @@ test('builds newest-first entries from get_session_edit_log results', () => {
           count: 2,
           entries: [
             {
-              tool: 'ws_apply_edit',
+              tool: 'ws_edit',
               path: 'src/old.ts',
               created: false,
               added: 1,
@@ -47,7 +47,7 @@ test('builds newest-first entries from get_session_edit_log results', () => {
               changeId: 'tx-old',
             },
             {
-              tool: 'ws_apply_edit',
+              tool: 'ws_edit',
               path: 'src/new.ts',
               created: true,
               added: 3,
@@ -76,7 +76,7 @@ test('builds newest-first entries from get_session_edit_log results', () => {
         added: 3,
         removed: 1,
         created: true,
-        toolName: 'ws_apply_edit',
+        toolName: 'ws_edit',
       },
       {
         path: 'src/old.ts',
@@ -84,7 +84,7 @@ test('builds newest-first entries from get_session_edit_log results', () => {
         added: 1,
         removed: 0,
         created: false,
-        toolName: 'ws_apply_edit',
+        toolName: 'ws_edit',
       },
     ]
   )
@@ -94,7 +94,7 @@ test('falls back to completed workspace apply result files', () => {
   const entries = resolveChatWorkspaceStageSessionChanges([
     assistantMessage('assistant-1', [
       toolBlock({
-        toolName: 'ws_apply_edit',
+        toolName: 'ws_edit',
         toolCallId: 'apply-1',
         result: {
           transactionId: 'tx-1',
@@ -121,12 +121,12 @@ test('falls back to completed workspace apply result files', () => {
       {
         path: 'src/view.tsx',
         changeId: 'tx-1',
-        toolName: 'ws_apply_edit',
+        toolName: 'ws_edit',
       },
       {
         path: 'src/app.ts',
         changeId: 'tx-1',
-        toolName: 'ws_apply_edit',
+        toolName: 'ws_edit',
       },
     ]
   )

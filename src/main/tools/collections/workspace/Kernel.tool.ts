@@ -14,50 +14,38 @@
  * 本模块面向模型的工具描述和 schema `.describe()` 文案统一使用中文。
  */
 
-import { executeWorkspaceRead, executeWorkspaceRunBatch } from '@velaros/workspace'
+import { executeWorkspaceRead } from '@velaros/workspace'
+import { asRecord } from '@velaros/core/utils/unknownJsonRecord'
 
 import { executeCommitEditWithGating } from './commitGating'
+import {
+  buildRedundantWorkspaceReadNotice,
+  checkAndRecordWorkspaceRead,
+} from './WorkspaceReadLedger'
 import {
   applyWorkspaceToolDescriptionDetail,
   buildWorkspaceFileTree,
   combineWorkspaceDiffResults,
-  normalizeWorkspacePrepareEditGuided,
-  normalizeWorkspacePrepareEditPreset,
   resolveWorkspaceSearchExcludes,
-  WorkspaceAmendEditSchema,
   type WorkspaceCommitEditInput,
   WorkspaceCommitEditSchema,
-  WorkspacePrepareEditGuidedSchema,
-  WorkspacePrepareEditPresetSchema,
-  WorkspacePrepareEditSchema,
   WorkspaceReadCapability,
   WorkspaceToolDescriptionDetail,
-  WorkspaceTransactionAmendCapability,
-  WorkspaceTransactionApplyCapability,
-  WorkspaceTransactionBatchCapability,
   WorkspaceTransactionCommitCapability,
   WorkspaceTransactionInspectCapability,
-  WorkspaceTransactionPrepareCapability,
   WorkspaceTransactionRollbackCapability,
-  WorkspaceTransactionValidateCapability,
   wsTool,
 } from './KernelToolShared'
 import { codingToolHelper } from './Tool'
 import { attachSystemToolSuggestion } from './ToolRequirements'
 import {
-  desktopApplyEditSchema,
-  desktopBuildEvidenceSchema,
   desktopDiffSchema,
   desktopListFilesSchema,
   desktopReadSchema,
-  desktopResolveTargetSchema,
   desktopRollbackSchema,
-  desktopRunBatchSchema,
   desktopSearchSchema,
   desktopStatSchema,
   desktopSymbolsSchema,
-  desktopValidateSchema,
-  workspaceDesktopInputSchemas,
 } from './workspaceDesktopExtensions'
 import { defineDesktopWorkspaceTool } from './workspaceKernelToolAdapter'
 import { defineWorkspaceVelaTool, type WorkspaceToolRunContext } from './workspaceToolMiddleware'
@@ -66,15 +54,50 @@ import { defineWorkspaceVelaTool, type WorkspaceToolRunContext } from './workspa
 // Read / inspect tools
 // ---------------------------------------------------------------------------
 
-/** ws_status */
-const workspaceStatus = defineDesktopWorkspaceTool(wsTool.status, {
-  schema: workspaceDesktopInputSchemas[wsTool.status],
-  permissions: ['fs:read'],
-  capabilities: WorkspaceReadCapability,
-  isConcurrencySafe: () => true,
-  middleware: { action: wsTool.status },
-  execute: async ({ kernel }) => kernel.status(),
-})
+/**
+ * 对 ws_read 结果做重复回读去重：同一 run 内重复读同一文件同一版本的同一段内容时，
+ * 抽掉重发的 content、换成一句"别再重复回读"的硬提示（保留 snapshot 元信息）。
+ * 读到新版本(编辑后)或新范围(先读头现读尾)照常放行——只拦纯重复。
+ */
+function dedupeRepeatedWorkspaceReads(
+  result: unknown,
+  sessionKey: object,
+  requestedRange?: { startLine?: number; endLine?: number }
+): unknown {
+  const record = asRecord(result)
+  const files = record?.files
+  if (!record || !isArray(files)) return result
+
+  const dedupedFiles = files.map((file) => {
+    const fileRecord = asRecord(file)
+    const snapshot = asRecord(fileRecord?.snapshot)
+    const path = snapshot?.path
+    const revision = snapshot?.revision
+    // 只对真的返回了正文的读做去重；不存在/目录/二进制/无 content 的直接放过。
+    if (
+      !fileRecord ||
+      !isNonBlankString(path) ||
+      !isNonBlankString(revision) ||
+      !('content' in fileRecord)
+    ) {
+      return file
+    }
+    const servedRange = (asRecord(fileRecord.range) ?? requestedRange) as
+      | { startLine?: number; endLine?: number }
+      | undefined
+    const decision = checkAndRecordWorkspaceRead(sessionKey, path, revision, servedRange)
+    if (!decision.redundant) return file
+
+    const { content: _dropped, ...rest } = fileRecord
+    return {
+      ...rest,
+      redundantRead: true,
+      notice: buildRedundantWorkspaceReadNotice(path, revision, decision.priorReads),
+    }
+  })
+
+  return { ...record, files: dedupedFiles }
+}
 
 /** 统一的工作区读取工具：path 支持单个文件或文件数组。 */
 const workspaceRead = defineDesktopWorkspaceTool(
@@ -96,8 +119,8 @@ const workspaceRead = defineDesktopWorkspaceTool(
       revisionMismatchHints: true,
       normalizeErrors: { extra: (input) => ({ path: toOptional(input.path) }) },
     },
-    execute: async ({ input, ctx, kernel }) =>
-      executeWorkspaceRead(
+    execute: async ({ input, ctx, kernel }) => {
+      const result = await executeWorkspaceRead(
         kernel,
         {
           path: input.path,
@@ -109,7 +132,9 @@ const workspaceRead = defineDesktopWorkspaceTool(
           trust: input.trust,
         },
         { rootPath: ctx.workspace.getRootPath() }
-      ),
+      )
+      return dedupeRepeatedWorkspaceReads(result, ctx.codingSession, input.range)
+    },
   }
 )
 
@@ -285,169 +310,10 @@ const workspaceSymbols = defineDesktopWorkspaceTool(
   }
 )
 
-/** ws_resolve_target */
-const workspaceResolveTarget = defineDesktopWorkspaceTool(wsTool.resolveTarget, {
-    schema: desktopResolveTargetSchema,
-    permissions: ['fs:read'],
-    capabilities: WorkspaceReadCapability,
-    isConcurrencySafe: () => true,
-    middleware: {
-      action: wsTool.resolveTarget,
-      normalizeErrors: { extra: (input) => ({ path: input.path }) },
-    },
-    execute: async ({ input, kernel }) => kernel.resolveTarget(input),
-  })
-
-/** ws_build_evidence */
-const workspaceBuildEvidence = defineDesktopWorkspaceTool(wsTool.buildEvidence, {
-    schema: desktopBuildEvidenceSchema,
-    permissions: ['fs:read'],
-    capabilities: WorkspaceReadCapability,
-    isConcurrencySafe: () => true,
-    middleware: { action: wsTool.buildEvidence, directory: true },
-    execute: async ({ input, kernel }) => {
-      const { cwd: _cwd, ...evidenceInput } = input
-      void _cwd
-      return kernel.buildEvidencePack(evidenceInput)
-    },
-  })
-
-/** ws_prepare_edit */
-const workspacePrepareEdit = defineDesktopWorkspaceTool(
-  wsTool.prepareEdit,
-  {
-    schema: WorkspacePrepareEditSchema,
-    surfaces: {
-      preset: {
-        role: 'edit',
-        summary: '准备一个简单 replace_text 编辑事务。',
-        suitable: ['只需要把文件中的唯一旧文本替换为新文本。'],
-        forbidden: ['不要用于符号、import、JSON 或多操作编辑。'],
-        usage: ['传 path、oldText、newText；可传 baseRevision。'],
-        examples: [{ path: "src/a.ts", oldText: "return false", newText: "return true" }],
-        notes: ['只生成 diff，不写盘。'],
-        schema: WorkspacePrepareEditPresetSchema,
-        normalize: normalizeWorkspacePrepareEditPreset,
-      },
-      guided: {
-        role: 'edit',
-        summary: '准备常用文本或文件编辑事务。',
-        suitable: ['需要常见 replace、delete、anchor insert、append、prepend 或 create_file。'],
-        forbidden: ['不要用于符号、import、JSON 或 custom 高级操作。'],
-        usage: ['传 edits；每项选择对应 type 字段。'],
-        examples: [{ edits: [{ type: "append_text", path: "CHANGELOG.md", text: "\n- Fix.\n" }] }],
-        notes: ['高级操作切换 direct 或 expert。'],
-        schema: WorkspacePrepareEditGuidedSchema,
-        normalize: normalizeWorkspacePrepareEditGuided,
-      },
-      expert: {
-        role: 'edit',
-        summary: '准备完整 workspace kernel 编辑事务。',
-        suitable: ['需要 targetId、constraints、evidenceId、符号、import、JSON 或 custom 编辑。'],
-        forbidden: ['不要在简单替换时过度使用复杂 operation。'],
-        usage: ['传 operations；每项包含 operation 和可选 targetId。'],
-        examples: [{ operations: [{ operation: { type: "add_import", path: "src/a.ts", module: "./b", named: ["B"] } }] }],
-        notes: ['完整能力仍只暂存事务，不写盘。'],
-        schema: WorkspacePrepareEditSchema,
-      },
-    },
-    permissions: ['fs:read', 'fs:write'],
-    capabilities: WorkspaceTransactionPrepareCapability,
-    isConcurrencySafe: () => false,
-    middleware: {
-      action: wsTool.prepareEdit,
-      mutation: { operation: 'prepare edit transaction' },
-      editPreflight: (input) => input,
-      directory: true,
-      revisionMismatchHints: 'prepare',
-    },
-    execute: async ({ input, kernel }) => {
-      const { cwd: _cwd, confirmRisk: _confirmRisk, ...prepareInput } = input
-      void _cwd
-      void _confirmRisk
-      const prepared = await kernel.prepareEdit(prepareInput)
-      if (input.dryRun && prepared?.transactionId) {
-        kernel.discardTransaction(prepared.transactionId)
-        const { transactionId: _discardedTxId, ...preview } = prepared
-        void _discardedTxId
-        return { ...preview, dryRun: true, discarded: true }
-      }
-      return prepared
-    },
-  }
-)
-
-/** ws_amend_edit */
-const workspaceAmendEdit = defineDesktopWorkspaceTool(
-  wsTool.amendEdit,
-  {
-    schema: WorkspaceAmendEditSchema,
-    permissions: ['fs:read', 'fs:write'],
-    capabilities: WorkspaceTransactionAmendCapability,
-    isConcurrencySafe: () => false,
-    middleware: {
-      action: wsTool.amendEdit,
-      editPreflight: (input) => ({
-        confirmRisk: input.confirmRisk,
-        operations: input.operations,
-      }),
-      revisionMismatchHints: 'prepare',
-      normalizeErrors: { extra: (input) => ({ transactionId: input.transactionId }) },
-    },
-    execute: async ({ input, kernel }) => {
-      const { confirmRisk: _confirmRisk, ...amendInput } = input
-      void _confirmRisk
-      return kernel.amendEdit(amendInput)
-    },
-  }
-)
-
-const workspaceApplyEdit = defineDesktopWorkspaceTool(wsTool.applyEdit, {
-    schema: desktopApplyEditSchema,
-    permissions: ['fs:read', 'fs:write'],
-    capabilities: WorkspaceTransactionApplyCapability,
-    isConcurrencySafe: () => false,
-    middleware: {
-      action: wsTool.applyEdit,
-      transactionPreflight: true,
-      approval: true,
-      normalizeErrors: { extra: (input) => ({ transactionId: input.transactionId }) },
-    },
-    execute: async ({ input, kernel }) => kernel.applyEdit({ transactionId: input.transactionId }),
-  })
-
-/** ws_commit_edit */
-const workspaceCommitEdit = defineDesktopWorkspaceTool(
-  wsTool.commitEdit,
-  {
-    schema: WorkspaceCommitEditSchema,
-    permissions: ['fs:read', 'fs:write'],
-    capabilities: WorkspaceTransactionCommitCapability,
-    isConcurrencySafe: () => false,
-    middleware: {
-      action: wsTool.commitEdit,
-      mutation: { operation: 'commit edit transaction' },
-      editPreflight: (input) => ({
-        confirmRisk: input.confirmRisk,
-        operations: input.operations,
-      }),
-      directory: true,
-    },
-    execute: async ({ input, ctx, kernel }) => {
-      const shouldAutoApply = input.autoApply ?? true
-      const shouldAutoFix = input.autoFix ?? true
-      const splitMode = input.split ?? 'auto'
-      return executeCommitEditWithGating({
-        kernel,
-        ctx,
-        input,
-        shouldAutoApply,
-        shouldAutoFix,
-        splitMode,
-      })
-    },
-  }
-)
+// ws_prepare_edit / ws_amend_edit / ws_apply_edit（两步预备→提交仪式）已移除：
+// 它们的真实价值（准备事务、原子多文件改）已被常驻的 ws_edit 一步聚合入口完整覆盖，
+// 模型无需再手动走多轮事务协议。底层 kernel 方法（kernel.prepareEdit/amendEdit/applyEdit）
+// 与门控机器（executeCommitEditWithGating / wsTool.commitEdit 名字常量）保留，供 ws_edit 内部复用。
 
 const workspaceEditAggregate = defineWorkspaceVelaTool<WorkspaceCommitEditInput>({
   name: wsTool.edit,
@@ -459,19 +325,30 @@ const workspaceEditAggregate = defineWorkspaceVelaTool<WorkspaceCommitEditInput>
     '需要减少准备事务再提交事务的多轮协议开销。',
   ],
   forbidden: [
-    `需要先只预览 diff、分批 amend，或保留事务供后续 validate/rollback 时，改用 ${wsTool.prepareEdit}。`,
     `不要用它执行 shell 命令；工作区命令使用 ${wsTool.runCommand}。`,
   ],
   protocol: [
-    `内部复用 ${wsTool.prepareEdit} + ${wsTool.commitEdit} 的事务、授权、校验和 apply gating。`,
+    '一步内完成事务准备、授权、校验和 apply gating；写文件用它即可。',
     '默认 autoApply=true、autoFix=true、split=auto；需要更保守时显式传对应字段。',
     '高风险或大 diff 仍可能返回 preflight/split 结果，按返回提示继续处理。',
   ],
   usage: [
     '传 operations；可选 checks、autoApply、autoFix、split、cwd、confirmRisk。',
-    `只想生成 diff 不写盘时使用 ${wsTool.prepareEdit}。`,
+    `应用后想撤销改动用 ${wsTool.rollback}（传返回的 transactionId）。`,
   ],
   examples: [
+    {
+      operations: [
+        {
+          operation: {
+            type: 'create_file',
+            path: 'package.json',
+            content: '{\n  "name": "demo"\n}\n',
+          },
+        },
+      ],
+      autoApply: true,
+    },
     {
       operations: [
         {
@@ -485,8 +362,69 @@ const workspaceEditAggregate = defineWorkspaceVelaTool<WorkspaceCommitEditInput>
       ],
       autoApply: true,
     },
+    {
+      // 往文件末尾追加（不要为了追加而整文件重写）。
+      operations: [
+        {
+          operation: {
+            type: 'append_text',
+            path: 'src/index.js',
+            text: '\nmodule.exports = { greet };\n',
+          },
+        },
+      ],
+      autoApply: true,
+    },
+    {
+      // 在某个锚点前/后插入（position: "before" | "after"）。
+      operations: [
+        {
+          operation: {
+            type: 'insert_text_at_anchor',
+            path: 'src/routes.ts',
+            anchorText: '// routes',
+            position: 'after',
+            text: "\nrouter.get('/health', health)",
+          },
+        },
+      ],
+      autoApply: true,
+    },
+    {
+      // 删除文件 / 重命名（移动）文件。
+      operations: [
+        { operation: { type: 'delete_file', path: 'src/old.ts' } },
+        { operation: { type: 'rename_file', from: 'src/a.ts', to: 'src/b.ts' } },
+      ],
+      autoApply: true,
+    },
+    {
+      // 一次调用里多个操作，按顺序应用（同一事务）。
+      operations: [
+        {
+          operation: {
+            type: 'create_file',
+            path: 'src/util.js',
+            content: 'export const noop = () => {}\n',
+          },
+        },
+        {
+          operation: {
+            type: 'append_text',
+            path: 'src/index.js',
+            text: "\nexport * from './util.js'\n",
+          },
+        },
+      ],
+      autoApply: true,
+    },
   ],
-  notes: ['这是给模型的单步聚合入口；底层事务协议仍由 workspace kernel 执行。'],
+  notes: [
+    '这是给模型的单步聚合入口；底层事务协议仍由 workspace kernel 执行。',
+    '每个编辑都是 { operation: { type, ... } } 形状——注意 operation 这层包裹，不要在顶层直接传 path/content。',
+    '按需选 operation 类型，别用整文件重写替代局部改：新建=create_file(path+content)、局部改=replace_text(path+oldText+newText)、追加=append_text(path+text)、锚点插入=insert_text_at_anchor(path+anchorText+position+text)、开头插入=prepend_text、删片段=delete_text、删文件=delete_file(path)、改名/移动=rename_file(from+to)、按符号替换=replace_symbol。',
+    '需要一次原子地改多个文件时，把多个 operation（可跨不同 path）放进同一次 ws_edit 的 operations 数组即可——它们在同一个事务里按顺序应用、一起成功或一起失败，不需要任何单独的批处理工具。',
+  ],
   schema: WorkspaceCommitEditSchema,
   permissions: ['fs:read', 'fs:write'],
   capabilities: WorkspaceTransactionCommitCapability,
@@ -515,26 +453,8 @@ const workspaceEditAggregate = defineWorkspaceVelaTool<WorkspaceCommitEditInput>
   },
 })
 
-/** ws_validate */
-const workspaceValidate = defineDesktopWorkspaceTool(wsTool.validate, {
-    schema: desktopValidateSchema,
-    permissions: ['fs:read'],
-    capabilities: WorkspaceTransactionValidateCapability,
-    isConcurrencySafe: () => true,
-    middleware: {
-      action: wsTool.validate,
-      normalizeErrors: {
-        extra: (input) => ({
-          transactionId: toOptional(input.transactionId),
-          paths: toOptional(input.paths),
-        }),
-      },
-    },
-    execute: async ({ input, ctx, kernel }) => {
-      const result = await kernel.validate(input)
-      return attachSystemToolSuggestion(result, ctx)
-    },
-  })
+// ws_validate（对暂存事务跑校验器）已移除：分步事务入口取消后它无独立使用价值；
+// kernel.validate 方法保留供内部/CLI 使用。
 
 /**
  * ws_rollback
@@ -581,50 +501,19 @@ const workspaceDiff = defineDesktopWorkspaceTool(
   }
 )
 
-/**
- * ws_run_batch
- *
- * 把多个 kernel 操作组织成 DAG 并按依赖顺序运行。这里同样依赖 batch 中包含的
- * prepare/apply 任务在自身路径上完成审批；外层不再统一弹一次工作区授权，
- * 由 kernel 在每个写任务前根据 withApprovalContext 注入的执行环境处理。
- */
-const workspaceRunBatch = defineDesktopWorkspaceTool(wsTool.runBatch, {
-    schema: desktopRunBatchSchema,
-    permissions: ['fs:read', 'fs:write'],
-    capabilities: WorkspaceTransactionBatchCapability,
-    isConcurrencySafe: () => false,
-    middleware: {
-      action: wsTool.runBatch,
-      approval: true,
-    },
-    execute: async ({ input, ctx, kernel }) =>
-      executeWorkspaceRunBatch(kernel, input, {
-        rootPath: ctx.workspace.getRootPath(),
-      }),
-  })
-
 // ---------------------------------------------------------------------------
 // Export
 // ---------------------------------------------------------------------------
 
 const rawWorkspaceKernelTools = {
-  [wsTool.status]: workspaceStatus,
   [wsTool.read]: workspaceRead,
   [wsTool.stat]: workspaceFileStat,
   [wsTool.search]: workspaceSearch,
   [wsTool.listFiles]: workspaceListFiles,
   [wsTool.symbols]: workspaceSymbols,
-  [wsTool.resolveTarget]: workspaceResolveTarget,
-  [wsTool.buildEvidence]: workspaceBuildEvidence,
-  [wsTool.prepareEdit]: workspacePrepareEdit,
-  [wsTool.amendEdit]: workspaceAmendEdit,
   [wsTool.edit]: workspaceEditAggregate,
-  [wsTool.commitEdit]: workspaceCommitEdit,
-  [wsTool.applyEdit]: workspaceApplyEdit,
-  [wsTool.validate]: workspaceValidate,
   [wsTool.rollback]: workspaceRollback,
   [wsTool.diff]: workspaceDiff,
-  [wsTool.runBatch]: workspaceRunBatch,
 }
 
 const workspaceKernelTools = applyWorkspaceToolDescriptionDetail(

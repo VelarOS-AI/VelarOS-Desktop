@@ -243,6 +243,7 @@ export enum IpcChannel {
   System_GenerateWorkspaceGitCommitMessage = 'system:generate-workspace-git-commit-message',
   System_CommitWorkspaceGitChanges = 'system:commit-workspace-git-changes',
   System_PerformWorkspaceGitFileAction = 'system:perform-workspace-git-file-action',
+  System_InitializeWorkspaceGitRepository = 'system:initialize-workspace-git-repository',
   System_CreateWorkspaceGitBranch = 'system:create-workspace-git-branch',
   System_SwitchWorkspaceGitBranch = 'system:switch-workspace-git-branch',
   System_PerformWorkspaceGitAction = 'system:perform-workspace-git-action',

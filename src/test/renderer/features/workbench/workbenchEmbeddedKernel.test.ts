@@ -77,6 +77,9 @@ test('WorkbenchEmbeddedKernel owns only the embeddable file editor and change pa
   assert.match(kernel, /WorkbenchEmbeddedKernelModel/u)
   assert.match(kernel, /embeddedChrome\?: WorkbenchEmbeddedKernelChrome/u)
   assert.match(kernel, /embeddedKernelRoot/u)
+  assert.match(kernel, /styles\.workbenchShell/u)
+  assert.match(kernel, /data-workbench-theme=\{editor\.workbenchTheme\}/u)
+  assert.match(kernel, /data-workbench-density="compact"/u)
   assert.match(kernel, /embeddedFilePane/u)
   assert.match(kernel, /embeddedFileResizeHandle/u)
   assert.match(
@@ -114,9 +117,20 @@ test('WorkbenchEmbeddedKernel owns only the embeddable file editor and change pa
     /const gitControlReady = !!git\?\.hasRepository && !!git\.summary\?\.repository && !!git\.summary\.status\?\.branch/u
   )
   assert.match(filePanel, /styles\.filePanelGitPlaceholder/u)
+  assert.match(filePanel, /t\('workbench\.gitLoading'\)/u)
+  assert.match(filePanel, /t\('workbench\.gitInitializeRepository'\)/u)
+  assert.match(filePanel, /onInitializeRepository: \(\) => Promise<void> \| void/u)
+  assert.match(filePanel, /handleInitializeRepository/u)
+  assert.match(filePanel, /styles\.filePanelGitInitializeButton/u)
+  assert.match(styles, /\.workbenchShell \.filePanel\s*\{[^}]*background: var\(--workbench-editor-bg\);/u)
   assert.match(
-    filePanel,
-    /git\.hasRepository \? t\('workbench\.gitLoading'\) : t\('workbench\.gitNoRepository'\)/u
+    styles,
+    /\.workbenchShell \.filePanel > \.panelHeader\s*\{[^}]*background: var\(--workbench-editor-gutter-bg\);/u
+  )
+  assert.match(styles, /\.filePanelGitInitializeButton\s*\{[^}]*background: var\(--workbench-control-bg\);/u)
+  assert.match(
+    styles,
+    /\.filePanelGitInitializeButton:hover:not\(:disabled\),\s*\.filePanelGitInitializeButton:focus-visible\s*\{[^}]*background: var\(--chrome-rail-hover-bg\);/u
   )
   assert.match(filePanel, /className=\{styles\.searchInputClearButton\}/u)
   assert.match(filePanel, /label=\{t\('workbench\.clearSearch'\)\}/u)
@@ -126,6 +140,7 @@ test('WorkbenchEmbeddedKernel owns only the embeddable file editor and change pa
   assert.match(adapter, /buildStandaloneWorkbenchEmbeddedKernelModel/u)
   assert.match(adapter, /hasGitRepository: gitState\.hasGitRepository/u)
   assert.match(adapter, /hasRepository: gitState\.hasGitRepository/u)
+  assert.match(adapter, /onInitializeRepository: model\.actions\.initializeRepository/u)
   assert.match(standalone, /WorkbenchEmbeddedKernel/u)
   assert.match(standalone, /buildStandaloneWorkbenchEmbeddedKernelModel/u)
   assert.match(
@@ -262,6 +277,7 @@ test('chat workspace embedded editor keeps code and gutters compact', () => {
 
   assert.match(styles, /\.embeddedKernelRoot\s*\{[^}]*--workbench-editor-font-size: 11\.5px;/u)
   assert.match(styles, /\.embeddedKernelRoot\s*\{[^}]*--workbench-editor-line-height: 18px;/u)
+  assert.match(styles, /\.embeddedKernelRoot\s*\{[^}]*flex-direction: row;/u)
   assert.match(styles, /\.cm-workbenchLineNumberMarkerGutter\)\s*\{[^}]*min-width: 18px;/u)
   assert.match(
     styles,
@@ -349,6 +365,7 @@ test('chat workspace stage lazy-loads the embedded workbench companion', () => {
     chrome,
     /if \(options\.revealProjectFiles && hasProjectStage\) \{[\s\S]*setIsWorkspaceStageFilePanelOpen\(true\)/u
   )
+  assert.match(chrome, /function revealWorkspaceStageProjectFiles\(\): void/u)
   assert.match(chrome, /const workspaceStageHasPendingEditorTabs =/u)
   assert.match(chrome, /const workspaceStageHasVisibleContent =/u)
   assert.match(chrome, /if \(!isWorkspaceStageOpen\) \{[\s\S]*workspaceStageHadVisibleContentRef\.current = false/u)
@@ -357,7 +374,7 @@ test('chat workspace stage lazy-loads the embedded workbench companion', () => {
   assert.match(chrome, /onStageHasEditorTabsChange=\{setWorkspaceStageHasEditorTabs\}/u)
   assert.match(chrome, /toggleWorkspaceStageFilePanel/u)
   assert.match(chrome, /toggleWorkspaceStageOpen/u)
-  assert.match(chrome, /openWorkspaceStage\(\{ revealProjectFiles: true \}\)/u)
+  assert.doesNotMatch(chrome, /toggleWorkspaceStageOpen[\s\S]*openWorkspaceStage\(\{ revealProjectFiles: true \}\)/u)
   assert.match(chrome, /toggleWorkspaceStageExpanded/u)
   assert.match(chrome, /isInline: boolean/u)
   assert.match(chrome, /isInline\s*\?\s*stageWidth - MinimumWorkspaceStageWorkbenchWidth/u)
@@ -486,8 +503,10 @@ test('chat workspace stage routes conversation file actions into the embedded wo
   assert.doesNotMatch(chrome, /handleChatRailFileChangeOpen[\s\S]*onSelectedRecalledMemoryChange\?\.\(null\)/u)
   assert.match(
     chrome,
-    /deactivateWorkspaceStageAuxiliaryTab\(\)[\s\S]*openWorkspaceStage\(\{ revealProjectFiles: true \}\)[\s\S]*setPendingFileChangeEntry\(entry\)/u
+    /deactivateWorkspaceStageAuxiliaryTab\(\)[\s\S]*openWorkspaceStage\(\)[\s\S]*setPendingFileChangeEntry\(entry\)/u
   )
+  assert.doesNotMatch(chrome, /handleChatRailFileChangeOpen[\s\S]*revealProjectFiles: true/u)
+  assert.doesNotMatch(chrome, /handleChatRailFileChangesReview[\s\S]*revealProjectFiles: true/u)
   assert.match(chrome, /requestedFileChangeEntry=\{pendingFileChangeEntry\}/u)
   assert.match(chrome, /requestedReviewFileChangeEntries=\{pendingReviewFileChangeEntries\}/u)
   assert.match(stage, /onFileActionsChange/u)
@@ -578,6 +597,9 @@ test('workspace file links activate project or system workspace stages before fa
   assert.match(systemStage, /lightTab:/u)
   assert.match(systemStage, /workbenchStyles\.ideMainPane/u)
   assert.match(systemStage, /workbenchStyles\.embeddedKernelRoot/u)
+  assert.match(systemStage, /workbenchStyles\.workbenchShell/u)
+  assert.match(systemStage, /data-workbench-theme="classic"/u)
+  assert.match(systemStage, /data-workbench-density="compact"/u)
   assert.doesNotMatch(systemStage, /WorkbenchLightFilePanel/u)
   assert.match(systemStage, /workbenchTheme="classic"/u)
   assert.doesNotMatch(systemStage, /embeddedChrome/u)
