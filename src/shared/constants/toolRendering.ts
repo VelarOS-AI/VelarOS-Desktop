@@ -19,9 +19,6 @@ const UserInputActivityToolNames = getToolNamesByActivityKind('user-input')
 const UserConfirmationActivityToolNames = getToolNamesByActivityKind('user-confirmation')
 const VerificationCommandActivityToolNames = getToolNamesByActivityKind('verification-command')
 
-const WorkspacePrepareEditToolNames = getToolNamesByRenderKind('edit-preview').filter(
-  hasDedicatedToolRender
-)
 const PlanToolNames = getToolNamesByRenderKind('plan').filter(hasDedicatedToolRender)
 const GoalToolNames = getToolNamesByRenderKind('goal').filter(hasDedicatedToolRender)
 const SearchResultRenderToolNames = getToolNamesByRenderKind('search').filter(hasDedicatedToolRender)
@@ -114,6 +111,5 @@ export {
   VerificationCommandActivityToolNames,
   WebReadRenderToolNames,
   WidgetRenderToolNames,
-  WorkspacePrepareEditToolNames,
 }
 export type { CommandToolName, FileChangeToolName, ToolRenderToolName }

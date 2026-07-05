@@ -22,8 +22,6 @@ import { toolLeadingPhosphorIconForTool } from '@utils/tool/toolLeadingPhosphorI
 import { getToolDisplayName, getToolStatusLabel } from '@utils/tool/toolCallSummary.utils'
 import { buildFileDiffSummary } from '@utils/workspace/fileChangeDiff.utils'
 
-import { WorkspacePrepareEditRender } from './BatchEditToolRender'
-
 import styles from '@/styles/components/debug/toolRenders/fileChange/FileChangeToolRender.module.css'
 
 const log = Log.tag('file-change-tool-render')
@@ -34,10 +32,6 @@ interface FileChangeToolRenderProps {
   sessionId?: string
   formatPathForDisplay?: (path: string) => string
 }
-
-const WORKSPACE_APPLY_EDIT_TOOL_NAME = 'ws_apply_edit'
-const WORKSPACE_COMMIT_EDIT_TOOL_NAME = 'ws_commit_edit'
-const WORKSPACE_PREPARE_EDIT_TOOL_NAME = 'ws_prepare_edit'
 
 type CompactToolTone = NonNullable<React.ComponentProps<typeof CompactToolRow>['tone']>
 
@@ -494,7 +488,7 @@ const SingleFileChangeToolRender = memo(
 SingleFileChangeToolRender.displayName = 'SingleFileChangeToolRender'
 
 const FileChangeToolRender = memo((props: FileChangeToolRenderProps): React.ReactElement => {
-  // 所有写盘的文件编辑工具（ws_edit / ws_commit_edit / ws_apply_edit / rollback / batch）都渲染成
+  // 所有写盘的文件编辑工具（ws_edit / ws_rollback / move_file 等）都渲染成
   // 紧凑的「工具调用」行：工具名 + 变更文件 + 状态。不再逐工具单独渲染差异卡——每条改动的 +/-
   // 差异统一由消息末尾那张汇总卡展示（见 MessageFileChangeSummary），避免中途一堆 +0-0 小卡。
   return <WorkspaceApplyEditRow {...props} />
@@ -502,12 +496,4 @@ const FileChangeToolRender = memo((props: FileChangeToolRenderProps): React.Reac
 
 FileChangeToolRender.displayName = 'FileChangeToolRender'
 
-const WorkspaceEditToolRender = memo((props: FileChangeToolRenderProps): React.ReactElement => {
-  if (props.block.toolName === WORKSPACE_PREPARE_EDIT_TOOL_NAME) return <WorkspacePrepareEditRender {...props} />
-
-  return <WorkspaceApplyEditRow {...props} />
-})
-
-WorkspaceEditToolRender.displayName = 'WorkspaceEditToolRender'
-
-export { FileChangeToolRender, WorkspaceEditToolRender }
+export { FileChangeToolRender }

@@ -209,7 +209,7 @@ const dispatchAgentSchema = z.object({
     .describe(
       parameterDescription({
         description:
-          'sync 表示主链路需要较快收束的子任务，真实运行态仍返回可等待 job；async 表示长尾/通知式后台任务。下一步依赖结果时调用 wait_background_jobs。',
+          'sync（默认）阻塞直到子 Agent 完成、直接内联返回结果，主链路需要该结果继续时用；async 后台 fire-and-forget，立即返回可等待 job，父 Agent 继续非重叠工作，之后用 wait_background_jobs 收束。',
       })
     ),
   readonly: z

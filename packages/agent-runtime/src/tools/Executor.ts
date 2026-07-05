@@ -31,8 +31,6 @@ import { BrowserToolResultEnhancer, type ToolResultModelImage } from './BrowserT
 import {
   isControlToolName,
   ReflectToolCallToolName,
-  SerialToolChainToolName,
-  TimedToolCallToolName,
 } from './ControlToolInput'
 import { ControlToolRunner } from './ControlToolRunner'
 import type {
@@ -973,5 +971,5 @@ export class ToolExecutor {
   }
 }
 
-export { ReflectToolCallToolName, SerialToolChainToolName, TimedToolCallToolName }
+export { ReflectToolCallToolName }
 export type { ToolExecutorEvents }

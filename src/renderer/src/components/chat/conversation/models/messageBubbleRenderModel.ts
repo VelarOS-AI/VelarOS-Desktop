@@ -1,4 +1,3 @@
-import { asRecord, readFirstString } from '@utils'
 
 import type {
   AppLocale,
@@ -24,8 +23,6 @@ import { formatToolDurationMs } from '@utils/tool/toolCallSummary.utils'
 import { translateMessage } from '@/i18n'
 
 const HiddenToolCallNames = new Set(['visualize_read_me'])
-const WorkspacePrepareEditToolName = 'ws_prepare_edit'
-const WorkspaceApplyEditToolName = 'ws_apply_edit'
 
 export type MessageRenderSegment =
   | {
@@ -123,68 +120,6 @@ export function getAssistantResponseDurationMs(options: {
   if (!isResponseDurationTimestamp(finishedAt)) return null
 
   return Math.max(0, finishedAt - startedAt)
-}
-
-function readWorkspaceEditTransactionId(block: ToolCallBlockType): Nullable<string> {
-  const result = asRecord(block.result)
-  const args = asRecord(block.args)
-  return readFirstString(result?.transactionId, args?.transactionId)
-}
-
-function coalesceWorkspaceEditToolBlocks(blocks: ContentBlock[]): ContentBlock[] {
-  const previewTransactionIds = new Set<string>()
-  const latestApplyByTransactionId = new Map<string, ToolCallBlockType>()
-
-  for (const block of blocks) {
-    if (block.type !== 'tool-call') continue
-
-    const transactionId = readWorkspaceEditTransactionId(block)
-    if (!transactionId) continue
-
-    if (block.toolName === WorkspacePrepareEditToolName) {
-      previewTransactionIds.add(transactionId)
-      continue
-    }
-
-    if (block.toolName === WorkspaceApplyEditToolName) {
-      latestApplyByTransactionId.set(transactionId, block)
-    }
-  }
-
-  if (previewTransactionIds.size === 0 || latestApplyByTransactionId.size === 0) return blocks
-
-  const result: ContentBlock[] = []
-  for (const block of blocks) {
-    if (block.type !== 'tool-call') {
-      result.push(block)
-      continue
-    }
-
-    const transactionId = readWorkspaceEditTransactionId(block)
-    if (!transactionId) {
-      result.push(block)
-      continue
-    }
-
-    if (block.toolName === WorkspacePrepareEditToolName) {
-      const applyBlock = latestApplyByTransactionId.get(transactionId)
-      if (applyBlock) {
-        result.push({
-          ...applyBlock,
-          toolCallId: block.toolCallId,
-          startedAt: block.startedAt ?? applyBlock.startedAt,
-          finishedAt: applyBlock.finishedAt,
-        })
-        continue
-      }
-    }
-
-    if (block.toolName === WorkspaceApplyEditToolName && previewTransactionIds.has(transactionId))
-      continue
-
-    result.push(block)
-  }
-  return result
 }
 
 function getTextBlockTone(block: TextBlock): NonNullable<TextBlock['tone']> {
@@ -311,7 +246,7 @@ export function getVisibleMessageBlocks(
     if (showToolDetails && !HiddenToolCallNames.has(block.toolName)) visibleBlocks.push(block)
   })
 
-  return coalesceTextBlocksAcrossThinking(coalesceWorkspaceEditToolBlocks(visibleBlocks))
+  return coalesceTextBlocksAcrossThinking(visibleBlocks)
 }
 
 export function hasVisibleSegmentContent(segment: ToolRenderSegment): boolean {

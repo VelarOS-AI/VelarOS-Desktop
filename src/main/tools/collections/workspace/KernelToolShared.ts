@@ -971,11 +971,10 @@ export function buildEditPreflight(
 }
 
 /**
- * ws_apply_edit
+ * 事务应用前的模型审阅 advisories（供 ws_edit 的 commit gating 使用）。
  *
- * 注意：这里没有再调 prepareWorkspaceMutation；工作区级授权在 prepare
- * 阶段确认。工作区一旦授权开放，内部 diff 风险只作为模型审阅元数据，
- * 不再由工具层按 low/high 风险二次拦截。
+ * 注意：工作区级授权在编辑阶段确认；工作区一旦授权开放，内部 diff 风险只作为
+ * 模型审阅元数据返回，不再由工具层按 low/high 风险二次拦截。
  */
 export function transactionPreflightAdvisories(tx: any): ModelPreflightAdvisory[] {
   if (!isPlainObject(tx)) return []

@@ -2957,11 +2957,7 @@ export const enUSMessages = {
     },
     toolNames: {
       dispatch_agent: 'Dispatch agent',
-      tool_request: 'Request tools',
-      tool_batch: 'Batch tools',
       tool_map: 'Tool map',
-      tool_find: 'Find tools',
-      tool_page: 'Page tools',
       tool_read: 'Read tool page',
       tool_replace: 'Load tools',
       tool_reflect: 'Reflect tool',
@@ -3034,9 +3030,6 @@ export const enUSMessages = {
       browser_recipe: 'Browser recipe',
       request_confirmation: 'Request confirmation',
       suggest_system_tool_install: 'Suggest tool install',
-      wait_for_observation: 'Wait for observation',
-      call_tool_with_timeout: 'Call tool with timeout',
-      call_tool_chain: 'Call tool chain',
       list_active_directives: 'List active directives',
       upsert_active_directive: 'Save active directive',
       archive_active_directive: 'Archive active directive',
@@ -3131,13 +3124,8 @@ export const enUSMessages = {
     },
     toolDescriptions: {
       dispatch_agent: 'Dispatch independent sub-agents in parallel and return their summaries.',
-      tool_request: 'Ask the session tool allocator for capabilities needed on the next turn.',
-      tool_batch:
-        'Batch discover, read, import, replace, or remove ContextOS tool pages while preserving ToolOS approval and next-turn rules.',
       tool_map:
         'Show the ContextOS tool map with full categories, all tool names, states, dependencies, summaries, and activation paths.',
-      tool_find: 'Search ContextOS tool pages by task intent, tool name, capability, or plugin.',
-      tool_page: 'Read a paginated ContextOS tool table by kind, ToolOS state, and category.',
       tool_read:
         'Read tool page metadata; for reflect-eligible tools, returns the authoritative input schema.',
       tool_replace:
@@ -3258,12 +3246,6 @@ export const enUSMessages = {
       request_confirmation: 'Ask the user for an explicit confirmation and pause execution.',
       suggest_system_tool_install:
         'Submit a system-tool install request; if approved, run the install command and return the result to the model.',
-      wait_for_observation:
-        'Pause briefly for a bounded, observable condition such as background output, a port, HTTP readiness, a file change, or browser page state.',
-      call_tool_with_timeout:
-        'Wrap a single currently visible tool call with an explicit timeout, then return control to the model when it elapses.',
-      call_tool_chain:
-        'Run a sequence of currently visible tool calls in order, when steps are known ahead of time and do not depend on each other’s output.',
       list_active_directives:
         'List active user directives that still apply to the current session.',
       upsert_active_directive:

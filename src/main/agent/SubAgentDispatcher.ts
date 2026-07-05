@@ -565,6 +565,10 @@ class SubAgentDispatcher {
     }
     const priorFindingsBriefing = this.progressLedger.buildPriorFindingsBriefing(executionKey)
 
+    // sync 与 async 都创建后台 job 供侧边栏看进度流；区别只在父 Agent 是否阻塞等结果：
+    // - async：fire-and-forget，立即返回可等待 job（父继续，稍后 wait_background_jobs 收束）。
+    // - sync：阻塞直到子 Agent 完成，把最终结果内联返回给父 Agent（无需再轮询 job），
+    //   同时 runWorker 仍把进度写进该 job，UI 照样能看到实时轨迹。
     const backgroundJobId =
       dispatchMode === 'async' || this.backgroundJobManager
         ? this.startSubAgentBackgroundJob({
@@ -575,7 +579,7 @@ class SubAgentDispatcher {
           })
         : null
 
-    if (dispatchMode === 'async' || backgroundJobId) {
+    if (dispatchMode === 'async') {
       this.sessionStore.setStatus(threadId, 'running')
       void this.runWorker({
         request: dispatchRequest,
@@ -605,6 +609,8 @@ class SubAgentDispatcher {
       )
     }
 
+    // sync：阻塞等 runWorker 返回子 Agent 的最终结果并内联返回给父 Agent。
+    // 传入 backgroundJobId（非 null），让运行进度照常流入侧边栏 job。
     return this.runWorker({
       request: dispatchRequest,
       autonomousParentCtx,
@@ -621,7 +627,7 @@ class SubAgentDispatcher {
       readonlyMode,
       resolvedModel,
       retryState,
-      backgroundJobId: null,
+      backgroundJobId,
       progressDigest,
     })
   }

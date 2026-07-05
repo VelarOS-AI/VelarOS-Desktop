@@ -81,18 +81,10 @@ function getToolResultIcon(kind: ToolResultSummaryKind): ReactElement {
       return <TerminalIcon size={s} />
     case 'file-change':
       return <NotePencilIcon size={s} />
-    case 'edit-preview':
-      return <FileMagnifyingGlassIcon size={s} />
-    case 'edit-apply':
-      return <FloppyDiskIcon size={s} />
     case 'edit-diff':
       return <GitDiffIcon size={s} />
-    case 'edit-validate':
-      return <ShieldCheckIcon size={s} />
     case 'edit-rollback':
       return <ArrowCounterClockwiseIcon size={s} />
-    case 'batch-run':
-      return <ArchiveBoxIcon size={s} />
     case 'file-move':
       return <PathIcon size={s} />
     case 'refactor':
@@ -125,16 +117,8 @@ function getToolResultIcon(kind: ToolResultSummaryKind): ReactElement {
       return <CpuIcon size={s} />
     case 'tool-catalog':
       return <ListBulletsIcon size={s} />
-    case 'tool-request':
-      return <TrayArrowUpIcon size={s} />
-    case 'tool-batch':
-      return <StackIcon size={s} />
     case 'tool-map':
       return <MapTrifoldIcon size={s} />
-    case 'tool-find':
-      return <MagnifyingGlassIcon size={s} />
-    case 'tool-page':
-      return <LayoutIcon size={s} />
     case 'tool-read':
       return <BookOpenTextIcon size={s} />
     case 'tool-replace':
@@ -153,12 +137,6 @@ function getToolResultIcon(kind: ToolResultSummaryKind): ReactElement {
       return <BinocularsIcon size={s} />
     case 'project-metadata':
       return <InfoIcon size={s} />
-    case 'workspace-draft':
-      return <TreeEvergreenIcon size={s} />
-    case 'target-resolve':
-      return <TargetIcon size={s} />
-    case 'evidence':
-      return <BookOpenTextIcon size={s} />
     case 'generic':
     default:
       return <WrenchIcon size={s} />

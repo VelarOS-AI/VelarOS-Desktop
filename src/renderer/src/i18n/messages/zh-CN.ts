@@ -2832,11 +2832,7 @@ export const zhCNMessages = {
     },
     toolNames: {
       dispatch_agent: '派发子 Agent',
-      tool_request: '申请工具能力',
-      tool_batch: '批量工具管理',
       tool_map: '工具地图',
-      tool_find: '查找工具',
-      tool_page: '分页工具表',
       tool_read: '读取工具页',
       tool_replace: '加载工具页',
       tool_reflect: '反射调用工具',
@@ -2909,9 +2905,6 @@ export const zhCNMessages = {
       browser_recipe: '浏览器流程',
       request_confirmation: '请求确认',
       suggest_system_tool_install: '建议安装系统工具',
-      wait_for_observation: '等待观察结果',
-      call_tool_with_timeout: '带超时调用工具',
-      call_tool_chain: '串行工具链',
       list_active_directives: '列出活跃约束',
       upsert_active_directive: '保存活跃约束',
       archive_active_directive: '归档活跃约束',
@@ -3006,12 +2999,7 @@ export const zhCNMessages = {
     },
     toolDescriptions: {
       dispatch_agent: '并行派发独立子 Agent 执行子任务，完成后返回摘要。',
-      tool_request: '向会话工具分配器申请下一轮需要的工具能力。',
-      tool_batch:
-        '批量发现、读取、导入、替换或移除 ContextOS 工具页，并保留 ToolOS 授权和下一轮生效规则。',
       tool_map: '展开 ContextOS 工具地图，查看完整分类、全部工具名、状态、依赖、摘要和激活路径。',
-      tool_find: '按任务意图、工具名、能力或插件搜索 ContextOS 工具页。',
-      tool_page: '按类型、状态和分类分页读取 ContextOS 工具页表。',
       tool_read: '读取工具页元数据；对可反射工具返回权威输入 schema。',
       tool_replace: '在固定 schema 内存预算下换入/换出工具页，或按能力分类一类激活。',
       tool_reflect:
@@ -3095,12 +3083,6 @@ export const zhCNMessages = {
       request_confirmation: '向用户请求一次明确确认，并暂停执行等待结果。',
       suggest_system_tool_install:
         '提交系统工具安装申请；用户同意后执行安装命令，并把安装结果回给模型。',
-      wait_for_observation:
-        '短暂停顿并等待一个有界、可观察的条件，例如后台输出、端口、HTTP 就绪、文件变化或浏览器页面状态。',
-      call_tool_with_timeout:
-        '用显式超时包装一次当前可见的工具调用，到点后把控制权交还给模型继续判断。',
-      call_tool_chain:
-        '按顺序执行一组当前可见的工具调用，适用于步骤已明确、且后一步不依赖前一步输出的场景。',
       list_active_directives: '列出当前会话仍需持续遵守的活跃用户约束。',
       upsert_active_directive: '保存或更新当前会话后续轮次必须持续遵守的用户约束。',
       archive_active_directive: '归档当前会话中已取消、过期或不再适用的活跃用户约束。',

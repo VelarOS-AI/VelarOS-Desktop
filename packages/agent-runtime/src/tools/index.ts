@@ -57,12 +57,7 @@ export type {
 } from './ExecutionPolicy'
 export { ToolExecutionPolicy } from './ExecutionPolicy'
 export type { PendingTool, ToolExecutorEvents, ToolResult } from './Executor'
-export {
-  ReflectToolCallToolName,
-  SerialToolChainToolName,
-  TimedToolCallToolName,
-  ToolExecutor,
-} from './Executor'
+export { ReflectToolCallToolName, ToolExecutor } from './Executor'
 export { liftGenericModelImage } from './modelImageLift'
 export {
   defaultRuntimePromptFeaturePolicy,

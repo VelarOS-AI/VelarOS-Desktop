@@ -12,7 +12,6 @@ import { plansTools } from './Plans.tool'
 import { scheduledTaskTools } from './ScheduledTask.tool'
 import { systemUtilityTools } from './SystemUtility.tool'
 import { userActionCardTools } from './UserActionCard.tool'
-import { waitForObservationTools } from './WaitForObservation.tool'
 
 /**
  * 通用内置工具集合。
@@ -32,7 +31,6 @@ const rawBuiltinTools = {
   ...goalTools,
   ...plansTools,
   ...systemUtilityTools,
-  ...waitForObservationTools,
   ...confirmationTools,
 }
 

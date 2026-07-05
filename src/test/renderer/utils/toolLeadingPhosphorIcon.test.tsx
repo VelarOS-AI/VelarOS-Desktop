@@ -10,7 +10,6 @@ import assert from 'node:assert/strict'
 
 import {
   ArchiveIcon,
-  HourglassIcon,
   RobotIcon,
   SealQuestionIcon,
   ShieldCheckIcon,
@@ -31,7 +30,6 @@ test('toolLeadingPhosphorIconForTool maps control-plane tools to semantic icons'
   assert.equal(iconTypeForTool('archive_active_directive'), ArchiveIcon)
   assert.equal(iconTypeForTool('archive_memory'), ArchiveIcon)
   assert.equal(iconTypeForTool('request_confirmation'), SealQuestionIcon)
-  assert.equal(iconTypeForTool('wait_for_observation'), HourglassIcon)
   assert.equal(iconTypeForTool('dispatch_agent'), RobotIcon)
 })
 

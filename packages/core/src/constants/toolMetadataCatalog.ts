@@ -437,27 +437,6 @@ const DefaultToolMetadataByName = Object.fromEntries([
       activityKinds: ['user-confirmation'],
     },
   }),
-  metadataEntry('wait_for_observation', {
-    render: { leadingKind: 'wait' },
-  }),
-  metadataEntry('call_tool_with_timeout', {
-    render: { leadingKind: 'wait' },
-  }),
-  metadataEntry('call_tool_chain', {
-    render: { leadingKind: 'tool-batch' },
-  }),
-  metadataEntry('tool_request', {
-    render: { leadingKind: 'tool-request' },
-  }),
-  metadataEntry('tool_batch', {
-    render: { leadingKind: 'tool-batch' },
-  }),
-  metadataEntry('tool_find', {
-    render: { leadingKind: 'tool-find' },
-  }),
-  metadataEntry('tool_page', {
-    render: { leadingKind: 'tool-page' },
-  }),
   metadataEntry('tool_reflect', {
     render: { leadingKind: 'tool-reflect' },
   }),

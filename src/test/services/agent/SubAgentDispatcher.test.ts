@@ -30,12 +30,6 @@ function readDispatchPayload(result: string) {
   return parsed!
 }
 
-function readBackgroundJobId(summary: string): string {
-  const match = summary.match(/后台 job id: ([^\n]+)/)
-  assert.ok(match?.[1], 'expected dispatch result to include a background job id')
-  return match[1]
-}
-
 function installLogStub(): void {
   Reflect.set(globalThis, 'Log', {
     tag: () => ({
@@ -257,14 +251,9 @@ test('SubAgentDispatcher projects long-tail preset toolNames into child query op
       config: baseConfig as any,
     })
     const payload = readDispatchPayload(result)
-    assert.equal(payload.status, 'running')
-    const jobId = readBackgroundJobId(payload.summary)
-    const snapshots = await backgroundJobs.waitForSession('session-1', {
-      jobIds: [jobId],
-      timeoutMs: 1_000,
-    })
-    assert.equal(snapshots[0]?.status, 'completed')
-    assert.match(snapshots[0]?.output ?? '', new RegExp(`done ${description}`))
+    // sync（默认）阻塞到子 Agent 完成并内联返回结果。
+    assert.equal(payload.status, 'completed')
+    assert.match(payload.summary, new RegExp(`done ${description}`))
     assert.equal(captured[description]?.contextEpochScope, payload.thread_id)
   }
 
@@ -990,7 +979,7 @@ test('SubAgentDispatcher async mode returns running payload immediately', async 
   assert.equal(queryStarted, true)
 })
 
-test('SubAgentDispatcher sync mode returns a waitable running payload when background jobs are available', async () => {
+test('SubAgentDispatcher sync mode blocks until the worker completes and returns the result inline', async () => {
   installLogStub()
   const { router } = createStubModelRouter()
   const backgroundJobs = new KernelBackgroundJobManager()
@@ -1012,35 +1001,27 @@ test('SubAgentDispatcher sync mode returns a waitable running payload when backg
   } as any)
 
   const dispatchPromise = dispatcher.dispatch({
-    input: { subagentType: 'explore', prompt: 'scan before parent waits', mode: 'sync' },
+    input: { subagentType: 'explore', prompt: 'scan then parent waits', mode: 'sync' },
     parentCtx: createParentCtx(),
     events: createStubEvents(),
     config: baseConfig as any,
   })
-  const result = await Promise.race([
-    dispatchPromise,
-    new Promise<string>((resolve) => setTimeout(() => resolve('__timed_out__'), 50)),
+
+  // sync 必须阻塞：worker 未完成前，dispatch 不应 resolve。
+  const early = await Promise.race([
+    dispatchPromise.then(() => 'resolved'),
+    new Promise<string>((resolve) => setTimeout(() => resolve('__still_blocking__'), 50)),
   ])
-  if (result === '__timed_out__') {
-    releaseQuery()
-    await dispatchPromise
-    assert.fail('sync dispatch should not block the parent while the worker is running')
-  }
+  assert.equal(early, '__still_blocking__', 'sync dispatch must block until the worker completes')
+  // 阻塞期间侧边栏 job 已在跑（进度可见）。
+  assert.equal(backgroundJobs.runningForSession('session-1').length, 1)
 
-  const payload = readDispatchPayload(result)
-  assert.equal(payload.status, 'running')
-  assert.match(payload.summary, /sync 子智能体已在后台启动/)
-  assert.match(payload.summary, /wait_background_jobs/)
-  const jobId = readBackgroundJobId(payload.summary)
-  assert.equal(backgroundJobs.runningForSession('session-1')[0]?.id, jobId)
-
+  // worker 完成后，dispatch 内联返回完成结果，不再是可等待 job。
   releaseQuery()
-  const snapshots = await backgroundJobs.waitForSession('session-1', {
-    jobIds: [jobId],
-    timeoutMs: 1_000,
-  })
-  assert.equal(snapshots[0]?.status, 'completed')
-  assert.match(snapshots[0]?.output ?? '', /sync done/)
+  const payload = readDispatchPayload(await dispatchPromise)
+  assert.equal(payload.status, 'completed')
+  assert.match(payload.summary, /sync done/)
+  assert.doesNotMatch(payload.summary, /wait_background_jobs/)
 })
 
 test('SubAgentDispatcher async mode reports completion through background job notes', async () => {

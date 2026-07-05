@@ -17,7 +17,6 @@ import {
   GitBranchIcon,
   GitDiffIcon,
   GlobeIcon,
-  HourglassIcon,
   InfoIcon,
   LayoutIcon,
   ListBulletsIcon,
@@ -33,8 +32,6 @@ import {
   SealQuestionIcon,
   SelectionPlusIcon,
   ShieldCheckIcon,
-  SlidersHorizontalIcon,
-  StackIcon,
   TargetIcon,
   TerminalWindowIcon,
   TrayArrowUpIcon,
@@ -65,18 +62,10 @@ export function toolLeadingPhosphorIcon(
       return <TerminalWindowIcon size={s} weight="regular" className={cn} />
     case 'file-change':
       return <NotePencilIcon size={s} weight="regular" className={cn} />
-    case 'edit-preview':
-      return <FileMagnifyingGlassIcon size={s} weight="regular" className={cn} />
-    case 'edit-apply':
-      return <FloppyDiskIcon size={s} weight="regular" className={cn} />
     case 'edit-diff':
       return <GitDiffIcon size={s} weight="regular" className={cn} />
-    case 'edit-validate':
-      return <ShieldCheckIcon size={s} weight="regular" className={cn} />
     case 'edit-rollback':
       return <ArrowCounterClockwiseIcon size={s} weight="regular" className={cn} />
-    case 'batch-run':
-      return <StackIcon size={s} weight="regular" className={cn} />
     case 'file-move':
       return <PathIcon size={s} weight="regular" className={cn} />
     case 'refactor':
@@ -109,16 +98,8 @@ export function toolLeadingPhosphorIcon(
       return <WrenchIcon size={s} weight="regular" className={cn} />
     case 'tool-catalog':
       return <ListBulletsIcon size={s} weight="regular" className={cn} />
-    case 'tool-request':
-      return <TrayArrowUpIcon size={s} weight="regular" className={cn} />
-    case 'tool-batch':
-      return <StackIcon size={s} weight="regular" className={cn} />
     case 'tool-map':
       return <MapTrifoldIcon size={s} weight="regular" className={cn} />
-    case 'tool-find':
-      return <MagnifyingGlassIcon size={s} weight="bold" className={cn} />
-    case 'tool-page':
-      return <StackIcon size={s} weight="regular" className={cn} />
     case 'tool-read':
       return <BookOpenTextIcon size={s} weight="regular" className={cn} />
     case 'tool-replace':
@@ -131,14 +112,10 @@ export function toolLeadingPhosphorIcon(
       return <ShieldCheckIcon size={s} weight="regular" className={cn} />
     case 'archive':
       return <ArchiveIcon size={s} weight="regular" className={cn} />
-    case 'run-profile':
-      return <SlidersHorizontalIcon size={s} weight="regular" className={cn} />
     case 'user-confirmation':
       return <SealQuestionIcon size={s} weight="regular" className={cn} />
     case 'user-action':
       return <UserFocusIcon size={s} weight="regular" className={cn} />
-    case 'wait':
-      return <HourglassIcon size={s} weight="regular" className={cn} />
     case 'agent-dispatch':
       return <RobotIcon size={s} weight="regular" className={cn} />
     case 'active-project-infer':
@@ -153,12 +130,6 @@ export function toolLeadingPhosphorIcon(
       return <BinocularsIcon size={s} weight="regular" className={cn} />
     case 'project-metadata':
       return <InfoIcon size={s} weight="regular" className={cn} />
-    case 'workspace-draft':
-      return <TreeEvergreenIcon size={s} weight="regular" className={cn} />
-    case 'target-resolve':
-      return <TargetIcon size={s} weight="regular" className={cn} />
-    case 'evidence':
-      return <BookOpenTextIcon size={s} weight="regular" className={cn} />
     case 'generic':
     default:
       return <WrenchIcon size={s} weight="regular" className={cn} />

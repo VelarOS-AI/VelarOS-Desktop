@@ -46,11 +46,7 @@ import {
 } from './discovery-availability'
 
 const ToolSpacePageKindValues = ['tool', 'capability', 'plugin'] as const
-const ReflectionBlockedControlToolNames = new Set([
-  'call_tool_with_timeout',
-  'call_tool_chain',
-  'tool_reflect',
-])
+const ReflectionBlockedControlToolNames = new Set(['tool_reflect'])
 
 type ToolSpacePageKind = (typeof ToolSpacePageKindValues)[number]
 type ToolSpacePageRisk = 'none' | 'read' | 'write' | 'execute' | 'external' | 'destructive'

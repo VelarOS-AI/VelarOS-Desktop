@@ -779,42 +779,9 @@ test('cancel_background_job reports missing jobs and unavailable context clearly
   )
 })
 
-test('call_tool_with_timeout is registered as a builtin control tool', () => {
-  assert.ok(legacyBuiltinTools.call_tool_with_timeout)
-
-  const parseResult = legacyBuiltinTools.call_tool_with_timeout.schema.safeParse({
-    toolName: 'wait_for_observation',
-    args: { reason: 'short wait', target: { kind: 'duration' }, timeoutMs: 10 },
-    timeoutMs: 100,
-    reason: 'bound an explicit nested wait',
-  })
-
-  assert.equal(parseResult.success, true)
-})
-
-test('call_tool_chain is registered as a builtin control tool', () => {
-  assert.ok(legacyBuiltinTools.call_tool_chain)
-
-  const parseResult = legacyBuiltinTools.call_tool_chain.schema.safeParse({
-    steps: [
-      {
-        id: 'read-package',
-        toolName: 'ws_read',
-        args: { path: 'package.json', maxChars: 20_000 },
-        timeoutMs: 1000,
-      },
-      {
-        toolName: 'ws_search',
-        args: { query: 'ToolExecutor' },
-      },
-    ],
-    defaultTimeoutMs: 5000,
-    stopOnError: true,
-    reason: 'batch independent inspection calls',
-  })
-
-  assert.equal(parseResult.success, true)
-})
+// call_tool_with_timeout / call_tool_chain 已删除（timeout 与工具自带 timeoutMs 冗余；
+// chain 是已删的 ws_run_batch 的线性版，盲声明多步、看不到中间结果、和逐轮编排对着干）。
+// 仅保留 tool_reflect（下方单独测试）。
 
 test('active directive tools are registered as builtin session controls', () => {
   assert.ok(builtinTools.upsert_active_directive)
@@ -1882,7 +1849,7 @@ test('tool_reflect is registered as a hidden reflection proxy', () => {
   assert.equal(parseResult.success, true)
   assert.match(legacyBuiltinTools.tool_reflect.description, /tool_read/)
   assert.match(legacyBuiltinTools.tool_reflect.description, /schema_preview/)
-  assert.match(legacyBuiltinTools.tool_reflect.description, /不要根据工具名或相似工具猜字段/)
+  assert.match(legacyBuiltinTools.tool_reflect.description, /凭工具名猜字段/)
   assert.match(legacyBuiltinTools.tool_reflect.description, /loadable/)
   assert.match(legacyBuiltinTools.tool_reflect.description, /tool_replace/)
 })

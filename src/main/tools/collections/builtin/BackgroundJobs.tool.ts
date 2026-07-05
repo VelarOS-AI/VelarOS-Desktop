@@ -25,7 +25,7 @@ const readBackgroundJobOutput = defineVelaTool<ReadBackgroundJobOutputInput>({
     '需要非阻塞地轮询后台任务输出，而不是 sleep 或重复派发同一任务。',
   ],
   forbidden: [
-    '不要用它读取系统 shell 命令历史；系统后台命令仍使用 list_background_tasks / wait_for_observation。',
+    '不要用它读取系统 shell 命令历史；系统后台命令仍使用 list_background_tasks。',
     '不要在没有 job_id 时猜测；先从 dispatch_agent 返回或后台通知中取得 job id。',
   ],
   usage: [
@@ -42,7 +42,7 @@ const readBackgroundJobOutput = defineVelaTool<ReadBackgroundJobOutputInput>({
   ],
   notes: [
     '该工具只访问当前会话拥有的内核后台 job；跨会话或不存在的 job 会返回 not found。',
-    '它不等待任务完成；需要等待外部条件时继续使用 wait_for_observation。',
+    '它不等待任务完成；需要等待外部条件（端口/HTTP/文件）时用 bash 轮询（如 curl/test -f 循环）。',
   ],
   schema: readBackgroundJobOutputSchema,
   permissions: [],
@@ -75,7 +75,7 @@ const waitBackgroundJobs = defineVelaTool<WaitBackgroundJobsInput>({
     '需要一次性等待当前会话内所有已运行后台 job，可省略 job_ids。',
   ],
   forbidden: [
-    '不要用它等待普通系统命令；系统后台命令仍使用 wait_for_observation 或系统任务工具。',
+    '不要用它等待普通系统命令；系统后台命令用 list_background_tasks 或系统任务工具。',
     '不要把 thread_id 当 job_id；job_id 来自 dispatch_agent 返回或后台通知。',
   ],
   usage: [

@@ -74,8 +74,8 @@ function collectEditPaths(block: ToolCallBlock, target: Set<string>): boolean {
 
   const sizeBefore = target.size
 
-  // 工作区内核的 applyEdit / rollback 返回 { changedFiles, newRevisions }；
-  // prepareEdit 也带 changedFiles 但只是暂存补丁，未真正写盘，不计入「已编辑」统计。
+  // 工作区内核的 ws_edit / ws_rollback 返回 { changedFiles, newRevisions }（已真正写盘）；
+  // 只有带 newRevisions 的结果才计入「已编辑」统计。
   if (isArray(result?.changedFiles) && isPresent(asRecord(result?.newRevisions))) {
     result.changedFiles.forEach((item) => {
       addPath(target, isString(item) ? item : readString(asRecord(item), 'path'))
