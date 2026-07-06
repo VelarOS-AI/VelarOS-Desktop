@@ -38,6 +38,7 @@ import { createPreflightDecisionPendingMessage } from './pendingPreflightDecisio
 import { useChatPageComposerDraftInteractions } from './useChatPageComposerDraftInteractions'
 import { useChatPageComposerMonotonicSessionSync } from './useChatPageComposerMonotonicSessionSync'
 import { useChatPageComposerRestoreMessage } from './useChatPageComposerRestoreMessage'
+import { useSessionHandoffAutorun } from './useSessionHandoffAutorun'
 
 export interface UseChatPageComposerDraftQueueSubmissionReturn {
   composerModeControls: {
@@ -296,6 +297,32 @@ export function useChatPageComposerDraftQueueSubmission({
     submitDraft: submitQueuedComposerDraft,
   })
   const queuedDrafts = queuedComposerDrafts.drafts
+
+  const submitHandoffSeedPrompt = useMemoizedFn(
+    (prompt: string): Promise<boolean> =>
+      submitComposerDraft({
+        input: prompt,
+        files: [],
+        browserElementSelections: [],
+        isGuidance: false,
+        runProfile: draft.runProfile,
+        thinkingDepth: draft.thinkingDepth,
+        promptFeatures: resolveLockedPromptFeatures(draft.promptFeatures),
+        goalMode: draft.goalMode,
+        selectedSkillIds: draft.selectedSkillIds,
+        virtualPasteReferences: [],
+        workbenchActionRunId: null,
+        agentSurfaceId,
+        developerContext,
+      })
+  )
+
+  useSessionHandoffAutorun({
+    sessionId: currentSession.id,
+    canAutorun: !hasActiveRun && !isAwaitingInteraction && !hasDeferredQueuedMessages,
+    submitPrompt: submitHandoffSeedPrompt,
+    prefillPrompt: composerDraft.replaceWithPrompt,
+  })
 
   const { guideQueuedComposerDraft, handleSend, returnQueuedComposerDraftToInput } =
     useChatPageComposerDraftInteractions({

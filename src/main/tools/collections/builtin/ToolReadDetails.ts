@@ -8,6 +8,12 @@ interface ResolvedToolInputSchema {
   schema: unknown
 }
 
+/**
+ * 解析工具页的真实 inputSchema，仅用于 tool_map(op:"find") 的 schema 搜索文本索引。
+ *
+ * 「工具页 schema 预览/深读」入口已随旧的换入前预览范式退役；这里保留的是把 schema
+ * 折算成可搜索文本、让 find 能按参数字段命中工具的内部用途，不面向模型直出。
+ */
 function readToolInputSchema(
   ctx: ToolContext,
   card: ToolSpacePage
@@ -17,42 +23,5 @@ function readToolInputSchema(
   return ctx.describeToolInputSchema(card.name)
 }
 
-function buildToolSchemaPreview(
-  card: ToolSpacePage,
-  resolvedSchema: Nullable<ResolvedToolInputSchema>,
-  requestedSurface: Nullable<string>
-) {
-  return {
-    schemaState: card.schemaState,
-    surface: toNullable(resolvedSchema?.profileId ?? requestedSurface),
-    hasAuthoritativeSchema: isPresent(resolvedSchema),
-    note: isPresent(resolvedSchema)
-      ? 'inputSchema 为真实参数结构；执行仍受 toolOsState、activation.dependencies、插件、workspace root 和审批状态约束。'
-      : card.kind === 'tool'
-        ? '当前注册表未返回 inputSchema；不要猜参数，先确认工具注册或换入后使用真实工具 schema。'
-        : '非工具页没有 inputSchema；请读取其关联 tool 页。',
-  }
-}
-
-function buildFullToolReadDetails(
-  card: ToolSpacePage,
-  resolvedSchema: Nullable<ResolvedToolInputSchema>
-) {
-  const oneShotGuidance = card.reflectEligible
-    ? '主模型当前不通过反射代理调用 loadable 工具；需要执行时先 tool_replace page-in，下一轮直接调用真实工具。'
-    : '先 tool_replace page-in，下一轮直接调用真实工具。'
-  return {
-    aliases: card.aliases,
-    suitable: card.suitable,
-    forbidden: card.forbidden,
-    schemaDescription: toNullable(resolvedSchema?.description),
-    readGuidance: [
-      'inputSchema 是参数契约；执行仍以 toolOsState 和 activation.dependencies 为准，permissions 仅表示底层能力/风险标签。',
-      oneShotGuidance,
-      '需要连续调用时，用 tool_replace page-in 后下一轮直接调用真实工具。',
-    ],
-  }
-}
-
-export { buildFullToolReadDetails, buildToolSchemaPreview, readToolInputSchema }
+export { readToolInputSchema }
 export type { ResolvedToolInputSchema }

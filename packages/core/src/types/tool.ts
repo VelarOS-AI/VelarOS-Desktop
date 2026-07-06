@@ -127,6 +127,8 @@ export type ToolCategoryId =
   | 'system-control'
   /** OS 级桌面控制（Computer Use）：截图/鼠标/键盘控制任意应用，默认关闭。 */
   | 'computer-control'
+  /** 定时任务管理：列出/更新/删除/立即运行已存在的定时任务。 */
+  | 'scheduling'
   /** 虚拟总开关：在 tool_replace 中展开为 workspace-inspect / edit / execute。 */
   | 'workspace'
   | 'workspace-inspect'
@@ -168,8 +170,11 @@ export type ToolExposureTier =
   | 'experimental'
 
 export interface ToolExposureProfilePolicy {
-  /** false/discoverable 表示该 profile 下不直接暴露给模型，只能通过其它工具发现或切换模式。 */
-  expose?: boolean | 'discoverable'
+  /**
+   * 历史「直接暴露」标记。已移除「只换入」的结构件层后，候选是普遍的、不再据此隐藏工具，
+   * 该字段仅作兼容保留（当前不被准入逻辑读取）。是否常驻由 alwaysResident + 预算决定。
+   */
+  expose?: boolean
   /** 在该 profile 下预驻留到模型外层工具空间，不参与普通 page budget 裁剪。 */
   alwaysResident?: boolean
   /** 在该 profile 下调整排序；负数更靠前，正数更靠后。 */

@@ -43,39 +43,11 @@ function residentToolExposure(
   }
 }
 
-function discoverableToolExposure(
-  rank: number,
-  profiles: readonly RunProfileId[] = AllExposureProfiles
-): ToolExposurePolicy {
-  return {
-    tier: 'situational',
-    rank,
-    alwaysResident: false,
-    profiles: Object.fromEntries(
-      profiles.map((profile) => [profile, { expose: 'discoverable' as const }])
-    ),
-  }
-}
-
 function toolSpaceMethodMetadata(rank: number, leadingKind: ToolRenderKind): ToolMetadata {
   return {
     exposure: {
       ...residentToolExposure(rank),
       alwaysResident: true,
-    },
-    render: { leadingKind },
-  }
-}
-
-function hiddenToolSpaceMethodMetadata(rank: number, leadingKind: ToolRenderKind): ToolMetadata {
-  return {
-    exposure: {
-      tier: 'experimental',
-      rank,
-      alwaysResident: false,
-      profiles: Object.fromEntries(
-        AllExposureProfiles.map((profile) => [profile, { expose: 'discoverable' as const }])
-      ),
     },
     render: { leadingKind },
   }
@@ -98,6 +70,18 @@ const DefaultToolMetadataByCategory: Record<ToolCategoryId, ToolMetadata> = {
     exposure: { tier: 'specialized', rank: 950 },
     promptFeatureGate: 'computer-use',
   },
+  // 定时任务管理：默认不常驻（需 agent 显式一类激活），但激活后按预算可直接暴露/常驻，
+  // 而非退化为仅 discoverable、每轮都要重新换入。tiny 档预算最紧，仍保持仅 discoverable。
+  scheduling: {
+    exposure: {
+      tier: 'situational',
+      rank: 850,
+      alwaysResident: false,
+      profiles: Object.fromEntries(
+        CompactAndLargerExposureProfiles.map((profile) => [profile, { expose: true }])
+      ),
+    },
+  },
 }
 
 function metadataEntry(toolName: string, metadata: ToolMetadata): readonly [string, ToolMetadata] {
@@ -113,7 +97,8 @@ function metadataEntries(
 
 const DefaultToolMetadataByName = Object.fromEntries([
   metadataEntry('tool_map', toolSpaceMethodMetadata(2, 'tool-map')),
-  metadataEntry('tool_read', hiddenToolSpaceMethodMetadata(5, 'tool-read')),
+  // tool_read 与 tool_map/tool_replace 同级常驻：它是读取 skill 正文的入口，也是技能索引的显示开关。
+  metadataEntry('tool_read', toolSpaceMethodMetadata(5, 'tool-read')),
   metadataEntry('tool_replace', toolSpaceMethodMetadata(6, 'tool-replace')),
   metadataEntry('show_user_action_cards', {
     exposure: residentToolExposure(10, CompactAndLargerExposureProfiles),
@@ -134,12 +119,13 @@ const DefaultToolMetadataByName = Object.fromEntries([
   metadataEntry('action_card_read_me', {
     render: { leadingKind: 'search' },
   }),
+  // 计划与目标同级：启动即常驻可用，不再需要先换入。
   metadataEntry('update_plan', {
-    exposure: discoverableToolExposure(20),
+    exposure: residentToolExposure(20),
     render: { leadingKind: 'plan', dedicatedRender: true },
   }),
   metadataEntry('get_plan', {
-    exposure: discoverableToolExposure(30),
+    exposure: residentToolExposure(30),
     render: { leadingKind: 'plan' },
   }),
   metadataEntry('get_goal', {
@@ -266,7 +252,8 @@ const DefaultToolMetadataByName = Object.fromEntries([
     },
   }),
   metadataEntry(wsTool.rollback, {
-    exposure: discoverableToolExposure(540),
+    // 普通 pooled 工具：跟随预算常驻/换出，不再是只换入的结构件。
+    exposure: { tier: 'situational', rank: 540 },
     render: {
       leadingKind: 'edit-rollback',
       activityKinds: ['file-change'],

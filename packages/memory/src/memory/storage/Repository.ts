@@ -187,7 +187,7 @@ class MemoryRepo {
       LIMIT ?
     `
       )
-      .all(MemoryKinds.SESSION, source, cutoffTimestamp, limit) as MemoryRow[]
+      .all(MemoryKinds.FACT, source, cutoffTimestamp, limit) as MemoryRow[]
 
     return rows.map((row) => this.memoryRows.mapMemoryRow(row))
   }

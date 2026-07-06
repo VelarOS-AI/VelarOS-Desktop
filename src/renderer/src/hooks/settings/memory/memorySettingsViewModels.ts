@@ -46,16 +46,18 @@ type Translate = (key: MessageKey, params?: Record<string, string | number>) => 
 
 function memoryListPillToneForKind(kind: MemoryRecord['kind']): MemoryRecordListPillTone {
   switch (kind) {
-    case MemoryKinds.SESSION:
-      return 'kind-session'
-    case MemoryKinds.USER:
-      return 'kind-user'
-    case MemoryKinds.PROJECT:
-      return 'kind-project'
-    case MemoryKinds.TASK:
-      return 'kind-task'
+    case MemoryKinds.FACT:
+      return 'kind-fact'
+    case MemoryKinds.PREFERENCE:
+      return 'kind-preference'
+    case MemoryKinds.FEEDBACK:
+      return 'kind-feedback'
+    case MemoryKinds.REFERENCE:
+      return 'kind-reference'
+    case MemoryKinds.PROCEDURE:
+      return 'kind-procedure'
     default:
-      return 'kind-user'
+      return 'kind-fact'
   }
 }
 

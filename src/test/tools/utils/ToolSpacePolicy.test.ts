@@ -45,6 +45,11 @@ test('isToolCategoryHiddenByWorkspaceIsolation isolates peer workspaces symmetri
   assert.equal(hidden('office', System), false)
   assert.equal(hidden('general', System), false)
 
+  // 定时任务管理归系统工作区：仅系统空间可见，项目/浏览器空间完全隔离。
+  assert.equal(hidden('scheduling', System), false)
+  assert.equal(hidden('scheduling', Project), true)
+  assert.equal(hidden('scheduling', Browser), true)
+
   // 浏览器工作区：项目类与系统类隐藏；浏览器类与共享保留。
   assert.equal(hidden('workspace-inspect', Browser), true)
   assert.equal(hidden('system-control', Browser), true)
@@ -72,6 +77,12 @@ test('ToolSpacePolicy classifies category ownership and tiers centrally', () => 
     scope: 'shared',
     tier: 'on-demand',
     deniedIn: [WorkspaceSpaceKind.Browser],
+  })
+  assert.deepEqual(getToolSpaceCategoryRule('scheduling'), {
+    categoryId: 'scheduling',
+    scope: 'system',
+    tier: 'space-extension',
+    parentCategoryId: 'system-control',
   })
 })
 
@@ -146,12 +157,14 @@ test('ToolSpacePolicy derives default categories and switch disable sets', () =>
     'office',
     'system-control',
     'computer-control',
+    'scheduling',
   ])
   assert.deepEqual(getToolCategoriesDisabledBySpaceSwitch(WorkspaceSpaceKind.Browser), [
     'web',
     'office',
     'system-control',
     'computer-control',
+    'scheduling',
     'workspace-inspect',
     'workspace-edit',
     'workspace-execute',

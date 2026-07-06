@@ -1,6 +1,10 @@
 import type { ComputerSidecarManager } from '@velaros/computer-runtime'
-import { MemoryKinds } from '@velaros/core/constants/storage'
 import { getToolSpaceCategoriesByScope } from '@velaros/core/constants/toolSpacePolicy'
+import {
+  GLOBAL_MEMORY_SCOPE,
+  type MemoryScopeId,
+  resolveActiveMemoryScope,
+} from '@velaros/core/memory/memoryScope'
 import type {
   ActiveContextGovernanceOptions,
   ActiveContextListOptions,
@@ -41,6 +45,7 @@ import type {
   ToolContext,
   ToolExecutionApi,
   ToolPermission,
+  ToolSchedulingApi,
 } from '../../tools/ToolTypes'
 import type {
   WorkspaceDomainService,
@@ -56,11 +61,6 @@ import { SystemToolContext } from './SystemTools'
 import { WorkspaceToolContext } from './WorkspaceTools'
 
 const ProjectToolCategoryIds = getToolSpaceCategoriesByScope('project')
-const WorkspaceContextScopedMemoryKinds = new Set<string>([
-  MemoryKinds.SESSION,
-  MemoryKinds.PROJECT,
-  MemoryKinds.TASK,
-])
 
 interface CodingContextSignals {
   /** 当前工作区根路径。 */
@@ -90,15 +90,6 @@ interface CodingContextSignals {
 /** 启用相关性重排时，向召回层过取候选的倍数（再由重排器截断回 limit）。 */
 const MemorySearchRerankCandidateMultiplier = 3
 
-function shouldApplyWorkspaceContextMemoryScope(
-  options?: MemoryListOptions | MemorySearchOptions
-): boolean {
-  const kinds = options?.kinds
-  if (!kinds || kinds.isEmpty) return true
-
-  return kinds.some((kind) => WorkspaceContextScopedMemoryKinds.has(kind))
-}
-
 interface BuildToolContextArgs {
   /** 本次执行的中止控制器。 */
   abortController: AbortController
@@ -108,7 +99,6 @@ interface BuildToolContextArgs {
     | 'grantedPermissions'
     | 'windowId'
     | 'sessionId'
-    | 'workspaceContextId'
     | 'locale'
     | 'selectedSkillIds'
     | 'sessionLineage'
@@ -118,6 +108,8 @@ interface BuildToolContextArgs {
     | 'permissionConfirmationMode'
     | 'workspaceSandboxEnabled'
     | 'promptFeatures'
+    | 'space'
+    | 'memoryFolderSessionIds'
   > &
     Partial<Pick<AgentConfig, 'provider' | 'model' | 'apiKey' | 'baseURL'>> & {
       browserSessionId?: LooseOptional<string>
@@ -213,6 +205,20 @@ class ToolContextBuilder {
     private readonly systemContextHelper = new SystemToolContext(),
     private readonly contextPayloadStore = new ChatContextPayloadStoreAdapter(chatPayloadStore)
   ) {}
+
+  /**
+   * 定时任务管理服务。
+   *
+   * scheduler 在 Composition 里晚于 ToolContextBuilder 构建（其 runner 依赖 soloExecutionService），
+   * 因此不走构造注入，而由 Composition 在服务就绪后 {@link attachSchedulingService} 回填。
+   * 未回填时定时任务管理工具会返回「能力不可用」，不会崩。
+   */
+  private schedulingApi?: ToolSchedulingApi
+
+  /** 在 scheduler 服务就绪后回填定时任务管理能力（见字段注释）。 */
+  public attachSchedulingService(scheduling: ToolSchedulingApi): void {
+    this.schedulingApi = scheduling
+  }
 
   private resolveApprovalRisk(options?: ToolConfirmationDecisionOptions): ToolApprovalRiskLevel {
     return options?.approvalRisk === 'low' ? 'low' : 'high'
@@ -343,7 +349,6 @@ class ToolContextBuilder {
     // sessionId 是工作区、浏览器、流式执行与执行记录的共同关联键。
     const sessionId = args.config.sessionId ?? `window:${args.config.windowId ?? 0}`
     const sessionLineage = args.config.sessionLineage
-    const workspaceContextId = args.config.workspaceContextId?.trim() || undefined
     const browserSessionId = args.config.browserSessionId?.trim() || sessionId
     const locale = args.config.locale ?? 'zh-CN'
     const selectedSkillIds = args.config.selectedSkillIds ?? []
@@ -365,6 +370,16 @@ class ToolContextBuilder {
       args.workspaceRootService.getBrowserSiteContext(browserSessionId)
     const hasWorkspaceRoot = (): boolean =>
       args.workspaceRootService.hasActiveProjectRoot(sessionId) && !isBrowserModeActive()
+    // 记忆管理台（memory-manager 面）是管理透镜：跨所有空间可见、不归属某个 scope 桶。
+    const isMemoryManagerSurface = args.config.developerContext === 'memory-manager'
+    // 当前空间派生的记忆作用域：project:<root> / site:<origin> / system（惰性读，反映当前浏览/根状态）。
+    const resolveMemoryScope = (): MemoryScopeId =>
+      resolveActiveMemoryScope({
+        space: args.config.space,
+        browserModeActive: isBrowserModeActive(),
+        browserSiteUrl: getBrowserContext()?.url,
+        activeProjectRoot: args.workspaceRootService.getActiveRootPath(sessionId),
+      })
     const execution = this.buildSessionExecutionApi(
       args.execution,
       args.codingSession,
@@ -429,17 +444,21 @@ class ToolContextBuilder {
     const withMemoryScope = <TOptions extends MemoryListOptions | MemorySearchOptions>(
       options?: TOptions
     ): TOptions | undefined => {
-      if (!sessionLineage && !workspaceContextId) return options
-      const scopedWorkspaceContextId =
-        workspaceContextId && shouldApplyWorkspaceContextMemoryScope(options)
-          ? workspaceContextId
-          : undefined
       const scopedOptions = { ...(options ?? {}) } as TOptions
       if (!scopedOptions.sessionLineage && sessionLineage) {
         scopedOptions.sessionLineage = sessionLineage
       }
-      if (!isNonBlankString(scopedOptions.workspaceContextId) && scopedWorkspaceContextId) {
-        scopedOptions.workspaceContextId = scopedWorkspaceContextId
+      if (isMemoryManagerSurface) {
+        // 记忆管理台是管理透镜：绑定文件夹时限到本文件夹产出 + 全局；未绑定则跨所有空间可见。
+        const folderSessionIds = args.config.memoryFolderSessionIds ?? []
+        if (folderSessionIds.length > 0 && !scopedOptions.sourceSessionIds) {
+          scopedOptions.sourceSessionIds = folderSessionIds
+        }
+        return scopedOptions
+      }
+      // 空间作用域：注入当前空间派生的 scope（Query/SQL 只放行 scope 匹配 + global）。
+      if (!isNonBlankString(scopedOptions.scope)) {
+        scopedOptions.scope = resolveMemoryScope()
       }
       return scopedOptions
     }
@@ -644,7 +663,7 @@ class ToolContextBuilder {
       log: Log.tag('Agent'),
       windowId: args.config.windowId ?? 0,
       sessionId,
-      workspaceContextId,
+      memoryScope: isMemoryManagerSurface ? GLOBAL_MEMORY_SCOPE : resolveMemoryScope(),
       sessionLineage,
       locale,
       selectedSkillIds,
@@ -666,6 +685,7 @@ class ToolContextBuilder {
       hostSandbox: args.hostSandbox,
       browser,
       system,
+      scheduling: this.schedulingApi,
       computer,
       governance,
       activeContext,

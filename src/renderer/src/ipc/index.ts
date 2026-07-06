@@ -165,6 +165,8 @@ export const rendererIpc = {
         isString(input) ? { sessionId: input } : { sessionId: input.sessionId }
       ),
     translateThinking: (request) => invokeIpc(IpcChannel.Chat_TranslateThinking, request),
+    summarizeSessionForHandoff: (request) =>
+      invokeIpc(IpcChannel.Chat_SummarizeForHandoff, request),
     compactChatContext: (request) => invokeIpc(IpcChannel.Chat_CompactContext, request),
     saveSessionState: (request) => invokeIpc(IpcChannel.Chat_SaveSessionState, request),
     saveSessionStateSync: (request) => sendSyncIpc(IpcChannel.Chat_SaveSessionStateSync, request),

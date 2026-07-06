@@ -50,6 +50,7 @@ const ToolSpaceConcreteCategoryOrder: ToolCategoryId[] = [
   'office',
   'system-control',
   'computer-control',
+  'scheduling',
   ...WorkspaceBundleMemberIds,
   'code-intelligence',
 ]
@@ -97,6 +98,14 @@ const ToolSpaceCategoryRules = {
     // extension (not space-base), so it is never auto-enabled when entering the
     // system space — the user must turn it on explicitly.
     categoryId: 'computer-control',
+    scope: 'system',
+    tier: 'space-extension',
+    parentCategoryId: 'system-control',
+  },
+  scheduling: {
+    // 定时任务管理只属于系统工作区，其他工作区完全隔离（不发卡、不可 tool_replace 换入）。
+    // 作为 system 空间的可选扩展：进入系统空间不自动启用，需 agent 显式按 capability 一类激活。
+    categoryId: 'scheduling',
     scope: 'system',
     tier: 'space-extension',
     parentCategoryId: 'system-control',

@@ -39,7 +39,7 @@ test('applySoloContextDegradeAction narrows visible tools for solo context overf
   const contextPlan = contextRunPlanner.plan({
     model: 'gpt-test',
     contextWindow: 128_000,
-    toolSchemaChars: Object.fromEntries(baseAllowedTools.map((toolName) => [toolName, 10_000])),
+    toolSchemaChars: Object.fromEntries(baseAllowedTools.map((toolName) => [toolName, 20_000])),
   })
 
   const changed = await applySoloContextDegradeAction(
@@ -58,7 +58,7 @@ test('applySoloContextDegradeAction narrows visible tools for solo context overf
       },
       toolRegistry: {
         estimateToolSerializedCharsByName: () =>
-          Object.fromEntries(baseAllowedTools.map((toolName) => [toolName, 10_000])),
+          Object.fromEntries(baseAllowedTools.map((toolName) => [toolName, 20_000])),
       },
       log: {
         warn: () => undefined,

@@ -9,7 +9,7 @@ import { contextRetrievalTools } from './ContextRetrieval.tool'
 import { dispatchAgentTools } from './DispatchAgent.tool'
 import { goalTools } from './Goals.tool'
 import { plansTools } from './Plans.tool'
-import { scheduledTaskTools } from './ScheduledTask.tool'
+import { scheduledTaskProposalTools } from './ScheduledTask.tool'
 import { systemUtilityTools } from './SystemUtility.tool'
 import { userActionCardTools } from './UserActionCard.tool'
 
@@ -23,7 +23,7 @@ const rawBuiltinTools = {
   ...categoriesTools,
   ...activeDirectiveTools,
   ...userActionCardTools,
-  ...scheduledTaskTools,
+  ...scheduledTaskProposalTools,
   ...dispatchAgentTools,
   ...backgroundJobTools,
   ...contextRetrievalTools,

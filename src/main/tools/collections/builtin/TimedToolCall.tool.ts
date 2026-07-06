@@ -13,7 +13,7 @@ const reflectToolCall = defineVelaTool<ReflectToolCallInput>({
   summary: '一次性反射调用一个已授权但当前隐藏(loadable)的工具，不占用 tool_replace 常驻槽。',
   suitable: [
     '只需要偶发调用一次某个 loadable 工具，不值得 tool_replace 换入常驻。',
-    '已用 tool_read schema_preview 确认目标工具的 inputSchema，能按其 schema 构造参数。',
+    '已确切知道目标工具的 inputSchema（常用工具或本会话已见过），能按其 schema 构造参数。',
   ],
   forbidden: [
     '不要用它绕过权限、确认流或插件开启流程。',
@@ -22,7 +22,7 @@ const reflectToolCall = defineVelaTool<ReflectToolCallInput>({
   ],
   usage: [
     '传 toolName、args、timeoutMs、reason；args 必须按目标工具 schema 构造，不能复用相似工具字段。',
-    '先 tool_map 查目标状态(应为 loadable + reflectEligible)，再 tool_read schema_preview 读权威 inputSchema。',
+    '先 tool_map 查目标状态(应为 loadable + reflectEligible)；不确定 schema 时用 tool_replace 换入、下一轮按真实 schema 调用，不要猜字段。',
   ],
   examples: [
     {

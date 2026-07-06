@@ -73,6 +73,8 @@ interface UseMemorySettingsOptions {
   emptyLabel?: string
   /** 隐藏漏斗筛选器，并将类型筛选固定为全部。 */
   hideKindFilter?: boolean
+  /** 文件夹作用域：只取该成员会话集产出 + 全局的记忆。 */
+  folderSessionIds?: readonly string[]
 }
 
 export interface UseMemorySettingsReturn {
@@ -106,6 +108,7 @@ export function useMemorySettings({
   filterResetKey,
   emptyLabel,
   hideKindFilter = false,
+  folderSessionIds,
 }: UseMemorySettingsOptions = {}): UseMemorySettingsReturn {
   const { locale, t } = useI18n()
   const [, setFeedback] = useState<MemoryFeedback>(DefaultMemoryFeedback)
@@ -119,6 +122,7 @@ export function useMemorySettings({
 
     const objectAssemblySource118 = useMemorySettingsData({
     onError: reportLoadError,
+    folderSessionIds,
   })
   const { memories, selectedId, query, kindFilter, archiveVisibility, loading, setQuery, setKindFilter, setArchiveVisibility, setSelectedId } = objectAssemblySource118
   const { loadData, refresh } = objectAssemblySource118

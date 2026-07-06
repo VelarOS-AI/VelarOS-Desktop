@@ -1,6 +1,8 @@
 import { type ReactElement, useEffect, useRef, useState } from 'react'
 import {
   PencilSimpleIcon,
+  PushPinSimpleIcon,
+  PushPinSimpleSlashIcon,
   SpinnerGapIcon,
   TrashIcon,
 } from '@phosphor-icons/react'
@@ -30,6 +32,7 @@ import {
   getSidebarSessionTitleDoneFrame,
   type SidebarSessionTitleAnimationFrame,
 } from './sidebarSessionTitleAnimation.pure'
+import { SidebarMarqueeTitle } from './SidebarMarqueeTitle'
 import { SidebarSessionWorkspaceIcon } from './SidebarSessionWorkspaceIcon'
 
 import styles from '@/styles/components/shell/Sidebar.module.css'
@@ -195,6 +198,19 @@ export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactEle
           ? 'sessionItemActive'
           : 'sessionItemInactive'
       )}
+      draggable={!isEditing && !isDeletingThisSession}
+      data-dragging={optionalWhen(
+        control.memberDrag.draggingMemberSessionId === session.memberSessionId,
+        'true'
+      )}
+      data-drop-placement={optionalWhen(
+        !!control.memberDrag.dropPlacement,
+        control.memberDrag.dropPlacement
+      )}
+      onDragStart={(event) => control.memberDrag.onBeginSessionDrag(event, session)}
+      onDragOver={(event) => control.memberDrag.onUpdateSessionDragTarget(event, session)}
+      onDrop={(event) => control.memberDrag.onFinishSessionDrop(event, session)}
+      onDragEnd={control.memberDrag.onEndSessionDrag}
     >
       <Button
         {...{
@@ -226,6 +242,8 @@ export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactEle
             variant="ghost"
             size="sm"
             className={styles.sessionInput}
+            data-session-drag-exempt="true"
+            draggable={false}
             autoFocus
             onChange={(event) => actions.onEditingTitleChange(event.target.value)}
             onClick={(event) => event.stopPropagation()}
@@ -244,13 +262,15 @@ export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactEle
           />
         ) : (
           <span className={styles.sessionTitleWrap}>
-            <Text
+            <SidebarMarqueeTitle
               key={`${session.id}:${titleAnimationKey}`}
               className={cx('sessionTitle', titleAnimationActive && 'sessionTitleTyping')}
+              textClassName={styles.sessionTitleText}
               title={displayTitle}
+              disabled={titleAnimationActive}
             >
-              <span className={styles.sessionTitleText}>{titleRenderState.frame.text}</span>
-            </Text>
+              {titleRenderState.frame.text}
+            </SidebarMarqueeTitle>
             {session.kind === 'dev' && (
               <Text
                 className={cx('sessionKindBadge', session.isStreaming && 'sessionKindBadgeRunning')}
@@ -269,6 +289,8 @@ export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactEle
             'sessionActionsWithStatus'
         )}
         data-can-rename={optionalWhen(canRenameSession, 'true')}
+        data-session-drag-exempt="true"
+        draggable={false}
       >
         {isEditing ? null : (
           <>
@@ -294,6 +316,23 @@ export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactEle
                 )}
               </IconButton>
             )}
+            <IconButton
+              label={session.isMemberPinned ? t('sidebar.unpinWorkspace') : t('sidebar.pinWorkspace')}
+              size="icon-sm"
+              className={cx('sessionAction', 'sessionMemberPinButton')}
+              data-pinned={optionalWhen(session.isMemberPinned, 'true')}
+              disabled={isDeletingThisSession}
+              onClick={(event) => {
+                event.stopPropagation()
+                actions.onSetSessionPinned(session.memberSessionId, !session.isMemberPinned)
+              }}
+            >
+              {session.isMemberPinned ? (
+                <PushPinSimpleSlashIcon className={styles.sessionActionIcon} />
+              ) : (
+                <PushPinSimpleIcon className={styles.sessionActionIcon} />
+              )}
+            </IconButton>
             {canRenameSession ? (
               <IconButton
                 label={t('sidebar.rename')}

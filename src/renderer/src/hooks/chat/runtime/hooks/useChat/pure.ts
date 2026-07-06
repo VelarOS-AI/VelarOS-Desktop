@@ -196,8 +196,6 @@ export function buildAutoMemoryRequestPlan(session: ChatSession): Nullable<AutoM
     key: `${session.id}:${firstTurn.userMessage.id}:${lastTurn.assistantMessage.id}`,
     input: {
       sessionId: session.id,
-      // member=session：会话即工作区，记忆 scope 用 sessionId。
-      workspaceContextId: session.id,
       userMessageId: firstTurn.userMessage.id,
       assistantMessageId: lastTurn.assistantMessage.id,
       sourceMessageIds: windowTurns.flatMap((turn) => [

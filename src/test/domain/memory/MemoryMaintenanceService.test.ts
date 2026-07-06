@@ -19,7 +19,7 @@ function createMemoryRecord(overrides: Partial<MemoryRecord> = {}): MemoryRecord
 
   return {
     id: 'memory-1',
-    kind: 'session',
+    kind: 'fact',
     title: '记忆',
     summary: '摘要',
     content: '内容',

@@ -15,7 +15,9 @@ import {
   createFolder,
   createSession,
   deriveFoldersFromSessions,
+  moveSidebarFolderMember,
   reorderSidebarFolders,
+  setSidebarFolderMemberPinned,
   setSidebarFolderPinned,
 } from '../../../renderer/src/hooks/chat/state/session/chatSessionState'
 
@@ -63,6 +65,160 @@ test('setSidebarFolderPinned writes pinned state to folders and their member ses
 
   assert.equal(next.folders[0]?.isPinned, true)
   assert.equal(next.sessions[0]?.isPinned, true)
+})
+
+test('setSidebarFolderMemberPinned only pins a member inside its folder', () => {
+  const folder = {
+    ...createFolder({ id: 'folder-a', kind: 'chat', createdAt: 1 }),
+    isPinned: true,
+    memberSessionIds: ['session-a', 'session-b'],
+    activeMemberSessionId: 'session-a',
+  }
+  const state: ChatState = {
+    folders: [folder],
+    sessions: [
+      createSession({ id: 'session-a', folderId: 'folder-a' }),
+      createSession({ id: 'session-b', folderId: 'folder-a' }),
+    ],
+    activeFolderId: 'folder-a',
+  }
+
+  const next = setSidebarFolderMemberPinned(state, 'session-b', true)
+
+  assert.equal(next.folders[0]?.isPinned, true)
+  assert.equal(next.sessions.find((session) => session.id === 'session-a')?.isMemberPinned, false)
+  assert.equal(next.sessions.find((session) => session.id === 'session-b')?.isMemberPinned, true)
+  assert.equal(next.sessions.find((session) => session.id === 'session-b')?.isPinned, false)
+})
+
+test('moveSidebarFolderMember reorders members within the current folder', () => {
+  const folder = {
+    ...createFolder({ id: 'folder-a', kind: 'chat', createdAt: 1 }),
+    memberSessionIds: ['session-a', 'session-b', 'session-c'],
+    activeMemberSessionId: 'session-a',
+  }
+  const state: ChatState = {
+    folders: [folder],
+    sessions: [
+      createSession({ id: 'session-a', folderId: 'folder-a' }),
+      createSession({ id: 'session-b', folderId: 'folder-a' }),
+      createSession({ id: 'session-c', folderId: 'folder-a' }),
+    ],
+    activeFolderId: 'folder-a',
+  }
+
+  const next = moveSidebarFolderMember(state, {
+    memberSessionId: 'session-c',
+    targetFolderId: 'folder-a',
+    targetMemberSessionId: 'session-a',
+    placement: 'before',
+  })
+
+  assert.deepEqual(next.folders[0]?.memberSessionIds, ['session-c', 'session-a', 'session-b'])
+  assert.equal(next.sessions.find((session) => session.id === 'session-c')?.folderId, 'folder-a')
+  assert.equal(next.folders[0]?.activeMemberSessionId, 'session-a')
+})
+
+test('moveSidebarFolderMember moves a member across folders and selects it in the target folder', () => {
+  const sourceFolder = {
+    ...createFolder({ id: 'folder-source', kind: 'chat', createdAt: 1 }),
+    memberSessionIds: ['session-a', 'session-b'],
+    activeMemberSessionId: 'session-b',
+  }
+  const targetFolder = {
+    ...createFolder({ id: 'folder-target', kind: 'chat', createdAt: 2 }),
+    memberSessionIds: ['session-c'],
+    activeMemberSessionId: 'session-c',
+  }
+  const state: ChatState = {
+    folders: [sourceFolder, targetFolder],
+    sessions: [
+      createSession({ id: 'session-a', folderId: 'folder-source' }),
+      createSession({ id: 'session-b', folderId: 'folder-source' }),
+      createSession({ id: 'session-c', folderId: 'folder-target' }),
+    ],
+    activeFolderId: 'folder-source',
+  }
+
+  const next = moveSidebarFolderMember(state, {
+    memberSessionId: 'session-b',
+    targetFolderId: 'folder-target',
+    targetMemberSessionId: 'session-c',
+    placement: 'after',
+  })
+
+  assert.deepEqual(
+    next.folders.find((folder) => folder.id === 'folder-source')?.memberSessionIds,
+    ['session-a']
+  )
+  assert.deepEqual(
+    next.folders.find((folder) => folder.id === 'folder-target')?.memberSessionIds,
+    ['session-c', 'session-b']
+  )
+  assert.equal(
+    next.folders.find((folder) => folder.id === 'folder-source')?.activeMemberSessionId,
+    'session-a'
+  )
+  assert.equal(
+    next.folders.find((folder) => folder.id === 'folder-target')?.activeMemberSessionId,
+    'session-b'
+  )
+  assert.equal(next.sessions.find((session) => session.id === 'session-b')?.folderId, 'folder-target')
+  assert.equal(next.activeFolderId, 'folder-target')
+})
+
+test('moveSidebarFolderMember can drop a member into an empty folder', () => {
+  const sourceFolder = {
+    ...createFolder({ id: 'folder-source', kind: 'chat', createdAt: 1 }),
+    memberSessionIds: ['session-a'],
+    activeMemberSessionId: 'session-a',
+  }
+  const targetFolder = createFolder({ id: 'folder-target', kind: 'chat', createdAt: 2 })
+  const state: ChatState = {
+    folders: [sourceFolder, targetFolder],
+    sessions: [createSession({ id: 'session-a', folderId: 'folder-source' })],
+    activeFolderId: 'folder-source',
+  }
+
+  const next = moveSidebarFolderMember(state, {
+    memberSessionId: 'session-a',
+    targetFolderId: 'folder-target',
+  })
+
+  assert.deepEqual(
+    next.folders.find((folder) => folder.id === 'folder-source')?.memberSessionIds,
+    []
+  )
+  assert.deepEqual(
+    next.folders.find((folder) => folder.id === 'folder-target')?.memberSessionIds,
+    ['session-a']
+  )
+  assert.equal(
+    next.folders.find((folder) => folder.id === 'folder-target')?.activeMemberSessionId,
+    'session-a'
+  )
+  assert.equal(next.activeFolderId, 'folder-target')
+})
+
+test('moveSidebarFolderMember ignores moves across folder kinds', () => {
+  const chatFolder = {
+    ...createFolder({ id: 'folder-chat', kind: 'chat', createdAt: 1 }),
+    memberSessionIds: ['session-chat'],
+    activeMemberSessionId: 'session-chat',
+  }
+  const devFolder = createFolder({ id: 'folder-dev', kind: 'dev', createdAt: 2 })
+  const state: ChatState = {
+    folders: [chatFolder, devFolder],
+    sessions: [createSession({ id: 'session-chat', folderId: 'folder-chat', kind: 'chat' })],
+    activeFolderId: 'folder-chat',
+  }
+
+  const next = moveSidebarFolderMember(state, {
+    memberSessionId: 'session-chat',
+    targetFolderId: 'folder-dev',
+  })
+
+  assert.equal(next, state)
 })
 
 test('setSidebarFolderPinned allows multiple folders to stay pinned together', () => {

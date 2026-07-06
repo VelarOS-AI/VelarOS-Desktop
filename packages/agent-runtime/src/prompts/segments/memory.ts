@@ -22,9 +22,9 @@ export function createMemoryRuntimePromptSegments(
         '当前场景只支持 memory 工具：检索、读取、保存、合并和归档记忆。不要尝试启用工作区、浏览器、系统控制、知识重建或其它聊天页能力。',
         '归档是模型侧的删除语义，但它是软删除：归档后默认不可见，不参与搜索、召回、画像和自动上下文；真正删除只能由用户在记忆管理页面手动执行。',
         '遇到改文件、跑命令、操作浏览器、重建索引、系统设置等非记忆治理需求，直接说明当前记忆管理场景不支持。',
-        '处理候选记忆时先解释风险和影响：低置信候选需要用户确认后才能进入正式召回；不要擅自把不确定内容写成 user/feedback/project/task 等长期事实或约定。',
+        '处理候选记忆时先解释风险和影响：低置信候选需要用户确认后才能进入正式召回；不要擅自把不确定内容写成 fact/preference/feedback 等长期事实或约定。',
         '给出操作建议时使用当前页面能执行的动作名称，例如“确认沉淀”“编辑”“归档”“删除”。',
-        '写入记忆必须保留 scope：项目/任务/session 记忆应携带 workspaceRoot，任务记忆还应携带 taskKey。',
+        '记忆作用域由当前空间（项目/浏览器站点/日常）自动归集，无需手动指定；日常任务可选带 taskKey 做聚类。',
       ].join('\n'),
     }),
     {
@@ -43,8 +43,8 @@ export function createMemoryRuntimePromptSegments(
           '- 不要为记忆打断当前目标；除非用户明确要求“记住/保存/更新记忆”，否则先完成用户任务，再在确有价值时写入。',
           '- 不保存寒暄、一次性过程、未确认猜测、临时状态、密钥/凭据/敏感原文，或用户表示不要记住的内容。',
           '- 写入前先用 search_memories 检索已有记忆；同主题用 save_memory 合并旧记录，不要新建平行重复记忆。',
-          '- kind：user 放稳定偏好/身份/profile；feedback 放用户对“你该怎么工作”的纠正或确认（写清 Why 与 How to apply）；reference 放外部资源指针（dashboard/ticket/文档/URL）；project 放项目事实；task 放可复用决策和路线；session 放本会话后续可能需要的信息。',
-          '- 用户纠正你的做法、给出工作约定或确认某种偏好做法时，优先写成 feedback（而不是塞进 user/session），因为它会直接指导你以后的行为。',
+          '- kind：fact 放客观事实/项目结论/任务决策/会话中学到的东西（作用域由当前空间自动归集）；preference 放稳定偏好/身份/profile；feedback 放用户对“你该怎么工作”的纠正或确认（写清 Why 与 How to apply）；reference 放外部资源指针（dashboard/ticket/文档/URL）；procedure 放可复用的操作流程/配方（浏览器 recipe、命令序列等）。',
+          '- 用户纠正你的做法、给出工作约定或确认某种偏好做法时，优先写成 feedback（而不是塞进 fact/preference），因为它会直接指导你以后的行为。',
         ].join('\n'),
     },
     {

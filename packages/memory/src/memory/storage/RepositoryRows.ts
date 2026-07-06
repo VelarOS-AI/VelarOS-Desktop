@@ -1,5 +1,6 @@
 import { isMemoryKind, MemoryKinds } from '@velaros/core/constants/storage'
 import { logRuntime } from '@velaros/core/logger'
+import { GLOBAL_MEMORY_SCOPE } from '@velaros/core/memory/memoryScope'
 import type {
   JsonObject,
   MemoryIndexStatus,
@@ -95,7 +96,7 @@ export class MemoryRows {
 
   /** 将 SQLite 行映射成领域层 MemoryRecord。 */
   public mapMemoryRow(row: MemoryRow): MemoryRecord {
-    const kind: MemoryKind = isMemoryKind(row.kind) ? row.kind : MemoryKinds.USER
+    const kind: MemoryKind = isMemoryKind(row.kind) ? row.kind : MemoryKinds.FACT
 
     return {
       id: row.id,
@@ -153,9 +154,24 @@ export class MemoryRows {
       params.push(options.workspaceRoot.trim())
     }
 
-    if (isNonBlankString(options.workspaceContextId)) {
-      filters.push(`json_extract(${prefix}metadata_json, '$.workspaceContextId') = ?`)
-      params.push(options.workspaceContextId.trim())
+    if (isNonBlankString(options.scope)) {
+      // 空间作用域：命中当前空间 scope 或 global 的记忆可见。
+      filters.push(
+        `(json_extract(${prefix}metadata_json, '$.scope') = ? OR json_extract(${prefix}metadata_json, '$.scope') = ?)`
+      )
+      params.push(options.scope.trim(), GLOBAL_MEMORY_SCOPE)
+    }
+
+    const folderSessionIds = (options.sourceSessionIds ?? [])
+      .map((id) => id.trim())
+      .filter((id) => !!id)
+    if (folderSessionIds.length > 0) {
+      // 文件夹作用域：本文件夹成员产出（sourceSessionId ∈ 会话集）+ 全局类型可见。
+      const placeholders = folderSessionIds.map(() => '?').join(', ')
+      filters.push(
+        `(json_extract(${prefix}metadata_json, '$.scope') = ? OR json_extract(${prefix}metadata_json, '$.sourceSessionId') IN (${placeholders}))`
+      )
+      params.push(GLOBAL_MEMORY_SCOPE, ...folderSessionIds)
     }
 
     if (isNonBlankString(options.taskKey)) {

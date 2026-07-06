@@ -62,7 +62,8 @@ export const PageDefinitionList = [
     labelKey: 'common.memory',
     icon: DatabaseIcon,
     order: 20,
-    showInSidebar: true,
+    // 记忆不再是全局侧边栏入口——改由每个文件夹的记忆入口进入，页面按文件夹聚合。
+    showInSidebar: false,
     render: () => (
       <Suspense fallback={null}>
         <LazyMemoryPage />

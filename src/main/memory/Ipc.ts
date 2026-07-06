@@ -136,7 +136,6 @@ class MemoryIpc extends IpcEndpoint {
       kind: 'chat-qa' as const,
       input: {
         sessionId: input.sessionId,
-        workspaceContextId: input.workspaceContextId?.trim() || undefined,
         userMessageId: input.userMessageId,
         assistantMessageId: input.assistantMessageId,
       },

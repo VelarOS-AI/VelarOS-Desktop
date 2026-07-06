@@ -473,7 +473,6 @@ export interface AgentConfig {
   baseURL: string
   locale?: AppLocale
   sessionId?: string
-  workspaceContextId?: LooseOptional<string>
   tools?: string[]
   teamModelMatrix?: TeamModelMatrix
   thinkingDepth?: ThinkingDepth
@@ -487,6 +486,8 @@ export interface AgentConfig {
   workspaceSandboxEnabled?: boolean
   goalMode?: boolean
   space?: WorkspaceSpaceKind
+  /** 记忆管理台（memory-manager 面）绑定的文件夹成员会话集；据此把记忆召回限到本文件夹产出 + 全局。 */
+  memoryFolderSessionIds?: readonly string[]
   browserActionPolicy?: LooseOptional<BrowserActionPolicyConfig>
   toolSurfaceProfile?: ToolSurfaceProfileId
   runProfile?: RunProfileSelectionId

@@ -62,6 +62,7 @@ export type AuxiliaryModelTaskId =
   | 'memoryCuration'
   | 'memoryRelevance'
   | 'subAgentGuidanceRelay'
+  | 'sessionHandoffBrief'
 export type SystemDefaultEditorId =
   | 'velaros-light'
   | 'system'

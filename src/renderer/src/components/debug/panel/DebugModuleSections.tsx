@@ -38,6 +38,7 @@ import { DebugIpcRow } from './DebugIpcRow'
 import { DebugJsonBlock } from './DebugJsonBlock'
 import { DebugNetworkRow } from './DebugNetworkRow'
 import { DebugPanelTabBar, type DebugPanelTabDefinition } from './DebugPanelTabBar'
+import { HandoffDebugTrigger } from './HandoffDebugTrigger'
 
 import styles from '@/styles/components/debug/panel/DebugPanelShell.module.css'
 
@@ -344,7 +345,12 @@ export function DebugModuleSections({
   const activeTabPanel = useMemo((): ReactElement => {
     switch (activeModule) {
       case 'runtime':
-        return runtimePayload ? <DebugJsonBlock value={runtimePayload} /> : <DebugEmptyLine />
+        return (
+          <>
+            <HandoffDebugTrigger />
+            {runtimePayload ? <DebugJsonBlock value={runtimePayload} /> : <DebugEmptyLine />}
+          </>
+        )
       case 'prompt':
         return <ChatDebugPromptSection snapshot={snapshot.latestTurnContext} />
       case 'execution':

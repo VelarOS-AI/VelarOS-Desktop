@@ -1,6 +1,11 @@
 import { z } from 'zod'
 
 import { MemoryKinds } from '@velaros/core/constants/storage'
+import {
+  GLOBAL_MEMORY_SCOPE,
+  isGlobalMemoryKind,
+  SYSTEM_MEMORY_SCOPE,
+} from '@velaros/core/memory/memoryScope'
 import { renderParameterDescription as parameterDescription } from '@velaros/core/utils/ToolDescription'
 
 import { MemoryReadCapability, MemoryWriteCapability } from '../../Capabilities'
@@ -15,7 +20,6 @@ import {
   buildSessionMemoryMetadata,
   resolveSaveMemoryScope,
   resolveSearchMemoryScope,
-  shouldDefaultWorkspaceScopeForKind,
 } from './scope'
 
 const saveMemory = defineMemoryTool<SaveMemoryInput>({
@@ -34,17 +38,17 @@ const saveMemory = defineMemoryTool<SaveMemoryInput>({
     '按主题语义组织，而非按时间顺序堆叠；保持 title 与 content 同步，发现过时就更新或归档。',
     'feedback 记忆要写清 Why（为什么这样要求）与 How to apply（以后如何执行），而不只是结论。',
   ],
-  usage: ['传 kind、title 和 content；项目或任务记忆按需传 workspaceRoot、taskKey。'],
+  usage: ['传 kind、title 和 content；作用域由当前空间自动决定，无需手动指定，可选 taskKey 做聚类。'],
   examples: [
-    // 项目决策
+    // 项目/任务/会话中的客观事实、决策、结论都用 fact；作用域按当前空间自动归集。
     {
-      kind: 'project',
+      kind: 'fact',
       title: 'API auth decision',
       content: '统一用短期 JWT + 刷新令牌；登录走 /auth/session，令牌存 httpOnly cookie。',
     },
     // 稳定用户偏好
     {
-      kind: 'user',
+      kind: 'preference',
       title: '偏好简洁中文回复',
       content: '用户偏好简短中文回答，先给结论再给理由，不要冗长铺垫。',
     },
@@ -65,17 +69,16 @@ const saveMemory = defineMemoryTool<SaveMemoryInput>({
     },
     // 合并更新已有记忆：先 search_memories 拿到 id，再传 mergeWithMemoryId
     {
-      kind: 'project',
+      kind: 'fact',
       title: 'API auth decision',
       content: '补充：刷新令牌有效期 30 天，轮换后旧令牌立即失效。',
       mergeWithMemoryId: 'mem_123',
     },
-    // 任务级上下文：限定到具体项目与任务主题
+    // 可复用的操作流程/配方用 procedure；日常任务可带 taskKey 聚类。
     {
-      kind: 'task',
-      title: '迁移脚本进度',
-      content: '已完成 users 表迁移；orders 表仍需处理外键顺序问题。',
-      workspaceRoot: '/repo/app',
+      kind: 'procedure',
+      title: '迁移脚本执行步骤',
+      content: '先跑 users 表迁移，再处理 orders 表外键顺序；每步后校验行数。',
       taskKey: 'db-migration',
     },
   ],
@@ -168,15 +171,17 @@ const saveMemory = defineMemoryTool<SaveMemoryInput>({
   execute: async (input, ctx) => {
     ctx.abortSignal.throwIfAborted()
     const scope = await resolveSaveMemoryScope(input, ctx)
-    const metadata = applyMemoryScopeMetadata(
-      buildSessionMemoryMetadata(
-        input.metadata,
-        ctx.sessionId,
-        ctx.sessionLineage,
-        shouldDefaultWorkspaceScopeForKind(input.kind) ? ctx.workspaceContextId : undefined
+    // 空间作用域：全局类型统一归 global，其余盖当前空间实体 scope（缺省 system 池）。
+    const scopeId = isGlobalMemoryKind(input.kind)
+      ? GLOBAL_MEMORY_SCOPE
+      : ctx.memoryScope?.trim() || SYSTEM_MEMORY_SCOPE
+    const metadata = {
+      ...applyMemoryScopeMetadata(
+        buildSessionMemoryMetadata(input.metadata, ctx.sessionId, ctx.sessionLineage),
+        scope
       ),
-      scope
-    )
+      scope: scopeId,
+    }
     const { decision, candidates, searched } = await resolveMemoryMergeDecision(input, ctx, scope)
 
     const memoryInput = decision
@@ -229,12 +234,12 @@ const searchMemories = defineMemoryTool<SearchMemoriesInput>({
   forbidden: ['不要在未搜索记忆时重复询问用户已保存的信息。'],
   usage: ['语义搜索传 query；浏览传 mode=browse；实体查找传 mode=entity + entityName；用户画像传 mode=profile。'],
   examples: [
-    { query: "auth decision", kinds: ["project"], limit: 5 },
-    { mode: "browse", kind: "project", limit: 10 },
+    { query: "auth decision", kinds: ["fact"], limit: 5 },
+    { mode: "browse", kind: "fact", limit: 10 },
     { mode: "entity", entityName: "VelarOS", entityType: "project" },
     { mode: "profile" },
   ],
-  notes: ['只检索 project/task/session 且省略 workspaceRoot 时会默认使用当前激活工作区。'],
+  notes: ['检索 fact/procedure 且省略 workspaceRoot 时默认使用当前激活工作区作用域。'],
   schema: z.object({
     mode: z
       .enum(['search', 'browse', 'entity', 'profile'])
@@ -350,7 +355,7 @@ const searchMemories = defineMemoryTool<SearchMemoriesInput>({
 
     if (mode === 'profile') {
       const memories = await ctx.memory.listMemories({
-        kinds: [MemoryKinds.USER, MemoryKinds.FEEDBACK],
+        kinds: [MemoryKinds.PREFERENCE, MemoryKinds.FEEDBACK],
         limit: 20,
       })
       return {

@@ -136,7 +136,7 @@ test('createMemoryFromChatQa saves fallback memory when summary generation fails
 
   assert.ok(result.memory)
   assert.equal(result.memory.id, 'memory-from-chat-qa')
-  assert.equal(input.kind, MemoryKinds.SESSION)
+  assert.equal(input.kind, MemoryKinds.FACT)
   assert.equal(input.title, '问答：如何修复保存记忆按钮？')
   assert.equal(
     input.summary,
@@ -381,7 +381,7 @@ test('createMemoryFromChatQa promotes a working-agreement draft to global feedba
     assistantMessageId: 'assistant-1',
     question: '提交流程要注意什么？',
     answer: '以后提交前都要先跑测试再提交。',
-    targetKind: 'project',
+    targetKind: 'fact',
     workspaceRoot: '/work/project-a',
     trigger: 'model',
   })
@@ -453,7 +453,7 @@ test('createMemoryFromChatQa promotes an external-reference draft to global refe
     assistantMessageId: 'assistant-1',
     question: '监控面板在哪？',
     answer: '生产监控面板在 https://dash.example.com/prod。',
-    targetKind: 'project',
+    targetKind: 'fact',
     workspaceRoot: '/work/project-a',
     trigger: 'model',
   })
@@ -721,7 +721,7 @@ test('createMemoryFromChatQa stores automatic project windows into the scoped pr
     getMemory: async (id: string) => {
       if (id.startsWith('project:')) return createMemoryRecord({
           id,
-          kind: MemoryKinds.PROJECT,
+          kind: MemoryKinds.FACT,
           title: '项目：velaros',
           summary: '已有项目索引',
           content: '项目初始索引\n\n工作区\n/work/velaros',
@@ -804,7 +804,7 @@ test('createMemoryFromChatQa stores automatic project windows into the scoped pr
     question: '第 1 轮用户：\n项目记忆触发怎么改？',
     answer: '第 1 轮助手：\n通过当前项目工作区决定，并直接写入 project memory。',
     trigger: 'model',
-    targetKind: MemoryKinds.PROJECT,
+    targetKind: MemoryKinds.FACT,
     workspaceRoot: '/work/velaros',
     conversationTurnCount: 4,
   })
@@ -815,7 +815,7 @@ test('createMemoryFromChatQa stores automatic project windows into the scoped pr
   assert.equal(searchCalls, 0)
   assert.ok(captured.input)
   assert.match(captured.input.id ?? '', /^project:/)
-  assert.equal(captured.input.kind, MemoryKinds.PROJECT)
+  assert.equal(captured.input.kind, MemoryKinds.FACT)
   assert.equal(captured.input.source, 'agent:project-memory')
   assert.equal(captured.input.metadata?.workspaceRoot, '/work/velaros')
   assert.equal(captured.input.metadata?.projectName, 'velaros')
@@ -907,7 +907,7 @@ test('createMemoryFromChatQa skips automatic project memory when the draft is un
     question: '第 1 轮用户：\nAirJelly 这边不要滚动动画。',
     answer: '第 1 轮助手：\n这属于 AirJelly 交互偏好，不应写入 VelarOS 项目记忆。',
     trigger: 'model',
-    targetKind: MemoryKinds.PROJECT,
+    targetKind: MemoryKinds.FACT,
     workspaceRoot: '/work/velaros',
     conversationTurnCount: 4,
   })
@@ -1265,7 +1265,7 @@ test('createMemoryFromChatQa skips automatic memory when confidence is too low',
 test('approveMemoryCandidate promotes candidate into session, project, and task memories', async () => {
   const candidate = createMemoryRecord({
     id: 'candidate:memory-1',
-    kind: MemoryKinds.SESSION,
+    kind: MemoryKinds.FACT,
     title: '待确认：实现项目记忆闭环',
     summary: '待确认的编码沉淀涉及 2 个文件：验证状态尚未通过',
     content: [
@@ -1309,7 +1309,7 @@ test('approveMemoryCandidate promotes candidate into session, project, and task 
       if (id === candidate.id) return candidate
       if (id.startsWith('project:')) return createMemoryRecord({
           id,
-          kind: MemoryKinds.PROJECT,
+          kind: MemoryKinds.FACT,
           title: '项目：velaros',
           summary: '已有项目记忆',
           content: '已有项目索引',
@@ -1340,7 +1340,7 @@ test('approveMemoryCandidate promotes candidate into session, project, and task 
   assert.equal(upserts.length, 3)
 
   const [projectInput, taskInput, sessionInput] = upserts
-  assert.equal(projectInput?.kind, MemoryKinds.PROJECT)
+  assert.equal(projectInput?.kind, MemoryKinds.FACT)
   assert.equal(projectInput?.source, 'agent:project-memory')
   assert.equal(projectInput?.metadata?.workspaceRoot, '/work/velaros')
   assert.equal(projectInput?.metadata?.projectInitialIndex, true)
@@ -1357,13 +1357,13 @@ test('approveMemoryCandidate promotes candidate into session, project, and task 
   assert.deepEqual(projectInput?.metadata?.approvedSessionIds, [candidate.id])
   assert.match(projectInput?.content ?? '', /最近已确认的编码会话/)
 
-  assert.equal(taskInput?.kind, MemoryKinds.TASK)
+  assert.equal(taskInput?.kind, MemoryKinds.FACT)
   assert.equal(taskInput?.source, 'agent:task-memory')
   assert.equal(taskInput?.metadata?.taskKey, 'memory-loop')
   assert.deepEqual(taskInput?.metadata?.symbolHints, ['approveMemoryCandidate'])
 
   assert.equal(sessionInput?.id, candidate.id)
-  assert.equal(sessionInput?.kind, MemoryKinds.SESSION)
+  assert.equal(sessionInput?.kind, MemoryKinds.FACT)
   assert.equal(sessionInput?.source, 'agent:coding-session')
   assert.equal(sessionInput?.metadata?.reviewState, 'approved')
   assert.match(sessionInput?.content ?? '', /确认状态\napproved/)
@@ -1374,7 +1374,7 @@ test('approveMemoryCandidate deduplicates approved coding shared metadata consis
   const latestOutcome = '共享字段统一去重，并以本次确认为最新记录。'
   const candidate = createMemoryRecord({
     id: 'candidate:memory-dedupe',
-    kind: MemoryKinds.SESSION,
+    kind: MemoryKinds.FACT,
     title: `待确认：${task}`,
     summary: '待确认的编码沉淀涉及 MemoryService 共享字段合并',
     content: [
@@ -1444,7 +1444,7 @@ test('approveMemoryCandidate deduplicates approved coding shared metadata consis
       if (id === candidate.id) return candidate
       if (id.startsWith('project:')) return createMemoryRecord({
           id,
-          kind: MemoryKinds.PROJECT,
+          kind: MemoryKinds.FACT,
           title: '项目：velaros',
           summary: '已有项目记忆',
           content: '已有项目索引',
@@ -1458,7 +1458,7 @@ test('approveMemoryCandidate deduplicates approved coding shared metadata consis
         })
       if (id.startsWith('task:')) return createMemoryRecord({
           id,
-          kind: MemoryKinds.TASK,
+          kind: MemoryKinds.FACT,
           title: `任务：${task}`,
           summary: '已有任务记忆',
           content: '已有任务索引',
@@ -1517,7 +1517,7 @@ test('approveMemoryCandidate deduplicates approved coding shared metadata consis
 test('approveMemoryCandidate rejects non-review memories', async () => {
   const memory = createMemoryRecord({
     id: 'session:1',
-    kind: MemoryKinds.SESSION,
+    kind: MemoryKinds.FACT,
     title: '普通记忆',
     summary: '普通记忆',
     content: '无需审批',

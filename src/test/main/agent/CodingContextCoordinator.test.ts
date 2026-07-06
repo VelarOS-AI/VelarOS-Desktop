@@ -14,7 +14,7 @@ import type { MemoryRecord, MemorySearchResult } from '@velaros/core/types'
 function createMemory(id: string): MemoryRecord {
   return {
     id,
-    kind: 'session',
+    kind: 'fact',
     title: id,
     summary: 'memory',
     content: 'memory',

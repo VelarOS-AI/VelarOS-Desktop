@@ -46,37 +46,37 @@ function createMemory(
 test('buildMemoryOverviewSection returns null for empty or all-archived input', () => {
   assert.equal(buildMemoryOverviewSection([]), null)
   assert.equal(
-    buildMemoryOverviewSection([createMemory('a', MemoryKinds.USER, { archived: true })]),
+    buildMemoryOverviewSection([createMemory('a', MemoryKinds.PREFERENCE, { archived: true })]),
     null
   )
 })
 
 test('buildMemoryOverviewSection formats one labeled line per memory with summary', () => {
   const section = buildMemoryOverviewSection([
-    createMemory('1', MemoryKinds.USER, { title: 'Prefers bun', summary: 'Use bun, not npm' }),
+    createMemory('1', MemoryKinds.PREFERENCE, { title: 'Prefers bun', summary: 'Use bun, not npm' }),
     createMemory('2', MemoryKinds.FEEDBACK, { title: 'No diff summaries', summary: 'Stop summarizing diffs' }),
     createMemory('3', MemoryKinds.REFERENCE, { title: 'Dashboard', summary: 'https://example.com' }),
   ])
 
   assert.ok(section)
   assert.match(section!, /## Long-term memory index/)
-  assert.match(section!, /- \[user\] Prefers bun — Use bun, not npm/)
+  assert.match(section!, /- \[preference\] Prefers bun — Use bun, not npm/)
   assert.match(section!, /- \[feedback\] No diff summaries — Stop summarizing diffs/)
   assert.match(section!, /- \[reference\] Dashboard — https:\/\/example\.com/)
 })
 
 test('buildMemoryOverviewSection falls back to first content line when summary is empty', () => {
   const section = buildMemoryOverviewSection([
-    createMemory('1', MemoryKinds.USER, { summary: '', content: 'first line\nsecond line' }),
+    createMemory('1', MemoryKinds.PREFERENCE, { summary: '', content: 'first line\nsecond line' }),
   ])
 
   assert.ok(section)
-  assert.match(section!, /- \[user\] title-1 — first line/)
+  assert.match(section!, /- \[preference\] title-1 — first line/)
 })
 
 test('buildMemoryOverviewSection enforces the line cap and appends a truncation notice', () => {
   const memories = Array.from({ length: 10 }, (_, index) =>
-    createMemory(`m${index}`, MemoryKinds.USER, { title: `t${index}`, summary: `s${index}` })
+    createMemory(`m${index}`, MemoryKinds.PREFERENCE, { title: `t${index}`, summary: `s${index}` })
   )
 
   const section = buildMemoryOverviewSection(memories, { maxLines: 3 })
@@ -89,7 +89,7 @@ test('buildMemoryOverviewSection enforces the line cap and appends a truncation 
 
 test('buildMemoryOverviewSection enforces the byte cap', () => {
   const memories = Array.from({ length: 20 }, (_, index) =>
-    createMemory(`m${index}`, MemoryKinds.USER, {
+    createMemory(`m${index}`, MemoryKinds.PREFERENCE, {
       title: `title-with-some-length-${index}`,
       summary: `summary-with-some-length-${index}`,
     })

@@ -9,6 +9,7 @@ import { officeTools } from '@velaros/office-tools'
 import { systemProjectTools, systemTools } from '@velaros/system-tools'
 
 import { builtinTools } from './collections/builtin/Collection'
+import { scheduledTaskManagementTools } from './collections/builtin/ScheduledTask.tool'
 import { richOutputTools, webTools } from './collections/richOutput/Collection'
 import { widgetTools } from './collections/Widget.tool'
 import {
@@ -17,6 +18,7 @@ import {
   workspaceExecuteTools,
   workspaceInspectTools,
 } from './collections/workspace/Collection'
+import { structureToolDescriptionsForCategory } from './ToolDescription'
 import type { ToolContext, VelaTool } from './ToolTypes'
 
 type AnyVelaTool = VelaTool<any>
@@ -59,6 +61,7 @@ const ToolCollectionsByCategory = {
   office: officeTools,
   'system-control': { ...systemTools, ...systemProjectTools },
   'computer-control': gateCollectionByPromptFeature(computerTools, 'computer-use'),
+  scheduling: structureToolDescriptionsForCategory(scheduledTaskManagementTools, 'scheduling'),
   /** 虚拟 bundle：无直接挂载工具，由 expandToolSpaceCategoryList 映射到三个子类。 */
   workspace: {},
   'workspace-inspect': workspaceInspectTools,

@@ -2,10 +2,77 @@ import { randomUUID } from 'node:crypto'
 
 import { z } from 'zod'
 
-import type { ScheduledTaskProposal } from '@velaros/core/types'
+import { AppError } from '@velaros/core/error'
+import type {
+  ScheduledTask,
+  ScheduledTaskProposal,
+  ScheduledTaskRun,
+  ScheduledTaskSchedule,
+} from '@velaros/core/types'
 
 import { renderParameterDescription as parameterDescription } from '../../ToolDescription'
+import type { ToolContext } from '../../ToolTypes'
 import { defineVelaTool } from '../../ToolTypes'
+
+/** 把 scheduling 能力取出；未接线（后台/测试上下文）时返回统一「不可用」结果。 */
+function requireScheduling(ctx: ToolContext): ToolContext['scheduling'] {
+  return ctx.scheduling
+}
+
+const schedulingUnavailable = {
+  available: false as const,
+  message: '当前运行时未接入定时任务服务，无法管理定时任务。',
+}
+
+/** 毫秒时间戳转 ISO；空值透传 null。避免向模型抛裸时间戳。 */
+function toIso(ms: Nullable<number>): Nullable<string> {
+  return ms == null ? null : new Date(ms).toISOString()
+}
+
+/** 人类可读的调度摘要，避免直接把 schedule 结构塞给模型。 */
+function describeSchedule(schedule: ScheduledTaskSchedule): string {
+  switch (schedule.kind) {
+    case 'interval':
+      return `每 ${Math.round(schedule.everyMs / 1000)} 秒`
+    case 'daily': {
+      const hh = Math.floor(schedule.minuteOfDay / 60)
+        .toString()
+        .padStart(2, '0')
+      const mm = (schedule.minuteOfDay % 60).toString().padStart(2, '0')
+      return `每天 ${hh}:${mm}`
+    }
+    case 'rrule':
+      return schedule.description?.trim() || `RRULE:${schedule.rrule}（${schedule.timezone}）`
+    default:
+      return '未知调度'
+  }
+}
+
+/** 供模型消费的任务视图：稳定字段 + 可读时间/调度。 */
+function serializeTask(task: ScheduledTask) {
+  return {
+    id: task.id,
+    name: task.name,
+    enabled: task.enabled,
+    prompt: task.prompt,
+    schedule: describeSchedule(task.schedule),
+    workspaceRoot: task.workspaceRoot,
+    nextRunAt: toIso(task.nextRunAt),
+    lastRunAt: toIso(task.lastRunAt),
+    lastRunStatus: task.lastRunStatus,
+  }
+}
+
+/** 供模型消费的运行历史视图。 */
+function serializeRun(run: ScheduledTaskRun) {
+  return {
+    id: run.id,
+    status: run.status,
+    startedAt: toIso(run.startedAt),
+    finishedAt: toIso(run.finishedAt),
+    detail: run.detail,
+  }
+}
 
 /**
  * 在对话中提议创建一条定时任务。
@@ -138,8 +205,326 @@ const proposeScheduledTask = defineVelaTool<{
   },
 })
 
-const scheduledTaskTools = {
+/** 列出已存在的定时任务及其下次/上次触发状态。 */
+const listScheduledTasks = defineVelaTool<Record<string, never>>({
+  name: 'list_scheduled_tasks',
+  role: 'inspect',
+  category: 'scheduling',
+  summary: '列出所有已创建的定时任务（含启用态、下次/上次触发时间与调度摘要）。',
+  suitable: [
+    '用户问「我有哪些定时任务/自动化在跑」或想复核已有安排。',
+    '在更新/删除/立即运行之前，先拿到目标任务的 id。',
+  ],
+  forbidden: ['不要用它创建任务；创建走 propose_scheduled_task 确认卡。'],
+  usage: ['无参数，直接调用。'],
+  examples: [{}],
+  notes: ['返回的 id 是后续 update/delete/run 类工具的入参。'],
+  schema: z.object({}),
+  permissions: [],
+  isConcurrencySafe: () => true,
+  execute: async (_input, ctx) => {
+    ctx.abortSignal.throwIfAborted()
+    const scheduling = requireScheduling(ctx)
+    if (!scheduling) return schedulingUnavailable
+
+    const tasks = scheduling.listTasks().map(serializeTask)
+    return {
+      available: true,
+      count: tasks.length,
+      tasks,
+      message: tasks.isEmpty ? '当前没有任何定时任务。' : `共 ${tasks.length} 条定时任务。`,
+    }
+  },
+})
+
+/** 查看某条定时任务近期的运行历史。 */
+const getScheduledTaskRuns = defineVelaTool<{ taskId: string; limit?: number }>({
+  name: 'get_scheduled_task_runs',
+  role: 'inspect',
+  category: 'scheduling',
+  summary: '查看某条定时任务近期的运行历史（成功/失败/跳过与说明）。',
+  suitable: ['用户想知道某个定时任务最近有没有跑、是否失败及原因。'],
+  forbidden: ['不确定 taskId 时先 list_scheduled_tasks 拿准。'],
+  usage: ['传 taskId；可选 limit（默认取近若干条，最多不超过服务上限）。'],
+  examples: [{ taskId: 'task-id-from-list' }],
+  notes: ['运行记录按新→旧返回。'],
+  schema: z.object({
+    taskId: z
+      .string()
+      .min(1)
+      .describe(parameterDescription({ description: '定时任务 id（来自 list_scheduled_tasks）。' })),
+    limit: z
+      .number()
+      .int()
+      .min(1)
+      .max(100)
+      .optional()
+      .describe(parameterDescription({ description: '返回的最近运行条数上限。' })),
+  }),
+  permissions: [],
+  isConcurrencySafe: () => true,
+  execute: async (input, ctx) => {
+    ctx.abortSignal.throwIfAborted()
+    const scheduling = requireScheduling(ctx)
+    if (!scheduling) return schedulingUnavailable
+
+    const runs = scheduling.listRuns(input.taskId.trim(), input.limit).map(serializeRun)
+    return {
+      available: true,
+      taskId: input.taskId.trim(),
+      count: runs.length,
+      runs,
+      message: runs.isEmpty ? '该任务还没有运行记录。' : `返回近 ${runs.length} 条运行记录。`,
+    }
+  },
+})
+
+/** 更新已存在定时任务的名称、提示词、启用态或调度（RRULE）。 */
+const updateScheduledTask = defineVelaTool<{
+  taskId: string
+  name?: string
+  prompt?: string
+  enabled?: boolean
+  rrule?: string
+  timezone?: string
+}>({
+  name: 'update_scheduled_task',
+  role: 'control',
+  category: 'scheduling',
+  summary: '更新定时任务：改名称/提示词、启用或停用、或改调度（RRULE）。只改传入的字段。',
+  suitable: [
+    '用户要求「暂停/停用」「重新启用」某个定时任务（传 enabled）。',
+    '用户要求改任务名称、改触发时它要做的事（prompt），或改触发规律（rrule）。',
+  ],
+  forbidden: [
+    '不要用它创建任务；创建走 propose_scheduled_task 确认卡。',
+    '不确定 taskId 时先用 list_scheduled_tasks 拿准，别猜。',
+  ],
+  protocol: [
+    '只传需要改动的字段；未传字段保持不变。',
+    '改调度用 rrule（RFC 5545 body，不含 RRULE: 前缀）；不确定时区就省略 timezone，沿用原任务时区或宿主时区。',
+    '停用任务传 enabled=false，重新启用传 enabled=true。',
+  ],
+  usage: ['传 taskId 与任意需要改动的字段（name/prompt/enabled/rrule/timezone）。'],
+  examples: [
+    { taskId: 'task-id-from-list', enabled: false },
+    { taskId: 'task-id-from-list', prompt: '改成汇总本周所有失败的 CI' },
+  ],
+  notes: ['未传的字段保持不变；改调度只有传 rrule 时才生效。'],
+  schema: z.object({
+    taskId: z
+      .string()
+      .min(1)
+      .describe(parameterDescription({ description: '要更新的定时任务 id。' })),
+    name: z
+      .string()
+      .min(1)
+      .max(120)
+      .optional()
+      .describe(parameterDescription({ description: '新的任务名称。' })),
+    prompt: z
+      .string()
+      .min(1)
+      .optional()
+      .describe(parameterDescription({ description: '新的触发提示词。' })),
+    enabled: z
+      .boolean()
+      .optional()
+      .describe(parameterDescription({ description: '启用(true)或停用(false)该任务。' })),
+    rrule: z
+      .string()
+      .min(1)
+      .max(500)
+      .optional()
+      .describe(
+        parameterDescription({
+          description: '新的 RRULE body（不含 RRULE: 前缀）。',
+          usage: ['需要改触发规律时才传。'],
+        })
+      ),
+    timezone: z
+      .string()
+      .min(1)
+      .max(80)
+      .optional()
+      .describe(
+        parameterDescription({
+          description: '解释新 RRULE 的 IANA 时区，如 Asia/Shanghai。',
+          notes: ['仅在同时改 rrule 时有意义；省略则沿用原时区或宿主时区。'],
+        })
+      ),
+  }),
+  permissions: [],
+  isConcurrencySafe: () => false,
+  execute: async (input, ctx) => {
+    ctx.abortSignal.throwIfAborted()
+    const scheduling = requireScheduling(ctx)
+    if (!scheduling) return schedulingUnavailable
+
+    const taskId = input.taskId.trim()
+    let existing: ScheduledTask
+    try {
+      existing = scheduling.getTask(taskId)
+    } catch {
+      return {
+        available: true,
+        updated: false,
+        message: `找不到 id 为 ${taskId} 的定时任务。请先用 list_scheduled_tasks 核对。`,
+      }
+    }
+
+    // 仅当传了 rrule 才改调度；沿用原 rrule 锚点/时区，否则用宿主时区、now 作锚点。
+    let schedule: ScheduledTaskSchedule | undefined
+    if (input.rrule?.trim()) {
+      const prior = existing.schedule.kind === 'rrule' ? existing.schedule : null
+      schedule = {
+        kind: 'rrule',
+        rrule: input.rrule.trim(),
+        timezone:
+          input.timezone?.trim() ||
+          prior?.timezone ||
+          Intl.DateTimeFormat().resolvedOptions().timeZone,
+        startAt: prior?.startAt ?? Date.now(),
+      }
+    }
+
+    const updated = scheduling.updateTask({
+      id: taskId,
+      name: input.name?.trim(),
+      prompt: input.prompt?.trim(),
+      enabled: input.enabled,
+      schedule,
+    })
+    return {
+      available: true,
+      updated: true,
+      task: serializeTask(updated),
+      message: `已更新定时任务「${updated.name}」。`,
+    }
+  },
+})
+
+/** 删除一条定时任务（需用户确认）。 */
+const deleteScheduledTask = defineVelaTool<{ taskId: string }>({
+  name: 'delete_scheduled_task',
+  role: 'control',
+  category: 'scheduling',
+  summary: '删除一条定时任务及其运行历史（弹确认，用户同意后才删）。',
+  suitable: ['用户明确要求删除/取消某个不再需要的定时任务。'],
+  forbidden: ['不确定 taskId 时先 list_scheduled_tasks；删除不可撤销，别误删。'],
+  usage: ['传 taskId。'],
+  examples: [{ taskId: 'task-id-from-list' }],
+  notes: ['删除会弹确认卡，用户同意后才真正删除，并清除该任务运行历史。'],
+  schema: z.object({
+    taskId: z
+      .string()
+      .min(1)
+      .describe(parameterDescription({ description: '要删除的定时任务 id。' })),
+  }),
+  permissions: [],
+  isConcurrencySafe: () => false,
+  execute: async (input, ctx) => {
+    ctx.abortSignal.throwIfAborted()
+    const scheduling = requireScheduling(ctx)
+    if (!scheduling) return schedulingUnavailable
+
+    const taskId = input.taskId.trim()
+    let existing: ScheduledTask
+    try {
+      existing = scheduling.getTask(taskId)
+    } catch {
+      return {
+        available: true,
+        deleted: false,
+        message: `找不到 id 为 ${taskId} 的定时任务。`,
+      }
+    }
+
+    const execution = ctx.execution
+    if (execution) {
+      const decision = await execution.awaitConfirmationDecision(
+        `确认删除定时任务「${existing.name}」？删除后其运行历史一并清除，不可撤销。`,
+        ctx.abortSignal,
+        {
+          approvalRisk: 'high',
+          riskScope: `scheduled-task-delete:${taskId}`,
+        }
+      )
+      if (!decision.approved)
+        return {
+          available: true,
+          deleted: false,
+          message: decision.message?.trim()
+            ? `用户拒绝删除，并说明：${decision.message.trim()}`
+            : '用户拒绝删除该定时任务。',
+        }
+    }
+
+    scheduling.deleteTask(taskId)
+    return {
+      available: true,
+      deleted: true,
+      taskId,
+      message: `已删除定时任务「${existing.name}」。`,
+    }
+  },
+})
+
+/** 立即手动触发一次定时任务。 */
+const runScheduledTaskNow = defineVelaTool<{ taskId: string }>({
+  name: 'run_scheduled_task_now',
+  role: 'execute',
+  category: 'scheduling',
+  summary: '立即手动触发一次定时任务（不改变既有调度节奏）。',
+  suitable: ['用户想现在就跑一次某个定时任务，验证效果或提前执行。'],
+  forbidden: ['不确定 taskId 时先 list_scheduled_tasks。'],
+  usage: ['传 taskId。'],
+  examples: [{ taskId: 'task-id-from-list' }],
+  notes: ['立即运行不改变既有调度节奏，仍按原计划推进下次触发。'],
+  schema: z.object({
+    taskId: z
+      .string()
+      .min(1)
+      .describe(parameterDescription({ description: '要立即运行的定时任务 id。' })),
+  }),
+  permissions: [],
+  isConcurrencySafe: () => false,
+  execute: async (input, ctx) => {
+    ctx.abortSignal.throwIfAborted()
+    const scheduling = requireScheduling(ctx)
+    if (!scheduling) return schedulingUnavailable
+
+    const taskId = input.taskId.trim()
+    try {
+      const run = await scheduling.runNow(taskId)
+      return {
+        available: true,
+        triggered: true,
+        run: serializeRun(run),
+        message: `已触发一次运行，状态：${run.status}。`,
+      }
+    } catch (error) {
+      return {
+        available: true,
+        triggered: false,
+        message: `触发失败：${AppError.getMessage(error)}`,
+      }
+    }
+  },
+})
+
+/** 创建入口：只有确认卡提案，归入 general 常驻能力。 */
+const scheduledTaskProposalTools = {
   propose_scheduled_task: proposeScheduledTask,
 }
 
-export { scheduledTaskTools }
+/** 管理入口：列出/查看/更新/删除/立即运行；归入按需加载的 scheduling 分类。 */
+const scheduledTaskManagementTools = {
+  list_scheduled_tasks: listScheduledTasks,
+  get_scheduled_task_runs: getScheduledTaskRuns,
+  update_scheduled_task: updateScheduledTask,
+  delete_scheduled_task: deleteScheduledTask,
+  run_scheduled_task_now: runScheduledTaskNow,
+}
+
+export { scheduledTaskManagementTools, scheduledTaskProposalTools }

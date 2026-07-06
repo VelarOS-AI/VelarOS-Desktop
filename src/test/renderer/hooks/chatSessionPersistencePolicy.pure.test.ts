@@ -151,3 +151,23 @@ test('immediate persistence writes when workspace crew run projection changes', 
   assert.deepEqual(plan.sessions.map((session) => session.id), ['session-crew'])
 })
 
+test('immediate persistence writes when a member session moves to another folder', () => {
+  const base = withMessage(
+    createSession({
+      id: 'session-move',
+      folderId: 'folder-a',
+      createdAt: 100,
+      kind: 'chat',
+    }),
+    'move me'
+  )
+  const baseline = planImmediateChatSessionPersistence([base], {}, { baselineOnly: true })
+  const moved: ChatSession = {
+    ...base,
+    folderId: 'folder-b',
+  }
+
+  const plan = planImmediateChatSessionPersistence([moved], baseline.fingerprints)
+
+  assert.deepEqual(plan.sessions.map((session) => session.id), ['session-move'])
+})

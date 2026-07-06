@@ -231,28 +231,18 @@ export const toolSpaceReadSchema = toolSpaceBaseSchema.extend({
     .max(12)
     .describe(
       parameterDescription({
-        description: '要读取详情的工具页 id，或当前角色可见技能页 id。',
-        usage: [
-          '工具/能力/插件页从 tool_map、tool_map(op:"find") 或 tool_map(op:"page") 返回的 id 中选择。',
-          '技能页使用 skill:<skill_id>，例如 skill:global:coding-style。',
+        description: '要读取正文的技能页 id：skill:<skill_id>，例如 skill:global:coding-style。',
+        notes: [
+          'tool_read 只读技能（及未来其他可读资源），不读工具页 schema——需要工具能力用 tool_map 发现、tool_replace 换入。',
         ],
       })
     ),
   detail: z
-    .enum(['brief', 'full', 'schema_preview'])
+    .enum(['brief', 'full'])
     .default('brief')
     .describe(
       parameterDescription({
-        description:
-          '详情级别。具体工具页在 schema_preview / full 下会尽量返回真实 inputSchema 调用契约；skill:* 页在 full 下返回按需读取说明。',
-      })
-    ),
-  surface: z
-    .enum(['preset', 'guided', 'direct', 'expert'])
-    .optional()
-    .describe(
-      parameterDescription({
-        description: '期望查看的工具表面；当前实现只用于返回说明，不改变会话状态。',
+        description: '详情级别。full 时技能页额外返回按需读取说明。',
       })
     ),
 }).strict()
@@ -277,7 +267,7 @@ const toolSpaceQueryOperationSchema = z
   .describe(
     parameterDescription({
       description:
-        '查询模式；省略时等同 map。find 按意图搜索，page 分页列页，read 读取指定页详情。',
+        '查询模式；省略时等同 map。find 按意图搜索，page 分页列页，read 读取指定技能正文（skill:<id>）。',
     })
   )
 
@@ -301,15 +291,11 @@ const toolSpaceQueryMethodObjectSchema = z.object({
     .min(1)
     .max(12)
     .optional()
-    .describe(parameterDescription({ description: 'read 模式下要读取详情的工具页 id 或 skill:<skill_id>。' })),
+    .describe(parameterDescription({ description: 'read 模式下要读取正文的技能页 id：skill:<skill_id>。' })),
   detail: z
-    .enum(['brief', 'full', 'schema_preview'])
+    .enum(['brief', 'full'])
     .optional()
     .describe(parameterDescription({ description: 'read 模式详情级别。' })),
-  surface: z
-    .enum(['preset', 'guided', 'direct', 'expert'])
-    .optional()
-    .describe(parameterDescription({ description: 'read 模式下期望查看的工具表面。' })),
   kind: z
     .enum(['tool', 'capability', 'plugin', 'all'])
     .optional()

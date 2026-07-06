@@ -181,7 +181,7 @@ test('buildAutoMemoryRequestPlan builds a compact four-turn extraction window', 
 
   assert.ok(plan)
   assert.equal(plan.key, 'session-auto-memory:user-1:assistant-4')
-  assert.equal(plan.input.workspaceContextId, 'session-auto-memory')
+  assert.equal(plan.input.sessionId, 'session-auto-memory')
   assert.equal(plan.input.trigger, 'model')
   assert.equal(plan.input.targetKind, 'project')
   assert.equal(plan.input.workspaceRoot, '/work/velaros')
@@ -204,7 +204,7 @@ test('buildAutoMemoryRequestPlan builds a compact four-turn extraction window', 
   assert.match(plan.input.answer, /第 4 轮助手：\n根因是事件流状态没有复位/)
 })
 
-test('buildAutoMemoryRequestPlan scopes model memory jobs to the active workspace context', () => {
+test('buildAutoMemoryRequestPlan scopes model memory jobs to the active session', () => {
   const plan = buildAutoMemoryRequestPlan({
     ...completedProjectSessionWithTurns([
       ['修复 alpha 登录异常', '定位到 alpha session 初始化问题，执行 bun test 通过。'],
@@ -215,7 +215,7 @@ test('buildAutoMemoryRequestPlan scopes model memory jobs to the active workspac
   })
 
   assert.ok(plan)
-  assert.equal(plan.input.workspaceContextId, 'session-auto-memory')
+  assert.equal(plan.input.sessionId, 'session-auto-memory')
   assert.equal(plan.key, 'session-auto-memory:user-1:assistant-4')
 })
 

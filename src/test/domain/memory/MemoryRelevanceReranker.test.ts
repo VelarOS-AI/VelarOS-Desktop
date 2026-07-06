@@ -17,7 +17,7 @@ function createResult(id: string, overrides: Partial<MemorySearchResult> = {}): 
   const now = Date.now()
   const base: MemoryRecord = {
     id,
-    kind: 'user',
+    kind: 'preference',
     title: `title-${id}`,
     summary: `summary-${id}`,
     content: `content-${id}`,

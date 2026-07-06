@@ -292,7 +292,7 @@ test('allocator keeps unmapped requests deterministic without external advice', 
   assert.deepEqual(plan.grantedToolNames, plan.baselineToolNames)
 })
 
-test('allocator hides single-tool detail readers from grants', async () => {
+test('allocator keeps tool_read in baseline (hidden tool-space layer retired)', async () => {
   const allocator = new SessionToolAllocator({
     baselineToolNames: ['tool_map', 'tool_read', 'tool_replace'],
   })
@@ -313,11 +313,12 @@ test('allocator hides single-tool detail readers from grants', async () => {
     hasWorkspaceRoot: true,
   })
 
-  assert.deepEqual(plan.baselineToolNames, ['tool_map', 'tool_replace'])
-  assert.ok(!plan.grantedToolNames.includes('tool_read'))
+  // tool_read 现在与 tool_map/tool_replace 同为常驻内核工具，不再被「隐藏 tool-space 层」过滤掉。
+  assert.deepEqual(plan.baselineToolNames, ['tool_map', 'tool_read', 'tool_replace'])
+  assert.ok(plan.grantedToolNames.includes('tool_read'))
 })
 
-test('allocator filters hidden tool-space methods out of custom baselines', async () => {
+test('allocator passes tool_read through custom baselines', async () => {
   const allocator = new SessionToolAllocator({
     baselineToolNames: ['tool_map', 'tool_read', 'tool_replace'],
   })
@@ -332,8 +333,8 @@ test('allocator filters hidden tool-space methods out of custom baselines', asyn
     hasWorkspaceRoot: true,
   })
 
-  assert.deepEqual(plan.baselineToolNames, ['tool_map', 'tool_replace'])
-  assert.deepEqual(plan.grantedToolNames, ['tool_map', 'tool_replace'])
+  assert.deepEqual(plan.baselineToolNames, ['tool_map', 'tool_read', 'tool_replace'])
+  assert.deepEqual(plan.grantedToolNames, ['tool_map', 'tool_read', 'tool_replace'])
 })
 
 test('allocator skips catalog-only construction for deterministic grants', async () => {

@@ -148,7 +148,7 @@ export function inferMemoryTemplateDefaults(input: {
       category: MemoryTemplateCategories.SEMANTIC,
       subtype: MemoryTemplateSubtypes.PREFERENCE,
       sensitivity:
-        input.kind === MemoryKinds.USER
+        input.kind === MemoryKinds.PREFERENCE
           ? MemoryTemplateSensitivityLevels.PERSONAL
           : MemoryTemplateSensitivityLevels.INTERNAL,
       confidence: 0.8,
@@ -168,21 +168,14 @@ export function inferMemoryTemplateDefaults(input: {
       confidence: 0.86,
     }
 
-  if (input.kind === MemoryKinds.TASK) return {
-      category: MemoryTemplateCategories.EPISODIC,
-      subtype: MemoryTemplateSubtypes.TASK_STATE,
+  if (input.kind === MemoryKinds.PROCEDURE) return {
+      category: MemoryTemplateCategories.PROCEDURAL,
+      subtype: MemoryTemplateSubtypes.PROCEDURE,
       sensitivity: MemoryTemplateSensitivityLevels.INTERNAL,
-      confidence: 0.78,
+      confidence: 0.8,
     }
 
-  if (input.kind === MemoryKinds.SESSION) return {
-      category: MemoryTemplateCategories.EPISODIC,
-      subtype: MemoryTemplateSubtypes.TASK_STATE,
-      sensitivity: MemoryTemplateSensitivityLevels.INTERNAL,
-      confidence: 0.74,
-    }
-
-  if (input.kind === MemoryKinds.PROJECT) return {
+  if (input.kind === MemoryKinds.FACT) return {
       category: MemoryTemplateCategories.SEMANTIC,
       subtype: MemoryTemplateSubtypes.STABLE_FACT,
       sensitivity: MemoryTemplateSensitivityLevels.INTERNAL,

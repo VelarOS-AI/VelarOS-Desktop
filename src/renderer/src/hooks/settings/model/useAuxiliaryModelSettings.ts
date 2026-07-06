@@ -19,6 +19,7 @@ const AuxiliaryModelTaskOrder: AuxiliaryModelTaskId[] = [
   'memoryCuration',
   'memoryRelevance',
   'subAgentGuidanceRelay',
+  'sessionHandoffBrief',
 ]
 
 function createModelDrafts(configs: AuxiliaryModelConfigs): Record<AuxiliaryModelTaskId, string> {

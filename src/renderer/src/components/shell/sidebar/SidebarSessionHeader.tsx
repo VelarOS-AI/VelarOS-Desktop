@@ -5,7 +5,6 @@ import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
 import { Text } from '@velaros/ui/primitives/display/Text'
 import { Inline } from '@velaros/ui/primitives/layout/Inline'
 
-import type { PageSessionKind } from '@/config/pages.config'
 import { useI18n } from '@/i18n'
 
 import styles from '@/styles/components/shell/Sidebar.module.css'
@@ -13,7 +12,7 @@ import styles from '@/styles/components/shell/Sidebar.module.css'
 interface SidebarSessionHeaderProps {
   keyboardNavigationActive: boolean
   keyboardNavigationVisualActive?: boolean
-  onStartNewSession: (kind?: PageSessionKind) => void
+  onStartNewFolder: () => void
   onOpenSearch: () => void
   onToggleKeyboardNavigation: () => void
   sessionsLabelId?: string
@@ -22,15 +21,15 @@ interface SidebarSessionHeaderProps {
 export function SidebarSessionHeader({
   keyboardNavigationActive,
   keyboardNavigationVisualActive = keyboardNavigationActive,
-  onStartNewSession,
+  onStartNewFolder,
   onOpenSearch,
   onToggleKeyboardNavigation,
   sessionsLabelId,
 }: SidebarSessionHeaderProps): ReactElement {
   const { t } = useI18n()
 
-  const startNewSession = (): void => {
-    onStartNewSession()
+  const startNewFolder = (): void => {
+    onStartNewFolder()
   }
 
   return (
@@ -73,7 +72,7 @@ export function SidebarSessionHeader({
           label={t('sidebar.newFolder')}
           size="icon-sm"
           className={styles.sessionNewButton}
-          onClick={() => startNewSession()}
+          onClick={() => startNewFolder()}
         >
           <FolderSimpleIcon size={13} />
         </IconButton>

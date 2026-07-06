@@ -583,6 +583,8 @@ export const enUSMessages = {
     reorderFolder: 'Drag to reorder folder',
     pinFolder: 'Pin folder',
     unpinFolder: 'Unpin folder',
+    pinWorkspace: 'Pin workspace',
+    unpinWorkspace: 'Unpin workspace',
     defaultFolderName: 'New Folder',
     sessionSearchTitle: 'Search sessions',
     sessionSearchAriaLabel: 'Search sessions',
@@ -602,6 +604,7 @@ export const enUSMessages = {
     removeFromFolder: 'Remove from folder',
     delete: 'Delete session',
     deleteFolder: 'Delete folder',
+    folderMemory: 'Folder memory',
     deleteFolderDialogTitle: 'Delete folder “{title}”?',
     deleteFolderDialogDescription:
       'All workspaces in this folder and their messages will be permanently deleted.',
@@ -844,6 +847,13 @@ export const enUSMessages = {
     planModePreflightEnabledDescription:
       'Plan mode is enabled, and this message will include planning capability.',
     planModePreflightCancel: 'Cancel',
+    handoffSuggestionTitle: 'Continue in a new session?',
+    handoffSuggestionDescription:
+      "This conversation has been compacted repeatedly and pressure isn't easing, which can degrade quality. Approve and I'll write a continuation brief and pick the task up in a fresh session in the same workspace, then wrap up this one.",
+    handoffSuggestionApprove: 'Continue in a new session',
+    handoffSuggestionApproved: 'Handed off to a new session',
+    handoffSuggestionReject: 'Not now, stay here',
+    handoffMemoryQuestion: 'Session handoff: produce a continuation brief for a fresh session',
     composerPlanModeHint:
       'Lets the model maintain a visible plan during execution so steps, progress, and completion stay explicit.',
     composerHtmlArtifacts: 'HTML Artifact',
@@ -1278,6 +1288,8 @@ export const enUSMessages = {
     },
     noEvents: 'No debug events yet.',
     noPromptPreview: 'No system prompt preview yet.',
+    armHandoffSuggestion: 'Show session handoff card (debug)',
+    armHandoffSuggestionDone: 'Handoff card shown · see top bar',
     tabs: {
       prompt: 'System prompt',
       execution: 'Execution graph',
@@ -2576,6 +2588,10 @@ export const enUSMessages = {
         label: 'Sub-agent guidance relay',
         hint: 'Rewrites appended user guidance for the relevant running sub-agents.',
       },
+      sessionHandoffBrief: {
+        label: 'Session handoff brief',
+        hint: 'Summarizes a long conversation into a continuation brief when handing off to a new session.',
+      },
     },
     embeddingRebuildLabel: 'Rebuild vector index',
     embeddingRebuildHint:
@@ -2712,12 +2728,11 @@ export const enUSMessages = {
     batchRestoreSuccess: 'Restored {count} memories',
     batchReindexResult: 'Reindex finished: {succeeded} succeeded, {failed} failed',
     batchDeleteSuccess: 'Deleted {count} memories',
-    kindSession: 'Session',
-    kindUser: 'User',
-    kindProject: 'Project',
-    kindTask: 'Task',
+    kindFact: 'Fact',
+    kindPreference: 'Preference',
     kindFeedback: 'Feedback',
     kindReference: 'Reference',
+    kindProcedure: 'Procedure',
     statusPending: 'Pending',
     statusReady: 'Ready',
     statusPartial: 'Partial',
@@ -2966,6 +2981,11 @@ export const enUSMessages = {
       ask_user: 'Ask user',
       action_card_read_me: 'Action card usage',
       propose_scheduled_task: 'Propose scheduled task',
+      list_scheduled_tasks: 'List scheduled tasks',
+      get_scheduled_task_runs: 'Scheduled task runs',
+      update_scheduled_task: 'Update scheduled task',
+      delete_scheduled_task: 'Delete scheduled task',
+      run_scheduled_task_now: 'Run task now',
       recall_context: 'Recall context',
       distill_context: 'Distill context',
       update_plan: 'Plan',
@@ -3142,6 +3162,16 @@ export const enUSMessages = {
         'Load the full show_user_action_cards usage (card fields, form field types, preset/guided/expert surfaces).',
       propose_scheduled_task:
         'Propose creating a scheduled task in the conversation via an editable confirmation card; the task is only created after the user reviews, edits, and confirms.',
+      list_scheduled_tasks:
+        'List all existing scheduled tasks, including enabled state, next/last run time, and a schedule summary.',
+      get_scheduled_task_runs:
+        'View recent run history for a scheduled task, including success/failed/skipped status and details.',
+      update_scheduled_task:
+        'Update an existing scheduled task: rename, change the prompt, enable/disable, or change the schedule (RRULE). Only the provided fields change.',
+      delete_scheduled_task:
+        'Delete a scheduled task and its run history; shows a confirmation card and only deletes after the user agrees.',
+      run_scheduled_task_now:
+        'Manually trigger a scheduled task once now, without changing its existing schedule cadence.',
       recall_context:
         'Search or retrieve prior context from this session, including older chat, evidence, tool payloads, compacted context, and terminal logs.',
       distill_context:

@@ -13,6 +13,7 @@ import {
   clearQueuedChatSubmissionsForSession,
   enqueueDeferredChatSubmission,
   getCurrentChatSession,
+  hasSelectedChatFolder,
   resetChatStoreForTesting,
   setChatState,
   updateChatSession,
@@ -76,6 +77,45 @@ test('有历史会话但没有当前会话时使用占位会话', () => {
   const next = chatStore.getState()
   assert.ok(next.placeholder)
   assert.equal(getCurrentChatSession().id, next.placeholder!.session.id)
+})
+
+test('选中空文件夹时使用占位会话，首次写入物化到该文件夹', () => {
+  const emptyFolder = createFolder({ id: 'folder-empty', kind: 'chat' })
+  const historyFolder = {
+    ...createFolder({ id: 'folder-history', kind: 'chat' }),
+    memberSessionIds: ['session-history'],
+    activeMemberSessionId: 'session-history',
+  }
+  const historySession = createSession({ id: 'session-history', folderId: 'folder-history' })
+
+  setChatState({
+    folders: [emptyFolder, historyFolder],
+    sessions: [historySession],
+    activeFolderId: 'folder-empty',
+  })
+
+  const before = chatStore.getState()
+  const placeholder = before.placeholder!
+  assert.equal(hasSelectedChatFolder(before.chat), false)
+  assert.equal(getCurrentChatSession(before).id, placeholder.session.id)
+
+  updateChatSession(placeholder.session.id, (session) => ({
+    ...session,
+    title: '空文件夹里的第一条会话',
+  }))
+
+  const next = chatStore.getState()
+  const materialized = next.chat.sessions.find((session) => session.id === placeholder.session.id)
+  const nextEmptyFolder = next.chat.folders.find((folder) => folder.id === 'folder-empty')
+  assert.ok(materialized)
+  assert.equal(materialized.folderId, 'folder-empty')
+  assert.deepEqual(nextEmptyFolder?.memberSessionIds, [placeholder.session.id])
+  assert.equal(nextEmptyFolder?.activeMemberSessionId, placeholder.session.id)
+  assert.deepEqual(
+    next.chat.folders.map((folder) => folder.id),
+    ['folder-empty', 'folder-history']
+  )
+  assert.equal(next.placeholder, null)
 })
 
 test('未命中任何会话且非占位 id 的更新是 no-op', () => {

@@ -20,7 +20,6 @@ import type {
 interface ResolvedToolExposure {
   tier: ToolExposureTier
   rank: number
-  profileExpose?: boolean | 'discoverable'
   rankBoost: number
   categoryRank: number
   alwaysResident: boolean
@@ -95,27 +94,10 @@ function resolveToolExposure(
   return {
     tier: exposure.tier ?? 'specialized',
     rank: exposure.rank ?? Number.MAX_SAFE_INTEGER,
-    profileExpose: profilePolicy?.expose,
     rankBoost: profilePolicy?.rankBoost ?? 0,
     categoryRank,
     alwaysResident,
   }
-}
-
-function shouldDirectlyExposeTool(input: {
-  profile: RunProfileId
-  exposure: ResolvedToolExposure
-  protected: boolean
-}): boolean {
-  if (input.protected) return true
-
-  if (input.exposure.alwaysResident) return true
-
-  if (isFalse(input.exposure.profileExpose) || input.exposure.profileExpose === 'discoverable') return false
-
-  if (isTrue(input.exposure.profileExpose)) return true
-
-  return false
 }
 
 function getToolExposureScore(exposure: ResolvedToolExposure): number {
@@ -263,14 +245,11 @@ function applyRunProfileToolExposure(
   // 工具 schema 字节预算只有在“档位或 ContextOS 提供了字节上限”且“调用方提供了各工具实测字节”时才生效。
   // 生效时它是动态工具空间的主约束；maxToolCount 只作为带容错的软护栏。
   const schemaBudgetActive = isNumber(maxToolSchemaChars) && isPresent(options.toolSchemaChars)
-  const candidateTools = allowedTools.filter((toolName) => {
-    const exposure = resolveToolExposure(toolName, profile, toolDescriptorByName.get(toolName))
-    return shouldDirectlyExposeTool({
-      profile,
-      protected: protectedToolSet.has(toolName),
-      exposure,
-    })
-  })
+  // 两角色模型（已移除「只换入」的结构件层）：
+  // - pinned（alwaysResident/protected）：先占预算、不淘汰；
+  // - pooled（其余全部）：按分数排队，预算够就常驻、装不下才掉成可换入。
+  // 因此每个 allowedTool 都是候选，是否常驻只由「是否 pinned」和「预算」决定，不再有默认隐藏。
+  const candidateTools = [...allowedTools]
   const residentTools = candidateTools.filter(
     (toolName) =>
       resolveToolExposure(toolName, profile, toolDescriptorByName.get(toolName)).alwaysResident

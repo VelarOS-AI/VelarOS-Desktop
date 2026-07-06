@@ -107,6 +107,28 @@ export interface ChatRuntimeContextCompactionState {
   error: Nullable<string>
 }
 
+export type ChatHandoffSuggestionStatus = 'idle' | 'armed' | 'snoozed' | 'handed-off'
+
+/**
+ * 会话转交建议运行态：跟踪压缩降级信号并驱动「建议开新会话续跑」卡片。
+ * - compactionGenerations：本会话累计完成的压缩代数（不受视图存储裁剪影响）。
+ * - lastCompactionSourceCount / runwaySamples：相邻两代压缩之间新增的消息量样本，判断压缩是否变频繁。
+ * - snoozedAt*：用户拒绝时的代数/消息位点，供冷却重播判定。
+ * - armedCardId：当前布防中的卡片 id（去重、解析用）。
+ * - handedOffToFolderId：已转交时的新会话 folder id。
+ */
+export interface ChatSessionHandoffSuggestionState {
+  status: ChatHandoffSuggestionStatus
+  compactionGenerations: number
+  lastCompactionSourceCount: Nullable<number>
+  runwaySamples: number[]
+  snoozedAtGenerations: Nullable<number>
+  snoozedAtMessageCount: Nullable<number>
+  armedCardId: Nullable<string>
+  handedOffToFolderId: Nullable<string>
+  updatedAt: number
+}
+
 export interface StickyDockWorkspaceAutoApprovalItem {
   kind: 'workspace-auto-approval'
   id: string
@@ -140,6 +162,7 @@ export interface ChatRuntimeState {
   completedTurns: number
   isContextCompacting: boolean
   contextCompaction: ChatRuntimeContextCompactionState
+  handoffSuggestion: ChatSessionHandoffSuggestionState
   lastContextCompactionAt: Nullable<number>
   lastContextUsageEstimate: Nullable<ChatRuntimeContextUsageEstimate>
   usageTelemetry: StreamUsageTelemetryPayload[]
@@ -386,6 +409,8 @@ export interface ChatSession {
   title: string
   /** 所属 folder 的侧边栏置顶状态，持久化在成员会话上用于启动恢复。 */
   isPinned: boolean
+  /** 当前成员在所属 folder 内的置顶状态；只影响 folder 内部成员排序。 */
+  isMemberPinned: boolean
   /** 所属 folder 的侧边栏手动排序序号；null 表示回退到 createdAt 排序。 */
   sidebarOrder: Nullable<number>
   space: WorkspaceSpaceKind
@@ -500,12 +525,15 @@ export type StoredChatSession = Omit<
   | 'goalMode'
   | 'pureChatMode'
   | 'isPinned'
+  | 'isMemberPinned'
   | 'sidebarOrder'
 > & {
   kind?: ChatSessionKind
   titleManuallyEdited?: boolean
   /** @deprecated folder 级元数据已收进 folders.json 注册表，成员不再落盘。 */
   isPinned?: boolean
+  /** 成员级置顶：只影响所属 folder 内部排序，旧快照缺省为 false。 */
+  isMemberPinned?: boolean
   /** @deprecated folder 级元数据已收进 folders.json 注册表，成员不再落盘。 */
   sidebarOrder?: LooseOptional<number>
   /** @deprecated 旧版持久化的运行策略字段；当前会话改由 `runProfile` 推导。 */

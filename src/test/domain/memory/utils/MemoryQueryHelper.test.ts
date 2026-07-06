@@ -19,7 +19,7 @@ function createMemoryRecord(overrides: Partial<MemoryRecord> = {}): MemoryRecord
 
   return {
     id: 'memory-1',
-    kind: MemoryKinds.USER,
+    kind: MemoryKinds.PREFERENCE,
     title: '记忆',
     summary: '',
     content: '内容',

@@ -16,7 +16,7 @@ const timedToolCallSchema = z.object({
     .describe(
       parameterDescription({
         description: '要反射调用的已授权但当前隐藏(loadable)工具名。',
-        notes: ['不能反射 tool_reflect 自身或控制工具；先 tool_read schema_preview 确认目标 inputSchema。'],
+        notes: ['不能反射 tool_reflect 自身或控制工具；不确定目标 inputSchema 时先 tool_replace 换入看真实 schema，不要猜。'],
       })
     ),
   args: z

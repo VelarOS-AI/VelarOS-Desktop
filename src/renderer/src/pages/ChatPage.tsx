@@ -96,8 +96,10 @@ function ChatPage({
   })
   const handleExitBrowserWorkspace = useMemoizedFn(async (): Promise<void> => {
     onCloseBrowserStartPage?.()
-    workspace.selectOrCreateSystemWorkspaceContext()
-    await workspace.setSystemWorkspaceActive()
+    if (browserWorkspace.browserContext) {
+      await browserWorkspace.openBrowserHome()
+    }
+    workspace.clearActiveSessionSelection()
   })
   const browserStageToolbarSlot = isBrowserLayoutActive ? (
     <>

@@ -25,6 +25,7 @@ export {
   buildPersistableSessionWorkspacePayloads,
   buildSessionWorkspacePayloadStateFingerprint,
   canSelectSessionWorkspaceContext,
+  createEmptyFolderInChatState,
   createFolderMemberSession,
   createInitialState,
   deleteFolderFromChatState,
@@ -35,6 +36,7 @@ export {
   MESSAGE_FULL_LOAD_THRESHOLD,
   MESSAGE_INITIAL_WINDOW,
   MESSAGE_LOAD_CHUNK,
+  moveSidebarFolderMember,
   reorderSidebarFolders,
   restoreFoldersFromRegistry,
   restoreSessionFromDisk,
@@ -43,11 +45,16 @@ export {
   selectOrCreateFolderMemberSession,
   serializeSessionForDisk,
   sessionNeedsWorkspacePayloadHydration,
+  setSidebarFolderMemberPinned,
   setSidebarFolderPinned,
   sortSessions,
   updateActiveSession,
   updateSession,
   updateSessionWorkspaceContext,
+} from './chatSessionPersistence'
+export type {
+  SidebarFolderMemberMovePlacement,
+  SidebarFolderMemberMoveRequest,
 } from './chatSessionPersistence'
 export {
   appendAssistantRaw,

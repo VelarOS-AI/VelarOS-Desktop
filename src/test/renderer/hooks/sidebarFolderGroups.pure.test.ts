@@ -16,6 +16,7 @@ import type { ChatFolderRegistrySnapshot } from '@velaros/core/types'
 import { toSidebarFolderGroups } from '../../../renderer/src/hooks/chat/runtime/hooks/useChat/chatSessionListItems.pure'
 import {
   createFolder,
+  createEmptyFolderInChatState,
   createSession,
   restoreFoldersFromRegistry,
 } from '../../../renderer/src/hooks/chat/state/session/chatSessionState'
@@ -58,7 +59,44 @@ test('toSidebarFolderGroups nests each workspace member under its folder', () =>
   )
 })
 
-test('toSidebarFolderGroups orders folders by createdAt descending and skips empty folders', () => {
+test('toSidebarFolderGroups orders pinned workspace members before other members inside the same folder', () => {
+  const folder = {
+    ...createFolder({ id: 'folder-a', kind: 'chat' }),
+    memberSessionIds: ['m-system', 'm-project', 'm-browser'],
+    activeMemberSessionId: 'm-browser',
+  }
+  const systemMember = createSession({
+    id: 'm-system',
+    folderId: 'folder-a',
+    space: WorkspaceSpaceKind.System,
+  })
+  const projectMember = createSession({
+    id: 'm-project',
+    folderId: 'folder-a',
+    space: WorkspaceSpaceKind.Project,
+  })
+  const browserMember = {
+    ...createSession({
+      id: 'm-browser',
+      folderId: 'folder-a',
+      space: WorkspaceSpaceKind.Browser,
+    }),
+    isMemberPinned: true,
+  }
+
+  const groups = toSidebarFolderGroups([systemMember, projectMember, browserMember], [folder])
+
+  assert.deepEqual(
+    groups[0]?.members.map((member) => member.memberSessionId),
+    ['m-browser', 'm-system', 'm-project']
+  )
+  assert.equal(
+    groups[0]?.activeMemberItemId,
+    groups[0]?.members.find((member) => member.memberSessionId === 'm-browser')?.itemId
+  )
+})
+
+test('toSidebarFolderGroups orders folders by createdAt descending and keeps empty folders', () => {
   const folderOld = {
     ...createFolder({ id: 'folder-old', kind: 'chat', createdAt: 1 }),
     memberSessionIds: ['old-system'],
@@ -85,8 +123,39 @@ test('toSidebarFolderGroups orders folders by createdAt descending and skips emp
 
   assert.deepEqual(
     groups.map((group) => group.folderId),
-    ['folder-new', 'folder-old']
+    ['folder-empty', 'folder-new', 'folder-old']
   )
+  const emptyGroup = groups.find((group) => group.folderId === 'folder-empty')
+  assert.ok(emptyGroup)
+  assert.equal(emptyGroup.members.length, 0)
+  assert.equal(emptyGroup.activeMemberItemId, 'folder-empty:member:')
+})
+
+test('createEmptyFolderInChatState activates a folder without creating a workspace member', () => {
+  const historyFolder = {
+    ...createFolder({ id: 'folder-history', kind: 'chat' }),
+    memberSessionIds: ['session-history'],
+    activeMemberSessionId: 'session-history',
+  }
+  const historySession = createSession({ id: 'session-history', folderId: 'folder-history' })
+
+  const result = createEmptyFolderInChatState(
+    {
+      folders: [historyFolder],
+      sessions: [historySession],
+      activeFolderId: 'folder-history',
+    },
+    'chat'
+  )
+
+  assert.equal(result.state.activeFolderId, result.folder.id)
+  assert.deepEqual(result.folder.memberSessionIds, [])
+  assert.equal(result.folder.activeMemberSessionId, '')
+  assert.deepEqual(
+    result.state.sessions.map((session) => session.id),
+    ['session-history']
+  )
+  assert.equal(result.state.folders[0]?.id, result.folder.id)
 })
 
 test('toSidebarFolderGroups gives manual order priority over createdAt', () => {
@@ -201,4 +270,30 @@ test('restoreFoldersFromRegistry removes cross-folder member references', () => 
   assert.deepEqual(outerFolder?.memberSessionIds, ['outer-system'])
   assert.equal(outerFolder?.activeMemberSessionId, 'outer-system')
   assert.deepEqual(childFolder?.memberSessionIds, ['folder-child'])
+})
+
+test('restoreFoldersFromRegistry preserves empty folders from the registry', () => {
+  const registry: ChatFolderRegistrySnapshot = {
+    version: 1,
+    activeFolderId: 'folder-empty',
+    updatedAt: 10,
+    folders: [
+      createFolder({ id: 'folder-empty', kind: 'chat', createdAt: 3 }),
+      {
+        ...createFolder({ id: 'folder-history', kind: 'chat', createdAt: 2 }),
+        memberSessionIds: ['session-history'],
+        activeMemberSessionId: 'session-history',
+      },
+    ],
+  }
+  const historyMember = createSession({ id: 'session-history', folderId: 'folder-history' })
+
+  const folders = restoreFoldersFromRegistry(registry, [historyMember])
+  const emptyFolder = folders.find((folder) => folder.id === 'folder-empty')
+  const historyFolder = folders.find((folder) => folder.id === 'folder-history')
+
+  assert.ok(emptyFolder)
+  assert.deepEqual(emptyFolder.memberSessionIds, [])
+  assert.equal(emptyFolder.activeMemberSessionId, '')
+  assert.deepEqual(historyFolder?.memberSessionIds, ['session-history'])
 })

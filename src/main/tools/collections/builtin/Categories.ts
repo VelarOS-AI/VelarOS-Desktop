@@ -6,7 +6,6 @@ import {
   buildToolSpacePages,
   isPluginBackedToolCategory,
   isPromptFeatureEffectivelyEnabled,
-  isReflectEligibleToolSpacePage,
   PluginBackedToolCategoryIds,
   PluginFeatureDescriptions,
   type ToolDiscoveryAvailability,
@@ -50,16 +49,7 @@ import {
   readSkillPageId,
   SkillPagePrefix,
 } from './SkillLoadConfirmation'
-import {
-  buildRepeatedReadDirective,
-  recordToolPageDeepRead,
-  type ToolRepeatedReadDirective,
-} from './ToolPageReadLedger'
-import {
-  buildFullToolReadDetails,
-  buildToolSchemaPreview,
-  readToolInputSchema,
-} from './ToolReadDetails'
+import { readToolInputSchema } from './ToolReadDetails'
 import {
   matchedTermsForField,
   splitIdentifierSearchTerm,
@@ -194,7 +184,6 @@ interface ToolActivationGuide {
 }
 
 type ToolReasonRef = Pick<ToolDiscoveryReason, 'layer' | 'code' | 'message'>
-type ToolReadPageKind = ToolDiscoveryKind | 'skill'
 
 type ToolDependencyRef = Pick<
   ToolDependencyGuide,
@@ -1512,22 +1501,6 @@ export function mapToolDiscoveryCards(
   }
 }
 
-function isReflectEligibleToolCard(card: ToolDiscoveryCard): boolean {
-  return isReflectEligibleToolSpacePage(card)
-}
-
-interface ToolReadMissingSuggestion {
-  requestedId: string
-  suggestions: Array<{
-    id: string
-    kind: ToolDiscoveryKind
-    name: string
-    categoryId: ToolCategoryId
-    summary: string
-    score: number
-  }>
-}
-
 interface SkillReadPage {
   id: string
   kind: 'skill'
@@ -1583,118 +1556,22 @@ function readRequestedSkillPage(
   return buildSkillReadPage(skill.descriptor, skill.markdown, detail)
 }
 
-function normalizeMissingToolSpaceId(id: string): string {
-  const trimmed = id.trim().toLowerCase()
-  const separatorIndex = trimmed.indexOf(':')
-
-  return separatorIndex >= 0 ? trimmed.slice(separatorIndex + 1) : trimmed
-}
-
-function readRequestedToolDiscoveryKind(id: string): Nullable<ToolDiscoveryKind> {
-  const prefix = id.trim().toLowerCase().split(':', 1)[0]
-
-  return ToolDiscoveryKindValues.includes(prefix as ToolDiscoveryKind)
-    ? prefix as ToolDiscoveryKind
-    : null
-}
-
-function tokenSetForToolSpaceId(value: string): Set<string> {
-  return new Set(splitIdentifierSearchTerm(normalizeMissingToolSpaceId(value)))
-}
-
-function scoreMissingToolSpaceId(requestedId: string, card: ToolDiscoveryCard): number {
-  const requested = normalizeMissingToolSpaceId(requestedId)
-  const candidateId = normalizeMissingToolSpaceId(card.id)
-  const candidateName = card.name.toLowerCase()
-  const requestedKind = readRequestedToolDiscoveryKind(requestedId)
-  if (!requested) return 0
-  if (requested === candidateId || requested === candidateName) return 100
-  if (candidateId.includes(requested) || candidateName.includes(requested)) return 80
-
-  const requestedTokens = tokenSetForToolSpaceId(requested)
-  const candidateTokens = new Set([
-    ...tokenSetForToolSpaceId(candidateId),
-    ...tokenSetForToolSpaceId(candidateName),
-    ...tokenSetForToolSpaceId(card.categoryId),
-  ])
-  const overlap = [...requestedTokens].filter((token) => candidateTokens.has(token)).length
-  if (overlap === 0) return 0
-
-  const sameTokenSet = requestedTokens.size === candidateTokens.size && overlap === requestedTokens.size
-  let score = overlap * 10
-  if (sameTokenSet) score = 70
-  else if (overlap === requestedTokens.size) score = 60 + overlap
-
-  if (requestedKind === card.kind) score += 15
-  else if (requestedKind) score = Math.max(1, score - 15)
-
-  return score
-}
-
-function suggestMissingToolSpaceIds(
-  missingIds: readonly string[],
-  cards: readonly ToolDiscoveryCard[]
-): ToolReadMissingSuggestion[] {
-  return missingIds.map((requestedId) => ({
-    requestedId,
-    suggestions: cards
-      .map((card) => ({
-        card,
-        score: scoreMissingToolSpaceId(requestedId, card),
-      }))
-      .filter((candidate) => candidate.score > 0)
-      .sort((left, right) =>
-        right.score - left.score || left.card.id.localeCompare(right.card.id, 'en')
-      )
-      .slice(0, 5)
-      .map(({ card, score }) => ({
-        id: card.id,
-        kind: card.kind,
-        name: card.name,
-        categoryId: card.categoryId,
-        summary: card.summary,
-        score,
-      })),
-  }))
-}
-
-export async function describeToolDiscoveryCards(
+/**
+ * 读取当前角色可见的技能正文（skill:<id>）。
+ *
+ * 历史上这里也读「工具页 schema 预览」，那是旧的「工具默认隐藏→换入前先预览 schema」范式的产物。
+ * 工具暴露改为「填满预算常驻」后，需要的工具 schema 大多已直接在本轮 tools 列表里可见，
+ * 预览 + 重复深读拦截（ToolPageReadLedger）整套已无价值并一并退役。该入口现在只读技能（及未来其他可读资源）。
+ */
+export async function readRequestedSkillPages(
   ctx: ToolContext,
   input: z.output<typeof toolSpaceReadSchema>
 ) {
-  const cardsById = new Map(buildToolDiscoveryCards(ctx).map((card) => [card.id, card]))
   const deniedSkillPageIds = await confirmAutoLoadedSkillPages(ctx, input.ids)
-  const pages: Array<{
-    id: string
-    kind: ToolReadPageKind
-    name: string
-    categoryId: ToolCategoryId
-    description: string
-    permissions: string[]
-    risk: ToolDiscoveryRisk
-    availability: ToolAvailability
-    toolOsState: ToolOsState
-    schemaState: ToolSchemaState
-    schemaPolicy: ToolSchemaPolicy
-    schemaPreview?: unknown
-    fullDetails?: unknown
-    inputSchema?: unknown
-    reflectEligible?: boolean
-    resident: boolean
-    reasons: ToolDiscoveryReason[]
-    activation: ToolActivationGuide
-    nextAction: ToolNextAction
-    repeatedRead?: ToolRepeatedReadDirective
-  } | SkillReadPage> = []
+  const pages: SkillReadPage[] = []
   const missingIds: string[] = []
-  const cards = [...cardsById.values()]
-
-  // 深读(full/schema_preview)记账,拦本会话重复读以免低推理档空转(见 ToolPageReadLedger)。
-  const isDeepRead = input.detail === 'schema_preview' || input.detail === 'full'
-  const repeatedReadIds: string[] = []
-  let freshToolReadCount = 0
-
   const deniedSkillIds: string[] = []
+
   for (const id of input.ids) {
     if (deniedSkillPageIds.has(id)) {
       deniedSkillIds.push(id)
@@ -1707,90 +1584,19 @@ export async function describeToolDiscoveryCards(
       continue
     }
 
-    const card = cardsById.get(id)
-    if (!card) {
-      missingIds.push(id)
-      continue
-    }
-
-    // 深读工具页时记账;本会话第二次起视为重复,合成硬指令并抑制 schema(见下)。
-    let repeatedReadDirective: ToolRepeatedReadDirective | undefined
-    if (isDeepRead && card.kind === 'tool') {
-      // 按 detail 级别分别记账：schema_preview 与 full 独立，「先预览再看全」不互相拦截。
-      const priorReads = recordToolPageDeepRead(
-        ctx.sessionId,
-        card.id,
-        input.detail as 'schema_preview' | 'full'
-      )
-      if (priorReads >= 1) {
-        repeatedReadDirective = buildRepeatedReadDirective(
-          card.availability,
-          card.id,
-          card.name,
-          priorReads
-        )
-        repeatedReadIds.push(card.id)
-      } else {
-        freshToolReadCount += 1
-      }
-    }
-
-    // input schema 是调用契约，正常不隐藏；但本会话重复深读时抑制它——那份 schema 正是喂养
-    // 低推理档空转的奖励，只回 repeatedRead 硬指令即可。
-    const suppressSchema = isPresent(repeatedReadDirective)
-    const resolvedSchema =
-      !suppressSchema && (input.detail === 'schema_preview' || input.detail === 'full')
-        ? readToolInputSchema(ctx, card)
-        : null
-    const reflectEligible = isReflectEligibleToolCard(card)
-
-    pages.push({
-      id: card.id,
-      kind: card.kind,
-      name: card.name,
-      categoryId: card.categoryId,
-      description: input.detail === 'brief' ? card.summary : (card.description ?? card.summary),
-      permissions: card.permissions,
-      risk: card.risk,
-      availability: card.availability,
-      toolOsState: card.toolOsState,
-      schemaState: card.schemaState,
-      schemaPolicy: card.schemaPolicy,
-      reflectEligible,
-      resident: card.resident,
-      reasons: card.reasons,
-      activation: buildToolActivationGuide(card),
-      inputSchema: resolvedSchema?.schema,
-      schemaPreview: optionalWhenLazy(
-        !suppressSchema && (input.detail === 'schema_preview' || input.detail === 'full'),
-        () => buildToolSchemaPreview(card, resolvedSchema, toNullable(input.surface))
-      ),
-      fullDetails: optionalWhenLazy(!suppressSchema && input.detail === 'full', () =>
-        buildFullToolReadDetails(card, resolvedSchema)
-      ),
-      nextAction: card.nextAction,
-      repeatedRead: repeatedReadDirective,
-    })
+    missingIds.push(id)
   }
-
-  // 整批深读全是重复读(0 新 schema)= 空转信号,顶层 message 升级为硬停指令。
-  const isPureRepeatedReadLoop = !repeatedReadIds.isEmpty && freshToolReadCount === 0
 
   return {
     op: 'read' as const,
     pages,
     missingIds,
     deniedSkillIds: optionalWhenLazy(!deniedSkillIds.isEmpty, () => deniedSkillIds),
-    repeatedReadIds: optionalWhenLazy(!repeatedReadIds.isEmpty, () => repeatedReadIds),
-    missingSuggestions: suggestMissingToolSpaceIds(missingIds, cards)
-      .filter((entry) => !entry.suggestions.isEmpty),
     message: !deniedSkillIds.isEmpty
       ? `用户拒绝加载技能：${deniedSkillIds.join('、')}。不要再次尝试读取这些技能，按用户意图继续当前任务。`
-      : isPureRepeatedReadLoop
-        ? `停止重复 read：${repeatedReadIds.join('、')} 本会话已深读过,继续 read 不返回新信息。loadable 工具改用 tool_replace pageIn 换入,visible 工具直接调用;按各页 repeatedRead.directive 执行。`
-        : missingIds.isEmpty
-          ? '已读取工具页详情；该路径仅保留给内部诊断或兼容调用。'
-          : '部分工具页 id 不存在；请查看 missingSuggestions 或回到 tool_map(op:"find") 重新选择。',
+      : missingIds.isEmpty
+        ? '已读取技能正文。'
+        : `部分技能 id 不存在：${missingIds.join('、')}。技能列表见任务提示词里的「可按需读取的技能」索引；tool_read 只读 skill:<id>，工具能力请用 tool_map 发现、tool_replace 换入。`,
   }
 }
 
@@ -2219,7 +2025,7 @@ const ToolSpaceOpHandlers = {
   find: searchToolDiscoveryCards,
   page: pageToolDiscoveryCards,
   map: mapToolDiscoveryCards,
-  read: describeToolDiscoveryCards,
+  read: readRequestedSkillPages,
   replace: replaceToolSpacePages,
 } satisfies {
   [K in z.output<typeof toolSpaceSchema>['op']]: (

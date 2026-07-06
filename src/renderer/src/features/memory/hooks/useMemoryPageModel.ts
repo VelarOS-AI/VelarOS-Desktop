@@ -4,12 +4,13 @@ import { useMemorySettings } from '@hooks/settings/memory/useMemorySettings'
 import type { MemoryGraphMemoryActions } from '@/features/memory/graph'
 import { useI18n } from '@/i18n'
 
-export function useMemoryPageModel() {
+export function useMemoryPageModel(folderSessionIds?: readonly string[]) {
   const { t } = useI18n()
   const vm = useMemorySettings({
     inspectOnSelect: false,
     hideKindFilter: true,
     emptyLabel: t('memoryPage.graphEmpty'),
+    folderSessionIds,
   })
 
   const refresh = vm.refresh

@@ -55,6 +55,12 @@ interface GenerateGitCommitMessageRequest extends TextStreamAuxiliaryRequest {
   locale: string
 }
 
+interface GenerateSessionHandoffBriefRequest extends TextStreamAuxiliaryRequest {
+  transcript: string
+  workspaceHint?: string
+  locale: string
+}
+
 interface ContextSemanticSummaryRequest {
   model: ModelRequestLanguageModel
   system: string
@@ -205,6 +211,28 @@ class ModelRequestService {
           : 'Prefer concise English unless the changed files are clearly Chinese-only.',
       ].join('\n'),
       messages: [{ role: 'user', content: prompt }],
+      ...request,
+    })
+  }
+
+  public generateSessionHandoffBrief(input: GenerateSessionHandoffBriefRequest): Promise<string> {
+    const { transcript, workspaceHint, locale, ...request } = input
+    const language = locale === 'zh-CN' ? 'Simplified Chinese' : 'English'
+    const workspaceLine = isNonBlankString(workspaceHint)
+      ? `The continuation runs in this workspace: ${workspaceHint}.`
+      : 'The continuation runs in a fresh session in the same workspace.'
+    return this.requestStreamText({
+      endpoint: 'chat.session-handoff-brief',
+      system: [
+        'You write a concise handoff brief so a FRESH chat session can continue an unfinished task without the prior conversation.',
+        `Write in ${language}.`,
+        workspaceLine,
+        'Structure the brief with short sections: Goal, Done so far, Open threads / next steps, Key decisions & constraints.',
+        'Be specific: keep file paths, commands, identifiers, and URLs verbatim. Do not invent facts not present in the input.',
+        'Write it as a direct instruction to the new session (second person). No preamble, no markdown code fences.',
+        'Keep it under ~350 words.',
+      ].join('\n'),
+      messages: [{ role: 'user', content: transcript }],
       ...request,
     })
   }

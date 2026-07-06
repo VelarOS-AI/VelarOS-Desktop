@@ -41,6 +41,7 @@ export function toChatSessionListItems(session: ChatSession): ChatSessionListIte
       workspaceSpace: session.space as WorkspaceSpaceKind,
       workspaceRoot: session.rootPath,
       browserSiteUrl: session.browserSiteUrl,
+      isMemberPinned: session.isMemberPinned,
       kind: session.kind,
       title: session.title,
       createdAt: session.createdAt,
@@ -94,9 +95,23 @@ export interface SidebarFolderGroup {
   activeMemberItemId: string
 }
 
+function orderFolderMemberSessions(
+  folder: ChatFolder,
+  sessions: readonly ChatSession[]
+): ChatSession[] {
+  const indexByMemberId = new Map(
+    folder.memberSessionIds.map((memberId, index) => [memberId, index])
+  )
+
+  return [...sessions].sort((left, right) => {
+    if (left.isMemberPinned !== right.isMemberPinned) return left.isMemberPinned ? -1 : 1
+    return (indexByMemberId.get(left.id) ?? 0) - (indexByMemberId.get(right.id) ?? 0)
+  })
+}
+
 /**
  * 按 folder 分组：置顶优先，其次手动 sidebarOrder，最后按 createdAt 新到旧。
- * 成员顺序取自 folder.memberSessionIds。空 folder（无任何成员）被跳过。
+ * 成员顺序取自 folder.memberSessionIds。空 folder 仍显示为 folder 行，等待用户显式添加工作区。
  */
 export function toSidebarFolderGroups(
   sessions: readonly ChatSession[],
@@ -123,13 +138,15 @@ export function toSidebarFolderGroups(
   })
 
   return orderedFolders.flatMap((folder) => {
-    const memberSessions = folder.memberSessionIds
-      .map((memberId) => sessionById.get(memberId))
-      .filter(
-        (session): session is ChatSession => !!session && session.folderId === folder.id
-      )
+    const memberSessions = orderFolderMemberSessions(
+      folder,
+      folder.memberSessionIds
+        .map((memberId) => sessionById.get(memberId))
+        .filter(
+          (session): session is ChatSession => !!session && session.folderId === folder.id
+        )
+    )
     const members = memberSessions.flatMap(toChatSessionListItems)
-    if (members.isEmpty) return []
     // 对话名（侧边栏一行）= 活跃成员对话内容派生的主题；为空（新会话）时交由侧边栏兜底文案。
     // 与 member.title（工作区身份名）解耦：成员行/切换器仍显示工作区自己的名称。
     const activeMemberSession =
@@ -215,6 +232,7 @@ export function areChatSessionListItemsEqual(
       item.workspaceSpace === next.workspaceSpace &&
       item.workspaceRoot === next.workspaceRoot &&
       item.browserSiteUrl === next.browserSiteUrl &&
+      item.isMemberPinned === next.isMemberPinned &&
       item.kind === next.kind &&
       item.title === next.title &&
       item.createdAt === next.createdAt &&

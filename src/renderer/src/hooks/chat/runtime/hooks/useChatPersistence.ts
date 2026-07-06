@@ -52,6 +52,55 @@ function buildFolderRegistryFingerprint(state: ChatStoreState['chat']): string {
   return JSON.stringify({ activeFolderId: snapshot.activeFolderId, folders: snapshot.folders })
 }
 
+export interface FolderRegistryPersistenceTracker {
+  fingerprint: string
+  initialized: boolean
+}
+
+export interface FolderRegistryPersistenceInput {
+  chat: ChatStoreState['chat']
+  diskSessionHydrated: boolean
+}
+
+export interface FolderRegistryPersistencePlan {
+  tracker: FolderRegistryPersistenceTracker
+  shouldWrite: boolean
+}
+
+export function planFolderRegistryPersistence(
+  state: FolderRegistryPersistenceInput,
+  tracker: FolderRegistryPersistenceTracker
+): FolderRegistryPersistencePlan {
+  const next = buildFolderRegistryFingerprint(state.chat)
+  if (next === tracker.fingerprint) {
+    if (state.diskSessionHydrated && !tracker.initialized) {
+      return {
+        tracker: {
+          ...tracker,
+          initialized: true,
+        },
+        shouldWrite: false,
+      }
+    }
+    return { tracker, shouldWrite: false }
+  }
+
+  const nextTracker = { ...tracker, fingerprint: next }
+  if (!state.diskSessionHydrated) return { tracker: nextTracker, shouldWrite: false }
+  if (!nextTracker.initialized) {
+    return {
+      tracker: {
+        ...nextTracker,
+        initialized: true,
+      },
+      shouldWrite: false,
+    }
+  }
+  if (state.chat.folders.isEmpty) return { tracker: nextTracker, shouldWrite: false }
+
+  return { tracker: nextTracker, shouldWrite: true }
+}
+
 interface ChatPersistenceSubscription {
   dispose: () => void
 }
@@ -84,24 +133,17 @@ function createChatPersistenceSubscription(): ChatPersistenceSubscription {
   let immediateFingerprints: Record<string, string> = {}
   let immediateInitialized = false
   let prevStreaming: Record<string, boolean> = {}
-  let folderRegistryFingerprint = ''
-  let folderRegistryInitialized = false
+  let folderRegistryTracker: FolderRegistryPersistenceTracker = {
+    fingerprint: '',
+    initialized: false,
+  }
   const payloadWriter = createWorkspacePayloadWriter()
 
   // ── folder 注册表：folders/activeFolderId 变化即整表重写（磁盘水合完成前只登记基线） ──
   const evaluateFolderRegistryPersistence = (state: ChatStoreState): void => {
-    const next = buildFolderRegistryFingerprint(state.chat)
-    if (next === folderRegistryFingerprint) return
-
-    folderRegistryFingerprint = next
-    if (!state.diskSessionHydrated) return
-    if (!folderRegistryInitialized) {
-      folderRegistryInitialized = true
-      return
-    }
-    if (state.chat.folders.isEmpty) return
-
-    saveFolderRegistryToDisk(state.chat)
+    const plan = planFolderRegistryPersistence(state, folderRegistryTracker)
+    folderRegistryTracker = plan.tracker
+    if (plan.shouldWrite) saveFolderRegistryToDisk(state.chat)
   }
 
   // ── 关键结构变化即时写盘（磁盘水合完成前只登记基线，不写） ─────────────────────

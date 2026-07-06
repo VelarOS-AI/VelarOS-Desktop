@@ -12,12 +12,11 @@ import type { MemoryMergeDecision as SharedMemoryMergeDecision } from '../../mem
 import type { VelaTool } from '../../Types'
 
 const memoryKindSchema = z.enum([
-  MemoryKinds.SESSION,
-  MemoryKinds.USER,
-  MemoryKinds.PROJECT,
-  MemoryKinds.TASK,
+  MemoryKinds.FACT,
+  MemoryKinds.PREFERENCE,
   MemoryKinds.FEEDBACK,
   MemoryKinds.REFERENCE,
+  MemoryKinds.PROCEDURE,
 ])
 
 interface SaveMemoryInput extends Record<string, unknown> {

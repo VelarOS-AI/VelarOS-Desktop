@@ -29,7 +29,7 @@ const toolSpaceMap = defineVelaTool<z.input<typeof toolSpaceQueryMethodSchema>>(
   forbidden: ['不要用它执行目标工具；它只返回工具地图和激活路径。'],
   protocol: [
     '默认或 op="map"：按分类分页；page.nextCursor 非空时继续调用 tool_map(cursor: nextCursor)。',
-    'op="find"：按 query 搜索工具页；op="page"：平铺分页；op="read"：读取指定工具页详情。',
+    'op="find"：按 query 搜索工具页；op="page"：平铺分页；op="read"：读取指定技能正文（skill:<id>）。',
     'map 下每个 category 返回完整 toolNames；详细状态页仍按 maxToolsPerCategory 展开。',
     '每个 category 头部包含 capability 页，可用 tool_replace 一类激活。',
     '每个 tool 页包含 toolOsState 与 activation：resident 可直接调用，loadable 按 activation.method 换入，needs_setup 先处理 dependencies。',
@@ -59,20 +59,20 @@ const toolSpaceRead = defineVelaTool<z.input<typeof toolSpaceReadMethodSchema>>(
   name: 'tool_read',
   role: 'control',
   category: 'general',
-  // 同 tool_map：工具页详情是模型当下要读的内容，禁止 page-out。
+  // 同 tool_map：技能正文是模型当下要读的内容，禁止 page-out。
   outputInline: true,
-  summary: '内部读取指定工具页详情；当前不作为主模型工具空间入口。',
+  summary: '读取当前角色可见的技能正文（skill:<id>）；技能索引见任务提示词。',
   suitable: [
-    '内部诊断或兼容路径需要确认某个工具页的风险标签、底层能力、reasons 和激活路径。',
+    '任务确实需要某个技能的规范/步骤时，按 id 读取其正文再据以执行。',
   ],
   forbidden: [
-    '主模型缺少能力时不要走该工具；应使用 tool_map 查询并用 tool_replace 换入，让真实工具 schema 在下一轮暴露。',
-    '不要在没有 inputSchema 时猜参数；能力状态和运行前置优先以工具页 toolOsState 和 activation 为准。',
+    '不读工具能力：需要某个工具时用 tool_map 发现、tool_replace 换入，让真实工具 schema 在下一轮暴露；不要用 tool_read 读工具页。',
+    '不要猜技能正文或不存在的 id；读取前只把索引当目录。',
   ],
-  protocol: ['detail="schema_preview" 时，具体工具页会尽量返回 inputSchema；说明较长时再读 full。'],
-  usage: ['传 ids；id 优先来自 tool_map。'],
-  examples: [{ ids: ['tool:ws_read'], detail: 'schema_preview' }],
-  notes: ['read 只保留给内部/兼容诊断，不改变动态工具空间。'],
+  protocol: ['detail="full" 时技能页额外返回按需读取说明；默认 brief 即技能正文。'],
+  usage: ['传 skill:<id>（来自任务提示词里的「可按需读取的技能」索引）。'],
+  examples: [{ ids: ['skill:global:coding-style'], detail: 'full' }],
+  notes: ['首次加载某技能会弹确认卡征求用户同意；用户拒绝后不要重试，改用其他方式继续。'],
   schema: toolSpaceReadMethodSchema,
   permissions: [],
   isConcurrencySafe: () => true,

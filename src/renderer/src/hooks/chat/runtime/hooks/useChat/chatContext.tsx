@@ -17,6 +17,7 @@ import type {
 } from '@velaros/core/types'
 
 import type { ChatSessionInteractionState } from '@hooks/chat/runtime/models/chatRuntimeLifecycle'
+import type { SidebarFolderMemberMoveRequest } from '@hooks/chat/state/session/chatSessionState'
 import type {
   ChatComposerSubmission,
   ChatRuntimeState,
@@ -69,6 +70,8 @@ export interface UseChatReturn {
   appendMemorySaveCard: (event: MemoryBackgroundJobFinishedEvent) => void
   startNewChat: () => string
   startNewDevSession: () => string
+  startNewFolder: (kind: ChatSessionKind) => string
+  clearActiveSessionSelection: () => void
   ensureSessionKind: (kind: ChatSession['kind']) => void
   selectSession: (sessionId: string, memberSessionId?: LooseOptional<string>) => void
   selectActiveSessionWorkspaceContext: (contextId: string) => boolean
@@ -85,7 +88,9 @@ export interface UseChatReturn {
   ) => Promise<boolean>
   bindActiveSessionProject: (projectRef: string) => boolean
   reorderSidebarFolders: (orderedFolderIds: readonly string[]) => void
+  moveSidebarFolderMember: (request: SidebarFolderMemberMoveRequest) => void
   setSidebarFolderPinned: (folderId: string, pinned: boolean) => void
+  setSidebarFolderMemberPinned: (memberSessionId: string, pinned: boolean) => void
   setSessionGoalMode: (enabled: ChatSession['goalMode']) => void
   setSessionPureChatMode: (enabled: ChatSession['pureChatMode']) => void
   setSessionModel: (model: string, defaultModel: string) => void
@@ -114,6 +119,7 @@ export interface ChatSessionListItem {
   workspaceSpace: WorkspaceSpaceKind
   workspaceRoot: Nullable<string>
   browserSiteUrl: Nullable<string>
+  isMemberPinned: boolean
   kind: ChatSessionKind
   title: string
   createdAt: number
@@ -139,6 +145,8 @@ type ChatContextSessionActionSlice = Pick<
   UseChatReturn,
   | 'startNewChat'
   | 'startNewDevSession'
+  | 'startNewFolder'
+  | 'clearActiveSessionSelection'
   | 'ensureSessionKind'
   | 'selectSession'
   | 'selectActiveSessionWorkspaceContext'
@@ -148,7 +156,9 @@ type ChatContextSessionActionSlice = Pick<
   | 'addWorkspaceToFolder'
   | 'bindActiveSessionProject'
   | 'reorderSidebarFolders'
+  | 'moveSidebarFolderMember'
   | 'setSidebarFolderPinned'
+  | 'setSidebarFolderMemberPinned'
   | 'setSessionGoalMode'
   | 'setSessionPureChatMode'
   | 'setSessionModel'

@@ -31,7 +31,7 @@ test('shared indexing helper produces stable sha1 hashes', () => {
 
 test('deterministic memory curation redacts obvious secrets', () => {
   const input = normalizeMemoryCurationInput({
-    kind: MemoryKinds.TASK,
+    kind: MemoryKinds.FACT,
     title: '部署环境记录',
     content:
       '部署时发现 API_KEY=sk-1234567890abcdefghijklmnop，password: super-secret-value，需要改为环境变量。',
@@ -47,7 +47,7 @@ test('deterministic memory curation redacts obvious secrets', () => {
 
 test('deterministic memory curation splits long input into bounded drafts', () => {
   const input = normalizeMemoryCurationInput({
-    kind: MemoryKinds.PROJECT,
+    kind: MemoryKinds.FACT,
     title: '大型项目记忆',
     content: Array.from({ length: 24 }, (_value, index) =>
       `## 主题 ${index + 1}\n这是一段需要保留但应该拆分边界的项目记忆内容。`.repeat(6)
@@ -68,7 +68,7 @@ function createMergeCandidate(
 ): MemoryMergeCandidate {
   return {
     id: 'memory-1',
-    kind: MemoryKinds.USER,
+    kind: MemoryKinds.PREFERENCE,
     title: '用户编辑器偏好',
     summary: '用户偏好使用 Cursor。',
     content: '用户偏好使用 Cursor 作为默认编辑器。',
@@ -95,7 +95,7 @@ function createMergeCandidate(
 test('merge policy selects exact title auto-merge candidates', () => {
   const decision = findAutoMergeCandidate(
     {
-      kind: MemoryKinds.USER,
+      kind: MemoryKinds.PREFERENCE,
       title: '用户编辑器偏好',
       content: '用户偏好使用 Cursor，并希望相关说明简洁。',
       tags: ['preference', 'editor'],
@@ -111,7 +111,7 @@ test('merge policy selects exact title auto-merge candidates', () => {
 test('merge policy preserves source session while recording merge metadata', () => {
   const merged = buildMergedMemoryInput(
     {
-      kind: MemoryKinds.USER,
+      kind: MemoryKinds.PREFERENCE,
       title: '用户编辑器偏好',
       summary: '用户偏好 Cursor，并希望相关说明简洁。',
       content: '补充：回复设置相关问题时保持说明简洁。',
@@ -138,7 +138,7 @@ test('merge policy preserves source session while recording merge metadata', () 
 test('merge policy keeps original source session and records latest merge session', () => {
   const merged = buildMergedMemoryInput(
     {
-      kind: MemoryKinds.USER,
+      kind: MemoryKinds.PREFERENCE,
       title: '用户编辑器偏好',
       summary: '用户偏好 Cursor。',
       content: '补充：用户希望编辑器说明直给结论。',
@@ -188,7 +188,7 @@ test('memory curation pipeline accepts structured model draft objects', async ()
         ({
           memories: [
             {
-              kind: 'project',
+              kind: 'fact',
               memoryCategory: 'procedural',
               memorySubtype: 'procedure',
               title: '结构化整理输出',
@@ -209,7 +209,7 @@ test('memory curation pipeline accepts structured model draft objects', async ()
 
   await pipeline.upsertCuratedMemory(
     {
-      kind: MemoryKinds.PROJECT,
+      kind: MemoryKinds.FACT,
       title: '原始整理输入',
       content: '原始内容：记忆整理应该支持结构化输出。',
       metadata: { workspaceRoot: '/repo/app' },
@@ -250,7 +250,7 @@ test('memory curation pipeline can defer automatic merge searches', async () => 
 
   await pipeline.upsertCuratedMemory(
     {
-      kind: MemoryKinds.USER,
+      kind: MemoryKinds.PREFERENCE,
       title: '用户编辑器偏好',
       content: '用户偏好使用 Cursor，并希望相关说明简洁。',
       tags: ['preference', 'editor'],
@@ -312,7 +312,7 @@ test('memory curation pipeline writes split fallback drafts with curation metada
 
   const result = await pipeline.upsertCuratedMemory(
     {
-      kind: MemoryKinds.PROJECT,
+      kind: MemoryKinds.FACT,
       title: '大型项目记忆',
       content: Array.from({ length: 24 }, (_value, index) =>
         `## 主题 ${index + 1}\n这是一段需要保留但应该拆分边界的项目记忆内容。`.repeat(6)

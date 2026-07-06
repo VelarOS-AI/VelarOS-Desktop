@@ -81,9 +81,9 @@ const MaxRegisteredToolDescriptionChars = 54_000
 // 2026-07-03 新增 browser_performance(trace/insight/堆快照,吸收自 chrome-devtools-mcp)后 137→138。
 // 2026-07-03 新增 browser_screencast(页面录屏合成 GIF)后 138→139。
 const MaxRegisteredToolCount = 139
-// 2026-07-03 接入 ToolPageReadLedger(重复深读拦截,空转根治)的运行时 wiring 后 2300→2320;
-// schema 仍在 ToolSpaceSchemas.ts(下方 doesNotMatch 断言守住真正意图),这里只放宽行数棘轮。
-const MaxToolSpaceRuntimeModuleLines = 2320
+// 收窄 tool_read 为技能读取、退役工具页 schema 预览与 ToolPageReadLedger 后,Categories.ts 缩到 ~2113,
+// 棘轮相应收紧。schema 仍在 ToolSpaceSchemas.ts(下方 doesNotMatch 断言守住真正意图)。
+const MaxToolSpaceRuntimeModuleLines = 2160
 
 function createSnapshotToolContext() {
   const activeCategories = Object.keys(ToolCollectionsByCategory) as ToolCategoryId[]
@@ -205,13 +205,12 @@ test('ToolCollections keeps the catalog bounded and balanced model face under bu
     snapshot.totalDescriptionChars <= MaxRegisteredToolDescriptionChars,
     `registered tool descriptions should stay <=${MaxRegisteredToolDescriptionChars} chars, got ${snapshot.totalDescriptionChars}`
   )
+  // 新范式：balanced 会把工具 schema 字节预算尽量填满常驻，不再是旧的极简 bootstrap（≤24）。
+  // 真正的硬上限是字节预算（resolveBalancedToolExposure 传入的 360k），数量只是次级护栏——
+  // 所以断言「填进了一个健康的集合，但仍被预算限制在合理上限内」。
   assert.ok(
-    balancedExposure.allowedTools.length <= 100,
-    `balanced model tool face should stay <=100, got ${balancedExposure.allowedTools.length}`
-  )
-  assert.ok(
-    balancedExposure.allowedTools.length <= 24,
-    `balanced model bootstrap should stay compact, got ${balancedExposure.allowedTools.length}`
+    balancedExposure.allowedTools.length >= 24 && balancedExposure.allowedTools.length <= 100,
+    `balanced should fill the schema budget yet stay bounded, got ${balancedExposure.allowedTools.length}`
   )
 })
 
@@ -219,15 +218,21 @@ test('ToolRegistry keeps resident prefix stable when dynamic tools are appended'
   const registry = createBuiltinToolRegistry()
   const ctx = createSnapshotToolContext()
   const balancedExposure = resolveBalancedToolExposure(registry, ctx)
-  const firstNames = Object.keys(registry.toAiTools(ctx, balancedExposure.allowedTools))
-  const secondNames = Object.keys(registry.toAiTools(ctx, balancedExposure.allowedTools))
+
+  // 拆掉结构层后没有「保证不在预算集」的工具了，改用「先从基线里挪走一个非常驻工具、再作为动态换入
+  // 追加回去」来模拟 page-in：验证追加不扰动前面已缓存的常驻前缀、且新工具落在末尾（供 provider 前缀缓存）。
+  const pagedInTool = 'ws_symbols'
+  const baseTools = balancedExposure.allowedTools.filter((name) => name !== pagedInTool)
+  const firstNames = Object.keys(registry.toAiTools(ctx, baseTools))
+  const secondNames = Object.keys(registry.toAiTools(ctx, baseTools))
 
   assert.deepEqual(secondNames, firstNames)
+  assert.equal(firstNames.includes(pagedInTool), false)
 
-  const withDynamicTool = [...balancedExposure.allowedTools, 'code_graph']
+  const withDynamicTool = [...baseTools, pagedInTool]
   const appendedNames = Object.keys(registry.toAiTools(ctx, withDynamicTool))
   assert.deepEqual(appendedNames.slice(0, firstNames.length), firstNames)
-  assert.equal(appendedNames.at(-1), 'code_graph')
+  assert.equal(appendedNames.at(-1), pagedInTool)
 })
 
 test('ToolCollections keeps legacy ToolOS lease helpers out of the default builtin surface', () => {

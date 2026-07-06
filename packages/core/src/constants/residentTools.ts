@@ -5,7 +5,9 @@ const ToolSpaceKernelToolNames = [
   'tool_replace',
 ] as const
 
-const HiddenToolSpaceToolNames = ['tool_read'] as const
+// 「只换入的隐藏 tool-space 工具」层已移除：tool_read 现在与 tool_map/tool_replace 同为常驻。
+// 保留空列表与判定函数作为兼容占位（当前无成员，isHiddenToolSpaceToolName 恒为 false）。
+const HiddenToolSpaceToolNames = [] as const
 const HiddenToolSpaceToolNameSet = new Set<string>(HiddenToolSpaceToolNames)
 
 function isHiddenToolSpaceToolName(toolName: string): boolean {
@@ -161,10 +163,10 @@ export {
   AlwaysResidentGlobalToolNames,
   BrowserSpaceExcludedResidentToolNames,
   BrowserSpaceResidentToolNames,
-  ProjectSpaceResidentToolNames,
   getResidentBootstrapToolNamesForProfile,
   HiddenToolSpaceToolNames,
   isHiddenToolSpaceToolName,
+  ProjectSpaceResidentToolNames,
   ResidentBootstrapToolNames,
   ResidentBootstrapToolNamesByProfile,
   ResidentControlToolNames,

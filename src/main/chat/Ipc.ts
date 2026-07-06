@@ -35,6 +35,7 @@ import type {
   ChatSessionSearchRequest,
   ChatSessionWorkspacePayloadSnapshot,
   ChatStreamSnapshotRequest,
+  ChatSummarizeForHandoffRequest,
   ChatTranslateThinkingRequest,
   ChatWorkspaceCrewDebugSnapshotRequest,
   ChatWorkspaceCrewEnvelopeRetryRequest,
@@ -116,6 +117,12 @@ class ChatIpc extends IpcEndpoint {
       IpcChannel.Chat_TranslateThinking,
       (_event, payload: ChatTranslateThinkingRequest) =>
         this.chatService.handleTranslateThinking(payload)
+    )
+
+    this.handleResult(
+      IpcChannel.Chat_SummarizeForHandoff,
+      (_event, payload: ChatSummarizeForHandoffRequest) =>
+        this.chatService.handleSummarizeForHandoff(payload)
     )
 
     this.handleResult(

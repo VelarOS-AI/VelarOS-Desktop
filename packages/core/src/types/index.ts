@@ -296,6 +296,22 @@ export interface ChatTranslateThinkingResponse {
   text: string
 }
 
+export interface ChatSummarizeForHandoffRequest {
+  sessionId: string
+  /** 供续跑简报总结的对话正文（调用方已做裁剪/序列化）。 */
+  transcript: string
+  /** 会话的工作区提示（项目根路径 / 浏览器站点 URL 等），供简报点明落点。 */
+  workspaceHint?: string
+  locale: AppLocale
+  provider?: ChatProviderId
+  model?: string
+  thinkingDepth?: ThinkingDepth
+}
+
+export interface ChatSummarizeForHandoffResponse {
+  brief: string
+}
+
 export type ChatContextCompactionTrigger = 'manual' | 'auto'
 
 export interface ChatSendContextView {
@@ -945,6 +961,8 @@ export interface StoredChatSession {
   title: string
   titleManuallyEdited?: boolean
   isPinned?: boolean
+  /** 成员在所属 folder 内的置顶状态；不影响外层 folder 排序。 */
+  isMemberPinned?: boolean
   sidebarOrder?: LooseOptional<number>
   createdAt: number
   updatedAt: number

@@ -1,6 +1,7 @@
 import { MemoryConfig, MemoryMatchTypes } from '@velaros/core/constants/storage'
 import { AppError } from '@velaros/core/error'
 import { logRuntime } from '@velaros/core/logger'
+import { GLOBAL_MEMORY_SCOPE } from '@velaros/core/memory/memoryScope'
 import type {
   MemoryListOptions,
   MemoryRecord,
@@ -167,7 +168,8 @@ export class MemoryQuery {
     const memoryMap = new Map(
       memories
         .filter((memory) => this.isVisibleForSessionLineage(memory, options.sessionLineage))
-        .filter((memory) => this.isVisibleForWorkspaceContext(memory, options.workspaceContextId))
+        .filter((memory) => this.isVisibleForScope(memory, options.scope))
+        .filter((memory) => this.isVisibleForFolder(memory, options.sourceSessionIds))
         .map((memory) => [memory.id, memory])
     )
     const rankedCandidates = mergedCandidates
@@ -270,14 +272,37 @@ export class MemoryQuery {
     return true
   }
 
-  private isVisibleForWorkspaceContext(
-    memory: MemoryRecord,
-    workspaceContextId: LooseOptional<string>
-  ): boolean {
-    const normalizedContextId = workspaceContextId?.trim()
-    if (!normalizedContextId) return true
+  /**
+   * 空间作用域可见性：只召回 scope 匹配当前空间实体 + `global` 的记忆。
+   * 未指定 scope（记忆管理页/全局浏览等不经空间派生的入口）时不设限，返回全部。
+   */
+  private isVisibleForScope(memory: MemoryRecord, scope: LooseOptional<string>): boolean {
+    const normalizedScope = scope?.trim()
+    if (!normalizedScope) return true
 
-    return memory.metadata.workspaceContextId === normalizedContextId
+    const memoryScope = trimmedStringOrEmpty(
+      (memory.metadata as Record<string, unknown>).scope
+    )
+    if (memoryScope === GLOBAL_MEMORY_SCOPE) return true
+    return memoryScope === normalizedScope
+  }
+
+  /**
+   * 文件夹作用域可见性：只召回本文件夹成员会话产出的记忆（sourceSessionId ∈ 会话集）+ 全局类型。
+   * 未指定会话集时不设限。
+   */
+  private isVisibleForFolder(
+    memory: MemoryRecord,
+    sourceSessionIds: LooseOptional<readonly string[]>
+  ): boolean {
+    if (!sourceSessionIds || sourceSessionIds.length === 0) return true
+
+    const metadata = memory.metadata as Record<string, unknown>
+    if (trimmedStringOrEmpty(metadata.scope) === GLOBAL_MEMORY_SCOPE) return true
+
+    const memorySessionId =
+      trimmedStringOrEmpty(metadata.sourceSessionId) || trimmedStringOrEmpty(metadata.sessionId)
+    return sourceSessionIds.includes(memorySessionId)
   }
 
   private touchMemories(memoryIds: string[], now: number): void {

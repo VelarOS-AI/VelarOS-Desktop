@@ -56,9 +56,11 @@ import {
   type ChatSessionListStateSlice,
   toSidebarFolderGroups,
 } from './chatSessionListItems.pure'
+import { HandoffSuggestionCardIdPrefix } from './handoffSuggestion.pure'
 import { useChatContextCompaction } from './useChatContextCompaction'
 import { useChatDiskHydrateEffect } from './useChatDiskHydrate'
 import { useChatGatewayBridges } from './useChatGatewayBridges'
+import { useChatHandoffSuggestion } from './useChatHandoffSuggestion'
 import { useChatMemoryBridge } from './useChatMemoryBridge'
 import {
   selectQueuedSubmissionsForSession,
@@ -196,12 +198,30 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
     bumpConversationVersion: bumpChatConversationVersion,
   })
 
+  useChatHandoffSuggestion({
+    locale,
+    sessionActions,
+    ensureSessionWorkspacePayloadsHydrated,
+  })
+
   const dismissStickyDockItem = useMemoizedFn((itemId: string) => {
     const session = getActiveSession(getChatState())
+    // 转交建议卡被「X」关闭等同于「暂不」：置 snoozed，让降级看门冷却后仍可重弹，避免卡死在 armed。
+    const isHandoffCard = itemId.startsWith(HandoffSuggestionCardIdPrefix)
     updateChatSession(session.id, (current) => ({
       ...current,
       runtime: {
         ...current.runtime,
+        handoffSuggestion: isHandoffCard
+          ? {
+              ...current.runtime.handoffSuggestion,
+              status: 'snoozed',
+              armedCardId: null,
+              snoozedAtGenerations: current.runtime.handoffSuggestion.compactionGenerations,
+              snoozedAtMessageCount: current.messages.length,
+              updatedAt: Date.now(),
+            }
+          : current.runtime.handoffSuggestion,
         stickyDockItems: current.runtime.stickyDockItems.filter((item) => item.id !== itemId),
       },
     }))
@@ -266,6 +286,8 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
       dismissStickyDockItem,
       startNewChat: sessionActions.startNewChat,
       startNewDevSession: sessionActions.startNewDevSession,
+      startNewFolder: sessionActions.startNewFolder,
+      clearActiveSessionSelection: sessionActions.clearActiveSessionSelection,
       ensureSessionKind: sessionActions.ensureSessionKind,
       selectSession: sessionActions.selectSession,
       selectActiveSessionWorkspaceContext: sessionActions.selectActiveSessionWorkspaceContext,
@@ -278,7 +300,9 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
       addWorkspaceToFolder: sessionActions.addWorkspaceToFolder,
       bindActiveSessionProject: sessionActions.bindActiveSessionProject,
       reorderSidebarFolders: sessionActions.reorderSidebarFolders,
+      moveSidebarFolderMember: sessionActions.moveSidebarFolderMember,
       setSidebarFolderPinned: sessionActions.setSidebarFolderPinned,
+      setSidebarFolderMemberPinned: sessionActions.setSidebarFolderMemberPinned,
       setSessionGoalMode: sessionActions.setSessionGoalMode,
       setSessionPureChatMode: sessionActions.setSessionPureChatMode,
       setSessionModel: sessionActions.setSessionModel,
@@ -300,11 +324,13 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
       sendMessage,
       sessionActions.addWorkspaceToFolder,
       sessionActions.bindActiveSessionProject,
+      sessionActions.clearActiveSessionSelection,
       sessionActions.deleteSession,
       sessionActions.deletingSessionId,
       sessionActions.ensureSessionKind,
       sessionActions.renameSession,
       sessionActions.reorderSidebarFolders,
+      sessionActions.moveSidebarFolderMember,
       sessionActions.selectActiveSessionWorkspaceContext,
       sessionActions.selectOrCreateActiveSessionBrowserWorkspaceContext,
       sessionActions.selectOrCreateActiveSessionProjectWorkspaceContext,
@@ -312,11 +338,13 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
       sessionActions.selectSession,
       sessionActions.setSessionGoalMode,
       sessionActions.setSidebarFolderPinned,
+      sessionActions.setSidebarFolderMemberPinned,
       sessionActions.setSessionModel,
       sessionActions.setSessionModelSelection,
       sessionActions.setSessionPureChatMode,
       sessionActions.startNewChat,
       sessionActions.startNewDevSession,
+      sessionActions.startNewFolder,
       stopStreaming,
       translateThinkingBlock,
     ]

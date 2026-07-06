@@ -1,7 +1,7 @@
 /**
  * @test-meta
  * title: 浏览器工作区退出按钮
- * summary: 渲染层 · 浏览器工作区：验证退出按钮位于整条工具栏最右，并默认可退回系统工作区。
+ * summary: 渲染层 · 浏览器工作区：验证退出按钮位于整条工具栏最右，并默认退回占位页。
  * area: renderer
  */
 import assert from 'node:assert/strict'
@@ -42,12 +42,9 @@ test('browser header keeps browser actions before exit and sends global controls
   )
 })
 
-test('browser exit action defaults to system workspace instead of requiring a page context', () => {
+test('browser exit action returns to placeholder instead of creating a system workspace', () => {
   const chatPage = readRendererFile('pages/ChatPage.tsx')
   const pageSurface = readRendererFile('features/chat/hooks/useChatPageSurface/index.ts')
-  const workspaceBrowserSlice = readRendererFile(
-    'features/chat/hooks/useChatPageSurface/useChatPageWorkspaceBrowserSlice.ts'
-  )
   const browserSurface = readRendererFile('features/chat/surfaces/ChatBrowserStageSurface.tsx')
   const browserHeader = readRendererFile('components/chat/browser/chrome/BrowserHeaderControls.tsx')
   const exitLabelIndex = browserHeader.indexOf("label={t('browser.exit')}")
@@ -59,11 +56,16 @@ test('browser exit action defaults to system workspace instead of requiring a pa
     : ''
 
   assert.ok(exitButton)
-  assert.match(workspaceBrowserSlice, /setSystemWorkspaceActive:/u)
-  assert.match(pageSurface, /setSystemWorkspaceActive: workspaceBrowser\.setSystemWorkspaceActive/u)
+  assert.match(pageSurface, /clearActiveSessionSelection:\s*chatContext\.chatRuntime\.clearActiveSessionSelection/u)
   assert.match(chatPage, /const handleExitBrowserWorkspace = useMemoizedFn\(async \(\): Promise<void> => \{/u)
   assert.match(chatPage, /onCloseBrowserStartPage\?\.\(\)/u)
-  assert.match(chatPage, /await workspace\.setSystemWorkspaceActive\(\)/u)
+  assert.match(
+    chatPage,
+    /if \(browserWorkspace\.browserContext\) \{\s*await browserWorkspace\.openBrowserHome\(\)\s*\}/u
+  )
+  assert.match(chatPage, /workspace\.clearActiveSessionSelection\(\)/u)
+  assert.doesNotMatch(chatPage, /selectOrCreateSystemWorkspaceContext/u)
+  assert.doesNotMatch(chatPage, /setSystemWorkspaceActive/u)
   assert.match(chatPage, /onExitBrowserWorkspace=\{handleExitBrowserWorkspace\}/u)
   assert.match(browserSurface, /onExitBrowserWorkspace\?: \(\) => Promise<void> \| void/u)
   assert.match(browserHeader, /const canExitBrowserWorkspace = !!onExitBrowserWorkspace \|\| !!browserContext/u)
@@ -71,12 +73,12 @@ test('browser exit action defaults to system workspace instead of requiring a pa
   assert.doesNotMatch(exitButton, /disabled=\{!browserContext \|\| isExiting\}/u)
 })
 
-test('closing the browser workspace also exits browser layout mode', () => {
+test('closing the browser workspace also exits browser layout mode and reopens the sidebar', () => {
   const app = readRendererFile('App.tsx')
 
   assert.match(
     app,
-    /const closeBrowserStartPage = useCallback\(\(\): void => \{\s*setBrowserStartPageActive\(false\)\s*setBrowserLayoutActive\(false\)\s*browserLayoutWasActiveRef\.current = false\s*\}, \[\]\)/u
+    /const closeBrowserStartPage = useCallback\(\(\): void => \{\s*setBrowserStartPageActive\(false\)\s*setBrowserLayoutActive\(false\)\s*browserLayoutWasActiveRef\.current = false\s*setSidebarCollapsed\(false\)\s*\}, \[setSidebarCollapsed\]\)/u
   )
 })
 
@@ -146,4 +148,3 @@ test('browser surface URL opens are routed through browser workspace context sel
   )
   assert.match(workspaceBrowserSlice, /enterBrowserSite:\s*enterBrowserWorkspaceSite/u)
 })
-

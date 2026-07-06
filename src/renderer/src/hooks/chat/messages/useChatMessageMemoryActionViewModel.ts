@@ -168,8 +168,6 @@ export function useChatMessageMemoryActionViewModel({
       const result = Result.unwrap(
         await rendererIpc.chat.createMemoryFromChatQaBackground({
           sessionId,
-          // member=session：会话即工作区，记忆 scope 用 sessionId。
-          workspaceContextId: sessionId,
           userMessageId: questionMessageId,
           assistantMessageId,
           question,

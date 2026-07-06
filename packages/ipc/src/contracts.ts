@@ -51,6 +51,8 @@ import type {
   ChatStreamEventEnvelope,
   ChatStreamSnapshot,
   ChatStreamSnapshotRequest,
+  ChatSummarizeForHandoffRequest,
+  ChatSummarizeForHandoffResponse,
   ChatTranslateThinkingRequest,
   ChatTranslateThinkingResponse,
   ChatWorkspaceCrewDebugSnapshotChangedEvent,
@@ -307,6 +309,10 @@ export type IpcRequestContracts = {
   [IpcChannel.Chat_TranslateThinking]: IpcRequestContract<
     ChatTranslateThinkingRequest,
     Result<ChatTranslateThinkingResponse>
+  >
+  [IpcChannel.Chat_SummarizeForHandoff]: IpcRequestContract<
+    ChatSummarizeForHandoffRequest,
+    Result<ChatSummarizeForHandoffResponse>
   >
   [IpcChannel.Chat_CompactContext]: IpcRequestContract<
     ChatCompactContextRequest,

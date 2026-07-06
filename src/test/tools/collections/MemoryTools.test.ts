@@ -19,7 +19,7 @@ function createMemoryRecord(overrides: Partial<MemoryRecord> = {}): MemoryRecord
 
   return {
     id: 'memory-1',
-    kind: MemoryKinds.USER,
+    kind: MemoryKinds.PREFERENCE,
     title: '用户偏好：回答风格',
     summary: '用户喜欢简洁回答。',
     content: '用户喜欢简洁回答。',
@@ -68,13 +68,12 @@ function createSavedRecord(input: MemoryUpsertInput): MemoryRecord {
 
 function createToolContext(
   memory: Record<string, unknown>,
-  activeWorkspaceRoot = '/work/project-a',
-  workspaceContextId?: string
+  activeWorkspaceRoot = '/work/project-a'
 ) {
   return {
     abortSignal: new AbortController().signal,
     sessionId: 'session-1',
-    workspaceContextId,
+    memoryScope: `project:${activeWorkspaceRoot}`,
     memory,
     system: {
       getOverview: () => ({
@@ -103,7 +102,7 @@ test('save_memory searches and auto-merges a high-confidence related memory', as
 
   const result = (await memoryTools.save_memory.execute(
     {
-      kind: MemoryKinds.USER,
+      kind: MemoryKinds.PREFERENCE,
       title: '用户偏好：回答风格',
       summary: '用户喜欢先给结论，并保持回答简洁。',
       content: '用户希望回答先给结论，再补充必要细节。',
@@ -154,7 +153,7 @@ test('save_memory merges the explicit memory selected from prior search', async 
 
   const result = (await memoryTools.save_memory.execute(
     {
-      kind: MemoryKinds.USER,
+      kind: MemoryKinds.PREFERENCE,
       title: '用户偏好：回答风格',
       summary: '用户偏好高密度、少铺垫的回答。',
       content: '用户不喜欢泛泛的开场白，倾向于直接进入可执行结论。',
@@ -193,7 +192,7 @@ test('save_memory creates a new memory only after duplicate search finds no cand
 
   const result = (await memoryTools.save_memory.execute(
     {
-      kind: MemoryKinds.PROJECT,
+      kind: MemoryKinds.FACT,
       title: '项目事实：默认包管理器',
       summary: '项目使用 bun 执行脚本。',
       content: '这个项目的 packageManager 是 bun，验证命令应优先使用 bun run。',
@@ -214,7 +213,7 @@ test('save_memory creates a new memory only after duplicate search finds no cand
   assert.equal(result.mergedMemoryId, null)
 })
 
-test('save_memory writes workspace context metadata for workspace-scoped memory', async () => {
+test('save_memory stamps source session and workspace root metadata for project memory', async () => {
   const upserts: MemoryUpsertInput[] = []
   const ctx = createToolContext(
     {
@@ -228,20 +227,23 @@ test('save_memory writes workspace context metadata for workspace-scoped memory'
         return createSavedRecord(input)
       },
     },
-    '/work/project-a',
-    'ctx-alpha'
+    '/work/project-a'
   )
 
   await memoryTools.save_memory.execute(
     {
-      kind: MemoryKinds.PROJECT,
+      kind: MemoryKinds.FACT,
       title: '项目事实：上下文隔离',
-      content: '项目记忆需要绑定当前 workspace context。',
+      content: '项目记忆按 workspaceRoot 跨会话共享。',
     },
     ctx
   )
 
-  assert.equal(upserts[0]?.metadata?.workspaceContextId, 'ctx-alpha')
+  // 空间作用域：project 记忆盖 scope=project:<root>（跨会话按 repo 共享），并保留来源会话与 workspaceRoot。
+  assert.equal(upserts[0]?.metadata?.scope, 'project:/work/project-a')
+  assert.equal(upserts[0]?.metadata?.sourceSessionId, 'session-1')
+  assert.equal(upserts[0]?.metadata?.workspaceRoot, '/work/project-a')
+  assert.equal(upserts[0]?.metadata?.workspaceContextId, undefined)
 })
 
 test('save_memory scopes project memory lookup to the active workspace by default', async () => {
@@ -264,7 +266,7 @@ test('save_memory scopes project memory lookup to the active workspace by defaul
 
   const result = (await memoryTools.save_memory.execute(
     {
-      kind: MemoryKinds.TASK,
+      kind: MemoryKinds.FACT,
       title: '任务决策：记忆区域自治',
       summary: '任务记忆按项目工作区隔离。',
       content: '检索和合并 task/project 记忆时默认限制到当前激活 workspaceRoot。',
@@ -277,7 +279,7 @@ test('save_memory scopes project memory lookup to the active workspace by defaul
   }
 
   assert.deepEqual(searchOptions[0], {
-    kinds: [MemoryKinds.TASK],
+    kinds: [MemoryKinds.FACT],
     limit: AutoMergeCandidateLimit,
     workspaceRoot: '/work/project-a',
     taskKey: 'memory-autonomy',
@@ -300,7 +302,7 @@ test('search_memories defaults project and task recall to the active workspace',
   const result = (await memoryTools.search_memories.execute(
     {
       query: '区域自治',
-      kinds: [MemoryKinds.PROJECT, MemoryKinds.TASK],
+      kinds: [MemoryKinds.FACT, MemoryKinds.FACT],
       taskKey: 'memory-autonomy',
       limit: 3,
     },
@@ -311,7 +313,7 @@ test('search_memories defaults project and task recall to the active workspace',
   }
 
   assert.deepEqual(searchOptions[0], {
-    kinds: [MemoryKinds.PROJECT, MemoryKinds.TASK],
+    kinds: [MemoryKinds.FACT, MemoryKinds.FACT],
     limit: 3,
     workspaceRoot: '/work/project-a',
     taskKey: 'memory-autonomy',
@@ -324,14 +326,14 @@ test('search_memories defaults project and task recall to the active workspace',
 test('search_memories absorbs browse entity lookup and user profile recall modes', async () => {
   const projectMemory = createMemoryRecord({
     id: 'project-memory',
-    kind: MemoryKinds.PROJECT,
+    kind: MemoryKinds.FACT,
     title: 'VelarOS auth',
     summary: 'VelarOS auth decision.',
     content: 'VelarOS uses the shared auth gateway.',
   })
   const userMemory = createMemoryRecord({
     id: 'user-memory',
-    kind: MemoryKinds.USER,
+    kind: MemoryKinds.PREFERENCE,
     title: '用户偏好',
     summary: '用户喜欢先给结论。',
     content: '用户喜欢先给结论，再补充细节。',
@@ -345,7 +347,7 @@ test('search_memories absorbs browse entity lookup and user profile recall modes
     },
     listMemories: async (options: unknown) => {
       listCalls.push(options)
-      return options && typeof options === 'object' && (options as any).kinds?.includes(MemoryKinds.USER)
+      return options && typeof options === 'object' && (options as any).kinds?.includes(MemoryKinds.PREFERENCE)
         ? [userMemory]
         : [projectMemory]
     },
@@ -354,7 +356,7 @@ test('search_memories absorbs browse entity lookup and user profile recall modes
   assert.equal(
     memoryTools.search_memories.schema.safeParse({
       mode: 'browse',
-      kind: MemoryKinds.PROJECT,
+      kind: MemoryKinds.FACT,
       limit: 5,
     }).success,
     true
@@ -372,7 +374,7 @@ test('search_memories absorbs browse entity lookup and user profile recall modes
   const browse = (await memoryTools.search_memories.execute(
     {
       mode: 'browse',
-      kind: MemoryKinds.PROJECT,
+      kind: MemoryKinds.FACT,
       limit: 5,
     } as any,
     ctx
@@ -395,7 +397,7 @@ test('search_memories absorbs browse entity lookup and user profile recall modes
 
   assert.equal(browse.mode, 'browse')
   assert.deepEqual(listCalls[0], {
-    kinds: [MemoryKinds.PROJECT],
+    kinds: [MemoryKinds.FACT],
     limit: 5,
     workspaceRoot: '/work/project-a',
     taskKey: undefined,
@@ -414,7 +416,7 @@ test('search_memories absorbs browse entity lookup and user profile recall modes
   assert.equal(entity.results[0]?.id, projectMemory.id)
 
   assert.equal(profile.mode, 'profile')
-  assert.deepEqual(listCalls[1], { kinds: [MemoryKinds.USER, MemoryKinds.FEEDBACK], limit: 20 })
+  assert.deepEqual(listCalls[1], { kinds: [MemoryKinds.PREFERENCE, MemoryKinds.FEEDBACK], limit: 20 })
   assert.match(profile.profile, /先给结论/)
   assert.equal(profile.memories[0]?.id, userMemory.id)
 })

@@ -65,7 +65,7 @@ function restoreEnv(name: string, value: string | undefined): void {
 function createMemoryRecord(overrides: Record<string, unknown> = {}): any {
   return {
     id: 'memory-1',
-    kind: MemoryKinds.USER,
+    kind: MemoryKinds.PREFERENCE,
     title: 'Preferred UI',
     summary: 'User prefers compact cards.',
     content: 'Use compact cards with subtle borders.',
@@ -440,7 +440,7 @@ test('search_memories returns compact rich memory records', async () => {
     memories: [
       {
         id: 'memory-1',
-        kind: MemoryKinds.USER,
+        kind: MemoryKinds.PREFERENCE,
         title: 'Preferred UI',
         summary: 'User prefers compact cards.',
         content: 'Use compact cards with subtle borders.',

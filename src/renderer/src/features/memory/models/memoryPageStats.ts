@@ -42,11 +42,7 @@ export function isReviewCandidate(memory: MemoryRecord): boolean {
 }
 
 export function isProjectScopedMemory(memory: MemoryRecord): boolean {
-  return (
-    memory.kind === MemoryKinds.PROJECT ||
-    memory.kind === MemoryKinds.TASK ||
-    !!getMemoryWorkspaceRoot(memory)
-  )
+  return !!getMemoryWorkspaceRoot(memory)
 }
 
 export function buildMemoryPageStats(
@@ -66,12 +62,11 @@ export function buildMemoryPageStats(
   const healthPercent = !active.isEmpty ? Math.round((readyCount / active.length) * 100) : 100
   const chunkCount = active.reduce((total, memory) => total + Math.max(0, memory.chunkCount), 0)
   const countsByKind: Record<MemoryRecord['kind'], number> = {
-    [MemoryKinds.SESSION]: 0,
-    [MemoryKinds.USER]: 0,
-    [MemoryKinds.PROJECT]: 0,
-    [MemoryKinds.TASK]: 0,
+    [MemoryKinds.FACT]: 0,
+    [MemoryKinds.PREFERENCE]: 0,
     [MemoryKinds.FEEDBACK]: 0,
     [MemoryKinds.REFERENCE]: 0,
+    [MemoryKinds.PROCEDURE]: 0,
   }
   const projectScopeCounts = new Map<string, number>()
   const taskScopes = new Set<string>()
@@ -91,12 +86,11 @@ export function buildMemoryPageStats(
   }
 
   const kindLabels: Record<MemoryRecord['kind'], string> = {
-    [MemoryKinds.SESSION]: t('memory.kindSession'),
-    [MemoryKinds.USER]: t('memory.kindUser'),
-    [MemoryKinds.PROJECT]: t('memory.kindProject'),
-    [MemoryKinds.TASK]: t('memory.kindTask'),
+    [MemoryKinds.FACT]: t('memory.kindFact'),
+    [MemoryKinds.PREFERENCE]: t('memory.kindPreference'),
     [MemoryKinds.FEEDBACK]: t('memory.kindFeedback'),
     [MemoryKinds.REFERENCE]: t('memory.kindReference'),
+    [MemoryKinds.PROCEDURE]: t('memory.kindProcedure'),
   }
   const kindMetrics = Object.values(MemoryKinds).map((kind) => ({
     kind,

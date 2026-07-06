@@ -287,6 +287,12 @@ button.navItem.collapsed {
   cursor: grabbing;
 }
 
+.sessionFolderGroup[data-member-drop-placement='inside'] .sessionFolderHeader {
+  @apply text-foreground;
+  background: var(--shell-sidebar-hover-bg);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--foreground) 20%, transparent);
+}
+
 .sessionFolderGroup[data-drop-placement='before'] .sessionFolderHeader::before,
 .sessionFolderGroup[data-drop-placement='after'] .sessionFolderHeader::after {
   content: '';
@@ -507,11 +513,35 @@ button.sessionFolderMain {
 }
 
 .sessionItem {
-  @apply flex w-full max-w-full items-center gap-1 border-transparent py-0 text-left shadow-none transition-colors;
+  @apply relative flex w-full max-w-full items-center gap-1 border-transparent py-0 text-left shadow-none transition-colors;
   min-height: var(--shell-sidebar-item-height);
   padding-inline: 0 var(--shell-sidebar-row-action-padding-end);
   border-radius: var(--shell-sidebar-item-radius);
   -webkit-app-region: no-drag;
+}
+
+.sessionItem[data-dragging='true'] {
+  opacity: 0.58;
+}
+
+.sessionItem[data-drop-placement='before']::before,
+.sessionItem[data-drop-placement='after']::after {
+  content: '';
+  position: absolute;
+  inset-inline: 8px;
+  height: 2px;
+  border-radius: 999px;
+  background: var(--foreground);
+  opacity: 0.24;
+  pointer-events: none;
+}
+
+.sessionItem[data-drop-placement='before']::before {
+  top: -2px;
+}
+
+.sessionItem[data-drop-placement='after']::after {
+  bottom: -2px;
 }
 
 .sessionItemActive {
@@ -591,24 +621,24 @@ button.sessionMain {
 
 .sessionItem:hover .sessionActions,
 .sessionItem:focus-within .sessionActions {
-  width: var(--shell-sidebar-action-size);
+  width: calc(var(--shell-sidebar-action-size) * 2 + 2px);
   opacity: 1;
   pointer-events: auto;
 }
 
 .sessionItem:hover .sessionActions[data-can-rename='true'],
 .sessionItem:focus-within .sessionActions[data-can-rename='true'] {
-  width: calc(var(--shell-sidebar-action-size) * 2 + 2px);
+  width: calc(var(--shell-sidebar-action-size) * 3 + 4px);
 }
 
 .sessionItem:hover .sessionActionsWithStatus,
 .sessionItem:focus-within .sessionActionsWithStatus {
-  width: calc(var(--shell-sidebar-action-size) * 2 + 2px);
+  width: calc(var(--shell-sidebar-action-size) * 3 + 4px);
 }
 
 .sessionItem:hover .sessionActionsWithStatus[data-can-rename='true'],
 .sessionItem:focus-within .sessionActionsWithStatus[data-can-rename='true'] {
-  width: calc(var(--shell-sidebar-action-size) * 3 + 4px);
+  width: calc(var(--shell-sidebar-action-size) * 4 + 6px);
 }
 
 .sessionAction {
@@ -626,6 +656,10 @@ button.sessionAction:hover {
   @apply text-foreground;
   background: transparent;
   transform: none;
+}
+
+.sessionMemberPinButton[data-pinned='true'] {
+  color: var(--status-amber);
 }
 
 .sessionAction .sessionActionIcon.sessionActionIcon {
@@ -669,6 +703,37 @@ button.sessionActionDanger:hover {
   text-overflow: ellipsis;
   vertical-align: bottom;
   white-space: nowrap;
+}
+
+.sidebarMarqueeTitle {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.sidebarMarqueeTitleText {
+  display: inline-block;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  box-sizing: border-box;
+  text-overflow: ellipsis;
+  vertical-align: bottom;
+  white-space: nowrap;
+  transform: translateX(0);
+}
+
+.sidebarMarqueeTitle[data-overflowing='true']:hover .sidebarMarqueeTitleText,
+.sessionItem:hover .sidebarMarqueeTitle[data-overflowing='true'] .sidebarMarqueeTitleText,
+.sessionItem:focus-within .sidebarMarqueeTitle[data-overflowing='true'] .sidebarMarqueeTitleText,
+.sessionFolderHeader:hover .sidebarMarqueeTitle[data-overflowing='true'] .sidebarMarqueeTitleText,
+.sessionListKeyboardActive .sessionFolderHeader:focus-within .sidebarMarqueeTitle[data-overflowing='true'] .sidebarMarqueeTitleText {
+  max-width: none;
+  overflow: visible;
+  text-overflow: clip;
+  animation: sidebar-title-marquee-loop var(--sidebar-title-marquee-duration) linear infinite;
+  will-change: transform;
 }
 
 .sessionTitleTyping .sessionTitleText {
@@ -981,9 +1046,34 @@ button.sessionSearchResult {
   }
 }
 
+@keyframes sidebar-title-marquee-loop {
+  0%,
+  12% {
+    transform: translateX(0);
+  }
+
+  46% {
+    transform: translateX(calc(-1 * var(--sidebar-title-marquee-exit-distance)));
+  }
+
+  46.01%,
+  54% {
+    transform: translateX(var(--sidebar-title-marquee-enter-distance));
+  }
+
+  100% {
+    transform: translateX(0);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .sessionTitleTyping .sessionTitleText {
     animation: none;
     border-right-color: transparent;
+  }
+
+  .sidebarMarqueeTitle[data-overflowing='true'] .sidebarMarqueeTitleText {
+    animation: none;
+    transform: translateX(0);
   }
 }

@@ -228,7 +228,8 @@ function MainApp(): ReactElement {
     setBrowserStartPageActive(false)
     setBrowserLayoutActive(false)
     browserLayoutWasActiveRef.current = false
-  }, [])
+    setSidebarCollapsed(false)
+  }, [setSidebarCollapsed])
 
   const handleBrowserLayoutActiveChange = useCallback(
     (active: boolean): void => {

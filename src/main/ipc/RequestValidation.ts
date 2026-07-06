@@ -177,7 +177,6 @@ const MemoryUpsertRequestSchema = z.looseObject({
 
 const MemoryCreateFromChatQaRequestSchema = z.looseObject({
   sessionId: RequiredStringSchema,
-  workspaceContextId: OptionalStringSchema,
   userMessageId: RequiredStringSchema,
   assistantMessageId: RequiredStringSchema,
   sourceMessageIds: z.array(z.string()).optional(),
@@ -193,7 +192,6 @@ const MemoryCreateFromChatQaRequestSchema = z.looseObject({
 
 const MemoryDeleteAfterCheckpointRequestSchema = z.looseObject({
   sessionId: RequiredStringSchema,
-  workspaceContextId: OptionalStringSchema,
   cutoffTimestamp: z.number().finite(),
 })
 

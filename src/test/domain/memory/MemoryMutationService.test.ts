@@ -20,7 +20,7 @@ function createMemoryRecord(overrides: Partial<MemoryRecord> = {}): MemoryRecord
 
   return {
     id: 'memory-1',
-    kind: MemoryKinds.PROJECT,
+    kind: MemoryKinds.FACT,
     title: '稳定记忆',
     summary: '',
     content: '同一段内容',
@@ -159,7 +159,7 @@ test('upsertMemory indexes structured memory chunks for vector retrieval', async
 
   const result = await service.upsertMemory({
     id: 'task-memory-1',
-    kind: 'task',
+    kind: 'fact',
     title: '任务：重构记忆检索',
     summary: '已验证的实现路径：重构记忆检索',
     content: [
@@ -252,7 +252,7 @@ test('upsertMemory keeps text chunks but skips vector writes when embedding is n
 
   const result = await service.upsertMemory({
     id: 'auto-memory-1',
-    kind: 'session',
+    kind: 'fact',
     title: '自动记忆',
     summary: '',
     content: '自动路径只能写文本索引，不能触发 embedding。',
@@ -311,58 +311,6 @@ test('deleteMemoriesAfterCheckpoint deletes session-scoped candidates', async ()
   })
   assert.deepEqual(deletedFromVectorStore, ['memory-1', 'memory-2'])
   assert.deepEqual(deletedFromRepository, ['memory-1', 'memory-2'])
-})
-
-test('deleteMemoriesAfterCheckpoint limits deletion to workspace context when provided', async () => {
-  const deletedFromRepository: string[] = []
-  const deletedFromVectorStore: string[] = []
-  const candidates = [
-    createMemoryRecord({
-      id: 'memory-alpha',
-      source: 'chat:session-1',
-      metadata: { sessionId: 'session-1', workspaceContextId: 'ctx-alpha' },
-    }),
-    createMemoryRecord({
-      id: 'memory-beta',
-      source: 'chat:session-1',
-      metadata: { sessionId: 'session-1', workspaceContextId: 'ctx-beta' },
-    }),
-    createMemoryRecord({
-      id: 'memory-legacy',
-      source: 'chat:session-1',
-      metadata: { sessionId: 'session-1' },
-    }),
-  ]
-  const repository = {
-    listSessionMemoriesChangedAfterCheckpoint: (sessionId: string, cutoffTimestamp: number) => {
-      assert.equal(sessionId, 'session-1')
-      assert.equal(cutoffTimestamp, 2_000)
-      return candidates
-    },
-    findMemoryById: (id: string) => candidates.find((memory) => memory.id === id) ?? null,
-    deleteMemory: (id: string) => {
-      deletedFromRepository.push(id)
-    },
-  }
-  const vectorStore = {
-    deleteMemory: async (id: string) => {
-      deletedFromVectorStore.push(id)
-    },
-  }
-  const service = new MemoryMutation(repository as any, {} as any, vectorStore as any)
-
-  const result = await service.deleteMemoriesAfterCheckpoint({
-    sessionId: 'session-1',
-    workspaceContextId: 'ctx-alpha',
-    cutoffTimestamp: 2_000,
-  } as any)
-
-  assert.deepEqual(result, {
-    deleted: 1,
-    memoryIds: ['memory-alpha'],
-  })
-  assert.deepEqual(deletedFromVectorStore, ['memory-alpha'])
-  assert.deepEqual(deletedFromRepository, ['memory-alpha'])
 })
 
 test('upsertMemory rejects invalid memory kind values', async () => {

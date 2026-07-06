@@ -12,6 +12,8 @@ import { rendererIpc } from '@/ipc'
 
 interface UseMemorySettingsDataOptions {
   onError: (message: string) => void
+  /** 文件夹作用域：只取该成员会话集产出 + 全局的记忆（记忆页按文件夹聚合）。 */
+  folderSessionIds?: readonly string[]
 }
 
 function memoryFetchFilters(
@@ -50,6 +52,7 @@ export interface UseMemorySettingsDataReturn {
 
 export function useMemorySettingsData({
   onError,
+  folderSessionIds,
 }: UseMemorySettingsDataOptions): UseMemorySettingsDataReturn {
   const [memories, setMemories] = useState<MemoryListItem[]>([])
   const [selectedId, setSelectedId] = useState<Nullable<string>>(null)
@@ -60,6 +63,8 @@ export function useMemorySettingsData({
   const [loading, setLoading] = useState(false)
   const mono = useMonotonicAsyncRequest()
   const onErrorLatest = useLatest(onError)
+  // 稳定 key：文件夹成员集变化时触发重取，避免数组引用抖动导致的重复请求。
+  const folderSessionKey = (folderSessionIds ?? []).join(',')
 
   const selectedMemory = toNullable(memories.find((memory) => memory.id === selectedId))
 
@@ -81,7 +86,11 @@ export function useMemorySettingsData({
       const generation = mono.start()
       setLoading(true)
 
-      const filters = memoryFetchFilters(archiveVisibility, 100)
+      const folderIds = folderSessionKey ? folderSessionKey.split(',') : []
+      const filters = {
+        ...memoryFetchFilters(archiveVisibility, 100),
+        ...(folderIds.length > 0 ? { sourceSessionIds: folderIds } : {}),
+      }
 
       try {
         const memoriesResult = !query.trim().isEmpty
@@ -107,7 +116,15 @@ export function useMemorySettingsData({
         mono.completeIfActive(generation, () => setLoading(false))
       }
     },
-    [applyLoadResult, archiveVisibility, mono.completeIfActive, mono.isActive, mono.start, query]
+    [
+      applyLoadResult,
+      archiveVisibility,
+      folderSessionKey,
+      mono.completeIfActive,
+      mono.isActive,
+      mono.start,
+      query,
+    ]
   )
 
   const loadDataLatest = useLatest(loadData)
@@ -130,7 +147,7 @@ export function useMemorySettingsData({
 
     debouncedLoadData()
     return cancelDebouncedLoad
-  }, [archiveVisibility, cancelDebouncedLoad, debouncedLoadData, query])
+  }, [archiveVisibility, cancelDebouncedLoad, debouncedLoadData, folderSessionKey, query])
 
   const refresh = useCallback(async (): Promise<void> => {
     await loadDataLatest.current(selectedIdLatest.current)

@@ -1,8 +1,10 @@
+import type { DragEvent } from 'react'
 import type { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 
 import type { ChatSessionListItem } from '@hooks/chat'
 import { isWorkspaceSessionRenameAllowed } from '@hooks/chat/runtime/models/chatSessionRenamePolicy'
 import type { SidebarFolderGroup } from '@hooks/chat/runtime/hooks/useChat/chatSessionListItems.pure'
+import type { SidebarFolderMemberMoveRequest } from '@hooks/chat/state/session/chatSessionState'
 import type { PageDefinition, PageId, PageSessionKind } from '@/config/pages.config'
 
 interface SidebarSessionTitleLabels {
@@ -48,11 +50,13 @@ export interface SidebarSessionListState {
 export interface SidebarSessionListActions {
   onNavigateChat: () => void
   onNavigateDev: () => void
-  onStartNewSession: (kind?: PageSessionKind) => string
+  onStartNewFolder: () => string
   /** 在指定 folder 上新增一个工作区成员（系统/项目/浏览器）并切过去。 */
   onAddWorkspaceToFolder: (folderId: string, space: WorkspaceSpaceKind) => void
   onReorderFolders: (orderedFolderIds: readonly string[]) => void
+  onMoveSession: (request: SidebarFolderMemberMoveRequest) => void
   onSetFolderPinned: (folderId: string, pinned: boolean) => void
+  onSetSessionPinned: (memberSessionId: string, pinned: boolean) => void
   onSelectSession: (sessionId: string, memberSessionId?: LooseOptional<string>) => void
   onDeleteSession: (sessionId: string) => Promise<void>
   onTerminateSessionBackgroundTasks: (sessionId: string) => Promise<number>
@@ -76,6 +80,15 @@ export interface SidebarSessionListControl {
   actions: SidebarSessionListActions
 }
 
+export interface SidebarSessionMemberDragControl {
+  draggingMemberSessionId: Nullable<string>
+  dropPlacement: Nullable<'before' | 'after'>
+  onBeginSessionDrag: (event: DragEvent<HTMLElement>, session: ChatSessionListItem) => void
+  onUpdateSessionDragTarget: (event: DragEvent<HTMLElement>, session: ChatSessionListItem) => void
+  onFinishSessionDrop: (event: DragEvent<HTMLElement>, session: ChatSessionListItem) => void
+  onEndSessionDrag: () => void
+}
+
 export interface SidebarSessionRowControl {
   session: ChatSessionListItem
   activeSessionId: string
@@ -86,6 +99,7 @@ export interface SidebarSessionRowControl {
   onRefreshRunningBackgroundTasks: () => void
   state: SidebarSessionListState
   actions: SidebarSessionListActions
+  memberDrag: SidebarSessionMemberDragControl
 }
 
 export function getSidebarSessionDisplayTitle(

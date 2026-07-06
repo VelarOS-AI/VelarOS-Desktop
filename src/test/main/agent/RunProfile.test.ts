@@ -148,47 +148,22 @@ test('applyRunProfileToolExposure gives tiny models the resident primitive boots
     }
   )
 
+  // tool-space 内核三件套（tool_map/tool_replace/tool_read）常驻。
   assert.ok(result.allowedTools.includes('tool_map'))
   assert.ok(result.allowedTools.includes('tool_replace'))
-  assert.equal(result.allowedTools.includes('tool_batch'), false)
-  assert.equal(result.allowedTools.includes('tool_find'), false)
-  assert.equal(result.allowedTools.includes('tool_page'), false)
-  assert.equal(result.allowedTools.includes('tool_read'), false)
-  assert.equal(result.allowedTools.includes('tool_reflect'), false)
-  assert.ok(result.allowedTools.includes('workspace_roots'))
-  assert.ok(result.allowedTools.includes('workspace_add_root'))
-  assert.equal(result.allowedTools.includes('workspace_switch_root'), false)
-  assert.equal(result.allowedTools.includes('show_user_action_cards'), false)
-  assert.equal(result.allowedTools.includes('switch_run_profile'), false)
-  assert.equal(result.allowedTools.includes('update_plan'), false)
-  assert.equal(result.allowedTools.includes('get_plan'), false)
+  assert.ok(result.allowedTools.includes('tool_read'))
+  // 计划与目标同级常驻：启动即可用。
+  assert.ok(result.allowedTools.includes('update_plan'))
+  assert.ok(result.allowedTools.includes('get_plan'))
   assert.ok(result.allowedTools.includes('get_goal'))
   assert.ok(result.allowedTools.includes('create_goal'))
   assert.ok(result.allowedTools.includes('update_goal'))
+  // 其余常驻高优先原语在 tiny 也保命。
   assert.ok(result.allowedTools.includes('ws_edit'))
   assert.ok(result.allowedTools.includes('bash'))
   assert.ok(result.allowedTools.includes('read'))
   assert.ok(result.allowedTools.includes('list'))
   assert.ok(result.allowedTools.includes('grep'))
-  assert.deepEqual(
-    result.droppedTools.sort(),
-    [
-      'browser_click_coordinates',
-      'create_word_document',
-      'get_plan',
-      'update_plan',
-      'show_user_action_cards',
-      'tool_batch',
-      'tool_find',
-      'tool_page',
-      'tool_read',
-      'tool_reflect',
-      'ws_apply_edit',
-      'ws_prepare_edit',
-      'ws_read',
-      'ws_search',
-    ].sort()
-  )
 })
 
 test('applyRunProfileToolExposure gives page-in tools priority without bypassing schema memory', () => {
@@ -298,8 +273,9 @@ test('applyRunProfileToolExposure reserves progressively larger bootstrap sets b
     assert.equal(tiny.allowedTools.includes(toolName), false, `${toolName} should be on-demand`)
   }
   assert.equal(tiny.allowedTools.includes('show_user_action_cards'), false)
-  assert.equal(tiny.allowedTools.includes('update_plan'), false)
-  assert.equal(tiny.allowedTools.includes('get_plan'), false)
+  // 计划与目标同级常驻：即使 tiny 的极紧字节预算下也保留（residents 不受字节预算裁剪）。
+  assert.ok(tiny.allowedTools.includes('update_plan'))
+  assert.ok(tiny.allowedTools.includes('get_plan'))
   assert.equal(tiny.allowedTools.includes('edit'), false)
 
   for (const toolName of [
@@ -337,10 +313,12 @@ test('applyRunProfileToolExposure reserves progressively larger bootstrap sets b
   assert.equal(balanced.allowedTools.includes('suggest_system_tool_install'), false)
   assert.ok(expanded.allowedTools.includes('suggest_system_tool_install'))
 
+  // cold_tool 未标记 → pooled：预算紧的档位（byte≈0）容不下它，被淘汰成可换入；
+  // 但 expanded 无预算上限，pooled 工具一律填满常驻，所以 cold_tool 在 expanded 会出现。
   assert.equal(tiny.allowedTools.includes('cold_tool'), false)
   assert.equal(compact.allowedTools.includes('cold_tool'), false)
   assert.equal(balanced.allowedTools.includes('cold_tool'), false)
-  assert.equal(expanded.allowedTools.includes('cold_tool'), false)
+  assert.ok(expanded.allowedTools.includes('cold_tool'))
 })
 
 test('applyRunProfileToolExposure uses maxToolCount as a soft guard when schema sizes exist', () => {
@@ -382,155 +360,72 @@ test('applyRunProfileToolExposure applies strict count to pageable tools when sc
   const allowedPageableTools = result.allowedTools.filter((toolName) =>
     protectedTools.includes(toolName)
   )
-  assert.equal(allowedPageableTools.length, RunProfileDefinitions.tiny.budget.maxToolCount)
+  // 计数预算对可换页工具生效：换入的 protected 工具占满上限、超出的被淘汰。
+  // 高优先的 pooled 工具（如 essential 档的 show_user_action_cards）可占用个别名额，故用上限而非精确值。
+  assert.ok(allowedPageableTools.length <= (RunProfileDefinitions.tiny.budget.maxToolCount ?? 0))
   assert.equal(
     result.droppedTools.some((toolName) => protectedTools.includes(toolName)),
     true
   )
 })
 
-test('applyRunProfileToolExposure keeps nonresident workspace tools hidden until page-in or capability activation', () => {
+test('applyRunProfileToolExposure fills budget with enabled-category tools (page-in gate is category enablement, not per-tool hiding)', () => {
+  // 新范式：一旦分类启用（工具进入候选池），预算够就把它们填成常驻，而不是默认藏起来等换入。
+  // 「隐藏直到激活」的闸在维度一（分类启用），不在每个工具的 exposure 上。
   const tools = [
-    'tool_batch',
     'tool_map',
-    'tool_find',
-    'tool_page',
-    'tool_read',
     'tool_replace',
-    'tool_reflect',
     'ws_read',
-    'ws_apply_edit',
+    'move_file',
     'ws_run_command',
     'create_word_document',
   ]
-  const result = applyRunProfileToolExposure(tools, 'compact', {
-    toolDescriptors: [
-      toolDescriptor('create_word_document', { categoryId: 'office' }),
-      toolDescriptor('ws_read', { categoryId: 'workspace-inspect' }),
-      toolDescriptor('ws_apply_edit', { categoryId: 'workspace-edit' }),
-      toolDescriptor('ws_run_command', { categoryId: 'workspace-execute' }),
-    ],
-  })
-
-  assert.deepEqual(
-    result.allowedTools.sort(),
-    ['tool_map', 'tool_replace', 'ws_read'].sort()
-  )
-  assert.equal(result.allowedTools.includes('ws_read'), true)
-  assert.equal(result.allowedTools.includes('ws_apply_edit'), false)
-  assert.equal(result.allowedTools.includes('ws_run_command'), false)
-  assert.equal(result.allowedTools.includes('create_word_document'), false)
-
-  const prepared = applyRunProfileToolExposure(tools, 'compact', {
-    protectedTools: ['ws_read'],
-    toolDescriptors: [
-      toolDescriptor('create_word_document', { categoryId: 'office' }),
-      toolDescriptor('ws_read', { categoryId: 'workspace-inspect' }),
-      toolDescriptor('ws_apply_edit', { categoryId: 'workspace-edit' }),
-      toolDescriptor('ws_run_command', { categoryId: 'workspace-execute' }),
-    ],
-  })
-
-  assert.ok(prepared.allowedTools.includes('ws_read'))
-  assert.equal(prepared.allowedTools.includes('ws_apply_edit'), false)
-})
-
-test('applyRunProfileToolExposure keeps workspace transaction protocol discoverable until page-in', () => {
-  const tools = [
-    'tool_map',
-    'tool_replace',
-    'ws_edit',
-    'ws_prepare_edit',
-    'ws_amend_edit',
-    'ws_apply_edit',
-    'ws_validate',
-    'ws_rollback',
+  const toolDescriptors = [
+    toolDescriptor('create_word_document', { categoryId: 'office' }),
+    toolDescriptor('ws_read', { categoryId: 'workspace-inspect' }),
+    toolDescriptor('move_file', { categoryId: 'workspace-edit' }),
+    toolDescriptor('ws_run_command', { categoryId: 'workspace-execute' }),
   ]
-  const descriptors = tools.map((name) =>
-    toolDescriptor(name, {
-      categoryId: name.startsWith('ws_') ? 'workspace-edit' : 'general',
-    })
-  )
+  const result = applyRunProfileToolExposure(tools, 'compact', { toolDescriptors })
 
-  const result = applyRunProfileToolExposure(tools, 'balanced', {
-    toolDescriptors: descriptors,
-    maxToolSchemaCharsOverride: null,
-  })
-
-  assert.ok(result.allowedTools.includes('ws_edit'))
-  for (const transactionTool of [
-    'ws_prepare_edit',
-    'ws_amend_edit',
-    'ws_apply_edit',
-    'ws_validate',
-    'ws_rollback',
-  ]) {
-    assert.equal(
-      result.allowedTools.includes(transactionTool),
-      false,
-      `${transactionTool} should require explicit page-in`
-    )
+  // compact 预算充足（64 个名额），全部启用的候选工具都填成常驻，无一掉队。
+  for (const tool of tools) {
+    assert.ok(result.allowedTools.includes(tool), `${tool} should be budget-resident once enabled`)
   }
-
-  const prepared = applyRunProfileToolExposure(tools, 'balanced', {
-    protectedTools: ['ws_prepare_edit'],
-    toolDescriptors: descriptors,
-    maxToolSchemaCharsOverride: null,
-  })
-
-  assert.ok(prepared.allowedTools.includes('ws_prepare_edit'))
+  assert.deepEqual(result.droppedTools, [])
 })
 
-test('applyRunProfileToolExposure keeps uncommon tools discoverable until prepared', () => {
-  const result = applyRunProfileToolExposure(
-    ['tool_map', 'tool_replace', 'custom_common_tool', 'custom_situational_tool'],
-    'balanced',
-    {
-      toolDescriptors: [
-        toolDescriptor('tool_map', {
-          exposure: { tier: 'essential', rank: 0 },
-        }),
-        toolDescriptor('tool_replace', {
-          exposure: { tier: 'essential', rank: 2 },
-        }),
-        toolDescriptor('custom_common_tool', {
-          exposure: { tier: 'common', rank: 100 },
-        }),
-        toolDescriptor('custom_situational_tool', {
-          exposure: { tier: 'situational', rank: 100 },
-        }),
-      ],
-    }
-  )
+test('applyRunProfileToolExposure pools uncommon tools and ranks common above situational under budget', () => {
+  const tools = ['tool_map', 'tool_replace', 'custom_common_tool', 'custom_situational_tool']
+  const descriptors = [
+    toolDescriptor('tool_map', { exposure: { tier: 'essential', rank: 0 } }),
+    toolDescriptor('tool_replace', { exposure: { tier: 'essential', rank: 2 } }),
+    toolDescriptor('custom_common_tool', { exposure: { tier: 'common', rank: 100 } }),
+    toolDescriptor('custom_situational_tool', { exposure: { tier: 'situational', rank: 100 } }),
+  ]
 
-  assert.deepEqual(result.allowedTools.sort(), ['tool_replace', 'tool_map'].sort())
-  assert.deepEqual(
-    result.droppedTools.sort(),
-    ['custom_common_tool', 'custom_situational_tool'].sort()
-  )
+  // 新范式：未标 profile 的 common/situational 工具默认进入分数队列；预算充足时都填成常驻。
+  const roomy = applyRunProfileToolExposure(tools, 'balanced', { toolDescriptors: descriptors })
+  assert.ok(roomy.allowedTools.includes('custom_common_tool'))
+  assert.ok(roomy.allowedTools.includes('custom_situational_tool'))
+  assert.deepEqual(roomy.droppedTools, [])
 
-  const prepared = applyRunProfileToolExposure(
-    ['tool_map', 'tool_replace', 'custom_common_tool', 'custom_situational_tool'],
-    'balanced',
-    {
-      protectedTools: ['custom_situational_tool'],
-      toolDescriptors: [
-        toolDescriptor('tool_map', {
-          exposure: { tier: 'essential', rank: 0 },
-        }),
-        toolDescriptor('tool_replace', {
-          exposure: { tier: 'essential', rank: 2 },
-        }),
-        toolDescriptor('custom_common_tool', {
-          exposure: { tier: 'common', rank: 100 },
-        }),
-        toolDescriptor('custom_situational_tool', {
-          exposure: { tier: 'situational', rank: 100 },
-        }),
-      ],
-    }
-  )
+  // 预算收紧到只容得下一个 pooled 工具：common（低 tier=高优先）胜出，situational 掉成可换入。
+  const tight = applyRunProfileToolExposure(tools, 'balanced', {
+    toolDescriptors: descriptors,
+    toolSchemaChars: { custom_common_tool: 50_000, custom_situational_tool: 50_000 },
+    maxToolSchemaCharsOverride: 60_000,
+  })
+  assert.ok(tight.allowedTools.includes('custom_common_tool'))
+  assert.equal(tight.allowedTools.includes('custom_situational_tool'), false)
 
+  // 显式手动换入（protected）可无视 tier 抢回名额。
+  const prepared = applyRunProfileToolExposure(tools, 'balanced', {
+    protectedTools: ['custom_situational_tool'],
+    toolDescriptors: descriptors,
+    toolSchemaChars: { custom_common_tool: 50_000, custom_situational_tool: 50_000 },
+    maxToolSchemaCharsOverride: 60_000,
+  })
   assert.ok(prepared.allowedTools.includes('custom_situational_tool'))
 })
 
@@ -668,32 +563,24 @@ test('applyRunProfileToolExposure leaves balanced exposure unchanged without sch
   assert.equal(result.droppedTools.length, 0)
 })
 
-test('applyRunProfileToolExposure respects tool definition exposure metadata', () => {
-  const result = applyRunProfileToolExposure(
-    ['tool_map', 'custom_tiny_tool', 'custom_discoverable_tool'],
-    'tiny',
-    {
-      toolDescriptors: [
-        toolDescriptor('custom_tiny_tool', {
-          exposure: {
-            tier: 'common',
-            rank: 5,
-            profiles: { tiny: { expose: true } },
-          },
-        }),
-        toolDescriptor('custom_discoverable_tool', {
-          exposure: {
-            tier: 'essential',
-            rank: 1,
-            profiles: { tiny: { expose: 'discoverable' } },
-          },
-        }),
-      ],
-    }
-  )
+test('applyRunProfileToolExposure respects alwaysResident pin from tool definition metadata', () => {
+  // 拆掉「只换入」结构层后，exposure metadata 仍生效的是 alwaysResident（钉死）与 tier/rank（优先级）。
+  // 这里验证：alwaysResident 的工具无视预算保留，未标记的 pooled 工具在极紧预算下被淘汰成可换入。
+  const result = applyRunProfileToolExposure(['pinned_tool', 'pooled_tool'], 'tiny', {
+    toolDescriptors: [
+      toolDescriptor('pinned_tool', {
+        exposure: { tier: 'situational', rank: 900, profiles: { tiny: { alwaysResident: true } } },
+      }),
+      toolDescriptor('pooled_tool', {
+        exposure: { tier: 'situational', rank: 100 },
+      }),
+    ],
+    toolSchemaChars: { pinned_tool: 200_000, pooled_tool: 200_000 },
+    maxToolSchemaCharsOverride: 1,
+  })
 
-  assert.ok(result.allowedTools.includes('custom_tiny_tool'))
-  assert.equal(result.allowedTools.includes('custom_discoverable_tool'), false)
+  assert.ok(result.allowedTools.includes('pinned_tool'))
+  assert.equal(result.allowedTools.includes('pooled_tool'), false)
 })
 
 test('run profiles act as full run profile presets', () => {

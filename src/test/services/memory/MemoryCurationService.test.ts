@@ -82,7 +82,7 @@ test('upsertCuratedMemory splits oversized manual input with clear boundaries', 
 
   const result = await service.upsertCuratedMemory(
     {
-      kind: MemoryKinds.PROJECT,
+      kind: MemoryKinds.FACT,
       title: '大型项目记忆',
       content: longContent,
       metadata: {
@@ -112,7 +112,7 @@ test('upsertCuratedMemory searches and merges a related existing memory', async 
   const existing = createMemoryRecord(
     {
       id: 'existing-memory',
-      kind: MemoryKinds.USER,
+      kind: MemoryKinds.PREFERENCE,
       title: '用户编辑器偏好',
       summary: '用户偏好使用 Cursor。',
       content: '用户偏好使用 Cursor 作为默认编辑器。',
@@ -137,7 +137,7 @@ test('upsertCuratedMemory searches and merges a related existing memory', async 
 
   const result = await service.upsertCuratedMemory(
     {
-      kind: MemoryKinds.USER,
+      kind: MemoryKinds.PREFERENCE,
       title: '用户编辑器偏好',
       summary: '用户偏好 Cursor，并希望相关说明简洁。',
       content: '用户偏好使用 Cursor 作为默认编辑器。补充：回复设置相关问题时保持说明简洁。',
@@ -170,7 +170,7 @@ test('upsertCuratedMemory redacts obvious secrets in deterministic fallback', as
 
   await service.upsertCuratedMemory(
     {
-      kind: MemoryKinds.TASK,
+      kind: MemoryKinds.FACT,
       title: '部署环境记录',
       content:
         '部署时发现 API_KEY=sk-1234567890abcdefghijklmnop，password: super-secret-value，需要改为环境变量。',
@@ -193,7 +193,7 @@ test('upsertCuratedMemory persists model template metadata', async () => {
   const curatedJson = JSON.stringify({
     memories: [
       {
-        kind: 'project',
+        kind: 'fact',
         memoryCategory: 'procedural',
         memorySubtype: 'procedure',
         title: '项目验证流程',
@@ -267,7 +267,7 @@ test('upsertCuratedMemory persists model template metadata', async () => {
 
   await service.upsertCuratedMemory(
     {
-      kind: MemoryKinds.PROJECT,
+      kind: MemoryKinds.FACT,
       title: '原始验证流程',
       content: '原始内容：变更后运行类型检查。',
       metadata: { workspaceRoot: '/repo/app' },
@@ -361,7 +361,7 @@ test('upsertCuratedMemory ignores invalid model kind values and falls back to in
 
   await service.upsertCuratedMemory(
     {
-      kind: MemoryKinds.PROJECT,
+      kind: MemoryKinds.FACT,
       title: '占位',
       content: '原始内容：项目对外 API 使用 REST 与 JSON。',
       metadata: { workspaceRoot: '/repo/app' },
@@ -370,5 +370,5 @@ test('upsertCuratedMemory ignores invalid model kind values and falls back to in
   )
 
   assert.equal(savedInputs.length, 1)
-  assert.equal(savedInputs[0]?.kind, MemoryKinds.PROJECT)
+  assert.equal(savedInputs[0]?.kind, MemoryKinds.FACT)
 })

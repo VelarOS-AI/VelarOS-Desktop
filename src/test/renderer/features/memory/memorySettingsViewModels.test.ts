@@ -30,7 +30,7 @@ function createMemoryRecord(overrides: Partial<MemoryRecord> = {}): MemoryRecord
 
   return {
     id: 'memory-1',
-    kind: MemoryKinds.PROJECT,
+    kind: MemoryKinds.FACT,
     title: '项目验证流程',
     summary: '项目变更后需要先跑类型检查。',
     content: '- 结论：项目变更后先运行类型检查。',
@@ -82,7 +82,7 @@ test('createMemoryRecordListView exposes template badges and confidence footer',
   assert.deepEqual(
     item.badges?.map((badge) => [badge.id, badge.label]),
     [
-      ['kind', 'memory.kindProject'],
+      ['kind', 'memory.kindFact'],
       ['template-category', 'memory.templateCategoryProcedural'],
       ['template-subtype', 'memory.templateSubtypeProcedure'],
       ['template-sensitivity', 'memory.templateSensitivityPersonal'],

@@ -47,16 +47,59 @@ export interface ChatStoreState {
   placeholder: Nullable<PlaceholderConversation>
 }
 
+function getActiveFolderFromChat(chat: ChatState): Nullable<ChatFolder> {
+  return chat.folders.find((folder) => folder.id === chat.activeFolderId) ?? null
+}
+
+function getSelectedChatMember(chat: ChatState): Nullable<ChatSession> {
+  const folder = getActiveFolderFromChat(chat)
+  if (!folder) return null
+
+  return (
+    chat.sessions.find(
+      (session) => session.id === folder.activeMemberSessionId && session.folderId === folder.id
+    ) ??
+    chat.sessions.find(
+      (session) => folder.memberSessionIds.includes(session.id) && session.folderId === folder.id
+    ) ?? null
+  )
+}
+
 export function hasSelectedChatFolder(chat: ChatState): boolean {
-  return chat.folders.some((folder) => folder.id === chat.activeFolderId)
+  return !!getSelectedChatMember(chat)
+}
+
+function createPlaceholderConversation(chat: ChatState): PlaceholderConversation {
+  const activeFolder = getActiveFolderFromChat(chat)
+  const placeholder = createFreshFolder({ kind: activeFolder?.kind ?? 'chat' })
+  if (!activeFolder) return placeholder
+
+  return {
+    folder: placeholder.folder,
+    session: {
+      ...placeholder.session,
+      folderId: activeFolder.id,
+      kind: activeFolder.kind,
+    },
+  }
+}
+
+function shouldReusePlaceholder(
+  placeholder: PlaceholderConversation,
+  chat: ChatState
+): boolean {
+  const activeFolder = getActiveFolderFromChat(chat)
+  const expectedKind = activeFolder?.kind ?? 'chat'
+  const expectedFolderId = activeFolder?.id ?? placeholder.folder.id
+  return placeholder.session.kind === expectedKind && placeholder.session.folderId === expectedFolderId
 }
 
 /** 维护占位会话不变式；chat 未变时保持原引用，避免多余通知。 */
 function reconcilePlaceholder(next: ChatStoreState): ChatStoreState {
   if (!hasSelectedChatFolder(next.chat)) {
-    if (next.placeholder) return next
+    if (next.placeholder && shouldReusePlaceholder(next.placeholder, next.chat)) return next
 
-    return { ...next, placeholder: createFreshFolder({ kind: 'chat' }) }
+    return { ...next, placeholder: createPlaceholderConversation(next.chat) }
   }
 
   if (!next.placeholder) return next
@@ -123,15 +166,55 @@ export function updateChatSession(
       })
 
     const placeholder = prev.placeholder
-    if (!hasSelectedChatFolder(prev.chat) && placeholder && placeholder.session.id === sessionId)
+    if (!hasSelectedChatFolder(prev.chat) && placeholder && placeholder.session.id === sessionId) {
+      const targetFolder = getActiveFolderFromChat(prev.chat)
+      if (targetFolder) {
+        const materializedSession = updater({
+          ...placeholder.session,
+          folderId: targetFolder.id,
+          kind: targetFolder.kind,
+        })
+        return reconcilePlaceholder({
+          ...prev,
+          chat: {
+            ...prev.chat,
+            folders: prev.chat.folders.map((folder) =>
+              folder.id === targetFolder.id
+                ? {
+                    ...folder,
+                    memberSessionIds: folder.memberSessionIds.includes(materializedSession.id)
+                      ? folder.memberSessionIds
+                      : [...folder.memberSessionIds, materializedSession.id],
+                    activeMemberSessionId: materializedSession.id,
+                    updatedAt: Date.now(),
+                  }
+                : folder
+            ),
+            sessions: sortSessions([
+              materializedSession,
+              ...prev.chat.sessions.filter((session) => session.id !== materializedSession.id),
+            ]),
+            activeFolderId: targetFolder.id,
+          },
+        })
+      }
+
       return reconcilePlaceholder({
         ...prev,
         chat: {
           folders: [placeholder.folder, ...prev.chat.folders],
-          sessions: sortSessions([updater(placeholder.session), ...prev.chat.sessions]),
+          sessions: sortSessions([
+            updater({
+              ...placeholder.session,
+              folderId: placeholder.folder.id,
+              kind: placeholder.folder.kind,
+            }),
+            ...prev.chat.sessions,
+          ]),
           activeFolderId: placeholder.folder.id,
         },
       })
+    }
 
     return prev
   })

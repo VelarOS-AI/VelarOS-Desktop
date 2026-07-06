@@ -88,9 +88,9 @@ test('accepts current high risk DTO shapes for system and memory mutations', () 
   )
   assert.deepEqual(
     validateIpcRequestArgs(IpcChannel.Memory_DeleteAfterCheckpoint, [
-      { sessionId: 'session-1', workspaceContextId: 'ctx-1', cutoffTimestamp: 2_000 },
+      { sessionId: 'session-1', cutoffTimestamp: 2_000 },
     ]),
-    [{ sessionId: 'session-1', workspaceContextId: 'ctx-1', cutoffTimestamp: 2_000 }]
+    [{ sessionId: 'session-1', cutoffTimestamp: 2_000 }]
   )
 })
 

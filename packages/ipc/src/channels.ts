@@ -16,6 +16,7 @@ export enum IpcChannel {
   Chat_HookProvideGuidance = 'chat:hook-provide-guidance',
   Chat_Abort = 'chat:abort',
   Chat_TranslateThinking = 'chat:translate-thinking',
+  Chat_SummarizeForHandoff = 'chat:summarize-for-handoff',
   Chat_CompactContext = 'chat:compact-context',
   Chat_GetStreamSnapshots = 'chat:get-stream-snapshots',
   Chat_PersistSessionWorkspacePayloads = 'chat:persist-session-workspace-payloads',

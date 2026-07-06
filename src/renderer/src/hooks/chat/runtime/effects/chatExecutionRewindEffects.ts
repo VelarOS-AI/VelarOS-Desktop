@@ -46,8 +46,6 @@ export async function deleteMemoriesAfterCheckpoint(
   Result.unwrap(
     await rendererIpc.chat.deleteMemoriesAfterCheckpoint({
       sessionId,
-      // member=session：会话即工作区，记忆 scope 用 sessionId。
-      workspaceContextId: sessionId,
       cutoffTimestamp,
     })
   )

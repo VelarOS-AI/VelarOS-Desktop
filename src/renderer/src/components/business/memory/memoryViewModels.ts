@@ -35,12 +35,11 @@ export const DefaultMemoryFeedback: MemoryFeedback = {
 }
 
 export const KIND_KEYS: Record<MemoryKind, MessageKey> = {
-  [MemoryKinds.SESSION]: 'memory.kindSession',
-  [MemoryKinds.USER]: 'memory.kindUser',
-  [MemoryKinds.PROJECT]: 'memory.kindProject',
-  [MemoryKinds.TASK]: 'memory.kindTask',
+  [MemoryKinds.FACT]: 'memory.kindFact',
+  [MemoryKinds.PREFERENCE]: 'memory.kindPreference',
   [MemoryKinds.FEEDBACK]: 'memory.kindFeedback',
   [MemoryKinds.REFERENCE]: 'memory.kindReference',
+  [MemoryKinds.PROCEDURE]: 'memory.kindProcedure',
 }
 
 export const STATUS_KEYS: Record<MemoryRecord['indexStatus'], MessageKey> = {
@@ -60,7 +59,7 @@ export const MATCH_KEYS: Record<MemorySearchResult['matchType'], MessageKey> = {
 export function createDraft(memory?: LooseOptional<MemoryRecord>): MemoryDraft {
   return {
     id: memory?.id,
-    kind: memory?.kind ?? MemoryKinds.USER,
+    kind: memory?.kind ?? MemoryKinds.FACT,
     title: memory?.title ?? '',
     summary: memory?.summary ?? '',
     content: memory?.content ?? '',

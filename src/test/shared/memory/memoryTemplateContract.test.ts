@@ -25,7 +25,7 @@ test('buildMemoryTemplateMetadata infers qa template fields and evidence', () =>
     metadata: {
       sessionId: 'session-1',
     },
-    kind: MemoryKinds.SESSION,
+    kind: MemoryKinds.FACT,
     title: '保存记忆摘要',
     source: 'chat:session-1',
     tags: ['chat-qa-summary'],
@@ -44,7 +44,7 @@ test('buildMemoryTemplateMetadata infers qa template fields and evidence', () =>
   assert.equal(metadata.memorySubtype, MemoryTemplateSubtypes.QA_SUMMARY)
   assert.equal(metadata.sensitivity, MemoryTemplateSensitivityLevels.INTERNAL)
   assert.equal(metadata.confidence, 0.82)
-  assert.equal(metadata.mergeKey, 'session:保存记忆摘要')
+  assert.equal(metadata.mergeKey, 'fact:保存记忆摘要')
   assert.deepEqual(metadata.evidence, [
     {
       type: 'chat-message',
@@ -63,7 +63,7 @@ test('buildMemoryTemplateMetadata preserves explicit fields and normalizes bound
       memoryCategory: 'procedural',
       memorySubtype: 'procedure',
     },
-    kind: MemoryKinds.PROJECT,
+    kind: MemoryKinds.FACT,
     title: '项目验证流程',
     source: 'manual',
     tags: ['workflow'],
@@ -75,7 +75,7 @@ test('buildMemoryTemplateMetadata preserves explicit fields and normalizes bound
   assert.equal(metadata.confidence, 1)
   assert.equal(metadata.sensitivity, MemoryTemplateSensitivityLevels.PERSONAL)
   assert.equal(metadata.reviewAfter, 1893456000000)
-  assert.equal(metadata.mergeKey, 'project:/repo/app:项目验证流程')
+  assert.equal(metadata.mergeKey, 'fact:/repo/app:项目验证流程')
 })
 
 test('normalizeMemoryTemplateEvidence drops raw text and invalid items', () => {

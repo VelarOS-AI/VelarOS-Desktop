@@ -157,6 +157,9 @@ class MainComposition {
       ),
       { transcriptStore: scheduledTaskTranscriptStore }
     )
+    // scheduler 晚于 executionRuntime 构建，此处回填定时任务管理能力，
+    // 让 scheduling 分类的工具能读到列表/更新/删除/立即运行。
+    executionRuntime.contextHelper.attachSchedulingService(scheduledTaskService)
 
     const chatExecutionCoordinator = new ChatExecutionCoordinator(
       executionRuntime.soloExecutionService,

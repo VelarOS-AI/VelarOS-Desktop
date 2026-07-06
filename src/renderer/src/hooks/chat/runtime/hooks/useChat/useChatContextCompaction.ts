@@ -35,6 +35,7 @@ import {
   serializeMessages,
 } from '../../../state/session/chatSessionState'
 
+import { appendHandoffRunwaySample } from './handoffSuggestion.pure'
 import { applyGeneratedContextTitle, resolveLatestRunCompactionBoundary } from './pure'
 
 const log = Log.tag('use-chat-context-compaction')
@@ -160,6 +161,18 @@ export function useChatContextCompaction({
 
         const finishedAt = Date.now()
         updateChatSession(sessionId, (current) => {
+          const previousHandoff = current.runtime.handoffSuggestion
+          const nextHandoff: ChatSession['runtime']['handoffSuggestion'] = {
+            ...previousHandoff,
+            compactionGenerations: previousHandoff.compactionGenerations + 1,
+            runwaySamples: appendHandoffRunwaySample(
+              previousHandoff.runwaySamples,
+              previousHandoff.lastCompactionSourceCount,
+              view.sourceMessageCount
+            ),
+            lastCompactionSourceCount: view.sourceMessageCount,
+            updatedAt: finishedAt,
+          }
           const nextSession: ChatSession = {
             ...current,
             contextView: view,
@@ -182,6 +195,7 @@ export function useChatContextCompaction({
                 finishedAt,
                 error: null,
               },
+              handoffSuggestion: nextHandoff,
               lastContextCompactionAt: finishedAt,
               lastContextUsageEstimate: {
                 ...view.estimatedAfter,

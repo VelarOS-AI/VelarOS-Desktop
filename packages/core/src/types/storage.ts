@@ -6,6 +6,7 @@ import type {
   MemoryPromotionState,
 } from '@velaros/core/constants/storage'
 import type { SerializedError } from '@velaros/core/error'
+import type { MemoryScopeId } from '@velaros/core/memory/memoryScope'
 
 import type { ScheduledTaskProposal } from './scheduledTask'
 import type { ChatProviderId } from './system'
@@ -15,14 +16,6 @@ export type JsonObject = Record<string, unknown>
 export type MemoryKind = (typeof MemoryKinds)[keyof typeof MemoryKinds]
 export type MemoryIndexStatus = (typeof MemoryIndexStatuses)[keyof typeof MemoryIndexStatuses]
 export type MemoryMatchType = (typeof MemoryMatchTypes)[keyof typeof MemoryMatchTypes]
-
-/** v2 迁移写入 metadata：曾错误标为 knowledge 的记忆行审计信息。 */
-export interface MemoryClassificationMeta {
-  schemaVersion: 2
-  priorKind: 'knowledge'
-  normalizedReason: 'has_workspace' | 'no_workspace'
-  normalizedAt: number
-}
 
 /**
  * 显式沉淀契约：存于 `MemoryRecord.metadata.memoryPromotion`。
@@ -68,7 +61,13 @@ export interface MemoryScopeOptions {
   archivedOnly?: boolean
   source?: string
   workspaceRoot?: string
-  workspaceContextId?: LooseOptional<string>
+  /** 空间作用域：只召回 scope 匹配当前空间实体 + global 的记忆（由 resolveActiveMemoryScope 派生）。 */
+  scope?: MemoryScopeId
+  /**
+   * 文件夹作用域：只召回 sourceSessionId 属于该会话集（本文件夹成员产出）+ 全局类型的记忆。
+   * 用于文件夹记忆页与其管理聊天，按溯源聚合本文件夹的记忆。
+   */
+  sourceSessionIds?: readonly string[]
   taskKey?: string
   createdAfter?: number
   sessionLineage?: SessionLineageContext
@@ -87,7 +86,6 @@ export interface MemoryUpsertInput {
 
 export interface MemoryCreateFromChatQaInput {
   sessionId: string
-  workspaceContextId?: string
   userMessageId: string
   assistantMessageId: string
   sourceMessageIds?: string[]
@@ -116,7 +114,7 @@ export interface MemoryBackgroundJobFinishedEvent {
   kind: 'chat-qa'
   input: Pick<
     MemoryCreateFromChatQaInput,
-    'sessionId' | 'workspaceContextId' | 'userMessageId' | 'assistantMessageId'
+    'sessionId' | 'userMessageId' | 'assistantMessageId'
   >
   trigger: 'manual' | 'model'
   ok: boolean
@@ -151,7 +149,6 @@ export interface ScheduledTaskProposalBlock {
 
 export interface MemoryDeleteAfterCheckpointInput {
   sessionId: string
-  workspaceContextId?: LooseOptional<string>
   cutoffTimestamp: number
 }
 

@@ -30,6 +30,10 @@ function createDefaultAuxiliaryModelConfigs(): SystemConfig['auxiliaryModels'] {
       provider: 'chat-config',
       model: '',
     },
+    sessionHandoffBrief: {
+      provider: 'chat-config',
+      model: '',
+    },
   }
 }
 

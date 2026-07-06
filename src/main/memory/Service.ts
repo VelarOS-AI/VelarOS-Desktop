@@ -7,6 +7,11 @@ import { MemoryKinds } from '@velaros/core/constants/storage'
 import { AppError } from '@velaros/core/error'
 import { analyzeAutoMemorySafety } from '@velaros/core/memory/autoMemoryHeuristics'
 import {
+  buildProjectMemoryScope,
+  GLOBAL_MEMORY_SCOPE,
+  isGlobalMemoryKind,
+} from '@velaros/core/memory/memoryScope'
+import {
   buildMemoryTemplateMetadata,
   MemoryTemplateCategories,
   type MemoryTemplateCategory,
@@ -147,6 +152,8 @@ interface ApprovedCodingSharedFields {
 interface ChatQaMemoryTarget {
   id?: string
   kind: MemoryKind
+  /** 项目整合记忆：每个 repo 一条确定 id 的整合 doc（直接 upsert 而非 curated append）。 */
+  consolidated: boolean
   source: string
   tags: string[]
   metadata: JsonObject
@@ -232,7 +239,7 @@ class MemoryService {
     const approvedSessionContent = this.buildApprovedCandidateContent(memory.content)
     const approvedSessionInput = {
       id: memory.id,
-      kind: MemoryKinds.SESSION,
+      kind: MemoryKinds.FACT,
       title: approvedSessionTitle,
       summary: approvedSessionSummary,
       content: approvedSessionContent,
@@ -245,7 +252,7 @@ class MemoryService {
           reviewedAt: approvedAt,
           approvedFromSource: memory.source,
         },
-        kind: MemoryKinds.SESSION,
+        kind: MemoryKinds.FACT,
         title: approvedSessionTitle,
         content: approvedSessionContent,
         source: 'agent:coding-session',
@@ -331,10 +338,9 @@ class MemoryService {
     const target = await this.resolveChatQaMemoryTarget(input, generatedAt, promotedKind)
     const source = target.source
     const tags = this.normalizeTags([...target.tags, ...draft.tags])
-    const content =
-      target.kind === MemoryKinds.PROJECT
-        ? this.mergeProjectChatQaMemoryContent(target.existingMemory?.content, draft.content)
-        : draft.content
+    const content = target.consolidated
+      ? this.mergeProjectChatQaMemoryContent(target.existingMemory?.content, draft.content)
+      : draft.content
     const evidenceMessageIds = this.normalizeEvidenceMessageIds(input)
     const sessionLineage = this.buildChatQaSessionLineage(input, evidenceMessageIds)
     const memoryInput = {
@@ -349,7 +355,7 @@ class MemoryService {
         metadata: {
           ...(draft.metadataPatch ?? {}),
           ...target.metadata,
-          ...(target.kind === MemoryKinds.PROJECT
+          ...(target.consolidated
             ? {
                 projectRelevance: {
                   related: true,
@@ -361,7 +367,10 @@ class MemoryService {
           sourceKind: 'chat-qa-summary',
           sessionId: input.sessionId,
           sourceSessionId: input.sessionId,
-          workspaceContextId: input.workspaceContextId?.trim() || undefined,
+          // 空间作用域：全局类型归 global，其余按项目根聚（无根落 system 池）。
+          scope: isGlobalMemoryKind(target.kind)
+            ? GLOBAL_MEMORY_SCOPE
+            : buildProjectMemoryScope(input.workspaceRoot),
           sessionLineage,
           userMessageId: input.userMessageId,
           assistantMessageId: input.assistantMessageId,
@@ -388,7 +397,7 @@ class MemoryService {
       }),
     } satisfies MemoryUpsertInput
 
-    if (target.kind === MemoryKinds.PROJECT) return {
+    if (target.consolidated) return {
         memory: await this.memoryDomainService.upsertMemory(memoryInput),
       }
 
@@ -405,12 +414,9 @@ class MemoryService {
   private resolveChatQaProjectContext(
     input: MemoryCreateFromChatQaInput
   ): Nullable<ChatQaProjectContext> {
-    if ((input.targetKind ?? MemoryKinds.SESSION) !== MemoryKinds.PROJECT) return null
-
+    // 有项目根 = project 空间，才做项目相关性判定并整合到项目记忆；否则当普通 fact 处理。
     const workspaceRoot = input.workspaceRoot?.trim() ?? ''
-    if (workspaceRoot.isBlank) {
-      throw new AppError('VALIDATION', '项目记忆写入需要当前项目工作区。')
-    }
+    if (workspaceRoot.isBlank) return null
 
     return {
       workspaceRoot,
@@ -491,6 +497,7 @@ class MemoryService {
     // feedback/reference 是全局记忆，不绑定工作区，直接走 session 同款的去重合并通道。
     if (promotedKind === MemoryKinds.FEEDBACK) return {
         kind: MemoryKinds.FEEDBACK,
+        consolidated: false,
         source: 'agent:feedback-memory',
         tags: ['chat', 'qa', 'feedback', 'correction'],
         metadata: {},
@@ -500,6 +507,7 @@ class MemoryService {
       }
     if (promotedKind === MemoryKinds.REFERENCE) return {
         kind: MemoryKinds.REFERENCE,
+        consolidated: false,
         source: 'agent:reference-memory',
         tags: ['chat', 'qa', 'reference'],
         metadata: {},
@@ -508,23 +516,17 @@ class MemoryService {
         autoMerge: true,
       }
 
-    const targetKind = input.targetKind ?? MemoryKinds.SESSION
-    if (targetKind === MemoryKinds.PROJECT) {
-      const workspaceRoot = input.workspaceRoot?.trim() ?? ''
-      if (workspaceRoot.isBlank) {
-        throw new AppError('VALIDATION', '项目记忆写入需要当前项目工作区。')
-      }
-
+    // 有项目根 = project 空间 → 每个 repo 整合成一条 fact；否则落 system 池的普通 fact。
+    const workspaceRoot = input.workspaceRoot?.trim() ?? ''
+    if (workspaceRoot.length > 0) {
       const projectId = this.getProjectMemoryId(workspaceRoot)
       const existingMemory = await this.getMemoryOrNull(projectId)
-      if (existingMemory && existingMemory.kind !== MemoryKinds.PROJECT) {
-        throw new AppError('VALIDATION', '当前项目记忆 ID 已被非项目记忆占用。')
-      }
 
       const projectName = basename(workspaceRoot) || workspaceRoot
       return {
         id: projectId,
-        kind: MemoryKinds.PROJECT,
+        kind: MemoryKinds.FACT,
+        consolidated: true,
         source: 'agent:project-memory',
         tags: [
           ...(existingMemory?.tags ?? []),
@@ -551,12 +553,9 @@ class MemoryService {
       }
     }
 
-    if (targetKind !== MemoryKinds.SESSION) {
-      throw new AppError('VALIDATION', '聊天问答记忆只支持写入 session 或 project。')
-    }
-
     return {
-      kind: MemoryKinds.SESSION,
+      kind: MemoryKinds.FACT,
+      consolidated: false,
       source: `chat:${input.sessionId.trim() || 'unknown'}`,
       tags: ['chat', 'qa', 'chat-qa-summary'],
       metadata: {},
@@ -968,7 +967,7 @@ class MemoryService {
 
   private isCodingReviewCandidate(memory: MemoryRecord): boolean {
     return (
-      memory.kind === MemoryKinds.SESSION &&
+      memory.kind === MemoryKinds.FACT &&
       memory.source === 'agent:coding-memory-candidate' &&
       memory.metadata.reviewState === 'needs_review'
     )
@@ -1114,7 +1113,7 @@ class MemoryService {
 
     return {
       id: this.getProjectMemoryId(snapshot.workspaceRoot),
-      kind: MemoryKinds.PROJECT,
+      kind: MemoryKinds.FACT,
       title,
       summary: this.truncateText(`最近已确认的编码工作：${snapshot.task}`, 220),
       content,
@@ -1138,7 +1137,7 @@ class MemoryService {
           approvedSessionIds,
           lastApprovedAt: snapshot.approvedAt,
         },
-        kind: MemoryKinds.PROJECT,
+        kind: MemoryKinds.FACT,
         title,
         content,
         source: 'agent:project-memory',
@@ -1199,7 +1198,7 @@ class MemoryService {
 
     return {
       id: this.getTaskMemoryId(snapshot.workspaceRoot, snapshot.taskKey),
-      kind: MemoryKinds.TASK,
+      kind: MemoryKinds.FACT,
       title,
       summary: this.truncateText(`已确认的实现路径：${snapshot.task}`, 220),
       content,
@@ -1223,7 +1222,7 @@ class MemoryService {
           approvedSessionIds,
           lastApprovedAt: snapshot.approvedAt,
         },
-        kind: MemoryKinds.TASK,
+        kind: MemoryKinds.FACT,
         title,
         content,
         source: 'agent:task-memory',

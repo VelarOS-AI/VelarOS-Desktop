@@ -192,25 +192,16 @@ export function Sidebar({ control }: SidebarProps): ReactElement {
     sessions: chatSessionList.sessions,
   })
   const activeSessionKind = sessionPane.mode
-  const startNewSessionByKind = (kind: PageSessionKind): string => {
-    if (kind === 'dev') {
-      const sessionId = chatSessionList.startNewDevSession()
-      routeToSessionKind('dev')
-      return sessionId
-    }
-
-    const sessionId = chatSessionList.startNewChat()
-    routeToSessionKind('chat')
-    return sessionId
-  }
   const sessionListActions = {
     onNavigateChat: () => routeToSessionKind('chat'),
     onNavigateDev: () => routeToSessionKind('dev'),
-    onStartNewSession: (requestedKind?: PageSessionKind): string => {
+    onStartNewFolder: (): string => {
       const kind = resolveSidebarNewSessionKind({
-        requestedKind: requestedKind ?? activeSessionKind ?? 'chat',
+        requestedKind: activeSessionKind ?? 'chat',
       })
-      return startNewSessionByKind(kind)
+      const folderId = chatSessionList.startNewFolder(kind)
+      routeToSessionKind(kind)
+      return folderId
     },
     onAddWorkspaceToFolder: (folderId: string, space: WorkspaceSpaceKind): void => {
       void chatSessionList.addWorkspaceToFolder(folderId, space).then((added) => {
@@ -221,7 +212,9 @@ export function Sidebar({ control }: SidebarProps): ReactElement {
       })
     },
     onReorderFolders: chatSessionList.reorderSidebarFolders,
+    onMoveSession: chatSessionList.moveSidebarFolderMember,
     onSetFolderPinned: chatSessionList.setSidebarFolderPinned,
+    onSetSessionPinned: chatSessionList.setSidebarFolderMemberPinned,
     onSelectSession: chatSessionList.selectSession,
     onDeleteSession: chatSessionList.deleteSession,
     onTerminateSessionBackgroundTasks: terminateSessionBackgroundTasks,

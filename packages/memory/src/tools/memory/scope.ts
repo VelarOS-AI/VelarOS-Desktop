@@ -1,4 +1,4 @@
-import { MemoryKinds } from '@velaros/core/constants/storage'
+import { isGlobalMemoryKind } from '@velaros/core/memory/memoryScope'
 import type { MemoryKind, MemoryRecord, SessionLineageContext } from '@velaros/core/types'
 import {
   normalizeSessionLineageId,
@@ -11,20 +11,16 @@ import type { MemoryScope, MemoryToolContext, SaveMemoryInput, SearchMemoriesInp
 function buildSessionMemoryMetadata(
   metadata: Record<string, unknown> | undefined,
   sessionId: string,
-  lineage?: LooseOptional<SessionLineageContext>,
-  workspaceContextId?: LooseOptional<string>
+  lineage?: LooseOptional<SessionLineageContext>
 ): Record<string, unknown> {
   const normalizedSessionId = sessionId.trim()
   if (normalizedSessionId.isBlank) return metadata ?? {}
   const normalizedLineage = buildSessionLineageMetadata(lineage, normalizedSessionId)
-  const normalizedContextId = workspaceContextId?.trim()
 
   return {
     ...metadata,
     sessionId: readStringScalar(metadata?.sessionId) ?? normalizedSessionId,
     sourceSessionId: readStringScalar(metadata?.sourceSessionId) ?? normalizedSessionId,
-    workspaceContextId: readStringScalar(metadata?.workspaceContextId) ??
-      (normalizedContextId || undefined),
     sessionLineage: metadata?.sessionLineage ?? normalizedLineage,
   }
 }
@@ -59,8 +55,9 @@ async function getActiveWorkspaceRoot(ctx: MemoryToolContext): Promise<string> {
   return overview.activeWorkspaceRoot?.trim() ?? ''
 }
 
+/** 非全局类型（fact/procedure）默认绑定当前工作区根，用于 project 空间的作用域一致性。 */
 function shouldDefaultWorkspaceScopeForKind(kind: MemoryKind): boolean {
-  return kind === MemoryKinds.PROJECT || kind === MemoryKinds.TASK || kind === MemoryKinds.SESSION
+  return !isGlobalMemoryKind(kind)
 }
 
 async function resolveSaveMemoryScope(
@@ -82,13 +79,7 @@ async function resolveSaveMemoryScope(
 }
 
 function shouldDefaultWorkspaceScopeForSearch(kinds: MemoryKind[] | undefined): boolean {
-  return (
-    !!kinds?.length &&
-    kinds.every(
-      (kind) =>
-        kind === MemoryKinds.PROJECT || kind === MemoryKinds.TASK || kind === MemoryKinds.SESSION
-    )
-  )
+  return !!kinds?.length && kinds.every((kind) => !isGlobalMemoryKind(kind))
 }
 
 async function resolveSearchMemoryScope(

@@ -67,15 +67,54 @@ test('sidebar session row action strip uses the same collapsed hover reveal patt
   assert.match(sessionActionsRule, /width\s+0\.14s\s+ease/u)
   assert.match(
     styles,
-    /\.sessionItem:hover \.sessionActions,[\s\S]{0,180}width:\s*var\(--shell-sidebar-action-size\);/u
+    /\.sessionItem:hover \.sessionActions,[\s\S]{0,180}width:\s*calc\(var\(--shell-sidebar-action-size\) \* 2 \+ 2px\);/u
   )
   assert.match(
     styles,
-    /\.sessionItem:hover \.sessionActions\[data-can-rename='true'\],[\s\S]{0,240}width:\s*calc\(var\(--shell-sidebar-action-size\) \* 2 \+ 2px\)/u
+    /\.sessionItem:hover \.sessionActions\[data-can-rename='true'\],[\s\S]{0,240}width:\s*calc\(var\(--shell-sidebar-action-size\) \* 3 \+ 4px\)/u
   )
   assert.match(styles, /\.sessionActionDanger/u)
   assert.doesNotMatch(styles, /\.sessionMenuRoot/u)
   assert.doesNotMatch(styles, /\.sessionMenuItem/u)
+})
+
+test('sidebar member rows expose a pin action for ordering inside the folder', () => {
+  const shared = readRendererFile('components/shell/sidebar/sidebarSessionList.shared.ts')
+  const row = readRendererFile('components/shell/sidebar/SidebarSessionRow.tsx')
+
+  assert.match(shared, /onSetSessionPinned: \(memberSessionId: string, pinned: boolean\) => void/u)
+  assert.match(row, /PushPinSimpleIcon/u)
+  assert.match(row, /PushPinSimpleSlashIcon/u)
+  assert.match(
+    row,
+    /label=\{session\.isMemberPinned \? t\('sidebar\.unpinWorkspace'\) : t\('sidebar\.pinWorkspace'\)\}/u
+  )
+  assert.match(
+    row,
+    /actions\.onSetSessionPinned\(session\.memberSessionId, !session\.isMemberPinned\)/u
+  )
+})
+
+test('sidebar member rows wire drag moves through the folder member move action', () => {
+  const sidebar = readRendererFile('components/shell/Sidebar.tsx')
+  const shared = readRendererFile('components/shell/sidebar/sidebarSessionList.shared.ts')
+  const list = readRendererFile('components/shell/sidebar/SidebarSessionList.tsx')
+  const row = readRendererFile('components/shell/sidebar/SidebarSessionRow.tsx')
+  const styles = readRendererFile('styles/components/shell/Sidebar.module.css')
+
+  assert.match(shared, /onMoveSession: \(request: SidebarFolderMemberMoveRequest\) => void/u)
+  assert.match(sidebar, /onMoveSession: chatSessionList\.moveSidebarFolderMember/u)
+  assert.match(row, /draggable=\{!isEditing && !isDeletingThisSession\}/u)
+  assert.match(row, /onDragStart=\{\(event\) => control\.memberDrag\.onBeginSessionDrag\(event, session\)\}/u)
+  assert.match(row, /onDragOver=\{\(event\) => control\.memberDrag\.onUpdateSessionDragTarget\(event, session\)\}/u)
+  assert.match(row, /onDrop=\{\(event\) => control\.memberDrag\.onFinishSessionDrop\(event, session\)\}/u)
+  assert.match(list, /SidebarMemberDragDataType/u)
+  assert.match(list, /memberDragState/u)
+  assert.match(list, /actions\.onMoveSession\(\{\s*memberSessionId: draggingMemberSessionId,/u)
+  assert.match(list, /targetFolderId,/u)
+  assert.match(list, /targetMemberSessionId/u)
+  assert.match(styles, /\.sessionItem\[data-drop-placement='before'\]::before/u)
+  assert.match(styles, /\.sessionFolderGroup\[data-member-drop-placement='inside'\]/u)
 })
 
 test('sidebar folder and session delete actions share the same red danger style', () => {

@@ -49,6 +49,25 @@ test('sidebar session titles remount with a typewriter transition when the title
   assert.doesNotMatch(styles, /rgba\(34,\s*197,\s*94/u)
 })
 
+test('sidebar folder and session titles marquee only when overflowed and loop back from the right edge', () => {
+  const row = readRendererFile('components/shell/sidebar/SidebarSessionRow.tsx')
+  const list = readRendererFile('components/shell/sidebar/SidebarSessionList.tsx')
+  const marquee = readRendererFile('components/shell/sidebar/SidebarMarqueeTitle.tsx')
+  const styles = readRendererFile('styles/components/shell/Sidebar.module.css')
+
+  assert.match(row, /<SidebarMarqueeTitle[\s\S]*className=\{cx\('sessionTitle'/u)
+  assert.match(list, /<SidebarMarqueeTitle[\s\S]*className=\{styles\.sessionFolderTitle\}/u)
+  assert.match(marquee, /scrollWidth\s*>\s*viewportNode\.clientWidth/u)
+  assert.match(marquee, /data-overflowing=\{marquee\.overflowing \? 'true' : undefined\}/u)
+  assert.match(marquee, /new ResizeObserver\(syncMarqueeState\)/u)
+  assert.match(styles, /\.sidebarMarqueeTitle\[data-overflowing='true'\]:hover \.sidebarMarqueeTitleText/u)
+  assert.match(styles, /animation:\s*sidebar-title-marquee-loop var\(--sidebar-title-marquee-duration\) linear infinite/u)
+  assert.match(styles, /@keyframes\s+sidebar-title-marquee-loop/u)
+  assert.match(styles, /translateX\(calc\(-1 \* var\(--sidebar-title-marquee-exit-distance\)\)\)/u)
+  assert.match(styles, /translateX\(var\(--sidebar-title-marquee-enter-distance\)\)/u)
+  assert.doesNotMatch(styles, /\.sidebarMarqueeTitle:hover \.sidebarMarqueeTitleText\s*\{[^}]*animation:/u)
+})
+
 test('app top bar does not render a session title before the workspace control', () => {
   const source = readRendererFile('App.tsx')
   const styles = readRendererFile('styles/app/App.module.css')

@@ -19,7 +19,7 @@ function createMemoryRecord(overrides: Partial<MemoryRecord> = {}): MemoryRecord
 
   return {
     id: 'memory-1',
-    kind: 'session',
+    kind: 'fact',
     title: '记忆',
     summary: '摘要',
     content: '内容',
@@ -395,34 +395,21 @@ test('searchMemories filters same-session abandoned future memories by lineage',
   assert.deepEqual(touchedIds, ['visible-parent', 'other-session'])
 })
 
-test('searchMemories filters candidates to the requested workspace context', async () => {
+test('searchMemories scopes memories to the requested space scope plus global', async () => {
   let touchedIds: string[] = []
+  // memory-alpha:  当前空间 scope → 可见
+  // memory-beta:   别的空间 scope → 过滤掉
+  // memory-global: global 类型 → 任何空间都可见
+  const scopeById: Record<string, string> = {
+    'memory-alpha': 'project:/repo/foo',
+    'memory-beta': 'project:/repo/bar',
+    'memory-global': 'global',
+  }
   const repository = {
     searchText: () => [
-      {
-        memory_id: 'memory-alpha',
-        title: 'alpha context memory',
-        summary: '',
-        content: 'same session alpha',
-        tags: 'workspace',
-        rank: -10,
-      },
-      {
-        memory_id: 'memory-beta',
-        title: 'beta context memory',
-        summary: '',
-        content: 'same session beta',
-        tags: 'workspace',
-        rank: -11,
-      },
-      {
-        memory_id: 'memory-legacy',
-        title: 'legacy memory',
-        summary: '',
-        content: 'same session without workspace context',
-        tags: 'workspace',
-        rank: -12,
-      },
+      { memory_id: 'memory-alpha', title: 'alpha', summary: '', content: 'a', tags: 'workspace', rank: -10 },
+      { memory_id: 'memory-beta', title: 'beta', summary: '', content: 'b', tags: 'workspace', rank: -11 },
+      { memory_id: 'memory-global', title: 'global', summary: '', content: 'g', tags: 'workspace', rank: -12 },
     ],
     listVectorSearchCandidateIds: () => [],
     findMemoriesByIds: (ids: string[]) =>
@@ -430,14 +417,7 @@ test('searchMemories filters candidates to the requested workspace context', asy
         createMemoryRecord({
           id,
           title: id,
-          metadata: {
-            sourceSessionId: 'session-1',
-            ...(id === 'memory-alpha'
-              ? { workspaceContextId: 'ctx-alpha' }
-              : id === 'memory-beta'
-              ? { workspaceContextId: 'ctx-beta' }
-              : {}),
-          },
+          metadata: { scope: scopeById[id] ?? 'system' },
         })
       ),
     touchMemories: (ids: string[]) => {
@@ -460,20 +440,79 @@ test('searchMemories filters candidates to the requested workspace context', asy
 
   const results = await service.searchMemories('workspace', {
     limit: 5,
-    workspaceContextId: 'ctx-alpha',
+    scope: 'project:/repo/foo',
   } as any)
 
-  assert.deepEqual(results.map((result) => result.id), ['memory-alpha'])
-  assert.deepEqual(touchedIds, ['memory-alpha'])
+  assert.deepEqual(results.map((result) => result.id), ['memory-alpha', 'memory-global'])
+  assert.deepEqual(touchedIds, ['memory-alpha', 'memory-global'])
 })
 
-test('memory scope SQL filters to the requested workspace context', () => {
+test('memory scope SQL filters to the requested scope plus global', () => {
   const helper = new MemoryRepositoryHelper()
 
   const scope = helper.buildMemoryScopeWhereClause({
-    workspaceContextId: ' ctx-alpha ',
+    scope: ' project:/repo/foo ',
   } as any)
 
-  assert.match(scope.sql, /json_extract\(metadata_json, '\$\.workspaceContextId'\) = \?/u)
-  assert.deepEqual(scope.params, ['ctx-alpha'])
+  assert.match(
+    scope.sql,
+    /json_extract\(metadata_json, '\$\.scope'\) = \? OR json_extract\(metadata_json, '\$\.scope'\) = \?/u
+  )
+  assert.deepEqual(scope.params, ['project:/repo/foo', 'global'])
+})
+
+test('searchMemories scopes a folder view to member sessions plus global', async () => {
+  let touchedIds: string[] = []
+  // alpha/beta: 本文件夹两个成员会话产出的 fact；outsider: 别的会话；global: 全局偏好
+  const metaById: Record<string, Record<string, unknown>> = {
+    'memory-alpha': { scope: 'system', sourceSessionId: 'member-1' },
+    'memory-beta': { scope: 'project:/repo/foo', sourceSessionId: 'member-2' },
+    'memory-outsider': { scope: 'system', sourceSessionId: 'other-session' },
+    'memory-global': { scope: 'global', sourceSessionId: 'anyone' },
+  }
+  const repository = {
+    searchText: () =>
+      Object.keys(metaById).map((id, i) => ({
+        memory_id: id,
+        title: id,
+        summary: '',
+        content: id,
+        tags: 'folder',
+        rank: -10 - i,
+      })),
+    listVectorSearchCandidateIds: () => [],
+    findMemoriesByIds: (ids: string[]) =>
+      ids.map((id) => createMemoryRecord({ id, title: id, metadata: metaById[id] ?? {} })),
+    touchMemories: (ids: string[]) => {
+      touchedIds = ids
+    },
+  } as const
+
+  const service = new MemoryQuery(
+    repository as any,
+    { getRuntimeSelection: () => ({ provider: 'openai' as const, model: 'text-embedding-3-small' }) } as any,
+    { searchSimilarChunks: async () => [] } as any,
+  )
+
+  const results = await service.searchMemories('folder', {
+    limit: 10,
+    sourceSessionIds: ['member-1', 'member-2'],
+  } as any)
+
+  assert.deepEqual(results.map((r) => r.id), ['memory-alpha', 'memory-beta', 'memory-global'])
+  assert.deepEqual(touchedIds, ['memory-alpha', 'memory-beta', 'memory-global'])
+})
+
+test('memory folder SQL filters to member sessions plus global', () => {
+  const helper = new MemoryRepositoryHelper()
+
+  const scope = helper.buildMemoryScopeWhereClause({
+    sourceSessionIds: [' member-1 ', 'member-2', '  '],
+  } as any)
+
+  assert.match(
+    scope.sql,
+    /json_extract\(metadata_json, '\$\.scope'\) = \? OR json_extract\(metadata_json, '\$\.sourceSessionId'\) IN \(\?, \?\)/u
+  )
+  assert.deepEqual(scope.params, ['global', 'member-1', 'member-2'])
 })

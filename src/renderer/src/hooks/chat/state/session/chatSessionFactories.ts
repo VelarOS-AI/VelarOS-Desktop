@@ -33,6 +33,7 @@ type ChatRuntimeContextFields = Pick<
   ChatRuntimeState,
   | 'isContextCompacting'
   | 'contextCompaction'
+  | 'handoffSuggestion'
   | 'lastContextCompactionAt'
   | 'lastContextUsageEstimate'
   | 'usageTelemetry'
@@ -94,6 +95,18 @@ const createRuntimeProgressFields = (): ChatRuntimeProgressFields => ({
   completedTurns: 0,
 })
 
+export const createHandoffSuggestionState = (): ChatRuntimeState['handoffSuggestion'] => ({
+  status: 'idle',
+  compactionGenerations: 0,
+  lastCompactionSourceCount: null,
+  runwaySamples: [],
+  snoozedAtGenerations: null,
+  snoozedAtMessageCount: null,
+  armedCardId: null,
+  handedOffToFolderId: null,
+  updatedAt: 0,
+})
+
 const createRuntimeContextFields = (): ChatRuntimeContextFields => ({
   isContextCompacting: false,
   contextCompaction: {
@@ -104,6 +117,7 @@ const createRuntimeContextFields = (): ChatRuntimeContextFields => ({
     finishedAt: null,
     error: null,
   },
+  handoffSuggestion: createHandoffSuggestionState(),
   lastContextCompactionAt: null,
   lastContextUsageEstimate: null,
   usageTelemetry: [],
@@ -146,6 +160,7 @@ type WorkspaceContextRuntimeFields = Omit<
   | 'kind'
   | 'title'
   | 'isPinned'
+  | 'isMemberPinned'
   | 'sidebarOrder'
   | 'space'
   | 'rootPath'
@@ -254,6 +269,7 @@ export function createWorkspaceContext({
         ? deriveBrowserWorkspaceContextTitle(normalizedBrowserSiteUrl)
         : deriveWorkspaceContextTitle(normalizedRootPath, 'Workspace')),
     isPinned: false,
+    isMemberPinned: false,
     sidebarOrder: null,
     space,
     rootPath: normalizedRootPath,

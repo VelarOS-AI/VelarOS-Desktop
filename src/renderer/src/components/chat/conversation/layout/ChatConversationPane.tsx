@@ -40,13 +40,21 @@ import {
 } from '@components/chat/conversation/layout/ChatTranscript'
 import { AskUserCarousel } from '@components/chat/conversation/tools/AskUserCarousel'
 import type { BrowserScreenshotDisplayMode } from '@components/chat/conversation/tools/BrowserScreenshotGroup'
-import { UserActionCard } from '@components/chat/conversation/tools/UserActionCard'
+import {
+  UserActionCard,
+  type UserActionResolution,
+} from '@components/chat/conversation/tools/UserActionCard'
 import { groupWorkerThreadsByTranscriptAnchor } from '@components/chat/conversation/worker-threads/workerThreadTimeline.pure'
 import { useAwaitingConfirmationUserActionCards } from '@hooks/chat/conversation/useAwaitingConfirmationUserActionCards'
 import { useChatConversationScroll } from '@hooks/chat/conversation/useChatConversationScroll'
 import { useChatConversationTranscriptModel } from '@hooks/chat/conversation/useChatConversationTranscriptModel'
 import { useChatTranscriptWindow } from '@hooks/chat/conversation/useChatTranscriptWindow'
 import { useQueuedLiveStatusText } from '@hooks/chat/conversation/useQueuedLiveStatusText'
+import {
+  HandoffSuggestionCardIdPrefix,
+  type HandoffSuggestionResolveEventDetail,
+  HandoffSuggestionResolveEventName,
+} from '@hooks/chat/runtime/hooks/useChat/handoffSuggestion.pure'
 import {
   isChatInteractionRunActive,
   resolveChatInteractionState,
@@ -392,6 +400,24 @@ export function ChatConversationPane({
 
       if (item.kind === 'user-action-card') {
         const dockBlock = { type: 'user-action-card' as const, card: item.card }
+        // 转交建议卡是渲染层自有卡（非模型产出），点击经 CustomEvent 回传给 useChatHandoffSuggestion 解析。
+        const isHandoffCard = item.id.startsWith(HandoffSuggestionCardIdPrefix)
+        const onHandoffActionComplete = isHandoffCard
+          ? (resolution: UserActionResolution): void => {
+              window.dispatchEvent(
+                new CustomEvent<HandoffSuggestionResolveEventDetail>(
+                  HandoffSuggestionResolveEventName,
+                  {
+                    detail: {
+                      sessionId,
+                      cardId: item.card.id,
+                      approved: resolution.approved && resolution.actionKind === 'acknowledge',
+                    },
+                  }
+                )
+              )
+            }
+          : undefined
         dockItems.push({
           id: item.id,
           createdAt: item.createdAt,
@@ -399,7 +425,12 @@ export function ChatConversationPane({
             item.card.form?.presentation === 'wizard' ? (
               <AskUserCarousel block={dockBlock} sessionId={sessionId} onDismiss={onDismiss} />
             ) : (
-              <UserActionCard block={dockBlock} sessionId={sessionId} onDismiss={onDismiss} />
+              <UserActionCard
+                block={dockBlock}
+                sessionId={sessionId}
+                onActionComplete={onHandoffActionComplete}
+                onDismiss={onDismiss}
+              />
             ),
         })
         continue

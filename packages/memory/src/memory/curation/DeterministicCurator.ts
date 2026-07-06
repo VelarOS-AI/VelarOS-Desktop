@@ -1,4 +1,4 @@
-import { isMemoryKind } from '@velaros/core/constants/storage'
+import { isMemoryKind, MemoryKinds } from '@velaros/core/constants/storage'
 import { buildMemoryTemplateMetadata } from '@velaros/core/memory/memoryTemplateContract'
 import type { JsonObject, MemoryKind, MemoryUpsertInput } from '@velaros/core/types'
 
@@ -142,7 +142,7 @@ function splitLongDraft(draft: CuratedMemoryDraft): CuratedMemoryDraft[] {
 function normalizeMemoryCurationInput(input: MemoryUpsertInput): NormalizedMemoryCurationInput {
   const title = input.title.trim()
   const content = sanitizeMemoryContent(input.content.trim())
-  const kind: MemoryKind = isMemoryKind(input.kind) ? input.kind : 'session'
+  const kind: MemoryKind = isMemoryKind(input.kind) ? input.kind : MemoryKinds.FACT
   const source = input.source?.trim() ?? ''
   const tags = normalizeTags(input.tags ?? [])
 

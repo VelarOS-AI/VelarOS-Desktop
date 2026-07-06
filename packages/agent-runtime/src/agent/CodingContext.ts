@@ -249,7 +249,7 @@ class CodingContextCoordinator {
     this.log.info('coding context session memory recall start')
     const query = this.memoryHelper.buildRecallQuery(messages, workspaceRoot)
     const results = await this.memoryDomainService.searchMemories(query, {
-      kinds: [MemoryKinds.SESSION],
+      kinds: [MemoryKinds.FACT],
       source: 'agent:coding-session',
       workspaceRoot,
       limit: recallBudget.sessionSearchLimit,

@@ -461,14 +461,9 @@ class WorkspaceCrewCoordinator {
         activeToolCategories: enabledToolCategories,
       }
     )
-    const targetWorkspaceContextId =
-      input.targetInstance.instanceId === input.sourceInstance.instanceId
-        ? args.config.workspaceContextId
-        : input.laneSourceSessionId
     const targetConfig: AgentConfig = {
       ...args.config,
       sessionId: input.laneSourceSessionId,
-      workspaceContextId: targetWorkspaceContextId,
       abortController: delegateAbortController,
       workspaceSandboxEnabled: !readonly,
       promptFeatures: [],
@@ -476,7 +471,6 @@ class WorkspaceCrewCoordinator {
     const targetDispatchConfig: AgentConfig = {
       ...args.dispatchConfig,
       sessionId: input.laneSourceSessionId,
-      workspaceContextId: targetWorkspaceContextId,
       abortController: delegateAbortController,
       workspaceSandboxEnabled: !readonly,
       promptFeatures: [],

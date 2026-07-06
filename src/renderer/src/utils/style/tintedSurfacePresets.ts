@@ -8,10 +8,11 @@ import {
 } from './tintedSurfaceStyle'
 
 export type MemoryRecordListPillTone =
-  | 'kind-session'
-  | 'kind-user'
-  | 'kind-project'
-  | 'kind-task'
+  | 'kind-fact'
+  | 'kind-preference'
+  | 'kind-feedback'
+  | 'kind-reference'
+  | 'kind-procedure'
   | 'index-pending'
   | 'index-partial'
   | 'index-failed'
@@ -142,25 +143,30 @@ export function resolveMemoryPillTintedPreset(
   pillTone: MemoryRecordListPillTone
 ): TintedSurfacePreset {
   switch (pillTone) {
-    case 'kind-session':
-      return {
-        accent: TintedSurfaceAccentHex.memory,
-        background: TintedSurfaceBackgroundHex.memorySoft,
-      }
-    case 'kind-user':
-      return {
-        accent: TintedSurfaceAccentHex.violet,
-        background: TintedSurfaceBackgroundHex.violetSoft,
-      }
-    case 'kind-project':
+    case 'kind-fact':
       return {
         accent: TintedSurfaceAccentHex.teal,
         background: TintedSurfaceBackgroundHex.tealSoft,
       }
-    case 'kind-task':
+    case 'kind-preference':
+      return {
+        accent: TintedSurfaceAccentHex.violet,
+        background: TintedSurfaceBackgroundHex.violetSoft,
+      }
+    case 'kind-feedback':
+      return {
+        accent: TintedSurfaceAccentHex.memory,
+        background: TintedSurfaceBackgroundHex.memorySoft,
+      }
+    case 'kind-reference':
       return {
         accent: TintedSurfaceAccentHex.orange,
         background: TintedSurfaceBackgroundHex.taskSoft,
+      }
+    case 'kind-procedure':
+      return {
+        accent: TintedSurfaceAccentHex.amber,
+        background: TintedSurfaceBackgroundHex.amberSoft,
       }
     case 'index-pending':
       return {

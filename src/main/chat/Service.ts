@@ -33,6 +33,8 @@ import type {
   ChatSessionStateDiskEntry,
   ChatSessionWorkspacePayloadSnapshot,
   ChatStartupSessionStateResponse,
+  ChatSummarizeForHandoffRequest,
+  ChatSummarizeForHandoffResponse,
   ChatTranslateThinkingRequest,
   ChatTranslateThinkingResponse,
   ChatWorkspaceCrewDebugSnapshotRequest,
@@ -86,6 +88,10 @@ const AiSdkMaxRetries = 0
 /** 思考过程翻译输入的最大字符数，防止超大 thinking block 打爆模型。 */
 const ThinkingTranslationMaxChars = 120_000
 const ThinkingTranslationTimeoutMs = 30_000
+
+/** 续跑简报总结输入的最大字符数与超时。 */
+const HandoffBriefMaxChars = 160_000
+const HandoffBriefTimeoutMs = 45_000
 
 interface ChatServiceOptions {
   thinkingTranslationTimeoutMs?: number
@@ -478,6 +484,67 @@ class ChatService {
 
     return {
       text: normalizedText,
+    }
+  }
+
+  public async handleSummarizeForHandoff(
+    payload: ChatSummarizeForHandoffRequest
+  ): Promise<ChatSummarizeForHandoffResponse> {
+    const transcript = payload.transcript.trim()
+    if (transcript.isBlank) {
+      throw new AppError('VALIDATION', '没有可用于生成续跑简报的对话内容。')
+    }
+
+    const chatConfig = this.configService.chatConfig
+    const systemConfig = this.configService.systemConfig
+    const effectiveChatConfig = resolveExecutionChatConfig(chatConfig, systemConfig, {
+      provider: payload.provider,
+      model: payload.model,
+    })
+    const runtime = await resolveAuxiliaryModelRuntime({
+      taskId: 'sessionHandoffBrief',
+      chatConfig: effectiveChatConfig,
+      systemConfig,
+      modelResolver: this.modelResolver,
+      thinkingDepth: resolveThinkingDepth(
+        payload.thinkingDepth,
+        systemConfig.thinkingDepth,
+        'ChatSummarizeForHandoffRequest.thinkingDepth'
+      ),
+    })
+
+    const timers = new TimerScope({ name: 'ChatService.summarizeForHandoff' })
+    try {
+      const brief = await timers.withTimeout(
+        HandoffBriefTimeoutMs,
+        async (abortSignal) =>
+          this.modelRequestService.generateSessionHandoffBrief({
+            model: runtime.provider(runtime.model, runtime.modelRequestOptions),
+            modelRequestOptions: runtime.modelRequestOptions,
+            transcript: transcript.truncate(HandoffBriefMaxChars),
+            workspaceHint: payload.workspaceHint?.trim() || undefined,
+            locale: payload.locale,
+            maxRetries: AiSdkMaxRetries,
+            abortSignal,
+            onError: () => undefined,
+          }),
+        {
+          label: 'chat.sessionHandoffBrief',
+          timeoutMessage: '续跑简报生成请求超时。',
+        }
+      )
+      const normalizedBrief = brief.trim()
+      if (normalizedBrief.isBlank) {
+        throw new AppError('INTERNAL', '模型没有返回续跑简报。')
+      }
+      return { brief: normalizedBrief }
+    } catch (error) {
+      if (this.isTimeoutOrAbortError(error)) {
+        throw new AppError('TIMEOUT', '续跑简报生成请求超时。', error)
+      }
+      throw error
+    } finally {
+      timers.dispose()
     }
   }
 

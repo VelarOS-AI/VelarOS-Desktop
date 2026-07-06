@@ -5,6 +5,7 @@ import {
   type DefineToolRuntimeSpecInput,
   type ToolContractRuntimeSpec,
 } from '@velaros/core/tool-contract'
+import type { MemoryScopeId } from '@velaros/core/memory/memoryScope'
 import type {
   AgentProviderRuntimeConfig,
   ChatProviderId,
@@ -145,7 +146,8 @@ export interface MemorySystemApi {
 export interface MemoryToolContext {
   abortSignal: AbortSignal
   sessionId: string
-  workspaceContextId?: LooseOptional<string>
+  /** 当前空间派生的记忆作用域 id（project:<root> / site:<origin> / system）；缺省按 system 池处理。 */
+  memoryScope?: LooseOptional<MemoryScopeId>
   sessionLineage?: LooseOptional<SessionLineageContext>
   memory: MemoryApi
   knowledge: KnowledgeApi

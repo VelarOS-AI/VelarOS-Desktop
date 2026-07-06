@@ -122,6 +122,7 @@ function createToolContext(
       isBrowserModeActive: () => false,
       getBrowserSiteContext: () => null,
       hasActiveProjectRoot: () => true,
+      getActiveRootPath: () => null,
     } as any,
     workspaceDomainService: {} as any,
     workspaceKernelRegistry: {
@@ -160,7 +161,7 @@ test('ToolContext forwards workspace crew control hook when provided', () => {
   assert.equal(createToolContext('standard-open').workspaceCrew, undefined)
 })
 
-test('ToolContext scopes memory queries to the active workspace context', async () => {
+test('ToolContext scopes memory queries to the active session', async () => {
   const receivedOptions: unknown[] = []
   const memoryDomainService = {
     listMemories: async (options: unknown) => {
@@ -182,7 +183,6 @@ test('ToolContext scopes memory queries to the active workspace context', async 
     undefined,
     {
       sessionLineage,
-      workspaceContextId: 'ctx-alpha',
     },
     {
       memoryDomainService,
@@ -192,18 +192,70 @@ test('ToolContext scopes memory queries to the active workspace context', async 
   await context.memory.listMemories({ limit: 3 })
   await context.memory.searchMemories('alpha', { limit: 4 })
 
+  // 空间作用域：注入当前空间派生的 scope（无 space 声明 + 无项目根 → system 池）。
   assert.deepEqual(receivedOptions, [
     {
       limit: 3,
       sessionLineage,
-      workspaceContextId: 'ctx-alpha',
+      scope: 'system',
     },
     {
       limit: 4,
       sessionLineage,
-      workspaceContextId: 'ctx-alpha',
+      scope: 'system',
     },
   ])
+})
+
+test('memory-manager surface recalls all memories without a scope filter', async () => {
+  const receivedOptions: unknown[] = []
+  const memoryDomainService = {
+    listMemories: async (options: unknown) => {
+      receivedOptions.push(options)
+      return []
+    },
+    searchMemories: async (_query: string, options: unknown) => {
+      receivedOptions.push(options)
+      return []
+    },
+  }
+  const context = createToolContext(
+    'standard-open',
+    undefined,
+    { developerContext: 'memory-manager' },
+    { memoryDomainService }
+  )
+
+  await context.memory.listMemories({ limit: 3 })
+  await context.memory.searchMemories('alpha', { limit: 4 })
+
+  // 管理透镜：不注入 scope，跨所有空间可见。
+  assert.deepEqual(receivedOptions, [{ limit: 3 }, { limit: 4 }])
+})
+
+test('memory-manager surface bound to a folder scopes recall to its member sessions', async () => {
+  const receivedOptions: unknown[] = []
+  const memoryDomainService = {
+    listMemories: async (options: unknown) => {
+      receivedOptions.push(options)
+      return []
+    },
+    searchMemories: async (_query: string, options: unknown) => {
+      receivedOptions.push(options)
+      return []
+    },
+  }
+  const context = createToolContext(
+    'standard-open',
+    undefined,
+    { developerContext: 'memory-manager', memoryFolderSessionIds: ['member-1', 'member-2'] },
+    { memoryDomainService }
+  )
+
+  await context.memory.listMemories({ limit: 3 })
+
+  // 绑定文件夹的管理透镜：注入 sourceSessionIds，限到本文件夹产出 + 全局。
+  assert.deepEqual(receivedOptions, [{ limit: 3, sourceSessionIds: ['member-1', 'member-2'] }])
 })
 
 test('ToolContext scopes conversation retrieval by execution id', async () => {
@@ -233,9 +285,7 @@ test('ToolContext scopes conversation retrieval by execution id', async () => {
   const context = createToolContext(
     'standard-open',
     { executionId: 'execution-1' } as any,
-    {
-      workspaceContextId: 'ctx-alpha',
-    },
+    {},
     {
       contextRetrievalService,
     }
@@ -292,6 +342,7 @@ test('browser context switches tool categories into and out of browser mode', as
       isBrowserModeActive: () => !!browserContext,
       getBrowserSiteContext: () => browserContext,
       hasActiveProjectRoot: () => true,
+      getActiveRootPath: () => null,
       enterBrowserSiteContext: (_sessionId: string, url: string) => {
         browserContext = { url, workspaceRoot: '/tmp/browser-workspace' }
         return browserContext
@@ -399,6 +450,7 @@ test('ToolContext records only visible confirmation cards in session telemetry',
       isBrowserModeActive: () => false,
       getBrowserSiteContext: () => null,
       hasActiveProjectRoot: () => true,
+      getActiveRootPath: () => null,
     } as any,
     workspaceDomainService: {} as any,
     workspaceKernelRegistry: {
@@ -466,6 +518,7 @@ test('ToolContext ask-every-time mode confirms low-risk actions', async () => {
       isBrowserModeActive: () => false,
       getBrowserSiteContext: () => null,
       hasActiveProjectRoot: () => true,
+      getActiveRootPath: () => null,
     } as any,
     workspaceDomainService: {} as any,
     workspaceKernelRegistry: {
@@ -527,6 +580,7 @@ test('ToolContext requireManualApproval is never auto-approved, even in never-as
       isBrowserModeActive: () => false,
       getBrowserSiteContext: () => null,
       hasActiveProjectRoot: () => true,
+      getActiveRootPath: () => null,
     } as any,
     workspaceDomainService: {} as any,
     workspaceKernelRegistry: {
@@ -597,6 +651,7 @@ test('ToolContext remembers approved confirmation risk scopes within the session
       isBrowserModeActive: () => false,
       getBrowserSiteContext: () => null,
       hasActiveProjectRoot: () => true,
+      getActiveRootPath: () => null,
     } as any,
     workspaceDomainService: {} as any,
     workspaceKernelRegistry: {
@@ -682,6 +737,7 @@ test('ToolContext coalesces concurrent confirmation decisions with the same risk
       isBrowserModeActive: () => false,
       getBrowserSiteContext: () => null,
       hasActiveProjectRoot: () => true,
+      getActiveRootPath: () => null,
     } as any,
     workspaceDomainService: {} as any,
     workspaceKernelRegistry: {
@@ -754,6 +810,7 @@ test('ToolContext does not let remembered risk scopes bypass manual confirmation
       isBrowserModeActive: () => false,
       getBrowserSiteContext: () => null,
       hasActiveProjectRoot: () => true,
+      getActiveRootPath: () => null,
     } as any,
     workspaceDomainService: {} as any,
     workspaceKernelRegistry: {
@@ -829,6 +886,7 @@ test('system runCommand defaults to the host execution sandbox cwd', async () =>
       isBrowserModeActive: () => false,
       getBrowserSiteContext: () => null,
       hasActiveProjectRoot: () => false,
+      getActiveRootPath: () => null,
     } as any,
     workspaceDomainService: {} as any,
     workspaceKernelRegistry: {
@@ -930,6 +988,7 @@ test('ToolContext catalog-scope category listing exposes the full tool catalog',
       isBrowserModeActive: () => false,
       getBrowserSiteContext: () => null,
       hasActiveProjectRoot: () => false,
+      getActiveRootPath: () => null,
     } as any,
     workspaceDomainService: {} as any,
     workspaceKernelRegistry: {
@@ -1008,6 +1067,7 @@ test('ToolContext all-scope category listing is not narrowed by the current visi
       isBrowserModeActive: () => false,
       getBrowserSiteContext: () => null,
       hasActiveProjectRoot: () => true,
+      getActiveRootPath: () => null,
     } as any,
     workspaceDomainService: {} as any,
     workspaceKernelRegistry: {
@@ -1079,7 +1139,6 @@ test('ToolContext active context defaults to the current project root without ov
       grantedPermissions: [],
       windowId: 1,
       sessionId: 'session-1',
-      workspaceContextId: 'ctx-alpha',
       locale: 'zh-CN',
     },
     codingSession: {

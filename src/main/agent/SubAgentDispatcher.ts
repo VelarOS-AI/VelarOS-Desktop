@@ -206,15 +206,12 @@ function normalizeResumeIdentityString(value: LooseOptional<string>): string {
 /**
  * 解析子智能体派发/清理共用的 executionKey。
  *
- * 优先用 execution.executionId；缺省时回退到「会话 + workspace context」scope key，
- * 而非裸 sessionId——同一 chat session 的不同 workspace context 可以并行执行，
- * 裸 sessionId 会让两个并行执行共享信号量/派发计数，并在一方收尾时误杀另一方的子 Agent。
- * dispatch() 与 AgentRunner 的 clearExecution() 必须用同一函数，避免 key 漂移。
+ * 优先用 execution.executionId；缺省时回退到 sessionId。dispatch() 与 AgentRunner 的
+ * clearExecution() 必须用同一函数，避免 key 漂移导致误清其他执行的子 Agent。
  */
 function resolveSubAgentExecutionKey(args: {
   executionId?: LooseOptional<string>
   sessionId: string
-  workspaceContextId?: LooseOptional<string>
 }): string {
   const executionId = args.executionId?.trim()
   if (executionId) return executionId
@@ -290,7 +287,6 @@ class SubAgentDispatcher {
     const executionKey = resolveSubAgentExecutionKey({
       executionId: request.config.execution?.executionId,
       sessionId: request.parentCtx.sessionId,
-      workspaceContextId: request.config.workspaceContextId,
     })
     const dispatchMode = request.input.mode ?? 'sync'
     const requestedThreadId = request.input.threadId?.trim()
@@ -1428,7 +1424,6 @@ class SubAgentDispatcher {
       ownerExecutionId: resolveSubAgentExecutionKey({
         executionId: request.config.execution?.executionId,
         sessionId: parentCtx.sessionId,
-        workspaceContextId: request.config.workspaceContextId,
       }),
       ownerAgentId: threadId,
       ownerTaskId: title,

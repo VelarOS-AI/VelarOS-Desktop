@@ -104,6 +104,16 @@ const ToolCategoryDefinitions: Record<ToolCategoryId, ToolCategoryDefinition> = 
       defaultState: 'needs_setup',
     },
   },
+  scheduling: {
+    id: 'scheduling',
+    label: '定时任务管理',
+    description:
+      '查看、更新、启停、删除或立即运行已存在的定时任务，并查看其运行历史。创建新任务走通用能力里的确认卡。',
+    toolOs: {
+      domain: 'system',
+      defaultState: 'loadable',
+    },
+  },
   /**
    * 工作区一键总开关：不挂载具体工具，仅用于 tool_replace 一次展开为
    * workspace-inspect、workspace-edit、workspace-execute。

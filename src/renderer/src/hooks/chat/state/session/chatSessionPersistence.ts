@@ -44,6 +44,7 @@ import type {
 } from '../../runtime/models/chatTypes'
 
 import {
+  createFolder,
   createRuntimeState,
   createSession,
 } from './chatSessionFactories'
@@ -139,10 +140,30 @@ export function deriveFoldersFromSessions(
   return [...byId.values()]
 }
 
+export interface CreateEmptyFolderInChatStateResult {
+  state: ChatState
+  folder: ChatFolder
+}
+
+export function createEmptyFolderInChatState(
+  state: ChatState,
+  kind: ChatSessionKind
+): CreateEmptyFolderInChatStateResult {
+  const folder = createFolder({ kind })
+  return {
+    folder,
+    state: {
+      ...state,
+      folders: [folder, ...state.folders],
+      activeFolderId: folder.id,
+    },
+  }
+}
+
 /**
  * 用磁盘 folder 注册表恢复 folder 列表：注册表是元数据唯一真值；
  * 注册表缺失/损坏或有成员不在表内时，回退到 deriveFoldersFromSessions 分组兜底。
- * 成员引用按实际存在的会话收敛，空 folder 丢弃。
+ * 成员引用按实际存在的会话收敛；空 folder 仍保留，侧边栏可作为待添加工作区的容器。
  */
 export function restoreFoldersFromRegistry(
   registry: Nullable<ChatFolderRegistrySnapshot>,
@@ -175,7 +196,6 @@ export function restoreFoldersFromRegistry(
           : memberSessionIds[0] ?? '',
       }
     })
-    .filter((folder) => !folder.memberSessionIds.isEmpty)
 }
 
 function normalizeStoredChatProvider(value: unknown): Nullable<ChatProviderId> {
@@ -490,6 +510,42 @@ function resolveRestoredPendingInteraction(
   }
 }
 
+function normalizeRestoredHandoffSuggestion(
+  raw: unknown,
+  fallback: ChatSession['runtime']['handoffSuggestion']
+): ChatSession['runtime']['handoffSuggestion'] {
+  if (!raw || !isObject(raw)) return fallback
+
+  const source = raw as Partial<ChatSession['runtime']['handoffSuggestion']>
+  // 'armed' 是瞬态卡片状态，重载后不保留：看门会在仍降级时重新布防；其余状态与计数保留。
+  const status =
+    source.status === 'snoozed' || source.status === 'handed-off' ? source.status : 'idle'
+
+  return {
+    status,
+    compactionGenerations: isNumber(source.compactionGenerations)
+      ? Math.max(0, Math.floor(source.compactionGenerations))
+      : 0,
+    lastCompactionSourceCount: isNumber(source.lastCompactionSourceCount)
+      ? source.lastCompactionSourceCount
+      : null,
+    runwaySamples: isArray(source.runwaySamples)
+      ? source.runwaySamples.filter((value): value is number => isNumber(value)).slice(-8)
+      : [],
+    snoozedAtGenerations: isNumber(source.snoozedAtGenerations)
+      ? source.snoozedAtGenerations
+      : null,
+    snoozedAtMessageCount: isNumber(source.snoozedAtMessageCount)
+      ? source.snoozedAtMessageCount
+      : null,
+    armedCardId: null,
+    handedOffToFolderId: isNonBlankString(source.handedOffToFolderId)
+      ? source.handedOffToFolderId
+      : null,
+    updatedAt: isNumber(source.updatedAt) ? source.updatedAt : 0,
+  }
+}
+
 function normalizeRestoredRuntime(
   session: Pick<StoredChatSession, 'isStreaming' | 'runtime'>
 ): ChatSession['runtime'] {
@@ -518,6 +574,10 @@ function normalizeRestoredRuntime(
     },
     usageTelemetry: isArray(rawRuntime.usageTelemetry) ? rawRuntime.usageTelemetry : [],
     evidenceLedger: isArray(rawRuntime.evidenceLedger) ? rawRuntime.evidenceLedger : [],
+    handoffSuggestion: normalizeRestoredHandoffSuggestion(
+      rawRuntime.handoffSuggestion,
+      defaultRuntime.handoffSuggestion
+    ),
     lastContextUsageEstimate: normalizeRuntimeContextUsageEstimate(
       rawRuntime.lastContextUsageEstimate
     ),
@@ -1080,6 +1140,7 @@ export function restoreSessionFromDisk(stored: StoredChatSession): ChatSession {
         pureChatMode: stored.pureChatMode,
       }),
       isPinned: isTrue(stored.isPinned),
+      isMemberPinned: isTrue(stored.isMemberPinned),
       sidebarOrder: isFiniteNumber(stored.sidebarOrder) ? stored.sidebarOrder : null,
       title: storedTitle || derivedTitle,
       selectedProvider: normalizeStoredChatProvider(stored.selectedProvider),
@@ -1219,6 +1280,141 @@ export function setSidebarFolderPinned(
     sessions: state.sessions.map((session) =>
       session.folderId === folderId ? { ...session, isPinned } : session
     ),
+  }
+}
+
+export function setSidebarFolderMemberPinned(
+  state: ChatState,
+  memberSessionId: string,
+  isMemberPinned: boolean
+): ChatState {
+  return {
+    ...state,
+    sessions: state.sessions.map((session) =>
+      session.id === memberSessionId ? { ...session, isMemberPinned } : session
+    ),
+  }
+}
+
+export type SidebarFolderMemberMovePlacement = 'before' | 'after' | 'inside'
+
+export interface SidebarFolderMemberMoveRequest {
+  memberSessionId: string
+  targetFolderId: string
+  targetMemberSessionId?: LooseOptional<string>
+  placement?: SidebarFolderMemberMovePlacement
+}
+
+function resolveInsertedMemberIds(
+  memberIds: readonly string[],
+  memberSessionId: string,
+  targetMemberSessionId?: LooseOptional<string>,
+  placement: SidebarFolderMemberMovePlacement = 'inside'
+): string[] {
+  const next = memberIds.filter((id) => id !== memberSessionId)
+  const targetMemberId = targetMemberSessionId?.trim()
+  const targetIndex = targetMemberId ? next.indexOf(targetMemberId) : -1
+  const insertIndex =
+    targetIndex >= 0
+      ? targetIndex + (placement === 'after' ? 1 : 0)
+      : next.length
+  next.splice(insertIndex, 0, memberSessionId)
+  return next
+}
+
+function resolveMovedFolderActiveMemberId(
+  activeMemberSessionId: string,
+  memberSessionIds: readonly string[],
+  fallbackMemberSessionId: string
+): string {
+  if (memberSessionIds.includes(activeMemberSessionId)) return activeMemberSessionId
+  return memberSessionIds[0] ?? fallbackMemberSessionId
+}
+
+export function moveSidebarFolderMember(
+  state: ChatState,
+  request: SidebarFolderMemberMoveRequest
+): ChatState {
+  const memberSessionId = request.memberSessionId.trim()
+  const targetFolderId = request.targetFolderId.trim()
+  if (!memberSessionId || !targetFolderId) return state
+
+  const movingSession = state.sessions.find((session) => session.id === memberSessionId)
+  const sourceFolder = movingSession
+    ? state.folders.find((folder) => folder.id === movingSession.folderId)
+    : null
+  const targetFolder = state.folders.find((folder) => folder.id === targetFolderId)
+  if (!movingSession || !sourceFolder || !targetFolder) return state
+  if (sourceFolder.kind !== targetFolder.kind || movingSession.kind !== targetFolder.kind)
+    return state
+
+  const sourceMemberIds = sourceFolder.memberSessionIds.filter((id) => id !== memberSessionId)
+  const sameFolder = sourceFolder.id === targetFolder.id
+  const targetBaseMemberIds = sameFolder
+    ? sourceMemberIds
+    : targetFolder.memberSessionIds.filter((id) => id !== memberSessionId)
+  const targetMemberIds = resolveInsertedMemberIds(
+    targetBaseMemberIds,
+    memberSessionId,
+    request.targetMemberSessionId,
+    request.placement
+  )
+  if (
+    sameFolder &&
+    sourceFolder.memberSessionIds.length === targetMemberIds.length &&
+    sourceFolder.memberSessionIds.every((id, index) => id === targetMemberIds[index])
+  )
+    return state
+
+  const folders = state.folders.map((folder) => {
+    if (folder.id === sourceFolder.id && sameFolder) {
+      return {
+        ...folder,
+        memberSessionIds: targetMemberIds,
+        activeMemberSessionId: resolveMovedFolderActiveMemberId(
+          folder.activeMemberSessionId,
+          targetMemberIds,
+          memberSessionId
+        ),
+      }
+    }
+
+    if (folder.id === sourceFolder.id) {
+      return {
+        ...folder,
+        memberSessionIds: sourceMemberIds,
+        activeMemberSessionId: resolveMovedFolderActiveMemberId(
+          folder.activeMemberSessionId,
+          sourceMemberIds,
+          ''
+        ),
+      }
+    }
+
+    if (folder.id === targetFolder.id) {
+      return {
+        ...folder,
+        memberSessionIds: targetMemberIds,
+        activeMemberSessionId: memberSessionId,
+      }
+    }
+
+    return folder
+  })
+
+  const activeFolderId =
+    state.activeFolderId === sourceFolder.id &&
+    sourceFolder.activeMemberSessionId === memberSessionId
+      ? targetFolder.id
+      : state.activeFolderId
+
+  return {
+    ...state,
+    folders,
+    sessions: state.sessions.map((session) =>
+      session.id === memberSessionId ? { ...session, folderId: targetFolder.id } : session
+    ),
+    activeFolderId,
   }
 }
 

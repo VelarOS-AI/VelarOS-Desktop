@@ -73,7 +73,10 @@ export function ChatDebugPromptSection({ snapshot }: ChatDebugPromptSectionProps
               <Stack gap="xs">
                 <Paragraph spacing="none" className={styles.empty}>
                   {t('debug.actualRuntimeModel')} · {snapshot.roleRuntimeModel.provider} /{' '}
-                  {snapshot.roleRuntimeModel.model}
+                  {snapshot.roleRuntimeModel.providerModel || snapshot.roleRuntimeModel.model}
+                  {!!snapshot.roleRuntimeModel.providerModel &&
+                    snapshot.roleRuntimeModel.providerModel !== snapshot.roleRuntimeModel.model &&
+                    ` (${snapshot.roleRuntimeModel.model})`}
                 </Paragraph>
                 <Paragraph spacing="none" className={styles.empty}>
                   {t('debug.resolutionSource')} ·{' '}

@@ -6,7 +6,7 @@ import type { MemoryKind, MemoryRecord } from '@velaros/core/types'
  * 而不是某个项目或任务的具体上下文（那些走按需召回，不常驻）。
  */
 export const MemoryOverviewKinds: readonly MemoryKind[] = [
-  MemoryKinds.USER,
+  MemoryKinds.PREFERENCE,
   MemoryKinds.FEEDBACK,
   MemoryKinds.REFERENCE,
 ]
@@ -16,7 +16,7 @@ const DefaultMaxBytes = 8_000
 const DefaultSummaryMaxChars = 140
 
 const KindLabels: Record<string, string> = {
-  [MemoryKinds.USER]: 'user',
+  [MemoryKinds.PREFERENCE]: 'preference',
   [MemoryKinds.FEEDBACK]: 'feedback',
   [MemoryKinds.REFERENCE]: 'reference',
 }

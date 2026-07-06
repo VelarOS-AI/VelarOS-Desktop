@@ -2,6 +2,7 @@ import type { ModelMessage } from 'ai'
 
 import type { ContextPayloadStore, ToolCapabilityPage } from '@velaros/agent-runtime'
 import type { Logger } from '@velaros/core/logger'
+import type { MemoryScopeId } from '@velaros/core/memory/memoryScope'
 import type {
   AgentDelegationContract,
   AgentDeveloperContext,
@@ -60,6 +61,7 @@ import type { ToolKnowledgeApi } from './context/KnowledgeContextTypes'
 import type { ToolMemoryApi } from './context/MemoryContextTypes'
 import type { ToolRoleApi } from './context/RoleContextTypes'
 import type { ToolRuntimeApi } from './context/RuntimeContextTypes'
+import type { ToolSchedulingApi } from './context/SchedulingContextTypes'
 import type { ToolSystemApi } from './context/SystemContextTypes'
 import type { ToolBrowserApi } from './ToolBrowserTypes'
 
@@ -80,6 +82,7 @@ export type { ToolKnowledgeApi } from './context/KnowledgeContextTypes'
 export type { ToolMemoryApi } from './context/MemoryContextTypes'
 export type { ToolRoleApi } from './context/RoleContextTypes'
 export type { ToolRuntimeApi } from './context/RuntimeContextTypes'
+export type { ToolSchedulingApi } from './context/SchedulingContextTypes'
 export type { ToolSystemApi } from './context/SystemContextTypes'
 export type { BrowserPageState, ToolBrowserApi, ToolBrowserRuntimeApi } from './ToolBrowserTypes'
 export type {
@@ -300,8 +303,8 @@ export interface ToolContext {
   windowId: number
   /** 当前 source session id。 */
   sessionId: string
-  /** 当前工作区上下文 id；用于同一 session 内隔离 workspace-scoped memory 与检索。 */
-  workspaceContextId?: LooseOptional<string>
+  /** 当前空间派生的记忆作用域 id（project:<root> / site:<origin> / system）。 */
+  memoryScope?: LooseOptional<MemoryScopeId>
   /** 当前可见 session 历史的分支/检查点血缘。 */
   sessionLineage?: LooseOptional<SessionLineageContext>
   /** 当前 UI/执行语言。 */
@@ -344,6 +347,8 @@ export interface ToolContext {
   browser: ToolBrowserApi
   /** 系统 API。 */
   system: ToolSystemApi
+  /** 定时任务管理 API；后台/测试上下文未注入 scheduler 时为空。 */
+  scheduling?: ToolSchedulingApi
   /** 桌面控制（Computer Use）API。 */
   computer: ToolComputerApi
   /** 委派治理 API。 */

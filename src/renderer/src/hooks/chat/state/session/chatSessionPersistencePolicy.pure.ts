@@ -117,8 +117,10 @@ function buildWorkspaceContextFingerprint(
 ): Record<string, unknown> {
   return {
     id: context.id,
+    folderId: context.folderId,
     title: context.title,
     isPinned: context.isPinned,
+    isMemberPinned: context.isMemberPinned,
     sidebarOrder: context.sidebarOrder,
     space: context.space,
     rootPath: context.rootPath,
