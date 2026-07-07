@@ -123,18 +123,23 @@ const globalMessageApi: GlobalMessageApi = {
 
 export function GlobalMessageProvider({
   children,
+  semanticIconColors = true,
 }: {
   children: React.ReactNode
+  semanticIconColors?: boolean
 }): React.ReactElement {
   // API 是无状态的 —— sonner 通过模块级 store 派发，不需要重新绑定到 React 树。
   // 仍包一层 Context，是为了维持 `useGlobalMessage()` 的"必须在 Provider 内"契约和测试桩点。
   const api = useMemo(() => globalMessageApi, [])
+  const toasterClassName = semanticIconColors
+    ? 'velar-toast-region velar-toast-region-semantic-icons'
+    : 'velar-toast-region'
 
   return (
     <GlobalMessageContext.Provider value={api}>
       {children}
       <Toaster
-        className="velar-toast-region"
+        className={toasterClassName}
         position="top-right"
         offset={{
           top: 'calc(var(--velar-topbar-height, 44px) + 8px)',

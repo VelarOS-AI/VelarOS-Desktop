@@ -2,7 +2,7 @@
  * 定时任务 schedule 的纯函数转换层。
  *
  * 把 {@link ScheduledTaskSchedule} 与「表单字段」之间互相转换，并生成人类可读摘要。
- * 全部为纯函数，便于在 src/test/renderer 下脱离 React 单测。
+ * 全部为纯函数，便于在脱离 React 的环境中复用。
  */
 import { RRule } from 'rrule'
 

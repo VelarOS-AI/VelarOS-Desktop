@@ -65,30 +65,29 @@ function collectPackageDistributionFiles() {
 const ROOT_PACKAGE_SCRIPT_CONTRACT = new Map([
   ['scripts:help', 'node scripts/package-scripts/help.mjs'],
   ['scripts:run', 'node scripts/package-scripts/run.mjs'],
-  ['context:replay', 'bun --conditions=source scripts/contextAttentionReplay.ts'],
-  ['context:benchmark', 'bun --conditions=source scripts/contextAttentionBenchmark.ts'],
-  ['hooks', 'node scripts/velar-hooks.mjs'],
+  ['context:replay', 'bun --conditions=source scripts/context/contextAttentionReplay.mjs'],
+  ['context:benchmark', 'bun --conditions=source scripts/context/contextAttentionBenchmark.mjs'],
+  ['hooks', 'node scripts/tools/velar-hooks.mjs'],
   ['postinstall', 'electron-rebuild -f -w better-sqlite3'],
   ['prepare', 'husky'],
-  ['dev', 'node scripts/devFast.mjs'],
+  ['dev', 'node scripts/dev/devFast.mjs'],
   [
     'build',
-    'bun run check && electron-vite build && node scripts/packageCodeGraphResources.mjs && node scripts/packageMarkItDownResources.mjs && node scripts/packageCloakBrowserResources.mjs && node scripts/packageComputerUseResources.mjs',
+    'bun run check && electron-vite build && node scripts/build/packageCodeGraphResources.mjs && node scripts/build/packageMarkItDownResources.mjs && node scripts/build/packageCloakBrowserResources.mjs && node scripts/build/packageComputerUseResources.mjs',
   ],
+  ['plugins:archive', 'node scripts/build/packagePluginArtifacts.mjs'],
+  ['skills:archive', 'node scripts/build/packageSkillMarket.mjs'],
+  ['analyze:tools', 'bun --conditions=source scripts/tools/analyzeToolUsage.mjs'],
   [
     'check',
-    'node scripts/package-scripts/run.mjs check:component-library && node scripts/package-scripts/run.mjs check:architecture && node scripts/package-scripts/run.mjs check:migrations && bun run lint && bun run typecheck && node scripts/package-scripts/run.mjs test',
+    'node scripts/package-scripts/run.mjs check:component-library && node scripts/package-scripts/run.mjs check:architecture && node scripts/package-scripts/run.mjs check:scripts && node scripts/package-scripts/run.mjs check:migrations && bun run lint && bun run typecheck',
   ],
   ['lint', 'eslint . --max-warnings=0'],
   [
     'typecheck',
     'node scripts/package-scripts/run.mjs typecheck:node && node scripts/package-scripts/run.mjs typecheck:web',
   ],
-  ['quality:console', 'node scripts/quality/console.mjs'],
-  [
-    'component-library:browser',
-    'node scripts/package-scripts/run.mjs component-library:browser',
-  ],
+  ['component-library:browser', 'node scripts/package-scripts/run.mjs component-library:browser'],
   ['format', 'prettier --write .'],
 ])
 

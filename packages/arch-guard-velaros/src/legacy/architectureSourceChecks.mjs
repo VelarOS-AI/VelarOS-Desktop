@@ -355,7 +355,6 @@ function checkMainDirectFileSystemBoundary(file, imports, report) {
 function isTestSourceFile(file) {
   const relativeFile = normalizePathSeparators(relative(ROOT_DIR, file))
   return (
-    relativeFile.startsWith('src/test/') ||
     relativeFile.includes('/__tests__/') ||
     /\.(?:test|spec)\.(?:ts|tsx)$/.test(relativeFile)
   )

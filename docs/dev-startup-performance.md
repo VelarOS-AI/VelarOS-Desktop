@@ -39,7 +39,7 @@ out/main/index.js 15,130.45 kB │ map: 23,071.44 kB
 bun run scripts:run dev:main-build
 # electron main/preload built with esbuild in 50-110ms
 
-node scripts/devElectronSmoke.mjs
+node scripts/dev/devElectronSmoke.mjs
 # Electron renderer loaded: http://localhost:520x/...
 # Electron dev smoke passed
 ```
@@ -51,7 +51,7 @@ node scripts/devElectronSmoke.mjs
 默认 `bun run dev` 已切到：
 
 ```bash
-node scripts/devFast.mjs
+node scripts/dev/devFast.mjs
 ```
 
 它做三件事：

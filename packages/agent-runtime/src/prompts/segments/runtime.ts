@@ -115,26 +115,6 @@ function createRuntimePromptSegments(snapshot: RuntimePromptSnapshot): PromptSeg
 
   return [
     createTextPromptSegment({
-      id: 'runtime.development-tool-quality-p0',
-      label: 'Development Tool Quality P0',
-      stability: 'dynamic',
-      source: 'runtime',
-      priority: PromptSegmentPriority.developmentP0,
-      when: () => snapshot.agentSurfaceId === 'dev-workbench',
-      text:
-        snapshot.runProfile === 'tiny'
-          ? 'DEV 控制台：工具异常（连续失败、null/空、无 error/reason、schema/描述不清）先向用户说明并归因；系统 bug 才停，模型决策问题说明原因后继续。'
-          : [
-              'DEV 控制台 P0：工具异常先归因。',
-              '- 触发：连续失败、null/空且无 error/reason、schema/参数类型不符、描述/示例不清、可用性/挂载不一致、错误不可定位。',
-              '- 先告知用户“工具/系统能力需要优化”，列工具/链路、入参/复现、实际/期望，并判断根因属于系统/运行态 bug 还是模型自己的调用决策问题。',
-              '- 若是系统/运行态 bug：说明建议修复位置和恢复条件，停止依赖该问题工具的原任务，等待修复或用户确认。',
-              '- 若是模型决策问题：说明当时为什么这么调用或编排，然后用修正后的流程继续推进；禁止沉默绕过、猜测或手工复制结果。',
-              '- 用户改目标为修工具时才修；优先修统一注册/分发/参数校验/错误包装，不逐个打补丁。',
-              '- 非阻断：主动审计系统提示词质量；若发现任何影响理解、一致性、执行效率、成本或可靠性的问题（包括但不限于看不懂、冗余、冲突、废话、过度约束、缺少边界、优先级不清、容易误导），不影响任务推进；最终总结给“提示词优化建议”，说明问题位置/类型、影响、修改建议和预期收益。',
-            ].join('\n'),
-    }),
-    createTextPromptSegment({
       id: 'runtime.session',
       label: 'Session Runtime',
       stability: 'dynamic',

@@ -36,7 +36,7 @@
   width: 34px;
   height: 3px;
   border-radius: 999px;
-  background: var(--foreground);
+  background: var(--primary);
   transform: translateX(-50%);
 }
 

@@ -21,7 +21,6 @@ import {
   PushPinSimpleSlashIcon,
   TrashIcon,
 } from '@phosphor-icons/react'
-import { useNavigate } from 'react-router-dom'
 
 import { type WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import type { TimerLease } from '@velaros/core/utils/TimerScope'
@@ -99,7 +98,6 @@ function hasTransferType(event: DragEvent<HTMLElement>, type: string): boolean {
 
 export function SidebarSessionList({ control }: SidebarSessionListProps): ReactElement {
   const { t } = useI18n()
-  const navigate = useNavigate()
   const timers = useTimerScope('SidebarSessionList')
   const {
     collapsed,
@@ -130,6 +128,8 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
   const folderDragStateRef = useRef<Nullable<FolderDragState>>(null)
   const [memberDragState, setMemberDragState] = useState<Nullable<MemberDragState>>(null)
   const memberDragStateRef = useRef<Nullable<MemberDragState>>(null)
+  const [activeFolderTitleMarqueeId, setActiveFolderTitleMarqueeId] =
+    useState<Nullable<string>>(null)
   const addMenuCloseTimerRef = useRef<Nullable<TimerLease>>(null)
   const [keyboardNavigationActive, setKeyboardNavigationActive] = useState(false)
   const [transientKeyboardNavigationActive, setTransientKeyboardNavigationActive] = useState(false)
@@ -194,6 +194,15 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
       cancelAddMenuClose()
       setAddMenu(null)
       actions.onAddWorkspaceToFolder(folderId, space)
+    },
+    [actions, cancelAddMenuClose]
+  )
+
+  const openFolderMemory = useCallback(
+    (folderId: string): void => {
+      cancelAddMenuClose()
+      setAddMenu(null)
+      actions.onOpenFolderMemory(folderId)
     },
     [actions, cancelAddMenuClose]
   )
@@ -625,9 +634,7 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
 
   const renderFolderGroup = (group: (typeof folderGroups)[number]): ReactElement => {
     const folderCollapsed = collapsedFolderIds.has(group.folderId)
-    const folderTitle =
-      group.title.trim() ||
-      (group.kind === 'dev' ? t('sidebar.newDevSession') : t('sidebar.newConversationTitle'))
+    const folderTitle = group.title.trim() || t('sidebar.newConversationTitle')
     const folderHasActiveMember = group.folderId === activeSessionId
 
     return (
@@ -670,6 +677,8 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
           draggable
           title={t('sidebar.reorderFolder')}
           onDragStart={(event) => beginFolderDrag(event, group.folderId)}
+          onMouseEnter={() => setActiveFolderTitleMarqueeId(group.folderId)}
+          onMouseLeave={() => setActiveFolderTitleMarqueeId(null)}
         >
           <Button
             {...{
@@ -694,7 +703,11 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
               <DotsSixVerticalIcon className={styles.sessionFolderDragIcon} />
             </span>
             <FolderSimpleIcon className={styles.sessionFolderGlyphIcon} />
-            <SidebarMarqueeTitle className={styles.sessionFolderTitle} title={folderTitle}>
+            <SidebarMarqueeTitle
+              className={styles.sessionFolderTitle}
+              title={folderTitle}
+              active={activeFolderTitleMarqueeId === group.folderId}
+            >
               {folderTitle}
             </SidebarMarqueeTitle>
           </Button>
@@ -721,20 +734,6 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
               ) : (
                 <PushPinSimpleIcon className={styles.sessionActionIcon} />
               )}
-            </IconButton>
-
-            <IconButton
-              label={t('sidebar.folderMemory')}
-              size="icon-sm"
-              variant="ghost"
-              className={styles.sessionAction}
-              draggable={false}
-              onClick={(event) => {
-                event.stopPropagation()
-                void navigate(`/memory?folder=${encodeURIComponent(group.folderId)}`)
-              }}
-            >
-              <DatabaseIcon className={styles.sessionActionIcon} />
             </IconButton>
 
             <IconButton
@@ -841,7 +840,6 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
         activeMemberSessionId={activeMemberSessionId}
         onOpenChange={setSearchOpen}
         onNavigateChat={actions.onNavigateChat}
-        onNavigateDev={actions.onNavigateDev}
         onSelectSession={actions.onSelectSession}
       />
 
@@ -889,6 +887,16 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
                   </button>
                 )
               })}
+              <button
+                type="button"
+                className={styles.folderAddItem}
+                aria-label={t('sidebar.folderMemory')}
+                title={t('sidebar.folderMemory')}
+                onClick={() => openFolderMemory(addMenu.folderId)}
+              >
+                <DatabaseIcon className={styles.sessionActionIcon} />
+                <span className={styles.folderAddItemTip}>{t('sidebar.folderMemory')}</span>
+              </button>
             </div>,
             document.body
           )

@@ -14,12 +14,13 @@ import type {
   SystemBackgroundTaskRecord,
 } from '@velaros/core/types'
 
-import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
 import { useChatSessionList } from '@hooks/chat/runtime/hooks/useChat'
+import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
+
+import { getSidebarBackgroundTaskSessionIds } from '../models/backgroundTaskPresentation'
 
 import { useBackgroundTasks } from './useBackgroundTasks'
 import { useScheduledTasks } from './useScheduledTasks'
-import { getSidebarBackgroundTaskSessionIds } from '../models/backgroundTaskPresentation'
 
 export interface TasksPageModel {
   scheduled: {
@@ -29,6 +30,7 @@ export interface TasksPageModel {
     updateTask: (input: ScheduledTaskUpdateInput) => Promise<boolean>
     deleteTask: (id: string) => Promise<boolean>
     runNow: (id: string) => Promise<boolean>
+    terminateRun: (id: string) => Promise<boolean>
     listRuns: (taskId: string, limit?: number) => Promise<ScheduledTaskRun[]>
   }
   background: {
@@ -71,6 +73,7 @@ export function useTasksPageModel(): TasksPageModel {
       updateTask: scheduled.updateTask,
       deleteTask: scheduled.deleteTask,
       runNow: scheduled.runNow,
+      terminateRun: scheduled.terminateRun,
       listRuns: scheduled.listRuns,
     },
     background: {

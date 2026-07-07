@@ -97,6 +97,14 @@
     inset 0 -2px 0 color-mix(in srgb, var(--primary) 76%, transparent);
 }
 
+.segmentActive .segmentGlyph {
+  color: var(--primary);
+}
+
+.segmentActive .segmentChevron {
+  color: color-mix(in srgb, var(--primary) 78%, transparent);
+}
+
 .segmentGlyph {
   display: inline-flex;
   flex: 0 0 auto;

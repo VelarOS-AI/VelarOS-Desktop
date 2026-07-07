@@ -58,7 +58,7 @@ function compactSkillPromptText(text: string): string {
 }
 
 function getReadableRoleSkills(snapshot: RuntimePromptSnapshot): AgentSkillDescriptor[] {
-  return snapshot.availableSkills.filter((skill) => skill.sourceKind !== 'builtin')
+  return snapshot.availableSkills.filter((skill) => !skill.id.startsWith('builtin-role:'))
 }
 
 function formatReadableRoleSkills(skills: AgentSkillDescriptor[]): string {
@@ -69,7 +69,7 @@ function formatReadableRoleSkills(skills: AgentSkillDescriptor[]): string {
       '用 tool_read({ ids: ["skill:<id>"], detail: "full" }) 读取。',
     ].join(''),
     '- 不要猜技能正文或不存在的 id；没有读取前只把这里当作索引。',
-    '- 首次加载某技能会弹出确认卡征求用户同意；用户拒绝后不要重试读取，改用其他方式继续。',
+    '- 首次读取某技能会弹出确认卡征求用户同意；用户拒绝后不要重试读取，改用其他方式继续。',
   ]
 
   skills.slice(0, 12).forEach((skill) => {

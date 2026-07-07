@@ -1,3 +1,4 @@
+// 用途：检查组件库公开 API、文档和示例是否保持同步。
 import { spawnSync } from 'node:child_process'
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { dirname, extname, relative, resolve, sep } from 'node:path'

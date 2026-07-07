@@ -79,13 +79,7 @@ define shared DTOs, preload channels or main-process behavior.
 - If a backend/preload contract changes, adapt it in the matching `*IpcEffects.ts`
   file before changing hook call sites.
 
-## Test Anchors
+## Verification Anchors
 
-- `src/test/renderer/hooks/chatStore.test.ts`
-- `src/test/renderer/hooks/chatRuntimeLifecycle.test.ts`
-- `src/test/renderer/hooks/chatStreamPacer.test.ts`
-- `src/test/renderer/features/streamPaceBudget.test.ts`
-- `src/test/renderer/hooks/ChatStreamEventApplicator.test.ts`
-- `src/test/renderer/hooks/chatStreamingEventModel.test.ts`
-- `src/test/renderer/hooks/chatStreamingPendingState.test.ts`
-- `src/test/shared/chatStream.test.ts`
+- `bun run scripts:run check:architecture`
+- `bun run typecheck`

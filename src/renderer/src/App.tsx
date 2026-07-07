@@ -22,6 +22,7 @@ import {
   isStandaloneWorkbenchRoute,
 } from '@utils/workbench/workbenchRoute.utils'
 import {
+  canRenderPageForRuntimeSession,
   DefaultPagePath,
   getPageDefinition,
   getPageDefinitionForSessionKind,
@@ -64,7 +65,7 @@ function preloadChatPageRoute(): Promise<unknown> {
 }
 
 function isPageSessionKind(kind: string): kind is PageSessionKind {
-  return kind === 'chat' || kind === 'dev'
+  return kind === 'chat'
 }
 
 function App(): ReactElement {
@@ -113,7 +114,7 @@ function StandaloneWorkbenchApp({
   lockedProjectRootPath: Nullable<string>
 }): ReactElement {
   return (
-    <GlobalMessageProvider>
+    <GlobalMessageProvider semanticIconColors={false}>
       <Routes>
         <Route
           path={getPagePath('workbench')}
@@ -148,10 +149,7 @@ function MainApp(): ReactElement {
   const pageDefinition = getPageDefinition(page)
   const isChatPage = page === 'chat'
   const pageGateContext: PageGateContext = { debugFeaturesEnabled }
-  const devWorkbenchEnabled = isPageVisible(getPageDefinition('devWorkbench'), pageGateContext)
-  const isDevWorkbenchPage =
-    page === 'devWorkbench' && devWorkbenchEnabled && chatShellSession.currentSessionKind === 'dev'
-  const isBrowserLayoutCapablePage = isChatPage || isDevWorkbenchPage
+  const isBrowserLayoutCapablePage = isChatPage
   const pageTransitionSignal = isBrowserLayoutCapablePage
     ? `${location.pathname}:${chatShellSession.currentSessionId}`
     : location.pathname
@@ -262,7 +260,7 @@ function MainApp(): ReactElement {
     }
 
     // 仅让 URL 跟随会话类型，避免反向改 kind；首屏恢复会话时常用 navigate 规避路由竞态。
-    if (pageDefinition.sessionKind && chatShellSession.currentSessionKind !== pageDefinition.sessionKind) {
+    if (!canRenderPageForRuntimeSession(pageDefinition, chatShellSession.currentSessionKind)) {
       const sessionPageDefinition = isPageSessionKind(chatShellSession.currentSessionKind)
         ? getPageDefinitionForSessionKind(chatShellSession.currentSessionKind)
         : null
@@ -381,7 +379,7 @@ function MainApp(): ReactElement {
   }
 
   return (
-    <GlobalMessageProvider>
+    <GlobalMessageProvider semanticIconColors={page !== 'workbench'}>
       <AppShell
         sidebarCollapsed={sidebarCollapsed}
         sidebar={

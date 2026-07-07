@@ -36,7 +36,6 @@ interface SidebarSessionSearchDialogProps {
   activeMemberSessionId: string
   onOpenChange: (open: boolean) => void
   onNavigateChat: () => void
-  onNavigateDev: () => void
   onSelectSession: (sessionId: string, memberSessionId?: LooseOptional<string>) => void
 }
 
@@ -79,14 +78,11 @@ export function SidebarSessionSearchDialog({
   activeMemberSessionId,
   onOpenChange,
   onNavigateChat,
-  onNavigateDev,
   onSelectSession,
 }: SidebarSessionSearchDialogProps): ReactElement {
   const { locale, t } = useI18n()
   const chatFallbackTitle = t('sidebar.newChat')
-  const devFallbackTitle = t('sidebar.newDevSession')
   const chatKindLabel = t('common.chat')
-  const devKindLabel = t('sidebar.devSessionBadge')
   const {
     query,
     setQuery,
@@ -99,22 +95,16 @@ export function SidebarSessionSearchDialog({
     sessions,
     sessionKind,
     chatFallbackTitle,
-    devFallbackTitle,
     chatKindLabel,
-    devKindLabel,
   })
 
   const handleSelectSession = useCallback(
     (session: ChatSessionListItem, memberSessionId?: LooseOptional<string>): void => {
       onSelectSession(session.id, memberSessionId ?? session.memberSessionId)
-      if (session.kind === 'dev') {
-        onNavigateDev()
-      } else {
-        onNavigateChat()
-      }
+      onNavigateChat()
       onOpenChange(false)
     },
-    [onNavigateChat, onNavigateDev, onOpenChange, onSelectSession]
+    [onNavigateChat, onOpenChange, onSelectSession]
   )
 
   const handleSelectGroup = useCallback(
@@ -125,14 +115,10 @@ export function SidebarSessionSearchDialog({
       }
 
       onSelectSession(view.group.sessionId)
-      if (view.group.kind === 'dev') {
-        onNavigateDev()
-      } else {
-        onNavigateChat()
-      }
+      onNavigateChat()
       onOpenChange(false)
     },
-    [handleSelectSession, onNavigateChat, onNavigateDev, onOpenChange, onSelectSession]
+    [handleSelectSession, onNavigateChat, onOpenChange, onSelectSession]
   )
 
   // 三种互斥状态：浏览（空查询）/ 搜索中 / 已出结果，避免“搜索中”与列表同时呈现。
@@ -209,11 +195,6 @@ export function SidebarSessionSearchDialog({
                             <Text className={styles.sessionSearchResultTitle} truncate>
                               {view.title}
                             </Text>
-                            {view.group.kind === 'dev' && (
-                              <span className={styles.sessionSearchKindBadge}>
-                                {devKindLabel}
-                              </span>
-                            )}
                           </span>
                           <span className={styles.sessionSearchTimeRow}>
                             <span className={styles.sessionSearchTimeText}>{timeRange}</span>
@@ -272,11 +253,6 @@ export function SidebarSessionSearchDialog({
                             <Text className={styles.sessionSearchResultTitle} truncate>
                               {title}
                             </Text>
-                            {session.kind === 'dev' && (
-                              <span className={styles.sessionSearchKindBadge}>
-                                {devKindLabel}
-                              </span>
-                            )}
                           </span>
                           <span className={styles.sessionSearchTimeRow}>
                             <span className={styles.sessionSearchTimeText}>{timeRange}</span>

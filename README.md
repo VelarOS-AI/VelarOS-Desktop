@@ -49,12 +49,11 @@ velaros system tools list
 velaros browser tools list
 velaros office tools list
 velaros memory tools list
-velaros quality select --json
 velaros agent manifest --json
 velaros agent status --workspace-root . --json
 ```
 
-各工具包也保留自己的包级 CLI，例如 `velaros-system`、`velaros-browser`、`velaros-office` 和 `velaros-memory`。质量与 Agent 能力优先通过 `velaros quality ...` 与 `velaros agent ...` 使用；旧的 Agent / dev-workbench 脚本入口不再保留。
+各工具包也保留自己的包级 CLI，例如 `velaros-system`、`velaros-browser`、`velaros-office` 和 `velaros-memory`。Agent 观测能力通过 `velaros agent ...` 使用；旧的 Agent / dev-workbench 脚本入口不再保留。
 
 ## WebStorm Tailwind 进程风暴
 

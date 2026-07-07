@@ -56,13 +56,12 @@ export type ChatPromptFeatureId =
   | 'html-artifact'
   | 'widget'
 
-export type AgentDeveloperContext = 'dev-workbench' | 'memory-manager'
+export type AgentDeveloperContext = 'memory-manager'
 
 export type AgentSurfaceId =
   | 'chat'
   | 'memory-manager'
   | 'workbench-ai'
-  | 'dev-workbench'
   | 'browser-control'
 
 export interface PromptSegmentTrace {

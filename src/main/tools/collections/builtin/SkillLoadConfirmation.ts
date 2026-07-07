@@ -22,13 +22,13 @@ function buildSkillLoadConfirmationMessage(skill: {
     `技能：${skill.label}（${skill.id}）`,
     ...(skill.description ? [`用途：${skill.description}`] : []),
     '',
-    '模型判断该技能与当前任务相关，希望加载其完整内容到本轮上下文。',
-    '同意后本会话内再次加载同一技能不再询问；拒绝后模型会不使用该技能继续。',
+    '模型判断该技能与当前任务相关，希望读取其完整正文。',
+    '同意后本会话内再次读取同一技能不再询问；拒绝后模型会不使用该技能继续。',
   ].join('\n')
 }
 
 /**
- * 模型自动加载技能前的用户确认：
+ * 模型自动读取技能前的用户确认：
  * 用户通过 / 显式选中的技能免确认；同一技能本会话批准一次后自动放行（riskScope）。
  * 返回被拒绝的技能页 id 集合。
  */
@@ -37,7 +37,7 @@ async function confirmAutoLoadedSkillPages(
   ids: readonly string[]
 ): Promise<Set<string>> {
   const denied = new Set<string>()
-  if (!ctx.execution) return denied
+  const execution = ctx.execution!
 
   for (const id of ids) {
     const skillId = readSkillPageId(id)
@@ -45,10 +45,10 @@ async function confirmAutoLoadedSkillPages(
     if (ctx.skills?.isSkillSelected?.(skillId)) continue
 
     const skill = ctx.skills?.readRoleSkill?.(skillId)
-    // 内置技能本来就常驻系统提示，读取不需要确认。
+    // 内置技能属于系统能力，读取不需要额外确认。
     if (!skill || skill.descriptor.sourceKind === 'builtin') continue
 
-    const decision = await ctx.execution.awaitConfirmationDecision(
+    const decision = await execution.awaitConfirmationDecision(
       buildSkillLoadConfirmationMessage({
         label: skill.descriptor.label,
         id: skillId,

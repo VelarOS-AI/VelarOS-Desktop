@@ -17,6 +17,7 @@ import {
   SystemDefaultEditorSystemId,
 } from '@shared/constants/defaultEditor'
 import { getSystemDefaultEditorIconDataUrl } from '@shared/constants/defaultEditorIcons'
+import type { ThinkingTranslationSettingsCardProps } from '@components/business/model'
 import type {
   DefaultEditorSelectOption,
   ProjectDiscoveryRootItem,
@@ -158,6 +159,7 @@ export interface UseSystemSettingsReturn {
   }
   advancedRuntime: {
     title: string
+    autoTranslateThinking: ThinkingTranslationSettingsCardProps
     autoMemoryEnabled: {
       label: string
       hint: string
@@ -340,6 +342,7 @@ export function useSystemSettings(): UseSystemSettingsReturn {
   } =
     useRendererPreferences()
   const systemConfig = useSystemConfig()
+  const { thinking } = systemConfig.modelProvider
   const { config: browserConfig, setConfig: setBrowserConfig } = systemConfig.browser
   const { config: advancedRuntime, setConfig: setAdvancedRuntimeConfig } =
     systemConfig.advancedRuntime
@@ -496,6 +499,16 @@ export function useSystemSettings(): UseSystemSettingsReturn {
     },
     advancedRuntime: {
       title: t('settings.advancedRuntimeLabel'),
+      autoTranslateThinking: {
+        copy: {
+          autoTranslateLabel: t('settings.thinkingAutoTranslateLabel'),
+          autoTranslateHint: t('settings.thinkingAutoTranslateHint'),
+        },
+        autoTranslateThinking: thinking.autoTranslateThinking,
+        onAutoTranslateThinkingChange: (enabled) => {
+          void thinking.setAutoTranslateThinking(enabled)
+        },
+      },
       autoMemoryEnabled: {
         label: t('settings.autoMemoryEnabledLabel'),
         hint: t('settings.autoMemoryEnabledHint'),

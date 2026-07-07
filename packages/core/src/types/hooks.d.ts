@@ -1,0 +1,142 @@
+import type { ChatPromptFeatureId } from './agent';
+import type { RunProfileSelectionId } from './runProfile';
+import type { ChatProviderId } from './system';
+import type { ReasoningLevel } from './team';
+export type VelarHookEventKind = 'chat.send.accepted' | 'chat.abort.requested' | 'session.created' | 'session.saved' | 'session.loaded' | 'session.deleted' | 'execution.agent' | 'execution.state' | 'execution.debug' | 'command.received' | 'command.accepted' | 'command.completed' | 'command.rejected' | 'command.failed';
+export type VelarHookCommandKind = 'send_task' | 'abort_session' | 'provide_guidance' | 'get_status' | 'get_transcript' | 'get_debug' | 'resolve_confirmation' | 'get_runtime_status' | 'wait_for_idle' | 'list_sessions';
+export interface VelarHookEvent {
+    id: string;
+    sequence: number;
+    timestamp: number;
+    kind: VelarHookEventKind;
+    source: string;
+    sessionId?: string;
+    executionId?: string;
+    payload: Record<string, unknown>;
+}
+export type VelarHookEventInput = Omit<VelarHookEvent, 'id' | 'sequence' | 'timestamp'> & {
+    id?: string;
+    timestamp?: number;
+};
+export interface VelarHookEventQuery {
+    afterSequence?: number;
+    limit?: number;
+    sessionId?: string;
+    kinds?: VelarHookEventKind[];
+}
+export interface VelarHookSnapshot {
+    events: VelarHookEvent[];
+    nextSequence: number;
+    droppedBeforeSequence: number;
+}
+interface VelarHookBaseCommand {
+    id?: string;
+    source?: string;
+    sessionId: string;
+    metadata?: Record<string, unknown>;
+}
+/**
+ * send_task 可选的发送配置覆盖：让外部 hook 像 UI composer 一样指定本次请求的运行参数。
+ * 省略的字段回落到目标 session/workspace 上下文的默认值。非法值由后端 resolveChatSendRequest 兜底校验。
+ */
+export interface VelarHookSendTaskConfig {
+    /** 思考力度 5 档（off/low/medium/high/ultra）。 */
+    reasoningLevel?: ReasoningLevel;
+    /** 运行模式（工具面/提示词预算/上下文窗口）。 */
+    runProfile?: RunProfileSelectionId;
+    /** 指定 provider（不指定用上下文已选 provider）。 */
+    provider?: ChatProviderId;
+    /** 指定模型（不指定用上下文已选模型）。 */
+    model?: string;
+    /** 提示词特性开关。 */
+    promptFeatures?: ChatPromptFeatureId[];
+    /** 目标导向模式。 */
+    goalMode?: boolean;
+    /** 纯聊天模式（与 space 正交）。 */
+    pureChatMode?: boolean;
+}
+export interface VelarHookSendTaskCommand extends VelarHookBaseCommand {
+    kind: 'send_task';
+    message: string;
+    workspaceRoot?: string;
+    /**
+     * 目标 folder（对话）id。给了且该 folder 存在时，把本次 sessionId 作为**新成员**追加进该
+     * folder（一 folder 多工作区成员）；省略则按现状新建独立 folder + 单成员。
+     */
+    folderId?: string;
+    /** 浏览器工作区成员的目标站点 URL；给了则把新成员建成 browser 工作区。 */
+    browserSiteUrl?: string;
+    /** 本次发送的运行参数覆盖；等价 UI composer 的模型/运行模式/思考力度等选择。 */
+    config?: VelarHookSendTaskConfig;
+}
+export interface VelarHookAbortSessionCommand extends VelarHookBaseCommand {
+    kind: 'abort_session';
+    reason?: string;
+}
+export interface VelarHookProvideGuidanceCommand extends VelarHookBaseCommand {
+    kind: 'provide_guidance';
+    message: string;
+}
+export interface VelarHookGetStatusCommand extends VelarHookBaseCommand {
+    kind: 'get_status';
+}
+/** 读取会话转录（messages：role/text/工具调用 + 截断后的工具结果），用于外部调试分析。 */
+export interface VelarHookGetTranscriptCommand extends VelarHookBaseCommand {
+    kind: 'get_transcript';
+    /** 只取最近 N 条消息；省略取全部。 */
+    limit?: number;
+}
+/** 读取会话调试包（等价调试面板下载的 providerTurns），用于外部分析执行链路。 */
+export interface VelarHookGetDebugCommand extends VelarHookBaseCommand {
+    kind: 'get_debug';
+    /** 只取最近 N 轮 turnContext；省略取全部。 */
+    limit?: number;
+}
+/** 程序化 resolve 工具确认流（permission/confirmation 卡片），等价前端点「批准/拒绝」。 */
+export interface VelarHookResolveConfirmationCommand extends VelarHookBaseCommand {
+    kind: 'resolve_confirmation';
+    /** true=批准，false=拒绝。 */
+    approved: boolean;
+    /** 拒绝时给模型的说明（可选）。 */
+    rejectionMessage?: string;
+}
+/** 查询会话实时运行态（running / 待确认 / 待输入 / 排队 / 后台 job），用于实时观测与自动放行决策。 */
+export interface VelarHookGetRuntimeStatusCommand extends VelarHookBaseCommand {
+    kind: 'get_runtime_status';
+}
+/**
+ * 长轮询等待：挂起直到目标会话**空闲**（running=false）、或出现**待确认/待输入**、或到达
+ * timeoutMs 上限才返回，避免调用方 sleep 轮询。返回内容同 get_runtime_status，另带 waited/timedOut。
+ */
+export interface VelarHookWaitForIdleCommand extends VelarHookBaseCommand {
+    kind: 'wait_for_idle';
+    /** 本次等待的最长挂起时间（ms）；省略用服务端默认，服务端会 clamp 到安全上限。 */
+    timeoutMs?: number;
+}
+/** 列出所有 folder（对话）及其工作区成员（id/space/标题/活跃），用于发现成员会话 id。无需 sessionId。 */
+export interface VelarHookListSessionsCommand {
+    kind: 'list_sessions';
+    id?: string;
+    source?: string;
+    sessionId?: string;
+    metadata?: Record<string, unknown>;
+}
+export type VelarHookCommand = VelarHookSendTaskCommand | VelarHookAbortSessionCommand | VelarHookProvideGuidanceCommand | VelarHookGetStatusCommand | VelarHookGetTranscriptCommand | VelarHookGetDebugCommand | VelarHookResolveConfirmationCommand | VelarHookGetRuntimeStatusCommand | VelarHookWaitForIdleCommand | VelarHookListSessionsCommand;
+export interface VelarHookCommandResult {
+    ok: boolean;
+    commandId: string;
+    kind: VelarHookCommandKind;
+    status: 'accepted' | 'completed' | 'rejected' | 'failed';
+    data?: Record<string, unknown>;
+    error?: {
+        code: string;
+        message: string;
+    };
+}
+export interface VelarHookHttpEndpoint {
+    url: string;
+    host: string;
+    port: number;
+}
+export {};
+//# sourceMappingURL=hooks.d.ts.map

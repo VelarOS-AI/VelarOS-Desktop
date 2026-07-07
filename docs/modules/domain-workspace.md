@@ -7,7 +7,6 @@
 - Workbench backend：`src/main/workspace/workbench/**`
 - Workspace kernel package：`packages/workspace/src/**`
 - Workspace tools package：`src/main/tools/collections/workspace/**`
-- 相关测试：`src/test/domain/workspace/**`、`src/test/storage/workspace/**`、`src/test/main/services/workbench/**`
 
 ## 职责
 
@@ -58,9 +57,7 @@ workspace tool
 - Prettier / ESLint 属于最终整理检查，默认不在 `commit_edit` 里运行；只有显式传入 checks 时才参与事务校验或修复。
 - Desktop domain 负责把 stale history、外部文件触碰和工具错误提示传给 agent；不在 domain 层接管某个 worker 的事务。
 
-## 测试锚点
+## 验证锚点
 
-- `src/test/domain/workspace/WorkspaceDomainService.test.ts`
-- `src/test/domain/workspace/WorkspaceRootService.test.ts`
-- `src/test/main/domain/workspace/agentSignals/**`
-- `src/test/main/services/workbench/WorkbenchService.test.ts`
+- `bun run scripts:run check:architecture`
+- `bun run typecheck`

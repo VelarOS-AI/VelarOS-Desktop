@@ -334,9 +334,9 @@ function checkComponentLibraryPreviewRuntime(report) {
     ? readFileSync(RENDERER_COMPONENT_LIBRARY_PREVIEW_RUNTIME_FILE, 'utf-8')
     : ''
   const devComponentLibraryBrowserSource = existsSync(
-    resolve(ROOT_DIR, 'scripts/devComponentLibraryBrowser.mjs')
+    resolve(ROOT_DIR, 'scripts/dev/devComponentLibraryBrowser.mjs')
   )
-    ? readFileSync(resolve(ROOT_DIR, 'scripts/devComponentLibraryBrowser.mjs'), 'utf-8')
+    ? readFileSync(resolve(ROOT_DIR, 'scripts/dev/devComponentLibraryBrowser.mjs'), 'utf-8')
     : ''
   const rendererRootRuntimeSource = readFileSync(RENDERER_ROOT_RUNTIME_FILE, 'utf-8')
   const rendererSystemConfigStateSource = readFileSync(RENDERER_SYSTEM_CONFIG_STATE_FILE, 'utf-8')

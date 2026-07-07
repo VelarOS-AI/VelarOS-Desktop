@@ -44,8 +44,7 @@ renderer
 - 新增 system IPC：落到 `src/main/system/Ipc.ts`，service/domain 逻辑仍留在 system service/domain。
 - 新增 raw/stream 通道：确认不能用普通 `handleResult` 后再加。
 
-## 测试锚点
+## 验证锚点
 
 - `bun run scripts:run check:architecture`
-- IPC 协议变更对应 main/renderer IPC wiring 测试或架构检查。
-- feature 行为由 service/domain 测试覆盖。
+- `bun run typecheck`

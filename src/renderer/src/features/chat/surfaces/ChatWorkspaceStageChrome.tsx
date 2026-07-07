@@ -38,10 +38,10 @@ import type { ChatWorkerThread } from '@hooks/chat'
 import { usePointerResize } from '@hooks/ui/usePointerResize'
 import { formatRecalledMemoryCardTitle } from '@utils/chat/memoryRecallPresentation.utils'
 import { formatWorkerThreadDisplayName } from '@utils/chat/workerThreadDisplay.utils'
+import { ChatWorkspaceStageTopBarControlsId } from '@/features/chat/surfaces/chatTopBarControlsHost'
 import type { ChatWorkspaceStageFileActions } from '@/features/chat/surfaces/chatWorkspaceStageFileActions'
 import { EmptyChatWorkspaceStageFileActions } from '@/features/chat/surfaces/chatWorkspaceStageFileActions'
 import { resolveChatWorkspaceStageSessionChanges } from '@/features/chat/surfaces/chatWorkspaceStageSessionChanges'
-import { ChatWorkspaceStageTopBarControlsId } from '@/features/chat/surfaces/chatTopBarControlsHost'
 import type { WorkbenchEditorPanelAuxiliaryTab } from '@/features/workbench/components/editor/EditorPanel'
 import { useI18n } from '@/i18n'
 
@@ -265,6 +265,7 @@ interface ChatWorkspaceStageChromeProps {
   selectedRecalledMemory?: LooseOptional<RecalledMemoryTrace>
   sessionId: string
   selectedWorkerThreadId?: LooseOptional<string>
+  workerThreadOpenRequestKey?: number
   workerThreads?: ChatWorkerThread[]
   workspaceRoots?: WorkspaceRootEntry[]
   workspaceRootPath?: LooseOptional<string>
@@ -296,6 +297,7 @@ export function ChatWorkspaceStageChrome({
   selectedRecalledMemory = null,
   selectedWorkerThreadId = null,
   sessionId,
+  workerThreadOpenRequestKey = 0,
   workerThreads = EmptyWorkerThreads,
   workspaceRoots,
   workspaceRootPath = null,
@@ -335,6 +337,7 @@ export function ChatWorkspaceStageChrome({
   const isWorkspaceStageFilePanelInlineRef = useRef(isWorkspaceStageFilePanelInline)
   const workspaceStageHadVisibleContentRef = useRef(false)
   const selectedWorkerThreadAutoOpenRef = useRef<Nullable<string>>(null)
+  const selectedWorkerThreadOpenRequestKeyRef = useRef(workerThreadOpenRequestKey)
   const hasProjectStage = !!workspaceRootPath
   const hasSystemFileStage = isSystemWorkspaceActive
   const stageWorkerThreadPlacement = useMemo(
@@ -633,6 +636,7 @@ export function ChatWorkspaceStageChrome({
   useEffect(() => {
     if (!selectedWorkerThreadId) {
       selectedWorkerThreadAutoOpenRef.current = null
+      selectedWorkerThreadOpenRequestKeyRef.current = workerThreadOpenRequestKey
       return
     }
 
@@ -650,16 +654,21 @@ export function ChatWorkspaceStageChrome({
 
       onSelectedWorkerThreadIdChange?.(null)
       selectedWorkerThreadAutoOpenRef.current = null
+      selectedWorkerThreadOpenRequestKeyRef.current = workerThreadOpenRequestKey
       return
     }
 
-    if (selectedWorkerThreadAutoOpenRef.current === selectedWorkerThreadId) return
+    const isRepeatedSelectedWorkerThreadOpenRequest =
+      selectedWorkerThreadAutoOpenRef.current === selectedWorkerThreadId &&
+      selectedWorkerThreadOpenRequestKeyRef.current === workerThreadOpenRequestKey
+    if (isRepeatedSelectedWorkerThreadOpenRequest) return
 
     openWorkspaceStageWorkerThread(selectedWorkerThreadId)
     openWorkspaceStage()
     setIsWorkspaceStageExpanded(false)
     setActiveWorkspaceStageAuxiliaryTabId(buildWorkerThreadTabId(selectedWorkerThreadId))
     selectedWorkerThreadAutoOpenRef.current = selectedWorkerThreadId
+    selectedWorkerThreadOpenRequestKeyRef.current = workerThreadOpenRequestKey
   }, [
     onSelectedWorkerThreadIdChange,
     openWorkspaceStage,
@@ -668,6 +677,7 @@ export function ChatWorkspaceStageChrome({
     selectedWorkerThreadId,
     stageWorkerThreadPlacement,
     visibleWorkerThreads,
+    workerThreadOpenRequestKey,
   ])
 
   useEffect(() => {

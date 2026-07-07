@@ -21,7 +21,6 @@ import type {
 import type { KnowledgeDomain, MemoryDomain } from '@velaros/memory'
 
 import type { ConfigService } from '../config/Service'
-import type { DevWorkbenchDomainService } from '../execution/devWorkbench/Domain'
 import type { ExecutionEventBus } from '../execution/Events'
 import type { SystemDomainService } from '../system/domain/Service'
 import type {
@@ -72,7 +71,6 @@ interface WorkspaceCrewCoordinatorOptions {
   subAgentDispatcher: SubAgentDispatcher
   memoryDomainService: MemoryDomain
   knowledgeDomainService: KnowledgeDomain
-  devWorkbenchDomainService: DevWorkbenchDomainService
   systemDomainService: SystemDomainService
   workspaceRootService: WorkspaceRootService
   workspaceDomainService: WorkspaceDomainService
@@ -492,7 +490,6 @@ class WorkspaceCrewCoordinator {
       disabledToolNames: args.disabledToolNames,
       memoryDomainService: this.options.memoryDomainService,
       knowledgeDomainService: this.options.knowledgeDomainService,
-      devWorkbenchDomainService: this.options.devWorkbenchDomainService,
       systemDomainService: this.options.systemDomainService,
       workspaceRootService: this.options.workspaceRootService,
       workspaceDomainService: this.options.workspaceDomainService,

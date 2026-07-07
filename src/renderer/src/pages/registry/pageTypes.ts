@@ -10,13 +10,12 @@ export const PageIds = [
   'workbench',
   'memory',
   'tasks',
-  'devWorkbench',
   'settings',
 ] as const
 
 export type PageId = (typeof PageIds)[number]
 export type PagePath = `/${string}`
-export type PageSessionKind = 'chat' | 'dev'
+export type PageSessionKind = 'chat'
 export type PageRuntimeSessionKind = PageSessionKind | 'memory'
 export type PageDevGate = 'debugFeatures'
 

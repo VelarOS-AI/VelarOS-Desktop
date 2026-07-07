@@ -28,13 +28,18 @@ import { AgentRoleEngine } from '../agent/AgentRoleEngine'
 import { AgentRunner } from '../agent/AgentRunner'
 import { RunContext } from '../agent/context/RunContext'
 import { type CodingContextSignals, ToolContextBuilder } from '../agent/context/ToolContext'
-import { ModelRuntime } from '../agent/ModelRuntime'
 import { customAgentFileStore } from '../agent/custom-agents/CustomAgentFileStore'
-import { AgentSkillRepository, BuiltinRoleProvider, FileSkillProvider, skillFileStore } from '../agent/skills'
+import { ModelRuntime } from '../agent/ModelRuntime'
+import {
+  AgentSkillRepository,
+  BundledSkillProvider,
+  BuiltinRoleProvider,
+  FileSkillProvider,
+  skillFileStore,
+} from '../agent/skills'
 import { SubAgentDispatcher } from '../agent/SubAgentDispatcher'
 import { SubAgentGuidanceRelayService } from '../agent/SubAgentGuidanceRelayService'
 import type {
-  DevWorkbenchRuntime,
   ExecutionRuntime,
   KnowledgeRuntime,
   MemoryRuntime,
@@ -119,7 +124,6 @@ function createExecutionRuntime(
   systemRuntime: SystemRuntime,
   memoryRuntime: MemoryRuntime,
   knowledgeRuntime: KnowledgeRuntime,
-  devWorkbenchRuntime: DevWorkbenchRuntime,
   configService: ConfigService,
   toolRegistry: ToolRegistry,
   activeContextStore: ActiveContextStore,
@@ -131,6 +135,7 @@ function createExecutionRuntime(
   const contextBuilder = new ContextBuilder()
   const skillRepository = new AgentSkillRepository([
     new BuiltinRoleProvider(),
+    new BundledSkillProvider(),
     new FileSkillProvider(skillFileStore),
   ])
   const contextHelper = new ToolContextBuilder(
@@ -257,7 +262,6 @@ function createExecutionRuntime(
     {
       memoryDomainService: memoryRuntime.memoryDomainService,
       knowledgeDomainService: knowledgeRuntime.knowledgeDomainService,
-      devWorkbenchDomainService: devWorkbenchRuntime.devWorkbenchDomainService,
       systemDomainService: systemRuntime.systemDomainService,
       workspaceRootService: workspaceRuntime.workspaceRootService,
       workspaceDomainService: workspaceRuntime.workspaceDomainService,

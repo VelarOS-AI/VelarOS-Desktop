@@ -75,6 +75,14 @@ class SchedulerIpc extends IpcEndpoint {
       }
     )
     this.handleResult(
+      IpcChannel.Scheduler_TerminateRun,
+      (_event, id: string): boolean => {
+        const terminated = this.scheduledTaskService.terminateRun(id)
+        if (terminated) this.broadcastTasksChanged([id])
+        return terminated
+      }
+    )
+    this.handleResult(
       IpcChannel.Scheduler_ListRuns,
       (_event, taskId: string, limit?: number): ScheduledTaskRun[] =>
         this.scheduledTaskService.listRuns(taskId, limit)

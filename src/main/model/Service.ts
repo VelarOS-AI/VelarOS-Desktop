@@ -5,7 +5,7 @@ import {
   resolveModelContextWindow,
 } from '@velaros/core/constants/chat'
 import { OllamaProviderId, resolveOllamaContextWindow } from '@velaros/core/constants/localModelEnv'
-import { AirJellyAutoModelId, getAirJellyModelLabel } from '@velaros/core/constants/modelCatalog'
+import { getAirJellyModelLabel } from '@velaros/core/constants/modelCatalog'
 import { AppError } from '@velaros/core/error'
 import type {
   ChatProviderId,
@@ -15,7 +15,7 @@ import type {
   ValidateProviderRuntimeRequest,
 } from '@velaros/core/types'
 import { TimerScope } from '@velaros/core/utils/TimerScope'
-import { airJellyGatewayClient, modelAdapterRegistry } from '@velaros/model-runtime'
+import { modelAdapterRegistry, providerScriptRegistry } from '@velaros/model-runtime'
 
 interface ModelServiceOptions {
   providerValidationTimeoutMs?: number
@@ -59,9 +59,12 @@ class ModelService {
   ): Promise<ProviderModelCatalog> {
     const fetchedAt = Date.now()
     const { provider } = request
-    if (provider === 'airjelly') return this.listAirJellyProviderModels(fetchedAt)
 
     const manifest = getModelProviderManifest(provider)
+    if (manifest.validationKind === 'provider-script') {
+      return this.listProviderScriptModels(request, fetchedAt)
+    }
+
     if (this.canListRemoteProviderModels(manifest.validationKind)) {
       const baseURL = resolveChatBaseURL({
         provider,
@@ -154,10 +157,11 @@ class ModelService {
       }
     }
 
-    if (manifest.validationKind === 'airjelly-agent-config') {
-      // AirJelly gateway 使用自定义配置接口，不走通用 /models 校验。
-      await airJellyGatewayClient.getAgentModelConfig(baseURL)
-      return { ok: true, message: null }
+    if (manifest.validationKind === 'provider-script') {
+      return providerScriptRegistry.validateProviderRuntime({
+        ...request,
+        baseURL,
+      })
     }
 
     // 其他 provider 统一构造一个轻量 GET 请求检查鉴权和 endpoint。
@@ -204,46 +208,37 @@ class ModelService {
     }
   }
 
-  /** 读取 AirJelly Gateway tier 列表，失败时返回空列表，不混入内置 catalog。 */
-  private async listAirJellyProviderModels(fetchedAt: number): Promise<ProviderModelCatalog> {
+  /** 读取本地 provider script 的模型列表，失败时返回空列表，不混入内置 catalog。 */
+  private async listProviderScriptModels(
+    request: ListProviderModelsRequest,
+    fetchedAt: number
+  ): Promise<ProviderModelCatalog> {
     const baseURL = resolveChatBaseURL({
-      provider: 'airjelly',
-      baseURL: '',
+      provider: request.provider,
+      baseURL: request.baseURL,
     })
-
     try {
-      const tierList = await airJellyGatewayClient.getModelTiers(baseURL)
-      const models = [
-        {
-          id: AirJellyAutoModelId,
-          label: getAirJellyModelLabel(AirJellyAutoModelId),
-          contextWindow: resolveModelContextWindow(AirJellyAutoModelId),
-          available: true,
-        },
-        ...tierList.tiers.map((tier) => ({
-          id: tier.tier,
-          label: tier.label || getAirJellyModelLabel(tier.tier),
-          contextWindow: resolveModelContextWindow(tier.tier),
-          available: tier.available,
-          minPlan: tier.minPlan,
-        })),
-      ]
-
-      this.log.info('AirJelly provider models resolved from Gateway tier catalog', {
+      const models = await providerScriptRegistry.listProviderModels({
+        ...request,
+        baseURL,
+      })
+      this.log.info('provider script models resolved from local script', {
+        provider: request.provider,
         count: models.length,
       })
       return {
-        provider: 'airjelly',
+        provider: request.provider,
         source: 'remote',
         models,
         fetchedAt,
       }
     } catch (error) {
-      this.log.warn('AirJelly Gateway tier catalog unavailable', {
+      this.log.warn('provider script model catalog unavailable', {
+        provider: request.provider,
         error: AppError.getMessage(error),
       })
       return this.createEmptyRemoteProviderModelCatalog(
-        'airjelly',
+        request.provider,
         fetchedAt,
         AppError.getMessage(error)
       )

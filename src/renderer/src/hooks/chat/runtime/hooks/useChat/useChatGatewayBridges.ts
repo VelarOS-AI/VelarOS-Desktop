@@ -1,7 +1,7 @@
 /**
  * 外部网关桥接（从 useChat Provider 拆出）：
  *  - hook send_task：velar-hooks 发来的任务事件 → 定位/新建成员会话并发起执行；
- *  - dev session upsert：dev gateway 会话的建立与流式状态投影。
+ *  - hook provide_guidance：把引导消息落进目标会话页。
  *
  * 状态读写全部走 chatStore；仅流式生命周期函数由 Provider 注入（与流式编排共生）。
  */
@@ -10,7 +10,6 @@ import { useEffect } from 'react'
 import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import type {
   AppLocale,
-  ChatDevSessionUpsertEvent,
   ChatHookProvideGuidanceEvent,
   ChatHookSendTaskEvent,
   ChatMessage,
@@ -26,7 +25,7 @@ import {
 } from '@hooks/chat/runtime/models/chatStore'
 import { getChatStreamScopeId } from '@hooks/chat/runtime/models/chatStreamingStore'
 import type { ChatFolder, ChatSession, ChatState } from '@hooks/chat/runtime/models/chatTypes'
-import { useMemoizedFn, useTimerScope } from '@hooks/generic'
+import { useMemoizedFn } from '@hooks/generic'
 import { rendererIpc } from '@/ipc'
 
 import {
@@ -35,7 +34,6 @@ import {
 } from '../../../state/session/chatExecutionActions'
 import {
   createFolder,
-  createFreshFolder,
   createSession,
   genRunId,
   makeTextBlock,
@@ -65,29 +63,6 @@ function resolveHookTargetMemberSession(
   return toNullable(state.sessions.find((session) => session.folderId === event.sessionId))
 }
 
-function createGatewayTaskMessage(event: ChatDevSessionUpsertEvent): ChatMessage {
-  const timestamp = event.createdAt || Date.now()
-  const runId = genRunId()
-  return {
-    id: `msg-gateway-task:${event.sessionId}`,
-    role: 'user',
-    runId,
-    turnId: runId,
-    blocks: [makeTextBlock(event.objective.trim() || event.title)],
-    timestamp,
-  }
-}
-
-function ensureGatewayTaskMessage(
-  messages: ChatMessage[],
-  event: ChatDevSessionUpsertEvent
-): ChatMessage[] {
-  const messageId = `msg-gateway-task:${event.sessionId}`
-  if (messages.some((message) => message.id === messageId)) return messages
-
-  return [createGatewayTaskMessage(event), ...messages]
-}
-
 interface UseChatGatewayBridgesOptions {
   locale: AppLocale
   prepareSessionStreamStart: (
@@ -97,7 +72,6 @@ interface UseChatGatewayBridgesOptions {
   markSessionStreaming: (streamScopeId: string, streaming: boolean) => void
   setPendingClientRequest: (streamScopeId: string, request: Nullable<SerializedMessage[]>) => void
   discardSessionStreamState: (streamScopeId: string) => void
-  flushSessionCache: (sessionId: string) => void
 }
 
 export function useChatGatewayBridges({
@@ -106,10 +80,8 @@ export function useChatGatewayBridges({
   markSessionStreaming,
   setPendingClientRequest,
   discardSessionStreamState,
-  flushSessionCache,
 }: UseChatGatewayBridgesOptions): void {
   const isDiskSessionHydrated = useChatStore((state) => state.diskSessionHydrated)
-  const timers = useTimerScope('useChatGatewayBridges')
 
   const handleHookSendTask = useMemoizedFn((event: ChatHookSendTaskEvent): void => {
     const messageText = event.message.trim()
@@ -262,75 +234,6 @@ export function useChatGatewayBridges({
     }))
     bumpChatConversationVersion()
   })
-
-  const upsertGatewayDevSession = useMemoizedFn((event: ChatDevSessionUpsertEvent): void => {
-    const timestamp = Date.now()
-    const sessionExists = getChatState().sessions.some(
-      (session) => session.id === event.sessionId
-    )
-    if (!sessionExists || event.isStreaming) {
-      prepareSessionStreamStart(event.sessionId)
-    }
-    if (event.isStreaming) {
-      markSessionStreaming(event.sessionId, true)
-    }
-
-    setChatState((prev) => {
-      // event.sessionId 映射为 folder（dev 对话）；成员是其默认会话。
-      const existingFolder = prev.folders.find((folder) => folder.id === event.sessionId)
-      const existingSession = prev.sessions.find((session) => session.folderId === event.sessionId)
-      const fresh = existingFolder
-        ? null
-        : createFreshFolder({ id: event.sessionId, createdAt: event.createdAt || timestamp, kind: 'dev' })
-      const baseSession = existingSession ?? fresh!.session
-      const isStreaming = event.isStreaming ?? baseSession.isStreaming
-      const nextSession: ChatSession = {
-        ...baseSession,
-        title: event.title,
-        updatedAt: timestamp,
-        messages: ensureGatewayTaskMessage(baseSession.messages, event),
-        isStreaming,
-        runtime: isStreaming
-          ? {
-              ...baseSession.runtime,
-              status: 'running',
-              teamPhase: baseSession.runtime.teamPhase ?? 'creating-task',
-              lastRunStartedAt: baseSession.runtime.lastRunStartedAt ?? timestamp,
-              lastRunFinishedAt: null,
-              lastError: null,
-            }
-          : baseSession.runtime,
-      }
-      const sessions = [
-        nextSession,
-        ...prev.sessions.filter((session) => session.id !== baseSession.id),
-      ]
-      const folders = existingFolder
-        ? prev.folders.map((folder) =>
-            folder.id === event.sessionId
-              ? { ...folder, title: event.title, updatedAt: timestamp }
-              : folder
-          )
-        : [fresh!.folder, ...prev.folders]
-
-      return {
-        ...prev,
-        folders,
-        sessions: sortSessions(sessions),
-        activeFolderId: isFalse(event.activate) ? prev.activeFolderId : event.sessionId,
-      }
-    })
-    bumpChatConversationVersion()
-    timers.after(0, () => flushSessionCache(event.sessionId), {
-      label: 'flush-session-cache',
-    })
-  })
-
-  useEffect(() => {
-    if (!isDiskSessionHydrated) return
-
-    return rendererIpc.chat.onDevSessionUpsert(upsertGatewayDevSession)
-  }, [isDiskSessionHydrated, upsertGatewayDevSession])
 
   useEffect(() => {
     if (!isDiskSessionHydrated) return

@@ -1,5 +1,6 @@
 import { type ReactElement, useEffect, useRef, useState } from 'react'
 import {
+  DatabaseIcon,
   PencilSimpleIcon,
   PushPinSimpleIcon,
   PushPinSimpleSlashIcon,
@@ -10,15 +11,14 @@ import {
 import { AppError } from '@velaros/core/error'
 import { Button } from '@velaros/ui/primitives/buttons/Button'
 import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
-import { Text } from '@velaros/ui/primitives/display/Text'
 import { Input } from '@velaros/ui/primitives/forms/Input'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@velaros/ui/primitives/overlays/Dialog'
 
 import { useLatest, useMemoizedFn, useTimerScope } from '@hooks/generic'
-import { useSidebarSessionRowWorktree } from '@hooks/shell/useSidebarSessionRowWorktree'
 import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
 import { StyleUtils } from '@utils/style/style.utils'
 
+import { SidebarMarqueeTitle } from './SidebarMarqueeTitle'
 import {
   getSidebarSessionDisplayTitle,
   getSidebarSessionKeyboardItemId,
@@ -32,7 +32,6 @@ import {
   getSidebarSessionTitleDoneFrame,
   type SidebarSessionTitleAnimationFrame,
 } from './sidebarSessionTitleAnimation.pure'
-import { SidebarMarqueeTitle } from './SidebarMarqueeTitle'
 import { SidebarSessionWorkspaceIcon } from './SidebarSessionWorkspaceIcon'
 
 import styles from '@/styles/components/shell/Sidebar.module.css'
@@ -55,6 +54,7 @@ export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactEle
   const { t, messageLatest, tLatest } = useStableGlobalMessageTranslate()
   const titleAnimationTimers = useTimerScope('SidebarSessionRow.titleAnimation')
   const [terminatingBackgroundTasks, setTerminatingBackgroundTasks] = useState(false)
+  const [marqueeActive, setMarqueeActive] = useState(false)
   const { session, state, actions } = control
   const actionsLatest = useLatest(actions)
   const showDeleteError = useMemoizedFn((error: AppError): void => {
@@ -65,10 +65,14 @@ export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactEle
       showClose: true,
     })
   })
-  const worktree = useSidebarSessionRowWorktree({
-    session,
-    actions,
-    showDeleteError,
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
+  const deleteSession = useMemoizedFn(async (): Promise<void> => {
+    try {
+      await actionsLatest.current.onDeleteSession(session.id)
+      setDeleteDialogOpen(false)
+    } catch (error) {
+      showDeleteError(AppError.from(error))
+    }
   })
   // 重命名作用于成员（工作区）会话：用 workspaceContextId（成员 id），而非 session.id（=folderId）。
   const canRenameSession = isSidebarSessionRenameAllowed(session)
@@ -78,7 +82,6 @@ export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactEle
     state.editingItemId === session.itemId
   const resolvedSessionTitle = getSidebarSessionDisplayTitle(session, {
     chat: t('sidebar.newChat'),
-    dev: t('sidebar.newDevSession'),
   })
   const displayTitle = resolvedSessionTitle
   const [titleRenderState, setTitleRenderState] = useState<SessionTitleRenderState>(() => {
@@ -163,7 +166,7 @@ export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactEle
 
     try {
       const terminatedCount =
-        await actionsLatest.current.onTerminateSessionBackgroundTasks(session.id)
+        await actionsLatest.current.onTerminateSessionBackgroundTasks(session.memberSessionId)
       messageLatest.current.open({
         title:
           terminatedCount > 0
@@ -211,6 +214,8 @@ export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactEle
       onDragOver={(event) => control.memberDrag.onUpdateSessionDragTarget(event, session)}
       onDrop={(event) => control.memberDrag.onFinishSessionDrop(event, session)}
       onDragEnd={control.memberDrag.onEndSessionDrag}
+      onMouseEnter={() => setMarqueeActive(true)}
+      onMouseLeave={() => setMarqueeActive(false)}
     >
       <Button
         {...{
@@ -225,17 +230,19 @@ export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactEle
         disabled={isDeletingThisSession}
         onClick={() => {
           actions.onSelectSession(session.id, session.memberSessionId)
-          if (session.kind === 'dev') {
-            actions.onNavigateDev()
-          } else {
-            actions.onNavigateChat()
-          }
+          actions.onNavigateChat()
         }}
       >
-        <SidebarSessionWorkspaceIcon
-          space={session.workspaceSpace}
-          running={session.isStreaming}
-        />
+        {session.kind === 'memory' ? (
+          <span className={styles.sessionWorkspaceIcon} aria-hidden="true">
+            <DatabaseIcon size={11} weight="bold" />
+          </span>
+        ) : (
+          <SidebarSessionWorkspaceIcon
+            space={session.workspaceSpace}
+            running={session.isStreaming}
+          />
+        )}
         {isEditing ? (
           <Input
             value={state.editingTitle}
@@ -268,16 +275,10 @@ export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactEle
               textClassName={styles.sessionTitleText}
               title={displayTitle}
               disabled={titleAnimationActive}
+              active={marqueeActive}
             >
               {titleRenderState.frame.text}
             </SidebarMarqueeTitle>
-            {session.kind === 'dev' && (
-              <Text
-                className={cx('sessionKindBadge', session.isStreaming && 'sessionKindBadgeRunning')}
-              >
-                {t('sidebar.devSessionBadge')}
-              </Text>
-            )}
           </span>
         )}
       </Button>
@@ -289,6 +290,7 @@ export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactEle
             'sessionActionsWithStatus'
         )}
         data-can-rename={optionalWhen(canRenameSession, 'true')}
+        data-member-pinned={optionalWhen(session.isMemberPinned, 'true')}
         data-session-drag-exempt="true"
         draggable={false}
       >
@@ -302,7 +304,7 @@ export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactEle
                     : t('sidebar.terminateBackgroundTasks')
                 }
                 size="icon-sm"
-                className={styles.sessionAction}
+                className={cx('sessionAction', 'sessionTerminateBackgroundButton')}
                 disabled={isDeletingThisSession || terminatingBackgroundTasks}
                 onClick={(event) => {
                   event.stopPropagation()
@@ -322,6 +324,7 @@ export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactEle
               className={cx('sessionAction', 'sessionMemberPinButton')}
               data-pinned={optionalWhen(session.isMemberPinned, 'true')}
               disabled={isDeletingThisSession}
+              onMouseDown={(event) => event.preventDefault()}
               onClick={(event) => {
                 event.stopPropagation()
                 actions.onSetSessionPinned(session.memberSessionId, !session.isMemberPinned)
@@ -360,10 +363,10 @@ export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactEle
               onClick={(event) => {
                 event.stopPropagation()
                 if (isEmptySession) {
-                  void worktree.deleteSessionDirectly()
+                  void deleteSession()
                   return
                 }
-                worktree.beginDeleteFlow()
+                setDeleteDialogOpen(true)
               }}
             >
               <TrashIcon className={styles.sessionActionIcon} />
@@ -373,13 +376,10 @@ export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactEle
       </div>
 
       <Dialog
-        open={worktree.deleteDialogOpen}
+        open={deleteDialogOpen}
         onOpenChange={(nextOpen) => {
           if (!isDeletingThisSession) {
-            worktree.setDeleteDialogOpen(nextOpen)
-            if (!nextOpen) {
-              worktree.resetWorktreeDialog()
-            }
+            setDeleteDialogOpen(nextOpen)
           }
         }}
       >
@@ -390,103 +390,34 @@ export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactEle
             event.preventDefault()
           }}
         >
-          {/* 默认确认删除弹窗 */}
-          {worktree.worktreeStep === 'idle' && (
-            <>
-              <DialogHeader>
-                <DialogTitle>{t('sidebar.deleteDialogTitle', { title: displayTitle })}</DialogTitle>
-                <DialogDescription>{t('sidebar.deleteDialogDescription')}</DialogDescription>
-              </DialogHeader>
-              <DialogFooter>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  disabled={isDeletingThisSession}
-                  onClick={() => worktree.setDeleteDialogOpen(false)}
-                >
-                  {t('common.cancel')}
-                </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className={styles.deleteConfirmButton}
-                  disabled={isDeleteActionDisabled}
-                  onClick={() => void worktree.confirmDelete()}
-                >
-                  {isDeletingThisSession && (
-                    <SpinnerGapIcon size={14} className={styles.spinIcon} />
-                  )}
-                  {isDeletingThisSession
-                    ? t('sidebar.deletePendingAction')
-                    : t('sidebar.deleteConfirmAction')}
-                </Button>
-              </DialogFooter>
-            </>
-          )}
-
-          {/* dev session：worktree 已合并，询问是否一并删除分支 */}
-          {worktree.worktreeStep === 'ask-worktree' && (
-            <>
-              <DialogHeader>
-                <DialogTitle>{t('sidebar.devWorktreeDialogTitle')}</DialogTitle>
-                <DialogDescription>{t('sidebar.devWorktreeDialogDescription')}</DialogDescription>
-              </DialogHeader>
-              <DialogFooter>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  disabled={isDeletingThisSession}
-                  onClick={() => void worktree.deleteKeepingWorktree()}
-                >
-                  {t('sidebar.devWorktreeKeepBranch')}
-                </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className={styles.deleteConfirmButton}
-                  disabled={isDeletingThisSession}
-                  onClick={() => void worktree.deleteWithWorktree()}
-                >
-                  {isDeletingThisSession && (
-                    <SpinnerGapIcon size={14} className={styles.spinIcon} />
-                  )}
-                  {t('sidebar.devWorktreeDeleteBranch')}
-                </Button>
-              </DialogFooter>
-            </>
-          )}
-
-          {/* dev session：worktree 未合并，询问强制删除还是等待 */}
-          {worktree.worktreeStep === 'ask-force' && (
-            <>
-              <DialogHeader>
-                <DialogTitle>{t('sidebar.devWorktreeUnmergedTitle')}</DialogTitle>
-                <DialogDescription>{t('sidebar.devWorktreeUnmergedDescription')}</DialogDescription>
-              </DialogHeader>
-              <DialogFooter>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  disabled={isDeletingThisSession}
-                  onClick={worktree.cancelUnmergedDelete}
-                >
-                  {t('sidebar.devWorktreeWaitMerge')}
-                </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className={styles.deleteConfirmButton}
-                  disabled={isDeletingThisSession}
-                  onClick={() => void worktree.deleteWithWorktree(true)}
-                >
-                  {isDeletingThisSession && (
-                    <SpinnerGapIcon size={14} className={styles.spinIcon} />
-                  )}
-                  {t('sidebar.devWorktreeForceDelete')}
-                </Button>
-              </DialogFooter>
-            </>
-          )}
+          <DialogHeader>
+            <DialogTitle>{t('sidebar.deleteDialogTitle', { title: displayTitle })}</DialogTitle>
+            <DialogDescription>{t('sidebar.deleteDialogDescription')}</DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={isDeletingThisSession}
+              onClick={() => setDeleteDialogOpen(false)}
+            >
+              {t('common.cancel')}
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              className={styles.deleteConfirmButton}
+              disabled={isDeleteActionDisabled}
+              onClick={() => void deleteSession()}
+            >
+              {isDeletingThisSession && (
+                <SpinnerGapIcon size={14} className={styles.spinIcon} />
+              )}
+              {isDeletingThisSession
+                ? t('sidebar.deletePendingAction')
+                : t('sidebar.deleteConfirmAction')}
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
     </li>

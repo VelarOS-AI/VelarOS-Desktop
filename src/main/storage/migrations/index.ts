@@ -3,6 +3,9 @@ import { MemoryScopeMigration } from './Migration002MemoryScope'
 import { BackgroundTaskSessionOwnershipMigration } from './Migration003BackgroundTaskSessionOwnership'
 import { BackgroundTaskProcessIdentityMigration } from './Migration004BackgroundTaskProcessIdentity'
 import { ScheduledTasksMigration } from './Migration005ScheduledTasks'
+import { ScheduledTaskExecutionMetadataMigration } from './Migration006ScheduledTaskExecutionMetadata'
+import { ScheduledTaskModesMigration } from './Migration007ScheduledTaskModes'
+import { ScheduledTaskAttachmentsMigration } from './Migration008ScheduledTaskAttachments'
 import type { StorageMigration } from './MigrationTypes'
 
 /**
@@ -20,4 +23,7 @@ export const StorageMigrations: StorageMigration[] = [
   BackgroundTaskSessionOwnershipMigration,
   BackgroundTaskProcessIdentityMigration,
   ScheduledTasksMigration,
+  ScheduledTaskExecutionMetadataMigration,
+  ScheduledTaskModesMigration,
+  ScheduledTaskAttachmentsMigration,
 ]

@@ -25,7 +25,6 @@ import type {
   ChatConfig,
   ChatContextRetrievalIndexDiagnostics,
   ChatContextRetrievalIndexDiagnosticsRequest,
-  ChatDevSessionUpsertEvent,
   ChatFolderRegistrySnapshot,
   ChatHookProvideGuidanceEvent,
   ChatHookSendTaskEvent,
@@ -46,6 +45,8 @@ import type {
   ChatStreamEventEnvelope,
   ChatStreamSnapshot,
   ChatStreamSnapshotRequest,
+  ChatSummarizeForHandoffRequest,
+  ChatSummarizeForHandoffResponse,
   ChatTranslateThinkingRequest,
   ChatTranslateThinkingResponse,
   ChatWorkspaceCrewDebugSnapshotChangedEvent,
@@ -56,18 +57,6 @@ import type {
   ChatWorkspaceCrewSessionReconcileRequest,
   CustomAgentMarketCatalog,
   CustomSubAgentDescriptor,
-  DevWorkbenchAbortRunRequest,
-  DevWorkbenchAbortRunResult,
-  DevWorkbenchAppendEventRequest,
-  DevWorkbenchCreateRunRequest,
-  DevWorkbenchEventRecord,
-  DevWorkbenchLedgerChangedEvent,
-  DevWorkbenchRunEventTail,
-  DevWorkbenchRunEventTailRequest,
-  DevWorkbenchRunRecord,
-  DevWorkbenchSnapshot,
-  DevWorkbenchSnapshotRequest,
-  DevWorkbenchUpdateRunRequest,
   ExecutionAbortSubAgentWorkerRequest,
   ExecutionAbortSubAgentWorkerResult,
   ExecutionHasPendingInteractionRequest,
@@ -245,6 +234,9 @@ export interface RendererIpcMethodTable {
   translateThinking: (
     request: ChatTranslateThinkingRequest
   ) => Promise<Result<ChatTranslateThinkingResponse>>
+  summarizeSessionForHandoff: (
+    request: ChatSummarizeForHandoffRequest
+  ) => Promise<Result<ChatSummarizeForHandoffResponse>>
   compactChatContext: (
     request: ChatCompactContextRequest
   ) => Promise<Result<ChatCompactContextResponse>>
@@ -409,41 +401,8 @@ export interface RendererIpcMethodTable {
   ) => () => void
   onWorkspaceFilesChanged: (cb: (event: SystemWorkspaceFilesChangedEvent) => void) => () => void
   onWorkspaceRootsChanged: (cb: (event: SystemWorkspaceRootsChangedEvent) => void) => () => void
-  createDevWorkbenchRun: (
-    request: DevWorkbenchCreateRunRequest
-  ) => Promise<Result<DevWorkbenchRunRecord>>
-  onDevWorkbenchLedgerChanged: (cb: (event: DevWorkbenchLedgerChangedEvent) => void) => () => void
-  getDevWorkbenchSnapshot: (
-    request: DevWorkbenchSnapshotRequest
-  ) => Promise<Result<DevWorkbenchSnapshot>>
-  getDevWorkbenchRunEventTail: (
-    request: DevWorkbenchRunEventTailRequest
-  ) => Promise<Result<DevWorkbenchRunEventTail>>
-  abortDevWorkbenchRun: (
-    request: DevWorkbenchAbortRunRequest
-  ) => Promise<Result<DevWorkbenchAbortRunResult>>
-  appendDevWorkbenchEvent: (
-    request: DevWorkbenchAppendEventRequest
-  ) => Promise<Result<DevWorkbenchEventRecord>>
-  updateDevWorkbenchRun: (
-    request: DevWorkbenchUpdateRunRequest
-  ) => Promise<Result<DevWorkbenchRunRecord>>
-  initSessionBranch: (request: {
-    workspaceRoot: string
-    sessionId: string
-  }) => Promise<Result<void>>
-  getWorktreeStatus: (request: {
-    workspaceRoot: string
-    sessionId: string
-  }) => Promise<Result<{ exists: boolean; merged: boolean }>>
-  deleteWorktree: (request: {
-    workspaceRoot: string
-    sessionId: string
-    force: boolean
-  }) => Promise<Result<void>>
   onStreamDelta: (cb: (envelope: ChatStreamDeltaEnvelope) => void) => () => void
   onStreamEvent: (cb: (envelope: ChatStreamEventEnvelope) => void) => () => void
-  onDevSessionUpsert: (cb: (event: ChatDevSessionUpsertEvent) => void) => () => void
   onHookSendTask: (cb: (event: ChatHookSendTaskEvent) => void) => () => void
   onHookProvideGuidance: (cb: (event: ChatHookProvideGuidanceEvent) => void) => () => void
   getChatStreamSnapshots: (request?: ChatStreamSnapshotRequest) => Promise<ChatStreamSnapshot[]>
@@ -491,6 +450,7 @@ export interface RendererIpcMethodTable {
   updateScheduledTask: (input: ScheduledTaskUpdateInput) => Promise<Result<ScheduledTask>>
   deleteScheduledTask: (id: string) => Promise<Result<void>>
   runScheduledTaskNow: (id: string) => Promise<Result<ScheduledTaskRun>>
+  terminateScheduledTaskRun: (id: string) => Promise<Result<boolean>>
   listScheduledTaskRuns: (taskId: string, limit?: number) => Promise<Result<ScheduledTaskRun[]>>
   loadScheduledTaskRunTranscript: (
     runId: string
@@ -731,6 +691,7 @@ export interface RendererIpcApi {
     | 'sendChat'
     | 'abortChat'
     | 'translateThinking'
+    | 'summarizeSessionForHandoff'
     | 'compactChatContext'
     | 'saveSessionState'
     | 'saveSessionStateSync'
@@ -765,7 +726,6 @@ export interface RendererIpcApi {
     | 'relaySubAgentGuidance'
     | 'onStreamDelta'
     | 'onStreamEvent'
-    | 'onDevSessionUpsert'
     | 'onHookSendTask'
     | 'onHookProvideGuidance'
     | 'getChatStreamSnapshots'
@@ -790,6 +750,7 @@ export interface RendererIpcApi {
     | 'updateScheduledTask'
     | 'deleteScheduledTask'
     | 'runScheduledTaskNow'
+    | 'terminateScheduledTaskRun'
     | 'listScheduledTaskRuns'
     | 'loadScheduledTaskRunTranscript'
     | 'generateScheduleRule'
@@ -941,20 +902,5 @@ export interface RendererIpcApi {
     | 'installCustomAgentFromMarket'
     | 'onCustomAgentsChanged'
     | 'onCustomAgentMarketChanged'
-  >
-  devWorkbench: RendererIpcMethodPick<
-    | 'getDevelopmentWorkspaceRoot'
-    | 'captureWindow'
-    | 'getDevWorkbenchSnapshot'
-    | 'getDevWorkbenchRunEventTail'
-    | 'abortDevWorkbenchRun'
-    | 'appendDevWorkbenchEvent'
-    | 'createDevWorkbenchRun'
-    | 'onDevWorkbenchLedgerChanged'
-    | 'updateDevWorkbenchRun'
-    | 'initSessionBranch'
-    | 'getWorktreeStatus'
-    | 'deleteWorktree'
-    | 'relaunchApp'
   >
 }

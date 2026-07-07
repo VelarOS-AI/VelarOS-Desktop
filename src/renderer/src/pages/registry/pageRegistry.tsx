@@ -12,6 +12,7 @@ import {
   PageIds,
   type PagePath,
   type PageRouteRenderContext,
+  type PageRuntimeSessionKind,
   type PageSessionKind,
 } from './pageTypes'
 
@@ -93,6 +94,16 @@ export function getVisibleNavigationPageDefinitions(
   )
 }
 
+export function canRenderPageForRuntimeSession(
+  definition: PageDefinition,
+  currentSessionKind: PageRuntimeSessionKind
+): boolean {
+  if (!definition.sessionKind) return true
+  if (definition.sessionKind === currentSessionKind) return true
+
+  return definition.sessionKind === 'chat' && currentSessionKind === 'memory'
+}
+
 export function renderPageRoute(
   definition: PageDefinition,
   context: PageRouteRenderContext,
@@ -100,7 +111,7 @@ export function renderPageRoute(
 ): LooseOptional<ReactElement> {
   if (!isPageVisible(definition, gateContext)) return <Navigate to={DefaultPagePath} replace />
 
-  if (definition.sessionKind && definition.sessionKind !== context.currentSessionKind) return null
+  if (!canRenderPageForRuntimeSession(definition, context.currentSessionKind)) return null
 
   return definition.render(context)
 }

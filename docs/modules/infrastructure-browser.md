@@ -6,7 +6,6 @@
 - Browser tools package：`packages/browser-tools/src/**`
 - Main auto snapshot bridge：`src/main/BrowserSnapshot.ts`
 - System browser façade：`src/main/system/service/SystemBrowserService.ts`
-- 相关测试：`src/test/main/infrastructure/browser/**`、`src/test/tools/collections/BrowserTools.test.ts`
 
 ## 职责
 
@@ -82,8 +81,7 @@
 - `src/main/BrowserSnapshot.ts`
 - `src/main/system/service/SystemBrowserService.ts`
 
-## 测试锚点
+## 验证锚点
 
-- `src/test/tools/collections/BrowserTools.test.ts`
-- `src/test/main/infrastructure/browser/**`
-- `src/test/main/services/system/SystemService.browserRecipePreview.test.ts`
+- `bun run scripts:run check:architecture`
+- `bun run typecheck`

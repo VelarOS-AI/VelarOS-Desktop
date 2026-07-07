@@ -5,10 +5,7 @@ import {
   getModelProviderManifest,
 } from '@velaros/core/constants/chat'
 import { isOpenRouterCompatibleProvider } from '@velaros/core/constants/modelCatalog'
-import type {
-  AgentProviderAdapterConfig,
-  ChatProviderId,
-} from '@velaros/core/types'
+import type { AgentProviderAdapterConfig, ChatProviderId } from '@velaros/core/types'
 
 import type {
   AuxiliaryModelSettingsCardProps,
@@ -16,7 +13,6 @@ import type {
   EmbeddingModelSettingsCardProps,
   ModelProviderConfigCardControl,
   TeamModelConfigImportCardProps,
-  ThinkingTranslationSettingsCardProps,
 } from '@components/business/model'
 import { useRendererPreferences, useSystemConfig } from '@hooks/app/provider/AppConfigProvider'
 import { useChatConfig } from '@hooks/chat/config/useChatConfig'
@@ -56,7 +52,6 @@ export interface UseModelSettingsReturn {
   }
   embeddingCard: EmbeddingModelSettingsCardProps
   summarizerCard: ContextSummarizerModelSettingsCardProps
-  autoTranslateThinkingCard: ThinkingTranslationSettingsCardProps
   auxiliaryCard: AuxiliaryModelSettingsCardProps
   teamConfigImport: Nullable<TeamModelConfigImportCardProps>
   footer: {
@@ -69,11 +64,7 @@ export function useModelSettings(): UseModelSettingsReturn {
   const { t } = useI18n()
   const { debugFeaturesEnabled } = useRendererPreferences()
   const { modelProvider } = useSystemConfig()
-  const {
-    thinking,
-    providerRuntimeConfigs,
-    setProviderRuntimeConfig,
-  } = modelProvider
+  const { providerRuntimeConfigs, setProviderRuntimeConfig } = modelProvider
   const { config: cfg, error: chatConfigError, saveState, updateConfig } = useChatConfig()
   const providerSettings = useProviderModelSettings({
     initialProvider: cfg.provider,
@@ -88,7 +79,7 @@ export function useModelSettings(): UseModelSettingsReturn {
   const teamConfigImport = useTeamModelConfigImportSettings()
   const providerPreset = getModelProviderManifest(providerSettings.provider.selected)
   const providerManifest = getModelProviderManifest(providerSettings.provider.selected)
-  const isAirJellyGatewayAdapter = providerManifest.adapterKind === 'airjelly-gateway'
+  const isProviderScriptAdapter = providerManifest.adapterKind === 'provider-script'
   const canConfigureTeamModel = isOpenRouterCompatibleProvider(providerSettings.provider.selected)
   const customAdapterProviderId = getModelProviderIdsByAdapterKind('custom-js').first ?? 'custom'
   const isCustomAdapterProvider = providerManifest.adapterKind === 'custom-js'
@@ -106,17 +97,20 @@ export function useModelSettings(): UseModelSettingsReturn {
     },
     [providerRuntimeConfigs, providerSettings.provider.applyPreset, updateConfig]
   )
-  const handleDefaultModelCommit = useCallback((): void => {
-    const nextModel = providerSettings.model.commitDraft()
-    if (!nextModel || providerSettings.provider.selected !== cfg.provider) return
+  const handleDefaultModelCommit = useCallback(
+    (value?: string): void => {
+      const nextModel = providerSettings.model.commitDraft(value)
+      if (!nextModel || providerSettings.provider.selected !== cfg.provider) return
 
-    void updateConfig({ model: nextModel }, { persist: 'immediate' })
-  }, [
-    cfg.provider,
-    providerSettings.model.commitDraft,
-    providerSettings.provider.selected,
-    updateConfig,
-  ])
+      void updateConfig({ model: nextModel }, { persist: 'immediate' })
+    },
+    [
+      cfg.provider,
+      providerSettings.model.commitDraft,
+      providerSettings.provider.selected,
+      updateConfig,
+    ]
+  )
 
   const providerCardControl: ModelProviderConfigCardControl = {
     provider: {
@@ -127,7 +121,7 @@ export function useModelSettings(): UseModelSettingsReturn {
     apiKey: {
       value: providerSettings.apiKey.value,
       hint: providerSettings.apiKey.hint,
-      disabled: isAirJellyGatewayAdapter,
+      disabled: isProviderScriptAdapter,
       validationState: providerSettings.validation.currentState || undefined,
       actionLabel: providerSettings.validation.actionLabel,
       actionDisabled: providerSettings.validation.actionDisabled,
@@ -186,17 +180,6 @@ export function useModelSettings(): UseModelSettingsReturn {
       },
     }),
   }
-  const autoTranslateThinkingCard: ThinkingTranslationSettingsCardProps = {
-    copy: {
-      autoTranslateLabel: t('settings.thinkingAutoTranslateLabel'),
-      autoTranslateHint: t('settings.thinkingAutoTranslateHint'),
-    },
-    autoTranslateThinking: thinking.autoTranslateThinking,
-    onAutoTranslateThinkingChange: (enabled: boolean) => {
-      void thinking.setAutoTranslateThinking(enabled)
-    },
-  }
-
   return {
     providerCard: {
       control: providerCardControl,
@@ -204,7 +187,6 @@ export function useModelSettings(): UseModelSettingsReturn {
     },
     embeddingCard,
     summarizerCard,
-    autoTranslateThinkingCard,
     auxiliaryCard,
     teamConfigImport: canConfigureTeamModel ? teamConfigImport : null,
     footer: {

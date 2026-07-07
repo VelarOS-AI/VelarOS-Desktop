@@ -4,9 +4,11 @@ import type {
   AgentRoleId,
   AgentRoleProfileConfig,
   AgentSkillDescriptor,
+  ChatPromptFeatureId,
   ToolCategoryId,
   WorkflowType,
 } from '@velaros/core/types'
+import type { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 
 /** 角色合约：来自共享配置的 profile，加上后端运行所需 workflow 信息。 */
 interface AgentRoleContract extends AgentRoleProfileConfig {
@@ -35,6 +37,10 @@ interface ResolveAgentRoleOptions {
   knownToolNames: string[]
   /** 本次选择的技能 id。 */
   selectedSkillIds?: string[]
+  /** 本次开启的 Prompt Feature。 */
+  promptFeatures?: readonly ChatPromptFeatureId[]
+  /** 当前激活的工作区空间。 */
+  activeWorkspaceSpace?: WorkspaceSpaceKind
 }
 
 /** 角色解析结果，供 prompt、tool context 和 execution debug 共享。 */
@@ -46,6 +52,7 @@ interface AgentRoleResolution {
   systemPrompt: string
   skillMarkdown: string
   skillDescriptors: AgentSkillDescriptor[]
+  activeWorkspaceSpace?: WorkspaceSpaceKind
   enabledToolCategories: ToolCategoryId[]
   allowedTools: string[]
   usesCodingContext: boolean

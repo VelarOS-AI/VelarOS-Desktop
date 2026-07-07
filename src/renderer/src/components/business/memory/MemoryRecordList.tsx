@@ -78,14 +78,12 @@ export interface MemoryRecordListProps {
 function memoryPillClass(tone: MemoryRecordListPillTone | undefined): string | undefined {
   if (!tone) return undefined
   switch (tone) {
-    case 'kind-session':
-      return styles.memoryTagKindSession
-    case 'kind-user':
-      return styles.memoryTagKindUser
-    case 'kind-project':
-      return styles.memoryTagKindProject
-    case 'kind-task':
-      return styles.memoryTagKindTask
+    case 'kind-fact':
+    case 'kind-preference':
+    case 'kind-feedback':
+    case 'kind-reference':
+    case 'kind-procedure':
+      return styles.memoryTagKind
     case 'index-pending':
       return styles.memoryTagIndexPending
     case 'index-partial':

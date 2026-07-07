@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// 用途：按 full-root-scripts 注册表运行低频 root package script。
 
 import { spawn } from 'node:child_process'
 
@@ -20,7 +21,7 @@ function printHelp() {
 示例：
   bun run scripts:run check:architecture:fix
   bun run scripts:run dev:auto
-  velaros quality changed
+  bun run scripts:run check:architecture
 
 查看完整命令：
   bun run scripts:help -- --full

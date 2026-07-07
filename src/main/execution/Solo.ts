@@ -19,6 +19,8 @@ interface RunSoloExecutionParams {
   messages: ModelMessage[]
   /** 模型、权限、skills、surface、abortController（由 ManagedRunner 注入）等。 */
   config: AgentRunnerConfig
+  /** 调用方的取消信号；托管执行启动后会桥接到内部 abortController。 */
+  abortSignal?: AbortSignal
   /** 事件出口；Coordinator 绑到 {@link ChatStreamBridge}。 */
   events: ExecutionEventBus
 }
@@ -62,16 +64,21 @@ class SoloExecutionService {
         summary: 'running agent turn',
       },
       run: async ({ execution, abortController, executionApi, events, consumeGuidance }) => {
-        const soloWorkerConfig: AgentRunnerConfig = {
-          ...params.config,
-          sessionId: execution.sourceSessionId,
-          abortController,
-          execution: executionApi,
-        }
+        const unbindAbortSignal = bindAbortSignal(params.abortSignal, abortController)
+        try {
+          const soloWorkerConfig: AgentRunnerConfig = {
+            ...params.config,
+            sessionId: execution.sourceSessionId,
+            abortController,
+            execution: executionApi,
+          }
 
-        await this.agentRunner.streamSoloWorker(params.messages, soloWorkerConfig, events, {
-          consumeGuidance,
-        })
+          await this.agentRunner.streamSoloWorker(params.messages, soloWorkerConfig, events, {
+            consumeGuidance,
+          })
+        } finally {
+          unbindAbortSignal()
+        }
       },
     })
   }
@@ -133,6 +140,22 @@ class SoloExecutionService {
       Record<string, unknown>
     >
   }
+}
+
+function bindAbortSignal(
+  source: LooseOptional<AbortSignal>,
+  target: AbortController
+): () => void {
+  if (!source) return () => {}
+  const abort = (): void => {
+    if (!target.signal.aborted) target.abort(source.reason)
+  }
+  if (source.aborted) {
+    abort()
+    return () => {}
+  }
+  source.addEventListener('abort', abort, { once: true })
+  return () => source.removeEventListener('abort', abort)
 }
 
 export { SoloExecutionService }

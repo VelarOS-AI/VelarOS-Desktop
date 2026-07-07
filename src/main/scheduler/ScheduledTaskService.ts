@@ -1,19 +1,32 @@
 import { randomUUID } from 'node:crypto'
 
+import { normalizePromptFeatures } from '@velaros/core/constants/promptFeatures'
+import {
+  assertChatPromptFeatureIds,
+  assertReasoningLevel,
+  assertWorkspaceSpaceKind,
+} from '@velaros/core/constants/typedFieldAsserts'
+import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import { AppError } from '@velaros/core/error'
 import type {
+  ChatPromptFeatureId,
+  ChatProviderId,
+  ReasoningLevel,
   ScheduledTask,
+  ScheduledTaskAttachment,
   ScheduledTaskCreateInput,
   ScheduledTaskRun,
   ScheduledTaskRunner,
   ScheduledTaskRunStatus,
   ScheduledTaskRunTranscript,
   ScheduledTaskSchedule,
+  ScheduledTaskSerializedImageAttachment,
   ScheduledTaskUpdateInput,
 } from '@velaros/core/types'
 import { type TimerLease, TimerScope } from '@velaros/core/utils/TimerScope'
 
 import type { ScheduledTaskTranscriptStore } from '../storage/scheduler/ScheduledTaskTranscriptStore'
+import type { ScheduledTaskLedgerStore } from '../storage/scheduler/ScheduledTaskLedgerStore'
 
 import {
   advanceNextRunAt,
@@ -31,6 +44,20 @@ const DefaultRunHistoryLimit = 20
 const MaxRunHistoryLimit = 100
 const MinIntervalMs = 60_000
 const MinutesPerDay = 24 * 60
+const TerminatedRunDetail = '定时任务运行已被终止。'
+
+interface ScheduledTaskExecutionMetadata {
+  space: WorkspaceSpaceKind
+  workspaceRoot: Nullable<string>
+  browserUrl: Nullable<string>
+  provider: Nullable<ChatProviderId>
+  model: Nullable<string>
+  reasoningLevel: Nullable<ReasoningLevel>
+  promptFeatures: ChatPromptFeatureId[]
+  goalMode: boolean
+  attachments: ScheduledTaskAttachment[]
+  serializedImageAttachments: ScheduledTaskSerializedImageAttachment[]
+}
 
 interface ScheduledTaskServiceOptions {
   /** 注入时钟，便于单测；默认 Date.now。 */
@@ -43,6 +70,8 @@ interface ScheduledTaskServiceOptions {
   timers?: TimerScope
   /** 运行 transcript 存储；提供时按运行历史保留集合清理孤儿 transcript。 */
   transcriptStore?: ScheduledTaskTranscriptStore
+  /** 任务级执行账本；提供时任务删除会同步清理。 */
+  ledgerStore?: Pick<ScheduledTaskLedgerStore, 'delete'>
 }
 
 /**
@@ -56,8 +85,9 @@ export class ScheduledTaskService {
   private readonly idFactory: () => string
   private readonly tickIntervalMs: number
   private readonly timers: TimerScope
-  private readonly inFlight = new Set<string>()
+  private readonly inFlightControllers = new Map<string, AbortController>()
   private readonly transcriptStore: Nullable<ScheduledTaskTranscriptStore>
+  private readonly ledgerStore: Nullable<Pick<ScheduledTaskLedgerStore, 'delete'>>
   private tickLease: Nullable<TimerLease> = null
   private ticking = false
 
@@ -71,6 +101,7 @@ export class ScheduledTaskService {
     this.tickIntervalMs = options.tickIntervalMs ?? DefaultTickIntervalMs
     this.timers = options.timers ?? new TimerScope({ name: 'ScheduledTaskService' })
     this.transcriptStore = options.transcriptStore ?? null
+    this.ledgerStore = options.ledgerStore ?? null
   }
 
   /** 启动周期 tick；幂等。 */
@@ -88,11 +119,11 @@ export class ScheduledTaskService {
   }
 
   public listTasks(): ScheduledTask[] {
-    return this.repository.listTasks()
+    return this.repository.listTasks().map((task) => this.withRuntimeState(task))
   }
 
   public getTask(id: string): ScheduledTask {
-    return this.requireTask(id)
+    return this.withRuntimeState(this.requireTask(id))
   }
 
   public listRuns(taskId: string, limit?: number): ScheduledTaskRun[] {
@@ -109,12 +140,22 @@ export class ScheduledTaskService {
 
     const now = this.now()
     const enabled = input.enabled ?? true
+    const execution = this.normalizeExecutionMetadata(input)
     const task: ScheduledTask = {
       id: this.idFactory(),
       name,
       prompt,
       schedule: input.schedule,
-      workspaceRoot: input.workspaceRoot?.trim() || null,
+      space: execution.space,
+      workspaceRoot: execution.workspaceRoot,
+      browserUrl: execution.browserUrl,
+      provider: execution.provider,
+      model: execution.model,
+      reasoningLevel: execution.reasoningLevel,
+      promptFeatures: execution.promptFeatures,
+      goalMode: execution.goalMode,
+      attachments: execution.attachments,
+      serializedImageAttachments: execution.serializedImageAttachments,
       enabled,
       nextRunAt: enabled ? computeNextRunAt(input.schedule, now) : null,
       lastRunAt: null,
@@ -141,16 +182,23 @@ export class ScheduledTaskService {
       JSON.stringify(schedule) !== JSON.stringify(existing.schedule) ||
       enabled !== existing.enabled
     const now = this.now()
+    const execution = this.normalizeExecutionMetadata(input, existing)
 
     const updated: ScheduledTask = {
       ...existing,
       name,
       prompt,
       schedule,
-      workspaceRoot:
-        input.workspaceRoot === undefined
-          ? existing.workspaceRoot
-          : input.workspaceRoot?.trim() || null,
+      space: execution.space,
+      workspaceRoot: execution.workspaceRoot,
+      browserUrl: execution.browserUrl,
+      provider: execution.provider,
+      model: execution.model,
+      reasoningLevel: execution.reasoningLevel,
+      promptFeatures: execution.promptFeatures,
+      goalMode: execution.goalMode,
+      attachments: execution.attachments,
+      serializedImageAttachments: execution.serializedImageAttachments,
       enabled,
       // 仅在 schedule/启用态变化时重算下次触发；否则保留既有 nextRunAt 不打断节奏。
       nextRunAt: scheduleChanged
@@ -166,6 +214,7 @@ export class ScheduledTaskService {
 
   public deleteTask(id: string): void {
     this.repository.deleteTask(id)
+    this.ledgerStore?.delete(id)
     // 删除任务后其运行历史一并消失，对应 transcript 文件成为孤儿，顺手清理。
     this.pruneTranscripts()
   }
@@ -181,12 +230,20 @@ export class ScheduledTaskService {
     return this.fireTask(task)
   }
 
+  /** 终止当前正在执行的这一轮；不改变任务自身的启用/暂停状态。 */
+  public terminateRun(id: string): boolean {
+    const controller = this.inFlightControllers.get(id)
+    if (!controller) return false
+    if (!controller.signal.aborted) controller.abort(TerminatedRunDetail)
+    return true
+  }
+
   /** 扫描并串行触发当前所有到期任务；返回本次触发产生的运行记录。 */
   public async runDueTasks(): Promise<ScheduledTaskRun[]> {
     const now = this.now()
     const due = this.repository
       .listTasks()
-      .filter((task) => isScheduledTaskDue(task, now) && !this.inFlight.has(task.id))
+      .filter((task) => isScheduledTaskDue(task, now) && !this.inFlightControllers.has(task.id))
     const runs: ScheduledTaskRun[] = []
     // 串行触发，避免一个 tick 内多个任务同时抢占模型/资源。
     for (const task of due) {
@@ -208,7 +265,7 @@ export class ScheduledTaskService {
   }
 
   private async fireTask(task: ScheduledTask): Promise<ScheduledTaskRun> {
-    if (this.inFlight.has(task.id)) {
+    if (this.inFlightControllers.has(task.id)) {
       const skipped: ScheduledTaskRun = {
         id: this.idFactory(),
         taskId: task.id,
@@ -221,7 +278,8 @@ export class ScheduledTaskService {
       return skipped
     }
 
-    this.inFlight.add(task.id)
+    const abortController = new AbortController()
+    this.inFlightControllers.set(task.id, abortController)
     const startedAt = this.now()
     const runId = this.idFactory()
     this.repository.recordRun({
@@ -236,14 +294,19 @@ export class ScheduledTaskService {
     let status: ScheduledTaskRunStatus = 'failed'
     let detail: Nullable<string> = null
     try {
-      const result = await this.runner.run(task, new AbortController().signal, runId)
+      const result = await this.runner.run(task, abortController.signal, runId)
       status = result.status
       detail = result.detail ?? null
     } catch (error) {
-      status = 'failed'
-      detail = AppError.getMessage(error)
+      if (abortController.signal.aborted) {
+        status = 'skipped'
+        detail = getAbortDetail(abortController.signal)
+      } else {
+        status = 'failed'
+        detail = AppError.getMessage(error)
+      }
     } finally {
-      this.inFlight.delete(task.id)
+      this.inFlightControllers.delete(task.id)
     }
 
     const finishedAt = this.now()
@@ -296,6 +359,10 @@ export class ScheduledTaskService {
     return task
   }
 
+  private withRuntimeState(task: ScheduledTask): ScheduledTask {
+    return this.inFlightControllers.has(task.id) ? { ...task, running: true } : task
+  }
+
   private validateSchedule(schedule: ScheduledTaskSchedule): void {
     if (schedule.kind === 'interval') {
       if (!Number.isFinite(schedule.everyMs) || schedule.everyMs < MinIntervalMs) {
@@ -333,4 +400,164 @@ export class ScheduledTaskService {
     }
     throw new AppError('VALIDATION', '不支持的调度类型。')
   }
+
+  private normalizeExecutionMetadata(
+    input: Partial<ScheduledTaskCreateInput & ScheduledTaskUpdateInput>,
+    existing?: ScheduledTask
+  ): ScheduledTaskExecutionMetadata {
+    const workspaceRoot =
+      input.workspaceRoot === undefined
+        ? existing?.workspaceRoot ?? null
+        : input.workspaceRoot?.trim() || null
+    const fallbackSpace =
+      existing?.space ??
+      (existing?.browserUrl
+        ? WorkspaceSpaceKind.Browser
+        : existing?.workspaceRoot
+          ? WorkspaceSpaceKind.Project
+          : WorkspaceSpaceKind.System)
+    const inferredSpace = input.browserUrl?.trim()
+      ? WorkspaceSpaceKind.Browser
+      : workspaceRoot
+        ? WorkspaceSpaceKind.Project
+        : WorkspaceSpaceKind.System
+    const space =
+      input.space === undefined
+        ? existing
+          ? fallbackSpace
+          : inferredSpace
+        : assertWorkspaceSpaceKind(input.space)
+    const browserUrl = this.normalizeBrowserUrl(
+      space,
+      input.browserUrl === undefined ? existing?.browserUrl ?? null : input.browserUrl
+    )
+
+    return {
+      space,
+      workspaceRoot,
+      browserUrl,
+      provider: this.normalizeProvider(input.provider, existing?.provider),
+      model: this.normalizeStringSetting(input.model, existing?.model),
+      reasoningLevel: this.normalizeReasoningLevel(input.reasoningLevel, existing?.reasoningLevel),
+      promptFeatures: this.normalizePromptFeatures(input.promptFeatures, existing?.promptFeatures),
+      goalMode: input.goalMode === undefined ? (existing?.goalMode ?? false) : input.goalMode,
+      attachments: this.normalizeAttachments(input.attachments, existing?.attachments),
+      serializedImageAttachments: this.normalizeImageAttachments(
+        input.serializedImageAttachments,
+        existing?.serializedImageAttachments
+      ),
+    }
+  }
+
+  private normalizeBrowserUrl(
+    space: WorkspaceSpaceKind,
+    value: LooseOptional<string>
+  ): Nullable<string> {
+    const trimmed = value?.trim() ?? ''
+    if (space !== WorkspaceSpaceKind.Browser) return null
+    if (trimmed.isBlank) throw new AppError('VALIDATION', '浏览器工作区定时任务必须填写 URL。')
+
+    try {
+      // 这里仅校验“像 URL”，真正导航仍走 browser runtime 的地址归一化。
+      const parsed = new URL(trimmed)
+      if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+        throw new Error('unsupported protocol')
+      }
+      return parsed.toString()
+    } catch {
+      throw new AppError('VALIDATION', '浏览器工作区定时任务需要有效的 http(s) URL。')
+    }
+  }
+
+  private normalizeProvider(
+    value: LooseOptional<ChatProviderId>,
+    fallback: LooseOptional<ChatProviderId>
+  ): Nullable<ChatProviderId> {
+    if (value === undefined) return fallback ?? null
+    return value?.trim() ? value : null
+  }
+
+  private normalizeStringSetting(
+    value: LooseOptional<string>,
+    fallback: LooseOptional<string>
+  ): Nullable<string> {
+    if (value === undefined) return fallback?.trim() || null
+    return value?.trim() || null
+  }
+
+  private normalizeReasoningLevel(
+    value: LooseOptional<ReasoningLevel>,
+    fallback: LooseOptional<ReasoningLevel>
+  ): Nullable<ReasoningLevel> {
+    if (value === undefined) return fallback ?? null
+    if (!value) return null
+    return assertReasoningLevel(value)
+  }
+
+  private normalizePromptFeatures(
+    value: LooseOptional<ChatPromptFeatureId[]>,
+    fallback: LooseOptional<ChatPromptFeatureId[]>
+  ): ChatPromptFeatureId[] {
+    if (value === undefined) return normalizePromptFeatures(fallback ?? [])
+    return normalizePromptFeatures(assertChatPromptFeatureIds(value, 'promptFeatures'))
+  }
+
+  private normalizeAttachments(
+    value: LooseOptional<ScheduledTaskAttachment[]>,
+    fallback: LooseOptional<ScheduledTaskAttachment[]>
+  ): ScheduledTaskAttachment[] {
+    return (value ?? fallback ?? []).flatMap((attachment): ScheduledTaskAttachment[] => {
+      const kind = attachment.kind === 'image' || attachment.kind === 'file'
+        ? attachment.kind
+        : null
+      const id = attachment.id?.trim()
+      const name = attachment.name?.trim()
+      if (!kind || !id || !name) return []
+
+      return [
+        {
+          id,
+          kind,
+          name,
+          mediaType: attachment.mediaType?.trim() || 'application/octet-stream',
+          size: Number.isFinite(attachment.size) ? attachment.size : 0,
+          path: attachment.path?.trim() || undefined,
+          lastModified: Number.isFinite(attachment.lastModified ?? Number.NaN)
+            ? attachment.lastModified
+            : undefined,
+        },
+      ]
+    })
+  }
+
+  private normalizeImageAttachments(
+    value: LooseOptional<ScheduledTaskSerializedImageAttachment[]>,
+    fallback: LooseOptional<ScheduledTaskSerializedImageAttachment[]>
+  ): ScheduledTaskSerializedImageAttachment[] {
+    return (value ?? fallback ?? []).flatMap(
+      (attachment): ScheduledTaskSerializedImageAttachment[] => {
+        const id = attachment.id?.trim()
+        const filename = attachment.filename?.trim()
+        const data = attachment.data?.trim()
+        if (!id || !filename || !data) return []
+
+        return [
+          {
+            id,
+            kind: 'image',
+            filename,
+            mediaType: attachment.mediaType?.trim() || 'image/png',
+            data,
+            size: Number.isFinite(attachment.size) ? attachment.size : 0,
+          },
+        ]
+      }
+    )
+  }
+}
+
+function getAbortDetail(signal: AbortSignal): string {
+  if (isString(signal.reason) && !signal.reason.trim().isBlank) return signal.reason
+  if (signal.reason instanceof Error && !signal.reason.message.trim().isBlank) return signal.reason.message
+  return TerminatedRunDetail
 }

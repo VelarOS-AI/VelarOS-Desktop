@@ -204,7 +204,7 @@ export function buildAutoMemoryRequestPlan(session: ChatSession): Nullable<AutoM
       ]),
       question,
       answer,
-      targetKind: 'project',
+      targetKind: 'fact',
       workspaceRoot,
       trigger: 'model',
       conversationMessageCount: session.messages.length,

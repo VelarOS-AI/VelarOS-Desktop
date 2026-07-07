@@ -5,6 +5,7 @@ import { Select } from '@velaros/ui/primitives/forms/Select'
 import { Switch } from '@velaros/ui/primitives/forms/Switch'
 import { SettingsCard, SettingsRow, SettingsSection } from '@velaros/ui/product/layout/Settings'
 
+import { ThinkingTranslationSettingsCard } from '@components/business/model'
 import {
   DefaultEditorSelectRow,
   ProjectDiscoveryRootsPanel,
@@ -88,6 +89,8 @@ export function SystemSettingsSection(): ReactElement {
       </SettingsCard>
 
       <SettingsSection title={settings.advancedRuntime.title} data-settings-advanced-runtime>
+        <ThinkingTranslationSettingsCard {...settings.advancedRuntime.autoTranslateThinking} />
+
         <SettingsCard aria-label={settings.advancedRuntime.title}>
           <SettingsRow
             title={settings.advancedRuntime.autoMemoryEnabled.label}

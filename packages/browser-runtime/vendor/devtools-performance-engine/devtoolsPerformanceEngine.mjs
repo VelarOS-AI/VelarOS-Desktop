@@ -1,4 +1,4 @@
-// Generated file — do not edit. Rebuild with scripts/buildDevtoolsPerformanceEngine.mjs
+// Generated file — do not edit. Rebuild with scripts/build/buildDevtoolsPerformanceEngine.mjs
 // Bundled from chrome-devtools-frontend@1.0.1652307 (BSD-3-Clause, The Chromium Authors).
 // Consumption pattern adapted from chrome-devtools-mcp (Apache-2.0, Google LLC).
 // See NOTICE.md in this directory.

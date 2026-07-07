@@ -58,7 +58,6 @@
 | [modules/shared-contracts.md](./modules/shared-contracts.md) | Shared contracts |
 | [modules/renderer.md](./modules/renderer.md) | Renderer |
 | [modules/workbench.md](./modules/workbench.md) | Workbench |
-| [modules/testing.md](./modules/testing.md) | 测试体系 |
 
 ### 产品与路线
 
@@ -130,7 +129,7 @@
 3. [modules/renderer.md](./modules/renderer.md)
 4. [refactor/frontend-refactor-plan.md](./refactor/frontend-refactor-plan.md)（路线与目标形态）
 5. 对应 feature 专题文档
-6. 相邻 hooks / feature tests（`src/test/renderer`）
+6. `bun run scripts:run check:architecture` / `bun run typecheck`
 
 ### 前后端并行重构
 

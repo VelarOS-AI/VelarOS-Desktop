@@ -8,7 +8,7 @@
 2. `bootstrap/Bootstrap.ts` 接管 Electron 生命周期：配置路径/日志/调试端口，等待 `app.whenReady()`，注册 IPC，创建窗口。
 3. `bootstrap/Composition.ts` 创建 service/runtime/store/provider 对象图。
 4. `bootstrap/Services.ts` 负责 `warmup()`、`registerHandlers()`、`dispose()`。
-5. Feature runtime 工厂就地放置：`workspace/Runtime.ts`、`system/Runtime.ts`、`memory/Runtime.ts`、`knowledge/Runtime.ts`、`devWorkbench/Runtime.ts`、`execution/Runtime.ts`。
+5. Feature runtime 工厂就地放置：`workspace/Runtime.ts`、`system/Runtime.ts`、`memory/Runtime.ts`、`knowledge/Runtime.ts`、`execution/Runtime.ts`。
 
 ## 聊天与执行流程
 

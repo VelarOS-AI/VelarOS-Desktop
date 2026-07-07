@@ -192,8 +192,8 @@ batch 依赖语义已修正：`dependsOn` 表示依赖任务必须成功完成�
 
 覆盖：
 
-- `src/test/tools/ToolRegistry.test.ts`
-- `src/test/tools/collections/ToolInputBounds.test.ts`
+- `bun run scripts:run check:architecture`
+- `bun run typecheck`
 - `packages/workspace/test/workspace.test.mjs`
 
 ### AI SDK record schema 修复
@@ -250,7 +250,7 @@ batch 依赖语义已修正：`dependsOn` 表示依赖任务必须成功完成�
 
 对应测试：
 
-- `src/test/archGuard/ToolFileBoundaries.test.ts`
+- `bun --conditions=source packages/arch-guard/src/bin.ts run --only velaros/tool-file-boundaries`
 
 ## 6. 当前验证命令
 
@@ -259,8 +259,8 @@ batch 依赖语义已修正：`dependsOn` 表示依赖任务必须成功完成�
 ```bash
 npm --workspace @velaros/core run build
 npm --workspace @velaros/workspace test
-bun test src/test/tools/ToolRegistry.test.ts
-bun test src/test/tools/collections/ToolInputBounds.test.ts
+bun run scripts:run check:architecture
+bun run typecheck
 ```
 
 1.0 发布门禁：
@@ -347,9 +347,8 @@ compact batch bad= false good= true
 - `packages/workspace/test/workspace.test.mjs`
 - `packages/workspace/test/cli-runner.test.mjs`
 - `packages/workspace/test/production.mjs`
-- `src/test/tools/ToolRegistry.test.ts`
-- `src/test/tools/collections/ToolInputBounds.test.ts`
-- `src/test/archGuard/ToolFileBoundaries.test.ts`
+- `bun run scripts:run check:architecture`
+- `bun run typecheck`
 
 ## 8. 已知剩余问题 / 非阻断优化
 

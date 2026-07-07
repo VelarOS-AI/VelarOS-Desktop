@@ -26,6 +26,7 @@ import {
 import { readMessage } from '@/i18n'
 import { rendererIpc } from '@/ipc'
 
+import type { SidebarFolderMemberMoveRequest } from '../../state/session/chatSessionState'
 import {
   canSelectSessionWorkspaceContext,
   createEmptyFolderInChatState,
@@ -37,11 +38,11 @@ import {
   reorderSidebarFolders,
   selectFolderMemberSession,
   selectOrCreateFolderMemberSession,
+  selectOrCreateFolderMemoryMember,
   setSidebarFolderMemberPinned,
   setSidebarFolderPinned,
   sortSessions,
 } from '../../state/session/chatSessionState'
-import type { SidebarFolderMemberMoveRequest } from '../../state/session/chatSessionState'
 
 type ChatSessionGoalMode = ChatSession['goalMode']
 type ChatSessionPureChatMode = ChatSession['pureChatMode']
@@ -58,7 +59,6 @@ interface UseChatSessionActionsOptions {
 
 export interface UseChatSessionActionsReturn {
   startNewChat: () => string
-  startNewDevSession: () => string
   startNewFolder: (kind: ChatSessionKind) => string
   clearActiveSessionSelection: () => void
   ensureSessionKind: (kind: ChatSessionKind) => void
@@ -75,6 +75,7 @@ export interface UseChatSessionActionsReturn {
     space: WorkspaceSpaceKind,
     options?: { projectRef?: LooseOptional<string> }
   ) => Promise<boolean>
+  openFolderMemory: (folderId: string, title: string) => void
   bindActiveSessionProject: (projectRef: string) => boolean
   reorderSidebarFolders: (orderedFolderIds: readonly string[]) => void
   moveSidebarFolderMember: (request: SidebarFolderMemberMoveRequest) => void
@@ -144,8 +145,6 @@ export function useChatSessionActions({
   )
 
   const startNewChat = useCallback((): string => startNewSession('chat'), [startNewSession])
-
-  const startNewDevSession = useCallback((): string => startNewSession('dev'), [startNewSession])
 
   const startNewFolder = useCallback(
     (kind: ChatSessionKind): string => {
@@ -472,6 +471,14 @@ export function useChatSessionActions({
     [bumpConversationVersion, flushSessionCache]
   )
 
+  const openFolderMemory = useCallback(
+    (folderId: string, title: string): void => {
+      setChatState((prev) => selectOrCreateFolderMemoryMember(prev, folderId, title))
+      bumpConversationVersion()
+    },
+    [bumpConversationVersion]
+  )
+
   const setSessionGoalMode = useCallback(
     (goalMode: ChatSessionGoalMode): void => {
       setChatState((prev) => {
@@ -665,7 +672,6 @@ export function useChatSessionActions({
 
   return {
     startNewChat,
-    startNewDevSession,
     startNewFolder,
     clearActiveSessionSelection,
     ensureSessionKind,
@@ -675,6 +681,7 @@ export function useChatSessionActions({
     selectOrCreateActiveSessionBrowserWorkspaceContext,
     selectOrCreateActiveSessionSystemWorkspaceContext,
     addWorkspaceToFolder,
+    openFolderMemory,
     bindActiveSessionProject,
     reorderSidebarFolders: reorderSidebarFolderGroups,
     moveSidebarFolderMember: moveSidebarFolderMemberState,

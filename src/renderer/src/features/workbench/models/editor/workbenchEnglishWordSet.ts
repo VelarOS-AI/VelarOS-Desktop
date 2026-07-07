@@ -1,7 +1,7 @@
 /**
  * workbench 标识符拼写检查的英文词表查询。
  * 词表资产由 google-10000-english-no-swears 生成（MIT，约一万常用词）。
- * 重新生成：bun scripts/generate-workbench-english-word-set.mjs
+ * 重新生成：bun scripts/maintenance/generate-workbench-english-word-set.mjs
  */
 import workbenchEnglishWordsRaw from './workbenchEnglishWords.txt?raw'
 

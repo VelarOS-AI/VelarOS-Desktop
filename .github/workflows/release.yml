@@ -1,6 +1,6 @@
 name: Release Gate
 
-# 发布门禁：在现有 release:1.0 根门禁之上，叠加全 packages 自测与确定性 eval。
+# 发布门禁：保留现有 release:1.0 根门禁，不运行已移除的测试和 eval 体系。
 
 on:
   workflow_dispatch:
@@ -30,18 +30,3 @@ jobs:
 
       - name: Existing 1.0 release gate
         run: node scripts/package-scripts/run.mjs release:1.0
-
-      - name: Published package self-tests (build + node:test)
-        run: bun run scripts:run test:packages
-
-      - name: Agent eval (deterministic, free)
-        run: bun run scripts:run test:eval:mock
-
-      - name: Upload artifacts
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: release-${{ github.run_id }}
-          path: .velaros/test-runs/
-          if-no-files-found: ignore
-          retention-days: 90

@@ -6,6 +6,7 @@ import { useTimeout } from '@hooks/generic'
 import {
   buildChatContextUsageDisplayMetrics,
   buildChatContextUsageSnapshot,
+  formatChatContextUsageRingProgress,
   resolveChatContextUsageIndicatorActionState,
 } from '@utils/chat/chatContextUsage.utils'
 import {
@@ -85,8 +86,6 @@ export function useChatContextUsageIndicatorViewModel(
   const isIconOnly = variant === 'icon'
   const compactionStatus = currentSession.runtime.contextCompaction.status
   const isManualCompacting = compactionStatus === 'compacting'
-  const isPendingAfterRun = compactionStatus === 'pending-after-run'
-  const isAutoArmed = compactionStatus === 'auto-armed'
   const isCompacting =
     isManualCompacting || isContextCompactionVisible(currentSession.runtime, renderClock)
   const { tokenPercentLabel, usedTokenLabel, totalTokenLabel } = usage
@@ -96,7 +95,7 @@ export function useChatContextUsageIndicatorViewModel(
         usedTokenLabel: '',
         totalTokenLabel: '',
       }
-  const ringProgress = usage ? `${Math.min(100, Math.max(0, usage.percent))}%` : '0%'
+  const ringProgress = usage ? formatChatContextUsageRingProgress(usage.percent) : '0%'
   const actionState = resolveChatContextUsageIndicatorActionState({
     percent: usage?.percent ?? 0,
     status: compactionStatus,

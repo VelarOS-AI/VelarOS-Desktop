@@ -72,15 +72,10 @@ AgentRunner / TeamModelRouter / MemoryService
 - renderer 侧 provider validation cache key 只能存轻量签名，custom adapter source 使用稳定 hash 纳入签名，避免源码变化后复用旧校验结果，也避免把源码塞进 localStorage key。
 - custom adapter 仍是本地可信扩展边界，不是 OS 沙箱；后续若支持第三方远端 adapter，需要另立隔离策略。
 
-## 测试锚点
+## 验证锚点
 
-- `src/test/main/model/ModelAdapterRegistry.test.ts`
-- `src/test/main/model/AirJellyModelAdapter.test.ts`
-- `src/test/main/model/ModelService.test.ts`
-- `src/test/main/model/ModelRequestService.test.ts`
-- `src/test/quality/BackendModelRequestBoundary.test.ts`
-- `src/test/renderer/utils/modelOptions.utils.test.ts`
-- `src/test/shared/constants/modelCatalog.test.ts`
+- `bun run scripts:run check:architecture`
+- `bun run typecheck`
 
 ## 文档同步触发点
 

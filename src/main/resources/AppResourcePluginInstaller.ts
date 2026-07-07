@@ -18,7 +18,7 @@ import { asRecord } from '@velaros/core/utils/unknownJsonRecord'
 import { storagePathService } from '../storage/core/PathService'
 
 /**
- * 产物清单（由 scripts/packagePluginArtifacts.mjs 生成，托管在 artifact base 下）。
+ * 产物清单（由 scripts/build/packagePluginArtifacts.mjs 生成，托管在 artifact base 下）。
  *
  * ```json
  * {

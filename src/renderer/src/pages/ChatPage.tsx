@@ -10,6 +10,7 @@ import type { AgentDeveloperContext, AgentSurfaceId, RecalledMemoryTrace } from 
 
 import { BrowserElementPickerButton } from '@components/chat/browser/chrome/BrowserElementPickerButton'
 import { BrowserSaveRecipeStepButton } from '@components/chat/browser/chrome/BrowserSaveRecipeStepButton'
+import { getCurrentChatSession, useChatStore } from '@hooks/chat/runtime/models/chatStore'
 import { useMemoizedFn } from '@hooks/generic'
 import { findWorkspaceRootForPath } from '@utils/workspace/workspacePath.utils'
 import { useChatPageSurface } from '@/features/chat/hooks/useChatPageSurface'
@@ -20,6 +21,7 @@ import {
   type ChatWorkspaceStageFileActions,
   EmptyChatWorkspaceStageFileActions,
 } from '@/features/chat/surfaces/chatWorkspaceStageFileActions'
+import { FolderMemoryView } from '@/features/memory'
 import { rendererIpc } from '@/ipc'
 
 const LazyChatDebugPaneSurface = lazy(async () =>
@@ -123,6 +125,7 @@ function ChatPage({
   const [requestedSystemWorkspacePath, setRequestedSystemWorkspacePath] =
     useState<Nullable<string>>(null)
   const [selectedWorkerThreadId, setSelectedWorkerThreadId] = useState<Nullable<string>>(null)
+  const [workerThreadOpenRequestKey, setWorkerThreadOpenRequestKey] = useState(0)
   const [selectedRecalledMemory, setSelectedRecalledMemory] =
     useState<Nullable<RecalledMemoryTrace>>(null)
   useEffect(() => {
@@ -130,6 +133,7 @@ function ChatPage({
     setRequestedWorkspaceRootPath(null)
     setRequestedSystemWorkspacePath(null)
     setSelectedWorkerThreadId(null)
+    setWorkerThreadOpenRequestKey(0)
     setSelectedRecalledMemory(null)
   }, [session.id])
   const canOpenWorkspacePathInStage = useMemoizedFn(async (
@@ -140,7 +144,7 @@ function ChatPage({
     if (!normalizedPath) return false
 
     try {
-      if (projectRootPath) {
+      if (projectRootPath)
         return (
           await rendererIpc.workbench.readWorkbenchFile({
             projectRoot: projectRootPath,
@@ -148,7 +152,6 @@ function ChatPage({
             maxChars: 1,
           })
         ).ok
-      }
 
       if (!workspace.isSystemWorkspaceActive) return false
 
@@ -192,6 +195,7 @@ function ChatPage({
   })
   const openWorkerThreadInStage = useMemoizedFn((threadId: string): void => {
     setSelectedWorkerThreadId(threadId)
+    setWorkerThreadOpenRequestKey((current) => current + 1)
   })
   const openRecalledMemoryInStage = useMemoizedFn((memory: RecalledMemoryTrace): void => {
     setSelectedRecalledMemory(memory)
@@ -252,6 +256,7 @@ function ChatPage({
         sessionId={session.id}
         selectedRecalledMemory={selectedRecalledMemory}
         selectedWorkerThreadId={selectedWorkerThreadId}
+        workerThreadOpenRequestKey={workerThreadOpenRequestKey}
         workerThreads={conversation.conversationState.workerThreads}
         workspaceRoots={workspace.projectRoots}
         workspaceRootPath={workspace.activeProjectRootPath}
@@ -319,4 +324,16 @@ function ChatPage({
   )
 }
 
-export default ChatPage
+/**
+ * 聊天路由分派：活跃成员是记忆成员（kind='memory'）时，主内容渲染文件夹记忆视图，
+ * 而非对话表面；其余走正常聊天页。侧边栏（chat pane）保持不变。
+ */
+function ChatPageRoute(props: ChatPageProps): ReactElement {
+  const isMemoryMember = useChatStore(
+    (state) => getCurrentChatSession(state)?.kind === 'memory'
+  )
+  if (isMemoryMember) return <FolderMemoryView />
+  return <ChatPage {...props} />
+}
+
+export default ChatPageRoute

@@ -96,7 +96,7 @@ Update all authoritative references:
 - `tsconfig.json`
 - `tsconfig.node.json`
 - `electron.vite.config.ts`
-- `scripts/devFast.mjs`
+- `scripts/dev/devFast.mjs`
 - `scripts/package-scripts/registry.mjs`
 - `scripts/quality/test-catalog*.mjs`
 - `packages/cli/package.json`

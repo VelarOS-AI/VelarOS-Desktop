@@ -7,6 +7,7 @@ import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
 interface PermissionConfirmationModeOption {
   value: PermissionConfirmationMode
   label: string
+  tone?: 'danger'
 }
 
 export interface UsePermissionSettingsReturn {
@@ -36,10 +37,7 @@ export function usePermissionSettings(): UsePermissionSettingsReturn {
     {
       value: 'never-ask',
       label: t('settings.permissionConfirmationModeNeverAskLabel'),
-    },
-    {
-      value: 'ask-every-time',
-      label: t('settings.permissionConfirmationModeAskEveryTimeLabel'),
+      tone: 'danger',
     },
   ]
 

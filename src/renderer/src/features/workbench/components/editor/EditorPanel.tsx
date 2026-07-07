@@ -597,7 +597,10 @@ export function EditorPanel({
                   {t('workbench.keepLocalDraft')}
                 </Button>
               ) : null}
-              <Button onClick={() => resolveExternalFileConflict('external')}>
+              <Button
+                className={styles.editorDefaultActionButton}
+                onClick={() => resolveExternalFileConflict('external')}
+              >
                 {t('workbench.useExternalVersion')}
               </Button>
             </DialogFooter>

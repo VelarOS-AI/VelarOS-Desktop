@@ -15,7 +15,7 @@ import type {
   ThinkingDepth,
 } from '@velaros/core/types'
 
-import type { AirJellyAgentModelConfig } from './AirJellyGatewayClient'
+import type { ProviderScriptRuntimeMetadata } from './ProviderScriptRegistry'
 
 export interface ModelAdapterConfig {
   /** 聊天 provider id。 */
@@ -30,8 +30,8 @@ export interface ModelAdapterConfig {
   thinkingDepth?: LooseOptional<ThinkingDepth>
   /** Composer 思考力度 5 档；存在时优先于 thinkingDepth 决定 reasoning 开关/力度/预算。 */
   reasoningLevel?: LooseOptional<ReasoningLevel>
-  /** AirJelly Gateway 已解析的本次运行模型快照；执行阶段复用它，避免同一轮运行二次解析漂移。 */
-  airJellyAgentModelConfig?: LooseOptional<AirJellyAgentModelConfig>
+  /** 本地 provider script 已解析的运行时元数据；执行阶段复用它，避免同一轮运行二次解析漂移。 */
+  providerScriptRuntimeMetadata?: LooseOptional<ProviderScriptRuntimeMetadata>
 }
 
 /** embedding 请求的 provider 无关描述。 */

@@ -24,7 +24,12 @@ class AgentRoleEngine {
   /** 解析完整角色运行结果。 */
   public resolve(options: ResolveAgentRoleOptions): AgentRoleResolution {
     // 注册表每次基于 selectedSkillIds 构建，保证技能开关实时生效。
-    const registry = new AgentRoleRegistry(this.skillRepository, options.selectedSkillIds)
+    const registry = new AgentRoleRegistry(
+      this.skillRepository,
+      options.selectedSkillIds,
+      options.promptFeatures,
+      options.activeWorkspaceSpace
+    )
     const roleMap = registry.buildRoleMap()
     // 路由器先选出基础角色；策略再按浏览器/工作区环境收窄工具面。
     const routedRole = this.router.resolveBaseRole(roleMap, options)
@@ -46,7 +51,12 @@ class AgentRoleEngine {
       workflowType: routedRole.workflowType,
       systemPrompt: role.systemPrompt,
       skillMarkdown: role.skillMarkdown,
-      skillDescriptors: this.skillRepository.listSkillsForRole(role.id, options.selectedSkillIds),
+      skillDescriptors: this.skillRepository.listSkillsForRole(
+        role.id,
+        options.selectedSkillIds,
+        options.activeWorkspaceSpace
+      ),
+      activeWorkspaceSpace: options.activeWorkspaceSpace,
       enabledToolCategories,
       allowedTools,
       nextAllowedRoles,

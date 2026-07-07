@@ -9,7 +9,6 @@
 - 子 Agent 循环：`packages/agent-runtime/src/agent/QueryLoop.ts` + `src/main/agent/AgentRunner.query()`
 - 模型路由 / 写租约：`packages/agent-runtime/src/team/model-router.ts`、`WriteLease.ts`
 - 上游：`SoloStreamLoop`（主 Agent 始终在主控）
-- 相关测试：`src/test/services/agent/SubAgentDispatcher.test.ts`
 
 ## 职责
 
@@ -75,18 +74,10 @@ ChatExecutionCoordinator
 - **删除了可调 maxSteps**（不再暴露为配置/prompt 信号）；子 Agent 跑到模型自主收手为止。两道运行软上限**先到先触发、均不硬杀**：①时间满 5 分钟（`DefaultSubAgentSoftDeadlineMs`）；②步数到 `SubAgentMaxTurnsHardCap`（80）的软线（隐藏步数熔断，兜「快转」）。触发后子 Agent 被要求收尾并带当前进展返回父 Agent，由父 Agent 决定续派或接手；整次执行墙钟到 `DefaultExecutionWallClockDeadlineMs`（普通 20 分钟）或 `GoalExecutionWallClockDeadlineMs`（目标模式 60 分钟）才硬中断整条链路。目标模式的完成/受阻判定由父 Solo 收尾门和 `get_goal` / `create_goal` / `update_goal` 生命周期工具负责，不会关闭子 Agent 软上限。中断权在父线程，人类只控制父。
 - Workspace 文件写入仍由 workspace kernel per-file queue 协调；非 workspace 写范围使用 `WriteLeaseCoordinator`。
 
-## 测试锚点
+## 验证锚点
 
-- `src/test/services/agent/SubAgentDispatcher.test.ts`
-- `src/test/services/agent/SubAgentRunPlanner.test.ts`
-- `src/test/services/agent/SubAgentProgressLedger.test.ts`
-- `src/test/services/agent/SubAgentContextIsolation.test.ts`
-- `src/test/domain/execution/SubAgentSessionStore.test.ts`
-- `src/test/domain/execution/SubAgentGuidanceRelayRegistry.test.ts`
-- `src/test/shared/subAgentTypeRegistry.test.ts`
-- `src/test/shared/subAgentResultBuilder.test.ts`
-- `src/test/services/agent/TurnRunnerSubAgentTools.test.ts`
-- `src/test/main/agent/AgentExecutionBudgetPolicy.test.ts`
+- `bun run scripts:run check:architecture`
+- `bun run typecheck`
 
 ## 遗留 / 后续
 

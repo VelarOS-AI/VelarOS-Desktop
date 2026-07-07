@@ -11,7 +11,6 @@ export enum IpcChannel {
   Chat_Send = 'chat:send',
   Chat_StreamDelta = 'chat:stream-delta',
   Chat_StreamEvent = 'chat:stream-event',
-  Chat_DevSessionUpsert = 'chat:dev-session-upsert',
   Chat_HookSendTask = 'chat:hook-send-task',
   Chat_HookProvideGuidance = 'chat:hook-provide-guidance',
   Chat_Abort = 'chat:abort',
@@ -71,16 +70,6 @@ export enum IpcChannel {
   VelarHooks_ListEvents = 'velar-hooks:list-events',
   VelarHooks_InvokeCommand = 'velar-hooks:invoke-command',
 
-  // Dev Workbench
-  DevWorkbench_CreateRun = 'dev-workbench:create-run',
-  DevWorkbench_GetSnapshot = 'dev-workbench:get-snapshot',
-  DevWorkbench_GetRunEventTail = 'dev-workbench:get-run-event-tail',
-  DevWorkbench_LedgerChanged = 'dev-workbench:ledger-changed',
-  DevWorkbench_AbortRun = 'dev-workbench:abort-run',
-  DevWorkbench_AppendEvent = 'dev-workbench:append-event',
-  DevWorkbench_UpdateRun = 'dev-workbench:update-run',
-  DevWorkbench_InitSessionBranch = 'dev-workbench:init-session-branch',
-
   // Skills（文件式技能）
   Skill_List = 'skill:list',
   Skill_Read = 'skill:read',
@@ -131,6 +120,7 @@ export enum IpcChannel {
   Scheduler_UpdateTask = 'scheduler:update-task',
   Scheduler_DeleteTask = 'scheduler:delete-task',
   Scheduler_RunNow = 'scheduler:run-now',
+  Scheduler_TerminateRun = 'scheduler:terminate-run',
   Scheduler_ListRuns = 'scheduler:list-runs',
   Scheduler_LoadRunTranscript = 'scheduler:load-run-transcript',
   Scheduler_GenerateRule = 'scheduler:generate-rule',
@@ -229,8 +219,6 @@ export enum IpcChannel {
   System_BackgroundTasksChanged = 'system:background-tasks-changed',
   System_TerminateBackgroundTask = 'system:terminate-background-task',
   System_TerminateSessionBackgroundTasks = 'system:terminate-session-background-tasks',
-  System_GetWorktreeStatus = 'system:get-worktree-status',
-  System_DeleteWorktree = 'system:delete-worktree',
   System_AddWorkspaceRoot = 'system:add-workspace-root',
   System_RemoveWorkspaceRoot = 'system:remove-workspace-root',
   System_SetActiveWorkspaceRoot = 'system:set-active-workspace-root',

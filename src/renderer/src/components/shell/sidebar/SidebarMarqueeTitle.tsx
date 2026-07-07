@@ -17,14 +17,15 @@ interface SidebarMarqueeTitleProps {
   title: string
   className?: string
   textClassName?: string
+  active?: boolean
   disabled?: boolean
   children?: ReactNode
 }
 
 interface SidebarMarqueeState {
   overflowing: boolean
-  exitDistancePx: number
-  enterDistancePx: number
+  gapDistancePx: number
+  loopDistancePx: number
   durationMs: number
 }
 
@@ -34,8 +35,8 @@ const MarqueeMaxDurationMs = 12000
 const MarqueePixelsPerSecond = 48
 const EmptyMarqueeState: SidebarMarqueeState = {
   overflowing: false,
-  exitDistancePx: 0,
-  enterDistancePx: 0,
+  gapDistancePx: 0,
+  loopDistancePx: 0,
   durationMs: MarqueeMinDurationMs,
 }
 
@@ -47,20 +48,17 @@ function makeSidebarMarqueeState(
   const overflowing = !disabled && textWidth > viewportWidth + 1
   if (!overflowing) return EmptyMarqueeState
 
-  const exitDistancePx = Math.ceil(textWidth + MarqueeGapPx)
-  const enterDistancePx = Math.ceil(viewportWidth + MarqueeGapPx)
+  const gapDistancePx = Math.ceil(viewportWidth + MarqueeGapPx)
+  const loopDistancePx = Math.ceil(textWidth + gapDistancePx)
   const durationMs = Math.min(
     MarqueeMaxDurationMs,
-    Math.max(
-      MarqueeMinDurationMs,
-      Math.round(((exitDistancePx + enterDistancePx) / MarqueePixelsPerSecond) * 1000)
-    )
+    Math.max(MarqueeMinDurationMs, Math.round((loopDistancePx / MarqueePixelsPerSecond) * 1000))
   )
 
   return {
     overflowing: true,
-    exitDistancePx,
-    enterDistancePx,
+    gapDistancePx,
+    loopDistancePx,
     durationMs,
   }
 }
@@ -68,8 +66,8 @@ function makeSidebarMarqueeState(
 function areMarqueeStatesEqual(left: SidebarMarqueeState, right: SidebarMarqueeState): boolean {
   return (
     left.overflowing === right.overflowing &&
-    left.exitDistancePx === right.exitDistancePx &&
-    left.enterDistancePx === right.enterDistancePx &&
+    left.gapDistancePx === right.gapDistancePx &&
+    left.loopDistancePx === right.loopDistancePx &&
     left.durationMs === right.durationMs
   )
 }
@@ -78,6 +76,7 @@ export function SidebarMarqueeTitle({
   title,
   className,
   textClassName,
+  active = false,
   disabled = false,
   children,
 }: SidebarMarqueeTitleProps): ReactElement {
@@ -92,9 +91,7 @@ export function SidebarMarqueeTitle({
 
     const next = makeSidebarMarqueeState(
       viewportNode.clientWidth,
-      textNode.scrollWidth > viewportNode.clientWidth
-        ? textNode.scrollWidth
-        : textNode.clientWidth,
+      textNode.scrollWidth > viewportNode.clientWidth ? textNode.scrollWidth : textNode.clientWidth,
       disabled
     )
     setMarquee((current) => (areMarqueeStatesEqual(current, next) ? current : next))
@@ -108,12 +105,10 @@ export function SidebarMarqueeTitle({
     if (typeof ResizeObserver === 'undefined') return undefined
 
     const viewportNode = viewportRef.current
-    const textNode = textRef.current
-    if (!viewportNode || !textNode) return undefined
+    if (!viewportNode) return undefined
 
     const observer = new ResizeObserver(syncMarqueeState)
     observer.observe(viewportNode)
-    observer.observe(textNode)
     syncMarqueeState()
 
     return () => {
@@ -123,11 +118,12 @@ export function SidebarMarqueeTitle({
 
   const marqueeStyle = marquee.overflowing
     ? ({
-        '--sidebar-title-marquee-exit-distance': `${marquee.exitDistancePx}px`,
-        '--sidebar-title-marquee-enter-distance': `${marquee.enterDistancePx}px`,
+        '--sidebar-title-marquee-gap-distance': `${marquee.gapDistancePx}px`,
+        '--sidebar-title-marquee-loop-distance': `${marquee.loopDistancePx}px`,
         '--sidebar-title-marquee-duration': `${marquee.durationMs}ms`,
       } as CSSProperties)
     : undefined
+  const marqueeActive = marquee.overflowing && active && !disabled
 
   return (
     <span
@@ -135,14 +131,27 @@ export function SidebarMarqueeTitle({
       data-slot="text"
       className={StyleUtils.cx(styles.sidebarMarqueeTitle, className)}
       data-overflowing={marquee.overflowing ? 'true' : undefined}
+      data-marquee-active={marqueeActive ? 'true' : undefined}
       title={title}
     >
-      <span
-        ref={textRef}
-        className={StyleUtils.cx(styles.sidebarMarqueeTitleText, textClassName)}
-        style={marqueeStyle}
-      >
-        {children ?? title}
+      <span className={styles.sidebarMarqueeTitleTrack} style={marqueeStyle}>
+        <span
+          ref={textRef}
+          className={StyleUtils.cx(styles.sidebarMarqueeTitleText, textClassName)}
+        >
+          {children ?? title}
+        </span>
+        {marquee.overflowing ? (
+          <>
+            <span className={styles.sidebarMarqueeTitleGap} aria-hidden="true" />
+            <span
+              className={StyleUtils.cx(styles.sidebarMarqueeTitleText, textClassName)}
+              aria-hidden="true"
+            >
+              {children ?? title}
+            </span>
+          </>
+        ) : null}
       </span>
     </span>
   )

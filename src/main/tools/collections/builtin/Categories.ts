@@ -1593,7 +1593,7 @@ export async function readRequestedSkillPages(
     missingIds,
     deniedSkillIds: optionalWhenLazy(!deniedSkillIds.isEmpty, () => deniedSkillIds),
     message: !deniedSkillIds.isEmpty
-      ? `用户拒绝加载技能：${deniedSkillIds.join('、')}。不要再次尝试读取这些技能，按用户意图继续当前任务。`
+      ? `用户拒绝读取技能：${deniedSkillIds.join('、')}。不要再次尝试读取这些技能，按用户意图继续当前任务。`
       : missingIds.isEmpty
         ? '已读取技能正文。'
         : `部分技能 id 不存在：${missingIds.join('、')}。技能列表见任务提示词里的「可按需读取的技能」索引；tool_read 只读 skill:<id>，工具能力请用 tool_map 发现、tool_replace 换入。`,

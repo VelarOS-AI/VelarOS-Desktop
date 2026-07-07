@@ -6,6 +6,7 @@ import {
 import { AppError } from '@velaros/core/error'
 import type { ChatConfig, ChatProviderId, SystemConfig } from '@velaros/core/types'
 import { isProviderRuntimeConfigured } from '@velaros/core/utils/ProviderRuntimeAvailability'
+import { modelAdapterRegistry } from '@velaros/model-runtime'
 
 interface ExecutionModelSelection {
   provider?: ChatProviderId
@@ -27,7 +28,8 @@ export function resolveExecutionChatConfig(
   const requestProvider = selection.provider
   const requestModel = selection.model?.trim() ?? ''
 
-  if (!requestProvider || requestProvider === chatConfig.provider) return {
+  if (!requestProvider || requestProvider === chatConfig.provider)
+    return {
       ...chatConfig,
       model: requestModel || chatConfig.model,
     }
@@ -42,11 +44,14 @@ export function resolveExecutionChatConfig(
     throw new AppError('VALIDATION', `${providerLabel} 未启用，不能作为本次执行的模型 provider。`)
   }
 
-  if (!isProviderRuntimeConfigured({
-    runtimeConfig,
-    providerRuntimeConfigs,
-    env: process.env,
-  })) {
+  if (
+    !isProviderRuntimeConfigured({
+      runtimeConfig,
+      providerRuntimeConfigs,
+      env: process.env,
+      supportsProvider: (provider) => modelAdapterRegistry.supportsProvider(provider),
+    })
+  ) {
     const providerLabel = getModelProviderManifest(requestProvider).label
     throw new AppError(
       'VALIDATION',

@@ -414,7 +414,6 @@ class RunContext {
       'runtime.browser-assets',
       'runtime.file-placement',
       'runtime.project-execution-workflow',
-      'runtime.dev-workbench-workflow',
       'runtime.memory-management-workflow',
       'runtime.tool-capability-map',
       'runtime.run-profile',

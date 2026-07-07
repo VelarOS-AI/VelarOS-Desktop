@@ -1,7 +1,8 @@
 import type { AgentRoleDefinition } from '@velaros/agent-runtime'
 import { BuiltInPromptCatalog } from '@velaros/agent-runtime'
 import { BuiltInRoleRouteGraph } from '@velaros/core/constants/agentRoles'
-import type { AgentRoleId, ToolCategoryId } from '@velaros/core/types'
+import type { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
+import type { AgentRoleId, ChatPromptFeatureId, ToolCategoryId } from '@velaros/core/types'
 
 import { builtinTools } from '../tools/collections/builtin/Collection'
 import { getToolNamesForCategories } from '../tools/ToolCollections'
@@ -47,7 +48,11 @@ class AgentRoleRegistry {
     /** 角色技能仓库。 */
     private readonly skillRepository: AgentSkillRepository,
     /** 用户本次选择的技能 id。 */
-    private readonly selectedSkillIds: string[] = []
+    private readonly selectedSkillIds: string[] = [],
+    /** 本次开启的 Prompt Feature，用于注入对应系统能力 skill。 */
+    private readonly promptFeatures: readonly ChatPromptFeatureId[] = [],
+    /** 当前激活的工作区空间，用于限制系统能力 skill。 */
+    private readonly activeWorkspaceSpace?: WorkspaceSpaceKind
   ) {
     // 内置五角色 + 各角色默认工具集；技能 Markdown 在构造时按 selectedSkillIds 解析。
     this.builtInRoles = new Map<AgentRoleId, AgentRoleDefinition>([
@@ -199,7 +204,12 @@ class AgentRoleRegistry {
 
   /** 读取指定角色在当前技能选择下的技能 Markdown。 */
   private getRoleSkillMarkdown(roleId: AgentRoleId): string {
-    return this.skillRepository.getSkillMarkdownForRole(roleId, this.selectedSkillIds)
+    return this.skillRepository.getSkillMarkdownForRole(
+      roleId,
+      this.selectedSkillIds,
+      this.promptFeatures,
+      this.activeWorkspaceSpace
+    )
   }
 }
 

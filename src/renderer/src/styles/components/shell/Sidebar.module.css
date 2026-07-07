@@ -120,6 +120,10 @@ button.navItem.collapsed {
   background: var(--shell-sidebar-active-bg);
 }
 
+.navItem.active svg {
+  color: var(--primary);
+}
+
 .navItem.inactive {
   color: var(--foreground-secondary);
 }
@@ -421,6 +425,7 @@ button.sessionFolderMain {
 
 .sessionFolderTitle {
   @apply min-w-0 flex-1 truncate text-left text-[12px] leading-5;
+  color: var(--foreground);
 }
 
 .sessionFolderCount {
@@ -560,15 +565,6 @@ button.sessionFolderMain {
   background: var(--shell-sidebar-hover-bg);
 }
 
-/* Text uses explicit foreground tone; align with inactive nav for non-active rows */
-.sessionItemInactive .sessionTitle {
-  color: var(--foreground-secondary);
-}
-
-.sessionItemInactive:hover .sessionTitle {
-  @apply text-foreground;
-}
-
 button.sessionMain {
   min-height: var(--shell-sidebar-item-height);
   gap: var(--shell-sidebar-item-gap);
@@ -607,6 +603,10 @@ button.sessionMain {
   color: var(--status-green);
 }
 
+.sessionWorkspaceIconPaused {
+  color: var(--status-amber);
+}
+
 .sessionActions {
   @apply flex shrink-0 items-center gap-0.5;
   width: 0;
@@ -624,6 +624,31 @@ button.sessionMain {
   width: calc(var(--shell-sidebar-action-size) * 2 + 2px);
   opacity: 1;
   pointer-events: auto;
+}
+
+.sessionActions[data-member-pinned='true'] {
+  width: var(--shell-sidebar-action-size);
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.sessionItem:not(:hover):not(:focus-within)
+  .sessionActions[data-member-pinned='true']:not(.sessionActionsWithStatus)
+  .sessionAction:not(.sessionMemberPinButton) {
+  display: none;
+}
+
+.sessionActionsWithStatus,
+.sessionActionsWithStatus[data-can-rename='true'] {
+  width: var(--shell-sidebar-action-size);
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.sessionItem:not(:hover):not(:focus-within)
+  .sessionActionsWithStatus
+  .sessionAction:not(.sessionTerminateBackgroundButton) {
+  display: none;
 }
 
 .sessionItem:hover .sessionActions[data-can-rename='true'],
@@ -690,6 +715,7 @@ button.sessionActionDanger:hover {
 
 .sessionTitle {
   @apply relative min-w-0 flex-1 overflow-hidden text-left text-[12px] leading-5;
+  color: var(--foreground);
   isolation: isolate;
 }
 
@@ -712,6 +738,13 @@ button.sessionActionDanger:hover {
   white-space: nowrap;
 }
 
+.sidebarMarqueeTitleTrack {
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+  transform: translateX(0);
+}
+
 .sidebarMarqueeTitleText {
   display: inline-block;
   min-width: 0;
@@ -721,19 +754,26 @@ button.sessionActionDanger:hover {
   text-overflow: ellipsis;
   vertical-align: bottom;
   white-space: nowrap;
-  transform: translateX(0);
 }
 
-.sidebarMarqueeTitle[data-overflowing='true']:hover .sidebarMarqueeTitleText,
-.sessionItem:hover .sidebarMarqueeTitle[data-overflowing='true'] .sidebarMarqueeTitleText,
-.sessionItem:focus-within .sidebarMarqueeTitle[data-overflowing='true'] .sidebarMarqueeTitleText,
-.sessionFolderHeader:hover .sidebarMarqueeTitle[data-overflowing='true'] .sidebarMarqueeTitleText,
-.sessionListKeyboardActive .sessionFolderHeader:focus-within .sidebarMarqueeTitle[data-overflowing='true'] .sidebarMarqueeTitleText {
+.sidebarMarqueeTitle[data-marquee-active='true'] .sidebarMarqueeTitleTrack {
+  display: inline-flex;
+  align-items: baseline;
+  max-width: none;
+  animation: sidebar-title-marquee-loop var(--sidebar-title-marquee-duration) linear infinite;
+  will-change: transform;
+}
+
+.sidebarMarqueeTitle[data-marquee-active='true'] .sidebarMarqueeTitleText {
+  flex: 0 0 auto;
   max-width: none;
   overflow: visible;
   text-overflow: clip;
-  animation: sidebar-title-marquee-loop var(--sidebar-title-marquee-duration) linear infinite;
-  will-change: transform;
+}
+
+.sidebarMarqueeTitleGap {
+  flex: 0 0 var(--sidebar-title-marquee-gap-distance);
+  width: var(--sidebar-title-marquee-gap-distance);
 }
 
 .sessionTitleTyping .sessionTitleText {
@@ -1047,22 +1087,12 @@ button.sessionSearchResult {
 }
 
 @keyframes sidebar-title-marquee-loop {
-  0%,
-  12% {
+  0% {
     transform: translateX(0);
-  }
-
-  46% {
-    transform: translateX(calc(-1 * var(--sidebar-title-marquee-exit-distance)));
-  }
-
-  46.01%,
-  54% {
-    transform: translateX(var(--sidebar-title-marquee-enter-distance));
   }
 
   100% {
-    transform: translateX(0);
+    transform: translateX(calc(-1 * var(--sidebar-title-marquee-loop-distance)));
   }
 }
 
@@ -1072,7 +1102,7 @@ button.sessionSearchResult {
     border-right-color: transparent;
   }
 
-  .sidebarMarqueeTitle[data-overflowing='true'] .sidebarMarqueeTitleText {
+  .sidebarMarqueeTitle[data-marquee-active='true'] .sidebarMarqueeTitleTrack {
     animation: none;
     transform: translateX(0);
   }

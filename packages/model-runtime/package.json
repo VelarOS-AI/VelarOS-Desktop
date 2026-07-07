@@ -1,7 +1,7 @@
 {
   "name": "@velaros/model-runtime",
   "version": "0.1.0",
-  "description": "Model provider adapters, AirJelly gateway integration, and runtime model resolution for VelarOS-compatible hosts.",
+  "description": "Model provider adapters, provider script integration, and runtime model resolution for VelarOS-compatible hosts.",
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -18,7 +18,7 @@
   "scripts": {
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "clean": "rm -rf dist",
-    "build": "bun run clean && tsc -p tsconfig.build.json && node ../../scripts/fix-esm-extensions.mjs dist && node ../../scripts/copy-velaros-globals-to-dist.mjs",
+    "build": "bun run clean && tsc -p tsconfig.build.json && node ../../scripts/build/fix-esm-extensions.mjs dist && node ../../scripts/build/copy-velaros-globals-to-dist.mjs",
     "test": "bun run build && node --test test/*.mjs",
     "prepack": "bun run --cwd ../core build && bun run build"
   },

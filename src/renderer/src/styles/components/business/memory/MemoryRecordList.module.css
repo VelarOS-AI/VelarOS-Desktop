@@ -100,19 +100,7 @@
   color: var(--tinted-surface-fg);
 }
 
-.badgeWrap .memoryTag.memoryTagKindSession {
-  background: var(--memory-accent-soft);
-}
-
-.badgeWrap .memoryTag.memoryTagKindUser {
-  background: var(--memory-accent-soft);
-}
-
-.badgeWrap .memoryTag.memoryTagKindProject {
-  background: var(--memory-accent-soft);
-}
-
-.badgeWrap .memoryTag.memoryTagKindTask {
+.badgeWrap .memoryTag.memoryTagKind {
   background: var(--memory-accent-soft);
 }
 

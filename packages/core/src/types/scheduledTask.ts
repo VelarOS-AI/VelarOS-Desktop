@@ -5,6 +5,32 @@
  * 调度以 `rrule`（RFC 5545 RRULE）为主，表达力最强、支持自然语言生成；`interval`/`daily`
  * 作为常用预设保留，UI 可映射到 rrule 也可独立计算。
  */
+import type { WorkspaceSpaceKind } from '../constants/workspaceSpaces'
+
+import type { ChatPromptFeatureId } from './agent'
+import type { ChatProviderId } from './system'
+import type { ReasoningLevel } from './team'
+
+/** 定时任务保存的附件元数据；普通文件以路径/元信息进入任务上下文。 */
+export interface ScheduledTaskAttachment {
+  id: string
+  kind: 'image' | 'file'
+  name: string
+  mediaType: string
+  size: number
+  path?: string
+  lastModified?: number
+}
+
+/** 定时任务保存的图片输入；运行时作为 image part 传给模型。 */
+export interface ScheduledTaskSerializedImageAttachment {
+  id: string
+  kind: 'image'
+  filename: string
+  mediaType: string
+  data: string
+  size: number
+}
 
 /** 固定间隔触发：每 `everyMs` 毫秒一次。 */
 export interface ScheduledTaskIntervalSchedule {
@@ -75,9 +101,29 @@ export interface ScheduledTask {
   /** 到点时作为用户消息发起 agent 执行的提示词。 */
   prompt: string
   schedule: ScheduledTaskSchedule
+  /** 本次任务以哪类工作区身份执行；旧任务缺省按 workspaceRoot 推断。 */
+  space?: WorkspaceSpaceKind
   /** 关联的工作区根目录；为空表示无项目上下文。 */
   workspaceRoot: Nullable<string>
+  /** 浏览器工作区入口 URL；space=browser 时运行器会用独立后台 session 打开它。 */
+  browserUrl?: Nullable<string>
+  /** 可选的任务级模型 provider；为空时沿用聊天页默认模型配置。 */
+  provider?: Nullable<ChatProviderId>
+  /** 可选的任务级模型 id；为空时沿用 provider 默认/聊天页默认模型。 */
+  model?: Nullable<string>
+  /** 可选的任务级思考深度；为空时沿用系统默认。 */
+  reasoningLevel?: Nullable<ReasoningLevel>
+  /** 可选的任务级 prompt features，例如计划模式。 */
+  promptFeatures?: ChatPromptFeatureId[]
+  /** 目标模式；开启后无头执行会按目标生命周期运行。 */
+  goalMode?: boolean
+  /** 用户创建任务时附加的文件/图片元数据。 */
+  attachments?: ScheduledTaskAttachment[]
+  /** 图片附件的序列化模型输入；普通文件只保留在 attachments 中。 */
+  serializedImageAttachments?: ScheduledTaskSerializedImageAttachment[]
   enabled: boolean
+  /** 运行时态：当前正在执行时为 true；不持久化。 */
+  running?: boolean
   /** 下次预计触发的毫秒时间戳；禁用时为 null。 */
   nextRunAt: Nullable<number>
   /** 上次实际触发的毫秒时间戳。 */
@@ -101,7 +147,16 @@ export interface ScheduledTaskCreateInput {
   name: string
   prompt: string
   schedule: ScheduledTaskSchedule
+  space?: WorkspaceSpaceKind
   workspaceRoot?: Nullable<string>
+  browserUrl?: Nullable<string>
+  provider?: Nullable<ChatProviderId>
+  model?: Nullable<string>
+  reasoningLevel?: Nullable<ReasoningLevel>
+  promptFeatures?: ChatPromptFeatureId[]
+  goalMode?: boolean
+  attachments?: ScheduledTaskAttachment[]
+  serializedImageAttachments?: ScheduledTaskSerializedImageAttachment[]
   enabled?: boolean
 }
 
@@ -110,7 +165,16 @@ export interface ScheduledTaskUpdateInput {
   name?: string
   prompt?: string
   schedule?: ScheduledTaskSchedule
+  space?: WorkspaceSpaceKind
   workspaceRoot?: Nullable<string>
+  browserUrl?: Nullable<string>
+  provider?: Nullable<ChatProviderId>
+  model?: Nullable<string>
+  reasoningLevel?: Nullable<ReasoningLevel>
+  promptFeatures?: ChatPromptFeatureId[]
+  goalMode?: boolean
+  attachments?: ScheduledTaskAttachment[]
+  serializedImageAttachments?: ScheduledTaskSerializedImageAttachment[]
   enabled?: boolean
 }
 
@@ -193,5 +257,19 @@ export interface ScheduledTaskProposal {
   timezone?: Nullable<string>
   /** 关联工作区根目录。 */
   workspaceRoot?: Nullable<string>
+  /** 任务执行空间；省略时由确认卡按当前选择决定。 */
+  space?: Nullable<WorkspaceSpaceKind>
+  /** 浏览器工作区入口 URL。 */
+  browserUrl?: Nullable<string>
+  /** 预选模型 provider。 */
+  provider?: Nullable<ChatProviderId>
+  /** 预选模型 id。 */
+  model?: Nullable<string>
+  /** 预选思考深度。 */
+  reasoningLevel?: Nullable<ReasoningLevel>
+  /** 预选 prompt features，例如计划模式。 */
+  promptFeatures?: Nullable<ChatPromptFeatureId[]>
+  /** 预选目标模式。 */
+  goalMode?: Nullable<boolean>
   createdAt: number
 }

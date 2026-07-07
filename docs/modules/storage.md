@@ -5,7 +5,6 @@
 - 代码目录：`src/main/storage/core/**`、`src/main/storage/migrations/**`、各 feature 自有 storage 目录、以及拥有独立 runtime 的 packages。
 - 上游：domain、services、runtime factory
 - 下游：文件系统、SQLite、LanceDB、shell、平台命令
-- 相关测试：`src/test/storage/**`
 
 ## 职责
 
@@ -76,13 +75,10 @@ ConfigService / runtime factories
 - 新增 workspace Git line stats 或文件 stage/unstage/discard 行为：优先扩展 `LineStats.ts`、`FileActions.ts` 或 `Store.ts`，保持 `GitStore` façade 稳定。
 - 新增 config 字段：先同步 `src/main/config/Schema.ts` 和 shared config 类型，再扩展 `ConfigStoreNormalizer`，保持 `ConfigStore` 只做持久化 façade。
 
-## 测试锚点
+## 验证锚点
 
-- `src/test/storage/core/**`
-- `src/test/storage/**`
-- `src/test/domain/**`
-- `src/test/main/**`
-- package 自有测试（例如 `packages/workspace/test/**`）
+- `bun run scripts:run check:architecture`
+- `bun run typecheck`
 
 ## 常见风险
 

@@ -1,0 +1,113 @@
+#!/usr/bin/env node
+// 用途：把已构建的资源插件 runtime 打包成插件市场分发产物。
+// 把 out/resources 下已就绪的资源插件运行时打成可分发产物：
+//   dist-plugins/<tool>-<platform>-<arch>-<version>.tar.gz + manifest.json（sha256/size/version）
+//
+// 产物供应用内插件市场运行时下载：
+//   - 生产：上传到 GitHub Releases（AppResourcePluginInstaller 的默认 artifact base）
+//   - 本地验证：VELAROS_PLUGIN_ARTIFACT_BASE=file:///…/dist-plugins 启动应用即可端到端走通
+import { createHash } from 'node:crypto'
+import { createReadStream } from 'node:fs'
+import { mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
+import { dirname, join, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+import * as tar from 'tar'
+
+const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
+const resourcesRoot = join(repoRoot, 'out', 'resources')
+const outputRoot = join(repoRoot, 'dist-plugins')
+const platformKey = `${process.platform}-${process.arch}`
+
+// 插件 id → out/resources 下的一级目录（目录内为平台包，可能带 npm scope 层级）。
+const Plugins = ['codegraph', 'markitdown', 'cloakbrowser']
+
+async function exists(path) {
+  return stat(path).then(
+    () => true,
+    () => false
+  )
+}
+
+/** 找到 <resourcesRoot>/<tool> 下平台包的 package.json（兼容 @scope/pkg 两层结构）。 */
+async function findPackageManifest(toolRoot) {
+  const stack = ['']
+  while (stack.length > 0) {
+    const relative = stack.pop()
+    const current = join(toolRoot, relative)
+    const manifestPath = join(current, 'package.json')
+    if (relative && (await exists(manifestPath))) return manifestPath
+
+    const entries = await readdir(current, { withFileTypes: true }).catch(() => [])
+    for (const entry of entries) {
+      if (entry.isDirectory() && relative.split('/').filter(Boolean).length < 2) {
+        stack.push(relative ? `${relative}/${entry.name}` : entry.name)
+      }
+    }
+  }
+  return null
+}
+
+async function sha256Of(filePath) {
+  const hash = createHash('sha256')
+  await new Promise((resolveHash, rejectHash) => {
+    createReadStream(filePath)
+      .on('data', (chunk) => hash.update(chunk))
+      .on('end', resolveHash)
+      .on('error', rejectHash)
+  })
+  return hash.digest('hex')
+}
+
+async function packagePlugin(id) {
+  const toolRoot = join(resourcesRoot, id)
+  if (!(await exists(toolRoot))) {
+    console.warn(`skip ${id}: ${toolRoot} not found (run the package*Resources script first)`)
+    return null
+  }
+
+  const manifestPath = await findPackageManifest(toolRoot)
+  if (!manifestPath) {
+    console.warn(`skip ${id}: no platform package.json under ${toolRoot}`)
+    return null
+  }
+
+  const version = JSON.parse(await readFile(manifestPath, 'utf8')).version ?? '0.0.0'
+  const artifactFile = `${id}-${platformKey}-${version}.tar.gz`
+  const artifactPath = join(outputRoot, artifactFile)
+
+  // 归档内容 = <tool> 目录内的相对结构，安装端解压后整体 rename 成 <installRoot>/<tool>。
+  // "./" 前缀避免 @scope 目录被 node-tar 当成 @archive 语法。
+  const entries = (await readdir(toolRoot)).map((entry) => `./${entry}`)
+  await rm(artifactPath, { force: true })
+  await tar.c({ gzip: true, cwd: toolRoot, file: artifactPath, portable: true }, entries)
+
+  const [sha256, { size }] = await Promise.all([sha256Of(artifactPath), stat(artifactPath)])
+  console.log(`packaged ${artifactFile} (${(size / 1024 / 1024).toFixed(1)} MB)`)
+  return { id, version, file: artifactFile, sha256, size }
+}
+
+await mkdir(outputRoot, { recursive: true })
+
+const manifestPath = join(outputRoot, 'manifest.json')
+const existing = (await exists(manifestPath))
+  ? JSON.parse(await readFile(manifestPath, 'utf8'))
+  : { plugins: {} }
+
+for (const id of Plugins) {
+  const artifact = await packagePlugin(id)
+  if (!artifact) continue
+
+  const entry = existing.plugins[id] ?? { version: artifact.version, platforms: {} }
+  entry.version = artifact.version
+  entry.platforms[platformKey] = {
+    file: artifact.file,
+    sha256: artifact.sha256,
+    size: artifact.size,
+  }
+  existing.plugins[id] = entry
+}
+
+existing.generatedAt = Date.now()
+await writeFile(manifestPath, `${JSON.stringify(existing, null, 2)}\n`)
+console.log(`manifest written: ${manifestPath}`)

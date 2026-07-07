@@ -52,9 +52,7 @@ system/Ipc.ts
   -> SystemDomainService / WorkspaceDomainService / ElectronBrowserRuntime
 ```
 
-## 测试锚点
+## 验证锚点
 
-- `src/test/services/chat/**`
-- `src/test/services/team/**`
-- `src/test/main/services/system/**`
-- `src/test/main/services/workbench/**`
+- `bun run scripts:run check:architecture`
+- `bun run typecheck`

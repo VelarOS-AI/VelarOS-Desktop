@@ -12,7 +12,7 @@
   --background-muted: rgba(17, 17, 17, 0.045);
   --background-muted-strong: rgba(17, 17, 17, 0.085);
   --control-gray-bg: #f7f7f7;
-  --control-gray-hover-bg: #eeeeee;
+  --control-gray-hover-bg: color-mix(in srgb, var(--primary) 7%, transparent);
   --control-gray-inset-hover-bg: #ffffff;
   --foreground: oklch(0.18 0 0);
   --foreground-secondary: oklch(0.42 0 0);
@@ -28,7 +28,7 @@
   --secondary-foreground: oklch(0.24 0 0);
   --muted: rgba(17, 17, 17, 0.04);
   --muted-foreground: oklch(0.56 0 0);
-  --accent: rgba(17, 17, 17, 0.04);
+  --accent: color-mix(in srgb, var(--primary) 6%, transparent);
   --accent-foreground: oklch(0.24 0 0);
   --destructive: oklch(0.61 0.22 24);
   --border: rgba(15, 15, 15, 0.09);
@@ -79,8 +79,8 @@
   --memory-accent-soft: rgba(var(--memory-accent-rgb), 0.2);
   --shell-sidebar-bg: rgba(255, 255, 255, 0.28);
   --shell-sidebar-border: rgba(15, 15, 15, 0.028);
-  --shell-sidebar-hover-bg: rgba(15, 15, 15, 0.042);
-  --shell-sidebar-active-bg: rgba(15, 15, 15, 0.042);
+  --shell-sidebar-hover-bg: color-mix(in srgb, var(--primary) 6%, transparent);
+  --shell-sidebar-active-bg: color-mix(in srgb, var(--primary) 10%, transparent);
   --shell-sidebar-backdrop-filter: blur(26px) saturate(1.12);
   --shell-sidebar-shadow:
     inset -1px 0 0 rgba(255, 255, 255, 0.42), 1px 0 18px rgba(15, 15, 15, 0.035);
@@ -217,8 +217,8 @@
   --workbench-text: var(--foreground);
   --workbench-text-muted: var(--muted-foreground);
   /* Main shell sidebar nav chip + workbench icon rails (selected / hover). */
-  --chrome-rail-selected-bg: #ececec;
-  --chrome-rail-hover-bg: rgba(0, 0, 0, 0.05);
+  --chrome-rail-selected-bg: color-mix(in srgb, var(--primary) 10%, transparent);
+  --chrome-rail-hover-bg: color-mix(in srgb, var(--primary) 6%, transparent);
   /* Workbench lists, tabs, menus: primary selected row fill (= rail gray). */
   --workbench-selection-bg: var(--chrome-rail-selected-bg);
   /* Softer row state (e.g. secondary selection in staged lists). */

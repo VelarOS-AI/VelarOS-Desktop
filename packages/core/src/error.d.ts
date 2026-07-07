@@ -16,14 +16,14 @@ export declare class AppError extends Error {
     readonly code: ErrorCode;
     readonly cause?: unknown;
     readonly context: ErrorContext;
-    public static [Symbol.hasInstance](value: unknown): boolean;
+    static [Symbol.hasInstance](value: unknown): boolean;
     constructor(code: ErrorCode, message: string, cause?: unknown, context?: ErrorContext);
     /** 从未知 catch 值构造 AppError */
-    public static from(err: unknown, code?: ErrorCode): AppError;
-    public static getMessage(err: unknown): string;
+    static from(err: unknown, code?: ErrorCode): AppError;
+    static getMessage(err: unknown): string;
     /** 序列化为可跨 IPC 传输的纯对象 */
-    public toJSON(): SerializedError;
-    public static fromJSON(obj: SerializedError): AppError;
+    toJSON(): SerializedError;
+    static fromJSON(obj: SerializedError): AppError;
     private static findMessage;
     private static getCode;
     private static readStringField;

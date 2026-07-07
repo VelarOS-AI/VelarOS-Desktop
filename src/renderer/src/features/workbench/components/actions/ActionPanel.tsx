@@ -1,6 +1,5 @@
 import { type ReactElement, useEffect, useMemo, useState } from 'react'
 import {
-  ArrowsClockwiseIcon,
   CheckCircleIcon,
   FileIcon,
   PlayIcon,
@@ -80,9 +79,6 @@ function actionIcon(id: WorkbenchActionPromptId): ReactElement {
     }
     case 'project-review': {
       return <TerminalWindowIcon size={13} />
-    }
-    case 'dev-workbench-loop': {
-      return <ArrowsClockwiseIcon size={13} />
     }
     default: {
       return <SparkleIcon size={13} />
@@ -243,9 +239,6 @@ export function ActionPanel({
       }
       case 'verification': {
         return t('workbench.actionVerification')
-      }
-      case 'dev-workbench-loop': {
-        return t('workbench.actionDevWorkbench')
       }
       default: {
         return t('workbench.actionImplementationPass')

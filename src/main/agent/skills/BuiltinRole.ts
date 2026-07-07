@@ -95,6 +95,7 @@ class BuiltinRoleProvider implements AgentSkillProvider {
         roleIds: [roleId as AgentRoleId],
         priority: 0,
         markdown,
+        autoInject: true,
       })
     )
   }

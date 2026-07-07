@@ -1,28 +1,64 @@
-import { lazy, type ReactElement, Suspense, useState } from 'react'
-import { PlusIcon } from '@phosphor-icons/react'
+import {
+  lazy,
+  type ReactElement,
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+} from 'react'
+import {
+  ArrowClockwiseIcon,
+  PauseIcon,
+  PencilSimpleIcon,
+  PlayIcon,
+  PlusIcon,
+  StopIcon,
+  TrashIcon,
+  XIcon,
+} from '@phosphor-icons/react'
 
+import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import type {
+  SerializedMessage,
+  ReasoningLevel,
   ScheduledTask,
   ScheduledTaskCreateInput,
+  ScheduledTaskRun,
   ScheduledTaskUpdateInput,
   SystemBackgroundTaskRecord,
 } from '@velaros/core/types'
 import { Button } from '@velaros/ui/primitives/buttons/Button'
+import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
 import { Spin } from '@velaros/ui/primitives/display/Spin'
 import { Title } from '@velaros/ui/primitives/display/Title'
 import { SettingsPanelDialog } from '@velaros/ui/primitives/overlays/SettingsPanelDialog'
 
+import { WorkerThreadThreadBody } from '@components/chat/conversation/worker-threads/WorkerThreadThreadBody'
+import type { ChatSession, ChatWorkerThread } from '@hooks/chat'
+import { applyWorkerThreadEventToSession } from '@hooks/chat/state/stream/chatStreamWorkerThreadState'
 import { StyleUtils } from '@utils/style/style.utils'
+import { useGlobalMessage } from '@/contexts/GlobalMessageContext'
 import type { TasksPageModel } from '@/features/tasks/hooks/useTasksPageModel'
-import { useI18n } from '@/i18n'
+import { type MessageKey, useI18n } from '@/i18n'
+import { rendererIpc } from '@/ipc'
 
 import { BackgroundTaskList } from './components/BackgroundTaskList'
 import type { ScheduledTaskComposerState } from './components/ScheduledTaskComposerDialog'
-import { ScheduledTaskList } from './components/ScheduledTaskList'
+import {
+  getScheduledTaskScheduleSummary,
+  getScheduledTaskSpace,
+  ScheduledTaskList,
+} from './components/ScheduledTaskList'
+import { ScheduledTaskRunHistory } from './components/ScheduledTaskRunHistory'
+import { resolveScheduledTaskSelection } from './models/scheduledTaskSelection'
+import { formatTimestamp } from './models/scheduleFormat'
+import { transcriptToReplayWorkerThread } from './models/transcriptReplay'
 
 import styles from '@/styles/features/tasks/TasksPage.module.css'
 
 const cx = StyleUtils.bindCx(styles)
+const ScheduledTaskSessionPrefix = 'scheduled-task:'
 
 const LazyScheduledTaskComposerDialog = lazy(async () =>
   import('./components/ScheduledTaskComposerDialog').then((module) => ({
@@ -32,13 +68,66 @@ const LazyScheduledTaskComposerDialog = lazy(async () =>
 
 type FormState = ScheduledTaskComposerState
 
-export function TasksPagePresentation({ scheduled, background }: TasksPageModel): ReactElement {
+export function TasksPagePresentation({
+  scheduled,
+  background,
+}: TasksPageModel): ReactElement {
   const { t } = useI18n()
+  const globalMessage = useGlobalMessage()
   const [formState, setFormState] = useState<FormState>({ mode: 'closed' })
   const [submitting, setSubmitting] = useState(false)
   const [deleteTarget, setDeleteTarget] = useState<Nullable<ScheduledTask>>(null)
   const [terminateTarget, setTerminateTarget] =
     useState<Nullable<SystemBackgroundTaskRecord>>(null)
+  const [selectedTaskId, setSelectedTaskId] = useState<Nullable<string>>(null)
+  const [selectedRunId, setSelectedRunId] = useState<Nullable<string>>(null)
+  const [scheduledRunThreadsById, setScheduledRunThreadsById] = useState<
+    Record<string, ChatWorkerThread>
+  >({})
+
+  const selectedTask = useMemo(
+    () =>
+      isPresent(selectedTaskId)
+        ? (scheduled.tasks.find((task) => task.id === selectedTaskId) ?? null)
+        : null,
+    [scheduled.tasks, selectedTaskId]
+  )
+
+  useEffect(() => {
+    if (!isPresent(selectedTaskId)) return
+    if (scheduled.tasks.some((task) => task.id === selectedTaskId)) return
+    setSelectedTaskId(null)
+    setSelectedRunId(null)
+  }, [scheduled.tasks, selectedTaskId])
+
+  useEffect(() => {
+    setSelectedRunId(null)
+  }, [selectedTaskId])
+
+  useEffect(() => {
+    const off = rendererIpc.chat.onStreamEvent((envelope) => {
+      if (!envelope.sourceSessionId.startsWith(ScheduledTaskSessionPrefix)) return
+      const workerThreadEvent = envelope.event
+      if (workerThreadEvent.type !== 'worker-thread') return
+
+      setScheduledRunThreadsById((current) => {
+        const session = {
+          id: envelope.sourceSessionId,
+          workerThreads: Object.values(current),
+          updatedAt: 0,
+        } as ChatSession
+        const nextSession = applyWorkerThreadEventToSession(session, workerThreadEvent.payload)
+        return Object.fromEntries(
+          nextSession.workerThreads.map((thread) => [thread.threadId, thread])
+        )
+      })
+    })
+
+    return off
+  }, [])
+
+  const selectedRunThread =
+    isPresent(selectedRunId) ? (scheduledRunThreadsById[selectedRunId] ?? null) : null
 
   const closeForm = (): void => setFormState({ mode: 'closed' })
 
@@ -65,7 +154,11 @@ export function TasksPagePresentation({ scheduled, background }: TasksPageModel)
     setSubmitting(true)
     const ok = await scheduled.deleteTask(deleteTarget.id)
     setSubmitting(false)
-    if (ok) setDeleteTarget(null)
+    if (ok) {
+      if (selectedTaskId === deleteTarget.id) setSelectedTaskId(null)
+      if (selectedTaskId === deleteTarget.id) setSelectedRunId(null)
+      setDeleteTarget(null)
+    }
   }
 
   const confirmTerminate = async (): Promise<void> => {
@@ -76,85 +169,197 @@ export function TasksPagePresentation({ scheduled, background }: TasksPageModel)
     if (ok) setTerminateTarget(null)
   }
 
+  const handleOpenRunReplay = useCallback(
+    async (run: ScheduledTaskRun): Promise<void> => {
+      const liveThread = scheduledRunThreadsById[run.id]
+      if (liveThread) {
+        setSelectedRunId(run.id)
+        return
+      }
+
+      const result = await rendererIpc.scheduler.loadScheduledTaskRunTranscript(run.id)
+      const transcript = result.ok ? result.data : null
+      if (!transcript) {
+        globalMessage.info({ title: t('tasksPage.runReplayEmpty') })
+        return
+      }
+
+      setScheduledRunThreadsById((current) => ({
+        ...current,
+        [run.id]: transcriptToReplayWorkerThread(transcript),
+      }))
+      setSelectedRunId(run.id)
+    },
+    [globalMessage, scheduledRunThreadsById, t]
+  )
+
+  const handleSendScheduledTaskGuidance = useCallback(
+    async (message: string): Promise<boolean> => {
+      if (!selectedTask) return false
+      const serialized: SerializedMessage = {
+        role: 'user',
+        textBlocks: [message],
+        toolCalls: [],
+      }
+      await rendererIpc.chat.provideExecutionGuidance({
+        sessionId: getScheduledTaskSourceSessionId(selectedTask.id),
+        message: serialized,
+      })
+      return true
+    },
+    [selectedTask]
+  )
+
   return (
     <main className={cx('root')}>
-      <div className={cx('scrollArea')}>
-        <div className={cx('content')}>
-          <section className={cx('section')}>
-            <div className={cx('sectionHeader')}>
-              <div className={cx('sectionHeading')}>
-                <Title level={3}>{t('tasksPage.scheduledTitle')}</Title>
-                <span className={cx('sectionDescription')}>
-                  {t('tasksPage.scheduledDescription')}
-                </span>
+      <div
+        className={cx('taskWorkspaceContent')}
+        data-task-detail-open={isPresent(selectedTask) ? 'true' : 'false'}
+      >
+        <div className={cx('taskRail')}>
+          <div className={cx('scrollArea')}>
+            <div className={cx('content')}>
+              <div className={cx('pageHeader')}>
+                <Title level={2}>{t('tasksPage.taskTitle')}</Title>
               </div>
-              <div className={cx('sectionActions')}>
-                <Button
-                  size="sm"
-                  onClick={() => setFormState({ mode: 'create' })}
-                  disabled={formState.mode !== 'closed'}
-                >
-                  <PlusIcon />
-                  {t('tasksPage.newTask')}
-                </Button>
-              </div>
+
+              <section className={cx('section', 'taskListPane')} aria-label={t('tasksPage.scheduledTitle')}>
+                <div className={cx('sectionHeader')}>
+                  <div className={cx('sectionHeading')}>
+                    <Title level={3}>{t('tasksPage.scheduledTitle')}</Title>
+                    <span className={cx('sectionDescription')}>
+                      {t('tasksPage.scheduledDescription')}
+                    </span>
+                  </div>
+                  <div className={cx('sectionActions')}>
+                    <IconButton
+                      size="icon-sm"
+                      shape="round"
+                      className={cx('scheduledCreateButton')}
+                      label={t('tasksPage.newTask')}
+                      title={t('tasksPage.newTask')}
+                      onClick={() => setFormState({ mode: 'create' })}
+                      disabled={formState.mode !== 'closed'}
+                    >
+                      <PlusIcon />
+                    </IconButton>
+                  </div>
+                </div>
+
+                {scheduled.loading ? (
+                  <div className={cx('loadingRow')}>
+                    <Spin spinning />
+                  </div>
+                ) : scheduled.tasks.isEmpty ? (
+                  <div className={cx('emptyState')}>{t('tasksPage.scheduledEmpty')}</div>
+                ) : (
+                  <ScheduledTaskList
+                    tasks={scheduled.tasks}
+                    selectedTaskId={selectedTaskId}
+                    onSelect={(task) =>
+                      setSelectedTaskId((current) => resolveScheduledTaskSelection(current, task.id))
+                    }
+                    onRunNow={(task) => {
+                      void scheduled.runNow(task.id)
+                    }}
+                    onEdit={(task) => setFormState({ mode: 'edit', task })}
+                    onToggleEnabled={handleToggleEnabled}
+                    onDelete={(task) => setDeleteTarget(task)}
+                    onTerminateRun={(task) => {
+                      void scheduled.terminateRun(task.id)
+                    }}
+                  />
+                )}
+              </section>
+
+              <section className={cx('section', 'backgroundTaskSection')}>
+                <div className={cx('sectionHeader')}>
+                  <div className={cx('sectionHeading')}>
+                    <Title level={3}>{t('tasksPage.backgroundTitle')}</Title>
+                    <span className={cx('sectionDescription')}>
+                      {t('tasksPage.backgroundDescription')}
+                    </span>
+                  </div>
+                  <div className={cx('sectionActions')}>
+                    <IconButton
+                      size="icon-sm"
+                      variant="ghost"
+                      shape="round"
+                      label={t('common.refresh')}
+                      onClick={() => {
+                        void background.refresh()
+                      }}
+                    >
+                      <ArrowClockwiseIcon size={17} />
+                    </IconButton>
+                  </div>
+                </div>
+
+                {background.loading ? (
+                  <div className={cx('loadingRow')}>
+                    <Spin spinning />
+                  </div>
+                ) : background.tasks.isEmpty ? (
+                  <div className={cx('emptyState')}>{t('tasksPage.backgroundEmpty')}</div>
+                ) : (
+                  <BackgroundTaskList
+                    tasks={background.tasks}
+                    onTerminate={(task) => setTerminateTarget(task)}
+                  />
+                )}
+              </section>
             </div>
-
-            {scheduled.loading ? (
-              <div className={cx('loadingRow')}>
-                <Spin spinning />
-              </div>
-            ) : scheduled.tasks.isEmpty ? (
-              <div className={cx('emptyState')}>{t('tasksPage.scheduledEmpty')}</div>
-            ) : (
-              <ScheduledTaskList
-                tasks={scheduled.tasks}
-                onToggleEnabled={handleToggleEnabled}
-                onRunNow={(task) => {
-                  void scheduled.runNow(task.id)
-                }}
-                onEdit={(task) => setFormState({ mode: 'edit', task })}
-                onDelete={(task) => setDeleteTarget(task)}
-                listRuns={scheduled.listRuns}
-              />
-            )}
-          </section>
-
-          <section className={cx('section')}>
-            <div className={cx('sectionHeader')}>
-              <div className={cx('sectionHeading')}>
-                <Title level={3}>{t('tasksPage.backgroundTitle')}</Title>
-                <span className={cx('sectionDescription')}>
-                  {t('tasksPage.backgroundDescription')}
-                </span>
-              </div>
-              <div className={cx('sectionActions')}>
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  onClick={() => {
-                    void background.refresh()
-                  }}
-                >
-                  {t('common.refresh')}
-                </Button>
-              </div>
-            </div>
-
-            {background.loading ? (
-              <div className={cx('loadingRow')}>
-                <Spin spinning />
-              </div>
-            ) : background.tasks.isEmpty ? (
-              <div className={cx('emptyState')}>{t('tasksPage.backgroundEmpty')}</div>
-            ) : (
-              <BackgroundTaskList
-                tasks={background.tasks}
-                onTerminate={(task) => setTerminateTarget(task)}
-              />
-            )}
-          </section>
+          </div>
         </div>
+
+        {selectedTask ? (
+          <aside
+            className={cx('taskStagePane', 'taskDetailSidebar')}
+            data-tasks-detail-side-panel="true"
+            aria-label={selectedTask.name}
+          >
+            <ScheduledTaskDetailPanel
+              task={selectedTask}
+              listRuns={scheduled.listRuns}
+              onRunNow={(task) => {
+                void scheduled.runNow(task.id)
+              }}
+              onEdit={(task) => setFormState({ mode: 'edit', task })}
+              onToggleEnabled={handleToggleEnabled}
+              onDelete={(task) => setDeleteTarget(task)}
+              onTerminateRun={(task) => {
+                void scheduled.terminateRun(task.id)
+              }}
+              selectedRunId={selectedRunId}
+              onOpenReplay={(run) => {
+                void handleOpenRunReplay(run)
+              }}
+              onClose={() => {
+                setSelectedTaskId(null)
+                setSelectedRunId(null)
+              }}
+            />
+          </aside>
+        ) : null}
+
+        {selectedTask && selectedRunThread ? (
+          <aside
+            className={cx('taskStagePane', 'taskReplaySidebar')}
+            data-tasks-replay-side-panel="true"
+            aria-label={t('tasksPage.runReplayTitle')}
+          >
+            <ScheduledTaskRunReplayPanel
+              task={selectedTask}
+              thread={selectedRunThread}
+              sessionId={getScheduledTaskSourceSessionId(selectedTask.id)}
+              onClose={() => setSelectedRunId(null)}
+              onTerminateRun={(task) => {
+                void scheduled.terminateRun(task.id)
+              }}
+              onSendGuidance={handleSendScheduledTaskGuidance}
+            />
+          </aside>
+        ) : null}
       </div>
 
       {formState.mode !== 'closed' && (
@@ -244,4 +449,295 @@ export function TasksPagePresentation({ scheduled, background }: TasksPageModel)
       </SettingsPanelDialog>
     </main>
   )
+}
+
+interface ScheduledTaskDetailPanelProps {
+  task: ScheduledTask
+  listRuns: (taskId: string, limit?: number) => Promise<ScheduledTaskRun[]>
+  selectedRunId: Nullable<string>
+  onRunNow: (task: ScheduledTask) => void
+  onEdit: (task: ScheduledTask) => void
+  onToggleEnabled: (task: ScheduledTask, enabled: boolean) => void
+  onDelete: (task: ScheduledTask) => void
+  onTerminateRun: (task: ScheduledTask) => void
+  onOpenReplay: (run: ScheduledTaskRun) => void
+  onClose: () => void
+}
+
+function ScheduledTaskDetailPanel({
+  task,
+  listRuns,
+  selectedRunId,
+  onRunNow,
+  onEdit,
+  onToggleEnabled,
+  onDelete,
+  onTerminateRun,
+  onOpenReplay,
+  onClose,
+}: ScheduledTaskDetailPanelProps): ReactElement {
+  const { t } = useI18n()
+  const space = getScheduledTaskSpace(task)
+
+  return (
+    <div className={cx('taskDetail')}>
+      <div className={cx('taskDetailActions')}>
+        <IconButton
+          size="icon-sm"
+          shape="round"
+          className={cx('taskActionButton')}
+          label={t('common.close')}
+          title={t('common.close')}
+          onClick={onClose}
+        >
+          <XIcon />
+        </IconButton>
+        <div className={cx('taskDetailActionGroup')}>
+          {task.running === true ? (
+            <Button
+              size="sm"
+              className={cx('taskRunNowButton')}
+              onClick={() => onTerminateRun(task)}
+            >
+              <StopIcon />
+              {t('tasksPage.terminateRun')}
+            </Button>
+          ) : (
+            <>
+              <IconButton
+                size="icon-sm"
+                shape="round"
+                className={cx('taskActionButton')}
+                label={t('common.edit')}
+                title={t('common.edit')}
+                onClick={() => onEdit(task)}
+              >
+                <PencilSimpleIcon />
+              </IconButton>
+              <IconButton
+                size="icon-sm"
+                shape="round"
+                className={cx('taskActionButton', !task.enabled && 'taskActionButtonPaused')}
+                label={task.enabled ? t('tasksPage.disableTask') : t('tasksPage.enableTask')}
+                title={task.enabled ? t('tasksPage.disableTask') : t('tasksPage.enableTask')}
+                onClick={() => onToggleEnabled(task, !task.enabled)}
+              >
+                <PauseIcon />
+              </IconButton>
+              <IconButton
+                size="icon-sm"
+                shape="round"
+                className={cx('taskActionButton', 'taskActionButtonDanger')}
+                label={t('common.delete')}
+                title={t('common.delete')}
+                onClick={() => onDelete(task)}
+              >
+                <TrashIcon />
+              </IconButton>
+              <Button
+                size="sm"
+                className={cx('taskRunNowButton')}
+                onClick={() => onRunNow(task)}
+              >
+                <PlayIcon />
+                {t('tasksPage.runNow')}
+              </Button>
+            </>
+          )}
+        </div>
+      </div>
+
+      <header className={cx('taskDetailHeader')}>
+        <Title level={1} className={cx('taskDetailTitle')}>
+          {task.name}
+        </Title>
+        <p className={cx('taskDetailPrompt')}>{task.prompt}</p>
+      </header>
+
+      <div className={cx('taskDetailSections')}>
+        <div className={cx('taskDetailSection')}>
+          <TaskDetailRow
+            label={t('tasksPage.taskStatus')}
+            value={
+              <span className={cx('taskStatusPill', task.enabled && 'taskStatusPillActive')}>
+                <span className={cx('taskStatusDot')} aria-hidden="true" />
+                {task.enabled ? t('tasksPage.taskStatusActive') : t('tasksPage.taskStatusPaused')}
+              </span>
+            }
+          />
+          <TaskDetailRow label={t('tasksPage.nextRun')} value={formatTimestamp(task.nextRunAt)} />
+          <TaskDetailRow label={t('tasksPage.lastRun')} value={formatTimestamp(task.lastRunAt)} />
+        </div>
+
+        <div className={cx('taskDetailSection')}>
+          <span className={cx('taskDetailSectionTitle')}>{t('tasksPage.taskDetailDetails')}</span>
+          <TaskDetailRow label={t('tasksPage.fieldSpace')} value={t(getSpaceLabelKey(space))} />
+          <TaskDetailRow
+            label={t('tasksPage.fieldSchedule')}
+            value={getScheduledTaskScheduleSummary(task, t)}
+          />
+          <TaskDetailRow
+            label={t('tasksPage.taskPlan')}
+            value={getScheduledTaskModeStateSummary(
+              task.promptFeatures?.includes('plan') === true,
+              t
+            )}
+          />
+          <TaskDetailRow
+            label={t('tasksPage.taskGoal')}
+            value={getScheduledTaskModeStateSummary(task.goalMode === true, t)}
+          />
+          <TaskDetailRow
+            label={t('tasksPage.taskModel')}
+            value={getScheduledTaskModelSummary(task, t)}
+          />
+          <TaskDetailRow
+            label={t('tasksPage.taskReasoning')}
+            value={t(getReasoningLabelKey(task.reasoningLevel))}
+          />
+        </div>
+
+        <div className={cx('taskDetailSection')}>
+          <span className={cx('taskDetailSectionTitle')}>{t('tasksPage.runHistory')}</span>
+          <ScheduledTaskRunHistory
+            taskId={task.id}
+            listRuns={listRuns}
+            selectedRunId={selectedRunId}
+            onOpenReplay={onOpenReplay}
+          />
+        </div>
+      </div>
+    </div>
+  )
+}
+
+interface ScheduledTaskRunReplayPanelProps {
+  task: ScheduledTask
+  thread: ChatWorkerThread
+  sessionId: string
+  onClose: () => void
+  onTerminateRun: (task: ScheduledTask) => void
+  onSendGuidance: (message: string) => Promise<boolean>
+}
+
+function ScheduledTaskRunReplayPanel({
+  task,
+  thread,
+  sessionId,
+  onClose,
+  onTerminateRun,
+  onSendGuidance,
+}: ScheduledTaskRunReplayPanelProps): ReactElement {
+  const { t } = useI18n()
+
+  return (
+    <div className={cx('taskReplayPanel')}>
+      <div className={cx('taskDetailActions')}>
+        <IconButton
+          size="icon-sm"
+          shape="round"
+          className={cx('taskActionButton')}
+          label={t('common.close')}
+          title={t('common.close')}
+          onClick={onClose}
+        >
+          <XIcon />
+        </IconButton>
+        {task.running === true ? (
+          <Button
+            size="sm"
+            className={cx('taskRunNowButton')}
+            onClick={() => onTerminateRun(task)}
+          >
+            <StopIcon />
+            {t('tasksPage.terminateRun')}
+          </Button>
+        ) : null}
+      </div>
+
+      <header className={cx('taskDetailHeader')}>
+        <Title level={2} className={cx('taskDetailTitle')}>
+          {t('tasksPage.runReplayTitle')}
+        </Title>
+      </header>
+
+      <div className={cx('taskReplayBody')}>
+        <WorkerThreadThreadBody
+          sessionId={sessionId}
+          thread={thread}
+          shouldScrollThreadBody
+          activeWorkspaceRoot={task.workspaceRoot ?? undefined}
+          showGuidanceInput
+          onSendGuidance={onSendGuidance}
+          t={t}
+        />
+      </div>
+    </div>
+  )
+}
+
+interface TaskDetailRowProps {
+  label: string
+  value: ReactElement | string
+}
+
+function TaskDetailRow({ label, value }: TaskDetailRowProps): ReactElement {
+  return (
+    <div className={cx('taskDetailRow')}>
+      <span className={cx('taskDetailLabel')}>{label}</span>
+      <span className={cx('taskDetailValue')}>{value}</span>
+    </div>
+  )
+}
+
+function getSpaceLabelKey(space: WorkspaceSpaceKind): MessageKey {
+  switch (space) {
+    case WorkspaceSpaceKind.Browser:
+      return 'tasksPage.spaceBrowser'
+    case WorkspaceSpaceKind.System:
+      return 'tasksPage.spaceSystem'
+    case WorkspaceSpaceKind.Project:
+    default:
+      return 'tasksPage.spaceProject'
+  }
+}
+
+function getReasoningLabelKey(level: LooseOptional<ReasoningLevel>): MessageKey {
+  switch (level) {
+    case 'off':
+      return 'chat.composerThinkingDepth_off'
+    case 'low':
+      return 'chat.composerThinkingDepth_low'
+    case 'high':
+      return 'chat.composerThinkingDepth_high'
+    case 'ultra':
+      return 'chat.composerThinkingDepth_ultra'
+    case 'medium':
+    default:
+      return 'chat.composerThinkingDepth_medium'
+  }
+}
+
+function getScheduledTaskModeStateSummary(
+  enabled: boolean,
+  t: (key: MessageKey) => string
+): string {
+  return enabled ? t('tasksPage.taskModeEnabled') : t('tasksPage.taskModeDisabled')
+}
+
+function getScheduledTaskModelSummary(
+  task: ScheduledTask,
+  t: (key: MessageKey) => string
+): string {
+  const providerLabel = task.provider?.trim()
+  const modelLabel = task.model?.trim()
+
+  if (providerLabel && modelLabel) return `${providerLabel} / ${modelLabel}`
+  if (providerLabel) return `${providerLabel} / ${t('tasksPage.auto')}`
+  if (modelLabel) return `${t('tasksPage.auto')} / ${modelLabel}`
+  return t('tasksPage.auto')
+}
+
+function getScheduledTaskSourceSessionId(taskId: string): string {
+  return `${ScheduledTaskSessionPrefix}${taskId}`
 }

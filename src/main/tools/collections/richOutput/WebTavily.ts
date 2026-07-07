@@ -1,5 +1,5 @@
 import { AppError } from '@velaros/core/error'
-import { airJellyGatewayClient } from '@velaros/model-runtime'
+import { providerScriptRegistry } from '@velaros/model-runtime'
 
 import { env } from '../../../EnvSchema'
 
@@ -42,7 +42,9 @@ const WebSearchProviderEnvName = 'VELAROS_WEB_SEARCH_PROVIDER'
 
 /** 按环境变量选择 AirJelly Gateway 或直连 Tavily；留空默认走 AirJelly。 */
 function resolveTavilyTransport(): TavilyTransport {
-  const configured = String(process.env[WebSearchProviderEnvName] || '').trim().toLowerCase()
+  const configured = String(process.env[WebSearchProviderEnvName] || '')
+    .trim()
+    .toLowerCase()
 
   if (!configured) return 'airjelly'
 
@@ -67,7 +69,7 @@ function getTavilyBaseUrl(): string {
   return configured.endsWith('/') ? configured.slice(0, -1) : configured
 }
 
-/** 调用 Tavily；AirJelly 模式走 Gateway，tavily 模式要求外部提供 Tavily API key。 */
+/** 调用 Tavily；AirJelly 模式走 provider script，tavily 模式要求外部提供 Tavily API key。 */
 async function fetchTavily<T>(
   path: '/api/tavily/search' | '/api/tavily/extract',
   body: Record<string, any>,
@@ -76,36 +78,23 @@ async function fetchTavily<T>(
 ): Promise<T> {
   return transport === 'tavily'
     ? fetchTavilyApi<T>(path, body, signal)
-    : fetchTavilyGateway<T>(path, body, signal)
+    : fetchTavilyProviderScript<T>(path, body, signal)
 }
 
-/** 通过 AirJelly Gateway 调用 Tavily，复用现有登录、JWT 和签名链路。 */
-async function fetchTavilyGateway<T>(
+/** 通过本地 provider script 调用 Tavily，登录、JWT 和签名链路由脚本实现。 */
+async function fetchTavilyProviderScript<T>(
   path: '/api/tavily/search' | '/api/tavily/extract',
   body: Record<string, any>,
   signal?: AbortSignal
 ): Promise<T> {
-  const gatewayUrl = airJellyGatewayClient.resolveGatewayUrl()
-  const response = await airJellyGatewayClient.fetch(gatewayUrl, `${gatewayUrl}${path}`, {
-    method: 'POST',
-    headers: {
-      Accept: 'application/json',
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify(body),
-    signal,
-  })
-
-  if (!response.ok) {
-    const text = await response.text().catch(() => '')
-    const detail = text ? `: ${truncateText(normalizeSnippet(text), TavilyErrorBodyMaxChars)}` : ''
-    throw new AppError('NETWORK', `AirJelly Tavily request failed (${response.status})${detail}`)
-  }
-
   try {
-    return (await response.json()) as T
+    return (await providerScriptRegistry.fetchTavily('airjelly', path, body, signal)) as T
   } catch (error) {
-    throw new AppError('NETWORK', 'AirJelly Tavily response was not valid JSON.', error)
+    throw new AppError(
+      'NETWORK',
+      `AirJelly Tavily request failed: ${AppError.getMessage(error)}`,
+      error
+    )
   }
 }
 
@@ -181,10 +170,7 @@ export async function tavilySearch(
 }
 
 /** 抽取单个网页正文，供 web_read 读取更完整 source 内容。 */
-export async function tavilyExtract(
-  url: string,
-  signal?: AbortSignal
-): Promise<string> {
+export async function tavilyExtract(url: string, signal?: AbortSignal): Promise<string> {
   const payload = await fetchTavily<RawTavilyExtractResponse>(
     '/api/tavily/extract',
     {

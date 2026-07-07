@@ -2,29 +2,6 @@ export type { ResolvedAgentModelRuntime } from './AgentModelResolver'
 export { AgentModelResolver } from './AgentModelResolver'
 export type { AgentProvider } from './AgentModelRuntime'
 export { AgentModelRuntime } from './AgentModelRuntime'
-export type {
-  AirJellyAgentModelConfig,
-  AirJellyGatewayClient,
-  AirJellyGatewayClientOptions,
-  AirJellyGatewayHostBridge,
-  AirJellyModelTierList,
-  AirJellyModelTierOption,
-} from './AirJellyGatewayClient'
-export {
-  airJellyGatewayClient,
-  buildAirJellyAgentModelUrl,
-  buildAirJellyModelTiersUrl,
-} from './AirJellyGatewayClient'
-export type { AirJellySession } from './AirJellyGatewaySessionStore'
-export type { AirJellyGatewayRuntimeConfig } from './AirJellyGatewaySigner'
-export {
-  AirJellyModelAdapter,
-  applyAirJellyOpenRouterReasoningRequestBody,
-  createAirJellyReasoningProviderOptions,
-  resolveAirJellyGatewayTier,
-  resolveAirJellyMaxOutputTokens,
-  shouldEnableAirJellyReasoning,
-} from './AirJellyModelAdapter'
 export {
   AiSdkModelRequestTransport,
   type AiSdkModelRequestTransportOptions,
@@ -36,10 +13,7 @@ export type { EmbeddingRequest, LanguageModelFactory, ModelAdapterConfig } from 
 export type { ModelAdapterRegistry } from './ModelAdapterRegistry'
 export { modelAdapterRegistry } from './ModelAdapterRegistry'
 export { applyModelRequestPolicy } from './ModelRequestPolicy'
-export {
-  ModelRequestService,
-  type ModelRequestServiceOptions,
-} from './ModelRequestService'
+export { ModelRequestService, type ModelRequestServiceOptions } from './ModelRequestService'
 export type {
   ModelRequestEndpoint,
   ModelRequestGenerateText,
@@ -66,6 +40,17 @@ export {
   mergeSessionPromptCacheProviderOptions,
   resolveSessionPromptCacheKey,
 } from './PromptCacheModelOptions'
+export {
+  ProviderScriptModelAdapter,
+  ProviderScriptRegistry,
+  providerScriptRegistry,
+  resolveProviderScriptDevConfigCandidates,
+  type ProviderScriptDefinition,
+  type ProviderScriptHelpers,
+  type ProviderScriptHostBridge,
+  type ProviderScriptRegistryOptions,
+  type ProviderScriptRuntimeMetadata,
+} from './ProviderScriptRegistry'
 export { ProviderRawStreamText } from './ProviderRawStreamText'
 export { readProviderCacheWriteInputTokens } from './ProviderStreamUsage'
 export {

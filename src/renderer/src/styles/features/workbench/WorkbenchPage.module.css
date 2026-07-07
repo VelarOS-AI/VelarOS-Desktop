@@ -3076,6 +3076,32 @@ button.statusBarItem:hover {
   background: var(--workbench-surface);
 }
 
+.editorPanel :global(.velar-button-variant-default),
+.lightWindowRoot :global(.velar-button-variant-default) {
+  color: var(--color-white);
+  --velar-button-base-background: linear-gradient(180deg, #232323 0%, #111111 100%);
+  background: var(--velar-button-base-background);
+}
+
+.editorPanel :global(.velar-button-variant-default:hover),
+.lightWindowRoot :global(.velar-button-variant-default:hover) {
+  color: var(--color-white);
+  --velar-button-base-background: linear-gradient(180deg, #232323 0%, #111111 100%);
+  background: var(--velar-button-base-background);
+}
+
+.editorDefaultActionButton:global(.velar-button-variant-default) {
+  color: var(--color-white);
+  --velar-button-base-background: linear-gradient(180deg, #232323 0%, #111111 100%);
+  background: var(--velar-button-base-background);
+}
+
+.editorDefaultActionButton:global(.velar-button-variant-default:hover) {
+  color: var(--color-white);
+  --velar-button-base-background: linear-gradient(180deg, #232323 0%, #111111 100%);
+  background: var(--velar-button-base-background);
+}
+
 .editorMain {
   @apply flex min-h-0 flex-1 flex-col overflow-hidden;
   background: var(--workbench-surface);

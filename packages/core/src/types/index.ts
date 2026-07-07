@@ -53,7 +53,6 @@ export * from './agent'
 export * from './appResourcePlugin'
 export * from './chatRuntime'
 export * from './codeIntelligence'
-export * from './devWorkbench'
 export * from './execution'
 export * from './knowledge'
 export * from './runProfile'
@@ -957,7 +956,7 @@ export interface ChatMessagePaging {
  */
 export interface StoredChatSession {
   id: string
-  kind?: LooseOptional<'chat' | 'dev' | 'memory'>
+  kind?: LooseOptional<'chat' | 'memory'>
   title: string
   titleManuallyEdited?: boolean
   isPinned?: boolean
@@ -1020,7 +1019,7 @@ export interface ChatSaveSessionStateRequest {
  */
 export interface ChatFolderRegistryEntry {
   id: string
-  kind: 'chat' | 'dev' | 'memory'
+  kind: 'chat' | 'memory'
   title: string
   titleManuallyEdited: boolean
   isPinned: boolean
@@ -1109,7 +1108,7 @@ export type ChatSessionSearchMatchType = 'keyword'
 export interface ChatSessionSearchRequest {
   query: string
   limit?: LooseOptional<number>
-  kinds?: LooseOptional<Array<'chat' | 'dev' | 'memory'>>
+  kinds?: LooseOptional<Array<'chat' | 'memory'>>
 }
 
 export interface ChatSessionSearchMatch {
@@ -1125,7 +1124,7 @@ export interface ChatSessionSearchMatch {
 export interface ChatSessionSearchResultGroup {
   sessionId: string
   title: string
-  kind: 'chat' | 'dev' | 'memory'
+  kind: 'chat' | 'memory'
   createdAt: number
   updatedAt: number
   topScore: number
@@ -1239,18 +1238,6 @@ export interface ChatStreamEventEnvelope {
   sourceSessionId: string
   event: ChatStreamEvent
   sequence?: number
-}
-
-export interface ChatDevSessionUpsertEvent {
-  sessionId: string
-  title: string
-  objective: string
-  workspaceRoot: string
-  taskId: string
-  runId: Nullable<string>
-  createdAt: number
-  activate?: boolean
-  isStreaming?: boolean
 }
 
 export interface ChatHookSendTaskEvent {

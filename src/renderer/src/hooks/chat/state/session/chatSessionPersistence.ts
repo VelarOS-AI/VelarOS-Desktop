@@ -1507,6 +1507,46 @@ export function createFolderMemberSession(
   }
 }
 
+/**
+ * 记忆成员：每个 folder 只有一个 `kind:'memory'` 的成员（记忆视图，非 agent 会话）。
+ * 已存在则选中，否则新建并选中。
+ */
+export function selectOrCreateFolderMemoryMember(
+  state: ChatState,
+  folderId: string,
+  title: string
+): ChatState {
+  const existing = state.sessions.find(
+    (session) => session.folderId === folderId && session.kind === 'memory'
+  )
+  if (existing) return selectFolderMemberSession(state, existing.id)
+
+  const folder = state.folders.find((entry) => entry.id === folderId)
+  if (!folder) return state
+
+  const session = createSession({
+    folderId,
+    kind: 'memory',
+    space: WorkspaceSpaceKind.System,
+    title: dedupeFolderMemberTitle(state, folderId, title.trim() || 'Memory'),
+  })
+  return {
+    ...state,
+    sessions: [...state.sessions, session],
+    activeFolderId: folderId,
+    folders: state.folders.map((entry) =>
+      entry.id === folderId
+        ? {
+            ...entry,
+            memberSessionIds: [...entry.memberSessionIds, session.id],
+            activeMemberSessionId: session.id,
+            updatedAt: Date.now(),
+          }
+        : entry
+    ),
+  }
+}
+
 /** 在某 folder 找同 space+target 的成员；有则选中，无则新建（forceNew 强制新建）。 */
 export function selectOrCreateFolderMemberSession(
   state: ChatState,

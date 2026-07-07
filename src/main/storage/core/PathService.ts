@@ -133,6 +133,16 @@ class StoragePathService extends Singleton {
     return join(this.getScheduledTaskRunsDir(), `${runId}.json`)
   }
 
+  /** 定时任务执行账本目录（每个 taskId 一个子目录）。 */
+  public getScheduledTaskLedgersDir(): string {
+    return this.ensureDir(join(this.getRootDir(), StoragePaths.SCHEDULED_TASK_LEDGERS_DIR))
+  }
+
+  /** 单个定时任务的执行账本路径。 */
+  public getScheduledTaskLedgerPath(taskId: string): string {
+    return join(this.getScheduledTaskLedgersDir(), this.getSafeStorageSegment(taskId, 'task'), 'memory.md')
+  }
+
   /** 用户下载安装的资源插件根目录（resolver 额外扫描根，结构 <tool>/<pkg>）。 */
   public getPluginResourcesDir(): string {
     return this.ensureDir(join(this.getRootDir(), StoragePaths.PLUGIN_RESOURCES_DIR))
@@ -202,14 +212,18 @@ class StoragePathService extends Singleton {
 
   /** 成员会话目录名：直接用内部生成的 sessionId，仅做文件名安全清洗。 */
   private getMemberSessionDirectoryName(sessionId: string): string {
-    const sanitized = sessionId
+    return this.getSafeStorageSegment(sessionId, 'session')
+  }
+
+  private getSafeStorageSegment(value: string, fallbackPrefix: string): string {
+    const sanitized = value
       .trim()
       .replace(/[^a-zA-Z0-9._-]+/gu, '-')
       .replace(/^[.-]+|[.-]+$/gu, '')
     if (sanitized) return sanitized
 
-    const digest = createHash('sha1').update(sessionId).digest('hex').slice(0, 12)
-    return `session-${digest}`
+    const digest = createHash('sha1').update(value).digest('hex').slice(0, 12)
+    return `${fallbackPrefix}-${digest}`
   }
 
   /** 成员会话容器目录路径（archive/workspace/browser 的父级）。 */

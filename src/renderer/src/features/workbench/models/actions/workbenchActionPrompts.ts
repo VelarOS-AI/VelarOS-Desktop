@@ -1,9 +1,5 @@
 import type { AppLocale, WorkbenchDirectoryEntry, WorkbenchRunCommandResult } from '@velaros/core/types'
 
-import {
-  buildDevWorkbenchProjectGuidancePrompt,
-  DEV_WORKBENCH_ARCHITECTURE_CHECK_COMMAND,
-} from '@utils/devWorkbench/devWorkbenchProjectGuidance.utils'
 import type { WorkbenchRunConfiguration } from '@/features/workbench/models/commands/workbenchRunConfigurations'
 import type { WorkbenchEditorOutlineItem, WorkbenchEditorProblemItem } from '@/features/workbench/models/editor/workbenchEditorModel'
 import type { WorkbenchProjectContextIndex } from '@/features/workbench/models/project/workbenchProjectContextIndex'
@@ -13,7 +9,6 @@ export type WorkbenchActionPromptId =
   | 'implementation-pass'
   | 'project-review'
   | 'selected-file'
-  | 'dev-workbench-loop'
   | 'verification'
 
 export interface WorkbenchActionPrompt {
@@ -303,44 +298,6 @@ function buildVerificationPrompt(input: BuildWorkbenchActionPromptsInput): strin
 Run one verification loop. ${command ? `Prefer: \`${command}\`.` : 'First identify the best check command for this project.'} If it fails, diagnose from the output, make the smallest fix, and rerun verification. Summarize the result and remaining risk.`
 }
 
-function isDevWorkbenchProject(input: BuildWorkbenchActionPromptsInput): boolean {
-  const projectName = input.projectName.toLowerCase()
-  const projectRoot = input.projectRoot.toLowerCase()
-
-  return projectName.includes('velaros') || projectRoot.includes('velaros-desktop')
-}
-
-function buildDevWorkbenchPrompt(input: BuildWorkbenchActionPromptsInput): string {
-  const header = buildCommonHeader(input, {
-    validationCommandOverride: DEV_WORKBENCH_ARCHITECTURE_CHECK_COMMAND,
-  })
-  const projectGuidance = buildDevWorkbenchProjectGuidancePrompt(input.locale)
-
-  if (input.locale === 'zh-CN') return `${header}
-
-${projectGuidance}
-
-请从当前工作台上下文推进一次 VelarOS 开发工作台闭环，保持目标聚焦：
-1. 先确认当前最小目标和可验证边界。
-2. 需要 UI/运行页验证时，通过当前项目验证入口采集截图、DOM、console 和 runtime error，不要只在主进程里猜。
-3. 外部 Agent 通过 velaros agent / quality CLI 与 .velaros/ 制品协作，运行与验证状态在轻量运行/验证账本中查看。
-4. 修改完成后优先运行：\`${DEV_WORKBENCH_ARCHITECTURE_CHECK_COMMAND}\`。
-5. 改动影响行为、架构、提示词、验证策略或长期约束时，同步更新对应文档。
-6. 验证失败就根据证据继续修复并重跑；验证通过后说明可合入程度、剩余风险，以及是否需要宿主重启。`
-
-  return `${header}
-
-${projectGuidance}
-
-Run one focused VelarOS dev-workbench loop from the current workbench context:
-1. Confirm the smallest target and its verification boundary.
-2. When UI/runtime-page validation is needed, collect screenshots, DOM, console, and runtime errors through the current project validation entrypoints instead of inferring from the host process.
-3. External agents collaborate through the velaros agent / quality CLI and .velaros/ artifacts; run and verification state shows in the lightweight run/verification ledger.
-4. After editing, prefer: \`${DEV_WORKBENCH_ARCHITECTURE_CHECK_COMMAND}\`.
-5. When the change affects behavior, architecture, prompts, verification policy, or long-lived constraints, update the corresponding docs.
-6. If verification fails, repair from the evidence and rerun; if it passes, summarize merge readiness, remaining risk, and whether a host restart is needed.`
-}
-
 export function buildWorkbenchActionPrompts(
   input: BuildWorkbenchActionPromptsInput
 ): WorkbenchActionPrompt[] {
@@ -374,16 +331,6 @@ export function buildWorkbenchActionPrompts(
       command: validationCommand || undefined,
       disabled: !input.selectedFilePath,
     },
-    ...(isDevWorkbenchProject(input)
-      ? [
-          {
-            id: 'dev-workbench-loop' as const,
-            prompt: buildDevWorkbenchPrompt(input),
-            command: DEV_WORKBENCH_ARCHITECTURE_CHECK_COMMAND,
-            disabled: false,
-          },
-        ]
-      : []),
     {
       id: 'verification',
       prompt: buildVerificationPrompt(input),

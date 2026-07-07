@@ -1,0 +1,45 @@
+import { AgentSkillRoleIds, DefaultAgentSkillPriority } from '@velaros/core/constants/skills'
+
+import {
+  type AgentSkillDefinition,
+  type AgentSkillProvider,
+  createSkillDefinition,
+} from './AgentSkillProvider'
+import { BundledSkillCatalog } from './BundledSkillCatalog'
+import { parseFrontmatter } from './SkillFileStore'
+
+/**
+ * 系统内置技能供应方。
+ *
+ * 这些技能是应用能力的一部分，不落在用户 skills 目录，因此不能被设置页删除。
+ * 它们作为 skill page 暴露给所有角色；命中时只注入 skill:<id> 链接，正文由模型按需 tool_read。
+ */
+class BundledSkillProvider implements AgentSkillProvider {
+  readonly id = 'bundled-skills'
+  readonly kind: AgentSkillProvider['kind'] = 'builtin'
+  readonly label = '系统内置技能'
+
+  public listSkills(): AgentSkillDefinition[] {
+    return BundledSkillCatalog.map((entry) => {
+      const { data, body } = parseFrontmatter(entry.content)
+      return createSkillDefinition({
+        id: entry.id,
+        label: data.name?.trim() || entry.id,
+        description: data.description?.trim() ?? '',
+        provider: this,
+        roleIds: [...AgentSkillRoleIds],
+        priority: DefaultAgentSkillPriority,
+        markdown: body,
+        autoInject: false,
+        autoInjectPromptFeatures: entry.autoInjectPromptFeatures,
+        workspaceSpaces: entry.workspaceSpaces,
+      })
+    })
+  }
+
+  public getVersion(): string {
+    return BundledSkillCatalog.map((entry) => `${entry.id}:${entry.version}`).join('|')
+  }
+}
+
+export { BundledSkillProvider }

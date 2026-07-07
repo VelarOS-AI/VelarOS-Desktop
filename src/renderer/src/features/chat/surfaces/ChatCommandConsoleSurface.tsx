@@ -593,8 +593,8 @@ export function ChatCommandConsoleSurface({
       variant="ghost"
       size="icon-sm"
       className={styles.topBarButton}
-      title={t('devWorkbench.backgroundConsoleTitle')}
-      label={t('devWorkbench.backgroundConsoleTitle')}
+      title={t('commandConsole.title')}
+      label={t('commandConsole.title')}
       aria-pressed={open}
       data-active={open ? 'true' : 'false'}
       onClick={() => onOpenChange(!open)}
@@ -610,12 +610,12 @@ export function ChatCommandConsoleSurface({
         <section
           ref={panelRef}
           className={styles.panel}
-          aria-label={t('devWorkbench.backgroundConsoleTitle')}
+          aria-label={t('commandConsole.title')}
           style={panelStyle}
         >
           <header className={styles.panelHeader} {...panelHeaderDragProps}>
             <div className={styles.panelTitle}>
-              <Text>{t('devWorkbench.backgroundConsoleTitle')}</Text>
+              <Text>{t('commandConsole.title')}</Text>
             </div>
             <div className={styles.panelHeaderActions}>
               <IconButton

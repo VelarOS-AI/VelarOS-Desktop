@@ -1,8 +1,8 @@
 import { CustomAgentIpc } from '../agent/custom-agents/Ipc'
+import { BundledSkillCatalog } from '../agent/skills'
 import { SkillIpc } from '../agent/skills/Ipc'
 import { ChatIpc } from '../chat/Ipc'
 import { ConfigIpc } from '../config/Ipc'
-import { DevWorkbenchIpc } from '../execution/devWorkbench/Ipc'
 import { VelarHooksIpc } from '../hooks/Ipc'
 import type { IpcAdapter } from '../ipc/Base'
 import { KnowledgeIpc } from '../knowledge/Ipc'
@@ -47,7 +47,7 @@ const IpcDefinitions = [
   {
     id: 'skill',
     create: (services): IpcAdapter =>
-      new SkillIpc(services.skillFileStore, services.skillMarketClient),
+      new SkillIpc(services.skillFileStore, services.skillMarketClient, BundledSkillCatalog),
   },
   {
     id: 'custom-agent',
@@ -67,10 +67,6 @@ const IpcDefinitions = [
   {
     id: 'workbench',
     create: (services): IpcAdapter => new WorkbenchIpc(services.workbenchService),
-  },
-  {
-    id: 'dev-workbench',
-    create: (services): IpcAdapter => new DevWorkbenchIpc(services.devWorkbenchService),
   },
   {
     id: 'knowledge',

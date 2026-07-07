@@ -1,3 +1,4 @@
+// 用途：检查主进程数据库 migration 编号是否唯一且连续。
 // 检查 migration 文件版本号是否唯一且从 001 开始连续递增。
 import { readdirSync } from 'node:fs'
 import { resolve } from 'node:path'

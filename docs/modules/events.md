@@ -5,7 +5,6 @@
 - 代码目录：`src/main/execution/Events.ts`
 - 上游：`AgentRunner`、`ToolExecutor`、`ExecutionService`、`SubAgentDispatcher`
 - 下游：chat stream bridge / renderer stream state
-- 相关测试：`src/test/main/events/ExecutionEventBus.test.ts`
 
 ## 职责
 

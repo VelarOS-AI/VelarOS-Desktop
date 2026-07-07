@@ -1,17 +1,21 @@
-import { type ReactElement, useState } from 'react'
-import { ClockCounterClockwiseIcon, PencilSimpleIcon, PlayIcon, TrashIcon } from '@phosphor-icons/react'
+import { type ReactElement } from 'react'
+import {
+  PauseIcon,
+  PencilSimpleIcon,
+  PlayIcon,
+  StopIcon,
+  TrashIcon,
+} from '@phosphor-icons/react'
 
-import type { ScheduledTask, ScheduledTaskRun } from '@velaros/core/types'
+import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
+import type { ScheduledTask } from '@velaros/core/types'
 import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
-import { Badge } from '@velaros/ui/primitives/display/Badge'
-import { Switch } from '@velaros/ui/primitives/forms/Switch'
 
+import { SidebarSessionWorkspaceIcon } from '@components/shell/sidebar/SidebarSessionWorkspaceIcon'
 import { StyleUtils } from '@utils/style/style.utils'
-import { useI18n } from '@/i18n'
+import { type MessageKey, type TranslateParams, useI18n } from '@/i18n'
 
-import { formatTimestamp, minuteOfDayToTime } from '../models/scheduleFormat'
-
-import { ScheduledTaskRunHistory } from './ScheduledTaskRunHistory'
+import { minuteOfDayToTime, scheduleToFormDraft } from '../models/scheduleFormat'
 
 import styles from '@/styles/features/tasks/TasksPage.module.css'
 
@@ -19,113 +23,217 @@ const cx = StyleUtils.bindCx(styles)
 
 interface ScheduledTaskListProps {
   tasks: ScheduledTask[]
-  onToggleEnabled: (task: ScheduledTask, enabled: boolean) => void
-  onRunNow: (task: ScheduledTask) => void
-  onEdit: (task: ScheduledTask) => void
-  onDelete: (task: ScheduledTask) => void
-  listRuns: (taskId: string, limit?: number) => Promise<ScheduledTaskRun[]>
+  selectedTaskId: Nullable<string>
+  onSelect: (task: ScheduledTask) => void
+  onRunNow?: (task: ScheduledTask) => void
+  onEdit?: (task: ScheduledTask) => void
+  onToggleEnabled?: (task: ScheduledTask, enabled: boolean) => void
+  onDelete?: (task: ScheduledTask) => void
+  onTerminateRun?: (task: ScheduledTask) => void
 }
 
 export function ScheduledTaskList({
   tasks,
-  onToggleEnabled,
+  selectedTaskId,
+  onSelect,
   onRunNow,
   onEdit,
+  onToggleEnabled,
   onDelete,
-  listRuns,
+  onTerminateRun,
 }: ScheduledTaskListProps): ReactElement {
   const { t } = useI18n()
-  const [expandedId, setExpandedId] = useState<Nullable<string>>(null)
-
-  const scheduleSummary = (task: ScheduledTask): string => {
-    if (task.schedule.kind === 'interval') {
-      const minutes = Math.max(1, Math.round(task.schedule.everyMs / 60_000))
-      return t('tasksPage.summaryInterval', { minutes })
-    }
-    if (task.schedule.kind === 'rrule') {
-      const description = task.schedule.description?.trim()
-      return description && !description.isBlank ? description : `RRULE：${task.schedule.rrule}`
-    }
-    return t('tasksPage.summaryDaily', { time: minuteOfDayToTime(task.schedule.minuteOfDay) })
-  }
 
   return (
-    <div className={cx('taskList')}>
-      {tasks.map((task) => (
-        <div key={task.id} className={cx('taskCard')}>
-          <div className={cx('taskCardTop')}>
-            <div className={cx('taskTitleRow')}>
-              <span className={cx('taskName')}>{task.name}</span>
-              <span className={cx('taskPrompt')}>{task.prompt}</span>
-            </div>
-            <div className={cx('enabledControl')}>
-              <Switch
-                checked={task.enabled}
-                onCheckedChange={(checked) => onToggleEnabled(task, checked)}
-              />
-            </div>
-          </div>
+    <div className={cx('taskListScrollArea')}>
+      <div className={cx('taskList')}>
+        {tasks.map((task) => {
+          const selected = selectedTaskId === task.id
+          const workspaceLabel = getScheduledTaskWorkspaceLabel(task)
+          const taskNeedsRelease = task.running === true || !task.enabled
 
-          <div className={cx('taskMetaRow')}>
-            <span className={cx('taskMetaItem')}>{scheduleSummary(task)}</span>
-            <span className={cx('taskMetaItem')}>
-              {t('tasksPage.nextRun')}: {formatTimestamp(task.nextRunAt)}
-            </span>
-            <span className={cx('taskMetaItem')}>
-              {t('tasksPage.lastRun')}: {formatTimestamp(task.lastRunAt)}
-            </span>
-            {isPresent(task.lastRunStatus) ? (
-              <Badge
-                variant={
-                  task.lastRunStatus === 'failed'
-                    ? 'destructive'
-                    : task.lastRunStatus === 'skipped'
-                      ? 'outline'
-                      : 'default'
-                }
+          return (
+            <div
+              key={task.id}
+              className={cx(
+                'taskListRow',
+                'taskUnifiedCard',
+                selected && 'taskListRowActive',
+                !task.enabled && 'taskListRowPaused'
+              )}
+              aria-current={selected ? 'page' : undefined}
+            >
+              <button
+                type="button"
+                className={cx('taskRowSelectButton')}
+                onClick={() => onSelect(task)}
               >
-                {t(`tasksPage.runStatus.${task.lastRunStatus}` as Parameters<typeof t>[0])}
-              </Badge>
-            ) : null}
-          </div>
+                <SidebarSessionWorkspaceIcon
+                  space={getScheduledTaskSpace(task)}
+                  tone={task.running === true ? 'running' : !task.enabled ? 'paused' : 'default'}
+                />
+                <span className={cx('taskRowMain')}>
+                  <span className={cx('taskTitleRow')}>
+                    <span className={cx('taskName')}>{task.name}</span>
+                    {workspaceLabel ? (
+                      <span className={cx('taskWorkspace')}>{workspaceLabel}</span>
+                    ) : null}
+                  </span>
+                </span>
+                {!taskNeedsRelease ? (
+                  <span className={cx('taskSchedule')}>
+                    {getScheduledTaskScheduleSummary(task, t)}
+                  </span>
+                ) : null}
+              </button>
 
-          <div className={cx('taskActions')}>
-            <IconButton
-              label={t('tasksPage.runNow')}
-              title={t('tasksPage.runNow')}
-              onClick={() => onRunNow(task)}
-            >
-              <PlayIcon />
-            </IconButton>
-            <IconButton
-              label={t('tasksPage.runHistory')}
-              title={t('tasksPage.runHistory')}
-              onClick={() => setExpandedId((current) => (current === task.id ? null : task.id))}
-            >
-              <ClockCounterClockwiseIcon />
-            </IconButton>
-            <IconButton
-              label={t('common.edit')}
-              title={t('common.edit')}
-              onClick={() => onEdit(task)}
-            >
-              <PencilSimpleIcon />
-            </IconButton>
-            <IconButton
-              label={t('common.delete')}
-              title={t('common.delete')}
-              variant="destructiveGhost"
-              onClick={() => onDelete(task)}
-            >
-              <TrashIcon />
-            </IconButton>
-          </div>
-
-          {expandedId === task.id ? (
-            <ScheduledTaskRunHistory taskId={task.id} listRuns={listRuns} />
-          ) : null}
-        </div>
-      ))}
+              <div
+                className={cx('taskRowActions', taskNeedsRelease && 'taskRowActionsFixed')}
+                aria-label={t('tasksPage.taskActions')}
+              >
+                {task.running === true ? (
+                  onTerminateRun ? (
+                    <IconButton
+                      size="icon-sm"
+                      shape="round"
+                      className={cx('taskActionButton')}
+                      label={t('tasksPage.terminateRun')}
+                      title={t('tasksPage.terminateRun')}
+                      onClick={() => onTerminateRun(task)}
+                    >
+                      <StopIcon />
+                    </IconButton>
+                  ) : null
+                ) : !task.enabled ? (
+                  onToggleEnabled ? (
+                    <IconButton
+                      size="icon-sm"
+                      shape="round"
+                      className={cx('taskActionButton', 'taskActionButtonPaused')}
+                      label={t('tasksPage.enableTask')}
+                      title={t('tasksPage.enableTask')}
+                      onClick={() => onToggleEnabled(task, true)}
+                    >
+                      <PauseIcon />
+                    </IconButton>
+                  ) : null
+                ) : (
+                  <>
+                    {onRunNow ? (
+                      <IconButton
+                        size="icon-sm"
+                        shape="round"
+                        className={cx('taskActionButton')}
+                        label={t('tasksPage.runNow')}
+                        title={t('tasksPage.runNow')}
+                        onClick={() => onRunNow(task)}
+                      >
+                        <PlayIcon />
+                      </IconButton>
+                    ) : null}
+                    {onEdit ? (
+                      <IconButton
+                        size="icon-sm"
+                        shape="round"
+                        className={cx('taskActionButton')}
+                        label={t('common.edit')}
+                        title={t('common.edit')}
+                        onClick={() => onEdit(task)}
+                      >
+                        <PencilSimpleIcon />
+                      </IconButton>
+                    ) : null}
+                    {onToggleEnabled ? (
+                      <IconButton
+                        size="icon-sm"
+                        shape="round"
+                        className={cx(
+                          'taskActionButton',
+                          !task.enabled && 'taskActionButtonPaused'
+                        )}
+                        label={task.enabled ? t('tasksPage.disableTask') : t('tasksPage.enableTask')}
+                        title={task.enabled ? t('tasksPage.disableTask') : t('tasksPage.enableTask')}
+                        onClick={() => onToggleEnabled(task, !task.enabled)}
+                      >
+                        <PauseIcon />
+                      </IconButton>
+                    ) : null}
+                    {onDelete ? (
+                      <IconButton
+                        size="icon-sm"
+                        shape="round"
+                        className={cx('taskActionButton', 'taskActionButtonDanger')}
+                        label={t('common.delete')}
+                        title={t('common.delete')}
+                        onClick={() => onDelete(task)}
+                      >
+                        <TrashIcon />
+                      </IconButton>
+                    ) : null}
+                  </>
+                )}
+              </div>
+            </div>
+          )
+        })}
+      </div>
     </div>
   )
+}
+
+export function getScheduledTaskScheduleSummary(
+  task: ScheduledTask,
+  t: (key: MessageKey, values?: TranslateParams) => string
+): string {
+  if (task.schedule.kind === 'interval') {
+    const minutes = Math.max(1, Math.round(task.schedule.everyMs / 60_000))
+    return t('tasksPage.summaryInterval', { minutes })
+  }
+  if (task.schedule.kind === 'rrule') {
+    const description = task.schedule.description?.trim()
+    if (description && !description.isBlank) return description
+    const draft = scheduleToFormDraft(task.schedule)
+    const time = minuteOfDayToTime(draft.dailyHour * 60 + draft.dailyMinute)
+    switch (draft.kind) {
+      case 'once':
+        return t('tasksPage.summaryOnce', { time })
+      case 'daily':
+        return t('tasksPage.summaryDaily', { time })
+      case 'weekday':
+        return t('tasksPage.summaryWeekday', { time })
+      case 'weekly':
+        return t('tasksPage.summaryWeekly', { time })
+      case 'monthly':
+        return t('tasksPage.summaryMonthly', { time })
+      default:
+        return t('tasksPage.summaryCustomSchedule')
+    }
+  }
+  return t('tasksPage.summaryDaily', { time: minuteOfDayToTime(task.schedule.minuteOfDay) })
+}
+
+export function getScheduledTaskWorkspaceLabel(task: ScheduledTask): string {
+  if (task.browserUrl) return getBrowserHost(task.browserUrl)
+  if (task.workspaceRoot) return getPathBasename(task.workspaceRoot)
+  return ''
+}
+
+export function getScheduledTaskSpace(task: ScheduledTask): WorkspaceSpaceKind {
+  if (task.space === WorkspaceSpaceKind.Browser || task.browserUrl) return WorkspaceSpaceKind.Browser
+  if (task.space === WorkspaceSpaceKind.System) return WorkspaceSpaceKind.System
+  return WorkspaceSpaceKind.Project
+}
+
+function getPathBasename(path: string): string {
+  const normalized = path.trim().replace(/[/\\]+$/u, '')
+  if (normalized.isBlank) return ''
+  return normalized.split(/[/\\]/u).last ?? normalized
+}
+
+function getBrowserHost(url: string): string {
+  try {
+    return new URL(url).host || url
+  } catch {
+    return url
+  }
 }

@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { join, resolve } from 'node:path'
 
-import { RuntimeWorkspaceStore } from '../../execution/devWorkbench/RuntimeWorkspace'
+import { RuntimeWorkspaceStore } from '../RuntimeWorkspaceStore'
 import { storageRealpathSync } from '../../storage/core/FileSystem'
 import { storagePathService } from '../../storage/core/PathService'
 import { withTempScratchDir } from '../../storage/core/TempScratch'

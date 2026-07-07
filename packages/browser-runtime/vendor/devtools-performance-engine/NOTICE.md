@@ -1,7 +1,7 @@
 # DevTools Performance Engine（vendor 产物）
 
 `devtoolsPerformanceEngine.mjs` 是生成文件，请勿手改；
-重新生成：`node scripts/buildDevtoolsPerformanceEngine.mjs`。
+重新生成：`node scripts/build/buildDevtoolsPerformanceEngine.mjs`。
 
 ## 内容与来源
 

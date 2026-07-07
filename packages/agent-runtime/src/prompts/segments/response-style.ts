@@ -12,7 +12,6 @@ function hasProjectResponseStyle(snapshot: RuntimePromptSnapshot): boolean {
     snapshot.workflowType === 'coding-task' ||
     snapshot.workflowType === 'architecture-task' ||
     snapshot.agentSurfaceId === 'workbench-ai' ||
-    snapshot.agentSurfaceId === 'dev-workbench' ||
     snapshot.activeWorkspaceRootSource === 'project' ||
     snapshot.toolCategories.some((category) => category.startsWith('workspace-'))
   )

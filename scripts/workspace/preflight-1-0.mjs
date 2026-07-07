@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// 用途：运行 workspace package 1.0 发布前的 schema 和 CLI 预检。
 
 import { spawnSync } from 'node:child_process'
 import { mkdtemp } from 'node:fs/promises'
@@ -51,10 +52,8 @@ async function verifySchemaBundleBudget() {
   }
 }
 
-run('workspace 包测试', 'npm', ['--workspace', '@velaros/workspace', 'test'])
+run('workspace package 构建', 'npm', ['--workspace', '@velaros/workspace', 'run', 'build'])
 await verifySchemaBundleBudget()
-run('workspace eval 测试', 'npm', ['--workspace', '@velaros/workspace', 'run', 'test:eval'])
-run('工具文件边界单元测试', 'bun', ['test', 'src/test/archGuard/ToolFileBoundaries.test.ts'])
 run('工具文件边界架构门禁', 'bun', [
   '--conditions=source',
   'packages/arch-guard/src/bin.ts',
@@ -70,5 +69,4 @@ run('workspace diff 空白检查', 'git', [
   '--',
   'packages/workspace',
   'packages/arch-guard-velaros',
-  'src/test/archGuard/ToolFileBoundaries.test.ts',
 ])

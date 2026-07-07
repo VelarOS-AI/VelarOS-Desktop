@@ -112,7 +112,7 @@ class ChatFolderRegistryStore {
 
     return {
       id,
-      kind: record.kind === 'dev' || record.kind === 'memory' ? record.kind : 'chat',
+      kind: record.kind === 'memory' ? record.kind : 'chat',
       title: isString(record.title) ? record.title : '',
       titleManuallyEdited: record.titleManuallyEdited === true,
       isPinned: record.isPinned === true,

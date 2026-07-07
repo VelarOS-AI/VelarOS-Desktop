@@ -27,7 +27,7 @@
   "scripts": {
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "clean": "rm -rf dist",
-    "build": "bun run clean && tsc -p tsconfig.build.json && node ../../scripts/copy-velaros-globals-to-dist.mjs",
+    "build": "bun run clean && tsc -p tsconfig.build.json && node ../../scripts/build/copy-velaros-globals-to-dist.mjs",
     "prepack": "bun run --cwd ../core build && bun run build"
   },
   "dependencies": {

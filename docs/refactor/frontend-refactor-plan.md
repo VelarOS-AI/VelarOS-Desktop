@@ -7,9 +7,9 @@
 ## 2026-06 组件库合并与前端规范化（已完成）
 
 - `@velaros/ui-foundation` + `@velaros/ui-velar` 合并为 **`@velaros/ui`**（`packages/ui/`：`primitives/` + `product/`）。
-- 组件库 CSS 已脱离 Tailwind `@apply`（纯 CSS + `.velar-*` + token）；`index.css` 拆为 **`primitives/*.css` + `@import` 聚合器**（`scripts/splitUiComponentCss.mjs`）。
+- 组件库 CSS 已脱离 Tailwind `@apply`（纯 CSS + `.velar-*` + token）；`index.css` 拆为 **`primitives/*.css` + `@import` 聚合器**，历史迁移脚本已删除。
 - Token 入口：`packages/ui/src/styles/tokens/design-tokens.css`；主题骨架：`theme-light.css` / `theme-dark.css`（`data-theme` on `<html>`）；新增 `--status-emerald`（goal-mode chip）。
-- **Renderer import**：全 `src/renderer` **`@velaros/ui` root barrel 清零**，统一 subpath（`scripts/normalizeVelarosUiImports.mjs`）；启动关键路径测试通过。
+- **Renderer import**：全 `src/renderer` **`@velaros/ui` root barrel 清零**，统一 subpath；历史迁移脚本已删除，启动关键路径测试通过。
 - **Renderer CSS token 化**：除 `WorkbenchPage.module.css` 内 classic/graphite/darcula **主题调色板定义块**外，所有 `*.module.css` 硬编码 rgba/hex 已映射到 semantic / `--status-*` / `--ui-*` token。
 - **Business 抽取**：对话区 notice / 建议卡壳层（`ChatInteractionNotice`、`InteractionSuggestionCard`、`PermissionsSettingsActionButton`）归入 `components/business/chat/`。
 
@@ -112,7 +112,7 @@ token 分三层管理：
 | -------- | ---------------------------------------------- | ----------------- | -------------------------- |
 | 全局语义 | `--background`、`--foreground`、`--border`     | `index.css :root` | Tailwind theme 和基础语义  |
 | UI 基础  | `--ui-font-*`、`--ui-radius-*`、`--ui-space-*` | `index.css :root` | 主窗口和基础组件通用尺寸   |
-| 视觉域   | `--workbench-*`、后续 `--dev-workbench-*`        | scope 根节点      | 特定产品域颜色、密度、状态 |
+| 视觉域   | `--workbench-*`、后续 `--dev-workbench-*`      | scope 根节点      | 特定产品域颜色、密度、状态 |
 
 迁移规则：
 
@@ -324,7 +324,7 @@ renderer 重构时按下面顺序放置逻辑：
 - 已检查 settings route guard 可以从纯 `settingsRouteContract` 转出，避免为路由守卫加载 settings tab 渲染注册表。
 - 已检查 ChatConversationPane、useChatConversationPaneLazyLoad、useScrollToBottom、SidebarSessionRow、CodeGraphCanvas 不直接调用原生 timeout / RAF，计时任务经 TimerScope / useTimerScope 跟随生命周期释放。
 - 已检查 CodeGraphDialog / CodeGraphCanvas 不回流 inline nullish churn、conditional undefined 或 loose nullish comparison；可选 prop、boolean 归一和简单 raw type guard 的 renderer 反模式已补静态边界测试。
-- 已检查 renderer 缺席值归一、三值 guard、nullish 类型契约、原型扩展空判断、对象装配、重复枚举分支、轻量 `useMemo` 和 trivial wrapper 反模式，相关边界已进入 `src/test/renderer/features/**`。
+- 已检查 renderer 缺席值归一、三值 guard、nullish 类型契约、原型扩展空判断、对象装配、重复枚举分支、轻量 `useMemo` 和 trivial wrapper 反模式；当前验证以 `check:architecture` 与 `typecheck` 为准。
 - 已检查 ChatInput 不直接调用 preload，composer 系统设置副作用留在 `hooks/chat/**` action。
 - 已检查 MessageBubbleActions 不直接调用 preload，问答记忆保存/撤销留在 `hooks/chat/**` view model。
 - 已检查 SystemToolInstallSuggestionCard 不直接调用 preload，系统工具安装留在 `hooks/chat/**` view model。

@@ -1,4 +1,4 @@
-import { type TypeGuards } from '../typeGuards.js';
+import { TypeGuards } from '../typeGuards.js';
 /**
  * 条件为真时返回 `value`，否则返回 `undefined` 或显式 fallback。
  *

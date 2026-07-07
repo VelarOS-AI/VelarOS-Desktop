@@ -10,12 +10,18 @@ import { rendererIpc } from '@/ipc'
 
 type Translate = (key: MessageKey, params?: Record<string, string>) => string
 
+function isDefaultEnabled(value: boolean | undefined): boolean {
+  return isUndefined(value) || value
+}
+
 export interface InstalledSkillCardViewModel {
   id: string
   name: string
   description: string
   versionLabel: Nullable<string>
   updatedLabel: string
+  deletable: boolean
+  revealable: boolean
 }
 
 export interface MarketSkillCardViewModel {
@@ -80,9 +86,14 @@ function buildInstalledViewModel(
     name: skill.name,
     description: skill.description,
     versionLabel: skill.version ? t('settings.skillVersion', { version: skill.version }) : null,
-    updatedLabel: t('settings.skillUpdatedAt', {
-      date: new Date(skill.updatedAt).toLocaleDateString(locale),
-    }),
+    updatedLabel:
+      skill.sourceKind === 'builtin'
+        ? t('settings.skillBuiltInBadge')
+        : t('settings.skillUpdatedAt', {
+            date: new Date(skill.updatedAt).toLocaleDateString(locale),
+          }),
+    deletable: isDefaultEnabled(skill.deletable),
+    revealable: isDefaultEnabled(skill.revealable),
   }
 }
 

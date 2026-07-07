@@ -28,6 +28,7 @@ export interface SelectOption<T extends string = string> {
   label: string
   description?: string
   icon?: ReactNode
+  tone?: 'danger'
 }
 
 export interface SelectProps<T extends string = string> extends VariantProps<
@@ -78,6 +79,7 @@ function SelectImpl<T extends string>({
       <SelectPrimitive.Trigger
         id={id}
         data-slot="select-trigger"
+        data-tone={selected?.tone}
         className={cn(selectVariants({ variant, size: resolvedSize }), className)}
         aria-label={selected?.label ?? placeholder}
       >
@@ -102,7 +104,12 @@ function SelectImpl<T extends string>({
         >
           <SelectPrimitive.Viewport className={'velar-select-viewport'}>
             {options.map((option) => (
-              <SelectPrimitive.Item key={option.value} value={option.value} className={'velar-select-item'}>
+              <SelectPrimitive.Item
+                key={option.value}
+                value={option.value}
+                data-tone={option.tone}
+                className={'velar-select-item'}
+              >
                 <span className={'velar-select-item-content'}>
                   {!!option.icon && <span className={'velar-select-item-icon'}>{option.icon}</span>}
                   <span className={'velar-select-item-meta'}>

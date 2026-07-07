@@ -12,7 +12,6 @@ import { runSystemToolsCli } from '@velaros/system-tools/cli'
 import { runWorkspaceCli } from '@velaros/workspace/cli'
 
 import { runAgentCli } from './agent.js'
-import { runQualityCli } from './script-adapters.js'
 
 const NamespaceHelp = `VelarOS CLI
 
@@ -23,11 +22,10 @@ Commands:
   browser ...
   office ...
   memory ...
-  quality ...
   agent ...
 `
 
-const AllNamespaces = ['workspace', 'system', 'browser', 'office', 'memory', 'quality', 'agent']
+const AllNamespaces = ['workspace', 'system', 'browser', 'office', 'memory', 'agent']
 
 const NamespaceRunners: Record<
   string,
@@ -38,7 +36,6 @@ const NamespaceRunners: Record<
   browser: runBrowserToolsCli,
   office: runOfficeToolsCli,
   memory: runMemoryCli,
-  quality: runQualityCli,
   agent: runAgentCli,
 }
 

@@ -184,12 +184,10 @@ ToolRegistry.toAiTools(ctx, allowList)
 
 Workspace 编辑工具有一条额外约束：只有当模型明确知道其他项目线程、session 线程或 team worker 可能同时修改同一文件时，才优先选择 `oldText`、`anchorText`、符号名、import 语义、`append_text` / `prepend_text` 这类排队后更容易安全重放的操作。如果只是当前模型自己在改，优先选择最贴合语义、最容易审 diff 的工具。
 
-## 测试锚点
+## 验证锚点
 
-- `src/test/tools/ToolCollections.test.ts`
-- `src/test/tools/ToolRegistry.test.ts`
-- `src/test/tools/collections/**`
-- `src/test/main/agent/ToolExecutor.test.ts`
+- `bun run scripts:run check:architecture`
+- `bun run typecheck`
 
 ## 常见风险
 

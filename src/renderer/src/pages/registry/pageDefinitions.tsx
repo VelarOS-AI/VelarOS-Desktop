@@ -5,7 +5,6 @@ import {
   DatabaseIcon,
   GearSixIcon,
   ListChecksIcon,
-  TerminalWindowIcon,
 } from '@phosphor-icons/react'
 
 import { ChatConversationSkeleton } from '@components/chat/conversation/cards/ChatConversationSkeleton'
@@ -78,31 +77,6 @@ export const PageDefinitionList = [
     order: 25,
     showInSidebar: true,
     render: () => <TasksPage />,
-  }),
-  definePage({
-    id: 'devWorkbench',
-    path: '/dev-workbench',
-    labelKey: 'common.devWorkbench',
-    icon: TerminalWindowIcon,
-    order: 30,
-    showInSidebar: true,
-    sessionKind: 'dev',
-    render: ({ chat }) => (
-      <Suspense fallback={<ChatConversationSkeleton />}>
-        <LazyChatPage
-          conversationRefreshKey={chat.conversationVersion}
-          browserStartPageActive={chat.browserStartPageActive}
-          agentSurfaceId="dev-workbench"
-          developerContext="dev-workbench"
-          onOpenSettingsLocation={chat.onOpenSettingsLocation}
-          onCloseBrowserStartPage={chat.onCloseBrowserStartPage}
-          onBrowserLayoutActiveChange={chat.onBrowserLayoutActiveChange}
-          debugOpen={chat.debugOpen}
-          onDebugOpenChange={chat.onDebugOpenChange}
-          onOpenBrowserStartPage={chat.onOpenBrowserStartPage}
-        />
-      </Suspense>
-    ),
   }),
   definePage({
     id: 'settings',

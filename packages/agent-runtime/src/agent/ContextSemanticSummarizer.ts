@@ -27,7 +27,7 @@ import {
   findProviderRuntimeConfig,
   isProviderRuntimeConfigured,
 } from '@velaros/core/utils/ProviderRuntimeAvailability'
-import { ModelRequestService } from '@velaros/model-runtime'
+import { ModelRequestService, modelAdapterRegistry } from '@velaros/model-runtime'
 
 const log = logRuntime.tag('ContextSemanticSummarizer')
 const defaultModelRequestService = new ModelRequestService()
@@ -98,7 +98,7 @@ function normalizeSummaryGuidance(summaryGuidance?: readonly string[]): string[]
 function buildSummarizerInput(
   olderMessages: ModelMessage[],
   ruleSummary: Nullable<string>,
-  summaryGuidance?: readonly string[],
+  summaryGuidance?: readonly string[]
 ): string {
   const blocks: string[] = []
   let used = 0
@@ -151,7 +151,8 @@ function parseSemanticSummaryResult(text: string): Nullable<SemanticSummaryResul
     if (isObject(parsed)) {
       const record = parsed as Record<string, unknown>
       const summary = trimmedStringOrEmpty(record.summary)
-      if (!summary.isBlank) return {
+      if (!summary.isBlank)
+        return {
           summary,
           title: normalizeSummaryTitle(record.title),
         }
@@ -176,7 +177,9 @@ async function summarizeOlderHistoryWithTitle(
   if (request.olderMessages.isEmpty) return null
 
   try {
-    const text = await (request.modelRequestService ?? defaultModelRequestService).summarizeContextSemantics({
+    const text = await (
+      request.modelRequestService ?? defaultModelRequestService
+    ).summarizeContextSemantics({
       model: request.model,
       system: SummarizerSystemPrompt,
       prompt: buildSummarizerInput(
@@ -245,20 +248,20 @@ async function resolveSummarizerLanguageModel(
   input: ResolveSummarizerModelInput
 ): Promise<LanguageModel> {
   const summarizer = toNullable(input.summarizer)
-  if (!summarizer || summarizer.provider === 'chat-config' || summarizer.model.isBlank) return input.mainModel()
+  if (!summarizer || summarizer.provider === 'chat-config' || summarizer.model.isBlank)
+    return input.mainModel()
 
-  const runtimeConfig = findProviderRuntimeConfig(
-    input.providerRuntimeConfigs,
-    summarizer.provider
-  )
+  const runtimeConfig = findProviderRuntimeConfig(input.providerRuntimeConfigs, summarizer.provider)
   if (
     !runtimeConfig ||
     !isProviderRuntimeConfigured({
       runtimeConfig,
       providerRuntimeConfigs: input.providerRuntimeConfigs,
       env: process.env,
+      supportsProvider: (provider) => modelAdapterRegistry.supportsProvider(provider),
     })
-  ) return input.mainModel()
+  )
+    return input.mainModel()
 
   try {
     const aux = await input.resolveConfigured({

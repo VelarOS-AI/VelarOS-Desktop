@@ -5,7 +5,6 @@
 - Runtime/domain/storage/tool package：`packages/memory/src/**`
 - Main service façade：`src/main/memory/**`、`src/main/knowledge/**`
 - Agent runtime helpers：`packages/agent-runtime/src/agent/memory/**`
-- 相关测试：`src/test/domain/{memory,knowledge}/**`、`src/test/storage/memory/**`、`src/test/tools/collections/MemoryTools.test.ts`
 
 ## 职责
 
@@ -61,12 +60,7 @@
 - `src/main/knowledge/Runtime.ts`
 - `src/main/knowledge/Service.ts`
 
-## 测试锚点
+## 验证锚点
 
-- `src/test/domain/memory/MemoryMutationService.test.ts`
-- `src/test/domain/memory/MemoryQueryService.test.ts`
-- `src/test/domain/memory/MemoryMaintenanceService.test.ts`
-- `src/test/domain/knowledge/KnowledgeQueryService.test.ts`
-- `src/test/domain/knowledge/KnowledgeWorkspaceStore.test.ts`
-- `src/test/services/memory/**`
-- `src/test/tools/collections/MemoryTools.test.ts`
+- `bun run scripts:run check:architecture`
+- `bun run typecheck`

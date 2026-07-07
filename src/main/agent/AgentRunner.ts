@@ -26,7 +26,6 @@ import { TimerScope } from '@velaros/core/utils/TimerScope'
 import type { KnowledgeDomain, MemoryDomain } from '@velaros/memory'
 
 import type { ConfigService } from '../config/Service'
-import type { DevWorkbenchDomainService } from '../execution/devWorkbench/Domain'
 import type { ExecutionEventBus } from '../execution/Events'
 import { type HostExecutionSandbox, HostExecutionSandboxService } from '../execution/sandbox'
 import type { ChatStateStore } from '../storage/chat/StateStore'
@@ -131,8 +130,6 @@ class AgentRunner {
   private readonly memoryDomainService: MemoryDomain
   /** 知识领域服务，注入给工具和上下文构建器。 */
   private readonly knowledgeDomainService: KnowledgeDomain
-  /** 开发工作台领域服务，供相关工具控制目标进程。 */
-  private readonly devWorkbenchDomainService: DevWorkbenchDomainService
   /** 系统领域服务，供工具访问项目发现、命令、端口、日志等能力。 */
   private readonly systemDomainService: SystemDomainService
   /** 会话/根目录/浏览器站点上下文管理。 */
@@ -174,7 +171,6 @@ class AgentRunner {
     this.subAgentDispatcher = components.subAgentDispatcher
     this.memoryDomainService = domainServices.memoryDomainService
     this.knowledgeDomainService = domainServices.knowledgeDomainService
-    this.devWorkbenchDomainService = domainServices.devWorkbenchDomainService
     this.systemDomainService = domainServices.systemDomainService
     this.workspaceRootService = domainServices.workspaceRootService
     this.workspaceDomainService = domainServices.workspaceDomainService
@@ -191,7 +187,6 @@ class AgentRunner {
       subAgentDispatcher: this.subAgentDispatcher,
       memoryDomainService: this.memoryDomainService,
       knowledgeDomainService: this.knowledgeDomainService,
-      devWorkbenchDomainService: this.devWorkbenchDomainService,
       systemDomainService: this.systemDomainService,
       workspaceRootService: this.workspaceRootService,
       workspaceDomainService: this.workspaceDomainService,
@@ -368,6 +363,8 @@ class AgentRunner {
         knownToolNames: this.toolRegistry.names,
         hasWorkspaceRoot: hasProjectWorkspace,
         selectedSkillIds: loopConfig.selectedSkillIds,
+        promptFeatures: requestedPromptFeatures,
+        activeWorkspaceSpace: surfaceRunPolicy.activeSpace,
       })
       // 工具上下文是工具执行时拿到的「能力包」，包含权限、领域服务、浏览器和执行 API。
       const dispatchConfig: AgentConfig = {
@@ -433,7 +430,6 @@ class AgentRunner {
           disabledToolNames: systemConfig.disabledToolNames,
           memoryDomainService: this.memoryDomainService,
           knowledgeDomainService: this.knowledgeDomainService,
-          devWorkbenchDomainService: this.devWorkbenchDomainService,
           systemDomainService: this.systemDomainService,
           workspaceRootService: this.workspaceRootService,
           workspaceDomainService: this.workspaceDomainService,

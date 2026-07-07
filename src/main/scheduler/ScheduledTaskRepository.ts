@@ -1,10 +1,21 @@
 import type BetterSqlite3 from 'better-sqlite3'
 
+import { normalizePromptFeatures } from '@velaros/core/constants/promptFeatures'
+import {
+  parseOptionalReasoningLevel,
+  parseOptionalWorkspaceSpaceKind,
+} from '@velaros/core/constants/typedFieldAsserts'
+import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import type {
+  ChatPromptFeatureId,
+  ChatProviderId,
+  ReasoningLevel,
   ScheduledTask,
+  ScheduledTaskAttachment,
   ScheduledTaskRun,
   ScheduledTaskRunStatus,
   ScheduledTaskSchedule,
+  ScheduledTaskSerializedImageAttachment,
 } from '@velaros/core/types'
 
 import { databaseManager } from '../storage/core/Database'
@@ -16,7 +27,16 @@ interface ScheduledTaskRow {
   name: string
   prompt: string
   schedule_json: string
+  space: Nullable<string>
   workspace_root: Nullable<string>
+  browser_url: Nullable<string>
+  provider: Nullable<string>
+  model: Nullable<string>
+  reasoning_level: Nullable<string>
+  prompt_features_json: Nullable<string>
+  goal_mode: Nullable<number>
+  attachments_json: Nullable<string>
+  image_attachments_json: Nullable<string>
   enabled: number
   next_run_at: Nullable<number>
   last_run_at: Nullable<number>
@@ -75,16 +95,29 @@ export class ScheduledTaskRepository implements ScheduledTaskStore {
     this.db
       .prepare(
         `INSERT INTO scheduled_tasks
-           (id, name, prompt, schedule_json, workspace_root, enabled,
+           (id, name, prompt, schedule_json, space, workspace_root, browser_url,
+            provider, model, reasoning_level, prompt_features_json, goal_mode,
+            attachments_json, image_attachments_json, enabled,
             next_run_at, last_run_at, last_run_status, created_at, updated_at)
          VALUES
-           (@id, @name, @prompt, @schedule_json, @workspace_root, @enabled,
+           (@id, @name, @prompt, @schedule_json, @space, @workspace_root, @browser_url,
+            @provider, @model, @reasoning_level, @prompt_features_json, @goal_mode,
+            @attachments_json, @image_attachments_json, @enabled,
             @next_run_at, @last_run_at, @last_run_status, @created_at, @updated_at)
          ON CONFLICT(id) DO UPDATE SET
            name = excluded.name,
            prompt = excluded.prompt,
            schedule_json = excluded.schedule_json,
+           space = excluded.space,
            workspace_root = excluded.workspace_root,
+           browser_url = excluded.browser_url,
+           provider = excluded.provider,
+           model = excluded.model,
+           reasoning_level = excluded.reasoning_level,
+           prompt_features_json = excluded.prompt_features_json,
+           goal_mode = excluded.goal_mode,
+           attachments_json = excluded.attachments_json,
+           image_attachments_json = excluded.image_attachments_json,
            enabled = excluded.enabled,
            next_run_at = excluded.next_run_at,
            last_run_at = excluded.last_run_at,
@@ -96,7 +129,16 @@ export class ScheduledTaskRepository implements ScheduledTaskStore {
         name: task.name,
         prompt: task.prompt,
         schedule_json: JSON.stringify(task.schedule),
+        space: this.resolveTaskSpace(task),
         workspace_root: task.workspaceRoot ?? null,
+        browser_url: task.browserUrl ?? null,
+        provider: task.provider ?? null,
+        model: task.model ?? null,
+        reasoning_level: task.reasoningLevel ?? null,
+        prompt_features_json: JSON.stringify(normalizePromptFeatures(task.promptFeatures ?? [])),
+        goal_mode: task.goalMode ? 1 : 0,
+        attachments_json: JSON.stringify(task.attachments ?? []),
+        image_attachments_json: JSON.stringify(task.serializedImageAttachments ?? []),
         enabled: task.enabled ? 1 : 0,
         next_run_at: task.nextRunAt ?? null,
         last_run_at: task.lastRunAt ?? null,
@@ -157,12 +199,22 @@ export class ScheduledTaskRepository implements ScheduledTaskStore {
   }
 
   private mapTask(row: ScheduledTaskRow): ScheduledTask {
+    const space = this.parseWorkspaceSpace(row.space, row.workspace_root, row.browser_url)
     return {
       id: row.id,
       name: row.name,
       prompt: row.prompt,
       schedule: this.parseSchedule(row.schedule_json),
+      space,
       workspaceRoot: row.workspace_root,
+      browserUrl: row.browser_url,
+      provider: this.parseProvider(row.provider),
+      model: row.model?.trim() || null,
+      reasoningLevel: this.parseReasoningLevel(row.reasoning_level),
+      promptFeatures: this.parsePromptFeatures(row.prompt_features_json),
+      goalMode: row.goal_mode === 1,
+      attachments: this.parseAttachments(row.attachments_json),
+      serializedImageAttachments: this.parseImageAttachments(row.image_attachments_json),
       enabled: row.enabled === 1,
       nextRunAt: row.next_run_at,
       lastRunAt: row.last_run_at,
@@ -198,5 +250,122 @@ export class ScheduledTaskRepository implements ScheduledTaskStore {
 
   private parseRunStatus(raw: Nullable<string>): Nullable<ScheduledTaskRunStatus> {
     return raw === 'success' || raw === 'failed' || raw === 'skipped' ? raw : null
+  }
+
+  private resolveTaskSpace(task: ScheduledTask): WorkspaceSpaceKind {
+    return (
+      task.space ??
+      (task.browserUrl
+        ? WorkspaceSpaceKind.Browser
+        : task.workspaceRoot
+          ? WorkspaceSpaceKind.Project
+          : WorkspaceSpaceKind.System)
+    )
+  }
+
+  private parseWorkspaceSpace(
+    raw: Nullable<string>,
+    workspaceRoot: Nullable<string>,
+    browserUrl: Nullable<string>
+  ): WorkspaceSpaceKind {
+    return (
+      parseOptionalWorkspaceSpaceKind(raw) ??
+      (browserUrl
+        ? WorkspaceSpaceKind.Browser
+        : workspaceRoot
+          ? WorkspaceSpaceKind.Project
+          : WorkspaceSpaceKind.System)
+    )
+  }
+
+  private parseProvider(raw: Nullable<string>): Nullable<ChatProviderId> {
+    return (raw?.trim() || null) as Nullable<ChatProviderId>
+  }
+
+  private parseReasoningLevel(raw: Nullable<string>): Nullable<ReasoningLevel> {
+    return parseOptionalReasoningLevel(raw) ?? null
+  }
+
+  private parsePromptFeatures(raw: Nullable<string>): ChatPromptFeatureId[] {
+    if (!raw?.trim()) return []
+    try {
+      const parsed = JSON.parse(raw) as unknown
+      if (!Array.isArray(parsed)) return []
+      const features = parsed.filter((entry): entry is ChatPromptFeatureId => typeof entry === 'string' && !entry.trim().isBlank)
+      return normalizePromptFeatures(features)
+    } catch {
+      return []
+    }
+  }
+
+  private parseAttachments(raw: Nullable<string>): ScheduledTaskAttachment[] {
+    if (!raw?.trim()) return []
+    try {
+      const parsed = JSON.parse(raw) as unknown
+      if (!Array.isArray(parsed)) return []
+      return parsed.flatMap((entry): ScheduledTaskAttachment[] => {
+        if (!entry || typeof entry !== 'object') return []
+        const record = entry as Record<string, unknown>
+        const kind = record.kind === 'image' || record.kind === 'file' ? record.kind : null
+        if (!kind) return []
+        const id = typeof record.id === 'string' ? record.id : ''
+        const name = typeof record.name === 'string' ? record.name : ''
+        const mediaType = typeof record.mediaType === 'string' ? record.mediaType : ''
+        const size = typeof record.size === 'number' && Number.isFinite(record.size)
+          ? record.size
+          : 0
+        if (id.isBlank || name.isBlank) return []
+
+        return [
+          {
+            id,
+            kind,
+            name,
+            mediaType: mediaType || 'application/octet-stream',
+            size,
+            path: typeof record.path === 'string' ? record.path : undefined,
+            lastModified:
+              typeof record.lastModified === 'number' && Number.isFinite(record.lastModified)
+                ? record.lastModified
+                : undefined,
+          },
+        ]
+      })
+    } catch {
+      return []
+    }
+  }
+
+  private parseImageAttachments(raw: Nullable<string>): ScheduledTaskSerializedImageAttachment[] {
+    if (!raw?.trim()) return []
+    try {
+      const parsed = JSON.parse(raw) as unknown
+      if (!Array.isArray(parsed)) return []
+      return parsed.flatMap((entry): ScheduledTaskSerializedImageAttachment[] => {
+        if (!entry || typeof entry !== 'object') return []
+        const record = entry as Record<string, unknown>
+        const id = typeof record.id === 'string' ? record.id : ''
+        const filename = typeof record.filename === 'string' ? record.filename : ''
+        const mediaType = typeof record.mediaType === 'string' ? record.mediaType : ''
+        const data = typeof record.data === 'string' ? record.data : ''
+        const size = typeof record.size === 'number' && Number.isFinite(record.size)
+          ? record.size
+          : 0
+        if (id.isBlank || filename.isBlank || data.isBlank) return []
+
+        return [
+          {
+            id,
+            kind: 'image',
+            filename,
+            mediaType: mediaType || 'image/png',
+            data,
+            size,
+          },
+        ]
+      })
+    } catch {
+      return []
+    }
   }
 }

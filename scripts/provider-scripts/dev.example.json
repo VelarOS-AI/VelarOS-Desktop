@@ -1,0 +1,6 @@
+{
+  "providerScripts": {
+    "enabled": true,
+    "scripts": ["provider-scripts/airjelly-provider.js"]
+  }
+}

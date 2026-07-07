@@ -12,6 +12,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useId,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -58,6 +59,7 @@ interface PopoverContentProps extends Omit<ComponentPropsWithoutRef<'div'>, 'sty
 const PopoverContext = createContext<Nullable<PopoverContextValue>>(null)
 const ModalInteractionLayerSelector =
   '[data-slot="dialog-content"], [data-slot="settings-panel-dialog"]'
+const PopoverLayerSelector = '[data-velar-popover-layer-id]'
 const ViewportPadding = 8
 
 function usePopoverContext(componentName: string): PopoverContextValue {
@@ -110,6 +112,42 @@ function getPopoverPortalElement(anchorElement: Nullable<HTMLElement>): Nullable
 function isElementNodeForTarget(target: Nullable<EventTarget>, element: Nullable<HTMLElement>): target is Node {
   const ownerWindow = getElementWindow(element)
   return target instanceof (ownerWindow as Window & { Node: typeof Node }).Node
+}
+
+function getElementForTarget(
+  target: Nullable<EventTarget>,
+  element: Nullable<HTMLElement>
+): Nullable<HTMLElement> {
+  const ownerWindow = getElementWindow(element) as Window & {
+    HTMLElement: typeof HTMLElement
+    Node: typeof Node
+  }
+  if (!(target instanceof ownerWindow.Node)) return null
+  if (target instanceof ownerWindow.HTMLElement) return target
+
+  return target.parentElement
+}
+
+function getParentPopoverLayerId(anchorElement: Nullable<HTMLElement>): Nullable<string> {
+  return (
+    anchorElement
+      ?.closest<HTMLElement>(PopoverLayerSelector)
+      ?.dataset.velarPopoverLayerId ?? null
+  )
+}
+
+function isNestedPopoverLayerTarget(
+  target: Nullable<EventTarget>,
+  anchorElement: Nullable<HTMLElement>,
+  contentElement: Nullable<HTMLElement>
+): boolean {
+  const currentLayerId = contentElement?.dataset.velarPopoverLayerId
+  if (!currentLayerId) return false
+
+  const targetElement = getElementForTarget(target, anchorElement)
+  const targetPopoverLayer = targetElement?.closest<HTMLElement>(PopoverLayerSelector)
+
+  return targetPopoverLayer?.dataset.velarPopoverParentLayerId === currentLayerId
 }
 
 function getPosition(
@@ -251,7 +289,9 @@ export const PopoverContent = forwardRef<HTMLDivElement, PopoverContentProps>(
       visibility: 'hidden',
     })
     const wasOpenRef = useRef(open)
+    const layerId = useId()
     const portalElement = getPopoverPortalElement(anchorElement)
+    const parentPopoverLayerId = getParentPopoverLayerId(anchorElement)
     const composedRef = useMemo(
       () => composeRefs<HTMLDivElement>(ref, setContentElement),
       [ref, setContentElement]
@@ -293,6 +333,8 @@ export const PopoverContent = forwardRef<HTMLDivElement, PopoverContentProps>(
         isElementNodeForTarget(target, anchorElement) &&
         (contentElement?.contains(target) || anchorElement?.contains(target))
       ) return
+
+      if (isNestedPopoverLayerTarget(target, anchorElement, contentElement)) return
 
       onInteractOutsideLatest.current?.(event)
       if (!event.defaultPrevented) {
@@ -369,6 +411,8 @@ export const PopoverContent = forwardRef<HTMLDivElement, PopoverContentProps>(
       <div
         ref={composedRef}
         data-slot="popover-content"
+        data-velar-popover-layer-id={layerId}
+        data-velar-popover-parent-layer-id={parentPopoverLayerId ?? undefined}
         className={cn('velar-popover-content', className)}
         style={{
           ...positionStyle,

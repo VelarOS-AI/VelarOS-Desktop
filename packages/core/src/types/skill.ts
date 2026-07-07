@@ -19,6 +19,9 @@ export interface SkillSummary {
   description: string
   version: Nullable<string>
   updatedAt: number
+  sourceKind?: AgentSkillSourceKind
+  deletable?: boolean
+  revealable?: boolean
 }
 
 /** 技能市场条目（远端 manifest + 本地安装状态合成）。 */

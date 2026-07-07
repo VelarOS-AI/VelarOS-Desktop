@@ -17,6 +17,8 @@ import { Result } from '@velaros/ui/primitives/display/Result'
 
 import { useI18n } from '@/i18n'
 
+import styles from '@/styles/components/shell/RenderErrorBoundary.module.css'
+
 interface RenderErrorBoundaryProps {
   /** 降级渲染；`reset` 供「重试」交互清除错误态后重渲染子树。 */
   fallback: (error: Error, reset: () => void) => React.ReactNode
@@ -84,6 +86,7 @@ export function AppShellRenderFailureResult({ error }: { error: Error }): React.
 
   return (
     <Result
+      className={styles.appShellRenderFailureResult}
       tone="error"
       title={t('common.renderErrorTitle')}
       subTitle={error.message || t('common.renderErrorSubtitle')}

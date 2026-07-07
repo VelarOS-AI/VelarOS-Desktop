@@ -7,7 +7,8 @@ import { IpcChannel } from '@velaros/ipc'
 import { IpcEndpoint } from '../../ipc/Base'
 import { typedIpc } from '../../ipc/TypedIpc'
 
-import type { SkillFileRecord, SkillFileStore } from './SkillFileStore'
+import type { BundledSkillCatalogEntry } from './BundledSkillCatalog'
+import { parseFrontmatter, type SkillFileRecord, type SkillFileStore } from './SkillFileStore'
 import type { SkillMarketClient } from './SkillMarketClient'
 
 function toSummary(record: SkillFileRecord): SkillSummary {
@@ -17,6 +18,23 @@ function toSummary(record: SkillFileRecord): SkillSummary {
     description: record.description,
     version: record.version,
     updatedAt: record.updatedAt,
+    sourceKind: 'global',
+    deletable: true,
+    revealable: true,
+  }
+}
+
+function toBundledSummary(entry: BundledSkillCatalogEntry): SkillSummary {
+  const { data } = parseFrontmatter(entry.content)
+  return {
+    id: entry.id,
+    name: data.name?.trim() || entry.id,
+    description: data.description?.trim() ?? '',
+    version: data.version?.trim() || entry.version,
+    updatedAt: 0,
+    sourceKind: 'builtin',
+    deletable: false,
+    revealable: false,
   }
 }
 
@@ -27,7 +45,8 @@ function toSummary(record: SkillFileRecord): SkillSummary {
 class SkillIpc extends IpcEndpoint {
   constructor(
     private readonly store: SkillFileStore,
-    private readonly market: SkillMarketClient
+    private readonly market: SkillMarketClient,
+    private readonly bundledSkills: readonly BundledSkillCatalogEntry[] = []
   ) {
     super()
   }
@@ -38,10 +57,17 @@ class SkillIpc extends IpcEndpoint {
 
     this.handleResult(IpcChannel.Skill_List, (): SkillSummary[] => this.listSummaries())
 
-    this.handleResult(IpcChannel.Skill_Read, (_event, request): string => this.store.readRaw(this.requireId(request)))
+    this.handleResult(IpcChannel.Skill_Read, (_event, request): string => {
+      const id = this.requireId(request)
+      return this.readRaw(id)
+    })
 
     this.handleResult(IpcChannel.Skill_Delete, (_event, request): SkillSummary[] => {
-      this.store.remove(this.requireId(request))
+      const id = this.requireId(request)
+      if (this.getBundledSkill(id)) {
+        throw new AppError('VALIDATION', 'builtin-skill-readonly')
+      }
+      this.store.remove(id)
       return this.listSummaries()
     })
 
@@ -53,7 +79,7 @@ class SkillIpc extends IpcEndpoint {
           properties: ['openFile'],
           filters: [{ name: 'Markdown (.md)', extensions: ['md'] }],
         })
-        const sourcePath = result.canceled ? null : (result.filePaths[0] ?? null)
+        const sourcePath = result.canceled ? null : toNullable(result.filePaths[0])
         if (!sourcePath) return null
         return toSummary(this.store.importFile(sourcePath))
       }
@@ -74,7 +100,11 @@ class SkillIpc extends IpcEndpoint {
     })
 
     this.handleResult(IpcChannel.Skill_RevealInFolder, (_event, request): void => {
-      const record = this.store.get(this.requireId(request))
+      const id = this.requireId(request)
+      if (this.getBundledSkill(id)) {
+        throw new AppError('VALIDATION', 'builtin-skill-readonly')
+      }
+      const record = this.store.get(id)
       if (!record) {
         throw new AppError('VALIDATION', 'skill-not-found')
       }
@@ -98,7 +128,20 @@ class SkillIpc extends IpcEndpoint {
   }
 
   private listSummaries(): SkillSummary[] {
-    return this.store.list().map(toSummary)
+    return [
+      ...this.bundledSkills.map(toBundledSummary),
+      ...this.store.list().filter((record) => !this.getBundledSkill(record.id)).map(toSummary),
+    ]
+  }
+
+  private getBundledSkill(id: string): Nullable<BundledSkillCatalogEntry> {
+    return toNullable(this.bundledSkills.find((skill) => skill.id === id))
+  }
+
+  private readRaw(id: string): string {
+    const bundled = this.getBundledSkill(id)
+    if (bundled) return bundled.content
+    return this.store.readRaw(id)
   }
 
   private broadcastSkillsChanged(): void {

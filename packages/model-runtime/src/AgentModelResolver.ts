@@ -1,16 +1,14 @@
 import {
   getModelProviderManifest,
   getResolvedProviderModel,
+  resolveModelContextWindow,
   resolveProviderModelSelection,
 } from '@velaros/core/constants/chat'
 import { OllamaProviderId, resolveOllamaContextWindow } from '@velaros/core/constants/localModelEnv'
 import {
-  AirJellyAutoFallbackContextWindow,
-  AirJellyAutoModelId,
   isOpenRouterCompatibleProvider,
   OpenRouterAutoModelId,
   OpenRouterFreeModelId,
-  resolveAirJellyAutoContextWindow,
 } from '@velaros/core/constants/modelCatalog'
 import {
   DefaultRunProfileSelectionId,
@@ -37,9 +35,12 @@ import {
   isProviderRuntimeConfigured,
 } from '@velaros/core/utils/ProviderRuntimeAvailability'
 
-import { type AirJellyAgentModelConfig, airJellyGatewayClient } from './AirJellyGatewayClient'
 import type { LanguageModelFactory } from './ModelAdapter'
 import { modelAdapterRegistry } from './ModelAdapterRegistry'
+import {
+  type ProviderScriptRuntimeMetadata,
+  providerScriptRegistry,
+} from './ProviderScriptRegistry'
 import { createThinkingDepthProviderOptions } from './ThinkingDepthModelOptions'
 
 interface ResolvedAgentModelRuntime {
@@ -61,13 +62,6 @@ interface ResolvedAgentModelRuntime {
   fallbackReason?: string
 }
 
-interface AirJellyRuntimeMetadata {
-  config: AirJellyAgentModelConfig
-  model: string
-  contextWindow: number
-  fallbackReason?: string
-}
-
 type ResolutionTraceEntry = ResolvedAgentModelRuntime['resolutionTrace'][number]
 
 /**
@@ -76,7 +70,7 @@ type ResolutionTraceEntry = ResolvedAgentModelRuntime['resolutionTrace'][number]
  * 它需要处理几条互相交叉的路径：
  *  1. 当前聊天配置所选服务商和模型是否可用：密钥、地址是否就绪，
  *     模型是否仍在服务商的可选列表里；不可用时走模型选择回退。
- *  2. AirJelly 网关：调用网关接口拿到具体可用模型和上下文窗口，必要时回退到内置常量。
+ *  2. 本地 provider script：调用脚本拿到具体可用模型和上下文窗口，必要时回退到内置常量。
  *  3. OpenRouter 自动/免费模型：填充路由参数，透传给模型适配层。
  *  4. 若聊天配置不可用，直接报错；运行时不会静默切换到其它 provider。
  *
@@ -259,14 +253,20 @@ class AgentModelResolver {
     const fallbackModel = !resolvedModel.model.isBlank
       ? resolvedModel.model
       : (getModelProviderManifest(providerId).modelSuggestions.first ?? '')
-    const airJellyMetadata = await this.resolveAirJellyRuntimeMetadata(
+    const providerScriptMetadata = await this.resolveProviderScriptRuntimeMetadata({
       providerId,
-      fallbackModel,
-      baseURL
-    )
-    const runtimeModel = airJellyMetadata?.model ?? fallbackModel
-    const externalModel = providerId === 'airjelly' ? fallbackModel : runtimeModel
-    const contextWindow = airJellyMetadata?.contextWindow ?? this.resolveContextWindow(providerId)
+      model: fallbackModel,
+      apiKey,
+      baseURL,
+      adapter,
+      thinkingDepth,
+      reasoningLevel,
+    })
+    const runtimeModel =
+      providerScriptMetadata?.providerModel ?? providerScriptMetadata?.model ?? fallbackModel
+    const externalModel = providerScriptMetadata?.model ?? fallbackModel
+    const contextWindow =
+      providerScriptMetadata?.contextWindow ?? this.resolveContextWindow(providerId)
     const runProfilePolicy = resolveRunProfilePolicyForRuntime({
       requested: runProfile ?? DefaultRunProfileSelectionId,
       contextWindow,
@@ -275,11 +275,14 @@ class AgentModelResolver {
     const explicitThinkingDepth = toNullable(thinkingDepth)
     const effectiveThinkingDepth = explicitThinkingDepth || runProfilePolicy.defaults.thinkingDepth
     const modelRequestOptions = this.mergeModelRequestOptions(
-      resolvedModel.requestOptions,
+      this.mergeModelRequestOptionLayers(
+        resolvedModel.requestOptions,
+        providerScriptMetadata?.modelRequestOptions
+      ),
       createThinkingDepthProviderOptions(providerId, runtimeModel, effectiveThinkingDepth),
       runProfilePolicy.defaults.modelRequestPolicy
     )
-    const metadataFallbackReason = airJellyMetadata?.fallbackReason
+    const metadataFallbackReason = providerScriptMetadata?.fallbackReason
     const runtimeTrace = resolutionTrace.map((entry) => {
       if (entry.status !== 'selected' || entry.provider !== providerId) return entry
 
@@ -301,7 +304,7 @@ class AgentModelResolver {
         adapter,
         thinkingDepth: effectiveThinkingDepth,
         reasoningLevel: toNullable(reasoningLevel) ?? undefined,
-        airJellyAgentModelConfig: airJellyMetadata?.config,
+        providerScriptRuntimeMetadata: providerScriptMetadata,
       }),
       providerId,
       model: externalModel,
@@ -351,6 +354,27 @@ class AgentModelResolver {
     }
   }
 
+  private mergeModelRequestOptionLayers(
+    primary: ModelRequestOptions | undefined,
+    secondary: LooseOptional<ModelRequestOptions>
+  ): ModelRequestOptions | undefined {
+    if (!secondary) return primary
+    if (!primary) return secondary
+
+    return {
+      ...primary,
+      ...secondary,
+      openRouter: secondary.openRouter ?? primary.openRouter,
+      requestPolicy: secondary.requestPolicy ?? primary.requestPolicy,
+      providerOptions: secondary.providerOptions
+        ? {
+            ...(primary.providerOptions ?? {}),
+            ...secondary.providerOptions,
+          }
+        : primary.providerOptions,
+    }
+  }
+
   private resolveRuntimeModel(
     providerId: ChatProviderId,
     model: string,
@@ -391,84 +415,42 @@ class AgentModelResolver {
     }
   }
 
-  private async resolveAirJellyRuntimeMetadata(
-    providerId: ChatProviderId,
-    model: string,
+  private async resolveProviderScriptRuntimeMetadata(input: {
+    providerId: ChatProviderId
+    model: string
+    apiKey: string
     baseURL: string
-  ): Promise<Nullable<AirJellyRuntimeMetadata>> {
-    if (providerId !== 'airjelly') return null
+    adapter: LooseOptional<AgentProviderAdapterConfig>
+    thinkingDepth: LooseOptional<ThinkingDepth>
+    reasoningLevel: LooseOptional<ReasoningLevel>
+  }): Promise<Nullable<ProviderScriptRuntimeMetadata>> {
+    if (getModelProviderManifest(input.providerId).adapterKind !== 'provider-script') return null
 
     try {
-      const config = await airJellyGatewayClient.getAgentModelConfig(baseURL, model)
-      const providerPrefix = this.resolveAirJellyOpenRouterProviderPrefix(config.provider)
-      const contextModel = this.resolveAirJellyContextModel(config.provider, config.model)
-
-      return {
-        config,
-        model: contextModel,
-        contextWindow:
-          this.resolveAirJellyConfigContextWindow(config) ??
-          resolveAirJellyAutoContextWindow(contextModel, providerPrefix),
-      }
+      return await providerScriptRegistry.resolveRuntimeMetadata(
+        {
+          provider: input.providerId,
+          apiKey: input.apiKey,
+          baseURL: input.baseURL,
+          adapter: input.adapter,
+          thinkingDepth: input.thinkingDepth,
+          reasoningLevel: toNullable(input.reasoningLevel) ?? undefined,
+        },
+        input.model
+      )
     } catch (error) {
-      const fallbackReason = `AirJelly Gateway metadata unavailable: ${AppError.getMessage(error)}`
-      this.log.warn('airjelly agent model context fallback', {
+      const providerLabel = getModelProviderManifest(input.providerId).label
+      const fallbackReason = `${providerLabel} provider script metadata unavailable: ${AppError.getMessage(error)}`
+      this.log.warn('provider script model context fallback', {
+        provider: input.providerId,
         error: AppError.getMessage(error),
       })
       return {
-        config: {
-          provider: 'airjelly',
-          model,
-          contextWindow:
-            model === AirJellyAutoModelId
-              ? AirJellyAutoFallbackContextWindow
-              : resolveAirJellyAutoContextWindow(model),
-        },
-        model,
-        contextWindow:
-          model === AirJellyAutoModelId
-            ? AirJellyAutoFallbackContextWindow
-            : resolveAirJellyAutoContextWindow(model),
+        model: input.model,
+        providerModel: input.model,
+        contextWindow: resolveModelContextWindow(input.model),
         fallbackReason,
       }
-    }
-  }
-
-  private resolveAirJellyConfigContextWindow(config: AirJellyAgentModelConfig): number | undefined {
-    if (
-      !Number.isFinite(config.contextWindow) ||
-      !config.contextWindow ||
-      config.contextWindow <= 0
-    )
-      return undefined
-
-    return Math.floor(config.contextWindow)
-  }
-
-  private resolveAirJellyContextModel(provider: string, model: string): string {
-    const normalizedModel = model.trim()
-    if (normalizedModel.isBlank) return AirJellyAutoModelId
-
-    if (normalizedModel.includes('/')) return normalizedModel
-
-    const providerPrefix = this.resolveAirJellyOpenRouterProviderPrefix(provider)
-    return providerPrefix ? `${providerPrefix}/${normalizedModel}` : normalizedModel
-  }
-
-  private resolveAirJellyOpenRouterProviderPrefix(provider: string): Nullable<string> {
-    switch (provider.trim().toLowerCase()) {
-      case 'anthropic':
-      case 'bedrock':
-        return 'anthropic'
-      case 'deepseek':
-        return 'deepseek'
-      case 'google':
-      case 'vertex':
-        return 'google'
-      case 'openai':
-        return 'openai'
-      default:
-        return null
     }
   }
 }

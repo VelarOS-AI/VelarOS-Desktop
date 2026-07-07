@@ -16,26 +16,23 @@ export const REL_META: Record<RelType, { label: string; color: string; dash: str
 
 /** SVG 必须使用实色 hex；CSS 变量在 D3 填充里无效。 */
 export const CAT_META: Record<MemoryGraphCategory, { label: string; color: string }> = {
-  project: { label: '项目', color: '#7C3AED' },
+  fact: { label: '事实', color: '#7C3AED' },
   about: { label: '关于我', color: '#BE3455' },
-  task: { label: '任务', color: '#B7791F' },
-  session: { label: '会话', color: '#57534E' },
+  procedure: { label: '流程', color: '#B7791F' },
 }
 
 export const GRAPH_CATEGORY_ORDER: MemoryGraphCategory[] = [
-  'project',
+  'fact',
   'about',
-  'task',
-  'session',
+  'procedure',
 ]
 
 export const FALLBACK_COLOR = '#8A8781'
 
 export const SUPER: Record<string, { name: string; cats: string[] }> = {
-  project: { name: '项目', cats: ['project'] },
+  fact: { name: '事实', cats: ['fact'] },
   about: { name: '关于我', cats: ['about'] },
-  task: { name: '任务', cats: ['task'] },
-  session: { name: '会话', cats: ['session'] },
+  procedure: { name: '流程', cats: ['procedure'] },
 }
 
 export const catColor = (cat: string): string => CAT_META[cat as MemoryGraphCategory]?.color ?? FALLBACK_COLOR

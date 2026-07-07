@@ -26,7 +26,6 @@ import type { KnowledgeSearchResult } from '@velaros/core/types'
 import type { KnowledgeDomain, MemoryDomain, MemoryRelevanceReranker } from '@velaros/memory'
 
 import type { ChatContextRetrievalService } from '../../chat/ContextRetrievalService'
-import type { DevWorkbenchDomainService } from '../../execution/devWorkbench/Domain'
 import type { ExecutionEventBus } from '../../execution/Events'
 import type { ActiveContextStore } from '../../storage/chat/ActiveContextStore'
 import { ChatContextPayloadStoreAdapter } from '../../storage/chat/ContextPayloadStoreAdapter'
@@ -126,8 +125,6 @@ interface BuildToolContextArgs {
   memoryDomainService: MemoryDomain
   /** 知识领域服务。 */
   knowledgeDomainService: KnowledgeDomain
-  /** 开发工作台领域服务；部分运行时可选。 */
-  devWorkbenchDomainService?: DevWorkbenchDomainService
   /** 系统设置里禁用的工具名。 */
   disabledToolNames: string[]
   /** 系统领域服务。 */
@@ -638,12 +635,27 @@ class ToolContextBuilder {
     } satisfies ToolContext['role']
     const skills = {
       listRoleSkills: () =>
-        this.skillRepository?.listSkillsForRole(role.id, selectedSkillIds) ?? [],
+        this.skillRepository?.listSkillsForRole(
+          role.id,
+          selectedSkillIds,
+          args.roleState.getResolution().activeWorkspaceSpace
+        ) ?? [],
       readRoleSkill: (skillId: string) => {
-        const skill = this.skillRepository?.readSkillForRole(role.id, skillId, selectedSkillIds)
+        const skill = this.skillRepository?.readSkillForRole(
+          role.id,
+          skillId,
+          selectedSkillIds,
+          args.roleState.getResolution().activeWorkspaceSpace
+        )
         if (!skill) return null
 
-        const { markdown, ...descriptor } = skill
+        const {
+          markdown,
+          autoInject: _autoInject,
+          autoInjectPromptFeatures: _autoInjectPromptFeatures,
+          workspaceSpaces: _workspaceSpaces,
+          ...descriptor
+        } = skill
         return {
           descriptor,
           markdown,

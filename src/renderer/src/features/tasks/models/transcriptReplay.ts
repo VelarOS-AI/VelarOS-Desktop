@@ -11,6 +11,8 @@ import type {
   ScheduledTaskRunTranscript,
 } from '@velaros/core/types'
 
+import type { ChatWorkerThread } from '@hooks/chat'
+
 export interface TranscriptReplayMessages {
   /** 触发任务的「用户」消息（prompt）。 */
   userMessage: ChatMessage
@@ -29,8 +31,9 @@ export function transcriptToReplayMessages(
   transcript: ScheduledTaskRunTranscript
 ): TranscriptReplayMessages {
   const runId = transcript.runId
+  const isRunning = transcript.finishedAt === null
   const userMessage: ChatMessage = {
-    id: `scheduled-run-${runId}-user`,
+    id: `${runId}:coordinator`,
     role: 'user',
     blocks: [{ type: 'text', text: transcript.prompt }],
     timestamp: transcript.startedAt,
@@ -61,7 +64,7 @@ export function transcriptToReplayMessages(
               }
             : {}),
           error: optionalWhen(isString, block.error),
-          isRunning: false,
+          isRunning: isRunning && !isPresent(block.result) && !isPresent(block.error),
         })
         break
     }
@@ -77,4 +80,39 @@ export function transcriptToReplayMessages(
       }
 
   return { userMessage, assistantMessage }
+}
+
+export function transcriptToReplayWorkerThread(
+  transcript: ScheduledTaskRunTranscript
+): ChatWorkerThread {
+  const replay = transcriptToReplayMessages(transcript)
+  const messages = replay.assistantMessage
+    ? [replay.userMessage, replay.assistantMessage]
+    : [replay.userMessage]
+  const failed = transcript.status === 'failed'
+
+  return {
+    threadId: transcript.runId,
+    activationId: transcript.runId,
+    taskId: transcript.taskId,
+    nodeId: null,
+    title: transcript.taskName,
+    agentName: null,
+    roleId: null,
+    phase: null,
+    status: transcript.finishedAt === null ? 'running' : failed ? 'failed' : 'completed',
+    workspaceTarget: null,
+    dag: null,
+    subagentType: null,
+    customAgentName: null,
+    mode: null,
+    model: null,
+    startedAt: transcript.startedAt,
+    updatedAt: transcript.finishedAt ?? transcript.startedAt,
+    input: transcript.prompt,
+    output: null,
+    summary: failed ? null : (transcript.detail ?? null),
+    error: failed ? transcript.detail : null,
+    messages,
+  }
 }

@@ -14,6 +14,7 @@ import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
 import { ToolDisclosureCard } from '@velaros/ui/product/layout/ToolDisclosureCard'
 
 import type { ChatWorkerThread } from '@hooks/chat'
+import { useQueuedLiveStatusText } from '@hooks/chat/conversation/useQueuedLiveStatusText'
 import { formatWorkerThreadDisplayName } from '@utils/chat/workerThreadDisplay.utils'
 import { StyleUtils } from '@utils/style/style.utils'
 import { useI18n } from '@/i18n'
@@ -32,6 +33,7 @@ import styles from '@/styles/components/chat/ChatWindow.module.css'
 
 const cx = StyleUtils.bindCx(styles)
 const log = Log.tag('worker-thread-panel')
+const InlineWorkerThreadDetailsEnabled = false
 
 export interface WorkerThreadPanelProps {
   threads: ChatWorkerThread[]
@@ -131,6 +133,20 @@ function renderWorkerThreadStatusIcon(
   }
 }
 
+function WorkerThreadSummarySubtitle({ thread }: { thread: ChatWorkerThread }): ReactElement {
+  const { t } = useI18n()
+  const threadIsActive = isWorkerThreadActive(thread)
+  const summaryText = getWorkerThreadSummaryText(thread, t)
+  const resetKey = `${thread.threadId}:${thread.startedAt ?? ''}`
+  const displayedSummaryText = useQueuedLiveStatusText(summaryText, threadIsActive, resetKey)
+
+  return (
+    <div className={styles.workerThreadSummaryText}>
+      <span>{displayedSummaryText ?? summaryText}</span>
+    </div>
+  )
+}
+
 export function WorkerThreadPanel({
   threads,
   sessionId,
@@ -209,7 +225,6 @@ export function WorkerThreadPanel({
             const targetText = thread.title?.trim() || targetLabel
             const displayName = formatWorkerThreadDisplayName(thread, index, t)
             const statusLabel = getWorkerThreadStatusLabel(thread, t)
-            const summaryText = getWorkerThreadSummaryText(thread, t)
             const threadIsActive = isWorkerThreadActive(thread)
             const threadIsOpen =
               !threadIsActive && expandedCompletedThreadIds.has(displayThreadId)
@@ -250,28 +265,20 @@ export function WorkerThreadPanel({
                     />
                   ) : undefined
                 }
-                subtitle={
-                  <div className={styles.workerThreadSummaryText}>
-                    <span>{summaryText}</span>
-                  </div>
-                }
-                open={threadIsOpen}
-                showCaret={!threadIsActive}
+                subtitle={<WorkerThreadSummarySubtitle thread={thread} />}
+                open={InlineWorkerThreadDetailsEnabled && threadIsOpen}
+                showCaret={InlineWorkerThreadDetailsEnabled && !threadIsActive}
                 onOpenChange={
-                  threadIsActive
-                    ? undefined
-                    : (open) => handleWorkerThreadOpenChange(thread, displayThreadId, open)
-                }
-                onClick={
-                  threadIsActive
-                    ? () => {
-                        onOpenThread?.(thread.threadId)
-                      }
+                  InlineWorkerThreadDetailsEnabled && !threadIsActive
+                    ? (open) => handleWorkerThreadOpenChange(thread, displayThreadId, open)
                     : undefined
                 }
+                onClick={() => {
+                  onOpenThread?.(thread.threadId)
+                }}
                 contentMaxHeight={variant === 'side' ? 360 : 420}
               >
-                {threadIsOpen ? (
+                {InlineWorkerThreadDetailsEnabled && threadIsOpen ? (
                   <WorkerThreadThreadBody
                     sessionId={sessionId}
                     thread={thread}

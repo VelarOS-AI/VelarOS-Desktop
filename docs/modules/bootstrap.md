@@ -4,7 +4,6 @@
 
 - 代码目录：`src/main/bootstrap/**`
 - 入口：`src/main/index.ts`
-- 相关测试：`src/test/main/bootstrap/**`
 
 ## 职责
 
@@ -47,9 +46,7 @@ src/main/index.ts
 - 新增 service：在 `Composition.createServiceBundle()` 中创建。
 - 新增 IPC adapter：在 `IpcAdapters.ts` 配置表中加入。
 
-## 测试锚点
+## 验证锚点
 
-- `src/test/main/bootstrap/ElectronFileLogTransport.test.ts`
-- `src/test/main/bootstrap/RendererCsp.test.ts`
 - `bun run scripts:run check:architecture`
-
+- `bun run typecheck`

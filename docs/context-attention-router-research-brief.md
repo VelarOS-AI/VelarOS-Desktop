@@ -51,8 +51,8 @@ As of 2026-06-17, the system is no longer only a research note or shadow trace. 
 - `ContextAttentionActionOptimizer` computes action-candidate utility/risk/expected value from the routing-score vector rather than only from a single scalar score.
 - `ContextAttentionRouteValidator` is fail-closed: it reports fatal/warning violations instead of throwing, and the router falls back to the original provider messages when a fatal violation appears.
 - `ContextAttentionReplayRecorder` and `JsonlContextAttentionReplayRecorder` write route-only JSONL replay records for offline policy replay without storing raw block content.
-- `ContextAttentionReplayHarness` and `scripts/contextAttentionReplay.ts` can now load route-only JSONL replay records and summarize route metrics without calling an LLM or requiring raw block content. The root command is `bun run scripts:run context:replay -- --input <routes.jsonl> --json`.
-- `ContextAttentionReplayBenchmark` and `scripts/contextAttentionBenchmark.ts` add a manifest-driven benchmark layer on top of replay JSONL. The manifest stores replay file paths, route ids, block ids, action expectations, and metric thresholds, not raw context content. The root command is `bun run scripts:run context:benchmark -- --manifest <manifest.json> --json`.
+- `ContextAttentionReplayHarness` and `scripts/context/contextAttentionReplay.mjs` can now load route-only JSONL replay records and summarize route metrics without calling an LLM or requiring raw block content. The root command is `bun run scripts:run context:replay -- --input <routes.jsonl> --json`.
+- `ContextAttentionReplayBenchmark` and `scripts/context/contextAttentionBenchmark.mjs` add a manifest-driven benchmark layer on top of replay JSONL. The manifest stores replay file paths, route ids, block ids, action expectations, and metric thresholds, not raw context content. The root command is `bun run scripts:run context:benchmark -- --manifest <manifest.json> --json`.
 - `ContextAttentionOutcomeRecorder` aggregates later `recalled`, `missing-context`, `verification-pass`, `verification-fail`, `manual-pin`, and `manual-unpin` signals per block for future learning/evaluation.
 - Debug downloads include provider request snapshots, provider ledger details, attention trace metadata, route optimization metadata, route validation metadata, and code-pruning metadata. The downloadable raw provider snapshot is recursively redacted for common API keys, bearer tokens, GitHub tokens, passwords, client secrets, and private keys.
 
@@ -144,7 +144,7 @@ Current implementation files:
   - Supports case expectations by `routeId` and `blockId`: `mustRetainBlockIds`, `mustNotDowngradeBlockIds`, `mustHandleBlockIds`, `mustSummarizeBlockIds`, `mustDropBlockIds`, `requireRecallToolResident`, and `maxStaleEvidenceInlineBlocks`.
   - Emits JSON-serializable pass/fail results with scoped failure messages for benchmark-wide and case-level violations.
 
-- `scripts/contextAttentionReplay.ts`
+- `scripts/context/contextAttentionReplay.mjs`
   - CLI wrapper for the replay harness.
   - Registered as `context:replay` through the root script runner.
   - Example:
@@ -153,7 +153,7 @@ Current implementation files:
 bun run scripts:run context:replay -- --input ./replays/routes.jsonl --json
 ```
 
-- `scripts/contextAttentionBenchmark.ts`
+- `scripts/context/contextAttentionBenchmark.mjs`
   - CLI wrapper for benchmark manifests.
   - Registered as `context:benchmark` through the root script runner.
   - Exits with code `1` when any threshold or case expectation fails.

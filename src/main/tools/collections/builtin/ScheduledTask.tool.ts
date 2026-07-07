@@ -2,8 +2,14 @@ import { randomUUID } from 'node:crypto'
 
 import { z } from 'zod'
 
+import {
+  ReasoningLevelValues,
+  WorkspaceSpaceKindValues,
+} from '@velaros/core/constants/typedFieldAsserts'
 import { AppError } from '@velaros/core/error'
 import type {
+  ChatProviderId,
+  ReasoningLevel,
   ScheduledTask,
   ScheduledTaskProposal,
   ScheduledTaskRun,
@@ -23,6 +29,11 @@ const schedulingUnavailable = {
   available: false as const,
   message: '当前运行时未接入定时任务服务，无法管理定时任务。',
 }
+
+const ChatProviderIdSchema = z
+  .string()
+  .min(1)
+  .transform((value) => value as ChatProviderId)
 
 /** 毫秒时间戳转 ISO；空值透传 null。避免向模型抛裸时间戳。 */
 function toIso(ms: Nullable<number>): Nullable<string> {
@@ -56,7 +67,12 @@ function serializeTask(task: ScheduledTask) {
     enabled: task.enabled,
     prompt: task.prompt,
     schedule: describeSchedule(task.schedule),
+    space: task.space,
     workspaceRoot: task.workspaceRoot,
+    browserUrl: task.browserUrl,
+    provider: task.provider,
+    model: task.model,
+    reasoningLevel: task.reasoningLevel,
     nextRunAt: toIso(task.nextRunAt),
     lastRunAt: toIso(task.lastRunAt),
     lastRunStatus: task.lastRunStatus,
@@ -90,7 +106,12 @@ const proposeScheduledTask = defineVelaTool<{
   scheduleText?: string
   rrule?: string
   timezone?: string
+  space?: ScheduledTask['space']
   workspaceRoot?: string
+  browserUrl?: string
+  provider?: ChatProviderId
+  model?: string
+  reasoningLevel?: ReasoningLevel
 }>({
   name: 'propose_scheduled_task',
   role: 'control',
@@ -109,7 +130,9 @@ const proposeScheduledTask = defineVelaTool<{
     '若你已确切知道 RRULE，可直接传 rrule（不含 RRULE: 前缀）。rrule 与 scheduleText 同时给出时以 rrule 优先。',
     'prompt 写清任务触发时希望 agent 完成什么；name 给一个简短可识别的名称。',
   ],
-  usage: ['传 name、prompt，以及 scheduleText 或 rrule 之一；可选 timezone、workspaceRoot。'],
+  usage: [
+    '传 name、prompt，以及 scheduleText 或 rrule 之一；可选 timezone、space、workspaceRoot、browserUrl、provider、model、reasoningLevel。',
+  ],
   examples: [
     {
       name: '每日仓库巡检',
@@ -179,6 +202,36 @@ const proposeScheduledTask = defineVelaTool<{
           description: '关联的工作区根目录绝对路径（可选）。',
         })
       ),
+    space: z
+      .enum(WorkspaceSpaceKindValues)
+      .optional()
+      .describe(
+        parameterDescription({
+          description: '任务运行空间：project/system/browser。',
+          notes: ['browser 任务应同时提供 browserUrl。'],
+        })
+      ),
+    browserUrl: z
+      .string()
+      .min(1)
+      .optional()
+      .describe(
+        parameterDescription({
+          description: '浏览器工作区入口 URL。每次运行会用后台无头浏览器打开该 URL。',
+        })
+      ),
+    provider: ChatProviderIdSchema
+      .optional()
+      .describe(parameterDescription({ description: '预选模型 provider。' })),
+    model: z
+      .string()
+      .min(1)
+      .optional()
+      .describe(parameterDescription({ description: '预选模型 id。' })),
+    reasoningLevel: z
+      .enum(ReasoningLevelValues)
+      .optional()
+      .describe(parameterDescription({ description: '预选思考深度。' })),
   }),
   permissions: [],
   // 非阻塞：弹卡后模型可继续推进，真正创建由用户在卡片里完成。
@@ -192,7 +245,12 @@ const proposeScheduledTask = defineVelaTool<{
       scheduleText: input.scheduleText?.trim() || null,
       rrule: input.rrule?.trim() || null,
       timezone: input.timezone?.trim() || null,
+      space: input.space ?? null,
       workspaceRoot: input.workspaceRoot?.trim() || null,
+      browserUrl: input.browserUrl?.trim() || null,
+      provider: input.provider ?? null,
+      model: input.model?.trim() || null,
+      reasoningLevel: input.reasoningLevel ?? null,
       createdAt: Date.now(),
     }
     return {
@@ -287,6 +345,12 @@ const updateScheduledTask = defineVelaTool<{
   enabled?: boolean
   rrule?: string
   timezone?: string
+  space?: ScheduledTask['space']
+  workspaceRoot?: string
+  browserUrl?: string
+  provider?: ChatProviderId
+  model?: string
+  reasoningLevel?: ReasoningLevel
 }>({
   name: 'update_scheduled_task',
   role: 'control',
@@ -305,7 +369,9 @@ const updateScheduledTask = defineVelaTool<{
     '改调度用 rrule（RFC 5545 body，不含 RRULE: 前缀）；不确定时区就省略 timezone，沿用原任务时区或宿主时区。',
     '停用任务传 enabled=false，重新启用传 enabled=true。',
   ],
-  usage: ['传 taskId 与任意需要改动的字段（name/prompt/enabled/rrule/timezone）。'],
+  usage: [
+    '传 taskId 与任意需要改动的字段（name/prompt/enabled/rrule/timezone/space/workspaceRoot/browserUrl/provider/model/reasoningLevel）。',
+  ],
   examples: [
     { taskId: 'task-id-from-list', enabled: false },
     { taskId: 'task-id-from-list', prompt: '改成汇总本周所有失败的 CI' },
@@ -353,6 +419,32 @@ const updateScheduledTask = defineVelaTool<{
           notes: ['仅在同时改 rrule 时有意义；省略则沿用原时区或宿主时区。'],
         })
       ),
+    space: z
+      .enum(WorkspaceSpaceKindValues)
+      .optional()
+      .describe(parameterDescription({ description: '新的任务运行空间。' })),
+    workspaceRoot: z
+      .string()
+      .min(1)
+      .optional()
+      .describe(parameterDescription({ description: '新的项目工作区根目录。' })),
+    browserUrl: z
+      .string()
+      .min(1)
+      .optional()
+      .describe(parameterDescription({ description: '新的浏览器工作区入口 URL。' })),
+    provider: ChatProviderIdSchema
+      .optional()
+      .describe(parameterDescription({ description: '新的模型 provider。' })),
+    model: z
+      .string()
+      .min(1)
+      .optional()
+      .describe(parameterDescription({ description: '新的模型 id。' })),
+    reasoningLevel: z
+      .enum(ReasoningLevelValues)
+      .optional()
+      .describe(parameterDescription({ description: '新的思考深度。' })),
   }),
   permissions: [],
   isConcurrencySafe: () => false,
@@ -394,6 +486,12 @@ const updateScheduledTask = defineVelaTool<{
       prompt: input.prompt?.trim(),
       enabled: input.enabled,
       schedule,
+      space: input.space,
+      workspaceRoot: input.workspaceRoot?.trim(),
+      browserUrl: input.browserUrl?.trim(),
+      provider: input.provider,
+      model: input.model?.trim(),
+      reasoningLevel: input.reasoningLevel,
     })
     return {
       available: true,

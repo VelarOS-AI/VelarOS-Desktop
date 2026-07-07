@@ -1,13 +1,37 @@
-import type { AgentRoleId, AgentSkillDescriptor, AgentSkillSourceKind } from '@velaros/core/types'
+import type {
+  AgentRoleId,
+  AgentSkillDescriptor,
+  AgentSkillSourceKind,
+  ChatPromptFeatureId,
+} from '@velaros/core/types'
+import type { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 
 /**
  * 智能体技能定义。
- * - 继承技能描述，增加完整文档内容，用于注入系统提示。
+ * - 继承技能描述，增加完整文档内容，用于 tool_read 按需读取。
  * - 内置来源由内置角色供应方注册，始终启用；
- *   其他来源必须显式选中才会注入。
+ *   普通 skill 命中后只注入 skill:<id> 链接，不直接注入全文。
  */
 interface AgentSkillDefinition extends AgentSkillDescriptor {
   markdown: string
+  /**
+   * 是否无需用户选择就注入角色提示词全文。
+   *
+   * 仅角色身份技能应常驻；系统内置能力型 skill 只应作为可读/可选 skill page 暴露。
+   */
+  autoInject?: boolean
+  /**
+   * 哪些 Prompt Feature 开启时命中该技能。
+   *
+   * 用于 Office、Computer Use 这类用户显式开启的系统能力；命中后只注入 skill:<id> 链接。
+   */
+  autoInjectPromptFeatures?: readonly ChatPromptFeatureId[]
+  /**
+   * 技能可见/可触发的工作区范围。
+   *
+   * 空数组表示通用；指定范围时，列表、tool_read 和自动注入都只在对应工作区生效。
+   */
+  workspaceSpaces?: readonly WorkspaceSpaceKind[]
 }
 
 /**
@@ -42,6 +66,9 @@ function createSkillDefinition(args: {
   roleIds: AgentRoleId[]
   priority?: number
   markdown: string
+  autoInject?: boolean
+  autoInjectPromptFeatures?: readonly ChatPromptFeatureId[]
+  workspaceSpaces?: readonly WorkspaceSpaceKind[]
 }): AgentSkillDefinition {
   return {
     id: args.id,
@@ -52,6 +79,11 @@ function createSkillDefinition(args: {
     roleIds: args.roleIds,
     priority: args.priority ?? 100,
     markdown: args.markdown.trim(),
+    autoInject: !!args.autoInject,
+    autoInjectPromptFeatures: args.autoInjectPromptFeatures
+      ? [...args.autoInjectPromptFeatures]
+      : [],
+    workspaceSpaces: args.workspaceSpaces ? [...args.workspaceSpaces] : [],
   }
 }
 

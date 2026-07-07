@@ -14,7 +14,7 @@
 
 - Rename directory: `packages/memory-knowledge` -> `packages/memory`.
 - Modify root config: `package.json`, `tsconfig.json`, `tsconfig.node.json`, `electron.vite.config.ts`.
-- Modify dev/quality scripts: `scripts/devFast.mjs`, `scripts/package-scripts/registry.mjs`, `scripts/quality/test-catalog.mjs`, `scripts/quality/test-catalog.overrides.mjs`, `scripts/quality/test-meta-generate.mjs`, `scripts/simplify-literal-comparisons.mjs`.
+- Modify dev/quality scripts: `scripts/dev/devFast.mjs`, `scripts/package-scripts/registry.mjs`, `scripts/quality/test-catalog.mjs`, `scripts/quality/test-catalog.overrides.mjs`, `scripts/quality/test-meta-generate.mjs`.
 - Modify CLI package: `packages/cli/package.json`, `packages/cli/tsconfig.json`, `packages/cli/src/router.ts`.
 - Modify arch guard: `packages/arch-guard-velaros/src/legacy/architecturePaths.mjs`, `packages/arch-guard-velaros/src/legacy/architecturePackageChecks.mjs`, `packages/arch-guard-velaros/src/legacy/architecturePolicies.mjs`, `packages/arch-guard-velaros/src/checks/code-style/_shared.ts`.
 - Modify imports in `src/main/**` and `src/test/**` from `@velaros/memory-knowledge` to `@velaros/memory`.
@@ -26,6 +26,7 @@
 ### Task 1: Rename Package Import Surface
 
 **Files:**
+
 - Modify: `src/test/main/tools/ToolRegistryBoundary.test.ts`
 - Rename: `packages/memory-knowledge` -> `packages/memory`
 - Modify: `packages/memory/package.json`
@@ -33,7 +34,7 @@
 - Modify: `tsconfig.json`
 - Modify: `tsconfig.node.json`
 - Modify: `electron.vite.config.ts`
-- Modify: `scripts/devFast.mjs`
+- Modify: `scripts/dev/devFast.mjs`
 - Modify: `packages/cli/package.json`
 - Modify: `packages/cli/tsconfig.json`
 - Modify: `packages/cli/src/router.ts`
@@ -99,6 +100,7 @@ Expected: PASS for the package-name boundary.
 ### Task 2: Move Tool Files Under `src/tools`
 
 **Files:**
+
 - Create: `packages/memory/src/tools/memory/index.ts`
 - Create: `packages/memory/src/tools/memory/schema.ts`
 - Create: `packages/memory/src/tools/memory/scope.ts`
@@ -127,7 +129,11 @@ test('memory package keeps tool implementations under src/tools', () => {
   ]
 
   for (const file of oldFiles) {
-    assert.equal(existsSync(resolve(RootDir, file)), false, `${file} should be moved under src/tools`)
+    assert.equal(
+      existsSync(resolve(RootDir, file)),
+      false,
+      `${file} should be moved under src/tools`
+    )
   }
 
   assert.equal(existsSync(resolve(RootDir, 'packages/memory/src/tools/memory/index.ts')), true)
@@ -163,6 +169,7 @@ Expected: PASS.
 ### Task 3: Extract Shared Text/JSON/Indexing Helpers
 
 **Files:**
+
 - Create: `packages/memory/src/shared/text/Text.ts`
 - Create: `packages/memory/src/shared/json/Json.ts`
 - Create: `packages/memory/src/shared/indexing/Indexing.ts`
@@ -243,6 +250,7 @@ Expected: PASS.
 ### Task 4: Extract Shared Query Utilities
 
 **Files:**
+
 - Create: `packages/memory/src/shared/query/HybridQuery.ts`
 - Modify: `packages/memory/src/memory/domain/Query.ts`
 - Modify: `packages/memory/src/knowledge/domain/Query.ts`
@@ -308,6 +316,7 @@ Expected: PASS.
 ### Task 5: Extract Shared LanceDB Vector Table Core
 
 **Files:**
+
 - Create: `packages/memory/src/shared/vector/LanceVectorTable.ts`
 - Modify: `packages/memory/src/memory/storage/Vectors.ts`
 - Modify: `packages/memory/src/knowledge/storage/Vectors.ts`
@@ -340,6 +349,7 @@ Expected: PASS.
 ### Task 6: Move Knowledge Ingestion Directory
 
 **Files:**
+
 - Create: `packages/memory/src/knowledge/ingestion/Ingestion.ts`
 - Create: `packages/memory/src/knowledge/ingestion/WorkspaceStore.ts`
 - Create: `packages/memory/src/knowledge/ingestion/index.ts`
@@ -372,6 +382,7 @@ Expected: PASS.
 ### Task 7: Runtime/Public Entry Cleanup
 
 **Files:**
+
 - Create: `packages/memory/src/runtime/Runtime.ts`
 - Modify: `packages/memory/src/index.ts`
 - Modify: `packages/memory/src/cli.ts`
@@ -402,6 +413,7 @@ Expected: PASS.
 ### Task 8: Docs, Architecture Guards, and Final Verification
 
 **Files:**
+
 - Modify: docs and architecture guard files listed in the File Structure section.
 
 - [ ] **Step 1: Update docs and arch guard references**

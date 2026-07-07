@@ -6,7 +6,6 @@
 - 可独立包：`packages/agent-runtime/src/**`
 - 上游：`src/main/execution/**`、`src/main/chat/**`
 - 下游：`packages/model-runtime`、`src/main/tools`、各 domain/runtime facade
-- 相关测试：`src/test/main/agent/**`、`src/test/services/team/**`
 
 ## 职责
 
@@ -160,17 +159,10 @@ ExecutionService / SubAgentDispatcher
 - 新增或收紧 solo coding 阶段编排：先读 [../solo-coding-workflow-orchestrator-v3.md](../solo-coding-workflow-orchestrator-v3.md)，再改 `packages/agent-runtime/src/tools/**` 和 loop/turn 入口。
 - 调整重试策略：改 `retry.ts` 中 `ConnectionRetryBaseDelayMs / MaxDelayMs / JitterMs / MaxConnectionRetryAttempts`，并同步 `AgentTurnHelper.test.ts` 范围断言。
 
-## 测试锚点
+## 验证锚点
 
-- `src/test/main/agent/ToolExecutor.test.ts`
-- `src/test/main/agent/control-plane/**`：`AgentRunPlan` 组成、ledger、intent/context/capability/recovery/prompt/verification planner。
-- `src/test/main/agent/SoloRunPlanPreparer.test.ts`：plan side effect application。
-- `src/test/main/agent/utils/AgentContextHelper.test.ts`（历史测试名，目标实现为 `ToolContextBuilder`）
-- `src/test/main/agent/utils/AgentHistoryHelper.test.ts`：history sanitize / compaction，含 `keptRecentTurns` 断言。
-- `src/test/main/agent/utils/AgentTurnHelper.test.ts`：连接重试、stream onError、retry 退避范围断言。
-- `src/test/main/agent/utils/AutoVerificationHelper.test.ts`：remind / block / urgent 分支 + auto-verify gate；含 `abortSignal aborted → short-circuit` 用例。
-- `src/test/main/agent/reminders/RuntimeReminderScheduler.test.ts`：reminder 路由矩阵与 per-edit-version dedup。
-- `src/test/services/team/**`
+- `bun run scripts:run check:architecture`
+- `bun run typecheck`
 
 ## 常见风险
 
@@ -179,6 +171,6 @@ ExecutionService / SubAgentDispatcher
 - prompt、role、tool visibility 相互影响，新增工具要同步角色白名单和分类映射。
 - 改 reminder 控制流时不要回退到 loop 体里 `if (hasToolUse) buildXxx() else buildYyy()` 的散落写法；统一走 `tickLoopReminders` 是契约。
 - 调连接重试参数后必须同步 `AgentTurnHelper.test.ts` 的范围断言；指数退避+jitter 下硬期定值会随机假阳。
-- 如果改动只通过 `bun test` 验证但没经过 `electron-vite dev` 实际启动，注意确认根 `tsconfig.json` 的 path alias 把 `@velaros/agent-runtime` 等指向 `packages/*/src/index.ts`——否则 bun 会回退到 stale `dist/`，测试看到的不是当前源码。详见 [testing.md](./testing.md)。
+- 如果验证结果和实际运行表现不一致，注意确认根 `tsconfig.json` 的 path alias 把 `@velaros/agent-runtime` 等指向 `packages/*/src/index.ts`，并同时跑 `bun run typecheck` 与 `bun run scripts:run check:architecture`。
 - 给 `runVerificationPlan` / 任何"会跑用户命令"的 helper 加 abort 时，必须把 `AbortSignal` 传到底层 command runner；只在 helper 入口或命令间检查会重新引入“取消后当前命令继续烧”的问题。
 - 修改 `ToolRegistry` 注册/卸载链路时必须配套清 `schemaSerializedCharsCache`；override 后再 restore 旧工具的路径不会走 `register()`，跳过 cache delete 会让 schema 字节估算固化在被 override 工具的体积上。

@@ -312,16 +312,6 @@ export default [
     },
   },
   {
-    files: ['src/test/**/*.{ts,tsx}', '**/*.test.{ts,tsx}', '**/*.spec.{ts,tsx}'],
-    rules: {
-      '@typescript-eslint/no-explicit-any': 'off',
-      '@typescript-eslint/no-non-null-assertion': 'off',
-      '@typescript-eslint/consistent-type-assertions': 'off',
-      '@typescript-eslint/no-unnecessary-type-assertion': 'off',
-      'no-console': 'off',
-    },
-  },
-  {
     files: [
       'scripts/**/*.{js,mjs,cjs}',
       'packages/workspace/src/cli.ts',
@@ -344,7 +334,6 @@ export default [
       'src/main/index.ts',
       'src/renderer/src/main.tsx',
       'src/shared/extensions.ts',
-      'src/test/**',
     ],
     rules: {
       'no-restricted-imports': [

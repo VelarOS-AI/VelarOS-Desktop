@@ -28,6 +28,7 @@ export interface WorkerThreadThreadBodyProps {
   onOpenFileChange?: (entry: FileChangeSummaryListEntry) => void | Promise<void>
   onReviewFileChanges?: (entries: FileChangeSummaryListEntry[]) => void | Promise<void>
   showGuidanceInput?: boolean
+  onSendGuidance?: (message: string) => Promise<boolean>
   t: (key: MessageKey, params?: Record<string, string | number>) => string
 }
 
@@ -41,6 +42,7 @@ export function WorkerThreadThreadBody({
   onOpenFileChange,
   onReviewFileChanges,
   showGuidanceInput = true,
+  onSendGuidance,
   t,
 }: WorkerThreadThreadBodyProps): ReactElement {
   const [localGuidanceMessages, setLocalGuidanceMessages] = useState<ChatMessage[]>([])
@@ -84,6 +86,7 @@ export function WorkerThreadThreadBody({
           sessionId={sessionId}
           thread={thread}
           onGuidanceSent={handleGuidanceSent}
+          onSendGuidance={onSendGuidance}
         />
       ) : null}
     </>

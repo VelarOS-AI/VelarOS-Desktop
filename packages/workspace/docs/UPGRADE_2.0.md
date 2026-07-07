@@ -27,7 +27,7 @@
    npm --workspace @velaros/workspace run test:eval
    bun run check:architecture   # 架构门禁，必须绿
    ```
-   桌面端集成测试（类型/单测）也要保持绿：`src/test/**` 里与 workspace 相关的测试。
+   桌面端集成验证也要保持绿：`bun run typecheck` 与 `bun run scripts:run check:architecture`。
 
 4. **代码风格**：内核代码注释用中文，面向模型的工具文案用中文（沿用现状）。不要加无意义的「逐行解说」注释。
 
@@ -270,7 +270,7 @@
 
 ## 8. 阶段 4b：类型收紧与内核拆分
 
-> ⚠️ 破坏性变更集中在此阶段。务必**同步修改桌面端**（`src/main/tools/collections/workspace/**`）与相关测试（`src/test/**`、`packages/workspace/test/**`），保证全仓编译与测试绿。
+> ⚠️ 破坏性变更集中在此阶段。务必**同步修改桌面端**（`src/main/tools/collections/workspace/**`），并保证全仓类型检查与架构检查通过。
 
 ### 8.1 任务 O — 清除公开契约里的 `any`
 - **现状**：`WorkspaceKernel` 接口（`workspace.ts` 约 58–70 行）暴露 `listSymbols(): Promise<any[]>`、`getJournal(): any[]`；`registerAdapterFactory = (factory: any)` 等。

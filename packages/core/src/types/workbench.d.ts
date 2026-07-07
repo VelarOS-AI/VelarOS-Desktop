@@ -1,0 +1,500 @@
+export interface WorkbenchDirectoryEntry {
+    name: string;
+    path: string;
+    type: 'directory' | 'file';
+    size: Nullable<number>;
+    modifiedAt: Nullable<number>;
+    hasChildren: boolean;
+    gitIgnored?: boolean;
+}
+export interface WorkbenchListDirectoryRequest {
+    projectRoot: string;
+    path?: string;
+    includeHidden?: boolean;
+    limit?: number;
+}
+export interface WorkbenchListDirectoryResult {
+    projectRoot: string;
+    path: string;
+    entries: WorkbenchDirectoryEntry[];
+    truncated: boolean;
+}
+export interface WorkbenchReadFileRequest {
+    projectRoot: string;
+    path: string;
+    maxChars?: number;
+}
+export interface WorkbenchReadFileResult {
+    projectRoot: string;
+    path: string;
+    content: string;
+    size: number;
+    modifiedAt: number;
+    totalLines: number;
+    truncated: boolean;
+}
+export interface WorkbenchIndexProjectRequest {
+    projectRoot: string;
+    path?: string;
+    includeHidden?: boolean;
+    maxDepth?: number;
+    maxFiles?: number;
+    maxFileBytes?: number;
+    maxCharsPerFile?: number;
+}
+export interface WorkbenchIndexedTextFile {
+    path: string;
+    content: string;
+    size: number;
+    modifiedAt: number;
+    totalLines: number;
+    truncated: boolean;
+}
+export interface WorkbenchIndexProjectResult {
+    projectRoot: string;
+    path: string;
+    files: WorkbenchIndexedTextFile[];
+    scannedFiles: number;
+    skippedFiles: number;
+    truncated: boolean;
+}
+export interface WorkbenchStartProjectAiIndexRequest extends WorkbenchIndexProjectRequest {
+    force?: boolean;
+    /**
+     * 强制构建 CodeGraph，绕过「项目完整性检查」的默认跳过。
+     *
+     * 默认按项目结构完整性自动决定是否建图；置 true 时即使结构不完整也强制建图。
+     */
+    forceCodeGraph?: boolean;
+}
+export interface WorkbenchStartProjectAiIndexResult {
+    projectIndex: WorkbenchIndexProjectResult;
+    status: WorkbenchProjectAiIndexStatus;
+}
+export type WorkbenchProjectAiIndexState = 'indexing' | 'ready' | 'not-indexed' | 'failed';
+export type WorkbenchProjectAiIndexPhase = 'not-indexed' | 'scanning-project' | 'building-codegraph' | 'syncing-knowledge' | 'writing-memory' | 'ready' | 'failed';
+export interface WorkbenchProjectAiIndexStatusRequest {
+    projectRoot: string;
+}
+export interface WorkbenchProjectAiCodeIndexDiagnostics {
+    providerId: string;
+    providerLabel: string;
+    version: Nullable<string>;
+    initialized: boolean;
+    indexing: boolean;
+    watching: boolean;
+    fileCount: number;
+    nodeCount: number;
+    edgeCount: number;
+    frameworks: string[];
+    backend: Nullable<string>;
+    journalMode: Nullable<string>;
+    pendingFileCount: number;
+    lastError: Nullable<string>;
+    /** 因项目结构不完整而跳过 CodeGraph 建图（additive，旧 renderer 可忽略）。 */
+    skipped?: boolean;
+}
+export interface WorkbenchProjectAiIndexStatus {
+    projectRoot: string;
+    projectId: string;
+    projectName: string;
+    status: WorkbenchProjectAiIndexState;
+    phase: WorkbenchProjectAiIndexPhase;
+    memoryId: Nullable<string>;
+    indexedAt: Nullable<number>;
+    startedAt: Nullable<number>;
+    updatedAt: Nullable<number>;
+    scannedFiles: number;
+    indexedFiles: number;
+    skippedFiles: number;
+    error: Nullable<string>;
+    packageName: Nullable<string>;
+    packageManager: Nullable<string>;
+    keyFileCount: number;
+    likelyCommandCount: number;
+    sourceRootCount: number;
+    languages: string[];
+    /** 可选：CodeGraph / 代码智能后端诊断（additive，旧 renderer 可忽略）。 */
+    codeIndex?: LooseOptional<WorkbenchProjectAiCodeIndexDiagnostics>;
+}
+export interface WorkbenchProjectAiIndexStatusChangedEvent {
+    kind: 'velaros.workbenchProjectAiIndexStatusChanged';
+    status: WorkbenchProjectAiIndexStatus;
+}
+export type WorkbenchCodeGraphMode = 'full' | 'local';
+export interface WorkbenchCodeGraphNode {
+    id: string;
+    label: string;
+    path: string;
+    language: string;
+    kind: string;
+}
+export interface WorkbenchCodeGraphEdge {
+    from: string;
+    to: string;
+    kind: string;
+}
+export interface WorkbenchGetCodeGraphRequest {
+    projectRoot: string;
+    /** full：全项目文件依赖图（限量）；local：以中心文件为起点按 depth 跳 BFS。 */
+    mode: WorkbenchCodeGraphMode;
+    /** local 模式的中心文件（项目相对路径）。 */
+    centerPath?: string;
+    /** local 模式的 BFS 跳数。 */
+    depth?: number;
+    /** 节点上限。 */
+    maxNodes?: number;
+}
+export interface WorkbenchGetCodeGraphResult {
+    projectRoot: string;
+    mode: WorkbenchCodeGraphMode;
+    nodes: WorkbenchCodeGraphNode[];
+    edges: WorkbenchCodeGraphEdge[];
+    truncated: boolean;
+}
+export type WorkbenchProjectAiRuleSource = 'velar' | 'reasonix' | 'codex' | 'claude' | 'cursor' | 'copilot' | 'windsurf' | 'cline' | 'roo';
+export interface WorkbenchProjectAiRulesRequest {
+    projectRoot: string;
+}
+export interface WorkbenchProjectAiRuleFile {
+    source: WorkbenchProjectAiRuleSource;
+    sourceLabel: string;
+    relativePath: string;
+    content: string;
+    truncated: boolean;
+}
+export interface WorkbenchProjectAiRulesResult {
+    projectRoot: string;
+    files: WorkbenchProjectAiRuleFile[];
+    totalChars: number;
+    truncatedFiles: number;
+    omittedFiles: number;
+}
+export type WorkbenchLanguageServiceStatus = 'ready' | 'plugin-required' | 'unsupported';
+export type WorkbenchLanguageServiceCapability = 'completion' | 'definition' | 'diagnostics' | 'rename' | 'hover' | 'references' | 'signature-help' | 'format' | 'document-symbols' | 'document-highlights';
+export interface WorkbenchLanguageServicePosition {
+    line: number;
+    column: number;
+    offset?: number;
+}
+export interface WorkbenchLanguageServiceRange {
+    startLine: number;
+    startColumn: number;
+    endLine: number;
+    endColumn: number;
+}
+export interface WorkbenchLanguageServiceOpenFile {
+    path: string;
+    content: string;
+    version?: number;
+}
+export interface WorkbenchLanguageServiceRequest {
+    projectRoot: string;
+    path: string;
+    language?: string;
+    content?: string;
+    openFiles?: WorkbenchLanguageServiceOpenFile[];
+}
+export interface WorkbenchLanguageServicePositionRequest extends WorkbenchLanguageServiceRequest {
+    position: WorkbenchLanguageServicePosition;
+}
+export interface WorkbenchLanguageServiceRenameRequest extends WorkbenchLanguageServicePositionRequest {
+    newName: string;
+}
+export interface WorkbenchLanguageServiceDescriptorSnapshot {
+    id: string;
+    label: string;
+    installKind: 'builtin' | 'plugin';
+    runtime: 'typescript-language-service' | 'html-language-service' | 'css-language-service' | 'python-language-server' | 'lsp-server';
+    packageName?: string;
+    command?: string;
+    args?: string[];
+}
+export interface WorkbenchLanguageServiceResolveResult {
+    projectRoot: string;
+    path: string;
+    languageId: string;
+    status: WorkbenchLanguageServiceStatus;
+    service: Nullable<WorkbenchLanguageServiceDescriptorSnapshot>;
+    capabilities: WorkbenchLanguageServiceCapability[];
+}
+export interface WorkbenchLanguageServiceLocation {
+    path: string;
+    line: number;
+    column: number;
+    range?: WorkbenchLanguageServiceRange;
+}
+export interface WorkbenchLanguageServiceDefinitionResult {
+    projectRoot: string;
+    path: string;
+    locations: WorkbenchLanguageServiceLocation[];
+}
+export interface WorkbenchLanguageServiceCompletionTextEdit {
+    path: string;
+    range: WorkbenchLanguageServiceRange;
+    newText: string;
+}
+export interface WorkbenchLanguageServiceCompletionItem {
+    label: string;
+    kind?: string;
+    /** 签名、来源模块或中间列展示的其他元数据。 */
+    detail?: string;
+    /** 右侧展示的返回类型或尾随类型说明。 */
+    returnType?: string;
+    documentation?: string;
+    insertText?: string;
+    sortText?: string;
+    filterText?: string;
+    isSnippet?: boolean;
+    additionalTextEdits?: WorkbenchLanguageServiceCompletionTextEdit[];
+}
+export interface WorkbenchLanguageServiceCompletionResult {
+    projectRoot: string;
+    path: string;
+    items: WorkbenchLanguageServiceCompletionItem[];
+}
+export interface WorkbenchLanguageServiceDiagnostic {
+    path: string;
+    severity: 'error' | 'warning' | 'info';
+    message: string;
+    source?: string;
+    /** 可用时返回 TypeScript 诊断码，例如 6133 未使用的局部变量。 */
+    code?: number;
+    range: WorkbenchLanguageServiceRange;
+}
+export interface WorkbenchLanguageServiceDiagnosticsResult {
+    projectRoot: string;
+    path: string;
+    diagnostics: WorkbenchLanguageServiceDiagnostic[];
+}
+export interface WorkbenchLanguageServiceTextEdit {
+    range: WorkbenchLanguageServiceRange;
+    newText: string;
+}
+export interface WorkbenchLanguageServiceFileEdit {
+    path: string;
+    edits: WorkbenchLanguageServiceTextEdit[];
+}
+export interface WorkbenchLanguageServiceRenameResult {
+    projectRoot: string;
+    path: string;
+    changes: WorkbenchLanguageServiceFileEdit[];
+}
+export type WorkbenchLanguageServiceDisplayPartKind = 'aliasName' | 'className' | 'enumName' | 'fieldName' | 'interfaceName' | 'keyword' | 'lineBreak' | 'numericLiteral' | 'stringLiteral' | 'localName' | 'methodName' | 'moduleName' | 'operator' | 'parameterName' | 'propertyName' | 'punctuation' | 'space' | 'text' | 'typeParameterName' | 'enumMemberName' | 'functionName' | 'regularExpressionLiteral' | 'link' | 'linkName' | 'linkText';
+export interface WorkbenchLanguageServiceDisplayPart {
+    text: string;
+    kind: WorkbenchLanguageServiceDisplayPartKind;
+}
+export interface WorkbenchLanguageServiceHoverResult {
+    displayText: string;
+    displayParts?: readonly WorkbenchLanguageServiceDisplayPart[];
+    documentation?: string;
+    documentationParts?: readonly WorkbenchLanguageServiceDisplayPart[];
+    tags?: string[];
+}
+export interface WorkbenchLanguageServiceHoverQueryResult {
+    projectRoot: string;
+    path: string;
+    hover: Nullable<WorkbenchLanguageServiceHoverResult>;
+}
+export interface WorkbenchLanguageServiceSignatureHelpQueryResult {
+    projectRoot: string;
+    path: string;
+    signatureHelp: Nullable<WorkbenchLanguageServiceSignatureHelpResult>;
+}
+export interface WorkbenchLanguageServiceReferencesResult {
+    projectRoot: string;
+    path: string;
+    locations: WorkbenchLanguageServiceLocation[];
+}
+export interface WorkbenchLanguageServiceSignatureParameter {
+    label: string;
+    documentation?: string;
+}
+export interface WorkbenchLanguageServiceSignatureItem {
+    label: string;
+    documentation?: string;
+    parameters: WorkbenchLanguageServiceSignatureParameter[];
+}
+export interface WorkbenchLanguageServiceSignatureHelpResult {
+    activeSignature: number;
+    activeParameter: number;
+    signatures: WorkbenchLanguageServiceSignatureItem[];
+}
+export interface WorkbenchLanguageServiceFormatResult {
+    projectRoot: string;
+    path: string;
+    changes: WorkbenchLanguageServiceFileEdit[];
+}
+export type WorkbenchLanguageServiceDocumentSymbolKind = 'class' | 'constant' | 'enum' | 'function' | 'interface' | 'method' | 'symbol' | 'type' | 'variable';
+export interface WorkbenchLanguageServiceDocumentSymbol {
+    name: string;
+    kind: WorkbenchLanguageServiceDocumentSymbolKind;
+    depth: number;
+    line: number;
+    column: number;
+    range: WorkbenchLanguageServiceRange;
+}
+export interface WorkbenchLanguageServiceDocumentSymbolsResult {
+    projectRoot: string;
+    path: string;
+    symbols: WorkbenchLanguageServiceDocumentSymbol[];
+}
+export interface WorkbenchLanguageServiceDocumentHighlight {
+    range: WorkbenchLanguageServiceRange;
+    kind: 'read' | 'write';
+}
+export interface WorkbenchLanguageServiceDocumentHighlightsResult {
+    projectRoot: string;
+    path: string;
+    highlights: WorkbenchLanguageServiceDocumentHighlight[];
+}
+export interface WorkbenchSaveFileRequest {
+    projectRoot: string;
+    path: string;
+    content: string;
+    expectedModifiedAt?: number;
+    expectedSize?: number;
+}
+export type WorkbenchSaveFileResult = WorkbenchReadFileResult;
+export interface WorkbenchCreateEntryRequest {
+    projectRoot: string;
+    parentPath?: string;
+    name: string;
+    type: 'directory' | 'file';
+}
+export interface WorkbenchRenameEntryRequest {
+    projectRoot: string;
+    path: string;
+    newName: string;
+}
+export interface WorkbenchMoveEntryRequest {
+    projectRoot: string;
+    path: string;
+    parentPath: string;
+    name?: string;
+}
+export interface WorkbenchDeleteEntryRequest {
+    projectRoot: string;
+    path: string;
+}
+export interface WorkbenchEntryMutationResult {
+    projectRoot: string;
+    parentPath: string;
+    entry: WorkbenchDirectoryEntry;
+}
+export interface WorkbenchDeleteEntryResult {
+    projectRoot: string;
+    parentPath: string;
+    deletedPath: string;
+}
+export interface WorkbenchMoveEntryResult extends WorkbenchEntryMutationResult {
+    previousPath: string;
+    previousParentPath: string;
+}
+export interface WorkbenchSearchEntriesRequest {
+    projectRoot: string;
+    query: string;
+    path?: string;
+    includeHidden?: boolean;
+    limit?: number;
+    maxDepth?: number;
+}
+export interface WorkbenchSearchEntriesResult {
+    projectRoot: string;
+    query: string;
+    entries: WorkbenchDirectoryEntry[];
+    truncated: boolean;
+}
+export interface WorkbenchContentSearchMatchResult {
+    path: string;
+    line: number;
+    column: number;
+    excerpt: string;
+}
+export interface WorkbenchSearchContentRequest {
+    projectRoot: string;
+    query: string;
+    path?: string;
+    includeHidden?: boolean;
+    limit?: number;
+    maxDepth?: number;
+    maxResultsPerFile?: number;
+}
+export interface WorkbenchSearchContentResult {
+    projectRoot: string;
+    query: string;
+    matches: WorkbenchContentSearchMatchResult[];
+    truncated: boolean;
+}
+export interface WorkbenchRunCommandRequest {
+    projectRoot: string;
+    command: string;
+    runId?: string;
+    cwd?: string;
+    timeoutMs?: number;
+    maxOutputChars?: number;
+}
+export interface WorkbenchRunCommandResult {
+    projectRoot: string;
+    command: string;
+    cwd: string;
+    exitCode: Nullable<number>;
+    signal: Nullable<string>;
+    stdout: string;
+    stderr: string;
+    durationMs: number;
+    timedOut: boolean;
+    truncated: boolean;
+    success: boolean;
+    startedAt: number;
+    finishedAt: number;
+}
+export interface WorkbenchRunCommandOutputEvent {
+    runId: string;
+    stream: 'stderr' | 'stdout' | 'system';
+    chunk: string;
+    closed?: boolean;
+    exitCode?: LooseOptional<number>;
+    signal?: LooseOptional<string>;
+}
+export interface WorkbenchTerminalStartRequest {
+    projectRoot: string;
+    cwd?: string;
+}
+export interface WorkbenchTerminalStartResult {
+    sessionId: string;
+    projectRoot: string;
+    cwd: string;
+    shell: string;
+    startedAt: number;
+}
+export interface WorkbenchTerminalInputRequest {
+    sessionId: string;
+    input: string;
+}
+export interface WorkbenchTerminalStopRequest {
+    sessionId: string;
+}
+export interface WorkbenchTerminalOutputEvent {
+    sessionId: string;
+    stream: 'stderr' | 'stdout' | 'system';
+    chunk: string;
+    closed?: boolean;
+    exitCode?: LooseOptional<number>;
+    signal?: LooseOptional<string>;
+}
+/** Renderer → main：同步 Workbench 当前焦点文件与选区，供 Agent prompt 轻量提示。 */
+export interface WorkbenchReportAgentWorkspaceSignalsRequest {
+    projectRoot: string;
+    /** 当前侧栏选中的 chat session；非 chat（如 dev console）可为 null，避免串会话。 */
+    chatSessionId?: LooseOptional<string>;
+    focusedRelativePath?: LooseOptional<string>;
+    selection?: {
+        startLine: number;
+        endLine: number;
+        startColumn?: number;
+        endColumn?: number;
+    };
+}
+//# sourceMappingURL=workbench.d.ts.map

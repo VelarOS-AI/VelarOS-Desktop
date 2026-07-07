@@ -9,6 +9,7 @@ export type {
   PageSessionKind,
 } from '@/pages/registry/pageRegistry'
 export {
+  canRenderPageForRuntimeSession,
   DefaultPageId,
   DefaultPagePath,
   getPageDefinition,

@@ -34,10 +34,9 @@
 | --- | --- | --- |
 | Renderer | `src/renderer/src/**` | [renderer.md](./renderer.md) · 速查 [../frontend-development.md](../frontend-development.md) |
 | Workbench | `src/main/workspace/workbench/**`、`src/renderer/src/features/workbench/**` | [workbench.md](./workbench.md) |
-| 测试体系 | `src/test/**` | [testing.md](./testing.md) |
 
 ## 使用规则
 
-- 修改模块前先读对应文档的职责、入口和测试锚点。
+- 修改模块前先读对应文档的职责、入口和验证要求。
 - 新增长期模块时复制 [../harness/module-doc-template.md](../harness/module-doc-template.md)。
-- 代码改变模块入口、职责、主流程、协议或测试锚点时，同步更新对应文档。
+- 代码改变模块入口、职责、主流程、协议或验证要求时，同步更新对应文档。

@@ -11,6 +11,34 @@
   pointer-events: auto;
 }
 
+.velar-toast-region-semantic-icons .velar-toast[data-sonner-toast][data-styled='true'] {
+  --velar-toast-icon-color: var(--status-blue);
+}
+
+.velar-toast-region-semantic-icons
+  .velar-toast[data-sonner-toast][data-styled='true'][data-type='success'] {
+  --velar-toast-icon-color: var(--status-green);
+}
+
+.velar-toast-region-semantic-icons
+  .velar-toast[data-sonner-toast][data-styled='true'][data-type='info'] {
+  --velar-toast-icon-color: var(--status-blue);
+}
+
+.velar-toast-region-semantic-icons
+  .velar-toast[data-sonner-toast][data-styled='true'][data-type='warning'] {
+  --velar-toast-icon-color: var(--status-amber);
+}
+
+.velar-toast-region-semantic-icons
+  .velar-toast[data-sonner-toast][data-styled='true'][data-type='error'] {
+  --velar-toast-icon-color: var(--status-red);
+}
+
+.velar-toast-region-semantic-icons .velar-toast[data-sonner-toast][data-styled='true'] [data-icon] {
+  color: var(--velar-toast-icon-color);
+}
+
 .velar-toast-close-button,
 .velar-toast-action-button,
 .velar-toast-cancel-button {

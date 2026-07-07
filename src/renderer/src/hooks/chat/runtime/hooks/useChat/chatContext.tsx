@@ -69,8 +69,8 @@ export interface UseChatReturn {
   ) => Promise<Nullable<ChatMessage>>
   appendMemorySaveCard: (event: MemoryBackgroundJobFinishedEvent) => void
   startNewChat: () => string
-  startNewDevSession: () => string
   startNewFolder: (kind: ChatSessionKind) => string
+  openFolderMemory: (folderId: string, title: string) => void
   clearActiveSessionSelection: () => void
   ensureSessionKind: (kind: ChatSession['kind']) => void
   selectSession: (sessionId: string, memberSessionId?: LooseOptional<string>) => void
@@ -144,8 +144,8 @@ type ChatContextActionSlice = Pick<
 type ChatContextSessionActionSlice = Pick<
   UseChatReturn,
   | 'startNewChat'
-  | 'startNewDevSession'
   | 'startNewFolder'
+  | 'openFolderMemory'
   | 'clearActiveSessionSelection'
   | 'ensureSessionKind'
   | 'selectSession'

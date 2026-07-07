@@ -25,7 +25,7 @@
 - `src/renderer/src/components/**`
 - `src/renderer/src/hooks/**`
 - `src/renderer/src/styles/**`
-- renderer 相关测试：`src/test/renderer/**`
+- renderer 验证：`bun run scripts:run check:architecture`、`bun run typecheck`
 - 前端文档：`docs/renderer-rules.md`、`docs/modules/renderer.md`、前端专题文档
 
 默认不拥有：

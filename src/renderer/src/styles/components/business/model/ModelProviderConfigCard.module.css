@@ -38,8 +38,9 @@
   box-shadow: 0 0 0 4px rgba(15, 15, 15, 0.05);
 }
 
-.modelSelectInput::-webkit-calendar-picker-indicator {
-  opacity: 0;
+.modelSelectInput[data-state='open'] {
+  background: rgba(17, 17, 17, 0.07);
+  border-color: rgba(15, 15, 15, 0.08);
 }
 
 .modelInputCaret {
@@ -50,6 +51,64 @@
   pointer-events: none;
   color: var(--muted-foreground);
   transform: translateY(-50%);
+}
+
+.modelInputMenu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  left: 0;
+  z-index: 40;
+  overflow: hidden;
+  border: 1px solid rgba(15, 15, 15, 0.08);
+  border-radius: var(--ui-radius-overlay);
+  background: var(--color-white);
+  box-shadow: 0 20px 44px rgba(15, 15, 15, 0.14);
+}
+
+.modelInputMenuInner {
+  display: flex;
+  max-height: 240px;
+  flex-direction: column;
+  gap: 2px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 5px;
+}
+
+.modelInputOption {
+  display: flex;
+  width: 100%;
+  min-height: 34px;
+  min-width: 0;
+  cursor: pointer;
+  align-items: center;
+  border: 0;
+  border-radius: var(--ui-radius-control-sm);
+  background: transparent;
+  color: var(--foreground);
+  padding: 7px 10px;
+  text-align: left;
+  transition:
+    background-color var(--ui-transition-fast),
+    color var(--ui-transition-fast);
+}
+
+.modelInputOption:hover,
+.modelInputOption:focus-visible,
+.modelInputOption[aria-selected='true'] {
+  background: rgba(17, 17, 17, 0.055);
+  outline: none;
+}
+
+.modelInputOptionLabel {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--ui-font-body-sm);
+  font-weight: var(--font-weight-medium);
+  line-height: var(--ui-line-compact);
 }
 
 .apiKeyRow {

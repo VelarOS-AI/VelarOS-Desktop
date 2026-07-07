@@ -73,7 +73,6 @@ class MainServices {
   /** 应用退出时释放所有长期资源。 */
   public dispose(): void {
     this.disposeBrowserSessions()
-    this.services.devWorkbenchService.dispose()
     void this.services.velarHookHttpServer.stop()
     this.services.scheduledTaskService.stop()
     this.services.knowledgeService.close()

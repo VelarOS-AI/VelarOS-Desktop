@@ -1,27 +1,5 @@
-export declare const VelarosTypeGuardName: symbol;
-export declare const VelarosRuntimeTypeGuardNames: readonly [
-    "isNull",
-    "isNotNull",
-    "isUndefined",
-    "isNotUndefined",
-    "isPresent",
-    "isBoolean",
-    "isTrue",
-    "isFalse",
-    "isString",
-    "isNonBlankString",
-    "isNumber",
-    "isPositiveNumber",
-    "isFiniteNumber",
-    "isFunction",
-    "isBigInt",
-    "isSymbol",
-    "isObject",
-    "isRecord",
-    "isPlainObject",
-    "isArray",
-    "isNonEmptyArray"
-];
+export declare const VelarosTypeGuardName: unique symbol;
+export declare const VelarosRuntimeTypeGuardNames: readonly ["isNull", "isNotNull", "isUndefined", "isNotUndefined", "isPresent", "isBoolean", "isTrue", "isFalse", "isString", "isNonBlankString", "isNumber", "isPositiveNumber", "isFiniteNumber", "isFunction", "isBigInt", "isSymbol", "isObject", "isRecord", "isPlainObject", "isArray", "isNonEmptyArray"];
 export type VelarosRuntimeTypeGuardName = (typeof VelarosRuntimeTypeGuardNames)[number];
 export declare const TypeGuards: {
     readonly isNull: (value: unknown) => value is null;
@@ -60,28 +38,6 @@ export declare const TypeGuards: {
     /** `Array.isArray(value) && !value.isEmpty`。 */
     readonly isNonEmptyArray: (value: unknown) => value is unknown[];
 };
-export declare const isNull: (value: unknown) => value is null;
-export declare const isNotNull: <T>(value: Nullable<T>) => value is T;
-export declare const isUndefined: (value: unknown) => value is undefined;
-export declare const isNotUndefined: <T>(value: T | undefined) => value is T;
-export declare const isPresent: <T>(value: T) => value is NonNullable<T>;
-export declare const isBoolean: (value: unknown) => value is boolean;
-export declare const isTrue: (value: unknown) => value is true;
-export declare const isFalse: (value: unknown) => value is false;
-export declare const isString: (value: unknown) => value is string;
-export declare const isNonBlankString: (value: unknown) => value is string;
-export declare const trimmedStringOrEmpty: (value: unknown) => string;
-export declare const isNumber: (value: unknown) => value is number;
-export declare const isPositiveNumber: (value: unknown) => value is number;
-export declare const numberOrNull: (value: unknown) => Nullable<number>;
-export declare const isFiniteNumber: (value: unknown) => value is number;
-export declare const isFunction: (value: unknown) => value is Function;
-export declare const isBigInt: (value: unknown) => value is bigint;
-export declare const isSymbol: (value: unknown) => value is symbol;
-export declare const isObject: (value: unknown) => value is object;
-export declare const isRecord: (value: unknown) => value is Record<string, unknown>;
-export declare const isPlainObject: (value: unknown) => value is Record<string, unknown>;
-export declare const isArray: (value: unknown) => value is unknown[];
-export declare const isNonEmptyArray: (value: unknown) => value is unknown[];
+export declare const isNull: (value: unknown) => value is null, isNotNull: <T>(value: Nullable<T>) => value is T, isUndefined: (value: unknown) => value is undefined, isNotUndefined: <T>(value: T | undefined) => value is T, isPresent: <T>(value: T) => value is NonNullable<T>, isBoolean: (value: unknown) => value is boolean, isTrue: (value: unknown) => value is true, isFalse: (value: unknown) => value is false, isString: (value: unknown) => value is string, isNonBlankString: (value: unknown) => value is string, trimmedStringOrEmpty: (value: unknown) => string, isNumber: (value: unknown) => value is number, isPositiveNumber: (value: unknown) => value is number, numberOrNull: (value: unknown) => Nullable<number>, isFiniteNumber: (value: unknown) => value is number, isFunction: (value: unknown) => value is Function, isBigInt: (value: unknown) => value is bigint, isSymbol: (value: unknown) => value is symbol, isObject: (value: unknown) => value is object, isRecord: (value: unknown) => value is Record<string, unknown>, isPlainObject: (value: unknown) => value is Record<string, unknown>, isArray: (value: unknown) => value is unknown[], isNonEmptyArray: (value: unknown) => value is unknown[];
 export type VelarTypeGuards = typeof TypeGuards;
 //# sourceMappingURL=typeGuards.d.ts.map

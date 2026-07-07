@@ -32,34 +32,42 @@
     height: var(--ui-space-4);
   }
   font-size: var(--ui-font-body);
-  box-shadow: var(--shadow-xs);
+  box-shadow: none;
   border-radius: var(--ui-radius-control);
 }
 
 .velar-button:hover {
-  transform: translateY(-1px);
+  transform: none;
 }
 
 .velar-button:active {
-  transform: translateY(0);
+  transform: none;
 }
 
 .velar-button-variant-default {
   border-color: transparent;
-  color: var(--color-white);
-  --velar-button-base-background: linear-gradient(180deg, #232323 0%, #111111 100%);
+  color: var(--primary-foreground);
+  --velar-button-base-background: var(--primary);
+  --velar-button-hover-background: color-mix(in srgb, var(--primary) 88%, white);
   background: var(--velar-button-base-background);
 }
 
 .velar-button-variant-default:hover {
-  box-shadow: 0 16px 32px rgba(15, 15, 15, 0.16);
+  background: var(--velar-button-hover-background);
+  box-shadow: none;
 }
 
 .velar-button-variant-destructive {
   border-color: transparent;
   color: var(--color-white);
-  --velar-button-base-background: linear-gradient(180deg, #ef4444 0%, #dc2626 100%);
+  --velar-button-base-background: #dc2626;
+  --velar-button-hover-background: color-mix(in srgb, #dc2626 88%, white);
   background: var(--velar-button-base-background);
+}
+
+.velar-button-variant-destructive:hover {
+  background: var(--velar-button-hover-background);
+  box-shadow: none;
 }
 
 .velar-button-variant-destructive-outline {
@@ -71,7 +79,7 @@
 }
 
 .velar-button-variant-destructive-outline:hover {
-  background: rgba(220, 38, 38, 0.06);
+  background: color-mix(in srgb, var(--destructive) 8%, transparent);
   color: var(--destructive);
   border-color: rgba(220, 38, 38, 0.55);
 }
@@ -85,7 +93,7 @@
 }
 
 .velar-button-variant-destructive-ghost:hover {
-  background: rgba(220, 38, 38, 0.08);
+  background: color-mix(in srgb, var(--destructive) 10%, transparent);
   color: var(--destructive);
 }
 
@@ -97,7 +105,7 @@
 }
 
 .velar-button-variant-outline:hover {
-  background-color: var(--color-white);
+  background: color-mix(in srgb, var(--primary) 5%, var(--color-white));
 }
 
 .velar-button-variant-secondary {
@@ -108,7 +116,7 @@
 }
 
 .velar-button-variant-secondary:hover {
-  background: rgba(17, 17, 17, 0.08);
+  background: color-mix(in srgb, var(--primary) 8%, transparent);
 }
 
 .velar-button-variant-ghost {
@@ -121,7 +129,7 @@
 
 .velar-button-variant-ghost:hover {
   color: var(--foreground);
-  background: rgba(17, 17, 17, 0.05);
+  background: color-mix(in srgb, var(--primary) 6%, transparent);
 }
 
 .velar-button-variant-link {

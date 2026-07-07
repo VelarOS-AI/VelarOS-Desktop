@@ -123,6 +123,7 @@ export function Sidebar({ control }: SidebarProps): ReactElement {
     onOpenChatDebugPanel,
     onShowBrowserStartPage,
   } = control
+  const { t } = useI18n()
   const { debugFeaturesEnabled } = useRendererPreferences()
   const pageGateContext: PageGateContext = { debugFeaturesEnabled }
   const visibleNavigationPages = getVisibleNavigationPageDefinitions(pageGateContext)
@@ -194,7 +195,6 @@ export function Sidebar({ control }: SidebarProps): ReactElement {
   const activeSessionKind = sessionPane.mode
   const sessionListActions = {
     onNavigateChat: () => routeToSessionKind('chat'),
-    onNavigateDev: () => routeToSessionKind('dev'),
     onStartNewFolder: (): string => {
       const kind = resolveSidebarNewSessionKind({
         requestedKind: activeSessionKind ?? 'chat',
@@ -210,6 +210,11 @@ export function Sidebar({ control }: SidebarProps): ReactElement {
         // 浏览器工作区:成员已建好,翻开浏览器起始页进入浏览器视图。
         if (space === WorkspaceSpaceKind.Browser) onShowBrowserStartPage?.()
       })
+    },
+    onOpenFolderMemory: (folderId: string): void => {
+      // 记忆成员留在 chat pane：创建/选中后停在 chat 路由，主内容渲染记忆视图。
+      chatSessionList.openFolderMemory(folderId, t('sidebar.folderMemory'))
+      routeToSessionKind('chat')
     },
     onReorderFolders: chatSessionList.reorderSidebarFolders,
     onMoveSession: chatSessionList.moveSidebarFolderMember,

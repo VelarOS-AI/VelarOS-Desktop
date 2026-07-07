@@ -1,12 +1,22 @@
-import type { AgentRoleId, AgentSkillDescriptor } from '@velaros/core/types'
+import type { AgentRoleId, AgentSkillDescriptor, ChatPromptFeatureId } from '@velaros/core/types'
+import type { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 
 import type { AgentRoleToolCategoryResolver } from './RolePolicy'
 import { AgentRolePolicy } from './RolePolicy'
 import type { AgentRoleDefinition, AgentRoleResolution } from './RoleTypes'
 
 interface SoloProfileSkillRepository {
-  getSkillMarkdownForRole(roleId: AgentRoleId, selectedSkillIds?: string[]): string
-  listSkillsForRole(roleId: AgentRoleId, selectedSkillIds?: string[]): AgentSkillDescriptor[]
+  getSkillMarkdownForRole(
+    roleId: AgentRoleId,
+    selectedSkillIds?: string[],
+    promptFeatures?: readonly ChatPromptFeatureId[],
+    workspaceSpace?: WorkspaceSpaceKind
+  ): string
+  listSkillsForRole(
+    roleId: AgentRoleId,
+    selectedSkillIds?: string[],
+    workspaceSpace?: WorkspaceSpaceKind
+  ): AgentSkillDescriptor[]
 }
 
 class SoloProfile {
@@ -24,6 +34,8 @@ class SoloProfile {
     knownToolNames: string[]
     hasWorkspaceRoot: boolean
     selectedSkillIds?: string[]
+    promptFeatures?: readonly ChatPromptFeatureId[]
+    activeWorkspaceSpace?: WorkspaceSpaceKind
   }): AgentRoleResolution {
     const contract: AgentRoleDefinition = {
       id: 'solo-agent',
@@ -32,7 +44,9 @@ class SoloProfile {
       systemPrompt: '',
       skillMarkdown: this.skillRepository.getSkillMarkdownForRole(
         'solo-agent',
-        options.selectedSkillIds
+        options.selectedSkillIds,
+        options.promptFeatures,
+        options.activeWorkspaceSpace
       ),
       toolNames: options.knownToolNames,
       workspacePolicy: 'ignore',
@@ -63,8 +77,10 @@ class SoloProfile {
       skillMarkdown: contract.skillMarkdown,
       skillDescriptors: this.skillRepository.listSkillsForRole(
         contract.id,
-        options.selectedSkillIds
+        options.selectedSkillIds,
+        options.activeWorkspaceSpace
       ),
+      activeWorkspaceSpace: options.activeWorkspaceSpace,
       enabledToolCategories,
       allowedTools,
       usesCodingContext: false,

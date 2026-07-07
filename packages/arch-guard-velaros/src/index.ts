@@ -203,7 +203,6 @@ function velarosPlugin(options: VelarosPluginOptions = {}) {
           '**/*.test.ts',
           '**/__tests__/**',
           '**/*.d.ts',
-          'src/test/**',
           'src/preload/**',
           'src/renderer/src/i18n/messages/**',
           'packages/ipc/src/contracts.ts',

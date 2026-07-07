@@ -1,7 +1,5 @@
-import { spawnSync } from 'node:child_process'
-import { randomUUID } from 'node:crypto'
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { dirname, resolve } from 'node:path'
+import { existsSync, readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 
 import {
   formatVelarosCliError,
@@ -13,14 +11,12 @@ import {
 import { asRecord as readJsonRecordValue } from '@velaros/core/utils/unknownJsonRecord'
 
 const TaskArtifactRoot = '.velaros/agent-runs'
-const AgentCommandNames = ['help', 'manifest', 'status', 'run', 'verify'] as const
+const AgentCommandNames = ['help', 'manifest', 'status'] as const
 
 const AgentCommandSummaries: Record<(typeof AgentCommandNames)[number], string> = {
   help: 'Show the Agent CLI command surface.',
   manifest: 'Print the built-in Agent CLI manifest.',
   status: 'Read the latest or selected agent task artifact status.',
-  run: 'Run quality gates and write an agent-run artifact.',
-  verify: 'Alias for agent run with the changed-files quality policy.',
 }
 
 const AgentHelp = `VelarOS Agent CLI
@@ -29,8 +25,6 @@ Commands:
   help
   manifest ...
   status --workspace-root <path> [--task-id <id>|--latest] [--full] [--json]
-  run --workspace-root <path> [--policy changed|all] [--json]
-  verify --workspace-root <path> [--json]
 `
 
 export async function runAgentCli(
@@ -87,19 +81,6 @@ export async function runAgentCli(
       })
     }
 
-    if (request.command === 'run' || request.command === 'verify') {
-      const result = executeAgentQualityRun(request.command, request.args, cwd)
-      return formatVelarosCliSuccess({
-        namespace: 'agent',
-        command: request.command,
-        cwd: result.workspaceRoot,
-        durationMs: Date.now() - startedAt,
-        result,
-        json,
-        text: `${result.taskId}: ${result.status}\n`,
-      })
-    }
-
     throw new VelarosCliError('UNKNOWN_COMMAND', `Unknown agent command: ${request.command}`, 2, {
       namespace: 'agent',
       command: request.command,
@@ -133,83 +114,6 @@ interface AgentTaskStatusResult {
   status: string
   taskJsonPath: string
   ledger?: Record<string, unknown>
-}
-
-interface AgentQualityRunResult extends AgentTaskStatusResult {
-  policy: string
-  qualityExitCode: number
-}
-
-function executeAgentQualityRun(
-  command: 'run' | 'verify',
-  args: string[],
-  cwd: string
-): AgentQualityRunResult {
-  const workspaceRoot = resolve(readOption(args, '--workspace-root') ?? cwd)
-  const policy =
-    command === 'verify'
-      ? 'changed'
-      : (readOption(args, '--policy') ?? 'changed').trim().toLowerCase()
-  if (policy !== 'changed' && policy !== 'all') {
-    throw new VelarosCliError('INVALID_ARGUMENT', `Unsupported policy: ${policy}`, 2, { policy })
-  }
-
-  const rootDir = findProjectRoot(workspaceRoot)
-  const qualityArgs = policy === 'all' ? ['--all'] : ['--changed']
-  const qualityResult = spawnSync(process.execPath, ['scripts/quality/run.mjs', ...qualityArgs], {
-    cwd: rootDir,
-    encoding: 'utf8',
-  })
-  const taskId = randomUUID()
-  const taskDir = resolve(workspaceRoot, TaskArtifactRoot, 'tasks', taskId)
-  mkdirSync(taskDir, { recursive: true })
-  const taskJsonPath = resolve(taskDir, 'task.json')
-  const status = qualityResult.status === 0 ? 'passed' : 'failed'
-  const artifact = {
-    schemaVersion: 1,
-    kind: 'velaros.agentRunTask',
-    taskId,
-    workspaceRoot,
-    status,
-    policy,
-    createdAt: new Date().toISOString(),
-    result: {
-      status,
-      qualityExitCode: qualityResult.status ?? 1,
-      stdout: qualityResult.stdout ?? '',
-      stderr: qualityResult.stderr ?? '',
-    },
-  }
-  writeFileSync(taskJsonPath, JSON.stringifyPretty(artifact), 'utf8')
-  writeFileSync(
-    resolve(workspaceRoot, TaskArtifactRoot, 'latest-task.json'),
-    JSON.stringifyPretty({
-        taskId,
-        taskJsonPath: `${TaskArtifactRoot}/tasks/${taskId}/task.json`,
-        updatedAt: new Date().toISOString(),
-      }),
-    'utf8'
-  )
-
-  return {
-    workspaceRoot,
-    taskId,
-    status,
-    taskJsonPath,
-    policy,
-    qualityExitCode: qualityResult.status ?? 1,
-    ledger: artifact,
-  }
-}
-
-function findProjectRoot(startDir: string): string {
-  let currentDir = resolve(startDir)
-  while (true) {
-    if (existsSync(resolve(currentDir, 'package.json'))) return currentDir
-    const parentDir = dirname(currentDir)
-    if (parentDir === currentDir) return startDir
-    currentDir = parentDir
-  }
 }
 
 function readAgentTaskStatus(args: string[], cwd: string): AgentTaskStatusResult {

@@ -62,7 +62,7 @@ export interface UseProviderModelSettingsReturn {
     catalogStatus: ProviderModelCatalogStatus
     catalogError: Nullable<string>
     updateDraft: (nextModel: string) => void
-    commitDraft: () => Nullable<string>
+    commitDraft: (nextModelDraft?: string) => Nullable<string>
     loadSuggestions: () => void
   }
 }
@@ -152,25 +152,19 @@ export function buildProviderSuggestedModelOptions({
   provider,
   currentModel,
   catalog,
-  query,
 }: {
   provider: ChatProviderId
   currentModel: string
   catalog: Nullable<ProviderModelCatalog>
-  query: string
 }): ProviderSuggestedModelOption[] {
   const options: ProviderSuggestedModelOption[] = []
   const seen = new Set<string>()
-  const normalizedQuery = query.trim().toLowerCase()
 
   appendModelOption(options, seen, currentModel)
 
   if (catalog?.provider !== provider) return options
 
   catalog.models.forEach((entry) => {
-    const haystack = `${entry.id} ${entry.label}`.toLowerCase()
-    if (!normalizedQuery.isBlank && !haystack.includes(normalizedQuery)) return
-
     appendModelOption(options, seen, entry.id, entry.label)
   })
 
@@ -415,7 +409,6 @@ export function useProviderModelSettings({
         provider: selectedProvider,
         currentModel: modelDraft,
         catalog: activeModelCatalog,
-        query: modelDraft,
       }),
     [activeModelCatalog, modelDraft, selectedProvider]
   )
@@ -608,17 +601,22 @@ export function useProviderModelSettings({
     setModelDraft(nextModel)
   }, [])
 
-  const commitModelDraft = useCallback((): Nullable<string> => {
-    const nextModel = modelDraft.trim() || getResolvedProviderModel(selectedProvider, undefined)
-    if (nextModel === defaultModel) {
-      setModelDraft(nextModel)
-      return null
-    }
+  const commitModelDraft = useCallback(
+    (nextModelDraft?: string): Nullable<string> => {
+      const nextModel =
+        (nextModelDraft ?? modelDraft).trim() ||
+        getResolvedProviderModel(selectedProvider, undefined)
+      if (nextModel === defaultModel) {
+        setModelDraft(nextModel)
+        return null
+      }
 
-    setModelDraft(nextModel)
-    persistCurrentRuntimeConfig({ defaultModel: nextModel })
-    return nextModel
-  }, [defaultModel, modelDraft, persistCurrentRuntimeConfig, selectedProvider])
+      setModelDraft(nextModel)
+      persistCurrentRuntimeConfig({ defaultModel: nextModel })
+      return nextModel
+    },
+    [defaultModel, modelDraft, persistCurrentRuntimeConfig, selectedProvider]
+  )
 
   const handleApiKeyBlur = useCallback((): void => {
     if (

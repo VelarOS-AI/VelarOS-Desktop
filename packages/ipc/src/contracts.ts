@@ -29,7 +29,6 @@ import type {
   ChatCompactContextResponse,
   ChatContextRetrievalIndexDiagnostics,
   ChatContextRetrievalIndexDiagnosticsRequest,
-  ChatDevSessionUpsertEvent,
   ChatFolderRegistrySnapshot,
   ChatHookProvideGuidanceEvent,
   ChatHookSendTaskEvent,
@@ -64,18 +63,6 @@ import type {
   ChatWorkspaceCrewSessionReconcileRequest,
   CustomAgentMarketCatalog,
   CustomSubAgentDescriptor,
-  DevWorkbenchAbortRunRequest,
-  DevWorkbenchAbortRunResult,
-  DevWorkbenchAppendEventRequest,
-  DevWorkbenchCreateRunRequest,
-  DevWorkbenchEventRecord,
-  DevWorkbenchLedgerChangedEvent,
-  DevWorkbenchRunEventTail,
-  DevWorkbenchRunEventTailRequest,
-  DevWorkbenchRunRecord,
-  DevWorkbenchSnapshot,
-  DevWorkbenchSnapshotRequest,
-  DevWorkbenchUpdateRunRequest,
   ExecutionAbortSubAgentWorkerRequest,
   ExecutionAbortSubAgentWorkerResult,
   ExecutionHasPendingInteractionRequest,
@@ -281,20 +268,6 @@ export interface SystemSetAppResourcePluginEnabledRequest {
   enabled: boolean
 }
 
-export interface DevWorkbenchInitSessionBranchRequest {
-  workspaceRoot: string
-  sessionId: string
-}
-
-export interface SystemWorktreeStatusRequest {
-  workspaceRoot: string
-  sessionId: string
-}
-
-export interface SystemDeleteWorktreeRequest extends SystemWorktreeStatusRequest {
-  force: boolean
-}
-
 export type IpcRequestContracts = {
   [IpcChannel.App_GetVersion]: IpcRequestContract<void, string>
   [IpcChannel.App_OpenChatWindow]: IpcRequestContract<void, void>
@@ -438,35 +411,6 @@ export type IpcRequestContracts = {
     Result<VelarHookCommandResult>
   >
 
-  [IpcChannel.DevWorkbench_CreateRun]: IpcRequestContract<
-    DevWorkbenchCreateRunRequest,
-    Result<DevWorkbenchRunRecord>
-  >
-  [IpcChannel.DevWorkbench_GetSnapshot]: IpcRequestContract<
-    DevWorkbenchSnapshotRequest,
-    Result<DevWorkbenchSnapshot>
-  >
-  [IpcChannel.DevWorkbench_GetRunEventTail]: IpcRequestContract<
-    DevWorkbenchRunEventTailRequest,
-    Result<DevWorkbenchRunEventTail>
-  >
-  [IpcChannel.DevWorkbench_AbortRun]: IpcRequestContract<
-    DevWorkbenchAbortRunRequest,
-    Result<DevWorkbenchAbortRunResult>
-  >
-  [IpcChannel.DevWorkbench_AppendEvent]: IpcRequestContract<
-    DevWorkbenchAppendEventRequest,
-    Result<DevWorkbenchEventRecord>
-  >
-  [IpcChannel.DevWorkbench_UpdateRun]: IpcRequestContract<
-    DevWorkbenchUpdateRunRequest,
-    Result<DevWorkbenchRunRecord>
-  >
-  [IpcChannel.DevWorkbench_InitSessionBranch]: IpcRequestContract<
-    DevWorkbenchInitSessionBranchRequest,
-    Result<void>
-  >
-
   [IpcChannel.Config_Get]: IpcRequestContract<ConfigKeyValue, Result<AppConfigMap[ConfigKeyValue]>>
   [IpcChannel.Config_Set]: IpcRequestContract<
     [key: ConfigKeyValue, value: AppConfigMap[ConfigKeyValue]],
@@ -546,6 +490,7 @@ export type IpcRequestContracts = {
   >
   [IpcChannel.Scheduler_DeleteTask]: IpcRequestContract<string, Result<void>>
   [IpcChannel.Scheduler_RunNow]: IpcRequestContract<string, Result<ScheduledTaskRun>>
+  [IpcChannel.Scheduler_TerminateRun]: IpcRequestContract<string, Result<boolean>>
   [IpcChannel.Scheduler_ListRuns]: IpcRequestContract<
     [taskId: string, limit?: number],
     Result<ScheduledTaskRun[]>
@@ -846,11 +791,6 @@ export type IpcRequestContracts = {
     SystemSessionBackgroundTasksTerminateRequest,
     Result<SystemSessionBackgroundTasksTerminateResult>
   >
-  [IpcChannel.System_GetWorktreeStatus]: IpcRequestContract<
-    SystemWorktreeStatusRequest,
-    Result<{ exists: boolean; merged: boolean }>
-  >
-  [IpcChannel.System_DeleteWorktree]: IpcRequestContract<SystemDeleteWorktreeRequest, Result<void>>
   [IpcChannel.System_AddWorkspaceRoot]: IpcRequestContract<
     SystemWorkspaceRootMutationRequest,
     Result<SystemOverview>
@@ -926,11 +866,9 @@ export type IpcEventContracts = {
   [IpcChannel.App_BackendLogNotification]: IpcEventContract<BackendLogNotificationEvent>
   [IpcChannel.Chat_StreamDelta]: IpcEventContract<ChatStreamDeltaEnvelope>
   [IpcChannel.Chat_StreamEvent]: IpcEventContract<ChatStreamEventEnvelope>
-  [IpcChannel.Chat_DevSessionUpsert]: IpcEventContract<ChatDevSessionUpsertEvent>
   [IpcChannel.Chat_HookSendTask]: IpcEventContract<ChatHookSendTaskEvent>
   [IpcChannel.Chat_HookProvideGuidance]: IpcEventContract<ChatHookProvideGuidanceEvent>
   [IpcChannel.Chat_WorkspaceCrewDebugSnapshotChanged]: IpcEventContract<ChatWorkspaceCrewDebugSnapshotChangedEvent>
-  [IpcChannel.DevWorkbench_LedgerChanged]: IpcEventContract<DevWorkbenchLedgerChangedEvent>
   [IpcChannel.Memory_BackgroundJobFinished]: IpcEventContract<MemoryBackgroundJobFinishedEvent>
   [IpcChannel.Scheduler_TasksChanged]: IpcEventContract<ScheduledTasksChangedEvent>
   [IpcChannel.Workbench_RunCommandOutput]: IpcEventContract<WorkbenchRunCommandOutputEvent>

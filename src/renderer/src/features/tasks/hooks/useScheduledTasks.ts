@@ -28,11 +28,13 @@ export interface UseScheduledTasksReturn {
   updateTask: (input: ScheduledTaskUpdateInput) => Promise<boolean>
   deleteTask: (id: string) => Promise<boolean>
   runNow: (id: string) => Promise<boolean>
+  terminateRun: (id: string) => Promise<boolean>
   listRuns: (taskId: string, limit?: number) => Promise<ScheduledTaskRun[]>
 }
 
 export function useScheduledTasks({ onError }: UseScheduledTasksOptions): UseScheduledTasksReturn {
   const [tasks, setTasks] = useState<ScheduledTask[]>([])
+  const [runningTaskIds, setRunningTaskIds] = useState<ReadonlySet<string>>(() => new Set())
   const [loading, setLoading] = useState(true)
   const mounted = useRef(true)
   const onErrorRef = useRef(onError)
@@ -102,13 +104,40 @@ export function useScheduledTasks({ onError }: UseScheduledTasksOptions): UseSch
 
   const runNow = useCallback(
     async (id: string): Promise<boolean> => {
-      const result = await rendererIpc.scheduler.runScheduledTaskNow(id)
+      setRunningTaskIds((current) => new Set(current).add(id))
+      try {
+        const result = await rendererIpc.scheduler.runScheduledTaskNow(id)
+        if (!result.ok) {
+          onErrorRef.current(AppError.getMessage(result.error))
+          return false
+        }
+        await refresh()
+        return true
+      } finally {
+        setRunningTaskIds((current) => {
+          const next = new Set(current)
+          next.delete(id)
+          return next
+        })
+      }
+    },
+    [refresh]
+  )
+
+  const terminateRun = useCallback(
+    async (id: string): Promise<boolean> => {
+      const result = await rendererIpc.scheduler.terminateScheduledTaskRun(id)
       if (!result.ok) {
         onErrorRef.current(AppError.getMessage(result.error))
         return false
       }
+      setRunningTaskIds((current) => {
+        const next = new Set(current)
+        next.delete(id)
+        return next
+      })
       await refresh()
-      return true
+      return result.data
     },
     [refresh]
   )
@@ -125,5 +154,19 @@ export function useScheduledTasks({ onError }: UseScheduledTasksOptions): UseSch
     []
   )
 
-  return { tasks, loading, refresh, createTask, updateTask, deleteTask, runNow, listRuns }
+  const tasksWithRuntimeState = tasks.map((task) =>
+    runningTaskIds.has(task.id) ? { ...task, running: true } : task
+  )
+
+  return {
+    tasks: tasksWithRuntimeState,
+    loading,
+    refresh,
+    createTask,
+    updateTask,
+    deleteTask,
+    runNow,
+    terminateRun,
+    listRuns,
+  }
 }

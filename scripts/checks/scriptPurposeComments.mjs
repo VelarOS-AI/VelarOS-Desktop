@@ -1,0 +1,130 @@
+#!/usr/bin/env node
+// 用途：检查 scripts 下每个 JS/MJS 脚本的文件类型、用途说明和运行时依赖边界。
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { extname, relative, resolve, sep } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const SCRIPT_DIR = resolve(fileURLToPath(import.meta.url), '..')
+const ROOT_DIR = resolve(SCRIPT_DIR, '../..')
+const SCRIPTS_DIR = resolve(ROOT_DIR, 'scripts')
+const SCRIPT_EXTENSIONS = new Set(['.js', '.mjs'])
+const FORBIDDEN_SCRIPT_EXTENSIONS = new Set(['.ts'])
+const PURPOSE_COMMENT_PATTERN = /^\/\/\s*用途：\S/u
+const CORE_PACKAGE_NAME = '@velaros/core'
+
+function escapeRegExp(value) {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+}
+
+const FORBIDDEN_RUNTIME_PATTERNS = [
+  {
+    pattern: new RegExp(escapeRegExp(`${CORE_PACKAGE_NAME}/extensions`), 'u'),
+    reason: `不得导入 ${CORE_PACKAGE_NAME}/extensions`,
+  },
+  {
+    pattern: new RegExp(escapeRegExp(`${CORE_PACKAGE_NAME}/src/extensions`), 'u'),
+    reason: `不得导入 ${CORE_PACKAGE_NAME}/src/extensions`,
+  },
+  {
+    pattern: /\b(?:String|Number|Array|Boolean|Object)\.prototype\./u,
+    reason: '不得直接改写内建原型',
+  },
+  {
+    pattern: /\bglobalThis\./u,
+    reason: '不得通过 globalThis 接入全局对象',
+  },
+  {
+    pattern: /\.(?:isEmpty|isNotEmpty|isBlank|isPresent)\b/u,
+    reason: '不得依赖 VelarOS 原型扩展属性',
+  },
+]
+
+function normalizePath(filePath) {
+  return relative(ROOT_DIR, filePath).split(sep).join('/')
+}
+
+function collectScriptFiles(directory, results = []) {
+  if (!existsSync(directory)) return results
+
+  for (const entry of readdirSync(directory, { withFileTypes: true })) {
+    const fullPath = resolve(directory, entry.name)
+
+    if (entry.isDirectory()) {
+      collectScriptFiles(fullPath, results)
+      continue
+    }
+
+    if (
+      SCRIPT_EXTENSIONS.has(extname(entry.name)) ||
+      FORBIDDEN_SCRIPT_EXTENSIONS.has(extname(entry.name))
+    ) {
+      results.push(fullPath)
+    }
+  }
+
+  return results
+}
+
+function hasTopPurposeComment(source) {
+  const lines = source.split(/\r?\n/u)
+  let index = lines[0]?.startsWith('#!') ? 1 : 0
+
+  while (index < lines.length && lines[index].trim() === '') index += 1
+
+  return PURPOSE_COMMENT_PATTERN.test(lines[index]?.trim() ?? '')
+}
+
+const scriptFiles = collectScriptFiles(SCRIPTS_DIR).sort((a, b) =>
+  normalizePath(a).localeCompare(normalizePath(b))
+)
+
+const forbiddenTypeScriptFiles = scriptFiles
+  .filter((filePath) => FORBIDDEN_SCRIPT_EXTENSIONS.has(extname(filePath)))
+  .map(normalizePath)
+
+const missingPurposeComments = scriptFiles
+  .filter((filePath) => SCRIPT_EXTENSIONS.has(extname(filePath)))
+  .filter((filePath) => !hasTopPurposeComment(readFileSync(filePath, 'utf8')))
+
+const runtimeBoundaryViolations = scriptFiles
+  .filter((filePath) => SCRIPT_EXTENSIONS.has(extname(filePath)))
+  .flatMap((filePath) => {
+    const source = readFileSync(filePath, 'utf8')
+    return FORBIDDEN_RUNTIME_PATTERNS.filter(({ pattern }) => pattern.test(source)).map(
+      ({ reason }) => `${normalizePath(filePath)}: ${reason}`
+    )
+  })
+
+if (forbiddenTypeScriptFiles.length > 0) {
+  console.error('以下脚本仍使用 TypeScript；scripts 下只能使用 .js/.mjs：')
+  for (const filePath of forbiddenTypeScriptFiles) {
+    console.error(`- ${filePath}`)
+  }
+}
+
+if (missingPurposeComments.length > 0) {
+  console.error('以下脚本缺少顶部用途说明：')
+  for (const filePath of missingPurposeComments) {
+    console.error(`- ${normalizePath(filePath)}`)
+  }
+}
+
+if (runtimeBoundaryViolations.length > 0) {
+  console.error('以下脚本违反运行时依赖边界：')
+  for (const violation of runtimeBoundaryViolations) {
+    console.error(`- ${violation}`)
+  }
+}
+
+if (
+  forbiddenTypeScriptFiles.length > 0 ||
+  missingPurposeComments.length > 0 ||
+  runtimeBoundaryViolations.length > 0
+) {
+  console.error(
+    '\n请使用 .js/.mjs，并在 shebang 后或文件首行添加：// 用途：一句话说明这个脚本做什么。'
+  )
+  process.exit(1)
+}
+
+console.log('OK: scripts 下所有 JS/MJS 脚本都符合文件类型、用途说明和运行时依赖边界。')

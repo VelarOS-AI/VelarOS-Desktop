@@ -123,7 +123,7 @@ class WorkspaceRootService {
 
   /** 在指定 session 上下文中运行回调，深层 workspace 代码可直接读取当前状态。 */
   public runWithSessionContext<T>(sessionId: string, callback: () => T): T {
-    const state = this.ensureSessionState(sessionId)
+    const state = this.getCurrentState(sessionId)
     return this.contextStorage.run(state, callback)
   }
 

@@ -27,6 +27,7 @@ export interface WorkerThreadGuidanceInputProps {
   sessionId: string
   thread: ChatWorkerThread
   onGuidanceSent?: (message: ChatMessage) => void
+  onSendGuidance?: (message: string) => Promise<boolean>
 }
 
 function createGuidanceUserMessage(threadId: string, text: string): ChatMessage {
@@ -44,6 +45,7 @@ export function WorkerThreadGuidanceInput({
   sessionId,
   thread,
   onGuidanceSent,
+  onSendGuidance,
 }: WorkerThreadGuidanceInputProps): Nullable<ReactElement> {
   const { t } = useI18n()
   const [message, setMessage] = useState('')
@@ -57,15 +59,22 @@ export function WorkerThreadGuidanceInput({
 
     setIsSending(true)
     try {
-      const response = Result.unwrap(
-        await rendererIpc.chat.relaySubAgentGuidance({
-          sessionId,
-          threadId: thread.threadId,
-          message: trimmed,
-        })
-      )
-      if (!response.relayed) {
-        throw new AppError('VALIDATION', t('chat.workerThreadGuidanceUnavailable'))
+      if (onSendGuidance) {
+        const relayed = await onSendGuidance(trimmed)
+        if (!relayed) {
+          throw new AppError('VALIDATION', t('chat.workerThreadGuidanceUnavailable'))
+        }
+      } else {
+        const response = Result.unwrap(
+          await rendererIpc.chat.relaySubAgentGuidance({
+            sessionId,
+            threadId: thread.threadId,
+            message: trimmed,
+          })
+        )
+        if (!response.relayed) {
+          throw new AppError('VALIDATION', t('chat.workerThreadGuidanceUnavailable'))
+        }
       }
 
       onGuidanceSent?.(createGuidanceUserMessage(thread.threadId, trimmed))
@@ -79,7 +88,7 @@ export function WorkerThreadGuidanceInput({
     } finally {
       setIsSending(false)
     }
-  }, [isSending, message, onGuidanceSent, sessionId, t, thread])
+  }, [isSending, message, onGuidanceSent, onSendGuidance, sessionId, t, thread])
 
   function handleKeyDown(event: KeyboardEvent<HTMLTextAreaElement>): void {
     if (isComposingRef.current) return

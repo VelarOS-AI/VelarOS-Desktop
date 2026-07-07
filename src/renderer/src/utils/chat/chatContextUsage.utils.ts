@@ -57,6 +57,8 @@ export interface ResolveChatContextUsageIndicatorActionStateInput {
   isCompacting: boolean
 }
 
+const MinimumVisibleContextUsageRingPercent = 3
+
 interface BuildChatContextUsageArgs {
   messages: ChatMessage[]
   turnContexts: ChatTurnContextSnapshot[]
@@ -150,6 +152,7 @@ function mapRuntimeContextUsageEstimate(
 ): ContextUsageEstimate {
   const tokenPercent = estimate.tokenPercent
   const payloadPercent = estimate.payloadPercent
+  const percent = estimate.percent
 
   return {
     estimatedTokens: estimate.estimatedTokens,
@@ -159,7 +162,7 @@ function mapRuntimeContextUsageEstimate(
     reservedOutputTokens: estimate.reservedOutputTokens,
     tokenPercent,
     payloadPercent,
-    percent: tokenPercent,
+    percent,
   }
 }
 
@@ -172,11 +175,23 @@ function resolveChatContextUsageTone(percent: number): ChatContextUsageTone {
 }
 
 export function formatChatContextUsagePercent(percent: number): string {
+  if (percent > 0 && percent < 0.1) return '<0.1%'
+
   if (percent >= 100) return `${Math.round(percent)}%`
 
   if (percent >= 10) return `${Math.round(percent)}%`
 
   return `${percent.toFixed(1)}%`
+}
+
+export function formatChatContextUsageRingProgress(percent: number): string {
+  const clampedPercent = Math.min(100, Math.max(0, percent))
+  const visiblePercent =
+    clampedPercent > 0 && clampedPercent < MinimumVisibleContextUsageRingPercent
+      ? MinimumVisibleContextUsageRingPercent
+      : clampedPercent
+
+  return `${visiblePercent}%`
 }
 
 export function buildChatContextUsageDisplayMetrics(

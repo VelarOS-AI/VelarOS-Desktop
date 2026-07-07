@@ -12,7 +12,7 @@ import type { SkillFileStore } from './SkillFileStore'
 /**
  * 远端 manifest 条目：
  * `{ skills: [{ id, name, description, version, file, sha256? }] }`
- * 由 scripts/packageSkillMarket.mjs 生成，托管在 market base 下。
+ * 由 scripts/build/packageSkillMarket.mjs 生成，托管在 market base 下。
  */
 interface RemoteSkillEntry {
   id: string

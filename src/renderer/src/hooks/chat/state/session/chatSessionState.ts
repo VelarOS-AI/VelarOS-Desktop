@@ -20,6 +20,10 @@ export {
   rewindSessionBeforeMessage,
   serializeMessages,
 } from './chatSessionMessageState'
+export type {
+  SidebarFolderMemberMovePlacement,
+  SidebarFolderMemberMoveRequest,
+} from './chatSessionPersistence'
 export {
   applyWorkspacePayloadSnapshotToSession,
   buildPersistableSessionWorkspacePayloads,
@@ -43,6 +47,7 @@ export {
   rewindSessionWorkspaceContextBeforeMessage,
   selectFolderMemberSession,
   selectOrCreateFolderMemberSession,
+  selectOrCreateFolderMemoryMember,
   serializeSessionForDisk,
   sessionNeedsWorkspacePayloadHydration,
   setSidebarFolderMemberPinned,
@@ -51,10 +56,6 @@ export {
   updateActiveSession,
   updateSession,
   updateSessionWorkspaceContext,
-} from './chatSessionPersistence'
-export type {
-  SidebarFolderMemberMovePlacement,
-  SidebarFolderMemberMoveRequest,
 } from './chatSessionPersistence'
 export {
   appendAssistantRaw,

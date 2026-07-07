@@ -27,7 +27,7 @@ export type ModelProviderAdapterKind =
   | 'anthropic-sdk'
   | 'google-sdk'
   | 'deepseek-sdk'
-  | 'airjelly-gateway'
+  | 'provider-script'
   | 'custom-js'
 
 export type ModelProviderValidationKind =
@@ -35,7 +35,7 @@ export type ModelProviderValidationKind =
   | 'openai-compatible-models'
   | 'anthropic-models'
   | 'google-models'
-  | 'airjelly-agent-config'
+  | 'provider-script'
   | 'custom-adapter-source'
 
 export interface ModelProviderOperationalManifest {
@@ -202,8 +202,7 @@ const BaseModelProviderOperationalManifests = [
     id: 'freellmapi',
     label: 'OpenAI-compatible Gateway',
     defaultBaseURL: OpenAICompatibleGatewayDefaultBaseURL,
-    description:
-      '连接任意 OpenAI-compatible 聚合网关或本地服务，默认示例地址兼容本机 FreeLLMAPI。',
+    description: '连接任意 OpenAI-compatible 聚合网关或本地服务，默认示例地址兼容本机 FreeLLMAPI。',
     defaultApiKeyEnv: 'OPENAI_COMPATIBLE_GATEWAY_API_KEY',
     adapterKind: 'openai-compatible',
     validationKind: 'openai-compatible-models',
@@ -227,8 +226,8 @@ const BaseModelProviderOperationalManifests = [
     defaultApiKey: 'airjelly-dev',
     apiKeyOptional: true,
     enabledByDefault: true,
-    adapterKind: 'airjelly-gateway',
-    validationKind: 'airjelly-agent-config',
+    adapterKind: 'provider-script',
+    validationKind: 'provider-script',
   },
 ] as const satisfies readonly ModelProviderOperationalManifest[]
 

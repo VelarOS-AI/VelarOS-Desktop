@@ -1,3 +1,4 @@
+// 用途：集中登记 root 和 package scripts 的分类、受众和说明元数据。
 const CATEGORY_LABELS = {
   dev: 'dev',
   quality: 'quality',
@@ -28,7 +29,7 @@ const PACKAGE_ROLE_HINTS = {
   '@velaros/arch-guard-velaros': 'VelarOS 项目专属 arch-guard 插件和旧入口兼容桥。',
   '@velaros/browser-runtime': '基于 Electron 的浏览器自动化运行时基础能力。',
   '@velaros/browser-tools': '浏览器 Agent 工具集合。',
-  '@velaros/cli': 'VelarOS 统一命令行门面，内置路由 workspace/system/browser/office/memory/quality/agent。',
+  '@velaros/cli': 'VelarOS 统一命令行门面，内置路由 workspace/system/browser/office/memory/agent。',
   '@velaros/core': '共享契约、错误、常量和运行时工具。',
   '@velaros/ipc': '桌面 IPC channel、类型契约和 renderer IPC surface。',
   '@velaros/memory': '记忆、知识召回和上下文工具集合。',
@@ -95,6 +96,16 @@ const ROOT_SCRIPT_METADATA = {
     audience: AUDIENCE_LABELS.release,
     summary: '先跑完整根门禁，再构建 Electron 应用。',
   },
+  'plugins:archive': {
+    category: CATEGORY_LABELS.packaging,
+    audience: AUDIENCE_LABELS.release,
+    summary: '把已构建的资源插件 runtime 打包成插件市场分发产物。',
+  },
+  'skills:archive': {
+    category: CATEGORY_LABELS.packaging,
+    audience: AUDIENCE_LABELS.release,
+    summary: '把 skills-market 内容打包成应用内技能市场分发产物。',
+  },
   'scripts:help': {
     category: CATEGORY_LABELS.docs,
     audience: AUDIENCE_LABELS.daily,
@@ -108,12 +119,24 @@ const ROOT_SCRIPT_METADATA = {
   'context:replay': {
     category: CATEGORY_LABELS.test,
     audience: AUDIENCE_LABELS.ai,
-    summary: '汇总 context attention route-only replay JSONL，输出 token、保留率和 validator 指标。',
+    summary:
+      '汇总 context attention route-only replay JSONL，输出 token、保留率和 validator 指标。',
   },
   'context:benchmark': {
     category: CATEGORY_LABELS.test,
     audience: AUDIENCE_LABELS.ai,
-    summary: '运行 context attention benchmark manifest，校验 token、保留率、validator 和 case 期望。',
+    summary:
+      '运行 context attention benchmark manifest，校验 token、保留率、validator 和 case 期望。',
+  },
+  'analyze:tools': {
+    category: CATEGORY_LABELS.maintenance,
+    audience: AUDIENCE_LABELS.packageMaintainer,
+    summary: '离线统计本机聊天存档里的工具调用、成功率和失败原因。',
+  },
+  hooks: {
+    category: CATEGORY_LABELS.dev,
+    audience: AUDIENCE_LABELS.rare,
+    summary: '运行 Velar hooks CLI，用于本机对话、工作区成员和运行态调试。',
   },
   'component-library:api': {
     category: CATEGORY_LABELS.componentLibrary,
@@ -138,17 +161,23 @@ const ROOT_SCRIPT_METADATA = {
   check: {
     category: CATEGORY_LABELS.quality,
     audience: AUDIENCE_LABELS.release,
-    summary: '运行完整仓库验证门禁。',
+    summary: '运行完整仓库门禁：组件库、架构检查、脚本检查、migration、lint 和 typecheck。',
   },
   'release:1.0': {
     category: CATEGORY_LABELS.quality,
     audience: AUDIENCE_LABELS.release,
-    summary: '运行 1.0 发布门禁：全仓类型检查、workspace 1.0 preflight、当前差异架构检查和 diff 空白检查。',
+    summary:
+      '运行 1.0 发布门禁：全仓类型检查、workspace 1.0 preflight、当前差异架构检查和 diff 空白检查。',
   },
   'check:component-library': {
     category: CATEGORY_LABELS.componentLibrary,
     audience: AUDIENCE_LABELS.ai,
     summary: '只运行组件库验证门禁。',
+  },
+  'check:scripts': {
+    category: CATEGORY_LABELS.quality,
+    audience: AUDIENCE_LABELS.ai,
+    summary: '验证 scripts 下所有 JS/MJS 脚本都有用途说明，且不接入原型扩展或全局对象。',
   },
   'arch-guard:velaros-plugin-build': {
     category: CATEGORY_LABELS.architecture,
@@ -224,46 +253,6 @@ const ROOT_SCRIPT_METADATA = {
     category: CATEGORY_LABELS.typecheck,
     audience: AUDIENCE_LABELS.ai,
     summary: '同时运行 Node 和 renderer 类型检查。',
-  },
-  test: {
-    category: CATEGORY_LABELS.test,
-    audience: AUDIENCE_LABELS.ai,
-    summary: '运行完整测试：先跑 App 纯逻辑测试，再跑各 package 自带测试。',
-  },
-  'test:app': {
-    category: CATEGORY_LABELS.test,
-    audience: AUDIENCE_LABELS.internal,
-    summary: '内部命令（经 scripts:run / 控制台调用）：用 Bun 跑 src/test 下的 App 测试（走源码解析，不构建 package）。',
-  },
-  'test:tools:matrix': {
-    category: CATEGORY_LABELS.test,
-    audience: AUDIENCE_LABELS.ai,
-    summary: '内部命令（经 scripts:run / 控制台调用）：以 AI 可见工具面、package CLI 和 host-required 错误码复验 Agent 工具链。',
-  },
-  'test:packages': {
-    category: CATEGORY_LABELS.test,
-    audience: AUDIENCE_LABELS.internal,
-    summary: '内部命令（经 scripts:run / 控制台调用）：先构建共享 dist 依赖，再委托各发布型 package 自己的 test 脚本验证发布产物。',
-  },
-  'test:eval:mock': {
-    category: CATEGORY_LABELS.test,
-    audience: AUDIENCE_LABELS.internal,
-    summary: '内部命令（经 scripts:run / 控制台调用）：运行确定性 Agent eval（录制-回放，不调用真实模型，零成本，PR 阻塞）。',
-  },
-  'eval:dry-run': {
-    category: CATEGORY_LABELS.test,
-    audience: AUDIENCE_LABELS.internal,
-    summary: '内部命令（经 scripts:run / 控制台调用）：真模型 eval 的预演，估算预算上限，不调用模型、不花钱。',
-  },
-  'eval:real': {
-    category: CATEGORY_LABELS.test,
-    audience: AUDIENCE_LABELS.internal,
-    summary: '内部命令（经 scripts:run / 控制台调用）：真模型 nightly eval（默认 AirJelly），默认拒跑，必须人工同意 + 预算闸门通过才执行。',
-  },
-  'quality:console': {
-    category: CATEGORY_LABELS.quality,
-    audience: AUDIENCE_LABELS.daily,
-    summary: '启动本地网页质量控制台（Light 主题）：按分类列出全部已注册命令+中文说明，点击运行任意命令/套件（含付费），可实时看输出并手动终止。',
   },
   'rebuild:native': {
     category: CATEGORY_LABELS.install,
@@ -375,7 +364,8 @@ const PACKAGE_SCRIPT_OVERRIDES = {
     'preflight:1.0': {
       category: CATEGORY_LABELS.quality,
       audience: AUDIENCE_LABELS.release,
-      summary: '运行 workspace 1.0 发布门禁：包测试、eval、schema 契约预算、工具文件架构检查和 diff 空白检查。',
+      summary:
+        '运行 workspace 1.0 发布门禁：包测试、eval、schema 契约预算、工具文件架构检查和 diff 空白检查。',
     },
   },
   '@velaros/ui': {

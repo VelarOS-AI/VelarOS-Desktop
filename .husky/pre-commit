@@ -1,4 +1,4 @@
 #!/usr/bin/env sh
 set -eu
 
-node scripts/preCommitFix.mjs
+node scripts/maintenance/preCommitFix.mjs

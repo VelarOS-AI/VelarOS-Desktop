@@ -6,7 +6,7 @@
 
 - `src/main/bootstrap/**` 只做对象图装配和生命周期。
 - `src/main/{chat,config,knowledge,memory,model,system,tools,workspace}/**` 放 Electron main 侧应用 façade、IPC、runtime glue 和宿主上下文。
-- `src/main/execution/devWorkbench/**` 提供开发工作台运行/验证账本（文件态 `.velaros/agent-runs/`）与 session worktree 生命周期；外部 Agent 通过 `velaros agent` / `velaros quality` CLI 驱动质量门禁，不再使用 HTTP 网关或 aiManager 命名。
+- `src/main/execution/devWorkbench/**` 提供开发工作台运行/验证账本（文件态 `.velaros/agent-runs/`）与 session worktree 生命周期；外部 Agent 通过 `velaros agent` CLI 读取运行 artifact，不再使用 HTTP 网关、aiManager 命名或旧 quality runner。
 - 通用能力优先进入 `packages/*`，确保未来可以作为 npm 包独立安装。
 - `src/main/agent/**` 保留宿主装配、角色、skills、ToolContext bridge；通用 loop、history、tool executor、prompt、team helper 放 `packages/agent-runtime`。
 - 工具集合按真实能力来源聚合，不再为每个 package 留 main 桥接文件。
@@ -57,7 +57,7 @@ src/main/execution/devWorkbench/
 src/renderer/src/features/devWorkbench/
 ```
 
-提供 dev 会话下的完整聊天能力 + 轻量运行/验证账本。已移除 selfIteration / aiManager / AppTaskServer HTTP 网关；外部控制统一走 `velaros agent` / `velaros quality` CLI 与 `.velaros/agent-runs/` artifact 桥。
+提供 dev 会话下的完整聊天能力 + 轻量运行/验证账本。已移除 selfIteration / aiManager / AppTaskServer HTTP 网关；外部观测统一走 `velaros agent` CLI 与 `.velaros/agent-runs/` artifact 桥。
 
 ## Packages
 

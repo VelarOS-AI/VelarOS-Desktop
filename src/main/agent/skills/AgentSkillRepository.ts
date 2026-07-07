@@ -1,4 +1,5 @@
-import type { AgentRoleId, AgentSkillDescriptor } from '@velaros/core/types'
+import type { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
+import type { AgentRoleId, AgentSkillDescriptor, ChatPromptFeatureId } from '@velaros/core/types'
 
 import type { AgentSkillDefinition, AgentSkillProvider } from './AgentSkillProvider'
 
@@ -8,7 +9,7 @@ import type { AgentSkillDefinition, AgentSkillProvider } from './AgentSkillProvi
  * 技能合并规则：
  *  - 多个供应方注册同一技能时，后注册者覆盖先注册者，重载顺序按供应方数组。
  *  - 可见性（Claude Code 同款）：descriptor 对角色始终可见、全文可随时 tool_read 按需读取；
- *    但**全文注入系统提示**仍需内置身份或出现在已选技能集合里（/ 手动选中）。
+ *    但普通 skill 命中后只注入 skill:<id> 链接，正文不直接进入系统提示。
  *  - 输出按优先级升序加标识字母序排序，保证提示结构稳定，利于缓存。
  *
  * 每次按角色列出技能或读取技能文档时都会重载，
@@ -43,19 +44,40 @@ class AgentSkillRepository {
   /** 角色可见的技能 descriptor（不含全文）；不按选中过滤，模型据此按需 tool_read。 */
   public listSkillsForRole(
     roleId: AgentRoleId,
-    _selectedSkillIds: string[] = []
+    _selectedSkillIds: string[] = [],
+    workspaceSpace?: WorkspaceSpaceKind
   ): AgentSkillDescriptor[] {
     this.reloadIfNeeded()
-    return this.getDefinitionsForRole(roleId).map((skill) => this.toDescriptor(skill))
+    return this.getDefinitionsForRole(roleId, workspaceSpace).map((skill) =>
+      this.toDescriptor(skill)
+    )
   }
 
-  /** 注入系统提示的全文：内置技能始终注入，其余需被 / 选中。 */
-  public getSkillMarkdownForRole(roleId: AgentRoleId, selectedSkillIds: string[] = []): string {
+  /** 注入系统提示的技能段：角色身份技能注入全文，普通 skill 命中后只注入读取链接。 */
+  public getSkillMarkdownForRole(
+    roleId: AgentRoleId,
+    selectedSkillIds: string[] = [],
+    promptFeatures: readonly ChatPromptFeatureId[] = [],
+    workspaceSpace?: WorkspaceSpaceKind
+  ): string {
     this.reloadIfNeeded()
     const selected = new Set(selectedSkillIds.map((id) => id.trim()).filter(Boolean))
-    return this.getDefinitionsForRole(roleId)
-      .filter((skill) => skill.sourceKind === 'builtin' || selected.has(skill.id))
-      .map((skill) => skill.markdown.trim())
+    const featureSet = new Set(promptFeatures)
+    const fullMarkdown: string[] = []
+    const linkedSkills: AgentSkillDefinition[] = []
+
+    for (const skill of this.getDefinitionsForRole(roleId, workspaceSpace)) {
+      if (this.shouldInjectFullMarkdown(skill)) {
+        fullMarkdown.push(skill.markdown.trim())
+        continue
+      }
+
+      if (selected.has(skill.id) || this.hasAutoInjectPromptFeature(skill, featureSet)) {
+        linkedSkills.push(skill)
+      }
+    }
+
+    return [...fullMarkdown, this.formatLinkedSkillPrompt(linkedSkills)]
       .filter(Boolean)
       .join('\n\n')
   }
@@ -64,13 +86,14 @@ class AgentSkillRepository {
   public readSkillForRole(
     roleId: AgentRoleId,
     skillId: string,
-    _selectedSkillIds: string[] = []
+    _selectedSkillIds: string[] = [],
+    workspaceSpace?: WorkspaceSpaceKind
   ): Nullable<AgentSkillDefinition> {
     this.reloadIfNeeded()
     const normalizedId = skillId.trim()
     if (!normalizedId) return null
 
-    const skill = this.getDefinitionsForRole(roleId).find(
+    const skill = this.getDefinitionsForRole(roleId, workspaceSpace).find(
       (candidate) => candidate.id === normalizedId
     )
     return skill ? { ...skill } : null
@@ -127,15 +150,68 @@ class AgentSkillRepository {
     }
   }
 
-  private getDefinitionsForRole(roleId: AgentRoleId): AgentSkillDefinition[] {
+  private getDefinitionsForRole(
+    roleId: AgentRoleId,
+    workspaceSpace?: WorkspaceSpaceKind
+  ): AgentSkillDefinition[] {
     return [...(this.roleSkillIds.get(roleId) ?? [])]
       .map((skillId) => this.skillsById.get(skillId))
       .filter((skill): skill is AgentSkillDefinition => !!skill)
+      .filter((skill) => this.isSkillVisibleInWorkspace(skill, workspaceSpace))
       .sort((left, right) => left.priority - right.priority || left.id.localeCompare(right.id))
   }
 
+  private isSkillVisibleInWorkspace(
+    skill: AgentSkillDefinition,
+    workspaceSpace?: WorkspaceSpaceKind
+  ): boolean {
+    const allowedSpaces = skill.workspaceSpaces ?? []
+    if (allowedSpaces.isEmpty) return true
+    if (!workspaceSpace) return true
+    return allowedSpaces.includes(workspaceSpace)
+  }
+
+  private hasAutoInjectPromptFeature(
+    skill: AgentSkillDefinition,
+    promptFeatures: ReadonlySet<ChatPromptFeatureId>
+  ): boolean {
+    return !!skill.autoInjectPromptFeatures?.some((feature) => promptFeatures.has(feature))
+  }
+
+  private shouldInjectFullMarkdown(skill: AgentSkillDefinition): boolean {
+    return !!skill.autoInject && skill.id.startsWith('builtin-role:')
+  }
+
+  private formatLinkedSkillPrompt(skills: readonly AgentSkillDefinition[]): string {
+    if (skills.isEmpty) return ''
+
+    const lines = [
+      '# 命中 Skill',
+      '',
+      '以下 Skill 与当前请求匹配，但正文不会直接注入上下文；需要使用时调用 tool_read 读取：',
+    ]
+
+    for (const skill of skills) {
+      const description = skill.description?.replace(/\s+/gu, ' ').trim()
+      lines.push(
+        description
+          ? `- skill:${skill.id}：${skill.label}。${description}`
+          : `- skill:${skill.id}：${skill.label}`
+      )
+    }
+
+    lines.push('', '读取格式：tool_read({ ids: ["skill:<id>"], detail: "full" })')
+    return lines.join('\n')
+  }
+
   private toDescriptor(skill: AgentSkillDefinition): AgentSkillDescriptor {
-    const { markdown: _markdown, ...descriptor } = skill
+    const {
+      markdown: _markdown,
+      autoInject: _autoInject,
+      autoInjectPromptFeatures: _autoInjectPromptFeatures,
+      workspaceSpaces: _workspaceSpaces,
+      ...descriptor
+    } = skill
     return descriptor
   }
 }

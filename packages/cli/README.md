@@ -2,7 +2,7 @@
 
 ## Responsibility
 
-`@velaros/cli` owns the unified VelarOS command-line entrypoint. It routes workspace, system, browser, office, memory, quality, and agent commands to their package-specific CLI runners or project runners.
+`@velaros/cli` owns the unified VelarOS command-line entrypoint. It routes workspace, system, browser, office, memory, and agent commands to their package-specific CLI runners or project runners.
 
 ## Public Imports
 

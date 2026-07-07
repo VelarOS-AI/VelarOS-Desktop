@@ -1,22 +1,30 @@
 /**
  * ScheduledTaskProposalCard — 对话内「创建定时任务」可编辑确认卡。
  *
- * 模型通过 propose_scheduled_task 工具预填一个 {@link ScheduledTaskProposal}，这里用**我方稳定表单控件**
- * （非任意 HTML）渲染成可复核/修改的卡片：名称、提示词、调度（每天/间隔/RRULE + 自然语言生成）、工作区。
- * 只有用户点「创建」才通过既有 scheduler IPC 真正创建任务，创建成功后卡片切到成功态。
+ * 模型通过 propose_scheduled_task 工具预填一个 {@link ScheduledTaskProposal}，这里复用
+ * 任务页的 ScheduledTaskComposerBody。ScheduledTaskComposerBody renders ComposerModelRunSelector，
+ * 所以聊天页创建入口和任务页弹窗共享同一套模型/思考深度/工作区控件。
  */
 import { memo, type ReactElement, useMemo, useState } from 'react'
-import { CalendarCheckIcon, CheckCircleIcon, FolderOpenIcon } from '@phosphor-icons/react'
+import { CalendarCheckIcon, CheckCircleIcon } from '@phosphor-icons/react'
 
+import { normalizePromptFeatures } from '@velaros/core/constants/promptFeatures'
+import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import { AppError } from '@velaros/core/error'
-import { Result } from '@velaros/core/result'
-import type { ContentBlock } from '@velaros/core/types'
+import type {
+  ChatPromptFeatureId,
+  ChatProviderId,
+  ContentBlock,
+  ReasoningLevel,
+} from '@velaros/core/types'
 import { Button } from '@velaros/ui/primitives/buttons/Button'
-import { Input } from '@velaros/ui/primitives/forms/Input'
-import { Textarea } from '@velaros/ui/primitives/forms/Textarea'
 
 import { InteractionSuggestionCard } from '@components/business/chat'
-import { ScheduleDraftFields } from '@features/tasks/components/ScheduleDraftFields'
+import {
+  buildScheduledTaskAttachmentPayload,
+  isScheduledTaskExecutionTargetSubmittable,
+  ScheduledTaskComposerBody,
+} from '@features/tasks/components/ScheduledTaskComposerDialog'
 import {
   formDraftToSchedule,
   isScheduleDraftSubmittable,
@@ -31,21 +39,34 @@ import styles from '@/styles/features/tasks/TasksPage.module.css'
 
 const cx = StyleUtils.bindCx(styles)
 
+const DefaultReasoningLevel: ReasoningLevel = 'medium'
+
 function ScheduledTaskProposalCardInner({
   block,
 }: {
   block: Extract<ContentBlock, { type: 'scheduled-task-proposal' }>
 }): ReactElement {
-  const { t } = useI18n()
+  const { t, locale } = useI18n()
   const { proposal } = block
   const seeded = useMemo(() => proposalToScheduleDraft(proposal), [proposal])
 
   const [name, setName] = useState(proposal.name)
   const [prompt, setPrompt] = useState(proposal.prompt)
+  const [space, setSpace] = useState<WorkspaceSpaceKind>(inferProposalSpace(proposal))
   const [workspaceRoot, setWorkspaceRoot] = useState(proposal.workspaceRoot ?? '')
+  const [browserUrl, setBrowserUrl] = useState(proposal.browserUrl ?? '')
+  const [provider, setProvider] = useState<Nullable<ChatProviderId>>(proposal.provider ?? null)
+  const [model, setModel] = useState(proposal.model ?? '')
+  const [reasoningLevel, setReasoningLevel] = useState<ReasoningLevel>(
+    proposal.reasoningLevel ?? DefaultReasoningLevel
+  )
+  const [promptFeatures, setPromptFeatures] = useState<ChatPromptFeatureId[]>(
+    normalizePromptFeatures(proposal.promptFeatures ?? [])
+  )
+  const [goalMode, setGoalMode] = useState(proposal.goalMode === true)
+  const [files, setFiles] = useState<File[]>([])
   const [draft, setDraft] = useState<ScheduleFormDraft>(seeded.draft)
   const [submitting, setSubmitting] = useState(false)
-  const [pickingWorkspaceRoot, setPickingWorkspaceRoot] = useState(false)
   const [error, setError] = useState<Nullable<string>>(null)
   const [created, setCreated] = useState(false)
 
@@ -57,6 +78,7 @@ function ScheduledTaskProposalCardInner({
     !name.trim().isBlank &&
     !prompt.trim().isBlank &&
     isScheduleDraftSubmittable(draft) &&
+    isScheduledTaskExecutionTargetSubmittable(space, workspaceRoot, browserUrl) &&
     !submitting
 
   const handleCreate = async (): Promise<void> => {
@@ -64,11 +86,20 @@ function ScheduledTaskProposalCardInner({
     setSubmitting(true)
     setError(null)
     try {
+      const attachmentPayload = await buildScheduledTaskAttachmentPayload(prompt.trim(), files, locale)
       const result = await rendererIpc.scheduler.createScheduledTask({
         name: name.trim(),
         prompt: prompt.trim(),
         schedule: formDraftToSchedule(draft),
+        space,
         workspaceRoot: workspaceRoot.trim() || null,
+        browserUrl: space === WorkspaceSpaceKind.Browser ? browserUrl.trim() : null,
+        provider,
+        model: model.trim() || null,
+        reasoningLevel,
+        promptFeatures: normalizePromptFeatures(promptFeatures),
+        goalMode,
+        ...attachmentPayload,
       })
       if (!result.ok) {
         setError(AppError.getMessage(result.error))
@@ -79,22 +110,6 @@ function ScheduledTaskProposalCardInner({
       setError(AppError.getMessage(createError))
     } finally {
       setSubmitting(false)
-    }
-  }
-
-  const handlePickWorkspaceRoot = async (): Promise<void> => {
-    if (submitting || pickingWorkspaceRoot) return
-    setPickingWorkspaceRoot(true)
-    setError(null)
-    try {
-      const selectedPath = Result.unwrap(await rendererIpc.workspace.pickDirectory())
-      const normalizedPath = selectedPath?.trim()
-      if (!normalizedPath) return
-      setWorkspaceRoot(normalizedPath)
-    } catch (pickError) {
-      setError(AppError.getMessage(pickError))
-    } finally {
-      setPickingWorkspaceRoot(false)
     }
   }
 
@@ -115,77 +130,67 @@ function ScheduledTaskProposalCardInner({
       description={t('chat.scheduledTaskCardDescription')}
     >
       <div className={cx('proposalForm')}>
-        <div className={cx('formField')}>
-          <label className={cx('formLabel')} htmlFor={`proposal-${proposal.id}-name`}>
-            {t('tasksPage.fieldName')}
-          </label>
-          <Input
-            id={`proposal-${proposal.id}-name`}
-            value={name}
-            disabled={submitting}
-            placeholder={t('tasksPage.fieldNamePlaceholder')}
-            onChange={(event) => setName(event.target.value)}
-          />
-        </div>
-
-        <div className={cx('formField')}>
-          <label className={cx('formLabel')} htmlFor={`proposal-${proposal.id}-prompt`}>
-            {t('tasksPage.fieldPrompt')}
-          </label>
-          <Textarea
-            id={`proposal-${proposal.id}-prompt`}
-            value={prompt}
-            rows={3}
-            disabled={submitting}
-            placeholder={t('tasksPage.fieldPromptPlaceholder')}
-            onChange={(event) => setPrompt(event.target.value)}
-          />
-        </div>
-
-        <div className={cx('formField')}>
-          <span className={cx('formLabel')}>{t('tasksPage.fieldSchedule')}</span>
-          <ScheduleDraftFields
-            draft={draft}
-            onChange={updateDraft}
-            idPrefix={`proposal-${proposal.id}`}
-            disabled={submitting}
-            initialNlInput={seeded.initialNlInput}
-          />
-        </div>
-
-        <div className={cx('formField')}>
-          <label className={cx('formLabel')} htmlFor={`proposal-${proposal.id}-workspace`}>
-            {t('tasksPage.fieldWorkspaceRoot')}
-          </label>
-          <div className={cx('workspaceDirectoryPicker')}>
+        <ScheduledTaskComposerBody
+          idPrefix={`proposal-${proposal.id}`}
+          name={name}
+          prompt={prompt}
+          draft={draft}
+          space={space}
+          workspaceRoot={workspaceRoot}
+          browserUrl={browserUrl}
+          provider={provider}
+          model={model}
+          reasoningLevel={reasoningLevel}
+          promptFeatures={promptFeatures}
+          goalMode={goalMode}
+          files={files}
+          disabled={submitting}
+          initialNlInput={seeded.initialNlInput}
+          actions={
             <Button
-              id={`proposal-${proposal.id}-workspace`}
-              variant="outline"
-              size="sm"
-              disabled={submitting || pickingWorkspaceRoot}
-              className={cx(
-                'workspaceDirectoryValue',
-                workspaceRoot.trim().isBlank && 'workspaceDirectoryPlaceholder'
-              )}
-              onClick={() => void handlePickWorkspaceRoot()}
+              disabled={!canSubmit}
+              onClick={() => void handleCreate()}
+              className={cx('scheduledTaskCardCreateFromChat')}
             >
-              <FolderOpenIcon size={16} />
-              <span>{workspaceRoot.trim() || t('tasksPage.fieldWorkspaceRootPlaceholder')}</span>
+              {t('tasksPage.createTask')}
             </Button>
-          </div>
-        </div>
+          }
+          onNameChange={setName}
+          onPromptChange={setPrompt}
+          onDraftChange={updateDraft}
+          onSpaceChange={setSpace}
+          onWorkspaceRootChange={setWorkspaceRoot}
+          onBrowserUrlChange={setBrowserUrl}
+          onModelSelectionChange={(nextProvider, nextModel) => {
+            setProvider(nextProvider)
+            setModel(nextModel)
+          }}
+          onReasoningLevelChange={setReasoningLevel}
+          onPromptFeaturesChange={setPromptFeatures}
+          onGoalModeChange={setGoalMode}
+          onFilesChange={setFiles}
+        />
 
         {isPresent(error) && (
           <span className={cx('rruleHint', 'rruleHintWarning')}>{error}</span>
         )}
-
-        <div className={cx('formActions')}>
-          <Button disabled={!canSubmit} onClick={() => void handleCreate()}>
-            {t('tasksPage.createTask')}
-          </Button>
-        </div>
       </div>
     </InteractionSuggestionCard>
+  )
+}
+
+function inferProposalSpace(proposal: {
+  space?: Nullable<WorkspaceSpaceKind>
+  browserUrl?: Nullable<string>
+  workspaceRoot?: Nullable<string>
+}): WorkspaceSpaceKind {
+  return (
+    proposal.space ??
+    (proposal.browserUrl
+      ? WorkspaceSpaceKind.Browser
+      : proposal.workspaceRoot
+        ? WorkspaceSpaceKind.Project
+        : WorkspaceSpaceKind.Project)
   )
 }
 

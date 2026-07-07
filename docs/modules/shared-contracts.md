@@ -4,7 +4,6 @@
 
 - 代码目录：`src/shared/**`
 - 上游/下游：main、preload、renderer 都可依赖
-- 相关测试：`src/test/shared/**`
 
 ## 职责
 
@@ -52,12 +51,10 @@ shared DTO / constants
 - 新增 stream event：改 `@velaros/ipc` event contract、main 发送、renderer 消费。
 - 新增工具展示类型：改 `constants/toolRendering.ts` 和 renderer 展示。
 
-## 测试锚点
+## 验证锚点
 
-- `src/test/shared/error.test.ts`
-- `src/test/shared/extensions.test.ts`
-- `src/test/shared/utils/**`
-- `src/test/shared/constants/**`
+- `bun run scripts:run check:architecture`
+- `bun run typecheck`
 
 ## 常见风险
 

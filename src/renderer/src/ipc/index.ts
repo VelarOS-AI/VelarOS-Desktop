@@ -59,51 +59,6 @@ function onIpc<C extends IpcEventChannel>(
   return packageOn(channel, (_event, payload) => listener(payload as IpcEventPayload<C>))
 }
 
-const devWorkbenchWorkspaceIpc = {
-  getDevelopmentWorkspaceRoot: () => invokeIpc(IpcChannel.System_GetDevelopmentWorkspaceRoot),
-  captureWindow: () => invokeIpc(IpcChannel.System_CaptureWindow),
-  initSessionBranch: (request) => invokeIpc(IpcChannel.DevWorkbench_InitSessionBranch, request),
-  getWorktreeStatus: (request) => invokeIpc(IpcChannel.System_GetWorktreeStatus, request),
-  deleteWorktree: (request) => invokeIpc(IpcChannel.System_DeleteWorktree, request),
-  relaunchApp: (request?) => invokeIpc(IpcChannel.System_RelaunchApp, request),
-} satisfies Pick<
-  RendererIpcApi['devWorkbench'],
-  | 'getDevelopmentWorkspaceRoot'
-  | 'captureWindow'
-  | 'initSessionBranch'
-  | 'getWorktreeStatus'
-  | 'deleteWorktree'
-  | 'relaunchApp'
->
-
-const devWorkbenchLedgerIpc = {
-  getDevWorkbenchSnapshot: (request) => invokeIpc(IpcChannel.DevWorkbench_GetSnapshot, request),
-  getDevWorkbenchRunEventTail: (request) =>
-    invokeIpc(IpcChannel.DevWorkbench_GetRunEventTail, request),
-  appendDevWorkbenchEvent: (request) => invokeIpc(IpcChannel.DevWorkbench_AppendEvent, request),
-  createDevWorkbenchRun: (request) => invokeIpc(IpcChannel.DevWorkbench_CreateRun, request),
-  updateDevWorkbenchRun: (request) => invokeIpc(IpcChannel.DevWorkbench_UpdateRun, request),
-  onDevWorkbenchLedgerChanged: (listener) => onIpc(IpcChannel.DevWorkbench_LedgerChanged, listener),
-} satisfies Pick<
-  RendererIpcApi['devWorkbench'],
-  | 'getDevWorkbenchSnapshot'
-  | 'getDevWorkbenchRunEventTail'
-  | 'appendDevWorkbenchEvent'
-  | 'createDevWorkbenchRun'
-  | 'updateDevWorkbenchRun'
-  | 'onDevWorkbenchLedgerChanged'
->
-
-const devWorkbenchTaskIpc = {
-  abortDevWorkbenchRun: (request) => invokeIpc(IpcChannel.DevWorkbench_AbortRun, request),
-} satisfies Pick<RendererIpcApi['devWorkbench'], 'abortDevWorkbenchRun'>
-
-const devWorkbenchIpc = {
-  ...devWorkbenchWorkspaceIpc,
-  ...devWorkbenchLedgerIpc,
-  ...devWorkbenchTaskIpc,
-} satisfies RendererIpcApi['devWorkbench']
-
 export const rendererIpc = {
   app: {
     getVersion: () => invokeIpc(IpcChannel.App_GetVersion),
@@ -221,7 +176,6 @@ export const rendererIpc = {
       invokeIpc(IpcChannel.Execution_RelaySubAgentGuidance, request),
     onStreamDelta: (listener) => onIpc(IpcChannel.Chat_StreamDelta, listener),
     onStreamEvent: (listener) => onIpc(IpcChannel.Chat_StreamEvent, listener),
-    onDevSessionUpsert: (listener) => onIpc(IpcChannel.Chat_DevSessionUpsert, listener),
     onHookSendTask: (listener) => onIpc(IpcChannel.Chat_HookSendTask, listener),
     onHookProvideGuidance: (listener) => onIpc(IpcChannel.Chat_HookProvideGuidance, listener),
     getChatStreamSnapshots: (request?) => invokeIpc(IpcChannel.Chat_GetStreamSnapshots, request),
@@ -264,9 +218,6 @@ export const rendererIpc = {
     listVelarHookEvents: (query?) => invokeIpc(IpcChannel.VelarHooks_ListEvents, query),
     invokeVelarHookCommand: (command) => invokeIpc(IpcChannel.VelarHooks_InvokeCommand, command),
   },
-  devWorkbench: {
-    ...devWorkbenchIpc,
-  },
   scheduler: {
     listScheduledTasks: () => invokeIpc(IpcChannel.Scheduler_ListTasks),
     getScheduledTask: (id) => invokeIpc(IpcChannel.Scheduler_GetTask, id),
@@ -274,6 +225,7 @@ export const rendererIpc = {
     updateScheduledTask: (input) => invokeIpc(IpcChannel.Scheduler_UpdateTask, input),
     deleteScheduledTask: (id) => invokeIpc(IpcChannel.Scheduler_DeleteTask, id),
     runScheduledTaskNow: (id) => invokeIpc(IpcChannel.Scheduler_RunNow, id),
+    terminateScheduledTaskRun: (id) => invokeIpc(IpcChannel.Scheduler_TerminateRun, id),
     listScheduledTaskRuns: (taskId, limit?) =>
       invokeIpc(IpcChannel.Scheduler_ListRuns, taskId, limit),
     loadScheduledTaskRunTranscript: (runId) =>

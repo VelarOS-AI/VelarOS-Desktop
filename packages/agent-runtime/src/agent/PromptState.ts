@@ -365,7 +365,6 @@ class PromptStateBuilder {
     const enabledToolNames = this.collectToolNames(enabledToolCategoryOverviews)
     const canUpdatePlan = enabledToolNames.has('update_plan')
     const autoPromptFeatures: ChatPromptFeatureId[] = []
-    const hasInternalImplementationAccess = toolContext.developerContext === 'dev-workbench'
     const projectAiRulesContext =
       activeWorkspaceRootSource && isProjectWorkspaceRootSource(activeWorkspaceRootSource)
         ? await this.projectAiRulesPrompt.getProjectAiRulesContext(overview.activeWorkspaceRoot)
@@ -491,7 +490,7 @@ class PromptStateBuilder {
         hasRecentToolFailures: recentToolFailures.length >= 2,
         hasDevEnvironmentContext: !!devEnvironmentContext,
         hasProjectAiRules: !!projectAiRulesPrompt,
-        internalImplementationAccess: hasInternalImplementationAccess,
+        internalImplementationAccess: false,
         developerContext: toNullable(toolContext.developerContext),
         hasWorkbenchWorkspaceSignals:
           !!workspaceFilesystemTouchHint ||

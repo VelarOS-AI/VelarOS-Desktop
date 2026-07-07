@@ -5,7 +5,6 @@
 - Main system runtime/domain/service/storage：`src/main/system/**`
 - System tools package：`packages/system-tools/src/**`
 - Project scoring helper：`src/main/system/domain/ProjectScoring.ts`
-- 相关测试：`src/test/main/services/system/**`、system/tool 相关测试
 
 ## 职责
 
@@ -33,8 +32,7 @@
 - `src/main/system/Ipc.ts`
 - `packages/system-tools/src/Collection.ts`
 
-## 测试锚点
+## 验证锚点
 
-- `src/test/main/services/system/**`
-- `src/test/tools/collections/SystemDevWorkbenchTools.test.ts`
-- `src/test/tools/collections/ToolInputBounds.test.ts`
+- `bun run scripts:run check:architecture`
+- `bun run typecheck`

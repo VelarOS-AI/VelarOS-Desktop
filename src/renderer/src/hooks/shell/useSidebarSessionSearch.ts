@@ -26,9 +26,7 @@ export interface SidebarSessionSearchGroupView {
 
 export interface UseSidebarSessionSearchLabels {
   chatFallbackTitle: string
-  devFallbackTitle: string
   chatKindLabel: string
-  devKindLabel: string
 }
 
 export interface UseSidebarSessionSearchOptions extends UseSidebarSessionSearchLabels {
@@ -52,9 +50,7 @@ export function useSidebarSessionSearch({
   sessions,
   sessionKind,
   chatFallbackTitle,
-  devFallbackTitle,
   chatKindLabel,
-  devKindLabel,
 }: UseSidebarSessionSearchOptions): UseSidebarSessionSearchResult {
   const timers = useTimerScope('useSidebarSessionSearch')
   const [query, setQuery] = useState('')
@@ -69,7 +65,6 @@ export function useSidebarSessionSearch({
         .map((session) => {
           const title = getSidebarSessionDisplayTitle(session, {
             chat: chatFallbackTitle,
-            dev: devFallbackTitle,
           })
           const searchableText = normalizeSessionSearchText(
             [
@@ -77,7 +72,7 @@ export function useSidebarSessionSearch({
               session.workspaceTitle,
               session.workspaceRoot ?? '',
               session.browserSiteUrl ?? '',
-              session.kind === 'dev' ? devKindLabel : chatKindLabel,
+              chatKindLabel,
               session.id,
               session.memberSessionId,
             ].join(' ')
@@ -87,7 +82,7 @@ export function useSidebarSessionSearch({
         })
         .filter((item) => !normalizedQuery || item.searchableText.includes(normalizedQuery))
         .map(({ session, title }) => ({ session, title })),
-    [chatFallbackTitle, chatKindLabel, devFallbackTitle, devKindLabel, normalizedQuery, sessions]
+    [chatFallbackTitle, chatKindLabel, normalizedQuery, sessions]
   )
 
   const groupedResults = useMemo<SidebarSessionSearchGroupView[]>(() => {
@@ -101,7 +96,6 @@ export function useSidebarSessionSearch({
         (session
           ? getSidebarSessionDisplayTitle(session, {
               chat: chatFallbackTitle,
-              dev: devFallbackTitle,
             })
           : group.sessionId)
 
@@ -109,7 +103,6 @@ export function useSidebarSessionSearch({
     })
   }, [
     chatFallbackTitle,
-    devFallbackTitle,
     hasContentQuery,
     remoteGroups,
     searching,

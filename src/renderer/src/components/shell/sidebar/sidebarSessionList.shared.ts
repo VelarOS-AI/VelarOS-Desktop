@@ -1,15 +1,15 @@
 import type { DragEvent } from 'react'
+
 import type { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 
 import type { ChatSessionListItem } from '@hooks/chat'
-import { isWorkspaceSessionRenameAllowed } from '@hooks/chat/runtime/models/chatSessionRenamePolicy'
 import type { SidebarFolderGroup } from '@hooks/chat/runtime/hooks/useChat/chatSessionListItems.pure'
+import { isWorkspaceSessionRenameAllowed } from '@hooks/chat/runtime/models/chatSessionRenamePolicy'
 import type { SidebarFolderMemberMoveRequest } from '@hooks/chat/state/session/chatSessionState'
 import type { PageDefinition, PageId, PageSessionKind } from '@/config/pages.config'
 
 interface SidebarSessionTitleLabels {
   chat: string
-  dev: string
 }
 
 export const SidebarSessionKeyboardItemAttribute = 'data-sidebar-session-keyboard-item'
@@ -49,10 +49,11 @@ export interface SidebarSessionListState {
 
 export interface SidebarSessionListActions {
   onNavigateChat: () => void
-  onNavigateDev: () => void
   onStartNewFolder: () => string
   /** 在指定 folder 上新增一个工作区成员（系统/项目/浏览器）并切过去。 */
   onAddWorkspaceToFolder: (folderId: string, space: WorkspaceSpaceKind) => void
+  /** 打开该 folder 的记忆成员（每 folder 一个；不存在则创建并选中）。 */
+  onOpenFolderMemory: (folderId: string) => void
   onReorderFolders: (orderedFolderIds: readonly string[]) => void
   onMoveSession: (request: SidebarFolderMemberMoveRequest) => void
   onSetFolderPinned: (folderId: string, pinned: boolean) => void
@@ -106,7 +107,7 @@ export function getSidebarSessionDisplayTitle(
   session: Pick<ChatSessionListItem, 'kind' | 'title' | 'workspaceTitle'>,
   labels: SidebarSessionTitleLabels
 ): string {
-  const sessionTitle = session.title.trim() || (session.kind === 'dev' ? labels.dev : labels.chat)
+  const sessionTitle = session.title.trim() || labels.chat
   const workspaceTitle = session.workspaceTitle.trim()
 
   if (workspaceTitle.isBlank || workspaceTitle === sessionTitle) return sessionTitle
@@ -115,7 +116,9 @@ export function getSidebarSessionDisplayTitle(
 }
 
 export function isSidebarSessionRenameAllowed(
-  session: Pick<ChatSessionListItem, 'workspaceSpace'>
+  session: Pick<ChatSessionListItem, 'workspaceSpace'> & Partial<Pick<ChatSessionListItem, 'kind'>>
 ): boolean {
+  if (session.kind === 'memory') return false
+
   return isWorkspaceSessionRenameAllowed({ space: session.workspaceSpace })
 }

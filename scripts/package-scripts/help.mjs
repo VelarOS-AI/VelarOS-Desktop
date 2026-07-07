@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// 用途：生成 root 和 package scripts 的帮助、JSON、Markdown 和登记检查输出。
 
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { dirname, relative, resolve } from 'node:path'

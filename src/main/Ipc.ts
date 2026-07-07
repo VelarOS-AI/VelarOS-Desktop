@@ -7,7 +7,6 @@
  */
 export { ChatIpc, ChatIpc as ChatIpcAdapter } from './chat/Ipc'
 export { ConfigIpc, ConfigIpc as ConfigIpcAdapter } from './config/Ipc'
-export { DevWorkbenchIpc, DevWorkbenchIpc as DevWorkbenchIpcAdapter } from './execution/devWorkbench/Ipc'
 export type { IpcAdapter, IpcResultRoute } from './ipc/Base'
 export { IpcEndpoint as BaseIpcAdapter,IpcEndpoint } from './ipc/Base'
 export { KnowledgeIpc, KnowledgeIpc as KnowledgeIpcAdapter } from './knowledge/Ipc'

@@ -438,7 +438,7 @@
 
 .assistantBubble :global(.velar-tool-disclosure-card[data-tone='running']),
 .assistantBubble :global(.velar-compact-tool-row-running) {
-  background: color-mix(in srgb, var(--foreground-tertiary) 8%, var(--card)) !important;
+  background: color-mix(in srgb, var(--foreground-tertiary) 5%, var(--card)) !important;
 }
 
 .browserScreenshotGroup {

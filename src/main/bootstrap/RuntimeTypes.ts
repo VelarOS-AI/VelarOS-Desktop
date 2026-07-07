@@ -15,16 +15,14 @@ import type {
 
 import type { RunContext } from '../agent/context/RunContext'
 import type { ToolContextBuilder } from '../agent/context/ToolContext'
-import type { ModelRuntime } from '../agent/ModelRuntime'
 import type { CustomAgentFileStore } from '../agent/custom-agents/CustomAgentFileStore'
 import type { CustomAgentMarketClient } from '../agent/custom-agents/CustomAgentMarketClient'
+import type { ModelRuntime } from '../agent/ModelRuntime'
 import type { SkillFileStore } from '../agent/skills/SkillFileStore'
 import type { SkillMarketClient } from '../agent/skills/SkillMarketClient'
 import type { SubAgentDispatcher } from '../agent/SubAgentDispatcher'
 import type { ChatService } from '../chat/Service'
 import type { ConfigService } from '../config/Service'
-import type { DevWorkbenchDomainService } from '../execution/devWorkbench/Domain'
-import type { DevWorkbenchService } from '../execution/devWorkbench/Service'
 import type { ExecutionService } from '../execution/domain/ExecutionService'
 import type { SoloExecutionService } from '../execution/Solo'
 import type { VelarHookCommandGateway } from '../hooks/VelarHookCommandGateway'
@@ -68,8 +66,6 @@ interface ServiceBundle {
   systemService: SystemService
   /** Workbench 文件树、编辑器、搜索、终端等能力。 */
   workbenchService: WorkbenchService
-  /** 开发工作台目标进程和工作区管理。 */
-  devWorkbenchService: DevWorkbenchService
   /** 项目知识库 ingestion/query/maintenance。 */
   knowledgeService: KnowledgeService
   /** 记忆库 mutation/query/maintenance。 */
@@ -114,11 +110,6 @@ interface SystemRuntime {
   systemDomainService: SystemDomainService
 }
 
-/** 开发工作台 runtime：管理被拉起的目标进程和目标工作区。 */
-interface DevWorkbenchRuntime {
-  devWorkbenchDomainService: DevWorkbenchDomainService
-}
-
 /** 记忆 runtime：结构化记录和向量索引成对出现，查询和维护都需要二者。 */
 interface MemoryRuntime {
   memoryDomainService: MemoryDomain
@@ -149,7 +140,6 @@ interface ExecutionRuntime {
 }
 
 export type {
-  DevWorkbenchRuntime,
   ExecutionRuntime,
   KnowledgeRuntime,
   MemoryRuntime,

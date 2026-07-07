@@ -7,7 +7,6 @@
 - Sub-agent dispatch host：`src/main/agent/SubAgentDispatcher.ts`
 - 通用 execution helpers：`packages/agent-runtime/src/execution/**`
 - 通用 team routing helpers：`packages/agent-runtime/src/team/**`
-- 相关测试：`src/test/domain/execution/**`、`src/test/services/team/**`
 
 ## 职责
 
@@ -50,9 +49,7 @@ ChatExecutionCoordinator
   -> ExecutionEventBus
 ```
 
-## 测试锚点
+## 验证锚点
 
-- `src/test/domain/execution/ExecutionService.test.ts`
-- `src/test/domain/execution/ExecutionRecordManager.test.ts`
-- `src/test/domain/execution/ExecutionStore.test.ts`
-- `src/test/main/events/ExecutionEventBus.test.ts`
+- `bun run scripts:run check:architecture`
+- `bun run typecheck`

@@ -9,7 +9,6 @@ import {
   ModelProviderConfigCard,
   ModelSettingsStatusBlock,
   TeamModelConfigImportCard,
-  ThinkingTranslationSettingsCard,
 } from '@components/business/model'
 import { useModelSettings } from '@hooks/settings/model/useModelSettings'
 import { useI18n } from '@/i18n'
@@ -24,7 +23,6 @@ export function ModelSettingsSection({ providerCardRef }: ModelSettingsSectionPr
     providerCard,
     embeddingCard,
     summarizerCard,
-    autoTranslateThinkingCard,
     auxiliaryCard,
     teamConfigImport,
     footer,
@@ -58,8 +56,6 @@ export function ModelSettingsSection({ providerCardRef }: ModelSettingsSectionPr
       <EmbeddingModelSettingsCard {...embeddingCard} />
 
       <ContextSummarizerModelSettingsCard {...summarizerCard} />
-
-      <ThinkingTranslationSettingsCard {...autoTranslateThinkingCard} />
 
       <AuxiliaryModelSettingsCard {...auxiliaryCard} />
 

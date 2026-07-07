@@ -38,7 +38,7 @@ Observed: `check:component-library` failed because public component `HoverReveal
 
 - [x] **Step 2: Trace root cause**
 
-`packages/ui/src/index.ts` exports `HoverRevealRow`; `scripts/generateComponentApi.mjs` requires every public component with generated props rows to be named in a registry entry `apiComponents` array. `layout-primitives.entry.tsx` already owns layout primitives but did not list `HoverRevealRow`.
+`packages/ui/src/index.ts` exports `HoverRevealRow`; `scripts/component-library/generateComponentApi.mjs` requires every public component with generated props rows to be named in a registry entry `apiComponents` array. `layout-primitives.entry.tsx` already owns layout primitives but did not list `HoverRevealRow`.
 
 Regenerating the API rows revealed a linked portability issue: `HoverRevealRow.revealPaddingLeft` used `React.CSSProperties['paddingLeft']`, which TypeScript rendered into a local absolute `node_modules/.bun/csstype` import in generated docs.
 

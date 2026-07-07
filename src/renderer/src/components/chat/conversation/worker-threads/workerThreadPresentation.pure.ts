@@ -111,6 +111,7 @@ function getActiveWorkerThreadSummaryText(
     case 'thinking':
       return t('chat.workerThreadThinking')
     case 'tool-call':
+      if (block.toolName === 'tool_read') return t('chat.workerThreadReadingSkill')
       return t('chat.workerThreadCallingTool', { name: block.toolName })
     case 'text':
       return firstSummarySentence(block.text)

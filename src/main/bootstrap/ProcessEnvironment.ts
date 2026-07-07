@@ -3,7 +3,7 @@ import { app, session, shell } from 'electron'
 
 import { platformCompatibility } from '@velaros/core/utils/PlatformCompatibilityHelper'
 import { IpcChannel } from '@velaros/ipc'
-import { airJellyGatewayClient } from '@velaros/model-runtime'
+import { providerScriptRegistry } from '@velaros/model-runtime'
 
 import { typedIpc } from '../ipc/TypedIpc'
 import {
@@ -102,7 +102,7 @@ class MainProcessEnvironment {
   }
 
   private configureModelRuntimeHost(): void {
-    airJellyGatewayClient.configureHost({
+    providerScriptRegistry.configureHost({
       openExternal: (url) => shell.openExternal(url),
       getUserDataPath: () => app.getPath('userData'),
       getAppVersion: () => app.getVersion(),
@@ -124,19 +124,21 @@ class MainProcessEnvironment {
           { trustedOrigins }
         )
     )
-    defaultRendererPermissionRequestGateway.setRendererIpcPermissionRequestHandler((webContents, permission, callback, details) => {
-      callback(
-        shouldAdmitRendererIpcPermission(
-          {
-            permission,
-            requestingUrl: readPermissionDetailString(details, 'requestingUrl'),
-            embeddingOrigin: readPermissionDetailString(details, 'embeddingOrigin'),
-            url: readWebContentsUrl(webContents),
-          },
-          { trustedOrigins }
+    defaultRendererPermissionRequestGateway.setRendererIpcPermissionRequestHandler(
+      (webContents, permission, callback, details) => {
+        callback(
+          shouldAdmitRendererIpcPermission(
+            {
+              permission,
+              requestingUrl: readPermissionDetailString(details, 'requestingUrl'),
+              embeddingOrigin: readPermissionDetailString(details, 'embeddingOrigin'),
+              url: readWebContentsUrl(webContents),
+            },
+            { trustedOrigins }
+          )
         )
-      )
-    })
+      }
+    )
   }
 
   private registerAppIpcHandlers(): void {

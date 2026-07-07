@@ -2,7 +2,7 @@
  * VelarOS 各包共用的全局 TypeScript 声明（单一数据源）。
  *
  * - 各包 `src/velaros-globals.d.ts`（于 `packages/<name>/src/`）仅三斜杠引用本文件，避免重复维护。
- * - 构建后由 `scripts/copy-velaros-globals-to-dist.mjs` 复制到各包 `dist/velaros-globals.d.ts`，随 npm `files`/`dist` 一起发布。
+ * - 构建后由 `scripts/build/copy-velaros-globals-to-dist.mjs` 复制到各包 `dist/velaros-globals.d.ts`，随 npm `files`/`dist` 一起发布。
  *
  * 全局空占位：`undefined` 与 `null`。
  * 新代码优先用 `undefined`；仅在 JSON／IPC、DOM/React ref、序列化必须用 `null` 时写 `null`。

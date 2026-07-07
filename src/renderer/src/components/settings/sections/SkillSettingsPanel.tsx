@@ -85,37 +85,41 @@ function InstalledSkillCard(props: {
             <UploadSimpleIcon size={16} />
           </IconButton>
         </BubbleTooltip>
-        <BubbleTooltip content={t('settings.skillRevealAction')}>
-          <IconButton
-            label={t('settings.skillRevealAction')}
-            variant="ghost"
-            size="icon-sm"
-            onClick={onReveal}
-          >
-            <FolderOpenIcon size={16} />
-          </IconButton>
-        </BubbleTooltip>
-        {confirmingDelete ? (
-          <Button
-            size="sm"
-            variant="destructive"
-            onMouseLeave={() => setConfirmingDelete(false)}
-            onClick={onDelete}
-          >
-            {t('settings.skillDeleteConfirmAction')}
-          </Button>
-        ) : (
-          <BubbleTooltip content={t('settings.skillDeleteAction')}>
+        {skill.revealable ? (
+          <BubbleTooltip content={t('settings.skillRevealAction')}>
             <IconButton
-              label={t('settings.skillDeleteAction')}
+              label={t('settings.skillRevealAction')}
               variant="ghost"
               size="icon-sm"
-              onClick={() => setConfirmingDelete(true)}
+              onClick={onReveal}
             >
-              <TrashIcon size={16} />
+              <FolderOpenIcon size={16} />
             </IconButton>
           </BubbleTooltip>
-        )}
+        ) : null}
+        {skill.deletable ? (
+          confirmingDelete ? (
+            <Button
+              size="sm"
+              variant="destructive"
+              onMouseLeave={() => setConfirmingDelete(false)}
+              onClick={onDelete}
+            >
+              {t('settings.skillDeleteConfirmAction')}
+            </Button>
+          ) : (
+            <BubbleTooltip content={t('settings.skillDeleteAction')}>
+              <IconButton
+                label={t('settings.skillDeleteAction')}
+                variant="ghost"
+                size="icon-sm"
+                onClick={() => setConfirmingDelete(true)}
+              >
+                <TrashIcon size={16} />
+              </IconButton>
+            </BubbleTooltip>
+          )
+        ) : null}
       </div>
     </SettingsCard>
   )

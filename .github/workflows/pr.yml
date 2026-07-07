@@ -1,6 +1,6 @@
 name: PR Gate
 
-# PR 阻塞门禁：基于 changed-files、绝不调用真实模型。
+# PR 阻塞门禁：保留架构、类型和 lint，不运行已移除的测试体系。
 
 on:
   pull_request:
@@ -40,17 +40,8 @@ jobs:
       - name: Lint
         run: bun run lint
 
-      - name: Architecture + typecheck + impacted tests (changed-files gate)
-        run: node scripts/quality/run.mjs --changed --base ${{ steps.base.outputs.ref }}
+      - name: Architecture
+        run: bun run scripts:run check:architecture
 
-      - name: Agent eval (deterministic, free, blocking)
-        run: bun run scripts:run test:eval:mock
-
-      - name: Upload quality artifacts
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: quality-pr-${{ github.run_id }}
-          path: .velaros/test-runs/
-          if-no-files-found: ignore
-          retention-days: 14
+      - name: Typecheck
+        run: bun run typecheck

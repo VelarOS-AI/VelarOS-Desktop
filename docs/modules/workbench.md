@@ -5,7 +5,6 @@
 - 后端：`src/main/workspace/workbench/**`
 - IPC：`src/main/workspace/Ipc.ts`
 - Renderer：`src/renderer/src/features/workbench/**`
-- 相关测试：`src/test/main/services/workbench/WorkbenchService.test.ts`
 
 ## 职责
 
@@ -50,6 +49,7 @@ workspace/Ipc.ts
   -> PathResolver / DirectoryListing / FileOperations / SearchIndex / CommandRunner / TerminalSessions
 ```
 
-## 测试锚点
+## 验证锚点
 
-- `src/test/main/services/workbench/WorkbenchService.test.ts`
+- `bun run scripts:run check:architecture`
+- `bun run typecheck`

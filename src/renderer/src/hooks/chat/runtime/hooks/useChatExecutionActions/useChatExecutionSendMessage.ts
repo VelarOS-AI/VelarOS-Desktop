@@ -12,7 +12,6 @@ import {
   provideChatExecutionInput,
   sendChatExecutionRequest,
 } from '@hooks/chat/runtime/ipc/chatExecutionIpcEffects'
-import { triggerInitSessionBranch } from '@hooks/chat/runtime/ipc/chatSessionIpcEffects'
 import {
   clearInactiveStreamingFlag,
   hasStaleStreamClaim,
@@ -391,13 +390,6 @@ export function useChatExecutionSendMessage({
         return { ...session, checkpoints: timeline, workspaceSourceRoot: sourceRoot }
       })
     )
-
-    if (currentSession.kind === 'dev') {
-      const activeRoot = currentSession.rootPath?.trim()
-      if (activeRoot) {
-        triggerInitSessionBranch(activeRoot, sessionId)
-      }
-    }
 
     void sendChatExecutionRequest({
       sessionId,

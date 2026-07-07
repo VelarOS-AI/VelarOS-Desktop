@@ -224,7 +224,7 @@ export type StreamStatePayload = ChatRuntimeEvent
  * Stream 终态 runtime kind 注册表。
  * 新增/修改 ChatRuntimeEvent 时须同步：
  * - `packages/core/src/chat-stream/ChatStreamProtocol.ts`
- * - `src/test/shared/chatStream.test.ts` 契约测试
+ * - chat stream runtime consumers
  */
 export const TERMINAL_STREAM_RUNTIME_STATE_KINDS = [
   'done',

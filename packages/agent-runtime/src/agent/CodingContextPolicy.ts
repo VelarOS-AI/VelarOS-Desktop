@@ -75,7 +75,6 @@ function resolveCodingContextCollectionPolicy(
   const isTrivialInput = hasTrivialInput(promptText)
   const hasTaskHints = !input.taskPathHints.isEmpty
   const isLightTask = hasLightweightIntent(promptText)
-  const isInternalWorkbench = input.options.developerContext === 'dev-workbench'
 
   const createPolicy = (memoryMode: ResolvedCodingContextMemoryMode, reason: string) =>
     createCollectionPolicy(
@@ -98,8 +97,6 @@ function resolveCodingContextCollectionPolicy(
   }
 
   if (!wantsMemory && !wantsBroadContext && isTrivialInput) return createProjectOnlyPolicy('trivial-input')
-
-  if (!wantsMemory && !wantsBroadContext && isInternalWorkbench && isLightTask) return createProjectOnlyPolicy('internal-light-task')
 
   if (!wantsMemory && !wantsBroadContext && hasTaskHints && isLightTask) return createPolicy('scoped', 'path-scoped-task')
 

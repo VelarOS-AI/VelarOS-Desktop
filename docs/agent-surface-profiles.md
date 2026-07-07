@@ -10,7 +10,7 @@ VelarOS 现在已经不再只有一个聊天页。产品里正在出现多个 AI
 - 聊天页：全能力聚合体，面向普通对话、项目协作、浏览器、工具、记忆和插件。
 - Memory 管理台：只负责长期记忆治理，应该只暴露记忆相关上下文和工具。
 - Workbench AI：嵌入工作台右侧，应该围绕当前项目、编辑器、诊断、Git、终端和运行状态工作。
-- 开发工作台：开发调试场景，提供完整聊天能力加上轻量运行/验证账本；外部 Agent 通过 `velaros agent` / `velaros quality` CLI 与 `.velaros/` 制品协作。
+- 开发工作台：开发调试场景，提供完整聊天能力加上轻量运行/验证账本；外部 Agent 通过 `velaros agent` CLI 与 `.velaros/` 制品协作。
 - 未来 Browser Control：专门操控浏览器页面，拥有浏览器上下文和浏览器工具，但不应该默认拥有项目工作区能力。
 
 迁移前，Memory 管理台和 Workbench Chat 都直接复用了 `useChatPageSurface`，后端也主要靠 `developerContext` 在通用聊天执行链里分支。这带来几个问题：

@@ -46,8 +46,6 @@
     "packages/ipc/src/**/*.ts",
     "src/preload/index.d.ts",
     "src/shared/**/*.ts",
-    "src/shared/**/*.d.ts",
-    "src/test/bun-test.d.ts",
-    "src/test/renderer/**/*.ts"
+    "src/shared/**/*.d.ts"
   ]
 }

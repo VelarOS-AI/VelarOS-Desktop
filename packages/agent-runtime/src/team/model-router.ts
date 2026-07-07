@@ -21,6 +21,7 @@ import type {
   TeamWorkerType,
 } from '@velaros/core/types'
 import { isProviderRuntimeConfigured } from '@velaros/core/utils/ProviderRuntimeAvailability'
+import { modelAdapterRegistry } from '@velaros/model-runtime'
 
 import { TeamModelSelection } from './model-selection'
 
@@ -476,6 +477,7 @@ class TeamRouter {
     return isProviderRuntimeConfigured({
       runtimeConfig: candidate,
       env: process.env,
+      supportsProvider: (provider) => modelAdapterRegistry.supportsProvider(provider),
     })
   }
 

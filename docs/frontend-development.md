@@ -24,14 +24,13 @@
 | `bun run scripts:run dev:smoke`                 | 启动 Electron dev smoke，检查 dev app 能否加载                                                                                                                                                                |
 | `bun run scripts:run component-library:browser` | 仅拉起组件库用的 renderer dev server（默认 `http://127.0.0.1:5201/#/component-library`），不启动 Electron 主窗口                                                                                              |
 | `bun run scripts:run typecheck:web`             | Renderer + `@velaros/ui` + 相关 shared（`tsconfig.web.json`）                                                                                                                                      |
-| `bun test src/test/renderer`        | Renderer 单测                                                                                                                                                                                                 |
 | `bun run scripts:run check:architecture`        | 导入边界、IPC、业务组件 catalog、settings/component-library 约束、**样式主文件名唯一**、`--ui-*` / `--workbench-*` 作用域、docs harness 等（走 `@velaros/arch-guard` 引擎，配置在根 `arch-guard.config.mjs`） |
 
-全量 `bun run check` / `bun test` 在提交前按需执行（含 main 与其它包）。
+全量 `bun run check` 在提交前按需执行。
 
 ## TypeScript 与导入
 
-- 路径别名见 `tsconfig.web.json`（与 `electron.vite.config.ts` renderer、`scripts/devComponentLibraryBrowser.mjs` 对齐）：`@components/*`、`@utils/*`、`@hooks/*`、**`@features/*`、 `@pages/*`、 `@styles/*`**、`@/*`、`@shared/*`、`@velaros/ui`。短前缀与 `@/…` 等价（例如 `@features/chat` 与 `@/features/chat`）。
+- 路径别名见 `tsconfig.web.json`（与 `electron.vite.config.ts` renderer、`scripts/dev/devComponentLibraryBrowser.mjs` 对齐）：`@components/*`、`@utils/*`、`@hooks/*`、**`@features/*`、 `@pages/*`、 `@styles/*`**、`@/*`、`@shared/*`、`@velaros/ui`。短前缀与 `@/…` 等价（例如 `@features/chat` 与 `@/features/chat`）。
 - **不要**在 `paths` 里新增「单文件一条」的别名；统一用目录别名指向真实文件。
 - Renderer **不得**依赖 `src/main/**`；与主进程通信只走 preload 暴露的 API。
 

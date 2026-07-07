@@ -24,8 +24,6 @@ import { SessionSearchService } from '../chat/SessionSearchService'
 import { codeIntelligenceService } from '../codeIntelligence/Runtime'
 import { ConfigService } from '../config/Service'
 import { ConfigStore } from '../config/Store'
-import { createDevWorkbenchRuntime } from '../execution/devWorkbench/Runtime'
-import { DevWorkbenchService } from '../execution/devWorkbench/Service'
 import { createExecutionRuntime } from '../execution/Runtime'
 import { VelarHookCommandGateway } from '../hooks/VelarHookCommandGateway'
 import { VelarHookHttpServer } from '../hooks/VelarHookHttpServer'
@@ -40,6 +38,8 @@ import { ModelService } from '../model/Service'
 import { AppResourcePluginInstaller } from '../resources/AppResourcePluginInstaller'
 import { AppResourcePluginService } from '../resources/AppResourcePluginService'
 import { AgentScheduledTaskRunner } from '../scheduler/AgentTaskRunner'
+import { ScheduledTaskModelLedgerSummarizer } from '../scheduler/ScheduledTaskLedgerSummarizer'
+import { scheduledTaskChatStream } from '../scheduler/ScheduledTaskChatStream'
 import { ScheduledTaskRepository } from '../scheduler/ScheduledTaskRepository'
 import { ScheduledTaskService } from '../scheduler/ScheduledTaskService'
 import { ActiveContextStore } from '../storage/chat/ActiveContextStore'
@@ -48,6 +48,7 @@ import { ChatStateStore } from '../storage/chat/StateStore'
 import { httpClient } from '../storage/core/HttpClient'
 import { storagePathService } from '../storage/core/PathService'
 import { VelarHookEndpointStore } from '../storage/hooks/VelarHookEndpointStore'
+import { ScheduledTaskLedgerFileStore } from '../storage/scheduler/ScheduledTaskLedgerStore'
 import { ScheduledTaskTranscriptFileStore } from '../storage/scheduler/ScheduledTaskTranscriptStore'
 import { createSystemRuntime, type SystemRuntimeDesktopActions } from '../system/Runtime'
 import { SystemService } from '../system/service/SystemService'
@@ -60,7 +61,6 @@ import { ProjectMemoryLifecycle } from '../workspace/workbench/ProjectMemoryLife
 import { WorkbenchService } from '../workspace/workbench/Service'
 
 import type {
-  DevWorkbenchRuntime,
   KnowledgeRuntime,
   MemoryRuntime,
   ServiceBundle,
@@ -115,7 +115,6 @@ class MainComposition {
       },
     })
     const systemRuntime = createSystemRuntime(workspaceRuntime, configStore, this.desktopActions)
-    const devWorkbenchRuntime = createDevWorkbenchRuntime()
     const memoryRuntime = createMemoryRuntime(configStore, httpClient)
     const knowledgeRuntime = createKnowledgeRuntime(configStore, httpClient)
     const activeContextStore = new ActiveContextStore()
@@ -135,7 +134,6 @@ class MainComposition {
       systemRuntime,
       memoryRuntime,
       knowledgeRuntime,
-      devWorkbenchRuntime,
       configService,
       toolRegistry,
       activeContextStore,
@@ -148,14 +146,26 @@ class MainComposition {
     // 定时任务：SQLite 存储 + 无头 agent 执行器 + 调度服务。tick 在 MainServices.warmup 启动。
     // transcript 单文件存储在 runner（写入执行流）和 service（按运行历史保留集合清理）间共享。
     const scheduledTaskTranscriptStore = new ScheduledTaskTranscriptFileStore()
+    const scheduledTaskLedgerStore = new ScheduledTaskLedgerFileStore()
+    const scheduledTaskLedgerSummarizer = new ScheduledTaskModelLedgerSummarizer(configService)
     const scheduledTaskService = new ScheduledTaskService(
       new ScheduledTaskRepository(),
       new AgentScheduledTaskRunner(
         executionRuntime.soloExecutionService,
         configService,
-        scheduledTaskTranscriptStore
+        scheduledTaskTranscriptStore,
+        {
+          workspaceRootService: workspaceRuntime.workspaceRootService,
+          browserRuntime: executionRuntime.browserRuntime,
+          stream: scheduledTaskChatStream,
+          ledgerStore: scheduledTaskLedgerStore,
+          ledgerSummarizer: scheduledTaskLedgerSummarizer,
+        }
       ),
-      { transcriptStore: scheduledTaskTranscriptStore }
+      {
+        transcriptStore: scheduledTaskTranscriptStore,
+        ledgerStore: scheduledTaskLedgerStore,
+      }
     )
     // scheduler 晚于 executionRuntime 构建，此处回填定时任务管理能力，
     // 让 scheduling 分类的工具能读到列表/更新/删除/立即运行。
@@ -227,7 +237,6 @@ class MainComposition {
         projectMemoryLifecycle,
         workspaceRuntime.workspaceCollaborationCoordinator
       ),
-      devWorkbenchService: new DevWorkbenchService(devWorkbenchRuntime.devWorkbenchDomainService),
       knowledgeService: new KnowledgeService(knowledgeRuntime.knowledgeDomainService),
       memoryService: new MemoryService(
         memoryRuntime.memoryDomainService,
@@ -391,7 +400,6 @@ function resolveVelarHookEndpointFilePath(): string {
 }
 
 export type {
-  DevWorkbenchRuntime,
   KnowledgeRuntime,
   MemoryRuntime,
   ServiceBundle,

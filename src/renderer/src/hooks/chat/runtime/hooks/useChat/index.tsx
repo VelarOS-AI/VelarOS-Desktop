@@ -173,7 +173,6 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
     markSessionStreaming,
     setPendingClientRequest,
     discardSessionStreamState,
-    flushSessionCache,
   })
 
   const rewindToMessage = useCallback(
@@ -285,8 +284,8 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
       appendMemorySaveCard,
       dismissStickyDockItem,
       startNewChat: sessionActions.startNewChat,
-      startNewDevSession: sessionActions.startNewDevSession,
       startNewFolder: sessionActions.startNewFolder,
+      openFolderMemory: sessionActions.openFolderMemory,
       clearActiveSessionSelection: sessionActions.clearActiveSessionSelection,
       ensureSessionKind: sessionActions.ensureSessionKind,
       selectSession: sessionActions.selectSession,
@@ -343,8 +342,8 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
       sessionActions.setSessionModelSelection,
       sessionActions.setSessionPureChatMode,
       sessionActions.startNewChat,
-      sessionActions.startNewDevSession,
       sessionActions.startNewFolder,
+      sessionActions.openFolderMemory,
       stopStreaming,
       translateThinkingBlock,
     ]

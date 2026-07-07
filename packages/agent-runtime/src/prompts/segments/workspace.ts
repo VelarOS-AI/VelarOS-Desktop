@@ -95,18 +95,6 @@ export function hasActiveProject(snapshot: RuntimePromptSnapshot): boolean {
   return snapshot.activeWorkspaceRootSource === 'project'
 }
 
-function buildDevWorkbenchWorkflow(): string {
-  return [
-    '开发工作台流程：',
-    '- 先把本轮目标约束到当前 run、当前项目和当前隔离工作区，不把历史任务扩散成大重构。',
-    '- 改代码前检查当前 diff、相关模块和项目文档路线；如果项目执行流程给出验证入口，优先采用它。',
-    '- 需要 UI、冷启动或运行态证据时，使用当前项目的常规验证入口采集截图、DOM、console 和 runtime error。',
-    '- 运行与验证状态记录在轻量运行/验证账本；外部 Agent 通过 velaros agent / quality CLI 与 .velaros/ 制品协作，应用内不再开放实时控制面。',
-    '- 改动影响行为、架构、提示词、验证策略或长期约束时，同步对应文档。',
-    '- 收尾说明命令验证、运行态证据或跳过原因，以及是否需要宿主重启。',
-  ].join('\n')
-}
-
 export function createWorkspaceRuntimePromptSegments(
   snapshot: RuntimePromptSnapshot
 ): PromptSegmentDefinition[] {
@@ -209,15 +197,6 @@ export function createWorkspaceRuntimePromptSegments(
       priority: PromptSegmentPriority.runtime + 26,
       when: () => !!snapshot.projectExecutionWorkflow,
       render: () => snapshot.projectExecutionWorkflow,
-    },
-    {
-      id: 'runtime.dev-workbench-workflow',
-      label: 'Dev Workbench Workflow',
-      stability: 'dynamic',
-      source: 'runtime',
-      priority: PromptSegmentPriority.runtime + 27,
-      when: () => snapshot.developerContext === 'dev-workbench',
-      render: () => buildDevWorkbenchWorkflow(),
     },
   ]
 }

@@ -21,7 +21,6 @@ import type { ChatWorkspaceCrewDebugSnapshotChangedEvent } from '@velaros/core/t
 import type { KnowledgeDomain, MemoryDomain } from '@velaros/memory'
 
 import type { ConfigService } from '../config/Service'
-import type { DevWorkbenchDomainService } from '../execution/devWorkbench/Domain'
 import type { ExecutionEventBus } from '../execution/Events'
 import type { ChatStateStore } from '../storage/chat/StateStore'
 import type { SystemDomainService } from '../system/domain/Service'
@@ -56,7 +55,6 @@ export interface AgentRunnerComponents {
 export interface AgentRunnerDomainServices {
   memoryDomainService: MemoryDomain
   knowledgeDomainService: KnowledgeDomain
-  devWorkbenchDomainService: DevWorkbenchDomainService
   systemDomainService: SystemDomainService
   workspaceRootService: WorkspaceRootService
   workspaceDomainService: WorkspaceDomainService

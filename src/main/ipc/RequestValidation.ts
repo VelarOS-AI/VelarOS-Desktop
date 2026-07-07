@@ -1,6 +1,10 @@
 import { z } from 'zod'
 
 import { ConfigKey } from '@velaros/core/constants/config'
+import {
+  ReasoningLevelValues,
+  WorkspaceSpaceKindValues,
+} from '@velaros/core/constants/typedFieldAsserts'
 import { AppError } from '@velaros/core/error'
 import type { IpcRequestArgs, IpcRequestChannel } from '@velaros/ipc'
 import { IpcChannel } from '@velaros/ipc'
@@ -14,8 +18,10 @@ const LooseRecordSchema = z.looseObject({})
 const RequiredStringSchema = z.string().min(1)
 const OptionalStringSchema = z.string().nullish()
 const OptionalNumberSchema = z.number().finite().nullish()
-const OptionalBooleanSchema = z.boolean().nullish()
 const ConfigKeySchema = z.enum([ConfigKey.CHAT, ConfigKey.SYSTEM])
+const ScheduledTaskSpaceSchema = z.enum(WorkspaceSpaceKindValues)
+const ReasoningLevelSchema = z.enum(ReasoningLevelValues)
+const PromptFeaturesSchema = z.array(RequiredStringSchema).optional()
 
 const SessionRequestSchema = z.looseObject({
   sessionId: RequiredStringSchema,
@@ -116,54 +122,6 @@ const ExecutionRelaySubAgentGuidanceRequestSchema = withSession({
   message: z.string(),
 })
 
-const DevWorkbenchCreateRunRequestSchema = z.looseObject({
-  sessionId: RequiredStringSchema,
-  workspaceRoot: RequiredStringSchema,
-  objective: RequiredStringSchema,
-})
-
-const DevWorkbenchAbortRunRequestSchema = z.looseObject({
-  runId: RequiredStringSchema,
-  workspaceRoot: RequiredStringSchema,
-  reason: OptionalStringSchema,
-  requestedBy: OptionalStringSchema,
-})
-
-const DevWorkbenchAppendEventRequestSchema = z.looseObject({
-  runId: RequiredStringSchema,
-  kind: z.enum([
-    'created',
-    'user-command',
-    'chat-dispatched',
-    'trace',
-    'status',
-    'verification',
-    'resume',
-    'abort',
-    'note',
-    'error',
-  ]),
-  title: RequiredStringSchema,
-  summary: OptionalStringSchema,
-  payload: UnknownRecordSchema.optional(),
-})
-
-const DevWorkbenchUpdateRunRequestSchema = z.looseObject({
-  runId: RequiredStringSchema,
-  status: z
-    .enum(['running', 'awaiting-confirmation', 'paused', 'aborted', 'completed', 'failed'])
-    .optional(),
-  phase: z.enum(['discover', 'plan', 'mutate', 'verify', 'repair', 'review', 'paused']).optional(),
-  currentStep: z.string().optional(),
-  continuationBrief: z.string().optional(),
-})
-
-const WorktreeRequestSchema = z.looseObject({
-  workspaceRoot: RequiredStringSchema,
-  sessionId: RequiredStringSchema,
-  force: OptionalBooleanSchema,
-})
-
 const MemoryUpsertRequestSchema = z.looseObject({
   id: OptionalStringSchema,
   kind: RequiredStringSchema,
@@ -220,7 +178,14 @@ const ScheduledTaskCreateRequestSchema = z.looseObject({
   name: RequiredStringSchema,
   prompt: z.string(),
   schedule: ScheduledTaskScheduleSchema,
+  space: ScheduledTaskSpaceSchema.optional(),
   workspaceRoot: OptionalStringSchema,
+  browserUrl: RequiredStringSchema.nullish(),
+  provider: RequiredStringSchema.nullish(),
+  model: RequiredStringSchema.nullish(),
+  reasoningLevel: ReasoningLevelSchema.nullish(),
+  promptFeatures: PromptFeaturesSchema,
+  goalMode: z.boolean().optional(),
   enabled: z.boolean().optional(),
 })
 
@@ -229,7 +194,14 @@ const ScheduledTaskUpdateRequestSchema = z.looseObject({
   name: z.string().optional(),
   prompt: z.string().optional(),
   schedule: ScheduledTaskScheduleSchema.optional(),
+  space: ScheduledTaskSpaceSchema.optional(),
   workspaceRoot: OptionalStringSchema,
+  browserUrl: RequiredStringSchema.nullish(),
+  provider: RequiredStringSchema.nullish(),
+  model: RequiredStringSchema.nullish(),
+  reasoningLevel: ReasoningLevelSchema.nullish(),
+  promptFeatures: PromptFeaturesSchema,
+  goalMode: z.boolean().optional(),
   enabled: z.boolean().optional(),
 })
 
@@ -391,11 +363,6 @@ const IpcRequestArgSchemas = {
   [IpcChannel.Chat_SaveFolderRegistry]: single(ChatSaveFolderRegistryRequestSchema),
   [IpcChannel.Chat_SaveFolderRegistrySync]: single(ChatSaveFolderRegistryRequestSchema),
   [IpcChannel.Config_Set]: tuple([ConfigKeySchema, LooseRecordSchema]),
-  [IpcChannel.DevWorkbench_AbortRun]: single(DevWorkbenchAbortRunRequestSchema),
-  [IpcChannel.DevWorkbench_AppendEvent]: single(DevWorkbenchAppendEventRequestSchema),
-  [IpcChannel.DevWorkbench_CreateRun]: single(DevWorkbenchCreateRunRequestSchema),
-  [IpcChannel.DevWorkbench_InitSessionBranch]: single(WorktreeRequestSchema),
-  [IpcChannel.DevWorkbench_UpdateRun]: single(DevWorkbenchUpdateRunRequestSchema),
   [IpcChannel.Execution_AbortSubAgentWorker]: single(ExecutionAbortSubAgentWorkerRequestSchema),
   [IpcChannel.Execution_ProvideGuidance]: single(ExecutionProvideGuidanceRequestSchema),
   [IpcChannel.Execution_ProvideInput]: single(ExecutionProvideInputRequestSchema),
@@ -414,6 +381,7 @@ const IpcRequestArgSchemas = {
   [IpcChannel.Scheduler_DeleteTask]: single(RequiredStringSchema),
   [IpcChannel.Scheduler_GenerateRule]: single(GenerateScheduleRuleRequestSchema),
   [IpcChannel.Scheduler_RunNow]: single(RequiredStringSchema),
+  [IpcChannel.Scheduler_TerminateRun]: single(RequiredStringSchema),
   [IpcChannel.Scheduler_UpdateTask]: single(ScheduledTaskUpdateRequestSchema),
   [IpcChannel.System_AddWorkspaceRoot]: single(SystemWorkspaceRootMutationRequestSchema),
   [IpcChannel.System_CaptureWorkspaceCheckpoint]: single(
@@ -427,7 +395,6 @@ const IpcRequestArgSchemas = {
   [IpcChannel.System_DeleteWorkspaceCheckpoint]: single(
     SystemDeleteWorkspaceCheckpointRequestSchema
   ),
-  [IpcChannel.System_DeleteWorktree]: single(WorktreeRequestSchema),
   [IpcChannel.System_InstallTool]: single(SystemToolInstallRequestSchema),
   [IpcChannel.System_OpenMicrophoneSettings]: EmptyArgsSchema,
   [IpcChannel.System_OpenPath]: single(SystemPathActionRequestSchema),
