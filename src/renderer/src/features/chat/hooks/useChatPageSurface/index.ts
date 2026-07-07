@@ -8,6 +8,7 @@
 import { WorkspaceRootSource, WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import type { AgentDeveloperContext, AgentSurfaceId, WorkspaceRootEntry } from '@velaros/core/types'
 
+import type { ChatInputSkillDetailHandler } from '@components/chat/composer/chatInputTypes'
 import { type useChat } from '@hooks/chat'
 import type { ChatBrowserWorkspaceSurfaceModel } from '@hooks/chat/browser/useChatBrowserWorkspaceSurface'
 import { type useChatPageChromeState } from '@hooks/chat/browser/useChatPageChromeState'
@@ -33,9 +34,7 @@ export interface UseChatPageSurfaceResult {
     activeProjectRootPath: Nullable<string>
     isSystemWorkspaceActive: boolean
     projectRoots: WorkspaceRootEntry[]
-    setActiveProjectRootPath: ReturnType<
-      typeof useChatPageWorkspaceBrowserSlice
-    >['setActiveRoot']
+    setActiveProjectRootPath: ReturnType<typeof useChatPageWorkspaceBrowserSlice>['setActiveRoot']
     selectOrCreateProjectWorkspaceContext: ReturnType<
       typeof useChat
     >['selectOrCreateActiveSessionProjectWorkspaceContext']
@@ -45,9 +44,7 @@ export interface UseChatPageSurfaceResult {
     setSystemWorkspaceActive: ReturnType<
       typeof useChatPageWorkspaceBrowserSlice
     >['setSystemWorkspaceActive']
-    clearActiveSessionSelection: ReturnType<
-      typeof useChat
-    >['clearActiveSessionSelection']
+    clearActiveSessionSelection: ReturnType<typeof useChat>['clearActiveSessionSelection']
     selectOrCreateSystemWorkspaceContext: ReturnType<
       typeof useChat
     >['selectOrCreateActiveSessionSystemWorkspaceContext']
@@ -75,6 +72,7 @@ interface UseChatPageSurfaceParams {
   agentSurfaceId?: LooseOptional<AgentSurfaceId>
   developerContext?: LooseOptional<AgentDeveloperContext>
   composerPlaceholder?: string
+  onOpenSkillDetail?: ChatInputSkillDetailHandler
 }
 
 export function useChatPageSurface({
@@ -86,6 +84,7 @@ export function useChatPageSurface({
   agentSurfaceId = null,
   developerContext = null,
   composerPlaceholder,
+  onOpenSkillDetail,
 }: UseChatPageSurfaceParams): UseChatPageSurfaceResult {
   const chatContext = useChatPageChatContextSlice({ onOpenSettingsLocation })
   const workspaceBrowser = useChatPageWorkspaceBrowserSlice({
@@ -102,6 +101,7 @@ export function useChatPageSurface({
     agentSurfaceId,
     developerContext,
     composerPlaceholder,
+    onOpenSkillDetail,
   })
 
   return {
@@ -119,9 +119,10 @@ export function useChatPageSurface({
       // 系统工作区的唯一真值是 active context 的 space，而非后端 overview 的「无 root」推断。
       isSystemWorkspaceActive:
         chatContext.chatRuntime.currentSession.space === WorkspaceSpaceKind.System,
-      projectRoots: workspaceBrowser.workspaceOverview?.workspaceRoots.filter(
-        (root) => root.source === WorkspaceRootSource.Project
-      ) ?? [],
+      projectRoots:
+        workspaceBrowser.workspaceOverview?.workspaceRoots.filter(
+          (root) => root.source === WorkspaceRootSource.Project
+        ) ?? [],
       setActiveProjectRootPath: workspaceBrowser.setActiveRoot,
       selectOrCreateProjectWorkspaceContext:
         chatContext.chatRuntime.selectOrCreateActiveSessionProjectWorkspaceContext,

@@ -4,6 +4,7 @@ import { ConfigKey } from '@velaros/core/constants/config'
 import type { Result } from '@velaros/core/result'
 import type {
   ChatConfig,
+  SkillListRequest,
   SystemConfig,
   SystemOpenPathOptions,
   SystemWorkspaceRootAddOptions,
@@ -248,7 +249,7 @@ export const rendererIpc = {
       invokeIpc(IpcChannel.System_SetAppResourcePluginEnabled, request),
     onAppResourcePluginsChanged: (listener) =>
       onIpc(IpcChannel.System_AppResourcePluginsChanged, listener),
-    listSkills: () => invokeIpc(IpcChannel.Skill_List),
+    listSkills: (request?: SkillListRequest) => invokeIpc(IpcChannel.Skill_List, request),
     readSkill: (request) => invokeIpc(IpcChannel.Skill_Read, request),
     deleteSkill: (request) => invokeIpc(IpcChannel.Skill_Delete, request),
     importSkillFile: () => invokeIpc(IpcChannel.Skill_ImportFile),
@@ -281,7 +282,7 @@ export const rendererIpc = {
     openMicrophoneSettings: () => invokeIpc(IpcChannel.System_OpenMicrophoneSettings),
   },
   skill: {
-    listSkills: () => invokeIpc(IpcChannel.Skill_List),
+    listSkills: (request?: SkillListRequest) => invokeIpc(IpcChannel.Skill_List, request),
     readSkill: (request) => invokeIpc(IpcChannel.Skill_Read, request),
     deleteSkill: (request) => invokeIpc(IpcChannel.Skill_Delete, request),
     importSkillFile: () => invokeIpc(IpcChannel.Skill_ImportFile),

@@ -52,6 +52,26 @@ function selectMergedActiveSessionId(
   return merged[0]?.id ?? prev.activeFolderId
 }
 
+export function buildHydratedChatStateFromDisk({
+  prev,
+  sessions,
+  activeMemberId,
+  registry,
+}: {
+  prev: ChatState
+  sessions: ChatSession[]
+  activeMemberId: string
+  registry: Nullable<ChatFolderRegistrySnapshot>
+}): ChatState {
+  const folders = restoreFoldersFromRegistry(registry, sessions)
+  return {
+    ...prev,
+    folders,
+    sessions,
+    activeFolderId: resolveActiveFolderId(prev, folders, sessions, activeMemberId, registry),
+  }
+}
+
 export function useChatDiskHydrateEffect(defaultRunStrategy: ThinkingDepth): boolean {
   // 水合标记放 store：HMR 重挂载后不重复触发磁盘加载，依赖它的副作用也能拿到一致值。
   const isHydrated = useChatStore((state) => state.diskSessionHydrated)
@@ -80,20 +100,31 @@ export function useChatDiskHydrateEffect(defaultRunStrategy: ThinkingDepth): boo
             hydrateDebugTraceStoreFromSessions(merged)
           })
           const activeMemberId = selectMergedActiveSessionId(prev, merged, startupState.activeSessionId)
-          const folders = restoreFoldersFromRegistry(registry, merged)
-          return {
-            ...prev,
-            folders,
+          return buildHydratedChatStateFromDisk({
+            prev,
             sessions: merged,
-            activeFolderId: resolveActiveFolderId(prev, folders, merged, activeMemberId, registry),
-          }
+            activeMemberId,
+            registry,
+          })
         })
       }
 
       const diskState = await loadAllSessionsFromDisk(defaultRunStrategy)
       if (!isDiskSessionHydrateGenerationActive(generation)) return
 
-      if (!diskState) return
+      if (!diskState) {
+        if (registry) {
+          setChatState((prev) =>
+            buildHydratedChatStateFromDisk({
+              prev,
+              sessions: mergeDiskSessionsPreservingInMemory(prev, []),
+              activeMemberId: '',
+              registry,
+            })
+          )
+        }
+        return
+      }
 
       setChatState((prev) => {
         const merged = mergeDiskSessionsPreservingInMemory(prev, diskState.sessions)
@@ -101,13 +132,12 @@ export function useChatDiskHydrateEffect(defaultRunStrategy: ThinkingDepth): boo
           hydrateDebugTraceStoreFromSessions(merged)
         })
         const activeMemberId = selectMergedActiveSessionId(prev, merged, prev.activeFolderId)
-        const folders = restoreFoldersFromRegistry(registry, merged)
-        return {
-          ...prev,
-          folders,
+        return buildHydratedChatStateFromDisk({
+          prev,
           sessions: merged,
-          activeFolderId: resolveActiveFolderId(prev, folders, merged, activeMemberId, registry),
-        }
+          activeMemberId,
+          registry,
+        })
       })
     })()
       .catch((error) => {

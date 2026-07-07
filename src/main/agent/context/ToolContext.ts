@@ -651,7 +651,7 @@ class ToolContextBuilder {
 
         const {
           markdown,
-          autoInject: _autoInject,
+          skillKind: _skillKind,
           autoInjectPromptFeatures: _autoInjectPromptFeatures,
           workspaceSpaces: _workspaceSpaces,
           ...descriptor

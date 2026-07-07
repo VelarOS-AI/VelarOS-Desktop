@@ -45,7 +45,6 @@ export interface ComposerModelRunSelectorProps {
 }
 
 const RunProfileOptions: ComposerRunProfileOption[] = [
-  { value: 'tiny', labelKey: 'chat.composerRunProfile_tiny' },
   { value: 'compact', labelKey: 'chat.composerRunProfile_compact' },
   { value: 'balanced', labelKey: 'chat.composerRunProfile_balanced' },
   { value: 'expanded', labelKey: 'chat.composerRunProfile_expanded' },

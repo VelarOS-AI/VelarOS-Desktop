@@ -83,7 +83,6 @@ export interface AgentRoleProfileConfig {
   id: AgentRoleId
   label: string
   description: string
-  systemPrompt: string
   skillMarkdown: string
   toolNames: string[]
   workspacePolicy: AgentRoleWorkspacePolicy

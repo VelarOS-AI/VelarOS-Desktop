@@ -1,5 +1,5 @@
 import { CustomAgentIpc } from '../agent/custom-agents/Ipc'
-import { BundledSkillCatalog } from '../agent/skills'
+import { getSystemSkillCatalog } from '../agent/skills'
 import { SkillIpc } from '../agent/skills/Ipc'
 import { ChatIpc } from '../chat/Ipc'
 import { ConfigIpc } from '../config/Ipc'
@@ -47,7 +47,7 @@ const IpcDefinitions = [
   {
     id: 'skill',
     create: (services): IpcAdapter =>
-      new SkillIpc(services.skillFileStore, services.skillMarketClient, BundledSkillCatalog),
+      new SkillIpc(services.skillFileStore, services.skillMarketClient, getSystemSkillCatalog),
   },
   {
     id: 'custom-agent',
@@ -99,4 +99,4 @@ function createIpcAdapters(services: ServiceBundle): IpcAdapter[] {
   return IpcDefinitions.map((definition) => definition.create(services))
 }
 
-export { createIpcAdapters,IpcDefinitions }
+export { createIpcAdapters, IpcDefinitions }

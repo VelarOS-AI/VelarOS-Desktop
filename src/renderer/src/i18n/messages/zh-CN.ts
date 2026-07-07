@@ -857,10 +857,8 @@ export const zhCNMessages = {
     composerRunProfileHint: '预设工具数量、系统提示词预算、运行策略与工具参数复杂度。',
     composerRunProfile_auto: '自动',
     composerRunProfile_auto_hint: '根据当前模型上下文自动选择，小模型压缩，1M+ 可进入“实验”。',
-    composerRunProfile_tiny: '极简',
-    composerRunProfile_tiny_hint: '低于 128k 上下文：保留基础启动盘和较短提示词。',
     composerRunProfile_compact: '轻量',
-    composerRunProfile_compact_hint: '128k-192k 上下文：保留常用能力并适度压缩。',
+    composerRunProfile_compact_hint: '低于 192k 上下文：保留常用能力并适度压缩工具暴露。',
     composerRunProfile_balanced: '均衡',
     composerRunProfile_balanced_hint: '192k-1M 上下文的稳定档，保留绝大多数内容。',
     composerRunProfile_expanded: '实验',
@@ -1978,7 +1976,7 @@ export const zhCNMessages = {
     settingsReset: '重置',
   },
   commandConsole: {
-    title: "控制台",
+    title: '控制台',
   },
   status: {
     idle: '就绪',
@@ -2295,6 +2293,7 @@ export const zhCNMessages = {
     skillUpdateAction: '更新',
     skillInstalledBadge: '已安装',
     skillBuiltInBadge: '系统内置',
+    skillHiddenFromUsersBadge: '用户不可见',
     skillInstallingLabel: '安装中…',
     skillInstallFailed: '安装失败：{reason}',
     skillVersion: '版本 {version}',
@@ -2377,8 +2376,7 @@ export const zhCNMessages = {
     summarizerModelHint: '可挑一个更便宜/更快的小模型，降低语义压缩成本。',
     summarizerModelPlaceholder: '例如 gpt-4o-mini',
     thinkingAutoTranslateLabel: '自动翻译思考过程',
-    thinkingAutoTranslateHint:
-      '聊天页在思考过程结束后自动翻译为当前界面语言。',
+    thinkingAutoTranslateHint: '聊天页在思考过程结束后自动翻译为当前界面语言。',
     auxiliaryModelModelLabel: '{task}模型',
     auxiliaryModelModelHint: '留空时使用所选供应商默认模型；不可用时回退到主聊天模型。',
     auxiliaryModelModelPlaceholder: '例如 gpt-4o-mini',
@@ -2422,8 +2420,7 @@ export const zhCNMessages = {
     systemPromptAppendLabel: '附加提示词',
     systemPromptAppendHint: '这部分会追加到系统内置提示词之后，用于补充你的长期偏好或规则。',
     systemPromptAppendPlaceholder: '追加你希望长期生效的额外规则…',
-    permissionSectionDescription:
-      '权限默认放开低风险能力；也可以完全访问确认请求。',
+    permissionSectionDescription: '权限默认放开低风险能力；也可以完全访问确认请求。',
   },
   memory: {
     panelDescription:
@@ -2824,7 +2821,6 @@ export const zhCNMessages = {
       get_goal: '读取目标',
       create_goal: '创建目标',
       update_goal: '更新目标',
-      visualize_read_me: '组件指南',
       show_widget: '展示组件',
       web_search: '网页搜索',
       web_read: '网页阅读',
@@ -3005,7 +3001,6 @@ export const zhCNMessages = {
       get_goal: '读取当前目标模式目标及其终态状态。',
       create_goal: '为当前会话创建目标模式的活动目标。',
       update_goal: '把当前目标模式目标标记为完成或受阻。',
-      visualize_read_me: '读取可视化组件的设计与实现指南。',
       show_widget:
         '在对话中内嵌展示 SVG、HTML、图表或交互组件；可通过 sendPrompt 由用户点击触发下一轮更细化的组件。',
       web_search: '搜索网页并返回可展开的来源列表。',

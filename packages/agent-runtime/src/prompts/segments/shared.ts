@@ -225,18 +225,6 @@ export function createTextPromptSegment(args: {
   }
 }
 
-/** 创建角色 prompt 段。 */
-export function createRolePromptSegment(id: string, text: string): PromptSegmentDefinition {
-  return createTextPromptSegment({
-    id: `role.${id}`,
-    label: 'Role Prompt',
-    stability: 'stable',
-    source: 'role',
-    priority: PromptSegmentPriority.role,
-    text,
-  })
-}
-
 /** 创建技能 prompt 段。 */
 export function createSkillPromptSegment(id: string, text: string): PromptSegmentDefinition {
   return createTextPromptSegment({

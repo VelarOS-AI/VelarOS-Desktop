@@ -318,7 +318,6 @@ class AgentRunner {
       const hasProjectWorkspace =
         this.workspaceRootService.hasActiveProjectRoot(sessionId) && !browserModeActive
       const thinkingDepth = loopConfig.thinkingDepth ?? systemConfig.thinkingDepth
-      const tinyRunProfileRequested = loopConfig.runProfile === 'tiny'
       // 编码会话追踪器记录本次执行中启用过的工具类别和编码上下文信号。
       // 恢复跨轮次的工具类别授权状态，避免用户每次发消息都要重新批准。
       const approvalRegistryKey = buildApprovalRegistryKey(
@@ -465,8 +464,7 @@ class AgentRunner {
           agentSurfaceId: surfaceProfile.id,
           hasProjectWorkspace,
         })
-        const shouldCollectCodingContext =
-          !tinyRunProfileRequested && surfaceRunPolicy.shouldCollectCodingContext
+        const shouldCollectCodingContext = surfaceRunPolicy.shouldCollectCodingContext
         const codingSignals = shouldCollectCodingContext
           ? await this.codingContextCoordinator.collectSignals(messages, {
               developerContext: loopConfig.developerContext,

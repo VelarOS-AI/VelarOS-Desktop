@@ -1,6 +1,6 @@
 import type { ModelMessage } from 'ai'
 
-import { RunProfileDefinitions } from '@velaros/core/constants/runProfiles'
+import { UtilityCallRequestPolicy } from '@velaros/core/constants/runProfiles'
 import { resolveThinkingDepth } from '@velaros/core/constants/typedFieldAsserts'
 import { AppError } from '@velaros/core/error'
 import { TimerScope } from '@velaros/core/utils/TimerScope'
@@ -71,15 +71,14 @@ export class ScheduledTaskModelLedgerSummarizer implements ScheduledTaskLedgerSu
           this.configService.systemConfig.thinkingDepth,
           'scheduledTaskLedger.thinkingDepth'
         ),
-        runProfile: 'tiny',
+        runProfile: 'compact',
       },
       this.configService.systemConfig
     )
     const requestOptions = {
       ...(runtime.modelRequestOptions ?? {}),
       requestPolicy:
-        runtime.modelRequestOptions?.requestPolicy ??
-        RunProfileDefinitions.tiny.defaults.modelRequestPolicy,
+        runtime.modelRequestOptions?.requestPolicy ?? UtilityCallRequestPolicy,
     }
     const messages: ModelMessage[] = [
       {

@@ -3140,9 +3140,9 @@ transition: color var(--ui-transition-fast), background-color var(--ui-transitio
 }
 
 .velar-segmented-control-active {
-  background-color: #111111;
-  color: var(--color-white);
-  box-shadow: 0 6px 12px rgba(15, 15, 15, 0.12);
+  background-color: var(--primary);
+  color: var(--primary-foreground);
+  box-shadow: 0 6px 12px rgba(var(--primary-rgb), 0.14);
 }
 
 .velar-segmented-control-inactive {
@@ -3151,7 +3151,7 @@ transition: color var(--ui-transition-fast), background-color var(--ui-transitio
 
 .velar-segmented-control-inactive:hover {
   color: var(--foreground);
-  background: rgba(17, 17, 17, 0.045);
+  background: var(--control-gray-hover-bg);
   transform: none;
 }
 
@@ -3937,7 +3937,7 @@ flex-direction: column;
 }
 
 .velar-switch-tone-neutral[data-state='checked'] {
-  background: rgba(17, 17, 17, 0.92);
+  background: var(--control-switch-checked);
 }
 
 .velar-switch-thumb {
@@ -3978,7 +3978,7 @@ flex-direction: column;
   padding: 2px;
   height: var(--ui-control-height-xs);
   border-radius: var(--ui-radius-chip);
-  background: rgba(17, 17, 17, 0.045);
+  background: var(--control-gray-hover-bg);
 }
 
 .velar-tabs-trigger {

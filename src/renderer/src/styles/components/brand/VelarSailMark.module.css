@@ -9,11 +9,25 @@
   --velar-sail-scale: 1;
   --velar-sail-duration: 2600ms;
   --velar-sail-steady-duration: 3200ms;
-  --velar-brand-ink: #111111;
+  --velar-brand-accent: var(--primary, #111111);
+  --velar-brand-base: var(--foreground, #111111);
+  --velar-brand-ink: color-mix(in srgb, var(--velar-brand-accent) 34%, var(--velar-brand-base));
+  --velar-brand-shadow: color-mix(in srgb, var(--velar-brand-accent) 28%, var(--velar-brand-base));
+  --velar-brand-wind: color-mix(in srgb, var(--velar-brand-accent) 58%, var(--velar-brand-base));
   --velar-ink: var(--velar-brand-ink);
   --velar-ink-soft: color-mix(in srgb, var(--velar-brand-ink) 82%, transparent);
   --velar-ink-muted: color-mix(in srgb, var(--velar-brand-ink) 58%, transparent);
-  --velar-paper-edge: color-mix(in srgb, var(--card) 22%, transparent);
+  --velar-mast-ink: color-mix(in srgb, var(--velar-brand-accent) 24%, var(--velar-brand-base));
+  --velar-mast-ink-soft: color-mix(in srgb, var(--velar-mast-ink) 76%, transparent);
+  --velar-sail-ink: color-mix(in srgb, var(--velar-brand-accent) 68%, var(--velar-brand-base));
+  --velar-sail-ink-soft: color-mix(in srgb, var(--velar-sail-ink) 78%, var(--card, #ffffff));
+  --velar-sail-highlight: color-mix(in srgb, var(--card, #ffffff) 72%, var(--velar-brand-accent));
+  --velar-sail-line: color-mix(in srgb, var(--card, #ffffff) 78%, var(--velar-brand-accent));
+  --velar-hull-ink: color-mix(in srgb, var(--velar-brand-accent) 42%, var(--velar-brand-base));
+  --velar-hull-ink-soft: color-mix(in srgb, var(--velar-hull-ink) 76%, var(--card, #ffffff));
+  --velar-hull-highlight: color-mix(in srgb, var(--card, #ffffff) 70%, var(--velar-brand-accent));
+  --velar-hull-shadow: color-mix(in srgb, var(--velar-hull-ink) 82%, transparent);
+  --velar-paper-edge: color-mix(in srgb, var(--card, #ffffff) 72%, var(--velar-brand-accent));
   color: var(--velar-ink);
 }
 
@@ -39,7 +53,7 @@
   width: 28px;
   height: 28px;
   overflow: visible;
-  filter: drop-shadow(0 5px 8px color-mix(in srgb, var(--foreground) 12%, transparent));
+  filter: drop-shadow(0 5px 8px color-mix(in srgb, var(--velar-brand-shadow) 12%, transparent));
 }
 
 .tinyBoat,
@@ -59,12 +73,12 @@
 }
 
 .tinyMast {
-  stroke: currentColor;
+  stroke: var(--velar-mast-ink);
   stroke-width: 2.1;
 }
 
 .tinySail {
-  fill: currentColor;
+  fill: var(--velar-sail-ink);
 }
 
 .tinySailLine {
@@ -73,11 +87,11 @@
 }
 
 .tinyHull {
-  fill: currentColor;
+  fill: var(--velar-hull-ink);
 }
 
 .tinyHullLight {
-  stroke: color-mix(in srgb, var(--card) 24%, transparent);
+  stroke: color-mix(in srgb, var(--velar-hull-highlight) 52%, transparent);
   stroke-width: 1.1;
 }
 
@@ -85,7 +99,7 @@
   position: relative;
   width: 92px;
   height: 92px;
-  filter: drop-shadow(0 22px 42px color-mix(in srgb, var(--foreground) 14%, transparent));
+  filter: drop-shadow(0 22px 42px color-mix(in srgb, var(--velar-brand-shadow) 14%, transparent));
   transform: scale(var(--velar-sail-scale));
   opacity: 1;
   z-index: 2;
@@ -109,7 +123,7 @@
   width: 3px;
   height: 66px;
   border-radius: 999px;
-  background: linear-gradient(90deg, var(--velar-ink), var(--velar-ink-soft));
+  background: linear-gradient(90deg, var(--velar-mast-ink), var(--velar-mast-ink-soft));
   transform-origin: bottom center;
 }
 
@@ -128,7 +142,7 @@
   position: absolute;
   display: block;
   overflow: hidden;
-  background: var(--velar-ink);
+  background: var(--velar-sail-ink);
   transform-origin: left bottom;
 }
 
@@ -141,10 +155,15 @@
   background:
     linear-gradient(
       118deg,
-      color-mix(in srgb, var(--card) 16%, transparent) 0 1px,
+      color-mix(in srgb, var(--velar-sail-highlight) 34%, transparent) 0 1px,
       transparent 2px 22%
     ),
-    linear-gradient(142deg, var(--velar-ink) 0%, var(--velar-ink-soft) 58%, var(--velar-ink) 100%);
+    linear-gradient(
+      142deg,
+      var(--velar-sail-ink) 0%,
+      var(--velar-sail-ink-soft) 58%,
+      var(--velar-sail-ink) 100%
+    );
   background-position:
     0 0,
     0 0;
@@ -161,7 +180,7 @@
   left: 8px;
   width: 22px;
   height: 44px;
-  border-left: 1.5px solid color-mix(in srgb, var(--card) 20%, transparent);
+  border-left: 1.5px solid color-mix(in srgb, var(--velar-sail-line) 62%, transparent);
   border-radius: 58% 42% 48% 52%;
   content: '';
   transform: rotate(7deg);
@@ -176,7 +195,7 @@
   border-radius: 999px;
   background: linear-gradient(
     180deg,
-    color-mix(in srgb, var(--card) 28%, transparent),
+    color-mix(in srgb, var(--velar-sail-highlight) 58%, transparent),
     transparent 78%
   );
   content: '';
@@ -195,11 +214,11 @@
   background:
     linear-gradient(
       180deg,
-      color-mix(in srgb, var(--card) 12%, transparent) 0 1px,
+      color-mix(in srgb, var(--velar-hull-highlight) 34%, transparent) 0 1px,
       transparent 2px 28%
     ),
-    linear-gradient(180deg, var(--velar-ink-soft) 0%, var(--velar-ink) 74%);
-  box-shadow: inset 0 -5px 8px color-mix(in srgb, var(--foreground) 18%, transparent);
+    linear-gradient(180deg, var(--velar-hull-ink-soft) 0%, var(--velar-hull-ink) 74%);
+  box-shadow: inset 0 -5px 8px var(--velar-hull-shadow);
   clip-path: polygon(0 0, 100% 0, 88% 100%, 12% 100%);
 }
 
@@ -210,7 +229,7 @@
   right: 12px;
   height: 2px;
   border-radius: 999px;
-  background: var(--velar-paper-edge);
+  background: color-mix(in srgb, var(--velar-paper-edge) 86%, transparent);
   content: '';
   opacity: 0.9;
 }
@@ -221,7 +240,7 @@
   left: 36px;
   width: 1px;
   height: 15px;
-  background: color-mix(in srgb, var(--card) 16%, transparent);
+  background: color-mix(in srgb, var(--velar-hull-highlight) 44%, transparent);
   content: '';
   transform: rotate(6deg);
 }
@@ -233,7 +252,7 @@
   background: linear-gradient(
     90deg,
     transparent,
-    color-mix(in srgb, var(--foreground) 20%, transparent),
+    color-mix(in srgb, var(--velar-brand-wind) 22%, transparent),
     transparent
   );
   opacity: 0;
@@ -367,9 +386,9 @@
   background: linear-gradient(
     90deg,
     transparent 0%,
-    color-mix(in srgb, var(--foreground) 18%, transparent) 18%,
-    color-mix(in srgb, var(--foreground) 38%, transparent) 50%,
-    color-mix(in srgb, var(--foreground) 18%, transparent) 82%,
+    color-mix(in srgb, var(--velar-brand-wind) 18%, transparent) 18%,
+    color-mix(in srgb, var(--velar-brand-wind) 38%, transparent) 50%,
+    color-mix(in srgb, var(--velar-brand-wind) 18%, transparent) 82%,
     transparent 100%
   );
   animation-timing-function: linear;

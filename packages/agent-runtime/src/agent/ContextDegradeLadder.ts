@@ -9,7 +9,7 @@
  *  1. semantic-compact —— 用一次模型调用把较老历史压成语义摘要（比规则摘要更紧致）。
  *  2. compact-soft     —— 语义压缩不可用/无收益时，应急压缩历史到较温和目标。
  *  3. compact-hard     —— 应急压缩到更激进目标（牺牲更多历史细节）。
- *  4. narrow-tools     —— 把工具暴露收窄到最小档（tiny），释放工具分区。
+ *  4. narrow-tools     —— 把工具暴露收窄到最紧档（compact），释放工具分区。
  *  5. drop-history     —— 仅保留最近用户消息的兜底历史（丢弃几乎全部历史）。
  *  6. surrender        —— 阶梯耗尽，优雅终止本次执行并向用户说明。
  *
@@ -32,7 +32,7 @@ export interface ContextDegradeAction {
   /** 压缩类动作的历史降级级别参考值；compactHistory 当前会最大化回收。 */
   targetPercent?: number
   /** 收窄工具时降到的运行档（仅 narrow-tools 有意义）。 */
-  narrowToProfile?: 'tiny' | 'compact'
+  narrowToProfile?: 'compact'
 }
 
 /** 应急压缩的温和级别参考值。 */
@@ -47,7 +47,7 @@ const SoloDegradeStaircase: readonly ContextDegradeAction[] = [
   { kind: 'semantic-compact', level: 1 },
   { kind: 'compact-soft', level: 2, targetPercent: SoftCompactionTargetPercent },
   { kind: 'compact-hard', level: 3, targetPercent: HardCompactionTargetPercent },
-  { kind: 'narrow-tools', level: 4, narrowToProfile: 'tiny' },
+  { kind: 'narrow-tools', level: 4, narrowToProfile: 'compact' },
   { kind: 'drop-history', level: 5 },
   { kind: 'surrender', level: 6 },
 ]

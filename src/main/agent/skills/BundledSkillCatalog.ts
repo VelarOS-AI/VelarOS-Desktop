@@ -10,12 +10,14 @@ import { scheduledTaskCreatorSkillMarkdown } from './bundled/scheduledTaskCreato
 import { scheduledTaskManagerSkillMarkdown } from './bundled/scheduledTaskManager'
 import { skillVetterSkillMarkdown } from './bundled/skillVetter'
 import { toolCapabilityRouterSkillMarkdown } from './bundled/toolCapabilityRouter'
+import { widgetVisualOutputSkillMarkdown } from './bundled/widgetVisualOutput'
 import { workspaceChangePlannerSkillMarkdown } from './bundled/workspaceChangePlanner'
 
 interface BundledSkillCatalogEntry {
   id: string
   version: string
   content: string
+  userVisible: boolean
   autoInjectPromptFeatures?: readonly ChatPromptFeatureId[]
   workspaceSpaces?: readonly WorkspaceSpaceKind[]
 }
@@ -32,61 +34,78 @@ const OfficePromptFeatureIds = [
 
 const BundledSkillCatalog: readonly BundledSkillCatalogEntry[] = [
   {
-    id: 'browser-workspace-operator',
+    id: 'browser-workspace-tasks',
     version: '1.0.0',
     content: browserWorkspaceOperatorSkillMarkdown,
+    userVisible: true,
     workspaceSpaces: [WorkspaceSpaceKind.Browser],
   },
   {
-    id: 'bug-repro-debugger',
+    id: 'project-bug-debugging',
     version: '1.0.0',
     content: bugReproDebuggerSkillMarkdown,
+    userVisible: true,
     workspaceSpaces: [WorkspaceSpaceKind.Project],
   },
   {
-    id: 'computer-use-operator',
+    id: 'computer-use-desktop-control',
     version: '1.0.0',
     content: computerUseOperatorSkillMarkdown,
+    userVisible: true,
     autoInjectPromptFeatures: ['computer-use'],
     workspaceSpaces: [WorkspaceSpaceKind.System],
   },
   {
-    id: 'find-skills',
+    id: 'skill-discovery',
     version: '1.0.0',
     content: findSkillsSkillMarkdown,
+    userVisible: false,
   },
   {
-    id: 'office-artifact-operator',
+    id: 'office-file-handling',
     version: '1.0.0',
     content: officeArtifactOperatorSkillMarkdown,
+    userVisible: true,
     autoInjectPromptFeatures: OfficePromptFeatureIds,
     workspaceSpaces: [WorkspaceSpaceKind.System],
   },
   {
-    id: 'scheduled-task-creator',
+    id: 'scheduled-task-creation',
     version: '1.0.0',
     content: scheduledTaskCreatorSkillMarkdown,
+    userVisible: true,
   },
   {
-    id: 'scheduled-task-manager',
+    id: 'scheduled-task-maintenance',
     version: '1.0.0',
     content: scheduledTaskManagerSkillMarkdown,
+    userVisible: false,
     workspaceSpaces: [WorkspaceSpaceKind.System],
   },
   {
-    id: 'skill-vetter',
+    id: 'skill-security-review',
     version: '1.0.0',
     content: skillVetterSkillMarkdown,
+    userVisible: false,
   },
   {
-    id: 'tool-capability-router',
+    id: 'tool-capability-routing',
     version: '1.0.0',
     content: toolCapabilityRouterSkillMarkdown,
+    userVisible: false,
   },
   {
-    id: 'workspace-change-planner',
+    id: 'widget-visual-output',
+    version: '1.0.0',
+    content: widgetVisualOutputSkillMarkdown,
+    userVisible: false,
+    autoInjectPromptFeatures: ['widget'],
+  },
+  {
+    id: 'project-workspace-changes',
     version: '1.0.0',
     content: workspaceChangePlannerSkillMarkdown,
+    userVisible: true,
     workspaceSpaces: [WorkspaceSpaceKind.Project],
   },
 ]

@@ -1,5 +1,5 @@
-import type { AgentRoleId, AgentSkillDescriptor, ChatPromptFeatureId } from '@velaros/core/types'
 import type { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
+import type { AgentRoleId, AgentSkillDescriptor, ChatPromptFeatureId } from '@velaros/core/types'
 
 import type { AgentRoleToolCategoryResolver } from './RolePolicy'
 import { AgentRolePolicy } from './RolePolicy'
@@ -41,7 +41,6 @@ class SoloProfile {
       id: 'solo-agent',
       label: 'Primary worker',
       description: '统一主 Agent worker。',
-      systemPrompt: '',
       skillMarkdown: this.skillRepository.getSkillMarkdownForRole(
         'solo-agent',
         options.selectedSkillIds,
@@ -73,7 +72,6 @@ class SoloProfile {
       label: contract.label,
       description: contract.description,
       workflowType: contract.workflowTypes[0],
-      systemPrompt: contract.systemPrompt,
       skillMarkdown: contract.skillMarkdown,
       skillDescriptors: this.skillRepository.listSkillsForRole(
         contract.id,

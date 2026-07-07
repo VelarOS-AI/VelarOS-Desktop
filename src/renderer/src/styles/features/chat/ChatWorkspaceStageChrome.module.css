@@ -120,6 +120,42 @@
   color: var(--foreground);
 }
 
+.skillPreviewStageBody {
+  @apply flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-card;
+}
+
+.skillPreviewHeader {
+  @apply shrink-0 border-b px-4 py-3;
+  border-color: color-mix(in srgb, var(--border) 72%, transparent);
+}
+
+.skillPreviewTitle {
+  @apply m-0 truncate text-foreground;
+  font-size: var(--ui-font-body-sm);
+  font-weight: 650;
+  line-height: var(--ui-line-compact);
+}
+
+.skillPreviewDescription {
+  @apply mt-1 text-muted-foreground;
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: var(--ui-font-caption);
+  line-height: var(--ui-line-compact);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.skillPreviewMarkdown {
+  @apply min-h-0 flex-1 overflow-auto px-4 py-3 text-foreground;
+  font-size: var(--ui-font-body-sm);
+  line-height: var(--ui-line-relaxed);
+}
+
+.skillPreviewMarkdown :global(pre) {
+  max-width: 100%;
+}
+
 .workerThreadStageTabDot {
   width: 7px;
   height: 7px;

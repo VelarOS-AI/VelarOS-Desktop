@@ -334,6 +334,7 @@ export default [
       'src/main/index.ts',
       'src/renderer/src/main.tsx',
       'src/shared/extensions.ts',
+      'src/test/setup/bunExtensions.ts',
     ],
     rules: {
       'no-restricted-imports': [

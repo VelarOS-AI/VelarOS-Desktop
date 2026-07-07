@@ -1,5 +1,4 @@
 import type { AgentRoleDefinition } from '@velaros/agent-runtime'
-import { BuiltInPromptCatalog } from '@velaros/agent-runtime'
 import { BuiltInRoleRouteGraph } from '@velaros/core/constants/agentRoles'
 import type { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import type { AgentRoleId, ChatPromptFeatureId, ToolCategoryId } from '@velaros/core/types'
@@ -80,7 +79,6 @@ class AgentRoleRegistry {
           ],
           expectedOutputKind: 'conversation',
           allowedNextRoles: BuiltInRoleRouteGraph.chat,
-          systemPrompt: BuiltInPromptCatalog.roles.chat,
           skillMarkdown: this.getRoleSkillMarkdown('chat'),
         },
       ],
@@ -103,7 +101,6 @@ class AgentRoleRegistry {
           ],
           expectedOutputKind: 'task-result',
           allowedNextRoles: BuiltInRoleRouteGraph.operator,
-          systemPrompt: BuiltInPromptCatalog.roles.operator,
           skillMarkdown: this.getRoleSkillMarkdown('operator'),
         },
       ],
@@ -132,7 +129,6 @@ class AgentRoleRegistry {
           ],
           expectedOutputKind: 'plan',
           allowedNextRoles: BuiltInRoleRouteGraph.architect,
-          systemPrompt: BuiltInPromptCatalog.roles.architect,
           skillMarkdown: this.getRoleSkillMarkdown('architect'),
         },
       ],
@@ -156,7 +152,6 @@ class AgentRoleRegistry {
           ],
           expectedOutputKind: 'task-result',
           allowedNextRoles: BuiltInRoleRouteGraph.browser,
-          systemPrompt: BuiltInPromptCatalog.roles.browser,
           skillMarkdown: this.getRoleSkillMarkdown('browser'),
         },
       ],
@@ -190,7 +185,6 @@ class AgentRoleRegistry {
           ],
           expectedOutputKind: 'implementation',
           allowedNextRoles: BuiltInRoleRouteGraph.coder,
-          systemPrompt: BuiltInPromptCatalog.roles.coder,
           skillMarkdown: this.getRoleSkillMarkdown('coder'),
         },
       ],

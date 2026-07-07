@@ -19,6 +19,8 @@ function timelineHasPersistableMessages(
 }
 
 export function sessionHasPersistableConversation(session: ChatSession): boolean {
+  // 会话一旦实体化进 chat.sessions，就代表用户创建过的状态；占位会话不会进入该数组。
+  if (isNonBlankString(session.id) && isNonBlankString(session.folderId)) return true
   if (timelineHasPersistableMessages(session.messages, session.messagePaging)) return true
   // 工作区被实际使用过也值得持久化：浏览器工作区记录了网址 / 项目工作区挂载了根目录。
   if (isNonBlankString(session.browserSiteUrl)) return true

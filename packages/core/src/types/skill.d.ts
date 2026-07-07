@@ -8,6 +8,8 @@ export interface AgentSkillDescriptor {
     sourceId: string;
     roleIds: AgentRoleId[];
     priority: number;
+    /** 是否展示在普通用户可见列表中。 */
+    userVisible: boolean;
 }
 /** 文件式技能的对外摘要（设置页/聊天 / 列表用，不含正文）。 */
 export interface SkillSummary {
@@ -16,6 +18,13 @@ export interface SkillSummary {
     description: string;
     version: Nullable<string>;
     updatedAt: number;
+    sourceKind?: AgentSkillSourceKind;
+    userVisible?: boolean;
+    deletable?: boolean;
+    revealable?: boolean;
+}
+export interface SkillListRequest {
+    includeHidden?: boolean;
 }
 /** 技能市场条目（远端 manifest + 本地安装状态合成）。 */
 export interface SkillMarketEntry {

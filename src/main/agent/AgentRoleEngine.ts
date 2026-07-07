@@ -49,7 +49,6 @@ class AgentRoleEngine {
       label: role.label,
       description: role.description,
       workflowType: routedRole.workflowType,
-      systemPrompt: role.systemPrompt,
       skillMarkdown: role.skillMarkdown,
       skillDescriptors: this.skillRepository.listSkillsForRole(
         role.id,

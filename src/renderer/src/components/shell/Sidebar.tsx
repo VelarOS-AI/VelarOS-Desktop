@@ -155,20 +155,12 @@ export function Sidebar({ control }: SidebarProps): ReactElement {
 
     routeToDefaultPage()
   }
-  const navigateToSessionKind = (kind: PageSessionKind): void => {
-    chatSessionList.ensureSessionKind(kind)
-    routeToSessionKind(kind)
-  }
   const navigateToPage = (pageId: PageId): void => {
     const pageDefinition = getPageDefinition(pageId)
 
     if (!isPageVisible(pageDefinition, pageGateContext)) {
       routeToDefaultPage()
       return
-    }
-
-    if (pageDefinition.sessionKind) {
-      chatSessionList.ensureSessionKind(pageDefinition.sessionKind)
     }
 
     onNavigate(pageId)
@@ -238,7 +230,7 @@ export function Sidebar({ control }: SidebarProps): ReactElement {
           control={{
             collapsed,
             onToggleSidebar,
-            onNavigateChat: () => navigateToSessionKind('chat'),
+            onNavigateChat: () => routeToSessionKind('chat'),
           }}
         />
 

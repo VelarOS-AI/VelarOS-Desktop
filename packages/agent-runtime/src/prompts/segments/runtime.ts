@@ -10,7 +10,6 @@ import {
 import { createResponseStylePromptSegment } from './response-style'
 import {
   type BrowserIntentHint,
-  createRolePromptSegment,
   createSkillPromptSegment,
   createTextPromptSegment,
   createThinkingDepthPromptSegment,
@@ -120,16 +119,13 @@ function createRuntimePromptSegments(snapshot: RuntimePromptSnapshot): PromptSeg
       stability: 'dynamic',
       source: 'runtime',
       priority: 9000,
-      text:
-        snapshot.runProfile === 'tiny'
-          ? `输出语言：${responseLanguage}；reasoning/thinking 默认同语言，本轮 <reasoning-language> 可覆盖。`
-          : [
-              `当前界面语言：${responseLanguage}。`,
-              `最终回复、状态说明和工具前后说明默认使用${responseLanguage}。`,
-              `可见思考过程/reasoning 摘要默认使用${responseLanguage}；若本轮 user turn 带 <reasoning-language>，可见 reasoning/thinking 文本以其中偏好为准。`,
-              '不要因为工具输出、代码注释、模型默认语言或上下文混杂而切换语言。',
-              '必要的代码、命令、路径、API 名称、错误原文和专有名词可以保留原文。',
-            ].join('\n'),
+      text: [
+        `当前界面语言：${responseLanguage}。`,
+        `最终回复、状态说明和工具前后说明默认使用${responseLanguage}。`,
+        `可见思考过程/reasoning 摘要默认使用${responseLanguage}；若本轮 user turn 带 <reasoning-language>，可见 reasoning/thinking 文本以其中偏好为准。`,
+        '不要因为工具输出、代码注释、模型默认语言或上下文混杂而切换语言。',
+        '必要的代码、命令、路径、API 名称、错误原文和专有名词可以保留原文。',
+      ].join('\n'),
     }),
     createResponseStylePromptSegment(snapshot),
     ...createTaskRuntimePromptSegments(snapshot),
@@ -141,7 +137,7 @@ function createRuntimePromptSegments(snapshot: RuntimePromptSnapshot): PromptSeg
       stability: 'dynamic',
       source: 'runtime',
       priority: PromptSegmentPriority.runtime + 31,
-      when: () => snapshot.runProfile !== 'tiny' && hasAnyRuntimeToolAvailable(snapshot),
+      when: () => hasAnyRuntimeToolAvailable(snapshot),
       text: buildRuntimeToolCapabilityMap(snapshot),
     }),
     createTextPromptSegment({
@@ -150,7 +146,7 @@ function createRuntimePromptSegments(snapshot: RuntimePromptSnapshot): PromptSeg
       stability: 'dynamic',
       source: 'runtime',
       priority: PromptSegmentPriority.runtime + 31.5,
-      when: () => snapshot.runProfile !== 'tiny' && hasRuntimeTool(snapshot, 'dispatch_agent'),
+      when: () => hasRuntimeTool(snapshot, 'dispatch_agent'),
       text: [
         '子 Agent 并行派发（dispatch_agent）：',
         '- 默认不派：能自己直接完成的事一律自己做。只有当子任务可并行且不阻塞主链路、或单条子任务本身就需要很多步时，才用 dispatch_agent；同一轮可多次调用实现并行。',
@@ -169,9 +165,8 @@ function createRuntimePromptSegments(snapshot: RuntimePromptSnapshot): PromptSeg
       stability: 'dynamic',
       source: 'runtime',
       priority: PromptSegmentPriority.runtime + 32,
-      when: () => snapshot.runProfile !== 'tiny',
       text: [
-        `运行模式：当前生效 ${snapshot.runProfile}。auto 由模型上下文窗口解析；balanced 保持默认稳定体验；compact/tiny 压缩工具和提示词；expanded 面向大上下文强模型。`,
+        `运行模式：当前生效 ${snapshot.runProfile}。auto 由模型上下文窗口解析；compact 压缩工具暴露；balanced 保持默认稳定体验；expanded 面向大上下文强模型。`,
         `工具参数复杂度由运行模式内置决定，当前为 ${snapshot.toolSurfaceProfile}；它不是独立开关。`,
       ].join('\n'),
     }),
@@ -189,37 +184,6 @@ function createRuntimePromptSegments(snapshot: RuntimePromptSnapshot): PromptSeg
           `- ${formatLabelList(snapshot.selectedPromptFeatureLabels)}`,
           '- 工具空间：使用 tool_map 查询工具页状态，使用 tool_replace 换入 loadable 能力或工具；真实目标工具只在下一轮 schema 暴露后调用。',
         ].join('\n'),
-    },
-    {
-      id: 'runtime.office-authoring-guidance',
-      label: 'Office Authoring',
-      stability: 'dynamic',
-      source: 'runtime',
-      priority: PromptSegmentPriority.runtime + 33,
-      when: () =>
-        hasPromptFeatureLabel(snapshot, 'Office') ||
-        hasPromptFeatureLabel(snapshot, 'Word') ||
-        hasPromptFeatureLabel(snapshot, 'PowerPoint'),
-      render: () => {
-        const wantsAllOffice = hasPromptFeatureLabel(snapshot, 'Office')
-        const wantsWord = wantsAllOffice || hasPromptFeatureLabel(snapshot, 'Word')
-        const wantsPowerPoint = wantsAllOffice || hasPromptFeatureLabel(snapshot, 'PowerPoint')
-
-        return [
-          'Office 产物策略：',
-          wantsWord
-            ? '- Word/论文：生成论文、课程论文、报告、开题/综述时优先调用 create_word_document，并使用 profile=academic-paper 或 thesis；传入 title、author、metadata、abstract、keywords、includeTableOfContents=true。正文必须用 heading/paragraph/table/bullets 结构，不要把整篇论文塞成单个纯段落。'
-            : null,
-          wantsPowerPoint
-            ? '- PowerPoint：生成正式 PPT 时优先调用 create_presentation 的 template=modern/consulting/academic；控制每页一个主结论，正文 3-6 点以内。需要数据图时使用 chart 元素，而不是把图表写成静态段落；需要精排时用 text/table/shape/image/chart 结构化元素。'
-            : null,
-          '- 信息不全时先用 show_user_action_cards 发一张紧凑需求表（formPreset 或 form + submit_form），而不是猜关键参数：Word 至少确认题目、作者、用途/profile、学校/课程/导师等元数据、摘要/关键词、提纲、语言和篇幅；PPT 至少确认受众、目标、模板风格、页数、数据/图片素材、是否要演讲备注。只问缺失且会影响成品质量的选项。',
-          '- 处理旧版 Word 时优先走内部 .doc → .docx 归一化；生成或转换后可调用 preview_office_document 解析 docx/pptx/xlsx，并输出 HTML 预览给浏览器查看。预览用于检查结构、标题、表格、幻灯片和关键内容，不要把它当成像素级 Office 渲染器。',
-          '- Office 文件属于最终产物：写入工作区后确认路径、格式和关键内容即可，除非用户要求，不为非代码产物跑代码测试。',
-        ]
-          .filter(Boolean)
-          .join('\n')
-      },
     },
     {
       id: 'runtime.system-tools',
@@ -271,7 +235,6 @@ function createRuntimePromptSegments(snapshot: RuntimePromptSnapshot): PromptSeg
 export {
   createKnowledgePromptSegment,
   createMemoryPromptSegment,
-  createRolePromptSegment,
   createRuntimePromptSegments,
   createSkillPromptSegment,
   createTextPromptSegment,

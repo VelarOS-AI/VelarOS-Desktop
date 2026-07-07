@@ -1,3 +1,4 @@
+import type { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import type {
   AgentDelegationContract,
   AgentRoleExpectedOutputKind,
@@ -8,7 +9,6 @@ import type {
   ToolCategoryId,
   WorkflowType,
 } from '@velaros/core/types'
-import type { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 
 /** 角色合约：来自共享配置的 profile，加上后端运行所需 workflow 信息。 */
 interface AgentRoleContract extends AgentRoleProfileConfig {
@@ -49,7 +49,6 @@ interface AgentRoleResolution {
   label: string
   description: string
   workflowType: WorkflowType
-  systemPrompt: string
   skillMarkdown: string
   skillDescriptors: AgentSkillDescriptor[]
   activeWorkspaceSpace?: WorkspaceSpaceKind

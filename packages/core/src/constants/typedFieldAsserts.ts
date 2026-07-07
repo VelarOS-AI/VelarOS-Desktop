@@ -75,7 +75,7 @@ const storedChatSessionKindField = createTypedEnumAsserts(
   'sessionKind'
 )
 
-const RunProfileIdValues = ['tiny', 'compact', 'balanced', 'expanded'] as const satisfies readonly RunProfileId[]
+const RunProfileIdValues = ['compact', 'balanced', 'expanded'] as const satisfies readonly RunProfileId[]
 const runProfileIdField = createTypedEnumAsserts(RunProfileIdValues, 'runProfile')
 
 const RunProfileSelectionIdValues = [

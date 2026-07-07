@@ -266,10 +266,10 @@ function applyRunProfileToolExposure(
           protectedToolSet
         )
       : residentTools
-  // tiny/compact 本就按预算优先级排序；当字节预算生效时，无数量上限的档位也需要排序，
+  // compact 本就按预算优先级排序；当字节预算生效时，无数量上限的档位也需要排序，
   // 以便在触达字节上限时优先保留高价值（低分）工具，淘汰最“冷”的大 schema 工具。
   const orderedTools =
-    profile === 'tiny' || profile === 'compact' || schemaBudgetActive
+    profile === 'compact' || schemaBudgetActive
       ? sortToolsByBudgetPriority(
           pageableTools,
           profile,

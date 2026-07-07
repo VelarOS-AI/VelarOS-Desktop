@@ -1,6 +1,6 @@
 const toolCapabilityRouterSkillMarkdown = `---
 name: 工具能力路由
-description: 当用户询问 VelarOS 能否完成某类任务、需要开启插件/工具能力、或任务跨系统/项目/浏览器工作区时使用。
+description: 当用户询问 VelarOS 是否能完成某类任务、需要开启插件/工具能力，或任务需要在项目、浏览器、系统工作区之间路由时使用。
 version: 1.0.0
 ---
 

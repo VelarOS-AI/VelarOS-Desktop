@@ -102,6 +102,7 @@ import type {
   ScheduledTaskRunTranscript,
   ScheduledTasksChangedEvent,
   ScheduledTaskUpdateInput,
+  SkillListRequest,
   SkillMarketCatalog,
   SkillSummary,
   SystemBackgroundTaskQueryOptions,
@@ -417,7 +418,10 @@ export type IpcRequestContracts = {
     Result<void>
   >
 
-  [IpcChannel.Skill_List]: IpcRequestContract<void, Result<SkillSummary[]>>
+  [IpcChannel.Skill_List]: IpcRequestContract<
+    LooseOptional<SkillListRequest>,
+    Result<SkillSummary[]>
+  >
   [IpcChannel.Skill_Read]: IpcRequestContract<SkillIdRequest, Result<string>>
   [IpcChannel.Skill_Delete]: IpcRequestContract<SkillIdRequest, Result<SkillSummary[]>>
   [IpcChannel.Skill_ImportFile]: IpcRequestContract<void, Result<Nullable<SkillSummary>>>

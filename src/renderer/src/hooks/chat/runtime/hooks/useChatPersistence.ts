@@ -1,15 +1,8 @@
 /**
- * 会话持久化控制器 —— renderer 侧唯一写盘路径。
+ * 会话持久化控制器：渲染进程侧唯一写盘路径。
  *
- * 所有会话写盘调用收敛到本模块（saveSessionToDisk 只允许在这里出现）：
- *  1. store 订阅：关键会话结构变化（首条用户消息、交互等待、检查点结构）→ 异步写；
- *  2. store 订阅：isStreaming true → false（模型回复完成）→ 异步写 + workspace payloads；
- *  3. Provider unmount → 异步写全部；
- *  4. beforeunload → 同步写全部；
- *  5. {@link persistChatSessionToDiskNow} —— 局部更新后的显式写（调试 trace、思考翻译等）。
- *
- * 触发基于 chatStore.subscribe 而非 React effect，写盘时机不再依赖组件渲染批次；
- * 结构变化在 setState 当拍即可入盘，避免 HMR/重启发生在流结束前丢失当前轮次。
+ * 会话写盘集中在这里：状态订阅负责结构变化与流结束，组件卸载和页面卸载前事件负责兜底。
+ * 订阅直接绑定全局状态仓库，避免依赖组件渲染批次。
  */
 import { useEffect } from 'react'
 
@@ -96,8 +89,6 @@ export function planFolderRegistryPersistence(
       shouldWrite: false,
     }
   }
-  if (state.chat.folders.isEmpty) return { tracker: nextTracker, shouldWrite: false }
-
   return { tracker: nextTracker, shouldWrite: true }
 }
 
@@ -205,7 +196,7 @@ function createChatPersistenceSubscription(): ChatPersistenceSubscription {
     for (const session of sessions) {
       saveSessionToDisk(session)
     }
-    if (state.diskSessionHydrated && !state.chat.folders.isEmpty) {
+    if (state.diskSessionHydrated) {
       saveFolderRegistryToDisk(state.chat)
     }
     payloadWriter.writeIfChanged(sessions, false)
@@ -222,7 +213,7 @@ function persistAllChatSessionsSync(): void {
   for (const session of sessions) {
     saveSessionToDiskSync(session)
   }
-  if (state.diskSessionHydrated && !state.chat.folders.isEmpty) {
+  if (state.diskSessionHydrated) {
     saveFolderRegistryToDiskSync(state.chat)
   }
   if (sessions.isEmpty) return

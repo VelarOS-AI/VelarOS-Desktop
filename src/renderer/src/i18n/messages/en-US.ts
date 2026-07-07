@@ -895,12 +895,9 @@ export const enUSMessages = {
     composerRunProfile_auto: 'Smart',
     composerRunProfile_auto_hint:
       'Choose automatically from model context: small models stay compact, 1M+ models can use Experimental.',
-    composerRunProfile_tiny: 'Minimal',
-    composerRunProfile_tiny_hint:
-      'For models below 128k context: keeps the bootstrap set and a shorter prompt.',
     composerRunProfile_compact: 'Light',
     composerRunProfile_compact_hint:
-      'For 128k-192k context: keeps common capabilities with moderate compression.',
+      'For models below 192k context: keeps common capabilities with moderate tool-exposure compression.',
     composerRunProfile_balanced: 'Balanced',
     composerRunProfile_balanced_hint:
       'Stable mode for 192k-1M context. Preserves most context and capabilities.',
@@ -1716,7 +1713,8 @@ export const enUSMessages = {
     gitInitializeRepository: 'Initialize Git repository',
     gitInitializeRepositorySuccessTitle: 'Git repository initialized',
     gitInitializeRepositoryFailedTitle: 'Git initialization failed',
-    gitInitializeRepositoryFailedFallback: 'Something went wrong while initializing the repository.',
+    gitInitializeRepositoryFailedFallback:
+      'Something went wrong while initializing the repository.',
     gitClean: 'Working tree clean',
     gitGroupStaged: 'Staged',
     gitGroupUnstaged: 'Unstaged',
@@ -2049,7 +2047,7 @@ export const enUSMessages = {
     settingsReset: 'Reset',
   },
   commandConsole: {
-    title: "Console",
+    title: 'Console',
   },
   status: {
     idle: 'Ready',
@@ -2392,6 +2390,7 @@ export const enUSMessages = {
     skillUpdateAction: 'Update',
     skillInstalledBadge: 'Installed',
     skillBuiltInBadge: 'Built in',
+    skillHiddenFromUsersBadge: 'Hidden from users',
     skillInstallingLabel: 'Installing…',
     skillInstallFailed: 'Install failed: {reason}',
     skillVersion: 'Version {version}',
@@ -2945,7 +2944,6 @@ export const enUSMessages = {
       get_goal: 'Read goal',
       create_goal: 'Create goal',
       update_goal: 'Update goal',
-      visualize_read_me: 'Widget guide',
       show_widget: 'Show widget',
       web_search: 'Web search',
       web_read: 'Web read',
@@ -3132,7 +3130,6 @@ export const enUSMessages = {
       get_goal: 'Read the current goal-mode objective and terminal status.',
       create_goal: 'Create the active goal-mode objective for the current session.',
       update_goal: 'Mark the active goal-mode objective complete or blocked.',
-      visualize_read_me: 'Read design and implementation guidance for visual widgets.',
       show_widget:
         'Render an inline SVG, HTML, chart, or interactive widget; clicks may use sendPrompt to drive a follow-up, more specific widget.',
       web_search: 'Search the web and return an expandable source list.',

@@ -1,10 +1,10 @@
 const findSkillsSkillMarkdown = `---
-name: 查找 Skill
-description: 当用户想扩展 VelarOS 能力、寻找/安装/导入某类 Skill，或询问有没有现成 Skill 能处理某个专门任务时使用。
+name: Skill 检索与安装
+description: 当用户询问是否有现成 Skill、想安装/导入 Skill、扩展某类专业能力，或需要判断当前任务是否值得沉淀为 Skill 时使用。
 version: 1.0.0
 ---
 
-# 查找 Skill
+# Skill 检索与安装
 
 帮助用户找到可安装或可导入的 Skill，并说明 VelarOS 的安装入口。
 

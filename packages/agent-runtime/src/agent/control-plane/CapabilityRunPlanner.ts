@@ -219,7 +219,7 @@ class CapabilityRunPlanner {
   /**
    * 按空间正向编排 project space 的常驻集。
    *
-   * 全局 bootstrap 列表按 run profile 分档(tiny 只有 ws_edit、ws_run_command 要 balanced 才常驻、
+   * 全局 bootstrap 列表按 run profile 分档(compact 档 ws_run_command 要 balanced 才常驻、
    * ws_list_files/ws_file_stat 根本不常驻),导致项目空间在低推理档下也得先 tool_map→tool_replace
    * 换入 workspace 能力才能干活。项目空间的本职就是读写执行,这里无条件把 workspace 核心工作集
    * 拉成常驻(仅注入真正注册/启用的工具),不再依赖 profile 分档。projectSpaceActive 用

@@ -1,12 +1,12 @@
 const scheduledTaskManagerSkillMarkdown = `---
-name: 定时任务管理
-description: 当用户想查看、更新、暂停、恢复、删除、立即运行已有定时任务，或查看定时任务运行历史和 transcript 时使用。
+name: 定时任务维护
+description: 当用户要查看、更新、暂停、恢复、删除、立即运行已有定时任务，或检查任务运行历史和 transcript 时使用。
 version: 1.0.0
 ---
 
-# 定时任务管理
+# 定时任务维护
 
-管理已经存在的 VelarOS 定时任务。创建新任务走创建定时任务 skill 和 propose_scheduled_task 确认卡；本 skill 只处理已有任务。
+管理已经存在的 VelarOS 定时任务。创建新任务走定时任务创建 skill 和 propose_scheduled_task 确认卡；本 skill 只处理已有任务。
 
 ## 可用操作
 

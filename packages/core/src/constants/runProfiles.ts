@@ -1,4 +1,5 @@
 import type {
+  ModelRequestPolicy,
   RunProfileBudget,
   RunProfileDefaults,
   RunProfileDefinition,
@@ -15,16 +16,26 @@ import {
 } from './typedFieldAsserts'
 
 const AutoRunProfileSelectionId: RunProfileSelectionId = 'auto'
-const TinyRunProfileContextWindowThreshold = 128_000
+/** 上下文窗口未知时的兜底值；落在 <192k 区间，自动解析为最紧凑的 compact 档。 */
+const UnknownContextWindowFallback = 128_000
 const BalancedRunProfileContextWindowThreshold = 192_000
 const ExpandedRunProfileContextWindowThreshold = 1_000_000
 
 const RunProfileIds = [
-  'tiny',
   'compact',
   'balanced',
   'expanded',
 ] as const satisfies readonly RunProfileId[]
+
+/**
+ * 工具型 LLM 调用（纯聊天、账本摘要等无 agent 脚手架的辅助调用）的模型请求策略：低温、短输出。
+ * 与 run profile 解耦——这些调用自带极简系统提示词、不走工具空间，只需要一个稳定的请求参数预设。
+ */
+const UtilityCallRequestPolicy: ModelRequestPolicy = {
+  temperature: 0.1,
+  topP: 0.8,
+  maxOutputTokens: 4096,
+}
 
 const DefaultRunProfileId: RunProfileId = 'balanced'
 const RunProfileSelectionIds = [
@@ -37,27 +48,6 @@ const RunProfileDefinitions: Record<
   RunProfileId,
   RunProfileDefinition
 > = {
-  tiny: {
-    id: 'tiny',
-    label: 'Tiny',
-    description:
-      'For models below 128k context. Keeps the bootstrap set compact while preserving common routing guidance.',
-    budget: {
-      maxToolCount: 20,
-      maxSystemPromptChars: 24_000,
-      maxToolSchemaChars: 96_000,
-    },
-    defaults: {
-      thinkingDepth: 'fast',
-      toolSurfaceProfile: 'preset',
-      modelRequestPolicy: {
-        temperature: 0.1,
-        topP: 0.8,
-        maxOutputTokens: 4096,
-      },
-    },
-    automaticToolCategories: [],
-  },
   compact: {
     id: 'compact',
     label: 'Compact',
@@ -172,7 +162,7 @@ function resolveRunProfileContextWindow(input: {
     }
 
   return {
-    contextWindow: TinyRunProfileContextWindowThreshold,
+    contextWindow: UnknownContextWindowFallback,
     reasonPrefix: 'fallback-context-window',
   }
 }
@@ -219,10 +209,7 @@ function resolveRunProfilePolicyForRuntime(input: {
   let profile: RunProfileId
   let reason: string
 
-  if (contextWindow < TinyRunProfileContextWindowThreshold) {
-    profile = 'tiny'
-    reason = `${reasonPrefix}<${TinyRunProfileContextWindowThreshold}`
-  } else if (contextWindow < BalancedRunProfileContextWindowThreshold) {
+  if (contextWindow < BalancedRunProfileContextWindowThreshold) {
     profile = 'compact'
     reason = `${reasonPrefix}<${BalancedRunProfileContextWindowThreshold}`
   } else if (contextWindow >= ExpandedRunProfileContextWindowThreshold) {
@@ -257,6 +244,7 @@ export {
   RunProfileDefinitions,
   RunProfileIds,
   RunProfileSelectionIds,
+  UtilityCallRequestPolicy,
 }
 
 export {

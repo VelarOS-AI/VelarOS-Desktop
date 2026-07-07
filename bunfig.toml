@@ -1,2 +1,2 @@
 [test]
-preload = ["./src/test/setup/bunElectronMock.ts", "./src/test/setup/bunCssModuleMock.ts"]
+preload = ["./src/test/setup/bunExtensions.ts", "./src/test/setup/bunElectronMock.ts", "./src/test/setup/bunCssModuleMock.ts"]

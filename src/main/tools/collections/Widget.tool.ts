@@ -1,53 +1,9 @@
 import { z } from 'zod'
 
-import { AppError } from '@velaros/core/error'
-
-import {
-  renderParameterDescription as parameterDescription,
-} from '../ToolDescription'
+import { renderParameterDescription as parameterDescription } from '../ToolDescription'
 import { defineVelaTool } from '../ToolTypes'
 
-import type { ShowWidgetInput, VisualizeReadMeInput } from './Widget'
-import { guidelineModuleSchema } from './Widget'
-import { getGuidelines } from './WidgetGuidelines'
-
-/** 返回 show_widget 设计/实现指南的内部准备工具。 */
-const visualizeReadMe = defineVelaTool<VisualizeReadMeInput>({
-  name: 'visualize_read_me',
-  role: 'inspect',
-  category: 'general',
-  summary: '读取 show_widget 的设计与实现指南。',
-  suitable: ['本轮第一次渲染 widget 前，需要加载相关指南模块。'],
-  forbidden: ['不要把这个内部准备步骤告诉用户。'],
-  usage: ['传需要的 modules。'],
-  examples: [{ modules: ["chart"] }],
-  notes: ['show_widget 前必须先调用一次。'],
-  schema: z.object({
-    modules: z
-      .array(guidelineModuleSchema)
-      .min(1)
-      .max(5)
-      .describe(
-        parameterDescription({
-          description: '要加载的指南模块。',
-          values: [
-            'diagram：图示与流程图。',
-            'mockup：界面草图。',
-            'interactive：交互式组件。',
-            'chart：图表。',
-            'art：视觉艺术。',
-          ],
-        })
-      ),
-  }),
-  permissions: [],
-  isConcurrencySafe: () => true,
-  // 只返回指南文本，无副作用，可并发。
-  execute: async ({ modules }) => ({
-    modules,
-    content: getGuidelines(modules),
-  }),
-})
+import type { ShowWidgetInput } from './Widget'
 
 /** 在对话中渲染一个 sandboxed widget。 */
 const showWidget = defineVelaTool<ShowWidgetInput>({
@@ -56,20 +12,12 @@ const showWidget = defineVelaTool<ShowWidgetInput>({
   category: 'general',
   summary: '在对话中渲染 sandboxed widget。',
   suitable: ['需要展示 SVG、图表、仪表盘、表单、计算器、小游戏或交互式 HTML。'],
-  forbidden: ['不要在未调用 visualize_read_me 时直接渲染复杂 widget。'],
-  protocol: ['先调用 visualize_read_me；再传 i_have_seen_read_me=true 和 widget_code。'],
+  forbidden: ['不要用 Markdown 代码块触发 widget 预览。'],
+  protocol: ['复杂 widget 先读取 skill:widget-visual-output；再传 title、widget_code 和可选尺寸。'],
   usage: ['传 title、widget_code；按需传 display_title、width、height。'],
-  examples: [{ i_have_seen_read_me: true, title: "sales_chart", widget_code: "<svg>...</svg>" }],
+  examples: [{ title: 'sales_chart', widget_code: '<svg>...</svg>' }],
   notes: ['HTML widget 可通过 sendPrompt(text) 请求后续对话。'],
   schema: z.object({
-    i_have_seen_read_me: z
-      .boolean()
-      .describe(
-        parameterDescription({
-          description: '是否已在本对话调用 visualize_read_me。',
-          usage: ['只有调用后才传 true。'],
-        })
-      ),
     title: z
       .string()
       .min(1)
@@ -82,16 +30,26 @@ const showWidget = defineVelaTool<ShowWidgetInput>({
       ),
     display_title: z
       .object({
-        'zh-CN': z.string().min(1).max(80).optional().describe(
-          parameterDescription({
-            description: '中文展示标题。',
-          })
-        ),
-        'en-US': z.string().min(1).max(80).optional().describe(
-          parameterDescription({
-            description: '英文展示标题。',
-          })
-        ),
+        'zh-CN': z
+          .string()
+          .min(1)
+          .max(80)
+          .optional()
+          .describe(
+            parameterDescription({
+              description: '中文展示标题。',
+            })
+          ),
+        'en-US': z
+          .string()
+          .min(1)
+          .max(80)
+          .optional()
+          .describe(
+            parameterDescription({
+              description: '英文展示标题。',
+            })
+          ),
       })
       .optional()
       .describe(
@@ -113,11 +71,17 @@ const showWidget = defineVelaTool<ShowWidgetInput>({
           ],
         })
       ),
-    width: z.number().int().positive().max(1400).optional().describe(
-      parameterDescription({
-        description: '建议初始宽度，单位像素。',
-      })
-    ),
+    width: z
+      .number()
+      .int()
+      .positive()
+      .max(1400)
+      .optional()
+      .describe(
+        parameterDescription({
+          description: '建议初始宽度，单位像素。',
+        })
+      ),
     height: z
       .number()
       .int()
@@ -134,16 +98,8 @@ const showWidget = defineVelaTool<ShowWidgetInput>({
   // 这里把权限挂在工具声明上是为了让 ToolRegistry 在缺少 network 授权时不暴露 show_widget。
   permissions: ['network'],
   isConcurrencySafe: () => false,
-  execute: async ({ i_have_seen_read_me, title, display_title, width, height }, ctx) => {
+  execute: async ({ title, display_title, width, height }, ctx) => {
     ctx.abortSignal.throwIfAborted()
-
-    // 强制先读指南，避免模型生成不符合宿主约束的 HTML/SVG。
-    if (!i_have_seen_read_me) {
-      throw new AppError(
-        'VALIDATION',
-        'Call visualize_read_me before show_widget, then set i_have_seen_read_me to true.'
-      )
-    }
 
     // 注意：widget_code 不在这里返回。renderer 端会从原始 tool call 入参中读取
     // widget_code 来渲染 iframe，本 execute 只返回展示元数据，避免重复占用 token。
@@ -162,7 +118,6 @@ const showWidget = defineVelaTool<ShowWidgetInput>({
 
 /** general 类别下的 widget 工具集合。 */
 const widgetTools = {
-  visualize_read_me: visualizeReadMe,
   show_widget: showWidget,
 }
 export { widgetTools }

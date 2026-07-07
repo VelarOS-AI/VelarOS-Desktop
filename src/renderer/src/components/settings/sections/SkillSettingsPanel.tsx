@@ -1,6 +1,6 @@
-import { useState } from 'react'
 import {
   ArrowClockwiseIcon,
+  DownloadSimpleIcon,
   EyeIcon,
   FolderOpenIcon,
   TrashIcon,
@@ -17,7 +17,6 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@velaros/ui/primitives
 import {
   Dialog,
   DialogContent,
-  DialogHeader,
   DialogTitle,
 } from '@velaros/ui/primitives/overlays/Dialog'
 import { BubbleTooltip } from '@velaros/ui/primitives/overlays/Tooltip'
@@ -40,14 +39,25 @@ import styles from '@/styles/components/settings/SkillSettingsPanel.module.css'
 
 function InstalledSkillCard(props: {
   skill: InstalledSkillCardViewModel
+  confirmingDelete: boolean
   onPreview: () => void
   onExport: () => void
   onReveal: () => void
+  onRequestDelete: () => void
+  onCancelDelete: () => void
   onDelete: () => void
 }): ReactElement {
-  const { skill, onPreview, onExport, onReveal, onDelete } = props
+  const {
+    skill,
+    confirmingDelete,
+    onPreview,
+    onExport,
+    onReveal,
+    onRequestDelete,
+    onCancelDelete,
+    onDelete,
+  } = props
   const { t } = useI18n()
-  const [confirmingDelete, setConfirmingDelete] = useState(false)
 
   return (
     <SettingsCard className={styles.skillCard}>
@@ -58,6 +68,9 @@ function InstalledSkillCard(props: {
             <span className={styles.skillMeta}>{skill.versionLabel}</span>
           ) : null}
           <span className={styles.skillMeta}>{skill.updatedLabel}</span>
+          {skill.userVisibilityLabel ? (
+            <Badge variant="secondary">{skill.userVisibilityLabel}</Badge>
+          ) : null}
         </div>
         {skill.description ? (
           <p className={styles.skillDescription}>{skill.description}</p>
@@ -82,7 +95,7 @@ function InstalledSkillCard(props: {
             size="icon-sm"
             onClick={onExport}
           >
-            <UploadSimpleIcon size={16} />
+            <DownloadSimpleIcon size={16} />
           </IconButton>
         </BubbleTooltip>
         {skill.revealable ? (
@@ -102,7 +115,7 @@ function InstalledSkillCard(props: {
             <Button
               size="sm"
               variant="destructive"
-              onMouseLeave={() => setConfirmingDelete(false)}
+              onMouseLeave={onCancelDelete}
               onClick={onDelete}
             >
               {t('settings.skillDeleteConfirmAction')}
@@ -113,7 +126,7 @@ function InstalledSkillCard(props: {
                 label={t('settings.skillDeleteAction')}
                 variant="ghost"
                 size="icon-sm"
-                onClick={() => setConfirmingDelete(true)}
+                onClick={onRequestDelete}
               >
                 <TrashIcon size={16} />
               </IconButton>
@@ -215,9 +228,12 @@ export function SkillSettingsPanel(): ReactElement {
               <InstalledSkillCard
                 key={skill.id}
                 skill={skill}
+                confirmingDelete={model.confirmingDeleteSkillId === skill.id}
                 onPreview={() => model.openPreview(skill.id)}
                 onExport={() => model.exportFile(skill.id)}
                 onReveal={() => model.revealSkill(skill.id)}
+                onRequestDelete={() => model.requestDeleteSkill(skill.id)}
+                onCancelDelete={model.cancelDeleteSkill}
                 onDelete={() => model.deleteSkill(skill.id)}
               />
             ))
@@ -247,9 +263,7 @@ export function SkillSettingsPanel(): ReactElement {
 
       <Dialog open={model.preview.open} onOpenChange={(open) => !open && model.closePreview()}>
         <DialogContent className={styles.previewDialog}>
-          <DialogHeader>
-            <DialogTitle>{model.preview.title}</DialogTitle>
-          </DialogHeader>
+          <DialogTitle className={styles.previewDialogTitleHidden}>{model.preview.title}</DialogTitle>
           <div className={styles.previewBody}>
             <Streamdown
               mode={resolveStreamdownMarkdownMode({ isStreaming: false })}

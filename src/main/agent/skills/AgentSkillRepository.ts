@@ -179,7 +179,9 @@ class AgentSkillRepository {
   }
 
   private shouldInjectFullMarkdown(skill: AgentSkillDefinition): boolean {
-    return !!skill.autoInject && skill.id.startsWith('builtin-role:')
+    // 只有角色身份技能（skillKind='role'，仅内置角色供应方产出）注入全文常驻；
+    // 能力技能一律走 skill:<id> 指针，正文按需 tool_read。
+    return skill.skillKind === 'role'
   }
 
   private formatLinkedSkillPrompt(skills: readonly AgentSkillDefinition[]): string {
@@ -207,7 +209,7 @@ class AgentSkillRepository {
   private toDescriptor(skill: AgentSkillDefinition): AgentSkillDescriptor {
     const {
       markdown: _markdown,
-      autoInject: _autoInject,
+      skillKind: _skillKind,
       autoInjectPromptFeatures: _autoInjectPromptFeatures,
       workspaceSpaces: _workspaceSpaces,
       ...descriptor

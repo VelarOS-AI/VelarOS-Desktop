@@ -55,7 +55,7 @@
 }
 
 .velar-switch-tone-neutral[data-state='checked'] {
-  background: rgba(17, 17, 17, 0.92);
+  background: var(--control-switch-checked);
 }
 
 .velar-switch-thumb {

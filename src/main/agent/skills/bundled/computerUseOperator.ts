@@ -1,12 +1,19 @@
 const computerUseOperatorSkillMarkdown = `---
-name: Computer Use 操作
-description: 当 Computer Use 插件能力已开启，且用户需要操作原生桌面应用、点击屏幕、输入文字、读取屏幕状态或进行 OS 级视觉交互时使用。
+name: Computer Use 桌面控制
+description: 当 Computer Use 插件已开启，且任务必须操作原生桌面应用、读取屏幕状态、点击/输入/快捷键或完成 OS 级视觉交互时使用。
 version: 1.0.0
 ---
 
-# Computer Use 操作
+# Computer Use 桌面控制
 
-Computer Use 是高风险桌面控制能力。开启 computer-use Prompt Feature 后，本 skill 会随角色提示自动加载。
+Computer Use 是高风险桌面控制能力。只有结构化工具无法完成、且用户已经开启插件时才使用。
+
+## 核心原则
+
+- 先观察屏幕，再执行动作；每个动作后重新观察。
+- 使用最小点击、输入或快捷键，不连续快速操作。
+- 高影响动作先请求用户确认。
+- 网页任务优先使用浏览器工具，不升级到桌面控制。
 
 ## 操作流程
 

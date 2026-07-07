@@ -1,2 +1,2 @@
-export type RunProfileId = 'tiny' | 'compact' | 'balanced' | 'expanded'
+export type RunProfileId = 'compact' | 'balanced' | 'expanded'
 export type RunProfileSelectionId = 'auto' | RunProfileId

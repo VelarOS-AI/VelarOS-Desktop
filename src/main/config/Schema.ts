@@ -7,7 +7,6 @@ export const PersistedRoleProfileSchema = z.object({
   id: z.string().trim(),
   label: z.string().trim(),
   description: z.string().trim().default(''),
-  systemPrompt: z.string().trim(),
   skillMarkdown: z.string().trim().default(''),
   toolNames: z.array(z.string().trim()).default([]),
   workspacePolicy: z.enum(['ignore', 'prefer', 'require']).default('ignore'),
@@ -57,7 +56,8 @@ export const PersistedAuxiliaryModelConfigSchema = z.object({
 /** 高级运行时控制。 */
 export const PersistedAdvancedRuntimeConfigSchema = z
   .object({
-    runProfileOverride: z.enum(['auto', 'tiny', 'compact', 'balanced', 'expanded']).optional(),
+    // 退役档（如旧的 'tiny'）落到 undefined，等价回退 auto，不让历史配置卡住加载。
+    runProfileOverride: z.enum(['auto', 'compact', 'balanced', 'expanded']).optional().catch(undefined),
     autoMemoryEnabled: z.boolean().optional(),
     maxConcurrentSubAgents: z.number().int().min(1).max(16).optional(),
     workspaceSandboxEnabled: z.boolean().optional(),

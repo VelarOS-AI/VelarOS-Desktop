@@ -10,7 +10,6 @@ import {
   BuiltInPromptCatalog,
   createKnowledgePromptSegment,
   createMemoryPromptSegment,
-  createRolePromptSegment,
   createSkillPromptSegment,
   createThinkingDepthPromptSegment,
   PromptStateBuilder,
@@ -148,39 +147,27 @@ class RunContext {
       thinkingDepth: thinkingDepth ?? systemConfig.thinkingDepth,
       runProfile,
     })
-    const isTinyRunProfile = runProfile === 'tiny'
-    // 精简模式压缩系统提示词：只保留最小身份与运行时事实，跳过角色/技能/深度段。
+    // 角色行为单一来源：只注入角色技能段（BuiltinRole 全文 + 命中 skill 指针），不再另发角色 systemPrompt。
     let builder = identity ? this.contextBuilder.withIdentity(identity) : this.contextBuilder
-    if (!isTinyRunProfile) {
-      builder = builder.registerPromptSegment(
-        createRolePromptSegment(roleResolution.id, roleResolution.systemPrompt)
-      )
-      builder = builder.registerPromptSegment(
-        createSkillPromptSegment(roleResolution.id, roleResolution.skillMarkdown)
-      )
-    }
-    if (!isTinyRunProfile) {
-      builder = builder.registerPromptSegment(
-        createThinkingDepthPromptSegment(thinkingDepth ?? systemConfig.thinkingDepth)
-      )
-    }
+    builder = builder.registerPromptSegment(
+      createSkillPromptSegment(roleResolution.id, roleResolution.skillMarkdown)
+    )
+    builder = builder.registerPromptSegment(
+      createThinkingDepthPromptSegment(thinkingDepth ?? systemConfig.thinkingDepth)
+    )
     for (const segment of runtimeState.segments) {
       builder = builder.registerPromptSegment(segment)
     }
-    if (isTinyRunProfile) {
-      builder = this.applyTinyPromptSuppressions(builder)
-    }
 
     // 有编码信号时，按记忆/知识辅助器分段注入召回、策略与护栏。
-    const effectiveCodingSignals = isTinyRunProfile ? null : codingSignals
-    const codingContext = effectiveCodingSignals
-      ? this.createCodingContext(messages, effectiveCodingSignals)
+    const codingContext = codingSignals
+      ? this.createCodingContext(messages, codingSignals)
       : null
-    const knowledgeContext = effectiveCodingSignals
-      ? this.knowledgeHelper.buildKnowledgeRecallContext(effectiveCodingSignals.knowledgeHits)
+    const knowledgeContext = codingSignals
+      ? this.knowledgeHelper.buildKnowledgeRecallContext(codingSignals.knowledgeHits)
       : null
-    const codeRecallContext = effectiveCodingSignals
-      ? this.knowledgeHelper.buildCodeRecallContext(effectiveCodingSignals.codeKnowledgeHits)
+    const codeRecallContext = codingSignals
+      ? this.knowledgeHelper.buildCodeRecallContext(codingSignals.codeKnowledgeHits)
       : null
     const recallContext = codingContext
       ? this.memoryHelper.buildCodingRecallContext(codingContext)
@@ -239,7 +226,7 @@ class RunContext {
       stableCutoff: built.stableCutoff,
       promptSegments: built.segments,
       skippedPromptSegments: built.skippedSegments,
-      recalledMemories: this.buildRecalledMemoryTraces(effectiveCodingSignals),
+      recalledMemories: this.buildRecalledMemoryTraces(codingSignals),
       devEnvironmentContext: runtimeState.devEnvironmentContext,
     }
   }
@@ -297,44 +284,29 @@ class RunContext {
       thinkingDepth: thinkingDepth ?? systemConfig.thinkingDepth,
       runProfile,
     })
-    const isTinyRunProfile = runProfile === 'tiny'
-    let builder = this.contextBuilder.withIdentity(
-      isTinyRunProfile ? '你是 VelarOS Desktop。' : BuiltInPromptCatalog.identities.primaryAgent
+    // 角色行为单一来源：只注入角色技能段，不再另发角色 systemPrompt。
+    let builder = this.contextBuilder.withIdentity(BuiltInPromptCatalog.identities.primaryAgent)
+    builder = builder.registerPromptSegment(
+      createSkillPromptSegment(roleResolution.id, roleResolution.skillMarkdown)
     )
-    if (!isTinyRunProfile) {
-      builder = builder.registerPromptSegment(
-        createRolePromptSegment('primary-agent', roleResolution.systemPrompt)
-      )
-      builder = builder.registerPromptSegment(
-        createSkillPromptSegment(roleResolution.id, roleResolution.skillMarkdown)
-      )
-    }
-    if (!isTinyRunProfile) {
-      builder = builder.registerPromptSegment(
-        createThinkingDepthPromptSegment(thinkingDepth ?? systemConfig.thinkingDepth)
-      )
-    }
+    builder = builder.registerPromptSegment(
+      createThinkingDepthPromptSegment(thinkingDepth ?? systemConfig.thinkingDepth)
+    )
     for (const segment of runtimeState.segments) {
       builder = builder.registerPromptSegment(segment)
     }
-    if (isTinyRunProfile) {
-      builder = this.applyTinyPromptSuppressions(builder)
-    }
 
     // 常驻记忆总览：user/feedback/reference 的紧凑索引，始终注入（非编码任务也需要）。
-    if (!isTinyRunProfile) {
-      builder = await this.registerMemoryOverviewSegment(builder, toolContext)
-    }
+    builder = await this.registerMemoryOverviewSegment(builder, toolContext)
 
-    const effectiveCodingSignals = isTinyRunProfile ? null : codingSignals
-    const codingContext = effectiveCodingSignals
-      ? this.createCodingContext(messages, effectiveCodingSignals)
+    const codingContext = codingSignals
+      ? this.createCodingContext(messages, codingSignals)
       : null
-    const knowledgeContext = effectiveCodingSignals
-      ? this.knowledgeHelper.buildKnowledgeRecallContext(effectiveCodingSignals.knowledgeHits)
+    const knowledgeContext = codingSignals
+      ? this.knowledgeHelper.buildKnowledgeRecallContext(codingSignals.knowledgeHits)
       : null
-    const codeRecallContext = effectiveCodingSignals
-      ? this.knowledgeHelper.buildCodeRecallContext(effectiveCodingSignals.codeKnowledgeHits)
+    const codeRecallContext = codingSignals
+      ? this.knowledgeHelper.buildCodeRecallContext(codingSignals.codeKnowledgeHits)
       : null
     const recallContext = codingContext
       ? this.memoryHelper.buildCodingRecallContext(codingContext)
@@ -392,7 +364,7 @@ class RunContext {
       stableCutoff: built.stableCutoff,
       promptSegments: built.segments,
       skippedPromptSegments: built.skippedSegments,
-      recalledMemories: this.buildRecalledMemoryTraces(effectiveCodingSignals),
+      recalledMemories: this.buildRecalledMemoryTraces(codingSignals),
       devEnvironmentContext: runtimeState.devEnvironmentContext,
     }
   }
@@ -400,42 +372,6 @@ class RunContext {
   /** 构建本轮轮次上下文载荷。 */
   public buildTurnContextPayload(args: BuildTurnContextPayloadArgs) {
     return this.turnContextPayloadBuilder.build(args)
-  }
-
-  private applyTinyPromptSuppressions(builder: ContextBuilder): ContextBuilder {
-    return [
-      'core.brand-voice',
-      'runtime.workspace-roots',
-      'runtime.workspace-fs-touch-hint',
-      'runtime.workspace-active-editor-hint',
-      'runtime.project-ai-rules',
-      'runtime.browser-intent',
-      'runtime.browser',
-      'runtime.browser-assets',
-      'runtime.file-placement',
-      'runtime.project-execution-workflow',
-      'runtime.memory-management-workflow',
-      'runtime.tool-capability-map',
-      'runtime.run-profile',
-      'runtime.memory-autonomy',
-      'runtime.memory-manual-only',
-      'runtime.memory-routing',
-      'runtime.selected-capability-hints',
-      'runtime.office-authoring-guidance',
-      'runtime.system-tools',
-      'runtime.coding-session',
-      'runtime.active-context',
-      'runtime.active-context-governance',
-      'runtime.plan-maintenance',
-      'runtime.execution-plan',
-      'runtime.execution-advice',
-      'runtime.interaction-recovery',
-      'runtime.datetime',
-    ].reduce(
-      (current, segmentId) =>
-        current.withoutPromptSegment(segmentId, '精简运行配置已抑制该片段'),
-      builder
-    )
   }
 
   /**

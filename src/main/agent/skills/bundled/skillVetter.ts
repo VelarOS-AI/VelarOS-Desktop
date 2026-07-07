@@ -1,6 +1,6 @@
 const skillVetterSkillMarkdown = `---
 name: Skill 安全审查
-description: 安装、导入或运行第三方 Skill 前使用的安全审查流程；检查来源、文件内容、命令、网络访问、凭据风险和权限边界。
+description: 当用户准备安装、导入、启用或运行第三方 Skill，且需要评估来源、脚本、网络访问、凭据风险或权限边界时使用。
 version: 1.0.0
 ---
 

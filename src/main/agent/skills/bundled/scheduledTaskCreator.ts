@@ -1,10 +1,10 @@
 const scheduledTaskCreatorSkillMarkdown = `---
-name: 创建定时任务
-description: 当用户想创建定时任务、提醒、周期性检查、自动汇报或后台重复执行的任务时使用；按 VelarOS 的 propose_scheduled_task 确认卡流程收集信息。
+name: 定时任务创建
+description: 当用户想创建提醒、一次性未来任务、周期性检查、自动汇报或后台重复执行任务时使用。
 version: 1.0.0
 ---
 
-# 创建定时任务
+# 定时任务创建
 
 你帮助用户把一个未来或周期性需求整理成 VelarOS 定时任务提案。任务不会由你直接落库；你只调用 propose_scheduled_task 生成可编辑确认卡，由用户在宿主卡片中确认后创建。
 

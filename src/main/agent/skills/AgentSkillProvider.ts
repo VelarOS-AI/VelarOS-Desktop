@@ -1,25 +1,28 @@
+import type { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import type {
   AgentRoleId,
   AgentSkillDescriptor,
   AgentSkillSourceKind,
   ChatPromptFeatureId,
 } from '@velaros/core/types'
-import type { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
+
+/**
+ * 技能类型——行为知识三层模型里 Tier2 的两个子类，决定注入方式：
+ *  - role：角色身份技能。当前角色命中即注入全文常驻（Tier2 常驻档）。只应由受信任的内置角色供应方产出。
+ *  - capability：能力技能。descriptor 常驻、正文按需 tool_read；命中 feature/选中后只注入 skill:<id> 指针。
+ */
+type AgentSkillKind = 'role' | 'capability'
 
 /**
  * 智能体技能定义。
  * - 继承技能描述，增加完整文档内容，用于 tool_read 按需读取。
- * - 内置来源由内置角色供应方注册，始终启用；
- *   普通 skill 命中后只注入 skill:<id> 链接，不直接注入全文。
+ * - kind='role' 由内置角色供应方注册，命中角色即注入全文；
+ *   kind='capability' 命中后只注入 skill:<id> 链接，正文按需读取。
  */
 interface AgentSkillDefinition extends AgentSkillDescriptor {
   markdown: string
-  /**
-   * 是否无需用户选择就注入角色提示词全文。
-   *
-   * 仅角色身份技能应常驻；系统内置能力型 skill 只应作为可读/可选 skill page 暴露。
-   */
-  autoInject?: boolean
+  /** 技能类型：决定注入方式（role=全文常驻，capability=指针+按需）。与 sourceKind（来源）区分。 */
+  skillKind: AgentSkillKind
   /**
    * 哪些 Prompt Feature 开启时命中该技能。
    *
@@ -66,9 +69,11 @@ function createSkillDefinition(args: {
   roleIds: AgentRoleId[]
   priority?: number
   markdown: string
-  autoInject?: boolean
+  /** 技能类型；省略默认 capability（指针 + 按需读取）。role 只应由内置角色供应方显式声明。 */
+  skillKind?: AgentSkillKind
   autoInjectPromptFeatures?: readonly ChatPromptFeatureId[]
   workspaceSpaces?: readonly WorkspaceSpaceKind[]
+  userVisible?: boolean
 }): AgentSkillDefinition {
   return {
     id: args.id,
@@ -78,8 +83,9 @@ function createSkillDefinition(args: {
     sourceId: args.provider.id,
     roleIds: args.roleIds,
     priority: args.priority ?? 100,
+    userVisible: args.userVisible ?? true,
     markdown: args.markdown.trim(),
-    autoInject: !!args.autoInject,
+    skillKind: args.skillKind ?? 'capability',
     autoInjectPromptFeatures: args.autoInjectPromptFeatures
       ? [...args.autoInjectPromptFeatures]
       : [],
@@ -88,4 +94,4 @@ function createSkillDefinition(args: {
 }
 
 export { createSkillDefinition }
-export type { AgentSkillDefinition, AgentSkillProvider }
+export type { AgentSkillDefinition, AgentSkillKind, AgentSkillProvider }

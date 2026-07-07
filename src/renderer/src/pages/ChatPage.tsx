@@ -6,10 +6,15 @@
  */
 import { lazy, type ReactElement, Suspense, useEffect, useState } from 'react'
 
-import type { AgentDeveloperContext, AgentSurfaceId, RecalledMemoryTrace } from '@velaros/core/types'
+import type {
+  AgentDeveloperContext,
+  AgentSurfaceId,
+  RecalledMemoryTrace,
+} from '@velaros/core/types'
 
 import { BrowserElementPickerButton } from '@components/chat/browser/chrome/BrowserElementPickerButton'
 import { BrowserSaveRecipeStepButton } from '@components/chat/browser/chrome/BrowserSaveRecipeStepButton'
+import type { ChatInputSkillOption } from '@components/chat/composer/chatInputTypes'
 import { getCurrentChatSession, useChatStore } from '@hooks/chat/runtime/models/chatStore'
 import { useMemoizedFn } from '@hooks/generic'
 import { findWorkspaceRootForPath } from '@utils/workspace/workspacePath.utils'
@@ -17,6 +22,7 @@ import { useChatPageSurface } from '@/features/chat/hooks/useChatPageSurface'
 import { ChatBrowserStageSurface } from '@/features/chat/surfaces/ChatBrowserStageSurface'
 import { ChatCommandConsoleSurface } from '@/features/chat/surfaces/ChatCommandConsoleSurface'
 import { ChatSessionPaneSurface } from '@/features/chat/surfaces/ChatSessionPaneSurface'
+import type { ChatWorkspaceStageSkillPreview } from '@/features/chat/surfaces/ChatWorkspaceStageChrome'
 import {
   type ChatWorkspaceStageFileActions,
   EmptyChatWorkspaceStageFileActions,
@@ -63,6 +69,34 @@ function ChatPage({
   debugOpen = false,
   onDebugOpenChange,
 }: ChatPageProps): ReactElement {
+  const [requestedSkillPreview, setRequestedSkillPreview] =
+    useState<Nullable<ChatWorkspaceStageSkillPreview>>(null)
+  const openSkillDetailInStage = useMemoizedFn(
+    async (skill: ChatInputSkillOption): Promise<void> => {
+      try {
+        const result = await rendererIpc.settings.readSkill({ id: skill.id })
+        if (!result.ok) {
+          log.debug('读取 skill 内容失败，跳过工作区侧栏预览', {
+            error: result.error,
+            skillId: skill.id,
+          })
+          return
+        }
+
+        setRequestedSkillPreview({
+          id: skill.id,
+          label: skill.label,
+          description: skill.description,
+          content: result.data,
+        })
+      } catch (error) {
+        log.debug('读取 skill 内容异常，跳过工作区侧栏预览', {
+          error,
+          skillId: skill.id,
+        })
+      }
+    }
+  )
   const { browser, composer, conversation, session, workspace, execution, debug } =
     useChatPageSurface({
       onOpenSettingsLocation,
@@ -73,6 +107,7 @@ function ChatPage({
       agentSurfaceId,
       developerContext,
       composerPlaceholder,
+      onOpenSkillDetail: openSkillDetailInStage,
     })
   const { workspace: browserWorkspace, chrome: chromeState } = browser
   const isBrowserLayoutActive = browserWorkspace.isBrowserLayoutActive || browserStartPageActive
@@ -135,41 +170,41 @@ function ChatPage({
     setSelectedWorkerThreadId(null)
     setWorkerThreadOpenRequestKey(0)
     setSelectedRecalledMemory(null)
+    setRequestedSkillPreview(null)
   }, [session.id])
-  const canOpenWorkspacePathInStage = useMemoizedFn(async (
-    path: string,
-    projectRootPath: Nullable<string>
-  ): Promise<boolean> => {
-    const normalizedPath = path.trim()
-    if (!normalizedPath) return false
+  const canOpenWorkspacePathInStage = useMemoizedFn(
+    async (path: string, projectRootPath: Nullable<string>): Promise<boolean> => {
+      const normalizedPath = path.trim()
+      if (!normalizedPath) return false
 
-    try {
-      if (projectRootPath)
+      try {
+        if (projectRootPath)
+          return (
+            await rendererIpc.workbench.readWorkbenchFile({
+              projectRoot: projectRootPath,
+              path: normalizedPath,
+              maxChars: 1,
+            })
+          ).ok
+
+        if (!workspace.isSystemWorkspaceActive) return false
+
         return (
-          await rendererIpc.workbench.readWorkbenchFile({
-            projectRoot: projectRootPath,
+          await rendererIpc.chat.readLocalAttachmentFile({
+            sessionId: session.id,
             path: normalizedPath,
-            maxChars: 1,
           })
         ).ok
-
-      if (!workspace.isSystemWorkspaceActive) return false
-
-      return (
-        await rendererIpc.chat.readLocalAttachmentFile({
-          sessionId: session.id,
+      } catch (error) {
+        log.debug('聊天文件链接预读失败，跳过工作区侧栏打开', {
+          error,
           path: normalizedPath,
+          projectRootPath,
         })
-      ).ok
-    } catch (error) {
-      log.debug('聊天文件链接预读失败，跳过工作区侧栏打开', {
-        error,
-        path: normalizedPath,
-        projectRootPath,
-      })
-      return false
+        return false
+      }
     }
-  })
+  )
   const openWorkspacePathInStage = useMemoizedFn(async (path: string): Promise<boolean> => {
     const projectRoot = findWorkspaceRootForPath(path, workspace.projectRoots)
     const canOpenPath = await canOpenWorkspacePathInStage(path, toNullable(projectRoot?.path))
@@ -253,6 +288,7 @@ function ChatPage({
         messages={conversation.conversationState.messages}
         requestedWorkspacePath={activeRequestedWorkspacePath}
         requestedSystemWorkspacePath={requestedSystemWorkspacePath}
+        requestedSkillPreview={requestedSkillPreview}
         sessionId={session.id}
         selectedRecalledMemory={selectedRecalledMemory}
         selectedWorkerThreadId={selectedWorkerThreadId}
@@ -329,9 +365,7 @@ function ChatPage({
  * 而非对话表面；其余走正常聊天页。侧边栏（chat pane）保持不变。
  */
 function ChatPageRoute(props: ChatPageProps): ReactElement {
-  const isMemoryMember = useChatStore(
-    (state) => getCurrentChatSession(state)?.kind === 'memory'
-  )
+  const isMemoryMember = useChatStore((state) => getCurrentChatSession(state)?.kind === 'memory')
   if (isMemoryMember) return <FolderMemoryView />
   return <ChatPage {...props} />
 }

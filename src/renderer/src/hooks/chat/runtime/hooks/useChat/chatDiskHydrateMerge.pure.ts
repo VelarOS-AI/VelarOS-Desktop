@@ -24,6 +24,7 @@ function hasWorkspaceContextContent(session: ChatSession): boolean {
 
 function hasInMemoryContentOrLiveRun(session: ChatSession): boolean {
   return (
+    (isNonBlankString(session.id) && isNonBlankString(session.folderId)) ||
     !session.messages.isEmpty ||
     hasWorkspaceContextContent(session) ||
     hasLiveWorkspaceContext(session)

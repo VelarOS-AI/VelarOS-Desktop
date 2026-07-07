@@ -9,8 +9,13 @@
 
 import { useEffect, useMemo, useRef } from 'react'
 
-import type { AgentDeveloperContext, AgentSurfaceId, ChatPromptFeatureId } from '@velaros/core/types'
+import type {
+  AgentDeveloperContext,
+  AgentSurfaceId,
+  ChatPromptFeatureId,
+} from '@velaros/core/types'
 
+import type { ChatInputSkillDetailHandler } from '@components/chat/composer/chatInputTypes'
 import { useChatPageChromeState } from '@hooks/chat/browser/useChatPageChromeState'
 import { useChatConversationViewModel } from '@hooks/chat/conversation/useChatConversationViewModel'
 import { resolveAgentSurfaceComposerCapabilities } from '@/features/agentSurface/models/agentSurfaceComposerCapabilities'
@@ -27,6 +32,7 @@ export interface UseChatPageSessionVmSliceParams {
   workspaceBrowser: UseChatPageWorkspaceBrowserSliceResult
   onBrowserLayoutActiveChange?: (active: boolean) => void
   browserStartPageActive?: boolean
+  onOpenSkillDetail?: ChatInputSkillDetailHandler
   agentSurfaceId?: LooseOptional<AgentSurfaceId>
   developerContext?: LooseOptional<AgentDeveloperContext>
   composerPlaceholder?: string
@@ -43,6 +49,7 @@ export function useChatPageSessionVmSlice({
   workspaceBrowser,
   onBrowserLayoutActiveChange,
   browserStartPageActive = false,
+  onOpenSkillDetail,
   agentSurfaceId = null,
   developerContext = null,
   composerPlaceholder,
@@ -66,8 +73,11 @@ export function useChatPageSessionVmSlice({
     isStreaming: chat.chatRuntime.isStreaming,
     locale: chat.i18n.locale,
     lockedPromptFeatures,
-    manualTestPrompts: optionalWhenLazy(chat.rendererPrefs.debugFeaturesEnabled, () => buildChatManualTestPrompts(chat.i18n.t)),
+    manualTestPrompts: optionalWhenLazy(chat.rendererPrefs.debugFeaturesEnabled, () =>
+      buildChatManualTestPrompts(chat.i18n.t)
+    ),
     messages: chat.chatRuntime.messages,
+    onOpenSkillDetail,
     placeholder: composerPlaceholder ?? chat.i18n.t('chat.placeholder'),
     providerRuntimeConfigs: chat.system.providerRuntimeConfigs,
     queuedMessages: chat.chatRuntime.queuedMessages,
@@ -98,7 +108,7 @@ export function useChatPageSessionVmSlice({
   }, [clearBrowserElementSelections, isBrowserLayoutActive])
 
   const conversation = useChatConversationViewModel({
-    activeWorkspaceRoot: (toNullable(workspaceOverview?.activeWorkspaceRoot)),
+    activeWorkspaceRoot: toNullable(workspaceOverview?.activeWorkspaceRoot),
     billingModel: {
       provider: chat.chatRuntime.currentSession.selectedProvider ?? chat.chatConfig.config.provider,
       model: chat.chatRuntime.currentSession.selectedModel || chat.chatConfig.config.model,

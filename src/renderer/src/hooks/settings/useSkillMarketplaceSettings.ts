@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Result } from '@velaros/core/result'
 import type { SkillMarketCatalog, SkillMarketEntry, SkillSummary } from '@velaros/core/types'
 
+import { useRendererPreferences } from '@hooks/app/provider/AppConfigProvider'
 import { useResult } from '@hooks/app/useResult'
 import type { MessageKey } from '@/i18n'
 import { useI18n } from '@/i18n'
@@ -20,6 +21,7 @@ export interface InstalledSkillCardViewModel {
   description: string
   versionLabel: Nullable<string>
   updatedLabel: string
+  userVisibilityLabel: Nullable<string>
   deletable: boolean
   revealable: boolean
 }
@@ -49,10 +51,13 @@ export interface UseSkillMarketplaceSettingsReturn {
   market: MarketSkillCardViewModel[]
   marketErrorLabel: Nullable<string>
   preview: SkillPreviewViewModel
+  confirmingDeleteSkillId: Nullable<string>
   openPreview(id: string): void
   closePreview(): void
   importFile(): void
   exportFile(id: string): void
+  requestDeleteSkill(id: string): void
+  cancelDeleteSkill(): void
   deleteSkill(id: string): void
   revealSkill(id: string): void
   installFromMarket(id: string): void
@@ -76,6 +81,13 @@ function translateSkillError(error: Nullable<string>, t: Translate): string {
   return key ? t(key) : (error ?? t('settings.skillErrorGeneric'))
 }
 
+function filterVisibleSkillSummaries(
+  skills: readonly SkillSummary[],
+  options: { includeHidden: boolean }
+): SkillSummary[] {
+  return skills.filter((skill) => options.includeHidden || !isFalse(skill.userVisible))
+}
+
 function buildInstalledViewModel(
   skill: SkillSummary,
   t: Translate,
@@ -92,9 +104,21 @@ function buildInstalledViewModel(
         : t('settings.skillUpdatedAt', {
             date: new Date(skill.updatedAt).toLocaleDateString(locale),
           }),
+    userVisibilityLabel: isFalse(skill.userVisible)
+      ? t('settings.skillHiddenFromUsersBadge')
+      : null,
     deletable: isDefaultEnabled(skill.deletable),
     revealable: isDefaultEnabled(skill.revealable),
   }
+}
+
+function buildInstalledSkillViewModels(
+  skills: readonly SkillSummary[],
+  options: { includeHidden: boolean; locale: string; t: Translate }
+): InstalledSkillCardViewModel[] {
+  return filterVisibleSkillSummaries(skills, options).map((skill) =>
+    buildInstalledViewModel(skill, options.t, options.locale)
+  )
 }
 
 function buildMarketViewModel(entry: SkillMarketEntry, t: Translate): MarketSkillCardViewModel {
@@ -125,12 +149,15 @@ function buildMarketViewModel(entry: SkillMarketEntry, t: Translate): MarketSkil
 
 export function useSkillMarketplaceSettings(): UseSkillMarketplaceSettingsReturn {
   const { t, locale } = useI18n()
+  const { debugFeaturesEnabled } = useRendererPreferences()
   const { run, loading } = useResult()
   const [installedSkills, setInstalledSkills] = useState<SkillSummary[]>([])
   const [marketCatalog, setMarketCatalog] = useState<Nullable<SkillMarketCatalog>>(null)
   const [marketError, setMarketError] = useState<Nullable<string>>(null)
   const [previewState, setPreviewState] =
     useState<Nullable<{ title: string; content: string }>>(null)
+  const [confirmingDeleteSkillId, setConfirmingDeleteSkillId] =
+    useState<Nullable<string>>(null)
 
   const refreshMarket = useCallback((): void => {
     void rendererIpc.settings.listSkillMarket().then((result) => {
@@ -144,19 +171,36 @@ export function useSkillMarketplaceSettings(): UseSkillMarketplaceSettingsReturn
     })
   }, [])
 
-  const refresh = useCallback((): void => {
+  const refreshSkills = useCallback((): void => {
     void run(
-      () => rendererIpc.settings.listSkills(),
+      () =>
+        rendererIpc.settings.listSkills(
+          debugFeaturesEnabled ? { includeHidden: true } : undefined
+        ),
       (skills) => setInstalledSkills(skills)
     )
+  }, [debugFeaturesEnabled, run])
+
+  const refresh = useCallback((): void => {
+    refreshSkills()
     refreshMarket()
-  }, [refreshMarket, run])
+  }, [refreshMarket, refreshSkills])
 
   useEffect(() => {
     refresh()
   }, [refresh])
 
-  useEffect(() => rendererIpc.settings.onSkillsChanged((skills) => setInstalledSkills(skills)), [])
+  useEffect(
+    () =>
+      rendererIpc.settings.onSkillsChanged((skills) => {
+        if (debugFeaturesEnabled) {
+          refreshSkills()
+          return
+        }
+        setInstalledSkills(skills)
+      }),
+    [debugFeaturesEnabled, refreshSkills]
+  )
   useEffect(
     () =>
       rendererIpc.settings.onSkillMarketChanged((catalog) => {
@@ -177,8 +221,17 @@ export function useSkillMarketplaceSettings(): UseSkillMarketplaceSettingsReturn
     void rendererIpc.settings.exportSkillFile({ id })
   }, [])
 
+  const requestDeleteSkill = useCallback((id: string): void => {
+    setConfirmingDeleteSkillId(id)
+  }, [])
+
+  const cancelDeleteSkill = useCallback((): void => {
+    setConfirmingDeleteSkillId(null)
+  }, [])
+
   const deleteSkill = useCallback(
     (id: string): void => {
+      setConfirmingDeleteSkillId(null)
       void run(
         () => rendererIpc.settings.deleteSkill({ id }),
         (skills) => setInstalledSkills(skills)
@@ -209,8 +262,13 @@ export function useSkillMarketplaceSettings(): UseSkillMarketplaceSettingsReturn
   const closePreview = useCallback((): void => setPreviewState(null), [])
 
   const installed = useMemo(
-    () => installedSkills.map((skill) => buildInstalledViewModel(skill, t, locale)),
-    [installedSkills, locale, t]
+    () =>
+      buildInstalledSkillViewModels(installedSkills, {
+        includeHidden: debugFeaturesEnabled,
+        locale,
+        t,
+      }),
+    [debugFeaturesEnabled, installedSkills, locale, t]
   )
   const market = useMemo(
     () => (marketCatalog?.entries ?? []).map((entry) => buildMarketViewModel(entry, t)),
@@ -223,6 +281,7 @@ export function useSkillMarketplaceSettings(): UseSkillMarketplaceSettingsReturn
     installed,
     market,
     marketErrorLabel,
+    confirmingDeleteSkillId,
     preview: {
       open: isPresent(previewState),
       title: previewState?.title ?? '',
@@ -232,9 +291,13 @@ export function useSkillMarketplaceSettings(): UseSkillMarketplaceSettingsReturn
     closePreview,
     importFile,
     exportFile,
+    requestDeleteSkill,
+    cancelDeleteSkill,
     deleteSkill,
     revealSkill,
     installFromMarket,
     refresh,
   }
 }
+
+export { buildInstalledSkillViewModels, filterVisibleSkillSummaries }

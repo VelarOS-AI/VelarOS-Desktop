@@ -15,7 +15,10 @@ import type {
   SkillSummary,
 } from '@velaros/core/types'
 
-import type { ChatInputManualTestPromptOption } from '@components/chat/composer/chatInputTypes'
+import type {
+  ChatInputManualTestPromptOption,
+  ChatInputSkillDetailHandler,
+} from '@components/chat/composer/chatInputTypes'
 import type {
   ChatComposerSubmission,
   ChatRuntimeState,
@@ -35,6 +38,7 @@ export interface UseChatPageComposerSurfaceParams {
   lockedPromptFeatures?: ChatPromptFeatureId[]
   manualTestPrompts?: ChatInputManualTestPromptOption[]
   messages: ChatMessage[]
+  onOpenSkillDetail?: ChatInputSkillDetailHandler
   placeholder: string
   providerRuntimeConfigs: AgentProviderRuntimeConfig[]
   queuedMessages: ChatMessage[]

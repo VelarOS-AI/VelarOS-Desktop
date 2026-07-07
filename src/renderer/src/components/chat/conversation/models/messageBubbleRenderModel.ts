@@ -1,4 +1,3 @@
-
 import type {
   AppLocale,
   ChatAttachmentMeta,
@@ -21,8 +20,6 @@ import {
 } from '@utils/tool/toolCallRenderGrouping.utils'
 import { formatToolDurationMs } from '@utils/tool/toolCallSummary.utils'
 import { translateMessage } from '@/i18n'
-
-const HiddenToolCallNames = new Set(['visualize_read_me'])
 
 export type MessageRenderSegment =
   | {
@@ -243,7 +240,7 @@ export function getVisibleMessageBlocks(
     if (options.hidePlanToolBlocks && block.toolName === 'update_plan') return
     if (options.hideGoalToolBlocks && isGoalToolStateToolName(block.toolName)) return
 
-    if (showToolDetails && !HiddenToolCallNames.has(block.toolName)) visibleBlocks.push(block)
+    if (showToolDetails) visibleBlocks.push(block)
   })
 
   return coalesceTextBlocksAcrossThinking(visibleBlocks)
@@ -452,8 +449,7 @@ export function getStreamingThinkingRevealGateSegmentLimit(
     const segment = segments[index]
     if (!segment || !messageSegmentIsThinking(segment)) continue
     if (options.completedThinkingSegmentKeys.has(segment.key)) continue
-    if (!hasLaterMessageSegment(segments, index, messageRenderSegmentHasVisibleContent))
-      continue
+    if (!hasLaterMessageSegment(segments, index, messageRenderSegmentHasVisibleContent)) continue
 
     return index + 1
   }

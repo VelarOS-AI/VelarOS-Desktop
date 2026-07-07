@@ -7,16 +7,17 @@ import {
   TargetIcon,
 } from '@phosphor-icons/react'
 
-import type {
-  BrowserElementSelection,
-  ChatPromptFeatureId,
-} from '@velaros/core/types'
+import type { BrowserElementSelection, ChatPromptFeatureId } from '@velaros/core/types'
 import { Inline } from '@velaros/ui/primitives/layout/Inline'
 
 import { StyleUtils } from '@utils/style/style.utils'
 import type { MessageKey } from '@/i18n'
 
-import type { ChatInputPromptFeatureGroupOption, ChatInputSkillOption } from './chatInputTypes'
+import type {
+  ChatInputPromptFeatureGroupOption,
+  ChatInputSkillDetailHandler,
+  ChatInputSkillOption,
+} from './chatInputTypes'
 import { ComposerActiveChip } from './ComposerActiveChip'
 import {
   COMPOSER_FUNCTION_BAR_CHIP_CONFIG,
@@ -52,9 +53,7 @@ function formatBrowserElementSelectionTitle(
 
   appendPart(selection.label)
   appendPart(
-    selection.interactionSteps?.length
-      ? `${selection.interactionSteps.length} ${stepLabel}`
-      : null
+    selection.interactionSteps?.length ? `${selection.interactionSteps.length} ${stepLabel}` : null
   )
   appendPart(`${selection.rect.centerX},${selection.rect.centerY}`)
 
@@ -75,6 +74,7 @@ export interface ComposerActiveChipsBarProps {
   onRemoveBrowserElementSelection?: (id: string) => void
   activePluginOptions: ChatInputPromptFeatureGroupOption[]
   activeSkillOptions: ChatInputSkillOption[]
+  onOpenSkillDetail?: ChatInputSkillDetailHandler
   lockedPromptFeatures?: ChatPromptFeatureId[]
   updateHtmlArtifacts: (next: boolean) => void
   updatePromptFeatureGroup: (option: ChatInputPromptFeatureGroupOption, enabled: boolean) => void
@@ -95,6 +95,7 @@ function ComposerActiveChipsBarInner({
   onRemoveBrowserElementSelection,
   activePluginOptions,
   activeSkillOptions,
+  onOpenSkillDetail,
   lockedPromptFeatures = EmptyLockedPromptFeatures,
   updateHtmlArtifacts,
   updatePromptFeatureGroup,
@@ -179,9 +180,10 @@ function ComposerActiveChipsBarInner({
               label={selection.label}
               icon={<CursorClickIcon size={12} weight="bold" />}
               disabled={disabled}
-              onRemove={
-                optionalWhenLazy(onRemoveBrowserElementSelection, () => () => onRemoveBrowserElementSelection!(selection.id))
-              }
+              onRemove={optionalWhenLazy(
+                onRemoveBrowserElementSelection,
+                () => () => onRemoveBrowserElementSelection!(selection.id)
+              )}
               removeAriaLabel={selection.label}
             />
           )
@@ -203,7 +205,10 @@ function ComposerActiveChipsBarInner({
                 label={t(option.labelKey)}
                 icon={<Icon size={12} weight="fill" />}
                 disabled={disabled}
-                onRemove={optionalWhenLazy(!isLocked, () => () => updatePromptFeatureGroup(option, false))}
+                onRemove={optionalWhenLazy(
+                  !isLocked,
+                  () => () => updatePromptFeatureGroup(option, false)
+                )}
                 removeAriaLabel={optionalWhenLazy(!isLocked, () => t(option.labelKey))}
                 showRemoveButton={!isLocked}
               />
@@ -223,6 +228,8 @@ function ComposerActiveChipsBarInner({
             label={skill.label}
             icon={<FileCodeIcon size={12} weight="fill" />}
             disabled={disabled}
+            onActivate={optionalWhenLazy(onOpenSkillDetail, () => () => onOpenSkillDetail!(skill))}
+            activateAriaLabel={skill.label}
             onRemove={() => updateSelectedSkill(skill.id, false)}
             removeAriaLabel={skill.label}
           />

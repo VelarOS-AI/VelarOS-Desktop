@@ -1,9 +1,6 @@
 import type { RunProfileId } from '../types'
 
-const ToolSpaceKernelToolNames = [
-  'tool_map',
-  'tool_replace',
-] as const
+const ToolSpaceKernelToolNames = ['tool_map', 'tool_replace'] as const
 
 // 「只换入的隐藏 tool-space 工具」层已移除：tool_read 现在与 tool_map/tool_replace 同为常驻。
 // 保留空列表与判定函数作为兼容占位（当前无成员，isHiddenToolSpaceToolName 恒为 false）。
@@ -14,13 +11,9 @@ function isHiddenToolSpaceToolName(toolName: string): boolean {
   return HiddenToolSpaceToolNameSet.has(toolName)
 }
 
-const AlwaysResidentGlobalToolNames = [
-  'visualize_read_me',
-  'show_widget',
-  'action_card_read_me',
-] as const
+const AlwaysResidentGlobalToolNames = ['show_widget', 'action_card_read_me'] as const
 
-const TinyResidentBootstrapToolNames = [
+const MinimalResidentBootstrapToolNames = [
   'read',
   'list',
   'grep',
@@ -34,7 +27,7 @@ const TinyResidentBootstrapToolNames = [
 ] as const
 
 const CompactResidentBootstrapToolNames = [
-  ...TinyResidentBootstrapToolNames,
+  ...MinimalResidentBootstrapToolNames,
   'edit',
   'ps',
   'open',
@@ -64,7 +57,6 @@ const ExpandedResidentBootstrapToolNames = [
 ] as const
 
 const ResidentBootstrapToolNamesByProfile = {
-  tiny: TinyResidentBootstrapToolNames,
   compact: CompactResidentBootstrapToolNames,
   balanced: BalancedResidentBootstrapToolNames,
   expanded: ExpandedResidentBootstrapToolNames,
@@ -148,14 +140,9 @@ const ProjectSpaceResidentToolNames = [
  * project root 越过空间隔离。这里在 browser space 把它们从默认常驻集剔除;它们仍可被 tool_map
  * 发现、按需 page-in,只是不再默认占用可见工具位。
  */
-const BrowserSpaceExcludedResidentToolNames = [
-  'workspace_roots',
-  'workspace_add_root',
-] as const
+const BrowserSpaceExcludedResidentToolNames = ['workspace_roots', 'workspace_add_root'] as const
 
-function getResidentBootstrapToolNamesForProfile(
-  profile: RunProfileId
-): readonly string[] {
+function getResidentBootstrapToolNamesForProfile(profile: RunProfileId): readonly string[] {
   return ResidentBootstrapToolNamesByProfile[profile]
 }
 

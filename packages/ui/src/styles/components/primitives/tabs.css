@@ -6,7 +6,7 @@
   padding: 2px;
   height: var(--ui-control-height-xs);
   border-radius: var(--ui-radius-chip);
-  background: rgba(17, 17, 17, 0.045);
+  background: var(--control-gray-hover-bg);
 }
 
 .velar-tabs-trigger {

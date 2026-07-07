@@ -21,12 +21,8 @@ const ToolExposureTierRank: Record<ToolExposureTier, number> = {
   experimental: 4_000,
 }
 
-const AllExposureProfiles: RunProfileId[] = ['tiny', 'compact', 'balanced', 'expanded']
-const CompactAndLargerExposureProfiles: RunProfileId[] = [
-  'compact',
-  'balanced',
-  'expanded',
-]
+const AllExposureProfiles: RunProfileId[] = ['compact', 'balanced', 'expanded']
+const CompactAndLargerExposureProfiles: RunProfileId[] = ['compact', 'balanced', 'expanded']
 const BalancedAndLargerExposureProfiles: RunProfileId[] = ['balanced', 'expanded']
 const ExpandedExposureProfiles: RunProfileId[] = ['expanded']
 
@@ -71,7 +67,7 @@ const DefaultToolMetadataByCategory: Record<ToolCategoryId, ToolMetadata> = {
     promptFeatureGate: 'computer-use',
   },
   // 定时任务管理：默认不常驻（需 agent 显式一类激活），但激活后按预算可直接暴露/常驻，
-  // 而非退化为仅 discoverable、每轮都要重新换入。tiny 档预算最紧，仍保持仅 discoverable。
+  // 而非退化为仅 discoverable、每轮都要重新换入。compact 档预算最紧，仍保持仅 discoverable。
   scheduling: {
     exposure: {
       tier: 'situational',
@@ -448,9 +444,6 @@ const DefaultToolMetadataByName = Object.fromEntries([
     }
   ),
 
-  metadataEntry('visualize_read_me', {
-    render: { leadingKind: 'widget' },
-  }),
   metadataEntry('show_widget', {
     render: {
       leadingKind: 'widget',

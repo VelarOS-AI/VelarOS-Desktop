@@ -1,6 +1,6 @@
 import type { ModelMessage } from 'ai'
 
-import { RunProfileDefinitions } from '@velaros/core/constants/runProfiles'
+import { UtilityCallRequestPolicy } from '@velaros/core/constants/runProfiles'
 import { resolveThinkingDepth } from '@velaros/core/constants/typedFieldAsserts'
 import { AppError } from '@velaros/core/error'
 import type { AppLocale, ChatProviderId, ExecutionRecord } from '@velaros/core/types'
@@ -85,15 +85,14 @@ class PureChatExecutionService {
               systemConfig.thinkingDepth,
               'pureChat.thinkingDepth'
             ),
-            runProfile: 'tiny',
+            runProfile: 'compact',
           },
           systemConfig
         )
         const pureChatModelRequestOptions = {
           ...(runtime.modelRequestOptions ?? {}),
           requestPolicy:
-            runtime.modelRequestOptions?.requestPolicy ??
-            RunProfileDefinitions.tiny.defaults.modelRequestPolicy,
+            runtime.modelRequestOptions?.requestPolicy ?? UtilityCallRequestPolicy,
         }
         events.emitRuntime(ChatRuntimeEvents.phase('building-prompt'))
         const systemPrompt = buildPureChatSystemPrompt(params.config.locale)

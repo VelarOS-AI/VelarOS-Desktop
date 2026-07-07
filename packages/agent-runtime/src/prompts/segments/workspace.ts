@@ -131,7 +131,7 @@ export function createWorkspaceRuntimePromptSegments(
       stability: 'dynamic',
       source: 'runtime',
       priority: PromptSegmentPriority.runtime + 2,
-      when: () => snapshot.runProfile !== 'tiny' && hasWorkspaceToolProtocol(snapshot),
+      when: () => hasWorkspaceToolProtocol(snapshot),
       text: buildWorkspaceToolProtocol(snapshot),
     }),
     createTextPromptSegment({

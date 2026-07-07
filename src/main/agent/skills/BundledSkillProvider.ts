@@ -5,8 +5,8 @@ import {
   type AgentSkillProvider,
   createSkillDefinition,
 } from './AgentSkillProvider'
-import { BundledSkillCatalog } from './BundledSkillCatalog'
 import { parseFrontmatter } from './SkillFileStore'
+import { getSystemSkillCatalog } from './SystemSkillRegistry'
 
 /**
  * 系统内置技能供应方。
@@ -20,7 +20,7 @@ class BundledSkillProvider implements AgentSkillProvider {
   readonly label = '系统内置技能'
 
   public listSkills(): AgentSkillDefinition[] {
-    return BundledSkillCatalog.map((entry) => {
+    return getSystemSkillCatalog().map((entry) => {
       const { data, body } = parseFrontmatter(entry.content)
       return createSkillDefinition({
         id: entry.id,
@@ -30,15 +30,18 @@ class BundledSkillProvider implements AgentSkillProvider {
         roleIds: [...AgentSkillRoleIds],
         priority: DefaultAgentSkillPriority,
         markdown: body,
-        autoInject: false,
+        skillKind: 'capability',
         autoInjectPromptFeatures: entry.autoInjectPromptFeatures,
         workspaceSpaces: entry.workspaceSpaces,
+        userVisible: entry.userVisible,
       })
     })
   }
 
   public getVersion(): string {
-    return BundledSkillCatalog.map((entry) => `${entry.id}:${entry.version}`).join('|')
+    return getSystemSkillCatalog()
+      .map((entry) => `${entry.id}:${entry.version}`)
+      .join('|')
   }
 }
 

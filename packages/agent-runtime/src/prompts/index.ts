@@ -26,7 +26,6 @@ export type {
 export {
   createKnowledgePromptSegment,
   createMemoryPromptSegment,
-  createRolePromptSegment,
   createRuntimePromptSegments,
   createSkillPromptSegment,
   createTextPromptSegment,

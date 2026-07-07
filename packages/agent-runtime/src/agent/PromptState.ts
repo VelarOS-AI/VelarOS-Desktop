@@ -476,7 +476,7 @@ class PromptStateBuilder {
         selectedPromptFeatures: enabledPromptFeatures,
         hasSelectedPromptFeatures: !enabledPromptFeatures.isEmpty,
         hasAvailableSkillPages: (roleResolution.skillDescriptors ?? []).some(
-          (skill) => skill.sourceKind !== 'builtin'
+          (skill) => !skill.id.startsWith('builtin-role:')
         ),
         shouldInjectHtmlArtifactPrompt,
         shouldInjectVisualWidgetPrompt: selectedPromptFeatureSet.has('widget'),

@@ -64,6 +64,10 @@ function parseFrontmatter(raw: string): SkillFrontmatter {
   return { data, body: bodyStart < 0 ? '' : normalized.slice(bodyStart + 1) }
 }
 
+function formatSkillDisplayMarkdown(raw: string): string {
+  return parseFrontmatter(raw).body.trimStart()
+}
+
 /** 从名称派生文件 slug（中英文保留，其余折叠成 -）。 */
 function slugify(name: string): string {
   return name
@@ -115,7 +119,7 @@ class SkillFileStore {
       .join('|')
   }
 
-  /** 读取单个技能的原始文件内容（含 frontmatter），预览/导出用。 */
+  /** 读取单个技能的原始文件内容（含 frontmatter），导出用。 */
   public readRaw(id: string): string {
     const filePath = this.filePathOf(id)
     if (!existsSync(filePath)) {
@@ -139,7 +143,7 @@ class SkillFileStore {
     if (!name) {
       throw new AppError('VALIDATION', 'skill-frontmatter-name-missing')
     }
-    if (body.trim() === '') {
+    if (body.isBlank) {
       throw new AppError('VALIDATION', 'skill-body-empty')
     }
 
@@ -197,14 +201,14 @@ class SkillFileStore {
 
     let migrated = 0
     for (const entry of entries) {
-      const label = typeof entry.label === 'string' ? entry.label.trim() : ''
-      const markdown = typeof entry.markdown === 'string' ? entry.markdown.trim() : ''
-      if (!label || !markdown) continue
+      const label = trimmedStringOrEmpty(entry.label)
+      const markdown = trimmedStringOrEmpty(entry.markdown)
+      if (label.isBlank || markdown.isBlank) continue
 
       const id = slugify(label)
       if (!id || existsSync(this.filePathOf(id))) continue
 
-      const description = typeof entry.description === 'string' ? entry.description.trim() : ''
+      const description = trimmedStringOrEmpty(entry.description)
       const frontmatter = [
         '---',
         `name: ${label}`,
@@ -267,7 +271,7 @@ class SkillFileStore {
         updatedAt: Math.round(stats.mtimeMs),
         markdown: body.trim(),
       }
-      if (record.markdown === '') return null
+      if (record.markdown.isEmpty) return null
 
       this.parseCache.set(filePath, { mtimeMs: stats.mtimeMs, record })
       return record
@@ -288,5 +292,5 @@ class SkillFileStore {
   }
 }
 
-export { parseFrontmatter, type SkillFileRecord,SkillFileStore }
+export { formatSkillDisplayMarkdown, parseFrontmatter, type SkillFileRecord, SkillFileStore }
 export const skillFileStore = new SkillFileStore()

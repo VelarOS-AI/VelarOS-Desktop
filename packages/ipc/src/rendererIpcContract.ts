@@ -96,6 +96,7 @@ import type {
   ScheduledTaskRunTranscript,
   ScheduledTasksChangedEvent,
   ScheduledTaskUpdateInput,
+  SkillListRequest,
   SkillMarketCatalog,
   SkillSummary,
   SystemBackgroundTaskQueryOptions,
@@ -478,7 +479,7 @@ export interface RendererIpcMethodTable {
   // System
   getSystemOverview: (sessionId: string) => Promise<Result<SystemOverview>>
   listAppResourcePlugins: () => Promise<Result<AppResourcePluginCatalog>>
-  listSkills: () => Promise<Result<SkillSummary[]>>
+  listSkills: (request?: SkillListRequest) => Promise<Result<SkillSummary[]>>
   readSkill: (request: SkillIdRequest) => Promise<Result<string>>
   deleteSkill: (request: SkillIdRequest) => Promise<Result<SkillSummary[]>>
   importSkillFile: () => Promise<Result<Nullable<SkillSummary>>>

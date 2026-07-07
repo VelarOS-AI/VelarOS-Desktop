@@ -43,7 +43,7 @@ const StoredChatSessionKindValues = [
     'memory',
 ];
 const storedChatSessionKindField = createTypedEnumAsserts(StoredChatSessionKindValues, 'sessionKind');
-const RunProfileIdValues = ['tiny', 'compact', 'balanced', 'expanded'];
+const RunProfileIdValues = ['compact', 'balanced', 'expanded'];
 const runProfileIdField = createTypedEnumAsserts(RunProfileIdValues, 'runProfile');
 const RunProfileSelectionIdValues = [
     'auto',

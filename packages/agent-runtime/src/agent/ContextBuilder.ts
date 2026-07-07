@@ -100,8 +100,6 @@ type StructuredPromptPart = PromptContribution & {
   priorityEnd?: number
 }
 
-type StructuredPromptFormat = 'standard' | 'minimal'
-
 function canMergeStructuredPromptPart(part: PromptContribution): boolean {
   if (part.source === 'user' || part.source === 'inline') return false
 
@@ -143,12 +141,7 @@ function mergeStructuredPromptParts(parts: PromptContribution[]): StructuredProm
   return merged
 }
 
-function formatPromptSegment(
-  part: StructuredPromptPart,
-  format: StructuredPromptFormat
-): string {
-  if (format === 'minimal') return [`  <seg>`, wrapCdata(part.text), '  </seg>'].join('\n')
-
+function formatPromptSegment(part: StructuredPromptPart): string {
   const priorityRange = part.priorityEnd
     ? `${part.priority}-${part.priorityEnd}`
     : String(part.priority)
@@ -171,22 +164,12 @@ function formatPromptLayer(args: {
   name: 'stable' | 'dynamic'
   cacheable: boolean
   parts: PromptContribution[]
-  format: StructuredPromptFormat
 }): string {
   const parts = mergeStructuredPromptParts(args.parts)
 
-  if (args.format === 'minimal') {
-    const tag = args.name === 'stable' ? 's' : 'd'
-    return [
-      `<${tag}>`,
-      ...parts.map((part) => formatPromptSegment(part, args.format)),
-      `</${tag}>`,
-    ].join('\n')
-  }
-
   return [
     `<layer name="${args.name}" cache="${args.cacheable ? 1 : 0}">`,
-    ...parts.map((part) => formatPromptSegment(part, args.format)),
+    ...parts.map((part) => formatPromptSegment(part)),
     '</layer>',
   ].join('\n')
 }
@@ -194,23 +177,17 @@ function formatPromptLayer(args: {
 function buildStructuredSystemPrompt(args: {
   stableParts: PromptContribution[]
   dynamicParts: PromptContribution[]
-  format?: StructuredPromptFormat
 }): { systemPrompt: string; stableCutoff: number } {
-  const format = args.format ?? 'standard'
-  const header =
-    format === 'minimal'
-      ? '<sp>'
-      : [
-          '<sp v="2">',
-          '<rules>sp=system prompt. layer groups stable/cacheable and dynamic/current-turn text. seg=prompt block. src=source; st=stability; p=priority, lower wins; tier=P0..P3; n=merged segment count. P0 wins conflicts.</rules>',
-        ].join('\n')
+  const header = [
+    '<sp v="2">',
+    '<rules>sp=system prompt. layer groups stable/cacheable and dynamic/current-turn text. seg=prompt block. src=source; st=stability; p=priority, lower wins; tier=P0..P3; n=merged segment count. P0 wins conflicts.</rules>',
+  ].join('\n')
   const stablePrefix = [
     header,
     formatPromptLayer({
       name: 'stable',
       cacheable: true,
       parts: args.stableParts,
-      format,
     }),
   ].join('\n')
 
@@ -226,7 +203,6 @@ function buildStructuredSystemPrompt(args: {
         name: 'dynamic',
         cacheable: false,
         parts: args.dynamicParts,
-        format,
       }),
       '</sp>',
     ].join('\n'),
@@ -245,7 +221,6 @@ function applyPromptBudget(args: {
   dynamicParts: PromptContribution[]
   skipped: BuiltContext['skippedSegments']
   budget?: LooseOptional<PromptBudgetOptions>
-  format: StructuredPromptFormat
 }): {
   stableParts: PromptContribution[]
   dynamicParts: PromptContribution[]
@@ -265,7 +240,6 @@ function applyPromptBudget(args: {
   const initialPrompt = buildStructuredSystemPrompt({
     stableParts,
     dynamicParts,
-    format: args.format,
   }).systemPrompt
   const charsBefore = initialPrompt.length
   let trimmedSegmentCount = 0
@@ -274,7 +248,6 @@ function applyPromptBudget(args: {
     buildStructuredSystemPrompt({
       stableParts,
       dynamicParts,
-      format: args.format,
     }).systemPrompt.length >
     args.budget.maxChars
   ) {
@@ -314,7 +287,6 @@ function applyPromptBudget(args: {
   const charsAfter = buildStructuredSystemPrompt({
     stableParts,
     dynamicParts,
-    format: args.format,
   }).systemPrompt.length
 
   return {
@@ -412,19 +384,15 @@ class ContextBuilder {
       chatConfig: config,
       identity: this.identity,
     })
-    const format: StructuredPromptFormat =
-      options.promptBudget?.profile === 'tiny' ? 'minimal' : 'standard'
     const budgeted = applyPromptBudget({
       stableParts: composition.stableParts,
       dynamicParts: composition.dynamicParts,
       skipped: composition.skipped,
       budget: options.promptBudget,
-      format,
     })
     const { systemPrompt, stableCutoff } = buildStructuredSystemPrompt({
       stableParts: budgeted.stableParts,
       dynamicParts: budgeted.dynamicParts,
-      format,
     })
 
     return {

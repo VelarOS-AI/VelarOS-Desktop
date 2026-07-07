@@ -6,7 +6,10 @@
 import type { ChatPromptFeatureId } from '@velaros/core/types'
 
 import type { ChatComposerControl } from '@components/chat/composer/ChatComposer'
-import type { ChatInputManualTestPromptOption } from '@components/chat/composer/chatInputTypes'
+import type {
+  ChatInputManualTestPromptOption,
+  ChatInputSkillDetailHandler,
+} from '@components/chat/composer/chatInputTypes'
 import type { ChatRuntimeState } from '@hooks/chat/runtime/models/chatTypes'
 
 import type { UseChatPageComposerDraftQueueSubmissionReturn } from './useChatPageComposerDraftQueueSubmission'
@@ -39,6 +42,7 @@ export interface BuildChatPageComposerControlArgs {
   lockedPromptFeatures?: ChatPromptFeatureId[]
   manualTestPrompts?: ChatInputManualTestPromptOption[]
   onOpenFile?: (file: File) => void | Promise<void>
+  onOpenSkillDetail?: ChatInputSkillDetailHandler
   placeholder: string
   runtime: ChatRuntimeState
   stopStreaming: () => void
@@ -88,6 +92,7 @@ export function buildChatPageComposerControl({
   lockedPromptFeatures,
   manualTestPrompts,
   onOpenFile,
+  onOpenSkillDetail,
   placeholder,
   runtime,
   stopStreaming,
@@ -163,6 +168,7 @@ export function buildChatPageComposerControl({
         selectedSkillIds: draft.selectedSkillIds,
         manualTestPrompts: optionalWhen(capabilities.manualTests, manualTestPrompts),
         onRemoveBrowserElementSelection: wiring.composerDraft.removeBrowserElementSelection,
+        onOpenSkillDetail: optionalWhen(capabilities.skills, onOpenSkillDetail),
         onPromptFeaturesChange: optionalWhen(
           capabilities.promptFeatures,
           wiring.composerDraft.setPromptFeatures

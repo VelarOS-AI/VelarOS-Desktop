@@ -557,7 +557,7 @@
   max-width: 4.5rem;
 }
 
-.activePluginChip {
+.composerActiveChip {
   @apply inline-flex min-w-0 items-center font-medium outline-none;
   gap: 5px;
   max-width: 100%;
@@ -566,13 +566,21 @@
   padding-block: 2px;
   border-radius: var(--ui-radius-chip);
   border: 0;
-  color: var(--tinted-surface-fg, var(--foreground-secondary));
-  background: var(--composer-plugin-bg, var(--surface-subtle));
   font-size: var(--ui-font-caption);
   cursor: default;
   transition:
     color 140ms ease,
     background 140ms ease;
+}
+
+.composerActiveChip[data-activatable='true'] {
+  cursor: pointer;
+}
+
+.activePluginChip {
+  --composer-plugin-bg: var(--surface-subtle);
+  color: var(--tinted-surface-fg, var(--foreground-secondary));
+  background: var(--composer-plugin-bg);
 }
 
 .activePluginChip:hover {
@@ -581,21 +589,8 @@
 }
 
 .executionModeChip {
-  @apply inline-flex min-w-0 items-center font-medium outline-none;
-  gap: 5px;
-  max-width: 100%;
-  min-height: calc(var(--ui-control-height-xs) - var(--ui-space-control-y-sm));
-  padding-inline: 5px 8px;
-  padding-block: 2px;
-  border-radius: var(--ui-radius-chip);
-  border: 0;
   color: var(--foreground-secondary);
   background: transparent;
-  font-size: var(--ui-font-caption);
-  cursor: default;
-  transition:
-    color 140ms ease,
-    background 140ms ease;
 }
 
 .executionModeChip:hover {
@@ -686,7 +681,7 @@
 }
 
 .activePluginIconDefault > svg,
-.activePluginIconRemove {
+.activePluginIconRemove > svg {
   display: block;
 }
 
@@ -698,18 +693,16 @@
   opacity: 0;
 }
 
-.executionModeChip:hover .activePluginIconDefault {
-  opacity: 0;
-}
-
+.activePluginChip[data-removable='true']:hover .activePluginIconDefault,
+.activePluginChip[data-removable='true']:focus-within .activePluginIconDefault,
+.executionModeChip:hover .activePluginIconDefault,
 .executionModeChip:focus-within .activePluginIconDefault {
   opacity: 0;
 }
 
-.executionModeChip:hover .activePluginIconRemove {
-  opacity: 1;
-}
-
+.activePluginChip[data-removable='true']:hover .activePluginIconRemove,
+.activePluginChip[data-removable='true']:focus-within .activePluginIconRemove,
+.executionModeChip:hover .activePluginIconRemove,
 .executionModeChip:focus-within .activePluginIconRemove {
   opacity: 1;
 }
@@ -956,8 +949,8 @@
 }
 
 .composerTierSlider {
-  --tier-track: rgba(17, 17, 17, 0.1);
-  --tier-fill: #111111;
+  --tier-track: rgba(var(--primary-rgb), 0.12);
+  --tier-fill: var(--primary);
   display: flex;
   flex-direction: column;
   gap: 7px;
@@ -1002,7 +995,7 @@
 }
 
 .composerTierSliderInput:focus-visible::-webkit-slider-thumb {
-  box-shadow: 0 0 0 3px rgba(17, 17, 17, 0.18);
+  box-shadow: 0 0 0 3px rgba(var(--primary-rgb), 0.18);
 }
 
 .composerTierSliderTicks {

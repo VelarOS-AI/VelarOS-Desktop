@@ -112,7 +112,7 @@ async function applySoloContextDegradeAction<
       return semantic.compacted
     }
     case 'narrow-tools': {
-      const profile = action.narrowToProfile ?? 'tiny'
+      const profile = action.narrowToProfile ?? 'compact'
       const narrowed = applyRunProfileToolExposure(ctx.baseAllowedTools, profile, {
         protectedTools: ctx.protectedTools,
         toolDescriptors: ctx.enabledToolDescriptors,

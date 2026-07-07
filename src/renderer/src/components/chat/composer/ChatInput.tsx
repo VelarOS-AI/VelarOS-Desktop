@@ -54,6 +54,7 @@ import type {
   ChatInputRunProfileControl,
   ChatInputSelectionRange,
   ChatInputSendDraft,
+  ChatInputSkillDetailHandler,
   ChatInputSkillOption,
   ChatInputThinkingDepthControl,
   ChatVirtualPasteReference,
@@ -110,6 +111,7 @@ export interface ChatInputFeaturesControl {
   onPromptFeaturesChange?: (features: ChatPromptFeatureId[]) => void
   availableSkills?: ChatInputSkillOption[]
   selectedSkillIds?: string[]
+  onOpenSkillDetail?: ChatInputSkillDetailHandler
   onSelectedSkillIdsChange?: (skillIds: string[]) => void
   manualTestPrompts?: ChatInputManualTestPromptOption[]
   quickPrompts?: ChatInputManualTestPromptOption[]
@@ -254,8 +256,12 @@ export function ChatInput({ control, density = 'default' }: ChatInputProps): Rea
     selectedSkillIds = EmptySelectedSkillIds,
     quickPrompts = EmptyManualTestPrompts,
   } = control.features ?? {}
-  const { onRemoveBrowserElementSelection, onPromptFeaturesChange, onSelectedSkillIdsChange } =
-    control.features ?? {}
+  const {
+    onRemoveBrowserElementSelection,
+    onOpenSkillDetail,
+    onPromptFeaturesChange,
+    onSelectedSkillIdsChange,
+  } = control.features ?? {}
   const {
     leftActions,
     rightActions,
@@ -859,6 +865,7 @@ export function ChatInput({ control, density = 'default' }: ChatInputProps): Rea
             onRemoveBrowserElementSelection={onRemoveBrowserElementSelection}
             activePluginOptions={activePluginOptions}
             activeSkillOptions={activeSkillOptions}
+            onOpenSkillDetail={onOpenSkillDetail}
             lockedPromptFeatures={lockedPromptFeatures}
             updateHtmlArtifacts={handleHtmlArtifactsChange}
             updatePromptFeatureGroup={updatePromptFeatureGroup}
@@ -977,6 +984,7 @@ export function ChatInput({ control, density = 'default' }: ChatInputProps): Rea
                 onRemoveBrowserElementSelection={onRemoveBrowserElementSelection}
                 activePluginOptions={activePluginOptions}
                 activeSkillOptions={activeSkillOptions}
+                onOpenSkillDetail={onOpenSkillDetail}
                 lockedPromptFeatures={lockedPromptFeatures}
                 updateHtmlArtifacts={handleHtmlArtifactsChange}
                 updatePromptFeatureGroup={updatePromptFeatureGroup}

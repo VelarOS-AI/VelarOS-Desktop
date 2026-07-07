@@ -80,6 +80,8 @@ export interface ChatInputSkillOption {
   description?: string
 }
 
+export type ChatInputSkillDetailHandler = (skill: ChatInputSkillOption) => void | Promise<void>
+
 export interface ChatInputManualTestPromptOption {
   id: string
   title: string
