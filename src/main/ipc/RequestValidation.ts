@@ -365,6 +365,7 @@ const IpcRequestArgSchemas = {
   [IpcChannel.Chat_UpdateGoalLifecycle]: single(ChatUpdateGoalLifecycleRequestSchema),
   [IpcChannel.Chat_GetGoalLifecycle]: single(SessionRequestSchema),
   [IpcChannel.Chat_SaveSessionState]: single(ChatSaveSessionStateRequestSchema),
+  [IpcChannel.Chat_DeleteSessionState]: single(SessionRequestSchema),
   [IpcChannel.Chat_SaveSessionStateSync]: single(ChatSaveSessionStateRequestSchema),
   [IpcChannel.Chat_SaveFolderRegistry]: single(ChatSaveFolderRegistryRequestSchema),
   [IpcChannel.Chat_SaveFolderRegistrySync]: single(ChatSaveFolderRegistryRequestSchema),

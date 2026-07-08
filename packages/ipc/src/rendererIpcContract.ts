@@ -251,6 +251,7 @@ export interface RendererIpcMethodTable {
     request: ChatCompactContextRequest
   ) => Promise<Result<ChatCompactContextResponse>>
   saveSessionState: (request: ChatSaveSessionStateRequest) => Promise<Result<void>>
+  deleteSessionState: (sessionId: string) => Promise<Result<void>>
   saveSessionStateSync: (request: ChatSaveSessionStateRequest) => void
   loadAllSessionStates: () => Promise<Result<ChatSessionStateDiskEntry[]>>
   loadStartupSessionState: () => Promise<Result<ChatStartupSessionStateResponse>>

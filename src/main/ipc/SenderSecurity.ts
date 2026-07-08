@@ -35,6 +35,7 @@ const HighRiskRendererIpcChannels: ReadonlySet<IpcRequestChannel> = new Set([
   IpcChannel.Chat_ReconcileWorkspaceCrewSession,
   IpcChannel.Chat_RetryWorkspaceCrewEnvelope,
   IpcChannel.Chat_SaveSessionState,
+  IpcChannel.Chat_DeleteSessionState,
   IpcChannel.Chat_SaveSessionStateSync,
   IpcChannel.Chat_SaveFolderRegistry,
   IpcChannel.Chat_SaveFolderRegistrySync,

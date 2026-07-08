@@ -125,6 +125,8 @@ export const rendererIpc = {
       invokeIpc(IpcChannel.Chat_SummarizeForHandoff, request),
     compactChatContext: (request) => invokeIpc(IpcChannel.Chat_CompactContext, request),
     saveSessionState: (request) => invokeIpc(IpcChannel.Chat_SaveSessionState, request),
+    deleteSessionState: (sessionId) =>
+      invokeIpc(IpcChannel.Chat_DeleteSessionState, { sessionId }),
     saveSessionStateSync: (request) => sendSyncIpc(IpcChannel.Chat_SaveSessionStateSync, request),
     loadAllSessionStates: () => invokeIpc(IpcChannel.Chat_LoadAllSessionStates),
     loadStartupSessionState: () => invokeIpc(IpcChannel.Chat_LoadStartupSessionState),

@@ -4,6 +4,7 @@ import type { ChatSessionSearchResultGroup } from '@velaros/core/types'
 import { rendererIpc } from '@/ipc'
 
 export async function deletePersistedChatSession(sessionId: string): Promise<void> {
+  Result.unwrap(await rendererIpc.chat.deleteSessionState(sessionId))
   Result.unwrap(await rendererIpc.chat.deleteSession(sessionId))
 }
 

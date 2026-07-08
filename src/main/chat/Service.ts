@@ -57,6 +57,7 @@ import type {
   ExecutionRelaySubAgentGuidanceResult,
   ExecutionResolveConfirmationRequest,
   ModelRequestOptions,
+  SystemSessionRequest,
 } from '@velaros/core/types'
 import type { ChatStreamSnapshotRequest } from '@velaros/core/types'
 import { ChatRuntimeEvents } from '@velaros/core/types'
@@ -770,6 +771,11 @@ class ChatService {
       this.recordSessionSavedHookEvent(payload.sessionId, input)
     })()
     return this.trackPendingWrite(write)
+  }
+
+  /** 删除单个成员 session 的聊天磁盘状态。 */
+  public handleDeleteSessionState(payload: SystemSessionRequest): Promise<void> {
+    return this.trackPendingWrite(this.sessionStateStore.deleteSession(payload.sessionId))
   }
 
   /** 同步保存 session state（beforeunload sendSync）。 */

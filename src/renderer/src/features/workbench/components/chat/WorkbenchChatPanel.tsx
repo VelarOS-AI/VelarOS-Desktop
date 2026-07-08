@@ -106,6 +106,10 @@ function resolveWorkbenchChatSessionLabel(
   return group.title.trim() || fallbackTitle
 }
 
+function isWorkbenchChatSessionGroupUnstarted(group: WorkbenchChatFolderGroup): boolean {
+  return !group.members.isEmpty && group.members.every((member) => member.isEmpty)
+}
+
 function WorkbenchChatSessionMenu({
   activeFolderId,
   currentTitle,
@@ -284,10 +288,16 @@ export function WorkbenchChatPanel({
     ? resolveWorkbenchChatSessionLabel(activeGroup, t('sidebar.newChat'))
     : t('sidebar.newChat')
   const activeGroupId = activeGroup?.folderId ?? ''
+  const unstartedWorkbenchChatSessionGroup = workbenchChatSessionGroups.find(
+    isWorkbenchChatSessionGroupUnstarted
+  )
+  const isActiveWorkbenchChatSessionUnstarted =
+    !!activeGroup && isWorkbenchChatSessionGroupUnstarted(activeGroup)
   const isActiveGroupStreaming = !!activeGroup?.members.some((member) => member.isStreaming)
   const isDeletingActiveGroup = !!activeGroup && deletingSessionId === activeGroup.folderId
   const isDeleteDisabled = !activeGroup || isActiveGroupStreaming || !!deletingSessionId
-  const isStartNewChatDisabled = !normalizedProjectRoot || !!pendingStartFolderId
+  const isStartNewChatDisabled =
+    !normalizedProjectRoot || !!pendingStartFolderId || isActiveWorkbenchChatSessionUnstarted
   const ready =
     !!activeGroup &&
     currentSession.kind === 'chat' &&
@@ -308,6 +318,13 @@ export function WorkbenchChatPanel({
     if (!normalizedProjectRoot) return null
     if (pendingStartFolderIdRef.current) return null
 
+    if (unstartedWorkbenchChatSessionGroup) {
+      if (unstartedWorkbenchChatSessionGroup.folderId !== activeGroupId) {
+        selectWorkbenchChatSession(unstartedWorkbenchChatSessionGroup)
+      }
+      return unstartedWorkbenchChatSessionGroup.folderId
+    }
+
     const createdFolderId = startNewChat({
       projectRef: normalizedProjectRoot,
       surfaceScope: createWorkbenchChatSurfaceScope(normalizedProjectRoot),
@@ -315,7 +332,13 @@ export function WorkbenchChatPanel({
     pendingStartFolderIdRef.current = createdFolderId
     setPendingStartFolderId(createdFolderId)
     return createdFolderId
-  }, [normalizedProjectRoot, startNewChat])
+  }, [
+    activeGroupId,
+    normalizedProjectRoot,
+    selectWorkbenchChatSession,
+    startNewChat,
+    unstartedWorkbenchChatSessionGroup,
+  ])
 
   useEffect(() => {
     if (pendingStartFolderIdRef.current === activeGroupId) {

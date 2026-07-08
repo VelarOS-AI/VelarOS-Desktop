@@ -10,12 +10,13 @@ import { deleteWorkspaceCheckpoints } from '@hooks/chat/runtime/effects/chatExec
 import { normalizeManualSessionTitle } from '@hooks/chat/runtime/hooks/useChat/pure'
 import { deletePersistedChatSession } from '@hooks/chat/runtime/ipc/chatSessionIpcEffects'
 import { isWorkspaceSessionRenameAllowed } from '@hooks/chat/runtime/models/chatSessionRenamePolicy'
-import { getChatState, setChatState } from '@hooks/chat/runtime/models/chatStore'
+import { chatStore, getChatState, setChatState } from '@hooks/chat/runtime/models/chatStore'
 import type {
   ChatFolderSurfaceScope,
   ChatSession,
   ChatSessionKind,
 } from '@hooks/chat/runtime/models/chatTypes'
+import { saveFolderRegistryToDiskSync } from '@hooks/chat/state/session/chatSessionDiskIO'
 import { collectSessionWorkspaceSnapshots } from '@hooks/chat/state/session/sessionWorkspaceSnapshots.pure'
 import {
   syncBrowserWorkspaceForSelectedWorkspaceContext,
@@ -673,7 +674,14 @@ export function useChatSessionActions({
         const shouldRefreshConversation = getChatState().activeFolderId === sessionId
 
         // 删除当前 folder 时清空 activeFolderId，让右侧回到占位页；不要自动跳到剩余第一项。
-        setChatState((prev) => deleteFolderFromChatState(prev, sessionId))
+        let nextChatState = currentState
+        setChatState((prev) => {
+          nextChatState = deleteFolderFromChatState(prev, sessionId)
+          return nextChatState
+        })
+        if (chatStore.getState().diskSessionHydrated) {
+          saveFolderRegistryToDiskSync(nextChatState)
+        }
 
         if (shouldRefreshConversation) {
           bumpConversationVersion()

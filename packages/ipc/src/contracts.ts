@@ -353,6 +353,7 @@ export type IpcRequestContracts = {
     Result<Array<Record<string, unknown>>>
   >
   [IpcChannel.Chat_SaveSessionState]: IpcRequestContract<ChatSaveSessionStateRequest, Result<void>>
+  [IpcChannel.Chat_DeleteSessionState]: IpcRequestContract<SystemSessionRequest, Result<void>>
   [IpcChannel.Chat_SaveSessionStateSync]: IpcRequestContract<ChatSaveSessionStateRequest, void>
   [IpcChannel.Chat_LoadAllSessionStates]: IpcRequestContract<
     void,

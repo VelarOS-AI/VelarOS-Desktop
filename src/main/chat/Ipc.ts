@@ -51,6 +51,7 @@ import type {
   ExecutionProvideInputRequest,
   ExecutionRelaySubAgentGuidanceRequest,
   ExecutionResolveConfirmationRequest,
+  SystemSessionRequest,
 } from '@velaros/core/types'
 import { IpcChannel } from '@velaros/ipc'
 
@@ -207,6 +208,12 @@ class ChatIpc extends IpcEndpoint {
       IpcChannel.Chat_SaveSessionState,
       (_event, payload: ChatSaveSessionStateRequest): Promise<void> =>
         this.chatService.handleSaveSessionState(payload)
+    )
+
+    this.handleResult(
+      IpcChannel.Chat_DeleteSessionState,
+      (_event, payload: SystemSessionRequest): Promise<void> =>
+        this.chatService.handleDeleteSessionState(payload)
     )
 
     this.handleSync(
