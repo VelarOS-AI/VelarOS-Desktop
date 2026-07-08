@@ -20,6 +20,10 @@ import { restoreFoldersFromRegistry } from '../../../state/session/chatSessionSt
 
 import { mergeDiskSessionsPreservingInMemory } from './chatDiskHydrateMerge.pure'
 
+function isGlobalRestorableFolder(folder: ChatFolder): boolean {
+  return !folder.surfaceScope
+}
+
 /** 活跃 folder：注册表记录优先，其次活跃成员的 folderId，最后回退首个 folder。 */
 function resolveActiveFolderId(
   prev: ChatState,
@@ -30,12 +34,24 @@ function resolveActiveFolderId(
 ): string {
   const registryActiveFolderId = registry?.activeFolderId
   if (registry && !registryActiveFolderId) return ''
-  if (registryActiveFolderId && folders.some((folder) => folder.id === registryActiveFolderId)) return registryActiveFolderId
+  if (
+    registryActiveFolderId &&
+    folders.some(
+      (folder) => folder.id === registryActiveFolderId && isGlobalRestorableFolder(folder)
+    )
+  )
+    return registryActiveFolderId
+
+  const folderById = new Map(folders.map((folder) => [folder.id, folder]))
+  const getGlobalFolderId = (folderId: string): string => {
+    const folder = folderById.get(folderId)
+    return folder && isGlobalRestorableFolder(folder) ? folder.id : ''
+  }
 
   return (
-    sessions.find((session) => session.id === activeMemberId)?.folderId ||
-    prev.activeFolderId ||
-    sessions[0]?.folderId ||
+    getGlobalFolderId(sessions.find((session) => session.id === activeMemberId)?.folderId ?? '') ||
+    getGlobalFolderId(prev.activeFolderId) ||
+    folders.find(isGlobalRestorableFolder)?.id ||
     ''
   )
 }

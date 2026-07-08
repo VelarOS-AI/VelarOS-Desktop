@@ -40,6 +40,7 @@ src/test/renderer/*
 !src/test/renderer/messageBubbleRenderModel.test.ts
 !src/test/renderer/chatWorkspaceStageStyle.test.ts
 !src/test/renderer/workbenchChatDraftHandoff.test.ts
+!src/test/renderer/chatDiskHydrateSurfaceScope.test.ts
 # 邀请码签名私钥（保密，勿提交）
 scripts/tools/.invite-signing-key.pem
 
