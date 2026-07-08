@@ -58,9 +58,7 @@ function createWorkbenchAutocompleteTheme(isDark: boolean) {
         borderRadius: '4px',
         backgroundColor: popupBg,
         color: popupFg,
-        boxShadow: isDark
-          ? '0 8px 24px rgba(0, 0, 0, 0.45)'
-          : '0 4px 16px rgba(0, 0, 0, 0.12)',
+        boxShadow: isDark ? '0 8px 24px rgba(0, 0, 0, 0.45)' : '0 4px 16px rgba(0, 0, 0, 0.12)',
         overflow: 'hidden',
         padding: '0',
       },
@@ -217,9 +215,7 @@ function createWorkbenchAutocompleteTheme(isDark: boolean) {
         fontFamily: 'var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace)',
         fontSize: '11px',
         lineHeight: '1.45',
-        boxShadow: isDark
-          ? '0 8px 20px rgba(0, 0, 0, 0.36)'
-          : '0 4px 14px rgba(0, 0, 0, 0.1)',
+        boxShadow: isDark ? '0 8px 20px rgba(0, 0, 0, 0.36)' : '0 4px 14px rgba(0, 0, 0, 0.1)',
       },
     },
     { dark: isDark }
@@ -227,5 +223,5 @@ function createWorkbenchAutocompleteTheme(isDark: boolean) {
 }
 
 export function getWorkbenchCodeMirrorAutocompleteTheme(theme: WorkbenchThemeId) {
-  return createWorkbenchAutocompleteTheme(theme === 'darcula')
+  return createWorkbenchAutocompleteTheme(theme === 'dark')
 }

@@ -28,6 +28,12 @@ import {
 import { ALLOWED_NON_IPC_HANDLER_FILES } from './architecturePolicies.mjs'
 import { collectIpcContractMembers, collectStringEnumMembers } from './architectureTsUtils.mjs'
 
+const MAIN_ONLY_IPC_CHANNELS = new Set([
+  'System_CaptureWindow',
+  'System_GetDevelopmentWorkspaceRoot',
+  'System_RelaunchApp',
+])
+
 function checkMainIpcRegistrationShape(context, report) {
   const registrationSection = report.section('Main IPC registration layout')
 
@@ -126,7 +132,7 @@ function checkIpcChannelCoverage(ipcMembers, report) {
   for (const name of ipcMembers.keys()) {
     const memberReference = `IpcChannel.${name}`
 
-    if (!rendererIpcSource.includes(memberReference)) {
+    if (!MAIN_ONLY_IPC_CHANNELS.has(name) && !rendererIpcSource.includes(memberReference)) {
       coverageSection.add(`${name}: missing from src/renderer/src/ipc/index.ts API wiring.`)
     }
 
@@ -273,8 +279,10 @@ function checkRendererIpcBindings(report) {
     'app',
     'browser',
     'chat',
-    'devWorkbench',
+    'customAgent',
+    'hooks',
     'settings',
+    'skill',
     'workbench',
     'workspace',
   ]) {

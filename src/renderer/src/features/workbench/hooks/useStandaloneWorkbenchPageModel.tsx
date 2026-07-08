@@ -36,7 +36,9 @@ import { getWorkbenchCommandStatusLabel } from '@/features/workbench/models/comm
 import { inferPackageManagerCommand } from '@/features/workbench/models/commands/workbenchCommandSuggestions'
 import { inferWorkbenchPackageManagerForPackageJsonPath } from '@/features/workbench/models/commands/workbenchPackageScriptCommand'
 import { buildWorkbenchPackageScriptRunActions } from '@/features/workbench/models/editor/workbenchPackageScriptRunGutter'
+import { resolveWorkbenchGitSurfacesActive } from '@/features/workbench/models/git/workbenchGitSurfaceActivation'
 import { saveLightEditorTab } from '@/features/workbench/models/lightEditorModel'
+import { resolveWorkbenchChatWorkspacePath } from '@/features/workbench/models/chat/workbenchChatWorkspacePath'
 import {
   clearWorkbenchProjectAiIndexDecision,
   getWorkbenchProjectAiIndexDecision,
@@ -204,12 +206,16 @@ export function useStandaloneWorkbenchPageModel(
   const [aiIndexDecisionVersion, setAiIndexDecisionVersion] = useState(0)
   const activeWorkbenchChatSessionId =
     surface.activeRightTool === 'chat' && currentSession.kind === 'chat' ? currentSession.id : null
-  const gitSurfacesActive =
-    (!surface.isCommandPanelCollapsed && surface.activeBottomTool === 'git') ||
-    !!activeWorkbenchChatSessionId
+  const gitSurfacesActive = resolveWorkbenchGitSurfacesActive({
+    activeBottomTool: surface.activeBottomTool,
+    activeLeftTool: surface.activeLeftTool,
+    activeWorkbenchChatSessionId,
+    isCommandPanelCollapsed: surface.isCommandPanelCollapsed,
+  })
   const gitState = useWorkbenchGitState({
     activeProject: workbench.activeProject,
     gitSurfacesActive,
+    workspaceBindingVersion: workbench.workspaceBindingVersion,
   })
   const activePackageScriptRunConfigurations = useMemo(() => {
     if (!workbench.selectedFilePath) return []
@@ -586,6 +592,16 @@ export function useStandaloneWorkbenchPageModel(
     }
   }
 
+  async function handleWorkbenchChatWorkspacePathOpen(path: string): Promise<void> {
+    const activeProject = workbench.activeProject
+    if (!activeProject) return
+
+    const relativePath = resolveWorkbenchChatWorkspacePath(path, activeProject.rootPath)
+    if (!relativePath || relativePath === '.') return
+
+    await editorNavigation.selectFile(relativePath)
+  }
+
   function toggleBottomTool(tool: Parameters<typeof surface.openBottomTool>[0]): void {
     if (surface.activeBottomTool === tool && !surface.isCommandPanelCollapsed) {
       surface.toggleCommandPanelCollapsed()
@@ -736,6 +752,7 @@ export function useStandaloneWorkbenchPageModel(
       initializeRepository,
       handleWorkbenchChatFileChangeOpen,
       handleWorkbenchChatFileChangesReview,
+      handleWorkbenchChatWorkspacePathOpen,
       saveEmbeddedLightTab,
       toggleBottomTool,
       skipProjectAiIndex,

@@ -1,0 +1,95 @@
+# 打包与分发
+
+用 electron-builder 打包桌面版。配置见根目录 [`electron-builder.yml`](../electron-builder.yml)。
+
+## 打包命令
+
+```bash
+# macOS（Apple 芯片，产出 dmg + zip）
+bun run package:mac
+
+# Windows（x64，产出 nsis 安装包）
+bun run package:win
+
+# Linux（x64，产出 AppImage）
+bun run package:linux
+```
+
+产物在 `release/`（已 gitignore）。
+
+- `package:*` 会先跑 `bun run build`（含 `bun run check`）再打包。
+- 只想快速验证打包装配、跳过重新构建：`bun run package:dir`（用现有 `out/` 直接装配一个未压缩的 `.app`）。
+
+> 首次打包会自动下载对应平台的 Electron 二进制并重编译原生模块（better-sqlite3 等），稍慢。
+
+## 关于签名（重要）
+
+我们目前**没有 Apple 开发者证书、也没有 Windows 代码签名证书**，所以产物是「未公证 / 未签名」的。软件能用，但用户首次打开要手动放行一次。
+
+### macOS
+
+- 打出来的 `.app` 是 **ad-hoc 签名**（`electron-builder.yml` 里 `mac.identity: null`）。Apple 芯片要求至少 ad-hoc 签名才能启动——这一步自动完成，能正常跑。
+- 但没做 **notarization（公证）**，所以从网上下载/AirDrop 拿到后，Gatekeeper 会拦，提示「已损坏」或「无法验证开发者」。
+
+**发给用户时，附上这句放行说明**（终端里跑一次即可，最稳）：
+
+```bash
+xattr -cr /Applications/VelarOS.app
+```
+
+（或：系统设置 → 隐私与安全性 → 拉到底 →「仍要打开」。macOS Sequoia 之后右键→打开已失效，走设置或上面的命令。）
+
+### Windows
+
+未签名，SmartScreen 会弹「Windows 已保护你的电脑」→「更多信息」→「仍要运行」。不需要证书也能装。
+
+## 想去掉这些警告（以后正式发布时）
+
+- **macOS**：加入 Apple Developer Program（$99/年），用 Developer ID 签名 + notarization。给 `electron-builder.yml` 的 `mac` 配上 `identity`（证书名），并接 `@electron/notarize`（配 `notarize` 字段 + `APPLE_ID`/`APPLE_APP_SPECIFIC_PASSWORD`/`APPLE_TEAM_ID` 环境变量）。之后用户双击零警告。
+- **Windows**：买代码签名证书（OV/EV），配 `win.certificateFile` / `certificatePassword`（或用云签名）。
+
+## 图标
+
+图标从**单一 SVG 真源自动生成**，不手放静态文件：
+
+- 源：`src/renderer/public/velaros-icon.svg`（与 `brandIcon.ts` 的 `VelarSailIconSvg` 同一帆标，也是运行时窗口/favicon 图标）。
+- `bun run build:icon`（脚本 `scripts/build/generateAppIcon.mjs`）用 `@napi-rs/canvas` 把它渲染成 `build/icon.png`（1024²，已 gitignore）。
+- electron-builder 以 `build/icon.png` 为源，**自动生成 mac 的 `.icns` 与 win 的 `.ico`**。
+- `package:mac/win/linux` 已在打包前自动调用 `build:icon`，无需手动。
+
+改图标只改那个 SVG 即可，打包会自动带上。
+
+## 打进包的原生资源（排错参考）
+
+主进程被 vite bundle 进 `out/main`，运行时仍需从 `node_modules` external require 这些**原生模块**（已在 `asarUnpack` 解包到 `app.asar.unpacked`）：`better-sqlite3`、`@napi-rs/canvas`、`@lancedb/lancedb`。（codegraph 的 `@colbymchenry` 随按需化已从 node_modules 排除。）
+
+> `@lancedb/lancedb` 和 `gpt-tokenizer` 是被 bundle 的 workspace 包的**传递依赖**，electron-builder 的依赖图扫不到，所以已在根 `package.json` 显式提为直接依赖——否则打包会漏掉、运行时 `Cannot find module`。以后再引入这类「只被 workspace 包用到的 external 原生/运行时依赖」，记得同样提为直接依赖。
+
+各工具的二进制 / Python venv 通过 `extraResources` 平铺进 `Contents/Resources/<tool>/`（computer-use / cloakbrowser 内置），与各 `*Resolver.ts` 期望的 `<resourcesPath>/<tool>/` 布局一致。
+
+## 按需下载的资源（codegraph / markitdown）
+
+`codegraph`(~197M) 与 `markitdown`(~394M) **不打进发布包**，改为首次用到时下载，包体从 ~1.3G 降到 ~730M。
+
+**运行时怎么工作**（已有机制，无需改代码）：
+- 插件面板列出全部资源插件；未安装的显示为 `missing`，可点安装。
+- `AppResourcePluginService.listCatalog()` 固定枚举 codegraph/markitdown/cloakbrowser，缺失时状态 `missing`、`installSource: not-installed`。
+- 安装走 `AppResourcePluginInstaller`：拉 `manifest.json` → 流式下载 tar.gz（带进度）→ sha256 校验 → 解压到用户数据目录 → resolver 即时点亮，**无需重启**。
+- 资源缺失且未安装时，`*Resolver.resolve()` 返回 `null`，对应能力**优雅关闭、不崩**。
+
+**发布前必做（否则用户点安装会失败）：**
+
+```bash
+bun run build            # 先把 out/resources 填好
+bun run plugins:archive  # 生成 dist-plugins/{codegraph,markitdown,cloakbrowser}-<platform>-<arch>-<ver>.tar.gz + manifest.json
+```
+
+然后把 `dist-plugins/` 里的 **tar.gz + manifest.json** 上传到 GitHub Releases（默认地址见 `AppResourcePluginInstaller.DefaultArtifactBase`，即仓库 Releases 的 `latest/download`）。内网 / 自建源可用环境变量 `VELAROS_PLUGIN_ARTIFACT_BASE` 覆盖（支持 `https://` 与 `file://`）。
+
+**本地端到端验证**（不用真上传）：
+
+```bash
+VELAROS_PLUGIN_ARTIFACT_BASE=file://$(pwd)/dist-plugins  # 指向本地产物，启动 app 后在插件面板点安装
+```
+
+> 每个平台（darwin-arm64 / darwin-x64 / win32-x64 / …）都要各自跑一遍 `plugins:archive` 并把对应产物汇总进同一个 `manifest.json`——manifest 的 `platforms` 是按平台键分的。当前只生成了运行打包那台机的平台。

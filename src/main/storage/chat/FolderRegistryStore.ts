@@ -103,20 +103,23 @@ class ChatFolderRegistryStore {
     const record = asRecord(value)
     if (!record) return null
 
-    const id = isString(record.id) ? record.id.trim() : ''
+    const id = trimmedStringOrEmpty(record.id)
     if (!id) return null
 
     const memberSessionIds = isArray(record.memberSessionIds)
-      ? record.memberSessionIds.filter((memberId): memberId is string => isString(memberId) && !!memberId.trim())
+      ? record.memberSessionIds.filter((memberId): memberId is string =>
+          isNonBlankString(memberId)
+        )
       : []
 
     return {
       id,
       kind: record.kind === 'memory' ? record.kind : 'chat',
       title: isString(record.title) ? record.title : '',
-      titleManuallyEdited: record.titleManuallyEdited === true,
-      isPinned: record.isPinned === true,
-      sidebarOrder: isNumber(record.sidebarOrder) ? record.sidebarOrder : null,
+      titleManuallyEdited: !!record.titleManuallyEdited,
+      isPinned: !!record.isPinned,
+      sidebarOrder: numberOrNull(record.sidebarOrder),
+      surfaceScope: this.normalizeSurfaceScope(record.surfaceScope),
       createdAt: isNumber(record.createdAt) ? record.createdAt : Date.now(),
       updatedAt: isNumber(record.updatedAt) ? record.updatedAt : Date.now(),
       memberSessionIds,
@@ -124,6 +127,15 @@ class ChatFolderRegistryStore {
         ? record.activeMemberSessionId
         : memberSessionIds[0] ?? '',
     }
+  }
+
+  private normalizeSurfaceScope(
+    value: unknown
+  ): ChatFolderRegistryEntry['surfaceScope'] {
+    const record = asRecord(value)
+    if (!record || record.surface !== 'workbench') return null
+    const projectRoot = trimmedStringOrEmpty(record.projectRoot)
+    return projectRoot ? { surface: 'workbench', projectRoot } : null
   }
 }
 

@@ -20,6 +20,7 @@ import type { ChatSessionInteractionState } from '@hooks/chat/runtime/models/cha
 import type { SidebarFolderMemberMoveRequest } from '@hooks/chat/state/session/chatSessionState'
 import type {
   ChatComposerSubmission,
+  ChatFolderSurfaceScope,
   ChatRuntimeState,
   ChatSession,
   ChatTraceEvent,
@@ -28,6 +29,11 @@ import type {
 import type { ChatSessionKind } from '@hooks/chat/runtime/models/chatTypes'
 
 import type { SidebarFolderGroup } from './chatSessionListItems.pure'
+
+export interface StartNewChatOptions {
+  projectRef?: LooseOptional<string>
+  surfaceScope?: LooseOptional<ChatFolderSurfaceScope>
+}
 
 export interface UseChatReturn {
   sessions: ChatSession[]
@@ -68,7 +74,7 @@ export interface UseChatReturn {
     options?: { restoreFiles?: boolean }
   ) => Promise<Nullable<ChatMessage>>
   appendMemorySaveCard: (event: MemoryBackgroundJobFinishedEvent) => void
-  startNewChat: () => string
+  startNewChat: (options?: StartNewChatOptions) => string
   startNewFolder: (kind: ChatSessionKind) => string
   openFolderMemory: (folderId: string, title: string) => void
   clearActiveSessionSelection: () => void

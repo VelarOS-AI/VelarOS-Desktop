@@ -5,7 +5,6 @@ import { Result } from '@velaros/core/result'
 import type { SystemOverview } from '@velaros/core/types'
 
 import { useLatest, useMemoizedFn } from '@hooks/generic'
-import { persistSessionWorkspaceOverview } from '@/hooks/workspace/sessionWorkspacePersistence'
 import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
 import {
   createWorkbenchProject,
@@ -17,6 +16,7 @@ import {
   type WorkbenchProject,
 } from '@/features/workbench/models/project/workbenchProjects'
 import { sortProjects } from '@/features/workbench/models/shared/workbenchUtils'
+import { persistSessionWorkspaceOverview } from '@/hooks/workspace/sessionWorkspacePersistence'
 import { rendererIpc } from '@/ipc'
 
 type OpenProjectHandler = (
@@ -80,6 +80,7 @@ export function useWorkbenchProjectController(
     )
   )
   const [isPicking, setIsPicking] = useState(false)
+  const [workspaceBindingVersion, setWorkspaceBindingVersion] = useState(0)
   const projectsRef = useLatest(projects)
 
   const sortedProjects = useMemo(() => sortProjects(projects), [projects])
@@ -112,6 +113,7 @@ export function useWorkbenchProjectController(
 
   async function bindProjectWorkspace(project: WorkbenchProject): Promise<void> {
     await bindWorkbenchProjectWorkspace(project)
+    setWorkspaceBindingVersion((version) => version + 1)
   }
 
   const addProject = useMemoizedFn(async (openProjectHandler: OpenProjectHandler): Promise<void> => {
@@ -164,6 +166,7 @@ export function useWorkbenchProjectController(
     activeProject,
     activeProjectId,
     isPicking,
+    workspaceBindingVersion,
     addProject,
     removeProject,
     markProjectOpened,

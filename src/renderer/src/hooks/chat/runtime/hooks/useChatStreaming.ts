@@ -1,4 +1,8 @@
+import { Result } from '@velaros/core/result'
+
 import { useChatStreamSnapshotRecovery } from '@hooks/chat/runtime/hooks/useChatStreamSnapshotRecovery'
+import type { ChatSession } from '@hooks/chat/runtime/models/chatTypes'
+import { rendererIpc } from '@/ipc'
 
 import type { UseChatStreamingOptions, UseChatStreamingReturn } from './useChatStreaming/types'
 import { useChatStreamingEventApplicators } from './useChatStreaming/useChatStreamingEventApplicators'
@@ -10,6 +14,33 @@ import { useChatStreamPacer } from './useChatStreaming/useChatStreamPacer'
 import { useChatWorkspaceCheckpointDiffCapture } from './useChatStreaming/useChatWorkspaceCheckpointDiffCapture'
 
 export type { UseChatStreamingOptions, UseChatStreamingReturn } from './useChatStreaming/types'
+
+const log = Log.tag('chat-codegraph-sync')
+
+function requestCodeGraphSyncForCompletedRun(completedSession: ChatSession): void {
+  const projectRoot = completedSession.rootPath?.trim()
+  if (!projectRoot) return
+
+  void rendererIpc.workbench.startWorkbenchProjectAiIndex({
+    projectRoot,
+    syncOnlyIfIndexed: true,
+  }).then((result) => {
+    Result.match(result, {
+      ok: () => undefined,
+      fail: (error) => {
+        log.debug('completed chat run CodeGraph sync request failed', {
+          projectRoot,
+          error,
+        })
+      },
+    })
+  }).catch((error) => {
+    log.debug('completed chat run CodeGraph sync request rejected', {
+      projectRoot,
+      error: String(error),
+    })
+  })
+}
 
 export function useChatStreaming({
   locale,
@@ -25,7 +56,10 @@ export function useChatStreaming({
 
   const typing = useChatStreamingTypingFlush({
     registry,
-    onRunCompleted: workspaceCheckpointDiff.captureCompletedRunWorkspaceDiff,
+    onRunCompleted: (streamScopeId, completedSession) => {
+      workspaceCheckpointDiff.captureCompletedRunWorkspaceDiff(streamScopeId, completedSession)
+      requestCodeGraphSyncForCompletedRun(completedSession)
+    },
   })
 
   const applicators = useChatStreamingEventApplicators({

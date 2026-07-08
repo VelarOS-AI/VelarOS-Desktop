@@ -114,7 +114,7 @@ function StandaloneWorkbenchApp({
   lockedProjectRootPath: Nullable<string>
 }): ReactElement {
   return (
-    <GlobalMessageProvider semanticIconColors={false}>
+    <GlobalMessageProvider semanticIconColors={false} position="bottom-right">
       <Routes>
         <Route
           path={getPagePath('workbench')}
@@ -215,11 +215,10 @@ function MainApp(): ReactElement {
   }, [])
   // 顶部切换器「+」在当前 folder 新增一个工作区（系统/浏览器直接建，项目走选目录）；浏览器顺带进入。
   const addWorkspaceToActiveFolder = useCallback(
-    (space: WorkspaceSpaceKind): void => {
-      void chatShellActions.addWorkspaceToFolder(chatShellSession.currentSessionFolderId, space).then((added) => {
+    (space: WorkspaceSpaceKind): Promise<void> =>
+      chatShellActions.addWorkspaceToFolder(chatShellSession.currentSessionFolderId, space).then((added) => {
         if (added && space === WorkspaceSpaceKind.Browser) setBrowserStartPageActive(true)
-      })
-    },
+      }),
     [chatShellActions.addWorkspaceToFolder, chatShellSession.currentSessionFolderId]
   )
   const closeBrowserStartPage = useCallback((): void => {
@@ -379,7 +378,10 @@ function MainApp(): ReactElement {
   }
 
   return (
-    <GlobalMessageProvider semanticIconColors={page !== 'workbench'}>
+    <GlobalMessageProvider
+      semanticIconColors={page !== 'workbench'}
+      position={page === 'workbench' ? 'bottom-right' : 'top-right'}
+    >
       <AppShell
         sidebarCollapsed={sidebarCollapsed}
         sidebar={

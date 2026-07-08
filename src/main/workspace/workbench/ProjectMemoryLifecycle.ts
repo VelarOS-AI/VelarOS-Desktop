@@ -5,6 +5,7 @@ import { basename, dirname, join, resolve } from 'node:path'
 
 import type {
   CodeIndexDiagnostics,
+  CodeIndexStatus,
   WorkbenchGetCodeGraphRequest,
   WorkbenchGetCodeGraphResult,
   WorkbenchIndexedTextFile,
@@ -140,6 +141,7 @@ class ProjectMemoryLifecycle {
   private readonly codeGraphSyncTimers = new Map<string, TimerLease>()
   private readonly inFlightCodeGraphSyncRoots = new Set<string>()
   private readonly pendingCodeGraphSyncRoots = new Set<string>()
+  private readonly restoredProjectOpenSyncRoots = new Set<string>()
   private readonly codeGraphSyncDebounceMs: number
 
   constructor(
@@ -162,7 +164,8 @@ class ProjectMemoryLifecycle {
     options: ProjectMemoryIndexOptions = {}
   ): void {
     const workspaceRoot = result.projectRoot
-    if (this.inFlightWorkspaceRoots.has(workspaceRoot)) return
+    const current = this.inFlightWorkspaceRoots.get(workspaceRoot)
+    if (current && current.phase !== 'scanning-project') return
 
     this.setProgress(workspaceRoot, {
       phase: 'building-codegraph',
@@ -219,6 +222,40 @@ class ProjectMemoryLifecycle {
       })
   }
 
+  public async beginProjectIndex(projectRoot: string): Promise<WorkbenchProjectAiIndexStatus> {
+    const identity = await this.resolveProjectIdentity(projectRoot)
+    this.lastFailuresByWorkspaceRoot.delete(identity.workspaceRoot)
+    this.setProgress(identity.workspaceRoot, {
+      phase: 'scanning-project',
+      scannedFiles: 0,
+      indexedFiles: 0,
+      skippedFiles: 0,
+    })
+    return this.getProjectAiIndexStatus(identity.workspaceRoot)
+  }
+
+  public async failProjectIndex(projectRoot: string, error: unknown): Promise<void> {
+    const identity = await this.resolveProjectIdentity(projectRoot)
+    const workspaceRoot = identity.workspaceRoot
+    const current = this.inFlightWorkspaceRoots.get(workspaceRoot)
+    const message = AppError.getMessage(error)
+    this.lastFailuresByWorkspaceRoot.set(workspaceRoot, {
+      phase: 'failed',
+      startedAt: current?.startedAt ?? Date.now(),
+      updatedAt: Date.now(),
+      scannedFiles: current?.scannedFiles ?? 0,
+      indexedFiles: current?.indexedFiles ?? 0,
+      skippedFiles: current?.skippedFiles ?? 0,
+      error: message,
+    })
+    this.inFlightWorkspaceRoots.delete(workspaceRoot)
+    log.warn('project code index scan failed', {
+      workspaceRoot,
+      error: message,
+    })
+    this.emitStatusChanged(workspaceRoot)
+  }
+
   public async syncProjectCodeGraph(projectRoot: string): Promise<void> {
     const identity = await this.resolveProjectIdentity(projectRoot)
     const workspaceRoot = identity.workspaceRoot
@@ -256,10 +293,14 @@ class ProjectMemoryLifecycle {
 
   public async getProjectAiIndexStatus(projectRoot: string): Promise<WorkbenchProjectAiIndexStatus> {
     const identity = await this.resolveProjectIdentity(projectRoot)
-    const codeIndexSnapshot = this.codeIndexSnapshots.get(identity.workspaceRoot)
-    const scanProfile = codeIndexSnapshot?.scanProfile
     const progress = this.inFlightWorkspaceRoots.get(identity.workspaceRoot)
     const failure = this.lastFailuresByWorkspaceRoot.get(identity.workspaceRoot)
+    if (!progress && !failure && !this.codeIndexSnapshots.has(identity.workspaceRoot)) {
+      await this.restoreExistingCodeGraphIndex(identity)
+    }
+
+    const codeIndexSnapshot = this.codeIndexSnapshots.get(identity.workspaceRoot)
+    const scanProfile = codeIndexSnapshot?.scanProfile
     const status = progress
       ? 'indexing'
       : codeIndexSnapshot
@@ -278,19 +319,19 @@ class ProjectMemoryLifecycle {
       status,
       phase,
       memoryId: null,
-      indexedAt: codeIndexSnapshot?.indexedAt ?? null,
+      indexedAt: toNullable(codeIndexSnapshot?.indexedAt),
       startedAt: toNullable(progress?.startedAt ?? failure?.startedAt),
-      updatedAt:
+      updatedAt: toNullable(
         progress?.updatedAt ??
         failure?.updatedAt ??
-        codeIndexSnapshot?.indexedAt ??
-        null,
+        codeIndexSnapshot?.indexedAt
+      ),
       scannedFiles: progress?.scannedFiles ?? failure?.scannedFiles ?? 0,
       indexedFiles: progress?.indexedFiles ?? failure?.indexedFiles ?? 0,
       skippedFiles: progress?.skippedFiles ?? failure?.skippedFiles ?? 0,
       error: progress ? null : (toNullable(failure?.error)),
-      packageName: scanProfile?.packageName ?? null,
-      packageManager: scanProfile?.packageManager ?? null,
+      packageName: toNullable(scanProfile?.packageName),
+      packageManager: toNullable(scanProfile?.packageManager),
       keyFileCount: scanProfile?.keyFiles.length ?? 0,
       likelyCommandCount: scanProfile?.likelyCommands.length ?? 0,
       sourceRootCount: scanProfile?.sourceRoots.length ?? 0,
@@ -306,9 +347,10 @@ class ProjectMemoryLifecycle {
   public async getCodeGraph(
     request: WorkbenchGetCodeGraphRequest
   ): Promise<WorkbenchGetCodeGraphResult> {
-    const { projectRoot, mode } = request
+    const { mode } = request
+    const identity = await this.resolveProjectIdentity(request.projectRoot)
     const empty: WorkbenchGetCodeGraphResult = {
-      projectRoot,
+      projectRoot: identity.workspaceRoot,
       mode,
       nodes: [],
       edges: [],
@@ -316,10 +358,13 @@ class ProjectMemoryLifecycle {
     }
 
     const service = this.codeIntelligenceService
-    if (!service?.isProjectEnabled(projectRoot)) return empty
+    const canUseCodeGraph =
+      !!service?.isProjectEnabled(identity.workspaceRoot) ||
+      await this.restoreExistingCodeGraphIndex(identity)
+    if (!service || !canUseCodeGraph) return empty
 
     const subgraph = await service.getDependencyGraph({
-      projectRoot,
+      projectRoot: identity.workspaceRoot,
       mode,
       centerPath: request.centerPath,
       depth: request.depth,
@@ -327,7 +372,7 @@ class ProjectMemoryLifecycle {
     })
 
     return {
-      projectRoot,
+      projectRoot: identity.workspaceRoot,
       mode,
       nodes: subgraph.nodes.map((node) => ({
         id: node.id,
@@ -493,16 +538,16 @@ class ProjectMemoryLifecycle {
     this.codeIndexCache.set(workspaceRoot, {
       providerId: previous?.providerId ?? 'codegraph',
       providerLabel: previous?.providerLabel ?? 'CodeGraph',
-      version: previous?.version ?? null,
-      initialized: previous?.initialized ?? false,
+      version: toNullable(previous?.version),
+      initialized: !!previous?.initialized,
       indexing: false,
-      watching: previous?.watching ?? false,
+      watching: !!previous?.watching,
       fileCount: previous?.fileCount ?? 0,
       nodeCount: previous?.nodeCount ?? 0,
       edgeCount: previous?.edgeCount ?? 0,
       frameworks: previous?.frameworks ?? [],
-      backend: previous?.backend ?? null,
-      journalMode: previous?.journalMode ?? null,
+      backend: toNullable(previous?.backend),
+      journalMode: toNullable(previous?.journalMode),
       pendingFileCount: previous?.pendingFileCount ?? 0,
       lastError: message,
       skipped: previous?.skipped,
@@ -526,6 +571,67 @@ class ProjectMemoryLifecycle {
     if (!codeIntelligence.isProjectEnabled(workspaceRoot)) return false
     if (this.codeIndexCache.get(workspaceRoot)?.skipped) return false
     return true
+  }
+
+  private async restoreExistingCodeGraphIndex(identity: ProjectIdentity): Promise<boolean> {
+    const workspaceRoot = identity.workspaceRoot
+    const codeIntelligence = this.codeIntelligenceService
+    if (!codeIntelligence?.available) return false
+
+    try {
+      const status = await codeIntelligence.restoreProjectFromExistingIndex({
+        projectRoot: workspaceRoot,
+      })
+      this.recordCodeIndexDiagnostics(workspaceRoot, status)
+      if (!status.healthy) return false
+
+      this.lastFailuresByWorkspaceRoot.delete(workspaceRoot)
+      this.codeIndexSnapshots.set(workspaceRoot, {
+        indexedAt: Date.now(),
+        scanProfile: this.buildRestoredScanProfile(identity, status),
+      })
+      this.scheduleRestoredProjectOpenSync(workspaceRoot)
+      return true
+    } catch (error) {
+      log.debug('restore existing code graph index failed', {
+        workspaceRoot,
+        error: String(error),
+      })
+      return false
+    }
+  }
+
+  private scheduleRestoredProjectOpenSync(workspaceRoot: string): void {
+    if (this.restoredProjectOpenSyncRoots.has(workspaceRoot)) return
+
+    this.restoredProjectOpenSyncRoots.add(workspaceRoot)
+    this.scheduleProjectCodeGraphSync(workspaceRoot)
+  }
+
+  private buildRestoredScanProfile(
+    identity: ProjectIdentity,
+    status: CodeIndexStatus
+  ): ProjectScanProfile {
+    const stats = status.stats
+    return {
+      fingerprint: this.hashKey(
+        JSON.stringify({
+          identityRoot: identity.identityRoot,
+          version: toNullable(status.version),
+          fileCount: stats?.fileCount ?? 0,
+          nodeCount: stats?.nodeCount ?? 0,
+          edgeCount: stats?.edgeCount ?? 0,
+        })
+      ),
+      projectName: identity.projectName,
+      packageName: null,
+      packageManager: null,
+      scripts: [],
+      likelyCommands: [],
+      languages: stats?.languages.slice(0, 8) ?? [],
+      sourceRoots: [],
+      keyFiles: [],
+    }
   }
 
   private isCodeIntelligenceProviderUnavailable(error: unknown): boolean {

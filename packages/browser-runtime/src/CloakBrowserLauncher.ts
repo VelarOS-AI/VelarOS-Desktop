@@ -129,17 +129,20 @@ class CloakBrowserLauncher {
     const userDataDir =
       options.userDataDir?.trim() || join(tmpdir(), `velaros-cloak-browser-${Date.now()}`)
     const ownsUserDataDir = !options.userDataDir?.trim()
-    const browser = await this.withRuntimeEnvironment(
-      {
-        ...runtime.env,
-        ...(options.env ?? {}),
-      },
-      () => module.launch(this.buildLaunchOptions(options))
-    )
+    let browser: Nullable<CloakBrowser> = null
     let page: Nullable<CloakBrowserPage> = null
     let hostDisposed = false
 
     try {
+      // launch 放进 try：浏览器可执行文件缺失时 Playwright 会抛错，
+      // 统一收敛成 AppError('EXECUTION_FAILED')，而非泄漏原始错误。
+      browser = await this.withRuntimeEnvironment(
+        {
+          ...runtime.env,
+          ...(options.env ?? {}),
+        },
+        () => module.launch(this.buildLaunchOptions(options))
+      )
       page = await browser.newPage()
       if (isNonBlankString(launchUrl)) {
         await page.goto(launchUrl, { waitUntil: 'load', timeout: options.timeoutMs })
@@ -158,7 +161,7 @@ class CloakBrowserLauncher {
       const disposeHost = (): void => {
         if (hostDisposed) return
         hostDisposed = true
-        void browser.close().catch(() => undefined)
+        void browser?.close().catch(() => undefined)
         if (ownsUserDataDir) {
           void this.rm(userDataDir, { recursive: true, force: true }).catch(() => undefined)
         }
@@ -173,7 +176,7 @@ class CloakBrowserLauncher {
       }
     } catch (error) {
       await page?.close?.().catch(() => undefined)
-      await browser.close().catch(() => undefined)
+      await browser?.close().catch(() => undefined)
       if (ownsUserDataDir) {
         await this.rm(userDataDir, { recursive: true, force: true }).catch(() => undefined)
       }

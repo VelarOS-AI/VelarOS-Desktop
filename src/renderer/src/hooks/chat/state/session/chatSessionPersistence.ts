@@ -118,9 +118,9 @@ export function deriveFoldersFromSessions(
         memberSessionIds: existing.memberSessionIds.includes(session.id)
           ? existing.memberSessionIds
           : [...existing.memberSessionIds, session.id],
-        isPinned: existing.isPinned || session.isPinned,
-        sidebarOrder: mergeSidebarOrder(existing.sidebarOrder, session.sidebarOrder),
-        updatedAt: Math.max(existing.updatedAt, session.updatedAt),
+      isPinned: existing.isPinned || session.isPinned,
+      sidebarOrder: mergeSidebarOrder(existing.sidebarOrder, session.sidebarOrder),
+      updatedAt: Math.max(existing.updatedAt, session.updatedAt),
       })
       continue
     }
@@ -131,6 +131,7 @@ export function deriveFoldersFromSessions(
       titleManuallyEdited: false,
       isPinned: session.isPinned,
       sidebarOrder: session.sidebarOrder,
+      surfaceScope: null,
       createdAt: session.createdAt,
       updatedAt: session.updatedAt,
       memberSessionIds: [session.id],
@@ -176,6 +177,7 @@ export function restoreFoldersFromRegistry(
     titleManuallyEdited: entry.titleManuallyEdited,
     isPinned: entry.isPinned,
     sidebarOrder: entry.sidebarOrder,
+    surfaceScope: entry.surfaceScope,
     createdAt: entry.createdAt,
     updatedAt: entry.updatedAt,
     memberSessionIds: [...entry.memberSessionIds],

@@ -276,6 +276,7 @@ export function useWorkbenchController(options: UseWorkbenchControllerOptions = 
   return {
     sortedProjects: project.sortedProjects,
     activeProject: project.activeProject,
+    workspaceBindingVersion: project.workspaceBindingVersion,
     rootEntries: tree.rootEntries,
     selectedEntry: tree.selectedEntry,
     selectedEntryPath: tree.selectedEntryPath,

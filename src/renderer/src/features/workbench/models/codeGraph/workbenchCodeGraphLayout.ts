@@ -24,6 +24,20 @@ export interface WorkbenchCodeGraphLayoutResult {
   restoredCount: number
 }
 
+export interface WorkbenchCodeGraphRepulsionPair {
+  source: WorkbenchCodeGraphSimNode
+  target: WorkbenchCodeGraphSimNode
+}
+
+export interface WorkbenchCodeGraphRepulsionOptions {
+  cellSize?: number
+  maxNeighborsPerNode?: number
+}
+
+const REPULSION_GRID_CELL_SIZE = 140
+const MAX_VISIBLE_CODE_GRAPH_LABELS = 90
+export const MAX_REPULSION_NEIGHBORS_PER_NODE = 22
+
 function getDegreeById(edges: WorkbenchCodeGraphEdge[]): Map<string, number> {
   const degreeById = new Map<string, number>()
   for (const edge of edges) {
@@ -71,4 +85,77 @@ export function buildWorkbenchCodeGraphSimNodes(
   })
 
   return { nodes: sim, restoredCount }
+}
+
+function bucketKey(x: number, y: number): string {
+  return `${x}:${y}`
+}
+
+export function buildWorkbenchCodeGraphRepulsionPairs(
+  nodes: readonly WorkbenchCodeGraphSimNode[],
+  options: WorkbenchCodeGraphRepulsionOptions = {}
+): WorkbenchCodeGraphRepulsionPair[] {
+  const cellSize = Math.max(1, options.cellSize ?? REPULSION_GRID_CELL_SIZE)
+  const maxNeighborsPerNode = Math.max(
+    1,
+    options.maxNeighborsPerNode ?? MAX_REPULSION_NEIGHBORS_PER_NODE
+  )
+  const buckets = new Map<string, WorkbenchCodeGraphSimNode[]>()
+  for (const node of nodes) {
+    const bucketX = Math.floor(node.x / cellSize)
+    const bucketY = Math.floor(node.y / cellSize)
+    const key = bucketKey(bucketX, bucketY)
+    const bucket = buckets.get(key)
+    if (bucket) {
+      bucket.push(node)
+    } else {
+      buckets.set(key, [node])
+    }
+  }
+
+  const pairs: WorkbenchCodeGraphRepulsionPair[] = []
+  for (const node of nodes) {
+    const bucketX = Math.floor(node.x / cellSize)
+    const bucketY = Math.floor(node.y / cellSize)
+    let added = 0
+
+    for (let offsetX = -1; offsetX <= 1 && added < maxNeighborsPerNode; offsetX++) {
+      for (let offsetY = -1; offsetY <= 1 && added < maxNeighborsPerNode; offsetY++) {
+        const bucket = buckets.get(bucketKey(bucketX + offsetX, bucketY + offsetY))
+        if (!bucket) continue
+
+        for (const target of bucket) {
+          if (target.id === node.id) continue
+          pairs.push({ source: node, target })
+          added += 1
+          if (added >= maxNeighborsPerNode) break
+        }
+      }
+    }
+  }
+
+  return pairs
+}
+
+export function resolveWorkbenchCodeGraphVisibleLabelIds(
+  nodes: Iterable<WorkbenchCodeGraphSimNode>,
+  centerId: Nullable<string>,
+  maxLabels = MAX_VISIBLE_CODE_GRAPH_LABELS
+): Set<string> {
+  const visible = new Set<string>()
+  if (centerId) {
+    visible.add(centerId)
+  }
+
+  const ranked = [...nodes].sort((left, right) => {
+    const degreeDelta = right.degree - left.degree
+    return degreeDelta === 0 ? left.id.localeCompare(right.id, 'en') : degreeDelta
+  })
+
+  for (const node of ranked) {
+    if (visible.size >= maxLabels) break
+    visible.add(node.id)
+  }
+
+  return visible
 }

@@ -4,6 +4,7 @@ import { mkdir, readFile, rename, rm, stat } from 'node:fs/promises'
 import { join } from 'node:path'
 import { Readable } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
+import type { ReadableStream as NodeReadableStream } from 'node:stream/web'
 import { fileURLToPath } from 'node:url'
 
 import * as tar from 'tar'
@@ -94,7 +95,7 @@ class AppResourcePluginInstaller {
   }
 
   public installState(id: AppResourcePluginId): Nullable<AppResourcePluginInstallState> {
-    return this.states.get(id) ?? null
+    return toNullable(this.states.get(id))
   }
 
   /** 安装插件；已有安装进行中时复用同一 Promise。失败状态会被新的 install 重置重试。 */
@@ -230,7 +231,7 @@ class AppResourcePluginInstaller {
       const fileSize = await stat(filePath)
         .then((info) => info.size)
         .catch(() => null)
-      if (fileSize === null) {
+      if (isNull(fileSize)) {
         throw new AppError('VALIDATION', 'artifact-unavailable')
       }
       return { stream: createReadStream(filePath), totalBytes: fileSize }
@@ -243,7 +244,7 @@ class AppResourcePluginInstaller {
 
     const contentLength = Number.parseInt(response.headers.get('content-length') ?? '', 10)
     return {
-      stream: Readable.fromWeb(response.body as import('node:stream/web').ReadableStream),
+      stream: Readable.fromWeb(response.body as NodeReadableStream),
       totalBytes: Number.isFinite(contentLength) && contentLength > 0 ? contentLength : null,
     }
   }

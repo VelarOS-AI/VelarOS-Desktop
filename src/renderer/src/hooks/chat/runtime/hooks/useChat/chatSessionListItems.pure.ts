@@ -3,6 +3,7 @@ import type { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces
 import { deriveSessionTitle } from '../../../state/session/chatSessionMessageState'
 import type {
   ChatFolder,
+  ChatFolderSurfaceScope,
   ChatSession,
   ChatSessionKind,
   ChatWorkspaceContext,
@@ -86,6 +87,7 @@ export interface SidebarFolderGroup {
   folderId: string
   title: string
   kind: ChatSessionKind
+  surfaceScope: Nullable<ChatFolderSurfaceScope>
   isPinned: boolean
   createdAt: number
   updatedAt: number
@@ -158,6 +160,7 @@ export function toSidebarFolderGroups(
         folderId: folder.id,
         title: conversationTitle,
         kind: folder.kind,
+        surfaceScope: folder.surfaceScope,
         isPinned: folder.isPinned,
         createdAt: folder.createdAt,
         updatedAt: folder.updatedAt,
@@ -184,6 +187,8 @@ export function areSidebarFolderGroupsEqual(
       group.folderId === next.folderId &&
       group.title === next.title &&
       group.kind === next.kind &&
+      group.surfaceScope?.surface === next.surfaceScope?.surface &&
+      group.surfaceScope?.projectRoot === next.surfaceScope?.projectRoot &&
       group.isPinned === next.isPinned &&
       group.createdAt === next.createdAt &&
       group.updatedAt === next.updatedAt &&

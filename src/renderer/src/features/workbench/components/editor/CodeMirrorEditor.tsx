@@ -78,7 +78,6 @@ import {
   type WorkbenchDefinitionHoverRange,
 } from '@/features/workbench/models/editor/workbenchCodeMirrorDefinitionHover'
 import {
-  buildWorkbenchIdentifierSpellDiagnostics,
   createWorkbenchDiagnosticForegroundExtension,
   mapWorkbenchDiagnosticToCodeMirror,
 } from '@/features/workbench/models/editor/workbenchCodeMirrorDiagnostics'
@@ -571,16 +570,11 @@ function createWorkbenchLanguageServiceLinter({
       })
       if (generation !== requestGeneration || !result.ok) return []
 
-      const content = view.state.doc.toString()
       const languageServiceDiagnostics = result.data.diagnostics.filter(
         (diagnostic) => diagnostic.path === path
       )
-      const spellDiagnostics =
-        path && usesWorkbenchTypeScriptLanguageService(path)
-          ? buildWorkbenchIdentifierSpellDiagnostics(content, path, languageServiceDiagnostics)
-          : []
 
-      return [...languageServiceDiagnostics, ...spellDiagnostics]
+      return languageServiceDiagnostics
         .map((diagnostic) => mapWorkbenchDiagnosticToCodeMirror(view.state, diagnostic))
         .filter((diagnostic): diagnostic is Diagnostic => isPresent(diagnostic))
     },

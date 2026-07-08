@@ -189,9 +189,6 @@ export const workbenchCodeMirrorLintTheme: Extension = EditorView.theme(
       color: 'var(--workbench-editor-unused-fg, #6e7681) !important',
       textDecoration: 'none !important',
     },
-    '.cm-lintRange.cm-workbenchSpelling': {
-      textDecoration: 'underline wavy var(--workbench-editor-diagnostic-hint-underline)',
-    },
   },
   { dark: false }
 )
@@ -214,5 +211,5 @@ export const workbenchCodeMirrorSelectionMatchTheme: Extension = EditorView.them
 )
 
 export function getWorkbenchCodeMirrorTheme(theme: WorkbenchThemeId): Extension {
-  return theme === 'darcula' ? workbenchCodeMirrorDarculaTheme : workbenchCodeMirrorRiderTheme
+  return theme === 'dark' ? workbenchCodeMirrorDarculaTheme : workbenchCodeMirrorRiderTheme
 }

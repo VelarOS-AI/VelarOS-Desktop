@@ -13,6 +13,8 @@ import { StyleUtils } from '@utils/style/style.utils'
 
 import styles from '@/styles/components/shell/Sidebar.module.css'
 
+const cx = StyleUtils.bindCx(styles)
+
 interface SidebarMarqueeTitleProps {
   title: string
   className?: string
@@ -102,12 +104,13 @@ export function SidebarMarqueeTitle({
   }, [children, syncMarqueeState, title])
 
   useEffect(() => {
-    if (typeof ResizeObserver === 'undefined') return undefined
+    const ResizeObserverCtor = globalThis.ResizeObserver
+    if (!ResizeObserverCtor) return undefined
 
     const viewportNode = viewportRef.current
     if (!viewportNode) return undefined
 
-    const observer = new ResizeObserver(syncMarqueeState)
+    const observer = new ResizeObserverCtor(syncMarqueeState)
     observer.observe(viewportNode)
     syncMarqueeState()
 
@@ -129,7 +132,7 @@ export function SidebarMarqueeTitle({
     <span
       ref={viewportRef}
       data-slot="text"
-      className={StyleUtils.cx(styles.sidebarMarqueeTitle, className)}
+      className={cx('sidebarMarqueeTitle', className)}
       data-overflowing={marquee.overflowing ? 'true' : undefined}
       data-marquee-active={marqueeActive ? 'true' : undefined}
       title={title}
@@ -137,7 +140,7 @@ export function SidebarMarqueeTitle({
       <span className={styles.sidebarMarqueeTitleTrack} style={marqueeStyle}>
         <span
           ref={textRef}
-          className={StyleUtils.cx(styles.sidebarMarqueeTitleText, textClassName)}
+          className={cx('sidebarMarqueeTitleText', textClassName)}
         >
           {children ?? title}
         </span>
@@ -145,7 +148,7 @@ export function SidebarMarqueeTitle({
           <>
             <span className={styles.sidebarMarqueeTitleGap} aria-hidden="true" />
             <span
-              className={StyleUtils.cx(styles.sidebarMarqueeTitleText, textClassName)}
+              className={cx('sidebarMarqueeTitleText', textClassName)}
               aria-hidden="true"
             >
               {children ?? title}

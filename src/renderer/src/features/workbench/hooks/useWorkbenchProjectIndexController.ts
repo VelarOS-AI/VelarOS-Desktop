@@ -72,7 +72,7 @@ export function useWorkbenchProjectIndexController({
           : messageLatest.current.warning
       notify({
         title: tLatest.current(notice.titleKey as MessageKey),
-        description: notice.description ?? undefined,
+        description: toOptional(notice.description),
       })
     },
     [messageLatest, tLatest]
@@ -201,7 +201,9 @@ export function useWorkbenchProjectIndexController({
 
         if (activeProjectRef.current?.id !== owningProject.id) return
 
-        setProjectIndexResult(result.projectIndex)
+        if (!result.scheduled) {
+          setProjectIndexResult(result.projectIndex)
+        }
         applyProjectAiIndexStatus(result.status)
       } catch (error) {
         const appError = AppError.from(error)

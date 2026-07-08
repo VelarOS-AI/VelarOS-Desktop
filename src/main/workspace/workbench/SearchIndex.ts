@@ -37,6 +37,16 @@ const PROFILE_FILE_PATTERNS = [
   /^electron\.vite\.config\./i,
   /^(bun\.lock|bun\.lockb|pnpm-lock\.yaml|yarn\.lock|package-lock\.json)$/i,
 ]
+const CODE_SOURCE_DIRECTORY_NAMES = new Set([
+  'src',
+  'packages',
+  'apps',
+  'app',
+  'lib',
+  'test',
+  'tests',
+])
+const PROFILE_DIRECTORY_NAMES = new Set([...CODE_SOURCE_DIRECTORY_NAMES, 'docs'])
 const DEFAULT_INDEX_MAX_FILE_BYTES = 160_000
 const MAX_INDEX_MAX_FILE_BYTES = 500_000
 const DEFAULT_INDEX_MAX_CHARS_PER_FILE = 24_000
@@ -53,6 +63,7 @@ interface WorkbenchSearchCandidate {
 
 interface WorkbenchIndexCandidate {
   requestedPath: string
+  relativePath: string
   realPath: string
   size: number
   modifiedAt: number
@@ -518,6 +529,21 @@ class SearchIndex {
     return PROFILE_FILE_PATTERNS.some((pattern) => pattern.test(relativePath))
   }
 
+  private getIndexTraversalPriority(name: string, isDirectory: boolean): number {
+    if (!isDirectory && PROFILE_FILE_PATTERNS.some((pattern) => pattern.test(name))) return 0
+    if (isDirectory && CODE_SOURCE_DIRECTORY_NAMES.has(name)) return 1
+    if (isDirectory && PROFILE_DIRECTORY_NAMES.has(name)) return 2
+    if (isDirectory) return 3
+    return 4
+  }
+
+  private getIndexMaterializationPriority(relativePath: string): number {
+    const firstSegment = relativePath.split('/').find(Boolean)
+    if (firstSegment && CODE_SOURCE_DIRECTORY_NAMES.has(firstSegment)) return 0
+    if (firstSegment && PROFILE_DIRECTORY_NAMES.has(firstSegment)) return 1
+    return 2
+  }
+
   private async materializeIndexFiles(options: {
     projectRoot: string
     maxFiles: number
@@ -527,6 +553,10 @@ class SearchIndex {
   }): Promise<void> {
     const sorted = [...options.state.candidates].sort((left, right) => {
       if (left.isProfile !== right.isProfile) return left.isProfile ? -1 : 1
+      const priorityDelta =
+        this.getIndexMaterializationPriority(left.relativePath) -
+        this.getIndexMaterializationPriority(right.relativePath)
+      if (priorityDelta !== 0) return priorityDelta
       return left.requestedPath.localeCompare(right.requestedPath, 'en')
     })
 
@@ -583,7 +613,10 @@ class SearchIndex {
         this.entryHelper.shouldIncludeEntry(entry.name, entry.isDirectory(), options.includeHidden)
       )
       .sort((left, right) => {
-        if (left.isDirectory() !== right.isDirectory()) return left.isDirectory() ? -1 : 1
+        const priorityDelta =
+          this.getIndexTraversalPriority(left.name, left.isDirectory()) -
+          this.getIndexTraversalPriority(right.name, right.isDirectory())
+        if (priorityDelta !== 0) return priorityDelta
 
         return left.name.localeCompare(right.name, 'en')
       })
@@ -639,6 +672,7 @@ class SearchIndex {
       )
       options.state.candidates.push({
         requestedPath: requestedEntryPath,
+        relativePath,
         realPath: realEntryPath,
         size: entryStats.size,
         modifiedAt: entryStats.mtimeMs,

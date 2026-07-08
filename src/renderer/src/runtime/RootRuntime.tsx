@@ -12,6 +12,7 @@ import { I18nProvider } from '@/i18n'
 
 import { AppConfigProvider } from '../hooks/app/provider/AppConfigProvider'
 
+import { InviteGate } from './license/InviteGate'
 import { StartupSequence } from './StartupSequence'
 
 function RootRuntime(): ReactElement {
@@ -24,7 +25,9 @@ function RootRuntime(): ReactElement {
             scope="app-shell"
             fallback={(error) => <AppShellRenderFailureResult error={error} />}
           >
-            <StartupSequence />
+            <InviteGate>
+              <StartupSequence />
+            </InviteGate>
           </RenderErrorBoundary>
         </I18nProvider>
       </AppConfigProvider>

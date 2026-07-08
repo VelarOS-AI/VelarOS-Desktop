@@ -15,6 +15,7 @@ export {
 export type WorkspaceGitLineStatsRefreshReason =
   | 'mount'
   | 'files-changed'
+  | 'workspace-bound'
   | 'git-action'
   | 'manual'
 

@@ -9,6 +9,7 @@ import type {
 
 import type {
   ChatFolder,
+  ChatFolderSurfaceScope,
   ChatRuntimeState,
   ChatSession,
   ChatSessionKind,
@@ -290,7 +291,13 @@ export function createFolder({
   id = genSessionId(),
   createdAt = Date.now(),
   kind = 'chat',
-}: { id?: string; createdAt?: number; kind?: ChatSessionKind } = {}): ChatFolder {
+  surfaceScope = null,
+}: {
+  id?: string
+  createdAt?: number
+  kind?: ChatSessionKind
+  surfaceScope?: LooseOptional<ChatFolderSurfaceScope>
+} = {}): ChatFolder {
   return {
     id,
     kind,
@@ -298,6 +305,7 @@ export function createFolder({
     titleManuallyEdited: false,
     isPinned: false,
     sidebarOrder: null,
+    surfaceScope,
     createdAt,
     updatedAt: createdAt,
     memberSessionIds: [],
@@ -399,6 +407,7 @@ export interface CreateFreshSessionOptions {
   thinkingDepth?: ThinkingDepth
   goalMode?: boolean
   pureChatMode?: boolean
+  surfaceScope?: LooseOptional<ChatFolderSurfaceScope>
   space?: WorkspaceSpaceKindValue
   projectRef?: LooseOptional<string>
   /** 首个成员（默认系统工作区）的名称；省略时由工厂派生。 */
@@ -415,13 +424,14 @@ export function createFreshFolder({
   kind = 'chat',
   goalMode = false,
   pureChatMode = false,
+  surfaceScope = null,
   projectRef = null,
   title,
   space = toNullable(projectRef?.trim())
     ? WorkspaceSpaceKind.Project
     : WorkspaceSpaceKind.System,
 }: CreateFreshSessionOptions = {}): { folder: ChatFolder; session: ChatSession } {
-  const folder = createFolder({ id, createdAt, kind })
+  const folder = createFolder({ id, createdAt, kind, surfaceScope })
   const session = createSession({
     folderId: folder.id,
     kind,

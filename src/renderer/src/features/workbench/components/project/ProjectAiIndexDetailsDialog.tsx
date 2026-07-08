@@ -6,7 +6,13 @@ import { type ReactElement } from 'react'
 
 import type { WorkbenchProjectAiIndexStatus } from '@velaros/core/types'
 import { Button } from '@velaros/ui/primitives/buttons/Button'
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@velaros/ui/primitives/overlays/Dialog'
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@velaros/ui/primitives/overlays/Dialog'
 
 import { useI18n } from '@/i18n'
 
@@ -14,8 +20,6 @@ import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
 
 export function ProjectAiIndexDetailsDialog({
   open,
-  projectName,
-  projectRoot,
   status,
   skipped,
   isStarting,
@@ -92,50 +96,53 @@ export function ProjectAiIndexDetailsDialog({
     ...(status?.codeIndex
       ? [
           {
-            label: 'Code index provider',
+            label: t('workbench.aiIndexDetailsCodeIndexProvider'),
             value: `${status.codeIndex.providerLabel} (${status.codeIndex.providerId})`,
           },
           {
-            label: 'Code index version',
+            label: t('workbench.aiIndexDetailsCodeIndexVersion'),
             value: status.codeIndex.version,
           },
           {
-            label: 'Code index initialized',
-            value: status.codeIndex.initialized ? 'yes' : 'no',
+            label: t('workbench.aiIndexDetailsCodeIndexInitialized'),
+            value: formatProjectAiIndexBoolean(status.codeIndex.initialized, t),
           },
           {
-            label: 'Code index skipped (incomplete project)',
-            value: status.codeIndex.skipped ? 'yes' : null,
+            label: t('workbench.aiIndexDetailsCodeIndexSkipped'),
+            value: status.codeIndex.skipped ? formatProjectAiIndexBoolean(true, t) : null,
           },
           {
-            label: 'Code index watching',
-            value: status.codeIndex.watching ? 'yes' : 'no',
+            label: t('workbench.aiIndexDetailsCodeIndexWatching'),
+            value: formatProjectAiIndexBoolean(status.codeIndex.watching, t),
           },
           {
-            label: 'Code graph stats',
-            value: `${status.codeIndex.fileCount} files / ${status.codeIndex.nodeCount} nodes / ${status.codeIndex.edgeCount} edges`,
+            label: t('workbench.aiIndexDetailsCodeGraphStats'),
+            value: t('workbench.aiIndexDetailsCodeGraphStatsValue', {
+              files: status.codeIndex.fileCount,
+              nodes: status.codeIndex.nodeCount,
+              edges: status.codeIndex.edgeCount,
+            }),
           },
           {
-            label: 'Code index frameworks',
-            value:
-              !status.codeIndex.frameworks.isEmpty
-                ? status.codeIndex.frameworks.join(', ')
-                : null,
+            label: t('workbench.aiIndexDetailsCodeIndexFrameworks'),
+            value: !status.codeIndex.frameworks.isEmpty
+              ? status.codeIndex.frameworks.join(', ')
+              : null,
           },
           {
-            label: 'Code index backend',
+            label: t('workbench.aiIndexDetailsCodeIndexBackend'),
             value: status.codeIndex.backend,
           },
           {
-            label: 'Code index journal',
+            label: t('workbench.aiIndexDetailsCodeIndexJournal'),
             value: status.codeIndex.journalMode,
           },
           {
-            label: 'Code index pending files',
+            label: t('workbench.aiIndexDetailsCodeIndexPendingFiles'),
             value: String(status.codeIndex.pendingFileCount),
           },
           {
-            label: 'Code index last error',
+            label: t('workbench.aiIndexDetailsCodeIndexLastError'),
             value: status.codeIndex.lastError,
           },
         ]
@@ -147,15 +154,8 @@ export function ProjectAiIndexDetailsDialog({
       <DialogContent className={styles.aiIndexDetailsDialog}>
         <DialogHeader>
           <DialogTitle>{t('workbench.aiIndexDetailsTitle')}</DialogTitle>
-          <DialogDescription>
-            {t('workbench.aiIndexDetailsDescription', { project: projectName })}
-          </DialogDescription>
         </DialogHeader>
         <div className={styles.aiIndexDetailsBody}>
-          <div className={styles.aiIndexDetailsProject}>
-            <span>{projectName}</span>
-            <code>{projectRoot}</code>
-          </div>
           <dl className={styles.aiIndexDetailsGrid}>
             {rows.map((row) => (
               <div key={row.label} className={styles.aiIndexDetailsRow}>
@@ -181,6 +181,10 @@ export function ProjectAiIndexDetailsDialog({
       </DialogContent>
     </Dialog>
   )
+}
+
+function formatProjectAiIndexBoolean(value: boolean, t: ReturnType<typeof useI18n>['t']): string {
+  return value ? t('workbench.aiIndexDetailsYes') : t('workbench.aiIndexDetailsNo')
 }
 
 function formatProjectAiIndexTimestamp(

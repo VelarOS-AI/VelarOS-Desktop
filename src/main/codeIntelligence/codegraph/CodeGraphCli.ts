@@ -1,6 +1,6 @@
 import { resolve } from 'node:path'
 
-import { codeIntelligenceError } from '../errors'
+import { codeIntelligenceError, isCodeIntelligenceError } from '../errors'
 
 import type { CodeGraphLaunchSpec } from './CodeGraphBinaryResolver'
 import { AsyncSemaphore } from './concurrency'
@@ -30,7 +30,7 @@ const DEFAULT_TIMEOUT_MS = 300_000
 const DEFAULT_MAX_CONCURRENCY = 4
 
 /**
- * CodeGraph CLI 封装：结构化查询走 --json，生命周期命令同理。
+ * CodeGraph CLI 封装：结构化查询/诊断走 --json，生命周期命令只走静默输出。
  * 通过信号量限制并发子进程数，避免一次拉起过多捆绑 Node 进程。
  */
 class CodeGraphCli {
@@ -48,15 +48,26 @@ class CodeGraphCli {
   }
 
   public async index(projectRoot: string, launch: CodeGraphLaunchSpec, quiet = true): Promise<void> {
-    const args = ['index', '--json']
+    const args = ['index']
     if (quiet) {
       args.push('--quiet')
     }
-    await this.run(launch, args, projectRoot)
+    try {
+      await this.run(launch, args, projectRoot)
+    } catch (error) {
+      if (
+        isCodeIntelligenceError(error) &&
+        error.context?.codeIntelligence === 'project-not-initialized'
+      ) {
+        await this.init(projectRoot, launch)
+        return
+      }
+      throw error
+    }
   }
 
   public async sync(projectRoot: string, launch: CodeGraphLaunchSpec): Promise<void> {
-    await this.run(launch, ['sync', '--json'], projectRoot)
+    await this.run(launch, ['sync', '--quiet'], projectRoot)
   }
 
   public async status(projectRoot: string, launch: CodeGraphLaunchSpec) {

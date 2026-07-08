@@ -22,6 +22,8 @@ interface UseWorkbenchGitStateOptions {
   activeProject: Nullable<WorkbenchProject>
   /** Git 相关 UI 可见时为 true（底部 Git 面板、Agent 变更预览等），触发完整快照拉取。 */
   gitSurfacesActive: boolean
+  /** 项目 workspace 绑定完成版本；用于修复首次进入时 Git 刷新早于 root 注册的竞态。 */
+  workspaceBindingVersion?: number
 }
 
 /**
@@ -32,6 +34,7 @@ interface UseWorkbenchGitStateOptions {
 export function useWorkbenchGitState({
   activeProject,
   gitSurfacesActive,
+  workspaceBindingVersion = 0,
 }: UseWorkbenchGitStateOptions) {
   const sessionId = activeProject ? getWorkbenchSessionId(activeProject.id) : 'workbench:none'
   const projectEnabled = !!activeProject
@@ -60,6 +63,7 @@ export function useWorkbenchGitState({
   })
 
   const refreshSummaryLatest = useLatest(refreshSummary)
+  const refreshLineStatsLatest = useLatest(refreshLineStats)
 
   const topBarSummary = useMemo(
     () => buildWorkbenchGitTopBarSummary(summary, lineStatsSnapshot),
@@ -87,6 +91,21 @@ export function useWorkbenchGitState({
 
     void refreshSummaryLatest.current({ reason: 'surface-open' })
   }, [activeProject?.id, gitSurfacesActive, refreshSummaryLatest])
+
+  useEffect(() => {
+    if (!activeProject || workspaceBindingVersion <= 0) return
+
+    void refreshLineStatsLatest.current({ reason: 'workspace-bound', force: true })
+    if (gitSurfacesActive) {
+      void refreshSummaryLatest.current({ reason: 'workspace-bound', force: true })
+    }
+  }, [
+    activeProject?.id,
+    gitSurfacesActive,
+    refreshLineStatsLatest,
+    refreshSummaryLatest,
+    workspaceBindingVersion,
+  ])
 
   const refreshAfterGitAction = useMemo(
     () => async (): Promise<void> => {

@@ -26,7 +26,7 @@ interface ChatTopBarControlsProps {
   ) => boolean
   onSelectSystemWorkspaceContext: () => boolean
   onSelectWorkspaceContext?: (contextId: string) => void
-  onAddWorkspace?: (space: WorkspaceSpaceKind) => void
+  onAddWorkspace?: (space: WorkspaceSpaceKind) => void | Promise<void>
 }
 
 export function ChatTopBarControls({

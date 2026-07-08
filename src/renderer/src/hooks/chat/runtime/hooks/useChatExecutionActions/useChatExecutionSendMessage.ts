@@ -168,11 +168,19 @@ export function useChatExecutionSendMessage({
     const currentSession = sourceSession
     const streamScopeId = getChatStreamScopeId(sessionId)
     const normalizedText = submission.displayText.trim()
-    const sessionSpace = currentSession.space ?? WorkspaceSpaceKind.Project
+    const effectiveWorkspaceRoot =
+      submission.workspaceRootOverride?.trim() || currentSession.rootPath
+    const sessionSpace =
+      submission.space ??
+      (effectiveWorkspaceRoot
+        ? WorkspaceSpaceKind.Project
+        : currentSession.space ?? WorkspaceSpaceKind.Project)
     const isSystemSpace = sessionSpace === WorkspaceSpaceKind.System
     // pureChatMode 与 space 解耦：纯聊天是独立开关（剥离提示特性/技能/agent），
     // 与「在哪个工作区」无关。System 工作区默认仍是完整 Agent。
-    const pureChatMode = currentSession.pureChatMode
+    const pureChatMode =
+      submission.pureChatMode ??
+      (submission.workspaceRootOverride ? false : currentSession.pureChatMode)
     const hasAttachments =
       !submission.attachments.isEmpty ||
       (!!submission.serialized.imageAttachments && !submission.serialized.imageAttachments.isEmpty)
@@ -320,9 +328,9 @@ export function useChatExecutionSendMessage({
       )
       await prepareWorkspaceForOutboundMessage(sessionId, {
         ensureWorkspacePayloadsHydrated: ensureSessionWorkspacePayloadsHydrated,
-        activeWorkspaceContextRootPath: currentSession.rootPath,
+        activeWorkspaceContextRootPath: effectiveWorkspaceRoot,
         activeWorkspaceContextBrowserSiteUrl: activeWorkspaceContext?.browserSiteUrl,
-        activeWorkspaceContextSpace: currentSession.space,
+        activeWorkspaceContextSpace: sessionSpace,
         workspaceRootApi: rendererIpc.workspace,
       })
     } catch (error) {
@@ -344,7 +352,7 @@ export function useChatExecutionSendMessage({
           sessionId,
           checkpointId,
           label: checkpointLabel,
-          rootPath: currentSession.rootPath,
+          rootPath: effectiveWorkspaceRoot,
         })
       )
     } catch (error) {
@@ -384,16 +392,17 @@ export function useChatExecutionSendMessage({
           )
         }
         // 标志位：首个捕获到 git 根时记录其一，表示此会话支持文件级检查点回退。
-        const sourceRoot = isPresent(session.workspaceSourceRoot)
-          ? session.workspaceSourceRoot
-          : toNullable(checkpointCapture.snapshot.roots.first?.root)
+        const sourceRoot =
+          effectiveWorkspaceRoot ||
+          session.workspaceSourceRoot ||
+          toNullable(checkpointCapture.snapshot.roots.first?.root)
         return { ...session, checkpoints: timeline, workspaceSourceRoot: sourceRoot }
       })
     )
 
     void sendChatExecutionRequest({
       sessionId,
-      workspaceRoot: currentSession.rootPath || undefined,
+      workspaceRoot: effectiveWorkspaceRoot || undefined,
       messages: requestPayload,
       modelContextView: buildModelContextViewPayload(currentSession, nextMessages),
       sessionLineage: buildSessionLineageContext(currentSession, {

@@ -125,11 +125,15 @@
   --workbench-border: var(--border);
   --workbench-border-soft: color-mix(in oklab, var(--border) 42%, transparent);
   --workbench-hover: var(--accent);
-  --workbench-active: var(--status-blue-soft);
-  --workbench-active-soft: var(--status-blue-surface);
-  --workbench-active-fg: var(--status-blue);
+  --workbench-theme-color: #2563eb;
+  --workbench-theme-color-rgb: 37, 99, 235;
+  --workbench-active: rgba(var(--workbench-theme-color-rgb), 0.12);
+  --workbench-active-soft: color-mix(in oklab, var(--workbench-theme-color) 12%, var(--card));
+  --workbench-active-fg: var(--workbench-theme-color);
   --workbench-selection-inactive: var(--muted);
-  --workbench-focus: var(--status-blue);
+  --workbench-focus: var(--workbench-theme-color);
+  --workbench-focus-inset-ring: rgba(var(--workbench-theme-color-rgb), 0.38);
+  --workbench-tab-accent-line: var(--workbench-theme-color);
   --workbench-text: var(--foreground);
   --workbench-text-muted: var(--muted-foreground);
   --workbench-git-untracked-fg: var(--status-amber);
@@ -215,8 +219,37 @@
   background: var(--workbench-bg);
 }
 
-.workbenchShell[data-workbench-theme='light'],
-.workbenchSettingsThemeButton[data-theme-option='light'] {
+.workbenchShell[data-workbench-theme='warm'] {
+  --workbench-bg: #fff7ed;
+  --workbench-surface: #fffcf8;
+  --workbench-surface-muted: #ffedd5;
+  --workbench-toolbar: #f9e7d2;
+  --workbench-control-bg: rgba(194, 65, 12, 0.1);
+  --workbench-border: rgba(146, 64, 14, 0.16);
+  --workbench-hover: rgba(234, 88, 12, 0.08);
+  --workbench-selection-bg: color-mix(in srgb, var(--workbench-theme-color) 14%, #fff7ed);
+  --workbench-selection-inactive: rgba(234, 88, 12, 0.08);
+  --chrome-rail-selected-bg: color-mix(in srgb, var(--workbench-theme-color) 13%, #fff7ed);
+  --chrome-rail-hover-bg: rgba(234, 88, 12, 0.09);
+  --workbench-editor-gutter-bg: #fff1df;
+}
+
+.workbenchShell[data-workbench-theme='cool'] {
+  --workbench-bg: #f0f7fb;
+  --workbench-surface: #fbfdff;
+  --workbench-surface-muted: #e5f0f7;
+  --workbench-toolbar: #dfeef7;
+  --workbench-control-bg: rgba(14, 116, 144, 0.1);
+  --workbench-border: rgba(14, 116, 144, 0.16);
+  --workbench-hover: rgba(14, 116, 144, 0.08);
+  --workbench-selection-bg: color-mix(in srgb, var(--workbench-theme-color) 14%, #f0f7fb);
+  --workbench-selection-inactive: rgba(14, 116, 144, 0.08);
+  --chrome-rail-selected-bg: color-mix(in srgb, var(--workbench-theme-color) 13%, #f0f7fb);
+  --chrome-rail-hover-bg: rgba(14, 116, 144, 0.09);
+  --workbench-editor-gutter-bg: #eaf4f8;
+}
+
+.workbenchShell[data-workbench-theme='light'] {
   --workbench-bg: #ffffff;
   --workbench-surface: #ffffff;
   --workbench-surface-muted: #f7f7f8;
@@ -224,50 +257,14 @@
   --workbench-control-bg: rgba(17, 17, 17, 0.085);
   --workbench-border: rgba(15, 15, 15, 0.09);
   --workbench-hover: rgba(17, 17, 17, 0.04);
-  --workbench-selection-bg: var(--status-blue-selection-bg);
-  --workbench-selection-inactive: var(--status-blue-selection-inactive);
-  --workbench-tab-accent-line: var(--status-blue);
-  --chrome-rail-selected-bg: var(--status-blue-selection-bg);
+  --workbench-selection-bg: color-mix(in srgb, var(--workbench-theme-color) 12%, #ffffff);
+  --workbench-selection-inactive: rgba(17, 17, 17, 0.04);
+  --chrome-rail-selected-bg: color-mix(in srgb, var(--workbench-theme-color) 11%, #ffffff);
   --chrome-rail-hover-bg: rgba(17, 17, 17, 0.06);
   --workbench-editor-gutter-bg: #f7f7f7;
 }
 
-.workbenchShell[data-workbench-theme='classic'],
-.workbenchSettingsThemeButton[data-theme-option='classic'] {
-  --workbench-bg: #f4f4f4;
-  --workbench-surface: #ffffff;
-  --workbench-surface-muted: #f0f2f5;
-  --workbench-toolbar: #edf0f4;
-  --workbench-control-bg: rgba(var(--status-blue-strong-rgb), 0.08);
-  --workbench-border: rgba(var(--status-blue-strong-rgb), 0.13);
-  --workbench-hover: rgba(var(--status-blue-strong-rgb), 0.08);
-  --workbench-selection-bg: var(--status-blue-selection-bg);
-  --workbench-selection-inactive: var(--status-blue-selection-inactive);
-  --workbench-tab-accent-line: var(--status-blue);
-  --chrome-rail-selected-bg: var(--status-blue-selection-bg);
-  --chrome-rail-hover-bg: rgba(var(--status-blue-strong-rgb), 0.09);
-  --workbench-editor-gutter-bg: #f0f2f5;
-}
-
-.workbenchShell[data-workbench-theme='graphite'],
-.workbenchSettingsThemeButton[data-theme-option='graphite'] {
-  --workbench-bg: #eceff1;
-  --workbench-surface: #fafafa;
-  --workbench-surface-muted: #e2e6ea;
-  --workbench-toolbar: #dfe4e8;
-  --workbench-control-bg: rgba(28, 35, 43, 0.1);
-  --workbench-border: rgba(28, 35, 43, 0.15);
-  --workbench-hover: rgba(28, 35, 43, 0.08);
-  --workbench-selection-bg: #d1d7de;
-  --workbench-selection-inactive: #e3e7eb;
-  --workbench-tab-accent-line: rgba(28, 35, 43, 0.38);
-  --chrome-rail-selected-bg: #d1d7de;
-  --chrome-rail-hover-bg: rgba(28, 35, 43, 0.1);
-  --workbench-editor-gutter-bg: #eef1f4;
-}
-
-.workbenchShell[data-workbench-theme='darcula'],
-.workbenchSettingsThemeButton[data-theme-option='darcula'] {
+.workbenchShell[data-workbench-theme='dark'] {
   --workbench-bg: #1f2023;
   --workbench-surface: #1e1f22;
   --workbench-surface-muted: #25262a;
@@ -276,18 +273,18 @@
   --workbench-border: rgba(255, 255, 255, 0.1);
   --workbench-border-soft: rgba(255, 255, 255, 0.05);
   --workbench-hover: rgba(255, 255, 255, 0.07);
-  --workbench-active: rgba(var(--status-blue-muted-rgb), 0.22);
-  --workbench-active-soft: rgba(var(--status-blue-muted-rgb), 0.16);
-  --workbench-active-fg: var(--status-blue-muted);
-  --workbench-focus: var(--status-blue-muted);
+  --workbench-active: rgba(var(--workbench-theme-color-rgb), 0.22);
+  --workbench-active-soft: rgba(var(--workbench-theme-color-rgb), 0.16);
+  --workbench-active-fg: color-mix(in oklab, var(--workbench-theme-color) 72%, white);
+  --workbench-focus: var(--workbench-active-fg);
   --workbench-selection-inactive: rgba(255, 255, 255, 0.07);
   --workbench-text: #d8dee9;
   --workbench-text-muted: #9aa1ad;
-  --workbench-selection-bg: #3b4350;
+  --workbench-selection-bg: rgba(var(--workbench-theme-color-rgb), 0.28);
   --workbench-selection-secondary-bg: rgba(255, 255, 255, 0.06);
-  --workbench-tab-accent-line: rgba(var(--status-blue-muted-rgb), 0.72);
-  --workbench-focus-inset-ring: rgba(var(--status-blue-muted-rgb), 0.55);
-  --chrome-rail-selected-bg: #3b4350;
+  --workbench-tab-accent-line: var(--workbench-active-fg);
+  --workbench-focus-inset-ring: rgba(var(--workbench-theme-color-rgb), 0.55);
+  --chrome-rail-selected-bg: rgba(var(--workbench-theme-color-rgb), 0.26);
   --chrome-rail-hover-bg: rgba(255, 255, 255, 0.08);
   --workbench-editor-bg: #1e1f22;
   --workbench-editor-fg: #d8dee9;
@@ -348,37 +345,44 @@
   color-scheme: dark;
 }
 
+.workbenchShell[data-workbench-accent='blue'] {
+  --workbench-theme-color: #2563eb;
+  --workbench-theme-color-rgb: 37, 99, 235;
+}
+
 .workbenchShell[data-workbench-accent='teal'] {
-  --workbench-active: var(--status-teal-soft);
-  --workbench-active-soft: color-mix(in oklab, var(--status-teal) 12%, var(--card));
-  --workbench-active-fg: var(--status-teal);
-  --workbench-focus: var(--status-teal);
+  --workbench-theme-color: var(--status-teal);
+  --workbench-theme-color-rgb: 15, 118, 110;
+}
+
+.workbenchShell[data-workbench-accent='green'] {
+  --workbench-theme-color: var(--status-green);
+  --workbench-theme-color-rgb: 21, 128, 61;
 }
 
 .workbenchShell[data-workbench-accent='amber'] {
-  --workbench-active: var(--status-amber-soft);
-  --workbench-active-soft: color-mix(in oklab, var(--status-amber) 12%, var(--card));
-  --workbench-active-fg: var(--status-amber);
-  --workbench-focus: var(--status-amber);
+  --workbench-theme-color: var(--status-amber);
+  --workbench-theme-color-rgb: 217, 119, 6;
+}
+
+.workbenchShell[data-workbench-accent='orange'] {
+  --workbench-theme-color: #ea580c;
+  --workbench-theme-color-rgb: 234, 88, 12;
+}
+
+.workbenchShell[data-workbench-accent='rose'] {
+  --workbench-theme-color: #e11d48;
+  --workbench-theme-color-rgb: 225, 29, 72;
 }
 
 .workbenchShell[data-workbench-accent='violet'] {
-  --workbench-active: var(--status-violet-soft);
-  --workbench-active-soft: color-mix(in oklab, var(--status-violet) 12%, var(--card));
-  --workbench-active-fg: var(--status-violet);
-  --workbench-focus: var(--status-violet);
+  --workbench-theme-color: var(--status-violet);
+  --workbench-theme-color-rgb: 124, 58, 237;
 }
 
-.workbenchShell[data-workbench-theme='darcula'][data-workbench-accent='teal'] {
-  --workbench-active-fg: color-mix(in oklab, var(--status-teal) 72%, white);
-}
-
-.workbenchShell[data-workbench-theme='darcula'][data-workbench-accent='amber'] {
-  --workbench-active-fg: color-mix(in oklab, var(--status-amber) 72%, white);
-}
-
-.workbenchShell[data-workbench-theme='darcula'][data-workbench-accent='violet'] {
-  --workbench-active-fg: color-mix(in oklab, var(--status-violet) 72%, white);
+.workbenchShell[data-workbench-accent='slate'] {
+  --workbench-theme-color: var(--status-slate);
+  --workbench-theme-color-rgb: 63, 95, 151;
 }
 
 .workbenchShell[data-workbench-density='compact'] {
@@ -406,19 +410,19 @@
   --workbench-card-border: rgba(15, 15, 15, 0.24);
 }
 
-.workbenchShell[data-standalone='true'][data-workbench-theme='classic'] {
-  --workbench-seam: rgba(55, 65, 81, 0.24);
-  --workbench-seam-strong: rgba(55, 65, 81, 0.32);
-  --workbench-card-border: rgba(55, 65, 81, 0.28);
+.workbenchShell[data-standalone='true'][data-workbench-theme='warm'] {
+  --workbench-seam: rgba(146, 64, 14, 0.24);
+  --workbench-seam-strong: rgba(146, 64, 14, 0.32);
+  --workbench-card-border: rgba(146, 64, 14, 0.28);
 }
 
-.workbenchShell[data-standalone='true'][data-workbench-theme='graphite'] {
-  --workbench-seam: rgba(28, 35, 43, 0.22);
-  --workbench-seam-strong: rgba(28, 35, 43, 0.3);
-  --workbench-card-border: rgba(28, 35, 43, 0.26);
+.workbenchShell[data-standalone='true'][data-workbench-theme='cool'] {
+  --workbench-seam: rgba(14, 116, 144, 0.24);
+  --workbench-seam-strong: rgba(14, 116, 144, 0.32);
+  --workbench-card-border: rgba(14, 116, 144, 0.28);
 }
 
-.workbenchShell[data-standalone='true'][data-workbench-theme='darcula'] {
+.workbenchShell[data-standalone='true'][data-workbench-theme='dark'] {
   --workbench-seam: rgba(255, 255, 255, 0.14);
   --workbench-seam-strong: rgba(255, 255, 255, 0.2);
   --workbench-card-border: rgba(255, 255, 255, 0.18);
@@ -1160,6 +1164,95 @@
 .workbenchChatPanel {
   @apply flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden;
   background: var(--workbench-surface);
+}
+
+.workbenchChatTopBar {
+  @apply flex flex-none items-center gap-2 border-b;
+  min-height: 40px;
+  padding: 6px 10px;
+  border-color: var(--workbench-border);
+  background: color-mix(
+    in srgb,
+    var(--workbench-surface) 94%,
+    var(--workbench-surface-muted)
+  );
+}
+
+.workbenchChatSessionMenuAnchor {
+  @apply flex-none;
+}
+
+.workbenchChatSessionMenuButton,
+.workbenchChatIconButton {
+  @apply flex-none;
+  width: 28px;
+  height: 28px;
+  color: var(--workbench-text-muted);
+}
+
+.workbenchChatSessionCurrentTitle {
+  @apply min-w-0 flex-1;
+  color: var(--workbench-text);
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.workbenchChatSessionMenuPanel {
+  width: min(360px, calc(100vw - 32px));
+  max-height: min(420px, 58vh);
+  overflow: auto;
+  padding: 5px;
+  border: 1px solid var(--workbench-border);
+  border-radius: var(--workbench-radius);
+  background: var(--workbench-surface);
+  color: var(--workbench-text);
+  box-shadow: 0 12px 36px color-mix(in srgb, var(--workbench-text) 16%, transparent);
+}
+
+.workbenchChatSessionMenuList {
+  @apply flex min-w-0 flex-col gap-1;
+}
+
+.workbenchChatSessionMenuItem {
+  @apply flex min-w-0 items-center gap-2 text-left;
+  min-height: 40px;
+  justify-content: flex-start;
+  padding: 7px 9px;
+  border-radius: var(--workbench-radius);
+}
+
+.workbenchChatSessionMenuItem[data-active='true'] {
+  background: var(--workbench-active-soft);
+  color: var(--workbench-text);
+}
+
+.workbenchChatSessionMenuText {
+  @apply flex min-w-0 flex-1 flex-col;
+  gap: 1px;
+}
+
+.workbenchChatSessionMenuTitle,
+.workbenchChatSessionMenuDetail {
+  @apply min-w-0 overflow-hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.workbenchChatSessionMenuTitle {
+  font-size: 12px;
+  font-weight: 650;
+  line-height: 16px;
+}
+
+.workbenchChatSessionMenuDetail {
+  color: var(--workbench-text-muted);
+  font-size: 11px;
+  line-height: 14px;
+}
+
+.workbenchChatSessionMenuCheck {
+  @apply flex-none;
+  color: var(--workbench-active-fg);
 }
 
 .workbenchChatBody {
@@ -3751,17 +3844,17 @@ button.statusBarItem:hover {
 
 .editorTabListMenu {
   @apply fixed z-50 flex flex-col border bg-card shadow-lg;
-  width: 280px;
-  max-height: min(58vh, 420px);
+  width: 240px;
+  max-height: min(52vh, 360px);
   overflow-y: auto;
   border-color: var(--workbench-border);
   border-radius: var(--workbench-radius-lg);
-  padding: 5px;
+  padding: 4px;
 }
 
 .editorTabListItem {
   @apply flex min-w-0 items-center;
-  min-height: 30px;
+  min-height: 26px;
   border-radius: var(--workbench-radius);
 }
 
@@ -3771,9 +3864,14 @@ button.statusBarItem:hover {
 
 .editorTabListMain {
   @apply flex min-w-0 flex-1 items-center gap-1.5 border-0 bg-transparent text-left;
-  height: 30px;
-  padding-inline: 7px 4px;
-  font-size: 13px;
+  height: 26px;
+  padding-inline: 6px 3px;
+  font-size: 12px;
+}
+
+.editorTabListMain .editorTabName {
+  @apply min-w-0 overflow-hidden;
+  text-overflow: ellipsis;
 }
 
 .editorTabListMain small {
@@ -3784,8 +3882,8 @@ button.statusBarItem:hover {
 
 .editorTabListClose {
   @apply flex shrink-0 items-center justify-center border-0 bg-transparent text-muted-foreground;
-  width: 24px;
-  height: 24px;
+  width: 20px;
+  height: 20px;
   margin-right: 3px;
   border-radius: var(--workbench-radius);
 }
@@ -5575,28 +5673,24 @@ button.statusBarItem:hover {
 .workbenchSettingsOverlay {
   position: absolute;
   inset: 0;
-  z-index: 80;
+  /* Sits above all inline workbench chrome (max z-index 40) but below the
+     body-portaled overlay layer (dialogs/popovers/select menus at z-index 50),
+     so the settings dropdowns render on top of this fullscreen page instead of
+     behind it. */
+  z-index: 45;
   display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 28px;
-  background: color-mix(in srgb, var(--workbench-bg) 72%, transparent);
-  backdrop-filter: blur(6px);
+  background: var(--workbench-bg);
   -webkit-app-region: no-drag;
 }
 
 .workbenchSettingsDialog {
   display: grid;
-  grid-template-rows: 52px minmax(0, 1fr);
-  width: min(940px, calc(100vw - 56px));
-  height: min(690px, calc(100vh - 56px));
-  min-height: 480px;
+  grid-template-rows: 40px minmax(0, 1fr);
+  width: 100%;
+  height: 100%;
   overflow: hidden;
-  border: 1px solid var(--workbench-border);
-  border-radius: var(--workbench-radius-lg);
   background: var(--workbench-surface);
   color: var(--workbench-text);
-  box-shadow: 0 24px 70px color-mix(in oklab, var(--foreground) 24%, transparent);
 }
 
 .workbenchSettingsDialog:focus {
@@ -5605,49 +5699,37 @@ button.statusBarItem:hover {
 
 .workbenchSettingsHeader {
   display: flex;
+  min-height: 40px;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  padding-inline: 14px 10px;
+  gap: 8px;
+  padding-inline: 76px 10px;
   border-bottom: 1px solid var(--workbench-border);
   background: var(--workbench-toolbar);
+  -webkit-app-region: drag;
 }
 
 .workbenchSettingsTitleGroup {
   display: flex;
   min-width: 0;
   align-items: center;
-  gap: 10px;
-}
-
-.workbenchSettingsTitleIcon {
-  display: inline-flex;
-  width: 28px;
-  height: 28px;
-  align-items: center;
-  justify-content: center;
-  border-radius: var(--workbench-radius);
-  background: var(--workbench-control-bg);
-  color: var(--workbench-text);
 }
 
 .workbenchSettingsTitle {
   margin: 0;
   color: var(--workbench-text);
-  font-size: 14px;
-  line-height: 18px;
-}
-
-.workbenchSettingsSubtitle {
-  display: block;
-  margin-top: 1px;
-  color: var(--workbench-text-muted);
+  font-size: 13px;
+  line-height: 16px;
 }
 
 .workbenchSettingsCloseButton,
 .workbenchSettingsSmallIconButton {
   color: var(--workbench-text-muted);
   border-radius: var(--workbench-radius);
+}
+
+.workbenchSettingsCloseButton {
+  -webkit-app-region: no-drag;
 }
 
 .workbenchSettingsCloseButton:hover,
@@ -5659,84 +5741,26 @@ button.statusBarItem:hover {
 .workbenchSettingsBody {
   display: grid;
   min-height: 0;
-  grid-template-columns: 236px minmax(0, 1fr);
+  grid-template-columns: 240px minmax(0, 1fr);
 }
 
 .workbenchSettingsSidebar {
   display: flex;
   min-height: 0;
   flex-direction: column;
-  gap: 4px;
+  gap: 2px;
   padding: 10px 8px;
+  overflow-y: auto;
   border-right: 1px solid var(--workbench-border);
   background: var(--workbench-surface-muted);
-}
-
-.workbenchSettingsProjectContext {
-  display: grid;
-  min-width: 0;
-  grid-template-columns: 28px minmax(0, 1fr);
-  gap: 8px;
-  margin-bottom: 6px;
-  padding: 9px;
-  border: 1px solid var(--workbench-border-soft);
-  border-radius: var(--workbench-radius);
-  background: color-mix(in srgb, var(--workbench-surface) 72%, transparent);
-}
-
-.workbenchSettingsProjectContextIcon {
-  display: flex;
-  width: 28px;
-  height: 28px;
-  align-items: center;
-  justify-content: center;
-  border-radius: var(--workbench-radius);
-  color: var(--workbench-active-fg);
-  background: var(--workbench-active-soft);
-}
-
-.workbenchSettingsProjectContextCopy {
-  min-width: 0;
-}
-
-.workbenchSettingsProjectContextLabel {
-  display: block;
-  color: var(--workbench-text-muted);
-  font-size: 10px;
-  font-weight: 650;
-  line-height: 13px;
-}
-
-.workbenchSettingsProjectContextName {
-  display: block;
-  margin-top: 2px;
-  overflow: hidden;
-  color: var(--workbench-text);
-  font-size: 12px;
-  font-weight: 650;
-  line-height: 16px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.workbenchSettingsProjectContextPath {
-  display: block;
-  margin-top: 1px;
-  overflow: hidden;
-  color: var(--workbench-text-muted);
-  font-size: 11px;
-  line-height: 15px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .workbenchSettingsNavItem {
   display: flex;
   width: 100%;
-  min-height: 46px;
+  min-height: 40px;
   align-items: flex-start;
-  gap: 9px;
-  padding: 7px 9px;
+  padding: 6px 10px;
   border: 0;
   border-radius: var(--workbench-radius);
   color: var(--workbench-text-muted);
@@ -5744,11 +5768,6 @@ button.statusBarItem:hover {
   font-size: 12px;
   line-height: 16px;
   text-align: left;
-}
-
-.workbenchSettingsNavItem > svg {
-  flex-shrink: 0;
-  margin-top: 1px;
 }
 
 .workbenchSettingsNavItem:hover {
@@ -5766,7 +5785,7 @@ button.statusBarItem:hover {
   display: flex;
   min-width: 0;
   flex-direction: column;
-  gap: 1px;
+  gap: 0;
 }
 
 .workbenchSettingsNavLabel {
@@ -5782,7 +5801,7 @@ button.statusBarItem:hover {
   color: var(--workbench-text-muted);
   font-size: 10.5px;
   font-weight: 400;
-  line-height: 14px;
+  line-height: 13px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -5795,65 +5814,28 @@ button.statusBarItem:hover {
   background: var(--workbench-surface);
 }
 
-.workbenchSettingsContentHeader {
-  display: flex;
-  min-height: 62px;
-  flex-shrink: 0;
-  align-items: center;
-  gap: 10px;
-  padding: 10px 16px;
-  border-bottom: 1px solid var(--workbench-border);
-  background: var(--workbench-surface);
-}
-
-.workbenchSettingsContentHeaderIcon {
-  display: flex;
-  width: 30px;
-  height: 30px;
-  flex-shrink: 0;
-  align-items: center;
-  justify-content: center;
-  border-radius: var(--workbench-radius);
-  color: var(--workbench-active-fg);
-  background: var(--workbench-active-soft);
-}
-
-.workbenchSettingsContentHeaderCopy {
-  min-width: 0;
-}
-
-.workbenchSettingsContentTitle {
-  display: block;
-  color: var(--workbench-text);
-  font-size: 13px;
-  font-weight: 650;
-  line-height: 17px;
-}
-
-.workbenchSettingsContentDescription {
-  display: block;
-  margin-top: 2px;
-  color: var(--workbench-text-muted);
-  font-size: 11px;
-  line-height: 15px;
-}
-
 .workbenchSettingsSectionPanel {
   display: flex;
   min-height: 0;
   flex: 1;
   flex-direction: column;
+  align-items: flex-start;
   overflow: auto;
-  padding: 12px 16px 18px;
+  padding: 14px clamp(18px, 4vw, 40px) 36px;
+}
+
+.workbenchSettingsSectionPanel > * {
+  width: 100%;
+  max-width: 880px;
 }
 
 .workbenchSettingsRow {
   display: grid;
-  min-height: 48px;
-  grid-template-columns: minmax(0, 1fr) minmax(190px, 48%);
+  min-height: 42px;
+  grid-template-columns: minmax(0, 1fr) minmax(180px, 45%);
   align-items: center;
-  gap: 16px;
-  padding-block: 9px;
+  gap: 12px;
+  padding-block: 7px;
   border-bottom: 1px solid var(--workbench-border-soft);
 }
 
@@ -5887,44 +5869,48 @@ button.statusBarItem:hover {
   justify-content: flex-end;
 }
 
-.workbenchSettingsSelect {
+.workbenchSettingsSelectTrigger {
   width: min(100%, 260px);
-  height: 30px;
-  padding-inline: 9px 26px;
-  border: 1px solid var(--workbench-border);
-  border-radius: var(--workbench-radius);
-  background: var(--workbench-surface);
-  color: var(--workbench-text);
-  font-size: 12px;
 }
 
-.workbenchSettingsSelect:focus-visible,
 .workbenchSettingsShortcutCapture:focus-visible,
 .workbenchSettingsThemeButton:focus-visible,
+.workbenchSettingsAiRuleRow:focus-visible,
 .workbenchSettingsNavItem:focus-visible {
   outline: 2px solid var(--workbench-focus);
   outline-offset: 1px;
 }
 
+.workbenchSettingsStackedField {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-block: 12px;
+  border-bottom: 1px solid var(--workbench-border-soft);
+}
+
 .workbenchSettingsThemeGrid {
   display: grid;
   width: 100%;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
   gap: 8px;
 }
 
 .workbenchSettingsThemeButton {
   display: flex;
   min-width: 0;
-  min-height: 72px;
+  min-height: 68px;
   align-items: center;
   gap: 10px;
-  padding: 9px;
+  padding: 10px;
   border: 1px solid var(--workbench-border);
   border-radius: var(--workbench-radius);
   background: var(--workbench-surface);
   color: var(--workbench-text);
   text-align: left;
+  transition:
+    background 0.12s ease,
+    box-shadow 0.12s ease;
 }
 
 .workbenchSettingsThemeButton:hover {
@@ -5932,41 +5918,80 @@ button.statusBarItem:hover {
 }
 
 .workbenchSettingsThemeButton[data-active='true'] {
-  border-color: color-mix(in srgb, var(--workbench-active-fg) 50%, var(--workbench-border));
   background: var(--workbench-active-soft);
+  box-shadow: 0 8px 20px color-mix(in srgb, var(--workbench-active-fg) 11%, transparent);
 }
 
 .workbenchSettingsThemeSwatch {
+  position: relative;
   width: 48px;
-  height: 42px;
+  height: 40px;
   flex-shrink: 0;
   overflow: hidden;
   border: 1px solid var(--workbench-border);
   border-radius: var(--workbench-radius);
+  background: linear-gradient(
+    90deg,
+    var(--theme-swatch-rail) 0 32%,
+    var(--theme-swatch-main) 32% 100%
+  );
+}
+
+.workbenchSettingsThemeSwatch::before,
+.workbenchSettingsThemeSwatch::after {
+  position: absolute;
+  content: '';
+  border-radius: 999px;
+}
+
+.workbenchSettingsThemeSwatch::before {
+  right: 7px;
+  bottom: 7px;
+  left: 22px;
+  height: 5px;
+  background: var(--theme-swatch-accent);
+}
+
+.workbenchSettingsThemeSwatch::after {
+  top: 9px;
+  right: 9px;
+  width: 18px;
+  height: 18px;
+  border-radius: 5px;
+  background: var(--theme-swatch-panel);
+  box-shadow: 0 0 0 1px var(--theme-swatch-border);
+}
+
+.workbenchSettingsThemeButton[data-theme-option='warm'] .workbenchSettingsThemeSwatch {
+  --theme-swatch-rail: #f1c99e;
+  --theme-swatch-main: #fff7ed;
+  --theme-swatch-panel: #ffedd5;
+  --theme-swatch-accent: #ea580c;
+  --theme-swatch-border: rgba(146, 64, 14, 0.22);
+}
+
+.workbenchSettingsThemeButton[data-theme-option='cool'] .workbenchSettingsThemeSwatch {
+  --theme-swatch-rail: #c9deea;
+  --theme-swatch-main: #f0f7fb;
+  --theme-swatch-panel: #dff0f7;
+  --theme-swatch-accent: #0891b2;
+  --theme-swatch-border: rgba(14, 116, 144, 0.22);
 }
 
 .workbenchSettingsThemeButton[data-theme-option='light'] .workbenchSettingsThemeSwatch {
-  background: linear-gradient(90deg, var(--background-panel) 0 32%, var(--card) 32% 100%);
+  --theme-swatch-rail: #f1f2f4;
+  --theme-swatch-main: #ffffff;
+  --theme-swatch-panel: #f7f7f8;
+  --theme-swatch-accent: #2563eb;
+  --theme-swatch-border: rgba(15, 15, 15, 0.1);
 }
 
-.workbenchSettingsThemeButton[data-theme-option='classic'] .workbenchSettingsThemeSwatch {
-  background: linear-gradient(90deg, var(--workbench-toolbar) 0 32%, var(--card) 32% 100%);
-}
-
-.workbenchSettingsThemeButton[data-theme-option='graphite'] .workbenchSettingsThemeSwatch {
-  background: linear-gradient(
-    90deg,
-    var(--workbench-toolbar) 0 32%,
-    var(--workbench-surface) 32% 100%
-  );
-}
-
-.workbenchSettingsThemeButton[data-theme-option='darcula'] .workbenchSettingsThemeSwatch {
-  background: linear-gradient(
-    90deg,
-    var(--workbench-toolbar) 0 32%,
-    var(--workbench-surface) 32% 100%
-  );
+.workbenchSettingsThemeButton[data-theme-option='dark'] .workbenchSettingsThemeSwatch {
+  --theme-swatch-rail: #2b2d30;
+  --theme-swatch-main: #1e1f22;
+  --theme-swatch-panel: #34373d;
+  --theme-swatch-accent: #8ab4ff;
+  --theme-swatch-border: rgba(255, 255, 255, 0.12);
 }
 
 .workbenchSettingsThemeCopy {
@@ -6009,8 +6034,7 @@ button.statusBarItem:hover {
 }
 
 .workbenchSettingsShortcutList,
-.workbenchSettingsPluginList,
-.workbenchSettingsRemotePlugins {
+.workbenchSettingsPluginList {
   display: flex;
   min-width: 0;
   flex-direction: column;
@@ -6087,10 +6111,16 @@ button.statusBarItem:hover {
   background: var(--workbench-toolbar);
 }
 
-.workbenchSettingsPluginSearch input {
+.workbenchSettingsPluginSearch input:global(.velar-input) {
   min-width: 0;
   flex: 1;
   border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.workbenchSettingsPluginSearch input:global(.velar-input:focus-visible) {
   background: transparent;
   box-shadow: none;
 }
@@ -6114,6 +6144,21 @@ button.statusBarItem:hover {
   display: flex;
   align-items: center;
   justify-content: flex-end;
+}
+
+.workbenchSettingsPluginActionButton {
+  color: var(--workbench-text-muted);
+  border-radius: var(--workbench-radius);
+}
+
+.workbenchSettingsPluginActionButton:hover:not(:disabled) {
+  color: var(--workbench-text);
+  background: var(--workbench-hover);
+}
+
+.workbenchSettingsPluginActionButton[data-installed='true'] {
+  color: var(--status-green);
+  opacity: 1;
 }
 
 .workbenchSettingsInlineButton {
@@ -6153,35 +6198,6 @@ button.statusBarItem:hover {
   background: var(--status-amber-soft);
 }
 
-.workbenchSettingsRemotePlugins {
-  margin-top: 16px;
-  border-top: 1px solid var(--workbench-border);
-  padding-top: 10px;
-}
-
-.workbenchSettingsSubHeader {
-  display: flex;
-  min-height: 28px;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-}
-
-.workbenchSettingsAiRulesToolbar {
-  display: flex;
-  min-width: 0;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
-  padding-bottom: 10px;
-  border-bottom: 1px solid var(--workbench-border);
-}
-
-.workbenchSettingsAiRulesProject {
-  min-width: 0;
-}
-
-.workbenchSettingsAiRulesProjectName,
 .workbenchSettingsAiRulesEmptyTitle {
   display: block;
   color: var(--workbench-text);
@@ -6190,7 +6206,6 @@ button.statusBarItem:hover {
   line-height: 16px;
 }
 
-.workbenchSettingsAiRulesProjectPath,
 .workbenchSettingsAiRulesEmptyDescription {
   display: block;
   margin-top: 2px;
@@ -6200,18 +6215,11 @@ button.statusBarItem:hover {
   overflow-wrap: anywhere;
 }
 
-.workbenchSettingsAiRulesToolbarActions,
 .workbenchSettingsAiRulesSummary,
-.workbenchSettingsAiRuleBadges,
-.workbenchSettingsAiRuleActions {
+.workbenchSettingsAiRuleBadges {
   display: flex;
   align-items: center;
   gap: 6px;
-}
-
-.workbenchSettingsAiRulesToolbarActions {
-  flex-shrink: 0;
-  justify-content: flex-end;
 }
 
 .workbenchSettingsAiRulesSummary {
@@ -6223,16 +6231,37 @@ button.statusBarItem:hover {
   display: flex;
   min-width: 0;
   flex-direction: column;
+  gap: 10px;
   margin-top: 8px;
+}
+
+.workbenchSettingsAiRuleItem {
+  overflow: hidden;
+  border: 1px solid var(--workbench-border-soft);
+  border-radius: var(--workbench-radius-lg);
+  background: var(--workbench-toolbar);
 }
 
 .workbenchSettingsAiRuleRow {
   display: grid;
+  width: 100%;
   min-width: 0;
-  grid-template-columns: 30px minmax(0, 1fr) auto;
+  grid-template-columns: 30px minmax(0, 1fr);
+  align-items: center;
   gap: 10px;
-  padding-block: 10px;
-  border-bottom: 1px solid var(--workbench-border-soft);
+  padding: 11px 12px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+}
+
+.workbenchSettingsAiRuleRow:hover {
+  background: var(--workbench-hover);
+}
+
+.workbenchSettingsAiRuleRow[data-expanded='true'] {
+  color: var(--workbench-text);
 }
 
 .workbenchSettingsAiRuleIcon {
@@ -6260,7 +6289,6 @@ button.statusBarItem:hover {
 
 .workbenchSettingsAiRulePath {
   min-width: 0;
-  overflow: hidden;
   color: var(--workbench-text);
   font-family:
     ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New',
@@ -6268,18 +6296,15 @@ button.statusBarItem:hover {
   font-size: 12px;
   font-weight: 650;
   line-height: 16px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
-.workbenchSettingsAiRulePreview {
-  max-height: 144px;
-  margin: 7px 0 0;
-  overflow: auto;
-  padding: 8px 9px;
-  border: 1px solid var(--workbench-border-soft);
-  border-radius: var(--workbench-radius);
-  background: var(--workbench-toolbar);
+.workbenchSettingsAiRuleContent {
+  margin: 0;
+  padding: 12px 14px 14px;
+  border: 0;
+  border-top: 1px solid var(--workbench-border-soft);
+  background: color-mix(in oklab, var(--workbench-surface) 74%, var(--workbench-toolbar));
   color: var(--workbench-text-muted);
   font-family:
     ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New',
@@ -6557,11 +6582,6 @@ button.statusBarItem:hover {
     border-bottom: 1px solid var(--workbench-border);
   }
 
-  .workbenchSettingsProjectContext {
-    min-width: 210px;
-    margin-bottom: 0;
-  }
-
   .workbenchSettingsNavItem {
     width: auto;
     min-width: 132px;
@@ -6585,26 +6605,17 @@ button.statusBarItem:hover {
   }
 
   .workbenchSettingsShortcutRow,
-  .workbenchSettingsPluginRow,
-  .workbenchSettingsAiRuleRow {
+  .workbenchSettingsPluginRow {
     grid-template-columns: 1fr;
   }
 
   .workbenchSettingsShortcutControls,
-  .workbenchSettingsPluginActions,
-  .workbenchSettingsAiRuleActions {
+  .workbenchSettingsPluginActions {
     justify-content: flex-start;
   }
 
-  .workbenchSettingsAiRulesToolbar,
   .workbenchSettingsAiRuleHeader {
     align-items: flex-start;
     flex-direction: column;
-  }
-
-  .workbenchSettingsAiRulesToolbarActions {
-    width: 100%;
-    flex-wrap: wrap;
-    justify-content: flex-start;
   }
 }

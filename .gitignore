@@ -31,3 +31,11 @@ Thumbs.db
 .codegraph/
 dist-skills/
 src/test
+# 邀请码签名私钥（保密，勿提交）
+scripts/tools/.invite-signing-key.pem
+
+# electron-builder 打包产物
+release/
+
+# 从 velaros-icon.svg 自动生成的打包图标
+build/icon.png

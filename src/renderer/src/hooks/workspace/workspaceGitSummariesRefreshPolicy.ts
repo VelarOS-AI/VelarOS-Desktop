@@ -4,6 +4,7 @@ export type WorkspaceGitSummariesRefreshReason =
   | 'session-workspace-changed'
   | 'files-changed'
   | 'command-result'
+  | 'workspace-bound'
   | 'surface-open'
   | 'git-action'
   | 'agent-run-finished'

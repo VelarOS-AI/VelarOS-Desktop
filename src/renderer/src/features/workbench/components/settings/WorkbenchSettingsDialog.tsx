@@ -13,35 +13,23 @@ import {
   CheckCircleIcon,
   DownloadSimpleIcon,
   FileTextIcon,
-  FolderIcon,
-  GearSixIcon,
-  GlobeHemisphereWestIcon,
-  GraphIcon,
-  KeyboardIcon,
   MagnifyingGlassIcon,
-  PaintBrushIcon,
   PlugsConnectedIcon,
-  PlusIcon,
-  SlidersHorizontalIcon,
-  SparkleIcon,
-  TextAaIcon,
   WarningCircleIcon,
   XIcon,
 } from '@phosphor-icons/react'
 
-import { AppError } from '@velaros/core/error'
 import { Result } from '@velaros/core/result'
 import type {
   AppLocale,
-  WorkbenchProjectAiCodeIndexDiagnostics,
   WorkbenchProjectAiRuleFile,
   WorkbenchProjectAiRulesResult,
 } from '@velaros/core/types'
-import { Button } from '@velaros/ui/primitives/buttons/Button'
 import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
 import { Text } from '@velaros/ui/primitives/display/Text'
 import { Title } from '@velaros/ui/primitives/display/Title'
 import { Input } from '@velaros/ui/primitives/forms/Input'
+import { Select } from '@velaros/ui/primitives/forms/Select'
 
 import { useTimerScope } from '@hooks/generic'
 import type { WorkbenchKeymapConflict } from '@/features/workbench/hooks/useWorkbenchKeymapController'
@@ -79,13 +67,10 @@ type WorkbenchSettingsSectionId =
   | 'appearance'
   | 'editor'
   | 'ai-rules'
-  | 'code-graph'
   | 'keymap'
   | 'language'
   | 'plugins'
   | 'advanced'
-
-const WORKBENCH_NATIVE_AI_RULES_PATH = '.velar/rules.md'
 
 interface WorkbenchSettingsDialogProps {
   conflicts: WorkbenchKeymapConflict[]
@@ -99,9 +84,6 @@ interface WorkbenchSettingsDialogProps {
     name: string
     rootPath: string
   }>
-  codeIndex?: LooseOptional<WorkbenchProjectAiCodeIndexDiagnostics>
-  isBuildingCodeGraph?: boolean
-  onForceBuildCodeGraph?: () => void
   onCreateProjectAiRulesFile?: () => Promise<void>
   onLocaleChange: (locale: AppLocale) => void | Promise<void>
   onOpenProjectFile?: (path: string) => void | Promise<void>
@@ -134,51 +116,6 @@ const ShortcutDescriptionKeys: Record<WorkbenchKeyboardShortcutAction, MessageKe
   'toggle-actions': 'workbench.settingsShortcutToggleActionsDescription',
   'toggle-changes': 'workbench.settingsShortcutToggleChangesDescription',
   'toggle-problems': 'workbench.settingsShortcutToggleProblemsDescription',
-}
-
-const RemotePluginPreview = [
-  {
-    id: 'vue',
-    label: 'Vue Language Tools',
-    meta: 'Vue / Nuxt',
-  },
-  {
-    id: 'tailwind',
-    label: 'Tailwind CSS Inspector',
-    meta: 'CSS / Design tokens',
-  },
-  {
-    id: 'docker',
-    label: 'Container Tools',
-    meta: 'Dockerfile / Compose',
-  },
-]
-
-function NativeSelect<T extends string>({
-  ariaLabel,
-  options,
-  value,
-  onChange,
-}: {
-  ariaLabel: string
-  options: Array<{ label: string; value: T }>
-  value: T
-  onChange: (value: T) => void
-}): ReactElement {
-  return (
-    <select
-      className={styles.workbenchSettingsSelect}
-      value={value}
-      aria-label={ariaLabel}
-      onChange={(event) => onChange(event.currentTarget.value as T)}
-    >
-      {options.map((option) => (
-        <option key={option.value} value={option.value}>
-          {option.label}
-        </option>
-      ))}
-    </select>
-  )
 }
 
 function SettingRow({
@@ -228,12 +165,7 @@ export function WorkbenchSettingsDialog({
   preferences,
   projectGitSshKeyPath,
   project = null,
-  codeIndex = null,
-  isBuildingCodeGraph = false,
-  onForceBuildCodeGraph,
-  onCreateProjectAiRulesFile,
   onLocaleChange,
-  onOpenProjectFile,
   onOpenChange,
   onPreferencesChange,
   onProjectGitSshKeyPathChange,
@@ -250,9 +182,8 @@ export function WorkbenchSettingsDialog({
   const [pluginQuery, setPluginQuery] = useState('')
   const [projectAiRules, setProjectAiRules] =
     useState<Nullable<WorkbenchProjectAiRulesResult>>(null)
+  const [expandedProjectAiRulePath, setExpandedProjectAiRulePath] = useState<Nullable<string>>(null)
   const [isLoadingProjectAiRules, setIsLoadingProjectAiRules] = useState(false)
-  const [projectAiRulesError, setProjectAiRulesError] = useState<Nullable<string>>(null)
-  const [isCreatingProjectAiRulesFile, setIsCreatingProjectAiRulesFile] = useState(false)
   const [downloadedPluginIds, setDownloadedPluginIds] = useState<Set<string>>(() =>
     readDownloadedWorkbenchLanguagePluginIds()
   )
@@ -262,49 +193,36 @@ export function WorkbenchSettingsDialog({
     () => [
       {
         id: 'appearance' as const,
-        icon: <PaintBrushIcon size={17} />,
         label: t('workbench.settingsAppearance'),
         description: t('workbench.settingsAppearanceDescription'),
       },
       {
         id: 'editor' as const,
-        icon: <TextAaIcon size={17} />,
         label: t('workbench.settingsEditor'),
         description: t('workbench.settingsEditorDescription'),
       },
       {
         id: 'ai-rules' as const,
-        icon: <SparkleIcon size={17} />,
         label: t('workbench.settingsAiRules'),
         description: t('workbench.settingsAiRulesDescription'),
       },
       {
-        id: 'code-graph' as const,
-        icon: <GraphIcon size={17} />,
-        label: t('workbench.settingsCodeGraph'),
-        description: t('workbench.settingsCodeGraphDescription'),
-      },
-      {
         id: 'keymap' as const,
-        icon: <KeyboardIcon size={17} />,
         label: t('workbench.settingsKeymap'),
         description: t('workbench.settingsKeymapDescription'),
       },
       {
         id: 'language' as const,
-        icon: <GlobeHemisphereWestIcon size={17} />,
         label: t('workbench.settingsLanguage'),
         description: t('workbench.settingsLanguageDescription'),
       },
       {
         id: 'plugins' as const,
-        icon: <PlugsConnectedIcon size={17} />,
         label: t('workbench.settingsPlugins'),
         description: t('workbench.settingsPluginsDescription'),
       },
       {
         id: 'advanced' as const,
-        icon: <SlidersHorizontalIcon size={17} />,
         label: t('workbench.settingsAdvanced'),
         description: t('workbench.settingsAdvancedDescription'),
       },
@@ -315,12 +233,10 @@ export function WorkbenchSettingsDialog({
   const refreshProjectAiRules = useCallback(async (): Promise<void> => {
     if (!project) {
       setProjectAiRules(null)
-      setProjectAiRulesError(null)
       return
     }
 
     setIsLoadingProjectAiRules(true)
-    setProjectAiRulesError(null)
     try {
       const result = Result.unwrap(
         await rendererIpc.workbench.getWorkbenchProjectAiRules({
@@ -328,9 +244,8 @@ export function WorkbenchSettingsDialog({
         })
       )
       setProjectAiRules(result)
-    } catch (error) {
+    } catch {
       setProjectAiRules(null)
-      setProjectAiRulesError(AppError.from(error).message)
     } finally {
       setIsLoadingProjectAiRules(false)
     }
@@ -367,7 +282,7 @@ export function WorkbenchSettingsDialog({
 
   useEffect(() => {
     setProjectAiRules(null)
-    setProjectAiRulesError(null)
+    setExpandedProjectAiRulePath(null)
   }, [project?.rootPath])
 
   useEffect(() => {
@@ -435,51 +350,37 @@ export function WorkbenchSettingsDialog({
     setDownloadedPluginIds(markWorkbenchLanguagePluginDownloaded(plugin.id))
   }
 
-  async function createProjectAiRulesFile(): Promise<void> {
-    if (!onCreateProjectAiRulesFile) return
-
-    setIsCreatingProjectAiRulesFile(true)
-    setProjectAiRulesError(null)
-    try {
-      await onCreateProjectAiRulesFile()
-      await refreshProjectAiRules()
-    } catch (error) {
-      setProjectAiRulesError(AppError.from(error).message)
-    } finally {
-      setIsCreatingProjectAiRulesFile(false)
-    }
-  }
-
   function renderProjectAiRuleRow(file: WorkbenchProjectAiRuleFile): ReactElement {
+    const isExpanded = expandedProjectAiRulePath === file.relativePath
+
     return (
-      <div key={file.relativePath} className={styles.workbenchSettingsAiRuleRow}>
-        <div className={styles.workbenchSettingsAiRuleIcon}>
-          <FileTextIcon size={15} />
-        </div>
-        <div className={styles.workbenchSettingsAiRuleMain}>
-          <div className={styles.workbenchSettingsAiRuleHeader}>
-            <Text className={styles.workbenchSettingsAiRulePath}>{file.relativePath}</Text>
-            <div className={styles.workbenchSettingsAiRuleBadges}>
-              <WorkbenchSettingsPill>{file.sourceLabel}</WorkbenchSettingsPill>
-              {file.truncated ? (
-                <WorkbenchSettingsPill tone="warning">
-                  {t('workbench.settingsAiRulesTruncated')}
-                </WorkbenchSettingsPill>
-              ) : null}
-            </div>
-          </div>
-          <pre className={styles.workbenchSettingsAiRulePreview}>{file.content}</pre>
-        </div>
-        <div className={styles.workbenchSettingsAiRuleActions}>
-          <Button
-            size="sm"
-            variant="ghost"
-            disabled={!onOpenProjectFile}
-            onClick={() => void onOpenProjectFile?.(file.relativePath)}
-          >
-            {t('workbench.settingsAiRulesOpen')}
-          </Button>
-        </div>
+      <div key={file.relativePath} className={styles.workbenchSettingsAiRuleItem}>
+        <button
+          type="button"
+          className={styles.workbenchSettingsAiRuleRow}
+          aria-expanded={isExpanded}
+          data-expanded={isExpanded ? 'true' : 'false'}
+          onClick={() =>
+            setExpandedProjectAiRulePath((currentPath) =>
+              currentPath === file.relativePath ? null : file.relativePath
+            )
+          }
+        >
+          <span className={styles.workbenchSettingsAiRuleIcon}>
+            <FileTextIcon size={15} />
+          </span>
+          <span className={styles.workbenchSettingsAiRuleMain}>
+            <span className={styles.workbenchSettingsAiRuleHeader}>
+              <Text className={styles.workbenchSettingsAiRulePath}>{file.relativePath}</Text>
+              <span className={styles.workbenchSettingsAiRuleBadges}>
+                <WorkbenchSettingsPill>{file.sourceLabel}</WorkbenchSettingsPill>
+              </span>
+            </span>
+          </span>
+        </button>
+        {isExpanded ? (
+          <pre className={styles.workbenchSettingsAiRuleContent}>{file.content}</pre>
+        ) : null}
       </div>
     )
   }
@@ -487,33 +388,36 @@ export function WorkbenchSettingsDialog({
   function renderAppearanceSection(): ReactElement {
     const themeOptions: Array<{ label: string; value: WorkbenchThemeId; description: string }> = [
       {
+        value: 'warm',
+        label: t('workbench.settingsThemeWarm'),
+        description: t('workbench.settingsThemeWarmDescription'),
+      },
+      {
+        value: 'cool',
+        label: t('workbench.settingsThemeCool'),
+        description: t('workbench.settingsThemeCoolDescription'),
+      },
+      {
         value: 'light',
         label: t('workbench.settingsThemeLight'),
         description: t('workbench.settingsThemeLightDescription'),
       },
       {
-        value: 'classic',
-        label: t('workbench.settingsThemeClassic'),
-        description: t('workbench.settingsThemeClassicDescription'),
-      },
-      {
-        value: 'graphite',
-        label: t('workbench.settingsThemeGraphite'),
-        description: t('workbench.settingsThemeGraphiteDescription'),
-      },
-      {
-        value: 'darcula',
-        label: t('workbench.settingsThemeDarcula'),
-        description: t('workbench.settingsThemeDarculaDescription'),
+        value: 'dark',
+        label: t('workbench.settingsThemeDark'),
+        description: t('workbench.settingsThemeDarkDescription'),
       },
     ]
 
     return (
       <div className={styles.workbenchSettingsSectionPanel}>
-        <SettingRow
-          title={t('workbench.settingsTheme')}
-          description={t('workbench.settingsThemeDescription')}
-        >
+        <div className={styles.workbenchSettingsStackedField}>
+          <div className={styles.workbenchSettingsRowMeta}>
+            <Text className={styles.workbenchSettingsRowTitle}>{t('workbench.settingsTheme')}</Text>
+            <Text tone="caption" className={styles.workbenchSettingsRowDescription}>
+              {t('workbench.settingsThemeDescription')}
+            </Text>
+          </div>
           <div className={styles.workbenchSettingsThemeGrid}>
             {themeOptions.map((option) => (
               <button
@@ -534,10 +438,11 @@ export function WorkbenchSettingsDialog({
               </button>
             ))}
           </div>
-        </SettingRow>
+        </div>
         <SettingRow title={t('workbench.settingsDensity')}>
-          <NativeSelect<WorkbenchDensity>
-            ariaLabel={t('workbench.settingsDensity')}
+          <Select<WorkbenchDensity>
+            size="sm"
+            className={styles.workbenchSettingsSelectTrigger}
             value={preferences.density}
             options={[
               { value: 'compact', label: t('workbench.settingsDensityCompact') },
@@ -548,17 +453,34 @@ export function WorkbenchSettingsDialog({
           />
         </SettingRow>
         <SettingRow title={t('workbench.settingsAccent')}>
-          <NativeSelect<WorkbenchAccent>
-            ariaLabel={t('workbench.settingsAccent')}
+          <Select<WorkbenchAccent>
+            size="sm"
+            className={styles.workbenchSettingsSelectTrigger}
             value={preferences.accent}
             options={[
               { value: 'blue', label: t('workbench.settingsAccentBlue') },
               { value: 'teal', label: t('workbench.settingsAccentTeal') },
+              { value: 'green', label: t('workbench.settingsAccentGreen') },
               { value: 'amber', label: t('workbench.settingsAccentAmber') },
+              { value: 'orange', label: t('workbench.settingsAccentOrange') },
+              { value: 'rose', label: t('workbench.settingsAccentRose') },
               { value: 'violet', label: t('workbench.settingsAccentViolet') },
+              { value: 'slate', label: t('workbench.settingsAccentSlate') },
             ]}
             onChange={(accent) => onPreferencesChange({ accent })}
           />
+        </SettingRow>
+        <SettingRow title={t('workbench.settingsResetAppearance')}>
+          <IconButton
+            size="icon-sm"
+            variant="outline"
+            className={styles.workbenchSettingsSmallIconButton}
+            label={t('workbench.settingsResetAppearance')}
+            title={t('workbench.settingsResetAppearance')}
+            onClick={onResetPreferences}
+          >
+            <ArrowCounterClockwiseIcon size={14} />
+          </IconButton>
         </SettingRow>
       </div>
     )
@@ -603,76 +525,9 @@ export function WorkbenchSettingsDialog({
 
   function renderAiRulesSection(): ReactElement {
     const files = projectAiRules?.files ?? []
-    const hasNativeRulesFile = files.some(
-      (file) => file.relativePath === WORKBENCH_NATIVE_AI_RULES_PATH
-    )
 
     return (
       <div className={styles.workbenchSettingsSectionPanel}>
-        <div className={styles.workbenchSettingsAiRulesToolbar}>
-          <div className={styles.workbenchSettingsAiRulesProject}>
-            <Text className={styles.workbenchSettingsAiRulesProjectName}>
-              {project?.name ?? t('workbench.settingsAiRulesNoProject')}
-            </Text>
-            <Text tone="caption" className={styles.workbenchSettingsAiRulesProjectPath}>
-              {project?.rootPath ?? t('workbench.settingsAiRulesNoProjectDescription')}
-            </Text>
-          </div>
-          <div className={styles.workbenchSettingsAiRulesToolbarActions}>
-            <Button
-              size="sm"
-              variant="outline"
-              className={styles.workbenchSettingsInlineButton}
-              disabled={!project || isLoadingProjectAiRules}
-              onClick={() => void refreshProjectAiRules()}
-            >
-              <ArrowCounterClockwiseIcon size={14} />
-              {t('workbench.settingsAiRulesRefresh')}
-            </Button>
-            {!hasNativeRulesFile ? (
-              <Button
-                size="sm"
-                variant="outline"
-                className={styles.workbenchSettingsInlineButton}
-                disabled={!project || isCreatingProjectAiRulesFile}
-                onClick={() => void createProjectAiRulesFile()}
-              >
-                <PlusIcon size={14} />
-                {t('workbench.settingsAiRulesCreate')}
-              </Button>
-            ) : null}
-          </div>
-        </div>
-
-        {projectAiRulesError ? (
-          <div className={styles.workbenchSettingsWarning}>
-            <WarningCircleIcon size={15} />
-            <Text>{projectAiRulesError}</Text>
-          </div>
-        ) : null}
-
-        {projectAiRules ? (
-          <div className={styles.workbenchSettingsAiRulesSummary}>
-            <WorkbenchSettingsPill>
-              {t('workbench.settingsAiRulesLoaded', { count: String(files.length) })}
-            </WorkbenchSettingsPill>
-            {projectAiRules.truncatedFiles > 0 ? (
-              <WorkbenchSettingsPill tone="warning">
-                {t('workbench.settingsAiRulesTruncatedCount', {
-                  count: String(projectAiRules.truncatedFiles),
-                })}
-              </WorkbenchSettingsPill>
-            ) : null}
-            {projectAiRules.omittedFiles > 0 ? (
-              <WorkbenchSettingsPill tone="warning">
-                {t('workbench.settingsAiRulesOmittedCount', {
-                  count: String(projectAiRules.omittedFiles),
-                })}
-              </WorkbenchSettingsPill>
-            ) : null}
-          </div>
-        ) : null}
-
         {isLoadingProjectAiRules && !projectAiRules ? (
           <div className={styles.workbenchSettingsAiRulesEmpty}>
             <Text>{t('workbench.settingsAiRulesLoading')}</Text>
@@ -695,72 +550,6 @@ export function WorkbenchSettingsDialog({
     )
   }
 
-  function renderCodeGraphSection(): ReactElement {
-    const initialized = !!codeIndex?.initialized
-    const skipped = !!codeIndex?.skipped
-    const statusTone = initialized ? 'success' : skipped ? 'warning' : 'default'
-    const statusLabel = initialized
-      ? t('workbench.settingsCodeGraphReady')
-      : skipped
-        ? t('workbench.settingsCodeGraphSkipped')
-        : t('workbench.settingsCodeGraphNotBuilt')
-
-    return (
-      <div className={styles.workbenchSettingsSectionPanel}>
-        <SettingRow
-          title={t('workbench.settingsCodeGraphStatus')}
-          description={t('workbench.settingsCodeGraphStatusDescription')}
-        >
-          <WorkbenchSettingsPill tone={statusTone}>{statusLabel}</WorkbenchSettingsPill>
-        </SettingRow>
-
-        {codeIndex && (initialized || skipped) ? (
-          <div className={styles.workbenchSettingsAiRulesSummary}>
-            <WorkbenchSettingsPill>
-              {t('workbench.settingsCodeGraphFiles', { count: String(codeIndex.fileCount) })}
-            </WorkbenchSettingsPill>
-            <WorkbenchSettingsPill>
-              {t('workbench.settingsCodeGraphNodes', { count: String(codeIndex.nodeCount) })}
-            </WorkbenchSettingsPill>
-            <WorkbenchSettingsPill>
-              {t('workbench.settingsCodeGraphEdges', { count: String(codeIndex.edgeCount) })}
-            </WorkbenchSettingsPill>
-            {codeIndex.watching ? (
-              <WorkbenchSettingsPill tone="success">
-                {t('workbench.settingsCodeGraphWatching')}
-              </WorkbenchSettingsPill>
-            ) : null}
-          </div>
-        ) : null}
-
-        {codeIndex?.lastError ? (
-          <div className={styles.workbenchSettingsWarning}>
-            <WarningCircleIcon size={15} />
-            <Text>{codeIndex.lastError}</Text>
-          </div>
-        ) : null}
-
-        <SettingRow
-          title={t('workbench.settingsCodeGraphForceBuild')}
-          description={t('workbench.settingsCodeGraphForceBuildDescription')}
-        >
-          <Button
-            size="sm"
-            variant="outline"
-            className={styles.workbenchSettingsInlineButton}
-            disabled={!project || !onForceBuildCodeGraph || isBuildingCodeGraph}
-            onClick={() => onForceBuildCodeGraph?.()}
-          >
-            <GraphIcon size={14} />
-            {isBuildingCodeGraph
-              ? t('workbench.settingsCodeGraphBuilding')
-              : t('workbench.settingsCodeGraphForceBuildAction')}
-          </Button>
-        </SettingRow>
-      </div>
-    )
-  }
-
   function renderKeymapSection(): ReactElement {
     return (
       <div className={styles.workbenchSettingsSectionPanel}>
@@ -770,6 +559,18 @@ export function WorkbenchSettingsDialog({
             <Text>{t('workbench.settingsShortcutConflict')}</Text>
           </div>
         ) : null}
+        <SettingRow title={t('workbench.settingsResetKeymap')}>
+          <IconButton
+            size="icon-sm"
+            variant="outline"
+            className={styles.workbenchSettingsSmallIconButton}
+            label={t('workbench.settingsResetKeymap')}
+            title={t('workbench.settingsResetKeymap')}
+            onClick={onResetAllShortcuts}
+          >
+            <ArrowCounterClockwiseIcon size={14} />
+          </IconButton>
+        </SettingRow>
         <div className={styles.workbenchSettingsShortcutList}>
           {WORKBENCH_KEYBOARD_SHORTCUT_DEFINITIONS.map((definition) => {
             const shortcut = keymap[definition.action]
@@ -831,8 +632,9 @@ export function WorkbenchSettingsDialog({
           title={t('workbench.settingsWorkbenchLanguage')}
           description={t('workbench.settingsWorkbenchLanguageDescription')}
         >
-          <NativeSelect<AppLocale>
-            ariaLabel={t('workbench.settingsWorkbenchLanguage')}
+          <Select<AppLocale>
+            size="sm"
+            className={styles.workbenchSettingsSelectTrigger}
             value={locale}
             options={[
               { value: 'zh-CN', label: t('common.chinese') },
@@ -860,6 +662,10 @@ export function WorkbenchSettingsDialog({
         <div className={styles.workbenchSettingsPluginList}>
           {filteredPluginDescriptors.map((plugin) => {
             const installed = downloadedPluginIds.has(plugin.id)
+            const actionLabel = installed
+              ? `${t('workbench.settingsPluginInstalled')} · ${plugin.label}`
+              : `${t('workbench.settingsPluginInstall')} · ${plugin.label}`
+
             return (
               <div key={plugin.id} className={styles.workbenchSettingsPluginRow}>
                 <div className={styles.workbenchSettingsPluginIcon}>
@@ -873,51 +679,33 @@ export function WorkbenchSettingsDialog({
                 </div>
                 <div className={styles.workbenchSettingsPluginActions}>
                   {installed ? (
-                    <WorkbenchSettingsPill tone="success">
-                      <CheckCircleIcon size={13} />
-                      {t('workbench.settingsPluginInstalled')}
-                    </WorkbenchSettingsPill>
+                    <IconButton
+                      label={actionLabel}
+                      title={actionLabel}
+                      variant="ghost"
+                      size="icon-sm"
+                      disabled
+                      className={styles.workbenchSettingsPluginActionButton}
+                      data-installed="true"
+                    >
+                      <CheckCircleIcon size={16} weight="fill" />
+                    </IconButton>
                   ) : (
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      className={styles.workbenchSettingsInlineButton}
+                    <IconButton
+                      label={actionLabel}
+                      title={actionLabel}
+                      variant="ghost"
+                      size="icon-sm"
+                      className={styles.workbenchSettingsPluginActionButton}
                       onClick={() => installLanguagePlugin(plugin)}
                     >
-                      <DownloadSimpleIcon size={13} />
-                      {t('workbench.settingsPluginInstall')}
-                    </Button>
+                      <DownloadSimpleIcon size={16} />
+                    </IconButton>
                   )}
                 </div>
               </div>
             )
           })}
-        </div>
-        <div className={styles.workbenchSettingsRemotePlugins}>
-          <div className={styles.workbenchSettingsSubHeader}>
-            <Text className={styles.workbenchSettingsSubTitle}>
-              {t('workbench.settingsRemotePlugins')}
-            </Text>
-            <WorkbenchSettingsPill>
-              {t('workbench.settingsRemotePluginsFuture')}
-            </WorkbenchSettingsPill>
-          </div>
-          {RemotePluginPreview.map((plugin) => (
-            <div key={plugin.id} className={styles.workbenchSettingsPluginRow}>
-              <div className={styles.workbenchSettingsPluginIcon}>
-                <PlugsConnectedIcon size={15} />
-              </div>
-              <div className={styles.workbenchSettingsPluginMeta}>
-                <Text className={styles.workbenchSettingsPluginName}>{plugin.label}</Text>
-                <Text tone="caption" className={styles.workbenchSettingsPluginDescription}>
-                  {plugin.meta}
-                </Text>
-              </div>
-              <Button size="sm" variant="ghost" disabled>
-                {t('workbench.settingsPluginBrowse')}
-              </Button>
-            </div>
-          ))}
         </div>
       </div>
     )
@@ -943,28 +731,6 @@ export function WorkbenchSettingsDialog({
             onChange={(event) => onProjectGitSshKeyPathChange(event.currentTarget.value)}
           />
         </SettingRow>
-        <SettingRow title={t('workbench.settingsResetAppearance')}>
-          <Button
-            size="sm"
-            variant="outline"
-            className={styles.workbenchSettingsInlineButton}
-            onClick={onResetPreferences}
-          >
-            <ArrowCounterClockwiseIcon size={14} />
-            {t('workbench.settingsReset')}
-          </Button>
-        </SettingRow>
-        <SettingRow title={t('workbench.settingsResetKeymap')}>
-          <Button
-            size="sm"
-            variant="outline"
-            className={styles.workbenchSettingsInlineButton}
-            onClick={onResetAllShortcuts}
-          >
-            <ArrowCounterClockwiseIcon size={14} />
-            {t('workbench.settingsReset')}
-          </Button>
-        </SettingRow>
       </div>
     )
   }
@@ -980,9 +746,6 @@ export function WorkbenchSettingsDialog({
       case 'ai-rules': {
         return renderAiRulesSection()
       }
-      case 'code-graph': {
-        return renderCodeGraphSection()
-      }
       case 'keymap': {
         return renderKeymapSection()
       }
@@ -997,8 +760,6 @@ export function WorkbenchSettingsDialog({
       }
     }
   }
-
-  const activeSectionMeta = sections.find((section) => section.id === activeSection) ?? sections[0]
 
   return (
     <div
@@ -1016,21 +777,13 @@ export function WorkbenchSettingsDialog({
       >
         <header className={styles.workbenchSettingsHeader}>
           <div className={styles.workbenchSettingsTitleGroup}>
-            <span className={styles.workbenchSettingsTitleIcon}>
-              <GearSixIcon size={17} />
-            </span>
-            <div>
-              <Title
-                level={4}
-                className={styles.workbenchSettingsTitle}
-                id="workbench-settings-title"
-              >
-                {t('workbench.settingsTitle')}
-              </Title>
-              <Text tone="caption" className={styles.workbenchSettingsSubtitle}>
-                {activeSectionMeta.label}
-              </Text>
-            </div>
+            <Title
+              level={4}
+              className={styles.workbenchSettingsTitle}
+              id="workbench-settings-title"
+            >
+              {t('workbench.settingsTitle')}
+            </Title>
           </div>
           <IconButton
             variant="ghost"
@@ -1048,22 +801,6 @@ export function WorkbenchSettingsDialog({
             className={styles.workbenchSettingsSidebar}
             aria-label={t('workbench.settingsTitle')}
           >
-            <div className={styles.workbenchSettingsProjectContext}>
-              <span className={styles.workbenchSettingsProjectContextIcon}>
-                <FolderIcon size={15} />
-              </span>
-              <div className={styles.workbenchSettingsProjectContextCopy}>
-                <Text className={styles.workbenchSettingsProjectContextLabel}>
-                  {t('workbench.settingsProjectContext')}
-                </Text>
-                <Text className={styles.workbenchSettingsProjectContextName}>
-                  {project?.name ?? t('workbench.settingsProjectContextNoProject')}
-                </Text>
-                <Text tone="caption" className={styles.workbenchSettingsProjectContextPath}>
-                  {project?.rootPath ?? t('workbench.settingsProjectContextNoProjectDescription')}
-                </Text>
-              </div>
-            </div>
             {sections.map((section) => (
               <button
                 key={section.id}
@@ -1072,7 +809,6 @@ export function WorkbenchSettingsDialog({
                 data-active={activeSection === section.id ? 'true' : 'false'}
                 onClick={() => setActiveSection(section.id)}
               >
-                {section.icon}
                 <span className={styles.workbenchSettingsNavCopy}>
                   <span className={styles.workbenchSettingsNavLabel}>{section.label}</span>
                   <span className={styles.workbenchSettingsNavDescription}>
@@ -1082,22 +818,7 @@ export function WorkbenchSettingsDialog({
               </button>
             ))}
           </nav>
-          <section className={styles.workbenchSettingsContent}>
-            <div className={styles.workbenchSettingsContentHeader}>
-              <span className={styles.workbenchSettingsContentHeaderIcon}>
-                {activeSectionMeta.icon}
-              </span>
-              <div className={styles.workbenchSettingsContentHeaderCopy}>
-                <Text className={styles.workbenchSettingsContentTitle}>
-                  {activeSectionMeta.label}
-                </Text>
-                <Text tone="caption" className={styles.workbenchSettingsContentDescription}>
-                  {activeSectionMeta.description}
-                </Text>
-              </div>
-            </div>
-            {renderActiveSection()}
-          </section>
+          <section className={styles.workbenchSettingsContent}>{renderActiveSection()}</section>
         </div>
       </div>
     </div>

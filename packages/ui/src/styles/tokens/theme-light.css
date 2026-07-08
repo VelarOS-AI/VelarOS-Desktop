@@ -77,7 +77,7 @@
   --control-themed-open-bg: color-mix(in srgb, var(--primary) 9%, var(--color-white));
   --control-themed-disabled-bg: color-mix(in srgb, var(--primary) 3%, var(--color-white));
   --control-themed-border: color-mix(in srgb, var(--primary) 14%, rgba(15, 15, 15, 0.08));
-  --chat-user-bubble-bg: color-mix(in srgb, var(--primary) 6%, var(--color-white));
+  --chat-user-bubble-bg: color-mix(in srgb, var(--primary) 4%, var(--color-white));
   --memory-accent-rgb: var(--primary-rgb);
   --memory-accent-contrast-rgb: var(--primary-rgb);
   --memory-accent: rgb(var(--memory-accent-rgb));
@@ -86,7 +86,7 @@
   --shell-sidebar-bg: rgba(255, 255, 255, 0.28);
   --shell-sidebar-border: rgba(15, 15, 15, 0.028);
   --shell-sidebar-hover-bg: color-mix(in srgb, var(--primary) 6%, transparent);
-  --shell-sidebar-active-bg: color-mix(in srgb, var(--primary) 7%, transparent);
+  --shell-sidebar-active-bg: color-mix(in srgb, var(--primary) 5%, transparent);
   --shell-sidebar-backdrop-filter: blur(26px) saturate(1.12);
   --shell-sidebar-shadow:
     inset -1px 0 0 rgba(255, 255, 255, 0.42), 1px 0 18px rgba(15, 15, 15, 0.035);

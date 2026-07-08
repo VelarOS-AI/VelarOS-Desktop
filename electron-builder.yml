@@ -1,0 +1,101 @@
+# electron-builder 打包配置。
+# 产物结构约定见各 *Resolver.ts：运行时资源在 <Resources>/<tool>/，
+# 即由 extraResources 把 out/resources/* 平铺进 Contents/Resources/*。
+appId: com.velaros.desktop
+productName: VelarOS
+copyright: Copyright © 2026 VelarOS
+
+# electron-vite 产物在 out/；主进程入口是 package.json 的 main。
+directories:
+  output: release
+  buildResources: build
+
+# 只把编译产物与 package.json 打进 asar；node_modules 的生产依赖由
+# electron-builder 依赖图自动纳入（已把 @lancedb/lancedb、gpt-tokenizer 提为直接依赖，
+# 否则作为被 bundle 的 workspace 包的传递依赖会被漏掉）。
+files:
+  - out/**
+  - package.json
+  - '!**/*.map'
+  - '!**/*.ts'
+  - '!**/*.tsbuildinfo'
+  # codegraph 平台包(~122M)不进 node_modules：运行时只用 require.resolve(可容错)，
+  # 找不到会回落到下面 extraResources 里那份真实路径的 codegraph（spawn 需要真实路径，
+  # asar 内的二进制无法 spawn）。避免同一套二进制打两份。
+  - '!node_modules/@colbymchenry/**'
+  # pdfjs 内嵌的 @napi-rs/canvas(0.1.100,~25M skia)不打包：本项目只用 pdfjs 提取文本、
+  # 不做 Node 端页面渲染，这份 canvas 运行时永不加载；即便将来触发渲染，node 解析也会
+  # 冒泡到顶层已打包的 @napi-rs/canvas(1.0.0)。只保留顶层一份，避免重复维护。
+  - '!node_modules/pdfjs-dist/node_modules/@napi-rs/**'
+
+# 各工具的原生二进制 / venv 通过 extraResources 平铺进 Contents/Resources，
+# 与 CodeGraphBinaryResolver / ComputerHelperResolver / markitdownResolver /
+# CloakBrowserRuntimeResolver 期望的 <resourcesPath>/<tool>/ 布局一致。
+#
+# codegraph(~197M) 与 markitdown(~394M) 改为「按需下载」，不打进发布包：
+# 首次用到该功能时由 AppResourcePluginInstaller 从 GitHub Releases（或
+# VELAROS_PLUGIN_ARTIFACT_BASE）拉取，装到用户数据目录，resolver 即时点亮，无需重启。
+# 缺失时 resolver 返回 null，能力优雅关闭、不崩。cloakbrowser(17M)/computer-use 仍内置。
+# ⚠️ 发布前务必先 `bun run plugins:archive` 生成 dist-plugins/* 并上传到 Releases，
+#    否则用户点安装会因 manifest/产物缺失而失败。
+extraResources:
+  - from: out/resources
+    to: .
+    filter:
+      - '**/*'
+      - '!codegraph/**'
+      - '!markitdown/**'
+
+# 原生模块（含 .node）不能从 asar 内 dlopen/exec，必须解包到 app.asar.unpacked。
+asar: true
+asarUnpack:
+  - '**/*.node'
+  - node_modules/better-sqlite3/**
+  - node_modules/@napi-rs/**
+  - node_modules/@lancedb/**
+  - node_modules/fsevents/**
+
+mac:
+  category: public.app-category.developer-tools
+  target:
+    - target: dmg
+      arch:
+        - arm64
+    - target: zip
+      arch:
+        - arm64
+  # 无 Apple 开发者证书：identity 置空 = ad-hoc 签名（Apple 芯片启动所必需），
+  # 但未做 notarization，用户首次打开需手动放行（见 README 打包说明）。
+  identity: null
+  hardenedRuntime: false
+  gatekeeperAssess: false
+
+dmg:
+  title: ${productName}
+  # 简单拖拽安装布局。
+  contents:
+    - x: 130
+      y: 220
+    - x: 410
+      y: 220
+      type: link
+      path: /Applications
+
+win:
+  target:
+    - target: nsis
+      arch:
+        - x64
+  # 无代码签名证书：产物未签名，用户会看到 SmartScreen 提示，仍可运行。
+
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+
+linux:
+  target:
+    - target: AppImage
+      arch:
+        - x64
+  category: Development

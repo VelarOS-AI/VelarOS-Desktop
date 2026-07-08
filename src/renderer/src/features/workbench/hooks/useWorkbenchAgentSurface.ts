@@ -1,5 +1,8 @@
-import { useEffect, useRef } from 'react'
+import { useCallback, useEffect, useMemo, useRef } from 'react'
 
+import { WorkspaceRootSource, WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
+import type { ChatComposerSubmission } from '@hooks/chat/runtime/models/chatTypes'
+import type { WorkspaceRootEntry } from '@velaros/core/types'
 import {
   useAgentSurfaceRuntimeContext,
   useAgentSurfaceSessionFromRuntimeContext,
@@ -15,6 +18,34 @@ interface UseWorkbenchAgentSurfaceWorkspaceSyncParams {
   projectRoot: string
   workspace: ReturnType<typeof useSessionWorkspace>
   sessionId: string
+}
+
+function buildWorkbenchConversationWorkspaceRoots(
+  projectRoot: string,
+  roots: readonly WorkspaceRootEntry[] = []
+): WorkspaceRootEntry[] {
+  const normalizedProjectRoot = projectRoot.trim()
+  if (!normalizedProjectRoot) return [...roots]
+
+  let hasProjectRoot = false
+  const nextRoots = roots.map((root) => {
+    const active = root.path === normalizedProjectRoot
+    hasProjectRoot ||= active
+    return root.active === active ? root : { ...root, active }
+  })
+
+  if (hasProjectRoot) return nextRoots
+
+  return [
+    {
+      path: normalizedProjectRoot,
+      active: true,
+      exists: true,
+      removable: false,
+      source: WorkspaceRootSource.Project,
+    },
+    ...nextRoots.map((root) => (root.active ? { ...root, active: false } : root)),
+  ]
 }
 
 function useWorkbenchAgentSurfaceWorkspaceSync({
@@ -90,25 +121,51 @@ export function useWorkbenchAgentSurface({
   projectRoot,
   composerPlaceholder,
 }: UseWorkbenchAgentSurfaceParams): ReturnType<typeof useAgentSurfaceSessionFromRuntimeContext> {
+  const normalizedProjectRoot = projectRoot.trim()
   const runtimeContext = useAgentSurfaceRuntimeContext({})
   const workspace = useSessionWorkspace(
     runtimeContext.chatRuntime.currentSession.id,
     runtimeContext.workspaceRefreshKey
   )
+  const workbenchSendMessage = useCallback(
+    async (submission: ChatComposerSubmission): Promise<void> =>
+      runtimeContext.chatRuntime.sendMessage({
+        ...submission,
+        space: WorkspaceSpaceKind.Project,
+        pureChatMode: false,
+        workspaceRootOverride: normalizedProjectRoot,
+      }),
+    [normalizedProjectRoot, runtimeContext.chatRuntime.sendMessage]
+  )
+  const workbenchRuntimeContext = {
+    ...runtimeContext,
+    chatRuntime: {
+      ...runtimeContext.chatRuntime,
+      sendMessage: workbenchSendMessage,
+    },
+  }
+  const conversationWorkspaceRoots = useMemo(
+    () =>
+      buildWorkbenchConversationWorkspaceRoots(
+        normalizedProjectRoot,
+        workspace.overview?.workspaceRoots
+      ),
+    [normalizedProjectRoot, workspace.overview?.workspaceRoots]
+  )
 
   useWorkbenchAgentSurfaceWorkspaceSync({
-    projectRoot,
+    projectRoot: normalizedProjectRoot,
     workspace,
     sessionId: runtimeContext.chatRuntime.currentSession.id,
   })
 
   return useAgentSurfaceSessionFromRuntimeContext({
-    runtimeContext,
+    runtimeContext: workbenchRuntimeContext,
     agentSurfaceId: 'workbench-ai',
     composerPlaceholder,
     conversationWorkspace: {
-      activeWorkspaceRoot: toNullable(workspace.overview?.activeWorkspaceRoot),
-      workspaceRoots: workspace.overview?.workspaceRoots ?? [],
+      activeWorkspaceRoot: toNullable(normalizedProjectRoot),
+      workspaceRoots: conversationWorkspaceRoots,
     },
   })
 }

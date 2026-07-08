@@ -1052,6 +1052,10 @@ export interface ChatFolderRegistryEntry {
   titleManuallyEdited: boolean
   isPinned: boolean
   sidebarOrder: Nullable<number>
+  surfaceScope: Nullable<{
+    surface: 'workbench'
+    projectRoot: string
+  }>
   createdAt: number
   updatedAt: number
   /** 成员会话 id（每个成员一个固定工作区）。 */

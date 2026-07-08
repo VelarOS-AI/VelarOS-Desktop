@@ -1,9 +1,4 @@
-import {
-  type ReactElement,
-  useEffect,
-  useRef,
-  useState,
-} from 'react'
+import { type ReactElement, useEffect, useRef, useState } from 'react'
 import { FileIcon } from '@phosphor-icons/react'
 
 import { AppError } from '@velaros/core/error'
@@ -154,7 +149,7 @@ export function ChatSystemWorkspaceStage({
   return (
     <div
       className={`${chatStyles.systemFileStage} ${workbenchStyles.workbenchShell} ${workbenchStyles.embeddedKernelRoot}`}
-      data-workbench-theme="classic"
+      data-workbench-theme="cool"
       data-workbench-density="compact"
     >
       <section className={`${chatStyles.systemFilePreview} ${workbenchStyles.ideMainPane}`}>
@@ -167,9 +162,10 @@ export function ChatSystemWorkspaceStage({
           <EditorPanel
             chrome={SystemWorkspaceEditorChrome}
             showTopBar={false}
-            workbenchTheme="classic"
+            workbenchTheme="cool"
             workbenchProject={{
-              name: activeTab?.projectRoot || activeTab?.sourceLabel || activeTab?.path || sessionId,
+              name:
+                activeTab?.projectRoot || activeTab?.sourceLabel || activeTab?.path || sessionId,
               rootPath: activeTab?.projectRoot ?? '',
             }}
             workbenchEditor={{

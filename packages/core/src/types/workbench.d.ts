@@ -60,6 +60,8 @@ export interface WorkbenchIndexProjectResult {
 }
 export interface WorkbenchStartProjectAiIndexRequest extends WorkbenchIndexProjectRequest {
     force?: boolean;
+    /** 只在已有健康 CodeGraph 索引时排增量同步；没有索引时不触发首次构建。 */
+    syncOnlyIfIndexed?: boolean;
     /**
      * 强制构建 CodeGraph，绕过「项目完整性检查」的默认跳过。
      *
@@ -70,6 +72,8 @@ export interface WorkbenchStartProjectAiIndexRequest extends WorkbenchIndexProje
 export interface WorkbenchStartProjectAiIndexResult {
     projectIndex: WorkbenchIndexProjectResult;
     status: WorkbenchProjectAiIndexStatus;
+    /** true 表示主进程已接收构建请求，项目扫描和 CodeGraph 构建会在后台继续。 */
+    scheduled?: boolean;
 }
 export type WorkbenchProjectAiIndexState = 'indexing' | 'ready' | 'not-indexed' | 'failed';
 export type WorkbenchProjectAiIndexPhase = 'not-indexed' | 'scanning-project' | 'building-codegraph' | 'syncing-knowledge' | 'writing-memory' | 'ready' | 'failed';

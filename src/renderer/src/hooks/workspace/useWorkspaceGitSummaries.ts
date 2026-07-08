@@ -51,6 +51,7 @@ function isForcedGitSummariesRefresh(reason: WorkspaceGitSummariesRefreshReason)
     reason === 'manual' ||
     reason === 'mount' ||
     reason === 'session-workspace-changed' ||
+    reason === 'workspace-bound' ||
     reason === 'refresh-key' ||
     reason === 'git-action'
   )
@@ -66,9 +67,9 @@ export function useWorkspaceGitSummaries(
 ): UseWorkspaceGitSummariesResult {
   const enabled = options.enabled ?? true
   const refreshKey = options.refreshKey
-  const refreshOnMount = options.refreshOnMount ?? false
-  const watchFileChanges = options.watchFileChanges ?? false
-  const watchSessionWorkspace = options.watchSessionWorkspace ?? false
+  const refreshOnMount = !!options.refreshOnMount
+  const watchFileChanges = !!options.watchFileChanges
+  const watchSessionWorkspace = !!options.watchSessionWorkspace
   const { abandonInFlightRequests, completeIfActive, inFlightRef, isActive, start } =
     useMonotonicAsyncRequest()
   const timers = useTimerScope('useWorkspaceGitSummaries')

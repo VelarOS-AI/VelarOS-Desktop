@@ -2,6 +2,7 @@ import { resolve } from 'node:path'
 
 import {
   type CodeGraphViewRequest,
+  type CodeIndexStatus,
   type CodeIntelligenceConfig,
   type CodeIntelligenceHostApi,
   type CodeProjectInput,
@@ -66,6 +67,20 @@ class CodeIntelligenceService implements CodeIntelligenceHostApi {
 
   public async getStatus(input: CodeProjectInput) {
     return this.getProvider(input.projectRoot).getStatus(input)
+  }
+
+  public async restoreProjectFromExistingIndex(input: CodeProjectInput): Promise<CodeIndexStatus> {
+    if (!this.available) {
+      throw codeIntelligenceError('provider-unavailable', '代码智能不可用。')
+    }
+    const key = resolve(input.projectRoot)
+    const status = await this.getProvider(input.projectRoot).getStatus(input)
+    if (status.healthy) {
+      this.enabledProjects.add(key)
+    } else {
+      this.enabledProjects.delete(key)
+    }
+    return status
   }
 
   public async syncProject(input: CodeProjectInput) {

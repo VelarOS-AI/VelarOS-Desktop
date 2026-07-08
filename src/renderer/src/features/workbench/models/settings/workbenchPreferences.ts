@@ -4,9 +4,17 @@ import { createLocalStorageJsonStore, type StorageLike } from '@utils/storage'
 
 const log = Log.tag('workbench-preferences')
 
-export type WorkbenchThemeId = 'light' | 'classic' | 'graphite' | 'darcula'
+export type WorkbenchThemeId = 'warm' | 'cool' | 'light' | 'dark'
 export type WorkbenchDensity = 'compact' | 'balanced' | 'comfortable'
-export type WorkbenchAccent = 'blue' | 'teal' | 'amber' | 'violet'
+export type WorkbenchAccent =
+  | 'blue'
+  | 'teal'
+  | 'green'
+  | 'amber'
+  | 'orange'
+  | 'rose'
+  | 'violet'
+  | 'slate'
 
 export interface WorkbenchPreferences {
   accent: WorkbenchAccent
@@ -39,9 +47,18 @@ export const DEFAULT_WORKBENCH_PROJECT_GIT_SETTINGS: WorkbenchProjectGitSettings
   gitSshKeyPath: '',
 }
 
-const WorkbenchThemes = new Set<WorkbenchThemeId>(['light', 'classic', 'graphite', 'darcula'])
+const WorkbenchThemes = new Set<WorkbenchThemeId>(['warm', 'cool', 'light', 'dark'])
 const WorkbenchDensities = new Set<WorkbenchDensity>(['compact', 'balanced', 'comfortable'])
-const WorkbenchAccents = new Set<WorkbenchAccent>(['blue', 'teal', 'amber', 'violet'])
+const WorkbenchAccents = new Set<WorkbenchAccent>([
+  'blue',
+  'teal',
+  'green',
+  'amber',
+  'orange',
+  'rose',
+  'violet',
+  'slate',
+])
 
 function clampNumber(value: any, min: number, max: number, fallback: number): number {
   if (!isFiniteNumber(value)) return fallback
@@ -51,6 +68,19 @@ function clampNumber(value: any, min: number, max: number, fallback: number): nu
 
 function normalizeChoice<T extends string>(value: any, allowed: ReadonlySet<T>, fallback: T): T {
   return isString(value) && allowed.has(value as T) ? (value as T) : fallback
+}
+
+function normalizeWorkbenchThemeChoice(value: any): WorkbenchThemeId {
+  switch (value) {
+    case 'classic':
+      return 'cool'
+    case 'graphite':
+      return 'light'
+    case 'darcula':
+      return 'dark'
+  }
+
+  return normalizeChoice(value, WorkbenchThemes, DEFAULT_WORKBENCH_PREFERENCES.theme)
 }
 
 export function normalizeWorkbenchPreferences(
@@ -79,11 +109,7 @@ export function normalizeWorkbenchPreferences(
       28,
       DEFAULT_WORKBENCH_PREFERENCES.editorLineHeight
     ),
-    theme: normalizeChoice(
-      preferences?.theme,
-      WorkbenchThemes,
-      DEFAULT_WORKBENCH_PREFERENCES.theme
-    ),
+    theme: normalizeWorkbenchThemeChoice(preferences?.theme),
   }
 }
 

@@ -28,7 +28,6 @@ export interface WorkbenchProblemLocation {
   /** TypeScript diagnostic code when available (e.g. 2552). */
   code?: number
   isUnused?: boolean
-  isSpelling?: boolean
 }
 
 export interface WorkbenchProblemFileGroup {
@@ -208,7 +207,7 @@ export function buildWorkbenchDiagnosticProblemId(
 
 export function formatWorkbenchProblemDisplayMessage(problem: WorkbenchProblemLocation): string {
   const message = problem.excerpt.trim()
-  if (problem.code == null) return message
+  if (!isPresent(problem.code)) return message
 
   const codePrefix = `TS${problem.code}:`
   if (message.startsWith(codePrefix)) return message
@@ -383,9 +382,18 @@ function mapLanguageServiceDiagnosticSeverity(
   diagnostic: Pick<WorkbenchLanguageServiceDiagnostic, 'severity' | 'code'>
 ): WorkbenchProblemLocationSeverity {
   if (isWorkbenchUnusedVariableDiagnosticCode(diagnostic.code)) return 'warning'
-  if (diagnostic.severity === 'error') return 'error'
-  if (diagnostic.severity === 'warning') return 'warning'
-  return 'hint'
+
+  switch (diagnostic.severity) {
+    case 'error': {
+      return 'error'
+    }
+    case 'warning': {
+      return 'warning'
+    }
+    default: {
+      return 'hint'
+    }
+  }
 }
 
 function buildLanguageServiceProblemLocations({
@@ -412,7 +420,6 @@ function buildLanguageServiceProblemLocations({
         source: 'editor',
         code: diagnostic.code,
         isUnused: isWorkbenchUnusedVariableDiagnosticCode(diagnostic.code),
-        isSpelling: diagnostic.source === 'spellcheck',
       })
     }
   }

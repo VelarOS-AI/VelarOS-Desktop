@@ -90,6 +90,7 @@ export function StandaloneWorkbenchPagePresentation(): ReactElement {
     handleRepositoryChanged,
     handleWorkbenchChatFileChangeOpen,
     handleWorkbenchChatFileChangesReview,
+    handleWorkbenchChatWorkspacePathOpen,
     toggleBottomTool,
     skipProjectAiIndex,
     startProjectAiIndex,
@@ -242,6 +243,7 @@ export function StandaloneWorkbenchPagePresentation(): ReactElement {
                   onReviewFileChanges={(entries) =>
                     void handleWorkbenchChatFileChangesReview(entries)
                   }
+                  onOpenWorkspacePath={(path) => void handleWorkbenchChatWorkspacePathOpen(path)}
                 />
               </div>
             ) : null}
@@ -354,7 +356,7 @@ export function StandaloneWorkbenchPagePresentation(): ReactElement {
           skipped={projectAiIndexSkipped}
           isStarting={workbench.isStartingProjectAiIndex}
           onOpenChange={setAiIndexDetailsOpen}
-          onStartProjectAiIndex={startProjectAiIndex}
+          onStartProjectAiIndex={() => void workbench.startProjectAiIndex(true, true)}
         />
         <CodeGraphDialog
           open={codeGraphOpen}
@@ -411,9 +413,6 @@ export function StandaloneWorkbenchPagePresentation(): ReactElement {
                 }
               : null
           }
-          codeIndex={workbench.projectAiIndexStatus?.codeIndex}
-          isBuildingCodeGraph={workbench.isStartingProjectAiIndex}
-          onForceBuildCodeGraph={() => void workbench.startProjectAiIndex(true, true)}
           onCreateProjectAiRulesFile={createProjectAiRulesFile}
           onOpenProjectFile={(path) => void workbench.selectFile(path)}
           onOpenChange={setSettingsOpen}

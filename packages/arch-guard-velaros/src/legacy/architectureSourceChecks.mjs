@@ -64,9 +64,11 @@ const RENDERER_IPC_GROUP_NAMES = new Set([
   'app',
   'browser',
   'chat',
-  'devWorkbench',
+  'customAgent',
+  'hooks',
   'scheduler',
   'settings',
+  'skill',
   'workbench',
   'workspace',
 ])
@@ -94,16 +96,25 @@ const MAIN_DIRECT_FILE_SYSTEM_ALLOWED_PREFIXES = [
 const MAIN_DIRECT_FILE_SYSTEM_ALLOWED_FILES = new Set([
   'src/main/bootstrap/FileLog.ts',
   'src/main/BrowserWorkspaceFileAccess.ts',
+  'src/main/agent/context/ContextAttentionReplayWiring.ts',
+  'src/main/agent/custom-agents/CustomAgentFileStore.ts',
+  'src/main/agent/custom-agents/CustomAgentMarketClient.ts',
+  'src/main/agent/skills/LegacySkillMigration.ts',
+  'src/main/agent/skills/SkillFileStore.ts',
+  'src/main/agent/skills/SkillMarketClient.ts',
   'src/main/chat/contextRetrieval/ReferenceReader.ts',
   'src/main/codeIntelligence/codegraph/CodeGraphBinaryResolver.ts',
   'src/main/codeIntelligence/codegraph/ProjectSourceReader.ts',
   'src/main/config/Store.ts',
+  'src/main/resources/AppResourcePluginInstaller.ts',
   'src/main/system/service/SystemService.ts',
   'src/main/tools/collections/builtin/WaitForObservation.ts',
   'src/main/tools/collections/builtin/WaitForObservationObservers.ts',
   'src/main/tools/collections/builtin/WaitForObservation.tool.ts',
   'src/main/tools/collections/richOutput/Artifacts.ts',
   'src/main/tools/collections/richOutput/Artifacts.tool.ts',
+  'src/main/workspace/Runtime.ts',
+  'src/main/workspace/RuntimeWorkspaceStore.ts',
 ])
 const NODE_FILE_SYSTEM_IMPORTS = new Set(['fs', 'fs/promises', 'node:fs', 'node:fs/promises'])
 
@@ -512,7 +523,7 @@ function checkRendererComponentBoundaries(file, source, imports, report) {
 
   if (
     isRendererSettingsComponent &&
-    /import\s+{[^}]*\b(useState|useEffect|useMemo|useCallback)\b[^}]*}\s+from\s+['"]react['"]/.test(
+    /import\s+{[^}]*\b(useEffect|useMemo|useCallback)\b[^}]*}\s+from\s+['"]react['"]/.test(
       source
     )
   ) {

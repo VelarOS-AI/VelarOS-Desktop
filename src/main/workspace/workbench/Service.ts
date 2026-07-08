@@ -51,6 +51,7 @@ import type {
   WorkbenchTerminalStartResult,
   WorkbenchTerminalStopRequest,
 } from '@velaros/core/types'
+import { TimerScope } from '@velaros/core/utils/TimerScope'
 
 import type { WorkspaceCollaborationCoordinator } from '../collaboration'
 import type { WorkspaceAgentSignalsCoordinator } from '../domain/signals'
@@ -68,6 +69,7 @@ import type { ProjectMemoryLifecycle } from './ProjectMemoryLifecycle'
 class WorkbenchService {
   private readonly parts: WorkbenchParts
   private readonly projectAiRulesPrompt = new ProjectAiRulesPrompt()
+  private readonly timers = new TimerScope({ name: 'WorkbenchService' })
 
   constructor(
     private readonly workspaceAgentSignals: WorkspaceAgentSignalsCoordinator,
@@ -104,18 +106,30 @@ class WorkbenchService {
   public async startProjectAiIndex(
     request: WorkbenchStartProjectAiIndexRequest
   ): Promise<WorkbenchStartProjectAiIndexResult> {
-    const projectIndex = await this.parts.search.indexProject(request)
-    this.projectMemoryLifecycle.scheduleProjectIndex(projectIndex, {
-      force: !!request.force,
-      forceCodeGraph: !!request.forceCodeGraph,
-    })
-    const status = await this.getProjectAiIndexStatus({
+    const currentStatus = await this.getProjectAiIndexStatus({
       projectRoot: request.projectRoot,
     })
+    if (this.canSyncExistingCodeGraph(currentStatus)) {
+      this.projectMemoryLifecycle.scheduleProjectCodeGraphSync(currentStatus.projectRoot)
+      return {
+        projectIndex: this.createScheduledProjectIndexResult(request, currentStatus),
+        status: currentStatus,
+        scheduled: true,
+      }
+    }
+    if (request.syncOnlyIfIndexed) return {
+        projectIndex: this.createScheduledProjectIndexResult(request, currentStatus),
+        status: currentStatus,
+        scheduled: false,
+      }
+
+    const status = await this.projectMemoryLifecycle.beginProjectIndex(request.projectRoot)
+    this.runProjectAiIndexInBackground(request)
 
     return {
-      projectIndex,
+      projectIndex: this.createScheduledProjectIndexResult(request, status),
       status,
+      scheduled: true,
     }
   }
 
@@ -156,41 +170,68 @@ class WorkbenchService {
     return this.projectMemoryLifecycle.getCodeGraph(request)
   }
 
+  private runProjectAiIndexInBackground(request: WorkbenchStartProjectAiIndexRequest): void {
+    this.timers.after(0, () => {
+      void this.parts.search.indexProject(request)
+        .then((projectIndex) => {
+          this.projectMemoryLifecycle.scheduleProjectIndex(projectIndex, {
+            force: !!request.force,
+            forceCodeGraph: !!request.forceCodeGraph,
+          })
+        })
+        .catch((error) => {
+          void this.projectMemoryLifecycle.failProjectIndex(request.projectRoot, error)
+        })
+    })
+  }
+
+  private createScheduledProjectIndexResult(
+    request: WorkbenchStartProjectAiIndexRequest,
+    status: WorkbenchProjectAiIndexStatus
+  ): WorkbenchIndexProjectResult {
+    return {
+      projectRoot: status.projectRoot,
+      path: request.path ?? '.',
+      files: [],
+      scannedFiles: status.scannedFiles,
+      skippedFiles: status.skippedFiles,
+      truncated: false,
+    }
+  }
+
+  private canSyncExistingCodeGraph(status: WorkbenchProjectAiIndexStatus): boolean {
+    return status.status === 'ready' && !!status.codeIndex?.initialized
+  }
+
   public async saveFile(request: WorkbenchSaveFileRequest): Promise<WorkbenchSaveFileResult> {
     // 保存文件走冲突检查，避免覆盖掉编辑器外部的改动。
     const result = await this.parts.files.saveFile(request)
-    this.scheduleProjectCodeGraphSync(result.projectRoot)
     return result
   }
 
   public saveFileSync(request: WorkbenchSaveFileRequest): WorkbenchSaveFileResult {
     // beforeunload 兜底路径：同步落盘，仍走同样的冲突检查。
     const result = this.parts.files.saveFileSync(request)
-    this.scheduleProjectCodeGraphSync(result.projectRoot)
     return result
   }
 
   public async createEntry(request: WorkbenchCreateEntryRequest): Promise<WorkbenchEntryMutationResult> {
     const result = await this.parts.files.createEntry(request)
-    this.scheduleProjectCodeGraphSync(result.projectRoot)
     return result
   }
 
   public async renameEntry(request: WorkbenchRenameEntryRequest): Promise<WorkbenchEntryMutationResult> {
     const result = await this.parts.files.renameEntry(request)
-    this.scheduleProjectCodeGraphSync(result.projectRoot)
     return result
   }
 
   public async moveEntry(request: WorkbenchMoveEntryRequest): Promise<WorkbenchMoveEntryResult> {
     const result = await this.parts.files.moveEntry(request)
-    this.scheduleProjectCodeGraphSync(result.projectRoot)
     return result
   }
 
   public async deleteEntry(request: WorkbenchDeleteEntryRequest): Promise<WorkbenchDeleteEntryResult> {
     const result = await this.parts.files.deleteEntry(request)
-    this.scheduleProjectCodeGraphSync(result.projectRoot)
     return result
   }
 
@@ -310,9 +351,6 @@ class WorkbenchService {
     await this.parts.terminal.closeAllSessions()
   }
 
-  private scheduleProjectCodeGraphSync(projectRoot: string): void {
-    this.projectMemoryLifecycle.scheduleProjectCodeGraphSync(projectRoot)
-  }
 }
 
 export { WorkbenchService }

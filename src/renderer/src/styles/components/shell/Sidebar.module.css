@@ -350,25 +350,23 @@ button.sessionFolderMain {
   padding-inline: var(--shell-sidebar-item-padding-x);
   padding-inline-start: var(--shell-sidebar-folder-padding-start);
   border-radius: inherit;
-  cursor: default;
+  cursor: pointer;
 }
 
 .sessionFolderGroup[data-dragging='true'] button.sessionFolderMain {
   cursor: grabbing;
 }
 
-.sessionFolderHeader button.sessionFolderMain:hover {
-  background: transparent;
+.sessionFolderHeader button.sessionFolderMain:is(:hover, :focus-visible) {
+  background: var(--shell-sidebar-hover-bg);
   transform: none;
 }
 
 .sessionFolderHeader button.sessionFolderMain:focus-visible {
-  background: transparent;
   box-shadow: none;
 }
 
 .sessionListKeyboardActive .sessionFolderHeader button.sessionFolderMain:focus-visible {
-  background: transparent;
   box-shadow: none;
 }
 
@@ -380,7 +378,7 @@ button.sessionFolderMain {
   @apply relative flex shrink-0 items-center justify-center;
   width: var(--shell-sidebar-folder-icon-size);
   height: var(--shell-sidebar-folder-icon-size);
-  cursor: grab;
+  cursor: pointer;
 }
 
 .sessionFolderLeadIconSlot:active,
@@ -471,7 +469,7 @@ button.sessionFolderMain {
   cursor: default;
 }
 
-.folderAddControl:hover .folderAddButton {
+.folderAddControl:is(:hover, :focus-within, [data-open='true']) .folderAddButton {
   @apply text-foreground;
   background: var(--chrome-rail-hover-bg);
 }
@@ -497,6 +495,11 @@ button.sessionFolderMain {
 .folderAddItem:hover {
   @apply text-foreground;
   background: var(--chrome-rail-hover-bg);
+}
+
+.folderAddItem:disabled {
+  cursor: default;
+  opacity: 0.58;
 }
 
 /* 图标右侧气泡说明。 */
@@ -571,6 +574,7 @@ button.sessionMain {
   padding-inline: var(--shell-sidebar-item-padding-x);
   padding-inline-start: var(--shell-sidebar-session-padding-start);
   border-radius: inherit;
+  cursor: pointer;
 }
 
 .sessionMain {
@@ -582,9 +586,9 @@ button.sessionMain {
   padding-inline-start: var(--shell-sidebar-session-padding-start);
 }
 
-/* Ghost button hover bg stacks on `sessionItem*` row bg; beat `.velar-button-variant-ghost:hover`. */
-.sessionItem button.sessionMain:hover {
-  background: transparent;
+/* 主点击区（图标 + 标题）自己负责 hover 背景；右侧操作按钮不参与这一块背景。 */
+.sessionItem button.sessionMain:is(:hover, :focus-visible) {
+  background: var(--shell-sidebar-hover-bg);
   transform: none;
 }
 

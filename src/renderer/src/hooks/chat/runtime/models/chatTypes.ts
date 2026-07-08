@@ -46,6 +46,10 @@ export type ChatRunStatus =
 export type ChatMessageRunMarkerStatus = Exclude<ChatRunStatus, 'idle' | 'running'>
 export type ChatMessageRunMarkerTurnKind = 'turn' | 'totalTurns'
 export type ChatSessionKind = 'chat' | 'memory'
+export interface ChatFolderSurfaceScope {
+  surface: 'workbench'
+  projectRoot: string
+}
 export type ChatRuntimeContextUsageEstimateSource =
   | StreamContextUsageEstimateSource
   | 'context-view-compaction'
@@ -466,6 +470,8 @@ export interface ChatFolder {
   isPinned: boolean
   /** 侧边栏手动排序序号；null 表示回退到 createdAt 排序。 */
   sidebarOrder: Nullable<number>
+  /** null = 普通聊天；非空 = 特定产品 surface 私有会话，不进入普通聊天列表。 */
+  surfaceScope: Nullable<ChatFolderSurfaceScope>
   createdAt: number
   updatedAt: number
   /** 成员会话 id（每个成员一个固定工作区）。 */
@@ -498,6 +504,8 @@ export interface ChatComposerSubmission {
   goalMode?: boolean
   space?: WorkspaceSpaceKind
   pureChatMode?: boolean
+  /** 嵌入式 agent 表面按请求覆盖项目根目录，例如 Workbench 当前打开的项目。 */
+  workspaceRootOverride?: LooseOptional<string>
   agentSurfaceId?: LooseOptional<AgentSurfaceId>
   developerContext?: LooseOptional<AgentDeveloperContext>
 }

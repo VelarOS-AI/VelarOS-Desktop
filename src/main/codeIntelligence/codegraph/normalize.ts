@@ -143,16 +143,20 @@ export function parseCodeGraphStatus(projectRoot: string, raw: unknown): {
       nodesByKindOut[key] = value
     }
   }
+  const fileCount = readNumber(record, 'fileCount') ?? 0
+  const nodeCount = readNumber(record, 'nodeCount') ?? 0
+  const edgeCount = readNumber(record, 'edgeCount') ?? 0
+  const explicitInitialized = readBoolean(record, 'initialized')
 
   return {
-    initialized: !!readBoolean(record, 'initialized'),
+    initialized: explicitInitialized ?? nodeCount > 0,
     backend: readString(record, 'backend'),
     journalMode: readString(record, 'journalMode'),
     pendingFiles,
     stats: {
-      fileCount: readNumber(record, 'fileCount') ?? 0,
-      nodeCount: readNumber(record, 'nodeCount') ?? 0,
-      edgeCount: readNumber(record, 'edgeCount') ?? 0,
+      fileCount,
+      nodeCount,
+      edgeCount,
       nodesByKind: nodesByKindOut,
       languages: readStringArray(record, 'languages') ?? [],
       frameworks: [],

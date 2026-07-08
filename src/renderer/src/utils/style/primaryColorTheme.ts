@@ -79,7 +79,7 @@ export function buildPrimaryColorThemeVariables(
     '--control-themed-border': 'color-mix(in srgb, var(--primary) 14%, rgba(15, 15, 15, 0.08))',
     '--control-gray-hover-bg': 'color-mix(in srgb, var(--primary) 7%, transparent)',
     '--shell-sidebar-hover-bg': 'color-mix(in srgb, var(--primary) 6%, transparent)',
-    '--shell-sidebar-active-bg': 'color-mix(in srgb, var(--primary) 7%, transparent)',
+    '--shell-sidebar-active-bg': 'color-mix(in srgb, var(--primary) 5%, transparent)',
     '--chrome-rail-selected-bg': 'color-mix(in srgb, var(--primary) 10%, transparent)',
     '--chrome-rail-hover-bg': 'color-mix(in srgb, var(--primary) 6%, transparent)',
     '--memory-accent-rgb': rgb,

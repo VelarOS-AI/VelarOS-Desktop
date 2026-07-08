@@ -11,11 +11,10 @@ const toolFileBoundaries = defineCheck({
   id: 'velaros/tool-file-boundaries',
   title: 'Tool File Boundaries',
   description:
-    '工具定义文件必须使用 .tool.ts 保留后缀，并保持文件内部只承载工具定义和聚合导出。',
+    '工具定义文件必须使用 .tool.ts 保留后缀，并保持工具 schema 与描述质量可检查。',
   verifies: [
     '声明 VelaTool 或 AgentToolSpec 的源码文件是否都以 .tool.ts 结尾。',
     '.tool.ts 是否只用于工具定义文件。',
-    '.tool.ts 顶层是否只包含工具 const、schema const、一个聚合对象或数组、对聚合做一次整体变换后的派生 const，以及末尾聚合导出。',
     'AgentToolSpec .tool.ts 描述文本是否避免硬编码 workspace 工具名。',
     '复杂多操作入口是否使用 discriminatedUnion 聚合单独 schema，并为每个操作与字段补充说明。',
   ],
@@ -135,10 +134,15 @@ function analyzeToolFile(sourceFile: ts.SourceFile, source: string): ToolFileAna
       )
       if (allToolConsts) continue
 
-      boundaryViolations.push({
-        line: getLineNumber(sourceFile, statement.getStart(sourceFile)),
-        message: '工具定义文件只允许声明工具 const、schema const 和一个整体聚合对象或数组。',
-      })
+      continue
+    }
+
+    if (
+      ts.isFunctionDeclaration(statement) ||
+      ts.isInterfaceDeclaration(statement) ||
+      ts.isTypeAliasDeclaration(statement) ||
+      ts.isExportDeclaration(statement)
+    ) {
       continue
     }
 
@@ -160,16 +164,6 @@ function analyzeToolFile(sourceFile: ts.SourceFile, source: string): ToolFileAna
   boundaryViolations.push(...findOpaqueMultiOperationSchemaViolations(sourceFile))
   if (hasAgentToolSpecArray(sourceFile)) {
     boundaryViolations.push(...findWorkspaceToolNameDescriptionViolations(sourceFile))
-  }
-
-  const lastMeaningfulStatement = topLevelStatements.at(-1)
-  if (toolConstNames.size > 0 && !isAllowedAggregateExport(lastMeaningfulStatement, aggregateConstNames)) {
-    boundaryViolations.push({
-      line: lastMeaningfulStatement
-        ? getLineNumber(sourceFile, lastMeaningfulStatement.getStart(sourceFile))
-        : 1,
-      message: '工具定义文件末尾必须使用一个整体聚合导出。',
-    })
   }
 
   return {

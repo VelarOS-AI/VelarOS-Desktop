@@ -27,7 +27,7 @@ export function useWorkbenchSurfaceState(): WorkbenchSurfaceState {
   const [activeLeftTool, setActiveLeftTool] = useState<WorkbenchLeftTool>('project')
   const [activeRightTool, setActiveRightTool] = useState<Nullable<RightToolWindow>>(null)
   const [activeBottomTool, setActiveBottomToolState] = useState<BottomTool>('run')
-  const [isCommandPanelCollapsed, setIsCommandPanelCollapsed] = useState(false)
+  const [isCommandPanelCollapsed, setIsCommandPanelCollapsed] = useState(true)
 
   function openQuickOpen(): void {
     setIsQuickOpenOpen(true)

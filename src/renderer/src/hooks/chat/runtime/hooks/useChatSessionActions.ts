@@ -11,7 +11,11 @@ import { normalizeManualSessionTitle } from '@hooks/chat/runtime/hooks/useChat/p
 import { deletePersistedChatSession } from '@hooks/chat/runtime/ipc/chatSessionIpcEffects'
 import { isWorkspaceSessionRenameAllowed } from '@hooks/chat/runtime/models/chatSessionRenamePolicy'
 import { getChatState, setChatState } from '@hooks/chat/runtime/models/chatStore'
-import type { ChatSession, ChatSessionKind } from '@hooks/chat/runtime/models/chatTypes'
+import type {
+  ChatFolderSurfaceScope,
+  ChatSession,
+  ChatSessionKind,
+} from '@hooks/chat/runtime/models/chatTypes'
 import { collectSessionWorkspaceSnapshots } from '@hooks/chat/state/session/sessionWorkspaceSnapshots.pure'
 import {
   syncBrowserWorkspaceForSelectedWorkspaceContext,
@@ -27,6 +31,7 @@ import { readMessage } from '@/i18n'
 import { rendererIpc } from '@/ipc'
 
 import type { SidebarFolderMemberMoveRequest } from '../../state/session/chatSessionState'
+import type { StartNewChatOptions } from './useChat/chatContext'
 import {
   canSelectSessionWorkspaceContext,
   createEmptyFolderInChatState,
@@ -58,7 +63,7 @@ interface UseChatSessionActionsOptions {
 }
 
 export interface UseChatSessionActionsReturn {
-  startNewChat: () => string
+  startNewChat: (options?: StartNewChatOptions) => string
   startNewFolder: (kind: ChatSessionKind) => string
   clearActiveSessionSelection: () => void
   ensureSessionKind: (kind: ChatSessionKind) => void
@@ -125,12 +130,23 @@ export function useChatSessionActions({
   )
 
   const startNewSession = useCallback(
-    (kind: ChatSessionKind): string => {
+    (
+      kind: ChatSessionKind,
+      options: {
+        projectRef?: LooseOptional<string>
+        surfaceScope?: LooseOptional<ChatFolderSurfaceScope>
+      } = {}
+    ): string => {
       // 显式「新建」= 新建一个 folder（目录）+ 一个默认 system 成员会话。
       // 成员（工作区）保留自己的身份名（系统工作区）；对话名由 folder 层按消息派生（空→新会话）。
       const { folder, session } = createFreshFolder({
         kind,
-        title: resolveWorkspaceBaseTitle(WorkspaceSpaceKind.System),
+        projectRef: options.projectRef,
+        surfaceScope: toNullable(options.surfaceScope),
+        title: resolveWorkspaceBaseTitle(
+          options.projectRef ? WorkspaceSpaceKind.Project : WorkspaceSpaceKind.System,
+          options.projectRef
+        ),
       })
       setChatState((prev) => ({
         ...prev,
@@ -144,7 +160,10 @@ export function useChatSessionActions({
     [bumpConversationVersion, resolveWorkspaceBaseTitle]
   )
 
-  const startNewChat = useCallback((): string => startNewSession('chat'), [startNewSession])
+  const startNewChat = useCallback(
+    (options?: StartNewChatOptions): string => startNewSession('chat', options),
+    [startNewSession]
+  )
 
   const startNewFolder = useCallback(
     (kind: ChatSessionKind): string => {

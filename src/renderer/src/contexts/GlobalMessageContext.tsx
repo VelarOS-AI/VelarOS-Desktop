@@ -16,6 +16,11 @@
 import React, { createContext, useContext, useMemo } from 'react'
 import { toast, Toaster } from 'sonner'
 
+import {
+  type GlobalMessagePosition,
+  resolveGlobalMessageToasterLayout,
+} from './globalMessageToasterLayout'
+
 // sonner v2 不再自动注入样式，需要模块端显式导入；放在 Provider 旁边而非全局入口，
 // 是为了让通知样式与 Provider 处于同一个依赖闭包，方便后续做懒加载或作用域加载。
 import 'sonner/dist/styles.css'
@@ -123,14 +128,17 @@ const globalMessageApi: GlobalMessageApi = {
 
 export function GlobalMessageProvider({
   children,
+  position = 'top-right',
   semanticIconColors = true,
 }: {
   children: React.ReactNode
+  position?: GlobalMessagePosition
   semanticIconColors?: boolean
 }): React.ReactElement {
   // API 是无状态的 —— sonner 通过模块级 store 派发，不需要重新绑定到 React 树。
   // 仍包一层 Context，是为了维持 `useGlobalMessage()` 的"必须在 Provider 内"契约和测试桩点。
   const api = useMemo(() => globalMessageApi, [])
+  const toasterLayout = resolveGlobalMessageToasterLayout(position)
   const toasterClassName = semanticIconColors
     ? 'velar-toast-region velar-toast-region-semantic-icons'
     : 'velar-toast-region'
@@ -140,16 +148,9 @@ export function GlobalMessageProvider({
       {children}
       <Toaster
         className={toasterClassName}
-        position="top-right"
-        offset={{
-          top: 'calc(var(--velar-topbar-height, 44px) + 8px)',
-          right: 16,
-        }}
-        mobileOffset={{
-          top: 'calc(var(--velar-topbar-height, 44px) + 8px)',
-          right: 12,
-          left: 12,
-        }}
+        position={toasterLayout.position}
+        offset={toasterLayout.offset}
+        mobileOffset={toasterLayout.mobileOffset}
         closeButton
         duration={5000}
         expand

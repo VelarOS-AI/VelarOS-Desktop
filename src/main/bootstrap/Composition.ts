@@ -38,8 +38,8 @@ import { ModelService } from '../model/Service'
 import { AppResourcePluginInstaller } from '../resources/AppResourcePluginInstaller'
 import { AppResourcePluginService } from '../resources/AppResourcePluginService'
 import { AgentScheduledTaskRunner } from '../scheduler/AgentTaskRunner'
-import { ScheduledTaskModelLedgerSummarizer } from '../scheduler/ScheduledTaskLedgerSummarizer'
 import { scheduledTaskChatStream } from '../scheduler/ScheduledTaskChatStream'
+import { ScheduledTaskModelLedgerSummarizer } from '../scheduler/ScheduledTaskLedgerSummarizer'
 import { ScheduledTaskRepository } from '../scheduler/ScheduledTaskRepository'
 import { ScheduledTaskService } from '../scheduler/ScheduledTaskService'
 import { ActiveContextStore } from '../storage/chat/ActiveContextStore'
@@ -50,8 +50,8 @@ import { storagePathService } from '../storage/core/PathService'
 import { VelarHookEndpointStore } from '../storage/hooks/VelarHookEndpointStore'
 import { ScheduledTaskLedgerFileStore } from '../storage/scheduler/ScheduledTaskLedgerStore'
 import { ScheduledTaskTranscriptFileStore } from '../storage/scheduler/ScheduledTaskTranscriptStore'
-import { createSystemRuntime, type SystemRuntimeDesktopActions } from '../system/Runtime'
 import { SystemNotificationService } from '../system/notifications/SystemNotificationService'
+import { createSystemRuntime, type SystemRuntimeDesktopActions } from '../system/Runtime'
 import { SystemService } from '../system/service/SystemService'
 import { BuiltinProvider } from '../tools/BuiltinProvider'
 import { ToolService } from '../tools/Service'
@@ -113,7 +113,9 @@ class MainComposition {
     // runtime 工厂按领域拆分，便于阅读每个子系统的存储和领域服务组合。
     const workspaceRuntime = createWorkspaceRuntime(configStore, {
       onWorkspaceFilesChanged: (event) => {
-        projectMemoryLifecycle.scheduleProjectCodeGraphSync(event.rootPath)
+        if (event.source === 'file-change-transaction') {
+          projectMemoryLifecycle.scheduleProjectCodeGraphSync(event.rootPath)
+        }
       },
     })
     const systemRuntime = createSystemRuntime(workspaceRuntime, configStore, this.desktopActions)

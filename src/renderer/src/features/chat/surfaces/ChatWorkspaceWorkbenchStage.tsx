@@ -1,7 +1,5 @@
 import { type PointerEvent as ReactPointerEvent, type ReactElement, useEffect, useRef, useState } from 'react'
 
-import { platformCompatibility } from '@velaros/core/utils/PlatformCompatibilityHelper'
-
 import type { FileChangeSummaryListEntry } from '@components/chat/conversation/files/FileChangeSummaryList'
 import { useLatest, useMemoizedFn } from '@hooks/generic'
 import {
@@ -21,26 +19,9 @@ import {
   readWorkbenchProjects,
   type WorkbenchProject,
 } from '@/features/workbench/models/project/workbenchProjects'
+import { resolveWorkbenchChatWorkspacePath } from '@/features/workbench/models/chat/workbenchChatWorkspacePath'
 
 import styles from '@/styles/features/chat/ChatWorkspaceStageChrome.module.css'
-
-function resolveStageWorkbenchRelativePath(
-  path: string,
-  projectRoot: string
-): Nullable<string> {
-  const trimmedPath = path.trim()
-  if (!trimmedPath) return null
-
-  if (!platformCompatibility.isAbsolutePathText(trimmedPath)) return platformCompatibility.stripLeadingPathTextSeparators(trimmedPath.replace(/^\.\//, ''))
-
-  const normalizedPath = platformCompatibility.normalizePathTextForComparison(trimmedPath)
-  const normalizedRoot = platformCompatibility.normalizePathTextForComparison(projectRoot)
-
-  if (normalizedPath === normalizedRoot) return '.'
-  if (!normalizedPath.startsWith(`${normalizedRoot}/`)) return null
-
-  return normalizedPath.slice(normalizedRoot.length).replace(/^\/+/, '')
-}
 
 interface ChatWorkspaceWorkbenchStageProps {
   activeWorkspacePath?: LooseOptional<string>
@@ -169,7 +150,7 @@ function ChatWorkspaceWorkbenchStageContent({
     const activeProject = workbench.activeProject
     if (!activeProject) return
 
-    const relativePath = resolveStageWorkbenchRelativePath(path, activeProject.rootPath)
+    const relativePath = resolveWorkbenchChatWorkspacePath(path, activeProject.rootPath)
     if (!relativePath || relativePath === '.') return
 
     await workbench.selectFile(relativePath, options)

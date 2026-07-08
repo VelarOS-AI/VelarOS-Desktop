@@ -5,7 +5,9 @@ import type { TimerLease } from '@velaros/core/utils/TimerScope'
 
 import { useTimerScope } from '@hooks/generic'
 import {
+  buildWorkbenchCodeGraphRepulsionPairs,
   buildWorkbenchCodeGraphSimNodes,
+  resolveWorkbenchCodeGraphVisibleLabelIds,
   type WorkbenchCodeGraphPosition,
   type WorkbenchCodeGraphSimNode,
 } from '@/features/workbench/models/codeGraph/workbenchCodeGraphLayout'
@@ -17,7 +19,6 @@ export interface CodeGraphCanvasProps {
   edges: WorkbenchCodeGraphEdge[]
   /** local 模式的中心节点 id，会被固定在画布中心。 */
   centerId: Nullable<string>
-  onSelectNode?: (node: WorkbenchCodeGraphNode) => void
 }
 
 const LANGUAGE_COLORS: Record<string, string> = {
@@ -49,11 +50,12 @@ export function CodeGraphCanvas({
   nodes,
   edges,
   centerId,
-  onSelectNode,
 }: CodeGraphCanvasProps): React.ReactElement {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const containerRef = useRef<HTMLDivElement>(null)
   const simNodesRef = useRef<Map<string, WorkbenchCodeGraphSimNode>>(new Map())
+  const simNodeListRef = useRef<WorkbenchCodeGraphSimNode[]>([])
+  const visibleLabelIdsRef = useRef<ReadonlySet<string>>(new Set())
   const positionCacheRef = useRef<Map<string, WorkbenchCodeGraphPosition>>(new Map())
   const viewRef = useRef({ scale: 1, offsetX: 0, offsetY: 0 })
   const sizeRef = useRef({ width: 1, height: 1, dpr: 1 })
@@ -112,7 +114,8 @@ export function CodeGraphCanvas({
       ctx.stroke()
     }
 
-    const showLabels = scale > 0.55
+    const showLabels = scale > 0.65
+    const visibleLabelIds = visibleLabelIdsRef.current
     for (const [id, node] of sim) {
       const meta = nodeById.get(id)
       if (!meta) {
@@ -131,7 +134,7 @@ export function CodeGraphCanvas({
         ctx.stroke()
       }
 
-      if (showLabels || isHover || isCenter) {
+      if (isHover || isCenter || (showLabels && visibleLabelIds.has(id))) {
         ctx.fillStyle = isHover ? '#ffffff' : 'rgba(220, 224, 232, 0.78)'
         ctx.font = `${Math.max(9, 11 / scale)}px ui-sans-serif, system-ui, sans-serif`
         ctx.textAlign = 'left'
@@ -159,9 +162,8 @@ export function CodeGraphCanvas({
   const runSimulation = useCallback(
     (initialAlpha = 1): void => {
       const sim = simNodesRef.current
-      const ids = [...sim.keys()]
-      const count = ids.length
-      if (count === 0) return
+      const simNodes = simNodeListRef.current
+      if (simNodes.length === 0) return
 
       const repulsion = 9000
       const springLength = 70
@@ -171,36 +173,28 @@ export function CodeGraphCanvas({
 
       const step = (): void => {
         const alpha = alphaRef.current
-        for (let i = 0; i < count; i++) {
-          const a = sim.get(ids[i])
-          if (!a) {
-            continue
+        for (const { source, target } of buildWorkbenchCodeGraphRepulsionPairs(simNodes)) {
+          let dx = source.x - target.x
+          let dy = source.y - target.y
+          let distSq = dx * dx + dy * dy
+          if (distSq < 0.01) {
+            dx = (Math.random() - 0.5) * 0.1
+            dy = (Math.random() - 0.5) * 0.1
+            distSq = dx * dx + dy * dy + 0.01
           }
-          let fx = -a.x * centerGravity
-          let fy = -a.y * centerGravity
-          for (let j = 0; j < count; j++) {
-            if (i === j) {
-              continue
-            }
-            const b = sim.get(ids[j])
-            if (!b) {
-              continue
-            }
-            let dx = a.x - b.x
-            let dy = a.y - b.y
-            let distSq = dx * dx + dy * dy
-            if (distSq < 0.01) {
-              dx = (Math.random() - 0.5) * 0.1
-              dy = (Math.random() - 0.5) * 0.1
-              distSq = dx * dx + dy * dy + 0.01
-            }
-            const force = repulsion / distSq
-            const dist = Math.sqrt(distSq)
-            fx += (dx / dist) * force
-            fy += (dy / dist) * force
-          }
-          a.vx = (a.vx + fx * alpha) * damping
-          a.vy = (a.vy + fy * alpha) * damping
+          const force = repulsion / distSq
+          const dist = Math.sqrt(distSq)
+          const fx = (dx / dist) * force * alpha
+          const fy = (dy / dist) * force * alpha
+          source.vx += fx
+          source.vy += fy
+          target.vx -= fx
+          target.vy -= fy
+        }
+
+        for (const node of simNodes) {
+          node.vx = (node.vx - node.x * centerGravity * alpha) * damping
+          node.vy = (node.vy - node.y * centerGravity * alpha) * damping
         }
 
         for (const edge of adjacency) {
@@ -221,12 +215,8 @@ export function CodeGraphCanvas({
           to.vy -= fy
         }
 
-        for (const id of ids) {
-          const node = sim.get(id)
-          if (!node) {
-            continue
-          }
-          if (centerId === id) {
+        for (const node of simNodes) {
+          if (centerId === node.id) {
             node.x = 0
             node.y = 0
             node.vx = 0
@@ -264,6 +254,11 @@ export function CodeGraphCanvas({
       previousPositions: positionCacheRef.current,
     })
     simNodesRef.current = layout.nodes
+    simNodeListRef.current = [...layout.nodes.values()]
+    visibleLabelIdsRef.current = resolveWorkbenchCodeGraphVisibleLabelIds(
+      simNodeListRef.current,
+      centerId
+    )
     if (layout.restoredCount === 0) {
       viewRef.current = { scale: 1, offsetX: 0, offsetY: 0 }
     }
@@ -371,25 +366,10 @@ export function CodeGraphCanvas({
     [draw, pickNode]
   )
 
-  const handlePointerUp = useCallback(
-    (event: React.PointerEvent<HTMLCanvasElement>): void => {
-      const drag = dragRef.current
-      dragRef.current = null
-      if (drag) {
-        const moved = Math.abs(event.clientX - drag.x) + Math.abs(event.clientY - drag.y)
-        if (moved < 4) {
-          const picked = pickNode(event.clientX, event.clientY)
-          if (picked) {
-            const meta = nodeById.get(picked)
-            if (meta) {
-              onSelectNode?.(meta)
-            }
-          }
-        }
-      }
-    },
-    [nodeById, onSelectNode, pickNode]
-  )
+  const handlePointerUp = useCallback((event: React.PointerEvent<HTMLCanvasElement>): void => {
+    dragRef.current = null
+    event.currentTarget.releasePointerCapture(event.pointerId)
+  }, [])
 
   const hoverMeta = hoverNodeId ? nodeById.get(hoverNodeId) : null
 

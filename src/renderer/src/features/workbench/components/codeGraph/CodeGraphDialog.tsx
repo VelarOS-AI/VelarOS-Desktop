@@ -4,7 +4,6 @@ import { ArrowsClockwiseIcon } from '@phosphor-icons/react'
 import { Result } from '@velaros/core/result'
 import type {
   WorkbenchCodeGraphMode,
-  WorkbenchCodeGraphNode,
   WorkbenchGetCodeGraphResult,
 } from '@velaros/core/types'
 import type { TimerLease } from '@velaros/core/utils/TimerScope'
@@ -45,7 +44,6 @@ export function CodeGraphDialog({
   projectRoot,
   projectName,
   currentFilePath,
-  onOpenFile,
 }: CodeGraphDialogProps): React.ReactElement {
   const { t } = useI18n()
   const timers = useTimerScope('CodeGraphDialog.fullGraph')
@@ -166,14 +164,6 @@ export function CodeGraphDialog({
     return toNullable(match?.id)
   }, [graph, mode, currentFilePath])
 
-  const handleSelectNode = useCallback(
-    (node: WorkbenchCodeGraphNode): void => {
-      onOpenFile(node.path)
-      onOpenChange(false)
-    },
-    [onOpenFile, onOpenChange]
-  )
-
   const nodeCount = graph?.nodes.length ?? 0
   const edgeCount = graph?.edges.length ?? 0
 
@@ -228,7 +218,9 @@ export function CodeGraphDialog({
         <div className={styles.stats}>
           <span>{t('workbench.codeGraphNodes', { nodes: nodeCount, edges: edgeCount })}</span>
           {graph?.truncated ? (
-            <span className={styles.truncatedBadge}>{t('workbench.codeGraphTruncated')}</span>
+            <span className={styles.truncatedBadge} title={t('workbench.codeGraphTruncatedHint')}>
+              {t('workbench.codeGraphTruncated')}
+            </span>
           ) : null}
           <IconButton
             variant="ghost"
@@ -258,7 +250,6 @@ export function CodeGraphDialog({
           nodes={graph?.nodes ?? []}
           edges={graph?.edges ?? []}
           centerId={centerId}
-          onSelectNode={handleSelectNode}
         />
       )}
 

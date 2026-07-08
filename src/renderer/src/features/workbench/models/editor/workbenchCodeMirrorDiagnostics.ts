@@ -1,5 +1,5 @@
-import { type Diagnostic,forEachDiagnostic, setDiagnosticsEffect } from '@codemirror/lint'
-import { type EditorState, type Extension,Prec, RangeSetBuilder } from '@codemirror/state'
+import { type Diagnostic, forEachDiagnostic, setDiagnosticsEffect } from '@codemirror/lint'
+import { type EditorState, type Extension, Prec, RangeSetBuilder } from '@codemirror/state'
 import {
   Decoration,
   type DecorationSet,
@@ -10,29 +10,26 @@ import {
 
 import type { WorkbenchLanguageServiceDiagnostic } from '@velaros/core/types'
 
-import { diagnosticToCodeMirrorLintRange, languageServiceRangeToOffsets } from '@/features/workbench/models/editor/workbenchCodeMirrorLanguageService'
-import { isRecognizedEnglishSegment } from '@/features/workbench/models/editor/workbenchEnglishWordSet'
+import { diagnosticToCodeMirrorLintRange } from '@/features/workbench/models/editor/workbenchCodeMirrorLanguageService'
 
-/** TypeScript diagnostics for unused locals, imports, and parameters. */
+/** TypeScript 未使用的局部变量、导入和参数诊断。 */
 export const WORKBENCH_TS_UNUSED_DIAGNOSTIC_CODES = new Set([
-  6133, // 'x' is declared but its value is never read.
-  6192, // All imports in import declaration are unused.
-  6196, // 'x' is declared but never used.
-  6198, // All destructured elements are unused.
+  6133, // 已声明但未读取。
+  6192, // import 声明里的导入全部未使用。
+  6196, // 已声明但未使用。
+  6198, // 解构元素全部未使用。
 ])
 
-/** TypeScript diagnostics for unresolved identifiers (show red foreground). */
+/** TypeScript 未解析标识符诊断，用红色前景突出。 */
 export const WORKBENCH_TS_UNRESOLVED_NAME_DIAGNOSTIC_CODES = new Set([
-  2304, // Cannot find name 'x'.
-  2552, // Cannot find name 'x'. Did you mean 'y'?
-  2662, // Cannot find name 'x'. Did you mean the static member 'y'?
-  2663, // Cannot find name 'x'. Did you mean the type 'y'?
-  2580, // Cannot find name 'x'. Do you need to install type definitions...?
+  2304, // 找不到名称。
+  2552, // 找不到名称，可能有近似候选。
+  2662, // 找不到名称，可能应使用静态成员。
+  2663, // 找不到名称，可能应使用类型成员。
+  2580, // 找不到名称，可能缺少类型声明。
 ])
 
 const UNRESOLVED_NAME_MESSAGE_PATTERN = /^Cannot find name /
-
-const IDENTIFIER_PATTERN = /\b[A-Za-z_$][\w$]*\b/g
 
 export function isWorkbenchUnusedVariableDiagnosticCode(code: LooseOptional<number>): boolean {
   return isPresent(code) && WORKBENCH_TS_UNUSED_DIAGNOSTIC_CODES.has(code)
@@ -61,7 +58,8 @@ export function mapWorkbenchDiagnosticToCodeMirror(
   const range = diagnosticToCodeMirrorLintRange(state, diagnostic)
   if (!range) return null
 
-  if (isWorkbenchUnusedVariableDiagnosticCode(diagnostic.code)) return {
+  if (isWorkbenchUnusedVariableDiagnosticCode(diagnostic.code)) {
+    return {
       from: range.from,
       to: range.to,
       severity: 'info',
@@ -69,17 +67,10 @@ export function mapWorkbenchDiagnosticToCodeMirror(
       message: range.message,
       source: diagnostic.source ?? 'typescript',
     }
+  }
 
-  if (diagnostic.source === 'spellcheck') return {
-      from: range.from,
-      to: range.to,
-      severity: 'info',
-      markClass: ' cm-workbenchSpelling',
-      message: range.message,
-      source: 'spellcheck',
-    }
-
-  if (isWorkbenchUnresolvedNameDiagnostic(diagnostic)) return {
+  if (isWorkbenchUnresolvedNameDiagnostic(diagnostic)) {
+    return {
       from: range.from,
       to: range.to,
       severity: 'error',
@@ -87,6 +78,7 @@ export function mapWorkbenchDiagnosticToCodeMirror(
       message: range.message,
       source: diagnostic.source ?? 'typescript',
     }
+  }
 
   return {
     from: range.from,
@@ -179,242 +171,4 @@ export function createWorkbenchDiagnosticForegroundExtension(): Extension {
       }
     )
   )
-}
-
-interface IdentifierSegment {
-  text: string
-  start: number
-  end: number
-}
-
-function splitIdentifierSegments(identifier: string): IdentifierSegment[] {
-  const segments: IdentifierSegment[] = []
-  const pattern = /[A-Z]?[a-z]+|[A-Z]+(?![a-z])|\d+/g
-  let match = pattern.exec(identifier)
-
-  while (match) {
-    segments.push({
-      text: match[0],
-      start: match.index,
-      end: match.index + match[0].length,
-    })
-    match = pattern.exec(identifier)
-  }
-
-  return segments
-}
-
-function isAllLowercaseIdentifier(identifier: string): boolean {
-  return identifier === identifier.toLowerCase()
-}
-
-function isPascalCaseIdentifier(identifier: string): boolean {
-  return /^[A-Z]/.test(identifier)
-}
-
-function isLikelyMisspelledCamelCaseSegment(
-  segment: IdentifierSegment,
-  segmentIndex: number,
-  identifier: string
-): boolean {
-  if (segmentIndex === 0) return false
-  if (isPascalCaseIdentifier(identifier)) return false
-
-  const { text } = segment
-  // TitleCase interior segment (4+ chars) or lowercase interior segment (4+ chars).
-  const isTitleCaseSegment = /^[A-Z][a-z]{3,}$/.test(text)
-  const isLowercaseSegment = /^[a-z]{4,}$/.test(text)
-  if (!isTitleCaseSegment && !isLowercaseSegment) return false
-
-  return !isRecognizedEnglishSegment(text)
-}
-
-function rangesOverlap(
-  leftFrom: number,
-  leftTo: number,
-  rightFrom: number,
-  rightTo: number
-): boolean {
-  return leftFrom < rightTo && rightFrom < leftTo
-}
-
-function lineColumnFromOffset(
-  content: string,
-  offset: number
-): { line: number; column: number } {
-  const before = content.slice(0, offset)
-  const line = before.split('\n').length
-  const lastNewline = before.lastIndexOf('\n')
-  return {
-    line,
-    column: lastNewline === -1 ? offset + 1 : offset - lastNewline,
-  }
-}
-
-function isOffsetInsideCommentOrString(content: string, offset: number): boolean {
-  let index = 0
-  let mode: 'code' | 'line-comment' | 'block-comment' | 'single-string' | 'double-string' | 'template' =
-    'code'
-
-  while (index < content.length) {
-    const char = content[index]
-    const next = content[index + 1]
-
-    if (mode === 'line-comment') {
-      if (char === '\n') mode = 'code'
-      index++
-      continue
-    }
-
-    if (mode === 'block-comment') {
-      if (char === '*' && next === '/') {
-        index += 2
-        mode = 'code'
-        continue
-      }
-      index++
-      continue
-    }
-
-    if (mode === 'single-string') {
-      if (char === '\\') {
-        index += 2
-        continue
-      }
-      if (char === "'") {
-        mode = 'code'
-      }
-      index++
-      continue
-    }
-
-    if (mode === 'double-string') {
-      if (char === '\\') {
-        index += 2
-        continue
-      }
-      if (char === '"') {
-        mode = 'code'
-      }
-      index++
-      continue
-    }
-
-    if (mode === 'template') {
-      if (char === '\\') {
-        index += 2
-        continue
-      }
-      if (char === '`') {
-        mode = 'code'
-      }
-      index++
-      continue
-    }
-
-    if (char === '/' && next === '/') {
-      if (offset >= index) mode = 'line-comment'
-      index += 2
-      continue
-    }
-
-    if (char === '/' && next === '*') {
-      if (offset >= index) mode = 'block-comment'
-      index += 2
-      continue
-    }
-
-    if (char === "'") {
-      if (offset >= index) mode = 'single-string'
-      index++
-      continue
-    }
-
-    if (char === '"') {
-      if (offset >= index) mode = 'double-string'
-      index++
-      continue
-    }
-
-    if (char === '`') {
-      if (offset >= index) mode = 'template'
-      index++
-      continue
-    }
-
-    index++
-  }
-
-  return mode !== 'code'
-}
-
-export function buildWorkbenchIdentifierSpellDiagnostics(
-  content: string,
-  path: string,
-  existingDiagnostics: readonly WorkbenchLanguageServiceDiagnostic[] = []
-): WorkbenchLanguageServiceDiagnostic[] {
-  const blockedSpellCheckRanges = existingDiagnostics
-    .filter(
-      (diagnostic) =>
-        diagnostic.severity === 'error' &&
-        (diagnostic.source === 'typescript' || isWorkbenchUnresolvedNameDiagnostic(diagnostic))
-    )
-    .map((diagnostic) => languageServiceRangeToOffsets(content, diagnostic.range))
-    .filter((range): range is { from: number; to: number } => isPresent(range))
-
-  const diagnostics: WorkbenchLanguageServiceDiagnostic[] = []
-  IDENTIFIER_PATTERN.lastIndex = 0
-  let match = IDENTIFIER_PATTERN.exec(content)
-
-  while (match) {
-    const identifier = match[0]
-    const identifierStart = match.index
-    const identifierEnd = identifierStart + identifier.length
-
-    if (isOffsetInsideCommentOrString(content, identifierStart)) {
-      match = IDENTIFIER_PATTERN.exec(content)
-      continue
-    }
-
-    if (isAllLowercaseIdentifier(identifier) || isPascalCaseIdentifier(identifier)) {
-      match = IDENTIFIER_PATTERN.exec(content)
-      continue
-    }
-
-    if (
-      blockedSpellCheckRanges.some((range) =>
-        rangesOverlap(identifierStart, identifierEnd, range.from, range.to)
-      )
-    ) {
-      match = IDENTIFIER_PATTERN.exec(content)
-      continue
-    }
-
-    const segments = splitIdentifierSegments(identifier)
-    for (const [segmentIndex, segment] of segments.entries()) {
-      if (!isLikelyMisspelledCamelCaseSegment(segment, segmentIndex, identifier)) continue
-
-      const startOffset = identifierStart + segment.start
-      const endOffset = identifierStart + segment.end
-      const start = lineColumnFromOffset(content, startOffset)
-      const end = lineColumnFromOffset(content, endOffset)
-
-      diagnostics.push({
-        path,
-        severity: 'info',
-        source: 'spellcheck',
-        message: `"${segment.text}" is not a recognized word`,
-        range: {
-          startLine: start.line,
-          startColumn: start.column,
-          endLine: end.line,
-          endColumn: end.column,
-        },
-      })
-    }
-
-    match = IDENTIFIER_PATTERN.exec(content)
-  }
-
-  return diagnostics
 }

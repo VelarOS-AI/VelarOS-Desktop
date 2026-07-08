@@ -1604,7 +1604,7 @@
 .thinkingPlainText {
   margin: 0;
   padding-right: 0.5rem;
-  color: var(--foreground-secondary);
+  color: var(--foreground-tertiary);
   font: inherit;
   font-size: 12px;
   line-height: 1.65;
@@ -1670,6 +1670,19 @@
 
 .thinkingBlock {
   @apply mb-1;
+}
+
+.thinkingBlock .toolActivityToggle {
+  color: var(--foreground-tertiary);
+}
+
+.thinkingBlock .toolActivityToggle:hover,
+.thinkingBlock .toolActivityToggle:focus-visible {
+  color: var(--foreground-secondary);
+}
+
+.thinkingBlock .toolActivityToggleRunning {
+  color: var(--foreground-secondary);
 }
 
 .thinkingToggle {

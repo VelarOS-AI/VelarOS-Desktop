@@ -40,7 +40,12 @@ interface UseWorkspaceGitLineStatsResult {
 }
 
 function isForcedLineStatsRefresh(reason: WorkspaceGitLineStatsRefreshReason): boolean {
-  return reason === 'manual' || reason === 'mount' || reason === 'git-action'
+  return (
+    reason === 'manual' ||
+    reason === 'mount' ||
+    reason === 'workspace-bound' ||
+    reason === 'git-action'
+  )
 }
 
 /**
@@ -51,8 +56,8 @@ export function useWorkspaceGitLineStats(
   options: UseWorkspaceGitLineStatsOptions = {},
 ): UseWorkspaceGitLineStatsResult {
   const enabled = options.enabled ?? true
-  const refreshOnMount = options.refreshOnMount ?? false
-  const watchFileChanges = options.watchFileChanges ?? false
+  const refreshOnMount = !!options.refreshOnMount
+  const watchFileChanges = !!options.watchFileChanges
   const { abandonInFlightRequests, completeIfActive, inFlightRef, isActive, start } =
     useMonotonicAsyncRequest()
   const timers = useTimerScope('useWorkspaceGitLineStats')

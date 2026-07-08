@@ -101,9 +101,8 @@ export function CodeInsightPanel({
   }
 
   function problemSeverityIcon(problem: WorkbenchProblemLocation): ReactElement {
-    const kind = problem.isSpelling
-      ? 'spelling'
-      : problem.severity === 'error'
+    const kind =
+      problem.severity === 'error'
         ? 'error'
         : problem.severity === 'warning' || problem.isUnused
           ? 'warning'
@@ -113,7 +112,6 @@ export function CodeInsightPanel({
   }
 
   function problemItemSeverity(problem: WorkbenchProblemLocation): WorkbenchProblemLocationSeverity {
-    if (problem.isSpelling) return 'hint'
     if (problem.isUnused) return 'warning'
     return problem.severity
   }
@@ -200,7 +198,7 @@ export function CodeInsightPanel({
                           key={problem.id}
                           type="button"
                           className={styles.problemItem}
-                          data-severity={problem.isSpelling ? 'spelling' : problemItemSeverity(problem)}
+                          data-severity={problemItemSeverity(problem)}
                           data-selected={activeProblemId === problem.id ? 'true' : undefined}
                           data-muted={problem.isUnused ? 'true' : undefined}
                           title={problemTooltip(problem)}
