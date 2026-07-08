@@ -74,7 +74,7 @@ const LazyWorkerThreadEditorPanel = lazy(async () =>
   }))
 )
 
-const DefaultWorkspaceStageChatRailWidth = 512
+const DefaultWorkspaceStageChatRailWidth = 560
 const MinimumWorkspaceStageChatRailWidth = 352
 const MaximumWorkspaceStageChatRailWidth = 720
 const MinimumWorkspaceStageWorkbenchWidth = 420

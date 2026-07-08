@@ -428,6 +428,14 @@ function messageRenderSegmentIsTrailingActivity(segment: MessageRenderSegment): 
   )
 }
 
+function messageRenderSegmentIsPostSummaryCompanion(segment: MessageRenderSegment): boolean {
+  return (
+    segment.kind === 'segment' &&
+    segment.segment.kind === 'block' &&
+    segment.segment.block.type === 'memory-save-card'
+  )
+}
+
 export function getProcessedActivitySummaryBoundaryIndex(
   segments: MessageRenderSegment[],
   options: ProcessedActivitySummaryBoundaryOptions = {}
@@ -443,6 +451,10 @@ export function getProcessedActivitySummaryBoundaryIndex(
     if (messageSegmentHasStartedText(segment)) {
       summaryTextIndex = index
       break
+    }
+
+    if (messageRenderSegmentIsPostSummaryCompanion(segment)) {
+      continue
     }
 
     if (options.allowTrailingActivity && messageRenderSegmentIsTrailingActivity(segment)) {

@@ -40,6 +40,7 @@ export interface WorkbenchCodeMirrorLanguageSupport {
 
 const NoDownloadedLanguagePlugins = new Set<string>()
 const TypeScriptTokens = new Set(['cts', 'mts', 'ts', 'tsx', 'typescript'])
+const JavaScriptTokens = new Set(['cjs', 'js', 'javascript', 'jsx', 'mjs'])
 const JsxTokens = new Set(['jsx', 'tsx'])
 const CssTokens = new Set(['css', 'less', 'sass', 'scss'])
 const HtmlTokens = new Set(['htm', 'html'])
@@ -71,9 +72,7 @@ function createDownloadedLanguagePluginExtension(
 function createBuiltinLanguageExtension(token: string): Nullable<Extension> {
   if (
     TypeScriptTokens.has(token) ||
-    JsxTokens.has(token) ||
-    token === 'javascript' ||
-    token === 'jsx'
+    JavaScriptTokens.has(token)
   ) return javascript({
       jsx: JsxTokens.has(token),
       typescript: TypeScriptTokens.has(token),

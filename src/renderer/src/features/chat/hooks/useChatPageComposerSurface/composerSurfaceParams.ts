@@ -19,6 +19,7 @@ import type {
   ChatInputManualTestPromptOption,
   ChatInputSkillDetailHandler,
 } from '@components/chat/composer/chatInputTypes'
+import type { StartNewChatOptions } from '@hooks/chat/runtime/hooks/useChat/chatContext'
 import type {
   ChatComposerSubmission,
   ChatRuntimeState,
@@ -44,6 +45,7 @@ export interface UseChatPageComposerSurfaceParams {
   queuedMessages: ChatMessage[]
   runtime: ChatRuntimeState
   sendMessage: (submission: ChatComposerSubmission) => Promise<void>
+  startNewChat?: (options?: StartNewChatOptions) => string
   agentSurfaceId?: LooseOptional<AgentSurfaceId>
   developerContext?: LooseOptional<AgentDeveloperContext>
   setSessionModelSelection: (

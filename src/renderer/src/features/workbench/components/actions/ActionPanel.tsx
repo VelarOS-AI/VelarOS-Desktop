@@ -321,7 +321,10 @@ export function ActionPanel({
         command: toNullable(selectedAction.command),
         prompt: actionPrompt,
       })
-      const handoff = writeWorkbenchChatDraftHandoff(actionPrompt, run.id, 'workbench-ai')
+      const handoff = writeWorkbenchChatDraftHandoff(actionPrompt, run.id, {
+        agentSurfaceId: 'workbench-ai',
+        projectRoot: project.rootPath,
+      })
       if (!handoff) return
 
       setActionRuns(readWorkbenchActionRuns(owningProjectId))

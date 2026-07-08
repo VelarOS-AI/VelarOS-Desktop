@@ -308,9 +308,6 @@ class StreamTurn<TToolContext extends StreamTurnToolContext = StreamTurnToolCont
                 model: args.model,
               })
               this.turnRequestHelper.assertProviderRequestAllowed(compiledRequest, args.turn)
-              args.executor.configureContextAttentionGuard?.({
-                providerMessages: compiledRequest.messages,
-              })
               providerTurnReducer = this.createProviderTurnReducer(args)
               providerTurnReducer.apply({ type: 'turn-started' })
               providerTurnReducer.apply({

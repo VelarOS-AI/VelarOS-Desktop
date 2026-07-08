@@ -1,4 +1,3 @@
-import type { ModelMessage } from 'ai'
 
 import { AppError } from '@velaros/core/error'
 import { logRuntime } from '@velaros/core/logger'
@@ -13,7 +12,6 @@ import {
 } from '@velaros/core/types'
 import { TimerScope } from '@velaros/core/utils/TimerScope'
 
-import { ContextCodeEditRecallGuard } from '../agent/context/ContextCodeEditRecallGuard'
 import type { ContextPayloadStore } from '../agent/context/ContextPayloadStore'
 import { contextEvidenceLedger } from '../agent/ContextEvidenceLedger'
 import {
@@ -76,10 +74,6 @@ interface ToolExecutorPayloadContext {
   contextPayloadStore?: LooseOptional<ContextPayloadStore>
 }
 
-export interface ToolExecutorContextAttentionGuardInput {
-  providerMessages: readonly ModelMessage[]
-}
-
 export interface PendingTool {
   toolCallId: string
   toolName: string
@@ -130,9 +124,6 @@ export class ToolExecutor {
   private readonly controlToolRunner: ControlToolRunner
   private readonly materializer: KernelToolResultMaterializer
   private readonly loopGuard = new KernelToolLoopGuard()
-  private readonly codeEditRecallGuard = new ContextCodeEditRecallGuard()
-  private contextAttentionGuardMessages: readonly ModelMessage[] = []
-  private readonly recalledContextRefs = new Set<string>()
   private failureBatchResultCursor = 0
   private providerTurnReducer: LooseOptional<ProviderTurnEventReducer>
   private onProviderTurnSnapshot: LooseOptional<(snapshot: ProviderTurnSnapshot) => void>
@@ -143,7 +134,6 @@ export class ToolExecutor {
     events: ToolExecutorEvents,
     executionPolicy: ToolExecutionPolicy,
     options: {
-      contextAttentionGuard?: LooseOptional<ToolExecutorContextAttentionGuardInput>
       providerTurnReducer?: LooseOptional<ProviderTurnEventReducer>
       onProviderTurnSnapshot?: LooseOptional<(snapshot: ProviderTurnSnapshot) => void>
       outputStore?: LooseOptional<KernelToolOutputStore>
@@ -173,13 +163,6 @@ export class ToolExecutor {
     })
     // 当某个工具出错时只取消兄弟工具，不影响整个 agent
     this.siblingAbort = new AbortController()
-    if (options.contextAttentionGuard) {
-      this.configureContextAttentionGuard(options.contextAttentionGuard)
-    }
-  }
-
-  public configureContextAttentionGuard(input: ToolExecutorContextAttentionGuardInput): void {
-    this.contextAttentionGuardMessages = input.providerMessages
   }
 
   public configureProviderTurnReducer(
@@ -228,29 +211,6 @@ export class ToolExecutor {
         args: pendingArgs,
         error: providerArgs.reason,
         result: providerArgs.result,
-      }).finally(() => {
-        pending.status = 'done'
-        this.drainQueue()
-      })
-      return
-    }
-    const guardDecision = this.codeEditRecallGuard.evaluate({
-      messages: this.contextAttentionGuardMessages,
-      toolName: canonicalToolName,
-      recalledRefs: [...this.recalledContextRefs],
-    })
-    if (!guardDecision.allowed) {
-      pending.status = 'executing'
-      pending.promise = this.finalizeResult(pending, {
-        toolCallId,
-        toolName: canonicalToolName,
-        args: pendingArgs,
-        error: guardDecision.reason,
-        result: this.buildToolFailureResult(
-          'context_recall_required_before_edit',
-          guardDecision.reason,
-          canonicalToolName
-        ),
       }).finally(() => {
         pending.status = 'done'
         this.drainQueue()
@@ -788,10 +748,6 @@ export class ToolExecutor {
       finalResult.evidence = evidence
       this.ctx.runtimeEvidence?.record(evidence)
     }
-    if (finalResult.toolName === 'recall_context' && !finalResult.error) {
-      const ref = tool.args.ref
-      if (isString(ref)) this.recalledContextRefs.add(ref)
-    }
     tool.result = finalResult
     this.settleProviderTurnTool(finalResult)
 
@@ -961,7 +917,6 @@ export class ToolExecutor {
     const record = isPlainObject(result.result) ? result.result : null
     const error = isString(record?.error) ? record.error : ''
     return [
-      'context_recall_required_before_edit',
       'tool_cancelled',
       'tool_blocked',
       'tool_denied',

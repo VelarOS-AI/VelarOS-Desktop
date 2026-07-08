@@ -360,9 +360,6 @@ class QueryTurn<TToolContext extends QueryTurnToolContext = QueryTurnToolContext
         this.createToolExecutorEvents(args),
         this.executionPolicy,
         {
-          contextAttentionGuard: {
-            providerMessages: compiledRequest.messages,
-          },
           providerTurnReducer,
           onProviderTurnSnapshot: args.onProviderTurnSnapshot,
         }

@@ -1,4 +1,4 @@
-import type { ModelMessage, TextStreamPart, ToolSet } from 'ai'
+import type { TextStreamPart, ToolSet } from 'ai'
 
 import { AppError } from '@velaros/core/error'
 import { logRuntime } from '@velaros/core/logger'
@@ -58,7 +58,6 @@ interface StreamConsumerTurnState {
 }
 
 interface StreamConsumerToolExecutor {
-  configureContextAttentionGuard?(input: { providerMessages: readonly ModelMessage[] }): void
   configureProviderTurnReducer?(
     input: ProviderTurnEventReducer,
     onSnapshot?: LooseOptional<(snapshot: ProviderTurnSnapshot) => void>

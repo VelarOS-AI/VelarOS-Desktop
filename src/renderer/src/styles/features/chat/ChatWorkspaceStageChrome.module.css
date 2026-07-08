@@ -30,7 +30,7 @@
 
 .chatRail {
   @apply flex min-h-0 min-w-0 overflow-hidden;
-  flex: 0 0 var(--chat-workspace-rail-width, clamp(22rem, 38vw, 32rem));
+  flex: 0 0 var(--chat-workspace-rail-width, clamp(24rem, 40vw, 35rem));
 }
 
 .content[data-has-stage='false'] .chatRail {
@@ -53,7 +53,7 @@
 
 .workspaceStageResizeHandle {
   @apply absolute bottom-0 top-0 z-30 w-2 cursor-col-resize;
-  left: var(--chat-workspace-rail-width, clamp(22rem, 38vw, 32rem));
+  left: var(--chat-workspace-rail-width, clamp(24rem, 40vw, 35rem));
   transform: translateX(-50%);
   -webkit-app-region: no-drag;
 }

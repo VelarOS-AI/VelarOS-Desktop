@@ -22,6 +22,7 @@ type ChatRuntimePick = Pick<
   | 'queuedMessages'
   | 'runtime'
   | 'sendMessage'
+  | 'startNewChat'
   | 'restoreContextView'
   | 'stopStreaming'
   | 'currentSession'

@@ -12,11 +12,13 @@ import {
 import {
   takeWorkbenchChatDraftHandoff,
   WORKBENCH_CHAT_DRAFT_HANDOFF_STORAGE_KEY,
+  type WorkbenchChatDraftHandoff,
 } from '@/features/workbench/models/actions/workbenchChatDraftHandoff'
 
 interface UseWorkbenchChatActionBridgeOptions {
   messages: ChatMessage[]
   onDraftHandoff: (prompt: string) => void
+  onScopedDraftHandoff?: (handoff: WorkbenchChatDraftHandoff) => boolean
   runtime: ChatRuntimeState
   sessionId: string
 }
@@ -34,6 +36,7 @@ interface WorkbenchChatActionBridge {
 export function useWorkbenchChatActionBridge({
   messages,
   onDraftHandoff,
+  onScopedDraftHandoff,
   runtime,
   sessionId,
 }: UseWorkbenchChatActionBridgeOptions): WorkbenchChatActionBridge {
@@ -44,10 +47,13 @@ export function useWorkbenchChatActionBridge({
     useState<Nullable<AgentDeveloperContext>>(null)
   const [activeActionRunId, setActiveActionRunId] = useState<Nullable<string>>(null)
   const onDraftHandoffLatest = useLatest(onDraftHandoff)
+  const onScopedDraftHandoffLatest = useLatest(onScopedDraftHandoff)
 
   const consumeDraftHandoff = useCallback((): void => {
     const handoff = takeWorkbenchChatDraftHandoff()
     if (!handoff) return
+
+    if (handoff.projectRoot && onScopedDraftHandoffLatest.current?.(handoff)) return
 
     onDraftHandoffLatest.current(handoff.prompt)
     setPendingActionRunId(handoff.actionRunId)

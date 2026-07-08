@@ -6,6 +6,8 @@ import { useEffect, useMemo, useState } from 'react'
 
 import { normalizePromptFeatures } from '@velaros/core/constants/promptFeatures'
 import type {
+  AgentDeveloperContext,
+  AgentSurfaceId,
   ChatMessage,
   ChatPromptFeatureId,
   ChatProviderId,
@@ -30,8 +32,13 @@ import {
   isChatInteractionRunActive,
   resolveChatInteractionState,
 } from '@hooks/chat/runtime/models/chatRuntimeLifecycle'
+import type { ChatFolderSurfaceScope } from '@hooks/chat/runtime/models/chatTypes'
 import { useLatest, useMemoizedFn, useMonotonicAsyncRequest } from '@hooks/generic'
 import { useWorkbenchChatActionBridge } from '@/features/workbench'
+import {
+  normalizeWorkbenchChatHandoffProjectRoot,
+  type WorkbenchChatDraftHandoff,
+} from '@/features/workbench/models/actions/workbenchChatDraftHandoff'
 
 import type { UseChatPageComposerSurfaceParams } from './composerSurfaceParams'
 import { createPreflightDecisionPendingMessage } from './pendingPreflightDecisionMessage.pure'
@@ -80,6 +87,18 @@ export function resolveChatComposerWorkspaceContextDraftScopeKey(session: {
   return session.id
 }
 
+interface PendingScopedWorkbenchDraftHandoff {
+  targetFolderId: string
+  prompt: string
+  actionRunId: Nullable<string>
+  agentSurfaceId: Nullable<AgentSurfaceId>
+  developerContext: Nullable<AgentDeveloperContext>
+}
+
+function createWorkbenchChatSurfaceScope(projectRoot: string): ChatFolderSurfaceScope {
+  return { surface: 'workbench', projectRoot }
+}
+
 export function useChatPageComposerDraftQueueSubmission({
   clearPreflightNotice,
   config,
@@ -93,6 +112,7 @@ export function useChatPageComposerDraftQueueSubmission({
   queuedMessages,
   runtime,
   sendMessage,
+  startNewChat,
   agentSurfaceId = null,
   developerContext = null,
   setSessionGoalMode,
@@ -115,6 +135,8 @@ export function useChatPageComposerDraftQueueSubmission({
   const canQueueComposerDraft = hasActiveRun && !isAwaitingInteraction
   const [pendingPreflightDecisionMessage, setPendingPreflightDecisionMessage] =
     useState<Nullable<ChatMessage>>(null)
+  const [pendingScopedWorkbenchDraftHandoff, setPendingScopedWorkbenchDraftHandoff] =
+    useState<Nullable<PendingScopedWorkbenchDraftHandoff>>(null)
 
   const handleComposerModelSelectionChange = useMemoizedFn(
     (provider: ChatProviderId, model: string): void => {
@@ -164,12 +186,52 @@ export function useChatPageComposerDraftQueueSubmission({
     composerDraft.setGoalMode(false)
     composerDraft.setSelectedSkillIds([])
   })
+  const handleScopedWorkbenchDraftHandoff = useMemoizedFn(
+    (handoff: WorkbenchChatDraftHandoff): boolean => {
+      const projectRoot = normalizeWorkbenchChatHandoffProjectRoot(handoff.projectRoot)
+      if (!projectRoot || !startNewChat) return false
+
+      const targetFolderId = startNewChat({
+        projectRef: projectRoot,
+        surfaceScope: createWorkbenchChatSurfaceScope(projectRoot),
+      })
+      if (!targetFolderId) return false
+
+      setPendingScopedWorkbenchDraftHandoff({
+        targetFolderId,
+        prompt: handoff.prompt,
+        actionRunId: handoff.actionRunId,
+        agentSurfaceId: handoff.agentSurfaceId,
+        developerContext: handoff.developerContext,
+      })
+      return true
+    }
+  )
   const workbenchActionBridge = useWorkbenchChatActionBridge({
     messages,
     onDraftHandoff: composerDraft.appendPrompt,
+    onScopedDraftHandoff: handleScopedWorkbenchDraftHandoff,
     runtime,
     sessionId: currentSession.id,
   })
+  useEffect(() => {
+    const pending = pendingScopedWorkbenchDraftHandoff
+    if (!pending) return
+    if (currentSession.folderId !== pending.targetFolderId) return
+
+    composerDraftLatest.current.appendPrompt(pending.prompt)
+    workbenchActionBridge.setPendingActionRunId(pending.actionRunId)
+    workbenchActionBridge.setPendingAgentSurfaceId(pending.agentSurfaceId)
+    workbenchActionBridge.setPendingDeveloperContext(pending.developerContext)
+    setPendingScopedWorkbenchDraftHandoff(null)
+  }, [
+    composerDraftLatest,
+    currentSession.folderId,
+    pendingScopedWorkbenchDraftHandoff,
+    workbenchActionBridge.setPendingActionRunId,
+    workbenchActionBridge.setPendingAgentSurfaceId,
+    workbenchActionBridge.setPendingDeveloperContext,
+  ])
 
   useWidgetPromptBridge({
     clearPreflightNotice,

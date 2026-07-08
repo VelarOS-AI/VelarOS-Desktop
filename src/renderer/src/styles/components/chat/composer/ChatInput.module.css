@@ -30,13 +30,9 @@
   --chat-input-send-submitting: color-mix(in srgb, var(--primary) 78%, var(--background) 22%);
   --chat-input-send-disabled: rgba(var(--primary-rgb), 0.16);
   --chat-input-send-disabled-fg: color-mix(in srgb, var(--primary) 72%, var(--foreground) 28%);
-  --chat-input-stop-bg: var(--background-muted);
-  --chat-input-stop-surface-hover: color-mix(
-    in srgb,
-    var(--background-muted) 72%,
-    var(--foreground) 8%
-  );
-  --chat-input-stop-hover: color-mix(in srgb, var(--foreground) 84%, var(--card));
+  --chat-input-stop-bg: var(--chat-input-send-active);
+  --chat-input-stop-hover: var(--chat-input-send-hover);
+  --chat-input-stop-fg: var(--primary-foreground);
   border-radius: var(--chat-input-radius);
   border-color: var(--border);
   transition:
@@ -1537,23 +1533,37 @@
   border-radius: var(--ui-radius-round);
   background: var(--chat-input-stop-bg);
   border: 1px solid transparent;
-  color: var(--foreground);
+  color: var(--chat-input-stop-fg);
+  box-shadow: 0 8px 18px rgba(var(--primary-rgb), 0.18);
 }
 
-.toolbarRight .stopButton:global(.velar-button-size-icon),
-.toolbarRight .stopButton:global(.velar-button-size-icon-sm) {
+.toolbarRight .stopButton:global(.velar-button-size-icon) {
+  width: var(--chat-input-toolbar-button-size);
+  height: var(--chat-input-toolbar-button-size);
   border-radius: var(--ui-radius-round);
   background: var(--chat-input-stop-bg);
   border-color: transparent;
-  color: var(--foreground);
+  color: var(--chat-input-stop-fg);
+  box-shadow: 0 8px 18px rgba(var(--primary-rgb), 0.18);
+}
+
+.toolbarRight .stopButton:global(.velar-button-size-icon-sm) {
+  width: var(--chat-input-toolbar-button-size);
+  height: var(--chat-input-toolbar-button-size);
+  border-radius: var(--ui-radius-round);
+  background: var(--chat-input-stop-bg);
+  border-color: transparent;
+  color: var(--chat-input-stop-fg);
+  box-shadow: 0 8px 18px rgba(var(--primary-rgb), 0.18);
 }
 
 .toolbarRight .stopButton:hover:not(:disabled),
 .toolbarRight .stopButton:global(.velar-button-size-icon:hover:not(:disabled)),
 .toolbarRight .stopButton:global(.velar-button-size-icon-sm:hover:not(:disabled)) {
-  background: var(--chat-input-stop-surface-hover);
+  background: var(--chat-input-stop-hover);
   border-color: transparent;
-  color: var(--foreground);
+  color: var(--chat-input-stop-fg);
+  box-shadow: 0 8px 20px rgba(var(--primary-rgb), 0.22);
   transform: none;
 }
 
@@ -1566,7 +1576,7 @@
   width: 10px;
   height: 10px;
   border-radius: 2px;
-  background: var(--foreground);
+  background: currentColor;
 }
 
 .fileInputHidden {

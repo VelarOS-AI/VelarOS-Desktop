@@ -7,7 +7,7 @@
  *   └─ useChatConversationViewModel     → 会话状态和滚动
  */
 
-import { useEffect, useMemo, useRef } from 'react'
+import { useEffect, useMemo } from 'react'
 
 import type {
   AgentDeveloperContext,
@@ -83,6 +83,7 @@ export function useChatPageSessionVmSlice({
     queuedMessages: chat.chatRuntime.queuedMessages,
     runtime: chat.chatRuntime.runtime,
     sendMessage: chat.chatRuntime.sendMessage,
+    startNewChat: chat.chatRuntime.startNewChat,
     agentSurfaceId,
     developerContext,
     setSessionModelSelection: chat.chatRuntime.setSessionModelSelection,

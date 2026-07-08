@@ -716,7 +716,7 @@
 }
 
 .markdownContent {
-  @apply prose prose-sm prose-neutral max-w-none overflow-hidden break-words text-[15px] leading-[1.7] text-foreground/85 prose-headings:text-foreground/90 prose-strong:text-foreground prose-code:text-foreground/80 prose-p:my-1.5 prose-headings:mt-4 prose-headings:mb-1.5 prose-pre:my-3 prose-li:my-0.5 prose-ul:my-1.5 prose-ol:my-1.5 prose-hr:my-4;
+  @apply prose prose-sm prose-neutral max-w-none overflow-hidden break-words text-[14px] leading-[1.62] text-foreground/85 prose-headings:text-foreground/90 prose-strong:text-foreground prose-code:text-foreground/80 prose-p:my-1.5 prose-headings:mt-4 prose-headings:mb-1.5 prose-pre:my-3 prose-li:my-0.5 prose-ul:my-1.5 prose-ol:my-1.5 prose-hr:my-4;
   --markdown-content-shadow-gutter: 16px;
   --chat-markdown-file-link-rgb: 80, 126, 175;
   --chat-markdown-file-link: rgb(var(--chat-markdown-file-link-rgb));
@@ -761,7 +761,7 @@
 
   & :where(p) {
     color: var(--foreground);
-    line-height: 2rem;
+    line-height: 1.62;
   }
 
   & :global(.katex) {

@@ -30,7 +30,16 @@ Thumbs.db
 .tmp
 .codegraph/
 dist-skills/
-src/test
+src/test/*
+!src/test/setup/
+!src/test/setup/*.ts
+!src/test/renderer/
+src/test/renderer/*
+!src/test/renderer/workbenchCodeMirrorLanguage.test.ts
+!src/test/renderer/chatInlineNoticeStyle.test.ts
+!src/test/renderer/messageBubbleRenderModel.test.ts
+!src/test/renderer/chatWorkspaceStageStyle.test.ts
+!src/test/renderer/workbenchChatDraftHandoff.test.ts
 # 邀请码签名私钥（保密，勿提交）
 scripts/tools/.invite-signing-key.pem
 
