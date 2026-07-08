@@ -15,6 +15,7 @@ import type {
   ChatFolderSurfaceScope,
   ChatSession,
   ChatSessionKind,
+  ChatState,
 } from '@hooks/chat/runtime/models/chatTypes'
 import { saveFolderRegistryToDiskSync } from '@hooks/chat/state/session/chatSessionDiskIO'
 import { collectSessionWorkspaceSnapshots } from '@hooks/chat/state/session/sessionWorkspaceSnapshots.pure'
@@ -52,6 +53,44 @@ import {
 
 type ChatSessionGoalMode = ChatSession['goalMode']
 type ChatSessionPureChatMode = ChatSession['pureChatMode']
+
+function areChatFolderSurfaceScopesEqual(
+  left: LooseOptional<ChatFolderSurfaceScope>,
+  right: LooseOptional<ChatFolderSurfaceScope>
+): boolean {
+  const normalizedLeft = toNullable(left)
+  const normalizedRight = toNullable(right)
+  if (!normalizedLeft || !normalizedRight) return false
+
+  return (
+    normalizedLeft.surface === normalizedRight.surface &&
+    normalizedLeft.projectRoot === normalizedRight.projectRoot
+  )
+}
+
+function chatSessionHasNoConversation(session: ChatSession): boolean {
+  return session.messages.isEmpty && (session.messagePaging?.totalCount ?? 0) <= 0
+}
+
+function findUnstartedScopedFolder(
+  state: ChatState,
+  kind: ChatSessionKind,
+  surfaceScope: LooseOptional<ChatFolderSurfaceScope>
+): Nullable<string> {
+  const normalizedSurfaceScope = toNullable(surfaceScope)
+  if (!normalizedSurfaceScope) return null
+
+  const folder = toNullable(
+    state.folders.find((entry) => {
+      if (entry.kind !== kind) return false
+      if (!areChatFolderSurfaceScopesEqual(entry.surfaceScope, normalizedSurfaceScope)) return false
+      const members = state.sessions.filter((session) => session.folderId === entry.id)
+      return !members.isEmpty && members.every(chatSessionHasNoConversation)
+    })
+  )
+
+  return toNullable(folder?.id)
+}
 
 interface UseChatSessionActionsOptions {
   locale: AppLocale
@@ -138,25 +177,39 @@ export function useChatSessionActions({
         surfaceScope?: LooseOptional<ChatFolderSurfaceScope>
       } = {}
     ): string => {
-      // 显式「新建」= 新建一个 folder（目录）+ 一个默认 system 成员会话。
-      // 成员（工作区）保留自己的身份名（系统工作区）；对话名由 folder 层按消息派生（空→新会话）。
-      const { folder, session } = createFreshFolder({
-        kind,
-        projectRef: options.projectRef,
-        surfaceScope: toNullable(options.surfaceScope),
-        title: resolveWorkspaceBaseTitle(
-          options.projectRef ? WorkspaceSpaceKind.Project : WorkspaceSpaceKind.System,
-          options.projectRef
-        ),
+      let folderId = ''
+      let changed = false
+      setChatState((prev) => {
+        const existingFolderId = findUnstartedScopedFolder(prev, kind, options.surfaceScope)
+        if (existingFolderId) {
+          folderId = existingFolderId
+          if (prev.activeFolderId === existingFolderId) return prev
+          changed = true
+          return { ...prev, activeFolderId: existingFolderId }
+        }
+
+        // 显式「新建」= 新建一个 folder（目录）+ 一个默认 system 成员会话。
+        // 成员（工作区）保留自己的身份名（系统工作区）；对话名由 folder 层按消息派生（空→新会话）。
+        const { folder, session } = createFreshFolder({
+          kind,
+          projectRef: options.projectRef,
+          surfaceScope: toNullable(options.surfaceScope),
+          title: resolveWorkspaceBaseTitle(
+            options.projectRef ? WorkspaceSpaceKind.Project : WorkspaceSpaceKind.System,
+            options.projectRef
+          ),
+        })
+        folderId = folder.id
+        changed = true
+        return {
+          ...prev,
+          folders: [folder, ...prev.folders],
+          sessions: sortSessions([session, ...prev.sessions]),
+          activeFolderId: folder.id,
+        }
       })
-      setChatState((prev) => ({
-        ...prev,
-        folders: [folder, ...prev.folders],
-        sessions: sortSessions([session, ...prev.sessions]),
-        activeFolderId: folder.id,
-      }))
-      bumpConversationVersion()
-      return folder.id
+      if (changed) bumpConversationVersion()
+      return folderId
     },
     [bumpConversationVersion, resolveWorkspaceBaseTitle]
   )

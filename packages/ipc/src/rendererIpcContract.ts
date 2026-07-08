@@ -720,6 +720,7 @@ export interface RendererIpcApi {
     | 'summarizeSessionForHandoff'
     | 'compactChatContext'
     | 'saveSessionState'
+    | 'deleteSessionState'
     | 'saveSessionStateSync'
     | 'loadAllSessionStates'
     | 'loadStartupSessionState'
