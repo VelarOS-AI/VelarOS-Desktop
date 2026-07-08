@@ -80,6 +80,8 @@ const ROOT_PACKAGE_SCRIPT_CONTRACT = new Map([
   ['package:win', 'bun run build && bun run build:icon && electron-builder --win'],
   ['package:linux', 'bun run build && bun run build:icon && electron-builder --linux'],
   ['package:dir', 'electron-builder --dir'],
+  ['package:bundle', 'node scripts/build/packageDistributionBundle.mjs'],
+  ['release:mac', 'bun run package:mac && bun run package:bundle'],
   ['plugins:archive', 'node scripts/build/packagePluginArtifacts.mjs'],
   ['skills:archive', 'node scripts/build/packageSkillMarket.mjs'],
   ['analyze:tools', 'bun --conditions=source scripts/tools/analyzeToolUsage.mjs'],

@@ -53,6 +53,7 @@ export function ChatComposer({
         runProfile={input.runProfile}
         thinkingDepth={input.thinkingDepth}
         pureChat={input.pureChat}
+        density={density}
       />
     ) : null
 

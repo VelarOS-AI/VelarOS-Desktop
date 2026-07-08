@@ -109,7 +109,7 @@ export interface SidebarSessionListActions {
   onNavigateChat: () => void
   onStartNewFolder: () => string
   /** 在指定 folder 上新增一个工作区成员（系统/项目/浏览器）并切过去。 */
-  onAddWorkspaceToFolder: (folderId: string, space: WorkspaceSpaceKind) => void | Promise<void>
+  onAddWorkspaceToFolder: (folderId: string, space: WorkspaceSpaceKind) => void
   /** 打开该 folder 的记忆成员（每 folder 一个；不存在则创建并选中）。 */
   onOpenFolderMemory: (folderId: string) => void
   onReorderFolders: (orderedFolderIds: readonly string[]) => void

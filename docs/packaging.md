@@ -69,7 +69,13 @@ xattr -cr /Applications/VelarOS.app
 
 ## 按需下载的资源（codegraph / markitdown）
 
-`codegraph`(~197M) 与 `markitdown`(~394M) **不打进发布包**，改为首次用到时下载，包体从 ~1.3G 降到 ~730M。
+`codegraph`(~197M) 与 `markitdown`(~394M)（及 `cloakbrowser`）**不打进发布包**，改为首次用到时下载/侧载。叠加下面的前端库瘦身后，本体从 ~1.4G 降到 **~603M**。
+
+### 前端库「双份重复」瘦身
+
+`main` 与 `renderer` 都由 vite 打包（`out/main` + `out/renderer`），纯前端库（mermaid/@phosphor-icons/cytoscape/date-fns/shiki/react-dom/katex/d3…）已 tree-shake 进 `out/renderer`；但因它们在 `dependencies` 里，electron-builder 又把**整包原始版**塞进 asar 的 `node_modules`，运行时永不加载 = 死重量。已在 `electron-builder.yml` 的 `files` 里用 `!node_modules/<pkg>/**` 排除（约 −109M）。
+
+判据：这些包不在 `out/main` 的运行时 `require()/import()` 传递闭包内。**新增排除前务必核对闭包**，且**切勿排除动态加载的依赖**——如 `@lancedb/lancedb-<platform>`（运行时拼平台包名 require）、`pyright`（子进程 spawn），静态扫描看不到它们但必须保留。
 
 **运行时怎么工作**（已有机制，无需改代码）：
 - 插件面板列出全部资源插件；未安装的显示为 `missing`，可点安装。

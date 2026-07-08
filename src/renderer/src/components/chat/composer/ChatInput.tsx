@@ -962,6 +962,7 @@ export function ChatInput({ control, density = 'default' }: ChatInputProps): Rea
       <ChatInputActionRow
         leading={
           <ComposerToolbarLeading
+            density={density}
             disabled={composerDisabled}
             fileInputRef={fileInputRef}
             onHiddenFileInputChange={handleHiddenFileInputChange}

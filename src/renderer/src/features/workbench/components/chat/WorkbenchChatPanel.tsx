@@ -1,4 +1,4 @@
-import { type ReactElement, useCallback, useEffect, useMemo, useState } from 'react'
+import { type ReactElement, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ChatCircleTextIcon, PlusIcon, SpinnerGapIcon, TrashIcon } from '@phosphor-icons/react'
 
 import { AppError } from '@velaros/core/error'
@@ -48,6 +48,7 @@ interface WorkbenchChatSessionPanelProps {
 
 interface WorkbenchChatSessionMenuProps {
   activeFolderId: string
+  currentTitle: string
   disabled: boolean
   fallbackTitle: string
   groups: WorkbenchChatFolderGroup[]
@@ -102,21 +103,12 @@ function resolveWorkbenchChatSessionLabel(
   group: WorkbenchChatFolderGroup,
   fallbackTitle: string
 ): string {
-  const title = group.title.trim() || fallbackTitle
-  const workspaceTitle = getWorkbenchChatActiveMember(group)?.workspaceTitle.trim() ?? ''
-
-  if (!workspaceTitle || workspaceTitle === title) return title
-
-  return `${title} - ${workspaceTitle}`
-}
-
-function resolveWorkbenchChatSessionDetail(group: WorkbenchChatFolderGroup): Nullable<string> {
-  const member = getWorkbenchChatActiveMember(group)
-  return toNullable(member?.workspaceRoot?.trim()) ?? toNullable(member?.browserSiteUrl?.trim())
+  return group.title.trim() || fallbackTitle
 }
 
 function WorkbenchChatSessionMenu({
   activeFolderId,
+  currentTitle,
   disabled,
   fallbackTitle,
   groups,
@@ -146,7 +138,6 @@ function WorkbenchChatSessionMenu({
       ) : (
         groups.map((group) => {
           const active = group.folderId === activeFolderId
-          const detail = resolveWorkbenchChatSessionDetail(group)
 
           return (
             <Button
@@ -167,9 +158,6 @@ function WorkbenchChatSessionMenu({
                 <span className={styles.workbenchChatSessionMenuTitle}>
                   {resolveWorkbenchChatSessionLabel(group, fallbackTitle)}
                 </span>
-                {detail ? (
-                  <span className={styles.workbenchChatSessionMenuDetail}>{detail}</span>
-                ) : null}
               </span>
               {active ? (
                 <BusinessCascadingMenuSelectedIndicator
@@ -199,19 +187,26 @@ function WorkbenchChatSessionMenu({
       sideOffset={8}
       widthStrategy="content"
       anchor={({ getAnchorProps }) => (
-        <IconButton
+        <Button
           {...getAnchorProps<HTMLButtonElement>({
             disabled,
           })}
           variant="ghost"
-          size="icon-sm"
+          size="sm"
+          hoverBackground={false}
           className={styles.workbenchChatSessionMenuButton}
-          label={title}
           title={title}
+          aria-label={title}
+          data-open={optionalWhen(open, 'true')}
           disabled={disabled}
         >
-          <ChatCircleTextIcon size={16} weight="duotone" />
-        </IconButton>
+          <ChatCircleTextIcon
+            className={styles.workbenchChatSessionMenuIcon}
+            size={16}
+            weight="duotone"
+          />
+          <span className={styles.workbenchChatSessionCurrentTitle}>{currentTitle}</span>
+        </Button>
       )}
     >
       {renderItems}
@@ -272,6 +267,8 @@ export function WorkbenchChatPanel({
   } = useChatSessionList()
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
   const [sessionMenuOpen, setSessionMenuOpen] = useState(false)
+  const pendingStartFolderIdRef = useRef<Nullable<string>>(null)
+  const [pendingStartFolderId, setPendingStartFolderId] = useState<Nullable<string>>(null)
 
   const workbenchChatSessionGroups = useMemo(
     () =>
@@ -290,6 +287,7 @@ export function WorkbenchChatPanel({
   const isActiveGroupStreaming = !!activeGroup?.members.some((member) => member.isStreaming)
   const isDeletingActiveGroup = !!activeGroup && deletingSessionId === activeGroup.folderId
   const isDeleteDisabled = !activeGroup || isActiveGroupStreaming || !!deletingSessionId
+  const isStartNewChatDisabled = !normalizedProjectRoot || !!pendingStartFolderId
   const ready =
     !!activeGroup &&
     currentSession.kind === 'chat' &&
@@ -306,14 +304,25 @@ export function WorkbenchChatPanel({
     [normalizedProjectRoot, selectSession]
   )
 
-  const startWorkbenchChatSession = useCallback((): void => {
-    if (!normalizedProjectRoot) return
+  const startWorkbenchChatSession = useCallback((): Nullable<string> => {
+    if (!normalizedProjectRoot) return null
+    if (pendingStartFolderIdRef.current) return null
 
-    startNewChat({
+    const createdFolderId = startNewChat({
       projectRef: normalizedProjectRoot,
       surfaceScope: createWorkbenchChatSurfaceScope(normalizedProjectRoot),
     })
+    pendingStartFolderIdRef.current = createdFolderId
+    setPendingStartFolderId(createdFolderId)
+    return createdFolderId
   }, [normalizedProjectRoot, startNewChat])
+
+  useEffect(() => {
+    if (pendingStartFolderIdRef.current === activeGroupId) {
+      pendingStartFolderIdRef.current = null
+      setPendingStartFolderId(null)
+    }
+  }, [activeGroupId])
 
   useEffect(() => {
     if (!normalizedProjectRoot || activeGroupId) return
@@ -334,6 +343,8 @@ export function WorkbenchChatPanel({
   ])
 
   const handleStartNewChat = (): void => {
+    if (isStartNewChatDisabled) return
+
     startWorkbenchChatSession()
     setDeleteDialogOpen(false)
     setSessionMenuOpen(false)
@@ -368,6 +379,7 @@ export function WorkbenchChatPanel({
       <header className={styles.workbenchChatTopBar}>
         <WorkbenchChatSessionMenu
           activeFolderId={activeGroupId}
+          currentTitle={activeGroupLabel}
           disabled={!normalizedProjectRoot || workbenchChatSessionGroups.isEmpty}
           fallbackTitle={t('sidebar.newChat')}
           groups={workbenchChatSessionGroups}
@@ -376,15 +388,15 @@ export function WorkbenchChatPanel({
           onOpenChange={setSessionMenuOpen}
           onSelectGroup={selectWorkbenchChatSession}
         />
-        <Text truncate className={styles.workbenchChatSessionCurrentTitle}>
-          {activeGroupLabel}
-        </Text>
         <IconButton
           variant="ghost"
           size="icon-sm"
+          hoverBackground={false}
           className={styles.workbenchChatIconButton}
           label={t('workbench.newChatSession')}
           title={t('workbench.newChatSession')}
+          disabled={isStartNewChatDisabled}
+          data-active={optionalWhen(!!pendingStartFolderId, 'true')}
           onClick={handleStartNewChat}
         >
           <PlusIcon size={15} weight="bold" />
@@ -392,6 +404,7 @@ export function WorkbenchChatPanel({
         <IconButton
           variant="destructiveGhost"
           size="icon-sm"
+          hoverBackground={false}
           className={styles.workbenchChatIconButton}
           label={t('workbench.deleteChatSession')}
           title={t('workbench.deleteChatSession')}

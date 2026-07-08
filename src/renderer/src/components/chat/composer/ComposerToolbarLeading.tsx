@@ -11,6 +11,7 @@ import { ComposerAddMenu, type ComposerAddMenuProps } from './ComposerAddMenu'
 import styles from '@/styles/components/chat/composer/ChatInput.module.css'
 
 export interface ComposerToolbarLeadingProps {
+  density?: 'default' | 'compact'
   disabled: boolean
   fileInputRef: RefObject<Nullable<HTMLInputElement>>
   onHiddenFileInputChange: (event: ChangeEvent<HTMLInputElement>) => void
@@ -25,6 +26,7 @@ export interface ComposerToolbarLeadingProps {
 }
 
 function ComposerToolbarLeadingInner({
+  density = 'default',
   disabled,
   fileInputRef,
   onHiddenFileInputChange,
@@ -54,7 +56,7 @@ function ComposerToolbarLeadingInner({
         />
       )}
       {canShowComposerMenu && addMenuProps ? (
-        <ComposerAddMenu {...addMenuProps} />
+        <ComposerAddMenu {...addMenuProps} density={density} />
       ) : showFallbackAttach ? (
         <IconButton
           label={attachFileLabel}

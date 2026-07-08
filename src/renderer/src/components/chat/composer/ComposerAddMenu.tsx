@@ -1,6 +1,7 @@
 import { CaretRightIcon, PlusIcon } from '@phosphor-icons/react'
 import type { ReactElement } from 'react'
 
+import { cn } from '@velaros/ui/lib/cn'
 import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
 
 import { BusinessCascadingMenu } from '@components/business/menu'
@@ -20,6 +21,7 @@ export type {
 import styles from '@/styles/components/chat/composer/ChatInput.module.css'
 
 export function ComposerAddMenu({
+  density = 'default',
   chrome: { disabled, t, anchorMenuLabel },
   menu: {
     menuOpen,
@@ -32,6 +34,7 @@ export function ComposerAddMenu({
   features,
 }: ComposerAddMenuProps): ReactElement {
   const SubmenuDisclosureIcon = CaretRightIcon
+  const isCompact = density === 'compact'
 
   return (
     <BusinessCascadingMenu
@@ -41,7 +44,7 @@ export function ComposerAddMenu({
       onActiveSubmenuChange={onActiveSubmenuChangeFromCascading}
       onCloseSubmenus={onCloseSubmenus}
       anchorClassName={styles.composerMenuAnchor}
-      className={styles.composerMenuContent}
+      className={cn(styles.composerMenuContent, isCompact && styles.composerMenuContentCompact)}
       side="top"
       align="start"
       sideOffset={8}

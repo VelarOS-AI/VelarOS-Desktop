@@ -75,10 +75,6 @@ type FolderMemberDropPlacement = 'before' | 'after' | 'inside'
 const SidebarFolderDragDataType = 'application/x-velaros-sidebar-folder'
 const SidebarMemberDragDataType = 'application/x-velaros-sidebar-member'
 
-function getFolderWorkspaceAddKey(folderId: string, space: WorkspaceSpaceKind): string {
-  return `${folderId}:${space}`
-}
-
 interface FolderDragState {
   draggingFolderId: string
   overFolderId: Nullable<string>
@@ -137,8 +133,6 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
   const [activeFolderTitleMarqueeId, setActiveFolderTitleMarqueeId] =
     useState<Nullable<string>>(null)
   const addMenuCloseTimerRef = useRef<Nullable<TimerLease>>(null)
-  const pendingFolderAddKeyRef = useRef<Nullable<string>>(null)
-  const [pendingFolderAddKey, setPendingFolderAddKey] = useState<Nullable<string>>(null)
   const [keyboardNavigationActive, setKeyboardNavigationActive] = useState(false)
   const sidebarWasCollapsedRef = useRef(collapsed)
   const keyboardNavigationWasActiveRef = useRef(false)
@@ -194,34 +188,13 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
     })
   }, [cancelAddMenuClose, timers])
 
-  const clearPendingFolderAdd = useCallback((pendingKey: string): void => {
-    if (pendingFolderAddKeyRef.current !== pendingKey) return
-
-    pendingFolderAddKeyRef.current = null
-    setPendingFolderAddKey(null)
-  }, [])
-
   const addWorkspaceToFolder = useCallback(
     (folderId: string, space: WorkspaceSpaceKind): void => {
-      const pendingKey = getFolderWorkspaceAddKey(folderId, space)
-      if (pendingFolderAddKeyRef.current) return
-
-      pendingFolderAddKeyRef.current = pendingKey
-      setPendingFolderAddKey(pendingKey)
       cancelAddMenuClose()
       setAddMenu(null)
-
-      try {
-        const addResult = actions.onAddWorkspaceToFolder(folderId, space)
-        void Promise.resolve(addResult)
-          .finally(() => clearPendingFolderAdd(pendingKey))
-          .catch(() => undefined)
-      } catch (error) {
-        clearPendingFolderAdd(pendingKey)
-        throw error
-      }
+      actions.onAddWorkspaceToFolder(folderId, space)
     },
-    [actions, cancelAddMenuClose, clearPendingFolderAdd]
+    [actions, cancelAddMenuClose]
   )
 
   const openFolderMemory = useCallback(
@@ -764,7 +737,6 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
             variant="ghost"
             size="sm"
             className={styles.sessionFolderMain}
-            hoverBackground={false}
             aria-expanded={!folderCollapsed}
             data-active={optionalWhen(folderHasActiveMember, 'true')}
             onClick={() => toggleFolder(group.folderId)}
@@ -832,7 +804,6 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
           <div
             className={styles.folderAddControl}
             data-folder-drag-exempt="true"
-            data-open={optionalWhen(addMenu?.folderId === group.folderId, 'true')}
             draggable={false}
             onMouseEnter={(event) => openAddMenu(group.folderId, event.currentTarget)}
             onMouseLeave={scheduleAddMenuClose}
@@ -947,15 +918,11 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
             >
               {WORKSPACE_SPACE_ORDER.map((space) => {
                 const descriptor = getWorkspaceSpaceDescriptor(space)
-                const pendingKey = getFolderWorkspaceAddKey(addMenu.folderId, space)
-                const disabled = !!pendingFolderAddKey
                 return (
                   <button
                     key={space}
                     type="button"
                     className={styles.folderAddItem}
-                    data-pending={optionalWhen(pendingFolderAddKey === pendingKey, 'true')}
-                    disabled={disabled}
                     title={t(descriptor.hintKey)}
                     onClick={() => addWorkspaceToFolder(addMenu.folderId, space)}
                   >

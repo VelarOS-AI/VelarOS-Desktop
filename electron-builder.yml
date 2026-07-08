@@ -27,6 +27,25 @@ files:
   # 不做 Node 端页面渲染，这份 canvas 运行时永不加载；即便将来触发渲染，node 解析也会
   # 冒泡到顶层已打包的 @napi-rs/canvas(1.0.0)。只保留顶层一份，避免重复维护。
   - '!node_modules/pdfjs-dist/node_modules/@napi-rs/**'
+  # 纯前端库的「双份重复」瘦身：main/renderer 都被 vite 打包(out/main+out/renderer)，
+  # 这些库只在 renderer 用、已 tree-shake 进 out/renderer；但因在 dependencies 里，
+  # electron-builder 又把整包原始未 tree-shake 版塞进 asar/node_modules，运行时永不加载。
+  # 判据：这些包不在 out/main 的运行时 require/import 传递闭包内(已核对)。切勿排除
+  # @lancedb(动态拼平台包名 require)、pyright(子进程 spawn)等非静态加载的依赖。
+  - '!node_modules/mermaid/**'
+  - '!node_modules/@mermaid-js/**'
+  - '!node_modules/@phosphor-icons/**'
+  - '!node_modules/cytoscape/**'
+  - '!node_modules/cytoscape-fcose/**'
+  - '!node_modules/date-fns/**'
+  - '!node_modules/date-fns-jalali/**'
+  - '!node_modules/@shikijs/langs/**'
+  - '!node_modules/@shikijs/themes/**'
+  - '!node_modules/react-dom/**'
+  - '!node_modules/react-router/**'
+  - '!node_modules/react-day-picker/**'
+  - '!node_modules/katex/**'
+  - '!node_modules/d3/**'
 
 # 各工具的原生二进制 / venv 通过 extraResources 平铺进 Contents/Resources，
 # 与 CodeGraphBinaryResolver / ComputerHelperResolver / markitdownResolver /
@@ -45,6 +64,7 @@ extraResources:
       - '**/*'
       - '!codegraph/**'
       - '!markitdown/**'
+      - '!cloakbrowser/**'
 
 # 原生模块（含 .node）不能从 asar 内 dlopen/exec，必须解包到 app.asar.unpacked。
 asar: true

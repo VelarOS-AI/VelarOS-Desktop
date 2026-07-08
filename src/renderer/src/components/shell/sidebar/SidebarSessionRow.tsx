@@ -227,7 +227,6 @@ export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactEle
         variant="ghost"
         size="sm"
         className={styles.sessionMain}
-        hoverBackground={false}
         disabled={isDeletingThisSession}
         onClick={() => {
           actions.onSelectSession(session.id, session.memberSessionId)

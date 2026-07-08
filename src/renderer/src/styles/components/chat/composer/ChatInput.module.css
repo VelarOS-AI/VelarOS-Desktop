@@ -551,6 +551,13 @@
   padding-inline: 8px;
 }
 
+.composerModelRunSelectorButton:is(:hover, :focus-visible, [data-open='true']) {
+  background: var(--background-muted);
+  border-color: transparent;
+  box-shadow: none;
+  transform: none;
+}
+
 .composerModelRunSelectorModelLabel {
   max-width: 7rem;
 }
@@ -892,6 +899,30 @@
   padding: 0;
 }
 
+.composerMenuContentCompact[data-slot='popover-content'] {
+  --chat-input-menu-primary-width: 10.25rem;
+  --chat-input-menu-plugin-width: 8.75rem;
+  --chat-input-menu-office-detail-width: 8rem;
+  --chat-input-menu-skill-width: 9.5rem;
+  --chat-input-menu-icon-size: 18px;
+  --chat-input-menu-item-gap: 2px;
+}
+
+.composerMenuContentCompact .composerPrimaryMenu,
+.composerMenuContentCompact .composerPluginMenu {
+  padding: 3px;
+}
+
+.composerMenuContentCompact :global(.velar-cascading-menu-item) {
+  min-height: 28px;
+  padding: 3px 7px;
+}
+
+.composerMenuContentCompact .composerPluginItem {
+  min-height: 28px;
+  padding: 3px 7px;
+}
+
 .composerMenuGrid {
   position: relative;
   width: var(--chat-input-menu-primary-width);
@@ -910,6 +941,34 @@
 .composerModelRunMenuPrimary {
   width: 15rem;
   padding: var(--ui-space-control-y-sm);
+}
+
+.composerModelRunMenuContent[data-slot='popover-content'] {
+  animation: none;
+}
+
+.composerModelRunMenuContentCompact[data-slot='popover-content'] {
+  --cascading-menu-submenu-width: 13rem;
+  --cascading-menu-submenu-min-width: 13rem;
+  --cascading-menu-submenu-max-width: min(13rem, calc(100vw - 32px));
+}
+
+.composerModelRunMenuPrimaryCompact {
+  width: 12.5rem;
+  padding: 4px;
+}
+
+.composerModelRunMenuPrimaryCompact .composerModelRunMenuHeader {
+  padding: 3px 7px 4px;
+}
+
+.composerModelRunMenuPrimaryCompact .composerModelRunMenuSegment {
+  padding: 2px 7px 7px;
+}
+
+.composerModelRunMenuContentCompact :global(.velar-cascading-menu-item) {
+  min-height: 28px;
+  padding: 3px 7px;
 }
 
 .composerModelRunMenuHeader {

@@ -3,6 +3,7 @@ import { CaretDownIcon, CaretRightIcon, QuestionIcon } from '@phosphor-icons/rea
 
 import type { RunProfileSelectionId } from '@velaros/core/types'
 import type { ReasoningLevel } from '@velaros/core/types/team'
+import { cn } from '@velaros/ui/lib/cn'
 import { Button } from '@velaros/ui/primitives/buttons/Button'
 import { Text } from '@velaros/ui/primitives/display/Text'
 import { Switch } from '@velaros/ui/primitives/forms/Switch'
@@ -42,6 +43,7 @@ export interface ComposerModelRunSelectorProps {
   runProfile?: ChatInputRunProfileControl
   thinkingDepth?: ChatInputThinkingDepthControl
   pureChat?: ChatInputPureChatControl
+  density?: 'default' | 'compact'
 }
 
 const RunProfileOptions: ComposerRunProfileOption[] = [
@@ -114,9 +116,11 @@ function ComposerModelRunSelectorImpl({
   runProfile,
   thinkingDepth,
   pureChat,
+  density = 'default',
 }: ComposerModelRunSelectorProps): ReactElement {
   const [open, setOpen] = useState(false)
   const [activeProvider, setActiveProvider] = useState<Nullable<string>>(null)
+  const isCompact = density === 'compact'
   const selectedProvider = useMemo(
     () =>
       toNullable(
@@ -167,6 +171,10 @@ function ComposerModelRunSelectorImpl({
       align="end"
       sideOffset={8}
       widthStrategy="content"
+      className={cn(
+        styles.composerModelRunMenuContent,
+        isCompact && styles.composerModelRunMenuContentCompact
+      )}
       anchor={({ getAnchorProps }) => (
         <Button
           variant="ghost"
@@ -174,6 +182,7 @@ function ComposerModelRunSelectorImpl({
           {...getAnchorProps<HTMLButtonElement>({ disabled })}
           disabled={disabled}
           className={styles.composerModelRunSelectorButton}
+          data-open={optionalWhen(open, 'true')}
           title={`${selectedModelDisplayLabel} / ${selectedRunProfileLabel}`}
         >
           <Text tone="strong" truncate className={styles.composerModelRunSelectorModelLabel}>
@@ -191,7 +200,10 @@ function ComposerModelRunSelectorImpl({
           <div
             {...menu.getPrimaryPanelProps({
               role: 'menu',
-              className: styles.composerModelRunMenuPrimary,
+              className: cn(
+                styles.composerModelRunMenuPrimary,
+                isCompact && styles.composerModelRunMenuPrimaryCompact
+              ),
             })}
           >
             {runProfile ? (
@@ -294,7 +306,7 @@ function ComposerModelRunSelectorImpl({
             <BusinessCascadingSubmenuSection
               menu={menu}
               header={<Text tone="caption">{activeProviderOption.label}</Text>}
-              submenuWidth="16rem"
+              submenuWidth={isCompact ? '13rem' : '16rem'}
             >
               {activeProviderOption.models.map((option: ModelSelectOption) => {
                 const activeProviderVisibleModel = resolveVisibleProviderModel(

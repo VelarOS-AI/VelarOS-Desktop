@@ -190,22 +190,11 @@
 
 .menuGlyph {
   display: inline-flex;
-  width: 18px;
-  height: 18px;
-  align-items: center;
+  width: 16px;
   justify-content: center;
-  border-radius: 5px;
   color: var(--muted-foreground);
   font-size: 12px;
   line-height: 1;
-  transition:
-    background 120ms ease,
-    color 120ms ease;
-}
-
-.menuItem[data-add-action='true']:is(:hover, :focus-visible) .menuGlyph {
-  color: var(--primary);
-  background: color-mix(in srgb, var(--primary) 12%, transparent);
 }
 
 .menuGlyph svg {

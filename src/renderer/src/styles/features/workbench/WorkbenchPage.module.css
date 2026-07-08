@@ -1179,29 +1179,63 @@
 }
 
 .workbenchChatSessionMenuAnchor {
-  @apply flex-none;
+  @apply flex min-w-0 flex-1;
 }
 
-.workbenchChatSessionMenuButton,
+.workbenchChatSessionMenuButton {
+  @apply flex min-w-0 flex-1 items-center justify-start;
+  height: 28px;
+  gap: 7px;
+  padding-inline: 7px 9px;
+  border-radius: var(--workbench-radius);
+  color: var(--workbench-text);
+  cursor: pointer;
+}
+
+.workbenchChatSessionMenuButton:is(:hover, :focus-visible, [data-open='true']) {
+  color: var(--workbench-text);
+  background: var(--workbench-hover);
+  transform: none;
+}
+
+.workbenchChatSessionMenuButton:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
+.workbenchChatSessionMenuIcon {
+  @apply flex-none;
+  color: var(--workbench-text-muted);
+}
+
 .workbenchChatIconButton {
   @apply flex-none;
   width: 28px;
   height: 28px;
+  border-radius: var(--workbench-radius);
   color: var(--workbench-text-muted);
 }
 
+.workbenchChatIconButton:is(:hover, :focus-visible, [data-active='true']) {
+  color: var(--workbench-text);
+  background: var(--workbench-hover);
+  transform: none;
+}
+
 .workbenchChatSessionCurrentTitle {
-  @apply min-w-0 flex-1;
+  @apply min-w-0 flex-1 overflow-hidden text-left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   color: var(--workbench-text);
   font-size: 12px;
   font-weight: 650;
 }
 
 .workbenchChatSessionMenuPanel {
-  width: min(360px, calc(100vw - 32px));
+  width: min(260px, calc(100vw - 32px));
   max-height: min(420px, 58vh);
   overflow: auto;
-  padding: 5px;
+  padding: 4px;
   border: 1px solid var(--workbench-border);
   border-radius: var(--workbench-radius);
   background: var(--workbench-surface);
@@ -1210,29 +1244,26 @@
 }
 
 .workbenchChatSessionMenuList {
-  @apply flex min-w-0 flex-col gap-1;
+  @apply flex w-full min-w-0 flex-col gap-1;
 }
 
 .workbenchChatSessionMenuItem {
-  @apply flex min-w-0 items-center gap-2 text-left;
-  min-height: 40px;
+  @apply flex w-full min-w-0 items-center gap-2 text-left;
+  min-height: 32px;
   justify-content: flex-start;
-  padding: 7px 9px;
+  padding: 5px 8px;
   border-radius: var(--workbench-radius);
 }
 
 .workbenchChatSessionMenuItem[data-active='true'] {
-  background: var(--workbench-active-soft);
   color: var(--workbench-text);
 }
 
 .workbenchChatSessionMenuText {
-  @apply flex min-w-0 flex-1 flex-col;
-  gap: 1px;
+  @apply flex min-w-0 flex-1;
 }
 
-.workbenchChatSessionMenuTitle,
-.workbenchChatSessionMenuDetail {
+.workbenchChatSessionMenuTitle {
   @apply min-w-0 overflow-hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1242,12 +1273,6 @@
   font-size: 12px;
   font-weight: 650;
   line-height: 16px;
-}
-
-.workbenchChatSessionMenuDetail {
-  color: var(--workbench-text-muted);
-  font-size: 11px;
-  line-height: 14px;
 }
 
 .workbenchChatSessionMenuCheck {

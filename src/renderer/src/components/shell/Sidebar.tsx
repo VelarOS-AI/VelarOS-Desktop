@@ -202,13 +202,14 @@ export function Sidebar({ control }: SidebarProps): ReactElement {
       routeToSessionKind(kind)
       return folderId
     },
-    onAddWorkspaceToFolder: (folderId: string, space: WorkspaceSpaceKind): Promise<void> =>
-      chatSessionList.addWorkspaceToFolder(folderId, space).then((added) => {
+    onAddWorkspaceToFolder: (folderId: string, space: WorkspaceSpaceKind): void => {
+      void chatSessionList.addWorkspaceToFolder(folderId, space).then((added) => {
         if (!added) return
         routeToSessionKind(activeSessionKind ?? 'chat')
         // 浏览器工作区:成员已建好,翻开浏览器起始页进入浏览器视图。
         if (space === WorkspaceSpaceKind.Browser) onShowBrowserStartPage?.()
-      }),
+      })
+    },
     onOpenFolderMemory: (folderId: string): void => {
       // 记忆成员留在 chat pane：创建/选中后停在 chat 路由，主内容渲染记忆视图。
       chatSessionList.openFolderMemory(folderId, t('sidebar.folderMemory'))

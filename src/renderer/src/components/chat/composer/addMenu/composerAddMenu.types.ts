@@ -56,4 +56,5 @@ export interface ComposerAddMenuProps {
   menu: ComposerAddMenuMenuProps
   attachments: ComposerAddMenuAttachmentsProps
   features: ComposerAddMenuFeaturesProps
+  density?: 'default' | 'compact'
 }

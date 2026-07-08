@@ -1,4 +1,4 @@
-import { type ReactElement, useRef, useState } from 'react'
+import { type ReactElement, useState } from 'react'
 import { CaretDownIcon, CheckIcon, PlusIcon } from '@phosphor-icons/react'
 
 import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
@@ -46,24 +46,9 @@ interface ChatSpaceSwitcherProps {
   /** 选中当前 folder 内任意工作区成员（按成员 id），用于多系统/多浏览器间切换。 */
   onSelectWorkspaceContext?: (contextId: string) => void
   /** 在当前 folder 新增一个该类型工作区（系统/浏览器直接建，项目走选目录）。 */
-  onAddWorkspace?: (space: WorkspaceSpaceKind) => void | Promise<void>
+  onAddWorkspace?: (space: WorkspaceSpaceKind) => void
   onCloseBrowserStartPage?: () => void
   onOpenBrowserStartPage?: () => void
-}
-
-function resolveAddWorkspaceActionSpace(
-  action: ChatSpaceSwitcherMenuAction
-): Nullable<WorkspaceSpaceKind> {
-  switch (action.kind) {
-    case 'add-system':
-      return WorkspaceSpaceKind.System
-    case 'add-browser':
-      return WorkspaceSpaceKind.Browser
-    case 'add-project':
-      return WorkspaceSpaceKind.Project
-    default:
-      return null
-  }
 }
 
 function normalizeMenuActionText(value: string): string {
@@ -101,8 +86,6 @@ export function ChatSpaceSwitcher({
   const [systemMenuOpen, setSystemMenuOpen] = useState(false)
   const [projectMenuOpen, setProjectMenuOpen] = useState(false)
   const [browserMenuOpen, setBrowserMenuOpen] = useState(false)
-  const pendingAddActionRef = useRef<Nullable<WorkspaceSpaceKind>>(null)
-  const [pendingAddSpace, setPendingAddSpace] = useState<Nullable<WorkspaceSpaceKind>>(null)
   const {
     t,
     flyoutWorkspace,
@@ -181,28 +164,6 @@ export function ChatSpaceSwitcher({
         void enterBrowserSite(item.targetUrl)
     }
   }
-  const clearPendingAddAction = (space: WorkspaceSpaceKind): void => {
-    if (pendingAddActionRef.current !== space) return
-
-    pendingAddActionRef.current = null
-    setPendingAddSpace(null)
-  }
-  const runAddWorkspaceAction = (space: WorkspaceSpaceKind): void => {
-    if (pendingAddActionRef.current) return
-
-    pendingAddActionRef.current = space
-    setPendingAddSpace(space)
-
-    try {
-      const addResult = onAddWorkspace?.(space)
-      void Promise.resolve(addResult)
-        .finally(() => clearPendingAddAction(space))
-        .catch(() => undefined)
-    } catch (error) {
-      clearPendingAddAction(space)
-      throw error
-    }
-  }
   const executeMenuAction = (action: ChatSpaceSwitcherMenuAction): void => {
     if (readOnly || action.disabled) return
 
@@ -230,16 +191,16 @@ export function ChatSpaceSwitcher({
         return
       case 'add-system':
         onCloseBrowserStartPage?.()
-        runAddWorkspaceAction(WorkspaceSpaceKind.System)
+        onAddWorkspace?.(WorkspaceSpaceKind.System)
         return
       case 'add-browser':
-        runAddWorkspaceAction(WorkspaceSpaceKind.Browser)
+        onAddWorkspace?.(WorkspaceSpaceKind.Browser)
         return
       case 'add-project':
         // 与 add-system/add-browser 一致：走 addWorkspaceToFolder，在「新建的项目成员」上挂载根并切换右侧页面。
         // （旧流程把根挂在切换前的活跃成员上，导致右侧页面不切换。）
         onCloseBrowserStartPage?.()
-        runAddWorkspaceAction(WorkspaceSpaceKind.Project)
+        onAddWorkspace?.(WorkspaceSpaceKind.Project)
     }
   }
   const renderSegmentButton = (item: ChatSpaceSwitcherItem): ReactElement => {
@@ -275,9 +236,7 @@ export function ChatSpaceSwitcher({
     <div {...menu.getPrimaryPanelProps({ role: 'menu', className: styles.menuList })}>
       {actions.map((action) => {
         const disabled =
-          action.disabled ||
-          (action.kind === 'browser-start' && !onOpenBrowserStartPage) ||
-          (!!resolveAddWorkspaceActionSpace(action) && !!pendingAddSpace)
+          action.disabled || (action.kind === 'browser-start' && !onOpenBrowserStartPage)
         const presentation = resolveChatSpaceSwitcherMenuActionPresentation(action)
         // 仅「添加工作区 / 浏览器起始页」这类动作保留 + 图标；工作区条目去掉左图标与右侧分类标志。
         const isAddAction =
@@ -296,7 +255,6 @@ export function ChatSpaceSwitcher({
               role: 'menuitem',
             })}
             data-selected={optionalWhen(action.active, 'true')}
-            data-add-action={optionalWhen(isAddAction, 'true')}
             disabled={disabled}
             title={action.targetPath ?? action.targetUrl ?? action.detail}
             onClick={() => {
