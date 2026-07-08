@@ -40,10 +40,12 @@
 .velar-empty-title {
   margin-bottom: var(--ui-space-1);
   max-width: var(--container-sm);
+  color: var(--muted-foreground);
 }
 
 .velar-empty-description {
   max-width: var(--container-sm);
+  color: var(--muted-foreground);
 }
 
 .velar-empty-footer {

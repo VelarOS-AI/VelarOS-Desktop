@@ -1,6 +1,6 @@
 import { createDefaultProviderRuntimeConfigs } from '@velaros/core/constants/chat';
 import { createDefaultTeamModelMatrix } from '@velaros/core/constants/team';
-export const DefaultSessionAutoMemoryEnabled = true;
+export const DefaultSessionAutoMemoryEnabled = false;
 function createDefaultAuxiliaryModelConfigs() {
     return {
         thinkingTranslation: {
@@ -75,9 +75,11 @@ export const DefaultSystemConfig = {
     },
     advancedRuntime: {
         runProfileOverride: 'auto',
-        autoMemoryEnabled: true,
+        autoMemoryEnabled: false,
         maxConcurrentSubAgents: 4,
-        workspaceSandboxEnabled: true,
+        workspaceSandboxEnabled: false,
+        systemNotificationsEnabled: false,
+        systemNotificationsPermissionStatus: 'unknown',
         permissionConfirmationMode: 'standard-open',
     },
 };

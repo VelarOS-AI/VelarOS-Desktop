@@ -337,7 +337,7 @@ class AgentRunner {
           ? [...previousApprovedCategories]
           : []
         ),
-        autoMemoryEnabled: loopConfig.autoMemoryEnabled ?? true,
+        autoMemoryEnabled: !!loopConfig.autoMemoryEnabled,
       })
       // 统一理念：当前空间自己的工具默认全部激活+常驻，不再按轮次话术意图临时开
       // edit/execute，直接采用 run policy 推导出的默认激活集。
@@ -551,6 +551,8 @@ class AgentRunner {
           }
           // 循环正常结束后补发 done，执行服务会据此完成 execution。
           events.emitRuntime(ChatRuntimeEvents.done())
+        } else if (loopResult.status === 'error') {
+          throw new AppError('RUNTIME', '目标运行已受阻。')
         }
       } finally {
         // 执行结束后按本轮最新集合覆盖授权注册表；空集合表示清掉旧授权。

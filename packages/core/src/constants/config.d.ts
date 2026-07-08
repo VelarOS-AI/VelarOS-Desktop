@@ -1,5 +1,5 @@
 import type { ChatConfig, RendererPreferences, SystemConfig } from '@velaros/core/types';
-export declare const DefaultSessionAutoMemoryEnabled = true;
+export declare const DefaultSessionAutoMemoryEnabled = false;
 export declare const DefaultSystemConfig: SystemConfig;
 export declare const DefaultRendererPreferences: RendererPreferences;
 export interface AppConfigMap {

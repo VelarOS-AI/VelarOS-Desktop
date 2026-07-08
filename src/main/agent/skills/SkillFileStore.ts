@@ -24,6 +24,7 @@ interface SkillFileRecord {
   version: Nullable<string>
   filePath: string
   updatedAt: number
+  enabled: boolean
   /** 去掉 frontmatter 的正文。 */
   markdown: string
 }
@@ -36,6 +37,8 @@ interface SkillFrontmatter {
 interface SkillFileStoreDependencies {
   skillsDir?: () => string
 }
+
+const DisabledSkillStateFileName = '.disabled-skills.json'
 
 /**
  * 解析 markdown 头部的 `---` frontmatter。
@@ -111,12 +114,41 @@ class SkillFileStore {
 
   /** 内容版本指纹：任何文件的增删或 mtime/大小变化都会改变。 */
   public version(): string {
-    return this.scanFiles()
+    const fileVersion = this.scanFiles()
       .map((filePath) => {
         const stats = statSync(filePath, { throwIfNoEntry: false })
         return `${basename(filePath)}:${stats?.mtimeMs ?? 0}:${stats?.size ?? 0}`
       })
       .join('|')
+    const disabledStats = statSync(this.disabledStatePath(), { throwIfNoEntry: false })
+    return [
+      fileVersion,
+      `disabled:${disabledStats?.mtimeMs ?? 0}:${disabledStats?.size ?? 0}`,
+    ].join('|')
+  }
+
+  public isSkillEnabled(id: string): boolean {
+    const normalizedId = this.normalizeSkillId(id)
+    if (!normalizedId) return true
+    return !this.readDisabledSkillIds().has(normalizedId)
+  }
+
+  public setSkillEnabled(id: string, enabled: boolean): void {
+    const normalizedId = this.normalizeSkillId(id)
+    if (!normalizedId) {
+      throw new AppError('VALIDATION', '缺少技能 id。')
+    }
+
+    const disabledSkillIds = this.readDisabledSkillIds()
+    const changed = enabled
+      ? disabledSkillIds.delete(normalizedId)
+      : !disabledSkillIds.has(normalizedId)
+    if (!enabled) disabledSkillIds.add(normalizedId)
+    if (!changed) return
+
+    this.writeDisabledSkillIds(disabledSkillIds)
+    this.parseCache.clear()
+    this.notify()
   }
 
   /** 读取单个技能的原始文件内容（含 frontmatter），导出用。 */
@@ -186,6 +218,10 @@ class SkillFileStore {
     if (!existsSync(filePath)) return
     rmSync(filePath, { force: true })
     this.parseCache.delete(filePath)
+    const disabledSkillIds = this.readDisabledSkillIds()
+    if (disabledSkillIds.delete(this.normalizeSkillId(id))) {
+      this.writeDisabledSkillIds(disabledSkillIds)
+    }
     this.notify()
   }
 
@@ -237,8 +273,43 @@ class SkillFileStore {
 
   private filePathOf(id: string): string {
     // 只允许纯 slug，防目录穿越。
-    const safe = basename(id.trim())
+    const safe = this.normalizeSkillId(id)
     return join(this.dir(), `${safe}.md`)
+  }
+
+  private disabledStatePath(): string {
+    return join(this.dir(), DisabledSkillStateFileName)
+  }
+
+  private normalizeSkillId(id: string): string {
+    return basename(id.trim())
+  }
+
+  private readDisabledSkillIds(): Set<string> {
+    const statePath = this.disabledStatePath()
+    if (!existsSync(statePath)) return new Set()
+
+    try {
+      const parsed: unknown = JSON.parse(readFileSync(statePath, 'utf8'))
+      if (!isArray(parsed)) return new Set()
+      return new Set(
+        parsed
+          .filter((entry): entry is string => isString(entry) && !entry.trim().isBlank)
+          .map((entry) => this.normalizeSkillId(entry))
+          .filter((entry) => !entry.isBlank)
+      )
+    } catch (error) {
+      this.log.warn('读取技能禁用状态失败，忽略该状态文件', { error })
+      return new Set()
+    }
+  }
+
+  private writeDisabledSkillIds(disabledSkillIds: ReadonlySet<string>): void {
+    writeFileSync(
+      this.disabledStatePath(),
+      `${JSON.stringifyPretty([...disabledSkillIds].sort())}\n`,
+      'utf8'
+    )
   }
 
   private scanFiles(): string[] {
@@ -269,6 +340,7 @@ class SkillFileStore {
         version: data.version?.trim() || null,
         filePath,
         updatedAt: Math.round(stats.mtimeMs),
+        enabled: this.isSkillEnabled(id),
         markdown: body.trim(),
       }
       if (record.markdown.isEmpty) return null

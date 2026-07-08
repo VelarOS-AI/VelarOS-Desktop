@@ -13,9 +13,67 @@ interface SidebarSessionTitleLabels {
 }
 
 export const SidebarSessionKeyboardItemAttribute = 'data-sidebar-session-keyboard-item'
+export const SidebarKeyboardRootAttribute = 'data-sidebar-keyboard-root'
 
-export function getSidebarSessionKeyboardItemId(kind: 'folder' | 'session', id: string): string {
+type SidebarSessionKeyboardItemKind = 'folder' | 'header' | 'nav' | 'session' | 'session-action'
+
+export interface SidebarKeyboardNavigationShortcutEvent {
+  key: string
+  altKey: boolean
+  ctrlKey: boolean
+  metaKey: boolean
+  shiftKey: boolean
+  repeat: boolean
+  targetIsEditable: boolean
+}
+
+export interface SidebarKeyboardNavigationToggleEvent
+  extends SidebarKeyboardNavigationShortcutEvent {
+  keyboardNavigationArmed: boolean
+  collapsed: boolean
+}
+
+export type SidebarKeyboardNavigationToggleAction = 'collapse' | 'expand'
+
+export function getSidebarSessionKeyboardItemId(
+  kind: SidebarSessionKeyboardItemKind,
+  id: string
+): string {
   return `${kind}:${id}`
+}
+
+export function shouldEnableSidebarKeyboardNavigationFromShortcut(
+  event: SidebarKeyboardNavigationShortcutEvent
+): boolean {
+  if (event.targetIsEditable || event.repeat) return false
+
+  return (
+    event.key === 'Alt' &&
+    event.altKey &&
+    !event.ctrlKey &&
+    !event.metaKey &&
+    !event.shiftKey
+  )
+}
+
+export function resolveSidebarKeyboardNavigationToggleAction(
+  event: SidebarKeyboardNavigationToggleEvent
+): Nullable<SidebarKeyboardNavigationToggleAction> {
+  if (
+    !event.keyboardNavigationArmed ||
+    event.targetIsEditable ||
+    event.repeat ||
+    event.altKey ||
+    event.ctrlKey ||
+    event.metaKey ||
+    event.shiftKey
+  )
+    return null
+
+  if (event.key === 'ArrowLeft' && !event.collapsed) return 'collapse'
+  if (event.key === 'ArrowRight' && event.collapsed) return 'expand'
+
+  return null
 }
 
 export interface SidebarControl {
@@ -79,6 +137,7 @@ export interface SidebarSessionListControl {
   deletingSessionId: Nullable<string>
   state: SidebarSessionListState
   actions: SidebarSessionListActions
+  onToggleSidebar: () => void
 }
 
 export interface SidebarSessionMemberDragControl {

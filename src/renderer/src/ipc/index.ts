@@ -166,6 +166,8 @@ export const rendererIpc = {
     applyActiveContextGovernance: (request) =>
       invokeIpc(IpcChannel.Chat_ApplyActiveContextGovernance, request),
     archiveActiveContext: (request) => invokeIpc(IpcChannel.Chat_ArchiveActiveContext, request),
+    updateGoalLifecycle: (request) => invokeIpc(IpcChannel.Chat_UpdateGoalLifecycle, request),
+    getGoalLifecycle: (request) => invokeIpc(IpcChannel.Chat_GetGoalLifecycle, request),
     provideExecutionInput: (request) => invokeIpc(IpcChannel.Execution_ProvideInput, request),
     provideExecutionGuidance: (request) => invokeIpc(IpcChannel.Execution_ProvideGuidance, request),
     resolveExecutionConfirmation: (request) =>
@@ -249,9 +251,13 @@ export const rendererIpc = {
       invokeIpc(IpcChannel.System_SetAppResourcePluginEnabled, request),
     onAppResourcePluginsChanged: (listener) =>
       onIpc(IpcChannel.System_AppResourcePluginsChanged, listener),
+    listCliConnectors: (request?) => invokeIpc(IpcChannel.System_ListCliConnectors, request ?? {}),
+    installCliConnector: (request) => invokeIpc(IpcChannel.System_InstallCliConnector, request),
+    onCliConnectorsChanged: (listener) => onIpc(IpcChannel.System_CliConnectorsChanged, listener),
     listSkills: (request?: SkillListRequest) => invokeIpc(IpcChannel.Skill_List, request),
     readSkill: (request) => invokeIpc(IpcChannel.Skill_Read, request),
     deleteSkill: (request) => invokeIpc(IpcChannel.Skill_Delete, request),
+    setSkillEnabled: (request) => invokeIpc(IpcChannel.Skill_SetEnabled, request),
     importSkillFile: () => invokeIpc(IpcChannel.Skill_ImportFile),
     exportSkillFile: (request) => invokeIpc(IpcChannel.Skill_ExportFile, request),
     revealSkillInFolder: (request) => invokeIpc(IpcChannel.Skill_RevealInFolder, request),
@@ -280,11 +286,14 @@ export const rendererIpc = {
     refreshShellEnvironment: () => invokeIpc(IpcChannel.System_RefreshShellEnvironment),
     installSystemTool: (request) => invokeIpc(IpcChannel.System_InstallTool, request),
     openMicrophoneSettings: () => invokeIpc(IpcChannel.System_OpenMicrophoneSettings),
+    requestSystemNotificationPermission: () =>
+      invokeIpc(IpcChannel.System_RequestNotificationPermission),
   },
   skill: {
     listSkills: (request?: SkillListRequest) => invokeIpc(IpcChannel.Skill_List, request),
     readSkill: (request) => invokeIpc(IpcChannel.Skill_Read, request),
     deleteSkill: (request) => invokeIpc(IpcChannel.Skill_Delete, request),
+    setSkillEnabled: (request) => invokeIpc(IpcChannel.Skill_SetEnabled, request),
     importSkillFile: () => invokeIpc(IpcChannel.Skill_ImportFile),
     exportSkillFile: (request) => invokeIpc(IpcChannel.Skill_ExportFile, request),
     revealSkillInFolder: (request) => invokeIpc(IpcChannel.Skill_RevealInFolder, request),

@@ -1,12 +1,4 @@
-import {
-  lazy,
-  type ReactElement,
-  Suspense,
-  useCallback,
-  useEffect,
-  useMemo,
-  useState,
-} from 'react'
+import { lazy, type ReactElement, Suspense, useCallback, useEffect, useMemo, useState } from 'react'
 import {
   ArrowClockwiseIcon,
   PauseIcon,
@@ -20,12 +12,12 @@ import {
 
 import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import type {
-  SerializedMessage,
   ReasoningLevel,
   ScheduledTask,
   ScheduledTaskCreateInput,
   ScheduledTaskRun,
   ScheduledTaskUpdateInput,
+  SerializedMessage,
   SystemBackgroundTaskRecord,
 } from '@velaros/core/types'
 import { Button } from '@velaros/ui/primitives/buttons/Button'
@@ -68,17 +60,13 @@ const LazyScheduledTaskComposerDialog = lazy(async () =>
 
 type FormState = ScheduledTaskComposerState
 
-export function TasksPagePresentation({
-  scheduled,
-  background,
-}: TasksPageModel): ReactElement {
+export function TasksPagePresentation({ scheduled, background }: TasksPageModel): ReactElement {
   const { t } = useI18n()
   const globalMessage = useGlobalMessage()
   const [formState, setFormState] = useState<FormState>({ mode: 'closed' })
   const [submitting, setSubmitting] = useState(false)
   const [deleteTarget, setDeleteTarget] = useState<Nullable<ScheduledTask>>(null)
-  const [terminateTarget, setTerminateTarget] =
-    useState<Nullable<SystemBackgroundTaskRecord>>(null)
+  const [terminateTarget, setTerminateTarget] = useState<Nullable<SystemBackgroundTaskRecord>>(null)
   const [selectedTaskId, setSelectedTaskId] = useState<Nullable<string>>(null)
   const [selectedRunId, setSelectedRunId] = useState<Nullable<string>>(null)
   const [scheduledRunThreadsById, setScheduledRunThreadsById] = useState<
@@ -126,8 +114,9 @@ export function TasksPagePresentation({
     return off
   }, [])
 
-  const selectedRunThread =
-    isPresent(selectedRunId) ? (scheduledRunThreadsById[selectedRunId] ?? null) : null
+  const selectedRunThread = isPresent(selectedRunId)
+    ? (scheduledRunThreadsById[selectedRunId] ?? null)
+    : null
 
   const closeForm = (): void => setFormState({ mode: 'closed' })
 
@@ -223,7 +212,10 @@ export function TasksPagePresentation({
                 <Title level={2}>{t('tasksPage.taskTitle')}</Title>
               </div>
 
-              <section className={cx('section', 'taskListPane')} aria-label={t('tasksPage.scheduledTitle')}>
+              <section
+                className={cx('section', 'taskListPane')}
+                aria-label={t('tasksPage.scheduledTitle')}
+              >
                 <div className={cx('sectionHeader')}>
                   <div className={cx('sectionHeading')}>
                     <Title level={3}>{t('tasksPage.scheduledTitle')}</Title>
@@ -257,7 +249,9 @@ export function TasksPagePresentation({
                     tasks={scheduled.tasks}
                     selectedTaskId={selectedTaskId}
                     onSelect={(task) =>
-                      setSelectedTaskId((current) => resolveScheduledTaskSelection(current, task.id))
+                      setSelectedTaskId((current) =>
+                        resolveScheduledTaskSelection(current, task.id)
+                      )
                     }
                     onRunNow={(task) => {
                       void scheduled.runNow(task.id)
@@ -534,11 +528,7 @@ function ScheduledTaskDetailPanel({
               >
                 <TrashIcon />
               </IconButton>
-              <Button
-                size="sm"
-                className={cx('taskRunNowButton')}
-                onClick={() => onRunNow(task)}
-              >
+              <Button size="sm" className={cx('taskRunNowButton')} onClick={() => onRunNow(task)}>
                 <PlayIcon />
                 {t('tasksPage.runNow')}
               </Button>
@@ -629,10 +619,11 @@ function ScheduledTaskRunReplayPanel({
   onSendGuidance,
 }: ScheduledTaskRunReplayPanelProps): ReactElement {
   const { t } = useI18n()
+  const replayTitle = `${formatTimestamp(thread.startedAt)} ${t('tasksPage.runReplayTitle')}`
 
   return (
     <div className={cx('taskReplayPanel')}>
-      <div className={cx('taskDetailActions')}>
+      <div className={cx('taskReplayHeader')}>
         <IconButton
           size="icon-sm"
           shape="round"
@@ -643,23 +634,22 @@ function ScheduledTaskRunReplayPanel({
         >
           <XIcon />
         </IconButton>
-        {task.running === true ? (
-          <Button
-            size="sm"
-            className={cx('taskRunNowButton')}
-            onClick={() => onTerminateRun(task)}
-          >
-            <StopIcon />
-            {t('tasksPage.terminateRun')}
-          </Button>
-        ) : null}
+        <div className={cx('taskReplayHeaderRight')}>
+          <Title level={2} className={cx('taskReplayTitle')} title={replayTitle}>
+            {replayTitle}
+          </Title>
+          {task.running === true ? (
+            <Button
+              size="sm"
+              className={cx('taskRunNowButton')}
+              onClick={() => onTerminateRun(task)}
+            >
+              <StopIcon />
+              {t('tasksPage.terminateRun')}
+            </Button>
+          ) : null}
+        </div>
       </div>
-
-      <header className={cx('taskDetailHeader')}>
-        <Title level={2} className={cx('taskDetailTitle')}>
-          {t('tasksPage.runReplayTitle')}
-        </Title>
-      </header>
 
       <div className={cx('taskReplayBody')}>
         <WorkerThreadThreadBody
@@ -668,6 +658,7 @@ function ScheduledTaskRunReplayPanel({
           shouldScrollThreadBody
           activeWorkspaceRoot={task.workspaceRoot ?? undefined}
           showGuidanceInput
+          fillHeight
           onSendGuidance={onSendGuidance}
           t={t}
         />
@@ -725,10 +716,7 @@ function getScheduledTaskModeStateSummary(
   return enabled ? t('tasksPage.taskModeEnabled') : t('tasksPage.taskModeDisabled')
 }
 
-function getScheduledTaskModelSummary(
-  task: ScheduledTask,
-  t: (key: MessageKey) => string
-): string {
+function getScheduledTaskModelSummary(task: ScheduledTask, t: (key: MessageKey) => string): string {
   const providerLabel = task.provider?.trim()
   const modelLabel = task.model?.trim()
 

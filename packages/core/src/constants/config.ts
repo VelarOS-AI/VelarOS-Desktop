@@ -2,7 +2,7 @@ import { createDefaultProviderRuntimeConfigs } from '@velaros/core/constants/cha
 import { createDefaultTeamModelMatrix } from '@velaros/core/constants/team'
 import type { ChatConfig, RendererPreferences, SystemConfig } from '@velaros/core/types'
 
-export const DefaultSessionAutoMemoryEnabled = true
+export const DefaultSessionAutoMemoryEnabled = false
 
 function createDefaultAuxiliaryModelConfigs(): SystemConfig['auxiliaryModels'] {
   return {
@@ -62,7 +62,7 @@ export const DefaultSystemConfig: SystemConfig = {
     useFreeModelsForDebug: false,
   },
   memoryEmbedding: {
-    provider: 'auto',
+    provider: 'airjelly',
     model: '',
   },
   contextSummarizer: {
@@ -79,9 +79,11 @@ export const DefaultSystemConfig: SystemConfig = {
   },
   advancedRuntime: {
     runProfileOverride: 'auto',
-    autoMemoryEnabled: true,
+    autoMemoryEnabled: false,
     maxConcurrentSubAgents: 4,
-    workspaceSandboxEnabled: true,
+    workspaceSandboxEnabled: false,
+    systemNotificationsEnabled: false,
+    systemNotificationsPermissionStatus: 'unknown',
     permissionConfirmationMode: 'standard-open',
   },
 }

@@ -1,0 +1,15 @@
+@reference "../../../../index.css";
+
+.titleLine {
+  @apply flex min-w-0 items-center gap-2;
+}
+
+.statusBadge {
+  @apply inline-flex shrink-0 items-center rounded-full px-2 py-0.5 text-[11px] font-medium leading-4;
+  color: var(--foreground-secondary);
+  background: color-mix(in srgb, var(--background-elevated) 88%, transparent);
+}
+
+.description {
+  @apply block min-w-0 overflow-hidden text-ellipsis whitespace-nowrap;
+}

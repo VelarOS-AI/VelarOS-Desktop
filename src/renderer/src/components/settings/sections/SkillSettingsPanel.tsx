@@ -3,6 +3,7 @@ import {
   DownloadSimpleIcon,
   EyeIcon,
   FolderOpenIcon,
+  ProhibitIcon,
   TrashIcon,
   UploadSimpleIcon,
 } from '@phosphor-icons/react'
@@ -14,11 +15,7 @@ import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
 import { Badge } from '@velaros/ui/primitives/display/Badge'
 import { Empty } from '@velaros/ui/primitives/display/Empty'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@velaros/ui/primitives/layout/Tabs'
-import {
-  Dialog,
-  DialogContent,
-  DialogTitle,
-} from '@velaros/ui/primitives/overlays/Dialog'
+import { Dialog, DialogContent, DialogTitle } from '@velaros/ui/primitives/overlays/Dialog'
 import { BubbleTooltip } from '@velaros/ui/primitives/overlays/Tooltip'
 import { SettingsCard, SettingsSection } from '@velaros/ui/product/layout/Settings'
 
@@ -43,6 +40,7 @@ function InstalledSkillCard(props: {
   onPreview: () => void
   onExport: () => void
   onReveal: () => void
+  onSetEnabled: (enabled: boolean) => void
   onRequestDelete: () => void
   onCancelDelete: () => void
   onDelete: () => void
@@ -53,6 +51,7 @@ function InstalledSkillCard(props: {
     onPreview,
     onExport,
     onReveal,
+    onSetEnabled,
     onRequestDelete,
     onCancelDelete,
     onDelete,
@@ -60,7 +59,7 @@ function InstalledSkillCard(props: {
   const { t } = useI18n()
 
   return (
-    <SettingsCard className={styles.skillCard}>
+    <SettingsCard className={styles.skillCard} data-enabled={skill.enabled}>
       <div className={styles.skillMain}>
         <div className={styles.skillTitleRow}>
           <h3 className={styles.skillTitle}>{skill.name}</h3>
@@ -68,16 +67,21 @@ function InstalledSkillCard(props: {
             <span className={styles.skillMeta}>{skill.versionLabel}</span>
           ) : null}
           <span className={styles.skillMeta}>{skill.updatedLabel}</span>
-          {skill.userVisibilityLabel ? (
-            <Badge variant="secondary">{skill.userVisibilityLabel}</Badge>
-          ) : null}
         </div>
-        {skill.description ? (
-          <p className={styles.skillDescription}>{skill.description}</p>
-        ) : null}
+        {skill.description ? <p className={styles.skillDescription}>{skill.description}</p> : null}
       </div>
 
       <div className={styles.skillActions}>
+        <BubbleTooltip content={skill.toggleEnabledLabel}>
+          <IconButton
+            label={skill.toggleEnabledLabel}
+            variant="ghost"
+            size="icon-sm"
+            onClick={() => onSetEnabled(!skill.enabled)}
+          >
+            <ProhibitIcon size={16} weight={skill.enabled ? 'regular' : 'fill'} />
+          </IconButton>
+        </BubbleTooltip>
         <BubbleTooltip content={t('settings.skillPreviewAction')}>
           <IconButton
             label={t('settings.skillPreviewAction')}
@@ -151,9 +155,7 @@ function MarketSkillCard(props: {
           <h3 className={styles.skillTitle}>{skill.name}</h3>
           <span className={styles.skillMeta}>{skill.versionLabel}</span>
         </div>
-        {skill.description ? (
-          <p className={styles.skillDescription}>{skill.description}</p>
-        ) : null}
+        {skill.description ? <p className={styles.skillDescription}>{skill.description}</p> : null}
         {skill.errorLabel ? <p className={styles.errorText}>{skill.errorLabel}</p> : null}
       </div>
 
@@ -178,6 +180,23 @@ function MarketSkillCard(props: {
 export function SkillSettingsPanel(): ReactElement {
   const { t } = useI18n()
   const model = useSkillMarketplaceSettings()
+  const visibleInstalledSkills = model.installed.filter((skill) => skill.userVisible)
+  const hiddenInstalledSkills = model.installed.filter((skill) => !skill.userVisible)
+
+  const renderInstalledSkillCard = (skill: InstalledSkillCardViewModel): ReactElement => (
+    <InstalledSkillCard
+      key={skill.id}
+      skill={skill}
+      confirmingDelete={model.confirmingDeleteSkillId === skill.id}
+      onPreview={() => model.openPreview(skill.id)}
+      onExport={() => model.exportFile(skill.id)}
+      onReveal={() => model.revealSkill(skill.id)}
+      onSetEnabled={(enabled) => model.setSkillEnabled(skill.id, enabled)}
+      onRequestDelete={() => model.requestDeleteSkill(skill.id)}
+      onCancelDelete={model.cancelDeleteSkill}
+      onDelete={() => model.deleteSkill(skill.id)}
+    />
+  )
 
   return (
     <SettingsSection
@@ -224,19 +243,22 @@ export function SkillSettingsPanel(): ReactElement {
               />
             </SettingsCard>
           ) : (
-            model.installed.map((skill) => (
-              <InstalledSkillCard
-                key={skill.id}
-                skill={skill}
-                confirmingDelete={model.confirmingDeleteSkillId === skill.id}
-                onPreview={() => model.openPreview(skill.id)}
-                onExport={() => model.exportFile(skill.id)}
-                onReveal={() => model.revealSkill(skill.id)}
-                onRequestDelete={() => model.requestDeleteSkill(skill.id)}
-                onCancelDelete={model.cancelDeleteSkill}
-                onDelete={() => model.deleteSkill(skill.id)}
-              />
-            ))
+            <>
+              {visibleInstalledSkills.map(renderInstalledSkillCard)}
+              {!hiddenInstalledSkills.isEmpty ? (
+                <div className={styles.hiddenSkillGroup}>
+                  <div className={styles.hiddenSkillHeader}>
+                    <h3 className={styles.hiddenSkillTitle}>
+                      {t('settings.skillHiddenSectionTitle')}
+                    </h3>
+                    <p className={styles.hiddenSkillDescription}>
+                      {t('settings.skillHiddenSectionDescription')}
+                    </p>
+                  </div>
+                  {hiddenInstalledSkills.map(renderInstalledSkillCard)}
+                </div>
+              ) : null}
+            </>
           )}
         </TabsContent>
 
@@ -263,7 +285,9 @@ export function SkillSettingsPanel(): ReactElement {
 
       <Dialog open={model.preview.open} onOpenChange={(open) => !open && model.closePreview()}>
         <DialogContent className={styles.previewDialog}>
-          <DialogTitle className={styles.previewDialogTitleHidden}>{model.preview.title}</DialogTitle>
+          <DialogTitle className={styles.previewDialogTitleHidden}>
+            {model.preview.title}
+          </DialogTitle>
           <div className={styles.previewBody}>
             <Streamdown
               mode={resolveStreamdownMarkdownMode({ isStreaming: false })}

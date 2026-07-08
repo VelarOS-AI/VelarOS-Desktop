@@ -296,6 +296,7 @@ interface ExecuteSoloModeStreamLoopArgs<
 }
 
 type SoloModeStreamLoopResult = { status: 'completed' } | { status: 'aborted' | 'error' }
+type SoloGoalLifecycleStatus = 'active' | 'paused' | 'complete' | 'blocked' | 'cancelled' | 'removed'
 
 /**
  * 主 Agent 流式智能体循环。
@@ -806,6 +807,9 @@ class SoloStreamLoop<
         if (finishingGate.status === 'continue') {
           continue
         }
+        if (finishingGate.status === 'error' && isTrue(args.config.goalMode)) {
+          await recordSoloGoalBlockedTerminal(args.toolContext)
+        }
         // 隐式等待：模型想收尾，但本会话还有后台子 agent 在跑 → 不结束对话，阻塞等它们完成再继续。
         // 下一轮 turn-start 由 drainCompletedBackgroundNote 把完成结果注入历史，模型据此续作/收口。
         if (finishingGate.status === 'completed' && args.awaitPendingBackgroundJobs) {
@@ -848,6 +852,9 @@ class SoloStreamLoop<
           args.events,
           this.log
         )
+        if (!args.abortController.signal.aborted && isTrue(args.config.goalMode)) {
+          await recordSoloGoalBlockedTerminal(args.toolContext)
+        }
         // 错误分支也必须 emit turnEnd，否则 UI 上对应轮次会一直停在“进行中”，
         // ChatRuntime 的 turnStart/turnEnd 计数也无法收敛。
         args.events.emitRuntime(ChatRuntimeEvents.turnEnd(turn))
@@ -866,9 +873,17 @@ function isSoloGoalArtifact(artifact: ActiveContextArtifact): boolean {
   return artifact.kind === 'requirement' && isTrue(artifact.metadata?.goal)
 }
 
-function readSoloGoalStatus(artifact: ActiveContextArtifact): SoloGoalFinishingState['status'] {
+function readSoloGoalStatus(artifact: ActiveContextArtifact): SoloGoalLifecycleStatus {
   const status = artifact.metadata?.goalStatus
-  if (status === 'complete' || status === 'blocked' || status === 'active') return status
+  if (
+    status === 'complete' ||
+    status === 'blocked' ||
+    status === 'active' ||
+    status === 'paused' ||
+    status === 'cancelled' ||
+    status === 'removed'
+  ) return status
+  if (artifact.status === 'archived') return 'removed'
   return artifact.status === 'completed' ? 'complete' : 'active'
 }
 
@@ -885,7 +900,12 @@ function findSoloCurrentGoalArtifact(
     .filter((artifact) => artifact.status !== 'archived')
     .sort((left, right) => right.updatedAt - left.updatedAt)
 
-  return toNullable(goals.find((artifact) => readSoloGoalStatus(artifact) === 'active') ?? goals[0])
+  return toNullable(
+    goals.find((artifact) => {
+      const status = readSoloGoalStatus(artifact)
+      return status === 'active' || status === 'paused'
+    }) ?? goals[0]
+  )
 }
 
 async function inspectSoloGoalState(
@@ -905,8 +925,13 @@ async function inspectSoloGoalState(
   const status = readSoloGoalStatus(goal)
   return {
     exists: true,
-    terminal: status === 'complete' || status === 'blocked',
-    status,
+    terminal:
+      status === 'complete' ||
+      status === 'blocked' ||
+      status === 'paused' ||
+      status === 'cancelled' ||
+      status === 'removed',
+    status: status === 'paused' || status === 'cancelled' || status === 'removed' ? 'blocked' : status,
     objective: goal.content,
     blockedAuditTurns: readSoloGoalBlockedAuditTurns(goal),
   }
@@ -936,6 +961,36 @@ async function recordSoloGoalCompletionAttempt(
       goal: true,
       goalStatus: 'active',
       blockedAuditTurns: readSoloGoalBlockedAuditTurns(goal) + 1,
+    },
+  })
+}
+
+async function recordSoloGoalBlockedTerminal(
+  toolContext: Pick<SoloLoopToolContext, 'activeContext'>
+): Promise<void> {
+  const artifacts = await toolContext.activeContext.listActiveContextArtifacts({
+    status: 'all',
+    kinds: ['requirement'],
+  })
+  const goal = findSoloCurrentGoalArtifact(artifacts)
+  if (!goal || readSoloGoalStatus(goal) !== 'active') return
+
+  await toolContext.activeContext.upsertActiveContextArtifact({
+    id: goal.id,
+    kind: 'requirement',
+    scope: goal.scope,
+    status: 'completed',
+    workspaceRoot: goal.workspaceRoot,
+    title: goal.title,
+    content: goal.content,
+    sourceMessageId: goal.sourceMessageId,
+    metadata: {
+      ...(goal.metadata ?? {}),
+      goal: true,
+      goalStatus: 'blocked',
+      blockedAuditTurns: Math.max(3, readSoloGoalBlockedAuditTurns(goal)),
+      terminalAt: Date.now(),
+      blockedAt: Date.now(),
     },
   })
 }

@@ -255,7 +255,7 @@ export function createTaskRuntimePromptSegments(
         '目标模式：本次执行由用户要求持续推进直到目标完成，必须使用目标生命周期工具对齐状态。',
         '- 首轮先用 get_goal 检查是否已有活动目标；没有活动目标时用 create_goal 创建本次目标。只有用户明确给 token 预算时才传 token_budget。',
         '- 完成某个目标步骤时优先调用 update_goal({complete_step:"步骤 id/标题/序号"})，让系统标记该步完成并推进下一个 pending；只有需要整体改写目标步骤时才传完整 steps；若用户要求可见 plan，另用 update_plan 维护 execution plan。',
-        '- 完成验证、命令执行、文件检查或文件修改类步骤时，随 complete_step 传 evidence；verification/command 写完整 command，diff/files 写 paths。host 会校验这些证据是否来自本轮真实工具结果或会话证据账本。',
+        '- 完成验证、命令执行、文件检查或文件修改类步骤时，随 complete_step 传 evidence；verification/command 写完整 command，diff/files 写 paths。host 会记录这些证据是否匹配本轮真实工具结果或会话证据账本；未匹配证据不阻断步骤完成，但已观察到的失败命令不能作为完成证据。',
         '- 不要因为时间或步数预算提前收尾；只有目标已完成并且 update_goal({status:"complete"}) 成功、用户中止、或出现明确阻塞且 update_goal({status:"blocked"}) 在连续阻塞审计达标后成功，才允许结束。',
         '- 结束前必须自查目标是否真正完成；涉及代码或文件改动时，优先运行能证明结果的验证，再调用 update_goal({status:"complete"})。',
         '- 如果发现尚未完成，继续选择下一步工具、读取、修改或验证，而不是给“后续可以”式总结。',

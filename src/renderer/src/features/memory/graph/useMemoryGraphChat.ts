@@ -4,9 +4,11 @@ import type { MemoryRecord } from '@velaros/core/types'
 
 import { useChat } from '@hooks/chat/runtime/hooks/useChat'
 import type { ChatComposerSubmission } from '@hooks/chat/runtime/models/chatTypes'
+import { useTimerScope } from '@hooks/generic'
 import { useAgentSurfacePreflight } from '@/features/agentSurface/hooks/useAgentSurfacePreflight'
 import { useI18n } from '@/i18n'
 
+import { resolveMemoryGraphChatExpanded } from './memoryGraphChatExpansion'
 import { useMemoryGraphSubject } from './useMemoryGraphSubject'
 
 interface UseMemoryGraphChatOptions {
@@ -23,6 +25,7 @@ export function useMemoryGraphChat({
   onGraphDataChanged,
 }: UseMemoryGraphChatOptions) {
   const { t } = useI18n()
+  const timers = useTimerScope('useMemoryGraphChat')
   const {
     ensureSessionKind,
     sendMessage,
@@ -39,6 +42,7 @@ export function useMemoryGraphChat({
     runtimeStatus: sessionReady ? runtime.status : 'idle',
   })
   const [note, setNote] = useState('')
+  const [userCollapsed, setUserCollapsed] = useState(false)
   const chatEndRef = useRef<HTMLDivElement>(null)
   const composerRef = useRef<HTMLTextAreaElement>(null)
   const wasStreamingRef = useRef(false)
@@ -71,6 +75,8 @@ export function useMemoryGraphChat({
     const visibleMessage = note.trim()
     if (!sessionReady || !visibleMessage || visibleIsStreaming) return
 
+    setUserCollapsed(false)
+
     const canProceed = await preflight.validateBeforeSend()
     if (!canProceed) return
 
@@ -96,19 +102,31 @@ export function useMemoryGraphChat({
   const queueDraft = useCallback((draft: string) => {
     const text = draft.trim()
     if (text.isBlank) return
+    setUserCollapsed(false)
     setNote(text)
-    requestAnimationFrame(() => {
-      const composer = composerRef.current
-      if (!composer) return
-      composer.focus()
-      composer.style.height = 'auto'
-      composer.style.height = `${Math.min(composer.scrollHeight, 160)}px`
-    })
+    timers.nextFrame(
+      () => {
+        const composer = composerRef.current
+        if (!composer) return
+        composer.focus()
+        composer.style.height = 'auto'
+        composer.style.height = `${Math.min(composer.scrollHeight, 160)}px`
+      },
+      { label: 'memoryGraphChat.queueDraft.focus' }
+    )
+  }, [timers])
+
+  const setChatExpanded = useCallback((expanded: boolean) => {
+    setUserCollapsed(!expanded)
   }, [])
 
   const initError = preflight.preflightNotice?.description ?? preflight.preflightNotice?.title ?? null
   const hasChatActivity = visibleMessages.length > 0 || visibleIsStreaming || !!initError
-  const isChatExpanded = hasChatActivity || !note.trim().isEmpty
+  const isChatExpanded = resolveMemoryGraphChatExpanded({
+    userCollapsed,
+    hasChatActivity,
+    note,
+  })
 
   return {
     messages: visibleMessages,
@@ -122,6 +140,8 @@ export function useMemoryGraphChat({
     queueDraft,
     sendChatMessage,
     stopChat: stopStreaming,
+    isChatCollapsed: userCollapsed,
+    setChatExpanded,
     hasChatActivity,
     isChatExpanded,
     sessionReady,

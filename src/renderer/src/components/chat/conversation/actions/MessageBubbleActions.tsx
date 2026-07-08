@@ -25,6 +25,7 @@ import {
   formatMessageDateTime,
   formatMessageTime,
 } from '@components/chat/conversation/models/messageBubbleRenderModel'
+import type { ChatMessageMemoryRecordSummary } from '@hooks/chat/messages/chatMessageMemoryAction.pure'
 import { useChatMessageMemoryActionViewModel } from '@hooks/chat/messages/useChatMessageMemoryActionViewModel'
 import { useLatest, useLockFn } from '@hooks/generic'
 import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
@@ -242,6 +243,7 @@ export function MessageMemoryButton({
   sessionLineage,
   questionMessageId,
   assistantMessageId,
+  existingSavedMemory = null,
   question,
   answer,
 }: {
@@ -249,12 +251,14 @@ export function MessageMemoryButton({
   sessionLineage?: LooseOptional<SessionLineageContext>
   questionMessageId: string
   assistantMessageId: string
+  existingSavedMemory?: LooseOptional<ChatMessageMemoryRecordSummary>
   question: string
   answer: string
 }): Nullable<ReactElement> {
   const memoryAction = useChatMessageMemoryActionViewModel({
     answer,
     assistantMessageId,
+    existingSavedMemory,
     question,
     questionMessageId,
     sessionId,
@@ -272,10 +276,9 @@ export function MessageMemoryButton({
       className={cx(
         'assistantMemoryButton',
         memoryAction.status === 'saving' && 'assistantMemoryButtonSaving',
-        memoryAction.status === 'deleting' && 'assistantMemoryButtonSaving',
         memoryAction.status === 'saved' && 'assistantMemoryButtonSaved'
       )}
-      disabled={memoryAction.isPending}
+      disabled={memoryAction.isDisabled}
       onClick={() => {
         void memoryAction.toggleMemory()
       }}

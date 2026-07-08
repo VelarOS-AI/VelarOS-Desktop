@@ -77,7 +77,21 @@ function createWorkspaceRootControlContext(options = {}) {
   const roots = []
   const switchRequests = []
 
-  function upsertRoot(path) {
+  function addRoot(path) {
+    const existing = roots.find((root) => root.path === path)
+    if (!existing) {
+      roots.push({
+        path,
+        active: path === activeWorkspaceRoot,
+        exists: true,
+        removable: true,
+        source: 'project',
+      })
+    }
+    return roots.map((root) => ({ ...root }))
+  }
+
+  function activateRoot(path) {
     activeWorkspaceRoot = path
     const existing = roots.find((root) => root.path === path)
     if (!existing) {
@@ -102,7 +116,7 @@ function createWorkspaceRootControlContext(options = {}) {
           return {
             approved: true,
             rootPath: path,
-            switched: true,
+            switched: false,
             alreadyAuthorized: false,
             rejectionMessage: null,
             message: `approved ${path}`,
@@ -119,8 +133,8 @@ function createWorkspaceRootControlContext(options = {}) {
           browserSiteContext: null,
         }),
         listWorkspaceRoots: () => roots.map((root) => ({ ...root })),
-        addWorkspaceRoot: (path) => upsertRoot(path),
-        setActiveWorkspaceRoot: (path) => upsertRoot(path),
+        addWorkspaceRoot: (path) => addRoot(path),
+        setActiveWorkspaceRoot: (path) => activateRoot(path),
       },
       execution: null,
     },
@@ -149,12 +163,12 @@ test('primitive filesystem tools are exported from the built package', async () 
   assert.equal(systemExtensionTools.atomic_list_dir, undefined)
 })
 
-test('workspace root control tools authorize and mutate active root state', async () => {
+test('workspace root control tools register roots without activating or switching', async () => {
   const { systemTools } = await import(new URL('../dist/index.js', import.meta.url).href)
   const { context, switchRequests } = createWorkspaceRootControlContext()
 
   assert.ok(systemTools.workspace_add_root)
-  assert.ok(systemTools.workspace_switch_root)
+  assert.equal(systemTools.workspace_switch_root, undefined)
 
   const added = await systemTools.workspace_add_root.execute(
     { path: '/tmp/project-a', reason: '测试加入项目' },
@@ -163,58 +177,26 @@ test('workspace root control tools authorize and mutate active root state', asyn
 
   assert.equal(added.action, 'add')
   assert.equal(added.approved, true)
-  assert.equal(added.activeRoot, '/tmp/project-a')
+  assert.equal(added.activeRoot, null)
   assert.deepEqual(added.runtimeEnvironment, {
     workspaceSandboxEnabled: false,
     currentToolContextSandboxed: false,
     sandboxStatus: 'disabled',
     sandboxMode: null,
-    activeRoot: '/tmp/project-a',
-    sourceRoot: '/tmp/project-a',
-    executionRoot: '/tmp/project-a',
+    activeRoot: null,
+    sourceRoot: null,
+    executionRoot: null,
     sandboxRoot: null,
     sandboxId: null,
   })
   assert.deepEqual(
     added.roots.map((root) => [root.path, root.active]),
-    [['/tmp/project-a', true]]
+    [['/tmp/project-a', false]]
   )
   assert.deepEqual(switchRequests[0], {
     path: '/tmp/project-a',
     reason: '测试加入项目',
-    action: 'add',
-  })
-
-  const switched = await systemTools.workspace_switch_root.execute(
-    { path: '/tmp/project-b', reason: '测试切换项目' },
-    context
-  )
-
-  assert.equal(switched.action, 'switch')
-  assert.equal(switched.approved, true)
-  assert.equal(switched.activeRoot, '/tmp/project-b')
-  assert.deepEqual(switched.runtimeEnvironment, {
-    workspaceSandboxEnabled: false,
-    currentToolContextSandboxed: false,
-    sandboxStatus: 'disabled',
-    sandboxMode: null,
-    activeRoot: '/tmp/project-b',
-    sourceRoot: '/tmp/project-b',
-    executionRoot: '/tmp/project-b',
-    sandboxRoot: null,
-    sandboxId: null,
-  })
-  assert.deepEqual(
-    switched.roots.map((root) => [root.path, root.active]),
-    [
-      ['/tmp/project-a', false],
-      ['/tmp/project-b', true],
-    ]
-  )
-  assert.deepEqual(switchRequests[1], {
-    path: '/tmp/project-b',
-    reason: '测试切换项目',
-    action: 'switch',
+    action: null,
   })
 })
 
@@ -243,7 +225,7 @@ test('workspace root control tools return current sandbox runtime environment', 
     currentToolContextSandboxed: true,
     sandboxStatus: 'active',
     sandboxMode: 'primary',
-    activeRoot: '/tmp/project-a',
+    activeRoot: null,
     sourceRoot: '/tmp/project-a',
     executionRoot: '/tmp/project-a-sandbox',
     sandboxRoot: '/tmp/project-a-sandbox',

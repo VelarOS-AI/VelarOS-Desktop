@@ -5,11 +5,7 @@
  * （ChatTranscript / MessageBubble / AssistantMessageSegments / MessageToolActivity）消费的
  * {@link ChatMessage} 形态，从而复用聊天回放而不重建渲染器。全部纯函数，便于单测。
  */
-import type {
-  ChatMessage,
-  ContentBlock,
-  ScheduledTaskRunTranscript,
-} from '@velaros/core/types'
+import type { ChatMessage, ContentBlock, ScheduledTaskRunTranscript } from '@velaros/core/types'
 
 import type { ChatWorkerThread } from '@hooks/chat'
 
@@ -76,7 +72,7 @@ export function transcriptToReplayMessages(
         id: `scheduled-run-${runId}-assistant`,
         role: 'assistant',
         blocks: assistantBlocks,
-        timestamp: transcript.finishedAt ?? transcript.startedAt,
+        timestamp: transcript.startedAt,
       }
 
   return { userMessage, assistantMessage }

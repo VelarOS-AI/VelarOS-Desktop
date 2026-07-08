@@ -278,7 +278,7 @@ const updateGoal = defineVelaTool<{
   usage: [
     '不传 status 时只更新 objective/steps/constraints。',
     'complete_step 传步骤 id、标题或 1-based 序号；host 会把该步骤标为 completed，并在没有进行中步骤时推进下一个 pending。',
-    '完成验证、命令、文件检查或文件修改步骤时，随 complete_step 传 evidence；声明的 command/diff/files evidence 必须能匹配本轮或会话账本中的 host-observed evidence。',
+    '完成验证、命令、文件检查或文件修改步骤时，随 complete_step 传 evidence；host 会记录 command/diff/files evidence 的匹配状态，未匹配不会阻断步骤完成，但引用已观察到的失败命令会被拒绝。',
     'status=complete 仅在目标真正完成时使用；status=blocked 需要满足连续阻塞审计阈值。',
   ],
   examples: [

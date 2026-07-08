@@ -53,6 +53,8 @@ export function SettingsPanelDialog({
   bodyClassName,
   showClose = true,
 }: SettingsPanelDialogProps): ReactElement {
+  const hasDescription = !!description
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogPortal>
@@ -61,6 +63,7 @@ export function SettingsPanelDialog({
           className="velar-dialog-overlay"
         />
         <DialogPrimitive.Content
+          {...(hasDescription ? {} : { 'aria-describedby': undefined })}
           data-slot="settings-panel-dialog"
           className={cn(
             'velar-settings-panel-dialog-shell',
@@ -78,7 +81,7 @@ export function SettingsPanelDialog({
                 ) : null}
               </div>
             </div>
-            {!!description && (
+            {hasDescription && (
               <DialogPrimitive.Description className={'velar-settings-panel-dialog-description'}>
                 {description}
               </DialogPrimitive.Description>

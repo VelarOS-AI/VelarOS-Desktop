@@ -1,8 +1,9 @@
-import { app, BrowserWindow, dialog, type IpcMainInvokeEvent,shell } from 'electron'
+import { app, BrowserWindow, dialog, type IpcMainInvokeEvent, Notification, shell } from 'electron'
 
 import { AppError } from '@velaros/core/error'
 import type {
   SystemBrowserScreenshotRequest,
+  SystemNotificationPermissionStatus,
   SystemRelaunchAppRequest,
   SystemWindowScreenshotResult,
 } from '@velaros/core/types'
@@ -23,6 +24,11 @@ type SystemIpcLog = Pick<ReturnType<typeof Log.tag>, 'info'>
 const MicrophoneSettingsUrlByPlatform: Partial<Record<NodeJS.Platform, string>> = {
   darwin: 'x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone',
   win32: 'ms-settings:privacy-microphone',
+}
+
+const NotificationSettingsUrlByPlatform: Partial<Record<NodeJS.Platform, string>> = {
+  darwin: 'x-apple.systempreferences:com.apple.preference.notifications',
+  win32: 'ms-settings:notifications',
 }
 
 function getSystemIpcSenderWindowId(event: IpcMainInvokeEvent): number | undefined {
@@ -110,6 +116,21 @@ async function openMicrophoneSettings(): Promise<void> {
   await shell.openExternal(settingsUrl)
 }
 
+async function requestSystemNotificationPermission(
+  currentStatus: SystemNotificationPermissionStatus
+): Promise<SystemNotificationPermissionStatus> {
+  if (currentStatus === 'granted') return 'granted'
+  if (!Notification.isSupported()) return 'denied'
+
+  const settingsUrl = NotificationSettingsUrlByPlatform[process.platform]
+  if (!settingsUrl) {
+    throw new AppError('PLATFORM', '当前系统不支持直接打开系统通知权限设置')
+  }
+
+  await shell.openExternal(settingsUrl)
+  return currentStatus
+}
+
 async function pickDirectory(log: SystemIpcLog): Promise<Nullable<string>> {
   const result = await dialog.showOpenDialog({
     title: '选择工作区目录',
@@ -128,6 +149,7 @@ export {
   captureSenderWindow,
   normalizeSystemBrowserScreenshotRequest,
   openMicrophoneSettings,
+  requestSystemNotificationPermission,
   pickDirectory,
   relaunchDevelopmentApp,
   withResolvedSystemSession,

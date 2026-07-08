@@ -1,15 +1,13 @@
-import { CheckCircleIcon, ProhibitIcon, WarningCircleIcon } from '@phosphor-icons/react'
 import { type ReactElement, useEffect, useState } from 'react'
+import { CheckCircleIcon, ProhibitIcon, WarningCircleIcon } from '@phosphor-icons/react'
 
-import type {
-  ScheduledTaskRun,
-  ScheduledTaskRunStatus,
-} from '@velaros/core/types'
+import type { ScheduledTaskRun, ScheduledTaskRunStatus } from '@velaros/core/types'
 import { Spin } from '@velaros/ui/primitives/display/Spin'
 
 import { StyleUtils } from '@utils/style/style.utils'
 import { useI18n } from '@/i18n'
 
+import { formatTaskRunExecutionDuration } from '../models/runHistoryPresentation'
 import { formatTimestamp } from '../models/scheduleFormat'
 
 import styles from '@/styles/features/tasks/TasksPage.module.css'
@@ -55,7 +53,8 @@ export function ScheduledTaskRunHistory({
   const statusLabel = (status: ScheduledTaskRunStatus): string =>
     t(`tasksPage.runStatus.${status}` as Parameters<typeof t>[0])
 
-  if (loading) return (
+  if (loading)
+    return (
       <div className={cx('runHistory')}>
         <div className={cx('loadingRow')}>
           <Spin spinning />
@@ -63,7 +62,8 @@ export function ScheduledTaskRunHistory({
       </div>
     )
 
-  if (runs.isEmpty) return (
+  if (runs.isEmpty)
+    return (
       <div className={cx('runHistory')}>
         <span className={cx('sectionDescription')}>{t('tasksPage.noRuns')}</span>
       </div>
@@ -74,10 +74,17 @@ export function ScheduledTaskRunHistory({
       {runs.map((run) => {
         const detail = run.detail ?? ''
         const startedAtLabel = formatTimestamp(run.startedAt)
+        const duration = formatTaskRunExecutionDuration(
+          run.startedAt,
+          run.finishedAt,
+          Date.now(),
+          t
+        )
+        const durationLabel = t('tasksPage.runExecutionDuration', { duration })
         const StatusIcon = RunStatusIcon[run.status]
         const replayLabel = detail
-          ? `${statusLabel(run.status)} · ${startedAtLabel} · ${detail}`
-          : `${statusLabel(run.status)} · ${startedAtLabel}`
+          ? `${statusLabel(run.status)} · ${startedAtLabel} · ${durationLabel} · ${detail}`
+          : `${statusLabel(run.status)} · ${startedAtLabel} · ${durationLabel}`
         return (
           <button
             key={run.id}
@@ -87,10 +94,15 @@ export function ScheduledTaskRunHistory({
             aria-label={replayLabel}
             onClick={() => onOpenReplay(run)}
           >
-            <span className={cx('runHistoryStatusIcon')} data-status={run.status} aria-hidden="true">
+            <span
+              className={cx('runHistoryStatusIcon')}
+              data-status={run.status}
+              aria-hidden="true"
+            >
               <StatusIcon size={15} weight="regular" />
             </span>
             <span>{startedAtLabel}</span>
+            <span className={cx('runDuration')}>{durationLabel}</span>
             <span className={cx('runDetail')} title={detail}>
               {detail}
             </span>

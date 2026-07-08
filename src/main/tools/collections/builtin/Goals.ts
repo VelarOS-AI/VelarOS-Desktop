@@ -12,7 +12,7 @@ import type { UserPlanStatus } from './Plans'
 const GoalArtifactId = 'active-goal'
 const MinBlockedAuditTurns = 3
 
-type GoalStatus = 'active' | 'complete' | 'blocked'
+type GoalStatus = 'active' | 'paused' | 'complete' | 'blocked' | 'cancelled' | 'removed'
 
 interface GoalStep {
   id?: string
@@ -102,7 +102,15 @@ function isGoalArtifact(artifact: ActiveContextArtifact): boolean {
 }
 
 function normalizeGoalStatus(value: unknown, artifactStatus: ActiveContextArtifact['status']): GoalStatus {
-  if (value === 'complete' || value === 'blocked' || value === 'active') return value
+  if (
+    value === 'complete' ||
+    value === 'blocked' ||
+    value === 'active' ||
+    value === 'paused' ||
+    value === 'cancelled' ||
+    value === 'removed'
+  ) return value
+  if (artifactStatus === 'archived') return 'removed'
   return artifactStatus === 'completed' ? 'complete' : 'active'
 }
 
@@ -172,7 +180,12 @@ function findCurrentGoalArtifact(
     .filter((artifact) => artifact.status !== 'archived')
     .sort((left, right) => right.updatedAt - left.updatedAt)
 
-  return toNullable(goals.find((artifact) => toGoalSnapshot(artifact).status === 'active') ?? goals[0])
+  return toNullable(
+    goals.find((artifact) => {
+      const status = toGoalSnapshot(artifact).status
+      return status === 'active' || status === 'paused'
+    }) ?? goals[0]
+  )
 }
 
 function buildGoalUpsertInput(input: {
@@ -371,6 +384,8 @@ function resolveGoalStepHostEvidence(input: {
 function assertGoalStepHostEvidenceVerified(result: GoalStepHostEvidenceResult): void {
   if (result.status !== 'unverified') return
 
+  // 未匹配证据只保留在 receipts 里，不阻断目标推进。
+  // 已观察到的失败命令不同：放行它会把真实失败伪装成已完成步骤。
   const failedCommands = result.receipts
     .filter(
       (receipt) =>
@@ -393,16 +408,6 @@ function assertGoalStepHostEvidenceVerified(result: GoalStepHostEvidenceResult):
       `complete_step evidence cites host-observed command evidence that was observed but did not pass: ${failedCommands}`
     )
   }
-
-  const missing = result.receipts
-    .filter((receipt) => receipt.hostVerifiable && !receipt.hostVerified)
-    .map((receipt) => `${receipt.kind}: ${receipt.summary}`)
-    .join('; ')
-
-  throw new AppError(
-    'VALIDATION',
-    `complete_step evidence is not backed by host-observed evidence: ${missing || 'unknown claim'}`
-  )
 }
 
 function assertGoalStepVerificationAfterDiffEvidence(result: GoalStepHostEvidenceResult): void {

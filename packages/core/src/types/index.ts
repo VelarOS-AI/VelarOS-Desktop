@@ -52,6 +52,7 @@ import type { WorkspaceAutoApprovalNoticeBlock } from './workspace'
 export * from './agent'
 export * from './appResourcePlugin'
 export * from './chatRuntime'
+export * from './cliConnector'
 export * from './codeIntelligence'
 export * from './execution'
 export * from './knowledge'
@@ -904,6 +905,31 @@ export interface ChatArchiveActiveContextRequest {
   filter: ActiveContextArchiveFilter
 }
 
+export type ChatGoalLifecycleAction =
+  | 'resume'
+  | 'pause'
+  | 'block'
+  | 'complete'
+  | 'cancel'
+  | 'remove'
+
+export interface ChatUpdateGoalLifecycleRequest {
+  sessionId: string
+  action: ChatGoalLifecycleAction
+}
+
+export interface ChatUpdateGoalLifecycleResponse {
+  goal: ActiveContextArtifact
+}
+
+export interface ChatGetGoalLifecycleRequest {
+  sessionId: string
+}
+
+export interface ChatGetGoalLifecycleResponse {
+  goal: Nullable<ActiveContextArtifact>
+}
+
 export interface ChatSessionWorkspaceToolResultPayload {
   serializedResult: string
   displayResult: unknown
@@ -956,6 +982,8 @@ export interface ChatMessagePaging {
  */
 export interface StoredChatSession {
   id: string
+  /** 所属 folder id；成员会话搜索结果需要用它回到正确的侧边栏容器。 */
+  folderId?: LooseOptional<string>
   kind?: LooseOptional<'chat' | 'memory'>
   title: string
   titleManuallyEdited?: boolean
@@ -1123,6 +1151,7 @@ export interface ChatSessionSearchMatch {
 
 export interface ChatSessionSearchResultGroup {
   sessionId: string
+  folderId: string
   title: string
   kind: 'chat' | 'memory'
   createdAt: number

@@ -22,6 +22,8 @@ import type {
   ScheduledTaskSchedule,
   ScheduledTaskSerializedImageAttachment,
   ScheduledTaskUpdateInput,
+  SystemNotificationRequest,
+  SystemNotificationResult,
 } from '@velaros/core/types'
 import { type TimerLease, TimerScope } from '@velaros/core/utils/TimerScope'
 
@@ -72,6 +74,10 @@ interface ScheduledTaskServiceOptions {
   transcriptStore?: ScheduledTaskTranscriptStore
   /** 任务级执行账本；提供时任务删除会同步清理。 */
   ledgerStore?: Pick<ScheduledTaskLedgerStore, 'delete'>
+  /** OS 通知出口；失败不影响任务运行状态。 */
+  systemNotificationService?: {
+    send: (request: SystemNotificationRequest) => SystemNotificationResult
+  }
 }
 
 /**
@@ -88,6 +94,9 @@ export class ScheduledTaskService {
   private readonly inFlightControllers = new Map<string, AbortController>()
   private readonly transcriptStore: Nullable<ScheduledTaskTranscriptStore>
   private readonly ledgerStore: Nullable<Pick<ScheduledTaskLedgerStore, 'delete'>>
+  private readonly systemNotificationService: Nullable<NonNullable<
+    ScheduledTaskServiceOptions['systemNotificationService']
+  >>
   private tickLease: Nullable<TimerLease> = null
   private ticking = false
 
@@ -102,6 +111,7 @@ export class ScheduledTaskService {
     this.timers = options.timers ?? new TimerScope({ name: 'ScheduledTaskService' })
     this.transcriptStore = options.transcriptStore ?? null
     this.ledgerStore = options.ledgerStore ?? null
+    this.systemNotificationService = toNullable(options.systemNotificationService)
   }
 
   /** 启动周期 tick；幂等。 */
@@ -331,9 +341,39 @@ export class ScheduledTaskService {
         updatedAt: finishedAt,
       })
     }
+    this.notifyTaskFinished(task, status, detail)
     // transcript 与运行历史保留集合对齐：清理已被滚出历史窗口的孤儿 transcript。
     this.pruneTranscripts()
     return finishedRun
+  }
+
+  private notifyTaskFinished(
+    task: ScheduledTask,
+    status: ScheduledTaskRunStatus,
+    detail: Nullable<string>
+  ): void {
+    if (!this.systemNotificationService) return
+
+    const success = status === 'success'
+    try {
+      this.systemNotificationService.send({
+        source: 'scheduled-task',
+        title: success ? 'Scheduled task completed' : 'Scheduled task needs attention',
+        body: this.buildTaskNotificationBody(task, detail),
+        urgency: success ? 'normal' : 'attention',
+      })
+    } catch (error) {
+      log.warn('scheduled task notification failed', {
+        taskId: task.id,
+        error: AppError.getMessage(error),
+      })
+    }
+  }
+
+  private buildTaskNotificationBody(task: ScheduledTask, detail: Nullable<string>): string {
+    const trimmedDetail = detail?.trim()
+    if (!trimmedDetail) return task.name
+    return `${task.name}: ${trimmedDetail}`
   }
 
   /**
@@ -461,7 +501,7 @@ export class ScheduledTaskService {
       // 这里仅校验“像 URL”，真正导航仍走 browser runtime 的地址归一化。
       const parsed = new URL(trimmed)
       if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
-        throw new Error('unsupported protocol')
+        throw new AppError('VALIDATION', '浏览器工作区定时任务需要有效的 http(s) URL。')
       }
       return parsed.toString()
     } catch {

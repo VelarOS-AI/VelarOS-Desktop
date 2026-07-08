@@ -99,24 +99,24 @@
 
 .velar-button-variant-outline {
   color: var(--foreground);
-  --velar-button-base-background: rgb(255 255 255 / 0.88);
+  --velar-button-base-background: var(--control-themed-bg);
   background: var(--velar-button-base-background);
-  border-color: rgba(15, 15, 15, 0.09);
+  border-color: transparent;
 }
 
 .velar-button-variant-outline:hover {
-  background: color-mix(in srgb, var(--primary) 5%, var(--color-white));
+  background: var(--control-themed-hover-bg);
 }
 
 .velar-button-variant-secondary {
   color: var(--foreground);
-  --velar-button-base-background: rgba(17, 17, 17, 0.05);
+  --velar-button-base-background: var(--control-themed-bg);
   background: var(--velar-button-base-background);
   border-color: transparent;
 }
 
 .velar-button-variant-secondary:hover {
-  background: color-mix(in srgb, var(--primary) 8%, transparent);
+  background: var(--control-themed-hover-bg);
 }
 
 .velar-button-variant-ghost {

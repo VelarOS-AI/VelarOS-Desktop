@@ -599,17 +599,25 @@
   overscroll-behavior: contain;
 }
 
+.workerThreadNestedChatFillHeight {
+  @apply flex-1;
+  max-height: none;
+}
+
+.workerThreadNestedChatTranscriptFillHeight {
+  @apply min-h-0 flex-1;
+}
+
 .workerThreadDetailBody .workerThreadNestedChatScrollable {
   max-height: none;
 }
 
 .workerThreadNestedChat :global([data-message-role='user']) {
   font-size: 12px;
-  justify-content: flex-start;
 }
 
 .workerThreadNestedChat :global([data-message-role='user'] > div) {
-  width: 100%;
+  width: fit-content;
   max-width: 100%;
   align-items: flex-start;
 }

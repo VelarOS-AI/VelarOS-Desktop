@@ -27,12 +27,13 @@ function toSummary(record: SkillFileRecord): SkillSummary {
     updatedAt: record.updatedAt,
     sourceKind: 'global',
     userVisible: true,
+    enabled: record.enabled,
     deletable: true,
     revealable: true,
   }
 }
 
-function toBundledSummary(entry: BundledSkillCatalogEntry): SkillSummary {
+function toBundledSummary(entry: BundledSkillCatalogEntry, enabled: boolean): SkillSummary {
   const { data } = parseFrontmatter(entry.content)
   return {
     id: entry.id,
@@ -42,6 +43,7 @@ function toBundledSummary(entry: BundledSkillCatalogEntry): SkillSummary {
     updatedAt: 0,
     sourceKind: 'builtin',
     userVisible: entry.userVisible,
+    enabled,
     deletable: false,
     revealable: false,
   }
@@ -51,7 +53,9 @@ function shouldIncludeSkillSummary(
   summary: SkillSummary,
   request: LooseOptional<SkillListRequest>
 ): boolean {
-  return !!request?.includeHidden || !isFalse(summary.userVisible)
+  const hiddenAllowed = !!request?.includeHidden || !isFalse(summary.userVisible)
+  const disabledAllowed = !!request?.includeDisabled || !isFalse(summary.enabled)
+  return hiddenAllowed && disabledAllowed
 }
 
 /**
@@ -87,6 +91,12 @@ class SkillIpc extends IpcEndpoint {
       }
       this.store.remove(id)
       return this.listSummaries()
+    })
+
+    this.handleResult(IpcChannel.Skill_SetEnabled, (_event, request): SkillSummary[] => {
+      const id = this.requireId(request)
+      this.store.setSkillEnabled(id, request.enabled)
+      return this.listSummaries({ includeDisabled: true })
     })
 
     this.handleResult(IpcChannel.Skill_ImportFile, async (): Promise<Nullable<SkillSummary>> => {
@@ -144,7 +154,9 @@ class SkillIpc extends IpcEndpoint {
 
   private listSummaries(request?: LooseOptional<SkillListRequest>): SkillSummary[] {
     return [
-      ...this.getBundledSkills().map(toBundledSummary),
+      ...this.getBundledSkills().map((entry) =>
+        toBundledSummary(entry, this.store.isSkillEnabled(entry.id))
+      ),
       ...this.store
         .list()
         .filter((record) => !this.getBundledSkill(record.id))

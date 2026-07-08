@@ -7,7 +7,11 @@ import { Stack } from '@velaros/ui/primitives/layout/Stack'
 import { StyleUtils } from '@utils/style/style.utils'
 import { useI18n } from '@/i18n'
 
-import type { SidebarNavigationControl } from './sidebarSessionList.shared'
+import {
+  getSidebarSessionKeyboardItemId,
+  type SidebarNavigationControl,
+  SidebarSessionKeyboardItemAttribute,
+} from './sidebarSessionList.shared'
 
 import styles from '@/styles/components/shell/Sidebar.module.css'
 
@@ -38,6 +42,12 @@ export function SidebarNavigation({ control }: SidebarNavigationProps): ReactEle
 
             return (
               <Button
+                {...{
+                  [SidebarSessionKeyboardItemAttribute]: getSidebarSessionKeyboardItemId(
+                    'nav',
+                    item.id
+                  ),
+                }}
                 key={item.id}
                 variant="ghost"
                 className={cx(

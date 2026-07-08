@@ -73,6 +73,7 @@ function useDeferredComposerMount(defer: boolean): boolean {
 
 export interface ChatSessionPaneComposerCapabilities {
   planModePreflightCard?: LooseOptional<UserActionCard>
+  continueGoal: (input: string) => unknown | Promise<unknown>
   resolvePlanModePreflightCard?: (result: UserActionCardResult) => void
   restoreMessageToInput: (message: Nullable<ChatMessage>) => Promise<void>
   submitAwaitingInput: (answer: string) => void | Promise<void>
@@ -192,6 +193,7 @@ export function ChatSessionPaneSurface({
           !conversationReadOnly,
           capabilities.composer.submitAwaitingInput
         )}
+        onContinueGoal={optionalWhen(!conversationReadOnly, capabilities.composer.continueGoal)}
         onRewindToMessage={optionalWhen(!conversationReadOnly, async (messageId, options) => {
           const rewoundMessage = await capabilities.execution.rewindToMessage(messageId, options)
           await capabilities.composer.restoreMessageToInput(rewoundMessage)

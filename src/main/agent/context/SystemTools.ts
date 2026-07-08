@@ -1,4 +1,5 @@
 import type { SystemDomainService } from '../../system/domain/Service'
+import type { SystemNotificationService } from '../../system/notifications/SystemNotificationService'
 import type { ToolContext } from '../../tools/ToolTypes'
 
 import { restoreProjectWorkspaceToolMode } from './ToolCategoryModeSync'
@@ -7,6 +8,7 @@ interface BuildSystemToolContextArgs {
   abortSignal: AbortSignal
   sessionId: string
   systemDomainService: SystemDomainService
+  systemNotificationService?: Pick<SystemNotificationService, 'send'>
   codingSession?: ToolContext['codingSession']
   hostSandbox?: ToolContext['hostSandbox']
 }
@@ -63,6 +65,12 @@ class SystemToolContext {
       createSystemToolInstallSuggestion: (input) =>
         systemDomainService.createSystemToolInstallSuggestion(input),
       installSystemTool: (request) => systemDomainService.installSystemTool(request),
+      sendNotification: (request) =>
+        args.systemNotificationService?.send(request) ?? {
+          sent: false,
+          suppressedReason: 'unsupported',
+          message: '系统通知服务不可用。',
+        },
       openPath: (path: string) => systemDomainService.openPath(path),
       revealPath: (path: string) => systemDomainService.revealPath(path),
       openApplication: (application, options) =>

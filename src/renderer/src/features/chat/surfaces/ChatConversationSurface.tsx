@@ -61,6 +61,7 @@ interface ChatConversationSurfaceProps {
   onReviewFileChanges?: (entries: FileChangeSummaryListEntry[]) => void | Promise<void>
   onResolveConfirmation?: ChatConversationPaneProps['onResolveConfirmation']
   onSubmitInput?: (answer: string) => void | Promise<void>
+  onContinueGoal?: ChatConversationPaneProps['onContinueGoal']
   onRewindToMessage?: ChatConversationPaneProps['onRewindToMessage']
   onTranslateThinkingBlock?: (request: {
     messageId: string
@@ -95,6 +96,7 @@ export function ChatConversationSurface({
   onReviewFileChanges,
   onResolveConfirmation,
   onSubmitInput,
+  onContinueGoal,
   onRewindToMessage,
   onTranslateThinkingBlock,
   onDismissStickyDockItem,
@@ -149,6 +151,7 @@ export function ChatConversationSurface({
       onReviewFileChanges={onReviewFileChanges}
       onResolveConfirmation={onResolveConfirmation}
       onSubmitInput={onSubmitInput}
+      onContinueGoal={onContinueGoal}
       onRewindToMessage={onRewindToMessage}
       onTranslateThinkingBlock={onTranslateThinkingBlock}
       onDismissStickyDockItem={onDismissStickyDockItem}

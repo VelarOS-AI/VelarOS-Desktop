@@ -39,6 +39,7 @@ import { SidebarSessionList } from './sidebar/SidebarSessionList'
 import {
   isSidebarSessionRenameAllowed,
   type SidebarControl,
+  SidebarKeyboardRootAttribute,
 } from './sidebar/sidebarSessionList.shared'
 import { SidebarSessionWorkspaceIcon } from './sidebar/SidebarSessionWorkspaceIcon'
 
@@ -222,7 +223,10 @@ export function Sidebar({ control }: SidebarProps): ReactElement {
   }
 
   return (
-    <aside className={cx('root', collapsed ? 'collapsed' : 'expanded')}>
+    <aside
+      className={cx('root', collapsed ? 'collapsed' : 'expanded')}
+      {...{ [SidebarKeyboardRootAttribute]: 'true' }}
+    >
       <div className={styles.dragRegion} />
 
       <Stack className={cx('inner', collapsed ? 'collapsed' : 'expanded')} gap="none">
@@ -259,6 +263,7 @@ export function Sidebar({ control }: SidebarProps): ReactElement {
                 deletingSessionId: chatSessionList.deletingSessionId,
                 state: sessionListState,
                 actions: sessionListActions,
+                onToggleSidebar,
               }}
             />
             {!collapsed && !crewAgentRunGroups.isEmpty ? (

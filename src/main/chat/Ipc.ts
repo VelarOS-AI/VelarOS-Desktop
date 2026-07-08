@@ -25,6 +25,7 @@ import type {
   ChatAssessActiveContextGovernanceRequest,
   ChatCompactContextRequest,
   ChatContextRetrievalIndexDiagnosticsRequest,
+  ChatGetGoalLifecycleRequest,
   ChatLoadOlderMessagesRequest,
   ChatLoadSessionWorkspacePayloadRequest,
   ChatLoadWorkerThreadDetailRequest,
@@ -37,6 +38,7 @@ import type {
   ChatStreamSnapshotRequest,
   ChatSummarizeForHandoffRequest,
   ChatTranslateThinkingRequest,
+  ChatUpdateGoalLifecycleRequest,
   ChatWorkspaceCrewDebugSnapshotRequest,
   ChatWorkspaceCrewEnvelopeRetryRequest,
   ChatWorkspaceCrewInstanceCancelRequest,
@@ -275,6 +277,20 @@ class ChatIpc extends IpcEndpoint {
       IpcChannel.Chat_ArchiveActiveContext,
       (_event, payload: ChatArchiveActiveContextRequest) =>
         this.chatService.handleArchiveActiveContext(payload)
+    )
+
+    this.handleResult(
+      IpcChannel.Chat_UpdateGoalLifecycle,
+      (event, payload: ChatUpdateGoalLifecycleRequest) => {
+        const win = BrowserWindow.fromWebContents(event.sender)
+        return this.chatService.handleUpdateGoalLifecycle(toNullable(win), payload)
+      }
+    )
+
+    this.handleResult(
+      IpcChannel.Chat_GetGoalLifecycle,
+      (_event, payload: ChatGetGoalLifecycleRequest) =>
+        this.chatService.handleGetGoalLifecycle(payload)
     )
   }
 }

@@ -8,18 +8,17 @@ import { useLockFn } from '@hooks/generic'
 import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
 import { rendererIpc } from '@/ipc'
 
+import {
+  type ChatMessageMemoryActionStatus,
+  type ChatMessageMemoryRecordSummary,
+  resolveChatMessageMemoryActionSnapshot,
+} from './chatMessageMemoryAction.pure'
 import { memoryBackgroundJobFinishedRegistry } from './memoryBackgroundJobFinishedRegistry'
-
-export type ChatMessageMemoryActionStatus = 'idle' | 'saving' | 'saved' | 'deleting'
-
-interface ChatMessageMemoryRecordSummary {
-  id: string
-  title: string
-}
 
 interface UseChatMessageMemoryActionViewModelOptions {
   answer: string
   assistantMessageId: string
+  existingSavedMemory?: LooseOptional<ChatMessageMemoryRecordSummary>
   question: string
   questionMessageId: string
   sessionId: string
@@ -27,6 +26,7 @@ interface UseChatMessageMemoryActionViewModelOptions {
 }
 
 export interface UseChatMessageMemoryActionViewModelReturn {
+  isDisabled: boolean
   isPending: boolean
   isVisible: boolean
   label: string
@@ -37,6 +37,7 @@ export interface UseChatMessageMemoryActionViewModelReturn {
 export function useChatMessageMemoryActionViewModel({
   answer,
   assistantMessageId,
+  existingSavedMemory = null,
   question,
   questionMessageId,
   sessionId,
@@ -79,17 +80,14 @@ export function useChatMessageMemoryActionViewModel({
 
         setStatus('idle')
         setSavedMemory(null)
-        const appError = AppError.from(
-          event.error ?? {
-            code: 'UNKNOWN',
-            message: tLatest.current('chat.qaMemorySaveErrorFallback'),
-          }
-        )
         messageLatest.current.open({
           title: tLatest.current('chat.qaMemorySaveErrorTitle'),
-          description: appError.message.trim() || tLatest.current('chat.qaMemorySaveErrorFallback'),
+          description:
+            event.error?.message?.trim() || tLatest.current('chat.qaMemorySaveErrorFallback'),
           tone:
-            appError.code === 'VALIDATION' || appError.code === 'NOT_FOUND' ? 'warning' : 'error',
+            event.error?.code === 'VALIDATION' || event.error?.code === 'NOT_FOUND'
+              ? 'warning'
+              : 'error',
           showClose: true,
         })
       }
@@ -99,68 +97,40 @@ export function useChatMessageMemoryActionViewModel({
   useEffect(() => {
     memoryActionVersionRef.current += 1
     clearPendingJobSubscription()
-    setStatus('idle')
-    setSavedMemory(null)
-  }, [assistantMessageId, questionMessageId, sessionId])
+    const snapshot = resolveChatMessageMemoryActionSnapshot({
+      existingSavedMemory,
+      localSavedMemory: null,
+      localStatus: 'idle',
+    })
+    setStatus(snapshot.status)
+    setSavedMemory(snapshot.savedMemory)
+  }, [
+    assistantMessageId,
+    existingSavedMemory?.id,
+    existingSavedMemory?.title,
+    questionMessageId,
+    sessionId,
+  ])
 
-  useEffect(() => () => {
-    clearPendingJobSubscription()
-  }, [])
+  useEffect(
+    () => () => {
+      clearPendingJobSubscription()
+    },
+    []
+  )
 
   const toggleMemory = useLockFn(async (): Promise<void> => {
     if (!isVisible) return
 
+    const snapshot = resolveChatMessageMemoryActionSnapshot({
+      existingSavedMemory,
+      localSavedMemory: savedMemory,
+      localStatus: status,
+    })
+    if (!snapshot.canActivate) return
+
     const actionVersion = memoryActionVersionRef.current
     const isCurrentAction = (): boolean => actionVersion === memoryActionVersionRef.current
-
-    if (status === 'saved' && savedMemory) {
-      const savedTitleSnapshot = savedMemory.title
-      setStatus('deleting')
-
-      try {
-        Result.unwrap(await rendererIpc.settings.deleteMemory(savedMemory.id))
-
-        if (!isCurrentAction()) return
-
-        setStatus('idle')
-        setSavedMemory(null)
-        messageLatest.current.success({
-          title: tLatest.current('chat.qaMemoryRemoved'),
-          description: tLatest.current('chat.qaMemoryRemovedDescription', {
-            title: savedTitleSnapshot,
-          }),
-          duration: 2400,
-        })
-      } catch (error) {
-        const appError = AppError.from(error)
-
-        if (!isCurrentAction()) return
-
-        if (appError.code === 'NOT_FOUND') {
-          setStatus('idle')
-          setSavedMemory(null)
-          messageLatest.current.success({
-            title: tLatest.current('chat.qaMemoryRemoved'),
-            description: tLatest.current('chat.qaMemoryRemovedDescription', {
-              title: savedTitleSnapshot,
-            }),
-            duration: 2400,
-          })
-          return
-        }
-
-        setStatus('saved')
-        messageLatest.current.open({
-          title: tLatest.current('chat.qaMemoryUndoErrorTitle'),
-          description: appError.message.trim() || tLatest.current('chat.qaMemoryUndoErrorFallback'),
-          tone: 'error',
-          showClose: true,
-        })
-      }
-      return
-    }
-
-    if (status !== 'idle') return
 
     setStatus('saving')
 
@@ -203,20 +173,26 @@ export function useChatMessageMemoryActionViewModel({
     }
   })
 
+  const snapshot = resolveChatMessageMemoryActionSnapshot({
+    existingSavedMemory,
+    localSavedMemory: savedMemory,
+    localStatus: status,
+  })
   const label =
-    status === 'saving'
+    snapshot.status === 'saving'
       ? t('chat.qaMemorySaving')
-      : status === 'deleting'
+      : snapshot.status === 'deleting'
         ? t('chat.qaMemoryUndoing')
-        : status === 'saved'
-          ? t('chat.qaMemoryUndo')
+        : snapshot.status === 'saved'
+          ? t('chat.qaMemorySaved')
           : t('chat.saveQaMemory')
 
   return {
-    isPending: status === 'saving' || status === 'deleting',
+    isDisabled: !snapshot.canActivate,
+    isPending: snapshot.isPending,
     isVisible,
     label,
-    status,
+    status: snapshot.status,
     toggleMemory,
   }
 }

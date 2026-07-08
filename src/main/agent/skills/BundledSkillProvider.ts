@@ -6,6 +6,7 @@ import {
   createSkillDefinition,
 } from './AgentSkillProvider'
 import { parseFrontmatter } from './SkillFileStore'
+import type { SkillFileStore } from './SkillFileStore'
 import { getSystemSkillCatalog } from './SystemSkillRegistry'
 
 /**
@@ -18,6 +19,8 @@ class BundledSkillProvider implements AgentSkillProvider {
   readonly id = 'bundled-skills'
   readonly kind: AgentSkillProvider['kind'] = 'builtin'
   readonly label = '系统内置技能'
+
+  constructor(private readonly store?: Pick<SkillFileStore, 'isSkillEnabled' | 'version'>) {}
 
   public listSkills(): AgentSkillDefinition[] {
     return getSystemSkillCatalog().map((entry) => {
@@ -33,15 +36,17 @@ class BundledSkillProvider implements AgentSkillProvider {
         skillKind: 'capability',
         autoInjectPromptFeatures: entry.autoInjectPromptFeatures,
         workspaceSpaces: entry.workspaceSpaces,
+        enabled: this.store?.isSkillEnabled(entry.id) ?? true,
         userVisible: entry.userVisible,
       })
     })
   }
 
   public getVersion(): string {
-    return getSystemSkillCatalog()
+    const catalogVersion = getSystemSkillCatalog()
       .map((entry) => `${entry.id}:${entry.version}`)
       .join('|')
+    return [catalogVersion, this.store?.version() ?? ''].join('|')
   }
 }
 

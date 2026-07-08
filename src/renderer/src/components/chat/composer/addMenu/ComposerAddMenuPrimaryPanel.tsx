@@ -9,9 +9,9 @@ import {
   TargetIcon,
 } from '@phosphor-icons/react'
 
+import { cn } from '@velaros/ui/lib/cn'
 import { Button } from '@velaros/ui/primitives/buttons/Button'
 import { Text } from '@velaros/ui/primitives/display/Text'
-import { Switch } from '@velaros/ui/primitives/forms/Switch'
 
 import type { BusinessCascadingMenuRenderProps } from '@components/business/menu'
 import type { MessageKey } from '@/i18n'
@@ -109,14 +109,7 @@ export function ComposerAddMenuPrimaryPanel({
               label={t('chat.composerPlanMode')}
               help={t('chat.composerPlanModeHint')}
             />
-            <Switch
-              size="xs"
-              checked={planModeActive}
-              disabled={disabled}
-              className={styles.composerMenuSwitch}
-              onClick={(event) => event.stopPropagation()}
-              onCheckedChange={updatePlanMode}
-            />
+            <ComposerMenuSwitchIndicator checked={planModeActive} />
           </Button>
         ) : null
       case 'html-artifact':
@@ -137,14 +130,7 @@ export function ComposerAddMenuPrimaryPanel({
               label={t('chat.composerHtmlArtifacts')}
               help={t('chat.composerHtmlArtifactsHint')}
             />
-            <Switch
-              size="xs"
-              checked={htmlArtifactsActive}
-              disabled={disabled}
-              className={styles.composerMenuSwitch}
-              onClick={(event) => event.stopPropagation()}
-              onCheckedChange={updateHtmlArtifacts}
-            />
+            <ComposerMenuSwitchIndicator checked={htmlArtifactsActive} />
           </Button>
         ) : null
       case 'goal':
@@ -165,14 +151,7 @@ export function ComposerAddMenuPrimaryPanel({
               label={t('chat.composerGoalMode')}
               help={t('chat.composerGoalModeHint')}
             />
-            <Switch
-              size="xs"
-              checked={goalModeActive}
-              disabled={disabled}
-              className={styles.composerMenuSwitch}
-              onClick={(event) => event.stopPropagation()}
-              onCheckedChange={updateGoalMode}
-            />
+            <ComposerMenuSwitchIndicator checked={goalModeActive} />
           </Button>
         ) : null
       case 'plugins':
@@ -217,5 +196,23 @@ export function ComposerAddMenuPrimaryPanel({
         return !isPresent(node) ? null : <Fragment key={slot}>{node}</Fragment>
       })}
     </div>
+  )
+}
+
+function ComposerMenuSwitchIndicator({ checked }: { checked: boolean }): ReactElement {
+  return (
+    <span
+      aria-hidden="true"
+      data-slot="switch"
+      data-state={checked ? 'checked' : 'unchecked'}
+      className={cn(
+        'velar-switch',
+        'velar-switch-tone-default',
+        'velar-switch-size-xs',
+        styles.composerMenuSwitch
+      )}
+    >
+      <span className="velar-switch-thumb" />
+    </span>
   )
 }

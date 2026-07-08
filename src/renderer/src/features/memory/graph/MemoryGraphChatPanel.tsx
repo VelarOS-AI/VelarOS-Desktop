@@ -7,10 +7,17 @@ import {
   useRef,
   useState,
 } from 'react'
-import { ArrowUpIcon, SparkleIcon, StopIcon } from '@phosphor-icons/react'
+import {
+  ArrowUpIcon,
+  ChatCircleTextIcon,
+  SparkleIcon,
+  StopIcon,
+  XIcon,
+} from '@phosphor-icons/react'
 
 import type { ChatMessage } from '@velaros/core/types'
 
+import { useTimerScope } from '@hooks/generic'
 import { useI18n } from '@/i18n'
 
 import {
@@ -20,6 +27,8 @@ import {
 } from './MemoryGraphChatBubbles'
 
 import styles from '@/styles/features/memory/MemoryGraphChat.module.css'
+
+export { resolveMemoryGraphChatExpanded } from './memoryGraphChatExpansion'
 
 const CHAT_MESSAGES_HEIGHT_KEY = 'velaros-memory-graph-chat-messages-height'
 const DEFAULT_MESSAGES_HEIGHT = 320
@@ -33,7 +42,7 @@ function clampMessagesHeight(height: number): number {
 function readStoredMessagesHeight(): number {
   const stored = localStorage.getItem(CHAT_MESSAGES_HEIGHT_KEY)
   if (!stored) return DEFAULT_MESSAGES_HEIGHT
-  const parsed = Number(stored)
+  const parsed = +stored
   return Number.isFinite(parsed) ? clampMessagesHeight(parsed) : DEFAULT_MESSAGES_HEIGHT
 }
 
@@ -88,12 +97,14 @@ interface MemoryGraphChatPanelProps {
   initError: Nullable<string>
   note: string
   setNote: (value: string) => void
-  chatEndRef: RefObject<HTMLDivElement | null>
-  composerRef?: RefObject<HTMLTextAreaElement | null>
+  chatEndRef: RefObject<Nullable<HTMLDivElement>>
+  composerRef?: RefObject<Nullable<HTMLTextAreaElement>>
   placeholder: string
+  isChatCollapsed: boolean
   isChatExpanded: boolean
   hasChatActivity: boolean
   sessionReady: boolean
+  onChatExpandedChange: (expanded: boolean) => void
   onSend: () => void
   onStop: () => void
 }
@@ -108,43 +119,78 @@ export function MemoryGraphChatPanel({
   chatEndRef,
   composerRef,
   placeholder,
+  isChatCollapsed,
   isChatExpanded,
   hasChatActivity,
   sessionReady,
+  onChatExpandedChange,
   onSend,
   onStop,
 }: MemoryGraphChatPanelProps): ReactElement {
   const { t } = useI18n()
+  const timers = useTimerScope('MemoryGraphChatPanel')
   const { height: messagesHeight, isResizing, onResizePointerDown } = useChatMessagesHeight()
+  const canSend = sessionReady && !isStreaming && !note.trim().isEmpty
+  const showIdleMark = !isChatExpanded && !isChatCollapsed
+  const chatStackStateClassName =
+    isChatExpanded || isChatCollapsed ? 'mg-chat-stack-expanded' : 'mg-chat-stack-idle'
 
   const handleInputKeyDown = useCallback(
     (event: KeyboardEvent<HTMLTextAreaElement>) => {
       if (event.key === 'Enter' && !event.shiftKey) {
         event.preventDefault()
+        if (canSend) onChatExpandedChange(true)
         void onSend()
       }
     },
-    [onSend]
+    [canSend, onChatExpandedChange, onSend]
   )
 
   const handleComposerSurfaceMouseDown = useCallback(() => {
     composerRef?.current?.focus()
   }, [composerRef])
 
+  const handleOpenChatClick = useCallback(() => {
+    onChatExpandedChange(true)
+    timers.nextFrame(() => composerRef?.current?.focus(), {
+      label: 'memoryGraphChat.open.focus',
+    })
+  }, [composerRef, onChatExpandedChange, timers])
+
+  const handleSendButtonClick = useCallback(() => {
+    if (isStreaming) {
+      onStop()
+      return
+    }
+
+    if (canSend) onChatExpandedChange(true)
+    void onSend()
+  }, [canSend, isStreaming, onChatExpandedChange, onSend, onStop])
+
   return (
     <section className={styles.chatRoot}>
-      {!isChatExpanded ? (
+      {showIdleMark ? (
         <div className={styles.chatIdleMark} aria-hidden>
           <SparkleIcon size={22} weight="duotone" className={styles.chatIdleMarkIcon} />
         </div>
       ) : null}
 
-      <div className={`mg-chat-stack ${isChatExpanded ? 'mg-chat-stack-expanded' : 'mg-chat-stack-idle'} ${styles.chatStack}`}>
-        {hasChatActivity ? (
+      <div className={`mg-chat-stack ${chatStackStateClassName} ${styles.chatStack}`}>
+        {hasChatActivity && isChatExpanded ? (
           <div
             className={`mg-panel mg-chat-messages ${styles.chatMessages} ${isResizing ? styles.chatMessagesResizing : ''}`}
             style={{ height: messagesHeight }}
           >
+            <button
+              type="button"
+              className={styles.chatCloseButton}
+              onClick={() => onChatExpandedChange(false)}
+              aria-label={t('memoryPage.graphChatClose')}
+              title={t('memoryPage.graphChatClose')}
+            >
+              <XIcon size={13} weight="bold" />
+            </button>
+
             <div
               role="separator"
               aria-orientation="horizontal"
@@ -191,6 +237,18 @@ export function MemoryGraphChatPanel({
         ) : null}
 
         <div className={`mg-chat-composer-row ${styles.chatComposerRow}`}>
+          {isChatCollapsed ? (
+            <button
+              type="button"
+              className={styles.chatOpenButton}
+              onClick={handleOpenChatClick}
+              aria-label={t('memoryPage.graphChatOpen')}
+              title={t('memoryPage.graphChatOpen')}
+            >
+              <ChatCircleTextIcon size={18} weight="duotone" />
+            </button>
+          ) : null}
+
           <div
             className={`mg-panel mg-chat-input-surface ${styles.chatInputSurface}`}
             onMouseDown={handleComposerSurfaceMouseDown}
@@ -212,20 +270,11 @@ export function MemoryGraphChatPanel({
           </div>
           <button
             type="button"
-            onClick={isStreaming ? onStop : onSend}
+            onClick={handleSendButtonClick}
             disabled={!sessionReady || (!isStreaming && note.trim().isEmpty)}
             className={`${styles.chatSendButton} ${isStreaming ? styles.chatSendButtonStop : `${styles.chatSendButtonSend} mg-chat-send-button`}`}
             title={isStreaming ? t('memoryPage.graphChatStop') : t('memoryPage.graphChatSend')}
           >
-            {!isStreaming ? (
-              <span className={styles.chatSendButtonLiquid} aria-hidden>
-                <span className={styles.chatSendLiquidFill} />
-                <span className={`${styles.chatSendLiquidWave} ${styles.chatSendLiquidWave1}`} />
-                <span className={`${styles.chatSendLiquidWave} ${styles.chatSendLiquidWave2}`} />
-                <span className={`${styles.chatSendLiquidWave} ${styles.chatSendLiquidWave3}`} />
-                <span className={styles.chatSendLiquidSheen} />
-              </span>
-            ) : null}
             <span className={styles.chatSendButtonIcon}>
               {isStreaming ? <StopIcon size={12} weight="fill" /> : <ArrowUpIcon size={16} weight="bold" />}
             </span>

@@ -21,9 +21,9 @@ import {
   getAssistantResponseDurationMs,
   getProcessedActivityDisclosureLabel,
   getProcessedActivitySummaryBoundaryIndex,
-  getStreamingThinkingRevealGateSegmentLimit,
   type GoalCompletionActivitySummary,
   type MessageRenderSegment,
+  shouldRenderSegmentOutsideProcessedActivityDisclosure,
   shouldUseProcessedActivitySummaryBoundary,
 } from '@components/chat/conversation/models/messageBubbleRenderModel'
 import {
@@ -33,10 +33,7 @@ import {
   ToolCallGroup,
 } from '@components/chat/conversation/tools/MessageToolActivity'
 import type { ChatMessageRunMarker } from '@hooks/chat/runtime/models/chatTypes'
-import {
-  isToolActivitySummaryExcludedToolCall,
-  type ToolRenderSegment,
-} from '@utils/tool/toolCallRenderGrouping.utils'
+import type { ToolRenderSegment } from '@utils/tool/toolCallRenderGrouping.utils'
 import { useI18n } from '@/i18n'
 
 import styles from '@/styles/components/chat/conversation/bubbles/MessageBubble.module.css'
@@ -105,15 +102,6 @@ function buildMessageSegmentSuffixStates(
 
 function shouldRenderActivityGroupDisclosure(segment: MessageRenderSegment): boolean {
   return segment.kind === 'activity-group' && !segment.blocks.isEmpty
-}
-
-function shouldRenderOutsideProcessedActivityDisclosure(segment: MessageRenderSegment): boolean {
-  return (
-    segment.kind === 'segment' &&
-    segment.segment.kind === 'block' &&
-    segment.segment.block.type === 'tool-call' &&
-    isToolActivitySummaryExcludedToolCall(segment.segment.block)
-  )
 }
 
 function collectToolCallBlocksFromToolRenderSegment(
@@ -196,7 +184,9 @@ function AssistantMessageSegmentsInner({
 }): ReactElement {
   const { locale } = useI18n()
   const recentlyStreamingMessageIdRef = useRef<Nullable<string>>(null)
-  const [completedStreamingThinkingSegmentKeys, setCompletedStreamingThinkingSegmentKeys] =
+  const [, setCompletedStreamingThinkingSegmentKeys] =
+    useState<ReadonlySet<string>>(() => new Set())
+  const [consumedScheduledTaskProposalIds, setConsumedScheduledTaskProposalIds] =
     useState<ReadonlySet<string>>(() => new Set())
   const shouldRevealStreamingText =
     isStreaming || recentlyStreamingMessageIdRef.current === messageId
@@ -220,6 +210,7 @@ function AssistantMessageSegmentsInner({
 
   useEffect(() => {
     setCompletedStreamingThinkingSegmentKeys(new Set())
+    setConsumedScheduledTaskProposalIds(new Set())
   }, [messageId])
 
   useEffect(() => {
@@ -247,6 +238,15 @@ function AssistantMessageSegmentsInner({
     },
     []
   )
+  const onScheduledTaskProposalConsumed = useCallback((proposalId: string): void => {
+    setConsumedScheduledTaskProposalIds((current) => {
+      if (current.has(proposalId)) return current
+
+      const next = new Set(current)
+      next.add(proposalId)
+      return next
+    })
+  }, [])
 
   // 不再因「思考块还在流式揭示」而隐藏其后的工具调用/内容——用户明确不需要这种隐藏。
   // 思考块自身仍按流式动画揭示，但下方的工具卡与文本照常即时展示。
@@ -359,6 +359,8 @@ function AssistantMessageSegmentsInner({
           onOpenWorkspacePath={onOpenWorkspacePath}
           activeUserActionCardIds={activeUserActionCardIds}
           onResolveUserActionCard={onResolveUserActionCard}
+          consumedScheduledTaskProposalIds={consumedScheduledTaskProposalIds}
+          onScheduledTaskProposalConsumed={onScheduledTaskProposalConsumed}
           onTranslateThinkingBlock={onTranslateThinkingBlock}
           streamingTextRevealSegmentKey={
             segment.block.type === 'text' ? segment.key : undefined
@@ -579,7 +581,11 @@ function AssistantMessageSegmentsInner({
 
       visibleMessageRenderSegments.forEach((segment, index) => {
         if (index < processedActivitySummaryBoundaryIndex) {
-          if (shouldRenderOutsideProcessedActivityDisclosure(segment)) {
+          if (
+            shouldRenderSegmentOutsideProcessedActivityDisclosure(segment, {
+              consumedScheduledTaskProposalIds,
+            })
+          ) {
             flushProcessedActivityDisclosure()
             const renderedSegment = renderMessageRenderSegment(segment)
             if (renderedSegment) {

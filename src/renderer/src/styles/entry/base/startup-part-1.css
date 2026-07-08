@@ -44,11 +44,12 @@
   }
 
   .appStartupIntroWord {
-    color: #151515;
+    color: color-mix(in srgb, var(--primary, #151515) 38%, #151515);
     font-size: 34px;
     font-weight: 760;
     line-height: 1;
     letter-spacing: 0;
+    text-shadow: 0 14px 36px rgba(var(--primary-rgb, 21, 21, 21), 0.1);
     animation: startup-intro-word 980ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
   }
 

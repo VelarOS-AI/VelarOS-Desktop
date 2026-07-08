@@ -59,6 +59,7 @@ export interface UseChatPageComposerDraftQueueSubmissionReturn {
   isPlanModePreflightPending: boolean
   planModePreflightCard: Nullable<UserActionCard>
   preflightDecisionMessages: ChatMessage[]
+  continueGoal: (input: string) => Promise<boolean>
   restoreMessageToInput: (message: Nullable<ChatMessage>) => Promise<void>
   resolvePlanModePreflightCard: (result: UserActionCardResult) => void
   returnQueuedComposerDraftToInput: (id: string) => void
@@ -261,6 +262,28 @@ export function useChatPageComposerDraftQueueSubmission({
     validateBeforeSend,
   })
 
+  const continueGoal = useMemoizedFn(async (input: string): Promise<boolean> => {
+    showPendingPreflightDecision(input)
+    try {
+      return await submitComposerDraft({
+        input,
+        files: [],
+        browserElementSelections: [],
+        virtualPasteReferences: [],
+        runProfile: draft.runProfile,
+        thinkingDepth: draft.thinkingDepth,
+        promptFeatures: resolveLockedPromptFeatures(draft.promptFeatures),
+        goalMode: true,
+        selectedSkillIds: draft.selectedSkillIds,
+        workbenchActionRunId: null,
+        agentSurfaceId: toNullable(agentSurfaceId),
+        developerContext,
+      })
+    } finally {
+      clearPendingPreflightDecision()
+    }
+  })
+
   const handlePromptFeaturesEnabled = useMemoizedFn(
     async (promptFeatures: ChatPromptFeatureId[]): Promise<void> => {
       composerDraft.enablePromptFeatures(promptFeatures)
@@ -367,6 +390,7 @@ export function useChatPageComposerDraftQueueSubmission({
       planModePreflight.isPlanModePreflightPending || goalModePreflight.isGoalModePreflightPending,
     planModePreflightCard,
     preflightDecisionMessages,
+    continueGoal,
     restoreMessageToInput,
     resolvePlanModePreflightCard: (result) => {
       goalModePreflight.resolveGoalModePreflightCard(result)

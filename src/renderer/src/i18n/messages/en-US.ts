@@ -860,6 +860,21 @@ export const enUSMessages = {
     goalModePreflightEnabledDescription:
       'Goal mode is enabled for this task and will keep going until completion, a manual stop, or a clear blocker.',
     goalModePreflightCancel: 'Cancel',
+    goalDockTitle: 'Goal',
+    goalDockStatusActive: 'Active',
+    goalDockStatusPaused: 'Paused',
+    goalDockStatusComplete: 'Complete',
+    goalDockStatusBlocked: 'Blocked',
+    goalDockStatusCancelled: 'Cancelled',
+    goalDockStatusRemoved: 'Removed',
+    goalDockActionPause: 'Pause goal',
+    goalDockActionResume: 'Resume goal',
+    goalDockActionContinue: 'Continue goal',
+    goalDockActionBlocked: 'Mark blocked',
+    goalDockActionComplete: 'Mark complete',
+    goalDockActionCancel: 'Cancel goal',
+    goalDockActionRemove: 'Remove goal',
+    goalDockContinueGuidance: 'Continue working on the current goal.',
     composerRunMode: 'Run mode',
     composerRunModeHint: 'Switch how this message is organized for execution.',
     composerExperimentalExpandedOnly:
@@ -1049,6 +1064,15 @@ export const enUSMessages = {
       'Enter and verify the current provider API key before starting the chat.',
     preflightProviderInvalidDescription:
       'The current provider API key failed validation. Fix it before starting the chat.',
+    preflightEmbeddingTitle: 'Embedding model is not configured',
+    preflightEmbeddingAutoProviderDescription:
+      'Auto memory is enabled. Choose an embedding provider manually in settings; only AirJelly may auto-select the embedding model.',
+    preflightEmbeddingMissingModelDescription:
+      'Auto memory is enabled. Non-AirJelly embedding providers require an explicit embedding model.',
+    preflightEmbeddingUnconfiguredProviderDescription:
+      'Auto memory is enabled. The embedding provider is not configured. Complete its settings before starting a chat.',
+    preflightEmbeddingUnsupportedProviderDescription:
+      'Auto memory is enabled. The selected embedding provider does not support embeddings. Choose a supported provider manually.',
     openModelSettings: 'Open settings',
     apiKeyInvalid:
       'The API key is missing or invalid. Check the current provider API key in Settings > AI Model.',
@@ -2215,6 +2239,7 @@ export const enUSMessages = {
     tabSkills: 'Skills',
     tabAgents: 'Agents',
     tabPlugins: 'Plugins',
+    tabConnectors: 'CLI',
     tabTools: 'Tools',
     pluginMarketplaceTitle: 'Plugin marketplace',
     pluginMarketplaceDescription:
@@ -2255,6 +2280,31 @@ export const enUSMessages = {
       'CodeGraph resource package is missing; graph and code intelligence features are disabled.',
     pluginReasonMarkItDownResourceMissing:
       'MarkItDown resource package is missing; document-to-Markdown conversion is disabled.',
+    cliConnectorTitle: 'External CLI connectors',
+    cliConnectorDescription:
+      'Connect local third-party CLIs (GitHub, Lark, Gmail, etc.) so the agent can call them directly: install with one guided step, authenticate when needed, and use them without any toggle once ready.',
+    cliConnectorLoading: 'Detecting CLI status…',
+    cliConnectorEmpty: 'No CLI connectors available.',
+    cliConnectorStatusChecking: 'Checking…',
+    cliConnectorStatusReady: 'Ready',
+    cliConnectorStatusMissing: 'Not installed',
+    cliConnectorStatusUnauthenticated: 'Not signed in',
+    cliConnectorStatusError: 'Error',
+    cliConnectorInstallAction: 'Install',
+    cliConnectorRetryAction: 'Retry install',
+    cliConnectorInstalling: 'Installing…',
+    cliConnectorInstallFailed: 'Install failed: {reason}',
+    cliConnectorInstallFailedNoCommand:
+      'No automatic install command for this platform; please install manually from the docs',
+    cliConnectorInstallTimeout: 'Install timed out; run the install command manually in a terminal',
+    cliConnectorAuthAction: 'Sign in',
+    cliConnectorAskModelAction: 'Let the model set it up',
+    cliConnectorInstallAskModelPrompt:
+      'Please install and configure the local CLI "{connector}" (executable {executable}): install it using the method for the current platform, guide me through authentication, then run its verification command to confirm it works.',
+    cliConnectorAuthAskModelPrompt:
+      'The local CLI "{connector}" (executable {executable}) is installed but not signed in. Guide me through authentication: provide the login command, handle any authorization URL it prints, and confirm once authenticated.',
+    cliConnectorUpstreamLink: 'View docs',
+    cliConnectorVersion: 'Version {version}',
     languageLabel: 'Interface language',
     languageHint: 'Switch the desktop interface language.',
     runStrategyLabel: 'Run strategy',
@@ -2333,6 +2383,11 @@ export const enUSMessages = {
     workspaceSandboxEnabledLabel: 'Workspace sandbox',
     workspaceSandboxEnabledHint:
       'Allow the primary agent to run code changes in an isolated workspace before writing results back.',
+    systemNotificationsEnabledLabel: 'System notifications',
+    systemNotificationsEnabledHint:
+      'Ask for OS notification permission, then notify when background work finishes while you are in another app.',
+    systemNotificationsPermissionDenied:
+      'System notification permission was not granted. The switch will stay off.',
     defaultEditorLabel: 'Default editor',
     defaultEditorHint:
       'Use the selected editor first when opening files, paths, or reviewing changes from chat.',
@@ -2386,11 +2441,15 @@ export const enUSMessages = {
     skillRevealAction: 'Reveal in folder',
     skillDeleteAction: 'Delete',
     skillDeleteConfirmAction: 'Confirm delete',
+    skillDisableAction: 'Disable skill',
+    skillEnableAction: 'Enable skill',
     skillInstallAction: 'Install',
     skillUpdateAction: 'Update',
     skillInstalledBadge: 'Installed',
     skillBuiltInBadge: 'Built in',
-    skillHiddenFromUsersBadge: 'Hidden from users',
+    skillHiddenSectionTitle: 'Hidden skills',
+    skillHiddenSectionDescription:
+      'These skills are maintained by VelarOS and are not shown in the normal user list.',
     skillInstallingLabel: 'Installing…',
     skillInstallFailed: 'Install failed: {reason}',
     skillVersion: 'Version {version}',
@@ -2470,7 +2529,7 @@ export const enUSMessages = {
     providerFollowChatAutoHint:
       'Use the same provider and credentials as the active chat; follows the session provider when one is active.',
     embeddingModelLabel: 'Embedding model',
-    embeddingModelHint: 'Leave empty to use the provider default.',
+    embeddingModelHint: 'Required outside AirJelly; AirJelly leaves this to the gateway.',
     embeddingModelPlaceholder: 'For example text-embedding-3-large',
     summarizerProviderLabel: 'Context summarizer provider',
     summarizerProviderHint:
@@ -2755,6 +2814,8 @@ export const enUSMessages = {
     graphChatThinking: 'Reviewing this memory…',
     graphChatSend: 'Send',
     graphChatStop: 'Stop',
+    graphChatOpen: 'Open memory chat',
+    graphChatClose: 'Close memory chat',
     graphChatResize: 'Drag to resize the chat panel',
   },
   tasksPage: {
@@ -2795,6 +2856,7 @@ export const enUSMessages = {
     runReplayTitle: 'Run replay',
     runReplayEmpty: 'No replay was recorded for this run.',
     runReplayNoOutput: 'This run produced no displayable execution content.',
+    runExecutionDuration: 'Ran {duration}',
     terminate: 'Stop',
     terminateRun: 'Stop run',
     fieldName: 'Name',
@@ -3017,6 +3079,7 @@ export const enUSMessages = {
       computer_click: 'Desktop click',
       computer_type: 'Desktop type',
       computer_key: 'Desktop key',
+      send_system_notification: 'Send system notification',
       get_system_overview: 'System overview',
       read: 'System read',
       grep: 'System grep',

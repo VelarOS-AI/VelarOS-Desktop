@@ -2,16 +2,16 @@
 
 .root {
   @apply relative h-full min-h-0 w-full overflow-hidden;
-  --memory-page-violet: #7c3aed;
-  --memory-page-rose: #be3455;
-  --memory-page-amber: #b7791f;
-  --memory-page-stone: #57534e;
   --memory-page-ui-accent: var(--primary);
-  --memory-page-accent: var(--memory-page-rose);
+  --memory-page-violet: color-mix(in srgb, var(--primary) 72%, #7c3aed);
+  --memory-page-rose: color-mix(in srgb, var(--primary) 74%, #be3455);
+  --memory-page-amber: color-mix(in srgb, var(--primary) 64%, #b7791f);
+  --memory-page-stone: color-mix(in srgb, var(--primary) 52%, #57534e);
+  --memory-page-accent: var(--memory-page-ui-accent);
   --memory-page-accent-border: color-mix(in srgb, var(--memory-page-accent) 45%, transparent);
   --memory-page-accent-ring: color-mix(in srgb, var(--memory-page-accent) 22%, transparent);
-  --memory-accent: var(--memory-page-rose);
-  --memory-accent-soft: color-mix(in srgb, var(--memory-page-rose) 16%, transparent);
+  --memory-accent: var(--memory-page-ui-accent);
+  --memory-accent-soft: color-mix(in srgb, var(--memory-page-ui-accent) 16%, transparent);
   --memory-chat-idle-mark: var(--memory-page-ui-accent);
   background: color-mix(in srgb, var(--background) 92%, var(--muted) 8%);
   padding-bottom: 88px;

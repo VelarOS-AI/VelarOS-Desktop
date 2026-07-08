@@ -10,6 +10,7 @@ import type {
   BrowserRecipeSkeletonPreview,
   BrowserScreenshotArtifact,
   BrowserWorkspaceArtifactsOverview,
+  CliConnectorCatalog,
   SystemBackgroundTaskQueryOptions,
   SystemBackgroundTaskRecord,
   SystemBackgroundTaskTerminateRequest,
@@ -36,6 +37,7 @@ import type {
   SystemLocalAttachmentFileResult,
   SystemLocalAttachmentFileWriteRequest,
   SystemLocalAttachmentFileWriteResult,
+  SystemNotificationPermissionStatus,
   SystemOpenPathResult,
   SystemOverview,
   SystemPathActionRequest,
@@ -78,6 +80,7 @@ import type {
 } from '@velaros/core/types'
 import { IpcChannel } from '@velaros/ipc'
 
+import { getCliConnectorService } from '../agent/connectors/cli'
 import type { ConfigService } from '../config/Service'
 import { IpcEndpoint } from '../ipc/Base'
 import { typedIpc } from '../ipc/TypedIpc'
@@ -91,6 +94,7 @@ import {
   openMicrophoneSettings,
   pickDirectory,
   relaunchDevelopmentApp,
+  requestSystemNotificationPermission,
   withResolvedSystemSession,
 } from './IpcHelpers'
 
@@ -104,8 +108,11 @@ class SystemIpc extends IpcEndpoint {
     super()
   }
 
+  private readonly cliConnectorService = getCliConnectorService()
+
   protected registerHandlers(): void {
     this.registerAppResourcePluginIpc()
+    this.registerCliConnectorIpc()
     this.registerBackgroundTaskPushEvents()
     this.registerOverviewIpc()
     this.registerBrowserIpc()
@@ -155,6 +162,41 @@ class SystemIpc extends IpcEndpoint {
     for (const window of BrowserWindow.getAllWindows()) {
       if (window.isDestroyed() || window.webContents.isDestroyed()) continue
       typedIpc.renderer.send(window.webContents, IpcChannel.System_AppResourcePluginsChanged, payload)
+    }
+  }
+
+  /**
+   * 外部 CLI 连接器：列目录 + 引导安装。
+   *
+   * 列目录同步秒回（基于探针缓存）：首次或 refresh 时后台逐个探测，
+   * 每探完一个经 System_CliConnectorsChanged 推送。install 同理走后台推送。
+   */
+  private registerCliConnectorIpc(): void {
+    this.cliConnectorService.subscribe(() => this.broadcastCliConnectorsChanged())
+
+    this.handleResult(
+      IpcChannel.System_ListCliConnectors,
+      (_event, request): CliConnectorCatalog =>
+        this.cliConnectorService.getCatalog({ refresh: request?.refresh })
+    )
+
+    this.handleResult(IpcChannel.System_InstallCliConnector, (_event, request) => {
+      const id = request?.id
+      if (!isString(id) || id.isBlank) {
+        throw new AppError('VALIDATION', `未知 CLI 连接器：${String(id)}`)
+      }
+
+      // 后台执行；进度与结果随 subscribe 推送。
+      void this.cliConnectorService.installConnector(id)
+      return this.cliConnectorService.buildCatalog()
+    })
+  }
+
+  private broadcastCliConnectorsChanged(): void {
+    const payload = this.cliConnectorService.buildCatalog()
+    for (const window of BrowserWindow.getAllWindows()) {
+      if (window.isDestroyed() || window.webContents.isDestroyed()) continue
+      typedIpc.renderer.send(window.webContents, IpcChannel.System_CliConnectorsChanged, payload)
     }
   }
 
@@ -452,6 +494,14 @@ class SystemIpc extends IpcEndpoint {
     this.handleResult(
       IpcChannel.System_OpenMicrophoneSettings,
       (): Promise<void> => openMicrophoneSettings()
+    )
+
+    this.handleResult(
+      IpcChannel.System_RequestNotificationPermission,
+      (): Promise<SystemNotificationPermissionStatus> =>
+        requestSystemNotificationPermission(
+          this.configService.systemConfig.advancedRuntime.systemNotificationsPermissionStatus
+        )
     )
 
     this.handleResult(

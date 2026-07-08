@@ -18,6 +18,7 @@ import {
 import { ElectronBrowserRuntime } from '@velaros/browser-runtime'
 import type {
   ChatWorkspaceCrewDebugSnapshotChangedEvent,
+  ExecutionRecord,
   SystemBrowserSiteChangedEvent,
   SystemWorkspaceRootsChangedEvent,
 } from '@velaros/core/types'
@@ -50,6 +51,7 @@ import { BrowserAutoSnapshotService } from '../BrowserSnapshot'
 import type { ChatContextRetrievalService } from '../chat/ContextRetrievalService'
 import type { ConfigService } from '../config/Service'
 import { typedIpc } from '../ipc/TypedIpc'
+import type { SystemNotificationService } from '../system/notifications/SystemNotificationService'
 import {
   resolveTrustedRendererIpcOrigins,
   shouldAdmitRendererIpcPermission,
@@ -64,6 +66,7 @@ import type { ToolContext } from '../tools/ToolTypes'
 
 import { ExecutionService } from './domain/ExecutionService'
 import type { ExecutionEventBus } from './Events'
+import { buildExecutionNotificationRequest } from './NotificationPresentation'
 import { SoloExecutionService } from './Solo'
 
 const KernelBackgroundJobStalledAfterMs = 120_000
@@ -130,12 +133,13 @@ function createExecutionRuntime(
   chatPayloadStore: ChatPayloadStore,
   contextRetrievalService: ChatContextRetrievalService,
   chatStateStore: ChatStateStore,
-  memoryRelevanceReranker?: MemoryRelevanceReranker
+  memoryRelevanceReranker?: MemoryRelevanceReranker,
+  systemNotificationService?: Pick<SystemNotificationService, 'send'>
 ): ExecutionRuntime {
   const contextBuilder = new ContextBuilder()
   const skillRepository = new AgentSkillRepository([
     new BuiltinRoleProvider(),
-    new BundledSkillProvider(),
+    new BundledSkillProvider(skillFileStore),
     new FileSkillProvider(skillFileStore),
   ])
   const contextHelper = new ToolContextBuilder(
@@ -225,6 +229,18 @@ function createExecutionRuntime(
   const backgroundJobManager = new KernelBackgroundJobManager({
     stalledAfterMs: KernelBackgroundJobStalledAfterMs,
     outputStore: new InMemoryKernelBackgroundJobOutputStore(),
+    onTerminal: (job) => {
+      if (!systemNotificationService) return
+      systemNotificationService.send({
+        source: 'background-execution',
+        title:
+          job.status === 'completed'
+            ? 'Background task completed'
+            : 'Background task needs attention',
+        body: buildBackgroundJobNotificationBody(job),
+        urgency: job.status === 'completed' ? 'normal' : 'attention',
+      })
+    },
   })
   const subAgentDispatcher = new SubAgentDispatcher(
     modelRouter,
@@ -290,6 +306,9 @@ function createExecutionRuntime(
       guidanceRelayRegistry,
       guidanceRelayService,
       workspaceCollaborationCoordinator: workspaceRuntime.workspaceCollaborationCoordinator,
+      notifyTerminalExecution: (execution) => {
+        notifyExecutionFinished(systemNotificationService, execution)
+      },
     }
   )
   const soloExecutionService = new SoloExecutionService(executionService, agentRunner)
@@ -313,6 +332,26 @@ function createExecutionRuntime(
       browserRuntime.dispose()
     },
   }
+}
+
+function buildBackgroundJobNotificationBody(job: {
+  label: string
+  result?: string
+  error?: string
+}): string {
+  const detail = job.result?.trim() || job.error?.trim()
+  if (!detail) return job.label
+  return `${job.label}: ${detail}`
+}
+
+function notifyExecutionFinished(
+  systemNotificationService: LooseOptional<Pick<SystemNotificationService, 'send'>>,
+  execution: ExecutionRecord
+): void {
+  if (!systemNotificationService) return
+  if (execution.sourceSessionId.startsWith('scheduled-task:')) return
+
+  systemNotificationService.send(buildExecutionNotificationRequest(execution))
 }
 
 export { createExecutionRuntime }

@@ -81,7 +81,7 @@
 
 .userBubbleInner {
   @apply flex flex-col gap-2 px-3.5 py-2.5 text-[13px] text-foreground;
-  background: var(--surface-settings-card);
+  background: var(--chat-user-bubble-bg);
   border: 0;
   border-radius: calc(var(--ui-radius-control) + 8px);
 }

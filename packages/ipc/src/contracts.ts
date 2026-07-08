@@ -30,6 +30,8 @@ import type {
   ChatContextRetrievalIndexDiagnostics,
   ChatContextRetrievalIndexDiagnosticsRequest,
   ChatFolderRegistrySnapshot,
+  ChatGetGoalLifecycleRequest,
+  ChatGetGoalLifecycleResponse,
   ChatHookProvideGuidanceEvent,
   ChatHookSendTaskEvent,
   ChatLoadOlderMessagesRequest,
@@ -54,6 +56,8 @@ import type {
   ChatSummarizeForHandoffResponse,
   ChatTranslateThinkingRequest,
   ChatTranslateThinkingResponse,
+  ChatUpdateGoalLifecycleRequest,
+  ChatUpdateGoalLifecycleResponse,
   ChatWorkspaceCrewDebugSnapshotChangedEvent,
   ChatWorkspaceCrewDebugSnapshotRequest,
   ChatWorkspaceCrewEnvelopeRetryRequest,
@@ -61,6 +65,7 @@ import type {
   ChatWorkspaceCrewPresenceSnapshotRequest,
   ChatWorkspaceCrewSessionClearRequest,
   ChatWorkspaceCrewSessionReconcileRequest,
+  CliConnectorCatalog,
   CustomAgentMarketCatalog,
   CustomSubAgentDescriptor,
   ExecutionAbortSubAgentWorkerRequest,
@@ -104,6 +109,7 @@ import type {
   ScheduledTaskUpdateInput,
   SkillListRequest,
   SkillMarketCatalog,
+  SkillSetEnabledRequest,
   SkillSummary,
   SystemBackgroundTaskQueryOptions,
   SystemBackgroundTaskRecord,
@@ -133,6 +139,7 @@ import type {
   SystemLocalAttachmentFileResult,
   SystemLocalAttachmentFileWriteRequest,
   SystemLocalAttachmentFileWriteResult,
+  SystemNotificationPermissionStatus,
   SystemOpenPathResult,
   SystemOverview,
   SystemPathActionRequest,
@@ -247,6 +254,15 @@ export interface IpcEventContract<Payload> {
 
 export interface SystemInstallAppResourcePluginRequest {
   id: AppResourcePluginId
+}
+
+export interface SystemInstallCliConnectorRequest {
+  id: string
+}
+
+export interface SystemListCliConnectorsRequest {
+  /** 显式刷新：重探全部连接器；缺省则复用缓存（首次会自动探一次）。 */
+  refresh?: boolean
 }
 
 export interface SkillIdRequest {
@@ -383,6 +399,14 @@ export type IpcRequestContracts = {
     ChatArchiveActiveContextRequest,
     Result<ActiveContextArtifact[]>
   >
+  [IpcChannel.Chat_UpdateGoalLifecycle]: IpcRequestContract<
+    ChatUpdateGoalLifecycleRequest,
+    Result<ChatUpdateGoalLifecycleResponse>
+  >
+  [IpcChannel.Chat_GetGoalLifecycle]: IpcRequestContract<
+    ChatGetGoalLifecycleRequest,
+    Result<ChatGetGoalLifecycleResponse>
+  >
 
   [IpcChannel.Execution_ProvideInput]: IpcRequestContract<ExecutionProvideInputRequest, void>
   [IpcChannel.Execution_ProvideGuidance]: IpcRequestContract<ExecutionProvideGuidanceRequest, void>
@@ -424,6 +448,7 @@ export type IpcRequestContracts = {
   >
   [IpcChannel.Skill_Read]: IpcRequestContract<SkillIdRequest, Result<string>>
   [IpcChannel.Skill_Delete]: IpcRequestContract<SkillIdRequest, Result<SkillSummary[]>>
+  [IpcChannel.Skill_SetEnabled]: IpcRequestContract<SkillSetEnabledRequest, Result<SkillSummary[]>>
   [IpcChannel.Skill_ImportFile]: IpcRequestContract<void, Result<Nullable<SkillSummary>>>
   [IpcChannel.Skill_ExportFile]: IpcRequestContract<SkillIdRequest, Result<boolean>>
   [IpcChannel.Skill_RevealInFolder]: IpcRequestContract<SkillIdRequest, Result<void>>
@@ -667,6 +692,14 @@ export type IpcRequestContracts = {
     SystemSetAppResourcePluginEnabledRequest,
     Result<AppResourcePluginCatalog>
   >
+  [IpcChannel.System_ListCliConnectors]: IpcRequestContract<
+    SystemListCliConnectorsRequest,
+    Result<CliConnectorCatalog>
+  >
+  [IpcChannel.System_InstallCliConnector]: IpcRequestContract<
+    SystemInstallCliConnectorRequest,
+    Result<CliConnectorCatalog>
+  >
   [IpcChannel.System_ListDefaultEditors]: IpcRequestContract<
     void,
     Result<SystemDefaultEditorOption[]>
@@ -721,6 +754,10 @@ export type IpcRequestContracts = {
     Result<void>
   >
   [IpcChannel.System_OpenMicrophoneSettings]: IpcRequestContract<void, Result<void>>
+  [IpcChannel.System_RequestNotificationPermission]: IpcRequestContract<
+    void,
+    Result<SystemNotificationPermissionStatus>
+  >
   [IpcChannel.System_ReadLocalAttachmentFile]: IpcRequestContract<
     SystemLocalAttachmentFileRequest,
     Result<SystemLocalAttachmentFileResult>
@@ -883,6 +920,7 @@ export type IpcEventContracts = {
   [IpcChannel.System_WorkspaceFilesChanged]: IpcEventContract<SystemWorkspaceFilesChangedEvent>
   [IpcChannel.System_BackgroundTasksChanged]: IpcEventContract<SystemBackgroundTasksChangedEvent>
   [IpcChannel.System_AppResourcePluginsChanged]: IpcEventContract<AppResourcePluginCatalog>
+  [IpcChannel.System_CliConnectorsChanged]: IpcEventContract<CliConnectorCatalog>
   [IpcChannel.Skill_Changed]: IpcEventContract<SkillSummary[]>
   [IpcChannel.Skill_MarketChanged]: IpcEventContract<SkillMarketCatalog>
   [IpcChannel.CustomAgent_Changed]: IpcEventContract<CustomSubAgentDescriptor[]>

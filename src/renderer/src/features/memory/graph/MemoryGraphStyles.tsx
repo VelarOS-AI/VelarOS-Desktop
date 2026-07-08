@@ -70,17 +70,16 @@ export function MemoryGraphStyles() {
 }
 [data-theme="dark"] .mg-chat-input-surface{
   box-shadow:0 10px 32px rgba(0,0,0,.46);
-}
-.mg-chat-send-button{
-  background-image:linear-gradient(color-mix(in srgb,var(--semantic-surface-l1) 92%,transparent),color-mix(in srgb,var(--semantic-surface-l1) 92%,transparent)),linear-gradient(135deg,var(--memory-page-violet,#7c3aed),var(--memory-page-rose,#be3455),var(--memory-page-amber,#b7791f),var(--memory-page-stone,#57534e));
-  background-origin:border-box;
-  background-clip:padding-box,border-box;
-  border:1.5px solid transparent;
-  color:var(--semantic-content-primary);
-  box-shadow:0 4px 18px rgba(120,140,200,.22);
-  -webkit-backdrop-filter:blur(20px) saturate(1.4);
-  backdrop-filter:blur(20px) saturate(1.4);
-}
+	}
+	.mg-chat-send-button{
+	  --memory-graph-send-accent:var(--memory-page-ui-accent,var(--primary,#111111));
+	  background:radial-gradient(circle at 50% 118%,color-mix(in srgb,var(--memory-graph-send-accent) 18%,transparent),transparent 58%),color-mix(in srgb,var(--semantic-surface-l1) 88%,transparent);
+	  border:1px solid color-mix(in srgb,var(--memory-graph-send-accent) 34%,transparent);
+	  color:var(--memory-graph-send-accent);
+	  box-shadow:0 8px 22px color-mix(in srgb,var(--memory-graph-send-accent) 16%,transparent);
+	  -webkit-backdrop-filter:blur(20px) saturate(1.4);
+	  backdrop-filter:blur(20px) saturate(1.4);
+	}
 .mg-control-panel{
   background:var(--mg-control-panel,rgba(255,255,255,.42));
   border:1px solid var(--border-primary,rgba(0,0,0,.055));
@@ -120,7 +119,7 @@ export function MemoryGraphStyles() {
   border-color:rgba(255,255,255,.11);
 }
 .mg-cue-dot{width:7px;height:7px;border-radius:50%;background:var(--content-tertiary,#b3b3af);transition:.3s}
-.mg-cue-dot.live{background:var(--memory-page-rose,#be3455);box-shadow:0 0 0 4px var(--memory-page-accent-ring,color-mix(in srgb,var(--memory-page-rose,#be3455) 22%,transparent))}
+.mg-cue-dot.live{background:var(--memory-page-accent,var(--primary,#111111));box-shadow:0 0 0 4px var(--memory-page-accent-ring,color-mix(in srgb,var(--primary,#111111) 22%,transparent))}
 .mg-chip{background:rgba(255,255,255,.3);border:1px solid rgba(0,0,0,.055);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);cursor:pointer}
 [data-theme="dark"] .mg-chip{background:rgba(32,32,31,.38);border-color:rgba(255,255,255,.065)}
 .mg-range{-webkit-appearance:none;appearance:none;height:3px;border-radius:3px;background:var(--border-primary,rgba(0,0,0,.12));outline:none}

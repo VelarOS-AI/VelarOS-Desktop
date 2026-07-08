@@ -61,6 +61,7 @@ export interface UseProviderModelSettingsReturn {
     options: ProviderSuggestedModelOption[]
     catalogStatus: ProviderModelCatalogStatus
     catalogError: Nullable<string>
+    disabled: boolean
     updateDraft: (nextModel: string) => void
     commitDraft: (nextModelDraft?: string) => Nullable<string>
     loadSuggestions: () => void
@@ -171,6 +172,16 @@ export function buildProviderSuggestedModelOptions({
   return options
 }
 
+export function shouldDisableProviderModelSelection({
+  apiKey,
+  apiKeyOptional,
+}: {
+  apiKey: string
+  apiKeyOptional?: boolean
+}): boolean {
+  return !apiKeyOptional && apiKey.trim().isBlank
+}
+
 function createProviderModelCatalogSignature({
   provider,
   apiKey,
@@ -207,6 +218,7 @@ export function getCachedProviderModelCatalog({
   if (!entry) return null
   if (entry.signature !== signature) return null
   if (entry.catalog.provider !== provider) return null
+  if (entry.catalog.models.isEmpty || isPresent(entry.catalog.error)) return null
   if (now - entry.cachedAt >= ProviderModelCatalogCacheTtlMs) return null
 
   return entry.catalog
@@ -252,6 +264,8 @@ function rememberProviderModelCatalog(
   signature: string,
   catalog: ProviderModelCatalog
 ): void {
+  if (catalog.models.isEmpty || isPresent(catalog.error)) return
+
   providerModelCatalogCacheStore.update((cache) =>
     writeProviderModelCatalogCacheEntry({
       cache,
@@ -326,6 +340,10 @@ export function useProviderModelSettings({
   const apiKeyValue = runtimeConfig.apiKey || providerPreset.defaultApiKey || ''
   const baseURLValue = runtimeConfig.baseURL || providerPreset.defaultBaseURL
   const defaultModel = resolveRuntimeDefaultModel(selectedProvider, runtimeConfig)
+  const modelInputDisabled = shouldDisableProviderModelSelection({
+    apiKey: apiKeyValue,
+    apiKeyOptional: providerPreset.apiKeyOptional,
+  })
   const [modelDraft, setModelDraft] = useState(() =>
     resolveRuntimeDefaultModel(
       initialProvider,
@@ -415,6 +433,17 @@ export function useProviderModelSettings({
 
   const loadModelSuggestions = useCallback(
     (options: { force?: boolean } = {}): void => {
+      if (modelInputDisabled) {
+        applyModelCatalogState({
+          provider: selectedProvider,
+          signature: currentModelCatalogSignature,
+          status: 'idle',
+          catalog: null,
+          error: null,
+        })
+        return
+      }
+
       const currentState = modelCatalogStateRef.current
       if (
         !options.force &&
@@ -495,6 +524,7 @@ export function useProviderModelSettings({
       baseURLValue,
       currentModelCatalogSignature,
       defaultModel,
+      modelInputDisabled,
       runtimeConfig.adapter,
       selectedProvider,
     ]
@@ -684,6 +714,7 @@ export function useProviderModelSettings({
       options: modelOptions,
       catalogStatus: modelCatalogStatus,
       catalogError: modelCatalogError,
+      disabled: modelInputDisabled,
       updateDraft: updateModelDraft,
       commitDraft: commitModelDraft,
       loadSuggestions: loadModelSuggestions,

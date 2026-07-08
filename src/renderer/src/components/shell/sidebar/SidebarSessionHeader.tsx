@@ -7,6 +7,11 @@ import { Inline } from '@velaros/ui/primitives/layout/Inline'
 
 import { useI18n } from '@/i18n'
 
+import {
+  getSidebarSessionKeyboardItemId,
+  SidebarSessionKeyboardItemAttribute,
+} from './sidebarSessionList.shared'
+
 import styles from '@/styles/components/shell/Sidebar.module.css'
 
 interface SidebarSessionHeaderProps {
@@ -41,6 +46,12 @@ export function SidebarSessionHeader({
       </span>
       <span className={styles.sessionHeaderActions}>
         <IconButton
+          {...{
+            [SidebarSessionKeyboardItemAttribute]: getSidebarSessionKeyboardItemId(
+              'session-action',
+              'keyboard'
+            ),
+          }}
           label={
             keyboardNavigationActive
               ? t('sidebar.sessionKeyboardNavigationDisable')
@@ -61,6 +72,12 @@ export function SidebarSessionHeader({
           />
         </IconButton>
         <IconButton
+          {...{
+            [SidebarSessionKeyboardItemAttribute]: getSidebarSessionKeyboardItemId(
+              'session-action',
+              'search'
+            ),
+          }}
           label={t('sidebar.sessionSearchAriaLabel')}
           size="icon-sm"
           className={styles.sessionNewButton}
@@ -69,6 +86,12 @@ export function SidebarSessionHeader({
           <MagnifyingGlassIcon size={13} />
         </IconButton>
         <IconButton
+          {...{
+            [SidebarSessionKeyboardItemAttribute]: getSidebarSessionKeyboardItemId(
+              'session-action',
+              'new-folder'
+            ),
+          }}
           label={t('sidebar.newFolder')}
           size="icon-sm"
           className={styles.sessionNewButton}

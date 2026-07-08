@@ -16,6 +16,8 @@ import type {
   SystemGlobalSearchOptions,
   SystemGlobalSearchResult,
   SystemMetricsSnapshot,
+  SystemNotificationRequest,
+  SystemNotificationResult,
   SystemOpenApplicationOptions,
   SystemOpenApplicationResult,
   SystemOpenPathResult,
@@ -117,6 +119,8 @@ export interface ToolSystemApi {
   }) => Nullable<SystemToolInstallSuggestion>
   /** 执行系统工具安装建议。 */
   installSystemTool: (request: SystemToolInstallRequest) => Promise<SystemToolInstallResult>
+  /** 通过系统通知中心向用户发送 OS 级短提醒。 */
+  sendNotification: (request: SystemNotificationRequest) => SystemNotificationResult
   /** 用系统默认方式打开路径。 */
   openPath: (path: string) => Promise<SystemOpenPathResult>
   /** 在文件管理器中定位路径。 */

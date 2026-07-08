@@ -461,7 +461,7 @@ export const generatedComponentApiRows: Record<string, ComponentLibraryApiRow[]>
     {
       "name": "Calendar.weekStartsOn",
       "description": "Auto-generated from TypeScript props.",
-      "type": "0 | 1 | 2 | 3 | 4 | 5 | 6",
+      "type": "0 | 1 | 4 | 2 | 3 | 5 | 6",
       "defaultValue": "0"
     }
   ],
@@ -1917,7 +1917,7 @@ export const generatedComponentApiRows: Record<string, ComponentLibraryApiRow[]>
     {
       "name": "ScrollArea.axis",
       "description": "Auto-generated from TypeScript props.",
-      "type": "\"y\" | \"x\" | \"both\" | null",
+      "type": "\"x\" | \"y\" | \"both\" | null",
       "defaultValue": "'y'"
     }
   ],
@@ -2319,7 +2319,7 @@ export const generatedComponentApiRows: Record<string, ComponentLibraryApiRow[]>
     {
       "name": "Title.level",
       "description": "Auto-generated from TypeScript props.",
-      "type": "1 | 2 | 3 | 4 | 5 | null",
+      "type": "1 | 4 | 2 | 3 | 5 | null",
       "defaultValue": "4"
     }
   ],
@@ -2361,6 +2361,11 @@ export const generatedComponentApiRows: Record<string, ComponentLibraryApiRow[]>
       "type": "boolean"
     },
     {
+      "name": "ToolDisclosureCard.onOpenChange",
+      "description": "Auto-generated from TypeScript props.",
+      "type": "((open: boolean) => void)"
+    },
+    {
       "name": "ToolDisclosureCard.open",
       "description": "Auto-generated from TypeScript props.",
       "type": "boolean"
@@ -2370,11 +2375,6 @@ export const generatedComponentApiRows: Record<string, ComponentLibraryApiRow[]>
       "description": "Auto-generated from TypeScript props.",
       "type": "boolean",
       "defaultValue": "false"
-    },
-    {
-      "name": "ToolDisclosureCard.onOpenChange",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "((open: boolean) => void)"
     },
     {
       "name": "ToolDisclosureCard.contentMaxHeight",

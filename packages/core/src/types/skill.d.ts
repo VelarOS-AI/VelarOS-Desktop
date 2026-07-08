@@ -20,11 +20,17 @@ export interface SkillSummary {
     updatedAt: number;
     sourceKind?: AgentSkillSourceKind;
     userVisible?: boolean;
+    enabled?: boolean;
     deletable?: boolean;
     revealable?: boolean;
 }
 export interface SkillListRequest {
     includeHidden?: boolean;
+    includeDisabled?: boolean;
+}
+export interface SkillSetEnabledRequest {
+    id: string;
+    enabled: boolean;
 }
 /** 技能市场条目（远端 manifest + 本地安装状态合成）。 */
 export interface SkillMarketEntry {

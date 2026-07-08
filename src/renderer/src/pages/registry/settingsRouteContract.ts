@@ -32,6 +32,10 @@ export const SettingsTabRouteDefinitions = [
     labelKey: 'settings.tabPlugins',
   },
   {
+    value: 'connectors',
+    labelKey: 'settings.tabConnectors',
+  },
+  {
     value: 'tools',
     labelKey: 'settings.tabTools',
     debugOnly: true,

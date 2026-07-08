@@ -76,13 +76,13 @@ class SessionSearchService {
   private readonly defaultSessionSearchLimit = 20
   /** limit 硬顶。 */
   private readonly maxSessionSearchLimit = 50
+  /** 每个会话 group 内最多保留的 match 条数。 */
+  private readonly matchesPerSession = 3
   /**
    * collect 阶段全局候选上限（跨所有会话的消息条数之和）。
    * 防止超大安装盘下 O(会话×消息) snippet 构建过慢。
    */
-  private readonly keywordCandidateLimit = 80
-  /** 每个会话 group 内最多保留的 match 条数。 */
-  private readonly matchesPerSession = 3
+  private readonly keywordCandidateLimit = this.maxSessionSearchLimit * this.matchesPerSession
   /** loadSessions 缓存有效毫秒数。 */
   private readonly sessionListCacheTtlMs = 5_000
   /** 返回给 UI 的单条 match snippet 字符上限。 */
@@ -107,12 +107,18 @@ class SessionSearchService {
     const limit = this.normalizeLimit(request.limit)
     const allowedKinds = request.kinds?.length ? new Set(request.kinds) : null
 
-    if (normalizeSessionSearchText(query).isBlank) return { query, groups: [] }
-
+    const normalizedQuery = normalizeSessionSearchText(query)
     const sessions = await this.loadSessions()
     const filteredSessions = allowedKinds
       ? sessions.filter((session) => allowedKinds.has(session.kind ?? 'chat'))
       : sessions
+    if (normalizedQuery.isBlank) {
+      return {
+        query,
+        groups: this.listSessionGroups(filteredSessions),
+      }
+    }
+
     const terms = chatSearchRanking.normalizeSearchTerms(query)
     const rankedCandidates = this.rankKeywordCandidates(
       this.collectKeywordCandidates(filteredSessions, query, terms),
@@ -160,6 +166,19 @@ class SessionSearchService {
     return sessions
   }
 
+  private listSessionGroups(sessions: StoredChatSession[]): ChatSessionSearchResultGroup[] {
+    return sessions.map((session) => ({
+      sessionId: session.id,
+      folderId: this.resolveSessionFolderId(session),
+      title: session.title,
+      kind: session.kind ?? 'chat',
+      createdAt: session.createdAt,
+      updatedAt: session.updatedAt,
+      topScore: 0,
+      matches: [],
+    }))
+  }
+
   /**
    * 解析单条磁盘会话 JSON。
    * 约定格式为 {@link StoredChatSession}；失败只打 warn，不抛错、不阻塞其它会话。
@@ -191,6 +210,8 @@ class SessionSearchService {
     const candidates: KeywordCandidate[] = []
 
     for (const session of sessions) {
+      const sessionCandidates: KeywordCandidate[] = []
+
       for (const scope of this.listSearchMessageScopes(session)) {
         const indexedMessages = chatSearchMessages.buildIndexedSessionMessages(scope.messages)
         const totalMessages = indexedMessages.length
@@ -214,7 +235,7 @@ class SessionSearchService {
           }
 
           messageMatched = true
-          candidates.push({
+          sessionCandidates.push({
             session,
             message,
             keywordScore: ranking.score,
@@ -223,7 +244,7 @@ class SessionSearchService {
         }
 
         if (titleBoost > 0 && !messageMatched) {
-          candidates.push({
+          sessionCandidates.push({
             session,
             message: {
               messageId: `${session.id}:title`,
@@ -238,6 +259,8 @@ class SessionSearchService {
           })
         }
       }
+
+      candidates.push(...this.limitSessionCandidates(sessionCandidates))
     }
 
     return candidates
@@ -249,6 +272,18 @@ class SessionSearchService {
         return right.session.updatedAt - left.session.updatedAt
       })
       .slice(0, this.keywordCandidateLimit)
+  }
+
+  private limitSessionCandidates(candidates: KeywordCandidate[]): KeywordCandidate[] {
+    return candidates
+      .sort((left, right) => {
+        const leftScore = left.keywordScore + left.titleBoost
+        const rightScore = right.keywordScore + right.titleBoost
+        if (rightScore !== leftScore) return rightScore - leftScore
+
+        return right.session.updatedAt - left.session.updatedAt
+      })
+      .slice(0, this.matchesPerSession)
   }
 
   private listSearchMessageScopes(session: StoredChatSession): SearchMessageScope[] {
@@ -323,6 +358,7 @@ class SessionSearchService {
       if (!existing) {
         grouped.set(candidate.session.id, {
           sessionId: candidate.session.id,
+          folderId: this.resolveSessionFolderId(candidate.session),
           title: candidate.session.title,
           kind: candidate.session.kind ?? 'chat',
           createdAt: candidate.session.createdAt,
@@ -347,6 +383,11 @@ class SessionSearchService {
         return right.updatedAt - left.updatedAt
       })
       .slice(0, limit)
+  }
+
+  private resolveSessionFolderId(session: StoredChatSession): string {
+    const folderId = (session as StoredChatSession & { folderId?: LooseOptional<string> }).folderId
+    return folderId?.trim() || session.id
   }
 }
 

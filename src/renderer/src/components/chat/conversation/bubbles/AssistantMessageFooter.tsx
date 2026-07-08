@@ -8,6 +8,7 @@ import {
   MessageMemoryButton,
   MessageTimestamp,
 } from '@components/chat/conversation/actions/MessageBubbleActions'
+import { getSavedMemoryFromMessageBlocks } from '@hooks/chat/messages/chatMessageMemoryAction.pure'
 import type { MessageCostEstimate as MessageCostEstimateValue } from '@utils/chat/messageCostEstimate.utils'
 
 import styles from '@/styles/components/chat/conversation/bubbles/MessageBubble.module.css'
@@ -39,17 +40,14 @@ function AssistantMessageFooterInner({
 
   return (
     <div className={styles.assistantCopyFooter}>
-      <MessageCopyButton
-        text={answerText}
-        label={copyLabel}
-        copiedLabel={copiedLabel}
-      />
+      <MessageCopyButton text={answerText} label={copyLabel} copiedLabel={copiedLabel} />
       {questionMessage && (
         <MessageMemoryButton
           sessionId={sessionId}
           sessionLineage={sessionLineage}
           questionMessageId={questionMessage.id}
           assistantMessageId={message.id}
+          existingSavedMemory={getSavedMemoryFromMessageBlocks(message.blocks)}
           question={questionText}
           answer={answerText}
         />

@@ -17,19 +17,20 @@
 
 .velar-select-variant-default {
   border-style: solid;
-  border-width: 1px;
+  border-width: 0;
   border-radius: var(--ui-radius-control-sm);
   padding-inline: var(--ui-space-control-x);
-  background: rgba(17, 17, 17, 0.05);
-  border-color: rgba(15, 15, 15, 0.04);
+  background: var(--control-themed-bg);
+  border-color: transparent;
 }
 
 .velar-select-variant-default:hover {
-  background: rgba(17, 17, 17, 0.065);
+  background: var(--control-themed-hover-bg);
 }
 
 .velar-select-variant-default[data-state='open'] {
-  background: rgba(17, 17, 17, 0.07);
+  background: var(--control-themed-open-bg);
+  border-color: transparent;
 }
 
 .velar-select-trigger[data-placeholder] {
@@ -43,7 +44,7 @@
 }
 
 .velar-select-variant-default[data-disabled], .velar-select-variant-bare[data-disabled] {
-  background: rgba(17, 17, 17, 0.03);
+  background: var(--control-themed-disabled-bg);
 }
 
 .velar-select-variant-bare {
@@ -70,7 +71,7 @@
 
 .velar-select-variant-default[data-disabled]:hover, .velar-select-variant-bare[data-disabled]:hover, .velar-select-variant-bare[data-disabled]:focus-visible, .velar-select-variant-bare[data-disabled][data-state='open'] {
   border-color: transparent;
-  background: rgba(17, 17, 17, 0.03);
+  background: var(--control-themed-disabled-bg);
   box-shadow: none;
 }
 
@@ -180,7 +181,7 @@
 }
 
 .velar-select-item:hover, .velar-select-item[data-highlighted] {
-  background: rgba(17, 17, 17, 0.055);
+  background: var(--control-gray-hover-bg);
 }
 
 .velar-select-content[data-size='xs'] .velar-select-item {

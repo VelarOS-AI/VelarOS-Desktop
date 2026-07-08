@@ -262,24 +262,24 @@
 
 .velar-button-variant-outline {
   color: var(--foreground);
-  --velar-button-base-background: rgb(255 255 255 / 0.88);
+  --velar-button-base-background: var(--control-themed-bg);
   background: var(--velar-button-base-background);
-  border-color: rgba(15, 15, 15, 0.09);
+  border-color: transparent;
 }
 
 .velar-button-variant-outline:hover {
-  background: color-mix(in srgb, var(--primary) 5%, var(--color-white));
+  background: var(--control-themed-hover-bg);
 }
 
 .velar-button-variant-secondary {
   color: var(--foreground);
-  --velar-button-base-background: rgba(17, 17, 17, 0.05);
+  --velar-button-base-background: var(--control-themed-bg);
   background: var(--velar-button-base-background);
   border-color: transparent;
 }
 
 .velar-button-variant-secondary:hover {
-  background: color-mix(in srgb, var(--primary) 8%, transparent);
+  background: var(--control-themed-hover-bg);
 }
 
 .velar-button-variant-ghost {
@@ -358,6 +358,259 @@
   width: var(--ui-control-height-md);
   height: var(--ui-control-height-md);
   border-radius: var(--ui-radius-control);
+}
+
+.velar-calendar {
+  width: 276px;
+  color: var(--foreground);
+}
+
+.velar-calendar-day-picker {
+  position: relative;
+  width: 100%;
+}
+
+.velar-calendar-months,
+.velar-calendar-month {
+  width: 100%;
+}
+
+.velar-calendar-header {
+  display: flex;
+  min-height: 32px;
+  align-items: center;
+  justify-content: center;
+  padding-inline: 36px;
+  padding-bottom: var(--ui-space-2);
+}
+
+.velar-calendar-month-label {
+  color: var(--foreground);
+  font-size: var(--ui-font-body);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--ui-line-tight);
+}
+
+.velar-calendar-nav {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  pointer-events: none;
+}
+
+.velar-calendar-nav-button {
+  display: inline-flex;
+  width: 30px;
+  height: 30px;
+  cursor: pointer;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--muted-foreground);
+  pointer-events: auto;
+  transition:
+    color var(--ui-transition-fast),
+    background-color var(--ui-transition-fast),
+    border-color var(--ui-transition-fast),
+    opacity var(--ui-transition-fast);
+  border-radius: var(--ui-radius-control-sm);
+}
+
+.velar-calendar-nav-button:hover {
+  border-color: rgba(15, 15, 15, 0.08);
+  background: rgba(15, 15, 15, 0.045);
+  color: var(--foreground);
+}
+
+.velar-calendar-nav-button:focus-visible {
+  border-color: rgba(var(--status-blue-rgb), 0.24);
+  outline: none;
+  box-shadow: 0 0 0 4px rgba(var(--status-blue-rgb), 0.08);
+}
+
+.velar-calendar-nav-button:disabled {
+  cursor: default;
+  opacity: 50%;
+}
+
+.velar-calendar-chevron {
+  width: 16px;
+  height: 16px;
+  fill: currentcolor;
+}
+
+.velar-calendar-grid {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.velar-calendar-weekdays {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  padding-block: var(--ui-space-1);
+}
+
+.velar-calendar-week {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  margin-top: 4px;
+}
+
+.velar-calendar-weekday {
+  display: flex;
+  height: 26px;
+  align-items: center;
+  justify-content: center;
+  color: var(--foreground-tertiary);
+  font-size: var(--ui-font-caption);
+  font-weight: var(--font-weight-medium);
+  line-height: var(--ui-line-tight);
+}
+
+.velar-calendar-day-cell {
+  width: 100%;
+  height: 36px;
+  text-align: center;
+}
+
+.velar-calendar-day-button {
+  display: inline-flex;
+  width: 32px;
+  height: 32px;
+  cursor: pointer;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--foreground);
+  font: inherit;
+  font-size: var(--ui-font-body-sm);
+  font-weight: var(--font-weight-medium);
+  line-height: 1;
+  outline: none;
+  transition:
+    color var(--ui-transition-fast),
+    background-color var(--ui-transition-fast),
+    border-color var(--ui-transition-fast),
+    opacity var(--ui-transition-fast);
+  border-radius: var(--ui-radius-control-sm);
+}
+
+.velar-calendar-day-button:hover {
+  background: rgba(15, 15, 15, 0.055);
+}
+
+.velar-calendar-day-button:focus-visible {
+  border-color: rgba(var(--status-blue-rgb), 0.28);
+  box-shadow: 0 0 0 3px rgba(var(--status-blue-rgb), 0.08);
+}
+
+.velar-calendar-day-adjacent .velar-calendar-day-button {
+  color: var(--foreground-tertiary);
+}
+
+.velar-calendar-day-today .velar-calendar-day-button {
+  border-color: rgba(15, 15, 15, 0.16);
+}
+
+.velar-calendar-day-selected .velar-calendar-day-button,
+.velar-calendar-day-selected .velar-calendar-day-button:hover {
+  border-color: var(--primary);
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+
+.velar-calendar-day-disabled .velar-calendar-day-button {
+  cursor: default;
+  color: var(--foreground-tertiary);
+  opacity: 50%;
+}
+
+.velar-calendar-day-hidden {
+  visibility: hidden;
+}
+
+.velar-calendar-date-picker-trigger {
+  display: inline-flex;
+  width: 100%;
+  min-width: 0;
+  height: var(--ui-control-height-sm);
+  cursor: pointer;
+  align-items: center;
+  gap: var(--ui-space-2);
+  border: 1px solid rgba(15, 15, 15, 0.09);
+  background: rgba(255, 255, 255, 0.82);
+  padding-inline: var(--ui-space-control-x-sm);
+  color: var(--foreground);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.65);
+  outline: none;
+  transition:
+    color var(--ui-transition-fast),
+    background-color var(--ui-transition-fast),
+    border-color var(--ui-transition-fast),
+    opacity var(--ui-transition-fast),
+    box-shadow var(--ui-transition-fast);
+  border-radius: var(--ui-radius-control-sm);
+}
+
+.velar-calendar-date-picker-trigger:hover {
+  border-color: rgba(15, 15, 15, 0.13);
+  background: rgba(255, 255, 255, 0.9);
+}
+
+.velar-calendar-date-picker-trigger:focus-visible {
+  border-color: rgba(var(--status-blue-rgb), 0.24);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.75),
+    0 0 0 4px rgba(var(--status-blue-rgb), 0.08);
+}
+
+.velar-calendar-date-picker-trigger:disabled {
+  cursor: default;
+  opacity: 50%;
+}
+
+.velar-calendar-date-picker-icon {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+  color: var(--muted-foreground);
+}
+
+.velar-calendar-date-picker-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--ui-font-body);
+  line-height: var(--ui-line-tight);
+}
+
+.velar-calendar-date-picker-trigger-placeholder .velar-calendar-date-picker-label {
+  color: var(--muted-foreground);
+}
+
+.velar-calendar-date-picker-popover {
+  z-index: 70;
+  padding: var(--ui-space-3);
+}
+
+.velar-calendar-date-picker-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ui-space-2);
+  padding-top: var(--ui-space-2);
+}
+
+.velar-calendar-date-picker-action {
+  height: var(--ui-control-height-xs);
+  box-shadow: none;
 }
 
 .velar-icon-button-shape-round {
@@ -878,13 +1131,13 @@ backdrop-filter: none;
   min-width: 0;
 }
 
-  .velar-collapsible-block-frame[data-has-actions='true'] .velar-collapsible-block-frame-header {
+.velar-collapsible-block-frame[data-has-actions='true'] .velar-collapsible-block-frame-header {
     align-items: stretch;
     flex-direction: column;
     gap: 6px;
   }
 
-  .velar-collapsible-block-frame[data-has-actions='true'] .velar-collapsible-block-frame-actions {
+.velar-collapsible-block-frame[data-has-actions='true'] .velar-collapsible-block-frame-actions {
     justify-content: flex-end;
   }
 
@@ -1458,7 +1711,7 @@ backdrop-filter: none;
   grid-template-columns: minmax(0, 1fr);
 }
 
-  .velar-description-list-cols2 .velar-description-list-row {
+.velar-description-list-cols2 .velar-description-list-row {
     grid-template-columns: 140px minmax(0, 1fr);
   }
 
@@ -1471,7 +1724,7 @@ backdrop-filter: none;
   padding-inline: var(--ui-space-control-x-sm);
 }
 
-  .velar-description-list-cols2 .velar-description-list-row {
+.velar-description-list-cols2 .velar-description-list-row {
     grid-template-columns: minmax(0, 1fr);
   }
 
@@ -1523,7 +1776,8 @@ border-style: solid;
   color: var(--foreground);
   outline-style: none;
   border-radius: var(--ui-radius-overlay);
-  padding: var(--ui-space-card-x);
+  padding-inline: var(--ui-space-card-x);
+  padding-block: var(--ui-space-control-y);
   border-color: rgba(15, 15, 15, 0.08);
   box-shadow: 0 28px 72px rgba(15, 15, 15, 0.14);
   animation: center-rise-in 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
@@ -1884,10 +2138,12 @@ border-style: solid;
 .velar-empty-title {
   margin-bottom: var(--ui-space-1);
   max-width: var(--container-sm);
+  color: var(--muted-foreground);
 }
 
 .velar-empty-description {
   max-width: var(--container-sm);
+  color: var(--muted-foreground);
 }
 
 .velar-empty-footer {
@@ -2249,28 +2505,28 @@ background: transparent;
   background: rgba(255, 255, 255, 0.2);
 }
 
-  .velar-image-preview-dialog-top-bar {
+.velar-image-preview-dialog-top-bar {
     padding: 14px 14px 0;
   }
 
-  .velar-image-preview-dialog-viewport {
+.velar-image-preview-dialog-viewport {
     padding: 16px 48px 76px;
   }
 
-  .velar-image-preview-dialog-image {
+.velar-image-preview-dialog-image {
     max-width: 86vw;
     max-height: 70vh;
   }
 
-  .velar-image-preview-dialog-nav-button-left {
+.velar-image-preview-dialog-nav-button-left {
     left: 10px;
   }
 
-  .velar-image-preview-dialog-nav-button-right {
+.velar-image-preview-dialog-nav-button-right {
     right: 10px;
   }
 
-  .velar-image-preview-dialog-toolbar {
+.velar-image-preview-dialog-toolbar {
     bottom: 16px;
   }
 
@@ -2375,15 +2631,16 @@ background: transparent;
 
 .velar-input-variant-default {
   border-style: solid;
-  border-width: 1px;
-  background: rgba(255, 255, 255, 0.82);
-  border-color: rgba(15, 15, 15, 0.09);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.65);
+  border-width: 0;
+  background: var(--control-themed-bg);
+  border-color: transparent;
+  box-shadow: none;
 }
 
 .velar-input-variant-default:focus-visible {
-  border-color: rgba(var(--status-blue-rgb), 0.24);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.75), 0 0 0 4px rgba(var(--status-blue-rgb), 0.08);
+  background: var(--control-themed-open-bg);
+  border-color: transparent;
+  box-shadow: 0 0 0 4px rgba(var(--primary-rgb), 0.08);
 }
 
 .velar-input-variant-ghost {
@@ -3172,19 +3429,20 @@ transition: color var(--ui-transition-fast), background-color var(--ui-transitio
 
 .velar-select-variant-default {
   border-style: solid;
-  border-width: 1px;
+  border-width: 0;
   border-radius: var(--ui-radius-control-sm);
   padding-inline: var(--ui-space-control-x);
-  background: rgba(17, 17, 17, 0.05);
-  border-color: rgba(15, 15, 15, 0.04);
+  background: var(--control-themed-bg);
+  border-color: transparent;
 }
 
 .velar-select-variant-default:hover {
-  background: rgba(17, 17, 17, 0.065);
+  background: var(--control-themed-hover-bg);
 }
 
 .velar-select-variant-default[data-state='open'] {
-  background: rgba(17, 17, 17, 0.07);
+  background: var(--control-themed-open-bg);
+  border-color: transparent;
 }
 
 .velar-select-trigger[data-placeholder] {
@@ -3198,7 +3456,7 @@ transition: color var(--ui-transition-fast), background-color var(--ui-transitio
 }
 
 .velar-select-variant-default[data-disabled], .velar-select-variant-bare[data-disabled] {
-  background: rgba(17, 17, 17, 0.03);
+  background: var(--control-themed-disabled-bg);
 }
 
 .velar-select-variant-bare {
@@ -3225,7 +3483,7 @@ transition: color var(--ui-transition-fast), background-color var(--ui-transitio
 
 .velar-select-variant-default[data-disabled]:hover, .velar-select-variant-bare[data-disabled]:hover, .velar-select-variant-bare[data-disabled]:focus-visible, .velar-select-variant-bare[data-disabled][data-state='open'] {
   border-color: transparent;
-  background: rgba(17, 17, 17, 0.03);
+  background: var(--control-themed-disabled-bg);
   box-shadow: none;
 }
 
@@ -3235,6 +3493,13 @@ transition: color var(--ui-transition-fast), background-color var(--ui-transitio
 
 .velar-select-size-sm {
   height: var(--ui-control-height-sm);
+  font-size: var(--ui-font-body-sm);
+}
+
+.velar-select-size-xs {
+  height: var(--ui-control-height-xs);
+  gap: var(--ui-space-control-y-sm);
+  padding-inline: 11px;
   font-size: var(--ui-font-body-sm);
 }
 
@@ -3258,6 +3523,20 @@ transition: color var(--ui-transition-fast), background-color var(--ui-transitio
   color: var(--muted-foreground);
 }
 
+.velar-select-trigger[data-tone='danger'] .velar-select-trigger-content {
+  color: var(--destructive);
+}
+
+.velar-select-size-xs .velar-select-trigger-icon img {
+  width: 16px;
+  height: 16px;
+}
+
+.velar-select-size-xs .velar-select-trigger-icon svg {
+  width: 14px;
+  height: 14px;
+}
+
 .velar-select-content {
   z-index: 50;
   overflow: hidden;
@@ -3276,6 +3555,12 @@ transition: color var(--ui-transition-fast), background-color var(--ui-transitio
   animation: rise-in 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
+.velar-select-content[data-size='xs'] {
+  padding: 4px;
+  border-radius: var(--ui-radius-control);
+  box-shadow: 0 18px 42px rgba(15, 15, 15, 0.12);
+}
+
 .velar-select-viewport {
   display: flex;
   max-height: inherit;
@@ -3283,6 +3568,10 @@ transition: color var(--ui-transition-fast), background-color var(--ui-transitio
   gap: var(--ui-space-1);
   overflow-y: auto;
   overscroll-behavior: contain;
+}
+
+.velar-select-content[data-size='xs'] .velar-select-viewport {
+  gap: 2px;
 }
 
 .velar-select-item {
@@ -3304,7 +3593,14 @@ transition: color var(--ui-transition-fast), background-color var(--ui-transitio
 }
 
 .velar-select-item:hover, .velar-select-item[data-highlighted] {
-  background: rgba(17, 17, 17, 0.055);
+  background: var(--control-gray-hover-bg);
+}
+
+.velar-select-content[data-size='xs'] .velar-select-item {
+  min-height: 30px;
+  padding-inline: 10px;
+  padding-block: 5px;
+  font-size: var(--ui-font-body-sm);
 }
 
 .velar-select-item-content {
@@ -3312,6 +3608,10 @@ transition: color var(--ui-transition-fast), background-color var(--ui-transitio
   min-width: 0;
   align-items: center;
   gap: var(--ui-space-2);
+}
+
+.velar-select-content[data-size='xs'] .velar-select-item-content {
+  gap: 7px;
 }
 
 .velar-select-item-icon {
@@ -3322,12 +3622,26 @@ transition: color var(--ui-transition-fast), background-color var(--ui-transitio
   color: var(--foreground);
 }
 
+.velar-select-content[data-size='xs'] .velar-select-item-icon img {
+  width: 16px;
+  height: 16px;
+}
+
+.velar-select-content[data-size='xs'] .velar-select-item-icon svg {
+  width: 14px;
+  height: 14px;
+}
+
 .velar-select-item-meta {
   display: flex;
   min-width: 0;
   flex-direction: column;
   justify-content: center;
   gap: 6px;
+}
+
+.velar-select-content[data-size='xs'] .velar-select-item-meta {
+  gap: 4px;
 }
 
 .velar-select-item-label {
@@ -3344,10 +3658,25 @@ transition: color var(--ui-transition-fast), background-color var(--ui-transitio
   line-height: 1.45;
 }
 
+.velar-select-content[data-size='xs'] .velar-select-item-description {
+  font-size: var(--ui-font-xs);
+  line-height: 1.35;
+}
+
 .velar-select-item-indicator {
   flex-shrink: 0;
   align-self: center;
   color: var(--foreground);
+}
+
+.velar-select-item[data-tone='danger'] .velar-select-item-label,
+.velar-select-item[data-tone='danger'] .velar-select-item-indicator {
+  color: var(--destructive);
+}
+
+.velar-select-content[data-size='xs'] .velar-select-item-indicator svg {
+  width: 14px;
+  height: 14px;
 }
 
 .velar-separator {
@@ -3426,9 +3755,9 @@ flex-direction: column;
   border-bottom-style: solid;
   border-bottom-width: 1px;
   padding-inline: var(--ui-space-5);
-  padding-top: var(--ui-space-4);
+  padding-top: var(--ui-space-2);
   padding-right: 48px;
-  padding-bottom: var(--ui-space-3);
+  padding-bottom: 6px;
   border-color: var(--settings-card-divider-color, rgba(15, 15, 15, 0.08));
 }
 
@@ -3437,7 +3766,7 @@ flex-direction: column;
   flex: 1;
   overflow-y: auto;
   padding-inline: var(--ui-space-5);
-  padding-block: var(--ui-space-4);
+  padding-block: var(--ui-space-2);
 }
 
 .velar-settings-panel-dialog-footer {
@@ -3445,7 +3774,7 @@ flex-direction: column;
   border-top-style: solid;
   border-top-width: 1px;
   padding-inline: var(--ui-space-5);
-  padding-block: var(--ui-space-3);
+  padding-block: 6px;
   border-color: var(--settings-card-divider-color, rgba(15, 15, 15, 0.08));
 }
 
@@ -3892,8 +4221,8 @@ flex-direction: column;
   transition: color var(--ui-transition-fast), background-color var(--ui-transition-fast), border-color var(--ui-transition-fast), opacity var(--ui-transition-fast);
   outline-style: none;
   border-radius: var(--ui-radius-round);
-  background: rgba(15, 15, 15, 0.1);
-  box-shadow: inset 0 0 0 1px rgba(15, 15, 15, 0.04);
+  background: var(--control-themed-open-bg);
+  box-shadow: none;
 }
 
 .velar-switch-size-default {
@@ -3915,11 +4244,11 @@ flex-direction: column;
 }
 
 .velar-switch:hover {
-  background: rgba(15, 15, 15, 0.14);
+  background: var(--control-themed-hover-bg);
 }
 
 .velar-switch:focus-visible {
-  box-shadow: inset 0 0 0 1px rgba(15, 15, 15, 0.04), 0 0 0 4px rgba(var(--status-blue-rgb), 0.08);
+  box-shadow: 0 0 0 4px rgba(var(--primary-rgb), 0.08);
 }
 
 .velar-switch[data-state='checked'] {
@@ -4175,15 +4504,16 @@ flex-direction: column;
 
 .velar-textarea-variant-default {
   border-style: solid;
-  border-width: 1px;
-  background: rgba(255, 255, 255, 0.82);
-  border-color: rgba(15, 15, 15, 0.09);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.65);
+  border-width: 0;
+  background: var(--control-themed-bg);
+  border-color: transparent;
+  box-shadow: none;
 }
 
 .velar-textarea-variant-default:focus-visible {
-  border-color: rgba(var(--status-blue-rgb), 0.24);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.75), 0 0 0 4px rgba(var(--status-blue-rgb), 0.08);
+  background: var(--control-themed-open-bg);
+  border-color: transparent;
+  box-shadow: 0 0 0 4px rgba(var(--primary-rgb), 0.08);
 }
 
 .velar-textarea-variant-ghost {
@@ -4209,6 +4539,159 @@ background: transparent;
   border-style: none;
   box-shadow: none;
 background: transparent;
+}
+
+.velar-time-picker-root {
+  display: inline-flex;
+  width: 100%;
+  min-width: 0;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ui-space-2);
+  color: var(--foreground);
+  font-variant-numeric: tabular-nums;
+  transition:
+    color var(--ui-transition-fast),
+    background-color var(--ui-transition-fast),
+    border-color var(--ui-transition-fast),
+    opacity var(--ui-transition-fast),
+    box-shadow var(--ui-transition-fast);
+  outline: none;
+  border-radius: var(--ui-radius-control-sm);
+}
+
+.velar-time-picker-size-default {
+  height: var(--ui-control-height-sm);
+  padding-inline: var(--ui-space-control-x-sm);
+  font-size: var(--ui-font-body);
+}
+
+.velar-time-picker-size-sm {
+  height: var(--ui-control-height-xs);
+  padding-inline: 11px;
+  font-size: var(--ui-font-body-sm);
+}
+
+.velar-time-picker-variant-default {
+  border: 1px solid rgba(15, 15, 15, 0.09);
+  background: rgba(255, 255, 255, 0.82);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.65);
+}
+
+.velar-time-picker-variant-default:hover {
+  border-color: rgba(15, 15, 15, 0.13);
+  background: rgba(255, 255, 255, 0.9);
+}
+
+.velar-time-picker-variant-default:focus-visible,
+.velar-time-picker-variant-default[data-open='true'] {
+  border-color: rgba(var(--status-blue-rgb), 0.24);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.75),
+    0 0 0 4px rgba(var(--status-blue-rgb), 0.08);
+}
+
+.velar-time-picker-variant-ghost {
+  border: 1px solid transparent;
+  background: rgba(17, 17, 17, 0.04);
+}
+
+.velar-time-picker-variant-ghost:hover {
+  background: rgba(17, 17, 17, 0.055);
+}
+
+.velar-time-picker-variant-ghost:focus-visible,
+.velar-time-picker-variant-ghost[data-open='true'] {
+  border-color: rgba(15, 15, 15, 0.08);
+  background: rgba(255, 255, 255, 0.84);
+}
+
+.velar-time-picker-root:disabled {
+  cursor: default;
+  opacity: 50%;
+}
+
+.velar-time-picker-trigger {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  line-height: var(--ui-line-tight);
+}
+
+.velar-time-picker-placeholder .velar-time-picker-trigger {
+  color: var(--muted-foreground);
+}
+
+.velar-time-picker-icon {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+  color: var(--muted-foreground);
+}
+
+.velar-time-picker-root:focus-within .velar-time-picker-icon,
+.velar-time-picker-root:focus-visible .velar-time-picker-icon,
+.velar-time-picker-root[data-open='true'] .velar-time-picker-icon {
+  color: var(--foreground);
+}
+
+.velar-time-picker-popover {
+  z-index: 70;
+  min-width: 160px;
+  padding: var(--ui-space-2);
+}
+
+.velar-time-picker-panel {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--ui-space-2);
+}
+
+.velar-time-picker-column {
+  display: flex;
+  max-height: 184px;
+  flex-direction: column;
+  gap: 3px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-right: 2px;
+}
+
+.velar-time-picker-option {
+  display: flex;
+  min-height: 30px;
+  cursor: pointer;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--foreground);
+  font: inherit;
+  font-size: var(--ui-font-body-sm);
+  font-weight: var(--font-weight-medium);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  outline: none;
+  transition:
+    color var(--ui-transition-fast),
+    background-color var(--ui-transition-fast),
+    border-color var(--ui-transition-fast);
+  border-radius: var(--ui-radius-control-sm);
+}
+
+.velar-time-picker-option:hover,
+.velar-time-picker-option:focus-visible {
+  background: rgba(15, 15, 15, 0.055);
+}
+
+.velar-time-picker-option-selected,
+.velar-time-picker-option-selected:hover,
+.velar-time-picker-option-selected:focus-visible {
+  border-color: var(--primary);
+  background: var(--primary);
+  color: var(--primary-foreground);
 }
 
 .velar-title {

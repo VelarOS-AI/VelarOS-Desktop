@@ -5,6 +5,7 @@ import {
   type ReactElement,
   type RefObject,
   useCallback,
+  useEffect,
   useId,
   useRef,
   useState,
@@ -84,6 +85,7 @@ export interface ModelProviderConfigCardControl {
   model: {
     value: string
     options: ModelProviderConfigCardModelOption[]
+    disabled?: boolean
     loading: boolean
     onOpen: () => void
     onChange: (value: string) => void
@@ -123,12 +125,16 @@ function ModelProviderConfigCardImpl({
   const shouldShowApiKeyStatusIcon =
     apiKeyValidationStatus === 'valid' || apiKeyValidationStatus === 'invalid'
   const shouldShowModelMenu =
-    modelMenuOpen && (control.model.loading || control.model.options.length > 0)
+    !control.model.disabled &&
+    modelMenuOpen &&
+    (control.model.loading || !control.model.options.isEmpty)
   const closeModelMenu = useCallback((): void => {
     modelMenuOpenRef.current = false
     setModelMenuOpen(false)
   }, [])
   const openModelMenu = useCallback((): void => {
+    if (control.model.disabled) return
+
     if (!modelMenuOpenRef.current) {
       control.model.onOpen()
     }
@@ -154,6 +160,9 @@ function ModelProviderConfigCardImpl({
     },
     [closeModelMenu, control.model]
   )
+  useEffect(() => {
+    if (control.model.disabled) closeModelMenu()
+  }, [closeModelMenu, control.model.disabled])
   const handleAdapterFileChange = useCallback(
     (event: ChangeEvent<HTMLInputElement>): void => {
       const file = event.target.files?.[0]
@@ -169,7 +178,7 @@ function ModelProviderConfigCardImpl({
     <SettingsCard
       ref={cardRef}
       data-business-model-provider-config-card
-      className={StyleUtils.cn(cx('root'), className)}
+      className={StyleUtils.cn(cx('root'), 'velar-settings-card-overflow-visible', className)}
     >
       <SettingsRow title={copy.providerLabel} description={copy.providerHint}>
         <Select
@@ -221,13 +230,8 @@ function ModelProviderConfigCardImpl({
       )}
 
       <SettingsRow title={copy.apiKeyLabel} description={apiKey.hint}>
-        <div className={styles.apiKeyRow}>
-          <div
-            className={cx(
-              'apiKeyInputWrap',
-              shouldShowApiKeyStatusIcon && 'apiKeyInputWrapWithIcon'
-            )}
-          >
+        <div className={cx('apiKeyRow', shouldShowApiKeyStatusIcon && 'apiKeyRowWithStatus')}>
+          <div className={cx('apiKeyInputWrap')}>
             <Input
               className={cx('apiKeyInput', isApiKeyInvalid && 'controlInvalid')}
               size="sm"
@@ -240,23 +244,35 @@ function ModelProviderConfigCardImpl({
               }}
               onBlur={apiKey.onBlur}
             />
-            {apiKeyValidationStatus === 'valid' && (
-              <CheckCircleIcon
-                className={cx('apiKeyStateIcon', 'apiKeyStateSuccess')}
-                size={17}
-                weight="fill"
-                aria-label={copy.validationValidLabel}
-              />
-            )}
-            {apiKeyValidationStatus === 'invalid' && (
-              <XCircleIcon
-                className={cx('apiKeyStateIcon', 'apiKeyStateError')}
-                size={17}
-                weight="fill"
-                aria-label={copy.validationInvalidLabel}
-              />
-            )}
           </div>
+          {apiKeyValidationStatus === 'valid' && (
+            <span
+              className={cx('apiKeyStatusOverlay', 'apiKeyStateSuccess')}
+              role="img"
+              aria-label={copy.validationValidLabel}
+            >
+              <CheckCircleIcon
+                className={cx('apiKeyStateIcon')}
+                size={17}
+                weight="fill"
+                aria-hidden="true"
+              />
+            </span>
+          )}
+          {apiKeyValidationStatus === 'invalid' && (
+            <span
+              className={cx('apiKeyStatusOverlay', 'apiKeyStateError')}
+              role="img"
+              aria-label={copy.validationInvalidLabel}
+            >
+              <XCircleIcon
+                className={cx('apiKeyStateIcon')}
+                size={17}
+                weight="fill"
+                aria-hidden="true"
+              />
+            </span>
+          )}
           <Button
             size="sm"
             variant={apiKey.validationState?.status === 'valid' ? 'outline' : 'secondary'}
@@ -287,14 +303,15 @@ function ModelProviderConfigCardImpl({
             size="sm"
             value={control.model.value}
             placeholder={copy.modelLabel}
+            disabled={control.model.disabled}
             role="combobox"
             aria-label={copy.modelLabel}
             aria-busy={control.model.loading}
             aria-controls={modelListboxId}
-            aria-expanded={modelMenuOpen}
+            aria-expanded={!control.model.disabled && modelMenuOpen}
             aria-haspopup="listbox"
             aria-autocomplete="list"
-            data-state={modelMenuOpen ? 'open' : 'closed'}
+            data-state={!control.model.disabled && modelMenuOpen ? 'open' : 'closed'}
             onFocus={() => openModelMenu()}
             onClick={() => openModelMenu()}
             onChange={(event) => {

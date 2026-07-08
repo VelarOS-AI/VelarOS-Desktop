@@ -258,12 +258,14 @@ const DefaultToolMetadataByName = Object.fromEntries([
   }),
 
   metadataEntry('web_search', {
+    exposure: residentToolExposure(520),
     render: {
       leadingKind: 'search',
       dedicatedRender: true,
     },
   }),
   metadataEntry('web_read', {
+    exposure: residentToolExposure(521),
     render: {
       leadingKind: 'browse-remote',
       dedicatedRender: true,

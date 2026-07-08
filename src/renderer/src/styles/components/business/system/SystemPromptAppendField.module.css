@@ -5,17 +5,20 @@
 }
 
 .textarea {
-  @apply w-full resize-y border outline-none transition-all;
+  @apply w-full resize-y outline-none transition-all;
   border-radius: var(--ui-radius-control);
   padding-inline: var(--ui-space-control-x);
   padding-block: var(--ui-space-control-y);
   font-size: var(--ui-font-body-sm);
   line-height: var(--ui-line-relaxed);
-  background: color-mix(in srgb, var(--card) 84%, transparent);
-  border-color: var(--input);
+  border-width: 0;
+  background: var(--control-themed-bg);
+  border-color: transparent;
+  box-shadow: none;
 }
 
 .textarea:focus {
-  border-color: rgba(var(--status-blue-rgb), 0.22);
-  box-shadow: 0 0 0 4px rgba(var(--status-blue-rgb), 0.08);
+  background: var(--control-themed-open-bg);
+  border-color: transparent;
+  box-shadow: 0 0 0 4px rgba(var(--primary-rgb), 0.08);
 }

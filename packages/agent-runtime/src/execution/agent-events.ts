@@ -3,6 +3,8 @@ import { compactToolResultForDisplay } from '@velaros/core/utils/toolResultSeria
 
 import type { ExecutionAgentEventLedgerStore } from './store-types'
 
+const MaxAssistantOutputSummaryChars = 500
+
 /**
  * Agent 事件账本。
  *
@@ -46,7 +48,8 @@ class ExecAgentEvents {
         })
         return
       }
-      case 'assistant-raw':
+      case 'assistant-raw': {
+        const textSummary = this.extractAssistantRawTextSummary(event.payload.content)
         this.store.appendEvent(executionId, {
           kind: 'assistant-output-captured',
           severity: 'info',
@@ -57,10 +60,12 @@ class ExecAgentEvents {
           payload: {
             turn: event.payload.turn,
             contentShape: this.describeAssistantRawContent(event.payload.content),
+            textSummary: toOptional(textSummary),
           },
         })
         this.emitExecutionDebug(executionId)
         return
+      }
       case 'runtime':
         this.store.appendEvent(executionId, {
           kind: 'runtime-state-captured',
@@ -175,6 +180,28 @@ class ExecAgentEvents {
         .slice(0, 20),
     }
   }
+
+  private extractAssistantRawTextSummary(content: unknown): Nullable<string> {
+    if (isString(content)) return normalizeAssistantOutputSummary(content)
+    if (!isArray(content)) return null
+
+    const text = content
+      .map((item) => {
+        if (!item || !isObject(item)) return ''
+        const record = item as { type?: unknown; text?: unknown }
+        return record.type === 'text' && isString(record.text) ? record.text : ''
+      })
+      .filter((item) => item.trim())
+      .join('\n')
+
+    return normalizeAssistantOutputSummary(text)
+  }
+}
+
+function normalizeAssistantOutputSummary(value: string): Nullable<string> {
+  const normalized = value.replace(/\s+/g, ' ').trim()
+  if (normalized.isBlank) return null
+  return normalized.truncate(MaxAssistantOutputSummaryChars)
 }
 
 export { ExecAgentEvents }

@@ -149,6 +149,22 @@ export interface SystemBrowserConfig {
 }
 export type PermissionConfirmationMode = 'standard-open' | 'never-ask' | 'ask-every-time';
 export type ReasoningLanguagePreference = 'auto' | 'zh' | 'en';
+export type SystemNotificationSource = 'tool' | 'scheduled-task' | 'execution' | 'background-execution';
+export type SystemNotificationUrgency = 'normal' | 'attention';
+export type SystemNotificationPermissionStatus = 'granted' | 'denied' | 'unknown';
+export type SystemNotificationSuppressedReason = 'disabled' | 'app-focused' | 'unsupported' | 'permission-denied' | 'invalid-request' | 'send-failed';
+export interface SystemNotificationRequest {
+    title: string;
+    body?: LooseOptional<string>;
+    source: SystemNotificationSource;
+    urgency?: SystemNotificationUrgency;
+    focusMainWindowOnClick?: boolean;
+}
+export interface SystemNotificationResult {
+    sent: boolean;
+    suppressedReason: Nullable<SystemNotificationSuppressedReason>;
+    message: string;
+}
 export interface SystemAppResourcePluginConfig {
     /** 用户在插件市场停用的资源插件（默认全部启用）。 */
     disabled: AppResourcePluginId[];
@@ -159,6 +175,10 @@ export interface SystemAdvancedRuntimeConfig {
     /** 单次执行内子智能体最大并发数（1-16）；缺省 4。 */
     maxConcurrentSubAgents: number;
     workspaceSandboxEnabled: boolean;
+    /** 用户不在 VelarOS 前台时，允许后台任务通过 OS 通知提醒。 */
+    systemNotificationsEnabled: boolean;
+    /** Electron/OS 通知授权状态；只有 granted 时才允许开启系统通知。 */
+    systemNotificationsPermissionStatus: SystemNotificationPermissionStatus;
     permissionConfirmationMode: PermissionConfirmationMode;
 }
 export interface SystemConfig {

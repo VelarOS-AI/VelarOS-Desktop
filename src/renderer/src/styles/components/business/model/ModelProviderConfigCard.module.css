@@ -23,24 +23,24 @@
   height: var(--ui-control-height-sm);
   padding-inline-end: 34px;
   font-weight: var(--font-weight-medium);
-  background: rgba(17, 17, 17, 0.05);
-  border-color: rgba(15, 15, 15, 0.04);
+  background: var(--control-themed-bg);
+  border-color: transparent;
   box-shadow: none;
 }
 
 .modelSelectInput:hover {
-  background: rgba(17, 17, 17, 0.065);
+  background: var(--control-themed-hover-bg);
 }
 
 .modelSelectInput:focus-visible {
-  background: rgba(17, 17, 17, 0.07);
-  border-color: rgba(15, 15, 15, 0.08);
-  box-shadow: 0 0 0 4px rgba(15, 15, 15, 0.05);
+  background: var(--control-themed-open-bg);
+  border-color: transparent;
+  box-shadow: 0 0 0 4px rgba(var(--primary-rgb), 0.08);
 }
 
 .modelSelectInput[data-state='open'] {
-  background: rgba(17, 17, 17, 0.07);
-  border-color: rgba(15, 15, 15, 0.08);
+  background: var(--control-themed-open-bg);
+  border-color: transparent;
 }
 
 .modelInputCaret {
@@ -60,7 +60,7 @@
   left: 0;
   z-index: 40;
   overflow: hidden;
-  border: 1px solid rgba(15, 15, 15, 0.08);
+  border: 0;
   border-radius: var(--ui-radius-overlay);
   background: var(--color-white);
   box-shadow: 0 20px 44px rgba(15, 15, 15, 0.14);
@@ -97,7 +97,7 @@
 .modelInputOption:hover,
 .modelInputOption:focus-visible,
 .modelInputOption[aria-selected='true'] {
-  background: rgba(17, 17, 17, 0.055);
+  background: var(--control-gray-hover-bg);
   outline: none;
 }
 
@@ -113,6 +113,7 @@
 
 .apiKeyRow {
   @apply flex items-center gap-2;
+  position: relative;
 }
 
 .adapterFileRow {
@@ -138,17 +139,28 @@
   width: 100%;
 }
 
-.apiKeyInputWrapWithIcon .apiKeyInput {
-  padding-right: 33px;
+.apiKeyRowWithStatus .apiKeyInput {
+  padding-right: var(--velar-input-padding-inline, 11px);
+}
+
+.apiKeyStatusOverlay {
+  position: absolute;
+  top: 50%;
+  left: min(calc(var(--model-provider-control-width) - 28px), calc(100% - 28px));
+  z-index: 2;
+  display: inline-flex;
+  width: 18px;
+  height: 18px;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  transform: translateY(-50%);
 }
 
 .apiKeyStateIcon {
-  position: absolute;
-  top: 50%;
-  right: 11px;
-  z-index: 1;
-  pointer-events: none;
-  transform: translateY(-50%);
+  display: block;
+  width: 17px;
+  height: 17px;
 }
 
 .apiKeyStateSuccess {
@@ -187,5 +199,11 @@
   .apiKeyRow,
   .adapterFileRow {
     @apply flex-col items-stretch;
+  }
+
+  .apiKeyStatusOverlay {
+    top: calc(var(--ui-control-height-xs) / 2);
+    right: 11px;
+    left: auto;
   }
 }

@@ -7,11 +7,16 @@ import { useEffect, useRef } from 'react'
 
 import type { MemoryBackgroundJobFinishedEvent } from '@velaros/core/types'
 
+import { useSystemConfig } from '@hooks/app/provider/AppConfigProvider'
 import { updateChatSession, useChatStore } from '@hooks/chat/runtime/models/chatStore'
 import { useMemoizedFn } from '@hooks/generic'
 import { rendererIpc } from '@/ipc'
 
-import { appendMemorySaveCardToSession, buildAutoMemoryRequestPlan } from './pure'
+import {
+  appendMemorySaveCardToSession,
+  buildAutoMemoryRequestPlan,
+  buildPostRunSummaryMemoryRequestPlan,
+} from './pure'
 
 const log = Log.tag('use-chat-memory-bridge')
 
@@ -42,6 +47,7 @@ export interface ChatMemoryBridge {
 }
 
 export function useChatMemoryBridge(): ChatMemoryBridge {
+  const autoMemoryEnabled = useSystemConfig().advancedRuntime.config.autoMemoryEnabled
   const isDiskSessionHydrated = useChatStore((state) => state.diskSessionHydrated)
   const sessions = useChatStore((state) => state.chat.sessions)
   const autoMemoryAttemptedKeysRef = useRef(new Set<string>())
@@ -57,11 +63,11 @@ export function useChatMemoryBridge(): ChatMemoryBridge {
 
   useEffect(() => {
     if (!isDiskSessionHydrated) return
+    if (!autoMemoryEnabled) return
 
     if (!autoMemoryHydratedRef.current) {
       for (const session of sessions) {
-        const plan = buildAutoMemoryRequestPlan(session)
-        if (plan) {
+        for (const plan of buildAutomaticMemoryRequestPlans(session)) {
           autoMemoryAttemptedKeysRef.current.add(plan.key)
         }
       }
@@ -70,17 +76,36 @@ export function useChatMemoryBridge(): ChatMemoryBridge {
     }
 
     for (const session of sessions) {
-      const plan = buildAutoMemoryRequestPlan(session)
-      if (!plan || autoMemoryAttemptedKeysRef.current.has(plan.key)) {
-        continue
-      }
+      for (const plan of buildAutomaticMemoryRequestPlans(session)) {
+        if (autoMemoryAttemptedKeysRef.current.has(plan.key)) {
+          continue
+        }
 
-      autoMemoryAttemptedKeysRef.current.add(plan.key)
-      void rendererIpc.chat.createMemoryFromChatQaBackground(plan.input).catch((error) => {
-        log.warn('自动记忆后台任务创建失败', { error })
-      })
+        autoMemoryAttemptedKeysRef.current.add(plan.key)
+        void rendererIpc.chat.createMemoryFromChatQaBackground(plan.input).catch((error) => {
+          log.warn('自动记忆后台任务创建失败', { error })
+        })
+      }
     }
-  }, [isDiskSessionHydrated, sessions])
+  }, [autoMemoryEnabled, isDiskSessionHydrated, sessions])
 
   return { appendMemorySaveCard }
+}
+
+function buildAutomaticMemoryRequestPlans(
+  session: Parameters<typeof buildAutoMemoryRequestPlan>[0]
+): Array<NonNullable<ReturnType<typeof buildAutoMemoryRequestPlan>>> {
+  const plans = [
+    buildPostRunSummaryMemoryRequestPlan(session),
+    buildAutoMemoryRequestPlan(session),
+  ].filter(isPresent)
+  const seenAssistantMessageIds = new Set<string>()
+
+  return plans.filter((plan) => {
+    const assistantMessageId = plan.input.assistantMessageId
+    if (seenAssistantMessageIds.has(assistantMessageId)) return false
+
+    seenAssistantMessageIds.add(assistantMessageId)
+    return true
+  })
 }

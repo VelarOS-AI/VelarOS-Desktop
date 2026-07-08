@@ -46,8 +46,6 @@ module.exports = ({ helpers }) => {
     openrouter: [...CLAUDE_REASONING_MATCHERS, /reasoner|reasoning|thinking/i],
   }
 
-  const client = new AirJellyGatewayClient()
-
   function trimGatewayUrl(value) {
     const text = String(value || DEFAULT_GATEWAY_URL).trim()
     return text.endsWith('/') ? text.slice(0, -1) : text
@@ -1096,6 +1094,8 @@ module.exports = ({ helpers }) => {
       openExternalFallback(url)
     }
   }
+
+  const client = new AirJellyGatewayClient()
 
   return {
     providerId: 'airjelly',

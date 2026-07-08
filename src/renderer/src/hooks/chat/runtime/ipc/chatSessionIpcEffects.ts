@@ -15,7 +15,7 @@ export async function terminateSessionBackgroundTasks(sessionId: string): Promis
 export async function searchChatSessions(input: {
   query: string
   kinds: Array<'chat'>
-  limit: number
+  limit?: number
 }): Promise<ChatSessionSearchResultGroup[]> {
   const result = Result.unwrap(await rendererIpc.chat.searchSessions(input))
   return result.groups

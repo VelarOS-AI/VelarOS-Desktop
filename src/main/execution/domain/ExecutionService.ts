@@ -43,6 +43,7 @@ interface ExecutionServiceOptions {
   guidanceRelayRegistry?: SubAgentGuidanceRelayRegistry
   guidanceRelayService?: SubAgentGuidanceRelayService
   workspaceCollaborationCoordinator?: WorkspaceCollaborationCoordinator
+  notifyTerminalExecution?: (execution: ExecutionRecord) => void
 }
 
 /**
@@ -156,6 +157,7 @@ class ExecutionService {
       consumeExecutionGuidance: (executionId) => this.consumeExecutionGuidance(executionId),
       clearExecutionGuidance: (executionId) => this.guidanceQueue.clear(executionId),
       isTerminalStatus: (status) => this.isTerminalStatus(status),
+      notifyTerminalExecution: options.notifyTerminalExecution,
     })
   }
 

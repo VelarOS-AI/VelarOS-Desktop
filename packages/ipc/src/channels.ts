@@ -57,6 +57,10 @@ export enum IpcChannel {
   Chat_ApplyActiveContextGovernance = 'chat:apply-active-context-governance',
   /** 归档活跃上下文，后续不再注入模型。 */
   Chat_ArchiveActiveContext = 'chat:archive-active-context',
+  /** 用户侧更新目标生命周期状态。 */
+  Chat_UpdateGoalLifecycle = 'chat:update-goal-lifecycle',
+  /** 读取当前目标生命周期状态，包括 completed/blocked 终态。 */
+  Chat_GetGoalLifecycle = 'chat:get-goal-lifecycle',
 
   // Execution
   Execution_ProvideInput = 'execution:provide-input',
@@ -74,6 +78,7 @@ export enum IpcChannel {
   Skill_List = 'skill:list',
   Skill_Read = 'skill:read',
   Skill_Delete = 'skill:delete',
+  Skill_SetEnabled = 'skill:set-enabled',
   Skill_ImportFile = 'skill:import-file',
   Skill_ExportFile = 'skill:export-file',
   Skill_RevealInFolder = 'skill:reveal-in-folder',
@@ -180,6 +185,9 @@ export enum IpcChannel {
   System_InstallAppResourcePlugin = 'system:install-app-resource-plugin',
   System_SetAppResourcePluginEnabled = 'system:set-app-resource-plugin-enabled',
   System_AppResourcePluginsChanged = 'system:app-resource-plugins-changed',
+  System_ListCliConnectors = 'system:list-cli-connectors',
+  System_InstallCliConnector = 'system:install-cli-connector',
+  System_CliConnectorsChanged = 'system:cli-connectors-changed',
   System_ListDefaultEditors = 'system:list-default-editors',
   System_GetBrowserWorkspaceArtifacts = 'system:get-browser-workspace-artifacts',
   System_GetBrowserRecipeSkeletonPreview = 'system:get-browser-recipe-skeleton-preview',
@@ -198,6 +206,7 @@ export enum IpcChannel {
   System_CaptureWindow = 'system:capture-window',
   System_RelaunchApp = 'system:relaunch-app',
   System_OpenMicrophoneSettings = 'system:open-microphone-settings',
+  System_RequestNotificationPermission = 'system:request-notification-permission',
   System_ReadLocalAttachmentFile = 'system:read-local-attachment-file',
   System_WriteLocalAttachmentFile = 'system:write-local-attachment-file',
   System_OpenPath = 'system:open-path',

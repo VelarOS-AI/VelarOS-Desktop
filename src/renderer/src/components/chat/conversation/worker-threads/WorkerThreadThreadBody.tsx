@@ -9,9 +9,7 @@ import { StyleUtils } from '@utils/style/style.utils'
 import type { MessageKey } from '@/i18n'
 
 import { WorkerThreadGuidanceInput } from './WorkerThreadGuidanceInput'
-import {
-  createWorkerThreadTranscriptMessages,
-} from './workerThreadPresentation.pure'
+import { createWorkerThreadTranscriptMessages } from './workerThreadPresentation.pure'
 
 import styles from '@/styles/components/chat/ChatWindow.module.css'
 
@@ -28,6 +26,7 @@ export interface WorkerThreadThreadBodyProps {
   onOpenFileChange?: (entry: FileChangeSummaryListEntry) => void | Promise<void>
   onReviewFileChanges?: (entries: FileChangeSummaryListEntry[]) => void | Promise<void>
   showGuidanceInput?: boolean
+  fillHeight?: boolean
   onSendGuidance?: (message: string) => Promise<boolean>
   t: (key: MessageKey, params?: Record<string, string | number>) => string
 }
@@ -42,6 +41,7 @@ export function WorkerThreadThreadBody({
   onOpenFileChange,
   onReviewFileChanges,
   showGuidanceInput = true,
+  fillHeight = false,
   onSendGuidance,
   t,
 }: WorkerThreadThreadBodyProps): ReactElement {
@@ -64,10 +64,12 @@ export function WorkerThreadThreadBody({
       <div
         className={cx(
           'workerThreadNestedChat',
-          shouldScrollThreadBody && 'workerThreadNestedChatScrollable'
+          shouldScrollThreadBody && 'workerThreadNestedChatScrollable',
+          fillHeight && 'workerThreadNestedChatFillHeight'
         )}
       >
         <ChatTranscript
+          className={cx(fillHeight && 'workerThreadNestedChatTranscriptFillHeight')}
           messages={threadMessages}
           sessionId={`${sessionId}:${thread.threadId}`}
           showToolDetails

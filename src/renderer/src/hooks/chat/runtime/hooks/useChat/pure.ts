@@ -214,6 +214,58 @@ export function buildAutoMemoryRequestPlan(session: ChatSession): Nullable<AutoM
   }
 }
 
+export function buildPostRunSummaryMemoryRequestPlan(
+  session: ChatSession
+): Nullable<AutoMemoryRequestPlan> {
+  if (session.kind === 'memory') return null
+  if (session.runtime.status !== 'completed' || session.isStreaming) return null
+
+  const workspaceRoot = session.workspaceSourceRoot?.trim() ?? ''
+  if (workspaceRoot.isBlank) return null
+
+  const markerByMessageId = new Map(
+    session.messageRunMarkers.map((marker) => [marker.messageId, marker])
+  )
+  const assistantMatch = findLatestCompletedAssistantMessage(session, markerByMessageId)
+  if (!assistantMatch) return null
+
+  const { message: assistantMessage, marker, index: assistantIndex } = assistantMatch
+  if (shouldSkipAssistantForAutoMemory(assistantMessage)) return null
+
+  const answer = getMessagePlainText(assistantMessage)
+  if (answer.isBlank) return null
+
+  if (!hasPostRunSummaryTaskActivitySignal(session, assistantMessage, marker)) return null
+
+  const userMatch = findPreviousUserMessage(session.messages, assistantIndex)
+  if (!userMatch) return null
+
+  const question = getMessagePlainText(userMatch.message)
+  if (question.isBlank) return null
+
+  const input: MemoryCreateFromChatQaInput = {
+    sessionId: session.id,
+    userMessageId: userMatch.message.id,
+    assistantMessageId: assistantMessage.id,
+    sourceMessageIds: [userMatch.message.id, assistantMessage.id],
+    question,
+    answer,
+    targetKind: 'fact',
+    workspaceRoot,
+    trigger: 'model',
+    conversationMessageCount: session.messages.length,
+    sessionLineage: buildSessionLineageContext(session),
+  }
+  if (isNumber(marker.turnCount)) {
+    input.conversationTurnCount = marker.turnCount
+  }
+
+  return {
+    key: `post-run-summary:${session.id}:${assistantMessage.id}`,
+    input,
+  }
+}
+
 export function resolveLatestRunCompactionBoundary(
   messages: ChatMessage[]
 ): Nullable<LatestRunCompactionBoundary> {
@@ -257,6 +309,43 @@ function findLastMessageIndex(
   return -1
 }
 
+function findLatestCompletedAssistantMessage(
+  session: ChatSession,
+  markerByMessageId: Map<string, ChatSession['messageRunMarkers'][number]>
+): Nullable<{
+  message: ChatMessage
+  marker: ChatSession['messageRunMarkers'][number]
+  index: number
+}> {
+  for (let index = session.messages.length - 1; index >= 0; index -= 1) {
+    const message = session.messages[index]
+    if (message.role !== 'assistant') continue
+
+    const marker = markerByMessageId.get(message.id)
+    if (marker?.status !== 'completed') continue
+
+    return { message, marker, index }
+  }
+
+  return null
+}
+
+function findPreviousUserMessage(
+  messages: ChatMessage[],
+  beforeIndex: number
+): Nullable<{ message: ChatMessage; index: number }> {
+  for (let index = beforeIndex - 1; index >= 0; index -= 1) {
+    const message = messages[index]
+    if (message.role === 'user' && message.guidanceStatus !== 'pending')
+      return {
+        message,
+        index,
+      }
+  }
+
+  return null
+}
+
 function getMessagePlainText(message: ChatMessage): string {
   return message.blocks
     .filter(
@@ -266,6 +355,32 @@ function getMessagePlainText(message: ChatMessage): string {
     .map((block) => block.text.trim())
     .filter((text) => !text.isBlank)
     .join('\n\n')
+}
+
+function hasPostRunSummaryTaskActivitySignal(
+  session: ChatSession,
+  assistantMessage: ChatMessage,
+  marker: ChatSession['messageRunMarkers'][number]
+): boolean {
+  if (session.goalMode || marker.goalMode) return true
+
+  const checkpointDiff = marker.workspaceCheckpointDiff
+  if (
+    checkpointDiff &&
+    (!checkpointDiff.changes.isEmpty ||
+      !checkpointDiff.failedRoots.isEmpty ||
+      !!checkpointDiff.error)
+  )
+    return true
+
+  if (
+    assistantMessage.blocks.some(
+      (block) => block.type === 'tool-call' && block.toolName !== 'save_memory' && !block.isRunning
+    )
+  )
+    return true
+
+  return session.trace.some((event) => event.kind === 'tool-finish')
 }
 
 function shouldSkipAssistantForAutoMemory(message: ChatMessage): boolean {
@@ -318,9 +433,7 @@ function formatAutoMemoryWindowText(
   turns: CompletedQaTurn[],
   render: (turn: { value: CompletedQaTurn; index: number }) => string
 ): string {
-  return turns
-    .map((value, index) => render({ value, index }))
-    .join('\n\n')
+  return turns.map((value, index) => render({ value, index })).join('\n\n')
 }
 
 function truncateAutoMemoryTurnText(text: string, maxChars: number): string {

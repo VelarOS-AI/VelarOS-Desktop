@@ -43,8 +43,8 @@
 
 ### 多 provider 聊天与记忆向量不是同一层能力
 - **现象**：Claude / Gemini 已经能正常聊天，但 memory 的向量索引和向量召回不一定可用
-- **根因**：当前聊天 runtime 已支持 `@ai-sdk/anthropic`、`@ai-sdk/google` 和多种 HTTP 模型服务；但 `EmbeddingService` 仍走统一的 `/embeddings` + `text-embedding-3-small` 方案，不是每个 provider 都兼容
-- **当前处理**：`EmbeddingService` 已支持 `auto / chat-config / explicit provider` 三种选择；默认会优先挑已配置且更稳定的 embedding runtime。`memory` 和 `knowledge` 启动时也会增量重建 provider/model 过期的索引。
+- **根因**：当前聊天 runtime 已支持 `@ai-sdk/anthropic`、`@ai-sdk/google` 和多种 HTTP 模型服务；但 embedding 是单独能力，不是每个 provider 都兼容 `/embeddings`
+- **当前处理**：`EmbeddingService` 要求手动配置 embedding provider/model；只有 AirJelly 可以把模型选择交给 Gateway。`memory` 和 `knowledge` 启动时也会增量重建 provider/model 过期的索引。
 - **兜底**：如果显式指定了不兼容的 provider 或 model，写入仍会退化成 `partial`，检索仍会自动退回文本检索，不会阻塞主聊天链路
 - **结论**：多 provider 的稳定性要分别验证聊天和 embedding 两条链路；不能误以为“模型能聊 = 向量索引也都通”
 

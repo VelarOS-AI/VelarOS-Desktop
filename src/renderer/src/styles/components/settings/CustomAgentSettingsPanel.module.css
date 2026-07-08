@@ -6,8 +6,25 @@
   gap: 8px;
 }
 
-.tabsList {
+.tabsToolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
   margin-bottom: 12px;
+}
+
+.tabsList {
+  flex-shrink: 0;
+}
+
+.tabsActions {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-left: auto;
 }
 
 .list {
@@ -68,6 +85,10 @@
   padding: 24px 0;
 }
 
+.empty :global(.velar-empty-description) {
+  max-width: min(100%, 680px);
+}
+
 .previewDialog {
   display: flex;
   max-width: 680px;
@@ -93,10 +114,15 @@
 .editorTextarea {
   min-height: 320px;
   flex: 1;
+  background: transparent;
   font-family: var(--font-mono, monospace);
   font-size: var(--ui-font-body-sm);
   line-height: 1.5;
   resize: vertical;
+}
+
+.editorTextarea:focus-visible {
+  background: transparent;
 }
 
 .editorFooter {

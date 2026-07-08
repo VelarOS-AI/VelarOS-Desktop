@@ -21,6 +21,8 @@ type AgentSkillKind = 'role' | 'capability'
  */
 interface AgentSkillDefinition extends AgentSkillDescriptor {
   markdown: string
+  /** 用户可暂停技能；禁用后不参与列表、自动命中或 tool_read。 */
+  enabled: boolean
   /** 技能类型：决定注入方式（role=全文常驻，capability=指针+按需）。与 sourceKind（来源）区分。 */
   skillKind: AgentSkillKind
   /**
@@ -73,6 +75,7 @@ function createSkillDefinition(args: {
   skillKind?: AgentSkillKind
   autoInjectPromptFeatures?: readonly ChatPromptFeatureId[]
   workspaceSpaces?: readonly WorkspaceSpaceKind[]
+  enabled?: boolean
   userVisible?: boolean
 }): AgentSkillDefinition {
   return {
@@ -84,6 +87,7 @@ function createSkillDefinition(args: {
     roleIds: args.roleIds,
     priority: args.priority ?? 100,
     userVisible: args.userVisible ?? true,
+    enabled: args.enabled ?? true,
     markdown: args.markdown.trim(),
     skillKind: args.skillKind ?? 'capability',
     autoInjectPromptFeatures: args.autoInjectPromptFeatures

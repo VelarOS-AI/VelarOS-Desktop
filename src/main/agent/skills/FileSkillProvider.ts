@@ -28,6 +28,7 @@ class FileSkillProvider implements AgentSkillProvider {
         roleIds: [...AgentSkillRoleIds],
         priority: DefaultAgentSkillPriority,
         markdown: record.markdown,
+        enabled: record.enabled,
       })
     )
   }

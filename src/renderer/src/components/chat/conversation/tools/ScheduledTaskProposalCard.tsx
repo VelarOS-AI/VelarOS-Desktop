@@ -43,8 +43,12 @@ const DefaultReasoningLevel: ReasoningLevel = 'medium'
 
 function ScheduledTaskProposalCardInner({
   block,
+  consumed = false,
+  onConsumed,
 }: {
   block: Extract<ContentBlock, { type: 'scheduled-task-proposal' }>
+  consumed?: boolean
+  onConsumed?: (proposalId: string) => void
 }): ReactElement {
   const { t, locale } = useI18n()
   const { proposal } = block
@@ -55,7 +59,7 @@ function ScheduledTaskProposalCardInner({
   const [space, setSpace] = useState<WorkspaceSpaceKind>(inferProposalSpace(proposal))
   const [workspaceRoot, setWorkspaceRoot] = useState(proposal.workspaceRoot ?? '')
   const [browserUrl, setBrowserUrl] = useState(proposal.browserUrl ?? '')
-  const [provider, setProvider] = useState<Nullable<ChatProviderId>>(proposal.provider ?? null)
+  const [provider, setProvider] = useState<Nullable<ChatProviderId>>(toNullable(proposal.provider))
   const [model, setModel] = useState(proposal.model ?? '')
   const [reasoningLevel, setReasoningLevel] = useState<ReasoningLevel>(
     proposal.reasoningLevel ?? DefaultReasoningLevel
@@ -63,23 +67,25 @@ function ScheduledTaskProposalCardInner({
   const [promptFeatures, setPromptFeatures] = useState<ChatPromptFeatureId[]>(
     normalizePromptFeatures(proposal.promptFeatures ?? [])
   )
-  const [goalMode, setGoalMode] = useState(proposal.goalMode === true)
+  const [goalMode, setGoalMode] = useState(!!proposal.goalMode)
   const [files, setFiles] = useState<File[]>([])
   const [draft, setDraft] = useState<ScheduleFormDraft>(seeded.draft)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<Nullable<string>>(null)
-  const [created, setCreated] = useState(false)
+  const [localCreated, setLocalCreated] = useState(false)
+  const created = consumed || localCreated
 
   const updateDraft = (patch: Partial<ScheduleFormDraft>): void => {
     setDraft((previous) => ({ ...previous, ...patch }))
   }
 
+  const interactionDisabled = submitting || created
   const canSubmit =
     !name.trim().isBlank &&
     !prompt.trim().isBlank &&
     isScheduleDraftSubmittable(draft) &&
     isScheduledTaskExecutionTargetSubmittable(space, workspaceRoot, browserUrl) &&
-    !submitting
+    !interactionDisabled
 
   const handleCreate = async (): Promise<void> => {
     if (!canSubmit) return
@@ -105,7 +111,8 @@ function ScheduledTaskProposalCardInner({
         setError(AppError.getMessage(result.error))
         return
       }
-      setCreated(true)
+      setLocalCreated(true)
+      onConsumed?.(proposal.id)
     } catch (createError) {
       setError(AppError.getMessage(createError))
     } finally {
@@ -113,21 +120,23 @@ function ScheduledTaskProposalCardInner({
     }
   }
 
-  if (created) return (
-      <InteractionSuggestionCard
-        tone="success"
-        icon={<CheckCircleIcon size={17} weight="duotone" />}
-        title={t('chat.scheduledTaskCardCreatedTitle')}
-        description={t('chat.scheduledTaskCardCreatedDescription', { name: name.trim() })}
-      />
-    )
-
   return (
     <InteractionSuggestionCard
-      tone="info"
-      icon={<CalendarCheckIcon size={17} weight="duotone" />}
-      title={t('chat.scheduledTaskCardTitle')}
-      description={t('chat.scheduledTaskCardDescription')}
+      tone={created ? 'success' : 'info'}
+      icon={
+        created
+          ? <CheckCircleIcon size={17} weight="duotone" />
+          : <CalendarCheckIcon size={17} weight="duotone" />
+      }
+      title={created ? t('chat.scheduledTaskCardCreatedTitle') : t('chat.scheduledTaskCardTitle')}
+      description={
+        created
+          ? t('chat.scheduledTaskCardCreatedDescription', { name: name.trim() })
+          : t('chat.scheduledTaskCardDescription')
+      }
+      className={cx('scheduledTaskProposalCard')}
+      bodyClassName={cx('scheduledTaskProposalCardBody')}
+      aria-disabled={created}
     >
       <div className={cx('proposalForm')}>
         <ScheduledTaskComposerBody
@@ -144,15 +153,15 @@ function ScheduledTaskProposalCardInner({
           promptFeatures={promptFeatures}
           goalMode={goalMode}
           files={files}
-          disabled={submitting}
+          disabled={interactionDisabled}
           initialNlInput={seeded.initialNlInput}
           actions={
             <Button
-              disabled={!canSubmit}
+              disabled={!canSubmit || created}
               onClick={() => void handleCreate()}
               className={cx('scheduledTaskCardCreateFromChat')}
             >
-              {t('tasksPage.createTask')}
+              {created ? t('chat.scheduledTaskCardCreatedTitle') : t('tasksPage.createTask')}
             </Button>
           }
           onNameChange={setName}
@@ -180,9 +189,9 @@ function ScheduledTaskProposalCardInner({
 }
 
 function inferProposalSpace(proposal: {
-  space?: Nullable<WorkspaceSpaceKind>
-  browserUrl?: Nullable<string>
-  workspaceRoot?: Nullable<string>
+  space?: LooseOptional<WorkspaceSpaceKind>
+  browserUrl?: LooseOptional<string>
+  workspaceRoot?: LooseOptional<string>
 }): WorkspaceSpaceKind {
   return (
     proposal.space ??

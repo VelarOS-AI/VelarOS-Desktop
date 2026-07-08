@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-import { BrowserWindow } from 'electron'
+import { BrowserWindow, Notification } from 'electron'
 
 import { AgentPermissionPolicy, ChatMessageHelper } from '@velaros/agent-runtime'
 import { appResourceRuntime } from '@velaros/core'
@@ -51,6 +51,7 @@ import { VelarHookEndpointStore } from '../storage/hooks/VelarHookEndpointStore'
 import { ScheduledTaskLedgerFileStore } from '../storage/scheduler/ScheduledTaskLedgerStore'
 import { ScheduledTaskTranscriptFileStore } from '../storage/scheduler/ScheduledTaskTranscriptStore'
 import { createSystemRuntime, type SystemRuntimeDesktopActions } from '../system/Runtime'
+import { SystemNotificationService } from '../system/notifications/SystemNotificationService'
 import { SystemService } from '../system/service/SystemService'
 import { BuiltinProvider } from '../tools/BuiltinProvider'
 import { ToolService } from '../tools/Service'
@@ -94,6 +95,7 @@ class MainComposition {
     // 配置和工具注册表是横向依赖，先创建，后面的运行时都会用到。
     const configStore = new ConfigStore()
     const configService = new ConfigService(configStore)
+    const systemNotificationService = createSystemNotificationService(configService)
     // 注意力路由内置常开；回放记录落盘给 context:replay / context:benchmark 用。
     installContextAttentionReplayPersistence()
     // 资源插件运行时状态先于任何 resolver 使用方注册：
@@ -140,8 +142,10 @@ class MainComposition {
       chatPayloadStore,
       contextRetrievalService,
       chatStateStore,
-      memoryRelevanceReranker
+      memoryRelevanceReranker,
+      systemNotificationService
     )
+    executionRuntime.contextHelper.attachSystemNotificationService(systemNotificationService)
 
     // 定时任务：SQLite 存储 + 无头 agent 执行器 + 调度服务。tick 在 MainServices.warmup 启动。
     // transcript 单文件存储在 runner（写入执行流）和 service（按运行历史保留集合清理）间共享。
@@ -165,6 +169,7 @@ class MainComposition {
       {
         transcriptStore: scheduledTaskTranscriptStore,
         ledgerStore: scheduledTaskLedgerStore,
+        systemNotificationService,
       }
     )
     // scheduler 晚于 executionRuntime 构建，此处回填定时任务管理能力，
@@ -377,6 +382,33 @@ function createVelarHookCommandGateway(
 
 function getVelarHookTargetWindow(): Nullable<BrowserWindow> {
   return toNullable(BrowserWindow.getAllWindows().find((window) => !window.isDestroyed()))
+}
+
+function createSystemNotificationService(configService: ConfigService): SystemNotificationService {
+  return new SystemNotificationService(configService, {
+    isAppFocused: () =>
+      BrowserWindow.getAllWindows().some((window) => !window.isDestroyed() && window.isFocused()),
+    isNotificationSupported: () => Notification.isSupported(),
+    getPermissionStatus: () =>
+      configService.systemConfig.advancedRuntime.systemNotificationsPermissionStatus,
+    focusMainWindow: () => {
+      const window = getVelarHookTargetWindow()
+      if (!window) return
+      if (window.isMinimized()) window.restore()
+      if (!window.isVisible()) window.show()
+      window.focus()
+    },
+    createNotification: ({ title, body, onClick }) => {
+      const notification = new Notification({
+        title,
+        body,
+      })
+      if (onClick) notification.once('click', onClick)
+      return {
+        show: () => notification.show(),
+      }
+    },
+  })
 }
 
 function normalizeHookText(value: unknown): Nullable<string> {

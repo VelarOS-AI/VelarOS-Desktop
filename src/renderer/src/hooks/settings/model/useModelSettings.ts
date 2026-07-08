@@ -138,6 +138,7 @@ export function useModelSettings(): UseModelSettingsReturn {
       value: providerSettings.model.draft,
       options: providerSettings.model.options,
       loading: providerSettings.model.catalogStatus === 'loading',
+      disabled: providerSettings.model.disabled,
       onOpen: providerSettings.model.loadSuggestions,
       onChange: providerSettings.model.updateDraft,
       onCommit: handleDefaultModelCommit,

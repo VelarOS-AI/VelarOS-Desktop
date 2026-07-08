@@ -38,8 +38,8 @@ export declare const StoragePaths: {
     readonly CONTEXT_REPLAYS_DIR: "context-replays";
 };
 /**
- * 记忆语义类型（type 轴，与 scope 正交）。scope（global / project:<root> / site:<origin> /
- * system）由空间自动派生，见 memoryScope.ts；kind 只描述「这是什么」，不再编码「在哪」。
+ * 记忆语义类型（type 轴，与 scope 正交）。作用域（全局 / 项目:<根路径> / 站点:<来源> /
+ * 系统）由空间自动派生，见 memoryScope.ts；kind 只描述「这是什么」，不再编码「在哪」。
  * 可沉淀的客观事实应进入工作区 Knowledge 域；记忆层保留 agent/用户上下文与运行记录。
  */
 export declare const MemoryKinds: {
@@ -117,7 +117,6 @@ export declare const MemoryConfig: {
     readonly SESSION_AUTO_ARCHIVE_BATCH_LIMIT: 64;
     readonly VECTOR_WEIGHT: 0.82;
     readonly TEXT_WEIGHT: 0.18;
-    readonly DEFAULT_EMBEDDING_MODEL: "text-embedding-3-small";
     readonly SQLITE_BUSY_TIMEOUT_MS: 5000;
 };
 //# sourceMappingURL=storage.d.ts.map

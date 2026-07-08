@@ -14,6 +14,7 @@ interface ToolSpaceCategoryRule {
   categoryId: ToolCategoryId
   scope: ToolSpaceCategoryScope
   tier: ToolSpaceCategoryTier
+  defaultIn?: readonly WorkspaceSpaceKind[]
   deniedIn?: readonly WorkspaceSpaceKind[]
   expandsTo?: readonly ToolCategoryId[]
   requiresProjectRoot?: boolean
@@ -65,6 +66,9 @@ const ToolSpaceCategoryRules = {
     categoryId: 'web',
     scope: 'shared',
     tier: 'on-demand',
+    // web 搜索显式请求时仍是 shared 能力；system space 启动时默认常驻，
+    // 避免当前事实类任务先走一轮 tool-space 换入。
+    defaultIn: [WorkspaceSpaceKind.System],
     deniedIn: [WorkspaceSpaceKind.Browser],
   },
   browser: {
@@ -94,9 +98,8 @@ const ToolSpaceCategoryRules = {
     tier: 'space-base',
   },
   'computer-control': {
-    // OS-level desktop control lives in the system space but is an opt-in
-    // extension (not space-base), so it is never auto-enabled when entering the
-    // system space — the user must turn it on explicitly.
+    // OS 级桌面控制归属 system space，但它是显式开启的扩展能力，
+    // 不是空间基础工具；进入 system space 时不能自动启用。
     categoryId: 'computer-control',
     scope: 'system',
     tier: 'space-extension',
@@ -217,12 +220,14 @@ function canUseToolCategoryInSpace(
 
   if (rule.deniedIn?.includes(state.activeSpace)) return { allowed: false, reason: 'space-denied' }
 
-  if (rule.requiresProjectRoot && !state.hasProjectWorkspace) return { allowed: false, reason: 'missing-project-workspace' }
+  if (rule.requiresProjectRoot && !state.hasProjectWorkspace)
+    return { allowed: false, reason: 'missing-project-workspace' }
 
   if (rule.scope === 'virtual') return { allowed: false, reason: 'virtual-category' }
 
   const owningSpace = categoryScopeToWorkspaceSpace(rule.scope)
-  if (owningSpace && owningSpace !== state.activeSpace) return { allowed: false, reason: 'space-mismatch' }
+  if (owningSpace && owningSpace !== state.activeSpace)
+    return { allowed: false, reason: 'space-mismatch' }
 
   return { allowed: true, reason: null }
 }
@@ -265,6 +270,17 @@ function getToolSpaceCategoriesByScope(scope: ToolSpaceCategoryScope): ToolCateg
   )
 }
 
+function isCategoryDefaultForSpace(
+  rule: ToolSpaceCategoryRule,
+  space: WorkspaceSpaceKind,
+  includeShared: boolean
+): boolean {
+  if (rule.deniedIn?.includes(space)) return false
+  if (rule.defaultIn?.includes(space)) return true
+  if (includeShared && rule.scope === 'shared' && rule.tier === 'resident') return true
+  return categoryScopeToWorkspaceSpace(rule.scope) === space && rule.tier === 'space-base'
+}
+
 function getDefaultToolCategoriesForSpace(
   space: WorkspaceSpaceKind,
   options: GetDefaultToolCategoriesForSpaceOptions = {}
@@ -272,8 +288,7 @@ function getDefaultToolCategoriesForSpace(
   const includeShared = options.includeShared ?? true
   const categories = ToolSpaceConcreteCategoryOrder.filter((categoryId) => {
     const rule = getToolSpaceCategoryRule(categoryId)
-    if (includeShared && rule.scope === 'shared' && rule.tier === 'resident') return !rule.deniedIn?.includes(space)
-    return categoryScopeToWorkspaceSpace(rule.scope) === space && rule.tier === 'space-base'
+    return isCategoryDefaultForSpace(rule, space, includeShared)
   })
 
   return uniqueToolCategories(categories)

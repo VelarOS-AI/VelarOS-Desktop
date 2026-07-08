@@ -5,6 +5,7 @@ const RendererIpcPermissionAllowList = new Set([
   'clipboard-read',
   'clipboard-write',
   'clipboard-sanitized-write',
+  'notifications',
 ])
 
 export interface RendererIpcAdmissionInput {

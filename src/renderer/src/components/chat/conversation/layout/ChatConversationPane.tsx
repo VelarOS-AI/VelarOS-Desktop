@@ -4,26 +4,33 @@ import {
   type ReactNode,
   Suspense,
   useCallback,
+  useEffect,
   useMemo,
   useRef,
+  useState,
 } from 'react'
 
 import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import type {
+  ActiveContextArtifact,
+  ChatGoalLifecycleAction,
   ChatMessage,
   ChatProviderId,
   RecalledMemoryTrace,
+  SerializedMessage,
   SessionLineageContext,
   ToolCallBlock as ToolCallBlockType,
   UserActionCard as UserActionCardType,
   UserActionCardResult,
   WorkspaceRootEntry,
 } from '@velaros/core/types'
+import { buildGoalDockViewModel } from '@velaros/core/utils/goalLifecycle'
 import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
 import { ScrollArea } from '@velaros/ui/primitives/layout/ScrollArea'
 import { Stack } from '@velaros/ui/primitives/layout/Stack'
 
 import {
+  GoalDockCard,
   SessionStickyDock,
   type SessionStickyDockItem,
   WorkspaceAutoApprovalNoticeCard,
@@ -67,17 +74,15 @@ import type {
 } from '@hooks/chat/runtime/models/chatTypes'
 import { getChatInlineNoticeMeta } from '@utils/chat/chatStatus.utils'
 import { StyleUtils } from '@utils/style/style.utils'
-import {
-  getGoalToolBlockSignature,
-  isGoalToolBlockActive,
-  isGoalToolStateToolName,
-} from '@utils/tool/goalToolBlock.utils'
+import { isGoalToolBlockActive, isGoalToolStateToolName } from '@utils/tool/goalToolBlock.utils'
 import { getPlanToolBlockSignature, isPlanToolBlockComplete } from '@utils/tool/planToolBlock.utils'
 import { useI18n } from '@/i18n'
+import { rendererIpc } from '@/ipc'
 
 import styles from '@/styles/components/chat/ChatWindow.module.css'
 
 const cx = StyleUtils.bindCx(styles)
+const log = Log.tag('chat-conversation-pane')
 const EmptyQueuedMessages: ChatMessage[] = []
 const EmptyRuntimeCostContexts: ChatTurnContextSnapshot[] = []
 const EmptyWorkerThreads: ChatWorkerThread[] = []
@@ -89,15 +94,20 @@ const RuntimeInlineNoticeMessage = {
   timestamp: 0,
 } satisfies ChatMessage
 
+function buildGoalContinueGuidanceMessage(text: string): SerializedMessage {
+  const timestamp = Date.now()
+  return {
+    messageId: `goal-dock-continue:${timestamp}`,
+    timestamp,
+    role: 'user',
+    textBlocks: [text],
+    toolCalls: [],
+  }
+}
+
 const LazyPlanToolRender = lazy(async () =>
   import('@components/debug/toolRenders/plan/PlanToolRender').then((module) => ({
     default: module.PlanToolRender,
-  }))
-)
-
-const LazyGoalToolRender = lazy(async () =>
-  import('@components/debug/toolRenders/goal/GoalToolRender').then((module) => ({
-    default: module.GoalToolRender,
   }))
 )
 
@@ -161,6 +171,7 @@ export interface ChatConversationPaneProps {
     options?: { userActionCardResults?: UserActionCardResult[] }
   ) => void
   onSubmitInput?: (answer: string) => void | Promise<void>
+  onContinueGoal?: (input: string) => unknown | Promise<unknown>
   onRewindToMessage?: (messageId: string, options?: { restoreFiles?: boolean }) => Promise<void>
   onTranslateThinkingBlock?: (request: {
     messageId: string
@@ -227,6 +238,7 @@ export function ChatConversationPane({
   onReviewFileChanges,
   onResolveConfirmation,
   onSubmitInput,
+  onContinueGoal,
   onRewindToMessage,
   onTranslateThinkingBlock,
   onDismissStickyDockItem,
@@ -262,6 +274,9 @@ export function ChatConversationPane({
   // 单一交互状态：等待交互优先于流式标记（isStreaming 残留不再被当作运行中）。
   const interactionState = resolveChatInteractionState(isStreaming, runtime.status)
   const isRunActive = isChatInteractionRunActive(interactionState)
+  const [goalLifecycleArtifact, setGoalLifecycleArtifact] =
+    useState<Nullable<ActiveContextArtifact>>(null)
+  const [goalLifecycleBusy, setGoalLifecycleBusy] = useState(false)
 
   const liveStatusResetKey = [sessionId, runtime.lastRunStartedAt ?? ''].join(':')
   const displayedLiveTraceSummary = useQueuedLiveStatusText(
@@ -298,6 +313,87 @@ export function ChatConversationPane({
 
     return [...activeUserActionCardIds, ...stickyUserActionCardIds]
   }, [activeUserActionCardIds, stickyUserActionCardIds])
+
+  const refreshGoalLifecycle = useCallback(async (): Promise<void> => {
+    try {
+      const result = await rendererIpc.chat.getGoalLifecycle({ sessionId })
+      if (result.ok) {
+        setGoalLifecycleArtifact(result.data.goal)
+      }
+    } catch (error) {
+      log.warn('读取目标生命周期状态失败', { error, sessionId })
+    }
+  }, [sessionId])
+
+  useEffect(() => {
+    let active = true
+    void rendererIpc.chat
+      .getGoalLifecycle({ sessionId })
+      .then((result) => {
+        if (active && result.ok) {
+          setGoalLifecycleArtifact(result.data.goal)
+        }
+      })
+      .catch((error) => {
+        if (active) {
+          log.warn('刷新目标生命周期状态失败', { error, sessionId })
+        }
+      })
+
+    return () => {
+      active = false
+    }
+  }, [sessionId, messages.length, runtime.lastRunFinishedAt, runtime.status])
+
+  const goalDockModel = useMemo(
+    () => (goalLifecycleArtifact ? buildGoalDockViewModel(goalLifecycleArtifact) : null),
+    [goalLifecycleArtifact]
+  )
+
+  const handleGoalLifecycleAction = useCallback(
+    async (action: ChatGoalLifecycleAction): Promise<boolean> => {
+      if (goalLifecycleBusy) return false
+      setGoalLifecycleBusy(true)
+      try {
+        const result = await rendererIpc.chat.updateGoalLifecycle({ sessionId, action })
+        if (result.ok) {
+          setGoalLifecycleArtifact(action === 'remove' ? null : result.data.goal)
+          return true
+        }
+        await refreshGoalLifecycle()
+        return false
+      } catch (error) {
+        log.warn('更新目标生命周期状态失败', { action, error, sessionId })
+        await refreshGoalLifecycle()
+        return false
+      } finally {
+        setGoalLifecycleBusy(false)
+      }
+    },
+    [goalLifecycleBusy, refreshGoalLifecycle, sessionId]
+  )
+
+  const handleContinueGoal = useCallback(async (): Promise<void> => {
+    const resumed = await handleGoalLifecycleAction('resume')
+    if (!resumed) return
+
+    const guidance = t('chat.goalDockContinueGuidance')
+    if (!isRunActive) {
+      await onContinueGoal?.(guidance)
+      return
+    }
+
+    try {
+      await rendererIpc.chat.provideExecutionGuidance({
+        sessionId,
+        message: buildGoalContinueGuidanceMessage(guidance),
+      })
+    } catch (error) {
+      log.warn('发送目标继续引导失败', { error, sessionId })
+      await refreshGoalLifecycle()
+    }
+  }, [handleGoalLifecycleAction, isRunActive, onContinueGoal, refreshGoalLifecycle, sessionId, t])
+
   const canRewindToMessage = interactionState === 'idle'
   const inlineNotice = shouldHideInlineNoticeForAwaitingInteraction
     ? null
@@ -370,9 +466,9 @@ export function ChatConversationPane({
     activeDockPlanBlock,
     () => `plan-update:${activeDockPlanBlock!.toolCallId}`
   )
-  const activeDockGoalItemId = optionalWhenLazy(
-    activeDockGoalBlock,
-    () => `goal-update:${activeDockGoalBlock!.toolCallId}`
+  const goalLifecycleDockItemId = optionalWhenLazy(
+    goalDockModel,
+    () => `goal-lifecycle:${goalDockModel!.id}:${goalDockModel!.status}`
   )
   const preflightDockItemId = optionalWhenLazy(
     preflightUserActionCard,
@@ -381,13 +477,19 @@ export function ChatConversationPane({
   const activeDockPlanRevealKey = optionalWhenLazy(activeDockPlanBlock, () =>
     getPlanToolBlockSignature(activeDockPlanBlock!)
   )
-  const activeDockGoalRevealKey = optionalWhenLazy(activeDockGoalBlock, () =>
-    getGoalToolBlockSignature(activeDockGoalBlock!)
+  const goalLifecycleRevealKey = optionalWhenLazy(goalDockModel, () =>
+    [
+      goalDockModel!.id,
+      goalDockModel!.status,
+      goalDockModel!.updatedAt,
+      goalDockModel!.blockedAuditTurns,
+    ].join(':')
   )
   const activeDockStatusSpotlightItemIds = useMemo(
-    () => [activeDockGoalItemId, activeDockPlanItemId].filter(isPresent),
-    [activeDockGoalItemId, activeDockPlanItemId]
+    () => [goalLifecycleDockItemId, activeDockPlanItemId].filter(isPresent),
+    [activeDockPlanItemId, goalLifecycleDockItemId]
   )
+  const hideGoalToolBlocks = !!goalDockModel || !!activeDockGoalBlock
   const inlineNoticeMessageId = activeAssistantMessageId ?? fallbackAssistantMessageId
   const stickyDockItems = useMemo<SessionStickyDockItem[]>(() => {
     const dockItems: SessionStickyDockItem[] = []
@@ -464,14 +566,17 @@ export function ChatConversationPane({
       })
     }
 
-    if (activeDockGoalBlock && activeDockGoalItemId) {
+    if (goalDockModel && goalLifecycleDockItemId) {
       dockItems.push({
-        id: activeDockGoalItemId,
-        createdAt: activeDockGoalBlock.finishedAt ?? activeDockGoalBlock.startedAt,
+        id: goalLifecycleDockItemId,
+        createdAt: goalDockModel.updatedAt,
         content: (
-          <Suspense fallback={null}>
-            <LazyGoalToolRender block={activeDockGoalBlock} compact variant="plain" />
-          </Suspense>
+          <GoalDockCard
+            model={goalDockModel}
+            busy={goalLifecycleBusy}
+            onAction={handleGoalLifecycleAction}
+            onContinue={handleContinueGoal}
+          />
         ),
       })
     }
@@ -490,10 +595,13 @@ export function ChatConversationPane({
 
     return dockItems
   }, [
-    activeDockGoalBlock,
-    activeDockGoalItemId,
     activeDockPlanBlock,
     activeDockPlanItemId,
+    goalDockModel,
+    goalLifecycleBusy,
+    goalLifecycleDockItemId,
+    handleContinueGoal,
+    handleGoalLifecycleAction,
     onDismissStickyDockItem,
     onResolvePreflightUserActionCard,
     preflightDockItemId,
@@ -606,7 +714,7 @@ export function ChatConversationPane({
               variant={variant}
               items={stickyDockItems}
               autoRevealKey={
-                preflightDockItemId ?? activeDockGoalRevealKey ?? activeDockPlanRevealKey
+                preflightDockItemId ?? goalLifecycleRevealKey ?? activeDockPlanRevealKey
               }
               autoRevealDurationMs={2000}
               spotlightItemIds={
@@ -629,7 +737,7 @@ export function ChatConversationPane({
               getInlineNotice={getTranscriptInlineNotice}
               inlineNoticeRuntimeSource={inlineNoticeRuntimeSource}
               showToolDetails
-              hideGoalToolBlocks={!!activeDockGoalBlock}
+              hideGoalToolBlocks={hideGoalToolBlocks}
               hidePlanToolBlocks={!!activeDockPlanBlock}
               planUpdateIndexByToolCallId={planUpdateIndexByToolCallId}
               latestPlanUpdateToolCallId={latestPlanUpdateToolCallId}
@@ -662,7 +770,7 @@ export function ChatConversationPane({
                 inlineNotice={inlineNotice}
                 inlineNoticeRuntimeSource={inlineNoticeRuntimeSource}
                 showToolDetails
-                hideGoalToolBlocks={!!activeDockGoalBlock}
+                hideGoalToolBlocks={hideGoalToolBlocks}
                 hidePlanToolBlocks={!!activeDockPlanBlock}
                 planUpdateIndexByToolCallId={planUpdateIndexByToolCallId}
                 latestPlanUpdateToolCallId={latestPlanUpdateToolCallId}

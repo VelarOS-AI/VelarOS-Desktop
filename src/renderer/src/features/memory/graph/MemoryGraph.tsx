@@ -241,9 +241,11 @@ export function MemoryGraph({
       chatEndRef={chat.chatEndRef}
       composerRef={chat.composerRef}
       placeholder={chat.placeholder}
+      isChatCollapsed={chat.isChatCollapsed}
       isChatExpanded={chat.isChatExpanded}
       hasChatActivity={chat.hasChatActivity}
       sessionReady={chat.sessionReady}
+      onChatExpandedChange={chat.setChatExpanded}
       onSend={() => {
         void chat.sendChatMessage()
       }}

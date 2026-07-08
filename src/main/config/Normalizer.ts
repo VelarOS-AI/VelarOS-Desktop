@@ -13,7 +13,6 @@ import {
   OllamaProviderId,
   resolveOllamaBaseURL,
   resolveOllamaChatModel,
-  resolveOllamaEmbeddingModel,
 } from '@velaros/core/constants/localModelEnv'
 import {
   createDefaultTeamModelMatrix,
@@ -439,15 +438,11 @@ class ConfigNormalizer {
     input: PersistedMemoryEmbeddingConfigInput
   ): SystemConfig['memoryEmbedding'] {
     const raw = input?.provider?.trim()
-    const envModel = resolveOllamaEmbeddingModel()
-    const model =
-      input?.model?.trim() ||
-      (raw === OllamaProviderId || (!raw && envModel) ? envModel : '') ||
-      DefaultSystemConfig.memoryEmbedding.model
+    const model = input?.model?.trim() || DefaultSystemConfig.memoryEmbedding.model
     const fallback = DefaultSystemConfig.memoryEmbedding.provider
-    if (!raw) return { provider: envModel ? OllamaProviderId : fallback, model }
+    if (!raw) return { provider: fallback, model }
 
-    if (raw === 'auto' || raw === 'chat-config') return { provider: raw, model }
+    if (raw === 'auto' || raw === 'chat-config') return { provider: fallback, model }
 
     if (KnownProviderIds.has(raw as ChatProviderId))
       return { provider: raw as ChatProviderId, model }
@@ -521,6 +516,13 @@ class ConfigNormalizer {
   private normalizeAdvancedRuntimeConfig(
     input: PersistedAdvancedRuntimeConfigInput
   ): SystemConfig['advancedRuntime'] {
+    const systemNotificationsPermissionStatus = this.resolveSystemNotificationPermissionStatus(
+      input?.systemNotificationsPermissionStatus
+    )
+    const requestedSystemNotificationsEnabled = isBoolean(input?.systemNotificationsEnabled)
+      ? input.systemNotificationsEnabled
+      : DefaultSystemConfig.advancedRuntime.systemNotificationsEnabled
+
     return {
       runProfileOverride: resolveRunProfileSelectionId(
         input?.runProfileOverride,
@@ -534,13 +536,16 @@ class ConfigNormalizer {
       workspaceSandboxEnabled: isBoolean(input?.workspaceSandboxEnabled)
         ? input.workspaceSandboxEnabled
         : DefaultSystemConfig.advancedRuntime.workspaceSandboxEnabled,
+      systemNotificationsEnabled:
+        requestedSystemNotificationsEnabled && systemNotificationsPermissionStatus === 'granted',
+      systemNotificationsPermissionStatus,
       permissionConfirmationMode: this.resolvePermissionConfirmationMode(input),
     }
   }
 
   /** 子智能体并发上限：整数并夹在 [1,16]，非法值回退默认。 */
   private resolveMaxConcurrentSubAgents(value: unknown): number {
-    if (typeof value !== 'number' || !Number.isFinite(value)) return DefaultSystemConfig.advancedRuntime.maxConcurrentSubAgents
+    if (!isFiniteNumber(value)) return DefaultSystemConfig.advancedRuntime.maxConcurrentSubAgents
     return Math.min(Math.max(Math.floor(value), 1), 16)
   }
 
@@ -566,6 +571,19 @@ class ConfigNormalizer {
     }
 
     return DefaultSystemConfig.advancedRuntime.permissionConfirmationMode
+  }
+
+  private resolveSystemNotificationPermissionStatus(
+    value: unknown
+  ): SystemConfig['advancedRuntime']['systemNotificationsPermissionStatus'] {
+    switch (value) {
+      case 'granted':
+      case 'denied':
+      case 'unknown':
+        return value
+      default:
+        return DefaultSystemConfig.advancedRuntime.systemNotificationsPermissionStatus
+    }
   }
 
   /** 过滤空字符串并去重。 */

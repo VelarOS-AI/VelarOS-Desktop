@@ -61,9 +61,8 @@ class ModelService {
     const { provider } = request
 
     const manifest = getModelProviderManifest(provider)
-    if (manifest.validationKind === 'provider-script') {
+    if (manifest.validationKind === 'provider-script')
       return this.listProviderScriptModels(request, fetchedAt)
-    }
 
     if (this.canListRemoteProviderModels(manifest.validationKind)) {
       const baseURL = resolveChatBaseURL({
@@ -157,12 +156,11 @@ class ModelService {
       }
     }
 
-    if (manifest.validationKind === 'provider-script') {
+    if (manifest.validationKind === 'provider-script')
       return providerScriptRegistry.validateProviderRuntime({
         ...request,
         baseURL,
       })
-    }
 
     // 其他 provider 统一构造一个轻量 GET 请求检查鉴权和 endpoint。
     const validationRequest = this.createProviderValidationRequest(

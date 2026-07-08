@@ -64,7 +64,7 @@ function EmbeddingModelSettingsCardImpl({
         </div>
       </SettingsRow>
 
-      {providerSelection !== 'auto' && (
+      {providerSelection !== 'airjelly' && (
         <SettingsRow title={copy.embeddingModelLabel} description={copy.embeddingModelHint}>
           <div className={styles.controlAnchor}>
             <Input

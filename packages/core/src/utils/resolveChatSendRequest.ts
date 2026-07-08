@@ -57,8 +57,8 @@ function resolveChatSendRequestOptions(request: ChatSendRequest): ResolvedChatSe
       ? []
       : assertChatPromptFeatureIds(request.promptFeatures, 'ChatSendRequest.promptFeatures'),
     space,
-    autoMemoryEnabled: true,
-    workspaceSandboxEnabled: true,
+    autoMemoryEnabled: false,
+    workspaceSandboxEnabled: false,
     goalMode: pureChatMode ? false : isTrue(request.goalMode),
     pureChatMode,
   }

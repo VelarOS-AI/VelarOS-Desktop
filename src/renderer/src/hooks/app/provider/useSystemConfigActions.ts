@@ -16,6 +16,7 @@ import type {
   SystemDefaultEditorId,
   SystemGitConfig,
   SystemProjectDiscoveryConfig,
+  SystemNotificationPermissionStatus,
   TeamModelMatrix,
   TeamWorkerModelConfig,
   TeamWorkerType,
@@ -274,7 +275,16 @@ export function useSystemConfigActions({
 
   const setAdvancedRuntimeConfig = useCallback(
     async (patch: Partial<SystemAdvancedRuntimeConfig>): Promise<Result<void>> =>
-      persistConfig((current) => ({
+      persistConfig((current) => {
+        const systemNotificationsPermissionStatus = normalizeSystemNotificationPermissionStatus(
+          patch.systemNotificationsPermissionStatus,
+          current.advancedRuntime.systemNotificationsPermissionStatus
+        )
+        const requestedSystemNotificationsEnabled = isBoolean(patch.systemNotificationsEnabled)
+          ? patch.systemNotificationsEnabled
+          : current.advancedRuntime.systemNotificationsEnabled
+
+        return {
           ...current,
           advancedRuntime: {
             ...current.advancedRuntime,
@@ -290,10 +300,15 @@ export function useSystemConfigActions({
             workspaceSandboxEnabled: isBoolean(patch.workspaceSandboxEnabled)
               ? patch.workspaceSandboxEnabled
               : current.advancedRuntime.workspaceSandboxEnabled,
+            systemNotificationsEnabled:
+              requestedSystemNotificationsEnabled &&
+              systemNotificationsPermissionStatus === 'granted',
+            systemNotificationsPermissionStatus,
             permissionConfirmationMode:
               patch.permissionConfirmationMode ?? current.advancedRuntime.permissionConfirmationMode,
           },
-        })),
+        }
+      }),
     [persistConfig]
   )
 
@@ -341,4 +356,18 @@ export function useSystemConfigActions({
 
 function normalizeStringList(values: string[]): string[] {
   return [...new Set(values.map((value) => value.trim()).filter((value) => !!value))]
+}
+
+function normalizeSystemNotificationPermissionStatus(
+  value: unknown,
+  fallback: SystemNotificationPermissionStatus
+): SystemNotificationPermissionStatus {
+  switch (value) {
+    case 'granted':
+    case 'denied':
+    case 'unknown':
+      return value
+    default:
+      return fallback
+  }
 }

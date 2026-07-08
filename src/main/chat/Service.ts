@@ -19,6 +19,8 @@ import type {
   ChatContextRetrievalIndexDiagnostics,
   ChatContextRetrievalIndexDiagnosticsRequest,
   ChatFolderRegistrySnapshot,
+  ChatGetGoalLifecycleRequest,
+  ChatGetGoalLifecycleResponse,
   ChatLoadOlderMessagesRequest,
   ChatLoadOlderMessagesResponse,
   ChatLoadSessionWorkspacePayloadRequest,
@@ -37,6 +39,8 @@ import type {
   ChatSummarizeForHandoffResponse,
   ChatTranslateThinkingRequest,
   ChatTranslateThinkingResponse,
+  ChatUpdateGoalLifecycleRequest,
+  ChatUpdateGoalLifecycleResponse,
   ChatWorkspaceCrewDebugSnapshotRequest,
   ChatWorkspaceCrewEnvelopeRetryRequest,
   ChatWorkspaceCrewInstanceCancelRequest,
@@ -56,6 +60,10 @@ import type {
 } from '@velaros/core/types'
 import type { ChatStreamSnapshotRequest } from '@velaros/core/types'
 import { ChatRuntimeEvents } from '@velaros/core/types'
+import {
+  findCurrentGoalArtifact,
+  goalLifecycleToUpsertInput,
+} from '@velaros/core/utils/goalLifecycle'
 import { TimerScope } from '@velaros/core/utils/TimerScope'
 import { IpcChannel } from '@velaros/ipc'
 import {
@@ -1005,6 +1013,43 @@ class ChatService {
     payload: ChatArchiveActiveContextRequest
   ): Promise<ActiveContextArtifact[]> {
     return this.activeContextStore.archive(payload.sessionId, payload.filter)
+  }
+
+  /** 用户侧更新目标生命周期，并在非恢复动作时停止当前长跑。 */
+  public async handleUpdateGoalLifecycle(
+    window: Nullable<BrowserWindow>,
+    payload: ChatUpdateGoalLifecycleRequest
+  ): Promise<ChatUpdateGoalLifecycleResponse> {
+    const artifacts = await this.activeContextStore.listActive(payload.sessionId, {
+      status: 'all',
+      kinds: ['requirement'],
+    })
+    const goal = findCurrentGoalArtifact(artifacts)
+    if (!goal) {
+      throw new AppError('VALIDATION', 'No goal exists in this session.')
+    }
+
+    const updated = await this.activeContextStore.upsert(
+      payload.sessionId,
+      goalLifecycleToUpsertInput(goal, payload.action)
+    )
+
+    if (payload.action !== 'resume') {
+      this.handleAbort(window, { sessionId: payload.sessionId })
+    }
+
+    return { goal: updated }
+  }
+
+  public async handleGetGoalLifecycle(
+    payload: ChatGetGoalLifecycleRequest
+  ): Promise<ChatGetGoalLifecycleResponse> {
+    const artifacts = await this.activeContextStore.listActive(payload.sessionId, {
+      status: 'all',
+      kinds: ['requirement'],
+    })
+
+    return { goal: findCurrentGoalArtifact(artifacts) }
   }
 
   /** 跨会话关键词搜索，委托 {@link SessionSearchService}。 */

@@ -25,9 +25,11 @@
   --chat-input-toolbar-button-size: var(--ui-icon-button-sm);
   /** 芯片行、文本区、底栏共用，保证左侧与文本起点对齐 */
   --chat-input-content-pad-x: var(--ui-space-control-x);
-  --chat-input-send-idle: var(--status-blue-muted);
-  --chat-input-send-hover: var(--status-blue);
-  --chat-input-send-disabled: var(--status-blue-selection-bg);
+  --chat-input-send-active: var(--primary);
+  --chat-input-send-hover: color-mix(in srgb, var(--primary) 86%, var(--foreground) 14%);
+  --chat-input-send-submitting: color-mix(in srgb, var(--primary) 78%, var(--background) 22%);
+  --chat-input-send-disabled: rgba(var(--primary-rgb), 0.16);
+  --chat-input-send-disabled-fg: color-mix(in srgb, var(--primary) 72%, var(--foreground) 28%);
   --chat-input-stop-bg: var(--background-muted);
   --chat-input-stop-surface-hover: color-mix(
     in srgb,
@@ -1410,15 +1412,15 @@
 
 .sendButton.active {
   color: var(--primary-foreground);
-  background: var(--foreground);
+  background: var(--chat-input-send-active);
   border-color: transparent;
-  box-shadow: none;
+  box-shadow: 0 8px 18px rgba(var(--primary-rgb), 0.18);
 }
 
 .toolbarRight .sendButton.active:global(.velar-button-size-icon),
 .toolbarRight .sendButton.active:global(.velar-button-size-icon-sm) {
   border-radius: var(--ui-radius-round);
-  background: var(--foreground);
+  background: var(--chat-input-send-active);
   border-color: transparent;
   color: var(--primary-foreground);
 }
@@ -1426,15 +1428,16 @@
 .toolbarRight .sendButton.active:hover:not(:disabled),
 .toolbarRight .sendButton.active:global(.velar-button-size-icon:hover:not(:disabled)),
 .toolbarRight .sendButton.active:global(.velar-button-size-icon-sm:hover:not(:disabled)) {
-  background: var(--chat-input-stop-hover);
+  background: var(--chat-input-send-hover);
   border-color: transparent;
   color: var(--primary-foreground);
+  box-shadow: 0 8px 20px rgba(var(--primary-rgb), 0.22);
   transform: none;
 }
 
 .sendButton.submitting {
   color: var(--primary-foreground);
-  background: var(--chat-input-send-idle);
+  background: var(--chat-input-send-submitting);
   border-color: transparent;
   cursor: wait;
 }
@@ -1442,13 +1445,13 @@
 .toolbarRight .sendButton.submitting:global(.velar-button-size-icon),
 .toolbarRight .sendButton.submitting:global(.velar-button-size-icon-sm) {
   border-radius: var(--ui-radius-round);
-  background: var(--chat-input-send-idle);
+  background: var(--chat-input-send-submitting);
   border-color: transparent;
   color: var(--primary-foreground);
 }
 
 .sendButton.disabled {
-  color: var(--primary-foreground);
+  color: var(--chat-input-send-disabled-fg);
   background: var(--chat-input-send-disabled);
   border-color: transparent;
   cursor: default;
@@ -1459,12 +1462,12 @@
   border-radius: var(--ui-radius-round);
   background: var(--chat-input-send-disabled);
   border-color: transparent;
-  color: var(--primary-foreground);
+  color: var(--chat-input-send-disabled-fg);
 }
 
 .sendButton.disabled:hover:not(:disabled) {
   background: var(--chat-input-send-disabled);
-  color: var(--primary-foreground);
+  color: var(--chat-input-send-disabled-fg);
   transform: none;
 }
 

@@ -20,6 +20,7 @@ export interface KernelBackgroundJobManagerOptions {
   terminalJobLimit?: number
   outputMaxChars?: number
   outputStore?: KernelBackgroundJobOutputStore
+  onTerminal?: (job: KernelBackgroundJob) => void
 }
 
 export interface KernelBackgroundJob {
@@ -107,6 +108,7 @@ class KernelBackgroundJobManager {
   private readonly terminalJobLimit: number
   private readonly outputMaxChars: number
   private readonly outputStore: LooseOptional<KernelBackgroundJobOutputStore>
+  private readonly onTerminal: LooseOptional<(job: KernelBackgroundJob) => void>
   private nextId = 1
 
   constructor(options: KernelBackgroundJobManagerOptions = {}) {
@@ -120,6 +122,7 @@ class KernelBackgroundJobManager {
         ? Math.floor(outputMaxChars)
         : DefaultOutputMaxChars
     this.outputStore = options.outputStore
+    this.onTerminal = options.onTerminal
   }
 
   public start(input: StartKernelBackgroundJobInput): KernelBackgroundJob {
@@ -407,8 +410,22 @@ class KernelBackgroundJobManager {
     this.cancelHandlerByJob.delete(job.id)
     this.notifyWaiters()
     const finished = cloneJob(job)
+    this.notifyTerminal(finished)
     this.pruneTerminalJobs()
     return finished
+  }
+
+  private notifyTerminal(job: KernelBackgroundJob): void {
+    if (!this.onTerminal) return
+
+    try {
+      this.onTerminal(cloneJob(job))
+    } catch (error) {
+      logRuntime.tag('KernelBackgroundJobManager').warn('background job terminal listener failed', {
+        jobId: job.id,
+        error,
+      })
+    }
   }
 
   private cancelJob(job: KernelBackgroundJob, now: number): void {

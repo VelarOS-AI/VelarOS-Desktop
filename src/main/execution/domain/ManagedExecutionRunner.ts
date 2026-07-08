@@ -56,7 +56,7 @@ interface RunManagedExecutionParams {
 }
 
 interface ManagedExecutionRunnerDependencies {
-  log: Pick<Logger, 'info'>
+  log: Pick<Logger, 'info' | 'warn'>
   records: ExecutionRecords
   sourceSessionGuard: SourceSessionGuard
   store: ExecutionStore
@@ -78,6 +78,7 @@ interface ManagedExecutionRunnerDependencies {
   consumeExecutionGuidance: (executionId: string) => Nullable<ModelMessage>
   clearExecutionGuidance: (executionId: string) => void
   isTerminalStatus: (status: ExecutionRecord['status']) => boolean
+  notifyTerminalExecution?: (execution: ExecutionRecord) => void
 }
 
 /**
@@ -218,6 +219,9 @@ class ManagedExecutionRunner {
         status: latest.status,
         durationMs: Date.now() - startedAt,
       })
+      if (isTerminalStatus(latest.status)) {
+        this.notifyTerminalExecution(latest)
+      }
       // generation 防止旧执行 finally 把新执行的 session guard 清掉。
       sourceSessionGuard.finish(sourceScopeId, generation)
       clearExecutionGuidance(execution.id)
@@ -228,6 +232,20 @@ class ManagedExecutionRunner {
     }
 
     return getExecution(execution.id)
+  }
+
+  private notifyTerminalExecution(execution: ExecutionRecord): void {
+    const notifyTerminalExecution = this.dependencies.notifyTerminalExecution
+    if (!notifyTerminalExecution) return
+
+    try {
+      notifyTerminalExecution(execution)
+    } catch (error) {
+      this.dependencies.log.warn('managed execution terminal notification failed', {
+        executionId: execution.id,
+        error: AppError.getMessage(error),
+      })
+    }
   }
 
   private registerCollaborationActor(input: {

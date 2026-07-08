@@ -63,6 +63,8 @@ type MessageContentBlockRenderContext = {
   onOpenWorkspacePath?: (path: string) => unknown
   activeUserActionCardIds?: readonly string[]
   onResolveUserActionCard?: (request: UserActionCardResult) => void | Promise<void>
+  consumedScheduledTaskProposalIds?: ReadonlySet<string>
+  onScheduledTaskProposalConsumed?: (proposalId: string) => void
   onTranslateThinkingBlock?: (request: {
     messageId: string
     blockIndex: number
@@ -96,6 +98,8 @@ interface MessageContentBlockProps {
   onOpenWorkspacePath?: (path: string) => unknown
   activeUserActionCardIds?: readonly string[]
   onResolveUserActionCard?: (request: UserActionCardResult) => void | Promise<void>
+  consumedScheduledTaskProposalIds?: ReadonlySet<string>
+  onScheduledTaskProposalConsumed?: (proposalId: string) => void
   onTranslateThinkingBlock?: (request: {
     messageId: string
     blockIndex: number
@@ -200,11 +204,17 @@ const STRUCTURED_BLOCK_RENDERERS = {
   'memory-save-card': (block) => (
     <MemorySaveCard block={block as Extract<ContentBlock, { type: 'memory-save-card' }>} />
   ),
-  'scheduled-task-proposal': (block) => (
-    <ScheduledTaskProposalCard
-      block={block as Extract<ContentBlock, { type: 'scheduled-task-proposal' }>}
-    />
-  ),
+  'scheduled-task-proposal': (block, ctx) => {
+    const proposalBlock = block as Extract<ContentBlock, { type: 'scheduled-task-proposal' }>
+
+    return (
+      <ScheduledTaskProposalCard
+        block={proposalBlock}
+        consumed={!!ctx.consumedScheduledTaskProposalIds?.has(proposalBlock.proposal.id)}
+        onConsumed={ctx.onScheduledTaskProposalConsumed}
+      />
+    )
+  },
 } satisfies Record<Exclude<ContentBlock['type'], 'text'>, StructuredBlockRenderer>
 
 function getStructuredBlockRenderer(blockType: string): Nullable<StructuredBlockRenderer> {
@@ -293,6 +303,8 @@ function MessageContentBlockInner({
   onOpenWorkspacePath,
   activeUserActionCardIds,
   onResolveUserActionCard,
+  consumedScheduledTaskProposalIds,
+  onScheduledTaskProposalConsumed,
   onTranslateThinkingBlock,
   streamingTextRevealSegmentKey,
   streamingThinkingSegmentKey,
@@ -316,6 +328,8 @@ function MessageContentBlockInner({
       onOpenBrowserLink,
       activeUserActionCardIds,
       onResolveUserActionCard,
+      consumedScheduledTaskProposalIds,
+      onScheduledTaskProposalConsumed,
       onTranslateThinkingBlock,
       streamingThinkingSegmentKey,
       onStreamingThinkingRevealStateChange,
@@ -416,6 +430,22 @@ function areUserActionCardBlockPropsEqual(
   )
 }
 
+function isScheduledTaskProposalConsumed(props: Readonly<MessageContentBlockProps>): boolean {
+  const block = props.block as Extract<ContentBlock, { type: 'scheduled-task-proposal' }>
+
+  return !!props.consumedScheduledTaskProposalIds?.has(block.proposal.id)
+}
+
+function areScheduledTaskProposalBlockPropsEqual(
+  prev: Readonly<MessageContentBlockProps>,
+  next: Readonly<MessageContentBlockProps>
+): boolean {
+  return (
+    isScheduledTaskProposalConsumed(prev) === isScheduledTaskProposalConsumed(next) &&
+    prev.onScheduledTaskProposalConsumed === next.onScheduledTaskProposalConsumed
+  )
+}
+
 function areMessageContentBlockPropsEqual(
   prev: Readonly<MessageContentBlockProps>,
   next: Readonly<MessageContentBlockProps>
@@ -437,8 +467,9 @@ function areMessageContentBlockPropsEqual(
     case 'capability-auto-approval':
     case 'workspace-auto-approval':
     case 'memory-save-card':
-    case 'scheduled-task-proposal':
       return true
+    case 'scheduled-task-proposal':
+      return areScheduledTaskProposalBlockPropsEqual(prev, next)
   }
 }
 

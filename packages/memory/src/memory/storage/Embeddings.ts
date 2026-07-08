@@ -2,7 +2,6 @@ import {
   getModelProviderManifest,
   normalizeChatBaseURLValue,
 } from '@velaros/core/constants/chat'
-import { MemoryConfig } from '@velaros/core/constants/storage'
 import { AppError } from '@velaros/core/error'
 import { logRuntime } from '@velaros/core/logger'
 import type {
@@ -185,7 +184,7 @@ class Embeddings {
     const model = requestedModel.trim()
     if (!model.isBlank) return model
 
-    return MemoryConfig.DEFAULT_EMBEDDING_MODEL
+    throw new AppError('VALIDATION', '请先配置向量模型；非 AirJelly 供应商不会自动回退。')
   }
 }
 

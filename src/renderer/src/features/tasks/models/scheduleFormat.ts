@@ -204,18 +204,26 @@ export function proposalToScheduleDraft(proposal: ScheduledTaskProposal): {
   initialNlInput: string
 } {
   const base = defaultScheduleFormDraft()
-  const timezone = proposal.timezone?.trim() || base.timezone
-  if (!proposal.rrule?.trim().isBlank)
+  const timezone = trimNullableStringToNonBlank(proposal.timezone) ?? base.timezone
+  const rrule = trimNullableStringToNonBlank(proposal.rrule)
+  const scheduleText = trimNullableStringToNonBlank(proposal.scheduleText)
+  if (isPresent(rrule))
     return {
-      draft: { ...base, kind: 'rrule', rrule: proposal.rrule!.trim(), timezone },
-      initialNlInput: proposal.scheduleText?.trim() ?? '',
+      draft: { ...base, kind: 'rrule', rrule, timezone },
+      initialNlInput: scheduleText ?? '',
     }
-  if (!proposal.scheduleText?.trim().isBlank)
+  if (isPresent(scheduleText))
     return {
       draft: { ...base, kind: 'rrule', timezone },
-      initialNlInput: proposal.scheduleText!.trim(),
+      initialNlInput: scheduleText,
     }
   return { draft: base, initialNlInput: '' }
+}
+
+function trimNullableStringToNonBlank(value: Nullable<string> | undefined): Nullable<string> {
+  if (!isPresent(value)) return null
+  const trimmed = value.trim()
+  return trimmed.isBlank ? null : trimmed
 }
 
 /** 表单草稿转换为持久化 schedule；调用方负责保证草稿数值已校验。 */

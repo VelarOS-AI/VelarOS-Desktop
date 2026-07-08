@@ -114,7 +114,7 @@ export function SidebarSessionSearchDialog({
         return
       }
 
-      onSelectSession(view.group.sessionId)
+      onSelectSession(view.group.folderId, view.group.sessionId)
       onNavigateChat()
       onOpenChange(false)
     },
@@ -122,11 +122,11 @@ export function SidebarSessionSearchDialog({
   )
 
   // 三种互斥状态：浏览（空查询）/ 搜索中 / 已出结果，避免“搜索中”与列表同时呈现。
-  const mode: 'browse' | 'searching' | 'results' = !hasContentQuery
-    ? 'browse'
-    : searching
-      ? 'searching'
-      : 'results'
+  const mode: 'browse' | 'searching' | 'results' = searching
+    ? 'searching'
+    : hasContentQuery || !groupedResults.isEmpty
+      ? 'results'
+      : 'browse'
   const showGroupedResults = mode === 'results'
   const showLocalResults = mode === 'browse'
 
@@ -167,7 +167,11 @@ export function SidebarSessionSearchDialog({
             <ul className={styles.sessionSearchList}>
               {groupedResults.map((view) => {
                 const session = view.session
-                const active = view.group.sessionId === activeSessionId
+                const active = session
+                  ? session.id === activeSessionId &&
+                    session.memberSessionId === activeMemberSessionId
+                  : view.group.folderId === activeSessionId &&
+                    view.group.sessionId === activeMemberSessionId
                 const createdAt = formatSessionSearchTime(locale, view.group.createdAt)
                 const updatedAt = formatSessionSearchTime(locale, view.group.updatedAt)
                 const timeRange = `${createdAt} - ${updatedAt}`
@@ -187,7 +191,7 @@ export function SidebarSessionSearchDialog({
                     >
                       <SidebarSessionWorkspaceIcon
                         space={session?.workspaceSpace ?? WorkspaceSpaceKind.Project}
-                        running={session?.isStreaming ?? false}
+                        running={!!session?.isStreaming}
                       />
                       <span className={styles.sessionSearchResultContent}>
                         <span className={styles.sessionSearchResultBody}>

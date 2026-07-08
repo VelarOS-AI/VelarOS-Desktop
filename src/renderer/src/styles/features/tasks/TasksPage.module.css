@@ -212,6 +212,18 @@
   @apply flex min-h-0 min-w-0 flex-1 flex-col gap-6;
 }
 
+.taskReplayHeader {
+  @apply flex min-w-0 items-center justify-between gap-3;
+}
+
+.taskReplayHeaderRight {
+  @apply flex min-w-0 flex-1 items-center justify-end gap-2;
+}
+
+.taskReplayTitle {
+  @apply min-w-0 truncate text-right text-sm font-semibold text-foreground;
+}
+
 .taskReplayBody {
   @apply flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden;
 }
@@ -396,6 +408,12 @@
 
 .scheduledTaskComposerDialogBody .scheduledTaskComposerPrompt {
   @apply min-h-0 flex-1;
+}
+
+.scheduledTaskComposerPrompt:global(.velar-textarea:hover),
+.scheduledTaskComposerPrompt:global(.velar-textarea:focus-visible) {
+  background: transparent;
+  box-shadow: none;
 }
 
 .scheduledTaskComposerPrompt:focus-visible {
@@ -699,6 +717,35 @@
   @apply mt-2 flex flex-col gap-3;
 }
 
+.scheduledTaskProposalCard:global(.velar-action-card) {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr);
+  align-items: start;
+  gap: 0 var(--ui-space-3);
+}
+
+.scheduledTaskProposalCard :global(.velar-action-card-icon) {
+  grid-column: 1;
+  grid-row: 1 / span 2;
+}
+
+.scheduledTaskProposalCardBody:global(.velar-action-card-body),
+.scheduledTaskProposalCardBody :global(.velar-action-card-main) {
+  display: contents;
+}
+
+.scheduledTaskProposalCardBody :global(.velar-action-card-title),
+.scheduledTaskProposalCardBody :global(.velar-action-card-description) {
+  grid-column: 2;
+  min-width: 0;
+}
+
+.scheduledTaskProposalCardBody :global(.velar-action-card-content) {
+  grid-column: 1 / -1;
+  width: 100%;
+  margin-top: 14px;
+}
+
 .scheduledTaskToolbarPlaceholder {
   @apply text-muted-foreground;
 }
@@ -708,7 +755,7 @@
 }
 
 .runRow {
-  @apply grid grid-cols-[auto_auto_minmax(0,1fr)] items-center gap-2 text-xs text-muted-foreground;
+  @apply grid grid-cols-[auto_auto_auto_minmax(0,1fr)] items-center gap-2 text-xs text-muted-foreground;
 }
 
 .runRowClickable {
@@ -729,6 +776,10 @@
 
 .runHistoryStatusIcon[data-status='skipped'] {
   @apply text-muted-foreground;
+}
+
+.runDuration {
+  @apply whitespace-nowrap text-foreground/70;
 }
 
 .runDetail {

@@ -62,6 +62,10 @@ export interface ProcessedActivitySummaryBoundarySignalOptions {
   runMarker?: LooseOptional<Pick<ChatMessageRunMarker, 'status' | 'turnKind'>>
 }
 
+export interface ProcessedActivityDisclosurePlacementOptions {
+  consumedScheduledTaskProposalIds?: ReadonlySet<string>
+}
+
 export interface AssistantGeneratedArtifactsVisibilityOptions {
   isStreaming: boolean
   runMarker?: LooseOptional<Pick<ChatMessageRunMarker, 'status'>>
@@ -272,6 +276,20 @@ export function hasVisibleSegmentContent(segment: ToolRenderSegment): boolean {
     default:
       return false
   }
+}
+
+export function shouldRenderSegmentOutsideProcessedActivityDisclosure(
+  segment: MessageRenderSegment,
+  options: ProcessedActivityDisclosurePlacementOptions = {}
+): boolean {
+  if (segment.kind !== 'segment') return false
+  if (segment.segment.kind !== 'block') return false
+
+  const { block } = segment.segment
+  if (block.type === 'scheduled-task-proposal')
+    return !options.consumedScheduledTaskProposalIds?.has(block.proposal.id)
+
+  return block.type === 'tool-call' && isToolActivitySummaryExcludedToolCall(block)
 }
 
 function findLastVisibleToolRenderSegment(

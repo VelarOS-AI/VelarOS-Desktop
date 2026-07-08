@@ -11,15 +11,26 @@
   padding-inline: 8px 7px;
 }
 
+.trigger:global(.velar-button-variant-outline) {
+  color: var(--foreground);
+  background: var(--control-themed-bg);
+  border-color: transparent;
+  box-shadow: 0 8px 18px rgba(var(--primary-rgb), 0.08);
+}
+
 .trigger:global(.velar-button):hover {
+  color: var(--foreground);
+  background: var(--control-themed-hover-bg);
   transform: none;
 }
 
 .trigger[data-state='open'] {
-  border-color: rgba(var(--status-blue-rgb), 0.24);
+  color: var(--foreground);
+  background: var(--control-themed-open-bg);
+  border-color: transparent;
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.75),
-    0 0 0 4px rgba(var(--status-blue-rgb), 0.08);
+    inset 0 1px 0 rgba(255, 255, 255, 0.42),
+    0 0 0 4px rgba(var(--primary-rgb), 0.1);
 }
 
 .swatchFrame {
@@ -68,7 +79,7 @@
 
 .caret {
   flex: 0 0 auto;
-  color: var(--foreground-tertiary);
+  color: color-mix(in srgb, var(--primary) 72%, var(--foreground-tertiary));
 }
 
 .popover {

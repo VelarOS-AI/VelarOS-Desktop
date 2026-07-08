@@ -85,6 +85,66 @@ function formatCommand(command: string, formatter?: PathDisplayFormatter): strin
   return formatter ? formatter(command) : command
 }
 
+const SensitiveCliArgNames = new Set([
+  'api-key',
+  'apikey',
+  'auth-token',
+  'authorization',
+  'bearer',
+  'client-secret',
+  'password',
+  'passwd',
+  'private-key',
+  'refresh-token',
+  'secret',
+  'token',
+  'access-token',
+])
+
+function normalizeCliArgFlagName(flag: string): string {
+  return flag.replace(/^-+/u, '').replaceAll('_', '-').toLowerCase()
+}
+
+function isSensitiveCliArgFlag(flag: string): boolean {
+  return SensitiveCliArgNames.has(normalizeCliArgFlagName(flag))
+}
+
+function formatCliArgToken(token: string): string {
+  const normalized = token.trim()
+  if (!/[\s"'\\]/u.test(normalized)) return normalized
+
+  return JSON.stringify(normalized)
+}
+
+function formatCliArgvPreview(argv: string[]): Nullable<string> {
+  if (argv.isEmpty) return null
+
+  const parts: string[] = []
+  let redactNextValue = false
+
+  for (const arg of argv) {
+    if (redactNextValue) {
+      parts.push('[redacted]')
+      redactNextValue = false
+      continue
+    }
+
+    const inlineValueIndex = arg.indexOf('=')
+    if (inlineValueIndex > 0) {
+      const flag = arg.slice(0, inlineValueIndex)
+      if (isSensitiveCliArgFlag(flag)) {
+        parts.push(`${formatCliArgToken(flag)}=[redacted]`)
+        continue
+      }
+    }
+
+    parts.push(formatCliArgToken(arg))
+    if (arg.startsWith('-') && isSensitiveCliArgFlag(arg)) redactNextValue = true
+  }
+
+  return truncateInline(parts.join(' '), 180)
+}
+
 function formatCategory(categoryId: string, locale?: AppLocale): string {
   return locale ? getToolCategoryLabel(categoryId as ToolCategoryId, locale) : categoryId
 }
@@ -131,10 +191,12 @@ function getPrimaryArgPreview(
   if (pathPreview) return pathPreview
 
   const commandPreview = readString(args, 'command')
+  const cliArgvPreview = formatCliArgvPreview(readStringArray(args, 'args'))
   const textPreview = [
     readString(args, 'query'),
     readString(args, 'symbol'),
     commandPreview ? formatCommand(commandPreview, pathFormatter) : null,
+    cliArgvPreview,
     readString(args, 'url'),
     readString(args, 'application'),
     readString(args, 'title'),
@@ -174,10 +236,12 @@ export function getToolDetailItems(
     readString(args, 'toPath'),
   ]
   const commandText = readString(args, 'command')
+  const cliArgvPreview = formatCliArgvPreview(readStringArray(args, 'args'))
   const textValues = [
     readString(args, 'query'),
     readString(args, 'symbol'),
     commandText ? formatCommand(commandText, cwdFormatter) : null,
+    cliArgvPreview,
     readString(args, 'url'),
     readString(args, 'application'),
     readString(args, 'title'),

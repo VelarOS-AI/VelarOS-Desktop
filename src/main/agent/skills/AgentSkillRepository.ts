@@ -157,6 +157,7 @@ class AgentSkillRepository {
     return [...(this.roleSkillIds.get(roleId) ?? [])]
       .map((skillId) => this.skillsById.get(skillId))
       .filter((skill): skill is AgentSkillDefinition => !!skill)
+      .filter((skill) => !isFalse(skill.enabled))
       .filter((skill) => this.isSkillVisibleInWorkspace(skill, workspaceSpace))
       .sort((left, right) => left.priority - right.priority || left.id.localeCompare(right.id))
   }
@@ -211,6 +212,7 @@ class AgentSkillRepository {
       markdown: _markdown,
       skillKind: _skillKind,
       autoInjectPromptFeatures: _autoInjectPromptFeatures,
+      enabled: _enabled,
       workspaceSpaces: _workspaceSpaces,
       ...descriptor
     } = skill

@@ -15,6 +15,28 @@ export interface ThinkingTranslationSettingsCardProps {
   onAutoTranslateThinkingChange: (enabled: boolean) => void
 }
 
+export type ThinkingTranslationSettingsRowProps = Omit<
+  ThinkingTranslationSettingsCardProps,
+  'className'
+>
+
+function ThinkingTranslationSettingsRowImpl({
+  copy,
+  autoTranslateThinking,
+  onAutoTranslateThinkingChange,
+}: ThinkingTranslationSettingsRowProps): ReactElement {
+  return (
+    <SettingsRow title={copy.autoTranslateLabel} description={copy.autoTranslateHint}>
+      <Switch
+        checked={autoTranslateThinking}
+        size="sm"
+        aria-label={copy.autoTranslateLabel}
+        onCheckedChange={onAutoTranslateThinkingChange}
+      />
+    </SettingsRow>
+  )
+}
+
 function ThinkingTranslationSettingsCardImpl({
   className,
   copy,
@@ -26,17 +48,17 @@ function ThinkingTranslationSettingsCardImpl({
       data-business-thinking-translation-settings-card
       className={StyleUtils.cn(className)}
     >
-      <SettingsRow title={copy.autoTranslateLabel} description={copy.autoTranslateHint}>
-        <Switch
-          checked={autoTranslateThinking}
-          size="sm"
-          aria-label={copy.autoTranslateLabel}
-          onCheckedChange={onAutoTranslateThinkingChange}
-        />
-      </SettingsRow>
+      <ThinkingTranslationSettingsRowImpl
+        copy={copy}
+        autoTranslateThinking={autoTranslateThinking}
+        onAutoTranslateThinkingChange={onAutoTranslateThinkingChange}
+      />
     </SettingsCard>
   )
 }
+
+export const ThinkingTranslationSettingsRow = memo(ThinkingTranslationSettingsRowImpl)
+ThinkingTranslationSettingsRow.displayName = 'ThinkingTranslationSettingsRow'
 
 export const ThinkingTranslationSettingsCard = memo(ThinkingTranslationSettingsCardImpl)
 ThinkingTranslationSettingsCard.displayName = 'ThinkingTranslationSettingsCard'

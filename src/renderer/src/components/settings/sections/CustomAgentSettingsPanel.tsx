@@ -60,9 +60,7 @@ function CustomAgentCard(props: {
           <span className={styles.agentMeta}>{agent.baseLabel}</span>
           <span className={styles.agentMeta}>{agent.updatedLabel}</span>
         </div>
-        {agent.description ? (
-          <p className={styles.agentDescription}>{agent.description}</p>
-        ) : null}
+        {agent.description ? <p className={styles.agentDescription}>{agent.description}</p> : null}
       </div>
 
       <div className={styles.agentActions}>
@@ -135,9 +133,7 @@ function CustomAgentMarketCard(props: {
           <h3 className={styles.agentTitle}>{agent.name}</h3>
           <span className={styles.agentMeta}>{agent.versionLabel}</span>
         </div>
-        {agent.description ? (
-          <p className={styles.agentDescription}>{agent.description}</p>
-        ) : null}
+        {agent.description ? <p className={styles.agentDescription}>{agent.description}</p> : null}
         {agent.errorLabel ? <p className={styles.errorText}>{agent.errorLabel}</p> : null}
       </div>
 
@@ -169,16 +165,6 @@ export function CustomAgentSettingsPanel(): ReactElement {
       description={t('settings.agentPageDescription')}
       titleAddon={
         <div className={styles.titleAddons}>
-          <BubbleTooltip content={t('settings.agentImportAction')}>
-            <IconButton
-              label={t('settings.agentImportAction')}
-              variant="ghost"
-              size="icon-sm"
-              onClick={model.importFile}
-            >
-              <UploadSimpleIcon size={17} />
-            </IconButton>
-          </BubbleTooltip>
           <IconButton
             label={t('common.refresh')}
             variant="ghost"
@@ -188,18 +174,38 @@ export function CustomAgentSettingsPanel(): ReactElement {
           >
             <ArrowClockwiseIcon size={17} />
           </IconButton>
-          <Button size="sm" onClick={model.openCreateEditor}>
-            <PlusIcon size={15} />
-            {t('settings.agentCreateAction')}
-          </Button>
         </div>
       }
     >
       <Tabs defaultValue="installed">
-        <TabsList className={styles.tabsList}>
-          <TabsTrigger value="installed">{t('settings.agentTabInstalled')}</TabsTrigger>
-          <TabsTrigger value="market">{t('settings.agentTabMarket')}</TabsTrigger>
-        </TabsList>
+        <div className={styles.tabsToolbar}>
+          <TabsList className={styles.tabsList}>
+            <TabsTrigger value="installed">{t('settings.agentTabInstalled')}</TabsTrigger>
+            <TabsTrigger value="market">{t('settings.agentTabMarket')}</TabsTrigger>
+          </TabsList>
+          <div className={styles.tabsActions}>
+            <BubbleTooltip content={t('settings.agentImportAction')}>
+              <IconButton
+                label={t('settings.agentImportAction')}
+                variant="ghost"
+                size="icon-sm"
+                onClick={model.importFile}
+              >
+                <UploadSimpleIcon size={17} />
+              </IconButton>
+            </BubbleTooltip>
+            <BubbleTooltip content={t('settings.agentCreateAction')}>
+              <IconButton
+                label={t('settings.agentCreateAction')}
+                variant="ghost"
+                size="icon-sm"
+                onClick={model.openCreateEditor}
+              >
+                <PlusIcon size={17} />
+              </IconButton>
+            </BubbleTooltip>
+          </div>
+        </div>
 
         <TabsContent value="installed" className={styles.list}>
           {model.agents.isEmpty ? (

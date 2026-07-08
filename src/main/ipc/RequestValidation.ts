@@ -103,7 +103,7 @@ const ExecutionProvideInputRequestSchema = withSession({
 })
 
 const ExecutionProvideGuidanceRequestSchema = withSession({
-  message: z.string(),
+  message: LooseRecordSchema,
 })
 
 const ExecutionResolveConfirmationRequestSchema = withSession({
@@ -120,6 +120,10 @@ const ExecutionAbortSubAgentWorkerRequestSchema = withSession({
 const ExecutionRelaySubAgentGuidanceRequestSchema = withSession({
   threadId: RequiredStringSchema,
   message: z.string(),
+})
+
+const ChatUpdateGoalLifecycleRequestSchema = withSession({
+  action: z.enum(['resume', 'pause', 'block', 'complete', 'cancel', 'remove']),
 })
 
 const MemoryUpsertRequestSchema = z.looseObject({
@@ -358,6 +362,8 @@ const IpcRequestArgSchemas = {
   [IpcChannel.Chat_ClearWorkspaceCrewSession]: single(ReasonRequestSchema),
   [IpcChannel.Chat_ReconcileWorkspaceCrewSession]: single(ReasonRequestSchema),
   [IpcChannel.Chat_RetryWorkspaceCrewEnvelope]: single(ChatWorkspaceCrewRetryRequestSchema),
+  [IpcChannel.Chat_UpdateGoalLifecycle]: single(ChatUpdateGoalLifecycleRequestSchema),
+  [IpcChannel.Chat_GetGoalLifecycle]: single(SessionRequestSchema),
   [IpcChannel.Chat_SaveSessionState]: single(ChatSaveSessionStateRequestSchema),
   [IpcChannel.Chat_SaveSessionStateSync]: single(ChatSaveSessionStateRequestSchema),
   [IpcChannel.Chat_SaveFolderRegistry]: single(ChatSaveFolderRegistryRequestSchema),

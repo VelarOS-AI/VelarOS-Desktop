@@ -9,7 +9,11 @@ import { VelarSailMark } from '@components/brand'
 import { StyleUtils } from '@utils/style/style.utils'
 import { useI18n } from '@/i18n'
 
-import type { SidebarHeaderControl } from './sidebarSessionList.shared'
+import {
+  getSidebarSessionKeyboardItemId,
+  type SidebarHeaderControl,
+  SidebarSessionKeyboardItemAttribute,
+} from './sidebarSessionList.shared'
 
 import styles from '@/styles/components/shell/Sidebar.module.css'
 
@@ -26,6 +30,12 @@ export function SidebarHeader({ control }: SidebarHeaderProps): ReactElement {
   return (
     <Inline className={styles.header} justify="between">
       <Button
+        {...{
+          [SidebarSessionKeyboardItemAttribute]: getSidebarSessionKeyboardItemId(
+            'header',
+            'brand'
+          ),
+        }}
         variant="ghost"
         size={collapsed ? 'icon-sm' : 'sm'}
         className={cx('brandButton', collapsed && 'collapsed')}
@@ -45,6 +55,14 @@ export function SidebarHeader({ control }: SidebarHeaderProps): ReactElement {
       </Button>
 
       <IconButton
+        {...(!collapsed
+          ? {
+              [SidebarSessionKeyboardItemAttribute]: getSidebarSessionKeyboardItemId(
+                'header',
+                'collapse'
+              ),
+            }
+          : {})}
         label={t('sidebar.collapse')}
         size="icon-sm"
         className={cx('toggleButton', collapsed && 'hidden')}

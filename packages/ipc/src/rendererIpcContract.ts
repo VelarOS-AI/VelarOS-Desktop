@@ -26,6 +26,8 @@ import type {
   ChatContextRetrievalIndexDiagnostics,
   ChatContextRetrievalIndexDiagnosticsRequest,
   ChatFolderRegistrySnapshot,
+  ChatGetGoalLifecycleRequest,
+  ChatGetGoalLifecycleResponse,
   ChatHookProvideGuidanceEvent,
   ChatHookSendTaskEvent,
   ChatLoadOlderMessagesRequest,
@@ -49,12 +51,15 @@ import type {
   ChatSummarizeForHandoffResponse,
   ChatTranslateThinkingRequest,
   ChatTranslateThinkingResponse,
+  ChatUpdateGoalLifecycleRequest,
+  ChatUpdateGoalLifecycleResponse,
   ChatWorkspaceCrewDebugSnapshotChangedEvent,
   ChatWorkspaceCrewDebugSnapshotRequest,
   ChatWorkspaceCrewEnvelopeRetryRequest,
   ChatWorkspaceCrewInstanceCancelRequest,
   ChatWorkspaceCrewSessionClearRequest,
   ChatWorkspaceCrewSessionReconcileRequest,
+  CliConnectorCatalog,
   CustomAgentMarketCatalog,
   CustomSubAgentDescriptor,
   ExecutionAbortSubAgentWorkerRequest,
@@ -98,6 +103,7 @@ import type {
   ScheduledTaskUpdateInput,
   SkillListRequest,
   SkillMarketCatalog,
+  SkillSetEnabledRequest,
   SkillSummary,
   SystemBackgroundTaskQueryOptions,
   SystemBackgroundTaskRecord,
@@ -119,6 +125,7 @@ import type {
   SystemLocalAttachmentFileResult,
   SystemLocalAttachmentFileWriteRequest,
   SystemLocalAttachmentFileWriteResult,
+  SystemNotificationPermissionStatus,
   SystemOpenPathOptions,
   SystemOpenPathResult,
   SystemOverview,
@@ -218,6 +225,8 @@ import type {
   CustomAgentSaveRequest,
   SkillIdRequest,
   SystemInstallAppResourcePluginRequest,
+  SystemInstallCliConnectorRequest,
+  SystemListCliConnectorsRequest,
   SystemSetAppResourcePluginEnabledRequest,
 } from './contracts'
 
@@ -298,6 +307,12 @@ export interface RendererIpcMethodTable {
   archiveActiveContext: (
     request: ChatArchiveActiveContextRequest
   ) => Promise<Result<ActiveContextArtifact[]>>
+  updateGoalLifecycle: (
+    request: ChatUpdateGoalLifecycleRequest
+  ) => Promise<Result<ChatUpdateGoalLifecycleResponse>>
+  getGoalLifecycle: (
+    request: ChatGetGoalLifecycleRequest
+  ) => Promise<Result<ChatGetGoalLifecycleResponse>>
   provideExecutionInput: (request: ExecutionProvideInputRequest) => Promise<void>
   provideExecutionGuidance: (request: ExecutionProvideGuidanceRequest) => Promise<void>
   resolveExecutionConfirmation: (request: ExecutionResolveConfirmationRequest) => Promise<void>
@@ -482,6 +497,7 @@ export interface RendererIpcMethodTable {
   listSkills: (request?: SkillListRequest) => Promise<Result<SkillSummary[]>>
   readSkill: (request: SkillIdRequest) => Promise<Result<string>>
   deleteSkill: (request: SkillIdRequest) => Promise<Result<SkillSummary[]>>
+  setSkillEnabled: (request: SkillSetEnabledRequest) => Promise<Result<SkillSummary[]>>
   importSkillFile: () => Promise<Result<Nullable<SkillSummary>>>
   exportSkillFile: (request: SkillIdRequest) => Promise<Result<boolean>>
   revealSkillInFolder: (request: SkillIdRequest) => Promise<Result<void>>
@@ -506,6 +522,13 @@ export interface RendererIpcMethodTable {
     request: SystemSetAppResourcePluginEnabledRequest
   ) => Promise<Result<AppResourcePluginCatalog>>
   onAppResourcePluginsChanged: (listener: (catalog: AppResourcePluginCatalog) => void) => () => void
+  listCliConnectors: (
+    request?: SystemListCliConnectorsRequest
+  ) => Promise<Result<CliConnectorCatalog>>
+  installCliConnector: (
+    request: SystemInstallCliConnectorRequest
+  ) => Promise<Result<CliConnectorCatalog>>
+  onCliConnectorsChanged: (listener: (catalog: CliConnectorCatalog) => void) => () => void
   listDefaultEditors: () => Promise<Result<SystemDefaultEditorOption[]>>
   getBrowserWorkspaceArtifacts: (
     sessionId: string,
@@ -550,6 +573,7 @@ export interface RendererIpcMethodTable {
   captureWindow: () => Promise<Result<SystemWindowScreenshotResult>>
   relaunchApp: (request?: SystemRelaunchAppRequest) => Promise<Result<void>>
   openMicrophoneSettings: () => Promise<Result<void>>
+  requestSystemNotificationPermission: () => Promise<Result<SystemNotificationPermissionStatus>>
   readLocalAttachmentFile: (
     request: SystemLocalAttachmentFileRequest
   ) => Promise<Result<SystemLocalAttachmentFileResult>>
@@ -719,6 +743,8 @@ export interface RendererIpcApi {
     | 'assessActiveContextGovernance'
     | 'applyActiveContextGovernance'
     | 'archiveActiveContext'
+    | 'updateGoalLifecycle'
+    | 'getGoalLifecycle'
     | 'provideExecutionInput'
     | 'provideExecutionGuidance'
     | 'resolveExecutionConfirmation'
@@ -850,9 +876,13 @@ export interface RendererIpcApi {
     | 'installAppResourcePlugin'
     | 'setAppResourcePluginEnabled'
     | 'onAppResourcePluginsChanged'
+    | 'listCliConnectors'
+    | 'installCliConnector'
+    | 'onCliConnectorsChanged'
     | 'listSkills'
     | 'readSkill'
     | 'deleteSkill'
+    | 'setSkillEnabled'
     | 'importSkillFile'
     | 'exportSkillFile'
     | 'revealSkillInFolder'
@@ -879,11 +909,13 @@ export interface RendererIpcApi {
     | 'refreshShellEnvironment'
     | 'installSystemTool'
     | 'openMicrophoneSettings'
+    | 'requestSystemNotificationPermission'
   >
   skill: RendererIpcMethodPick<
     | 'listSkills'
     | 'readSkill'
     | 'deleteSkill'
+    | 'setSkillEnabled'
     | 'importSkillFile'
     | 'exportSkillFile'
     | 'revealSkillInFolder'

@@ -61,6 +61,8 @@ export const PersistedAdvancedRuntimeConfigSchema = z
     autoMemoryEnabled: z.boolean().optional(),
     maxConcurrentSubAgents: z.number().int().min(1).max(16).optional(),
     workspaceSandboxEnabled: z.boolean().optional(),
+    systemNotificationsEnabled: z.boolean().optional(),
+    systemNotificationsPermissionStatus: z.enum(['granted', 'denied', 'unknown']).optional(),
     permissionConfirmationMode: z.enum(['standard-open', 'never-ask', 'ask-every-time']).optional(),
     /** 旧版 boolean，仅用于 ConfigNormalizer 迁移历史持久化配置。 */
     cautiousPermissionMode: z.boolean().optional(),

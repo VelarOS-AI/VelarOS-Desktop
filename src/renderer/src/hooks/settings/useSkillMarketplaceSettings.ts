@@ -21,7 +21,9 @@ export interface InstalledSkillCardViewModel {
   description: string
   versionLabel: Nullable<string>
   updatedLabel: string
-  userVisibilityLabel: Nullable<string>
+  userVisible: boolean
+  enabled: boolean
+  toggleEnabledLabel: string
   deletable: boolean
   revealable: boolean
 }
@@ -60,6 +62,7 @@ export interface UseSkillMarketplaceSettingsReturn {
   cancelDeleteSkill(): void
   deleteSkill(id: string): void
   revealSkill(id: string): void
+  setSkillEnabled(id: string, enabled: boolean): void
   installFromMarket(id: string): void
   refresh(): void
 }
@@ -93,6 +96,7 @@ function buildInstalledViewModel(
   t: Translate,
   locale: string
 ): InstalledSkillCardViewModel {
+  const enabled = isDefaultEnabled(skill.enabled)
   return {
     id: skill.id,
     name: skill.name,
@@ -104,9 +108,11 @@ function buildInstalledViewModel(
         : t('settings.skillUpdatedAt', {
             date: new Date(skill.updatedAt).toLocaleDateString(locale),
           }),
-    userVisibilityLabel: isFalse(skill.userVisible)
-      ? t('settings.skillHiddenFromUsersBadge')
-      : null,
+    userVisible: !isFalse(skill.userVisible),
+    enabled,
+    toggleEnabledLabel: enabled
+      ? t('settings.skillDisableAction')
+      : t('settings.skillEnableAction'),
     deletable: isDefaultEnabled(skill.deletable),
     revealable: isDefaultEnabled(skill.revealable),
   }
@@ -156,8 +162,7 @@ export function useSkillMarketplaceSettings(): UseSkillMarketplaceSettingsReturn
   const [marketError, setMarketError] = useState<Nullable<string>>(null)
   const [previewState, setPreviewState] =
     useState<Nullable<{ title: string; content: string }>>(null)
-  const [confirmingDeleteSkillId, setConfirmingDeleteSkillId] =
-    useState<Nullable<string>>(null)
+  const [confirmingDeleteSkillId, setConfirmingDeleteSkillId] = useState<Nullable<string>>(null)
 
   const refreshMarket = useCallback((): void => {
     void rendererIpc.settings.listSkillMarket().then((result) => {
@@ -174,9 +179,10 @@ export function useSkillMarketplaceSettings(): UseSkillMarketplaceSettingsReturn
   const refreshSkills = useCallback((): void => {
     void run(
       () =>
-        rendererIpc.settings.listSkills(
-          debugFeaturesEnabled ? { includeHidden: true } : undefined
-        ),
+        rendererIpc.settings.listSkills({
+          includeHidden: debugFeaturesEnabled,
+          includeDisabled: true,
+        }),
       (skills) => setInstalledSkills(skills)
     )
   }, [debugFeaturesEnabled, run])
@@ -192,14 +198,10 @@ export function useSkillMarketplaceSettings(): UseSkillMarketplaceSettingsReturn
 
   useEffect(
     () =>
-      rendererIpc.settings.onSkillsChanged((skills) => {
-        if (debugFeaturesEnabled) {
-          refreshSkills()
-          return
-        }
-        setInstalledSkills(skills)
+      rendererIpc.settings.onSkillsChanged(() => {
+        refreshSkills()
       }),
-    [debugFeaturesEnabled, refreshSkills]
+    [refreshSkills]
   )
   useEffect(
     () =>
@@ -243,6 +245,16 @@ export function useSkillMarketplaceSettings(): UseSkillMarketplaceSettingsReturn
   const revealSkill = useCallback((id: string): void => {
     void rendererIpc.settings.revealSkillInFolder({ id })
   }, [])
+
+  const setSkillEnabled = useCallback(
+    (id: string, enabled: boolean): void => {
+      void run(
+        () => rendererIpc.settings.setSkillEnabled({ id, enabled }),
+        () => refreshSkills()
+      )
+    },
+    [refreshSkills, run]
+  )
 
   const installFromMarket = useCallback((id: string): void => {
     void rendererIpc.settings.installSkillFromMarket({ id })
@@ -295,6 +307,7 @@ export function useSkillMarketplaceSettings(): UseSkillMarketplaceSettingsReturn
     cancelDeleteSkill,
     deleteSkill,
     revealSkill,
+    setSkillEnabled,
     installFromMarket,
     refresh,
   }

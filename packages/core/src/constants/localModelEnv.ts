@@ -5,7 +5,6 @@ export const OllamaProviderId = 'ollama' satisfies ChatProviderId
 export const OllamaEnvNames = {
   baseURL: 'VELAROS_OLLAMA_BASE_URL',
   chatModel: 'VELAROS_OLLAMA_CHAT_MODEL',
-  embeddingModel: 'VELAROS_OLLAMA_EMBEDDING_MODEL',
   contextWindow: 'VELAROS_OLLAMA_CONTEXT_WINDOW',
 } as const
 
@@ -48,10 +47,6 @@ export function resolveOllamaBaseURL(defaultBaseURL: string): string {
 
 export function resolveOllamaChatModel(defaultModel = ''): string {
   return readEnvString(OllamaEnvNames.chatModel) || defaultModel
-}
-
-export function resolveOllamaEmbeddingModel(defaultModel = ''): string {
-  return readEnvString(OllamaEnvNames.embeddingModel) || defaultModel
 }
 
 export function resolveOllamaContextWindow(defaultContextWindow?: number): Nullable<number> {

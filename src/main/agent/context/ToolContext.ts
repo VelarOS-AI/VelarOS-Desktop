@@ -31,6 +31,7 @@ import type { ActiveContextStore } from '../../storage/chat/ActiveContextStore'
 import { ChatContextPayloadStoreAdapter } from '../../storage/chat/ContextPayloadStoreAdapter'
 import type { ChatPayloadStore } from '../../storage/chat/PayloadStore'
 import type { SystemDomainService } from '../../system/domain/Service'
+import type { SystemNotificationService } from '../../system/notifications/SystemNotificationService'
 import { getToolNamesForCategories } from '../../tools/ToolCollections'
 import type { ToolRegistry } from '../../tools/ToolRegistry'
 import type {
@@ -211,10 +212,18 @@ class ToolContextBuilder {
    * 未回填时定时任务管理工具会返回「能力不可用」，不会崩。
    */
   private schedulingApi?: ToolSchedulingApi
+  private systemNotificationService?: Pick<SystemNotificationService, 'send'>
 
   /** 在 scheduler 服务就绪后回填定时任务管理能力（见字段注释）。 */
   public attachSchedulingService(scheduling: ToolSchedulingApi): void {
     this.schedulingApi = scheduling
+  }
+
+  /** 在系统通知服务就绪后回填 OS 通知能力。 */
+  public attachSystemNotificationService(
+    systemNotificationService: Pick<SystemNotificationService, 'send'>
+  ): void {
+    this.systemNotificationService = systemNotificationService
   }
 
   private resolveApprovalRisk(options?: ToolConfirmationDecisionOptions): ToolApprovalRiskLevel {
@@ -410,6 +419,7 @@ class ToolContextBuilder {
       abortSignal: args.abortController.signal,
       sessionId,
       systemDomainService: args.systemDomainService,
+      systemNotificationService: this.systemNotificationService,
       codingSession: args.codingSession,
       hostSandbox: args.hostSandbox,
     })
