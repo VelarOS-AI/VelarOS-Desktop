@@ -10,22 +10,16 @@ import {
   Decoration,
   type DecorationSet,
   EditorView,
-  gutter,
+  gutterLineClass,
   GutterMarker,
   lineNumbers,
-  ViewPlugin,
-  type ViewUpdate,
 } from '@codemirror/view'
 
 class WorkbenchLineNumberMarker extends GutterMarker {
+  public override elementClass = 'cm-workbenchLineNumberMarkedGutterLine'
+
   public override eq(other: GutterMarker): boolean {
     return other instanceof WorkbenchLineNumberMarker
-  }
-
-  public override toDOM(): Node {
-    const marker = document.createElement('span')
-    marker.className = 'cm-workbenchLineNumberMarkerDot'
-    return marker
   }
 }
 
@@ -140,6 +134,7 @@ export const workbenchLineNumberMarkerField = StateField.define<RangeSet<GutterM
 
     return nextMarkers
   },
+  provide: (field) => gutterLineClass.from(field),
 })
 
 export const workbenchLineNumberHighlightField = StateField.define<DecorationSet>({
@@ -171,84 +166,6 @@ export const workbenchLineNumberHighlightField = StateField.define<DecorationSet
   provide: (field) => EditorView.decorations.from(field),
 })
 
-/** Fixed overview marker height in px — mirrors diagnostics without using line-block height. */
-export const WORKBENCH_LINE_NUMBER_MARKER_OVERVIEW_BAR_HEIGHT_PX = 7
-
-function computeWorkbenchLineNumberMarkerOverviewTopPercent(
-  lineBlockTop: number,
-  lineBlockHeight: number,
-  contentHeight: number
-): number {
-  if (contentHeight <= 0) return 0
-
-  const lineCenter = lineBlockTop + lineBlockHeight / 2
-  const topPx = Math.max(0, lineCenter - WORKBENCH_LINE_NUMBER_MARKER_OVERVIEW_BAR_HEIGHT_PX / 2)
-  return (topPx / contentHeight) * 100
-}
-
-function renderWorkbenchLineNumberMarkerOverview(view: EditorView, track: HTMLElement): void {
-  const markedLines = collectWorkbenchLineNumberMarkerLines(view.state)
-  const contentHeight = view.contentHeight
-  if (contentHeight <= 0 || markedLines.length === 0) {
-    track.replaceChildren()
-    return
-  }
-
-  const markers = markedLines.map((lineNumber) => {
-    const linePosition = view.state.doc.line(lineNumber).from
-    const block = view.lineBlockAt(linePosition)
-    const marker = document.createElement('div')
-    marker.className = 'cm-workbenchLineNumberMarkerOverviewMark'
-    marker.style.top = `${computeWorkbenchLineNumberMarkerOverviewTopPercent(
-      block.top,
-      block.height,
-      contentHeight
-    )}%`
-    marker.style.height = `${WORKBENCH_LINE_NUMBER_MARKER_OVERVIEW_BAR_HEIGHT_PX}px`
-    return marker
-  })
-
-  track.replaceChildren(...markers)
-}
-
-function lineNumberMarkerOverviewNeedsSync(update: ViewUpdate): boolean {
-  if (update.docChanged || update.geometryChanged) return true
-
-  return update.transactions.some((transaction) =>
-    transaction.effects.some((effect) => effect.is(toggleWorkbenchLineNumberMarker))
-  )
-}
-
-function createWorkbenchLineNumberMarkerOverviewExtension(): Extension {
-  return ViewPlugin.fromClass(
-    class {
-      private readonly track: HTMLElement
-
-      constructor(private readonly view: EditorView) {
-        this.track = document.createElement('div')
-        this.track.className = 'cm-workbenchLineNumberMarkerOverview'
-        this.track.setAttribute('aria-hidden', 'true')
-        view.dom.appendChild(this.track)
-        this.sync()
-      }
-
-      public update(update: ViewUpdate): void {
-        if (lineNumberMarkerOverviewNeedsSync(update)) {
-          this.sync()
-        }
-      }
-
-      public destroy(): void {
-        this.track.remove()
-      }
-
-      private sync(): void {
-        renderWorkbenchLineNumberMarkerOverview(this.view, this.track)
-      }
-    }
-  )
-}
-
 function lineNumberFromGutterLine(view: EditorView, line: { from: number }): number {
   return view.state.doc.lineAt(line.from).number
 }
@@ -274,11 +191,6 @@ function handleLineNumberPointerDown(
 export const workbenchLineNumbersExtension: Extension = [
   workbenchLineNumberMarkerField,
   workbenchLineNumberHighlightField,
-  createWorkbenchLineNumberMarkerOverviewExtension(),
-  gutter({
-    class: 'cm-workbenchLineNumberMarkerGutter',
-    markers: (view) => view.state.field(workbenchLineNumberMarkerField),
-  }),
   lineNumbers({
     domEventHandlers: {
       mousedown(view, line, event) {

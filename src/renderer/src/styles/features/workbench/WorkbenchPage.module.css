@@ -4115,13 +4115,9 @@ button.statusBarItem:hover {
   position: sticky;
   left: 0;
   z-index: 2;
-  border-right: 1px solid var(--workbench-editor-gutter-border);
+  border-right: 0;
   background: var(--workbench-editor-gutter-bg);
   color: var(--workbench-editor-muted);
-}
-
-.codeMirrorEditor :global(.cm-workbenchLineNumberMarkerGutter) {
-  min-width: 18px;
 }
 
 .codeMirrorEditor :global(.cm-workbenchPackageScriptRunGutter) {
@@ -4170,15 +4166,21 @@ button.statusBarItem:hover {
   border-left: 8px solid currentColor;
 }
 
-.codeMirrorEditor :global(.cm-workbenchLineNumberMarkerGutter .cm-gutterElement) {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 18px;
-  padding: 0;
+.codeMirrorEditor :global(.cm-lineNumbers .cm-gutterElement) {
+  position: relative;
+  min-width: 36px;
+  padding-inline: 18px 5px;
+  font-size: 11.5px;
+  text-align: right;
+  cursor: default;
+  user-select: none;
 }
 
-.codeMirrorEditor :global(.cm-workbenchLineNumberMarkerDot) {
+.codeMirrorEditor :global(.cm-lineNumbers .cm-gutterElement.cm-workbenchLineNumberMarkedGutterLine)::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 3px;
   width: 14px;
   height: 14px;
   border-radius: 999px;
@@ -4186,14 +4188,7 @@ button.statusBarItem:hover {
   box-shadow:
     inset 0 0 0 1px color-mix(in srgb, var(--status-red) 88%, #000000),
     0 0 0 2px color-mix(in srgb, var(--status-red) 10%, transparent);
-}
-
-.codeMirrorEditor :global(.cm-lineNumbers .cm-gutterElement) {
-  min-width: 22px;
-  padding-inline: 2px 5px;
-  font-size: 11.5px;
-  cursor: default;
-  user-select: none;
+  transform: translateY(-50%);
 }
 
 .codeMirrorEditor :global(.cm-foldGutter) {
@@ -4238,26 +4233,6 @@ button.statusBarItem:hover {
 .codeMirrorEditor :global(.cm-activeLineGutter) {
   background: var(--workbench-editor-active-gutter);
   color: var(--workbench-editor-fg);
-}
-
-.codeMirrorEditor :global(.cm-workbenchLineNumberMarkerOverview) {
-  position: absolute;
-  top: 0;
-  right: 2px;
-  bottom: 0;
-  z-index: 8;
-  width: 4px;
-  pointer-events: none;
-}
-
-.codeMirrorEditor :global(.cm-workbenchLineNumberMarkerOverviewMark) {
-  position: absolute;
-  right: 0;
-  width: 4px;
-  min-height: 2px;
-  border-radius: 999px 0 0 999px;
-  background: color-mix(in srgb, var(--status-red) 72%, transparent);
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--status-red) 16%, transparent);
 }
 
 .codeMirrorEditor :global(.cm-workbenchDefinitionHoverLink) {

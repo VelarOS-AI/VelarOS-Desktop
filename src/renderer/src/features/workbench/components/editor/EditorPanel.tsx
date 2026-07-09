@@ -211,6 +211,7 @@ export function EditorPanel({
   const { t } = useI18n()
   const onCursorPositionLatest = useLatest(onCursorPositionChange)
   const editorRef = useRef<CodeMirrorEditorHandle>(null)
+  const appliedNavigationRequestIdRef = useRef<Nullable<number>>(null)
   const [isFindOpen, setIsFindOpen] = useState(false)
   const [findQuery, setFindQuery] = useState('')
   const [activeFindIndex, setActiveFindIndex] = useState(0)
@@ -473,6 +474,11 @@ export function EditorPanel({
 
   useEffect(() => {
     if (!navigationRequest || !selectedFile) return
+    // 每个导航请求只应用一次（按单调 id 去重）。selectedFile 仍在依赖里，
+    // 以便文件在请求之后才加载完成时能补跳；但保存等操作只是刷新 selectedFile 身份，
+    // 不能因此把光标重新拽回上一次导航位置、顺带关掉补全面板。
+    if (appliedNavigationRequestIdRef.current === navigationRequest.id) return
+    appliedNavigationRequestIdRef.current = navigationRequest.id
 
     timers.nextFrame(
       () => {

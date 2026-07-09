@@ -73,7 +73,6 @@ export function useWorkbenchEditorController({
   const openedFileSnapshotsRef = useRef<WorkbenchOpenFileSnapshot[]>([])
   const timers = useTimerScope('useWorkbenchEditorController')
   const { abandonInFlightRequests, completeIfActive, isActive, start } = useMonotonicAsyncRequest()
-  const editorContentRef = useLatest(editorContent)
   const selectedFilePathRef = useLatest(selectedFilePath)
   const openTabsByPathLatest = useLatest(openTabsByPath)
   const activeProjectRef = useLatest(activeProject)
@@ -538,9 +537,9 @@ export function useWorkbenchEditorController({
 
     if (selectedFilePathRef.current === saved.path) {
       setSelectedFile(saved)
-      if (editorContentRef.current === savedContent) {
-        setEditorContent(saved.content)
-      }
+      // 用函数式更新读取最新 editorContent，避免 useLatest 引用滞后一次按键时，
+      // 把保存瞬间的旧内容回灌覆盖用户正在输入的文档（触发整篇 value 同步、光标跳动、补全面板消失）。
+      setEditorContent((current) => (current === savedContent ? saved.content : current))
     }
 
     onFileMetadataSavedLatest.current(saved)

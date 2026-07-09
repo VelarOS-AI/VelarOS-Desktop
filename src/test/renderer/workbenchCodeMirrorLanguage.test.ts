@@ -2,8 +2,10 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 
 import { describe, expect, test } from 'bun:test'
+import '../../../packages/core/src/extensions'
 
 import { resolveWorkbenchCodeMirrorLanguage } from '../../renderer/src/features/workbench/models/editor/workbenchCodeMirrorLanguage'
+import { createWorkbenchPackageScriptRunGutterExtension } from '../../renderer/src/features/workbench/models/editor/workbenchPackageScriptRunGutter'
 
 const codeMirrorEditorSourcePath = resolve(
   import.meta.dir,
@@ -24,6 +26,10 @@ const editorControllerSourcePath = resolve(
 const editorTabBarSourcePath = resolve(
   import.meta.dir,
   '../../renderer/src/features/workbench/components/editor/EditorTabBar.tsx'
+)
+const lineNumberSelectionSourcePath = resolve(
+  import.meta.dir,
+  '../../renderer/src/features/workbench/models/editor/workbenchCodeMirrorLineNumberSelection.ts'
 )
 
 function readWorkbenchCssRuleBlock(selector: string, requiredContent?: string): string {
@@ -51,6 +57,11 @@ function readWorkbenchCssRuleBlock(selector: string, requiredContent?: string): 
   }
 
   throw new Error(`Missing CSS rule for ${selector}`)
+}
+
+function asExtensionArray(extension: unknown): readonly unknown[] {
+  expect(Array.isArray(extension)).toBe(true)
+  return extension as readonly unknown[]
 }
 
 describe('resolveWorkbenchCodeMirrorLanguage', () => {
@@ -126,6 +137,66 @@ describe('workbench CodeMirror selection style', () => {
     expect(editorSource).toContain('event.detail < 3')
     expect(editorSource).toContain('EditorSelection.range(line.from, line.to)')
     expect(editorSource).not.toContain('line.to + 1')
+  })
+
+  test('does not draw a hard gutter separator next to editor content', () => {
+    const gutterRule = readWorkbenchCssRuleBlock('.codeMirrorEditor :global(.cm-gutters)')
+
+    expect(gutterRule).toContain('border-right: 0')
+    expect(gutterRule).not.toContain('border-right: 1px')
+  })
+
+  test('renders line number markers in the same gutter column as line numbers', () => {
+    const lineNumberSelectionSource = readFileSync(lineNumberSelectionSourcePath, 'utf8')
+    const workbenchStyles = readFileSync(workbenchStylesPath, 'utf8')
+    const lineNumberRule = readWorkbenchCssRuleBlock(
+      '.codeMirrorEditor :global(.cm-lineNumbers .cm-gutterElement)'
+    )
+    const markerDotRule = readWorkbenchCssRuleBlock(
+      '.codeMirrorEditor :global(.cm-lineNumbers .cm-gutterElement.cm-workbenchLineNumberMarkedGutterLine)::before'
+    )
+
+    expect(lineNumberSelectionSource).toContain('gutterLineClass.from(field)')
+    expect(lineNumberSelectionSource).toContain('cm-workbenchLineNumberMarkedGutterLine')
+    expect(lineNumberSelectionSource).not.toContain("class: 'cm-workbenchLineNumberMarkerGutter'")
+    expect(workbenchStyles).not.toContain('.cm-workbenchLineNumberMarkerGutter')
+    expect(lineNumberRule).toContain('position: relative')
+    expect(markerDotRule).toContain('position: absolute')
+    expect(markerDotRule).toContain('border-radius: 999px')
+  })
+
+  test('does not render a separate right-edge overview for line number markers', () => {
+    const lineNumberSelectionSource = readFileSync(lineNumberSelectionSourcePath, 'utf8')
+    const workbenchStyles = readFileSync(workbenchStylesPath, 'utf8')
+
+    expect(lineNumberSelectionSource).not.toContain('createWorkbenchLineNumberMarkerOverviewExtension')
+    expect(lineNumberSelectionSource).not.toContain('cm-workbenchLineNumberMarkerOverview')
+    expect(workbenchStyles).not.toContain('cm-workbenchLineNumberMarkerOverview')
+  })
+
+  test('registers the package script gutter only when runnable scripts exist', () => {
+    const plainJsonExtension = createWorkbenchPackageScriptRunGutterExtension({
+      content: '{ "formatter": { "enabled": true } }',
+      onRunScript: () => {},
+      packageManager: 'bun',
+      path: 'biome.json',
+    })
+    const packageWithoutScriptsExtension = createWorkbenchPackageScriptRunGutterExtension({
+      content: '{ "name": "demo" }',
+      onRunScript: () => {},
+      packageManager: 'bun',
+      path: 'package.json',
+    })
+    const packageWithScriptsExtension = createWorkbenchPackageScriptRunGutterExtension({
+      content: '{ "scripts": { "dev": "vite" } }',
+      onRunScript: () => {},
+      packageManager: 'bun',
+      path: 'package.json',
+    })
+
+    expect(asExtensionArray(plainJsonExtension)).toHaveLength(0)
+    expect(asExtensionArray(packageWithoutScriptsExtension)).toHaveLength(0)
+    expect(asExtensionArray(packageWithScriptsExtension).length).toBeGreaterThan(0)
   })
 
   test('keeps workbench editor autosave silent', () => {

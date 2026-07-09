@@ -59,7 +59,8 @@ function snapshotJsonTree(content: string): JsonNodeSnapshot {
 function parseJsonStringLiteral(content: string, node: JsonNodeSnapshot): Nullable<string> {
   try {
     const value = JSON.parse(content.slice(node.from, node.to)) as unknown
-    return typeof value === 'string' ? value : null
+    return isString(value) ? value : null
+    // @arch-guard:suspend velaros/code-style/require-error-logging 理由：编辑中的 JSON 属性名可能临时不完整，此处返回 null 让上层自然忽略，避免输入时刷日志。
   } catch {
     return null
   }
@@ -71,14 +72,14 @@ function getJsonPropertyName(content: string, property: JsonNodeSnapshot): Nulla
 }
 
 function getJsonPropertyValue(property: JsonNodeSnapshot): Nullable<JsonNodeSnapshot> {
-  return (
-    property.children.find((child) => child.name !== 'PropertyName' && child.name !== ':') ?? null
+  return toNullable(
+    property.children.find((child) => child.name !== 'PropertyName' && child.name !== ':')
   )
 }
 
 function findRootObject(root: JsonNodeSnapshot): Nullable<JsonNodeSnapshot> {
   if (root.name === 'Object') return root
-  return root.children.find((child) => child.name === 'Object') ?? null
+  return toNullable(root.children.find((child) => child.name === 'Object'))
 }
 
 function findScriptsObject(root: JsonNodeSnapshot, content: string): Nullable<JsonNodeSnapshot> {
@@ -125,7 +126,7 @@ function buildLineResolver(content: string): (offset: number) => number {
 
 export function shouldShowWorkbenchPackageScriptRunGutter(path: Nullable<string>): boolean {
   const normalized = path?.replace(/\\/g, '/').replace(/^\.\/+/, '')
-  return normalized === 'package.json' || normalized?.endsWith('/package.json') === true
+  return normalized === 'package.json' || !!normalized?.endsWith('/package.json')
 }
 
 export function buildWorkbenchPackageScriptRunActions({
@@ -216,6 +217,7 @@ export function createWorkbenchPackageScriptRunGutterExtension({
   path,
 }: WorkbenchPackageScriptRunExtensionOptions): Extension {
   const actions = buildWorkbenchPackageScriptRunActions({ content, packageManager, path })
+  if (actions.isEmpty) return []
 
   return gutter({
     class: 'cm-workbenchPackageScriptRunGutter',
