@@ -1904,7 +1904,9 @@ export interface SystemWorkspaceGitCommitMessageRequest extends SystemSessionReq
 }
 
 export interface SystemWorkspaceGitDiffRequest
-  extends SystemSessionRequest, WorkspaceGitDiffOptions {}
+  extends SystemSessionRequest, WorkspaceGitDiffOptions {
+  rootPath?: string
+}
 
 export interface SystemWorkspaceGitSwitchBranchRequest extends SystemSessionRequest {
   branch: string

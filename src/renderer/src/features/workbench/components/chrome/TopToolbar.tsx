@@ -1,6 +1,5 @@
 import { type MouseEvent, type ReactElement, type ReactNode, useMemo, useState } from 'react'
 import {
-  BrainIcon,
   CheckIcon,
   GearSixIcon,
   GraphIcon,
@@ -142,9 +141,19 @@ export function WorkbenchTopTrailing({
       })
   const codeGraphLabel = canOpenCodeGraph
     ? t('workbench.codeGraphOpenTitle')
-    : t('workbench.codeGraphDisabledTitle')
+    : t('workbench.aiIndexWarm')
+  const codeGraphTooltip = aiIndexRunning || !canOpenCodeGraph ? aiIndexTooltip : codeGraphLabel
   const runCommandLabel = t('workbench.runCommand')
   const settingsLabel = t('workbench.settingsTitle')
+
+  function handleCodeGraphAction(): void {
+    if (canOpenCodeGraph) {
+      onOpenCodeGraph()
+      return
+    }
+
+    onStartProjectAiIndex()
+  }
 
   return (
     <>
@@ -167,28 +176,18 @@ export function WorkbenchTopTrailing({
         hasActiveRunCommand={hasActiveRunCommand}
       />
       <WorkbenchTopIconAction
-        tooltip={aiIndexTooltip}
-        label={aiIndexTooltip}
+        tooltip={codeGraphTooltip}
+        label={codeGraphLabel}
         className={actionButtonClassName}
         tooltipSide={tooltipSide}
         disabled={aiIndexRunning}
-        onClick={onStartProjectAiIndex}
+        onClick={handleCodeGraphAction}
       >
         {aiIndexRunning ? (
           <SpinnerGapIcon size={17} className={styles.spinIcon} />
         ) : (
-          <BrainIcon size={17} />
+          <GraphIcon size={17} />
         )}
-      </WorkbenchTopIconAction>
-      <WorkbenchTopIconAction
-        tooltip={codeGraphLabel}
-        label={codeGraphLabel}
-        className={actionButtonClassName}
-        tooltipSide={tooltipSide}
-        disabled={!canOpenCodeGraph}
-        onClick={onOpenCodeGraph}
-      >
-        <GraphIcon size={17} />
       </WorkbenchTopIconAction>
     </>
   )

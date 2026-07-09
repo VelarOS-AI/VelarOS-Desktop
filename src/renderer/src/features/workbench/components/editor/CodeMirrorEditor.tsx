@@ -55,6 +55,7 @@ import {
   highlightActiveLineGutter,
   highlightSpecialChars,
   keymap,
+  type MouseSelectionStyle,
   rectangularSelection,
   tooltips,
   ViewPlugin,
@@ -89,7 +90,6 @@ import {
   createWorkbenchLanguageServiceHoverTooltip,
   createWorkbenchSignatureHelpExtension,
   findWorkbenchLanguageServiceReferences,
-  workbenchSelectionMatchHighlight,
 } from '@/features/workbench/models/editor/workbenchCodeMirrorLanguageFeatures'
 import {
   applyWorkbenchLanguageServiceEditsToContent,
@@ -104,7 +104,6 @@ import { workbenchLineNumbersExtension } from '@/features/workbench/models/edito
 import {
   getWorkbenchCodeMirrorTheme,
   workbenchCodeMirrorLintTheme,
-  workbenchCodeMirrorSelectionMatchTheme,
 } from '@/features/workbench/models/editor/workbenchCodeMirrorTheme'
 import { getWorkbenchEditorLineCount } from '@/features/workbench/models/editor/workbenchEditorModel'
 import { buildWorkbenchIdeaIndentGuideColumns } from '@/features/workbench/models/editor/workbenchIndentGuides'
@@ -170,6 +169,7 @@ const log = Log.tag('codemirror-editor')
 const INDENT_GUIDE_STROKE_PX = 0.75
 const INDENT_GUIDE_COLOR = 'rgba(105, 118, 142, 0.26)'
 const IDENTIFIER_PATTERN = /[A-Za-z_$][\w$]*/g
+const WorkbenchHasMultilineTextSelectionClass = 'cm-workbenchHasMultilineTextSelection'
 
 interface WorkbenchIdentifierRange {
   text: string
@@ -195,6 +195,27 @@ const workbenchFoldGutter = foldGutter({
   },
 })
 
+const workbenchTripleClickLineSelectionExtension = EditorView.mouseSelectionStyle.of(
+  (view, event): MouseSelectionStyle | null => {
+    if (event.button !== 0 || event.detail < 3) return null
+    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return null
+    if (!(event.target instanceof Node) || !view.contentDOM.contains(event.target)) return null
+
+    return {
+      get(currentEvent) {
+        const position =
+          view.posAtCoords({ x: currentEvent.clientX, y: currentEvent.clientY }) ??
+          view.state.selection.main.head
+        const line = view.state.doc.lineAt(position)
+        return EditorSelection.create([EditorSelection.range(line.from, line.to)])
+      },
+      update() {
+        return false
+      },
+    }
+  }
+)
+
 /** 对齐基础编辑器配置，同时替换折叠栏并保持扩展顺序稳定。 */
 const workbenchCodeMirrorBaseExtensions: Extension[] = [
   workbenchLineNumbersExtension,
@@ -202,6 +223,7 @@ const workbenchCodeMirrorBaseExtensions: Extension[] = [
   highlightSpecialChars(),
   history(),
   workbenchFoldGutter,
+  workbenchTripleClickLineSelectionExtension,
   drawSelection(),
   dropCursor(),
   EditorState.allowMultipleSelections.of(true),
@@ -221,8 +243,6 @@ const workbenchCodeMirrorBaseExtensions: Extension[] = [
   rectangularSelection(),
   crosshairCursor(),
   highlightActiveLine(),
-  workbenchSelectionMatchHighlight,
-  workbenchCodeMirrorSelectionMatchTheme,
   workbenchDefinitionHoverExtension,
   keymap.of([
     ...closeBracketsKeymap,
@@ -234,7 +254,7 @@ const workbenchCodeMirrorBaseExtensions: Extension[] = [
   ]),
 ]
 
-/** 在选择绘制扩展加载后覆盖光标和折叠栏尺寸。 */
+/** 覆盖光标和折叠栏尺寸。 */
 const workbenchEditorChromeTheme = EditorView.theme(
   {
     '.cm-cursor': {
@@ -424,6 +444,23 @@ function buildIdentifierSelectionRanges(
   }
 
   return ranges
+}
+
+function isWorkbenchMultilineTextSelection(view: EditorView): boolean {
+  return view.state.selection.ranges.some((range) => {
+    if (range.empty) return false
+
+    const fromLine = view.state.doc.lineAt(range.from)
+    const toLine = view.state.doc.lineAt(range.to)
+    return fromLine.number !== toLine.number
+  })
+}
+
+function syncWorkbenchSelectionState(view: EditorView): void {
+  view.dom.classList.toggle(
+    WorkbenchHasMultilineTextSelectionClass,
+    isWorkbenchMultilineTextSelection(view)
+  )
 }
 
 function emitCursorPosition(
@@ -1249,6 +1286,7 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
         }
 
         if (update.selectionSet || update.docChanged) {
+          syncWorkbenchSelectionState(update.view)
           emitCursorPosition(update.view, callbacksRef.current.onCursorPositionChange)
         }
       })
@@ -1464,6 +1502,7 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
       })
 
       viewRef.current = view
+      syncWorkbenchSelectionState(view)
       emitCursorPosition(view, callbacksRef.current.onCursorPositionChange)
       if (path) {
         autoFoldedPathRef.current = path

@@ -1542,6 +1542,7 @@ export interface SystemWorkspaceGitCommitMessageRequest extends SystemSessionReq
     paths?: string[];
 }
 export interface SystemWorkspaceGitDiffRequest extends SystemSessionRequest, WorkspaceGitDiffOptions {
+    rootPath?: string;
 }
 export interface SystemWorkspaceGitSwitchBranchRequest extends SystemSessionRequest {
     branch: string;

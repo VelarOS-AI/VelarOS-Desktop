@@ -45,6 +45,11 @@ interface WorkbenchFileOpenOptions {
   quiet?: boolean
 }
 
+interface WorkbenchSaveEditorTabOptions {
+  notify?: boolean
+  silent?: boolean
+}
+
 export function useWorkbenchEditorController({
   activeProject,
   onSelectEntryPath,
@@ -74,6 +79,7 @@ export function useWorkbenchEditorController({
   const onFileMetadataSavedLatest = useLatest(onFileMetadataSaved)
   const onFileSavedLatest = useLatest(onFileSaved)
   const onExternalFilesChangedLatest = useLatest(onExternalFilesChanged)
+  const silentSaveInFlightPathsRef = useRef(new Set<string>())
 
   const hasUnsavedChanges = !!selectedFile && editorContent !== selectedFile.content
   const hasUnsavedOpenTabs = useMemo(
@@ -506,7 +512,11 @@ export function useWorkbenchEditorController({
     )
   }
 
-  function applySavedFile(saved: WorkbenchReadFileResult, savedContent: string): void {
+  function applySavedFile(
+    saved: WorkbenchReadFileResult,
+    savedContent: string,
+    options: WorkbenchSaveEditorTabOptions = {}
+  ): void {
     setOpenTabsByPath((current) => {
       const currentTab = current.get(saved.path)
       if (!currentTab) return current
@@ -528,8 +538,10 @@ export function useWorkbenchEditorController({
     }
 
     onFileMetadataSavedLatest.current(saved)
-    onFileSavedLatest.current()
-    setSaveRevision((revision) => revision + 1)
+    if (!options.silent) {
+      onFileSavedLatest.current()
+      setSaveRevision((revision) => revision + 1)
+    }
   }
 
   const refreshOpenFilesFromDisk = useMemoizedFn(async (): Promise<void> => {
@@ -808,21 +820,27 @@ export function useWorkbenchEditorController({
   })
 
   const saveEditorTab = useMemoizedFn(
-    async (tab: WorkbenchOpenEditorTab, options: { notify?: boolean } = {}): Promise<void> => {
+    async (
+      tab: WorkbenchOpenEditorTab,
+      options: WorkbenchSaveEditorTabOptions = {}
+    ): Promise<void> => {
       if (
         !activeProject ||
         tab.file.truncated ||
         tab.content === tab.file.content ||
         isSavingFile
       ) return
+      if (options.silent && silentSaveInFlightPathsRef.current.has(tab.path)) return
 
       const latestTab = openTabsByPathLatest.current.get(tab.path)
       const externalChange = latestTab?.externalChange ?? tab.externalChange
       if (externalChange) {
-        warnExternalFileChanged({
-          ...tab,
-          externalChange,
-        })
+        if (!options.silent) {
+          warnExternalFileChanged({
+            ...tab,
+            externalChange,
+          })
+        }
         return
       }
 
@@ -830,11 +848,15 @@ export function useWorkbenchEditorController({
       const owningProjectId = owningProject.id
 
       try {
-        setIsSavingFile(true)
+        if (options.silent) {
+          silentSaveInFlightPathsRef.current.add(tab.path)
+        } else {
+          setIsSavingFile(true)
+        }
         const saved = await saveTab(owningProject, tab)
         if (activeProjectRef.current?.id !== owningProjectId) return
 
-        applySavedFile(saved, tab.content)
+        applySavedFile(saved, tab.content, options)
         if (options.notify) {
           messageLatest.current.success({
             title: tLatest.current('workbench.saveSucceeded'),
@@ -844,12 +866,23 @@ export function useWorkbenchEditorController({
         if (activeProjectRef.current?.id !== owningProjectId) return
 
         const appError = AppError.from(error)
-        messageLatest.current.error({
-          title: tLatest.current('workbench.saveFileFailed'),
-          description: appError.message,
-        })
+        if (options.silent) {
+          log.debug('工作台编辑器静默自动保存失败', {
+            path: tab.path,
+            error: appError.message,
+          })
+        } else {
+          messageLatest.current.error({
+            title: tLatest.current('workbench.saveFileFailed'),
+            description: appError.message,
+          })
+        }
       } finally {
-        setIsSavingFile(false)
+        if (options.silent) {
+          silentSaveInFlightPathsRef.current.delete(tab.path)
+        } else {
+          setIsSavingFile(false)
+        }
       }
     }
   )

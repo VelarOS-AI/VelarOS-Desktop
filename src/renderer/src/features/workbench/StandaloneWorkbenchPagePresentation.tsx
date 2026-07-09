@@ -356,7 +356,7 @@ export function StandaloneWorkbenchPagePresentation(): ReactElement {
           skipped={projectAiIndexSkipped}
           isStarting={workbench.isStartingProjectAiIndex}
           onOpenChange={setAiIndexDetailsOpen}
-          onStartProjectAiIndex={() => void workbench.startProjectAiIndex(true, true)}
+          onStartProjectAiIndex={startProjectAiIndex}
         />
         <CodeGraphDialog
           open={codeGraphOpen}
@@ -387,7 +387,6 @@ export function StandaloneWorkbenchPagePresentation(): ReactElement {
             </DialogHeader>
             <div className={styles.aiIndexPromptBody}>
               <p>{t('workbench.aiIndexPromptKnowledge')}</p>
-              <p>{t('workbench.aiIndexPromptMemory')}</p>
             </div>
             <DialogFooter>
               <Button variant="ghost" onClick={skipProjectAiIndex}>

@@ -290,12 +290,11 @@ class WorkspaceGitService {
   public async getWorkspaceGitDiff(
     request: SystemWorkspaceGitDiffRequest
   ): Promise<SystemWorkspaceGitDiffResult> {
-    const activeRoot = this.getActiveProjectWorkspaceRoot(
-      request.sessionId,
-      '当前没有可查看 Diff 的 Git 工作区。'
-    )
-
-    const diff = await this.workspaceRootService.runWithSessionContext(request.sessionId, () =>
+    const rootPath = request.rootPath?.trim() ?? ''
+    const activeRoot = rootPath
+      ? this.getProjectWorkspaceRootAtPath(rootPath, '当前没有可查看 Diff 的 Git 工作区。')
+      : this.getActiveProjectWorkspaceRoot(request.sessionId, '当前没有可查看 Diff 的 Git 工作区。')
+    const loadDiff = () =>
       this.workspaceDomainService.getGitDiff({
         commitSha: request.commitSha,
         path: request.path,
@@ -303,7 +302,13 @@ class WorkspaceGitService {
         staged: request.staged,
         maxChars: request.maxChars,
       })
-    )
+    const diff = rootPath
+      ? await this.workspaceRootService.runWithRootOverride(
+          request.sessionId,
+          activeRoot.path,
+          loadDiff
+        )
+      : await this.workspaceRootService.runWithSessionContext(request.sessionId, loadDiff)
 
     return {
       rootPath: activeRoot.path,
@@ -569,6 +574,19 @@ class WorkspaceGitService {
       removable: false,
       source: WorkspaceRootSource.Project,
     }
+  }
+
+  private getProjectWorkspaceRootAtPath(
+    rootPath: string,
+    validationMessage: string
+  ): WorkspaceRootEntry {
+    const activeRoot = this.createActiveProjectRootEntry(rootPath)
+
+    if (!activeRoot) {
+      throw new AppError('VALIDATION', validationMessage)
+    }
+
+    return activeRoot
   }
 
   private async runGitMutation<T>(

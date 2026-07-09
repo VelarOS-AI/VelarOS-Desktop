@@ -12,7 +12,10 @@ interface UseWorkbenchEditorAutosaveParams {
   activeProject: Nullable<WorkbenchProject>
   isSavingFile: boolean
   openTabsByPath: Map<string, WorkbenchOpenEditorTab>
-  saveEditorTab: (tab: WorkbenchOpenEditorTab, options?: { notify?: boolean }) => Promise<void>
+  saveEditorTab: (
+    tab: WorkbenchOpenEditorTab,
+    options?: { notify?: boolean; silent?: boolean }
+  ) => Promise<void>
 }
 
 /** 项目编辑器挂载期间，对第一个未截断且已修改的打开标签做防抖保存。 */
@@ -32,7 +35,7 @@ export function useWorkbenchEditorAutosave({
     const tab = autoSaveTargetRef.current
     if (!tab) return
 
-    void saveEditorTabLatest.current(tab)
+    void saveEditorTabLatest.current(tab, { silent: true })
   })
 
   const { run: scheduleAutoSave, cancel: cancelAutoSave } = useDebounceFn(flushAutoSave, {

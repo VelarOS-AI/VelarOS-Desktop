@@ -71,9 +71,8 @@ export interface WorkbenchStartProjectAiIndexRequest extends WorkbenchIndexProje
   /** 只在已有健康 CodeGraph 索引时排增量同步；没有索引时不触发首次构建。 */
   syncOnlyIfIndexed?: boolean
   /**
-   * 强制构建 CodeGraph，绕过「项目完整性检查」的默认跳过。
-   *
-   * 默认按项目结构完整性自动决定是否建图；置 true 时即使结构不完整也强制建图。
+   * 用户手动触发 CodeGraph 构建。
+   * 未置 true 时不会首次构建 CodeGraph，只会在已有健康索引时做后续同步。
    */
   forceCodeGraph?: boolean
 }
@@ -119,7 +118,7 @@ export interface WorkbenchProjectAiCodeIndexDiagnostics {
   journalMode: Nullable<string>
   pendingFileCount: number
   lastError: Nullable<string>
-  /** 因项目结构不完整而跳过 CodeGraph 建图（additive，旧 renderer 可忽略）。 */
+  /** 因尚未手动触发 CodeGraph 建图而跳过（additive，旧 renderer 可忽略）。 */
   skipped?: boolean
 }
 

@@ -213,7 +213,6 @@ export function EditorTabBar({
                     {fileNameFromPath(tab.path)}
                   </span>
                   {hasExternalChange ? <WarningCircleIcon size={12} weight="fill" /> : null}
-                  {isDirty && !hasExternalChange ? <small>*</small> : null}
                 </Button>
                 <IconButton
                   size="icon-sm"
@@ -360,7 +359,6 @@ export function EditorTabBar({
               !lightTabItem &&
               !hasActiveAuxiliaryTab &&
               tab.path === selectedFilePath
-            const isDirty = tab.content !== tab.file.content
             const gitDecoration = gitDecorations.get(tab.path)
             const hasExternalChange = !!tab.externalChange
 
@@ -383,7 +381,6 @@ export function EditorTabBar({
                     {fileNameFromPath(tab.path)}
                   </span>
                   {hasExternalChange ? <WarningCircleIcon size={12} weight="fill" /> : null}
-                  {isDirty && !hasExternalChange ? <small>*</small> : null}
                 </Button>
                 <IconButton
                   size="icon-sm"

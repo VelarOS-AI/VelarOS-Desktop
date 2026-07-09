@@ -193,23 +193,6 @@ export const workbenchCodeMirrorLintTheme: Extension = EditorView.theme(
   { dark: false }
 )
 
-export const workbenchCodeMirrorSelectionMatchTheme: Extension = EditorView.theme(
-  {
-    '.cm-selectionMatch': {
-      backgroundColor: 'var(--workbench-editor-occurrence-match)',
-      borderRadius: '2px',
-    },
-    '.cm-selectionMatch-main': {
-      backgroundColor: 'var(--workbench-editor-occurrence-match-active)',
-      borderRadius: '2px',
-    },
-    '.cm-searchMatch .cm-selectionMatch': {
-      backgroundColor: 'transparent',
-    },
-  },
-  { dark: false }
-)
-
 export function getWorkbenchCodeMirrorTheme(theme: WorkbenchThemeId): Extension {
   return theme === 'dark' ? workbenchCodeMirrorDarculaTheme : workbenchCodeMirrorRiderTheme
 }

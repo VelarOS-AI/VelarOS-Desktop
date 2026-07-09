@@ -22,60 +22,6 @@ import type { CodeIntelligenceService } from '../../codeIntelligence/Service'
 const log = Log.tag('ProjectMemoryLifecycle')
 const DefaultCodeGraphSyncDebounceMs = 750
 
-const CodeGraphCodeFileExtensions = new Set([
-  'ts',
-  'tsx',
-  'js',
-  'jsx',
-  'mjs',
-  'cjs',
-  'mts',
-  'cts',
-  'vue',
-  'svelte',
-  'astro',
-  'py',
-  'go',
-  'rs',
-  'java',
-  'kt',
-  'kts',
-  'rb',
-  'php',
-  'cs',
-  'c',
-  'h',
-  'cpp',
-  'hpp',
-  'cc',
-  'hh',
-  'swift',
-  'dart',
-])
-
-const CodeGraphProjectManifestPatterns = [
-  /^package\.json$/i,
-  /^tsconfig(?:\..*)?\.json$/i,
-  /^(?:bun\.lockb?|pnpm-lock\.yaml|yarn\.lock|package-lock\.json)$/i,
-  /^(?:vite|electron\.vite|next|nuxt|svelte|astro|webpack|rollup|tailwind|postcss|eslint|prettier)\.config\.[cm]?[jt]s$/i,
-  /^deno\.jsonc?$/i,
-  /^nx\.json$/i,
-  /^turbo\.json$/i,
-  /^Cargo\.toml$/i,
-  /^go\.mod$/i,
-  /^pyproject\.toml$/i,
-  /^requirements(?:-[\w.-]+)?\.txt$/i,
-  /^setup\.py$/i,
-  /^Pipfile$/i,
-  /^pom\.xml$/i,
-  /^build\.gradle(?:\.kts)?$/i,
-  /^gradlew$/i,
-  /^composer\.json$/i,
-  /^Gemfile$/i,
-  /^CMakeLists\.txt$/i,
-  /^Makefile$/i,
-]
-
 interface ProjectIdentity {
   projectId: string
   projectName: string
@@ -99,7 +45,7 @@ interface ProjectScanProfile {
 
 interface ProjectMemoryIndexOptions {
   force?: boolean
-  /** 强制构建 CodeGraph，绕过项目完整性检查的默认跳过。 */
+  /** 用户手动触发 CodeGraph 构建；未手动构建过的项目只记录跳过，不自动首次建图。 */
   forceCodeGraph?: boolean
 }
 
@@ -419,10 +365,7 @@ class ProjectMemoryLifecycle {
 
     let codeGraphBuilt = false
     {
-      const shouldIndex =
-        !!options.forceCodeGraph ||
-        this.isCompleteProjectForCodeGraph(scanProfile, result)
-      if (shouldIndex) {
+      if (options.forceCodeGraph) {
         const warmupOutcome = await this.warmupCodeGraphIndex(
           codeIntelligence,
           identity.workspaceRoot,
@@ -639,7 +582,7 @@ class ProjectMemoryLifecycle {
       && error.context?.codeIntelligence === 'provider-unavailable'
   }
 
-  /** 项目结构不完整：记录 skipped 诊断，图谱入口保持禁用且状态可解释。 */
+  /** 未手动构建 CodeGraph：记录 skipped 诊断，图谱入口保持禁用且状态可解释。 */
   private recordSkippedCodeIndex(workspaceRoot: string, scannedFiles: number): void {
     this.codeIndexCache.set(workspaceRoot, {
       providerId: 'codegraph',
@@ -659,7 +602,7 @@ class ProjectMemoryLifecycle {
       skipped: true,
     })
     this.emitStatusChanged(workspaceRoot)
-    log.info('skip code graph index for incomplete project', { workspaceRoot, scannedFiles })
+    log.info('skip code graph index until manual build', { workspaceRoot, scannedFiles })
   }
 
   private setProgress(
@@ -874,38 +817,6 @@ class ProjectMemoryLifecycle {
       .sort((left, right) => right[1] - left[1] || left[0].localeCompare(right[0], 'en'))
       .slice(0, 8)
       .map(([extension, count]) => `${extension}:${count}`)
-  }
-
-  private isCompleteProjectForCodeGraph(
-    scanProfile: ProjectScanProfile,
-    result: WorkbenchIndexProjectResult
-  ): boolean {
-    if (!this.hasCodeFile(result.files)) return false
-    return this.hasProjectStructureSignal(scanProfile, result.files)
-  }
-
-  private hasCodeFile(files: readonly WorkbenchIndexedTextFile[]): boolean {
-    return files.some((file) => {
-      const extension = file.path.split('.').pop()?.toLowerCase()
-      return !!extension && CodeGraphCodeFileExtensions.has(extension)
-    })
-  }
-
-  private hasProjectStructureSignal(
-    scanProfile: ProjectScanProfile,
-    files: readonly WorkbenchIndexedTextFile[]
-  ): boolean {
-    const hasPackageSignal =
-      !!scanProfile.packageManager ||
-      !!scanProfile.packageName ||
-      !scanProfile.likelyCommands.isEmpty
-    if (hasPackageSignal) return true
-
-    if (scanProfile.sourceRoots.some((root) => root !== 'docs')) return true
-
-    return files.some((file) =>
-      CodeGraphProjectManifestPatterns.some((pattern) => pattern.test(file.path))
-    )
   }
 
   private normalizeRank(rank: number): number {

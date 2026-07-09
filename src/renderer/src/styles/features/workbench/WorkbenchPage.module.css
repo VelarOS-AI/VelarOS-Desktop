@@ -176,7 +176,7 @@
   --workbench-editor-gutter-border: var(--border-strong);
   --workbench-editor-active-line: rgba(var(--status-blue-rgb), 0.055);
   --workbench-editor-active-gutter: rgba(var(--status-blue-rgb), 0.09);
-  --workbench-editor-selection: rgba(var(--status-blue-rgb), 0.28);
+  --workbench-editor-selection: rgba(var(--status-blue-rgb), 0.16);
   --workbench-editor-occurrence-match: rgba(56, 139, 253, 0.14);
   --workbench-editor-occurrence-match-active: rgba(56, 139, 253, 0.28);
   --workbench-editor-caret: #111111;
@@ -293,7 +293,7 @@
   --workbench-editor-gutter-border: #34373d;
   --workbench-editor-active-line: rgba(255, 255, 255, 0.045);
   --workbench-editor-active-gutter: rgba(255, 255, 255, 0.07);
-  --workbench-editor-selection: rgba(var(--status-blue-muted-rgb), 0.45);
+  --workbench-editor-selection: rgba(var(--status-blue-muted-rgb), 0.3);
   --workbench-editor-occurrence-match: rgba(56, 139, 253, 0.18);
   --workbench-editor-occurrence-match-active: rgba(56, 139, 253, 0.34);
   --workbench-editor-caret: #f4f7fb;
@@ -3559,7 +3559,7 @@ button.statusBarItem:hover {
   --workbench-editor-gutter-border: var(--border-strong);
   --workbench-editor-active-line: rgba(var(--status-blue-rgb), 0.055);
   --workbench-editor-active-gutter: rgba(var(--status-blue-rgb), 0.09);
-  --workbench-editor-selection: rgba(var(--status-blue-rgb), 0.28);
+  --workbench-editor-selection: rgba(var(--status-blue-rgb), 0.16);
   --workbench-editor-occurrence-match: rgba(56, 139, 253, 0.14);
   --workbench-editor-occurrence-match-active: rgba(56, 139, 253, 0.28);
   --workbench-editor-caret: #111111;
@@ -4223,6 +4223,11 @@ button.statusBarItem:hover {
   background: var(--workbench-editor-active-line);
 }
 
+.codeMirrorEditor :global(.cm-workbenchHasMultilineTextSelection .cm-activeLine),
+.codeMirrorEditor :global(.cm-workbenchHasMultilineTextSelection .cm-activeLineGutter) {
+  background: transparent;
+}
+
 .codeMirrorEditor :global(.cm-line.cm-workbenchLineNumberMarkerLine) {
   background: color-mix(in srgb, var(--status-red) 10%, transparent);
 }
@@ -4264,8 +4269,8 @@ button.statusBarItem:hover {
 }
 
 .codeMirrorEditor :global(.cm-selectionBackground),
-.codeMirrorEditor :global(.cm-focused .cm-selectionBackground),
-.codeMirrorEditor :global(.cm-content ::selection) {
+.codeMirrorEditor
+  :global(.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground) {
   background: var(--workbench-editor-selection) !important;
 }
 

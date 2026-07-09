@@ -1,6 +1,5 @@
 import type { Diagnostic } from '@codemirror/lint'
 import { forEachDiagnostic } from '@codemirror/lint'
-import { highlightSelectionMatches } from '@codemirror/search'
 import type { Extension } from '@codemirror/state'
 import { type EditorState, RangeSet } from '@codemirror/state'
 import {
@@ -46,11 +45,6 @@ interface WorkbenchLanguageServiceEditorContext {
   language: string
   openTabs: readonly WorkbenchOpenEditorTab[]
 }
-
-/** VS Code-style word occurrence highlighting when the selection is empty. */
-export const workbenchSelectionMatchHighlight = highlightSelectionMatches({
-  highlightWordAroundCursor: true,
-})
 
 function positionLineColumnFromState(
   state: EditorState,

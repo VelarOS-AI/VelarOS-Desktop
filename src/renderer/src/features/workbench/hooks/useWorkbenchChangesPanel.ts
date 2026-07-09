@@ -263,6 +263,7 @@ export function useWorkbenchChangesPanel(
 
         const result = Result.unwrap(
           await rendererIpc.workspace.getWorkspaceGitDiff(sessionId, {
+            rootPath: projectRoot,
             path: item.path,
             originalPath: item.originalPath,
             staged: item.group === 'staged',
@@ -321,6 +322,7 @@ export function useWorkbenchChangesPanel(
       try {
         const result = Result.unwrap(
           await rendererIpc.workspace.getWorkspaceGitDiff(sessionId, {
+            rootPath: projectRoot,
             commitSha: commit.sha,
             maxChars: 60_000,
           })

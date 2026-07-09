@@ -65,6 +65,7 @@ export function useWorkbenchGitDiffPreview({
 
         const result = Result.unwrap(
           await rendererIpc.workspace.getWorkspaceGitDiff(sessionId, {
+            rootPath: projectRoot,
             path: item.path,
             originalPath: item.originalPath,
             staged: item.group === 'staged',

@@ -32,13 +32,13 @@ import { useWorkbenchProjectSessionPersistence } from '@/features/workbench/hook
 import { useWorkbenchStandaloneProjectSync } from '@/features/workbench/hooks/useWorkbenchStandaloneProjectSync'
 import { useWorkbenchSurfaceState } from '@/features/workbench/hooks/useWorkbenchSurfaceState'
 import { useWorkbenchTopRunControl } from '@/features/workbench/hooks/useWorkbenchTopRunControl'
+import { resolveWorkbenchChatWorkspacePath } from '@/features/workbench/models/chat/workbenchChatWorkspacePath'
 import { getWorkbenchCommandStatusLabel } from '@/features/workbench/models/commands/workbenchCommandStatusModel'
 import { inferPackageManagerCommand } from '@/features/workbench/models/commands/workbenchCommandSuggestions'
 import { inferWorkbenchPackageManagerForPackageJsonPath } from '@/features/workbench/models/commands/workbenchPackageScriptCommand'
 import { buildWorkbenchPackageScriptRunActions } from '@/features/workbench/models/editor/workbenchPackageScriptRunGutter'
 import { resolveWorkbenchGitSurfacesActive } from '@/features/workbench/models/git/workbenchGitSurfaceActivation'
 import { saveLightEditorTab } from '@/features/workbench/models/lightEditorModel'
-import { resolveWorkbenchChatWorkspacePath } from '@/features/workbench/models/chat/workbenchChatWorkspacePath'
 import {
   clearWorkbenchProjectAiIndexDecision,
   getWorkbenchProjectAiIndexDecision,
@@ -625,7 +625,7 @@ export function useStandaloneWorkbenchPageModel(
       setAiIndexDecisionVersion((version) => version + 1)
     }
     setAiIndexPromptOpen(false)
-    void workbench.startProjectAiIndex(true)
+    void workbench.startProjectAiIndex(true, true)
   }
 
   async function createProjectAiRulesFile(): Promise<void> {

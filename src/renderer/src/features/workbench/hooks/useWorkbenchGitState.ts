@@ -26,6 +26,13 @@ interface UseWorkbenchGitStateOptions {
   workspaceBindingVersion?: number
 }
 
+export function isWorkbenchGitSnapshotForProjectRoot(
+  snapshot: Nullable<{ rootPath: Nullable<string> }>,
+  activeProject: Nullable<Pick<WorkbenchProject, 'rootPath'>>
+): boolean {
+  return !!activeProject && snapshot?.rootPath === activeProject.rootPath
+}
+
 /**
  * Workbench Git 状态：
  * - 顶栏 +/-：`useWorkspaceGitLineStats`（文件监听防抖，轻量 IPC）
@@ -64,26 +71,38 @@ export function useWorkbenchGitState({
 
   const refreshSummaryLatest = useLatest(refreshSummary)
   const refreshLineStatsLatest = useLatest(refreshLineStats)
+  const scopedSummary = isWorkbenchGitSnapshotForProjectRoot(summary, activeProject)
+    ? summary
+    : null
+  const scopedLineStatsSnapshot = isWorkbenchGitSnapshotForProjectRoot(
+    lineStatsSnapshot,
+    activeProject
+  )
+    ? lineStatsSnapshot
+    : null
 
   const topBarSummary = useMemo(
-    () => buildWorkbenchGitTopBarSummary(summary, lineStatsSnapshot),
-    [lineStatsSnapshot, summary]
+    () => buildWorkbenchGitTopBarSummary(scopedSummary, scopedLineStatsSnapshot),
+    [scopedLineStatsSnapshot, scopedSummary]
   )
   const canShowGitBranchControl = resolveWorkbenchCanShowGitBranchControl(
-    summary,
-    lineStatsSnapshot
+    scopedSummary,
+    scopedLineStatsSnapshot
   )
-  const hasGitRepository = resolveWorkbenchHasGitRepository(summary, lineStatsSnapshot)
+  const hasGitRepository = resolveWorkbenchHasGitRepository(scopedSummary, scopedLineStatsSnapshot)
   const changeItems = useMemo(
-    () => (summary?.repository ? buildWorkbenchGitChangeItems(summary.status?.entries ?? []) : []),
-    [summary?.repository, summary?.status?.entries]
+    () =>
+      scopedSummary?.repository
+        ? buildWorkbenchGitChangeItems(scopedSummary.status?.entries ?? [])
+        : [],
+    [scopedSummary?.repository, scopedSummary?.status?.entries]
   )
   const decorations = useMemo(
     () =>
-      summary?.repository
+      scopedSummary?.repository
         ? buildWorkbenchGitDecorationMap(changeItems)
         : EMPTY_WORKBENCH_GIT_DECORATIONS,
-    [changeItems, summary?.repository]
+    [changeItems, scopedSummary?.repository]
   )
 
   useEffect(() => {
@@ -146,7 +165,7 @@ export function useWorkbenchGitState({
     isLineStatsLoading,
     isLoading: isSummaryLoading,
     isSummaryLoading,
-    lineStatsSnapshot,
+    lineStatsSnapshot: scopedLineStatsSnapshot,
     refresh: refreshGitPanel,
     refreshAfterAgentRun,
     refreshAfterGitAction,
@@ -154,7 +173,7 @@ export function useWorkbenchGitState({
     refreshLineStats,
     refreshSummary,
     sessionId,
-    summary,
+    summary: scopedSummary,
     topBarSummary,
   }
 }
