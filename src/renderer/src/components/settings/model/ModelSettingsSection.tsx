@@ -4,8 +4,8 @@ import { SettingsSection } from '@velaros/ui/product/layout/Settings'
 
 import {
   AuxiliaryModelSettingsCard,
-  ContextSummarizerModelSettingsCard,
-  EmbeddingModelSettingsCard,
+  ContextSummarizerModelSettingsRows,
+  EmbeddingModelSettingsRows,
   ModelProviderConfigCard,
   ModelSettingsStatusBlock,
   TeamModelConfigImportCard,
@@ -53,11 +53,15 @@ export function ModelSettingsSection({ providerCardRef }: ModelSettingsSectionPr
         }}
       />
 
-      <EmbeddingModelSettingsCard {...embeddingCard} />
-
-      <ContextSummarizerModelSettingsCard {...summarizerCard} />
-
-      <AuxiliaryModelSettingsCard {...auxiliaryCard} />
+      <AuxiliaryModelSettingsCard
+        {...auxiliaryCard}
+        leadingContent={
+          <>
+            <EmbeddingModelSettingsRows {...embeddingCard} />
+            <ContextSummarizerModelSettingsRows {...summarizerCard} />
+          </>
+        }
+      />
 
       {teamConfigImport && <TeamModelConfigImportCard {...teamConfigImport} />}
 

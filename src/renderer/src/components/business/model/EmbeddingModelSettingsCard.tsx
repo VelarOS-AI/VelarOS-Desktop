@@ -30,8 +30,7 @@ export interface EmbeddingModelSettingsCardProps {
   onModelDraftCommit: () => void
 }
 
-function EmbeddingModelSettingsCardImpl({
-  className,
+export function EmbeddingModelSettingsRows({
   copy,
   providerSelection,
   providerOptions,
@@ -39,7 +38,7 @@ function EmbeddingModelSettingsCardImpl({
   setModelDraft,
   onProviderChange,
   onModelDraftCommit,
-}: EmbeddingModelSettingsCardProps): ReactElement {
+}: Omit<EmbeddingModelSettingsCardProps, 'className'>): ReactElement {
   const handleModelChange = useCallback(
     (event: ChangeEvent<HTMLInputElement>): void => {
       setModelDraft(event.target.value)
@@ -48,10 +47,7 @@ function EmbeddingModelSettingsCardImpl({
   )
 
   return (
-    <SettingsCard
-      data-business-embedding-model-settings-card
-      className={StyleUtils.cn('velar-settings-card-overflow-visible', className)}
-    >
+    <>
       <SettingsRow title={copy.embeddingProviderLabel} description={copy.embeddingProviderHint}>
         <div className={styles.controlAnchor}>
           <Select<EmbeddingProviderTarget>
@@ -79,6 +75,20 @@ function EmbeddingModelSettingsCardImpl({
           </div>
         </SettingsRow>
       )}
+    </>
+  )
+}
+
+function EmbeddingModelSettingsCardImpl({
+  className,
+  ...rowsProps
+}: EmbeddingModelSettingsCardProps): ReactElement {
+  return (
+    <SettingsCard
+      data-business-embedding-model-settings-card
+      className={StyleUtils.cn('velar-settings-card-overflow-visible', className)}
+    >
+      <EmbeddingModelSettingsRows {...rowsProps} />
     </SettingsCard>
   )
 }

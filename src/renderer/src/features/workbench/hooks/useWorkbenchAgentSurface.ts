@@ -1,13 +1,16 @@
 import { useCallback, useEffect, useMemo, useRef } from 'react'
 
 import { WorkspaceRootSource, WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
-import type { ChatComposerSubmission } from '@hooks/chat/runtime/models/chatTypes'
 import type { WorkspaceRootEntry } from '@velaros/core/types'
+
+import type { ChatComposerSubmission } from '@hooks/chat/runtime/models/chatTypes'
 import {
   useAgentSurfaceRuntimeContext,
   useAgentSurfaceSessionFromRuntimeContext,
 } from '@/features/agentSurface'
+import { createWorkbenchMainSettingsLocationOpener } from '@/features/workbench/models/navigation/workbenchMainSettingsNavigation'
 import { useSessionWorkspace } from '@/hooks/workspace/useSessionWorkspace'
+import { rendererIpc } from '@/ipc'
 
 interface UseWorkbenchAgentSurfaceParams {
   projectRoot: string
@@ -122,7 +125,13 @@ export function useWorkbenchAgentSurface({
   composerPlaceholder,
 }: UseWorkbenchAgentSurfaceParams): ReturnType<typeof useAgentSurfaceSessionFromRuntimeContext> {
   const normalizedProjectRoot = projectRoot.trim()
-  const runtimeContext = useAgentSurfaceRuntimeContext({})
+  const openSettingsLocation = useMemo(
+    () => createWorkbenchMainSettingsLocationOpener(rendererIpc.app),
+    []
+  )
+  const runtimeContext = useAgentSurfaceRuntimeContext({
+    onOpenSettingsLocation: openSettingsLocation,
+  })
   const workspace = useSessionWorkspace(
     runtimeContext.chatRuntime.currentSession.id,
     runtimeContext.workspaceRefreshKey

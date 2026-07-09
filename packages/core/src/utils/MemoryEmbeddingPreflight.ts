@@ -1,4 +1,3 @@
-import { getModelProviderManifest } from '../constants/chat'
 import type {
   AgentProviderRuntimeConfig,
   ChatProviderId,
@@ -7,18 +6,15 @@ import type {
 } from '../types'
 
 import {
+  isModelProviderEmbeddingCapable,
+  resolveDefaultEmbeddingModelForProvider,
+} from './EmbeddingModelSelection'
+import {
   findProviderRuntimeConfig,
   isProviderRuntimeConfigured,
 } from './ProviderRuntimeAvailability'
 
 const AirJellyProviderId = 'airjelly' satisfies ChatProviderId
-
-const EmbeddingAdapterKinds = new Set([
-  'openai-sdk',
-  'openai-compatible',
-  'provider-script',
-  'custom-js',
-])
 
 export type MemoryEmbeddingPreflightReason =
   | 'auto-provider'
@@ -70,10 +66,6 @@ function resolveEmbeddingProviderTarget(
   return target
 }
 
-function isProviderEmbeddingCapable(provider: ChatProviderId): boolean {
-  return EmbeddingAdapterKinds.has(getModelProviderManifest(provider).adapterKind)
-}
-
 export function resolveMemoryEmbeddingPreflight(
   input: MemoryEmbeddingPreflightInput
 ): MemoryEmbeddingPreflightResult {
@@ -85,13 +77,7 @@ export function resolveMemoryEmbeddingPreflight(
     toNullable(input.sessionProvider)
   )
 
-  if (
-    isAutomaticEmbeddingProviderTarget(input.memoryEmbedding.provider) &&
-    !isAirJellyEmbeddingProvider(provider)
-  )
-    return { ok: false, provider, reason: 'auto-provider' }
-
-  if (!isProviderEmbeddingCapable(provider))
+  if (!isModelProviderEmbeddingCapable(provider))
     return { ok: false, provider, reason: 'unsupported-provider' }
 
   const runtimeConfig = findProviderRuntimeConfig(input.providerRuntimeConfigs, provider)
@@ -104,7 +90,8 @@ export function resolveMemoryEmbeddingPreflight(
   )
     return { ok: false, provider, reason: 'unconfigured-provider' }
 
-  const model = input.memoryEmbedding.model.trim()
+  const model =
+    input.memoryEmbedding.model.trim() || resolveDefaultEmbeddingModelForProvider(provider)
   if (!isAirJellyEmbeddingProvider(provider) && model.isBlank)
     return { ok: false, provider, reason: 'missing-model' }
 

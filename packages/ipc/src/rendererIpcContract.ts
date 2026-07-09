@@ -221,6 +221,7 @@ import type {
 } from '@velaros/core/types'
 
 import type {
+  AppOpenSettingsWindowRequest,
   CustomAgentIdRequest,
   CustomAgentSaveRequest,
   SkillIdRequest,
@@ -233,6 +234,7 @@ import type {
 export interface RendererIpcMethodTable {
   getVersion: () => Promise<string>
   openChatWindow: () => Promise<void>
+  openSettingsWindow: (request?: AppOpenSettingsWindowRequest) => Promise<void>
   openWorkbenchWindow: (request?: AppOpenWorkbenchWindowRequest) => Promise<void>
   getLightOpenFiles: () => Promise<string[]>
   onLightOpenFile: (listener: (path: string) => void) => () => void
@@ -708,6 +710,7 @@ export interface RendererIpcApi {
   app: RendererIpcMethodPick<
     | 'getVersion'
     | 'openChatWindow'
+    | 'openSettingsWindow'
     | 'openWorkbenchWindow'
     | 'getLightOpenFiles'
     | 'onLightOpenFile'

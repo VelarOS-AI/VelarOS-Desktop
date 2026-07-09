@@ -280,6 +280,12 @@ export interface CustomAgentSaveRequest {
   content: string
 }
 
+export interface AppOpenSettingsWindowRequest {
+  tab?: string
+  focus?: string
+  request?: number
+}
+
 export interface SystemSetAppResourcePluginEnabledRequest {
   id: AppResourcePluginId
   enabled: boolean
@@ -288,6 +294,10 @@ export interface SystemSetAppResourcePluginEnabledRequest {
 export type IpcRequestContracts = {
   [IpcChannel.App_GetVersion]: IpcRequestContract<void, string>
   [IpcChannel.App_OpenChatWindow]: IpcRequestContract<void, void>
+  [IpcChannel.App_OpenSettingsWindow]: IpcRequestContract<
+    AppOpenSettingsWindowRequest | undefined,
+    void
+  >
   [IpcChannel.App_OpenWorkbenchWindow]: IpcRequestContract<
     AppOpenWorkbenchWindowRequest | undefined,
     void

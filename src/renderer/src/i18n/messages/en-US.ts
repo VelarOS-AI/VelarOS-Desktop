@@ -1066,9 +1066,9 @@ export const enUSMessages = {
       'The current provider API key failed validation. Fix it before starting the chat.',
     preflightEmbeddingTitle: 'Embedding model is not configured',
     preflightEmbeddingAutoProviderDescription:
-      'Auto memory is enabled. Choose an embedding provider manually in settings; only AirJelly may auto-select the embedding model.',
+      'Auto memory is enabled. Auto could not resolve an embedding model. Choose a concrete embedding provider and model in settings.',
     preflightEmbeddingMissingModelDescription:
-      'Auto memory is enabled. Non-AirJelly embedding providers require an explicit embedding model.',
+      'Auto memory is enabled. The selected embedding provider has no usable embedding model. Enter one or choose another provider in settings.',
     preflightEmbeddingUnconfiguredProviderDescription:
       'Auto memory is enabled. The embedding provider is not configured. Complete its settings before starting a chat.',
     preflightEmbeddingUnsupportedProviderDescription:
@@ -2543,12 +2543,16 @@ export const enUSMessages = {
     adapterFileMissingLabel: 'Not uploaded',
     adapterFileMissingValidation: 'Upload the Custom Adapter JS file first.',
     embeddingProviderLabel: 'Embedding provider',
-    embeddingProviderHint: 'Controls which provider handles memory and knowledge vectorization.',
+    embeddingProviderHint:
+      'Controls which provider handles memory and knowledge vectorization. Auto resolves once and saves a concrete provider/model.',
+    embeddingProviderAutoLabel: 'Auto',
+    embeddingProviderAutoHint:
+      'Pick an embedding model for the current model provider and save it as a fixed config.',
     providerFollowChatAuto: 'Auto',
     providerFollowChatAutoHint:
       'Use the same provider and credentials as the active chat; follows the session provider when one is active.',
     embeddingModelLabel: 'Embedding model',
-    embeddingModelHint: 'Required outside AirJelly; AirJelly leaves this to the gateway.',
+    embeddingModelHint: 'Auto fills this in. AirJelly leaves it blank for the gateway.',
     embeddingModelPlaceholder: 'For example text-embedding-3-large',
     summarizerProviderLabel: 'Context summarizer provider',
     summarizerProviderHint:

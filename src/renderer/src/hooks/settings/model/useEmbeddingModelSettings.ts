@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 
 import { ChatProviderPresets } from '@velaros/core/constants/chat'
 import type { ChatProviderId, EmbeddingProviderTarget } from '@velaros/core/types'
+import { resolveAutoEmbeddingSelection } from '@velaros/core/utils/EmbeddingModelSelection'
 import { type SelectOption } from '@velaros/ui/primitives/forms/Select'
 
 import type { EmbeddingModelSettingsCardProps } from '@components/business/model/EmbeddingModelSettingsCard'
@@ -10,7 +11,15 @@ import { useI18n } from '@/i18n'
 
 const DefaultEmbeddingProviderId = 'airjelly' satisfies ChatProviderId
 
-export function useEmbeddingModelSettings(): EmbeddingModelSettingsCardProps {
+interface UseEmbeddingModelSettingsOptions {
+  currentProvider: ChatProviderId
+  candidateModels: readonly string[]
+}
+
+export function useEmbeddingModelSettings({
+  currentProvider,
+  candidateModels,
+}: UseEmbeddingModelSettingsOptions): EmbeddingModelSettingsCardProps {
   const { t } = useI18n()
   const { debugFeaturesEnabled } = useRendererPreferences()
   const { memoryEmbedding, setMemoryEmbeddingConfig } = useSystemConfig().modelProvider
@@ -22,15 +31,22 @@ export function useEmbeddingModelSettings(): EmbeddingModelSettingsCardProps {
 
   const providerOptions = useMemo(
     (): Array<SelectOption<EmbeddingProviderTarget>> =>
-      ChatProviderPresets.filter(
-        (preset) =>
-          !preset.debugOnly || debugFeaturesEnabled || preset.id === memoryEmbedding.provider
-      ).map((preset) => ({
-        value: preset.id,
-        label: preset.label,
-        description: preset.description,
-      })),
-    [debugFeaturesEnabled, memoryEmbedding.provider]
+      [
+        {
+          value: 'auto',
+          label: t('settings.embeddingProviderAutoLabel'),
+          description: t('settings.embeddingProviderAutoHint'),
+        },
+        ...ChatProviderPresets.filter(
+          (preset) =>
+            !preset.debugOnly || debugFeaturesEnabled || preset.id === memoryEmbedding.provider
+        ).map((preset) => ({
+          value: preset.id,
+          label: preset.label,
+          description: preset.description,
+        })),
+      ],
+    [debugFeaturesEnabled, memoryEmbedding.provider, t]
   )
 
   const optionValueSet = useMemo(
@@ -39,11 +55,7 @@ export function useEmbeddingModelSettings(): EmbeddingModelSettingsCardProps {
   )
 
   const providerSelection = useMemo((): EmbeddingProviderTarget => {
-    if (
-      memoryEmbedding.provider !== 'auto' &&
-      memoryEmbedding.provider !== 'chat-config' &&
-      optionValueSet.has(memoryEmbedding.provider)
-    )
+    if (optionValueSet.has(memoryEmbedding.provider))
       return memoryEmbedding.provider
 
     return optionValueSet.has(DefaultEmbeddingProviderId)
@@ -53,9 +65,19 @@ export function useEmbeddingModelSettings(): EmbeddingModelSettingsCardProps {
 
   const handleProviderChange = useCallback(
     (value: EmbeddingProviderTarget) => {
+      if (value === 'auto') {
+        const resolved = resolveAutoEmbeddingSelection({
+          provider: currentProvider,
+          candidateModels,
+        })
+        setModelDraft(resolved.model)
+        void setMemoryEmbeddingConfig(resolved)
+        return
+      }
+
       void setMemoryEmbeddingConfig({ provider: value })
     },
-    [setMemoryEmbeddingConfig]
+    [candidateModels, currentProvider, setMemoryEmbeddingConfig]
   )
 
   const commitModelDraft = useCallback(() => {

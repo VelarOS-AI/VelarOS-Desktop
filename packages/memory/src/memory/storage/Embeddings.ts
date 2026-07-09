@@ -9,6 +9,7 @@ import type {
   ChatProviderId,
   EmbeddingProviderTarget,
 } from '@velaros/core/types'
+import { resolveDefaultEmbeddingModelForProvider } from '@velaros/core/utils/EmbeddingModelSelection'
 import {
   findProviderRuntimeConfig,
   isProviderRuntimeConfigured,
@@ -181,10 +182,13 @@ class Embeddings {
   private resolveEmbeddingModel(provider: ChatProviderId, requestedModel: string): string {
     if (provider === 'airjelly') return ''
 
-    const model = requestedModel.trim()
+    const model = requestedModel.trim() || resolveDefaultEmbeddingModelForProvider(provider)
     if (!model.isBlank) return model
 
-    throw new AppError('VALIDATION', '请先配置向量模型；非 AirJelly 供应商不会自动回退。')
+    throw new AppError(
+      'VALIDATION',
+      '当前向量供应商没有可自动解析的默认模型，请在 Settings 中填写向量模型。'
+    )
   }
 }
 

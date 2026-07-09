@@ -1017,9 +1017,9 @@ export const zhCNMessages = {
     preflightProviderInvalidDescription: '当前供应商的 API Key 校验未通过，请先修正后再开始对话。',
     preflightEmbeddingTitle: '向量模型未配置',
     preflightEmbeddingAutoProviderDescription:
-      '自动记忆已开启。请在设置页手动选择向量供应商；只有 AirJelly 可以自动选择向量模型。',
+      '自动记忆已开启。Auto 未能解析出可用向量模型，请在设置页选择具体向量供应商和模型。',
     preflightEmbeddingMissingModelDescription:
-      '自动记忆已开启。非 AirJelly 向量供应商必须手动填写向量模型。',
+      '自动记忆已开启。当前向量供应商没有可用向量模型，请在设置页填写或重新选择。',
     preflightEmbeddingUnconfiguredProviderDescription:
       '自动记忆已开启。当前向量供应商不可用，请先在设置页完成向量供应商配置。',
     preflightEmbeddingUnsupportedProviderDescription:
@@ -2440,11 +2440,13 @@ export const zhCNMessages = {
     adapterFileMissingLabel: '尚未上传',
     adapterFileMissingValidation: '请先上传 Custom Adapter JS 文件。',
     embeddingProviderLabel: '向量供应商',
-    embeddingProviderHint: '控制记忆和知识库向量化请求走哪个供应商。',
+    embeddingProviderHint: '控制记忆和知识库向量化请求走哪个供应商；选择 Auto 会解析一次并固定为具体供应商和模型。',
+    embeddingProviderAutoLabel: 'Auto',
+    embeddingProviderAutoHint: '按当前模型供应商选择可用 embedding 模型，并立即保存为固定配置。',
     providerFollowChatAuto: 'Auto',
     providerFollowChatAutoHint: '使用与当前聊天相同的供应商与凭证；有会话时跟随该会话的供应商。',
     embeddingModelLabel: '向量模型',
-    embeddingModelHint: '非 AirJelly 必填；AirJelly 留空时由网关自动选择。',
+    embeddingModelHint: 'Auto 会自动填入；AirJelly 留空时由网关自动选择。',
     embeddingModelPlaceholder: '例如 text-embedding-3-large',
     summarizerProviderLabel: '上下文摘要供应商',
     summarizerProviderHint: '用于较老历史的语义压缩；该模型不可用时自动回退到主对话模型。',

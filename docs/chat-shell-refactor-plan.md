@@ -10,7 +10,7 @@
 
 1. **空间是唯一的顶层模式**：system / workspace / browser 三选一，前后端共用 `WorkspaceSpaceKind`。
 2. **归属规则**：顶栏只放"会话与空间"的事；舞台内容的伴生控件进 Stage 工具条；逐轮的事在 Composer；管一个会话的事在会话设置；管应用的事在 Settings。任何控件只出现在一层。
-3. **默认即正确**：每个开关先问"能不能没有"。能自动的自动（run profile），能派生的派生（纯聊天=system 空间），能默认开的默认开（沙箱、记忆、搜索）。配置是逃生门，不是日常操作。
+3. **默认即正确**：每个开关先问"能不能没有"。能自动的自动（run profile），能派生的派生（纯聊天=system 空间），能默认开的默认开（搜索等低风险能力）。自动记忆有长期写入副作用，默认关闭，只在 Settings 显式开启后进入运行配置。
 4. **不限制模型**：权限只拦"不可逆且高风险"的动作；可逆操作（有 checkpoint/git 兜底的一切）直接放行。
 5. **推广而不是发明**：browser 空间的 Stage + 转场是范本；workbench 内核被复用而不是再造。
 6. **模型层渐进**：`hooks/chat`（22k 行）只换挂载点不重写；重构集中在装配层、控制面、参数面。
@@ -124,7 +124,7 @@ git commit 控件、browser 顶栏控件、元素选取、recipe 按钮 → 全�
 
 | 级别 | 范围 | 行为 |
 |---|---|---|
-| **默认放行**（无卡片无确认）| 一切只读；工作区内写（checkpoint+git 兜底，可逆）；当前空间的对应能力（进入 browser 空间即默认开放浏览器操作 —— **切换空间本身就是授权**）；web 搜索/记忆读写 | 直接执行，事后可回退 |
+| **默认放行**（无卡片无确认）| 一切只读；工作区内写（checkpoint+git 兜底，可逆）；当前空间的对应能力（进入 browser 空间即默认开放浏览器操作 —— **切换空间本身就是授权**）；web 搜索；Settings 显式开启后的记忆读写 | 直接执行，事后可回退 |
 | **执行前确认**（一张卡）| `analyzeCommandExecution` 判定的危险命令；工作区外写路径；外发动作（push/发布/发送）；首次进入新 root/新站点（并入 SpaceSwitcher 切换流，不再单独弹授权卡）| 一次确认，本会话内同类记住 |
 
 **删除**：`SessionPermissionApprovalMode` 及其选择 UI；工具类别审批（旧租约时代遗物，工具层常驻化后已无意义）；`ComposerAddMenuFullAccessDialog`。
@@ -143,7 +143,7 @@ git commit 控件、browser 顶栏控件、元素选取、recipe 按钮 → 全�
 | | `runProfile`（会话级）| 恒为 auto（按模型窗口自动选，机制已有 `DefaultRunProfileSelectionId='auto'`）；Settings 留全局高级覆盖 |
 | | `permissionApprovalMode` | 删除，§6 两级模型替代 |
 | | `webSearchEnabled` | 删除 —— 默认放开，模型自行决定是否搜索（"不限制模型"）|
-| | `autoMemoryEnabled`（会话级）| 默认开；全局开关留 Settings |
+| | `autoMemoryEnabled`（会话级）| 会话级删除；全局 Settings 开关默认关闭，显式开启后由 main 端运行配置控制 |
 | | `workspaceSandboxEnabled` | 默认开（有 checkpoint 兜底就该开）；异常时 Settings 关 |
 | | `browserControlMode` | 降为 browser Stage 工具条上的伴生控件状态，不进会话参数 |
 | **保留：会话临时态（ActionRow）** | `planMode`、`goalMode` | 高频、用户主动、影响当轮编排 |
@@ -218,7 +218,7 @@ git commit 控件、browser 顶栏控件、元素选取、recipe 按钮 → 全�
 - **M6 确认卡遥测已落地**：`ToolContext` 只在真实展示确认卡时递增会话计数，低风险自动放行不计数；`CodingSessionTracker` 将该值并入 `ToolLayerTelemetryMetrics.confirmCardsPerSession`，对应方案里的 `confirm_cards_per_session` 观测指标。
 - **M7 权限旧链路已删除第一批**：`SessionPermissionApprovalMode` / `DefaultSessionPermissionApprovalMode` 已从 core 公共类型、typed asserts、`ChatSendRequest`、`AgentConfig`、renderer `ChatSession` 与 disk session 解析输出中删除；旧磁盘字段只在 restore/serialize 边界被显式丢弃。Composer 加号菜单、active chips、full-access dialog、permission submenu、ChatInput execution control、AgentSurface/DevWorkbench 透传、renderer send payload 和 runtime setter 已清零。
 - **M7 `webSearchEnabled` 旧链路已删除**：`webSearchEnabled` / `DefaultSessionWebSearchEnabled` 已从 core 公共类型、`resolveChatSendRequestOptions` 输出、`AgentConfig`、renderer `ChatSession`、Composer 草稿/队列/提交、AgentSurface 能力、renderer send payload 与 disk session 解析输出中删除；旧磁盘字段只在 restore/serialize 边界被显式丢弃。AgentRunner 不再用会话参数禁用 `web` 类别，web 工具是否启用回到工具面/模型意图。
-- **M7 `autoMemoryEnabled` / `workspaceSandboxEnabled` / 会话级 `runProfile` 旧链路已删除**：三者已从 core `ChatSendRequest` / `StoredChatSession`、renderer `ChatSession` / `StoredChatSession`、Composer 能力、草稿、队列、提交、加号菜单、active chips、runtime setter、AgentSurface/DevWorkbench 透传和 debug pane 会话配置展示中删除；旧磁盘字段只在 restore/serialize 边界被显式丢弃。`autoMemory` 与 workspace sandbox 由 main 端 resolver/执行配置默认开启，`runProfile` 由后端 `auto` 策略决定。
+- **M7 `autoMemoryEnabled` / `workspaceSandboxEnabled` / 会话级 `runProfile` 旧链路已删除**：三者已从 core `ChatSendRequest` / `StoredChatSession`、renderer `ChatSession` / `StoredChatSession`、Composer 能力、草稿、队列、提交、加号菜单、active chips、runtime setter、AgentSurface/DevWorkbench 透传和 debug pane 会话配置展示中删除；旧磁盘字段只在 restore/serialize 边界被显式丢弃。`autoMemory` 由全局 Settings 控制且默认关闭，运行时从 main 端配置解析；`runProfile` 由后端 `auto` 策略决定。
 - **发送路径已切到新底座**：renderer 发起执行时只携带 `space`、`goalMode`、`promptFeatures` 等保留参数；权限、web search、auto-memory、workspace sandbox 和 run profile 不再作为会话参数进入 UI、IPC 或发送 payload。
 - **M5 历史控制能力矩阵、rewind 文件策略与分支守卫已落地**：`resolveHistoryControlCapabilities` 以 `space` 为唯一输入收敛历史入口能力；system 保留分支树 + timeline，project 只显示 checkpoint timeline，browser 只做对话历史 timeline。`resolveHistoryCheckpointTravelOptions` 进一步把文件恢复语义下沉到底层 travel 动作：project 强制 `restoreFiles=true`（对话时间旅行 + 工作区 checkpoint 恢复），browser 强制 `false`，system 保留显式请求。消息级 rewind 现在会从 `rewindSessionBeforeMessage` 解析目标消息边界前的 workspace checkpoint，并由 `resolveHistoryMessageRewindFileEffects` 按空间执行：project 优先 checkpoint restore、browser 仅对话、system 保留 file-change rollback。`canMutateSessionBranches` 把 create/switch/rename/delete branch 和消息 footer 的“从此回复创建分支”入口限定到 system 空间；`ChatBranchControlPanel` 暂复用现有 lazy 面板，但非 system 不再渲染 `StructureTreeView`，browser 不显示文件恢复控制，顶栏标题也不再把 active branch name 泄露到 workspace/browser。
 - **M2 WorkspaceStage 具体组件层已落地**：`WorkbenchEmbeddedKernel` 已从 standalone workbench presentation 中抽出，并改为消费独立 `WorkbenchEmbeddedKernelModel` contract；standalone IDE 通过 `buildStandaloneWorkbenchEmbeddedKernelModel` adapter 接入，kernel 本身不再导入 `StandaloneWorkbenchPageModel`，也不携带 terminal、right tool、WorkbenchChatPanel 等独立 IDE 外壳依赖。`ChatWorkspaceStageChrome` 现在按 workspace root lazy-load `ChatWorkspaceWorkbenchStage`，解析/保存 workbench project 后以 embedded 模式打开同一内核；Stage 左侧有文件树/会话变更视图 mode rail，主体复用 `EditorPanel` + CodeMirror，并隐藏 workbench 内置顶栏。Stage 工具条保留「打开完整 IDE」逃生门，按当前 active project root 复用/创建 workbench project 并调用现有 `app.openWorkbenchWindow`。会话流的文件变更卡片已通过 `ChatWorkspaceStageFileActions` render-prop 接到 embedded workbench：点击单文件走 `handleWorkbenchChatFileChangeOpen` 在 Stage 内打开，Review 按钮走 `handleWorkbenchChatFileChangesReview` 打开对应预览/文件；普通 markdown 工作区文件引用现在也会从 `useChatMessageActionViewModel` 解析路径后优先调用 Stage 的 `onOpenWorkspacePath`，无 Stage 接管时才回退到 Light Editor。模型正在编辑/刚完成编辑的文件现在由 `resolveChatWorkspaceStageActivePath` 从 running tool args 与 completed tool result 中解析，并通过 `activeWorkspacePath` 自动选中 embedded workbench 文件。embedded changes 面板已从 standalone 的 git commit adapter 切到 `kind: 'session'` 专用模型，`resolveChatWorkspaceStageSessionChanges` 从 transcript 可见的 `get_session_edit_log` 结果与 completed workspace apply/edit tool result 中生成会话文件列表；standalone workbench 继续使用 `kind: 'commit'` git 面板。
@@ -249,7 +249,7 @@ git commit 控件、browser 顶栏控件、元素选取、recipe 按钮 → 全�
 | M4 Composer 拆分 | `ChatInputFunctionBar` / `ChatInputCore` / `ChatInputActionRow` 实挂；`+` 主槽位收敛为 quick prompts / attachments / skills；plan/goal 在 ActionRow 显式可达。 |
 | M5 历史控制分级 | `resolveHistoryControlCapabilities` 按 `space` 解析能力；system 保留分支树，project/browser 只走 checkpoint/timeline；`canMutateSessionBranches` 禁止 workspace/browser 分支增删改；消息级 `rewindToMessage` 通过 `rewindSessionBeforeMessage` 截断对话，并在 project 空间优先 restore workspace checkpoint。 |
 | M6 权限两级化 | `ToolContext` 不再读取旧 `SessionPermissionApprovalMode`；显式 `approvalRisk: 'low'` 自动放行，未分类/high/manual 走确认卡；UI/model 面的会话内跨项目 root 切换已退役，`workspace_roots` 只读列出 roots；`WorkspaceAuthorization.prepareWorkspaceSwitch` 暂作为 mutation/cwd 兼容层保留；危险命令由 `analyzeCommandExecution` 标 high-risk 后进入确认；`riskScope` / `confirmedRiskScopes` 已提供本会话同类记住，manual 确认不复用记忆。 |
-| M6 参数瘦身 | renderer 发送路径不再携带 permission/webSearch/autoMemory/workspaceSandbox/runProfile；`resolveChatSendRequestOptions` 忽略旧字段并派生 `space`、默认 auto runProfile、默认开启 autoMemory/workspaceSandbox。`AgentConfig` 中仍存在的同名字段是 resolver 后端运行配置，不是用户可调会话参数。 |
+| M6 参数瘦身 | renderer 发送路径不再携带 permission/webSearch/autoMemory/workspaceSandbox/runProfile；`resolveChatSendRequestOptions` 忽略旧字段并派生 `space`、默认 auto runProfile。autoMemory 默认关闭并由 Settings 显式开启后进入后端运行配置；`AgentConfig` 中仍存在的同名字段是 resolver 后端运行配置，不是用户可调会话参数。 |
 | M6 遥测 | `recordConfirmationCard` 只在真实确认卡展示时计数，进入 `ToolLayerTelemetryMetrics.confirmCardsPerSession`。 |
 | M7 旧链路删除 | `SessionPermissionApprovalMode`、full access dialog、Composer permission slot、webSearch 会话开关、autoMemory/workspaceSandbox/runProfile Composer/session 控制、PureChatToggle 已清理并有防回潮测试。 |
 

@@ -32,8 +32,7 @@ export interface ContextSummarizerModelSettingsCardProps {
   onModelDraftCommit: () => void
 }
 
-function ContextSummarizerModelSettingsCardImpl({
-  className,
+export function ContextSummarizerModelSettingsRows({
   copy,
   providerSelection,
   providerOptions,
@@ -42,7 +41,7 @@ function ContextSummarizerModelSettingsCardImpl({
   setModelDraft,
   onProviderChange,
   onModelDraftCommit,
-}: ContextSummarizerModelSettingsCardProps): ReactElement {
+}: Omit<ContextSummarizerModelSettingsCardProps, 'className'>): ReactElement {
   const handleModelChange = useCallback(
     (event: ChangeEvent<HTMLInputElement>): void => {
       setModelDraft(event.target.value)
@@ -51,10 +50,7 @@ function ContextSummarizerModelSettingsCardImpl({
   )
 
   return (
-    <SettingsCard
-      data-business-context-summarizer-model-settings-card
-      className={StyleUtils.cn('velar-settings-card-overflow-visible', className)}
-    >
+    <>
       <SettingsRow title={copy.summarizerProviderLabel} description={copy.summarizerProviderHint}>
         <div className={styles.controlAnchor}>
           <Select<ContextSummarizerProviderTarget>
@@ -82,6 +78,20 @@ function ContextSummarizerModelSettingsCardImpl({
           </div>
         </SettingsRow>
       )}
+    </>
+  )
+}
+
+function ContextSummarizerModelSettingsCardImpl({
+  className,
+  ...rowsProps
+}: ContextSummarizerModelSettingsCardProps): ReactElement {
+  return (
+    <SettingsCard
+      data-business-context-summarizer-model-settings-card
+      className={StyleUtils.cn('velar-settings-card-overflow-visible', className)}
+    >
+      <ContextSummarizerModelSettingsRows {...rowsProps} />
     </SettingsCard>
   )
 }

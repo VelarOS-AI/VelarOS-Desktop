@@ -6,7 +6,11 @@ import { app, BrowserWindow, nativeImage, shell } from 'electron'
 import { WORKBENCH_DESKTOP_VIEWPORT } from '@velaros/core/constants/workbenchViewport'
 import type { AppOpenWorkbenchWindowRequest } from '@velaros/core/types'
 import { optionalWhen, optionalWhenLazy } from '@velaros/core/utils/optionalWhen'
-import { IpcChannel } from '@velaros/ipc'
+import {
+  type AppOpenSettingsWindowRequest,
+  buildMainSettingsWindowRoute,
+  IpcChannel,
+} from '@velaros/ipc'
 
 import { BrowserChatPopoutWindowFrameName } from '@shared/constants/windows'
 
@@ -61,6 +65,7 @@ class MainWindowManager {
   /** 注册窗口相关 IPC handler。 */
   public registerIpcHandlers(): void {
     typedIpc.main.handle(IpcChannel.App_OpenChatWindow, this.handleOpenChatWindow)
+    typedIpc.main.handle(IpcChannel.App_OpenSettingsWindow, this.handleOpenSettingsWindow)
     typedIpc.main.handle(IpcChannel.App_OpenWorkbenchWindow, this.handleOpenWorkbenchWindow)
     typedIpc.main.handle(IpcChannel.App_GetLightOpenFiles, this.handleGetLightOpenFiles)
   }
@@ -446,6 +451,20 @@ class MainWindowManager {
   /** renderer 请求打开聊天页时复用主窗口并切到 /chat。 */
   private readonly handleOpenChatWindow = async (): Promise<void> => {
     await this.focusMainWindowAtHash('/chat')
+  }
+
+  /** renderer 请求打开主窗口设置页，支持设置页内部 deep link。 */
+  private readonly handleOpenSettingsWindow = async (
+    _event: Electron.IpcMainInvokeEvent,
+    request?: AppOpenSettingsWindowRequest
+  ): Promise<void> => {
+    await this.focusMainWindowAtHash(
+      buildMainSettingsWindowRoute({
+        tab: request?.tab,
+        focus: request?.focus,
+        request: request?.request ?? Date.now(),
+      })
+    )
   }
 
   /** renderer 请求打开 Workbench：有 projectId 走独立窗口，没有则回主窗口 Workbench 页。 */

@@ -73,10 +73,6 @@ export function useModelSettings(): UseModelSettingsReturn {
     includeDebugProviders: debugFeaturesEnabled,
     t,
   })
-  const embeddingCard = useEmbeddingModelSettings()
-  const summarizerCard = useContextSummarizerModelSettings()
-  const auxiliaryCard = useAuxiliaryModelSettings()
-  const teamConfigImport = useTeamModelConfigImportSettings()
   const providerPreset = getModelProviderManifest(providerSettings.provider.selected)
   const providerManifest = getModelProviderManifest(providerSettings.provider.selected)
   const isProviderScriptAdapter = providerManifest.adapterKind === 'provider-script'
@@ -88,6 +84,13 @@ export function useModelSettings(): UseModelSettingsReturn {
     (item) => item.provider === customAdapterProviderId
   )
   const customAdapter = toNullable(customRuntimeConfig?.adapter)
+  const embeddingCard = useEmbeddingModelSettings({
+    currentProvider: providerSettings.provider.selected,
+    candidateModels: providerSettings.model.options.map((option) => option.value),
+  })
+  const summarizerCard = useContextSummarizerModelSettings()
+  const auxiliaryCard = useAuxiliaryModelSettings()
+  const teamConfigImport = useTeamModelConfigImportSettings()
   const handleProviderChange = useCallback(
     (provider: ChatProviderId): void => {
       providerSettings.provider.applyPreset(provider)

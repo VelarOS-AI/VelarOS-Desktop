@@ -1,4 +1,4 @@
-import { type ChangeEvent, memo, type ReactElement, useCallback } from 'react'
+import { type ChangeEvent, memo, type ReactElement, type ReactNode, useCallback } from 'react'
 
 import type { AuxiliaryModelProviderTarget, AuxiliaryModelTaskId } from '@velaros/core/types'
 import { Input } from '@velaros/ui/primitives/forms/Input'
@@ -27,6 +27,7 @@ export interface AuxiliaryModelSettingsItem {
 
 export interface AuxiliaryModelSettingsCardProps {
   className?: string
+  leadingContent?: ReactNode
   items: AuxiliaryModelSettingsItem[]
 }
 
@@ -73,6 +74,7 @@ function AuxiliaryModelSettingsRow({ item }: { item: AuxiliaryModelSettingsItem 
 
 function AuxiliaryModelSettingsCardImpl({
   className,
+  leadingContent,
   items,
 }: AuxiliaryModelSettingsCardProps): ReactElement {
   return (
@@ -80,6 +82,7 @@ function AuxiliaryModelSettingsCardImpl({
       data-business-auxiliary-model-settings-card
       className={StyleUtils.cn('velar-settings-card-overflow-visible', className)}
     >
+      {leadingContent}
       {items.map((item) => (
         <AuxiliaryModelSettingsRow key={item.taskId} item={item} />
       ))}

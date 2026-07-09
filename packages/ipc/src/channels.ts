@@ -2,6 +2,7 @@ export enum IpcChannel {
   // App
   App_GetVersion = 'app:get-version',
   App_OpenChatWindow = 'app:open-chat-window',
+  App_OpenSettingsWindow = 'app:open-settings-window',
   App_OpenWorkbenchWindow = 'app:open-workbench-window',
   App_GetLightOpenFiles = 'app:get-light-open-files',
   App_LightOpenFile = 'app:light-open-file',
