@@ -468,7 +468,7 @@ export function EditorTabBar({
           ))}
         </div>
       )}
-      {activeMenu === 'actions' && (
+      {openMenu === 'actions' && (
         <div
           ref={actionsMenuRef}
           className={styles.editorTabContextMenu}

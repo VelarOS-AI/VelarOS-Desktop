@@ -239,6 +239,10 @@ import type {
   SystemListCliConnectorsRequest,
   SystemSetAppResourcePluginEnabledRequest,
 } from './contracts'
+import type {
+  WorkbenchInstallLanguageGrammarRequest,
+  WorkbenchLanguageGrammarCatalog,
+} from './workbenchLanguageGrammar'
 
 export interface RendererIpcMethodTable {
   getVersion: () => Promise<string>
@@ -546,6 +550,13 @@ export interface RendererIpcMethodTable {
     request: SystemSetAppResourcePluginEnabledRequest
   ) => Promise<Result<AppResourcePluginCatalog>>
   onAppResourcePluginsChanged: (listener: (catalog: AppResourcePluginCatalog) => void) => () => void
+  listWorkbenchLanguageGrammars: () => Promise<Result<WorkbenchLanguageGrammarCatalog>>
+  installWorkbenchLanguageGrammar: (
+    request: WorkbenchInstallLanguageGrammarRequest
+  ) => Promise<Result<WorkbenchLanguageGrammarCatalog>>
+  onWorkbenchLanguageGrammarsChanged: (
+    listener: (catalog: WorkbenchLanguageGrammarCatalog) => void
+  ) => () => void
   listCliConnectors: (
     request?: SystemListCliConnectorsRequest
   ) => Promise<Result<CliConnectorCatalog>>
@@ -852,6 +863,9 @@ export interface RendererIpcApi {
     | 'getWorkbenchCodeGraph'
     | 'reportWorkbenchAgentWorkspaceSignals'
     | 'getWorkbenchInlineCompletion'
+    | 'listWorkbenchLanguageGrammars'
+    | 'installWorkbenchLanguageGrammar'
+    | 'onWorkbenchLanguageGrammarsChanged'
   >
   workspace: RendererIpcMethodPick<
     | 'getSystemOverview'

@@ -2,7 +2,7 @@
 
 .root {
   @apply pointer-events-none absolute z-20;
-  --scroll-navigator-theme-color: var(--workbench-theme-color, var(--primary));
+  --scroll-navigator-theme-color: var(--primary);
   --scroll-navigator-collapsed-background: color-mix(
     in srgb,
     var(--scroll-navigator-theme-color) 24%,

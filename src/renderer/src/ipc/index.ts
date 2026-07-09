@@ -390,6 +390,11 @@ export const rendererIpc = {
       invokeIpc(IpcChannel.Workbench_ReportAgentWorkspaceSignals, request),
     getWorkbenchInlineCompletion: (request) =>
       invokeIpc(IpcChannel.Workbench_GetInlineCompletion, request),
+    listWorkbenchLanguageGrammars: () => invokeIpc(IpcChannel.Workbench_ListLanguageGrammars),
+    installWorkbenchLanguageGrammar: (request) =>
+      invokeIpc(IpcChannel.Workbench_InstallLanguageGrammar, request),
+    onWorkbenchLanguageGrammarsChanged: (listener) =>
+      onIpc(IpcChannel.Workbench_LanguageGrammarsChanged, listener),
   },
   workspace: {
     getSystemOverview: (sessionId) => invokeIpc(IpcChannel.System_GetOverview, { sessionId }),

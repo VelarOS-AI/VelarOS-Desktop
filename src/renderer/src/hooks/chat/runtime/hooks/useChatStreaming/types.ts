@@ -36,7 +36,10 @@ export interface UseChatStreamingReturn {
     sessionId: string,
     options?: PrepareSessionStreamStartOptions
   ) => void
-  interruptActiveStream: (summary: string) => void
+  interruptActiveStream: (
+    summary: string,
+    options?: { sessionId?: LooseOptional<string> }
+  ) => void
   discardSessionStreamState: (streamScopeId: string) => void
   flushSessionCache: (sessionId: string) => void
   markSessionStreaming: (streamScopeId: string, streaming: boolean) => void
@@ -50,6 +53,7 @@ export interface UseChatStreamingReturn {
 
 export interface ChatStreamingSessionRegistry {
   getActiveSessionId: () => string
+  isSessionActiveInAnySurface: (sessionId: string) => boolean
   getSessionStreamWorkspaceContextId: (streamScopeId: string) => Nullable<string>
   getSessionTextTail: (streamScopeId: string) => string
   getPendingStreamState: (streamScopeId: string) => PendingStreamSessionState

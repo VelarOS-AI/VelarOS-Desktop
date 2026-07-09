@@ -83,7 +83,8 @@ export const Alert = memo(
             {isPresent(description) && <div className={'velar-alert-description'}>{description}</div>}
             {children}
           </div>
-        )!(closable && isPresent(onClose)) && (
+        )}
+        {closable && isPresent(onClose) && (
           <button type="button" className={'velar-alert-close'} aria-label={closeLabel} onClick={onClose}>
             <XIcon size={14} weight="bold" aria-hidden />
           </button>

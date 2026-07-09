@@ -3,6 +3,7 @@ import ts from 'typescript'
 import { defineCheck } from '@velaros/arch-guard'
 import type { FixContext } from '@velaros/arch-guard/core'
 
+import { formatConditionForAnd, formatNegatedCondition } from './_booleanExpression'
 import {
   collectCodeStyleFiles,
   getCachedSourceFile,
@@ -11,13 +12,17 @@ import {
   unwrapParensExpression,
   walk,
 } from './_shared'
-import { formatConditionForAnd, formatNegatedCondition } from './_booleanExpression'
 import { VelarosCodeStyleFixPhase } from './fixPhases'
 
 /**
  * JSX 条件渲染只需要表达“渲染或不渲染”时，用 `&&` 比 `? … : null` 更短。
  *
  * 非布尔条件必须先转成 boolean，避免 React 把 `0` 等值渲染出来。
+ *
+ * 只在 **JSX 子表达式** `{...}` 位置生效：那里子节点类型是 `ReactNode`，接受 `false`。
+ * `return`、变量赋值、`ReactElement | null` 的 render prop / 组件返回等位置**不改**——
+ * 那里 `cond && <JSX/>` 会退化成 `false | Element`，与 `ReactElement | null` 不兼容造成
+ * 类型错误（历史上该规则在这些位置误改并把源码改坏过）。
  */
 const preferConditionalJsxAnd = defineCheck({
   id: 'velaros/code-style/prefer-conditional-jsx-and',
@@ -39,6 +44,7 @@ const preferConditionalJsxAnd = defineCheck({
       const sourceFile = getCachedSourceFile(context, info)
       walk(sourceFile, (node) => {
         if (!ts.isConditionalExpression(node)) return
+        if (!isJsxChildConditional(node)) return
         if (hasFixableConditionalAncestor(node, sourceFile)) return
         const replacement = readConditionalJsxReplacement(node, sourceFile)
         if (!replacement) return
@@ -59,15 +65,33 @@ const preferConditionalJsxAnd = defineCheck({
   },
 })
 
+/**
+ * 条件表达式是否直接位于 JSX 子表达式 `{...}` 里（可能被括号包裹）。
+ * 只有子节点位置的 `ReactNode` 才接受 `false`，`&&` 改写才等价且类型安全。
+ */
+function isJsxChildConditional(node: ts.ConditionalExpression): boolean {
+  let parent: ts.Node | undefined = node.parent
+  while (parent && ts.isParenthesizedExpression(parent)) {
+    parent = parent.parent
+  }
+  if (!parent || !ts.isJsxExpression(parent)) return false
+
+  // JsxExpression 的父节点：子表达式位置是 JsxElement / JsxFragment；属性位置是 JsxAttribute（排除）。
+  const container = parent.parent
+  return !!container && (ts.isJsxElement(container) || ts.isJsxFragment(container))
+}
+
 function hasFixableConditionalAncestor(
   node: ts.ConditionalExpression,
   sourceFile: ts.SourceFile
 ): boolean {
   let current: ts.Node | undefined = node.parent
   while (current) {
-    if (ts.isConditionalExpression(current) && readConditionalJsxReplacement(current, sourceFile)) {
-      return true
-    }
+    if (
+      ts.isConditionalExpression(current) &&
+      isJsxChildConditional(current) &&
+      readConditionalJsxReplacement(current, sourceFile)
+    ) return true
     current = current.parent
   }
   return false
@@ -80,12 +104,8 @@ function readConditionalJsxReplacement(
   const whenTrue = unwrapParensExpression(node.whenTrue)
   const whenFalse = unwrapParensExpression(node.whenFalse)
 
-  if (isNullLiteral(whenFalse) && isJsxExpression(whenTrue)) {
-    return `${formatConditionForAnd(node.condition, sourceFile)} && ${node.whenTrue.getText(sourceFile)}`
-  }
-  if (isNullLiteral(whenTrue) && isJsxExpression(whenFalse)) {
-    return `${formatNegatedCondition(node.condition, sourceFile)} && ${node.whenFalse.getText(sourceFile)}`
-  }
+  if (isNullLiteral(whenFalse) && isJsxExpression(whenTrue)) return `${formatConditionForAnd(node.condition, sourceFile)} && ${node.whenTrue.getText(sourceFile)}`
+  if (isNullLiteral(whenTrue) && isJsxExpression(whenFalse)) return `${formatNegatedCondition(node.condition, sourceFile)} && ${node.whenFalse.getText(sourceFile)}`
   return undefined
 }
 

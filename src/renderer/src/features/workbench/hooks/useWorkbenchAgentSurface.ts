@@ -4,6 +4,7 @@ import { WorkspaceRootSource, WorkspaceSpaceKind } from '@velaros/core/constants
 import type { WorkspaceRootEntry } from '@velaros/core/types'
 
 import type { ChatComposerSubmission } from '@hooks/chat/runtime/models/chatTypes'
+import type { ChatFolderSurfaceScope } from '@hooks/chat/runtime/models/chatTypes'
 import {
   useAgentSurfaceRuntimeContext,
   useAgentSurfaceSessionFromRuntimeContext,
@@ -49,6 +50,13 @@ function buildWorkbenchConversationWorkspaceRoots(
     },
     ...nextRoots.map((root) => (root.active ? { ...root, active: false } : root)),
   ]
+}
+
+function createWorkbenchChatSurfaceScope(projectRoot: string): ChatFolderSurfaceScope {
+  return {
+    surface: 'workbench',
+    projectRoot,
+  }
 }
 
 function useWorkbenchAgentSurfaceWorkspaceSync({
@@ -125,12 +133,17 @@ export function useWorkbenchAgentSurface({
   composerPlaceholder,
 }: UseWorkbenchAgentSurfaceParams): ReturnType<typeof useAgentSurfaceSessionFromRuntimeContext> {
   const normalizedProjectRoot = projectRoot.trim()
+  const surfaceScope = useMemo(
+    () => createWorkbenchChatSurfaceScope(normalizedProjectRoot),
+    [normalizedProjectRoot]
+  )
   const openSettingsLocation = useMemo(
     () => createWorkbenchMainSettingsLocationOpener(rendererIpc.app),
     []
   )
   const runtimeContext = useAgentSurfaceRuntimeContext({
     onOpenSettingsLocation: openSettingsLocation,
+    surfaceScope,
   })
   const workspace = useSessionWorkspace(
     runtimeContext.chatRuntime.currentSession.id,

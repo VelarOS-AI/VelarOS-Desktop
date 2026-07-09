@@ -10,6 +10,7 @@ import type {
 import type { ChatConversationState } from '@components/chat/conversation/layout/ChatConversationPane'
 import { useScrollToBottom } from '@hooks/ui/useScrollToBottom'
 import { getLiveTraceSummary } from '@utils/chat/chatTrace.utils'
+import { getThinkingStageLabel } from '@utils/chat/thinkingStageLabel.pure'
 import {
   formatWorkspacePathForDisplay,
   resolveWorkspacePath,
@@ -167,6 +168,12 @@ export function useChatConversationViewModel({
   const streamingAssistantMessage =
     optionalWhen((isStreaming && messages.last?.role === 'assistant'), messages.last)
   const hasStreamingThinkingBlock = hasActiveStreamingThinkingBlock(streamingAssistantMessage)
+  // 思考块流式时，取其首句/小标题当阶段名，盖过默认的「思考中」；否则回退到 trace 摘要。
+  const thinkingStageLabel =
+    hasStreamingThinkingBlock && lastBlock?.type === 'thinking'
+      ? getThinkingStageLabel(lastBlock.text)
+      : null
+  const effectiveLiveTraceSummary = thinkingStageLabel || liveTraceSummary
   const conversationIdentityState = {
     sessionId: currentSession.id,
     activeMemberSessionId: currentSession.id,
@@ -185,7 +192,7 @@ export function useChatConversationViewModel({
     isStreaming,
     streamingAssistantMessageId: streamingAssistantMessage?.id,
     hasStreamingThinkingBlock,
-    liveTraceSummary: liveTraceSummary || undefined,
+    liveTraceSummary: effectiveLiveTraceSummary || undefined,
     runningLabel,
   }
   const conversationWorkspaceState = {

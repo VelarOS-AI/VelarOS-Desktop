@@ -33,13 +33,22 @@ import {
   useChatStore,
 } from '@hooks/chat/runtime/models/chatStore'
 import { getChatStreamScopeId } from '@hooks/chat/runtime/models/chatStreamingStore'
-import type { ChatSession } from '@hooks/chat/runtime/models/chatTypes'
+import type {
+  ChatFolderSurfaceScope,
+  ChatSession,
+} from '@hooks/chat/runtime/models/chatTypes'
 import { registerDebugTracePersistenceSink } from '@hooks/debug/debugTracePersistence'
 import { useLatest, useMemoizedFn } from '@hooks/generic'
 import { useI18n } from '@/i18n'
 import { rendererIpc } from '@/ipc'
 
-import { getActiveFolder, getActiveSession } from '../../../state/session/chatSessionState'
+import {
+  getActiveFolder,
+  getActiveFolderForSurface,
+  getActiveFolderIdForSurface,
+  getActiveSession,
+  getActiveSessionForSurface,
+} from '../../../state/session/chatSessionState'
 import { persistChatSessionToDiskNow } from '../useChatPersistence'
 import { useWorkspaceMutationLock } from '../workspaceMutationLock'
 
@@ -75,12 +84,13 @@ import { useChatWorkspaceSessionSyncEffect } from './useChatWorkspaceSessionSync
 import { useEnsureSessionWorkspacePayloadsHydrated } from './useWorkspacePayloadHydration'
 
 /** 当前会话 = 活跃 folder 的活跃成员；无真实会话时回落占位会话（占位不变式保证非空）。 */
-function useCurrentChatSession(): ChatSession {
+function useCurrentChatSession(surfaceScope?: LooseOptional<ChatFolderSurfaceScope>): ChatSession {
   const chat = useChatStore((state) => state.chat)
   const placeholder = useChatStore((state) => state.placeholder)
-  if (!hasSelectedChatFolder(chat)) return placeholder!.session
+  const scopedSession = getActiveSessionForSurface(chat, surfaceScope)
+  if (scopedSession) return scopedSession
 
-  return getActiveSession(chat) ?? placeholder!.session
+  return placeholder!.session
 }
 
 function ChatProvider({ children }: { children: React.ReactNode }): React.ReactElement {
@@ -370,25 +380,50 @@ function useRequiredChatActions(): ChatRuntimeActionsContextValue {
  * 侧边栏低频切片：派生列表项/分组后按值比较，消息级高频变更（流式 delta 等）不触发
  * 消费方重渲染，仅列表结构/标题/流式标记变化时更新。
  */
-function selectChatSessionListStateSlice(state: ChatStoreState): ChatSessionListStateSlice {
+interface ChatSurfaceSelectionOptions {
+  surfaceScope?: LooseOptional<ChatFolderSurfaceScope>
+}
+
+function getCurrentChatSessionForSurface(
+  state: ChatStoreState,
+  surfaceScope?: LooseOptional<ChatFolderSurfaceScope>
+): ChatSession {
+  return getActiveSessionForSurface(state.chat, surfaceScope) ?? state.placeholder!.session
+}
+
+function hasSelectedChatFolderForSurface(
+  chat: ChatStoreState['chat'],
+  surfaceScope?: LooseOptional<ChatFolderSurfaceScope>
+): boolean {
+  return !!getActiveSessionForSurface(chat, surfaceScope)
+}
+
+function selectChatSessionListStateSlice(
+  state: ChatStoreState,
+  surfaceScope?: LooseOptional<ChatFolderSurfaceScope>
+): ChatSessionListStateSlice {
   const items = aggregateFolderListItems(state.chat.sessions, state.chat.folders)
+  const activeFolderId = getActiveFolderIdForSurface(state.chat, surfaceScope)
+  const activeSession = getCurrentChatSessionForSurface(state, surfaceScope)
   return {
     sessions: items,
     folderGroups: toSidebarFolderGroups(state.chat.sessions, state.chat.folders),
-    activeSessionId: state.chat.activeFolderId,
-    activeMemberSessionId: getCurrentChatSession(state).id,
+    activeSessionId: activeFolderId,
+    activeMemberSessionId: activeSession.id,
     diskSessionHydrated: state.diskSessionHydrated,
     isStreaming: items.some(
-      (item) => item.id === state.chat.activeFolderId && item.isStreaming
+      (item) => item.id === activeFolderId && item.isStreaming
     ),
   }
 }
 
-function useChatSessionList(): ChatSessionListContextValue & ChatContextSessionActionSlice {
+function useChatSessionList(
+  options: ChatSurfaceSelectionOptions = {}
+): ChatSessionListContextValue & ChatContextSessionActionSlice {
   const actions = useRequiredChatActions()
   const listSlice = useStoreWithEqualityFn(
     chatStore,
-    selectChatSessionListStateSlice,
+    (state) => selectChatSessionListStateSlice(state, options.surfaceScope),
     areChatSessionListStateSlicesEqual
   )
 
@@ -499,23 +534,100 @@ function useChatAppShell(): { session: ChatAppShellSlice; actions: ChatRuntimeAc
   return { session, actions }
 }
 
-function useChat(): UseChatReturn {
+function useChat(options: ChatSurfaceSelectionOptions = {}): UseChatReturn {
   const actions = useRequiredChatActions()
   const chat = useChatStore((state) => state.chat)
   const conversationVersion = useChatStore((state) => state.conversationVersion)
   const queuedSubmissionsBySession = useChatStore((state) => state.queuedSubmissionsBySession)
-  const currentSession = useCurrentChatSession()
+  const currentSession = useCurrentChatSession(options.surfaceScope)
+  const activeFolderId = getActiveFolderIdForSurface(chat, options.surfaceScope)
+  const scopedActionSessionId =
+    options.surfaceScope && chat.sessions.some((session) => session.id === currentSession.id)
+      ? currentSession.id
+      : null
+  const actionsForSurface = useMemo(() => {
+    if (!scopedActionSessionId) return actions
+
+    return {
+      ...actions,
+      sendMessage: (
+        submission: Parameters<typeof actions.sendMessage>[0],
+        actionOptions?: Parameters<typeof actions.sendMessage>[1]
+      ) =>
+        actions.sendMessage(submission, {
+          ...actionOptions,
+          sessionId: actionOptions?.sessionId ?? scopedActionSessionId,
+        }),
+      resolveConfirmation: (
+        approved: Parameters<typeof actions.resolveConfirmation>[0],
+        rejectionMessage?: Parameters<typeof actions.resolveConfirmation>[1],
+        actionOptions?: Parameters<typeof actions.resolveConfirmation>[2]
+      ) =>
+        actions.resolveConfirmation(approved, rejectionMessage, {
+          ...actionOptions,
+          sessionId: actionOptions?.sessionId ?? scopedActionSessionId,
+        }),
+      stopStreaming: (actionOptions?: Parameters<typeof actions.stopStreaming>[0]) =>
+        actions.stopStreaming({
+          ...actionOptions,
+          sessionId: actionOptions?.sessionId ?? scopedActionSessionId,
+        }),
+      rewindToMessage: (
+        messageId: Parameters<typeof actions.rewindToMessage>[0],
+        actionOptions?: Parameters<typeof actions.rewindToMessage>[1]
+      ) =>
+        actions.rewindToMessage(messageId, {
+          ...actionOptions,
+          sessionId: actionOptions?.sessionId ?? scopedActionSessionId,
+        }),
+      setSessionGoalMode: (
+        enabled: Parameters<typeof actions.setSessionGoalMode>[0],
+        actionOptions?: Parameters<typeof actions.setSessionGoalMode>[1]
+      ) =>
+        actions.setSessionGoalMode(enabled, {
+          ...actionOptions,
+          sessionId: actionOptions?.sessionId ?? scopedActionSessionId,
+        }),
+      setSessionPureChatMode: (
+        enabled: Parameters<typeof actions.setSessionPureChatMode>[0],
+        actionOptions?: Parameters<typeof actions.setSessionPureChatMode>[1]
+      ) =>
+        actions.setSessionPureChatMode(enabled, {
+          ...actionOptions,
+          sessionId: actionOptions?.sessionId ?? scopedActionSessionId,
+        }),
+      setSessionModel: (
+        model: Parameters<typeof actions.setSessionModel>[0],
+        defaultModel: Parameters<typeof actions.setSessionModel>[1],
+        actionOptions?: Parameters<typeof actions.setSessionModel>[2]
+      ) =>
+        actions.setSessionModel(model, defaultModel, {
+          ...actionOptions,
+          sessionId: actionOptions?.sessionId ?? scopedActionSessionId,
+        }),
+      setSessionModelSelection: (
+        provider: Parameters<typeof actions.setSessionModelSelection>[0],
+        model: Parameters<typeof actions.setSessionModelSelection>[1],
+        defaultSelection: Parameters<typeof actions.setSessionModelSelection>[2],
+        actionOptions?: Parameters<typeof actions.setSessionModelSelection>[3]
+      ) =>
+        actions.setSessionModelSelection(provider, model, defaultSelection, {
+          ...actionOptions,
+          sessionId: actionOptions?.sessionId ?? scopedActionSessionId,
+        }),
+    }
+  }, [actions, scopedActionSessionId])
 
   // 当前 folder 的全部成员会话（=各工作区）。右侧切换器据此列出系统/项目/浏览器多工作区。
   const activeFolderMembers = useMemo(() => {
-    const folder = hasSelectedChatFolder(chat) ? toNullable(getActiveFolder(chat)) : null
+    const folder = getActiveFolderForSurface(chat, options.surfaceScope)
     if (!folder) return [currentSession]
     const byId = new Map(chat.sessions.map((session) => [session.id, session]))
     const members = folder.memberSessionIds
       .map((memberId) => byId.get(memberId))
       .filter((session): session is typeof currentSession => !!session)
     return members.isEmpty ? [currentSession] : members
-  }, [chat, currentSession])
+  }, [chat, currentSession, options.surfaceScope])
 
   const queuedMessages = useMemo(
     () =>
@@ -526,12 +638,12 @@ function useChat(): UseChatReturn {
   )
 
   return {
-    ...actions,
+    ...actionsForSurface,
     sessions: chat.sessions,
-    activeSessionId: chat.activeFolderId,
+    activeSessionId: activeFolderId,
     currentSession,
     activeFolderMembers,
-    hasConversation: hasSelectedChatFolder(chat),
+    hasConversation: hasSelectedChatFolderForSurface(chat, options.surfaceScope),
     messages: currentSession.messages,
     queuedMessages,
     isStreaming: currentSession.isStreaming,

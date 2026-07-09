@@ -1,7 +1,8 @@
 import type { Plugin } from 'vite'
 
 const WidgetExternalSources = ['https:']
-const ScriptSources = ["'self'", "'unsafe-inline'", ...WidgetExternalSources]
+// velaros-grammar: 按需下载的 CodeMirror 语法产物走此特权 scheme 动态 import（无 eval/blob）。
+const ScriptSources = ["'self'", "'unsafe-inline'", 'velaros-grammar:', ...WidgetExternalSources]
 const StyleSources = ["'self'", "'unsafe-inline'", ...WidgetExternalSources]
 const FrameSources = ["'self'", 'blob:']
 

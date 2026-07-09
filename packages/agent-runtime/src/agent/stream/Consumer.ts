@@ -31,6 +31,12 @@ import {
 } from './EmptyStreamRecovery'
 import { readNextStreamPartWithIdleTimeout, returnStreamIteratorQuietly } from './idle-read'
 import {
+  createInlineReasoningTagSplitState,
+  flushInlineReasoningTagTail,
+  type InlineReasoningSegment,
+  splitInlineReasoningTagDelta,
+} from './inline-reasoning-tags'
+import {
   createLeakedToolMarkupFilterState,
   filterLeakedToolMarkupDelta,
   flushLeakedToolMarkupTail,
@@ -47,6 +53,9 @@ import {
 import type { StreamDiagnostics } from './types'
 
 const StreamIdleReconnectNoticeDelayMs = 15_000
+
+/** 内联 `<think>` 标签抽出来的思考增量共用同一个 reasoning stream id（相邻续写并成一块）。 */
+const InlineReasoningTagStreamId = 'inline-think'
 
 interface StreamConsumerTurnState {
   turn: number
@@ -157,18 +166,40 @@ class StreamConsumer {
     let hasTextOutput = false
     // 过滤泄漏的原生工具调用标记（`<｜DSML｜...`），别把它当正文推给 UI/历史。
     const leakedToolMarkupState = createLeakedToolMarkupFilterState()
+    // 把可见正文里内联的 `<think>...</think>` 抽成 reasoning；没有标签时是纯透传。
+    const inlineReasoningTagState = createInlineReasoningTagSplitState()
+    const emitInlineReasoningDelta = (text: string): void => {
+      if (!text) return
+      // 先把已缓冲的正文提交，保证 assistantContent 里 text/reasoning 顺序与流一致。
+      flushCurrentText()
+      assistantContent.push({ type: 'reasoning', text })
+      // 刻意不置 hasVisibleOutput：与结构化 reasoning-delta 一致，纯思考无可见答复仍触发
+      // 「补一个可见答复」的恢复逻辑。
+      args.providerTurnReducer?.apply({ type: 'assistant-reasoning-delta', text })
+      args.events.emitReasoningDelta({ id: InlineReasoningTagStreamId, text })
+    }
+    const routeInlineReasoningSegments = (segments: InlineReasoningSegment[]): void => {
+      for (const segment of segments) {
+        if (!segment.text) continue
+        if (segment.kind === 'reasoning') {
+          emitInlineReasoningDelta(segment.text)
+          continue
+        }
+        this.appendTextDelta(
+          segment.text,
+          turnState,
+          args.events,
+          (text) => {
+            currentText += text
+          },
+          args.providerTurnReducer
+        )
+      }
+    }
     const emitAssistantTextDelta = (rawText: string): void => {
       const visible = filterLeakedToolMarkupDelta(leakedToolMarkupState, rawText)
       if (!visible) return
-      this.appendTextDelta(
-        visible,
-        turnState,
-        args.events,
-        (text) => {
-          currentText += text
-        },
-        args.providerTurnReducer
-      )
+      routeInlineReasoningSegments(splitInlineReasoningTagDelta(inlineReasoningTagState, visible))
     }
     const pendingToolCalls: PendingStreamToolCall[] = []
     const pendingToolInputDrafts = new Map<string, ProviderToolInputDraft>()
@@ -436,16 +467,12 @@ class StreamConsumer {
     // 承接的尾巴始终没凑成泄漏标记 → 是正常正文，补发；已抑制则内部丢弃。
     const leakedTail = flushLeakedToolMarkupTail(leakedToolMarkupState)
     if (leakedTail) {
-      this.appendTextDelta(
-        leakedTail,
-        turnState,
-        args.events,
-        (text) => {
-          currentText += text
-        },
-        args.providerTurnReducer
+      routeInlineReasoningSegments(
+        splitInlineReasoningTagDelta(inlineReasoningTagState, leakedTail)
       )
     }
+    // 思考标签承接的尾巴始终没凑成完整标签 → 是真内容，按当前上下文补发。
+    routeInlineReasoningSegments(flushInlineReasoningTagTail(inlineReasoningTagState))
     flushCurrentText()
     flushPendingToolCalls()
 

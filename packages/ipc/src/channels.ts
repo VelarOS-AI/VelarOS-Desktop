@@ -181,6 +181,9 @@ export enum IpcChannel {
   Workbench_GetInlineCompletion = 'workbench:get-inline-completion',
   Workbench_ListLocalHistory = 'workbench:list-local-history',
   Workbench_ReadLocalHistorySnapshot = 'workbench:read-local-history-snapshot',
+  Workbench_ListLanguageGrammars = 'workbench:list-language-grammars',
+  Workbench_InstallLanguageGrammar = 'workbench:install-language-grammar',
+  Workbench_LanguageGrammarsChanged = 'workbench:language-grammars-changed',
 
   // Models
   Model_ListProviderModels = 'model:list-provider-models',

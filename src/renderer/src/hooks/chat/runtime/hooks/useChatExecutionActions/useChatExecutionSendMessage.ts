@@ -160,9 +160,19 @@ export function useChatExecutionSendMessage({
   setPendingClientRequest,
   handleExecutionFailureForSession,
   runWorkspaceMutationQueued,
-}: UseChatExecutionSendMessageParams): (submission: ChatComposerSubmission) => Promise<void> {
-  return useMemoizedFn(async (submission: ChatComposerSubmission): Promise<void> => {
-    const sourceSession = getActiveSession(getChatState())
+}: UseChatExecutionSendMessageParams): (
+  submission: ChatComposerSubmission,
+  options?: { sessionId?: LooseOptional<string> }
+) => Promise<void> {
+  return useMemoizedFn(async (
+    submission: ChatComposerSubmission,
+    options?: { sessionId?: LooseOptional<string> }
+  ): Promise<void> => {
+    const targetSessionId = toNullable(options?.sessionId?.trim())
+    const sourceSession =
+      (targetSessionId
+        ? getChatState().sessions.find((session) => session.id === targetSessionId)
+        : null) ?? getActiveSession(getChatState())
     const sessionId = sourceSession.id
     const activeMemberSessionId = sourceSession.id
     const currentSession = sourceSession

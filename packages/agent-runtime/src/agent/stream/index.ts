@@ -29,6 +29,16 @@ export {
   readNextStreamPartWithIdleTimeout,
   returnStreamIteratorQuietly,
 } from './idle-read'
+export type {
+  InlineReasoningSegment,
+  InlineReasoningSegmentKind,
+  InlineReasoningTagSplitState,
+} from './inline-reasoning-tags'
+export {
+  createInlineReasoningTagSplitState,
+  flushInlineReasoningTagTail,
+  splitInlineReasoningTagDelta,
+} from './inline-reasoning-tags'
 export type { LeakedToolMarkupFilterState } from './leaked-tool-markup'
 export {
   createLeakedToolMarkupFilterState,

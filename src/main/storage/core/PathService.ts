@@ -153,6 +153,11 @@ class StoragePathService extends Singleton {
     return this.ensureDir(join(this.getRootDir(), StoragePaths.PLUGIN_RESOURCES_DIR))
   }
 
+  /** 用户按需下载的 workbench 语法插件根目录（结构 <id>/index.js，由 velaros-grammar:// 协议读取）。 */
+  public getLanguageGrammarsDir(): string {
+    return this.ensureDir(join(this.getRootDir(), StoragePaths.LANGUAGE_GRAMMARS_DIR))
+  }
+
   /** 文件式技能目录（每个技能一个 markdown 文件）。 */
   public getSkillsDir(): string {
     return this.ensureDir(join(this.getRootDir(), StoragePaths.SKILLS_DIR))

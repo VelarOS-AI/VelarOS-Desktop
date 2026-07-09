@@ -963,7 +963,7 @@ function MessageMarkdownBlockInner({
   const markdownContentRef = useRef<HTMLDivElement>(null)
   const streamdownText = useMemo(() => prepareStreamdownMarkdownText(block.text), [block.text])
   const tailMarkerNode = useMemo(
-    () => !!tailMarker && <MessageStatusMarker marker={tailMarker} />,
+    () => (tailMarker ? <MessageStatusMarker marker={tailMarker} /> : null),
     [tailMarker]
   )
   const components = useMessageMarkdownComponents(
@@ -1019,7 +1019,7 @@ function StreamingTextBlockInner({
   const { t } = useI18n()
   const markdownContentRef = useRef<HTMLDivElement>(null)
   const tailMarkerNode = useMemo(
-    () => !!tailMarker && <MessageStatusMarker marker={tailMarker} />,
+    () => (tailMarker ? <MessageStatusMarker marker={tailMarker} /> : null),
     [tailMarker]
   )
   const targetStreamdownText = useMemo(

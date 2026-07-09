@@ -7,6 +7,10 @@ import { providerScriptRegistry } from '@velaros/model-runtime'
 
 import { typedIpc } from '../ipc/TypedIpc'
 import {
+  handleLanguageGrammarProtocol,
+  registerLanguageGrammarScheme,
+} from '../resources/languageGrammarProtocol'
+import {
   resolveTrustedRendererIpcOrigins,
   shouldAdmitRendererIpcPermission,
 } from '../security/RendererIpcAdmission'
@@ -35,10 +39,11 @@ class MainProcessEnvironment {
 
   constructor(private readonly options: MainProcessEnvironmentOptions) {}
 
-  /** app ready 之前：固定 userData 与应用显示名。 */
+  /** app ready 之前：固定 userData 与应用显示名，注册语法产物特权 scheme。 */
   public prepareBeforeReady(): void {
     app.setName(this.options.appDisplayName)
     app.setPath('userData', storagePathService.getElectronUserDataDir())
+    registerLanguageGrammarScheme()
   }
 
   /** app ready 之后：日志、元数据、运行时宿主与 renderer 权限。 */
@@ -48,6 +53,7 @@ class MainProcessEnvironment {
     this.configureModelRuntimeHost()
     this.configureRendererPermissions()
     this.registerAppIpcHandlers()
+    handleLanguageGrammarProtocol()
     this.cleanupLegacyBrowserPartitions()
   }
 

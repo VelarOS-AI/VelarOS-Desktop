@@ -96,6 +96,41 @@ const ROOT_SCRIPT_METADATA = {
     audience: AUDIENCE_LABELS.release,
     summary: '先跑完整根门禁，再构建 Electron 应用。',
   },
+  'build:icon': {
+    category: CATEGORY_LABELS.build,
+    audience: AUDIENCE_LABELS.rare,
+    summary: '从源素材重新生成应用图标资源。',
+  },
+  'package:mac': {
+    category: CATEGORY_LABELS.packaging,
+    audience: AUDIENCE_LABELS.release,
+    summary: '构建应用、生成图标，并打包 macOS 安装产物。',
+  },
+  'package:win': {
+    category: CATEGORY_LABELS.packaging,
+    audience: AUDIENCE_LABELS.release,
+    summary: '构建应用、生成图标，并打包 Windows 安装产物。',
+  },
+  'package:linux': {
+    category: CATEGORY_LABELS.packaging,
+    audience: AUDIENCE_LABELS.release,
+    summary: '构建应用、生成图标，并打包 Linux 安装产物。',
+  },
+  'package:dir': {
+    category: CATEGORY_LABELS.packaging,
+    audience: AUDIENCE_LABELS.rare,
+    summary: '只生成 electron-builder 目录产物，不创建平台安装包。',
+  },
+  'package:bundle': {
+    category: CATEGORY_LABELS.packaging,
+    audience: AUDIENCE_LABELS.release,
+    summary: '把打包输出整理成发布分发 bundle。',
+  },
+  'release:mac': {
+    category: CATEGORY_LABELS.packaging,
+    audience: AUDIENCE_LABELS.release,
+    summary: '打包 macOS 应用并生成发布分发 bundle。',
+  },
   'plugins:archive': {
     category: CATEGORY_LABELS.packaging,
     audience: AUDIENCE_LABELS.release,

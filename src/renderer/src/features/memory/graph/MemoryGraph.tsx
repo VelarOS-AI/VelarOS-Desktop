@@ -254,7 +254,7 @@ export function MemoryGraph({
   )
 
   const renderRefreshButton = (): Nullable<ReactElement> =>
-    !!onRefresh && (
+    onRefresh ? (
       <div className={styles.refreshFab}>
         <IconButton
           label={t('common.refresh')}
@@ -267,7 +267,7 @@ export function MemoryGraph({
           <ArrowClockwiseIcon size={18} />
         </IconButton>
       </div>
-    )
+    ) : null
 
   const renderGraphState = (label: string, kind: GraphStateKind): ReactElement => (
     <div

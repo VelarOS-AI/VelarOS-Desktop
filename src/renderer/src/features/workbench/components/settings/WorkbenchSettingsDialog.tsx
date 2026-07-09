@@ -38,10 +38,10 @@ import { useSystemConfig } from '@hooks/app/provider/AppConfigProvider'
 import { useTimerScope } from '@hooks/generic'
 import type { WorkbenchKeymapConflict } from '@/features/workbench/hooks/useWorkbenchKeymapController'
 import {
+  getWorkbenchLanguagePluginInstallState,
   markWorkbenchLanguagePluginDownloaded,
   readDownloadedWorkbenchLanguagePluginIds,
   WORKBENCH_LANGUAGE_PLUGIN_INSTALL_STATE_CHANGED_EVENT,
-  WORKBENCH_LANGUAGE_PLUGIN_STORAGE_KEY,
 } from '@/features/workbench/models/editor/workbenchLanguagePluginInstallState'
 import {
   getDownloadableWorkbenchLanguagePlugins,
@@ -336,18 +336,10 @@ export function WorkbenchSettingsDialog({
       setDownloadedPluginIds(readDownloadedWorkbenchLanguagePluginIds())
     }
 
-    const handleStorageChanged = (event: StorageEvent): void => {
-      if (event.key === WORKBENCH_LANGUAGE_PLUGIN_STORAGE_KEY) {
-        refresh()
-      }
-    }
-
     window.addEventListener(WORKBENCH_LANGUAGE_PLUGIN_INSTALL_STATE_CHANGED_EVENT, refresh)
-    window.addEventListener('storage', handleStorageChanged)
 
     return () => {
       window.removeEventListener(WORKBENCH_LANGUAGE_PLUGIN_INSTALL_STATE_CHANGED_EVENT, refresh)
-      window.removeEventListener('storage', handleStorageChanged)
     }
   }, [])
 
@@ -741,9 +733,17 @@ export function WorkbenchSettingsDialog({
         <div className={styles.workbenchSettingsPluginList}>
           {filteredPluginDescriptors.map((plugin) => {
             const installed = downloadedPluginIds.has(plugin.id)
+            const installState = getWorkbenchLanguagePluginInstallState(plugin.id)
+            const installing = isPresent(installState) && installState.phase !== 'failed'
+            const installingLabel =
+              installing && isPresent(installState.percent)
+                ? `${t('workbench.settingsPluginInstall')} · ${installState.percent}%`
+                : `${t('workbench.settingsPluginInstall')} · ${plugin.label}`
             const actionLabel = installed
               ? `${t('workbench.settingsPluginInstalled')} · ${plugin.label}`
-              : `${t('workbench.settingsPluginInstall')} · ${plugin.label}`
+              : installing
+                ? installingLabel
+                : `${t('workbench.settingsPluginInstall')} · ${plugin.label}`
 
             return (
               <div key={plugin.id} className={styles.workbenchSettingsPluginRow}>
@@ -775,6 +775,8 @@ export function WorkbenchSettingsDialog({
                       title={actionLabel}
                       variant="ghost"
                       size="icon-sm"
+                      disabled={installing}
+                      data-installing={installing || undefined}
                       className={styles.workbenchSettingsPluginActionButton}
                       onClick={() => installLanguagePlugin(plugin)}
                     >

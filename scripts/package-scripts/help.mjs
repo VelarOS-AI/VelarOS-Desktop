@@ -17,6 +17,7 @@ const ROOT_PACKAGE_DIRECT_SCRIPT_NAMES = new Set([
   'prepare',
   'dev',
   'build',
+  'release:mac',
   'check',
   'lint',
   'typecheck',
@@ -291,6 +292,7 @@ function printMarkdown(rows) {
 | --- | --- |
 | 启动桌面开发环境 | \`bun run dev\` |
 | 完整发布门禁 | \`bun run check\` |
+| 发布 macOS 应用 | \`bun run release:mac\` |
 | 查看脚本说明 | \`bun run scripts:help\` |
 | 运行完整命令表 | \`bun run scripts:run <script>\` |
 

@@ -271,8 +271,12 @@ export function WorkbenchChatPanel({
   onReviewFileChanges,
 }: WorkbenchChatPanelProps): ReactElement {
   const normalizedProjectRoot = normalizeWorkbenchProjectRoot(projectRoot)
+  const workbenchSurfaceScope = useMemo(
+    () => createWorkbenchChatSurfaceScope(normalizedProjectRoot),
+    [normalizedProjectRoot]
+  )
   const { t, tLatest, messageLatest } = useStableGlobalMessageTranslate()
-  const { currentSession, conversationVersion } = useChat()
+  const { currentSession, conversationVersion } = useChat({ surfaceScope: workbenchSurfaceScope })
   const {
     activeMemberSessionId,
     activeSessionId,
@@ -283,7 +287,7 @@ export function WorkbenchChatPanel({
     folderGroups,
     selectSession,
     startNewChat,
-  } = useChatSessionList()
+  } = useChatSessionList({ surfaceScope: workbenchSurfaceScope })
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
   const [sessionMenuOpen, setSessionMenuOpen] = useState(false)
   const pendingStartFolderIdRef = useRef<Nullable<string>>(null)
@@ -302,12 +306,12 @@ export function WorkbenchChatPanel({
     [workbenchChatSessionGroups]
   )
   const workbenchProjectChatMembers = useMemo(
-    () => getWorkbenchChatProjectMembers(workbenchProjectFolderGroup ?? null, normalizedProjectRoot),
+    () => getWorkbenchChatProjectMembers(toNullable(workbenchProjectFolderGroup), normalizedProjectRoot),
     [normalizedProjectRoot, workbenchProjectFolderGroup]
   )
   const activeGroup = workbenchProjectFolderGroup
   const activeProjectMember = getWorkbenchChatActiveProjectMember(
-    activeGroup ?? null,
+    toNullable(activeGroup),
     normalizedProjectRoot
   )
   const activeGroupLabel = activeProjectMember

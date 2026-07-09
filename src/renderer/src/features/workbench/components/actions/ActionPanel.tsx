@@ -37,8 +37,10 @@ import {
   buildWorkbenchEditorProblems,
 } from '@/features/workbench/models/editor/workbenchEditorModel'
 import {
+  getWorkbenchLanguagePluginInstallState,
   markWorkbenchLanguagePluginDownloaded,
   readDownloadedWorkbenchLanguagePluginIds,
+  WORKBENCH_LANGUAGE_PLUGIN_INSTALL_STATE_CHANGED_EVENT,
 } from '@/features/workbench/models/editor/workbenchLanguagePluginInstallState'
 import {
   recommendWorkbenchLanguagePlugins,
@@ -115,6 +117,23 @@ export function ActionPanel({
     readDownloadedWorkbenchLanguagePluginIds()
   )
   const activeWorkbenchProjectRef = useLatest(project.id)
+
+  useEffect(() => {
+    const refresh = (): void => {
+      const installed = readDownloadedWorkbenchLanguagePluginIds()
+      setDownloadedLanguagePluginIds(installed)
+      // 下载走异步 IPC：装好或失败后复位 spinner；仍在下载/校验中则保持。
+      setDownloadingLanguagePluginId((current) => {
+        if (!current || installed.has(current)) return null
+        const state = getWorkbenchLanguagePluginInstallState(current)
+        return isPresent(state) && state.phase !== 'failed' ? current : null
+      })
+    }
+    window.addEventListener(WORKBENCH_LANGUAGE_PLUGIN_INSTALL_STATE_CHANGED_EVENT, refresh)
+    return () => {
+      window.removeEventListener(WORKBENCH_LANGUAGE_PLUGIN_INSTALL_STATE_CHANGED_EVENT, refresh)
+    }
+  }, [])
 
   const [actionRuns, setActionRuns] = useState<WorkbenchActionRunRecord[]>(() =>
     readWorkbenchActionRuns(project.id)
@@ -343,16 +362,12 @@ export function ActionPanel({
     }
   }
 
-  async function downloadLanguagePlugin(plugin: WorkbenchLanguagePluginDescriptor): Promise<void> {
+  function downloadLanguagePlugin(plugin: WorkbenchLanguagePluginDescriptor): void {
     if (downloadingLanguagePluginId || downloadedLanguagePluginIds.has(plugin.id)) return
 
+    // 触发异步下载；spinner 由安装状态事件（refresh）在装好/失败时复位。
     setDownloadingLanguagePluginId(plugin.id)
-    try {
-      await Promise.resolve()
-      setDownloadedLanguagePluginIds(markWorkbenchLanguagePluginDownloaded(plugin.id))
-    } finally {
-      setDownloadingLanguagePluginId(null)
-    }
+    markWorkbenchLanguagePluginDownloaded(plugin.id)
   }
 
   return (

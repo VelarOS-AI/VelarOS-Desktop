@@ -28,6 +28,7 @@ interface UseChatExecutionResolveConfirmationParams {
 }
 
 interface ResolveConfirmationOptions {
+  sessionId?: LooseOptional<string>
   userActionCardResults?: UserActionCardResult[]
 }
 
@@ -47,7 +48,11 @@ export function useChatExecutionResolveConfirmation({
       rejectionMessage?: LooseOptional<string>,
       options?: ResolveConfirmationOptions
     ): Promise<void> => {
-      const currentSession = getActiveSession(getChatState())
+      const targetSessionId = toNullable(options?.sessionId?.trim())
+      const currentSession =
+        (targetSessionId
+          ? getChatState().sessions.find((session) => session.id === targetSessionId)
+          : null) ?? getActiveSession(getChatState())
 
       if (currentSession.runtime.status !== 'awaiting-confirmation') return
 

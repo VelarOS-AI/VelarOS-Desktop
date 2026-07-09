@@ -29,6 +29,7 @@ import { normalizeBrowserDisplayUrl } from '@utils/browser/browserAddress.utils'
 
 import type {
   ChatFolder,
+  ChatFolderSurfaceScope,
   ChatMessagePaging,
   ChatSession,
   ChatSessionKind,
@@ -90,7 +91,7 @@ export function createInitialState(
   _defaultRunStrategy = DefaultSystemConfig.thinkingDepth
 ): ChatState {
   // 空起步：无会话时右侧由占位页承载（带「新建会话」按钮），不再自动补建一段对话。
-  return { folders: [], sessions: [], activeFolderId: '' }
+  return { folders: [], sessions: [], activeFolderId: '', surfaceActiveFolderIds: {} }
 }
 
 /** 从成员会话（按 folderId 分组）派生/补全 folder 列表；磁盘恢复时把扁平成员重新归组。 */
@@ -1369,8 +1370,7 @@ export function moveSidebarFolderMember(
     return state
 
   const folders = state.folders.map((folder) => {
-    if (folder.id === sourceFolder.id && sameFolder) {
-      return {
+    if (folder.id === sourceFolder.id && sameFolder) return {
         ...folder,
         memberSessionIds: targetMemberIds,
         activeMemberSessionId: resolveMovedFolderActiveMemberId(
@@ -1379,10 +1379,8 @@ export function moveSidebarFolderMember(
           memberSessionId
         ),
       }
-    }
 
-    if (folder.id === sourceFolder.id) {
-      return {
+    if (folder.id === sourceFolder.id) return {
         ...folder,
         memberSessionIds: sourceMemberIds,
         activeMemberSessionId: resolveMovedFolderActiveMemberId(
@@ -1391,15 +1389,12 @@ export function moveSidebarFolderMember(
           ''
         ),
       }
-    }
 
-    if (folder.id === targetFolder.id) {
-      return {
+    if (folder.id === targetFolder.id) return {
         ...folder,
         memberSessionIds: targetMemberIds,
         activeMemberSessionId: memberSessionId,
       }
-    }
 
     return folder
   })
@@ -1434,6 +1429,7 @@ export function deleteFolderFromChatState(state: ChatState, folderId: string): C
     folders: remainingFolders,
     sessions: remainingSessions,
     activeFolderId,
+    surfaceActiveFolderIds: removeFolderFromSurfaceActiveFolderIds(state, folderId),
   }
 }
 
@@ -1441,9 +1437,11 @@ export function deleteFolderFromChatState(state: ChatState, folderId: string): C
 export function selectFolderMemberSession(state: ChatState, sessionId: string): ChatState {
   const session = state.sessions.find((entry) => entry.id === sessionId)
   if (!session) return state
+  const folder = state.folders.find((entry) => entry.id === session.folderId)
+  if (!folder) return state
   return {
     ...state,
-    activeFolderId: session.folderId,
+    ...getActiveFolderPatchForFolder(state, folder),
     folders: state.folders.map((folder) =>
       folder.id === session.folderId
         ? { ...folder, activeMemberSessionId: sessionId, updatedAt: Date.now() }
@@ -1495,7 +1493,7 @@ export function createFolderMemberSession(
   return {
     ...state,
     sessions: [...state.sessions, session],
-    activeFolderId: folderId,
+    ...getActiveFolderPatchForFolder(state, folder),
     folders: state.folders.map((entry) =>
       entry.id === folderId
         ? {
@@ -1535,7 +1533,7 @@ export function selectOrCreateFolderMemoryMember(
   return {
     ...state,
     sessions: [...state.sessions, session],
-    activeFolderId: folderId,
+    ...getActiveFolderPatchForFolder(state, folder),
     folders: state.folders.map((entry) =>
       entry.id === folderId
         ? {
@@ -1647,6 +1645,91 @@ export function getActiveFolder(state: ChatState): ChatFolder {
   return state.folders.find((folder) => folder.id === state.activeFolderId) ?? state.folders[0]
 }
 
+export function getChatFolderSurfaceActiveKey(
+  surfaceScope: ChatFolderSurfaceScope
+): string {
+  return [surfaceScope.surface, surfaceScope.projectRoot.trim()].join(':')
+}
+
+function getFolderSurfaceActiveKey(folder: Pick<ChatFolder, 'surfaceScope'>): Nullable<string> {
+  return folder.surfaceScope ? getChatFolderSurfaceActiveKey(folder.surfaceScope) : null
+}
+
+function removeFolderFromSurfaceActiveFolderIds(
+  state: ChatState,
+  folderId: string
+): Record<string, string> {
+  const current = state.surfaceActiveFolderIds ?? {}
+  let changed = false
+  const next: Record<string, string> = {}
+  for (const [key, value] of Object.entries(current)) {
+    if (value === folderId) {
+      changed = true
+      continue
+    }
+    next[key] = value
+  }
+  return changed ? next : current
+}
+
+function getActiveFolderPatchForFolder(
+  state: ChatState,
+  folder: Pick<ChatFolder, 'id' | 'surfaceScope'>
+): Pick<ChatState, 'activeFolderId' | 'surfaceActiveFolderIds'> {
+  const surfaceKey = getFolderSurfaceActiveKey(folder)
+  if (!surfaceKey) return {
+      activeFolderId: folder.id,
+      surfaceActiveFolderIds: state.surfaceActiveFolderIds ?? {},
+    }
+
+  return {
+    activeFolderId: state.activeFolderId,
+    surfaceActiveFolderIds: {
+      ...(state.surfaceActiveFolderIds ?? {}),
+      [surfaceKey]: folder.id,
+    },
+  }
+}
+
+export function getActiveFolderIdForSurface(
+  state: ChatState,
+  surfaceScope?: LooseOptional<ChatFolderSurfaceScope>
+): string {
+  const scope = toNullable(surfaceScope)
+  if (!scope) return state.activeFolderId
+
+  const folderId = state.surfaceActiveFolderIds?.[getChatFolderSurfaceActiveKey(scope)] ?? ''
+  const folder = state.folders.find((entry) => entry.id === folderId)
+  if (
+    folder?.surfaceScope?.surface === scope.surface &&
+    folder.surfaceScope.projectRoot === scope.projectRoot
+  )
+    return folder.id
+
+  return ''
+}
+
+export function getActiveFolderForSurface(
+  state: ChatState,
+  surfaceScope?: LooseOptional<ChatFolderSurfaceScope>
+): Nullable<ChatFolder> {
+  const activeFolderId = getActiveFolderIdForSurface(state, surfaceScope)
+  if (!activeFolderId) return null
+
+  return toNullable(state.folders.find((folder) => folder.id === activeFolderId))
+}
+
+export function getActiveSessionForSurface(
+  state: ChatState,
+  surfaceScope?: LooseOptional<ChatFolderSurfaceScope>
+): Nullable<ChatSession> {
+  const folder = getActiveFolderForSurface(state, surfaceScope)
+  return toNullable(
+    state.sessions.find((session) => session.id === folder?.activeMemberSessionId) ??
+      state.sessions.find((session) => session.folderId === folder?.id)
+  )
+}
+
 /** 当前活跃成员会话 = 活跃 folder 的 activeMemberSessionId 指向的会话。 */
 export function getActiveSession(state: ChatState): ChatSession {
   const folder = toNullable(getActiveFolder(state))
@@ -1657,9 +1740,16 @@ export function getActiveSession(state: ChatState): ChatSession {
   )
 }
 
-/** 返回某 kind 的最近 folder 的活跃成员会话（kind 现在是 folder 级属性）。 */
+export function isGlobalSessionKindFolder(
+  folder: Pick<ChatFolder, 'kind' | 'surfaceScope'>,
+  kind: ChatSessionKind
+): boolean {
+  return folder.kind === kind && !folder.surfaceScope
+}
+
+/** 返回某 kind 的最近全局 folder 的活跃成员会话（kind 现在是 folder 级属性）。 */
 export function getMostRecentSessionByKind(state: ChatState, kind: ChatSessionKind) {
-  const folder = state.folders.find((entry) => entry.kind === kind)
+  const folder = state.folders.find((entry) => isGlobalSessionKindFolder(entry, kind))
   if (!folder) return null
   return toNullable(
     state.sessions.find((session) => session.id === folder.activeMemberSessionId) ??

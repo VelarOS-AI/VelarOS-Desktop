@@ -35,7 +35,7 @@ export function useChatStreamingListen({
   pacer,
 }: UseChatStreamingListenOptions): void {
   const {
-    getActiveSessionId,
+    isSessionActiveInAnySurface,
     isSessionStreaming,
     isSessionAwaitingInteraction,
     markSessionRecoveredStreaming,
@@ -49,9 +49,8 @@ export function useChatStreamingListen({
     const { sourceSessionId, event, sequence } = envelope
     const streamScopeId = getChatStreamScopeId(sourceSessionId)
     const consumer = getChatStreamConsumer(streamScopeId)
-    const activeSessionId = getActiveSessionId()
 
-    if (sourceSessionId !== activeSessionId) {
+    if (!isSessionActiveInAnySurface(sourceSessionId)) {
       if (!consumer.acceptAppliedSequence(sequence)) return
       consumer.enqueuePendingEvent(sequence ?? 0, event)
       return
@@ -126,9 +125,8 @@ export function useChatStreamingListen({
     const { sourceSessionId, text, sequence } = envelope
     const streamScopeId = getChatStreamScopeId(sourceSessionId)
     const consumer = getChatStreamConsumer(streamScopeId)
-    const activeSessionId = getActiveSessionId()
 
-    if (sourceSessionId !== activeSessionId) {
+    if (!isSessionActiveInAnySurface(sourceSessionId)) {
       if (!consumer.acceptAppliedSequence(sequence)) return
       consumer.enqueuePendingDelta(sequence ?? 0, text)
       return
@@ -170,7 +168,7 @@ export function useChatStreamingListen({
     // 终止事件（end/done）抢先于尾部 delta 到达时（两条 IPC 通道抖动），暂缓收尾，
     // 等缺口 delta 补齐或 grace 超时再重放；否则尾部 delta 会被当作非 streaming 迟到输入丢弃。
     if (
-      sourceSessionId === getActiveSessionId() &&
+      isSessionActiveInAnySurface(sourceSessionId) &&
       isTerminalStreamEvent(event) &&
       !consumer.wasUserAborted &&
       consumer.hasSequenceGapBefore(sequence)

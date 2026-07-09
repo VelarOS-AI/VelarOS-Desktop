@@ -140,19 +140,19 @@ function PlanToolSubtitle({
   const visibleExplanation = getVisiblePlanDetail(explanation)
 
   if (!currentStep)
-    return !!visibleExplanation && (
+    return visibleExplanation ? (
       <Paragraph spacing="none" className={styles.currentDetail} title={visibleExplanation}>
         {visibleExplanation}
       </Paragraph>
-    )
+    ) : null
 
   const detail = getVisibleStepObjective(currentStep) ?? visibleExplanation
 
-  return !!detail && (
+  return detail ? (
     <Paragraph spacing="none" className={styles.currentDetail} title={detail}>
       {detail}
     </Paragraph>
-  )
+  ) : null
 }
 
 function getPlanInlineDetail(

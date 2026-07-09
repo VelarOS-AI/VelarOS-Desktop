@@ -1,5 +1,11 @@
 import type { ModelMessage } from 'ai'
 
+import {
+  createInlineReasoningTagSplitState,
+  flushInlineReasoningTagTail,
+  type InlineReasoningSegment,
+  splitInlineReasoningTagDelta,
+} from '@velaros/agent-runtime'
 import { UtilityCallRequestPolicy } from '@velaros/core/constants/runProfiles'
 import { resolveThinkingDepth } from '@velaros/core/constants/typedFieldAsserts'
 import { AppError } from '@velaros/core/error'
@@ -135,14 +141,30 @@ class PureChatExecutionService {
                 )
               )
 
+              // 把内联 `<think>...</think>` 抽成 reasoning，让纯聊天也能看到思考过程；
+              // 没有标签时是纯透传，等价于原来的直发文本。
+              const inlineReasoningTagState = createInlineReasoningTagSplitState()
+              const emitInlineReasoningSegments = (segments: InlineReasoningSegment[]): void => {
+                for (const segment of segments) {
+                  if (!segment.text) continue
+                  if (segment.kind === 'reasoning') {
+                    events.emitReasoningDelta({ id: 'inline-think', text: segment.text })
+                  } else {
+                    events.emitTextDelta(segment.text)
+                  }
+                }
+              }
+
               for await (const chunk of stream.textStream) {
                 if (requestSignal.aborted) break
                 if (!chunk) continue
 
-                events.emitTextDelta(chunk)
+                emitInlineReasoningSegments(splitInlineReasoningTagDelta(inlineReasoningTagState, chunk))
               }
 
               if (requestSignal.aborted) return
+
+              emitInlineReasoningSegments(flushInlineReasoningTagTail(inlineReasoningTagState))
 
               events.emitRuntime(ChatRuntimeEvents.done())
             },

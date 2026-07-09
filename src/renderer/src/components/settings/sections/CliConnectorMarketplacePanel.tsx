@@ -41,13 +41,13 @@ function renderConnectorAction(props: {
   const { connector, onInstall, onAskModel, askModelLabel } = props
   const { action } = connector
 
-  const askModelButton = !!connector.askModelKind && (
+  const askModelButton = connector.askModelKind ? (
     <BubbleTooltip content={askModelLabel}>
       <IconButton label={askModelLabel} variant="ghost" size="icon-sm" onClick={onAskModel}>
         <ChatCircleDotsIcon size={17} />
       </IconButton>
     </BubbleTooltip>
-  )
+  ) : null
 
   switch (action.kind) {
     case 'install':

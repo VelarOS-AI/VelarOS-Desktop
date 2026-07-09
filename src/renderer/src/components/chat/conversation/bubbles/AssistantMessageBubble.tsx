@@ -359,7 +359,7 @@ export function AssistantMessageBubble({
         elements.push(<ToolModelImageGroup key="tool-model-images" blocks={visibleBlocks} />)
       }
 
-      return !elements.isEmpty && <>{elements}</>
+      return elements.isEmpty ? null : <>{elements}</>
     },
     [
       browserScreenshotDisplayMode,

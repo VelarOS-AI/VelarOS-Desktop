@@ -1,3 +1,16 @@
+/**
+ * 渲染进程加载按需下载的语法产物前，需把 App 已内置的共享 CodeMirror 运行时挂到此全局名下，
+ * 供产物内的转发桩取用（保证 facet 实例身份一致）。必须与 scripts/build/packageLanguageGrammars.mjs
+ * 里 RUNTIME_GLOBAL 的字面量保持一致。
+ */
+export const WORKBENCH_GRAMMAR_RUNTIME_GLOBAL = '__VELAROS_CM__'
+
+/**
+ * 按需下载的语法产物加载用的特权 scheme（主进程注册协议、渲染进程 import()）。
+ * 注册为 standard+secure 以绕开 CSP 对 eval/blob 的封禁。
+ */
+export const WORKBENCH_GRAMMAR_URL_SCHEME = 'velaros-grammar'
+
 export type WorkbenchLanguageServiceInstallKind = 'builtin' | 'plugin'
 
 export type WorkbenchLanguageServiceRuntime =

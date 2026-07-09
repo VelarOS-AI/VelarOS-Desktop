@@ -485,8 +485,10 @@ export interface ChatState {
   folders: ChatFolder[]
   /** 所有成员会话的扁平表（每个会话工作区固定）。 */
   sessions: ChatSession[]
-  /** 当前活跃 folder；活跃成员会话 = folders.find(activeFolderId).activeMemberSessionId。 */
+  /** 普通聊天页当前活跃 folder；私有 surface 不能写入这里。 */
   activeFolderId: string
+  /** 私有 surface 当前活跃 folder，key 由 surface + projectRoot 组成。 */
+  surfaceActiveFolderIds?: Record<string, string>
 }
 
 export interface ChatComposerSubmission {

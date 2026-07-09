@@ -80,17 +80,10 @@ const TEAM_PHASE_LABEL_KEYS: Record<TeamExecutionPhase, MessageKey> = {
   completed: 'status.phaseCompleted',
 }
 
-const PRE_MODEL_PHASES = new Set<TeamExecutionPhase>([
-  'creating-task',
-  'collecting-context',
-  'preparing-tools',
-  'building-prompt',
-  'requesting-model',
-  'preparing',
-])
-
 function getInlineTeamPhaseLabelKey(phase: TeamExecutionPhase): MessageKey {
-  return PRE_MODEL_PHASES.has(phase) ? 'status.phasePreparing' : TEAM_PHASE_LABEL_KEYS[phase]
+  // 思考前不再折叠成宽泛的「准备中」：三个真实阶段（任务创建中 / 上下文整理中 / 请求中）
+  // 由 TEAM_PHASE_LABEL_KEYS 直接给出（preparing-tools / building-prompt 等已并入上下文整理中）。
+  return TEAM_PHASE_LABEL_KEYS[phase]
 }
 
 export function isContextCompactionVisible(

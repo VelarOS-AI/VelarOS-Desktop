@@ -681,13 +681,13 @@ export function ChatConversationPane({
     (message: ChatMessage) => {
       const memories = recalledMemoryMap.get(message.id)
 
-      return !!(memories && !memories.isEmpty) && (
+      return memories && !memories.isEmpty ? (
         <MemoryRecallGroup
           memories={memories}
           variant={variant}
           onOpenMemory={onOpenRecalledMemory}
         />
-      )
+      ) : null
     },
     [onOpenRecalledMemory, recalledMemoryMap, variant]
   )

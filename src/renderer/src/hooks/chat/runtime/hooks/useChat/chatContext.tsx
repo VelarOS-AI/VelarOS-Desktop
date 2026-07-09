@@ -56,14 +56,20 @@ export interface UseChatReturn {
   turnContexts: ChatTurnContextSnapshot[]
   executionGraph: LooseOptional<StreamExecutionGraphPayload>
   conversationVersion: number
-  sendMessage: (submission: ChatComposerSubmission) => Promise<void>
+  sendMessage: (
+    submission: ChatComposerSubmission,
+    options?: { sessionId?: LooseOptional<string> }
+  ) => Promise<void>
   restoreContextView: (viewId: string) => void
   resolveConfirmation: (
     approved: boolean,
     rejectionMessage?: LooseOptional<string>,
-    options?: { userActionCardResults?: UserActionCardResult[] }
+    options?: {
+      sessionId?: LooseOptional<string>
+      userActionCardResults?: UserActionCardResult[]
+    }
   ) => Promise<void>
-  stopStreaming: () => void
+  stopStreaming: (options?: { sessionId?: LooseOptional<string> }) => void
   translateThinkingBlock: (request: {
     messageId: string
     blockIndex: number
@@ -71,7 +77,7 @@ export interface UseChatReturn {
   }) => Promise<void>
   rewindToMessage: (
     messageId: string,
-    options?: { restoreFiles?: boolean }
+    options?: { restoreFiles?: boolean; sessionId?: LooseOptional<string> }
   ) => Promise<Nullable<ChatMessage>>
   appendMemorySaveCard: (event: MemoryBackgroundJobFinishedEvent) => void
   startNewChat: (options?: StartNewChatOptions) => string
@@ -97,16 +103,27 @@ export interface UseChatReturn {
   moveSidebarFolderMember: (request: SidebarFolderMemberMoveRequest) => void
   setSidebarFolderPinned: (folderId: string, pinned: boolean) => void
   setSidebarFolderMemberPinned: (memberSessionId: string, pinned: boolean) => void
-  setSessionGoalMode: (enabled: ChatSession['goalMode']) => void
-  setSessionPureChatMode: (enabled: ChatSession['pureChatMode']) => void
-  setSessionModel: (model: string, defaultModel: string) => void
+  setSessionGoalMode: (
+    enabled: ChatSession['goalMode'],
+    options?: { sessionId?: LooseOptional<string> }
+  ) => void
+  setSessionPureChatMode: (
+    enabled: ChatSession['pureChatMode'],
+    options?: { sessionId?: LooseOptional<string> }
+  ) => void
+  setSessionModel: (
+    model: string,
+    defaultModel: string,
+    options?: { sessionId?: LooseOptional<string> }
+  ) => void
   setSessionModelSelection: (
     provider: ChatProviderId,
     model: string,
     defaultSelection: {
       provider: ChatProviderId
       model: string
-    }
+    },
+    options?: { sessionId?: LooseOptional<string> }
   ) => void
   renameSession: (sessionId: string, title: string) => boolean
   deletingSessionId: Nullable<string>

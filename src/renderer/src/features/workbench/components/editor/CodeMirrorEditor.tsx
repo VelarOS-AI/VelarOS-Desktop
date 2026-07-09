@@ -92,7 +92,11 @@ import {
   workbenchInlineCompletionExtension,
   type WorkbenchInlineCompletionRuntime,
 } from '@/features/workbench/models/editor/workbenchCodeMirrorInlineCompletion'
-import { resolveWorkbenchCodeMirrorLanguage } from '@/features/workbench/models/editor/workbenchCodeMirrorLanguage'
+import {
+  getLoadedWorkbenchLanguagePluginExtension,
+  loadWorkbenchLanguagePluginExtension,
+  resolveWorkbenchCodeMirrorLanguage,
+} from '@/features/workbench/models/editor/workbenchCodeMirrorLanguage'
 import {
   buildWorkbenchEditorHoverDom,
   collectDiagnosticsAtPosition,
@@ -120,7 +124,6 @@ import { buildWorkbenchIdeaIndentGuideColumns } from '@/features/workbench/model
 import {
   readDownloadedWorkbenchLanguagePluginIds,
   WORKBENCH_LANGUAGE_PLUGIN_INSTALL_STATE_CHANGED_EVENT,
-  WORKBENCH_LANGUAGE_PLUGIN_STORAGE_KEY,
 } from '@/features/workbench/models/editor/workbenchLanguagePluginInstallState'
 import {
   getWorkbenchInlineCompletion,
@@ -868,9 +871,12 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
     const [downloadedLanguagePluginIds, setDownloadedLanguagePluginIds] = useState<Set<string>>(
       () => readDownloadedWorkbenchLanguagePluginIds()
     )
+    // 语法 chunk 异步加载完成后自增，驱动 languageSupport 重算拿到已缓存的扩展。
+    const [languagePluginLoadNonce, setLanguagePluginLoadNonce] = useState(0)
     const languageSupport = useMemo(
       () => resolveWorkbenchCodeMirrorLanguage(path, language, downloadedLanguagePluginIds),
-      [downloadedLanguagePluginIds, language, path]
+      // languagePluginLoadNonce 参与依赖：语法懒加载完成后重算以命中缓存扩展。
+      [downloadedLanguagePluginIds, language, path, languagePluginLoadNonce]
     )
     const languageSupportRef = useLatest(languageSupport)
     const languageExtension = languageSupport.extension
@@ -1370,32 +1376,20 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
     useBlockWheelScroll(contextMenuRef, isPresent(contextMenu))
 
     useEffect(() => {
-      const refreshDownloadedLanguagePlugins = (): void => {
-        setDownloadedLanguagePluginIds(readDownloadedWorkbenchLanguagePluginIds())
-      }
-
       const handleInstallStateChanged = (): void => {
-        refreshDownloadedLanguagePlugins()
-      }
-
-      const handleStorageChanged = (event: StorageEvent): void => {
-        if (event.key === WORKBENCH_LANGUAGE_PLUGIN_STORAGE_KEY) {
-          refreshDownloadedLanguagePlugins()
-        }
+        setDownloadedLanguagePluginIds(readDownloadedWorkbenchLanguagePluginIds())
       }
 
       window.addEventListener(
         WORKBENCH_LANGUAGE_PLUGIN_INSTALL_STATE_CHANGED_EVENT,
         handleInstallStateChanged
       )
-      window.addEventListener('storage', handleStorageChanged)
 
       return () => {
         window.removeEventListener(
           WORKBENCH_LANGUAGE_PLUGIN_INSTALL_STATE_CHANGED_EVENT,
           handleInstallStateChanged
         )
-        window.removeEventListener('storage', handleStorageChanged)
       }
     }, [])
 
@@ -1719,6 +1713,22 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
       })
     }, [languageCompartment, languageExtension])
 
+    // 已下载但语法 chunk 尚未加载时，按需拉取对应语法并在完成后触发重算。
+    useEffect(() => {
+      const plugin = languageSupport.plugin
+      if (languageSupport.mode !== 'plugin-installed' || !plugin) return
+      if (getLoadedWorkbenchLanguagePluginExtension(plugin.id)) return
+
+      let cancelled = false
+      void loadWorkbenchLanguagePluginExtension(plugin.id).then((extension) => {
+        if (cancelled || !extension) return
+        setLanguagePluginLoadNonce((nonce) => nonce + 1)
+      })
+      return () => {
+        cancelled = true
+      }
+    }, [languageSupport])
+
     useEffect(() => {
       viewRef.current?.dispatch({
         effects: readOnlyCompartment.reconfigure(buildReadOnlyExtensions(readOnly, disabled)),
@@ -1870,7 +1880,8 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
               {t('workbench.editorContextComment')}
             </button>
           </div>
-        )!(isGitHistoryOpen && path) && (
+        )}
+        {!!(isGitHistoryOpen && path) && (
           <FileGitHistoryPanel
             sessionId={sessionId ?? null}
             projectRoot={projectRoot}

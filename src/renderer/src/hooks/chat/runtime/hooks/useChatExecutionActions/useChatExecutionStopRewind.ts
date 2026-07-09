@@ -24,7 +24,10 @@ import {
 interface UseChatExecutionStopRewindParams {
   locale: AppLocale
   pendingClientRequestRef: { current: any }
-  interruptActiveStream: (summary: string) => void
+  interruptActiveStream: (
+    summary: string,
+    options?: { sessionId?: LooseOptional<string> }
+  ) => void
   bumpConversationVersion: () => void
 }
 
@@ -34,22 +37,26 @@ export function useChatExecutionStopRewind({
   interruptActiveStream,
   bumpConversationVersion,
 }: UseChatExecutionStopRewindParams): {
-  stopStreaming: () => void
+  stopStreaming: (options?: { sessionId?: LooseOptional<string> }) => void
   rewindToMessage: (
     messageId: string,
-    options?: { restoreFiles?: boolean }
+    options?: { restoreFiles?: boolean; sessionId?: LooseOptional<string> }
   ) => Promise<Nullable<ChatMessage>>
 } {
-  const stopStreaming = useMemoizedFn((): void => {
-    interruptActiveStream(readMessage(locale, 'chat.userStoppedRun'))
+  const stopStreaming = useMemoizedFn((options?: { sessionId?: LooseOptional<string> }): void => {
+    interruptActiveStream(readMessage(locale, 'chat.userStoppedRun'), options)
   })
 
   const rewindToMessage = useMemoizedFn(
     async (
       messageId: string,
-      options?: { restoreFiles?: boolean }
+      options?: { restoreFiles?: boolean; sessionId?: LooseOptional<string> }
     ): Promise<Nullable<ChatMessage>> => {
-      const currentSession = getActiveSession(getChatState())
+      const targetSessionId = toNullable(options?.sessionId?.trim())
+      const currentSession =
+        (targetSessionId
+          ? getChatState().sessions.find((session) => session.id === targetSessionId)
+          : null) ?? getActiveSession(getChatState())
       const hasActiveRun =
         isChatStreamActive(currentSession.id) || isChatSessionBusy(currentSession)
 

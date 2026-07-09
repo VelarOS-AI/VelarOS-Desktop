@@ -59,8 +59,11 @@ export function useChatStreamingLifecycle({
 
   const flushPendingTextDelta = typing.flushPendingTextDelta
 
-  const interruptActiveStream = useMemoizedFn((summary: string): void => {
-    const activeSessionId = getActiveSessionId()
+  const interruptActiveStream = useMemoizedFn((
+    summary: string,
+    options?: { sessionId?: LooseOptional<string> }
+  ): void => {
+    const activeSessionId = options?.sessionId?.trim() || getActiveSessionId()
     const session = getChatState().sessions.find((entry) => entry.id === activeSessionId)
     const streamScopeId = getChatStreamScopeId(activeSessionId)
     const streamWorkspaceContextId =

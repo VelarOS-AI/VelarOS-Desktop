@@ -251,6 +251,10 @@ import type {
 } from '@velaros/core/types'
 
 import type { IpcChannel } from './channels'
+import type {
+  WorkbenchInstallLanguageGrammarRequest,
+  WorkbenchLanguageGrammarCatalog,
+} from './workbenchLanguageGrammar'
 
 export interface IpcRequestContract<Req, Res> {
   request: Req
@@ -714,6 +718,14 @@ export type IpcRequestContracts = {
     WorkbenchReadLocalHistorySnapshotRequest,
     Result<WorkbenchReadLocalHistorySnapshotResult>
   >
+  [IpcChannel.Workbench_ListLanguageGrammars]: IpcRequestContract<
+    void,
+    Result<WorkbenchLanguageGrammarCatalog>
+  >
+  [IpcChannel.Workbench_InstallLanguageGrammar]: IpcRequestContract<
+    WorkbenchInstallLanguageGrammarRequest,
+    Result<WorkbenchLanguageGrammarCatalog>
+  >
 
   [IpcChannel.System_GetOverview]: IpcRequestContract<SystemSessionRequest, Result<SystemOverview>>
   [IpcChannel.System_ListAppResourcePlugins]: IpcRequestContract<
@@ -966,6 +978,7 @@ export type IpcEventContracts = {
   [IpcChannel.System_WorkspaceFilesChanged]: IpcEventContract<SystemWorkspaceFilesChangedEvent>
   [IpcChannel.System_BackgroundTasksChanged]: IpcEventContract<SystemBackgroundTasksChangedEvent>
   [IpcChannel.System_AppResourcePluginsChanged]: IpcEventContract<AppResourcePluginCatalog>
+  [IpcChannel.Workbench_LanguageGrammarsChanged]: IpcEventContract<WorkbenchLanguageGrammarCatalog>
   [IpcChannel.System_CliConnectorsChanged]: IpcEventContract<CliConnectorCatalog>
   [IpcChannel.Skill_Changed]: IpcEventContract<SkillSummary[]>
   [IpcChannel.Skill_MarketChanged]: IpcEventContract<SkillMarketCatalog>

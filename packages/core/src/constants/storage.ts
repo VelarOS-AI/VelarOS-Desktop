@@ -31,6 +31,8 @@ export const StoragePaths = {
   SCHEDULED_TASK_LEDGERS_DIR: 'scheduled-task-ledgers',
   /** 用户在插件市场下载安装的资源插件根目录（结构与 out/resources 一致：<tool>/<pkg>）。 */
   PLUGIN_RESOURCES_DIR: 'plugin-resources',
+  /** 用户按需下载的 workbench 语法插件根目录（每种语言一个子目录：<id>/index.js）。 */
+  LANGUAGE_GRAMMARS_DIR: 'language-grammars',
   /** 文件式技能目录（每个技能一个 markdown 文件，frontmatter 带元数据）。 */
   SKILLS_DIR: 'skills',
   /** 文件式自定义子智能体目录（每个 agent 一个 markdown 文件，frontmatter 带元数据）。 */

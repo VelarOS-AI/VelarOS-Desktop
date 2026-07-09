@@ -60,10 +60,12 @@ import type {
   WorkbenchTerminalStartResult,
   WorkbenchTerminalStopRequest,
 } from '@velaros/core/types'
+import type { WorkbenchInstallLanguageGrammarRequest, WorkbenchLanguageGrammarCatalog } from '@velaros/ipc'
 import { IpcChannel } from '@velaros/ipc'
 
 import { IpcEndpoint } from '../ipc/Base'
 import { typedIpc } from '../ipc/TypedIpc'
+import { languageGrammarInstaller } from '../resources/LanguageGrammarInstaller'
 
 import type { WorkbenchService } from './workbench/Service'
 
@@ -172,6 +174,8 @@ class WorkbenchIpc extends IpcEndpoint {
       ): Promise<WorkbenchReadLocalHistorySnapshotResult> =>
         Promise.resolve(this.workbenchService.readLocalHistorySnapshot(request))
     )
+
+    this.registerLanguageGrammarIpc()
 
     this.handleResult(
       IpcChannel.Workbench_CreateEntry,
@@ -376,6 +380,47 @@ class WorkbenchIpc extends IpcEndpoint {
       ): Promise<WorkbenchInlineCompletionResult> =>
         this.workbenchService.getInlineCompletion(request)
     )
+  }
+
+  /**
+   * 语法插件（按需下载的 CodeMirror 语法）下载链路。
+   *
+   * install 为长任务：请求立即返回带 downloading 状态的 catalog，
+   * 进度和完成态通过 Workbench_LanguageGrammarsChanged 推送。
+   */
+  private registerLanguageGrammarIpc(): void {
+    languageGrammarInstaller.subscribe(() => {
+      void this.broadcastLanguageGrammarsChanged()
+    })
+
+    this.handleResult(
+      IpcChannel.Workbench_ListLanguageGrammars,
+      (): Promise<WorkbenchLanguageGrammarCatalog> => languageGrammarInstaller.listCatalog()
+    )
+
+    this.handleResult(
+      IpcChannel.Workbench_InstallLanguageGrammar,
+      async (
+        _event,
+        request: WorkbenchInstallLanguageGrammarRequest
+      ): Promise<WorkbenchLanguageGrammarCatalog> => {
+        // 后台执行；失败落在 installer 的 failed 状态并随事件推送。
+        void languageGrammarInstaller.install(request.id)
+        return languageGrammarInstaller.listCatalog()
+      }
+    )
+  }
+
+  private async broadcastLanguageGrammarsChanged(): Promise<void> {
+    const payload = await languageGrammarInstaller.listCatalog()
+    for (const window of BrowserWindow.getAllWindows()) {
+      if (window.isDestroyed() || window.webContents.isDestroyed()) continue
+      typedIpc.renderer.send(
+        window.webContents,
+        IpcChannel.Workbench_LanguageGrammarsChanged,
+        payload
+      )
+    }
   }
 }
 

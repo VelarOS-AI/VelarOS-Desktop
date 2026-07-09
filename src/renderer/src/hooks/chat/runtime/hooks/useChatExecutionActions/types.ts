@@ -16,7 +16,10 @@ export interface UseChatExecutionActionsOptions {
     sessionId: string,
     options?: PrepareSessionStreamStartOptions
   ) => void
-  interruptActiveStream: (summary: string) => void
+  interruptActiveStream: (
+    summary: string,
+    options?: { sessionId?: LooseOptional<string> }
+  ) => void
   discardSessionStreamState: (sessionId: string) => void
   enqueueDeferredSubmission: (queued: QueuedChatSubmission) => void
   ensureSessionWorkspacePayloadsHydrated: (sessionId: string) => Promise<void>
@@ -28,15 +31,21 @@ export interface UseChatExecutionActionsOptions {
 }
 
 export interface UseChatExecutionActionsReturn {
-  sendMessage: (submission: ChatComposerSubmission) => Promise<void>
+  sendMessage: (
+    submission: ChatComposerSubmission,
+    options?: { sessionId?: LooseOptional<string> }
+  ) => Promise<void>
   resolveConfirmation: (
     approved: boolean,
     rejectionMessage?: LooseOptional<string>,
-    options?: { userActionCardResults?: UserActionCardResult[] }
+    options?: {
+      sessionId?: LooseOptional<string>
+      userActionCardResults?: UserActionCardResult[]
+    }
   ) => Promise<void>
-  stopStreaming: () => void
+  stopStreaming: (options?: { sessionId?: LooseOptional<string> }) => void
   rewindToMessage: (
     messageId: string,
-    options?: { restoreFiles?: boolean }
+    options?: { restoreFiles?: boolean; sessionId?: LooseOptional<string> }
   ) => Promise<Nullable<ChatMessage>>
 }

@@ -50,11 +50,11 @@ export const MessageFileChangeSummary = memo(
         </div>
       )
 
-    if (summary.model.entries.isEmpty) return summary.isUnavailable && (
+    if (summary.model.entries.isEmpty) return summary.isUnavailable ? (
         <div className={styles.root}>
           <div className={styles.feedback}>{t('chat.fileChangeSummaryUnavailable')}</div>
         </div>
-      )
+      ) : null
 
     return (
       <div className={styles.root}>

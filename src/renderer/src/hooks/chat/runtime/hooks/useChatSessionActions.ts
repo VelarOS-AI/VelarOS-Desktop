@@ -40,6 +40,8 @@ import {
   deleteFolderFromChatState,
   getActiveFolder,
   getActiveSession,
+  getChatFolderSurfaceActiveKey,
+  isGlobalSessionKindFolder,
   moveSidebarFolderMember,
   reorderSidebarFolders,
   selectFolderMemberSession,
@@ -93,6 +95,24 @@ function findUnstartedScopedFolder(
   return toNullable(folder?.id)
 }
 
+function activateFolderInChatState(state: ChatState, folderId: string): ChatState {
+  const folder = state.folders.find((entry) => entry.id === folderId)
+  if (!folder) return state
+
+  if (!folder.surfaceScope) return state.activeFolderId === folderId ? state : { ...state, activeFolderId: folderId }
+
+  const surfaceKey = getChatFolderSurfaceActiveKey(folder.surfaceScope)
+  if (state.surfaceActiveFolderIds?.[surfaceKey] === folderId) return state
+
+  return {
+    ...state,
+    surfaceActiveFolderIds: {
+      ...(state.surfaceActiveFolderIds ?? {}),
+      [surfaceKey]: folderId,
+    },
+  }
+}
+
 interface UseChatSessionActionsOptions {
   locale: AppLocale
   /**
@@ -127,13 +147,24 @@ export interface UseChatSessionActionsReturn {
   moveSidebarFolderMember: (request: SidebarFolderMemberMoveRequest) => void
   setSidebarFolderPinned: (folderId: string, pinned: boolean) => void
   setSidebarFolderMemberPinned: (memberSessionId: string, pinned: boolean) => void
-  setSessionGoalMode: (enabled: ChatSessionGoalMode) => void
-  setSessionPureChatMode: (enabled: ChatSessionPureChatMode) => void
-  setSessionModel: (model: string, defaultModel: string) => void
+  setSessionGoalMode: (
+    enabled: ChatSessionGoalMode,
+    options?: { sessionId?: LooseOptional<string> }
+  ) => void
+  setSessionPureChatMode: (
+    enabled: ChatSessionPureChatMode,
+    options?: { sessionId?: LooseOptional<string> }
+  ) => void
+  setSessionModel: (
+    model: string,
+    defaultModel: string,
+    options?: { sessionId?: LooseOptional<string> }
+  ) => void
   setSessionModelSelection: (
     provider: ChatProviderId,
     model: string,
-    defaultSelection: { provider: ChatProviderId; model: string }
+    defaultSelection: { provider: ChatProviderId; model: string },
+    options?: { sessionId?: LooseOptional<string> }
   ) => void
   renameSession: (sessionId: string, title: string) => boolean
   deletingSessionId: Nullable<string>
@@ -184,9 +215,10 @@ export function useChatSessionActions({
         const existingFolderId = findUnstartedScopedFolder(prev, kind, options.surfaceScope)
         if (existingFolderId) {
           folderId = existingFolderId
-          if (prev.activeFolderId === existingFolderId) return prev
+          const next = activateFolderInChatState(prev, existingFolderId)
+          if (next === prev) return prev
           changed = true
-          return { ...prev, activeFolderId: existingFolderId }
+          return next
         }
 
         // 显式「新建」= 新建一个 folder（目录）+ 一个默认 system 成员会话。
@@ -202,12 +234,13 @@ export function useChatSessionActions({
         })
         folderId = folder.id
         changed = true
-        return {
+        return activateFolderInChatState({
           ...prev,
           folders: [folder, ...prev.folders],
           sessions: sortSessions([session, ...prev.sessions]),
-          activeFolderId: folder.id,
-        }
+          activeFolderId: prev.activeFolderId,
+          surfaceActiveFolderIds: prev.surfaceActiveFolderIds,
+        }, folder.id)
       })
       if (changed) bumpConversationVersion()
       return folderId
@@ -244,12 +277,15 @@ export function useChatSessionActions({
   const ensureSessionKind = useCallback(
     (kind: ChatSessionKind): void => {
       const currentState = getChatState()
-      if (toNullable(getActiveFolder(currentState))?.kind === kind) return
+      const activeFolder = toNullable(getActiveFolder(currentState))
+      if (activeFolder && isGlobalSessionKindFolder(activeFolder, kind)) return
 
       // 切换 folder 类型时：后台 execution 继续运行（不 abort），切回时 flushSessionCache 回放积压事件。
-      const existingFolder = currentState.folders.find((folder) => folder.kind === kind)
+      const existingFolder = currentState.folders.find((folder) =>
+        isGlobalSessionKindFolder(folder, kind)
+      )
       if (existingFolder) {
-        setChatState((prev) => ({ ...prev, activeFolderId: existingFolder.id }))
+        setChatState((prev) => activateFolderInChatState(prev, existingFolder.id))
         bumpConversationVersion()
         if (existingFolder.activeMemberSessionId) flushSessionCache(existingFolder.activeMemberSessionId)
         return
@@ -261,8 +297,8 @@ export function useChatSessionActions({
         title: resolveWorkspaceBaseTitle(WorkspaceSpaceKind.System),
       })
       setChatState((prev) => {
-        const inState = prev.folders.find((entry) => entry.kind === kind)
-        if (inState) return { ...prev, activeFolderId: inState.id }
+        const inState = prev.folders.find((entry) => isGlobalSessionKindFolder(entry, kind))
+        if (inState) return activateFolderInChatState(prev, inState.id)
         return {
           ...prev,
           folders: [folder, ...prev.folders],
@@ -313,7 +349,7 @@ export function useChatSessionActions({
       if (state.activeFolderId === sessionId) return
       const folder = state.folders.find((entry) => entry.id === sessionId)
       if (!folder) return
-      setChatState((prev) => ({ ...prev, activeFolderId: sessionId }))
+      setChatState((prev) => activateFolderInChatState(prev, sessionId))
       bumpConversationVersion()
       if (folder.activeMemberSessionId) flushSessionCache(folder.activeMemberSessionId)
     },
@@ -506,14 +542,15 @@ export function useChatSessionActions({
 
       let projectRef: Nullable<string> = toNullable(options?.projectRef?.trim())
       if (space === WorkspaceSpaceKind.Project && !projectRef) {
-        projectRef = toNullable(Result.unwrap(await rendererIpc.workspace.pickDirectory()))?.trim() ?? null
+        projectRef = toNullable(
+          toNullable(Result.unwrap(await rendererIpc.workspace.pickDirectory()))?.trim()
+        )
         if (!projectRef) return false
       }
 
       let memberId = ''
       setChatState((prev) => {
-        const activated =
-          prev.activeFolderId === folderId ? prev : { ...prev, activeFolderId: folderId }
+        const activated = activateFolderInChatState(prev, folderId)
         const next = selectOrCreateFolderMemberSession(activated, folderId, {
           space,
           projectRef,
@@ -554,9 +591,12 @@ export function useChatSessionActions({
   )
 
   const setSessionGoalMode = useCallback(
-    (goalMode: ChatSessionGoalMode): void => {
+    (
+      goalMode: ChatSessionGoalMode,
+      options?: { sessionId?: LooseOptional<string> }
+    ): void => {
       setChatState((prev) => {
-        const activeId = toNullable(getActiveSession(prev))?.id
+        const activeId = toNullable(options?.sessionId?.trim()) ?? toNullable(getActiveSession(prev))?.id
         return {
           ...prev,
           sessions: prev.sessions.map((session) =>
@@ -571,10 +611,13 @@ export function useChatSessionActions({
   )
 
   const setSessionPureChatMode = useCallback(
-    (pureChatMode: ChatSessionPureChatMode): void => {
+    (
+      pureChatMode: ChatSessionPureChatMode,
+      options?: { sessionId?: LooseOptional<string> }
+    ): void => {
       // pureChatMode 与 space 正交：只切换当前成员会话的纯聊天开关，不改 space。
       setChatState((prev) => {
-        const activeId = toNullable(getActiveSession(prev))?.id
+        const activeId = toNullable(options?.sessionId?.trim()) ?? toNullable(getActiveSession(prev))?.id
         return {
           ...prev,
           sessions: prev.sessions.map((session) =>
@@ -589,14 +632,18 @@ export function useChatSessionActions({
   )
 
   const setSessionModel = useCallback(
-    (model: string, defaultModel: string): void => {
+    (
+      model: string,
+      defaultModel: string,
+      options?: { sessionId?: LooseOptional<string> }
+    ): void => {
       const normalizedModel = model.trim()
       const normalizedDefaultModel = defaultModel.trim()
       const nextSelectedModel =
         normalizedModel.isBlank || normalizedModel === normalizedDefaultModel ? '' : normalizedModel
 
       setChatState((prev) => {
-        const activeId = toNullable(getActiveSession(prev))?.id
+        const activeId = toNullable(options?.sessionId?.trim()) ?? toNullable(getActiveSession(prev))?.id
         return {
           ...prev,
           sessions: prev.sessions.map((session) => {
@@ -629,7 +676,8 @@ export function useChatSessionActions({
     (
       provider: ChatProviderId,
       model: string,
-      defaultSelection: { provider: ChatProviderId; model: string }
+      defaultSelection: { provider: ChatProviderId; model: string },
+      options?: { sessionId?: LooseOptional<string> }
     ): void => {
       const normalizedModel = model.trim()
       const normalizedDefaultModel = defaultSelection.model.trim()
@@ -644,7 +692,7 @@ export function useChatSessionActions({
           : normalizedModel
 
       setChatState((prev) => {
-        const activeId = toNullable(getActiveSession(prev))?.id
+        const activeId = toNullable(options?.sessionId?.trim()) ?? toNullable(getActiveSession(prev))?.id
         return {
           ...prev,
           sessions: prev.sessions.map((session) =>

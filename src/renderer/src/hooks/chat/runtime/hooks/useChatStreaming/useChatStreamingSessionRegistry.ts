@@ -33,6 +33,19 @@ export function useChatStreamingSessionRegistry(): ChatStreamingSessionRegistry 
   // 否则中断/收尾会算出错配的 scope 而找不到在跑的流，留下卡在「准备中」的孤儿状态。
   const getActiveSessionId = useMemoizedFn((): string => getActiveSession(getChatState()).id)
 
+  const isSessionActiveInAnySurface = useMemoizedFn((sessionId: string): boolean => {
+    const state = getChatState()
+    if (getActiveSession(state)?.id === sessionId) return true
+
+    const activeSurfaceFolderIds = new Set(Object.values(state.surfaceActiveFolderIds ?? {}))
+    if (activeSurfaceFolderIds.size <= 0) return false
+
+    return state.folders.some(
+      (folder) =>
+        activeSurfaceFolderIds.has(folder.id) && folder.activeMemberSessionId === sessionId
+    )
+  })
+
   const getActiveStreamScopeId = useMemoizedFn((): string =>
     getChatStreamScopeId(getActiveSessionId())
   )
@@ -195,6 +208,7 @@ export function useChatStreamingSessionRegistry(): ChatStreamingSessionRegistry 
 
   return {
     getActiveSessionId,
+    isSessionActiveInAnySurface,
     getSessionStreamWorkspaceContextId,
     getSessionTextTail,
     getPendingStreamState,

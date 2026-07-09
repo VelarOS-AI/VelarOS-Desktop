@@ -65,26 +65,14 @@ function collectPackageDistributionFiles() {
 const ROOT_PACKAGE_SCRIPT_CONTRACT = new Map([
   ['scripts:help', 'node scripts/package-scripts/help.mjs'],
   ['scripts:run', 'node scripts/package-scripts/run.mjs'],
-  ['context:replay', 'bun --conditions=source scripts/context/contextAttentionReplay.mjs'],
-  ['context:benchmark', 'bun --conditions=source scripts/context/contextAttentionBenchmark.mjs'],
-  ['hooks', 'node scripts/tools/velar-hooks.mjs'],
   ['postinstall', 'electron-rebuild -f -w better-sqlite3'],
   ['prepare', 'husky'],
   ['dev', 'node scripts/dev/devFast.mjs'],
   [
     'build',
-    'bun run check && electron-vite build && node scripts/build/packageCodeGraphResources.mjs && node scripts/build/packageMarkItDownResources.mjs && node scripts/build/packageCloakBrowserResources.mjs && node scripts/build/packageComputerUseResources.mjs',
+    'bun run check && electron-vite build && node scripts/build/packageCodeGraphResources.mjs && node scripts/build/packageMarkItDownResources.mjs && node scripts/build/packageCloakBrowserResources.mjs && node scripts/build/packageComputerUseResources.mjs && node scripts/build/packageLanguageGrammars.mjs',
   ],
-  ['build:icon', 'node scripts/build/generateAppIcon.mjs'],
-  ['package:mac', 'bun run build && bun run build:icon && electron-builder --mac'],
-  ['package:win', 'bun run build && bun run build:icon && electron-builder --win'],
-  ['package:linux', 'bun run build && bun run build:icon && electron-builder --linux'],
-  ['package:dir', 'electron-builder --dir'],
-  ['package:bundle', 'node scripts/build/packageDistributionBundle.mjs'],
-  ['release:mac', 'bun run package:mac && bun run package:bundle'],
-  ['plugins:archive', 'node scripts/build/packagePluginArtifacts.mjs'],
-  ['skills:archive', 'node scripts/build/packageSkillMarket.mjs'],
-  ['analyze:tools', 'bun --conditions=source scripts/tools/analyzeToolUsage.mjs'],
+  ['release:mac', 'bun run scripts:run package:mac && bun run scripts:run package:bundle'],
   [
     'check',
     'node scripts/package-scripts/run.mjs check:component-library && node scripts/package-scripts/run.mjs check:architecture && node scripts/package-scripts/run.mjs check:scripts && node scripts/package-scripts/run.mjs check:migrations && bun run lint && bun run typecheck',
@@ -94,7 +82,6 @@ const ROOT_PACKAGE_SCRIPT_CONTRACT = new Map([
     'typecheck',
     'node scripts/package-scripts/run.mjs typecheck:node && node scripts/package-scripts/run.mjs typecheck:web',
   ],
-  ['component-library:browser', 'node scripts/package-scripts/run.mjs component-library:browser'],
   ['format', 'prettier --write .'],
 ])
 
