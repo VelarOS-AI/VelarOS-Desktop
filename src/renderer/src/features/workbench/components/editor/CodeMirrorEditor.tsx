@@ -165,6 +165,7 @@ interface CodeMirrorEditorProps {
 }
 
 type GetWorkbenchOpenTabs = () => readonly WorkbenchOpenEditorTab[]
+type GetWorkbenchProjectContextIndex = () => WorkbenchProjectContextIndex
 
 const externalValueSync = Annotation.define<boolean>()
 const log = Log.tag('codemirror-editor')
@@ -298,6 +299,20 @@ function positionLineColumnFromState(
 
 function positionLineColumn(view: EditorView, pos: number): { line: number; column: number } {
   return positionLineColumnFromState(view.state, pos)
+}
+
+function preserveExternalValueSyncSelection(
+  view: EditorView,
+  nextDocLength: number
+): EditorSelection {
+  const selection = view.state.selection.main
+
+  return EditorSelection.create([
+    EditorSelection.range(
+      clampPosition(selection.anchor, nextDocLength),
+      clampPosition(selection.head, nextDocLength)
+    ),
+  ])
 }
 
 function offsetFromLineColumnState(state: EditorState, lineNumber: number, column: number): number {
@@ -501,14 +516,14 @@ function createWorkbenchCompletionSource({
   projectRoot,
   path,
   language,
-  projectContextIndex,
   getOpenTabs,
+  getProjectContextIndex,
 }: {
   projectRoot: string
   path: Nullable<string>
   language: string
-  projectContextIndex: WorkbenchProjectContextIndex
   getOpenTabs: GetWorkbenchOpenTabs
+  getProjectContextIndex: GetWorkbenchProjectContextIndex
 }): CompletionSource {
   let requestGeneration = 0
 
@@ -522,7 +537,7 @@ function createWorkbenchCompletionSource({
       selectionStart: selection.from,
       selectionEnd: selection.to,
       explicit: context.explicit,
-      projectContextIndex,
+      projectContextIndex: getProjectContextIndex(),
     })
 
     if (!path || !usesWorkbenchBuiltinLanguageService(path)) return localResult || null
@@ -765,10 +780,10 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
           projectRoot,
           path,
           language,
-          projectContextIndex,
           getOpenTabs: () => openTabsLatest.current,
+          getProjectContextIndex: () => projectContextIndexRef.current,
         }),
-      [language, openTabsLatest, path, projectContextIndex, projectRoot]
+      [language, openTabsLatest, path, projectContextIndexRef, projectRoot]
     )
     const languageServiceLinter = useMemo(
       () =>
@@ -1540,6 +1555,7 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
 
       view.dispatch({
         changes: { from: 0, to: currentValue.length, insert: value },
+        selection: preserveExternalValueSyncSelection(view, value.length),
         annotations: externalValueSync.of(true),
       })
       emitCursorPosition(view, callbacksRef.current.onCursorPositionChange)

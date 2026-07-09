@@ -58,4 +58,19 @@ describe('workbench editor autosave interruption guard', () => {
     expect(source).not.toContain('[language, openTabs, path, projectContextIndex, projectRoot]')
     expect(source).not.toContain('[language, openTabs, path, projectRoot]')
   })
+
+  test('keeps completion source independent from project context object identity', () => {
+    const source = readFileSync(codeMirrorEditorSourcePath, 'utf8')
+
+    expect(source).toContain('const projectContextIndexRef = useLatest(projectContextIndex)')
+    expect(source).toContain('getProjectContextIndex: () => projectContextIndexRef.current')
+    expect(source).not.toContain('[language, openTabsLatest, path, projectContextIndex, projectRoot]')
+  })
+
+  test('preserves selection when syncing an external editor value', () => {
+    const source = readFileSync(codeMirrorEditorSourcePath, 'utf8')
+
+    expect(source).toContain('function preserveExternalValueSyncSelection(')
+    expect(source).toContain('selection: preserveExternalValueSyncSelection(view, value.length)')
+  })
 })
