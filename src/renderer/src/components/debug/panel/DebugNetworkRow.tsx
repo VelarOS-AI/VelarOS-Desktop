@@ -103,7 +103,7 @@ export function DebugNetworkRow({ entry, locale }: DebugNetworkRowProps): ReactE
         </span>
       </button>
 
-      {expanded ? (
+      {expanded && (
         <div className={styles.networkDetail}>
           <NetworkDetailSection title={t('debug.network.general')}>
             <NetworkKeyValueList
@@ -117,8 +117,14 @@ export function DebugNetworkRow({ entry, locale }: DebugNetworkRowProps): ReactE
                       ? `${entry.status}${entry.statusText ? ` ${entry.statusText}` : ''}`
                       : '—',
                 },
-                { key: t('debug.network.startedAt'), value: formatTraceTimestamp(entry.startedAt, locale) },
-                { key: t('debug.network.finishedAt'), value: formatTraceTimestamp(entry.finishedAt, locale) },
+                {
+                  key: t('debug.network.startedAt'),
+                  value: formatTraceTimestamp(entry.startedAt, locale),
+                },
+                {
+                  key: t('debug.network.finishedAt'),
+                  value: formatTraceTimestamp(entry.finishedAt, locale),
+                },
                 { key: t('debug.network.duration'), value: `${entry.durationMs}ms` },
                 {
                   key: t('debug.network.responseSize'),
@@ -136,12 +142,12 @@ export function DebugNetworkRow({ entry, locale }: DebugNetworkRowProps): ReactE
           {(!!entry.requestBody || !!requestHeaderEntries.length) && (
             <NetworkDetailSection title={t('debug.network.request')}>
               <NetworkKeyValueList entries={requestHeaderEntries} />
-              {entry.requestBody ? (
+              {!!entry.requestBody && (
                 <pre className={styles.networkBodyPreview}>
                   {entry.requestBody}
                   {entry.requestBodyTruncated ? `\n${t('debug.network.truncated')}` : ''}
                 </pre>
-              ) : null}
+              )}
             </NetworkDetailSection>
           )}
 
@@ -164,7 +170,7 @@ export function DebugNetworkRow({ entry, locale }: DebugNetworkRowProps): ReactE
             )}
           </NetworkDetailSection>
         </div>
-      ) : null}
+      )}
     </div>
   )
 }

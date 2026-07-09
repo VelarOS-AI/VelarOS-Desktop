@@ -92,12 +92,12 @@ export function resolveMemoryEmbeddingPreflight(
 
   const model =
     input.memoryEmbedding.model.trim() || resolveDefaultEmbeddingModelForProvider(provider)
-  if (!isAirJellyEmbeddingProvider(provider) && model.isBlank)
+  if (model.isBlank)
     return { ok: false, provider, reason: 'missing-model' }
 
   return {
     ok: true,
     provider,
-    model: isAirJellyEmbeddingProvider(provider) ? '' : model,
+    model,
   }
 }

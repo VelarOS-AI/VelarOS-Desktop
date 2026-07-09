@@ -681,13 +681,13 @@ export function ChatConversationPane({
     (message: ChatMessage) => {
       const memories = recalledMemoryMap.get(message.id)
 
-      return memories && !memories.isEmpty ? (
+      return !!(memories && !memories.isEmpty) && (
         <MemoryRecallGroup
           memories={memories}
           variant={variant}
           onOpenMemory={onOpenRecalledMemory}
         />
-      ) : null
+      )
     },
     [onOpenRecalledMemory, recalledMemoryMap, variant]
   )
@@ -705,11 +705,11 @@ export function ChatConversationPane({
             gap="lg"
           >
             {/* 向上翻页哨兵：窗口已在已加载顶端时，满屏前即触发从磁盘加载更旧消息 */}
-            {hasOlderMessages && isWindowAtLoadedTop ? (
+            {(hasOlderMessages && isWindowAtLoadedTop) && (
               <div ref={loadMoreSentinelRef} className={styles.loadMoreSentinel}>
                 {isLoadingOlderMessages ? '...' : null}
               </div>
-            ) : null}
+            )}
             <SessionStickyDock
               variant={variant}
               items={stickyDockItems}
@@ -761,7 +761,7 @@ export function ChatConversationPane({
               canRewindToMessage={canRewindToMessage}
               canChooseRewindFiles={space === WorkspaceSpaceKind.Project}
             />
-            {streamSlot ? <div className={styles.streamSlot}>{streamSlot}</div> : null}
+            {!!streamSlot && <div className={styles.streamSlot}>{streamSlot}</div>}
             {!inlineNoticeMessageId && inlineNotice && (
               <MessageBubble
                 message={RuntimeInlineNoticeMessage}
@@ -822,7 +822,7 @@ export function ChatConversationPane({
 
       <section className={styles.inputDock} aria-label={t('chat.composerRegionAriaLabel')}>
         <div className={cx('inputDockInner', variant === 'side' && 'inputDockInnerSide')}>
-          {composer}
+          <div className={styles.inputDockSurface}>{composer}</div>
         </div>
       </section>
     </section>

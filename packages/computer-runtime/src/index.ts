@@ -1,5 +1,7 @@
 export {
   type ComputerHelperLaunchSpec,
+  ComputerHelperResolver,
+  computerHelperResolver,
   type ComputerHelperResolverOptions,
   resolveComputerHelper,
 } from './ComputerHelperResolver'

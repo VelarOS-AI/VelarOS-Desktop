@@ -123,7 +123,7 @@ export function ChatDebugPaneSurface({
 
   return (
     <>
-      {open && crewDebugSnapshot ? (
+      {!!(open && crewDebugSnapshot) && (
         <CrewDebugPaneSurface
           snapshot={crewDebugSnapshot}
           onStopInstance={debugPaneModel.stopWorkspaceCrewInstance}
@@ -140,7 +140,7 @@ export function ChatDebugPaneSurface({
           recoveringSession={debugPaneModel.recoveringWorkspaceCrewSession}
           clearingSession={debugPaneModel.clearingWorkspaceCrewSession}
         />
-      ) : null}
+      )}
       <ChatDebugPane
         debug={buildChatDebugPaneState({
           presentation: chatDebugPanePresentationSlice({

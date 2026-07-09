@@ -50,6 +50,8 @@ import { getToolDisplayName } from '@utils/tool/toolCallSummary.utils'
 import { truncateLocalizedCommandOutput } from '@utils/tool/toolDisplay.utils'
 import { rendererIpc } from '@/ipc'
 
+import { resolveChatCommandConsoleProjectRoot } from './chatCommandConsoleProjectRoot'
+
 import styles from '@/styles/features/chat/ChatCommandConsole.module.css'
 
 const DefaultTopBarHostId = 'chat-workspace-stage-topbar-controls'
@@ -77,6 +79,7 @@ interface ChatCommandConsoleSurfaceProps {
   messages: ChatMessage[]
   open: boolean
   sessionId: string
+  sessionRootPath: Nullable<string>
   topBarHost?: LooseOptional<HTMLElement>
   topBarHostId?: string
   onOpenChange: (open: boolean) => void
@@ -348,7 +351,7 @@ const ChatCommandConsoleRow = memo(function ChatCommandConsoleRow({
     <div
       ref={optionalWhen(active, onRunningEntryMount)}
       className={styles.commandRow}
-      data-active={active ? 'true' : 'false'}
+      data-active={active}
     >
       <ToolDisclosureCard
         className={styles.commandCard}
@@ -387,6 +390,7 @@ export function ChatCommandConsoleSurface({
   messages,
   open,
   sessionId,
+  sessionRootPath,
   topBarHost = null,
   topBarHostId = DefaultTopBarHostId,
   onOpenChange,
@@ -414,8 +418,12 @@ export function ChatCommandConsoleSurface({
   )
   const entries = [...agentEntries, ...humanCommandEntries]
   const runningEntryId = getCurrentRunningEntryId(entries)
+  const commandProjectRoot = resolveChatCommandConsoleProjectRoot({
+    activeProjectRootPath,
+    sessionRootPath,
+  })
   const canRunHumanCommand =
-    !!activeProjectRootPath?.trim() && !!humanCommandInput.trim() && !humanCommandRunId
+    !!commandProjectRoot && !!humanCommandInput.trim() && !humanCommandRunId
   const panelStyle = useMemo<CSSProperties | undefined>(() => {
     if (!dragStyle) return undefined
 
@@ -501,7 +509,7 @@ export function ChatCommandConsoleSurface({
       event.preventDefault()
 
       const command = humanCommandInput.trim()
-      const projectRoot = activeProjectRootPath?.trim()
+      const projectRoot = commandProjectRoot
       if (!command || !projectRoot || humanCommandRunId) return
 
       const startedAt = Date.now()
@@ -585,7 +593,7 @@ export function ChatCommandConsoleSurface({
         setHumanCommandRunId((current) => (current === runId ? null : current))
       }
     },
-    [activeProjectRootPath, humanCommandInput, humanCommandRunId, messageLatest, tLatest]
+    [commandProjectRoot, humanCommandInput, humanCommandRunId, messageLatest, tLatest]
   )
 
   const topBarButton = (
@@ -596,7 +604,7 @@ export function ChatCommandConsoleSurface({
       title={t('commandConsole.title')}
       label={t('commandConsole.title')}
       aria-pressed={open}
-      data-active={open ? 'true' : 'false'}
+      data-active={open}
       onClick={() => onOpenChange(!open)}
     >
       <TerminalWindowIcon size={18} />
@@ -606,7 +614,7 @@ export function ChatCommandConsoleSurface({
   return (
     <>
       {resolvedTopBarHost ? createPortal(topBarButton, resolvedTopBarHost) : null}
-      {open ? (
+      {open && (
         <section
           ref={panelRef}
           className={styles.panel}
@@ -655,7 +663,7 @@ export function ChatCommandConsoleSurface({
               <input
                 className={styles.commandInput}
                 value={humanCommandInput}
-                disabled={!activeProjectRootPath?.trim() || !!humanCommandRunId}
+                disabled={!commandProjectRoot || !!humanCommandRunId}
                 placeholder={t('workbench.commandPlaceholder')}
                 spellCheck={false}
                 onChange={(event) => setHumanCommandInput(event.currentTarget.value)}
@@ -676,7 +684,7 @@ export function ChatCommandConsoleSurface({
             </form>
           </div>
         </section>
-      ) : null}
+      )}
     </>
   )
 }

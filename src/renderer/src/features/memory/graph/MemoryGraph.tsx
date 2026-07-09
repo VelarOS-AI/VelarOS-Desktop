@@ -254,7 +254,7 @@ export function MemoryGraph({
   )
 
   const renderRefreshButton = (): Nullable<ReactElement> =>
-    onRefresh ? (
+    !!onRefresh && (
       <div className={styles.refreshFab}>
         <IconButton
           label={t('common.refresh')}
@@ -267,7 +267,7 @@ export function MemoryGraph({
           <ArrowClockwiseIcon size={18} />
         </IconButton>
       </div>
-    ) : null
+    )
 
   const renderGraphState = (label: string, kind: GraphStateKind): ReactElement => (
     <div
@@ -288,11 +288,11 @@ export function MemoryGraph({
           <div className={styles.controlTitleRow}>
             <span className={`mg-cue-dot ${cueText ? 'live' : ''}`} />
             <span className={styles.controlLabel}>{t('memoryPage.graphSearchLabel')}</span>
-            {vectorPending ? (
+            {!!vectorPending && (
               <span className={styles.vectorPendingHint}>{t('memoryPage.graphVectorPending')}</span>
-            ) : null}
+            )}
           </div>
-          {cueText ? (
+          {!!cueText && (
             <button
               type="button"
               onClick={() => onCue('')}
@@ -301,7 +301,7 @@ export function MemoryGraph({
             >
               <XIcon size={12} />
             </button>
-          ) : null}
+          )}
         </div>
         <div className={`mg-search-field ${styles.searchField}`}>
           <MagnifyingGlassIcon
@@ -338,7 +338,7 @@ export function MemoryGraph({
               ))
             )}
           </div>
-        ) : topNodes.length > 0 ? (
+        ) : (topNodes.length > 0) && (
           <div className={styles.searchResults}>
             {topNodes.map((node) => (
               <button
@@ -355,7 +355,7 @@ export function MemoryGraph({
               </button>
             ))}
           </div>
-        ) : null}
+        )}
       </div>
 
       <div className={`mg-control-panel ${styles.controlPanel}`}>
@@ -458,7 +458,7 @@ export function MemoryGraph({
       {renderControls()}
       {renderRefreshButton()}
 
-      {selected && selectedMemory ? (
+      {!!(selected && selectedMemory) && (
         <div className={`mg-panel mg-detail ${styles.detailPanel}`}>
           <div
             className={`${styles.detailHeader} ${memoryActions ? styles.detailHeaderWithMenu : ''}`}
@@ -472,22 +472,22 @@ export function MemoryGraph({
               >
                 ×
               </button>
-              {memoryActions ? (
+              {!!memoryActions && (
                 <MemoryGraphDetailLightActions memory={selectedMemory} actions={memoryActions} />
-              ) : null}
+              )}
             </div>
             <div className={styles.detailCategory} style={{ color: catColor(selected.cat) }}>
               {catLabel(selected.cat)}
             </div>
             <div className={styles.detailTitle}>{selected.name}</div>
-            {selected.topApp ? <div className={styles.detailMeta}>{selected.topApp}</div> : null}
+            {!!selected.topApp && <div className={styles.detailMeta}>{selected.topApp}</div>}
           </div>
           <div className={styles.detailBody}>
-            {selectedMemory.content || selectedMemory.summary ? (
+            {!!(selectedMemory.content || selectedMemory.summary) && (
               <p className={styles.detailSummary}>
                 {selectedMemory.content || selectedMemory.summary}
               </p>
-            ) : null}
+            )}
             <div className={styles.neighborList}>
               {neighbors.map(({ node: other, edge }) => (
                 <button
@@ -507,15 +507,13 @@ export function MemoryGraph({
                   <span className={styles.neighborType}>{REL_META[edge.relType].label}</span>
                 </button>
               ))}
-              {neighbors.isEmpty ? (
+              {neighbors.isEmpty && (
                 <div className={styles.detailHint}>{t('memoryPage.graphNoConnections')}</div>
-              ) : null}
+              )}
             </div>
           </div>
         </div>
-      ) : null}
-
-      {renderChatPanel()}
+      )ChatPanel()}
     </div>
   )
 }

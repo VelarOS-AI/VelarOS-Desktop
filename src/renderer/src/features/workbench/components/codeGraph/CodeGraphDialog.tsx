@@ -198,7 +198,7 @@ export function CodeGraphDialog({
           </button>
         </div>
 
-        {mode === 'local' ? (
+        {(mode === 'local') && (
           <label className={styles.depthControl}>
             {t('workbench.codeGraphDepth')}
             <select
@@ -213,15 +213,15 @@ export function CodeGraphDialog({
               ))}
             </select>
           </label>
-        ) : null}
+        )}
 
         <div className={styles.stats}>
           <span>{t('workbench.codeGraphNodes', { nodes: nodeCount, edges: edgeCount })}</span>
-          {graph?.truncated ? (
+          {!!graph?.truncated && (
             <span className={styles.truncatedBadge} title={t('workbench.codeGraphTruncatedHint')}>
               {t('workbench.codeGraphTruncated')}
             </span>
-          ) : null}
+          )}
           <IconButton
             variant="ghost"
             size="icon-sm"

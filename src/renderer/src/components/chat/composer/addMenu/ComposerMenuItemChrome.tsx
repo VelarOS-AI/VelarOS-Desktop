@@ -77,7 +77,7 @@ export function ComposerMenuItemBody({
   return (
     <span className={styles.composerMenuItemBody}>
       <Text className={styles.composerMenuItemBodyLabel}>{label}</Text>
-      {helpContent ? <ComposerMenuHelpIcon content={helpContent} /> : null}
+      {!!helpContent && <ComposerMenuHelpIcon content={helpContent} />}
     </span>
   )
 }

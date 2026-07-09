@@ -1,7 +1,17 @@
-import { app, BrowserWindow, dialog, type IpcMainInvokeEvent, Notification, shell } from 'electron'
+import {
+  app,
+  BrowserWindow,
+  desktopCapturer,
+  dialog,
+  type IpcMainInvokeEvent,
+  Notification,
+  shell,
+  systemPreferences,
+} from 'electron'
 
 import { AppError } from '@velaros/core/error'
 import type {
+  ScreenRecordingPermissionStatus,
   SystemBrowserScreenshotRequest,
   SystemNotificationPermissionStatus,
   SystemRelaunchAppRequest,
@@ -29,6 +39,11 @@ const MicrophoneSettingsUrlByPlatform: Partial<Record<NodeJS.Platform, string>> 
 const NotificationSettingsUrlByPlatform: Partial<Record<NodeJS.Platform, string>> = {
   darwin: 'x-apple.systempreferences:com.apple.preference.notifications',
   win32: 'ms-settings:notifications',
+}
+
+// 屏幕录制是 macOS 独有的 TCC 权限；其他平台没有对应门（getScreenRecordingPermissionStatus 直接返回 granted）。
+const ScreenRecordingSettingsUrlByPlatform: Partial<Record<NodeJS.Platform, string>> = {
+  darwin: 'x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture',
 }
 
 function getSystemIpcSenderWindowId(event: IpcMainInvokeEvent): number | undefined {
@@ -131,6 +146,66 @@ async function requestSystemNotificationPermission(
   return currentStatus
 }
 
+/** 读取屏幕录制权限状态（Computer Use 截屏所需）。非 macOS 无此 TCC 门，视为已授权。 */
+function getScreenRecordingPermissionStatus(): ScreenRecordingPermissionStatus {
+  if (process.platform !== 'darwin') return 'granted'
+  return systemPreferences.getMediaAccessStatus('screen') as ScreenRecordingPermissionStatus
+}
+
+/**
+ * 发起屏幕录制授权。
+ *
+ * macOS 不提供内联授权弹窗：首次真正尝试截屏时系统才弹一次「是否允许录制屏幕」，
+ * 之后只能去系统设置里手动勾选。这里先用一次极小的 desktopCapturer 采集尝试触发该系统弹窗
+ * 并把本应用登记进列表，再打开「屏幕录制」设置面板供用户勾选，最后回读最新状态。
+ */
+async function requestScreenRecordingPermission(): Promise<ScreenRecordingPermissionStatus> {
+  const initial = getScreenRecordingPermissionStatus()
+  if (initial === 'granted') return 'granted'
+
+  if (process.platform === 'darwin') {
+    // 触发系统一次性授权弹窗 / 登记应用；失败不阻塞后续打开设置面板。
+    await desktopCapturer
+      .getSources({ types: ['screen'], thumbnailSize: { width: 1, height: 1 } })
+      .catch(() => undefined)
+  }
+
+  const settingsUrl = ScreenRecordingSettingsUrlByPlatform[process.platform]
+  if (settingsUrl) await shell.openExternal(settingsUrl).catch(() => undefined)
+
+  return getScreenRecordingPermissionStatus()
+}
+
+/** 读取辅助功能权限状态（Computer Use 合成鼠标/键盘所需）。非 macOS 无此门，视为已授权。 */
+function getAccessibilityPermissionStatus(): boolean {
+  if (process.platform !== 'darwin') return true
+  try {
+    return systemPreferences.isTrustedAccessibilityClient(false)
+  } catch {
+    return true
+  }
+}
+
+/**
+ * 发起辅助功能授权。macOS 下 `isTrustedAccessibilityClient(true)` 会在未授权时弹出系统提示，
+ * 引导用户去「辅助功能」设置勾选（该提示每个会话只弹一次）；再打开设置面板兜底，保证重复点击也有去处。
+ * 返回当前是否已受信任。
+ */
+async function requestAccessibilityPermission(): Promise<boolean> {
+  if (process.platform !== 'darwin') return true
+  try {
+    const trusted = systemPreferences.isTrustedAccessibilityClient(true)
+    if (!trusted) {
+      await shell
+        .openExternal('x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility')
+        .catch(() => undefined)
+    }
+    return trusted
+  } catch {
+    return getAccessibilityPermissionStatus()
+  }
+}
+
 async function pickDirectory(log: SystemIpcLog): Promise<Nullable<string>> {
   const result = await dialog.showOpenDialog({
     title: '选择工作区目录',
@@ -147,10 +222,14 @@ async function pickDirectory(log: SystemIpcLog): Promise<Nullable<string>> {
 
 export {
   captureSenderWindow,
+  getAccessibilityPermissionStatus,
+  getScreenRecordingPermissionStatus,
   normalizeSystemBrowserScreenshotRequest,
   openMicrophoneSettings,
-  requestSystemNotificationPermission,
   pickDirectory,
   relaunchDevelopmentApp,
+  requestAccessibilityPermission,
+  requestScreenRecordingPermission,
+  requestSystemNotificationPermission,
   withResolvedSystemSession,
 }

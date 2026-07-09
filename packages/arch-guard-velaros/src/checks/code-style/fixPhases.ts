@@ -47,6 +47,10 @@ const VelarosCodeStyleFixPhase = {
   preferSemanticGuardHelpers: 36,
   /** `Object.is(x, true/false)` / `readBoolean(record, key) !== true` → `isTrue(record?.key)` / `isFalse(record?.key)` */
   preferBooleanLiteralGuards: 37,
+  /** JSX `data-*={cond ? 'true' : 'false'}` → `data-*={cond}` */
+  preferBooleanDataAttribute: 38,
+  /** JSX `cond ? <X /> : null` → `cond && <X />` */
+  preferConditionalJsxAnd: 39,
   /** `cond ? true : false` / boolean literal return pair → 直接 boolean 表达式 */
   simplifyUselessBooleanConditional: 40,
 } as const

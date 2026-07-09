@@ -250,9 +250,9 @@ function WorkbenchRunAction({
               <span className={styles.runActionTooltipTitle}>
                 {activeOption?.label ?? placeholder}
               </span>
-              {activeDescription ? (
+              {!!activeDescription && (
                 <span className={styles.runActionTooltipDescription}>{activeDescription}</span>
-              ) : null}
+              )}
             </span>
           }
           ariaLabel={actionLabel}
@@ -286,7 +286,7 @@ function WorkbenchRunAction({
               key={option.value}
               type="button"
               className={`${styles.runActionOption} ${active ? styles.runActionOptionActive : ''}`}
-              data-active={active ? 'true' : 'false'}
+              data-active={active}
               role="menuitemradio"
               aria-checked={active}
               title={option.description || option.label}
@@ -297,13 +297,13 @@ function WorkbenchRunAction({
             >
               <span className={styles.runActionOptionMeta}>
                 <span className={styles.runActionOptionLabel}>{option.label}</span>
-                {option.description ? (
+                {!!option.description && (
                   <span className={styles.runActionOptionDescription}>{option.description}</span>
-                ) : null}
+                )}
               </span>
-              {active ? (
+              {active && (
                 <CheckIcon size={13} weight="bold" className={styles.runActionOptionCheck} />
-              ) : null}
+              )}
             </button>
           )
         })}

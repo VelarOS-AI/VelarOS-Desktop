@@ -32,7 +32,7 @@ interface UseWorkbenchControllerOptions {
   >
 }
 
-interface WorkbenchSelectFileOptions {
+export interface WorkbenchSelectFileOptions {
   quiet?: boolean
 }
 
@@ -353,6 +353,7 @@ export function useWorkbenchController(options: UseWorkbenchControllerOptions = 
     renameTreeEntry: mutation.renameTreeEntry,
     moveTreeEntries: mutation.moveTreeEntries,
     deleteTreeEntries: mutation.deleteTreeEntries,
+    undoLastDeletedEntries: mutation.undoLastDeletedEntries,
     resetTreeAction: mutation.resetTreeAction,
     resetSearch: search.resetSearch,
     submitTreeAction: mutation.submitTreeAction,

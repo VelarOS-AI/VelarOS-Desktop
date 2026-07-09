@@ -66,7 +66,7 @@ function MemoryRecallGroupInner({
                 <InteractionSuggestionCard
                   key={`${memory.sourceRole}:${memory.id}`}
                   className={styles.memoryCard}
-                  data-clickable={onOpenMemory ? 'true' : 'false'}
+                  data-clickable={onOpenMemory}
                   icon={<DatabaseIcon size={17} weight="duotone" />}
                   iconClassName={styles.memoryIcon}
                   title={displayTitle}
@@ -81,15 +81,15 @@ function MemoryRecallGroupInner({
                       <div className={styles.memoryBadges}>
                         <span className={styles.memoryBadge}>{sourceRoleLabel}</span>
                       </div>
-                      {updatedAt ? <Text className={styles.memoryDate}>{updatedAt}</Text> : null}
+                      {!!updatedAt && <Text className={styles.memoryDate}>{updatedAt}</Text>}
                     </div>
                   }
                 >
-                  {scoreLabel ? (
+                  {!!scoreLabel && (
                     <div className={styles.memoryMeta}>
                       <Text>{scoreLabel}</Text>
                     </div>
-                  ) : null}
+                  )}
                 </InteractionSuggestionCard>
               )
             })}

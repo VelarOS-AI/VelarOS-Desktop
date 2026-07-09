@@ -1,4 +1,4 @@
-import type { WorkbenchReadFileResult } from '@velaros/core/types'
+import type { SystemWorkspaceFilesChangedEvent, WorkbenchReadFileResult } from '@velaros/core/types'
 
 import type { WorkbenchOpenFileSnapshot } from '@/features/workbench/models/project/workbenchProjectContextIndex'
 import { fileLanguage } from '@/features/workbench/models/shared/workbenchUtils'
@@ -7,12 +7,23 @@ import type {
   WorkbenchOpenEditorTab,
 } from '@/features/workbench/types/workbenchTypes'
 
+export const WORKBENCH_EDITOR_FILES_CHANGED_DEBOUNCE_MS = 800
+export const WORKBENCH_EDITOR_TRANSACTION_FILES_CHANGED_DEBOUNCE_MS = 0
+
 /**
  * 编辑器标签纯逻辑模型。
  *
  * 从 `useWorkbenchEditorController` 抽出与 React 无关的纯函数，
  * 聚焦「标签 / 磁盘快照 / 外部变更」三类计算，便于单测与复用。
  */
+
+export function getWorkbenchEditorFilesChangedRefreshDelayMs(
+  event: SystemWorkspaceFilesChangedEvent
+): number {
+  return event.source === 'file-change-transaction'
+    ? WORKBENCH_EDITOR_TRANSACTION_FILES_CHANGED_DEBOUNCE_MS
+    : WORKBENCH_EDITOR_FILES_CHANGED_DEBOUNCE_MS
+}
 
 /** 标签内容与磁盘版本不一致即视为脏（未保存）。 */
 export function isDirtyTab(tab: WorkbenchOpenEditorTab): boolean {

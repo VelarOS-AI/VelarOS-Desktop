@@ -281,7 +281,7 @@ function BrowserScreenshotCard({
       />
       <span className={styles.browserScreenshotMeta}>
         <span className={styles.browserScreenshotName}>{displayImage.relativePath}</span>
-        {metaLine ? <span className={styles.browserScreenshotStats}>{metaLine}</span> : null}
+        {!!metaLine && <span className={styles.browserScreenshotStats}>{metaLine}</span>}
       </span>
     </button>
   )
@@ -443,9 +443,9 @@ export const BrowserScreenshotGroup = memo(function BrowserScreenshotGroup({
         }}
       >
         <span className={styles.toolActivityLabel}>{label}</span>
-        {displayMode === 'model-debug' ? (
+        {(displayMode === 'model-debug') && (
           <span className={styles.browserScreenshotDevBadge}>DEV</span>
-        ) : null}
+        )}
         <CaretRightIcon
           size={14}
           weight="bold"

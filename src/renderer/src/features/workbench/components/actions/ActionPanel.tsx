@@ -414,7 +414,7 @@ export function ActionPanel({
             {selectedAction?.command ?? selectedFilePath ?? selectedEntry?.path ?? project.name}
           </Text>
           <div className={styles.actionSelectionActions}>
-            {selectedAction?.command ? (
+            {!!selectedAction?.command && (
               <Button
                 variant="outline"
                 size="sm"
@@ -426,7 +426,7 @@ export function ActionPanel({
                 <PlayIcon size={11} weight="regular" />
                 <Text truncate>{t('workbench.runActionCommand')}</Text>
               </Button>
-            ) : null}
+            )}
             <CopyButton
               value={actionPrompt}
               label={t('workbench.copyActionPrompt')}
@@ -462,11 +462,11 @@ export function ActionPanel({
                       {run.resultSummary ?? run.targetPath ?? run.promptPreview}
                     </Text>
                   </span>
-                  {meta ? (
+                  {!!meta && (
                     <Text truncate tone="caption" className={styles.actionRunMeta}>
                       {meta}
                     </Text>
-                  ) : null}
+                  )}
                 </div>
               )
             })

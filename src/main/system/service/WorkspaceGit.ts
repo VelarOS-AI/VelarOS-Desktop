@@ -329,6 +329,7 @@ class WorkspaceGitService {
       this.workspaceDomainService.listGitCommits({
         branch: request.branch,
         limit: request.limit,
+        path: request.path,
       })
     )
 

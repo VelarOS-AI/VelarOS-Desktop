@@ -20,7 +20,13 @@ const outputRoot = join(repoRoot, 'dist-plugins')
 const platformKey = `${process.platform}-${process.arch}`
 
 // 插件 id → out/resources 下的一级目录（目录内为平台包，可能带 npm scope 层级）。
-const Plugins = ['codegraph', 'markitdown', 'cloakbrowser']
+// 多数插件 id === 目录名；computeruse 的目录名是 computer-use，单独映射。
+const Plugins = [
+  { id: 'codegraph', dir: 'codegraph' },
+  { id: 'markitdown', dir: 'markitdown' },
+  { id: 'cloakbrowser', dir: 'cloakbrowser' },
+  { id: 'computeruse', dir: 'computer-use' },
+]
 
 async function exists(path) {
   return stat(path).then(
@@ -59,8 +65,8 @@ async function sha256Of(filePath) {
   return hash.digest('hex')
 }
 
-async function packagePlugin(id) {
-  const toolRoot = join(resourcesRoot, id)
+async function packagePlugin(id, dir) {
+  const toolRoot = join(resourcesRoot, dir)
   if (!(await exists(toolRoot))) {
     console.warn(`skip ${id}: ${toolRoot} not found (run the package*Resources script first)`)
     return null
@@ -94,8 +100,8 @@ const existing = (await exists(manifestPath))
   ? JSON.parse(await readFile(manifestPath, 'utf8'))
   : { plugins: {} }
 
-for (const id of Plugins) {
-  const artifact = await packagePlugin(id)
+for (const { id, dir } of Plugins) {
+  const artifact = await packagePlugin(id, dir)
   if (!artifact) continue
 
   const entry = existing.plugins[id] ?? { version: artifact.version, platforms: {} }

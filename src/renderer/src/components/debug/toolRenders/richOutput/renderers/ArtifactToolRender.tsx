@@ -135,7 +135,7 @@ export const ArtifactToolRender = memo(function ArtifactToolRender({
       ) : (
         <div className={styles.artifactPanel}>
           <Text className={styles.itemTitle}>{title}</Text>
-          {displayPath ? <code className={styles.pathText}>{displayPath}</code> : null}
+          {!!displayPath && <code className={styles.pathText}>{displayPath}</code>}
         </div>
       )}
     </RichToolOutputCard>

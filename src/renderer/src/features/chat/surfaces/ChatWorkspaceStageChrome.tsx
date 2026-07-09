@@ -179,9 +179,7 @@ function buildChatWorkspaceStageAuxiliaryTabs({
         status: statusLabel,
       }),
       label: tabLabel,
-      icon: isRunning ? (
-        <span className={styles.workerThreadStageTabDot} aria-hidden="true" />
-      ) : null,
+      icon: isRunning && <span className={styles.workerThreadStageTabDot} aria-hidden="true" />,
       active: activeAuxiliaryTabId === workerThreadTabId,
       kind: 'worker-thread',
       onSelect: () => {
@@ -900,7 +898,7 @@ export function ChatWorkspaceStageChrome({
 
   const topBarControls = (
     <div className={styles.workspaceStageControls}>
-      {hasWorkspaceStage && isWorkspaceStageOpen ? (
+      {hasWorkspaceStage && isWorkspaceStageOpen && (
         <>
           <IconButton
             variant="ghost"
@@ -908,26 +906,26 @@ export function ChatWorkspaceStageChrome({
             className={styles.workspaceStageControlButton}
             title={isWorkspaceStageExpanded ? 'Restore workspace stage' : 'Expand workspace stage'}
             label={isWorkspaceStageExpanded ? 'Restore workspace stage' : 'Expand workspace stage'}
-            data-active={isWorkspaceStageExpanded ? 'true' : 'false'}
+            data-active={isWorkspaceStageExpanded}
             onClick={toggleWorkspaceStageExpanded}
           >
             {isWorkspaceStageExpanded ? <CornersInIcon size={18} /> : <CornersOutIcon size={18} />}
           </IconButton>
-          {hasProjectStage ? (
+          {hasProjectStage && (
             <IconButton
               variant="ghost"
               size="icon-sm"
               className={styles.workspaceStageControlButton}
               title="Toggle file tree"
               label="Toggle file tree"
-              data-active={isWorkspaceStageFilePanelOpen ? 'true' : 'false'}
+              data-active={isWorkspaceStageFilePanelOpen}
               onClick={toggleWorkspaceStageFilePanel}
             >
               <FolderIcon size={18} weight="duotone" />
             </IconButton>
-          ) : null}
+          )}
         </>
-      ) : null}
+      )}
       <IconButton
         variant="ghost"
         size="icon-sm"
@@ -935,24 +933,24 @@ export function ChatWorkspaceStageChrome({
         title={isWorkspaceStageOpen ? 'Hide workspace stage' : 'Show workspace stage'}
         label={isWorkspaceStageOpen ? 'Hide workspace stage' : 'Show workspace stage'}
         disabled={!hasWorkspaceStage}
-        data-active={hasWorkspaceStage && isWorkspaceStageOpen ? 'true' : 'false'}
+        data-active={hasWorkspaceStage && isWorkspaceStageOpen}
         onClick={toggleWorkspaceStageOpen}
       >
         <SidebarSimpleIcon size={18} />
       </IconButton>
-      {debugFeaturesEnabled && onDebugOpenChange ? (
+      {!!(debugFeaturesEnabled && onDebugOpenChange) && (
         <IconButton
           variant="ghost"
           size="icon-sm"
           className={styles.workspaceStageControlButton}
           title={debugOpen ? 'Hide debug panel' : 'Show debug panel'}
           label={debugOpen ? 'Hide debug panel' : 'Show debug panel'}
-          data-active={debugOpen ? 'true' : 'false'}
+          data-active={debugOpen}
           onClick={toggleDebugPane}
         >
           <WrenchIcon size={18} weight="bold" />
         </IconButton>
-      ) : null}
+      )}
     </div>
   )
 
@@ -962,13 +960,13 @@ export function ChatWorkspaceStageChrome({
       <div
         ref={contentRef}
         className={styles.content}
-        data-has-stage={hasWorkspaceStage ? 'true' : 'false'}
-        data-workspace-stage-expanded={isWorkspaceStageExpanded ? 'true' : 'false'}
-        data-workspace-stage-open={isWorkspaceStageOpen ? 'true' : 'false'}
+        data-has-stage={hasWorkspaceStage}
+        data-workspace-stage-expanded={isWorkspaceStageExpanded}
+        data-workspace-stage-open={isWorkspaceStageOpen}
         style={contentStyle}
       >
         <div className={styles.chatRail}>{chatRail}</div>
-        {hasWorkspaceStage ? (
+        {hasWorkspaceStage && (
           <>
             <div
               className={styles.workspaceStageResizeHandle}
@@ -1018,7 +1016,7 @@ export function ChatWorkspaceStageChrome({
               </Suspense>
             </div>
           </>
-        ) : null}
+        )}
       </div>
     </section>
   )

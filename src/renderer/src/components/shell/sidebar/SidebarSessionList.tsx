@@ -300,7 +300,11 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
     setFolderDragState(null)
   }, [])
 
-  const isMemberDragEvent = useCallback((event: DragEvent<HTMLElement>): boolean => !!memberDragStateRef.current || hasTransferType(event, SidebarMemberDragDataType), [])
+  const isMemberDragEvent = useCallback(
+    (event: DragEvent<HTMLElement>): boolean =>
+      !!memberDragStateRef.current || hasTransferType(event, SidebarMemberDragDataType),
+    []
+  )
 
   const resetMemberDragState = useCallback((): void => {
     memberDragStateRef.current = null
@@ -688,7 +692,7 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
       <li
         key={group.folderId}
         className={styles.sessionFolderGroup}
-        data-dragging={optionalWhen(folderDragState?.draggingFolderId === group.folderId, 'true')}
+        data-dragging={folderDragState?.draggingFolderId === group.folderId}
         data-drop-placement={optionalWhen(
           folderDragState?.overFolderId === group.folderId,
           folderDragState?.placement
@@ -720,7 +724,8 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
       >
         <div
           className={styles.sessionFolderHeader}
-          data-pinned={optionalWhen(group.isPinned, 'true')}
+          data-pinned={group.isPinned}
+          data-active={folderHasActiveMember}
           draggable
           title={t('sidebar.reorderFolder')}
           onDragStart={(event) => beginFolderDrag(event, group.folderId)}
@@ -738,7 +743,7 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
             size="sm"
             className={styles.sessionFolderMain}
             aria-expanded={!folderCollapsed}
-            data-active={optionalWhen(folderHasActiveMember, 'true')}
+            data-active={folderHasActiveMember}
             onClick={() => toggleFolder(group.folderId)}
           >
             <span className={styles.sessionFolderLeadIconSlot} aria-hidden="true">
@@ -769,7 +774,7 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
               size="icon-sm"
               variant="ghost"
               className={`${styles.sessionAction} ${styles.sessionFolderPinButton}`}
-              data-pinned={optionalWhen(group.isPinned, 'true')}
+              data-pinned={group.isPinned}
               draggable={false}
               onClick={(event) => {
                 event.stopPropagation()
@@ -818,7 +823,7 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
           </div>
         </div>
 
-        {!folderCollapsed && !group.members.isEmpty ? (
+        {(!folderCollapsed && !group.members.isEmpty) && (
           <ul className={styles.sessionFolderList}>
             {group.members.map((member) => {
               const dropPlacement =
@@ -848,11 +853,7 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
                       onBeginSessionDrag: beginMemberDrag,
                       onUpdateSessionDragTarget: updateMemberDragTarget,
                       onFinishSessionDrop: (event, targetSession) =>
-                        finishMemberDrop(
-                          event,
-                          targetSession.id,
-                          targetSession.memberSessionId
-                        ),
+                        finishMemberDrop(event, targetSession.id, targetSession.memberSessionId),
                       onEndSessionDrag: endMemberDrag,
                     },
                   }}
@@ -860,7 +861,7 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
               )
             })}
           </ul>
-        ) : null}
+        )}
       </li>
     )
   }

@@ -27,11 +27,11 @@ export const ComponentRecommendationList = memo(function ComponentRecommendation
               <span>{recommendation.title}</span>
               <p>{recommendation.description}</p>
             </div>
-            {recommendation.preview ? (
+            {!!recommendation.preview && (
               <div className={styles.recommendationPreview}>
                 <div className={styles.recommendationPreviewCanvas}>{recommendation.preview}</div>
               </div>
-            ) : null}
+            )}
             <CodeSnippet code={recommendation.code} />
           </article>
         )}

@@ -33,7 +33,6 @@ import { readMessage } from '@/i18n'
 import { rendererIpc } from '@/ipc'
 
 import type { SidebarFolderMemberMoveRequest } from '../../state/session/chatSessionState'
-import type { StartNewChatOptions } from './useChat/chatContext'
 import {
   canSelectSessionWorkspaceContext,
   createEmptyFolderInChatState,
@@ -50,6 +49,8 @@ import {
   setSidebarFolderPinned,
   sortSessions,
 } from '../../state/session/chatSessionState'
+
+import type { StartNewChatOptions } from './useChat/chatContext'
 
 type ChatSessionGoalMode = ChatSession['goalMode']
 type ChatSessionPureChatMode = ChatSession['pureChatMode']
@@ -118,7 +119,7 @@ export interface UseChatSessionActionsReturn {
   addWorkspaceToFolder: (
     folderId: string,
     space: WorkspaceSpaceKind,
-    options?: { projectRef?: LooseOptional<string> }
+    options?: { projectRef?: LooseOptional<string>; forceNew?: boolean }
   ) => Promise<boolean>
   openFolderMemory: (folderId: string, title: string) => void
   bindActiveSessionProject: (projectRef: string) => boolean
@@ -498,7 +499,7 @@ export function useChatSessionActions({
     async (
       folderId: string,
       space: WorkspaceSpaceKind,
-      options?: { projectRef?: LooseOptional<string> }
+      options?: { projectRef?: LooseOptional<string>; forceNew?: boolean }
     ): Promise<boolean> => {
       const folder = getChatState().folders.find((entry) => entry.id === folderId)
       if (!folder || !canSelectSessionWorkspaceContext(folderId)) return false
@@ -518,7 +519,7 @@ export function useChatSessionActions({
           projectRef,
           title: resolveWorkspaceBaseTitle(space, projectRef),
           // 系统工作区无区分键：强制新建以支持一个 folder 内多个系统工作区。
-          forceNew: space === WorkspaceSpaceKind.System,
+          forceNew: !!options?.forceNew || space === WorkspaceSpaceKind.System,
         })
         memberId = toNullable(getActiveSession(next))?.id ?? ''
         return next

@@ -76,7 +76,7 @@ export function CommitPanelChangeGroups({
 
         return (
           <section key={group.id} className={styles.commitGroup}>
-            <div className={styles.commitGroupRow} data-active={isSelected ? 'true' : 'false'}>
+            <div className={styles.commitGroupRow} data-active={isSelected}>
               <button
                 type="button"
                 className={styles.commitDisclosureButton}
@@ -93,11 +93,11 @@ export function CommitPanelChangeGroups({
                 className={styles.commitGroupCheckbox}
                 title={group.label}
                 aria-label={group.label}
-                data-checked={isGroupSelected ? 'true' : 'false'}
-                data-partial={isGroupPartial ? 'true' : 'false'}
+                data-checked={isGroupSelected}
+                data-partial={isGroupPartial}
                 onClick={() => toggleGroupSelection(group.items)}
               >
-                {isGroupSelected ? <CheckIcon size={9} weight="bold" /> : null}
+                {isGroupSelected && <CheckIcon size={9} weight="bold" />}
               </button>
               <button
                 type="button"
@@ -110,7 +110,7 @@ export function CommitPanelChangeGroups({
                 </span>
               </button>
             </div>
-            {isExpanded ? (
+            {isExpanded && (
               <div className={styles.commitFileList}>
                 {group.items.map((item) =>
                   renderCommitPanelFileRow({
@@ -129,10 +129,10 @@ export function CommitPanelChangeGroups({
                   })
                 )}
               </div>
-            ) : null}
-            {index < commitGroups.length - 1 ? (
+            )}
+            {(index < commitGroups.length - 1) && (
               <span className={styles.commitGroupSpacer} aria-hidden="true" />
-            ) : null}
+            )}
           </section>
         )
       })}
@@ -176,8 +176,8 @@ function renderCommitPanelFileRow({
       key={`${item.group}:${item.path}:${item.statusCode}`}
       className={sheet.commitFileRow}
       data-git-tone={getWorkbenchGitChangeItemTone(item)}
-      data-active={selectedItem?.path === item.path ? 'true' : 'false'}
-      data-selected={isSelectedForCommit ? 'true' : 'false'}
+      data-active={selectedItem?.path === item.path}
+      data-selected={isSelectedForCommit}
       title={commitPanelStatusTitle(item)}
     >
       <button
@@ -185,10 +185,10 @@ function renderCommitPanelFileRow({
         className={sheet.commitFileCheckbox}
         title={displayPath}
         aria-label={displayPath}
-        data-checked={isSelectedForCommit ? 'true' : 'false'}
+        data-checked={isSelectedForCommit}
         onClick={() => toggleFileSelection(item)}
       >
-        {isSelectedForCommit ? <CheckIcon size={9} weight="bold" /> : null}
+        {isSelectedForCommit && <CheckIcon size={9} weight="bold" />}
       </button>
       <button
         type="button"

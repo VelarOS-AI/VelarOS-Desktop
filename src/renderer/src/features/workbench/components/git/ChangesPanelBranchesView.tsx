@@ -52,7 +52,7 @@ export const ChangesPanelBranchesView = memo(function ChangesPanelBranchesView({
         <div className={styles.gitBranchSummary}>
           <GitBranchIcon size={15} />
           <Text truncate>{branch}</Text>
-          {status?.upstream ? <small>{status.upstream}</small> : null}
+          {!!status?.upstream && <small>{status.upstream}</small>}
         </div>
         <ChangesPanelBranchBox
           t={t}

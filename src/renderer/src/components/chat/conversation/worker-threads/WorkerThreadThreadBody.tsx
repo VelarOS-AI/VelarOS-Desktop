@@ -83,14 +83,14 @@ export function WorkerThreadThreadBody({
           canRewindToMessage={false}
         />
       </div>
-      {showGuidanceInput ? (
+      {showGuidanceInput && (
         <WorkerThreadGuidanceInput
           sessionId={sessionId}
           thread={thread}
           onGuidanceSent={handleGuidanceSent}
           onSendGuidance={onSendGuidance}
         />
-      ) : null}
+      )}
     </>
   )
 }

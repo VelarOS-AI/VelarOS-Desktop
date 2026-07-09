@@ -25,7 +25,7 @@ export function ContextOSMetricGrid({ items }: ContextOSMetricGridProps): ReactE
             {item.status ?? null}
           </div>
           <div className={styles.metricValue}>{item.value}</div>
-          {item.detail ? <Text className={styles.metricDetail}>{item.detail}</Text> : null}
+          {!!item.detail && <Text className={styles.metricDetail}>{item.detail}</Text>}
         </div>
       ))}
     </div>

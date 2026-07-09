@@ -6,9 +6,11 @@ import type {
   AppLocale,
   BrowserAutomationMode,
   BrowserSearchEngineId,
+  PermissionConfirmationMode,
   SystemAdvancedRuntimeConfig,
   SystemDefaultEditorId,
   SystemDefaultEditorOption,
+  SystemNotificationPermissionStatus,
 } from '@velaros/core/types'
 import { type SelectOption } from '@velaros/ui/primitives/forms/Select'
 
@@ -27,6 +29,14 @@ import { useChatConfig } from '@hooks/chat/config/useChatConfig'
 import { useLatest, useMemoizedFn, useMonotonicAsyncRequest } from '@hooks/generic'
 import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
 import { rendererIpc } from '@/ipc'
+
+import { readNotificationPermission } from './notificationPermission'
+
+interface PermissionConfirmationModeOption {
+  value: PermissionConfirmationMode
+  label: string
+  tone?: 'danger'
+}
 
 const log = Log.tag('system-settings')
 
@@ -167,6 +177,27 @@ export interface UseSystemSettingsReturn {
       onChange: (value: boolean) => void
     }
     workspaceSandboxEnabled: {
+      label: string
+      hint: string
+      value: boolean
+      onChange: (value: boolean) => void
+    }
+    permissionConfirmationMode: {
+      label: string
+      hint: string
+      value: PermissionConfirmationMode
+      options: PermissionConfirmationModeOption[]
+      onChange: (value: PermissionConfirmationMode) => void
+    }
+    systemNotificationsEnabled: {
+      label: string
+      hint: string
+      value: boolean
+      /** 未授予系统通知权限时禁用，无法开启。 */
+      disabled: boolean
+      onChange: (value: boolean) => void
+    }
+    debugFeaturesEnabled: {
       label: string
       hint: string
       value: boolean
@@ -335,6 +366,7 @@ export function useSystemSettings(): UseSystemSettingsReturn {
   const { locale, setLocale, t, messageLatest } = useStableGlobalMessageTranslate()
   const {
     debugFeaturesEnabled,
+    setDebugFeaturesEnabled,
     primaryColor,
     setPrimaryColor,
     showTranslationKeys,
@@ -408,6 +440,27 @@ export function useSystemSettings(): UseSystemSettingsReturn {
       void setAdvancedRuntimeConfig(patch)
     }
   )
+
+  const permissionConfirmationModeOptions: PermissionConfirmationModeOption[] = [
+    { value: 'standard-open', label: t('settings.permissionConfirmationModeStandardOpenLabel') },
+    {
+      value: 'never-ask',
+      label: t('settings.permissionConfirmationModeNeverAskLabel'),
+      tone: 'danger',
+    },
+  ]
+
+  // 系统通知的「开启」与「权限」彻底拆开：开启只切应用开关，权限申请放在「权限」页。
+  // 这里只读权限状态，用于未授权时禁用开关（无权限不能开）。
+  const [notificationPermission, setNotificationPermission] =
+    useState<SystemNotificationPermissionStatus>(readNotificationPermission)
+
+  useEffect(() => {
+    const refresh = (): void => setNotificationPermission(readNotificationPermission())
+    refresh()
+    window.addEventListener('focus', refresh)
+    return () => window.removeEventListener('focus', refresh)
+  }, [])
 
   const persistProjectDiscoveryConfig = useMemoizedFn(
     async (patch: Partial<typeof projectDiscovery>): Promise<boolean> => {
@@ -523,6 +576,32 @@ export function useSystemSettings(): UseSystemSettingsReturn {
         value: advancedRuntime.workspaceSandboxEnabled,
         onChange: (workspaceSandboxEnabled) => {
           updateAdvancedRuntimeConfig({ workspaceSandboxEnabled })
+        },
+      },
+      permissionConfirmationMode: {
+        label: t('settings.permissionConfirmationModeLabel'),
+        hint: t('settings.permissionConfirmationModeHint'),
+        value: advancedRuntime.permissionConfirmationMode,
+        options: permissionConfirmationModeOptions,
+        onChange: (permissionConfirmationMode) => {
+          updateAdvancedRuntimeConfig({ permissionConfirmationMode })
+        },
+      },
+      systemNotificationsEnabled: {
+        label: t('settings.systemNotificationsEnabledLabel'),
+        hint: t('settings.systemNotificationsEnabledHint'),
+        value: advancedRuntime.systemNotificationsEnabled && notificationPermission === 'granted',
+        disabled: notificationPermission !== 'granted',
+        onChange: (systemNotificationsEnabled) => {
+          updateAdvancedRuntimeConfig({ systemNotificationsEnabled })
+        },
+      },
+      debugFeaturesEnabled: {
+        label: t('settings.debugFeaturesLabel'),
+        hint: t('settings.debugFeaturesHint'),
+        value: debugFeaturesEnabled,
+        onChange: (checked) => {
+          void setDebugFeaturesEnabled(checked)
         },
       },
     },

@@ -456,7 +456,7 @@ function FileChangeSummaryRow({
           </span>
         </Button>
         <span className={styles.fileActions}>
-          {onToggleChanges ? (
+          {!!onToggleChanges && (
             <IconButton
               label={toggleChangeLabel}
               size="icon-sm"
@@ -474,8 +474,8 @@ function FileChangeSummaryRow({
                 <ArrowCounterClockwiseIcon size={14} />
               )}
             </IconButton>
-          ) : null}
-          {onOpen ? (
+          )}
+          {onOpen && (
             <IconButton
               label={t('chat.fileChangeOpen')}
               size="icon-sm"
@@ -484,7 +484,7 @@ function FileChangeSummaryRow({
             >
               <ArrowSquareOutIcon size={14} />
             </IconButton>
-          ) : null}
+          )}
         </span>
         <span className={styles.fileStats} aria-label={`+${entry.added} -${entry.removed}`}>
           <span className={styles.added}>{entry.addedLabel ?? `+${entry.added}`}</span>

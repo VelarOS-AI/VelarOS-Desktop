@@ -240,9 +240,9 @@ export const ImagePreviewDialog = memo(
                 <DialogTitle className="velar-image-preview-dialog-title">
                   {currentItem.title || currentItem.alt}
                 </DialogTitle>
-                {subtitle.length > 0 ? (
+                {(subtitle.length > 0) && (
                   <p className="velar-image-preview-dialog-subtitle">{subtitle}</p>
-                ) : null}
+                )}
               </div>
 
               <DialogClose asChild>

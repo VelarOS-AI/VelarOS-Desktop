@@ -133,11 +133,11 @@ export function DebugPanelTabBar({
               aria-selected={activeTab === tab.id}
               aria-controls={`debug-tabpanel-${tab.id}`}
               className={styles.tabButton}
-              data-active={activeTab === tab.id ? 'true' : 'false'}
+              data-active={activeTab === tab.id}
               onClick={() => onTabChange(tab.id)}
             >
               <span className={styles.tabLabel}>{tab.label}</span>
-              {badgeLabel ? <span className={styles.tabBadge}>{badgeLabel}</span> : null}
+              {!!badgeLabel && <span className={styles.tabBadge}>{badgeLabel}</span>}
             </button>
           )
         })}

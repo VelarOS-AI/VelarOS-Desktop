@@ -947,14 +947,14 @@ export function ChatInput({ control, density = 'default' }: ChatInputProps): Rea
               rows={isCompact ? 1 : 2}
               className={styles.textarea}
             />
-            {visibleLimitMessage ? (
+            {!!visibleLimitMessage && (
               <Text
                 className={cx('limitMessage', !!draftLimitError && 'limitMessageError')}
                 role={optionalWhenLazy(draftLimitError, () => 'alert')}
               >
                 {visibleLimitMessage}
               </Text>
-            ) : null}
+            )}
           </>
         }
       />

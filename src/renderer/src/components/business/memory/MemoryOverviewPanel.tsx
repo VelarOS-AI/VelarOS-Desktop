@@ -67,7 +67,7 @@ function MemoryOverviewPanelImpl<T extends string>({
             placeholder={query.placeholder}
             onChange={(event) => query.onChange(event.target.value)}
           />
-          {kindFilter ? (
+          {!!kindFilter && (
             <Select
               size="sm"
               className={styles.filterSelect}
@@ -75,8 +75,8 @@ function MemoryOverviewPanelImpl<T extends string>({
               options={kindFilter.options}
               onChange={kindFilter.onChange}
             />
-          ) : null}
-          {archiveVisibility ? (
+          )}
+          {!!archiveVisibility && (
             <Select
               size="sm"
               className={styles.filterSelect}
@@ -84,7 +84,7 @@ function MemoryOverviewPanelImpl<T extends string>({
               options={archiveVisibility.options}
               onChange={archiveVisibility.onChange}
             />
-          ) : null}
+          )}
         </div>
 
         <div className={styles.toolbar}>

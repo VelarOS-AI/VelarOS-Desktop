@@ -177,8 +177,8 @@ export function QuickOpen({
                 variant="ghost"
                 size="block"
                 className={styles.quickOpenItem}
-                data-active={index === activeIndex ? 'true' : 'false'}
-                data-open={match.isOpen ? 'true' : 'false'}
+                data-active={index === activeIndex}
+                data-open={match.isOpen}
                 data-quick-open-index={index}
                 role="option"
                 aria-selected={index === activeIndex}

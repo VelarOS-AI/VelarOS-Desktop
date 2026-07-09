@@ -2,9 +2,18 @@
 
 .root {
   @apply pointer-events-none absolute z-20;
+  --scroll-navigator-theme-color: var(--workbench-theme-color, var(--primary));
+  --scroll-navigator-collapsed-background: color-mix(
+    in srgb,
+    var(--scroll-navigator-theme-color) 24%,
+    var(--card)
+  );
+  --scroll-navigator-collapsed-opacity: 0.48;
+  --scroll-navigator-collapsed-visible-width: 30%;
   top: 50%;
   right: max(12px, calc((100% - 48rem - 88px) / 4));
   transform: translateY(-50%);
+  transition: right 160ms ease-out;
 }
 
 .rail {
@@ -13,6 +22,8 @@
   background: color-mix(in srgb, var(--card) 78%, transparent);
   box-shadow: 0 14px 34px color-mix(in srgb, var(--foreground) 8%, transparent);
   backdrop-filter: blur(16px);
+  transition: background 160ms ease-out, opacity 160ms ease-out, transform 160ms ease-out;
+  will-change: transform;
 }
 
 .button {
@@ -54,5 +65,26 @@
 @media (max-width: 980px) {
   .root {
     right: 10px;
+  }
+}
+
+@media (hover: hover) {
+  @container chat-conversation-body (max-width: 640px) {
+    .root {
+      right: 0;
+    }
+
+    .rail {
+      background: var(--scroll-navigator-collapsed-background);
+      opacity: var(--scroll-navigator-collapsed-opacity);
+      transform: translateX(calc(100% - var(--scroll-navigator-collapsed-visible-width)));
+    }
+
+    .rail:hover,
+    .root:focus-within .rail {
+      background: color-mix(in srgb, var(--card) 78%, transparent);
+      opacity: 1;
+      transform: translateX(0);
+    }
   }
 }

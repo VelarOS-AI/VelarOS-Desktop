@@ -126,7 +126,7 @@ export function WorkspaceGitCommitControlPreview({
         </Button>
       </TopBarControlMain>
 
-      {variant === 'split-actions' ? (
+      {(variant === 'split-actions') && (
         <TopBarControlActionGroup className={cx('gitActionSplitButton')}>
           <Button
             variant="ghost"
@@ -154,7 +154,7 @@ export function WorkspaceGitCommitControlPreview({
             )}
           </IconButton>
         </TopBarControlActionGroup>
-      ) : null}
+      )}
     </TopBarControlFrame>
   )
 }
@@ -233,7 +233,7 @@ export function WorkspaceGitCommitControl({
     }
 
   const branchMenuActions =
-    variant === 'branch-menu-actions' ? (
+    (variant === 'branch-menu-actions') && (
       <>
         <Button
           variant="ghost"
@@ -280,7 +280,7 @@ export function WorkspaceGitCommitControl({
           <span className={styles.gitBranchFooterActionLabel}>{t('workbench.gitUpdate')}</span>
         </Button>
       </>
-    ) : null
+    )
 
   return (
     <>
@@ -315,7 +315,7 @@ export function WorkspaceGitCommitControl({
         />
 
         {/* Commit + Remote action 菜单 */}
-        {variant === 'split-actions' ? (
+        {(variant === 'split-actions') && (
           <AnchoredPopover
             open={panel.gitActionMenuOpen}
             onOpenChange={panel.setGitActionMenuOpenState}
@@ -378,7 +378,7 @@ export function WorkspaceGitCommitControl({
               <span className={styles.gitActionMenuItemLabel}>{t('topBar.gitUpload')}</span>
             </Button>
           </AnchoredPopover>
-        ) : null}
+        )}
       </TopBarControlFrame>
 
       {/* 创建分支弹窗 */}

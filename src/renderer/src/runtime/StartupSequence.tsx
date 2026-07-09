@@ -55,17 +55,17 @@ export function StartupSequence(): ReactElement {
 
   return (
     <div className="appStartupRoot">
-      {shouldRenderRuntime ? (
+      {shouldRenderRuntime && (
         <Suspense fallback={null}>
           <LazyAppRuntime />
         </Suspense>
-      ) : null}
-      {shouldRenderIntro ? (
+      )}
+      {shouldRenderIntro && (
         <StartupIntro
           isReady={phase === 'ready' || phase === 'revealing'}
           isRevealing={phase === 'revealing'}
         />
-      ) : null}
+      )}
     </div>
   )
 }

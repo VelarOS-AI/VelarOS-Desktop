@@ -123,7 +123,7 @@ export function ComposerAddMenuSubmenuSections({
                 className={styles.composerPluginItem}
                 data-plugin-id={option.id}
                 data-plugin-item="true"
-                data-selected={optionalWhen(selected, 'true')}
+                data-selected={selected}
                 aria-pressed={selected}
                 title={t(option.labelKey)}
                 onClick={() => updatePromptFeatureGroup(option, !selected)}
@@ -133,16 +133,16 @@ export function ComposerAddMenuSubmenuSections({
                   <Icon size={13} weight="fill" />
                 </span>
                 <span>{t(option.labelKey)}</span>
-                {selected ? (
+                {selected && (
                   <CheckIcon size={11} weight="bold" className={styles.composerPluginCheck} />
-                ) : null}
-                {option.id === 'office' && !officeDetailOptions.isEmpty ? (
+                )}
+                {(option.id === 'office' && !officeDetailOptions.isEmpty) && (
                   <CaretRightIcon size={11} className={styles.composerPluginDisclosure} />
-                ) : null}
+                )}
               </button>
             )
           })}
-          {showOfficeDetailMenu ? (
+          {showOfficeDetailMenu && (
             <BusinessCascadingSubmenuSection
               menu={menu}
               className={cn(styles.composerOfficeDetailMenu, menu.classes.nestedSubmenuPanel)}
@@ -186,7 +186,7 @@ export function ComposerAddMenuSubmenuSections({
                 )
               })}
             </BusinessCascadingSubmenuSection>
-          ) : null}
+          )}
         </BusinessCascadingSubmenuSection>
       )}
 

@@ -231,13 +231,13 @@ function TokenRow({ token, resolved }: { token: TokenMeta; resolved: string }): 
 
   return (
     <div data-library-token-row>
-      {token.hasSwatch ? (
+      {token.hasSwatch && (
         <span
           data-library-token-swatch
-          data-outline={optionalWhenLazy(token.lightSwatch, () => 'true')}
+          data-outline={!!token.lightSwatch}
           style={swatchStyle}
         />
-      ) : null}
+      )}
       <code>{token.name}</code>
       <span>{display}</span>
       <span>{locale === 'zh-CN' ? token.role.zh : token.role.en}</span>

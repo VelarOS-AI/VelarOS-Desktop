@@ -333,6 +333,7 @@ export function applyToolResultToSession(
     /** 后端计算的副作用语义，前端直接使用，不再解析结果 */
     effects?: StreamToolResultEffects
     evidence?: ChatContextEvidenceRecord[]
+    modelImage?: ToolCallBlock['modelImage']
   }
 ): ChatSession {
   const finishedAt = Date.now()
@@ -380,6 +381,7 @@ export function applyToolResultToSession(
               isRunning: false,
               finishedAt,
               effects,
+              modelImage: payload.modelImage,
             }
 
             return attachWidgetArtifactSnapshot({

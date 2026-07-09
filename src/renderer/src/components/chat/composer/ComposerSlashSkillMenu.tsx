@@ -43,9 +43,9 @@ export function ComposerSlashSkillMenu({ menu, header }: ComposerSlashSkillMenuP
             </span>
             <span className={styles.itemMain}>
               <Text className={styles.itemLabel}>{skill.label}</Text>
-              {skill.description ? (
+              {!!skill.description && (
                 <Text className={styles.itemDescription}>{skill.description}</Text>
-              ) : null}
+              )}
             </span>
             <span className={styles.itemSlug}>/{skill.id}</span>
           </button>

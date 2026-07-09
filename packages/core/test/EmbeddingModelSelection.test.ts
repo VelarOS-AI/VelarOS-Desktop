@@ -1,15 +1,24 @@
 import { describe, expect, test } from 'bun:test'
 
+import { DefaultSystemConfig } from '../src/constants/config'
 import {
+  AirJellyDefaultEmbeddingModelId,
   resolveAutoEmbeddingSelection,
   resolveDefaultEmbeddingModelForProvider,
 } from '../src/utils/EmbeddingModelSelection'
 
 describe('EmbeddingModelSelection', () => {
-  test('leaves AirJelly embedding model to the gateway', () => {
+  test('defaults embedding provider selection to Auto', () => {
+    expect(DefaultSystemConfig.memoryEmbedding.provider).toBe('auto')
+  })
+
+  test('uses the AirJelly default embedding model marker for visible config', () => {
+    expect(resolveDefaultEmbeddingModelForProvider('airjelly')).toBe(
+      AirJellyDefaultEmbeddingModelId
+    )
     expect(resolveAutoEmbeddingSelection({ provider: 'airjelly' })).toEqual({
       provider: 'airjelly',
-      model: '',
+      model: AirJellyDefaultEmbeddingModelId,
     })
   })
 

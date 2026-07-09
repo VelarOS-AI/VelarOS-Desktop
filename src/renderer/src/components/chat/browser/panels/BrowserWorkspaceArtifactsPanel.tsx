@@ -129,15 +129,15 @@ export function BrowserWorkspaceArtifactsPanel({
       </div>
 
       <div className={cx('body')}>
-        {panel.error ? <Text className={cx('error')}>{panel.error}</Text> : null}
-        {panel.isLoading ? <Text className={cx('muted')}>…</Text> : null}
-        {!panel.isLoading && items.isEmpty ? (
+        {!!panel.error && <Text className={cx('error')}>{panel.error}</Text>}
+        {panel.isLoading && <Text className={cx('muted')}>…</Text>}
+        {(!panel.isLoading && items.isEmpty) && (
           <Text className={cx('muted')}>
             {totalArtifacts > 0
               ? t('browser.workspaceArtifactsKindEmpty', { kind: activeKindLabel })
               : t('browser.workspaceArtifactsEmpty')}
           </Text>
-        ) : null}
+        )}
 
         <ul className={cx('list')}>
           {items.map((artifact) => (
@@ -162,7 +162,7 @@ export function BrowserWorkspaceArtifactsPanel({
                     ? t('browser.workspaceArtifactsPreview')
                     : t('browser.workspaceArtifactsDetails')}
                 </Button>
-                {artifact.kind === 'recipe' && onDryRunRecipe ? (
+                {!!(artifact.kind === 'recipe' && onDryRunRecipe) && (
                   <Button
                     size="sm"
                     variant="ghost"
@@ -171,20 +171,20 @@ export function BrowserWorkspaceArtifactsPanel({
                     <PlayIcon size={14} />
                     {t('browser.workspaceArtifactsDryRun')}
                   </Button>
-                ) : null}
+                )}
               </div>
             </li>
           ))}
         </ul>
 
-        {previewText ? (
+        {!!previewText && (
           <section className={cx('previewPanel')}>
             <Text className={cx('previewTitle')}>
               {t('browser.workspaceArtifactsPreviewTitle')}
             </Text>
             <pre className={cx('preview')}>{previewText}</pre>
           </section>
-        ) : null}
+        )}
       </div>
     </aside>
   )

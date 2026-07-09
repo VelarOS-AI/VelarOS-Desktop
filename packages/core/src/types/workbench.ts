@@ -491,6 +491,35 @@ export interface WorkbenchSaveFileRequest {
 
 export type WorkbenchSaveFileResult = WorkbenchReadFileResult
 
+/** 工作台本地历史里一条文件快照的元数据。 */
+export interface WorkbenchLocalHistoryEntry {
+  id: string
+  savedAt: number
+  size: number
+}
+
+export interface WorkbenchListLocalHistoryRequest {
+  projectRoot: string
+  path: string
+}
+
+export interface WorkbenchListLocalHistoryResult {
+  path: string
+  entries: WorkbenchLocalHistoryEntry[]
+}
+
+export interface WorkbenchReadLocalHistorySnapshotRequest {
+  projectRoot: string
+  path: string
+  id: string
+}
+
+export interface WorkbenchReadLocalHistorySnapshotResult {
+  path: string
+  id: string
+  content: string
+}
+
 export interface WorkbenchCreateEntryRequest {
   projectRoot: string
   parentPath?: string
@@ -516,6 +545,11 @@ export interface WorkbenchDeleteEntryRequest {
   path: string
 }
 
+export interface WorkbenchRestoreDeletedEntryRequest {
+  projectRoot: string
+  restoreId: string
+}
+
 export interface WorkbenchEntryMutationResult {
   projectRoot: string
   parentPath: string
@@ -526,6 +560,11 @@ export interface WorkbenchDeleteEntryResult {
   projectRoot: string
   parentPath: string
   deletedPath: string
+  restoreId: string
+}
+
+export interface WorkbenchRestoreDeletedEntryResult extends WorkbenchEntryMutationResult {
+  restoredPath: string
 }
 
 export interface WorkbenchMoveEntryResult extends WorkbenchEntryMutationResult {
@@ -650,4 +689,22 @@ export interface WorkbenchReportAgentWorkspaceSignalsRequest {
     startColumn?: number
     endColumn?: number
   }
+}
+
+/** Renderer → main：请求编辑器 Tab 内联补全（Cursor 式 ghost text）。 */
+export interface WorkbenchInlineCompletionRequest {
+  projectRoot: string
+  /** 当前文件相对/绝对路径；未落盘的临时文件可为 null，仅用于给模型语言/文件名提示。 */
+  path?: LooseOptional<string>
+  /** CodeMirror 语言 id（如 typescript、python），用于提示模型语言。 */
+  language: string
+  /** 光标之前的文本（已按预算截断）。 */
+  prefix: string
+  /** 光标之后的文本（已按预算截断）。 */
+  suffix: string
+}
+
+export interface WorkbenchInlineCompletionResult {
+  /** 应插入到光标处的补全文本；无建议时为空串。 */
+  completion: string
 }

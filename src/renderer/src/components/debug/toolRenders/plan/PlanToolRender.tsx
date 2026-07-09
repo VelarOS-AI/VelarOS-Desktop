@@ -140,19 +140,19 @@ function PlanToolSubtitle({
   const visibleExplanation = getVisiblePlanDetail(explanation)
 
   if (!currentStep)
-    return visibleExplanation ? (
+    return !!visibleExplanation && (
       <Paragraph spacing="none" className={styles.currentDetail} title={visibleExplanation}>
         {visibleExplanation}
       </Paragraph>
-    ) : null
+    )
 
   const detail = getVisibleStepObjective(currentStep) ?? visibleExplanation
 
-  return detail ? (
+  return !!detail && (
     <Paragraph spacing="none" className={styles.currentDetail} title={detail}>
       {detail}
     </Paragraph>
-  ) : null
+  )
 }
 
 function getPlanInlineDetail(
@@ -203,11 +203,11 @@ function PlanStepsPreview({
                 </Paragraph>
                 <Text className={styles.stepStatus}>{getStatusLabel(step.status, t)}</Text>
               </div>
-              {objective ? (
+              {!!objective && (
                 <Paragraph spacing="none" className={styles.stepObjective}>
                   {objective}
                 </Paragraph>
-              ) : null}
+              )}
             </div>
           </li>
         )
@@ -250,22 +250,22 @@ const PlanToolRender = memo(
             <div className={styles.plainTitleGroup}>
               <div className={styles.plainTitleRow}>
                 <Text className={styles.plainTitle}>{displayName}</Text>
-                {currentStep ? (
+                {!!currentStep && (
                   <Text className={styles.currentHeaderSummary} title={currentStep.title}>
                     {currentStep.title}
                   </Text>
-                ) : null}
-                {inlineDetail ? (
+                )}
+                {!!inlineDetail && (
                   <Text className={styles.currentInlineDetail} title={inlineDetail}>
                     {inlineDetail}
                   </Text>
-                ) : null}
+                )}
               </div>
-              {hasError ? (
+              {hasError && (
                 <Paragraph spacing="none" className={styles.errorText} title={block.error}>
                   {block.error}
                 </Paragraph>
-              ) : null}
+              )}
             </div>
           </div>
           {!hasError && (

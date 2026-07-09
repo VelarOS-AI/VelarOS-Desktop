@@ -8,7 +8,7 @@ import {
   type StreamToolCallPayload,
   type StreamToolMetadataPayload,
   type StreamToolProgressPayload,
-  type StreamToolResultEffects,
+  type StreamToolResultPayload,
 } from '@velaros/core/types'
 import { TimerScope } from '@velaros/core/utils/TimerScope'
 
@@ -54,13 +54,7 @@ interface ToolExecutorEvents {
   emitToolStart(payload: StreamToolCallPayload): void
   emitToolProgress?(payload: StreamToolProgressPayload): void
   emitToolMetadata?(payload: StreamToolMetadataPayload): void
-  emitToolDone(payload: {
-    toolCallId: string
-    result: unknown
-    error?: string
-    effects?: StreamToolResultEffects
-    evidence?: ChatContextEvidenceRecord[]
-  }): void
+  emitToolDone(payload: StreamToolResultPayload): void
 }
 
 interface ActiveToolExecutionContext {
@@ -757,6 +751,12 @@ export class ToolExecutor {
       error: finalResult.error,
       effects: materialized.effects,
       evidence: finalResult.evidence,
+      modelImage: finalResult.modelImage
+        ? {
+            data: finalResult.modelImage.data,
+            mediaType: finalResult.modelImage.mediaType,
+          }
+        : undefined,
     })
     return finalResult
   }

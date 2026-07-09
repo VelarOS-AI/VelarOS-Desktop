@@ -1,7 +1,10 @@
 import { FolderIcon } from '@phosphor-icons/react'
 import type { MouseEvent, ReactElement } from 'react'
 
-import { type WorkbenchDirectoryEntry, type WorkbenchSearchEntriesResult } from '@velaros/core/types'
+import {
+  type WorkbenchDirectoryEntry,
+  type WorkbenchSearchEntriesResult,
+} from '@velaros/core/types'
 import { Button } from '@velaros/ui/primitives/buttons/Button'
 import { FileTypeIcon } from '@velaros/ui/primitives/display/FileTypeIcon'
 import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
@@ -49,7 +52,7 @@ export function FileSearchResults({
 
   return (
     <>
-      {searchEntries.length ? (
+      {!!searchEntries.length && (
         <section className={styles.searchSection}>
           <Paragraph spacing="none" className={styles.searchSectionTitle}>
             {t('workbench.searchPathResults')}
@@ -99,8 +102,8 @@ export function FileSearchResults({
             })}
           </ul>
         </section>
-      ) : null}
-      {contentSearchMatches.length ? (
+      )}
+      {!!contentSearchMatches.length && (
         <section className={styles.searchSection}>
           <Paragraph spacing="none" className={styles.searchSectionTitle}>
             {t('workbench.searchContentResults')}
@@ -139,33 +142,33 @@ export function FileSearchResults({
                         {match.excerpt}
                       </Text>
                     </span>
-                    {match.isOpen ? (
+                    {match.isOpen && (
                       <Text className={styles.searchContentBadge} tone="caption">
                         {t('workbench.quickOpenAlreadyOpen')}
                       </Text>
-                    ) : null}
+                    )}
                   </Button>
                 </li>
               )
             })}
           </ul>
         </section>
-      ) : null}
-      {!searchEntries.length && !contentSearchMatches.length ? (
+      )}
+      {!searchEntries.length && !contentSearchMatches.length && (
         <Paragraph spacing="none" tone="secondary" className={styles.panelEmpty}>
           {isSearchingEntries ? t('workbench.searching') : t('workbench.noSearchResults')}
         </Paragraph>
-      ) : null}
-      {isIndexingProject ? (
+      )}
+      {isIndexingProject && (
         <Paragraph spacing="none" tone="muted" className={styles.panelHint}>
           {t('workbench.searchContentIndexing')}
         </Paragraph>
-      ) : null}
-      {searchResult?.truncated ? (
+      )}
+      {!!searchResult?.truncated && (
         <Paragraph spacing="none" tone="muted" className={styles.panelHint}>
           {t('workbench.searchTruncated')}
         </Paragraph>
-      ) : null}
+      )}
     </>
   )
 }

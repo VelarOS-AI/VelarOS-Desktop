@@ -54,12 +54,12 @@ export const ChangesPanelWorkingTreeView = memo(function ChangesPanelWorkingTree
           <div className={styles.gitBranchSummary}>
             <GitBranchIcon size={15} />
             <Text truncate>{branch}</Text>
-            {summary?.lineStats.changedFiles ? (
+            {!!summary?.lineStats.changedFiles && (
               <span className={styles.gitLineStats}>
                 <Text>+{summary.lineStats.additions}</Text>
                 <Text>-{summary.lineStats.deletions}</Text>
               </span>
-            ) : null}
+            )}
           </div>
           {status?.isClean ? (
             <Paragraph spacing="none" tone="muted" className={styles.gitCleanState}>

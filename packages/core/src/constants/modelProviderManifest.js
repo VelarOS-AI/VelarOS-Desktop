@@ -185,8 +185,8 @@ const BaseModelProviderOperationalManifests = [
         defaultApiKey: 'airjelly-dev',
         apiKeyOptional: true,
         enabledByDefault: true,
-        adapterKind: 'airjelly-gateway',
-        validationKind: 'airjelly-agent-config',
+        adapterKind: 'provider-script',
+        validationKind: 'provider-script',
     },
 ];
 export const ModelProviderOperationalManifests = BaseModelProviderOperationalManifests;

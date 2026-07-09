@@ -1,9 +1,9 @@
-import { type ChangeEvent, memo, type ReactElement, useCallback } from 'react'
+import { memo, type ReactElement } from 'react'
 
 import type { EmbeddingProviderTarget } from '@velaros/core/types'
-import { Input } from '@velaros/ui/primitives/forms/Input'
 import { type SelectOption } from '@velaros/ui/primitives/forms/Select'
 import { Select } from '@velaros/ui/primitives/forms/Select'
+import { TextSelect, type TextSelectOption } from '@velaros/ui/primitives/forms/TextSelect'
 import { SettingsCard, SettingsRow } from '@velaros/ui/product/layout/Settings'
 
 import { StyleUtils } from '@utils/style/style.utils'
@@ -25,9 +25,14 @@ export interface EmbeddingModelSettingsCardProps {
   providerSelection: EmbeddingProviderTarget
   providerOptions: Array<SelectOption<EmbeddingProviderTarget>>
   modelDraft: string
+  modelOptions: TextSelectOption[]
+  modelLoading: boolean
+  modelInputVisible: boolean
+  modelInputDisabled: boolean
   setModelDraft: (value: string) => void
   onProviderChange: (value: EmbeddingProviderTarget) => void
-  onModelDraftCommit: () => void
+  onModelOptionsOpen: () => void
+  onModelDraftCommit: (value?: string) => void
 }
 
 export function EmbeddingModelSettingsRows({
@@ -35,17 +40,15 @@ export function EmbeddingModelSettingsRows({
   providerSelection,
   providerOptions,
   modelDraft,
+  modelOptions,
+  modelLoading,
+  modelInputVisible,
+  modelInputDisabled,
   setModelDraft,
   onProviderChange,
+  onModelOptionsOpen,
   onModelDraftCommit,
 }: Omit<EmbeddingModelSettingsCardProps, 'className'>): ReactElement {
-  const handleModelChange = useCallback(
-    (event: ChangeEvent<HTMLInputElement>): void => {
-      setModelDraft(event.target.value)
-    },
-    [setModelDraft]
-  )
-
   return (
     <>
       <SettingsRow title={copy.embeddingProviderLabel} description={copy.embeddingProviderHint}>
@@ -60,17 +63,19 @@ export function EmbeddingModelSettingsRows({
         </div>
       </SettingsRow>
 
-      {providerSelection !== 'airjelly' && (
+      {modelInputVisible && (
         <SettingsRow title={copy.embeddingModelLabel} description={copy.embeddingModelHint}>
           <div className={styles.controlAnchor}>
-            <Input
-              className={styles.modelInput}
-              size="sm"
-              value={modelDraft}
+            <TextSelect
+              label={copy.embeddingModelLabel}
               placeholder={copy.embeddingModelPlaceholder}
-              aria-label={copy.embeddingModelLabel}
-              onChange={handleModelChange}
-              onBlur={onModelDraftCommit}
+              value={modelDraft}
+              options={modelOptions}
+              disabled={modelInputDisabled}
+              loading={modelLoading}
+              onOpen={onModelOptionsOpen}
+              onChange={setModelDraft}
+              onCommit={onModelDraftCommit}
             />
           </div>
         </SettingsRow>

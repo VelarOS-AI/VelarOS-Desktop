@@ -9,6 +9,7 @@ import type {
   DebugModelMessage,
   StreamAssistantRawPayload,
   StreamToolResultEffects,
+  StreamToolResultModelImage,
   StreamTurnContextPayload,
   StreamWorkerThreadPayload,
 } from './agent'
@@ -118,6 +119,8 @@ export interface ToolCallBlock {
   widgetArtifact?: ChatSessionWidgetArtifactRef
   /** 当前内存/已水化的 widget artifact 版本快照，持久化主 session 时会卸载。 */
   widgetArtifactSnapshot?: ChatSessionWidgetArtifactVersion
+  /** 工具提供给模型读取的图片数据，仅用于聊天界面预览，持久化时会卸载。 */
+  modelImage?: StreamToolResultModelImage
 }
 
 export interface ChatSessionWidgetArtifactRef {
@@ -1201,6 +1204,8 @@ export interface StreamToolResultPayload {
   effects?: StreamToolResultEffects
   /** 后端从工具结果中抽取的上下文证据，供压缩/召回 pipeline 使用 */
   evidence?: ChatContextEvidenceRecord[]
+  /** 工具提供给模型读取的图片数据，renderer 用它做聊天内预览。 */
+  modelImage?: StreamToolResultModelImage
 }
 
 export interface StreamToolProgressPayload {
@@ -1323,6 +1328,7 @@ export interface ListProviderModelsRequest {
   apiKey: string
   baseURL: string
   defaultModel?: string
+  purpose?: 'chat' | 'embedding'
   adapter?: LooseOptional<AgentProviderAdapterConfig>
 }
 

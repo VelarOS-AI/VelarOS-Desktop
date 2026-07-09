@@ -353,7 +353,7 @@ function MergedToolCallRowInner({
           detail: optionalWhenLazy(detailText, () => (
             <>
               {detailText}
-              {hasMoreDetails ? <span className={styles.mergedToolCallEllipsis}>…</span> : null}
+              {hasMoreDetails && <span className={styles.mergedToolCallEllipsis}>…</span>}
             </>
           )),
           detailTitle: details.join(detailSeparator) || fallbackDetail || undefined,

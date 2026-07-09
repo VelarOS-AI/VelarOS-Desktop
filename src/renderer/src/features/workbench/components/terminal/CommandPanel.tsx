@@ -96,7 +96,7 @@ export function CommandPanel({
           : t('workbench.commandTabRuns')
 
   return (
-    <section className={styles.commandPanel} data-collapsed={isCollapsed ? 'true' : 'false'}>
+    <section className={styles.commandPanel} data-collapsed={isCollapsed}>
       <div className={styles.bottomToolMain}>
         {activeTool === 'terminal' ? (
           <WorkbenchTerminalToolHeader
@@ -112,7 +112,7 @@ export function CommandPanel({
           <div className={styles.bottomToolHeader}>
             <div className={styles.bottomToolTitleGroup}>
               <span className={styles.bottomToolTitle}>{activeToolTitle}</span>
-              {activeTool === 'git' ? (
+              {activeTool === 'git' && (
                 <div className={styles.bottomToolSessionTabs} role="tablist">
                   <Button
                     variant="ghost"
@@ -127,7 +127,7 @@ export function CommandPanel({
                     <span>{t('workbench.gitLog')}</span>
                   </Button>
                 </div>
-              ) : null}
+              )}
             </div>
             <div className={styles.bottomToolActions}>
               <Button
@@ -148,10 +148,10 @@ export function CommandPanel({
           </div>
         )}
 
-        {isCollapsed ? null : (
+        {!isCollapsed && (
           <>
             <div className={styles.bottomToolBody}>
-              {activeTool === 'run' ? (
+              {activeTool === 'run' && (
                 <div className={styles.runToolPane}>
                   <ScrollArea ref={runOutputRef} className={styles.commandOutputScroll}>
                     {runOutputLines.length ? (
@@ -178,13 +178,13 @@ export function CommandPanel({
                     )}
                   </ScrollArea>
                 </div>
-              ) : null}
+              )}
 
-              {activeTool === 'problems' ? (
+              {activeTool === 'problems' && (
                 <div className={styles.problemsBottomPane}>{problemsPanel}</div>
-              ) : null}
+              )}
 
-              {activeTool === 'terminal' ? (
+              {activeTool === 'terminal' && (
                 <WorkbenchTerminalToolPane
                   terminalSessions={terminalSessions}
                   activeTerminalSessionId={activeTerminalSessionId}
@@ -195,9 +195,9 @@ export function CommandPanel({
                   onTerminalInputChange={onTerminalInputChange}
                   onRunTerminalInput={onRunTerminalInput}
                 />
-              ) : null}
+              )}
 
-              {activeTool === 'git' ? <div className={styles.gitBottomPane}>{gitPanel}</div> : null}
+              {activeTool === 'git' && <div className={styles.gitBottomPane}>{gitPanel}</div>}
             </div>
           </>
         )}

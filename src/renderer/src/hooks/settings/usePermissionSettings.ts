@@ -1,139 +1,148 @@
+import { useEffect, useState } from 'react'
+
+import { Result } from '@velaros/core/result'
 import type {
-  PermissionConfirmationMode,
+  ScreenRecordingPermissionStatus,
   SystemNotificationPermissionStatus,
 } from '@velaros/core/types'
-import { Result } from '@velaros/core/result'
 
-import type { PermissionToggleItem } from '@components/business/system'
-import { useRendererPreferences, useSystemConfig } from '@hooks/app/provider/AppConfigProvider'
+import { useSystemConfig } from '@hooks/app/provider/AppConfigProvider'
 import { useMemoizedFn } from '@hooks/generic'
 import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
 import { rendererIpc } from '@/ipc'
 
-interface PermissionConfirmationModeOption {
-  value: PermissionConfirmationMode
-  label: string
-  tone?: 'danger'
-}
+import { readNotificationPermission, requestSystemNotificationPermission } from './notificationPermission'
 
 const log = Log.tag('permission-settings')
+
+export interface SystemPermissionItem {
+  id: string
+  title: string
+  description: string
+  granted: boolean
+  statusLabel: string
+  actionLabel: string
+  onRequest: () => void
+}
 
 export interface UsePermissionSettingsReturn {
   title: string
   description: string
-  permissionConfirmationMode: {
-    title: string
-    description: string
-    value: PermissionConfirmationMode
-    options: PermissionConfirmationModeOption[]
-    onChange: (permissionConfirmationMode: PermissionConfirmationMode) => void
-  }
-  items: PermissionToggleItem[]
+  items: SystemPermissionItem[]
 }
 
+/**
+ * 权限设置页只负责 macOS 系统权限（屏幕录制 / 辅助功能）的申请与状态展示。
+ * 执行确认策略、系统通知、调试开关等已归入「系统」Tab 的高级运行时分类。
+ */
 export function usePermissionSettings(): UsePermissionSettingsReturn {
   const { t } = useStableGlobalMessageTranslate()
-  const { debugFeaturesEnabled, setDebugFeaturesEnabled } = useRendererPreferences()
   const {
-    advancedRuntime: { config: advancedRuntime, setConfig: setAdvancedRuntimeConfig },
+    advancedRuntime: { setConfig: setAdvancedRuntimeConfig },
   } = useSystemConfig()
-  const permissionConfirmationModeOptions: PermissionConfirmationModeOption[] = [
-    {
-      value: 'standard-open',
-      label: t('settings.permissionConfirmationModeStandardOpenLabel'),
-    },
-    {
-      value: 'never-ask',
-      label: t('settings.permissionConfirmationModeNeverAskLabel'),
-      tone: 'danger',
-    },
-  ]
-  const handleSystemNotificationsChange = useMemoizedFn(async (checked: boolean): Promise<void> => {
-    if (!checked) {
-      void setAdvancedRuntimeConfig({ systemNotificationsEnabled: false })
-      return
-    }
 
-    const permissionStatus = await requestSystemNotificationPermission()
-    void setAdvancedRuntimeConfig({
-      systemNotificationsEnabled: permissionStatus === 'granted',
-      systemNotificationsPermissionStatus: permissionStatus,
-    })
+  const [screenRecordingStatus, setScreenRecordingStatus] =
+    useState<ScreenRecordingPermissionStatus>('unknown')
+  const [accessibilityGranted, setAccessibilityGranted] = useState(false)
+  const [notificationStatus, setNotificationStatus] =
+    useState<SystemNotificationPermissionStatus>(readNotificationPermission)
+
+  const refreshSystemPermissions = useMemoizedFn(async (): Promise<void> => {
+    setNotificationStatus(readNotificationPermission())
+    try {
+      const [screen, accessibility] = await Promise.all([
+        rendererIpc.settings.getScreenRecordingPermissionStatus(),
+        rendererIpc.settings.getAccessibilityPermissionStatus(),
+      ])
+      setScreenRecordingStatus(Result.unwrap(screen))
+      setAccessibilityGranted(Result.unwrap(accessibility))
+    } catch (error) {
+      log.warn('读取系统权限状态失败', { error: String(error) })
+    }
+  })
+
+  // 挂载时读取一次；回到窗口（多半是刚从系统设置授权回来）再刷一次。
+  useEffect(() => {
+    void refreshSystemPermissions()
+    const onFocus = (): void => {
+      void refreshSystemPermissions()
+    }
+    window.addEventListener('focus', onFocus)
+    return () => window.removeEventListener('focus', onFocus)
+  }, [refreshSystemPermissions])
+
+  const handleRequestScreenRecording = useMemoizedFn(async (): Promise<void> => {
+    try {
+      setScreenRecordingStatus(
+        Result.unwrap(await rendererIpc.settings.requestScreenRecordingPermission())
+      )
+    } catch (error) {
+      log.warn('发起屏幕录制授权失败', { error: String(error) })
+    }
+  })
+
+  const handleRequestAccessibility = useMemoizedFn(async (): Promise<void> => {
+    try {
+      setAccessibilityGranted(
+        Result.unwrap(await rendererIpc.settings.requestAccessibilityPermission())
+      )
+    } catch (error) {
+      log.warn('发起辅助功能授权失败', { error: String(error) })
+    }
+  })
+
+  const handleRequestNotification = useMemoizedFn(async (): Promise<void> => {
+    const status = await requestSystemNotificationPermission()
+    setNotificationStatus(status)
+    // 回写配置：主进程按该状态门控是否真正发系统通知。
+    void setAdvancedRuntimeConfig({ systemNotificationsPermissionStatus: status })
   })
 
   return {
-    title: t('settings.tabPermissions'),
-    description: t('settings.permissionSectionDescription'),
-    permissionConfirmationMode: {
-      title: t('settings.permissionConfirmationModeLabel'),
-      description: t('settings.permissionConfirmationModeHint'),
-      value: advancedRuntime.permissionConfirmationMode,
-      options: permissionConfirmationModeOptions,
-      onChange: (permissionConfirmationMode) => {
-        void setAdvancedRuntimeConfig({ permissionConfirmationMode })
-      },
-    },
+    title: t('settings.permissionSystemGroupTitle'),
+    description: t('settings.permissionSystemGroupDescription'),
     items: [
       {
-        id: 'systemNotifications',
-        title: t('settings.systemNotificationsEnabledLabel'),
-        description: t('settings.systemNotificationsEnabledHint'),
-        checked: advancedRuntime.systemNotificationsEnabled,
-        onChange: (checked) => {
-          void handleSystemNotificationsChange(checked)
+        id: 'screenRecording',
+        title: t('settings.permissionScreenRecordingTitle'),
+        description: t('settings.permissionScreenRecordingHint'),
+        granted: screenRecordingStatus === 'granted',
+        statusLabel:
+          screenRecordingStatus === 'granted'
+            ? t('settings.permissionSystemGranted')
+            : t('settings.permissionSystemNotGranted'),
+        actionLabel: t('settings.permissionSystemRequestAction'),
+        onRequest: () => {
+          void handleRequestScreenRecording()
         },
       },
       {
-        id: 'debugFeatures',
-        title: t('settings.debugFeaturesLabel'),
-        description: t('settings.debugFeaturesHint'),
-        checked: debugFeaturesEnabled,
-        onChange: (checked) => {
-          void setDebugFeaturesEnabled(checked)
+        id: 'accessibility',
+        title: t('settings.permissionAccessibilityTitle'),
+        description: t('settings.permissionAccessibilityHint'),
+        granted: accessibilityGranted,
+        statusLabel: accessibilityGranted
+          ? t('settings.permissionSystemGranted')
+          : t('settings.permissionSystemNotGranted'),
+        actionLabel: t('settings.permissionSystemRequestAction'),
+        onRequest: () => {
+          void handleRequestAccessibility()
+        },
+      },
+      {
+        id: 'notification',
+        title: t('settings.systemNotificationsPermissionLabel'),
+        description: t('settings.systemNotificationsPermissionHint'),
+        granted: notificationStatus === 'granted',
+        statusLabel:
+          notificationStatus === 'granted'
+            ? t('settings.permissionSystemGranted')
+            : t('settings.permissionSystemNotGranted'),
+        actionLabel: t('settings.permissionSystemRequestAction'),
+        onRequest: () => {
+          void handleRequestNotification()
         },
       },
     ],
-  }
-}
-
-async function requestSystemNotificationPermission(): Promise<SystemNotificationPermissionStatus> {
-  const permissionStatus = await requestRendererSystemNotificationPermission()
-  if (permissionStatus === 'granted') return 'granted'
-
-  try {
-    const openedStatus = Result.unwrap(
-      await rendererIpc.settings.requestSystemNotificationPermission()
-    )
-    return openedStatus === 'granted' ? 'granted' : permissionStatus
-  } catch (error) {
-    log.warn('系统通知授权请求失败', { error: String(error) })
-    return permissionStatus === 'unknown' ? 'denied' : permissionStatus
-  }
-}
-
-async function requestRendererSystemNotificationPermission(): Promise<SystemNotificationPermissionStatus> {
-  const NotificationApi = globalThis.Notification
-  if (!NotificationApi?.requestPermission) return 'unknown'
-
-  const currentPermission = normalizeSystemNotificationPermissionStatus(NotificationApi.permission)
-  if (currentPermission !== 'unknown') return currentPermission
-
-  try {
-    return normalizeSystemNotificationPermissionStatus(await NotificationApi.requestPermission())
-  } catch (error) {
-    log.warn('系统通知 renderer 授权请求失败', { error: String(error) })
-    return 'denied'
-  }
-}
-
-function normalizeSystemNotificationPermissionStatus(
-  value: unknown
-): SystemNotificationPermissionStatus {
-  switch (value) {
-    case 'granted':
-    case 'denied':
-      return value
-    default:
-      return 'unknown'
   }
 }

@@ -102,12 +102,12 @@ export const CompactToolRow = memo(
         ) : (
           <span ref={detailRef} className="velar-compact-tool-row-detail" aria-hidden="true" />
         )}
-        {count ? (
+        {!!count && (
           <span className="velar-compact-tool-row-count" title={countTitle}>
             {count}
           </span>
-        ) : null}
-        {action ? (
+        )}
+        {!!action && (
           <span
             className={cn(
               'velar-compact-tool-row-action-slot',
@@ -118,12 +118,12 @@ export const CompactToolRow = memo(
           >
             {action}
           </span>
-        ) : null}
-        {detailOverflowing && fullDetail ? (
+        )}
+        {!!(detailOverflowing && fullDetail) && (
           <span className="velar-compact-tool-row-detail-bubble" aria-hidden="true">
             {fullDetail}
           </span>
-        ) : null}
+        )}
       </div>
     )
   }

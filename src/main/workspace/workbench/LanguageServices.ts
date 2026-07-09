@@ -567,7 +567,7 @@ class WorkbenchLanguageServices {
     const projectRoot = await this.pathResolver.resolveProjectRoot(request.projectRoot)
     const requestAbsolutePath = this.resolveAbsoluteProjectPath(projectRoot, request.path)
     const requestContent = request.content ?? safeReadFile(requestAbsolutePath) ?? ''
-    const overlayFiles = new Map<string, string>([[requestAbsolutePath, requestContent]])
+    const overlayFiles = new Map<string, string>()
     const priorityPaths: string[] = [requestAbsolutePath]
 
     for (const openFile of request.openFiles ?? []) {
@@ -577,6 +577,10 @@ class WorkbenchLanguageServices {
         priorityPaths.push(absolutePath)
       }
     }
+
+    // The request's own content is the authoritative live buffer — apply it last so a
+    // stale open-file snapshot of the same path cannot clobber it and leave old errors.
+    overlayFiles.set(requestAbsolutePath, requestContent)
 
     const { service, files } = acquireTypeScriptLanguageService(
       projectRoot,
@@ -657,10 +661,18 @@ class WorkbenchLanguageServices {
   ): Nullable<WorkbenchLanguageServiceDiagnostic> {
     if (!diagnostic.file ||!isNumber(diagnostic.start)) return null
 
-    const range = this.rangeFromTextSpan(snapshot, diagnostic.file.fileName, {
-      start: diagnostic.start,
-      length: diagnostic.length ?? 1,
-    })
+    // Read line/column straight off the diagnostic's already-parsed SourceFile instead of
+    // re-parsing the whole file once per diagnostic.
+    const start = diagnostic.file.getLineAndCharacterOfPosition(diagnostic.start)
+    const end = diagnostic.file.getLineAndCharacterOfPosition(
+      diagnostic.start + (diagnostic.length ?? 1)
+    )
+    const range: WorkbenchLanguageServiceRange = {
+      startLine: start.line + 1,
+      startColumn: start.character + 1,
+      endLine: end.line + 1,
+      endColumn: end.character + 1,
+    }
     const relativePath = this.relativePathFor(snapshot.projectRoot, diagnostic.file.fileName)
     if (!range || !relativePath) return null
 

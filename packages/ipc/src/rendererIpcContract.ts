@@ -101,6 +101,7 @@ import type {
   ScheduledTaskRunTranscript,
   ScheduledTasksChangedEvent,
   ScheduledTaskUpdateInput,
+  ScreenRecordingPermissionStatus,
   SkillListRequest,
   SkillMarketCatalog,
   SkillSetEnabledRequest,
@@ -175,6 +176,8 @@ import type {
   WorkbenchGetCodeGraphResult,
   WorkbenchIndexProjectRequest,
   WorkbenchIndexProjectResult,
+  WorkbenchInlineCompletionRequest,
+  WorkbenchInlineCompletionResult,
   WorkbenchLanguageServiceCompletionResult,
   WorkbenchLanguageServiceDefinitionResult,
   WorkbenchLanguageServiceDiagnosticsResult,
@@ -191,6 +194,8 @@ import type {
   WorkbenchLanguageServiceSignatureHelpQueryResult,
   WorkbenchListDirectoryRequest,
   WorkbenchListDirectoryResult,
+  WorkbenchListLocalHistoryRequest,
+  WorkbenchListLocalHistoryResult,
   WorkbenchMoveEntryRequest,
   WorkbenchMoveEntryResult,
   WorkbenchProjectAiIndexStatus,
@@ -200,8 +205,12 @@ import type {
   WorkbenchProjectAiRulesResult,
   WorkbenchReadFileRequest,
   WorkbenchReadFileResult,
+  WorkbenchReadLocalHistorySnapshotRequest,
+  WorkbenchReadLocalHistorySnapshotResult,
   WorkbenchRenameEntryRequest,
   WorkbenchReportAgentWorkspaceSignalsRequest,
+  WorkbenchRestoreDeletedEntryRequest,
+  WorkbenchRestoreDeletedEntryResult,
   WorkbenchRunCommandOutputEvent,
   WorkbenchRunCommandRequest,
   WorkbenchRunCommandResult,
@@ -351,6 +360,12 @@ export interface RendererIpcMethodTable {
   ) => Promise<Result<WorkbenchGetCodeGraphResult>>
   saveWorkbenchFile: (request: WorkbenchSaveFileRequest) => Promise<Result<WorkbenchSaveFileResult>>
   saveWorkbenchFileSync: (request: WorkbenchSaveFileRequest) => Result<WorkbenchSaveFileResult>
+  listWorkbenchLocalHistory: (
+    request: WorkbenchListLocalHistoryRequest
+  ) => Promise<Result<WorkbenchListLocalHistoryResult>>
+  readWorkbenchLocalHistorySnapshot: (
+    request: WorkbenchReadLocalHistorySnapshotRequest
+  ) => Promise<Result<WorkbenchReadLocalHistorySnapshotResult>>
   createWorkbenchEntry: (
     request: WorkbenchCreateEntryRequest
   ) => Promise<Result<WorkbenchEntryMutationResult>>
@@ -363,6 +378,9 @@ export interface RendererIpcMethodTable {
   deleteWorkbenchEntry: (
     request: WorkbenchDeleteEntryRequest
   ) => Promise<Result<WorkbenchDeleteEntryResult>>
+  restoreDeletedWorkbenchEntry: (
+    request: WorkbenchRestoreDeletedEntryRequest
+  ) => Promise<Result<WorkbenchRestoreDeletedEntryResult>>
   searchWorkbenchEntries: (
     request: WorkbenchSearchEntriesRequest
   ) => Promise<Result<WorkbenchSearchEntriesResult>>
@@ -414,6 +432,9 @@ export interface RendererIpcMethodTable {
   reportWorkbenchAgentWorkspaceSignals: (
     request: WorkbenchReportAgentWorkspaceSignalsRequest
   ) => Promise<Result<void>>
+  getWorkbenchInlineCompletion: (
+    request: WorkbenchInlineCompletionRequest
+  ) => Promise<Result<WorkbenchInlineCompletionResult>>
   onWorkbenchTerminalOutput: (cb: (event: WorkbenchTerminalOutputEvent) => void) => () => void
   onWorkbenchProjectAiIndexStatusChanged: (
     cb: (event: WorkbenchProjectAiIndexStatusChangedEvent) => void
@@ -577,6 +598,10 @@ export interface RendererIpcMethodTable {
   relaunchApp: (request?: SystemRelaunchAppRequest) => Promise<Result<void>>
   openMicrophoneSettings: () => Promise<Result<void>>
   requestSystemNotificationPermission: () => Promise<Result<SystemNotificationPermissionStatus>>
+  getScreenRecordingPermissionStatus: () => Promise<Result<ScreenRecordingPermissionStatus>>
+  requestScreenRecordingPermission: () => Promise<Result<ScreenRecordingPermissionStatus>>
+  getAccessibilityPermissionStatus: () => Promise<Result<boolean>>
+  requestAccessibilityPermission: () => Promise<Result<boolean>>
   readLocalAttachmentFile: (
     request: SystemLocalAttachmentFileRequest
   ) => Promise<Result<SystemLocalAttachmentFileResult>>
@@ -793,10 +818,13 @@ export interface RendererIpcApi {
     | 'readWorkbenchFile'
     | 'saveWorkbenchFile'
     | 'saveWorkbenchFileSync'
+    | 'listWorkbenchLocalHistory'
+    | 'readWorkbenchLocalHistorySnapshot'
     | 'createWorkbenchEntry'
     | 'renameWorkbenchEntry'
     | 'moveWorkbenchEntry'
     | 'deleteWorkbenchEntry'
+    | 'restoreDeletedWorkbenchEntry'
     | 'searchWorkbenchEntries'
     | 'searchWorkbenchContent'
     | 'resolveWorkbenchLanguageService'
@@ -823,6 +851,7 @@ export interface RendererIpcApi {
     | 'getWorkbenchProjectAiRules'
     | 'getWorkbenchCodeGraph'
     | 'reportWorkbenchAgentWorkspaceSignals'
+    | 'getWorkbenchInlineCompletion'
   >
   workspace: RendererIpcMethodPick<
     | 'getSystemOverview'
@@ -915,6 +944,10 @@ export interface RendererIpcApi {
     | 'installSystemTool'
     | 'openMicrophoneSettings'
     | 'requestSystemNotificationPermission'
+    | 'getScreenRecordingPermissionStatus'
+    | 'requestScreenRecordingPermission'
+    | 'getAccessibilityPermissionStatus'
+    | 'requestAccessibilityPermission'
   >
   skill: RendererIpcMethodPick<
     | 'listSkills'

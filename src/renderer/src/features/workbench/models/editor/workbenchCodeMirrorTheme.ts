@@ -3,7 +3,10 @@ import type { Extension } from '@codemirror/state'
 import { EditorView } from '@codemirror/view'
 import { tags } from '@lezer/highlight'
 
-import type { WorkbenchThemeId } from '@/features/workbench/models/settings/workbenchPreferences'
+import {
+  isWorkbenchDarkTheme,
+  type WorkbenchThemeId,
+} from '@/features/workbench/models/settings/workbenchPreferences'
 
 const riderLightHighlightStyle = HighlightStyle.define([
   {
@@ -194,5 +197,5 @@ export const workbenchCodeMirrorLintTheme: Extension = EditorView.theme(
 )
 
 export function getWorkbenchCodeMirrorTheme(theme: WorkbenchThemeId): Extension {
-  return theme === 'dark' ? workbenchCodeMirrorDarculaTheme : workbenchCodeMirrorRiderTheme
+  return isWorkbenchDarkTheme(theme) ? workbenchCodeMirrorDarculaTheme : workbenchCodeMirrorRiderTheme
 }

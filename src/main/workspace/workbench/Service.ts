@@ -8,6 +8,8 @@ import type {
   WorkbenchGetCodeGraphResult,
   WorkbenchIndexProjectRequest,
   WorkbenchIndexProjectResult,
+  WorkbenchInlineCompletionRequest,
+  WorkbenchInlineCompletionResult,
   WorkbenchLanguageServiceCompletionResult,
   WorkbenchLanguageServiceDefinitionResult,
   WorkbenchLanguageServiceDiagnosticsResult,
@@ -24,6 +26,8 @@ import type {
   WorkbenchLanguageServiceSignatureHelpQueryResult,
   WorkbenchListDirectoryRequest,
   WorkbenchListDirectoryResult,
+  WorkbenchListLocalHistoryRequest,
+  WorkbenchListLocalHistoryResult,
   WorkbenchMoveEntryRequest,
   WorkbenchMoveEntryResult,
   WorkbenchProjectAiIndexStatus,
@@ -32,8 +36,12 @@ import type {
   WorkbenchProjectAiRulesResult,
   WorkbenchReadFileRequest,
   WorkbenchReadFileResult,
+  WorkbenchReadLocalHistorySnapshotRequest,
+  WorkbenchReadLocalHistorySnapshotResult,
   WorkbenchRenameEntryRequest,
   WorkbenchReportAgentWorkspaceSignalsRequest,
+  WorkbenchRestoreDeletedEntryRequest,
+  WorkbenchRestoreDeletedEntryResult,
   WorkbenchRunCommandOutputEvent,
   WorkbenchRunCommandRequest,
   WorkbenchRunCommandResult,
@@ -53,9 +61,11 @@ import type {
 } from '@velaros/core/types'
 import { TimerScope } from '@velaros/core/utils/TimerScope'
 
+import type { ConfigService } from '../../config/Service'
 import type { WorkspaceCollaborationCoordinator } from '../collaboration'
 import type { WorkspaceAgentSignalsCoordinator } from '../domain/signals'
 
+import { InlineCompletionGenerator } from './InlineCompletion'
 import type { WorkbenchParts } from './Parts'
 import { createWorkbenchParts } from './Parts'
 import type { ProjectMemoryLifecycle } from './ProjectMemoryLifecycle'
@@ -70,13 +80,16 @@ class WorkbenchService {
   private readonly parts: WorkbenchParts
   private readonly projectAiRulesPrompt = new ProjectAiRulesPrompt()
   private readonly timers = new TimerScope({ name: 'WorkbenchService' })
+  private readonly inlineCompletion: InlineCompletionGenerator
 
   constructor(
     private readonly workspaceAgentSignals: WorkspaceAgentSignalsCoordinator,
     private readonly projectMemoryLifecycle: ProjectMemoryLifecycle,
+    configService: ConfigService,
     workspaceCollaborationCoordinator?: WorkspaceCollaborationCoordinator
   ) {
     this.parts = createWorkbenchParts(workspaceCollaborationCoordinator)
+    this.inlineCompletion = new InlineCompletionGenerator(configService)
   }
 
   /** 订阅当前项目 AI 索引状态变更。 */
@@ -96,6 +109,13 @@ class WorkbenchService {
   public async readFile(request: WorkbenchReadFileRequest): Promise<WorkbenchReadFileResult> {
     // readFile 会处理最大读取长度、二进制判断和 mtime 信息。
     return this.parts.files.readFile(request)
+  }
+
+  /** 生成编辑器 Tab 内联补全；任何失败都返回空补全，不打断编辑。 */
+  public async getInlineCompletion(
+    request: WorkbenchInlineCompletionRequest
+  ): Promise<WorkbenchInlineCompletionResult> {
+    return this.inlineCompletion.generate(request)
   }
 
   public async indexProject(request: WorkbenchIndexProjectRequest): Promise<WorkbenchIndexProjectResult> {
@@ -215,6 +235,18 @@ class WorkbenchService {
     return result
   }
 
+  public listLocalHistory(
+    request: WorkbenchListLocalHistoryRequest
+  ): WorkbenchListLocalHistoryResult {
+    return this.parts.files.listLocalHistory(request)
+  }
+
+  public readLocalHistorySnapshot(
+    request: WorkbenchReadLocalHistorySnapshotRequest
+  ): WorkbenchReadLocalHistorySnapshotResult {
+    return this.parts.files.readLocalHistorySnapshot(request)
+  }
+
   public async createEntry(request: WorkbenchCreateEntryRequest): Promise<WorkbenchEntryMutationResult> {
     const result = await this.parts.files.createEntry(request)
     return result
@@ -232,6 +264,13 @@ class WorkbenchService {
 
   public async deleteEntry(request: WorkbenchDeleteEntryRequest): Promise<WorkbenchDeleteEntryResult> {
     const result = await this.parts.files.deleteEntry(request)
+    return result
+  }
+
+  public async restoreDeletedEntry(
+    request: WorkbenchRestoreDeletedEntryRequest
+  ): Promise<WorkbenchRestoreDeletedEntryResult> {
+    const result = await this.parts.files.restoreDeletedEntry(request)
     return result
   }
 

@@ -135,10 +135,7 @@ function renderStreamingThinkingText(
   animatedTextStartIndex: number
 ): React.ReactNode {
   const characters = Array.from(text)
-  const normalizedStartIndex = Math.max(
-    0,
-    Math.min(animatedTextStartIndex, characters.length)
-  )
+  const normalizedStartIndex = Math.max(0, Math.min(animatedTextStartIndex, characters.length))
   if (normalizedStartIndex >= characters.length) return text
 
   return (
@@ -187,7 +184,8 @@ function useStreamingThinkingAnimationStartIndex({
       !shouldAnimateInitialText &&
       !ThinkingRevealAnimatedTextLengthByKey.has(revealKey) &&
       !StreamingRevealInstantTextLengthByKey.has(revealKey)
-    ) return
+    )
+      return
 
     rememberThinkingRevealAnimatedTextLength(revealKey, textLength)
   }, [isStreaming, revealKey, shouldAnimateInitialText, textLength])
@@ -367,11 +365,9 @@ function useStreamingRevealDisplayText({
     if (alignedText === visibleTextRef.current && revealTimerRef.current) return
 
     if (visibleTextRef.current !== targetText && !revealTimerRef.current) {
-      revealTimerRef.current = timers.after(
-        STREAMING_REVEAL_INTERVAL_MS,
-        revealNextCharacter,
-        { label: 'chat.markdown.streamingReveal.next' }
-      )
+      revealTimerRef.current = timers.after(STREAMING_REVEAL_INTERVAL_MS, revealNextCharacter, {
+        label: 'chat.markdown.streamingReveal.next',
+      })
     }
   }, [
     clearRevealTimer,
@@ -390,11 +386,9 @@ function useStreamingRevealDisplayText({
       isStreaming || (hasRevealedStreamingTextRef.current && visibleText !== targetText)
     if (!shouldReveal || visibleText === targetText || revealTimerRef.current) return
 
-    revealTimerRef.current = timers.after(
-      STREAMING_REVEAL_INTERVAL_MS,
-      revealNextCharacter,
-      { label: 'chat.markdown.streamingReveal.catchup' }
-    )
+    revealTimerRef.current = timers.after(STREAMING_REVEAL_INTERVAL_MS, revealNextCharacter, {
+      label: 'chat.markdown.streamingReveal.catchup',
+    })
   }, [isStreaming, revealNextCharacter, targetText, timers, visibleText])
 
   return visibleText
@@ -506,7 +500,8 @@ function ThinkingBlockInner({
       isTranslating ||
       !isPresent(blockIndex) ||
       !shouldAutoTranslateThinkingBlock(block, locale, autoTranslateThinking)
-    ) return
+    )
+      return
 
     const requestKey = `${messageId}:${blockIndex}:${locale}:${block.text}`
     if (autoTranslateRequestKeyRef.current === requestKey) return
@@ -575,7 +570,7 @@ function ThinkingBlockInner({
                   ? renderStreamingThinkingText(visibleDisplayText, animatedTextStartIndex)
                   : displayText}
               </pre>
-              {canTranslate ? (
+              {canTranslate && (
                 <div className={styles.thinkingTranslateRow}>
                   <button
                     type="button"
@@ -591,11 +586,11 @@ function ThinkingBlockInner({
                       {isTranslating ? t('chat.thinkingTranslating') : translateButtonLabel}
                     </span>
                   </button>
-                  {translateError ? (
+                  {!!translateError && (
                     <span className={styles.thinkingTranslateError}>{translateError}</span>
-                  ) : null}
+                  )}
                 </div>
-              ) : null}
+              )}
             </div>
           </div>
         </div>
@@ -625,13 +620,7 @@ function isPrimaryPointerClick(event: React.MouseEvent<HTMLElement>): boolean {
   return event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey
 }
 
-function MarkdownExternalOpenButton({
-  label,
-  url,
-}: {
-  label: string
-  url: string
-}): ReactElement {
+function MarkdownExternalOpenButton({ label, url }: { label: string; url: string }): ReactElement {
   return (
     <IconButton
       label={label}
@@ -702,7 +691,8 @@ function ExpandableCodeBlockFrame({
         currentMatchesCode &&
         currentVisibleLines === visibleLines &&
         currentMeasuredTotalLines === nextMeasuredTotalLines
-      ) return current
+      )
+        return current
 
       return {
         code,
@@ -745,7 +735,7 @@ function ExpandableCodeBlockFrame({
       style={style}
     >
       {children}
-      {collapsed ? (
+      {collapsed && (
         <button
           type="button"
           className={styles.expandableCodeBlockOverlay}
@@ -758,8 +748,8 @@ function ExpandableCodeBlockFrame({
             <CaretDoubleDownIcon size={18} weight="bold" />
           </span>
         </button>
-      ) : null}
-      {showCollapseButton ? (
+      )}
+      {showCollapseButton && (
         <div className={styles.expandableCodeBlockCollapseSlot}>
           <button
             type="button"
@@ -772,7 +762,7 @@ function ExpandableCodeBlockFrame({
             <CaretDoubleUpIcon size={18} weight="bold" aria-hidden="true" />
           </button>
         </div>
-      ) : null}
+      )}
     </div>
   )
 }
@@ -863,7 +853,8 @@ function useBaseMarkdownComponents({
         const shouldOpenInBrowser = linkTarget.kind === 'web' && !!onOpenBrowserLink
         const shouldOpenExternally = linkTarget.kind === 'external-protocol'
 
-        if (linkTarget.kind === 'workspace-file' && onOpenWorkspacePath) return (
+        if (linkTarget.kind === 'workspace-file' && onOpenWorkspacePath)
+          return (
             <Link
               href={href}
               className={styles.markdownFileLink}
@@ -878,7 +869,8 @@ function useBaseMarkdownComponents({
             />
           )
 
-        if (linkTarget.kind === 'web') return (
+        if (linkTarget.kind === 'web')
+          return (
             <span className={styles.markdownWebLinkGroup}>
               <Link
                 href={href}
@@ -888,7 +880,12 @@ function useBaseMarkdownComponents({
                 target={target}
                 onClick={(event) => {
                   onClick?.(event)
-                  if (event.defaultPrevented || !shouldOpenInBrowser || !isPrimaryPointerClick(event)) return
+                  if (
+                    event.defaultPrevented ||
+                    !shouldOpenInBrowser ||
+                    !isPrimaryPointerClick(event)
+                  )
+                    return
 
                   event.preventDefault()
                   void onOpenBrowserLink?.(linkTarget.url)
@@ -907,7 +904,8 @@ function useBaseMarkdownComponents({
             {...(shouldOpenExternally ? {} : { rel, target })}
             onClick={(event) => {
               onClick?.(event)
-              if (event.defaultPrevented || !shouldOpenInBrowser || !isPrimaryPointerClick(event)) return
+              if (event.defaultPrevented || !shouldOpenInBrowser || !isPrimaryPointerClick(event))
+                return
 
               event.preventDefault()
               void onOpenBrowserLink?.(link)
@@ -965,7 +963,7 @@ function MessageMarkdownBlockInner({
   const markdownContentRef = useRef<HTMLDivElement>(null)
   const streamdownText = useMemo(() => prepareStreamdownMarkdownText(block.text), [block.text])
   const tailMarkerNode = useMemo(
-    () => (tailMarker ? <MessageStatusMarker marker={tailMarker} /> : null),
+    () => !!tailMarker && <MessageStatusMarker marker={tailMarker} />,
     [tailMarker]
   )
   const components = useMessageMarkdownComponents(
@@ -1002,25 +1000,32 @@ function StreamingTextBlockInner({
   block,
   animateText,
   revealKey,
+  streamingRevealSegmentKey,
   tailMarker,
   onOpenBrowserLink,
   onOpenWorkspacePath,
+  onStreamingTextRevealStateChange,
 }: {
   block: TextBlock
   animateText: boolean
   revealKey: string
+  streamingRevealSegmentKey?: string
   tailMarker?: LooseOptional<ChatMessageRunMarker>
   formatPathForDisplay?: (path: string) => string
   onOpenBrowserLink?: (url: string) => void | Promise<void>
   onOpenWorkspacePath?: (path: string) => unknown
+  onStreamingTextRevealStateChange?: (request: { segmentKey: string; isComplete: boolean }) => void
 }): Nullable<ReactElement> {
   const { t } = useI18n()
   const markdownContentRef = useRef<HTMLDivElement>(null)
   const tailMarkerNode = useMemo(
-    () => (tailMarker ? <MessageStatusMarker marker={tailMarker} /> : null),
+    () => !!tailMarker && <MessageStatusMarker marker={tailMarker} />,
     [tailMarker]
   )
-  const targetStreamdownText = useMemo(() => prepareStreamdownMarkdownText(block.text), [block.text])
+  const targetStreamdownText = useMemo(
+    () => prepareStreamdownMarkdownText(block.text),
+    [block.text]
+  )
   const visibleStreamdownText = useStreamingRevealDisplayText({
     targetText: targetStreamdownText,
     isStreaming: animateText,
@@ -1038,6 +1043,20 @@ function StreamingTextBlockInner({
   useLayoutEffect(() => {
     activateLastMarkdownTailMarkerSlot(markdownContentRef.current)
   }, [streamdownText, tailMarker])
+
+  useEffect(() => {
+    if (!streamingRevealSegmentKey || !onStreamingTextRevealStateChange) return
+
+    onStreamingTextRevealStateChange({
+      segmentKey: streamingRevealSegmentKey,
+      isComplete: visibleStreamdownText === targetStreamdownText,
+    })
+  }, [
+    onStreamingTextRevealStateChange,
+    streamingRevealSegmentKey,
+    targetStreamdownText,
+    visibleStreamdownText,
+  ])
 
   if (block.text.isBlank) return null
 

@@ -1,5 +1,6 @@
 import { AppError } from '@velaros/core/error'
 import type { Logger } from '@velaros/core/logger'
+import type { SystemWorkspaceFilesChangedEvent } from '@velaros/core/types'
 import { platformCompatibility } from '@velaros/core/utils/PlatformCompatibilityHelper'
 import type {
   ApplyResult,
@@ -28,6 +29,7 @@ import type { WorkspaceTransactionPreviewCache } from './PreviewCache'
 
 /** 内核修订计算策略：元数据模式轻量快速，内容模式读取全文做内容哈希。 */
 export type WorkspaceRevisionStrategy = 'metadata' | 'content'
+type NotifyWorkspaceFilesChanged = (event: SystemWorkspaceFilesChangedEvent) => void
 
 /**
  * 工作区内核注册表。
@@ -49,7 +51,8 @@ class WorkspaceKernelRegistry {
     // 修订计算策略：由应用入口透传，缺省走轻量元数据模式。
     private readonly revisionStrategy: WorkspaceRevisionStrategy = 'metadata',
     private readonly codeIntelligenceService?: CodeIntelligenceService,
-    private readonly resolveCurrentSessionId: () => Nullable<string> = () => null
+    private readonly resolveCurrentSessionId: () => Nullable<string> = () => null,
+    private readonly notifyWorkspaceFilesChanged?: NotifyWorkspaceFilesChanged
   ) {}
 
   /**
@@ -202,6 +205,7 @@ class WorkspaceKernelRegistry {
         if (!newFiles.isEmpty) {
           await this.trackNewFiles(rootPath, newFiles)
         }
+        this.emitWorkspaceFilesChangedForApplyResult(rootPath, result)
       },
     })
 
@@ -214,6 +218,20 @@ class WorkspaceKernelRegistry {
         this.txPreviewCache.markRolledBack(result.transactionId)
         this.newFilesByTransactionId.delete(result.transactionId)
       },
+    })
+  }
+
+  private emitWorkspaceFilesChangedForApplyResult(rootPath: string, result: ApplyResult): void {
+    if (!this.notifyWorkspaceFilesChanged || result.changedFiles.isEmpty) return
+
+    const sessionId = this.resolveCurrentSessionId()?.trim()
+    this.notifyWorkspaceFilesChanged({
+      kind: 'velaros.systemWorkspaceFilesChanged',
+      rootPath,
+      paths: result.changedFiles,
+      sessionIds: sessionId ? [sessionId] : [],
+      source: 'file-change-transaction',
+      changedAt: Date.now(),
     })
   }
 

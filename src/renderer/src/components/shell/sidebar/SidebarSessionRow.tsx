@@ -12,7 +12,14 @@ import { AppError } from '@velaros/core/error'
 import { Button } from '@velaros/ui/primitives/buttons/Button'
 import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
 import { Input } from '@velaros/ui/primitives/forms/Input'
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@velaros/ui/primitives/overlays/Dialog'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@velaros/ui/primitives/overlays/Dialog'
 
 import { useLatest, useMemoizedFn, useTimerScope } from '@hooks/generic'
 import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
@@ -133,7 +140,8 @@ export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactEle
         if (
           current.key !== titleRenderState.key ||
           current.frameIndex !== titleRenderState.frameIndex
-        ) return current
+        )
+          return current
 
         const nextFrameIndex = current.frameIndex + 1
         const nextFrame = current.frames[nextFrameIndex]
@@ -165,8 +173,9 @@ export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactEle
     setTerminatingBackgroundTasks(true)
 
     try {
-      const terminatedCount =
-        await actionsLatest.current.onTerminateSessionBackgroundTasks(session.memberSessionId)
+      const terminatedCount = await actionsLatest.current.onTerminateSessionBackgroundTasks(
+        session.memberSessionId
+      )
       messageLatest.current.open({
         title:
           terminatedCount > 0
@@ -202,10 +211,7 @@ export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactEle
           : 'sessionItemInactive'
       )}
       draggable={!isEditing && !isDeletingThisSession}
-      data-dragging={optionalWhen(
-        control.memberDrag.draggingMemberSessionId === session.memberSessionId,
-        'true'
-      )}
+      data-dragging={control.memberDrag.draggingMemberSessionId === session.memberSessionId}
       data-drop-placement={optionalWhen(
         !!control.memberDrag.dropPlacement,
         control.memberDrag.dropPlacement
@@ -289,12 +295,12 @@ export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactEle
           (control.hasRunningBackgroundTasks || terminatingBackgroundTasks) &&
             'sessionActionsWithStatus'
         )}
-        data-can-rename={optionalWhen(canRenameSession, 'true')}
-        data-member-pinned={optionalWhen(session.isMemberPinned, 'true')}
+        data-can-rename={canRenameSession}
+        data-member-pinned={session.isMemberPinned}
         data-session-drag-exempt="true"
         draggable={false}
       >
-        {isEditing ? null : (
+        {!isEditing && (
           <>
             {(control.hasRunningBackgroundTasks || terminatingBackgroundTasks) && (
               <IconButton
@@ -319,10 +325,12 @@ export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactEle
               </IconButton>
             )}
             <IconButton
-              label={session.isMemberPinned ? t('sidebar.unpinWorkspace') : t('sidebar.pinWorkspace')}
+              label={
+                session.isMemberPinned ? t('sidebar.unpinWorkspace') : t('sidebar.pinWorkspace')
+              }
               size="icon-sm"
               className={cx('sessionAction', 'sessionMemberPinButton')}
-              data-pinned={optionalWhen(session.isMemberPinned, 'true')}
+              data-pinned={session.isMemberPinned}
               disabled={isDeletingThisSession}
               onMouseDown={(event) => event.preventDefault()}
               onClick={(event) => {
@@ -336,7 +344,7 @@ export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactEle
                 <PushPinSimpleIcon className={styles.sessionActionIcon} />
               )}
             </IconButton>
-            {canRenameSession ? (
+            {canRenameSession && (
               <IconButton
                 label={t('sidebar.rename')}
                 size="icon-sm"
@@ -353,7 +361,7 @@ export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactEle
               >
                 <PencilSimpleIcon className={styles.sessionActionIcon} />
               </IconButton>
-            ) : null}
+            )}
             <IconButton
               label={t('sidebar.delete')}
               variant="destructiveGhost"
@@ -410,9 +418,7 @@ export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactEle
               disabled={isDeleteActionDisabled}
               onClick={() => void deleteSession()}
             >
-              {isDeletingThisSession && (
-                <SpinnerGapIcon size={14} className={styles.spinIcon} />
-              )}
+              {isDeletingThisSession && <SpinnerGapIcon size={14} className={styles.spinIcon} />}
               {isDeletingThisSession
                 ? t('sidebar.deletePendingAction')
                 : t('sidebar.deleteConfirmAction')}

@@ -40,9 +40,9 @@ export const Tag = memo(
     ...props
   }: TagProps): React.ReactElement => (
     <span data-slot="tag" className={cn(tagVariants({ variant }), className)} {...props}>
-      {isPresent(icon) ? <span className={'velar-tag-lead-icon'}>{icon}</span> : null}
+      {isPresent(icon) && <span className={'velar-tag-lead-icon'}>{icon}</span>}
       <span className={'velar-tag-label'}>{children}</span>
-      {closable && isPresent(onClose) ? (
+      {!!(closable && isPresent(onClose)) && (
         <button
           type="button"
           className={'velar-tag-close'}
@@ -55,7 +55,7 @@ export const Tag = memo(
         >
           <XIcon size={10} weight="bold" aria-hidden />
         </button>
-      ) : null}
+      )}
     </span>
   )
 )

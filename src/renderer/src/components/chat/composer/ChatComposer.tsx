@@ -46,7 +46,7 @@ export function ChatComposer({
   const { input, modelSelector, leftSlot, rightSlot, bottomSlot } = control
 
   const combinedModelRunSelectorAction =
-    modelSelector || input.runProfile || input.thinkingDepth || input.pureChat ? (
+    !!(modelSelector || input.runProfile || input.thinkingDepth || input.pureChat) && (
       <ComposerModelRunSelector
         t={t}
         modelSelector={modelSelector}
@@ -55,7 +55,7 @@ export function ChatComposer({
         pureChat={input.pureChat}
         density={density}
       />
-    ) : null
+    )
 
   const chatInputControl: ChatInputControl = {
     ...input,

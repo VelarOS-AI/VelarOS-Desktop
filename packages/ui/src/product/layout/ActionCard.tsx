@@ -44,22 +44,22 @@ export const ActionCard = memo(
     ...props
   }: ActionCardProps): React.ReactElement => (
     <div className={cn(actionCardVariants({ tone }), className)} {...props}>
-      {icon ? (
+      {!!icon && (
         <div className={cn('velar-action-card-icon', iconClassName)} aria-hidden="true">
           {icon}
         </div>
-      ) : null}
+      )}
       <div className={cn('velar-action-card-body', bodyClassName)}>
         <div className={'velar-action-card-main'}>
           <div className={'velar-action-card-title'}>{title}</div>
-          {description ? (
+          {!!description && (
             <div className={'velar-action-card-description'}>{description}</div>
-          ) : null}
-          {children ? <div className={'velar-action-card-content'}>{children}</div> : null}
+          )}
+          {!!children && <div className={'velar-action-card-content'}>{children}</div>}
         </div>
-        {actions ? (
+        {!!actions && (
           <div className={cn('velar-action-card-actions', actionsClassName)}>{actions}</div>
-        ) : null}
+        )}
       </div>
     </div>
   )

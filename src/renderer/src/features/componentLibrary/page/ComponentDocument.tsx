@@ -77,7 +77,7 @@ export const ComponentDocument = memo(function ComponentDocument({
         </div>
       </section>
 
-      {entry.documentation ? (
+      {!!entry.documentation && (
         <section id="documentation" className={styles.docSection}>
           <h2>{t('componentLibrary.documentation')}</h2>
           <div className={styles.docMarkdown}>
@@ -92,22 +92,22 @@ export const ComponentDocument = memo(function ComponentDocument({
             </Streamdown>
           </div>
         </section>
-      ) : null}
+      )}
 
-      {showRecommendedSection ? (
+      {showRecommendedSection && (
         <section id="recommended" className={styles.docSection}>
           <h2>{t('componentLibrary.recommendedUsage')}</h2>
           <p className={styles.docSectionLead}>{t('componentLibrary.recommendedUsageLead')}</p>
-          {hasRecommendations ? (
+          {hasRecommendations && (
             <ComponentRecommendationList recommendations={entry.recommendations ?? []} />
-          ) : null}
-          {recommendedExamples.length ? (
+          )}
+          {!!recommendedExamples.length && (
             <>
-              {hasRecommendations ? (
+              {hasRecommendations && (
                 <h3 className={styles.docSubheading}>
                   {t('componentLibrary.recommendedLivePreview')}
                 </h3>
-              ) : null}
+              )}
               <div className={styles.demoGrid}>
                 <List
                   items={recommendedExamples}
@@ -119,11 +119,11 @@ export const ComponentDocument = memo(function ComponentDocument({
                 />
               </div>
             </>
-          ) : null}
+          )}
         </section>
-      ) : null}
+      )}
 
-      {showGeneralSection ? (
+      {showGeneralSection && (
         <section id="general" className={styles.docSection}>
           <h2>{t('componentLibrary.generalUsage')}</h2>
           <p className={styles.docSectionLead}>{t('componentLibrary.generalUsageLead')}</p>
@@ -136,7 +136,7 @@ export const ComponentDocument = memo(function ComponentDocument({
             />
           </div>
         </section>
-      ) : null}
+      )}
 
       <section id="api" className={styles.docSection}>
         <h2>{t('componentLibrary.propsApi')}</h2>

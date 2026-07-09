@@ -98,6 +98,11 @@ class StoragePathService extends Singleton {
     return this.ensureDir(join(this.getRootDir(), StoragePaths.CONTEXT_REPLAYS_DIR))
   }
 
+  /** 工作台本地历史快照根目录（按 项目根+文件路径 哈希分桶）。 */
+  public getWorkbenchLocalHistoryDir(): string {
+    return this.ensureDir(join(this.getRootDir(), StoragePaths.WORKBENCH_LOCAL_HISTORY_DIR))
+  }
+
   /** SQLite 数据库目录。 */
   public getDatabaseDir(): string {
     return this.ensureDir(join(this.getRootDir(), StoragePaths.DATABASE_DIR))

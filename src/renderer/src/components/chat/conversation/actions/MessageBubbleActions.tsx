@@ -150,7 +150,7 @@ export function MessageRewindButton({
             <DialogTitle>{t('chat.rewindDialogTitle')}</DialogTitle>
             <DialogDescription>{t('chat.rewindDialogDescription')}</DialogDescription>
           </DialogHeader>
-          {canChooseRewindFiles ? (
+          {canChooseRewindFiles && (
             <label className={styles.rewindFileChoice}>
               <Checkbox
                 size="sm"
@@ -161,7 +161,7 @@ export function MessageRewindButton({
               />
               <span>{t('chat.rewindDialogRestoreFiles')}</span>
             </label>
-          ) : null}
+          )}
           <DialogFooter>
             <Button
               variant="outline"

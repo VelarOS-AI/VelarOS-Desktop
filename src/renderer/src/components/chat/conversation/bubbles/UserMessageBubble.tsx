@@ -93,19 +93,19 @@ function UserMessageBubbleInner({
         ? t('chat.guidedConversation')
         : null
   const statusLabel = guidanceLabel
-  const statusIcon = guidanceLabel ? (
+  const statusIcon = !!guidanceLabel && (
     <SignpostIcon
       size={11}
       weight={guidanceStatus === 'sent' ? 'fill' : 'regular'}
       className={styles.guidedInputLabelIcon}
     />
-  ) : null
+  )
   return (
     <div
       className={cx('root', 'user')}
       data-message-id={message.id}
       data-message-role={message.role}
-      data-guided-input={optionalWhenLazy(isGuidedInput, () => 'true')}
+      data-guided-input={isGuidedInput}
     >
       <div className={styles.userRow}>
         {(hasUserActions || guidanceLabel) && (

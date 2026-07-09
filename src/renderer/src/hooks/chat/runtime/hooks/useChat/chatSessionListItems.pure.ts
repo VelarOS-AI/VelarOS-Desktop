@@ -85,6 +85,7 @@ export function aggregateFolderListItems(
  */
 export interface SidebarFolderGroup {
   folderId: string
+  folderTitle: string
   title: string
   kind: ChatSessionKind
   surfaceScope: Nullable<ChatFolderSurfaceScope>
@@ -158,6 +159,7 @@ export function toSidebarFolderGroups(
     return [
       {
         folderId: folder.id,
+        folderTitle: folder.title,
         title: conversationTitle,
         kind: folder.kind,
         surfaceScope: folder.surfaceScope,
@@ -185,6 +187,7 @@ export function areSidebarFolderGroupsEqual(
     return (
       !!next &&
       group.folderId === next.folderId &&
+      group.folderTitle === next.folderTitle &&
       group.title === next.title &&
       group.kind === next.kind &&
       group.surfaceScope?.surface === next.surfaceScope?.surface &&
@@ -204,6 +207,7 @@ export interface ChatSessionListStateSlice {
   folderGroups: SidebarFolderGroup[]
   activeSessionId: string
   activeMemberSessionId: string
+  diskSessionHydrated: boolean
   isStreaming: boolean
 }
 
@@ -214,6 +218,7 @@ export function areChatSessionListStateSlicesEqual(
   return (
     left.activeSessionId === right.activeSessionId &&
     left.activeMemberSessionId === right.activeMemberSessionId &&
+    left.diskSessionHydrated === right.diskSessionHydrated &&
     left.isStreaming === right.isStreaming &&
     areChatSessionListItemsEqual(left.sessions, right.sessions) &&
     areSidebarFolderGroupsEqual(left.folderGroups, right.folderGroups)

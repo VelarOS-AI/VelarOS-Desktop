@@ -48,6 +48,8 @@ export default defineConfig({
   // 代码风格类规则在 VelarOS plugin 内统一降一级，保留提示但不阻断架构检查。
   rules: {
     'comments/responsibility-comment-drift': { severity: 'warning' },
+    'velaros/code-style/prefer-boolean-data-attributes': { severity: 'error' },
+    'velaros/code-style/prefer-conditional-jsx-and': { severity: 'error' },
   },
   files: {
     // 架构检查只覆盖项目源码：应用 src + monorepo packages。

@@ -37,7 +37,7 @@ export const EmptyState = ({
       size="large"
       windLineMotion="slide"
     />
-    {showWorkspaceControl ? (
+    {showWorkspaceControl && (
       <WorkspaceSessionControl
         sessionId={sessionId}
         refreshKey={refreshKey}
@@ -49,6 +49,6 @@ export const EmptyState = ({
         showAddButton={workspaceControl?.showAddButton}
         variant={workspaceControl?.variant}
       />
-    ) : null}
+    )}
   </Stack>
 )

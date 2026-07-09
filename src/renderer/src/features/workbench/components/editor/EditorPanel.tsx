@@ -151,6 +151,7 @@ interface EditorPanelProps {
   workbenchEditor: WorkbenchEditorSurfaceBundle
   gitDecorations: WorkbenchGitDecorationMap
   selectedFileDiagnostics?: readonly WorkbenchLanguageServiceDiagnostic[]
+  isSelectedFileDiagnosticsPending?: boolean
   tabs: WorkbenchEditorPanelTabsProps
   diff: WorkbenchEditorPanelDiffProps
   workspace: WorkbenchEditorPanelWorkspaceProps
@@ -524,7 +525,7 @@ export function EditorPanel({
 
   return (
     <section className={styles.editorPanel}>
-      {showTopBar ? <WorkbenchTopBar {...chrome} /> : null}
+      {showTopBar && <WorkbenchTopBar {...chrome} />}
       <div className={styles.editorMain}>
         <EditorTabBar
           openTabs={openTabs}
@@ -570,7 +571,7 @@ export function EditorPanel({
                     }))}
               </DialogDescription>
             </DialogHeader>
-            {selectedExternalChange?.status === 'modified' ? (
+            {selectedExternalChange?.status === 'modified' && (
               <div className={styles.editorExternalConflictOptions}>
                 <div className={styles.editorExternalConflictOption}>
                   <Text className={styles.editorExternalConflictOptionTitle}>
@@ -589,12 +590,12 @@ export function EditorPanel({
                   </Text>
                 </div>
               </div>
-            ) : null}
+            )}
             <DialogFooter>
               <Button variant="ghost" onClick={() => setExternalConflictDialogState(false)}>
                 {t('common.cancel')}
               </Button>
-              {selectedExternalChange?.status === 'modified' ? (
+              {selectedExternalChange?.status === 'modified' && (
                 <Button
                   variant="outline"
                   disabled={!canKeepLocalExternalConflict}
@@ -602,7 +603,7 @@ export function EditorPanel({
                 >
                   {t('workbench.keepLocalDraft')}
                 </Button>
-              ) : null}
+              )}
               <Button
                 className={styles.editorDefaultActionButton}
                 onClick={() => resolveExternalFileConflict('external')}
@@ -647,7 +648,7 @@ export function EditorPanel({
             />
           ) : (
             <>
-              {isFindOpen && selectedFile ? (
+              {!!(isFindOpen && selectedFile) && (
                 <EditorFindBar
                   findQuery={findQuery}
                   findMatches={findMatches}
@@ -657,8 +658,8 @@ export function EditorPanel({
                   onClose={closeFindBar}
                   onSelectMatch={selectFindMatch}
                 />
-              ) : null}
-              {isGoToLineOpen && selectedFile ? (
+              )}
+              {!!(isGoToLineOpen && selectedFile) && (
                 <EditorGoToLineBar
                   goToLineInput={goToLineInput}
                   editorLineCount={editorLineCount}
@@ -667,8 +668,8 @@ export function EditorPanel({
                   onSubmit={submitGoToLine}
                   onClose={closeGoToLineBar}
                 />
-              ) : null}
-              {selectedExternalChange ? (
+              )}
+              {!!selectedExternalChange && (
                 <div
                   className={styles.editorExternalChangeBanner}
                   data-status={selectedExternalChange.status}
@@ -691,7 +692,7 @@ export function EditorPanel({
                           }))}
                     </Text>
                   </div>
-                  {canKeepLocalExternalConflict ? (
+                  {canKeepLocalExternalConflict && (
                     <Button
                       size="sm"
                       variant="outline"
@@ -699,7 +700,7 @@ export function EditorPanel({
                     >
                       {t('workbench.keepLocalDraft')}
                     </Button>
-                  ) : null}
+                  )}
                   <Button
                     size="sm"
                     variant="outline"
@@ -710,15 +711,15 @@ export function EditorPanel({
                       : t('workbench.reloadFromDisk')}
                   </Button>
                 </div>
-              ) : null}
-              {selectedFile ? (
+              )}
+              {!!selectedFile && (
                 <EditorFileDiagnosticSummary
                   diagnostics={selectedFileDiagnostics}
                   onOpenProblems={onToggleProblems}
                   onNavigatePrevious={() => navigateToDiagnostic('previous')}
                   onNavigateNext={() => navigateToDiagnostic('next')}
                 />
-              ) : null}
+              )}
               <div className={styles.editorScroll}>
                 {isLoadingFile ? (
                   <Paragraph spacing="none" className={styles.editorPlaceholder}>
@@ -735,6 +736,7 @@ export function EditorPanel({
                     <LazyCodeMirrorEditor
                       ref={editorRef}
                       projectRoot={projectRoot}
+                      sessionId={diffSessionId}
                       path={selectedFile.path}
                       language={selectedLanguage}
                       value={editorContent}
@@ -755,9 +757,9 @@ export function EditorPanel({
                     />
                   </Suspense>
                 ) : (
-                  <div className={styles.editorEmpty} data-embedded={showTopBar ? 'false' : 'true'}>
+                  <div className={styles.editorEmpty} data-embedded={!showTopBar}>
                     <div className={styles.editorEmptyCard}>
-                      {showTopBar ? (
+                      {showTopBar && (
                         <div className={styles.editorEmptyShortcuts}>
                           <Button variant="ghost" size="sm" onClick={onOpenQuickOpen}>
                             <MagnifyingGlassIcon size={15} />
@@ -775,7 +777,7 @@ export function EditorPanel({
                             <kbd>{shortcutModifier} Shift G</kbd>
                           </Button>
                         </div>
-                      ) : null}
+                      )}
                     </div>
                   </div>
                 )}

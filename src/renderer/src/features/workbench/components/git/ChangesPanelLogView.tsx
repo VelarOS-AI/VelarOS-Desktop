@@ -95,7 +95,7 @@ export const ChangesPanelLogView = memo(function ChangesPanelLogView({
                   variant="ghost"
                   size="block"
                   className={styles.gitCommitRow}
-                  data-active={selectedCommit?.sha === commit.sha ? 'true' : 'false'}
+                  data-active={selectedCommit?.sha === commit.sha}
                   onClick={() => onSelectCommitSha(commit.sha)}
                 >
                   <span className={styles.gitCommitGraphDot} />
@@ -136,12 +136,12 @@ export const ChangesPanelLogView = memo(function ChangesPanelLogView({
                 <dt>{t('workbench.gitCommitDate')}</dt>
                 <dd>{formatWorkbenchGitCommitDate(locale, selectedCommit)}</dd>
               </div>
-              {!selectedCommit.refs.isEmpty ? (
+              {!selectedCommit.refs.isEmpty && (
                 <div>
                   <dt>{t('workbench.gitCommitRefs')}</dt>
                   <dd>{selectedCommit.refs.join(', ')}</dd>
                 </div>
-              ) : null}
+              )}
             </dl>
             <section className={styles.gitCommitDiffPreview}>
               <Paragraph spacing="none" tone="muted" className={styles.gitPaneSectionTitle}>
@@ -162,11 +162,11 @@ export const ChangesPanelLogView = memo(function ChangesPanelLogView({
               ) : (
                 <div className={styles.gitDiffLines}>
                   <WorkbenchUnifiedDiffRows rows={commitDiffRows} />
-                  {commitDiffPreview.truncated ? (
+                  {!!commitDiffPreview.truncated && (
                     <Paragraph spacing="none" tone="muted" className={styles.gitDiffTruncated}>
                       {t('workbench.gitDiffTruncated')}
                     </Paragraph>
-                  ) : null}
+                  )}
                 </div>
               )}
             </section>

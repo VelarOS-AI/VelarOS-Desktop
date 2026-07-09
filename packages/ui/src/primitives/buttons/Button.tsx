@@ -64,7 +64,7 @@ export const Button = memo(
         data-slot="button"
         data-variant={variant}
         data-size={size}
-        data-active={optionalWhenLazy(active, () => 'true')}
+        data-active={active}
         className={cn(buttonVariants({ variant, size, hoverBackground }), className)}
         // 默认类型避免表单内隐式提交；需要提交时显式传入提交类型。
         {...(asChild ? (!isPresent(type) ? {} : { type }) : { type: type ?? 'button' })}

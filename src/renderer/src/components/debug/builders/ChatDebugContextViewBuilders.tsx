@@ -130,11 +130,11 @@ function renderContextViewVersions(
                     ? translateMessage(locale, 'debug.contextViewActive')
                     : translateMessage(locale, 'debug.contextViewRestore')}
                 </Button>
-                {!canRestore && !isActive ? (
+                {(!canRestore && !isActive) && (
                   <Text className={contextStyles.recordMeta}>
                     {translateMessage(locale, 'debug.contextViewRestoreUnavailable')}
                   </Text>
-                ) : null}
+                )}
               </>
             }
           />

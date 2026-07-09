@@ -537,7 +537,7 @@ export function ScheduledTaskComposerBody({
       </div>
 
       <div className={cx('scheduledTaskComposerToolbar')}>
-        {onFilesChange ? (
+        {!!onFilesChange && (
           <Input
             ref={fileInputRef}
             type="file"
@@ -548,7 +548,7 @@ export function ScheduledTaskComposerBody({
             className={cx('scheduledTaskFileInputHidden')}
             disabled={!canAcceptFiles}
           />
-        ) : null}
+        )}
         <ComposerAddMenu
           chrome={{
             disabled,
@@ -748,7 +748,7 @@ export function ScheduledTaskComposerBody({
           </PopoverContent>
         </Popover>
 
-        {actions ? <div className={cx('scheduledTaskComposerActions')}>{actions}</div> : null}
+        {!!actions && <div className={cx('scheduledTaskComposerActions')}>{actions}</div>}
       </div>
       <ImagePreviewDialog
         items={previewItems}

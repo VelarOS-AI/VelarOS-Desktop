@@ -60,7 +60,7 @@ export function StatusBar({
                   tone="caption"
                   className={isFile ? styles.statusPathFile : styles.statusPathSegment}
                 >
-                  {isFile ? <FileTypeIcon fileName={fileName} size={13} /> : null}
+                  {isFile && <FileTypeIcon fileName={fileName} size={13} />}
                   <span>{segment}</span>
                 </Text>
               </span>
@@ -75,7 +75,7 @@ export function StatusBar({
       <Text truncate tone="caption" className={styles.statusBarItem}>
         {t('workbench.cursorPosition', cursorPosition)}
       </Text>
-      {selectedFilePath ? (
+      {!!selectedFilePath && (
         <Text truncate tone="caption" className={styles.statusBarItem}>
           {isSavingFile
             ? t('workbench.saving')
@@ -83,7 +83,7 @@ export function StatusBar({
               ? t('workbench.unsaved')
               : t('workbench.saved')}
         </Text>
-      ) : null}
+      )}
       <span className={styles.statusBarSpacer} />
       <Text truncate tone="caption" className={styles.statusBarItem}>
         {t('workbench.openFileCount', { count: openFileCount })}
@@ -102,7 +102,7 @@ export function StatusBar({
             {aiIndexLabel}
           </Text>
         </button>
-      ) : aiIndexLabel ? (
+      ) : !!aiIndexLabel && (
         <Text
           truncate
           tone="caption"
@@ -111,7 +111,7 @@ export function StatusBar({
         >
           {aiIndexLabel}
         </Text>
-      ) : null}
+      )}
     </footer>
   )
 }

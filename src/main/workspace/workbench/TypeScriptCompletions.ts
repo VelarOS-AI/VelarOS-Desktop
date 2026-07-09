@@ -5,8 +5,62 @@ import type {
   WorkbenchLanguageServiceRange,
 } from '@velaros/core/types'
 
-const MaxCompletionItems = 80
+const MaxCompletionItems = 120
 const MaxCompletionDetailResolutions = 16
+const CompletionFormatCodeSettings: ts.FormatCodeSettings = {
+  convertTabsToSpaces: true,
+  tabSize: 2,
+  indentSize: 2,
+  indentStyle: ts.IndentStyle.Smart,
+  newLineCharacter: '\n',
+}
+const CompletionPreferences: ts.UserPreferences = {
+  quotePreference: 'single',
+  importModuleSpecifierPreference: 'relative',
+  includePackageJsonAutoImports: 'auto',
+}
+
+/** 提取光标前的标识符前缀，用于像 VSCode 那样按输入过滤补全项。 */
+function completionPrefixAt(content: string, offset: number): string {
+  let start = Math.min(Math.max(offset, 0), content.length)
+  while (start > 0 && /[A-Za-z0-9_$]/.test(content[start - 1] ?? '')) {
+    start -= 1
+  }
+  return content.slice(start, offset)
+}
+
+/**
+ * TypeScript 会一次性返回整套(约上千条)补全项且不按输入前缀预过滤——过滤是编辑器的职责。
+ * 若在裁剪到上限前不先按前缀过滤，像 `export`/`function`/`return` 这类排在原始列表靠后的
+ * 关键字会被直接截掉。这里先按前缀过滤并排序(startsWith 优先，再按 TS 的 sortText)，再裁剪。
+ */
+function prioritizeCompletionEntries(
+  entries: readonly ts.CompletionEntry[],
+  prefix: string
+): ts.CompletionEntry[] {
+  if (!prefix) return entries.slice(0, MaxCompletionItems)
+
+  const loweredPrefix = prefix.toLowerCase()
+  const scored = entries
+    .map((entry) => {
+      const candidate = (entry.filterText ?? entry.name).toLowerCase()
+      const startsWith = candidate.startsWith(loweredPrefix)
+      const matches = startsWith || candidate.includes(loweredPrefix)
+      return { entry, matches, startsWith }
+    })
+    .filter((scored) => scored.matches)
+
+  if (scored.isEmpty) return entries.slice(0, MaxCompletionItems)
+
+  scored.sort((left, right) => {
+    if (left.startsWith !== right.startsWith) return left.startsWith ? -1 : 1
+    const sortDelta = (left.entry.sortText ?? '').localeCompare(right.entry.sortText ?? '')
+    if (sortDelta !== 0) return sortDelta
+    return left.entry.name.localeCompare(right.entry.name)
+  })
+
+  return scored.slice(0, MaxCompletionItems).map((scored) => scored.entry)
+}
 
 export function mapTypeScriptCompletionKind(kind: ts.ScriptElementKind): string {
   switch (kind) {
@@ -120,41 +174,55 @@ export function buildTypeScriptCompletionItems({
   files: Map<string, string>
   toRelativePath: (absolutePath: string) => Nullable<string>
 }): WorkbenchLanguageServiceCompletionItem[] {
-  const completions = service.getCompletionsAtPosition(fileName, offset, {
-    includeCompletionsForModuleExports: true,
-    includeCompletionsWithInsertText: true,
-    includeAutomaticOptionalChainCompletions: true,
-    includeCompletionsForImportStatements: true,
-    includeCompletionsWithClassMemberSnippets: true,
-    includeCompletionsWithObjectLiteralMethodSnippets: true,
-    includeCompletionsWithSnippetText: true,
-    useLabelDetailsInCompletionEntries: true,
-  })
+  const completions = service.getCompletionsAtPosition(
+    fileName,
+    offset,
+    {
+      ...CompletionPreferences,
+      includeCompletionsForModuleExports: true,
+      includeCompletionsWithInsertText: true,
+      includeAutomaticOptionalChainCompletions: true,
+      includeCompletionsForImportStatements: true,
+      includeCompletionsWithClassMemberSnippets: true,
+      includeCompletionsWithObjectLiteralMethodSnippets: true,
+      includeCompletionsWithSnippetText: true,
+      useLabelDetailsInCompletionEntries: true,
+    },
+    CompletionFormatCodeSettings
+  )
 
   if (!completions?.entries.length) return []
+
+  const prefix = completionPrefixAt(files.get(fileName) ?? '', offset)
+  const prioritizedEntries = prioritizeCompletionEntries(completions.entries, prefix)
 
   let resolvedCount = 0
   const items: WorkbenchLanguageServiceCompletionItem[] = []
 
-  for (const entry of completions.entries.slice(0, MaxCompletionItems)) {
+  for (const entry of prioritizedEntries) {
     const insertText = entry.insertText ?? entry.name
     let documentation: string | undefined
     let additionalTextEdits: WorkbenchLanguageServiceCompletionItem['additionalTextEdits']
     const isSnippet = entry.isSnippet
 
     if (shouldResolveCompletionDetails(entry, resolvedCount)) {
-      const details = service.getCompletionEntryDetails(
-        fileName,
-        offset,
-        entry.name,
-        undefined,
-        entry.source,
-        undefined,
-        entry.data
-      )
+      resolvedCount += 1
+      let details: ts.CompletionEntryDetails | undefined
+      try {
+        details = service.getCompletionEntryDetails(
+          fileName,
+          offset,
+          entry.name,
+          CompletionFormatCodeSettings,
+          entry.source,
+          CompletionPreferences,
+          entry.data
+        ) ?? undefined
+      } catch {
+        details = undefined
+      }
 
       if (details) {
-        resolvedCount += 1
         if (entry.source) {
           documentation = displayPartsToText(details.documentation)
         }

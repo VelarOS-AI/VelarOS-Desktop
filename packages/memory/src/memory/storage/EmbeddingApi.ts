@@ -38,8 +38,7 @@ export class EmbeddingApi {
         apiKey: config.apiKey,
         baseURL: config.baseURL,
       },
-      // AirJelly Gateway 自己选择 embedding 模型，传空字符串避免覆盖网关策略。
-      config.provider === 'airjelly' ? '' : (config.model?.trim() ?? ''),
+      config.model?.trim() ?? '',
       texts
     )
   }

@@ -70,11 +70,11 @@ export const ChangesPanelBranchBox = memo(function ChangesPanelBranchBox({
           {t('workbench.gitBranchCreate')}
         </Button>
       </form>
-      {branchBlockedReason ? (
+      {!!branchBlockedReason && (
         <Paragraph spacing="none" tone="muted" className={styles.gitBranchHint}>
           {branchBlockedReason}
         </Paragraph>
-      ) : null}
+      )}
     </section>
   )
 })

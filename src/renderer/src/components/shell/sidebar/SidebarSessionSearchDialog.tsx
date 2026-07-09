@@ -203,7 +203,7 @@ export function SidebarSessionSearchDialog({
                           <span className={styles.sessionSearchTimeRow}>
                             <span className={styles.sessionSearchTimeText}>{timeRange}</span>
                           </span>
-                          {!view.group.matches.isEmpty ? (
+                          {!view.group.matches.isEmpty && (
                             <ul className={styles.sessionSearchMatches}>
                               {view.group.matches.map((match) => (
                                 <li
@@ -219,7 +219,7 @@ export function SidebarSessionSearchDialog({
                                 </li>
                               ))}
                             </ul>
-                          ) : null}
+                          )}
                         </span>
                       </span>
                     </Button>

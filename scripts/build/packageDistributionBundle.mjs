@@ -1,5 +1,5 @@
 // 用途：组装「点对点分发包」——本体 + 三个资源插件文件夹 + .velaros provider 脚本 + 安装 Skill，
-//       发给别人后由对方的 AI（如 Claude Code）读 INSTALL.skill.md 完成侧载安装（不做校验）。
+//       发给别人后由对方的 AI（如 Claude Code）读 INSTALL.md 完成侧载安装（不做校验）。
 //
 // 前置：先跑过 `bun run package:mac`（产出 release/mac-<arch>/VelarOS.app）以及 `bun run build`
 //       （填好 out/resources/<tool>）。本脚本只做「组装」，不重新构建。
@@ -8,7 +8,7 @@
 //   ├── VelarOS.app
 //   ├── plugins/{codegraph,markitdown,cloakbrowser}/   ← 侧载进用户数据目录 plugin-resources
 //   ├── .velaros/{dev.json,provider-scripts/airjelly-provider.js}  ← 侧载进 ~/.velaros
-//   └── INSTALL.skill.md
+//   └── INSTALL.md
 import { access, cp, mkdir, readdir, rm, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -141,13 +141,13 @@ async function main() {
   await cp(devExample, join(bundleDir, '.velaros', 'dev.json'))
 
   // 安装 Skill
-  await writeFile(join(bundleDir, 'INSTALL.skill.md'), renderInstallSkill())
+  await writeFile(join(bundleDir, 'INSTALL.md'), renderInstallSkill())
 
   console.log('✓ 分发包已组装：release/bundle/')
   console.log(`  本体：${APP_NAME}`)
   console.log(`  插件：${SIDELOAD_PLUGINS.join(', ')}`)
   console.log('  .velaros：dev.json + provider-scripts/airjelly-provider.js')
-  console.log('  安装说明：INSTALL.skill.md')
+  console.log('  安装说明：INSTALL.md')
 }
 
 await main()

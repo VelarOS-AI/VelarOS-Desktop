@@ -151,6 +151,7 @@ function AssistantMessageSegmentsInner({
   activeUserActionCardIds,
   onResolveUserActionCard,
   onTranslateThinkingBlock,
+  onStreamingTextRevealStateChange,
   activityLeadingElement = null,
   activityTrailingElement = null,
   goalCompletionSummary = null,
@@ -177,6 +178,10 @@ function AssistantMessageSegmentsInner({
     blockIndex: number
     text: string
   }) => Promise<void>
+  onStreamingTextRevealStateChange?: (request: {
+    segmentKey: string
+    isComplete: boolean
+  }) => void
   activityLeadingElement?: LooseOptional<ReactElement>
   activityTrailingElement?: LooseOptional<ReactElement>
   goalCompletionSummary?: LooseOptional<GoalCompletionActivitySummary>
@@ -365,6 +370,7 @@ function AssistantMessageSegmentsInner({
           streamingTextRevealSegmentKey={
             segment.block.type === 'text' ? segment.key : undefined
           }
+          onStreamingTextRevealStateChange={onStreamingTextRevealStateChange}
           streamingThinkingSegmentKey={
             segment.block.type === 'thinking' ? segment.key : undefined
           }
@@ -433,7 +439,9 @@ function AssistantMessageSegmentsInner({
 
     if (!hasFinalSummaryText && activityLeadingElement) {
       activityLeadingElementRendered = true
-      renderedSegments.push(activityLeadingElement)
+      renderedSegments.push(
+        <React.Fragment key="activity-leading">{activityLeadingElement}</React.Fragment>
+      )
     }
 
     const flushInlineActivitySegments = (options: { includeTrailing?: boolean } = {}): void => {
@@ -462,7 +470,9 @@ function AssistantMessageSegmentsInner({
         const segments = renderers.map((renderSegment) => renderSegment()).filter(isPresent)
 
         if (includeTrailingElement && activityTrailingElement) {
-          segments.push(activityTrailingElement)
+          segments.push(
+            <React.Fragment key="activity-trailing">{activityTrailingElement}</React.Fragment>
+          )
         }
 
         return segments
@@ -547,13 +557,17 @@ function AssistantMessageSegmentsInner({
           const segments: ReactNode[] = []
 
           if (includeLeadingElement && activityLeadingElement) {
-            segments.push(activityLeadingElement)
+            segments.push(
+              <React.Fragment key="activity-leading">{activityLeadingElement}</React.Fragment>
+            )
           }
 
           segments.push(...renderers.map((renderSegment) => renderSegment()).filter(isPresent))
 
           if (includeTrailingElement && activityTrailingElement) {
-            segments.push(activityTrailingElement)
+            segments.push(
+              <React.Fragment key="activity-trailing">{activityTrailingElement}</React.Fragment>
+            )
           }
 
           return segments

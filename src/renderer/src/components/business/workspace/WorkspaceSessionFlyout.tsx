@@ -187,9 +187,9 @@ export function WorkspaceSessionFlyout({
               sourceLabel,
             })
           : null}
-        {selected ? (
+        {selected && (
           <CheckIcon size={12} weight="bold" className={styles.workspaceHoverPreviewCheck} />
-        ) : null}
+        )}
       </>
     )
   }
@@ -215,7 +215,7 @@ export function WorkspaceSessionFlyout({
             {...hoverRevealProps}
             variant="ghost"
             size="sm"
-            data-selected={optionalWhenLazy(isSystemWorkspaceActive, () => 'true')}
+            data-selected={isSystemWorkspaceActive}
             aria-current={optionalWhenLazy(isSystemWorkspaceActive, () => 'true')}
             aria-disabled={isSystemWorkspaceActive}
             disabled={isSystemWorkspaceActive}
@@ -269,7 +269,7 @@ export function WorkspaceSessionFlyout({
                 {...hoverRevealProps}
                 variant="ghost"
                 size="sm"
-                data-selected={optionalWhenLazy(selected, () => 'true')}
+                data-selected={selected}
                 aria-current={optionalWhenLazy(selected, () => 'true')}
                 aria-disabled={selected}
                 disabled={selected}
@@ -323,7 +323,7 @@ export function WorkspaceSessionFlyout({
                 {...hoverRevealProps}
                 variant="ghost"
                 size="sm"
-                data-selected={optionalWhenLazy(active, () => 'true')}
+                data-selected={active}
                 aria-current={optionalWhenLazy(active, () => 'true')}
                 aria-disabled={active}
                 disabled={active}
@@ -371,7 +371,7 @@ export function WorkspaceSessionFlyout({
               {...hoverRevealProps}
               variant="ghost"
               size="sm"
-              data-selected={optionalWhenLazy(isBrowserStartPageActive, () => 'true')}
+              data-selected={isBrowserStartPageActive}
               aria-current={optionalWhenLazy(isBrowserStartPageActive, () => 'true')}
               aria-disabled={isBrowserStartPageActive}
               disabled={isBrowserStartPageActive}
@@ -471,7 +471,7 @@ export function WorkspaceSessionFlyout({
                 className: `${menu.classes.item} ${styles.menuItemButton}`,
                 role: 'menuitem',
               })}
-              data-selected={optionalWhenLazy(isSystemWorkspaceActive, () => 'true')}
+              data-selected={isSystemWorkspaceActive}
               aria-current={optionalWhenLazy(isSystemWorkspaceActive, () => 'true')}
               aria-disabled={isSystemWorkspaceActive}
               disabled={isSystemWorkspaceActive}
@@ -527,7 +527,7 @@ export function WorkspaceSessionFlyout({
                     className: `${menu.classes.item} ${styles.menuItemButton}`,
                     role: 'menuitem',
                   })}
-                  data-selected={optionalWhenLazy(isBrowserStartPageActive, () => 'true')}
+                  data-selected={isBrowserStartPageActive}
                   aria-current={optionalWhenLazy(isBrowserStartPageActive, () => 'true')}
                   aria-disabled={isBrowserStartPageActive}
                   disabled={isBrowserStartPageActive}
@@ -581,7 +581,7 @@ export function WorkspaceSessionFlyout({
                                 variant="ghost"
                                 size="sm"
                                 className={`${menu.classes.item} ${styles.menuItemButton}`}
-                                data-selected={optionalWhenLazy(active, () => 'true')}
+                                data-selected={active}
                                 title={url}
                                 role="option"
                                 aria-selected={active}
@@ -624,7 +624,7 @@ export function WorkspaceSessionFlyout({
                                 variant="ghost"
                                 size="sm"
                                 className={`${menu.classes.item} ${styles.menuItemButton}`}
-                                data-selected={optionalWhenLazy(selected, () => 'true')}
+                                data-selected={selected}
                                 title={root.path}
                                 role="option"
                                 aria-selected={selected}

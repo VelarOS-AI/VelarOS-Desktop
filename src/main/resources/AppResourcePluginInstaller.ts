@@ -51,6 +51,7 @@ const PluginToolDirs: Record<AppResourcePluginId, string> = {
   codegraph: 'codegraph',
   markitdown: 'markitdown',
   cloakbrowser: 'cloakbrowser',
+  computeruse: 'computer-use',
 }
 
 interface AppResourcePluginInstallerDependencies {

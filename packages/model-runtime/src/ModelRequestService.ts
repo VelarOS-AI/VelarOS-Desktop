@@ -61,6 +61,11 @@ interface GenerateSessionHandoffBriefRequest extends TextStreamAuxiliaryRequest 
   locale: string
 }
 
+interface GenerateInlineCompletionRequest extends TextStreamAuxiliaryRequest {
+  /** 已构造好的补全提示词（含前后文与语言/文件信息）。 */
+  prompt: string
+}
+
 interface ContextSemanticSummaryRequest {
   model: ModelRequestLanguageModel
   system: string
@@ -209,6 +214,23 @@ class ModelRequestService {
         locale === 'zh-CN'
           ? 'Prefer concise Simplified Chinese unless the changed files are clearly English-only.'
           : 'Prefer concise English unless the changed files are clearly Chinese-only.',
+      ].join('\n'),
+      messages: [{ role: 'user', content: prompt }],
+      ...request,
+    })
+  }
+
+  public generateInlineCompletion(input: GenerateInlineCompletionRequest): Promise<string> {
+    const { prompt, ...request } = input
+    return this.requestStreamText({
+      endpoint: 'workbench.inline-completion',
+      system: [
+        'You are an inline code completion engine embedded in a code editor (like Cursor/Copilot).',
+        'Continue the code exactly at the cursor marked by <|cursor|>.',
+        'Output ONLY the raw text to insert at the cursor. No explanations, no comments about your answer, no markdown code fences.',
+        'Do not repeat code that already appears before the cursor, and do not restate the code after the cursor.',
+        'Prefer completing the current statement or block; keep indentation consistent with the surrounding code.',
+        'If no meaningful completion is possible, return an empty string.',
       ].join('\n'),
       messages: [{ role: 'user', content: prompt }],
       ...request,

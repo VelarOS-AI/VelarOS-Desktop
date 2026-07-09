@@ -30,7 +30,7 @@ interface WorkbenchLightFilePanelProps {
 export function WorkbenchLightFilePanel({
   tab,
   readOnly = false,
-  workbenchTheme = 'light',
+  workbenchTheme = 'light-modern',
   onContentChange,
   onSave,
 }: WorkbenchLightFilePanelProps): ReactElement {
@@ -64,11 +64,11 @@ export function WorkbenchLightFilePanel({
             onSave={() => onSave?.()}
           />
         </Suspense>
-        {tab.truncated ? (
+        {!!tab.truncated && (
           <Text className={styles.lightEditorTruncated} tone="caption">
             {t('workbench.previewTruncated')}
           </Text>
-        ) : null}
+        )}
       </div>
     </section>
   )

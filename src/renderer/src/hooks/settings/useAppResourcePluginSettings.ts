@@ -52,6 +52,10 @@ const PluginCopyKeys = {
     title: 'settings.pluginCloakBrowserTitle',
     description: 'settings.pluginCloakBrowserDescription',
   },
+  computeruse: {
+    title: 'settings.pluginComputerUseTitle',
+    description: 'settings.pluginComputerUseDescription',
+  },
 } as const satisfies Record<AppResourcePluginId, { title: MessageKey; description: MessageKey }>
 
 /** installer 失败原因码 → 用户可读文案。 */

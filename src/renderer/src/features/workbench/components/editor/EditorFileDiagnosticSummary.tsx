@@ -44,7 +44,7 @@ export function EditorFileDiagnosticSummary({
       aria-label={summaryLabel}
       title={summaryLabel}
     >
-      {errorCount > 0 ? (
+      {(errorCount > 0) && (
         <button
           type="button"
           className={styles.editorViewportDiagnosticGroup}
@@ -56,8 +56,8 @@ export function EditorFileDiagnosticSummary({
           <WorkbenchProblemSeverityIcon kind="error" size={12} />
           <span>{errorCount}</span>
         </button>
-      ) : null}
-      {warningCount > 0 ? (
+      )}
+      {(warningCount > 0) && (
         <button
           type="button"
           className={styles.editorViewportDiagnosticGroup}
@@ -69,7 +69,7 @@ export function EditorFileDiagnosticSummary({
           <WorkbenchProblemSeverityIcon kind="warning" size={12} />
           <span>{warningCount}</span>
         </button>
-      ) : null}
+      )}
       <div className={styles.editorViewportDiagnosticNav}>
         <IconButton
           variant="ghost"

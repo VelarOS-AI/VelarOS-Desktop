@@ -89,7 +89,7 @@ export function BusinessCascadingMenuItem({
       {...(itemProps as ButtonProps)}
       variant={variant}
       size={size}
-      data-selected={optionalWhenLazy(selected, () => 'true')}
+      data-selected={selected}
     >
       {icon}
       {children ?? <Text className={cn(menu.classes.itemLabel, labelClassName)}>{label}</Text>}
@@ -137,7 +137,7 @@ export function BusinessCascadingSubmenuSection({
         style: panelStyle,
       })}
     >
-      {!hideHeader && header ? <div className={menu.classes.header}>{header}</div> : null}
+      {!!(!hideHeader && header) && <div className={menu.classes.header}>{header}</div>}
       <div className={menu.classes.sectionList}>{children}</div>
     </div>
   )

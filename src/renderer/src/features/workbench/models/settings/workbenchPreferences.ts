@@ -4,7 +4,7 @@ import { createLocalStorageJsonStore, type StorageLike } from '@utils/storage'
 
 const log = Log.tag('workbench-preferences')
 
-export type WorkbenchThemeId = 'warm' | 'cool' | 'light' | 'dark'
+export type WorkbenchThemeId = 'light-modern' | 'dark-modern' | 'dark-plus' | 'light-plus'
 export type WorkbenchDensity = 'compact' | 'balanced' | 'comfortable'
 export type WorkbenchAccent =
   | 'blue'
@@ -22,6 +22,8 @@ export interface WorkbenchPreferences {
   editorFontSize: number
   editorLineHeight: number
   theme: WorkbenchThemeId
+  /** 是否启用 AI Tab 内联补全（Cursor 式 ghost text）。服务商/模型在设置的 AI 补全区配置。 */
+  aiCompletionEnabled: boolean
 }
 
 export const DEFAULT_WORKBENCH_PREFERENCES: WorkbenchPreferences = {
@@ -29,7 +31,8 @@ export const DEFAULT_WORKBENCH_PREFERENCES: WorkbenchPreferences = {
   density: 'balanced',
   editorFontSize: 12.5,
   editorLineHeight: 20.25,
-  theme: 'light',
+  theme: 'light-modern',
+  aiCompletionEnabled: true,
 }
 
 export const WORKBENCH_PREFERENCES_CHANGED_EVENT = 'velaros:workbench-preferences-changed'
@@ -47,7 +50,17 @@ export const DEFAULT_WORKBENCH_PROJECT_GIT_SETTINGS: WorkbenchProjectGitSettings
   gitSshKeyPath: '',
 }
 
-const WorkbenchThemes = new Set<WorkbenchThemeId>(['warm', 'cool', 'light', 'dark'])
+const WorkbenchThemes = new Set<WorkbenchThemeId>([
+  'light-modern',
+  'dark-modern',
+  'dark-plus',
+  'light-plus',
+])
+const WorkbenchDarkThemes = new Set<WorkbenchThemeId>(['dark-modern', 'dark-plus'])
+
+export function isWorkbenchDarkTheme(theme: WorkbenchThemeId): boolean {
+  return WorkbenchDarkThemes.has(theme)
+}
 const WorkbenchDensities = new Set<WorkbenchDensity>(['compact', 'balanced', 'comfortable'])
 const WorkbenchAccents = new Set<WorkbenchAccent>([
   'blue',
@@ -72,12 +85,17 @@ function normalizeChoice<T extends string>(value: any, allowed: ReadonlySet<T>, 
 
 function normalizeWorkbenchThemeChoice(value: any): WorkbenchThemeId {
   switch (value) {
+    // Legacy tinted/neutral light themes collapse onto the neutral VSCode light preset.
+    case 'warm':
+    case 'cool':
+    case 'light':
     case 'classic':
-      return 'cool'
     case 'graphite':
-      return 'light'
+      return 'light-modern'
+    // Legacy dark themes map onto the neutral VSCode dark preset.
+    case 'dark':
     case 'darcula':
-      return 'dark'
+      return 'dark-modern'
   }
 
   return normalizeChoice(value, WorkbenchThemes, DEFAULT_WORKBENCH_PREFERENCES.theme)
@@ -110,6 +128,10 @@ export function normalizeWorkbenchPreferences(
       DEFAULT_WORKBENCH_PREFERENCES.editorLineHeight
     ),
     theme: normalizeWorkbenchThemeChoice(preferences?.theme),
+    aiCompletionEnabled:
+      typeof preferences?.aiCompletionEnabled === 'boolean'
+        ? preferences.aiCompletionEnabled
+        : DEFAULT_WORKBENCH_PREFERENCES.aiCompletionEnabled,
   }
 }
 

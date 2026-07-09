@@ -44,7 +44,7 @@ export function LightEditorPagePresentation({
             <div
               key={tab.id}
               className={styles.lightWindowTab}
-              data-active={active ? 'true' : 'false'}
+              data-active={active}
             >
               <Button
                 variant="ghost"

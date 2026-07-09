@@ -125,7 +125,7 @@ export function WorkbenchCommandPanel({
     bottomToolItems.find((item) => item.id === activeTool)?.label ?? t('workbench.commandTabRuns')
 
   return (
-    <section className={styles.commandPanel} data-collapsed={isCollapsed ? 'true' : 'false'}>
+    <section className={styles.commandPanel} data-collapsed={isCollapsed}>
       <div className={styles.bottomToolShell}>
         <nav className={styles.bottomToolRail} aria-label={t('workbench.bottomToolWindows')}>
           {bottomToolItems.map((item) => (
@@ -135,7 +135,7 @@ export function WorkbenchCommandPanel({
               title={item.label}
               type="button"
               className={styles.bottomToolRailButton}
-              data-active={activeTool === item.id ? 'true' : 'false'}
+              data-active={activeTool === item.id}
               onClick={() => onActiveToolChange(item.id)}
             >
               {item.icon}
@@ -157,7 +157,7 @@ export function WorkbenchCommandPanel({
             <div className={styles.bottomToolHeader}>
               <div className={styles.bottomToolTitleGroup}>
                 <Text className={styles.bottomToolTitle}>{activeToolTitle}</Text>
-                {activeTool === 'git' ? (
+                {(activeTool === 'git') && (
                   <div className={styles.bottomToolSessionTabs} role="tablist">
                     <span
                       className={styles.bottomToolSessionTab}
@@ -168,7 +168,7 @@ export function WorkbenchCommandPanel({
                       <Text truncate>{t('workbench.gitLog')}</Text>
                     </span>
                   </div>
-                ) : null}
+                )}
               </div>
               <div className={styles.bottomToolActions}>
                 <IconButton
@@ -193,9 +193,9 @@ export function WorkbenchCommandPanel({
             </div>
           )}
 
-          {isCollapsed ? null : (
+          {!isCollapsed && (
             <div className={styles.bottomToolBody}>
-              {activeTool === 'run' ? (
+              {(activeTool === 'run') && (
                 <div className={styles.runToolPane}>
                   <ScrollArea ref={runOutputRef} className={styles.commandOutputScroll}>
                     {runOutputLines.length ? (
@@ -222,9 +222,9 @@ export function WorkbenchCommandPanel({
                     )}
                   </ScrollArea>
                 </div>
-              ) : null}
+              )}
 
-              {activeTool === 'terminal' ? (
+              {(activeTool === 'terminal') && (
                 <WorkbenchTerminalToolPane
                   terminalSessions={terminalSessions}
                   activeTerminalSessionId={activeTerminalSessionId}
@@ -235,12 +235,11 @@ export function WorkbenchCommandPanel({
                   onTerminalInputChange={onTerminalInputChange}
                   onRunTerminalInput={onRunTerminalInput}
                 />
-              ) : null}
+              )}
 
-              {activeTool === 'git' ? <div className={styles.gitBottomPane}>{gitPanel}</div> : null}
+              {(activeTool === 'git') && <div className={styles.gitBottomPane}>{gitPanel}</div>}
             </div>
-          )}
-        </div>
+          )div>
       </div>
     </section>
   )

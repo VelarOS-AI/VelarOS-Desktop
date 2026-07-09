@@ -386,7 +386,7 @@ const ps = defineSystemTool<{
   isConcurrencySafe: () => true,
   execute: async ({ include, limit, pid, processName, port, onlyRunning, includeCwd }, ctx) => {
     const includeSet = new Set(include && include.length > 0 ? include : ['processes', 'ports', 'tasks'])
-    const result: Record<string, unknown> = {}
+    const result: Record<string, unknown> = { sampledAt: new Date().toISOString() }
 
     if (includeSet.has('processes')) {
       const items = await ctx.system.listProcesses({

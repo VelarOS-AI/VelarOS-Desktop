@@ -383,7 +383,7 @@ export function CodeGraphCanvas({
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
       />
-      {hoverMeta ? <div className={styles.tooltip}>{hoverMeta.path}</div> : null}
+      {!!hoverMeta && <div className={styles.tooltip}>{hoverMeta.path}</div>}
     </div>
   )
 }

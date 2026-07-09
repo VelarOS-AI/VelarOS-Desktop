@@ -101,6 +101,16 @@ function createWorkspaceRuntime(
     storagePathService.getFileChangeSnapshotPath()
   )
 
+  const notifyWorkspaceFilesChanged = (event: WorkspaceFilesChangedEventPayload): void => {
+    const changeEvent: SystemWorkspaceFilesChangedEvent = {
+      kind: 'velaros.systemWorkspaceFilesChanged',
+      ...event,
+      source: event.source ?? 'filesystem-watch',
+    }
+    options.onWorkspaceFilesChanged?.(changeEvent)
+    emitWorkspaceFilesChanged(changeEvent)
+  }
+
   const workspaceKernelRegistry = new WorkspaceKernelRegistry(
     workspacePaths,
     commandRunner,
@@ -111,7 +121,8 @@ function createWorkspaceRuntime(
     },
     'metadata',
     codeIntelligenceService,
-    () => workspaceRootService.getCurrentSessionId()
+    () => workspaceRootService.getCurrentSessionId(),
+    notifyWorkspaceFilesChanged
   )
 
   const workspaceVerificationService = new WorkspaceVerificationService(
@@ -149,16 +160,6 @@ function createWorkspaceRuntime(
   const workspaceWritebackCoordinator = new WorkspaceWritebackCoordinator(
     workspaceSandboxService
   )
-  const notifyWorkspaceFilesChanged = (event: WorkspaceFilesChangedEventPayload): void => {
-    const changeEvent: SystemWorkspaceFilesChangedEvent = {
-      kind: 'velaros.systemWorkspaceFilesChanged',
-      ...event,
-      source: event.source ?? 'filesystem-watch',
-    }
-    options.onWorkspaceFilesChanged?.(changeEvent)
-    emitWorkspaceFilesChanged(changeEvent)
-  }
-
   const workspaceDomainService = new WorkspaceDomainService(
     commandRunner,
     gitStore,

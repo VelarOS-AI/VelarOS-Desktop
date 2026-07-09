@@ -377,6 +377,7 @@ function selectChatSessionListStateSlice(state: ChatStoreState): ChatSessionList
     folderGroups: toSidebarFolderGroups(state.chat.sessions, state.chat.folders),
     activeSessionId: state.chat.activeFolderId,
     activeMemberSessionId: getCurrentChatSession(state).id,
+    diskSessionHydrated: state.diskSessionHydrated,
     isStreaming: items.some(
       (item) => item.id === state.chat.activeFolderId && item.isStreaming
     ),

@@ -136,7 +136,7 @@ export function FileTreeRow({
             >
               {expanded ? <CaretDownIcon size={13} /> : <CaretRightIcon size={13} />}
             </IconButton>
-          ) : isWorkbenchTreeRoot(entry) ? null : (
+          ) : !isWorkbenchTreeRoot(entry) && (
             <span className={styles.treeSpacer} />
           )}
           <span className={styles.treeFolderIcon}>

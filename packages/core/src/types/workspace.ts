@@ -469,6 +469,8 @@ export interface WorkspaceGitLogEntry {
 export interface WorkspaceGitLogOptions {
   branch?: string
   limit?: number
+  /** 限定为某个文件的历史（`git log --follow -- <path>`），用于「查看 Git 历史」。 */
+  path?: string
 }
 
 export interface WorkspaceGitLineStats {

@@ -61,17 +61,17 @@ export const Steps = memo(
               <div key={index} className={'velar-steps-vertical-step'}>
                 <div className={'velar-steps-vertical-rail'}>
                   <div className={iconClass}>{icon}</div>
-                  {index < items.length - 1 ? (
+                  {(index < items.length - 1) && (
                     <div
                       className={cn('velar-steps-vertical-line', index < current && 'velar-steps-vertical-line-done')}
                     />
-                  ) : null}
+                  )}
                 </div>
                 <div className={'velar-steps-vertical-body'}>
                   <div className={'velar-steps-title'}>{item.title}</div>
-                  {isPresent(item.description) ? (
+                  {isPresent(item.description) && (
                     <div className={'velar-steps-description'}>{item.description}</div>
-                  ) : null}
+                  )}
                 </div>
               </div>
             )
@@ -119,9 +119,9 @@ export const Steps = memo(
               </div>
               <div className={'velar-steps-copy'}>
                 <div className={'velar-steps-title'}>{item.title}</div>
-                {isPresent(item.description) ? (
+                {isPresent(item.description) && (
                   <div className={'velar-steps-description'}>{item.description}</div>
-                ) : null}
+                )}
               </div>
             </div>
           )

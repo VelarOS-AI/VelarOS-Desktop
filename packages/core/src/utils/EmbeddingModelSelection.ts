@@ -8,7 +8,10 @@ const EmbeddingAdapterKinds = new Set([
   'custom-js',
 ])
 
+export const AirJellyDefaultEmbeddingModelId = 'airjelly/default-embedding'
+
 const DefaultEmbeddingModelsByProvider: Partial<Record<ChatProviderId, string>> = {
+  airjelly: AirJellyDefaultEmbeddingModelId,
   openai: 'text-embedding-3-large',
   openrouter: 'openai/text-embedding-3-large',
   qwen: 'text-embedding-v4',
@@ -53,8 +56,6 @@ export function isModelProviderEmbeddingCapable(provider: ChatProviderId): boole
 }
 
 export function resolveDefaultEmbeddingModelForProvider(provider: ChatProviderId): string {
-  if (provider === 'airjelly') return ''
-
   return DefaultEmbeddingModelsByProvider[provider] ?? ''
 }
 
@@ -76,12 +77,19 @@ export function selectEmbeddingModelCandidate(candidateModels: readonly string[]
   return bestModel
 }
 
+export function filterEmbeddingModelCandidates(candidateModels: readonly string[]): string[] {
+  return candidateModels
+    .map(normalizeCandidateModel)
+    .filter((candidate, index, list) => {
+      if (candidate.isBlank || list.indexOf(candidate) !== index) return false
+      return getEmbeddingCandidateScore(candidate) > 0 || candidate === AirJellyDefaultEmbeddingModelId
+    })
+}
+
 export function resolveAutoEmbeddingSelection({
   provider,
   candidateModels = [],
 }: AutoEmbeddingSelectionInput): AutoEmbeddingSelection {
-  if (provider === 'airjelly') return { provider, model: '' }
-
   return {
     provider,
     model:

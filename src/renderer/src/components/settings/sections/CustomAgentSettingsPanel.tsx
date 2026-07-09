@@ -60,7 +60,7 @@ function CustomAgentCard(props: {
           <span className={styles.agentMeta}>{agent.baseLabel}</span>
           <span className={styles.agentMeta}>{agent.updatedLabel}</span>
         </div>
-        {agent.description ? <p className={styles.agentDescription}>{agent.description}</p> : null}
+        {!!agent.description && <p className={styles.agentDescription}>{agent.description}</p>}
       </div>
 
       <div className={styles.agentActions}>
@@ -133,8 +133,8 @@ function CustomAgentMarketCard(props: {
           <h3 className={styles.agentTitle}>{agent.name}</h3>
           <span className={styles.agentMeta}>{agent.versionLabel}</span>
         </div>
-        {agent.description ? <p className={styles.agentDescription}>{agent.description}</p> : null}
-        {agent.errorLabel ? <p className={styles.errorText}>{agent.errorLabel}</p> : null}
+        {!!agent.description && <p className={styles.agentDescription}>{agent.description}</p>}
+        {!!agent.errorLabel && <p className={styles.errorText}>{agent.errorLabel}</p>}
       </div>
 
       <div className={styles.agentActions}>
@@ -284,9 +284,9 @@ export function CustomAgentSettingsPanel(): ReactElement {
             spellCheck={false}
             onChange={(event) => model.setEditorContent(event.target.value)}
           />
-          {model.editor.errorLabel ? (
+          {!!model.editor.errorLabel && (
             <p className={styles.errorText}>{model.editor.errorLabel}</p>
-          ) : null}
+          )}
           <div className={styles.editorFooter}>
             <Button variant="ghost" size="sm" onClick={model.closeEditor}>
               {t('common.cancel')}

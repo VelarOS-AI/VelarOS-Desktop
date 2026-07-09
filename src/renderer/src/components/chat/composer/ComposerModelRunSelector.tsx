@@ -182,7 +182,7 @@ function ComposerModelRunSelectorImpl({
           {...getAnchorProps<HTMLButtonElement>({ disabled })}
           disabled={disabled}
           className={styles.composerModelRunSelectorButton}
-          data-open={optionalWhen(open, 'true')}
+          data-open={open}
           title={`${selectedModelDisplayLabel} / ${selectedRunProfileLabel}`}
         >
           <Text tone="strong" truncate className={styles.composerModelRunSelectorModelLabel}>
@@ -206,13 +206,13 @@ function ComposerModelRunSelectorImpl({
               ),
             })}
           >
-            {runProfile ? (
+            {!!runProfile && (
               <MenuSectionHeader
                 label={t('chat.composerRunProfile')}
                 hint={t('chat.composerRunProfileHint')}
               />
-            ) : null}
-            {runProfile ? (
+            )}
+            {!!runProfile && (
               <div className={styles.composerModelRunMenuSegment}>
                 <ComposerTierSlider
                   value={runProfile.value}
@@ -225,14 +225,14 @@ function ComposerModelRunSelectorImpl({
                   ariaLabel={t('chat.composerRunProfile')}
                 />
               </div>
-            ) : null}
+            )}
 
-            {thinkingDepth ? (
+            {!!thinkingDepth && (
               <Text className={styles.composerModelRunMenuHeader}>
                 {t('chat.composerThinkingDepth')}
               </Text>
-            ) : null}
-            {thinkingDepth ? (
+            )}
+            {!!thinkingDepth && (
               <div className={styles.composerModelRunMenuSegment}>
                 <ComposerTierSlider
                   value={thinkingDepth.value}
@@ -245,13 +245,13 @@ function ComposerModelRunSelectorImpl({
                   ariaLabel={t('chat.composerThinkingDepth')}
                 />
               </div>
-            ) : null}
+            )}
 
-            {modelSelector ? (
+            {!!modelSelector && (
               <Text className={styles.composerModelRunMenuHeader}>
                 {t('chat.composerModelSection')}
               </Text>
-            ) : null}
+            )}
 
             {modelSelector
               ? modelSelector.providers.map((providerOption) => {
@@ -279,7 +279,7 @@ function ComposerModelRunSelectorImpl({
                 })
               : null}
 
-            {pureChat ? (
+            {!!pureChat && (
               <BusinessCascadingMenuItem
                 menu={menu}
                 interaction="leaf"
@@ -299,10 +299,10 @@ function ComposerModelRunSelectorImpl({
                   />
                 }
               />
-            ) : null}
+            )}
           </div>
 
-          {modelSelector && activeProviderOption ? (
+          {!!(modelSelector && activeProviderOption) && (
             <BusinessCascadingSubmenuSection
               menu={menu}
               header={<Text tone="caption">{activeProviderOption.label}</Text>}
@@ -334,7 +334,7 @@ function ComposerModelRunSelectorImpl({
                 )
               })}
             </BusinessCascadingSubmenuSection>
-          ) : null}
+          )}
         </>
       )}
     </BusinessCascadingMenu>

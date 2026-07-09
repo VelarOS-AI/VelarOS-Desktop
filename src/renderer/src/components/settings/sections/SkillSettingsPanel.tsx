@@ -63,12 +63,12 @@ function InstalledSkillCard(props: {
       <div className={styles.skillMain}>
         <div className={styles.skillTitleRow}>
           <h3 className={styles.skillTitle}>{skill.name}</h3>
-          {skill.versionLabel ? (
+          {!!skill.versionLabel && (
             <span className={styles.skillMeta}>{skill.versionLabel}</span>
-          ) : null}
+          )}
           <span className={styles.skillMeta}>{skill.updatedLabel}</span>
         </div>
-        {skill.description ? <p className={styles.skillDescription}>{skill.description}</p> : null}
+        {!!skill.description && <p className={styles.skillDescription}>{skill.description}</p>}
       </div>
 
       <div className={styles.skillActions}>
@@ -102,7 +102,7 @@ function InstalledSkillCard(props: {
             <DownloadSimpleIcon size={16} />
           </IconButton>
         </BubbleTooltip>
-        {skill.revealable ? (
+        {!!skill.revealable && (
           <BubbleTooltip content={t('settings.skillRevealAction')}>
             <IconButton
               label={t('settings.skillRevealAction')}
@@ -113,7 +113,7 @@ function InstalledSkillCard(props: {
               <FolderOpenIcon size={16} />
             </IconButton>
           </BubbleTooltip>
-        ) : null}
+        )}
         {skill.deletable ? (
           confirmingDelete ? (
             <Button
@@ -155,8 +155,8 @@ function MarketSkillCard(props: {
           <h3 className={styles.skillTitle}>{skill.name}</h3>
           <span className={styles.skillMeta}>{skill.versionLabel}</span>
         </div>
-        {skill.description ? <p className={styles.skillDescription}>{skill.description}</p> : null}
-        {skill.errorLabel ? <p className={styles.errorText}>{skill.errorLabel}</p> : null}
+        {!!skill.description && <p className={styles.skillDescription}>{skill.description}</p>}
+        {!!skill.errorLabel && <p className={styles.errorText}>{skill.errorLabel}</p>}
       </div>
 
       <div className={styles.skillActions}>
@@ -245,7 +245,7 @@ export function SkillSettingsPanel(): ReactElement {
           ) : (
             <>
               {visibleInstalledSkills.map(renderInstalledSkillCard)}
-              {!hiddenInstalledSkills.isEmpty ? (
+              {!hiddenInstalledSkills.isEmpty && (
                 <div className={styles.hiddenSkillGroup}>
                   <div className={styles.hiddenSkillHeader}>
                     <h3 className={styles.hiddenSkillTitle}>
@@ -257,7 +257,7 @@ export function SkillSettingsPanel(): ReactElement {
                   </div>
                   {hiddenInstalledSkills.map(renderInstalledSkillCard)}
                 </div>
-              ) : null}
+              )}
             </>
           )}
         </TabsContent>

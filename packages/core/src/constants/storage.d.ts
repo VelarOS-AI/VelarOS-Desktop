@@ -1,6 +1,5 @@
 export declare const StoragePaths: {
     readonly DEV_ROOT_DIR: ".data";
-    readonly DEV_WORKBENCH_WORKTREE_DIR: "dev-workbench-worktrees";
     readonly APP_ROOT_DIR: "storage";
     readonly ELECTRON_USER_DATA_DIR: "electron";
     readonly LOGS_DIR: "logs";
@@ -28,6 +27,8 @@ export declare const StoragePaths: {
     readonly SANDBOX_WORKTREE_DIR: "sandbox-worktrees";
     /** 定时任务单次运行 transcript 的单文件存储目录（每个 runId 一个 JSON）。 */
     readonly SCHEDULED_TASK_RUNS_DIR: "scheduled-task-runs";
+    /** 定时任务任务级执行账本目录（每个 taskId 一个 memory.md）。 */
+    readonly SCHEDULED_TASK_LEDGERS_DIR: "scheduled-task-ledgers";
     /** 用户在插件市场下载安装的资源插件根目录（结构与 out/resources 一致：<tool>/<pkg>）。 */
     readonly PLUGIN_RESOURCES_DIR: "plugin-resources";
     /** 文件式技能目录（每个技能一个 markdown 文件，frontmatter 带元数据）。 */

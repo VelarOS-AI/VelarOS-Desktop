@@ -66,7 +66,7 @@ export const Alert = memo(
     ...props
   }: AlertProps): React.ReactElement => {
     const v = variant ?? 'info'
-    const leading = icon ?? (showIcon ? <DefaultIcon variant={v} /> : null)
+    const leading = icon ?? (showIcon && <DefaultIcon variant={v} />)
     const hasBody = isPresent(title) || isPresent(description) || isPresent(children)
 
     return (
@@ -76,19 +76,18 @@ export const Alert = memo(
         className={cn(alertVariants({ variant }), className)}
         {...props}
       >
-        {isPresent(leading) ? <div className={'velar-alert-icon'}>{leading}</div> : null}
-        {hasBody ? (
+        {isPresent(leading) && <div className={'velar-alert-icon'}>{leading}</div>}
+        {hasBody && (
           <div className={'velar-alert-body'}>
-            {isPresent(title) ? <div className={'velar-alert-title'}>{title}</div> : null}
-            {isPresent(description) ? <div className={'velar-alert-description'}>{description}</div> : null}
+            {isPresent(title) && <div className={'velar-alert-title'}>{title}</div>}
+            {isPresent(description) && <div className={'velar-alert-description'}>{description}</div>}
             {children}
           </div>
-        ) : null}
-        {closable && isPresent(onClose) ? (
+        )!(closable && isPresent(onClose)) && (
           <button type="button" className={'velar-alert-close'} aria-label={closeLabel} onClick={onClose}>
             <XIcon size={14} weight="bold" aria-hidden />
           </button>
-        ) : null}
+        )}
       </div>
     )
   }

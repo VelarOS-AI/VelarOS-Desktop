@@ -163,14 +163,9 @@ function appendReasoningDelta(
   const last = messages[messages.length - 1]
   const lastBlock = last?.blocks[last.blocks.length - 1]
 
-  // 与主链路(chatStreamTextState)保持一致:仅当紧邻的最后一块是思考块、
-  // 且 id 兼容(缺省或相同)时才续写;不同推理流(不同 id)拆成独立思考块。
-  const canMergeIntoLastThinking =
-    last?.role === 'assistant' &&
-    lastBlock?.type === 'thinking' &&
-    !(isPresent(lastBlock.streamId) && isPresent(event.id) && lastBlock.streamId !== event.id)
-
-  if (canMergeIntoLastThinking && lastBlock?.type === 'thinking') return replaceLastMessage(messages, {
+  // 与主链路(chatStreamTextState)保持一致:纯按相邻判定,不看 id——
+  // 仅当紧邻的最后一块是思考块时才续写;中间夹了工具/文本才拆新块。
+  if (last?.role === 'assistant' && lastBlock?.type === 'thinking') return replaceLastMessage(messages, {
       ...last,
       blocks: [
         ...last.blocks.slice(0, -1),

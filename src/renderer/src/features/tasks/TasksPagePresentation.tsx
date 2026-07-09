@@ -203,7 +203,7 @@ export function TasksPagePresentation({ scheduled, background }: TasksPageModel)
     <main className={cx('root')}>
       <div
         className={cx('taskWorkspaceContent')}
-        data-task-detail-open={isPresent(selectedTask) ? 'true' : 'false'}
+        data-task-detail-open={isPresent(selectedTask)}
       >
         <div className={cx('taskRail')}>
           <div className={cx('scrollArea')}>
@@ -306,7 +306,7 @@ export function TasksPagePresentation({ scheduled, background }: TasksPageModel)
           </div>
         </div>
 
-        {selectedTask ? (
+        {!!selectedTask && (
           <aside
             className={cx('taskStagePane', 'taskDetailSidebar')}
             data-tasks-detail-side-panel="true"
@@ -334,9 +334,9 @@ export function TasksPagePresentation({ scheduled, background }: TasksPageModel)
               }}
             />
           </aside>
-        ) : null}
+        )}
 
-        {selectedTask && selectedRunThread ? (
+        {!!(selectedTask && selectedRunThread) && (
           <aside
             className={cx('taskStagePane', 'taskReplaySidebar')}
             data-tasks-replay-side-panel="true"
@@ -353,7 +353,7 @@ export function TasksPagePresentation({ scheduled, background }: TasksPageModel)
               onSendGuidance={handleSendScheduledTaskGuidance}
             />
           </aside>
-        ) : null}
+        )}
       </div>
 
       {formState.mode !== 'closed' && (
@@ -638,7 +638,7 @@ function ScheduledTaskRunReplayPanel({
           <Title level={2} className={cx('taskReplayTitle')} title={replayTitle}>
             {replayTitle}
           </Title>
-          {task.running === true ? (
+          {(task.running === true) && (
             <Button
               size="sm"
               className={cx('taskRunNowButton')}
@@ -647,7 +647,7 @@ function ScheduledTaskRunReplayPanel({
               <StopIcon />
               {t('tasksPage.terminateRun')}
             </Button>
-          ) : null}
+          )}
         </div>
       </div>
 

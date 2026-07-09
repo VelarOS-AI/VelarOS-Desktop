@@ -34,11 +34,11 @@ export function MemoryScopePanel({
           </p>
           <p className={styles.panelHint}>{t('memoryPage.workspaceScopesHintShort')}</p>
         </div>
-        {selectedWorkspaceRoot ? (
+        {!!selectedWorkspaceRoot && (
           <Button size="sm" variant="ghost" onClick={() => onSelectScope(null)}>
             {t('memoryPage.allProjects')}
           </Button>
-        ) : null}
+        )}
       </div>
       <div className={styles.scopeList}>
         {!stats.projectScopes.isEmpty ? (
@@ -49,7 +49,7 @@ export function MemoryScopePanel({
               className={styles.scopeRow}
               title={scope.id}
               data-active={
-                selectedScope === normalizeWorkspaceRootPath(scope.id) ? 'true' : 'false'
+                selectedScope === normalizeWorkspaceRootPath(scope.id)
               }
               onClick={() => onSelectScope(scope.id)}
             >

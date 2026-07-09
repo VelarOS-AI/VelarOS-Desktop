@@ -86,7 +86,7 @@ export function DebugPanelShell({
             {t('debug.panelTitle')}
           </Paragraph>
           <div className={styles.headerActions}>
-            {onDownload ? (
+            {!!onDownload && (
               <IconButton
                 label={t('debug.downloadModelContext')}
                 size="icon-sm"
@@ -96,9 +96,9 @@ export function DebugPanelShell({
               >
                 <DownloadSimpleIcon size={14} />
               </IconButton>
-            ) : null}
+            )}
             {headerAction}
-            {!headerAction && showCloseButton ? (
+            {(!headerAction && showCloseButton) && (
               <IconButton
                 label={t('debug.closePanel')}
                 size="icon-sm"
@@ -107,7 +107,7 @@ export function DebugPanelShell({
               >
                 <XIcon size={14} />
               </IconButton>
-            ) : null}
+            )}
           </div>
         </div>
 

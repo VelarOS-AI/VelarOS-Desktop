@@ -75,7 +75,7 @@ export const MemoryRecallToolRender = memo(function MemoryRecallToolRender({
         <RichOutputRunningPlaceholder label={t('chat.richMemoryRunning')} />
       ) : (
         <>
-          {profile ? <RichOutputAnswerText>{profile}</RichOutputAnswerText> : null}
+          {!!profile && <RichOutputAnswerText>{profile}</RichOutputAnswerText>}
           {memories.length ? (
             <div className={styles.memoryList}>
               {memories.map((memory) => (
@@ -93,10 +93,10 @@ export const MemoryRecallToolRender = memo(function MemoryRecallToolRender({
                     {memory.snippet ?? memory.summary ?? compactText(memory.content ?? '', 220)}
                   </RichOutputItemDetailText>
                   <div className={styles.itemMeta}>
-                    {memory.source ? <Text>{memory.source}</Text> : null}
-                    {formatDate(memory.updatedAt ?? memory.createdAt, locale) ? (
+                    {!!memory.source && <Text>{memory.source}</Text>}
+                    {!!formatDate(memory.updatedAt ?? memory.createdAt, locale) && (
                       <Text>{formatDate(memory.updatedAt ?? memory.createdAt, locale)}</Text>
-                    ) : null}
+                    )}
                     {memory.tags?.slice(0, 4).map((tag) => (
                       <Text key={tag}>#{tag}</Text>
                     ))}
@@ -104,9 +104,9 @@ export const MemoryRecallToolRender = memo(function MemoryRecallToolRender({
                 </article>
               ))}
             </div>
-          ) : !profile ? (
+          ) : !profile && (
             <RichOutputMutedText>{t('chat.richNoResults')}</RichOutputMutedText>
-          ) : null}
+          )}
         </>
       )}
     </RichToolOutputCard>

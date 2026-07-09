@@ -101,12 +101,18 @@ class GitStore {
       '--format=%H%x1f%h%x1f%s%x1f%an%x1f%ae%x1f%ct%x1f%D%x1e',
     ]
     const branch = options.branch?.trim()
+    const path = options.path?.trim()
 
     if (branch) {
       this.assertValidRevision(branch)
       args.push(branch)
-    } else {
+    } else if (!path) {
       args.push('--all')
+    }
+
+    // 文件历史：跟随重命名地拉取某个文件的提交记录。--follow 需要恰好一个 pathspec。
+    if (path) {
+      args.push('--follow', '--', this.normalizeGitFilePath(path))
     }
 
     try {

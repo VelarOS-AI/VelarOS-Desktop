@@ -240,6 +240,46 @@ test('ps description scopes tasks to managed background commands', async () => {
   assert.match(systemTools.ps.description, /不包含 sub-agent/)
 })
 
+test('ps returns a timestamped fresh runtime snapshot on each call', async () => {
+  const { systemTools } = await import(new URL('../dist/index.js', import.meta.url).href)
+  const calls = {
+    processes: 0,
+    ports: 0,
+    tasks: 0,
+  }
+  const ctx = {
+    system: {
+      listProcesses: async () => {
+        calls.processes += 1
+        return [{ pid: 1000 + calls.processes, name: `node-${calls.processes}` }]
+      },
+      listOpenPorts: async () => {
+        calls.ports += 1
+        return [{ port: 3000 + calls.ports, pid: 1000 + calls.ports }]
+      },
+      listBackgroundTasks: async () => {
+        calls.tasks += 1
+        return [{ id: `task-${calls.tasks}`, status: 'running' }]
+      },
+    },
+  }
+
+  const first = await systemTools.ps.execute({}, ctx)
+  const second = await systemTools.ps.execute({}, ctx)
+
+  assert.equal(calls.processes, 2)
+  assert.equal(calls.ports, 2)
+  assert.equal(calls.tasks, 2)
+  assert.equal(Number.isNaN(Date.parse(first.sampledAt)), false)
+  assert.equal(Number.isNaN(Date.parse(second.sampledAt)), false)
+  assert.equal(first.processes.items[0].pid, 1001)
+  assert.equal(second.processes.items[0].pid, 1002)
+  assert.equal(first.ports.items[0].port, 3001)
+  assert.equal(second.ports.items[0].port, 3002)
+  assert.equal(first.tasks.items[0].id, 'task-1')
+  assert.equal(second.tasks.items[0].id, 'task-2')
+})
+
 test('edit performs exact replacement outside workspace', async () => {
   const { systemTools } = await import(new URL('../dist/index.js', import.meta.url).href)
   const root = await mkdtemp(join(tmpdir(), 'velaros-atomic-edit-'))

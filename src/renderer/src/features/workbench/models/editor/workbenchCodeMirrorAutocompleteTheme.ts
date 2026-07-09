@@ -1,6 +1,9 @@
 import { EditorView } from '@codemirror/view'
 
-import type { WorkbenchThemeId } from '@/features/workbench/models/settings/workbenchPreferences'
+import {
+  isWorkbenchDarkTheme,
+  type WorkbenchThemeId,
+} from '@/features/workbench/models/settings/workbenchPreferences'
 
 function iconCircleStyle(background: string, border: string) {
   return {
@@ -223,5 +226,5 @@ function createWorkbenchAutocompleteTheme(isDark: boolean) {
 }
 
 export function getWorkbenchCodeMirrorAutocompleteTheme(theme: WorkbenchThemeId) {
-  return createWorkbenchAutocompleteTheme(theme === 'dark')
+  return createWorkbenchAutocompleteTheme(isWorkbenchDarkTheme(theme))
 }

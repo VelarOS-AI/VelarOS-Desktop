@@ -124,7 +124,7 @@ const HtmlArtifactBlock = memo(function HtmlArtifactBlock({
     }
   }, [reloadKey, showCode, timers])
 
-  const actions = hasRenderableArtifact ? (
+  const actions = hasRenderableArtifact && (
     <WidgetToolbarSection
       copyLabel={t('chat.htmlArtifactCopyCode')}
       copiedLabel={t('chat.codeBlockCopied')}
@@ -146,7 +146,7 @@ const HtmlArtifactBlock = memo(function HtmlArtifactBlock({
         setShowCode((value) => !value)
       }}
     />
-  ) : null
+  )
 
   return (
     <WidgetToolShell title={title} actions={actions} rootRef={shellRef}>

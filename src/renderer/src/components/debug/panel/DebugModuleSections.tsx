@@ -376,21 +376,21 @@ export function DebugModuleSections({
           <DebugEmptyLine />
         ) : (
           <div className={styles.consoleList}>
-            {toolIpcEvents.length ? (
+            {!!toolIpcEvents.length && (
               <DebugNetworkSubsection title={t('debug.sections.toolIpc')}>
                 {toolIpcEvents.map((entry) => (
                   <DebugIpcRow key={entry.id} entry={entry} locale={locale} />
                 ))}
               </DebugNetworkSubsection>
-            ) : null}
+            )}
 
-            {generalIpcEvents.length ? (
+            {!!generalIpcEvents.length && (
               <DebugNetworkSubsection title={t('debug.sections.ipcCalls')}>
                 {generalIpcEvents.map((entry) => (
                   <DebugIpcRow key={entry.id} entry={entry} locale={locale} />
                 ))}
               </DebugNetworkSubsection>
-            ) : null}
+            )}
           </div>
         )
       case 'requests':

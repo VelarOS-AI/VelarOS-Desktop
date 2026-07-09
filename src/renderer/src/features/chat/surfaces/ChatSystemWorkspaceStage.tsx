@@ -162,7 +162,7 @@ export function ChatSystemWorkspaceStage({
           <EditorPanel
             chrome={SystemWorkspaceEditorChrome}
             showTopBar={false}
-            workbenchTheme="cool"
+            workbenchTheme="light-modern"
             workbenchProject={{
               name:
                 activeTab?.projectRoot || activeTab?.sourceLabel || activeTab?.path || sessionId,

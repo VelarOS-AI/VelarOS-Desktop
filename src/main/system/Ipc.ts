@@ -11,6 +11,7 @@ import type {
   BrowserScreenshotArtifact,
   BrowserWorkspaceArtifactsOverview,
   CliConnectorCatalog,
+  ScreenRecordingPermissionStatus,
   SystemBackgroundTaskQueryOptions,
   SystemBackgroundTaskRecord,
   SystemBackgroundTaskTerminateRequest,
@@ -90,10 +91,14 @@ import type { AppResourcePluginService } from '../resources/AppResourcePluginSer
 import type { SystemService } from './service/SystemService'
 import {
   captureSenderWindow,
+  getAccessibilityPermissionStatus,
+  getScreenRecordingPermissionStatus,
   normalizeSystemBrowserScreenshotRequest,
   openMicrophoneSettings,
   pickDirectory,
   relaunchDevelopmentApp,
+  requestAccessibilityPermission,
+  requestScreenRecordingPermission,
   requestSystemNotificationPermission,
   withResolvedSystemSession,
 } from './IpcHelpers'
@@ -502,6 +507,26 @@ class SystemIpc extends IpcEndpoint {
         requestSystemNotificationPermission(
           this.configService.systemConfig.advancedRuntime.systemNotificationsPermissionStatus
         )
+    )
+
+    this.handleResult(
+      IpcChannel.System_GetScreenRecordingPermissionStatus,
+      (): ScreenRecordingPermissionStatus => getScreenRecordingPermissionStatus()
+    )
+
+    this.handleResult(
+      IpcChannel.System_RequestScreenRecordingPermission,
+      (): Promise<ScreenRecordingPermissionStatus> => requestScreenRecordingPermission()
+    )
+
+    this.handleResult(
+      IpcChannel.System_GetAccessibilityPermissionStatus,
+      (): boolean => getAccessibilityPermissionStatus()
+    )
+
+    this.handleResult(
+      IpcChannel.System_RequestAccessibilityPermission,
+      (): Promise<boolean> => requestAccessibilityPermission()
     )
 
     this.handleResult(

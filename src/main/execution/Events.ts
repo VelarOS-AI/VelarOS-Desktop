@@ -229,6 +229,7 @@ class ExecutionEventBus {
               error: event.error,
               effects: event.effects,
               evidence: event.evidence,
+              modelImage: event.modelImage,
             },
           })
 
@@ -406,6 +407,7 @@ class ExecutionEventBus {
       error: payload.error,
       effects: payload.effects,
       evidence: payload.evidence,
+      modelImage: payload.modelImage,
     })
   }
 

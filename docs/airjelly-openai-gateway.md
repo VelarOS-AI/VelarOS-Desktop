@@ -12,9 +12,9 @@ VelarOS 的 `AirJelly` Provider 现在按 AirJelly Desktop 的线上流程调用
 
 记忆和知识库的向量化也走同一套线上 Gateway：
 
-1. 向量模型留空时，先读 `/api/ai/embedding-info` 获取 AirJelly 服务端默认模型。
-2. 向量请求发往 `/api/ai/embedding`，批量文本使用 `{ "texts": [...] }`。
-3. 选择 AirJelly 作为向量供应商时，VelarOS 不传本地向量模型覆盖值，始终使用服务端返回的模型。
+1. AirJelly provider script 提供可见向量模型 `airjelly/default-embedding`。
+2. 向量请求执行前先读 `/api/ai/embedding-info` 获取 AirJelly 服务端默认模型信息。
+3. 向量请求发往 `/api/ai/embedding`，批量文本使用 `{ "texts": [...] }`，实际模型仍由 Gateway 默认 embedding 链路决定。
 
 ## 默认配置
 
@@ -22,7 +22,7 @@ VelarOS 的 `AirJelly` Provider 现在按 AirJelly Desktop 的线上流程调用
 - Base URL: `https://airjelly-server-production.up.railway.app`
 - API Key: 占位值 `airjelly-dev`，真实鉴权使用 Supabase JWT
 - Model: `openrouter/auto`，实际模型以后端 `/api/ai/agent-model` 返回为准
-- Embedding Model: 选择 AirJelly 时使用 `/api/ai/embedding-info` 返回值
+- Embedding Model: `airjelly/default-embedding`，执行时使用 `/api/ai/embedding-info` / `/api/ai/embedding` 默认链路
 
 ## 登录
 

@@ -240,7 +240,7 @@ export function ChatBrowserStageSurface({
         title={showBrowserSidePaneOverride ? 'Hide side pane' : 'Show side pane'}
         label={showBrowserSidePaneOverride ? 'Hide side pane' : 'Show side pane'}
         disabled={!hasBrowserSidePaneOverride}
-        data-active={showBrowserSidePaneOverride ? 'true' : 'false'}
+        data-active={showBrowserSidePaneOverride}
         onClick={toggleBrowserSidePaneOverride}
       >
         <SidebarSimpleIcon size={18} />
@@ -251,24 +251,24 @@ export function ChatBrowserStageSurface({
         className={workspaceStageStyles.workspaceStageControlButton}
         title={browserSideChatOpen ? 'Hide linked chat' : 'Show linked chat'}
         label={browserSideChatOpen ? 'Hide linked chat' : 'Show linked chat'}
-        data-active={browserSideChatOpen ? 'true' : 'false'}
+        data-active={browserSideChatOpen}
         onClick={toggleBrowserSideChat}
       >
         <ChatCircleIcon size={18} />
       </IconButton>
-      {debugFeaturesEnabled && onDebugOpenChange ? (
+      {!!(debugFeaturesEnabled && onDebugOpenChange) && (
         <IconButton
           variant="ghost"
           size="icon-sm"
           className={workspaceStageStyles.workspaceStageControlButton}
           title={debugOpen ? 'Hide debug panel' : 'Show debug panel'}
           label={debugOpen ? 'Hide debug panel' : 'Show debug panel'}
-          data-active={debugOpen ? 'true' : 'false'}
+          data-active={debugOpen}
           onClick={toggleDebugPane}
         >
           <WrenchIcon size={18} weight="bold" />
         </IconButton>
-      ) : null}
+      )}
     </div>
   ))
   const browserHeaderTrailingActions = optionalWhenLazy(isBrowserLayoutActive, () => (
@@ -301,7 +301,7 @@ export function ChatBrowserStageSurface({
         fitViewportWidth={shouldFitBrowserViewportWidth}
         stageToolbarSlot={browserStageToolbarSlot}
       />
-      {isBrowserLayoutActive ? (
+      {isBrowserLayoutActive && (
         <Suspense fallback={null}>
           <LazyBrowserWorkspaceArtifactsPanel
             sessionId={sessionId}
@@ -310,7 +310,7 @@ export function ChatBrowserStageSurface({
             onDryRunRecipe={onDryRunRecipe}
           />
         </Suspense>
-      ) : null}
+      )}
     </div>
   )
 

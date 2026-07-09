@@ -78,6 +78,7 @@ interface ProviderScriptRuntimeInput {
   apiKey: string
   baseURL: string
   defaultModel?: LooseOptional<string>
+  purpose?: LooseOptional<ListProviderModelsRequest['purpose']>
   model?: LooseOptional<string>
   config?: LooseOptional<ModelAdapterConfig>
   helpers: ProviderScriptHelpers
@@ -264,6 +265,7 @@ class ProviderScriptRegistry {
         apiKey: request.apiKey,
         baseURL: request.baseURL,
         defaultModel: request.defaultModel,
+        purpose: request.purpose,
         helpers: script.helpers,
       })
     )

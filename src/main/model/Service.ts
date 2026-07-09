@@ -14,6 +14,10 @@ import type {
   ProviderModelCatalogEntry,
   ValidateProviderRuntimeRequest,
 } from '@velaros/core/types'
+import {
+  filterEmbeddingModelCandidates,
+  resolveDefaultEmbeddingModelForProvider,
+} from '@velaros/core/utils/EmbeddingModelSelection'
 import { TimerScope } from '@velaros/core/utils/TimerScope'
 import { modelAdapterRegistry, providerScriptRegistry } from '@velaros/model-runtime'
 
@@ -86,7 +90,7 @@ class ModelService {
             return {
               provider,
               source: 'remote',
-              models,
+              models: this.filterModelsForPurpose(request.purpose, models),
               fetchedAt,
             }
           }
@@ -206,7 +210,7 @@ class ModelService {
     }
   }
 
-  /** 读取本地 provider script 的模型列表，失败时返回空列表，不混入内置 catalog。 */
+  /** 读取本地 provider script 的模型列表；脚本失败时退回 manifest preset，避免阻塞模型选择。 */
   private async listProviderScriptModels(
     request: ListProviderModelsRequest,
     fetchedAt: number
@@ -220,6 +224,9 @@ class ModelService {
         ...request,
         baseURL,
       })
+      if (models.isEmpty)
+        return this.createPresetProviderModelCatalog(request.provider, fetchedAt, request.purpose)
+
       this.log.info('provider script models resolved from local script', {
         provider: request.provider,
         count: models.length,
@@ -227,7 +234,7 @@ class ModelService {
       return {
         provider: request.provider,
         source: 'remote',
-        models,
+        models: this.filterModelsForPurpose(request.purpose, models),
         fetchedAt,
       }
     } catch (error) {
@@ -235,12 +242,40 @@ class ModelService {
         provider: request.provider,
         error: AppError.getMessage(error),
       })
-      return this.createEmptyRemoteProviderModelCatalog(
-        request.provider,
-        fetchedAt,
-        AppError.getMessage(error)
-      )
+      return this.createPresetProviderModelCatalog(request.provider, fetchedAt, request.purpose)
     }
+  }
+
+  private createPresetProviderModelCatalog(
+    provider: ChatProviderId,
+    fetchedAt: number,
+    purpose: ListProviderModelsRequest['purpose'] = 'chat'
+  ): ProviderModelCatalog {
+    const manifest = getModelProviderManifest(provider)
+    const modelSuggestions =
+      purpose === 'embedding'
+        ? [resolveDefaultEmbeddingModelForProvider(provider), ...manifest.modelSuggestions]
+        : manifest.modelSuggestions
+
+    return {
+      provider,
+      source: 'preset',
+      models: this.filterModelsForPurpose(
+        purpose,
+        this.normalizeModels(provider, modelSuggestions)
+      ),
+      fetchedAt,
+    }
+  }
+
+  private filterModelsForPurpose(
+    purpose: ListProviderModelsRequest['purpose'],
+    models: ProviderModelCatalogEntry[]
+  ): ProviderModelCatalogEntry[] {
+    if (purpose !== 'embedding') return models
+
+    const embeddingModelIds = new Set(filterEmbeddingModelCandidates(models.map((model) => model.id)))
+    return models.filter((model) => embeddingModelIds.has(model.id))
   }
 
   private canListRemoteProviderModels(validationKind: ModelProviderValidationKind): boolean {

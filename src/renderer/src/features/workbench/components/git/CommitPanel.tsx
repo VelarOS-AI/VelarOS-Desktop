@@ -26,14 +26,14 @@ export function CommitPanel(props: CommitPanelProps): ReactElement {
         <div className={styles.panelTitleGroup}>
           <div className={styles.commitPanelTitleRow}>
             <span className={styles.panelTitle}>{vm.t('workbench.commitToolWindow')}</span>
-            {vm.status?.changedFiles ? (
+            {!!vm.status?.changedFiles && (
               <span
                 className={styles.commitPanelCountBadge}
                 title={vm.t('workbench.gitCommitFileCount', { count: vm.status.changedFiles })}
               >
                 {vm.status.changedFiles}
               </span>
-            ) : null}
+            )}
           </div>
         </div>
       </div>
@@ -82,11 +82,11 @@ export function CommitPanel(props: CommitPanelProps): ReactElement {
               disabled={vm.isCommitting}
               onChange={(event) => vm.setCommitMessage(event.target.value)}
             />
-            {vm.hasUnsavedOpenTabs ? (
+            {vm.hasUnsavedOpenTabs && (
               <p className={styles.gitCommitWarning}>
                 {vm.t('workbench.gitUnsavedBlockedDescription')}
               </p>
-            ) : null}
+            )}
             <CommitPanelActions
               t={vm.t}
               summary={vm.summary}

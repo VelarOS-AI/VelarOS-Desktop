@@ -171,7 +171,7 @@ export const ChatDebugPanel = memo(
         showCloseButton={showCloseButton}
         headerAction={headerAction}
       >
-        {open ? (
+        {open && (
           <DebugModuleSections
             sessionId={sessionId}
             snapshot={snapshot}
@@ -185,7 +185,7 @@ export const ChatDebugPanel = memo(
             onRestoreContextView={onRestoreContextView}
             collectorsEnabled
           />
-        ) : null}
+        )}
       </DebugPanelShell>
     )
   }

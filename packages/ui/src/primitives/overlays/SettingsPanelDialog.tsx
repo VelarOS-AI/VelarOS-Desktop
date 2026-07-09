@@ -76,9 +76,9 @@ export function SettingsPanelDialog({
             <div className={'velar-settings-panel-dialog-title-row'}>
               <div className={'velar-settings-panel-dialog-title-cluster'}>
                 <DialogPrimitive.Title className={'velar-settings-panel-dialog-title'}>{title}</DialogPrimitive.Title>
-                {titleAddon ? (
+                {!!titleAddon && (
                   <div className={'velar-settings-panel-dialog-title-addon'}>{titleAddon}</div>
-                ) : null}
+                )}
               </div>
             </div>
             {hasDescription && (

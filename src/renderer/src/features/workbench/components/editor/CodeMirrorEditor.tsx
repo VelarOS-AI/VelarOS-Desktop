@@ -32,9 +32,8 @@ import {
   foldKeymap,
   indentOnInput,
   indentUnit,
-  unfoldAll,
 } from '@codemirror/language'
-import { type Diagnostic, linter, lintKeymap } from '@codemirror/lint'
+import { type Diagnostic, forceLinting, linter, lintKeymap } from '@codemirror/lint'
 import { searchKeymap, selectNextOccurrence } from '@codemirror/search'
 import type { Extension } from '@codemirror/state'
 import {
@@ -65,7 +64,13 @@ import {
 import type { WorkbenchLanguageServiceFileEdit } from '@velaros/core/types'
 
 import { useLatest, useTimerScope } from '@hooks/generic'
+import { useBlockWheelScroll } from '@hooks/ui/useBlockWheelScroll'
 import { useDismissOnWindowInteract } from '@hooks/ui/useDismissOnWindowInteract'
+import { FileGitHistoryPanel } from '@/features/workbench/components/editor/FileGitHistoryPanel'
+import { FileLocalHistoryPanel } from '@/features/workbench/components/editor/FileLocalHistoryPanel'
+import { useWorkbenchAiCompletionEnabled } from '@/features/workbench/hooks/useWorkbenchPreferences'
+import { writeWorkbenchChatDraftHandoff } from '@/features/workbench/models/actions/workbenchChatDraftHandoff'
+import { buildWorkbenchCommentHandoffPrompt } from '@/features/workbench/models/actions/workbenchCommentHandoff'
 import type { PackageManagerCommand } from '@/features/workbench/models/commands/workbenchPackageScriptCommand'
 import { getWorkbenchCodeMirrorAutocompleteTheme } from '@/features/workbench/models/editor/workbenchCodeMirrorAutocompleteTheme'
 import {
@@ -82,11 +87,15 @@ import {
   createWorkbenchDiagnosticForegroundExtension,
   mapWorkbenchDiagnosticToCodeMirror,
 } from '@/features/workbench/models/editor/workbenchCodeMirrorDiagnostics'
+import { buildWorkbenchExternalValueSyncTransaction } from '@/features/workbench/models/editor/workbenchCodeMirrorExternalSync'
+import {
+  workbenchInlineCompletionExtension,
+  type WorkbenchInlineCompletionRuntime,
+} from '@/features/workbench/models/editor/workbenchCodeMirrorInlineCompletion'
 import { resolveWorkbenchCodeMirrorLanguage } from '@/features/workbench/models/editor/workbenchCodeMirrorLanguage'
 import {
   buildWorkbenchEditorHoverDom,
   collectDiagnosticsAtPosition,
-  createWorkbenchDocumentHighlightsExtension,
   createWorkbenchLanguageServiceHoverTooltip,
   createWorkbenchSignatureHelpExtension,
   findWorkbenchLanguageServiceReferences,
@@ -105,6 +114,7 @@ import {
   getWorkbenchCodeMirrorTheme,
   workbenchCodeMirrorLintTheme,
 } from '@/features/workbench/models/editor/workbenchCodeMirrorTheme'
+import { createWorkbenchTokenOccurrenceHighlightExtension } from '@/features/workbench/models/editor/workbenchCodeMirrorTokenOccurrenceHighlight'
 import { getWorkbenchEditorLineCount } from '@/features/workbench/models/editor/workbenchEditorModel'
 import { buildWorkbenchIdeaIndentGuideColumns } from '@/features/workbench/models/editor/workbenchIndentGuides'
 import {
@@ -113,6 +123,7 @@ import {
   WORKBENCH_LANGUAGE_PLUGIN_STORAGE_KEY,
 } from '@/features/workbench/models/editor/workbenchLanguagePluginInstallState'
 import {
+  getWorkbenchInlineCompletion,
   getWorkbenchLanguageServiceCompletions,
   getWorkbenchLanguageServiceDefinition,
   getWorkbenchLanguageServiceDiagnostics,
@@ -136,6 +147,7 @@ export interface CodeMirrorEditorHandle {
 
 interface CodeMirrorEditorProps {
   projectRoot: string
+  sessionId?: string
   path: Nullable<string>
   language: string
   value: string
@@ -199,7 +211,7 @@ const workbenchFoldGutter = foldGutter({
 })
 
 const workbenchTripleClickLineSelectionExtension = EditorView.mouseSelectionStyle.of(
-  (view, event): MouseSelectionStyle | null => {
+  (view, event): Nullable<MouseSelectionStyle> => {
     if (event.button !== 0 || event.detail < 3) return null
     if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return null
     if (!(event.target instanceof Node) || !view.contentDOM.contains(event.target)) return null
@@ -549,7 +561,7 @@ function createWorkbenchCompletionSource({
     const triggerIndex = (before?.from ?? selection.head) - 1
     const triggerChar = triggerIndex >= 0 ? content[triggerIndex] : ''
     const shouldQueryLanguageService =
-      context.explicit || ['.', '@', '/', '<'].includes(triggerChar) || prefix.length >= 2
+      context.explicit || ['.', '@', '/', '<'].includes(triggerChar) || prefix.length >= 1
 
     if (!shouldQueryLanguageService || context.aborted) return localResult || null
 
@@ -600,17 +612,22 @@ function createWorkbenchLanguageServiceLinter({
   path,
   language,
   getOpenTabs,
+  getActivePath,
 }: {
   projectRoot: string
   path: Nullable<string>
   language: string
   getOpenTabs: GetWorkbenchOpenTabs
+  getActivePath: () => Nullable<string>
 }) {
   let requestGeneration = 0
 
   return linter(
     async (view): Promise<Diagnostic[]> => {
       if (!path || !usesWorkbenchBuiltinLanguageService(path)) return []
+      // 切换文件时旧 linter 仍可能被 forceLinting 触发一次；此时激活的已是别的文件，
+      // 别把旧文件的诊断打到刚换入的文档上（否则会短暂爆红后又消失）。
+      if (getActivePath() !== path) return []
 
       const generation = ++requestGeneration
       const result = await getWorkbenchLanguageServiceDiagnostics({
@@ -622,7 +639,8 @@ function createWorkbenchLanguageServiceLinter({
           openTabs: getOpenTabs(),
         }),
       })
-      if (generation !== requestGeneration || !result.ok) return []
+      // 请求返回时若已切走当前文件，同样丢弃结果。
+      if (generation !== requestGeneration || !result.ok || getActivePath() !== path) return []
 
       const languageServiceDiagnostics = result.data.diagnostics.filter(
         (diagnostic) => diagnostic.path === path
@@ -632,7 +650,7 @@ function createWorkbenchLanguageServiceLinter({
         .map((diagnostic) => mapWorkbenchDiagnosticToCodeMirror(view.state, diagnostic))
         .filter((diagnostic): diagnostic is Diagnostic => isPresent(diagnostic))
     },
-    { delay: 1400 }
+    { delay: 500 }
   )
 }
 
@@ -714,10 +732,92 @@ const workbenchIndentGuideExtension = ViewPlugin.fromClass(
   }
 )
 
+const WorkbenchTypeScriptEditorExtensions = new Set(['ts', 'tsx', 'mts', 'cts'])
+const WorkbenchRunnableEditorExtensions = new Set([
+  'ts',
+  'tsx',
+  'mts',
+  'cts',
+  'js',
+  'jsx',
+  'mjs',
+  'cjs',
+])
+
+function editorPathExtension(path: Nullable<string>): string {
+  if (!path) return ''
+  const index = path.lastIndexOf('.')
+  return index === -1 ? '' : path.slice(index + 1).toLowerCase()
+}
+
+function isTypeScriptEditorPath(path: Nullable<string>): boolean {
+  return WorkbenchTypeScriptEditorExtensions.has(editorPathExtension(path))
+}
+
+function isRunnableEditorPath(path: Nullable<string>): boolean {
+  return WorkbenchRunnableEditorExtensions.has(editorPathExtension(path))
+}
+
+/** 「运行」：TypeScript 走 tsx，其余按 Node 直接执行并把结果输出到控制台。 */
+function buildWorkbenchRunFileCommand(path: string): string {
+  return isTypeScriptEditorPath(path) ? `npx tsx "${path}"` : `node "${path}"`
+}
+
+/** 「编译」：把 TypeScript 就地编译成同目录下的 .js。 */
+function buildWorkbenchCompileFileCommand(path: string): string {
+  return `npx tsc "${path}" --target es2022 --module esnext`
+}
+
+/** 重命名符号时的内嵌输入浮层（替代 Electron 不支持的 window.prompt）。 */
+function RenameInputPopup({
+  initial,
+  left,
+  top,
+  onSubmit,
+  onCancel,
+}: {
+  initial: string
+  left: number
+  top: number
+  onSubmit: (value: string) => void
+  onCancel: () => void
+}): ReactElement {
+  const [value, setValue] = useState(initial)
+  const inputRef = useRef<HTMLInputElement>(null)
+
+  useEffect(() => {
+    inputRef.current?.focus()
+    inputRef.current?.select()
+  }, [])
+
+  return (
+    <div className={styles.editorRenamePopup} style={{ left, top }}>
+      <input
+        ref={inputRef}
+        className={styles.editorRenameInput}
+        value={value}
+        spellCheck={false}
+        onChange={(event) => setValue(event.target.value)}
+        onKeyDown={(event) => {
+          if (event.key === 'Enter') {
+            event.preventDefault()
+            onSubmit(value)
+          } else if (event.key === 'Escape') {
+            event.preventDefault()
+            onCancel()
+          }
+        }}
+        onBlur={onCancel}
+      />
+    </div>
+  )
+}
+
 export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEditorProps>(
   function CodeMirrorEditor(
     {
       projectRoot,
+      sessionId,
       path,
       language,
       value,
@@ -738,7 +838,7 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
     },
     ref
   ): ReactElement {
-    const { t } = useI18n()
+    const { t, locale } = useI18n()
     const containerRef = useRef<HTMLDivElement>(null)
     const contextMenuRef = useRef<HTMLDivElement>(null)
     const viewRef = useRef<EditorView>(null)
@@ -774,6 +874,27 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
     )
     const languageSupportRef = useLatest(languageSupport)
     const languageExtension = languageSupport.extension
+
+    const projectRootRef = useLatest(projectRoot)
+    const aiCompletionEnabled = useWorkbenchAiCompletionEnabled()
+    // 只读/禁用/关开关时都不请求内联补全；ViewPlugin 每次调用时实时读取。
+    const inlineCompletionEnabledRef = useLatest(aiCompletionEnabled && !readOnly && !disabled)
+    const inlineCompletionRuntime = useMemo<WorkbenchInlineCompletionRuntime>(
+      () => ({
+        isEnabled: () => inlineCompletionEnabledRef.current,
+        request: async ({ prefix, suffix }) => {
+          const result = await getWorkbenchInlineCompletion({
+            projectRoot: projectRootRef.current,
+            path: pathRef.current,
+            language: languageSupportRef.current.languageId || 'plaintext',
+            prefix,
+            suffix,
+          })
+          return result.ok ? result.data.completion || null : null
+        },
+      }),
+      [inlineCompletionEnabledRef, languageSupportRef, pathRef, projectRootRef]
+    )
     const completionSource = useMemo(
       () =>
         createWorkbenchCompletionSource({
@@ -792,8 +913,9 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
           path,
           language,
           getOpenTabs: () => openTabsLatest.current,
+          getActivePath: () => pathRef.current,
         }),
-      [language, openTabsLatest, path, projectRoot]
+      [language, openTabsLatest, path, pathRef, projectRoot]
     )
     const packageScriptRunExtension = useMemo(
       () =>
@@ -815,6 +937,32 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
       [workbenchTheme]
     )
     const [contextMenu, setContextMenu] = useState<Nullable<EditorContextMenuState>>(null)
+    const [isGitHistoryOpen, setIsGitHistoryOpen] = useState(false)
+    const [isLocalHistoryOpen, setIsLocalHistoryOpen] = useState(false)
+    const [renamePopup, setRenamePopup] = useState<
+      Nullable<{ identifier: WorkbenchIdentifierRange; left: number; top: number }>
+    >(null)
+
+    const openGitHistory = (): void => {
+      setContextMenu(null)
+      setIsGitHistoryOpen(true)
+    }
+
+    const openLocalHistory = (): void => {
+      setContextMenu(null)
+      setIsLocalHistoryOpen(true)
+    }
+
+    const restoreLocalHistorySnapshot = (content: string): void => {
+      const view = viewRef.current
+      if (!view || view.state.facet(EditorState.readOnly)) return
+
+      setIsLocalHistoryOpen(false)
+      view.dispatch({
+        changes: { from: 0, to: view.state.doc.length, insert: content },
+      })
+      view.focus()
+    }
 
     const getDefinitionTarget = (
       word: Nullable<WorkbenchIdentifierRange>
@@ -870,18 +1018,59 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
             }),
           }
         }),
-        createWorkbenchDocumentHighlightsExtension(languageServiceContext),
+        createWorkbenchTokenOccurrenceHighlightExtension(),
         createWorkbenchSignatureHelpExtension(languageServiceContext),
       ]
     }, [language, openTabsLatest, path, projectRoot])
 
-    const openCompletionMenu = (): void => {
-      const view = viewRef.current
-      if (!view) return
+    const runCurrentFile = (): void => {
+      const currentPath = pathRef.current
+      const runScript = callbacksRef.current.onRunPackageScript
+      if (!currentPath || !runScript) return
 
       setContextMenu(null)
+      runScript(buildWorkbenchRunFileCommand(currentPath))
+    }
+
+    const compileCurrentFile = (): void => {
+      const currentPath = pathRef.current
+      const runScript = callbacksRef.current.onRunPackageScript
+      if (!currentPath || !runScript || !isTypeScriptEditorPath(currentPath)) return
+
+      setContextMenu(null)
+      runScript(buildWorkbenchCompileFileCommand(currentPath))
+    }
+
+    const commentToChat = (): void => {
+      const view = viewRef.current
+      const currentPath = pathRef.current
+      if (!view || !currentPath) return
+
+      const selection = view.state.selection.main
+      const doc = view.state.doc
+      const fromLine = doc.lineAt(selection.from)
+      const toLine = doc.lineAt(selection.to)
+      const snippet =
+        selection.from === selection.to
+          ? fromLine.text
+          : view.state.sliceDoc(selection.from, selection.to)
+      const location =
+        fromLine.number === toLine.number
+          ? `${currentPath}:${fromLine.number}`
+          : `${currentPath}:${fromLine.number}-${toLine.number}`
+
+      writeWorkbenchChatDraftHandoff(
+        buildWorkbenchCommentHandoffPrompt({
+          locale,
+          location,
+          snippet,
+          language: languageSupportRef.current.languageId || 'text',
+        }),
+        null,
+        { projectRoot }
+      )
+      setContextMenu(null)
       view.focus()
-      startCompletion(view)
     }
 
     const goToDefinitionForWord = async (
@@ -926,15 +1115,30 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
       callbacksRef.current.onGoToDefinition(target.path, target.line, target.column)
     }
 
-    const renameIdentifier = async (word: Nullable<WorkbenchIdentifierRange>): Promise<void> => {
+    const renameIdentifier = (word: Nullable<WorkbenchIdentifierRange>): void => {
       const view = viewRef.current
       const identifier = word ?? getCurrentIdentifier()
       if (!view || !identifier || view.state.facet(EditorState.readOnly)) return
 
-      const nextName = window
-        .prompt(t('workbench.renameSymbolPrompt', { symbol: identifier.text }), identifier.text)
-        ?.trim()
+      // Electron 禁用了 window.prompt，改用内嵌输入浮层收集新名字。
+      setContextMenu(null)
+      const coords = view.coordsAtPos(identifier.from)
+      setRenamePopup({
+        identifier,
+        left: coords?.left ?? 120,
+        top: (coords?.bottom ?? 120) + 4,
+      })
+    }
 
+    const commitRename = async (
+      identifier: WorkbenchIdentifierRange,
+      rawName: string
+    ): Promise<void> => {
+      const view = viewRef.current
+      setRenamePopup(null)
+      if (!view || view.state.facet(EditorState.readOnly)) return
+
+      const nextName = rawName.trim()
       if (!nextName || nextName === identifier.text || !/^[A-Za-z_$][\w$]*$/.test(nextName)) return
 
       if (pathRef.current) {
@@ -1068,46 +1272,6 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
       selectAllOccurrences(word)
     }
 
-    const selectNextIdentifierOccurrence = (word: Nullable<WorkbenchIdentifierRange>): void => {
-      const view = viewRef.current
-      const identifier = word ?? getCurrentIdentifier()
-      if (!view || !identifier) return
-
-      setContextMenu(null)
-      if (view.state.selection.main.empty) {
-        view.dispatch({ selection: { anchor: identifier.from, head: identifier.to } })
-      }
-      selectNextOccurrence(view)
-      view.focus()
-    }
-
-    const toggleSelectedComment = (): void => {
-      const view = viewRef.current
-      if (!view || view.state.facet(EditorState.readOnly)) return
-
-      setContextMenu(null)
-      toggleComment(view)
-      view.focus()
-    }
-
-    const indentSelectionMore = (): void => {
-      const view = viewRef.current
-      if (!view || view.state.facet(EditorState.readOnly)) return
-
-      setContextMenu(null)
-      indentMore(view)
-      view.focus()
-    }
-
-    const indentSelectionLess = (): void => {
-      const view = viewRef.current
-      if (!view || view.state.facet(EditorState.readOnly)) return
-
-      setContextMenu(null)
-      indentLess(view)
-      view.focus()
-    }
-
     const formatDocument = async (): Promise<void> => {
       const view = viewRef.current
       if (!view || view.state.facet(EditorState.readOnly)) return
@@ -1180,24 +1344,6 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
       view.focus()
     }
 
-    const foldImportsNow = (): void => {
-      const view = viewRef.current
-      if (!view) return
-
-      setContextMenu(null)
-      foldImportBlock(view)
-      view.focus()
-    }
-
-    const unfoldAllNow = (): void => {
-      const view = viewRef.current
-      if (!view) return
-
-      setContextMenu(null)
-      unfoldAll(view)
-      view.focus()
-    }
-
     const openEditorContextMenu = (event: ReactMouseEvent<HTMLDivElement>): void => {
       const view = viewRef.current
       if (!view) return
@@ -1221,6 +1367,7 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
       ignoreMouseDown: (event) =>
         event.target instanceof Node && !!contextMenuRef.current?.contains(event.target),
     })
+    useBlockWheelScroll(contextMenuRef, isPresent(contextMenu))
 
     useEffect(() => {
       const refreshDownloadedLanguagePlugins = (): void => {
@@ -1336,7 +1483,7 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
           key: 'Shift-F6',
           preventDefault: true,
           run: () => {
-            void renameIdentifier(getCurrentIdentifier())
+            renameIdentifier(getCurrentIdentifier())
             return true
           },
         },
@@ -1517,6 +1664,7 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
             workbenchCodeMirrorLintTheme,
             diagnosticForegroundExtension,
           ]),
+          workbenchInlineCompletionExtension(inlineCompletionRuntime),
           workbenchEditorChromeTheme,
         ],
       })
@@ -1553,11 +1701,15 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
       const currentValue = view.state.doc.toString()
       if (currentValue === value) return
 
-      view.dispatch({
-        changes: { from: 0, to: currentValue.length, insert: value },
-        selection: preserveExternalValueSyncSelection(view, value.length),
-        annotations: externalValueSync.of(true),
-      })
+      view.dispatch(
+        buildWorkbenchExternalValueSyncTransaction({
+          state: view.state,
+          value,
+          selection: preserveExternalValueSyncSelection(view, value.length),
+          annotations: externalValueSync.of(true),
+        })
+      )
+      forceLinting(view)
       emitCursorPosition(view, callbacksRef.current.onCursorPositionChange)
     }, [value])
 
@@ -1640,15 +1792,20 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
           data-language-plugin={languageSupport.plugin?.id}
           onContextMenu={openEditorContextMenu}
         />
-        {contextMenu ? (
+        {!!contextMenu && (
           <div
             ref={contextMenuRef}
             className={styles.editorContextMenu}
             style={{ left: contextMenu.x, top: contextMenu.y }}
             role="menu"
           >
-            <button type="button" role="menuitem" onClick={openCompletionMenu}>
-              {t('workbench.editorContextCompletion')}
+            <button
+              type="button"
+              role="menuitem"
+              disabled={!contextMenu.word || readOnly || disabled}
+              onClick={() => renameIdentifier(contextMenu.word)}
+            >
+              {t('workbench.editorContextRenameSymbol')}
             </button>
             <button
               type="button"
@@ -1658,40 +1815,7 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
             >
               {t('workbench.editorContextGoToDefinition')}
             </button>
-            <button
-              type="button"
-              role="menuitem"
-              disabled={!contextMenu.word || readOnly || disabled}
-              onClick={() => void renameIdentifier(contextMenu.word)}
-            >
-              {t('workbench.editorContextRenameSymbol')}
-            </button>
             <div className={styles.editorContextMenuDivider} />
-            <button
-              type="button"
-              role="menuitem"
-              disabled={!contextMenu.word}
-              onClick={() => selectNextIdentifierOccurrence(contextMenu.word)}
-            >
-              {t('workbench.editorContextSelectNextOccurrence')}
-            </button>
-            <button
-              type="button"
-              role="menuitem"
-              disabled={!contextMenu.word}
-              onClick={() => void selectReferenceOccurrences(contextMenu.word)}
-            >
-              {t('workbench.editorContextFindUsages')}
-            </button>
-            <div className={styles.editorContextMenuDivider} />
-            <button
-              type="button"
-              role="menuitem"
-              disabled={readOnly || disabled}
-              onClick={toggleSelectedComment}
-            >
-              {t('workbench.editorContextToggleComment')}
-            </button>
             <button
               type="button"
               role="menuitem"
@@ -1700,31 +1824,77 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
             >
               {t('workbench.editorContextFormatDocument')}
             </button>
-            <button
-              type="button"
-              role="menuitem"
-              disabled={readOnly || disabled}
-              onClick={indentSelectionMore}
-            >
-              {t('workbench.editorContextIndent')}
-            </button>
-            <button
-              type="button"
-              role="menuitem"
-              disabled={readOnly || disabled}
-              onClick={indentSelectionLess}
-            >
-              {t('workbench.editorContextUnindent')}
-            </button>
+            {isRunnableEditorPath(path) && (
+              <button
+                type="button"
+                role="menuitem"
+                disabled={!path || !onRunPackageScript}
+                onClick={runCurrentFile}
+              >
+                {t('workbench.editorContextRun')}
+              </button>
+            )}
+            {isTypeScriptEditorPath(path) && (
+              <button
+                type="button"
+                role="menuitem"
+                disabled={!path || !onRunPackageScript}
+                onClick={compileCurrentFile}
+              >
+                {t('workbench.editorContextCompile')}
+              </button>
+            )}
             <div className={styles.editorContextMenuDivider} />
-            <button type="button" role="menuitem" onClick={foldImportsNow}>
-              {t('workbench.editorContextFoldImports')}
+            <button
+              type="button"
+              role="menuitem"
+              disabled={!path}
+              onClick={openLocalHistory}
+            >
+              {t('workbench.editorContextLocalHistory')}
             </button>
-            <button type="button" role="menuitem" onClick={unfoldAllNow}>
-              {t('workbench.editorContextUnfoldAll')}
+            <button
+              type="button"
+              role="menuitem"
+              disabled={!path || !sessionId}
+              onClick={openGitHistory}
+            >
+              {t('workbench.editorContextGitHistory')}
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              disabled={!path}
+              onClick={commentToChat}
+            >
+              {t('workbench.editorContextComment')}
             </button>
           </div>
-        ) : null}
+        )!(isGitHistoryOpen && path) && (
+          <FileGitHistoryPanel
+            sessionId={sessionId ?? null}
+            projectRoot={projectRoot}
+            path={path}
+            onClose={() => setIsGitHistoryOpen(false)}
+          />
+        )}
+        {!!(isLocalHistoryOpen && path) && (
+          <FileLocalHistoryPanel
+            projectRoot={projectRoot}
+            path={path}
+            onRestore={restoreLocalHistorySnapshot}
+            onClose={() => setIsLocalHistoryOpen(false)}
+          />
+        )}
+        {!!renamePopup && (
+          <RenameInputPopup
+            initial={renamePopup.identifier.text}
+            left={renamePopup.left}
+            top={renamePopup.top}
+            onSubmit={(value) => void commitRename(renamePopup.identifier, value)}
+            onCancel={() => setRenamePopup(null)}
+          />
+        )}
       </>
     )
   }

@@ -29,14 +29,14 @@ export function ContextOSRecordCard({
     <div className={styles.recordCard}>
       <div className={styles.recordHeader}>
         <Text className={styles.recordTitle}>{title}</Text>
-        {badge ? <Text className={styles.recordBadge}>{badge}</Text> : null}
+        {!!badge && <Text className={styles.recordBadge}>{badge}</Text>}
       </div>
-      {meta ? <Text className={styles.recordMeta}>{meta}</Text> : null}
-      {path ? <Text className={styles.recordPath}>{path}</Text> : null}
-      {summary ? <Text className={styles.recordSummary}>{summary}</Text> : null}
-      {excerpt ? <pre className={styles.recordExcerpt}>{excerpt}</pre> : null}
+      {!!meta && <Text className={styles.recordMeta}>{meta}</Text>}
+      {!!path && <Text className={styles.recordPath}>{path}</Text>}
+      {!!summary && <Text className={styles.recordSummary}>{summary}</Text>}
+      {!!excerpt && <pre className={styles.recordExcerpt}>{excerpt}</pre>}
       {children}
-      {actions ? <div className={styles.actionRow}>{actions}</div> : null}
+      {!!actions && <div className={styles.actionRow}>{actions}</div>}
     </div>
   )
 }

@@ -96,7 +96,7 @@ export function InviteGate({ children }: { children: ReactNode }): ReactElement 
             spellCheck={false}
             aria-label="邀请码"
           />
-          {error ? <div className={styles.error}>{error}</div> : null}
+          {!!error && <div className={styles.error}>{error}</div>}
           <Button type="submit" disabled={submitting || code.trim().length === 0}>
             {submitting ? '校验中…' : '激活'}
           </Button>

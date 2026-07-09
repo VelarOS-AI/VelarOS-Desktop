@@ -2,6 +2,7 @@
 
 .root {
   @apply fixed left-0 top-0 z-20 flex h-full flex-col overflow-hidden border-r;
+  --shell-sidebar-active-ink: #000;
   background: var(--shell-sidebar-bg);
   border-color: var(--shell-sidebar-border);
   box-shadow: var(--shell-sidebar-shadow);
@@ -285,6 +286,10 @@ button.navItem.collapsed {
   background: transparent;
 }
 
+.sessionFolderHeader[data-active='true'] {
+  color: var(--shell-sidebar-active-ink);
+}
+
 .sessionFolderGroup[data-dragging='true'] .sessionFolderHeader {
   @apply text-foreground;
   background: var(--shell-sidebar-hover-bg);
@@ -428,9 +433,20 @@ button.sessionFolderMain {
   color: var(--foreground);
 }
 
+.sessionFolderHeader[data-active='true'] button.sessionFolderMain,
+.sessionFolderHeader[data-active='true'] .sessionFolderMain svg,
+.sessionFolderHeader[data-active='true'] .sessionFolderTitle,
+.sessionFolderHeader[data-active='true'] .sidebarMarqueeTitleText {
+  color: var(--shell-sidebar-active-ink);
+}
+
 .sessionFolderCount {
   @apply shrink-0 text-[10px] tabular-nums text-muted-foreground/70;
   margin-inline: 3px 2px;
+}
+
+.sessionFolderHeader[data-active='true'] .sessionFolderCount {
+  color: var(--shell-sidebar-active-ink);
 }
 
 /* 目录操作收进 .sessionFolderControls，默认不占标题宽度。 */
@@ -599,6 +615,16 @@ button.sessionMain {
   color: var(--muted-foreground);
 }
 
+.sessionItemActive .sessionWorkspaceIcon {
+  color: var(--shell-sidebar-active-ink);
+}
+
+.sessionItemActive .sessionTitle,
+.sessionItemActive .sessionTitleText,
+.sessionItemActive .sidebarMarqueeTitleText {
+  color: var(--shell-sidebar-active-ink);
+}
+
 .sessionWorkspaceIconRunning {
   color: var(--status-green);
 }
@@ -746,6 +772,7 @@ button.sessionActionDanger:hover {
 }
 
 .sidebarMarqueeTitleText {
+  color: inherit;
   display: inline-block;
   min-width: 0;
   max-width: 100%;

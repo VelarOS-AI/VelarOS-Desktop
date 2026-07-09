@@ -11,6 +11,7 @@ import {
   usesWorkbenchBuiltinLanguageService,
   usesWorkbenchTypeScriptLanguageService,
 } from '@/features/workbench/models/editor/workbenchCodeMirrorLanguageService'
+import { omitWorkbenchPendingDiagnostics } from '@/features/workbench/models/editor/workbenchLanguageServiceInsightsModel'
 import {
   getWorkbenchLanguageServiceDiagnostics,
   getWorkbenchLanguageServiceDocumentSymbols,
@@ -19,10 +20,11 @@ import { fileLanguage } from '@/features/workbench/models/shared/workbenchUtils'
 import type { WorkbenchOpenEditorTab } from '@/features/workbench/types/workbenchTypes'
 
 const MAX_DIAGNOSTIC_TABS = 8
-const DIAGNOSTIC_DEBOUNCE_MS = 1600
+const DIAGNOSTIC_DEBOUNCE_MS = 700
 
 export interface WorkbenchLanguageServiceInsights {
   diagnosticsByPath: ReadonlyMap<string, readonly WorkbenchLanguageServiceDiagnostic[]>
+  diagnosticsPendingPaths: ReadonlySet<string>
   documentSymbols: readonly WorkbenchLanguageServiceDocumentSymbol[]
 }
 
@@ -40,6 +42,9 @@ export function useWorkbenchLanguageServiceInsights({
   const [diagnosticsByPath, setDiagnosticsByPath] = useState<
     ReadonlyMap<string, readonly WorkbenchLanguageServiceDiagnostic[]>
   >(() => new Map())
+  const [diagnosticsPendingPaths, setDiagnosticsPendingPaths] = useState<ReadonlySet<string>>(
+    () => new Set()
+  )
   const [documentSymbols, setDocumentSymbols] = useState<
     readonly WorkbenchLanguageServiceDocumentSymbol[]
   >([])
@@ -54,25 +59,47 @@ export function useWorkbenchLanguageServiceInsights({
         .slice(0, MAX_DIAGNOSTIC_TABS),
     [openTabs]
   )
+  const diagnosticScheduleKey = useMemo(
+    () =>
+      diagnosticTargets
+        .map((tab) => {
+          const content = tab.path === selectedFilePath ? editorContent : tab.content
+
+          return `${tab.path}\u001f${content}`
+        })
+        .join('\u001e'),
+    [diagnosticTargets, editorContent, selectedFilePath]
+  )
 
   useEffect(() => {
     const root = contextRef.current.projectRoot
     if (!root || diagnosticTargets.isEmpty) {
       setDiagnosticsByPath(new Map())
+      setDiagnosticsPendingPaths(new Set())
       return undefined
     }
 
     const generation = ++diagnosticGenerationRef.current
+    const pendingPaths = new Set(diagnosticTargets.map((tab) => tab.path))
+    setDiagnosticsPendingPaths(pendingPaths)
+    setDiagnosticsByPath((current) => omitWorkbenchPendingDiagnostics(current, pendingPaths))
+
     const timer = setTimeout(() => {
       void (async () => {
         const nextDiagnostics = new Map<string, readonly WorkbenchLanguageServiceDiagnostic[]>()
 
+        // Inject the active file's live buffer into the shared open-files overlay so that
+        // other tabs see the just-edited dependency instead of a stale tab snapshot — this
+        // clears cross-file errors that were already fixed in the active editor.
+        const activePath = contextRef.current.selectedFilePath
+        const activeContent = contextRef.current.editorContent
+        const openTabsWithLiveContent = contextRef.current.openTabs.map((tab) =>
+          tab.path === activePath ? { ...tab, content: activeContent } : tab
+        )
+
         await Promise.all(
           diagnosticTargets.map(async (tab) => {
-            const content =
-              tab.path === contextRef.current.selectedFilePath
-                ? contextRef.current.editorContent
-                : tab.content
+            const content = tab.path === activePath ? activeContent : tab.content
 
             const result = await getWorkbenchLanguageServiceDiagnostics({
               ...buildWorkbenchLanguageServiceRequestBase({
@@ -80,7 +107,7 @@ export function useWorkbenchLanguageServiceInsights({
                 path: tab.path,
                 language: fileLanguage(tab.path),
                 content,
-                openTabs: contextRef.current.openTabs,
+                openTabs: openTabsWithLiveContent,
               }),
             })
 
@@ -94,11 +121,12 @@ export function useWorkbenchLanguageServiceInsights({
 
         if (generation !== diagnosticGenerationRef.current) return
         setDiagnosticsByPath(nextDiagnostics)
+        setDiagnosticsPendingPaths(new Set())
       })()
     }, DIAGNOSTIC_DEBOUNCE_MS)
 
     return () => clearTimeout(timer)
-  }, [contextRef, diagnosticTargets])
+  }, [contextRef, diagnosticScheduleKey, diagnosticTargets])
 
   useEffect(() => {
     const root = contextRef.current.projectRoot
@@ -129,5 +157,5 @@ export function useWorkbenchLanguageServiceInsights({
     return () => clearTimeout(timer)
   }, [contextRef, editorContent, selectedFilePath])
 
-  return { diagnosticsByPath, documentSymbols }
+  return { diagnosticsByPath, diagnosticsPendingPaths, documentSymbols }
 }

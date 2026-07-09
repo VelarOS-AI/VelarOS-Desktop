@@ -37,19 +37,19 @@ export function DebugSectionAccordion({
       >
         <span className={styles.sectionTitleRow}>
           <span className={styles.sectionTitle}>{title}</span>
-          {badgeLabel ? <span className={styles.sectionBadge}>{badgeLabel}</span> : null}
+          {!!badgeLabel && <span className={styles.sectionBadge}>{badgeLabel}</span>}
         </span>
         <CaretDownIcon
           size={14}
           className={`${styles.sectionCaret} ${collapsed ? styles.sectionCaretCollapsed : ''}`}
         />
       </button>
-      {!collapsed ? <div className={styles.sectionBody}>{children}</div> : null}
-      {collapsed ? (
+      {!collapsed && <div className={styles.sectionBody}>{children}</div>}
+      {collapsed && (
         <Paragraph spacing="none" className={styles.sectionCollapsedHint} aria-hidden>
           {title}
         </Paragraph>
-      ) : null}
+      )}
     </section>
   )
 }

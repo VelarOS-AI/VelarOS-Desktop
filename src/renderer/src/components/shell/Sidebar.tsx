@@ -15,6 +15,7 @@ import { useSidebarSessionState } from '@hooks/useSidebarSessionState'
 import { resolveSidebarNewSessionKind } from '@utils/app/sidebarNewSession.utils'
 import {
   isSidebarCrewAgentRunGroupCancellable,
+  isSidebarSessionFolderGroupVisibleInGlobalPane,
   resolveActiveSidebarCrewAgentRunGroups,
   resolveSidebarSessionPane,
 } from '@utils/app/sidebarSessionPane.utils'
@@ -179,7 +180,8 @@ export function Sidebar({ control }: SidebarProps): ReactElement {
   })
   // folder 分组按当前页 session 类型过滤（chat / dev 各自的 folder）。
   const paneFolderGroups = chatSessionList.folderGroups.filter(
-    (group) => group.kind === sessionPane.mode && !group.surfaceScope
+    (group) =>
+      group.kind === sessionPane.mode && isSidebarSessionFolderGroupVisibleInGlobalPane(group)
   )
   const paneSessionMemberIds = new Set(
     paneFolderGroups.flatMap((group) => group.members.map((member) => member.memberSessionId))
@@ -253,7 +255,7 @@ export function Sidebar({ control }: SidebarProps): ReactElement {
           }}
         />
 
-        {sessionPane.visible && activeSessionKind ? (
+        {!!(sessionPane.visible && activeSessionKind) && (
           <>
             <Divider className={styles.sectionDivider} />
 
@@ -272,7 +274,7 @@ export function Sidebar({ control }: SidebarProps): ReactElement {
                 onToggleSidebar,
               }}
             />
-            {!collapsed && !crewAgentRunGroups.isEmpty ? (
+            {!collapsed && !crewAgentRunGroups.isEmpty && (
               <section className={styles.crewLaneSection} aria-label="Workspace lanes">
                 <Text className={styles.crewLaneHeader}>Workspace lanes</Text>
                 <ul className={styles.crewLaneList}>
@@ -283,12 +285,10 @@ export function Sidebar({ control }: SidebarProps): ReactElement {
                     const statusClass = cx(
                       'crewLaneStatusDot',
                       latestRun.runStatus === 'running' ? 'crewLaneStatusRunning' : '',
-                      latestRun.runStatus === 'blocked' ||
-                        latestRun.runStatus === 'awaiting-input'
+                      latestRun.runStatus === 'blocked' || latestRun.runStatus === 'awaiting-input'
                         ? 'crewLaneStatusBlocked'
                         : '',
-                      latestRun.runStatus === 'failed' ||
-                        latestRun.runStatus === 'interrupted'
+                      latestRun.runStatus === 'failed' || latestRun.runStatus === 'interrupted'
                         ? 'crewLaneStatusFailed'
                         : '',
                       latestRun.runStatus === 'completed' ? 'crewLaneStatusCompleted' : ''
@@ -304,13 +304,10 @@ export function Sidebar({ control }: SidebarProps): ReactElement {
                           aria-label={`Inspect workspace lane ${latestRun.title}`}
                           title={`Inspect workspace lane ${latestRun.title}`}
                           onClick={() => {
-                            selectWorkspaceCrewDebugScopeForSession(
-                              group.parentCrewSessionId,
-                              {
-                                kind: 'instance',
-                                instanceId: group.instanceId,
-                              }
-                            )
+                            selectWorkspaceCrewDebugScopeForSession(group.parentCrewSessionId, {
+                              kind: 'instance',
+                              instanceId: group.instanceId,
+                            })
                             onOpenChatDebugPanel?.()
                           }}
                         >
@@ -322,7 +319,7 @@ export function Sidebar({ control }: SidebarProps): ReactElement {
                             </Text>
                           </div>
                         </button>
-                        {cancellable ? (
+                        {!!cancellable && (
                           <button
                             type="button"
                             className={styles.crewLaneCancelButton}
@@ -340,15 +337,15 @@ export function Sidebar({ control }: SidebarProps): ReactElement {
                           >
                             <StopIcon size={12} />
                           </button>
-                        ) : null}
+                        )}
                       </li>
                     )
                   })}
                 </ul>
               </section>
-            ) : null}
+            )}
           </>
-        ) : null}
+        )}
       </Stack>
     </aside>
   )

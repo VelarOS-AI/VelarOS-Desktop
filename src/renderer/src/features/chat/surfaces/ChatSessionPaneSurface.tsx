@@ -156,11 +156,11 @@ export function ChatSessionPaneSurface({
 }: ChatSessionPaneSurfaceProps): ReactElement {
   const toolRenderCapabilities = useMemo(() => createLiveChatToolRenderCapabilities(), [])
   const composerMounted = useDeferredComposerMount(!isLanding && !conversation.messages.isEmpty)
-  const composer = composerMounted ? (
+  const composer = !!composerMounted && (
     <Suspense fallback={null}>
       <LazyChatComposer control={composerControl} density={composerDensity} />
     </Suspense>
-  ) : null
+  )
 
   return (
     <ChatToolRenderCapabilitiesProvider value={toolRenderCapabilities}>

@@ -68,6 +68,7 @@ export interface WorkbenchEmbeddedEditorPanelModel {
   workbenchEditor: WorkbenchEditorSurfaceBundle
   gitDecorations: WorkbenchGitDecorationMap
   selectedFileDiagnostics: readonly WorkbenchLanguageServiceDiagnostic[]
+  isSelectedFileDiagnosticsPending: boolean
   tabs: WorkbenchEditorPanelTabsProps
   diff: WorkbenchEditorPanelDiffProps
   workspace: WorkbenchEditorPanelWorkspaceProps

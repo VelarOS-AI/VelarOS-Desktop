@@ -71,6 +71,10 @@ type MessageContentBlockRenderContext = {
     text: string
   }) => Promise<void>
   streamingTextRevealSegmentKey?: string
+  onStreamingTextRevealStateChange?: (request: {
+    segmentKey: string
+    isComplete: boolean
+  }) => void
   streamingThinkingSegmentKey?: string
   onStreamingThinkingRevealStateChange?: (request: {
     segmentKey: string
@@ -106,6 +110,10 @@ interface MessageContentBlockProps {
     text: string
   }) => Promise<void>
   streamingTextRevealSegmentKey?: string
+  onStreamingTextRevealStateChange?: (request: {
+    segmentKey: string
+    isComplete: boolean
+  }) => void
   streamingThinkingSegmentKey?: string
   onStreamingThinkingRevealStateChange?: (request: {
     segmentKey: string
@@ -307,6 +315,7 @@ function MessageContentBlockInner({
   onScheduledTaskProposalConsumed,
   onTranslateThinkingBlock,
   streamingTextRevealSegmentKey,
+  onStreamingTextRevealStateChange,
   streamingThinkingSegmentKey,
   onStreamingThinkingRevealStateChange,
 }: MessageContentBlockProps): Nullable<ReactElement> {
@@ -356,10 +365,12 @@ function MessageContentBlockInner({
           block={block}
           animateText={isStreaming && animateStreamingText}
           revealKey={streamingTextRevealKey}
+          streamingRevealSegmentKey={streamingTextRevealSegmentKey}
           tailMarker={!isStreaming && runMarker ? runMarker : null}
           formatPathForDisplay={formatPathForDisplay}
           onOpenBrowserLink={onOpenBrowserLink}
           onOpenWorkspacePath={onOpenWorkspacePath}
+          onStreamingTextRevealStateChange={onStreamingTextRevealStateChange}
         />
       </Suspense>
     )
@@ -386,9 +397,9 @@ function areTextBlockPropsEqual(
     prev.formatPathForDisplay === next.formatPathForDisplay &&
     prev.onOpenBrowserLink === next.onOpenBrowserLink &&
     prev.onOpenWorkspacePath === next.onOpenWorkspacePath &&
+    prev.streamingTextRevealSegmentKey === next.streamingTextRevealSegmentKey &&
+    prev.onStreamingTextRevealStateChange === next.onStreamingTextRevealStateChange &&
     (!prev.isStreaming || prev.animateStreamingText === next.animateStreamingText) &&
-    (!prev.isStreaming ||
-      prev.streamingTextRevealSegmentKey === next.streamingTextRevealSegmentKey) &&
     (prev.isStreaming || areRunMarkersEqual(prev.runMarker, next.runMarker))
   )
 }

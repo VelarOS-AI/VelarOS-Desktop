@@ -138,7 +138,7 @@ function ChatPage({
     }
     workspace.clearActiveSessionSelection()
   })
-  const browserStageToolbarSlot = isBrowserLayoutActive ? (
+  const browserStageToolbarSlot = isBrowserLayoutActive && (
     <>
       <BrowserElementPickerButton
         stage={browserWorkspace.stage}
@@ -151,7 +151,7 @@ function ChatPage({
         disabled={execution.isWorkspaceMutating}
       />
     </>
-  ) : null
+  )
 
   const chatPaneVariant = isBrowserLayoutActive ? 'side' : 'default'
   const [requestedWorkspacePath, setRequestedWorkspacePath] = useState<Nullable<string>>(null)
@@ -339,6 +339,7 @@ function ChatPage({
         messages={conversation.conversationState.messages}
         open={commandConsoleOpen}
         sessionId={session.id}
+        sessionRootPath={session.rootPath}
         onOpenChange={setCommandConsoleOpen}
       />
       <ChatBrowserStageSurface

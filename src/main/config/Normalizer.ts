@@ -442,7 +442,8 @@ class ConfigNormalizer {
     const fallback = DefaultSystemConfig.memoryEmbedding.provider
     if (!raw) return { provider: fallback, model }
 
-    if (raw === 'auto' || raw === 'chat-config') return { provider: fallback, model }
+    if (raw === 'auto') return { provider: 'auto', model }
+    if (raw === 'chat-config') return { provider: 'auto', model }
 
     if (KnownProviderIds.has(raw as ChatProviderId))
       return { provider: raw as ChatProviderId, model }

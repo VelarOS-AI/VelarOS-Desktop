@@ -69,8 +69,8 @@ export const SearchResultToolRender = memo(function SearchResultToolRender({
         <RichOutputRunningPlaceholder label={t('chat.richSearchRunning')} />
       ) : (
         <>
-          {answer ? <RichOutputAnswerText>{answer}</RichOutputAnswerText> : null}
-          {message ? <RichOutputMutedText>{message}</RichOutputMutedText> : null}
+          {!!answer && <RichOutputAnswerText>{answer}</RichOutputAnswerText>}
+          {!!message && <RichOutputMutedText>{message}</RichOutputMutedText>}
           {results.length ? (
             <div className={styles.resultList}>
               {results.map((item, index) => (
@@ -88,20 +88,20 @@ export const SearchResultToolRender = memo(function SearchResultToolRender({
                   <span className={styles.searchMeta}>
                     <MagnifyingGlassIcon size={12} />
                     <Text>{getUrlHost(item.url) ?? t('chat.richSearchSource')}</Text>
-                    {item.sourceId ? (
+                    {!!item.sourceId && (
                       <code className={styles.inlineCode}>{item.sourceId}</code>
-                    ) : null}
+                    )}
                   </span>
                   <Text className={styles.itemTitle}>{item.title}</Text>
-                  {item.content ? (
+                  {!!item.content && (
                     <Text className={styles.itemDescription}>{item.content}</Text>
-                  ) : null}
+                  )}
                 </Button>
               ))}
             </div>
-          ) : !answer && !message ? (
+          ) : (!answer && !message) && (
             <RichOutputMutedText>{t('chat.richNoResults')}</RichOutputMutedText>
-          ) : null}
+          )}
         </>
       )}
     </RichToolOutputCard>

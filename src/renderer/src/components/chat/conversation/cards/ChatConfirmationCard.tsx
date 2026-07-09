@@ -151,9 +151,9 @@ function ChatConfirmationCardInner({
     const installTitle = (
       <div className={styles.installTitleLine}>
         <span>{t('systemToolInstall.requestTitle')}</span>
-        {installDetail.installCommand ? (
+        {!!installDetail.installCommand && (
           <code className={styles.installCommand}>{installDetail.installCommand}</code>
-        ) : null}
+        )}
       </div>
     )
 
@@ -210,9 +210,9 @@ function ChatConfirmationCardInner({
           </div>
         ) : (
           <div className={styles.installDetailRow}>
-            {installExplanation ? (
+            {!!installExplanation && (
               <div className={styles.installExplanation}>{installExplanation}</div>
-            ) : null}
+            )}
           </div>
         )}
       </ActionCard>
@@ -226,7 +226,7 @@ function ChatConfirmationCardInner({
         <div className={styles.description} title={confirmationDescription}>
           {confirmationDescription}
         </div>
-        {isRejecting ? (
+        {isRejecting && (
           <div className={styles.rejectPanel}>
             <Label className={styles.rejectLabel} htmlFor="confirmation-rejection-message">
               {t('confirmation.optionalNote')}
@@ -254,9 +254,9 @@ function ChatConfirmationCardInner({
               </Button>
             </Inline>
           </div>
-        ) : null}
+        )}
       </div>
-      {isRejecting ? null : (
+      {!isRejecting && (
         <Inline className={styles.actions} gap="xs" justify="end">
           <Button
             size="sm"

@@ -6,7 +6,9 @@ import {
   getDefaultProviderRuntimeConfig,
   getModelProviderManifest,
   getResolvedProviderModel,
+  getVisibleProviderModels,
 } from '@velaros/core/constants/chat'
+import { getAirJellyModelLabel } from '@velaros/core/constants/modelCatalog'
 import type { Result } from '@velaros/core/result'
 import type {
   AgentProviderRuntimeConfig,
@@ -127,6 +129,7 @@ function resolveRuntimeDefaultModel(
 function appendModelOption(
   options: ProviderSuggestedModelOption[],
   seen: Set<string>,
+  provider: ChatProviderId,
   value: string,
   label?: string
 ): void {
@@ -136,7 +139,7 @@ function appendModelOption(
   seen.add(trimmed)
   options.push({
     value: trimmed,
-    label: label?.trim() || trimmed,
+    label: label?.trim() || (provider === 'airjelly' ? getAirJellyModelLabel(trimmed) : trimmed),
   })
 }
 
@@ -161,12 +164,18 @@ export function buildProviderSuggestedModelOptions({
   const options: ProviderSuggestedModelOption[] = []
   const seen = new Set<string>()
 
-  appendModelOption(options, seen, currentModel)
+  appendModelOption(options, seen, provider, currentModel)
+
+  getVisibleProviderModels(provider, getModelProviderManifest(provider).modelSuggestions).forEach(
+    (model) => {
+      appendModelOption(options, seen, provider, model)
+    }
+  )
 
   if (catalog?.provider !== provider) return options
 
   catalog.models.forEach((entry) => {
-    appendModelOption(options, seen, entry.id, entry.label)
+    appendModelOption(options, seen, provider, entry.id, entry.label)
   })
 
   return options
@@ -218,6 +227,7 @@ export function getCachedProviderModelCatalog({
   if (!entry) return null
   if (entry.signature !== signature) return null
   if (entry.catalog.provider !== provider) return null
+  if (entry.catalog.source !== 'remote') return null
   if (entry.catalog.models.isEmpty || isPresent(entry.catalog.error)) return null
   if (now - entry.cachedAt >= ProviderModelCatalogCacheTtlMs) return null
 
@@ -264,6 +274,7 @@ function rememberProviderModelCatalog(
   signature: string,
   catalog: ProviderModelCatalog
 ): void {
+  if (catalog.source !== 'remote') return
   if (catalog.models.isEmpty || isPresent(catalog.error)) return
 
   providerModelCatalogCacheStore.update((cache) =>

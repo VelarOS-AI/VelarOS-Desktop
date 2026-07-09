@@ -37,6 +37,8 @@ export const StoragePaths = {
   AGENTS_DIR: 'agents',
   /** 注意力路由回放记录目录（每个会话一个 JSONL，供 context:replay / context:benchmark 消费）。 */
   CONTEXT_REPLAYS_DIR: 'context-replays',
+  /** 工作台本地历史快照根目录（按 项目根+文件路径 哈希分桶，每桶 index.json + <id>.snap）。 */
+  WORKBENCH_LOCAL_HISTORY_DIR: 'workbench-local-history',
 } as const
 
 /**

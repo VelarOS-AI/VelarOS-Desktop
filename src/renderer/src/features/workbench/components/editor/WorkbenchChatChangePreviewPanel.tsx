@@ -162,7 +162,7 @@ export function WorkbenchChatChangePreviewPanel({
                 <div
                   key={getWorkbenchGitChangeItemKey(item)}
                   className={styles.aiChangePreviewRow}
-                  data-active={isSameWorkbenchGitChangeItem(activeItem, item) ? 'true' : 'false'}
+                  data-active={isSameWorkbenchGitChangeItem(activeItem, item)}
                   data-change-action={action}
                   role="button"
                   tabIndex={0}

@@ -196,19 +196,19 @@ function MemoryRecordListImpl({
         const titleAttr = optionalWhenLazy((!tooltipLines.isEmpty), () => tooltipLines.join('\n'))
         return (
           <div className={styles.cellSourceStack} title={titleAttr}>
-            {rec ? (
+            {!!rec && (
               <span className={cx("cellSourceLine", "cellSourceLineStrong")}>
                 {rec}
               </span>
-            ) : null}
-            {ws ? (
+            )}
+            {!!ws && (
               <span
                 className={cx("cellSourceLine", rec ? "cellSourceLineMuted" : "cellSourceLineStrong")}
                 title={item.sourceWorkspaceTitle as string}
               >
                 {ws}
               </span>
-            ) : null}
+            )}
           </div>
         )
       },

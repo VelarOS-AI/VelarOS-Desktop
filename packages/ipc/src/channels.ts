@@ -157,6 +157,7 @@ export enum IpcChannel {
   Workbench_RenameEntry = 'workbench:rename-entry',
   Workbench_MoveEntry = 'workbench:move-entry',
   Workbench_DeleteEntry = 'workbench:delete-entry',
+  Workbench_RestoreDeletedEntry = 'workbench:restore-deleted-entry',
   Workbench_SearchEntries = 'workbench:search-entries',
   Workbench_SearchContent = 'workbench:search-content',
   Workbench_ResolveLanguageService = 'workbench:resolve-language-service',
@@ -177,6 +178,9 @@ export enum IpcChannel {
   Workbench_StopTerminalSession = 'workbench:stop-terminal-session',
   Workbench_TerminalOutput = 'workbench:terminal-output',
   Workbench_ReportAgentWorkspaceSignals = 'workbench:report-agent-workspace-signals',
+  Workbench_GetInlineCompletion = 'workbench:get-inline-completion',
+  Workbench_ListLocalHistory = 'workbench:list-local-history',
+  Workbench_ReadLocalHistorySnapshot = 'workbench:read-local-history-snapshot',
 
   // Models
   Model_ListProviderModels = 'model:list-provider-models',
@@ -210,6 +214,10 @@ export enum IpcChannel {
   System_RelaunchApp = 'system:relaunch-app',
   System_OpenMicrophoneSettings = 'system:open-microphone-settings',
   System_RequestNotificationPermission = 'system:request-notification-permission',
+  System_GetScreenRecordingPermissionStatus = 'system:get-screen-recording-permission-status',
+  System_RequestScreenRecordingPermission = 'system:request-screen-recording-permission',
+  System_GetAccessibilityPermissionStatus = 'system:get-accessibility-permission-status',
+  System_RequestAccessibilityPermission = 'system:request-accessibility-permission',
   System_ReadLocalAttachmentFile = 'system:read-local-attachment-file',
   System_WriteLocalAttachmentFile = 'system:write-local-attachment-file',
   System_OpenPath = 'system:open-path',

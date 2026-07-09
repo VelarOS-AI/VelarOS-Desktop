@@ -145,7 +145,7 @@ export function CodeInsightPanel({
 
   return (
     <section className={styles.toolWindowPanel}>
-      {hideHeader ? null : (
+      {!hideHeader && (
         <div className={styles.toolWindowHeader}>
           <div className={styles.toolWindowTitleGroup}>
             <WarningCircleIcon size={15} />
@@ -184,14 +184,14 @@ export function CodeInsightPanel({
                       <FileTypeIcon fileName={group.fileName} size={14} />
                     </span>
                     <span className={styles.problemFileName}>{group.fileName}</span>
-                    {group.directoryPath ? (
+                    {!!group.directoryPath && (
                       <span className={styles.problemFilePath}>{group.directoryPath}</span>
-                    ) : null}
+                    )}
                     <span className={styles.problemFileCount}>
                       {t('workbench.fileProblemCount', { count: group.problems.length })}
                     </span>
                   </button>
-                  {isCollapsed ? null : (
+                  {!isCollapsed && (
                     <div className={styles.problemFileRows}>
                       {group.problems.map((problem) => (
                         <button

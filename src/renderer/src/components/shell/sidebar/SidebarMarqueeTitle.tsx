@@ -144,7 +144,7 @@ export function SidebarMarqueeTitle({
         >
           {children ?? title}
         </span>
-        {marquee.overflowing ? (
+        {!!marquee.overflowing && (
           <>
             <span className={styles.sidebarMarqueeTitleGap} aria-hidden="true" />
             <span
@@ -154,7 +154,7 @@ export function SidebarMarqueeTitle({
               {children ?? title}
             </span>
           </>
-        ) : null}
+        )}
       </span>
     </span>
   )

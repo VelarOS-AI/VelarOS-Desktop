@@ -426,11 +426,15 @@
   gap: var(--ui-space-2);
   padding-inline: var(--ui-space-3);
   padding-block: var(--ui-space-2);
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   position: relative;
   overflow: visible;
   border-radius: var(--ui-radius-control);
   background: rgba(15, 23, 42, 0.04);
+}
+
+.velar-compact-tool-row:has(.velar-compact-tool-row-action-slot-overlay) {
+  padding-right: calc(var(--ui-space-3) + 28px);
 }
 
 .velar-compact-tool-row-detail-bubble {
@@ -444,8 +448,8 @@
   padding: 7px 9px;
   border-radius: 8px;
   border: 1px solid rgba(15, 23, 42, 0.12);
-  background: rgba(255, 255, 255, 0.98);
-  color: var(--foreground);
+  background: var(--popover);
+  color: var(--popover-foreground);
   box-shadow: 0 12px 32px rgba(15, 23, 42, 0.16);
   font-size: 11px;
   font-weight: var(--font-weight-medium);
@@ -510,21 +514,21 @@
 
 .velar-compact-tool-row-label {
   min-width: 0;
-  flex-shrink: 1;
-  overflow: visible;
+  flex: 0 1 auto;
+  overflow: hidden;
   font-size: 12px;
   font-weight: var(--font-weight-medium);
-  white-space: normal;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   color: var(--foreground);
   max-width: min(28rem, 48%);
   line-height: 1.35;
-  overflow-wrap: anywhere;
 }
 
 .velar-compact-tool-row-detail {
   display: block;
   min-width: 0;
-  flex: 1;
+  flex: 1 1 0;
   overflow: hidden;
   font-size: 12px;
   line-height: var(--ui-space-5);
@@ -534,7 +538,6 @@
   @supports (color: color-mix(in lab, red, red)) {
     color: color-mix(in oklab, var(--foreground) 80%, transparent);
   }
-  flex-basis: 12rem;
 }
 
 .velar-compact-tool-row-count {
@@ -590,10 +593,6 @@
 
 .velar-compact-tool-row:hover .velar-compact-tool-row-action-slot-overlay, .velar-compact-tool-row:focus-within .velar-compact-tool-row-action-slot-overlay {
   transform: translate(0, -50%);
-}
-
-.velar-compact-tool-row:hover:has(.velar-compact-tool-row-action-slot-overlay) .velar-compact-tool-row-count, .velar-compact-tool-row:focus-within:has(.velar-compact-tool-row-action-slot-overlay) .velar-compact-tool-row-count {
-  opacity: 0;
 }
 
 .velar-settings-section {
@@ -711,8 +710,12 @@
   justify-content: flex-end;
 }
 
-.velar-settings-row-control > [data-slot='select-trigger'], .velar-settings-row-control > [data-slot='input'], .velar-settings-row-control > [data-slot='textarea'], .velar-settings-row-control [data-slot='select-trigger'], .velar-settings-row-control [data-slot='input'], .velar-settings-row-control [data-slot='textarea'] {
+.velar-settings-row-control > [data-slot='select-trigger'], .velar-settings-row-control > [data-slot='input'], .velar-settings-row-control > [data-slot='textarea'], .velar-settings-row-control > [data-slot='text-select'], .velar-settings-row-control [data-slot='select-trigger'], .velar-settings-row-control [data-slot='input'], .velar-settings-row-control [data-slot='textarea'], .velar-settings-row-control [data-slot='text-select'] {
   width: var(--settings-row-control-width);
+}
+
+.velar-settings-row-control [data-slot='text-select'] [data-slot='input'] {
+  width: 100%;
 }
 
 .velar-settings-row-control > [data-slot='number-input'] {
@@ -729,7 +732,7 @@
     justify-content: flex-start;
   }
 
-  .velar-settings-row-control > [data-slot='select-trigger'], .velar-settings-row-control > [data-slot='input'], .velar-settings-row-control > [data-slot='textarea'], .velar-settings-row-control [data-slot='select-trigger'], .velar-settings-row-control [data-slot='input'], .velar-settings-row-control [data-slot='textarea'] {
+  .velar-settings-row-control > [data-slot='select-trigger'], .velar-settings-row-control > [data-slot='input'], .velar-settings-row-control > [data-slot='textarea'], .velar-settings-row-control > [data-slot='text-select'], .velar-settings-row-control [data-slot='select-trigger'], .velar-settings-row-control [data-slot='input'], .velar-settings-row-control [data-slot='textarea'], .velar-settings-row-control [data-slot='text-select'] {
     width: 100%;
   }
 

@@ -298,9 +298,9 @@ function MainApp(): ReactElement {
       }
     : null
 
-  const chatWorkspaceStageTopActions = isBrowserLayoutCapablePage ? (
+  const chatWorkspaceStageTopActions = isBrowserLayoutCapablePage && (
     <div id={ChatWorkspaceStageTopBarControlsId} className={styles.emptyTopBarControlsHost} />
-  ) : null
+  )
   const chatTopBarActions = optionalWhen(
     isBrowserLayoutCapablePage && !!chatTopBarSession,
     <Suspense fallback={null}>
@@ -414,14 +414,14 @@ function MainApp(): ReactElement {
               <Route path="*" element={<Navigate to={DefaultPagePath} replace />} />
             </Routes>
           )}
-          {pageTransitionKey > 0 ? (
+          {(pageTransitionKey > 0) && (
             <div
               key={pageTransitionKey}
               className={styles.pageTransitionSweep}
               data-testid="page-transition-sweep"
               aria-hidden="true"
             />
-          ) : null}
+          )}
         </div>
       </AppShell>
     </GlobalMessageProvider>

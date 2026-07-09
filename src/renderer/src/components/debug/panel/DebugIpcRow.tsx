@@ -66,7 +66,7 @@ export function DebugIpcRow({ entry, locale }: DebugIpcRowProps): ReactElement {
         </span>
       </button>
 
-      {expanded ? (
+      {expanded && (
         <div className={styles.networkDetail}>
           <IpcDetailSection title={t('debug.ipc.general')}>
             <dl className={styles.networkKvList}>
@@ -88,23 +88,23 @@ export function DebugIpcRow({ entry, locale }: DebugIpcRowProps): ReactElement {
                   {formatTraceTimestamp(entry.startedAt, locale)}
                 </dd>
               </div>
-              {entry.error ? (
+              {!!entry.error && (
                 <div className={styles.networkKvRow}>
                   <dt className={styles.networkKvKey}>{t('debug.network.error')}</dt>
                   <dd className={styles.networkKvValue}>{entry.error}</dd>
                 </div>
-              ) : null}
+              )}
             </dl>
           </IpcDetailSection>
 
-          {entry.argsPreview ? (
+          {!!entry.argsPreview && (
             <IpcDetailSection title={t('debug.ipc.args')}>
               <pre className={styles.networkBodyPreview}>
                 {entry.argsPreview}
                 {entry.argsTruncated ? `\n${t('debug.network.truncated')}` : ''}
               </pre>
             </IpcDetailSection>
-          ) : null}
+          )}
 
           {entry.resultPreview ? (
             <IpcDetailSection title={t('debug.ipc.result')}>
@@ -113,13 +113,12 @@ export function DebugIpcRow({ entry, locale }: DebugIpcRowProps): ReactElement {
                 {entry.resultTruncated ? `\n${t('debug.network.truncated')}` : ''}
               </pre>
             </IpcDetailSection>
-          ) : hasExpandableDetail && entry.ok && !entry.resultPreview ? (
+          ) : !!(hasExpandableDetail && entry.ok && !entry.resultPreview) && (
             <IpcDetailSection title={t('debug.ipc.result')}>
               <div className={styles.networkDetailEmpty}>—</div>
             </IpcDetailSection>
-          ) : null}
+          )}
         </div>
-      ) : null}
-    </div>
+      )v>
   )
 }

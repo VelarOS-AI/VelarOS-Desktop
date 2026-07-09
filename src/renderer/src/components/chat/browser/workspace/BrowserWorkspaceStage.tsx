@@ -195,13 +195,13 @@ export function BrowserWorkspaceStage({
 
   return (
     <section className={styles.root} aria-label={t('browser.stageTitle')}>
-      {toolbarSlot ? <div className={styles.stageToolbar}>{toolbarSlot}</div> : null}
+      {!!toolbarSlot && <div className={styles.stageToolbar}>{toolbarSlot}</div>}
       <div className={styles.viewportShell}>
         <div
           ref={viewportRef}
           className={styles.viewportMount}
           style={viewportStyle}
-          data-fit-viewport={optionalWhenLazy(shouldFitViewport, () => 'true')}
+          data-fit-viewport={shouldFitViewport}
         >
           {renderWebview && (
             <div className={styles.webviewFrame}>
@@ -211,7 +211,7 @@ export function BrowserWorkspaceStage({
                 partition={webviewPartition}
                 src="about:blank"
                 className={styles.webview}
-                data-loading={optionalWhenLazy(showLoading, () => 'true')}
+                data-loading={showLoading}
                 aria-busy={showLoading}
               />
             </div>

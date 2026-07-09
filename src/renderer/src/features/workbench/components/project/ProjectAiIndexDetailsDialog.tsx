@@ -164,12 +164,12 @@ export function ProjectAiIndexDetailsDialog({
               </div>
             ))}
           </dl>
-          {status?.error ? (
+          {!!status?.error && (
             <div className={styles.aiIndexDetailsError}>
               <strong>{t('workbench.aiIndexDetailsError')}</strong>
               <span>{status.error}</span>
             </div>
-          ) : null}
+          )}
         </div>
         <DialogFooter>
           <Button disabled={actionDisabled} onClick={onStartProjectAiIndex}>

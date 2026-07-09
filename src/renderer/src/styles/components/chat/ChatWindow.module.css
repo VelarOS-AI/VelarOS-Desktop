@@ -127,6 +127,8 @@
 
 .conversationBody {
   @apply relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden;
+  container-name: chat-conversation-body;
+  container-type: inline-size;
 }
 
 .noticeRow {
@@ -714,9 +716,13 @@
 }
 
 .inputDockInner {
-  @apply pointer-events-auto mx-auto w-full max-w-[48rem] px-4 pb-5 pt-10;
+  @apply pointer-events-none mx-auto w-full max-w-[48rem] px-4 pb-5 pt-10;
   will-change: opacity;
   animation: session-input-enter 380ms cubic-bezier(0.22, 1, 0.36, 1) 120ms both;
+}
+
+.inputDockSurface {
+  @apply pointer-events-auto w-full;
 }
 
 .inputDockInnerSide {

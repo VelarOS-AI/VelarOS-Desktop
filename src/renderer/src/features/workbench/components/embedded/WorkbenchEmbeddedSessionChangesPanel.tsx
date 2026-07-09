@@ -41,14 +41,14 @@ export function WorkbenchEmbeddedSessionChangesPanel({
         <div className={styles.panelTitleGroup}>
           <div className={styles.commitPanelTitleRow}>
             <span className={styles.panelTitle}>{t('workbench.sessionChangesToolWindow')}</span>
-            {entries.length > 0 ? (
+            {(entries.length > 0) && (
               <span
                 className={styles.commitPanelCountBadge}
                 title={t('workbench.sessionChangesFileCount', { count: entries.length })}
               >
                 {entries.length}
               </span>
-            ) : null}
+            )}
           </div>
         </div>
       </div>
@@ -70,7 +70,7 @@ export function WorkbenchEmbeddedSessionChangesPanel({
                       key={entry.key}
                       className={styles.commitFileRow}
                       data-git-tone={entry.created ? 'added' : 'modified'}
-                      data-active={selectedFilePath === entry.path ? 'true' : 'false'}
+                      data-active={selectedFilePath === entry.path}
                       title={entry.path}
                     >
                       <span className={styles.commitFileStatus}>{statusCode}</span>

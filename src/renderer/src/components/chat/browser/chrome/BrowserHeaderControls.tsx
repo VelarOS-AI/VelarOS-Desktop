@@ -370,7 +370,7 @@ function BrowserHeaderControlsInner({
       </Popover>
 
       <div className={styles.chromeActions}>
-        {onToggleArtifactsPanel ? (
+        {!!onToggleArtifactsPanel && (
           <IconButton
             variant="ghost"
             size="icon-sm"
@@ -383,7 +383,7 @@ function BrowserHeaderControlsInner({
           >
             <FolderOpenIcon className={styles.chromeIcon} />
           </IconButton>
-        ) : null}
+        )}
         <IconButton
           variant="ghost"
           size="icon-sm"

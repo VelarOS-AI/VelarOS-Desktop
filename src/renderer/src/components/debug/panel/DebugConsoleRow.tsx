@@ -44,12 +44,12 @@ export function DebugConsoleRow({
         }}
       >
         <span className={styles.consoleRowPrimary}>{primary}</span>
-        {repeatCount > 1 ? (
+        {(repeatCount > 1) && (
           <span className={styles.consoleRowRepeat}>×{repeatCount}</span>
-        ) : null}
-        {meta ? <span className={styles.consoleRowMeta}>{meta}</span> : null}
+        )}
+        {!!meta && <span className={styles.consoleRowMeta}>{meta}</span>}
       </button>
-      {hasDetail && expanded ? <pre className={styles.consoleRowDetail}>{detail}</pre> : null}
+      {(hasDetail && expanded) && <pre className={styles.consoleRowDetail}>{detail}</pre>}
     </div>
   )
 }

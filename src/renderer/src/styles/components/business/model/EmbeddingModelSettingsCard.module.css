@@ -5,8 +5,7 @@
   width: 100%;
 }
 
-.selectControl,
-.modelInput {
+.selectControl {
   width: 100%;
   max-width: 420px;
 }

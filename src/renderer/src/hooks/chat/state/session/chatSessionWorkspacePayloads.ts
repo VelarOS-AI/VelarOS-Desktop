@@ -94,7 +94,10 @@ function shouldStoreSerializedInWorkspace(message: ChatMessage): boolean {
 }
 
 function stripToolResultBlock(block: ToolCallBlock): ToolCallBlock {
-  const sanitizedBlock = stripWidgetArtifactSnapshot(sanitizeToolCallBlockInput(block))
+  const sanitizedBlock = {
+    ...stripWidgetArtifactSnapshot(sanitizeToolCallBlockInput(block)),
+    modelImage: undefined,
+  }
 
   if (block.isRunning) return sanitizedBlock
 

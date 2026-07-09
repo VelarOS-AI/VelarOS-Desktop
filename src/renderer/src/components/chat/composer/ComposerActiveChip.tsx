@@ -66,8 +66,8 @@ export function ComposerActiveChip({
       data-plugin-id={chipDataPluginId}
       data-skill-id={chipDataSkillId}
       data-tone={tone}
-      data-removable={canShowRemoveButton ? 'true' : 'false'}
-      data-activatable={canActivate ? 'true' : 'false'}
+      data-removable={canShowRemoveButton}
+      data-activatable={canActivate}
       title={title}
       style={foregroundStyle}
       role={canUseRootButtonSemantics ? 'button' : undefined}

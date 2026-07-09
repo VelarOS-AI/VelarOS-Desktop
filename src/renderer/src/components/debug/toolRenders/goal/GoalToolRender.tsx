@@ -63,20 +63,20 @@ const GoalToolRender = memo(
           <TargetIcon size={14} weight="regular" />
         </span>
         <Text className={styles.title}>{displayName}</Text>
-        {statusLabel ? (
+        {!!statusLabel && (
           <Text className={styles.status} title={statusLabel}>
             {statusLabel}
           </Text>
-        ) : null}
+        )}
         {block.error ? (
           <Text className={styles.errorText} title={block.error}>
             {block.error}
           </Text>
-        ) : objective ? (
+        ) : !!objective && (
           <Text className={styles.objective} title={objective}>
             {objective}
           </Text>
-        ) : null}
+        )}
       </section>
     )
   }

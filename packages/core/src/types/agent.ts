@@ -328,6 +328,7 @@ export type StreamWorkerThreadChatEvent =
       error?: string
       effects?: StreamToolResultEffects
       evidence?: ChatContextEvidenceRecord[]
+      modelImage?: StreamToolResultModelImage
     }
   | {
       type: 'notice'
@@ -516,6 +517,11 @@ export interface StreamToolResultEffects {
   changedRoot?: string
 }
 
+export interface StreamToolResultModelImage {
+  data: string
+  mediaType: 'image/png' | 'image/jpeg'
+}
+
 export type AgentEvent =
   | { type: 'text-delta'; text: string }
   | { type: 'reasoning-delta'; id: string; text: string }
@@ -553,6 +559,8 @@ export type AgentEvent =
       effects?: StreamToolResultEffects
       /** 工具结果抽取出的上下文证据 */
       evidence?: ChatContextEvidenceRecord[]
+      /** 工具提供给模型读取的图片数据，renderer 用它做聊天内预览。 */
+      modelImage?: StreamToolResultModelImage
     }
   | {
       type: 'notice'

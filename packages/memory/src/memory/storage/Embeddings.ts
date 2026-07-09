@@ -178,10 +178,8 @@ class Embeddings {
     return target
   }
 
-  /** 解析 embedding model；AirJelly 由 Gateway 决定模型，所以返回空字符串。 */
+  /** 解析 embedding model；AirJelly 的可见默认模型由 provider script 在请求阶段映射到 Gateway 默认。 */
   private resolveEmbeddingModel(provider: ChatProviderId, requestedModel: string): string {
-    if (provider === 'airjelly') return ''
-
     const model = requestedModel.trim() || resolveDefaultEmbeddingModelForProvider(provider)
     if (!model.isBlank) return model
 

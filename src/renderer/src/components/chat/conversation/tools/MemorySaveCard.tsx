@@ -8,6 +8,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@velaros/ui/pr
 
 import { ActionCardIconButton, InteractionSuggestionCard } from '@components/business/chat'
 import { formatDateTime, KIND_KEYS } from '@components/business/memory'
+import { ToolActivityDisclosure } from '@components/chat/conversation/tools/MessageToolActivity'
 import { useMemorySaveCardViewModel } from '@hooks/chat/messages/useMemorySaveCardViewModel'
 import { useI18n } from '@/i18n'
 
@@ -32,31 +33,33 @@ function MemorySaveCardInner({
 
   return (
     <>
-      <InteractionSuggestionCard
-        tone="success"
-        icon={<DatabaseIcon size={17} weight="duotone" />}
-        title={t('chat.memoryCardTitle')}
-        description={detail}
-        actions={
-          <>
-            <ActionCardIconButton
-              label={t('chat.memoryCardOpen')}
-              disabled={isDeleting}
-              onClick={() => setOpen(true)}
-            >
-              <EyeIcon size={15} />
-            </ActionCardIconButton>
-            <ActionCardIconButton
-              label={isDeleting ? t('chat.memoryCardDeleting') : t('chat.memoryCardDelete')}
-              tone="danger"
-              disabled={isDeleting}
-              onClick={deleteMemory}
-            >
-              {isDeleting ? <SpinnerGapIcon size={15} /> : <TrashIcon size={15} />}
-            </ActionCardIconButton>
-          </>
-        }
-      />
+      <ToolActivityDisclosure label={t('chat.memoryCardTitle')}>
+        <InteractionSuggestionCard
+          tone="success"
+          icon={<DatabaseIcon size={17} weight="duotone" />}
+          title={t('chat.memoryCardTitle')}
+          description={detail}
+          actions={
+            <>
+              <ActionCardIconButton
+                label={t('chat.memoryCardOpen')}
+                disabled={isDeleting}
+                onClick={() => setOpen(true)}
+              >
+                <EyeIcon size={15} />
+              </ActionCardIconButton>
+              <ActionCardIconButton
+                label={isDeleting ? t('chat.memoryCardDeleting') : t('chat.memoryCardDelete')}
+                tone="danger"
+                disabled={isDeleting}
+                onClick={deleteMemory}
+              >
+                {isDeleting ? <SpinnerGapIcon size={15} /> : <TrashIcon size={15} />}
+              </ActionCardIconButton>
+            </>
+          }
+        />
+      </ToolActivityDisclosure>
 
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent>
@@ -72,19 +75,19 @@ function MemorySaveCardInner({
               <div className={styles.memorySaveDialogLabel}>{t('memory.fieldTitle')}</div>
               <div className={styles.memorySaveDialogValue}>{memory.title}</div>
             </div>
-            {memory.summary ? (
+            {!!memory.summary && (
               <div>
                 <div className={styles.memorySaveDialogLabel}>{t('chat.memoryCardSummary')}</div>
                 <div className={styles.memorySaveDialogValue}>{memory.summary}</div>
               </div>
-            ) : null}
-            {memory.source ? (
+            )}
+            {!!memory.source && (
               <div>
                 <div className={styles.memorySaveDialogLabel}>{t('chat.memoryCardSource')}</div>
                 <div className={styles.memorySaveDialogValue}>{memory.source}</div>
               </div>
-            ) : null}
-            {!memory.tags.isEmpty ? (
+            )}
+            {!memory.tags.isEmpty && (
               <div>
                 <div className={styles.memorySaveDialogLabel}>{t('chat.memoryCardTags')}</div>
                 <div className={styles.memorySaveTagRow}>
@@ -95,7 +98,7 @@ function MemorySaveCardInner({
                   ))}
                 </div>
               </div>
-            ) : null}
+            )}
             <div>
               <div className={styles.memorySaveDialogLabel}>{t('chat.memoryCardSavedAt')}</div>
               <div className={styles.memorySaveDialogValue}>{savedAt}</div>

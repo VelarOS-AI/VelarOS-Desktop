@@ -60,15 +60,15 @@ export const Result = memo(
     ...props
   }: ResultProps): React.ReactElement => {
     const t = tone ?? 'info'
-    const leading = icon ?? (showIcon ? <DefaultResultIcon tone={t} /> : null)
+    const leading = icon ?? (showIcon && <DefaultResultIcon tone={t} />)
 
     return (
       <div data-slot="result" className={cn(resultVariants({ tone }), className)} {...props}>
-        {isPresent(leading) ? <div className={'velar-result-icon-wrap'}>{leading}</div> : null}
+        {isPresent(leading) && <div className={'velar-result-icon-wrap'}>{leading}</div>}
         <div className={'velar-result-title'}>{title}</div>
-        {isPresent(subTitle) ? <div className={'velar-result-subtitle'}>{subTitle}</div> : null}
+        {isPresent(subTitle) && <div className={'velar-result-subtitle'}>{subTitle}</div>}
         {children}
-        {isPresent(extra) ? <div className={'velar-result-extra'}>{extra}</div> : null}
+        {isPresent(extra) && <div className={'velar-result-extra'}>{extra}</div>}
       </div>
     )
   }

@@ -182,9 +182,9 @@ function DataTablePaginationBar({
         !summaryText && 'velar-data-table-pagination-bar-no-summary'
       )}
     >
-      {summaryText ? <p className={'velar-data-table-pagination-summary'}>{summaryText}</p> : null}
+      {!!summaryText && <p className={'velar-data-table-pagination-summary'}>{summaryText}</p>}
       <div className={'velar-data-table-pagination-controls'}>
-        {onPageSizeChange && pageSizeLabel ? (
+        {!!(onPageSizeChange && pageSizeLabel) && (
           <label className={'velar-data-table-page-size-field'}>
             <span className={'velar-data-table-page-size-label'}>{pageSizeLabel}</span>
             <Select
@@ -195,7 +195,7 @@ function DataTablePaginationBar({
               onChange={(value) => onPageSizeChange(+value)}
             />
           </label>
-        ) : null}
+        )}
         <div className={'velar-data-table-pagination-nav'}>
           <Button
             size="icon-sm"
@@ -366,9 +366,9 @@ function DataTableInner<T>({
         className
       )}
     >
-      {headerSlot ? <div className={'velar-data-table-header-slot'}>{headerSlot}</div> : null}
+      {!!headerSlot && <div className={'velar-data-table-header-slot'}>{headerSlot}</div>}
 
-      {tableToolbar ? <div className={'velar-data-table-table-toolbar'}>{tableToolbar}</div> : null}
+      {!!tableToolbar && <div className={'velar-data-table-table-toolbar'}>{tableToolbar}</div>}
 
       <div
         className={cn(
@@ -380,20 +380,20 @@ function DataTableInner<T>({
       >
         <table className={cn('velar-data-table-table', tableClassName)}>
           <colgroup>
-            {hasSelection ? (
+            {hasSelection && (
               <col
                 key="__selection__"
                 className={optionalWhenLazy(selectionFit, () => 'velar-data-table-col-selection-fit')}
                 style={optionalWhenLazy(!selectionFit, () => colStyle(selectionColWidth, selectionColWidth))}
               />
-            ) : null}
+            )}
             {columns.map((column) => (
               <col key={column.key} style={colStyle(column.width, column.minWidth)} />
             ))}
           </colgroup>
           <thead className={'velar-data-table-thead'}>
             <tr>
-              {hasSelection ? (
+              {hasSelection && (
                 <th
                   key="__selection__"
                   scope="col"
@@ -427,7 +427,7 @@ function DataTableInner<T>({
                     />
                   )}
                 </th>
-              ) : null}
+              )}
               {columns.map((column) => (
                 <th
                   key={column.key}
@@ -502,9 +502,9 @@ function DataTableInner<T>({
                           aria-hidden
                         />
                       )}
-                      {isPresent(emptySlot) && !isFalse(emptySlot) ? (
+                      {(isPresent(emptySlot) && !isFalse(emptySlot)) && (
                         <div className={'velar-data-table-empty-slot-wrap'}>{emptySlot}</div>
-                      ) : null}
+                      )}
                     </div>
                   ) : (
                     emptySlot
@@ -521,8 +521,8 @@ function DataTableInner<T>({
                 return (
                   <tr
                     key={rowKey}
-                    data-selected={optionalWhenLazy(selected, () => 'true')}
-                    data-batch-selected={optionalWhenLazy(batchSelected, () => 'true')}
+                    data-selected={selected}
+                    data-batch-selected={batchSelected}
                     className={cn(
                       'velar-data-table-tr',
                       interactive && 'velar-data-table-tr-interactive'
@@ -534,7 +534,7 @@ function DataTableInner<T>({
                       optionalWhenLazy(interactive, () => (event) => handleRowKeyDown(event, record, rowIndex))
                     }
                   >
-                    {hasSelection ? (
+                    {hasSelection && (
                       <td
                         key="__selection__"
                         className={cn(
@@ -558,7 +558,7 @@ function DataTableInner<T>({
                           onCheckedChange={() => toggleRowSelection(record, rowIndex)}
                         />
                       </td>
-                    ) : null}
+                    )}
                     {columns.map((column) => (
                       <td
                         key={column.key}
@@ -581,7 +581,7 @@ function DataTableInner<T>({
         </table>
       </div>
 
-      {showFooter ? (
+      {showFooter && (
         <div className={'velar-data-table-footer-bar'}>
           <div
             className={cn(
@@ -593,18 +593,17 @@ function DataTableInner<T>({
               footerSlot && !(pagination && !loading) && 'velar-data-table-footer-row-leading-only'
             )}
           >
-            {footerSlot ? (
+            {!!footerSlot && (
               <div className={'velar-data-table-footer-leading'}>{footerSlot}</div>
-            ) : null}
-            {pagination && !loading ? (
+            )}
+            {!!(pagination && !loading) && (
               <div className={'velar-data-table-footer-pagination'}>
                 <DataTablePaginationBar config={pagination} rowCount={rowCount} />
               </div>
-            ) : null}
+            )}
           </div>
         </div>
-      ) : null}
-    </div>
+      )</div>
   )
 }
 

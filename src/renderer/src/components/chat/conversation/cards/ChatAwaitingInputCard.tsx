@@ -119,9 +119,9 @@ function ChatAwaitingInputCardInner({
                 void continueExecution()
               }}
             >
-              {submitting && !hasAnswer ? (
+              {!!(submitting && !hasAnswer) && (
                 <SpinnerGapIcon size={15} className={styles.spinIcon} />
-              ) : null}
+              )}
               <Text>{t('status.awaitingInputContinue')}</Text>
             </Button>
             <Button
@@ -133,9 +133,9 @@ function ChatAwaitingInputCardInner({
                 void submitAnswer()
               }}
             >
-              {submitting && hasAnswer ? (
+              {!!(submitting && hasAnswer) && (
                 <SpinnerGapIcon size={15} className={styles.spinIcon} />
-              ) : null}
+              )}
               <Text>
                 {submitting ? t('status.awaitingInputSubmitting') : t('status.awaitingInputSubmit')}
               </Text>
@@ -173,14 +173,14 @@ function ChatAwaitingInputCardInner({
             isComposingRef.current = false
           }}
         />
-        {visibleLimitMessage ? (
+        {!!visibleLimitMessage && (
           <Text
             className={limitError ? styles.limitMessageError : styles.limitMessage}
             role={optionalWhenLazy(limitError, () => 'alert')}
           >
             {visibleLimitMessage}
           </Text>
-        ) : null}
+        )}
       </div>
     </div>
   )

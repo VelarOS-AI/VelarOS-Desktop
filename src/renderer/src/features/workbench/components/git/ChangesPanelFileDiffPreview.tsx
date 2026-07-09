@@ -35,11 +35,11 @@ export const ChangesPanelFileDiffPreview = memo(function ChangesPanelFileDiffPre
         <Paragraph spacing="none" className={styles.gitDiffTitle}>
           {t('workbench.gitDiffPreview')}
         </Paragraph>
-        {diffPreview ? (
+        {!!diffPreview && (
           <Text className={styles.gitDiffMeta} tone="caption">
             {workbenchGitDiffScopeLabel(diffPreview.scope, t)}
           </Text>
-        ) : null}
+        )}
       </div>
       {isLoadingDiff ? (
         <Paragraph spacing="none" tone="muted" className={styles.gitDiffEmpty}>
@@ -60,11 +60,11 @@ export const ChangesPanelFileDiffPreview = memo(function ChangesPanelFileDiffPre
       ) : (
         <div className={styles.gitDiffLines} aria-label={t('workbench.gitDiffPreview')}>
           <WorkbenchUnifiedDiffRows rows={diffRows} />
-          {diffPreview.truncated ? (
+          {!!diffPreview.truncated && (
             <Paragraph spacing="none" tone="muted" className={styles.gitDiffTruncated}>
               {t('workbench.gitDiffTruncated')}
             </Paragraph>
-          ) : null}
+          )}
         </div>
       )}
     </section>

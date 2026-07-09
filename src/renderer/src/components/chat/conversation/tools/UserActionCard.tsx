@@ -184,9 +184,9 @@ function UserActionFormFields({
         )
         const help = error ? (
           <div className={styles.formError}>{error}</div>
-        ) : field.help ? (
+        ) : !!field.help && (
           <div className={styles.formHelp}>{field.help}</div>
-        ) : null
+        )
 
         switch (field.type) {
           case 'textarea':
@@ -239,15 +239,15 @@ function UserActionFormFields({
                       <span className={styles.formOptionText}>
                         <span className={styles.formOptionLabel}>
                           {option.label}
-                          {option.recommended ? (
+                          {!!option.recommended && (
                             <span className={styles.formOptionRecommended}>
                               {t('userActionForm.recommended')}
                             </span>
-                          ) : null}
+                          )}
                         </span>
-                        {option.description ? (
+                        {!!option.description && (
                           <span className={styles.formOptionDescription}>{option.description}</span>
-                        ) : null}
+                        )}
                       </span>
                     </div>
                   ))}
@@ -268,12 +268,12 @@ function UserActionFormFields({
                   />
                   <span className={styles.formOptionText}>
                     <span className={styles.formOptionLabel}>{field.label}</span>
-                    {field.help ? (
+                    {!!field.help && (
                       <span className={styles.formOptionDescription}>{field.help}</span>
-                    ) : null}
+                    )}
                   </span>
                 </div>
-                {error ? <div className={styles.formError}>{error}</div> : null}
+                {!!error && <div className={styles.formError}>{error}</div>}
               </div>
             )
           case 'checkboxes': {
@@ -304,17 +304,17 @@ function UserActionFormFields({
                         <span className={styles.formOptionText}>
                           <span className={styles.formOptionLabel}>
                             {option.label}
-                            {option.recommended ? (
+                            {!!option.recommended && (
                               <span className={styles.formOptionRecommended}>
                                 {t('userActionForm.recommended')}
                               </span>
-                            ) : null}
+                            )}
                           </span>
-                          {option.description ? (
+                          {!!option.description && (
                             <span className={styles.formOptionDescription}>
                               {option.description}
                             </span>
-                          ) : null}
+                          )}
                         </span>
                       </div>
                     )
@@ -420,7 +420,7 @@ export function UserActionCard({
             disabled={viewModel.isFormDisabled}
             onChange={viewModel.handleFormFieldChange}
           />
-          {formSubmitEntry ? (
+          {!!formSubmitEntry && (
             <div className={styles.formSubmitRow}>
               <Button
                 size="sm"
@@ -432,9 +432,9 @@ export function UserActionCard({
                 {t('userActionForm.submit')}
               </Button>
             </div>
-          ) : null}
+          )}
         </div>
-        {onDismiss ? (
+        {!!onDismiss && (
           <button
             type="button"
             className={styles.dismissButton}
@@ -444,7 +444,7 @@ export function UserActionCard({
           >
             <XIcon size={11} weight="bold" />
           </button>
-        ) : null}
+        )}
       </div>
     )
 
@@ -531,7 +531,7 @@ export function UserActionCard({
         actions={
           shouldRenderPlanChoiceCard ? (
             renderSkipButton(styles.skipTextButton)
-          ) : !shouldRenderPlanChoiceCard && viewModel.shouldShowCardActions ? (
+          ) : (!shouldRenderPlanChoiceCard && viewModel.shouldShowCardActions) && (
             <>
               {viewModel.actionEntries.map((entry) => {
                 const { action } = entry
@@ -591,11 +591,11 @@ export function UserActionCard({
               })}
               {renderSkipButton(styles.skipTextButton)}
             </>
-          ) : null
+          )
         }
       >
         {shouldRenderPlanChoiceCard ? renderChoiceActions() : null}
-        {viewModel.card.form ? (
+        {!!viewModel.card.form && (
           <UserActionFormFields
             cardId={viewModel.card.id}
             form={viewModel.card.form}
@@ -605,8 +605,8 @@ export function UserActionCard({
             disabled={viewModel.isFormDisabled}
             onChange={viewModel.handleFormFieldChange}
           />
-        ) : null}
-        {viewModel.activeInputEntry ? (
+        )}
+        {!!viewModel.activeInputEntry && (
           <div className={styles.inputPanel}>
             <Input
               size="sm"
@@ -675,12 +675,12 @@ export function UserActionCard({
               </Button>
             </div>
           </div>
-        ) : null}
-        {viewModel.effectiveTimeoutMs &&
+        )}
+        {!!(viewModel.effectiveTimeoutMs &&
         viewModel.effectiveTimeoutMs > 0 &&
         !viewModel.settled &&
         !viewModel.interactionDisabled &&
-        !disabled ? (
+        !disabled) && (
           <div className={styles.timeoutTrack} aria-hidden="true">
             <span
               className={`${styles.timeoutFill} ${viewModel.timeoutPaused ? styles.timeoutFillPaused : ''}`}
@@ -690,9 +690,9 @@ export function UserActionCard({
               }}
             />
           </div>
-        ) : null}
+        )}
       </ActionCard>
-      {onDismiss ? (
+      {!!onDismiss && (
         <button
           type="button"
           className={styles.dismissButton}
@@ -702,7 +702,7 @@ export function UserActionCard({
         >
           <XIcon size={11} weight="bold" />
         </button>
-      ) : null}
+      )}
     </div>
   )
 }

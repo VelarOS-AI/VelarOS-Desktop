@@ -9,11 +9,11 @@ export interface ListGroupProps extends React.ComponentProps<'div'> {
 export const ListGroup = memo(
   ({ className, header, footer, children, ...props }: ListGroupProps): React.ReactElement => (
     <div data-slot="list-group" className={cn('velar-list-group', className)} {...props}>
-      {isPresent(header) ? <div className={'velar-list-group-header'}>{header}</div> : null}
+      {isPresent(header) && <div className={'velar-list-group-header'}>{header}</div>}
       <div className={'velar-list-group-body'} role="list">
         {children}
       </div>
-      {isPresent(footer) ? <div className={'velar-list-group-footer'}>{footer}</div> : null}
+      {isPresent(footer) && <div className={'velar-list-group-footer'}>{footer}</div>}
     </div>
   )
 )

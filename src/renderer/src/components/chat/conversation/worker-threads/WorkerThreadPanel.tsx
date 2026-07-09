@@ -252,9 +252,9 @@ export function WorkerThreadPanel({
                 title={
                   <div className={styles.workerThreadTitleGroup} title={activityLabel}>
                     <div className={styles.workerThreadTitle}>{displayName}</div>
-                    {targetText ? (
+                    {!!targetText && (
                       <span className={styles.workerThreadTarget}>{targetText}</span>
-                    ) : null}
+                    )}
                   </div>
                 }
                 meta={
@@ -278,7 +278,7 @@ export function WorkerThreadPanel({
                 }}
                 contentMaxHeight={variant === 'side' ? 360 : 420}
               >
-                {InlineWorkerThreadDetailsEnabled && threadIsOpen ? (
+                {(InlineWorkerThreadDetailsEnabled && threadIsOpen) && (
                   <WorkerThreadThreadBody
                     sessionId={sessionId}
                     thread={thread}
@@ -286,7 +286,7 @@ export function WorkerThreadPanel({
                     showGuidanceInput={false}
                     t={t}
                   />
-                ) : null}
+                )}
               </ToolDisclosureCard>
             )
           })}

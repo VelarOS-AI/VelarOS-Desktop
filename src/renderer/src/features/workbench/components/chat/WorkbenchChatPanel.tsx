@@ -1,6 +1,7 @@
 import { type ReactElement, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ChatCircleTextIcon, PlusIcon, SpinnerGapIcon, TrashIcon } from '@phosphor-icons/react'
 
+import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import { AppError } from '@velaros/core/error'
 import { Button } from '@velaros/ui/primitives/buttons/Button'
 import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
@@ -16,8 +17,8 @@ import {
 
 import {
   BusinessCascadingMenu,
-  BusinessCascadingMenuSelectedIndicator,
   type BusinessCascadingMenuRenderProps,
+  BusinessCascadingMenuSelectedIndicator,
 } from '@components/business/menu'
 import type { FileChangeSummaryListEntry } from '@components/chat/conversation/files/FileChangeSummaryList'
 import { useChat, useChatSessionList } from '@hooks/chat/runtime/hooks/useChat'
@@ -25,6 +26,10 @@ import type { ChatFolderSurfaceScope } from '@hooks/chat/runtime/models/chatType
 import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
 import { ChatSessionPaneSurface } from '@/features/chat/surfaces/ChatSessionPaneSurface'
 import { useWorkbenchAgentSurface } from '@/features/workbench/hooks/useWorkbenchAgentSurface'
+import {
+  getMostRecentlyUpdatedWorkbenchProjectChatGroup,
+  isWorkbenchProjectChatGroup,
+} from '@/features/workbench/models/chat/workbenchChatSessionGroups'
 
 import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
 
@@ -47,15 +52,15 @@ interface WorkbenchChatSessionPanelProps {
 }
 
 interface WorkbenchChatSessionMenuProps {
-  activeFolderId: string
+  activeMemberSessionId: string
   currentTitle: string
   disabled: boolean
   fallbackTitle: string
-  groups: WorkbenchChatFolderGroup[]
+  members: WorkbenchChatFolderMember[]
   open: boolean
   title: string
   onOpenChange: (open: boolean) => void
-  onSelectGroup: (group: WorkbenchChatFolderGroup) => void
+  onSelectMember: (member: WorkbenchChatFolderMember) => void
 }
 
 function normalizeWorkbenchProjectRoot(projectRoot: string): string {
@@ -73,21 +78,16 @@ function isWorkbenchChatSessionGroup(
   group: WorkbenchChatFolderGroup,
   projectRoot: string
 ): boolean {
-  return (
-    group.kind === 'chat' &&
-    group.surfaceScope?.surface === 'workbench' &&
-    group.surfaceScope.projectRoot === projectRoot
-  )
+  return isWorkbenchProjectChatGroup(group, projectRoot)
 }
 
-function getWorkbenchChatProjectMember(
-  group: WorkbenchChatFolderGroup,
+function getWorkbenchChatProjectMembers(
+  group: Nullable<WorkbenchChatFolderGroup>,
   projectRoot: string
-): WorkbenchChatFolderMember | undefined {
-  return (
-    group.members.find((member) => member.workspaceRoot?.trim() === projectRoot) ??
-    getWorkbenchChatActiveMember(group)
-  )
+): WorkbenchChatFolderMember[] {
+  if (!group) return []
+
+  return group.members.filter((member) => member.workspaceRoot?.trim() === projectRoot)
 }
 
 function getWorkbenchChatActiveMember(
@@ -99,27 +99,39 @@ function getWorkbenchChatActiveMember(
   )
 }
 
-function resolveWorkbenchChatSessionLabel(
-  group: WorkbenchChatFolderGroup,
-  fallbackTitle: string
-): string {
-  return group.title.trim() || fallbackTitle
+function getWorkbenchChatActiveProjectMember(
+  group: Nullable<WorkbenchChatFolderGroup>,
+  projectRoot: string
+): WorkbenchChatFolderMember | undefined {
+  if (!group) return undefined
+
+  const activeMember = getWorkbenchChatActiveMember(group)
+  if (activeMember?.workspaceRoot?.trim() === projectRoot) return activeMember
+
+  return getWorkbenchChatProjectMembers(group, projectRoot)[0]
 }
 
-function isWorkbenchChatSessionGroupUnstarted(group: WorkbenchChatFolderGroup): boolean {
-  return !group.members.isEmpty && group.members.every((member) => member.isEmpty)
+function resolveWorkbenchChatSessionLabel(
+  member: WorkbenchChatFolderMember,
+  fallbackTitle: string
+): string {
+  return member.title.trim() || member.workspaceTitle.trim() || fallbackTitle
+}
+
+function isWorkbenchChatSessionMemberUnstarted(member: WorkbenchChatFolderMember): boolean {
+  return member.isEmpty
 }
 
 function WorkbenchChatSessionMenu({
-  activeFolderId,
+  activeMemberSessionId,
   currentTitle,
   disabled,
   fallbackTitle,
-  groups,
+  members,
   open,
   title,
   onOpenChange,
-  onSelectGroup,
+  onSelectMember,
 }: WorkbenchChatSessionMenuProps): ReactElement {
   const renderItems = (menu: BusinessCascadingMenuRenderProps): ReactElement => (
     <div
@@ -128,7 +140,7 @@ function WorkbenchChatSessionMenu({
         className: styles.workbenchChatSessionMenuList,
       })}
     >
-      {groups.isEmpty ? (
+      {members.isEmpty ? (
         <Button
           variant="ghost"
           size="block"
@@ -140,36 +152,36 @@ function WorkbenchChatSessionMenu({
           </span>
         </Button>
       ) : (
-        groups.map((group) => {
-          const active = group.folderId === activeFolderId
+        members.map((member) => {
+          const active = member.memberSessionId === activeMemberSessionId
 
           return (
             <Button
-              key={group.folderId}
+              key={member.memberSessionId}
               variant="ghost"
               size="block"
               {...menu.getLeafItemProps<HTMLButtonElement>({
                 className: styles.workbenchChatSessionMenuItem,
                 role: 'menuitem',
               })}
-              data-active={optionalWhen(active, 'true')}
+              data-active={active}
               onClick={() => {
                 menu.close()
-                onSelectGroup(group)
+                onSelectMember(member)
               }}
             >
               <span className={styles.workbenchChatSessionMenuText}>
                 <span className={styles.workbenchChatSessionMenuTitle}>
-                  {resolveWorkbenchChatSessionLabel(group, fallbackTitle)}
+                  {resolveWorkbenchChatSessionLabel(member, fallbackTitle)}
                 </span>
               </span>
-              {active ? (
+              {active && (
                 <BusinessCascadingMenuSelectedIndicator
                   menu={menu}
                   className={styles.workbenchChatSessionMenuCheck}
                   size={12}
                 />
-              ) : null}
+              )}
             </Button>
           )
         })
@@ -201,7 +213,7 @@ function WorkbenchChatSessionMenu({
           className={styles.workbenchChatSessionMenuButton}
           title={title}
           aria-label={title}
-          data-open={optionalWhen(open, 'true')}
+          data-open={open}
           disabled={disabled}
         >
           <ChatCircleTextIcon
@@ -262,9 +274,12 @@ export function WorkbenchChatPanel({
   const { t, tLatest, messageLatest } = useStableGlobalMessageTranslate()
   const { currentSession, conversationVersion } = useChat()
   const {
+    activeMemberSessionId,
     activeSessionId,
+    addWorkspaceToFolder,
     deleteSession,
     deletingSessionId,
+    diskSessionHydrated,
     folderGroups,
     selectSession,
     startNewChat,
@@ -272,6 +287,7 @@ export function WorkbenchChatPanel({
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
   const [sessionMenuOpen, setSessionMenuOpen] = useState(false)
   const pendingStartFolderIdRef = useRef<Nullable<string>>(null)
+  const restoredProjectRootRef = useRef<Nullable<string>>(null)
   const [pendingStartFolderId, setPendingStartFolderId] = useState<Nullable<string>>(null)
 
   const workbenchChatSessionGroups = useMemo(
@@ -281,48 +297,75 @@ export function WorkbenchChatPanel({
       ),
     [folderGroups, normalizedProjectRoot]
   )
-  const activeGroup = workbenchChatSessionGroups.find(
-    (group) => group.folderId === activeSessionId
+  const workbenchProjectFolderGroup = useMemo(
+    () => getMostRecentlyUpdatedWorkbenchProjectChatGroup(workbenchChatSessionGroups),
+    [workbenchChatSessionGroups]
   )
-  const activeGroupLabel = activeGroup
-    ? resolveWorkbenchChatSessionLabel(activeGroup, t('sidebar.newChat'))
+  const workbenchProjectChatMembers = useMemo(
+    () => getWorkbenchChatProjectMembers(workbenchProjectFolderGroup ?? null, normalizedProjectRoot),
+    [normalizedProjectRoot, workbenchProjectFolderGroup]
+  )
+  const activeGroup = workbenchProjectFolderGroup
+  const activeProjectMember = getWorkbenchChatActiveProjectMember(
+    activeGroup ?? null,
+    normalizedProjectRoot
+  )
+  const activeGroupLabel = activeProjectMember
+    ? resolveWorkbenchChatSessionLabel(activeProjectMember, t('sidebar.newChat'))
     : t('sidebar.newChat')
   const activeGroupId = activeGroup?.folderId ?? ''
-  const unstartedWorkbenchChatSessionGroup = workbenchChatSessionGroups.find(
-    isWorkbenchChatSessionGroupUnstarted
+  const unstartedWorkbenchChatSessionMember = workbenchProjectChatMembers.find(
+    isWorkbenchChatSessionMemberUnstarted
   )
   const isActiveWorkbenchChatSessionUnstarted =
-    !!activeGroup && isWorkbenchChatSessionGroupUnstarted(activeGroup)
-  const isActiveGroupStreaming = !!activeGroup?.members.some((member) => member.isStreaming)
+    !!activeProjectMember && activeProjectMember.isEmpty
+  const isActiveGroupStreaming = workbenchProjectChatMembers.some((member) => member.isStreaming)
   const isDeletingActiveGroup = !!activeGroup && deletingSessionId === activeGroup.folderId
   const isDeleteDisabled = !activeGroup || isActiveGroupStreaming || !!deletingSessionId
   const isStartNewChatDisabled =
     !normalizedProjectRoot || !!pendingStartFolderId || isActiveWorkbenchChatSessionUnstarted
   const ready =
     !!activeGroup &&
+    activeGroup.folderId === activeSessionId &&
     currentSession.kind === 'chat' &&
     currentSession.folderId === activeGroup.folderId &&
     currentSession.rootPath?.trim() === normalizedProjectRoot
 
-  const selectWorkbenchChatSession = useCallback(
-    (group: WorkbenchChatFolderGroup): void => {
-      const targetMember = getWorkbenchChatProjectMember(group, normalizedProjectRoot)
-      if (!targetMember) return
+  const selectWorkbenchChatSessionMember = useCallback(
+    (member: WorkbenchChatFolderMember): void => {
+      if (!workbenchProjectFolderGroup) return
 
-      selectSession(group.folderId, targetMember.memberSessionId)
+      selectSession(workbenchProjectFolderGroup.folderId, member.memberSessionId)
     },
-    [normalizedProjectRoot, selectSession]
+    [selectSession, workbenchProjectFolderGroup]
   )
 
-  const startWorkbenchChatSession = useCallback((): Nullable<string> => {
+  const startWorkbenchChatSession = useCallback(async (): Promise<Nullable<string>> => {
     if (!normalizedProjectRoot) return null
     if (pendingStartFolderIdRef.current) return null
 
-    if (unstartedWorkbenchChatSessionGroup) {
-      if (unstartedWorkbenchChatSessionGroup.folderId !== activeGroupId) {
-        selectWorkbenchChatSession(unstartedWorkbenchChatSessionGroup)
+    if (workbenchProjectFolderGroup) {
+      if (unstartedWorkbenchChatSessionMember) {
+        selectWorkbenchChatSessionMember(unstartedWorkbenchChatSessionMember)
+        return workbenchProjectFolderGroup.folderId
       }
-      return unstartedWorkbenchChatSessionGroup.folderId
+
+      pendingStartFolderIdRef.current = workbenchProjectFolderGroup.folderId
+      setPendingStartFolderId(workbenchProjectFolderGroup.folderId)
+      try {
+        const added = await addWorkspaceToFolder(
+          workbenchProjectFolderGroup.folderId,
+          WorkspaceSpaceKind.Project,
+          {
+            projectRef: normalizedProjectRoot,
+            forceNew: true,
+          }
+        )
+        return added ? workbenchProjectFolderGroup.folderId : null
+      } finally {
+        pendingStartFolderIdRef.current = null
+        setPendingStartFolderId(null)
+      }
     }
 
     const createdFolderId = startNewChat({
@@ -333,11 +376,12 @@ export function WorkbenchChatPanel({
     setPendingStartFolderId(createdFolderId)
     return createdFolderId
   }, [
-    activeGroupId,
+    addWorkspaceToFolder,
     normalizedProjectRoot,
-    selectWorkbenchChatSession,
+    selectWorkbenchChatSessionMember,
     startNewChat,
-    unstartedWorkbenchChatSessionGroup,
+    unstartedWorkbenchChatSessionMember,
+    workbenchProjectFolderGroup,
   ])
 
   useEffect(() => {
@@ -348,27 +392,39 @@ export function WorkbenchChatPanel({
   }, [activeGroupId])
 
   useEffect(() => {
-    if (!normalizedProjectRoot || activeGroupId) return
+    if (!normalizedProjectRoot || !diskSessionHydrated) return
+    if (restoredProjectRootRef.current === normalizedProjectRoot) return
 
-    const existingGroup = workbenchChatSessionGroups[0]
-    if (existingGroup) {
-      selectWorkbenchChatSession(existingGroup)
+    restoredProjectRootRef.current = normalizedProjectRoot
+
+    if (workbenchProjectFolderGroup) {
+      const targetMember = getWorkbenchChatActiveProjectMember(
+        workbenchProjectFolderGroup,
+        normalizedProjectRoot
+      )
+      if (targetMember && workbenchProjectFolderGroup.folderId !== activeSessionId) {
+        selectWorkbenchChatSessionMember(targetMember)
+      }
       return
     }
 
-    startWorkbenchChatSession()
+    if (activeGroupId) return
+
+    void startWorkbenchChatSession()
   }, [
     activeGroupId,
+    activeSessionId,
+    diskSessionHydrated,
     normalizedProjectRoot,
-    selectWorkbenchChatSession,
+    selectWorkbenchChatSessionMember,
     startWorkbenchChatSession,
-    workbenchChatSessionGroups,
+    workbenchProjectFolderGroup,
   ])
 
   const handleStartNewChat = (): void => {
     if (isStartNewChatDisabled) return
 
-    startWorkbenchChatSession()
+    void startWorkbenchChatSession()
     setDeleteDialogOpen(false)
     setSessionMenuOpen(false)
   }
@@ -401,15 +457,15 @@ export function WorkbenchChatPanel({
     >
       <header className={styles.workbenchChatTopBar}>
         <WorkbenchChatSessionMenu
-          activeFolderId={activeGroupId}
+          activeMemberSessionId={activeMemberSessionId}
           currentTitle={activeGroupLabel}
-          disabled={!normalizedProjectRoot || workbenchChatSessionGroups.isEmpty}
+          disabled={!normalizedProjectRoot || workbenchProjectChatMembers.isEmpty}
           fallbackTitle={t('sidebar.newChat')}
-          groups={workbenchChatSessionGroups}
+          members={workbenchProjectChatMembers}
           open={sessionMenuOpen}
           title={t('workbench.chatSessionSelect')}
           onOpenChange={setSessionMenuOpen}
-          onSelectGroup={selectWorkbenchChatSession}
+          onSelectMember={selectWorkbenchChatSessionMember}
         />
         <IconButton
           variant="ghost"
@@ -419,7 +475,7 @@ export function WorkbenchChatPanel({
           label={t('workbench.newChatSession')}
           title={t('workbench.newChatSession')}
           disabled={isStartNewChatDisabled}
-          data-active={optionalWhen(!!pendingStartFolderId, 'true')}
+          data-active={!!pendingStartFolderId}
           onClick={handleStartNewChat}
         >
           <PlusIcon size={15} weight="bold" />

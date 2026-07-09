@@ -41,13 +41,13 @@ function renderConnectorAction(props: {
   const { connector, onInstall, onAskModel, askModelLabel } = props
   const { action } = connector
 
-  const askModelButton = connector.askModelKind ? (
+  const askModelButton = !!connector.askModelKind && (
     <BubbleTooltip content={askModelLabel}>
       <IconButton label={askModelLabel} variant="ghost" size="icon-sm" onClick={onAskModel}>
         <ChatCircleDotsIcon size={17} />
       </IconButton>
     </BubbleTooltip>
-  ) : null
+  )
 
   switch (action.kind) {
     case 'install':
@@ -124,17 +124,17 @@ export function CliConnectorMarketplacePanel(): ReactElement {
         </IconButton>
       }
     >
-      {model.stateMessage ? (
+      {!!model.stateMessage && (
         <SettingsCard>
           <div className={styles.stateRow}>{model.stateMessage}</div>
         </SettingsCard>
-      ) : null}
+      )}
 
-      {!model.stateMessage && model.connectors.isEmpty ? (
+      {(!model.stateMessage && model.connectors.isEmpty) && (
         <SettingsCard>
           <div className={styles.stateRow}>{t('settings.cliConnectorEmpty')}</div>
         </SettingsCard>
-      ) : null}
+      )}
 
       {model.connectors.map((connector) => {
         const actionContent = renderConnectorAction({
@@ -151,7 +151,7 @@ export function CliConnectorMarketplacePanel(): ReactElement {
         >
           <div className={styles.connectorMain}>
             <div className={styles.connectorTitleRow}>
-              {connector.upstreamUrl ? (
+              {!!connector.upstreamUrl && (
                 <BubbleTooltip content={connector.upstreamLabel}>
                   <a
                     className={styles.upstreamLink}
@@ -163,23 +163,23 @@ export function CliConnectorMarketplacePanel(): ReactElement {
                     <LinkSimpleIcon size={16} />
                   </a>
                 </BubbleTooltip>
-              ) : null}
+              )}
               <h3 className={styles.connectorTitle}>{connector.title}</h3>
               <span className={styles.executable}>{connector.executable}</span>
               <span className={`${styles.statusChip} ${StatusToneClassName[connector.statusTone]}`}>
                 {connector.statusLabel}
               </span>
-              {connector.versionLabel ? (
+              {!!connector.versionLabel && (
                 <span className={styles.executable}>{connector.versionLabel}</span>
-              ) : null}
+              )}
             </div>
             <p className={styles.connectorDescription}>{connector.description}</p>
-            {connector.errorLabel ? (
+            {!!connector.errorLabel && (
               <p className={styles.errorText}>{connector.errorLabel}</p>
-            ) : null}
+            )}
           </div>
 
-          {actionContent ? <div className={styles.connectorAction}>{actionContent}</div> : null}
+          {!!actionContent && <div className={styles.connectorAction}>{actionContent}</div>}
         </SettingsCard>
         )
       })}

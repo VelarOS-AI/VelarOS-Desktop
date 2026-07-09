@@ -254,7 +254,7 @@ export function ChatSpaceSwitcher({
               className: `${menu.classes.item} ${styles.menuItem}`,
               role: 'menuitem',
             })}
-            data-selected={optionalWhen(action.active, 'true')}
+            data-selected={action.active}
             disabled={disabled}
             title={action.targetPath ?? action.targetUrl ?? action.detail}
             onClick={() => {
@@ -264,15 +264,15 @@ export function ChatSpaceSwitcher({
               executeMenuAction(action)
             }}
           >
-            {isAddAction ? (
+            {isAddAction && (
               <span className={styles.menuGlyph} aria-hidden="true">
                 <PlusIcon size={12} weight="bold" />
               </span>
-            ) : null}
+            )}
             <span className={menu.classes.itemLabel}>{presentation.label}</span>
-            {action.active ? (
+            {action.active && (
               <CheckIcon className={styles.menuCheck} size={12} weight="bold" />
-            ) : null}
+            )}
           </Button>
         )
       })}
@@ -344,10 +344,7 @@ export function ChatSpaceSwitcher({
       accent={variant !== 'dock'}
       data-variant={variant}
       data-space-dock-menu-open={
-        optionalWhen(
-          variant === 'dock' && (systemMenuOpen || projectMenuOpen || browserMenuOpen),
-          'true'
-        )
+        variant === 'dock' && (systemMenuOpen || projectMenuOpen || browserMenuOpen)
       }
       title={items.find((item) => item.active)?.label}
     >
@@ -355,7 +352,7 @@ export function ChatSpaceSwitcher({
         <div className={styles.segmentGroup} role="group" aria-label={t('workspace.select')}>
           {variant === 'dock' ? (
             <>
-              {systemItem ? (
+              {!!systemItem && (
                 <div className={cx('workspaceCell', 'workspaceCellSystem')} data-menu-kind="system">
                   {!readOnly
                     ? renderSegmentMenu({
@@ -368,8 +365,8 @@ export function ChatSpaceSwitcher({
                       })
                     : renderSegmentButton(systemItem)}
                 </div>
-              ) : null}
-              {projectItem ? (
+              )}
+              {!!projectItem && (
                 <div className={styles.workspaceCell} data-menu-kind="project">
                   {!readOnly
                     ? renderSegmentMenu({
@@ -382,8 +379,8 @@ export function ChatSpaceSwitcher({
                       })
                     : renderSegmentButton(projectItem)}
                 </div>
-              ) : null}
-              {browserItem ? (
+              )}
+              {!!browserItem && (
                 <div className={styles.workspaceCell} data-menu-kind="browser">
                   {!readOnly
                     ? renderSegmentMenu({
@@ -396,12 +393,12 @@ export function ChatSpaceSwitcher({
                       })
                     : renderSegmentButton(browserItem)}
                 </div>
-              ) : null}
+              )}
             </>
           ) : (
             <>
               {items.map((item) => renderSegmentButton(item))}
-              {!readOnly ? (
+              {!readOnly && (
                 <BusinessCascadingMenu
                   open={menuOpen}
                   onOpenChange={setMenuOpen}
@@ -431,7 +428,7 @@ export function ChatSpaceSwitcher({
                 >
                   {(menu) => renderMenuItems(menu, menuActions)}
                 </BusinessCascadingMenu>
-              ) : null}
+              )}
             </>
           )}
         </div>

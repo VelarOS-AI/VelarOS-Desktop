@@ -4,6 +4,7 @@ import type { TopToolbarProps } from '@/features/workbench/components/chrome/Top
 import type { WorkbenchEmbeddedKernelModel } from '@/features/workbench/components/embedded/workbenchEmbeddedKernelModel'
 import type { StandaloneWorkbenchPageModel } from '@/features/workbench/hooks/useStandaloneWorkbenchPageModel'
 import { inferPackageManagerCommand } from '@/features/workbench/models/commands/workbenchCommandSuggestions'
+import { getWorkbenchFileDiagnosticView } from '@/features/workbench/models/editor/workbenchLanguageServiceInsightsModel'
 
 export interface BuildStandaloneWorkbenchEmbeddedKernelModelOptions {
   showEditorTopBar?: boolean
@@ -68,9 +69,11 @@ export function buildStandaloneWorkbenchEmbeddedKernelModel(
     )
   }
 
-  const selectedFileDiagnostics = workbench.selectedFilePath
-    ? workbench.languageServiceInsights.diagnosticsByPath.get(workbench.selectedFilePath)
-    : null
+  const selectedFileDiagnosticView = getWorkbenchFileDiagnosticView({
+    path: workbench.selectedFilePath,
+    diagnosticsByPath: workbench.languageServiceInsights.diagnosticsByPath,
+    diagnosticsPendingPaths: workbench.languageServiceInsights.diagnosticsPendingPaths,
+  })
 
   return {
     activeProject,
@@ -114,6 +117,8 @@ export function buildStandaloneWorkbenchEmbeddedKernelModel(
           model.actions.runTreeMutation(() => workbench.renameTreeEntry(entry, name)),
         onDeleteEntries: (entries) =>
           model.actions.runTreeMutation(() => workbench.deleteTreeEntries(entries)),
+        onUndoDeleteEntries: () =>
+          model.actions.runTreeMutation(() => workbench.undoLastDeletedEntries()),
         onMoveEntries: (entries, parentEntry, _index) =>
           model.actions.runTreeMutation(() => workbench.moveTreeEntries(entries, parentEntry)),
         onSearchQueryChange: workbench.setSearchQuery,
@@ -163,7 +168,8 @@ export function buildStandaloneWorkbenchEmbeddedKernelModel(
         isSavingFile: workbench.isSavingFile,
       },
       gitDecorations: gitState.decorations,
-      selectedFileDiagnostics: selectedFileDiagnostics ?? [],
+      selectedFileDiagnostics: selectedFileDiagnosticView.diagnostics,
+      isSelectedFileDiagnosticsPending: selectedFileDiagnosticView.isPending,
       tabs: {
         onSelectOpenFile: (path) => void editorNavigation.selectFile(path),
         onCloseOpenFile: workbench.closeOpenFile,

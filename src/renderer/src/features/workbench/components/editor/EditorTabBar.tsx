@@ -22,6 +22,7 @@ import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
 import { FileTypeIcon } from '@velaros/ui/primitives/display/FileTypeIcon'
 import { Text } from '@velaros/ui/primitives/display/Text'
 
+import { useBlockWheelScroll } from '@hooks/ui/useBlockWheelScroll'
 import { useDismissOnWindowInteract } from '@hooks/ui/useDismissOnWindowInteract'
 import { useWorkbenchEditorTabOverflow } from '@/features/workbench/hooks/useWorkbenchEditorTabOverflow'
 import {
@@ -114,6 +115,7 @@ export function EditorTabBar({
   const actionsButtonRef = useRef<HTMLButtonElement>(null)
   const tabListMenuRef = useRef<HTMLDivElement>(null)
   const actionsMenuRef = useRef<HTMLDivElement>(null)
+  const tabContextMenuRef = useRef<HTMLDivElement>(null)
   const hasActiveAuxiliaryTab = auxiliaryTabItems.some((tab) => tab.active)
   const tabOverflowKey = [
     openTabs
@@ -145,6 +147,7 @@ export function EditorTabBar({
   }
 
   const menuOpenKind = isPresent(openMenu)
+  useBlockWheelScroll(tabContextMenuRef, isPresent(tabContextMenu))
 
   useEffect(() => {
     if (!tabScrollerOverflow && openMenu === 'tabs') {
@@ -190,9 +193,9 @@ export function EditorTabBar({
               <div
                 key={tab.path}
                 className={styles.editorTab}
-                data-active={isActive ? 'true' : 'false'}
-                data-dirty={isDirty ? 'true' : 'false'}
-                data-external-change={hasExternalChange ? 'true' : 'false'}
+                data-active={isActive}
+                data-dirty={isDirty}
+                data-external-change={hasExternalChange}
                 onContextMenu={(event) => onOpenTabContextMenu(tab.path, event)}
               >
                 <Button
@@ -212,7 +215,7 @@ export function EditorTabBar({
                   <span className={styles.editorTabName} data-git-tone={gitDecoration?.tone}>
                     {fileNameFromPath(tab.path)}
                   </span>
-                  {hasExternalChange ? <WarningCircleIcon size={12} weight="fill" /> : null}
+                  {hasExternalChange && <WarningCircleIcon size={12} weight="fill" />}
                 </Button>
                 <IconButton
                   size="icon-sm"
@@ -226,10 +229,10 @@ export function EditorTabBar({
               </div>
             )
           })}
-          {diffTabItem ? (
+          {!!diffTabItem && (
             <div
               className={styles.editorTab}
-              data-active={!hasActiveAuxiliaryTab ? 'true' : 'false'}
+              data-active={!hasActiveAuxiliaryTab}
               data-kind="diff"
             >
               <Button
@@ -256,11 +259,11 @@ export function EditorTabBar({
                 <XIcon size={12} />
               </IconButton>
             </div>
-          ) : null}
-          {lightTabItem ? (
+          )}
+          {!!lightTabItem && (
             <div
               className={styles.editorTab}
-              data-active={!hasActiveAuxiliaryTab ? 'true' : 'false'}
+              data-active={!hasActiveAuxiliaryTab}
               data-kind="light"
             >
               <Button
@@ -287,12 +290,12 @@ export function EditorTabBar({
                 <XIcon size={12} />
               </IconButton>
             </div>
-          ) : null}
+          )}
           {auxiliaryTabItems.map((tab) => (
             <div
               key={tab.id}
               className={styles.editorTab}
-              data-active={tab.active ? 'true' : 'false'}
+              data-active={tab.active}
               data-kind={tab.kind ?? 'auxiliary'}
             >
               <Button
@@ -320,7 +323,7 @@ export function EditorTabBar({
           ))}
         </div>
         <div className={styles.editorTabActions}>
-          {tabScrollerOverflow ? (
+          {!!tabScrollerOverflow && (
             <IconButton
               ref={tabListButtonRef}
               size="icon-sm"
@@ -332,7 +335,7 @@ export function EditorTabBar({
             >
               <CaretDownIcon size={15} />
             </IconButton>
-          ) : null}
+          )}
           <IconButton
             ref={actionsButtonRef}
             size="icon-sm"
@@ -346,7 +349,7 @@ export function EditorTabBar({
           </IconButton>
         </div>
       </div>
-      {openMenu === 'tabs' ? (
+      {(openMenu === 'tabs') && (
         <div
           ref={tabListMenuRef}
           className={styles.editorTabListMenu}
@@ -366,8 +369,8 @@ export function EditorTabBar({
               <div
                 key={tab.path}
                 className={styles.editorTabListItem}
-                data-active={isActive ? 'true' : 'false'}
-                data-external-change={hasExternalChange ? 'true' : 'false'}
+                data-active={isActive}
+                data-external-change={hasExternalChange}
               >
                 <Button
                   variant="ghost"
@@ -380,7 +383,7 @@ export function EditorTabBar({
                   <span className={styles.editorTabName} data-git-tone={gitDecoration?.tone}>
                     {fileNameFromPath(tab.path)}
                   </span>
-                  {hasExternalChange ? <WarningCircleIcon size={12} weight="fill" /> : null}
+                  {hasExternalChange && <WarningCircleIcon size={12} weight="fill" />}
                 </Button>
                 <IconButton
                   size="icon-sm"
@@ -394,10 +397,10 @@ export function EditorTabBar({
               </div>
             )
           })}
-          {diffTabItem ? (
+          {!!diffTabItem && (
             <div
               className={styles.editorTabListItem}
-              data-active={!hasActiveAuxiliaryTab ? 'true' : 'false'}
+              data-active={!hasActiveAuxiliaryTab}
             >
               <Button
                 variant="ghost"
@@ -421,11 +424,11 @@ export function EditorTabBar({
                 <XIcon size={13} />
               </IconButton>
             </div>
-          ) : null}
-          {lightTabItem ? (
+          )}
+          {!!lightTabItem && (
             <div
               className={styles.editorTabListItem}
-              data-active={!hasActiveAuxiliaryTab ? 'true' : 'false'}
+              data-active={!hasActiveAuxiliaryTab}
             >
               <Button
                 variant="ghost"
@@ -449,12 +452,12 @@ export function EditorTabBar({
                 <XIcon size={13} />
               </IconButton>
             </div>
-          ) : null}
+          )}
           {auxiliaryTabItems.map((tab) => (
             <div
               key={tab.id}
               className={styles.editorTabListItem}
-              data-active={tab.active ? 'true' : 'false'}
+              data-active={tab.active}
             >
               <Button
                 variant="ghost"
@@ -478,8 +481,7 @@ export function EditorTabBar({
             </div>
           ))}
         </div>
-      ) : null}
-      {openMenu === 'actions' ? (
+      )Menu === 'actions') && (
         <div
           ref={actionsMenuRef}
           className={styles.editorTabContextMenu}
@@ -503,9 +505,10 @@ export function EditorTabBar({
             <Text truncate>{t('workbench.closeAllEditorTabs')}</Text>
           </Button>
         </div>
-      ) : null}
-      {tabContextMenu ? (
+      )}
+      {!!tabContextMenu && (
         <div
+          ref={tabContextMenuRef}
           className={styles.editorTabContextMenu}
           style={{ left: tabContextMenu.x, top: tabContextMenu.y }}
           onMouseDown={(event) => event.stopPropagation()}
@@ -544,7 +547,7 @@ export function EditorTabBar({
             <Text truncate>{t('workbench.closeAllEditorTabs')}</Text>
           </Button>
         </div>
-      ) : null}
+      )}
     </>
   )
 }

@@ -28,11 +28,11 @@ export function RightToolStrip({
 
   return (
     <div className={styles.rightToolStrip} aria-label={t('workbench.rightToolWindows')}>
-      {topActions ? (
+      {!!topActions && (
         <div className={styles.rightToolActionGroup}>
           <WorkbenchTopTrailing {...topActions} placement="rail" />
         </div>
-      ) : null}
+      )}
       <div className={styles.rightToolWindowGroup}>
         <IconButton
           variant="ghost"

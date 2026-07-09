@@ -62,7 +62,7 @@ export function ComposerAddMenuPrimaryPanel({
   function primaryPanelSlotNode(slot: ComposerPrimaryPanelSlotId): ReactNode {
     switch (slot) {
       case 'quick-prompts':
-        return showQuickPromptsSubmenu ? (
+        return showQuickPromptsSubmenu && (
           <Button
             variant="ghost"
             size="block"
@@ -75,9 +75,9 @@ export function ComposerAddMenuPrimaryPanel({
             <Text className={menu.classes.itemLabel}>{t('chat.composerQuickPrompts')}</Text>
             <SubmenuDisclosureIcon size={12} className={menu.classes.disclosure} />
           </Button>
-        ) : null
+        )
       case 'attachments':
-        return showAddFilesItem ? (
+        return showAddFilesItem && (
           <Button
             variant="ghost"
             size="block"
@@ -90,9 +90,9 @@ export function ComposerAddMenuPrimaryPanel({
             <PaperclipIcon size={14} />
             <Text className={menu.classes.itemLabel}>{t('chat.composerAddFiles')}</Text>
           </Button>
-        ) : null
+        )
       case 'plan':
-        return canTogglePlanFeature ? (
+        return canTogglePlanFeature && (
           <Button
             variant="ghost"
             size="block"
@@ -100,7 +100,7 @@ export function ComposerAddMenuPrimaryPanel({
               className: menu.classes.item,
             })}
             aria-pressed={planModeActive}
-            data-active={planModeActive ? 'true' : 'false'}
+            data-active={planModeActive}
             onClick={() => updatePlanMode(!planModeActive)}
             disabled={disabled}
           >
@@ -111,9 +111,9 @@ export function ComposerAddMenuPrimaryPanel({
             />
             <ComposerMenuSwitchIndicator checked={planModeActive} />
           </Button>
-        ) : null
+        )
       case 'html-artifact':
-        return canToggleHtmlArtifacts ? (
+        return canToggleHtmlArtifacts && (
           <Button
             variant="ghost"
             size="block"
@@ -121,7 +121,7 @@ export function ComposerAddMenuPrimaryPanel({
               className: menu.classes.item,
             })}
             aria-pressed={htmlArtifactsActive}
-            data-active={htmlArtifactsActive ? 'true' : 'false'}
+            data-active={htmlArtifactsActive}
             onClick={() => updateHtmlArtifacts(!htmlArtifactsActive)}
             disabled={disabled}
           >
@@ -132,9 +132,9 @@ export function ComposerAddMenuPrimaryPanel({
             />
             <ComposerMenuSwitchIndicator checked={htmlArtifactsActive} />
           </Button>
-        ) : null
+        )
       case 'goal':
-        return canToggleGoalMode ? (
+        return canToggleGoalMode && (
           <Button
             variant="ghost"
             size="block"
@@ -142,7 +142,7 @@ export function ComposerAddMenuPrimaryPanel({
               className: menu.classes.item,
             })}
             aria-pressed={goalModeActive}
-            data-active={goalModeActive ? 'true' : 'false'}
+            data-active={goalModeActive}
             onClick={() => updateGoalMode(!goalModeActive)}
             disabled={disabled}
           >
@@ -153,9 +153,9 @@ export function ComposerAddMenuPrimaryPanel({
             />
             <ComposerMenuSwitchIndicator checked={goalModeActive} />
           </Button>
-        ) : null
+        )
       case 'plugins':
-        return showPluginsSubmenu ? (
+        return showPluginsSubmenu && (
           <Button
             variant="ghost"
             size="block"
@@ -168,9 +168,9 @@ export function ComposerAddMenuPrimaryPanel({
             <Text className={menu.classes.itemLabel}>{t('chat.composerPlugins')}</Text>
             <SubmenuDisclosureIcon size={12} className={menu.classes.disclosure} />
           </Button>
-        ) : null
+        )
       case 'skills':
-        return showSkillsSubmenu ? (
+        return showSkillsSubmenu && (
           <Button
             variant="ghost"
             size="block"
@@ -183,7 +183,7 @@ export function ComposerAddMenuPrimaryPanel({
             <Text className={menu.classes.itemLabel}>{t('chat.composerSkills')}</Text>
             <SubmenuDisclosureIcon size={12} className={menu.classes.disclosure} />
           </Button>
-        ) : null
+        )
       default:
         return null
     }
@@ -193,7 +193,7 @@ export function ComposerAddMenuPrimaryPanel({
     <div {...menu.getPrimaryPanelProps()}>
       {COMPOSER_PRIMARY_PANEL_SLOT_ORDER.map((slot) => {
         const node = primaryPanelSlotNode(slot)
-        return !isPresent(node) ? null : <Fragment key={slot}>{node}</Fragment>
+        return isPresent(node) && <Fragment key={slot}>{node}</Fragment>
       })}
     </div>
   )

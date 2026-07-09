@@ -60,19 +60,19 @@ export function WorkbenchTerminalToolHeader({
                 key={session.id}
                 type="button"
                 className={styles.terminalSessionTab}
-                data-active={isActive ? 'true' : 'false'}
-                data-running={session.isRunning ? 'true' : 'false'}
+                data-active={isActive}
+                data-running={session.isRunning}
                 title={session.title}
                 role="tab"
                 aria-selected={isActive}
                 onClick={() => onActiveTerminalSessionChange(session.id)}
               >
                 <span className={styles.terminalSessionTabLabel}>{session.title}</span>
-                {!session.isRunning ? (
+                {!session.isRunning && (
                   <span className={styles.terminalSessionTabMeta}>
                     {t('workbench.terminalExited')}
                   </span>
-                ) : null}
+                )}
                 <span
                   className={styles.terminalSessionTabClose}
                   aria-label={t('common.close')}
@@ -188,7 +188,7 @@ export function WorkbenchTerminalToolPane({
               className={styles.terminalOutputLine}
             />
           ))}
-          {activeTerminalSession.isRunning ? (
+          {activeTerminalSession.isRunning && (
             <form className={styles.terminalPromptRow} onSubmit={submitTerminalInput}>
               <span className={styles.terminalPromptLabel}>{prompt}</span>
               <input
@@ -206,7 +206,7 @@ export function WorkbenchTerminalToolPane({
                 onKeyDown={handleInputKeyDown}
               />
             </form>
-          ) : null}
+          )}
         </div>
       </ScrollArea>
     </div>

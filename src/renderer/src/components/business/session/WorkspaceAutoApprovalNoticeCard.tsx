@@ -46,7 +46,7 @@ export function WorkspaceAutoApprovalNoticeCard({
             label={t('workspaceAutoApproval.goToSettings')}
             stopPropagation
           />
-          {onDismiss ? (
+          {!!onDismiss && (
             <ActionCardIconButton
               label={t('sessionStickyDock.dismissAria')}
               title={t('sessionStickyDock.dismissAria')}
@@ -57,7 +57,7 @@ export function WorkspaceAutoApprovalNoticeCard({
             >
               <XIcon size={15} weight="bold" />
             </ActionCardIconButton>
-          ) : null}
+          )}
         </>
       }
     />

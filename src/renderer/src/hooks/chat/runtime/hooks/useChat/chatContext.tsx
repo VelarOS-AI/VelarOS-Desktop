@@ -17,7 +17,6 @@ import type {
 } from '@velaros/core/types'
 
 import type { ChatSessionInteractionState } from '@hooks/chat/runtime/models/chatRuntimeLifecycle'
-import type { SidebarFolderMemberMoveRequest } from '@hooks/chat/state/session/chatSessionState'
 import type {
   ChatComposerSubmission,
   ChatFolderSurfaceScope,
@@ -27,6 +26,7 @@ import type {
   ChatTurnContextSnapshot,
 } from '@hooks/chat/runtime/models/chatTypes'
 import type { ChatSessionKind } from '@hooks/chat/runtime/models/chatTypes'
+import type { SidebarFolderMemberMoveRequest } from '@hooks/chat/state/session/chatSessionState'
 
 import type { SidebarFolderGroup } from './chatSessionListItems.pure'
 
@@ -90,7 +90,7 @@ export interface UseChatReturn {
   addWorkspaceToFolder: (
     folderId: string,
     space: WorkspaceSpaceKind,
-    options?: { projectRef?: LooseOptional<string> }
+    options?: { projectRef?: LooseOptional<string>; forceNew?: boolean }
   ) => Promise<boolean>
   bindActiveSessionProject: (projectRef: string) => boolean
   reorderSidebarFolders: (orderedFolderIds: readonly string[]) => void
@@ -187,6 +187,7 @@ export interface ChatSessionListContextValue {
   folderGroups: SidebarFolderGroup[]
   activeSessionId: string
   activeMemberSessionId: string
+  diskSessionHydrated: boolean
   isStreaming: boolean
   deletingSessionId: Nullable<string>
 }

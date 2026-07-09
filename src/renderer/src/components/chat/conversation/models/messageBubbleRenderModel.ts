@@ -68,6 +68,7 @@ export interface ProcessedActivityDisclosurePlacementOptions {
 
 export interface AssistantGeneratedArtifactsVisibilityOptions {
   isStreaming: boolean
+  isTextRevealComplete?: boolean
   runMarker?: LooseOptional<Pick<ChatMessageRunMarker, 'status'>>
 }
 
@@ -78,9 +79,11 @@ export interface StreamingThinkingRevealGateOptions {
 
 export function shouldShowAssistantGeneratedArtifacts({
   isStreaming,
+  isTextRevealComplete = true,
   runMarker,
 }: AssistantGeneratedArtifactsVisibilityOptions): boolean {
   if (isStreaming) return false
+  if (!isTextRevealComplete) return false
   if (!runMarker) return true
 
   return runMarker.status === 'completed'

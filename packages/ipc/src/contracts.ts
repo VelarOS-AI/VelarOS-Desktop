@@ -107,6 +107,7 @@ import type {
   ScheduledTaskRunTranscript,
   ScheduledTasksChangedEvent,
   ScheduledTaskUpdateInput,
+  ScreenRecordingPermissionStatus,
   SkillListRequest,
   SkillMarketCatalog,
   SkillSetEnabledRequest,
@@ -196,6 +197,8 @@ import type {
   WorkbenchGetCodeGraphResult,
   WorkbenchIndexProjectRequest,
   WorkbenchIndexProjectResult,
+  WorkbenchInlineCompletionRequest,
+  WorkbenchInlineCompletionResult,
   WorkbenchLanguageServiceCompletionResult,
   WorkbenchLanguageServiceDefinitionResult,
   WorkbenchLanguageServiceDiagnosticsResult,
@@ -212,6 +215,8 @@ import type {
   WorkbenchLanguageServiceSignatureHelpQueryResult,
   WorkbenchListDirectoryRequest,
   WorkbenchListDirectoryResult,
+  WorkbenchListLocalHistoryRequest,
+  WorkbenchListLocalHistoryResult,
   WorkbenchMoveEntryRequest,
   WorkbenchMoveEntryResult,
   WorkbenchProjectAiIndexStatus,
@@ -221,8 +226,12 @@ import type {
   WorkbenchProjectAiRulesResult,
   WorkbenchReadFileRequest,
   WorkbenchReadFileResult,
+  WorkbenchReadLocalHistorySnapshotRequest,
+  WorkbenchReadLocalHistorySnapshotResult,
   WorkbenchRenameEntryRequest,
   WorkbenchReportAgentWorkspaceSignalsRequest,
+  WorkbenchRestoreDeletedEntryRequest,
+  WorkbenchRestoreDeletedEntryResult,
   WorkbenchRunCommandOutputEvent,
   WorkbenchRunCommandRequest,
   WorkbenchRunCommandResult,
@@ -617,6 +626,10 @@ export type IpcRequestContracts = {
     WorkbenchDeleteEntryRequest,
     Result<WorkbenchDeleteEntryResult>
   >
+  [IpcChannel.Workbench_RestoreDeletedEntry]: IpcRequestContract<
+    WorkbenchRestoreDeletedEntryRequest,
+    Result<WorkbenchRestoreDeletedEntryResult>
+  >
   [IpcChannel.Workbench_SearchEntries]: IpcRequestContract<
     WorkbenchSearchEntriesRequest,
     Result<WorkbenchSearchEntriesResult>
@@ -688,6 +701,18 @@ export type IpcRequestContracts = {
   [IpcChannel.Workbench_ReportAgentWorkspaceSignals]: IpcRequestContract<
     WorkbenchReportAgentWorkspaceSignalsRequest,
     Result<void>
+  >
+  [IpcChannel.Workbench_GetInlineCompletion]: IpcRequestContract<
+    WorkbenchInlineCompletionRequest,
+    Result<WorkbenchInlineCompletionResult>
+  >
+  [IpcChannel.Workbench_ListLocalHistory]: IpcRequestContract<
+    WorkbenchListLocalHistoryRequest,
+    Result<WorkbenchListLocalHistoryResult>
+  >
+  [IpcChannel.Workbench_ReadLocalHistorySnapshot]: IpcRequestContract<
+    WorkbenchReadLocalHistorySnapshotRequest,
+    Result<WorkbenchReadLocalHistorySnapshotResult>
   >
 
   [IpcChannel.System_GetOverview]: IpcRequestContract<SystemSessionRequest, Result<SystemOverview>>
@@ -769,6 +794,16 @@ export type IpcRequestContracts = {
     void,
     Result<SystemNotificationPermissionStatus>
   >
+  [IpcChannel.System_GetScreenRecordingPermissionStatus]: IpcRequestContract<
+    void,
+    Result<ScreenRecordingPermissionStatus>
+  >
+  [IpcChannel.System_RequestScreenRecordingPermission]: IpcRequestContract<
+    void,
+    Result<ScreenRecordingPermissionStatus>
+  >
+  [IpcChannel.System_GetAccessibilityPermissionStatus]: IpcRequestContract<void, Result<boolean>>
+  [IpcChannel.System_RequestAccessibilityPermission]: IpcRequestContract<void, Result<boolean>>
   [IpcChannel.System_ReadLocalAttachmentFile]: IpcRequestContract<
     SystemLocalAttachmentFileRequest,
     Result<SystemLocalAttachmentFileResult>

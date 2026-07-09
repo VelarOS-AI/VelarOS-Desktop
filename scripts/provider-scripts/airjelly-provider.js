@@ -17,6 +17,7 @@ module.exports = ({ helpers }) => {
   const MAX_OUTPUT_TOKENS_HARD_LIMIT = 32000
   const AUTO_MODEL_ID = 'auto'
   const AUTO_FALLBACK_CONTEXT_WINDOW = 200000
+  const DEFAULT_EMBEDDING_MODEL_ID = 'airjelly/default-embedding'
   const TIER_IDS = new Set(['lite', 'pro', 'ultra'])
   const TIER_LABELS = { auto: 'Auto', lite: 'Lite', pro: 'Pro', ultra: 'Ultra' }
   const ERROR_BODY_MAX_CHARS = 900
@@ -69,6 +70,41 @@ module.exports = ({ helpers }) => {
 
   function getAirJellyModelLabel(model) {
     return TIER_LABELS[model] || model
+  }
+
+  function resolveEmbeddingModel(value) {
+    return String(value || '').trim() || DEFAULT_EMBEDDING_MODEL_ID
+  }
+
+  function readModelTierEntries(raw) {
+    if (Array.isArray(raw)) return raw
+    if (!isPlainObject(raw)) return []
+    if (Array.isArray(raw.tiers)) return raw.tiers
+    if (Array.isArray(raw.models)) return raw.models
+    return []
+  }
+
+  function readModelTierId(item) {
+    if (!isPlainObject(item)) return ''
+    return String(item.tier || item.id || item.model || item.name || '').trim()
+  }
+
+  function readModelTierLabel(item) {
+    if (!isPlainObject(item)) return ''
+    return String(item.label || item.displayName || item.display_name || item.title || '').trim()
+  }
+
+  function readModelTierMinPlan(item) {
+    if (!isPlainObject(item)) return ''
+    return String(item.minPlan || item.min_plan || item.plan || '').trim()
+  }
+
+  function readModelTierAvailable(item) {
+    if (!isPlainObject(item)) return true
+    if (typeof item.available === 'boolean') return item.available
+    if (typeof item.enabled === 'boolean') return item.enabled
+    if (typeof item.disabled === 'boolean') return !item.disabled
+    return true
   }
 
   function normalizeSnippet(value) {
@@ -131,7 +167,7 @@ module.exports = ({ helpers }) => {
       this.accessToken = ''
       if (this.refreshToken) {
         const refreshedToken = await this.refreshSession(config)
-        if (refreshedToken && this.isReplayableInit(init)) {
+        if (refreshedToken && this.isReplayableInit(init))
           return this.fetchWithTimeout(
             'gateway replay request',
             input,
@@ -142,7 +178,6 @@ module.exports = ({ helpers }) => {
               refreshedToken
             )
           )
-        }
       }
       this.rejectSession(config, rejectedSession)
       return response
@@ -270,28 +305,31 @@ module.exports = ({ helpers }) => {
 
     normalizeModelTiers(raw) {
       const payload = isPlainObject(raw) ? raw : {}
-      const tiers = Array.isArray(payload.tiers)
-        ? payload.tiers
-            .map((item) => {
-              if (!isPlainObject(item)) return null
-              const tier = String(item.tier || '').trim()
-              if (!TIER_IDS.has(tier)) return null
-              const label = String(item.label || '').trim()
-              const minPlan = String(item.minPlan || '').trim()
-              return {
-                tier,
-                label: label || getAirJellyModelLabel(tier),
-                minPlan: minPlan || 'free',
-                available: Boolean(item.available),
-              }
-            })
-            .filter(Boolean)
-        : []
+      const tierEntries = readModelTierEntries(raw)
+      const tiers = tierEntries
+        .map((item) => {
+          if (!isPlainObject(item)) return null
+          const tier = readModelTierId(item)
+          if (!TIER_IDS.has(tier)) return null
+          const label = readModelTierLabel(item)
+          const minPlan = readModelTierMinPlan(item)
+          return {
+            tier,
+            label: label || getAirJellyModelLabel(tier),
+            minPlan: minPlan || 'free',
+            available: readModelTierAvailable(item),
+          }
+        })
+        .filter(Boolean)
 
       if (!tiers.length) throw new Error('AirJelly model-tiers response is missing tiers')
 
-      const defaultTier = resolveGatewayTier(payload.defaultTier)
-      const highestAvailableTier = resolveGatewayTier(payload.highestAvailableTier)
+      const defaultTier = resolveGatewayTier(
+        payload.defaultTier || payload.default_tier || payload.default
+      )
+      const highestAvailableTier = resolveGatewayTier(
+        payload.highestAvailableTier || payload.highest_available_tier || payload.highest
+      )
       const firstAvailableTier = (tiers.find((tier) => tier.available) || tiers[0]).tier
       return {
         tiers,
@@ -894,7 +932,7 @@ module.exports = ({ helpers }) => {
   }
 
   function createAnthropicReasoningOptions(config, maxOutputTokens) {
-    if (CLAUDE_ADAPTIVE_THINKING_MATCHERS.some((matcher) => matcher.test(config.model))) {
+    if (CLAUDE_ADAPTIVE_THINKING_MATCHERS.some((matcher) => matcher.test(config.model)))
       return {
         sendReasoning: true,
         thinking: { type: 'adaptive', display: 'summarized' },
@@ -903,7 +941,7 @@ module.exports = ({ helpers }) => {
           config.thinkingDepth
         ),
       }
-    }
+
     return {
       sendReasoning: true,
       thinking: {
@@ -1105,7 +1143,16 @@ module.exports = ({ helpers }) => {
       await client.getAgentModelConfig(client.resolveGatewayUrl(baseURL))
     },
 
-    async listModels({ baseURL }) {
+    async listModels({ baseURL, purpose }) {
+      if (purpose === 'embedding')
+        return [
+          {
+            id: DEFAULT_EMBEDDING_MODEL_ID,
+            label: 'AirJelly Default Embedding',
+            available: true,
+          },
+        ]
+
       const gatewayUrl = client.resolveGatewayUrl(baseURL)
       const tierList = await client.getModelTiers(gatewayUrl)
       return [
@@ -1150,13 +1197,14 @@ module.exports = ({ helpers }) => {
         )
     },
 
-    createEmbeddingRequest({ config, texts }) {
+    createEmbeddingRequest({ config, model, texts }) {
       const gatewayUrl = client.resolveGatewayUrl(config.baseURL)
+      const embeddingModel = resolveEmbeddingModel(model)
       const url = `${gatewayUrl}/api/ai/embedding`
       return {
         url,
         headers: {},
-        body: { texts },
+        body: { model: embeddingModel, texts },
         execute: async () => {
           await client.getEmbeddingInfo(gatewayUrl)
           const response = await client.fetch(gatewayUrl, url, {

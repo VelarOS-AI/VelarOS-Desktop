@@ -63,6 +63,7 @@ export type AuxiliaryModelTaskId =
   | 'memoryRelevance'
   | 'subAgentGuidanceRelay'
   | 'sessionHandoffBrief'
+  | 'editorTabCompletion'
 export type SystemDefaultEditorId =
   | 'velaros-light'
   | 'system'
@@ -236,6 +237,13 @@ export type ReasoningLanguagePreference = 'auto' | 'zh' | 'en'
 export type SystemNotificationSource = 'tool' | 'scheduled-task' | 'execution' | 'background-execution'
 export type SystemNotificationUrgency = 'normal' | 'attention'
 export type SystemNotificationPermissionStatus = 'granted' | 'denied' | 'unknown'
+/** macOS 屏幕录制权限状态（Computer Use 截屏所需）。对应 Electron getMediaAccessStatus('screen')。 */
+export type ScreenRecordingPermissionStatus =
+  | 'granted'
+  | 'denied'
+  | 'not-determined'
+  | 'restricted'
+  | 'unknown'
 export type SystemNotificationSuppressedReason =
   | 'disabled'
   | 'app-focused'

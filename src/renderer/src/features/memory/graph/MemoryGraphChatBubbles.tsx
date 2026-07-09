@@ -52,7 +52,7 @@ export function AssistantMessageBubble({
             blockIndex={index}
           />
         ))}
-        {isStreaming ? <span className={styles.streamingDot} /> : null}
+        {isStreaming && <span className={styles.streamingDot} />}
       </div>
     </div>
   )

@@ -18,6 +18,7 @@ import {
   workspaceExecuteTools,
   workspaceInspectTools,
 } from './collections/workspace/Collection'
+import { isComputerUseRuntimeReady } from './computerUseReadiness'
 import { structureToolDescriptionsForCategory } from './ToolDescription'
 import type { ToolContext, VelaTool } from './ToolTypes'
 
@@ -25,19 +26,22 @@ type AnyVelaTool = VelaTool<any>
 type ToolCollection = Record<string, AnyVelaTool>
 
 /**
- * 桌面控制（computer-control）是插件式能力：必须由用户显式开启 `computer-use` 插件后才
- * 运行态可用，与 office 一致。否则 agent 能用 tool_replace 自行换入并执行 OS 级操作
- * （移动鼠标/键盘输入/截屏）。这里给每个 computer 工具挂上 isAvailable 门控——feature 未开
- * 时整类不进运行态目录，发现层显示为需用户动作、tool_replace 拒绝自助启用。
+ * 桌面控制（computer-control）是插件式能力，运行态可用需同时满足三件事：
+ *   1. 用户显式开启 `computer-use` 提示词 feature（授权意图）；
+ *   2. Computer Use 插件已安装并启用（带 venv 的平台包能解析到）；
+ *   3. 系统权限齐备（macOS 屏幕录制 + 辅助功能）。
+ * 任一不满足就给每个 computer 工具的 isAvailable 判否——整类不进运行态目录，
+ * 发现层显示为需用户动作、tool_replace 拒绝自助启用，模型看不到也不会空转撞错。
  */
-function gateCollectionByPromptFeature(
-  collection: ToolCollection,
-  feature: Parameters<ToolContext['codingSession']['hasPromptFeatureAccess']>[0]
-): ToolCollection {
+function gateComputerControlCollection(collection: ToolCollection): ToolCollection {
   return Object.fromEntries(
     Object.entries(collection).map(([name, tool]) => [
       name,
-      { ...tool, isAvailable: (ctx: ToolContext) => ctx.codingSession.hasPromptFeatureAccess(feature) },
+      {
+        ...tool,
+        isAvailable: (ctx: ToolContext) =>
+          ctx.codingSession.hasPromptFeatureAccess('computer-use') && isComputerUseRuntimeReady(),
+      },
     ])
   )
 }
@@ -60,7 +64,7 @@ const ToolCollectionsByCategory = {
   knowledge: knowledgeTools,
   office: officeTools,
   'system-control': { ...systemTools, ...systemProjectTools },
-  'computer-control': gateCollectionByPromptFeature(computerTools, 'computer-use'),
+  'computer-control': gateComputerControlCollection(computerTools),
   scheduling: structureToolDescriptionsForCategory(scheduledTaskManagementTools, 'scheduling'),
   /** 虚拟 bundle：无直接挂载工具，由 expandToolSpaceCategoryList 映射到三个子类。 */
   workspace: {},

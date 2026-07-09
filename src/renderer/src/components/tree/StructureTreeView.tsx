@@ -115,10 +115,10 @@ function renderNodeCircles({
         onMouseMove={(event) => onHoverMove(event.clientX, event.clientY)}
         onMouseLeave={onHoverEnd}
       >
-        {isSelected ? <circle className={styles.nodeHalo} cx={node.x} cy={node.y} r={8.5} /> : null}
+        {isSelected && <circle className={styles.nodeHalo} cx={node.x} cy={node.y} r={8.5} />}
         <circle className={styles.nodeHitTarget} cx={node.x} cy={node.y} r={10} />
         <circle className={styles.node} cx={node.x} cy={node.y} r={5} />
-        {isActive ? <circle className={styles.nodeCore} cx={node.x} cy={node.y} r={2.5} /> : null}
+        {isActive && <circle className={styles.nodeCore} cx={node.x} cy={node.y} r={2.5} />}
       </g>
     )
   })
@@ -319,7 +319,7 @@ export function StructureTreeView({
           </svg>
         </div>
       </div>
-      {hover ? (
+      {!!hover && (
         <div
           className={styles.hoverLabel}
           style={{ left: hover.clientX, top: hover.clientY - 24 }}
@@ -327,7 +327,7 @@ export function StructureTreeView({
         >
           {hover.label}
         </div>
-      ) : null}
+      )}
     </>
   )
 }

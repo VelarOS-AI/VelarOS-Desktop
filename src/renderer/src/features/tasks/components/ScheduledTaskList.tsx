@@ -75,16 +75,16 @@ export function ScheduledTaskList({
                 <span className={cx('taskRowMain')}>
                   <span className={cx('taskTitleRow')}>
                     <span className={cx('taskName')}>{task.name}</span>
-                    {workspaceLabel ? (
+                    {!!workspaceLabel && (
                       <span className={cx('taskWorkspace')}>{workspaceLabel}</span>
-                    ) : null}
+                    )}
                   </span>
                 </span>
-                {!taskNeedsRelease ? (
+                {!taskNeedsRelease && (
                   <span className={cx('taskSchedule')}>
                     {getScheduledTaskScheduleSummary(task, t)}
                   </span>
-                ) : null}
+                )}
               </button>
 
               <div
@@ -92,7 +92,7 @@ export function ScheduledTaskList({
                 aria-label={t('tasksPage.taskActions')}
               >
                 {task.running === true ? (
-                  onTerminateRun ? (
+                  !!onTerminateRun && (
                     <IconButton
                       size="icon-sm"
                       shape="round"
@@ -103,9 +103,9 @@ export function ScheduledTaskList({
                     >
                       <StopIcon />
                     </IconButton>
-                  ) : null
+                  )
                 ) : !task.enabled ? (
-                  onToggleEnabled ? (
+                  onToggleEnabled && (
                     <IconButton
                       size="icon-sm"
                       shape="round"
@@ -116,10 +116,10 @@ export function ScheduledTaskList({
                     >
                       <PauseIcon />
                     </IconButton>
-                  ) : null
+                  )
                 ) : (
                   <>
-                    {onRunNow ? (
+                    {!!onRunNow && (
                       <IconButton
                         size="icon-sm"
                         shape="round"
@@ -130,8 +130,8 @@ export function ScheduledTaskList({
                       >
                         <PlayIcon />
                       </IconButton>
-                    ) : null}
-                    {onEdit ? (
+                    )}
+                    {!!onEdit && (
                       <IconButton
                         size="icon-sm"
                         shape="round"
@@ -142,8 +142,8 @@ export function ScheduledTaskList({
                       >
                         <PencilSimpleIcon />
                       </IconButton>
-                    ) : null}
-                    {onToggleEnabled ? (
+                    )}
+                    {onToggleEnabled && (
                       <IconButton
                         size="icon-sm"
                         shape="round"
@@ -157,8 +157,8 @@ export function ScheduledTaskList({
                       >
                         <PauseIcon />
                       </IconButton>
-                    ) : null}
-                    {onDelete ? (
+                    )}
+                    {!!onDelete && (
                       <IconButton
                         size="icon-sm"
                         shape="round"
@@ -169,7 +169,7 @@ export function ScheduledTaskList({
                       >
                         <TrashIcon />
                       </IconButton>
-                    ) : null}
+                    )}
                   </>
                 )}
               </div>

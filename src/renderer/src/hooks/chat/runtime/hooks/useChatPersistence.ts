@@ -47,7 +47,9 @@ function buildFolderRegistryFingerprint(state: ChatStoreState['chat']): string {
 
 export interface FolderRegistryPersistenceTracker {
   fingerprint: string
+  changedBeforeHydration: boolean
   initialized: boolean
+  observed: boolean
 }
 
 export interface FolderRegistryPersistenceInput {
@@ -66,30 +68,57 @@ export function planFolderRegistryPersistence(
 ): FolderRegistryPersistencePlan {
   const next = buildFolderRegistryFingerprint(state.chat)
   if (next === tracker.fingerprint) {
-    if (state.diskSessionHydrated && !tracker.initialized) {
-      return {
-        tracker: {
-          ...tracker,
-          initialized: true,
-        },
-        shouldWrite: false,
-      }
+    const hydrationPlan: FolderRegistryPersistencePlan = {
+      tracker: {
+        ...tracker,
+        changedBeforeHydration: false,
+        initialized: true,
+        observed: true,
+      },
+      shouldWrite: tracker.changedBeforeHydration,
     }
-    return { tracker, shouldWrite: false }
-  }
+    if (state.diskSessionHydrated && !tracker.initialized) return hydrationPlan
 
-  const nextTracker = { ...tracker, fingerprint: next }
-  if (!state.diskSessionHydrated) return { tracker: nextTracker, shouldWrite: false }
-  if (!nextTracker.initialized) {
     return {
       tracker: {
-        ...nextTracker,
-        initialized: true,
+        ...tracker,
+        observed: true,
       },
       shouldWrite: false,
     }
   }
-  return { tracker: nextTracker, shouldWrite: true }
+
+  const nextTracker = {
+    ...tracker,
+    fingerprint: next,
+    observed: true,
+  }
+  const deferredPlan: FolderRegistryPersistencePlan = {
+    tracker: {
+      ...nextTracker,
+      changedBeforeHydration: tracker.observed,
+    },
+    shouldWrite: false,
+  }
+  if (!state.diskSessionHydrated) return deferredPlan
+
+  const hydrationPlan: FolderRegistryPersistencePlan = {
+    tracker: {
+      ...nextTracker,
+      changedBeforeHydration: false,
+      initialized: true,
+    },
+    shouldWrite: tracker.changedBeforeHydration,
+  }
+  if (!nextTracker.initialized) return hydrationPlan
+
+  return {
+    tracker: {
+      ...nextTracker,
+      changedBeforeHydration: false,
+    },
+    shouldWrite: true,
+  }
 }
 
 interface ChatPersistenceSubscription {
@@ -126,7 +155,9 @@ function createChatPersistenceSubscription(): ChatPersistenceSubscription {
   let prevStreaming: Record<string, boolean> = {}
   let folderRegistryTracker: FolderRegistryPersistenceTracker = {
     fingerprint: '',
+    changedBeforeHydration: false,
     initialized: false,
+    observed: false,
   }
   const payloadWriter = createWorkspacePayloadWriter()
 

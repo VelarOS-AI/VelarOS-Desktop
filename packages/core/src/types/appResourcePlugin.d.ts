@@ -1,5 +1,5 @@
-export type AppResourcePluginId = 'codegraph' | 'markitdown' | 'cloakbrowser';
-export type AppResourcePluginCategory = 'code-intelligence' | 'document' | 'browser';
+export type AppResourcePluginId = 'codegraph' | 'markitdown' | 'cloakbrowser' | 'computeruse';
+export type AppResourcePluginCategory = 'code-intelligence' | 'document' | 'browser' | 'desktop-control';
 export type AppResourcePluginStatus = 'available' | 'disabled' | 'fallback' | 'missing';
 export type AppResourcePluginInstallSource = 'app-resource' | 'node-package' | 'user-data' | 'not-installed';
 export type AppResourcePluginCapabilityStatus = 'available' | 'fallback' | 'disabled';

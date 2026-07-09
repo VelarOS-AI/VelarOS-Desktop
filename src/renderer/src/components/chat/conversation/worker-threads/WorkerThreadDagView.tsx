@@ -96,7 +96,7 @@ export function WorkerThreadDagView({
                   {formatWorkerThreadDagList(expectedOutputs, t('chat.workerThreadDagEmptyValue'))}
                 </span>
               </div>
-              {!dependencySummaries.isEmpty ? (
+              {!dependencySummaries.isEmpty && (
                 <div className={styles.workerThreadDagNodeDetail}>
                   <span className={styles.workerThreadDagNodeLabel}>
                     {t('chat.workerThreadDagUpstream')}
@@ -105,7 +105,7 @@ export function WorkerThreadDagView({
                     {dependencySummaries.join(', ')}
                   </span>
                 </div>
-              ) : null}
+              )}
             </div>
           )
         })}

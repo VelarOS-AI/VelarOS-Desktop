@@ -34,19 +34,19 @@ export const ChangesPanelBranchList = memo(function ChangesPanelBranchList({
           variant="ghost"
           size="block"
           className={styles.gitBranchRow}
-          data-active={logBranch === entry.name ? 'true' : 'false'}
+          data-active={logBranch === entry.name}
           onClick={() => onSelectLogBranch(entry.name)}
         >
           <GitBranchIcon size={14} />
           <Text truncate className={styles.gitBranchName}>
             {entry.name}
           </Text>
-          {entry.current ? (
+          {!!entry.current && (
             <Text className={styles.gitBranchMark} tone="strong">
               HEAD
             </Text>
-          ) : null}
-          {entry.upstream ? <small>{entry.upstream}</small> : null}
+          )}
+          {!!entry.upstream && <small>{entry.upstream}</small>}
         </Button>
       ))}
     </section>

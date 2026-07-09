@@ -24,7 +24,7 @@ export function StartupIntro({ isReady, isRevealing }: StartupIntroProps): React
       <div className="appStartupSailScene">
         <VelarSailMark motion="steady" size="splash" windLineMotion="slide" />
       </div>
-      {isReady ? <div className="appStartupIntroWord">VelarOS</div> : null}
+      {isReady && <div className="appStartupIntroWord">VelarOS</div>}
       <div className="appStartupProgress" aria-hidden="true">
         <div className="appStartupProgressTrack">
           <div className="appStartupProgressBar" />

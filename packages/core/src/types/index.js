@@ -1,6 +1,7 @@
 export * from './agent';
 export * from './appResourcePlugin';
 export * from './chatRuntime';
+export * from './cliConnector';
 export * from './codeIntelligence';
 export * from './execution';
 export * from './knowledge';

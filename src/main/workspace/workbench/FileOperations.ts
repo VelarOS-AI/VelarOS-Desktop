@@ -1,17 +1,19 @@
 import { randomUUID } from 'node:crypto'
 import { lstatSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import {
+  copyFile,
+  cp,
   lstat,
   mkdir,
   readdir,
   readFile,
   rename,
-  rmdir,
+  rm,
   stat,
   unlink,
   writeFile,
 } from 'node:fs/promises'
-import { basename, dirname } from 'node:path'
+import { basename, dirname, join } from 'node:path'
 
 import { AppError } from '@velaros/core/error'
 import type {
@@ -19,27 +21,48 @@ import type {
   WorkbenchDeleteEntryRequest,
   WorkbenchDeleteEntryResult,
   WorkbenchEntryMutationResult,
+  WorkbenchListLocalHistoryRequest,
+  WorkbenchListLocalHistoryResult,
   WorkbenchMoveEntryRequest,
   WorkbenchMoveEntryResult,
   WorkbenchReadFileRequest,
   WorkbenchReadFileResult,
+  WorkbenchReadLocalHistorySnapshotRequest,
+  WorkbenchReadLocalHistorySnapshotResult,
   WorkbenchRenameEntryRequest,
+  WorkbenchRestoreDeletedEntryRequest,
+  WorkbenchRestoreDeletedEntryResult,
   WorkbenchSaveFileRequest,
   WorkbenchSaveFileResult,
 } from '@velaros/core/types'
 
+import { storagePathService } from '../../storage/core/PathService'
 import type { WorkspaceCollaborationCoordinator } from '../collaboration'
 import type { GitNewFileTracker } from '../storage/git/NewFileTracker'
 
 import type { DirectoryEntries } from './FileEntries'
+import { workbenchLocalHistoryStore } from './LocalHistoryStore'
 import type { PathResolver,ResolvedPath } from './PathResolver'
 import { isLikelyTextFile } from './TextFile'
 const DEFAULT_READ_MAX_CHARS = 300_000
 const MAX_READ_CHARS = 1_000_000
 const MAX_WRITE_CHARS = 1_000_000
 const FILE_CONFLICT_MTIME_TOLERANCE_MS = 1
+const DELETE_UNDO_DIR_NAME = 'workbench-delete-undo'
+
+interface DeletedEntryRestoreRecord {
+  id: string
+  projectRoot: string
+  deletedPath: string
+  parentPath: string
+  originalPath: string
+  trashPath: string
+  type: 'directory' | 'file'
+}
 
 class FileOperations {
+  private readonly deletedEntryRestores = new Map<string, DeletedEntryRestoreRecord>()
+
   constructor(
     private readonly pathResolver: PathResolver,
     private readonly entryHelper: DirectoryEntries,
@@ -81,12 +104,27 @@ class FileOperations {
       }
 
       writeFileSync(filePath.realPath, request.content, 'utf8')
+      workbenchLocalHistoryStore.capture(projectRoot, request.path, request.content)
       return this.readResolvedTextFileSync(
         projectRoot,
         filePath,
         Math.max(DEFAULT_READ_MAX_CHARS, request.content.length)
       )
     })
+  }
+
+  public listLocalHistory(
+    request: WorkbenchListLocalHistoryRequest
+  ): WorkbenchListLocalHistoryResult {
+    const projectRoot = this.pathResolver.resolveProjectRootSync(request.projectRoot)
+    return workbenchLocalHistoryStore.list(projectRoot, request.path)
+  }
+
+  public readLocalHistorySnapshot(
+    request: WorkbenchReadLocalHistorySnapshotRequest
+  ): WorkbenchReadLocalHistorySnapshotResult {
+    const projectRoot = this.pathResolver.resolveProjectRootSync(request.projectRoot)
+    return workbenchLocalHistoryStore.read(projectRoot, request.path, request.id)
   }
 
   public async createEntry(request: WorkbenchCreateEntryRequest): Promise<WorkbenchEntryMutationResult> {
@@ -285,20 +323,117 @@ class FileOperations {
         if (entries.length > 0) {
           throw new AppError('VALIDATION', '目录不为空，暂不支持递归删除。')
         }
-        await rmdir(targetPath.requestedPath)
-      } else {
-        await unlink(targetPath.requestedPath)
       }
+
+      const restoreId = randomUUID()
+      const trashPath = this.getDeleteUndoPath(restoreId, targetPath.requestedPath)
+      await mkdir(dirname(trashPath), { recursive: true })
+      await this.movePathToUndoLocation(
+        targetPath.requestedPath,
+        trashPath,
+        targetStats.isDirectory()
+      )
+
+      const parentPath = this.pathResolver.toProjectRelativePath(
+        projectRoot,
+        dirname(targetPath.requestedPath)
+      )
+      this.deletedEntryRestores.set(restoreId, {
+        id: restoreId,
+        projectRoot,
+        deletedPath: relativePath,
+        parentPath,
+        originalPath: targetPath.requestedPath,
+        trashPath,
+        type: targetStats.isDirectory() ? 'directory' : 'file',
+      })
 
       return {
         projectRoot,
-        parentPath: this.pathResolver.toProjectRelativePath(
-          projectRoot,
-          dirname(targetPath.requestedPath)
-        ),
+        parentPath,
         deletedPath: relativePath,
+        restoreId,
       }
     })
+  }
+
+  public async restoreDeletedEntry(
+    request: WorkbenchRestoreDeletedEntryRequest
+  ): Promise<WorkbenchRestoreDeletedEntryResult> {
+    const projectRoot = await this.pathResolver.resolveProjectRoot(request.projectRoot)
+    const restore = this.deletedEntryRestores.get(request.restoreId)
+    if (!restore || restore.projectRoot !== projectRoot) {
+      throw new AppError('NOT_FOUND', '删除撤销记录不存在或已失效。')
+    }
+
+    this.pathResolver.assertAllowedProjectPath(projectRoot, restore.originalPath, restore.deletedPath)
+
+    return this.runWorkbenchMutation(projectRoot, [restore.originalPath], async () => {
+      const existing = await lstat(restore.originalPath).catch(() => null)
+      if (existing) {
+        throw new AppError('CONFLICT', '还原目标已存在，无法撤销删除。')
+      }
+
+      const parentPath = dirname(restore.originalPath)
+      const parentStats = await stat(parentPath)
+      const parentLinkStats = await lstat(parentPath)
+      if (!parentStats.isDirectory()) {
+        throw new AppError('VALIDATION', '还原目标父级必须是目录。')
+      }
+      if (parentLinkStats.isSymbolicLink()) {
+        throw new AppError('VALIDATION', '工作台暂不还原内容到符号链接目录。')
+      }
+
+      await this.movePathToUndoLocation(
+        restore.trashPath,
+        restore.originalPath,
+        restore.type === 'directory'
+      )
+      const entry = await this.entryHelper.toDirectoryEntry(projectRoot, restore.originalPath, false)
+      this.deletedEntryRestores.delete(restore.id)
+
+      return {
+        projectRoot,
+        parentPath: restore.parentPath,
+        restoredPath: restore.deletedPath,
+        entry,
+      }
+    })
+  }
+
+  private getDeleteUndoPath(restoreId: string, originalPath: string): string {
+    return join(
+      storagePathService.getRootDir(),
+      DELETE_UNDO_DIR_NAME,
+      restoreId,
+      basename(originalPath)
+    )
+  }
+
+  private async movePathToUndoLocation(
+    sourcePath: string,
+    targetPath: string,
+    directory: boolean
+  ): Promise<void> {
+    try {
+      await rename(sourcePath, targetPath)
+      return
+    } catch (error) {
+      if (!this.isCrossDeviceMoveError(error)) throw error
+    }
+
+    if (directory) {
+      await cp(sourcePath, targetPath, { recursive: true, errorOnExist: true })
+      await rm(sourcePath, { recursive: true, force: false })
+      return
+    }
+
+    await copyFile(sourcePath, targetPath)
+    await unlink(sourcePath)
+  }
+
+  private isCrossDeviceMoveError(error: unknown): boolean {
+    return isObject(error) && (error as { code?: unknown }).code === 'EXDEV'
   }
 
   private normalizeReadMaxChars(value: number | undefined): number {

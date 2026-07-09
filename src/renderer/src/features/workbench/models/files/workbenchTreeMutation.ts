@@ -54,3 +54,34 @@ export function selectMovableTreeEntries(
         )
     )
 }
+
+export type WorkbenchFileTreeShortcutAction = 'delete-selected' | 'undo-delete'
+
+interface WorkbenchFileTreeShortcutEventLike {
+  altKey: boolean
+  ctrlKey: boolean
+  key: string
+  metaKey: boolean
+  shiftKey: boolean
+}
+
+export function getWorkbenchFileTreeShortcutAction(
+  event: WorkbenchFileTreeShortcutEventLike
+): Nullable<WorkbenchFileTreeShortcutAction> {
+  if (
+    event.key === 'Delete' &&
+    !event.altKey &&
+    !event.ctrlKey &&
+    !event.metaKey &&
+    !event.shiftKey
+  ) return 'delete-selected'
+
+  if (
+    event.key.toLowerCase() === 'z' &&
+    (event.metaKey || event.ctrlKey) &&
+    !event.altKey &&
+    !event.shiftKey
+  ) return 'undo-delete'
+
+  return null
+}

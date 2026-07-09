@@ -35,6 +35,7 @@ interface PooledTypeScriptProject {
   diskFiles: Map<string, string>
   liveFiles: Map<string, string>
   fileVersions: Map<string, number>
+  overlayPaths: Set<string>
   service: ts.LanguageService
 }
 
@@ -234,6 +235,10 @@ function getOrCreateProjectCache(
 }
 
 function setPooledFile(project: PooledTypeScriptProject, fileName: string, content: string): void {
+  // Only bump the version when the content actually changes. Stable versions let the
+  // TypeScript language service reuse its cached parse/type-check results for every
+  // untouched file instead of rebuilding the whole program on each request.
+  if (project.liveFiles.get(fileName) === content) return
   project.liveFiles.set(fileName, content)
   project.fileVersions.set(fileName, (project.fileVersions.get(fileName) ?? 0) + 1)
 }
@@ -304,24 +309,36 @@ export function acquireTypeScriptLanguageService(
       diskFiles: cacheEntry.diskFiles,
       liveFiles,
       fileVersions,
+      overlayPaths: new Set(),
       service: null as unknown as ts.LanguageService,
     }
     draft.service = ts.createLanguageService(createLanguageServiceHost(draft))
     project = draft
     pooledProjects.set(poolKey, project)
-  } else {
-    project.liveFiles.clear()
-    project.fileVersions.clear()
-    for (const [path, content] of project.diskFiles) {
-      setPooledFile(project, path, content)
+  }
+
+  // Reconcile only the dirty (overlay) files against the previous request. Disk files
+  // keep their existing versions untouched so TypeScript preserves its incremental caches.
+  const nextOverlayPaths = new Set<string>()
+  for (const [path, content] of overlayFiles) {
+    if (!TypeScriptExtensions.has(extensionWithDot(path))) continue
+    setPooledFile(project, path, content)
+    nextOverlayPaths.add(path)
+  }
+
+  for (const path of project.overlayPaths) {
+    if (nextOverlayPaths.has(path)) continue
+
+    const diskContent = project.diskFiles.get(path)
+    if (diskContent == null) {
+      project.liveFiles.delete(path)
+      project.fileVersions.delete(path)
+    } else {
+      setPooledFile(project, path, diskContent)
     }
   }
 
-  for (const [path, content] of overlayFiles) {
-    if (TypeScriptExtensions.has(extensionWithDot(path))) {
-      setPooledFile(project, path, content)
-    }
-  }
+  project.overlayPaths = nextOverlayPaths
 
   return {
     service: project.service,

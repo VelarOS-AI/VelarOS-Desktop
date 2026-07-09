@@ -50,11 +50,11 @@ export const MessageFileChangeSummary = memo(
         </div>
       )
 
-    if (summary.model.entries.isEmpty) return summary.isUnavailable ? (
+    if (summary.model.entries.isEmpty) return summary.isUnavailable && (
         <div className={styles.root}>
           <div className={styles.feedback}>{t('chat.fileChangeSummaryUnavailable')}</div>
         </div>
-      ) : null
+      )
 
     return (
       <div className={styles.root}>
@@ -90,7 +90,7 @@ export const MessageFileChangeSummary = memo(
                 ? t('chat.fileChangeSummaryRestoreAll')
                 : t('chat.fileChangeSummaryUndoAll')}
             </Button>
-            {onReviewEntries ? (
+            {!!onReviewEntries && (
               <Button
                 variant="ghost"
                 size="sm"
@@ -104,7 +104,7 @@ export const MessageFileChangeSummary = memo(
                 <MagnifyingGlassIcon size={15} />
                 {t('chat.fileChangeSummaryReview')}
               </Button>
-            ) : null}
+            )}
           </div>
         </div>
         <FileChangeSummaryList

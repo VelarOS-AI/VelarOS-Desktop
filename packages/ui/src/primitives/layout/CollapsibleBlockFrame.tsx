@@ -37,7 +37,7 @@ export const CollapsibleBlockFrame = memo(
     return (
       <section
         data-state={open ? 'open' : 'closed'}
-        data-has-actions={actions ? 'true' : 'false'}
+        data-has-actions={!!actions}
         className={cn('velar-collapsible-block-frame', className)}
         {...props}
       >
@@ -56,9 +56,9 @@ export const CollapsibleBlockFrame = memo(
           </button>
           {!!actions && <div className={'velar-collapsible-block-frame-actions'}>{actions}</div>}
         </div>
-        {open ? (
+        {open && (
           <div className={cn('velar-collapsible-block-frame-content', contentClassName)}>{children}</div>
-        ) : null}
+        )}
       </section>
     )
   }

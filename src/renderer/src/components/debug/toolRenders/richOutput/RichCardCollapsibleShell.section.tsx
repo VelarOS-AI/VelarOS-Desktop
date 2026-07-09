@@ -81,9 +81,9 @@ export function RichCardCollapsibleShell({
         <div ref={bodyRef} className={styles.body}>
           {children}
         </div>
-      ) : shouldShowBody && bodyHeight > 0 ? (
+      ) : (shouldShowBody && bodyHeight > 0) && (
         <div className={styles.bodyPlaceholder} style={{ height: bodyHeight }} />
-      ) : null}
+      )}
     </div>
   )
 }

@@ -65,11 +65,11 @@ export function WorkspaceSessionControlPreview({
             aria-haspopup="menu"
           >
             <span className={styles.triggerLabel}>{activeLabel}</span>
-            {visibleSourceLabel ? (
+            {!!visibleSourceLabel && (
               <span className={`${styles.sourceTag} ${sourceClassName}`}>
                 {visibleSourceLabel}
               </span>
-            ) : null}
+            )}
             {!readOnly && <CaretDownIcon size={14} className={styles.triggerCaret} />}
           </Button>
         </TopBarControlMain>

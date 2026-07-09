@@ -98,7 +98,7 @@ export function ContextOSRetrievalPanel({
         ]}
       />
 
-      {recentQueries.length ? (
+      {!!recentQueries.length && (
         <div className={styles.recordList}>
           {recentQueries.map((trace) => (
             <ContextOSRecordCard
@@ -106,16 +106,14 @@ export function ContextOSRetrievalPanel({
               title={trace.normalizedQuery}
               badge={trace.kind}
               meta={`${formatDebugTimestamp(locale, trace.requestedAt)} · matched ${trace.matchedCount} · returned ${trace.returnedCount} · top ${formatScore(trace.topScore)}`}
-              summary={
-                !trace.matchReasons.isEmpty ? trace.matchReasons.join(', ') : trace.query
-              }
+              summary={!trace.matchReasons.isEmpty ? trace.matchReasons.join(', ') : trace.query}
             >
-              {trace.warning ? <Text className={styles.recordSummary}>{trace.warning}</Text> : null}
+              {!!trace.warning && <Text className={styles.recordSummary}>{trace.warning}</Text>}
               {renderRetrievalScoreStats(trace.scoreStats)}
             </ContextOSRecordCard>
           ))}
         </div>
-      ) : null}
+      )}
     </div>
   )
 }

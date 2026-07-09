@@ -70,7 +70,7 @@ const WidgetToolRender = memo(function WidgetToolRender({
     return () => window.removeEventListener('keydown', handleKeyDown)
   }, [previewOpen])
 
-  const actions = hasRenderableWidget ? (
+  const actions = hasRenderableWidget && (
     <WidgetToolbarSection
       copyLabel={t('chat.widgetCopyCode')}
       copiedLabel={t('chat.codeBlockCopied')}
@@ -94,7 +94,7 @@ const WidgetToolRender = memo(function WidgetToolRender({
         setShowCode((value) => !value)
       }}
     />
-  ) : null
+  )
   const previewPortal =
     previewOpen && hasRenderableWidget
       ? createPortal(

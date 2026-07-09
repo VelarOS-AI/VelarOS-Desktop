@@ -89,11 +89,11 @@ export function GitDiffEditorPanel({
         ) : (
           <>
             <WorkbenchUnifiedDiffRows rows={diffRows} ariaLabel={t('workbench.gitDiffPreview')} />
-            {preview.truncated ? (
+            {!!preview.truncated && (
               <Paragraph spacing="none" tone="muted" className={styles.gitDiffTruncated}>
                 {t('workbench.gitDiffTruncated')}
               </Paragraph>
-            ) : null}
+            )}
           </>
         )}
       </ScrollArea>

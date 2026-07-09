@@ -25,7 +25,7 @@ export function DebugJsonBlock({ value, previewLines = 8 }: DebugJsonBlockProps)
   return (
     <div className={styles.jsonBlock}>
       <pre className={styles.jsonPreview}>{displayText}</pre>
-      {needsTruncation ? (
+      {!!needsTruncation && (
         <Button
           type="button"
           variant="ghost"
@@ -35,7 +35,7 @@ export function DebugJsonBlock({ value, previewLines = 8 }: DebugJsonBlockProps)
         >
           {expanded ? t('debug.showPreviewJson') : t('debug.showFullJson')}
         </Button>
-      ) : null}
+      )}
     </div>
   )
 }

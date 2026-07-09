@@ -23,7 +23,9 @@ interface CrewDebugPaneSurfaceProps {
 }
 
 function isRetryableEnvelopeStatus(status: string): boolean {
-  return status === 'failed' || status === 'timeout' || status === 'rejected' || status === 'cancelled'
+  return (
+    status === 'failed' || status === 'timeout' || status === 'rejected' || status === 'cancelled'
+  )
 }
 
 function CrewDebugPaneSurface({
@@ -46,12 +48,13 @@ function CrewDebugPaneSurface({
     void onSelectScope(scope)
   }
 
-  if (state.selectedRunDetail && renderRunDetail) return <>{renderRunDetail(state.selectedRunDetail)}</>
+  if (state.selectedRunDetail && renderRunDetail)
+    return <>{renderRunDetail(state.selectedRunDetail)}</>
 
   return (
     <section data-crew-debug-scope={state.selectedScope.kind}>
       <div data-crew-debug-summary>
-        {onSelectScope ? (
+        {!!onSelectScope && (
           <button
             type="button"
             data-crew-debug-select-crew="true"
@@ -61,8 +64,8 @@ function CrewDebugPaneSurface({
           >
             Overview
           </button>
-        ) : null}
-        {onDownloadPackage ? (
+        )}
+        {!!onDownloadPackage && (
           <button
             type="button"
             data-crew-debug-download="true"
@@ -73,8 +76,8 @@ function CrewDebugPaneSurface({
           >
             Download
           </button>
-        ) : null}
-        {onRecoverSession ? (
+        )}
+        {!!onRecoverSession && (
           <button
             type="button"
             data-crew-debug-recover-session="true"
@@ -86,8 +89,8 @@ function CrewDebugPaneSurface({
           >
             {recoveringSession ? 'Recovering' : 'Recover'}
           </button>
-        ) : null}
-        {onClearSession ? (
+        )}
+        {!!onClearSession && (
           <button
             type="button"
             data-crew-debug-clear-session="true"
@@ -99,7 +102,7 @@ function CrewDebugPaneSurface({
           >
             {clearingSession ? 'Clearing' : 'Clear'}
           </button>
-        ) : null}
+        )}
         <span data-kind="instances">{state.summary.instanceCount}</span>
         <span data-kind="runs">{state.summary.runCount}</span>
         <span data-kind="envelopes">{state.summary.envelopeCount}</span>
@@ -108,7 +111,7 @@ function CrewDebugPaneSurface({
         <span data-kind="reaper">{state.summary.reaperPendingCount}</span>
         <span data-kind="leases">{state.summary.leaseCount}</span>
       </div>
-      {state.selectedScope.kind === 'crew' ? (
+      {state.selectedScope.kind === 'crew' && (
         <div data-crew-debug-overview>
           <div data-kind="instances">
             {state.instances.map((instance) => (
@@ -117,7 +120,7 @@ function CrewDebugPaneSurface({
                 <span data-kind="status">{instance.status}</span>
                 <span data-kind="space-kind">{instance.spaceKind}</span>
                 <span data-kind="workspace-root">{instance.root ?? 'none'}</span>
-                {onSelectScope ? (
+                {!!onSelectScope && (
                   <button
                     type="button"
                     data-crew-debug-select-instance={instance.instanceId}
@@ -128,7 +131,7 @@ function CrewDebugPaneSurface({
                   >
                     Inspect
                   </button>
-                ) : null}
+                )}
               </div>
             ))}
           </div>
@@ -138,7 +141,7 @@ function CrewDebugPaneSurface({
                 <span data-kind="instance-id">{run.instanceId}</span>
                 <span data-kind="run-status">{run.runStatus}</span>
                 <span data-kind="run-kind">{run.runKind}</span>
-                {onSelectScope ? (
+                {!!onSelectScope && (
                   <button
                     type="button"
                     data-crew-debug-select-run={run.runId}
@@ -147,7 +150,7 @@ function CrewDebugPaneSurface({
                   >
                     Inspect
                   </button>
-                ) : null}
+                )}
               </div>
             ))}
           </div>
@@ -157,7 +160,7 @@ function CrewDebugPaneSurface({
                 <span data-kind="from-instance">{envelope.fromInstanceId}</span>
                 <span data-kind="to-instance">{envelope.toInstanceId}</span>
                 <span data-kind="envelope-status">{envelope.status}</span>
-                {onSelectScope ? (
+                {!!onSelectScope && (
                   <button
                     type="button"
                     data-crew-debug-select-envelope={envelope.envelopeId}
@@ -168,7 +171,7 @@ function CrewDebugPaneSurface({
                   >
                     Inspect
                   </button>
-                ) : null}
+                )}
               </div>
             ))}
           </div>
@@ -193,8 +196,8 @@ function CrewDebugPaneSurface({
             })}
           </div>
         </div>
-      ) : null}
-      {state.selectedInstanceDetail ? (
+      )}
+      {state.selectedInstanceDetail && (
         <div data-crew-debug-instance-detail={state.selectedInstanceDetail.instanceId}>
           <span data-kind="instance-status">{state.selectedInstanceDetail.status}</span>
           <span data-kind="space-kind">{state.selectedInstanceDetail.spaceKind}</span>
@@ -228,8 +231,8 @@ function CrewDebugPaneSurface({
               .join(',')}
           </span>
         </div>
-      ) : null}
-      {state.selectedRunDetail ? (
+      )}
+      {!!state.selectedRunDetail && (
         <div data-crew-debug-run-detail={state.selectedRunDetail.runId}>
           <span data-kind="lane-source-session-id">
             {state.selectedRunDetail.laneSourceSessionId}
@@ -241,8 +244,8 @@ function CrewDebugPaneSurface({
             {state.selectedRunDetail.workerThreadIds.join(',')}
           </span>
         </div>
-      ) : null}
-      {state.selectedEnvelopeDetail ? (
+      )}
+      {!!state.selectedEnvelopeDetail && (
         <div data-crew-debug-envelope-detail={state.selectedEnvelopeDetail.envelopeId}>
           <span data-kind="from-instance">{state.selectedEnvelopeDetail.fromInstanceId}</span>
           <span data-kind="to-instance">{state.selectedEnvelopeDetail.toInstanceId}</span>
@@ -276,10 +279,12 @@ function CrewDebugPaneSurface({
           <span data-kind="result-status">
             {state.selectedEnvelopeDetail.result?.status ?? 'pending'}
           </span>
-          {state.selectedEnvelopeDetail.error ? (
+          {!!state.selectedEnvelopeDetail.error && (
             <span data-kind="result-error">{state.selectedEnvelopeDetail.error.code}</span>
-          ) : null}
-          {onRetryEnvelope && isRetryableEnvelopeStatus(state.selectedEnvelopeDetail.status) ? (
+          )}
+          {!!(
+            onRetryEnvelope && isRetryableEnvelopeStatus(state.selectedEnvelopeDetail.status)
+          ) && (
             <button
               type="button"
               data-crew-debug-retry-envelope={state.selectedEnvelopeDetail.envelopeId}
@@ -297,10 +302,10 @@ function CrewDebugPaneSurface({
                   : 'Retry'}
               </span>
             </button>
-          ) : null}
+          )}
         </div>
-      ) : null}
-      {onStopInstance && !state.stoppableInstances.isEmpty ? (
+      )}
+      {!!(onStopInstance && !state.stoppableInstances.isEmpty) && (
         <div data-crew-debug-stop-list>
           {state.stoppableInstances.map((instance) => {
             const stopping = stoppingInstanceIds.includes(instance.instanceId)
@@ -323,7 +328,7 @@ function CrewDebugPaneSurface({
             )
           })}
         </div>
-      ) : null}
+      )}
     </section>
   )
 }

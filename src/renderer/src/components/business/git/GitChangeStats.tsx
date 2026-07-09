@@ -72,7 +72,7 @@ function GitRollingStat({
   return (
     <span
       className={cx('gitStatsValue', toneClassName)}
-      data-roll={optionalWhenLazy(shouldRoll, () => 'true')}
+      data-roll={shouldRoll}
       data-direction={rollState.direction}
       aria-label={displayText}
       style={{ '--git-stat-width': `${digitWidth}ch` } as CSSProperties}

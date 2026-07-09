@@ -1,10 +1,7 @@
 import type { Diagnostic } from '@codemirror/lint'
 import { forEachDiagnostic } from '@codemirror/lint'
-import type { Extension } from '@codemirror/state'
-import { type EditorState, RangeSet } from '@codemirror/state'
+import type { EditorState, Extension } from '@codemirror/state'
 import {
-  Decoration,
-  type DecorationSet,
   type EditorView,
   hoverTooltip,
   type Tooltip,
@@ -14,7 +11,6 @@ import {
 
 import type {
   WorkbenchLanguageServiceDisplayPartKind,
-  WorkbenchLanguageServiceDocumentHighlight,
   WorkbenchLanguageServiceHoverResult,
   WorkbenchLanguageServiceLocation,
   WorkbenchLanguageServiceSignatureHelpResult,
@@ -22,7 +18,6 @@ import type {
 
 import {
   buildWorkbenchLanguageServiceRequestBase,
-  languageServiceRangeToOffsets,
   usesWorkbenchTypeScriptLanguageService,
 } from '@/features/workbench/models/editor/workbenchCodeMirrorLanguageService'
 import {
@@ -30,7 +25,6 @@ import {
   type WorkbenchEditorHoverPartStyle,
 } from '@/features/workbench/models/editor/workbenchEditorHoverHighlight'
 import {
-  getWorkbenchLanguageServiceDocumentHighlights,
   getWorkbenchLanguageServiceHover,
   getWorkbenchLanguageServiceReferences,
   getWorkbenchLanguageServiceSignatureHelp,
@@ -329,95 +323,6 @@ export function createWorkbenchLanguageServiceHoverTooltip(
       }
     },
     { hoverTime: 420 }
-  )
-}
-
-function buildDocumentHighlightDecorations(
-  view: EditorView,
-  highlights: readonly WorkbenchLanguageServiceDocumentHighlight[]
-): DecorationSet {
-  const content = view.state.doc.toString()
-  const readMark = Decoration.mark({ class: 'cm-workbenchDocumentHighlightRead' })
-  const writeMark = Decoration.mark({ class: 'cm-workbenchDocumentHighlightWrite' })
-  const ranges: Array<{ from: number; to: number; value: Decoration }> = []
-
-  for (const highlight of highlights) {
-    const range = languageServiceRangeToOffsets(content, highlight.range)
-    if (!range || range.from === range.to) continue
-
-    ranges.push({
-      from: range.from,
-      to: range.to,
-      value: highlight.kind === 'write' ? writeMark : readMark,
-    })
-  }
-
-  ranges.sort((left, right) => left.from - right.from)
-  return Decoration.set(ranges, true)
-}
-
-export function createWorkbenchDocumentHighlightsExtension(
-  context: WorkbenchLanguageServiceEditorContext
-): Extension {
-  let requestGeneration = 0
-  let refreshTimer: ReturnType<typeof setTimeout> | null = null
-
-  return ViewPlugin.fromClass(
-    class {
-      decorations = Decoration.none
-
-      constructor(readonly view: EditorView) {
-        this.scheduleRefresh()
-      }
-
-      public update(update: ViewUpdate): void {
-        if (update.selectionSet || update.docChanged) {
-          this.scheduleRefresh()
-        }
-      }
-
-      public destroy(): void {
-        if (refreshTimer) clearTimeout(refreshTimer)
-      }
-
-      public scheduleRefresh(): void {
-        if (refreshTimer) clearTimeout(refreshTimer)
-
-        refreshTimer = setTimeout(() => {
-          refreshTimer = null
-          void this.refresh()
-        }, 180)
-      }
-
-      public async refresh(): Promise<void> {
-        const path = context.path
-        if (!path || !usesWorkbenchTypeScriptLanguageService(path)) {
-          if (this.decorations.size > 0) {
-            this.decorations = Decoration.none
-            this.view.dispatch()
-          }
-          return
-        }
-
-        const position = this.view.state.selection.main.head
-        const request = buildLanguageServiceRequest(this.view, context, position)
-        if (!request) return
-
-        const generation = ++requestGeneration
-        const result = await getWorkbenchLanguageServiceDocumentHighlights(request)
-        if (generation !== requestGeneration || !result.ok) return
-
-        const nextDecorations = buildDocumentHighlightDecorations(
-          this.view,
-          result.data.highlights
-        )
-        if (RangeSet.eq([this.decorations], [nextDecorations])) return
-
-        this.decorations = nextDecorations
-        this.view.dispatch()
-      }
-    },
-    { decorations: (plugin) => plugin.decorations }
   )
 }
 

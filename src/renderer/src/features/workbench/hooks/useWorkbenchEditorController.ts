@@ -15,11 +15,13 @@ import { useWorkbenchEditorAutosave } from '@/features/workbench/hooks/useWorkbe
 import { applyWorkbenchLanguageServiceEditsToContent } from '@/features/workbench/models/editor/workbenchCodeMirrorLanguageService'
 import {
   buildExternalChangeNoticeKey,
+  getWorkbenchEditorFilesChangedRefreshDelayMs,
   hasExternalChange,
   hasFileSnapshotChanged,
   isDirtyTab,
   movePath,
   reuseWorkbenchOpenFileSnapshots,
+  WORKBENCH_EDITOR_FILES_CHANGED_DEBOUNCE_MS,
 } from '@/features/workbench/models/editor/workbenchEditorTabs'
 import type { WorkbenchOpenFileSnapshot } from '@/features/workbench/models/project/workbenchProjectContextIndex'
 import type { WorkbenchProject } from '@/features/workbench/models/project/workbenchProjects'
@@ -31,7 +33,6 @@ import type {
 import { rendererIpc } from '@/ipc'
 
 const EXTERNAL_FILE_READ_MAX_CHARS = 300_000
-const WORKBENCH_EDITOR_FILES_CHANGED_DEBOUNCE_MS = 800
 const log = Log.tag('workbench-editor-controller')
 
 interface UseWorkbenchEditorControllerOptions {
@@ -681,17 +682,20 @@ export function useWorkbenchEditorController({
   })
 
   const refreshOpenFilesFromDiskLatest = useLatest(refreshOpenFilesFromDisk)
+  const runRefreshOpenFilesFromDisk = useMemoizedFn((): void => {
+    if (document.visibilityState === 'hidden' || externalFileRefreshInFlightRef.current) return
+
+    externalFileRefreshInFlightRef.current = true
+    void refreshOpenFilesFromDiskLatest.current().finally(() => {
+      externalFileRefreshInFlightRef.current = false
+    })
+  })
   const scheduleRefreshOpenFilesFromDisk = useMemo(
     () =>
       timers.debounce(WORKBENCH_EDITOR_FILES_CHANGED_DEBOUNCE_MS, () => {
-        if (document.visibilityState === 'hidden') return
-
-        externalFileRefreshInFlightRef.current = true
-        void refreshOpenFilesFromDiskLatest.current().finally(() => {
-          externalFileRefreshInFlightRef.current = false
-        })
+        runRefreshOpenFilesFromDisk()
       }),
-    [refreshOpenFilesFromDiskLatest, timers]
+    [runRefreshOpenFilesFromDisk, timers]
   )
 
   useEffect(() => () => scheduleRefreshOpenFilesFromDisk.dispose(), [scheduleRefreshOpenFilesFromDisk])
@@ -819,6 +823,12 @@ export function useWorkbenchEditorController({
         document.visibilityState === 'hidden' ||
         !shouldRefreshOpenFilesForWorkspaceEvent(event)
       ) return
+
+      if (getWorkbenchEditorFilesChangedRefreshDelayMs(event) <= 0) {
+        scheduleRefreshOpenFilesFromDisk.cancel()
+        runRefreshOpenFilesFromDisk()
+        return
+      }
 
       scheduleRefreshOpenFilesFromDisk()
     },

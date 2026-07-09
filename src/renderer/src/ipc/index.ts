@@ -291,6 +291,14 @@ export const rendererIpc = {
     openMicrophoneSettings: () => invokeIpc(IpcChannel.System_OpenMicrophoneSettings),
     requestSystemNotificationPermission: () =>
       invokeIpc(IpcChannel.System_RequestNotificationPermission),
+    getScreenRecordingPermissionStatus: () =>
+      invokeIpc(IpcChannel.System_GetScreenRecordingPermissionStatus),
+    requestScreenRecordingPermission: () =>
+      invokeIpc(IpcChannel.System_RequestScreenRecordingPermission),
+    getAccessibilityPermissionStatus: () =>
+      invokeIpc(IpcChannel.System_GetAccessibilityPermissionStatus),
+    requestAccessibilityPermission: () =>
+      invokeIpc(IpcChannel.System_RequestAccessibilityPermission),
   },
   skill: {
     listSkills: (request?: SkillListRequest) => invokeIpc(IpcChannel.Skill_List, request),
@@ -324,10 +332,16 @@ export const rendererIpc = {
     readWorkbenchFile: (request) => invokeIpc(IpcChannel.Workbench_ReadFile, request),
     saveWorkbenchFile: (request) => invokeIpc(IpcChannel.Workbench_SaveFile, request),
     saveWorkbenchFileSync: (request) => sendSyncIpc(IpcChannel.Workbench_SaveFileSync, request),
+    listWorkbenchLocalHistory: (request) =>
+      invokeIpc(IpcChannel.Workbench_ListLocalHistory, request),
+    readWorkbenchLocalHistorySnapshot: (request) =>
+      invokeIpc(IpcChannel.Workbench_ReadLocalHistorySnapshot, request),
     createWorkbenchEntry: (request) => invokeIpc(IpcChannel.Workbench_CreateEntry, request),
     renameWorkbenchEntry: (request) => invokeIpc(IpcChannel.Workbench_RenameEntry, request),
     moveWorkbenchEntry: (request) => invokeIpc(IpcChannel.Workbench_MoveEntry, request),
     deleteWorkbenchEntry: (request) => invokeIpc(IpcChannel.Workbench_DeleteEntry, request),
+    restoreDeletedWorkbenchEntry: (request) =>
+      invokeIpc(IpcChannel.Workbench_RestoreDeletedEntry, request),
     searchWorkbenchEntries: (request) => invokeIpc(IpcChannel.Workbench_SearchEntries, request),
     searchWorkbenchContent: (request) => invokeIpc(IpcChannel.Workbench_SearchContent, request),
     resolveWorkbenchLanguageService: (request) =>
@@ -374,6 +388,8 @@ export const rendererIpc = {
     getWorkbenchCodeGraph: (request) => invokeIpc(IpcChannel.Workbench_GetCodeGraph, request),
     reportWorkbenchAgentWorkspaceSignals: (request) =>
       invokeIpc(IpcChannel.Workbench_ReportAgentWorkspaceSignals, request),
+    getWorkbenchInlineCompletion: (request) =>
+      invokeIpc(IpcChannel.Workbench_GetInlineCompletion, request),
   },
   workspace: {
     getSystemOverview: (sessionId) => invokeIpc(IpcChannel.System_GetOverview, { sessionId }),

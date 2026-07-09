@@ -1,27 +1,42 @@
 import { existsSync } from 'node:fs'
+import { createRequire } from 'node:module'
 import { delimiter, join, resolve } from 'node:path'
-import { fileURLToPath } from 'node:url'
+
+import { appResourceRuntime } from '@velaros/core'
 
 type Nullable<T> = T | null
 
+/** 平台包目录名前缀（与 packageComputerUseResources.mjs / 插件产物一致）。 */
+const PackageNamePrefix = 'computeruse'
+/** 一级工具目录名（out/resources 与用户安装根下的布局）。 */
+const ToolDirName = 'computer-use'
+/** 该插件在 AppResourcePluginId 中的 id。 */
+const PluginId = 'computeruse'
+
 /** 当前平台 Python helper 脚本与解释器的解析结果。 */
 export interface ComputerHelperLaunchSpec {
-  /** Python 解释器命令；优先使用随包 venv，否则使用系统 Python。 */
+  /** Python 解释器命令；来自随插件分发的自包含 venv。 */
   pythonCommand: string
   /** 平台 helper 脚本的绝对路径。 */
   helperScript: string
   /** helper 脚本目录，作为 cwd 以便共享模块导入能解析。 */
   runtimeDir: string
-  /** 是否命中了随包 venv 解释器。 */
+  /** 平台包根目录（含 venv、helper、package.json），供插件目录服务使用。 */
+  packageRoot: string
+  /** 平台包版本（读取 package.json，缺省 0.0.0）。 */
+  version: string
+  /** 是否命中了随包/随插件的 venv 解释器。 */
   bundledVenv: boolean
 }
 
 export interface ComputerHelperResolverOptions {
-  /** 覆盖资源根目录；默认从 Electron resourcesPath 与当前 cwd 推导。 */
+  /** 覆盖资源根目录；默认从用户安装根、Electron resourcesPath 与 cwd 推导。 */
   resourceRoots?: string[]
   /** 覆盖平台，主要供测试使用。 */
   platform?: NodeJS.Platform
 }
+
+const require = createRequire(typeof __filename === 'string' ? __filename : import.meta.url)
 
 /** 各平台对应的 helper 脚本文件名。 */
 function helperScriptName(platform: NodeJS.Platform): Nullable<string> {
@@ -45,74 +60,109 @@ function readEnvironmentResourceRoots(): string[] {
     .filter(Boolean)
 }
 
-/** 当前模块编译输出目录，用来定位相邻的 runtime/ 目录。 */
-function moduleDir(): string {
-  if (typeof __dirname === 'string') return __dirname
-  return fileURLToPath(new URL('.', import.meta.url))
-}
-
 function buildDefaultResourceRoots(): string[] {
   const environmentRoots = readEnvironmentResourceRoots()
   if (environmentRoots.length > 0) return environmentRoots
 
   const roots = new Set<string>()
+  // 用户按需安装根（userData/resources）优先，安装/停用即时生效。
+  for (const root of appResourceRuntime.extraResourceRoots()) roots.add(root)
+  // 随应用打包的资源目录。
   const resourcesPath = readElectronResourcesPath()
   if (resourcesPath) {
-    roots.add(join(resourcesPath, 'computer-use'))
-    roots.add(join(resourcesPath, 'app.asar.unpacked', 'computer-use'))
+    roots.add(resourcesPath)
+    roots.add(join(resourcesPath, 'app.asar.unpacked'))
   }
-  // 开发与测试环境下，runtime/ 目录随 package 放在 dist 的相邻位置。
-  roots.add(resolve(moduleDir(), '..', 'runtime'))
-  roots.add(resolve(process.cwd(), 'packages', 'computer-runtime', 'runtime'))
-  roots.add(resolve(process.cwd(), 'out', 'resources', 'computer-use'))
+  // 开发环境下 packageComputerUseResources.mjs 会把带 venv 的平台包写到这里。
+  roots.add(resolve(process.cwd(), 'out', 'resources'))
   return [...roots]
 }
 
-function resolvePythonCommand(runtimeDir: string, platform: NodeJS.Platform): {
-  command: string
-  bundledVenv: boolean
-} {
-  const configured = process.env.VELAROS_COMPUTER_PYTHON?.trim()
-  if (configured) return { command: configured, bundledVenv: false }
+/**
+ * 解析随插件分发的 Computer Use 平台包（helper 脚本 + 自包含 venv）。
+ *
+ * Computer Use 现按需安装：未安装（找不到带 venv 的平台包）时返回 null，
+ * 由 sidecar 报告 helper-missing、上层引导用户到插件市场安装。
+ * 不再回落到系统 Python 自行装依赖，避免污染用户机器。
+ */
+class ComputerHelperResolver {
+  private readonly configuredResourceRoots: Nullable<string[]>
+  private readonly platform: NodeJS.Platform
 
-  // 打包脚本会把随包 venv 放在 helper 目录旁边。
-  const venvPython =
-    platform === 'win32'
-      ? join(runtimeDir, 'venv', 'Scripts', 'python.exe')
-      : join(runtimeDir, 'venv', 'bin', 'python')
-  if (existsSync(venvPython)) return { command: venvPython, bundledVenv: true }
+  constructor(options: ComputerHelperResolverOptions = {}) {
+    this.configuredResourceRoots = options.resourceRoots ?? null
+    this.platform = options.platform ?? process.platform
+  }
 
-  return {
-    command: platform === 'win32' ? 'python' : 'python3',
-    bundledVenv: false,
+  /** 尊重用户停用开关：被停用时视为不可用。 */
+  public resolve(): Nullable<ComputerHelperLaunchSpec> {
+    if (appResourceRuntime.isDisabled(PluginId)) return null
+    return this.resolveIgnoringDisabled()
+  }
+
+  /** 忽略用户停用开关，仅回答「物理上是否已安装」。 */
+  public resolveIgnoringDisabled(): Nullable<ComputerHelperLaunchSpec> {
+    const scriptName = helperScriptName(this.platform)
+    if (!scriptName) return null
+
+    const packageName = `${PackageNamePrefix}-${this.platform}-${process.arch}`
+    for (const root of this.effectiveResourceRoots()) {
+      const candidates = [join(root, ToolDirName, packageName), join(root, packageName)]
+      for (const packageRoot of candidates) {
+        const helperScript = join(packageRoot, scriptName)
+        const pythonCommand = this.resolvePythonCommand(packageRoot)
+        if (!pythonCommand || !existsSync(helperScript)) continue
+        return {
+          pythonCommand,
+          helperScript,
+          runtimeDir: packageRoot,
+          packageRoot,
+          version: this.readPackageVersion(packageRoot),
+          bundledVenv: true,
+        }
+      }
+    }
+
+    return null
+  }
+
+  private effectiveResourceRoots(): string[] {
+    if (this.configuredResourceRoots) return this.configuredResourceRoots
+    return buildDefaultResourceRoots()
+  }
+
+  /** 仅接受平台包内自包含 venv 的解释器；显式 env 覆盖时放行。 */
+  private resolvePythonCommand(packageRoot: string): Nullable<string> {
+    const configured = process.env.VELAROS_COMPUTER_PYTHON?.trim()
+    if (configured) return configured
+
+    const venvPython =
+      this.platform === 'win32'
+        ? join(packageRoot, 'venv', 'Scripts', 'python.exe')
+        : join(packageRoot, 'venv', 'bin', 'python')
+    return existsSync(venvPython) ? venvPython : null
+  }
+
+  private readPackageVersion(packageRoot: string): string {
+    try {
+      const pkg = require(join(packageRoot, 'package.json')) as { version?: unknown }
+      return typeof pkg.version === 'string' ? pkg.version : '0.0.0'
+    } catch {
+      return '0.0.0'
+    }
   }
 }
 
 /**
- * 解析当前平台的 helper 脚本和解释器。
+ * 解析当前平台的 helper 脚本和解释器（尊重停用开关）。
  *
- * 平台不支持或找不到脚本时返回 null；解释器是否可启动由 sidecar manager 后续验证。
+ * 平台不支持、未安装或被停用时返回 null；解释器是否可启动由 sidecar manager 后续验证。
  */
 export function resolveComputerHelper(
   options: ComputerHelperResolverOptions = {}
 ): Nullable<ComputerHelperLaunchSpec> {
-  const platform = options.platform ?? process.platform
-  const scriptName = helperScriptName(platform)
-  if (!scriptName) return null
-
-  const roots = options.resourceRoots ?? buildDefaultResourceRoots()
-  for (const root of roots) {
-    const helperScript = join(root, scriptName)
-    if (existsSync(helperScript)) {
-      const { command, bundledVenv } = resolvePythonCommand(root, platform)
-      return {
-        pythonCommand: command,
-        helperScript,
-        runtimeDir: root,
-        bundledVenv,
-      }
-    }
-  }
-
-  return null
+  return new ComputerHelperResolver(options).resolve()
 }
+
+export { ComputerHelperResolver }
+export const computerHelperResolver = new ComputerHelperResolver()

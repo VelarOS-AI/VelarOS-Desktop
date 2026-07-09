@@ -80,13 +80,11 @@ export function AskUserCarousel({
 
   const primaryField =
     currentPage.find(
-      (field) =>
-        field.type === 'radio' || field.type === 'checkboxes' || field.type === 'select'
+      (field) => field.type === 'radio' || field.type === 'checkboxes' || field.type === 'select'
     ) ?? null
   const otherField =
     currentPage.find(
-      (field) =>
-        field.type === 'text' || field.type === 'textarea' || field.type === 'number'
+      (field) => field.type === 'text' || field.type === 'textarea' || field.type === 'number'
     ) ?? null
   const isMulti = primaryField?.type === 'checkboxes'
 
@@ -122,7 +120,7 @@ export function AskUserCarousel({
   return (
     <div className={cx('cardFrame')}>
       <div className={styles.wizardPanel}>
-        {pages.length > 1 ? (
+        {pages.length > 1 && (
           <div className={styles.wizardStepRow}>
             <span className={styles.wizardStepLabel}>
               {t('userActionForm.wizardStep', {
@@ -143,9 +141,9 @@ export function AskUserCarousel({
               ))}
             </div>
           </div>
-        ) : null}
+        )}
 
-        {primaryField ? (
+        {!!primaryField && (
           <div className={styles.wizardQuestionBlock}>
             <div className={styles.wizardQuestionRow}>
               <span className={styles.wizardQuestionNo}>{safeIndex + 1}.</span>
@@ -171,24 +169,24 @@ export function AskUserCarousel({
                     <span className={styles.optionBody}>
                       <span className={styles.optionButtonHeader}>
                         <span className={styles.optionButtonLabel}>{option.label}</span>
-                        {option.recommended ? (
+                        {!!option.recommended && (
                           <span className={styles.formOptionRecommended}>
                             {t('userActionForm.recommended')}
                           </span>
-                        ) : null}
+                        )}
                       </span>
-                      {option.description ? (
+                      {!!option.description && (
                         <span className={styles.optionButtonDesc}>{option.description}</span>
-                      ) : null}
+                      )}
                     </span>
                   </button>
                 )
               })}
             </div>
           </div>
-        ) : null}
+        )}
 
-        {otherField ? (
+        {!!otherField && (
           <Input
             size="sm"
             className={styles.inputLine}
@@ -200,7 +198,7 @@ export function AskUserCarousel({
               viewModel.handleFormFieldChange(otherField.id, event.currentTarget.value)
             }
           />
-        ) : null}
+        )}
 
         <div className={styles.wizardNav}>
           <Button
@@ -233,12 +231,7 @@ export function AskUserCarousel({
               {t('userActionForm.wizardSend')}
             </Button>
           ) : (
-            <Button
-              size="sm"
-              variant="ghost"
-              className={styles.actionTextButton}
-              onClick={goNext}
-            >
+            <Button size="sm" variant="ghost" className={styles.actionTextButton} onClick={goNext}>
               {t('userActionForm.wizardNext')}
               <span className={styles.actionTextButtonIcon} aria-hidden="true">
                 <CaretRightIcon size={15} weight="bold" />
@@ -247,7 +240,7 @@ export function AskUserCarousel({
           )}
         </div>
       </div>
-      {onDismiss ? (
+      {!!onDismiss && (
         <button
           type="button"
           className={styles.dismissButton}
@@ -257,7 +250,7 @@ export function AskUserCarousel({
         >
           <XIcon size={11} weight="bold" />
         </button>
-      ) : null}
+      )}
     </div>
   )
 }

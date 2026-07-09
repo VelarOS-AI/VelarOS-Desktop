@@ -123,13 +123,13 @@ function VelarSailMark({
         className
       )}
     >
-      {showWindLines ? (
+      {showWindLines && (
         <>
           <span className={cx("windLine", "windLineOne")} />
           <span className={cx("windLine", "windLineTwo")} />
           <span className={cx("windLine", "windLineThree")} />
         </>
-      ) : null}
+      )}
       <span className={styles.body}>
         <span className={styles.mast} />
         <span className={cx("sail", "mainSail")} />

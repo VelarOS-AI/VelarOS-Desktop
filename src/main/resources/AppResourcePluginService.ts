@@ -5,6 +5,10 @@ import {
   cloakBrowserRuntimeResolver,
   type CloakBrowserRuntimeSpec,
 } from '@velaros/browser-runtime'
+import {
+  type ComputerHelperLaunchSpec,
+  computerHelperResolver,
+} from '@velaros/computer-runtime'
 import type {
   AppResourcePluginCapability,
   AppResourcePluginCatalog,
@@ -33,6 +37,7 @@ interface AppResourcePluginServiceDependencies {
   codeGraphResolver?: AppResourceResolver<CodeGraphLaunchSpec>
   markItDownResolver?: AppResourceResolver<MarkItDownLaunchSpec>
   cloakBrowserResolver?: CloakBrowserRuntimeProvider & AppResourceResolver<CloakBrowserRuntimeSpec>
+  computerUseResolver?: AppResourceResolver<ComputerHelperLaunchSpec>
   /** 用户停用集（来源：持久化配置）。 */
   disabledPlugins?: () => readonly AppResourcePluginId[]
   /** 安装进行中/失败状态（来源：AppResourcePluginInstaller）。 */
@@ -81,6 +86,14 @@ const PluginDescriptors: Record<AppResourcePluginId, AppResourcePluginDescriptor
     fallbackReason: 'foreground-webview-browser',
     missingReason: 'cloakbrowser-resource-missing',
   },
+  computeruse: {
+    id: 'computeruse',
+    category: 'desktop-control',
+    upstreamUrl: 'https://github.com/asweigart/pyautogui',
+    enhancedCapabilities: ['desktop-control'],
+    // 无兜底：未安装 = 桌面控制整体不可用（由权限网关引导安装）。
+    missingReason: 'computeruse-resource-missing',
+  },
 }
 
 /**
@@ -93,6 +106,7 @@ class AppResourcePluginService {
   private readonly codeGraphResolver: AppResourceResolver<CodeGraphLaunchSpec>
   private readonly markItDownResolver: AppResourceResolver<MarkItDownLaunchSpec>
   private readonly cloakBrowserResolver: AppResourceResolver<CloakBrowserRuntimeSpec>
+  private readonly computerUseResolver: AppResourceResolver<ComputerHelperLaunchSpec>
   private readonly disabledPlugins: () => readonly AppResourcePluginId[]
   private readonly installState: (id: AppResourcePluginId) => Nullable<AppResourcePluginInstallState>
   private readonly userInstallRoot: () => string
@@ -102,6 +116,7 @@ class AppResourcePluginService {
     this.codeGraphResolver = dependencies.codeGraphResolver ?? codeGraphBinaryResolver
     this.markItDownResolver = dependencies.markItDownResolver ?? markItDownBinaryResolver
     this.cloakBrowserResolver = dependencies.cloakBrowserResolver ?? cloakBrowserRuntimeResolver
+    this.computerUseResolver = dependencies.computerUseResolver ?? computerHelperResolver
     this.disabledPlugins = dependencies.disabledPlugins ?? (() => [])
     this.installState = dependencies.installState ?? (() => null)
     this.userInstallRoot =
@@ -119,6 +134,11 @@ class AppResourcePluginService {
           'cloakbrowser',
           this.resolvePhysical(this.cloakBrowserResolver),
           toCloakBrowserRuntime
+        ),
+        this.describePlugin(
+          'computeruse',
+          this.resolvePhysical(this.computerUseResolver),
+          toComputerUseRuntime
         ),
       ],
     }
@@ -212,6 +232,14 @@ function toCloakBrowserRuntime(spec: CloakBrowserRuntimeSpec): AppResourcePlugin
   return {
     packageRoot: spec.packageRoot,
     moduleEntry: spec.moduleEntry,
+    version: spec.version,
+  }
+}
+
+function toComputerUseRuntime(spec: ComputerHelperLaunchSpec): AppResourcePluginRuntime {
+  return {
+    packageRoot: spec.packageRoot,
+    command: spec.pythonCommand,
     version: spec.version,
   }
 }

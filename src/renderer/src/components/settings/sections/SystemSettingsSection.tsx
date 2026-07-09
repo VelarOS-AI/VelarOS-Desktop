@@ -91,6 +91,18 @@ export function SystemSettingsSection(): ReactElement {
       <SettingsSection title={settings.advancedRuntime.title} data-settings-advanced-runtime>
         <SettingsCard aria-label={settings.advancedRuntime.title}>
           <SettingsRow
+            title={settings.advancedRuntime.permissionConfirmationMode.label}
+            description={settings.advancedRuntime.permissionConfirmationMode.hint}
+          >
+            <Select
+              size="sm"
+              value={settings.advancedRuntime.permissionConfirmationMode.value}
+              options={settings.advancedRuntime.permissionConfirmationMode.options}
+              onChange={settings.advancedRuntime.permissionConfirmationMode.onChange}
+            />
+          </SettingsRow>
+
+          <SettingsRow
             title={settings.advancedRuntime.autoMemoryEnabled.label}
             description={settings.advancedRuntime.autoMemoryEnabled.hint}
           >
@@ -113,6 +125,29 @@ export function SystemSettingsSection(): ReactElement {
           </SettingsRow>
 
           <ThinkingTranslationSettingsRow {...settings.advancedRuntime.autoTranslateThinking} />
+
+          <SettingsRow
+            title={settings.advancedRuntime.systemNotificationsEnabled.label}
+            description={settings.advancedRuntime.systemNotificationsEnabled.hint}
+          >
+            <Switch
+              size="sm"
+              checked={settings.advancedRuntime.systemNotificationsEnabled.value}
+              disabled={settings.advancedRuntime.systemNotificationsEnabled.disabled}
+              onCheckedChange={settings.advancedRuntime.systemNotificationsEnabled.onChange}
+            />
+          </SettingsRow>
+
+          <SettingsRow
+            title={settings.advancedRuntime.debugFeaturesEnabled.label}
+            description={settings.advancedRuntime.debugFeaturesEnabled.hint}
+          >
+            <Switch
+              size="sm"
+              checked={settings.advancedRuntime.debugFeaturesEnabled.value}
+              onCheckedChange={settings.advancedRuntime.debugFeaturesEnabled.onChange}
+            />
+          </SettingsRow>
         </SettingsCard>
       </SettingsSection>
 

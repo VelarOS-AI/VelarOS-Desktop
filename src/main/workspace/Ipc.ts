@@ -9,6 +9,8 @@ import type {
   WorkbenchGetCodeGraphResult,
   WorkbenchIndexProjectRequest,
   WorkbenchIndexProjectResult,
+  WorkbenchInlineCompletionRequest,
+  WorkbenchInlineCompletionResult,
   WorkbenchLanguageServiceCompletionResult,
   WorkbenchLanguageServiceDefinitionResult,
   WorkbenchLanguageServiceDiagnosticsResult,
@@ -25,6 +27,8 @@ import type {
   WorkbenchLanguageServiceSignatureHelpQueryResult,
   WorkbenchListDirectoryRequest,
   WorkbenchListDirectoryResult,
+  WorkbenchListLocalHistoryRequest,
+  WorkbenchListLocalHistoryResult,
   WorkbenchMoveEntryRequest,
   WorkbenchMoveEntryResult,
   WorkbenchProjectAiIndexStatus,
@@ -33,8 +37,12 @@ import type {
   WorkbenchProjectAiRulesResult,
   WorkbenchReadFileRequest,
   WorkbenchReadFileResult,
+  WorkbenchReadLocalHistorySnapshotRequest,
+  WorkbenchReadLocalHistorySnapshotResult,
   WorkbenchRenameEntryRequest,
   WorkbenchReportAgentWorkspaceSignalsRequest,
+  WorkbenchRestoreDeletedEntryRequest,
+  WorkbenchRestoreDeletedEntryResult,
   WorkbenchRunCommandOutputEvent,
   WorkbenchRunCommandRequest,
   WorkbenchRunCommandResult,
@@ -151,6 +159,21 @@ class WorkbenchIpc extends IpcEndpoint {
     )
 
     this.handleResult(
+      IpcChannel.Workbench_ListLocalHistory,
+      (_event, request: WorkbenchListLocalHistoryRequest): Promise<WorkbenchListLocalHistoryResult> =>
+        Promise.resolve(this.workbenchService.listLocalHistory(request))
+    )
+
+    this.handleResult(
+      IpcChannel.Workbench_ReadLocalHistorySnapshot,
+      (
+        _event,
+        request: WorkbenchReadLocalHistorySnapshotRequest
+      ): Promise<WorkbenchReadLocalHistorySnapshotResult> =>
+        Promise.resolve(this.workbenchService.readLocalHistorySnapshot(request))
+    )
+
+    this.handleResult(
       IpcChannel.Workbench_CreateEntry,
       (_event, request: WorkbenchCreateEntryRequest): Promise<WorkbenchEntryMutationResult> =>
         this.workbenchService.createEntry(request)
@@ -172,6 +195,15 @@ class WorkbenchIpc extends IpcEndpoint {
       IpcChannel.Workbench_DeleteEntry,
       (_event, request: WorkbenchDeleteEntryRequest): Promise<WorkbenchDeleteEntryResult> =>
         this.workbenchService.deleteEntry(request)
+    )
+
+    this.handleResult(
+      IpcChannel.Workbench_RestoreDeletedEntry,
+      (
+        _event,
+        request: WorkbenchRestoreDeletedEntryRequest
+      ): Promise<WorkbenchRestoreDeletedEntryResult> =>
+        this.workbenchService.restoreDeletedEntry(request)
     )
 
     this.handleResult(
@@ -334,6 +366,15 @@ class WorkbenchIpc extends IpcEndpoint {
       IpcChannel.Workbench_ReportAgentWorkspaceSignals,
       (_event, request: WorkbenchReportAgentWorkspaceSignalsRequest): Promise<void> =>
         Promise.resolve(this.workbenchService.reportAgentWorkspaceSignals(request))
+    )
+
+    this.handleResult(
+      IpcChannel.Workbench_GetInlineCompletion,
+      (
+        _event,
+        request: WorkbenchInlineCompletionRequest
+      ): Promise<WorkbenchInlineCompletionResult> =>
+        this.workbenchService.getInlineCompletion(request)
     )
   }
 }

@@ -259,23 +259,23 @@ function buildPlanViewContent(planView: ExecutionPlanView, locale: AppLocale): R
                       getPlanModeLabel(step.mode, locale),
                     ].join(' · ')}
                   </Paragraph>
-                  {step.objective ? (
+                  {!!step.objective && (
                     <Paragraph spacing="none" className={styles.planStepObjective}>
                       {step.objective}
                     </Paragraph>
-                  ) : null}
-                  {!step.blockedBy.isEmpty ? (
+                  )}
+                  {!step.blockedBy.isEmpty && (
                     <Paragraph spacing="none" className={styles.planStepMeta}>
                       {translateMessage(locale, 'debug.executionBlockingSteps')}:{' '}
                       {step.blockedBy.join(' · ')}
                     </Paragraph>
-                  ) : null}
-                  {step.linkedTaskTitle ? (
+                  )}
+                  {!!step.linkedTaskTitle && (
                     <Paragraph spacing="none" className={styles.planStepMeta}>
                       {translateMessage(locale, 'debug.executionLinkedTask')}:{' '}
                       {step.linkedTaskTitle}
                     </Paragraph>
-                  ) : null}
+                  )}
                 </div>
               </div>
             )

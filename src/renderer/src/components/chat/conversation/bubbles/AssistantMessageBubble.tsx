@@ -1,4 +1,11 @@
-import { type ReactElement, type ReactNode, useCallback, useMemo } from 'react'
+import {
+  type ReactElement,
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+} from 'react'
 
 import type {
   ChatMessage,
@@ -30,6 +37,10 @@ import {
   BrowserScreenshotGroup,
   hasVisibleBrowserScreenshots,
 } from '@components/chat/conversation/tools/BrowserScreenshotGroup'
+import {
+  hasVisibleToolModelImages,
+  ToolModelImageGroup,
+} from '@components/chat/conversation/tools/ToolModelImageGroup'
 import { useChatMessageActionViewModel } from '@hooks/chat/messages/useChatMessageActionViewModel'
 import type {
   ChatMessageRunMarker,
@@ -54,6 +65,28 @@ import styles from '@/styles/components/chat/conversation/bubbles/MessageBubble.
 const cx = StyleUtils.bindCx(styles)
 const EmptyWorkspaceRoots: WorkspaceRootEntry[] = []
 const EmptyRuntimeCostContexts: ChatTurnContextSnapshot[] = []
+
+interface TextRevealCompletionState {
+  isComplete: boolean
+  messageId: string
+  segmentKey: Nullable<string>
+}
+
+function buildInitialTextRevealCompletionState({
+  isStreaming,
+  messageId,
+  segmentKey,
+}: {
+  isStreaming: boolean
+  messageId: string
+  segmentKey: Nullable<string>
+}): TextRevealCompletionState {
+  return {
+    isComplete: !(isStreaming && !!segmentKey),
+    messageId,
+    segmentKey,
+  }
+}
 
 function createPlanAwareToolActivityExclusionPredicate(
   latestPlanUpdateToolCallId?: LooseOptional<string>
@@ -230,27 +263,120 @@ export function AssistantMessageBubble({
     message,
     showToolDetails,
   ])
+  const textRevealSegmentKey = streamingTextSegmentKey ?? null
+  const [textRevealCompletionState, setTextRevealCompletionState] =
+    useState<TextRevealCompletionState>(() =>
+      buildInitialTextRevealCompletionState({
+        isStreaming,
+        messageId: message.id,
+        segmentKey: textRevealSegmentKey,
+      })
+    )
+  const isCurrentTextRevealCompletionState =
+    textRevealCompletionState.messageId === message.id &&
+    textRevealCompletionState.segmentKey === textRevealSegmentKey
+  const isTextRevealComplete = isCurrentTextRevealCompletionState
+    ? textRevealCompletionState.isComplete
+    : !(isStreaming && !!textRevealSegmentKey)
+
+  useEffect(() => {
+    setTextRevealCompletionState((current) => {
+      const matches =
+        current.messageId === message.id && current.segmentKey === textRevealSegmentKey
+
+      if (isStreaming && textRevealSegmentKey) {
+        if (matches && !current.isComplete) return current
+
+        return {
+          isComplete: false,
+          messageId: message.id,
+          segmentKey: textRevealSegmentKey,
+        }
+      }
+
+      if (!textRevealSegmentKey) {
+        if (matches && current.isComplete) return current
+
+        return {
+          isComplete: true,
+          messageId: message.id,
+          segmentKey: textRevealSegmentKey,
+        }
+      }
+
+      if (matches) return current
+
+      return {
+        isComplete: true,
+        messageId: message.id,
+        segmentKey: textRevealSegmentKey,
+      }
+    })
+  }, [isStreaming, message.id, textRevealSegmentKey])
+
+  const handleStreamingTextRevealStateChange = useCallback(
+    ({ isComplete, segmentKey }: { segmentKey: string; isComplete: boolean }): void => {
+      setTextRevealCompletionState((current) => {
+        const nextState: TextRevealCompletionState = {
+          isComplete,
+          messageId: message.id,
+          segmentKey,
+        }
+
+        return current.messageId === nextState.messageId &&
+          current.segmentKey === nextState.segmentKey &&
+          current.isComplete === nextState.isComplete
+          ? current
+          : nextState
+      })
+    },
+    [message.id]
+  )
   const hasBrowserScreenshotGroup = useMemo(
     () => hasVisibleBrowserScreenshots(visibleBlocks),
     [visibleBlocks]
   )
+  const hasToolModelImageGroup = useMemo(
+    () => hasVisibleToolModelImages(visibleBlocks),
+    [visibleBlocks]
+  )
   const activityTrailingElement = useMemo(
-    () =>
-      hasBrowserScreenshotGroup ? (
-        <BrowserScreenshotGroup
-          blocks={visibleBlocks}
-          displayMode={browserScreenshotDisplayMode}
-          sessionId={sessionId}
-        />
-      ) : null,
-    [browserScreenshotDisplayMode, hasBrowserScreenshotGroup, sessionId, visibleBlocks]
+    () => {
+      const elements: ReactElement[] = []
+
+      if (hasBrowserScreenshotGroup) {
+        elements.push(
+          <BrowserScreenshotGroup
+            key="browser-screenshots"
+            blocks={visibleBlocks}
+            displayMode={browserScreenshotDisplayMode}
+            sessionId={sessionId}
+          />
+        )
+      }
+
+      if (hasToolModelImageGroup) {
+        elements.push(<ToolModelImageGroup key="tool-model-images" blocks={visibleBlocks} />)
+      }
+
+      return !elements.isEmpty && <>{elements}</>
+    },
+    [
+      browserScreenshotDisplayMode,
+      hasBrowserScreenshotGroup,
+      hasToolModelImageGroup,
+      sessionId,
+      visibleBlocks,
+    ]
   )
   const showInlineNotice =
     !!inlineNotice && (!hasRenderableContent || inlineNotice.tone === 'running')
   const showGeneratedArtifacts = shouldShowAssistantGeneratedArtifacts({
     isStreaming,
+    isTextRevealComplete,
     runMarker,
   })
+  const generatedActivityTrailingElement = showGeneratedArtifacts ? activityTrailingElement : null
   const hasVisibleActionItems = hasActionItems && showGeneratedArtifacts
 
   if (
@@ -285,10 +411,11 @@ export function AssistantMessageBubble({
             activeUserActionCardIds={activeUserActionCardIds}
             onResolveUserActionCard={onResolveUserActionCard}
             onTranslateThinkingBlock={onTranslateThinkingBlock}
+            onStreamingTextRevealStateChange={handleStreamingTextRevealStateChange}
             goalCompletionSummary={goalCompletionSummary}
             questionMessage={questionMessage}
             activityLeadingElement={activityLeadingElement}
-            activityTrailingElement={activityTrailingElement}
+            activityTrailingElement={generatedActivityTrailingElement}
             renderAfterToolCall={renderAfterToolCall}
           />
 

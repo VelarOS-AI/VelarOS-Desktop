@@ -1,9 +1,8 @@
 import type { ReactElement } from 'react'
 
-import { Select } from '@velaros/ui/primitives/forms/Select'
+import { Button } from '@velaros/ui/primitives/buttons/Button'
 import { SettingsCard, SettingsRow, SettingsSection } from '@velaros/ui/product/layout/Settings'
 
-import { PermissionToggleCard } from '@components/business/system'
 import { usePermissionSettings } from '@hooks/settings/usePermissionSettings'
 
 export function PermissionsSettingsSection(): ReactElement {
@@ -12,19 +11,19 @@ export function PermissionsSettingsSection(): ReactElement {
   return (
     <SettingsSection title={permissions.title} description={permissions.description}>
       <SettingsCard>
-        <SettingsRow
-          title={permissions.permissionConfirmationMode.title}
-          description={permissions.permissionConfirmationMode.description}
-        >
-          <Select
-            size="sm"
-            value={permissions.permissionConfirmationMode.value}
-            options={permissions.permissionConfirmationMode.options}
-            onChange={permissions.permissionConfirmationMode.onChange}
-          />
-        </SettingsRow>
+        {permissions.items.map((item) => (
+          <SettingsRow key={item.id} title={item.title} description={item.description}>
+            <Button
+              size="sm"
+              variant={item.granted ? 'ghost' : 'default'}
+              disabled={item.granted}
+              onClick={item.onRequest}
+            >
+              {item.granted ? item.statusLabel : item.actionLabel}
+            </Button>
+          </SettingsRow>
+        ))}
       </SettingsCard>
-      <PermissionToggleCard items={permissions.items} />
     </SettingsSection>
   )
 }

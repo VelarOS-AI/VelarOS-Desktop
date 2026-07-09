@@ -169,14 +169,14 @@ export function MemoryGraphChatPanel({
 
   return (
     <section className={styles.chatRoot}>
-      {showIdleMark ? (
+      {showIdleMark && (
         <div className={styles.chatIdleMark} aria-hidden>
           <SparkleIcon size={22} weight="duotone" className={styles.chatIdleMarkIcon} />
         </div>
-      ) : null}
+      )}
 
       <div className={`mg-chat-stack ${chatStackStateClassName} ${styles.chatStack}`}>
-        {hasChatActivity && isChatExpanded ? (
+        {hasChatActivity && isChatExpanded && (
           <div
             className={`mg-panel mg-chat-messages ${styles.chatMessages} ${isResizing ? styles.chatMessagesResizing : ''}`}
             style={{ height: messagesHeight }}
@@ -202,7 +202,7 @@ export function MemoryGraphChatPanel({
             </div>
 
             <div className={styles.chatMessagesBody}>
-              {initError ? <div className={styles.chatError}>{initError}</div> : null}
+              {!!initError && <div className={styles.chatError}>{initError}</div>}
 
               <div className={styles.chatMessageList}>
                 {messages.map((message) =>
@@ -217,7 +217,7 @@ export function MemoryGraphChatPanel({
                   )
                 )}
 
-                {isStreaming && messages.last?.role !== 'assistant' ? (
+                {isStreaming && messages.last?.role !== 'assistant' && (
                   <AssistantMessageBubble
                     sessionId={sessionId}
                     message={{
@@ -228,16 +228,16 @@ export function MemoryGraphChatPanel({
                     }}
                     isStreaming
                   />
-                ) : null}
+                )}
 
                 <div ref={chatEndRef} />
               </div>
             </div>
           </div>
-        ) : null}
+        )}
 
         <div className={`mg-chat-composer-row ${styles.chatComposerRow}`}>
-          {isChatCollapsed ? (
+          {isChatCollapsed && (
             <button
               type="button"
               className={styles.chatOpenButton}
@@ -247,7 +247,7 @@ export function MemoryGraphChatPanel({
             >
               <ChatCircleTextIcon size={18} weight="duotone" />
             </button>
-          ) : null}
+          )}
 
           <div
             className={`mg-panel mg-chat-input-surface ${styles.chatInputSurface}`}
@@ -276,7 +276,11 @@ export function MemoryGraphChatPanel({
             title={isStreaming ? t('memoryPage.graphChatStop') : t('memoryPage.graphChatSend')}
           >
             <span className={styles.chatSendButtonIcon}>
-              {isStreaming ? <StopIcon size={12} weight="fill" /> : <ArrowUpIcon size={16} weight="bold" />}
+              {isStreaming ? (
+                <StopIcon size={12} weight="fill" />
+              ) : (
+                <ArrowUpIcon size={16} weight="bold" />
+              )}
             </span>
           </button>
         </div>

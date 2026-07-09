@@ -29,15 +29,15 @@ export function ChatInteractionNotice(props: ChatInteractionNoticeProps): ReactE
 
   return (
     <div className={cx('root', tone)}>
-      {resolvedIcon ? <div className={styles.icon}>{resolvedIcon}</div> : null}
+      {!!resolvedIcon && <div className={styles.icon}>{resolvedIcon}</div>}
       <div className={styles.body}>
         <div className={styles.title}>{title}</div>
         <div className={styles.description}>{description}</div>
-        {actions ? (
+        {!!actions && (
           <Inline className={styles.actions} gap="sm">
             {actions}
           </Inline>
-        ) : null}
+        )}
       </div>
     </div>
   )

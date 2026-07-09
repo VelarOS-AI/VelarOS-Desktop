@@ -182,8 +182,8 @@ export const ChatInputQueuePanel = memo(function ChatInputQueuePanel({
             <div
               key={item.id}
               className={styles.queueItem}
-              data-draining={isItemDraining ? 'true' : 'false'}
-              data-dragging={isItemDragging ? 'true' : 'false'}
+              data-draining={isItemDraining}
+              data-dragging={isItemDragging}
               data-drop-edge={dropPlacement || undefined}
               onDragOver={(event) => {
                 if (!onQueuedDraftMove || !draggedQueuedDraftId) return

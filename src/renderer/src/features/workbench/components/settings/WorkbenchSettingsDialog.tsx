@@ -19,9 +19,11 @@ import {
   XIcon,
 } from '@phosphor-icons/react'
 
+import { ChatProviderPresets } from '@velaros/core/constants/chat'
 import { Result } from '@velaros/core/result'
 import type {
   AppLocale,
+  AuxiliaryModelProviderTarget,
   WorkbenchProjectAiRuleFile,
   WorkbenchProjectAiRulesResult,
 } from '@velaros/core/types'
@@ -30,7 +32,9 @@ import { Text } from '@velaros/ui/primitives/display/Text'
 import { Title } from '@velaros/ui/primitives/display/Title'
 import { Input } from '@velaros/ui/primitives/forms/Input'
 import { Select } from '@velaros/ui/primitives/forms/Select'
+import { Switch } from '@velaros/ui/primitives/forms/Switch'
 
+import { useSystemConfig } from '@hooks/app/provider/AppConfigProvider'
 import { useTimerScope } from '@hooks/generic'
 import type { WorkbenchKeymapConflict } from '@/features/workbench/hooks/useWorkbenchKeymapController'
 import {
@@ -131,11 +135,11 @@ function SettingRow({
     <div className={styles.workbenchSettingsRow}>
       <div className={styles.workbenchSettingsRowMeta}>
         <Text className={styles.workbenchSettingsRowTitle}>{title}</Text>
-        {description ? (
+        {!!description && (
           <Text tone="caption" className={styles.workbenchSettingsRowDescription}>
             {description}
           </Text>
-        ) : null}
+        )}
       </div>
       <div className={styles.workbenchSettingsRowControl}>{children}</div>
     </div>
@@ -188,6 +192,42 @@ export function WorkbenchSettingsDialog({
     readDownloadedWorkbenchLanguagePluginIds()
   )
   const dialogRef = useRef<HTMLDivElement>(null)
+
+  // AI Tab 补全的服务商/模型：复用主设置页那套 auxiliaryModels 存储（editorTabCompletion 任务）。
+  const { auxiliaryModels, setAuxiliaryModelConfig } = useSystemConfig().modelProvider
+  const aiCompletionModelConfig = auxiliaryModels.editorTabCompletion ?? {
+    provider: 'chat-config' as AuxiliaryModelProviderTarget,
+    model: '',
+  }
+  const [aiCompletionModelDraft, setAiCompletionModelDraft] = useState(
+    () => aiCompletionModelConfig.model
+  )
+  useEffect(() => {
+    setAiCompletionModelDraft(aiCompletionModelConfig.model)
+  }, [aiCompletionModelConfig.model])
+
+  const aiCompletionProviderOptions = useMemo(
+    () => [
+      {
+        value: 'chat-config' as AuxiliaryModelProviderTarget,
+        label: t('workbench.settingsAiCompletionProviderFollowChat'),
+      },
+      ...ChatProviderPresets.filter(
+        (preset) => !preset.debugOnly || preset.id === aiCompletionModelConfig.provider
+      ).map((preset) => ({
+        value: preset.id as AuxiliaryModelProviderTarget,
+        label: preset.label,
+      })),
+    ],
+    [aiCompletionModelConfig.provider, t]
+  )
+
+  function commitAiCompletionModelDraft(): void {
+    const next = aiCompletionModelDraft.trim()
+    if (next === aiCompletionModelConfig.model) return
+
+    void setAuxiliaryModelConfig('editorTabCompletion', { model: next })
+  }
 
   const sections = useMemo(
     () => [
@@ -359,7 +399,7 @@ export function WorkbenchSettingsDialog({
           type="button"
           className={styles.workbenchSettingsAiRuleRow}
           aria-expanded={isExpanded}
-          data-expanded={isExpanded ? 'true' : 'false'}
+          data-expanded={isExpanded}
           onClick={() =>
             setExpandedProjectAiRulePath((currentPath) =>
               currentPath === file.relativePath ? null : file.relativePath
@@ -378,9 +418,9 @@ export function WorkbenchSettingsDialog({
             </span>
           </span>
         </button>
-        {isExpanded ? (
+        {isExpanded && (
           <pre className={styles.workbenchSettingsAiRuleContent}>{file.content}</pre>
-        ) : null}
+        )}
       </div>
     )
   }
@@ -388,24 +428,24 @@ export function WorkbenchSettingsDialog({
   function renderAppearanceSection(): ReactElement {
     const themeOptions: Array<{ label: string; value: WorkbenchThemeId; description: string }> = [
       {
-        value: 'warm',
-        label: t('workbench.settingsThemeWarm'),
-        description: t('workbench.settingsThemeWarmDescription'),
+        value: 'light-modern',
+        label: t('workbench.settingsThemeLightModern'),
+        description: t('workbench.settingsThemeLightModernDescription'),
       },
       {
-        value: 'cool',
-        label: t('workbench.settingsThemeCool'),
-        description: t('workbench.settingsThemeCoolDescription'),
+        value: 'dark-modern',
+        label: t('workbench.settingsThemeDarkModern'),
+        description: t('workbench.settingsThemeDarkModernDescription'),
       },
       {
-        value: 'light',
-        label: t('workbench.settingsThemeLight'),
-        description: t('workbench.settingsThemeLightDescription'),
+        value: 'dark-plus',
+        label: t('workbench.settingsThemeDarkPlus'),
+        description: t('workbench.settingsThemeDarkPlusDescription'),
       },
       {
-        value: 'dark',
-        label: t('workbench.settingsThemeDark'),
-        description: t('workbench.settingsThemeDarkDescription'),
+        value: 'light-plus',
+        label: t('workbench.settingsThemeLightPlus'),
+        description: t('workbench.settingsThemeLightPlusDescription'),
       },
     ]
 
@@ -424,7 +464,7 @@ export function WorkbenchSettingsDialog({
                 key={option.value}
                 type="button"
                 className={styles.workbenchSettingsThemeButton}
-                data-active={preferences.theme === option.value ? 'true' : 'false'}
+                data-active={preferences.theme === option.value}
                 data-theme-option={option.value}
                 onClick={() => onPreferencesChange({ theme: option.value })}
               >
@@ -519,6 +559,45 @@ export function WorkbenchSettingsDialog({
             <span>{preferences.editorLineHeight}px</span>
           </div>
         </SettingRow>
+        <SettingRow
+          title={t('workbench.settingsAiCompletionEnabled')}
+          description={t('workbench.settingsAiCompletionEnabledHint')}
+        >
+          <Switch
+            size="sm"
+            checked={preferences.aiCompletionEnabled}
+            onCheckedChange={(checked) => onPreferencesChange({ aiCompletionEnabled: checked })}
+          />
+        </SettingRow>
+        <SettingRow
+          title={t('workbench.settingsAiCompletionProvider')}
+          description={t('workbench.settingsAiCompletionProviderHint')}
+        >
+          <Select<AuxiliaryModelProviderTarget>
+            size="sm"
+            className={styles.workbenchSettingsSelectTrigger}
+            value={aiCompletionModelConfig.provider}
+            options={aiCompletionProviderOptions}
+            onChange={(provider) =>
+              void setAuxiliaryModelConfig('editorTabCompletion', { provider })
+            }
+          />
+        </SettingRow>
+        <SettingRow
+          title={t('workbench.settingsAiCompletionModel')}
+          description={t('workbench.settingsAiCompletionModelHint')}
+        >
+          <Input
+            size="sm"
+            value={aiCompletionModelDraft}
+            placeholder={t('workbench.settingsAiCompletionModelPlaceholder')}
+            onChange={(event) => setAiCompletionModelDraft(event.currentTarget.value)}
+            onBlur={commitAiCompletionModelDraft}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter') event.currentTarget.blur()
+            }}
+          />
+        </SettingRow>
       </div>
     )
   }
@@ -553,12 +632,12 @@ export function WorkbenchSettingsDialog({
   function renderKeymapSection(): ReactElement {
     return (
       <div className={styles.workbenchSettingsSectionPanel}>
-        {conflicts.length ? (
+        {!!conflicts.length && (
           <div className={styles.workbenchSettingsWarning}>
             <WarningCircleIcon size={15} />
             <Text>{t('workbench.settingsShortcutConflict')}</Text>
           </div>
-        ) : null}
+        )}
         <SettingRow title={t('workbench.settingsResetKeymap')}>
           <IconButton
             size="icon-sm"
@@ -583,7 +662,7 @@ export function WorkbenchSettingsDialog({
               <div
                 key={definition.action}
                 className={styles.workbenchSettingsShortcutRow}
-                data-conflict={hasConflict ? 'true' : 'false'}
+                data-conflict={hasConflict}
               >
                 <div className={styles.workbenchSettingsShortcutMeta}>
                   <Text className={styles.workbenchSettingsShortcutTitle}>
@@ -597,7 +676,7 @@ export function WorkbenchSettingsDialog({
                   <button
                     type="button"
                     className={styles.workbenchSettingsShortcutCapture}
-                    data-capturing={isCapturing ? 'true' : 'false'}
+                    data-capturing={isCapturing}
                     onClick={() => setCapturingAction(definition.action)}
                     onKeyDown={(event) => handleShortcutCapture(definition.action, event)}
                   >
@@ -806,7 +885,7 @@ export function WorkbenchSettingsDialog({
                 key={section.id}
                 type="button"
                 className={styles.workbenchSettingsNavItem}
-                data-active={activeSection === section.id ? 'true' : 'false'}
+                data-active={activeSection === section.id}
                 onClick={() => setActiveSection(section.id)}
               >
                 <span className={styles.workbenchSettingsNavCopy}>

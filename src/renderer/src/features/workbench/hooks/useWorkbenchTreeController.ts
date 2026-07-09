@@ -24,7 +24,7 @@ interface UseWorkbenchTreeControllerOptions {
   activeProject: Nullable<WorkbenchProject>
 }
 
-interface WorkbenchTreeLoadOptions {
+export interface WorkbenchTreeLoadOptions {
   quiet?: boolean
   replace?: boolean
 }

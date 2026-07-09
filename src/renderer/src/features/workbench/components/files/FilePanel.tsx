@@ -19,7 +19,11 @@ import {
   XIcon,
 } from '@phosphor-icons/react'
 
-import type { SystemWorkspaceGitSummary, WorkbenchDirectoryEntry, WorkbenchSearchEntriesResult } from '@velaros/core/types'
+import type {
+  SystemWorkspaceGitSummary,
+  WorkbenchDirectoryEntry,
+  WorkbenchSearchEntriesResult,
+} from '@velaros/core/types'
 import { Button } from '@velaros/ui/primitives/buttons/Button'
 import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
 import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
@@ -32,16 +36,22 @@ import {
   type WorkspaceGitCommitControlLayout,
   type WorkspaceGitCommitControlVariant,
 } from '@components/business'
+import { useBlockWheelScroll } from '@hooks/ui/useBlockWheelScroll'
 import { useDismissOnWindowInteract } from '@hooks/ui/useDismissOnWindowInteract'
 import { requestScrollIntoView } from '@utils/dom/scroll.utils'
 import { FileSearchResults } from '@/features/workbench/components/files/FileSearchResults'
-import { FileTree, type FileTreeApi } from '@/features/workbench/components/files/FileTree'
+import {
+  deleteSelectedTreeEntries,
+  FileTree,
+  type FileTreeApi,
+} from '@/features/workbench/components/files/FileTree'
 import type { WorkbenchContentSearchMatch } from '@/features/workbench/models/files/workbenchContentSearchModel'
 import {
   buildWorkbenchFileSearchNavigationItems,
   getWorkbenchFileSearchKeyboardAction,
   type WorkbenchFileSearchNavigationItem,
 } from '@/features/workbench/models/files/workbenchFileSearchNavigationModel'
+import { getWorkbenchFileTreeShortcutAction } from '@/features/workbench/models/files/workbenchTreeMutation'
 import type { WorkbenchGitDecorationMap } from '@/features/workbench/models/git/workbenchGitModel'
 import type { WorkbenchProject } from '@/features/workbench/models/project/workbenchProjects'
 import { ROOT_PATH } from '@/features/workbench/models/shared/workbenchUtils'
@@ -82,6 +92,7 @@ export interface WorkbenchFilePanelHandlersProps {
     name: string
   ) => Promise<Nullable<WorkbenchDirectoryEntry>>
   onDeleteEntries: (entries: WorkbenchDirectoryEntry[]) => Promise<void>
+  onUndoDeleteEntries: () => Promise<void>
   onMoveEntries: (
     entries: WorkbenchDirectoryEntry[],
     parentEntry: Nullable<WorkbenchDirectoryEntry>,
@@ -142,6 +153,7 @@ export function FilePanel({
     onCreateEntry,
     onRenameEntry,
     onDeleteEntries,
+    onUndoDeleteEntries,
     onMoveEntries,
     onSearchQueryChange,
     onResetSearch,
@@ -154,8 +166,10 @@ export function FilePanel({
   git,
 }: FilePanelProps): ReactElement {
   const { t } = useI18n()
+  const filePanelRef = useRef<HTMLElement>(null)
   const treeScrollRef = useRef<HTMLDivElement>(null)
   const treeApiRef = useRef<FileTreeApi>(null)
+  const contextMenuRef = useRef<HTMLDivElement>(null)
   const [isSearchVisible, setIsSearchVisible] = useState(false)
   const [contextMenu, setContextMenu] = useState<
     LooseOptional<{
@@ -190,7 +204,8 @@ export function FilePanel({
     [contentSearchMatches, searchEntries]
   )
   const activeSearchResultId = toNullable(searchNavigationItems[activeSearchResultIndex]?.id)
-  const gitControlReady = !!git?.hasRepository && !!git.summary?.repository && !!git.summary.status?.branch
+  const gitControlReady =
+    !!git?.hasRepository && !!git.summary?.repository && !!git.summary.status?.branch
 
   const overlayOpen = isPresent(contextMenu)
   useDismissOnWindowInteract({
@@ -199,6 +214,7 @@ export function FilePanel({
       setContextMenu(null)
     },
   })
+  useBlockWheelScroll(contextMenuRef, overlayOpen)
 
   const handleTreeApiChange = useCallback((api: Nullable<FileTreeApi>): void => {
     treeApiRef.current = api || null
@@ -209,6 +225,49 @@ export function FilePanel({
       setActiveSearchResultIndex(Math.max(0, searchNavigationItems.length - 1))
     }
   }, [activeSearchResultIndex, searchNavigationItems.length])
+
+  useEffect(() => {
+    function isEditableShortcutTarget(target: Nullable<EventTarget>): boolean {
+      return (
+        target instanceof HTMLElement &&
+        !!target.closest('input, textarea, select, [contenteditable="true"], [role="textbox"]')
+      )
+    }
+
+    function handleFilePanelKeyDown(event: KeyboardEvent): void {
+      const panel = filePanelRef.current
+      if (!panel) return
+
+      const targetNode = event.target instanceof Node ? event.target : null
+      const activeElement = document.activeElement
+      const targetInside = targetNode ? panel.contains(targetNode) : false
+      const focusInside = activeElement ? panel.contains(activeElement) : false
+      if (!targetInside && !focusInside) return
+
+      if (isEditableShortcutTarget(event.target)) return
+
+      const action = getWorkbenchFileTreeShortcutAction(event)
+      if (!action) return
+
+      event.preventDefault()
+      event.stopPropagation()
+
+      if (action === 'delete-selected') {
+        const treePanel = treeScrollRef.current
+        const treeTargetInside = !!(targetNode && treePanel?.contains(targetNode))
+        const treeFocusInside = !!(activeElement && treePanel?.contains(activeElement))
+        if (!searchActive && (treeTargetInside || treeFocusInside)) {
+          deleteSelectedTreeEntries(treeApiRef.current)
+        }
+        return
+      }
+
+      void onUndoDeleteEntries()
+    }
+
+    window.addEventListener('keydown', handleFilePanelKeyDown, true)
+    return () => window.removeEventListener('keydown', handleFilePanelKeyDown, true)
+  }, [onUndoDeleteEntries, searchActive])
 
   function openContextMenu(entry: WorkbenchDirectoryEntry, event: MouseEvent): void {
     event.preventDefault()
@@ -222,7 +281,8 @@ export function FilePanel({
   }
 
   function openRootContextMenu(event: MouseEvent): void {
-    if (event.target instanceof HTMLElement && event.target.closest('button, [data-tree-path]')) return
+    if (event.target instanceof HTMLElement && event.target.closest('button, [data-tree-path]'))
+      return
 
     event.preventDefault()
     setContextMenu({
@@ -317,7 +377,7 @@ export function FilePanel({
   }
 
   return (
-    <aside className={styles.filePanel}>
+    <aside ref={filePanelRef} className={styles.filePanel}>
       <div className={styles.panelHeader}>
         {git ? (
           <div className={styles.filePanelGitControl}>
@@ -332,27 +392,23 @@ export function FilePanel({
                 variant={git.variant ?? 'branch-menu-actions'}
                 onRepositoryChanged={git.onRepositoryChanged}
               />
+            ) : git.hasRepository ? (
+              <span className={styles.filePanelGitPlaceholder}>{t('workbench.gitLoading')}</span>
             ) : (
-              git.hasRepository ? (
-                <span className={styles.filePanelGitPlaceholder}>
-                  {t('workbench.gitLoading')}
-                </span>
-              ) : (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className={styles.filePanelGitInitializeButton}
-                  disabled={initializingRepository}
-                  onClick={() => void handleInitializeRepository()}
-                >
-                  {initializingRepository ? (
-                    <SpinnerGapIcon size={13} className={styles.spinIcon} />
-                  ) : (
-                    <GitBranchIcon size={13} />
-                  )}
-                  <Text truncate>{t('workbench.gitInitializeRepository')}</Text>
-                </Button>
-              )
+              <Button
+                variant="ghost"
+                size="sm"
+                className={styles.filePanelGitInitializeButton}
+                disabled={initializingRepository}
+                onClick={() => void handleInitializeRepository()}
+              >
+                {initializingRepository ? (
+                  <SpinnerGapIcon size={13} className={styles.spinIcon} />
+                ) : (
+                  <GitBranchIcon size={13} />
+                )}
+                <Text truncate>{t('workbench.gitInitializeRepository')}</Text>
+              </Button>
             )}
           </div>
         ) : (
@@ -364,12 +420,12 @@ export function FilePanel({
             size="icon-sm"
             label={t('workbench.searchFiles')}
             title={`${t('workbench.searchFiles')} · ${t('workbench.searchFilesHint')}`}
-            data-active={isSearchVisible ? 'true' : 'false'}
+            data-active={isSearchVisible}
             onClick={toggleSearch}
           >
             <MagnifyingGlassIcon size={15} />
           </IconButton>
-          {onCloseProject ? (
+          {!!onCloseProject && (
             <IconButton
               variant="ghost"
               size="icon-sm"
@@ -379,10 +435,10 @@ export function FilePanel({
             >
               <XIcon size={15} />
             </IconButton>
-          ) : null}
+          )}
         </div>
       </div>
-      {isSearchVisible ? (
+      {isSearchVisible && (
         <div className={styles.searchBar}>
           <div className={styles.searchInputShell}>
             <MagnifyingGlassIcon size={13} />
@@ -398,7 +454,7 @@ export function FilePanel({
               }}
               onKeyDown={handleSearchInputKeyDown}
             />
-            {searchQuery ? (
+            {!!searchQuery && (
               <IconButton
                 variant="ghost"
                 size="icon-xs"
@@ -410,10 +466,10 @@ export function FilePanel({
               >
                 <XIcon size={12} />
               </IconButton>
-            ) : null}
+            )}
           </div>
         </div>
-      ) : null}
+      )}
       <div className={styles.filePanelBody}>
         <ScrollArea
           ref={treeScrollRef}
@@ -421,52 +477,53 @@ export function FilePanel({
           aria-label={t('workbench.files')}
           onContextMenu={openRootContextMenu}
         >
-        {searchActive ? (
-          <FileSearchResults
-            activeSearchResultId={activeSearchResultId}
-            contentSearchMatches={contentSearchMatches}
-            gitDecorations={gitDecorations}
-            isIndexingProject={isIndexingProject}
-            isSearchingEntries={isSearchingEntries}
-            searchEntries={searchEntries}
-            searchResult={searchResult}
-            selectedEntryPath={selectedEntryPath}
-            onActivateSearchResult={setActiveSearchResultIndex}
-            onContextMenuEntry={openContextMenu}
-            onOpenContentSearchMatch={onOpenContentSearchMatch}
-            onOpenSearchEntry={onOpenSearchEntry}
-          />
-        ) : (
-          <>
-            <FileTree
-              entries={treeRootEntries}
-              selectedPath={selectedEntryPath}
-              expandedPaths={expandedPaths}
-              childrenByPath={treeChildrenByPath}
+          {searchActive ? (
+            <FileSearchResults
+              activeSearchResultId={activeSearchResultId}
+              contentSearchMatches={contentSearchMatches}
               gitDecorations={gitDecorations}
-              searchTerm={!searchActive && isSearchVisible ? normalizedSearchQuery : ''}
-              isMutatingTree={isMutatingTree}
-              onTreeApiChange={handleTreeApiChange}
-              onSetDirectoryOpen={onSetDirectoryOpen}
-              onSelectEntryPath={onSelectEntryPath}
-              onSelectFile={onSelectFile}
+              isIndexingProject={isIndexingProject}
+              isSearchingEntries={isSearchingEntries}
+              searchEntries={searchEntries}
+              searchResult={searchResult}
+              selectedEntryPath={selectedEntryPath}
+              onActivateSearchResult={setActiveSearchResultIndex}
               onContextMenuEntry={openContextMenu}
-              onCreateEntry={onCreateEntry}
-              onRenameEntry={onRenameEntry}
-              onDeleteEntries={onDeleteEntries}
-              onMoveEntries={onMoveEntries}
+              onOpenContentSearchMatch={onOpenContentSearchMatch}
+              onOpenSearchEntry={onOpenSearchEntry}
             />
-            {!rootEntries.length ? (
-              <Paragraph spacing="none" tone="secondary" className={styles.panelEmpty}>
-                {isLoadingTree ? t('workbench.loadingFiles') : t('workbench.noFiles')}
-              </Paragraph>
-            ) : null}
-          </>
-        )}
+          ) : (
+            <>
+              <FileTree
+                entries={treeRootEntries}
+                selectedPath={selectedEntryPath}
+                expandedPaths={expandedPaths}
+                childrenByPath={treeChildrenByPath}
+                gitDecorations={gitDecorations}
+                searchTerm={!searchActive && isSearchVisible ? normalizedSearchQuery : ''}
+                isMutatingTree={isMutatingTree}
+                onTreeApiChange={handleTreeApiChange}
+                onSetDirectoryOpen={onSetDirectoryOpen}
+                onSelectEntryPath={onSelectEntryPath}
+                onSelectFile={onSelectFile}
+                onContextMenuEntry={openContextMenu}
+                onCreateEntry={onCreateEntry}
+                onRenameEntry={onRenameEntry}
+                onDeleteEntries={onDeleteEntries}
+                onMoveEntries={onMoveEntries}
+              />
+              {!rootEntries.length && (
+                <Paragraph spacing="none" tone="secondary" className={styles.panelEmpty}>
+                  {isLoadingTree ? t('workbench.loadingFiles') : t('workbench.noFiles')}
+                </Paragraph>
+              )}
+            </>
+          )}
         </ScrollArea>
       </div>
-      {contextMenu ? (
+      {!!contextMenu && (
         <div
+          ref={contextMenuRef}
           className={styles.treeContextMenu}
           style={{ left: contextMenu.x, top: contextMenu.y }}
           onMouseDown={(event) => event.stopPropagation()}
@@ -539,7 +596,7 @@ export function FilePanel({
             <Text truncate>{t('workbench.deleteEntry')}</Text>
           </Button>
         </div>
-      ) : null}
+      )}
     </aside>
   )
 }

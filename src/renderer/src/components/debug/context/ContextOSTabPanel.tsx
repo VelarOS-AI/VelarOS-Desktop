@@ -139,13 +139,13 @@ function renderPressureZones(
           meta={`${formatNumber(locale, zone.estimatedTokens)} tokens · ${formatNumber(locale, zone.chars)} chars · ${zone.entries} entries`}
           summary={zone.topReason ?? undefined}
         >
-          {isContextOSPresent(zone.overBudgetTokens) && zone.overBudgetTokens > 0 ? (
+          {(isContextOSPresent(zone.overBudgetTokens) && zone.overBudgetTokens > 0) && (
             <Text className={styles.recordSummary}>
               {t('debug.contextOSOverBudget', {
                 tokens: formatNumber(locale, zone.overBudgetTokens),
               })}
             </Text>
-          ) : null}
+          )}
         </ContextOSRecordCard>
       ))}
     </div>
@@ -169,22 +169,22 @@ function renderRetrievalQueries(
           meta={`returned ${query.returnedCount}/${query.matchedCount} · top ${isContextOSFiniteNumber(query.topScore) ? query.topScore.toFixed(3) : '-'}`}
           summary={query.warning ?? (!query.matchReasons.isEmpty ? query.matchReasons.join(', ') : query.query)}
         >
-          {query.retrievalCount > 1 ? (
+          {(query.retrievalCount > 1) && (
             <Text className={styles.recordSummary}>
               {t('debug.contextOSRepeatedQuery', {
                 count: formatNumber(locale, query.retrievalCount),
               })}
             </Text>
-          ) : null}
+          )}
         </ContextOSRecordCard>
       ))}
-      {model.hidden.ordinaryRetrievalQueryCount > 0 ? (
+      {(model.hidden.ordinaryRetrievalQueryCount > 0) && (
         <Text className={styles.hiddenSummary}>
           {t('debug.contextOSHiddenSuccessfulQueries', {
             count: model.hidden.ordinaryRetrievalQueryCount,
           })}
         </Text>
-      ) : null}
+      )}
     </div>
   )
 }

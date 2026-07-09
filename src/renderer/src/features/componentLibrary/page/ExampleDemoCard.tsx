@@ -27,11 +27,11 @@ export const ExampleDemoCard = memo(function ExampleDemoCard({
       <div className={styles.demoMeta}>
         <div className={styles.demoMetaTitleRow}>
           <span className={styles.demoMetaTitle}>{example.label}</span>
-          {example.interactive ? (
+          {example.interactive && (
             <Badge variant="secondary" className={styles.demoMetaBadge}>
               {t('componentLibrary.playgroundBadge')}
             </Badge>
-          ) : null}
+          )}
         </div>
         <details className={styles.demoCodeDetails}>
           <summary>{t('componentLibrary.code')}</summary>

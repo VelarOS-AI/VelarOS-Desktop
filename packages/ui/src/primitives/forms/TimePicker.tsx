@@ -109,7 +109,7 @@ export const TimePicker = memo(
               !value.trim() && 'velar-time-picker-placeholder',
               className
             )}
-            data-open={optionalWhen(open, true)}
+            data-open={open}
             disabled={disabled}
             aria-haspopup="listbox"
             aria-expanded={open}

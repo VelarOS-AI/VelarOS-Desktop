@@ -40,13 +40,12 @@ export const Card = memo(
 
     return (
       <div data-slot="card" className={cn(cardVariants({ bordered, size }), className)} {...props}>
-        {showHead ? (
+        {showHead && (
           <div className={'velar-card-header'}>
-            {isPresent(title) ? <div className={'velar-card-title'}>{title}</div> : null}
-            {isPresent(extra) ? <div className={'velar-card-extra'}>{extra}</div> : null}
+            {isPresent(title) && <div className={'velar-card-title'}>{title}</div>}
+            {isPresent(extra) && <div className={'velar-card-extra'}>{extra}</div>}
           </div>
-        ) : null}
-        <div className={cn('velar-card-body', optionalWhenLazy((!showHead), () => 'velar-card-body-no-header'))}>{children}</div>
+        )iv className={cn('velar-card-body', optionalWhenLazy((!showHead), () => 'velar-card-body-no-header'))}>{children}</div>
       </div>
     )
   }

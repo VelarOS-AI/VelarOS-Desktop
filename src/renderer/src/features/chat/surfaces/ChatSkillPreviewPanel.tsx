@@ -20,9 +20,9 @@ export function ChatSkillPreviewPanel({ skill }: ChatSkillPreviewPanelProps): Re
     <div className={stageStyles.skillPreviewStageBody} aria-readonly="true">
       <header className={stageStyles.skillPreviewHeader}>
         <h2 className={stageStyles.skillPreviewTitle}>{skill.label}</h2>
-        {skill.description ? (
+        {!!skill.description && (
           <p className={stageStyles.skillPreviewDescription}>{skill.description}</p>
-        ) : null}
+        )}
       </header>
       <div className={stageStyles.skillPreviewMarkdown}>
         <Streamdown

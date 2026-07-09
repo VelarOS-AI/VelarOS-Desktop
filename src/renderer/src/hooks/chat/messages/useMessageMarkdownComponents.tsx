@@ -146,7 +146,7 @@ function RenderableHtmlCodeBlockFrame({
     <ExpandableCodeBlockFrame code={code} isStreaming={isStreaming}>
       <>
         {children}
-        {!isStreaming ? (
+        {!isStreaming && (
           <IconButton
             label={t('chat.codeBlockRenderHtml')}
             size="icon-sm"
@@ -156,7 +156,7 @@ function RenderableHtmlCodeBlockFrame({
           >
             <PlayIcon size={14} aria-hidden="true" />
           </IconButton>
-        ) : null}
+        )}
       </>
     </ExpandableCodeBlockFrame>
   )
@@ -246,7 +246,7 @@ function ExpandableCodeBlockFrame({
       style={style}
     >
       {children}
-      {collapsed ? (
+      {collapsed && (
         <button
           type="button"
           className={styles.expandableCodeBlockOverlay}
@@ -259,8 +259,8 @@ function ExpandableCodeBlockFrame({
             <CaretDoubleDownIcon size={18} weight="bold" />
           </span>
         </button>
-      ) : null}
-      {showCollapseButton ? (
+      )}
+      {showCollapseButton && (
         <div className={styles.expandableCodeBlockCollapseSlot}>
           <button
             type="button"
@@ -273,7 +273,7 @@ function ExpandableCodeBlockFrame({
             <CaretDoubleUpIcon size={18} weight="bold" aria-hidden="true" />
           </button>
         </div>
-      ) : null}
+      )}
     </div>
   )
 }

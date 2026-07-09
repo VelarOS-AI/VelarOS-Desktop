@@ -97,7 +97,7 @@ export function WidgetToolbarSection({
       >
         <ArrowsClockwiseIcon size={14} />
       </IconButton>
-      {previewLabel && onOpenPreview ? (
+      {!!(previewLabel && onOpenPreview) && (
         <IconButton
           label={previewLabel}
           size="icon-sm"
@@ -107,7 +107,7 @@ export function WidgetToolbarSection({
         >
           <CornersOutIcon size={14} />
         </IconButton>
-      ) : null}
+      )}
       <IconButton
         label={showCode ? hideCodeLabel : showCodeLabel}
         size="icon-sm"

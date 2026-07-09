@@ -26,7 +26,7 @@ export const SettingsSection = memo(({
     <div className={'velar-settings-section-header'}>
       <div className={'velar-settings-section-title-row'}>
         <h2 className={'velar-settings-section-title'}>{title}</h2>
-        {titleAddon ? <div className={'velar-settings-section-title-addon'}>{titleAddon}</div> : null}
+        {!!titleAddon && <div className={'velar-settings-section-title-addon'}>{titleAddon}</div>}
       </div>
       {!!description && <p className={'velar-settings-section-description'}>{description}</p>}
     </div>

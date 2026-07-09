@@ -147,9 +147,9 @@ export function StandaloneWorkbenchPagePresentation(): ReactElement {
       <div
         className={styles.workbenchShell}
         data-standalone="true"
-        data-mac-title-inset={macTitleInset ? 'true' : 'false'}
-        data-right-tool-open={surface.isRightToolOpen ? 'true' : 'false'}
-        data-command-panel-open={surface.isCommandPanelCollapsed ? 'false' : 'true'}
+        data-mac-title-inset={macTitleInset}
+        data-right-tool-open={surface.isRightToolOpen}
+        data-command-panel-open={!surface.isCommandPanelCollapsed}
         data-workbench-theme={workbenchPreferences.preferences.theme}
         data-workbench-density={workbenchPreferences.preferences.density}
         data-workbench-accent={workbenchPreferences.preferences.accent}
@@ -158,7 +158,7 @@ export function StandaloneWorkbenchPagePresentation(): ReactElement {
       >
         <section
           className={styles.ideBody}
-          data-right-tool-open={surface.isRightToolOpen ? 'true' : 'false'}
+          data-right-tool-open={surface.isRightToolOpen}
         >
           <aside className={styles.leftToolPane}>
             <div
@@ -173,7 +173,7 @@ export function StandaloneWorkbenchPagePresentation(): ReactElement {
                   className={styles.leftToolButton}
                   title={t('workbench.projectView')}
                   label={t('workbench.projectView')}
-                  data-active={surface.activeLeftTool === 'project' ? 'true' : 'false'}
+                  data-active={surface.activeLeftTool === 'project'}
                   onClick={() => surface.setActiveLeftTool('project')}
                 >
                   <FolderIcon size={18} weight="duotone" />
@@ -184,7 +184,7 @@ export function StandaloneWorkbenchPagePresentation(): ReactElement {
                   className={styles.leftToolButton}
                   title={t('workbench.commitToolWindow')}
                   label={t('workbench.commitToolWindow')}
-                  data-active={surface.activeLeftTool === 'commit' ? 'true' : 'false'}
+                  data-active={surface.activeLeftTool === 'commit'}
                   onClick={() => surface.setActiveLeftTool('commit')}
                 >
                   <GitCommitIcon size={18} />
@@ -201,8 +201,6 @@ export function StandaloneWorkbenchPagePresentation(): ReactElement {
                     label={item.label}
                     data-active={
                       !surface.isCommandPanelCollapsed && surface.activeBottomTool === item.id
-                        ? 'true'
-                        : 'false'
                     }
                     onClick={() => toggleBottomTool(item.id)}
                   >
@@ -233,9 +231,9 @@ export function StandaloneWorkbenchPagePresentation(): ReactElement {
           />
           <div
             className={styles.rightToolPanel}
-            data-open={surface.isRightToolOpen ? 'true' : 'false'}
+            data-open={surface.isRightToolOpen}
           >
-            {surface.activeRightTool === 'chat' && surface.isRightToolOpen ? (
+            {(surface.activeRightTool === 'chat' && surface.isRightToolOpen) && (
               <div className={styles.rightToolContent} data-tool-window="chat">
                 <WorkbenchChatPanel
                   projectRoot={workbench.activeProject.rootPath}
@@ -246,7 +244,7 @@ export function StandaloneWorkbenchPagePresentation(): ReactElement {
                   onOpenWorkspacePath={(path) => void handleWorkbenchChatWorkspacePathOpen(path)}
                 />
               </div>
-            ) : null}
+            )}
           </div>
           <aside className={styles.rightToolRail} aria-label={t('workbench.rightToolWindows')}>
             <RightToolStrip
@@ -256,7 +254,7 @@ export function StandaloneWorkbenchPagePresentation(): ReactElement {
             />
           </aside>
         </section>
-        {surface.isCommandPanelCollapsed ? null : (
+        {!surface.isCommandPanelCollapsed && (
           <section className={styles.bottomToolWindowSlot}>
             <div
               className={styles.horizontalResizeHandle}

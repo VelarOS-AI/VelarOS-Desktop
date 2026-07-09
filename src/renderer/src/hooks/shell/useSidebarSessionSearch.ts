@@ -89,16 +89,16 @@ export function useSidebarSessionSearch({
   const groupedResults = useMemo<SidebarSessionSearchGroupView[]>(() => {
     if (searching || remoteGroups.isEmpty) return []
 
-    return remoteGroups.map((group) => {
+    return remoteGroups.flatMap((group) => {
       // 搜索结果的 sessionId 是成员会话 id；本地列表项的 id 是 folder id。
       const session = toNullable(sessions.find((item) => item.memberSessionId === group.sessionId))
+      if (!session) return []
+
       const title =
         group.title.trim() ||
-        (session
-          ? getSidebarSessionDisplayTitle(session, {
-              chat: chatFallbackTitle,
-            })
-          : group.sessionId)
+        getSidebarSessionDisplayTitle(session, {
+          chat: chatFallbackTitle,
+        })
 
       return { group, session, title }
     })

@@ -105,19 +105,19 @@ export function AppResourcePluginMarketplacePanel(): ReactElement {
         </IconButton>
       }
     >
-      {model.stateMessage ? (
+      {!!model.stateMessage && (
         <SettingsCard>
           <div className={styles.stateRow}>{model.stateMessage}</div>
         </SettingsCard>
-      ) : null}
+      )}
 
-      {!model.stateMessage && model.plugins.isEmpty ? (
+      {(!model.stateMessage && model.plugins.isEmpty) && (
         <SettingsCard>
           <div className={styles.stateRow}>
             {model.loading ? t('settings.pluginCatalogLoading') : t('settings.pluginCatalogEmpty')}
           </div>
         </SettingsCard>
-      ) : null}
+      )}
 
       {model.plugins.map((plugin) => (
         <SettingsCard key={plugin.id} className={styles.pluginCard}>
@@ -135,12 +135,12 @@ export function AppResourcePluginMarketplacePanel(): ReactElement {
                 </a>
               </BubbleTooltip>
               <h3 className={styles.pluginTitle}>{plugin.title}</h3>
-              {plugin.versionLabel ? (
+              {!!plugin.versionLabel && (
                 <span className={styles.pluginVersion}>{plugin.versionLabel}</span>
-              ) : null}
+              )}
             </div>
             <p className={styles.pluginDescription}>{plugin.description}</p>
-            {plugin.errorLabel ? <p className={styles.errorText}>{plugin.errorLabel}</p> : null}
+            {!!plugin.errorLabel && <p className={styles.errorText}>{plugin.errorLabel}</p>}
           </div>
 
           <div className={styles.pluginAction}>

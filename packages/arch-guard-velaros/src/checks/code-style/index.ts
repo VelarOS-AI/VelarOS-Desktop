@@ -19,7 +19,9 @@ import { forbidSinglePropertyConditionalSpread } from './forbidSinglePropertyCon
 import { forbidTrivialFunctionWrapper } from './forbidTrivialFunctionWrapper'
 import { forbidUselessConditional } from './forbidUselessConditional'
 import { preferAppErrorMessage } from './preferAppErrorMessage'
+import { preferBooleanDataAttributes } from './preferBooleanDataAttributes'
 import { preferBooleanLiteralGuards } from './preferBooleanLiteralGuards'
+import { preferConditionalJsxAnd } from './preferConditionalJsxAnd'
 import { preferDoubleBangOverNullishFalse } from './preferDoubleBangOverNullishFalse'
 import { preferEarlyReturn } from './preferEarlyReturn'
 import { preferIsFiniteNumberGuard } from './preferIsFiniteNumberGuard'
@@ -77,6 +79,8 @@ const velarosCodeStyleChecks: readonly Check[] = [
   preferPrototypeExtensions,
   preferSemanticGuardHelpers,
   preferBooleanLiteralGuards,
+  preferBooleanDataAttributes,
+  preferConditionalJsxAnd,
   requireErrorLogging,
   forbidFieldRemap,
   forbidTrivialFunctionWrapper,
@@ -111,6 +115,8 @@ export {
   forbidUselessConditional,
   preferAppErrorMessage,
   preferBooleanLiteralGuards,
+  preferBooleanDataAttributes,
+  preferConditionalJsxAnd,
   preferDoubleBangOverNullishFalse,
   preferEarlyReturn,
   preferIsFiniteNumberGuard,

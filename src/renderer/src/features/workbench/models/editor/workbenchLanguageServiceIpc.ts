@@ -31,10 +31,20 @@ type WorkbenchLanguageServiceDocumentHighlightsPayload = Parameters<
   typeof rendererIpc.workbench.getWorkbenchLanguageServiceDocumentHighlights
 >[0]
 
+type WorkbenchInlineCompletionPayload = Parameters<
+  typeof rendererIpc.workbench.getWorkbenchInlineCompletion
+>[0]
+
 export function getWorkbenchLanguageServiceCompletions(
   payload: WorkbenchLanguageServiceCompletionsPayload
 ): ReturnType<typeof rendererIpc.workbench.getWorkbenchLanguageServiceCompletions> {
   return rendererIpc.workbench.getWorkbenchLanguageServiceCompletions(payload)
+}
+
+export function getWorkbenchInlineCompletion(
+  payload: WorkbenchInlineCompletionPayload
+): ReturnType<typeof rendererIpc.workbench.getWorkbenchInlineCompletion> {
+  return rendererIpc.workbench.getWorkbenchInlineCompletion(payload)
 }
 
 export function getWorkbenchLanguageServiceDefinition(

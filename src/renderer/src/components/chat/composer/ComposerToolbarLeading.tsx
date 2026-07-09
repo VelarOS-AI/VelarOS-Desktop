@@ -57,7 +57,7 @@ function ComposerToolbarLeadingInner({
       )}
       {canShowComposerMenu && addMenuProps ? (
         <ComposerAddMenu {...addMenuProps} density={density} />
-      ) : showFallbackAttach ? (
+      ) : showFallbackAttach && (
         <IconButton
           label={attachFileLabel}
           size="icon"
@@ -67,7 +67,7 @@ function ComposerToolbarLeadingInner({
         >
           <PlusIcon size={16} weight="bold" />
         </IconButton>
-      ) : null}
+      )}
       {leftActions}
       {bottomSlot}
       {activeChips}

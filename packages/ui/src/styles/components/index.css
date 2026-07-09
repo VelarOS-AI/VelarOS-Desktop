@@ -52,6 +52,7 @@
 @import './primitives/tag.css';
 @import './primitives/text.css';
 @import './primitives/textarea.css';
+@import './primitives/text-select.css';
 @import './primitives/time-picker.css';
 @import './primitives/title.css';
 @import './primitives/tooltip.css';

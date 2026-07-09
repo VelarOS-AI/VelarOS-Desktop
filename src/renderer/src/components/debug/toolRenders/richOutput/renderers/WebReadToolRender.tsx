@@ -95,7 +95,7 @@ export const WebReadToolRender = memo(function WebReadToolRender({
         <RichOutputMutedText>{message ?? t('chat.richWebReadFailed')}</RichOutputMutedText>
       ) : (
         <div className={styles.artifactPanel}>
-          {url ? <Text className={styles.searchMeta}>{getUrlHost(url) ?? url}</Text> : null}
+          {!!url && <Text className={styles.searchMeta}>{getUrlHost(url) ?? url}</Text>}
           {content ? (
             <RichOutputAnswerText>{content}</RichOutputAnswerText>
           ) : (

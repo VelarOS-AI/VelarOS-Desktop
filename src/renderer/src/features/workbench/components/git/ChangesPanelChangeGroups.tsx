@@ -64,7 +64,7 @@ export const ChangesPanelChangeGroups = memo(function ChangesPanelChangeGroups({
                     key={`${item.group}:${item.path}:${item.statusCode}`}
                     className={styles.gitChangeItem}
                     data-git-tone={getWorkbenchGitChangeItemTone(item)}
-                    data-active={selectedItem?.path === item.path ? 'true' : 'false'}
+                    data-active={selectedItem?.path === item.path}
                     title={workbenchGitChangeStatusTitle(item)}
                   >
                     <Button

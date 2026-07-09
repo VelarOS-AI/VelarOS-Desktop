@@ -242,6 +242,11 @@ const WorkbenchMoveEntryRequestSchema = WorkbenchPathRequestSchema.extend({
   name: z.string().optional(),
 })
 
+const WorkbenchRestoreDeletedEntryRequestSchema = z.looseObject({
+  projectRoot: RequiredStringSchema,
+  restoreId: RequiredStringSchema,
+})
+
 const WorkbenchRunCommandRequestSchema = z.looseObject({
   projectRoot: RequiredStringSchema,
   command: RequiredStringSchema,
@@ -404,6 +409,10 @@ const IpcRequestArgSchemas = {
   ),
   [IpcChannel.System_InstallTool]: single(SystemToolInstallRequestSchema),
   [IpcChannel.System_OpenMicrophoneSettings]: EmptyArgsSchema,
+  [IpcChannel.System_GetScreenRecordingPermissionStatus]: EmptyArgsSchema,
+  [IpcChannel.System_RequestScreenRecordingPermission]: EmptyArgsSchema,
+  [IpcChannel.System_GetAccessibilityPermissionStatus]: EmptyArgsSchema,
+  [IpcChannel.System_RequestAccessibilityPermission]: EmptyArgsSchema,
   [IpcChannel.System_OpenPath]: single(SystemPathActionRequestSchema),
   [IpcChannel.System_PerformWorkspaceGitAction]: single(SystemWorkspaceGitActionRequestSchema),
   [IpcChannel.System_PerformWorkspaceGitFileAction]: single(
@@ -434,6 +443,7 @@ const IpcRequestArgSchemas = {
   [IpcChannel.Workbench_DeleteEntry]: single(WorkbenchPathRequestSchema),
   [IpcChannel.Workbench_MoveEntry]: single(WorkbenchMoveEntryRequestSchema),
   [IpcChannel.Workbench_RenameEntry]: single(WorkbenchRenameEntryRequestSchema),
+  [IpcChannel.Workbench_RestoreDeletedEntry]: single(WorkbenchRestoreDeletedEntryRequestSchema),
   [IpcChannel.Workbench_RunCommand]: single(WorkbenchRunCommandRequestSchema),
   [IpcChannel.Workbench_SaveFile]: single(WorkbenchSaveFileRequestSchema),
   [IpcChannel.Workbench_SaveFileSync]: single(WorkbenchSaveFileRequestSchema),

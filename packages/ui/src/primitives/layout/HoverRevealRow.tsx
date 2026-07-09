@@ -71,7 +71,7 @@ export function HoverRevealRow<TElement extends HTMLElement = HTMLElement>({
   return (
     <>
       {children(targetProps)}
-      {rect ? (
+      {!!rect && (
         <div
           className={cn('velar-hover-reveal-row', revealClassName)}
           style={{
@@ -87,7 +87,7 @@ export function HoverRevealRow<TElement extends HTMLElement = HTMLElement>({
         >
           {reveal}
         </div>
-      ) : null}
+      )}
     </>
   )
 }

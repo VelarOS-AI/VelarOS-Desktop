@@ -1,7 +1,7 @@
 import type { WorkspaceSpaceKind } from '../constants/workspaceSpaces';
 import type { SerializedError } from '../error';
 import type { ContextUsageEstimate } from '../utils/contextUsage';
-import type { AgentDeveloperContext, AgentSurfaceId, ChatPromptFeatureId, DebugModelMessage, StreamAssistantRawPayload, StreamToolResultEffects, StreamTurnContextPayload, StreamWorkerThreadPayload } from './agent';
+import type { AgentDeveloperContext, AgentSurfaceId, ChatPromptFeatureId, DebugModelMessage, StreamAssistantRawPayload, StreamToolResultModelImage, StreamToolResultEffects, StreamTurnContextPayload, StreamWorkerThreadPayload } from './agent';
 import type { StreamStatePayload } from './chatRuntime';
 import type { ChatContextEvidenceRecord, ChatContextUsageAccountingConfidence, ChatContextUsageAccountingSource } from './chatRuntime';
 import type { ExecutionEventRecord, ExecutionPlanView, ExecutionStatus, ExecutionTaskExecutionAdvice, ExecutionTaskRecord } from './execution';
@@ -16,6 +16,7 @@ import type { WorkspaceAutoApprovalNoticeBlock } from './workspace';
 export * from './agent';
 export * from './appResourcePlugin';
 export * from './chatRuntime';
+export * from './cliConnector';
 export * from './codeIntelligence';
 export * from './execution';
 export * from './knowledge';
@@ -76,6 +77,8 @@ export interface ToolCallBlock {
     widgetArtifact?: ChatSessionWidgetArtifactRef;
     /** 当前内存/已水化的 widget artifact 版本快照，持久化主 session 时会卸载。 */
     widgetArtifactSnapshot?: ChatSessionWidgetArtifactVersion;
+    /** 工具提供给模型读取的图片数据，仅用于聊天界面预览，持久化时会卸载。 */
+    modelImage?: StreamToolResultModelImage;
 }
 export interface ChatSessionWidgetArtifactRef {
     artifactId: string;
@@ -978,6 +981,8 @@ export interface StreamToolResultPayload {
     effects?: StreamToolResultEffects;
     /** 后端从工具结果中抽取的上下文证据，供压缩/召回 pipeline 使用 */
     evidence?: ChatContextEvidenceRecord[];
+    /** 工具提供给模型读取的图片数据，renderer 用它做聊天内预览。 */
+    modelImage?: StreamToolResultModelImage;
 }
 export interface StreamToolProgressPayload {
     toolCallId: string;
@@ -1101,6 +1106,7 @@ export interface ListProviderModelsRequest {
     apiKey: string;
     baseURL: string;
     defaultModel?: string;
+    purpose?: 'chat' | 'embedding';
     adapter?: LooseOptional<AgentProviderAdapterConfig>;
 }
 export interface ValidateProviderRuntimeRequest {

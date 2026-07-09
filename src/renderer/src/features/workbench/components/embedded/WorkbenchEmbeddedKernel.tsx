@@ -64,6 +64,7 @@ export function WorkbenchEmbeddedKernel({
         workbenchEditor={editor.workbenchEditor}
         gitDecorations={editor.gitDecorations}
         selectedFileDiagnostics={editor.selectedFileDiagnostics}
+        isSelectedFileDiagnosticsPending={editor.isSelectedFileDiagnosticsPending}
         tabs={editor.tabs}
         diff={editor.diff}
         workspace={editor.workspace}
@@ -74,8 +75,8 @@ export function WorkbenchEmbeddedKernel({
   if (embeddedChrome) return (
     <div
       className={`${styles.workbenchShell} ${styles.embeddedKernelRoot}`}
-      data-file-panel-open={embeddedChrome.isFilePanelOpen ? 'true' : 'false'}
-      data-file-panel-inline={embeddedChrome.isFilePanelInline ? 'true' : 'false'}
+      data-file-panel-open={embeddedChrome.isFilePanelOpen}
+      data-file-panel-inline={embeddedChrome.isFilePanelInline}
       data-workbench-theme={editor.workbenchTheme}
       data-workbench-density="compact"
       style={
@@ -85,7 +86,7 @@ export function WorkbenchEmbeddedKernel({
       }
     >
       <aside className={styles.embeddedFilePane}>{leftPanel}</aside>
-      {embeddedChrome.isFilePanelOpen ? (
+      {embeddedChrome.isFilePanelOpen && (
         <div
           className={styles.embeddedFileResizeHandle}
           role="separator"
@@ -93,7 +94,7 @@ export function WorkbenchEmbeddedKernel({
           aria-label="Resize file panel"
           onPointerDown={embeddedChrome.onFilePanelResizePointerDown}
         />
-      ) : null}
+      )}
       {editorPanel}
     </div>
   )

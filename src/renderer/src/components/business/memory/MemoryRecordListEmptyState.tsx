@@ -18,11 +18,11 @@ export function MemoryRecordListEmptyState({
       <Paragraph spacing="none" className={styles.listEmptyTitle}>
         {title}
       </Paragraph>
-      {description ? (
+      {!!description && (
         <Paragraph tone="secondary" spacing="none" className={styles.listEmptyDescription}>
           {description}
         </Paragraph>
-      ) : null}
+      )}
     </div>
   )
 }

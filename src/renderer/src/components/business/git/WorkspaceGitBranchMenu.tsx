@@ -189,9 +189,9 @@ export function WorkspaceGitBranchMenu({
           <>
             <GitBranchIcon size={13} className={styles.gitBranchHoverPreviewIcon} />
             <span className={styles.gitBranchHoverPreviewName}>{entry.name}</span>
-            {isCurrentBranch ? (
+            {isCurrentBranch && (
               <CheckIcon size={11} weight="bold" className={styles.gitBranchHoverPreviewCheck} />
-            ) : null}
+            )}
           </>
         }
       >
@@ -296,7 +296,7 @@ export function WorkspaceGitBranchMenu({
               />
             )}
             <span className={styles.gitBranch}>{getBranchDisplayName(branch)}</span>
-            {showChangeStats && isDirty ? <GitChangeStats lineStats={summary.lineStats} /> : null}
+            {(showChangeStats && isDirty) && <GitChangeStats lineStats={summary.lineStats} />}
           </span>
           <CaretDownIcon size={layout === 'pill' ? 12 : 13} className={styles.gitBranchCaret} aria-hidden />
         </Button>

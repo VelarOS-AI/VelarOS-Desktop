@@ -75,26 +75,15 @@ function updateLastThinkingBlock(
   }
 }
 
-function findMergeableThinkingBlockIndex(
-  blocks: readonly ContentBlock[],
-  incomingId: LooseOptional<string>
-): number {
-  // 只看紧邻的最后一个块:一旦中间夹了工具调用/文本(哪怕 provider 复用同一个 id),
-  // 就说明这是模型的另一段思考,必须拆成独立思考块。历史上这里会跨过 tool-call 向前找,
-  // 导致「工具前后两段不同思考」被并进同一个块。
+function findMergeableThinkingBlockIndex(blocks: readonly ContentBlock[]): number {
+  // 纯按「相邻」判定,不看 id:只有紧邻的最后一块是思考块才续写。
+  //   - 中间夹了 tool-call/文本 → 是模型的另一段思考,自然拆成新块(修掉了旧代码
+  //     跨过 tool-call 向前找、把工具前后两段不同思考并成一块的 bug)。
+  //   - 不引入 id 拆分:部分 provider(如 AirJelly)几乎每个 reasoning 增量都换一个 id,
+  //     一旦按 id 拆,一整段思考会被打散成大量碎块。id 在这里不可靠,一律忽略。
   const lastIndex = blocks.length - 1
   const lastBlock = blocks[lastIndex]
   if (!lastBlock || lastBlock.type !== 'thinking') return -1
-
-  // id 只作为相邻情况下的二次拆分信号:两侧都带 id 且不同 → 是不同推理流,拆开;
-  // 缺省 id(部分 provider 不给 / 给空)时退回按相邻续写,避免「按 id 分」把同一段拆碎。
-  if (
-    isPresent(lastBlock.streamId) &&
-    isPresent(incomingId) &&
-    lastBlock.streamId !== incomingId
-  ) {
-    return -1
-  }
 
   return lastIndex
 }
@@ -133,7 +122,7 @@ export function applyReasoningDeltaToSession(
       )
     )
 
-  const thinkingBlockIndex = findMergeableThinkingBlockIndex(lastMessage.blocks, payload.id)
+  const thinkingBlockIndex = findMergeableThinkingBlockIndex(lastMessage.blocks)
 
   if (thinkingBlockIndex >= 0) return clearConnectionRetryState(
       replaceLastAssistantMessage(session, {

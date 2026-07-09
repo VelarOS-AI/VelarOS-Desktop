@@ -1,9 +1,9 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 
 import { AppError } from '@velaros/core/error'
 import { Result } from '@velaros/core/result'
 import type {
-  WorkbenchDeleteEntryResult, WorkbenchDirectoryEntry, WorkbenchMoveEntryResult, } from '@velaros/core/types'
+  WorkbenchDeleteEntryResult, WorkbenchDirectoryEntry, WorkbenchMoveEntryResult, WorkbenchRestoreDeletedEntryResult, } from '@velaros/core/types'
 
 import { useLatest } from '@hooks/generic'
 import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
@@ -32,6 +32,12 @@ interface UseWorkbenchMutationControllerOptions {
   onTreeChanged: () => void
 }
 
+interface WorkbenchDeleteUndoBatch {
+  projectId: string
+  projectRoot: string
+  results: WorkbenchDeleteEntryResult[]
+}
+
 export function useWorkbenchMutationController({
   activeProject,
   selectedEntry,
@@ -56,6 +62,7 @@ export function useWorkbenchMutationController({
   const resetSearchLatest = useLatest(resetSearch)
   const selectFileLatest = useLatest(selectFile)
   const setSelectedEntryPathLatest = useLatest(setSelectedEntryPath)
+  const deleteUndoStackRef = useRef<WorkbenchDeleteUndoBatch[]>([])
 
   const [pendingTreeAction, setPendingTreeAction] = useState<Nullable<PendingTreeAction>>(null)
   const [treeActionName, setTreeActionName] = useState('')
@@ -102,6 +109,38 @@ export function useWorkbenchMutationController({
       entryType: entry.type,
     })
     setTreeActionName(entry.name)
+  }
+
+  function rememberDeletedEntries(
+    project: WorkbenchProject,
+    results: WorkbenchDeleteEntryResult[]
+  ): void {
+    if (results.isEmpty) return
+
+    deleteUndoStackRef.current = [
+      ...deleteUndoStackRef.current,
+      {
+        projectId: project.id,
+        projectRoot: project.rootPath,
+        results,
+      },
+    ].slice(-20)
+  }
+
+  function takeLatestDeleteUndoBatch(project: WorkbenchProject): Nullable<WorkbenchDeleteUndoBatch> {
+    const stack = deleteUndoStackRef.current
+    for (let index = stack.length - 1; index >= 0; index -= 1) {
+      const batch = stack[index]
+      if (!batch || batch.projectId !== project.id) continue
+
+      deleteUndoStackRef.current = [
+        ...stack.slice(0, index),
+        ...stack.slice(index + 1),
+      ]
+      return batch
+    }
+
+    return null
   }
 
   async function createTreeEntry(
@@ -291,13 +330,6 @@ export function useWorkbenchMutationController({
       if (!ensureNoUnsavedFilesInPath(entry.path)) return
     }
 
-    const confirmed = window.confirm(
-      deletableEntries.length === 1
-        ? tLatest.current('workbench.deleteConfirm', { name: deletableEntries[0]?.name ?? '' })
-        : tLatest.current('workbench.deleteManyConfirm', { count: deletableEntries.length })
-    )
-    if (!confirmed) return
-
     try {
       setIsMutatingTree(true)
       const deletedResults: WorkbenchDeleteEntryResult[] = []
@@ -327,9 +359,7 @@ export function useWorkbenchMutationController({
       setSelectedEntryPathLatest.current(null)
       resetTreeAction()
       resetSearchLatest.current()
-      messageLatest.current.success({
-        title: tLatest.current('workbench.deleteSucceeded'),
-      })
+      rememberDeletedEntries(owningProject, deletedResults)
     } catch (error) {
       if (activeProjectRef.current?.id !== owningProjectId) return
 
@@ -423,8 +453,6 @@ export function useWorkbenchMutationController({
 
     if (!ensureNoUnsavedFilesInPath(entry.path)) return
 
-    if (!window.confirm(tLatest.current('workbench.deleteConfirm', { name: entry.name }))) return
-
     const owningProject = activeProject
     const owningProjectId = owningProject.id
 
@@ -447,12 +475,52 @@ export function useWorkbenchMutationController({
       resetSearchLatest.current()
 
       closeOpenEntryPathLatest.current(result.deletedPath)
-
-      messageLatest.current.success({
-        title: tLatest.current('workbench.deleteSucceeded'),
-      })
+      rememberDeletedEntries(owningProject, [result])
     } catch (error) {
       if (activeProjectRef.current?.id !== owningProjectId) return
+
+      notifyTreeMutationError(error)
+    } finally {
+      setIsMutatingTree(false)
+    }
+  }
+
+  async function undoLastDeletedEntries(): Promise<void> {
+    const owningProject = activeProjectRef.current
+    if (!owningProject || isMutatingTree) return
+
+    const batch = takeLatestDeleteUndoBatch(owningProject)
+    if (!batch) return
+
+    try {
+      setIsMutatingTree(true)
+      const restoredResults: WorkbenchRestoreDeletedEntryResult[] = []
+      for (const result of [...batch.results].reverse()) {
+        const restored = Result.unwrap(
+          await rendererIpc.workbench.restoreDeletedWorkbenchEntry({
+            projectRoot: batch.projectRoot,
+            restoreId: result.restoreId,
+          })
+        )
+        restoredResults.push(restored)
+      }
+
+      if (activeProjectRef.current?.id !== owningProject.id) return
+
+      onTreeChangedLatest.current()
+      const parentsToRefresh = new Set<string>()
+      for (const result of restoredResults) {
+        parentsToRefresh.add(result.parentPath)
+      }
+
+      await Promise.all(
+        [...parentsToRefresh].map((parentPath) => refreshMutationParentLatest.current(parentPath))
+      )
+      setSelectedEntryPathLatest.current(toNullable(restoredResults.at(-1)?.entry.path))
+      resetTreeAction()
+      resetSearchLatest.current()
+    } catch (error) {
+      if (activeProjectRef.current?.id !== owningProject.id) return
 
       notifyTreeMutationError(error)
     } finally {
@@ -474,5 +542,6 @@ export function useWorkbenchMutationController({
     resetTreeAction,
     submitTreeAction,
     deleteSelectedEntry,
+    undoLastDeletedEntries,
   }
 }

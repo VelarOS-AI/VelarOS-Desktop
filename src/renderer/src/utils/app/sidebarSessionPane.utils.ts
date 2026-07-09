@@ -67,6 +67,56 @@ export interface SidebarSessionPaneState<TSession extends SidebarPaneSession> {
   sessions: TSession[]
 }
 
+export interface SidebarSessionFolderGroupVisibilityCandidate {
+  kind: string
+  surfaceScope?: LooseOptional<{
+    surface?: LooseOptional<string>
+    projectRoot?: LooseOptional<string>
+  }>
+  folderTitle?: LooseOptional<string>
+  members: readonly SidebarSessionFolderGroupVisibilityMemberCandidate[]
+}
+
+export interface SidebarSessionFolderGroupVisibilityMemberCandidate {
+  workspaceRoot?: LooseOptional<string>
+  workspaceTitle?: LooseOptional<string>
+  browserSiteUrl?: LooseOptional<string>
+}
+
+function trimOptionalText(value: LooseOptional<string>): string {
+  return value?.trim() ?? ''
+}
+
+function getPathBasename(path: string): string {
+  const normalizedPath = path.trim().replace(/[\\/]+$/, '')
+  if (!normalizedPath) return ''
+
+  return normalizedPath.split(/[\\/]+/).at(-1) ?? ''
+}
+
+function isInvalidUnscopedProjectFolderGroup(
+  group: SidebarSessionFolderGroupVisibilityCandidate
+): boolean {
+  if (group.kind !== 'chat' || toNullable(group.surfaceScope)) return false
+  if (group.members.length !== 1) return false
+
+  const member = group.members[0]
+  const folderTitle = trimOptionalText(group.folderTitle)
+  const workspaceTitle = trimOptionalText(member?.workspaceTitle)
+  const workspaceRoot = trimOptionalText(member?.workspaceRoot)
+  if (!folderTitle || !workspaceTitle || !workspaceRoot) return false
+
+  return folderTitle === workspaceTitle && getPathBasename(workspaceRoot) === workspaceTitle
+}
+
+export function isSidebarSessionFolderGroupVisibleInGlobalPane(
+  group: SidebarSessionFolderGroupVisibilityCandidate
+): boolean {
+  if (toNullable(group.surfaceScope)) return false
+
+  return !isInvalidUnscopedProjectFolderGroup(group)
+}
+
 export function resolveSidebarSessionPane<TSession extends SidebarPaneSession>({
   activePageDefinition,
   pageGateContext,

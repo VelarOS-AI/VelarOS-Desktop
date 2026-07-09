@@ -118,22 +118,22 @@ function SystemToolInstallSuggestionCardInner({
           <WrenchIcon size={15} />
         )}
       </ActionCardIconButton>
-      {onlineAlternative ? (
+      {!!onlineAlternative && (
         <ActionCardIconButton
           label={getLocalizedText(onlineAlternative.label)}
           onClick={handleUseAlternative}
         >
           <CaretRightIcon size={15} />
         </ActionCardIconButton>
-      ) : null}
-      {installAction.status !== 'installed' ? (
+      )}
+      {(installAction.status !== 'installed') && (
         <ActionCardIconButton
           label={t('systemToolInstall.doNotInstall')}
           onClick={beginReject}
         >
           <XIcon size={15} weight="bold" />
         </ActionCardIconButton>
-      ) : null}
+      )}
     </>
   )
 
@@ -153,7 +153,7 @@ function SystemToolInstallSuggestionCardInner({
       description={detail}
       actions={actions}
     >
-      {isRejecting ? (
+      {isRejecting && (
         <div className={styles.systemToolSuggestionRejectPanel}>
           <Textarea
             size="sm"
@@ -165,7 +165,7 @@ function SystemToolInstallSuggestionCardInner({
             autoFocus
           />
         </div>
-      ) : null}
+      )}
     </InteractionSuggestionCard>
   )
 }

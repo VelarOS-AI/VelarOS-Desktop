@@ -138,7 +138,7 @@ export function WorkerThreadGuidanceInput({
           void handleSend()
         }}
       >
-        {isSending ? <SpinnerGapIcon size={15} className={styles.workerThreadGuidanceSpinner} /> : null}
+        {isSending && <SpinnerGapIcon size={15} className={styles.workerThreadGuidanceSpinner} />}
         <PaperPlaneRightIcon size={15} />
       </Button>
     </div>
