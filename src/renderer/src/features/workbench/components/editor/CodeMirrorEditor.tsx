@@ -164,6 +164,8 @@ interface CodeMirrorEditorProps {
   onSave: () => void
 }
 
+type GetWorkbenchOpenTabs = () => readonly WorkbenchOpenEditorTab[]
+
 const externalValueSync = Annotation.define<boolean>()
 const log = Log.tag('codemirror-editor')
 const INDENT_GUIDE_STROKE_PX = 0.75
@@ -500,13 +502,13 @@ function createWorkbenchCompletionSource({
   path,
   language,
   projectContextIndex,
-  openTabs,
+  getOpenTabs,
 }: {
   projectRoot: string
   path: Nullable<string>
   language: string
   projectContextIndex: WorkbenchProjectContextIndex
-  openTabs: readonly WorkbenchOpenEditorTab[]
+  getOpenTabs: GetWorkbenchOpenTabs
 }): CompletionSource {
   let requestGeneration = 0
 
@@ -543,7 +545,7 @@ function createWorkbenchCompletionSource({
         path,
         language,
         content,
-        openTabs,
+        openTabs: getOpenTabs(),
       }),
       position: positionLineColumnFromState(context.state, selection.head),
     })
@@ -582,12 +584,12 @@ function createWorkbenchLanguageServiceLinter({
   projectRoot,
   path,
   language,
-  openTabs,
+  getOpenTabs,
 }: {
   projectRoot: string
   path: Nullable<string>
   language: string
-  openTabs: readonly WorkbenchOpenEditorTab[]
+  getOpenTabs: GetWorkbenchOpenTabs
 }) {
   let requestGeneration = 0
 
@@ -602,7 +604,7 @@ function createWorkbenchLanguageServiceLinter({
           path,
           language,
           content: view.state.doc.toString(),
-          openTabs,
+          openTabs: getOpenTabs(),
         }),
       })
       if (generation !== requestGeneration || !result.ok) return []
@@ -728,6 +730,7 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
     const autoFoldedPathRef = useRef<string>(null)
     const timers = useTimerScope('CodeMirrorEditor')
     const pathRef = useLatest(path)
+    const openTabsLatest = useLatest(openTabs)
     const projectContextIndexRef = useLatest(projectContextIndex)
     const callbacksRef = useLatest({
       onChange,
@@ -763,13 +766,19 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
           path,
           language,
           projectContextIndex,
-          openTabs,
+          getOpenTabs: () => openTabsLatest.current,
         }),
-      [language, openTabs, path, projectContextIndex, projectRoot]
+      [language, openTabsLatest, path, projectContextIndex, projectRoot]
     )
     const languageServiceLinter = useMemo(
-      () => createWorkbenchLanguageServiceLinter({ projectRoot, path, language, openTabs }),
-      [language, openTabs, path, projectRoot]
+      () =>
+        createWorkbenchLanguageServiceLinter({
+          projectRoot,
+          path,
+          language,
+          getOpenTabs: () => openTabsLatest.current,
+        }),
+      [language, openTabsLatest, path, projectRoot]
     )
     const packageScriptRunExtension = useMemo(
       () =>
@@ -816,7 +825,7 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
         projectRoot,
         path,
         language,
-        openTabs,
+        getOpenTabs: () => openTabsLatest.current,
       }
 
       return [
@@ -849,7 +858,7 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
         createWorkbenchDocumentHighlightsExtension(languageServiceContext),
         createWorkbenchSignatureHelpExtension(languageServiceContext),
       ]
-    }, [language, openTabs, path, projectRoot])
+    }, [language, openTabsLatest, path, projectRoot])
 
     const openCompletionMenu = (): void => {
       const view = viewRef.current
@@ -874,7 +883,7 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
               path: pathRef.current,
               language,
               content: view.state.doc.toString(),
-              openTabs,
+              openTabs: openTabsLatest.current,
             }),
             position: positionLineColumnFromState(view.state, identifier.from),
           })
@@ -921,7 +930,7 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
               path: pathRef.current,
               language,
               content: view.state.doc.toString(),
-              openTabs,
+              openTabs: openTabsLatest.current,
             }),
             position: positionLineColumnFromState(view.state, identifier.from),
             newName: nextName,
@@ -1013,7 +1022,7 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
           projectRoot,
           path,
           language,
-          openTabs,
+          getOpenTabs: () => openTabsLatest.current,
         },
         position: identifier.from,
       })
@@ -1097,7 +1106,7 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
               path: pathRef.current,
               language,
               content,
-              openTabs,
+              openTabs: openTabsLatest.current,
             }),
           })
           const currentFileChange =

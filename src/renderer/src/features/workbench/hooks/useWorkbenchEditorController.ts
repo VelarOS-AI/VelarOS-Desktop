@@ -19,8 +19,9 @@ import {
   hasFileSnapshotChanged,
   isDirtyTab,
   movePath,
-  toOpenedFileSnapshots,
+  reuseWorkbenchOpenFileSnapshots,
 } from '@/features/workbench/models/editor/workbenchEditorTabs'
+import type { WorkbenchOpenFileSnapshot } from '@/features/workbench/models/project/workbenchProjectContextIndex'
 import type { WorkbenchProject } from '@/features/workbench/models/project/workbenchProjects'
 import { isSameOrChildPath } from '@/features/workbench/models/shared/workbenchUtils'
 import type {
@@ -69,6 +70,7 @@ export function useWorkbenchEditorController({
   const [saveRevision, setSaveRevision] = useState(0)
   const externalChangeNoticeKeysRef = useRef(new Set<string>())
   const externalFileRefreshInFlightRef = useRef(false)
+  const openedFileSnapshotsRef = useRef<WorkbenchOpenFileSnapshot[]>([])
   const timers = useTimerScope('useWorkbenchEditorController')
   const { abandonInFlightRequests, completeIfActive, isActive, start } = useMonotonicAsyncRequest()
   const editorContentRef = useLatest(editorContent)
@@ -88,7 +90,11 @@ export function useWorkbenchEditorController({
   )
   const canEditSelectedFile = !!selectedFile && !selectedFile.truncated && !isLoadingFile
   const openTabs = useMemo(() => [...openTabsByPath.values()], [openTabsByPath])
-  const openedFileSnapshots = useMemo(() => toOpenedFileSnapshots(openTabs), [openTabs])
+  const openedFileSnapshots = useMemo(() => {
+    const snapshots = reuseWorkbenchOpenFileSnapshots(openedFileSnapshotsRef.current, openTabs)
+    openedFileSnapshotsRef.current = snapshots
+    return snapshots
+  }, [openTabs])
 
   function rememberOpenFile(file: WorkbenchReadFileResult, content: string): void {
     setOpenTabsByPath((current) => {

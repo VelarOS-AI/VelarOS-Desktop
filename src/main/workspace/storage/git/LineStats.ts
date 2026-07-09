@@ -1,5 +1,6 @@
 import { readFile, stat } from 'node:fs/promises'
 
+import { AppError } from '@velaros/core/error'
 import type { WorkspaceGitLineStats } from '@velaros/core/types'
 
 import type { WorkspacePaths } from '../../Paths'
@@ -28,6 +29,7 @@ class GitLineStats {
 
   /** 统计整个工作区当前改动行数，包含未跟踪文件。 */
   public async getLineStats(): Promise<WorkspaceGitLineStats> {
+    await this.assertRepository()
     const trackedStats = await this.getTrackedLineStats()
     const untrackedStats = await this.getUntrackedLineStats()
 
@@ -36,8 +38,13 @@ class GitLineStats {
 
   /** 只统计暂存区行数，提交结果会使用这个口径。 */
   public async getStagedLineStats(): Promise<WorkspaceGitLineStats> {
+    await this.assertRepository()
     const output = await this.gitCommandRunner.runGit(['diff', '--cached', '--numstat', '--'])
     return this.gitParser.createLineStatsResult(output)
+  }
+
+  private async assertRepository(): Promise<void> {
+    await this.gitCommandRunner.runGit(['rev-parse', '--is-inside-work-tree'])
   }
 
   /**
@@ -57,7 +64,13 @@ class GitLineStats {
     try {
       await this.gitCommandRunner.runGit(['rev-parse', '--verify', 'HEAD'])
       return true
-    } catch {
+    } catch (error) {
+      const appError = AppError.from(error)
+      if (appError.code === 'VALIDATION') throw error
+
+      this.log.debug('当前 Git 仓库还没有可验证的 HEAD，按初始仓库统计', {
+        error: appError.message,
+      })
       return false
     }
   }

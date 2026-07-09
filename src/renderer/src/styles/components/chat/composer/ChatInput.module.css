@@ -1474,6 +1474,8 @@
 
 .toolbarRight .sendButton.active:global(.velar-button-size-icon),
 .toolbarRight .sendButton.active:global(.velar-button-size-icon-sm) {
+  width: var(--chat-input-toolbar-button-size);
+  height: var(--chat-input-toolbar-button-size);
   border-radius: var(--ui-radius-round);
   background: var(--chat-input-send-active);
   border-color: transparent;
@@ -1499,6 +1501,8 @@
 
 .toolbarRight .sendButton.submitting:global(.velar-button-size-icon),
 .toolbarRight .sendButton.submitting:global(.velar-button-size-icon-sm) {
+  width: var(--chat-input-toolbar-button-size);
+  height: var(--chat-input-toolbar-button-size);
   border-radius: var(--ui-radius-round);
   background: var(--chat-input-send-submitting);
   border-color: transparent;
@@ -1514,6 +1518,8 @@
 
 .toolbarRight .sendButton.disabled:global(.velar-button-size-icon),
 .toolbarRight .sendButton.disabled:global(.velar-button-size-icon-sm) {
+  width: var(--chat-input-toolbar-button-size);
+  height: var(--chat-input-toolbar-button-size);
   border-radius: var(--ui-radius-round);
   background: var(--chat-input-send-disabled);
   border-color: transparent;

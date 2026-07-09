@@ -52,15 +52,33 @@ function rgbChannelList(color: string): string {
   return `${r}, ${g}, ${b}`
 }
 
+function relativeLuminanceChannel(channel: number): number {
+  const value = channel / 255
+
+  return value <= 0.039_28 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4
+}
+
+function resolvePrimaryForeground(color: string): string {
+  const { r, g, b } = hexToRgb(color)
+  const luminance =
+    0.2126 * relativeLuminanceChannel(r) +
+    0.7152 * relativeLuminanceChannel(g) +
+    0.0722 * relativeLuminanceChannel(b)
+
+  return luminance > 0.42 ? '#111111' : '#ffffff'
+}
+
 export function buildPrimaryColorThemeVariables(
   primaryColor: unknown
 ): PrimaryColorThemeVariables {
   const color = normalizePrimaryColor(primaryColor)
   const rgb = rgbChannelList(color)
+  const foreground = resolvePrimaryForeground(color)
 
   return {
     '--primary': color,
     '--primary-rgb': rgb,
+    '--primary-foreground': foreground,
     '--ring': 'rgba(var(--primary-rgb), 0.3)',
     '--status-blue-rgb': rgb,
     '--status-blue-contrast-rgb': rgb,

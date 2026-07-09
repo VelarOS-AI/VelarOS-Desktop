@@ -134,8 +134,8 @@
   --workbench-focus: var(--workbench-theme-color);
   --workbench-focus-inset-ring: rgba(var(--workbench-theme-color-rgb), 0.38);
   --workbench-tab-accent-line: var(--workbench-theme-color);
-  --workbench-text: var(--foreground);
-  --workbench-text-muted: var(--muted-foreground);
+  --workbench-text: oklch(0.18 0 0);
+  --workbench-text-muted: oklch(0.56 0 0);
   --workbench-git-untracked-fg: var(--status-amber);
   --workbench-tree-ignored-fg: var(--workbench-text-muted);
   --workbench-file-typescript: #3178c6;
@@ -216,6 +216,10 @@
   --ring: color-mix(in srgb, var(--workbench-active-fg) 30%, transparent);
   --primary: var(--workbench-text);
   --primary-foreground: var(--workbench-bg);
+  --control-themed-bg: var(--workbench-control-bg);
+  --control-themed-hover-bg: var(--workbench-hover);
+  --control-themed-open-bg: var(--workbench-active-soft);
+  --control-themed-disabled-bg: var(--workbench-toolbar);
   background: var(--workbench-bg);
 }
 
@@ -932,11 +936,6 @@
   gap: 4px;
 }
 
-.workbenchShell[data-workbench-viewport='narrow'] .bottomToolWindowSlot {
-  left: 32px;
-  right: 32px;
-}
-
 .workbenchShell[data-workbench-viewport='narrow'] .editorEmptyCard {
   max-width: min(360px, calc(100% - 24px));
   padding: 20px 22px;
@@ -1168,8 +1167,8 @@
 
 .workbenchChatTopBar {
   @apply flex flex-none items-center gap-2 border-b;
-  min-height: 40px;
-  padding: 6px 10px;
+  min-height: 34px;
+  padding: 3px 10px;
   border-color: var(--workbench-border);
   background: color-mix(
     in srgb,
@@ -1950,7 +1949,7 @@
 }
 
 .commitToolPanel > .panelHeader {
-  min-height: 40px;
+  min-height: 34px;
   padding-block: 0;
   padding-inline: 10px;
 }
@@ -5752,10 +5751,16 @@ button.statusBarItem:hover {
   line-height: 16px;
 }
 
-.workbenchSettingsCloseButton,
-.workbenchSettingsSmallIconButton {
+.workbenchSettingsCloseButton {
   color: var(--workbench-text-muted);
   border-radius: var(--workbench-radius);
+}
+
+.workbenchSettingsSmallIconButton {
+  border-color: var(--workbench-border);
+  border-radius: var(--workbench-radius);
+  color: var(--workbench-text-muted);
+  background: var(--workbench-control-bg);
 }
 
 .workbenchSettingsCloseButton {
@@ -5901,6 +5906,30 @@ button.statusBarItem:hover {
 
 .workbenchSettingsSelectTrigger {
   width: min(100%, 260px);
+  border-width: 1px;
+  border-color: var(--workbench-border);
+  color: var(--workbench-text);
+  background: var(--workbench-control-bg);
+  box-shadow: none;
+}
+
+.workbenchSettingsSelectTrigger:hover,
+.workbenchSettingsSelectTrigger[data-state='open'] {
+  border-color: var(--workbench-border);
+  background: var(--workbench-hover);
+}
+
+.workbenchSettingsSelectTrigger:focus-visible {
+  outline: 2px solid var(--workbench-focus);
+  outline-offset: 1px;
+}
+
+.workbenchSettingsSelectTrigger :global(.velar-select-trigger-content) {
+  min-width: 0;
+}
+
+.workbenchSettingsSelectTrigger :global(.velar-select-trigger-caret) {
+  color: var(--workbench-text-muted);
 }
 
 .workbenchSettingsShortcutCapture:focus-visible,

@@ -59,3 +59,29 @@ export function toOpenedFileSnapshots(
     language: fileLanguage(tab.path),
   }))
 }
+
+function areOpenedFileSnapshotsEqual(
+  left: readonly WorkbenchOpenFileSnapshot[],
+  right: readonly WorkbenchOpenFileSnapshot[]
+): boolean {
+  return (
+    left.length === right.length &&
+    left.every((item, index) => {
+      const other = right[index]
+      return (
+        !!other &&
+        item.path === other.path &&
+        item.content === other.content &&
+        item.language === other.language
+      )
+    })
+  )
+}
+
+export function reuseWorkbenchOpenFileSnapshots(
+  previous: WorkbenchOpenFileSnapshot[],
+  openTabs: readonly WorkbenchOpenEditorTab[]
+): WorkbenchOpenFileSnapshot[] {
+  const next = toOpenedFileSnapshots(openTabs)
+  return areOpenedFileSnapshotsEqual(previous, next) ? previous : next
+}

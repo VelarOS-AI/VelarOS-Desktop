@@ -1,6 +1,7 @@
-import { describe, expect, test } from 'bun:test'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
+
+import { describe, expect, test } from 'bun:test'
 
 import { resolveWorkbenchCodeMirrorLanguage } from '../../renderer/src/features/workbench/models/editor/workbenchCodeMirrorLanguage'
 
@@ -24,6 +25,33 @@ const editorTabBarSourcePath = resolve(
   import.meta.dir,
   '../../renderer/src/features/workbench/components/editor/EditorTabBar.tsx'
 )
+
+function readWorkbenchCssRuleBlock(selector: string, requiredContent?: string): string {
+  const source = readFileSync(workbenchStylesPath, 'utf8')
+  let searchFrom = 0
+  while (searchFrom < source.length) {
+    const ruleStart = source.indexOf(`${selector} {`, searchFrom)
+    expect(ruleStart).toBeGreaterThanOrEqual(0)
+
+    const bodyStart = source.indexOf('{', ruleStart)
+    expect(bodyStart).toBeGreaterThanOrEqual(0)
+
+    let depth = 0
+    for (let index = bodyStart; index < source.length; index += 1) {
+      const char = source[index]
+      if (char === '{') depth += 1
+      if (char === '}') depth -= 1
+      if (depth === 0) {
+        const body = source.slice(bodyStart + 1, index)
+        if (!requiredContent || body.includes(requiredContent)) return body
+        searchFrom = index + 1
+        break
+      }
+    }
+  }
+
+  throw new Error(`Missing CSS rule for ${selector}`)
+}
 
 describe('resolveWorkbenchCodeMirrorLanguage', () => {
   for (const extension of ['js', 'mjs', 'cjs']) {
@@ -110,5 +138,78 @@ describe('workbench CodeMirror selection style', () => {
     expect(controllerSource).toContain('if (!options.silent) {')
     expect(controllerSource).toContain('onFileSavedLatest.current()')
     expect(tabBarSource).not.toContain('<small>*</small>')
+  })
+})
+
+describe('workbench settings control theme', () => {
+  test('seeds workbench text tokens before remapping semantic foreground tokens', () => {
+    const workbenchShellRule = readWorkbenchCssRuleBlock(
+      '.workbenchShell',
+      'min-width: var(--workbench-min-width, 1040px)'
+    )
+
+    expect(workbenchShellRule).not.toContain('--workbench-text: var(--foreground)')
+    expect(workbenchShellRule).not.toContain('--workbench-text-muted: var(--muted-foreground)')
+    expect(workbenchShellRule).toContain('--workbench-text: oklch(0.18 0 0)')
+    expect(workbenchShellRule).toContain('--workbench-text-muted: oklch(0.56 0 0)')
+    expect(workbenchShellRule).toContain('--foreground: var(--workbench-text)')
+    expect(workbenchShellRule).toContain('--primary: var(--workbench-text)')
+  })
+
+  test('maps primitive control tokens to the active workbench theme', () => {
+    const workbenchShellRule = readWorkbenchCssRuleBlock(
+      '.workbenchShell',
+      'min-width: var(--workbench-min-width, 1040px)'
+    )
+    const selectRule = readWorkbenchCssRuleBlock('.workbenchSettingsSelectTrigger')
+    const iconButtonRule = readWorkbenchCssRuleBlock('.workbenchSettingsSmallIconButton')
+
+    expect(workbenchShellRule).toContain('--control-themed-bg: var(--workbench-control-bg)')
+    expect(workbenchShellRule).toContain('--control-themed-hover-bg: var(--workbench-hover)')
+    expect(workbenchShellRule).toContain('--control-themed-open-bg: var(--workbench-active-soft)')
+    expect(workbenchShellRule).toContain('--control-themed-disabled-bg: var(--workbench-toolbar)')
+
+    expect(selectRule).toContain('background: var(--workbench-control-bg)')
+    expect(selectRule).toContain('color: var(--workbench-text)')
+    expect(selectRule).toContain('border-color: var(--workbench-border)')
+    expect(selectRule).toContain('box-shadow: none')
+
+    expect(iconButtonRule).toContain('background: var(--workbench-control-bg)')
+    expect(iconButtonRule).toContain('border-color: var(--workbench-border)')
+  })
+})
+
+describe('workbench chrome alignment', () => {
+  test('keeps the chat tool header height aligned with the editor tab bar', () => {
+    const editorTabBarRule = readWorkbenchCssRuleBlock('.editorTabBar')
+    const chatTopBarRule = readWorkbenchCssRuleBlock('.workbenchChatTopBar')
+
+    expect(editorTabBarRule).toContain('min-height: 34px')
+    expect(chatTopBarRule).toContain('min-height: 34px')
+    expect(chatTopBarRule).toContain('padding: 3px 10px')
+  })
+
+  test('keeps the standalone commit header height aligned with the editor tab bar', () => {
+    const editorTabBarRule = readWorkbenchCssRuleBlock('.editorTabBar')
+    const commitHeaderRule = readWorkbenchCssRuleBlock('.commitToolPanel > .panelHeader')
+
+    expect(editorTabBarRule).toContain('min-height: 34px')
+    expect(commitHeaderRule).toContain('min-height: 34px')
+  })
+
+  test('keeps the standalone bottom tool window spanning the workbench chrome width', () => {
+    const workbenchStyles = readFileSync(workbenchStylesPath, 'utf8')
+    const bottomToolRule = readWorkbenchCssRuleBlock('.bottomToolWindowSlot', 'position: absolute')
+    const standaloneBottomToolRule = readWorkbenchCssRuleBlock(
+      ".workbenchShell[data-standalone='true'] .bottomToolWindowSlot"
+    )
+
+    expect(bottomToolRule).toContain('left: 38px')
+    expect(bottomToolRule).toContain('right: 36px')
+    expect(standaloneBottomToolRule).not.toContain('--workbench-file-pane-width')
+    expect(standaloneBottomToolRule).not.toContain('--workbench-right-pane-width')
+    expect(workbenchStyles).not.toContain(
+      ".workbenchShell[data-workbench-viewport='narrow'] .bottomToolWindowSlot"
+    )
   })
 })

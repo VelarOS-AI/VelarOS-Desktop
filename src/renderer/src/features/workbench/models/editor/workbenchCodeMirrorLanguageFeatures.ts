@@ -43,7 +43,7 @@ interface WorkbenchLanguageServiceEditorContext {
   projectRoot: string
   path: Nullable<string>
   language: string
-  openTabs: readonly WorkbenchOpenEditorTab[]
+  getOpenTabs: () => readonly WorkbenchOpenEditorTab[]
 }
 
 function positionLineColumnFromState(
@@ -69,7 +69,7 @@ function buildLanguageServiceRequest(
       path,
       language: context.language,
       content: view.state.doc.toString(),
-      openTabs: context.openTabs,
+      openTabs: context.getOpenTabs(),
     }),
     position: positionLineColumnFromState(view.state, position),
   }
