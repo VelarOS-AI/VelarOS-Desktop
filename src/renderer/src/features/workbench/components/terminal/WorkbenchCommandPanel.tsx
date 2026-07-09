@@ -157,7 +157,7 @@ export function WorkbenchCommandPanel({
             <div className={styles.bottomToolHeader}>
               <div className={styles.bottomToolTitleGroup}>
                 <Text className={styles.bottomToolTitle}>{activeToolTitle}</Text>
-                {(activeTool === 'git') && (
+                {activeTool === 'git' && (
                   <div className={styles.bottomToolSessionTabs} role="tablist">
                     <span
                       className={styles.bottomToolSessionTab}
@@ -195,7 +195,7 @@ export function WorkbenchCommandPanel({
 
           {!isCollapsed && (
             <div className={styles.bottomToolBody}>
-              {(activeTool === 'run') && (
+              {activeTool === 'run' && (
                 <div className={styles.runToolPane}>
                   <ScrollArea ref={runOutputRef} className={styles.commandOutputScroll}>
                     {runOutputLines.length ? (
@@ -224,7 +224,7 @@ export function WorkbenchCommandPanel({
                 </div>
               )}
 
-              {(activeTool === 'terminal') && (
+              {activeTool === 'terminal' && (
                 <WorkbenchTerminalToolPane
                   terminalSessions={terminalSessions}
                   activeTerminalSessionId={activeTerminalSessionId}
@@ -237,9 +237,10 @@ export function WorkbenchCommandPanel({
                 />
               )}
 
-              {(activeTool === 'git') && <div className={styles.gitBottomPane}>{gitPanel}</div>}
+              {activeTool === 'git' && <div className={styles.gitBottomPane}>{gitPanel}</div>}
             </div>
-          )div>
+          )}
+        </div>
       </div>
     </section>
   )

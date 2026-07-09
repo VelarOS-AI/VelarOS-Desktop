@@ -128,7 +128,7 @@ function colStyle(width?: number | string, minWidth?: number | string) {
   if (isPresent(minWidth)) {
     style.minWidth = isNumber(minWidth) ? `${minWidth}px` : minWidth
   }
-  return optionalWhen((!Object.keys(style).isEmpty), style)
+  return optionalWhen(!Object.keys(style).isEmpty, style)
 }
 
 function applySort<T>(
@@ -383,8 +383,13 @@ function DataTableInner<T>({
             {hasSelection && (
               <col
                 key="__selection__"
-                className={optionalWhenLazy(selectionFit, () => 'velar-data-table-col-selection-fit')}
-                style={optionalWhenLazy(!selectionFit, () => colStyle(selectionColWidth, selectionColWidth))}
+                className={optionalWhenLazy(
+                  selectionFit,
+                  () => 'velar-data-table-col-selection-fit'
+                )}
+                style={optionalWhenLazy(!selectionFit, () =>
+                  colStyle(selectionColWidth, selectionColWidth)
+                )}
               />
             )}
             {columns.map((column) => (
@@ -404,7 +409,9 @@ function DataTableInner<T>({
                       : 'velar-data-table-th-selection',
                     !selectionFit && selectionNarrow && 'velar-data-table-th-selection-narrow'
                   )}
-                  style={optionalWhenLazy(!selectionFit, () => colStyle(selectionColWidth, selectionColWidth))}
+                  style={optionalWhenLazy(!selectionFit, () =>
+                    colStyle(selectionColWidth, selectionColWidth)
+                  )}
                 >
                   {rowSelection?.renderSelectionHeader ? (
                     rowSelection.renderSelectionHeader({
@@ -502,7 +509,7 @@ function DataTableInner<T>({
                           aria-hidden
                         />
                       )}
-                      {(isPresent(emptySlot) && !isFalse(emptySlot)) && (
+                      {isPresent(emptySlot) && !isFalse(emptySlot) && (
                         <div className={'velar-data-table-empty-slot-wrap'}>{emptySlot}</div>
                       )}
                     </div>
@@ -529,10 +536,11 @@ function DataTableInner<T>({
                     )}
                     tabIndex={optionalWhenLazy(interactive, () => 0)}
                     aria-selected={optionalWhen(interactive, selected)}
-                    onClick={optionalWhen(interactive, (() => onRowClick?.(record, rowIndex)))}
-                    onKeyDown={
-                      optionalWhenLazy(interactive, () => (event) => handleRowKeyDown(event, record, rowIndex))
-                    }
+                    onClick={optionalWhen(interactive, () => onRowClick?.(record, rowIndex))}
+                    onKeyDown={optionalWhenLazy(
+                      interactive,
+                      () => (event) => handleRowKeyDown(event, record, rowIndex)
+                    )}
                   >
                     {hasSelection && (
                       <td
@@ -544,9 +552,9 @@ function DataTableInner<T>({
                             : 'velar-data-table-td-selection',
                           !selectionFit && selectionNarrow && 'velar-data-table-td-selection-narrow'
                         )}
-                        style={
-                          optionalWhenLazy(!selectionFit, () => colStyle(selectionColWidth, selectionColWidth))
-                        }
+                        style={optionalWhenLazy(!selectionFit, () =>
+                          colStyle(selectionColWidth, selectionColWidth)
+                        )}
                         onClick={(event) => event.stopPropagation()}
                         onKeyDown={(event) => event.stopPropagation()}
                       >
@@ -593,9 +601,7 @@ function DataTableInner<T>({
               footerSlot && !(pagination && !loading) && 'velar-data-table-footer-row-leading-only'
             )}
           >
-            {!!footerSlot && (
-              <div className={'velar-data-table-footer-leading'}>{footerSlot}</div>
-            )}
+            {!!footerSlot && <div className={'velar-data-table-footer-leading'}>{footerSlot}</div>}
             {!!(pagination && !loading) && (
               <div className={'velar-data-table-footer-pagination'}>
                 <DataTablePaginationBar config={pagination} rowCount={rowCount} />
@@ -603,7 +609,8 @@ function DataTableInner<T>({
             )}
           </div>
         </div>
-      )</div>
+      )}
+    </div>
   )
 }
 

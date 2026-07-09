@@ -338,23 +338,25 @@ export function MemoryGraph({
               ))
             )}
           </div>
-        ) : (topNodes.length > 0) && (
-          <div className={styles.searchResults}>
-            {topNodes.map((node) => (
-              <button
-                key={node.id}
-                type="button"
-                className={`${styles.searchResultItem}${selectedId === node.id ? ` ${styles.searchResultItemActive}` : ''}`}
-                onClick={() => onSelectSearchResult(node.id)}
-              >
-                <span
-                  className={styles.searchResultDot}
-                  style={{ background: catColor(node.cat) }}
-                />
-                <span className={styles.searchResultName}>{node.name}</span>
-              </button>
-            ))}
-          </div>
+        ) : (
+          topNodes.length > 0 && (
+            <div className={styles.searchResults}>
+              {topNodes.map((node) => (
+                <button
+                  key={node.id}
+                  type="button"
+                  className={`${styles.searchResultItem}${selectedId === node.id ? ` ${styles.searchResultItemActive}` : ''}`}
+                  onClick={() => onSelectSearchResult(node.id)}
+                >
+                  <span
+                    className={styles.searchResultDot}
+                    style={{ background: catColor(node.cat) }}
+                  />
+                  <span className={styles.searchResultName}>{node.name}</span>
+                </button>
+              ))}
+            </div>
+          )
         )}
       </div>
 
@@ -513,7 +515,8 @@ export function MemoryGraph({
             </div>
           </div>
         </div>
-      )ChatPanel()}
+      )}
+      {renderChatPanel()}
     </div>
   )
 }

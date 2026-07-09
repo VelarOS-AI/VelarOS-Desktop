@@ -230,11 +230,7 @@ export function EditorTabBar({
             )
           })}
           {!!diffTabItem && (
-            <div
-              className={styles.editorTab}
-              data-active={!hasActiveAuxiliaryTab}
-              data-kind="diff"
-            >
+            <div className={styles.editorTab} data-active={!hasActiveAuxiliaryTab} data-kind="diff">
               <Button
                 variant="ghost"
                 size="block"
@@ -349,7 +345,7 @@ export function EditorTabBar({
           </IconButton>
         </div>
       </div>
-      {(openMenu === 'tabs') && (
+      {openMenu === 'tabs' && (
         <div
           ref={tabListMenuRef}
           className={styles.editorTabListMenu}
@@ -398,10 +394,7 @@ export function EditorTabBar({
             )
           })}
           {!!diffTabItem && (
-            <div
-              className={styles.editorTabListItem}
-              data-active={!hasActiveAuxiliaryTab}
-            >
+            <div className={styles.editorTabListItem} data-active={!hasActiveAuxiliaryTab}>
               <Button
                 variant="ghost"
                 size="block"
@@ -426,10 +419,7 @@ export function EditorTabBar({
             </div>
           )}
           {!!lightTabItem && (
-            <div
-              className={styles.editorTabListItem}
-              data-active={!hasActiveAuxiliaryTab}
-            >
+            <div className={styles.editorTabListItem} data-active={!hasActiveAuxiliaryTab}>
               <Button
                 variant="ghost"
                 size="block"
@@ -454,11 +444,7 @@ export function EditorTabBar({
             </div>
           )}
           {auxiliaryTabItems.map((tab) => (
-            <div
-              key={tab.id}
-              className={styles.editorTabListItem}
-              data-active={tab.active}
-            >
+            <div key={tab.id} className={styles.editorTabListItem} data-active={tab.active}>
               <Button
                 variant="ghost"
                 size="block"
@@ -481,7 +467,8 @@ export function EditorTabBar({
             </div>
           ))}
         </div>
-      )Menu === 'actions') && (
+      )}
+      {activeMenu === 'actions' && (
         <div
           ref={actionsMenuRef}
           className={styles.editorTabContextMenu}

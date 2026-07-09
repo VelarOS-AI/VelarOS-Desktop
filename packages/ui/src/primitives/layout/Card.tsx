@@ -1,5 +1,5 @@
 import React, { memo } from 'react'
-import { cva,type VariantProps } from 'class-variance-authority'
+import { cva, type VariantProps } from 'class-variance-authority'
 
 import { cn } from '../../lib/cn'
 const cardVariants = cva('velar-card', {
@@ -20,8 +20,7 @@ const cardVariants = cva('velar-card', {
 })
 
 export interface CardProps
-  extends Omit<React.ComponentProps<'div'>, 'title'>,
-    VariantProps<typeof cardVariants> {
+  extends Omit<React.ComponentProps<'div'>, 'title'>, VariantProps<typeof cardVariants> {
   title?: React.ReactNode
   extra?: React.ReactNode
 }
@@ -45,7 +44,15 @@ export const Card = memo(
             {isPresent(title) && <div className={'velar-card-title'}>{title}</div>}
             {isPresent(extra) && <div className={'velar-card-extra'}>{extra}</div>}
           </div>
-        )iv className={cn('velar-card-body', optionalWhenLazy((!showHead), () => 'velar-card-body-no-header'))}>{children}</div>
+        )}
+        <div
+          className={cn(
+            'velar-card-body',
+            optionalWhenLazy(!showHead, () => 'velar-card-body-no-header')
+          )}
+        >
+          {children}
+        </div>
       </div>
     )
   }

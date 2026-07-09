@@ -45,8 +45,7 @@ export function DebugIpcRow({ entry, locale }: DebugIpcRowProps): ReactElement {
     return `${entry.channel}`
   }, [entry.channel, isToolChannel])
 
-  const hasExpandableDetail =
-    !!entry.argsPreview || !!entry.resultPreview || !!entry.error
+  const hasExpandableDetail = !!entry.argsPreview || !!entry.resultPreview || !!entry.error
 
   return (
     <div className={styles.networkRow}>
@@ -113,12 +112,15 @@ export function DebugIpcRow({ entry, locale }: DebugIpcRowProps): ReactElement {
                 {entry.resultTruncated ? `\n${t('debug.network.truncated')}` : ''}
               </pre>
             </IpcDetailSection>
-          ) : !!(hasExpandableDetail && entry.ok && !entry.resultPreview) && (
-            <IpcDetailSection title={t('debug.ipc.result')}>
-              <div className={styles.networkDetailEmpty}>—</div>
-            </IpcDetailSection>
+          ) : (
+            !!(hasExpandableDetail && entry.ok && !entry.resultPreview) && (
+              <IpcDetailSection title={t('debug.ipc.result')}>
+                <div className={styles.networkDetailEmpty}>—</div>
+              </IpcDetailSection>
+            )
           )}
         </div>
-      )v>
+      )}
+    </div>
   )
 }
