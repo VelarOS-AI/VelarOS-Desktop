@@ -27,6 +27,12 @@
 - 缺席类型不要手写 `T | null`、`T | undefined` 或 `T | null | undefined`，对外契约用 `LooseOptional<T>`，可省略字段用 `?`
 - `catch` 不允许静默吞错；真实错误按层级上报，无需打断流程的 fallback 也必须用 `Log.tag(...).debug/warn` 说明
 
+## 本地自测文件
+
+- 临时或探索性的测试文件统一写在 `src/test/**`
+- `src/test/**` 是本地开发自测目录，不属于项目长期维护测试套件，不要求评审、维护或 CI 覆盖，也不提交到仓库
+- 需要长期防回归的测试不要放在 `src/test/**`；应迁移到对应 package 或模块拥有的测试位置，并随代码一起维护和提交
+
 ## 命名与文件名
 
 - 类型、类、组件名使用 `PascalCase`
