@@ -98,6 +98,8 @@ interface ChatStreamPacerOptions {
   applyDeferredLiveEvent: (sessionId: string, event: ChatStreamEvent) => void
   applyImmediateLiveEvent: (sessionId: string, event: ChatStreamEvent) => void
   applyCachedEvent: (sessionId: string, event: ChatStreamEvent) => void
+  /** 直写正文：追加进 pending 缓冲并立即释放（awaiting 态用）。 */
+  appendImmediateText: (sessionId: string, text: string) => void
   isSessionStreaming: (sessionId: string) => boolean
 }
 
@@ -219,6 +221,23 @@ export class ChatStreamPacer {
 
     state.frame?.cancel()
     this.sessions.delete(sessionId)
+  }
+
+  /**
+   * 单一顺序权威——绕过起搏节奏的直写统一入口。
+   *
+   * awaiting / 已停会话的事件与正文不进帧队列，但仍必须排在起搏器现有积压之后：先
+   * flushImmediate 把 backlog 按全局序排空（无积压时为空操作），再落本次直写。由此
+   * 「listen 分类 → pacer 执行」成为唯一写入序，杜绝起搏帧与直写并发抢渲染的错位。
+   */
+  public applyCachedInOrder(sessionId: string, event: ChatStreamEvent): void {
+    this.flushImmediate(sessionId)
+    this.options.applyCachedEvent(sessionId, event)
+  }
+
+  public appendTextInOrder(sessionId: string, text: string): void {
+    this.flushImmediate(sessionId)
+    this.options.appendImmediateText(sessionId, text)
   }
 
   /** 立即按序排空全部块并应用（中断 / 持久化收尾用）。 */

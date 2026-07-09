@@ -75,19 +75,28 @@ function updateLastThinkingBlock(
   }
 }
 
-function findCurrentActivityThinkingBlockIndex(blocks: readonly ContentBlock[]): number {
-  for (let index = blocks.length - 1; index >= 0; index -= 1) {
-    const block = blocks[index]
-    if (!block) {
-      continue
-    }
+function findMergeableThinkingBlockIndex(
+  blocks: readonly ContentBlock[],
+  incomingId: LooseOptional<string>
+): number {
+  // 只看紧邻的最后一个块:一旦中间夹了工具调用/文本(哪怕 provider 复用同一个 id),
+  // 就说明这是模型的另一段思考,必须拆成独立思考块。历史上这里会跨过 tool-call 向前找,
+  // 导致「工具前后两段不同思考」被并进同一个块。
+  const lastIndex = blocks.length - 1
+  const lastBlock = blocks[lastIndex]
+  if (!lastBlock || lastBlock.type !== 'thinking') return -1
 
-    if (block.type === 'thinking') return index
-
-    if (block.type !== 'tool-call') return -1
+  // id 只作为相邻情况下的二次拆分信号:两侧都带 id 且不同 → 是不同推理流,拆开;
+  // 缺省 id(部分 provider 不给 / 给空)时退回按相邻续写,避免「按 id 分」把同一段拆碎。
+  if (
+    isPresent(lastBlock.streamId) &&
+    isPresent(incomingId) &&
+    lastBlock.streamId !== incomingId
+  ) {
+    return -1
   }
 
-  return -1
+  return lastIndex
 }
 
 export function applyDeltaToSession(session: ChatSession, chunk: string): ChatSession {
@@ -124,7 +133,7 @@ export function applyReasoningDeltaToSession(
       )
     )
 
-  const thinkingBlockIndex = findCurrentActivityThinkingBlockIndex(lastMessage.blocks)
+  const thinkingBlockIndex = findMergeableThinkingBlockIndex(lastMessage.blocks, payload.id)
 
   if (thinkingBlockIndex >= 0) return clearConnectionRetryState(
       replaceLastAssistantMessage(session, {

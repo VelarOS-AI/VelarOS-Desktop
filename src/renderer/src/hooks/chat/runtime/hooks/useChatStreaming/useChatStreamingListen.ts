@@ -16,16 +16,11 @@ import {
   getChatStreamScopeId,
 } from '@hooks/chat/runtime/models/chatStreamingStore'
 
-import type { ChatStreamEventApplicator } from '../../effects/ChatStreamEventApplicator'
-
 import type { ChatStreamingSessionRegistry } from './types'
-import type { ChatStreamingTypingFlushApi } from './useChatStreamingTypingFlush'
 import type { ChatStreamPacerApi } from './useChatStreamPacer'
 
 interface UseChatStreamingListenOptions {
   registry: ChatStreamingSessionRegistry
-  typing: ChatStreamingTypingFlushApi
-  applicator: ChatStreamEventApplicator
   pacer: ChatStreamPacerApi
 }
 
@@ -37,19 +32,17 @@ const DeferredTerminalGraceMs = 1_500
 
 export function useChatStreamingListen({
   registry,
-  typing,
-  applicator,
   pacer,
 }: UseChatStreamingListenOptions): void {
   const {
     getActiveSessionId,
     isSessionStreaming,
     isSessionAwaitingInteraction,
-    getPendingStreamState,
     markSessionRecoveredStreaming,
   } = registry
 
-  const { flushPendingTextDelta } = typing
+  // listen 只负责「按会话状态分类」，一律把执行交给起搏器：streaming 走帧队列（enqueue*），
+  // awaiting / 已停会话走按序直写（*InOrder）。起搏器是唯一的顺序 + 写入权威。
 
   // 真正处理一个 stream 事件（不含暂缓逻辑）。终止事件的暂缓在 handleStreamEvent 里把关。
   const processStreamEvent = useMemoizedFn((envelope: ChatStreamEventEnvelope): void => {
@@ -73,14 +66,14 @@ export function useChatStreamingListen({
       if (isSessionAwaitingInteraction(streamScopeId)) {
         if (!consumer.acceptAppliedSequence(sequence)) return
 
-        applicator.applyCached(streamScopeId, event)
+        pacer.applyCachedInOrder(streamScopeId, event)
         return
       }
 
       if (!shouldRecoverStoppedSessionForStreamEvent(event)) {
         if (!consumer.acceptAppliedSequence(sequence)) return
 
-        applicator.applyCached(streamScopeId, event)
+        pacer.applyCachedInOrder(streamScopeId, event)
         return
       }
 
@@ -150,8 +143,7 @@ export function useChatStreamingListen({
       if (isSessionAwaitingInteraction(streamScopeId)) {
         if (!consumer.acceptAppliedSequence(sequence)) return
 
-        getPendingStreamState(streamScopeId).pendingTextDelta += text
-        flushPendingTextDelta(streamScopeId, true)
+        pacer.appendTextInOrder(streamScopeId, text)
         return
       }
 

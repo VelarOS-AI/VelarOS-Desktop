@@ -88,8 +88,6 @@ export function useChatStreaming({
 
   useChatStreamingListen({
     registry,
-    typing,
-    applicator: applicators.applicator,
     pacer,
   })
 

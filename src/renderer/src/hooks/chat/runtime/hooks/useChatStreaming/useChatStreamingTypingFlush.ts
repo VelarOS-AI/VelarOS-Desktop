@@ -36,6 +36,8 @@ export interface ChatStreamingTypingFlushApi {
   flushPendingTextDelta: (streamScopeId: string, immediate?: boolean) => void
   /** 把一段正文增量应用到 session（htmlArtifact 感知）。供起搏器逐块吐字。 */
   applyTextChunk: (streamScopeId: string, text: string) => void
+  /** 直写正文：追加进 pending 缓冲并立即释放（awaiting 态用；供起搏器按序直写）。 */
+  appendPendingText: (streamScopeId: string, text: string) => void
 }
 
 export function useChatStreamingTypingFlush({
@@ -149,10 +151,17 @@ export function useChatStreamingTypingFlush({
     applyTextDeltaToSession(streamScopeId, pending, text)
   })
 
+  const appendPendingText = useMemoizedFn((streamScopeId: string, text: string): void => {
+    if (!text) return
+    getPendingStreamState(streamScopeId).pendingTextDelta += text
+    flushPendingTextDelta(streamScopeId, true)
+  })
+
   return {
     applyTextDeltaToSession,
     finalizePendingStop,
     flushPendingTextDelta,
     applyTextChunk,
+    appendPendingText,
   }
 }
