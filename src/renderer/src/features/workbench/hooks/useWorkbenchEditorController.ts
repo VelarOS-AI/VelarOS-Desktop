@@ -25,6 +25,7 @@ import {
 } from '@/features/workbench/models/editor/workbenchEditorTabs'
 import type { WorkbenchOpenFileSnapshot } from '@/features/workbench/models/project/workbenchProjectContextIndex'
 import type { WorkbenchProject } from '@/features/workbench/models/project/workbenchProjects'
+import { readWorkbenchLocalHistoryThrottleMs } from '@/features/workbench/models/settings/workbenchPreferences'
 import { isSameOrChildPath } from '@/features/workbench/models/shared/workbenchUtils'
 import type {
   WorkbenchOpenEditorExternalChange,
@@ -521,7 +522,8 @@ export function useWorkbenchEditorController({
 
   async function saveTab(
     project: WorkbenchProject,
-    tab: WorkbenchOpenEditorTab
+    tab: WorkbenchOpenEditorTab,
+    silent = false
   ): Promise<WorkbenchReadFileResult> {
     return Result.unwrap(
       await rendererIpc.workbench.saveWorkbenchFile({
@@ -530,6 +532,8 @@ export function useWorkbenchEditorController({
         content: tab.content,
         expectedModifiedAt: tab.file.modifiedAt,
         expectedSize: tab.file.size,
+        // 静默自动保存（用户手打）走节流，减少本地历史快照；手动保存始终留快照。
+        localHistoryMinIntervalMs: silent ? readWorkbenchLocalHistoryThrottleMs() : 0,
       })
     )
   }
@@ -884,7 +888,7 @@ export function useWorkbenchEditorController({
         } else {
           setIsSavingFile(true)
         }
-        const saved = await saveTab(owningProject, tab)
+        const saved = await saveTab(owningProject, tab, options.silent)
         if (activeProjectRef.current?.id !== owningProjectId) return
 
         applySavedFile(saved, tab.content, options)

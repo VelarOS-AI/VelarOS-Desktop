@@ -1,4 +1,5 @@
 import type { WorkspaceRootSource } from '../constants/workspaceSpaces';
+
 import type { AppResourcePluginId } from './appResourcePlugin';
 import type { RunProfileSelectionId } from './runProfile';
 import type { TeamModelMatrix, ThinkingDepth } from './team';
@@ -9,6 +10,12 @@ export interface AppOpenWorkbenchWindowRequest {
     projectId?: LooseOptional<string>;
     projectRootPath?: LooseOptional<string>;
     projectName?: LooseOptional<string>;
+}
+export interface AppOpenFileHistoryWindowRequest {
+    sessionId?: LooseOptional<string>;
+    projectRoot: string;
+    path: string;
+    mode: 'local' | 'git';
 }
 export type ChatProviderId = 'openrouter' | 'openai' | 'anthropic' | 'google' | 'deepseek' | 'xai' | 'qwen' | 'moonshot' | 'zhipu' | 'mistral' | 'minimax' | 'groq' | 'volcengine' | 'ollama' | 'lmstudio' | 'freellmapi' | 'airjelly' | 'custom';
 export type EmbeddingProviderTarget = 'auto' | 'chat-config' | ChatProviderId;

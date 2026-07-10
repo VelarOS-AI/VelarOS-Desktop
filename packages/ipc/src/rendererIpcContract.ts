@@ -5,6 +5,7 @@ import type {
   ActiveContextGovernanceApplyResult,
   ActiveContextGovernanceReport,
   AppLocale,
+  AppOpenFileHistoryWindowRequest,
   AppOpenWorkbenchWindowRequest,
   AppResourcePluginCatalog,
   BackendLogNotificationEvent,
@@ -253,6 +254,7 @@ export interface RendererIpcMethodTable {
   openChatWindow: () => Promise<void>
   openSettingsWindow: (request?: AppOpenSettingsWindowRequest) => Promise<void>
   openWorkbenchWindow: (request?: AppOpenWorkbenchWindowRequest) => Promise<void>
+  openFileHistoryWindow: (request: AppOpenFileHistoryWindowRequest) => Promise<void>
   getLightOpenFiles: () => Promise<string[]>
   onLightOpenFile: (listener: (path: string) => void) => () => void
   onBackendLogNotification: (listener: (event: BackendLogNotificationEvent) => void) => () => void
@@ -759,6 +761,7 @@ export interface RendererIpcApi {
     | 'openChatWindow'
     | 'openSettingsWindow'
     | 'openWorkbenchWindow'
+    | 'openFileHistoryWindow'
     | 'getLightOpenFiles'
     | 'onLightOpenFile'
     | 'onBackendLogNotification'

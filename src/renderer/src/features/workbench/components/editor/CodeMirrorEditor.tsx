@@ -2,8 +2,10 @@ import {
   forwardRef,
   type MouseEvent as ReactMouseEvent,
   type ReactElement,
+  type RefObject,
   useEffect,
   useImperativeHandle,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -60,16 +62,13 @@ import {
   ViewPlugin,
   type ViewUpdate,
 } from '@codemirror/view'
+import { HammerIcon, PlayIcon } from '@phosphor-icons/react'
 
 import type { WorkbenchLanguageServiceFileEdit } from '@velaros/core/types'
 
 import { useLatest, useTimerScope } from '@hooks/generic'
 import { useBlockWheelScroll } from '@hooks/ui/useBlockWheelScroll'
 import { useDismissOnWindowInteract } from '@hooks/ui/useDismissOnWindowInteract'
-import {
-  type FileHistoryMode,
-  FileHistoryPanel,
-} from '@/features/workbench/components/editor/FileHistoryPanel'
 import {
   addWorkbenchCommentAnchorEffect,
   anchorFromLineRange,
@@ -84,6 +83,7 @@ import {
   listWorkbenchCommentsForPath,
   removeWorkbenchComment,
   updateWorkbenchCommentAnchor,
+  updateWorkbenchCommentBody,
   useWorkbenchComments,
 } from '@/features/workbench/models/comments/workbenchCommentStore'
 import { getWorkbenchCodeMirrorAutocompleteTheme } from '@/features/workbench/models/editor/workbenchCodeMirrorAutocompleteTheme'
@@ -151,6 +151,7 @@ import type { WorkbenchProjectContextIndex } from '@/features/workbench/models/p
 import type { WorkbenchThemeId } from '@/features/workbench/models/settings/workbenchPreferences'
 import type { WorkbenchOpenEditorTab } from '@/features/workbench/types/workbenchTypes'
 import { useI18n } from '@/i18n'
+import { rendererIpc } from '@/ipc'
 
 import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
 
@@ -759,6 +760,8 @@ const WorkbenchRunnableEditorExtensions = new Set([
   'jsx',
   'mjs',
   'cjs',
+  'py',
+  'pyw',
 ])
 
 function editorPathExtension(path: Nullable<string>): string {
@@ -775,9 +778,11 @@ function isRunnableEditorPath(path: Nullable<string>): boolean {
   return WorkbenchRunnableEditorExtensions.has(editorPathExtension(path))
 }
 
-/** 「运行」：TypeScript 走 tsx，其余按 Node 直接执行并把结果输出到控制台。 */
+/** 「运行」：TypeScript 走 tsx，Python 走 python3，JS 按 Node 直接执行。 */
 function buildWorkbenchRunFileCommand(path: string): string {
-  return isTypeScriptEditorPath(path) ? `npx tsx "${path}"` : `node "${path}"`
+  if (isTypeScriptEditorPath(path)) return `npx tsx "${path}"`
+  if (['py', 'pyw'].includes(editorPathExtension(path))) return `python3 "${path}"`
+  return `node "${path}"`
 }
 
 /** 「编译」：把 TypeScript 就地编译成同目录下的 .js。 */
@@ -832,9 +837,14 @@ function RenameInputPopup({
   )
 }
 
+const COMMENT_POPUP_BOUNDARY_INSET = 8
+const COMMENT_POPUP_ANCHOR_GAP = 4
+
 function CommentInputPopup({
   left,
-  top,
+  anchorTop,
+  anchorBottom,
+  boundaryRef,
   placeholder,
   submitLabel,
   cancelLabel,
@@ -842,7 +852,9 @@ function CommentInputPopup({
   onCancel,
 }: {
   left: number
-  top: number
+  anchorTop: number
+  anchorBottom: number
+  boundaryRef: RefObject<Nullable<HTMLDivElement>>
   placeholder: string
   submitLabel: string
   cancelLabel: string
@@ -850,7 +862,64 @@ function CommentInputPopup({
   onCancel: () => void
 }): ReactElement {
   const [value, setValue] = useState('')
+  const popupRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLTextAreaElement>(null)
+  const [position, setPosition] = useState({
+    left,
+    top: anchorBottom + COMMENT_POPUP_ANCHOR_GAP,
+    maxWidth: undefined as number | undefined,
+    maxHeight: undefined as number | undefined,
+  })
+
+  useLayoutEffect(() => {
+    const popup = popupRef.current
+    const boundary = boundaryRef.current
+    if (!popup || !boundary) return
+
+    const updatePosition = (): void => {
+      const boundaryRect = boundary.getBoundingClientRect()
+      const popupRect = popup.getBoundingClientRect()
+      const minLeft = boundaryRect.left + COMMENT_POPUP_BOUNDARY_INSET
+      const minTop = boundaryRect.top + COMMENT_POPUP_BOUNDARY_INSET
+      const maxWidth = Math.max(0, boundaryRect.width - COMMENT_POPUP_BOUNDARY_INSET * 2)
+      const maxHeight = Math.max(0, boundaryRect.height - COMMENT_POPUP_BOUNDARY_INSET * 2)
+      const fittedWidth = Math.min(popupRect.width, maxWidth)
+      const fittedHeight = Math.min(popupRect.height, maxHeight)
+      const maxLeft = Math.max(
+        minLeft,
+        boundaryRect.right - COMMENT_POPUP_BOUNDARY_INSET - fittedWidth
+      )
+      const maxTop = Math.max(
+        minTop,
+        boundaryRect.bottom - COMMENT_POPUP_BOUNDARY_INSET - fittedHeight
+      )
+      const belowTop = anchorBottom + COMMENT_POPUP_ANCHOR_GAP
+      const aboveTop = anchorTop - COMMENT_POPUP_ANCHOR_GAP - fittedHeight
+      const top =
+        belowTop <= maxTop
+          ? belowTop
+          : aboveTop >= minTop
+            ? aboveTop
+            : Math.min(Math.max(belowTop, minTop), maxTop)
+
+      setPosition({
+        left: Math.min(Math.max(left, minLeft), maxLeft),
+        top,
+        maxWidth,
+        maxHeight,
+      })
+    }
+
+    updatePosition()
+    const resizeObserver = new ResizeObserver(updatePosition)
+    resizeObserver.observe(popup)
+    resizeObserver.observe(boundary)
+    window.addEventListener('resize', updatePosition)
+    return () => {
+      resizeObserver.disconnect()
+      window.removeEventListener('resize', updatePosition)
+    }
+  }, [anchorBottom, anchorTop, boundaryRef, left])
 
   useEffect(() => {
     inputRef.current?.focus()
@@ -859,7 +928,7 @@ function CommentInputPopup({
   const trimmed = value.trim()
 
   return (
-    <div className={styles.editorCommentPopup} style={{ left, top }}>
+    <div ref={popupRef} className={styles.editorCommentPopup} style={position}>
       <textarea
         ref={inputRef}
         className={styles.editorCommentInput}
@@ -1023,10 +1092,8 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
       [workbenchTheme]
     )
     const [contextMenu, setContextMenu] = useState<Nullable<EditorContextMenuState>>(null)
-    const [historyMode, setHistoryMode] = useState<Nullable<FileHistoryMode>>(null)
-    const [renamePopup, setRenamePopup] = useState<
-      Nullable<{ identifier: WorkbenchIdentifierRange; left: number; top: number }>
-    >(null)
+    const [renamePopup, setRenamePopup] =
+      useState<Nullable<{ identifier: WorkbenchIdentifierRange; left: number; top: number }>>(null)
     const [commentDraft, setCommentDraft] = useState<
       Nullable<{
         from: number
@@ -1035,10 +1102,14 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
         endLine: number
         snippet: string
         left: number
-        top: number
+        anchorTop: number
+        anchorBottom: number
       }>
     >(null)
 
+    const commentEditLabelRef = useLatest(t('workbench.editorCommentEdit'))
+    const commentSaveLabelRef = useLatest(t('workbench.editorCommentSave'))
+    const commentCancelLabelRef = useLatest(t('workbench.editorCommentCancel'))
     const commentDeleteLabelRef = useLatest(t('workbench.editorCommentDelete'))
     const workbenchCommentExtension = useMemo(
       () =>
@@ -1051,33 +1122,31 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
                 endLine: update.endLine,
               })
             ),
+          onUpdateComment: (id, body) => updateWorkbenchCommentBody(id, body),
           onDeleteComment: (id) => removeWorkbenchComment(id),
+          resolveEditLabel: () => commentEditLabelRef.current,
+          resolveSaveLabel: () => commentSaveLabelRef.current,
+          resolveCancelLabel: () => commentCancelLabelRef.current,
           resolveDeleteLabel: () => commentDeleteLabelRef.current,
           isExternalDocReplace: (tr) => tr.annotation(externalValueSync) === true,
         }),
-      [commentDeleteLabelRef]
+      [commentCancelLabelRef, commentDeleteLabelRef, commentEditLabelRef, commentSaveLabelRef]
     )
 
-    const openGitHistory = (): void => {
+    const openFileHistoryWindow = (mode: 'local' | 'git'): void => {
       setContextMenu(null)
-      setHistoryMode('git')
-    }
-
-    const openLocalHistory = (): void => {
-      setContextMenu(null)
-      setHistoryMode('local')
-    }
-
-    const restoreLocalHistorySnapshot = (content: string): void => {
-      const view = viewRef.current
-      if (!view || view.state.facet(EditorState.readOnly)) return
-
-      setHistoryMode(null)
-      view.dispatch({
-        changes: { from: 0, to: view.state.doc.length, insert: content },
+      if (!path) return
+      void rendererIpc.app.openFileHistoryWindow({
+        sessionId: sessionId ?? null,
+        projectRoot,
+        path,
+        mode,
       })
-      view.focus()
     }
+
+    const openGitHistory = (): void => openFileHistoryWindow('git')
+
+    const openLocalHistory = (): void => openFileHistoryWindow('local')
 
     // 按存储里的行号，把当前文件的评论重新锚定成实时块（打开文件/外部整篇替换后调用）。
     const reanchorWorkbenchComments = (view: EditorView): void => {
@@ -1179,7 +1248,8 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
       if (selection.from === selection.to) return
 
       const doc = view.state.doc
-      const coords = view.coordsAtPos(selection.to)
+      const startCoords = view.coordsAtPos(selection.from)
+      const endCoords = view.coordsAtPos(selection.to)
       setContextMenu(null)
       setCommentDraft({
         from: selection.from,
@@ -1187,8 +1257,10 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
         startLine: doc.lineAt(selection.from).number,
         endLine: doc.lineAt(selection.to).number,
         snippet: view.state.sliceDoc(selection.from, selection.to),
-        left: coords?.left ?? 120,
-        top: (coords?.bottom ?? 120) + 4,
+        // 横向对齐选区起点，避免长选区的评论框贴着最后一个字符偏到右侧。
+        left: startCoords?.left ?? endCoords?.left ?? 120,
+        anchorTop: startCoords?.top ?? endCoords?.top ?? 120,
+        anchorBottom: endCoords?.bottom ?? startCoords?.bottom ?? 120,
       })
     }
 
@@ -1996,6 +2068,12 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
                 disabled={!path || !onRunPackageScript}
                 onClick={runCurrentFile}
               >
+                <PlayIcon
+                  size={14}
+                  weight="regular"
+                  className={styles.editorContextActionIcon}
+                  aria-hidden="true"
+                />
                 {t('workbench.editorContextRun')}
               </button>
             )}
@@ -2006,16 +2084,17 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
                 disabled={!path || !onRunPackageScript}
                 onClick={compileCurrentFile}
               >
+                <HammerIcon
+                  size={14}
+                  weight="regular"
+                  className={styles.editorContextActionIcon}
+                  aria-hidden="true"
+                />
                 {t('workbench.editorContextCompile')}
               </button>
             )}
             <div className={styles.editorContextMenuDivider} />
-            <button
-              type="button"
-              role="menuitem"
-              disabled={!path}
-              onClick={openLocalHistory}
-            >
+            <button type="button" role="menuitem" disabled={!path} onClick={openLocalHistory}>
               {t('workbench.editorContextLocalHistory')}
             </button>
             <button
@@ -2036,18 +2115,6 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
             </button>
           </div>
         )}
-        {!!(historyMode && path) && (
-          <FileHistoryPanel
-            sessionId={sessionId ?? null}
-            projectRoot={projectRoot}
-            path={path}
-            workbenchTheme={workbenchTheme}
-            initialMode={historyMode}
-            currentContent={viewRef.current?.state.doc.toString() ?? value}
-            onRestore={restoreLocalHistorySnapshot}
-            onClose={() => setHistoryMode(null)}
-          />
-        )}
         {!!renamePopup && (
           <RenameInputPopup
             initial={renamePopup.identifier.text}
@@ -2060,7 +2127,9 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
         {!!commentDraft && (
           <CommentInputPopup
             left={commentDraft.left}
-            top={commentDraft.top}
+            anchorTop={commentDraft.anchorTop}
+            anchorBottom={commentDraft.anchorBottom}
+            boundaryRef={containerRef}
             placeholder={t('workbench.editorCommentPlaceholder')}
             submitLabel={t('workbench.editorCommentSubmit')}
             cancelLabel={t('workbench.editorCommentCancel')}

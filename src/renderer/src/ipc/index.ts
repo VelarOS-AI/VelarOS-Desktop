@@ -66,6 +66,7 @@ export const rendererIpc = {
     openChatWindow: () => invokeIpc(IpcChannel.App_OpenChatWindow),
     openSettingsWindow: (request?) => invokeIpc(IpcChannel.App_OpenSettingsWindow, request),
     openWorkbenchWindow: (request?) => invokeIpc(IpcChannel.App_OpenWorkbenchWindow, request),
+    openFileHistoryWindow: (request) => invokeIpc(IpcChannel.App_OpenFileHistoryWindow, request),
     getLightOpenFiles: () => invokeIpc(IpcChannel.App_GetLightOpenFiles),
     onLightOpenFile: (listener) => onIpc(IpcChannel.App_LightOpenFile, listener),
     onBackendLogNotification: (listener) => onIpc(IpcChannel.App_BackendLogNotification, listener),

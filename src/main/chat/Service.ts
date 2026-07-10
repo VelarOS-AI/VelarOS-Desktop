@@ -60,6 +60,8 @@ import type {
   ExecutionResolveConfirmationRequest,
   ModelRequestOptions,
   SystemSessionRequest,
+  VelarHookListSessionsCommand,
+  VelarHookListSessionsData,
 } from '@velaros/core/types'
 import type { ChatStreamSnapshotRequest } from '@velaros/core/types'
 import { ChatRuntimeEvents } from '@velaros/core/types'
@@ -79,6 +81,7 @@ import {
 import type { ConfigService } from '../config/Service'
 import { type ExecutionService } from '../execution/domain/ExecutionService'
 import type { VelarHookRuntime } from '../hooks/VelarHookRuntime'
+import { buildVelarHookSessionCatalog } from '../hooks/VelarHookSessionCatalog'
 import { typedIpc } from '../ipc/TypedIpc'
 import { resolveAuxiliaryModelRuntime } from '../model/AuxiliaryModelRuntime'
 import { resolveExecutionChatConfig } from '../model/ExecutionChatConfig'
@@ -352,47 +355,13 @@ class ChatService {
     return best ? { sessionId: best.id, found: true } : { sessionId, found: false }
   }
 
-  /** 列出所有 folder（对话）及其工作区成员（id/space/标题/消息数/活跃），供 hook 发现成员会话 id。 */
-  public async handleListHookSessions(): Promise<Record<string, unknown>> {
+  /** 列出 folder 及成员，并按普通聊天/Workbench 项目过滤，供 hook 发现真实成员会话 id。 */
+  public async handleListHookSessions(
+    query: Pick<VelarHookListSessionsCommand, 'surface' | 'projectRoot'> = {}
+  ): Promise<VelarHookListSessionsData> {
     const entries = await this.sessionStateStore.loadAllSessions()
-    const byFolder = new Map<
-      string,
-      Array<{ sessionId: string; space: Nullable<string>; title: Nullable<string>; messageCount: number; updatedAt: number }>
-    >()
-
-    for (const entry of entries) {
-      let session: Record<string, unknown>
-      try {
-        session = JSON.parse(entry.data) as Record<string, unknown>
-      } catch {
-        continue
-      }
-      const folderId = this.normalizeHookText(session.folderId) ?? entry.sessionId
-      const member = {
-        sessionId: entry.sessionId,
-        space: toNullable(this.normalizeHookText(session.space)),
-        title: toNullable(this.normalizeHookText(session.title)),
-        messageCount: isArray(session.messages) ? session.messages.length : 0,
-        updatedAt: typeof session.updatedAt === 'number' ? session.updatedAt : 0,
-      }
-      const list = byFolder.get(folderId)
-      if (list) list.push(member)
-      else byFolder.set(folderId, [member])
-    }
-
-    const folders = Array.from(byFolder.entries())
-      .map(([folderId, members]) => {
-        const active = members.reduce((a, b) => (b.updatedAt > a.updatedAt ? b : a))
-        return {
-          folderId,
-          activeMemberSessionId: active.sessionId,
-          updatedAt: active.updatedAt,
-          members: [...members].sort((a, b) => b.updatedAt - a.updatedAt),
-        }
-      })
-      .sort((a, b) => b.updatedAt - a.updatedAt)
-
-    return { folderCount: folders.length, folders }
+    const registry = await this.folderRegistryStore.load()
+    return buildVelarHookSessionCatalog(entries, registry, query)
   }
 
   /**

@@ -258,7 +258,11 @@
   --control-gray-inset-hover-bg: var(--workbench-surface);
   --chat-user-bubble-bg: var(--workbench-control-bg);
   --control-checked-surface: var(--workbench-active-soft);
-  --control-checked-border: color-mix(in oklab, var(--workbench-active-fg) 34%, var(--workbench-surface));
+  --control-checked-border: color-mix(
+    in oklab,
+    var(--workbench-active-fg) 34%,
+    var(--workbench-surface)
+  );
   --dt-border-split: var(--workbench-border);
   --dt-header-bg: var(--workbench-surface-muted);
   --dt-header-color: var(--workbench-text);
@@ -1211,9 +1215,10 @@
 }
 
 .rightToolRail {
-  @apply min-h-0 shrink-0 overflow-hidden;
+  @apply min-h-0 shrink-0;
   width: 36px;
   min-width: 36px;
+  overflow: visible;
   border-left: 1px solid var(--workbench-border);
   background: var(--workbench-surface);
 }
@@ -1261,8 +1266,10 @@
 
 .rightToolButton {
   @apply flex shrink-0 items-center justify-center border bg-transparent text-muted-foreground;
+  position: relative;
   width: 28px;
   height: 28px;
+  overflow: visible;
   border-color: transparent;
   border-radius: var(--workbench-radius);
 }
@@ -1278,6 +1285,38 @@
   border-color: transparent;
   background: var(--chrome-rail-selected-bg);
   font-weight: 600;
+}
+
+.rightToolButtonTooltip {
+  @apply pointer-events-none absolute top-1/2 z-50 whitespace-nowrap rounded-md px-2 py-1 text-[11px] leading-4 opacity-0;
+  right: calc(100% + 8px);
+  transform: translateY(-50%) translateX(2px);
+  border: 1px solid var(--workbench-border);
+  background: var(--workbench-surface);
+  color: var(--workbench-text);
+  box-shadow: 0 12px 32px color-mix(in srgb, var(--foreground) 12%, transparent);
+  transition:
+    opacity 0.12s ease,
+    transform 0.12s ease;
+}
+
+.rightToolButtonTooltip::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  right: -4px;
+  width: 7px;
+  height: 7px;
+  transform: translateY(-50%) rotate(45deg);
+  border-top: 1px solid var(--workbench-border);
+  border-right: 1px solid var(--workbench-border);
+  background: inherit;
+}
+
+.rightToolButton:hover .rightToolButtonTooltip,
+.rightToolButton:focus-visible .rightToolButtonTooltip {
+  opacity: 1;
+  transform: translateY(-50%) translateX(0);
 }
 
 .toolWindowPanel {
@@ -1322,11 +1361,7 @@
   min-height: 34px;
   padding: 3px 10px;
   border-color: var(--workbench-border);
-  background: color-mix(
-    in srgb,
-    var(--workbench-surface) 94%,
-    var(--workbench-surface-muted)
-  );
+  background: var(--workbench-surface-muted);
 }
 
 .workbenchChatSessionMenuAnchor {
@@ -1438,6 +1473,20 @@
 
 .workbenchChatBody :global(.chatPane) {
   background: var(--workbench-surface);
+}
+
+.workbenchChatBody :global([data-chat-input-root='true']) {
+  --chat-input-comment-accent: var(--workbench-editor-comment-marker-fg, #b45309);
+  --chat-input-comment-accent-soft: rgba(245, 158, 11, 0.1);
+  --chat-input-comment-accent-strong: rgba(245, 158, 11, 0.18);
+  --chat-input-comment-mention-bg: transparent;
+  --chat-input-comment-mention-hover-bg: var(--chat-input-comment-accent-soft);
+  --chat-input-comment-mention-selected-bg: var(--chat-input-comment-accent-strong);
+  --chat-input-comment-mention-selected-fg: var(--chat-input-comment-accent);
+}
+
+.workbenchChatBody :global([data-chat-input-root='true']) :global(.velar-textarea:focus-visible) {
+  box-shadow: none;
 }
 
 .workbenchChatLoading {
@@ -2267,12 +2316,7 @@
   background: var(--workbench-active);
 }
 
-.commitFileRow[data-selected='true']:not([data-active='true']) {
-  background: var(--workbench-active-soft);
-}
-
-.commitListPane:not(:focus-within) .commitFileRow[data-active='true'],
-.commitListPane:not(:focus-within) .commitFileRow[data-selected='true'] {
+.commitListPane:not(:focus-within) .commitFileRow[data-active='true'] {
   background: var(--workbench-selection-inactive);
 }
 
@@ -2639,7 +2683,7 @@ button.statusBarItem:hover {
 
 .workbenchShell .filePanel > .panelHeader {
   border-color: var(--workbench-editor-gutter-border);
-  background: var(--workbench-editor-gutter-bg);
+  background: var(--workbench-surface-muted);
 }
 
 .filePanelHeaderActions {
@@ -3997,6 +4041,19 @@ button.statusBarItem:hover {
   font: inherit;
 }
 
+/* JetBrains 式行内词级高亮：真正变化的片段比整行底色更重。 */
+.diffUnifiedWord {
+  border-radius: 2px;
+}
+
+.diffUnifiedRow[data-kind='addition'] .diffUnifiedWord {
+  background: color-mix(in oklab, var(--status-green) 32%, transparent);
+}
+
+.diffUnifiedRow[data-kind='deletion'] .diffUnifiedWord {
+  background: color-mix(in oklab, var(--status-red) 30%, transparent);
+}
+
 .editorTabBar {
   @apply flex shrink-0 items-center gap-1 overflow-hidden border-b;
   min-height: 34px;
@@ -4477,7 +4534,8 @@ button.statusBarItem:hover {
   user-select: none;
 }
 
-.codeMirrorEditor :global(.cm-lineNumbers .cm-gutterElement.cm-workbenchLineNumberMarkedGutterLine)::before {
+.codeMirrorEditor
+  :global(.cm-lineNumbers .cm-gutterElement.cm-workbenchLineNumberMarkedGutterLine)::before {
   content: '';
   position: absolute;
   top: 50%;
@@ -4544,8 +4602,7 @@ button.statusBarItem:hover {
 }
 
 .codeMirrorEditor :global(.cm-selectionBackground),
-.codeMirrorEditor
-  :global(.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground) {
+.codeMirrorEditor :global(.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground) {
   background: var(--workbench-editor-selection) !important;
 }
 
@@ -4624,6 +4681,12 @@ button.statusBarItem:hover {
   background: transparent;
 }
 
+.editorContextActionIcon {
+  flex: none;
+  margin-right: 8px;
+  color: var(--status-green);
+}
+
 .editorContextMenuDivider {
   height: 1px;
   margin: 4px;
@@ -4656,15 +4719,19 @@ button.statusBarItem:hover {
 
 .editorCommentPopup {
   @apply fixed z-50 flex flex-col border bg-card;
+  box-sizing: border-box;
   gap: 6px;
   padding: 8px;
   border-color: var(--workbench-border);
   border-radius: var(--workbench-radius);
   box-shadow: 0 12px 28px color-mix(in oklab, var(--foreground) 18%, transparent);
+  overflow: auto;
 }
 
 .editorCommentInput {
   width: 260px;
+  max-width: 100%;
+  box-sizing: border-box;
   min-height: 56px;
   max-height: 160px;
   padding: 6px 8px;
@@ -4680,7 +4747,7 @@ button.statusBarItem:hover {
 }
 
 .editorCommentInput:focus {
-  border-color: var(--workbench-accent, #3b82f6);
+  border-color: var(--workbench-editor-comment-marker-fg, #b45309);
 }
 
 .editorCommentActions {
@@ -4699,9 +4766,9 @@ button.statusBarItem:hover {
 }
 
 .editorCommentActions button[data-variant='primary'] {
-  border-color: var(--workbench-accent, #3b82f6);
-  background: var(--workbench-accent, #3b82f6);
-  color: #ffffff;
+  border-color: var(--workbench-editor-comment-marker-fg, #b45309);
+  background: var(--workbench-editor-comment-marker-bg, rgba(245, 158, 11, 0.18));
+  color: var(--workbench-editor-comment-marker-fg, #b45309);
 }
 
 .editorCommentActions button:disabled {
@@ -4759,6 +4826,25 @@ button.statusBarItem:hover {
   left: 16px;
 }
 
+/*
+ * 工作台窗口（含文件历史等衍生窗口）里的类输入框组件不使用主题色（蓝/紫）背景：
+ * 把 themed 背景令牌收敛成中性灰，聚焦时也保持中性、不出现蓝色填充与蓝色聚焦环。
+ */
+.workbenchShell :global(.velar-input),
+.workbenchShell :global(.velar-textarea),
+.workbenchShell :global(.velar-select-trigger),
+.workbenchShell :global(.velar-text-select-root),
+.workbenchShell :global(.velar-number-input) {
+  --control-themed-bg: var(--workbench-control-bg);
+  --control-themed-open-bg: var(--workbench-control-bg);
+}
+
+.workbenchShell :global(.velar-input:focus-visible),
+.workbenchShell :global(.velar-textarea:focus-visible),
+.workbenchShell :global(.velar-number-input:focus-within) {
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--workbench-text) 8%, transparent);
+}
+
 .editorGitHistoryList {
   @apply min-h-0 flex-1;
 }
@@ -4800,7 +4886,9 @@ button.statusBarItem:hover {
   border-radius: calc(var(--workbench-radius-lg) - 3px);
   font-size: 11px;
   font-weight: 500;
-  transition: background 0.12s ease, color 0.12s ease;
+  transition:
+    background 0.12s ease,
+    color 0.12s ease;
 }
 
 .editorHistoryTab:hover:not([data-active='true']):not(:disabled) {
@@ -4826,6 +4914,61 @@ button.statusBarItem:hover {
 .editorHistoryDiffScroll {
   @apply min-h-0 flex-1;
   padding: 8px 10px;
+}
+
+.editorHistoryDiffLines {
+  @apply min-w-0;
+}
+
+/* 差异视图工具条：旧版本→当前 标签 + 差异计数 + 上/下一处导航。 */
+.editorHistoryDiffPane {
+  @apply flex min-h-0 min-w-0 flex-1 flex-col;
+}
+
+.editorHistoryDiffToolbar {
+  @apply flex shrink-0 items-center gap-2 border-b;
+  padding: 3px 6px 3px 10px;
+  border-color: var(--workbench-border);
+  background: var(--workbench-editor-bg, var(--card));
+}
+
+.editorHistoryDiffLabel {
+  @apply truncate text-muted-foreground;
+  max-width: 240px;
+  font-size: 11px;
+}
+
+.editorHistoryDiffArrow {
+  @apply shrink-0 text-muted-foreground;
+  font-size: 11px;
+}
+
+.editorHistoryDiffSpacer {
+  @apply flex-1;
+}
+
+.editorHistoryDiffCount {
+  @apply shrink-0 whitespace-nowrap text-muted-foreground;
+  font-size: 11px;
+}
+
+/* 独立文件历史窗口：铺满整窗的竖向布局（头部 + 主体）。 */
+.fileHistoryWindowRoot {
+  @apply flex h-full min-h-0 w-full flex-col;
+  background: var(--workbench-editor-bg, var(--card));
+  color: var(--workbench-text, var(--foreground));
+}
+
+/* 头部整条作为窗口拖拽区（hiddenInset 标题栏下内容默认不可拖），为 mac 红绿灯留出左侧空位。 */
+.fileHistoryWindowHeader {
+  -webkit-app-region: drag;
+  padding-left: 78px;
+}
+
+.fileHistoryWindowHeader button,
+.fileHistoryWindowHeader input,
+.fileHistoryWindowHeader [role='tablist'] {
+  -webkit-app-region: no-drag;
 }
 
 .editorHistoryCodeViewer {
@@ -4866,6 +5009,62 @@ button.statusBarItem:hover {
   box-shadow: 0 0 0 1px color-mix(in oklab, var(--status-amber, #e3a008) 55%, transparent);
 }
 
+/* ── 语法高亮 diff：左侧 gutter 只有 旧/新 两列行号，增删靠底色、变更词强高亮 ── */
+.editorHistoryDiffCode :global(.cm-diffGutter) {
+  background: var(--workbench-editor-bg, var(--card));
+  border-right: 1px solid var(--workbench-border);
+}
+
+.editorHistoryDiffCode :global(.cm-diffGutterCell) {
+  display: flex;
+  align-items: center;
+}
+
+.editorHistoryDiffCode :global(.cm-diffGutterOld),
+.editorHistoryDiffCode :global(.cm-diffGutterNew) {
+  display: inline-block;
+  min-width: 26px;
+  padding-inline: 3px;
+  color: var(--muted-foreground);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.editorHistoryDiffCode :global(.cm-diffGutterOld) {
+  padding-inline-start: 6px;
+}
+
+.editorHistoryDiffCode :global(.cm-diffGutterNew) {
+  padding-inline-end: 6px;
+}
+
+/* 让增删底色一直延伸到左侧 gutter 行号区（与代码行同色）。 */
+.editorHistoryDiffCode :global(.cm-diffGutterAdd) {
+  background: var(--status-green-soft);
+}
+
+.editorHistoryDiffCode :global(.cm-diffGutterDel) {
+  background: var(--status-red-soft);
+}
+
+.editorHistoryDiffCode :global(.cm-diffLineAdd) {
+  background: var(--status-green-soft);
+}
+
+.editorHistoryDiffCode :global(.cm-diffLineDel) {
+  background: var(--status-red-soft);
+}
+
+.editorHistoryDiffCode :global(.cm-diffLineAdd .cm-diffWordChange) {
+  border-radius: 2px;
+  background: color-mix(in oklab, var(--status-green) 32%, transparent);
+}
+
+.editorHistoryDiffCode :global(.cm-diffLineDel .cm-diffWordChange) {
+  border-radius: 2px;
+  background: color-mix(in oklab, var(--status-red) 30%, transparent);
+}
+
 /* ── 左侧时间线组件 ── */
 .historyTimeline {
   @apply m-0 flex list-none flex-col p-0;
@@ -4891,6 +5090,7 @@ button.statusBarItem:hover {
   width: 18px;
 }
 
+/* 连接线取当前节点颜色的淡化版，形成按时间段渐变的 git-graph 轨道。 */
 .historyTimelineRail::before {
   content: '';
   position: absolute;
@@ -4899,7 +5099,11 @@ button.statusBarItem:hover {
   left: 50%;
   width: 2px;
   transform: translateX(-50%);
-  background: var(--workbench-border);
+  background: color-mix(
+    in oklab,
+    var(--timeline-node-color, var(--workbench-border)) 45%,
+    transparent
+  );
 }
 
 .historyTimelineItem:first-child .historyTimelineRail::before {
@@ -4915,15 +5119,37 @@ button.statusBarItem:hover {
   z-index: 1;
   align-self: flex-start;
   margin-top: 6px;
-  width: 8px;
-  height: 8px;
+  width: 9px;
+  height: 9px;
   border-radius: 999px;
-  background: var(--status-violet);
+  background: var(--timeline-node-color, var(--status-violet));
   box-shadow: 0 0 0 3px var(--workbench-editor-bg, var(--card));
 }
 
 .historyTimelineRow[data-active='true'] .historyTimelineDot {
-  box-shadow: 0 0 0 3px var(--status-violet-soft);
+  box-shadow:
+    0 0 0 3px var(--workbench-editor-bg, var(--card)),
+    0 0 0 6px color-mix(in oklab, var(--timeline-node-color, var(--status-violet)) 26%, transparent);
+}
+
+/* 定点特殊节点（当前/HEAD）：靶心——外圈描边 + 中心实点。 */
+.historyTimelineDot[data-special='true'] {
+  margin-top: 5px;
+  width: 12px;
+  height: 12px;
+  background: var(--workbench-editor-bg, var(--card));
+  border: 2px solid var(--timeline-node-color, var(--status-violet));
+}
+
+.historyTimelineDot[data-special='true']::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 4px;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--timeline-node-color, var(--status-violet));
 }
 
 .historyTimelineBody {
@@ -6022,8 +6248,18 @@ button.statusBarItem:hover {
   max-width: min(34vw, 220px);
   height: 100%;
   padding-inline: 10px 8px;
-  border-bottom: 2px solid transparent;
   font-size: 12px;
+}
+
+.terminalSessionTab::after {
+  content: '';
+  position: absolute;
+  right: 10px;
+  bottom: 0;
+  left: 10px;
+  height: 2px;
+  border-radius: 999px 999px 0 0;
+  background: transparent;
 }
 
 .terminalSessionTab:hover {
@@ -6032,7 +6268,10 @@ button.statusBarItem:hover {
 
 .terminalSessionTab[data-active='true'] {
   color: var(--workbench-text);
-  border-bottom-color: var(--status-blue);
+}
+
+.terminalSessionTab[data-active='true']::after {
+  background: var(--workbench-tab-accent-line);
 }
 
 .terminalSessionTabLabel {
@@ -6055,6 +6294,54 @@ button.statusBarItem:hover {
   background: var(--workbench-hover);
 }
 
+.terminalSessionTab[data-kind='run'] {
+  height: 32px;
+  align-items: center;
+  gap: 6px;
+  padding-inline: 9px 7px;
+  border-radius: var(--workbench-radius) var(--workbench-radius) 0 0;
+  line-height: 1;
+}
+
+.terminalSessionTab[data-kind='run'][data-active='true'] {
+  box-shadow: none;
+}
+
+.terminalSessionTab[data-kind='run'] .terminalSessionTabLabel {
+  display: inline-flex;
+  align-items: center;
+  height: 18px;
+}
+
+.terminalSessionTab[data-kind='run'] .terminalSessionTabClose {
+  width: 16px;
+  height: 18px;
+  align-items: center;
+  margin-left: 1px;
+}
+
+.runSessionTabIcon {
+  position: relative;
+  display: inline-flex;
+  width: 16px;
+  height: 18px;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  color: var(--status-red);
+}
+
+.runSessionTabRunningDot {
+  position: absolute;
+  top: 1px;
+  right: 0;
+  width: 6px;
+  height: 6px;
+  border: 1px solid var(--workbench-toolbar);
+  border-radius: 999px;
+  background: var(--status-green);
+}
+
 .terminalToolHeaderTabActions {
   @apply flex shrink-0 items-center gap-0.5;
 }
@@ -6068,7 +6355,7 @@ button.statusBarItem:hover {
   background: var(--workbench-hover);
 }
 
-/* 运行卡工具条：重启 / 终止 / 清空，紧邻折叠按钮左侧，用竖线分隔。 */
+/* 运行卡工具条：重启 / 终止，紧邻折叠按钮左侧，用竖线分隔。 */
 .runToolbar {
   @apply flex shrink-0 items-center gap-0.5;
   margin-right: 4px;
@@ -6076,9 +6363,8 @@ button.statusBarItem:hover {
   border-right: 1px solid var(--workbench-border);
 }
 
-/* 侧边栏启动按钮在运行中切换为红色方块（终止语义）。 */
 .rightToolRunStopIcon {
-  color: var(--status-red);
+  color: currentColor;
 }
 
 .terminalOutputScroll {
@@ -6612,8 +6898,13 @@ button.statusBarItem:hover {
   justify-content: flex-end;
 }
 
-.workbenchSettingsSelectTrigger {
+.workbenchSettingsRowControl > :global([data-slot='select-trigger']),
+.workbenchSettingsRowControl > :global([data-slot='input']),
+.workbenchSettingsRowControl > :global([data-slot='text-select']) {
   width: min(100%, 260px);
+}
+
+.workbenchSettingsSelectTrigger {
   border-width: 1px;
   border-color: var(--workbench-border);
   color: var(--workbench-text);

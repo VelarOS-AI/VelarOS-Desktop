@@ -41,6 +41,8 @@ import {
   sortSessions,
 } from '../../../state/session/chatSessionState'
 
+import { activateHookTargetFolder, resolveHookCreationFolder } from './hookChatTargeting.pure'
+
 const log = Log.tag('use-chat-gateway-bridges')
 
 /**
@@ -93,7 +95,8 @@ export function useChatGatewayBridges({
       // - workspaceRoot → 项目工作区成员（space=project + rootPath），项目工具可用；
       // - browserSiteUrl → 浏览器工作区成员；
       // - 都没有 → 系统工作区成员。
-      const hookProjectRoot = event.workspaceRoot?.trim()
+      const hookWorkbenchProjectRoot = event.workbenchProjectRoot?.trim()
+      const hookProjectRoot = hookWorkbenchProjectRoot || event.workspaceRoot?.trim()
       const hookBrowserSite = event.browserSiteUrl?.trim()
       const memberSpaceOptions = hookProjectRoot
         ? { space: WorkspaceSpaceKind.Project, projectRef: hookProjectRoot }
@@ -102,10 +105,10 @@ export function useChatGatewayBridges({
           : {}
       // 给了 folderId 且该 folder 存在 → 作为**新成员**追加进该 folder（一 folder 多工作区成员）；
       // 否则新建独立 folder + 单成员（现状）。
-      const requestedFolderId = event.folderId?.trim()
-      const existingFolder = requestedFolderId
-        ? getChatState().folders.find((folder) => folder.id === requestedFolderId)
-        : undefined
+      const existingFolder = resolveHookCreationFolder(getChatState(), {
+        folderId: event.folderId,
+        workbenchProjectRoot: hookWorkbenchProjectRoot,
+      })
 
       if (existingFolder) {
         const session = createSession({
@@ -114,23 +117,35 @@ export function useChatGatewayBridges({
           kind: 'chat',
           ...memberSpaceOptions,
         })
-        setChatState((prev) => ({
-          ...prev,
-          folders: prev.folders.map((folder) =>
-            folder.id === existingFolder.id
-              ? {
-                  ...folder,
-                  memberSessionIds: [...folder.memberSessionIds, session.id],
-                  activeMemberSessionId: session.id,
-                }
-              : folder
-          ),
-          sessions: sortSessions([session, ...prev.sessions]),
-          activeFolderId: existingFolder.id,
-        }))
+        setChatState((prev) =>
+          activateHookTargetFolder(
+            {
+              ...prev,
+              folders: prev.folders.map((folder) =>
+                folder.id === existingFolder.id
+                  ? {
+                      ...folder,
+                      memberSessionIds: [...folder.memberSessionIds, session.id],
+                      activeMemberSessionId: session.id,
+                    }
+                  : folder
+              ),
+              sessions: sortSessions([session, ...prev.sessions]),
+            },
+            existingFolder
+          )
+        )
         targetSession = session
       } else {
-        const folder = createFolder({ kind: 'chat' })
+        const folder = createFolder({
+          kind: 'chat',
+          surfaceScope: hookWorkbenchProjectRoot
+            ? {
+                surface: 'workbench',
+                projectRoot: hookWorkbenchProjectRoot,
+              }
+            : null,
+        })
         const session = createSession({
           id: event.sessionId,
           folderId: folder.id,
@@ -142,12 +157,16 @@ export function useChatGatewayBridges({
           memberSessionIds: [session.id],
           activeMemberSessionId: session.id,
         }
-        setChatState((prev) => ({
-          ...prev,
-          folders: [seededFolder, ...prev.folders],
-          sessions: sortSessions([session, ...prev.sessions]),
-          activeFolderId: seededFolder.id,
-        }))
+        setChatState((prev) =>
+          activateHookTargetFolder(
+            {
+              ...prev,
+              folders: [seededFolder, ...prev.folders],
+              sessions: sortSessions([session, ...prev.sessions]),
+            },
+            seededFolder
+          )
+        )
         targetSession = session
       }
     }

@@ -16,6 +16,7 @@
   display: flex;
   max-height: 240px;
   flex-direction: column;
+  gap: 4px;
   padding: 4px 6px 8px;
   overflow-y: auto;
 }
@@ -27,13 +28,23 @@
   padding: 7px 8px;
   border: none;
   border-radius: var(--radius-sm, 6px);
-  background: transparent;
+  background: var(--chat-input-comment-mention-bg, transparent);
   text-align: left;
   cursor: pointer;
 }
 
+.item:hover,
 .itemHighlighted {
-  background: var(--chat-input-menu-selected-bg, var(--surface-subtle));
+  background: var(--chat-input-comment-mention-hover-bg, rgba(245, 158, 11, 0.1));
+}
+
+.itemSelected {
+  background: var(--chat-input-comment-mention-selected-bg, rgba(245, 158, 11, 0.18));
+}
+
+.itemSelected:hover,
+.itemSelected.itemHighlighted {
+  background: var(--chat-input-comment-mention-selected-bg, rgba(245, 158, 11, 0.18));
 }
 
 .itemIcon {
@@ -42,8 +53,10 @@
   color: var(--muted-foreground);
 }
 
-.itemSelected .itemIcon {
-  color: var(--primary, #3b82f6);
+.item:hover .itemIcon,
+.itemSelected .itemIcon,
+.itemHighlighted .itemIcon {
+  color: var(--chat-input-comment-mention-selected-fg, var(--chat-input-comment-accent, #b45309));
 }
 
 .itemMain {
@@ -85,6 +98,12 @@
 }
 
 .deleteButton:hover {
-  background: var(--surface-subtle);
-  color: var(--foreground);
+  background: var(--chat-input-comment-accent-soft, rgba(245, 158, 11, 0.1));
+  color: var(--chat-input-comment-accent, #b45309);
+}
+
+.item:hover .deleteButton,
+.itemSelected .deleteButton,
+.itemHighlighted .deleteButton {
+  color: var(--chat-input-comment-accent, #b45309);
 }

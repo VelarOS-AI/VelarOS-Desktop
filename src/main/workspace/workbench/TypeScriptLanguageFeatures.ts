@@ -85,6 +85,21 @@ function offsetFromPosition(content: string, position: WorkbenchLanguageServiceP
   return Math.min(lineOffset + Math.max(0, position.column - 1), content.length)
 }
 
+function isTypeScriptKeywordAtOffset(content: string, offset: number): boolean {
+  const scanner = ts.createScanner(ts.ScriptTarget.Latest, false, ts.LanguageVariant.JSX, content)
+
+  for (let token = scanner.scan(); token !== ts.SyntaxKind.EndOfFileToken; token = scanner.scan()) {
+    const tokenStart = scanner.getTokenPos()
+    const tokenEnd = scanner.getTextPos()
+    if (offset < tokenStart) return false
+    if (offset >= tokenEnd) continue
+
+    return token >= ts.SyntaxKind.FirstKeyword && token <= ts.SyntaxKind.LastKeyword
+  }
+
+  return false
+}
+
 function locationFromFileSpan(
   projectRoot: string,
   toRelativePath: (absolutePath: string) => Nullable<string>,
@@ -168,6 +183,10 @@ export function buildTypeScriptHoverResult({
   position: WorkbenchLanguageServicePosition
 }): Nullable<WorkbenchLanguageServiceHoverResult> {
   const offset = offsetFromPosition(content, position)
+  // TypeScript 会把 `function` 关键字的 Quick Info 关联到后面的函数声明，
+  // 因此必须按光标所在的真实语法 token 过滤，不能只看 Quick Info 的 kind。
+  if (isTypeScriptKeywordAtOffset(content, offset)) return null
+
   const quickInfo = service.getQuickInfoAtPosition(fileName, offset)
   if (!quickInfo) return null
 

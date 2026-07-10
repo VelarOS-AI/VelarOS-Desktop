@@ -18,6 +18,10 @@ export interface WorkbenchFileHistoryRecord {
   subtitle?: LooseOptional<string>
   /** 尾部元信息：git 相对时间。 */
   meta?: LooseOptional<string>
+  /** 版本时间戳（ms）：本地=savedAt，git=authoredAt；用于时间线按时间段着色。 */
+  timestamp?: LooseOptional<number>
+  /** 定点特殊节点（最新版本 = 当前/HEAD），时间线渲染成靶心。 */
+  special?: boolean
 }
 
 export interface WorkbenchFileHistorySource {
@@ -115,9 +119,11 @@ async function loadLocalRecords(
   const result = Result.unwrap(
     await rendererIpc.workbench.listWorkbenchLocalHistory({ projectRoot, path })
   )
-  return result.entries.map((entry) => ({
+  return result.entries.map((entry, index) => ({
     id: entry.id,
     title: new Date(entry.savedAt).toLocaleString(locale),
+    timestamp: entry.savedAt,
+    special: index === 0,
   }))
 }
 
@@ -132,10 +138,12 @@ async function loadGitRecords(
       limit: GIT_HISTORY_COMMIT_LIMIT,
     })
   )
-  return result.commits.map((commit) => ({
+  return result.commits.map((commit, index) => ({
     id: commit.sha,
     title: commit.subject,
     subtitle: commit.authorName,
     meta: formatWorkbenchGitCommitDate(locale, commit),
+    timestamp: commit.authoredAt,
+    special: index === 0,
   }))
 }

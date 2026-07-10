@@ -4,6 +4,7 @@ export enum IpcChannel {
   App_OpenChatWindow = 'app:open-chat-window',
   App_OpenSettingsWindow = 'app:open-settings-window',
   App_OpenWorkbenchWindow = 'app:open-workbench-window',
+  App_OpenFileHistoryWindow = 'app:open-file-history-window',
   App_GetLightOpenFiles = 'app:get-light-open-files',
   App_LightOpenFile = 'app:light-open-file',
   App_BackendLogNotification = 'app:backend-log-notification',

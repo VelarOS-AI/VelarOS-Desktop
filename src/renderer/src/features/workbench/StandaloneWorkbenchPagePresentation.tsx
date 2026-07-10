@@ -334,7 +334,6 @@ export function StandaloneWorkbenchPagePresentation(): ReactElement {
               onCloseRunSession={workbench.closeRunSession}
               onRestartRunSession={(sessionId) => void workbench.restartRunSession(sessionId)}
               onStopRunSession={(sessionId) => void workbench.stopRunSession(sessionId)}
-              onClearRunSession={workbench.clearRunSession}
               onRunInputChange={workbench.setRunSessionInput}
               onSubmitRunInput={(sessionId) => void workbench.writeRunSessionInput(sessionId)}
               onInterruptRunSession={(sessionId) => void workbench.sendRunSessionInterrupt(sessionId)}

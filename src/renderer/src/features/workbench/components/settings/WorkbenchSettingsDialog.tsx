@@ -19,11 +19,13 @@ import {
   XIcon,
 } from '@phosphor-icons/react'
 
-import { ChatProviderPresets } from '@velaros/core/constants/chat'
+import { ChatProviderPresets, getDefaultProviderRuntimeConfig } from '@velaros/core/constants/chat'
 import { Result } from '@velaros/core/result'
 import type {
   AppLocale,
   AuxiliaryModelProviderTarget,
+  ChatProviderId,
+  ProviderModelCatalogEntry,
   WorkbenchProjectAiRuleFile,
   WorkbenchProjectAiRulesResult,
 } from '@velaros/core/types'
@@ -33,6 +35,7 @@ import { Title } from '@velaros/ui/primitives/display/Title'
 import { Input } from '@velaros/ui/primitives/forms/Input'
 import { Select } from '@velaros/ui/primitives/forms/Select'
 import { Switch } from '@velaros/ui/primitives/forms/Switch'
+import { TextSelect, type TextSelectOption } from '@velaros/ui/primitives/forms/TextSelect'
 
 import { useSystemConfig } from '@hooks/app/provider/AppConfigProvider'
 import { useTimerScope } from '@hooks/generic'
@@ -75,6 +78,12 @@ type WorkbenchSettingsSectionId =
   | 'language'
   | 'plugins'
   | 'advanced'
+
+interface AiCompletionModelCatalogState {
+  provider: Nullable<ChatProviderId>
+  loading: boolean
+  models: ProviderModelCatalogEntry[]
+}
 
 interface WorkbenchSettingsDialogProps {
   conflicts: WorkbenchKeymapConflict[]
@@ -194,7 +203,8 @@ export function WorkbenchSettingsDialog({
   const dialogRef = useRef<HTMLDivElement>(null)
 
   // AI Tab 补全的服务商/模型：复用主设置页那套 auxiliaryModels 存储（editorTabCompletion 任务）。
-  const { auxiliaryModels, setAuxiliaryModelConfig } = useSystemConfig().modelProvider
+  const { auxiliaryModels, providerRuntimeConfigs, setAuxiliaryModelConfig } =
+    useSystemConfig().modelProvider
   const aiCompletionModelConfig = auxiliaryModels.editorTabCompletion ?? {
     provider: 'chat-config' as AuxiliaryModelProviderTarget,
     model: '',
@@ -205,6 +215,69 @@ export function WorkbenchSettingsDialog({
   useEffect(() => {
     setAiCompletionModelDraft(aiCompletionModelConfig.model)
   }, [aiCompletionModelConfig.model])
+
+  const selectedAiCompletionProvider =
+    aiCompletionModelConfig.provider === 'chat-config' ? null : aiCompletionModelConfig.provider
+  const aiCompletionProviderRuntime = useMemo(() => {
+    if (!selectedAiCompletionProvider) return null
+
+    return (
+      providerRuntimeConfigs.find(
+        (runtimeConfig) => runtimeConfig.provider === selectedAiCompletionProvider
+      ) ?? getDefaultProviderRuntimeConfig(selectedAiCompletionProvider)
+    )
+  }, [providerRuntimeConfigs, selectedAiCompletionProvider])
+  const [aiCompletionModelCatalog, setAiCompletionModelCatalog] =
+    useState<AiCompletionModelCatalogState>({
+      provider: null,
+      loading: false,
+      models: [],
+    })
+
+  useEffect(() => {
+    if (
+      !open ||
+      activeSection !== 'editor' ||
+      !selectedAiCompletionProvider ||
+      !aiCompletionProviderRuntime
+    ) {
+      setAiCompletionModelCatalog({ provider: null, loading: false, models: [] })
+      return
+    }
+
+    let cancelled = false
+    const provider = selectedAiCompletionProvider
+    setAiCompletionModelCatalog({ provider, loading: true, models: [] })
+
+    void rendererIpc.settings
+      .listProviderModels({
+        provider,
+        apiKey: aiCompletionProviderRuntime.apiKey,
+        baseURL: aiCompletionProviderRuntime.baseURL,
+        defaultModel: aiCompletionProviderRuntime.defaultModel,
+        purpose: 'chat',
+        adapter: aiCompletionProviderRuntime.adapter,
+      })
+      .then((result) => {
+        if (cancelled) return
+
+        setAiCompletionModelCatalog({
+          provider,
+          loading: false,
+          models:
+            result.ok && result.data.provider === provider
+              ? result.data.models.filter((model) => !isFalse(model.available))
+              : [],
+        })
+      })
+      .catch(() => {
+        if (!cancelled) setAiCompletionModelCatalog({ provider, loading: false, models: [] })
+      })
+
+    return () => {
+      cancelled = true
+    }
+  }, [activeSection, aiCompletionProviderRuntime, open, selectedAiCompletionProvider])
 
   const aiCompletionProviderOptions = useMemo(
     () => [
@@ -222,8 +295,35 @@ export function WorkbenchSettingsDialog({
     [aiCompletionModelConfig.provider, t]
   )
 
-  function commitAiCompletionModelDraft(): void {
-    const next = aiCompletionModelDraft.trim()
+  const aiCompletionModelOptions = useMemo((): TextSelectOption[] => {
+    const options: TextSelectOption[] = [
+      { value: '', label: t('workbench.settingsAiCompletionModelPlaceholder') },
+    ]
+    const seen = new Set([''])
+    const appendOption = (value: string, label = value): void => {
+      const model = value.trim()
+      if (model.isBlank || seen.has(model)) return
+
+      seen.add(model)
+      options.push({ value: model, label: label.trim() || model })
+    }
+
+    appendOption(aiCompletionModelDraft)
+    if (aiCompletionModelCatalog.provider === selectedAiCompletionProvider) {
+      aiCompletionModelCatalog.models.forEach((model) => appendOption(model.id, model.label))
+    }
+
+    return options
+  }, [
+    aiCompletionModelCatalog.models,
+    aiCompletionModelCatalog.provider,
+    aiCompletionModelDraft,
+    selectedAiCompletionProvider,
+    t,
+  ])
+
+  function commitAiCompletionModelDraft(nextDraft = aiCompletionModelDraft): void {
+    const next = nextDraft.trim()
     if (next === aiCompletionModelConfig.model) return
 
     void setAuxiliaryModelConfig('editorTabCompletion', { model: next })
@@ -552,6 +652,30 @@ export function WorkbenchSettingsDialog({
           </div>
         </SettingRow>
         <SettingRow
+          title={t('workbench.settingsLocalHistoryThrottle')}
+          description={t('workbench.settingsLocalHistoryThrottleHint')}
+        >
+          <div className={styles.workbenchSettingsRangeControl}>
+            <input
+              type="range"
+              min={0}
+              max={600}
+              step={15}
+              value={preferences.localHistoryThrottleSeconds}
+              onChange={(event) =>
+                onPreferencesChange({ localHistoryThrottleSeconds: +event.currentTarget.value })
+              }
+            />
+            <span>
+              {preferences.localHistoryThrottleSeconds === 0
+                ? t('workbench.settingsLocalHistoryThrottleEveryChange')
+                : t('workbench.settingsLocalHistoryThrottleValue', {
+                    seconds: preferences.localHistoryThrottleSeconds,
+                  })}
+            </span>
+          </div>
+        </SettingRow>
+        <SettingRow
           title={t('workbench.settingsAiCompletionEnabled')}
           description={t('workbench.settingsAiCompletionEnabledHint')}
         >
@@ -570,24 +694,27 @@ export function WorkbenchSettingsDialog({
             className={styles.workbenchSettingsSelectTrigger}
             value={aiCompletionModelConfig.provider}
             options={aiCompletionProviderOptions}
-            onChange={(provider) =>
-              void setAuxiliaryModelConfig('editorTabCompletion', { provider })
-            }
+            onChange={(provider) => {
+              setAiCompletionModelDraft('')
+              void setAuxiliaryModelConfig('editorTabCompletion', { provider, model: '' })
+            }}
           />
         </SettingRow>
         <SettingRow
           title={t('workbench.settingsAiCompletionModel')}
           description={t('workbench.settingsAiCompletionModelHint')}
         >
-          <Input
-            size="sm"
+          <TextSelect
+            label={t('workbench.settingsAiCompletionModel')}
             value={aiCompletionModelDraft}
+            options={aiCompletionModelOptions}
             placeholder={t('workbench.settingsAiCompletionModelPlaceholder')}
-            onChange={(event) => setAiCompletionModelDraft(event.currentTarget.value)}
-            onBlur={commitAiCompletionModelDraft}
-            onKeyDown={(event) => {
-              if (event.key === 'Enter') event.currentTarget.blur()
-            }}
+            loading={
+              aiCompletionModelCatalog.provider === selectedAiCompletionProvider &&
+              aiCompletionModelCatalog.loading
+            }
+            onChange={setAiCompletionModelDraft}
+            onCommit={commitAiCompletionModelDraft}
           />
         </SettingRow>
       </div>

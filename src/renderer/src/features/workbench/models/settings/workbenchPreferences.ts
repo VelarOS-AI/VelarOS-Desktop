@@ -24,6 +24,11 @@ export interface WorkbenchPreferences {
   theme: WorkbenchThemeId
   /** 是否启用 AI Tab 内联补全（Cursor 式 ghost text）。服务商/模型在设置的 AI 补全区配置。 */
   aiCompletionEnabled: boolean
+  /**
+   * 用户手动编辑的本地历史快照节流窗口（秒）：自动保存时距上一份快照不足该间隔就不新增，
+   * 省内存、更轻量。0=每次保存都存快照。AI/工具改动不受此限制，始终每次都存。
+   */
+  localHistoryThrottleSeconds: number
 }
 
 export const DEFAULT_WORKBENCH_PREFERENCES: WorkbenchPreferences = {
@@ -33,7 +38,11 @@ export const DEFAULT_WORKBENCH_PREFERENCES: WorkbenchPreferences = {
   editorLineHeight: 20.25,
   theme: 'light-modern',
   aiCompletionEnabled: true,
+  localHistoryThrottleSeconds: 60,
 }
+
+/** 本地历史节流窗口上限（秒）：1 小时足够，避免误配成永不记录。 */
+export const MAX_LOCAL_HISTORY_THROTTLE_SECONDS = 3600
 
 export const WORKBENCH_PREFERENCES_CHANGED_EVENT = 'velaros:workbench-preferences-changed'
 export const WORKBENCH_PROJECT_GIT_SETTINGS_CHANGED_EVENT =
@@ -144,7 +153,18 @@ export function normalizeWorkbenchPreferences(
       typeof preferences?.aiCompletionEnabled === 'boolean'
         ? preferences.aiCompletionEnabled
         : DEFAULT_WORKBENCH_PREFERENCES.aiCompletionEnabled,
+    localHistoryThrottleSeconds: clampNumber(
+      preferences?.localHistoryThrottleSeconds,
+      0,
+      MAX_LOCAL_HISTORY_THROTTLE_SECONDS,
+      DEFAULT_WORKBENCH_PREFERENCES.localHistoryThrottleSeconds
+    ),
   }
+}
+
+/** 用户手动保存时应用的本地历史节流窗口（毫秒）。 */
+export function readWorkbenchLocalHistoryThrottleMs(): number {
+  return Math.max(0, Math.round(readWorkbenchPreferences().localHistoryThrottleSeconds * 1000))
 }
 
 const workbenchPreferencesStore = createLocalStorageJsonStore<WorkbenchPreferences>({

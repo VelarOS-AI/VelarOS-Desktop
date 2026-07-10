@@ -377,7 +377,6 @@ export function useWorkbenchController(options: UseWorkbenchControllerOptions = 
     launchRunSession: command.launchRunSession,
     stopRunSession: command.stopRunSession,
     restartRunSession: command.restartRunSession,
-    clearRunSession: command.clearRunSession,
     closeRunSession: command.closeRunSession,
     setRunSessionInput: command.setRunSessionInput,
     writeRunSessionInput: command.writeRunSessionInput,

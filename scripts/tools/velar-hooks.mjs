@@ -5,6 +5,23 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 const DefaultEndpointFile = join(tmpdir(), 'velaros-hooks-endpoint.json')
+const WorkbenchOperations = new Set([
+  'list',
+  'start',
+  'events',
+  'send',
+  'guide',
+  'abort',
+  'approve',
+  'reject',
+  'runtime',
+  'wait',
+  'stream',
+  'follow',
+  'status',
+  'transcript',
+  'debug',
+])
 
 function printUsage() {
   console.log(`Velar Hooks CLI
@@ -29,7 +46,24 @@ Usage:
   node scripts/tools/velar-hooks.mjs transcript --session ID [--workspace-context ID] [--limit N]
   node scripts/tools/velar-hooks.mjs debug --session ID [--workspace-context ID] [--limit N]   # providerTurns（调试面板下载等价，按工作区分区）
 
-发送配置（send，等价 UI composer 的选择，省略则用上下文默认）:
+Workbench（除 start/list 外，--session 可替换成 --project-root，自动命中项目最近活跃成员）:
+  node scripts/tools/velar-hooks.mjs workbench list [--project-root PATH]
+  node scripts/tools/velar-hooks.mjs workbench start --project-root PATH [--session ID] [发送配置] <message>
+  node scripts/tools/velar-hooks.mjs workbench events --project-root PATH [--after N] [--kind KIND]
+  node scripts/tools/velar-hooks.mjs workbench send --project-root PATH [发送配置] <message>
+  node scripts/tools/velar-hooks.mjs workbench guide --project-root PATH <message>
+  node scripts/tools/velar-hooks.mjs workbench abort --project-root PATH [reason]
+  node scripts/tools/velar-hooks.mjs workbench approve --project-root PATH
+  node scripts/tools/velar-hooks.mjs workbench reject --project-root PATH [reason]
+  node scripts/tools/velar-hooks.mjs workbench runtime --project-root PATH
+  node scripts/tools/velar-hooks.mjs workbench wait --project-root PATH [--timeout-ms N]
+  node scripts/tools/velar-hooks.mjs workbench stream --project-root PATH [--keep] [--timeout-ms N]
+  node scripts/tools/velar-hooks.mjs workbench follow --project-root PATH [--timeout S] [--interval S] [--auto-approve]
+  node scripts/tools/velar-hooks.mjs workbench status --project-root PATH
+  node scripts/tools/velar-hooks.mjs workbench transcript --project-root PATH [--limit N]
+  node scripts/tools/velar-hooks.mjs workbench debug --project-root PATH [--limit N]
+
+发送配置（send/start，等价 UI composer 的选择，省略则用上下文默认）:
   --reasoning off|low|medium|high|ultra   思考力度 5 档
   --run-profile tiny|compact|balanced|expanded|auto   运行模式
   --model ID                              指定模型
@@ -156,14 +190,68 @@ function buildScopedCommand(kind, flags, message) {
   }
 }
 
+function postHookCommand(command) {
+  return request('/v1/hooks/commands', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(command),
+  })
+}
+
+function listWorkbenchSessions(projectRoot) {
+  return postHookCommand({
+    kind: 'list_sessions',
+    source: 'codex',
+    surface: 'workbench',
+    ...(projectRoot ? { projectRoot } : {}),
+  })
+}
+
+async function resolveWorkbenchSessionId(flags) {
+  const explicitSessionId = optionalFlag(flags, 'session')
+  if (explicitSessionId) return explicitSessionId
+
+  const projectRoot = requireFlag(flags, 'project-root')
+  const result = await listWorkbenchSessions(projectRoot)
+  const sessionId = result?.data?.folders?.[0]?.activeMemberSessionId
+  if (typeof sessionId === 'string' && sessionId.trim()) return sessionId.trim()
+
+  throw new Error(
+    `No Workbench session found for ${projectRoot}. Run "workbench start --project-root ${projectRoot} <message>" first.`
+  )
+}
+
 async function main() {
-  const [command, ...args] = process.argv.slice(2)
+  let [command, ...args] = process.argv.slice(2)
   if (!command || command === '--help' || command === '-h') {
     printUsage()
     return
   }
 
+  let workbenchOperation
+  if (command === 'workbench') {
+    const candidate = args[0]
+    if (!candidate || candidate === '--help' || candidate === '-h') {
+      printUsage()
+      return
+    }
+    if (candidate.startsWith('--')) {
+      // 兼容旧入口：workbench --project-root PATH <message> 等价于 workbench start。
+      workbenchOperation = 'start'
+    } else if (WorkbenchOperations.has(candidate)) {
+      workbenchOperation = candidate
+      args = args.slice(1)
+    } else {
+      throw new Error(`Unknown Workbench operation: ${candidate}`)
+    }
+    command = workbenchOperation === 'start' ? 'workbench-start' : workbenchOperation
+  }
+
   const { flags, rest } = parseFlags(args)
+  if (workbenchOperation && workbenchOperation !== 'start' && workbenchOperation !== 'list') {
+    flags.session = await resolveWorkbenchSessionId(flags)
+  }
+
   if (command === 'events') {
     const query = new URLSearchParams()
     if (optionalFlag(flags, 'after')) query.set('afterSequence', optionalFlag(flags, 'after'))
@@ -189,6 +277,30 @@ async function main() {
             workspaceRoot: optionalFlag(flags, 'workspace-root'),
             folderId: optionalFlag(flags, 'folder'),
             browserSiteUrl: optionalFlag(flags, 'browser-site'),
+            config: buildSendConfig(flags),
+          }),
+        }),
+        null,
+        2
+      )
+    )
+    return
+  }
+
+  if (command === 'workbench-start') {
+    const message = rest.join(' ').trim()
+    if (!message) throw new Error('message is required.')
+    console.log(
+      JSON.stringify(
+        await request('/v1/hooks/commands', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            kind: 'start_workbench_session',
+            source: 'codex',
+            sessionId: optionalFlag(flags, 'session'),
+            projectRoot: requireFlag(flags, 'project-root'),
+            message,
             config: buildSendConfig(flags),
           }),
         }),
@@ -405,7 +517,10 @@ async function main() {
           await post('resolve_confirmation', { approved: true })
           log('⏵ auto-approved pending confirmation')
         } else {
-          log(`⏸ PENDING CONFIRMATION — approve: node scripts/tools/velar-hooks.mjs approve --session ${sessionId}`)
+          const approveCommand = workbenchOperation ? 'workbench approve' : 'approve'
+          log(
+            `⏸ PENDING CONFIRMATION — approve: node scripts/tools/velar-hooks.mjs ${approveCommand} --session ${sessionId}`
+          )
         }
       }
       if (s.running) sawActivity = true
@@ -463,16 +578,11 @@ async function main() {
 
   if (command === 'list') {
     // 列出所有 folder（对话）+ 工作区成员（id/space/标题/消息数/活跃），用于发现成员会话 id。
+    const listResult = workbenchOperation
+      ? await listWorkbenchSessions(optionalFlag(flags, 'project-root'))
+      : await postHookCommand({ kind: 'list_sessions' })
     console.log(
-      JSON.stringify(
-        await request('/v1/hooks/commands', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ kind: 'list_sessions' }),
-        }),
-        null,
-        2
-      )
+      JSON.stringify(listResult, null, 2)
     )
     return
   }

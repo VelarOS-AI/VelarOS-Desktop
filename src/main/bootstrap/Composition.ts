@@ -300,6 +300,33 @@ function createVelarHookCommandGateway(
         sessionId: command.sessionId.trim(),
       }
     },
+    startWorkbenchSession: async (command) => {
+      const projectRoot = command.projectRoot.trim()
+      const sessionId = command.sessionId?.trim()
+      const window = getVelarHookTargetWindow(projectRoot)
+      if (!window || !sessionId) {
+        throw new AppError(
+          'VALIDATION',
+          'No active Velar window or generated session is available for hook start_workbench_session.'
+        )
+      }
+
+      typedIpc.renderer.send(window.webContents, IpcChannel.Chat_HookSendTask, {
+        sessionId,
+        workspaceRoot: projectRoot,
+        workbenchProjectRoot: projectRoot,
+        messageId: command.id?.trim() || `hook:${randomUUID()}`,
+        message: command.message.trim(),
+        timestamp: Date.now(),
+        config: toOptional(command.config),
+      })
+      return {
+        accepted: true,
+        sessionId,
+        projectRoot,
+        surface: 'workbench',
+      }
+    },
     abortSession: async (command) => {
       chatService.handleAbort(getVelarHookTargetWindow(), {
         sessionId: command.sessionId.trim(),
@@ -377,14 +404,42 @@ function createVelarHookCommandGateway(
       })
       return { ...status }
     },
-    listSessions: async () => chatService.handleListHookSessions(),
+    listSessions: async (command) =>
+      chatService.handleListHookSessions({
+        surface: command.surface,
+        projectRoot: command.projectRoot,
+      }),
     resolveSessionId: async (rawSessionId) =>
       chatService.resolveHookMemberSessionId(rawSessionId),
   })
 }
 
-function getVelarHookTargetWindow(): Nullable<BrowserWindow> {
-  return toNullable(BrowserWindow.getAllWindows().find((window) => !window.isDestroyed()))
+function getVelarHookTargetWindow(projectRoot?: string): Nullable<BrowserWindow> {
+  const windows = BrowserWindow.getAllWindows().filter((window) => !window.isDestroyed())
+  const normalizedProjectRoot = projectRoot?.trim()
+  if (!normalizedProjectRoot) return toNullable(windows[0])
+
+  const matchingWorkbenchWindow = windows.find((window) => {
+    const rendererUrlText = window.webContents.getURL()
+    if (!URL.canParse(rendererUrlText)) return false
+
+    const rendererUrl = new URL(rendererUrlText)
+    const routeText = rendererUrl.hash.slice(1)
+    if (!URL.canParse(routeText, 'http://velaros.local')) return false
+
+    const route = new URL(routeText, 'http://velaros.local')
+    return (
+      route.pathname === '/workbench' &&
+      route.searchParams.get('projectRootPath')?.trim() === normalizedProjectRoot
+    )
+  })
+  if (matchingWorkbenchWindow) return matchingWorkbenchWindow
+
+  return toNullable(
+    windows.find((window) => window.webContents.getURL().includes('#/workbench')) ??
+      BrowserWindow.getFocusedWindow() ??
+      windows[0]
+  )
 }
 
 function createSystemNotificationService(configService: ConfigService): SystemNotificationService {

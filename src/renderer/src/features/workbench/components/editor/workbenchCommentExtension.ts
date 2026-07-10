@@ -33,6 +33,14 @@ interface WorkbenchCommentExtensionOptions {
   onAnchorLinesChanged: (updates: Array<{ id: string; startLine: number; endLine: number }>) => void
   /** 气泡内删除按钮点击回调。 */
   onDeleteComment: (id: string) => void
+  /** 气泡内保存正文时回调。 */
+  onUpdateComment: (id: string, body: string) => void
+  /** 编辑按钮文案解析器。 */
+  resolveEditLabel: () => string
+  /** 保存按钮文案解析器。 */
+  resolveSaveLabel: () => string
+  /** 取消按钮文案解析器。 */
+  resolveCancelLabel: () => string
   /** 删除按钮文案解析器（i18n 由上层注入，widget 在 React 之外，惰性读取避免 stale）。 */
   resolveDeleteLabel: () => string
   /**
@@ -55,7 +63,11 @@ const COMMENT_ICON_SVG =
 class WorkbenchCommentMarkerWidget extends WidgetType {
   constructor(
     private readonly id: string,
+    private readonly onUpdateComment: (id: string, body: string) => void,
     private readonly onDeleteComment: (id: string) => void,
+    private readonly resolveEditLabel: () => string,
+    private readonly resolveSaveLabel: () => string,
+    private readonly resolveCancelLabel: () => string,
     private readonly resolveDeleteLabel: () => string
   ) {
     super()
@@ -78,30 +90,111 @@ class WorkbenchCommentMarkerWidget extends WidgetType {
 
     const bubble = document.createElement('span')
     bubble.className = 'cm-workbenchCommentMarkerBubble'
+    // 气泡是独立交互面，事件到此为止，避免 CodeMirror 在下层重新定位光标或选区。
+    for (const eventName of [
+      'pointerdown',
+      'mousedown',
+      'click',
+      'dblclick',
+      'contextmenu',
+    ] as const) {
+      bubble.addEventListener(eventName, (event) => event.stopPropagation())
+    }
 
     const body = document.createElement('span')
     body.className = 'cm-workbenchCommentMarkerBody'
     body.textContent = comment?.body ?? ''
     bubble.appendChild(body)
 
+    const editor = document.createElement('textarea')
+    editor.className = 'cm-workbenchCommentMarkerEditor'
+    editor.value = comment?.body ?? ''
+    editor.rows = 3
+    editor.spellcheck = false
+    bubble.appendChild(editor)
+
+    const actions = document.createElement('span')
+    actions.className = 'cm-workbenchCommentMarkerActions'
+
+    const edit = document.createElement('button')
+    edit.type = 'button'
+    edit.className = 'cm-workbenchCommentMarkerAction cm-workbenchCommentMarkerEdit'
+    edit.textContent = this.resolveEditLabel()
+
+    const save = document.createElement('button')
+    save.type = 'button'
+    save.className = 'cm-workbenchCommentMarkerAction cm-workbenchCommentMarkerSave'
+    save.textContent = this.resolveSaveLabel()
+
+    const cancel = document.createElement('button')
+    cancel.type = 'button'
+    cancel.className = 'cm-workbenchCommentMarkerAction cm-workbenchCommentMarkerCancel'
+    cancel.textContent = this.resolveCancelLabel()
+
     const remove = document.createElement('button')
     remove.type = 'button'
-    remove.className = 'cm-workbenchCommentMarkerDelete'
+    remove.className = 'cm-workbenchCommentMarkerAction cm-workbenchCommentMarkerDelete'
     remove.textContent = this.resolveDeleteLabel()
+
+    const enterEditMode = (): void => {
+      editor.value = body.textContent ?? ''
+      save.disabled = !editor.value.trim()
+      bubble.classList.add('is-editing')
+      queueMicrotask(() => {
+        editor.focus()
+        editor.setSelectionRange(editor.value.length, editor.value.length)
+      })
+    }
+    const exitEditMode = (): void => {
+      bubble.classList.remove('is-editing')
+      editor.value = body.textContent ?? ''
+    }
+    const saveBody = (): void => {
+      const nextBody = editor.value.trim()
+      if (!nextBody) return
+      this.onUpdateComment(this.id, nextBody)
+      body.textContent = nextBody
+      exitEditMode()
+    }
+    const handleButtonMouseDown = (event: MouseEvent, action: () => void): void => {
+      event.preventDefault()
+      event.stopPropagation()
+      action()
+    }
+
+    edit.addEventListener('mousedown', (event) => handleButtonMouseDown(event, enterEditMode))
+    save.addEventListener('mousedown', (event) => handleButtonMouseDown(event, saveBody))
+    cancel.addEventListener('mousedown', (event) => handleButtonMouseDown(event, exitEditMode))
     remove.addEventListener('mousedown', (event) => {
       event.preventDefault()
       event.stopPropagation()
       this.onDeleteComment(this.id)
     })
-    bubble.appendChild(remove)
+    editor.addEventListener('input', () => {
+      save.disabled = !editor.value.trim()
+    })
+    editor.addEventListener('mousedown', (event) => event.stopPropagation())
+    editor.addEventListener('keydown', (event) => {
+      event.stopPropagation()
+      if (event.key === 'Escape') {
+        event.preventDefault()
+        exitEditMode()
+      } else if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
+        event.preventDefault()
+        saveBody()
+      }
+    })
+
+    actions.append(edit, cancel, save, remove)
+    bubble.appendChild(actions)
 
     root.appendChild(bubble)
     return root
   }
 
   public ignoreEvent(): boolean {
-    // 允许气泡里的删除按钮接收鼠标事件。
-    return false
+    // Widget 内部自行处理交互，不再交给 CodeMirror 的编辑器事件管线。
+    return true
   }
 }
 
@@ -131,7 +224,11 @@ function buildCommentDecorations(
       Decoration.widget({
         widget: new WorkbenchCommentMarkerWidget(
           anchor.id,
+          options.onUpdateComment,
           options.onDeleteComment,
+          options.resolveEditLabel,
+          options.resolveSaveLabel,
+          options.resolveCancelLabel,
           options.resolveDeleteLabel
         ),
         side: 1,
@@ -170,10 +267,7 @@ export function createWorkbenchCommentExtension(
           anchors = dedupeAnchorsById(effect.value)
         } else if (effect.is(addWorkbenchCommentAnchorEffect)) {
           if (effect.value.to > effect.value.from) {
-            anchors = [
-              ...anchors.filter((anchor) => anchor.id !== effect.value.id),
-              effect.value,
-            ]
+            anchors = [...anchors.filter((anchor) => anchor.id !== effect.value.id), effect.value]
           }
         } else if (effect.is(retainWorkbenchCommentAnchorsEffect)) {
           const kept = anchors.filter((anchor) => effect.value.has(anchor.id))
@@ -239,11 +333,13 @@ export function createWorkbenchCommentExtension(
     '.cm-workbenchCommentMarkerBubble': {
       position: 'absolute',
       bottom: 'calc(100% + 6px)',
-      left: '0',
+      right: '0',
       zIndex: '20',
       display: 'none',
-      maxWidth: '320px',
-      padding: '8px 10px',
+      boxSizing: 'border-box',
+      width: '240px',
+      maxWidth: 'calc(100vw - 32px)',
+      padding: '10px 12px',
       borderRadius: '8px',
       backgroundColor: 'var(--workbench-editor-tooltip-bg, #ffffff)',
       border: '1px solid var(--workbench-editor-gutter-border, #d0d7e2)',
@@ -252,23 +348,88 @@ export function createWorkbenchCommentExtension(
       whiteSpace: 'normal',
       lineHeight: '1.5',
     },
-    '.cm-workbenchCommentMarker:hover .cm-workbenchCommentMarkerBubble': {
-      display: 'block',
+    '.cm-workbenchCommentMarkerBubble::after': {
+      content: '""',
+      position: 'absolute',
+      top: '100%',
+      right: '0',
+      width: '100%',
+      height: '6px',
     },
+    '.cm-workbenchCommentMarker:hover .cm-workbenchCommentMarkerBubble, .cm-workbenchCommentMarker:focus-within .cm-workbenchCommentMarkerBubble':
+      {
+        display: 'block',
+      },
     '.cm-workbenchCommentMarkerBody': {
       display: 'block',
       fontSize: '12px',
-      wordBreak: 'break-word',
+      whiteSpace: 'pre-wrap',
+      overflowWrap: 'anywhere',
     },
-    '.cm-workbenchCommentMarkerDelete': {
-      marginTop: '6px',
-      padding: '2px 8px',
+    '.cm-workbenchCommentMarkerEditor': {
+      display: 'none',
+      boxSizing: 'border-box',
+      width: '100%',
+      minHeight: '66px',
+      resize: 'vertical',
+      padding: '6px 8px',
+      border: '1px solid var(--workbench-border, #d0d7e2)',
+      borderRadius: 'var(--workbench-radius-sm, 6px)',
+      outline: 'none',
+      font: 'inherit',
+      lineHeight: '1.5',
+      color: 'inherit',
+      backgroundColor: 'var(--workbench-editor-tooltip-bg, #ffffff)',
+    },
+    '.cm-workbenchCommentMarkerEditor:focus': {
+      borderColor: 'var(--workbench-editor-comment-marker-fg, #b45309)',
+    },
+    '.cm-workbenchCommentMarkerBubble.is-editing .cm-workbenchCommentMarkerBody': {
+      display: 'none',
+    },
+    '.cm-workbenchCommentMarkerBubble.is-editing .cm-workbenchCommentMarkerEditor': {
+      display: 'block',
+    },
+    '.cm-workbenchCommentMarkerActions': {
+      display: 'flex',
+      alignItems: 'center',
+      justifyContent: 'flex-end',
+      gap: '6px',
+      marginTop: '8px',
+    },
+    '.cm-workbenchCommentMarkerAction': {
+      padding: '3px 9px',
       border: 'none',
       borderRadius: '6px',
       fontSize: '11px',
+      lineHeight: '1.4',
+      whiteSpace: 'nowrap',
       cursor: 'pointer',
+      color: 'var(--workbench-editor-fg, #1f2937)',
+      backgroundColor: 'transparent',
+    },
+    '.cm-workbenchCommentMarkerDelete': {
       color: 'var(--workbench-editor-comment-marker-fg, #b45309)',
       backgroundColor: 'var(--workbench-editor-comment-marker-bg, rgba(245, 158, 11, 0.18))',
+    },
+    '.cm-workbenchCommentMarkerSave': {
+      color: 'var(--workbench-editor-comment-marker-fg, #b45309)',
+      backgroundColor: 'var(--workbench-editor-comment-marker-bg, rgba(245, 158, 11, 0.18))',
+    },
+    '.cm-workbenchCommentMarkerCancel, .cm-workbenchCommentMarkerSave': {
+      display: 'none',
+    },
+    '.cm-workbenchCommentMarkerBubble.is-editing .cm-workbenchCommentMarkerEdit, .cm-workbenchCommentMarkerBubble.is-editing .cm-workbenchCommentMarkerDelete':
+      {
+        display: 'none',
+      },
+    '.cm-workbenchCommentMarkerBubble.is-editing .cm-workbenchCommentMarkerCancel, .cm-workbenchCommentMarkerBubble.is-editing .cm-workbenchCommentMarkerSave':
+      {
+        display: 'inline-block',
+      },
+    '.cm-workbenchCommentMarkerSave:disabled': {
+      opacity: '0.45',
+      cursor: 'not-allowed',
     },
   })
 

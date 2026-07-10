@@ -37,7 +37,6 @@ interface CommandPanelProps {
   onCloseRunSession: (sessionId: string) => void
   onRestartRunSession: (sessionId: string) => void
   onStopRunSession: (sessionId: string) => void
-  onClearRunSession: (sessionId: string) => void
   onRunInputChange: (sessionId: string, input: string) => void
   onSubmitRunInput: (sessionId: string) => void
   onInterruptRunSession: (sessionId: string) => void
@@ -61,7 +60,6 @@ export function CommandPanel({
   onCloseRunSession,
   onRestartRunSession,
   onStopRunSession,
-  onClearRunSession,
   onRunInputChange,
   onSubmitRunInput,
   onInterruptRunSession,
@@ -136,7 +134,6 @@ export function CommandPanel({
             onCloseRunSession={onCloseRunSession}
             onRestartRunSession={onRestartRunSession}
             onStopRunSession={onStopRunSession}
-            onClearRunSession={onClearRunSession}
             onToggleCollapsed={onToggleCollapsed}
           />
         ) : (

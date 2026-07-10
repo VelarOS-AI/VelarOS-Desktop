@@ -89,6 +89,23 @@ export function removeWorkbenchComment(id: string): void {
   emit()
 }
 
+/** 修改评论正文；空正文不覆盖原评论。 */
+export function updateWorkbenchCommentBody(id: string, rawBody: string): void {
+  const body = rawBody.trim()
+  if (!body) return
+
+  let changed = false
+  const next = comments.map((comment) => {
+    if (comment.id !== id || comment.body === body) return comment
+    changed = true
+    return { ...comment, body }
+  })
+  if (!changed) return
+
+  comments = next
+  emit()
+}
+
 export function removeWorkbenchComments(ids: readonly string[]): void {
   if (ids.isEmpty) return
   const removed = new Set(ids)
@@ -122,7 +139,8 @@ export function renameWorkbenchCommentsPath(
 ): void {
   let changed = false
   const next = comments.map((comment) => {
-    if (comment.projectRoot !== projectRoot || !isPathOrUnder(comment.path, fromPath)) return comment
+    if (comment.projectRoot !== projectRoot || !isPathOrUnder(comment.path, fromPath))
+      return comment
     changed = true
     return { ...comment, path: `${toPath}${comment.path.slice(fromPath.length)}` }
   })
@@ -153,7 +171,9 @@ export function updateWorkbenchCommentAnchor(
 const EmptyComments: readonly WorkbenchComment[] = []
 
 /** 订阅评论列表；传 `projectRoot` 则只取该项目的。 */
-export function useWorkbenchComments(projectRoot?: LooseOptional<string>): readonly WorkbenchComment[] {
+export function useWorkbenchComments(
+  projectRoot?: LooseOptional<string>
+): readonly WorkbenchComment[] {
   const snapshot = useSyncExternalStore(
     subscribeWorkbenchComments,
     getWorkbenchCommentsSnapshot,
@@ -171,9 +191,7 @@ export function listWorkbenchCommentsForPath(
   projectRoot: string,
   path: string
 ): WorkbenchComment[] {
-  return comments.filter(
-    (comment) => comment.projectRoot === projectRoot && comment.path === path
-  )
+  return comments.filter((comment) => comment.projectRoot === projectRoot && comment.path === path)
 }
 
 export { EmptyComments as EmptyWorkbenchComments }

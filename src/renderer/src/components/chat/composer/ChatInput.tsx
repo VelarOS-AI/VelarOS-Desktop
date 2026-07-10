@@ -806,6 +806,7 @@ export function ChatInput({ control, density = 'default' }: ChatInputProps): Rea
   return (
     <Stack
       ref={composerRootRef}
+      data-chat-input-root="true"
       className={cx('root', isDragActive && 'dragActive', isCompact && 'rootCompact')}
       gap="none"
       onDragEnter={(event) => {

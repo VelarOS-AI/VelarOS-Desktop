@@ -4,7 +4,10 @@ import { is } from '@electron-toolkit/utils'
 import { app, BrowserWindow, nativeImage, shell } from 'electron'
 
 import { WORKBENCH_DESKTOP_VIEWPORT } from '@velaros/core/constants/workbenchViewport'
-import type { AppOpenWorkbenchWindowRequest } from '@velaros/core/types'
+import type {
+  AppOpenFileHistoryWindowRequest,
+  AppOpenWorkbenchWindowRequest,
+} from '@velaros/core/types'
 import { optionalWhen, optionalWhenLazy } from '@velaros/core/utils/optionalWhen'
 import {
   type AppOpenSettingsWindowRequest,
@@ -53,6 +56,8 @@ class MainWindowManager {
   private mainWindow: Nullable<BrowserWindow> = null
   /** Standalone Workbench 窗口按 projectId 复用，避免同项目打开多个编辑器窗口。 */
   private workbenchWindows = new Map<string, BrowserWindow>()
+  /** 文件历史窗口按 项目根+文件路径 复用，避免同一文件打开多个历史窗口。 */
+  private fileHistoryWindows = new Map<string, BrowserWindow>()
   /** 独立 Light 文件窗口；所有非 Workbench 文件打开都汇入这个窗口的 tab。 */
   private lightWindow: Nullable<BrowserWindow> = null
   /** Light 窗口当前已请求打开的文件列表；renderer 初次加载时用它恢复 tab。 */
@@ -67,6 +72,7 @@ class MainWindowManager {
     typedIpc.main.handle(IpcChannel.App_OpenChatWindow, this.handleOpenChatWindow)
     typedIpc.main.handle(IpcChannel.App_OpenSettingsWindow, this.handleOpenSettingsWindow)
     typedIpc.main.handle(IpcChannel.App_OpenWorkbenchWindow, this.handleOpenWorkbenchWindow)
+    typedIpc.main.handle(IpcChannel.App_OpenFileHistoryWindow, this.handleOpenFileHistoryWindow)
     typedIpc.main.handle(IpcChannel.App_GetLightOpenFiles, this.handleGetLightOpenFiles)
   }
 
@@ -467,6 +473,54 @@ class MainWindowManager {
     )
   }
 
+  /** 文件历史 hash 路由：携带 会话/项目根/文件路径/模式，让 renderer 直接进入目标视图。 */
+  private getFileHistoryRendererRoute(request: AppOpenFileHistoryWindowRequest): string {
+    const searchParams = new URLSearchParams({
+      projectRoot: request.projectRoot,
+      path: request.path,
+      mode: request.mode,
+    })
+    const sessionId = request.sessionId?.trim()
+    if (sessionId) searchParams.set('sessionId', sessionId)
+
+    return `/file-history?${searchParams.toString()}`
+  }
+
+  /** 为单个文件创建/复用独立的历史窗口；复用时切到新的 hash 路由并聚焦。 */
+  private async openFileHistoryWindowFor(request: AppOpenFileHistoryWindowRequest): Promise<void> {
+    const windowKey = `${request.projectRoot} ${request.path}`
+    const rendererRoute = this.getFileHistoryRendererRoute(request)
+    const existing = this.getAliveWindow(this.fileHistoryWindows.get(windowKey))
+
+    if (existing) {
+      try {
+        await existing.webContents.executeJavaScript(
+          `window.location.hash = ${JSON.stringify(rendererRoute)}`,
+          true
+        )
+      } catch (error) {
+        this.log.caught('file history window navigation failed', error)
+      }
+      this.openWindow(existing)
+      return
+    }
+
+    const window = await this.createManagedWindow({
+      ...this.DEFAULT_AUX_WINDOW_SIZE,
+      minWidth: 720,
+      minHeight: 460,
+      title: 'VelarOS History',
+      rendererRoute,
+      onCreated: (created) => this.fileHistoryWindows.set(windowKey, created),
+      onClosed: (closed) => {
+        if (this.fileHistoryWindows.get(windowKey) === closed) {
+          this.fileHistoryWindows.delete(windowKey)
+        }
+      },
+    })
+    this.openWindow(window)
+  }
+
   /** renderer 请求打开 Workbench：有 projectId 走独立窗口，没有则回主窗口 Workbench 页。 */
   private readonly handleOpenWorkbenchWindow = async (
     _event: Electron.IpcMainInvokeEvent,
@@ -487,6 +541,23 @@ class MainWindowManager {
       projectRootPath,
     })
     this.openWindow(window)
+  }
+
+  /** renderer 请求打开某个文件的历史：始终走独立、可自由拖拽的窗口。 */
+  private readonly handleOpenFileHistoryWindow = async (
+    _event: Electron.IpcMainInvokeEvent,
+    request: AppOpenFileHistoryWindowRequest
+  ): Promise<void> => {
+    const projectRoot = request?.projectRoot?.trim()
+    const path = request?.path?.trim()
+    if (!projectRoot || !path) return
+
+    await this.openFileHistoryWindowFor({
+      sessionId: request.sessionId,
+      projectRoot,
+      path,
+      mode: request.mode === 'git' ? 'git' : 'local',
+    })
   }
 }
 

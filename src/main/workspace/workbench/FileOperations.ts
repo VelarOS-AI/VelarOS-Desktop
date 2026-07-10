@@ -104,7 +104,9 @@ class FileOperations {
       }
 
       writeFileSync(filePath.realPath, request.content, 'utf8')
-      workbenchLocalHistoryStore.capture(projectRoot, request.path, request.content)
+      workbenchLocalHistoryStore.capture(projectRoot, request.path, request.content, {
+        minIntervalMs: request.localHistoryMinIntervalMs,
+      })
       return this.readResolvedTextFileSync(
         projectRoot,
         filePath,

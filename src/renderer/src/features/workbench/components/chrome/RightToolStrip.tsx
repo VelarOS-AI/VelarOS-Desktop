@@ -1,4 +1,4 @@
-import { SparkleIcon } from '@phosphor-icons/react'
+import { ChatCircleTextIcon } from '@phosphor-icons/react'
 import type { ReactElement } from 'react'
 
 import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
@@ -45,7 +45,10 @@ export function RightToolStrip({
           aria-pressed={activeTool === 'chat'}
           onClick={() => onToggleTool('chat')}
         >
-          <SparkleIcon size={15} />
+          <ChatCircleTextIcon size={17} weight="duotone" />
+          <span className={styles.rightToolButtonTooltip} aria-hidden="true">
+            {t('workbench.aiChatToolWindow')}
+          </span>
         </IconButton>
       </div>
     </div>

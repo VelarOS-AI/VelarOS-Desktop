@@ -240,14 +240,15 @@ export function mapWorkbenchLanguageServiceCompletionToCodeMirror({
   item: WorkbenchLanguageServiceCompletionItem
 }): Completion {
   const insertText = item.insertText ?? item.label
+  const type = mapLanguageServiceCompletionType(item.kind, path)
   const completion: WorkbenchCompletionPresentation = {
     label: item.label,
-    type: mapLanguageServiceCompletionType(item.kind, path),
+    type,
     detail: item.detail,
     [WORKBENCH_COMPLETION_RETURN_TYPE]: item.returnType,
     sortText: item.sortText,
     boost: item.sortText?.startsWith('0') ? 2 : item.sortText?.startsWith('1') ? 1 : 0,
-    info: item.documentation,
+    info: type === 'keyword' ? undefined : item.documentation,
   }
 
   if (item.additionalTextEdits?.length || item.isSnippet || insertText !== item.label) {

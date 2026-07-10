@@ -26,7 +26,7 @@ export interface TextSelectProps {
   options: TextSelectOption[]
   disabled?: boolean
   loading: boolean
-  onOpen: () => void
+  onOpen?: () => void
   onChange: (value: string) => void
   onCommit: (value?: string) => void
 }
@@ -56,7 +56,7 @@ export function TextSelect({
     if (disabled) return
 
     if (!menuOpenRef.current) {
-      onOpen()
+      onOpen?.()
     }
     menuOpenRef.current = true
     setMenuOpen(true)
@@ -85,7 +85,11 @@ export function TextSelect({
   }, [closeMenu, disabled])
 
   return (
-    <div ref={inputWrapRef} data-slot="text-select" className={cn('velar-text-select-root', className)}>
+    <div
+      ref={inputWrapRef}
+      data-slot="text-select"
+      className={cn('velar-text-select-root', className)}
+    >
       <Input
         className="velar-text-select-input"
         size="sm"

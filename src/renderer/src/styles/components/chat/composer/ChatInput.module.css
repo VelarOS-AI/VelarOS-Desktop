@@ -8,6 +8,13 @@
   --chat-input-accent-blue-soft: rgba(37, 99, 235, 0.12);
   --chat-input-menu-selected-bg: var(--chat-input-accent-blue-soft);
   --chat-input-menu-selected-fg: var(--chat-input-accent-blue);
+  --chat-input-comment-accent: #b45309;
+  --chat-input-comment-accent-soft: rgba(245, 158, 11, 0.1);
+  --chat-input-comment-accent-strong: rgba(245, 158, 11, 0.18);
+  --chat-input-comment-mention-bg: transparent;
+  --chat-input-comment-mention-hover-bg: var(--chat-input-comment-accent-soft);
+  --chat-input-comment-mention-selected-bg: var(--chat-input-comment-accent-strong);
+  --chat-input-comment-mention-selected-fg: var(--chat-input-comment-accent);
   --chat-input-menu-icon-bg: var(--background-muted);
   --chat-input-menu-icon-fg: var(--foreground-secondary);
   --chat-input-menu-icon-size: calc(
@@ -652,6 +659,16 @@
   --composer-plugin-bg: var(--chat-input-accent-blue-soft);
 }
 
+.activePluginChip[data-plugin-id='workbench-comment'] {
+  --composer-plugin-bg: var(--chat-input-comment-accent-strong);
+}
+
+.activePluginChip[data-plugin-id='workbench-comment'] .activePluginLeadingRemoveButton {
+  border-radius: var(--ui-radius-chip);
+  color: var(--chat-input-comment-accent);
+  background: var(--chat-input-comment-accent-soft);
+}
+
 .activeSkillChip {
   --composer-plugin-bg: var(--status-teal-soft);
 }
@@ -862,6 +879,13 @@
   --chat-input-accent-blue-soft: rgba(37, 99, 235, 0.12);
   --chat-input-menu-selected-bg: var(--chat-input-accent-blue-soft);
   --chat-input-menu-selected-fg: var(--chat-input-accent-blue);
+  --chat-input-comment-accent: #b45309;
+  --chat-input-comment-accent-soft: rgba(245, 158, 11, 0.1);
+  --chat-input-comment-accent-strong: rgba(245, 158, 11, 0.18);
+  --chat-input-comment-mention-bg: transparent;
+  --chat-input-comment-mention-hover-bg: var(--chat-input-comment-accent-soft);
+  --chat-input-comment-mention-selected-bg: var(--chat-input-comment-accent-strong);
+  --chat-input-comment-mention-selected-fg: var(--chat-input-comment-accent);
   --chat-input-menu-icon-bg: var(--background-muted);
   --chat-input-menu-icon-fg: var(--foreground-secondary);
   --chat-input-menu-icon-size: calc(

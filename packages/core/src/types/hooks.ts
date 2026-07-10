@@ -21,6 +21,7 @@ export type VelarHookEventKind =
 
 export type VelarHookCommandKind =
   | 'send_task'
+  | 'start_workbench_session'
   | 'abort_session'
   | 'provide_guidance'
   | 'get_status'
@@ -103,6 +104,21 @@ export interface VelarHookSendTaskCommand extends VelarHookBaseCommand {
   config?: VelarHookSendTaskConfig
 }
 
+/**
+ * 在指定 Workbench 项目中创建一个新的成员会话并发送首条消息。
+ * sessionId 可选；省略时由 hook gateway 生成，调用方从命令结果中取得后继续 wait/stream/read。
+ */
+export interface VelarHookStartWorkbenchSessionCommand {
+  kind: 'start_workbench_session'
+  id?: string
+  source?: string
+  sessionId?: string
+  metadata?: Record<string, unknown>
+  projectRoot: string
+  message: string
+  config?: VelarHookSendTaskConfig
+}
+
 export interface VelarHookAbortSessionCommand extends VelarHookBaseCommand {
   kind: 'abort_session'
   reason?: string
@@ -162,10 +178,39 @@ export interface VelarHookListSessionsCommand {
   source?: string
   sessionId?: string
   metadata?: Record<string, unknown>
+  /** 只列普通聊天或 Workbench 私有会话；省略则列全部。 */
+  surface?: 'chat' | 'workbench'
+  /** Workbench 项目根精确过滤；通常与 surface=workbench 一起使用。 */
+  projectRoot?: string
+}
+
+export interface VelarHookSessionMemberSummary {
+  sessionId: string
+  space: Nullable<string>
+  workspaceRoot: Nullable<string>
+  title: Nullable<string>
+  messageCount: number
+  updatedAt: number
+}
+
+export interface VelarHookSessionFolderSummary {
+  folderId: string
+  surface: 'chat' | 'workbench'
+  projectRoot: Nullable<string>
+  title: Nullable<string>
+  activeMemberSessionId: string
+  updatedAt: number
+  members: VelarHookSessionMemberSummary[]
+}
+
+export interface VelarHookListSessionsData extends Record<string, unknown> {
+  folderCount: number
+  folders: VelarHookSessionFolderSummary[]
 }
 
 export type VelarHookCommand =
   | VelarHookSendTaskCommand
+  | VelarHookStartWorkbenchSessionCommand
   | VelarHookAbortSessionCommand
   | VelarHookProvideGuidanceCommand
   | VelarHookGetStatusCommand

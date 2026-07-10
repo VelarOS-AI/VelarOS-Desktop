@@ -487,6 +487,8 @@ export interface WorkbenchSaveFileRequest {
   content: string
   expectedModifiedAt?: number
   expectedSize?: number
+  /** 本地历史快照节流窗口（ms）：距上一份不足该间隔则不新增快照。0/省略=每次都存。 */
+  localHistoryMinIntervalMs?: number
 }
 
 export type WorkbenchSaveFileResult = WorkbenchReadFileResult

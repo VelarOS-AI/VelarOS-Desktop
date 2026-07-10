@@ -9,10 +9,10 @@ import {
 } from 'react'
 import {
   ArrowClockwiseIcon,
+  BrowsersIcon,
   MinusIcon,
   PlusIcon,
   StopIcon,
-  TrashIcon,
   XIcon,
 } from '@phosphor-icons/react'
 
@@ -76,11 +76,6 @@ export function WorkbenchTerminalToolHeader({
                 onClick={() => onActiveTerminalSessionChange(session.id)}
               >
                 <span className={styles.terminalSessionTabLabel}>{session.title}</span>
-                {!session.isRunning && (
-                  <span className={styles.terminalSessionTabMeta}>
-                    {t('workbench.terminalExited')}
-                  </span>
-                )}
                 <span
                   className={styles.terminalSessionTabClose}
                   aria-label={t('common.close')}
@@ -255,7 +250,6 @@ interface WorkbenchRunToolHeaderProps {
   onCloseRunSession: (sessionId: string) => void
   onRestartRunSession: (sessionId: string) => void
   onStopRunSession: (sessionId: string) => void
-  onClearRunSession: (sessionId: string) => void
   onToggleCollapsed: () => void
 }
 
@@ -267,7 +261,6 @@ export function WorkbenchRunToolHeader({
   onCloseRunSession,
   onRestartRunSession,
   onStopRunSession,
-  onClearRunSession,
   onToggleCollapsed,
 }: WorkbenchRunToolHeaderProps): ReactElement {
   const { t } = useI18n()
@@ -275,8 +268,7 @@ export function WorkbenchRunToolHeader({
     runSessions.find((session) => session.id === activeRunSessionId) ?? runSessions[0]
   const activeId = activeRunSession?.id
   const canRestart = !!activeRunSession?.command
-  const canStop = !!activeRunSession?.isRunning
-  const canClear = !!activeRunSession
+  const canStop = activeRunSession?.isRunning
 
   return (
     <div className={styles.terminalToolHeader} data-terminal-chrome="true">
@@ -292,18 +284,18 @@ export function WorkbenchRunToolHeader({
                 type="button"
                 className={styles.terminalSessionTab}
                 data-active={isActive}
+                data-kind="run"
                 data-running={session.isRunning}
                 title={session.command || session.title}
                 role="tab"
                 aria-selected={isActive}
                 onClick={() => onActiveRunSessionChange(session.id)}
               >
+                <span className={styles.runSessionTabIcon} aria-hidden="true">
+                  <BrowsersIcon size={14} />
+                  {session.isRunning && <span className={styles.runSessionTabRunningDot} />}
+                </span>
                 <span className={styles.terminalSessionTabLabel}>{session.title}</span>
-                {!session.isRunning && (
-                  <span className={styles.terminalSessionTabMeta}>
-                    {t('workbench.terminalExited')}
-                  </span>
-                )}
                 <span
                   className={styles.terminalSessionTabClose}
                   aria-label={t('common.close')}
@@ -344,18 +336,6 @@ export function WorkbenchRunToolHeader({
             onClick={() => activeId && onStopRunSession(activeId)}
           >
             <StopIcon size={14} weight="fill" />
-          </IconButton>
-          <IconButton
-            type="button"
-            variant="ghost"
-            size="icon-sm"
-            className={styles.terminalToolHeaderIconButton}
-            title={t('workbench.runClear')}
-            label={t('workbench.runClear')}
-            disabled={!canClear}
-            onClick={() => activeId && onClearRunSession(activeId)}
-          >
-            <TrashIcon size={14} />
           </IconButton>
         </div>
         <IconButton

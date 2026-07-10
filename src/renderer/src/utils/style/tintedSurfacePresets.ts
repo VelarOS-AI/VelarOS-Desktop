@@ -71,9 +71,11 @@ export function resolveComposerChipTintedPreset(input: {
   chipDataSkillId?: string
   tone?: 'default' | 'experimental'
 }): TintedSurfacePreset {
-  if (input.chipDataSkillId) return { accent: TintedSurfaceAccentHex.teal, background: TintedSurfaceBackgroundHex.tealSoft }
+  if (input.chipDataSkillId)
+    return { accent: TintedSurfaceAccentHex.teal, background: TintedSurfaceBackgroundHex.tealSoft }
 
-  if (input.tone === 'experimental') return { accent: TintedSurfaceAccentHex.red, background: TintedSurfaceBackgroundHex.redSoft }
+  if (input.tone === 'experimental')
+    return { accent: TintedSurfaceAccentHex.red, background: TintedSurfaceBackgroundHex.redSoft }
 
   switch (input.chipDataPluginId) {
     case 'goal-mode':
@@ -120,6 +122,15 @@ export function resolveComposerChipTintedPreset(input: {
     case 'browser-element':
     case 'plan':
     case 'auto-memory':
+      return {
+        accent: TintedSurfaceAccentHex.blue,
+        background: TintedSurfaceBackgroundHex.blueSoft,
+      }
+    case 'workbench-comment':
+      return {
+        accent: TintedSurfaceAccentHex.orange,
+        background: TintedSurfaceBackgroundHex.taskSoft,
+      }
     default:
       return {
         accent: TintedSurfaceAccentHex.blue,

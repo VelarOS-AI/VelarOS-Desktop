@@ -10,6 +10,9 @@ import type { VelarHookRuntime } from './VelarHookRuntime'
 
 interface VelarHookCommandAdapters {
   sendTask: (command: Extract<VelarHookCommand, { kind: 'send_task' }>) => Promise<Record<string, unknown>>
+  startWorkbenchSession: (
+    command: Extract<VelarHookCommand, { kind: 'start_workbench_session' }>
+  ) => Promise<Record<string, unknown>>
   abortSession: (
     command: Extract<VelarHookCommand, { kind: 'abort_session' }>
   ) => Promise<Record<string, unknown>>
@@ -49,17 +52,18 @@ class VelarHookCommandGateway {
 
   public async execute(command: VelarHookCommand): Promise<VelarHookCommandResult> {
     const commandId = this.normalizeCommandId(command.id)
+    const materializedCommand = this.materializeCommand(command)
 
-    const validationError = this.validateCommand(command)
+    const validationError = this.validateCommand(materializedCommand)
     if (validationError) {
-      this.recordCommandEvent('command.received', command, commandId)
-      this.recordCommandEvent('command.rejected', command, commandId, {
+      this.recordCommandEvent('command.received', materializedCommand, commandId)
+      this.recordCommandEvent('command.rejected', materializedCommand, commandId, {
         error: validationError,
       })
       return {
         ok: false,
         commandId,
-        kind: command.kind,
+        kind: materializedCommand.kind,
         status: 'rejected',
         error: validationError,
       }
@@ -67,8 +71,8 @@ class VelarHookCommandGateway {
 
     // 统一寻址：把 folder/成员 id 解析到成员 id，用解析后的 command 记录事件 + 派发，
     // 让命令生命周期事件与 agent 执行事件落在同一成员 id 下（修复事件流被拆成两半）。
-    const resolved = await this.resolveCommandSession(command)
-    const resolvedCommand = { ...command, sessionId: resolved.sessionId } as VelarHookCommand
+    const resolved = await this.resolveCommandSession(materializedCommand)
+    const resolvedCommand = { ...materializedCommand, sessionId: resolved.sessionId } as VelarHookCommand
 
     this.recordCommandEvent('command.received', resolvedCommand, commandId)
     this.recordCommandEvent('command.accepted', resolvedCommand, commandId)
@@ -76,14 +80,15 @@ class VelarHookCommandGateway {
     try {
       const data = await this.dispatch(resolvedCommand)
       const enriched =
-        command.kind === 'list_sessions'
+        resolvedCommand.kind === 'list_sessions' ||
+        resolvedCommand.kind === 'start_workbench_session'
           ? data
           : { ...data, resolvedSessionId: resolved.sessionId, sessionFound: resolved.found }
       this.recordCommandEvent('command.completed', resolvedCommand, commandId, { result: enriched })
       return {
         ok: true,
         commandId,
-        kind: command.kind,
+        kind: resolvedCommand.kind,
         status: 'completed',
         data: enriched,
       }
@@ -93,20 +98,23 @@ class VelarHookCommandGateway {
       return {
         ok: false,
         commandId,
-        kind: command.kind,
+        kind: resolvedCommand.kind,
         status: 'failed',
         error: normalized,
       }
     }
   }
 
-  /** list_sessions 无需 sessionId；其余命令把 folder/成员 id 解析到成员 id。 */
+  /** list/start_workbench 无需解析已有 session；其余命令把 folder/成员 id 解析到成员 id。 */
   private async resolveCommandSession(
     command: VelarHookCommand
   ): Promise<{ sessionId: string; found: boolean }> {
-    if (command.kind === 'list_sessions' || !this.isNonBlank(command.sessionId)) {
+    if (
+      command.kind === 'list_sessions' ||
+      command.kind === 'start_workbench_session' ||
+      !this.isNonBlank(command.sessionId)
+    )
       return { sessionId: (command.sessionId ?? '').trim(), found: true }
-    }
     return this.adapters.resolveSessionId(command.sessionId.trim())
   }
 
@@ -114,6 +122,8 @@ class VelarHookCommandGateway {
     switch (command.kind) {
       case 'send_task':
         return this.adapters.sendTask(command)
+      case 'start_workbench_session':
+        return this.adapters.startWorkbenchSession(command)
       case 'abort_session':
         return this.adapters.abortSession(command)
       case 'provide_guidance':
@@ -136,8 +146,26 @@ class VelarHookCommandGateway {
   }
 
   private validateCommand(command: VelarHookCommand): Nullable<{ code: string; message: string }> {
-    // list_sessions 是会话发现命令，无需 sessionId。
-    if (command.kind === 'list_sessions') return null
+    // list_sessions 是会话发现命令，无需 sessionId，但过滤值仍需在边界校验。
+    if (command.kind === 'list_sessions') {
+      if (
+        isPresent(command.surface) &&
+        command.surface !== 'chat' &&
+        command.surface !== 'workbench'
+      )
+        return { code: 'INVALID_SURFACE', message: 'surface must be chat or workbench.' }
+      if (isPresent(command.projectRoot) && !this.isNonBlank(command.projectRoot))
+        return { code: 'INVALID_PROJECT_ROOT', message: 'projectRoot must not be blank.' }
+      return null
+    }
+
+    if (command.kind === 'start_workbench_session') {
+      if (!this.isNonBlank(command.projectRoot))
+        return { code: 'INVALID_PROJECT_ROOT', message: 'projectRoot is required.' }
+      if (!this.isNonBlank(command.message))
+        return { code: 'INVALID_MESSAGE', message: 'message is required.' }
+      return null
+    }
 
     if (!this.isNonBlank(command.sessionId)) return { code: 'INVALID_SESSION', message: 'sessionId is required.' }
 
@@ -179,6 +207,18 @@ class VelarHookCommandGateway {
 
   private normalizeCommandId(id: unknown): string {
     return this.isNonBlank(id) ? id.trim() : randomUUID()
+  }
+
+  /** Workbench 新会话允许调用方省略 sessionId；在进入事件/派发链前补成稳定可回传的成员 id。 */
+  private materializeCommand(command: VelarHookCommand): VelarHookCommand {
+    if (command.kind !== 'start_workbench_session') return command
+
+    return {
+      ...command,
+      sessionId: this.isNonBlank(command.sessionId)
+        ? command.sessionId.trim()
+        : `session-hook-${randomUUID()}`,
+    }
   }
 
   private normalizeText(value: unknown, fallback: string): string {

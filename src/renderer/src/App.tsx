@@ -55,6 +55,11 @@ const LazyChatTopBarControls = lazy(async () =>
 const LazyLightEditorPage = lazy(async () =>
   import('./pages/LightEditorPage').then((module) => ({ default: module.LightEditorPage }))
 )
+const LazyFileHistoryWindowPage = lazy(async () =>
+  import('./pages/FileHistoryWindowPage').then((module) => ({
+    default: module.FileHistoryWindowPage,
+  }))
+)
 const LazyWorkbenchPage = lazy(async () => import('./pages/WorkbenchPage'))
 let chatPagePreload: Nullable<Promise<unknown>> = null
 
@@ -72,6 +77,8 @@ function App(): ReactElement {
   const location = useLocation()
 
   if (location.pathname === '/light') return <LightEditorApp />
+
+  if (location.pathname === '/file-history') return <FileHistoryWindowApp />
 
   if (isStandaloneWorkbenchRoute(location.pathname, location.search))
     return (
@@ -101,6 +108,24 @@ function LightEditorApp(): ReactElement {
           }
         />
         <Route path="*" element={<Navigate to="/light" replace />} />
+      </Routes>
+    </GlobalMessageProvider>
+  )
+}
+
+function FileHistoryWindowApp(): ReactElement {
+  return (
+    <GlobalMessageProvider semanticIconColors={false} position="bottom-right">
+      <Routes>
+        <Route
+          path="/file-history"
+          element={
+            <Suspense fallback={null}>
+              <LazyFileHistoryWindowPage />
+            </Suspense>
+          }
+        />
+        <Route path="*" element={<Navigate to="/file-history" replace />} />
       </Routes>
     </GlobalMessageProvider>
   )

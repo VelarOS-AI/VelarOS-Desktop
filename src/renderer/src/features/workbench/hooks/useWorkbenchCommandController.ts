@@ -523,12 +523,6 @@ export function useWorkbenchCommandController({
     }
   })
 
-  const clearRunSession = useMemoizedFn((sessionId: string): void => {
-    setRunSessions((current) =>
-      current.map((session) => (session.id === sessionId ? { ...session, lines: [] } : session))
-    )
-  })
-
   const closeRunSession = useMemoizedFn((sessionId: string): void => {
     void rendererIpc.workbench.stopWorkbenchTerminalSession({ sessionId })
     setRunSessions((current) => {
@@ -564,7 +558,6 @@ export function useWorkbenchCommandController({
     launchRunSession,
     stopRunSession,
     restartRunSession,
-    clearRunSession,
     closeRunSession,
     setRunSessionInput,
     writeRunSessionInput,

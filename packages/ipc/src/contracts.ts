@@ -11,6 +11,7 @@ import type {
   ActiveContextArtifact,
   ActiveContextGovernanceApplyResult,
   ActiveContextGovernanceReport,
+  AppOpenFileHistoryWindowRequest,
   AppOpenWorkbenchWindowRequest,
   AppResourcePluginCatalog,
   AppResourcePluginId,
@@ -317,6 +318,10 @@ export type IpcRequestContracts = {
   >
   [IpcChannel.App_OpenWorkbenchWindow]: IpcRequestContract<
     AppOpenWorkbenchWindowRequest | undefined,
+    void
+  >
+  [IpcChannel.App_OpenFileHistoryWindow]: IpcRequestContract<
+    AppOpenFileHistoryWindowRequest,
     void
   >
   [IpcChannel.App_GetLightOpenFiles]: IpcRequestContract<void, string[]>
