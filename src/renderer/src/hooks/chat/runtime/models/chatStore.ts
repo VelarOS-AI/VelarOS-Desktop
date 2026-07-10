@@ -14,15 +14,21 @@ import type { Dispatch, SetStateAction } from 'react'
 import { useStore } from 'zustand'
 import { createStore, type StoreApi } from 'zustand/vanilla'
 
+import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
+
 import {
   createFreshFolder,
   createInitialState,
+  createSession,
   getActiveSession,
+  getActiveSessionForSurface,
+  getChatFolderSurfaceActiveKey,
   sortSessions,
 } from '../../state/session/chatSessionState'
 
 import type {
   ChatFolder,
+  ChatFolderSurfaceScope,
   ChatSession,
   ChatState,
   QueuedChatSubmission,
@@ -61,7 +67,8 @@ function getSelectedChatMember(chat: ChatState): Nullable<ChatSession> {
     ) ??
     chat.sessions.find(
       (session) => folder.memberSessionIds.includes(session.id) && session.folderId === folder.id
-    ) ?? null
+    ) ??
+    null
   )
 }
 
@@ -84,14 +91,36 @@ function createPlaceholderConversation(chat: ChatState): PlaceholderConversation
   }
 }
 
-function shouldReusePlaceholder(
-  placeholder: PlaceholderConversation,
-  chat: ChatState
-): boolean {
+function shouldReusePlaceholder(placeholder: PlaceholderConversation, chat: ChatState): boolean {
   const activeFolder = getActiveFolderFromChat(chat)
   const expectedKind = activeFolder?.kind ?? 'chat'
   const expectedFolderId = activeFolder?.id ?? placeholder.folder.id
-  return placeholder.session.kind === expectedKind && placeholder.session.folderId === expectedFolderId
+  return (
+    placeholder.session.kind === expectedKind && placeholder.session.folderId === expectedFolderId
+  )
+}
+
+const scopedPlaceholderSessionCache = new Map<string, ChatSession>()
+
+function getScopedPlaceholderSession(surfaceScope: ChatFolderSurfaceScope): ChatSession {
+  const normalizedScope: ChatFolderSurfaceScope = {
+    ...surfaceScope,
+    projectRoot: surfaceScope.projectRoot.trim(),
+  }
+  const surfaceKey = getChatFolderSurfaceActiveKey(normalizedScope)
+  const cached = scopedPlaceholderSessionCache.get(surfaceKey)
+  if (cached) return cached
+
+  const session = createSession({
+    id: `placeholder-session:${surfaceKey}`,
+    folderId: `placeholder-folder:${surfaceKey}`,
+    kind: 'chat',
+    space: normalizedScope.projectRoot ? WorkspaceSpaceKind.Project : WorkspaceSpaceKind.System,
+    projectRef: normalizedScope.projectRoot || null,
+    createdAt: 0,
+  })
+  scopedPlaceholderSessionCache.set(surfaceKey, session)
+  return session
 }
 
 /** 维护占位会话不变式；chat 未变时保持原引用，避免多余通知。 */
@@ -160,7 +189,8 @@ export function updateChatSession(
       return updater(session)
     })
 
-    if (didUpdate) return reconcilePlaceholder({
+    if (didUpdate)
+      return reconcilePlaceholder({
         ...prev,
         chat: { ...prev.chat, sessions: sortSessions(sessions) },
       })
@@ -276,6 +306,17 @@ export function getCurrentChatSession(state: ChatStoreState = chatStore.getState
   if (!hasSelectedChatFolder(state.chat)) return state.placeholder!.session
 
   return getActiveSession(state.chat) ?? state.placeholder!.session
+}
+
+export function resolveCurrentChatSessionForSurface(
+  state: Pick<ChatStoreState, 'chat' | 'placeholder'>,
+  surfaceScope?: LooseOptional<ChatFolderSurfaceScope>
+): ChatSession {
+  const scopedSession = getActiveSessionForSurface(state.chat, surfaceScope)
+  if (scopedSession) return scopedSession
+  if (surfaceScope) return getScopedPlaceholderSession(surfaceScope)
+
+  return state.placeholder!.session
 }
 
 /** 仅供测试：重置 store 到初始状态（含占位会话不变式）。 */

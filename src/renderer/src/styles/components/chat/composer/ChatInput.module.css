@@ -1421,8 +1421,12 @@
 }
 
 .composerSkillItem[data-selected='true'] {
-  border-color: color-mix(in srgb, var(--composer-skill-fg) 14%, transparent);
-  background: var(--composer-skill-bg);
+  border-color: transparent;
+  background: transparent;
+}
+
+.composerSkillItem[data-selected='true']:hover {
+  background: var(--composer-skill-bg-hover);
 }
 
 .composerSkillItem:disabled {

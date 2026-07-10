@@ -27,16 +27,14 @@ import {
   getChatState,
   getCurrentChatSession,
   hasSelectedChatFolder,
+  resolveCurrentChatSessionForSurface,
   setChatQueueDrainVersion,
   setQueuedChatSubmissionsBySession,
   updateChatSession,
   useChatStore,
 } from '@hooks/chat/runtime/models/chatStore'
 import { getChatStreamScopeId } from '@hooks/chat/runtime/models/chatStreamingStore'
-import type {
-  ChatFolderSurfaceScope,
-  ChatSession,
-} from '@hooks/chat/runtime/models/chatTypes'
+import type { ChatFolderSurfaceScope, ChatSession } from '@hooks/chat/runtime/models/chatTypes'
 import { registerDebugTracePersistenceSink } from '@hooks/debug/debugTracePersistence'
 import { useLatest, useMemoizedFn } from '@hooks/generic'
 import { useI18n } from '@/i18n'
@@ -89,6 +87,7 @@ function useCurrentChatSession(surfaceScope?: LooseOptional<ChatFolderSurfaceSco
   const placeholder = useChatStore((state) => state.placeholder)
   const scopedSession = getActiveSessionForSurface(chat, surfaceScope)
   if (scopedSession) return scopedSession
+  if (surfaceScope) return resolveCurrentChatSessionForSurface({ chat, placeholder }, surfaceScope)
 
   return placeholder!.session
 }
@@ -252,9 +251,7 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
     currentSessionId: currentSession.id,
     runtimeStatus: currentSession.runtime.status,
     contextCompactionStatus: currentSession.runtime.contextCompaction.status,
-    activeWorkspaceContextStreamActive: isSessionStreaming(
-      getChatStreamScopeId(currentSession.id)
-    ),
+    activeWorkspaceContextStreamActive: isSessionStreaming(getChatStreamScopeId(currentSession.id)),
     sendMessageRef,
     queueDrainVersion,
     setQueuedSubmissionsBySession: setQueuedChatSubmissionsBySession,
@@ -388,7 +385,7 @@ function getCurrentChatSessionForSurface(
   state: ChatStoreState,
   surfaceScope?: LooseOptional<ChatFolderSurfaceScope>
 ): ChatSession {
-  return getActiveSessionForSurface(state.chat, surfaceScope) ?? state.placeholder!.session
+  return resolveCurrentChatSessionForSurface(state, surfaceScope)
 }
 
 function hasSelectedChatFolderForSurface(
@@ -411,9 +408,7 @@ function selectChatSessionListStateSlice(
     activeSessionId: activeFolderId,
     activeMemberSessionId: activeSession.id,
     diskSessionHydrated: state.diskSessionHydrated,
-    isStreaming: items.some(
-      (item) => item.id === activeFolderId && item.isStreaming
-    ),
+    isStreaming: items.some((item) => item.id === activeFolderId && item.isStreaming),
   }
 }
 
@@ -523,7 +518,10 @@ function areChatAppShellSlicesEqual(left: ChatAppShellSlice, right: ChatAppShell
 }
 
 /** App 外壳门面：按域分组返回（session=低频切片，actions=动作集），避免扁平总线式解构。 */
-function useChatAppShell(): { session: ChatAppShellSlice; actions: ChatRuntimeActionsContextValue } {
+function useChatAppShell(): {
+  session: ChatAppShellSlice
+  actions: ChatRuntimeActionsContextValue
+} {
   const actions = useRequiredChatActions()
   const session = useStoreWithEqualityFn(
     chatStore,

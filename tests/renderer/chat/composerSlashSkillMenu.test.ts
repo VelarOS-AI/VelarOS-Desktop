@@ -146,7 +146,7 @@ describe('composer slash skill menu', () => {
     expect(selectedBlock).toContain('background: var(--composer-slash-skill-bg-strong);')
   })
 
-  test('uses fixed cyan for the add-menu skill selection state', () => {
+  test('keeps add-menu selected skills free of selected row background', () => {
     const source = readFileSync(ChatInputCssPath, 'utf8')
     const listBlock = source.match(/\.composerSkillList\s*\{[^}]+\}/u)?.[0] ?? ''
     const itemBlock = source.match(/\.composerSkillItem\s*\{[^}]+\}/u)?.[0] ?? ''
@@ -157,7 +157,9 @@ describe('composer slash skill menu', () => {
     expect(listBlock).toContain('gap: 3px;')
     expect(itemBlock).toContain('--composer-skill-fg: #0f766e;')
     expect(itemBlock).toContain('--composer-skill-bg: rgba(15, 118, 110, 0.075);')
-    expect(selectedBlock).toContain('background: var(--composer-skill-bg);')
+    expect(selectedBlock).toContain('border-color: transparent;')
+    expect(selectedBlock).toContain('background: transparent;')
+    expect(selectedBlock).not.toContain('background: var(--composer-skill-bg);')
     expect(selectedBlock).not.toContain('color: var(--composer-skill-fg);')
     expect(titleRowBlock).toContain('display: inline-flex;')
     expect(titleRowBlock).toContain('width: auto;')
