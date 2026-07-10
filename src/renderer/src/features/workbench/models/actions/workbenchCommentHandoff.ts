@@ -1,47 +1,47 @@
 import type { AppLocale } from '@velaros/core/types'
 
-const COMMENT_SNIPPET_LIMIT = 2000
+import {
+  formatWorkbenchCommentLocation,
+  type WorkbenchComment,
+} from '@/features/workbench/models/comments/workbenchCommentStore'
 
-export interface BuildWorkbenchCommentHandoffInput {
-  locale: AppLocale
-  /** 形如 `src/foo.ts:12` 或 `src/foo.ts:12-20` 的文件+行号定位。 */
-  location: string
-  /** 选中的代码块；没有选区时为当前行内容。 */
-  snippet: string
-  /** 代码围栏用的语言标识，如 `ts`。 */
-  language: string
-}
+const COMMENT_SNIPPET_LIMIT = 2000
 
 function truncateSnippet(snippet: string): string {
   if (snippet.length <= COMMENT_SNIPPET_LIMIT) return snippet
   return `${snippet.slice(0, COMMENT_SNIPPET_LIMIT)}\n…`
 }
 
+function buildSingleCommentBlock(comment: WorkbenchComment, locale: AppLocale): string {
+  const fence = (comment.language || 'text').toLowerCase()
+  const snippet = truncateSnippet(comment.snippet.replace(/\s+$/, ''))
+  const location = formatWorkbenchCommentLocation(comment)
+
+  if (locale === 'zh-CN')
+    return `针对 \`${location}\` 的评论：
+
+\`\`\`${fence}
+${snippet}
+\`\`\`
+
+评论：${comment.body}`
+
+  return `Comment on \`${location}\`:
+
+\`\`\`${fence}
+${snippet}
+\`\`\`
+
+Comment: ${comment.body}`
+}
+
 /**
- * 把「评论位置 + 代码片段」组装成一条预填进聊天输入框的消息，末尾留出用户书写评论的位置。
- * 用户在聊天框补全评论正文后再确认发送，模型即可消费该位置与代码上下文。
+ * 把选中的一批行内评论组装成随消息发送的上下文块（一条评论一个代码围栏 + 正文），
+ * 供 composer 发送时前置到用户输入之前。
  */
-export function buildWorkbenchCommentHandoffPrompt(
-  input: BuildWorkbenchCommentHandoffInput
+export function buildWorkbenchCommentsContext(
+  comments: readonly WorkbenchComment[],
+  locale: AppLocale
 ): string {
-  const fence = (input.language || 'text').toLowerCase()
-  const snippet = truncateSnippet(input.snippet.replace(/\s+$/, ''))
-
-  if (input.locale === 'zh-CN') return `针对以下位置的评论 \`${input.location}\`：
-
-\`\`\`${fence}
-${snippet}
-\`\`\`
-
-我的评论：
-`
-
-  return `Comment on \`${input.location}\`:
-
-\`\`\`${fence}
-${snippet}
-\`\`\`
-
-My comment:
-`
+  return comments.map((comment) => buildSingleCommentBlock(comment, locale)).join('\n\n')
 }

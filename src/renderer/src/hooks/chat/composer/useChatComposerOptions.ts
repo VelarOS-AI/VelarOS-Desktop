@@ -1,5 +1,6 @@
 import { useMemo } from 'react'
 
+import type { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import type {
   AgentProviderRuntimeConfig,
   ChatConfig,
@@ -26,6 +27,7 @@ interface UseChatComposerOptionsInput {
   selectedProvider: Nullable<ChatProviderId>
   selectedModel: string
   skills: SkillSummary[]
+  workspaceSpace: WorkspaceSpaceKind
 }
 
 export interface UseChatComposerOptionsReturn {
@@ -33,6 +35,36 @@ export interface UseChatComposerOptionsReturn {
   enabledSkillIds: string[]
   execution: ChatInputExecutionControl
   modelSelector?: ChatComposerModelSelectorControl
+}
+
+function isSkillAllowedInWorkspace(
+  skill: SkillSummary,
+  workspaceSpace: WorkspaceSpaceKind
+): boolean {
+  const workspaceSpaces = skill.workspaceSpaces ?? []
+  return workspaceSpaces.isEmpty || workspaceSpaces.includes(workspaceSpace)
+}
+
+function isUserSelectableSkill(skill: SkillSummary, workspaceSpace: WorkspaceSpaceKind): boolean {
+  return skill.systemKind !== 'system-bound' && isSkillAllowedInWorkspace(skill, workspaceSpace)
+}
+
+export function buildUserSelectableSkillOptions(
+  skills: readonly SkillSummary[],
+  workspaceSpace: WorkspaceSpaceKind
+): Pick<UseChatComposerOptionsReturn, 'availableSkillOptions' | 'enabledSkillIds'> {
+  const userSelectableSkills = skills.filter((skill) =>
+    isUserSelectableSkill(skill, workspaceSpace)
+  )
+  return {
+    enabledSkillIds: userSelectableSkills.map((skill) => skill.id),
+    availableSkillOptions: userSelectableSkills.map((skill) => ({
+      id: skill.id,
+      label: skill.name,
+      description: skill.description,
+      builtIn: skill.sourceKind === 'builtin',
+    })),
+  }
 }
 
 export function useChatComposerOptions({
@@ -45,18 +77,12 @@ export function useChatComposerOptions({
   selectedProvider,
   selectedModel,
   skills,
+  workspaceSpace,
 }: UseChatComposerOptionsInput): UseChatComposerOptionsReturn {
   const { t } = useI18n()
-  // 文件式技能：文件在即可用，没有 enabled 开关。
-  const enabledSkillIds = useMemo(() => skills.map((skill) => skill.id), [skills])
-  const availableSkillOptions = useMemo(
-    () =>
-      skills.map((skill) => ({
-        id: skill.id,
-        label: skill.name,
-        description: skill.description,
-      })),
-    [skills]
+  const { availableSkillOptions, enabledSkillIds } = useMemo(
+    () => buildUserSelectableSkillOptions(skills, workspaceSpace),
+    [skills, workspaceSpace]
   )
   const providerModelOptions = useMemo(
     () =>

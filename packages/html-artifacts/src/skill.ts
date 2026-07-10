@@ -1,7 +1,7 @@
 const htmlArtifactSystemSkill = {
   id: 'html-artifact-output',
   version: '1.0.0',
-  userVisible: false,
+  systemKind: 'system-bound',
   autoInjectPromptFeatures: ['html-artifact'] as const,
   content: `---
 name: HTML Artifact 操作

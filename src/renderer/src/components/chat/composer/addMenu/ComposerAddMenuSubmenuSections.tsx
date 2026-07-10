@@ -19,8 +19,7 @@ import styles from '@/styles/components/chat/composer/ChatInput.module.css'
 
 function isOfficeDetailPluginOption(option: ChatInputPromptFeatureGroupOption): boolean {
   return (
-    option.id !== 'office' &&
-    option.featureIds.some((featureId) => featureId.startsWith('office-'))
+    option.id !== 'office' && option.featureIds.some((featureId) => featureId.startsWith('office-'))
   )
 }
 
@@ -136,7 +135,7 @@ export function ComposerAddMenuSubmenuSections({
                 {selected && (
                   <CheckIcon size={11} weight="bold" className={styles.composerPluginCheck} />
                 )}
-                {(option.id === 'office' && !officeDetailOptions.isEmpty) && (
+                {option.id === 'office' && !officeDetailOptions.isEmpty && (
                   <CaretRightIcon size={11} className={styles.composerPluginDisclosure} />
                 )}
               </button>
@@ -193,6 +192,7 @@ export function ComposerAddMenuSubmenuSections({
       {showSkillsSubmenu && activeSubmenuId === 'skills' && (
         <BusinessCascadingSubmenuSection
           menu={menu}
+          className={styles.composerSkillList}
           submenuWidth="var(--chat-input-menu-skill-width)"
           header={t('chat.composerSkillCount', { count: availableSkills.length })}
         >
@@ -203,16 +203,27 @@ export function ComposerAddMenuSubmenuSections({
               <BusinessCascadingMenuItem
                 menu={menu}
                 key={skill.id}
+                className={styles.composerSkillItem}
                 data-skill-item="true"
                 selected={selected}
+                selectedIndicator={
+                  <CheckIcon size={11} weight="bold" className={styles.composerSkillCheck} />
+                }
                 title={skill.description || skill.label}
                 onClick={() => updateSelectedSkill(skill.id, !selected)}
                 disabled={disabled}
               >
-                <span className={menu.classes.icon}>
+                <span className={styles.composerSkillIcon}>
                   <FileCodeIcon size={13} weight="fill" />
                 </span>
-                <Text className={menu.classes.itemLabel}>{skill.label}</Text>
+                <span className={styles.composerSkillTitleRow}>
+                  <Text className={menu.classes.itemLabel}>{skill.label}</Text>
+                  {!!skill.builtIn && (
+                    <span className={styles.composerSkillBuiltInBadge}>
+                      {t('chat.composerSkillBuiltInBadge')}
+                    </span>
+                  )}
+                </span>
               </BusinessCascadingMenuItem>
             )
           })}

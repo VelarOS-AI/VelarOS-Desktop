@@ -1,6 +1,9 @@
+import type { WorkspaceSpaceKind } from '../constants/workspaceSpaces'
+
 import type { AgentRoleId } from './system'
 
 export type AgentSkillSourceKind = 'builtin' | 'global' | 'project' | 'plugin'
+export type AgentSkillSystemKind = 'system-bound' | 'optional-enhancement'
 
 export interface AgentSkillDescriptor {
   id: string
@@ -22,10 +25,13 @@ export interface SkillSummary {
   version: Nullable<string>
   updatedAt: number
   sourceKind?: AgentSkillSourceKind
+  systemKind?: AgentSkillSystemKind
   userVisible?: boolean
   enabled?: boolean
+  toggleable?: boolean
   deletable?: boolean
   revealable?: boolean
+  workspaceSpaces?: WorkspaceSpaceKind[]
 }
 
 export interface SkillListRequest {

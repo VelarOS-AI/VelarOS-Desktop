@@ -23,7 +23,9 @@ export interface InstalledSkillCardViewModel {
   updatedLabel: string
   userVisible: boolean
   enabled: boolean
+  toggleable: boolean
   toggleEnabledLabel: string
+  systemKindLabel: Nullable<string>
   deletable: boolean
   revealable: boolean
 }
@@ -88,7 +90,28 @@ function filterVisibleSkillSummaries(
   skills: readonly SkillSummary[],
   options: { includeHidden: boolean }
 ): SkillSummary[] {
-  return skills.filter((skill) => options.includeHidden || !isFalse(skill.userVisible))
+  return skills.filter((skill) => options.includeHidden || isSkillVisibleInSettings(skill))
+}
+
+function isSystemBoundBuiltInSkill(skill: SkillSummary): boolean {
+  return skill.sourceKind === 'builtin' && skill.systemKind === 'system-bound'
+}
+
+function isOptionalBuiltInEnhancement(skill: SkillSummary): boolean {
+  return skill.sourceKind === 'builtin' && skill.systemKind === 'optional-enhancement'
+}
+
+function isSkillVisibleInSettings(skill: SkillSummary): boolean {
+  if (skill.sourceKind === 'builtin') return isOptionalBuiltInEnhancement(skill)
+  return !isFalse(skill.userVisible)
+}
+
+function isSkillToggleable(skill: SkillSummary): boolean {
+  return !isSystemBoundBuiltInSkill(skill) && isDefaultEnabled(skill.toggleable)
+}
+
+function resolveSkillEnabled(skill: SkillSummary): boolean {
+  return isSystemBoundBuiltInSkill(skill) || isDefaultEnabled(skill.enabled)
 }
 
 function buildInstalledViewModel(
@@ -96,7 +119,8 @@ function buildInstalledViewModel(
   t: Translate,
   locale: string
 ): InstalledSkillCardViewModel {
-  const enabled = isDefaultEnabled(skill.enabled)
+  const enabled = resolveSkillEnabled(skill)
+  const toggleable = isSkillToggleable(skill)
   return {
     id: skill.id,
     name: skill.name,
@@ -108,11 +132,17 @@ function buildInstalledViewModel(
         : t('settings.skillUpdatedAt', {
             date: new Date(skill.updatedAt).toLocaleDateString(locale),
           }),
-    userVisible: !isFalse(skill.userVisible),
+    userVisible: isSkillVisibleInSettings(skill),
     enabled,
+    toggleable,
     toggleEnabledLabel: enabled
       ? t('settings.skillDisableAction')
       : t('settings.skillEnableAction'),
+    systemKindLabel: isOptionalBuiltInEnhancement(skill)
+      ? t('settings.skillOptionalEnhancementBadge')
+      : isSystemBoundBuiltInSkill(skill)
+        ? t('settings.skillSystemBoundBadge')
+        : null,
     deletable: isDefaultEnabled(skill.deletable),
     revealable: isDefaultEnabled(skill.revealable),
   }

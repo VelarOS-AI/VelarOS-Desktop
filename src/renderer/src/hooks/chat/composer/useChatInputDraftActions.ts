@@ -29,6 +29,8 @@ export interface UseChatInputDraftActionsParams {
   filesRef: MutableRefObject<File[]>
   virtualPasteReferences: readonly ChatVirtualPasteReference[]
   virtualPasteReferencesRef: MutableRefObject<readonly ChatVirtualPasteReference[]>
+  /** 可独立成一条消息的附带内容数量（如已选中的行内评论），非空时允许空文本发送。 */
+  auxiliaryContentCount?: number
   textareaRef: RefObject<Nullable<HTMLTextAreaElement>>
   disabled: boolean
   hideSubmit: boolean
@@ -62,6 +64,7 @@ export function useChatInputDraftActions({
   filesRef,
   virtualPasteReferences,
   virtualPasteReferencesRef,
+  auxiliaryContentCount = 0,
   textareaRef,
   disabled,
   hideSubmit,
@@ -190,7 +193,10 @@ export function useChatInputDraftActions({
       if (
         !disabled &&
         !isSubmitting &&
-        (!value.isBlank || !!files.length || !virtualPasteReferences.isEmpty)
+        (!value.isBlank ||
+          !!files.length ||
+          !virtualPasteReferences.isEmpty ||
+          auxiliaryContentCount > 0)
       )
         void requestSend()
     }
@@ -223,6 +229,7 @@ export function useChatInputDraftActions({
     isSubmitting,
     value,
     virtualPasteReferenceCount: virtualPasteReferences.length,
+    auxiliaryContentCount,
   })
   const sendButtonTitle = isSubmitting ? t('chat.sendingMessage') : t('chat.sendMessage')
 

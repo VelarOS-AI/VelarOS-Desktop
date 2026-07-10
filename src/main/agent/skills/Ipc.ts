@@ -9,6 +9,11 @@ import { typedIpc } from '../../ipc/TypedIpc'
 
 import type { BundledSkillCatalogEntry } from './BundledSkillCatalog'
 import {
+  getBundledSkillSystemKind,
+  isOptionalEnhancementBundledSkill,
+  isSystemBoundBundledSkill,
+} from './BundledSkillCatalog'
+import {
   formatSkillDisplayMarkdown,
   parseFrontmatter,
   type SkillFileRecord,
@@ -28,13 +33,18 @@ function toSummary(record: SkillFileRecord): SkillSummary {
     sourceKind: 'global',
     userVisible: true,
     enabled: record.enabled,
+    toggleable: true,
     deletable: true,
     revealable: true,
   }
 }
 
-function toBundledSummary(entry: BundledSkillCatalogEntry, enabled: boolean): SkillSummary {
+function toBundledSummary(
+  entry: BundledSkillCatalogEntry,
+  persistedEnabled: boolean
+): SkillSummary {
   const { data } = parseFrontmatter(entry.content)
+  const optionalEnhancement = isOptionalEnhancementBundledSkill(entry)
   return {
     id: entry.id,
     name: data.name?.trim() || entry.id,
@@ -42,10 +52,13 @@ function toBundledSummary(entry: BundledSkillCatalogEntry, enabled: boolean): Sk
     version: data.version?.trim() || entry.version,
     updatedAt: 0,
     sourceKind: 'builtin',
-    userVisible: entry.userVisible,
-    enabled,
+    systemKind: getBundledSkillSystemKind(entry),
+    userVisible: optionalEnhancement,
+    enabled: optionalEnhancement ? persistedEnabled : true,
+    toggleable: optionalEnhancement,
     deletable: false,
     revealable: false,
+    workspaceSpaces: entry.workspaceSpaces ? [...entry.workspaceSpaces] : [],
   }
 }
 
@@ -95,6 +108,10 @@ class SkillIpc extends IpcEndpoint {
 
     this.handleResult(IpcChannel.Skill_SetEnabled, (_event, request): SkillSummary[] => {
       const id = this.requireId(request)
+      const bundled = this.getBundledSkill(id)
+      if (bundled && isSystemBoundBundledSkill(bundled)) {
+        throw new AppError('VALIDATION', 'builtin-skill-readonly')
+      }
       this.store.setSkillEnabled(id, request.enabled)
       return this.listSummaries({ includeDisabled: true })
     })

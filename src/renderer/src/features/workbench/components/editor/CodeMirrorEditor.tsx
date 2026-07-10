@@ -68,10 +68,22 @@ import { useBlockWheelScroll } from '@hooks/ui/useBlockWheelScroll'
 import { useDismissOnWindowInteract } from '@hooks/ui/useDismissOnWindowInteract'
 import { FileGitHistoryPanel } from '@/features/workbench/components/editor/FileGitHistoryPanel'
 import { FileLocalHistoryPanel } from '@/features/workbench/components/editor/FileLocalHistoryPanel'
+import {
+  addWorkbenchCommentAnchorEffect,
+  anchorFromLineRange,
+  createWorkbenchCommentExtension,
+  retainWorkbenchCommentAnchorsEffect,
+  setWorkbenchCommentAnchorsEffect,
+} from '@/features/workbench/components/editor/workbenchCommentExtension'
 import { useWorkbenchAiCompletionEnabled } from '@/features/workbench/hooks/useWorkbenchPreferences'
-import { writeWorkbenchChatDraftHandoff } from '@/features/workbench/models/actions/workbenchChatDraftHandoff'
-import { buildWorkbenchCommentHandoffPrompt } from '@/features/workbench/models/actions/workbenchCommentHandoff'
 import type { PackageManagerCommand } from '@/features/workbench/models/commands/workbenchPackageScriptCommand'
+import {
+  addWorkbenchComment,
+  listWorkbenchCommentsForPath,
+  removeWorkbenchComment,
+  updateWorkbenchCommentAnchor,
+  useWorkbenchComments,
+} from '@/features/workbench/models/comments/workbenchCommentStore'
 import { getWorkbenchCodeMirrorAutocompleteTheme } from '@/features/workbench/models/editor/workbenchCodeMirrorAutocompleteTheme'
 import {
   workbenchCompletionAddToOptions,
@@ -111,7 +123,6 @@ import {
   mergeWorkbenchLanguageServiceCompletions,
   usesWorkbenchBuiltinLanguageService,
   usesWorkbenchHtmlLanguageService,
-  usesWorkbenchTypeScriptLanguageService,
 } from '@/features/workbench/models/editor/workbenchCodeMirrorLanguageService'
 import { workbenchLineNumbersExtension } from '@/features/workbench/models/editor/workbenchCodeMirrorLineNumberSelection'
 import {
@@ -200,6 +211,7 @@ interface EditorContextMenuState {
   y: number
   word: Nullable<WorkbenchIdentifierRange>
   canGoToDefinition: boolean
+  hasSelection: boolean
 }
 
 /** 折叠栏标记使用 DOM 节点，避免默认细字形被主题覆盖后难以辨认。 */
@@ -803,6 +815,8 @@ function RenameInputPopup({
         onChange={(event) => setValue(event.target.value)}
         onKeyDown={(event) => {
           if (event.key === 'Enter') {
+            // 输入法组词期间的 Enter 是选词确认，不应提交重命名，否则中文永远打不进去。
+            if (event.nativeEvent.isComposing) return
             event.preventDefault()
             onSubmit(value)
           } else if (event.key === 'Escape') {
@@ -812,6 +826,70 @@ function RenameInputPopup({
         }}
         onBlur={onCancel}
       />
+    </div>
+  )
+}
+
+function CommentInputPopup({
+  left,
+  top,
+  placeholder,
+  submitLabel,
+  cancelLabel,
+  onSubmit,
+  onCancel,
+}: {
+  left: number
+  top: number
+  placeholder: string
+  submitLabel: string
+  cancelLabel: string
+  onSubmit: (value: string) => void
+  onCancel: () => void
+}): ReactElement {
+  const [value, setValue] = useState('')
+  const inputRef = useRef<HTMLTextAreaElement>(null)
+
+  useEffect(() => {
+    inputRef.current?.focus()
+  }, [])
+
+  const trimmed = value.trim()
+
+  return (
+    <div className={styles.editorCommentPopup} style={{ left, top }}>
+      <textarea
+        ref={inputRef}
+        className={styles.editorCommentInput}
+        value={value}
+        placeholder={placeholder}
+        spellCheck={false}
+        onChange={(event) => setValue(event.target.value)}
+        onKeyDown={(event) => {
+          if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
+            if (event.nativeEvent.isComposing) return
+            event.preventDefault()
+            if (trimmed) onSubmit(value)
+          } else if (event.key === 'Escape') {
+            event.preventDefault()
+            onCancel()
+          }
+        }}
+      />
+      <div className={styles.editorCommentActions}>
+        <button type="button" onMouseDown={(event) => event.preventDefault()} onClick={onCancel}>
+          {cancelLabel}
+        </button>
+        <button
+          type="button"
+          data-variant="primary"
+          disabled={!trimmed}
+          onMouseDown={(event) => event.preventDefault()}
+          onClick={() => onSubmit(value)}
+        >
+          {submitLabel}
+        </button>
+      </div>
     </div>
   )
 }
@@ -841,7 +919,7 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
     },
     ref
   ): ReactElement {
-    const { t, locale } = useI18n()
+    const { t } = useI18n()
     const containerRef = useRef<HTMLDivElement>(null)
     const contextMenuRef = useRef<HTMLDivElement>(null)
     const viewRef = useRef<EditorView>(null)
@@ -948,6 +1026,36 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
     const [renamePopup, setRenamePopup] = useState<
       Nullable<{ identifier: WorkbenchIdentifierRange; left: number; top: number }>
     >(null)
+    const [commentDraft, setCommentDraft] = useState<
+      Nullable<{
+        from: number
+        to: number
+        startLine: number
+        endLine: number
+        snippet: string
+        left: number
+        top: number
+      }>
+    >(null)
+
+    const commentDeleteLabelRef = useLatest(t('workbench.editorCommentDelete'))
+    const workbenchCommentExtension = useMemo(
+      () =>
+        createWorkbenchCommentExtension({
+          onAnchorsRemoved: (ids) => ids.forEach((id) => removeWorkbenchComment(id)),
+          onAnchorLinesChanged: (updates) =>
+            updates.forEach((update) =>
+              updateWorkbenchCommentAnchor(update.id, {
+                startLine: update.startLine,
+                endLine: update.endLine,
+              })
+            ),
+          onDeleteComment: (id) => removeWorkbenchComment(id),
+          resolveDeleteLabel: () => commentDeleteLabelRef.current,
+          isExternalDocReplace: (tr) => tr.annotation(externalValueSync) === true,
+        }),
+      [commentDeleteLabelRef]
+    )
 
     const openGitHistory = (): void => {
       setContextMenu(null)
@@ -968,6 +1076,19 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
         changes: { from: 0, to: view.state.doc.length, insert: content },
       })
       view.focus()
+    }
+
+    // 按存储里的行号，把当前文件的评论重新锚定成实时块（打开文件/外部整篇替换后调用）。
+    const reanchorWorkbenchComments = (view: EditorView): void => {
+      const currentPath = pathRef.current
+      const anchors = !currentPath
+        ? []
+        : listWorkbenchCommentsForPath(projectRootRef.current, currentPath)
+            .map((comment) =>
+              anchorFromLineRange(view.state.doc, comment.id, comment.startLine, comment.endLine)
+            )
+            .filter(isPresent)
+      view.dispatch({ effects: setWorkbenchCommentAnchorsEffect.of(anchors) })
     }
 
     const getDefinitionTarget = (
@@ -1047,35 +1168,53 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
       runScript(buildWorkbenchCompileFileCommand(currentPath))
     }
 
-    const commentToChat = (): void => {
+    // 评论只对选中的块生效：打开输入浮层收集正文，确认后落成锚定评论。
+    const startCommentForSelection = (): void => {
       const view = viewRef.current
       const currentPath = pathRef.current
       if (!view || !currentPath) return
 
       const selection = view.state.selection.main
-      const doc = view.state.doc
-      const fromLine = doc.lineAt(selection.from)
-      const toLine = doc.lineAt(selection.to)
-      const snippet =
-        selection.from === selection.to
-          ? fromLine.text
-          : view.state.sliceDoc(selection.from, selection.to)
-      const location =
-        fromLine.number === toLine.number
-          ? `${currentPath}:${fromLine.number}`
-          : `${currentPath}:${fromLine.number}-${toLine.number}`
+      if (selection.from === selection.to) return
 
-      writeWorkbenchChatDraftHandoff(
-        buildWorkbenchCommentHandoffPrompt({
-          locale,
-          location,
-          snippet,
-          language: languageSupportRef.current.languageId || 'text',
-        }),
-        null,
-        { projectRoot }
-      )
+      const doc = view.state.doc
+      const coords = view.coordsAtPos(selection.to)
       setContextMenu(null)
+      setCommentDraft({
+        from: selection.from,
+        to: selection.to,
+        startLine: doc.lineAt(selection.from).number,
+        endLine: doc.lineAt(selection.to).number,
+        snippet: view.state.sliceDoc(selection.from, selection.to),
+        left: coords?.left ?? 120,
+        top: (coords?.bottom ?? 120) + 4,
+      })
+    }
+
+    const commitComment = (rawBody: string): void => {
+      const draft = commentDraft
+      setCommentDraft(null)
+      const view = viewRef.current
+      const currentPath = pathRef.current
+      const body = rawBody.trim()
+      if (!draft || !view || !currentPath || !body) return
+
+      const comment = addWorkbenchComment({
+        projectRoot,
+        path: currentPath,
+        startLine: draft.startLine,
+        endLine: draft.endLine,
+        snippet: draft.snippet,
+        body,
+        language: languageSupportRef.current.languageId || 'text',
+      })
+      view.dispatch({
+        effects: addWorkbenchCommentAnchorEffect.of({
+          id: comment.id,
+          from: draft.from,
+          to: draft.to,
+        }),
+      })
       view.focus()
     }
 
@@ -1145,7 +1284,13 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
       if (!view || view.state.facet(EditorState.readOnly)) return
 
       const nextName = rawName.trim()
-      if (!nextName || nextName === identifier.text || !/^[A-Za-z_$][\w$]*$/.test(nextName)) return
+      // 允许 Unicode 标识符（JS/TS 合法，含中文），仅排除以数字开头/含空白等非法名。
+      if (
+        !nextName ||
+        nextName === identifier.text ||
+        !/^[\p{L}\p{Nl}_$][\p{L}\p{Nl}\p{Mn}\p{Mc}\p{Nd}\p{Pc}$]*$/u.test(nextName)
+      )
+        return
 
       if (pathRef.current) {
         try {
@@ -1279,75 +1424,49 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
     }
 
     const formatDocument = async (): Promise<void> => {
+      // 无论是否有可格式化改动，点击都要关闭右键菜单（用户反馈「点了没反应」的主因之一）。
+      setContextMenu(null)
       const view = viewRef.current
-      if (!view || view.state.facet(EditorState.readOnly)) return
+      if (!view || view.state.facet(EditorState.readOnly) || !pathRef.current) return
 
+      // 后端统一按「项目 Prettier 优先 / 内置规则回退」返回整篇格式化编辑，前端只负责应用。
       const content = view.state.doc.toString()
-      if (pathRef.current && usesWorkbenchTypeScriptLanguageService(pathRef.current)) {
-        try {
-          const result = await getWorkbenchLanguageServiceFormat({
-            ...buildWorkbenchLanguageServiceRequestBase({
-              projectRoot,
-              path: pathRef.current,
-              language,
-              content,
-              openTabs: openTabsLatest.current,
-            }),
-          })
-          const currentFileChange =
-            result.ok && pathRef.current
-              ? result.data.changes.find((change) => change.path === pathRef.current)
-              : null
-
-          if (currentFileChange && !currentFileChange.edits.isEmpty) {
-            const nextContent = applyWorkbenchLanguageServiceEditsToContent(
-              content,
-              currentFileChange.edits
-            )
-            if (nextContent !== content) {
-              setContextMenu(null)
-              view.dispatch({
-                changes: { from: 0, to: content.length, insert: nextContent },
-              })
-              view.focus()
-              return
-            }
-          }
-        } catch (error) {
-          log.debug('查询语言服务格式化失败，回退到轻量格式化', {
+      try {
+        const result = await getWorkbenchLanguageServiceFormat({
+          ...buildWorkbenchLanguageServiceRequestBase({
             projectRoot,
             path: pathRef.current,
             language,
-            error,
-          })
-        }
+            content,
+            openTabs: openTabsLatest.current,
+          }),
+        })
+        const currentFileChange =
+          result.ok && pathRef.current
+            ? result.data.changes.find((change) => change.path === pathRef.current)
+            : null
+        if (!currentFileChange || currentFileChange.edits.isEmpty) return
+
+        const nextContent = applyWorkbenchLanguageServiceEditsToContent(
+          content,
+          currentFileChange.edits
+        )
+        // 语言服务的内容可能已滞后于最新编辑；从当前实时文档重新取一次基准再比对。
+        const liveContent = view.state.doc.toString()
+        if (nextContent === liveContent) return
+
+        view.dispatch({
+          changes: { from: 0, to: view.state.doc.length, insert: nextContent },
+        })
+        view.focus()
+      } catch (error) {
+        log.debug('格式化文档失败', {
+          projectRoot,
+          path: pathRef.current,
+          language,
+          error,
+        })
       }
-
-      let nextContent = content
-      if (languageSupportRef.current.languageId === 'json') {
-        try {
-          nextContent = `${JSON.stringifyPretty(JSON.parse(content))}\n`
-        } catch (error) {
-          log.debug('格式化 JSON 文档失败', { error })
-          return
-        }
-      } else {
-        nextContent = content
-          .split('\n')
-          .map((line) => line.replace(/[ \t]+$/g, ''))
-          .join('\n')
-        if (nextContent.length > 0 && !nextContent.endsWith('\n')) {
-          nextContent += '\n'
-        }
-      }
-
-      if (nextContent === content) return
-
-      setContextMenu(null)
-      view.dispatch({
-        changes: { from: 0, to: content.length, insert: nextContent },
-      })
-      view.focus()
     }
 
     const openEditorContextMenu = (event: ReactMouseEvent<HTMLDivElement>): void => {
@@ -1359,11 +1478,13 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
       const word = !isPresent(position) ? null : getIdentifierAt(view.state, position)
       const x = Math.min(event.clientX, window.innerWidth - 188)
       const y = Math.min(event.clientY, window.innerHeight - 344)
+      const selection = view.state.selection.main
       setContextMenu({
         x: Math.max(8, x),
         y: Math.max(8, y),
         word,
         canGoToDefinition: isPresent(word) || isPresent(getDefinitionTarget(word)),
+        hasSelection: selection.from !== selection.to,
       })
     }
 
@@ -1644,6 +1765,7 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
           indentUnit.of('  '),
           EditorState.tabSize.of(2),
           workbenchIndentGuideExtension,
+          workbenchCommentExtension,
           mouseHandlers,
           languageServiceCompartment.of(languageServiceExtensions),
           packageScriptRunCompartment.of(packageScriptRunExtension),
@@ -1669,6 +1791,7 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
 
       viewRef.current = view
       syncWorkbenchSelectionState(view)
+      reanchorWorkbenchComments(view)
       emitCursorPosition(view, callbacksRef.current.onCursorPositionChange)
       if (path) {
         autoFoldedPathRef.current = path
@@ -1703,9 +1826,26 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
           annotations: externalValueSync.of(true),
         })
       )
+      // 外部整篇替换会清空评论锚点，按存储行号重新锚定当前文件的评论。
+      reanchorWorkbenchComments(view)
       forceLinting(view)
       emitCursorPosition(view, callbacksRef.current.onCursorPositionChange)
     }, [value])
+
+    // 存储侧评论被删除/消费时，回收对应的编辑器锚点装饰。
+    const workbenchComments = useWorkbenchComments(projectRoot)
+    useEffect(() => {
+      const view = viewRef.current
+      const currentPath = pathRef.current
+      if (!view || !currentPath) return
+
+      const desired = new Set(
+        workbenchComments
+          .filter((comment) => comment.path === currentPath)
+          .map((comment) => comment.id)
+      )
+      view.dispatch({ effects: retainWorkbenchCommentAnchorsEffect.of(desired) })
+    }, [workbenchComments, pathRef])
 
     useEffect(() => {
       viewRef.current?.dispatch({
@@ -1874,8 +2014,8 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
             <button
               type="button"
               role="menuitem"
-              disabled={!path}
-              onClick={commentToChat}
+              disabled={!path || readOnly || disabled || !contextMenu.hasSelection}
+              onClick={startCommentForSelection}
             >
               {t('workbench.editorContextComment')}
             </button>
@@ -1904,6 +2044,17 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
             top={renamePopup.top}
             onSubmit={(value) => void commitRename(renamePopup.identifier, value)}
             onCancel={() => setRenamePopup(null)}
+          />
+        )}
+        {!!commentDraft && (
+          <CommentInputPopup
+            left={commentDraft.left}
+            top={commentDraft.top}
+            placeholder={t('workbench.editorCommentPlaceholder')}
+            submitLabel={t('workbench.editorCommentSubmit')}
+            cancelLabel={t('workbench.editorCommentCancel')}
+            onSubmit={commitComment}
+            onCancel={() => setCommentDraft(null)}
           />
         )}
       </>

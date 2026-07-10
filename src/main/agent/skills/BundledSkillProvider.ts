@@ -5,8 +5,9 @@ import {
   type AgentSkillProvider,
   createSkillDefinition,
 } from './AgentSkillProvider'
-import { parseFrontmatter } from './SkillFileStore'
+import { isOptionalEnhancementBundledSkill } from './BundledSkillCatalog'
 import type { SkillFileStore } from './SkillFileStore'
+import { parseFrontmatter } from './SkillFileStore'
 import { getSystemSkillCatalog } from './SystemSkillRegistry'
 
 /**
@@ -36,8 +37,10 @@ class BundledSkillProvider implements AgentSkillProvider {
         skillKind: 'capability',
         autoInjectPromptFeatures: entry.autoInjectPromptFeatures,
         workspaceSpaces: entry.workspaceSpaces,
-        enabled: this.store?.isSkillEnabled(entry.id) ?? true,
-        userVisible: entry.userVisible,
+        enabled: isOptionalEnhancementBundledSkill(entry)
+          ? (this.store?.isSkillEnabled(entry.id) ?? true)
+          : true,
+        userVisible: isOptionalEnhancementBundledSkill(entry),
       })
     })
   }

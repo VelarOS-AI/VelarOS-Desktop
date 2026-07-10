@@ -16,6 +16,7 @@ import { useChatInputInsertDraftBridge } from '@hooks/chat/composer/useChatInput
 import { useChatInputVoiceRecognition } from '@hooks/chat/composer/useChatInputVoiceRecognition'
 import { useChatMicrophoneSettingsAction } from '@hooks/chat/composer/useChatMicrophoneSettingsAction'
 import { useComposerAddMenuState } from '@hooks/chat/composer/useComposerAddMenuState'
+import { useComposerCommentMentionMenu } from '@hooks/chat/composer/useComposerCommentMentionMenu'
 import { useComposerPromptFeatures } from '@hooks/chat/composer/useComposerPromptFeatures'
 import { useComposerSkillSelection } from '@hooks/chat/composer/useComposerSkillSelection'
 import { useComposerSlashSkillMenu } from '@hooks/chat/composer/useComposerSlashSkillMenu'
@@ -48,6 +49,8 @@ import {
 } from './chatInputInteractionState.pure'
 import { ChatInputQueuePanel } from './ChatInputQueuePanel'
 import type {
+  ChatInputCommentMentionOption,
+  ChatInputCommentMentions,
   ChatInputManualTestPromptOption,
   ChatInputPureChatControl,
   ChatInputQueuedDraft,
@@ -60,6 +63,7 @@ import type {
   ChatVirtualPasteReference,
 } from './chatInputTypes'
 import { formatChatInputFileSize, hasDraggedFiles } from './chatInputUtils'
+import { ComposerCommentMentionMenu } from './ComposerCommentMentionMenu'
 import { ComposerDropOverlay } from './ComposerDropOverlay'
 import { ComposerFilePreview } from './ComposerFilePreview'
 import { ComposerSlashSkillMenu } from './ComposerSlashSkillMenu'
@@ -113,6 +117,7 @@ export interface ChatInputFeaturesControl {
   selectedSkillIds?: string[]
   onOpenSkillDetail?: ChatInputSkillDetailHandler
   onSelectedSkillIdsChange?: (skillIds: string[]) => void
+  commentMentions?: ChatInputCommentMentions
   manualTestPrompts?: ChatInputManualTestPromptOption[]
   quickPrompts?: ChatInputManualTestPromptOption[]
 }
@@ -162,6 +167,8 @@ const EmptyBrowserElementSelections: BrowserElementSelection[] = []
 const EmptyPromptFeatures: ChatPromptFeatureId[] = []
 const EmptyAvailableSkills: ChatInputSkillOption[] = []
 const EmptySelectedSkillIds: string[] = []
+const EmptyCommentMentions: ChatInputCommentMentionOption[] = []
+const EmptySelectedCommentIds: string[] = []
 const EmptyManualTestPrompts: ChatInputManualTestPromptOption[] = []
 const EmptyVirtualPasteReferences: ChatVirtualPasteReference[] = []
 
@@ -254,6 +261,7 @@ export function ChatInput({ control, density = 'default' }: ChatInputProps): Rea
     promptFeatures = EmptyPromptFeatures,
     availableSkills = EmptyAvailableSkills,
     selectedSkillIds = EmptySelectedSkillIds,
+    commentMentions,
     quickPrompts = EmptyManualTestPrompts,
   } = control.features ?? {}
   const {
@@ -270,6 +278,7 @@ export function ChatInput({ control, density = 'default' }: ChatInputProps): Rea
     hideSubmit = false,
   } = control.chrome ?? {}
   const { isStreaming = false, canStop = false, onStop } = control.streaming ?? {}
+  const selectedCommentCount = commentMentions?.selectedIds.length ?? 0
 
   const isComposing = useRef(false)
   const dragDepthRef = useRef(0)
@@ -369,6 +378,7 @@ export function ChatInput({ control, density = 'default' }: ChatInputProps): Rea
     filesRef,
     virtualPasteReferences,
     virtualPasteReferencesRef,
+    auxiliaryContentCount: selectedCommentCount,
     textareaRef,
     disabled,
     hideSubmit,
@@ -389,6 +399,7 @@ export function ChatInput({ control, density = 'default' }: ChatInputProps): Rea
     isSubmitting,
     value,
     virtualPasteReferenceCount: virtualPasteReferences.length,
+    auxiliaryContentCount: selectedCommentCount,
   })
   const composerDisabled = interactionState.composerDisabled
 
@@ -426,16 +437,11 @@ export function ChatInput({ control, density = 'default' }: ChatInputProps): Rea
     promptFeatures,
     onPromptFeaturesChange,
   })
-  const selectedSkillIdSet = useMemo(() => new Set(selectedSkillIds), [selectedSkillIds])
-  const activeSkillOptions = useMemo(() => {
-    const nextActiveSkillOptions: ChatInputSkillOption[] = []
-
-    for (const skill of availableSkills) {
-      if (selectedSkillIdSet.has(skill.id)) nextActiveSkillOptions.push(skill)
-    }
-
-    return nextActiveSkillOptions
-  }, [availableSkills, selectedSkillIdSet])
+  const selectedSkillIdSet = new Set(selectedSkillIds)
+  const activeSkillOptions: ChatInputSkillOption[] = []
+  for (const skill of availableSkills) {
+    if (selectedSkillIdSet.has(skill.id)) activeSkillOptions.push(skill)
+  }
   const { updateSelectedSkill } = useComposerSkillSelection({
     availableSkills,
     selectedSkillIds,
@@ -445,9 +451,23 @@ export function ChatInput({ control, density = 'default' }: ChatInputProps): Rea
     value,
     disabled: composerDisabled || !onSelectedSkillIdsChange,
     availableSkills,
+    selectedSkillIds,
     updateSelectedSkill,
+  })
+  const commentMentionMenu = useComposerCommentMentionMenu({
+    value,
+    disabled: composerDisabled || !commentMentions,
+    available: commentMentions?.available ?? EmptyCommentMentions,
+    selectedIds: commentMentions?.selectedIds ?? EmptySelectedCommentIds,
+    onToggleSelected: (id, selected) => commentMentions?.onToggleSelected(id, selected),
+    onDelete: (id) => commentMentions?.onDelete(id),
     clearInput: () => applyTextareaValue('', textareaRef.current),
   })
+  const activeCommentOptions = useMemo(() => {
+    if (!commentMentions) return EmptyCommentMentions
+    const selected = new Set(commentMentions.selectedIds)
+    return commentMentions.available.filter((comment) => selected.has(comment.id))
+  }, [commentMentions])
   const {
     voiceBaseValueRef,
     isVoiceListening,
@@ -539,6 +559,7 @@ export function ChatInput({ control, density = 'default' }: ChatInputProps): Rea
     isSubmitting,
     value,
     virtualPasteReferenceCount: virtualPasteReferences.length,
+    auxiliaryContentCount: selectedCommentCount,
   })
 
   function appendVirtualPasteReference(pastedText: string): void {
@@ -839,6 +860,12 @@ export function ChatInput({ control, density = 'default' }: ChatInputProps): Rea
 
       <ComposerSlashSkillMenu menu={slashSkillMenu} header={t('chat.composerSlashSkillHeader')} />
 
+      <ComposerCommentMentionMenu
+        menu={commentMentionMenu}
+        header={t('chat.composerCommentMentionHeader')}
+        deleteLabel={t('workbench.editorCommentDelete')}
+      />
+
       <ChatInputCore
         filePreview={
           <ComposerFilePreview
@@ -865,6 +892,8 @@ export function ChatInput({ control, density = 'default' }: ChatInputProps): Rea
             onRemoveBrowserElementSelection={onRemoveBrowserElementSelection}
             activePluginOptions={activePluginOptions}
             activeSkillOptions={activeSkillOptions}
+            activeCommentOptions={activeCommentOptions}
+            onRemoveCommentSelection={(id) => commentMentions?.onToggleSelected(id, false)}
             onOpenSkillDetail={onOpenSkillDetail}
             lockedPromptFeatures={lockedPromptFeatures}
             updateHtmlArtifacts={handleHtmlArtifactsChange}
@@ -933,6 +962,7 @@ export function ChatInput({ control, density = 'default' }: ChatInputProps): Rea
                 }
               }}
               onKeyDown={(event) => {
+                if (commentMentionMenu.handleKeyDown(event)) return
                 if (slashSkillMenu.handleKeyDown(event)) return
                 handleKeyDown(event)
               }}
@@ -985,6 +1015,8 @@ export function ChatInput({ control, density = 'default' }: ChatInputProps): Rea
                 onRemoveBrowserElementSelection={onRemoveBrowserElementSelection}
                 activePluginOptions={activePluginOptions}
                 activeSkillOptions={activeSkillOptions}
+                activeCommentOptions={activeCommentOptions}
+                onRemoveCommentSelection={(id) => commentMentions?.onToggleSelected(id, false)}
                 onOpenSkillDetail={onOpenSkillDetail}
                 lockedPromptFeatures={lockedPromptFeatures}
                 updateHtmlArtifacts={handleHtmlArtifactsChange}

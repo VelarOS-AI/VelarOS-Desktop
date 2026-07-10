@@ -1,5 +1,6 @@
 import { memo, type ReactElement, type ReactNode, useMemo } from 'react'
 import {
+  ChatCircleDotsIcon,
   CodeIcon,
   CursorClickIcon,
   FileCodeIcon,
@@ -14,6 +15,7 @@ import { StyleUtils } from '@utils/style/style.utils'
 import type { MessageKey } from '@/i18n'
 
 import type {
+  ChatInputCommentMentionOption,
   ChatInputPromptFeatureGroupOption,
   ChatInputSkillDetailHandler,
   ChatInputSkillOption,
@@ -74,6 +76,8 @@ export interface ComposerActiveChipsBarProps {
   onRemoveBrowserElementSelection?: (id: string) => void
   activePluginOptions: ChatInputPromptFeatureGroupOption[]
   activeSkillOptions: ChatInputSkillOption[]
+  activeCommentOptions?: ChatInputCommentMentionOption[]
+  onRemoveCommentSelection?: (id: string) => void
   onOpenSkillDetail?: ChatInputSkillDetailHandler
   lockedPromptFeatures?: ChatPromptFeatureId[]
   updateHtmlArtifacts: (next: boolean) => void
@@ -95,6 +99,8 @@ function ComposerActiveChipsBarInner({
   onRemoveBrowserElementSelection,
   activePluginOptions,
   activeSkillOptions,
+  activeCommentOptions,
+  onRemoveCommentSelection,
   onOpenSkillDetail,
   lockedPromptFeatures = EmptyLockedPromptFeatures,
   updateHtmlArtifacts,
@@ -232,6 +238,23 @@ function ComposerActiveChipsBarInner({
             activateAriaLabel={skill.label}
             onRemove={() => updateSelectedSkill(skill.id, false)}
             removeAriaLabel={skill.label}
+          />
+        ))
+      case 'comments':
+        return (activeCommentOptions ?? []).map((comment) => (
+          <ComposerActiveChip
+            key={`${slot}-${comment.id}`}
+            className={resolveComposerFunctionBarChipClassName(slot)}
+            chipDataPluginId="workbench-comment"
+            title={comment.body ? `${comment.label} · ${comment.body}` : comment.label}
+            label={comment.label}
+            icon={<ChatCircleDotsIcon size={12} weight="fill" />}
+            disabled={disabled}
+            onRemove={optionalWhenLazy(
+              onRemoveCommentSelection,
+              () => () => onRemoveCommentSelection!(comment.id)
+            )}
+            removeAriaLabel={comment.label}
           />
         ))
       default:

@@ -20,16 +20,25 @@ import {
   type BusinessCascadingMenuRenderProps,
   BusinessCascadingMenuSelectedIndicator,
 } from '@components/business/menu'
+import type { ChatInputCommentMentions } from '@components/chat/composer/chatInputTypes'
 import type { FileChangeSummaryListEntry } from '@components/chat/conversation/files/FileChangeSummaryList'
 import { useChat, useChatSessionList } from '@hooks/chat/runtime/hooks/useChat'
 import type { ChatFolderSurfaceScope } from '@hooks/chat/runtime/models/chatTypes'
 import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
 import { ChatSessionPaneSurface } from '@/features/chat/surfaces/ChatSessionPaneSurface'
 import { useWorkbenchAgentSurface } from '@/features/workbench/hooks/useWorkbenchAgentSurface'
+import { buildWorkbenchCommentsContext } from '@/features/workbench/models/actions/workbenchCommentHandoff'
 import {
   getMostRecentlyUpdatedWorkbenchProjectChatGroup,
   isWorkbenchProjectChatGroup,
 } from '@/features/workbench/models/chat/workbenchChatSessionGroups'
+import {
+  formatWorkbenchCommentLocation,
+  removeWorkbenchComment,
+  removeWorkbenchComments,
+  useWorkbenchComments,
+} from '@/features/workbench/models/comments/workbenchCommentStore'
+import { useI18n } from '@/i18n'
 
 import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
 
@@ -238,15 +247,85 @@ function WorkbenchChatSessionPanel({
   onReviewFileChanges,
 }: WorkbenchChatSessionPanelProps): ReactElement {
   const { composer, conversation, execution, session } = useWorkbenchAgentSurface({ projectRoot })
+  const { t, locale } = useI18n()
   const scopedConversationRefreshKey = [
     conversationRefreshKey,
     conversation.conversationState.activeMemberSessionId,
   ].join(':workspace:')
 
+  const comments = useWorkbenchComments(projectRoot)
+  const [selectedCommentIds, setSelectedCommentIds] = useState<string[]>([])
+
+  // 选中集合随存储收敛：评论被删除/消费后自动移出选择。
+  useEffect(() => {
+    setSelectedCommentIds((prev) => {
+      const next = prev.filter((id) => comments.some((comment) => comment.id === id))
+      return next.length === prev.length ? prev : next
+    })
+  }, [comments])
+
+  const commentMentions = useMemo<ChatInputCommentMentions>(
+    () => ({
+      available: comments.map((comment) => ({
+        id: comment.id,
+        label: formatWorkbenchCommentLocation(comment),
+        body: comment.body,
+      })),
+      selectedIds: selectedCommentIds,
+      onToggleSelected: (id, selected) =>
+        setSelectedCommentIds((prev) =>
+          selected
+            ? prev.includes(id)
+              ? prev
+              : [...prev, id]
+            : prev.filter((existing) => existing !== id)
+        ),
+      onDelete: (id) => removeWorkbenchComment(id),
+    }),
+    [comments, selectedCommentIds]
+  )
+
+  const composerControl = useMemo(() => {
+    const base = composer.control
+    const inner = base.input
+    const field = inner.input
+    const originalOnSend = field.onSend
+    return {
+      ...base,
+      input: {
+        ...inner,
+        input: {
+          ...field,
+          placeholder:
+            comments.length > 0 ? t('workbench.chatCommentMentionHint') : field.placeholder,
+          onSend: async (draft?: Parameters<typeof originalOnSend>[0]) => {
+            const chosen = comments.filter((comment) => selectedCommentIds.includes(comment.id))
+            const outgoing = chosen.isEmpty
+              ? draft
+              : {
+                  ...draft,
+                  value: (() => {
+                    const context = buildWorkbenchCommentsContext(chosen, locale)
+                    const text = draft?.value ?? ''
+                    return text ? `${context}\n\n${text}` : context
+                  })(),
+                }
+            await originalOnSend(outgoing)
+            if (!chosen.isEmpty) {
+              removeWorkbenchComments(selectedCommentIds)
+              setSelectedCommentIds([])
+            }
+          },
+        },
+        features: { ...inner.features, commentMentions },
+      },
+    }
+  }, [composer.control, comments, selectedCommentIds, commentMentions, t, locale])
+
   return (
     <ChatSessionPaneSurface
       capabilities={{ composer, execution }}
-      composerControl={composer.control}
+      composerControl={composerControl}
       composerDensity="compact"
       conversation={conversation.conversationState}
       conversationRefreshKey={scopedConversationRefreshKey}

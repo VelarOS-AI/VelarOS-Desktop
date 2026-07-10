@@ -61,6 +61,11 @@ import {
   safeReadFile,
   TypeScriptExtensions,
 } from './TypeScriptProjectHost'
+import {
+  buildWholeDocumentReplaceEdit,
+  formatWorkbenchDocumentBuiltin,
+  formatWorkbenchDocumentWithProjectPrettier,
+} from './WorkbenchDocumentFormatter'
 
 function mapHtmlCompletionKind(kind: number | undefined): string {
   switch (kind) {
@@ -341,23 +346,56 @@ class WorkbenchLanguageServices {
     request: WorkbenchLanguageServiceRequest
   ): Promise<WorkbenchLanguageServiceFormatResult> {
     const resolved = await this.resolveLanguageService(request)
-    if (resolved.service?.runtime !== 'typescript-language-service') return { projectRoot: resolved.projectRoot, path: request.path, changes: [] }
+    const projectRoot = resolved.projectRoot
+    const absolutePath = this.resolveAbsoluteProjectPath(projectRoot, request.path)
+    const content = request.content ?? safeReadFile(absolutePath) ?? ''
 
-    const snapshot = await this.createTypeScriptProjectSnapshot(request)
-    const content = snapshot.files.get(snapshot.requestAbsolutePath) ?? ''
-    const edits = buildTypeScriptFormatEdits({
-      service: snapshot.service,
-      fileName: snapshot.requestAbsolutePath,
+    const emptyResult: WorkbenchLanguageServiceFormatResult = {
+      projectRoot,
+      path: request.path,
+      changes: [],
+    }
+    const wholeDocumentResult = (formatted: string): WorkbenchLanguageServiceFormatResult =>
+      formatted === content
+        ? emptyResult
+        : {
+            projectRoot,
+            path: request.path,
+            changes: [
+              { path: request.path, edits: [buildWholeDocumentReplaceEdit(content, formatted)] },
+            ],
+          }
+
+    // 1) 项目 Prettier 优先：命中即为权威结果，不再回退内置。
+    const prettierFormatted = await formatWorkbenchDocumentWithProjectPrettier({
+      projectRoot,
+      absolutePath,
       content,
     })
+    if (isPresent(prettierFormatted)) return wholeDocumentResult(prettierFormatted)
 
-    return {
-      projectRoot: snapshot.projectRoot,
-      path: snapshot.requestPath,
-      changes: edits.length
-        ? [{ path: snapshot.requestPath, edits }]
-        : [],
+    // 2) 内置 TS 家族：走 TS 语言服务格式化编辑。
+    if (resolved.service?.runtime === 'typescript-language-service') {
+      const snapshot = await this.createTypeScriptProjectSnapshot(request)
+      const snapshotContent = snapshot.files.get(snapshot.requestAbsolutePath) ?? ''
+      const edits = buildTypeScriptFormatEdits({
+        service: snapshot.service,
+        fileName: snapshot.requestAbsolutePath,
+        content: snapshotContent,
+      })
+      return {
+        projectRoot: snapshot.projectRoot,
+        path: snapshot.requestPath,
+        changes: edits.length ? [{ path: snapshot.requestPath, edits }] : [],
+      }
     }
+
+    // 3) 内置通用：JSON 美化 / 去行尾空白 + 补结尾换行。
+    const builtinFormatted = formatWorkbenchDocumentBuiltin({
+      extension: getWorkbenchPathExtension(request.path),
+      content,
+    })
+    return isPresent(builtinFormatted) ? wholeDocumentResult(builtinFormatted) : emptyResult
   }
 
   public async getDocumentSymbols(

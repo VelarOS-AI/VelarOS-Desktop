@@ -80,9 +80,7 @@ function mergeLockedPromptFeatures(
   return normalizePromptFeatures([...promptFeatures, ...lockedPromptFeatures])
 }
 
-export function resolveChatComposerWorkspaceContextDraftScopeKey(session: {
-  id: string
-}): string {
+export function resolveChatComposerWorkspaceContextDraftScopeKey(session: { id: string }): string {
   // member=session：会话即工作区，草稿 scope key 就是 sessionId。
   return session.id
 }
@@ -101,6 +99,7 @@ function createWorkbenchChatSurfaceScope(projectRoot: string): ChatFolderSurface
 
 export function useChatPageComposerDraftQueueSubmission({
   clearPreflightNotice,
+  composerWorkspaceSpace,
   config,
   currentSession,
   isModelSaving,
@@ -157,6 +156,7 @@ export function useChatPageComposerDraftQueueSubmission({
     selectedProvider: currentSession.selectedProvider,
     selectedModel: currentSession.selectedModel,
     skills,
+    workspaceSpace: composerWorkspaceSpace ?? currentSession.space,
   })
 
   const composerDraft = useChatComposerDraftState({

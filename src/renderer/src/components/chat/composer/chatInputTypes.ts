@@ -78,9 +78,30 @@ export interface ChatInputSkillOption {
   id: string
   label: string
   description?: string
+  builtIn?: boolean
 }
 
 export type ChatInputSkillDetailHandler = (skill: ChatInputSkillOption) => void | Promise<void>
+
+/** 聊天输入 `@` 菜单里的一条行内评论。 */
+export interface ChatInputCommentMentionOption {
+  id: string
+  /** 展示定位，如 `src/foo.ts:12-20`。 */
+  label: string
+  /** 评论正文（列表描述 + 发送上下文用）。 */
+  body: string
+}
+
+/**
+ * 行内评论接入 composer 的网关（仅工作台聊天传入）。
+ * `@` 菜单列出 `available`，可删除/多选；选中项以 chip 显示，发送后由上层消费。
+ */
+export interface ChatInputCommentMentions {
+  available: ChatInputCommentMentionOption[]
+  selectedIds: string[]
+  onToggleSelected: (id: string, selected: boolean) => void
+  onDelete: (id: string) => void
+}
 
 export interface ChatInputManualTestPromptOption {
   id: string

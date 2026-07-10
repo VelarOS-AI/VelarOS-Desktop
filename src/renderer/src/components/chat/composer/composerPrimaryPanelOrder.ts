@@ -26,6 +26,7 @@ export const COMPOSER_FUNCTION_BAR_CHIP_ORDER = [
   'browser-elements',
   'plugins',
   'skills',
+  'comments',
 ] as const
 
 export type ComposerFunctionBarChipSlotId = (typeof COMPOSER_FUNCTION_BAR_CHIP_ORDER)[number]
@@ -55,6 +56,10 @@ export const COMPOSER_FUNCTION_BAR_CHIP_CONFIG = {
     placement: 'legacy',
   },
   skills: {
+    chipStyle: 'legacy',
+    placement: 'legacy',
+  },
+  comments: {
     chipStyle: 'legacy',
     placement: 'legacy',
   },

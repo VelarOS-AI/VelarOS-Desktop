@@ -1,6 +1,9 @@
 @reference "../../../../index.css";
 
 .panel {
+  --composer-slash-skill-accent: #0f766e;
+  --composer-slash-skill-bg: rgba(15, 118, 110, 0.055);
+  --composer-slash-skill-bg-strong: rgba(15, 118, 110, 0.08);
   border-bottom: 1px solid var(--chat-input-menu-divider, var(--border));
   background: var(--card);
 }
@@ -16,6 +19,7 @@
   display: flex;
   max-height: 240px;
   flex-direction: column;
+  gap: 3px;
   padding: 4px 6px 8px;
   overflow-y: auto;
 }
@@ -32,8 +36,24 @@
   cursor: pointer;
 }
 
+.item:hover,
 .itemHighlighted {
-  background: var(--chat-input-menu-selected-bg, var(--surface-subtle));
+  background: var(--composer-slash-skill-bg);
+}
+
+.itemSelected {
+  background: var(--composer-slash-skill-bg-strong);
+}
+
+.itemSelected:hover,
+.itemSelected.itemHighlighted {
+  background: var(--composer-slash-skill-bg-strong);
+}
+
+.item:hover .itemIcon,
+.itemSelected .itemIcon,
+.itemHighlighted .itemIcon {
+  color: var(--composer-slash-skill-accent);
 }
 
 .itemIcon {
@@ -50,11 +70,44 @@
   gap: 1px;
 }
 
+.itemTitleRow {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  align-items: center;
+  gap: 6px;
+}
+
+.itemTitlePrimary {
+  display: inline-flex;
+  min-width: 0;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 6px;
+}
+
 .itemLabel {
+  min-width: 0;
+  flex: 0 1 auto;
+  overflow: hidden;
   color: var(--foreground);
   font-size: var(--ui-font-body-sm);
   font-weight: var(--font-weight-medium);
   line-height: var(--ui-line-compact);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.itemBuiltInBadge {
+  flex-shrink: 0;
+  padding: 1px 5px;
+  border: 1px solid color-mix(in srgb, var(--composer-slash-skill-accent) 24%, transparent);
+  border-radius: var(--ui-radius-chip);
+  color: var(--composer-slash-skill-accent);
+  background: color-mix(in srgb, var(--composer-slash-skill-accent) 10%, var(--card));
+  font-size: 10px;
+  font-weight: var(--font-weight-medium);
+  line-height: 1.3;
 }
 
 .itemDescription {
@@ -67,6 +120,7 @@
 }
 
 .itemSlug {
+  margin-left: auto;
   flex-shrink: 0;
   color: var(--muted-foreground);
   font-family: var(--font-mono, monospace);

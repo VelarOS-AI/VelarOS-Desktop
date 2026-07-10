@@ -63,25 +63,26 @@ function InstalledSkillCard(props: {
       <div className={styles.skillMain}>
         <div className={styles.skillTitleRow}>
           <h3 className={styles.skillTitle}>{skill.name}</h3>
-          {!!skill.versionLabel && (
-            <span className={styles.skillMeta}>{skill.versionLabel}</span>
-          )}
+          {!!skill.versionLabel && <span className={styles.skillMeta}>{skill.versionLabel}</span>}
           <span className={styles.skillMeta}>{skill.updatedLabel}</span>
+          {!!skill.systemKindLabel && <Badge variant="secondary">{skill.systemKindLabel}</Badge>}
         </div>
         {!!skill.description && <p className={styles.skillDescription}>{skill.description}</p>}
       </div>
 
       <div className={styles.skillActions}>
-        <BubbleTooltip content={skill.toggleEnabledLabel}>
-          <IconButton
-            label={skill.toggleEnabledLabel}
-            variant="ghost"
-            size="icon-sm"
-            onClick={() => onSetEnabled(!skill.enabled)}
-          >
-            <ProhibitIcon size={16} weight={skill.enabled ? 'regular' : 'fill'} />
-          </IconButton>
-        </BubbleTooltip>
+        {skill.toggleable && (
+          <BubbleTooltip content={skill.toggleEnabledLabel}>
+            <IconButton
+              label={skill.toggleEnabledLabel}
+              variant="ghost"
+              size="icon-sm"
+              onClick={() => onSetEnabled(!skill.enabled)}
+            >
+              <ProhibitIcon size={16} weight={skill.enabled ? 'regular' : 'fill'} />
+            </IconButton>
+          </BubbleTooltip>
+        )}
         <BubbleTooltip content={t('settings.skillPreviewAction')}>
           <IconButton
             label={t('settings.skillPreviewAction')}

@@ -4363,6 +4363,61 @@ button.statusBarItem:hover {
   border-color: var(--workbench-accent, #3b82f6);
 }
 
+.editorCommentPopup {
+  @apply fixed z-50 flex flex-col border bg-card;
+  gap: 6px;
+  padding: 8px;
+  border-color: var(--workbench-border);
+  border-radius: var(--workbench-radius);
+  box-shadow: 0 12px 28px color-mix(in oklab, var(--foreground) 18%, transparent);
+}
+
+.editorCommentInput {
+  width: 260px;
+  min-height: 56px;
+  max-height: 160px;
+  padding: 6px 8px;
+  border: 1px solid var(--workbench-border);
+  border-radius: var(--workbench-radius-sm);
+  background: var(--workbench-editor-bg, var(--background));
+  color: var(--workbench-text);
+  font-family: inherit;
+  font-size: 13px;
+  line-height: 1.5;
+  resize: vertical;
+  outline: none;
+}
+
+.editorCommentInput:focus {
+  border-color: var(--workbench-accent, #3b82f6);
+}
+
+.editorCommentActions {
+  @apply flex items-center justify-end;
+  gap: 6px;
+}
+
+.editorCommentActions button {
+  padding: 3px 10px;
+  border: 1px solid var(--workbench-border);
+  border-radius: var(--workbench-radius-sm);
+  background: transparent;
+  color: var(--workbench-text);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.editorCommentActions button[data-variant='primary'] {
+  border-color: var(--workbench-accent, #3b82f6);
+  background: var(--workbench-accent, #3b82f6);
+  color: #ffffff;
+}
+
+.editorCommentActions button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
 .editorGitHistoryOverlay {
   @apply fixed inset-0 z-50 flex items-stretch justify-center;
   padding: 48px;

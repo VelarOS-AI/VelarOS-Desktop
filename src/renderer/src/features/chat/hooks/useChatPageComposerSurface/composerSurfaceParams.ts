@@ -3,6 +3,7 @@
  *
  * 依赖共享类型、聊天运行时类型、聊天输入类型和模型选项工具。
  */
+import type { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import type {
   AgentDeveloperContext,
   AgentProviderRuntimeConfig,
@@ -33,6 +34,7 @@ export interface UseChatPageComposerSurfaceParams {
   clearPreflightNotice: () => void
   config: ChatConfig
   currentSession: ChatSession
+  composerWorkspaceSpace?: WorkspaceSpaceKind
   isModelSaving: boolean
   isStreaming: boolean
   locale: AppLocale

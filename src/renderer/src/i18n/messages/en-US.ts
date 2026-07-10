@@ -927,7 +927,9 @@ export const enUSMessages = {
     composerRunModeDefault: 'Default',
     composerSkills: 'Skills',
     composerSkillCount: '{count} available skills',
+    composerSkillBuiltInBadge: 'Official',
     composerSlashSkillHeader: 'Skills — Enter to load, Esc to dismiss',
+    composerCommentMentionHeader: 'Comments — Enter to select, Esc to dismiss',
     composerTests: 'Tests',
     composerTestsHint:
       'Opens manual test prompts for quickly validating confirmations, plugins, and runtime flows.',
@@ -1613,7 +1615,8 @@ export const enUSMessages = {
     codeGraphDepth: 'Depth',
     codeGraphNodes: '{nodes} files · {edges} deps',
     codeGraphTruncated: 'Limited',
-    codeGraphTruncatedHint: 'The graph was limited by the node cap, so more files or dependencies exist outside this view. Use the local graph or a lower depth for a narrower scope.',
+    codeGraphTruncatedHint:
+      'The graph was limited by the node cap, so more files or dependencies exist outside this view. Use the local graph or a lower depth for a narrower scope.',
     codeGraphReload: 'Reload',
     codeGraphLoading: 'Building graph…',
     codeGraphError: 'Failed to load the code graph',
@@ -1681,7 +1684,12 @@ export const enUSMessages = {
     editorContextCompile: 'Compile to JS',
     editorContextLocalHistory: 'Local history',
     editorContextGitHistory: 'Git history',
-    editorContextComment: 'Comment',
+    editorContextComment: '@ Comment',
+    editorCommentPlaceholder: 'Write a comment on this code… (⌘/Ctrl + Enter to submit)',
+    editorCommentSubmit: 'Add comment',
+    editorCommentCancel: 'Cancel',
+    editorCommentDelete: 'Delete',
+    chatCommentMentionHint: 'Type @ to attach inline comments to your message…',
     gitFileHistoryTitle: 'Git history of {file}',
     gitFileHistoryClose: 'Close Git history',
     localHistoryTitle: 'Local history of {file}',
@@ -2487,9 +2495,11 @@ export const enUSMessages = {
     skillUpdateAction: 'Update',
     skillInstalledBadge: 'Installed',
     skillBuiltInBadge: 'Built in',
-    skillHiddenSectionTitle: 'Hidden skills',
+    skillOptionalEnhancementBadge: 'Optional enhancement',
+    skillSystemBoundBadge: 'System-bound',
+    skillHiddenSectionTitle: 'System-bound skills',
     skillHiddenSectionDescription:
-      'These skills are maintained by VelarOS and are not shown in the normal user list.',
+      'These VelarOS-maintained skills are tied to runtime capabilities and cannot be disabled or deleted.',
     skillInstallingLabel: 'Installing…',
     skillInstallFailed: 'Install failed: {reason}',
     skillVersion: 'Version {version}',
@@ -2573,7 +2583,8 @@ export const enUSMessages = {
     providerFollowChatAutoHint:
       'Use the same provider and credentials as the active chat; follows the session provider when one is active.',
     embeddingModelLabel: 'Embedding model',
-    embeddingModelHint: 'Auto fills this in. AirJelly uses the default embedding model from its script.',
+    embeddingModelHint:
+      'Auto fills this in. AirJelly uses the default embedding model from its script.',
     embeddingModelPlaceholder: 'For example text-embedding-3-large',
     summarizerProviderLabel: 'Context summarizer provider',
     summarizerProviderHint:

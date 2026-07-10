@@ -9,6 +9,8 @@ export interface ChatInputInteractionStateInput {
   isSubmitting: boolean
   value: string
   virtualPasteReferenceCount?: number
+  /** 其它可独立成一条消息的附带内容数量（如已选中的行内评论），非空时允许空文本发送。 */
+  auxiliaryContentCount?: number
 }
 
 export interface ChatInputInteractionState {
@@ -27,6 +29,8 @@ export interface ChatInputPrimaryActionStateInput {
   isSubmitting: boolean
   value: string
   virtualPasteReferenceCount?: number
+  /** 其它可独立成一条消息的附带内容数量（如已选中的行内评论），非空时允许空文本发送。 */
+  auxiliaryContentCount?: number
 }
 
 export interface ChatInputPrimaryActionState {
@@ -45,9 +49,15 @@ export interface ChatInputPrimaryActionStopHandlerInput {
 function hasDraftContent(
   value: string,
   fileCount: number,
-  virtualPasteReferenceCount = 0
+  virtualPasteReferenceCount = 0,
+  auxiliaryContentCount = 0
 ): boolean {
-  return !value.isBlank || fileCount > 0 || virtualPasteReferenceCount > 0
+  return (
+    !value.isBlank ||
+    fileCount > 0 ||
+    virtualPasteReferenceCount > 0 ||
+    auxiliaryContentCount > 0
+  )
 }
 
 export function resolveChatInputInteractionState({
@@ -58,13 +68,14 @@ export function resolveChatInputInteractionState({
   isSubmitting,
   value,
   virtualPasteReferenceCount = 0,
+  auxiliaryContentCount = 0,
 }: ChatInputInteractionStateInput): ChatInputInteractionState {
   const canSend =
     !hideSubmit &&
     !disabled &&
     !isStreaming &&
     !isSubmitting &&
-    hasDraftContent(value, fileCount, virtualPasteReferenceCount)
+    hasDraftContent(value, fileCount, virtualPasteReferenceCount, auxiliaryContentCount)
 
   return {
     canSend,
@@ -83,6 +94,7 @@ export function resolveChatInputPrimaryActionState({
   isSubmitting,
   value,
   virtualPasteReferenceCount = 0,
+  auxiliaryContentCount = 0,
 }: ChatInputPrimaryActionStateInput): ChatInputPrimaryActionState {
   const showButton = !hideSubmit
   const canSend =
@@ -90,7 +102,7 @@ export function resolveChatInputPrimaryActionState({
     !disabled &&
     !isRunActive &&
     !isSubmitting &&
-    hasDraftContent(value, fileCount, virtualPasteReferenceCount)
+    hasDraftContent(value, fileCount, virtualPasteReferenceCount, auxiliaryContentCount)
 
   if (!showButton)
     return {

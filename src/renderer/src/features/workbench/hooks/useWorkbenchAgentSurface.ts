@@ -185,6 +185,7 @@ export function useWorkbenchAgentSurface({
     runtimeContext: workbenchRuntimeContext,
     agentSurfaceId: 'workbench-ai',
     composerPlaceholder,
+    composerWorkspaceSpace: WorkspaceSpaceKind.Project,
     conversationWorkspace: {
       activeWorkspaceRoot: toNullable(normalizedProjectRoot),
       workspaceRoots: conversationWorkspaceRoots,

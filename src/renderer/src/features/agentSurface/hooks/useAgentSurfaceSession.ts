@@ -1,5 +1,6 @@
 import { useMemo } from 'react'
 
+import type { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import type { AgentDeveloperContext, AgentSurfaceId, WorkspaceRootEntry } from '@velaros/core/types'
 
 import { type useChat } from '@hooks/chat'
@@ -25,6 +26,7 @@ export interface UseAgentSurfaceSessionParams {
   agentSurfaceId: AgentSurfaceId
   developerContext?: LooseOptional<AgentDeveloperContext>
   composerPlaceholder?: string
+  composerWorkspaceSpace?: WorkspaceSpaceKind
   conversationWorkspace?: AgentSurfaceConversationWorkspace
   onOpenSettingsLocation?: (tab: 'system' | 'model' | 'tools', focus: 'provider') => void
 }
@@ -47,6 +49,7 @@ interface UseAgentSurfaceSessionFromRuntimeContextParams {
   agentSurfaceId: AgentSurfaceId
   developerContext?: LooseOptional<AgentDeveloperContext>
   composerPlaceholder?: string
+  composerWorkspaceSpace?: WorkspaceSpaceKind
   conversationWorkspace?: AgentSurfaceConversationWorkspace
 }
 
@@ -55,10 +58,12 @@ export function useAgentSurfaceSessionFromRuntimeContext({
   agentSurfaceId,
   developerContext = null,
   composerPlaceholder,
+  composerWorkspaceSpace,
   conversationWorkspace,
 }: UseAgentSurfaceSessionFromRuntimeContextParams): UseAgentSurfaceSessionResult {
   const composer = useAgentSurfaceComposer({
     composerCapabilities: resolveAgentSurfaceComposerCapabilities(agentSurfaceId),
+    composerWorkspaceSpace,
     clearPreflightNotice: chat.preflight.clearPreflightNotice,
     config: chat.chatConfig.config,
     currentSession: chat.chatRuntime.currentSession,
@@ -128,6 +133,7 @@ export function useAgentSurfaceSession({
   agentSurfaceId,
   developerContext = null,
   composerPlaceholder,
+  composerWorkspaceSpace,
   conversationWorkspace,
   onOpenSettingsLocation,
 }: UseAgentSurfaceSessionParams): UseAgentSurfaceSessionResult {
@@ -138,6 +144,7 @@ export function useAgentSurfaceSession({
     agentSurfaceId,
     developerContext,
     composerPlaceholder,
+    composerWorkspaceSpace,
     conversationWorkspace,
   })
 }
