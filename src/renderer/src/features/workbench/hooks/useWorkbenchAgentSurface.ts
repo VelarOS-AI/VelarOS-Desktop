@@ -155,7 +155,6 @@ export function useWorkbenchAgentSurface({
         ...submission,
         space: WorkspaceSpaceKind.Project,
         pureChatMode: false,
-        workspaceRootOverride: normalizedProjectRoot,
       }),
     [normalizedProjectRoot, runtimeContext.chatRuntime.sendMessage]
   )

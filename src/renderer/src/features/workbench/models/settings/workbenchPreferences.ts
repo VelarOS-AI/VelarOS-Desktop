@@ -38,9 +38,12 @@ export const DEFAULT_WORKBENCH_PREFERENCES: WorkbenchPreferences = {
 export const WORKBENCH_PREFERENCES_CHANGED_EVENT = 'velaros:workbench-preferences-changed'
 export const WORKBENCH_PROJECT_GIT_SETTINGS_CHANGED_EVENT =
   'velaros:workbench-project-git-settings-changed'
+export const WORKBENCH_PROJECT_RUN_SETTINGS_CHANGED_EVENT =
+  'velaros:workbench-project-run-settings-changed'
 
 const STORAGE_KEY = 'velaros.workbench.preferences.v1'
 const PROJECT_GIT_SETTINGS_STORAGE_KEY = 'velaros.workbench.projectGitSettings.v1'
+export const PROJECT_RUN_SETTINGS_STORAGE_KEY = 'velaros.workbench.projectRunSettings.v1'
 
 export interface WorkbenchProjectGitSettings {
   gitSshKeyPath: string
@@ -48,6 +51,15 @@ export interface WorkbenchProjectGitSettings {
 
 export const DEFAULT_WORKBENCH_PROJECT_GIT_SETTINGS: WorkbenchProjectGitSettings = {
   gitSshKeyPath: '',
+}
+
+/** 用户为某个项目手动配置的启动/运行命令。为空则回退到包管理器自动探测。 */
+export interface WorkbenchProjectRunSettings {
+  command: string
+}
+
+export const DEFAULT_WORKBENCH_PROJECT_RUN_SETTINGS: WorkbenchProjectRunSettings = {
+  command: '',
 }
 
 const WorkbenchThemes = new Set<WorkbenchThemeId>([
@@ -224,6 +236,68 @@ export function saveWorkbenchProjectGitSettings(
   )
   target.dispatchEvent(
     new CustomEvent(WORKBENCH_PROJECT_GIT_SETTINGS_CHANGED_EVENT, {
+      detail: {
+        projectRoot,
+        settings: normalized,
+      },
+    })
+  )
+}
+
+export function normalizeWorkbenchProjectRunSettings(
+  settings: Partial<WorkbenchProjectRunSettings> | undefined
+): WorkbenchProjectRunSettings {
+  return {
+    command: settings?.command?.trim() ?? '',
+  }
+}
+
+const workbenchProjectRunSettingsStore = createLocalStorageJsonStore<
+  Record<string, Partial<WorkbenchProjectRunSettings>>
+>({
+  key: PROJECT_RUN_SETTINGS_STORAGE_KEY,
+  fallback: () => ({}),
+  normalize: (value) =>
+    isObject(value) ? (value as Record<string, Partial<WorkbenchProjectRunSettings>>) : {},
+  log,
+  readErrorLevel: 'warn',
+  readErrorMessage: '工作台项目运行命令读取失败',
+  writeErrorMessage: '工作台项目运行命令写入失败',
+})
+
+function readProjectRunSettingsStore(
+  storage?: StorageLike
+): Record<string, Partial<WorkbenchProjectRunSettings>> {
+  return workbenchProjectRunSettingsStore.read(storage)
+}
+
+export function readWorkbenchProjectRunSettings(
+  projectRoot: LooseOptional<string>,
+  storage?: StorageLike
+): WorkbenchProjectRunSettings {
+  if (!projectRoot) return DEFAULT_WORKBENCH_PROJECT_RUN_SETTINGS
+
+  return normalizeWorkbenchProjectRunSettings(readProjectRunSettingsStore(storage)[projectRoot])
+}
+
+export function saveWorkbenchProjectRunSettings(
+  projectRoot: string,
+  settings: WorkbenchProjectRunSettings,
+  storage: StorageLike | undefined = undefined,
+  target: Window = window
+): void {
+  const normalized = normalizeWorkbenchProjectRunSettings(settings)
+  const store = readProjectRunSettingsStore(storage)
+
+  workbenchProjectRunSettingsStore.write(
+    {
+      ...store,
+      [projectRoot]: normalized,
+    },
+    storage
+  )
+  target.dispatchEvent(
+    new CustomEvent(WORKBENCH_PROJECT_RUN_SETTINGS_CHANGED_EVENT, {
       detail: {
         projectRoot,
         settings: normalized,

@@ -503,6 +503,22 @@ export function useWorkbenchEditorController({
     setEditorContent(targetTab.content)
   })
 
+  const reorderOpenTabs = useMemoizedFn((fromPath: string, toPath: string): void => {
+    if (fromPath === toPath) return
+
+    setOpenTabsByPath((current) => {
+      const tabs = [...current.values()]
+      const fromIndex = tabs.findIndex((tab) => tab.path === fromPath)
+      const toIndex = tabs.findIndex((tab) => tab.path === toPath)
+      if (fromIndex === -1 || toIndex === -1 || fromIndex === toIndex) return current
+
+      const [moved] = tabs.splice(fromIndex, 1)
+      if (!moved) return current
+      tabs.splice(toIndex, 0, moved)
+      return new Map(tabs.map((tab) => [tab.path, tab]))
+    })
+  })
+
   async function saveTab(
     project: WorkbenchProject,
     tab: WorkbenchOpenEditorTab
@@ -1009,6 +1025,7 @@ export function useWorkbenchEditorController({
     closeOtherOpenFiles,
     closeAllOpenFiles,
     closeUnmodifiedOpenFiles,
+    reorderOpenTabs,
     moveOpenEntryPath,
     closeOpenEntryPath,
     saveSelectedFile,

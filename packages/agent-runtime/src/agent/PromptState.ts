@@ -4,6 +4,7 @@ import { isRunProfileId } from '@velaros/core/constants/runProfiles'
 import {
   isProjectWorkspaceRootSource,
   WorkspaceRootSource,
+  type WorkspaceSpaceKind,
 } from '@velaros/core/constants/workspaceSpaces'
 import { logRuntime } from '@velaros/core/logger'
 import type {
@@ -73,6 +74,7 @@ interface PromptStateCodingSession {
   isMemoryAutonomyEnabled: () => boolean
   getEnabledPromptFeatures: () => ChatPromptFeatureId[]
   getEnabledToolCategories(): string[]
+  getActiveWorkspaceSpace(): WorkspaceSpaceKind
   getToolSurfaceProfile: () => ToolSurfaceProfileId
   getRunProfile: () => Nullable<RunProfileSelectionId>
 }
@@ -98,6 +100,10 @@ interface PromptStateExecutionApi {
   getCurrentExecutionAdvice(): Nullable<{ mode: string; title: string }>
 }
 
+interface PromptStateSkillsApi {
+  listRoleSkills(): AgentSkillDescriptor[]
+}
+
 interface PromptStateActiveContextApi {
   listActiveContextArtifacts(options?: {
     status?: 'active' | 'completed' | 'archived' | 'all'
@@ -117,6 +123,7 @@ interface PromptStateToolContext {
   codingSession: PromptStateCodingSession
   system: PromptStateSystemApi
   browser: PromptStateBrowserApi
+  skills?: PromptStateSkillsApi
   execution: PromptStateExecutionApi
   activeContext: PromptStateActiveContextApi
   isBrowserModeActive(): boolean
@@ -288,7 +295,10 @@ class PromptStateBuilder {
     runProfile,
   }: BuildRuntimePromptStateArgs): Promise<RuntimeStateContextResult> {
     const overview = toolContext.system.getOverview()
-    const browserContext = toolContext.browser.getContext()
+    const browserModeActive = toolContext.isBrowserModeActive()
+    // 浏览器上下文只属于 Browser 身份；页面可以在后台保持，但 Project/System
+    // 轮次不能把旧 URL、站点资产或交互提示泄漏进当前 prompt。
+    const browserContext = browserModeActive ? toolContext.browser.getContext() : null
     const roots = overview.workspaceRoots
     const activeWorkspaceRootForSignals = overview.activeWorkspaceRoot
     const hints = this.workspaceAgentSignals.consumeHintsForAgentTurn(
@@ -322,7 +332,6 @@ class PromptStateBuilder {
       workflowType: roleResolution.workflowType,
     })
     const userRequestedPlan = selectedPromptFeatureSet.has('plan')
-    const browserModeActive = toolContext.isBrowserModeActive()
     const browserToolsLoaded =
       roleResolution.allowedTools.includes('enter_browser_site') &&
       toolContext.codingSession.hasToolCategoryAccess('browser')
@@ -385,6 +394,10 @@ class PromptStateBuilder {
     )
     const normalizedThinkingDepth = thinkingDepth ?? 'balanced'
     const autoMemoryEnabled = toolContext.codingSession.isMemoryAutonomyEnabled()
+    // Workbench 可在一次执行内切空间，resolution 里的 descriptor 只是初始空间快照；
+    // 每轮优先从 ToolContext 读取当前身份可见技能，避免 Project/Browser/System 串台。
+    const availableSkills =
+      toolContext.skills?.listRoleSkills() ?? roleResolution.skillDescriptors ?? []
 
     const runtimeSnapshot: RuntimePromptSnapshot = {
       locale: toolContext.locale,
@@ -394,6 +407,7 @@ class PromptStateBuilder {
       thinkingDepth: normalizedThinkingDepth,
       developerContext: toNullable(toolContext.developerContext),
       agentSurfaceId: toolContext.agentSurfaceId ?? 'chat',
+      activeWorkspaceSpace: toolContext.codingSession.getActiveWorkspaceSpace(),
       browserModeActive,
       browserUrl: toNullable(browserContext?.url),
       browserWorkspaceRoot: toNullable(browserContext?.workspaceRoot),
@@ -435,7 +449,7 @@ class PromptStateBuilder {
       autoPromptFeatureLabels: autoPromptFeatures.map((feature) =>
         this.promptFeaturePolicy.getLabel(feature)
       ),
-      availableSkills: roleResolution.skillDescriptors ?? [],
+      availableSkills,
       customSubAgents: this.safeListCustomSubAgents(),
       recentToolFailures,
       autoMemoryEnabled,
@@ -475,7 +489,7 @@ class PromptStateBuilder {
         userRequestedPlan,
         selectedPromptFeatures: enabledPromptFeatures,
         hasSelectedPromptFeatures: !enabledPromptFeatures.isEmpty,
-        hasAvailableSkillPages: (roleResolution.skillDescriptors ?? []).some(
+        hasAvailableSkillPages: availableSkills.some(
           (skill) => !skill.id.startsWith('builtin-role:')
         ),
         shouldInjectHtmlArtifactPrompt,

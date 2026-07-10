@@ -5,13 +5,16 @@ import type { ChatMessageHelper } from '@velaros/agent-runtime'
 import { type AgentPermissionPolicy } from '@velaros/agent-runtime'
 import { chatStreamProtocol } from '@velaros/core/chat-stream'
 import { reasoningLevelToThinkingDepth } from '@velaros/core/constants/typedFieldAsserts'
+import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import { AppError } from '@velaros/core/error'
 import type {
   AgentEvent,
+  BrowserPagePreviewFrame,
   ChatCompactContextRequest,
   ChatCompactContextResponse,
   ChatSendContextView,
   ChatSendRequest,
+  ChatWorkspaceCrewBrowserPreviewRequest,
   ChatWorkspaceCrewDebugScope,
   SerializedMessage,
   StreamExecutionGraphPayload,
@@ -144,7 +147,8 @@ class ChatExecutionCoordinator {
           !isPresent(request.developerContext)
         // 纯聊天没有浏览器工具，不附加浏览器上下文块。
         const modelMessages = this.buildRequestModelMessages(request, options.internalFollowUps, {
-          attachBrowserTurnContext: !canUsePureChat,
+          attachBrowserTurnContext:
+            !canUsePureChat && resolved.space === WorkspaceSpaceKind.Browser,
         })
 
         if (resolved.pureChatMode && !canUsePureChat) {
@@ -340,6 +344,12 @@ class ChatExecutionCoordinator {
     selectedScope: ChatWorkspaceCrewDebugScope
   ): Nullable<Record<string, unknown>> {
     return this.soloExecutionService.getWorkspaceCrewDebugSnapshot(sessionId, selectedScope)
+  }
+
+  public captureWorkspaceCrewBrowserPreview(
+    request: ChatWorkspaceCrewBrowserPreviewRequest
+  ): Promise<BrowserPagePreviewFrame> {
+    return this.soloExecutionService.captureWorkspaceCrewBrowserPreview(request)
   }
 
   public cancelWorkspaceCrewInstance(

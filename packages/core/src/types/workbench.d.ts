@@ -464,6 +464,8 @@ export interface WorkbenchRunCommandOutputEvent {
 export interface WorkbenchTerminalStartRequest {
     projectRoot: string;
     cwd?: string;
+    /** 起会话后立即在 shell 内执行的命令（运行卡用，例如 `bun run dev`）。 */
+    initialCommand?: string;
 }
 export interface WorkbenchTerminalStartResult {
     sessionId: string;
@@ -475,9 +477,15 @@ export interface WorkbenchTerminalStartResult {
 export interface WorkbenchTerminalInputRequest {
     sessionId: string;
     input: string;
+    /** 原样写入，不追加 cwd 探针（运行卡把输入直接送进前台进程 stdin 时用）。 */
+    raw?: boolean;
 }
 export interface WorkbenchTerminalStopRequest {
     sessionId: string;
+    /** 终止信号，默认 SIGTERM。运行卡的 Ctrl+C 用 SIGINT（作用于前台进程组）。 */
+    signal?: 'SIGINT' | 'SIGTERM';
+    /** 跳过延迟 SIGKILL 兜底强杀。SIGINT 中断（可能只是打断而非杀死）时用。 */
+    skipForceKill?: boolean;
 }
 export interface WorkbenchTerminalOutputEvent {
     sessionId: string;
@@ -486,6 +494,8 @@ export interface WorkbenchTerminalOutputEvent {
     closed?: boolean;
     exitCode?: LooseOptional<number>;
     signal?: LooseOptional<string>;
+    /** shell 真实 `$PWD`（由 cwd 探针标记解析而来），用于让终端提示符跟随实际目录。 */
+    cwd?: LooseOptional<string>;
 }
 /** Renderer → main：同步 Workbench 当前焦点文件与选区，供 Agent prompt 轻量提示。 */
 export interface WorkbenchReportAgentWorkspaceSignalsRequest {

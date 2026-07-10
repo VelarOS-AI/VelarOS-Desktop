@@ -48,7 +48,9 @@ function buildRuntimeToolCapabilityMap(snapshot: RuntimePromptSnapshot): string 
 
   if (hasRuntimeTool(snapshot, 'bash') || hasRuntimeToolCategory(snapshot, 'system-control')) {
     lines.push(
-      '4) system workspace：System 与 Workspace、Browser 是并列工作空间；未传 cwd 时默认在系统工作区/host sandbox 根目录运行。只有工作重心切到项目时才切换 Workspace；需要跨区执行时优先派发子 Agent，或先切换工作重心。设置 cwd、timeout、maxOutputChars 等预算；长输出先摘要/分页，退出码、stderr 和验证目标要写入证据，再决定重试或修复。'
+      snapshot.agentSurfaceId === 'workbench-ai'
+        ? '4) system workspace：System 与 Workspace、Browser 是并列工作空间；未传 cwd 时默认在系统工作区/host sandbox 根目录运行。需要跨区时调用 workbench_switch_workspace 切换当前唯一身份。设置 cwd、timeout、maxOutputChars 等预算；长输出先摘要/分页，退出码、stderr 和验证目标要写入证据，再决定重试或修复。'
+        : '4) system workspace：System 与 Workspace、Browser 是并列工作空间；未传 cwd 时默认在系统工作区/host sandbox 根目录运行。只有工作重心切到项目时才切换 Workspace；需要跨区执行时优先派发子 Agent，或先切换工作重心。设置 cwd、timeout、maxOutputChars 等预算；长输出先摘要/分页，退出码、stderr 和验证目标要写入证据，再决定重试或修复。'
     )
   }
 

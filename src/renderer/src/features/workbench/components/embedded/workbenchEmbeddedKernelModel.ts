@@ -1,5 +1,6 @@
-import type { WorkbenchLanguageServiceDiagnostic } from '@velaros/core/types'
+import type { BrowserElementSelection, WorkbenchLanguageServiceDiagnostic } from '@velaros/core/types'
 
+import type { ChatBrowserWorkspaceSurfaceModel } from '@hooks/chat/browser/useChatBrowserWorkspaceSurface'
 import type { TopToolbarProps } from '@/features/workbench/components/chrome/TopToolbar'
 import type {
   WorkbenchEditorPanelDiffProps,
@@ -13,6 +14,7 @@ import type {
   WorkbenchFilePanelTreeProps,
 } from '@/features/workbench/components/files/FilePanel'
 import type { CommitPanelProps } from '@/features/workbench/components/git/CommitPanel'
+import type { WorkbenchDebugTab } from '@/features/workbench/hooks/useWorkbenchEditorNavigationState'
 import type { WorkbenchGitDecorationMap } from '@/features/workbench/models/git/workbenchGitModel'
 import type { WorkbenchProject } from '@/features/workbench/models/project/workbenchProjects'
 import type { WorkbenchThemeId } from '@/features/workbench/models/settings/workbenchPreferences'
@@ -60,6 +62,26 @@ export type WorkbenchEmbeddedChangesPanelModel =
   | WorkbenchEmbeddedCommitPanelModel
   | WorkbenchEmbeddedSessionChangesPanelModel
 
+/** 编辑区内置 webview 调试选项卡的原始数据，JSX 由 kernel 组件构建。 */
+export interface WorkbenchEmbeddedDebugTabsModel {
+  tabs: WorkbenchDebugTab[]
+  activeTabId: Nullable<string>
+  onSelect: (id: string) => void
+  onClose: (id: string) => void
+  onNavigate: (id: string, url: string, title?: string) => void
+  agentBrowser?: LooseOptional<{
+    id: string
+    sessionId: string
+    title: string
+    visible: boolean
+    active: boolean
+    browserSurface: ChatBrowserWorkspaceSurfaceModel
+    onSelect: () => void
+    onClose: () => void
+    onPicked: (selection: BrowserElementSelection) => void
+  }>
+}
+
 export interface WorkbenchEmbeddedEditorPanelModel {
   chrome: TopToolbarProps
   showTopBar?: boolean
@@ -71,6 +93,7 @@ export interface WorkbenchEmbeddedEditorPanelModel {
   isSelectedFileDiagnosticsPending: boolean
   tabs: WorkbenchEditorPanelTabsProps
   diff: WorkbenchEditorPanelDiffProps
+  debug: WorkbenchEmbeddedDebugTabsModel
   workspace: WorkbenchEditorPanelWorkspaceProps
 }
 

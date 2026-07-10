@@ -206,7 +206,8 @@ export function CodeInsightPanel({
                         >
                           {problemSeverityIcon(problem)}
                           <span className={styles.problemItemMessage}>
-                            {formatWorkbenchProblemDisplayMessage(problem)}
+                            {formatWorkbenchProblemDisplayMessage(problem) ||
+                              problemKindLabel(problem.kind)}
                           </span>
                           <span className={styles.problemItemLine}>:{problem.line}</span>
                         </button>

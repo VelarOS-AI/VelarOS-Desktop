@@ -12,6 +12,7 @@ import type {
   BrowserNavigationHistoryRestore,
   BrowserPageNavigationOptions,
   BrowserPageNavigationResult,
+  BrowserPagePreviewFrame,
   BrowserPageWindowState,
   BrowserRecipeSkeletonPreview,
   BrowserScreenshotArtifact,
@@ -53,6 +54,7 @@ import type {
   ChatTranslateThinkingResponse,
   ChatUpdateGoalLifecycleRequest,
   ChatUpdateGoalLifecycleResponse,
+  ChatWorkspaceCrewBrowserPreviewRequest,
   ChatWorkspaceCrewDebugSnapshotChangedEvent,
   ChatWorkspaceCrewDebugSnapshotRequest,
   ChatWorkspaceCrewEnvelopeRetryRequest,
@@ -152,6 +154,8 @@ import type {
   SystemWorkspaceGitDiffResult,
   SystemWorkspaceGitFileActionRequest,
   SystemWorkspaceGitFileActionResult,
+  SystemWorkspaceGitFileAtCommitRequest,
+  SystemWorkspaceGitFileAtCommitResult,
   SystemWorkspaceGitInitializeRepositoryResult,
   SystemWorkspaceGitLineStatsSnapshot,
   SystemWorkspaceGitLogRequest,
@@ -298,6 +302,9 @@ export interface RendererIpcMethodTable {
   getWorkspaceCrewDebugSnapshot: (
     request: ChatWorkspaceCrewDebugSnapshotRequest
   ) => Promise<Result<Nullable<Record<string, unknown>>>>
+  captureWorkspaceCrewBrowserPreview: (
+    request: ChatWorkspaceCrewBrowserPreviewRequest
+  ) => Promise<Result<BrowserPagePreviewFrame>>
   onWorkspaceCrewDebugSnapshotChanged: (
     cb: (event: ChatWorkspaceCrewDebugSnapshotChangedEvent) => void
   ) => () => void
@@ -700,6 +707,10 @@ export interface RendererIpcMethodTable {
     sessionId: string,
     options?: Omit<SystemWorkspaceGitDiffRequest, 'sessionId'>
   ) => Promise<Result<SystemWorkspaceGitDiffResult>>
+  getWorkspaceGitFileAtCommit: (
+    sessionId: string,
+    options: Omit<SystemWorkspaceGitFileAtCommitRequest, 'sessionId'>
+  ) => Promise<Result<SystemWorkspaceGitFileAtCommitResult>>
   getWorkspaceGitLog: (
     sessionId: string,
     options?: Omit<SystemWorkspaceGitLogRequest, 'sessionId'>
@@ -775,6 +786,7 @@ export interface RendererIpcApi {
     | 'getChatContextRetrievalIndexDiagnostics'
     | 'getWorkspaceCrewPresenceSnapshot'
     | 'getWorkspaceCrewDebugSnapshot'
+    | 'captureWorkspaceCrewBrowserPreview'
     | 'onWorkspaceCrewDebugSnapshotChanged'
     | 'cancelWorkspaceCrewInstance'
     | 'retryWorkspaceCrewEnvelope'
@@ -894,6 +906,7 @@ export interface RendererIpcApi {
     | 'getWorkspaceGitLineStats'
     | 'getWorkspaceGitSummaryAtPath'
     | 'getWorkspaceGitDiff'
+    | 'getWorkspaceGitFileAtCommit'
     | 'getWorkspaceGitLog'
     | 'commitWorkspaceGitChanges'
     | 'createWorkspaceGitBranch'

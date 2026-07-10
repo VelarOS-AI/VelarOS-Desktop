@@ -1,0 +1,141 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+
+import { Result } from '@velaros/core/result'
+import type { AppLocale } from '@velaros/core/types'
+
+import { formatWorkbenchGitCommitDate } from '@/features/workbench/models/git/changesPanel.model'
+import { rendererIpc } from '@/ipc'
+
+export type WorkbenchFileHistoryMode = 'local' | 'git'
+
+const GIT_HISTORY_COMMIT_LIMIT = 60
+
+export interface WorkbenchFileHistoryRecord {
+  id: string
+  /** 主标题：本地=快照时间，git=提交主题。 */
+  title: string
+  /** 次要信息：git 作者。 */
+  subtitle?: LooseOptional<string>
+  /** 尾部元信息：git 相对时间。 */
+  meta?: LooseOptional<string>
+}
+
+export interface WorkbenchFileHistorySource {
+  records: WorkbenchFileHistoryRecord[]
+  isLoadingList: boolean
+  listError: Nullable<string>
+  /** 按 id 读取该版本文件的完整内容（本地=快照，git=`git show sha:path`）。 */
+  loadContent: (id: string) => Promise<string>
+}
+
+/**
+ * 本地历史与 Git 历史的统一数据源：两种模式产出同一套 records + loadContent，
+ * 让面板对「时间线 / 内容 / 差异 / 搜索」走同一条渲染路径。
+ */
+export function useWorkbenchFileHistory({
+  mode,
+  sessionId,
+  projectRoot,
+  path,
+  locale,
+  enabled,
+}: {
+  mode: WorkbenchFileHistoryMode
+  sessionId: Nullable<string>
+  projectRoot: string
+  path: Nullable<string>
+  locale: AppLocale
+  enabled: boolean
+}): WorkbenchFileHistorySource {
+  const [records, setRecords] = useState<WorkbenchFileHistoryRecord[]>([])
+  const [isLoadingList, setIsLoadingList] = useState(false)
+  const [listError, setListError] = useState<Nullable<string>>(null)
+  const generationRef = useRef(0)
+
+  const gitReady = mode === 'git' ? !!sessionId : true
+
+  useEffect(() => {
+    if (!enabled || !path || !gitReady) {
+      setRecords([])
+      setListError(null)
+      return
+    }
+
+    const generation = ++generationRef.current
+    setIsLoadingList(true)
+    setListError(null)
+
+    void (async () => {
+      try {
+        const nextRecords =
+          mode === 'local'
+            ? await loadLocalRecords(projectRoot, path, locale)
+            : await loadGitRecords(sessionId as string, path, locale)
+        if (generation !== generationRef.current) return
+        setRecords(nextRecords)
+      } catch (error) {
+        if (generation !== generationRef.current) return
+        setRecords([])
+        setListError(AppError.getMessage(error))
+      } finally {
+        if (generation === generationRef.current) setIsLoadingList(false)
+      }
+    })()
+  }, [enabled, gitReady, locale, mode, path, projectRoot, sessionId])
+
+  const loadContent = useCallback(
+    async (id: string): Promise<string> => {
+      if (!path) return ''
+      if (mode === 'local') {
+        const result = Result.unwrap(
+          await rendererIpc.workbench.readWorkbenchLocalHistorySnapshot({ projectRoot, path, id })
+        )
+        return result.content
+      }
+      const result = Result.unwrap(
+        await rendererIpc.workspace.getWorkspaceGitFileAtCommit(sessionId as string, {
+          rootPath: projectRoot,
+          commitSha: id,
+          path,
+        })
+      )
+      return result.content
+    },
+    [mode, path, projectRoot, sessionId]
+  )
+
+  return { records, isLoadingList, listError, loadContent }
+}
+
+async function loadLocalRecords(
+  projectRoot: string,
+  path: string,
+  locale: AppLocale
+): Promise<WorkbenchFileHistoryRecord[]> {
+  const result = Result.unwrap(
+    await rendererIpc.workbench.listWorkbenchLocalHistory({ projectRoot, path })
+  )
+  return result.entries.map((entry) => ({
+    id: entry.id,
+    title: new Date(entry.savedAt).toLocaleString(locale),
+  }))
+}
+
+async function loadGitRecords(
+  sessionId: string,
+  path: string,
+  locale: AppLocale
+): Promise<WorkbenchFileHistoryRecord[]> {
+  const result = Result.unwrap(
+    await rendererIpc.workspace.getWorkspaceGitLog(sessionId, {
+      path,
+      limit: GIT_HISTORY_COMMIT_LIMIT,
+    })
+  )
+  return result.commits.map((commit) => ({
+    id: commit.sha,
+    title: commit.subject,
+    subtitle: commit.authorName,
+    meta: formatWorkbenchGitCommitDate(locale, commit),
+  }))
+}

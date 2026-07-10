@@ -96,6 +96,10 @@ const DefaultToolMetadataByName = Object.fromEntries([
   // tool_read 与 tool_map/tool_replace 同级常驻：它是读取 skill 正文的入口，也是技能索引的显示开关。
   metadataEntry('tool_read', toolSpaceMethodMetadata(5, 'tool-read')),
   metadataEntry('tool_replace', toolSpaceMethodMetadata(6, 'tool-replace')),
+  metadataEntry('workbench_switch_workspace', {
+    exposure: residentToolExposure(8),
+    render: { leadingKind: 'workspace-roots' },
+  }),
   metadataEntry('show_user_action_cards', {
     exposure: residentToolExposure(10, CompactAndLargerExposureProfiles),
     render: {

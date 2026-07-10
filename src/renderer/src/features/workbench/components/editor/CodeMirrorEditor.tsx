@@ -66,8 +66,10 @@ import type { WorkbenchLanguageServiceFileEdit } from '@velaros/core/types'
 import { useLatest, useTimerScope } from '@hooks/generic'
 import { useBlockWheelScroll } from '@hooks/ui/useBlockWheelScroll'
 import { useDismissOnWindowInteract } from '@hooks/ui/useDismissOnWindowInteract'
-import { FileGitHistoryPanel } from '@/features/workbench/components/editor/FileGitHistoryPanel'
-import { FileLocalHistoryPanel } from '@/features/workbench/components/editor/FileLocalHistoryPanel'
+import {
+  type FileHistoryMode,
+  FileHistoryPanel,
+} from '@/features/workbench/components/editor/FileHistoryPanel'
 import {
   addWorkbenchCommentAnchorEffect,
   anchorFromLineRange,
@@ -1021,8 +1023,7 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
       [workbenchTheme]
     )
     const [contextMenu, setContextMenu] = useState<Nullable<EditorContextMenuState>>(null)
-    const [isGitHistoryOpen, setIsGitHistoryOpen] = useState(false)
-    const [isLocalHistoryOpen, setIsLocalHistoryOpen] = useState(false)
+    const [historyMode, setHistoryMode] = useState<Nullable<FileHistoryMode>>(null)
     const [renamePopup, setRenamePopup] = useState<
       Nullable<{ identifier: WorkbenchIdentifierRange; left: number; top: number }>
     >(null)
@@ -1059,19 +1060,19 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
 
     const openGitHistory = (): void => {
       setContextMenu(null)
-      setIsGitHistoryOpen(true)
+      setHistoryMode('git')
     }
 
     const openLocalHistory = (): void => {
       setContextMenu(null)
-      setIsLocalHistoryOpen(true)
+      setHistoryMode('local')
     }
 
     const restoreLocalHistorySnapshot = (content: string): void => {
       const view = viewRef.current
       if (!view || view.state.facet(EditorState.readOnly)) return
 
-      setIsLocalHistoryOpen(false)
+      setHistoryMode(null)
       view.dispatch({
         changes: { from: 0, to: view.state.doc.length, insert: content },
       })
@@ -1759,6 +1760,20 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
           ...workbenchCodeMirrorBaseExtensions,
           tooltips({
             parent: toOptional(container),
+            // The container clips with overflow:hidden, but CodeMirror defaults its
+            // available space to the whole window and lets tooltips grow rightward off
+            // the pane. Constrain the space to the editor rect so tooltips near the
+            // right edge shift left to stay inside instead of being clipped.
+            tooltipSpace: () => {
+              const rect = container.getBoundingClientRect()
+              const margin = 8
+              return {
+                top: rect.top + margin,
+                left: rect.left + margin,
+                bottom: rect.bottom - margin,
+                right: rect.right - margin,
+              }
+            },
           }),
           syntaxThemeCompartment.of(getWorkbenchCodeMirrorTheme(workbenchTheme)),
           autocompleteThemeCompartment.of(autocompleteTheme),
@@ -2021,20 +2036,16 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
             </button>
           </div>
         )}
-        {!!(isGitHistoryOpen && path) && (
-          <FileGitHistoryPanel
+        {!!(historyMode && path) && (
+          <FileHistoryPanel
             sessionId={sessionId ?? null}
             projectRoot={projectRoot}
             path={path}
-            onClose={() => setIsGitHistoryOpen(false)}
-          />
-        )}
-        {!!(isLocalHistoryOpen && path) && (
-          <FileLocalHistoryPanel
-            projectRoot={projectRoot}
-            path={path}
+            workbenchTheme={workbenchTheme}
+            initialMode={historyMode}
+            currentContent={viewRef.current?.state.doc.toString() ?? value}
             onRestore={restoreLocalHistorySnapshot}
-            onClose={() => setIsLocalHistoryOpen(false)}
+            onClose={() => setHistoryMode(null)}
           />
         )}
         {!!renamePopup && (

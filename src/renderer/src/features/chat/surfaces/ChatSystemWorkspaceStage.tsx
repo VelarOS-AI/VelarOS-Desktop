@@ -33,8 +33,11 @@ const noopAsync = async (): Promise<void> => undefined
 const EmptyTopRunControl: WorkbenchTopRunControl = {
   activeCommand: '',
   options: [],
+  isConfigured: false,
+  configuredCommand: '',
+  isActiveRunning: false,
   run: noop,
-  setSelectedCommand: noop,
+  configureCommand: noop,
 }
 
 const SystemWorkspaceEditorChrome: TopToolbarProps = {
@@ -187,6 +190,7 @@ export function ChatSystemWorkspaceStage({
               onCloseOtherOpenFiles: noop,
               onCloseAllOpenFiles: noop,
               onCloseUnmodifiedOpenFiles: noop,
+              onReorderOpenTabs: noop,
             }}
             diff={{
               diffSessionId: sessionId,

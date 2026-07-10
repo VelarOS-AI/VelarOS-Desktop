@@ -1,5 +1,6 @@
 import { getToolCategoriesForPromptFeatures } from '@velaros/core/constants/promptFeatures'
 import {
+  AllToolCategories,
   DefaultResidentToolCategories,
 } from '@velaros/core/constants/toolCategories'
 import {
@@ -43,6 +44,10 @@ interface AgentSurfaceToolPolicy {
   includeMemoryWhenAutoEnabled: boolean
   includePromptFeatureCategories: boolean
   restoreApprovedCategories: boolean
+  /** 允许同一主 Agent 执行在互斥工作区身份之间切换。 */
+  allowRuntimeWorkspaceSwitching?: boolean
+  /** 仅对当前 surface 隐藏的工具名。 */
+  hiddenToolNames?: readonly string[]
 }
 
 interface AgentSurfaceContextPolicy {
@@ -169,27 +174,23 @@ const AgentSurfaceProfiles: Record<AgentSurfaceId, AgentSurfaceProfile> = {
     defaultPromptProfile: 'workbench-coding',
     toolPolicy: {
       baseCategories: ['general', ...WorkspaceBundleMemberIds, 'code-intelligence', 'memory'],
-      allowedCategories: [
-        'general',
-        ...WorkspaceBundleMemberIds,
-        'code-intelligence',
-        'memory',
-        'knowledge',
-      ],
+      allowedCategories: AllToolCategories,
       includeWorkspaceBundleWhenActive: false,
       includeMemoryWhenAutoEnabled: false,
-      includePromptFeatureCategories: false,
+      includePromptFeatureCategories: true,
       restoreApprovedCategories: true,
+      allowRuntimeWorkspaceSwitching: true,
+      hiddenToolNames: ['dispatch_agent'],
     },
     contextPolicy: {
       collectors: ['workbench-project'],
       includeCodingSignals: true,
       includeWorkspaceSignals: true,
-      includeBrowserSignals: false,
+      includeBrowserSignals: true,
     },
     memoryPolicy: ChatLikeMemoryPolicy,
     unsupportedBehavior: {
-      message: '当前 Workbench AI 场景只支持当前项目内的理解、编辑、运行和验证。',
+      message: '当前 Workbench AI 可在互斥的项目、系统与浏览器工作区身份间切换。',
     },
   },
   'browser-control': {

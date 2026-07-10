@@ -506,6 +506,12 @@ export interface ChatWorkspaceCrewDebugSnapshotRequest {
     sessionId: string;
     selectedScope?: LooseOptional<ChatWorkspaceCrewDebugScope>;
 }
+export interface ChatWorkspaceCrewBrowserPreviewRequest {
+    sessionId: string;
+    instanceId: string;
+    maxWidth?: number;
+    quality?: number;
+}
 export interface ChatWorkspaceCrewDebugSnapshotChangedEvent {
     sessionId: string;
     eventId: string;

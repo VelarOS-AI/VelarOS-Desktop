@@ -176,6 +176,7 @@ export function buildStandaloneWorkbenchEmbeddedKernelModel(
         onCloseOtherOpenFiles: workbench.closeOtherOpenFiles,
         onCloseAllOpenFiles: workbench.closeAllOpenFiles,
         onCloseUnmodifiedOpenFiles: workbench.closeUnmodifiedOpenFiles,
+        onReorderOpenTabs: workbench.reorderOpenTabs,
       },
       diff: {
         diffSessionId: gitState.sessionId,
@@ -201,6 +202,31 @@ export function buildStandaloneWorkbenchEmbeddedKernelModel(
           : null,
         onCloseDiffTab: editorNavigation.closeDiff,
       },
+      debug: {
+        tabs: editorNavigation.debug.tabs,
+        activeTabId: editorNavigation.debug.activeTabId,
+        onSelect: editorNavigation.debug.selectTab,
+        onClose: editorNavigation.debug.closeTab,
+        onNavigate: editorNavigation.debug.navigateTab,
+        agentBrowser: model.agentBrowser.browserSurface.browserContext
+            ? {
+                id:
+                  editorNavigation.debug.agentBrowser.tabId ??
+                  `agent-browser:${model.agentBrowser.sessionId}`,
+                sessionId: model.agentBrowser.sessionId,
+                title: model.agentBrowser.browserSurface.stage.addressLabel,
+                visible: !!editorNavigation.debug.agentBrowser.tabId,
+                active:
+                  editorNavigation.debug.activeTabId ===
+                  editorNavigation.debug.agentBrowser.tabId,
+                browserSurface: model.agentBrowser.browserSurface,
+                onSelect: () =>
+                  editorNavigation.debug.agentBrowser.open(model.agentBrowser.sessionId),
+                onClose: editorNavigation.debug.agentBrowser.close,
+                onPicked: model.actions.handleWorkbenchBrowserElementPicked,
+              }
+            : null,
+      },
       workspace: {
         onRevertSelectedFile: workbench.revertSelectedFile,
         onSaveSelectedFile: () => void workbench.saveSelectedFile(),
@@ -220,7 +246,9 @@ export function buildStandaloneWorkbenchEmbeddedKernelModel(
         packageManager: inferPackageManagerCommand(workbench.rootEntries),
         onRunPackageScript: (command) => {
           model.surface.openBottomTool('run')
-          void workbench.runCommand(command)
+          // 走可交互的运行卡（PTY），而不是只读一次性 runner；顺带记为「上次运行」，
+          // 让侧边栏 ▶ 记住并可右键切换。
+          void workbench.launchRunSession(command)
         },
         onOpenQuickOpen: model.surface.openQuickOpen,
         onToggleGitTool: () => model.surface.openBottomTool('git'),

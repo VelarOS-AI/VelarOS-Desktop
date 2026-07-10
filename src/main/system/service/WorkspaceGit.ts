@@ -17,6 +17,8 @@ import type {
   SystemWorkspaceGitDiffResult,
   SystemWorkspaceGitFileActionRequest,
   SystemWorkspaceGitFileActionResult,
+  SystemWorkspaceGitFileAtCommitRequest,
+  SystemWorkspaceGitFileAtCommitResult,
   SystemWorkspaceGitInitializeRepositoryResult,
   SystemWorkspaceGitLineStatsSnapshot,
   SystemWorkspaceGitLogRequest,
@@ -314,6 +316,27 @@ class WorkspaceGitService {
       rootPath: activeRoot.path,
       ...diff,
     }
+  }
+
+  /** 读取某个提交下单个文件的完整内容。 */
+  public async getWorkspaceGitFileAtCommit(
+    request: SystemWorkspaceGitFileAtCommitRequest
+  ): Promise<SystemWorkspaceGitFileAtCommitResult> {
+    const rootPath = request.rootPath?.trim() ?? ''
+    const activeRoot = rootPath
+      ? this.getProjectWorkspaceRootAtPath(rootPath, '当前没有可查看的 Git 工作区。')
+      : this.getActiveProjectWorkspaceRoot(request.sessionId, '当前没有可查看的 Git 工作区。')
+    const loadContent = () =>
+      this.workspaceDomainService.getGitFileAtCommit(request.commitSha, request.path)
+    const content = rootPath
+      ? await this.workspaceRootService.runWithRootOverride(
+          request.sessionId,
+          activeRoot.path,
+          loadContent
+        )
+      : await this.workspaceRootService.runWithSessionContext(request.sessionId, loadContent)
+
+    return { rootPath: activeRoot.path, content }
   }
 
   /** 获取当前活动工作区提交历史。 */

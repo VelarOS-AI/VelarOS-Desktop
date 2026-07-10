@@ -1,3 +1,5 @@
+import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
+
 import type { SystemDomainService } from '../../system/domain/Service'
 import type { SystemNotificationService } from '../../system/notifications/SystemNotificationService'
 import type { ToolContext } from '../../tools/ToolTypes'
@@ -18,8 +20,29 @@ class SystemToolContext {
   /** 构建暴露给工具层的系统 API，并自动绑定当前会话。 */
   public buildSystem(args: BuildSystemToolContextArgs): ToolContext['system'] {
     const { abortSignal, sessionId, systemDomainService } = args
+    const getOverview = (): ReturnType<SystemDomainService['getOverview']> => {
+      const overview = systemDomainService.getOverview(sessionId)
+      const activeSpace = args.codingSession?.getActiveWorkspaceSpace()
+
+      if (!activeSpace) return overview
+
+      return {
+        ...overview,
+        activeWorkspaceRoot:
+          activeSpace === WorkspaceSpaceKind.Project ? overview.activeWorkspaceRoot : null,
+        browserSiteContext:
+          activeSpace === WorkspaceSpaceKind.Browser ? overview.browserSiteContext : null,
+        workspaceRoots:
+          activeSpace === WorkspaceSpaceKind.Project
+            ? overview.workspaceRoots
+            : overview.workspaceRoots.map((root) =>
+                root.active ? { ...root, active: false } : root
+              ),
+      }
+    }
+
     return {
-      getOverview: () => systemDomainService.getOverview(sessionId),
+      getOverview,
       inspectEnvironment: (commands?: string[]) =>
         systemDomainService.inspectEnvironment(sessionId, commands),
       globalSearch: (options, searchAbortSignal) =>
@@ -43,7 +66,7 @@ class SystemToolContext {
         systemDomainService.listBackgroundTasks({ ...options, sessionId }),
       terminateBackgroundTask: (request) =>
         systemDomainService.terminateBackgroundTask({ ...request, sessionId }),
-      listWorkspaceRoots: () => systemDomainService.listWorkspaceRoots(sessionId),
+      listWorkspaceRoots: () => getOverview().workspaceRoots,
       // 只添加 root，不自动激活/切换工作区，也不切换工具模式：激活只走「申请整体切换」
       // （需用户批准）或用户手动切换。模型若要在项目里干活，应派项目子 agent 或申请切换。
       addWorkspaceRoot: (path: string) =>

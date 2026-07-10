@@ -1,3 +1,5 @@
+import { structuredPatch } from 'diff'
+
 export type WorkbenchGitDiffLineKind = 'meta' | 'hunk' | 'addition' | 'deletion' | 'context'
 
 export interface WorkbenchGitDiffLine {
@@ -123,6 +125,30 @@ export function buildWorkbenchUnifiedDiffRows(
         }
       }
     })
+}
+
+/**
+ * 由两段内容（旧=历史快照，新=当前版本）生成统一 diff 行，复用与 Git 历史相同的渲染。
+ * 采用 `diff` 包的 `structuredPatch`（真正的多 hunk Myers diff，与 `git diff` 行为一致）。
+ */
+export function buildWorkbenchContentDiffRows(
+  path: string,
+  oldContent: string,
+  newContent: string,
+  maxLines = DefaultMaxDiffLines
+): WorkbenchUnifiedDiffRow[] {
+  if (oldContent === newContent) return []
+
+  const patch = structuredPatch(path, path, oldContent, newContent, '', '', { context: 3 })
+  if (!patch.hunks.length) return []
+
+  const lines: string[] = []
+  for (const hunk of patch.hunks) {
+    lines.push(`@@ -${hunk.oldStart},${hunk.oldLines} +${hunk.newStart},${hunk.newLines} @@`)
+    for (const line of hunk.lines) lines.push(line)
+  }
+
+  return buildWorkbenchUnifiedDiffRows(lines.join('\n'), maxLines)
 }
 
 export function buildWorkbenchUntrackedPreviewDiff(content: string): string {

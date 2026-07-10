@@ -14,6 +14,7 @@ import {
 } from '@velaros/core/constants/workspaceSpaces'
 import { AppError } from '@velaros/core/error'
 import type {
+  BrowserPagePreviewFrame,
   BrowserSiteContext,
   ChatWorkspaceCrewDebugSnapshotChangedEvent,
   ToolCategoryId,
@@ -202,6 +203,39 @@ class WorkspaceCrewCoordinator {
         ],
       },
     }
+  }
+
+  /** 校验 Crew 实例所有权后，捕获该后台 browser lane 的非持久化预览帧。 */
+  public captureBrowserPreview(
+    parentCrewSessionId: string,
+    instanceId: string,
+    options: { maxWidth?: number; quality?: number } = {}
+  ): Promise<BrowserPagePreviewFrame> {
+    const runtime = this.crewRuntimes.get(parentCrewSessionId)
+    const instance = runtime?.registry.getInstance(instanceId)
+    if (
+      !instance ||
+      instance.parentCrewSessionId !== parentCrewSessionId ||
+      instance.spaceKind !== WorkspaceSpaceKind.Browser
+    ) {
+      throw new AppError('NOT_FOUND', '浏览器工作区子 Agent 不可用。')
+    }
+
+    const browserContext = this.options.workspaceRootService.getBrowserSiteContext(
+      instance.laneSourceSessionId
+    )
+    if (!browserContext) {
+      throw new AppError('NOT_FOUND', '浏览器工作区子 Agent 尚未进入站点。')
+    }
+
+    const capturePreviewFrame = this.options.browserRuntime.capturePreviewFrame?.bind(
+      this.options.browserRuntime
+    )
+    if (!capturePreviewFrame) {
+      throw new AppError('INTERNAL', '浏览器运行时不支持后台页面预览。')
+    }
+
+    return capturePreviewFrame(instance.laneSourceSessionId, browserContext, options)
   }
 
   /**
@@ -457,6 +491,9 @@ class WorkspaceCrewCoordinator {
         toolSurfaceProfile: args.config.toolSurfaceProfile,
         runProfile: args.config.runProfile,
         activeToolCategories: enabledToolCategories,
+        activeWorkspaceSpace: browserTarget
+          ? WorkspaceSpaceKind.Browser
+          : WorkspaceSpaceKind.Project,
       }
     )
     const targetConfig: AgentConfig = {

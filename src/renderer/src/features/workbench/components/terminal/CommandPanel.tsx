@@ -2,12 +2,11 @@ import { type ReactElement, useEffect, useRef } from 'react'
 import { CaretDownIcon, CaretUpIcon, GitBranchIcon } from '@phosphor-icons/react'
 
 import { Button } from '@velaros/ui/primitives/buttons/Button'
-import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
-import { ScrollArea } from '@velaros/ui/primitives/layout/ScrollArea'
 
 import { useTimerScope } from '@hooks/generic'
-import { WorkbenchConsoleOutputLine } from '@/features/workbench/components/terminal/WorkbenchConsoleOutputLine'
 import {
+  WorkbenchRunToolHeader,
+  WorkbenchRunToolPane,
   WorkbenchTerminalToolHeader,
   WorkbenchTerminalToolPane,
 } from '@/features/workbench/components/terminal/WorkbenchTerminalToolChrome'
@@ -34,11 +33,20 @@ interface CommandPanelProps {
   onTerminalInputChange: (sessionId: string, input: string) => void
   onRunTerminalInput: (sessionId: string) => void
   onCloseTerminalSession: (sessionId: string) => void
+  onActiveRunSessionChange: (sessionId: string) => void
+  onCloseRunSession: (sessionId: string) => void
+  onRestartRunSession: (sessionId: string) => void
+  onStopRunSession: (sessionId: string) => void
+  onClearRunSession: (sessionId: string) => void
+  onRunInputChange: (sessionId: string, input: string) => void
+  onSubmitRunInput: (sessionId: string) => void
+  onInterruptRunSession: (sessionId: string) => void
+  onOpenConsoleLink?: (url: string) => void
 }
 
 export function CommandPanel({
   activeTool,
-  workbenchRun: { runOutputLines, commandHistory, runConfigurations, projectFiles },
+  workbenchRun: { runSessions, activeRunSessionId, commandHistory, runConfigurations, projectFiles },
   workbenchTerminal: { terminalSessions, activeTerminalSessionId },
   isCollapsed,
   gitPanel,
@@ -49,6 +57,15 @@ export function CommandPanel({
   onTerminalInputChange,
   onRunTerminalInput,
   onCloseTerminalSession,
+  onActiveRunSessionChange,
+  onCloseRunSession,
+  onRestartRunSession,
+  onStopRunSession,
+  onClearRunSession,
+  onRunInputChange,
+  onSubmitRunInput,
+  onInterruptRunSession,
+  onOpenConsoleLink,
 }: CommandPanelProps): ReactElement {
   const { t } = useI18n()
   const timers = useTimerScope('CommandPanel')
@@ -57,6 +74,8 @@ export function CommandPanel({
   const activeTerminalSession =
     terminalSessions.find((session) => session.id === activeTerminalSessionId) ??
     terminalSessions[0]
+  const activeRunSession =
+    runSessions.find((session) => session.id === activeRunSessionId) ?? runSessions[0]
 
   useEffect(() => {
     if (activeTool !== 'run') return
@@ -70,7 +89,7 @@ export function CommandPanel({
       },
       { label: 'workbench.runOutput.scrollToBottom' }
     )
-  }, [runOutputLines.length, activeTool, timers])
+  }, [activeRunSession?.lines.length, activeTool, timers])
 
   useEffect(() => {
     if (activeTool !== 'terminal') return
@@ -106,6 +125,18 @@ export function CommandPanel({
             onCreateTerminalSession={onCreateTerminalSession}
             onActiveTerminalSessionChange={onActiveTerminalSessionChange}
             onCloseTerminalSession={onCloseTerminalSession}
+            onToggleCollapsed={onToggleCollapsed}
+          />
+        ) : activeTool === 'run' && runSessions.length ? (
+          <WorkbenchRunToolHeader
+            runSessions={runSessions}
+            activeRunSessionId={activeRunSessionId}
+            isCollapsed={isCollapsed}
+            onActiveRunSessionChange={onActiveRunSessionChange}
+            onCloseRunSession={onCloseRunSession}
+            onRestartRunSession={onRestartRunSession}
+            onStopRunSession={onStopRunSession}
+            onClearRunSession={onClearRunSession}
             onToggleCollapsed={onToggleCollapsed}
           />
         ) : (
@@ -152,32 +183,15 @@ export function CommandPanel({
           <>
             <div className={styles.bottomToolBody}>
               {activeTool === 'run' && (
-                <div className={styles.runToolPane}>
-                  <ScrollArea ref={runOutputRef} className={styles.commandOutputScroll}>
-                    {runOutputLines.length ? (
-                      <div className={styles.commandOutput}>
-                        {runOutputLines.map((line) => (
-                          <WorkbenchConsoleOutputLine
-                            key={line.id}
-                            text={line.text}
-                            stream={line.stream}
-                            className={
-                              line.stream === 'stderr'
-                                ? styles.commandStderr
-                                : line.stream === 'system'
-                                  ? styles.commandSystem
-                                  : styles.commandStdout
-                            }
-                          />
-                        ))}
-                      </div>
-                    ) : (
-                      <Paragraph spacing="none" className={styles.commandEmpty}>
-                        {t('workbench.aiTerminalEmpty')}
-                      </Paragraph>
-                    )}
-                  </ScrollArea>
-                </div>
+                <WorkbenchRunToolPane
+                  runSessions={runSessions}
+                  activeRunSessionId={activeRunSessionId}
+                  outputRef={runOutputRef}
+                  onRunInputChange={onRunInputChange}
+                  onSubmitRunInput={onSubmitRunInput}
+                  onInterruptRunSession={onInterruptRunSession}
+                  onOpenLink={onOpenConsoleLink}
+                />
               )}
 
               {activeTool === 'problems' && (
@@ -194,6 +208,7 @@ export function CommandPanel({
                   outputRef={terminalOutputRef}
                   onTerminalInputChange={onTerminalInputChange}
                   onRunTerminalInput={onRunTerminalInput}
+                  onOpenLink={onOpenConsoleLink}
                 />
               )}
 

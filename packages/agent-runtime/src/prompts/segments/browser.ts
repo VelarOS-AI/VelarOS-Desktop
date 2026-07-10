@@ -43,10 +43,19 @@ export function createBrowserRuntimePromptSegments(
 
         switch (hint.action) {
           case 'request-browser-plugin':
-            lines.push(
-              '- 需要检查网页时以内部浏览器为目标；浏览器是独立工作区，当前工作区不直接暴露浏览器工具。',
-              '- 用 dispatch_agent(target:{kind:"browser"}) 派浏览器子 agent 去目标网站执行（侧边栏后台，无需用户批准）：进入后第一步 enter_browser_site，再 inspect/screenshot/受控页面动作。系统不支持 agent 主动切换工作区，需要用户操作浏览器工作区请由用户手动切换。'
-            )
+            if (snapshot.agentSurfaceId === 'workbench-ai') {
+              lines.push(
+                '- 需要检查网页时以 Workbench 内部浏览器为目标；浏览器是独立工作区，当前 Project 身份不直接暴露浏览器工具。',
+                hint.targetUrl
+                  ? '- 调用 workbench_switch_workspace(space="browser", url=上方目标网站) 切换当前唯一身份；下一轮再用 inspect/screenshot/受控页面动作。'
+                  : '- 先确认目标 URL，再调用 workbench_switch_workspace(space="browser", url=目标网站) 切换当前唯一身份；下一轮再用浏览器动作。'
+              )
+            } else {
+              lines.push(
+                '- 需要检查网页时以内部浏览器为目标；浏览器是独立工作区，当前工作区不直接暴露浏览器工具。',
+                '- 用 dispatch_agent(target:{kind:"browser"}) 派浏览器子 agent 去目标网站执行（侧边栏后台，无需用户批准）：进入后第一步 enter_browser_site，再 inspect/screenshot/受控页面动作。系统不支持 agent 主动切换工作区，需要用户操作浏览器工作区请由用户手动切换。'
+              )
+            }
             break
           case 'enter-site':
             lines.push(

@@ -68,6 +68,8 @@ import type {
   SystemWorkspaceGitDiffResult,
   SystemWorkspaceGitFileActionRequest,
   SystemWorkspaceGitFileActionResult,
+  SystemWorkspaceGitFileAtCommitRequest,
+  SystemWorkspaceGitFileAtCommitResult,
   SystemWorkspaceGitInitializeRepositoryResult,
   SystemWorkspaceGitLineStatsSnapshot,
   SystemWorkspaceGitLogRequest,
@@ -606,6 +608,15 @@ class SystemIpc extends IpcEndpoint {
       IpcChannel.System_GetWorkspaceGitDiff,
       (event, request: SystemWorkspaceGitDiffRequest): Promise<SystemWorkspaceGitDiffResult> =>
         this.systemService.getWorkspaceGitDiff(withResolvedSystemSession(event, request))
+    )
+
+    this.handleResult(
+      IpcChannel.System_GetWorkspaceGitFileAtCommit,
+      (
+        event,
+        request: SystemWorkspaceGitFileAtCommitRequest
+      ): Promise<SystemWorkspaceGitFileAtCommitResult> =>
+        this.systemService.getWorkspaceGitFileAtCommit(withResolvedSystemSession(event, request))
     )
 
     this.handleResult(

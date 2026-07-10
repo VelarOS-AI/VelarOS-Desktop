@@ -406,6 +406,11 @@ class WorkspaceDomainService {
     return this.gitStore.getDiff(options)
   }
 
+  /** 读取某个提交下单个文件的完整内容。 */
+  public async getGitFileAtCommit(commitSha: string, path: string): Promise<string> {
+    return this.gitStore.showFileAtCommit(commitSha, path)
+  }
+
   /** 对单个 Git 文件执行暂存、取消暂存或还原等操作。 */
   public async performGitFileAction(
     path: string,

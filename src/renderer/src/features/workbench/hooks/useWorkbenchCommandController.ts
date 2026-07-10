@@ -58,6 +58,10 @@ export function useWorkbenchCommandController({
   const [terminalSessions, setTerminalSessions] = useState<WorkbenchTerminalSessionView[]>([])
   const [activeTerminalSessionId, setActiveTerminalSessionId] = useState<Nullable<string>>(null)
   const terminalSessionsRef = useLatest(terminalSessions)
+  const [runSessions, setRunSessions] = useState<WorkbenchTerminalSessionView[]>([])
+  const [activeRunSessionId, setActiveRunSessionId] = useState<Nullable<string>>(null)
+  const [lastLaunchedCommand, setLastLaunchedCommand] = useState('')
+  const runSessionsRef = useLatest(runSessions)
   const activeProjectRef = useLatest(activeProject)
   const runConfigurations = useMemo(
     () =>
@@ -76,12 +80,16 @@ export function useWorkbenchCommandController({
     terminalSessionsRef.current.forEach((session) => {
       void rendererIpc.workbench.stopWorkbenchTerminalSession({ sessionId: session.id })
     })
+    runSessionsRef.current.forEach((session) => {
+      void rendererIpc.workbench.stopWorkbenchTerminalSession({ sessionId: session.id })
+    })
   })
 
   useWorkbenchCommandIpcSubscriptions(
     activeRunIdRef,
     setRunOutputLines,
     setTerminalSessions,
+    setRunSessions,
     setIsRunningCommand
   )
 
@@ -334,6 +342,204 @@ export function useWorkbenchCommandController({
     })
   })
 
+  // ── 运行卡（PTY 支持的运行会话，走终端会话基础设施）─────────────────────────
+
+  const startRunSessionForProject = useMemoizedFn(
+    async (project: WorkbenchProject, command: string, label: string): Promise<void> => {
+      const owningProjectId = project.id
+      const result = Result.unwrap(
+        await rendererIpc.workbench.startWorkbenchTerminalSession({
+          projectRoot: project.rootPath,
+          initialCommand: command,
+        })
+      )
+
+      if (activeProjectRef.current?.id !== owningProjectId) {
+        void rendererIpc.workbench.stopWorkbenchTerminalSession({ sessionId: result.sessionId })
+        return
+      }
+
+      const session: WorkbenchTerminalSessionView = {
+        id: result.sessionId,
+        title: label || command,
+        shell: result.shell,
+        cwd: result.cwd,
+        input: '',
+        isRunning: true,
+        command,
+        lines: [createTerminalLine('input', `$ ${command}\n`)],
+      }
+      setRunSessions((current) => [...current, session])
+      setActiveRunSessionId(result.sessionId)
+    }
+  )
+
+  const launchRunSession = useMemoizedFn(
+    async (commandInput: string, label?: string): Promise<void> => {
+      const project = activeProjectRef.current
+      const command = commandInput.trim()
+      if (!project || !command) return
+
+      // 记住最近一次运行的命令：侧边栏 ▶ 默认指向它，并进入右键切换列表。
+      setLastLaunchedCommand(command)
+
+      try {
+        await startRunSessionForProject(project, command, label?.trim() || command)
+      } catch (error) {
+        const appError = AppError.from(error)
+        messageLatest.current.error({
+          title: tLatest.current('workbench.commandFailed'),
+          description: appError.message,
+        })
+      }
+    }
+  )
+
+  const setRunSessionInput = useMemoizedFn((sessionId: string, input: string): void => {
+    setRunSessions((current) =>
+      current.map((session) => (session.id === sessionId ? { ...session, input } : session))
+    )
+  })
+
+  const writeRunSessionInput = useMemoizedFn(async (sessionId: string): Promise<void> => {
+    const session = runSessionsRef.current.find((candidate) => candidate.id === sessionId)
+    if (!session || !session.isRunning) return
+
+    const value = session.input
+    setRunSessions((current) =>
+      current.map((candidate) =>
+        candidate.id === sessionId
+          ? {
+              ...candidate,
+              input: '',
+              lines: [...candidate.lines, createTerminalLine('input', `${value}\n`)].slice(-500),
+            }
+          : candidate
+      )
+    )
+
+    try {
+      Result.unwrap(
+        await rendererIpc.workbench.writeWorkbenchTerminalInput({
+          sessionId,
+          input: `${value}\n`,
+          raw: true,
+        })
+      )
+    } catch (error) {
+      const appError = AppError.from(error)
+      messageLatest.current.error({
+        title: tLatest.current('workbench.terminalWriteFailed'),
+        description: appError.message,
+      })
+    }
+  })
+
+  const sendRunSessionInterrupt = useMemoizedFn(async (sessionId: string): Promise<void> => {
+    const session = runSessionsRef.current.find((candidate) => candidate.id === sessionId)
+    if (!session || !session.isRunning) return
+
+    setRunSessions((current) =>
+      current.map((candidate) =>
+        candidate.id === sessionId
+          ? {
+              ...candidate,
+              lines: [...candidate.lines, createTerminalLine('system', '^C\n')].slice(-500),
+            }
+          : candidate
+      )
+    )
+
+    // 子进程用 pipe stdio（非 PTY），\x03 不会触发信号；直接向前台进程组发 SIGINT。
+    try {
+      Result.unwrap(
+        await rendererIpc.workbench.stopWorkbenchTerminalSession({
+          sessionId,
+          signal: 'SIGINT',
+          skipForceKill: true,
+        })
+      )
+    } catch (error) {
+      const appError = AppError.from(error)
+      messageLatest.current.error({
+        title: tLatest.current('workbench.terminalStopFailed'),
+        description: appError.message,
+      })
+    }
+  })
+
+  const stopRunSession = useMemoizedFn(async (sessionId: string): Promise<void> => {
+    try {
+      Result.unwrap(await rendererIpc.workbench.stopWorkbenchTerminalSession({ sessionId }))
+      setRunSessions((current) =>
+        current.map((session) =>
+          session.id === sessionId ? { ...session, isRunning: false } : session
+        )
+      )
+    } catch (error) {
+      const appError = AppError.from(error)
+      messageLatest.current.error({
+        title: tLatest.current('workbench.terminalStopFailed'),
+        description: appError.message,
+      })
+    }
+  })
+
+  const restartRunSession = useMemoizedFn(async (sessionId: string): Promise<void> => {
+    const session = runSessionsRef.current.find((candidate) => candidate.id === sessionId)
+    const project = activeProjectRef.current
+    if (!session?.command || !project) return
+
+    void rendererIpc.workbench.stopWorkbenchTerminalSession({ sessionId })
+
+    const command = session.command
+    const label = session.title
+    try {
+      const result = Result.unwrap(
+        await rendererIpc.workbench.startWorkbenchTerminalSession({
+          projectRoot: project.rootPath,
+          initialCommand: command,
+        })
+      )
+      const fresh: WorkbenchTerminalSessionView = {
+        id: result.sessionId,
+        title: label,
+        shell: result.shell,
+        cwd: result.cwd,
+        input: '',
+        isRunning: true,
+        command,
+        lines: [createTerminalLine('input', `$ ${command}\n`)],
+      }
+      // 就地替换该卡（保持标签位置），旧 sessionId 的收口事件因 id 已不在集合而自然忽略。
+      setRunSessions((current) => current.map((item) => (item.id === sessionId ? fresh : item)))
+      setActiveRunSessionId(result.sessionId)
+    } catch (error) {
+      const appError = AppError.from(error)
+      messageLatest.current.error({
+        title: tLatest.current('workbench.commandFailed'),
+        description: appError.message,
+      })
+    }
+  })
+
+  const clearRunSession = useMemoizedFn((sessionId: string): void => {
+    setRunSessions((current) =>
+      current.map((session) => (session.id === sessionId ? { ...session, lines: [] } : session))
+    )
+  })
+
+  const closeRunSession = useMemoizedFn((sessionId: string): void => {
+    void rendererIpc.workbench.stopWorkbenchTerminalSession({ sessionId })
+    setRunSessions((current) => {
+      const next = current.filter((session) => session.id !== sessionId)
+      setActiveRunSessionId((currentActive) =>
+        currentActive === sessionId ? toNullable(next.at(-1)?.id) : currentActive
+      )
+      return next
+    })
+  })
+
   return {
     commandInput,
     commandResult,
@@ -346,11 +552,23 @@ export function useWorkbenchCommandController({
     isValidationStale,
     terminalSessions,
     activeTerminalSessionId,
+    runSessions,
+    activeRunSessionId,
+    lastLaunchedCommand,
     setCommandInput,
     setActiveTerminalSessionId,
+    setActiveRunSessionId,
     markValidationStale,
     clearCommandResult,
     runCommand,
+    launchRunSession,
+    stopRunSession,
+    restartRunSession,
+    clearRunSession,
+    closeRunSession,
+    setRunSessionInput,
+    writeRunSessionInput,
+    sendRunSessionInterrupt,
     rerunLastCommand,
     createTerminalSession,
     setTerminalInput,

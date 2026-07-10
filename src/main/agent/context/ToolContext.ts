@@ -1,5 +1,6 @@
 import type { ComputerSidecarManager } from '@velaros/computer-runtime'
 import { getToolSpaceCategoriesByScope } from '@velaros/core/constants/toolSpacePolicy'
+import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import {
   GLOBAL_MEMORY_SCOPE,
   type MemoryScopeId,
@@ -370,18 +371,21 @@ class ToolContextBuilder {
         baseURL: args.config.baseURL ?? '',
       } satisfies ToolContext['runtime']
     }
+    const getActiveWorkspaceSpace = () => args.codingSession.getActiveWorkspaceSpace()
     const isBrowserModeActive = (): boolean =>
+      getActiveWorkspaceSpace() === WorkspaceSpaceKind.Browser &&
       args.workspaceRootService.isBrowserModeActive(browserSessionId)
     const getBrowserContext = () =>
       args.workspaceRootService.getBrowserSiteContext(browserSessionId)
     const hasWorkspaceRoot = (): boolean =>
-      args.workspaceRootService.hasActiveProjectRoot(sessionId) && !isBrowserModeActive()
+      getActiveWorkspaceSpace() === WorkspaceSpaceKind.Project &&
+      args.workspaceRootService.hasActiveProjectRoot(sessionId)
     // 记忆管理台（memory-manager 面）是管理透镜：跨所有空间可见、不归属某个 scope 桶。
     const isMemoryManagerSurface = args.config.developerContext === 'memory-manager'
     // 当前空间派生的记忆作用域：project:<root> / site:<origin> / system（惰性读，反映当前浏览/根状态）。
     const resolveMemoryScope = (): MemoryScopeId =>
       resolveActiveMemoryScope({
-        space: args.config.space,
+        space: getActiveWorkspaceSpace(),
         browserModeActive: isBrowserModeActive(),
         browserSiteUrl: getBrowserContext()?.url,
         activeProjectRoot: args.workspaceRootService.getActiveRootPath(sessionId),
@@ -504,7 +508,7 @@ class ToolContextBuilder {
       list: () => [...runtimeEvidenceRecords],
     } satisfies ToolContext['runtimeEvidence']
     const getActiveContextWorkspaceRoot = (): Nullable<string> => {
-      if (isBrowserModeActive()) return null
+      if (getActiveWorkspaceSpace() !== WorkspaceSpaceKind.Project) return null
 
       const rootPath = args.workspaceRootService.getActiveRootPath(sessionId)
       if (!isNonBlankString(rootPath)) return null
@@ -648,14 +652,14 @@ class ToolContextBuilder {
         this.skillRepository?.listSkillsForRole(
           role.id,
           selectedSkillIds,
-          args.roleState.getResolution().activeWorkspaceSpace
+          getActiveWorkspaceSpace()
         ) ?? [],
       readRoleSkill: (skillId: string) => {
         const skill = this.skillRepository?.readSkillForRole(
           role.id,
           skillId,
           selectedSkillIds,
-          args.roleState.getResolution().activeWorkspaceSpace
+          getActiveWorkspaceSpace()
         )
         if (!skill) return null
 
@@ -685,7 +689,9 @@ class ToolContextBuilder {
       log: Log.tag('Agent'),
       windowId: args.config.windowId ?? 0,
       sessionId,
-      memoryScope: isMemoryManagerSurface ? GLOBAL_MEMORY_SCOPE : resolveMemoryScope(),
+      get memoryScope() {
+        return isMemoryManagerSurface ? GLOBAL_MEMORY_SCOPE : resolveMemoryScope()
+      },
       sessionLineage,
       locale,
       selectedSkillIds,
@@ -768,7 +774,11 @@ class ToolContextBuilder {
                 scope
               ),
       {
-        listCapabilityPages: () => this.toolRegistry.listCapabilityPages(createLookupContext()),
+        listCapabilityPages: () =>
+          this.toolRegistry.listCapabilityPages(
+            createLookupContext(),
+            args.roleState.getAllowedToolNames()
+          ),
         describeToolInputSchema: (toolName: string) =>
           this.toolRegistry.describeToolInputSchema(createLookupContext(), toolName),
       }

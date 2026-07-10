@@ -1,10 +1,12 @@
 import {
+  type DragEvent,
   type MouseEvent,
   type ReactElement,
   type ReactNode,
   useEffect,
   useRef,
   useState,
+  type WheelEvent,
 } from 'react'
 import {
   CaretDownIcon,
@@ -75,6 +77,7 @@ interface EditorTabBarProps {
   onCloseOtherOpenFiles: (path: string) => void
   onCloseAllOpenFiles: () => void
   onCloseUnmodifiedOpenFiles: () => void
+  onReorderOpenTabs: (fromPath: string, toPath: string) => void
   onSelectDiffTab?: () => void
   onCloseDiffTab?: () => void
   onSelectLightTab?: () => void
@@ -103,6 +106,7 @@ export function EditorTabBar({
   onCloseOtherOpenFiles,
   onCloseAllOpenFiles,
   onCloseUnmodifiedOpenFiles,
+  onReorderOpenTabs,
   onSelectDiffTab,
   onCloseDiffTab,
   onSelectLightTab,
@@ -111,6 +115,8 @@ export function EditorTabBar({
 }: EditorTabBarProps): Nullable<ReactElement> {
   const { t } = useI18n()
   const [openMenu, setOpenMenu] = useState<Nullable<'tabs' | 'actions'>>(null)
+  const [draggingTabPath, setDraggingTabPath] = useState<Nullable<string>>(null)
+  const [dragOverTabPath, setDragOverTabPath] = useState<Nullable<string>>(null)
   const tabListButtonRef = useRef<HTMLButtonElement>(null)
   const actionsButtonRef = useRef<HTMLButtonElement>(null)
   const tabListMenuRef = useRef<HTMLDivElement>(null)
@@ -146,6 +152,40 @@ export function EditorTabBar({
     action()
   }
 
+  function handleTabScrollerWheel(event: WheelEvent<HTMLDivElement>): void {
+    const scroller = tabScrollerRef.current
+    if (!scroller || event.deltaY === 0 || event.shiftKey) return
+    if (scroller.scrollWidth <= scroller.clientWidth) return
+    scroller.scrollLeft += event.deltaY
+  }
+
+  function handleTabDragStart(path: string, event: DragEvent<HTMLDivElement>): void {
+    setDraggingTabPath(path)
+    event.dataTransfer.effectAllowed = 'move'
+    event.dataTransfer.setData('text/plain', path)
+  }
+
+  function handleTabDragOver(path: string, event: DragEvent<HTMLDivElement>): void {
+    if (!draggingTabPath) return
+    event.preventDefault()
+    event.dataTransfer.dropEffect = 'move'
+    if (path !== dragOverTabPath) setDragOverTabPath(path)
+  }
+
+  function handleTabDrop(path: string, event: DragEvent<HTMLDivElement>): void {
+    event.preventDefault()
+    if (draggingTabPath && draggingTabPath !== path) {
+      onReorderOpenTabs(draggingTabPath, path)
+    }
+    setDraggingTabPath(null)
+    setDragOverTabPath(null)
+  }
+
+  function handleTabDragEnd(): void {
+    setDraggingTabPath(null)
+    setDragOverTabPath(null)
+  }
+
   const menuOpenKind = isPresent(openMenu)
   useBlockWheelScroll(tabContextMenuRef, isPresent(tabContextMenu))
 
@@ -178,7 +218,11 @@ export function EditorTabBar({
   return (
     <>
       <div className={styles.editorTabBar} role="tablist" aria-label={t('workbench.openFiles')}>
-        <div ref={tabScrollerRef} className={styles.editorTabScroller}>
+        <div
+          ref={tabScrollerRef}
+          className={styles.editorTabScroller}
+          onWheel={handleTabScrollerWheel}
+        >
           {openTabs.map((tab) => {
             const isDirty = tab.content !== tab.file.content
             const isActive =
@@ -196,7 +240,14 @@ export function EditorTabBar({
                 data-active={isActive}
                 data-dirty={isDirty}
                 data-external-change={hasExternalChange}
+                data-dragging={tab.path === draggingTabPath}
+                data-drop-target={tab.path === dragOverTabPath && tab.path !== draggingTabPath}
+                draggable
                 onContextMenu={(event) => onOpenTabContextMenu(tab.path, event)}
+                onDragStart={(event) => handleTabDragStart(tab.path, event)}
+                onDragOver={(event) => handleTabDragOver(tab.path, event)}
+                onDrop={(event) => handleTabDrop(tab.path, event)}
+                onDragEnd={handleTabDragEnd}
               >
                 <Button
                   variant="ghost"

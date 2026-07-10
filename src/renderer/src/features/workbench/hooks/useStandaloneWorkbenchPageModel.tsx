@@ -2,11 +2,17 @@
  * 独立工作台页面的编排 model：集中所有控制器 hook、派生值与交互 handler，
  * 供 `StandaloneWorkbenchPagePresentation` 通过 context 消费。从 WorkbenchPage 抽出，逻辑逐字保留。
  */
-import { type CSSProperties, useEffect, useMemo, useRef, useState } from 'react'
+import { type CSSProperties, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { asRecord, readStringScalar } from '@utils'
 
+import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import { AppError } from '@velaros/core/error'
 import { Result } from '@velaros/core/result'
-import type { SystemFileChangePreviewResult, WorkbenchReadFileResult } from '@velaros/core/types'
+import type {
+  BrowserElementSelection,
+  SystemFileChangePreviewResult,
+  WorkbenchReadFileResult,
+} from '@velaros/core/types'
 import { platformCompatibility } from '@velaros/core/utils/PlatformCompatibilityHelper'
 
 import { SystemDefaultEditorLightId } from '@shared/constants/defaultEditor'
@@ -16,6 +22,8 @@ import { useChat } from '@hooks/chat/runtime/hooks/useChat'
 import { useLatest } from '@hooks/generic'
 import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
 import { useWorkspaceFilesChangedRefresh } from '@hooks/workspace/useWorkspaceFilesChangedRefresh'
+import { useAgentSurfaceWorkspaceBrowser } from '@/features/agentSurface'
+import { agentSurfaceWorkspaceRefreshKey } from '@/features/agentSurface/models/agentSurfaceWorkspaceRefreshKey'
 import { useWorkbenchAgentWorkspaceSignalsReporting } from '@/features/workbench/hooks/useWorkbenchAgentWorkspaceSignalsReporting'
 import { useWorkbenchChatChangePreview } from '@/features/workbench/hooks/useWorkbenchChatChangePreview'
 import { useWorkbenchContentSearchController } from '@/features/workbench/hooks/useWorkbenchContentSearchController'
@@ -28,6 +36,7 @@ import { useWorkbenchKeymapController } from '@/features/workbench/hooks/useWork
 import { useWorkbenchLayoutController } from '@/features/workbench/hooks/useWorkbenchLayoutController'
 import { useWorkbenchPreferences } from '@/features/workbench/hooks/useWorkbenchPreferences'
 import { useWorkbenchProjectGitSettings } from '@/features/workbench/hooks/useWorkbenchProjectGitSettings'
+import { useWorkbenchProjectRunSettings } from '@/features/workbench/hooks/useWorkbenchProjectRunSettings'
 import { useWorkbenchProjectSessionPersistence } from '@/features/workbench/hooks/useWorkbenchProjectSessionPersistence'
 import { useWorkbenchStandaloneProjectSync } from '@/features/workbench/hooks/useWorkbenchStandaloneProjectSync'
 import { useWorkbenchSurfaceState } from '@/features/workbench/hooks/useWorkbenchSurfaceState'
@@ -62,6 +71,12 @@ interface UseStandaloneWorkbenchPageModelOptions {
   lockedProjectId?: LooseOptional<string>
   lockedProjectRootPath?: LooseOptional<string>
   surface?: 'standalone' | 'embedded'
+}
+
+export interface PendingWorkbenchBrowserElementSelection {
+  deliveryId: string
+  targetSessionId: string
+  selection: BrowserElementSelection
 }
 
 function normalizeWorkspaceRoot(root: LooseOptional<string>): string {
@@ -179,7 +194,6 @@ export function useStandaloneWorkbenchPageModel(
     execution: { defaultEditor },
     git: { config: globalGitConfig },
   } = useSystemConfig()
-  const { currentSession } = useChat()
   const sessionCursorByPathRef = useRef<Record<string, PersistedWorkbenchEditorCursor>>({})
   const shouldUseProjectSession = surfaceMode === 'standalone'
   const workbench = useWorkbenchController({
@@ -190,12 +204,37 @@ export function useStandaloneWorkbenchPageModel(
     restoreProjectSession: shouldUseProjectSession,
     sessionCursorByPathRef,
   })
+  const workbenchChatSurfaceScope = useMemo(
+    () =>
+      workbench.activeProject
+        ? {
+            surface: 'workbench' as const,
+            projectRoot: workbench.activeProject.rootPath,
+          }
+        : null,
+    [workbench.activeProject]
+  )
+  const { currentSession, conversationVersion } = useChat({
+    surfaceScope: workbenchChatSurfaceScope,
+  })
+  const agentBrowserWorkspace = useAgentSurfaceWorkspaceBrowser({
+    sessionId: currentSession.id,
+    workspaceRefreshKey: agentSurfaceWorkspaceRefreshKey(
+      currentSession.workspaceVersion,
+      conversationVersion
+    ),
+  })
+  const agentBrowser = {
+    ...agentBrowserWorkspace,
+    sessionId: currentSession.id,
+  }
   const surface = useWorkbenchSurfaceState()
   const layout = useWorkbenchLayoutController({
     commandPanelOpen: !surface.isCommandPanelCollapsed,
     rightToolOpen: surface.isRightToolOpen,
   })
   const projectGitSettings = useWorkbenchProjectGitSettings(workbench.activeProject?.rootPath)
+  const projectRunSettings = useWorkbenchProjectRunSettings(workbench.activeProject?.rootPath)
   const workbenchPreferences = useWorkbenchPreferences()
   const workbenchKeymap = useWorkbenchKeymapController()
   const [settingsOpen, setSettingsOpen] = useState(false)
@@ -203,6 +242,9 @@ export function useStandaloneWorkbenchPageModel(
   const [aiIndexDetailsOpen, setAiIndexDetailsOpen] = useState(false)
   const [codeGraphOpen, setCodeGraphOpen] = useState(false)
   const [codeGraphResourceAvailable, setCodeGraphResourceAvailable] = useState(true)
+  const [pendingBrowserElementSelections, setPendingBrowserElementSelections] = useState<
+    PendingWorkbenchBrowserElementSelection[]
+  >([])
   const [aiIndexDecisionVersion, setAiIndexDecisionVersion] = useState(0)
   const activeWorkbenchChatSessionId =
     surface.activeRightTool === 'chat' && currentSession.kind === 'chat' ? currentSession.id : null
@@ -241,19 +283,52 @@ export function useStandaloneWorkbenchPageModel(
     workbench.rootEntries,
     workbench.selectedFilePath,
   ])
+  const activeRunSession =
+    workbench.runSessions.find((session) => session.id === workbench.activeRunSessionId) ??
+    workbench.runSessions.at(-1)
   const topRunControl = useWorkbenchTopRunControl({
     commandHistory: workbench.commandHistory,
-    hasActiveRunCommand: workbench.hasActiveRunCommand,
-    isRunningCommand: workbench.isRunningCommand,
     runConfigurations: [...activePackageScriptRunConfigurations, ...workbench.runConfigurations],
+    configuredCommand: projectRunSettings.settings.command,
+    lastLaunchedCommand: workbench.lastLaunchedCommand,
+    isActiveRunning: activeRunSession?.isRunning ?? false,
     onOpenRunTool: () => surface.openBottomTool('run'),
-    onRunCommand: workbench.runCommand,
+    onLaunchCommand: (command, label) => void workbench.launchRunSession(command, label),
+    onStopActiveRun: () => {
+      if (activeRunSession) void workbench.stopRunSession(activeRunSession.id)
+    },
+    onConfigureCommand: projectRunSettings.setCommand,
   })
   const editorNavigation = useWorkbenchEditorNavigationState({
     gitChangeItems: gitState.changeItems,
     selectedFilePath: workbench.selectedFilePath,
     onSelectFile: workbench.selectFile,
   })
+  const agentBrowserBindingSessionId = agentBrowser.browserSurface.browserContext
+    ? currentSession.id
+    : null
+  const agentBrowserActivationKey = useMemo(() => {
+    const activation = currentSession.messages
+      .flatMap((message) => message.blocks)
+      .findLast(
+        (block) =>
+          block.type === 'tool-call' &&
+          block.toolName === 'workbench_switch_workspace' &&
+          !block.error &&
+          !!block.effects?.browserContextChanged &&
+          readStringScalar(asRecord(block.result)?.['activeSpace']) ===
+            WorkspaceSpaceKind.Browser
+      )
+    return activation?.type === 'tool-call' ? activation.toolCallId : null
+  }, [currentSession.messages])
+  useEffect(() => {
+    if (agentBrowserBindingSessionId) {
+      editorNavigation.debug.agentBrowser.open(agentBrowserBindingSessionId)
+      return
+    }
+
+    editorNavigation.debug.agentBrowser.close()
+  }, [agentBrowserActivationKey, agentBrowserBindingSessionId])
   useWorkbenchProjectSessionPersistence({
     enabled: shouldUseProjectSession,
     projectId: toNullable(workbench.activeProject?.id),
@@ -602,6 +677,30 @@ export function useStandaloneWorkbenchPageModel(
     await editorNavigation.selectFile(relativePath)
   }
 
+  const handleWorkbenchBrowserElementPicked = useCallback(
+    (selection: BrowserElementSelection): void => {
+      const deliveryId = `${currentSession.id}:${selection.id}`
+      setPendingBrowserElementSelections((current) =>
+        current.some((item) => item.deliveryId === deliveryId)
+          ? current
+          : [...current, { deliveryId, targetSessionId: currentSession.id, selection }]
+      )
+      if (surface.activeRightTool !== 'chat') {
+        surface.toggleRightTool('chat')
+      }
+    },
+    [currentSession.id, surface.activeRightTool, surface.toggleRightTool]
+  )
+  const consumeWorkbenchBrowserElementSelections = useCallback(
+    (deliveryIds: readonly string[]): void => {
+      const consumed = new Set(deliveryIds)
+      setPendingBrowserElementSelections((current) =>
+        current.filter((item) => !consumed.has(item.deliveryId))
+      )
+    },
+    []
+  )
+
   function toggleBottomTool(tool: Parameters<typeof surface.openBottomTool>[0]): void {
     if (surface.activeBottomTool === tool && !surface.isCommandPanelCollapsed) {
       surface.toggleCommandPanelCollapsed()
@@ -713,6 +812,8 @@ export function useStandaloneWorkbenchPageModel(
     gitState,
     topRunControl,
     editorNavigation,
+    agentBrowser,
+    pendingBrowserElementSelections,
     chatChangePreview,
     gitChangeActions,
     /** 页面 chrome / i18n / 派生展示值。 */
@@ -753,6 +854,8 @@ export function useStandaloneWorkbenchPageModel(
       handleWorkbenchChatFileChangeOpen,
       handleWorkbenchChatFileChangesReview,
       handleWorkbenchChatWorkspacePathOpen,
+      handleWorkbenchBrowserElementPicked,
+      consumeWorkbenchBrowserElementSelections,
       saveEmbeddedLightTab,
       toggleBottomTool,
       skipProjectAiIndex,

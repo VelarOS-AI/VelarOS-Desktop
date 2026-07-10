@@ -16,6 +16,7 @@ import { type TimerLease, TimerScope } from '@velaros/core/utils/TimerScope'
 import type { CommandHelper } from '../storage/commands/Helpers'
 
 import type { PathResolver } from './PathResolver'
+import { buildTerminalCwdProbeCommand, scanTerminalCwdMarkers } from './terminalCwdMarker'
 
 interface WorkbenchTerminalSession {
   /** spawn 出的真实 shell 子进程，stdio 全 pipe，便于把输出送回 renderer。 */
@@ -84,8 +85,15 @@ class TerminalSessions {
       })
     }
 
+    // 跟随真实目录：扫描 stdout 里的 cwd 探针标记，剥掉后附在事件上回传给渲染层，
+    // stdoutCarry 暂存跨 chunk 被切开的半截标记。
+    let stdoutCarry = ''
     child.stdout.on('data', (chunk: Buffer | string) => {
-      emit({ stream: 'stdout', chunk: chunk.toString() })
+      const scan = scanTerminalCwdMarkers(stdoutCarry + chunk.toString())
+      stdoutCarry = scan.carry
+      if (scan.text || isNotNull(scan.cwd)) {
+        emit({ stream: 'stdout', chunk: scan.text, cwd: scan.cwd ?? undefined })
+      }
     })
     child.stderr.on('data', (chunk: Buffer | string) => {
       emit({ stream: 'stderr', chunk: chunk.toString() })
@@ -126,6 +134,13 @@ class TerminalSessions {
       disposed: false,
     })
 
+    // 运行卡：起会话后立即执行配置命令。命令作为前台进程运行，其 stdin 直连该子进程，
+    // 因此不追加 cwd 探针（探针会被前台进程误读）。
+    const initialCommand = request.initialCommand?.trim()
+    if (initialCommand && child.stdin.writable) {
+      child.stdin.write(`${initialCommand}\n`)
+    }
+
     return {
       sessionId,
       projectRoot,
@@ -142,6 +157,13 @@ class TerminalSessions {
     }
 
     session.child.stdin.write(request.input)
+
+    // 一条完整命令（以换行提交）之后追加一次 cwd 探针，让提示符跟随用户的 cd。
+    // 仅在提交（末尾换行）时追加，避免把探针拼进未完成的输入。
+    // raw 输入（运行卡把内容直送前台进程 stdin）不追加探针，否则会被前台进程误读。
+    if (!request.raw && request.input.endsWith('\n')) {
+      session.child.stdin.write(buildTerminalCwdProbeCommand())
+    }
   }
 
   /**
@@ -160,7 +182,13 @@ class TerminalSessions {
     const session = this.terminalSessions.get(request.sessionId)
     if (!session) return
 
-    this.commandHelper.terminateForegroundProcess(session.child.pid, 'SIGTERM')
+    // Ctrl+C 走 SIGINT（作用于前台进程组，等价终端中断），默认硬停走 SIGTERM。
+    const signal = request.signal ?? 'SIGTERM'
+    this.commandHelper.terminateForegroundProcess(session.child.pid, signal)
+
+    // SIGINT 只是「打断」：不做 SIGKILL 兜底强杀，进程可能只是回到提示符继续存活。
+    if (request.skipForceKill) return
+
     session.timers.after(this.commandHelper.getForceKillDelayMs(), () => {
       // 双重保护：1) sessionId 已被新会话替换或自然结束时不再 kill；
       // 2) session.disposed 为 true（child close 已触发）说明进程已退出，

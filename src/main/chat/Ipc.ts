@@ -39,6 +39,7 @@ import type {
   ChatSummarizeForHandoffRequest,
   ChatTranslateThinkingRequest,
   ChatUpdateGoalLifecycleRequest,
+  ChatWorkspaceCrewBrowserPreviewRequest,
   ChatWorkspaceCrewDebugSnapshotRequest,
   ChatWorkspaceCrewEnvelopeRetryRequest,
   ChatWorkspaceCrewInstanceCancelRequest,
@@ -178,6 +179,12 @@ class ChatIpc extends IpcEndpoint {
       IpcChannel.Chat_GetWorkspaceCrewDebugSnapshot,
       (_event, payload: ChatWorkspaceCrewDebugSnapshotRequest) =>
         this.chatService.handleGetWorkspaceCrewDebugSnapshot(payload)
+    )
+
+    this.handleResult(
+      IpcChannel.Chat_CaptureWorkspaceCrewBrowserPreview,
+      (_event, payload: ChatWorkspaceCrewBrowserPreviewRequest) =>
+        this.chatService.handleCaptureWorkspaceCrewBrowserPreview(payload)
     )
 
     this.handleResult(

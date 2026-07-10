@@ -1,6 +1,11 @@
 import type { ModelMessage } from 'ai'
 
-import type { ChatWorkspaceCrewDebugScope, ExecutionRecord } from '@velaros/core/types'
+import type {
+  BrowserPagePreviewFrame,
+  ChatWorkspaceCrewBrowserPreviewRequest,
+  ChatWorkspaceCrewDebugScope,
+  ExecutionRecord,
+} from '@velaros/core/types'
 
 import type { AgentRunner, AgentRunnerConfig } from '../agent/AgentRunner'
 
@@ -99,6 +104,16 @@ class SoloExecutionService {
     return this.agentRunner.getWorkspaceCrewDebugSnapshot(sessionId, selectedScope) as Nullable<
       Record<string, unknown>
     >
+  }
+
+  public captureWorkspaceCrewBrowserPreview(
+    request: ChatWorkspaceCrewBrowserPreviewRequest
+  ): Promise<BrowserPagePreviewFrame> {
+    return this.agentRunner.captureWorkspaceCrewBrowserPreview(
+      request.sessionId,
+      request.instanceId,
+      { maxWidth: request.maxWidth, quality: request.quality }
+    )
   }
 
   public cancelWorkspaceCrewInstance(

@@ -1,5 +1,5 @@
-import { type ReactElement } from 'react'
-import { StopIcon } from '@phosphor-icons/react'
+import { type ReactElement, useEffect, useMemo, useState } from 'react'
+import { PictureInPictureIcon, StopIcon } from '@phosphor-icons/react'
 
 import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import { Button } from '@velaros/ui/primitives/buttons/Button'
@@ -17,7 +17,9 @@ import {
   isSidebarCrewAgentRunGroupCancellable,
   isSidebarSessionFolderGroupVisibleInGlobalPane,
   resolveActiveSidebarCrewAgentRunGroups,
+  resolveSidebarCrewBrowserPreviewTarget,
   resolveSidebarSessionPane,
+  type SidebarCrewBrowserPreviewTarget,
 } from '@utils/app/sidebarSessionPane.utils'
 import { StyleUtils } from '@utils/style/style.utils'
 import {
@@ -34,6 +36,7 @@ import {
 import { selectWorkspaceCrewDebugScopeForSession } from '@/features/chat/crew-debug/crewDebugSelectionStore'
 import { useI18n } from '@/i18n'
 
+import { SidebarCrewBrowserPreview } from './sidebar/SidebarCrewBrowserPreview'
 import { SidebarHeader } from './sidebar/SidebarHeader'
 import { SidebarNavigation } from './sidebar/SidebarNavigation'
 import { SidebarSessionList } from './sidebar/SidebarSessionList'
@@ -126,6 +129,8 @@ export function Sidebar({ control }: SidebarProps): ReactElement {
     onShowBrowserStartPage,
   } = control
   const { t } = useI18n()
+  const [browserPreviewTarget, setBrowserPreviewTarget] =
+    useState<Nullable<SidebarCrewBrowserPreviewTarget>>(null)
   const { debugFeaturesEnabled } = useRendererPreferences()
   const pageGateContext: PageGateContext = { debugFeaturesEnabled }
   const visibleNavigationPages = getVisibleNavigationPageDefinitions(pageGateContext)
@@ -189,10 +194,35 @@ export function Sidebar({ control }: SidebarProps): ReactElement {
   const paneSessions = sessionPane.sessions.filter((session) =>
     paneSessionMemberIds.has(session.memberSessionId)
   )
-  const crewAgentRunGroups = resolveActiveSidebarCrewAgentRunGroups({
-    activeSessionId: chatSessionList.activeSessionId,
-    sessions: chatSessionList.sessions,
-  })
+  const crewAgentRunGroups = useMemo(
+    () =>
+      resolveActiveSidebarCrewAgentRunGroups({
+        activeSessionId: chatSessionList.activeSessionId,
+        sessions: chatSessionList.sessions,
+      }),
+    [chatSessionList.activeSessionId, chatSessionList.sessions]
+  )
+  useEffect(() => {
+    setBrowserPreviewTarget((current) => {
+      if (!current) return current
+
+      const group = crewAgentRunGroups.find(
+        (candidate) =>
+          candidate.parentCrewSessionId === current.parentCrewSessionId &&
+          candidate.instanceId === current.instanceId &&
+          candidate.spaceKind === WorkspaceSpaceKind.Browser
+      )
+      if (!group) return null
+      const nextTarget = resolveSidebarCrewBrowserPreviewTarget(group)
+      if (!nextTarget) return null
+      if (
+        current.title === nextTarget.title &&
+        current.running === nextTarget.running
+      ) return current
+
+      return nextTarget
+    })
+  }, [crewAgentRunGroups])
   const activeSessionKind = sessionPane.mode
   const sessionListActions = {
     onNavigateChat: () => routeToSessionKind('chat'),
@@ -275,13 +305,21 @@ export function Sidebar({ control }: SidebarProps): ReactElement {
               }}
             />
             {!collapsed && !crewAgentRunGroups.isEmpty && (
-              <section className={styles.crewLaneSection} aria-label="Workspace lanes">
-                <Text className={styles.crewLaneHeader}>Workspace lanes</Text>
+              <section className={styles.crewLaneSection} aria-label={t('sidebar.workspaceLanes')}>
+                <Text className={styles.crewLaneHeader}>{t('sidebar.workspaceLanes')}</Text>
                 <ul className={styles.crewLaneList}>
                   {crewAgentRunGroups.map((group) => {
                     const latestRun = group.runs.at(-1)
                     if (!latestRun) return null
                     const cancellable = isSidebarCrewAgentRunGroupCancellable(group)
+                    const resolvedBrowserPreviewTarget =
+                      resolveSidebarCrewBrowserPreviewTarget(group)
+                    const browserPreviewOpen =
+                      browserPreviewTarget?.parentCrewSessionId === group.parentCrewSessionId &&
+                      browserPreviewTarget.instanceId === group.instanceId
+                    const browserPreviewLabelKey = browserPreviewOpen
+                      ? 'sidebar.hideCrewBrowserPreview'
+                      : 'sidebar.showCrewBrowserPreview'
                     const statusClass = cx(
                       'crewLaneStatusDot',
                       latestRun.runStatus === 'running' ? 'crewLaneStatusRunning' : '',
@@ -301,8 +339,12 @@ export function Sidebar({ control }: SidebarProps): ReactElement {
                         <button
                           type="button"
                           className={styles.crewLaneSelectButton}
-                          aria-label={`Inspect workspace lane ${latestRun.title}`}
-                          title={`Inspect workspace lane ${latestRun.title}`}
+                          aria-label={t('sidebar.inspectWorkspaceLane', {
+                            title: latestRun.title,
+                          })}
+                          title={t('sidebar.inspectWorkspaceLane', {
+                            title: latestRun.title,
+                          })}
                           onClick={() => {
                             selectWorkspaceCrewDebugScopeForSession(group.parentCrewSessionId, {
                               kind: 'instance',
@@ -319,12 +361,43 @@ export function Sidebar({ control }: SidebarProps): ReactElement {
                             </Text>
                           </div>
                         </button>
+                        {!!resolvedBrowserPreviewTarget && (
+                          <button
+                            type="button"
+                            className={styles.crewLanePreviewButton}
+                            data-active={browserPreviewOpen}
+                            aria-pressed={browserPreviewOpen}
+                            aria-label={t(browserPreviewLabelKey)}
+                            title={t(browserPreviewLabelKey)}
+                            onClick={(event) => {
+                              event.preventDefault()
+                              event.stopPropagation()
+                              setBrowserPreviewTarget((current) => {
+                                if (
+                                  current?.parentCrewSessionId === group.parentCrewSessionId &&
+                                  current.instanceId === group.instanceId
+                                ) return null
+
+                                return resolvedBrowserPreviewTarget
+                              })
+                            }}
+                          >
+                            <PictureInPictureIcon
+                              size={13}
+                              weight={browserPreviewOpen ? 'fill' : 'regular'}
+                            />
+                          </button>
+                        )}
                         {!!cancellable && (
                           <button
                             type="button"
                             className={styles.crewLaneCancelButton}
-                            aria-label={`Stop workspace lane ${latestRun.title}`}
-                            title={`Stop workspace lane ${latestRun.title}`}
+                            aria-label={t('sidebar.stopWorkspaceLane', {
+                              title: latestRun.title,
+                            })}
+                            title={t('sidebar.stopWorkspaceLane', {
+                              title: latestRun.title,
+                            })}
                             onClick={(event) => {
                               event.preventDefault()
                               event.stopPropagation()
@@ -347,6 +420,12 @@ export function Sidebar({ control }: SidebarProps): ReactElement {
           </>
         )}
       </Stack>
+      {!!browserPreviewTarget && (
+        <SidebarCrewBrowserPreview
+          target={browserPreviewTarget}
+          onClose={() => setBrowserPreviewTarget(null)}
+        />
+      )}
     </aside>
   )
 }

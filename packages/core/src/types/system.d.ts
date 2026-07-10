@@ -1393,6 +1393,19 @@ export interface BrowserPageWindowState {
     canGoBack: boolean;
     canGoForward: boolean;
 }
+/**
+ * 供宿主 UI 短时观察受控页面的轻量预览帧。
+ *
+ * 与 BrowserScreenshotArtifact 不同，这个帧只经 IPC 返回、不写入浏览器工作区。
+ */
+export interface BrowserPagePreviewFrame {
+    dataUrl: string;
+    width: number;
+    height: number;
+    url: string;
+    title: Nullable<string>;
+    capturedAt: number;
+}
 export interface BrowserPageTargetInfo {
     id: string;
     type: 'page';
@@ -1546,6 +1559,11 @@ export interface SystemWorkspaceGitCommitMessageRequest extends SystemSessionReq
 export interface SystemWorkspaceGitDiffRequest extends SystemSessionRequest, WorkspaceGitDiffOptions {
     rootPath?: string;
 }
+export interface SystemWorkspaceGitFileAtCommitRequest extends SystemSessionRequest {
+    rootPath?: string;
+    commitSha: string;
+    path: string;
+}
 export interface SystemWorkspaceGitSwitchBranchRequest extends SystemSessionRequest {
     branch: string;
     create?: boolean;
@@ -1610,6 +1628,10 @@ export interface SystemWorkspaceGitCommitMessageResult {
 }
 export interface SystemWorkspaceGitDiffResult extends WorkspaceGitDiffResult {
     rootPath: string;
+}
+export interface SystemWorkspaceGitFileAtCommitResult {
+    rootPath: string;
+    content: string;
 }
 export interface SystemWorkspaceGitSwitchBranchResult {
     rootPath: string;

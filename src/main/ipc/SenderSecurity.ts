@@ -30,6 +30,7 @@ export interface IpcSenderSecurityOptions {
 const HighRiskRendererIpcChannels: ReadonlySet<IpcRequestChannel> = new Set([
   IpcChannel.Chat_PersistSessionWorkspacePayloads,
   IpcChannel.Chat_PersistSessionWorkspacePayloadsSync,
+  IpcChannel.Chat_CaptureWorkspaceCrewBrowserPreview,
   IpcChannel.Chat_CancelWorkspaceCrewInstance,
   IpcChannel.Chat_ClearWorkspaceCrewSession,
   IpcChannel.Chat_ReconcileWorkspaceCrewSession,

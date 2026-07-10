@@ -4,6 +4,7 @@ import type {
   RuntimeReminderScheduler,
   ToolAllocatorRequest,
 } from '@velaros/agent-runtime'
+import type { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import type {
   CapabilityAutoApprovalNotice,
   ChatPromptFeatureId,
@@ -151,6 +152,8 @@ export interface ToolCodingSessionApi {
   getEnabledToolCategories: () => ToolCategoryId[]
   /** 读取本轮实际注入模型 schema 的工具类别。 */
   getActiveToolCategories: () => ToolCategoryId[]
+  /** 读取本次执行当前唯一的工作区身份。 */
+  getActiveWorkspaceSpace: () => WorkspaceSpaceKind
   /** 当前会话暴露给模型的工具参数复杂度。 */
   getToolSurfaceProfile: () => ToolSurfaceProfileId
   /** 切换当前会话暴露给模型的工具参数复杂度。 */

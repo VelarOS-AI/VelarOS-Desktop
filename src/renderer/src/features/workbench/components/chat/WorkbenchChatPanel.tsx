@@ -3,6 +3,7 @@ import { ChatCircleTextIcon, PlusIcon, SpinnerGapIcon, TrashIcon } from '@phosph
 
 import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import { AppError } from '@velaros/core/error'
+import type { BrowserElementSelection } from '@velaros/core/types'
 import { Button } from '@velaros/ui/primitives/buttons/Button'
 import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
 import { Text } from '@velaros/ui/primitives/display/Text'
@@ -45,8 +46,18 @@ import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
 type WorkbenchChatFolderGroup = ReturnType<typeof useChatSessionList>['folderGroups'][number]
 type WorkbenchChatFolderMember = WorkbenchChatFolderGroup['members'][number]
 
+interface WorkbenchBrowserElementSelectionDelivery {
+  deliveryId: string
+  targetSessionId: string
+  selection: BrowserElementSelection
+}
+
+const EmptyWorkbenchBrowserElementSelections: readonly WorkbenchBrowserElementSelectionDelivery[] = []
+
 interface WorkbenchChatPanelProps {
   projectRoot: string
+  pendingBrowserElementSelections?: readonly WorkbenchBrowserElementSelectionDelivery[]
+  onBrowserElementSelectionsConsumed?: (deliveryIds: readonly string[]) => void
   onOpenFileChange?: (entry: FileChangeSummaryListEntry) => void | Promise<void>
   onOpenWorkspacePath?: (path: string) => unknown
   onReviewFileChanges?: (entries: FileChangeSummaryListEntry[]) => void | Promise<void>
@@ -55,6 +66,8 @@ interface WorkbenchChatPanelProps {
 interface WorkbenchChatSessionPanelProps {
   conversationRefreshKey: number
   projectRoot: string
+  pendingBrowserElementSelections: readonly WorkbenchBrowserElementSelectionDelivery[]
+  onBrowserElementSelectionsConsumed?: (deliveryIds: readonly string[]) => void
   onOpenFileChange?: (entry: FileChangeSummaryListEntry) => void | Promise<void>
   onOpenWorkspacePath?: (path: string) => unknown
   onReviewFileChanges?: (entries: FileChangeSummaryListEntry[]) => void | Promise<void>
@@ -242,6 +255,8 @@ function WorkbenchChatSessionMenu({
 function WorkbenchChatSessionPanel({
   conversationRefreshKey,
   projectRoot,
+  pendingBrowserElementSelections,
+  onBrowserElementSelectionsConsumed,
   onOpenFileChange,
   onOpenWorkspacePath,
   onReviewFileChanges,
@@ -255,6 +270,27 @@ function WorkbenchChatSessionPanel({
 
   const comments = useWorkbenchComments(projectRoot)
   const [selectedCommentIds, setSelectedCommentIds] = useState<string[]>([])
+
+  // Browser picker 与右栏可独立挂载；待选元素在真实 composer 就绪后一次性送入，
+  // 共享 composer 会负责去重、chip 展示和发送序列化。
+  useEffect(() => {
+    const sessionSelections = pendingBrowserElementSelections.filter(
+      (item) => item.targetSessionId === session.id
+    )
+    if (sessionSelections.isEmpty) return
+
+    sessionSelections.forEach((item) => {
+      composer.addBrowserElementSelection(item.selection)
+    })
+    onBrowserElementSelectionsConsumed?.(
+      sessionSelections.map((item) => item.deliveryId)
+    )
+  }, [
+    composer.addBrowserElementSelection,
+    onBrowserElementSelectionsConsumed,
+    pendingBrowserElementSelections,
+    session.id,
+  ])
 
   // 选中集合随存储收敛：评论被删除/消费后自动移出选择。
   useEffect(() => {
@@ -345,6 +381,8 @@ function WorkbenchChatSessionPanel({
 
 export function WorkbenchChatPanel({
   projectRoot,
+  pendingBrowserElementSelections = EmptyWorkbenchBrowserElementSelections,
+  onBrowserElementSelectionsConsumed,
   onOpenFileChange,
   onOpenWorkspacePath,
   onReviewFileChanges,
@@ -585,6 +623,8 @@ export function WorkbenchChatPanel({
           <WorkbenchChatSessionPanel
             conversationRefreshKey={conversationVersion}
             projectRoot={normalizedProjectRoot}
+            pendingBrowserElementSelections={pendingBrowserElementSelections}
+            onBrowserElementSelectionsConsumed={onBrowserElementSelectionsConsumed}
             onOpenFileChange={onOpenFileChange}
             onOpenWorkspacePath={onOpenWorkspacePath}
             onReviewFileChanges={onReviewFileChanges}

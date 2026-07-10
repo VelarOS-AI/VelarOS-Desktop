@@ -18,6 +18,8 @@ export interface WorkbenchTerminalSessionView {
   input: string
   lines: WorkbenchTerminalLine[]
   isRunning: boolean
+  /** 运行卡才有：启动该会话的命令，用于「重启」；普通终端会话为 undefined。 */
+  command?: string
 }
 
 export interface WorkbenchRunOutputLine {

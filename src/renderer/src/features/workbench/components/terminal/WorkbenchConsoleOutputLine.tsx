@@ -1,9 +1,11 @@
-import { type ReactElement, useMemo } from 'react'
+import { type ReactElement, type ReactNode, useMemo } from 'react'
+import { ArrowSquareOutIcon } from '@phosphor-icons/react'
 
 import {
   highlightWorkbenchConsoleOutput,
   type WorkbenchConsoleOutputTokenKind,
 } from '@/features/workbench/models/commands/workbenchConsoleOutputHighlight'
+import { useI18n } from '@/i18n'
 
 import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
 
@@ -37,22 +39,69 @@ const TOKEN_CLASS: Partial<Record<WorkbenchConsoleOutputTokenKind, string>> = {
   ansiBrightWhite: styles.consoleAnsiBrightWhite,
 }
 
+function openExternalUrl(url: string): void {
+  window.open(url, '_blank', 'noopener,noreferrer')
+}
+
 interface WorkbenchConsoleOutputLineProps {
   text: string
   className?: string
   stream?: string
+  /** 点击链接文字时的处理（默认走内置浏览器调试选项卡）；未提供则回退到系统外部浏览器。 */
+  onOpenLink?: (url: string) => void
 }
 
 export function WorkbenchConsoleOutputLine({
   text,
   className,
   stream,
+  onOpenLink,
 }: WorkbenchConsoleOutputLineProps): ReactElement {
+  const { t } = useI18n()
   const tokens = useMemo(() => highlightWorkbenchConsoleOutput(text), [text])
 
   return (
     <pre className={className} data-stream={stream}>
-      {tokens.map((token, index) => {
+      {tokens.map((token, index): ReactNode => {
+        if (token.kind === 'link') {
+          const url = token.text
+          return (
+            <span key={`${index}-link`} className={styles.consoleLinkGroup}>
+              <span
+                role="link"
+                tabIndex={0}
+                className={styles.consoleLink}
+                title={onOpenLink ? t('workbench.runOpenInternal') : t('workbench.runOpenExternal')}
+                onClick={() => (onOpenLink ? onOpenLink(url) : openExternalUrl(url))}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter' || event.key === ' ') {
+                    event.preventDefault()
+                    onOpenLink ? onOpenLink(url) : openExternalUrl(url)
+                  }
+                }}
+              >
+                {url}
+              </span>
+              <span
+                role="button"
+                tabIndex={0}
+                className={styles.consoleLinkExternal}
+                title={t('workbench.runOpenExternal')}
+                aria-label={t('workbench.runOpenExternal')}
+                onClick={() => openExternalUrl(url)}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter' || event.key === ' ') {
+                    event.preventDefault()
+                    openExternalUrl(url)
+                  }
+                }}
+              >
+                <ArrowSquareOutIcon size={11} weight="bold" />
+              </span>
+            </span>
+          )
+        }
+
         const tokenClass = TOKEN_CLASS[token.kind]
         if (!tokenClass) return token.text
 

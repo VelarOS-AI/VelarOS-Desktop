@@ -292,6 +292,14 @@ export const PopoverContent = forwardRef<HTMLDivElement, PopoverContentProps>(
     const layerId = useId()
     const portalElement = getPopoverPortalElement(anchorElement)
     const parentPopoverLayerId = getParentPopoverLayerId(anchorElement)
+    // Portals escape their anchor's DOM subtree, so any scoped theme tokens set on
+    // an ancestor (e.g. a themed workbench region) are lost. Carry the nearest
+    // `data-velar-theme-scope` onto the portalled content so app-level CSS can
+    // re-apply the matching token set. App-agnostic: the attribute value is opaque.
+    const themeScope =
+      anchorElement
+        ?.closest<HTMLElement>('[data-velar-theme-scope]')
+        ?.getAttribute('data-velar-theme-scope') ?? undefined
     const composedRef = useMemo(
       () => composeRefs<HTMLDivElement>(ref, setContentElement),
       [ref, setContentElement]
@@ -413,6 +421,7 @@ export const PopoverContent = forwardRef<HTMLDivElement, PopoverContentProps>(
         data-slot="popover-content"
         data-velar-popover-layer-id={layerId}
         data-velar-popover-parent-layer-id={parentPopoverLayerId ?? undefined}
+        data-velar-theme-scope={themeScope}
         className={cn('velar-popover-content', className)}
         style={{
           ...positionStyle,

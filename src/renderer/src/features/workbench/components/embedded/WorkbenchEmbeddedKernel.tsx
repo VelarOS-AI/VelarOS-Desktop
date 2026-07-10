@@ -1,6 +1,9 @@
 import { type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactElement } from 'react'
+import { GlobeSimpleIcon } from '@phosphor-icons/react'
 
-import { EditorPanel } from '@/features/workbench/components/editor/EditorPanel'
+import { EditorPanel, type WorkbenchEditorPanelAuxiliaryTab } from '@/features/workbench/components/editor/EditorPanel'
+import { WorkbenchAgentBrowserPanel } from '@/features/workbench/components/editor/WorkbenchAgentBrowserPanel'
+import { WorkbenchWebviewDebugPanel } from '@/features/workbench/components/editor/WorkbenchWebviewDebugPanel'
 import type {
   WorkbenchEmbeddedKernelLeftMode,
   WorkbenchEmbeddedKernelModel,
@@ -30,6 +33,71 @@ export function WorkbenchEmbeddedKernel({
   leftMode,
 }: WorkbenchEmbeddedKernelProps): ReactElement {
   const { files, changes, editor } = model
+  const { debug } = editor
+  // 调试 webview 选项卡：tab bar 项复用 auxiliaryTabs，webview 走常驻层保状态。
+  const debugAuxiliaryTabs: WorkbenchEditorPanelAuxiliaryTab[] = [
+    ...debug.tabs.map((tab) => ({
+      id: tab.id,
+      title: tab.title,
+      label: tab.title,
+      icon: <GlobeSimpleIcon size={13} />,
+      active: debug.activeTabId === tab.id,
+      kind: 'webview-debug',
+      content: null,
+      onSelect: () => debug.onSelect(tab.id),
+      onClose: () => debug.onClose(tab.id),
+    })),
+    ...(debug.agentBrowser?.visible
+      ? [
+          {
+            id: debug.agentBrowser.id,
+            title: debug.agentBrowser.title,
+            label: debug.agentBrowser.title,
+            icon: <GlobeSimpleIcon size={13} weight="duotone" />,
+            active: debug.agentBrowser.active,
+            kind: 'agent-browser',
+            content: null,
+            onSelect: debug.agentBrowser.onSelect,
+            onClose: debug.agentBrowser.onClose,
+          },
+        ]
+      : []),
+  ]
+  const hasDebugTabsLayer = !debug.tabs.isEmpty || !!debug.agentBrowser
+  const debugTabsLayer = hasDebugTabsLayer ? (
+    <div className={styles.webviewDebugLayer}>
+      {debug.tabs.map((tab) => (
+        <div
+          key={tab.id}
+          className={styles.webviewDebugLayerItem}
+          data-active={debug.activeTabId === tab.id}
+        >
+          <WorkbenchWebviewDebugPanel
+            url={tab.url}
+            onNavigate={(url, title) => debug.onNavigate(tab.id, url, title)}
+          />
+        </div>
+      ))}
+      {!!debug.agentBrowser && (
+        <div
+          className={styles.webviewDebugLayerItem}
+          data-active={debug.agentBrowser.visible && debug.agentBrowser.active}
+        >
+          <WorkbenchAgentBrowserPanel
+            browserSurface={debug.agentBrowser.browserSurface}
+            sessionId={debug.agentBrowser.sessionId}
+            onPicked={debug.agentBrowser.onPicked}
+            onClose={debug.agentBrowser.onClose}
+          />
+        </div>
+      )}
+    </div>
+  ) : null
+  const editorDiff = {
+    ...editor.diff,
+    auxiliaryTabs: [...(editor.diff.auxiliaryTabs ?? []), ...debugAuxiliaryTabs],
+    debugTabsLayer,
+  }
   const leftPanel = (
     <div className={styles.leftToolContent}>
       {leftMode === 'files' ? (
@@ -66,7 +134,7 @@ export function WorkbenchEmbeddedKernel({
         selectedFileDiagnostics={editor.selectedFileDiagnostics}
         isSelectedFileDiagnosticsPending={editor.isSelectedFileDiagnosticsPending}
         tabs={editor.tabs}
-        diff={editor.diff}
+        diff={editorDiff}
         workspace={editor.workspace}
       />
     </section>

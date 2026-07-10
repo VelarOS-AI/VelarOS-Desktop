@@ -17,8 +17,9 @@ import {
   DefaultExecutionWallClockDeadlineMs,
   GoalExecutionWallClockDeadlineMs,
 } from '@velaros/core/constants/subAgent'
+import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import { AppError } from '@velaros/core/error'
-import type { ChatPromptFeatureId } from '@velaros/core/types'
+import type { BrowserPagePreviewFrame, ChatPromptFeatureId } from '@velaros/core/types'
 import type { ToolCategoryId } from '@velaros/core/types'
 import { ChatRuntimeEvents } from '@velaros/core/types'
 import { normalizeSessionLineageId } from '@velaros/core/utils/sessionLineage'
@@ -247,6 +248,14 @@ class AgentRunner {
     return this.workspaceCrew.getDebugSnapshot(parentCrewSessionId, selectedScope)
   }
 
+  public captureWorkspaceCrewBrowserPreview(
+    parentCrewSessionId: string,
+    instanceId: string,
+    options: { maxWidth?: number; quality?: number } = {}
+  ): Promise<BrowserPagePreviewFrame> {
+    return this.workspaceCrew.captureBrowserPreview(parentCrewSessionId, instanceId, options)
+  }
+
   /**
    * 解析桌面控制 sidecar：优先用注入实例，否则懒创建一个进程级单例。
    * 只构造管理器对象，不在此处启动子进程；真正的启动由首个工具调用触发。
@@ -300,7 +309,13 @@ class AgentRunner {
     // TODO[主链路-24]: 主 Agent 先建立 session 上下文、角色/工具能力和工具上下文，然后把 history 交给 SoloStreamLoop。
     return this.workspaceRootService.runWithSessionContext(sessionId, async () => {
       const { surfaceProfile: resolvedSurfaceProfile, ...runtimeConfig } = config
-      const browserModeActive = this.workspaceRootService.isBrowserModeActive(sessionId)
+      const persistedBrowserModeActive =
+        this.workspaceRootService.isBrowserModeActive(sessionId)
+      // 显式声明的 space 是本次执行身份真值。Workbench 会保留后台浏览器页面，
+      // 但下一条用户消息仍必须从 Project 起手，不能被持久 browser context 抢走。
+      const browserModeActive = runtimeConfig.space
+        ? runtimeConfig.space === WorkspaceSpaceKind.Browser
+        : persistedBrowserModeActive
       // promptFeatures 会打开额外工具类别；运行态事实（如浏览器模式）在这里统一补齐。
       const requestedPromptFeatures = this.resolveRuntimePromptFeatures({
         promptFeatures: runtimeConfig.promptFeatures,
@@ -315,8 +330,10 @@ class AgentRunner {
         execution: runtimeConfig.execution,
         promptFeatures: requestedPromptFeatures,
       }
-      const hasProjectWorkspace =
-        this.workspaceRootService.hasActiveProjectRoot(sessionId) && !browserModeActive
+      const hasActiveProjectRoot = this.workspaceRootService.hasActiveProjectRoot(sessionId)
+      const hasProjectWorkspace = runtimeConfig.space
+        ? runtimeConfig.space === WorkspaceSpaceKind.Project && hasActiveProjectRoot
+        : hasActiveProjectRoot && !browserModeActive
       const thinkingDepth = loopConfig.thinkingDepth ?? systemConfig.thinkingDepth
       // 编码会话追踪器记录本次执行中启用过的工具类别和编码上下文信号。
       // 恢复跨轮次的工具类别授权状态，避免用户每次发消息都要重新批准。
@@ -354,6 +371,7 @@ class AgentRunner {
           toolSurfaceProfile: loopConfig.toolSurfaceProfile,
           runProfile: loopConfig.runProfile,
           activeToolCategories: initialActiveToolCategories,
+          activeWorkspaceSpace: surfaceRunPolicy.activeSpace,
         }
       )
       // 角色配置解析决定主 Agent 允许暴露给模型的工具和角色提示。
@@ -364,6 +382,9 @@ class AgentRunner {
         selectedSkillIds: loopConfig.selectedSkillIds,
         promptFeatures: requestedPromptFeatures,
         activeWorkspaceSpace: surfaceRunPolicy.activeSpace,
+        allowRuntimeWorkspaceSwitching:
+          surfaceProfile.toolPolicy.allowRuntimeWorkspaceSwitching,
+        hiddenToolNames: surfaceProfile.toolPolicy.hiddenToolNames,
       })
       // 工具上下文是工具执行时拿到的「能力包」，包含权限、领域服务、浏览器和执行 API。
       const dispatchConfig: AgentConfig = {
@@ -402,17 +423,21 @@ class AgentRunner {
           : undefined
         const sessionContextSnapshot =
           await this.chatStateStore.loadSessionContextSnapshot(sessionId)
-        const workspaceCrew = this.workspaceCrew.createRuntimeForTurn({
-          parentCrewSessionId: sessionId,
-          abortController,
-          config: loopConfig,
-          dispatchConfig,
-          disabledToolNames: systemConfig.disabledToolNames,
-          events,
-          hostSandbox: hostSandboxApi,
-          resolution,
-          thinkingDepth,
-        })
+        const workspaceCrew = optionalWhenLazy(
+          surfaceProfile.id !== 'workbench-ai',
+          () =>
+            this.workspaceCrew.createRuntimeForTurn({
+              parentCrewSessionId: sessionId,
+              abortController,
+              config: loopConfig,
+              dispatchConfig,
+              disabledToolNames: systemConfig.disabledToolNames,
+              events,
+              hostSandbox: hostSandboxApi,
+              resolution,
+              thinkingDepth,
+            })
+        )
         const toolContext = this.contextHelper.buildToolContext({
           abortController,
           config: loopConfig,
@@ -443,13 +468,16 @@ class AgentRunner {
             ? workspaceCrew.runtime.createToolContext(workspaceCrew.sourceInstanceId, true)
             : undefined,
           query: async (task, opts) => this.query(task, toolContext, opts),
-          dispatchSubAgent: async (input) =>
-            this.subAgentDispatcher.dispatch({
-              input,
-              parentCtx: toolContext,
-              events,
-              config: dispatchConfig,
-            }),
+          dispatchSubAgent: optionalWhen(
+            surfaceProfile.id !== 'workbench-ai',
+            async (input) =>
+              this.subAgentDispatcher.dispatch({
+                input,
+                parentCtx: toolContext,
+                events,
+                config: dispatchConfig,
+              })
+          ),
           readBackgroundJobOutput: loopConfig.readBackgroundJobOutput,
           waitBackgroundJobs: loopConfig.waitBackgroundJobs,
           cancelBackgroundJob: loopConfig.cancelBackgroundJob,

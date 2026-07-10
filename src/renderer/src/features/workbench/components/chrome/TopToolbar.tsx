@@ -1,14 +1,23 @@
-import { type MouseEvent, type ReactElement, type ReactNode, useMemo, useState } from 'react'
+import {
+  type FormEvent,
+  type MouseEvent,
+  type ReactElement,
+  type ReactNode,
+  useMemo,
+  useState,
+} from 'react'
 import {
   CheckIcon,
   GearSixIcon,
   GraphIcon,
   PlayIcon,
   SpinnerGapIcon,
+  StopIcon,
 } from '@phosphor-icons/react'
 
 import type { SystemWorkspaceGitSummary, WorkbenchProjectAiIndexStatus } from '@velaros/core/types'
 import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
+import { Input } from '@velaros/ui/primitives/forms/Input'
 import { AnchoredPopover } from '@velaros/ui/primitives/overlays/AnchoredPopover'
 import { BubbleTooltip } from '@velaros/ui/primitives/overlays/Tooltip'
 
@@ -210,28 +219,64 @@ function WorkbenchRunAction({
   isRunningCommand: boolean
   hasActiveRunCommand: boolean
 }): ReactElement {
+  const { t } = useI18n()
   const [menuOpen, setMenuOpen] = useState(false)
+  const [draftCommand, setDraftCommand] = useState('')
   const activeOption = useMemo(
     () => toNullable(topRun.options.find((option) => option.value === topRun.activeCommand)),
     [topRun.activeCommand, topRun.options]
   )
-  const activeDescription = activeOption?.description?.trim()
-  const actionLabel = [label, activeOption?.label ?? placeholder, activeDescription]
+  // 一次性 runner（程序化/agent）占用只影响转圈图标，不再禁用侧边栏按钮——
+  // 用户的运行/终止走 PTY 运行卡，按钮任何时候都可点。
+  const oneShotBusy = isRunningCommand || hasActiveRunCommand
+  const running = topRun.isActiveRunning
+  const activeLabel = topRun.isConfigured
+    ? topRun.configuredCommand
+    : (activeOption?.label ?? topRun.activeCommand)
+  const activeDescription = topRun.isConfigured
+    ? t('workbench.runConfiguredCommand')
+    : activeOption?.description?.trim()
+  const tooltipTitle = running ? t('workbench.runStopActive') : activeLabel || placeholder
+  const actionLabel = [running ? t('workbench.runStop') : label, tooltipTitle, activeDescription]
     .filter((value) => !!value)
     .join(' · ')
-  const disabled =
-    !topRun.activeCommand || topRun.options.isEmpty || isRunningCommand || hasActiveRunCommand
+
+  function openConfig(): void {
+    setDraftCommand(topRun.configuredCommand || topRun.activeCommand || '')
+    setMenuOpen(true)
+  }
 
   function handleRunContextMenu(event: MouseEvent<HTMLButtonElement>): void {
     event.preventDefault()
     event.stopPropagation()
-    if (topRun.options.isEmpty || isRunningCommand || hasActiveRunCommand) return
-    setMenuOpen(true)
+    openConfig()
   }
 
   function handleRunClick(): void {
+    // 运行中 → 终止；有生效命令 → 新开运行卡；否则打开配置面板引导用户配置。
+    if (running || topRun.activeCommand) {
+      setMenuOpen(false)
+      topRun.run()
+      return
+    }
+    openConfig()
+  }
+
+  function handleConfigSubmit(event: FormEvent<HTMLFormElement>): void {
+    event.preventDefault()
+    topRun.configureCommand(draftCommand)
     setMenuOpen(false)
-    topRun.run()
+  }
+
+  function handlePickOption(command: string): void {
+    topRun.configureCommand(command)
+    setMenuOpen(false)
+  }
+
+  function handleResetAuto(): void {
+    topRun.configureCommand('')
+    setDraftCommand('')
+    setMenuOpen(false)
   }
 
   return (
@@ -247,9 +292,7 @@ function WorkbenchRunAction({
         <BubbleTooltip
           content={
             <span className={styles.runActionTooltip}>
-              <span className={styles.runActionTooltipTitle}>
-                {activeOption?.label ?? placeholder}
-              </span>
+              <span className={styles.runActionTooltipTitle}>{tooltipTitle}</span>
               {!!activeDescription && (
                 <span className={styles.runActionTooltipDescription}>{activeDescription}</span>
               )}
@@ -266,10 +309,12 @@ function WorkbenchRunAction({
             size="icon-sm"
             className={className}
             label={actionLabel}
-            disabled={disabled}
+            disabled={false}
             onContextMenu={handleRunContextMenu}
           >
-            {isRunningCommand ? (
+            {running ? (
+              <StopIcon size={16} weight="fill" className={styles.rightToolRunStopIcon} />
+            ) : oneShotBusy ? (
               <SpinnerGapIcon size={17} className={styles.spinIcon} />
             ) : (
               <PlayIcon size={17} weight="regular" />
@@ -279,6 +324,30 @@ function WorkbenchRunAction({
       )}
     >
       <div className={styles.runActionPanel} role="menu" aria-label={placeholder}>
+        <form className={styles.runActionConfig} onSubmit={handleConfigSubmit}>
+          <span className={styles.runActionConfigLabel}>{t('workbench.runConfigureCommand')}</span>
+          <div className={styles.runActionConfigRow}>
+            <Input
+              autoFocus
+              size="sm"
+              className={styles.runActionConfigInput}
+              value={draftCommand}
+              placeholder={t('workbench.runConfigureCommandPlaceholder')}
+              spellCheck={false}
+              onChange={(event) => setDraftCommand(event.target.value)}
+            />
+            <button
+              type="submit"
+              className={styles.runActionConfigSave}
+              disabled={!draftCommand.trim()}
+            >
+              {t('workbench.runConfigureSave')}
+            </button>
+          </div>
+        </form>
+        {!topRun.options.isEmpty && (
+          <div className={styles.runActionSectionLabel}>{t('workbench.runDetectedCommands')}</div>
+        )}
         {topRun.options.map((option) => {
           const active = option.value === topRun.activeCommand
           return (
@@ -290,10 +359,7 @@ function WorkbenchRunAction({
               role="menuitemradio"
               aria-checked={active}
               title={option.description || option.label}
-              onClick={() => {
-                topRun.setSelectedCommand(option.value)
-                setMenuOpen(false)
-              }}
+              onClick={() => handlePickOption(option.value)}
             >
               <span className={styles.runActionOptionMeta}>
                 <span className={styles.runActionOptionLabel}>{option.label}</span>
@@ -307,6 +373,11 @@ function WorkbenchRunAction({
             </button>
           )
         })}
+        {topRun.isConfigured && (
+          <button type="button" className={styles.runActionReset} onClick={handleResetAuto}>
+            {t('workbench.runResetToAuto')}
+          </button>
+        )}
       </div>
     </AnchoredPopover>
   )

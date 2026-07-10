@@ -16,6 +16,7 @@ import type {
   AppResourcePluginId,
   BackendLogNotificationEvent,
   BrowserPageNavigationResult,
+  BrowserPagePreviewFrame,
   BrowserPageWindowState,
   BrowserRecipeSkeletonPreview,
   BrowserScreenshotArtifact,
@@ -58,6 +59,7 @@ import type {
   ChatTranslateThinkingResponse,
   ChatUpdateGoalLifecycleRequest,
   ChatUpdateGoalLifecycleResponse,
+  ChatWorkspaceCrewBrowserPreviewRequest,
   ChatWorkspaceCrewDebugSnapshotChangedEvent,
   ChatWorkspaceCrewDebugSnapshotRequest,
   ChatWorkspaceCrewEnvelopeRetryRequest,
@@ -171,6 +173,8 @@ import type {
   SystemWorkspaceGitDiffResult,
   SystemWorkspaceGitFileActionRequest,
   SystemWorkspaceGitFileActionResult,
+  SystemWorkspaceGitFileAtCommitRequest,
+  SystemWorkspaceGitFileAtCommitResult,
   SystemWorkspaceGitInitializeRepositoryRequest,
   SystemWorkspaceGitInitializeRepositoryResult,
   SystemWorkspaceGitLineStatsSnapshot,
@@ -358,6 +362,10 @@ export type IpcRequestContracts = {
   [IpcChannel.Chat_GetWorkspaceCrewDebugSnapshot]: IpcRequestContract<
     ChatWorkspaceCrewDebugSnapshotRequest,
     Result<Nullable<Record<string, unknown>>>
+  >
+  [IpcChannel.Chat_CaptureWorkspaceCrewBrowserPreview]: IpcRequestContract<
+    ChatWorkspaceCrewBrowserPreviewRequest,
+    Result<BrowserPagePreviewFrame>
   >
   [IpcChannel.Chat_CancelWorkspaceCrewInstance]: IpcRequestContract<
     ChatWorkspaceCrewInstanceCancelRequest,
@@ -925,6 +933,10 @@ export type IpcRequestContracts = {
   [IpcChannel.System_GetWorkspaceGitDiff]: IpcRequestContract<
     SystemWorkspaceGitDiffRequest,
     Result<SystemWorkspaceGitDiffResult>
+  >
+  [IpcChannel.System_GetWorkspaceGitFileAtCommit]: IpcRequestContract<
+    SystemWorkspaceGitFileAtCommitRequest,
+    Result<SystemWorkspaceGitFileAtCommitResult>
   >
   [IpcChannel.System_GetWorkspaceGitLog]: IpcRequestContract<
     SystemWorkspaceGitLogRequest,

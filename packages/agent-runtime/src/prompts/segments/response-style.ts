@@ -1,3 +1,7 @@
+import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
+
+import type { PromptSegmentDefinition } from '../registry'
+
 import {
   createTextPromptSegment,
   hasPromptFeatureLabel,
@@ -5,19 +9,20 @@ import {
   type RuntimePromptSnapshot,
 } from './shared'
 
-import type { PromptSegmentDefinition } from '../registry'
-
 function hasProjectResponseStyle(snapshot: RuntimePromptSnapshot): boolean {
+  if (snapshot.agentSurfaceId === 'workbench-ai') return snapshot.activeWorkspaceSpace === WorkspaceSpaceKind.Project
+
   return (
     snapshot.workflowType === 'coding-task' ||
     snapshot.workflowType === 'architecture-task' ||
-    snapshot.agentSurfaceId === 'workbench-ai' ||
     snapshot.activeWorkspaceRootSource === 'project' ||
     snapshot.toolCategories.some((category) => category.startsWith('workspace-'))
   )
 }
 
 function hasBrowserResponseStyle(snapshot: RuntimePromptSnapshot): boolean {
+  if (snapshot.agentSurfaceId === 'workbench-ai') return snapshot.activeWorkspaceSpace === WorkspaceSpaceKind.Browser
+
   return (
     snapshot.roleId === 'browser' ||
     snapshot.agentSurfaceId === 'browser-control' ||
@@ -51,29 +56,23 @@ function buildSceneStyleLines(snapshot: RuntimePromptSnapshot): string[] {
     return lines
   }
 
-  if (hasBrowserResponseStyle(snapshot)) {
-    return [
+  if (hasBrowserResponseStyle(snapshot)) return [
       '- 当前场景：浏览器工作区。',
       '- 输出按页面状态 -> 已执行动作 -> 证据 -> 下一步组织；重要结论保留 URL、selector、可见文本或截图/DOM 依据。',
       '- 避免用内部实现细节替代用户可感知的页面结果；页面变化后重新观察再判断。',
     ]
-  }
 
-  if (hasCreativeResponseStyle(snapshot)) {
-    return [
+  if (hasCreativeResponseStyle(snapshot)) return [
       '- 当前场景：创作/写作/Widget。',
       '- 先给体验，再补技术细节；描述可以更有画面感，但不要牺牲可执行性。',
       '- 生成视觉或文案时优先讲成品效果、结构和可继续修改的入口。',
     ]
-  }
 
-  if (snapshot.workflowType === 'system-task') {
-    return [
+  if (snapshot.workflowType === 'system-task') return [
       '- 当前场景：系统/日常任务。',
       '- 语气可以更自然、轻一些；先把用户要的动作和结果说清楚，再补必要命令、路径或确认点。',
       '- 遇到风险、权限、耗时或不可逆操作时直说，不用过度包装。',
     ]
-  }
 
   return [
     '- 当前场景：默认对话。',

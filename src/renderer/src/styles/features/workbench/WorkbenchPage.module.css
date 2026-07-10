@@ -117,6 +117,23 @@
   box-sizing: border-box;
   min-width: var(--workbench-min-width, 1040px);
   min-height: var(--workbench-min-height, 680px);
+  background: var(--workbench-bg);
+}
+
+/*
+ * Workbench theme tokens — single source of truth.
+ *
+ * Grouped so they apply to the shell itself AND to any portalled popover that
+ * carries the copied `data-velar-theme-scope` (composer add-menu, `/` skill
+ * flyout, model/tier selector, …). Those popovers render on <body>, outside the
+ * shell, so without this they'd lose the chrome tokens and stay light. The shell
+ * sets `data-velar-theme-scope` alongside `data-workbench-theme`; the Popover
+ * primitive copies the nearest scope onto its portal (see packages/ui
+ * Popover.tsx). Everything below derives from `--workbench-*`, so both surfaces
+ * stay in sync from one definition.
+ */
+.workbenchShell,
+:global([data-velar-theme-scope]) {
   --workbench-bg: var(--background);
   --workbench-surface: var(--card);
   --workbench-surface-muted: var(--background-panel);
@@ -220,7 +237,37 @@
   --control-themed-hover-bg: var(--workbench-hover);
   --control-themed-open-bg: var(--workbench-active-soft);
   --control-themed-disabled-bg: var(--workbench-toolbar);
-  background: var(--workbench-bg);
+  /*
+   * The shared chat composer / conversation surfaces consume these semantic
+   * tokens too. The light theme hardcodes several of them to white (or mixes
+   * with `--color-white`), so without deriving them from the chrome palette the
+   * embedded panels stay white under a dark workbench theme. Keep them tied to
+   * `--workbench-*` so both light and dark chrome stay consistent.
+   */
+  --background-elevated: var(--workbench-surface);
+  --background-panel-strong: var(--workbench-surface);
+  --background-muted: var(--workbench-hover);
+  --background-muted-strong: var(--workbench-control-bg);
+  --secondary: var(--workbench-hover);
+  --secondary-foreground: var(--workbench-text);
+  --surface-subtle: var(--workbench-hover);
+  --surface-settings-card: color-mix(in oklab, var(--workbench-control-bg) 60%, transparent);
+  --surface-interaction-card: color-mix(in oklab, var(--workbench-hover) 60%, transparent);
+  --control-gray-bg: var(--workbench-control-bg);
+  --control-gray-hover-bg: var(--workbench-hover);
+  --control-gray-inset-hover-bg: var(--workbench-surface);
+  --chat-user-bubble-bg: var(--workbench-control-bg);
+  --control-checked-surface: var(--workbench-active-soft);
+  --control-checked-border: color-mix(in oklab, var(--workbench-active-fg) 34%, var(--workbench-surface));
+  --dt-border-split: var(--workbench-border);
+  --dt-header-bg: var(--workbench-surface-muted);
+  --dt-header-color: var(--workbench-text);
+  --dt-cell-color: var(--workbench-text);
+  --dt-row-hover: var(--workbench-hover);
+  --dt-row-selected: var(--workbench-selection-bg);
+  --dt-row-selected-hover: var(--workbench-selection-bg);
+  --scrollbar-thumb: color-mix(in oklab, var(--workbench-text) 22%, transparent);
+  --scrollbar-thumb-hover: color-mix(in oklab, var(--workbench-text) 38%, transparent);
 }
 
 /*
@@ -228,7 +275,8 @@
  * palette (the base block above already carries a clean light editor); dark
  * themes share one set of editor tokens and differ only in chrome surfaces.
  */
-.workbenchShell[data-workbench-theme='light-modern'] {
+.workbenchShell[data-workbench-theme='light-modern'],
+:global([data-velar-theme-scope='light-modern']) {
   --workbench-bg: #ffffff;
   --workbench-surface: #ffffff;
   --workbench-surface-muted: #f8f8f8;
@@ -243,7 +291,8 @@
   --workbench-editor-gutter-bg: #ffffff;
 }
 
-.workbenchShell[data-workbench-theme='light-plus'] {
+.workbenchShell[data-workbench-theme='light-plus'],
+:global([data-velar-theme-scope='light-plus']) {
   --workbench-bg: #ffffff;
   --workbench-surface: #ffffff;
   --workbench-surface-muted: #f3f3f3;
@@ -259,7 +308,9 @@
 }
 
 .workbenchShell[data-workbench-theme='dark-modern'],
-.workbenchShell[data-workbench-theme='dark-plus'] {
+.workbenchShell[data-workbench-theme='dark-plus'],
+:global([data-velar-theme-scope='dark-modern']),
+:global([data-velar-theme-scope='dark-plus']) {
   --workbench-border-soft: rgba(255, 255, 255, 0.05);
   --workbench-active: rgba(var(--workbench-theme-color-rgb), 0.22);
   --workbench-active-soft: rgba(var(--workbench-theme-color-rgb), 0.16);
@@ -268,6 +319,15 @@
   --workbench-selection-inactive: rgba(255, 255, 255, 0.07);
   --workbench-text: #cccccc;
   --workbench-text-muted: #8b8b8b;
+  /*
+   * Monochrome design aliases --status-blue (and --ring / --memory-accent /
+   * --control-checked) to --primary via --primary-rgb. --primary is remapped to
+   * light ink for dark chrome, but --primary-rgb was left at the light value
+   * (17,17,17), so anything using rgb(var(--status-blue-rgb)) — console info/
+   * link/level tokens, the run console's stderr→blue remap, editor selection —
+   * rendered near-black and unreadable on dark. Flip it to match --workbench-text.
+   */
+  --primary-rgb: 204, 204, 204;
   --workbench-selection-secondary-bg: rgba(255, 255, 255, 0.06);
   --workbench-tab-accent-line: var(--workbench-active-fg);
   --workbench-focus-inset-ring: rgba(var(--workbench-theme-color-rgb), 0.55);
@@ -330,7 +390,8 @@
 }
 
 /* Dark Modern: neutral #1f1f1f editor, #181818 sidebar/toolbar. */
-.workbenchShell[data-workbench-theme='dark-modern'] {
+.workbenchShell[data-workbench-theme='dark-modern'],
+:global([data-velar-theme-scope='dark-modern']) {
   --workbench-bg: #1f1f1f;
   --workbench-surface: #1f1f1f;
   --workbench-surface-muted: #181818;
@@ -345,7 +406,8 @@
 }
 
 /* Dark+ (Classic): #1e1e1e editor, #252526 sidebar, blue #264f78 selection. */
-.workbenchShell[data-workbench-theme='dark-plus'] {
+.workbenchShell[data-workbench-theme='dark-plus'],
+:global([data-velar-theme-scope='dark-plus']) {
   --workbench-bg: #1e1e1e;
   --workbench-surface: #1e1e1e;
   --workbench-surface-muted: #252526;
@@ -603,11 +665,16 @@
 }
 
 .runActionPopover {
+  /* z above the chat empty-state watermark so the panel never shows through. */
+  z-index: 60;
   width: min(280px, calc(100vw - 24px));
   padding: 5px;
   border: 1px solid var(--workbench-border);
   border-radius: 8px;
-  background: var(--workbench-surface-elevated);
+  /* --workbench-surface-elevated was never defined → the panel rendered with no
+   * background (transparent) and the watermark bled through. Use the real,
+   * theme-aware surface token so the panel is opaque in light and dark. */
+  background: var(--workbench-surface);
   box-shadow: var(--shadow-lg);
 }
 
@@ -677,6 +744,92 @@
 
 .runActionOptionCheck {
   color: var(--status-green);
+}
+
+.runActionConfig {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 4px 5px 7px;
+  border-bottom: 1px solid var(--workbench-border);
+}
+
+.runActionConfigLabel {
+  color: var(--workbench-text-muted);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.runActionConfigRow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.runActionConfigInput {
+  min-width: 0;
+  flex: 1 1 auto;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  /*
+   * The default Input variant tints its fill with --control-themed-*, which in
+   * the workbench derives from --workbench-active-soft (the accent = blue). Pin
+   * this field to the neutral control surface so focusing it doesn't paint the
+   * background blue — it keeps its own neutral color.
+   */
+  --control-themed-bg: var(--workbench-control-bg);
+  --control-themed-hover-bg: var(--workbench-control-bg);
+  --control-themed-open-bg: var(--workbench-control-bg);
+}
+
+.runActionConfigSave {
+  flex: 0 0 auto;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--status-green-soft);
+  color: color-mix(in oklab, var(--status-green) 88%, black);
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 26px;
+}
+
+.runActionConfigSave:hover:not(:disabled) {
+  background: color-mix(in oklab, var(--status-green-soft) 78%, var(--status-green));
+}
+
+.runActionConfigSave:disabled {
+  opacity: 0.45;
+}
+
+.runActionSectionLabel {
+  padding: 5px 7px 2px;
+  color: var(--workbench-text-muted);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+.runActionReset {
+  width: 100%;
+  margin-top: 2px;
+  padding: 6px 7px;
+  border: 0;
+  border-top: 1px solid var(--workbench-border);
+  border-radius: 0 0 6px 6px;
+  background: transparent;
+  color: var(--workbench-text-muted);
+  font-size: 11.5px;
+  text-align: left;
+}
+
+.runActionReset:hover,
+.runActionReset:focus-visible {
+  outline: none;
+  background: var(--workbench-hover);
+  color: var(--workbench-text);
 }
 
 .ideBody {
@@ -3228,6 +3381,124 @@ button.statusBarItem:hover {
   background: var(--workbench-surface);
 }
 
+/*
+ * 调试 webview 常驻层：所有打开的调试选项卡的 webview 始终挂载（保状态），
+ * 仅激活项 display:flex 覆盖编辑区；未激活时全部 display:none，容器不拦事件。
+ */
+.webviewDebugLayer {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  pointer-events: none;
+}
+
+.webviewDebugLayerItem {
+  position: absolute;
+  inset: 0;
+  display: none;
+  pointer-events: auto;
+}
+
+.webviewDebugLayerItem[data-active='true'] {
+  display: flex;
+}
+
+.webviewDebugPanel {
+  @apply flex min-h-0 min-w-0 flex-1 flex-col;
+  width: 100%;
+  height: 100%;
+  background: var(--workbench-surface);
+}
+
+.webviewDebugChrome {
+  @apply flex shrink-0 items-center gap-1;
+  padding: 5px 8px;
+  border-bottom: 1px solid var(--workbench-border);
+  background: var(--workbench-surface-muted);
+}
+
+.webviewDebugChromeButton {
+  color: var(--workbench-text-muted);
+}
+
+.webviewDebugChromeButton:hover {
+  color: var(--workbench-text);
+  background: var(--workbench-hover);
+}
+
+.webviewDebugAddressForm {
+  @apply min-w-0 flex-1;
+}
+
+.webviewDebugAddressInput {
+  width: 100%;
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
+.webviewDebugFrame {
+  @apply relative min-h-0 flex-1;
+}
+
+.webviewDebugView {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: #ffffff;
+}
+
+.webviewDebugView[data-failed='true'] {
+  visibility: hidden;
+}
+
+.webviewDebugError {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: var(--workbench-surface);
+}
+
+.webviewDebugErrorBody {
+  display: flex;
+  max-width: 420px;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  text-align: center;
+}
+
+.webviewDebugErrorTitle {
+  color: var(--workbench-text);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.webviewDebugErrorUrl {
+  overflow: hidden;
+  max-width: 100%;
+  color: var(--status-blue);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.webviewDebugErrorHint {
+  color: var(--workbench-text-muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.webviewDebugRetryButton {
+  margin-top: 4px;
+}
+
 .editorViewportDiagnosticSummary {
   position: absolute;
   top: 8px;
@@ -3793,6 +4064,19 @@ button.statusBarItem:hover {
   background: var(--workbench-tab-accent-line);
 }
 
+.editorTab[draggable='true'] {
+  cursor: grab;
+}
+
+.editorTab[data-dragging='true'] {
+  opacity: 0.45;
+}
+
+.editorTab[data-drop-target='true'] {
+  background: var(--workbench-hover);
+  box-shadow: inset 2px 0 0 0 var(--workbench-tab-accent-line);
+}
+
 .editorTab[data-kind='diff'] .editorTabMain {
   color: var(--workbench-text);
 }
@@ -4125,6 +4409,13 @@ button.statusBarItem:hover {
   position: sticky;
   left: 0;
   z-index: 2;
+  /*
+   * CodeMirror derives its fixed-gutter scroll margin from integer offsetWidth,
+   * while the rendered gutter can be fractionally narrower. Keep the first text
+   * column one pixel inside that rounded boundary so column-1 tooltips are not
+   * incorrectly clipped offscreen.
+   */
+  margin-inline-end: 1px;
   border-right: 0;
   background: var(--workbench-editor-gutter-bg);
   color: var(--workbench-editor-muted);
@@ -4448,9 +4739,28 @@ button.statusBarItem:hover {
   grid-template-columns: minmax(220px, 320px) 1fr;
 }
 
-.editorGitHistoryList {
-  @apply min-h-0 border-r;
+.editorHistoryLeft {
+  @apply flex min-h-0 min-w-0 flex-col border-r;
   border-color: var(--workbench-border);
+}
+
+.editorHistorySearch {
+  @apply relative flex items-center border-b;
+  padding: 6px 8px;
+  border-color: var(--workbench-border);
+}
+
+.editorHistorySearch :global(input) {
+  padding-left: 26px;
+}
+
+.editorHistorySearchIcon {
+  @apply pointer-events-none absolute text-muted-foreground;
+  left: 16px;
+}
+
+.editorGitHistoryList {
+  @apply min-h-0 flex-1;
 }
 
 .editorGitHistoryDiff {
@@ -4470,6 +4780,174 @@ button.statusBarItem:hover {
   font-size: 12px;
   line-height: 1.6;
   white-space: pre;
+}
+
+/* ── 统一历史面板：头部标签切换 ── */
+.editorHistoryHeaderMain {
+  @apply flex min-w-0 items-center gap-3;
+}
+
+.editorHistoryTabs {
+  @apply flex items-center gap-1 p-0.5;
+  border: 1px solid var(--workbench-border);
+  border-radius: var(--workbench-radius-lg);
+  background: color-mix(in oklab, var(--foreground) 4%, transparent);
+}
+
+.editorHistoryTab {
+  @apply cursor-pointer border-0 bg-transparent text-muted-foreground;
+  padding: 3px 10px;
+  border-radius: calc(var(--workbench-radius-lg) - 3px);
+  font-size: 11px;
+  font-weight: 500;
+  transition: background 0.12s ease, color 0.12s ease;
+}
+
+.editorHistoryTab:hover:not([data-active='true']):not(:disabled) {
+  color: var(--workbench-text);
+}
+
+.editorHistoryTab[data-active='true'] {
+  background: var(--workbench-editor-bg, var(--card));
+  color: var(--workbench-text);
+  box-shadow: 0 1px 2px color-mix(in oklab, var(--foreground) 12%, transparent);
+}
+
+.editorHistoryTab:disabled {
+  @apply cursor-not-allowed opacity-45;
+}
+
+/* ── 右侧内容区（代码高亮 / diff）── */
+.editorHistoryRight {
+  @apply flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden;
+  background: var(--workbench-editor-bg, var(--card));
+}
+
+.editorHistoryDiffScroll {
+  @apply min-h-0 flex-1;
+  padding: 8px 10px;
+}
+
+.editorHistoryCodeViewer {
+  @apply min-h-0 flex-1 overflow-hidden;
+  background: var(--workbench-editor-bg, var(--card));
+}
+
+.editorHistoryCodeViewer :global(.cm-editor) {
+  height: 100%;
+  background: var(--workbench-editor-bg, var(--card));
+  color: var(--workbench-editor-fg, var(--foreground));
+  font-family:
+    ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New',
+    monospace;
+  font-size: var(--workbench-editor-font-size);
+  line-height: var(--workbench-editor-line-height);
+}
+
+.editorHistoryCodeViewer :global(.cm-focused) {
+  outline: none;
+}
+
+.editorHistoryCodeViewer :global(.cm-scroller) {
+  font-family: inherit;
+  line-height: inherit;
+  overflow: auto;
+}
+
+.editorHistoryCodeViewer :global(.cm-gutters) {
+  background: var(--workbench-editor-bg, var(--card));
+  border-right: 1px solid var(--workbench-border);
+  color: var(--muted-foreground);
+}
+
+.editorHistoryCodeViewer :global(.cm-workbenchHistorySearchMatch) {
+  border-radius: 2px;
+  background: color-mix(in oklab, var(--status-amber, #e3a008) 42%, transparent);
+  box-shadow: 0 0 0 1px color-mix(in oklab, var(--status-amber, #e3a008) 55%, transparent);
+}
+
+/* ── 左侧时间线组件 ── */
+.historyTimeline {
+  @apply m-0 flex list-none flex-col p-0;
+  padding-block: 4px;
+}
+
+.historyTimelineItem {
+  @apply min-w-0;
+}
+
+.historyTimelineRow {
+  @apply flex w-full min-w-0 cursor-pointer items-stretch gap-2 border-0 bg-transparent text-left;
+  padding: 2px 10px 2px 4px;
+}
+
+.historyTimelineRow:hover,
+.historyTimelineRow[data-active='true'] {
+  background: var(--workbench-selection-bg);
+}
+
+.historyTimelineRail {
+  @apply relative flex flex-none justify-center;
+  width: 18px;
+}
+
+.historyTimelineRail::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 2px;
+  transform: translateX(-50%);
+  background: var(--workbench-border);
+}
+
+.historyTimelineItem:first-child .historyTimelineRail::before {
+  top: 10px;
+}
+
+.historyTimelineItem:last-child .historyTimelineRail::before {
+  bottom: calc(100% - 10px);
+}
+
+.historyTimelineDot {
+  position: relative;
+  z-index: 1;
+  align-self: flex-start;
+  margin-top: 6px;
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--status-violet);
+  box-shadow: 0 0 0 3px var(--workbench-editor-bg, var(--card));
+}
+
+.historyTimelineRow[data-active='true'] .historyTimelineDot {
+  box-shadow: 0 0 0 3px var(--status-violet-soft);
+}
+
+.historyTimelineBody {
+  @apply flex min-w-0 flex-col gap-0.5;
+  padding-block: 4px;
+}
+
+.historyTimelinePrimary {
+  @apply truncate font-medium;
+  font-size: 12px;
+}
+
+.historyTimelineMetaRow {
+  @apply flex min-w-0 items-center gap-2;
+}
+
+.historyTimelineSecondary,
+.historyTimelineMeta {
+  @apply truncate text-muted-foreground;
+  font-size: 11px;
+}
+
+.historyTimelineMeta {
+  @apply flex-none;
 }
 
 .editorSymbolTooltip {
@@ -5192,7 +5670,9 @@ button.statusBarItem:hover {
 .bottomToolSessionTab[data-active='true'] {
   border-color: var(--workbench-border);
   border-bottom-color: var(--workbench-surface-muted);
-  box-shadow: inset 0 2px 0 var(--workbench-tab-accent-line);
+  /* Active accent uses the same blue as the run-console links (a clean
+   * --workbench-editor-hover-link) rather than the washed-out --active-fg. */
+  box-shadow: inset 0 2px 0 var(--workbench-editor-hover-link);
 }
 
 .bottomToolSessionTab span,
@@ -5588,6 +6068,19 @@ button.statusBarItem:hover {
   background: var(--workbench-hover);
 }
 
+/* 运行卡工具条：重启 / 终止 / 清空，紧邻折叠按钮左侧，用竖线分隔。 */
+.runToolbar {
+  @apply flex shrink-0 items-center gap-0.5;
+  margin-right: 4px;
+  padding-right: 4px;
+  border-right: 1px solid var(--workbench-border);
+}
+
+/* 侧边栏启动按钮在运行中切换为红色方块（终止语义）。 */
+.rightToolRunStopIcon {
+  color: var(--status-red);
+}
+
 .terminalOutputScroll {
   @apply min-h-0 flex-1;
   background: var(--workbench-surface);
@@ -5620,11 +6113,56 @@ button.statusBarItem:hover {
   line-height: 1.5;
 }
 
+.terminalPromptField {
+  @apply relative flex min-w-0 flex-1 items-center;
+  overflow: hidden;
+}
+
 .terminalPromptInput {
-  @apply min-w-0 flex-1 border-0 bg-transparent font-mono text-foreground outline-none;
+  @apply relative z-10 w-full min-w-0 border-0 bg-transparent p-0 font-mono text-foreground outline-none;
   font-size: 12px;
   line-height: 1.5;
-  caret-color: var(--foreground);
+  /* Native caret is a thin I-beam and can't be widened; hide it and draw a
+   * block caret below. Monospace makes `1ch` the exact cell width, so the caret
+   * sits precisely on the character index. */
+  caret-color: transparent;
+}
+
+.terminalPromptCaret {
+  position: absolute;
+  left: 0;
+  top: 50%;
+  z-index: 20;
+  width: 4px;
+  height: 1.05em;
+  translate: 0 -50%;
+  border-radius: 1px;
+  background: var(--foreground);
+  pointer-events: none;
+  opacity: 0;
+  /*
+   * Horizontal position is transform: translateX(<index>ch). `ch` is the "0"
+   * advance in THIS element's font, so it must match the input exactly (mono,
+   * 12px) — otherwise the block drifts away from the typed text by a fraction of
+   * a cell per character, reading as an off-by-a-space gap.
+   */
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
+.terminalPromptField:focus-within .terminalPromptCaret {
+  animation: terminalPromptCaretBlink 1.06s steps(1, start) infinite;
+}
+
+@keyframes terminalPromptCaretBlink {
+  0%,
+  50% {
+    opacity: 1;
+  }
+  50.01%,
+  100% {
+    opacity: 0;
+  }
 }
 
 .terminalOutput pre,
@@ -5647,6 +6185,63 @@ button.statusBarItem:hover {
 .terminalOutput pre[data-stream='input'],
 .terminalOutputLine[data-stream='input'] {
   color: var(--foreground);
+}
+
+/* 控制台可点击链接：下划线 + 末尾外链图标。 */
+.consoleLink {
+  color: var(--status-blue);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.consoleLink:hover {
+  color: color-mix(in srgb, var(--status-blue) 78%, var(--foreground));
+}
+
+.consoleLinkExternal {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 3px;
+  color: var(--status-blue);
+  vertical-align: middle;
+  cursor: pointer;
+  opacity: 0.7;
+}
+
+.consoleLinkExternal:hover {
+  opacity: 1;
+}
+
+/*
+ * 运行控制台专属配色：不要红/橙，改蓝/绿（终端面板不加 .runConsole，保留真彩）。
+ * 选择器带 .runConsole + 类 + attr，特异性高于 .terminalOutput pre[data-stream]。
+ */
+.runConsole .terminalOutputLine[data-stream='stderr'],
+.runConsole .consoleTokenLevelError,
+.runConsole .consoleAnsiRed,
+.runConsole .consoleAnsiBrightRed {
+  color: var(--status-blue);
+}
+
+.runConsole .consoleTokenLevelWarn,
+.runConsole .consoleAnsiYellow,
+.runConsole .consoleAnsiBrightYellow {
+  color: var(--status-green);
+}
+
+/*
+ * 只有可点击链接用真蓝，其余 token 保持原色。--status-blue 在单色设计里别名到
+ * --primary，暗色下会退成灰、不是蓝，所以链接单独指到编辑器语法配色的 link 真蓝
+ * （随主题明暗自适应）。
+ */
+.runConsole .consoleLink,
+.runConsole .consoleLinkExternal {
+  color: var(--workbench-editor-hover-link);
+}
+
+.runConsole .consoleLink:hover {
+  color: color-mix(in srgb, var(--workbench-editor-hover-link) 78%, var(--foreground));
 }
 
 .terminalInputForm {

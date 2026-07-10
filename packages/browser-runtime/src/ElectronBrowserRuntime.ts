@@ -46,6 +46,7 @@ import type {
   BrowserPageInspection,
   BrowserPageNavigationOptions,
   BrowserPageNavigationResult,
+  BrowserPagePreviewFrame,
   BrowserPageScrollOptions,
   BrowserPageScrollResult,
   BrowserPageStorageOptions,
@@ -781,6 +782,18 @@ class ElectronBrowserRuntime {
   ): Promise<BrowserScreenshotArtifact> {
     return this.actionQueue.run(sessionId, () =>
       this.screenshot.captureScreenshot(sessionId, context, options, abortSignal)
+    )
+  }
+
+  /** 捕获不落盘的轻量页面预览帧，供宿主侧观察后台 browser lane。 */
+  public async capturePreviewFrame(
+    sessionId: string,
+    context: BrowserSiteContext,
+    options: { maxWidth?: number; quality?: number } = {},
+    abortSignal?: AbortSignal
+  ): Promise<BrowserPagePreviewFrame> {
+    return this.actionQueue.run(sessionId, () =>
+      this.screenshot.capturePreviewFrame(sessionId, context, options, abortSignal)
     )
   }
 

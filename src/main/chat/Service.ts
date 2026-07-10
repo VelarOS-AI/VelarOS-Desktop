@@ -9,6 +9,7 @@ import type {
   ActiveContextArtifact,
   ActiveContextGovernanceApplyResult,
   ActiveContextGovernanceReport,
+  BrowserPagePreviewFrame,
   ChatAbortRequest,
   ChatActiveContextRequest,
   ChatApplyActiveContextGovernanceRequest,
@@ -41,6 +42,7 @@ import type {
   ChatTranslateThinkingResponse,
   ChatUpdateGoalLifecycleRequest,
   ChatUpdateGoalLifecycleResponse,
+  ChatWorkspaceCrewBrowserPreviewRequest,
   ChatWorkspaceCrewDebugSnapshotRequest,
   ChatWorkspaceCrewEnvelopeRetryRequest,
   ChatWorkspaceCrewInstanceCancelRequest,
@@ -949,6 +951,12 @@ class ChatService {
       payload.sessionId,
       payload.selectedScope ?? { kind: 'crew' }
     )
+  }
+
+  public handleCaptureWorkspaceCrewBrowserPreview(
+    payload: ChatWorkspaceCrewBrowserPreviewRequest
+  ): Promise<BrowserPagePreviewFrame> {
+    return this.executionCoordinator.captureWorkspaceCrewBrowserPreview(payload)
   }
 
   public handleCancelWorkspaceCrewInstance(

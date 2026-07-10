@@ -1,0 +1,77 @@
+import { type ReactElement, useState } from 'react'
+
+import type { BrowserElementSelection } from '@velaros/core/types'
+
+import { BrowserElementPickerButton } from '@components/chat/browser/chrome/BrowserElementPickerButton'
+import { BrowserHeaderControls } from '@components/chat/browser/chrome/BrowserHeaderControls'
+import { BrowserSaveRecipeStepButton } from '@components/chat/browser/chrome/BrowserSaveRecipeStepButton'
+import { BrowserWorkspaceStage } from '@components/chat/browser/workspace/BrowserWorkspaceStage'
+import type { ChatBrowserWorkspaceSurfaceModel } from '@hooks/chat/browser/useChatBrowserWorkspaceSurface'
+
+interface WorkbenchAgentBrowserPanelProps {
+  browserSurface: ChatBrowserWorkspaceSurfaceModel
+  sessionId: string
+  onPicked: (selection: BrowserElementSelection) => void
+  onClose: () => void
+}
+
+/**
+ * Workbench 编辑区里的正式受控浏览器。
+ *
+ * 它复用聊天页 Browser Runtime 的 attach/stage/picker 链路，和 Agent 浏览器工具操作
+ * 同一个 WebContents；旁边已有的本地 debug webview 仍保持独立多标签预览用途。
+ */
+export function WorkbenchAgentBrowserPanel({
+  browserSurface,
+  sessionId,
+  onPicked,
+  onClose,
+}: WorkbenchAgentBrowserPanelProps): ReactElement {
+  const stage = browserSurface.stage
+  const [lastSelection, setLastSelection] = useState<Nullable<BrowserElementSelection>>(null)
+
+  const handlePicked = (selection: BrowserElementSelection): void => {
+    setLastSelection(selection)
+    onPicked(selection)
+  }
+
+  const trailingActions = (
+    <>
+      <BrowserElementPickerButton stage={stage} onPicked={handlePicked} />
+      <BrowserSaveRecipeStepButton sessionId={sessionId} selection={lastSelection} />
+    </>
+  )
+  // Workbench 的关闭只隐藏并保留受控页面；真正的空间退出由 Agent 切换工具完成，
+  // 避免用户点 X 后把正在执行的 Browser 身份变成“身份仍在、context 已清空”。
+  const toolbar = (
+    <BrowserHeaderControls
+      controller={stage}
+      browserSiteUrls={browserSurface.browserSiteUrls}
+      onSelectBrowserSite={browserSurface.selectBrowserSite}
+      onOpenBrowserHome={onClose}
+      onExitBrowserWorkspace={onClose}
+      trailingActions={trailingActions}
+    />
+  )
+
+  return (
+    <BrowserWorkspaceStage
+      viewportRef={stage.viewportRef}
+      webviewRef={stage.webviewRef}
+      currentUrl={toNullable(stage.addressUrl ?? browserSurface.browserContext?.url)}
+      currentUrlLabel={stage.addressLabel}
+      isNavigating={stage.isNavigating}
+      isPagePending={stage.isPagePending}
+      isZooming={stage.isZooming}
+      isZoomOverlayVisible={stage.isZoomOverlayVisible}
+      pageZoomFactor={stage.pageZoomFactor}
+      presentationError={stage.presentationError}
+      renderWebview={browserSurface.browserAutomationMode === 'webview'}
+      toolbarSlot={toolbar}
+      webviewPartition={browserSurface.webviewPartition}
+      onNavigateAddress={browserSurface.openBrowserLink}
+      onReload={() => void stage.navigate('reload')}
+      onPageZoom={stage.setPageZoom}
+    />
+  )
+}

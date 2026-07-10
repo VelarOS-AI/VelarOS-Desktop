@@ -1,4 +1,7 @@
-import type { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
+import {
+  WorkspaceSpaceKind,
+  type WorkspaceSpaceKind as WorkspaceSpaceKindValue,
+} from '@velaros/core/constants/workspaceSpaces'
 
 import type { ChatSession } from '@hooks/chat'
 import {
@@ -36,7 +39,7 @@ export interface SidebarCrewAgentRunRecord {
   instanceId: string
   laneSourceSessionId: string
   runKind: 'principal' | 'background'
-  spaceKind: WorkspaceSpaceKind
+  spaceKind: WorkspaceSpaceKindValue
   workspaceRoot: Nullable<string>
   title: string
   runStatus: SidebarCrewRunStatus
@@ -56,9 +59,16 @@ export interface SidebarCrewAgentRunRecord {
 export interface SidebarCrewAgentRunGroup {
   parentCrewSessionId: string
   instanceId: string
-  spaceKind: WorkspaceSpaceKind
+  spaceKind: WorkspaceSpaceKindValue
   workspaceRoot: Nullable<string>
   runs: SidebarCrewAgentRunRecord[]
+}
+
+export interface SidebarCrewBrowserPreviewTarget {
+  parentCrewSessionId: string
+  instanceId: string
+  title: string
+  running: boolean
 }
 
 export interface SidebarSessionPaneState<TSession extends SidebarPaneSession> {
@@ -188,6 +198,24 @@ export function isSidebarCrewAgentRunGroupCancellable(group: SidebarCrewAgentRun
   ) return true
 
   return latestRun.lastEnvelopeStatus === 'accepted' || latestRun.lastEnvelopeStatus === 'running'
+}
+
+/** 只允许具备真实 lane 身份的 browser 子 Agent 暴露画中画入口。 */
+export function resolveSidebarCrewBrowserPreviewTarget(
+  group: SidebarCrewAgentRunGroup
+): Nullable<SidebarCrewBrowserPreviewTarget> {
+  if (group.spaceKind !== WorkspaceSpaceKind.Browser) return null
+
+  const latestRun = group.runs.at(-1)
+  const laneSourceSessionId = latestRun?.laneSourceSessionId.trim()
+  if (!latestRun || !laneSourceSessionId) return null
+
+  return {
+    parentCrewSessionId: group.parentCrewSessionId,
+    instanceId: group.instanceId,
+    title: latestRun.title,
+    running: isSidebarCrewAgentRunGroupCancellable(group),
+  }
 }
 
 export function resolveActiveSidebarCrewAgentRunGroups({

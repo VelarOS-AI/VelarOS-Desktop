@@ -153,6 +153,8 @@ export const rendererIpc = {
       invokeIpc(IpcChannel.Chat_GetWorkspaceCrewPresenceSnapshot, { sessionId }),
     getWorkspaceCrewDebugSnapshot: (request) =>
       invokeIpc(IpcChannel.Chat_GetWorkspaceCrewDebugSnapshot, request),
+    captureWorkspaceCrewBrowserPreview: (request) =>
+      invokeIpc(IpcChannel.Chat_CaptureWorkspaceCrewBrowserPreview, request),
     onWorkspaceCrewDebugSnapshotChanged: (listener) =>
       onIpc(IpcChannel.Chat_WorkspaceCrewDebugSnapshotChanged, listener),
     cancelWorkspaceCrewInstance: (request) =>
@@ -460,6 +462,11 @@ export const rendererIpc = {
       }),
     getWorkspaceGitDiff: (sessionId, options?) =>
       invokeIpc(IpcChannel.System_GetWorkspaceGitDiff, {
+        sessionId,
+        ...options,
+      }),
+    getWorkspaceGitFileAtCommit: (sessionId, options) =>
+      invokeIpc(IpcChannel.System_GetWorkspaceGitFileAtCommit, {
         sessionId,
         ...options,
       }),

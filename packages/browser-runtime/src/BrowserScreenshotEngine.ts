@@ -12,6 +12,7 @@ import type {
   BrowserDomStabilityOptions,
   BrowserElementTargetHint,
   BrowserLoginDetection,
+  BrowserPagePreviewFrame,
   BrowserPageStabilityResult,
   BrowserScreencastStartOptions,
   BrowserScreencastStartResult,
@@ -96,6 +97,10 @@ const DefaultScreenshotFullPageMaxHeight = 16_000
 
 const DefaultScreenshotElementLabelLimit = 40
 
+const DefaultPreviewMaxWidth = 720
+
+const DefaultPreviewJpegQuality = 68
+
 /**
  * 截图域执行体：视口/全页/区域截图、元素标注与图例、模型压缩图、diff 采样、
  * 页面元数据脚本与登录态启发检测。
@@ -114,6 +119,64 @@ export class BrowserScreenshotEngine {
     private readonly pageWaiter: BrowserPageWaiter,
     private readonly targetRefs: BrowserTargetRefStore
   ) {}
+
+  /**
+   * 捕获仅供宿主 UI 短时展示的轻量页面帧。
+   *
+   * 预览不写入 browser workspace，也不更新截图 diff/legend 等模型侧状态；关闭观察窗后
+   * renderer 会停止调用，因此不会给后台浏览器留下 artifact 垃圾。
+   */
+  public async capturePreviewFrame(
+    sessionId: string,
+    context: BrowserSiteContext,
+    options: { maxWidth?: number; quality?: number } = {},
+    abortSignal?: AbortSignal
+  ): Promise<BrowserPagePreviewFrame> {
+    abortSignal?.throwIfAborted()
+    const externalSession = this.kernel.getExternalPageSession(sessionId)
+    if (!externalSession) {
+      throw new AppError('NOT_FOUND', '后台浏览器页面尚未就绪，无法生成预览。')
+    }
+    if (!externalSession.driver.captureScreenshot) {
+      throw new AppError('VALIDATION', '当前外部浏览器 driver 不支持页面预览。')
+    }
+
+    // 观察窗不得走 waitForSession：否则首帧会占住同一 actionQueue，反向阻塞后台页面启动。
+    const pageState = await this.kernel.refreshPageDriverSessionState(
+      sessionId,
+      { driver: externalSession.driver, externalSession },
+      context.url
+    )
+    const metadata = await this.readExternalScreenshotMetadata(externalSession)
+    const screenshotOptions = await this.resolveExternalScreenshotOptions(
+      externalSession,
+      metadata,
+      {}
+    )
+    const captured = await externalSession.driver.captureScreenshot(screenshotOptions)
+    let image = electron.nativeImage.createFromBuffer(captured.bytes)
+
+    if (image.isEmpty()) {
+      throw new AppError('EXECUTION_FAILED', '浏览器页面预览不是有效图像。')
+    }
+
+    const maxWidth = clampInteger(options.maxWidth, 240, 1_280, DefaultPreviewMaxWidth)
+    if (image.getSize().width > maxWidth) {
+      image = image.resize({ width: maxWidth })
+    }
+    const quality = clampInteger(options.quality, 35, 90, DefaultPreviewJpegQuality)
+    const jpeg = image.toJPEG(quality)
+    const { width, height } = image.getSize()
+
+    return {
+      dataUrl: `data:image/jpeg;base64,${jpeg.toString('base64')}`,
+      width,
+      height,
+      url: pageState.url || context.url,
+      title: toNullable(pageState.title),
+      capturedAt: Date.now(),
+    }
+  }
 
   /** 开始页面录屏（GIF 产物）。 */
   public async startScreencast(

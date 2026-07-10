@@ -15,6 +15,7 @@ import {
   PromptStateBuilder,
 } from '@velaros/agent-runtime'
 import { type AgentMemoryHelper } from '@velaros/agent-runtime'
+import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import { AppError } from '@velaros/core/error'
 import type {
   ChatConfig,
@@ -131,10 +132,15 @@ class RunContext {
     skippedPromptSegments: SkippedPromptSegmentTrace[]
     recalledMemories: RecalledMemoryTrace[]
   }> {
+    const activeCodingSignals =
+      toolContext.codingSession.getActiveWorkspaceSpace() === WorkspaceSpaceKind.Project
+        ? codingSignals
+        : null
     const promptToolContext: PromptStateToolContext = {
       ...toolContext,
       execution: toolContext.execution!,
-      canDispatchSubAgents: !!toolContext.dispatchSubAgent,
+      canDispatchSubAgents:
+        toolContext.agentSurfaceId !== 'workbench-ai' && !!toolContext.dispatchSubAgent,
     }
     // runtimeState 包含运行时事实、动态提示词片段和开发环境摘要。
     const runtimeState = await this.runtimePromptStateBuilder.build({
@@ -160,14 +166,14 @@ class RunContext {
     }
 
     // 有编码信号时，按记忆/知识辅助器分段注入召回、策略与护栏。
-    const codingContext = codingSignals
-      ? this.createCodingContext(messages, codingSignals)
+    const codingContext = activeCodingSignals
+      ? this.createCodingContext(messages, activeCodingSignals)
       : null
-    const knowledgeContext = codingSignals
-      ? this.knowledgeHelper.buildKnowledgeRecallContext(codingSignals.knowledgeHits)
+    const knowledgeContext = activeCodingSignals
+      ? this.knowledgeHelper.buildKnowledgeRecallContext(activeCodingSignals.knowledgeHits)
       : null
-    const codeRecallContext = codingSignals
-      ? this.knowledgeHelper.buildCodeRecallContext(codingSignals.codeKnowledgeHits)
+    const codeRecallContext = activeCodingSignals
+      ? this.knowledgeHelper.buildCodeRecallContext(activeCodingSignals.codeKnowledgeHits)
       : null
     const recallContext = codingContext
       ? this.memoryHelper.buildCodingRecallContext(codingContext)
@@ -226,7 +232,7 @@ class RunContext {
       stableCutoff: built.stableCutoff,
       promptSegments: built.segments,
       skippedPromptSegments: built.skippedSegments,
-      recalledMemories: this.buildRecalledMemoryTraces(codingSignals),
+      recalledMemories: this.buildRecalledMemoryTraces(activeCodingSignals),
       devEnvironmentContext: runtimeState.devEnvironmentContext,
     }
   }
@@ -269,10 +275,15 @@ class RunContext {
     skippedPromptSegments: SkippedPromptSegmentTrace[]
     recalledMemories: RecalledMemoryTrace[]
   }> {
+    const activeCodingSignals =
+      toolContext.codingSession.getActiveWorkspaceSpace() === WorkspaceSpaceKind.Project
+        ? codingSignals
+        : null
     const promptToolContext: PromptStateToolContext = {
       ...toolContext,
       execution: toolContext.execution!,
-      canDispatchSubAgents: !!toolContext.dispatchSubAgent,
+      canDispatchSubAgents:
+        toolContext.agentSurfaceId !== 'workbench-ai' && !!toolContext.dispatchSubAgent,
     }
     const runtimeState = await this.runtimePromptStateBuilder.build({
       toolContext: promptToolContext,
@@ -299,14 +310,14 @@ class RunContext {
     // 常驻记忆总览：user/feedback/reference 的紧凑索引，始终注入（非编码任务也需要）。
     builder = await this.registerMemoryOverviewSegment(builder, toolContext)
 
-    const codingContext = codingSignals
-      ? this.createCodingContext(messages, codingSignals)
+    const codingContext = activeCodingSignals
+      ? this.createCodingContext(messages, activeCodingSignals)
       : null
-    const knowledgeContext = codingSignals
-      ? this.knowledgeHelper.buildKnowledgeRecallContext(codingSignals.knowledgeHits)
+    const knowledgeContext = activeCodingSignals
+      ? this.knowledgeHelper.buildKnowledgeRecallContext(activeCodingSignals.knowledgeHits)
       : null
-    const codeRecallContext = codingSignals
-      ? this.knowledgeHelper.buildCodeRecallContext(codingSignals.codeKnowledgeHits)
+    const codeRecallContext = activeCodingSignals
+      ? this.knowledgeHelper.buildCodeRecallContext(activeCodingSignals.codeKnowledgeHits)
       : null
     const recallContext = codingContext
       ? this.memoryHelper.buildCodingRecallContext(codingContext)
@@ -364,7 +375,7 @@ class RunContext {
       stableCutoff: built.stableCutoff,
       promptSegments: built.segments,
       skippedPromptSegments: built.skippedSegments,
-      recalledMemories: this.buildRecalledMemoryTraces(codingSignals),
+      recalledMemories: this.buildRecalledMemoryTraces(activeCodingSignals),
       devEnvironmentContext: runtimeState.devEnvironmentContext,
     }
   }

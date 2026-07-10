@@ -40,6 +40,7 @@ import type {
   BrowserPageInspection,
   BrowserPageNavigationOptions,
   BrowserPageNavigationResult,
+  BrowserPagePreviewFrame,
   BrowserPageScrollOptions,
   BrowserPageScrollResult,
   BrowserPageStorageOptions,
@@ -272,6 +273,13 @@ export interface ToolBrowserRuntimeApi {
     options?: BrowserCaptureScreenshotOptions,
     abortSignal?: AbortSignal
   ) => Promise<BrowserScreenshotArtifact>
+  /** 捕获不落盘的轻量预览帧；仅宿主观察后台浏览器时使用。 */
+  capturePreviewFrame?: (
+    sessionId: string,
+    context: BrowserSiteContext,
+    options?: { maxWidth?: number; quality?: number },
+    abortSignal?: AbortSignal
+  ) => Promise<BrowserPagePreviewFrame>
   /** 执行目标元素动作。 */
   performTargetAction: (
     sessionId: string,

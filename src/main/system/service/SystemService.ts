@@ -59,6 +59,8 @@ import {
   type SystemWorkspaceGitDiffResult,
   type SystemWorkspaceGitFileActionRequest,
   type SystemWorkspaceGitFileActionResult,
+  type SystemWorkspaceGitFileAtCommitRequest,
+  type SystemWorkspaceGitFileAtCommitResult,
   type SystemWorkspaceGitInitializeRepositoryResult,
   type SystemWorkspaceGitLineStatsSnapshot,
   type SystemWorkspaceGitLogRequest,
@@ -485,6 +487,12 @@ class SystemService {
     request: SystemWorkspaceGitDiffRequest
   ): Promise<SystemWorkspaceGitDiffResult> {
     return this.workspaceGitService.getWorkspaceGitDiff(request)
+  }
+
+  public async getWorkspaceGitFileAtCommit(
+    request: SystemWorkspaceGitFileAtCommitRequest
+  ): Promise<SystemWorkspaceGitFileAtCommitResult> {
+    return this.workspaceGitService.getWorkspaceGitFileAtCommit(request)
   }
 
   public async getWorkspaceGitLog(

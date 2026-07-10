@@ -93,6 +93,12 @@ const ChatWorkspaceCrewCancelRequestSchema = withSession({
   reason: OptionalStringSchema,
 })
 
+const ChatWorkspaceCrewBrowserPreviewRequestSchema = withSession({
+  instanceId: RequiredStringSchema,
+  maxWidth: z.number().int().min(240).max(1_280).optional(),
+  quality: z.number().int().min(35).max(90).optional(),
+})
+
 const ChatWorkspaceCrewRetryRequestSchema = withSession({
   envelopeId: RequiredStringSchema,
   reason: OptionalStringSchema,
@@ -268,6 +274,8 @@ const WorkbenchTerminalInputRequestSchema = z.looseObject({
 
 const WorkbenchTerminalStopRequestSchema = z.looseObject({
   sessionId: RequiredStringSchema,
+  signal: z.enum(['SIGINT', 'SIGTERM']).optional(),
+  skipForceKill: z.boolean().optional(),
 })
 
 const SystemPathActionRequestSchema = withSession({
@@ -362,6 +370,9 @@ const IpcRequestArgSchemas = {
   ),
   [IpcChannel.Chat_PersistSessionWorkspacePayloadsSync]: single(
     ChatPersistSessionWorkspacePayloadsRequestSchema
+  ),
+  [IpcChannel.Chat_CaptureWorkspaceCrewBrowserPreview]: single(
+    ChatWorkspaceCrewBrowserPreviewRequestSchema
   ),
   [IpcChannel.Chat_CancelWorkspaceCrewInstance]: single(ChatWorkspaceCrewCancelRequestSchema),
   [IpcChannel.Chat_ClearWorkspaceCrewSession]: single(ReasonRequestSchema),

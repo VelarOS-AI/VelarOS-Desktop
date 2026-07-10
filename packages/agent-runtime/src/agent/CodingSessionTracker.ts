@@ -19,7 +19,10 @@ import {
   resolveRunProfileSelectionId,
   resolveToolSurfaceProfileId,
 } from '@velaros/core/constants/typedFieldAsserts'
-import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
+import {
+  WorkspaceSpaceKind,
+  type WorkspaceSpaceKind as WorkspaceSpaceKindValue,
+} from '@velaros/core/constants/workspaceSpaces'
 import { WorkspaceKernelToolNames } from '@velaros/core/constants/workspaceToolNames'
 import type {
   CapabilityAutoApprovalNotice,
@@ -81,6 +84,8 @@ interface CodingSessionTrackerOptions {
   deniedToolCategories?: readonly ToolCategoryId[]
   toolNameLeaseTurns?: number
   maxTurnPlanningSnapshots?: number
+  /** 本次执行当前拥有的互斥工作区身份。 */
+  activeWorkspaceSpace?: WorkspaceSpaceKindValue
 }
 
 function normalizeWorkspaceRelativePathForTracker(raw: string): LooseOptional<string> {
@@ -177,6 +182,13 @@ class CodingSessionTracker {
   private readonly promptFeaturePolicy: RuntimePromptFeaturePolicy
   private activeToolSurfaceProfile: ToolSurfaceProfileId = DefaultToolSurfaceProfileId
   private activeRunProfile: RunProfileSelectionId = DefaultRunProfileSelectionId
+  /**
+   * 单次 Agent 执行内的工作区身份真值。
+   *
+   * 普通聊天成员仍保持“一会话一工作区”；Workbench 可以在同一轮里显式切换这里，
+   * 而不改写成员会话持久绑定。工具隔离、prompt 和 memory scope 都从它派生。
+   */
+  private activeWorkspaceSpace: WorkspaceSpaceKindValue
   private runProfileRestoreTarget: Nullable<RunProfileSelectionId> = null
   private readonly memoryAutonomyEnabled: boolean
   private thinkingDepth: ThinkingDepth
@@ -226,6 +238,7 @@ class CodingSessionTracker {
       DefaultRunProfileSelectionId,
       'CodingSessionTracker.runProfile'
     )
+    this.activeWorkspaceSpace = options.activeWorkspaceSpace ?? WorkspaceSpaceKind.System
     this.memoryAutonomyEnabled = !!options.memoryAutonomyEnabled
     this.toolNameLeaseTurns = Math.max(
       1,
@@ -342,6 +355,7 @@ class CodingSessionTracker {
         toolSurfaceProfile: this.activeToolSurfaceProfile,
         runProfile: this.activeRunProfile,
         activeToolCategories: [...this.activeToolCategories],
+        activeWorkspaceSpace: this.activeWorkspaceSpace,
         workspaceKernelExternalTouchCooldownMs: this.workspaceKernelExternalTouchCooldownMs,
         normalizeWorkspaceRelativePath: this.normalizeWorkspaceRelativePath,
       }
@@ -844,6 +858,7 @@ class CodingSessionTracker {
     enabledCategories: ToolCategoryId[]
     disabledCategories: ToolCategoryId[]
   } {
+    this.activeWorkspaceSpace = WorkspaceSpaceKind.Browser
     getToolCategoriesDisabledBySpaceSwitch(WorkspaceSpaceKind.Browser).forEach((categoryId) => {
       if (this.enabledToolCategories.has(categoryId)) {
         this.browserModeSuspendedToolCategories.add(categoryId)
@@ -904,6 +919,7 @@ class CodingSessionTracker {
     enabledCategories: ToolCategoryId[]
     disabledCategories: ToolCategoryId[]
   } {
+    this.activeWorkspaceSpace = activeSpace
     const categoriesToRestore = [
       ...getDefaultToolCategoriesForSpace(activeSpace, { includeShared: false }),
       ...filterToolCategoriesForSpace(suspendedCategories, {
@@ -1203,6 +1219,11 @@ class CodingSessionTracker {
 
   public getActiveToolCategories(): ToolCategoryId[] {
     return [...this.activeToolCategories]
+  }
+
+  /** 读取本次执行当前唯一的工作区身份。 */
+  public getActiveWorkspaceSpace(): WorkspaceSpaceKindValue {
+    return this.activeWorkspaceSpace
   }
 
   public getToolSurfaceProfile(): ToolSurfaceProfileId {

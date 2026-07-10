@@ -23,6 +23,7 @@ const MinimalResidentBootstrapToolNames = [
   'update_goal',
   'workspace_roots',
   'workspace_add_root',
+  'workbench_switch_workspace',
   'ws_edit',
 ] as const
 
@@ -82,6 +83,7 @@ const ResidentBootstrapToolNames = [
   'dispatch_agent',
   'workspace_roots',
   'workspace_add_root',
+  'workbench_switch_workspace',
   'ws_read',
   'ws_search',
   'ws_edit',

@@ -61,6 +61,7 @@ export function StandaloneWorkbenchPagePresentation(): ReactElement {
     workbenchKeymap,
     gitState,
     editorNavigation,
+    pendingBrowserElementSelections,
     chrome,
     dialogs,
     actions,
@@ -151,6 +152,7 @@ export function StandaloneWorkbenchPagePresentation(): ReactElement {
         data-right-tool-open={surface.isRightToolOpen}
         data-command-panel-open={!surface.isCommandPanelCollapsed}
         data-workbench-theme={workbenchPreferences.preferences.theme}
+        data-velar-theme-scope={workbenchPreferences.preferences.theme}
         data-workbench-density={workbenchPreferences.preferences.density}
         data-workbench-accent={workbenchPreferences.preferences.accent}
         data-workbench-viewport={layout.viewportProfile}
@@ -237,6 +239,10 @@ export function StandaloneWorkbenchPagePresentation(): ReactElement {
               <div className={styles.rightToolContent} data-tool-window="chat">
                 <WorkbenchChatPanel
                   projectRoot={workbench.activeProject.rootPath}
+                  pendingBrowserElementSelections={pendingBrowserElementSelections}
+                  onBrowserElementSelectionsConsumed={
+                    actions.consumeWorkbenchBrowserElementSelections
+                  }
                   onOpenFileChange={(entry) => void handleWorkbenchChatFileChangeOpen(entry)}
                   onReviewFileChanges={(entries) =>
                     void handleWorkbenchChatFileChangesReview(entries)
@@ -267,7 +273,8 @@ export function StandaloneWorkbenchPagePresentation(): ReactElement {
             <CommandPanel
               activeTool={surface.activeBottomTool}
               workbenchRun={{
-                runOutputLines: workbench.runOutputLines,
+                runSessions: workbench.runSessions,
+                activeRunSessionId: workbench.activeRunSessionId,
                 commandHistory: workbench.commandHistory,
                 runConfigurations: workbench.runConfigurations,
                 projectFiles: workbench.projectContextIndex.files,
@@ -323,6 +330,15 @@ export function StandaloneWorkbenchPagePresentation(): ReactElement {
               onTerminalInputChange={workbench.setTerminalInput}
               onRunTerminalInput={(sessionId) => void workbench.runTerminalInput(sessionId)}
               onCloseTerminalSession={workbench.closeTerminalSession}
+              onActiveRunSessionChange={workbench.setActiveRunSessionId}
+              onCloseRunSession={workbench.closeRunSession}
+              onRestartRunSession={(sessionId) => void workbench.restartRunSession(sessionId)}
+              onStopRunSession={(sessionId) => void workbench.stopRunSession(sessionId)}
+              onClearRunSession={workbench.clearRunSession}
+              onRunInputChange={workbench.setRunSessionInput}
+              onSubmitRunInput={(sessionId) => void workbench.writeRunSessionInput(sessionId)}
+              onInterruptRunSession={(sessionId) => void workbench.sendRunSessionInterrupt(sessionId)}
+              onOpenConsoleLink={editorNavigation.debug.openTab}
             />
           </section>
         )}

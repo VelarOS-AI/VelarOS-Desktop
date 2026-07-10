@@ -173,6 +173,14 @@ class GitStore {
     return this.gitParser.createDiffResult(output, false, options.path, options.maxChars, 'commit')
   }
 
+  /** 读取某个提交下单个文件的完整内容（`git show <sha>:<path>`）。 */
+  public async showFileAtCommit(commitSha: string, path: string): Promise<string> {
+    const revision = commitSha.trim()
+    this.assertValidRevision(revision)
+    const relativePath = this.normalizeGitFilePath(path)
+    return this.gitCommandRunner.runGit(['show', `${revision}:${relativePath}`])
+  }
+
   /** 对单个文件执行 stage、unstage 或 discard，并返回操作后的最新 status。 */
   public async performFileAction(
     path: string,

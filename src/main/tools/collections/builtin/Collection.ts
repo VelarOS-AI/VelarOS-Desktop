@@ -13,6 +13,7 @@ import { plansTools } from './Plans.tool'
 import { scheduledTaskProposalTools } from './ScheduledTask.tool'
 import { systemUtilityTools } from './SystemUtility.tool'
 import { userActionCardTools } from './UserActionCard.tool'
+import { workbenchWorkspaceTools } from './WorkbenchWorkspace.tool'
 
 /**
  * 通用内置工具集合。
@@ -22,6 +23,7 @@ import { userActionCardTools } from './UserActionCard.tool'
  */
 const rawBuiltinTools = {
   ...categoriesTools,
+  ...workbenchWorkspaceTools,
   ...activeDirectiveTools,
   ...userActionCardTools,
   ...scheduledTaskProposalTools,

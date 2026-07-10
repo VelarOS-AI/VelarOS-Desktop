@@ -1,5 +1,6 @@
 export type WorkbenchConsoleOutputTokenKind =
   | 'plain'
+  | 'link'
   | 'timestamp'
   | 'levelDbg'
   | 'levelInfo'
@@ -67,6 +68,8 @@ const UNQUOTED_JSON_KEY = /\b[A-Za-z_$][\w$]*\s*:/g
 const QUOTED_STRING = /"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'/g
 const NUMBER_LITERAL = /\b-?\d+(?:\.\d+)?(?:e[+-]?\d+)?\b/gi
 const BOOLEAN_LITERAL = /\b(?:true|false|null|undefined)\b/g
+// http(s) URL；结尾去掉常见句读（. , ; : ! ? ) ] }）避免把句尾标点吞进链接。
+const URL_LITERAL = /https?:\/\/[^\s<>"'`\])}]*[^\s<>"'`\])}.,;:!?]/gi
 
 interface SemanticMatch {
   start: number
@@ -238,6 +241,8 @@ function highlightSemanticLine(line: string): WorkbenchConsoleOutputToken[] {
   if (!remainder) return prefixTokens
 
   const remainderTokens = mergeSemanticMatches(remainder, [
+    // URL 优先级最高：整段 URL 先占位，避免内部的数字/字符串把它切碎。
+    ...collectRegexMatches(remainder, URL_LITERAL, 'link'),
     ...collectRegexMatches(remainder, QUOTED_JSON_KEY, 'jsonKey'),
     ...collectRegexMatches(remainder, UNQUOTED_JSON_KEY, 'jsonKey'),
     ...collectRegexMatches(remainder, QUOTED_STRING, 'string'),
@@ -276,7 +281,8 @@ function highlightWithAnsi(text: string): WorkbenchConsoleOutputToken[] {
     if (chunk) {
       const semanticTokens = highlightSemanticText(chunk)
       for (const token of semanticTokens) {
-        pushToken(tokens, token.text, activeAnsiKind ?? token.kind)
+        // 链接优先于 ANSI 颜色，保证带色 URL（如 vite 的 Local 地址）仍可点击。
+        pushToken(tokens, token.text, token.kind === 'link' ? 'link' : (activeAnsiKind ?? token.kind))
       }
     }
 
@@ -287,7 +293,7 @@ function highlightWithAnsi(text: string): WorkbenchConsoleOutputToken[] {
   const tail = text.slice(cursor)
   if (tail) {
     for (const token of highlightSemanticText(tail)) {
-      pushToken(tokens, token.text, activeAnsiKind ?? token.kind)
+      pushToken(tokens, token.text, token.kind === 'link' ? 'link' : (activeAnsiKind ?? token.kind))
     }
   }
 

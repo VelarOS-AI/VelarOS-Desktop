@@ -51,15 +51,19 @@ const workspaceAddRoot = defineSystemTool<{ path: string; reason?: string }>({
   name: 'workspace_add_root',
   role: 'control',
   summary: '只把项目 root 加入会话（不激活、不切换工作区）。',
-  suitable: ['用户给出项目目录，登记进当前会话备用；需要在该项目里干活请派项目子 agent。'],
+  suitable: [
+    '普通聊天中，用户给出新的项目目录，需要登记进当前会话备用；Workbench 绑定项目无需使用。',
+  ],
   forbidden: ['不加无关目录；不激活/切换，别指望调用后就能用项目工具。'],
-  protocol: ['确认 path 后调用；只登记 root。要在该项目执行请用 dispatch_agent 派子 agent。'],
+  protocol: [
+    '确认 path 后调用；只登记 root。Workbench 用 workbench_switch_workspace 在已绑定项目、系统和浏览器身份间切换；其他 surface 才派项目子 agent。',
+  ],
   usage: ['path 必填；reason 可选。'],
   examples: [{ path: "/repo/app" }],
   notes: [
     '只添加不激活：当前工作区不变。',
     '登记后立即对用户生效（出现在工作区切换器，可手动切入）。',
-    '系统不再支持 agent 切换工作区；进入项目须用户手动切换，或派项目子 agent 访问。',
+    'Workbench 可切回其已绑定项目；其他 surface 进入新项目须用户手动切换，或派项目子 agent 访问。',
   ],
   schema: z.object({
     path: z.string().min(1).describe(

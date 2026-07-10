@@ -1,3 +1,4 @@
+import type { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import type {
   ActiveContextArtifact,
   ActiveContextGovernanceReport,
@@ -80,6 +81,8 @@ export interface RuntimePromptSnapshot {
   thinkingDepth: ThinkingDepth
   developerContext: Nullable<AgentDeveloperContext>
   agentSurfaceId: AgentSurfaceId
+  /** 本次执行当前唯一的项目、系统或浏览器身份。 */
+  activeWorkspaceSpace: WorkspaceSpaceKind
   browserModeActive: boolean
   browserUrl: Nullable<string>
   browserWorkspaceRoot: Nullable<string>

@@ -44,7 +44,7 @@ const toolSpaceMap = defineVelaTool<z.input<typeof toolSpaceQueryMethodSchema>>(
   ],
   notes: [
     '这是首选查询入口：先看结构化状态清单、依赖关系和一类激活路径，再决定是否 tool_replace。',
-    '只列出当前工作区（项目/浏览器/系统）的工具——三套工作区互相隔离，其他工作区的工具不会在这里出现，也无法 tool_replace 换入。需要其他工作区能力时用 dispatch_agent 派子 agent 到目标工作区（kind=project/browser/system，无需用户批准、自动续跑）；系统不支持 agent 主动切换工作区，工作主体要转移时由用户手动切换。',
+    '只列出当前工作区（项目/浏览器/系统）的工具——三套工作区互相隔离，其他工作区的工具不会在这里出现，也无法 tool_replace 换入。Workbench 中若 workbench_switch_workspace 可见，就用它切换当前唯一身份且不要派子 Agent；其他 surface 仍用 dispatch_agent 或由用户手动切换。',
   ],
   schema: toolSpaceQueryMethodSchema,
   permissions: [],

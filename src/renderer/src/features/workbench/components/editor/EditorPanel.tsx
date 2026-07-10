@@ -85,6 +85,7 @@ export interface WorkbenchEditorPanelTabsProps {
   onCloseOtherOpenFiles: (path: string) => void
   onCloseAllOpenFiles: () => void
   onCloseUnmodifiedOpenFiles: () => void
+  onReorderOpenTabs: (fromPath: string, toPath: string) => void
 }
 
 export interface WorkbenchEditorPanelAuxiliaryTab extends WorkbenchEditorAuxiliaryTabItem {
@@ -103,6 +104,11 @@ export interface WorkbenchEditorPanelDiffProps {
     onSelectItem: (item: WorkbenchGitChangeItem) => void
   }>
   auxiliaryTabs?: WorkbenchEditorPanelAuxiliaryTab[]
+  /**
+   * 调试 webview 常驻层：所有打开的调试选项卡的 webview 一直挂载在编辑区里，
+   * 由该层内部按激活态切换可见性，从而切走再切回不丢页面状态。
+   */
+  debugTabsLayer?: ReactNode
   lightTab?: LooseOptional<{
     item: WorkbenchLightEditorTab
     onClose: () => void
@@ -171,12 +177,14 @@ export function EditorPanel({
     onCloseOtherOpenFiles,
     onCloseAllOpenFiles,
     onCloseUnmodifiedOpenFiles,
+    onReorderOpenTabs,
   },
   diff: {
     diffSessionId,
     activeDiffItem = null,
     chatChangePreview = null,
     auxiliaryTabs = [],
+    debugTabsLayer = null,
     lightTab = null,
     onCloseDiffTab,
   },
@@ -547,6 +555,7 @@ export function EditorPanel({
           onCloseOtherOpenFiles={onCloseOtherOpenFiles}
           onCloseAllOpenFiles={onCloseAllOpenFiles}
           onCloseUnmodifiedOpenFiles={onCloseUnmodifiedOpenFiles}
+          onReorderOpenTabs={onReorderOpenTabs}
           onSelectDiffTab={() => undefined}
           onCloseDiffTab={onCloseDiffTab}
           onSelectLightTab={lightTab?.onSelect}
@@ -614,8 +623,9 @@ export function EditorPanel({
           </DialogContent>
         </Dialog>
         <div className={styles.editorViewport}>
+          {debugTabsLayer}
           {activeAuxiliaryTab ? (
-            <>{activeAuxiliaryTab.content}</>
+            <>{activeAuxiliaryTab.content ?? null}</>
           ) : activeDiffItem ? (
             chatChangePreview?.items.some((item) =>
               isSameWorkbenchGitChangeItem(item, activeDiffItem)

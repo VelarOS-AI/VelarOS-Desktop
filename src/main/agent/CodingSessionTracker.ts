@@ -1,4 +1,5 @@
 import { CodingSessionTracker as RuntimeCodingSessionTracker } from '@velaros/agent-runtime'
+import type { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import type {
   ChatPromptFeatureId,
   RunProfileSelectionId,
@@ -25,6 +26,7 @@ interface DesktopCodingSessionTrackerOptions {
   toolNameLeaseTurns?: number
   maxTurnPlanningSnapshots?: number
   deniedToolCategories?: readonly ToolCategoryId[]
+  activeWorkspaceSpace?: WorkspaceSpaceKind
 }
 
 /** 桌面端编码会话追踪器：在 agent-runtime 基类之上注入桌面策略与工具分类映射。 */
@@ -42,18 +44,10 @@ class CodingSessionTracker extends RuntimeCodingSessionTracker {
       initialApprovedCategories,
       freshAutoApprovedCategories,
       {
+        ...options,
         // 桌面特有：提示词特性 ↔ 工具分类映射、内核外部触达冷却、路径归一化。
         promptFeaturePolicy: DesktopPromptFeaturePolicy,
         toolCategoryToolNames: ToolCategoryToolNames,
-        memoryAutonomyEnabled: options.memoryAutonomyEnabled,
-        thinkingDepth: options.thinkingDepth,
-        allowedToolCategories: options.allowedToolCategories,
-        deniedToolCategories: options.deniedToolCategories,
-        toolSurfaceProfile: options.toolSurfaceProfile,
-        runProfile: options.runProfile,
-        activeToolCategories: options.activeToolCategories,
-        toolNameLeaseTurns: options.toolNameLeaseTurns,
-        maxTurnPlanningSnapshots: options.maxTurnPlanningSnapshots,
         workspaceKernelExternalTouchCooldownMs: WorkspaceKernelExternalTouchCooldownMs,
         normalizeWorkspaceRelativePath,
       }

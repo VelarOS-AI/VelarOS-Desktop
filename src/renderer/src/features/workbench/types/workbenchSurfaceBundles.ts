@@ -4,10 +4,7 @@ import type {
   WorkbenchRunCommandResult,
 } from '@velaros/core/types'
 
-import type {
-  WorkbenchRunOutputLine,
-  WorkbenchTerminalSessionView,
-} from '@/features/workbench/hooks/useWorkbenchCommandController'
+import type { WorkbenchTerminalSessionView } from '@/features/workbench/hooks/useWorkbenchCommandController'
 import type { WorkbenchCommandHistoryItem } from '@/features/workbench/models/commands/workbenchCommandHistory'
 import type { WorkbenchCommandSuggestion } from '@/features/workbench/models/commands/workbenchCommandSuggestions'
 import type { WorkbenchRunConfiguration } from '@/features/workbench/models/commands/workbenchRunConfigurations'
@@ -58,9 +55,10 @@ export interface WorkbenchCommandBundle {
   isRunningCommand: boolean
 }
 
-/** 供运行和终端补全使用的运行输出、历史、配置和文件列表。 */
+/** 运行卡（PTY 运行会话）+ 终端补全所需的历史、配置和文件列表。 */
 export interface WorkbenchRunToolBundle {
-  runOutputLines: WorkbenchRunOutputLine[]
+  runSessions: WorkbenchTerminalSessionView[]
+  activeRunSessionId: Nullable<string>
   commandHistory: WorkbenchCommandHistoryItem[]
   runConfigurations: WorkbenchRunConfiguration[]
   projectFiles: WorkbenchProjectContextFile[]

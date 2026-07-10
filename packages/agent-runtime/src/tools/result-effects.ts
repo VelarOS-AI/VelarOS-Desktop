@@ -119,6 +119,11 @@ function computeEffects(
   const aggregateBrowserEffects = computeAggregateBrowserEffects(toolName, record)
   if (aggregateBrowserEffects) return aggregateBrowserEffects
 
+  if (
+    toolName === 'workbench_switch_workspace' &&
+    readStringScalar(record?.['activeSpace']) === 'browser'
+  ) return { workspaceRefresh: true, browserContextChanged: true }
+
   // 浏览器工具
   if (BrowserContextMutationTools.has(toolName)) return { workspaceRefresh: true, browserContextChanged: true }
 
