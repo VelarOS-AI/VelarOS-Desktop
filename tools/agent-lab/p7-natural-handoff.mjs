@@ -6,6 +6,7 @@
 import { mkdir, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+
 import { command, waitIdle } from './client.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
@@ -15,7 +16,7 @@ function randCjk(chars) {
   while (out.length < chars) {
     let line = ''
     for (let i = 0; i < 60; i += 1) line += String.fromCharCode(0x4e00 + Math.floor(Math.random() * 20000))
-    out += line + '\n'
+    out += `${line  }\n`
   }
   return out
 }
@@ -36,23 +37,22 @@ const compact = async () => {
     await sleep(1500)
   }
 }
-console.log('▶ P7 自然转交触发', sid)
+console.info('▶ P7 自然转交触发', sid)
 // 代1:3 条消息垫底
 for (let i = 1; i <= 3; i += 1) await send(`材料${i},只回复"收到${i}":\n${randCjk(40_000)}`)
 let c = await compact()
-console.log(`  代1: gen=${c.handoffSuggestion?.compactionGenerations} runway=${JSON.stringify(c.handoffSuggestion?.runwaySamples)}`)
+console.info(`  代1: gen=${c.handoffSuggestion?.compactionGenerations} runway=${JSON.stringify(c.handoffSuggestion?.runwaySamples)}`)
 // 代2:2 条
 for (let i = 4; i <= 5; i += 1) await send(`材料${i},只回复"收到${i}":\n${randCjk(40_000)}`)
 c = await compact()
-console.log(`  代2: gen=${c.handoffSuggestion?.compactionGenerations} runway=${JSON.stringify(c.handoffSuggestion?.runwaySamples)}`)
+console.info(`  代2: gen=${c.handoffSuggestion?.compactionGenerations} runway=${JSON.stringify(c.handoffSuggestion?.runwaySamples)}`)
 // 代3:1 条(runway 收缩)
 await send(`材料6,只回复"收到6":\n${randCjk(40_000)}`)
 c = await compact()
-console.log(`  代3: gen=${c.handoffSuggestion?.compactionGenerations} runway=${JSON.stringify(c.handoffSuggestion?.runwaySamples)}`)
+console.info(`  代3: gen=${c.handoffSuggestion?.compactionGenerations} runway=${JSON.stringify(c.handoffSuggestion?.runwaySamples)}`)
 // 压不下去:末轮大体量,估算 ~75%
 await send(`材料7,只回复"收到7":\n${randCjk(120_000)}`)
 // 看门在空闲+压缩已结算时评估;轮询 armed
-let armed = null
 const deadline = Date.now() + 45_000
 for (;;) {
   c = await ctx(sid)
@@ -61,7 +61,7 @@ for (;;) {
 }
 const est = c.lastContextUsageEstimate ?? {}
 const dock = (Array.isArray(c.stickyDockItems) ? c.stickyDockItems : []).map((x) => x?.id ?? '')
-console.log(`  末态: gen=${c.handoffSuggestion?.compactionGenerations} runway=${JSON.stringify(c.handoffSuggestion?.runwaySamples)} percent=${est.percent} status=${c.handoffSuggestion?.status}`)
+console.info(`  末态: gen=${c.handoffSuggestion?.compactionGenerations} runway=${JSON.stringify(c.handoffSuggestion?.runwaySamples)} percent=${est.percent} status=${c.handoffSuggestion?.status}`)
 const checks = [
   ['压缩代数≥2(真实压缩)', (c.handoffSuggestion?.compactionGenerations ?? 0) >= 2],
   ['runway 收缩样本落地', (c.handoffSuggestion?.runwaySamples ?? []).length >= 2],
@@ -70,7 +70,7 @@ const checks = [
   ['dock 出转交卡', dock.some((id) => String(id).startsWith('handoff-suggestion:'))],
 ]
 let pass = 0
-for (const [n, ok] of checks) { console.log(`  ${ok ? '✅' : '❌'} ${n}`); if (ok) pass += 1 }
+for (const [n, ok] of checks) { console.info(`  ${ok ? '✅' : '❌'} ${n}`); if (ok) pass += 1 }
 await writeFile(join(runDir, 'result.json'), JSON.stringify({ sid, handoff: c.handoffSuggestion, est, dock, checks }, null, 2))
-console.log(`▶ 完成:${pass}/${checks.length}`)
+console.info(`▶ 完成:${pass}/${checks.length}`)
 process.exit(pass === checks.length ? 0 : 1)

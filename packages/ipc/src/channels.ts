@@ -11,6 +11,7 @@ export enum IpcChannel {
 
   // VelarOS 账户
   Account_SignIn = 'account:sign-in',
+  Account_SignInGoogle = 'account:sign-in-google',
   Account_SignOut = 'account:sign-out',
   Account_GetSnapshot = 'account:get-snapshot',
   Account_GetBenefits = 'account:get-benefits',

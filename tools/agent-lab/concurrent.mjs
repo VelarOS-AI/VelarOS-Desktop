@@ -70,7 +70,7 @@ async function main() {
   const runDir = join(RUNS_DIR, id)
   await mkdir(runDir, { recursive: true })
   const sessions = buildSessions(n)
-  console.log(`▶ 并发压测 ${id} — 同时启动 ${n} 个会话 → ${runDir}\n`)
+  console.info(`▶ 并发压测 ${id} — 同时启动 ${n} 个会话 → ${runDir}\n`)
 
   const timeoutMs = 180_000
   // 全部同时 fire（真并发），再统一收集。
@@ -94,10 +94,10 @@ async function main() {
     const ok = r.status === 'done' && r.hasOwnSecret && r.hasCorrectResult
     if (ok) pass += 1
     const mark = ok ? '✅' : '❌'
-    console.log(`  ${mark} ${r.sessionId.slice(-24)} secret=${r.secret} expect=${r.expected} status=${r.status} own=${r.hasOwnSecret} correct=${r.hasCorrectResult}`)
-    if (!ok) console.log(`      末答: ${r.finalText}`)
+    console.info(`  ${mark} ${r.sessionId.slice(-24)} secret=${r.secret} expect=${r.expected} status=${r.status} own=${r.hasOwnSecret} correct=${r.hasCorrectResult}`)
+    if (!ok) console.info(`      末答: ${r.finalText}`)
   }
-  console.log(`\n▶ 完成：${pass}/${n} 会话隔离正确 · 串台次数=${crossBleed}`)
+  console.info(`\n▶ 完成：${pass}/${n} 会话隔离正确 · 串台次数=${crossBleed}`)
   process.exit(pass === n && crossBleed === 0 ? 0 : 1)
 }
 

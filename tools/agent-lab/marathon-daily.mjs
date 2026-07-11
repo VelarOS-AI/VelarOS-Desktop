@@ -142,13 +142,13 @@ async function main() {
   mkdirSync(RUN_DIR, { recursive: true })
   rmSync(LAB_DIR, { recursive: true, force: true })
   mkdirSync(LAB_DIR, { recursive: true })
-  console.log(`▶ 日常马拉松 会话=${SESSION} 工作目录=${LAB_DIR}\n  归档 → ${RUN_DIR}`)
+  console.info(`▶ 日常马拉松 会话=${SESSION} 工作目录=${LAB_DIR}\n  归档 → ${RUN_DIR}`)
 
   const records = []
   for (const round of Rounds) {
     round.prepare?.()
     const startedAt = Date.now()
-    console.log(`\n── ${round.id} ──`)
+    console.info(`\n── ${round.id} ──`)
     const sent = await command({ kind: 'send_task', sessionId: SESSION, message: round.message })
     if (!sent?.ok) throw new Error(`${round.id} send 失败: ${JSON.stringify(sent?.error)}`)
     const wait = await waitIdle(SESSION, { timeoutMs: 600_000, autoApprove: true })
@@ -159,14 +159,14 @@ async function main() {
     const gt = round.groundTruth(answer, h)
     const record = { round: round.id, durationMs, timedOut: !!wait.timedOut, groundTruth: gt, health: h, answerHead: answer.slice(0, 150) }
     records.push(record)
-    console.log(`  ${gt.ok ? '✅' : '❌'} 地面真值 — ${gt.detail}`)
-    console.log(`  ⏱ ${(durationMs / 1000).toFixed(0)}s · tools=${h.toolCalls}(err=${h.toolErrors}) · ctx=${h.percent}% · gen=${h.compactionGen}`)
+    console.info(`  ${gt.ok ? '✅' : '❌'} 地面真值 — ${gt.detail}`)
+    console.info(`  ⏱ ${(durationMs / 1000).toFixed(0)}s · tools=${h.toolCalls}(err=${h.toolErrors}) · ctx=${h.percent}% · gen=${h.compactionGen}`)
     await writeFile(join(RUN_DIR, 'progress.json'), JSON.stringify({ sessionId: SESSION, records }, null, 2))
   }
 
   const passed = records.filter((r) => r.groundTruth.ok).length
   await writeFile(join(RUN_DIR, 'report.json'), JSON.stringify({ sessionId: SESSION, labDir: LAB_DIR, passed, total: records.length, records }, null, 2))
-  console.log(`\n▶ 日常马拉松完成:${passed}/${records.length} 轮通过 · 报告 ${RUN_DIR}/report.json`)
+  console.info(`\n▶ 日常马拉松完成:${passed}/${records.length} 轮通过 · 报告 ${RUN_DIR}/report.json`)
 }
 
 main().catch((e) => { console.error(e); process.exit(1) })

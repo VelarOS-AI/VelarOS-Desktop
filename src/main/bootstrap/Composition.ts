@@ -3,7 +3,7 @@ import { mkdir, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-import { BrowserWindow, Notification } from 'electron'
+import { BrowserWindow, Notification, shell } from 'electron'
 
 import { AgentPermissionPolicy, ChatMessageHelper } from '@velaros/agent-runtime'
 import { appResourceRuntime } from '@velaros/core'
@@ -266,7 +266,8 @@ class MainComposition {
       cloudAccountService: new CloudAccountService(
         env.VELAROS_CLOUD_URL,
         httpClient,
-        new CloudAccountTokenStore()
+        new CloudAccountTokenStore(),
+        (url) => shell.openExternal(url)
       ),
       configService,
       // TODO[主链路-05]: ChatService 是 chat:send 进入业务层后的门面；它会把请求交给 ChatExecutionCoordinator 进入统一执行路径。

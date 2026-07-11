@@ -29,6 +29,7 @@ export interface IpcSenderSecurityOptions {
 
 const HighRiskRendererIpcChannels: ReadonlySet<IpcRequestChannel> = new Set([
   IpcChannel.Account_SignIn,
+  IpcChannel.Account_SignInGoogle,
   IpcChannel.Account_SignOut,
   IpcChannel.Account_GetSnapshot,
   IpcChannel.Account_GetBenefits,

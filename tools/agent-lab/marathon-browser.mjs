@@ -94,12 +94,12 @@ async function health(sessionId) {
 async function main() {
   mkdirSync(RUN_DIR, { recursive: true })
   mkdirSync(LAB_DIR, { recursive: true })
-  console.log(`▶ 浏览器马拉松 会话=${SESSION}\n  归档 → ${RUN_DIR}`)
+  console.info(`▶ 浏览器马拉松 会话=${SESSION}\n  归档 → ${RUN_DIR}`)
 
   const records = []
   for (const round of Rounds) {
     const startedAt = Date.now()
-    console.log(`\n── ${round.id} ──`)
+    console.info(`\n── ${round.id} ──`)
     const sent = await command({
       kind: 'send_task',
       sessionId: SESSION,
@@ -114,14 +114,14 @@ async function main() {
     const h = await health(SESSION)
     const gt = round.groundTruth(answer, h)
     records.push({ round: round.id, durationMs, timedOut: !!wait.timedOut, groundTruth: gt, health: h, answerHead: answer.slice(0, 150) })
-    console.log(`  ${gt.ok ? '✅' : '❌'} 地面真值 — ${gt.detail}`)
-    console.log(`  ⏱ ${(durationMs / 1000).toFixed(0)}s · tools=${h.toolCalls}(err=${h.toolErrors}) · ctx=${h.percent}% · gen=${h.compactionGen}`)
+    console.info(`  ${gt.ok ? '✅' : '❌'} 地面真值 — ${gt.detail}`)
+    console.info(`  ⏱ ${(durationMs / 1000).toFixed(0)}s · tools=${h.toolCalls}(err=${h.toolErrors}) · ctx=${h.percent}% · gen=${h.compactionGen}`)
     await writeFile(join(RUN_DIR, 'progress.json'), JSON.stringify({ sessionId: SESSION, records }, null, 2))
   }
 
   const passed = records.filter((r) => r.groundTruth.ok).length
   await writeFile(join(RUN_DIR, 'report.json'), JSON.stringify({ sessionId: SESSION, passed, total: records.length, records }, null, 2))
-  console.log(`\n▶ 浏览器马拉松完成:${passed}/${records.length} 轮通过 · 报告 ${RUN_DIR}/report.json`)
+  console.info(`\n▶ 浏览器马拉松完成:${passed}/${records.length} 轮通过 · 报告 ${RUN_DIR}/report.json`)
 }
 
 main().catch((e) => { console.error(e); process.exit(1) })

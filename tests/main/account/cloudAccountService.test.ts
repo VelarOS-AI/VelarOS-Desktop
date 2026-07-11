@@ -66,7 +66,8 @@ describe('CloudAccountService', () => {
         clear: async () => {
           stored = null
         },
-      }
+      },
+      async () => undefined
     )
 
     await expect(service.signIn('user@example.com', 'password')).resolves.toEqual(Snapshot)
@@ -104,10 +105,49 @@ describe('CloudAccountService', () => {
         clear: async () => {
           stored = null
         },
-      }
+      },
+      async () => undefined
     )
 
     await service.getSnapshot()
     expect(stored?.refreshToken).toBe('new-refresh-token')
+  })
+
+  test('opens a trusted Google authorization page and stores the exchanged desktop session', async () => {
+    let stored: Nullable<CloudPasswordSession> = null
+    let openedUrl = ''
+    const service = new CloudAccountService(
+      'https://api.velaros.cn',
+      {
+        postJson: async <T>(url): Promise<T> => {
+          if (url.endsWith('/desktop/start'))
+            return {
+              authorizationUrl: 'https://accounts.google.com/o/oauth2/v2/auth?state=state',
+              attemptId: 'attempt-1',
+              exchangeToken: 'exchange-1',
+              expiresAt: '2099-01-01T00:00:00.000Z',
+              pollAfterMs: 1,
+            } as T
+          return { status: 'complete', session: createSession() } as T
+        },
+        requestJson: async <T>(): Promise<T> => Snapshot as T,
+      },
+      {
+        load: async () => stored,
+        save: async (value) => {
+          stored = value
+        },
+        clear: async () => {
+          stored = null
+        },
+      },
+      async (url) => {
+        openedUrl = url
+      }
+    )
+
+    await expect(service.signInWithGoogle()).resolves.toEqual(Snapshot)
+    expect(openedUrl.startsWith('https://accounts.google.com/')).toBe(true)
+    expect(stored?.refreshToken).toBe('refresh-token')
   })
 })

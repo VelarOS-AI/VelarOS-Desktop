@@ -346,6 +346,7 @@ export type IpcRequestContracts = {
     CloudAccountSignInRequest,
     Result<CloudAccountSnapshot>
   >
+  [IpcChannel.Account_SignInGoogle]: IpcRequestContract<void, Result<CloudAccountSnapshot>>
   [IpcChannel.Account_SignOut]: IpcRequestContract<void, Result<void>>
   [IpcChannel.Account_GetSnapshot]: IpcRequestContract<void, Result<CloudAccountSnapshot>>
   [IpcChannel.Account_GetBenefits]: IpcRequestContract<void, Result<CloudAccountBenefitsSnapshot>>

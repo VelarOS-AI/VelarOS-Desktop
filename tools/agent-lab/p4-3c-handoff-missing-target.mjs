@@ -55,9 +55,9 @@ async function main() {
   const checks = []
   const note = (name, ok, detail) => {
     checks.push({ name, ok, detail })
-    console.log(`  ${ok ? '✅' : '❌'} ${name}${detail ? ` — ${detail}` : ''}`)
+    console.info(`  ${ok ? '✅' : '❌'} ${name}${detail ? ` — ${detail}` : ''}`)
   }
-  console.log(`▶ P4-3c 转交至不存在的目标 ${id} → ${runDir}\n`)
+  console.info(`▶ P4-3c 转交至不存在的目标 ${id} → ${runDir}\n`)
 
   // 0) 铺对话。
   await sendAndWait(sessionId, '记录任务目标：压测场景清单覆盖压缩与转交。回复"已记录"即可。')
@@ -91,7 +91,7 @@ async function main() {
   note('进入 snoozed 状态', snoozedCtx.handoffSuggestion?.status === 'snoozed', `status=${snoozedCtx.handoffSuggestion?.status}`)
 
   // 5) 会话仍可收发消息（未 brick）。
-  console.log('  发送恢复验证消息...')
+  console.info('  发送恢复验证消息...')
   try {
     await sendAndWait(sessionId, '会话恢复后验证：回复"P4-3c-RECOVERED"即可。', 120_000)
     note('非法 target 后会话可恢复通信', true)
@@ -102,7 +102,7 @@ async function main() {
   // 写结果。
   const passed = checks.every((c) => c.ok)
   await writeFile(join(runDir, 'results.json'), JSON.stringify({ id, sessionId, checks, passed, ts: Date.now() }, null, 2))
-  console.log(`\n${passed ? '✅ 全部通过' : '❌ 有失败'} — 结果已写入 ${runDir}\n`)
+  console.info(`\n${passed ? '✅ 全部通过' : '❌ 有失败'} — 结果已写入 ${runDir}\n`)
 }
 
 main().catch((err) => {

@@ -41,7 +41,7 @@ async function main() {
   const all = await loadScenarios()
 
   if (args.includes('--list')) {
-    for (const s of all) console.log(`${s.id.padEnd(32)} [${s.space}]`)
+    for (const s of all) console.info(`${s.id.padEnd(32)} [${s.space}]`)
     return
   }
 
@@ -55,7 +55,7 @@ async function main() {
   const id = runId()
   const runDir = join(RUNS_DIR, id)
   await mkdir(runDir, { recursive: true })
-  console.log(`▶ agent-lab run ${id} — ${selected.length} 个场景 → ${runDir}\n`)
+  console.info(`▶ agent-lab run ${id} — ${selected.length} 个场景 → ${runDir}\n`)
 
   const results = []
   for (const scenario of selected) {
@@ -63,9 +63,9 @@ async function main() {
     const result = await runScenario(scenario, runDir)
     const failed = (result.assertions ?? []).filter((a) => !a.ok)
     const mark = result.status === 'pass' ? '✅' : result.status === 'error' ? '💥' : '❌'
-    console.log(`${mark} ${result.status} (${Math.round(result.durationMs / 1000)}s)`)
-    for (const f of failed) console.log(`      ✗ ${f.name}${f.detail ? ` — ${f.detail}` : ''}`)
-    if (result.error) console.log(`      💥 ${result.error.split('\n')[0]}`)
+    console.info(`${mark} ${result.status} (${Math.round(result.durationMs / 1000)}s)`)
+    for (const f of failed) console.info(`      ✗ ${f.name}${f.detail ? ` — ${f.detail}` : ''}`)
+    if (result.error) console.info(`      💥 ${result.error.split('\n')[0]}`)
     results.push(result)
   }
 
@@ -74,7 +74,7 @@ async function main() {
   await writeFile(join(runDir, 'report.md'), report)
 
   const pass = results.filter((r) => r.status === 'pass').length
-  console.log(`\n▶ 完成：${pass}/${results.length} 通过。报告：${join(runDir, 'report.md')}`)
+  console.info(`\n▶ 完成：${pass}/${results.length} 通过。报告：${join(runDir, 'report.md')}`)
   process.exit(pass === results.length ? 0 : 1)
 }
 

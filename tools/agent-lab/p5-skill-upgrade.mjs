@@ -41,9 +41,9 @@ async function main() {
   const checks = []
   const note = (name, ok, detail) => {
     checks.push({ name, ok, detail })
-    console.log(`  ${ok ? '✅' : '❌'} ${name}${detail ? ` — ${String(detail).slice(0, 140)}` : ''}`)
+    console.info(`  ${ok ? '✅' : '❌'} ${name}${detail ? ` — ${String(detail).slice(0, 140)}` : ''}`)
   }
-  console.log(`▶ P5-3 skill 升级验证 ${id} → ${runDir}\n`)
+  console.info(`▶ P5-3 skill 升级验证 ${id} → ${runDir}\n`)
 
   // 0) 两个用户 skill：browser 限定 + 带 argument-hint 的通用技能。
   await writeFile(
@@ -94,7 +94,7 @@ async function main() {
 
   await writeFile(join(runDir, 'result.json'), JSON.stringify({ runId: id, checks }, null, 2))
   const pass = checks.filter((c) => c.ok).length
-  console.log(`\n▶ 完成：${pass}/${checks.length} 通过`)
+  console.info(`\n▶ 完成：${pass}/${checks.length} 通过`)
   process.exit(pass === checks.length ? 0 : 1)
 }
 

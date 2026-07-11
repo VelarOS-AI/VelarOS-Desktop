@@ -398,6 +398,7 @@ const CloudFeedbackSubmissionSchema = z.looseObject({
 
 const IpcRequestArgSchemas = {
   [IpcChannel.Account_SignIn]: single(CloudAccountSignInRequestSchema),
+  [IpcChannel.Account_SignInGoogle]: EmptyArgsSchema,
   [IpcChannel.Account_SignOut]: EmptyArgsSchema,
   [IpcChannel.Account_GetSnapshot]: EmptyArgsSchema,
   [IpcChannel.Account_GetBenefits]: EmptyArgsSchema,

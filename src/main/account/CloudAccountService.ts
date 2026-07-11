@@ -3,13 +3,17 @@ import type {
   CloudAccountBenefitsSnapshot,
   CloudAccountSnapshot,
   CloudFeedbackSubmission,
+  CloudGoogleDesktopSession,
+  CloudGoogleDesktopStart,
   CloudPasswordSession,
   CloudRedeemCodeResult,
 } from '@velaros/core/types'
+import { TimerScope } from '@velaros/core/utils/TimerScope'
 
 import type { HttpClient } from '../storage/core/HttpClient'
 
 const RefreshBeforeExpiryMs = 60_000
+const GoogleSignInWaitMaxMs = 3 * 60_000
 
 interface CloudAccountSessionStore {
   load(): Promise<Nullable<CloudPasswordSession>>
@@ -23,12 +27,20 @@ export class CloudAccountService {
   readonly #baseUrl: string
   readonly #http: CloudAccountHttpClient
   readonly #tokens: CloudAccountSessionStore
+  readonly #openExternal: (url: string) => Promise<void>
   #session: Nullable<CloudPasswordSession> = null
+  #googleSignIn: Nullable<Promise<CloudAccountSnapshot>> = null
 
-  constructor(baseUrl: string, http: CloudAccountHttpClient, tokens: CloudAccountSessionStore) {
+  constructor(
+    baseUrl: string,
+    http: CloudAccountHttpClient,
+    tokens: CloudAccountSessionStore,
+    openExternal: (url: string) => Promise<void>
+  ) {
     this.#baseUrl = baseUrl.trim().replace(/\/$/, '')
     this.#http = http
     this.#tokens = tokens
+    this.#openExternal = openExternal
   }
 
   public async signIn(email: string, password: string): Promise<CloudAccountSnapshot> {
@@ -47,6 +59,15 @@ export class CloudAccountService {
   public async signOut(): Promise<void> {
     this.#session = null
     await this.#tokens.clear()
+  }
+
+  public signInWithGoogle(): Promise<CloudAccountSnapshot> {
+    if (this.#googleSignIn) return this.#googleSignIn
+    const operation = this.#performGoogleSignIn().finally(() => {
+      this.#googleSignIn = null
+    })
+    this.#googleSignIn = operation
+    return operation
   }
 
   public async getSnapshot(): Promise<CloudAccountSnapshot> {
@@ -96,6 +117,54 @@ export class CloudAccountService {
       body: options.body,
       errorContext: 'VelarOS 账户服务',
     })
+  }
+
+  async #performGoogleSignIn(): Promise<CloudAccountSnapshot> {
+    this.#requireConfigured()
+    const started = await this.#http.postJson<CloudGoogleDesktopStart>(
+      `${this.#baseUrl}/v1/auth/google/desktop/start`,
+      { errorContext: 'Google 登录' }
+    )
+    this.#requireTrustedGoogleUrl(started.authorizationUrl)
+    await this.#openExternal(started.authorizationUrl)
+    const localDeadline = Date.now() + GoogleSignInWaitMaxMs
+    const serverDeadline = Date.parse(started.expiresAt)
+    const deadline = Number.isFinite(serverDeadline)
+      ? Math.min(localDeadline, serverDeadline)
+      : localDeadline
+    let retryAfterMs = Math.max(500, started.pollAfterMs)
+    while (Date.now() < deadline) {
+      await TimerScope.sleep(retryAfterMs, { label: 'CloudAccountService.googleSignInPoll' })
+      const result = await this.#http.postJson<CloudGoogleDesktopSession>(
+        `${this.#baseUrl}/v1/auth/google/desktop/session`,
+        {
+          body: {
+            attemptId: started.attemptId,
+            exchangeToken: started.exchangeToken,
+          },
+          errorContext: 'Google 登录',
+        }
+      )
+      if (result.status === 'pending') {
+        retryAfterMs = Math.max(500, result.retryAfterMs)
+        continue
+      }
+      await this.#storeSession(result.session)
+      return this.getSnapshot()
+    }
+    throw new AppError('TIMEOUT', 'Google 登录等待超时，请重新尝试。')
+  }
+
+  #requireTrustedGoogleUrl(value: string): void {
+    let url: URL
+    try {
+      url = new URL(value)
+    } catch (error) {
+      throw new AppError('SECURITY', 'Google 登录地址无效。', error)
+    }
+    if (url.protocol !== 'https:' || url.hostname !== 'accounts.google.com') {
+      throw new AppError('SECURITY', 'Google 登录地址不受信任。')
+    }
   }
 
   async #requireSession(): Promise<CloudPasswordSession> {

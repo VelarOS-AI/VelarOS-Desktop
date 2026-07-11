@@ -51,9 +51,9 @@ async function main() {
   const checks = []
   const note = (name, ok, detail) => {
     checks.push({ name, ok, detail })
-    console.log(`  ${ok ? '✅' : '❌'} ${name}${detail ? ` — ${String(detail).slice(0, 120)}` : ''}`)
+    console.info(`  ${ok ? '✅' : '❌'} ${name}${detail ? ` — ${String(detail).slice(0, 120)}` : ''}`)
   }
-  console.log(`▶ P5-4 goal/plan 一次成功率 ${id} → ${runDir}\n`)
+  console.info(`▶ P5-4 goal/plan 一次成功率 ${id} → ${runDir}\n`)
 
   // ── goal 链：创建→逐步完成→complete ────────────────────────────────
   {
@@ -101,7 +101,7 @@ async function main() {
 
   await writeFile(join(runDir, 'result.json'), JSON.stringify({ runId: id, checks }, null, 2))
   const pass = checks.filter((c) => c.ok).length
-  console.log(`\n▶ 完成：${pass}/${checks.length} 通过`)
+  console.info(`\n▶ 完成：${pass}/${checks.length} 通过`)
   process.exit(pass === checks.length ? 0 : 1)
 }
 

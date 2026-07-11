@@ -67,9 +67,9 @@ async function main() {
   const checks = []
   const note = (name, ok, detail) => {
     checks.push({ name, ok, detail })
-    console.log(`  ${ok ? '✅' : '❌'} ${name}${detail ? ` — ${detail}` : ''}`)
+    console.info(`  ${ok ? '✅' : '❌'} ${name}${detail ? ` — ${detail}` : ''}`)
   }
-  console.log(`▶ P4-2 view 压缩链路 ${id} → ${runDir}\n`)
+  console.info(`▶ P4-2 view 压缩链路 ${id} → ${runDir}\n`)
 
   // 1) 铺 3 轮带体量的历史（needle 在第 1 轮），确保有可压边界（压最后一轮 run 之前）。
   await sendAndWait(
@@ -123,7 +123,7 @@ async function main() {
 
   await writeFile(join(runDir, 'result.json'), JSON.stringify({ runId: id, sessionId, checks, ctx2 }, null, 2))
   const pass = checks.filter((c) => c.ok).length
-  console.log(`\n▶ 完成：${pass}/${checks.length} 通过`)
+  console.info(`\n▶ 完成：${pass}/${checks.length} 通过`)
   process.exit(pass === checks.length ? 0 : 1)
 }
 

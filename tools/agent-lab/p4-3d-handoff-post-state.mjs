@@ -9,9 +9,7 @@
 // 用法：bun tools/agent-lab/p4-3d-handoff-post-state.mjs
 import { mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
-import { fileURLToPath } from 'node:url'
 
-import { finalText } from './analyze.mjs'
 import { command, waitIdle } from './client.mjs'
 
 const HERE = new URL('.', import.meta.url).pathname
@@ -65,15 +63,14 @@ async function main() {
   const checks = []
   const note = (name, ok, detail) => {
     checks.push({ name, ok, detail })
-    console.log(`  ${ok ? '✅' : '❌'} ${name}${detail ? ` — ${detail}` : ''}`)
+    console.info(`  ${ok ? '✅' : '❌'} ${name}${detail ? ` — ${detail}` : ''}`)
   }
-  console.log(`▶ P4-3d 转交后状态全检 ${id} → ${runDir}\n`)
+  console.info(`▶ P4-3d 转交后状态全检 ${id} → ${runDir}\n`)
 
   // 0) 建立有实质内容的对话作为 brief 素材。
   await sendAndWait(sessionId, '我们在做 agent-lab 压测清单。目标：覆盖压缩与转交。关键发现：1M token 窗口下 user 正文仅占 3.3%，真正的治理来自 ContextAttentionRouter summarize。回复"已记住"即可。')
 
   // 1) arm + approve → handed-off。
-  const beforeSessions = await listSessions()
   const arm = await command({ kind: 'arm_handoff', sessionId })
   note('arm_handoff 命令接受', !!arm?.ok)
   const armed = await waitContext(sessionId, (c) => c.handoffSuggestion?.status === 'armed')
@@ -131,13 +128,13 @@ async function main() {
 
   // 汇总。
   const passed = checks.filter((c) => c.ok).length
-  console.log(`\n📊 结果：${passed}/${checks.length} 通过`)
+  console.info(`\n📊 结果：${passed}/${checks.length} 通过`)
   const fatal = checks.filter((c) => !c.ok)
   if (fatal.length) {
-    console.log('❌ 失败：')
-    fatal.forEach((c) => console.log(`  - ${c.name}`))
+    console.info('❌ 失败：')
+    fatal.forEach((c) => console.info(`  - ${c.name}`))
   } else {
-    console.log('✅ 全部通过')
+    console.info('✅ 全部通过')
   }
 }
 

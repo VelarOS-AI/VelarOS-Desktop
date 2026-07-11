@@ -278,6 +278,7 @@ export interface RendererIpcMethodTable {
   onBackendLogNotification: (listener: (event: BackendLogNotificationEvent) => void) => () => void
 
   signInCloudAccount: (request: CloudAccountSignInRequest) => Promise<Result<CloudAccountSnapshot>>
+  signInCloudAccountWithGoogle: () => Promise<Result<CloudAccountSnapshot>>
   signOutCloudAccount: () => Promise<Result<void>>
   getCloudAccountSnapshot: () => Promise<Result<CloudAccountSnapshot>>
   getCloudAccountBenefits: () => Promise<Result<CloudAccountBenefitsSnapshot>>
@@ -815,6 +816,7 @@ export interface RendererIpcApi {
   > & {
     account: RendererIpcMethodPick<
       | 'signInCloudAccount'
+      | 'signInCloudAccountWithGoogle'
       | 'signOutCloudAccount'
       | 'getCloudAccountSnapshot'
       | 'getCloudAccountBenefits'

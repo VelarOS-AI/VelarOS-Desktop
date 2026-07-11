@@ -60,13 +60,13 @@ async function main() {
 
   const note = (name, ok, detail) => {
     checks.push({ name, ok, detail })
-    console.log(`  ${ok ? '✅' : '❌'} ${name}${detail ? ` — ${detail}` : ''}`)
+    console.info(`  ${ok ? '✅' : '❌'} ${name}${detail ? ` — ${detail}` : ''}`)
   }
 
-  console.log(`▶ P4-3b 并发转交 ${id} → ${runDir}\n`)
+  console.info(`▶ P4-3b 并发转交 ${id} → ${runDir}\n`)
 
   // 0) 两个会话各铺一段对话。
-  console.log('--- 铺底 ---')
+  console.info('--- 铺底 ---')
   await Promise.all([
     sendAndWait(sA, '会话 A 起点：记住验证码=CONCURRENT-A-001。只回复"已记录A"。'),
     sendAndWait(sB, '会话 B 起点：记住验证码=CONCURRENT-B-002。只回复"已记录B"。'),
@@ -78,7 +78,7 @@ async function main() {
   note('两个会话铺底完成', true)
 
   // 1) 同时 arm。
-  console.log('--- 同时 arm ---')
+  console.info('--- 同时 arm ---')
   const [armA, armB] = await Promise.all([
     command({ kind: 'arm_handoff', sessionId: sA }),
     command({ kind: 'arm_handoff', sessionId: sB }),
@@ -96,7 +96,7 @@ async function main() {
 
   // 3) 交错 approve。
   const beforeIds = await listMemberIds()
-  console.log('--- 交错 approve ---')
+  console.info('--- 交错 approve ---')
   const appA = await command({ kind: 'resolve_handoff', sessionId: sA, approved: true })
   note('会话 A approve', !!appA?.ok, JSON.stringify(appA?.data ?? appA?.error))
   await sleep(500)
@@ -112,7 +112,7 @@ async function main() {
 
   // 找各自的简报归属。
   const summary = { passed: checks.filter((c) => c.ok).length, total: checks.length }
-  console.log(`\n📋 结果: ${summary.passed}/${summary.total}`)
+  console.info(`\n📋 结果: ${summary.passed}/${summary.total}`)
 
   const report = {
     runId: id,
@@ -124,7 +124,7 @@ async function main() {
     timestamp: new Date().toISOString(),
   }
   await writeFile(join(runDir, 'report.json'), JSON.stringify(report, null, 2))
-  console.log(`📄 report → ${join(runDir, 'report.json')}`)
+  console.info(`📄 report → ${join(runDir, 'report.json')}`)
 }
 
 main().catch((err) => {

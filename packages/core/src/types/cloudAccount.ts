@@ -79,6 +79,25 @@ export interface CloudPasswordSession {
   refreshExpiresAt: string
 }
 
+export interface CloudGoogleDesktopStart {
+  authorizationUrl: string
+  attemptId: string
+  exchangeToken: string
+  expiresAt: string
+  pollAfterMs: number
+}
+
+export type CloudGoogleDesktopSession =
+  | {
+      status: 'pending'
+      retryAfterMs: number
+      expiresAt: string
+    }
+  | {
+      status: 'complete'
+      session: CloudPasswordSession
+    }
+
 export interface CloudAccountSignInRequest {
   email: string
   password: string

@@ -50,16 +50,16 @@ async function main() {
   const checks = []
   const note = (name, ok, detail) => {
     checks.push({ name, ok, detail })
-    console.log(`  ${ok ? '✅' : '❌'} ${name}${detail ? ` — ${detail}` : ''}`)
+    console.info(`  ${ok ? '✅' : '❌'} ${name}${detail ? ` — ${detail}` : ''}`)
   }
-  console.log(`▶ P4-3a 转交 arm/reject 循环 ${id} → ${runDir}\n`)
+  console.info(`▶ P4-3a 转交 arm/reject 循环 ${id} → ${runDir}\n`)
 
   // 0) 铺对话。
-  console.log('--- 0) 铺对话 ---')
+  console.info('--- 0) 铺对话 ---')
   await sendAndWait(sessionId, '我们在讨论转交压测。请回复"压测对话已就绪"。')
 
   // 1) 第 1 次 arm → 检查 armed 状态 → reject。
-  console.log('\n--- 1) 第 1 次 arm ---')
+  console.info('\n--- 1) 第 1 次 arm ---')
   const arm1 = await command({ kind: 'arm_handoff', sessionId })
   note('arm_handoff #1 命令接受', !!arm1?.ok, JSON.stringify(arm1?.data ?? arm1?.error).slice(0, 120))
   const ctx1 = await waitContext(sessionId, (c) => c.handoffSuggestion?.status === 'armed')
@@ -75,7 +75,7 @@ async function main() {
     `status=${ctx1r.handoffSuggestion?.status}`)
 
   // 2) 第 2 次 arm（验证 snoozed 后可重新 arm）。
-  console.log('\n--- 2) 第 2 次 arm ---')
+  console.info('\n--- 2) 第 2 次 arm ---')
   const arm2 = await command({ kind: 'arm_handoff', sessionId })
   note('arm_handoff #2 命令接受', !!arm2?.ok)
   const ctx2 = await waitContext(sessionId, (c) => c.handoffSuggestion?.status === 'armed')
@@ -86,7 +86,7 @@ async function main() {
   note('reject #2 命令接受', !!reject2?.ok)
 
   // 3) 第 3 次 arm → reject（极限快速）。
-  console.log('\n--- 3) 第 3 次 arm（快速）---')
+  console.info('\n--- 3) 第 3 次 arm（快速）---')
   const arm3 = await command({ kind: 'arm_handoff', sessionId })
   note('arm_handoff #3 命令接受', !!arm3?.ok)
   await sleep(200) // 极短等待
@@ -99,16 +99,16 @@ async function main() {
     `status=${ctx3r.handoffSuggestion?.status ?? 'none'}`)
 
   // 4) 验证会话未 brick。
-  console.log('\n--- 4) 验证会话未 brick ---')
+  console.info('\n--- 4) 验证会话未 brick ---')
   await sendAndWait(sessionId, '请回复"会话正常"确认没有 brick。')
   note('循环 arm/reject 后会话未 brick', true)
 
   // 写入摘要。
   const summary = checks.map((c) => `${c.ok ? '✅' : '❌'} ${c.name}`).join('\n')
   await writeFile(join(runDir, 'summary.txt'), summary, 'utf-8')
-  console.log(`\n📊 摘要写入 ${runDir}/summary.txt`)
+  console.info(`\n📊 摘要写入 ${runDir}/summary.txt`)
   const failed = checks.filter((c) => !c.ok).length
-  console.log(`${failed ? '❌' : '✅'} ${checks.length - failed}/${checks.length} 通过`)
+  console.info(`${failed ? '❌' : '✅'} ${checks.length - failed}/${checks.length} 通过`)
   process.exit(failed ? 1 : 0)
 }
 

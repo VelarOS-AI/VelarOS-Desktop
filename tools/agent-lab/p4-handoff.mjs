@@ -11,7 +11,6 @@ import { mkdir, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { finalText } from './analyze.mjs'
 import { command, waitIdle } from './client.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
@@ -61,9 +60,9 @@ async function main() {
   const checks = []
   const note = (name, ok, detail) => {
     checks.push({ name, ok, detail })
-    console.log(`  ${ok ? '✅' : '❌'} ${name}${detail ? ` — ${detail}` : ''}`)
+    console.info(`  ${ok ? '✅' : '❌'} ${name}${detail ? ` — ${detail}` : ''}`)
   }
-  console.log(`▶ P4-3 handoff 全链路 ${id} → ${runDir}\n`)
+  console.info(`▶ P4-3 handoff 全链路 ${id} → ${runDir}\n`)
 
   // 0) 铺一段有实质内容的对话（简报要有的写）。
   await sendAndWait(
@@ -141,7 +140,7 @@ async function main() {
 
   await writeFile(join(runDir, 'result.json'), JSON.stringify({ runId: id, sessionId, newMemberId, checks }, null, 2))
   const pass = checks.filter((c) => c.ok).length
-  console.log(`\n▶ 完成：${pass}/${checks.length} 通过`)
+  console.info(`\n▶ 完成：${pass}/${checks.length} 通过`)
   process.exit(pass === checks.length ? 0 : 1)
 }
 

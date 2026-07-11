@@ -7,7 +7,6 @@
 //
 // 用法：bun tools/agent-lab/p5-skill-trigger.mjs
 import { mkdir, writeFile } from 'node:fs/promises'
-import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -53,9 +52,9 @@ async function main() {
   const checks = []
   const note = (name, ok, detail) => {
     checks.push({ name, ok, detail })
-    console.log(`  ${ok ? '✅' : '❌'} ${name}${detail ? ` — ${detail}` : ''}`)
+    console.info(`  ${ok ? '✅' : '❌'} ${name}${detail ? ` — ${detail}` : ''}`)
   }
-  console.log(`▶ P5-2 skill 触发基线 ${id} → ${runDir}\n`)
+  console.info(`▶ P5-2 skill 触发基线 ${id} → ${runDir}\n`)
 
   // 0) 直写用户 skill（热加载语义：agent 下一轮即可见）。
   await writeFile(
@@ -76,7 +75,7 @@ version: 1
 `,
     'utf8'
   )
-  console.log(`  · 已写入用户 skill → .data/storage/skills/${SkillFileName}`)
+  console.info(`  · 已写入用户 skill → .data/storage/skills/${SkillFileName}`)
 
   // 1) 模型自选：问一个正中 description 的问题，不点名 skill。
   {
@@ -124,7 +123,7 @@ version: 1
 
   await writeFile(join(runDir, 'result.json'), JSON.stringify({ runId: id, checks }, null, 2))
   const pass = checks.filter((c) => c.ok).length
-  console.log(`\n▶ 完成：${pass}/${checks.length} 通过`)
+  console.info(`\n▶ 完成：${pass}/${checks.length} 通过`)
   process.exit(pass === checks.length ? 0 : 1)
 }
 

@@ -72,6 +72,7 @@ export const rendererIpc = {
     onBackendLogNotification: (listener) => onIpc(IpcChannel.App_BackendLogNotification, listener),
     account: {
       signInCloudAccount: (request) => invokeIpc(IpcChannel.Account_SignIn, request),
+      signInCloudAccountWithGoogle: () => invokeIpc(IpcChannel.Account_SignInGoogle),
       signOutCloudAccount: () => invokeIpc(IpcChannel.Account_SignOut),
       getCloudAccountSnapshot: () => invokeIpc(IpcChannel.Account_GetSnapshot),
       getCloudAccountBenefits: () => invokeIpc(IpcChannel.Account_GetBenefits),

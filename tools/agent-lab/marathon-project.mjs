@@ -62,7 +62,9 @@ const Rounds = [
       '现在重构:把存储逻辑抽成一个独立的 TodoStore 类(单独文件 store.ts),index.ts 只做命令解析和调用。重构后测试必须仍然全绿。',
     groundTruth: () => {
       const t = bunTest()
-      return { ok: existsSync(join(PROJECT_ROOT, 'store.ts')) && t.code === 0, detail: `store.ts=${existsSync(join(PROJECT_ROOT, 'store.ts'))} test=${t.code}` }
+      // store.ts 允许任意子目录(lib/src 等都是合理工程选择;上次按根路径硬断言产生假阴性)。
+      const found = sh('find', ['.', '-name', 'store.ts']).out.trim().length > 0
+      return { ok: found && t.code === 0, detail: `store.ts=${found} test=${t.code}` }
     },
   },
   {
@@ -140,7 +142,7 @@ async function main() {
   mkdirSync(RUN_DIR, { recursive: true })
   rmSync(PROJECT_ROOT, { recursive: true, force: true })
   mkdirSync(PROJECT_ROOT, { recursive: true })
-  console.log(`▶ 项目马拉松 → ${PROJECT_ROOT}\n  归档 → ${RUN_DIR}`)
+  console.info(`▶ 项目马拉松 → ${PROJECT_ROOT}\n  归档 → ${RUN_DIR}`)
 
   // 注:workbench start 的窗口先行链路当前断链(新窗 renderer 不上报 hook-ready,疑并行开发改动,
   // 已记待查)——马拉松先走主窗聊天页的 project 会话(send_task+workspaceRoot,全天验证过的通路)。
@@ -152,14 +154,14 @@ async function main() {
     message: '这个项目会话接下来会持续迭代一个 todo CLI,先回复"准备好了"即可。',
   })
   if (!warm?.ok) throw new Error(`warmup 失败: ${JSON.stringify(warm?.error)}`)
-  console.log(`  会话: ${sessionId}`)
+  console.info(`  会话: ${sessionId}`)
   await waitIdle(sessionId, { timeoutMs: 240_000 })
 
   const records = []
   for (const round of Rounds) {
     round.prepare?.()
     const startedAt = Date.now()
-    console.log(`\n── ${round.id} ──`)
+    console.info(`\n── ${round.id} ──`)
     const sent = await command({ kind: 'send_task', sessionId, message: round.message, workspaceRoot: PROJECT_ROOT })
     if (!sent?.ok) throw new Error(`${round.id} send 失败: ${JSON.stringify(sent?.error)}`)
     const wait = await waitIdle(sessionId, { timeoutMs: 900_000, autoApprove: true })
@@ -169,14 +171,14 @@ async function main() {
     const h = await health(sessionId)
     const record = { round: round.id, durationMs, timedOut: !!wait.timedOut, groundTruth: gt, health: h }
     records.push(record)
-    console.log(`  ${gt.ok ? '✅' : '❌'} 地面真值 — ${gt.detail}`)
-    console.log(`  ⏱ ${(durationMs / 1000).toFixed(0)}s · tools=${h.toolCalls}(err=${h.toolErrors}) · ctx=${h.percent}% · gen=${h.compactionGen} · handoff=${h.handoffStatus}`)
+    console.info(`  ${gt.ok ? '✅' : '❌'} 地面真值 — ${gt.detail}`)
+    console.info(`  ⏱ ${(durationMs / 1000).toFixed(0)}s · tools=${h.toolCalls}(err=${h.toolErrors}) · ctx=${h.percent}% · gen=${h.compactionGen} · handoff=${h.handoffStatus}`)
     await writeFile(join(RUN_DIR, 'progress.json'), JSON.stringify({ sessionId, records }, null, 2))
   }
 
   const passed = records.filter((r) => r.groundTruth.ok).length
   await writeFile(join(RUN_DIR, 'report.json'), JSON.stringify({ sessionId, projectRoot: PROJECT_ROOT, passed, total: records.length, records }, null, 2))
-  console.log(`\n▶ 项目马拉松完成:${passed}/${records.length} 轮地面真值通过 · 报告 ${RUN_DIR}/report.json`)
+  console.info(`\n▶ 项目马拉松完成:${passed}/${records.length} 轮地面真值通过 · 报告 ${RUN_DIR}/report.json`)
 }
 
 main().catch((e) => { console.error(e); process.exit(1) })
