@@ -24,6 +24,25 @@ describe('proposal mode host boundary', () => {
     expect(resolved.goalMode).toBe(false)
   })
 
+  // 回归钉:workspace 工具对象必须透出 role。defineWorkspaceVelaTool 曾漏带 role,
+  // 导致 descriptor.role 恒 undefined、ws_read 等只读工具在方案模式被误拦(模型被迫盲写提案)。
+  test('workspace kernel tools carry their spec role on the tool object', async () => {
+    const { workspaceKernelTools } = await import(
+      '../../../src/main/tools/collections/workspace/Kernel.tool'
+    )
+    expect((workspaceKernelTools.ws_read as { role?: string }).role).toBe('inspect')
+    expect((workspaceKernelTools.ws_search as { role?: string }).role).toBe('inspect')
+    expect((workspaceKernelTools.ws_edit as { role?: string }).role).toBe('edit')
+  })
+
+  test('proposal mode keeps read-only tool-space discovery open', () => {
+    for (const toolName of ['tool_map', 'tool_read', 'tool_replace']) {
+      expect(
+        evaluateProposalModeToolAccess({ proposalMode: true, toolName, role: 'control' }).allowed
+      ).toBe(true)
+    }
+  })
+
   test('permits inspection and proposal lifecycle but blocks implementation tools', () => {
     expect(
       evaluateProposalModeToolAccess({

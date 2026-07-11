@@ -154,9 +154,12 @@ export function defineWorkspaceVelaTool<TInput extends Record<string, any>>(
   options: DefineWorkspaceVelaToolOptions<TInput>
 ) {
   const middleware = options.middleware
+  // role 必须随工具对象透出:ExecutionPolicy 的方案模式门禁按 descriptor.role==='inspect' 放行
+  // 只读工具,漏带会让 ws_read/ws_search 等只读工具在方案模式被误拦(模型被迫盲写提案)。
   if (!middleware) return {
       description: buildWorkspaceToolDescription(options),
       schema: options.schema,
+      role: options.role,
       permissions: options.permissions,
       capabilities: options.capabilities,
       isAvailable: options.isAvailable,
@@ -268,6 +271,7 @@ export function defineWorkspaceVelaTool<TInput extends Record<string, any>>(
   return {
     description,
     schema: options.schema,
+    role: options.role,
     permissions: options.permissions,
     capabilities: options.capabilities,
     isAvailable: options.isAvailable,

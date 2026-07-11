@@ -14,7 +14,6 @@ import type {
   BrowserEvaluateScriptResult,
   BrowserScreenshotArtifact,
   BrowserTurnContextSnapshot,
-  BrowserUserActivitySummary,
   CapabilityAutoApprovalNotice,
   ChatContextEvidenceRecord,
   RunProfileSelectionId,
@@ -52,6 +51,10 @@ const ProposalModeAllowedNonInspectToolNames = new Set([
   'read_background_job_output',
   'wait_background_jobs',
   'cancel_background_job',
+  // 工具空间三件套都是只读/编排操作:tool_map 看目录、tool_read 读 schema、tool_replace 换页。
+  // 拦掉 map/read 会把方案模式的调研发现链路整个掐断(模型连有什么工具都查不了)。
+  'tool_map',
+  'tool_read',
   'tool_replace',
   'browser_navigate_page',
   'browser_wait_for_page',
