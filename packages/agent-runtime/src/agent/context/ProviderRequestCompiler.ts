@@ -704,6 +704,10 @@ function dedupeToolResultMessages(
 ): ToolResultDedupeResult {
   const seenByHash = new Map<string, ToolResultPayloadSeenEntry>()
   const ledger: ContextLedgerEntry[] = []
+  // 当轮免裁窗口：最后一个 assistant 之后的 tool 结果是本轮刚执行完、模型下一步就要读的
+  // 内容，换成零预览句柄会立刻逼出一次 recall_context 空转。当轮原样内联，下一轮它位于
+  // 历史更早处自然回收成句柄——「当轮可用、次轮回收」。
+  const lastAssistantIndex = messages.findLastIndex((message) => message.role === 'assistant')
   const nextMessages = messages.map((message, messageIndex) => {
     if (message.role !== 'tool' || !isArray(message.content)) return message
 
@@ -723,7 +727,9 @@ function dedupeToolResultMessages(
           payloadRef,
         })
 
-        if (!payloadRef || payload.value.length <= options.referenceBudgetChars) return part
+        const isCurrentTurnResult = messageIndex > lastAssistantIndex
+        if (isCurrentTurnResult || !payloadRef || payload.value.length <= options.referenceBudgetChars)
+          return part
 
         const referenceValue = buildToolPayloadReference(payload, hash, payloadRef)
         const chars = referenceValue.length

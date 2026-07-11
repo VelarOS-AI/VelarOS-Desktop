@@ -41,7 +41,10 @@ const browserFiles = defineBrowserTool<z.input<typeof browserFilesSchema>>({
     // 保存当前页面快照
     { action: 'save_page_snapshot', name: 'login-page' },
   ],
-  notes: ['这是 browser 文件/产物的唯一公开入口；内部按 action 分派到有界读写实现。'],
+  notes: [
+    '这是 browser 文件/产物的唯一公开入口；内部按 action 分派到有界读写实现。',
+    'write_file 返回 absolute path 供本机文件链接打开，并返回 relativePath 供展示和持久化。',
+  ],
   schema: browserFilesSchema,
   permissions: ['network', 'fs:read', 'fs:write'],
   capabilities: BrowserArtifactWriteCapability,

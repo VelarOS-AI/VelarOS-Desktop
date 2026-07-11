@@ -244,6 +244,24 @@ export type ReasoningLanguagePreference = 'auto' | 'zh' | 'en'
 export type SystemNotificationSource = 'tool' | 'scheduled-task' | 'execution' | 'background-execution'
 export type SystemNotificationUrgency = 'normal' | 'attention'
 export type SystemNotificationPermissionStatus = 'granted' | 'denied' | 'unknown'
+/** 系统麦克风权限状态（语音输入所需）。对应 Electron getMediaAccessStatus('microphone')。 */
+export type MicrophonePermissionStatus =
+  | 'granted'
+  | 'denied'
+  | 'not-determined'
+  | 'restricted'
+  | 'unknown'
+
+export interface SystemLocalSpeechTranscriptionRequest {
+  /** 16 kHz、单声道、16-bit PCM WAV 的 Base64 数据。 */
+  audioBase64: string
+  /** BCP-47 语言标签，如 zh-CN；运行时会归一到 Whisper 语言码。 */
+  locale: string
+}
+
+export interface SystemLocalSpeechTranscriptionResult {
+  text: string
+}
 /** macOS 屏幕录制权限状态（Computer Use 截屏所需）。对应 Electron getMediaAccessStatus('screen')。 */
 export type ScreenRecordingPermissionStatus =
   | 'granted'
@@ -439,6 +457,96 @@ export interface BrowserWorkspaceArtifactsOverview {
   browserContext: BrowserSiteContext
   manifest: BrowserWorkspaceManifest
   artifacts: BrowserWorkspaceArtifactListItem[]
+}
+
+export type BrowserUserScriptRunAt = 'document-start' | 'document-end' | 'document-idle'
+export type BrowserUserScriptWorld = 'isolated' | 'main'
+export type BrowserUserScriptSource = 'agent' | 'user' | 'user-import'
+export type BrowserUserScriptRunStatus = 'success' | 'error' | 'unsupported'
+
+/** 某个脚本最近一次自动注入或手动运行结果。 */
+export interface BrowserUserScriptLastRun {
+  status: BrowserUserScriptRunStatus
+  url: string
+  documentId: string
+  scriptRevision: number
+  startedAt: number
+  finishedAt: number
+  error?: LooseOptional<string>
+}
+
+/** 浏览器会话全局用户脚本索引中保存的持久脚本元数据。 */
+export interface BrowserUserScriptRecord {
+  id: string
+  name: string
+  description?: LooseOptional<string>
+  version: string
+  /** 宿主维护的执行修订号，用于 document + revision 幂等注入。 */
+  revision: number
+  /** 注入顺序，数字越小越先执行。 */
+  position: number
+  match: string[]
+  excludeMatch?: LooseOptional<string[]>
+  runAt: BrowserUserScriptRunAt
+  world: BrowserUserScriptWorld
+  enabled: boolean
+  source: BrowserUserScriptSource
+  relativePath: string
+  createdAt: number
+  updatedAt: number
+  lastRun?: LooseOptional<BrowserUserScriptLastRun>
+}
+
+export interface BrowserUserScriptOverview {
+  browserContext: BrowserSiteContext
+  globalEnabled: boolean
+  scripts: BrowserUserScriptRecord[]
+  /** 使用宿主注入 matcher 针对 browserContext.url 计算，Renderer 不应重复实现匹配规则。 */
+  matchedScriptIds: string[]
+}
+
+export interface BrowserUserScriptDraft {
+  name: string
+  code: string
+  description?: LooseOptional<string>
+  version?: LooseOptional<string>
+  match: string[]
+  excludeMatch?: LooseOptional<string[]>
+  runAt?: LooseOptional<BrowserUserScriptRunAt>
+  world?: LooseOptional<BrowserUserScriptWorld>
+  enabled?: LooseOptional<boolean>
+  source?: LooseOptional<BrowserUserScriptSource>
+}
+
+export interface BrowserUserScriptPatch {
+  name?: LooseOptional<string>
+  code?: LooseOptional<string>
+  description?: LooseOptional<string>
+  version?: LooseOptional<string>
+  match?: LooseOptional<string[]>
+  excludeMatch?: LooseOptional<string[]>
+  runAt?: LooseOptional<BrowserUserScriptRunAt>
+  world?: LooseOptional<BrowserUserScriptWorld>
+}
+
+export type BrowserUserScriptManageRequest =
+  | { action: 'list' }
+  | { action: 'read'; id: string }
+  | { action: 'create'; script: BrowserUserScriptDraft }
+  | { action: 'update'; id: string; patch: BrowserUserScriptPatch }
+  | { action: 'set_enabled'; id: string; enabled: boolean }
+  | { action: 'set_global_enabled'; enabled: boolean }
+  | { action: 'move'; id: string; direction: 'up' | 'down' }
+  | { action: 'delete'; id: string }
+  | { action: 'run_now'; id: string }
+
+export interface BrowserUserScriptMutationResult {
+  overview: BrowserUserScriptOverview
+  script?: LooseOptional<BrowserUserScriptRecord>
+  code?: LooseOptional<string>
+  run?: LooseOptional<BrowserUserScriptLastRun>
+  /** 禁用脚本不会撤销已执行的页面副作用；需要刷新页面才能得到干净文档。 */
+  refreshRequired?: LooseOptional<boolean>
 }
 
 export interface BrowserPageHeading {
@@ -1864,6 +1972,17 @@ export interface SystemBrowserPageRuntimeRequest extends SystemSessionRequest {
 export interface SystemBrowserWorkspaceArtifactsRequest extends SystemSessionRequest {
   kind?: BrowserWorkspaceArtifactKind
   limit?: number
+}
+
+export interface SystemBrowserUserScriptsRequest extends SystemSessionRequest {
+  request: BrowserUserScriptManageRequest
+}
+
+export interface SystemBrowserWorkspaceFileRequest extends SystemSessionRequest {
+  /** 当前站点工作区内的相对路径，或由 browser_files 返回的绝对路径。 */
+  path: string
+  /** Renderer 预览的字符上限；Host 仍会施加硬上限。 */
+  maxChars?: number
 }
 
 export interface SystemBrowserRecipeSkeletonPreviewRequest extends SystemSessionRequest {

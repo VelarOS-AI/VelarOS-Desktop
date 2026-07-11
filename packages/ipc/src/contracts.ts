@@ -21,6 +21,7 @@ import type {
   BrowserPageWindowState,
   BrowserRecipeSkeletonPreview,
   BrowserScreenshotArtifact,
+  BrowserUserScriptMutationResult,
   BrowserWorkspaceArtifactsOverview,
   ChatAbortRequest,
   ChatActiveContextRequest,
@@ -58,6 +59,8 @@ import type {
   ChatSummarizeForHandoffResponse,
   ChatTranslateThinkingRequest,
   ChatTranslateThinkingResponse,
+  ChatTurnContextChangedEvent,
+  ChatTurnContextPeekRequest,
   ChatUpdateGoalLifecycleRequest,
   ChatUpdateGoalLifecycleResponse,
   ChatWorkspaceCrewBrowserPreviewRequest,
@@ -103,6 +106,7 @@ import type {
   MemorySearchOptions,
   MemorySearchResult,
   MemoryUpsertInput,
+  MicrophonePermissionStatus,
   ProviderModelCatalog,
   ScheduledTask,
   ScheduledTaskCreateInput,
@@ -129,7 +133,9 @@ import type {
   SystemBrowserScreenshotRequest,
   SystemBrowserSiteChangedEvent,
   SystemBrowserSiteRequest,
+  SystemBrowserUserScriptsRequest,
   SystemBrowserWorkspaceArtifactsRequest,
+  SystemBrowserWorkspaceFileRequest,
   SystemCaptureWorkspaceCheckpointRequest,
   SystemCaptureWorkspaceCheckpointResult,
   SystemDefaultEditorOption,
@@ -143,6 +149,8 @@ import type {
   SystemLocalAttachmentFileResult,
   SystemLocalAttachmentFileWriteRequest,
   SystemLocalAttachmentFileWriteResult,
+  SystemLocalSpeechTranscriptionRequest,
+  SystemLocalSpeechTranscriptionResult,
   SystemNotificationPermissionStatus,
   SystemOpenPathResult,
   SystemOverview,
@@ -189,6 +197,7 @@ import type {
   SystemWorkspaceRootMutationRequest,
   SystemWorkspaceRootsChangedEvent,
   ToolOverview,
+  TurnContextPeekSnapshot,
   ValidateProviderRuntimeRequest,
   VelarHookCommand,
   VelarHookCommandResult,
@@ -253,6 +262,7 @@ import type {
   WorkbenchTerminalStartRequest,
   WorkbenchTerminalStartResult,
   WorkbenchTerminalStopRequest,
+  WorkspaceReadFileResult,
 } from '@velaros/core/types'
 
 import type { IpcChannel } from './channels'
@@ -327,6 +337,7 @@ export type IpcRequestContracts = {
   [IpcChannel.App_GetLightOpenFiles]: IpcRequestContract<void, string[]>
 
   [IpcChannel.Chat_Send]: IpcRequestContract<ChatSendRequest, void>
+  [IpcChannel.Chat_HookBridgeReady]: IpcRequestContract<void, void>
   [IpcChannel.Chat_Abort]: IpcRequestContract<ChatAbortRequest, void>
   [IpcChannel.Chat_TranslateThinking]: IpcRequestContract<
     ChatTranslateThinkingRequest,
@@ -339,6 +350,10 @@ export type IpcRequestContracts = {
   [IpcChannel.Chat_CompactContext]: IpcRequestContract<
     ChatCompactContextRequest,
     Result<ChatCompactContextResponse>
+  >
+  [IpcChannel.Chat_TurnContextPeek]: IpcRequestContract<
+    ChatTurnContextPeekRequest,
+    Nullable<TurnContextPeekSnapshot>
   >
   [IpcChannel.Chat_GetStreamSnapshots]: IpcRequestContract<
     ChatStreamSnapshotRequest | undefined,
@@ -769,6 +784,14 @@ export type IpcRequestContracts = {
     SystemBrowserWorkspaceArtifactsRequest,
     Result<BrowserWorkspaceArtifactsOverview>
   >
+  [IpcChannel.System_ManageBrowserUserScripts]: IpcRequestContract<
+    SystemBrowserUserScriptsRequest,
+    Result<BrowserUserScriptMutationResult>
+  >
+  [IpcChannel.System_ReadBrowserWorkspaceFile]: IpcRequestContract<
+    SystemBrowserWorkspaceFileRequest,
+    Result<WorkspaceReadFileResult>
+  >
   [IpcChannel.System_GetBrowserRecipeSkeletonPreview]: IpcRequestContract<
     SystemBrowserRecipeSkeletonPreviewRequest,
     Result<BrowserRecipeSkeletonPreview>
@@ -815,6 +838,18 @@ export type IpcRequestContracts = {
     Result<void>
   >
   [IpcChannel.System_OpenMicrophoneSettings]: IpcRequestContract<void, Result<void>>
+  [IpcChannel.System_GetMicrophonePermissionStatus]: IpcRequestContract<
+    void,
+    Result<MicrophonePermissionStatus>
+  >
+  [IpcChannel.System_RequestMicrophonePermission]: IpcRequestContract<
+    void,
+    Result<MicrophonePermissionStatus>
+  >
+  [IpcChannel.System_TranscribeLocalSpeech]: IpcRequestContract<
+    SystemLocalSpeechTranscriptionRequest,
+    Result<SystemLocalSpeechTranscriptionResult>
+  >
   [IpcChannel.System_RequestNotificationPermission]: IpcRequestContract<
     void,
     Result<SystemNotificationPermissionStatus>
@@ -985,6 +1020,7 @@ export type IpcEventContracts = {
   [IpcChannel.Chat_HookSendTask]: IpcEventContract<ChatHookSendTaskEvent>
   [IpcChannel.Chat_HookProvideGuidance]: IpcEventContract<ChatHookProvideGuidanceEvent>
   [IpcChannel.Chat_WorkspaceCrewDebugSnapshotChanged]: IpcEventContract<ChatWorkspaceCrewDebugSnapshotChangedEvent>
+  [IpcChannel.Chat_TurnContextChanged]: IpcEventContract<ChatTurnContextChangedEvent>
   [IpcChannel.Memory_BackgroundJobFinished]: IpcEventContract<MemoryBackgroundJobFinishedEvent>
   [IpcChannel.Scheduler_TasksChanged]: IpcEventContract<ScheduledTasksChangedEvent>
   [IpcChannel.Workbench_RunCommandOutput]: IpcEventContract<WorkbenchRunCommandOutputEvent>

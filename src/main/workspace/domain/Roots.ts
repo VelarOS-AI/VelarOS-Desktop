@@ -5,7 +5,7 @@ import { dirname, isAbsolute, resolve } from 'node:path'
 
 import { WorkspaceRootSource } from '@velaros/core/constants/workspaceSpaces'
 import { AppError } from '@velaros/core/error'
-import type { BrowserSearchEngineId, BrowserSiteContext, WorkspaceRootEntry } from '@velaros/core/types'
+import type { AgentSurfaceId, BrowserSearchEngineId, BrowserSiteContext, WorkspaceRootEntry } from '@velaros/core/types'
 import { resolveBrowserSearchOrNavigationInput } from '@velaros/core/utils/BrowserAddressHelper'
 import { getRelativePathInsideRoot, isPathInsideRoot } from '@velaros/core/utils/PathContainmentHelper'
 
@@ -27,6 +27,8 @@ const log = Log.tag('WorkspaceRootService')
 interface WorkspaceSessionState {
   /** renderer/source 会话 id。 */
   sessionId: string
+  /** 当前异步执行链的 Agent surface；只存在于上下文副本，不写回 session 状态。 */
+  agentSurfaceId: Nullable<AgentSurfaceId>
   /** 每个成员固定拥有的 scratch 执行根（<member>/workspace，system 空间执行根）。 */
   systemWorkspaceRoot: Nullable<string>
   /** 用户显式添加的项目根目录。 */
@@ -124,7 +126,7 @@ class WorkspaceRootService {
   /** 在指定 session 上下文中运行回调，深层 workspace 代码可直接读取当前状态。 */
   public runWithSessionContext<T>(sessionId: string, callback: () => T): T {
     const state = this.getCurrentState(sessionId)
-    return this.contextStorage.run(state, callback)
+    return this.contextStorage.run({ ...state, agentSurfaceId: null }, callback)
   }
 
   /** 列出仍有状态的会话 id（含仅有隐藏系统工作区的会话）。 */
@@ -158,6 +160,16 @@ class WorkspaceRootService {
    */
   public getCurrentSessionId(): Nullable<string> {
     return toNullable(this.contextStorage.getStore()?.sessionId)
+  }
+
+  /** 把当前 Agent surface 绑定到本次异步执行链，供深层工作区副作用做 surface 收敛。 */
+  public bindCurrentAgentSurface(agentSurfaceId: AgentSurfaceId): void {
+    const state = this.contextStorage.getStore()
+    if (state) state.agentSurfaceId = agentSurfaceId
+  }
+
+  public getCurrentAgentSurfaceId(): Nullable<AgentSurfaceId> {
+    return toNullable(this.contextStorage.getStore()?.agentSurfaceId)
   }
 
   /** 从父 session 派生子 session，常用于子 Agent 或独立执行继承工作区上下文。 */
@@ -575,6 +587,7 @@ class WorkspaceRootService {
 
     const nextState: WorkspaceSessionState = {
       sessionId,
+      agentSurfaceId: null,
       // v6 布局：system 执行根 = 成员目录下 workspace/ 分区；archive/（聊天存档）在执行根外，
       // 模型天然不可见，不再依赖保留名黑名单遮掩。目录惰性创建（首次作为执行根时）。
       systemWorkspaceRoot: storagePathService.getSessionScratchPath(sessionId),
@@ -595,6 +608,7 @@ class WorkspaceRootService {
   private createDetachedState(): WorkspaceSessionState {
     return {
       sessionId: 'detached',
+      agentSurfaceId: null,
       systemWorkspaceRoot: null,
       roots: [],
       activeRoot: null,

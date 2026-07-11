@@ -1,4 +1,6 @@
-import { diffWordsWithSpace, structuredPatch } from 'diff'
+import { applyPatch, parsePatch, reversePatch, structuredPatch } from 'diff'
+
+const log = Log.tag('workbench-git-diff-model')
 
 export type WorkbenchGitDiffLineKind = 'meta' | 'hunk' | 'addition' | 'deletion' | 'context'
 
@@ -8,12 +10,6 @@ export interface WorkbenchGitDiffLine {
   text: string
 }
 
-/** 行内词级片段：changed=true 的片段是本行相对配对行真正变化的部分（做强高亮）。 */
-export interface WorkbenchDiffSegment {
-  text: string
-  changed: boolean
-}
-
 export interface WorkbenchUnifiedDiffRow {
   id: string
   kind: WorkbenchGitDiffLineKind
@@ -21,8 +17,11 @@ export interface WorkbenchUnifiedDiffRow {
   newLine: Nullable<number>
   marker: string
   text: string
-  /** 仅在与配对行做过词级 diff 的增/删行上出现，用于 JetBrains 式行内高亮。 */
-  segments?: WorkbenchDiffSegment[]
+}
+
+export interface WorkbenchFullFileDiffContents {
+  beforeContent: string
+  afterContent: string
 }
 
 const DefaultMaxDiffLines = 220
@@ -43,8 +42,10 @@ function getDiffLineKind(line: string): WorkbenchGitDiffLineKind {
     line.startsWith('deleted file mode') ||
     line.startsWith('similarity index') ||
     line.startsWith('rename from') ||
-    line.startsWith('rename to')
-  ) return 'meta'
+    line.startsWith('rename to') ||
+    line.startsWith('\\ No newline at end of file')
+  )
+    return 'meta'
 
   return 'context'
 }
@@ -69,15 +70,17 @@ export function buildWorkbenchUnifiedDiffRows(
 ): WorkbenchUnifiedDiffRow[] {
   let oldLine = 0
   let newLine = 0
+  let insideHunk = false
 
-  return diff
+  const rows = diff
     .split(/\r?\n/)
     .slice(0, Math.max(1, maxLines))
-    .map((line, index) => {
+    .map((line, index): WorkbenchUnifiedDiffRow => {
       const kind = getDiffLineKind(line)
       const hunkMatch = /^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@/.exec(line)
 
       if (hunkMatch) {
+        insideHunk = true
         oldLine = +hunkMatch[1]
         newLine = +hunkMatch[2]
         return {
@@ -90,78 +93,107 @@ export function buildWorkbenchUnifiedDiffRows(
         }
       }
 
+      if (kind === 'meta') {
+        if (!line.startsWith('\\ No newline at end of file')) insideHunk = false
+        return {
+          id: `${index}:meta:${line.slice(0, 24)}`,
+          kind,
+          oldLine: null,
+          newLine: null,
+          marker: '',
+          text: line || ' ',
+        }
+      }
+
+      if (!insideHunk)
+        return {
+          id: `${index}:meta:${line.slice(0, 24)}`,
+          kind: 'meta',
+          oldLine: null,
+          newLine: null,
+          marker: '',
+          text: line || ' ',
+        }
+
       switch (kind) {
         case 'addition': {
           return {
-          id: `${index}:add:${newLine}`,
-          kind,
-          oldLine: null,
-          newLine: newLine++,
-          marker: '+',
-          text: line.slice(1) || ' ',
-        }
+            id: `${index}:add:${newLine}`,
+            kind,
+            oldLine: null,
+            newLine: newLine++,
+            marker: '+',
+            text: line.slice(1) || ' ',
+          }
         }
         case 'deletion': {
           return {
-          id: `${index}:del:${oldLine}`,
-          kind,
-          oldLine: oldLine++,
-          newLine: null,
-          marker: '-',
-          text: line.slice(1) || ' ',
-        }
+            id: `${index}:del:${oldLine}`,
+            kind,
+            oldLine: oldLine++,
+            newLine: null,
+            marker: '-',
+            text: line.slice(1) || ' ',
+          }
         }
         case 'context': {
           return {
-          id: `${index}:ctx:${oldLine}:${newLine}`,
-          kind,
-          oldLine: oldLine++,
-          newLine: newLine++,
-          marker: '',
-          text: line.startsWith(' ') ? line.slice(1) || ' ' : line || ' ',
+            id: `${index}:ctx:${oldLine}:${newLine}`,
+            kind,
+            oldLine: oldLine++,
+            newLine: newLine++,
+            marker: '',
+            text: line.startsWith(' ') ? line.slice(1) || ' ' : line || ' ',
+          }
         }
-        }
-        default: {
+        default:
           return {
-        id: `${index}:meta:${line.slice(0, 24)}`,
-        kind,
-        oldLine: null,
-        newLine: null,
-        marker: '',
-        text: line || ' ',
-      }
-        }
+            id: `${index}:meta:${line.slice(0, 24)}`,
+            kind: 'meta',
+            oldLine: null,
+            newLine: null,
+            marker: '',
+            text: line || ' ',
+          }
       }
     })
+
+  return rows.filter((row) => row.kind !== 'meta' && row.kind !== 'hunk')
 }
 
 /** 全文件 diff 一次最多渲染的行数（远大于普通 hunk diff，覆盖整份文件）。 */
 const FullFileMaxDiffLines = 100_000
 
-/** 对配对的旧/新行做词级 diff，返回该 side 的片段序列（changed 部分强高亮）。 */
-function computeLineSegments(
-  oldText: string,
-  newText: string,
-  side: 'old' | 'new'
-): WorkbenchDiffSegment[] {
-  const parts = diffWordsWithSpace(oldText, newText)
-  const segments: WorkbenchDiffSegment[] = []
-  for (const part of parts) {
-    if (side === 'old') {
-      if (part.added) continue
-      segments.push({ text: part.value, changed: !!part.removed })
-    } else {
-      if (part.removed) continue
-      segments.push({ text: part.value, changed: !!part.added })
+/**
+ * 用单文件 Git patch 还原完整的差异两侧。暂存区 patch 从 HEAD 正向应用，
+ * 工作区 patch 从当前文件反向应用，因而不会丢掉 patch 未携带的上下文。
+ */
+export function resolveWorkbenchFullFileDiffContents(input: {
+  diff: string
+  scope: 'staged' | 'working'
+  baseContent: string
+  currentContent: string
+}): Nullable<WorkbenchFullFileDiffContents> {
+  try {
+    const patches = parsePatch(input.diff)
+    if (patches.length !== 1) return null
+
+    if (input.scope === 'staged') {
+      const afterContent = applyPatch(input.baseContent, patches[0])
+      return isString(afterContent) ? { beforeContent: input.baseContent, afterContent } : null
     }
+
+    const beforeContent = applyPatch(input.currentContent, reversePatch(patches[0]))
+    return isString(beforeContent) ? { beforeContent, afterContent: input.currentContent } : null
+  } catch (error) {
+    log.debug('Git patch 无法还原为完整文件差异', { error })
+    return null
   }
-  return segments
 }
 
 /**
  * 由两段内容（旧=历史快照，新=当前版本）生成统一 diff 行，复用与 Git 历史相同的渲染。
  * 采用 `diff` 包的 `structuredPatch`（真正的多 hunk Myers diff，与 `git diff` 行为一致），
- * 并对同一变更块里配对的删/增行做词级 diff（JetBrains 式行内高亮）。
  *
  * fullFile=true 时用超大 context，把整份文件都作为上下文展开（未改动的行也全部显示），
  * 而非只显示改动附近的若干行。
@@ -176,7 +208,7 @@ export function buildWorkbenchContentDiffRows(
 
   const context = fullFile ? Number.MAX_SAFE_INTEGER : 3
   const patch = structuredPatch(path, path, oldContent, newContent, '', '', { context })
-  if (!patch.hunks.length) return []
+  if (patch.hunks.isEmpty) return []
 
   const maxLines = fullFile ? FullFileMaxDiffLines : DefaultMaxDiffLines
   const rows: WorkbenchUnifiedDiffRow[] = []
@@ -203,8 +235,7 @@ export function buildWorkbenchContentDiffRows(
     let pendingAdditions: string[] = []
 
     const flushChangeBlock = (): void => {
-      const pairCount = Math.min(pendingDeletions.length, pendingAdditions.length)
-      pendingDeletions.forEach((text, index) => {
+      pendingDeletions.forEach((text) => {
         rows.push({
           id: `${id++}:del`,
           kind: 'deletion',
@@ -212,13 +243,9 @@ export function buildWorkbenchContentDiffRows(
           newLine: null,
           marker: '-',
           text,
-          segments:
-            index < pairCount
-              ? computeLineSegments(text, pendingAdditions[index], 'old')
-              : undefined,
         })
       })
-      pendingAdditions.forEach((text, index) => {
+      pendingAdditions.forEach((text) => {
         rows.push({
           id: `${id++}:add`,
           kind: 'addition',
@@ -226,10 +253,6 @@ export function buildWorkbenchContentDiffRows(
           newLine: newLine++,
           marker: '+',
           text,
-          segments:
-            index < pairCount
-              ? computeLineSegments(pendingDeletions[index], text, 'new')
-              : undefined,
         })
       })
       pendingDeletions = []
@@ -238,6 +261,7 @@ export function buildWorkbenchContentDiffRows(
 
     for (const raw of hunk.lines) {
       if (rows.length >= maxLines) break
+      if (raw.startsWith('\\ No newline at end of file')) continue
 
       const prefix = raw[0]
       const text = raw.slice(1)

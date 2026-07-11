@@ -9,6 +9,8 @@ import {
   type BrowserPageWindowState,
   type BrowserRecipeSkeletonPreview,
   type BrowserScreenshotArtifact,
+  type BrowserUserScriptManageRequest,
+  type BrowserUserScriptMutationResult,
   type BrowserWorkspaceArtifactKind,
   type BrowserWorkspaceArtifactsOverview,
   type SystemBackgroundTaskQueryOptions,
@@ -72,6 +74,7 @@ import {
   type SystemWorkspaceRootMutationRequest,
   type WorkspaceGitRemoteAction,
   type WorkspaceGitRemoteActionOptions,
+  type WorkspaceReadFileResult,
 } from '@velaros/core/types'
 
 import type { ConfigService } from '../../config/Service'
@@ -565,11 +568,26 @@ class SystemService {
     return this.browserService.getBrowserWorkspaceArtifacts(sessionId, kind, limit)
   }
 
+  public manageBrowserUserScripts(
+    sessionId: string,
+    request: BrowserUserScriptManageRequest
+  ): Promise<BrowserUserScriptMutationResult> {
+    return this.browserService.manageUserScripts(sessionId, request)
+  }
+
   public async getBrowserRecipeSkeletonPreview(
     sessionId: string,
     path: string
   ): Promise<BrowserRecipeSkeletonPreview> {
     return this.browserService.getBrowserRecipeSkeletonPreview(sessionId, path)
+  }
+
+  public async readBrowserWorkspaceFile(
+    sessionId: string,
+    path: string,
+    maxChars?: number
+  ): Promise<WorkspaceReadFileResult> {
+    return this.browserService.readBrowserWorkspaceFile(sessionId, path, maxChars)
   }
 
   public async saveBrowserRecipeStepFromSelection(

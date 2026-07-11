@@ -11,6 +11,9 @@ const WorkbenchOperations = new Set([
   'events',
   'send',
   'guide',
+  'input',
+  'focus',
+  'screenshot',
   'abort',
   'approve',
   'reject',
@@ -33,8 +36,11 @@ Folder+Session 模型：--session 既可是对话(folder)id，也可是其中某
 Usage:
   node scripts/tools/velar-hooks.mjs list                                                   # 列出所有对话+工作区成员(id/space/标题/活跃)
   node scripts/tools/velar-hooks.mjs events [--after N] [--session ID] [--kind KIND]
-  node scripts/tools/velar-hooks.mjs send --session ID [--workspace-context ID] [--workspace-root PATH] [发送配置] <message>
+  node scripts/tools/velar-hooks.mjs send --session ID [--workspace-context ID] [--workspace-root PATH] [发送配置] <message>   # 每次都把会话窗口带到前台聚焦（操作可见）
   node scripts/tools/velar-hooks.mjs guide --session ID [--workspace-context ID] <message>
+  node scripts/tools/velar-hooks.mjs input --session ID <answer>                              # 应答会话的"等待输入"追问（等价前端输入框回答）
+  node scripts/tools/velar-hooks.mjs focus --session ID                                       # 把会话所在窗口带到前台并聚焦（纯界面导航，不发消息）
+  node scripts/tools/velar-hooks.mjs screenshot --session ID [--out-dir DIR]                  # 截会话窗口存 PNG，返回文件路径（自证界面反馈）
   node scripts/tools/velar-hooks.mjs abort --session ID [--workspace-context ID] [reason]
   node scripts/tools/velar-hooks.mjs approve --session ID [--workspace-context ID]          # 批准待确认的工具调用
   node scripts/tools/velar-hooks.mjs reject --session ID [--workspace-context ID] [reason]  # 拒绝待确认的工具调用
@@ -47,11 +53,20 @@ Usage:
   node scripts/tools/velar-hooks.mjs debug --session ID [--workspace-context ID] [--limit N]   # providerTurns（调试面板下载等价，按工作区分区）
 
 Workbench（除 start/list 外，--session 可替换成 --project-root，自动命中项目最近活跃成员）:
+
+  窗口先行（硬要求）：workbench start 不是后台任务——主进程会先把 --project-root 注册进
+  项目工作区（项目列表可见、非 transient），找到或新开该项目的独立 Workbench 窗口并聚焦，
+  等窗口 renderer 就绪后才投递任务；会话与流式直接出现在打开的工作台里，不存在隐形会话。
+  同项目根的已开窗口会被复用，不会重复开窗。
+
   node scripts/tools/velar-hooks.mjs workbench list [--project-root PATH]
   node scripts/tools/velar-hooks.mjs workbench start --project-root PATH [--session ID] [发送配置] <message>
   node scripts/tools/velar-hooks.mjs workbench events --project-root PATH [--after N] [--kind KIND]
   node scripts/tools/velar-hooks.mjs workbench send --project-root PATH [发送配置] <message>
   node scripts/tools/velar-hooks.mjs workbench guide --project-root PATH <message>
+  node scripts/tools/velar-hooks.mjs workbench input --project-root PATH <answer>
+  node scripts/tools/velar-hooks.mjs workbench focus --project-root PATH
+  node scripts/tools/velar-hooks.mjs workbench screenshot --project-root PATH [--out-dir DIR]
   node scripts/tools/velar-hooks.mjs workbench abort --project-root PATH [reason]
   node scripts/tools/velar-hooks.mjs workbench approve --project-root PATH
   node scripts/tools/velar-hooks.mjs workbench reject --project-root PATH [reason]
@@ -328,6 +343,56 @@ async function main() {
     return
   }
 
+  if (command === 'input') {
+    const answer = rest.join(' ').trim()
+    if (!answer) throw new Error('answer is required.')
+    console.log(
+      JSON.stringify(
+        await request('/v1/hooks/commands', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ ...buildScopedCommand('provide_input', flags), answer }),
+        }),
+        null,
+        2
+      )
+    )
+    return
+  }
+
+  if (command === 'focus') {
+    console.log(
+      JSON.stringify(
+        await request('/v1/hooks/commands', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(buildScopedCommand('focus_session', flags)),
+        }),
+        null,
+        2
+      )
+    )
+    return
+  }
+
+  if (command === 'screenshot') {
+    console.log(
+      JSON.stringify(
+        await request('/v1/hooks/commands', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            ...buildScopedCommand('capture_window', flags),
+            outputDir: optionalFlag(flags, 'out-dir'),
+          }),
+        }),
+        null,
+        2
+      )
+    )
+    return
+  }
+
   if (command === 'abort') {
     console.log(
       JSON.stringify(
@@ -559,6 +624,8 @@ async function main() {
     const kind = command === 'debug' ? 'get_debug' : 'get_transcript'
     const limitFlag = optionalFlag(flags, 'limit')
     const limit = limitFlag ? Number(limitFlag) : undefined
+    // debug --full：未截断完整上下文（系统提示词逐段全文/工具全表/控制面账本/各 telemetry）。
+    const full = kind === 'get_debug' && optionalBooleanFlag(flags, 'full') === true
     console.log(
       JSON.stringify(
         await request('/v1/hooks/commands', {
@@ -567,6 +634,7 @@ async function main() {
           body: JSON.stringify({
             ...buildScopedCommand(kind, flags),
             ...(Number.isFinite(limit) ? { limit } : {}),
+            ...(full ? { full: true } : {}),
           }),
         }),
         null,

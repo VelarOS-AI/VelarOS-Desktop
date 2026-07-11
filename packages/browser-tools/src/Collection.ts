@@ -13,6 +13,7 @@ import { browserRecipeTools } from './Recipe.tool'
 import { browserScreencastTools } from './Screencast.tool'
 import { browserSessionTools } from './Sessions.tool'
 import { browserUploadTools } from './Upload.tool'
+import { browserUserScriptTools } from './UserScripts.tool'
 
 /**
  * Browser Use 工具集合。
@@ -66,6 +67,7 @@ const rawBrowserTools = {
   /** 展开 artifact/recipe 工具，保持公开工具名由子模块定义。 */
   ...browserArtifactTools,
   ...browserRecipeTools,
+  ...browserUserScriptTools,
 }
 
 export const browserTools = structureToolDescriptionsForCategory(rawBrowserTools, 'browser')

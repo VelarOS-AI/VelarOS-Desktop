@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 
 import { Result } from '@velaros/core/result'
 import type {
+  MicrophonePermissionStatus,
   ScreenRecordingPermissionStatus,
   SystemNotificationPermissionStatus,
 } from '@velaros/core/types'
@@ -32,7 +33,7 @@ export interface UsePermissionSettingsReturn {
 }
 
 /**
- * 权限设置页只负责 macOS 系统权限（屏幕录制 / 辅助功能）的申请与状态展示。
+ * 权限设置页负责系统权限（麦克风 / 屏幕录制 / 辅助功能 / 通知）的申请与状态展示。
  * 执行确认策略、系统通知、调试开关等已归入「系统」Tab 的高级运行时分类。
  */
 export function usePermissionSettings(): UsePermissionSettingsReturn {
@@ -43,6 +44,8 @@ export function usePermissionSettings(): UsePermissionSettingsReturn {
 
   const [screenRecordingStatus, setScreenRecordingStatus] =
     useState<ScreenRecordingPermissionStatus>('unknown')
+  const [microphoneStatus, setMicrophoneStatus] =
+    useState<MicrophonePermissionStatus>('unknown')
   const [accessibilityGranted, setAccessibilityGranted] = useState(false)
   const [notificationStatus, setNotificationStatus] =
     useState<SystemNotificationPermissionStatus>(readNotificationPermission)
@@ -50,10 +53,12 @@ export function usePermissionSettings(): UsePermissionSettingsReturn {
   const refreshSystemPermissions = useMemoizedFn(async (): Promise<void> => {
     setNotificationStatus(readNotificationPermission())
     try {
-      const [screen, accessibility] = await Promise.all([
+      const [microphone, screen, accessibility] = await Promise.all([
+        rendererIpc.settings.getMicrophonePermissionStatus(),
         rendererIpc.settings.getScreenRecordingPermissionStatus(),
         rendererIpc.settings.getAccessibilityPermissionStatus(),
       ])
+      setMicrophoneStatus(Result.unwrap(microphone))
       setScreenRecordingStatus(Result.unwrap(screen))
       setAccessibilityGranted(Result.unwrap(accessibility))
     } catch (error) {
@@ -81,6 +86,16 @@ export function usePermissionSettings(): UsePermissionSettingsReturn {
     }
   })
 
+  const handleRequestMicrophone = useMemoizedFn(async (): Promise<void> => {
+    try {
+      setMicrophoneStatus(
+        Result.unwrap(await rendererIpc.settings.requestMicrophonePermission())
+      )
+    } catch (error) {
+      log.warn('发起麦克风授权失败', { error: String(error) })
+    }
+  })
+
   const handleRequestAccessibility = useMemoizedFn(async (): Promise<void> => {
     try {
       setAccessibilityGranted(
@@ -102,6 +117,20 @@ export function usePermissionSettings(): UsePermissionSettingsReturn {
     title: t('settings.permissionSystemGroupTitle'),
     description: t('settings.permissionSystemGroupDescription'),
     items: [
+      {
+        id: 'microphone',
+        title: t('settings.permissionMicrophoneTitle'),
+        description: t('settings.permissionMicrophoneHint'),
+        granted: microphoneStatus === 'granted',
+        statusLabel:
+          microphoneStatus === 'granted'
+            ? t('settings.permissionSystemGranted')
+            : t('settings.permissionSystemNotGranted'),
+        actionLabel: t('settings.permissionSystemRequestAction'),
+        onRequest: () => {
+          void handleRequestMicrophone()
+        },
+      },
       {
         id: 'screenRecording',
         title: t('settings.permissionScreenRecordingTitle'),

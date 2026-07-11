@@ -27,6 +27,11 @@ interface UseComposerPromptFeaturesResult {
   activePluginOptions: ChatInputPromptFeatureGroupOption[]
   hasOfficeFeatureSelected: boolean
   updatePromptFeature: (feature: ChatPromptFeatureId, enabled: boolean) => void
+  updateExclusivePromptFeature: (
+    feature: ChatPromptFeatureId,
+    excludedFeatures: readonly ChatPromptFeatureId[],
+    enabled: boolean
+  ) => void
   updatePromptFeatureGroup: (
     option: ChatInputPromptFeatureGroupOption,
     enabled: boolean
@@ -132,12 +137,36 @@ export function useComposerPromptFeatures({
     [lockedPromptFeatures, onPromptFeaturesChange, promptFeatures]
   )
 
+  const updateExclusivePromptFeature = useCallback(
+    (
+      feature: ChatPromptFeatureId,
+      excludedFeatures: readonly ChatPromptFeatureId[],
+      enabled: boolean
+    ): void => {
+      if (!onPromptFeaturesChange) return
+
+      const nextFeatures = buildPromptFeatureSet(promptFeatures, lockedPromptFeatures)
+      if (enabled) {
+        excludedFeatures.forEach((excluded) => {
+          if (!lockedPromptFeatureSet.has(excluded)) nextFeatures.delete(excluded)
+        })
+        nextFeatures.add(feature)
+      } else if (!lockedPromptFeatureSet.has(feature)) {
+        nextFeatures.delete(feature)
+      }
+      lockedPromptFeatureSet.forEach((lockedFeature) => nextFeatures.add(lockedFeature))
+      onPromptFeaturesChange(emitOrderedFeatures(nextFeatures))
+    },
+    [lockedPromptFeatureSet, lockedPromptFeatures, onPromptFeaturesChange, promptFeatures]
+  )
+
   return {
     selectedPromptFeatures,
     pluginOptions,
     activePluginOptions,
     hasOfficeFeatureSelected,
     updatePromptFeature,
+    updateExclusivePromptFeature,
     updatePromptFeatureGroup,
   }
 }

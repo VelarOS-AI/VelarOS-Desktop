@@ -21,6 +21,7 @@ export interface PromptFeatureManifest {
   parentId?: ChatPromptFeatureId
   pluginFeature?: boolean
   categoryDefault?: boolean
+  runtimeClosable?: boolean
 }
 
 export interface PromptFeatureGroupManifest {
@@ -38,6 +39,14 @@ const PromptFeatureManifestDefinitions = [
     labelKey: 'chat.composerPlanMode',
     iconId: 'widget',
     toolCategoryIds: [],
+  },
+  {
+    id: 'proposal',
+    label: 'Proposal',
+    labelKey: 'chat.composerProposalMode',
+    iconId: 'widget',
+    toolCategoryIds: [],
+    runtimeClosable: true,
   },
   {
     id: 'office',
@@ -204,6 +213,9 @@ export const OfficePromptFeatures = PromptFeatureManifests.filter(isOfficeChildP
 )
 export const PluginPromptFeatures = PromptFeatureManifests.filter(
   isPluginPromptFeatureManifest
+).map((feature) => feature.id)
+export const RuntimeClosablePromptFeatures = PromptFeatureManifests.filter(
+  (feature) => !!feature.runtimeClosable
 ).map((feature) => feature.id)
 export const DefaultEnabledPromptFeatures = ['widget'] as const satisfies readonly ChatPromptFeatureId[]
 

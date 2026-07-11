@@ -14,6 +14,7 @@ import { Picker } from '@velaros/ui/primitives/forms/Picker'
 import { SegmentedControl } from '@velaros/ui/primitives/forms/SegmentedControl'
 import { Select } from '@velaros/ui/primitives/forms/Select'
 import { Switch } from '@velaros/ui/primitives/forms/Switch'
+import { TextSelect } from '@velaros/ui/primitives/forms/TextSelect'
 import { Textarea } from '@velaros/ui/primitives/forms/Textarea'
 import { TimePicker } from '@velaros/ui/primitives/forms/TimePicker'
 import { Flex } from '@velaros/ui/primitives/layout/Flex'
@@ -171,6 +172,7 @@ export function ChoiceGeneralComposerMenuSwitchPreview(): ReactElement {
 export function InputExtensionExamples(): ReactElement {
   const [count, setCount] = useState(3)
   const [editor, setEditor] = useState('vscode')
+  const [model, setModel] = useState('gpt-5.4')
   const { t } = useI18n()
 
   return (
@@ -195,6 +197,19 @@ export function InputExtensionExamples(): ReactElement {
             { value: 'zed', label: 'Zed' },
           ]}
           onChange={setEditor}
+        />
+        <TextSelect
+          className="w-[220px]"
+          label={t('chat.selectModel')}
+          value={model}
+          options={[
+            { value: 'gpt-5.4', label: 'GPT-5.4' },
+            { value: 'gpt-5.4-mini', label: 'GPT-5.4 mini' },
+            { value: 'gpt-5.3-codex', label: 'GPT-5.3 Codex' },
+          ]}
+          loading={false}
+          onChange={setModel}
+          onCommit={(nextValue) => setModel(nextValue ?? '')}
         />
       </Inline>
       <Inline gap="sm" wrap="wrap">

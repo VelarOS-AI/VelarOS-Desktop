@@ -40,3 +40,4 @@ release/
 
 # 从 velaros-icon.svg 自动生成的打包图标
 build/icon.png
+tools/agent-lab/runs/

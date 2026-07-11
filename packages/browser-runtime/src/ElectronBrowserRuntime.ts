@@ -81,11 +81,13 @@ import type {
   BrowserTypeTextResult,
   BrowserUploadFileOptions,
   BrowserUploadFileResult,
-  BrowserUserActivitySummary,
+  BrowserUserScriptLastRun,
+  BrowserUserScriptRecord,
   BrowserViewportOptions,
   BrowserViewportResult,
   BrowserWaitForSelectorOptions,
   BrowserWaitForSelectorResult,
+  TurnContextDeltaSource,
 } from '@velaros/core/types'
 import {
   getBrowserUrlCandidate,
@@ -125,6 +127,51 @@ import { BrowserScreenshotEngine } from './BrowserScreenshotEngine'
 import { BrowserSessionActionQueue } from './BrowserSessionActionQueue'
 import { BrowserSessionManager } from './BrowserSessionManager'
 import { BrowserTargetRefStore } from './BrowserTargetRefStore'
+
+function buildBrowserUserScriptExecutionSource(
+  script: BrowserUserScriptRecord,
+  code: string,
+  force: boolean
+): string {
+  const scriptKey = `${script.id}@${script.revision}`
+  const idlePrelude = script.runAt === 'document-idle'
+    ? `await new Promise((resolve) => {
+        if (typeof globalThis.requestIdleCallback === 'function') {
+          globalThis.requestIdleCallback(() => resolve(undefined), { timeout: 1500 });
+        } else {
+          globalThis.setTimeout(() => resolve(undefined), 0);
+        }
+      });`
+    : ''
+  return `(async () => {
+    const stateKey = '__velarosUserScriptsV1__';
+    const state = globalThis[stateKey] || Object.defineProperty(globalThis, stateKey, {
+      value: { documentId: 'doc-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2), attempts: Object.create(null) },
+      configurable: false,
+      enumerable: false,
+      writable: false
+    })[stateKey];
+    const key = ${JSON.stringify(scriptKey)};
+    if (!${JSON.stringify(force)} && state.attempts[key]) {
+      return { ok: state.attempts[key] === 'success', alreadyInjected: true, documentId: state.documentId };
+    }
+    state.attempts[key] = 'running';
+    try {
+      ${idlePrelude}
+      await (async () => (0, eval)(${JSON.stringify(code)}))();
+      state.attempts[key] = 'success';
+      return { ok: true, alreadyInjected: false, documentId: state.documentId };
+    } catch (error) {
+      state.attempts[key] = 'error';
+      return {
+        ok: false,
+        alreadyInjected: false,
+        documentId: state.documentId,
+        error: error && typeof error.message === 'string' ? error.message : String(error)
+      };
+    }
+  })()`
+}
 import {
   CdpExternalBrowserLauncher,
   type CdpExternalBrowserLaunchOptions,
@@ -264,9 +311,9 @@ class ElectronBrowserRuntime {
     return this.activityCoordinator.withModelAction(sessionId, action)
   }
 
-  /** 消费用户浏览器活动摘要，用于下一轮模型上下文。 */
-  public consumeUserActivitySummary(sessionId: string): Nullable<BrowserUserActivitySummary> {
-    return this.activityCoordinator.consumeActivitySummary(sessionId)
+  /** 环境回合上下文：用户浏览器活动 source adapter（browser.manual-activity）。 */
+  public createUserActivityTurnContextSource(): TurnContextDeltaSource {
+    return this.activityCoordinator.createTurnContextSource()
   }
 
   // B1: 轻量页面状态查询（只读，走 runReadOnly）
@@ -583,6 +630,10 @@ class ElectronBrowserRuntime {
         ...context,
         url: launchUrl,
       })
+      this.sessionManager.notifyPageReady(
+        sessionId,
+        externalSession.url || externalSession.driver.getURL() || launchUrl
+      )
       if (behavior.activate) {
         await externalSession.driver.bringToFront()
       }
@@ -928,6 +979,70 @@ class ElectronBrowserRuntime {
     return this.actionQueue.run(sessionId, () =>
       this.pageData.evaluateScript(sessionId, context, options, abortSignal)
     )
+  }
+
+  /**
+   * 在当前嵌入式页面执行一个持久用户脚本。
+   *
+   * v1 明确不伪装能力：external CDP 和真正的 document-start 需要 driver 级
+   * evaluate-on-new-document 注册，当前返回 unsupported，由 UI/工具展示。
+   */
+  public async runUserScript(
+    sessionId: string,
+    context: BrowserSiteContext,
+    input: { script: BrowserUserScriptRecord; code: string; force?: boolean },
+    abortSignal?: AbortSignal
+  ): Promise<BrowserUserScriptLastRun> {
+    return this.actionQueue.run(sessionId, async () => {
+      abortSignal?.throwIfAborted()
+      const startedAt = Date.now()
+      const unsupported = (error: string): BrowserUserScriptLastRun => ({
+        status: 'unsupported',
+        url: this.externalPageSessions.get(sessionId)?.driver.getURL() || context.url,
+        documentId: `unsupported-${startedAt}`,
+        scriptRevision: input.script.revision,
+        startedAt,
+        finishedAt: Date.now(),
+        error,
+      })
+      if (this.externalPageSessions.has(sessionId)) return unsupported('external CDP 尚未实现 evaluate-on-new-document 用户脚本注册。')
+      if (input.script.runAt === 'document-start' && !input.force) return unsupported('嵌入式浏览器尚未实现 document-start 预加载；请改用 document-end。')
+
+      const session = await this.getLivePageSessionUnlocked(sessionId, abortSignal)
+      const url = this.resolveCurrentPageUrl(session, context.url)
+      const source = buildBrowserUserScriptExecutionSource(input.script, input.code, !!input.force)
+      try {
+        const result = input.script.world === 'main'
+          ? await session.webContents.executeJavaScript(source, false)
+          : await session.webContents.executeJavaScriptInIsolatedWorld(
+              1201,
+              [{ code: source, url: `velaros-userscript://${input.script.id}.js` }],
+              false
+            )
+        const payload = isObject(result) ? result as Record<string, unknown> : {}
+        return {
+          status: payload.ok ? 'success' : 'error',
+          url,
+          documentId: isNonBlankString(payload.documentId)
+            ? payload.documentId
+            : `embedded-${startedAt}`,
+          scriptRevision: input.script.revision,
+          startedAt,
+          finishedAt: Date.now(),
+          error: optionalWhen(isNonBlankString, payload.error),
+        }
+      } catch (error) {
+        return {
+          status: 'error',
+          url,
+          documentId: `embedded-${startedAt}`,
+          scriptRevision: input.script.revision,
+          startedAt,
+          finishedAt: Date.now(),
+          error: AppError.from(error).message,
+        }
+      }
+    })
   }
 
   public async readPageStorage(
@@ -1463,6 +1578,7 @@ class ElectronBrowserRuntime {
       if (session.url && session.url !== previousSessionUrl) {
         this.sessionManager.syncExternalSessionSiteContext(sessionId, session.url)
       }
+      this.sessionManager.notifyPageReady(sessionId, session.url || targetUrl)
       this.targetRefs.clear(sessionId)
       return this.buildExternalNavigationResult(session, options.action, true)
     }
@@ -1475,6 +1591,7 @@ class ElectronBrowserRuntime {
       if (session.url && session.url !== previousSessionUrl) {
         this.sessionManager.syncExternalSessionSiteContext(sessionId, session.url)
       }
+      this.sessionManager.notifyPageReady(sessionId, session.url || targetUrl)
       this.targetRefs.clear(sessionId)
       return this.buildExternalNavigationResult(session, options.action, true)
     }

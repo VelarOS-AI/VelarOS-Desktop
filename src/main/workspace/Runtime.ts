@@ -122,7 +122,8 @@ function createWorkspaceRuntime(
     'metadata',
     codeIntelligenceService,
     () => workspaceRootService.getCurrentSessionId(),
-    notifyWorkspaceFilesChanged
+    notifyWorkspaceFilesChanged,
+    () => workspaceRootService.getCurrentAgentSurfaceId() === 'workbench-ai'
   )
 
   const workspaceVerificationService = new WorkspaceVerificationService(
@@ -174,9 +175,8 @@ function createWorkspaceRuntime(
 
   const workspaceAgentSignals = new WorkspaceAgentSignalsCoordinator(
     workspaceRootService,
-    async (rootPath, paths) => {
-      await gitNewFileTracker.trackNewFiles(rootPath, paths)
-    },
+    // 文件监听只负责刷新与外部触达；自动 git add 仅由 Workbench Agent 事务和手动新建触发。
+    async () => undefined,
     notifyWorkspaceFilesChanged,
     workspaceCollaborationCoordinator,
   )

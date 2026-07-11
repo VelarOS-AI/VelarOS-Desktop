@@ -24,7 +24,10 @@ import type { ChatStreamingTypingFlushApi } from './useChatStreamingTypingFlush'
 interface UseChatStreamingEventApplicatorsParams
   extends Pick<
     UseChatStreamingOptions,
-    'locale' | 'onRuntimeModelFallback' | 'onPromptFeaturesEnabled'
+    | 'locale'
+    | 'onRuntimeModelFallback'
+    | 'onPromptFeaturesEnabled'
+    | 'onPromptFeaturesDisabled'
   > {
   registry: ChatStreamingSessionRegistry
   typing: ChatStreamingTypingFlushApi
@@ -34,6 +37,7 @@ export function useChatStreamingEventApplicators({
   locale,
   onRuntimeModelFallback,
   onPromptFeaturesEnabled,
+  onPromptFeaturesDisabled,
   registry,
   typing,
 }: UseChatStreamingEventApplicatorsParams) {
@@ -56,6 +60,13 @@ export function useChatStreamingEventApplicators({
                 readChatStreamSourceSessionIdFromScope(streamScopeId)
               )
           : undefined,
+        onPromptFeaturesDisabled: onPromptFeaturesDisabled
+          ? (features, streamScopeId) =>
+              onPromptFeaturesDisabled(
+                features,
+                readChatStreamSourceSessionIdFromScope(streamScopeId)
+              )
+          : undefined,
         onRuntimeModelFallback: onRuntimeModelFallback
           ? (runtimeModel, streamScopeId) =>
               onRuntimeModelFallback(
@@ -69,6 +80,7 @@ export function useChatStreamingEventApplicators({
     [
       locale,
       onPromptFeaturesEnabled,
+      onPromptFeaturesDisabled,
       onRuntimeModelFallback,
       registry.clearPendingStreamState,
       registry.getPendingClientRequest,

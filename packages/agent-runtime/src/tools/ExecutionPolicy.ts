@@ -43,6 +43,50 @@ import {
 
 type ToolVisibleSurfaceProfileId = ToolSurfaceProfileId | 'base'
 
+const ProposalModeAllowedNonInspectToolNames = new Set([
+  'ask_user',
+  'proposal_review',
+  'produce_artifact',
+  'browser_files',
+  'dispatch_agent',
+  'read_background_job_output',
+  'wait_background_jobs',
+  'cancel_background_job',
+  'tool_replace',
+  'browser_navigate_page',
+  'browser_wait_for_page',
+  'browser_switch_page_target',
+])
+
+function evaluateProposalModeToolAccess(input: {
+  proposalMode: boolean
+  toolName: string
+  role?: ToolRole
+}): { allowed: boolean; reason: string } {
+  if (!input.proposalMode)
+    return {
+      allowed: true,
+      reason: 'proposal mode is off',
+    }
+
+  if (input.role === 'inspect')
+    return {
+      allowed: true,
+      reason: 'proposal mode permits inspection',
+    }
+
+  if (ProposalModeAllowedNonInspectToolNames.has(input.toolName))
+    return {
+      allowed: true,
+      reason: 'proposal mode explicitly permits this planning operation',
+    }
+
+  return {
+    allowed: false,
+    reason: `方案模式只允许调研、提问、只读评审和方案文档操作，禁止执行工具：${input.toolName}。请先完成并提交方案评审。`,
+  }
+}
+
 interface ToolExecutionPolicySurface<TSurfaceInput = any, TBaseInput = any> {
   schema: ToolSchema<TSurfaceInput>
   normalize?: (input: TSurfaceInput, context: any) => TBaseInput
@@ -112,14 +156,13 @@ interface ToolExecutionPolicyBrowserApi {
   evaluateScript(options: BrowserEvaluateScriptOptions): Promise<BrowserEvaluateScriptResult>
   /** 每回合浏览器上下文快照：同步读缓存态，供工具结果附带轻量页面状态。 */
   getTurnContextSnapshot?(): Nullable<BrowserTurnContextSnapshot>
-  /** 消费用户浏览器手动活动摘要；solo loop 每轮开头调用并注入历史。 */
-  consumeUserActivitySummary?(): Nullable<BrowserUserActivitySummary>
 }
 
 interface ToolExecutionPolicyContext {
   abortSignal: AbortSignal
   log: ScopedLog
   planningMode?: boolean
+  proposalMode?: boolean
   codingSession: ToolExecutionPolicyCodingSession
   browser: ToolExecutionPolicyBrowserApi
   role: { id: AgentRoleId }
@@ -419,6 +462,18 @@ class ToolExecutionPolicy {
         ...canonicalNamePatch,
       }
 
+    const proposalModeDecision = this.evaluateProposalModeToolPolicy(
+      toolContext,
+      toolName,
+      this.toolRegistry.getDescriptor(toolName)?.role
+    )
+    if (!proposalModeDecision.allowed)
+      return {
+        allowed: false,
+        error: proposalModeDecision.reason,
+        ...canonicalNamePatch,
+      }
+
     return {
       allowed: true,
       prepared: {
@@ -622,7 +677,7 @@ class ToolExecutionPolicy {
   /** 工具是否声明 outputInline（输出禁止 page-out、始终内联）。 */
   public isToolOutputInline(toolName: string): boolean {
     const canonicalToolName = this.resolveCanonicalToolName(toolName)
-    return this.toolRegistry.getDescriptor(canonicalToolName)?.outputInline === true
+    return !!this.toolRegistry.getDescriptor(canonicalToolName)?.outputInline
   }
 
   private evaluatePlanningModeToolPolicy(
@@ -637,6 +692,22 @@ class ToolExecutionPolicy {
       allowed: true,
       reason: 'planning mode does not restrict tool execution',
     }
+  }
+
+  /**
+   * 方案模式是宿主级只读边界，不依赖模型遵守提示词。
+   * inspect 工具始终可用；其余只开放提问、只读评审编排、受控产物写入和最终方案评审。
+   */
+  private evaluateProposalModeToolPolicy(
+    toolContext: ToolExecutionPolicyContext,
+    toolName: string,
+    role?: ToolRole
+  ): { allowed: boolean; reason: string } {
+    return evaluateProposalModeToolAccess({
+      proposalMode: !!toolContext.proposalMode,
+      toolName,
+      role,
+    })
   }
 
   /**
@@ -758,7 +829,7 @@ class ToolExecutionPolicy {
 
 }
 
-export { ToolExecutionPolicy }
+export { evaluateProposalModeToolAccess, ToolExecutionPolicy }
 export type {
   ToolExecutionDecision,
   ToolExecutionPolicyContext,

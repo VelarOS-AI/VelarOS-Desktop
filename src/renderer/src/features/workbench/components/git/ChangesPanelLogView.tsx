@@ -13,6 +13,7 @@ import { WorkbenchUnifiedDiffRows } from '@/features/workbench/components/git/Wo
 import { formatWorkbenchGitCommitDate } from '@/features/workbench/models/git/changesPanel.model'
 import type { WorkbenchCommitDiffPreview } from '@/features/workbench/models/git/changesPanel.types'
 import type { WorkbenchUnifiedDiffRow } from '@/features/workbench/models/git/workbenchGitDiffModel'
+import type { WorkbenchThemeId } from '@/features/workbench/models/settings/workbenchPreferences'
 import type { I18nContextValue } from '@/i18n'
 
 import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
@@ -34,6 +35,7 @@ export interface ChangesPanelLogViewProps {
   commitDiffError: Nullable<string>
   commitDiffPreview: Nullable<WorkbenchCommitDiffPreview>
   commitDiffRows: WorkbenchUnifiedDiffRow[]
+  workbenchTheme: WorkbenchThemeId
 }
 
 export const ChangesPanelLogView = memo(function ChangesPanelLogView({
@@ -53,6 +55,7 @@ export const ChangesPanelLogView = memo(function ChangesPanelLogView({
   commitDiffError,
   commitDiffPreview,
   commitDiffRows,
+  workbenchTheme,
 }: ChangesPanelLogViewProps): ReactElement {
   return (
     <div className={styles.gitLogView}>
@@ -161,7 +164,11 @@ export const ChangesPanelLogView = memo(function ChangesPanelLogView({
                 </Paragraph>
               ) : (
                 <div className={styles.gitDiffLines}>
-                  <WorkbenchUnifiedDiffRows rows={commitDiffRows} />
+                  <WorkbenchUnifiedDiffRows
+                    rows={commitDiffRows}
+                    path={null}
+                    workbenchTheme={workbenchTheme}
+                  />
                   {!!commitDiffPreview.truncated && (
                     <Paragraph spacing="none" tone="muted" className={styles.gitDiffTruncated}>
                       {t('workbench.gitDiffTruncated')}

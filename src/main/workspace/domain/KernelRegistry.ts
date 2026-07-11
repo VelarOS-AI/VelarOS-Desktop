@@ -59,7 +59,8 @@ class WorkspaceKernelRegistry {
     private readonly revisionStrategy: WorkspaceRevisionStrategy = 'metadata',
     private readonly codeIntelligenceService?: CodeIntelligenceService,
     private readonly resolveCurrentSessionId: () => Nullable<string> = () => null,
-    private readonly notifyWorkspaceFilesChanged?: NotifyWorkspaceFilesChanged
+    private readonly notifyWorkspaceFilesChanged?: NotifyWorkspaceFilesChanged,
+    private readonly shouldTrackNewFiles: () => boolean = () => true
   ) {}
 
   /**
@@ -194,7 +195,7 @@ class WorkspaceKernelRegistry {
           })
         }
         const newFiles = this.getNewFilePaths(tx)
-        if (!newFiles.isEmpty) {
+        if (!newFiles.isEmpty && this.shouldTrackNewFiles()) {
           this.newFilesByTransactionId.set(tx.transactionId, newFiles)
         }
       },

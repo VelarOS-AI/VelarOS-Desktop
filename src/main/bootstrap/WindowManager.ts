@@ -215,7 +215,11 @@ class MainWindowManager {
   private async createWorkbenchWindow(
     windowKey: string,
     projectName: LooseOptional<string>,
-    route: { projectId?: LooseOptional<string>; projectRootPath?: LooseOptional<string> }
+    route: {
+      projectId?: LooseOptional<string>
+      projectRootPath?: LooseOptional<string>
+      registerProject?: boolean
+    }
   ): Promise<BrowserWindow> {
     const rendererRoute = this.getWorkbenchRendererRoute(route)
 
@@ -282,7 +286,11 @@ class MainWindowManager {
   private async getOrCreateWorkbenchWindow(
     windowKey: string,
     projectName: LooseOptional<string>,
-    route: { projectId?: LooseOptional<string>; projectRootPath?: LooseOptional<string> }
+    route: {
+      projectId?: LooseOptional<string>
+      projectRootPath?: LooseOptional<string>
+      registerProject?: boolean
+    }
   ): Promise<BrowserWindow> {
     const window = this.getAliveWindow(this.workbenchWindows.get(windowKey))
     if (window) {
@@ -391,15 +399,65 @@ class MainWindowManager {
   private getWorkbenchRendererRoute({
     projectId,
     projectRootPath,
+    registerProject,
   }: {
     projectId?: LooseOptional<string>
     projectRootPath?: LooseOptional<string>
+    registerProject?: boolean
   }): string {
     const searchParams = new URLSearchParams({ standalone: '1' })
     if (projectId) searchParams.set('projectId', projectId)
     if (projectRootPath) searchParams.set('projectRootPath', projectRootPath)
+    // hook 发起的项目窗口要求把项目正式注册进项目工作区（非 transient）。
+    if (registerProject) searchParams.set('registerProject', '1')
 
     return `/workbench?${searchParams.toString()}`
+  }
+
+  /** 按项目根匹配已打开的 standalone Workbench 窗口（URL 携带 projectRootPath 时可命中）。 */
+  public readonly findWorkbenchWindowByRootPath = (
+    projectRootPath: string
+  ): Nullable<BrowserWindow> => {
+    const normalizedRoot = projectRootPath.trim()
+    if (!normalizedRoot) return null
+
+    const windows = BrowserWindow.getAllWindows().filter((window) => !window.isDestroyed())
+    return toNullable(
+      windows.find((window) => {
+        const rendererUrlText = window.webContents.getURL()
+        if (!URL.canParse(rendererUrlText)) return false
+
+        const routeText = new URL(rendererUrlText).hash.slice(1)
+        if (!URL.canParse(routeText, 'http://velaros.local')) return false
+
+        const route = new URL(routeText, 'http://velaros.local')
+        return (
+          route.pathname === '/workbench' &&
+          route.searchParams.get('projectRootPath')?.trim() === normalizedRoot
+        )
+      })
+    )
+  }
+
+  /**
+   * hook 发起 workbench 任务的窗口先行入口：复用同项目根窗口，否则创建
+   * 带 registerProject 标记的 standalone 窗口，并恢复/聚焦到前台。
+   */
+  public readonly openWorkbenchWindowForRoot = async (input: {
+    projectRootPath: string
+    projectName?: LooseOptional<string>
+  }): Promise<BrowserWindow> => {
+    const projectRootPath = input.projectRootPath.trim()
+    const existing = this.findWorkbenchWindowByRootPath(projectRootPath)
+    const window =
+      existing ??
+      (await this.getOrCreateWorkbenchWindow(
+        `workspace-root:${projectRootPath}`,
+        input.projectName,
+        { projectRootPath, registerProject: true }
+      ))
+    this.openWindow(window)
+    return window
   }
 
   /** 统一处理窗口快捷键：生产禁用刷新，开发支持 F12 开关 DevTools。 */

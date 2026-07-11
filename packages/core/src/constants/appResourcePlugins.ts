@@ -1,7 +1,7 @@
 import type { AppResourcePluginId } from '../types/appResourcePlugin'
 
 /** 内置可选资源插件全集（插件市场目录）。 */
-export const AppResourcePluginIdList = ['codegraph', 'markitdown', 'cloakbrowser'] as const
+export const AppResourcePluginIdList = ['codegraph', 'markitdown', 'cloakbrowser', 'whisper'] as const
 
 const APP_RESOURCE_PLUGIN_ID_SET = new Set<string>(AppResourcePluginIdList)
 

@@ -10,6 +10,7 @@ export const COMPOSER_PRIMARY_PANEL_SLOT_ORDER = [
   'quick-prompts',
   'attachments',
   'plan',
+  'proposal',
   'html-artifact',
   'goal',
   'plugins',
@@ -21,9 +22,11 @@ export type ComposerPrimaryPanelSlotId = (typeof COMPOSER_PRIMARY_PANEL_SLOT_ORD
 /** FunctionBar 活动芯片顺序；仅展示已启用且适合快速关闭的能力。 */
 export const COMPOSER_FUNCTION_BAR_CHIP_ORDER = [
   'plan',
+  'proposal',
   'html-artifact',
   'goal',
   'browser-elements',
+  'turn-context',
   'plugins',
   'skills',
   'comments',
@@ -39,6 +42,10 @@ export const COMPOSER_FUNCTION_BAR_CHIP_CONFIG = {
     chipStyle: 'execution',
     placement: 'persistent',
   },
+  proposal: {
+    chipStyle: 'execution',
+    placement: 'persistent',
+  },
   'html-artifact': {
     chipStyle: 'execution',
     placement: 'persistent',
@@ -48,6 +55,10 @@ export const COMPOSER_FUNCTION_BAR_CHIP_CONFIG = {
     placement: 'persistent',
   },
   'browser-elements': {
+    chipStyle: 'legacy',
+    placement: 'legacy',
+  },
+  'turn-context': {
     chipStyle: 'legacy',
     placement: 'legacy',
   },

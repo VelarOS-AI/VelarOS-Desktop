@@ -1,4 +1,4 @@
-import { type ReactElement, useState } from 'react'
+import { type ReactElement, useEffect, useState } from 'react'
 import {
   ArchiveBoxIcon,
   ArrowsClockwiseIcon,
@@ -39,6 +39,8 @@ interface BrowserWorkspaceArtifactsPanelProps {
   isOpen: boolean
   onClose: () => void
   onDryRunRecipe?: (relativePath: string) => void
+  onRequestedPathConsumed?: () => void
+  requestedPath?: LooseOptional<string>
 }
 
 export function BrowserWorkspaceArtifactsPanel({
@@ -46,14 +48,18 @@ export function BrowserWorkspaceArtifactsPanel({
   isOpen,
   onClose,
   onDryRunRecipe,
+  onRequestedPathConsumed,
+  requestedPath = null,
 }: BrowserWorkspaceArtifactsPanelProps): Nullable<ReactElement> {
   const { t } = useI18n()
   const panel = useBrowserWorkspaceArtifactsPanel({ sessionId, enabled: isOpen })
   const [activeKind, setActiveKind] = useState<BrowserWorkspaceArtifactKind>('page')
+  const [previewTitle, setPreviewTitle] = useState('')
   const [previewText, setPreviewText] = useState('')
 
   const handlePreview = useMemoizedFn(async (artifact: BrowserWorkspaceArtifactListItem) => {
     const kindLabel = t(BrowserWorkspaceArtifactKindLabelKeys[artifact.kind])
+    setPreviewTitle(artifact.name)
 
     if (artifact.kind === 'recipe') {
       const preview = await panel.loadRecipePreview(artifact.relativePath)
@@ -70,6 +76,31 @@ export function BrowserWorkspaceArtifactsPanel({
 
     setPreviewText([kindLabel, artifact.name, artifact.relativePath].join('\n'))
   })
+
+  useEffect(() => {
+    const path = requestedPath?.trim()
+    if (!isOpen || !path) return
+
+    let cancelled = false
+    const fileName = path.split(/[\\/]/).at(-1) || path
+    setPreviewTitle(fileName)
+    setPreviewText('')
+    void panel.loadFilePreview(path).then((file) => {
+      if (cancelled || !file) return
+
+      setPreviewText(
+        file.truncated
+          ? `${file.content}\n\n… 已省略 ${file.totalChars - file.returnedChars} 个字符`
+          : file.content
+      )
+    }).finally(() => {
+      if (!cancelled) onRequestedPathConsumed?.()
+    })
+
+    return () => {
+      cancelled = true
+    }
+  }, [isOpen, onRequestedPathConsumed, panel.loadFilePreview, requestedPath])
 
   if (!isOpen) return null
 
@@ -177,10 +208,10 @@ export function BrowserWorkspaceArtifactsPanel({
           ))}
         </ul>
 
-        {!!previewText && (
+        {!!(previewTitle || previewText) && (
           <section className={cx('previewPanel')}>
             <Text className={cx('previewTitle')}>
-              {t('browser.workspaceArtifactsPreviewTitle')}
+              {previewTitle || t('browser.workspaceArtifactsPreviewTitle')}
             </Text>
             <pre className={cx('preview')}>{previewText}</pre>
           </section>

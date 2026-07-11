@@ -82,7 +82,8 @@ const produceArtifact = defineVelaTool<ProduceArtifactInput>({
       ),
   }),
   permissions: ['fs:read', 'fs:write'],
-  isAvailable: toolRequiresWorkspace,
+  isAvailable: (ctx) =>
+    toolRequiresWorkspace(ctx) || (ctx.proposalMode && !ctx.browser.isActive()),
   isConcurrencySafe: () => false,
   execute: async (input, ctx) => {
     ctx.abortSignal.throwIfAborted()

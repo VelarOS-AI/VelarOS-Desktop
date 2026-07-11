@@ -52,6 +52,7 @@ const PluginToolDirs: Record<AppResourcePluginId, string> = {
   markitdown: 'markitdown',
   cloakbrowser: 'cloakbrowser',
   computeruse: 'computer-use',
+  whisper: 'whisper',
 }
 
 interface AppResourcePluginInstallerDependencies {

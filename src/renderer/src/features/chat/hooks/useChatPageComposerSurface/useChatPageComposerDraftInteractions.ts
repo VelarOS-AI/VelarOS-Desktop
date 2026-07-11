@@ -15,6 +15,8 @@ interface ComposerDraftSlice {
   input: string
   files: readonly File[]
   browserElementSelections: readonly BrowserElementSelection[]
+  /** 用户点掉的环境上下文 delta；只在直发路径生效（排队派发时旧 delta 已被 mid-run 消费）。 */
+  dismissedTurnContextDeltaIds: readonly string[]
   runProfile: RunProfileSelectionId
   thinkingDepth: ReasoningLevel
   promptFeatures: ChatPromptFeatureId[]
@@ -60,6 +62,7 @@ interface SubmitComposerDraftFn {
     input: string
     files: readonly File[]
     browserElementSelections: readonly BrowserElementSelection[]
+    dismissedTurnContextDeltaIds?: readonly string[]
     isGuidance?: boolean
     runProfile: RunProfileSelectionId
     thinkingDepth: ReasoningLevel
@@ -159,6 +162,7 @@ export function useChatPageComposerDraftInteractions({
           input,
           files,
           browserElementSelections,
+          dismissedTurnContextDeltaIds: draft.dismissedTurnContextDeltaIds,
           virtualPasteReferences,
           runProfile: draft.runProfile,
           thinkingDepth: draft.thinkingDepth,

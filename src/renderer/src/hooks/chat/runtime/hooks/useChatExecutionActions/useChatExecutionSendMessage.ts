@@ -32,7 +32,12 @@ import type {
   ChatSession,
   QueuedChatSubmission,
 } from '@hooks/chat/runtime/models/chatTypes'
+import { readTurnContextSnapshot } from '@hooks/chat/turncontext/useChatTurnContext'
 import { prepareWorkspaceForOutboundMessage } from '@hooks/workspace/sessionWorkspace/chatSessionWorkspaceBridge'
+import {
+  applyTurnContextFreezeToMessage,
+  freezeTurnContextForSend,
+} from '@utils/chat/turnContextFreeze'
 import { rendererIpc } from '@/ipc'
 
 import {
@@ -59,10 +64,11 @@ function createUserMessage(
   submission: ChatComposerSubmission,
   normalizedText: string,
   guidanceStatus?: ChatMessage['guidanceStatus'],
-  scope: Pick<ChatMessage, 'runId' | 'turnId'> = {}
+  scope: Pick<ChatMessage, 'runId' | 'turnId'> = {},
+  id: string = genId()
 ): ChatMessage {
   return {
-    id: genId(),
+    id,
     role: 'user',
     runId: scope.runId,
     turnId: scope.turnId,
@@ -313,11 +319,26 @@ export function useChatExecutionSendMessage({
 
     if (!shouldAppendUserMessage) return
 
-    const userMessage = createUserMessage(
-      submission,
-      normalizedText,
-      optionalWhenLazy(submission.isGuidance, () => 'sent'),
-      createRunScope()
+    // 环境回合上下文冻结：同步读内存快照（发送路径零 IO），排除用户删掉的 delta，
+    // anchors 六条件判定后把最终文本追加进 serialized.textBlocks，receipt 随消息持久化。
+    const userMessageId = genId()
+    const turnContextFreeze = freezeTurnContextForSend({
+      snapshot: readTurnContextSnapshot(sessionId),
+      dismissedDeltaIds: submission.dismissedTurnContextDeltaIds ?? [],
+      space: sessionSpace,
+      contextViewId: toNullable(currentSession.contextView?.id),
+      history: currentSession.messages,
+      messageId: userMessageId,
+    })
+    const userMessage = applyTurnContextFreezeToMessage(
+      createUserMessage(
+        submission,
+        normalizedText,
+        optionalWhenLazy(submission.isGuidance, () => 'sent'),
+        createRunScope(),
+        userMessageId
+      ),
+      turnContextFreeze
     )
     const nextMessages = [...currentSession.messages, userMessage]
     const requestPayload = serializeMessages(nextMessages)
@@ -431,6 +452,7 @@ export function useChatExecutionSendMessage({
       selectedSkillIds: pureChatMode ? [] : submission.selectedSkillIds,
       agentSurfaceId: toNullable(submission.agentSurfaceId),
       developerContext: toNullable(submission.developerContext),
+      turnContextReceipt: toNullable(turnContextFreeze?.turnContext.receipt),
     }).catch((error) => {
       setPendingClientRequest(streamScopeId, null)
       handleExecutionFailureForSession(streamScopeId, error)

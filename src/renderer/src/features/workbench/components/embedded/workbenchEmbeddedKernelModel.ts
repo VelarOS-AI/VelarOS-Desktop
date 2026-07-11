@@ -1,4 +1,7 @@
-import type { BrowserElementSelection, WorkbenchLanguageServiceDiagnostic } from '@velaros/core/types'
+import type {
+  BrowserElementSelection,
+  WorkbenchLanguageServiceDiagnostic,
+} from '@velaros/core/types'
 
 import type { ChatBrowserWorkspaceSurfaceModel } from '@hooks/chat/browser/useChatBrowserWorkspaceSurface'
 import type { TopToolbarProps } from '@/features/workbench/components/chrome/TopToolbar'
@@ -37,6 +40,7 @@ export interface WorkbenchEmbeddedCommitPanelModel {
   git: CommitPanelProps['git']
   onOpenDiff: CommitPanelProps['onOpenDiff']
   onOpenFile: CommitPanelProps['onOpenFile']
+  onDeleteFiles: CommitPanelProps['onDeleteFiles']
 }
 
 export interface WorkbenchEmbeddedSessionChangeItem {

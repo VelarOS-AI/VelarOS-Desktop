@@ -10,6 +10,7 @@ import { contextRetrievalTools } from './ContextRetrieval.tool'
 import { dispatchAgentTools } from './DispatchAgent.tool'
 import { goalTools } from './Goals.tool'
 import { plansTools } from './Plans.tool'
+import { proposalTools } from './Proposals.tool'
 import { scheduledTaskProposalTools } from './ScheduledTask.tool'
 import { systemUtilityTools } from './SystemUtility.tool'
 import { userActionCardTools } from './UserActionCard.tool'
@@ -33,6 +34,7 @@ const rawBuiltinTools = {
   ...contextDistillTools,
   ...goalTools,
   ...plansTools,
+  ...proposalTools,
   ...systemUtilityTools,
   ...confirmationTools,
   ...cliConnectorTools,

@@ -56,7 +56,10 @@ function safeReadFile(path: string): Nullable<string> {
   }
 }
 
-function findTypeScriptConfigPath(projectRoot: string, requestAbsolutePath: string): Nullable<string> {
+function findTypeScriptConfigPath(
+  projectRoot: string,
+  requestAbsolutePath: string
+): Nullable<string> {
   const configNames = ['tsconfig.json', 'jsconfig.json'] as const
   let directory = dirname(requestAbsolutePath)
 
@@ -80,11 +83,52 @@ function findTypeScriptConfigPath(projectRoot: string, requestAbsolutePath: stri
   return null
 }
 
+function parseTypeScriptConfigFile(configPath: string): Nullable<ts.ParsedCommandLine> {
+  const configFile = ts.readConfigFile(configPath, ts.sys.readFile)
+  if (configFile.error) return null
+
+  return ts.parseJsonConfigFileContent(
+    configFile.config,
+    ts.sys,
+    dirname(configPath),
+    undefined,
+    configPath
+  )
+}
+
+function findOwningReferencedConfigPath(
+  configPath: string,
+  requestAbsolutePath: string,
+  visited = new Set<string>()
+): Nullable<string> {
+  if (visited.has(configPath)) return null
+  visited.add(configPath)
+
+  const parsed = parseTypeScriptConfigFile(configPath)
+  if (!parsed) return null
+
+  for (const reference of parsed.projectReferences ?? []) {
+    const referencedConfigPath = ts.resolveProjectReferencePath(reference)
+    const owningConfigPath = findOwningReferencedConfigPath(
+      referencedConfigPath,
+      requestAbsolutePath,
+      visited
+    )
+    if (owningConfigPath) return owningConfigPath
+  }
+
+  return parsed.fileNames.includes(requestAbsolutePath) ? configPath : null
+}
+
 function parseTypeScriptProjectConfig(
   projectRoot: string,
   requestAbsolutePath: string
 ): TypeScriptProjectConfig {
-  const configPath = findTypeScriptConfigPath(projectRoot, requestAbsolutePath)
+  const discoveredConfigPath = findTypeScriptConfigPath(projectRoot, requestAbsolutePath)
+  const configPath = discoveredConfigPath
+    ? (findOwningReferencedConfigPath(discoveredConfigPath, requestAbsolutePath) ??
+      discoveredConfigPath)
+    : null
   const fallbackOptions: ts.CompilerOptions = {
     allowJs: true,
     allowSyntheticDefaultImports: true,
@@ -98,28 +142,22 @@ function parseTypeScriptProjectConfig(
     target: ts.ScriptTarget.ES2022,
   }
 
-  if (!configPath) return {
+  if (!configPath)
+    return {
       projectRoot,
       configPath: null,
       compilerOptions: fallbackOptions,
       fileNames: [],
     }
 
-  const configFile = ts.readConfigFile(configPath, ts.sys.readFile)
-  if (configFile.error) return {
+  const parsed = parseTypeScriptConfigFile(configPath)
+  if (!parsed)
+    return {
       projectRoot,
       configPath,
       compilerOptions: fallbackOptions,
       fileNames: [],
     }
-
-  const parsed = ts.parseJsonConfigFileContent(
-    configFile.config,
-    ts.sys,
-    dirname(configPath),
-    undefined,
-    configPath
-  )
 
   return {
     projectRoot,
@@ -291,7 +329,11 @@ export function acquireTypeScriptLanguageService(
   requestAbsolutePath: string,
   priorityPaths: string[],
   overlayFiles: Map<string, string>
-): { service: ts.LanguageService; files: Map<string, string>; compilerOptions: ts.CompilerOptions } {
+): {
+  service: ts.LanguageService
+  files: Map<string, string>
+  compilerOptions: ts.CompilerOptions
+} {
   const cacheEntry = getOrCreateProjectCache(projectRoot, requestAbsolutePath, priorityPaths)
   const poolKey = getProjectCacheKey(projectRoot, cacheEntry.config.configPath)
 
@@ -347,4 +389,4 @@ export function acquireTypeScriptLanguageService(
   }
 }
 
-export { extensionWithDot, safeReadFile,TypeScriptExtensions }
+export { extensionWithDot, safeReadFile, TypeScriptExtensions }

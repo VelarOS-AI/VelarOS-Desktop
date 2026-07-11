@@ -136,6 +136,11 @@ const ROOT_SCRIPT_METADATA = {
     audience: AUDIENCE_LABELS.release,
     summary: '把已构建的资源插件 runtime 打包成插件市场分发产物。',
   },
+  'plugins:prepare:whisper': {
+    category: CATEGORY_LABELS.packaging,
+    audience: AUDIENCE_LABELS.packageMaintainer,
+    summary: '构建 whisper.cpp CLI 并下载 small 模型，生成当前平台的 Whisper 资源插件目录。',
+  },
   'skills:archive': {
     category: CATEGORY_LABELS.packaging,
     audience: AUDIENCE_LABELS.release,

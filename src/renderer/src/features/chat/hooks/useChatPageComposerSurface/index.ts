@@ -16,6 +16,7 @@ import type {
 
 import type { ChatComposerControl } from '@components/chat/composer/ChatComposer'
 import type { QueuedComposerDraft } from '@hooks/chat/composer/useQueuedComposerDrafts'
+import { useChatTurnContext } from '@hooks/chat/turncontext/useChatTurnContext'
 import { rendererIpc } from '@/ipc'
 
 import { buildChatPageComposerControl } from './buildChatPageComposerControl'
@@ -49,6 +50,17 @@ export function useChatPageComposerSurface(
   params: UseChatPageComposerSurfaceParams
 ): UseChatPageComposerSurfaceReturn {
   const wiring = useChatPageComposerDraftQueueSubmission(params)
+  // 环境回合上下文：事件驱动快照 → composer chips；用户删掉的 delta 从展示与冻结中排除。
+  const turnContextSnapshot = useChatTurnContext(
+    params.currentSession.id,
+    params.composerWorkspaceSpace ?? params.currentSession.space
+  )
+  const dismissedTurnContextDeltaIds = new Set(
+    wiring.composerDraft.draft.dismissedTurnContextDeltaIds
+  )
+  const turnContextDeltas = (turnContextSnapshot?.deltas ?? []).filter(
+    (delta) => !dismissedTurnContextDeltaIds.has(delta.id)
+  )
   const openAttachedFile = (file: File): void => {
     const filePath = readStringScalar((file as File & { path?: unknown }).path)?.trim()
     if (!filePath) return
@@ -65,6 +77,7 @@ export function useChatPageComposerSurface(
     placeholder: params.placeholder,
     runtime: params.runtime,
     stopStreaming: params.stopStreaming,
+    turnContextDeltas,
     wiring,
   })
 

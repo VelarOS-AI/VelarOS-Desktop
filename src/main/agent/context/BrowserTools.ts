@@ -2,6 +2,7 @@ import { AppError } from '@velaros/core/error'
 import type { BrowserActionPolicyConfig, BrowserSiteContext } from '@velaros/core/types'
 import { ChatRuntimeEvents } from '@velaros/core/types'
 
+import { BrowserUserScriptService } from '../../browser/BrowserUserScriptService'
 import { createBrowserWorkspaceFileAccess } from '../../BrowserWorkspaceFileAccess'
 import type { ExecutionEventBus } from '../../execution/Events'
 import type {
@@ -43,6 +44,41 @@ interface WorkspaceCrewBrowserPageActionInput<T> {
 
 interface WorkspaceCrewBrowserLeaseToolGate {
   runPageAction: <T>(input: WorkspaceCrewBrowserPageActionInput<T>) => Promise<T>
+}
+
+function browserUserScriptRequestNeedsManualApproval(
+  request: Parameters<ToolBrowserApi['manageUserScripts']>[0]
+): Nullable<string> {
+  const hasBroadMatch = (patterns: LooseOptional<string[]>): boolean =>
+    !!patterns?.some((pattern) => {
+      const normalized = pattern.trim().toLowerCase()
+      return normalized === '<all_urls>' || normalized.startsWith('*://*')
+    })
+  switch (request.action) {
+    case 'set_enabled':
+      return request.enabled ? `启用持久浏览器脚本 ${request.id}` : null
+    case 'set_global_enabled':
+      return request.enabled ? '启用当前浏览器会话的全部持久浏览器脚本' : null
+    case 'run_now':
+      return `立即在当前页面运行持久浏览器脚本 ${request.id}`
+    case 'delete':
+      return `删除持久浏览器脚本 ${request.id}`
+    case 'create':
+      return request.script.world === 'main' || hasBroadMatch(request.script.match)
+        ? `创建高风险持久脚本“${request.script.name}”（main world 或宽泛 URL 范围）`
+        : null
+    case 'update':
+      return request.patch.world === 'main' ||
+        hasBroadMatch(request.patch.match) ||
+        isPresent(request.patch.match) ||
+        isPresent(request.patch.excludeMatch)
+        ? `调整持久浏览器脚本 ${request.id} 的 URL 范围或执行权限`
+        : null
+    case 'list':
+    case 'read':
+    case 'move':
+      return null
+  }
 }
 
 /**
@@ -543,8 +579,6 @@ class BrowserToolContext {
         this.runPolicyCheckedBrowserRuntimeAction(args, { action: 'state' }, (browserContext) =>
           args.browserRuntime!.getPageState(args.browserSessionId, browserContext, args.abortSignal)
         ),
-      consumeUserActivitySummary: () =>
-        toNullable(args.browserRuntime?.consumeUserActivitySummary?.(args.browserSessionId)),
       // 快照只读缓存态，不走 runWithActiveBrowserRuntime：不能触发 openPage/等待用户空闲。
       getTurnContextSnapshot: () =>
         args.isBrowserModeActive()
@@ -555,6 +589,34 @@ class BrowserToolContext {
         this.getBrowserFileAccess(args).readFile(path, startLine, endLine, maxChars),
       writeFile: (path, content, options) =>
         this.getBrowserFileAccess(args).writeFile(path, content, options),
+      manageUserScripts: (request) => {
+        const browserRuntime = args.browserRuntime
+        if (!browserRuntime) {
+          throw new AppError('VALIDATION', '当前运行环境没有可用的浏览器运行时。')
+        }
+        const manage = async () => {
+          const approvalReason = browserUserScriptRequestNeedsManualApproval(request)
+          if (approvalReason) {
+            if (!args.execution) {
+              throw new AppError('PERMISSION', `${approvalReason}需要用户明确确认。`)
+            }
+            await args.execution.awaitConfirmation(
+              `${approvalReason}。脚本可读取或修改匹配页面；请确认后继续。`,
+              args.abortSignal,
+              {
+                requireManualApproval: true,
+                approvalRisk: 'high',
+                rememberRiskScope: false,
+              }
+            )
+          }
+          return new BrowserUserScriptService(
+            args.workspaceRootService,
+            browserRuntime
+          ).manage(args.browserSessionId, request, 'agent')
+        }
+        return manage()
+      },
     }
   }
 

@@ -5,15 +5,17 @@ import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
 import { ChangesPanelLogView } from '@/features/workbench/components/git/ChangesPanelLogView'
 import type { WorkbenchChangesPanelGitProps } from '@/features/workbench/components/git/workbenchGitPanelProps'
 import { useWorkbenchChangesPanel } from '@/features/workbench/hooks/useWorkbenchChangesPanel'
+import type { WorkbenchThemeId } from '@/features/workbench/models/settings/workbenchPreferences'
 
 import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
 
 interface ChangesPanelProps {
   git: WorkbenchChangesPanelGitProps
+  workbenchTheme: WorkbenchThemeId
   onOpenFile: (path: string) => void
 }
 
-export function ChangesPanel({ git, onOpenFile }: ChangesPanelProps): ReactElement {
+export function ChangesPanel({ git, workbenchTheme, onOpenFile }: ChangesPanelProps): ReactElement {
   const { isLoading, error, summary } = git
   const panel = useWorkbenchChangesPanel(git, onOpenFile)
 
@@ -43,6 +45,7 @@ export function ChangesPanel({ git, onOpenFile }: ChangesPanelProps): ReactEleme
               commitDiffError={panel.commitDiffError}
               commitDiffPreview={panel.commitDiffPreview}
               commitDiffRows={panel.commitDiffRows}
+              workbenchTheme={workbenchTheme}
             />
           </div>
         )}

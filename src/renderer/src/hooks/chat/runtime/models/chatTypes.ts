@@ -510,6 +510,8 @@ export interface ChatComposerSubmission {
   workspaceRootOverride?: LooseOptional<string>
   agentSurfaceId?: LooseOptional<AgentSurfaceId>
   developerContext?: LooseOptional<AgentDeveloperContext>
+  /** 用户在 composer 删掉的环境 delta id；冻结时排除且 cursor 越过（不再重现）。 */
+  dismissedTurnContextDeltaIds?: string[]
 }
 
 export interface QueuedChatSubmission {

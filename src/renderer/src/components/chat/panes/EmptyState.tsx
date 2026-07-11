@@ -34,7 +34,7 @@ export const EmptyState = ({
     <VelarSailMark
       className={styles.brandMark}
       motion="steady"
-      size="large"
+      size="splash"
       windLineMotion="slide"
     />
     {showWorkspaceControl && (

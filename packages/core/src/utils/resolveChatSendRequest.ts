@@ -42,7 +42,16 @@ function resolveChatSendRequestOptions(request: ChatSendRequest): ResolvedChatSe
   const space = resolveRequestSpace(request)
   // pureChatMode 与 space 解耦：取请求显式字段（前端发送 active context 的 pureChatMode），
   // 不再由 space===System 推断——否则 System 工作区会被误判为纯聊天，注入纯聊天提示词。
-  const pureChatMode = isTrue(request.pureChatMode)
+  const rawPromptFeatures = assertChatPromptFeatureIds(
+    request.promptFeatures,
+    'ChatSendRequest.promptFeatures'
+  )
+  const proposalMode = rawPromptFeatures.includes('proposal')
+  const requestedPromptFeatures = proposalMode
+    ? rawPromptFeatures.filter((feature) => feature !== 'plan')
+    : rawPromptFeatures
+  // 方案模式依赖提问、产物和评审工具，不能被仅聊天链路吞掉；方案优先关闭 pure/goal。
+  const pureChatMode = isTrue(request.pureChatMode) && !proposalMode
 
   return {
     runProfile: resolveRunProfileSelectionId(
@@ -53,13 +62,11 @@ function resolveChatSendRequestOptions(request: ChatSendRequest): ResolvedChatSe
     // legacy thinkingDepth 已被 reasoningLevel 取代：宽松解析，非法值忽略而不抛错。
     thinkingDepth: isThinkingDepth(request.thinkingDepth) ? request.thinkingDepth : undefined,
     reasoningLevel: parseOptionalReasoningLevel(request.reasoningLevel),
-    promptFeatures: pureChatMode
-      ? []
-      : assertChatPromptFeatureIds(request.promptFeatures, 'ChatSendRequest.promptFeatures'),
+    promptFeatures: pureChatMode ? [] : requestedPromptFeatures,
     space,
     autoMemoryEnabled: false,
     workspaceSandboxEnabled: false,
-    goalMode: pureChatMode ? false : isTrue(request.goalMode),
+    goalMode: pureChatMode || proposalMode ? false : isTrue(request.goalMode),
     pureChatMode,
   }
 }

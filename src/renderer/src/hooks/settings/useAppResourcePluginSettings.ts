@@ -56,6 +56,10 @@ const PluginCopyKeys = {
     title: 'settings.pluginComputerUseTitle',
     description: 'settings.pluginComputerUseDescription',
   },
+  whisper: {
+    title: 'settings.pluginWhisperTitle',
+    description: 'settings.pluginWhisperDescription',
+  },
 } as const satisfies Record<AppResourcePluginId, { title: MessageKey; description: MessageKey }>
 
 /** installer 失败原因码 → 用户可读文案。 */

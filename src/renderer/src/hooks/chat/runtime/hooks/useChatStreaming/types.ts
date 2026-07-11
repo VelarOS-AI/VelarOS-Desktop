@@ -24,6 +24,10 @@ export interface UseChatStreamingOptions {
     features: ChatPromptFeatureId[],
     sessionId: string,
   ) => void
+  onPromptFeaturesDisabled?: (
+    features: ChatPromptFeatureId[],
+    sessionId: string,
+  ) => void
 }
 
 // 命名约定：`streamScopeId` = session + workspaceContextId 的复合 scope key（见

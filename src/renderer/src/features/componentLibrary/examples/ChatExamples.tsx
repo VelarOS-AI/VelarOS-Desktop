@@ -12,6 +12,7 @@ import {
   ChatNoticeCard,
   MessageBubble,
 } from '@components/chat'
+import type { ChatInputQueuedDraft } from '@components/chat/composer/chatInputTypes'
 import { ChatAwaitingInputCard } from '@components/chat/conversation/cards/ChatAwaitingInputCard'
 import { ChatConfirmationCard } from '@components/chat/conversation/cards/ChatConfirmationCard'
 import type { ChatMessageRunMarker } from '@hooks/chat'
@@ -191,6 +192,95 @@ export function ChatInputExample(): ReactElement {
               onSelectedSkillIdsChange: () => undefined,
             },
             streaming: {
+              onStop: () => undefined,
+            },
+          }}
+        />
+      </div>
+    </GlobalMessageProvider>
+  )
+}
+
+export function ChatGuidanceQueueExample(): ReactElement {
+  const [value, setValue] = useState('')
+  const [queuedDrafts, setQueuedDrafts] = useState<ChatInputQueuedDraft[]>([
+    {
+      id: 'guidance-queue-1',
+      value:
+        '把引导列表改成单行展示，过长内容在末尾省略，不要撑高队列项目，也不要挤压右侧的引导、编辑和删除图标按钮',
+      files: [],
+    },
+    {
+      id: 'guidance-queue-2',
+      value: '编辑时退回聊天框，修改后重新排队',
+      files: [],
+    },
+  ])
+  const { t } = useI18n()
+
+  function removeQueuedDraft(id: string): void {
+    setQueuedDrafts((current) => current.filter((item) => item.id !== id))
+  }
+
+  function returnQueuedDraftToInput(id: string): void {
+    const item = queuedDrafts.find((queuedDraft) => queuedDraft.id === id)
+    if (!item) return
+
+    setValue(item.value)
+    removeQueuedDraft(id)
+  }
+
+  function moveQueuedDraft(id: string, direction: 'up' | 'down'): void {
+    setQueuedDrafts((current) => {
+      const currentIndex = current.findIndex((item) => item.id === id)
+      const targetIndex = direction === 'up' ? currentIndex - 1 : currentIndex + 1
+      if (currentIndex < 0 || targetIndex < 0 || targetIndex >= current.length) return current
+
+      const next = [...current]
+      ;[next[currentIndex], next[targetIndex]] = [next[targetIndex], next[currentIndex]]
+      return next
+    })
+  }
+
+  function queueInputDraft(): void {
+    const nextValue = value.trim()
+    if (!nextValue) return
+
+    setQueuedDrafts((current) => [
+      ...current,
+      {
+        id: `guidance-queue-${Date.now()}`,
+        value: nextValue,
+        files: [],
+      },
+    ])
+    setValue('')
+  }
+
+  return (
+    <GlobalMessageProvider>
+      <div data-library-chat-composer>
+        <ChatInput
+          control={{
+            input: {
+              value,
+              placeholder: t('componentLibrary.chatExample.chatInputPlaceholder'),
+              onValueChange: setValue,
+              onSend: queueInputDraft,
+            },
+            attachments: {
+              files: [],
+              onFilesChange: () => undefined,
+            },
+            queue: {
+              queuedDrafts,
+              onQueuedDraftMove: moveQueuedDraft,
+              onQueuedDraftRemove: removeQueuedDraft,
+              onQueuedDraftGuide: removeQueuedDraft,
+              onQueuedDraftReturnToInput: returnQueuedDraftToInput,
+            },
+            streaming: {
+              isStreaming: true,
               onStop: () => undefined,
             },
           }}

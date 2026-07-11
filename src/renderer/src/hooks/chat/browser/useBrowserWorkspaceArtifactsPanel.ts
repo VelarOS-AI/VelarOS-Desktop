@@ -4,6 +4,7 @@ import { AppError } from '@velaros/core/error'
 import type {
   BrowserRecipeSkeletonPreview,
   BrowserWorkspaceArtifactsOverview,
+  WorkspaceReadFileResult,
 } from '@velaros/core/types'
 
 import {
@@ -22,6 +23,7 @@ interface UseBrowserWorkspaceArtifactsPanelResult {
   isLoading: boolean
   error: Nullable<string>
   refresh: () => Promise<void>
+  loadFilePreview: (path: string) => Promise<Nullable<WorkspaceReadFileResult>>
   loadRecipePreview: (path: string) => Promise<Nullable<BrowserRecipeSkeletonPreview>>
   artifactsByKind: BrowserWorkspaceArtifactGroups
 }
@@ -76,11 +78,34 @@ export function useBrowserWorkspaceArtifactsPanel(
     [options.sessionId]
   )
 
+  const loadFilePreview = useCallback(
+    async (path: string): Promise<Nullable<WorkspaceReadFileResult>> => {
+      try {
+        const result = await rendererIpc.browser.readBrowserWorkspaceFile(options.sessionId, {
+          path,
+          maxChars: 500_000,
+        })
+        if (!result.ok) {
+          setError(result.error.message)
+          return null
+        }
+
+        setError(null)
+        return result.data
+      } catch (loadError) {
+        setError(AppError.getMessage(loadError))
+        return null
+      }
+    },
+    [options.sessionId]
+  )
+
   return {
     overview,
     isLoading,
     error,
     refresh,
+    loadFilePreview,
     loadRecipePreview,
     artifactsByKind,
   }

@@ -1,15 +1,16 @@
+import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import type {
   BrowserUserActivityEvent,
   BrowserUserActivityItem,
-  BrowserUserActivitySummary,
+  TurnContextDeltaSource,
 } from '@velaros/core/types'
 import { TimerScope } from '@velaros/core/utils/TimerScope'
+import { TurnContextSessionLedgers } from '@velaros/core/utils/TurnContextLedger'
 
 type BrowserUserActivityWaitState = 'waiting' | 'idle'
 
 interface BrowserActivityCoordinatorOptions {
   idleWindowMs?: number
-  maxSummaryItems?: number
   now?: () => number
   sleep?: (ms: number) => Promise<void>
   onWaitStateChange?: (sessionId: string, state: BrowserUserActivityWaitState) => void
@@ -22,24 +23,36 @@ interface BrowserUserActivityWaitResult {
 
 interface BrowserActivitySessionState {
   lastUserActivityAt: Nullable<number>
-  summaryItems: BrowserUserActivityItem[]
   modelActionDepth: number
 }
 
 const DefaultIdleWindowMs = 1_200
-const DefaultMaxSummaryItems = 20
+
+const BrowserActivityKindLabels: Record<BrowserUserActivityEvent['kind'], string> = {
+  click: '点击',
+  keyboard: '键盘',
+  scroll: '滚动',
+  input: '输入',
+  navigation: '导航',
+  dialog: '弹窗',
+  download: '下载',
+  permission: '权限',
+  focus: '聚焦',
+  unknown: '操作',
+}
 
 class BrowserActivityCoordinator {
   private readonly idleWindowMs: number
-  private readonly maxSummaryItems: number
   private readonly now: () => number
   private readonly sleep: (ms: number) => Promise<void>
   private readonly onWaitStateChange?: BrowserActivityCoordinatorOptions['onWaitStateChange']
   private readonly sessions = new Map<string, BrowserActivitySessionState>()
+  private readonly turnContextLedgers = new TurnContextSessionLedgers('browser.manual-activity', {
+    maxEntries: 60,
+  })
 
   constructor(options: BrowserActivityCoordinatorOptions = {}) {
     this.idleWindowMs = options.idleWindowMs ?? DefaultIdleWindowMs
-    this.maxSummaryItems = options.maxSummaryItems ?? DefaultMaxSummaryItems
     this.now = options.now ?? (() => Date.now())
     this.sleep = options.sleep ?? ((ms) => TimerScope.sleep(ms))
     this.onWaitStateChange = options.onWaitStateChange
@@ -54,12 +67,30 @@ class BrowserActivityCoordinator {
 
     const occurredAt = input.occurredAt ?? this.now()
     state.lastUserActivityAt = occurredAt
-    state.summaryItems.push({
+    const item: BrowserUserActivityItem = {
       kind: input.kind,
       url: toNullable(input.url),
       occurredAt,
       detail: toOptional(input.detail),
+    }
+    this.turnContextLedgers.append(sessionId, {
+      occurredAt,
+      label: BrowserActivityKindLabels[input.kind],
+      summaryText: this.formatSummaryItem(item).replace(/^- /, ''),
     })
+  }
+
+  /** 环境回合上下文 source adapter：只捕获内存账本，peek 同步零 IO。 */
+  public createTurnContextSource(): TurnContextDeltaSource {
+    const ledgers = this.turnContextLedgers
+    return {
+      id: 'browser.manual-activity',
+      spaces: [WorkspaceSpaceKind.Browser],
+      peekCached: (input) => ({
+        ...ledgers.peek(input.sessionId, input),
+        anchors: [],
+      }),
+    }
   }
 
   public async waitForUserIdle(
@@ -110,25 +141,9 @@ class BrowserActivityCoordinator {
     }
   }
 
-  public consumeActivitySummary(sessionId: string): Nullable<BrowserUserActivitySummary> {
-    const state = this.sessions.get(sessionId)
-    if (!state || state.summaryItems.length === 0) return null
-
-    const items = state.summaryItems
-    state.summaryItems = []
-
-    const selectedItems = this.selectSummaryItems(items)
-    return {
-      startedAt: items[0]!.occurredAt,
-      endedAt: items[items.length - 1]!.occurredAt,
-      itemCount: items.length,
-      items: selectedItems,
-      text: selectedItems.map((item) => this.formatSummaryItem(item)).join('\n'),
-    }
-  }
-
   public clearSession(sessionId: string): void {
     this.sessions.delete(sessionId)
+    this.turnContextLedgers.clearSession(sessionId)
   }
 
   private ensureSession(sessionId: string): BrowserActivitySessionState {
@@ -137,20 +152,10 @@ class BrowserActivityCoordinator {
 
     const state: BrowserActivitySessionState = {
       lastUserActivityAt: null,
-      summaryItems: [],
       modelActionDepth: 0,
     }
     this.sessions.set(sessionId, state)
     return state
-  }
-
-  private selectSummaryItems(items: BrowserUserActivityItem[]): BrowserUserActivityItem[] {
-    if (items.length <= this.maxSummaryItems) return [...items]
-    if (this.maxSummaryItems <= 1) return [items[items.length - 1]!]
-
-    const headCount = Math.max(1, Math.floor(this.maxSummaryItems / 2))
-    const tailCount = this.maxSummaryItems - headCount
-    return [...items.slice(0, headCount), ...items.slice(items.length - tailCount)]
   }
 
   private formatSummaryItem(item: BrowserUserActivityItem): string {

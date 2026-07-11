@@ -45,6 +45,7 @@ export interface DebugModelMessage {
 
 export type ChatPromptFeatureId =
   | 'plan'
+  | 'proposal'
   | 'office'
   | 'office-document'
   | 'office-spreadsheet'

@@ -1,0 +1,92 @@
+@reference "../../../index.css";
+
+.footer {
+  @apply mt-auto shrink-0 px-2 pb-2 pt-1;
+}
+
+.footer[data-collapsed='true'] {
+  @apply px-1.5;
+}
+
+.anchor {
+  @apply block w-full;
+}
+
+.trigger {
+  @apply flex h-10 w-full items-center gap-2.5 rounded-xl border-0 bg-transparent px-2 text-left text-foreground outline-none transition-colors;
+}
+
+.trigger:hover,
+.trigger[data-state='open'] {
+  @apply bg-muted;
+}
+
+.footer[data-collapsed='true'] .trigger {
+  @apply justify-center px-0;
+}
+
+.avatar {
+  @apply flex size-7 shrink-0 items-center justify-center rounded-full bg-muted text-[10px] font-semibold tracking-[0.02em] text-muted-foreground;
+}
+
+.avatar[data-signed-in='true'] {
+  @apply bg-primary/12 text-primary;
+}
+
+.triggerLabel {
+  @apply min-w-0 truncate text-sm font-medium;
+}
+
+.popover {
+  @apply w-[248px] rounded-2xl border border-border bg-popover p-2 text-popover-foreground shadow-xl;
+}
+
+.profile {
+  @apply flex items-center gap-3 px-2 py-2;
+}
+
+.profileText {
+  @apply min-w-0 flex-1;
+}
+
+.profileText strong,
+.profileText span {
+  @apply block truncate;
+}
+
+.profileText strong {
+  @apply text-sm font-semibold text-foreground;
+}
+
+.profileText span {
+  @apply mt-0.5 text-xs text-muted-foreground;
+}
+
+.separator {
+  @apply my-1 h-px bg-border;
+}
+
+.menu {
+  @apply flex flex-col gap-0.5;
+}
+
+.menu button {
+  @apply flex h-9 w-full items-center gap-2.5 rounded-lg border-0 bg-transparent px-2.5 text-left text-sm text-foreground outline-none transition-colors;
+}
+
+.menu button:hover,
+.menu button:focus-visible {
+  @apply bg-muted;
+}
+
+.menu button svg {
+  @apply shrink-0 text-muted-foreground;
+}
+
+.menu .signOut {
+  @apply text-destructive;
+}
+
+.menu .signOut svg {
+  @apply text-destructive;
+}

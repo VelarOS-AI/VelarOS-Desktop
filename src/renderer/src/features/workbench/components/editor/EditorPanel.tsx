@@ -625,7 +625,7 @@ export function EditorPanel({
         <div className={styles.editorViewport}>
           {debugTabsLayer}
           {activeAuxiliaryTab ? (
-            <>{activeAuxiliaryTab.content ?? null}</>
+            <>{toNullable(activeAuxiliaryTab.content)}</>
           ) : activeDiffItem ? (
             chatChangePreview?.items.some((item) =>
               isSameWorkbenchGitChangeItem(item, activeDiffItem)
@@ -633,6 +633,7 @@ export function EditorPanel({
               <WorkbenchChatChangePreviewPanel
                 sessionId={diffSessionId}
                 projectRoot={projectRoot}
+                workbenchTheme={workbenchTheme}
                 activeItem={activeDiffItem}
                 items={chatChangePreview.items}
                 pendingFileAction={chatChangePreview.pendingFileAction}
@@ -646,6 +647,7 @@ export function EditorPanel({
                 sessionId={diffSessionId}
                 projectRoot={projectRoot}
                 item={activeDiffItem}
+                workbenchTheme={workbenchTheme}
               />
             )
           ) : lightTab ? (

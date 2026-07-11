@@ -24,6 +24,7 @@ import {
 } from '../../state/stream/chatStreamState'
 import {
   hasHtmlArtifactProtocolPrompt,
+  readDisabledPromptFeatures,
   readEnabledPromptFeatures,
   shouldSyncRuntimeModelToSession,
 } from '../models/chatStreamingEventModel'
@@ -41,6 +42,7 @@ export interface ChatStreamEventApplicatorContext {
   locale: AppLocale
   markSessionStreaming: (sessionId: string, streaming: boolean) => void
   onPromptFeaturesEnabled?: (features: ChatPromptFeatureId[], sessionId: string) => void
+  onPromptFeaturesDisabled?: (features: ChatPromptFeatureId[], sessionId: string) => void
   onRuntimeModelFallback?: (
     runtimeModel: StreamTurnContextPayload['roleRuntimeModel'],
     sessionId: string
@@ -116,6 +118,10 @@ export class ChatStreamEventApplicator {
         if (flushFirst) this.context.flushPendingTextDelta(sessionId, true)
         this.context.onPromptFeaturesEnabled?.(
           readEnabledPromptFeatures(event.payload.result),
+          sessionId
+        )
+        this.context.onPromptFeaturesDisabled?.(
+          readDisabledPromptFeatures(event.payload.result),
           sessionId
         )
         this.context.updateSession(sessionId, (session) =>

@@ -15,11 +15,11 @@ import { Input } from '@velaros/ui/primitives/forms/Input'
 import { ScrollArea } from '@velaros/ui/primitives/layout/ScrollArea'
 
 import { HistoryTimeline } from '@/features/workbench/components/editor/HistoryTimeline'
-import {
-  ReadOnlyDiffCodeMirror,
-  type ReadOnlyDiffCodeMirrorHandle,
-} from '@/features/workbench/components/editor/ReadOnlyDiffCodeMirror'
 import { ReadOnlyWorkbenchCode } from '@/features/workbench/components/editor/ReadOnlyWorkbenchCode'
+import {
+  WorkbenchUnifiedDiffRows,
+  type WorkbenchUnifiedDiffRowsHandle,
+} from '@/features/workbench/components/git/WorkbenchUnifiedDiffRows'
 import {
   useWorkbenchFileHistory,
   type WorkbenchFileHistoryMode,
@@ -67,7 +67,7 @@ export function FileHistoryView({
   const [view, setView] = useState<HistoryPaneView>('content')
   const [query, setQuery] = useState('')
   const [selectedId, setSelectedId] = useState<Nullable<string>>(null)
-  const diffViewRef = useRef<ReadOnlyDiffCodeMirrorHandle>(null)
+  const diffViewRef = useRef<WorkbenchUnifiedDiffRowsHandle>(null)
 
   const source = useWorkbenchFileHistory({
     mode,
@@ -324,7 +324,7 @@ export function FileHistoryView({
               <CaretDownIcon size={14} />
             </IconButton>
           </div>
-          <ReadOnlyDiffCodeMirror
+          <WorkbenchUnifiedDiffRows
             ref={diffViewRef}
             rows={diffRows}
             path={path}

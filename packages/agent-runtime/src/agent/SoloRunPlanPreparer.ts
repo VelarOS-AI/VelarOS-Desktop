@@ -145,7 +145,27 @@ interface SoloTurnPlanningSnapshot {
 }
 
 const PlanPromptFeatureId = 'plan' satisfies ChatPromptFeatureId
+const ProposalPromptFeatureId = 'proposal' satisfies ChatPromptFeatureId
 const PlanModeRequiredToolNames = ['update_plan', 'show_user_action_cards'] as const
+const ProposalModeRequiredToolNames = [
+  'get_proposal',
+  'proposal_review',
+  'ask_user',
+  'dispatch_agent',
+  'produce_artifact',
+  'browser_files',
+] as const
+const ProposalLifecycleToolNameSet = new Set<string>(['get_proposal', 'proposal_review'])
+const ProposalModeAllowedNonInspectToolNames = new Set<string>([
+  ...ProposalModeRequiredToolNames,
+  'read_background_job_output',
+  'wait_background_jobs',
+  'cancel_background_job',
+  'tool_replace',
+  'browser_navigate_page',
+  'browser_wait_for_page',
+  'browser_switch_page_target',
+])
 const GoalModeRequiredToolNames = ['get_goal', 'create_goal', 'update_goal'] as const
 const GoalLifecycleToolNameSet = new Set<string>(GoalModeRequiredToolNames)
 
@@ -160,6 +180,14 @@ function excludeGoalLifecycleToolsWhenDisabled<T extends readonly string[] | und
 ): T {
   if (!tools || isTrue(goalMode)) return tools
   return tools.filter((tool) => !GoalLifecycleToolNameSet.has(tool)) as unknown as T
+}
+
+function excludeProposalLifecycleToolsWhenDisabled<T extends readonly string[] | undefined>(
+  tools: T,
+  promptFeatures?: readonly ChatPromptFeatureId[]
+): T {
+  if (!tools || promptFeatures?.includes(ProposalPromptFeatureId)) return tools
+  return tools.filter((tool) => !ProposalLifecycleToolNameSet.has(tool)) as unknown as T
 }
 
 function mergeToolCategoryCatalog(
@@ -233,6 +261,11 @@ function resolvePromptFeatureProtectedToolNames(input: {
 
   if (input.promptFeatures?.includes(PlanPromptFeatureId)) {
     for (const toolName of PlanModeRequiredToolNames) {
+      toolNames.add(toolName)
+    }
+  }
+  if (input.promptFeatures?.includes(ProposalPromptFeatureId)) {
+    for (const toolName of ProposalModeRequiredToolNames) {
       toolNames.add(toolName)
     }
   }
@@ -390,13 +423,13 @@ async function prepareSoloRunPlanForTurn<TContext extends SoloRunPlanToolContext
   })
   const hasWorkspaceRoot = input.toolContext.hasWorkspaceRoot()
   // 非 goal 轮剔除 goal 生命周期工具，后续所有 allowed/configured 派生都用这两个有效集。
-  const effectiveConfiguredTools = excludeGoalLifecycleToolsWhenDisabled(
-    input.configuredTools,
-    input.goalMode
+  const effectiveConfiguredTools = excludeProposalLifecycleToolsWhenDisabled(
+    excludeGoalLifecycleToolsWhenDisabled(input.configuredTools, input.goalMode),
+    input.promptFeatures
   )
-  const effectiveRoleAllowedTools = excludeGoalLifecycleToolsWhenDisabled(
-    input.roleAllowedTools,
-    input.goalMode
+  const effectiveRoleAllowedTools = excludeProposalLifecycleToolsWhenDisabled(
+    excludeGoalLifecycleToolsWhenDisabled(input.roleAllowedTools, input.goalMode),
+    input.promptFeatures
   )
   const planningSnapshotSignature = buildTurnPlanningSnapshotSignature({
     providerId: input.roleRuntime.providerId,
@@ -577,8 +610,21 @@ async function prepareSoloRunPlanForTurn<TContext extends SoloRunPlanToolContext
   input.toolContext.codingSession.setUsableContextWindowTokens?.(
     zoneAllocation.usableContextWindow
   )
-  const allowedTools = runPlan.capabilities.residentToolNames
-  const bootstrapToolChoice = toNullable(runPlan.capabilities.forcedToolChoice)
+  const proposalMode = !!input.promptFeatures?.includes(ProposalPromptFeatureId)
+  const descriptorByName = new Map(
+    runtimeToolCategories.flatMap((entry) => entry.tools.map((tool) => [tool.name, tool] as const))
+  )
+  const allowedTools = proposalMode
+    ? runPlan.capabilities.residentToolNames.filter((toolName) => {
+        const role = descriptorByName.get(toolName)?.role
+        return role === 'inspect' || ProposalModeAllowedNonInspectToolNames.has(toolName)
+      })
+    : runPlan.capabilities.residentToolNames
+  const forcedToolChoice = toNullable(runPlan.capabilities.forcedToolChoice)
+  const bootstrapToolChoice =
+    forcedToolChoice && allowedTools.includes(forcedToolChoice.toolName)
+      ? forcedToolChoice
+      : null
   input.setBootstrapState(runPlan.capabilities.bootstrapState)
 
   for (const reminder of runPlan.prompt.internalReminders.filter(
@@ -606,7 +652,14 @@ async function prepareSoloRunPlanForTurn<TContext extends SoloRunPlanToolContext
   const protectedTools = runPlan.capabilities.protectedToolNames
   const toolExposure = {
     allowedTools,
-    droppedTools: runPlan.capabilities.droppedToolNames,
+    droppedTools: [
+      ...new Set([
+        ...runPlan.capabilities.droppedToolNames,
+        ...runPlan.capabilities.residentToolNames.filter(
+          (toolName) => !allowedTools.includes(toolName)
+        ),
+      ]),
+    ],
     maxToolCount: runProfileDefinition.budget.maxToolCount,
   }
   const promptToolCategories = {

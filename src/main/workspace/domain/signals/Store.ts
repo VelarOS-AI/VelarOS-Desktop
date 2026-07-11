@@ -1,10 +1,21 @@
 import { resolve } from 'node:path'
 
+import type { TurnContextAnchor, TurnContextSourcePeekInput } from '@velaros/core/types'
+import {
+  type TurnContextLedgerPeekResult,
+  TurnContextSessionLedgers,
+} from '@velaros/core/utils/TurnContextLedger'
+
 import {
   WorkspaceAgentEditorSnapshotSessionNoneKey,
   WorkspaceAgentEditorSnapshotTtlMs,
 } from './Constants'
 import { normalizeWorkspaceRelativePath } from './Paths'
+
+type WorkspaceTurnContextSourceId =
+  | 'workspace.editor-focus'
+  | 'workspace.editor-selection'
+  | 'workspace.filesystem-touches'
 
 export interface WorkbenchAgentEditorSnapshotInput {
   focusedRelativePath?: LooseOptional<string>
@@ -31,6 +42,15 @@ class WorkspaceAgentSignalsStore {
       updatedAt: number
     }
   >()
+
+  // ─── 环境回合上下文账本（delta 在写入点一次性定稿，peek 纯内存） ─────────────
+  private readonly turnContextLedgers: Record<WorkspaceTurnContextSourceId, TurnContextSessionLedgers> = {
+    'workspace.editor-focus': new TurnContextSessionLedgers('workspace.editor-focus'),
+    'workspace.editor-selection': new TurnContextSessionLedgers('workspace.editor-selection'),
+    'workspace.filesystem-touches': new TurnContextSessionLedgers('workspace.filesystem-touches'),
+  }
+  /** 会话最近上报过编辑器信号的根，供 anchors 反查快照。 */
+  private readonly lastEditorRootBySession = new Map<string, string>()
 
   private normalizeRoot(rootPath: string): string {
     return resolve(rootPath.trim())
@@ -61,11 +81,23 @@ class WorkspaceAgentSignalsStore {
       bucket = new Set()
       this.touchesByWorkspaceSignalKey.set(key, bucket)
     }
+    const added: string[] = []
     for (const raw of relativePaths) {
       const rel = normalizeWorkspaceRelativePath(raw)
       if (!rel) continue
       bucket.add(rel)
+      added.push(rel)
     }
+
+    if (added.isEmpty) return
+    const preview = added.slice(0, 8)
+    const extra = added.length > preview.length ? `（另有 ${added.length - preview.length} 项）` : ''
+    this.turnContextLedgers['workspace.filesystem-touches'].append(sid, {
+      label: `文件变化 ×${added.length}`,
+      summaryText:
+        `检测到外部文件活动：${preview.join(', ')}${extra}。` +
+        `这些内容可能比旧快照更新，编辑前请重新读取。`,
+    })
   }
 
   /**
@@ -85,7 +117,7 @@ class WorkspaceAgentSignalsStore {
     return list
   }
 
-  /** 记录当前编辑器焦点快照，供后续模型轮次生成工作区提示。 */
+  /** 记录当前编辑器焦点快照，供后续模型轮次生成工作区提示；变化同时定稿进环境账本。 */
   public recordEditorSnapshot(
     chatSessionId: LooseOptional<string>,
     rootPath: string,
@@ -101,49 +133,85 @@ class WorkspaceAgentSignalsStore {
       return
     }
 
+    const previous = this.editorSnapshots.get(key)
     this.editorSnapshots.set(key, {
       relativePath: rel,
       selection: input.selection,
       updatedAt: Date.now(),
     })
+
+    const sid = chatSessionId?.trim()
+    if (!sid) return
+    this.lastEditorRootBySession.set(sid, root)
+
+    if (rel !== previous?.relativePath) this.turnContextLedgers['workspace.editor-focus'].append(sid, {
+        label: rel.split('/').pop() ?? rel,
+        summaryText: `编辑器焦点切换到 ${rel}。`,
+        inspect: { tool: 'ws_read', argsHint: { path: rel } },
+      })
+
+    const selection = input.selection
+    const isCaretOnly =
+      !selection ||
+      (selection.startLine === selection.endLine &&
+        selection.startColumn !== undefined &&
+        selection.startColumn === selection.endColumn)
+    const selectionChanged =
+      selection &&
+      (previous?.relativePath !== rel ||
+        previous.selection?.startLine !== selection.startLine ||
+        previous.selection?.endLine !== selection.endLine ||
+        previous.selection?.startColumn !== selection.startColumn ||
+        previous.selection?.endColumn !== selection.endColumn)
+    if (selection && !isCaretOnly && selectionChanged) this.turnContextLedgers['workspace.editor-selection'].append(sid, {
+        label: `${rel.split('/').pop() ?? rel}:${selection.startLine}-${selection.endLine}`,
+        summaryText: `在 ${rel} 选中第 ${selection.startLine}-${selection.endLine} 行。`,
+        inspect: {
+          tool: 'ws_read',
+          argsHint: { path: rel, startLine: selection.startLine, endLine: selection.endLine },
+        },
+      })
   }
 
-  /** 生成新鲜的编辑器焦点提示文本，过期快照会被忽略。 */
-  public buildEditorHint(chatSessionId: Nullable<string>, rootPath: string): Nullable<string> {
-    const root = this.normalizeRoot(rootPath)
-    const key = this.editorSnapshotKey(chatSessionId, root)
-    const snap = this.editorSnapshots.get(key)
-    if (!snap || Date.now() - snap.updatedAt > WorkspaceAgentEditorSnapshotTtlMs) return null
+  /** 环境回合上下文：纯内存 peek，不消费。 */
+  public peekTurnContextDeltas(
+    sourceId: WorkspaceTurnContextSourceId,
+    sessionId: string,
+    input: Pick<TurnContextSourcePeekInput, 'afterSeq' | 'generation'>,
+  ): TurnContextLedgerPeekResult {
+    return this.turnContextLedgers[sourceId].peek(sessionId, input)
+  }
+
+  /** 环境回合上下文：编辑器稳定态锚点（TTL 过期即无）。 */
+  public buildTurnContextEditorAnchors(
+    sessionId: string,
+    sourceId: 'workspace.editor-focus' | 'workspace.editor-selection',
+  ): TurnContextAnchor[] {
+    const root = this.lastEditorRootBySession.get(sessionId)
+    if (!root) return []
+    const snap = this.editorSnapshots.get(this.editorSnapshotKey(sessionId, root))
+    if (!snap || Date.now() - snap.updatedAt > WorkspaceAgentEditorSnapshotTtlMs) return []
+
+    if (sourceId === 'workspace.editor-focus') return [
+        { sourceId, key: 'editor-focus', text: `编辑器焦点：${snap.relativePath}` },
+      ]
 
     const sel = snap.selection
-    const selText =
-      sel && isNumber(sel.startLine) && isNumber(sel.endLine)
-        ? ` 第 ${sel.startLine}-${sel.endLine} 行${
-            isNumber(sel.startColumn) && isNumber(sel.endColumn)
-              ? `（第 ${sel.startColumn}-${sel.endColumn} 列）。`
-              : '。'}`
-          : ''
-    return (
-      `工作台编辑器焦点：${snap.relativePath}。${selText} ` +
-      `需要文件内容时，优先使用 ws_read 读取该区域附近的有界窗口。`
-    )
-  }
-
-  /** 生成人可读的文件触碰提示，调用方需要先取出待消费记录。 */
-  public buildFilesystemHint(paths: string[]): Nullable<string> {
-    if (paths.isEmpty) return null
-    const preview = paths.slice(0, 24)
-    const extra = paths.length > preview.length ? `（另有 ${paths.length - preview.length} 项）` : ''
-    return (
-      `检测到这些路径有文件活动：${preview.join(', ')}${extra}。` +
-      `这些内容可能比旧的 ws_read 快照更新，编辑前请重新读取。`
-    )
+    if (!sel || sel.startLine === undefined) return []
+    return [
+      {
+        sourceId,
+        key: 'editor-selection',
+        text: `编辑器选区：${snap.relativePath} 第 ${sel.startLine}-${sel.endLine} 行`,
+      },
+    ]
   }
 
   /** 清空所有会话触碰记录和编辑器快照。 */
   public clear(): void {
     this.touchesByWorkspaceSignalKey.clear()
     this.editorSnapshots.clear()
+    this.lastEditorRootBySession.clear()
   }
 }
 

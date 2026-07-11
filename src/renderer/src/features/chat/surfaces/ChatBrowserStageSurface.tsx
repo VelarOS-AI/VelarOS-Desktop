@@ -32,8 +32,8 @@ import type { ChatBrowserWorkspaceSurfaceModel } from '@hooks/chat/browser/useCh
 import type { useChatPageChromeState } from '@hooks/chat/browser/useChatPageChromeState'
 import { useMemoizedFn } from '@hooks/generic'
 import { StyleUtils } from '@utils/style/style.utils'
-import { computeChatBrowserWindowLayout } from '@/features/chat/surfaces/computeChatBrowserWindowLayout'
 import { ChatWorkspaceStageTopBarControlsId } from '@/features/chat/surfaces/chatTopBarControlsHost'
+import { computeChatBrowserWindowLayout } from '@/features/chat/surfaces/computeChatBrowserWindowLayout'
 
 import chatWindowStyles from '@/styles/components/chat/ChatWindow.module.css'
 import workspaceStageStyles from '@/styles/features/chat/ChatWorkspaceStageChrome.module.css'
@@ -65,6 +65,11 @@ const LazyBrowserHeaderControls = lazy(async () =>
 const LazyBrowserWorkspaceArtifactsPanel = lazy(async () =>
   import('@components/chat/browser/panels/BrowserWorkspaceArtifactsPanel').then((module) => ({
     default: module.BrowserWorkspaceArtifactsPanel,
+  }))
+)
+const LazyBrowserUserScriptsPanel = lazy(async () =>
+  import('@components/chat/browser/panels/BrowserUserScriptsPanel').then((module) => ({
+    default: module.BrowserUserScriptsPanel,
   }))
 )
 const LazyBrowserLinkedChatPane = lazy(async () =>
@@ -100,6 +105,8 @@ interface ChatBrowserStageSurfaceProps {
   onDebugOpenChange?: (open: boolean) => void
   onExitBrowserWorkspace?: () => Promise<void> | void
   onOpenBrowserHome?: () => void
+  onRequestedBrowserWorkspacePathConsumed?: () => void
+  requestedBrowserWorkspacePath?: LooseOptional<string>
   sidePaneOverride?: ReactNode
   sidePaneOverrideClassName?: string
   sidePaneOverrideStyle?: CSSProperties
@@ -120,13 +127,17 @@ export function ChatBrowserStageSurface({
   onDebugOpenChange,
   onExitBrowserWorkspace,
   onOpenBrowserHome,
+  onRequestedBrowserWorkspacePathConsumed,
+  requestedBrowserWorkspacePath = null,
   sidePaneOverride,
   sidePaneOverrideClassName,
   sidePaneOverrideStyle,
 }: ChatBrowserStageSurfaceProps): ReactElement {
   const { isBrowserLayoutActive } = browserSurface
   const { debugFeaturesEnabled } = useRendererPreferences()
-  const [artifactsPanelOpen, setArtifactsPanelOpen] = useState(false)
+  const [activeBrowserPanel, setActiveBrowserPanel] = useState<
+    Nullable<'artifacts' | 'user-scripts'>
+  >(null)
   const [browserSideChatOpen, setBrowserSideChatOpen] = useState(true)
   const [browserSidePaneOverrideOpen, setBrowserSidePaneOverrideOpen] = useState(true)
   const [browserSideChatWidth, setBrowserSideChatWidth] = useState(DefaultBrowserSideChatWidth)
@@ -144,11 +155,13 @@ export function ChatBrowserStageSurface({
     isBrowserLayoutActive,
   })
   const hasBrowserSidePaneOverride = !!sidePaneOverride
+  const artifactsPanelOpen = activeBrowserPanel === 'artifacts'
+  const userScriptsPanelOpen = activeBrowserPanel === 'user-scripts'
   const showBrowserSidePaneOverride =
     hasBrowserSidePaneOverride && browserSidePaneOverrideOpen
   const showBrowserSidePane = layout.showBrowserSidePane && browserSideChatOpen
   const shouldFitBrowserViewportWidth =
-    artifactsPanelOpen || (!debugPane && (showBrowserSidePaneOverride || showBrowserSidePane))
+    !!activeBrowserPanel || (!debugPane && (showBrowserSidePaneOverride || showBrowserSidePane))
 
   useEffect(() => {
     browserSideChatWidthRef.current = browserSideChatWidth
@@ -231,6 +244,12 @@ export function ChatBrowserStageSurface({
     setBrowserSidePaneOverrideOpen(true)
   }, [hasBrowserSidePaneOverride])
 
+  useEffect(() => {
+    if (isBrowserLayoutActive && requestedBrowserWorkspacePath?.trim()) {
+      setActiveBrowserPanel('artifacts')
+    }
+  }, [isBrowserLayoutActive, requestedBrowserWorkspacePath])
+
   const topBarControls = optionalWhenLazy(isBrowserLayoutActive, () => (
     <div className={workspaceStageStyles.workspaceStageControls}>
       <IconButton
@@ -284,7 +303,15 @@ export function ChatBrowserStageSurface({
         onOpenBrowserHome={handleOpenBrowserHome}
         onExitBrowserWorkspace={onExitBrowserWorkspace}
         artifactsPanelOpen={artifactsPanelOpen}
-        onToggleArtifactsPanel={() => setArtifactsPanelOpen((previous) => !previous)}
+        onToggleArtifactsPanel={() =>
+          setActiveBrowserPanel((previous) => (previous === 'artifacts' ? null : 'artifacts'))
+        }
+        userScriptsPanelOpen={userScriptsPanelOpen}
+        onToggleUserScriptsPanel={() =>
+          setActiveBrowserPanel((previous) =>
+            previous === 'user-scripts' ? null : 'user-scripts'
+          )
+        }
         trailingActions={browserHeaderTrailingActions}
       />
     </Suspense>
@@ -303,12 +330,26 @@ export function ChatBrowserStageSurface({
       />
       {isBrowserLayoutActive && (
         <Suspense fallback={null}>
-          <LazyBrowserWorkspaceArtifactsPanel
-            sessionId={sessionId}
-            isOpen={artifactsPanelOpen}
-            onClose={() => setArtifactsPanelOpen(false)}
-            onDryRunRecipe={onDryRunRecipe}
-          />
+          {artifactsPanelOpen && (
+            <LazyBrowserWorkspaceArtifactsPanel
+              sessionId={sessionId}
+              isOpen
+              onClose={() => setActiveBrowserPanel(null)}
+              onDryRunRecipe={onDryRunRecipe}
+              requestedPath={requestedBrowserWorkspacePath}
+              onRequestedPathConsumed={onRequestedBrowserWorkspacePathConsumed}
+            />
+          )}
+          {userScriptsPanelOpen && (
+            <LazyBrowserUserScriptsPanel
+              sessionId={sessionId}
+              currentUrl={toNullable(
+                browserSurface.stage.addressUrl ?? browserSurface.browserContext?.url
+              )}
+              isOpen
+              onClose={() => setActiveBrowserPanel(null)}
+            />
+          )}
         </Suspense>
       )}
     </div>

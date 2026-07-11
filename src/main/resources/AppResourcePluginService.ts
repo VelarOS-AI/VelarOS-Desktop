@@ -26,6 +26,10 @@ import {
   type CodeGraphLaunchSpec,
 } from '../codeIntelligence/codegraph/CodeGraphBinaryResolver'
 import { storagePathService } from '../storage/core/PathService'
+import {
+  whisperRuntimeResolver,
+  type WhisperRuntimeSpec,
+} from '../storage/speech/WhisperRuntimeResolver'
 
 interface AppResourceResolver<T> {
   resolve(): Nullable<T>
@@ -38,6 +42,7 @@ interface AppResourcePluginServiceDependencies {
   markItDownResolver?: AppResourceResolver<MarkItDownLaunchSpec>
   cloakBrowserResolver?: CloakBrowserRuntimeProvider & AppResourceResolver<CloakBrowserRuntimeSpec>
   computerUseResolver?: AppResourceResolver<ComputerHelperLaunchSpec>
+  whisperResolver?: AppResourceResolver<WhisperRuntimeSpec>
   /** 用户停用集（来源：持久化配置）。 */
   disabledPlugins?: () => readonly AppResourcePluginId[]
   /** 安装进行中/失败状态（来源：AppResourcePluginInstaller）。 */
@@ -94,6 +99,15 @@ const PluginDescriptors: Record<AppResourcePluginId, AppResourcePluginDescriptor
     // 无兜底：未安装 = 桌面控制整体不可用（由权限网关引导安装）。
     missingReason: 'computeruse-resource-missing',
   },
+  whisper: {
+    id: 'whisper',
+    category: 'speech',
+    upstreamUrl: 'https://github.com/ggml-org/whisper.cpp',
+    enhancedCapabilities: ['local-speech-to-text'],
+    fallbackCapability: 'chromium-web-speech',
+    fallbackReason: 'chromium-web-speech',
+    missingReason: 'whisper-resource-missing',
+  },
 }
 
 /**
@@ -107,6 +121,7 @@ class AppResourcePluginService {
   private readonly markItDownResolver: AppResourceResolver<MarkItDownLaunchSpec>
   private readonly cloakBrowserResolver: AppResourceResolver<CloakBrowserRuntimeSpec>
   private readonly computerUseResolver: AppResourceResolver<ComputerHelperLaunchSpec>
+  private readonly whisperResolver: AppResourceResolver<WhisperRuntimeSpec>
   private readonly disabledPlugins: () => readonly AppResourcePluginId[]
   private readonly installState: (id: AppResourcePluginId) => Nullable<AppResourcePluginInstallState>
   private readonly userInstallRoot: () => string
@@ -117,6 +132,7 @@ class AppResourcePluginService {
     this.markItDownResolver = dependencies.markItDownResolver ?? markItDownBinaryResolver
     this.cloakBrowserResolver = dependencies.cloakBrowserResolver ?? cloakBrowserRuntimeResolver
     this.computerUseResolver = dependencies.computerUseResolver ?? computerHelperResolver
+    this.whisperResolver = dependencies.whisperResolver ?? whisperRuntimeResolver
     this.disabledPlugins = dependencies.disabledPlugins ?? (() => [])
     this.installState = dependencies.installState ?? (() => null)
     this.userInstallRoot =
@@ -140,6 +156,7 @@ class AppResourcePluginService {
           this.resolvePhysical(this.computerUseResolver),
           toComputerUseRuntime
         ),
+        this.describePlugin('whisper', this.resolvePhysical(this.whisperResolver), toWhisperRuntime),
       ],
     }
   }
@@ -240,6 +257,14 @@ function toComputerUseRuntime(spec: ComputerHelperLaunchSpec): AppResourcePlugin
   return {
     packageRoot: spec.packageRoot,
     command: spec.pythonCommand,
+    version: spec.version,
+  }
+}
+
+function toWhisperRuntime(spec: WhisperRuntimeSpec): AppResourcePluginRuntime {
+  return {
+    packageRoot: spec.packageRoot,
+    command: spec.command,
     version: spec.version,
   }
 }

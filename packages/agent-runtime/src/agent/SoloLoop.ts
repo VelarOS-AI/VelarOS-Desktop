@@ -53,7 +53,6 @@ import {
   type AgentLoopToolRegistry,
   type SemanticHistorySummarizeFn,
 } from './LoopHistory'
-import { renderBrowserUserActivityNote } from './prompt'
 import type { PromptStatePreparedToolCategories } from './PromptState'
 import type { AgentRoleResolution } from './RoleTypes'
 import { refreshSoloCodingSignalsForTurn } from './SoloCodingSignalsRefresher'
@@ -281,13 +280,14 @@ interface ExecuteSoloModeStreamLoopArgs<
   /** 读取并移除运行中用户引导；有结果时作为下一轮 user message 追加到 history。 */
   consumeGuidance?: () => Nullable<ModelMessage> | Promise<Nullable<ModelMessage>>
   /**
-   * 每轮开头排空「已完成后台任务/子 agent」备注；有结果时作为 user message 追加到 history，
-   * 让父 agent 在下一轮立刻收到子 agent 完成通知，而不是空转轮询。
+   * 环境回合上下文 mid-run 投递点：每轮开头 peek 本会话新 delta（后台任务完成/失败、
+   * 浏览器手动活动、外部文件变化等），渲染成 user note 追加到 history 并立即提交 cursor。
+   * 与 pre-send chips 共享同一 cursor——事件到模型恰好一次，走时间上先到的投递点。
    */
-  drainCompletedBackgroundNote?: () => Nullable<string>
+  consumeTurnContextNote?: () => Nullable<string>
   /**
    * 隐式等待：模型想收尾时，若本会话还有后台子 agent 在跑，则阻塞等它们完成（返回 true），
-   * 不让对话结束；没有在跑的则返回 false 正常收尾。配合 drainCompletedBackgroundNote 形成
+   * 不让对话结束；没有在跑的则返回 false 正常收尾。配合 consumeTurnContextNote 形成
    * 「派发 async → 父继续/等待 → 子完成注入结果 → 父收口」的闭环。
    */
   awaitPendingBackgroundJobs?: () => Promise<boolean>
@@ -443,28 +443,13 @@ class SoloStreamLoop<
         log: this.log,
       })
 
-      // 子 agent / 后台任务完成通知：每轮开头排空已完成备注，作为 user 消息注入历史，让父 agent
-      // 在下一轮立刻收到子 agent 完成（不必空转轮询 read_background_job_output）。
-      const completedBackgroundNote = args.drainCompletedBackgroundNote?.()
-      if (completedBackgroundNote) {
-        args.history.push({ role: 'user', content: completedBackgroundNote })
-        this.log.info('background completion note injected at turn start', { turn })
-      }
-
-      // 用户浏览器手动活动：每轮开头消费摘要并追加 user note（append-only，
-      // 不进 dynamic system 层，保护历史前缀缓存）。防御式访问：部分调用方注入精简 toolContext。
-      const browserUserActivitySummary = args.toolContext.isBrowserModeActive?.()
-        ? toNullable(args.toolContext.browser?.consumeUserActivitySummary?.())
-        : null
-      if (browserUserActivitySummary) {
-        args.history.push({
-          role: 'user',
-          content: renderBrowserUserActivityNote(browserUserActivitySummary),
-        })
-        this.log.info('browser user activity note injected at turn start', {
-          turn,
-          itemCount: browserUserActivitySummary.itemCount,
-        })
+      // 环境回合上下文（统一 mid-run 投递点）：后台任务完成/失败、浏览器手动活动、
+      // 外部文件变化等新 delta 渲染成 user note 追加（append-only，不进 dynamic system 层，
+      // 保护历史前缀缓存），并已在闭包内提交 cursor——与 pre-send chips 恰好一次不重复。
+      const turnContextNote = args.consumeTurnContextNote?.()
+      if (turnContextNote) {
+        args.history.push({ role: 'user', content: turnContextNote })
+        this.log.info('turn context note injected at turn start', { turn })
       }
 
       const windDown = runSoloTurnWindDown({
@@ -811,7 +796,7 @@ class SoloStreamLoop<
           await recordSoloGoalBlockedTerminal(args.toolContext)
         }
         // 隐式等待：模型想收尾，但本会话还有后台子 agent 在跑 → 不结束对话，阻塞等它们完成再继续。
-        // 下一轮 turn-start 由 drainCompletedBackgroundNote 把完成结果注入历史，模型据此续作/收口。
+        // 下一轮 turn-start 由 consumeTurnContextNote 把完成结果注入历史，模型据此续作/收口。
         if (finishingGate.status === 'completed' && args.awaitPendingBackgroundJobs) {
           const waitedForPending = await args.awaitPendingBackgroundJobs()
           if (waitedForPending) {

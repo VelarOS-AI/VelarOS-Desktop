@@ -70,8 +70,8 @@ import { WorkspaceCrewCoordinator } from './WorkspaceCrewCoordinator'
 interface AgentRunnerConfig extends AgentConfig {
   /** Coordinator 预解析出的单次执行 surface，进入 loop 前会被消费并移出通用 AgentConfig。 */
   surfaceProfile?: AgentSurfaceProfile
-  /** 每轮开头排空已完成后台任务/子 agent 备注（返回合并文案或 null），由循环注入历史。 */
-  drainCompletedBackgroundNote?: () => Nullable<string>
+  /** 环境回合上下文 mid-run 投递：每轮开头 peek+提交 delta note（返回文案或 null），由循环注入历史。 */
+  consumeTurnContextNote?: () => Nullable<string>
   /** 隐式等待：收尾前若仍有后台子 agent 在跑则阻塞等待（返回 true），不让对话结束。 */
   awaitPendingBackgroundJobs?: () => Promise<boolean>
   /** 读取当前 renderer session 拥有的内核后台 job 输出。 */
@@ -322,6 +322,7 @@ class AgentRunner {
       })
       const surfaceProfile =
         resolvedSurfaceProfile ?? this.resolveAgentSurfaceProfile(runtimeConfig)
+      this.workspaceRootService.bindCurrentAgentSurface(surfaceProfile.id)
       const loopConfig: AgentRunnerConfig = {
         ...runtimeConfig,
         sessionId,
@@ -545,7 +546,7 @@ class AgentRunner {
             ),
             events,
             consumeGuidance: options.consumeGuidance,
-            drainCompletedBackgroundNote: loopConfig.drainCompletedBackgroundNote,
+            consumeTurnContextNote: loopConfig.consumeTurnContextNote,
             awaitPendingBackgroundJobs: loopConfig.awaitPendingBackgroundJobs,
           })
         const loopResult = workspaceSandbox

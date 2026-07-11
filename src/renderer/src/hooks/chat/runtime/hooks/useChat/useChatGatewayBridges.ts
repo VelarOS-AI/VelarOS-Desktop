@@ -26,12 +26,17 @@ import {
 import { getChatStreamScopeId } from '@hooks/chat/runtime/models/chatStreamingStore'
 import type { ChatFolder, ChatSession, ChatState } from '@hooks/chat/runtime/models/chatTypes'
 import { useMemoizedFn } from '@hooks/generic'
+import { prepareWorkspaceForOutboundMessage } from '@hooks/workspace/sessionWorkspace/chatSessionWorkspaceBridge'
 import { rendererIpc } from '@/ipc'
 
 import {
   applyExecutionFailureToSession,
   applyOptimisticUserMessageToSession,
 } from '../../../state/session/chatExecutionActions'
+import {
+  saveFolderRegistryToDisk,
+  saveSessionToDisk,
+} from '../../../state/session/chatSessionDiskIO'
 import {
   createFolder,
   createSession,
@@ -74,6 +79,7 @@ interface UseChatGatewayBridgesOptions {
   markSessionStreaming: (streamScopeId: string, streaming: boolean) => void
   setPendingClientRequest: (streamScopeId: string, request: Nullable<SerializedMessage[]>) => void
   discardSessionStreamState: (streamScopeId: string) => void
+  ensureSessionWorkspacePayloadsHydrated: (sessionId: string) => Promise<void>
 }
 
 export function useChatGatewayBridges({
@@ -82,6 +88,7 @@ export function useChatGatewayBridges({
   markSessionStreaming,
   setPendingClientRequest,
   discardSessionStreamState,
+  ensureSessionWorkspacePayloadsHydrated,
 }: UseChatGatewayBridgesOptions): void {
   const isDiskSessionHydrated = useChatStore((state) => state.diskSessionHydrated)
 
@@ -127,6 +134,7 @@ export function useChatGatewayBridges({
                       ...folder,
                       memberSessionIds: [...folder.memberSessionIds, session.id],
                       activeMemberSessionId: session.id,
+                      updatedAt: Date.now(),
                     }
                   : folder
               ),
@@ -135,6 +143,10 @@ export function useChatGatewayBridges({
             existingFolder
           )
         )
+        // hook 寻址读磁盘：新成员与注册表指针立即落盘，避免紧随其后的
+        // follow/send --project-root 解析到陈旧成员。
+        saveSessionToDisk(session)
+        saveFolderRegistryToDisk(getChatState())
         targetSession = session
       } else {
         const folder = createFolder({
@@ -156,6 +168,7 @@ export function useChatGatewayBridges({
           ...folder,
           memberSessionIds: [session.id],
           activeMemberSessionId: session.id,
+          updatedAt: Date.now(),
         }
         setChatState((prev) =>
           activateHookTargetFolder(
@@ -167,6 +180,8 @@ export function useChatGatewayBridges({
             seededFolder
           )
         )
+        saveSessionToDisk(session)
+        saveFolderRegistryToDisk(getChatState())
         targetSession = session
       }
     }
@@ -200,31 +215,43 @@ export function useChatGatewayBridges({
     // 外部 hook 可像 UI composer 一样覆盖本次发送的运行参数；省略字段回落上下文默认。
     const config = event.config ?? {}
     const isSystemSpace = targetSession.space === 'system'
-    void rendererIpc.chat
-      .sendChat({
+    const sessionForSend = targetSession
+    void (async () => {
+      // 与 UI 发送路径一致：先把工作区上下文同步到 main（project root 注册 /
+      // browser 站点绑定 / system 同步）。hook 会话缺这一步时 main 侧无工作区——
+      // 浏览器常驻工具集、browser mode、fs watcher 的 root 门控全部失效。
+      await prepareWorkspaceForOutboundMessage(memberId, {
+        ensureWorkspacePayloadsHydrated: ensureSessionWorkspacePayloadsHydrated,
+        activeWorkspaceContextRootPath:
+          event.workspaceRoot?.trim() || sessionForSend.rootPath,
+        activeWorkspaceContextBrowserSiteUrl: sessionForSend.browserSiteUrl,
+        activeWorkspaceContextSpace: sessionForSend.space,
+        workspaceRootApi: rendererIpc.workspace,
+      })
+      await rendererIpc.chat.sendChat({
         sessionId: memberId,
-        workspaceRoot: event.workspaceRoot?.trim() || targetSession.rootPath || undefined,
+        workspaceRoot: event.workspaceRoot?.trim() || sessionForSend.rootPath || undefined,
         messages: requestPayload,
         locale,
-        space: targetSession.space,
+        space: sessionForSend.space,
         pureChatMode: config.pureChatMode,
-        goalMode: isSystemSpace ? false : config.goalMode ?? targetSession.goalMode,
-        provider: config.provider || targetSession.selectedProvider || undefined,
-        model: config.model?.trim() || targetSession.selectedModel || undefined,
+        goalMode: isSystemSpace ? false : config.goalMode ?? sessionForSend.goalMode,
+        provider: config.provider || sessionForSend.selectedProvider || undefined,
+        model: config.model?.trim() || sessionForSend.selectedModel || undefined,
         runProfile: config.runProfile,
         reasoningLevel: config.reasoningLevel,
         promptFeatures: config.promptFeatures,
       })
-      .catch((error) => {
-        const message = AppError.getMessage(error)
-        log.error('hook send task failed', { error, sessionId: memberId })
-        setPendingClientRequest(streamScopeId, null)
-        markSessionStreaming(streamScopeId, false)
-        discardSessionStreamState(streamScopeId)
-        updateChatSession(memberId, (session) =>
-          applyExecutionFailureToSession(session, message)
-        )
-      })
+    })().catch((error) => {
+      const message = AppError.getMessage(error)
+      log.error('hook send task failed', { error, sessionId: memberId })
+      setPendingClientRequest(streamScopeId, null)
+      markSessionStreaming(streamScopeId, false)
+      discardSessionStreamState(streamScopeId)
+      updateChatSession(memberId, (session) =>
+        applyExecutionFailureToSession(session, message)
+      )
+    })
   })
 
   /** hook provide_guidance:把引导消息落进目标会话页(内核 steer 由主进程完成,这里只管可见+持久化)。 */
@@ -257,7 +284,11 @@ export function useChatGatewayBridges({
   useEffect(() => {
     if (!isDiskSessionHydrated) return
 
-    return rendererIpc.chat.onHookSendTask(handleHookSendTask)
+    const unsubscribe = rendererIpc.chat.onHookSendTask(handleHookSendTask)
+    // 订阅挂上后上报就绪：主进程新开 Workbench 窗口投递 hook 任务前会等待该信号，
+    // 避免事件早于水合到达被静默丢弃。
+    void rendererIpc.chat.hookBridgeReady().catch(() => undefined)
+    return unsubscribe
   }, [handleHookSendTask, isDiskSessionHydrated])
 
   useEffect(() => {

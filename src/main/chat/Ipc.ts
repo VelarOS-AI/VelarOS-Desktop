@@ -38,6 +38,7 @@ import type {
   ChatStreamSnapshotRequest,
   ChatSummarizeForHandoffRequest,
   ChatTranslateThinkingRequest,
+  ChatTurnContextPeekRequest,
   ChatUpdateGoalLifecycleRequest,
   ChatWorkspaceCrewBrowserPreviewRequest,
   ChatWorkspaceCrewDebugSnapshotRequest,
@@ -56,6 +57,7 @@ import type {
 } from '@velaros/core/types'
 import { IpcChannel } from '@velaros/ipc'
 
+import { velarHookBridgeReady } from '../hooks/VelarHookBridgeReady'
 import { IpcEndpoint } from '../ipc/Base'
 
 import type { ChatService } from './Service'
@@ -133,6 +135,19 @@ class ChatIpc extends IpcEndpoint {
       IpcChannel.Chat_CompactContext,
       (_event, payload: ChatCompactContextRequest) => this.chatService.handleCompactContext(payload)
     )
+
+    this.handleRaw(
+      IpcChannel.Chat_TurnContextPeek,
+      (_event, payload: ChatTurnContextPeekRequest) =>
+        this.chatService.handleTurnContextPeek(payload)
+    )
+
+    // hook 桥就绪上报：主进程据此决定何时可以向该窗口投递 Chat_HookSendTask。
+    this.handleRaw(IpcChannel.Chat_HookBridgeReady, (event): void => {
+      const webContentsId = event.sender.id
+      velarHookBridgeReady.markReady(webContentsId)
+      event.sender.once('destroyed', () => velarHookBridgeReady.forget(webContentsId))
+    })
 
     this.handleRaw(
       IpcChannel.Chat_GetStreamSnapshots,

@@ -28,6 +28,7 @@ import type {
 } from './execution'
 import type { VelarHookSendTaskConfig } from './hooks'
 import type { RunProfileSelectionId } from './runProfile'
+import type { ChatMessageTurnContext, ContextDeltaReceipt } from './turnContext'
 import type {
   MemorySaveCardBlock,
   ScheduledTaskProposalBlock,
@@ -66,6 +67,7 @@ export * from './system'
 export * from './systemTool'
 export * from './team'
 export * from './tool'
+export * from './turnContext'
 export * from './workbench'
 export * from './workspace'
 
@@ -215,6 +217,8 @@ export interface ChatMessage {
   attachments?: ChatAttachmentMeta[]
   /** 用户在浏览器拾取模式中选择的页面元素，仅用于前端展示与会话恢复。 */
   browserElementSelections?: BrowserElementSelection[]
+  /** 发送时冻结的环境回合上下文（receipt + 气泡 chips）；仅用户消息。 */
+  turnContext?: ChatMessageTurnContext
   serialized?: SerializedMessage
   /** 用户原始 serialized payload 已移到隐藏系统工作区文件中 */
   serializedStoredInWorkspace?: boolean
@@ -277,6 +281,8 @@ export interface ChatSendRequest {
   toolSurfaceProfile?: ToolSurfaceProfileId
   agentSurfaceId?: LooseOptional<AgentSurfaceId>
   developerContext?: LooseOptional<AgentDeveloperContext>
+  /** 本次发送冻结的环境回合上下文回执；main 在 accept 后据此推进 cursor。 */
+  turnContextReceipt?: LooseOptional<ContextDeltaReceipt>
 }
 
 export interface ExecutionProvideGuidanceRequest {

@@ -53,6 +53,35 @@ export function createWorkbenchProject(rootPath: string, now = Date.now()): Work
   }
 }
 
+/**
+ * 程序化入口（hook 发起的 workbench 任务）：确保项目根已正式注册进项目工作区。
+ * 已存在按根路径复用；不存在则创建并落盘（更新 lastOpenedAt），返回注册后的项目记录。
+ */
+export function ensureWorkbenchProjectRegistered(
+  rootPath: string,
+  storage?: StorageLike,
+  now = Date.now()
+): WorkbenchProject {
+  const normalizedRootPath = normalizeWorkbenchProjectRootPath(rootPath)
+  const projects = readWorkbenchProjects(storage)
+  const existing = projects.find(
+    (project) => normalizeWorkbenchProjectRootPath(project.rootPath) === normalizedRootPath
+  )
+
+  if (existing) {
+    const opened = { ...existing, lastOpenedAt: now }
+    saveWorkbenchProjects(
+      projects.map((project) => (project.id === existing.id ? opened : project)),
+      storage
+    )
+    return opened
+  }
+
+  const created = { ...createWorkbenchProject(normalizedRootPath, now), lastOpenedAt: now }
+  saveWorkbenchProjects([created, ...projects], storage)
+  return created
+}
+
 export function createTransientWorkbenchProject(
   rootPath: string,
   now = Date.now()

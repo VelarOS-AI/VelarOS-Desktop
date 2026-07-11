@@ -1,4 +1,4 @@
-import { lstat, mkdir, readdir, readFile, realpath, stat, writeFile } from 'node:fs/promises'
+import { lstat, mkdir, readdir, readFile, realpath, stat, unlink, writeFile } from 'node:fs/promises'
 import { dirname, isAbsolute, resolve } from 'node:path'
 
 import { AppError } from '@velaros/core/error'
@@ -155,6 +155,36 @@ class BrowserWorkspaceFileAccess {
     }
   }
 
+  /** 同时接受相对路径和当前站点根内的绝对路径，供 Host 预览已有 browser artifact。 */
+  public async readWorkspacePath(
+    path: string,
+    startLine?: number,
+    endLine?: number,
+    maxChars?: number
+  ): Promise<WorkspaceReadFileResult> {
+    if (!isAbsolute(path)) return this.readFile(path, startLine, endLine, maxChars)
+
+    const root = await this.ensureRoot()
+    if (!getRelativePathInsideRoot(this.workspaceRoot, resolve(path))) {
+      throw new AppError('PERMISSION', '只能预览当前网站浏览器工作区内的文件。', undefined, {
+        path,
+      })
+    }
+    const existing = await realpath(path).catch((error: any) => {
+      if (isMissingFileError(error)) {
+        throw new AppError('NOT_FOUND', '找不到浏览器工作区文件。', error, { path })
+      }
+      throw error
+    })
+    const relativePath = getRelativePathInsideRoot(root, existing)
+    if (!relativePath) {
+      throw new AppError('PERMISSION', '只能读取当前网站浏览器工作区内的文件。', undefined, {
+        path,
+      })
+    }
+    return this.readFile(relativePath, startLine, endLine, maxChars)
+  }
+
   public async writeBinaryFile(
     path: string,
     content: Buffer,
@@ -203,6 +233,22 @@ class BrowserWorkspaceFileAccess {
       created: isNull(existing),
       changed: existing !== content,
     }
+  }
+
+  /** 删除工作区内的普通文件；拒绝目录、符号链接与越界路径。 */
+  public async deleteFile(path: string): Promise<{ path: string; deleted: boolean }> {
+    const target = await this.resolveExistingPath(path)
+    const existing = await lstat(target.path).catch((error: any) => {
+      if (isMissingFileError(error)) return null
+      throw error
+    })
+    if (!existing) return { path: target.path, deleted: false }
+    if (!existing.isFile() || existing.isSymbolicLink()) {
+      throw new AppError('VALIDATION', '浏览器工作区只能删除普通文件。', undefined, { path })
+    }
+
+    await unlink(target.path)
+    return { path: target.path, deleted: true }
   }
 
   private async resolveExistingPath(path: string): Promise<BrowserWorkspaceResolvedPath> {

@@ -1824,6 +1824,7 @@
 }
 
 .gitCommitDiffPreview .gitDiffLines {
+  height: 260px;
   max-height: 260px;
 }
 
@@ -1847,6 +1848,7 @@
 
 .gitWorkingTreeView .gitDiffLines {
   flex: 1;
+  height: auto;
   max-height: none;
 }
 
@@ -2316,6 +2318,10 @@
   background: var(--workbench-active);
 }
 
+.commitFileRow[data-selected='true']:not([data-active='true']) {
+  background: var(--workbench-selection-inactive);
+}
+
 .commitListPane:not(:focus-within) .commitFileRow[data-active='true'] {
   background: var(--workbench-selection-inactive);
 }
@@ -2495,37 +2501,9 @@
 }
 
 .gitDiffLines {
-  @apply min-w-0 overflow-auto;
+  @apply flex min-h-0 min-w-0 flex-col overflow-hidden;
+  height: min(340px, 45vh);
   max-height: 340px;
-  scrollbar-width: thin;
-}
-
-.gitDiffLine {
-  @apply m-0 whitespace-pre px-2 font-mono;
-  min-width: max-content;
-  color: var(--status-blue-strong);
-  font-size: 11px;
-  line-height: 1.55;
-}
-
-.gitDiffLine[data-kind='meta'] {
-  color: var(--status-blue);
-  background: var(--background-panel);
-}
-
-.gitDiffLine[data-kind='hunk'] {
-  color: var(--status-blue-contrast);
-  background: var(--status-blue-surface);
-}
-
-.gitDiffLine[data-kind='addition'] {
-  color: var(--status-green);
-  background: var(--status-green-soft);
-}
-
-.gitDiffLine[data-kind='deletion'] {
-  color: var(--status-red);
-  background: var(--status-red-soft);
 }
 
 .statusBar {
@@ -3324,15 +3302,25 @@ button.statusBarItem:hover {
   font-size: 12px;
 }
 
-.treeContextMenu {
+.workbenchContextMenu {
   @apply fixed z-50 flex flex-col border bg-card shadow-lg;
-  width: 196px;
+  width: 208px;
   padding: 5px;
   border-color: var(--workbench-border);
   border-radius: var(--workbench-radius-lg);
 }
 
-.treeContextMenu button {
+.workbenchContextMenuItemShell {
+  @apply flex flex-col;
+}
+
+.workbenchContextMenuSeparator {
+  height: 1px;
+  margin: 4px 3px;
+  background: var(--workbench-border);
+}
+
+.workbenchContextMenuItem {
   @apply flex w-full items-center gap-2 border-0 bg-transparent text-left text-foreground;
   min-height: 30px;
   padding-inline: 8px;
@@ -3340,16 +3328,24 @@ button.statusBarItem:hover {
   font-size: 12px;
 }
 
-.treeContextMenu button:hover {
+.workbenchContextMenuItem:hover,
+.workbenchContextMenuItem:focus-visible {
+  outline: none;
   background: var(--workbench-hover);
 }
 
-.treeContextMenu button:disabled {
+.workbenchContextMenuItem:disabled {
   opacity: 0.55;
 }
 
-.treeContextMenuDanger {
-  color: var(--status-red) !important;
+.workbenchContextMenuIcon {
+  @apply flex shrink-0 items-center justify-center text-muted-foreground;
+  width: 16px;
+  height: 16px;
+}
+
+.workbenchContextMenuLabel {
+  @apply min-w-0 flex-1 truncate;
 }
 
 .treeOptionsMenu {
@@ -3625,7 +3621,7 @@ button.statusBarItem:hover {
 }
 
 .diffEditorScroll {
-  @apply min-h-0 flex-1;
+  @apply flex min-h-0 flex-1 flex-col overflow-hidden;
 }
 
 .diffViewerPanel {
@@ -3655,22 +3651,24 @@ button.statusBarItem:hover {
   @apply min-w-0 truncate font-normal text-muted-foreground;
 }
 
-.diffViewerControls {
+.diffViewerSummaryGroup {
   @apply flex shrink-0 items-center gap-1;
 }
 
-.diffViewerControls span,
-.diffViewerControls [data-slot='text'] {
-  @apply border bg-card text-muted-foreground;
-  padding: 3px 8px;
-  border-color: var(--workbench-border);
-  border-radius: var(--workbench-radius);
-  font-size: 11.5px;
+.diffViewerNav {
+  @apply flex shrink-0 items-center gap-0.5;
+}
+
+.diffViewerNav [data-slot='button'] {
+  color: var(--muted-foreground);
+}
+
+.diffViewerNav [data-slot='button']:hover:not(:disabled) {
+  color: var(--foreground);
 }
 
 .diffViewerSummary {
-  @apply m-0 shrink-0 text-right text-foreground;
-  min-width: 120px;
+  @apply m-0 shrink-0 text-foreground;
   font-size: 12px;
 }
 
@@ -3964,94 +3962,14 @@ button.statusBarItem:hover {
   color: var(--workbench-text);
 }
 
-.diffUnifiedRows {
-  min-width: max-content;
-  padding-block: 6px;
-  --diff-line-number-width: 46px;
-  --diff-code-min-width: 720px;
+.workbenchUnifiedDiffViewer {
+  @apply flex min-h-0 min-w-0 flex-1 overflow-hidden;
+  background: var(--workbench-editor-bg, var(--card));
 }
 
-.gitDiffLines .diffUnifiedRows {
-  --diff-line-number-width: 36px;
-  --diff-code-min-width: 360px;
-  padding-block: 5px;
-}
-
-.diffUnifiedRow {
-  @apply grid items-stretch font-mono;
-  grid-template-columns:
-    var(--diff-line-number-width) var(--diff-line-number-width) 22px
-    minmax(var(--diff-code-min-width), 1fr);
-  min-height: 21px;
-  color: var(--foreground);
-  font-size: 12px;
-  line-height: 21px;
-  --diff-row-accent: transparent;
-  box-shadow: inset 3px 0 var(--diff-row-accent);
-}
-
-.diffUnifiedRow[data-kind='addition'] {
-  --diff-row-accent: var(--status-green);
-  background: var(--status-green-soft);
-}
-
-.diffUnifiedRow[data-kind='deletion'] {
-  --diff-row-accent: var(--status-red);
-  background: var(--status-red-soft);
-}
-
-.diffUnifiedRow[data-kind='hunk'] {
-  --diff-row-accent: var(--status-blue-muted);
-  background: var(--status-blue-surface);
-  color: var(--status-blue-contrast);
-}
-
-.diffUnifiedRow[data-kind='meta'] {
-  --diff-row-accent: var(--border);
-  background: var(--background-panel);
-  color: var(--foreground-tertiary);
-}
-
-.diffUnifiedOldLine,
-.diffUnifiedNewLine,
-.diffUnifiedMarker {
-  @apply select-none text-right text-muted-foreground;
-  padding-inline: 6px;
-  border-right: 1px solid var(--surface-subtle);
-}
-
-.diffUnifiedMarker {
-  text-align: center;
-  color: var(--foreground-tertiary);
-}
-
-.diffUnifiedRow[data-kind='addition'] .diffUnifiedMarker,
-.diffUnifiedRow[data-kind='addition'] .diffUnifiedNewLine {
-  color: var(--status-green);
-}
-
-.diffUnifiedRow[data-kind='deletion'] .diffUnifiedMarker,
-.diffUnifiedRow[data-kind='deletion'] .diffUnifiedOldLine {
-  color: var(--status-red);
-}
-
-.diffUnifiedCode {
-  @apply m-0 whitespace-pre;
-  padding-inline: 8px;
-  font: inherit;
-}
-
-/* JetBrains 式行内词级高亮：真正变化的片段比整行底色更重。 */
-.diffUnifiedWord {
-  border-radius: 2px;
-}
-
-.diffUnifiedRow[data-kind='addition'] .diffUnifiedWord {
-  background: color-mix(in oklab, var(--status-green) 32%, transparent);
-}
-
-.diffUnifiedRow[data-kind='deletion'] .diffUnifiedWord {
-  background: color-mix(in oklab, var(--status-red) 30%, transparent);
+.workbenchUnifiedDiffViewer > .editorHistoryCodeViewer {
+  height: 100%;
+  min-width: 0;
 }
 
 .editorTabBar {
@@ -5010,18 +4928,18 @@ button.statusBarItem:hover {
 }
 
 /* ── 语法高亮 diff：左侧 gutter 只有 旧/新 两列行号，增删靠底色、变更词强高亮 ── */
-.editorHistoryDiffCode :global(.cm-diffGutter) {
+.workbenchUnifiedDiffCode :global(.cm-diffGutter) {
   background: var(--workbench-editor-bg, var(--card));
   border-right: 1px solid var(--workbench-border);
 }
 
-.editorHistoryDiffCode :global(.cm-diffGutterCell) {
+.workbenchUnifiedDiffCode :global(.cm-diffGutterCell) {
   display: flex;
   align-items: center;
 }
 
-.editorHistoryDiffCode :global(.cm-diffGutterOld),
-.editorHistoryDiffCode :global(.cm-diffGutterNew) {
+.workbenchUnifiedDiffCode :global(.cm-diffGutterOld),
+.workbenchUnifiedDiffCode :global(.cm-diffGutterNew) {
   display: inline-block;
   min-width: 26px;
   padding-inline: 3px;
@@ -5030,39 +4948,29 @@ button.statusBarItem:hover {
   font-variant-numeric: tabular-nums;
 }
 
-.editorHistoryDiffCode :global(.cm-diffGutterOld) {
+.workbenchUnifiedDiffCode :global(.cm-diffGutterOld) {
   padding-inline-start: 6px;
 }
 
-.editorHistoryDiffCode :global(.cm-diffGutterNew) {
+.workbenchUnifiedDiffCode :global(.cm-diffGutterNew) {
   padding-inline-end: 6px;
 }
 
 /* 让增删底色一直延伸到左侧 gutter 行号区（与代码行同色）。 */
-.editorHistoryDiffCode :global(.cm-diffGutterAdd) {
+.workbenchUnifiedDiffCode :global(.cm-diffGutterAdd) {
   background: var(--status-green-soft);
 }
 
-.editorHistoryDiffCode :global(.cm-diffGutterDel) {
+.workbenchUnifiedDiffCode :global(.cm-diffGutterDel) {
   background: var(--status-red-soft);
 }
 
-.editorHistoryDiffCode :global(.cm-diffLineAdd) {
+.workbenchUnifiedDiffCode :global(.cm-diffLineAdd) {
   background: var(--status-green-soft);
 }
 
-.editorHistoryDiffCode :global(.cm-diffLineDel) {
+.workbenchUnifiedDiffCode :global(.cm-diffLineDel) {
   background: var(--status-red-soft);
-}
-
-.editorHistoryDiffCode :global(.cm-diffLineAdd .cm-diffWordChange) {
-  border-radius: 2px;
-  background: color-mix(in oklab, var(--status-green) 32%, transparent);
-}
-
-.editorHistoryDiffCode :global(.cm-diffLineDel .cm-diffWordChange) {
-  border-radius: 2px;
-  background: color-mix(in oklab, var(--status-red) 30%, transparent);
 }
 
 /* ── 左侧时间线组件 ── */
@@ -7406,7 +7314,7 @@ button.statusBarItem:hover {
 .workbenchShell .editorTabClose,
 .workbenchShell .editorTabListMain,
 .workbenchShell .editorTabListClose,
-.workbenchShell .treeContextMenu button,
+.workbenchShell .workbenchContextMenuItem,
 .workbenchShell .treeOptionsMenu button,
 .workbenchShell .editorTabContextMenu button {
   border: 0;
@@ -7487,7 +7395,7 @@ button.statusBarItem:hover {
   background: transparent;
 }
 
-.workbenchShell .treeContextMenu button,
+.workbenchShell .workbenchContextMenuItem,
 .workbenchShell .treeOptionsMenu button,
 .workbenchShell .editorTabContextMenu button {
   justify-content: flex-start;
@@ -7502,7 +7410,7 @@ button.statusBarItem:hover {
 .workbenchShell .editorTabActionButton[aria-expanded='true'],
 .workbenchShell .editorTabClose:hover,
 .workbenchShell .editorTabListClose:hover,
-.workbenchShell .treeContextMenu button:hover,
+.workbenchShell .workbenchContextMenuItem:hover,
 .workbenchShell .treeOptionsMenu button:hover,
 .workbenchShell .editorTabContextMenu button:hover {
   color: var(--workbench-text);

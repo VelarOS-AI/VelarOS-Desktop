@@ -17,6 +17,8 @@ import type {
   BrowserPageWindowState,
   BrowserRecipeSkeletonPreview,
   BrowserScreenshotArtifact,
+  BrowserUserScriptManageRequest,
+  BrowserUserScriptMutationResult,
   BrowserWorkspaceArtifactKind,
   BrowserWorkspaceArtifactsOverview,
   ChatApplyActiveContextGovernanceRequest,
@@ -53,6 +55,8 @@ import type {
   ChatSummarizeForHandoffResponse,
   ChatTranslateThinkingRequest,
   ChatTranslateThinkingResponse,
+  ChatTurnContextChangedEvent,
+  ChatTurnContextPeekRequest,
   ChatUpdateGoalLifecycleRequest,
   ChatUpdateGoalLifecycleResponse,
   ChatWorkspaceCrewBrowserPreviewRequest,
@@ -97,6 +101,7 @@ import type {
   MemorySearchOptions,
   MemorySearchResult,
   MemoryUpsertInput,
+  MicrophonePermissionStatus,
   ProviderModelCatalog,
   ScheduledTask,
   ScheduledTaskCreateInput,
@@ -116,6 +121,7 @@ import type {
   SystemBrowserSaveRecipeStepRequest,
   SystemBrowserSaveRecipeStepResult,
   SystemBrowserSiteChangedEvent,
+  SystemBrowserWorkspaceFileRequest,
   SystemCaptureWorkspaceCheckpointRequest,
   SystemCaptureWorkspaceCheckpointResult,
   SystemConfig,
@@ -129,6 +135,8 @@ import type {
   SystemLocalAttachmentFileResult,
   SystemLocalAttachmentFileWriteRequest,
   SystemLocalAttachmentFileWriteResult,
+  SystemLocalSpeechTranscriptionRequest,
+  SystemLocalSpeechTranscriptionResult,
   SystemNotificationPermissionStatus,
   SystemOpenPathOptions,
   SystemOpenPathResult,
@@ -168,6 +176,7 @@ import type {
   SystemWorkspaceRootsChangedEvent,
   SystemWorkspaceRootScope,
   ToolOverview,
+  TurnContextPeekSnapshot,
   ValidateProviderRuntimeRequest,
   VelarHookCommand,
   VelarHookCommandResult,
@@ -232,6 +241,7 @@ import type {
   WorkbenchTerminalStartRequest,
   WorkbenchTerminalStartResult,
   WorkbenchTerminalStopRequest,
+  WorkspaceReadFileResult,
 } from '@velaros/core/types'
 
 import type {
@@ -271,6 +281,10 @@ export interface RendererIpcMethodTable {
   compactChatContext: (
     request: ChatCompactContextRequest
   ) => Promise<Result<ChatCompactContextResponse>>
+  turnContextPeek: (
+    request: ChatTurnContextPeekRequest
+  ) => Promise<Nullable<TurnContextPeekSnapshot>>
+  onTurnContextChanged: (cb: (event: ChatTurnContextChangedEvent) => void) => () => void
   saveSessionState: (request: ChatSaveSessionStateRequest) => Promise<Result<void>>
   deleteSessionState: (sessionId: string) => Promise<Result<void>>
   saveSessionStateSync: (request: ChatSaveSessionStateRequest) => void
@@ -457,6 +471,8 @@ export interface RendererIpcMethodTable {
   onStreamDelta: (cb: (envelope: ChatStreamDeltaEnvelope) => void) => () => void
   onStreamEvent: (cb: (envelope: ChatStreamEventEnvelope) => void) => () => void
   onHookSendTask: (cb: (event: ChatHookSendTaskEvent) => void) => () => void
+  /** hook 桥订阅就绪上报：主进程等到该信号后才向本窗口投递 hook 任务事件。 */
+  hookBridgeReady: () => Promise<void>
   onHookProvideGuidance: (cb: (event: ChatHookProvideGuidanceEvent) => void) => () => void
   getChatStreamSnapshots: (request?: ChatStreamSnapshotRequest) => Promise<ChatStreamSnapshot[]>
   onBrowserSiteChanged: (cb: (event: SystemBrowserSiteChangedEvent) => void) => () => void
@@ -578,6 +594,14 @@ export interface RendererIpcMethodTable {
     sessionId: string,
     options?: { kind?: BrowserWorkspaceArtifactKind; limit?: number }
   ) => Promise<Result<BrowserWorkspaceArtifactsOverview>>
+  manageBrowserUserScripts: (
+    sessionId: string,
+    request: BrowserUserScriptManageRequest
+  ) => Promise<Result<BrowserUserScriptMutationResult>>
+  readBrowserWorkspaceFile: (
+    sessionId: string,
+    request: Omit<SystemBrowserWorkspaceFileRequest, 'sessionId'>
+  ) => Promise<Result<WorkspaceReadFileResult>>
   getBrowserRecipeSkeletonPreview: (
     sessionId: string,
     path: string
@@ -617,6 +641,11 @@ export interface RendererIpcMethodTable {
   captureWindow: () => Promise<Result<SystemWindowScreenshotResult>>
   relaunchApp: (request?: SystemRelaunchAppRequest) => Promise<Result<void>>
   openMicrophoneSettings: () => Promise<Result<void>>
+  getMicrophonePermissionStatus: () => Promise<Result<MicrophonePermissionStatus>>
+  requestMicrophonePermission: () => Promise<Result<MicrophonePermissionStatus>>
+  transcribeLocalSpeech: (
+    request: SystemLocalSpeechTranscriptionRequest
+  ) => Promise<Result<SystemLocalSpeechTranscriptionResult>>
   requestSystemNotificationPermission: () => Promise<Result<SystemNotificationPermissionStatus>>
   getScreenRecordingPermissionStatus: () => Promise<Result<ScreenRecordingPermissionStatus>>
   requestScreenRecordingPermission: () => Promise<Result<ScreenRecordingPermissionStatus>>
@@ -772,6 +801,8 @@ export interface RendererIpcApi {
     | 'translateThinking'
     | 'summarizeSessionForHandoff'
     | 'compactChatContext'
+    | 'turnContextPeek'
+    | 'onTurnContextChanged'
     | 'saveSessionState'
     | 'deleteSessionState'
     | 'saveSessionStateSync'
@@ -810,6 +841,7 @@ export interface RendererIpcApi {
     | 'onStreamDelta'
     | 'onStreamEvent'
     | 'onHookSendTask'
+    | 'hookBridgeReady'
     | 'onHookProvideGuidance'
     | 'getChatStreamSnapshots'
     | 'onMemoryBackgroundJobFinished'
@@ -927,6 +959,8 @@ export interface RendererIpcApi {
     | 'navigateBrowserPage'
     | 'captureBrowserPageScreenshot'
     | 'getBrowserWorkspaceArtifacts'
+    | 'manageBrowserUserScripts'
+    | 'readBrowserWorkspaceFile'
     | 'getBrowserRecipeSkeletonPreview'
     | 'saveBrowserRecipeStepFromSelection'
   >
@@ -973,6 +1007,9 @@ export interface RendererIpcApi {
     | 'refreshShellEnvironment'
     | 'installSystemTool'
     | 'openMicrophoneSettings'
+    | 'getMicrophonePermissionStatus'
+    | 'requestMicrophonePermission'
+    | 'transcribeLocalSpeech'
     | 'requestSystemNotificationPermission'
     | 'getScreenRecordingPermissionStatus'
     | 'requestScreenRecordingPermission'

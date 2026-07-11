@@ -1,5 +1,8 @@
+import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import { logRuntime } from '@velaros/core/logger'
+import type { TurnContextDeltaSource } from '@velaros/core/types'
 import { type TimerLease, TimerScope } from '@velaros/core/utils/TimerScope'
+import { TurnContextSessionLedgers } from '@velaros/core/utils/TurnContextLedger'
 
 export type KernelBackgroundJobStatus = 'running' | 'completed' | 'failed' | 'cancelled'
 
@@ -99,7 +102,7 @@ class KernelBackgroundJobManager {
   private readonly outputStoreErrorByJob = new Map<string, string>()
   private readonly outputStoreDisabledJobs = new Set<string>()
   private readonly cancelHandlerByJob = new Map<string, (job: KernelBackgroundJob) => void>()
-  private readonly completedNotesBySession = new Map<string, string[]>()
+  private readonly turnContextLedgers = new TurnContextSessionLedgers('task.lifecycle')
   private readonly waiters = new Set<() => void>()
   private readonly timers = new TimerScope({ name: 'KernelBackgroundJobManager' })
   private readonly now: () => number
@@ -246,12 +249,12 @@ class KernelBackgroundJobManager {
       if (now - job.lastVisibleOutputAt < this.stalledAfterMs) continue
 
       job.stalledWarningQueued = true
-      this.pushNote(
-        job.sessionId,
-        `Background task ${formatJobReference(job)} may be stalled: no visible output for ${formatDuration(
-          this.stalledAfterMs
-        )}`
-      )
+      this.turnContextLedgers.append(job.sessionId, {
+        occurredAt: now,
+        label: `${job.label} 疑似停滞`,
+        summaryText: `后台任务「${job.label}」疑似停滞：已 ${formatDuration(this.stalledAfterMs)} 无可见输出。`,
+        inspect: { tool: 'read_background_job_output', argsHint: { job_id: job.id } },
+      })
       queued += 1
     }
 
@@ -259,23 +262,11 @@ class KernelBackgroundJobManager {
   }
 
   public complete(id: string, input: { result?: string } = {}): KernelBackgroundJob {
-    return this.finish(id, 'completed', {
-      result: input.result,
-      note: (job) =>
-        `Background task ${formatJobReference(job)} completed${
-          input.result?.trim() ? `: ${input.result.trim()}` : '.'
-        }`,
-    })
+    return this.finish(id, 'completed', { result: input.result })
   }
 
   public fail(id: string, input: { error?: string } = {}): KernelBackgroundJob {
-    return this.finish(id, 'failed', {
-      error: input.error,
-      note: (job) =>
-        `Background task ${formatJobReference(job)} failed${
-          input.error?.trim() ? `: ${input.error.trim()}` : '.'
-        }`,
-    })
+    return this.finish(id, 'failed', { error: input.error })
   }
 
   public cancelSession(sessionId: string): number {
@@ -322,12 +313,35 @@ class KernelBackgroundJobManager {
     return cancelled
   }
 
-  public drainCompletedNote(sessionId: string): Nullable<string> {
-    const notes = this.completedNotesBySession.get(sessionId)
-    if (!notes || notes.isEmpty) return null
+  /**
+   * 环境回合上下文 source adapter：delta=任务完成/失败（finish 时定稿），
+   * anchors=当前运行中任务；peek 同步纯内存。
+   */
+  public createTurnContextSource(): TurnContextDeltaSource {
+    return {
+      id: 'task.lifecycle',
+      spaces: [WorkspaceSpaceKind.Project, WorkspaceSpaceKind.Browser, WorkspaceSpaceKind.System],
+      peekCached: (input) => {
+        const running = [...this.jobs.values()].filter(
+          (job) => job.sessionId === input.sessionId && job.status === 'running',
+        )
+        const labels = running.slice(0, 3).map((job) => job.label)
+        const extra = running.length > labels.length ? ` 等 ${running.length} 个` : ''
 
-    this.completedNotesBySession.delete(sessionId)
-    return buildCompletedNote(notes)
+        return {
+          ...this.turnContextLedgers.peek(input.sessionId, input),
+          anchors: running.isEmpty
+            ? []
+            : [
+                {
+                  sourceId: 'task.lifecycle',
+                  key: 'running-jobs',
+                  text: `后台任务运行中：${labels.join('、')}${extra}`,
+                },
+              ],
+        }
+      },
+    }
   }
 
   public dropSession(sessionId: string): number {
@@ -352,7 +366,7 @@ class KernelBackgroundJobManager {
       this.dropJobState(jobId)
     }
     for (const sessionKey of pending) {
-      this.completedNotesBySession.delete(sessionKey)
+      this.turnContextLedgers.clearSession(sessionKey)
     }
     this.outputStore?.dropSession(normalizedSessionId)
     if (droppedIds.size > 0) this.notifyWaiters()
@@ -392,7 +406,6 @@ class KernelBackgroundJobManager {
     input: {
       result?: string
       error?: string
-      note(job: KernelBackgroundJob): string
     }
   ): KernelBackgroundJob {
     const job = this.requireRunning(id)
@@ -406,7 +419,17 @@ class KernelBackgroundJobManager {
     }
     this.appendTerminalOutput(job.id, job.result ?? job.error)
     this.releaseCachedOutputIfArtifactBacked(job.id)
-    this.pushNote(job.sessionId, input.note(job))
+
+    const outcome = status === 'completed' ? '完成' : '失败'
+    const detail = (status === 'completed' ? job.result : job.error)?.trim()
+    this.turnContextLedgers.append(job.sessionId, {
+      occurredAt: job.completedAt,
+      label: `${job.label} ${outcome}`,
+      summaryText: `后台任务「${job.label}」已${outcome}${
+        detail ? `：${detail.length > 120 ? `${detail.slice(0, 120)}…` : detail}` : '。'
+      }`,
+      inspect: { tool: 'read_background_job_output', argsHint: { job_id: job.id } },
+    })
     this.cancelHandlerByJob.delete(job.id)
     this.notifyWaiters()
     const finished = cloneJob(job)
@@ -433,7 +456,11 @@ class KernelBackgroundJobManager {
     job.completedAt = now
     this.invokeCancelHandler(job)
     this.cancelHandlerByJob.delete(job.id)
-    this.pushNote(job.sessionId, `Background task ${formatJobReference(job)} cancelled.`)
+    this.turnContextLedgers.append(job.sessionId, {
+      occurredAt: now,
+      label: `${job.label} 已取消`,
+      summaryText: `后台任务「${job.label}」已被取消。`,
+    })
   }
 
   private invokeCancelHandler(job: KernelBackgroundJob): void {
@@ -641,12 +668,6 @@ class KernelBackgroundJobManager {
     }
   }
 
-  private pushNote(sessionId: string, note: string): void {
-    const notes = this.completedNotesBySession.get(sessionId) ?? []
-    notes.push(note)
-    this.completedNotesBySession.set(sessionId, notes)
-  }
-
   private matchesCancelLineage(job: KernelBackgroundJob, pending: ReadonlySet<string>): boolean {
     if (pending.has(job.id)) return true
     if (pending.has(job.sessionId)) return true
@@ -709,19 +730,6 @@ class InMemoryKernelBackgroundJobOutputStore implements KernelBackgroundJobOutpu
   }
 }
 
-function buildCompletedNote(notes: string[]): Nullable<string> {
-  if (notes.isEmpty) return null
-
-  const body = notes.map((note) => note.trim()).filter(Boolean).join('; ')
-  if (body.isBlank) return null
-
-  const separator = /[.!?]$/u.test(body) ? ' ' : '. '
-  return `Background job updates since your last message: ${body}${separator}Read, wait for, or cancel still-running tasks if you need more detail.`
-}
-
-function formatJobReference(job: Pick<KernelBackgroundJob, 'id' | 'label'>): string {
-  return `"${job.label}" [${job.id}]`
-}
 
 function formatDuration(ms: number): string {
   const seconds = Math.max(1, Math.round(ms / 1_000))

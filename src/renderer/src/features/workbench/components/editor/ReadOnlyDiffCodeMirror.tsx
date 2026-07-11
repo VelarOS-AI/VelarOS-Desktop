@@ -57,10 +57,7 @@ class DiffGutterMarker extends GutterMarker {
   }
 }
 
-function buildDiffDecorations(
-  state: EditorState,
-  rows: WorkbenchUnifiedDiffRow[]
-): DecorationSet {
+function buildDiffDecorations(state: EditorState, rows: WorkbenchUnifiedDiffRow[]): DecorationSet {
   const ranges: Array<Range<Decoration>> = []
   const lineCount = state.doc.lines
 
@@ -69,26 +66,9 @@ function buildDiffDecorations(
     const line = state.doc.line(index + 1)
 
     const lineClass =
-      row.kind === 'addition'
-        ? 'cm-diffLineAdd'
-        : row.kind === 'deletion'
-          ? 'cm-diffLineDel'
-          : null
+      row.kind === 'addition' ? 'cm-diffLineAdd' : row.kind === 'deletion' ? 'cm-diffLineDel' : null
     if (lineClass) {
       ranges.push(Decoration.line({ attributes: { class: lineClass } }).range(line.from))
-    }
-
-    if (row.segments) {
-      let offset = 0
-      for (const segment of row.segments) {
-        if (segment.changed && !segment.text.isEmpty) {
-          const from = line.from + offset
-          ranges.push(
-            Decoration.mark({ class: 'cm-diffWordChange' }).range(from, from + segment.text.length)
-          )
-        }
-        offset += segment.text.length
-      }
     }
   })
 
@@ -109,7 +89,7 @@ function collectChangeAnchors(rows: WorkbenchUnifiedDiffRow[]): number[] {
 
 /**
  * 只读的语法高亮 diff：把统一 diff 渲染进 CodeMirror，语法高亮（前景色）与
- * 增删底色 / 词级变更高亮（背景）由 CodeMirror 装饰天然叠加；左侧 gutter 只保留
+ * 增删底色由 CodeMirror 行装饰提供；左侧 gutter 只保留
  * 旧/新两列行号，不再有 +/- 标记列。
  */
 export const ReadOnlyDiffCodeMirror = forwardRef<
@@ -201,7 +181,7 @@ export const ReadOnlyDiffCodeMirror = forwardRef<
   return (
     <div
       ref={hostRef}
-      className={`${styles.editorHistoryCodeViewer} ${styles.editorHistoryDiffCode}`}
+      className={`${styles.editorHistoryCodeViewer} ${styles.workbenchUnifiedDiffCode}`}
     />
   )
 })

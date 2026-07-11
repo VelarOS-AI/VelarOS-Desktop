@@ -17,12 +17,15 @@ interface WorkbenchPageProps {
   standalone?: boolean
   lockedProjectId?: LooseOptional<string>
   lockedProjectRootPath?: LooseOptional<string>
+  /** hook 发起的项目窗口：把 root 正式注册进项目工作区（非 transient）。 */
+  registerLockedProject?: boolean
 }
 
 function WorkbenchPage({
   standalone = false,
   lockedProjectId = null,
   lockedProjectRootPath = null,
+  registerLockedProject = false,
 }: WorkbenchPageProps): ReactElement {
   if (!standalone) return <WorkbenchProjectManagerRoute />
 
@@ -30,6 +33,7 @@ function WorkbenchPage({
     <StandaloneWorkbenchPage
       lockedProjectId={lockedProjectId}
       lockedProjectRootPath={lockedProjectRootPath}
+      registerLockedProject={registerLockedProject}
     />
   )
 }
@@ -58,12 +62,17 @@ function WorkbenchProjectManagerRoute(): ReactElement {
 function StandaloneWorkbenchPage({
   lockedProjectId = null,
   lockedProjectRootPath = null,
-}: Pick<WorkbenchPageProps, 'lockedProjectId' | 'lockedProjectRootPath'>): ReactElement {
+  registerLockedProject = false,
+}: Pick<
+  WorkbenchPageProps,
+  'lockedProjectId' | 'lockedProjectRootPath' | 'registerLockedProject'
+>): ReactElement {
   return (
     <ChatProvider>
       <StandaloneWorkbenchPageContent
         lockedProjectId={lockedProjectId}
         lockedProjectRootPath={lockedProjectRootPath}
+        registerLockedProject={registerLockedProject}
       />
     </ChatProvider>
   )
@@ -72,10 +81,15 @@ function StandaloneWorkbenchPage({
 function StandaloneWorkbenchPageContent({
   lockedProjectId = null,
   lockedProjectRootPath = null,
-}: Pick<WorkbenchPageProps, 'lockedProjectId' | 'lockedProjectRootPath'>): ReactElement {
+  registerLockedProject = false,
+}: Pick<
+  WorkbenchPageProps,
+  'lockedProjectId' | 'lockedProjectRootPath' | 'registerLockedProject'
+>): ReactElement {
   const model = useStandaloneWorkbenchPageModel({
     lockedProjectId,
     lockedProjectRootPath,
+    registerLockedProject,
   })
 
   return (

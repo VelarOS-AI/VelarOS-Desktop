@@ -1,7 +1,14 @@
-import { type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactElement } from 'react'
+import {
+  type CSSProperties,
+  type PointerEvent as ReactPointerEvent,
+  type ReactElement,
+} from 'react'
 import { GlobeSimpleIcon } from '@phosphor-icons/react'
 
-import { EditorPanel, type WorkbenchEditorPanelAuxiliaryTab } from '@/features/workbench/components/editor/EditorPanel'
+import {
+  EditorPanel,
+  type WorkbenchEditorPanelAuxiliaryTab,
+} from '@/features/workbench/components/editor/EditorPanel'
 import { WorkbenchAgentBrowserPanel } from '@/features/workbench/components/editor/WorkbenchAgentBrowserPanel'
 import { WorkbenchWebviewDebugPanel } from '@/features/workbench/components/editor/WorkbenchWebviewDebugPanel'
 import type {
@@ -118,6 +125,7 @@ export function WorkbenchEmbeddedKernel({
           git={changes.git}
           onOpenDiff={changes.onOpenDiff}
           onOpenFile={changes.onOpenFile}
+          onDeleteFiles={changes.onDeleteFiles}
         />
       )}
     </div>
@@ -140,32 +148,33 @@ export function WorkbenchEmbeddedKernel({
     </section>
   )
 
-  if (embeddedChrome) return (
-    <div
-      className={`${styles.workbenchShell} ${styles.embeddedKernelRoot}`}
-      data-file-panel-open={embeddedChrome.isFilePanelOpen}
-      data-file-panel-inline={embeddedChrome.isFilePanelInline}
-      data-workbench-theme={editor.workbenchTheme}
-      data-workbench-density="compact"
-      style={
-        {
-          '--workbench-embedded-file-pane-width': `${embeddedChrome.filePanelWidth}px`,
-        } as CSSProperties
-      }
-    >
-      <aside className={styles.embeddedFilePane}>{leftPanel}</aside>
-      {embeddedChrome.isFilePanelOpen && (
-        <div
-          className={styles.embeddedFileResizeHandle}
-          role="separator"
-          aria-orientation="vertical"
-          aria-label="Resize file panel"
-          onPointerDown={embeddedChrome.onFilePanelResizePointerDown}
-        />
-      )}
-      {editorPanel}
-    </div>
-  )
+  if (embeddedChrome)
+    return (
+      <div
+        className={`${styles.workbenchShell} ${styles.embeddedKernelRoot}`}
+        data-file-panel-open={embeddedChrome.isFilePanelOpen}
+        data-file-panel-inline={embeddedChrome.isFilePanelInline}
+        data-workbench-theme={editor.workbenchTheme}
+        data-workbench-density="compact"
+        style={
+          {
+            '--workbench-embedded-file-pane-width': `${embeddedChrome.filePanelWidth}px`,
+          } as CSSProperties
+        }
+      >
+        <aside className={styles.embeddedFilePane}>{leftPanel}</aside>
+        {embeddedChrome.isFilePanelOpen && (
+          <div
+            className={styles.embeddedFileResizeHandle}
+            role="separator"
+            aria-orientation="vertical"
+            aria-label="Resize file panel"
+            onPointerDown={embeddedChrome.onFilePanelResizePointerDown}
+          />
+        )}
+        {editorPanel}
+      </div>
+    )
 
   return (
     <>

@@ -364,6 +364,11 @@ const SystemRelaunchAppRequestSchema = z
   })
   .optional()
 
+const SystemLocalSpeechTranscriptionRequestSchema = z.looseObject({
+  audioBase64: z.string().min(60).max(8 * 1024 * 1024),
+  locale: z.string().trim().min(2).max(32),
+})
+
 const IpcRequestArgSchemas = {
   [IpcChannel.Chat_PersistSessionWorkspacePayloads]: single(
     ChatPersistSessionWorkspacePayloadsRequestSchema
@@ -420,6 +425,9 @@ const IpcRequestArgSchemas = {
   ),
   [IpcChannel.System_InstallTool]: single(SystemToolInstallRequestSchema),
   [IpcChannel.System_OpenMicrophoneSettings]: EmptyArgsSchema,
+  [IpcChannel.System_GetMicrophonePermissionStatus]: EmptyArgsSchema,
+  [IpcChannel.System_RequestMicrophonePermission]: EmptyArgsSchema,
+  [IpcChannel.System_TranscribeLocalSpeech]: single(SystemLocalSpeechTranscriptionRequestSchema),
   [IpcChannel.System_GetScreenRecordingPermissionStatus]: EmptyArgsSchema,
   [IpcChannel.System_RequestScreenRecordingPermission]: EmptyArgsSchema,
   [IpcChannel.System_GetAccessibilityPermissionStatus]: EmptyArgsSchema,

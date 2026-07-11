@@ -1,3 +1,8 @@
+import {
+  hasAnyAppRuntimeFact,
+  readAppRuntimeFacts,
+} from '@velaros/core/constants/appRuntimeFacts'
+
 import { DynamicHandlesMarker, PinnedEvidenceMarker } from '../../agent/history/contextOSMessage'
 import type { PromptSegmentDefinition } from '../registry'
 
@@ -111,6 +116,53 @@ function renderCustomSubAgentLines(snapshot: RuntimePromptSnapshot): string[] {
 }
 
 /** 根据当前运行态快照生成动态 runtime prompt 段。 */
+/**
+ * App 自述事实段：告诉运行在 VelarOS 内的 agent"自己是谁、跑在哪、怎么被外部驱动"。
+ * 事实由 main 在启动时写入 core 单例；未配置（如 CLI kernel）时整段跳过。stable 缓存友好。
+ */
+function createAppSelfKnowledgePromptSegment(
+  snapshot: RuntimePromptSnapshot
+): PromptSegmentDefinition {
+  const facts = readAppRuntimeFacts()
+  const zh = snapshot.locale === 'zh-CN'
+  const lines: string[] = []
+  const push = (label: string, value: Nullable<string>): void => {
+    if (isPresent(value) && value.trim()) lines.push(`- ${label}：${value}`)
+  }
+
+  if (zh) {
+    lines.push('你运行在 VelarOS 桌面应用内部。关于宿主环境的既定事实（无需自己探测）：')
+    push('应用', facts.appVersion ? `VelarOS ${facts.appVersion}` : 'VelarOS')
+    push('平台', facts.platform)
+    push('用户数据根目录', facts.userDataRoot)
+    push('本地 hooks 服务', facts.velarHookHttpUrl)
+    push('hooks 端点文件', facts.velarHookEndpointFilePath)
+    lines.push(
+      '被问到应用自身端口/存储位置/版本这类问题时，直接引用以上事实，不要用 ps/bash/翻源码去反推。'
+    )
+  } else {
+    lines.push('You run inside the VelarOS desktop app. Established facts about the host (no probing needed):')
+    push('App', facts.appVersion ? `VelarOS ${facts.appVersion}` : 'VelarOS')
+    push('Platform', facts.platform)
+    push('User data root', facts.userDataRoot)
+    push('Local hooks server', facts.velarHookHttpUrl)
+    push('Hooks endpoint file', facts.velarHookEndpointFilePath)
+    lines.push(
+      'When asked about the app’s own port/storage/version, cite these facts directly instead of probing with ps/bash/source.'
+    )
+  }
+
+  return createTextPromptSegment({
+    id: 'runtime.app-self-knowledge',
+    label: 'App Self Knowledge',
+    stability: 'stable',
+    source: 'runtime',
+    priority: PromptSegmentPriority.runtime + 5,
+    when: () => hasAnyAppRuntimeFact(),
+    text: lines.join('\n'),
+  })
+}
+
 function createRuntimePromptSegments(snapshot: RuntimePromptSnapshot): PromptSegmentDefinition[] {
   const responseLanguage = snapshot.locale === 'zh-CN' ? '简体中文' : 'English'
 
@@ -130,6 +182,7 @@ function createRuntimePromptSegments(snapshot: RuntimePromptSnapshot): PromptSeg
       ].join('\n'),
     }),
     createResponseStylePromptSegment(snapshot),
+    createAppSelfKnowledgePromptSegment(snapshot),
     ...createTaskRuntimePromptSegments(snapshot),
     ...createWorkspaceRuntimePromptSegments(snapshot),
     ...createBrowserRuntimePromptSegments(snapshot),

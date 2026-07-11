@@ -73,4 +73,56 @@ describe('WorkspaceKernelRegistry file change events', () => {
     })
     expect(events[0]?.changedAt).toBeGreaterThan(0)
   })
+
+  test('tracks newly created files only inside a Workbench agent surface', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'velaros-workspace-auto-track-'))
+    const sessionId = 'session-auto-track'
+    const rootService = new WorkspaceRootService()
+    rootService.addRoot(sessionId, root)
+    const workspacePaths = new WorkspacePaths(rootService)
+    const commandRunner = new CommandRunner(
+      new CommandHelper(),
+      workspacePaths,
+      new CommandVerification()
+    )
+    const trackedPaths: string[] = []
+    const registry = new WorkspaceKernelRegistry(
+      workspacePaths,
+      commandRunner,
+      Log.tag('WorkspaceKernelRegistryAutoTrack.test'),
+      new WorkspaceTransactionPreviewCache(),
+      async (_rootPath, paths) => {
+        trackedPaths.push(...paths)
+      },
+      'metadata',
+      undefined,
+      () => rootService.getCurrentSessionId(),
+      undefined,
+      () => rootService.getCurrentAgentSurfaceId() === 'workbench-ai'
+    )
+
+    const createFile = async (path: string): Promise<void> => {
+      const kernel = await registry.getOrCreate(root)
+      const tx = await kernel.prepareEdit({
+        operations: [
+          {
+            operation: { type: 'create_file', path, content: path, overwrite: false },
+          },
+        ],
+      })
+      await kernel.applyEdit({ transactionId: tx.transactionId })
+    }
+
+    await rootService.runWithSessionContext(sessionId, () => {
+      rootService.bindCurrentAgentSurface('chat')
+      return createFile('chat.txt')
+    })
+    expect(trackedPaths).toEqual([])
+
+    await rootService.runWithSessionContext(sessionId, () => {
+      rootService.bindCurrentAgentSurface('workbench-ai')
+      return createFile('workbench.txt')
+    })
+    expect(trackedPaths).toEqual(['workbench.txt'])
+  })
 })

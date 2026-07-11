@@ -357,6 +357,7 @@ const ps = defineSystemTool<{
   pid?: number
   processName?: string
   port?: number
+  filter?: string
   onlyRunning?: boolean
   includeCwd?: boolean
 }>({
@@ -365,8 +366,14 @@ const ps = defineSystemTool<{
   summary: '查看进程、监听端口和当前产品记录的后台系统命令任务。',
   suitable: ['排查本机进程、端口占用、dev server 或后台 watch 任务。'],
   forbidden: ['不要用它终止进程；本工具只查询。'],
-  usage: ['include 默认同时返回 processes、ports、tasks；用 limit 控制每类数量。'],
-  examples: [{ include: ['processes', 'ports'], processName: 'node', limit: 20 }],
+  usage: [
+    'include 默认同时返回 processes、ports、tasks；用 limit 控制每类数量。',
+    '找"某服务/某 app 归属的进程或端口"优先用 filter：对进程名+完整命令行联合模糊匹配（进程名常常只是 Electron/node，服务特征在命令行里）。',
+  ],
+  examples: [
+    { include: ['processes', 'ports'], processName: 'node', limit: 20 },
+    { include: ['ports'], filter: 'velaros' },
+  ],
   notes: [
     'tasks 只含产品登记的后台系统命令，不包含 sub-agent、模型执行计划或短生命周期工具调用。',
     'CLI kernel 下进程 cwd 通常不可用；Electron host 可提供更完整进程归属。',
@@ -379,34 +386,56 @@ const ps = defineSystemTool<{
     pid: z.number().int().positive().optional().describe(parameterDescription({ description: '按 pid 过滤。' })),
     processName: z.string().min(1).optional().describe(parameterDescription({ description: '按进程名过滤。' })),
     port: z.number().int().positive().max(65535).optional().describe(parameterDescription({ description: '按监听端口过滤。' })),
+    filter: z.string().min(1).optional().describe(
+      parameterDescription({
+        description: '对进程名+完整命令行的模糊匹配（不区分大小写）；服务归属查找首选。',
+      })
+    ),
     onlyRunning: z.boolean().optional().describe(parameterDescription({ description: '任务列表是否只返回运行中任务。' })),
     includeCwd: z.boolean().optional().describe(parameterDescription({ description: '是否尝试补充进程 cwd。' })),
   }),
   permissions: [],
   isConcurrencySafe: () => true,
-  execute: async ({ include, limit, pid, processName, port, onlyRunning, includeCwd }, ctx) => {
+  execute: async ({ include, limit, pid, processName, port, filter, onlyRunning, includeCwd }, ctx) => {
     const includeSet = new Set(include && include.length > 0 ? include : ['processes', 'ports', 'tasks'])
     const result: Record<string, unknown> = { sampledAt: new Date().toISOString() }
+    // filter 在工具层后过滤（进程名+命令行联合），存在时先取全量再截 limit，
+    // 避免 store 侧 limit 把匹配项挤出窗口。
+    const normalizedFilter = filter?.trim().toLowerCase()
+    const matchesFilter = (candidate: { processName?: Nullable<string>; name?: Nullable<string>; command?: Nullable<string> }): boolean => {
+      if (!normalizedFilter) return true
+      const haystack = `${candidate.processName ?? candidate.name ?? ''}\0${candidate.command ?? ''}`.toLowerCase()
+      return haystack.includes(normalizedFilter)
+    }
+    const applyFilter = <T extends { processName?: Nullable<string>; name?: Nullable<string>; command?: Nullable<string> }>(
+      items: T[]
+    ): T[] => {
+      if (!normalizedFilter) return items
+      const filtered = items.filter(matchesFilter)
+      return limit ? filtered.slice(0, limit) : filtered
+    }
 
     if (includeSet.has('processes')) {
       const items = await ctx.system.listProcesses({
-        limit,
+        limit: normalizedFilter ? undefined : limit,
         pid,
         name: processName,
         includeCwd,
       })
-      result.processes = { count: items.length, items }
+      const finalItems = applyFilter(items)
+      result.processes = { count: finalItems.length, items: finalItems }
     }
 
     if (includeSet.has('ports')) {
       const items = await ctx.system.listOpenPorts({
-        limit,
+        limit: normalizedFilter ? undefined : limit,
         pid,
         processName,
         port,
         includeCwd,
       })
-      result.ports = { count: items.length, items }
+      const finalItems = applyFilter(items)
+      result.ports = { count: finalItems.length, items: finalItems }
     }
 
     if (includeSet.has('tasks')) {

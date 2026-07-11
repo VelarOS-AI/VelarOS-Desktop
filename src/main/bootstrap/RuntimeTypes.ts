@@ -34,6 +34,7 @@ import type { ModelService } from '../model/Service'
 import type { AppResourcePluginInstaller } from '../resources/AppResourcePluginInstaller'
 import type { AppResourcePluginService } from '../resources/AppResourcePluginService'
 import type { ScheduledTaskService } from '../scheduler/ScheduledTaskService'
+import type { WhisperTranscriptionService } from '../storage/speech/WhisperTranscriptionService'
 import type { SystemDomainService } from '../system/domain/Service'
 import type { SystemService } from '../system/service/SystemService'
 import type { ToolService } from '../tools/Service'
@@ -88,6 +89,8 @@ interface ServiceBundle {
   appResourcePluginInstaller: AppResourcePluginInstaller
   /** 应用托管资源插件状态目录。 */
   appResourcePluginService: AppResourcePluginService
+  /** 可选 Whisper 资源插件的本地语音转写服务。 */
+  whisperTranscriptionService: WhisperTranscriptionService
   /** Agent 执行入口；需要在进程退出前 flush 节流持久化。 */
   executionService: ExecutionService
   /** 执行 runtime 中需要随窗口关闭释放的资源。 */

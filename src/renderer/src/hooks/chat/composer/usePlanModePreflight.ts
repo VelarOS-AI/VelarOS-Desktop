@@ -1,5 +1,3 @@
-import { useEffect, useRef, useState } from 'react'
-
 import type {
   AppLocale,
   ChatPromptFeatureId,
@@ -8,11 +6,13 @@ import type {
 } from '@velaros/core/types'
 
 import { useMemoizedFn } from '@hooks/generic'
-import { detectPlanModePromptHint } from '@utils/chat/planModePromptIntent.utils'
-import { translateMessage } from '@/i18n'
+import {
+  detectPlanModePromptHint,
+  detectProposalModePromptHint,
+} from '@utils/chat/planModePromptIntent.utils'
 
 const PlanModeFeatureId: ChatPromptFeatureId = 'plan'
-const PlanModePreflightTimeoutMs = 5000
+const ProposalModeFeatureId: ChatPromptFeatureId = 'proposal'
 
 interface ResolvePromptFeaturesInput {
   input: string
@@ -25,18 +25,8 @@ interface UsePlanModePreflightOptions {
   scopeKey?: LooseOptional<string>
 }
 
-interface PendingPlanModePreflight {
-  cardId: string
-  scopeKey: string
-  resolve: (enablePlanMode: boolean) => void
-}
-
-interface ScopedPlanModePreflightCard {
-  scopeKey: string
-  card: UserActionCard
-}
-
 interface UsePlanModePreflightResult {
+  /** 兼容现有 composer wiring；计划意图现在不再创建预确认卡。 */
   planModePreflightCard: Nullable<UserActionCard>
   isPlanModePreflightPending: boolean
   resolvePlanModePreflightCard: (result: UserActionCardResult) => void
@@ -45,115 +35,50 @@ interface UsePlanModePreflightResult {
   ) => Promise<ChatPromptFeatureId[]>
 }
 
-function uniquePromptFeatures(features: ChatPromptFeatureId[]): ChatPromptFeatureId[] {
-  return [...new Set(features)]
+function resolvePlanModePromptFeatures({
+  enabled,
+  input,
+  promptFeatures,
+}: ResolvePromptFeaturesInput & { enabled: boolean }): ChatPromptFeatureId[] {
+  if (enabled && detectProposalModePromptHint(input)) return [
+      ...new Set([
+        ...promptFeatures.filter((feature) => feature !== PlanModeFeatureId),
+        ProposalModeFeatureId,
+      ]),
+    ]
+
+  if (
+    !enabled ||
+    promptFeatures.includes(ProposalModeFeatureId) ||
+    promptFeatures.includes(PlanModeFeatureId) ||
+    !detectPlanModePromptHint(input)
+  )
+    return promptFeatures
+
+  return [...new Set([...promptFeatures, PlanModeFeatureId])]
 }
 
-function buildPlanModePreflightCard(locale: AppLocale): UserActionCard {
-  const createdAt = Date.now()
-  return {
-    id: `plan-mode-preflight-${createdAt}`,
-    title: translateMessage(locale, 'chat.planModePreflightTitle'),
-    description: translateMessage(locale, 'chat.planModePreflightDescription'),
-    tone: 'info',
-    icon: 'plan',
-    blocking: true,
-    timeoutMs: PlanModePreflightTimeoutMs,
-    createdAt,
-    actions: [
-      {
-        kind: 'enable_prompt_features',
-        label: translateMessage(locale, 'chat.planModePreflightEnable'),
-        completedLabel: translateMessage(locale, 'chat.planModePreflightEnabled'),
-        completedDescription: translateMessage(locale, 'chat.planModePreflightEnabledDescription'),
-        icon: 'confirm',
-        promptFeatures: [PlanModeFeatureId],
-        disableAfterClick: true,
-      },
-      {
-        kind: 'reject',
-        label: translateMessage(locale, 'chat.planModePreflightCancel'),
-        icon: 'reject',
-        disableAfterClick: false,
-      },
-    ],
-  }
-}
-
-export function usePlanModePreflight({
-  enabled = true,
-  locale,
-  scopeKey = 'session',
-}: UsePlanModePreflightOptions): UsePlanModePreflightResult {
-  const activeScopeKey = scopeKey?.trim() || 'session'
-  const pendingRef = useRef<Nullable<PendingPlanModePreflight>>(null)
-  const [cardState, setCardState] = useState<Nullable<ScopedPlanModePreflightCard>>(null)
-  const planModePreflightCard =
-    cardState?.scopeKey === activeScopeKey ? cardState.card : null
-
-  const finishPending = useMemoizedFn((enablePlanMode: boolean): void => {
-    const pending = pendingRef.current
-    if (!pending) return
-
-    pendingRef.current = null
-    setCardState((current) => (current?.scopeKey === pending.scopeKey ? null : current))
-    pending.resolve(enablePlanMode)
-  })
-
-  const resolvePlanModePreflightCard = useMemoizedFn((result: UserActionCardResult): void => {
-    const pending = pendingRef.current
-    if (!pending || result.cardId !== pending.cardId) return
-
-    finishPending(result.approved && result.actionKind === 'enable_prompt_features')
-  })
-
+/**
+ * 计划意图发送前解析器。
+ *
+ * 名称暂时保留以避免扩大 composer 接线改动；它不再阻塞发送，也不会展示 5 秒确认卡。
+ * 手动 plan toggle 仍由传入的 promptFeatures 保留，目标模式 preflight 是独立链路。
+ */
+export function usePlanModePreflight(
+  options: UsePlanModePreflightOptions
+): UsePlanModePreflightResult {
+  const enabled = options.enabled ?? true
   const resolvePromptFeaturesBeforeSend = useMemoizedFn(
-    async ({
-      input,
-      promptFeatures,
-    }: ResolvePromptFeaturesInput): Promise<ChatPromptFeatureId[]> => {
-      if (
-        !enabled ||
-        promptFeatures.includes(PlanModeFeatureId) ||
-        !detectPlanModePromptHint(input)
-      )
-        return promptFeatures
-
-      finishPending(false)
-
-      const card = buildPlanModePreflightCard(locale)
-      setCardState({ scopeKey: activeScopeKey, card })
-
-      const enablePlanMode = await new Promise<boolean>((resolve) => {
-        pendingRef.current = {
-          cardId: card.id,
-          scopeKey: activeScopeKey,
-          resolve,
-        }
-      })
-
-      return enablePlanMode
-        ? uniquePromptFeatures([...promptFeatures, PlanModeFeatureId])
-        : promptFeatures
-    }
+    async (input: ResolvePromptFeaturesInput): Promise<ChatPromptFeatureId[]> =>
+      resolvePlanModePromptFeatures({ ...input, enabled })
   )
 
-  useEffect(() => {
-    if (!enabled) {
-      finishPending(false)
-    }
-  }, [enabled, finishPending])
-
-  useEffect(() => {
-    finishPending(false)
-  }, [activeScopeKey, finishPending])
-
-  useEffect(() => () => finishPending(false), [finishPending])
-
   return {
-    planModePreflightCard,
-    isPlanModePreflightPending: !!planModePreflightCard,
-    resolvePlanModePreflightCard,
+    planModePreflightCard: null,
+    isPlanModePreflightPending: false,
+    resolvePlanModePreflightCard: () => undefined,
     resolvePromptFeaturesBeforeSend,
   }
 }
+
+export { resolvePlanModePromptFeatures }

@@ -1,6 +1,10 @@
 import { resolve } from 'node:path'
 
-import type { WorkbenchReportAgentWorkspaceSignalsRequest } from '@velaros/core/types'
+import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
+import type {
+  TurnContextDeltaSource,
+  WorkbenchReportAgentWorkspaceSignalsRequest,
+} from '@velaros/core/types'
 
 import type { WorkspaceCollaborationCoordinator } from '../../collaboration'
 import type { WorkspaceRootService } from '../Roots'
@@ -50,6 +54,42 @@ class WorkspaceAgentSignalsCoordinator {
     this.store.clear()
   }
 
+  /**
+   * 环境回合上下文 source adapter：薄包装 Store 账本，构造只捕获内存 Store，
+   * peekCached 同步纯内存（护栏：发送路径零 IO）。
+   */
+  public createTurnContextSources(): TurnContextDeltaSource[] {
+    const store = this.store
+    const spaces = [WorkspaceSpaceKind.Project] as const
+
+    return [
+      {
+        id: 'workspace.editor-focus',
+        spaces,
+        peekCached: (input) => ({
+          ...store.peekTurnContextDeltas('workspace.editor-focus', input.sessionId, input),
+          anchors: store.buildTurnContextEditorAnchors(input.sessionId, 'workspace.editor-focus'),
+        }),
+      },
+      {
+        id: 'workspace.editor-selection',
+        spaces,
+        peekCached: (input) => ({
+          ...store.peekTurnContextDeltas('workspace.editor-selection', input.sessionId, input),
+          anchors: store.buildTurnContextEditorAnchors(input.sessionId, 'workspace.editor-selection'),
+        }),
+      },
+      {
+        id: 'workspace.filesystem-touches',
+        spaces,
+        peekCached: (input) => ({
+          ...store.peekTurnContextDeltas('workspace.filesystem-touches', input.sessionId, input),
+          anchors: [],
+        }),
+      },
+    ]
+  }
+
   /** 渲染进程上报：把工作台编辑器聚焦信息合并到解析出的项目根存储里。 */
   public recordFromWorkbench(request: WorkbenchReportAgentWorkspaceSignalsRequest): void {
     const root = resolve(request.projectRoot.trim())
@@ -61,28 +101,20 @@ class WorkspaceAgentSignalsCoordinator {
 
   /**
    * 组装运行时提示状态时，每个模型轮次执行一次：
-   * 将活动工作区根的文件触达排入编码会话历史流水线，然后返回提示线索。
+   * 将活动工作区根的文件触达排入编码会话历史流水线（编辑守卫内部状态），
+   * 然后返回提示线索。文件触达/编辑器焦点对模型的投递已迁到环境回合上下文。
    */
   public consumeHintsForAgentTurn(
     codingSession: WorkspaceAgentCodingSessionSink,
     activeWorkspaceRoot: Nullable<string>,
     executionChatSessionId: string,
   ): WorkspaceAgentTurnHints {
-    if (!activeWorkspaceRoot) return {
-        workspaceFilesystemTouchHint: null,
-        workspaceActiveEditorHint: null,
-        workspaceCollaborationHint: null,
-      }
+    if (!activeWorkspaceRoot) return { workspaceCollaborationHint: null }
 
     const drained = this.store.drainTouches(executionChatSessionId, activeWorkspaceRoot)
     codingSession.notifyExternalFilesystemTouches(drained)
 
     return {
-      workspaceFilesystemTouchHint: this.store.buildFilesystemHint(drained),
-      workspaceActiveEditorHint: this.store.buildEditorHint(
-        executionChatSessionId,
-        activeWorkspaceRoot,
-      ),
       workspaceCollaborationHint: this.collaborationCoordinator?.buildPromptHint({
         rootPath: activeWorkspaceRoot,
         requesterActorId: executionChatSessionId,

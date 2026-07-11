@@ -299,14 +299,17 @@ export function useChatPageComposerDraftQueueSubmission({
       promptFeatures: ChatPromptFeatureId[]
       goalMode: boolean
     }> => {
-      const resolvedGoalMode = await goalModePreflight.resolveGoalModeBeforeSend({
-        input,
-        goalMode,
-      })
       const resolvedPromptFeatures = await planModePreflight.resolvePromptFeaturesBeforeSend({
         input,
         promptFeatures,
       })
+      const proposalMode = resolvedPromptFeatures.includes('proposal')
+      const resolvedGoalMode = proposalMode
+        ? false
+        : await goalModePreflight.resolveGoalModeBeforeSend({
+            input,
+            goalMode,
+          })
 
       return {
         promptFeatures: resolvedPromptFeatures,
@@ -351,9 +354,20 @@ export function useChatPageComposerDraftQueueSubmission({
       composerDraft.enablePromptFeatures(promptFeatures)
     }
   )
+  const handlePromptFeaturesDisabled = useMemoizedFn(
+    async (promptFeatures: ChatPromptFeatureId[]): Promise<void> => {
+      const disabled = new Set(promptFeatures)
+      composerDraft.setPromptFeatures(
+        composerDraftLatest.current.draft.promptFeatures.filter(
+          (feature) => !disabled.has(feature)
+        )
+      )
+    }
+  )
 
   usePromptFeaturesEnabledBridge({
     onPromptFeaturesEnabled: handlePromptFeaturesEnabled,
+    onPromptFeaturesDisabled: handlePromptFeaturesDisabled,
     sessionId: currentSession.id,
   })
 

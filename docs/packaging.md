@@ -67,9 +67,11 @@ xattr -cr /Applications/VelarOS.app
 
 各工具的二进制 / Python venv 通过 `extraResources` 平铺进 `Contents/Resources/<tool>/`（computer-use / cloakbrowser 内置），与各 `*Resolver.ts` 期望的 `<resourcesPath>/<tool>/` 布局一致。
 
-## 按需下载的资源（codegraph / markitdown）
+## 资源插件打包（按需下载 + 预置 Whisper）
 
-`codegraph`(~197M) 与 `markitdown`(~394M)（及 `cloakbrowser`）**不打进发布包**，改为首次用到时下载/侧载。叠加下面的前端库瘦身后，本体从 ~1.4G 降到 **~603M**。
+`codegraph`(~197M)、`markitdown`(~394M)、`cloakbrowser` 与 `computeruse` **不打进发布包**，改为首次用到时下载/侧载。Whisper 仍走资源插件解析和启停机制，但由根 `build` 自动构建并随应用预置；默认包含 whisper.cpp CLI 与多语言 small 模型（约 466 MiB）。因此用户安装后不需要再下载 Whisper，但压缩后的安装包会增加约 427 MiB。
+
+Whisper 构建脚本会复用 `out/.whisper-build/` 里的源码、编译产物和已校验模型。该目录仅是本地构建缓存，已明确从 `app.asar` 排除；发布包只保留 `extraResources` 中的一份运行时资源。未找到 CMake 时，会通过本机 Python/pip 自动安装锁定版本到该构建缓存；可用 `VELAROS_CMAKE_COMMAND`、`VELAROS_PYTHON_COMMAND`、`VELAROS_WHISPER_MODEL_PATH` 覆盖构建环境。
 
 ### 前端库「双份重复」瘦身
 
@@ -79,15 +81,16 @@ xattr -cr /Applications/VelarOS.app
 
 **运行时怎么工作**（已有机制，无需改代码）：
 - 插件面板列出全部资源插件；未安装的显示为 `missing`，可点安装。
-- `AppResourcePluginService.listCatalog()` 固定枚举 codegraph/markitdown/cloakbrowser，缺失时状态 `missing`、`installSource: not-installed`。
+- `AppResourcePluginService.listCatalog()` 固定枚举所有资源插件，缺失时状态 `missing` 或 `fallback`、`installSource: not-installed`。
 - 安装走 `AppResourcePluginInstaller`：拉 `manifest.json` → 流式下载 tar.gz（带进度）→ sha256 校验 → 解压到用户数据目录 → resolver 即时点亮，**无需重启**。
 - 资源缺失且未安装时，`*Resolver.resolve()` 返回 `null`，对应能力**优雅关闭、不崩**。
 
-**发布前必做（否则用户点安装会失败）：**
+**发布前必做（适用于其他按需下载插件）：**
 
 ```bash
-bun run build            # 先把 out/resources 填好
-bun run plugins:archive  # 生成 dist-plugins/{codegraph,markitdown,cloakbrowser}-<platform>-<arch>-<ver>.tar.gz + manifest.json
+node scripts/build/packageWhisperResources.mjs # 可选：单独预热 Whisper 构建与模型缓存
+bun run build                               # 自动准备 Whisper，并把 out/resources 填好
+bun run scripts:run plugins:archive         # 生成各平台 tar.gz + manifest.json
 ```
 
 然后把 `dist-plugins/` 里的 **tar.gz + manifest.json** 上传到 GitHub Releases（默认地址见 `AppResourcePluginInstaller.DefaultArtifactBase`，即仓库 Releases 的 `latest/download`）。内网 / 自建源可用环境变量 `VELAROS_PLUGIN_ARTIFACT_BASE` 覆盖（支持 `https://` 与 `file://`）。

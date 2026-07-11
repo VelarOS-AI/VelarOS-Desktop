@@ -24,6 +24,9 @@ export type VelarHookCommandKind =
   | 'start_workbench_session'
   | 'abort_session'
   | 'provide_guidance'
+  | 'provide_input'
+  | 'focus_session'
+  | 'capture_window'
   | 'get_status'
   | 'get_transcript'
   | 'get_debug'
@@ -129,6 +132,33 @@ export interface VelarHookProvideGuidanceCommand extends VelarHookBaseCommand {
   message: string
 }
 
+/**
+ * 应答会话的"等待用户输入"提示（awaiting-input），等价前端在输入框回答被 agent 追问的问题。
+ * 与 provide_guidance 不同：guidance 是运行中追加引导，provide_input 是应答显式的输入等待点。
+ */
+export interface VelarHookProvideInputCommand extends VelarHookBaseCommand {
+  kind: 'provide_input'
+  answer: string
+}
+
+/**
+ * 把目标会话所在的窗口/界面聚焦到前台并选中该会话——不发消息、不改运行态，纯界面导航。
+ * 让外部驱动能"把人的视线带到正在操作的会话上"，实现操作可见。
+ */
+export interface VelarHookFocusSessionCommand extends VelarHookBaseCommand {
+  kind: 'focus_session'
+}
+
+/**
+ * 截取目标会话所在窗口的当前画面并存成 PNG 文件，返回文件路径——供外部驱动自证界面反馈
+ * （"我这一步操作后界面确实变成了这样"）。
+ */
+export interface VelarHookCaptureWindowCommand extends VelarHookBaseCommand {
+  kind: 'capture_window'
+  /** 截图落盘目录；省略用系统临时目录。文件名由服务端按会话+时间生成。 */
+  outputDir?: string
+}
+
 export interface VelarHookGetStatusCommand extends VelarHookBaseCommand {
   kind: 'get_status'
 }
@@ -145,6 +175,12 @@ export interface VelarHookGetDebugCommand extends VelarHookBaseCommand {
   kind: 'get_debug'
   /** 只取最近 N 轮 turnContext；省略取全部。 */
   limit?: number
+  /**
+   * full=true 返回未截断的完整上下文可观测性：系统提示词全文、逐段 promptSegments（含文本）、
+   * 跳过的段及原因、召回记忆、完整消息与助手响应、允许工具全表、工具分配/规划/控制面账本。
+   * 供自动化测试工作台把内部 agent 的每一步与完整上下文归档到磁盘。默认 false（紧凑截断视图）。
+   */
+  full?: boolean
 }
 
 /** 程序化 resolve 工具确认流（permission/confirmation 卡片），等价前端点「批准/拒绝」。 */
@@ -213,6 +249,9 @@ export type VelarHookCommand =
   | VelarHookStartWorkbenchSessionCommand
   | VelarHookAbortSessionCommand
   | VelarHookProvideGuidanceCommand
+  | VelarHookProvideInputCommand
+  | VelarHookFocusSessionCommand
+  | VelarHookCaptureWindowCommand
   | VelarHookGetStatusCommand
   | VelarHookGetTranscriptCommand
   | VelarHookGetDebugCommand

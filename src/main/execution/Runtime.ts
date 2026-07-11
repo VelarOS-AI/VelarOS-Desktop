@@ -33,8 +33,8 @@ import { customAgentFileStore } from '../agent/custom-agents/CustomAgentFileStor
 import { ModelRuntime } from '../agent/ModelRuntime'
 import {
   AgentSkillRepository,
-  BundledSkillProvider,
   BuiltinRoleProvider,
+  BundledSkillProvider,
   FileSkillProvider,
   skillFileStore,
 } from '../agent/skills'
@@ -47,11 +47,11 @@ import type {
   SystemRuntime,
   WorkspaceRuntime,
 } from '../bootstrap/RuntimeTypes'
+import { BrowserUserScriptService } from '../browser/BrowserUserScriptService'
 import { BrowserAutoSnapshotService } from '../BrowserSnapshot'
 import type { ChatContextRetrievalService } from '../chat/ContextRetrievalService'
 import type { ConfigService } from '../config/Service'
 import { typedIpc } from '../ipc/TypedIpc'
-import type { SystemNotificationService } from '../system/notifications/SystemNotificationService'
 import {
   resolveTrustedRendererIpcOrigins,
   shouldAdmitRendererIpcPermission,
@@ -60,6 +60,7 @@ import { defaultRendererPermissionRequestGateway } from '../security/RendererPer
 import type { ActiveContextStore } from '../storage/chat/ActiveContextStore'
 import type { ChatPayloadStore } from '../storage/chat/PayloadStore'
 import type { ChatStateStore } from '../storage/chat/StateStore'
+import type { SystemNotificationService } from '../system/notifications/SystemNotificationService'
 import { getToolCategoryId, getToolNamesForCategories } from '../tools/ToolCollections'
 import type { ToolRegistry } from '../tools/ToolRegistry'
 import type { ToolContext } from '../tools/ToolTypes'
@@ -169,6 +170,10 @@ function createExecutionRuntime(
     workspaceRuntime.workspaceRootService,
     browserRuntime
   )
+  const browserUserScriptService = new BrowserUserScriptService(
+    workspaceRuntime.workspaceRootService,
+    browserRuntime
+  )
   workspaceRuntime.workspaceRootService.addWorkspaceRootsListener((event) => {
     const liveSessionIds = new Set(workspaceRuntime.workspaceRootService.listSessionIds())
     for (const sessionId of event.sessionIds) {
@@ -191,6 +196,7 @@ function createExecutionRuntime(
     },
     onSessionPageReady: (sessionId, url) => {
       browserAutoSnapshotService.schedule(sessionId, url)
+      void browserUserScriptService.injectMatchingScripts(sessionId, url)
     },
     onSessionClosed: (sessionId) => {
       browserAutoSnapshotService.clearSession(sessionId)

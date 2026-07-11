@@ -205,6 +205,7 @@ const STRUCTURED_BLOCK_RENDERERS = {
         sessionId={ctx.sessionId}
         disabled={card.blocking && !isActiveBlockingCard}
         onActionComplete={onActionComplete}
+        onOpenArtifact={ctx.onOpenWorkspacePath}
       />
     )
   },

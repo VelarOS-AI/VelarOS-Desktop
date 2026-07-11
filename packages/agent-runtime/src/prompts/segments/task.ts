@@ -287,6 +287,22 @@ export function createTaskRuntimePromptSegments(
           : null,
     },
     {
+      id: 'runtime.proposal-mode',
+      label: 'Proposal Mode',
+      stability: 'dynamic',
+      source: 'runtime',
+      priority: PromptSegmentPriority.runtimeAdvice - 2,
+      when: () => snapshot.proposalMode,
+      render: () =>
+        [
+          '方案模式已启用：整个对话只允许调研、澄清问题、评审和编写方案，严禁实施、修改产品/项目状态或代表用户执行方案。宿主也会拒绝实施型工具。',
+          '先判断是否缺少会改变方案主方向的信息；若缺少，优先调用 ask_user，一次只问 1-3 个真正有决策价值的问题。可合理假设的细节不要反复追问。',
+          '需求较复杂时，由主 Agent 先形成草案，再派 1-2 个 readonly 子 Agent 从需求遗漏/矛盾和可行性/风险两个角度找实质问题。优先使用不同 route_category；最多两轮评审，只处理会影响方向、可行性或明显用户体验的问题，不做无休止的挑刺。简单方案不必强行派 Agent。',
+          '信息充分后把完整方案写成 Markdown：项目/日常空间优先用 produce_artifact(type:"markdown")，浏览器空间用 browser_files 写入站点私有工作区。然后必须调用 proposal_review，传工具返回的真实 path。',
+          '用户退回后按 feedback 修订同一方案并再次 proposal_review；用户批准后方案状态完成且模式自动关闭。本轮只简短收尾，绝不接着实施；后续用户消息走普通模式。',
+        ].join('\n'),
+    },
+    {
       id: 'runtime.plan-maintenance',
       label: 'Plan Maintenance',
       stability: 'dynamic',

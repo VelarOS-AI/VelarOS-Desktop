@@ -20,7 +20,6 @@ import {
 import type {
   ContentBlock,
   UserActionCardAction,
-  UserActionForm,
   UserActionFormField,
 } from '@velaros/core/types'
 import { Button } from '@velaros/ui/primitives/buttons/Button'
@@ -150,7 +149,6 @@ const FullWidthFormFieldTypes = new Set<UserActionFormField['type']>([
 
 function UserActionFormFields({
   cardId,
-  form,
   fields,
   values,
   errors,
@@ -158,7 +156,6 @@ function UserActionFormFields({
   onChange,
 }: {
   cardId: string
-  form: UserActionForm
   fields: readonly UserActionFormField[]
   values: FormDraftValues
   errors: FormErrors
@@ -353,12 +350,14 @@ export function UserActionCard({
   block,
   onActionComplete,
   onDismiss,
+  onOpenArtifact,
   disabled = false,
   sessionId,
 }: {
   block: Extract<ContentBlock, { type: 'user-action-card' }>
   onActionComplete?: (resolution: UserActionResolution) => void | Promise<void>
   onDismiss?: () => void
+  onOpenArtifact?: (path: string) => unknown
   disabled?: boolean
   sessionId: string
 }): Nullable<ReactElement> {
@@ -413,7 +412,6 @@ export function UserActionCard({
         <div className={styles.formCardPanel}>
           <UserActionFormFields
             cardId={viewModel.card.id}
-            form={viewModel.card.form}
             fields={viewModel.formFields}
             values={viewModel.formValues}
             errors={viewModel.formErrors}
@@ -594,11 +592,21 @@ export function UserActionCard({
           )
         }
       >
+        {!!viewModel.card.artifact?.path && !!onOpenArtifact && (
+          <Button
+            size="sm"
+            variant="ghost"
+            className={styles.artifactButton}
+            onClick={() => onOpenArtifact(viewModel.card.artifact!.path)}
+          >
+            <ArrowSquareOutIcon size={14} weight="bold" />
+            {viewModel.card.artifact.label ?? '查看文档'}
+          </Button>
+        )}
         {shouldRenderPlanChoiceCard ? renderChoiceActions() : null}
         {!!viewModel.card.form && (
           <UserActionFormFields
             cardId={viewModel.card.id}
-            form={viewModel.card.form}
             fields={viewModel.formFields}
             values={viewModel.formValues}
             errors={viewModel.formErrors}

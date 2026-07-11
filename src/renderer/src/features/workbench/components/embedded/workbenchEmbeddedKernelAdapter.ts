@@ -147,6 +147,19 @@ export function buildStandaloneWorkbenchEmbeddedKernelModel(
       },
       onOpenDiff: editorNavigation.openDiff,
       onOpenFile: (path) => void editorNavigation.selectFile(path),
+      onDeleteFiles: (items) =>
+        model.actions.runTreeMutation(() =>
+          workbench.deleteTreeEntries(
+            items.map((item) => ({
+              name: item.fileName,
+              path: item.path,
+              type: 'file',
+              size: null,
+              modifiedAt: null,
+              hasChildren: false,
+            }))
+          )
+        ),
     },
     editor: {
       chrome: editorChrome,
@@ -209,23 +222,22 @@ export function buildStandaloneWorkbenchEmbeddedKernelModel(
         onClose: editorNavigation.debug.closeTab,
         onNavigate: editorNavigation.debug.navigateTab,
         agentBrowser: model.agentBrowser.browserSurface.browserContext
-            ? {
-                id:
-                  editorNavigation.debug.agentBrowser.tabId ??
-                  `agent-browser:${model.agentBrowser.sessionId}`,
-                sessionId: model.agentBrowser.sessionId,
-                title: model.agentBrowser.browserSurface.stage.addressLabel,
-                visible: !!editorNavigation.debug.agentBrowser.tabId,
-                active:
-                  editorNavigation.debug.activeTabId ===
-                  editorNavigation.debug.agentBrowser.tabId,
-                browserSurface: model.agentBrowser.browserSurface,
-                onSelect: () =>
-                  editorNavigation.debug.agentBrowser.open(model.agentBrowser.sessionId),
-                onClose: editorNavigation.debug.agentBrowser.close,
-                onPicked: model.actions.handleWorkbenchBrowserElementPicked,
-              }
-            : null,
+          ? {
+              id:
+                editorNavigation.debug.agentBrowser.tabId ??
+                `agent-browser:${model.agentBrowser.sessionId}`,
+              sessionId: model.agentBrowser.sessionId,
+              title: model.agentBrowser.browserSurface.stage.addressLabel,
+              visible: !!editorNavigation.debug.agentBrowser.tabId,
+              active:
+                editorNavigation.debug.activeTabId === editorNavigation.debug.agentBrowser.tabId,
+              browserSurface: model.agentBrowser.browserSurface,
+              onSelect: () =>
+                editorNavigation.debug.agentBrowser.open(model.agentBrowser.sessionId),
+              onClose: editorNavigation.debug.agentBrowser.close,
+              onPicked: model.actions.handleWorkbenchBrowserElementPicked,
+            }
+          : null,
       },
       workspace: {
         onRevertSelectedFile: workbench.revertSelectedFile,

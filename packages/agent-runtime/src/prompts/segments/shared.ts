@@ -107,6 +107,7 @@ export interface RuntimePromptSnapshot {
   verificationStatus: string
   canUpdatePlan: boolean
   userRequestedPlan: boolean
+  proposalMode: boolean
   goalMode: boolean
   selectedPromptFeatureLabels: string[]
   autoPromptFeatureLabels: string[]
@@ -128,10 +129,6 @@ export interface RuntimePromptSnapshot {
   projectExecutionWorkflow: Nullable<string>
   projectAiRulesPrompt: Nullable<string>
   devEnvironmentContext: Nullable<string>
-  /** 外部文件系统监听器在本轮排空的触达路径提示。 */
-  workspaceFilesystemTouchHint: Nullable<string>
-  /** 当前工作区根对应的工作台聚焦编辑器快照。 */
-  workspaceActiveEditorHint: Nullable<string>
   /** 当前工作区根的协作执行者和租约提示。 */
   workspaceCollaborationHint: Nullable<string>
 }

@@ -159,6 +159,17 @@ export type ReasoningLanguagePreference = 'auto' | 'zh' | 'en';
 export type SystemNotificationSource = 'tool' | 'scheduled-task' | 'execution' | 'background-execution';
 export type SystemNotificationUrgency = 'normal' | 'attention';
 export type SystemNotificationPermissionStatus = 'granted' | 'denied' | 'unknown';
+/** 系统麦克风权限状态（语音输入所需）。对应 Electron getMediaAccessStatus('microphone')。 */
+export type MicrophonePermissionStatus = 'granted' | 'denied' | 'not-determined' | 'restricted' | 'unknown';
+export interface SystemLocalSpeechTranscriptionRequest {
+    /** 16 kHz、单声道、16-bit PCM WAV 的 Base64 数据。 */
+    audioBase64: string;
+    /** BCP-47 语言标签，如 zh-CN；运行时会归一到 Whisper 语言码。 */
+    locale: string;
+}
+export interface SystemLocalSpeechTranscriptionResult {
+    text: string;
+}
 /** macOS 屏幕录制权限状态（Computer Use 截屏所需）。对应 Electron getMediaAccessStatus('screen')。 */
 export type ScreenRecordingPermissionStatus = 'granted' | 'denied' | 'not-determined' | 'restricted' | 'unknown';
 export type SystemNotificationSuppressedReason = 'disabled' | 'app-focused' | 'unsupported' | 'permission-denied' | 'invalid-request' | 'send-failed';
@@ -1509,6 +1520,12 @@ export interface SystemBrowserPageRuntimeRequest extends SystemSessionRequest {
 export interface SystemBrowserWorkspaceArtifactsRequest extends SystemSessionRequest {
     kind?: BrowserWorkspaceArtifactKind;
     limit?: number;
+}
+export interface SystemBrowserWorkspaceFileRequest extends SystemSessionRequest {
+    /** 当前站点工作区内的相对路径，或由 browser_files 返回的绝对路径。 */
+    path: string;
+    /** Renderer 预览的字符上限；Host 仍会施加硬上限。 */
+    maxChars?: number;
 }
 export interface SystemBrowserRecipeSkeletonPreviewRequest extends SystemSessionRequest {
     path: string;

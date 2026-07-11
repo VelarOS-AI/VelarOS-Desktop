@@ -114,10 +114,12 @@ const dispatchAgent = defineVelaTool<DispatchAgentInput>({
         verb: 'notify',
         prompt: input.prompt,
         // 跨工作区代理只认内置类型语义；自定义 agent id 在目标工作区未必存在，按 general 处理。
-        readonly: resolveReadonlyMode(
-          isSubAgentTypeId(input.subagent_type) ? input.subagent_type : 'general',
-          input.readonly
-        ),
+        readonly: ctx.proposalMode
+          ? true
+          : resolveReadonlyMode(
+              isSubAgentTypeId(input.subagent_type) ? input.subagent_type : 'general',
+              input.readonly
+            ),
         priority: input.mode === 'async' ? 'background' : 'normal',
         deadlineMs: target.deadline_ms ?? 30_000,
         idempotencyKey: target.idempotency_key ?? createWorkspaceProxyIdempotencyKey(input),
@@ -145,7 +147,8 @@ const dispatchAgent = defineVelaTool<DispatchAgentInput>({
       description: input.description,
       threadId: input.thread_id,
       mode: input.mode,
-      readonly: input.readonly,
+      // 方案模式下评审 Agent 只能读取和找问题，不能借子 Agent 绕过宿主的禁止实施边界。
+      readonly: ctx.proposalMode ? true : input.readonly,
       model: input.model,
       routeCategory: input.route_category,
       attachments: input.attachments,

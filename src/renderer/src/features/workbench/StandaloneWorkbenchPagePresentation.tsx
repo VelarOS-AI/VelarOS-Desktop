@@ -286,6 +286,7 @@ export function StandaloneWorkbenchPagePresentation(): ReactElement {
               isCollapsed={false}
               gitPanel={
                 <ChangesPanel
+                  workbenchTheme={workbenchPreferences.preferences.theme}
                   git={{
                     sessionId: gitState.sessionId,
                     projectRoot: workbench.activeProject.rootPath,

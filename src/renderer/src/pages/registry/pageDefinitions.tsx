@@ -1,5 +1,6 @@
 import { lazy, Suspense } from 'react'
 import {
+  ChartDonutIcon,
   ChatCircleTextIcon,
   CodeIcon,
   DatabaseIcon,
@@ -16,6 +17,7 @@ import { definePage, type PageDefinition } from './pageTypes'
 const LazyChatPage = lazy(() => import('../ChatPage'))
 const LazyWorkbenchPage = lazy(() => import('../WorkbenchPage'))
 const LazyMemoryPage = lazy(() => import('../MemoryPage'))
+const LazyAccountUsagePage = lazy(() => import('../AccountUsagePage'))
 const LazySettingsPage = lazy(() => import('../SettingsPage'))
 
 export const PageDefinitionList = [
@@ -79,12 +81,25 @@ export const PageDefinitionList = [
     render: () => <TasksPage />,
   }),
   definePage({
+    id: 'usage',
+    path: '/account/usage',
+    labelKey: 'account.usageTitle',
+    icon: ChartDonutIcon,
+    order: 45,
+    showInSidebar: false,
+    render: () => (
+      <Suspense fallback={null}>
+        <LazyAccountUsagePage />
+      </Suspense>
+    ),
+  }),
+  definePage({
     id: 'settings',
     path: '/settings',
     labelKey: 'common.settings',
     icon: GearSixIcon,
     order: 50,
-    showInSidebar: true,
+    showInSidebar: false,
     render: ({ settings }) => (
       <Suspense fallback={null}>
         <LazySettingsPage

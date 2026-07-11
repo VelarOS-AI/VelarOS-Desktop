@@ -3,7 +3,7 @@
  *
  * 依赖聊天组合器组件和草稿队列提交钩子。
  */
-import type { ChatPromptFeatureId } from '@velaros/core/types'
+import type { ChatPromptFeatureId, TurnContextDelta } from '@velaros/core/types'
 
 import type { ChatComposerControl } from '@components/chat/composer/ChatComposer'
 import type {
@@ -46,6 +46,8 @@ export interface BuildChatPageComposerControlArgs {
   placeholder: string
   runtime: ChatRuntimeState
   stopStreaming: () => void
+  /** 环境回合上下文待附加 delta（已减 dismissed）。 */
+  turnContextDeltas?: TurnContextDelta[]
   wiring: Pick<
     UseChatPageComposerDraftQueueSubmissionReturn,
     | 'composerDraft'
@@ -96,6 +98,7 @@ export function buildChatPageComposerControl({
   placeholder,
   runtime,
   stopStreaming,
+  turnContextDeltas,
   wiring,
 }: BuildChatPageComposerControlArgs): ChatComposerControl {
   const { draft } = wiring.composerDraft
@@ -162,6 +165,8 @@ export function buildChatPageComposerControl({
       }),
       features: {
         browserElementSelections: draft.browserElementSelections,
+        turnContextDeltas,
+        onDismissTurnContextDelta: wiring.composerDraft.dismissTurnContextDelta,
         lockedPromptFeatures,
         promptFeatures: draft.promptFeatures,
         availableSkills: wiring.composerOptions.availableSkillOptions,

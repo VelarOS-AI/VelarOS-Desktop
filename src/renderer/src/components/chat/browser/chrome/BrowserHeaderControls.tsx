@@ -15,6 +15,7 @@ import {
   ArrowRightIcon,
   ArrowsClockwiseIcon,
   ArrowSquareOutIcon,
+  BracketsCurlyIcon,
   CameraIcon,
   CaretDownIcon,
   FolderOpenIcon,
@@ -56,6 +57,8 @@ interface BrowserHeaderControlsProps {
   onExitBrowserWorkspace?: () => Promise<void> | void
   artifactsPanelOpen?: boolean
   onToggleArtifactsPanel?: () => void
+  userScriptsPanelOpen?: boolean
+  onToggleUserScriptsPanel?: () => void
   trailingActions?: ReactNode
 }
 
@@ -68,6 +71,8 @@ function BrowserHeaderControlsInner({
   onExitBrowserWorkspace,
   artifactsPanelOpen = false,
   onToggleArtifactsPanel,
+  userScriptsPanelOpen = false,
+  onToggleUserScriptsPanel,
   trailingActions,
 }: BrowserHeaderControlsProps): ReactElement {
   const { t } = useI18n()
@@ -382,6 +387,20 @@ function BrowserHeaderControlsInner({
             onClick={onToggleArtifactsPanel}
           >
             <FolderOpenIcon className={styles.chromeIcon} />
+          </IconButton>
+        )}
+        {!!onToggleUserScriptsPanel && (
+          <IconButton
+            variant="ghost"
+            size="icon-sm"
+            label={t('browser.userScripts')}
+            className={cx('chromeActionButton', userScriptsPanelOpen && 'pending')}
+            title={t('browser.userScripts')}
+            aria-pressed={userScriptsPanelOpen}
+            disabled={!browserContext || isExiting}
+            onClick={onToggleUserScriptsPanel}
+          >
+            <BracketsCurlyIcon className={styles.chromeIcon} />
           </IconButton>
         )}
         <IconButton

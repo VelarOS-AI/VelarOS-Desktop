@@ -533,6 +533,8 @@
 
 .demoCanvas [data-library-chat-composer] {
   @apply min-w-0;
+  width: min(100%, 900px);
+  margin-inline: auto;
   padding: 12px;
 }
 

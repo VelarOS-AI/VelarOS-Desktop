@@ -5,7 +5,7 @@ import type { ChatMessageHelper } from '@velaros/agent-runtime'
 import { type AgentPermissionPolicy } from '@velaros/agent-runtime'
 import { chatStreamProtocol } from '@velaros/core/chat-stream'
 import { reasoningLevelToThinkingDepth } from '@velaros/core/constants/typedFieldAsserts'
-import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
+import type { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import { AppError } from '@velaros/core/error'
 import type {
   AgentEvent,
@@ -21,6 +21,10 @@ import type {
   StreamStatePayload,
 } from '@velaros/core/types'
 import { ChatRuntimeEvents } from '@velaros/core/types'
+import {
+  renderTurnContextBlock,
+  TurnContextMidRunNoteLead,
+} from '@velaros/core/utils/TurnContextFormat'
 
 import type { ConfigService } from '../config/Service'
 import { ExecutionEventBus } from '../execution/Events'
@@ -30,7 +34,7 @@ import { embeddingChatProviderContext } from '../memory/EmbeddingChatProviderCon
 import type { ToolContext } from '../tools/ToolTypes'
 import type { WorkspaceRootService } from '../workspace/domain/Roots'
 
-import type { BrowserTurnContextAttacher } from './BrowserTurnContext'
+import type { ChatTurnContextFanIn } from './turncontext/FanIn'
 import {
   ContextViewCompactionService,
   type ContextViewSemanticSummarizeFn,
@@ -41,8 +45,6 @@ import { ChatStreamBridge } from './StreamBridge'
 
 interface ChatExecutionCoordinatorRunOptions {
   internalFollowUps?: readonly ModelMessage[]
-  /** 每轮开头排空已完成后台任务/子 agent 备注（返回合并文案或 null），由 agent 循环注入历史。 */
-  drainCompletedBackgroundNote?: () => Nullable<string>
   /** 隐式等待：收尾前若仍有后台子 agent 在跑则阻塞等待（返回 true），不让对话结束。 */
   awaitPendingBackgroundJobs?: () => Promise<boolean>
   readBackgroundJobOutput?: ToolContext['readBackgroundJobOutput']
@@ -80,8 +82,8 @@ class ChatExecutionCoordinator {
     contextSemanticSummarizer?: ContextViewSemanticSummarizeFn,
     private readonly workspaceRootService?: Pick<WorkspaceRootService, 'runWithRootOverride'>,
     private readonly velarHookRuntime?: VelarHookRuntime,
-    /** 浏览器工作区 turn-attached 上下文块；缺省时不附加（如测试或纯聊天组合）。 */
-    private readonly browserTurnContext?: BrowserTurnContextAttacher
+    /** 环境回合上下文 fan-in；缺省时不做 mid-run 投递（如测试或纯聊天组合）。 */
+    private readonly turnContextFanIn?: ChatTurnContextFanIn
   ) {
     this.contextViewCompaction = new ContextViewCompactionService(
       messageHelper,
@@ -145,11 +147,7 @@ class ChatExecutionCoordinator {
           resolved.pureChatMode &&
           surfaceProfile.id === 'chat' &&
           !isPresent(request.developerContext)
-        // 纯聊天没有浏览器工具，不附加浏览器上下文块。
-        const modelMessages = this.buildRequestModelMessages(request, options.internalFollowUps, {
-          attachBrowserTurnContext:
-            !canUsePureChat && resolved.space === WorkspaceSpaceKind.Browser,
-        })
+        const modelMessages = this.buildRequestModelMessages(request, options.internalFollowUps)
 
         if (resolved.pureChatMode && !canUsePureChat) {
           this.log.warn('忽略非 chat surface 的纯净聊天模式请求，回退 Agent 路径', {
@@ -217,7 +215,10 @@ class ChatExecutionCoordinator {
             surfaceProfile,
             developerContext: toNullable(request.developerContext),
             grantedPermissions: this.permissionPolicy.resolveGrantedPermissions(),
-            drainCompletedBackgroundNote: options.drainCompletedBackgroundNote,
+            consumeTurnContextNote: this.buildConsumeTurnContextNote(
+              request.sessionId,
+              resolved.space
+            ),
             awaitPendingBackgroundJobs: options.awaitPendingBackgroundJobs,
             readBackgroundJobOutput: options.readBackgroundJobOutput,
             waitBackgroundJobs: options.waitBackgroundJobs,
@@ -392,16 +393,40 @@ class ChatExecutionCoordinator {
     return this.messageHelper.toModelMessages(messages)
   }
 
+  /**
+   * 环境回合上下文 mid-run 投递闭包：每个模型 turn 开头由 SoloLoop 调用。
+   * peek → 渲染 note → 提交 cursor；与 pre-send chips 共享 cursor，事件恰好一次。
+   */
+  private buildConsumeTurnContextNote(
+    sessionId: string,
+    space: WorkspaceSpaceKind
+  ): (() => Nullable<string>) | undefined {
+    const fanIn = this.turnContextFanIn
+    if (!fanIn) return undefined
+
+    return () => {
+      const snapshot = fanIn.peek(sessionId, space)
+      if (snapshot.deltas.isEmpty && snapshot.overflowNotes.isEmpty) return null
+
+      // mid-run 只投 delta，不重发 anchors（anchors 重发是 pre-send 冻结的职责）。
+      const block = renderTurnContextBlock({
+        anchors: [],
+        overflowNotes: snapshot.overflowNotes,
+        deltas: snapshot.deltas,
+      })
+      if (!block) return null
+
+      fanIn.commit(sessionId, snapshot.observedThrough)
+      return `${TurnContextMidRunNoteLead}\n${block}`
+    }
+  }
+
   private buildRequestModelMessages(
     request: ChatSendRequest,
-    internalFollowUps: readonly ModelMessage[] = [],
-    options: { attachBrowserTurnContext: boolean } = { attachBrowserTurnContext: true }
+    internalFollowUps: readonly ModelMessage[] = []
   ): ModelMessage[] {
-    // 浏览器模式下给最新 user 消息挂实时上下文块，历史消息按 messageId 重放已存块。
-    const requestMessages =
-      options.attachBrowserTurnContext && this.browserTurnContext
-        ? this.browserTurnContext.attach(request.sessionId, request.messages)
-        : request.messages
+    // pre-send 冻结已在 renderer 完成（环境块随消息进 textBlocks），这里不再做任何附加。
+    const requestMessages = request.messages
     const contextView = request.modelContextView
     if (!this.isUsableContextView(contextView, requestMessages))
       return appendInternalFollowUps(

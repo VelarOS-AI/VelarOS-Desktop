@@ -78,6 +78,8 @@ import type {
   BrowserTypeTextResult,
   BrowserUploadFileOptions,
   BrowserUploadFileResult,
+  BrowserUserScriptManageRequest,
+  BrowserUserScriptMutationResult,
   BrowserViewportOptions,
   BrowserViewportResult,
   BrowserWaitForSelectorOptions,
@@ -189,6 +191,9 @@ export interface ToolBrowserApi {
     content: string,
     options?: WorkspaceWriteFileOptions
   ) => Promise<WorkspaceWriteFileResult>
+  manageUserScripts: (
+    request: BrowserUserScriptManageRequest
+  ) => Promise<BrowserUserScriptMutationResult>
 }
 
 export interface BrowserToolContext {

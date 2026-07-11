@@ -532,6 +532,7 @@ export function ChatConversationPane({
                 sessionId={sessionId}
                 onActionComplete={onHandoffActionComplete}
                 onDismiss={onDismiss}
+                onOpenArtifact={onOpenWorkspacePath}
               />
             ),
         })
@@ -561,6 +562,7 @@ export function ChatConversationPane({
                 ...resolution,
               })
             }
+            onOpenArtifact={onOpenWorkspacePath}
           />
         ),
       })

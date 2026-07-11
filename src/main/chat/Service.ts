@@ -3,6 +3,7 @@ import { type BrowserWindow } from 'electron'
 import type { KernelBackgroundJobManager } from '@velaros/agent-runtime'
 import { chatStreamProtocol } from '@velaros/core/chat-stream'
 import { resolveThinkingDepth } from '@velaros/core/constants/typedFieldAsserts'
+import type { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import type { SerializedError } from '@velaros/core/error'
 import { AppError } from '@velaros/core/error'
 import type {
@@ -60,6 +61,7 @@ import type {
   ExecutionResolveConfirmationRequest,
   ModelRequestOptions,
   SystemSessionRequest,
+  TurnContextPeekSnapshot,
   VelarHookListSessionsCommand,
   VelarHookListSessionsData,
 } from '@velaros/core/types'
@@ -90,6 +92,7 @@ import { ChatFolderRegistryStore } from '../storage/chat/FolderRegistryStore'
 import type { ChatPayloadStore } from '../storage/chat/PayloadStore'
 import type { ChatStateStore } from '../storage/chat/StateStore'
 
+import type { ChatTurnContextFanIn } from './turncontext/FanIn'
 import type { ChatContextRetrievalService } from './ContextRetrievalService'
 import { type ChatExecutionCoordinator } from './ExecutionCoordinator'
 import { ChatKernelSessionBridge } from './KernelSessionBridge'
@@ -114,6 +117,8 @@ interface ChatServiceOptions {
   kernelSessionBridge?: ChatKernelSessionBridge
   backgroundJobManager?: KernelBackgroundJobManager
   velarHookRuntime?: VelarHookRuntime
+  /** 环境回合上下文 fan-in：pre-send peek + accept 后 cursor 提交。 */
+  turnContextFanIn?: ChatTurnContextFanIn
 }
 
 /**
@@ -147,6 +152,7 @@ class ChatService {
   private readonly modelRequestService: ModelRequestService
   private readonly kernelSessionBridge: ChatKernelSessionBridge
   private readonly velarHookRuntime: Nullable<VelarHookRuntime>
+  private readonly turnContextFanIn: Nullable<ChatTurnContextFanIn>
   private readonly knownHookSessionIds = new Set<string>()
 
   constructor(
@@ -175,6 +181,7 @@ class ChatService {
     this.modelRequestService =
       options.modelRequestService ?? new ModelRequestService({ streamText: options.streamText })
     this.velarHookRuntime = toNullable(options.velarHookRuntime)
+    this.turnContextFanIn = toNullable(options.turnContextFanIn)
     this.kernelSessionBridge =
       options.kernelSessionBridge ??
       new ChatKernelSessionBridge({
@@ -195,7 +202,20 @@ class ChatService {
       agentSurfaceId: toNullable(payload.agentSurfaceId),
       source: 'chat-service',
     })
+    // 环境回合上下文：renderer 冻结的 receipt 在 accept 后立即提交（整向量幂等），
+    // 保证 run 第一轮的 mid-run peek 不会重复投递已冻结进消息的 delta。
+    if (payload.turnContextReceipt) {
+      this.turnContextFanIn?.commit(payload.sessionId, payload.turnContextReceipt.observedThrough)
+    }
     await this.kernelSessionBridge.send(win, payload)
+  }
+
+  /** 环境回合上下文 pre-send peek：纯内存同步聚合，供 composer chips 渲染与发送冻结。 */
+  public handleTurnContextPeek(payload: {
+    sessionId: string
+    space: WorkspaceSpaceKind
+  }): Nullable<TurnContextPeekSnapshot> {
+    return this.turnContextFanIn?.peek(payload.sessionId, payload.space) ?? null
   }
 
   /**
@@ -353,6 +373,33 @@ class ChatService {
       if (!best || updatedAt > best.updatedAt) best = { id: entry.sessionId, updatedAt }
     }
     return best ? { sessionId: best.id, found: true } : { sessionId, found: false }
+  }
+
+  /**
+   * 解析 hook 目标会话的 surface 与项目根：workbench 会话返回其项目根，用于 hook 驱动
+   * （send/focus/screenshot）把操作路由到正确的项目窗口而非任意窗口。
+   * 会话不存在或非 workbench 时 projectRoot 为 null（走主窗口）。
+   */
+  public async resolveHookSessionSurface(
+    rawSessionId: string
+  ): Promise<{ surface: 'chat' | 'workbench'; projectRoot: Nullable<string> }> {
+    const sessionId = (rawSessionId ?? '').trim()
+    if (!sessionId) return { surface: 'chat', projectRoot: null }
+
+    const entries = await this.sessionStateStore.loadAllSessions()
+    const registry = await this.folderRegistryStore.load()
+    const catalog = buildVelarHookSessionCatalog(entries, registry)
+    for (const folder of catalog.folders) {
+      const isMember =
+        folder.activeMemberSessionId === sessionId ||
+        folder.members.some((member) => member.sessionId === sessionId)
+      if (isMember)
+        return {
+          surface: folder.surface,
+          projectRoot: folder.surface === 'workbench' ? toNullable(folder.projectRoot) : null,
+        }
+    }
+    return { surface: 'chat', projectRoot: null }
   }
 
   /** 列出 folder 及成员，并按普通聊天/Workbench 项目过滤，供 hook 发现真实成员会话 id。 */
@@ -797,6 +844,7 @@ class ChatService {
   public async handleLoadSessionDebug(payload: {
     sessionId: string
     limit?: number
+    full?: boolean
   }): Promise<Record<string, unknown>> {
     const sessionId = payload.sessionId.trim()
     const entries = await this.sessionStateStore.loadAllSessions()
@@ -813,13 +861,14 @@ class ChatService {
     // member=session：会话即工作区，turnContexts 直接落在 session 顶层。
     const turns = isArray(session.turnContexts) ? session.turnContexts : []
     const limit = payload.limit && payload.limit > 0 ? payload.limit : turns.length
+    const project = payload.full ? fullHookDebugTurn : compactHookDebugTurn
     return {
       found: true,
       sessionId,
       space: session.space,
       turnCount: turns.length,
       // turnContexts 若未随会话落盘则为空——此时需调试面板/round-trip，hook 会如实返回 0。
-      turns: turns.slice(-limit).map((turn) => compactHookDebugTurn(turn)),
+      turns: turns.slice(-limit).map((turn) => project(turn)),
     }
   }
 
@@ -1130,6 +1179,39 @@ function compactHookDebugTurn(turn: unknown): Record<string, unknown> {
     systemPromptChars: isString(record.systemPrompt) ? record.systemPrompt.length : undefined,
     rawRequest: deepTruncateHookValue(record.messages, 6000),
     rawResponse: deepTruncateHookValue(record.assistantResponse, 6000),
+  }
+}
+
+/**
+ * 完整调试投影（full=true）：不截断，交出这一轮的全部上下文可观测性——供自动化测试工作台
+ * 把内部 agent 的每一步与完整上下文归档到磁盘，做提示词/上下文/工具的量化优化。
+ * 逐段 promptSegments（含文本）让外部能审计系统提示词的每一段；controlPlaneLedger/各 telemetry
+ * 暴露注意力路由、工具分配与规划决策。
+ */
+function fullHookDebugTurn(turn: unknown): Record<string, unknown> {
+  const record = isPlainObject(turn) ? (turn as Record<string, unknown>) : {}
+  return {
+    turn: record.turn,
+    roleId: record.roleId,
+    roleLabel: record.roleLabel,
+    workflowType: record.workflowType,
+    model: record.roleRuntimeModel,
+    systemPrompt: record.systemPrompt,
+    systemPromptChars: isString(record.systemPrompt) ? record.systemPrompt.length : undefined,
+    promptSegments: record.promptSegments,
+    skippedPromptSegments: record.skippedPromptSegments,
+    recalledMemories: record.recalledMemories,
+    devEnvironmentContext: record.devEnvironmentContext,
+    stableCutoff: record.stableCutoff,
+    enabledToolCategories: record.enabledToolCategories,
+    allowedTools: record.allowedTools,
+    toolSchemaTelemetry: record.toolSchemaTelemetry,
+    toolAllocatorTelemetry: record.toolAllocatorTelemetry,
+    turnPlanningTelemetry: record.turnPlanningTelemetry,
+    runProfileTelemetry: record.runProfileTelemetry,
+    controlPlaneLedger: record.controlPlaneLedger,
+    messages: record.messages,
+    assistantResponse: record.assistantResponse,
   }
 }
 

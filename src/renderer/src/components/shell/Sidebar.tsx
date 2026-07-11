@@ -36,6 +36,7 @@ import {
 import { selectWorkspaceCrewDebugScopeForSession } from '@/features/chat/crew-debug/crewDebugSelectionStore'
 import { useI18n } from '@/i18n'
 
+import { SidebarAccountMenu } from './sidebar/SidebarAccountMenu'
 import { SidebarCrewBrowserPreview } from './sidebar/SidebarCrewBrowserPreview'
 import { SidebarHeader } from './sidebar/SidebarHeader'
 import { SidebarNavigation } from './sidebar/SidebarNavigation'
@@ -419,6 +420,7 @@ export function Sidebar({ control }: SidebarProps): ReactElement {
             )}
           </>
         )}
+        <SidebarAccountMenu collapsed={collapsed} onNavigate={navigateToPage} />
       </Stack>
       {!!browserPreviewTarget && (
         <SidebarCrewBrowserPreview

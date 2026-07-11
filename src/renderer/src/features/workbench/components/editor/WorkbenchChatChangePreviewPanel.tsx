@@ -19,6 +19,7 @@ import {
   isSameWorkbenchGitChangeItem,
   type WorkbenchGitChangeItem,
 } from '@/features/workbench/models/git/workbenchGitModel'
+import type { WorkbenchThemeId } from '@/features/workbench/models/settings/workbenchPreferences'
 import { useI18n } from '@/i18n'
 
 import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
@@ -31,6 +32,7 @@ interface WorkbenchChatChangePreviewPanelProps {
   pendingFileAction: Nullable<string>
   projectRoot: string
   sessionId: string
+  workbenchTheme: WorkbenchThemeId
   onOpenFile: (path: string) => void
   onClose: () => void
   onDiscardItem: (item: WorkbenchGitChangeItem) => void
@@ -75,6 +77,7 @@ export function WorkbenchChatChangePreviewPanel({
   pendingFileAction,
   projectRoot,
   sessionId,
+  workbenchTheme,
   onOpenFile,
   onClose,
   onDiscardItem,
@@ -230,7 +233,12 @@ export function WorkbenchChatChangePreviewPanel({
         </ScrollArea>
       </aside>
       <div className={styles.aiChangePreviewDiff}>
-        <GitDiffEditorPanel sessionId={sessionId} projectRoot={projectRoot} item={activeItem} />
+        <GitDiffEditorPanel
+          sessionId={sessionId}
+          projectRoot={projectRoot}
+          item={activeItem}
+          workbenchTheme={workbenchTheme}
+        />
       </div>
     </section>
   )

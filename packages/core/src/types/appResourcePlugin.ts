@@ -1,10 +1,16 @@
-export type AppResourcePluginId = 'codegraph' | 'markitdown' | 'cloakbrowser' | 'computeruse'
+export type AppResourcePluginId =
+  | 'codegraph'
+  | 'markitdown'
+  | 'cloakbrowser'
+  | 'computeruse'
+  | 'whisper'
 
 export type AppResourcePluginCategory =
   | 'code-intelligence'
   | 'document'
   | 'browser'
   | 'desktop-control'
+  | 'speech'
 
 export type AppResourcePluginStatus = 'available' | 'disabled' | 'fallback' | 'missing'
 

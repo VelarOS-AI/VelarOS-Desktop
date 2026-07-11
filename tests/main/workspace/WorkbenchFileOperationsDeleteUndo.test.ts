@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -8,15 +8,33 @@ import { DirectoryEntries } from '../../../src/main/workspace/workbench/FileEntr
 import { FileOperations } from '../../../src/main/workspace/workbench/FileOperations'
 import { PathResolver } from '../../../src/main/workspace/workbench/PathResolver'
 
-function createFileOperations(): FileOperations {
+function createFileOperations(
+  onTrackNewFiles: (paths: readonly string[]) => void = () => undefined
+): FileOperations {
   const paths = new PathResolver()
   const entries = new DirectoryEntries(paths)
   return new FileOperations(paths, entries, {
-    trackNewFiles: async () => undefined,
+    trackNewFiles: async (_rootPath: string, trackedPaths: readonly string[]) => {
+      onTrackNewFiles(trackedPaths)
+    },
   } as any)
 }
 
 describe('WorkbenchFileOperations delete undo', () => {
+  test('asks the Git tracker to add files created manually in Workbench', async () => {
+    const projectRoot = mkdtempSync(join(tmpdir(), 'velaros-workbench-create-track-'))
+    const trackedPaths: string[] = []
+
+    try {
+      const files = createFileOperations((paths) => trackedPaths.push(...paths))
+      await files.createEntry({ projectRoot, parentPath: '.', name: 'created.txt', type: 'file' })
+
+      expect(trackedPaths).toEqual([realpathSync(join(projectRoot, 'created.txt'))])
+    } finally {
+      rmSync(projectRoot, { recursive: true, force: true })
+    }
+  })
+
   test('deletes through a restorable undo token and restores the original file', async () => {
     const projectRoot = mkdtempSync(join(tmpdir(), 'velaros-workbench-delete-undo-'))
     const filePath = join(projectRoot, 'note.txt')

@@ -12,7 +12,7 @@ export interface DebugModelMessage {
     role: string;
     content: unknown;
 }
-export type ChatPromptFeatureId = 'plan' | 'office' | 'office-document' | 'office-spreadsheet' | 'office-presentation' | 'office-pdf-convert' | 'office-pdf-edit' | 'office-latex-pdf' | 'computer-use' | 'html-artifact' | 'widget';
+export type ChatPromptFeatureId = 'plan' | 'proposal' | 'office' | 'office-document' | 'office-spreadsheet' | 'office-presentation' | 'office-pdf-convert' | 'office-pdf-edit' | 'office-latex-pdf' | 'computer-use' | 'html-artifact' | 'widget';
 export type AgentDeveloperContext = 'memory-manager';
 export type AgentSurfaceId = 'chat' | 'memory-manager' | 'workbench-ai' | 'browser-control';
 export interface PromptSegmentTrace {

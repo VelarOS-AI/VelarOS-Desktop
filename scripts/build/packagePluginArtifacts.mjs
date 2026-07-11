@@ -18,6 +18,7 @@ const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const resourcesRoot = join(repoRoot, 'out', 'resources')
 const outputRoot = join(repoRoot, 'dist-plugins')
 const platformKey = `${process.platform}-${process.arch}`
+const requestedPluginIds = new Set(process.argv.slice(2).map((id) => id.trim()).filter(Boolean))
 
 // 插件 id → out/resources 下的一级目录（目录内为平台包，可能带 npm scope 层级）。
 // 多数插件 id === 目录名；computeruse 的目录名是 computer-use，单独映射。
@@ -26,6 +27,7 @@ const Plugins = [
   { id: 'markitdown', dir: 'markitdown' },
   { id: 'cloakbrowser', dir: 'cloakbrowser' },
   { id: 'computeruse', dir: 'computer-use' },
+  { id: 'whisper', dir: 'whisper' },
 ]
 
 async function exists(path) {
@@ -101,6 +103,7 @@ const existing = (await exists(manifestPath))
   : { plugins: {} }
 
 for (const { id, dir } of Plugins) {
+  if (requestedPluginIds.size > 0 && !requestedPluginIds.has(id)) continue
   const artifact = await packagePlugin(id, dir)
   if (!artifact) continue
 

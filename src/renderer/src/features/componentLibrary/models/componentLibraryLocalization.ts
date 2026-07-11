@@ -33,6 +33,7 @@ const zhExampleLabels: Record<string, string> = {
   'main-window-preview': '界面预览',
   'editor-preview': '编辑器预览',
   'chat-message-bubble-states': '样例：用户、已完成助手和流式助手',
+  'chat-guidance-queue-fixture': '样例：可排序引导队列',
   'chat-runtime-notices': '样例：等待输入和失败提示',
   'chat-runtime-skeleton': '样例：侧栏加载骨架',
   'browser-linked-chat-pane-fixture': '样例：浏览器侧栏对话',
@@ -277,6 +278,11 @@ const zhEntryPatches: Record<string, LocalizedEntryPatch> = {
     domain: '对话展示',
     usage: '用于审阅用户和助手消息状态的可见契约：附件、工具活动、流式输出和行内状态。',
     avoid: '组件库样例不要挂接真实的打开路径、安装动作或 reveal 操作。',
+  },
+  'chat-guidance-queue': {
+    domain: '对话输入',
+    usage: '用于审阅引导队列的拖拽排序、单行省略、立即引导、退回输入框编辑和删除。',
+    avoid: '不要在队列行内直接编辑；编辑操作应先从队列取出，并恢复到聊天输入框。',
   },
   'chat-runtime-states': {
     domain: '对话展示',

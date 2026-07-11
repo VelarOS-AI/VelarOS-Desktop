@@ -67,6 +67,8 @@ class MainBootstrap {
     const services = new MainServices(
       new MainComposition({
         openLightPath: this.windowManager.openLightPath,
+        findWorkbenchWindowByRootPath: this.windowManager.findWorkbenchWindowByRootPath,
+        openWorkbenchWindowForRoot: this.windowManager.openWorkbenchWindowForRoot,
       })
     )
     this.mainProcessServices = services

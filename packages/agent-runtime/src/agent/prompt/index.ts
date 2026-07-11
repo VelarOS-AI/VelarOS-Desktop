@@ -4,7 +4,6 @@ import { extractTextFromMessageContent } from '../IntentSignals'
 
 import { extractLatestUserText } from './browser-intent'
 
-export { renderBrowserUserActivityNote } from './browser-activity'
 export type {
   BrowserWorkspaceAssetFileApi,
   BrowserWorkspaceAssetGroup,

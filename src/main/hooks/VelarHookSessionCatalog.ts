@@ -65,8 +65,15 @@ function createFolderSummary(
   registryFolder: LooseOptional<ChatFolderRegistryEntry>
 ): VelarHookSessionFolderSummary {
   const orderedMembers = [...members].sort((left, right) => right.updatedAt - left.updatedAt)
+  // hook 寻址语义是「最近活跃成员」：注册表指针只有在不落后于最新成员时才可信——
+  // registry 落盘可能滞后于成员会话落盘（hook 刚建的新成员跑完任务后，注册表指针
+  // 仍指向旧成员），此时按成员 updatedAt 取最新，避免任务被投进陈旧会话。
+  const freshestMember = toNullable(orderedMembers[0])
+  const registryPointer = normalizeText(registryFolder?.activeMemberSessionId)
+  const registryIsFresh =
+    (registryFolder?.updatedAt ?? 0) >= (freshestMember?.updatedAt ?? 0)
   const activeMemberSessionId =
-    registryFolder?.activeMemberSessionId || orderedMembers[0]?.sessionId || ''
+    (registryIsFresh ? registryPointer : null) ?? freshestMember?.sessionId ?? registryPointer ?? ''
   const surfaceScope = toNullable(registryFolder?.surfaceScope)
 
   return {

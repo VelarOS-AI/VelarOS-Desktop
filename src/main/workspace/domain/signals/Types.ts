@@ -1,7 +1,8 @@
-/** 每个智能体轮次由工作区信号生成的提示线索。 */
+/**
+ * 每个智能体轮次由工作区信号生成的提示线索。
+ * 编辑器焦点/文件触达已迁到环境回合上下文（turn-context 双投递点），不再走 prompt 段。
+ */
 export interface WorkspaceAgentTurnHints {
-  workspaceFilesystemTouchHint: Nullable<string>
-  workspaceActiveEditorHint: Nullable<string>
   workspaceCollaborationHint: Nullable<string>
 }
 

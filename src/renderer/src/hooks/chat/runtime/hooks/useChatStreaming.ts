@@ -47,6 +47,7 @@ export function useChatStreaming({
   runWorkspaceMutationQueued,
   onRuntimeModelFallback,
   onPromptFeaturesEnabled,
+  onPromptFeaturesDisabled,
 }: UseChatStreamingOptions): UseChatStreamingReturn {
   const registry = useChatStreamingSessionRegistry()
 
@@ -68,6 +69,7 @@ export function useChatStreaming({
     typing,
     onRuntimeModelFallback,
     onPromptFeaturesEnabled,
+    onPromptFeaturesDisabled,
   })
 
   const pacer = useChatStreamPacer({

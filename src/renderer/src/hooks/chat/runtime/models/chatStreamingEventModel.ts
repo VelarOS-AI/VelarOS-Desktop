@@ -1,6 +1,9 @@
 import type { ChatStreamConsumer } from '@velaros/core/chat-stream'
 import { chatStreamProtocol } from '@velaros/core/chat-stream'
-import { PluginPromptFeatures } from '@velaros/core/constants/promptFeatures'
+import {
+  PluginPromptFeatures,
+  RuntimeClosablePromptFeatures,
+} from '@velaros/core/constants/promptFeatures'
 import type {
   ChatPromptFeatureId,
   ChatStreamEvent,
@@ -9,6 +12,9 @@ import type {
 } from '@velaros/core/types'
 
 const PluginPromptFeatureIds = new Set<ChatPromptFeatureId>(PluginPromptFeatures)
+const RuntimeDisablePromptFeatureIds = new Set<ChatPromptFeatureId>(
+  RuntimeClosablePromptFeatures
+)
 
 export function readEnabledPromptFeatures(result: unknown): ChatPromptFeatureId[] {
   if (!result || !isObject(result)) return []
@@ -19,6 +25,18 @@ export function readEnabledPromptFeatures(result: unknown): ChatPromptFeatureId[
   return [...new Set(features)].filter(
     (feature): feature is ChatPromptFeatureId =>
       isString(feature) && PluginPromptFeatureIds.has(feature as ChatPromptFeatureId)
+  )
+}
+
+export function readDisabledPromptFeatures(result: unknown): ChatPromptFeatureId[] {
+  if (!result || !isObject(result)) return []
+
+  const features = (result as Record<string, unknown>).disabledPromptFeatures
+  if (!isArray(features)) return []
+
+  return [...new Set(features)].filter(
+    (feature): feature is ChatPromptFeatureId =>
+      isString(feature) && RuntimeDisablePromptFeatureIds.has(feature as ChatPromptFeatureId)
   )
 }
 

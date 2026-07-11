@@ -1,7 +1,16 @@
+import { app } from 'electron'
+
+import { configureAppRuntimeFacts } from '@velaros/core/constants/appRuntimeFacts'
+
 import { disposeCodeIntelligenceRuntime } from '../codeIntelligence/Runtime'
 import type { IpcAdapter } from '../ipc/Base'
+import { storagePathService } from '../storage/core/PathService'
 
-import { type MainComposition, type ServiceBundle } from './Composition'
+import {
+  type MainComposition,
+  resolveVelarHookEndpointFilePath,
+  type ServiceBundle,
+} from './Composition'
 import { createIpcAdapters } from './IpcAdapters'
 
 /**
@@ -33,10 +42,19 @@ class MainServices {
     this.services.toolService.warmup()
     // 定时任务调度 tick：start 幂等，失败不应阻塞其它预热。
     this.services.scheduledTaskService.start()
+    // app 自述事实：先写静态部分（版本/平台/存储根），供 prompt 段注入。
+    configureAppRuntimeFacts({
+      appVersion: app.getVersion(),
+      platform: process.platform,
+      userDataRoot: storagePathService.getElectronUserDataDir(),
+      velarHookEndpointFilePath: resolveVelarHookEndpointFilePath(),
+    })
     await this.services.velarHookHttpServer
       .start()
       .then((endpoint) => {
         this.log.info('Velar hooks server started', endpoint)
+        // hooks HTTP 端点起来后补全 URL，让 agent 知道自己怎么被外部驱动。
+        configureAppRuntimeFacts({ velarHookHttpUrl: endpoint.url })
       })
       .catch((error) => {
         this.log.warn('Velar hooks server failed to start', error)

@@ -11,6 +11,7 @@ import {
 
 import { AppError } from '@velaros/core/error'
 import type {
+  MicrophonePermissionStatus,
   ScreenRecordingPermissionStatus,
   SystemBrowserScreenshotRequest,
   SystemNotificationPermissionStatus,
@@ -131,6 +132,30 @@ async function openMicrophoneSettings(): Promise<void> {
   await shell.openExternal(settingsUrl)
 }
 
+/** 读取语音输入所需的系统麦克风权限；Linux 没有 Electron 对应的系统权限门。 */
+function getMicrophonePermissionStatus(): MicrophonePermissionStatus {
+  if (process.platform !== 'darwin' && process.platform !== 'win32') return 'granted'
+  return systemPreferences.getMediaAccessStatus('microphone') as MicrophonePermissionStatus
+}
+
+/**
+ * 发起麦克风授权。macOS 首次请求使用系统原生弹窗；已经拒绝或受限时，直接打开系统设置。
+ * Windows 的授权由系统隐私设置控制，因此统一打开对应设置页并回读当前状态。
+ */
+async function requestMicrophonePermission(): Promise<MicrophonePermissionStatus> {
+  const initial = getMicrophonePermissionStatus()
+  if (initial === 'granted') return 'granted'
+
+  if (process.platform === 'darwin' && initial === 'not-determined') {
+    const granted = await systemPreferences.askForMediaAccess('microphone')
+    if (granted) return 'granted'
+  }
+
+  const settingsUrl = MicrophoneSettingsUrlByPlatform[process.platform]
+  if (settingsUrl) await shell.openExternal(settingsUrl).catch(() => undefined)
+  return getMicrophonePermissionStatus()
+}
+
 async function requestSystemNotificationPermission(
   currentStatus: SystemNotificationPermissionStatus
 ): Promise<SystemNotificationPermissionStatus> {
@@ -223,12 +248,14 @@ async function pickDirectory(log: SystemIpcLog): Promise<Nullable<string>> {
 export {
   captureSenderWindow,
   getAccessibilityPermissionStatus,
+  getMicrophonePermissionStatus,
   getScreenRecordingPermissionStatus,
   normalizeSystemBrowserScreenshotRequest,
   openMicrophoneSettings,
   pickDirectory,
   relaunchDevelopmentApp,
   requestAccessibilityPermission,
+  requestMicrophonePermission,
   requestScreenRecordingPermission,
   requestSystemNotificationPermission,
   withResolvedSystemSession,

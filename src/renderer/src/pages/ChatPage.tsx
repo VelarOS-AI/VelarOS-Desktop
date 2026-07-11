@@ -159,6 +159,8 @@ function ChatPage({
     useState<Nullable<string>>(null)
   const [requestedSystemWorkspacePath, setRequestedSystemWorkspacePath] =
     useState<Nullable<string>>(null)
+  const [requestedBrowserWorkspacePath, setRequestedBrowserWorkspacePath] =
+    useState<Nullable<string>>(null)
   const [selectedWorkerThreadId, setSelectedWorkerThreadId] = useState<Nullable<string>>(null)
   const [workerThreadOpenRequestKey, setWorkerThreadOpenRequestKey] = useState(0)
   const [selectedRecalledMemory, setSelectedRecalledMemory] =
@@ -167,6 +169,7 @@ function ChatPage({
     setRequestedWorkspacePath(null)
     setRequestedWorkspaceRootPath(null)
     setRequestedSystemWorkspacePath(null)
+    setRequestedBrowserWorkspacePath(null)
     setSelectedWorkerThreadId(null)
     setWorkerThreadOpenRequestKey(0)
     setSelectedRecalledMemory(null)
@@ -206,20 +209,47 @@ function ChatPage({
     }
   )
   const openWorkspacePathInStage = useMemoizedFn(async (path: string): Promise<boolean> => {
-    const projectRoot = findWorkspaceRootForPath(path, workspace.projectRoots)
-    const canOpenPath = await canOpenWorkspacePathInStage(path, toNullable(projectRoot?.path))
+    const normalizedPath = path.trim()
+    if (!normalizedPath) return false
+
+    // Browser 空间的文件链接只能交给当前站点私有 workspace 解析。即使校验失败也不回退
+    // system/project opener，避免浏览器 Agent 通过链接跨越空间隔离。
+    if (browserWorkspace.browserContext) {
+      try {
+        const preview = await rendererIpc.browser.readBrowserWorkspaceFile(session.id, {
+          path: normalizedPath,
+          maxChars: 1,
+        })
+        if (!preview.ok) return false
+
+        setRequestedBrowserWorkspacePath(normalizedPath)
+        return true
+      } catch (error) {
+        log.debug('浏览器工作区文件链接预读失败', {
+          error,
+          path: normalizedPath,
+        })
+        return false
+      }
+    }
+
+    const projectRoot = findWorkspaceRootForPath(normalizedPath, workspace.projectRoots)
+    const canOpenPath = await canOpenWorkspacePathInStage(
+      normalizedPath,
+      toNullable(projectRoot?.path)
+    )
     if (!canOpenPath) return false
 
     if (!projectRoot) {
       if (workspace.isSystemWorkspaceActive) {
-        setRequestedSystemWorkspacePath(path)
+        setRequestedSystemWorkspacePath(normalizedPath)
         return true
       }
 
       return false
     }
 
-    setRequestedWorkspacePath(path)
+    setRequestedWorkspacePath(normalizedPath)
     setRequestedWorkspaceRootPath(projectRoot.path)
     workspace.selectOrCreateProjectWorkspaceContext(projectRoot.path)
     if (workspace.activeProjectRootPath !== projectRoot.path) {
@@ -243,6 +273,9 @@ function ChatPage({
   })
   const clearRequestedSystemWorkspacePath = useMemoizedFn((): void => {
     setRequestedSystemWorkspacePath(null)
+  })
+  const clearRequestedBrowserWorkspacePath = useMemoizedFn((): void => {
+    setRequestedBrowserWorkspacePath(null)
   })
   const scopedConversationRefreshKey = [
     conversationRefreshKey,
@@ -356,6 +389,8 @@ function ChatPage({
         onDebugOpenChange={debug.onOpenChange}
         onExitBrowserWorkspace={handleExitBrowserWorkspace}
         onOpenBrowserHome={onOpenBrowserStartPage}
+        requestedBrowserWorkspacePath={requestedBrowserWorkspacePath}
+        onRequestedBrowserWorkspacePathConsumed={clearRequestedBrowserWorkspacePath}
       />
     </>
   )

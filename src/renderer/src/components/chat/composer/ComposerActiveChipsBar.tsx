@@ -5,10 +5,16 @@ import {
   CursorClickIcon,
   FileCodeIcon,
   ListChecksIcon,
+  NotePencilIcon,
+  PulseIcon,
   TargetIcon,
 } from '@phosphor-icons/react'
 
-import type { BrowserElementSelection, ChatPromptFeatureId } from '@velaros/core/types'
+import type {
+  BrowserElementSelection,
+  ChatPromptFeatureId,
+  TurnContextDelta,
+} from '@velaros/core/types'
 import { Inline } from '@velaros/ui/primitives/layout/Inline'
 
 import { StyleUtils } from '@utils/style/style.utils'
@@ -68,12 +74,17 @@ export interface ComposerActiveChipsBarProps {
   t: (key: MessageKey) => string
   disabled: boolean
   planModeActive: boolean
+  proposalModeActive: boolean
   htmlArtifactsActive: boolean
   goalModeActive: boolean
   onClearPlanMode: () => void
+  onClearProposalMode: () => void
   onClearGoalMode: () => void
   browserElementSelections: BrowserElementSelection[]
   onRemoveBrowserElementSelection?: (id: string) => void
+  /** 环境回合上下文待附加 delta（已减去 dismissed）；发送时冻结进消息。 */
+  turnContextDeltas?: TurnContextDelta[]
+  onDismissTurnContextDelta?: (id: string) => void
   activePluginOptions: ChatInputPromptFeatureGroupOption[]
   activeSkillOptions: ChatInputSkillOption[]
   activeCommentOptions?: ChatInputCommentMentionOption[]
@@ -91,12 +102,16 @@ function ComposerActiveChipsBarInner({
   t,
   disabled,
   planModeActive,
+  proposalModeActive,
   htmlArtifactsActive,
   goalModeActive,
   onClearPlanMode,
+  onClearProposalMode,
   onClearGoalMode,
   browserElementSelections,
   onRemoveBrowserElementSelection,
+  turnContextDeltas,
+  onDismissTurnContextDelta,
   activePluginOptions,
   activeSkillOptions,
   activeCommentOptions,
@@ -130,6 +145,24 @@ function ComposerActiveChipsBarInner({
                   disabled={disabled}
                   onRemove={onClearPlanMode}
                   removeAriaLabel={t('chat.composerPlanMode')}
+                />,
+              ]
+            : []),
+        ]
+      case 'proposal':
+        return [
+          ...(proposalModeActive
+            ? [
+                <ComposerActiveChip
+                  key="proposal-mode"
+                  className={resolveComposerFunctionBarChipClassName(slot)}
+                  chipDataPluginId="proposal"
+                  title={t('chat.composerProposalMode')}
+                  label={t('chat.composerProposalMode')}
+                  icon={<NotePencilIcon size={12} weight="bold" />}
+                  disabled={disabled}
+                  onRemove={onClearProposalMode}
+                  removeAriaLabel={t('chat.composerProposalMode')}
                 />,
               ]
             : []),
@@ -194,6 +227,23 @@ function ComposerActiveChipsBarInner({
             />
           )
         })
+      case 'turn-context':
+        return (turnContextDeltas ?? []).map((delta) => (
+          <ComposerActiveChip
+            key={`${slot}-${delta.id}`}
+            className={resolveComposerFunctionBarChipClassName(slot)}
+            chipDataPluginId="turn-context"
+            title={delta.summaryText}
+            label={delta.label}
+            icon={<PulseIcon size={12} weight="bold" />}
+            disabled={disabled}
+            onRemove={optionalWhenLazy(
+              onDismissTurnContextDelta,
+              () => () => onDismissTurnContextDelta!(delta.id)
+            )}
+            removeAriaLabel={delta.label}
+          />
+        ))
       case 'plugins':
         return [
           ...activePluginOptions.map((option) => {

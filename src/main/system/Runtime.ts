@@ -1,3 +1,5 @@
+import type { BrowserWindow } from 'electron'
+
 import type { SystemRuntime, WorkspaceRuntime } from '../bootstrap/RuntimeTypes'
 import type { ConfigStore } from '../config/Store'
 import { shellEnvService } from '../storage/core/ShellEnv'
@@ -23,6 +25,13 @@ import { SystemSearchStore } from './storage/SearchStore'
 interface SystemRuntimeDesktopActions {
   openLightPath?: (path: string) => Promise<void>
   desktopPointerDriver?: DesktopPointerDriver
+  /** 按项目根匹配已开的 standalone Workbench 窗口（hook 任务窗口先行用）。 */
+  findWorkbenchWindowByRootPath?: (projectRootPath: string) => Nullable<BrowserWindow>
+  /** 打开（或复用聚焦）项目根对应的 Workbench 窗口，并把项目注册进项目工作区。 */
+  openWorkbenchWindowForRoot?: (input: {
+    projectRootPath: string
+    projectName?: LooseOptional<string>
+  }) => Promise<BrowserWindow>
 }
 
 /**

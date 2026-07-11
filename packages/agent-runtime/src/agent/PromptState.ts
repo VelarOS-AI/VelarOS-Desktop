@@ -141,8 +141,6 @@ interface PromptStateWorkspaceSignalsCoordinator {
     activeWorkspaceRoot: Nullable<string>,
     sessionId: string
   ): {
-    workspaceFilesystemTouchHint: Nullable<string>
-    workspaceActiveEditorHint: Nullable<string>
     workspaceCollaborationHint?: LooseOptional<string>
   }
 }
@@ -301,13 +299,13 @@ class PromptStateBuilder {
     const browserContext = browserModeActive ? toolContext.browser.getContext() : null
     const roots = overview.workspaceRoots
     const activeWorkspaceRootForSignals = overview.activeWorkspaceRoot
+    // 文件触达/编辑器焦点已迁到环境回合上下文（turn-context 双投递点）；
+    // 这里仍每轮调用一次，维持触达 → 编码会话修订追踪（编辑守卫）的排空管线。
     const hints = this.workspaceAgentSignals.consumeHintsForAgentTurn(
       toolContext.codingSession,
       activeWorkspaceRootForSignals,
       toolContext.sessionId
     )
-    const workspaceFilesystemTouchHint = hints.workspaceFilesystemTouchHint
-    const workspaceActiveEditorHint = hints.workspaceActiveEditorHint
     const workspaceCollaborationHint = toNullable(hints.workspaceCollaborationHint)
     const activeRootEntry = toNullable(roots.find((entry) => entry.active))
     const activeWorkspaceRootSource =
@@ -332,6 +330,7 @@ class PromptStateBuilder {
       workflowType: roleResolution.workflowType,
     })
     const userRequestedPlan = selectedPromptFeatureSet.has('plan')
+    const proposalMode = selectedPromptFeatureSet.has('proposal')
     const browserToolsLoaded =
       roleResolution.allowedTools.includes('enter_browser_site') &&
       toolContext.codingSession.hasToolCategoryAccess('browser')
@@ -386,7 +385,9 @@ class PromptStateBuilder {
     )
     const sessionActiveDirectives = activeContextArtifacts.filter(isSessionActiveDirectiveArtifact)
     const visibleActiveContextArtifacts = activeContextArtifacts.filter(
-      (artifact) => !isSessionActiveDirectiveArtifact(artifact)
+      (artifact) =>
+        !isSessionActiveDirectiveArtifact(artifact) &&
+        (proposalMode || !isTrue(artifact.metadata?.proposal))
     )
     const activeContextGovernanceReport = await this.assessActiveContextGovernance(
       toolContext,
@@ -435,6 +436,7 @@ class PromptStateBuilder {
       verificationStatus,
       canUpdatePlan,
       userRequestedPlan,
+      proposalMode,
       goalMode: isTrue(goalMode),
       executionPlanPreview,
       activeContextArtifacts: visibleActiveContextArtifacts,
@@ -462,8 +464,6 @@ class PromptStateBuilder {
             toNullable(browserContext?.workspaceRoot)
           )
         : null,
-      workspaceFilesystemTouchHint,
-      workspaceActiveEditorHint,
       workspaceCollaborationHint,
     }
 
@@ -506,10 +506,7 @@ class PromptStateBuilder {
         hasProjectAiRules: !!projectAiRulesPrompt,
         internalImplementationAccess: false,
         developerContext: toNullable(toolContext.developerContext),
-        hasWorkbenchWorkspaceSignals:
-          !!workspaceFilesystemTouchHint ||
-          !!workspaceActiveEditorHint ||
-          !!workspaceCollaborationHint,
+        hasWorkbenchWorkspaceSignals: !!workspaceCollaborationHint,
       },
       segments: createRuntimePromptSegments(runtimeSnapshot),
       devEnvironmentContext,

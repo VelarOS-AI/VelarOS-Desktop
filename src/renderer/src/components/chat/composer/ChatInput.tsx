@@ -1,6 +1,10 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 
-import type { BrowserElementSelection, ChatPromptFeatureId } from '@velaros/core/types'
+import type {
+  BrowserElementSelection,
+  ChatPromptFeatureId,
+  TurnContextDelta,
+} from '@velaros/core/types'
 import { Text } from '@velaros/ui/primitives/display/Text'
 import { Textarea } from '@velaros/ui/primitives/forms/Textarea'
 import { Stack } from '@velaros/ui/primitives/layout/Stack'
@@ -109,6 +113,9 @@ export interface ChatInputExecutionControl {
 
 export interface ChatInputFeaturesControl {
   browserElementSelections?: BrowserElementSelection[]
+  /** 环境回合上下文待附加 delta（已减 dismissed）；chips 可删，发送时冻结。 */
+  turnContextDeltas?: TurnContextDelta[]
+  onDismissTurnContextDelta?: (id: string) => void
   lockedPromptFeatures?: ChatPromptFeatureId[]
   promptFeatures?: ChatPromptFeatureId[]
   onRemoveBrowserElementSelection?: (id: string) => void
@@ -164,6 +171,7 @@ export type {
 const cx = StyleUtils.bindCx(styles)
 const EmptyQueuedDrafts: ChatInputQueuedDraft[] = []
 const EmptyBrowserElementSelections: BrowserElementSelection[] = []
+const EmptyTurnContextDeltas: TurnContextDelta[] = []
 const EmptyPromptFeatures: ChatPromptFeatureId[] = []
 const EmptyAvailableSkills: ChatInputSkillOption[] = []
 const EmptySelectedSkillIds: string[] = []
@@ -246,10 +254,8 @@ export function ChatInput({ control, density = 'default' }: ChatInputProps): Rea
     isQueueDraining = false,
     onQueuedDraftMove,
     onQueuedDraftRemove,
-    onQueuedDraftUpdate,
     onQueuedDraftGuide,
     onQueuedDraftReturnToInput,
-    onQueuedDraftRunNow,
   } = control.queue ?? {}
   const executionControl = control.execution
   const goalMode = !!executionControl?.goalMode
@@ -257,6 +263,7 @@ export function ChatInput({ control, density = 'default' }: ChatInputProps): Rea
   // 按「数据 vs 回调」拆成两组取用：features 域字段较多，混取会把状态与动作摊平成一大坨局部变量。
   const {
     browserElementSelections = EmptyBrowserElementSelections,
+    turnContextDeltas = EmptyTurnContextDeltas,
     lockedPromptFeatures = EmptyPromptFeatures,
     promptFeatures = EmptyPromptFeatures,
     availableSkills = EmptyAvailableSkills,
@@ -266,6 +273,7 @@ export function ChatInput({ control, density = 'default' }: ChatInputProps): Rea
   } = control.features ?? {}
   const {
     onRemoveBrowserElementSelection,
+    onDismissTurnContextDelta,
     onOpenSkillDetail,
     onPromptFeaturesChange,
     onSelectedSkillIdsChange,
@@ -431,6 +439,7 @@ export function ChatInput({ control, density = 'default' }: ChatInputProps): Rea
     pluginOptions,
     activePluginOptions,
     updatePromptFeature,
+    updateExclusivePromptFeature,
     updatePromptFeatureGroup,
   } = useComposerPromptFeatures({
     lockedPromptFeatures,
@@ -471,8 +480,9 @@ export function ChatInput({ control, density = 'default' }: ChatInputProps): Rea
   const {
     voiceBaseValueRef,
     isVoiceListening,
+    isVoiceProcessing,
     voiceInputError,
-    speechRecognitionConstructor,
+    voiceInputSupported,
     handleToggleVoiceInput,
   } = useChatInputVoiceRecognition({
     locale,
@@ -502,9 +512,21 @@ export function ChatInput({ control, density = 'default' }: ChatInputProps): Rea
   }, [updatePromptFeature])
   const handlePlanModeChange = useCallback(
     (enabled: boolean): void => {
-      updatePromptFeature('plan', enabled)
+      updateExclusivePromptFeature('plan', ['proposal'], enabled)
     },
-    [updatePromptFeature]
+    [updateExclusivePromptFeature]
+  )
+  const handleClearProposalMode = useCallback((): void => {
+    updatePromptFeature('proposal', false)
+  }, [updatePromptFeature])
+  const handleProposalModeChange = useCallback(
+    (enabled: boolean): void => {
+      updateExclusivePromptFeature('proposal', ['plan'], enabled)
+      if (enabled) {
+        onGoalModeChange?.(false)
+      }
+    },
+    [onGoalModeChange, updateExclusivePromptFeature]
   )
   const handleHtmlArtifactsChange = useCallback(
     (enabled: boolean): void => {
@@ -515,6 +537,13 @@ export function ChatInput({ control, density = 'default' }: ChatInputProps): Rea
   const handleClearGoalMode = useCallback((): void => {
     onGoalModeChange?.(false)
   }, [onGoalModeChange])
+  const handleGoalModeChange = useCallback(
+    (enabled: boolean): void => {
+      onGoalModeChange?.(enabled)
+      if (enabled) updatePromptFeature('proposal', false)
+    },
+    [onGoalModeChange, updatePromptFeature]
+  )
 
   const canShowComposerMenu =
     !!onFilesChange ||
@@ -523,13 +552,14 @@ export function ChatInput({ control, density = 'default' }: ChatInputProps): Rea
     (!!onSelectedSkillIdsChange && !!availableSkills.length) ||
     !!quickPrompts.length
   const showVoiceInput = !hideSubmit
-  const voiceInputSupported = !!speechRecognitionConstructor
-  const voiceInputDisabled = composerDisabled || isStreaming
-  const voiceInputLabel = isVoiceListening
-    ? t('chat.voiceInputStop')
-    : voiceInputSupported
-      ? t('chat.voiceInputStart')
-      : t('chat.voiceInputUnsupported')
+  const voiceInputDisabled = composerDisabled || isStreaming || isVoiceProcessing
+  const voiceInputLabel = isVoiceProcessing
+    ? t('chat.voiceInputProcessing')
+    : isVoiceListening
+      ? t('chat.voiceInputStop')
+      : voiceInputSupported
+        ? t('chat.voiceInputStart')
+        : t('chat.voiceInputUnsupported')
   const voiceInputTitle = voiceInputError ?? voiceInputLabel
   const imageSourceFiles = useMemo(() => {
     const nextImageSourceFiles: File[] = []
@@ -779,12 +809,15 @@ export function ChatInput({ control, density = 'default' }: ChatInputProps): Rea
     canTogglePlanFeature: !!onPromptFeaturesChange,
     planModeActive: selectedPromptFeatures.has('plan'),
     updatePlanMode: handlePlanModeChange,
+    canToggleProposalFeature: !!onPromptFeaturesChange,
+    proposalModeActive: selectedPromptFeatures.has('proposal'),
+    updateProposalMode: handleProposalModeChange,
     canToggleHtmlArtifacts: !!onPromptFeaturesChange,
     htmlArtifactsActive: selectedPromptFeatures.has('html-artifact'),
     updateHtmlArtifacts: handleHtmlArtifactsChange,
     canToggleGoalMode: !!onGoalModeChange,
     goalModeActive: goalMode,
-    updateGoalMode: onGoalModeChange ?? (() => {}),
+    updateGoalMode: handleGoalModeChange,
     canTogglePlugins: !!onPromptFeaturesChange,
     pluginOptions,
     selectedPromptFeatures,
@@ -853,10 +886,8 @@ export function ChatInput({ control, density = 'default' }: ChatInputProps): Rea
         isStreaming={isStreaming}
         onQueuedDraftMove={onQueuedDraftMove}
         onQueuedDraftRemove={onQueuedDraftRemove}
-        onQueuedDraftUpdate={onQueuedDraftUpdate}
         onQueuedDraftGuide={onQueuedDraftGuide}
         onQueuedDraftReturnToInput={onQueuedDraftReturnToInput}
-        onQueuedDraftRunNow={onQueuedDraftRunNow}
       />
 
       <ComposerSlashSkillMenu menu={slashSkillMenu} header={t('chat.composerSlashSkillHeader')} />
@@ -885,12 +916,16 @@ export function ChatInput({ control, density = 'default' }: ChatInputProps): Rea
             t={t}
             disabled={composerDisabled}
             planModeActive={selectedPromptFeatures.has('plan')}
+            proposalModeActive={selectedPromptFeatures.has('proposal')}
             htmlArtifactsActive={selectedPromptFeatures.has('html-artifact')}
             goalModeActive={goalMode}
             onClearPlanMode={handleClearPlanMode}
+            onClearProposalMode={handleClearProposalMode}
             onClearGoalMode={handleClearGoalMode}
             browserElementSelections={browserElementSelections}
             onRemoveBrowserElementSelection={onRemoveBrowserElementSelection}
+            turnContextDeltas={turnContextDeltas}
+            onDismissTurnContextDelta={onDismissTurnContextDelta}
             activePluginOptions={activePluginOptions}
             activeSkillOptions={activeSkillOptions}
             activeCommentOptions={activeCommentOptions}
@@ -1008,12 +1043,16 @@ export function ChatInput({ control, density = 'default' }: ChatInputProps): Rea
                 t={t}
                 disabled={composerDisabled}
                 planModeActive={selectedPromptFeatures.has('plan')}
+                proposalModeActive={selectedPromptFeatures.has('proposal')}
                 htmlArtifactsActive={selectedPromptFeatures.has('html-artifact')}
                 goalModeActive={goalMode}
                 onClearPlanMode={handleClearPlanMode}
+                onClearProposalMode={handleClearProposalMode}
                 onClearGoalMode={handleClearGoalMode}
                 browserElementSelections={browserElementSelections}
                 onRemoveBrowserElementSelection={onRemoveBrowserElementSelection}
+                turnContextDeltas={turnContextDeltas}
+                onDismissTurnContextDelta={onDismissTurnContextDelta}
                 activePluginOptions={activePluginOptions}
                 activeSkillOptions={activeSkillOptions}
                 activeCommentOptions={activeCommentOptions}

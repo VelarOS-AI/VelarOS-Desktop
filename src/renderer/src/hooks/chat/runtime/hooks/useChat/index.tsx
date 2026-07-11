@@ -109,9 +109,11 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
   })
   const { appendMemorySaveCard } = useChatMemoryBridge()
 
-  const { syncFallbackRuntimeModel, emitPromptFeaturesEnabled } = useChatRuntimeModelSyncCallbacks({
-    chatConfigRef,
-  })
+  const {
+    syncFallbackRuntimeModel,
+    emitPromptFeaturesEnabled,
+    emitPromptFeaturesDisabled,
+  } = useChatRuntimeModelSyncCallbacks({ chatConfigRef })
   const workspaceMutationLock = useWorkspaceMutationLock(locale)
 
   const {
@@ -129,6 +131,7 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
     runWorkspaceMutationQueued: workspaceMutationLock.runQueued,
     onRuntimeModelFallback: syncFallbackRuntimeModel,
     onPromptFeaturesEnabled: emitPromptFeaturesEnabled,
+    onPromptFeaturesDisabled: emitPromptFeaturesDisabled,
   })
 
   useChatPersistence(flushAllPendingText)
@@ -182,6 +185,7 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
     markSessionStreaming,
     setPendingClientRequest,
     discardSessionStreamState,
+    ensureSessionWorkspacePayloadsHydrated,
   })
 
   const rewindToMessage = useCallback(

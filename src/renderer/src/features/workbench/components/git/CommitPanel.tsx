@@ -15,6 +15,7 @@ export interface CommitPanelProps {
   git: WorkbenchGitPanelSessionProps
   onOpenDiff: (item: WorkbenchGitChangeItem) => void
   onOpenFile: (path: string) => Promise<void> | void
+  onDeleteFiles: (items: WorkbenchGitChangeItem[]) => Promise<void> | void
 }
 
 export function CommitPanel(props: CommitPanelProps): ReactElement {
@@ -63,9 +64,14 @@ export function CommitPanel(props: CommitPanelProps): ReactElement {
                     toggleGroupSelection={vm.toggleGroupSelection}
                     toggleFileSelection={vm.toggleFileSelection}
                     selectChange={vm.selectChange}
+                    selectChangeForContextMenu={vm.selectChangeForContextMenu}
+                    selectGroupForContextMenu={vm.selectGroupForContextMenu}
                     openChangeDiff={vm.openChangeDiff}
                     openChangeFile={vm.openChangeFile}
                     rollbackSingleChange={vm.rollbackSingleChange}
+                    rollbackItems={vm.rollbackItems}
+                    addItemsToVersionControl={vm.addItemsToVersionControl}
+                    deleteItems={vm.deleteItems}
                   />
                 )}
               </div>

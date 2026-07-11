@@ -14,6 +14,8 @@ import type { ChatVirtualPasteReference } from '@utils/chat/chatVirtualPasteRefe
 interface ComposerDraftState {
   files: File[]
   browserElementSelections: BrowserElementSelection[]
+  /** 用户点掉的环境上下文 delta id；发送冻结时排除并随 receipt 推进 cursor。 */
+  dismissedTurnContextDeltaIds: string[]
   input: string
   runProfile: RunProfileSelectionId
   thinkingDepth: ReasoningLevel
@@ -48,6 +50,7 @@ export interface UseChatComposerDraftStateReturn {
   appendPrompt: (prompt: string) => void
   clearMessageDraft: () => void
   clearBrowserElementSelections: () => void
+  dismissTurnContextDelta: (id: string) => void
   draft: ComposerDraftState
   enablePromptFeatures: (promptFeatures: ChatPromptFeatureId[]) => void
   mergeQueuedDraftToInput: (item: ComposerQueuedDraftLike) => void
@@ -105,6 +108,7 @@ function createEmptyComposerDraftState(
     input: '',
     files: [],
     browserElementSelections: [],
+    dismissedTurnContextDeltaIds: [],
     runProfile: 'balanced',
     thinkingDepth: 'medium',
     promptFeatures: [],
@@ -134,6 +138,7 @@ function normalizeComposerDraftState(draft: ComposerDraftState): ComposerDraftSt
     ...draft,
     input,
     browserElementSelections: normalizeBrowserElementSelections(draft.browserElementSelections),
+    dismissedTurnContextDeltaIds: draft.dismissedTurnContextDeltaIds ?? [],
     virtualPasteReferences: draft.virtualPasteReferences ?? [],
     selection: normalizeComposerDraftSelection(draft.selection, input.length),
   }
@@ -232,6 +237,17 @@ export function useChatComposerDraftState({
   const clearBrowserElementSelections = useCallback((): void => {
     setDraft({ browserElementSelections: [] })
   }, [setDraft])
+  const dismissTurnContextDelta = useCallback(
+    (id: string): void => {
+      setDraft((previous) => ({
+        dismissedTurnContextDeltaIds: uniqueValues([
+          ...previous.dismissedTurnContextDeltaIds,
+          id,
+        ]),
+      }))
+    },
+    [setDraft]
+  )
   const replaceWithPrompt = useCallback(
     (prompt: string): void => {
       const input = clampChatComposerInput(prompt).value
@@ -253,6 +269,8 @@ export function useChatComposerDraftState({
       input: '',
       files: [],
       browserElementSelections: [],
+      // 发送后 cursor 已越过被删 delta，dismissed 清单一并归零。
+      dismissedTurnContextDeltaIds: [],
       virtualPasteReferences: [],
       selection: null,
     })
@@ -373,6 +391,7 @@ export function useChatComposerDraftState({
     appendPrompt,
     clearMessageDraft,
     clearBrowserElementSelections,
+    dismissTurnContextDelta,
     draft,
     enablePromptFeatures,
     mergeQueuedDraftToInput,

@@ -2,6 +2,10 @@ import type {
   BrowserWorkspaceArtifactFormat,
   BrowserWorkspaceArtifactKind,
 } from '@velaros/core/types'
+import {
+  getRelativePathInsideRoot,
+  toPortableRelativePath,
+} from '@velaros/core/utils/PathContainmentHelper'
 
 import { createArtifactManager, getActiveBrowserContext, requireActiveBrowserSite } from './Context'
 import type { BrowserToolContext } from './Types'
@@ -82,7 +86,15 @@ async function writeBrowserWorkspaceFile(
   ctx.abortSignal.throwIfAborted()
   requireActiveBrowserSite(ctx)
 
-  return ctx.browser.writeFile(path, content, { overwrite: !!overwrite })
+  const result = await ctx.browser.writeFile(path, content, { overwrite: !!overwrite })
+  const browserContext = getActiveBrowserContext(ctx)
+  const relativePath = getRelativePathInsideRoot(browserContext.workspaceRoot, result.path)
+
+  return {
+    ...result,
+    // absolute path 用于当前机器上的可点击文件引用；relativePath 用于展示和持久化。
+    relativePath: relativePath ? toPortableRelativePath(relativePath) : path,
+  }
 }
 
 async function listBrowserWorkspaceArtifacts(

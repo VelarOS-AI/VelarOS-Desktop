@@ -76,6 +76,14 @@ export {
 export { BrowserSessionActionQueue } from './BrowserSessionActionQueue'
 export { BrowserSessionManager } from './BrowserSessionManager'
 export { BrowserTargetActionScriptBuilder } from './BrowserTargetActionScriptBuilder'
+export {
+  type BrowserUserScriptAccess,
+  BrowserUserScriptIndexPath,
+  BrowserUserScriptManager,
+  browserUserScriptMatchesUrl,
+  browserUserScriptPatternMatches,
+  BrowserUserScriptStoreVersion,
+} from './BrowserUserScriptManager'
 export { BrowserWaitForSelectorScriptBuilder } from './BrowserWaitForSelectorScriptBuilder'
 export {
   type BrowserWorkspaceArtifactAccess,

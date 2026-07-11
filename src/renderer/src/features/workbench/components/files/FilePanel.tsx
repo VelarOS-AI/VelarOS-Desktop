@@ -36,9 +36,8 @@ import {
   type WorkspaceGitCommitControlLayout,
   type WorkspaceGitCommitControlVariant,
 } from '@components/business'
-import { useBlockWheelScroll } from '@hooks/ui/useBlockWheelScroll'
-import { useDismissOnWindowInteract } from '@hooks/ui/useDismissOnWindowInteract'
 import { requestScrollIntoView } from '@utils/dom/scroll.utils'
+import { WorkbenchContextMenu } from '@/features/workbench/components/chrome/WorkbenchContextMenu'
 import { FileSearchResults } from '@/features/workbench/components/files/FileSearchResults'
 import {
   deleteSelectedTreeEntries,
@@ -169,7 +168,6 @@ export function FilePanel({
   const filePanelRef = useRef<HTMLElement>(null)
   const treeScrollRef = useRef<HTMLDivElement>(null)
   const treeApiRef = useRef<FileTreeApi>(null)
-  const contextMenuRef = useRef<HTMLDivElement>(null)
   const [isSearchVisible, setIsSearchVisible] = useState(false)
   const [contextMenu, setContextMenu] = useState<
     LooseOptional<{
@@ -206,15 +204,6 @@ export function FilePanel({
   const activeSearchResultId = toNullable(searchNavigationItems[activeSearchResultIndex]?.id)
   const gitControlReady =
     !!git?.hasRepository && !!git.summary?.repository && !!git.summary.status?.branch
-
-  const overlayOpen = isPresent(contextMenu)
-  useDismissOnWindowInteract({
-    enabled: overlayOpen,
-    onDismiss: () => {
-      setContextMenu(null)
-    },
-  })
-  useBlockWheelScroll(contextMenuRef, overlayOpen)
 
   const handleTreeApiChange = useCallback((api: Nullable<FileTreeApi>): void => {
     treeApiRef.current = api || null
@@ -274,8 +263,8 @@ export function FilePanel({
     event.stopPropagation()
     onSelectEntryPath(entry.path)
     setContextMenu({
-      x: Math.max(8, Math.min(event.clientX, window.innerWidth - 212)),
-      y: Math.max(8, Math.min(event.clientY, window.innerHeight - 176)),
+      x: event.clientX,
+      y: event.clientY,
       entry,
     })
   }
@@ -286,15 +275,10 @@ export function FilePanel({
 
     event.preventDefault()
     setContextMenu({
-      x: Math.max(8, Math.min(event.clientX, window.innerWidth - 212)),
-      y: Math.max(8, Math.min(event.clientY, window.innerHeight - 176)),
+      x: event.clientX,
+      y: event.clientY,
       entry: rootTreeEntry,
     })
-  }
-
-  function runContextAction(action: () => void): void {
-    setContextMenu(null)
-    action()
   }
 
   function toggleSearch(): void {
@@ -522,18 +506,18 @@ export function FilePanel({
         </ScrollArea>
       </div>
       {!!contextMenu && (
-        <div
-          ref={contextMenuRef}
-          className={styles.treeContextMenu}
-          style={{ left: contextMenu.x, top: contextMenu.y }}
-          onMouseDown={(event) => event.stopPropagation()}
-        >
-          <Button
-            variant="ghost"
-            size="block"
-            disabled={isMutatingTree}
-            onClick={() =>
-              runContextAction(() => {
+        <WorkbenchContextMenu
+          x={contextMenu.x}
+          y={contextMenu.y}
+          ariaLabel={contextMenu.entry.name}
+          onDismiss={() => setContextMenu(null)}
+          items={[
+            {
+              id: 'create-file',
+              label: t('workbench.createFile'),
+              icon: <FilePlusIcon size={14} />,
+              disabled: isMutatingTree,
+              onSelect: () => {
                 const treeApi = treeApiRef.current
                 void treeApi?.create({
                   type: 'leaf',
@@ -542,18 +526,14 @@ export function FilePanel({
                       ? contextMenu.entry.path
                       : (treeApi?.get(contextMenu.entry.path)?.parent?.id ?? ROOT_PATH),
                 })
-              })
-            }
-          >
-            <FilePlusIcon size={14} />
-            <Text truncate>{t('workbench.createFile')}</Text>
-          </Button>
-          <Button
-            variant="ghost"
-            size="block"
-            disabled={isMutatingTree}
-            onClick={() =>
-              runContextAction(() => {
+              },
+            },
+            {
+              id: 'create-directory',
+              label: t('workbench.createDirectory'),
+              icon: <FolderPlusIcon size={14} />,
+              disabled: isMutatingTree,
+              onSelect: () => {
                 const treeApi = treeApiRef.current
                 void treeApi?.create({
                   type: 'internal',
@@ -562,40 +542,29 @@ export function FilePanel({
                       ? contextMenu.entry.path
                       : (treeApi?.get(contextMenu.entry.path)?.parent?.id ?? ROOT_PATH),
                 })
-              })
-            }
-          >
-            <FolderPlusIcon size={14} />
-            <Text truncate>{t('workbench.createDirectory')}</Text>
-          </Button>
-          <Button
-            variant="ghost"
-            size="block"
-            disabled={isMutatingTree || contextMenu.entry.path === ROOT_PATH}
-            onClick={() =>
-              runContextAction(() => {
+              },
+            },
+            {
+              id: 'rename',
+              label: t('workbench.renameEntry'),
+              icon: <PencilSimpleIcon size={14} />,
+              disabled: isMutatingTree || contextMenu.entry.path === ROOT_PATH,
+              separatorBefore: true,
+              onSelect: () => {
                 void treeApiRef.current?.edit(contextMenu.entry.path)
-              })
-            }
-          >
-            <PencilSimpleIcon size={14} />
-            <Text truncate>{t('workbench.renameEntry')}</Text>
-          </Button>
-          <Button
-            variant="ghost"
-            size="block"
-            className={styles.treeContextMenuDanger}
-            disabled={isMutatingTree || contextMenu.entry.path === ROOT_PATH}
-            onClick={() =>
-              runContextAction(() => {
+              },
+            },
+            {
+              id: 'delete',
+              label: t('workbench.deleteEntry'),
+              icon: <TrashIcon size={14} />,
+              disabled: isMutatingTree || contextMenu.entry.path === ROOT_PATH,
+              onSelect: () => {
                 void treeApiRef.current?.delete([contextMenu.entry.path])
-              })
-            }
-          >
-            <TrashIcon size={14} />
-            <Text truncate>{t('workbench.deleteEntry')}</Text>
-          </Button>
-        </div>
+              },
+            },
+          ]}
+        />
       )}
     </aside>
   )

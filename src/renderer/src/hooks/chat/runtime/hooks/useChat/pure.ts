@@ -13,6 +13,7 @@ import type {
 import type { ChatSession, QueuedChatSubmission } from '@hooks/chat/runtime/models/chatTypes'
 
 export const PromptFeaturesEnabledEventName = 'velaros:prompt-features-enabled'
+export const PromptFeaturesDisabledEventName = 'velaros:prompt-features-disabled'
 
 export const EmptyQueuedSubmissions: QueuedChatSubmission[] = []
 const AutoMemoryWindowQuestionMaxChars = 900

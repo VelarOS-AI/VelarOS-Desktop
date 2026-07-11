@@ -75,6 +75,10 @@ import type {
   BrowserUploadFileOptions,
   BrowserUploadFileResult,
   BrowserUserActivitySummary,
+  BrowserUserScriptLastRun,
+  BrowserUserScriptManageRequest,
+  BrowserUserScriptMutationResult,
+  BrowserUserScriptRecord,
   BrowserViewportOptions,
   BrowserViewportResult,
   BrowserWaitForSelectorOptions,
@@ -217,8 +221,6 @@ export interface ToolBrowserApi {
   getPageState: () => Promise<BrowserPageState>
   /** 每回合浏览器上下文快照：同步读取缓存态，不进动作队列、不做页面往返。 */
   getTurnContextSnapshot?: () => Nullable<BrowserTurnContextSnapshot>
-  /** 消费用户在浏览器中手动操作后的后台摘要。 */
-  consumeUserActivitySummary?: () => Nullable<BrowserUserActivitySummary>
   /** 列出 browser 工作区里的私有文件产物。 */
   listFiles: (options?: WorkspaceListOptions) => Promise<WorkspaceFileEntry[]>
   /** 读取 browser 工作区文件，和普通 workspace 隔离。 */
@@ -234,6 +236,10 @@ export interface ToolBrowserApi {
     content: string,
     options?: WorkspaceWriteFileOptions
   ) => Promise<WorkspaceWriteFileResult>
+  /** 管理当前浏览器会话共享的持久用户脚本。 */
+  manageUserScripts: (
+    request: BrowserUserScriptManageRequest
+  ) => Promise<BrowserUserScriptMutationResult>
 }
 
 /**
@@ -525,6 +531,13 @@ export interface ToolBrowserRuntimeApi {
     options: BrowserEvaluateScriptOptions,
     abortSignal?: AbortSignal
   ) => Promise<BrowserEvaluateScriptResult>
+  /** 在当前页面运行一个已校验的持久用户脚本。 */
+  runUserScript: (
+    sessionId: string,
+    context: BrowserSiteContext,
+    input: { script: BrowserUserScriptRecord; code: string; force?: boolean },
+    abortSignal?: AbortSignal
+  ) => Promise<BrowserUserScriptLastRun>
   /** 读取当前页面状态。 */
   getPageState: (
     sessionId: string,
@@ -553,8 +566,6 @@ export interface ToolBrowserRuntimeApi {
     options?: Record<string, unknown>,
     abortSignal?: AbortSignal
   ) => Promise<BrowserPageWindowState>
-  /** 消费用户浏览器活动摘要，供下一轮 prompt 注入。 */
-  consumeUserActivitySummary?: (sessionId: string) => Nullable<BrowserUserActivitySummary>
   /** 每回合浏览器上下文快照：同步读取缓存态，供消息发送路径与工具结果增强使用。 */
   getTurnContextSnapshot?: (sessionId: string) => Nullable<BrowserTurnContextSnapshot>
   /** 应用退出或运行时重建时释放全部 browser 资源。 */

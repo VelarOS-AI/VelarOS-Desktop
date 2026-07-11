@@ -140,14 +140,22 @@ const DefaultToolMetadataByName = Object.fromEntries([
     exposure: residentToolExposure(33),
     render: { leadingKind: 'goal', dedicatedRender: true },
   }),
+  metadataEntry('get_proposal', {
+    exposure: residentToolExposure(34),
+    render: { leadingKind: 'plan' },
+  }),
+  metadataEntry('proposal_review', {
+    exposure: residentToolExposure(35),
+    render: { leadingKind: 'plan', dedicatedRender: true },
+  }),
   // 高频上下文召回工具：常驻（compact 及以上 profile）以省去 tool_map→tool_replace 发现/换入开销。
   metadataEntry('recall_context', {
-    exposure: residentToolExposure(35, CompactAndLargerExposureProfiles),
+    exposure: residentToolExposure(36, CompactAndLargerExposureProfiles),
     render: { leadingKind: 'search', activityKinds: ['search'] },
   }),
   // 与 recall_context 配对的蒸馏折叠工具：记录蒸馏事实并触发已消化工具结果的历史折叠。
   metadataEntry('distill_context', {
-    exposure: residentToolExposure(36, CompactAndLargerExposureProfiles),
+    exposure: residentToolExposure(37, CompactAndLargerExposureProfiles),
     render: { leadingKind: 'memory' },
   }),
   metadataEntry('list_active_directives', {

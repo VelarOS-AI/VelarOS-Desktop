@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import { mkdir, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -7,6 +8,7 @@ import { BrowserWindow, Notification } from 'electron'
 import { AgentPermissionPolicy, ChatMessageHelper } from '@velaros/agent-runtime'
 import { appResourceRuntime } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
+import { onTurnContextAppend } from '@velaros/core/utils/TurnContextLedger'
 import { IpcChannel } from '@velaros/ipc'
 
 import { installContextAttentionReplayPersistence } from '../agent/context/ContextAttentionReplayWiring'
@@ -15,16 +17,18 @@ import { CustomAgentMarketClient } from '../agent/custom-agents/CustomAgentMarke
 import { migrateLegacyConfigSkills } from '../agent/skills/LegacySkillMigration'
 import { skillFileStore } from '../agent/skills/SkillFileStore'
 import { SkillMarketClient } from '../agent/skills/SkillMarketClient'
-import { BrowserTurnContextAttacher } from '../chat/BrowserTurnContext'
 import { ChatContextRetrievalService } from '../chat/ContextRetrievalService'
 import { ChatExecutionCoordinator } from '../chat/ExecutionCoordinator'
 import { PureChatExecutionService } from '../chat/PureChatExecutionService'
 import { ChatService } from '../chat/Service'
 import { SessionSearchService } from '../chat/SessionSearchService'
+import { createBrowserCurrentPageSource } from '../chat/turncontext/BrowserCurrentPageSource'
+import { ChatTurnContextFanIn } from '../chat/turncontext/FanIn'
 import { codeIntelligenceService } from '../codeIntelligence/Runtime'
 import { ConfigService } from '../config/Service'
 import { ConfigStore } from '../config/Store'
 import { createExecutionRuntime } from '../execution/Runtime'
+import { velarHookBridgeReady } from '../hooks/VelarHookBridgeReady'
 import { VelarHookCommandGateway } from '../hooks/VelarHookCommandGateway'
 import { VelarHookHttpServer } from '../hooks/VelarHookHttpServer'
 import { VelarHookRuntime } from '../hooks/VelarHookRuntime'
@@ -50,6 +54,7 @@ import { storagePathService } from '../storage/core/PathService'
 import { VelarHookEndpointStore } from '../storage/hooks/VelarHookEndpointStore'
 import { ScheduledTaskLedgerFileStore } from '../storage/scheduler/ScheduledTaskLedgerStore'
 import { ScheduledTaskTranscriptFileStore } from '../storage/scheduler/ScheduledTaskTranscriptStore'
+import { WhisperTranscriptionService } from '../storage/speech/WhisperTranscriptionService'
 import { SystemNotificationService } from '../system/notifications/SystemNotificationService'
 import { createSystemRuntime, type SystemRuntimeDesktopActions } from '../system/Runtime'
 import { SystemService } from '../system/service/SystemService'
@@ -178,6 +183,40 @@ class MainComposition {
     // 让 scheduling 分类的工具能读到列表/更新/删除/立即运行。
     executionRuntime.contextHelper.attachSchedulingService(scheduledTaskService)
 
+    // 环境回合上下文：唯一聚合权威。五个 source 由各领域 owner 自产 adapter，
+    // 两个投递点（renderer pre-send chips / SoloLoop mid-run note）共享同一 cursor。
+    const turnContextFanIn = new ChatTurnContextFanIn()
+    for (const source of workspaceRuntime.workspaceAgentSignals.createTurnContextSources()) {
+      turnContextFanIn.register(source)
+    }
+    turnContextFanIn.register(executionRuntime.backgroundJobManager.createTurnContextSource())
+    turnContextFanIn.register(executionRuntime.browserRuntime.createUserActivityTurnContextSource())
+    turnContextFanIn.register(
+      createBrowserCurrentPageSource({
+        isBrowserModeActive: (sessionId) =>
+          workspaceRuntime.workspaceRootService.isBrowserModeActive(sessionId),
+        getSnapshot: (sessionId) =>
+          executionRuntime.browserRuntime.getTurnContextSnapshot(sessionId),
+      })
+    )
+    // delta 写入 → 按会话防抖广播；renderer 收到后自行 peek 刷新 composer chips。
+    const turnContextChangedTimers = new Map<string, NodeJS.Timeout>()
+    onTurnContextAppend((sessionId) => {
+      if (turnContextChangedTimers.has(sessionId)) return
+      turnContextChangedTimers.set(
+        sessionId,
+        setTimeout(() => {
+          turnContextChangedTimers.delete(sessionId)
+          for (const window of BrowserWindow.getAllWindows()) {
+            if (window.isDestroyed()) continue
+            typedIpc.renderer.send(window.webContents, IpcChannel.Chat_TurnContextChanged, {
+              sessionId,
+            })
+          }
+        }, 300)
+      )
+    })
+
     const chatExecutionCoordinator = new ChatExecutionCoordinator(
       executionRuntime.soloExecutionService,
       new PureChatExecutionService(executionRuntime.executionService, configService),
@@ -187,12 +226,7 @@ class MainComposition {
       undefined,
       workspaceRuntime.workspaceRootService,
       velarHookRuntime,
-      new BrowserTurnContextAttacher({
-        isBrowserModeActive: (sessionId) =>
-          workspaceRuntime.workspaceRootService.isBrowserModeActive(sessionId),
-        getSnapshot: (sessionId) =>
-          executionRuntime.browserRuntime.getTurnContextSnapshot(sessionId),
-      })
+      turnContextFanIn
     )
     const chatService = new ChatService(
       executionRuntime.executionService,
@@ -206,11 +240,13 @@ class MainComposition {
       {
         backgroundJobManager: executionRuntime.backgroundJobManager,
         velarHookRuntime,
+        turnContextFanIn,
       }
     )
     const velarHookCommandGateway = createVelarHookCommandGateway(
       velarHookRuntime,
-      chatService
+      chatService,
+      this.desktopActions
     )
     const velarHookHttpServer = new VelarHookHttpServer({
       runtime: velarHookRuntime,
@@ -263,6 +299,7 @@ class MainComposition {
         disabledPlugins: () => configService.getDisabledAppResourcePlugins(),
         installState: (id) => appResourcePluginInstaller.installState(id),
       }),
+      whisperTranscriptionService: new WhisperTranscriptionService(),
       // ExecutionService 暴露给 bundle 只是为了在 disposeAsync 时 flush 节流写盘，
       // IPC 链路仍然走 chatService -> ChatExecutionCoordinator -> SoloExecutionService。
       executionService: executionRuntime.executionService,
@@ -274,20 +311,64 @@ class MainComposition {
   }
 }
 
+const HookWorkbenchBridgeReadyTimeoutMs = 15_000
+
 function createVelarHookCommandGateway(
   velarHookRuntime: VelarHookRuntime,
-  chatService: ChatService
+  chatService: ChatService,
+  desktopActions: SystemRuntimeDesktopActions = {}
 ): VelarHookCommandGateway {
+  /**
+   * hook 目标窗口解析+聚焦（所有可见性操作的共同前置）。
+   * 界面反馈硬要求：不论 send/focus/screenshot，都要把用户视线带到实际操作的会话上。
+   * - workbench 会话：路由到该项目根的 standalone 窗口（无则打开，window-first）；
+   * - chat 会话：主窗口。
+   * 随后 restore/show/focus，可选等 renderer hook 桥就绪（发消息前必须等，避免丢事件）。
+   */
+  const resolveAndFocusHookWindow = async (
+    sessionId: string,
+    options: { waitBridgeReady?: boolean } = {}
+  ): Promise<{ window: BrowserWindow; surface: 'chat' | 'workbench'; projectRoot: Nullable<string> }> => {
+    const { surface, projectRoot } = await chatService.resolveHookSessionSurface(sessionId)
+    const openWindowForRoot = desktopActions.openWorkbenchWindowForRoot
+
+    const window =
+      surface === 'workbench' && projectRoot
+        ? desktopActions.findWorkbenchWindowByRootPath?.(projectRoot) ??
+          (openWindowForRoot
+            ? await openWindowForRoot({ projectRootPath: projectRoot })
+            : getVelarHookTargetWindow(projectRoot))
+        : getVelarHookTargetWindow()
+    if (!window) {
+      throw new AppError('VALIDATION', 'No Velar window is available for the hook session.')
+    }
+
+    if (options.waitBridgeReady) {
+      const ready = await velarHookBridgeReady.waitFor(window.webContents, HookWorkbenchBridgeReadyTimeoutMs)
+      if (!ready) {
+        throw new AppError('TIMEOUT', 'Window renderer did not become hook-ready in time.')
+      }
+    }
+
+    if (window.isMinimized()) window.restore()
+    if (!window.isVisible()) window.show()
+    window.focus()
+    return { window, surface, projectRoot }
+  }
+
   return new VelarHookCommandGateway(velarHookRuntime, {
     sendTask: async (command) => {
-      const window = getVelarHookTargetWindow()
-      if (!window) {
-        throw new AppError('VALIDATION', 'No active Velar window is available for hook send_task.')
-      }
+      const sessionId = command.sessionId.trim()
+      // 窗口先行推广到 send（不只 start）：每次 hook 发消息都把对应窗口带到前台并聚焦，
+      // 用户能看到每一步操作，而不只是首次。事件发给聚焦后的正确窗口（workbench 会话进项目窗）。
+      const { window, surface, projectRoot } = await resolveAndFocusHookWindow(sessionId, {
+        waitBridgeReady: true,
+      })
 
       typedIpc.renderer.send(window.webContents, IpcChannel.Chat_HookSendTask, {
-        sessionId: command.sessionId.trim(),
-        workspaceRoot: toOptional(normalizeHookText(command.workspaceRoot)),
+        sessionId,
+        workspaceRoot: toOptional(normalizeHookText(command.workspaceRoot)) ?? toOptional(projectRoot),
+        workbenchProjectRoot: surface === 'workbench' ? toOptional(projectRoot) : undefined,
         folderId: toOptional(normalizeHookText(command.folderId)),
         browserSiteUrl: toOptional(normalizeHookText(command.browserSiteUrl)),
         messageId: command.id?.trim() || `hook:${randomUUID()}`,
@@ -297,19 +378,52 @@ function createVelarHookCommandGateway(
       })
       return {
         accepted: true,
-        sessionId: command.sessionId.trim(),
+        sessionId,
+        surface,
+        windowFocused: true,
       }
     },
     startWorkbenchSession: async (command) => {
       const projectRoot = command.projectRoot.trim()
       const sessionId = command.sessionId?.trim()
-      const window = getVelarHookTargetWindow(projectRoot)
-      if (!window || !sessionId) {
+      if (!sessionId) {
         throw new AppError(
           'VALIDATION',
-          'No active Velar window or generated session is available for hook start_workbench_session.'
+          'No generated session is available for hook start_workbench_session.'
         )
       }
+
+      // 硬要求：hook 的 workbench 任务不允许后台隐形。窗口先行——找到/打开该项目根的
+      // standalone Workbench 窗口（新开时项目会注册进项目工作区），任务事件发给项目窗口，
+      // 会话与流式直接落在用户可见的工作台里。
+      const openWindowForRoot = desktopActions.openWorkbenchWindowForRoot
+      const window =
+        desktopActions.findWorkbenchWindowByRootPath?.(projectRoot) ??
+        (openWindowForRoot
+          ? await openWindowForRoot({ projectRootPath: projectRoot })
+          : getVelarHookTargetWindow(projectRoot))
+      if (!window) {
+        throw new AppError(
+          'VALIDATION',
+          'No Velar window is available for hook start_workbench_session.'
+        )
+      }
+
+      // 新开窗口的 renderer 需要完成水合并挂上 hook 桥订阅，事件才不会被丢弃。
+      const bridgeReady = await velarHookBridgeReady.waitFor(
+        window.webContents,
+        HookWorkbenchBridgeReadyTimeoutMs
+      )
+      if (!bridgeReady) {
+        throw new AppError(
+          'TIMEOUT',
+          'Workbench window renderer did not become hook-ready in time.'
+        )
+      }
+
+      if (window.isMinimized()) window.restore()
+      if (!window.isVisible()) window.show()
+      window.focus()
 
       typedIpc.renderer.send(window.webContents, IpcChannel.Chat_HookSendTask, {
         sessionId,
@@ -325,6 +439,7 @@ function createVelarHookCommandGateway(
         sessionId,
         projectRoot,
         surface: 'workbench',
+        windowOpened: true,
       }
     },
     abortSession: async (command) => {
@@ -348,19 +463,46 @@ function createVelarHookCommandGateway(
           toolCalls: [],
         },
       })
-      // steer 只进内核;同步广播给 renderer 让引导消息落进会话页(可见+持久化)。
-      const guidanceWindow = getVelarHookTargetWindow()
-      if (guidanceWindow) {
-        typedIpc.renderer.send(guidanceWindow.webContents, IpcChannel.Chat_HookProvideGuidance, {
-          sessionId: command.sessionId.trim(),
-          messageId,
-          message: command.message.trim(),
-          timestamp,
-        })
-      }
+      // steer 只进内核;聚焦目标窗口并同步广播给 renderer 让引导消息落进会话页(可见+持久化)。
+      const { window: guidanceWindow } = await resolveAndFocusHookWindow(command.sessionId.trim())
+      typedIpc.renderer.send(guidanceWindow.webContents, IpcChannel.Chat_HookProvideGuidance, {
+        sessionId: command.sessionId.trim(),
+        messageId,
+        message: command.message.trim(),
+        timestamp,
+      })
       return {
         delivered: true,
       }
+    },
+    provideInput: async (command) => {
+      // 应答显式的 awaiting-input 等待点（等价前端输入框回答 agent 追问）。
+      // 先聚焦让用户看到答案落入哪个会话，再把答案送进内核放行执行。
+      await resolveAndFocusHookWindow(command.sessionId.trim())
+      await chatService.handleProvideInput({
+        sessionId: command.sessionId.trim(),
+        answer: command.answer.trim(),
+      })
+      return { delivered: true }
+    },
+    focusSession: async (command) => {
+      // 纯界面导航：把会话所在窗口带到前台并聚焦，不发消息、不改运行态。
+      const { surface, projectRoot } = await resolveAndFocusHookWindow(command.sessionId.trim())
+      return { focused: true, surface, projectRoot: toOptional(projectRoot) }
+    },
+    captureWindow: async (command) => {
+      // 截取会话所在窗口画面存 PNG，返回路径——外部驱动据此自证界面反馈。
+      const { window } = await resolveAndFocusHookWindow(command.sessionId.trim())
+      const image = await window.webContents.capturePage()
+      const outputDir = normalizeHookText(command.outputDir) ?? tmpdir()
+      await mkdir(outputDir, { recursive: true })
+      const filePath = join(
+        outputDir,
+        `velaros-window-${command.sessionId.trim().replace(/[^\w.-]/g, '_')}-${Date.now()}.png`
+      )
+      await writeFile(filePath, image.toPNG())
+      const size = image.getSize()
+      return { captured: true, filePath, width: size.width, height: size.height }
     },
     getStatus: async (command) => ({
       snapshot: velarHookRuntime.listEvents({
@@ -377,6 +519,7 @@ function createVelarHookCommandGateway(
       chatService.handleLoadSessionDebug({
         sessionId: command.sessionId.trim(),
         limit: command.limit,
+        full: command.full,
       }),
     resolveConfirmation: async (command) => {
       // 复用前端「批准/拒绝」确认卡的同一条后端路径，让 hook 能 headless 放行工具确认流。
@@ -414,10 +557,23 @@ function createVelarHookCommandGateway(
   })
 }
 
+function isStandaloneWorkbenchWindow(window: BrowserWindow): boolean {
+  const rendererUrlText = window.webContents.getURL()
+  if (!URL.canParse(rendererUrlText)) return false
+  const routeText = new URL(rendererUrlText).hash.slice(1)
+  if (!URL.canParse(routeText, 'http://velaros.local')) return false
+  const route = new URL(routeText, 'http://velaros.local')
+  return route.pathname === '/workbench' && route.searchParams.get('standalone') === '1'
+}
+
 function getVelarHookTargetWindow(projectRoot?: string): Nullable<BrowserWindow> {
   const windows = BrowserWindow.getAllWindows().filter((window) => !window.isDestroyed())
   const normalizedProjectRoot = projectRoot?.trim()
-  if (!normalizedProjectRoot) return toNullable(windows[0])
+  // 无 projectRoot（chat 会话）：优先主窗口（承载 chat + 全部 folder），
+  // 别落到恰好排在前面的 standalone 工作台窗口——那里的 ChatProvider 被项目 scope 隔离。
+  if (!normalizedProjectRoot) return toNullable(
+      windows.find((window) => !isStandaloneWorkbenchWindow(window)) ?? windows[0]
+    )
 
   const matchingWorkbenchWindow = windows.find((window) => {
     const rendererUrlText = window.webContents.getURL()
@@ -482,7 +638,7 @@ function resolveVelarHookHttpPort(): number {
   return Number.isInteger(value) && value >= 0 && value <= 65_535 ? value : 48741
 }
 
-function resolveVelarHookEndpointFilePath(): string {
+export function resolveVelarHookEndpointFilePath(): string {
   return (
     normalizeHookText(process.env['VELAR_HOOKS_ENDPOINT_FILE']) ??
     join(tmpdir(), 'velaros-hooks-endpoint.json')

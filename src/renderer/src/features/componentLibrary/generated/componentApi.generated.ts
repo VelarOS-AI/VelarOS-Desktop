@@ -2271,6 +2271,59 @@ export const generatedComponentApiRows: Record<string, ComponentLibraryApiRow[]>
       "defaultValue": "'default'"
     }
   ],
+  TextSelect: [
+    {
+      "name": "TextSelect.label",
+      "description": "Auto-generated from TypeScript props.",
+      "type": "string",
+      "recommended": "Required"
+    },
+    {
+      "name": "TextSelect.placeholder",
+      "description": "Auto-generated from TypeScript props.",
+      "type": "string"
+    },
+    {
+      "name": "TextSelect.value",
+      "description": "Auto-generated from TypeScript props.",
+      "type": "string",
+      "recommended": "Required"
+    },
+    {
+      "name": "TextSelect.options",
+      "description": "Auto-generated from TypeScript props.",
+      "type": "TextSelectOption[]",
+      "recommended": "Required"
+    },
+    {
+      "name": "TextSelect.disabled",
+      "description": "Auto-generated from TypeScript props.",
+      "type": "boolean"
+    },
+    {
+      "name": "TextSelect.loading",
+      "description": "Auto-generated from TypeScript props.",
+      "type": "boolean",
+      "recommended": "Required"
+    },
+    {
+      "name": "TextSelect.onOpen",
+      "description": "Auto-generated from TypeScript props.",
+      "type": "(() => void)"
+    },
+    {
+      "name": "TextSelect.onChange",
+      "description": "Auto-generated from TypeScript props.",
+      "type": "(value: string) => void",
+      "recommended": "Required"
+    },
+    {
+      "name": "TextSelect.onCommit",
+      "description": "Auto-generated from TypeScript props.",
+      "type": "(value?: string) => void",
+      "recommended": "Required"
+    }
+  ],
   TimePicker: [
     {
       "name": "TimePicker.disabled",
@@ -2361,11 +2414,6 @@ export const generatedComponentApiRows: Record<string, ComponentLibraryApiRow[]>
       "type": "boolean"
     },
     {
-      "name": "ToolDisclosureCard.onOpenChange",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "((open: boolean) => void)"
-    },
-    {
       "name": "ToolDisclosureCard.open",
       "description": "Auto-generated from TypeScript props.",
       "type": "boolean"
@@ -2375,6 +2423,11 @@ export const generatedComponentApiRows: Record<string, ComponentLibraryApiRow[]>
       "description": "Auto-generated from TypeScript props.",
       "type": "boolean",
       "defaultValue": "false"
+    },
+    {
+      "name": "ToolDisclosureCard.onOpenChange",
+      "description": "Auto-generated from TypeScript props.",
+      "type": "((open: boolean) => void)"
     },
     {
       "name": "ToolDisclosureCard.contentMaxHeight",

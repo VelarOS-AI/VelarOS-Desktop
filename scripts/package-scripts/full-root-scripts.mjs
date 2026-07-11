@@ -12,7 +12,7 @@ const FULL_ROOT_SCRIPT_COMMANDS = new Map([
   ['dev:vite-main', 'node scripts/dev/devFast.mjs --vite-main'],
   [
     'build',
-    'bun run check && electron-vite build && node scripts/build/packageCodeGraphResources.mjs && node scripts/build/packageMarkItDownResources.mjs && node scripts/build/packageCloakBrowserResources.mjs && node scripts/build/packageComputerUseResources.mjs',
+    'bun run check && electron-vite build && node scripts/build/packageCodeGraphResources.mjs && node scripts/build/packageMarkItDownResources.mjs && node scripts/build/packageCloakBrowserResources.mjs && node scripts/build/packageComputerUseResources.mjs && node scripts/build/packageWhisperResources.mjs',
   ],
   ['build:icon', 'node scripts/build/generateAppIcon.mjs'],
   ['package:mac', 'bun run build && bun run scripts:run build:icon && electron-builder --mac'],
@@ -22,6 +22,7 @@ const FULL_ROOT_SCRIPT_COMMANDS = new Map([
   ['package:bundle', 'node scripts/build/packageDistributionBundle.mjs'],
   ['release:mac', 'bun run scripts:run package:mac && bun run scripts:run package:bundle'],
   ['plugins:archive', 'node scripts/build/packagePluginArtifacts.mjs'],
+  ['plugins:prepare:whisper', 'node scripts/build/packageWhisperResources.mjs'],
   ['skills:archive', 'node scripts/build/packageSkillMarket.mjs'],
   ['scripts:help', 'node scripts/package-scripts/help.mjs'],
   ['scripts:run', 'node scripts/package-scripts/run.mjs'],

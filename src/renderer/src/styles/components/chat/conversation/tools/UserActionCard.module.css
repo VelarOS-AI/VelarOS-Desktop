@@ -680,3 +680,12 @@
     animation: none;
   }
 }
+.artifactButton {
+  width: fit-content;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 2px 0 8px;
+  padding-inline: 0;
+  color: var(--color-accent-foreground);
+}

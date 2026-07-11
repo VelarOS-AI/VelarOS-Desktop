@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { MutableRefObject, RefObject } from 'react'
 
-import { type AppLocale } from '@velaros/core/types'
+import { Result } from '@velaros/core/result'
+import { type AppLocale, type AppResourcePluginCatalog } from '@velaros/core/types'
 
 import { focusComposerTextareaNextFrame } from '@components/chat/composer/chatInputComposerFocus.utils'
 import {
   type BrowserSpeechRecognition,
-  type BrowserSpeechRecognitionConstructor,
   type BrowserSpeechRecognitionErrorEvent,
   type BrowserSpeechRecognitionEvent,
 } from '@components/chat/composer/chatInputTypes'
@@ -17,6 +17,11 @@ import {
 } from '@components/chat/composer/chatInputUtils'
 import { useLatest, useMemoizedFn, useTimerScope } from '@hooks/generic'
 import type { MessageKey } from '@/i18n'
+import { rendererIpc } from '@/ipc'
+
+import { LocalSpeechCapture } from './localSpeechCapture'
+
+const LocalVoiceCaptureMaxDurationMs = 120_000
 
 interface ComposerGlobalMessageLatest {
   error: (opts: {
@@ -51,8 +56,9 @@ export interface UseChatInputVoiceRecognitionOptions {
 export interface UseChatInputVoiceRecognitionResult {
   voiceBaseValueRef: MutableRefObject<string>
   isVoiceListening: boolean
+  isVoiceProcessing: boolean
   voiceInputError: Nullable<string>
-  speechRecognitionConstructor: Nullable<BrowserSpeechRecognitionConstructor>
+  voiceInputSupported: boolean
   handleToggleVoiceInput: () => void
 }
 
@@ -72,12 +78,17 @@ export function useChatInputVoiceRecognition({
   openMicrophoneSettings,
 }: UseChatInputVoiceRecognitionOptions): UseChatInputVoiceRecognitionResult {
   const recognitionRef = useRef<BrowserSpeechRecognition>(null)
+  const localCaptureRef = useRef<Nullable<LocalSpeechCapture>>(null)
+  const localCaptureStartPendingRef = useRef(false)
+  const localCaptureStopTimerRef = useRef<Nullable<{ cancel(): boolean }>>(null)
   const voiceBaseValueRef = useRef(composerValue)
   const timers = useTimerScope('useChatInputVoiceRecognition')
 
   const enqueueVoiceSendDraftLatest = useLatest(enqueueVoiceSendDraft)
 
   const [isVoiceListening, setIsVoiceListening] = useState(false)
+  const [isVoiceProcessing, setIsVoiceProcessing] = useState(false)
+  const [localWhisperAvailable, setLocalWhisperAvailable] = useState(false)
   const [voiceInputError, setVoiceInputError] = useState<Nullable<string>>(null)
 
   const speechRecognitionConstructor = useMemo(() => getSpeechRecognitionConstructor(), [])
@@ -87,9 +98,16 @@ export function useChatInputVoiceRecognition({
     onValueChangeLatest.current(nextValue)
   })
 
-  const stopVoiceRecognition = useMemoizedFn((): void => {
+  const voiceInputSupported = localWhisperAvailable || !!speechRecognitionConstructor
+
+  const stopBrowserVoiceRecognition = useMemoizedFn((): void => {
     recognitionRef.current?.stop()
     setIsVoiceListening(false)
+  })
+
+  const applyPluginCatalog = useMemoizedFn((catalog: AppResourcePluginCatalog): void => {
+    const whisper = catalog.plugins.find((plugin) => plugin.id === 'whisper')
+    setLocalWhisperAvailable(whisper?.status === 'available')
   })
 
   const getVoiceInputErrorMessage = useMemoizedFn(
@@ -188,16 +206,116 @@ export function useChatInputVoiceRecognition({
     )
 
     if (shouldAutoSend) {
-      stopVoiceRecognition()
+      stopBrowserVoiceRecognition()
       timers.nextFrame(() => enqueueVoiceSendDraftLatest.current(nextBaseValue), {
         label: 'chatInput.voiceAutoSend',
       })
     }
   })
 
+  const applyLocalTranscript = useMemoizedFn((transcript: string): void => {
+    if (transcript.trim().isBlank) return
+
+    const parsedTranscript = parseVoiceTranscript(transcript)
+    const nextBaseValue = appendVoiceTranscript(
+      voiceBaseValueRef.current,
+      parsedTranscript.text
+    )
+    voiceBaseValueRef.current = nextBaseValue
+    updateVoiceDraft(nextBaseValue)
+
+    if (parsedTranscript.shouldSend) {
+      timers.nextFrame(() => enqueueVoiceSendDraftLatest.current(nextBaseValue), {
+        label: 'chatInput.localVoiceAutoSend',
+      })
+    }
+  })
+
+  const stopLocalVoiceRecognition = useMemoizedFn(async (): Promise<void> => {
+    const capture = localCaptureRef.current
+    if (!capture) return
+
+    localCaptureRef.current = null
+    localCaptureStopTimerRef.current?.cancel()
+    localCaptureStopTimerRef.current = null
+    setIsVoiceListening(false)
+    setIsVoiceProcessing(true)
+
+    try {
+      const audioBase64 = await capture.stop()
+      if (audioBase64.isBlank) return
+      const result = Result.unwrap(
+        await rendererIpc.settings.transcribeLocalSpeech({ audioBase64, locale })
+      )
+      applyLocalTranscript(result.text)
+      setVoiceInputError(null)
+    } catch (error) {
+      showVoiceInputError(
+        error instanceof Error && !error.message.isBlank
+          ? error.message
+          : tLatest.current('chat.voiceInputError')
+      )
+    } finally {
+      setIsVoiceProcessing(false)
+      focusComposerTextareaNextFrame(textareaRef, timers)
+    }
+  })
+
+  const abortLocalVoiceRecognition = useMemoizedFn(async (): Promise<void> => {
+    const capture = localCaptureRef.current
+    localCaptureRef.current = null
+    localCaptureStopTimerRef.current?.cancel()
+    localCaptureStopTimerRef.current = null
+    setIsVoiceListening(false)
+    if (capture) await capture.abort()
+  })
+
+  const startLocalVoiceRecognition = useMemoizedFn(async (): Promise<void> => {
+    if (localCaptureStartPendingRef.current) return
+    localCaptureStartPendingRef.current = true
+    try {
+      const permission = Result.unwrap(
+        await rendererIpc.settings.requestMicrophonePermission()
+      )
+      if (permission !== 'granted') {
+        showVoiceInputError(tLatest.current('chat.voiceInputPermissionError'), true)
+        return
+      }
+
+      voiceBaseValueRef.current = valueRef.current
+      const capture = await LocalSpeechCapture.start()
+      localCaptureRef.current = capture
+      localCaptureStopTimerRef.current = timers.after(
+        LocalVoiceCaptureMaxDurationMs,
+        () => {
+          void stopLocalVoiceRecognition()
+        },
+        { label: 'chatInput.localVoiceMaxDuration' }
+      )
+      setVoiceInputError(null)
+      setIsVoiceListening(true)
+    } catch (error) {
+      const message = getVoiceInputStartErrorMessage(error)
+      showVoiceInputError(message, isVoiceInputStartPermissionError(error))
+    } finally {
+      localCaptureStartPendingRef.current = false
+    }
+  })
+
   const handleToggleVoiceInput = useMemoizedFn((): void => {
+    if (isVoiceProcessing || localCaptureStartPendingRef.current) return
+
     if (isVoiceListening) {
-      stopVoiceRecognition()
+      if (localCaptureRef.current) {
+        void stopLocalVoiceRecognition()
+      } else {
+        stopBrowserVoiceRecognition()
+      }
+      return
+    }
+
+    if (localWhisperAvailable) {
+      void startLocalVoiceRecognition()
       return
     }
 
@@ -242,10 +360,33 @@ export function useChatInputVoiceRecognition({
   }, [composerValue, isVoiceListening])
 
   useEffect(() => {
-    if (isVoiceListening && (disabled || isStreaming || hideSubmit)) {
-      stopVoiceRecognition()
+    let active = true
+    void rendererIpc.settings
+      .listAppResourcePlugins()
+      .then((result) => {
+        if (active) applyPluginCatalog(Result.unwrap(result))
+      })
+      .catch((error) => {
+        Log.tag('useChatInputVoiceRecognition').warn('读取本地语音插件状态失败', { error })
+      })
+    const unsubscribe = rendererIpc.settings.onAppResourcePluginsChanged((catalog) => {
+      if (active) applyPluginCatalog(catalog)
+    })
+    return () => {
+      active = false
+      unsubscribe()
     }
-  }, [disabled, hideSubmit, isStreaming, isVoiceListening, stopVoiceRecognition])
+  }, [applyPluginCatalog])
+
+  useEffect(() => {
+    if (isVoiceListening && (disabled || isStreaming || hideSubmit)) {
+      if (localCaptureRef.current) {
+        void abortLocalVoiceRecognition()
+      } else {
+        stopBrowserVoiceRecognition()
+      }
+    }
+  }, [abortLocalVoiceRecognition, disabled, hideSubmit, isStreaming, isVoiceListening, stopBrowserVoiceRecognition])
 
   useEffect(
     () => () => {
@@ -259,6 +400,10 @@ export function useChatInputVoiceRecognition({
       }
 
       recognitionRef.current = null
+      localCaptureStopTimerRef.current?.cancel()
+      localCaptureStopTimerRef.current = null
+      void localCaptureRef.current?.abort()
+      localCaptureRef.current = null
     },
     []
   )
@@ -266,8 +411,9 @@ export function useChatInputVoiceRecognition({
   return {
     voiceBaseValueRef,
     isVoiceListening,
+    isVoiceProcessing,
     voiceInputError,
-    speechRecognitionConstructor,
+    voiceInputSupported,
     handleToggleVoiceInput,
   }
 }

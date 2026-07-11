@@ -19,6 +19,15 @@ interface VelarHookCommandAdapters {
   provideGuidance: (
     command: Extract<VelarHookCommand, { kind: 'provide_guidance' }>
   ) => Promise<Record<string, unknown>>
+  provideInput: (
+    command: Extract<VelarHookCommand, { kind: 'provide_input' }>
+  ) => Promise<Record<string, unknown>>
+  focusSession: (
+    command: Extract<VelarHookCommand, { kind: 'focus_session' }>
+  ) => Promise<Record<string, unknown>>
+  captureWindow: (
+    command: Extract<VelarHookCommand, { kind: 'capture_window' }>
+  ) => Promise<Record<string, unknown>>
   getStatus: (
     command: Extract<VelarHookCommand, { kind: 'get_status' }>
   ) => Promise<Record<string, unknown>>
@@ -128,6 +137,12 @@ class VelarHookCommandGateway {
         return this.adapters.abortSession(command)
       case 'provide_guidance':
         return this.adapters.provideGuidance(command)
+      case 'provide_input':
+        return this.adapters.provideInput(command)
+      case 'focus_session':
+        return this.adapters.focusSession(command)
+      case 'capture_window':
+        return this.adapters.captureWindow(command)
       case 'get_status':
         return this.adapters.getStatus(command)
       case 'get_transcript':
@@ -174,7 +189,12 @@ class VelarHookCommandGateway {
       case 'provide_guidance':
         if (!this.isNonBlank(command.message)) return { code: 'INVALID_MESSAGE', message: 'message is required.' }
         return null
+      case 'provide_input':
+        if (!this.isNonBlank(command.answer)) return { code: 'INVALID_ANSWER', message: 'answer is required.' }
+        return null
       case 'abort_session':
+      case 'focus_session':
+      case 'capture_window':
       case 'get_status':
       case 'get_transcript':
       case 'get_debug':

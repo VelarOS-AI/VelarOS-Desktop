@@ -272,8 +272,10 @@ const runCommand = defineWorkspaceVelaTool<{
     }
 
     // 默认放行普通命令和长期驻留命令；只拦截策略识别出的危险命令。
+    // 用非终止型确认（awaitConfirmationDecision）：被拒时不炸掉整轮，而是把结构化的
+    // "未执行/被拒 + 原因" 交回模型，让它能对用户解释并改策略，而不是干巴巴复述内部错误串。
     if (plan.isDangerous) {
-      await ctx.execution!.awaitConfirmation(
+      const decision = await ctx.execution!.awaitConfirmationDecision(
         buildBackgroundCommandConfirmationMessage(
           command,
           plan,
@@ -286,6 +288,17 @@ const runCommand = defineWorkspaceVelaTool<{
           riskScope: 'workspace-command:dangerous',
         }
       )
+      if (!decision.approved) return {
+          approved: false,
+          skipped: true,
+          changed: false,
+          command,
+          dangerousReason: plan.dangerousReason,
+          rejectionMessage: toOptional(decision.message),
+          message: decision.message?.trim()
+            ? `用户拒绝执行该危险命令，未运行。原因：${decision.message.trim()}`
+            : '用户拒绝执行该危险命令，命令未运行。可以向用户说明并改用更安全的方式。',
+        }
     }
 
     if (await shouldPrepareCommandWorkspaceMutation(ctx, command, cwd)) {

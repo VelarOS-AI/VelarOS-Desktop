@@ -17,6 +17,8 @@ import type {
   BrowserRecipeSkeletonStep,
   BrowserRecipeSkeletonStepKind,
   BrowserScreenshotArtifact,
+  BrowserUserScriptManageRequest,
+  BrowserUserScriptMutationResult,
   BrowserWorkspaceArtifactKind,
   BrowserWorkspaceArtifactListItem,
   BrowserWorkspaceArtifactsOverview,
@@ -29,12 +31,14 @@ import type {
   SystemBrowserSiteRequest,
   SystemExternalBrowserPageLaunchRequest,
   SystemOverview,
+  WorkspaceReadFileResult,
 } from '@velaros/core/types'
 import {
   getRelativePathInsideRoot,
   toPortableRelativePath,
 } from '@velaros/core/utils/PathContainmentHelper'
 
+import { BrowserUserScriptService } from '../../browser/BrowserUserScriptService'
 import { createBrowserWorkspaceFileAccess } from '../../BrowserWorkspaceFileAccess'
 import { type WorkspaceRootService } from '../../workspace/domain'
 import { type SystemDomainService } from '../domain/Service'
@@ -52,6 +56,18 @@ const BrowserArtifactKindByDirectory = Object.fromEntries(
   ])
 ) as Record<string, BrowserWorkspaceArtifactKind>
 
+const BrowserWorkspacePreviewDefaultMaxChars = 500_000
+const BrowserWorkspacePreviewMaxChars = 1_000_000
+
+function clampBrowserWorkspacePreviewMaxChars(maxChars: LooseOptional<number>): number {
+  if (!Number.isFinite(maxChars)) return BrowserWorkspacePreviewDefaultMaxChars
+
+  return Math.min(
+    Math.max(Math.trunc(maxChars as number), 1),
+    BrowserWorkspacePreviewMaxChars
+  )
+}
+
 function resolveBrowserRuntimeSessionId(request: SystemBrowserPageRuntimeRequest): string {
   return request.browserScopeId?.trim() || request.sessionId
 }
@@ -64,12 +80,23 @@ function resolveBrowserRuntimeSessionId(request: SystemBrowserPageRuntimeRequest
  */
 class SystemBrowserService {
   private readonly log = logRuntime.tag('SystemBrowserService')
+  private readonly userScripts: BrowserUserScriptService
 
   constructor(
     private readonly systemDomainService: SystemDomainService,
     private readonly workspaceRootService: WorkspaceRootService,
     private readonly browserRuntime: ElectronBrowserRuntime
-  ) {}
+  ) {
+    this.userScripts = new BrowserUserScriptService(workspaceRootService, browserRuntime)
+  }
+
+  /** Renderer 用户脚本管理入口；UI 的显式开关与 Agent 默认禁用语义相互独立。 */
+  public manageUserScripts(
+    sessionId: string,
+    request: BrowserUserScriptManageRequest
+  ): Promise<BrowserUserScriptMutationResult> {
+    return this.userScripts.manage(sessionId, request, 'user')
+  }
 
   /** 把浏览器页面挂到指定 webContents 上展示。 */
   public attachBrowserPage(
@@ -198,6 +225,31 @@ class SystemBrowserService {
       manifest,
       artifacts,
     }
+  }
+
+  /**
+   * 有界读取当前站点工作区文件，供浏览器布局里的聊天文件链接预览。
+   *
+   * browser_files 的写入结果使用绝对路径；持久化卡片也可能保留相对路径。这里同时接受
+   * 两种形态，但绝对路径必须仍位于当前激活站点的私有 workspace 内，绝不回退到系统文件读取。
+   */
+  public async readBrowserWorkspaceFile(
+    sessionId: string,
+    path: string,
+    maxChars?: number
+  ): Promise<WorkspaceReadFileResult> {
+    const browserContext = this.getBrowserContext(sessionId)
+    const normalizedPath = path.trim()
+    if (!normalizedPath) {
+      throw new AppError('VALIDATION', '浏览器工作区文件路径不能为空。')
+    }
+
+    return createBrowserWorkspaceFileAccess(browserContext.workspaceRoot).readWorkspacePath(
+      normalizedPath,
+      1,
+      undefined,
+      clampBrowserWorkspacePreviewMaxChars(maxChars)
+    )
   }
 
   /**

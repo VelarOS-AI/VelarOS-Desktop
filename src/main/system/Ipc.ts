@@ -9,8 +9,10 @@ import type {
   BrowserPageWindowState,
   BrowserRecipeSkeletonPreview,
   BrowserScreenshotArtifact,
+  BrowserUserScriptMutationResult,
   BrowserWorkspaceArtifactsOverview,
   CliConnectorCatalog,
+  MicrophonePermissionStatus,
   ScreenRecordingPermissionStatus,
   SystemBackgroundTaskQueryOptions,
   SystemBackgroundTaskRecord,
@@ -24,7 +26,9 @@ import type {
   SystemBrowserSaveRecipeStepResult,
   SystemBrowserScreenshotRequest,
   SystemBrowserSiteRequest,
+  SystemBrowserUserScriptsRequest,
   SystemBrowserWorkspaceArtifactsRequest,
+  SystemBrowserWorkspaceFileRequest,
   SystemCaptureWorkspaceCheckpointRequest,
   SystemCaptureWorkspaceCheckpointResult,
   SystemDefaultEditorOption,
@@ -38,6 +42,8 @@ import type {
   SystemLocalAttachmentFileResult,
   SystemLocalAttachmentFileWriteRequest,
   SystemLocalAttachmentFileWriteResult,
+  SystemLocalSpeechTranscriptionRequest,
+  SystemLocalSpeechTranscriptionResult,
   SystemNotificationPermissionStatus,
   SystemOpenPathResult,
   SystemOverview,
@@ -80,6 +86,7 @@ import type {
   SystemWorkspaceGitSwitchBranchRequest,
   SystemWorkspaceGitSwitchBranchResult,
   SystemWorkspaceRootMutationRequest,
+  WorkspaceReadFileResult,
 } from '@velaros/core/types'
 import { IpcChannel } from '@velaros/ipc'
 
@@ -89,17 +96,20 @@ import { IpcEndpoint } from '../ipc/Base'
 import { typedIpc } from '../ipc/TypedIpc'
 import type { AppResourcePluginInstaller } from '../resources/AppResourcePluginInstaller'
 import type { AppResourcePluginService } from '../resources/AppResourcePluginService'
+import type { WhisperTranscriptionService } from '../storage/speech/WhisperTranscriptionService'
 
 import type { SystemService } from './service/SystemService'
 import {
   captureSenderWindow,
   getAccessibilityPermissionStatus,
+  getMicrophonePermissionStatus,
   getScreenRecordingPermissionStatus,
   normalizeSystemBrowserScreenshotRequest,
   openMicrophoneSettings,
   pickDirectory,
   relaunchDevelopmentApp,
   requestAccessibilityPermission,
+  requestMicrophonePermission,
   requestScreenRecordingPermission,
   requestSystemNotificationPermission,
   withResolvedSystemSession,
@@ -110,7 +120,8 @@ class SystemIpc extends IpcEndpoint {
     private readonly systemService: SystemService,
     private readonly appResourcePluginService: AppResourcePluginService,
     private readonly appResourcePluginInstaller: AppResourcePluginInstaller,
-    private readonly configService: ConfigService
+    private readonly configService: ConfigService,
+    private readonly whisperTranscriptionService: WhisperTranscriptionService
   ) {
     super()
   }
@@ -327,6 +338,35 @@ class SystemIpc extends IpcEndpoint {
     )
 
     this.handleResult(
+      IpcChannel.System_ManageBrowserUserScripts,
+      (
+        event,
+        request: SystemBrowserUserScriptsRequest
+      ): Promise<BrowserUserScriptMutationResult> => {
+        const normalized = withResolvedSystemSession(event, request)
+        return this.systemService.manageBrowserUserScripts(
+          normalized.sessionId,
+          normalized.request
+        )
+      }
+    )
+
+    this.handleResult(
+      IpcChannel.System_ReadBrowserWorkspaceFile,
+      (
+        event,
+        request: SystemBrowserWorkspaceFileRequest
+      ): Promise<WorkspaceReadFileResult> => {
+        const normalized = withResolvedSystemSession(event, request)
+        return this.systemService.readBrowserWorkspaceFile(
+          normalized.sessionId,
+          normalized.path,
+          normalized.maxChars
+        )
+      }
+    )
+
+    this.handleResult(
       IpcChannel.System_GetBrowserRecipeSkeletonPreview,
       (
         event,
@@ -501,6 +541,25 @@ class SystemIpc extends IpcEndpoint {
     this.handleResult(
       IpcChannel.System_OpenMicrophoneSettings,
       (): Promise<void> => openMicrophoneSettings()
+    )
+
+    this.handleResult(
+      IpcChannel.System_GetMicrophonePermissionStatus,
+      (): MicrophonePermissionStatus => getMicrophonePermissionStatus()
+    )
+
+    this.handleResult(
+      IpcChannel.System_RequestMicrophonePermission,
+      (): Promise<MicrophonePermissionStatus> => requestMicrophonePermission()
+    )
+
+    this.handleResult(
+      IpcChannel.System_TranscribeLocalSpeech,
+      (
+        _event,
+        request: SystemLocalSpeechTranscriptionRequest
+      ): Promise<SystemLocalSpeechTranscriptionResult> =>
+        this.whisperTranscriptionService.transcribe(request)
     )
 
     this.handleResult(

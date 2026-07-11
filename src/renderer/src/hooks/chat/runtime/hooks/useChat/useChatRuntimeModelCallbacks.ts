@@ -10,7 +10,7 @@ import { updateChatSession } from '@hooks/chat/runtime/models/chatStore'
 import { type ChatSession } from '@hooks/chat/runtime/models/chatTypes'
 import { useMemoizedFn } from '@hooks/generic'
 
-import { PromptFeaturesEnabledEventName } from './pure'
+import { PromptFeaturesDisabledEventName, PromptFeaturesEnabledEventName } from './pure'
 
 export function applyRuntimeModelFallbackToSession({
   currentProvider,
@@ -52,6 +52,10 @@ export function useChatRuntimeModelSyncCallbacks(params: {
     features: ChatPromptFeatureId[],
     sessionId: string
   ) => void
+  emitPromptFeaturesDisabled: (
+    features: ChatPromptFeatureId[],
+    sessionId: string
+  ) => void
 } {
   const { chatConfigRef } = params
 
@@ -88,5 +92,20 @@ export function useChatRuntimeModelSyncCallbacks(params: {
     }
   )
 
-  return { syncFallbackRuntimeModel, emitPromptFeaturesEnabled }
+  const emitPromptFeaturesDisabled = useMemoizedFn(
+    (features: ChatPromptFeatureId[], sessionId: string): void => {
+      if (features.isEmpty) return
+
+      window.dispatchEvent(
+        new CustomEvent(PromptFeaturesDisabledEventName, {
+          detail: {
+            sessionId,
+            promptFeatures: features,
+          },
+        })
+      )
+    }
+  )
+
+  return { syncFallbackRuntimeModel, emitPromptFeaturesEnabled, emitPromptFeaturesDisabled }
 }

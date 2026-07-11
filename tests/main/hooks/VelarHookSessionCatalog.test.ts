@@ -93,6 +93,82 @@ describe('Velar hook session catalog', () => {
     expect(result.folders[0]?.members[0]?.messageCount).toBe(12)
   })
 
+  test('注册表指针落后于最新成员时按 updatedAt 取最新（hook 寻址不进陈旧会话）', () => {
+    const projectRoot = '/workspace/project'
+    const entries = [
+      diskSession('member-old', 'wb-folder', projectRoot, 1_000, 2),
+      diskSession('member-new', 'wb-folder', projectRoot, 9_000, 2),
+    ]
+    // registry 落盘滞后：指针还停在旧成员，updatedAt 也比最新成员旧。
+    const registry: ChatFolderRegistrySnapshot = {
+      version: 1,
+      activeFolderId: 'wb-folder',
+      updatedAt: 2_000,
+      folders: [
+        {
+          ...registryFolder('wb-folder', ['member-old', 'member-new'], projectRoot, 2_000),
+          activeMemberSessionId: 'member-old',
+        },
+      ],
+    }
+
+    const result = buildVelarHookSessionCatalog(entries, registry, {
+      surface: 'workbench',
+      projectRoot,
+    })
+
+    expect(result.folders[0]?.activeMemberSessionId).toBe('member-new')
+  })
+
+  test('注册表指针更新鲜时（如 UI 刚手动切换成员）尊重指针', () => {
+    const projectRoot = '/workspace/project'
+    const entries = [
+      diskSession('member-a', 'wb-folder', projectRoot, 5_000, 2),
+      diskSession('member-b', 'wb-folder', projectRoot, 1_000, 2),
+    ]
+    const registry: ChatFolderRegistrySnapshot = {
+      version: 1,
+      activeFolderId: 'wb-folder',
+      updatedAt: 9_000,
+      folders: [
+        {
+          ...registryFolder('wb-folder', ['member-a', 'member-b'], projectRoot, 9_000),
+          activeMemberSessionId: 'member-b',
+        },
+      ],
+    }
+
+    const result = buildVelarHookSessionCatalog(entries, registry, {
+      surface: 'workbench',
+      projectRoot,
+    })
+
+    expect(result.folders[0]?.activeMemberSessionId).toBe('member-b')
+  })
+
+  test('注册表更新鲜且指向尚未落盘的新成员时仍尊重指针', () => {
+    const projectRoot = '/workspace/project'
+    const entries = [diskSession('member-old', 'wb-folder', projectRoot, 1_000, 2)]
+    const registry: ChatFolderRegistrySnapshot = {
+      version: 1,
+      activeFolderId: 'wb-folder',
+      updatedAt: 9_000,
+      folders: [
+        {
+          ...registryFolder('wb-folder', ['member-old', 'member-fresh'], projectRoot, 9_000),
+          activeMemberSessionId: 'member-fresh',
+        },
+      ],
+    }
+
+    const result = buildVelarHookSessionCatalog(entries, registry, {
+      surface: 'workbench',
+      projectRoot,
+    })
+
+    expect(result.folders[0]?.activeMemberSessionId).toBe('member-fresh')
+  })
+
   test('keeps unscoped folders in the chat surface', () => {
     const entries = [diskSession('chat-member', 'chat-folder', null, 30, 4)]
     const registry: ChatFolderRegistrySnapshot = {

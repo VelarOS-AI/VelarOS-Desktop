@@ -321,6 +321,8 @@ export interface ToolContext {
   grantedPermissions: ReadonlySet<ToolPermission>
   /** 本轮是否处于显式计划模式；只影响提示/计划能力，不限制工具执行。 */
   planningMode: boolean
+  /** 本轮是否处于方案模式；宿主会拒绝实施型工具。 */
+  proposalMode: boolean
   /** 当前 session 是否有可用工作区 root。 */
   hasWorkspaceRoot: () => boolean
   /** 当前 session 是否处于 browser site 模式。 */

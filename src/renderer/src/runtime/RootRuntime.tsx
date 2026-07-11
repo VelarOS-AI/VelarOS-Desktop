@@ -12,7 +12,7 @@ import { I18nProvider } from '@/i18n'
 
 import { AppConfigProvider } from '../hooks/app/provider/AppConfigProvider'
 
-import { InviteGate } from './license/InviteGate'
+import { CloudAccountProvider } from './account/CloudAccountContext'
 import { StartupSequence } from './StartupSequence'
 
 function RootRuntime(): ReactElement {
@@ -20,15 +20,15 @@ function RootRuntime(): ReactElement {
     <HashRouter>
       <AppConfigProvider>
         <I18nProvider>
-          {/* 全局渲染兜底：任何页面子树渲染异常降级为整页错误结果，避免白屏。 */}
-          <RenderErrorBoundary
-            scope="app-shell"
-            fallback={(error) => <AppShellRenderFailureResult error={error} />}
-          >
-            <InviteGate>
+          <CloudAccountProvider>
+            {/* 全局渲染兜底：任何页面子树渲染异常降级为整页错误结果，避免白屏。 */}
+            <RenderErrorBoundary
+              scope="app-shell"
+              fallback={(error) => <AppShellRenderFailureResult error={error} />}
+            >
               <StartupSequence />
-            </InviteGate>
-          </RenderErrorBoundary>
+            </RenderErrorBoundary>
+          </CloudAccountProvider>
         </I18nProvider>
       </AppConfigProvider>
     </HashRouter>

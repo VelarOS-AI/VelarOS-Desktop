@@ -362,6 +362,7 @@ class ToolContextBuilder {
     const developerContext = args.config.developerContext
     const agentSurfaceId = args.config.agentSurfaceId
     const planningMode = !!args.config.promptFeatures?.includes('plan')
+    const proposalMode = !!args.config.promptFeatures?.includes('proposal')
     let runtime: ToolContext['runtime'] | undefined
     if (args.config.provider) {
       runtime = {
@@ -700,6 +701,7 @@ class ToolContextBuilder {
       runtime,
       grantedPermissions,
       planningMode,
+      proposalMode,
       hasWorkspaceRoot,
       isBrowserModeActive,
       isToolSystemEnabled: (toolName) => !disabledToolNames.has(toolName),

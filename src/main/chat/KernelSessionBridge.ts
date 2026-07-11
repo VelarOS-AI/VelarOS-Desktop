@@ -11,7 +11,6 @@ import type {
   KernelSessionInputStore,
 } from '@velaros/agent-runtime'
 import {
-  buildInternalFollowUpContent,
   InMemoryKernelBackgroundJobOutputStore,
   InMemoryKernelSessionInputStore,
   KernelBackgroundJobManager as DefaultKernelBackgroundJobManager,
@@ -384,12 +383,10 @@ class ChatKernelSessionBridge {
     const jobSessionId = isNonBlankString(sessionId)
       ? readChatStreamSourceSessionId(sessionId)
       : sessionId
+    // 停滞/完成/失败/取消通知全部走 task.lifecycle 账本，由 turn-context 双投递点
+    // （pre-send chips / mid-run note）恰好一次送达；不再有 run-start internalFollowUps 特例。
     this.backgroundJobManager.recordStalledJobs({ sessionId: jobSessionId })
-    const backgroundUpdate = this.backgroundJobManager.drainCompletedNote(jobSessionId)
     const options: ChatExecutionCoordinatorRunOptions = {
-      // 每轮开头排空「已完成后台任务/子 agent」备注，注入父 agent 历史——让父在下一轮立刻收到
-      // 子 agent 完成通知，而不是空转轮询。run-start 的 internalFollowUps 只覆盖起跑那一刻。
-      drainCompletedBackgroundNote: () => this.backgroundJobManager.drainCompletedNote(jobSessionId),
       // 隐式等待：模型想收尾时若本会话仍有后台子 agent 在跑，阻塞等它们完成（waitForSession 对
       // 当下仍在运行的 job 会阻塞，返回其快照；无在跑 job 时立即返回 []）。返回是否等过 → 决定是否续跑。
       awaitPendingBackgroundJobs: async () => {
@@ -411,17 +408,7 @@ class ChatKernelSessionBridge {
         return this.backgroundJobManager.snapshotOutputForSession(jobSessionId, job.id)
       },
     }
-    if (!isPresent(backgroundUpdate)) return options
-
-    return {
-      ...options,
-      internalFollowUps: [
-        {
-          role: 'user',
-          content: buildInternalFollowUpContent(backgroundUpdate),
-        },
-      ],
-    }
+    return options
   }
 
   private rememberPayloadScope(payload: ChatSendRequest): string {

@@ -8,6 +8,7 @@ import { workbenchGitDiffScopeLabel } from '@/features/workbench/models/git/chan
 import type { WorkbenchGitDiffPreview } from '@/features/workbench/models/git/changesPanel.types'
 import type { WorkbenchUnifiedDiffRow } from '@/features/workbench/models/git/workbenchGitDiffModel'
 import type { WorkbenchGitChangeItem } from '@/features/workbench/models/git/workbenchGitModel'
+import type { WorkbenchThemeId } from '@/features/workbench/models/settings/workbenchPreferences'
 import type { I18nContextValue } from '@/i18n'
 
 import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
@@ -19,6 +20,7 @@ export interface ChangesPanelFileDiffPreviewProps {
   diffError: Nullable<string>
   selectedItem: Nullable<WorkbenchGitChangeItem>
   diffRows: WorkbenchUnifiedDiffRow[]
+  workbenchTheme: WorkbenchThemeId
 }
 
 export const ChangesPanelFileDiffPreview = memo(function ChangesPanelFileDiffPreview({
@@ -28,6 +30,7 @@ export const ChangesPanelFileDiffPreview = memo(function ChangesPanelFileDiffPre
   diffError,
   selectedItem,
   diffRows,
+  workbenchTheme,
 }: ChangesPanelFileDiffPreviewProps): ReactElement {
   return (
     <section className={styles.gitDiffPreview}>
@@ -59,7 +62,11 @@ export const ChangesPanelFileDiffPreview = memo(function ChangesPanelFileDiffPre
         </Paragraph>
       ) : (
         <div className={styles.gitDiffLines} aria-label={t('workbench.gitDiffPreview')}>
-          <WorkbenchUnifiedDiffRows rows={diffRows} />
+          <WorkbenchUnifiedDiffRows
+            rows={diffRows}
+            path={selectedItem.path}
+            workbenchTheme={workbenchTheme}
+          />
           {!!diffPreview.truncated && (
             <Paragraph spacing="none" tone="muted" className={styles.gitDiffTruncated}>
               {t('workbench.gitDiffTruncated')}

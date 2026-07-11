@@ -12,6 +12,7 @@ import { ChangesPanelFileDiffPreview } from '@/features/workbench/components/git
 import type { WorkbenchGitDiffPreview } from '@/features/workbench/models/git/changesPanel.types'
 import type { WorkbenchUnifiedDiffRow } from '@/features/workbench/models/git/workbenchGitDiffModel'
 import type { WorkbenchGitChangeItem } from '@/features/workbench/models/git/workbenchGitModel'
+import type { WorkbenchThemeId } from '@/features/workbench/models/settings/workbenchPreferences'
 import type { I18nContextValue } from '@/i18n'
 
 import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
@@ -28,6 +29,7 @@ export interface ChangesPanelWorkingTreeViewProps {
   isLoadingDiff: boolean
   diffError: Nullable<string>
   diffRows: WorkbenchUnifiedDiffRow[]
+  workbenchTheme: WorkbenchThemeId
   onOpenChange: (item: WorkbenchGitChangeItem) => void
   onFileAction: (item: WorkbenchGitChangeItem, action: WorkspaceGitFileAction) => void
 }
@@ -44,6 +46,7 @@ export const ChangesPanelWorkingTreeView = memo(function ChangesPanelWorkingTree
   isLoadingDiff,
   diffError,
   diffRows,
+  workbenchTheme,
   onOpenChange,
   onFileAction,
 }: ChangesPanelWorkingTreeViewProps): ReactElement {
@@ -84,6 +87,7 @@ export const ChangesPanelWorkingTreeView = memo(function ChangesPanelWorkingTree
         diffError={diffError}
         selectedItem={selectedItem}
         diffRows={diffRows}
+        workbenchTheme={workbenchTheme}
       />
     </div>
   )

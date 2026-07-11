@@ -470,6 +470,11 @@ export interface UserActionCard {
   icon: UserActionCardIcon
   blocking: boolean
   actions: UserActionCardAction[]
+  /** 卡片关联的可查看文件；方案评审等宿主流程用它打开 Markdown 产物。 */
+  artifact?: {
+    path: string
+    label?: string
+  }
   form?: UserActionForm
   timeoutMs?: number
   createdAt: number

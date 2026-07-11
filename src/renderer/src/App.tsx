@@ -19,6 +19,7 @@ import {
 import {
   getStandaloneWorkbenchProjectId,
   getStandaloneWorkbenchProjectRootPath,
+  getStandaloneWorkbenchRegisterProject,
   isStandaloneWorkbenchRoute,
 } from '@utils/workbench/workbenchRoute.utils'
 import {
@@ -85,6 +86,7 @@ function App(): ReactElement {
       <StandaloneWorkbenchApp
         lockedProjectId={getStandaloneWorkbenchProjectId(location.search)}
         lockedProjectRootPath={getStandaloneWorkbenchProjectRootPath(location.search)}
+        registerLockedProject={getStandaloneWorkbenchRegisterProject(location.search)}
       />
     )
 
@@ -134,9 +136,11 @@ function FileHistoryWindowApp(): ReactElement {
 function StandaloneWorkbenchApp({
   lockedProjectId,
   lockedProjectRootPath,
+  registerLockedProject = false,
 }: {
   lockedProjectId: Nullable<string>
   lockedProjectRootPath: Nullable<string>
+  registerLockedProject?: boolean
 }): ReactElement {
   return (
     <GlobalMessageProvider semanticIconColors={false} position="bottom-right">
@@ -149,6 +153,7 @@ function StandaloneWorkbenchApp({
                 standalone
                 lockedProjectId={lockedProjectId}
                 lockedProjectRootPath={lockedProjectRootPath}
+                registerLockedProject={registerLockedProject}
               />
             </Suspense>
           }

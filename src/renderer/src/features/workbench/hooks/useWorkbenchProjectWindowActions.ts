@@ -17,7 +17,12 @@ export function useWorkbenchProjectWindowActions(): {
     latestOpenWorkbenchWindowProjectRef.current = owningProjectId
 
     try {
-      await rendererIpc.app.openWorkbenchWindow({ projectId: project.id, projectName: project.name })
+      // projectRootPath 一并写进窗口路由：hook 的窗口先行链路按 root 匹配复用同项目窗口。
+      await rendererIpc.app.openWorkbenchWindow({
+        projectId: project.id,
+        projectName: project.name,
+        projectRootPath: project.rootPath,
+      })
     } catch (error) {
       if (latestOpenWorkbenchWindowProjectRef.current !== owningProjectId) return
 

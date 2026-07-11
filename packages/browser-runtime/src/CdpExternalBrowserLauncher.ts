@@ -258,6 +258,9 @@ class CdpExternalBrowserLauncher {
     const useRealKeychain = options.useRealKeychain || isNonBlankString(profileDirectory)
     const args = [
       '--remote-debugging-port=0',
+      // 让 Chrome 明示此独立窗口正受自动化控制。带产品名的调试横幅属于
+      // chrome.debugger 扩展；这里的原始 CDP 传输使用 Chrome 原生自动化提示。
+      '--enable-automation',
       '--no-first-run',
       '--no-default-browser-check',
       '--disable-background-networking',

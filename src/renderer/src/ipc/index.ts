@@ -104,6 +104,16 @@ export const rendererIpc = {
         sessionId,
         ...options,
       }),
+    readBrowserWorkspaceFile: (sessionId, request) =>
+      invokeIpc(IpcChannel.System_ReadBrowserWorkspaceFile, {
+        sessionId,
+        ...request,
+      }),
+    manageBrowserUserScripts: (sessionId, request) =>
+      invokeIpc(IpcChannel.System_ManageBrowserUserScripts, {
+        sessionId,
+        request,
+      }),
     getBrowserRecipeSkeletonPreview: (sessionId, path) =>
       invokeIpc(IpcChannel.System_GetBrowserRecipeSkeletonPreview, {
         sessionId,
@@ -126,6 +136,8 @@ export const rendererIpc = {
     summarizeSessionForHandoff: (request) =>
       invokeIpc(IpcChannel.Chat_SummarizeForHandoff, request),
     compactChatContext: (request) => invokeIpc(IpcChannel.Chat_CompactContext, request),
+    turnContextPeek: (request) => invokeIpc(IpcChannel.Chat_TurnContextPeek, request),
+    onTurnContextChanged: (listener) => onIpc(IpcChannel.Chat_TurnContextChanged, listener),
     saveSessionState: (request) => invokeIpc(IpcChannel.Chat_SaveSessionState, request),
     deleteSessionState: (sessionId) =>
       invokeIpc(IpcChannel.Chat_DeleteSessionState, { sessionId }),
@@ -186,6 +198,7 @@ export const rendererIpc = {
     onStreamDelta: (listener) => onIpc(IpcChannel.Chat_StreamDelta, listener),
     onStreamEvent: (listener) => onIpc(IpcChannel.Chat_StreamEvent, listener),
     onHookSendTask: (listener) => onIpc(IpcChannel.Chat_HookSendTask, listener),
+    hookBridgeReady: () => invokeIpc(IpcChannel.Chat_HookBridgeReady),
     onHookProvideGuidance: (listener) => onIpc(IpcChannel.Chat_HookProvideGuidance, listener),
     getChatStreamSnapshots: (request?) => invokeIpc(IpcChannel.Chat_GetStreamSnapshots, request),
     onMemoryBackgroundJobFinished: (listener) =>
@@ -292,6 +305,12 @@ export const rendererIpc = {
     refreshShellEnvironment: () => invokeIpc(IpcChannel.System_RefreshShellEnvironment),
     installSystemTool: (request) => invokeIpc(IpcChannel.System_InstallTool, request),
     openMicrophoneSettings: () => invokeIpc(IpcChannel.System_OpenMicrophoneSettings),
+    getMicrophonePermissionStatus: () =>
+      invokeIpc(IpcChannel.System_GetMicrophonePermissionStatus),
+    requestMicrophonePermission: () =>
+      invokeIpc(IpcChannel.System_RequestMicrophonePermission),
+    transcribeLocalSpeech: (request) =>
+      invokeIpc(IpcChannel.System_TranscribeLocalSpeech, request),
     requestSystemNotificationPermission: () =>
       invokeIpc(IpcChannel.System_RequestNotificationPermission),
     getScreenRecordingPermissionStatus: () =>

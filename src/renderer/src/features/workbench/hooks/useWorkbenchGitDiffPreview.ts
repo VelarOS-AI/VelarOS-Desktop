@@ -4,14 +4,22 @@ import { Result } from '@velaros/core/result'
 import type { SystemWorkspaceGitDiffResult } from '@velaros/core/types'
 
 import { useMonotonicAsyncRequest } from '@hooks/generic'
-import { buildWorkbenchUntrackedPreviewDiff } from '@/features/workbench/models/git/workbenchGitDiffModel'
+import { resolveWorkbenchFullFileDiffContents } from '@/features/workbench/models/git/workbenchGitDiffModel'
 import type { WorkbenchGitChangeItem } from '@/features/workbench/models/git/workbenchGitModel'
 import { rendererIpc } from '@/ipc'
+
+const FullFileMaxChars = 1_000_000
+
+interface WorkbenchDiffFileContent {
+  content: string
+  truncated: boolean
+}
 
 export interface WorkbenchEditorDiffPreview {
   path: string
   scope: SystemWorkspaceGitDiffResult['scope'] | 'untracked'
-  diff: string
+  beforeContent: string
+  afterContent: string
   truncated: boolean
 }
 
@@ -19,6 +27,35 @@ export interface WorkbenchGitDiffPreviewState {
   preview: Nullable<WorkbenchEditorDiffPreview>
   isLoading: boolean
   error: Nullable<string>
+}
+
+async function readCurrentFileContent(
+  projectRoot: string,
+  path: string
+): Promise<WorkbenchDiffFileContent> {
+  const result = Result.unwrap(
+    await rendererIpc.workbench.readWorkbenchFile({
+      projectRoot,
+      path,
+      maxChars: FullFileMaxChars,
+    })
+  )
+  return { content: result.content, truncated: result.truncated }
+}
+
+async function readHeadFileContent(
+  sessionId: string,
+  projectRoot: string,
+  path: string
+): Promise<string> {
+  const result = Result.unwrap(
+    await rendererIpc.workspace.getWorkspaceGitFileAtCommit(sessionId, {
+      rootPath: projectRoot,
+      commitSha: 'HEAD',
+      path,
+    })
+  )
+  return result.content
 }
 
 export function useWorkbenchGitDiffPreview({
@@ -44,20 +81,15 @@ export function useWorkbenchGitDiffPreview({
 
       try {
         if (item.group === 'untracked') {
-          const file = Result.unwrap(
-            await rendererIpc.workbench.readWorkbenchFile({
-              projectRoot,
-              path: item.path,
-              maxChars: 80_000,
-            })
-          )
+          const file = await readCurrentFileContent(projectRoot, item.path)
 
           if (!isActive(generation)) return
 
           setPreview({
             path: item.path,
             scope: 'untracked',
-            diff: buildWorkbenchUntrackedPreviewDiff(file.content),
+            beforeContent: '',
+            afterContent: file.content,
             truncated: file.truncated,
           })
           return
@@ -69,17 +101,38 @@ export function useWorkbenchGitDiffPreview({
             path: item.path,
             originalPath: item.originalPath,
             staged: item.group === 'staged',
-            maxChars: 80_000,
+            maxChars: FullFileMaxChars,
           })
         )
+
+        const addedFile = item.indexStatus === 'A' || item.workTreeStatus === 'A'
+        const deletedFile = item.indexStatus === 'D' || item.workTreeStatus === 'D'
+        const [baseContent, currentFile] = await Promise.all([
+          addedFile
+            ? Promise.resolve('')
+            : readHeadFileContent(sessionId, projectRoot, item.originalPath ?? item.path),
+          deletedFile
+            ? Promise.resolve({ content: '', truncated: false })
+            : readCurrentFileContent(projectRoot, item.path),
+        ])
+        const fullContents = resolveWorkbenchFullFileDiffContents({
+          diff: result.diff,
+          scope: result.scope === 'staged' ? 'staged' : 'working',
+          baseContent,
+          currentContent: currentFile.content,
+        }) ?? {
+          beforeContent: baseContent,
+          afterContent: currentFile.content,
+        }
 
         if (!isActive(generation)) return
 
         setPreview({
           path: item.path,
           scope: result.scope,
-          diff: result.diff,
-          truncated: result.truncated,
+          beforeContent: fullContents.beforeContent,
+          afterContent: fullContents.afterContent,
+          truncated: result.truncated || currentFile.truncated,
         })
       } catch (loadError) {
         if (!isActive(generation)) return
@@ -100,8 +153,10 @@ export function useWorkbenchGitDiffPreview({
     completeIfActive,
     isActive,
     item.group,
+    item.indexStatus,
     item.originalPath,
     item.path,
+    item.workTreeStatus,
     projectRoot,
     sessionId,
     start,

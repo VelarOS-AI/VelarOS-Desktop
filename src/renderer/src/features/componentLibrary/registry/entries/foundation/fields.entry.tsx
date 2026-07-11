@@ -11,7 +11,7 @@ export default defineComponentLibraryEntry({
   entryOrder: 10,
   entry: {
     id: 'fields',
-    name: 'Input / Select / Textarea / NumberInput / Picker / Calendar / TimePicker',
+    name: 'Input / Select / TextSelect / Textarea / NumberInput / Picker / Calendar / TimePicker',
     layer: 'UI',
     status: 'ready',
     domain: 'Main window',
@@ -24,6 +24,7 @@ export default defineComponentLibraryEntry({
     apiComponents: [
       'Input',
       'Select',
+      'TextSelect',
       'Textarea',
       'NumberInput',
       'Picker',

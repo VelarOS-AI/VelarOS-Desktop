@@ -1,17 +1,25 @@
-import { type ReactElement, useMemo } from 'react'
+import { type ReactElement, useMemo, useRef } from 'react'
+import { ArrowLeftIcon, ArrowRightIcon } from '@phosphor-icons/react'
 
+import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
 import { FileTypeIcon } from '@velaros/ui/primitives/display/FileTypeIcon'
 import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
 import { Text } from '@velaros/ui/primitives/display/Text'
-import { ScrollArea } from '@velaros/ui/primitives/layout/ScrollArea'
 
-import { WorkbenchUnifiedDiffRows } from '@/features/workbench/components/git/WorkbenchUnifiedDiffRows'
-import { useWorkbenchGitDiffPreview, type WorkbenchEditorDiffPreview } from '@/features/workbench/hooks/useWorkbenchGitDiffPreview'
-import { buildWorkbenchUnifiedDiffRows } from '@/features/workbench/models/git/workbenchGitDiffModel'
+import {
+  WorkbenchUnifiedDiffRows,
+  type WorkbenchUnifiedDiffRowsHandle,
+} from '@/features/workbench/components/git/WorkbenchUnifiedDiffRows'
+import {
+  useWorkbenchGitDiffPreview,
+  type WorkbenchEditorDiffPreview,
+} from '@/features/workbench/hooks/useWorkbenchGitDiffPreview'
+import { buildWorkbenchContentDiffRows } from '@/features/workbench/models/git/workbenchGitDiffModel'
 import {
   getWorkbenchGitChangeDisplayPath,
   type WorkbenchGitChangeItem,
 } from '@/features/workbench/models/git/workbenchGitModel'
+import type { WorkbenchThemeId } from '@/features/workbench/models/settings/workbenchPreferences'
 import { useI18n } from '@/i18n'
 
 import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
@@ -20,6 +28,7 @@ interface GitDiffEditorPanelProps {
   sessionId: string
   projectRoot: string
   item: WorkbenchGitChangeItem
+  workbenchTheme: WorkbenchThemeId
 }
 
 function diffScopeLabel(
@@ -42,14 +51,21 @@ export function GitDiffEditorPanel({
   sessionId,
   projectRoot,
   item,
+  workbenchTheme,
 }: GitDiffEditorPanelProps): ReactElement {
   const { t } = useI18n()
+  const diffViewRef = useRef<WorkbenchUnifiedDiffRowsHandle>(null)
   const displayPath = getWorkbenchGitChangeDisplayPath(item)
   const { preview, isLoading, error } = useWorkbenchGitDiffPreview({ item, projectRoot, sessionId })
-  const diffRows = useMemo(
-    () => buildWorkbenchUnifiedDiffRows(preview?.diff ?? '', 1200),
-    [preview]
-  )
+  const diffRows = useMemo(() => {
+    if (!preview) return []
+    return buildWorkbenchContentDiffRows(
+      preview.path,
+      preview.beforeContent,
+      preview.afterContent,
+      { fullFile: true }
+    )
+  }, [preview])
   const changedLineCount = useMemo(
     () => diffRows.filter((row) => row.kind === 'addition' || row.kind === 'deletion').length,
     [diffRows]
@@ -64,16 +80,35 @@ export function GitDiffEditorPanel({
           </Text>
           <strong title={displayPath}>{displayPath}</strong>
         </div>
-        <div className={styles.diffViewerControls}>
-          <Text tone="caption">{t('workbench.gitUnifiedViewer')}</Text>
-          <Text tone="caption">{t('workbench.gitDiffIgnoreWhitespace')}</Text>
-          <Text tone="caption">{t('workbench.gitDiffHighlightWords')}</Text>
+        <div className={styles.diffViewerSummaryGroup}>
+          <div className={styles.diffViewerNav}>
+            <IconButton
+              variant="ghost"
+              size="icon-sm"
+              disabled={!changedLineCount}
+              label={t('workbench.gitDiffPrevious')}
+              title={t('workbench.gitDiffPrevious')}
+              onClick={() => diffViewRef.current?.goToChange(-1)}
+            >
+              <ArrowLeftIcon size={14} />
+            </IconButton>
+            <IconButton
+              variant="ghost"
+              size="icon-sm"
+              disabled={!changedLineCount}
+              label={t('workbench.gitDiffNext')}
+              title={t('workbench.gitDiffNext')}
+              onClick={() => diffViewRef.current?.goToChange(1)}
+            >
+              <ArrowRightIcon size={14} />
+            </IconButton>
+          </div>
+          <Paragraph spacing="none" className={styles.diffViewerSummary}>
+            {t('workbench.gitDiffChangeSummary', { count: changedLineCount })}
+          </Paragraph>
         </div>
-        <Paragraph spacing="none" className={styles.diffViewerSummary}>
-          {t('workbench.gitDiffChangeSummary', { count: changedLineCount })}
-        </Paragraph>
       </div>
-      <ScrollArea className={styles.diffEditorScroll} axis="both">
+      <div className={styles.diffEditorScroll}>
         {isLoading ? (
           <Paragraph spacing="none" className={styles.editorPlaceholder}>
             {t('workbench.gitDiffLoading')}
@@ -82,13 +117,19 @@ export function GitDiffEditorPanel({
           <Paragraph spacing="none" tone="muted" className={styles.gitDiffEmpty}>
             {error}
           </Paragraph>
-        ) : !preview?.diff ? (
+        ) : !preview || diffRows.isEmpty ? (
           <Paragraph spacing="none" tone="muted" className={styles.gitDiffEmpty}>
             {t('workbench.gitDiffEmpty')}
           </Paragraph>
         ) : (
           <>
-            <WorkbenchUnifiedDiffRows rows={diffRows} ariaLabel={t('workbench.gitDiffPreview')} />
+            <WorkbenchUnifiedDiffRows
+              ref={diffViewRef}
+              rows={diffRows}
+              path={preview.path}
+              workbenchTheme={workbenchTheme}
+              ariaLabel={t('workbench.gitDiffPreview')}
+            />
             {!!preview.truncated && (
               <Paragraph spacing="none" tone="muted" className={styles.gitDiffTruncated}>
                 {t('workbench.gitDiffTruncated')}
@@ -96,7 +137,7 @@ export function GitDiffEditorPanel({
             )}
           </>
         )}
-      </ScrollArea>
+      </div>
     </section>
   )
 }

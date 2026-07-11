@@ -55,6 +55,7 @@ import {
 } from '@/features/workbench/models/project/workbenchProjectAiIndexDecision'
 import {
   createTransientWorkbenchProject,
+  ensureWorkbenchProjectRegistered,
   normalizeWorkbenchProjectList,
   type WorkbenchProject,
 } from '@/features/workbench/models/project/workbenchProjects'
@@ -70,6 +71,8 @@ interface UseStandaloneWorkbenchPageModelOptions {
   bootstrapProjects?: readonly WorkbenchProject[]
   lockedProjectId?: LooseOptional<string>
   lockedProjectRootPath?: LooseOptional<string>
+  /** hook 发起的项目窗口：把 lockedProjectRootPath 正式注册进项目工作区，而不是 transient。 */
+  registerLockedProject?: boolean
   surface?: 'standalone' | 'embedded'
 }
 
@@ -167,27 +170,33 @@ export function useStandaloneWorkbenchPageModel(
   const lockedProjectRootPath = isString(options)
     ? null
     : toNullable(optionRecord?.lockedProjectRootPath)
-  const transientLockedProject = useMemo(
+  const registerLockedProject = !isString(options) && isTrue(optionRecord?.registerLockedProject)
+  // hook 发起的窗口把 root 正式注册进项目工作区（出现在项目列表里）；
+  // 其余 rootPath 锁定窗口维持 transient 语义（临时 workspace root，不落项目列表）。
+  const rootLockedProject = useMemo(
     () =>
       lockedProjectRootPath
-        ? createTransientWorkbenchProject(lockedProjectRootPath)
+        ? registerLockedProject
+          ? ensureWorkbenchProjectRegistered(lockedProjectRootPath)
+          : createTransientWorkbenchProject(lockedProjectRootPath)
         : null,
-    [lockedProjectRootPath]
+    [lockedProjectRootPath, registerLockedProject]
   )
   const explicitLockedProjectId = isString(options)
     ? options
     : toNullable(optionRecord?.lockedProjectId)
-  const lockedProjectId = toNullable(explicitLockedProjectId ?? transientLockedProject?.id)
+  const lockedProjectId = toNullable(explicitLockedProjectId ?? rootLockedProject?.id)
   const bootstrapProjects = useMemo(
     () =>
       normalizeWorkbenchProjectList([
         ...((optionRecord?.bootstrapProjects ?? []) as readonly WorkbenchProject[]),
-        ...(transientLockedProject ? [transientLockedProject] : []),
+        ...(rootLockedProject ? [rootLockedProject] : []),
       ]),
-    [optionRecord?.bootstrapProjects, transientLockedProject]
+    [optionRecord?.bootstrapProjects, rootLockedProject]
   )
   const surfaceMode = optionRecord?.surface ?? 'standalone'
-  const shouldPersistProjectList = surfaceMode === 'standalone' && !transientLockedProject
+  const shouldPersistProjectList =
+    surfaceMode === 'standalone' && (!rootLockedProject || registerLockedProject)
   const translate = useStableGlobalMessageTranslate()
   const { locale, t } = translate
   const {
@@ -699,6 +708,26 @@ export function useStandaloneWorkbenchPageModel(
       )
     },
     []
+  )
+
+  // hook 发起的 workbench 任务命中当前项目时，右侧聊天面板自动展开——
+  // 会话切换由 hook 链路的 activateHookTargetFolder 完成，这里只负责让面板可见。
+  const surfaceLatest = useLatest(surface)
+  const activeProjectRootPathLatest = useLatest(workbench.activeProject?.rootPath)
+  useEffect(
+    () =>
+      rendererIpc.chat.onHookSendTask((event) => {
+        const projectRoot = event.workbenchProjectRoot?.trim()
+        const activeRootPath = activeProjectRootPathLatest.current
+        if (!projectRoot || !activeRootPath) return
+        if (normalizeWorkspaceRoot(projectRoot) !== normalizeWorkspaceRoot(activeRootPath)) return
+
+        const currentSurface = surfaceLatest.current
+        if (currentSurface.activeRightTool !== 'chat') {
+          currentSurface.toggleRightTool('chat')
+        }
+      }),
+    [activeProjectRootPathLatest, surfaceLatest]
   )
 
   function toggleBottomTool(tool: Parameters<typeof surface.openBottomTool>[0]): void {

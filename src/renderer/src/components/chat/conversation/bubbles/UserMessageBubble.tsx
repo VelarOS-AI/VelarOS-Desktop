@@ -1,5 +1,5 @@
 import { memo, type ReactElement, useEffect, useMemo, useState } from 'react'
-import { CursorClickIcon, SignpostIcon } from '@phosphor-icons/react'
+import { CursorClickIcon, PulseIcon, SignpostIcon } from '@phosphor-icons/react'
 
 import type {
   ChatAttachmentMeta,
@@ -150,6 +150,20 @@ function UserMessageBubbleInner({
               previewLabel={t('chat.openImagePreview')}
               onPreviewImage={setPreviewOpenIndex}
             />
+            {!!message.turnContext && !message.turnContext.chips.isEmpty && (
+              <div className={styles.userBrowserElementList} aria-label="environment context">
+                {message.turnContext.chips.map((chip, index) => (
+                  <span
+                    key={`${chip.sourceId}-${index}`}
+                    className={styles.userBrowserElementChip}
+                    title={chip.sourceId}
+                  >
+                    <PulseIcon size={13} weight="bold" className={styles.userBrowserElementIcon} />
+                    <span className={styles.userBrowserElementLabel}>{chip.label}</span>
+                  </span>
+                ))}
+              </div>
+            )}
             {!browserElementSelections.isEmpty && (
               <div className={styles.userBrowserElementList} aria-label={t('browser.pickElement')}>
                 {browserElementSelections.map((selection) => (
