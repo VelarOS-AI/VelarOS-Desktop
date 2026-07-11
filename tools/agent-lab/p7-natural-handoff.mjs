@@ -1,7 +1,12 @@
 #!/usr/bin/env bun
 // 自然转交触发端到端:不用 arm_handoff,纯真实条件压出建议卡。
 // 三条件配方:①hook compact ×3 代(真实压缩,generations≥2);②逐代消息数递减(runway 收缩);
-// ③末轮 120K 字随机 CJK(当轮免裁,估算≈75%:≥70 压不下去,<80 不被自动压缩抢跑)。
+// ③重负载让「结构性」压后水位站上阈值。
+// ⚠ 关键校准(2026-07):降级判定用的是结构性信号 handoffSuggestion.lastCompactionAfterPercent
+// (最近一代压缩产物自身 estimatedAfter,阈值 35),不是实时 lastContextUsageEstimate.percent——
+// 后者被路由器/回收阶梯持续泄压(真机 290K 字→33%),永远到不了旧的 70 阈值。旧脚本断言
+// percent≥70 是重校准前的陈旧口径,恒失败。见 handoffSuggestion.pure.ts:35 与
+// useChatHandoffSuggestion.ts:54 resolveLatestAfterPercent。
 // 断言:handoffSuggestion.status=='armed' + dock 出卡,全程零 arm_handoff。
 import { mkdir, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
@@ -50,8 +55,11 @@ console.info(`  代2: gen=${c.handoffSuggestion?.compactionGenerations} runway=$
 await send(`材料6,只回复"收到6":\n${randCjk(40_000)}`)
 c = await compact()
 console.info(`  代3: gen=${c.handoffSuggestion?.compactionGenerations} runway=${JSON.stringify(c.handoffSuggestion?.runwaySamples)}`)
-// 压不下去:末轮大体量,估算 ~75%
+// 代4:末轮大体量 + 压缩,让最重负载进结构性 estimatedAfter(压不下去)。
+// 结构性信号只在压缩时更新,故此处必须再压一次(否则 structuralAfter 停在代3)。
 await send(`材料7,只回复"收到7":\n${randCjk(120_000)}`)
+c = await compact()
+console.info(`  代4: gen=${c.handoffSuggestion?.compactionGenerations} runway=${JSON.stringify(c.handoffSuggestion?.runwaySamples)} structuralAfter=${c.handoffSuggestion?.lastCompactionAfterPercent}`)
 // 看门在空闲+压缩已结算时评估;轮询 armed
 const deadline = Date.now() + 45_000
 for (;;) {
@@ -60,12 +68,13 @@ for (;;) {
   await sleep(2000)
 }
 const est = c.lastContextUsageEstimate ?? {}
+const structuralAfter = c.handoffSuggestion?.lastCompactionAfterPercent
 const dock = (Array.isArray(c.stickyDockItems) ? c.stickyDockItems : []).map((x) => x?.id ?? '')
-console.info(`  末态: gen=${c.handoffSuggestion?.compactionGenerations} runway=${JSON.stringify(c.handoffSuggestion?.runwaySamples)} percent=${est.percent} status=${c.handoffSuggestion?.status}`)
+console.info(`  末态: gen=${c.handoffSuggestion?.compactionGenerations} runway=${JSON.stringify(c.handoffSuggestion?.runwaySamples)} structuralAfter=${structuralAfter} livePercent=${est.percent} status=${c.handoffSuggestion?.status}`)
 const checks = [
   ['压缩代数≥2(真实压缩)', (c.handoffSuggestion?.compactionGenerations ?? 0) >= 2],
   ['runway 收缩样本落地', (c.handoffSuggestion?.runwaySamples ?? []).length >= 2],
-  ['压后仍高压(percent≥70)', (est.percent ?? 0) >= 70],
+  ['压后结构性高压(lastCompactionAfterPercent≥35)', (structuralAfter ?? 0) >= 35],
   ['自然布防(status=armed,零 arm_handoff)', c.handoffSuggestion?.status === 'armed'],
   ['dock 出转交卡', dock.some((id) => String(id).startsWith('handoff-suggestion:'))],
 ]
