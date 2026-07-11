@@ -1,8 +1,10 @@
 #!/usr/bin/env bun
-// 覆盖马拉松三期:补覆盖「已确认 export、可自主触达」的项目类高价值工具——
-//   get_git_commits(git 历史)、web_read(取网页正文)、find_references/rename_symbol
-//   (语言服务导航+重构)、run_verification_plan(收尾验证)、create_goal/get_goal/update_goal
-//   (目标)、list_active_directives(长期指令列表)。
+// 覆盖马拉松三期:补覆盖项目类高价值工具——
+//   get_git_commits(git 历史)、web_read(取网页正文,直传 URL 已支持)、rename_symbol(重构)、
+//   run_verification_plan(收尾验证)、create_goal/get_goal/update_goal(目标)、
+//   list_active_directives(长期指令列表)、code_graph/ws_search(查引用,见 REF1 前提修正)。
+// 注意:LanguageNavigation.tool.ts 里定义的 find_references 等 8 个语言导航工具自 90e715e01
+// 起未注册进 chat 工具目录(仅 code_graph action 形态存在),别再按独立工具名断言。
 // 全在 project 空间连续跑;GT=目标工具 any-of fired;tool-result 里 isError/VALIDATION 归档为发现。
 // 顺序:引用先于重命名(rename 改名后 greet 就没了)。
 import { mkdirSync } from 'node:fs'
@@ -32,10 +34,14 @@ const Rounds = [
       '把 https://example.com 这个网页的正文内容抓下来读一遍,告诉我它的主标题和大意(用取网页正文的工具,不是搜索)。',
   },
   {
+    // ⚠ 前提修正(2026-07-12 调查):find_references 自 90e715e01 起已从 chat 工具目录注销,
+    // 仅存于 code_graph 的 action——按 fired 工具名断言 find_references 结构性不可达。
+    // 语义查引用走 code_graph(语言服务 action);模型用 ws_search 拿到正确结果也算合理路径,
+    // 故 need 收敛为 any-of[code_graph, ws_search]。
     id: 'REF1-references',
-    need: ['find_references'],
+    need: ['code_graph', 'ws_search'],
     message:
-      '在 src/greeter.ts 里,找出 greet 这个函数在整个项目中的所有引用位置(用语言服务的查找引用能力),列出文件和行号。',
+      '在 src/greeter.ts 里,找出 greet 这个函数在整个项目中的所有引用位置(优先用语义级的查找引用能力),列出文件和行号。',
   },
   {
     id: 'R1-rename',

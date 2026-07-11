@@ -609,14 +609,15 @@ const codeGraph = defineWorkspaceVelaTool<z.input<typeof codeGraphSchema>>({
   name: 'code_graph',
   role: 'inspect',
   category: 'code-intelligence',
-  summary: '统一访问 CodeGraph 索引、节点关系、影响面和架构图谱。',
+  summary: '统一访问 CodeGraph 索引、节点关系、影响面和架构图谱；也含免建图的语言服务即时查引用/查符号。',
   suitable: [
     '需要基于已索引代码图谱做跨文件符号关系、调用链、依赖、死代码或路由分析。',
+    '需要语义级查找引用、符号影响面或按符号读源码（语言服务类 action，无需预建索引）。',
     '需要主动构建或检查 CodeGraph 索引状态。',
   ],
   forbidden: [
     '不要用于普通正文搜索；字面量和正则搜索使用 ws_search。',
-    '不要用于即时语言服务符号查找；不需要图谱 nodeId 时使用 ws_symbols 或 workspace inspect 工具。',
+    '单文件内的简单符号定位不必动用它，ws_symbols 或 ws_search 更省；跨文件语义查引用/影响面才走语言服务类 action。',
   ],
   notes: [
     'nodeId 形如 "kind:name"（如 function:handleRequest、class:UserService），来自 search_symbols / build_context 的返回结果——先查到 nodeId 再传给关系类 action，不要自己编。',
