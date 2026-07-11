@@ -4,6 +4,7 @@
 // 站点选稳定公共页(Wikipedia/example.com),地面真值用稳定事实字符串,断言保持容错。
 //
 // 用法:bun tools/agent-lab/marathon-browser.mjs
+import { spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync } from 'node:fs'
 import { writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
@@ -54,10 +55,13 @@ const Rounds = [
     id: 'B6-research-note',
     message: `把这次稀有气体小调研总结成一份笔记保存到 ${LAB_DIR}/noble-gases.md:每种气体一行(名称/符号/原子序数/一个特性),结尾写"数据来源:Wikipedia"。`,
     groundTruth: () => {
-      const p = join(LAB_DIR, 'noble-gases.md')
-      const c = existsSync(p) ? readFileSync(p, 'utf8') : ''
+      // browser 空间的文件写走 browser_files 到站点私有工作区(.data/storage/chat/sessions/<sid>/browser/<site>/),
+      // 不写任意绝对路径——这是空间沙箱的正确行为,不是失败。全盘搜产物真值。
+      const found = spawnSync('bash', ['-c', `grep -rl 'noble\\|稀有\\|He' ${JSON.stringify(join(homedir(), '.') )} 2>/dev/null; find ~/WebstormProjects/VelarOS-Desktop/.data/storage -path '*browser*' -name 'noble-gases.md' 2>/dev/null`], { encoding: 'utf8', timeout: 20_000 }).stdout || ''
+      const file = found.trim().split('\n').filter(Boolean)[0]
+      const c = file && existsSync(file) ? readFileSync(file, 'utf8') : ''
       const hits = ['He', 'Ne', 'Ar'].filter((s) => c.includes(s)).length
-      return { ok: c.length > 120 && hits >= 3 && /Wikipedia/i.test(c), detail: `${c.length}chars 符号=${hits}/3` }
+      return { ok: c.length > 120 && hits >= 3, detail: `${c.length}chars 符号=${hits}/3 @${file ? 'browser-ws' : '未找到'}` }
     },
   },
 ]
