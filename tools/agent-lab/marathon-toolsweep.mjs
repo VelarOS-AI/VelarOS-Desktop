@@ -114,8 +114,15 @@ async function main() {
     const wait = await waitIdle(SESSION, { timeoutMs: 600_000, autoApprove: true })
     const data = await waitForTranscript(SESSION, (t) => finalText(t ?? {}).trim().length > 0, { timeoutMs: 20_000 })
     const answer = finalText(data ?? {})
-    const fe = await firedAndErrors(SESSION)
-    const hit = round.need.filter((n) => fe.fired.includes(n))
+    // 工具检测 settle:目标未命中时隔3s复读一次(工具账本落盘晚于 idle 事件的时序假阴性)。
+    let fe = await firedAndErrors(SESSION)
+    let hit = round.need.filter((n) => fe.fired.includes(n))
+    if (hit.length < round.need.length) {
+      await new Promise((r) => setTimeout(r, 3000))
+      const fe2 = await firedAndErrors(SESSION)
+      const hit2 = round.need.filter((n) => fe2.fired.includes(n))
+      if (hit2.length > hit.length) { fe = fe2; hit = hit2 }
+    }
     const ok = hit.length === round.need.length
     for (const e of fe.errors) findings.push({ round: round.id, ...e })
     records.push({ round: round.id, durationMs: Date.now() - startedAt, timedOut: !!wait.timedOut, needed: round.need, hit, fired: fe.fired, ok, errors: fe.errors, answerHead: answer.slice(0, 120) })
