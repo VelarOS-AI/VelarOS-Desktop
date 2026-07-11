@@ -81,6 +81,33 @@ function findCachedSourceByUrl(normalizedUrl: string): Nullable<CachedSource> {
   return null
 }
 
+/**
+ * 为直传 URL 注册(或复用)一个 source,供 web_read 直读网页正文。
+ * 与 upsertCachedSource 不同:命中已有条目时原样返回——不覆盖 title/snippet、
+ * 不重置读取进度(直读同一 URL 应延续 has_more 续读语义,而非清进度重来)。
+ */
+export function registerDirectUrlSource(rawUrl: string): CachedSource {
+  const normalizedUrl = normalizeUrlForDedup(rawUrl)
+  const existing = findCachedSourceByUrl(normalizedUrl)
+  if (existing) return existing
+
+  const now = Date.now()
+  const created: CachedSource = {
+    sourceId: `src_${randomUUID().slice(0, 8)}`,
+    query: '',
+    title: '',
+    url: rawUrl,
+    normalizedUrl,
+    score: 0,
+    snippet: '',
+    createdAt: now,
+    updatedAt: now,
+    nextChunkIndex: 0,
+  }
+  saveCachedSource(created)
+  return created
+}
+
 /** 插入或更新搜索结果缓存，并返回 source_id。 */
 export function upsertCachedSource(query: string, result: WebSourceCacheResult): string {
   const normalizedUrl = normalizeUrlForDedup(result.url)

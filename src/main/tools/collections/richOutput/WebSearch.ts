@@ -21,9 +21,10 @@ export type WebSearchInput = {
   max_results?: number
 }
 
-/** web_read 工具入参。 */
+/** web_read 工具入参:source_id(读 web_search 来源)与 url(直读网页)二选一。 */
 export type WebReadInput = {
-  source_id: string
+  source_id?: string
+  url?: string
 }
 
 /** 统一后的搜索结果。 */
