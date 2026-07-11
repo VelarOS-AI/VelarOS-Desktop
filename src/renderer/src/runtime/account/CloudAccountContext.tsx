@@ -20,6 +20,7 @@ interface CloudAccountContextValue {
   readonly state: CloudAccountState
   readonly refresh: () => Promise<void>
   readonly signIn: (email: string, password: string) => Promise<void>
+  readonly signInWithGoogle: () => Promise<void>
   readonly signOut: () => Promise<void>
   readonly submitFeedback: (input: FeedbackSubmission) => Promise<{ readonly id: string }>
   readonly getBenefits: () => Promise<AccountBenefitsSnapshot>
@@ -47,6 +48,7 @@ function readCloudAccountBridge(): CloudAccountBridge | undefined {
   return {
     signIn: (email, password) =>
       unwrap(rendererIpc.app.account.signInCloudAccount({ email, password })),
+    signInWithGoogle: () => unwrap(rendererIpc.app.account.signInCloudAccountWithGoogle()),
     getSnapshot: () => unwrap(rendererIpc.app.account.getCloudAccountSnapshot()),
     getBenefits: () => unwrap(rendererIpc.app.account.getCloudAccountBenefits()),
     redeemCode: (code) => unwrap(rendererIpc.app.account.redeemCloudAccountCode(code)),
@@ -111,6 +113,19 @@ export function CloudAccountProvider({
     }
   }, [])
 
+  const signInWithGoogle = useCallback(async (): Promise<void> => {
+    const bridge = readCloudAccountBridge()
+    if (!bridge) throw new AppError('NETWORK', 'VelarOS 账户服务不可用。')
+    setState({ status: 'loading' })
+    try {
+      const snapshot = await bridge.signInWithGoogle()
+      setState({ status: 'ready', snapshot, isPreview: false })
+    } catch (error) {
+      setState({ status: 'signed-out' })
+      throw error
+    }
+  }, [])
+
   const signOut = useCallback(async (): Promise<void> => {
     const bridge = readCloudAccountBridge()
     if (bridge && !previewEnabled) {
@@ -163,6 +178,7 @@ export function CloudAccountProvider({
     state,
     refresh,
     signIn,
+    signInWithGoogle,
     signOut,
     submitFeedback,
     getBenefits,

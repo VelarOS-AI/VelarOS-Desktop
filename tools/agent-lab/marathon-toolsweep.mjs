@@ -119,6 +119,9 @@ async function main() {
     const ok = hit.length === round.need.length
     for (const e of fe.errors) findings.push({ round: round.id, ...e })
     records.push({ round: round.id, durationMs: Date.now() - startedAt, timedOut: !!wait.timedOut, needed: round.need, hit, fired: fe.fired, ok, errors: fe.errors, answerHead: answer.slice(0, 120) })
+    // app 健康守卫:连续空答=app 挂了(如被 codex 重启),中止而非整夜空跑。
+    globalThis.EMPTY_STREAK = fe.fired.length === 0 && answer.trim().length === 0 ? (globalThis.EMPTY_STREAK ?? 0) + 1 : 0
+    if (globalThis.EMPTY_STREAK >= 3) throw new Error('连续3轮空答:app 疑似不健康,中止马拉松(避免空跑)。')
     console.info(`  ${ok ? '✅' : '❌'} 目标工具命中 ${hit.length}/${round.need.length} · fired=[${fe.fired.join(',')}]`)
     if (fe.errors.length) console.info(`  ⚠ 错误 ${fe.errors.length}: ${fe.errors.map((e) => e.tool).join(',')}`)
     await writeFile(join(RUN_DIR, 'progress.json'), JSON.stringify({ sessionId: SESSION, records, findings }, null, 2))

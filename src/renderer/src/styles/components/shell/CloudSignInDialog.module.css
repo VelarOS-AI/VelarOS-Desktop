@@ -8,6 +8,20 @@
   @apply grid gap-4;
 }
 
+.googleButton {
+  @apply mt-0 w-full;
+}
+
+.divider {
+  @apply flex items-center gap-3 text-xs text-muted-foreground;
+}
+
+.divider::before,
+.divider::after {
+  content: '';
+  @apply h-px flex-1 bg-border;
+}
+
 .form label {
   @apply grid gap-2;
 }
@@ -20,6 +34,6 @@
   @apply m-0 rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive;
 }
 
-.form button {
+.form button:not(.googleButton) {
   @apply mt-2 w-full;
 }

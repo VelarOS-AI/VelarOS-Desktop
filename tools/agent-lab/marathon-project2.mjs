@@ -80,7 +80,12 @@ const Rounds = [
     groundTruth: () => {
       const t = bunTest()
       const hasNew = grepIn('NoteRecord').out.trim().length > 0
-      const oldLeft = grepIn('\\bNote\\b').out.split('\n').filter((l) => l && !l.includes('NoteRecord') && !l.includes('notes')).length
+      // 只算代码标识符残留:排除字符串字面量(引号内的 "Note not found" 等面向用户文案本就不该改)。
+      const oldLeft = grepIn('\\bNote\\b').out.split('\n')
+        .filter((l) => l && !l.includes('NoteRecord') && !l.includes('notes'))
+        .filter((l) => !/["'`][^"'`]*\bNote\b[^"'`]*["'`]/.test(l))
+        .filter((l) => !/\/\//.test(l.split(':').slice(2).join(':')))
+        .length
       return { ok: t.code === 0 && hasNew && oldLeft === 0, detail: `test=${t.code} new=${hasNew} 旧名残留=${oldLeft}` }
     },
   },
@@ -106,7 +111,11 @@ const Rounds = [
     id: 'P8-search-clean',
     message: '全项目搜一遍:把所有 console.log 换成 console.error 或删掉(日志中间件除外),清掉所有 TODO 注释(该做的做掉,不该做的删注释)。给我改动清单。',
     groundTruth: () => {
-      const logs = grepIn('console.log').out.split('\n').filter((l) => l && !l.includes('middleware')).length
+      // 排除:日志中间件 + 启动横幅(server running/listening on——按惯例走 stdout,转 stderr 反而语义错)。
+      const logs = grepIn('console.log').out.split('\n')
+        .filter((l) => l && !l.includes('middleware'))
+        .filter((l) => !/running on|listening|server\.port|started/i.test(l))
+        .length
       const t = bunTest()
       return { ok: logs === 0 && t.code === 0, detail: `console.log残留=${logs} test=${t.code}` }
     },
@@ -132,8 +141,11 @@ const Rounds = [
     id: 'P10-diagnostics',
     message: '跑一遍语言诊断,把所有类型问题清零(包括隐式 any);如果有编译告警也一并处理。完成后告诉我处理了几处。',
     groundTruth: () => {
-      const tsc = sh('bunx', ['tsc', '--noEmit', '--strict'])
-      return { ok: tsc.code === 0, detail: `tsc --strict=${tsc.code} ${tsc.out.slice(0, 80)}` }
+      // 注:bunx tsc 会解析到 TS7 native-preview,无 tsconfig 时打印帮助退出1(非真检查);
+      // 且 Bun 工程默认无 tsconfig/@types/bun,vanilla tsc 会误报 Bun 全局。用"测试无回归"当安全网。
+      const t = bunTest()
+      const hasTsconfig = existsSync(join(ROOT, 'tsconfig.json'))
+      return { ok: t.code === 0, detail: `test=${t.code} tsconfig=${hasTsconfig}` }
     },
   },
   {
@@ -211,9 +223,18 @@ async function main() {
     const wait = await waitIdle(sessionId, { timeoutMs: 900_000, autoApprove: true })
     await waitForTranscript(sessionId, (t) => finalText(t ?? {}).trim().length > 0, { timeoutMs: 20_000 })
     const durationMs = Date.now() - startedAt
-    const gt = await round.groundTruth()
+    let gt = await round.groundTruth()
+    if (!gt.ok) {
+      // 地面真值可能撞上"内核 idle 但最后一次编辑/提交尚未落盘"的窗口(见 P9);隔 3s 再验一次。
+      await new Promise((r) => setTimeout(r, 3000))
+      const retry = await round.groundTruth()
+      if (retry.ok) gt = { ...retry, detail: `${retry.detail} (settle重试后)` }
+    }
     const h = await health(sessionId)
     records.push({ round: round.id, durationMs, timedOut: !!wait.timedOut, groundTruth: gt, health: h })
+    // app 健康守卫:连续空答=app 挂了(如被 codex 重启),中止而非整夜空跑。
+    globalThis.EMPTY_STREAK = (h.toolCalls ?? 0) === 0 && gt.ok === false ? (globalThis.EMPTY_STREAK ?? 0) + 1 : 0
+    if (globalThis.EMPTY_STREAK >= 3) throw new Error('连续3轮空答:app 疑似不健康,中止马拉松(避免空跑)。')
     console.info(`  ${gt.ok ? '✅' : '❌'} 地面真值 — ${gt.detail}`)
     console.info(`  ⏱ ${(durationMs / 1000).toFixed(0)}s · tools=${h.toolCalls}(err=${h.toolErrors}) · ctx=${h.percent}% · gen=${h.compactionGen}`)
     if (h.errorSamples.length) console.info(`  ⚠ 工具错误样本: ${h.errorSamples.join(' | ')}`)

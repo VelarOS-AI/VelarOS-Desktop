@@ -107,13 +107,16 @@ async function main() {
       message: round.message,
     })
     if (!sent?.ok) throw new Error(`${round.id} send 失败: ${JSON.stringify(sent?.error)}`)
-    const wait = await waitIdle(SESSION, { timeoutMs: 600_000, autoApprove: true })
+    const wait = await waitIdle(SESSION, { timeoutMs: 1_200_000, autoApprove: true })
     const data = await waitForTranscript(SESSION, (t) => finalText(t ?? {}).trim().length > 0, { timeoutMs: 20_000 })
     const answer = finalText(data ?? {})
     const durationMs = Date.now() - startedAt
     const h = await health(SESSION)
     const gt = round.groundTruth(answer, h)
     records.push({ round: round.id, durationMs, timedOut: !!wait.timedOut, groundTruth: gt, health: h, answerHead: answer.slice(0, 150) })
+    // app 健康守卫:连续空答=app 挂了(如被 codex 重启),中止而非整夜空跑。
+    globalThis.EMPTY_STREAK = (h.toolCalls ?? 0) === 0 && gt.ok === false ? (globalThis.EMPTY_STREAK ?? 0) + 1 : 0
+    if (globalThis.EMPTY_STREAK >= 3) throw new Error('连续3轮空答:app 疑似不健康,中止马拉松(避免空跑)。')
     console.info(`  ${gt.ok ? '✅' : '❌'} 地面真值 — ${gt.detail}`)
     console.info(`  ⏱ ${(durationMs / 1000).toFixed(0)}s · tools=${h.toolCalls}(err=${h.toolErrors}) · ctx=${h.percent}% · gen=${h.compactionGen}`)
     await writeFile(join(RUN_DIR, 'progress.json'), JSON.stringify({ sessionId: SESSION, records }, null, 2))

@@ -106,6 +106,7 @@ export interface FeedbackSubmission {
 
 export interface CloudAccountBridge {
   signIn(email: string, password: string): Promise<CloudAccountSnapshot>
+  signInWithGoogle(): Promise<CloudAccountSnapshot>
   getSnapshot(): Promise<CloudAccountSnapshot>
   getBenefits(): Promise<AccountBenefitsSnapshot>
   redeemCode(code: string): Promise<RedeemCodeResult>
