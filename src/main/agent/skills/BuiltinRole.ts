@@ -91,6 +91,14 @@ class BuiltinRoleProvider implements AgentSkillProvider {
   readonly kind: AgentSkillProvider['kind'] = 'builtin'
   readonly label = '内置角色技能'
 
+  /**
+   * 内容是编译期常量，版本恒定。不实现该方法时 repository 视为"永远变化"，
+   * 会把其他 provider 的版本缓存整体击穿——每次读技能都全量 reload。
+   */
+  public getVersion(): string {
+    return 'builtin-role:static'
+  }
+
   public listSkills(): AgentSkillDefinition[] {
     return Object.entries(BuiltinRoleSkillMarkdown).map(([roleId, markdown]) =>
       createSkillDefinition({

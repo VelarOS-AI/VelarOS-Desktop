@@ -482,6 +482,7 @@ class SoloStreamLoop<
         history: args.history,
         configuredTools: args.config.tools,
         roleAllowedTools: args.resolution.allowedTools,
+        skillAllowedToolNames: args.resolution.selectedSkillAllowedTools,
         promptFeatures: args.config.promptFeatures,
         goalMode: args.config.goalMode,
         roleRuntime: {

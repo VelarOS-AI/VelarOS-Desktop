@@ -7,6 +7,7 @@ import {
   resetChatStoreForTesting,
   resolveCurrentChatSessionForSurface,
   setChatState,
+  updateChatSession,
 } from '../../../src/renderer/src/hooks/chat/runtime/models/chatStore'
 import type { ChatFolderSurfaceScope } from '../../../src/renderer/src/hooks/chat/runtime/models/chatTypes'
 import {
@@ -15,6 +16,39 @@ import {
 } from '../../../src/renderer/src/hooks/chat/state/session/chatSessionState'
 
 describe('scoped chat session fallback', () => {
+  test('does not notify subscribers when a session updater is a no-op', () => {
+    resetChatStoreForTesting()
+
+    const folder = createFolder({ id: 'folder-no-op', kind: 'chat' })
+    const session = createSession({
+      id: 'member-no-op',
+      folderId: folder.id,
+      kind: 'chat',
+      space: WorkspaceSpaceKind.System,
+    })
+    setChatState({
+      activeFolderId: folder.id,
+      surfaceActiveFolderIds: {},
+      folders: [
+        {
+          ...folder,
+          memberSessionIds: [session.id],
+          activeMemberSessionId: session.id,
+        },
+      ],
+      sessions: [session],
+    })
+    let notifications = 0
+    const unsubscribe = chatStore.subscribe(() => {
+      notifications += 1
+    })
+
+    updateChatSession(session.id, (current) => current)
+
+    unsubscribe()
+    expect(notifications).toBe(0)
+  })
+
   test('resolves a workbench-scoped empty session while a global chat is active', () => {
     resetChatStoreForTesting()
 

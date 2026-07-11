@@ -1,11 +1,23 @@
-import { useState, type ReactElement } from 'react'
-import { ChartDonutIcon, GearSixIcon, SignOutIcon, UserCircleIcon } from '@phosphor-icons/react'
+import { type ReactElement, useState } from 'react'
+import {
+  ChartDonutIcon,
+  ChatCircleTextIcon,
+  GearSixIcon,
+  SignInIcon,
+  SignOutIcon,
+  TicketIcon,
+  UserCircleIcon,
+} from '@phosphor-icons/react'
+
+import { AnchoredPopover } from '@velaros/ui/primitives/overlays/AnchoredPopover'
 
 import type { PageId } from '@/config/pages.config'
 import { useI18n } from '@/i18n'
 import { useCloudAccount } from '@/runtime/account/CloudAccountContext'
 
-import { AnchoredPopover } from '@velaros/ui/primitives/overlays/AnchoredPopover'
+import { CloudSignInDialog } from './CloudSignInDialog'
+import { FeedbackDialog } from './FeedbackDialog'
+import { RedeemInviteDialog } from './RedeemInviteDialog'
 
 import styles from '@/styles/components/shell/SidebarAccountMenu.module.css'
 
@@ -21,6 +33,9 @@ export function SidebarAccountMenu({
   const { t } = useI18n()
   const { state, signOut } = useCloudAccount()
   const [open, setOpen] = useState(false)
+  const [feedbackOpen, setFeedbackOpen] = useState(false)
+  const [redeemInviteOpen, setRedeemInviteOpen] = useState(false)
+  const [signInOpen, setSignInOpen] = useState(false)
   const snapshot = state.status === 'ready' ? state.snapshot : null
   const displayName = snapshot?.account.displayName ?? t('account.signedOutLabel')
   const secondaryLabel = snapshot?.account.email ?? t('account.connectingHint')
@@ -68,6 +83,30 @@ export function SidebarAccountMenu({
         <div className={styles.separator} />
 
         <nav className={styles.menu} aria-label={t('account.accountMenu')}>
+          {!snapshot && (
+            <button
+              type="button"
+              onClick={() => {
+                setOpen(false)
+                setSignInOpen(true)
+              }}
+            >
+              <SignInIcon size={17} />
+              <span>{t('account.menuSignIn')}</span>
+            </button>
+          )}
+          {!!snapshot && (
+            <button
+              type="button"
+              onClick={() => {
+                setOpen(false)
+                setRedeemInviteOpen(true)
+              }}
+            >
+              <TicketIcon size={17} />
+              <span>{t('account.menuRedeemInvite')}</span>
+            </button>
+          )}
           <button type="button" onClick={() => navigate('usage')}>
             <ChartDonutIcon size={17} />
             <span>{t('account.menuUsage')}</span>
@@ -76,6 +115,18 @@ export function SidebarAccountMenu({
             <GearSixIcon size={17} />
             <span>{t('account.menuSettings')}</span>
           </button>
+          {!!snapshot && (
+            <button
+              type="button"
+              onClick={() => {
+                setOpen(false)
+                setFeedbackOpen(true)
+              }}
+            >
+              <ChatCircleTextIcon size={17} />
+              <span>{t('account.menuFeedback')}</span>
+            </button>
+          )}
           {!!snapshot && (
             <button
               type="button"
@@ -91,6 +142,9 @@ export function SidebarAccountMenu({
           )}
         </nav>
       </AnchoredPopover>
+      <FeedbackDialog open={feedbackOpen} onOpenChange={setFeedbackOpen} />
+      <RedeemInviteDialog open={redeemInviteOpen} onOpenChange={setRedeemInviteOpen} />
+      <CloudSignInDialog open={signInOpen} onOpenChange={setSignInOpen} />
     </div>
   )
 }

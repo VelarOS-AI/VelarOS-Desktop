@@ -8,7 +8,7 @@ import {
   statSync,
   writeFileSync,
 } from 'node:fs'
-import { basename, extname, join } from 'node:path'
+import { basename, dirname, extname, join } from 'node:path'
 
 import { AppError } from '@velaros/core/error'
 import { logRuntime } from '@velaros/core/logger'
@@ -27,6 +27,18 @@ interface SkillFileRecord {
   enabled: boolean
   /** 去掉 frontmatter 的正文。 */
   markdown: string
+  /** 可见工作区（frontmatter `spaces: [project, browser]`）；空 = 通用。 */
+  spaces: string[]
+  /** 索引排序优先级（frontmatter `priority: 60`）；越小越靠前，空用 provider 默认。 */
+  priority: Nullable<number>
+  /** 调用提示（frontmatter `argument-hint`）：告诉模型/用户这个技能期望怎样的输入。 */
+  argumentHint: Nullable<string>
+  /** 每技能工具门控（frontmatter `allowed-tools: [a, b]`）；空 = 不限制。 */
+  allowedTools: string[]
+  /** 目录式技能（<id>/SKILL.md）的根目录；平铺单文件为 null。 */
+  baseDir: Nullable<string>
+  /** 目录式技能的捆绑资源相对路径（不含 SKILL.md/隐藏文件；有限深度与数量）。 */
+  resourcePaths: string[]
 }
 
 interface SkillFrontmatter {
@@ -69,6 +81,42 @@ function parseFrontmatter(raw: string): SkillFrontmatter {
 
 function formatSkillDisplayMarkdown(raw: string): string {
   return parseFrontmatter(raw).body.trimStart()
+}
+
+/** 解析 frontmatter 列表标量：支持 `[a, b, c]` 与裸逗号分隔两种写法。 */
+function parseFrontmatterList(value: LooseOptional<string>): string[] {
+  const trimmed = value?.trim()
+  if (!trimmed) return []
+  const inner = trimmed.startsWith('[') && trimmed.endsWith(']') ? trimmed.slice(1, -1) : trimmed
+  return inner
+    .split(',')
+    .map((entry) => entry.trim().replace(/^["']|["']$/g, ''))
+    .filter((entry) => entry.length > 0)
+}
+
+/** 枚举目录式技能的捆绑资源相对路径（深度≤3、上限 50，跳过隐藏文件与 SKILL.md）。 */
+function listSkillDirResources(baseDir: string): string[] {
+  const resources: string[] = []
+  const walk = (dir: string, prefix: string, depth: number): void => {
+    if (depth > 3 || resources.length >= 50) return
+    let entries
+    try {
+      entries = readdirSync(dir, { withFileTypes: true })
+    } catch {
+      return
+    }
+    for (const entry of entries) {
+      if (entry.name.startsWith('.') || resources.length >= 50) continue
+      const rel = prefix ? `${prefix}/${entry.name}` : entry.name
+      if (entry.isDirectory()) {
+        walk(join(dir, entry.name), rel, depth + 1)
+      } else if (entry.isFile() && rel !== 'SKILL.md') {
+        resources.push(rel)
+      }
+    }
+  }
+  walk(baseDir, '', 1)
+  return resources.sort()
 }
 
 /** 从名称派生文件 slug（中英文保留，其余折叠成 -）。 */
@@ -117,7 +165,19 @@ class SkillFileStore {
     const fileVersion = this.scanFiles()
       .map((filePath) => {
         const stats = statSync(filePath, { throwIfNoEntry: false })
-        return `${basename(filePath)}:${stats?.mtimeMs ?? 0}:${stats?.size ?? 0}`
+        // 目录式技能连同资源文件一起进指纹（资源增删改也应触发重载）。
+        const resourceVersion =
+          basename(filePath) === 'SKILL.md'
+            ? this.listSkillResources(dirname(filePath))
+                .map((rel) => {
+                  const resourceStats = statSync(join(dirname(filePath), rel), {
+                    throwIfNoEntry: false,
+                  })
+                  return `${rel}:${resourceStats?.mtimeMs ?? 0}`
+                })
+                .join(',')
+            : ''
+        return `${filePath}:${stats?.mtimeMs ?? 0}:${stats?.size ?? 0}:${resourceVersion}`
       })
       .join('|')
     const disabledStats = statSync(this.disabledStatePath(), { throwIfNoEntry: false })
@@ -162,7 +222,10 @@ class SkillFileStore {
 
   public get(id: string): Nullable<SkillFileRecord> {
     const filePath = this.filePathOf(id)
-    return existsSync(filePath) ? this.parseFile(filePath) : null
+    if (existsSync(filePath)) return this.parseFile(filePath)
+    // 目录式技能：<id>/SKILL.md。
+    const dirStylePath = join(this.dir(), this.normalizeSkillId(id), 'SKILL.md')
+    return existsSync(dirStylePath) ? this.parseFile(dirStylePath) : null
   }
 
   /**
@@ -314,12 +377,42 @@ class SkillFileStore {
 
   private scanFiles(): string[] {
     try {
-      return readdirSync(this.dir())
-        .filter((entry) => entry.endsWith('.md') && !entry.startsWith('.'))
-        .map((entry) => join(this.dir(), entry))
+      const root = this.dir()
+      const files: string[] = []
+      for (const entry of readdirSync(root, { withFileTypes: true })) {
+        if (entry.name.startsWith('.')) continue
+        if (entry.isFile() && entry.name.endsWith('.md')) {
+          files.push(join(root, entry.name))
+          continue
+        }
+        // 目录式技能：<id>/SKILL.md + 捆绑资源（Claude Code 同款渐进披露第三层）。
+        if (entry.isDirectory()) {
+          const skillFilePath = join(root, entry.name, 'SKILL.md')
+          if (existsSync(skillFilePath)) files.push(skillFilePath)
+        }
+      }
+      return files
     } catch (error) {
       this.log.warn('扫描技能目录失败', { error })
       return []
+    }
+  }
+
+  private listSkillResources(baseDir: string): string[] {
+    return listSkillDirResources(baseDir)
+  }
+
+  /** 读取目录式技能的捆绑资源；路径必须命中该技能已枚举的资源清单（天然防目录穿越）。 */
+  public readSkillResource(id: string, resourcePath: string): Nullable<string> {
+    const record = this.get(id)
+    if (!record?.baseDir) return null
+    const normalized = resourcePath.trim()
+    if (!record.resourcePaths.includes(normalized)) return null
+    try {
+      return readFileSync(join(record.baseDir, normalized), 'utf8')
+    } catch (error) {
+      this.log.warn('读取技能资源失败', { id, resourcePath: normalized, error })
+      return null
     }
   }
 
@@ -332,7 +425,10 @@ class SkillFileStore {
 
     try {
       const { data, body } = parseFrontmatter(readFileSync(filePath, 'utf8'))
-      const id = basename(filePath, '.md')
+      const isDirStyle = basename(filePath) === 'SKILL.md'
+      const baseDir = isDirStyle ? dirname(filePath) : null
+      const id = isDirStyle ? basename(dirname(filePath)) : basename(filePath, '.md')
+      const parsedPriority = Number.parseInt(data.priority ?? '', 10)
       const record: SkillFileRecord = {
         id,
         name: data.name?.trim() || id,
@@ -342,6 +438,12 @@ class SkillFileStore {
         updatedAt: Math.round(stats.mtimeMs),
         enabled: this.isSkillEnabled(id),
         markdown: body.trim(),
+        spaces: parseFrontmatterList(data.spaces),
+        priority: Number.isFinite(parsedPriority) ? parsedPriority : null,
+        argumentHint: data['argument-hint']?.trim() || null,
+        allowedTools: parseFrontmatterList(data['allowed-tools']),
+        baseDir,
+        resourcePaths: baseDir ? this.listSkillResources(baseDir) : [],
       }
       if (record.markdown.isEmpty) return null
 
@@ -364,5 +466,5 @@ class SkillFileStore {
   }
 }
 
-export { formatSkillDisplayMarkdown, parseFrontmatter, type SkillFileRecord, SkillFileStore }
+export { formatSkillDisplayMarkdown, listSkillDirResources, parseFrontmatter, parseFrontmatterList, type SkillFileRecord, SkillFileStore }
 export const skillFileStore = new SkillFileStore()

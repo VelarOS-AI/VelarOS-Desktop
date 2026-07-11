@@ -2,9 +2,7 @@ import { AppError } from '@velaros/core/error'
 import type {
   ActiveContextArtifact,
   ActiveContextUpsertInput,
-  ChatContextEvidenceRecord,
 } from '@velaros/core/types'
-import { commandEvidenceMatches } from '@velaros/core/utils/CommandEvidenceMatcher'
 
 import type { ActiveDirectiveType } from './ActiveDirectives'
 import type { UserPlanStatus } from './Plans'
@@ -59,44 +57,6 @@ interface GoalStepCompletionResult {
   promotedStep: Nullable<GoalStep>
   allStepsResolved: boolean
 }
-
-type GoalStepEvidenceKind = 'verification' | 'command' | 'diff' | 'files' | 'manual'
-type GoalStepHostEvidenceStatus = 'not-requested' | 'verified' | 'not-verifiable' | 'unverified'
-type GoalStepHostEvidenceRejectionReason = 'command-failed'
-
-interface GoalStepEvidenceClaim {
-  kind: GoalStepEvidenceKind
-  summary: string
-  command?: string
-  paths?: string[]
-}
-
-interface GoalStepHostEvidenceMatch {
-  id: string
-  kind: ChatContextEvidenceRecord['kind']
-  toolName: string
-  createdAt: number
-  summary: string
-  path: Nullable<string>
-}
-
-interface GoalStepHostEvidenceReceipt {
-  kind: GoalStepEvidenceKind
-  summary: string
-  hostVerifiable: boolean
-  hostVerified: boolean
-  matchedEvidence: GoalStepHostEvidenceMatch[]
-  rejectionReason: Nullable<GoalStepHostEvidenceRejectionReason>
-  rejectedEvidence: GoalStepHostEvidenceMatch[]
-}
-
-interface GoalStepHostEvidenceResult {
-  status: GoalStepHostEvidenceStatus
-  verifiedCount: number
-  receipts: GoalStepHostEvidenceReceipt[]
-  matchedEvidence: GoalStepHostEvidenceMatch[]
-}
-
 function isGoalArtifact(artifact: ActiveContextArtifact): boolean {
   return artifact.kind === 'requirement' && isTrue(artifact.metadata?.goal)
 }
@@ -294,299 +254,6 @@ function completeGoalStep(
 function isCompletableGoalStepStatus(status: UserPlanStatus): boolean {
   return status === 'pending' || status === 'in_progress' || status === 'completed'
 }
-
-function assertNoUnsignedGoalStepCompletions(
-  previousSteps: readonly GoalStep[],
-  nextSteps: readonly GoalStep[]
-): void {
-  const unsignedCompletedSteps = nextSteps.filter((nextStep) => {
-    if (nextStep.status !== 'completed') return false
-    const previousStep = findMatchingPreviousGoalStep(previousSteps, nextStep)
-    return previousStep?.status !== 'completed'
-  })
-  if (unsignedCompletedSteps.isEmpty) return
-
-  const labels = unsignedCompletedSteps
-    .slice(0, 3)
-    .map((step) => `"${step.step}"`)
-    .join(', ')
-  throw new AppError(
-    'VALIDATION',
-    `Full steps updates cannot newly complete goal steps without complete_step. Use complete_step first for: ${labels}.`
-  )
-}
-
-function findMatchingPreviousGoalStep(
-  previousSteps: readonly GoalStep[],
-  nextStep: GoalStep
-): Nullable<GoalStep> {
-  const id = nextStep.id?.trim()
-  if (id) {
-    const byId = previousSteps.find((step) => step.id?.trim() === id)
-    if (byId) return byId
-  }
-
-  const stepText = nextStep.step.trim()
-  return toNullable(previousSteps.find((step) => step.step.trim() === stepText))
-}
-
-function resolveGoalStepHostEvidence(input: {
-  claims?: readonly GoalStepEvidenceClaim[]
-  evidenceLedger?: readonly ChatContextEvidenceRecord[]
-  runtimeEvidence?: readonly ChatContextEvidenceRecord[]
-}): GoalStepHostEvidenceResult {
-  const claims = input.claims ?? []
-  if (claims.isEmpty) return {
-      status: 'not-requested',
-      verifiedCount: 0,
-      receipts: [],
-      matchedEvidence: [],
-    }
-
-  const hostEvidence = collectGoalStepHostEvidence(input.evidenceLedger, input.runtimeEvidence)
-  const receipts = claims.map((claim) => {
-    const hostVerifiable = isHostVerifiableGoalEvidenceClaim(claim)
-    const matchedEvidence = hostVerifiable
-      ? findHostEvidenceMatches(claim, hostEvidence)
-      : []
-    const rejection = hostVerifiable && matchedEvidence.isEmpty
-      ? findRejectedHostEvidence(claim, hostEvidence)
-      : null
-
-    return {
-      kind: claim.kind,
-      summary: claim.summary,
-      hostVerifiable,
-      hostVerified: hostVerifiable && !matchedEvidence.isEmpty,
-      matchedEvidence,
-      rejectionReason: toNullable(rejection?.reason),
-      rejectedEvidence: rejection?.evidence ?? [],
-    }
-  })
-  const hostVerifiableReceipts = receipts.filter((receipt) => receipt.hostVerifiable)
-  const unverified = hostVerifiableReceipts.some((receipt) => !receipt.hostVerified)
-  const matchedEvidence = dedupeHostEvidenceMatches(
-    receipts.flatMap((receipt) => receipt.matchedEvidence)
-  )
-
-  return {
-    status: hostVerifiableReceipts.isEmpty
-      ? 'not-verifiable'
-      : unverified
-        ? 'unverified'
-        : 'verified',
-    verifiedCount: matchedEvidence.length,
-    receipts,
-    matchedEvidence,
-  }
-}
-
-function assertGoalStepHostEvidenceVerified(result: GoalStepHostEvidenceResult): void {
-  if (result.status !== 'unverified') return
-
-  // 未匹配证据只保留在 receipts 里，不阻断目标推进。
-  // 已观察到的失败命令不同：放行它会把真实失败伪装成已完成步骤。
-  const failedCommands = result.receipts
-    .filter(
-      (receipt) =>
-        receipt.hostVerifiable &&
-        !receipt.hostVerified &&
-        receipt.rejectionReason === 'command-failed'
-    )
-    .map((receipt) => {
-      const observed = receipt.rejectedEvidence
-        .slice(0, 3)
-        .map((match) => match.summary)
-        .join('; ')
-      return `${receipt.kind}: ${receipt.summary}${observed ? ` (observed: ${observed})` : ''}`
-    })
-    .join('; ')
-
-  if (!failedCommands.isBlank) {
-    throw new AppError(
-      'VALIDATION',
-      `complete_step evidence cites host-observed command evidence that was observed but did not pass: ${failedCommands}`
-    )
-  }
-}
-
-function assertGoalStepVerificationAfterDiffEvidence(result: GoalStepHostEvidenceResult): void {
-  const latestDiffEvidenceAt = Math.max(
-    ...result.receipts
-      .filter((receipt) => receipt.kind === 'diff')
-      .flatMap((receipt) => receipt.matchedEvidence)
-      .map((match) => match.createdAt),
-    -Infinity
-  )
-  if (!Number.isFinite(latestDiffEvidenceAt)) return
-
-  const staleVerification = result.receipts.find((receipt) => {
-    if (receipt.kind !== 'verification' && receipt.kind !== 'command') return false
-    if (!receipt.hostVerified) return false
-
-    return receipt.matchedEvidence.every((match) => match.createdAt <= latestDiffEvidenceAt)
-  })
-  if (!staleVerification) return
-
-  throw new AppError(
-    'VALIDATION',
-    `complete_step verification evidence must be recorded after claimed diff evidence: ${staleVerification.kind}: ${staleVerification.summary}`
-  )
-}
-
-function isHostVerifiableGoalEvidenceClaim(claim: GoalStepEvidenceClaim): boolean {
-  switch (claim.kind) {
-    case 'manual':
-      return false
-    case 'diff':
-    case 'files':
-      return !claim.paths?.isEmpty
-    case 'verification':
-    case 'command':
-      return !!claim.command?.trim()
-  }
-}
-
-function findHostEvidenceMatches(
-  claim: GoalStepEvidenceClaim,
-  hostEvidence: readonly ChatContextEvidenceRecord[]
-): GoalStepHostEvidenceMatch[] {
-  switch (claim.kind) {
-    case 'diff':
-      return findPathEvidenceMatches(claim, hostEvidence, ['file-change'])
-    case 'files':
-      return findPathEvidenceMatches(claim, hostEvidence, ['file-read', 'file-change'])
-    default:
-      break
-  }
-
-  const command = claim.command?.trim()
-  if (!command) return []
-
-  return hostEvidence
-    .filter(
-      (record) =>
-        isFreshGoalStepHostEvidence(record) &&
-        isSuccessfulCommandEvidence(record) &&
-        [record.summary, record.excerpt]
-          .filter(isString)
-          .some((value) => commandEvidenceMatches(command, value, { allowInsertedTokens: true }))
-    )
-    .map(toHostEvidenceMatch)
-}
-
-function findRejectedHostEvidence(
-  claim: GoalStepEvidenceClaim,
-  hostEvidence: readonly ChatContextEvidenceRecord[]
-): Nullable<{
-  reason: GoalStepHostEvidenceRejectionReason
-  evidence: GoalStepHostEvidenceMatch[]
-}> {
-  if (claim.kind !== 'verification' && claim.kind !== 'command') return null
-
-  const command = claim.command?.trim()
-  if (!command) return null
-
-  const failedEvidence = hostEvidence
-    .filter(
-      (record) =>
-        isFreshGoalStepHostEvidence(record) &&
-        isCommandEvidence(record) &&
-        !isSuccessfulCommandEvidence(record) &&
-        [record.summary, record.excerpt]
-          .filter(isString)
-          .some((value) => commandEvidenceMatches(command, value, { allowInsertedTokens: true }))
-    )
-    .map(toHostEvidenceMatch)
-
-  return failedEvidence.isEmpty ? null : { reason: 'command-failed', evidence: failedEvidence }
-}
-
-function findPathEvidenceMatches(
-  claim: GoalStepEvidenceClaim,
-  hostEvidence: readonly ChatContextEvidenceRecord[],
-  acceptedKinds: ReadonlyArray<ChatContextEvidenceRecord['kind']>
-): GoalStepHostEvidenceMatch[] {
-  const paths = claim.paths?.map(normalizeEvidencePath).filter(isPresent) ?? []
-  if (paths.isEmpty) return []
-
-  const matches: GoalStepHostEvidenceMatch[] = []
-  for (const path of paths) {
-    const match = hostEvidence.find(
-      (record) =>
-        isFreshGoalStepHostEvidence(record) &&
-        acceptedKinds.includes(record.kind) &&
-        normalizeEvidencePath(record.path) === path
-    )
-    if (!match) return []
-    matches.push(toHostEvidenceMatch(match))
-  }
-
-  return matches
-}
-
-function collectGoalStepHostEvidence(
-  evidenceLedger: LooseOptional<readonly ChatContextEvidenceRecord[]>,
-  runtimeEvidence: LooseOptional<readonly ChatContextEvidenceRecord[]>
-): ChatContextEvidenceRecord[] {
-  const byId = new Map<string, ChatContextEvidenceRecord>()
-  for (const record of evidenceLedger ?? []) {
-    byId.set(record.id, record)
-  }
-  for (const record of runtimeEvidence ?? []) {
-    byId.set(record.id, record)
-  }
-  return [...byId.values()]
-}
-
-function isFreshGoalStepHostEvidence(record: ChatContextEvidenceRecord): boolean {
-  if (record.freshness === 'stale') return false
-  return record.lifecycle !== 'stale' && record.lifecycle !== 'reread-required'
-}
-
-function isCommandEvidence(record: ChatContextEvidenceRecord): boolean {
-  return record.kind === 'command-output' || record.kind === 'verification'
-}
-
-function isSuccessfulCommandEvidence(record: ChatContextEvidenceRecord): boolean {
-  if (!isCommandEvidence(record)) return false
-
-  const status = String(record.metadata?.status ?? '').toLowerCase()
-  if (status === 'failed' || status === 'timed-out' || status === 'aborted') return false
-  if (status.startsWith('exit ') && status !== 'exit 0') return false
-
-  return true
-}
-
-function normalizeEvidencePath(value: LooseOptional<string>): Nullable<string> {
-  const normalized = value?.replace(/\\/g, '/').replace(/^\/+/, '').trim()
-  return normalized ? normalized : null
-}
-
-function toHostEvidenceMatch(record: ChatContextEvidenceRecord): GoalStepHostEvidenceMatch {
-  return {
-    id: record.id,
-    kind: record.kind,
-    toolName: record.toolName,
-    createdAt: record.createdAt,
-    summary: record.summary,
-    path: toNullable(record.path),
-  }
-}
-
-function dedupeHostEvidenceMatches(
-  matches: GoalStepHostEvidenceMatch[]
-): GoalStepHostEvidenceMatch[] {
-  const seen = new Set<string>()
-  const deduped: GoalStepHostEvidenceMatch[] = []
-  for (const match of matches) {
-    if (seen.has(match.id)) continue
-    seen.add(match.id)
-    deduped.push(match)
-  }
-  return deduped
-}
-
 function findGoalStepIndex(steps: readonly GoalStep[], stepRef: string | number): number {
   if (isNumber(stepRef) && Number.isInteger(stepRef)) {
     const index = stepRef - 1
@@ -692,9 +359,6 @@ function assertGoalCanComplete(goal: GoalSnapshot): void {
 export {
   assertCanBlockGoal,
   assertGoalCanComplete,
-  assertGoalStepHostEvidenceVerified,
-  assertGoalStepVerificationAfterDiffEvidence,
-  assertNoUnsignedGoalStepCompletions,
   buildGoalCompletionAttemptUpsertInput,
   buildGoalStateUpsertInput,
   buildGoalTerminalUpsertInput,
@@ -704,7 +368,6 @@ export {
   GoalArtifactId,
   isGoalArtifact,
   MinBlockedAuditTurns,
-  resolveGoalStepHostEvidence,
   toGoalSnapshot,
 }
 export type {
@@ -712,6 +375,4 @@ export type {
   GoalSnapshot,
   GoalStatus,
   GoalStep,
-  GoalStepEvidenceClaim,
-  GoalStepHostEvidenceResult,
 }

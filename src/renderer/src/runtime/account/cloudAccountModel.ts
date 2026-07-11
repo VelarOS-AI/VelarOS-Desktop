@@ -1,8 +1,15 @@
-export type SoftwareBillingInterval = 'month' | 'year' | 'one-time'
+export type SoftwareBillingInterval = 'month' | 'year' | 'one-time' | 'none'
 
-export type SoftwareAccessKind = 'subscription' | 'lifetime' | 'activation-code'
+export type SoftwareAccessKind =
+  | 'subscription'
+  | 'lifetime'
+  | 'activation-code'
+  | 'redeem-code'
+  | 'admin-grant'
+  | 'trial'
+  | 'none'
 
-export type SoftwareAccessStatus = 'active' | 'canceling' | 'past-due' | 'expired'
+export type SoftwareAccessStatus = 'active' | 'canceling' | 'past-due' | 'expired' | 'none'
 
 export interface CloudAccountIdentity {
   readonly id: string
@@ -48,6 +55,30 @@ export interface CloudAccountSnapshot {
   readonly updatedAt: string
 }
 
+export interface ReferralBenefitSnapshot {
+  readonly code: string
+  readonly inviteUrl: string
+  readonly registeredCount: number
+  readonly purchasedCount: number
+  readonly rewardedDays: number
+  readonly maxRewardedInvites: number
+  readonly remainingRewardSlots: number
+  readonly registrationRewardDays: number
+  readonly purchaseRewardDays: number
+}
+
+export interface AccountBenefitsSnapshot {
+  readonly referral: ReferralBenefitSnapshot
+  readonly updatedAt: string
+}
+
+export interface RedeemCodeResult {
+  readonly redeemed: true
+  readonly softwareDays: number
+  readonly modelCreditMicros: number
+  readonly softwareValidUntil?: string
+}
+
 export type CloudAccountState =
   | { readonly status: 'loading' }
   | { readonly status: 'signed-out' }
@@ -58,9 +89,28 @@ export type CloudAccountState =
     }
   | { readonly status: 'error' }
 
+export type FeedbackImageMediaType = 'image/png' | 'image/jpeg' | 'image/webp' | 'image/gif'
+
+export interface FeedbackImageInput {
+  readonly name: string
+  readonly mediaType: FeedbackImageMediaType
+  readonly bytes: Uint8Array
+}
+
+export interface FeedbackSubmission {
+  readonly message: string
+  readonly images: readonly FeedbackImageInput[]
+  readonly appVersion?: string
+  readonly platform?: string
+}
+
 export interface CloudAccountBridge {
+  signIn(email: string, password: string): Promise<CloudAccountSnapshot>
   getSnapshot(): Promise<CloudAccountSnapshot>
+  getBenefits(): Promise<AccountBenefitsSnapshot>
+  redeemCode(code: string): Promise<RedeemCodeResult>
   signOut(): Promise<void>
+  submitFeedback(input: FeedbackSubmission): Promise<{ readonly id: string }>
 }
 
 export const CloudAccountPreviewQueryKey = 'accountPreview'
@@ -73,7 +123,7 @@ export const CloudAccountPreviewSnapshot: CloudAccountSnapshot = {
     initials: 'VU',
   },
   software: {
-    offerLabel: 'VelarOS Cloud',
+    offerLabel: 'VelarOS Annual',
     billingInterval: 'year',
     accessKind: 'subscription',
     status: 'active',
@@ -98,13 +148,19 @@ export const CloudAccountPreviewSnapshot: CloudAccountSnapshot = {
   updatedAt: '2026-07-11T08:00:00.000Z',
 }
 
-export function formatAccountCurrency(locale: string, currency: string, micros: number): string {
-  return new Intl.NumberFormat(locale, {
-    style: 'currency',
-    currency,
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  }).format(micros / 1_000_000)
+export const CloudAccountPreviewBenefits: AccountBenefitsSnapshot = {
+  referral: {
+    code: 'VELAR2026',
+    inviteUrl: 'https://velaros.cn/register?ref=VELAR2026',
+    registeredCount: 3,
+    purchasedCount: 1,
+    rewardedDays: 35,
+    maxRewardedInvites: 10,
+    remainingRewardSlots: 7,
+    registrationRewardDays: 7,
+    purchaseRewardDays: 14,
+  },
+  updatedAt: '2026-07-11T08:00:00.000Z',
 }
 
 export function formatAccountDate(locale: string, value: string): string {
@@ -115,19 +171,17 @@ export function formatAccountDate(locale: string, value: string): string {
   }).format(new Date(value))
 }
 
-export function getIncludedUsagePercent(included: ApiBalanceBucket): number {
-  const limit = included.limitMicros ?? 0
-  if (limit <= 0) return 0
-  const used = Math.max(0, limit - included.remainingMicros)
-  return Math.min(100, Math.round((used / limit) * 100))
-}
-
 export function isTrustedVelarOSAccountUrl(value: string): boolean {
   if (!URL.canParse(value)) return false
   const url = new URL(value)
   return (
     url.protocol === 'https:' &&
-    (url.hostname === 'velaros.app' || url.hostname.endsWith('.velaros.app'))
+    (url.hostname === 'velaros.app' ||
+      url.hostname.endsWith('.velaros.app') ||
+      url.hostname === 'velaros.cn' ||
+      url.hostname.endsWith('.velaros.cn') ||
+      url.hostname === 'velaros.ai' ||
+      url.hostname.endsWith('.velaros.ai'))
   )
 }
 

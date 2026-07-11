@@ -41,6 +41,14 @@ export const ContextUsageHighWatermarkPercent = ContextUsageManualCompactionPerc
 export const ContextUsageSemanticPreSummaryPercent = 75
 export const ContextUsageCompactionPercent = 80
 export const ContextUsagePayloadCompactionChars = 400_000
+/**
+ * 治理窗口上限（tokens）：百分比水位一律按 min(模型窗口, 本上限) 计。
+ * 超大窗口（如 1M）下，80% 水位≈78 万 tokens 实际不可达——压缩、语义预摘要、
+ * 转交降级判定整套百分比治理会休眠，历史无界增长只剩注意力路由器兜底，
+ * 成本与时延失去约束。按治理窗口计百分比后，大窗口模型的治理行为与 200K 窗口一致；
+ * 小于上限的窗口不受影响（min 取模型窗口本身）。
+ */
+export const ContextUsageGovernedWindowTokens = 200_000
 
 const ContextUsagePayloadWindowChars = Math.ceil(
   ContextUsagePayloadCompactionChars / (ContextUsageCompactionPercent / 100),
@@ -401,9 +409,12 @@ export function estimateContextUsage(
     estimatedTokens = Math.max(1, Math.ceil(estimatedTokens * calibrationFactor))
   }
 
-  const contextWindow = isFiniteNumber(options.contextWindow)
+  const modelContextWindow = isFiniteNumber(options.contextWindow)
       ? Math.max(1, Math.floor(options.contextWindow))
       : resolveModelContextWindow(model)
+  // 治理窗口：百分比/可用预算按 min(模型窗口, 治理上限) 计（见常量注释）；
+  // 返回值里的 contextWindow 保持治理后的口径，让所有百分比消费方一致。
+  const contextWindow = Math.min(modelContextWindow, ContextUsageGovernedWindowTokens)
   // 预算调优为可选项：仅当调用方提供输出预留/安全余量时，才把百分比改对“可用窗口”计量；
   // 否则退化为旧行为（usable == contextWindow），保证既有调用与测试不变。
   const hasBudgetTuning =

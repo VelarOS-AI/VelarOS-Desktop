@@ -28,6 +28,12 @@ export interface IpcSenderSecurityOptions {
 }
 
 const HighRiskRendererIpcChannels: ReadonlySet<IpcRequestChannel> = new Set([
+  IpcChannel.Account_SignIn,
+  IpcChannel.Account_SignOut,
+  IpcChannel.Account_GetSnapshot,
+  IpcChannel.Account_GetBenefits,
+  IpcChannel.Account_RedeemCode,
+  IpcChannel.Account_SubmitFeedback,
   IpcChannel.Chat_PersistSessionWorkspacePayloads,
   IpcChannel.Chat_PersistSessionWorkspacePayloadsSync,
   IpcChannel.Chat_CaptureWorkspaceCrewBrowserPreview,

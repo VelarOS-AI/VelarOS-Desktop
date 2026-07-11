@@ -125,6 +125,11 @@ export interface ChatSessionHandoffSuggestionState {
   status: ChatHandoffSuggestionStatus
   compactionGenerations: number
   lastCompactionSourceCount: Nullable<number>
+  /**
+   * 最近一代压缩产物自身的 estimatedAfter 百分比（治理窗口口径）——"压不下去"的结构性信号。
+   * 瞬时 lastContextUsageEstimate 会被注意力路由/回收阶梯持续泄压，测不出会话真实累积负担。
+   */
+  lastCompactionAfterPercent: Nullable<number>
   runwaySamples: number[]
   snoozedAtGenerations: Nullable<number>
   snoozedAtMessageCount: Nullable<number>

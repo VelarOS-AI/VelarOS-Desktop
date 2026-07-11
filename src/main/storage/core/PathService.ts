@@ -83,7 +83,8 @@ class StoragePathService extends Singleton {
 
   /** Electron userData 目录，开发环境下使用隔离目录。 */
   public getElectronUserDataDir(): string {
-    if (this.isDevelopmentEnvironment()) return this.ensureDir(join(this.getBaseDataDir(), StoragePaths.ELECTRON_USER_DATA_DIR))
+    if (this.isDevelopmentEnvironment())
+      return this.ensureDir(join(this.getBaseDataDir(), StoragePaths.ELECTRON_USER_DATA_DIR))
 
     return this.ensureDir(app.getPath('userData'))
   }
@@ -91,6 +92,11 @@ class StoragePathService extends Singleton {
   /** 应用主存储根目录。 */
   public getRootDir(): string {
     return this.ensureDir(join(this.getBaseDataDir(), StoragePaths.APP_ROOT_DIR))
+  }
+
+  /** VelarOS Cloud 登录会话的本机加密文件。 */
+  public getCloudAccountSessionPath(): string {
+    return join(this.getRootDir(), 'cloud-account-session.bin')
   }
 
   /** 注意力路由回放记录目录。 */
@@ -145,7 +151,11 @@ class StoragePathService extends Singleton {
 
   /** 单个定时任务的执行账本路径。 */
   public getScheduledTaskLedgerPath(taskId: string): string {
-    return join(this.getScheduledTaskLedgersDir(), this.getSafeStorageSegment(taskId, 'task'), 'memory.md')
+    return join(
+      this.getScheduledTaskLedgersDir(),
+      this.getSafeStorageSegment(taskId, 'task'),
+      'memory.md'
+    )
   }
 
   /** 用户下载安装的资源插件根目录（resolver 额外扫描根，结构 <tool>/<pkg>）。 */
@@ -180,7 +190,8 @@ class StoragePathService extends Singleton {
 
   /** 日志目录；生产环境使用 Electron logs 目录。 */
   public getLogsDir(): string {
-    if (this.isDevelopmentEnvironment()) return this.ensureDir(join(this.getBaseDataDir(), StoragePaths.LOGS_DIR))
+    if (this.isDevelopmentEnvironment())
+      return this.ensureDir(join(this.getBaseDataDir(), StoragePaths.LOGS_DIR))
 
     return this.ensureDir(app.getPath('logs'))
   }

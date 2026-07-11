@@ -11,6 +11,7 @@ import {
   shouldAutoScrollAfterContentResize,
   shouldCommitScheduledAutoScroll,
   shouldStartImmediateAutoScroll,
+  shouldSuspendAutoScrollForWheel,
 } from '@utils/dom/scrollBehavior.utils'
 
 const AutoScrollThresholdPx = 24
@@ -45,13 +46,17 @@ export function useScrollToBottom<T extends HTMLElement>(
   const pendingRestoreScrollTopRef = useRef<Nullable<number>>(null)
   const { readScrollTop, restoreKey, writeScrollTop } = options
 
-  const isNearBottom = useCallback((element: T): boolean => (
-      element.scrollHeight - element.clientHeight - element.scrollTop <= AutoScrollThresholdPx
-    ), [])
+  const isNearBottom = useCallback(
+    (element: T): boolean =>
+      element.scrollHeight - element.clientHeight - element.scrollTop <= AutoScrollThresholdPx,
+    []
+  )
 
-  const isAtBottom = useCallback((element: T): boolean => (
-      element.scrollHeight - element.clientHeight - element.scrollTop <= AtBottomThresholdPx
-    ), [])
+  const isAtBottom = useCallback(
+    (element: T): boolean =>
+      element.scrollHeight - element.clientHeight - element.scrollTop <= AtBottomThresholdPx,
+    []
+  )
 
   const persistScrollTop = useCallback(
     (scrollTop: number): void => {
@@ -107,14 +112,17 @@ export function useScrollToBottom<T extends HTMLElement>(
     [applyRestoredScrollTop]
   )
 
-  const scrollToBottom = useCallback((element: T): void => {
-    element.scrollTo({
-      top: element.scrollHeight,
-      behavior: 'auto',
-    })
-    lastScrollTopRef.current = element.scrollTop
-    persistScrollTop(element.scrollTop)
-  }, [persistScrollTop])
+  const scrollToBottom = useCallback(
+    (element: T): void => {
+      element.scrollTo({
+        top: element.scrollHeight,
+        behavior: 'auto',
+      })
+      lastScrollTopRef.current = element.scrollTop
+      persistScrollTop(element.scrollTop)
+    },
+    [persistScrollTop]
+  )
 
   const scrollToBottomIfPinned = useCallback((): void => {
     const element = ref.current
@@ -158,6 +166,17 @@ export function useScrollToBottom<T extends HTMLElement>(
     persistScrollTop(element.scrollTop)
   }, [cancelPendingScroll, persistScrollTop])
 
+  const suspendAutoScrollOnUpwardWheel = useCallback(
+    (event: WheelEvent): void => {
+      if (!shouldSuspendAutoScrollForWheel(event.deltaY)) return
+
+      // wheel 会先于 scroll 到达。流式内容可能在两者之间触发布局贴底，所以要在用户
+      // 表达上滑意图时立即停掉跟随，不能等 scrollTop 已经变化后再判断。
+      suspendAutoScroll()
+    },
+    [suspendAutoScroll]
+  )
+
   const updatePinnedState = useCallback((): void => {
     const element = ref.current
 
@@ -184,6 +203,7 @@ export function useScrollToBottom<T extends HTMLElement>(
   }, [isAtBottom, isNearBottom, persistScrollTop])
 
   useEventListener('scroll', updatePinnedState, { target: ref, passive: true })
+  useEventListener('wheel', suspendAutoScrollOnUpwardWheel, { target: ref, passive: true })
   useEventListener(AutoScrollSuspendEventName, suspendAutoScroll, { target: ref })
 
   useEffect(() => {

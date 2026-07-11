@@ -365,11 +365,44 @@ const SystemRelaunchAppRequestSchema = z
   .optional()
 
 const SystemLocalSpeechTranscriptionRequestSchema = z.looseObject({
-  audioBase64: z.string().min(60).max(8 * 1024 * 1024),
+  audioBase64: z
+    .string()
+    .min(60)
+    .max(8 * 1024 * 1024),
   locale: z.string().trim().min(2).max(32),
 })
 
+const CloudAccountSignInRequestSchema = z.looseObject({
+  email: z.string().trim().email().max(320),
+  password: z.string().min(1).max(1_024),
+})
+
+const CloudAccountRedeemRequestSchema = z.looseObject({
+  code: z.string().trim().min(6).max(64),
+})
+
+const CloudFeedbackSubmissionSchema = z.looseObject({
+  message: z.string().trim().min(1).max(10_000),
+  appVersion: z.string().max(100).optional(),
+  platform: z.string().max(200).optional(),
+  images: z
+    .array(
+      z.looseObject({
+        name: z.string().min(1).max(255),
+        mediaType: z.enum(['image/png', 'image/jpeg', 'image/webp', 'image/gif']),
+        bytes: z.instanceof(Uint8Array),
+      })
+    )
+    .max(4),
+})
+
 const IpcRequestArgSchemas = {
+  [IpcChannel.Account_SignIn]: single(CloudAccountSignInRequestSchema),
+  [IpcChannel.Account_SignOut]: EmptyArgsSchema,
+  [IpcChannel.Account_GetSnapshot]: EmptyArgsSchema,
+  [IpcChannel.Account_GetBenefits]: EmptyArgsSchema,
+  [IpcChannel.Account_RedeemCode]: single(CloudAccountRedeemRequestSchema),
+  [IpcChannel.Account_SubmitFeedback]: single(CloudFeedbackSubmissionSchema),
   [IpcChannel.Chat_PersistSessionWorkspacePayloads]: single(
     ChatPersistSessionWorkspacePayloadsRequestSchema
   ),

@@ -1,19 +1,21 @@
+import {
+  ArrowsClockwiseIcon,
+  ArrowSquareOutIcon,
+  KeyIcon,
+  UserCircleIcon,
+} from '@phosphor-icons/react'
 import type { ReactElement } from 'react'
-import { ArrowSquareOutIcon, ArrowsClockwiseIcon, UserCircleIcon } from '@phosphor-icons/react'
+
+import { Button } from '@velaros/ui/primitives/buttons/Button'
+import { Badge } from '@velaros/ui/primitives/display/Badge'
 
 import { useI18n } from '@/i18n'
 import { useCloudAccount } from '@/runtime/account/CloudAccountContext'
 import {
-  formatAccountCurrency,
   formatAccountDate,
-  getIncludedUsagePercent,
   openVelarOSAccountUrl,
   type SoftwareEntitlementSnapshot,
 } from '@/runtime/account/cloudAccountModel'
-
-import { Button } from '@velaros/ui/primitives/buttons/Button'
-import { Badge } from '@velaros/ui/primitives/display/Badge'
-import { Progress } from '@velaros/ui/primitives/display/Progress'
 
 import styles from './AccountUsagePage.module.css'
 
@@ -22,15 +24,18 @@ function resolveAccessDescription(
   locale: string,
   t: ReturnType<typeof useI18n>['t']
 ): string {
+  if (software.accessKind === 'none') return t('account.noAccess')
   if (software.accessKind === 'lifetime') return t('account.lifetimeAccess')
-  if (software.accessKind === 'activation-code' && software.validUntil) {
-    return t('account.activationCodeUntil', {
+  if (software.accessKind === 'trial' && software.validUntil) return t('account.trialUntil', {
       date: formatAccountDate(locale, software.validUntil),
     })
-  }
-  if (software.renewsAt) {
-    return t('account.renewsOn', { date: formatAccountDate(locale, software.renewsAt) })
-  }
+  if (
+    (software.accessKind === 'activation-code' || software.accessKind === 'redeem-code') &&
+    software.validUntil
+  ) return t('account.redeemCodeUntil', {
+      date: formatAccountDate(locale, software.validUntil),
+    })
+  if (software.renewsAt) return t('account.renewsOn', { date: formatAccountDate(locale, software.renewsAt) })
   return t('account.activeAccess')
 }
 
@@ -38,17 +43,14 @@ export default function AccountUsagePage(): ReactElement {
   const { locale, t } = useI18n()
   const { state, refresh } = useCloudAccount()
 
-  if (state.status === 'loading') {
-    return (
+  if (state.status === 'loading') return (
       <main className={styles.statePage}>
         <ArrowsClockwiseIcon className={styles.spinningIcon} size={24} />
         <p>{t('account.loading')}</p>
       </main>
     )
-  }
 
-  if (state.status !== 'ready') {
-    return (
+  if (state.status !== 'ready') return (
       <main className={styles.statePage}>
         <div className={styles.stateIcon}>
           <UserCircleIcon size={28} />
@@ -65,20 +67,8 @@ export default function AccountUsagePage(): ReactElement {
         </Button>
       </main>
     )
-  }
 
   const { snapshot } = state
-  const includedUsagePercent = getIncludedUsagePercent(snapshot.api.included)
-  const includedRemaining = formatAccountCurrency(
-    locale,
-    snapshot.api.currency,
-    snapshot.api.included.remainingMicros
-  )
-  const includedLimit = formatAccountCurrency(
-    locale,
-    snapshot.api.currency,
-    snapshot.api.included.limitMicros ?? 0
-  )
 
   return (
     <main className={styles.root}>
@@ -128,70 +118,15 @@ export default function AccountUsagePage(): ReactElement {
         </section>
 
         <section className={styles.section}>
-          <div className={styles.sectionHeader}>
-            <h2>{t('account.apiBalance')}</h2>
-            <Button
-              variant="link"
-              size="sm"
-              onClick={() => openVelarOSAccountUrl(snapshot.links.topUpApiBalance)}
-            >
-              {t('account.topUpApiBalance')}
-              <ArrowSquareOutIcon size={14} />
-            </Button>
-          </div>
-
-          <div className={styles.balanceRow}>
-            <span>{t('account.totalBalance')}</span>
-            <strong>
-              {formatAccountCurrency(
-                locale,
-                snapshot.api.currency,
-                snapshot.api.totalRemainingMicros
-              )}
-            </strong>
-          </div>
-
-          <div className={styles.usageBlock}>
-            <div className={styles.usageLabels}>
-              <span>{t('account.includedBalance')}</span>
-              <span>
-                {t('account.remainingOf', {
-                  remaining: includedRemaining,
-                  total: includedLimit,
-                })}
-              </span>
+          <div className={styles.modelNote}>
+            <span className={styles.modelIcon}>
+              <KeyIcon size={18} />
+            </span>
+            <div>
+              <h2>{t('account.modelConnectionTitle')}</h2>
+              <p>{t('account.modelConnectionDescription')}</p>
+              <span>{t('account.modelBillingNote')}</span>
             </div>
-            <Progress value={includedUsagePercent} size="sm" />
-            {snapshot.api.included.resetsAt && (
-              <p>
-                {t('account.resetsOn', {
-                  date: formatAccountDate(locale, snapshot.api.included.resetsAt),
-                })}
-              </p>
-            )}
-          </div>
-
-          <div className={styles.balanceBreakdown}>
-            <span>
-              {t('account.purchasedBalance')}
-              <strong>
-                {formatAccountCurrency(
-                  locale,
-                  snapshot.api.currency,
-                  snapshot.api.purchased.remainingMicros
-                )}
-              </strong>
-            </span>
-            <span>
-              {t('account.promotionalBalance')}
-              <strong>
-                {formatAccountCurrency(
-                  locale,
-                  snapshot.api.currency,
-                  snapshot.api.promotional.remainingMicros
-                )}
-              </strong>
-            </span>
           </div>
         </section>
 

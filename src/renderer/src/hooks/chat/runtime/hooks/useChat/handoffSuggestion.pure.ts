@@ -27,7 +27,12 @@ export interface HandoffSuggestionResolveEventDetail {
 }
 
 /** 压完仍高于此用量百分比，视为「压不下去」。取 70：明显高于压缩目标水位，才算没救回来。 */
-export const HandoffPostCompactionPressurePercent = 70
+/**
+ * "压不下去"阈值——按**结构性信号**(最近一代压缩产物 estimatedAfter,治理窗口口径)校准:
+ * 真机测得新会话首压 ≈20%,重负载会话渐近平台 ≈40-45%(压缩把旧料折成摘要,
+ * estimatedAfter 收敛于"系统提示+近期窗口",永远到不了旧阈值 70)。35 干净分开两簇。
+ */
+export const HandoffPostCompactionPressurePercent = 35
 
 /** 需要至少这么多代压缩，runway 趋势才有意义。 */
 export const HandoffMinCompactionGenerations = 2

@@ -207,6 +207,15 @@ class ChatExecutionCoordinator {
             autoMemoryEnabled: resolved.autoMemoryEnabled,
             sessionLineage: request.sessionLineage,
             selectedSkillIds: request.selectedSkillIds,
+            // $ARGUMENTS 参数化：选中技能时，携带选择的那条用户消息文本即调用参数
+            // （等价 Claude Code 的 `/skill args` 一行式），渲染层零改动。
+            skillArguments: request.selectedSkillIds?.length
+              ? [...request.messages]
+                  .reverse()
+                  .find((message) => message.role === 'user')
+                  ?.textBlocks.join('\n')
+                  .trim()
+              : undefined,
             toolSurfaceProfile: runProfilePolicy.defaults.toolSurfaceProfile,
             runProfile: resolved.runProfile,
             permissionConfirmationMode:

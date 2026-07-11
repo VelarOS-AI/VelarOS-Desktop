@@ -9,6 +9,14 @@ export enum IpcChannel {
   App_LightOpenFile = 'app:light-open-file',
   App_BackendLogNotification = 'app:backend-log-notification',
 
+  // VelarOS 账户
+  Account_SignIn = 'account:sign-in',
+  Account_SignOut = 'account:sign-out',
+  Account_GetSnapshot = 'account:get-snapshot',
+  Account_GetBenefits = 'account:get-benefits',
+  Account_RedeemCode = 'account:redeem-code',
+  Account_SubmitFeedback = 'account:submit-feedback',
+
   // Chat
   Chat_Send = 'chat:send',
   Chat_StreamDelta = 'chat:stream-delta',
@@ -16,6 +24,9 @@ export enum IpcChannel {
   Chat_HookSendTask = 'chat:hook-send-task',
   Chat_HookBridgeReady = 'chat:hook-bridge-ready',
   Chat_HookProvideGuidance = 'chat:hook-provide-guidance',
+  Chat_HookCompactSession = 'chat:hook-compact-session',
+  Chat_HookArmHandoff = 'chat:hook-arm-handoff',
+  Chat_HookResolveHandoff = 'chat:hook-resolve-handoff',
   Chat_Abort = 'chat:abort',
   Chat_TranslateThinking = 'chat:translate-thinking',
   Chat_SummarizeForHandoff = 'chat:summarize-for-handoff',

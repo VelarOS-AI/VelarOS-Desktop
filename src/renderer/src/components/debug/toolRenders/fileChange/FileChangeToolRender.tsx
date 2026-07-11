@@ -232,12 +232,19 @@ function getWorkspaceApplyTone(
   return 'success'
 }
 
-function collectWorkspaceApplyPaths(result: Nullable<Record<string, unknown>>): string[] {
+export function collectWorkspaceApplyPaths(
+  result: Nullable<Record<string, unknown>>,
+  args: Nullable<Record<string, unknown>>
+): string[] {
   return uniqueStrings([
+    ...collectStringArray([result?.path, result?.fromPath, result?.toPath]),
     ...collectStringArray(result?.changedFiles),
     ...collectRevisionPaths(result),
     ...collectPatchPaths(result),
     ...collectAdvisoryPaths(result),
+    // 系统 write/edit 在执行前只有 args.path；执行结果也可能来自旧会话或流式快照，
+    // 因此参数路径是显示层必要的兜底，不能只认工作区事务字段。
+    ...collectStringArray([args?.path, args?.fromPath, args?.toPath]),
   ])
 }
 
@@ -266,7 +273,7 @@ const WorkspaceApplyEditRow = memo(
     const args = asRecord(block.args)
     const displayName = getToolDisplayName(block.toolName, locale)
     const transactionId = getTransactionId(result, args)
-    const changedFiles = collectWorkspaceApplyPaths(result)
+    const changedFiles = collectWorkspaceApplyPaths(result, args)
     const fallbackTarget = transactionId ? `tx: ${transactionId}` : t('chat.fileChangeUnknownFile')
     const target = buildTargetLabel(changedFiles, fallbackTarget, formatPathForDisplay)
     const statusText = getWorkspaceApplyStatusText(block, result, locale)

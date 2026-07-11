@@ -9,9 +9,6 @@ import { directiveTypeSchema } from './ActiveDirectives'
 import {
   assertCanBlockGoal,
   assertGoalCanComplete,
-  assertGoalStepHostEvidenceVerified,
-  assertGoalStepVerificationAfterDiffEvidence,
-  assertNoUnsignedGoalStepCompletions,
   buildGoalStateUpsertInput,
   buildGoalTerminalUpsertInput,
   buildGoalUpsertInput,
@@ -19,60 +16,11 @@ import {
   findCurrentGoalArtifact,
   type GoalConstraint,
   type GoalStep,
-  type GoalStepEvidenceClaim,
-  resolveGoalStepHostEvidence,
   toGoalSnapshot,
 } from './Goals'
 import { planStatusSchema } from './Plans'
 
 const goalStatusSchema = z.enum(['complete', 'blocked'])
-const goalStepEvidenceSchema = z
-  .object({
-    kind: z.enum(['verification', 'command', 'diff', 'files', 'manual']).describe(
-      parameterDescription({
-        description: '证据类型。',
-        values: [
-          'verification：验证命令或验证计划结果。',
-          'command：普通命令输出。',
-          'diff：文件修改证据。',
-          'files：文件读取/检查证据。',
-          'manual：人工/模型检查说明；host 不会把它计为 verified。',
-        ],
-      })
-    ),
-    summary: z.string().trim().min(1).max(240).describe(
-      parameterDescription({
-        description: '证据摘要。',
-      })
-    ),
-    command: z.string().trim().min(1).max(500).optional().describe(
-      parameterDescription({
-        description: 'verification/command 证据对应的完整命令；host 会匹配本轮或会话账本中已成功执行的命令证据。',
-      })
-    ),
-    paths: z.array(z.string().trim().min(1).max(500)).min(1).max(12).optional().describe(
-      parameterDescription({
-        description: 'diff/files 证据对应的文件路径列表；host 会匹配本轮或会话账本中仍然 fresh 的 file-change/file-read 证据。',
-      })
-    ),
-  })
-  .superRefine((input, ctx) => {
-    if ((input.kind === 'verification' || input.kind === 'command') && !input.command) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: ['command'],
-        message: 'verification/command evidence requires command.',
-      })
-    }
-    if ((input.kind === 'diff' || input.kind === 'files') && (!input.paths || input.paths.isEmpty)) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: ['paths'],
-        message: 'diff/files evidence requires paths.',
-      })
-    }
-  })
-
 const goalStepSchema = z.object({
   id: z.string().min(1).max(80).optional().describe(
     parameterDescription({
@@ -263,7 +211,6 @@ const updateGoal = defineVelaTool<{
   objective?: string
   steps?: GoalStep[]
   complete_step?: string | number
-  evidence?: GoalStepEvidenceClaim[]
   constraints?: GoalConstraint[]
 }>({
   name: 'update_goal',
@@ -278,15 +225,11 @@ const updateGoal = defineVelaTool<{
   usage: [
     '不传 status 时只更新 objective/steps/constraints。',
     'complete_step 传步骤 id、标题或 1-based 序号；host 会把该步骤标为 completed，并在没有进行中步骤时推进下一个 pending。',
-    '完成验证、命令、文件检查或文件修改步骤时，随 complete_step 传 evidence；host 会记录 command/diff/files evidence 的匹配状态，未匹配不会阻断步骤完成，但引用已观察到的失败命令会被拒绝。',
     'status=complete 仅在目标真正完成时使用；status=blocked 需要满足连续阻塞审计阈值。',
   ],
   examples: [
     { steps: [{ step: '跑验证', status: 'in_progress' }] },
-    {
-      complete_step: '跑验证',
-      evidence: [{ kind: 'verification', summary: '单测通过', command: 'bun test src/foo.test.ts' }],
-    },
+    { complete_step: '跑验证' },
     { status: 'complete' },
     { status: 'blocked' },
   ],
@@ -327,17 +270,6 @@ const updateGoal = defineVelaTool<{
             description: '可选：完成一个目标步骤；传步骤 id、标题或 1-based 序号。',
           })
         ),
-      evidence: z
-        .array(goalStepEvidenceSchema)
-        .min(1)
-        .max(8)
-        .optional()
-        .describe(
-          parameterDescription({
-            description:
-              '可选：完成步骤时声明的证据。verification/command 需要 command；diff/files 需要 paths；host 会用本轮 runtime evidence 和会话 evidence ledger 校验。',
-          })
-        ),
       constraints: z
         .array(goalConstraintSchema)
         .min(1)
@@ -355,7 +287,6 @@ const updateGoal = defineVelaTool<{
         !!input.objective ||
         !!input.steps?.length ||
         isPresent(input.complete_step) ||
-        !!input.evidence?.length ||
         !!input.constraints?.length,
       {
         message: '至少传 status、objective、steps、complete_step 或 constraints 之一。',
@@ -363,9 +294,6 @@ const updateGoal = defineVelaTool<{
     )
     .refine((input) => !(input.steps?.length && isPresent(input.complete_step)), {
       message: 'complete_step 不能和完整 steps 同时传。',
-    })
-    .refine((input) => !input.evidence?.length || isPresent(input.complete_step), {
-      message: 'evidence 只能和 complete_step 一起传。',
     }),
   permissions: [],
   isConcurrencySafe: () => false,
@@ -384,20 +312,10 @@ const updateGoal = defineVelaTool<{
     if (input.steps && isPresent(input.complete_step)) {
       throw new AppError('VALIDATION', 'complete_step cannot be combined with full steps.')
     }
-    if (input.steps) {
-      assertNoUnsignedGoalStepCompletions(toGoalSnapshot(artifact).steps, input.steps)
-    }
 
     let stepCompletion: Nullable<ReturnType<typeof completeGoalStep>> = null
-    const stepHostEvidence = resolveGoalStepHostEvidence({
-      claims: input.evidence,
-      evidenceLedger: ctx.evidenceLedger,
-      runtimeEvidence: ctx.runtimeEvidence?.list(),
-    })
     if (isPresent(input.complete_step)) {
       stepCompletion = completeGoalStep(toGoalSnapshot(artifact).steps, input.complete_step)
-      assertGoalStepHostEvidenceVerified(stepHostEvidence)
-      assertGoalStepVerificationAfterDiffEvidence(stepHostEvidence)
     }
 
     if (input.objective || input.steps || stepCompletion || input.constraints) {
@@ -436,10 +354,6 @@ const updateGoal = defineVelaTool<{
       completedStep: toNullable(stepCompletion?.completedStep),
       promotedStep: toNullable(stepCompletion?.promotedStep),
       allStepsResolved: toNullable(stepCompletion?.allStepsResolved),
-      hostEvidenceStatus: stepHostEvidence.status,
-      hostVerifiedEvidenceCount: stepHostEvidence.verifiedCount,
-      hostEvidence: stepHostEvidence.matchedEvidence,
-      evidenceReceipts: stepHostEvidence.receipts,
       nextAction: stepCompletion
         ? stepCompletion.allStepsResolved
           ? 'All goal steps are resolved. If the objective is truly complete, call update_goal({status:"complete"}).'

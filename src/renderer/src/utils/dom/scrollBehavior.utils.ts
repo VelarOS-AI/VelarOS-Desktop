@@ -112,6 +112,10 @@ export function resolveAutoScrollPinnedAfterReset({
   return resetKeyChanged ? true : currentPinned
 }
 
+export function shouldSuspendAutoScrollForWheel(deltaY: number): boolean {
+  return Number.isFinite(deltaY) && deltaY < 0
+}
+
 export function resolveAutoScrollPinnedAfterScroll({
   previousPinned,
   previousScrollTop,

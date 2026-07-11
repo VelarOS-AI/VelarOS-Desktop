@@ -10,8 +10,8 @@ import {
   type KernelBackgroundJobManager,
   mapSubAgentWorkerPhase,
   preCheckSubAgentDispatch,
-  type ResolvedSubAgentTypeConfig,
   resolveCustomSubAgentTypeConfig,
+  type ResolvedSubAgentTypeConfig,
   resolveReadonlyMode,
   resolveSubAgentTypeConfig,
   type SubAgentGuidanceRelayRegistry,
@@ -724,7 +724,7 @@ class SubAgentDispatcher {
         result: taskResult,
       })
       this.completeSubAgentBackgroundJob(args.backgroundJobId, taskResult.summary)
-      return this.formatTaskResult(taskResult)
+      return this.formatTaskResult(taskResult, args.statusBase.agentName)
     } catch (error) {
       const appError = AppError.from(error)
       if (appError.code === 'EXECUTION_ABORTED') {
@@ -746,7 +746,7 @@ class SubAgentDispatcher {
         if (args.request.parentCtx.abortSignal.aborted || !relayHandle?.abortSignal.aborted) {
           throw appError
         }
-        return this.formatTaskResult(taskResult)
+        return this.formatTaskResult(taskResult, args.statusBase.agentName)
       }
 
       const message = appError.message
@@ -765,7 +765,7 @@ class SubAgentDispatcher {
         result: taskResult,
       })
       this.failSubAgentBackgroundJob(args.backgroundJobId, message)
-      return this.formatTaskResult(taskResult)
+      return this.formatTaskResult(taskResult, args.statusBase.agentName)
     } finally {
       relayHandle = null
       this.cancelledAsyncThreads.delete(this.asyncThreadKey(executionKey, args.threadId))
@@ -1857,8 +1857,12 @@ class SubAgentDispatcher {
       : '等待父线程确认高风险操作。'
   }
 
-  private formatTaskResult(result: SubAgentTaskResult): string {
-    return formatSubAgentToolResult(result)
+  private formatTaskResult(result: SubAgentTaskResult, agentName?: string): string {
+    const formatted = formatSubAgentToolResult(result)
+    // 给携带真实子结果的返回加上子 agent 名字前缀，让父在并行多个子 agent 时能可靠区分
+    // 各自的结果、避免把 A 的结论错标成 B（并行 dispatch 合成串台的实测防护）。
+    const name = agentName?.trim()
+    return name ? `【子 agent「${name}」的返回】\n${formatted}` : formatted
   }
 
   private formatSubAgentStartedMessage(

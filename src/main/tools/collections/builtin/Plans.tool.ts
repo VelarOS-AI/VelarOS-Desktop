@@ -8,13 +8,9 @@ import {
 import { defineVelaTool } from '../../ToolTypes'
 
 import {
-  assertGoalStepHostEvidenceVerified,
-  assertGoalStepVerificationAfterDiffEvidence,
-  resolveGoalStepHostEvidence,
 } from './Goals'
 import type { UpdatePlanInput } from './Plans'
 import {
-  assertNoUnsignedPlanStepCompletions,
   completePlanSteps,
   formatActivePlanContent,
   planLifecycleSchema,
@@ -24,53 +20,6 @@ import {
 } from './Plans'
 
 const planStepRefSchema = z.union([z.string().trim().min(1).max(160), z.number().int().positive()])
-
-const planStepEvidenceSchema = z
-  .object({
-    kind: z.enum(['verification', 'command', 'diff', 'files', 'manual']).describe(
-      parameterDescription({
-        description: '证据类型。',
-        values: [
-          'verification：验证命令或验证计划结果。',
-          'command：普通命令输出。',
-          'diff：文件修改证据。',
-          'files：文件读取/检查证据。',
-          'manual：人工/模型检查说明；host 不会把它计为 verified。',
-        ],
-      })
-    ),
-    summary: z.string().trim().min(1).max(240).describe(
-      parameterDescription({
-        description: '证据摘要。',
-      })
-    ),
-    command: z.string().trim().min(1).max(500).optional().describe(
-      parameterDescription({
-        description: 'verification/command 证据对应的完整命令；host 会匹配已成功执行的命令证据。',
-      })
-    ),
-    paths: z.array(z.string().trim().min(1).max(500)).min(1).max(12).optional().describe(
-      parameterDescription({
-        description: 'diff/files 证据对应的文件路径列表；host 会匹配仍然 fresh 的 file-change/file-read 证据。',
-      })
-    ),
-  })
-  .superRefine((input, ctx) => {
-    if ((input.kind === 'verification' || input.kind === 'command') && !input.command) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: ['command'],
-        message: 'verification/command evidence requires command.',
-      })
-    }
-    if ((input.kind === 'diff' || input.kind === 'files') && (!input.paths || input.paths.isEmpty)) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: ['paths'],
-        message: 'diff/files evidence requires paths.',
-      })
-    }
-  })
 
 /** 更新当前 execution 的可见计划。 */
 const updatePlan = defineVelaTool<UpdatePlanInput>({
@@ -82,15 +31,12 @@ const updatePlan = defineVelaTool<UpdatePlanInput>({
   forbidden: ['不要为简单单步任务创建计划。'],
   usage: [
     '传完整 plan 列表，而不是增量 patch；可传 explanation 和 lifecycle。',
-    '完成一个或多个步骤传 complete_step + evidence；complete_step 可为单个步骤引用或步骤引用数组；host 会校验证据、标记步骤 completed，并在没有进行中步骤时推进下一个 pending。',
+    '完成一个或多个步骤只传 complete_step（步骤 id、标题或 1-based 序号，单个或数组）；host 标记 completed 并自动推进下一个 pending。',
   ],
   examples: [
     { plan: [{ step: "实现", status: "in_progress" }] },
-    { complete_step: '实现', evidence: [{ kind: 'manual', summary: '已人工核对实现路径' }] },
-    {
-      complete_step: ['实现', '验证'],
-      evidence: [{ kind: 'manual', summary: '已人工核对两个步骤完成' }],
-    },
+    { complete_step: '实现' },
+    { complete_step: ['实现', '验证'] },
   ],
   notes: ['同一轮还要执行工具时，尽量同批发出。'],
   schema: z
@@ -162,17 +108,6 @@ const updatePlan = defineVelaTool<UpdatePlanInput>({
             description: '要标记完成的一个或多个步骤 id、标题或 1-based 序号。',
           })
         ),
-      evidence: z
-        .array(planStepEvidenceSchema)
-        .min(1)
-        .max(8)
-        .optional()
-        .describe(
-          parameterDescription({
-            description:
-              '完成步骤时声明的证据。verification/command 需要 command；diff/files 需要 paths；host 会用 runtime evidence 和 evidence ledger 校验。',
-          })
-        ),
     })
     .refine((input) => !!input.plan?.length || isPresent(input.complete_step), {
       message: '至少传 plan 或 complete_step 之一。',
@@ -180,12 +115,7 @@ const updatePlan = defineVelaTool<UpdatePlanInput>({
     .refine((input) => !(input.plan?.length && isPresent(input.complete_step)), {
       message: 'complete_step 不能和完整 plan 同时传。',
     })
-    .refine((input) => !input.evidence?.length || isPresent(input.complete_step), {
-      message: 'evidence 只能和 complete_step 一起传。',
-    })
-    .refine((input) => !isPresent(input.complete_step) || !!input.evidence?.length, {
-      message: 'complete_step requires evidence.',
-    }),
+,
   permissions: [],
   isAvailable: (ctx) => ctx.codingSession.hasPromptFeatureAccess('plan'),
   isConcurrencySafe: () => true,
@@ -195,28 +125,13 @@ const updatePlan = defineVelaTool<UpdatePlanInput>({
     if (input.plan?.length && isPresent(input.complete_step)) {
       throw new AppError('VALIDATION', 'complete_step cannot be combined with full plan.')
     }
-    if (input.evidence?.length && !isPresent(input.complete_step)) {
-      throw new AppError('VALIDATION', 'evidence can only be used with complete_step.')
-    }
-    if (isPresent(input.complete_step) && !input.evidence?.length) {
-      throw new AppError('VALIDATION', 'complete_step requires evidence.')
-    }
 
     // 先读取旧计划，用于判断这次是否是初始计划。
     const previousPlan = execution.getCurrentPlan()
     const previousUserPlan = toUserPlanSteps(previousPlan)
-    const stepHostEvidence = resolveGoalStepHostEvidence({
-      claims: input.evidence,
-      evidenceLedger: ctx.evidenceLedger,
-      runtimeEvidence: ctx.runtimeEvidence?.list(),
-    })
     const stepCompletion = isPresent(input.complete_step)
       ? completePlanSteps(previousUserPlan, input.complete_step)
       : null
-    if (stepCompletion) {
-      assertGoalStepHostEvidenceVerified(stepHostEvidence)
-      assertGoalStepVerificationAfterDiffEvidence(stepHostEvidence)
-    }
     const updateInput = stepCompletion
       ? {
           explanation: input.explanation,
@@ -232,9 +147,6 @@ const updatePlan = defineVelaTool<UpdatePlanInput>({
       explanation: updateInput.explanation,
       lifecycle: updateInput.lifecycle,
       plan: updateInput.plan,
-    }
-    if (!stepCompletion) {
-      assertNoUnsignedPlanStepCompletions(previousUserPlan, updateWithPlan.plan)
     }
 
     const plan = execution.updateCurrentPlan(updateWithPlan)
@@ -267,10 +179,6 @@ const updatePlan = defineVelaTool<UpdatePlanInput>({
       completedSteps: stepCompletion?.completedSteps ?? [],
       promotedStep: toNullable(stepCompletion?.promotedStep),
       allStepsResolved: toNullable(stepCompletion?.allStepsResolved),
-      hostEvidenceStatus: stepHostEvidence.status,
-      hostVerifiedEvidenceCount: stepHostEvidence.verifiedCount,
-      hostEvidence: stepHostEvidence.matchedEvidence,
-      evidenceReceipts: stepHostEvidence.receipts,
     }
   },
 })

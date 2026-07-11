@@ -1,3 +1,5 @@
+import { resolve } from 'node:path'
+
 import type { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import type { AgentRoleId, AgentSkillDescriptor, ChatPromptFeatureId } from '@velaros/core/types'
 
@@ -45,10 +47,11 @@ class AgentSkillRepository {
   public listSkillsForRole(
     roleId: AgentRoleId,
     _selectedSkillIds: string[] = [],
-    workspaceSpace?: WorkspaceSpaceKind
+    workspaceSpace?: WorkspaceSpaceKind,
+    workspaceRoot?: Nullable<string>
   ): AgentSkillDescriptor[] {
     this.reloadIfNeeded()
-    return this.getDefinitionsForRole(roleId, workspaceSpace).map((skill) =>
+    return this.getDefinitionsForRole(roleId, workspaceSpace, workspaceRoot).map((skill) =>
       this.toDescriptor(skill)
     )
   }
@@ -58,7 +61,8 @@ class AgentSkillRepository {
     roleId: AgentRoleId,
     selectedSkillIds: string[] = [],
     promptFeatures: readonly ChatPromptFeatureId[] = [],
-    workspaceSpace?: WorkspaceSpaceKind
+    workspaceSpace?: WorkspaceSpaceKind,
+    workspaceRoot?: Nullable<string>
   ): string {
     this.reloadIfNeeded()
     const selected = new Set(selectedSkillIds.map((id) => id.trim()).filter(Boolean))
@@ -66,7 +70,7 @@ class AgentSkillRepository {
     const fullMarkdown: string[] = []
     const linkedSkills: AgentSkillDefinition[] = []
 
-    for (const skill of this.getDefinitionsForRole(roleId, workspaceSpace)) {
+    for (const skill of this.getDefinitionsForRole(roleId, workspaceSpace, workspaceRoot)) {
       if (this.shouldInjectFullMarkdown(skill)) {
         fullMarkdown.push(skill.markdown.trim())
         continue
@@ -77,7 +81,7 @@ class AgentSkillRepository {
       }
     }
 
-    return [...fullMarkdown, this.formatLinkedSkillPrompt(linkedSkills)]
+    return [...fullMarkdown, this.formatLinkedSkillPrompt(linkedSkills, selected)]
       .filter(Boolean)
       .join('\n\n')
   }
@@ -87,13 +91,14 @@ class AgentSkillRepository {
     roleId: AgentRoleId,
     skillId: string,
     _selectedSkillIds: string[] = [],
-    workspaceSpace?: WorkspaceSpaceKind
+    workspaceSpace?: WorkspaceSpaceKind,
+    workspaceRoot?: Nullable<string>
   ): Nullable<AgentSkillDefinition> {
     this.reloadIfNeeded()
     const normalizedId = skillId.trim()
     if (!normalizedId) return null
 
-    const skill = this.getDefinitionsForRole(roleId, workspaceSpace).find(
+    const skill = this.getDefinitionsForRole(roleId, workspaceSpace, workspaceRoot).find(
       (candidate) => candidate.id === normalizedId
     )
     return skill ? { ...skill } : null
@@ -152,14 +157,30 @@ class AgentSkillRepository {
 
   private getDefinitionsForRole(
     roleId: AgentRoleId,
-    workspaceSpace?: WorkspaceSpaceKind
+    workspaceSpace?: WorkspaceSpaceKind,
+    workspaceRoot?: Nullable<string>
   ): AgentSkillDefinition[] {
     return [...(this.roleSkillIds.get(roleId) ?? [])]
       .map((skillId) => this.skillsById.get(skillId))
       .filter((skill): skill is AgentSkillDefinition => !!skill)
       .filter((skill) => !isFalse(skill.enabled))
       .filter((skill) => this.isSkillVisibleInWorkspace(skill, workspaceSpace))
+      .filter((skill) => this.isSkillVisibleForProjectRoot(skill, workspaceRoot))
       .sort((left, right) => left.priority - right.priority || left.id.localeCompare(right.id))
+  }
+
+  /** 项目级技能根级精筛：只在会话活跃根等于其来源项目根时可见（多项目互不泄漏）。 */
+  private isSkillVisibleForProjectRoot(
+    skill: AgentSkillDefinition,
+    workspaceRoot?: Nullable<string>
+  ): boolean {
+    if (!skill.projectRoot) return true
+    if (!workspaceRoot?.trim()) return false
+    try {
+      return resolve(workspaceRoot) === resolve(skill.projectRoot)
+    } catch {
+      return false
+    }
   }
 
   private isSkillVisibleInWorkspace(
@@ -185,21 +206,35 @@ class AgentSkillRepository {
     return skill.skillKind === 'role'
   }
 
-  private formatLinkedSkillPrompt(skills: readonly AgentSkillDefinition[]): string {
+  private formatLinkedSkillPrompt(
+    skills: readonly AgentSkillDefinition[],
+    selected: ReadonlySet<string> = new Set()
+  ): string {
     if (skills.isEmpty) return ''
 
-    const lines = [
-      '# 命中 Skill',
-      '',
-      '以下 Skill 与当前请求匹配，但正文不会直接注入上下文；需要使用时调用 tool_read 读取：',
-    ]
-
-    for (const skill of skills) {
+    const formatLine = (skill: AgentSkillDefinition): string => {
       const description = skill.description?.replace(/\s+/gu, ' ').trim()
+      return description
+        ? `- skill:${skill.id}：${skill.label}。${description}`
+        : `- skill:${skill.id}：${skill.label}`
+    }
+    const selectedSkills = skills.filter((skill) => selected.has(skill.id))
+    const matchedSkills = skills.filter((skill) => !selected.has(skill.id))
+
+    const lines = ['# 命中 Skill']
+    if (!selectedSkills.isEmpty) {
+      // 用户显式选中 ≠ 泛化命中：选中即指令，回答前必须先读并遵循——措辞太软会被模型自主裁量跳过。
       lines.push(
-        description
-          ? `- skill:${skill.id}：${skill.label}。${description}`
-          : `- skill:${skill.id}：${skill.label}`
+        '',
+        '用户为本次请求**显式选择**了以下 Skill。开始实质回答前必须先用 tool_read 读取其正文并严格遵循（读取已免确认）：',
+        ...selectedSkills.map(formatLine)
+      )
+    }
+    if (!matchedSkills.isEmpty) {
+      lines.push(
+        '',
+        '以下 Skill 与当前请求匹配，正文不直接注入；需要时调用 tool_read 读取：',
+        ...matchedSkills.map(formatLine)
       )
     }
 

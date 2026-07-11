@@ -8,6 +8,13 @@
 import { createLocalStorageJsonStore } from '@utils/storage'
 
 export const SESSION_HANDOFF_SEED_STORAGE_KEY = 'velaros.session-handoff-seed.v1'
+/**
+ * 种子写入广播：写入时 target 会话的组合器桥可能**已经挂载并跑过认领 effect**
+ * （approveHandoff 里 addWorkspaceToFolder 先激活新会话、后 resolve——激活触发的 effect
+ * 先于种子写入执行，之后 deps 不再变化就永远不会重查，种子会搁浅到 TTL 过期）。
+ * 消费端监听本事件即重查，消除对 effect 时序的依赖。
+ */
+export const SessionHandoffSeedWrittenEventName = 'velaros:session-handoff-seed-written'
 const DEFAULT_SEED_MAX_AGE_MS = 5 * 60_000
 
 export interface SessionHandoffSeed {
@@ -86,6 +93,11 @@ export function writeSessionHandoffSeed(input: {
     ...pruneStaleSeeds(current),
     [seed.targetMemberSessionId]: seed,
   }))
+  window.dispatchEvent(
+    new CustomEvent(SessionHandoffSeedWrittenEventName, {
+      detail: { targetMemberSessionId: seed.targetMemberSessionId },
+    })
+  )
   return seed
 }
 

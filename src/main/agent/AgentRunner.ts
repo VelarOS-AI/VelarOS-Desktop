@@ -380,6 +380,7 @@ class AgentRunner {
         browserModeActive,
         knownToolNames: this.toolRegistry.names,
         hasWorkspaceRoot: hasProjectWorkspace,
+        activeWorkspaceRoot: this.workspaceRootService.getActiveRootPath(sessionId),
         selectedSkillIds: loopConfig.selectedSkillIds,
         promptFeatures: requestedPromptFeatures,
         activeWorkspaceSpace: surfaceRunPolicy.activeSpace,

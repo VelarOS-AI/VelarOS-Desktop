@@ -1,0 +1,81 @@
+@reference "../../../index.css";
+
+.body {
+  @apply min-h-[310px];
+}
+
+.grid {
+  @apply grid grid-cols-2 gap-3;
+}
+
+.card {
+  @apply flex min-h-[250px] flex-col rounded-2xl border border-border bg-background/55 p-5;
+}
+
+.icon {
+  @apply mb-5 flex size-9 items-center justify-center rounded-full bg-muted text-muted-foreground;
+}
+
+.eyebrow {
+  @apply text-xs font-medium text-muted-foreground;
+}
+
+.card h3 {
+  @apply mb-0 mt-1.5 text-base font-semibold tracking-tight text-foreground;
+}
+
+.card p {
+  @apply mb-0 mt-2 text-sm leading-6 text-muted-foreground;
+}
+
+.redeemForm {
+  @apply mt-auto flex gap-2;
+}
+
+.redeemForm input {
+  @apply min-w-0 flex-1 uppercase;
+}
+
+.progress {
+  @apply mt-auto rounded-xl bg-muted/65 px-3.5 py-3;
+}
+
+.progress strong,
+.progress span {
+  @apply block;
+}
+
+.progress strong {
+  @apply text-xs font-medium text-foreground;
+}
+
+.progress span {
+  @apply mt-1.5 font-mono text-[11px] tracking-[0.08em] text-muted-foreground;
+}
+
+.actions {
+  @apply mt-3 flex flex-wrap gap-2;
+}
+
+.loading {
+  @apply m-auto text-center;
+}
+
+.success,
+.error {
+  @apply mt-3 flex items-center gap-2 rounded-xl px-3.5 py-2.5 text-sm;
+}
+
+.success {
+  @apply bg-emerald-500/10 text-emerald-700 dark:text-emerald-300;
+}
+
+.error {
+  @apply bg-destructive/10 text-destructive;
+}
+
+@media (max-width: 720px) {
+  .grid {
+    @apply grid-cols-1;
+  }
+}

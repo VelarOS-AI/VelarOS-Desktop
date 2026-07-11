@@ -10,7 +10,11 @@ import { useEffect } from 'react'
 import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import type {
   AppLocale,
+  ChatContextCompactionTrigger,
+  ChatHookArmHandoffEvent,
+  ChatHookCompactSessionEvent,
   ChatHookProvideGuidanceEvent,
+  ChatHookResolveHandoffEvent,
   ChatHookSendTaskEvent,
   ChatMessage,
   SerializedMessage,
@@ -46,7 +50,9 @@ import {
   sortSessions,
 } from '../../../state/session/chatSessionState'
 
+import { HandoffSuggestionResolveEventName } from './handoffSuggestion.pure'
 import { activateHookTargetFolder, resolveHookCreationFolder } from './hookChatTargeting.pure'
+import { forceArmHandoffSuggestionForSession } from './useChatHandoffSuggestion'
 
 const log = Log.tag('use-chat-gateway-bridges')
 
@@ -80,6 +86,8 @@ interface UseChatGatewayBridgesOptions {
   setPendingClientRequest: (streamScopeId: string, request: Nullable<SerializedMessage[]>) => void
   discardSessionStreamState: (streamScopeId: string) => void
   ensureSessionWorkspacePayloadsHydrated: (sessionId: string) => Promise<void>
+  /** hook compact_session 驱动的真实手动压缩入口（useChatContextCompaction 提供）。 */
+  compactSessionContext: (sessionId: string, trigger: ChatContextCompactionTrigger) => Promise<void>
 }
 
 export function useChatGatewayBridges({
@@ -89,6 +97,7 @@ export function useChatGatewayBridges({
   setPendingClientRequest,
   discardSessionStreamState,
   ensureSessionWorkspacePayloadsHydrated,
+  compactSessionContext,
 }: UseChatGatewayBridgesOptions): void {
   const isDiskSessionHydrated = useChatStore((state) => state.diskSessionHydrated)
 
@@ -241,6 +250,7 @@ export function useChatGatewayBridges({
         runProfile: config.runProfile,
         reasoningLevel: config.reasoningLevel,
         promptFeatures: config.promptFeatures,
+        selectedSkillIds: config.selectedSkillIds,
       })
     })().catch((error) => {
       const message = AppError.getMessage(error)
@@ -281,6 +291,40 @@ export function useChatGatewayBridges({
     bumpChatConversationVersion()
   })
 
+  /** hook compact_session：对目标会话执行真实手动压缩（等价 UI 触发，含 contextViewStore/转交记账）。 */
+  const handleHookCompactSession = useMemoizedFn((event: ChatHookCompactSessionEvent): void => {
+    const sessionId = event.sessionId.trim()
+    if (!sessionId) return
+    void compactSessionContext(sessionId, 'manual').catch((error) => {
+      log.error('hook compact session failed', { error, sessionId })
+    })
+  })
+
+  /** hook arm_handoff：绕过降级判定直接布防转交建议卡（测试驱动，走正常批准/拒绝链路）。 */
+  const handleHookArmHandoff = useMemoizedFn((event: ChatHookArmHandoffEvent): void => {
+    const sessionId = event.sessionId.trim()
+    if (!sessionId) return
+    const armed = forceArmHandoffSuggestionForSession(sessionId, locale)
+    if (!armed) log.warn('hook arm handoff: target session not found', { sessionId })
+  })
+
+  /** hook resolve_handoff：等价点击当前布防卡的「开新会话续跑/暂不」——复用卡片同一解析事件。 */
+  const handleHookResolveHandoff = useMemoizedFn((event: ChatHookResolveHandoffEvent): void => {
+    const sessionId = event.sessionId.trim()
+    if (!sessionId) return
+    const session = getChatState().sessions.find((entry) => entry.id === sessionId)
+    const cardId = session?.runtime.handoffSuggestion.armedCardId
+    if (!cardId) {
+      log.warn('hook resolve handoff: no armed handoff card', { sessionId })
+      return
+    }
+    window.dispatchEvent(
+      new CustomEvent(HandoffSuggestionResolveEventName, {
+        detail: { sessionId, cardId, approved: event.approved },
+      })
+    )
+  })
+
   useEffect(() => {
     if (!isDiskSessionHydrated) return
 
@@ -295,4 +339,16 @@ export function useChatGatewayBridges({
     if (!isDiskSessionHydrated) return
     return rendererIpc.chat.onHookProvideGuidance(handleHookProvideGuidance)
   }, [handleHookProvideGuidance, isDiskSessionHydrated])
+
+  useEffect(() => {
+    if (!isDiskSessionHydrated) return
+    const unsubscribeCompact = rendererIpc.chat.onHookCompactSession(handleHookCompactSession)
+    const unsubscribeArm = rendererIpc.chat.onHookArmHandoff(handleHookArmHandoff)
+    const unsubscribeResolve = rendererIpc.chat.onHookResolveHandoff(handleHookResolveHandoff)
+    return () => {
+      unsubscribeCompact()
+      unsubscribeArm()
+      unsubscribeResolve()
+    }
+  }, [handleHookCompactSession, handleHookArmHandoff, handleHookResolveHandoff, isDiskSessionHydrated])
 }

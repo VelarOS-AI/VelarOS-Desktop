@@ -532,6 +532,9 @@ function normalizeRestoredHandoffSuggestion(
     lastCompactionSourceCount: isNumber(source.lastCompactionSourceCount)
       ? source.lastCompactionSourceCount
       : null,
+    lastCompactionAfterPercent: isNumber(source.lastCompactionAfterPercent)
+      ? source.lastCompactionAfterPercent
+      : null,
     runwaySamples: isArray(source.runwaySamples)
       ? source.runwaySamples.filter((value): value is number => isNumber(value)).slice(-8)
       : [],

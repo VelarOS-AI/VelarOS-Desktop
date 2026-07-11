@@ -52,6 +52,11 @@ interface UseChatHandoffSuggestionOptions {
 }
 
 function resolveLatestAfterPercent(session: ChatSession): number {
+  // 结构性信号优先：最近一代压缩产物自身的 estimatedAfter（压缩亲手压完剩下的负担）。
+  // 瞬时 lastContextUsageEstimate 被路由器/回收阶梯持续泄压（巨轮变陈旧即折叠、≥80% 即裁正文），
+  // 单看它"压不下去"几乎永远不成立——真机四次实验证实（69→29/290K字→33%）。
+  const structural = session.runtime.handoffSuggestion.lastCompactionAfterPercent
+  if (isNumber(structural)) return structural
   const estimate = session.runtime.lastContextUsageEstimate
   if (!estimate) return 0
   return isNumber(estimate.tokenPercent) ? estimate.tokenPercent : estimate.percent
@@ -100,6 +105,13 @@ function buildHandoffSuggestionCard(locale: AppLocale, cardId: string): UserActi
  */
 export function forceArmHandoffSuggestionForActiveSession(locale: AppLocale): boolean {
   const session = toNullable(getActiveSession(getChatState()))
+  if (!session) return false
+  return forceArmHandoffSuggestionForSession(session.id, locale)
+}
+
+/** 按 sessionId 的 forceArm 变体：供 hook arm_handoff 驱动（目标会话不必是当前活跃会话）。 */
+export function forceArmHandoffSuggestionForSession(sessionId: string, locale: AppLocale): boolean {
+  const session = toNullable(getChatState().sessions.find((entry) => entry.id === sessionId))
   if (!session) return false
 
   const cardId = `${HandoffSuggestionCardIdPrefix}${session.id}:debug-${Date.now()}`

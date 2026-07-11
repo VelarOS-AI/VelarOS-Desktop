@@ -1,3 +1,4 @@
+import { CloudAccountIpc } from '../account/Ipc'
 import { CustomAgentIpc } from '../agent/custom-agents/Ipc'
 import { getSystemSkillCatalog } from '../agent/skills'
 import { SkillIpc } from '../agent/skills/Ipc'
@@ -30,6 +31,10 @@ interface IpcDefinition {
  * 仍留在各 adapter 内部，避免把窗口/session/流式事件细节塞进一个全局大表。
  */
 const IpcDefinitions = [
+  {
+    id: 'account',
+    create: (services): IpcAdapter => new CloudAccountIpc(services.cloudAccountService),
+  },
   {
     id: 'config',
     create: (services): IpcAdapter => new ConfigIpc(services.configService),

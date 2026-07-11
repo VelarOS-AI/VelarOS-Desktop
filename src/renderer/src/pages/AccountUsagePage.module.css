@@ -63,48 +63,24 @@
   @apply mt-1 mb-0 text-sm text-muted-foreground;
 }
 
-.balanceRow {
-  @apply flex items-end justify-between gap-4 py-2;
+.modelNote {
+  @apply flex items-start gap-3 py-2;
 }
 
-.balanceRow > span {
-  @apply text-sm text-muted-foreground;
+.modelIcon {
+  @apply flex size-9 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground;
 }
 
-.balanceRow > strong {
-  @apply text-2xl font-semibold tracking-[-0.025em] text-foreground;
+.modelNote h2 {
+  @apply m-0 text-sm font-semibold text-foreground;
 }
 
-.usageBlock {
-  @apply mt-4;
+.modelNote p {
+  @apply mt-1 mb-0 text-sm text-muted-foreground;
 }
 
-.usageLabels {
-  @apply mb-2 flex items-center justify-between gap-4 text-xs;
-}
-
-.usageLabels span:first-child {
-  @apply font-medium text-foreground;
-}
-
-.usageLabels span:last-child {
-  @apply text-muted-foreground;
-}
-
-.usageBlock p {
-  @apply mt-2 mb-0 text-xs text-muted-foreground;
-}
-
-.balanceBreakdown {
-  @apply mt-4 flex gap-6 text-xs text-muted-foreground;
-}
-
-.balanceBreakdown span {
-  @apply flex gap-1.5;
-}
-
-.balanceBreakdown strong {
-  @apply font-medium text-foreground;
+.modelNote > div > span {
+  @apply mt-2 block text-xs text-muted-foreground;
 }
 
 .notice {
@@ -134,10 +110,6 @@
 @media (max-width: 640px) {
   .header {
     @apply flex-col;
-  }
-
-  .balanceBreakdown {
-    @apply flex-col gap-2;
   }
 
   .notice {

@@ -104,7 +104,7 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
 
   const ensureSessionWorkspacePayloadsHydrated = useEnsureSessionWorkspacePayloadsHydrated()
 
-  const { restoreContextView } = useChatContextCompaction({
+  const { compactSessionContext, restoreContextView } = useChatContextCompaction({
     ensureSessionWorkspacePayloadsHydrated,
   })
   const { appendMemorySaveCard } = useChatMemoryBridge()
@@ -186,6 +186,7 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
     setPendingClientRequest,
     discardSessionStreamState,
     ensureSessionWorkspacePayloadsHydrated,
+    compactSessionContext,
   })
 
   const rewindToMessage = useCallback(

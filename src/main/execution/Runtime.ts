@@ -36,6 +36,7 @@ import {
   BuiltinRoleProvider,
   BundledSkillProvider,
   FileSkillProvider,
+  ProjectSkillProvider,
   skillFileStore,
 } from '../agent/skills'
 import { SubAgentDispatcher } from '../agent/SubAgentDispatcher'
@@ -142,6 +143,10 @@ function createExecutionRuntime(
     new BuiltinRoleProvider(),
     new BundledSkillProvider(skillFileStore),
     new FileSkillProvider(skillFileStore),
+    // 项目级技能（.velaros/skills，随仓库走）注册在全局文件技能之后：同 id 时项目覆盖全局。
+    new ProjectSkillProvider(() =>
+      workspaceRuntime.workspaceRootService.listRoots().map((entry) => entry.path)
+    ),
   ])
   const contextHelper = new ToolContextBuilder(
     toolRegistry,

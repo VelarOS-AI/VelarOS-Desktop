@@ -34,6 +34,9 @@ export type VelarHookCommandKind =
   | 'get_runtime_status'
   | 'wait_for_idle'
   | 'list_sessions'
+  | 'compact_session'
+  | 'arm_handoff'
+  | 'resolve_handoff'
 
 export interface VelarHookEvent {
   id: string
@@ -88,6 +91,8 @@ export interface VelarHookSendTaskConfig {
   promptFeatures?: ChatPromptFeatureId[]
   /** 目标导向模式。 */
   goalMode?: boolean
+  /** 选中技能 id（等价 composer / 选择）；配合 $ARGUMENTS：消息文本即调用参数。 */
+  selectedSkillIds?: string[]
   /** 纯聊天模式（与 space 正交）。 */
   pureChatMode?: boolean
 }
@@ -244,6 +249,30 @@ export interface VelarHookListSessionsData extends Record<string, unknown> {
   folders: VelarHookSessionFolderSummary[]
 }
 
+/**
+ * 驱动一次真实的手动上下文压缩（等价 UI 触发 compactSessionContext(sessionId,'manual')）：
+ * 走 renderer→main 全量视图压缩→renderer 落 contextViewStore→转交 runway/代数记账的完整链路。
+ * 压缩看门在超大窗口（如 1M tokens）下水位实际不可达，headless 验证压缩/转交链路必须有此驱动。
+ */
+export interface VelarHookCompactSessionCommand extends VelarHookBaseCommand {
+  kind: 'compact_session'
+}
+
+/**
+ * 测试驱动：绕过「压不下去+变频繁」自适应降级判定，直接给目标会话布防一张转交建议卡
+ * （等价调试面板 forceArm）。触发数学另有纯函数单测覆盖；此命令只为 headless 驱动卡片后链路。
+ */
+export interface VelarHookArmHandoffCommand extends VelarHookBaseCommand {
+  kind: 'arm_handoff'
+}
+
+/** 程序化解析转交建议卡（等价点击「开新会话续跑」/「暂不」），批准即走真实简报+新会话续跑链。 */
+export interface VelarHookResolveHandoffCommand extends VelarHookBaseCommand {
+  kind: 'resolve_handoff'
+  /** true=开新会话续跑，false=暂不（snooze）。 */
+  approved: boolean
+}
+
 export type VelarHookCommand =
   | VelarHookSendTaskCommand
   | VelarHookStartWorkbenchSessionCommand
@@ -259,6 +288,9 @@ export type VelarHookCommand =
   | VelarHookGetRuntimeStatusCommand
   | VelarHookWaitForIdleCommand
   | VelarHookListSessionsCommand
+  | VelarHookCompactSessionCommand
+  | VelarHookArmHandoffCommand
+  | VelarHookResolveHandoffCommand
 
 export interface VelarHookCommandResult {
   ok: boolean

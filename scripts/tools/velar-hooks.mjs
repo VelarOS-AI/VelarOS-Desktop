@@ -51,6 +51,9 @@ Usage:
   node scripts/tools/velar-hooks.mjs status --session ID [--workspace-context ID]
   node scripts/tools/velar-hooks.mjs transcript --session ID [--workspace-context ID] [--limit N]
   node scripts/tools/velar-hooks.mjs debug --session ID [--workspace-context ID] [--limit N]   # providerTurns（调试面板下载等价，按工作区分区）
+  node scripts/tools/velar-hooks.mjs compact --session ID                                      # 驱动一次真实手动上下文压缩（headless 验证压缩链路）
+  node scripts/tools/velar-hooks.mjs arm-handoff --session ID                                  # 测试驱动：直接布防转交建议卡（绕过降级判定）
+  node scripts/tools/velar-hooks.mjs resolve-handoff --session ID approve|reject               # 等价点击转交卡「开新会话续跑/暂不」
 
 Workbench（除 start/list 外，--session 可替换成 --project-root，自动命中项目最近活跃成员）:
 
@@ -84,6 +87,7 @@ Workbench（除 start/list 外，--session 可替换成 --project-root，自动�
   --model ID                              指定模型
   --provider ID                           指定 provider
   --prompt-features a,b,c                  逗号分隔的提示词特性
+  --skills a,b                             选中技能 id（等价 / 选择;消息文本即 $ARGUMENTS 参数）
   --orchestrator on|off                   单人编码编排器
   --goal-mode / --no-goal-mode            目标导向模式开关
   --pure-chat / --no-pure-chat            纯聊天模式开关
@@ -171,6 +175,8 @@ function optionalBooleanFlag(flags, name) {
 /** 把 send 的发送配置 flags 收成 config 对象（全可选，省略字段后端回落默认）。 */
 function buildSendConfig(flags) {
   const config = {}
+  const skills = optionalFlag(flags, 'skills')
+  if (skills) config.selectedSkillIds = skills.split(',').map((id) => id.trim()).filter(Boolean)
   const reasoningLevel = optionalFlag(flags, 'reasoning')
   if (reasoningLevel) config.reasoningLevel = reasoningLevel
   const runProfile = optionalFlag(flags, 'run-profile')
@@ -384,6 +390,57 @@ async function main() {
           body: JSON.stringify({
             ...buildScopedCommand('capture_window', flags),
             outputDir: optionalFlag(flags, 'out-dir'),
+          }),
+        }),
+        null,
+        2
+      )
+    )
+    return
+  }
+
+  if (command === 'compact') {
+    console.log(
+      JSON.stringify(
+        await request('/v1/hooks/commands', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(buildScopedCommand('compact_session', flags)),
+        }),
+        null,
+        2
+      )
+    )
+    return
+  }
+
+  if (command === 'arm-handoff') {
+    console.log(
+      JSON.stringify(
+        await request('/v1/hooks/commands', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(buildScopedCommand('arm_handoff', flags)),
+        }),
+        null,
+        2
+      )
+    )
+    return
+  }
+
+  if (command === 'resolve-handoff') {
+    const decision = rest.join(' ').trim().toLowerCase()
+    if (decision !== 'approve' && decision !== 'reject')
+      throw new Error('resolve-handoff requires "approve" or "reject".')
+    console.log(
+      JSON.stringify(
+        await request('/v1/hooks/commands', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            ...buildScopedCommand('resolve_handoff', flags),
+            approved: decision === 'approve',
           }),
         }),
         null,

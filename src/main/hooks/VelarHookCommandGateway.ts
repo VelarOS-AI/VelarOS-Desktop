@@ -49,6 +49,15 @@ interface VelarHookCommandAdapters {
   listSessions: (
     command: Extract<VelarHookCommand, { kind: 'list_sessions' }>
   ) => Promise<Record<string, unknown>>
+  compactSession: (
+    command: Extract<VelarHookCommand, { kind: 'compact_session' }>
+  ) => Promise<Record<string, unknown>>
+  armHandoff: (
+    command: Extract<VelarHookCommand, { kind: 'arm_handoff' }>
+  ) => Promise<Record<string, unknown>>
+  resolveHandoff: (
+    command: Extract<VelarHookCommand, { kind: 'resolve_handoff' }>
+  ) => Promise<Record<string, unknown>>
   /** 把传入 id（可能是 folder 或成员 id）解析到「成员（工作区）会话 id」，统一 send/读/控的寻址。 */
   resolveSessionId: (rawSessionId: string) => Promise<{ sessionId: string; found: boolean }>
 }
@@ -157,6 +166,12 @@ class VelarHookCommandGateway {
         return this.adapters.waitForIdle(command)
       case 'list_sessions':
         return this.adapters.listSessions(command)
+      case 'compact_session':
+        return this.adapters.compactSession(command)
+      case 'arm_handoff':
+        return this.adapters.armHandoff(command)
+      case 'resolve_handoff':
+        return this.adapters.resolveHandoff(command)
     }
   }
 
@@ -192,6 +207,10 @@ class VelarHookCommandGateway {
       case 'provide_input':
         if (!this.isNonBlank(command.answer)) return { code: 'INVALID_ANSWER', message: 'answer is required.' }
         return null
+      case 'resolve_handoff':
+        if (!isBoolean(command.approved))
+          return { code: 'INVALID_APPROVED', message: 'approved must be a boolean.' }
+        return null
       case 'abort_session':
       case 'focus_session':
       case 'capture_window':
@@ -201,6 +220,8 @@ class VelarHookCommandGateway {
       case 'resolve_confirmation':
       case 'get_runtime_status':
       case 'wait_for_idle':
+      case 'compact_session':
+      case 'arm_handoff':
         return null
       default:
         return { code: 'INVALID_COMMAND', message: 'unsupported hook command.' }

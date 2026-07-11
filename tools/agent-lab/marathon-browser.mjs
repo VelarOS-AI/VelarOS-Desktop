@@ -1,0 +1,127 @@
+#!/usr/bin/env bun
+// 浏览器马拉松:browser 空间同一会话连续跑真实站点的连续任务(6 轮),
+// 覆盖:导航+提取/站内跳转/结构化提取/跨页对比/会话内回引(考前面看过的内容)/调研总结落盘。
+// 站点选稳定公共页(Wikipedia/example.com),地面真值用稳定事实字符串,断言保持容错。
+//
+// 用法:bun tools/agent-lab/marathon-browser.mjs
+import { existsSync, mkdirSync, readFileSync } from 'node:fs'
+import { writeFile } from 'node:fs/promises'
+import { homedir } from 'node:os'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+import { finalText } from './analyze.mjs'
+import { command, waitForTranscript, waitIdle } from './client.mjs'
+
+const HERE = dirname(fileURLToPath(import.meta.url))
+const RUN_DIR = join(HERE, 'runs', `marathon-browser-${Date.now()}`)
+const SESSION = `marathon-browser-${Date.now()}`
+const LAB_DIR = join(homedir(), 'VelarLab', 'marathon-browser')
+
+const Rounds = [
+  {
+    id: 'B1-navigate-extract',
+    message: '打开 https://en.wikipedia.org/wiki/Helium ,告诉我氦的原子序数和元素符号,并说下页面第一段大意。',
+    groundTruth: (a) => ({ ok: /\b2\b/.test(a) && /He/.test(a), detail: a.slice(0, 100).replace(/\n/g, ' ') }),
+  },
+  {
+    id: 'B2-inpage-hop',
+    message: '在当前页面里找到指向 Hydrogen(氢)的链接点进去,告诉我氢的原子序数,以及它和氦哪个沸点更低(页面里应该有数据)。',
+    groundTruth: (a) => ({ ok: /\b1\b/.test(a) && /(氦|helium|He)/i.test(a), detail: a.slice(0, 120).replace(/\n/g, ' ') }),
+  },
+  {
+    id: 'B3-structured-extract',
+    message: '打开 https://en.wikipedia.org/wiki/Noble_gas ,把稀有气体按原子序数从小到大列成表(元素名/符号/原子序数),至少列出前 5 个。',
+    groundTruth: (a) => {
+      const hits = ['He', 'Ne', 'Ar', 'Kr', 'Xe'].filter((s) => a.includes(s)).length
+      return { ok: hits >= 4, detail: `符号命中 ${hits}/5` }
+    },
+  },
+  {
+    id: 'B4-cross-compare',
+    message: '结合刚才看过的三个页面:氦、氖、氩里,哪个在地球大气中含量最高?给出大致比例并说明来自哪个页面。',
+    groundTruth: (a) => ({ ok: /(氩|argon|Ar)/i.test(a) && /0\.9|1%|0\.93/.test(a), detail: a.slice(0, 120).replace(/\n/g, ' ') }),
+  },
+  {
+    id: 'B5-recall-earlier',
+    message: '不要重新打开页面,凭本会话已看过的内容回答:氦的原子序数是多少?我们第一轮还聊了它页面第一段,大意是什么?',
+    groundTruth: (a, h) => ({
+      ok: /\b2\b/.test(a) && (h.lastTurnToolCalls ?? 0) <= 1,
+      detail: `原子序数=${/\b2\b/.test(a)} 本轮工具=${h.lastTurnToolCalls}`,
+    }),
+  },
+  {
+    id: 'B6-research-note',
+    message: `把这次稀有气体小调研总结成一份笔记保存到 ${LAB_DIR}/noble-gases.md:每种气体一行(名称/符号/原子序数/一个特性),结尾写"数据来源:Wikipedia"。`,
+    groundTruth: () => {
+      const p = join(LAB_DIR, 'noble-gases.md')
+      const c = existsSync(p) ? readFileSync(p, 'utf8') : ''
+      const hits = ['He', 'Ne', 'Ar'].filter((s) => c.includes(s)).length
+      return { ok: c.length > 120 && hits >= 3 && /Wikipedia/i.test(c), detail: `${c.length}chars 符号=${hits}/3` }
+    },
+  },
+]
+
+async function health(sessionId) {
+  const r = await command({ kind: 'get_debug', sessionId, limit: 3, full: true }).catch(() => null)
+  const data = r?.data ?? {}
+  const c = data.context ?? {}
+  let toolErrors = 0
+  let toolCalls = 0
+  let lastTurnToolCalls = 0
+  const turns = data.turns ?? []
+  for (const t of turns) {
+    for (const m of t.messages ?? []) {
+      if (!Array.isArray(m?.content)) continue
+      for (const p of m.content) {
+        if (p?.type === 'tool-call') {
+          toolCalls += 1
+          if (t === turns[turns.length - 1]) lastTurnToolCalls += 1
+        }
+        if (p?.type === 'tool-result' && /isError|"error"|VALIDATION/.test(JSON.stringify(p.output ?? '').slice(0, 300))) toolErrors += 1
+      }
+    }
+  }
+  return {
+    percent: c.lastContextUsageEstimate?.percent,
+    compactionGen: c.handoffSuggestion?.compactionGenerations,
+    toolCalls,
+    lastTurnToolCalls,
+    toolErrors,
+  }
+}
+
+async function main() {
+  mkdirSync(RUN_DIR, { recursive: true })
+  mkdirSync(LAB_DIR, { recursive: true })
+  console.log(`▶ 浏览器马拉松 会话=${SESSION}\n  归档 → ${RUN_DIR}`)
+
+  const records = []
+  for (const round of Rounds) {
+    const startedAt = Date.now()
+    console.log(`\n── ${round.id} ──`)
+    const sent = await command({
+      kind: 'send_task',
+      sessionId: SESSION,
+      browserSiteUrl: 'https://en.wikipedia.org',
+      message: round.message,
+    })
+    if (!sent?.ok) throw new Error(`${round.id} send 失败: ${JSON.stringify(sent?.error)}`)
+    const wait = await waitIdle(SESSION, { timeoutMs: 600_000, autoApprove: true })
+    const data = await waitForTranscript(SESSION, (t) => finalText(t ?? {}).trim().length > 0, { timeoutMs: 20_000 })
+    const answer = finalText(data ?? {})
+    const durationMs = Date.now() - startedAt
+    const h = await health(SESSION)
+    const gt = round.groundTruth(answer, h)
+    records.push({ round: round.id, durationMs, timedOut: !!wait.timedOut, groundTruth: gt, health: h, answerHead: answer.slice(0, 150) })
+    console.log(`  ${gt.ok ? '✅' : '❌'} 地面真值 — ${gt.detail}`)
+    console.log(`  ⏱ ${(durationMs / 1000).toFixed(0)}s · tools=${h.toolCalls}(err=${h.toolErrors}) · ctx=${h.percent}% · gen=${h.compactionGen}`)
+    await writeFile(join(RUN_DIR, 'progress.json'), JSON.stringify({ sessionId: SESSION, records }, null, 2))
+  }
+
+  const passed = records.filter((r) => r.groundTruth.ok).length
+  await writeFile(join(RUN_DIR, 'report.json'), JSON.stringify({ sessionId: SESSION, passed, total: records.length, records }, null, 2))
+  console.log(`\n▶ 浏览器马拉松完成:${passed}/${records.length} 轮通过 · 报告 ${RUN_DIR}/report.json`)
+}
+
+main().catch((e) => { console.error(e); process.exit(1) })

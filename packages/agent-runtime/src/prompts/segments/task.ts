@@ -74,13 +74,19 @@ function formatReadableRoleSkills(skills: AgentSkillDescriptor[]): string {
 
   skills.slice(0, 12).forEach((skill) => {
     const description = skill.description ? compactSkillPromptText(skill.description) : skill.label
+    const argumentHint = skill.argumentHint
+      ? `｜输入：${compactSkillPromptText(skill.argumentHint)}`
+      : ''
     lines.push(
-      `- skill:${skill.id}：${skill.label}。${description}（${skill.sourceKind}/${skill.sourceId}）`
+      `- skill:${skill.id}：${skill.label}。${description}${argumentHint}（${skill.sourceKind}/${skill.sourceId}）`
     )
   })
 
   if (skills.length > 12) {
-    lines.push(`- 另有 ${skills.length - 12} 个技能未展示；必要时先用可见 id 读取或缩小任务范围。`)
+    // 尾部技能只给 id 清单（不带描述）——不这样做的话超过 12 条的技能对模型永久不可见
+    // 且无处查询（tool_map 没有技能列表 op），装得越多越容易"失明"。
+    const remainingIds = skills.slice(12).map((skill) => `skill:${skill.id}`).join('、')
+    lines.push(`- 另有 ${skills.length - 12} 个技能未展开描述，仍可按 id 读取：${remainingIds}`)
   }
 
   return lines.join('\n')
@@ -255,7 +261,6 @@ export function createTaskRuntimePromptSegments(
         '目标模式：本次执行由用户要求持续推进直到目标完成，必须使用目标生命周期工具对齐状态。',
         '- 首轮先用 get_goal 检查是否已有活动目标；没有活动目标时用 create_goal 创建本次目标。只有用户明确给 token 预算时才传 token_budget。',
         '- 完成某个目标步骤时优先调用 update_goal({complete_step:"步骤 id/标题/序号"})，让系统标记该步完成并推进下一个 pending；只有需要整体改写目标步骤时才传完整 steps；若用户要求可见 plan，另用 update_plan 维护 execution plan。',
-        '- 完成验证、命令执行、文件检查或文件修改类步骤时，随 complete_step 传 evidence；verification/command 写完整 command，diff/files 写 paths。host 会记录这些证据是否匹配本轮真实工具结果或会话证据账本；未匹配证据不阻断步骤完成，但已观察到的失败命令不能作为完成证据。',
         '- 不要因为时间或步数预算提前收尾；只有目标已完成并且 update_goal({status:"complete"}) 成功、用户中止、或出现明确阻塞且 update_goal({status:"blocked"}) 在连续阻塞审计达标后成功，才允许结束。',
         '- 结束前必须自查目标是否真正完成；涉及代码或文件改动时，优先运行能证明结果的验证，再调用 update_goal({status:"complete"})。',
         '- 如果发现尚未完成，继续选择下一步工具、读取、修改或验证，而不是给“后续可以”式总结。',
@@ -313,6 +318,7 @@ export function createTaskRuntimePromptSegments(
         [
           '计划模式已启用：允许先做必要的最小探测；拿到足够上下文、开始实质推进前，先调用 update_plan 创建可见 execution plan steps。',
           '创建计划后必须用 show_user_action_cards 展示一张 blocking=true、icon="plan" 的选择卡，title 用“实施此计划？”，actions 至少包含 acknowledge“是，实施此计划”和带 input 的 reject“否，调整计划”。用户确认后才开始实质推进；用户要求调整时先按反馈修订计划，不执行原计划。',
+          '执行中每完成一个步骤，立即调用 update_plan({complete_step:"步骤 id/标题/序号"}) 标记完成（可传数组一次完成多步）；收尾前所有步骤都应是 completed，不要留着 pending 直接总结。',
           '如果同时处于目标模式或用户要求 goal+plan，按需 create_goal 记录目标生命周期，但不能只把步骤写进 create_goal.steps；可见执行计划仍用 update_plan。执行过程中只有状态实质变化才更新 steps，完成时给最终状态。',
         ].join('\n'),
     },

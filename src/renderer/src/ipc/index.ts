@@ -70,6 +70,14 @@ export const rendererIpc = {
     getLightOpenFiles: () => invokeIpc(IpcChannel.App_GetLightOpenFiles),
     onLightOpenFile: (listener) => onIpc(IpcChannel.App_LightOpenFile, listener),
     onBackendLogNotification: (listener) => onIpc(IpcChannel.App_BackendLogNotification, listener),
+    account: {
+      signInCloudAccount: (request) => invokeIpc(IpcChannel.Account_SignIn, request),
+      signOutCloudAccount: () => invokeIpc(IpcChannel.Account_SignOut),
+      getCloudAccountSnapshot: () => invokeIpc(IpcChannel.Account_GetSnapshot),
+      getCloudAccountBenefits: () => invokeIpc(IpcChannel.Account_GetBenefits),
+      redeemCloudAccountCode: (code) => invokeIpc(IpcChannel.Account_RedeemCode, { code }),
+      submitCloudAccountFeedback: (input) => invokeIpc(IpcChannel.Account_SubmitFeedback, input),
+    },
   },
   browser: {
     attachBrowserPage: (sessionId, browserScopeId, webContentsId, navigationHistory?) =>
@@ -139,8 +147,7 @@ export const rendererIpc = {
     turnContextPeek: (request) => invokeIpc(IpcChannel.Chat_TurnContextPeek, request),
     onTurnContextChanged: (listener) => onIpc(IpcChannel.Chat_TurnContextChanged, listener),
     saveSessionState: (request) => invokeIpc(IpcChannel.Chat_SaveSessionState, request),
-    deleteSessionState: (sessionId) =>
-      invokeIpc(IpcChannel.Chat_DeleteSessionState, { sessionId }),
+    deleteSessionState: (sessionId) => invokeIpc(IpcChannel.Chat_DeleteSessionState, { sessionId }),
     saveSessionStateSync: (request) => sendSyncIpc(IpcChannel.Chat_SaveSessionStateSync, request),
     loadAllSessionStates: () => invokeIpc(IpcChannel.Chat_LoadAllSessionStates),
     loadStartupSessionState: () => invokeIpc(IpcChannel.Chat_LoadStartupSessionState),
@@ -200,6 +207,9 @@ export const rendererIpc = {
     onHookSendTask: (listener) => onIpc(IpcChannel.Chat_HookSendTask, listener),
     hookBridgeReady: () => invokeIpc(IpcChannel.Chat_HookBridgeReady),
     onHookProvideGuidance: (listener) => onIpc(IpcChannel.Chat_HookProvideGuidance, listener),
+    onHookCompactSession: (listener) => onIpc(IpcChannel.Chat_HookCompactSession, listener),
+    onHookArmHandoff: (listener) => onIpc(IpcChannel.Chat_HookArmHandoff, listener),
+    onHookResolveHandoff: (listener) => onIpc(IpcChannel.Chat_HookResolveHandoff, listener),
     getChatStreamSnapshots: (request?) => invokeIpc(IpcChannel.Chat_GetStreamSnapshots, request),
     onMemoryBackgroundJobFinished: (listener) =>
       onIpc(IpcChannel.Memory_BackgroundJobFinished, listener),
@@ -305,12 +315,9 @@ export const rendererIpc = {
     refreshShellEnvironment: () => invokeIpc(IpcChannel.System_RefreshShellEnvironment),
     installSystemTool: (request) => invokeIpc(IpcChannel.System_InstallTool, request),
     openMicrophoneSettings: () => invokeIpc(IpcChannel.System_OpenMicrophoneSettings),
-    getMicrophonePermissionStatus: () =>
-      invokeIpc(IpcChannel.System_GetMicrophonePermissionStatus),
-    requestMicrophonePermission: () =>
-      invokeIpc(IpcChannel.System_RequestMicrophonePermission),
-    transcribeLocalSpeech: (request) =>
-      invokeIpc(IpcChannel.System_TranscribeLocalSpeech, request),
+    getMicrophonePermissionStatus: () => invokeIpc(IpcChannel.System_GetMicrophonePermissionStatus),
+    requestMicrophonePermission: () => invokeIpc(IpcChannel.System_RequestMicrophonePermission),
+    transcribeLocalSpeech: (request) => invokeIpc(IpcChannel.System_TranscribeLocalSpeech, request),
     requestSystemNotificationPermission: () =>
       invokeIpc(IpcChannel.System_RequestNotificationPermission),
     getScreenRecordingPermissionStatus: () =>

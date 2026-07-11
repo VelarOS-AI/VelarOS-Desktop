@@ -11,6 +11,7 @@ import { AppError } from '@velaros/core/error'
 import { onTurnContextAppend } from '@velaros/core/utils/TurnContextLedger'
 import { IpcChannel } from '@velaros/ipc'
 
+import { CloudAccountService } from '../account/CloudAccountService'
 import { installContextAttentionReplayPersistence } from '../agent/context/ContextAttentionReplayWiring'
 import { customAgentFileStore } from '../agent/custom-agents/CustomAgentFileStore'
 import { CustomAgentMarketClient } from '../agent/custom-agents/CustomAgentMarketClient'
@@ -27,6 +28,7 @@ import { ChatTurnContextFanIn } from '../chat/turncontext/FanIn'
 import { codeIntelligenceService } from '../codeIntelligence/Runtime'
 import { ConfigService } from '../config/Service'
 import { ConfigStore } from '../config/Store'
+import { env } from '../EnvSchema'
 import { createExecutionRuntime } from '../execution/Runtime'
 import { velarHookBridgeReady } from '../hooks/VelarHookBridgeReady'
 import { VelarHookCommandGateway } from '../hooks/VelarHookCommandGateway'
@@ -46,6 +48,7 @@ import { scheduledTaskChatStream } from '../scheduler/ScheduledTaskChatStream'
 import { ScheduledTaskModelLedgerSummarizer } from '../scheduler/ScheduledTaskLedgerSummarizer'
 import { ScheduledTaskRepository } from '../scheduler/ScheduledTaskRepository'
 import { ScheduledTaskService } from '../scheduler/ScheduledTaskService'
+import { CloudAccountTokenStore } from '../storage/account/CloudAccountTokenStore'
 import { ActiveContextStore } from '../storage/chat/ActiveContextStore'
 import { ChatPayloadStore } from '../storage/chat/PayloadStore'
 import { ChatStateStore } from '../storage/chat/StateStore'
@@ -260,6 +263,11 @@ class MainComposition {
 
     // Service 层只拿自己需要的领域对象；IPC 适配器会在 MainServices 中注册。
     return {
+      cloudAccountService: new CloudAccountService(
+        env.VELAROS_CLOUD_URL,
+        httpClient,
+        new CloudAccountTokenStore()
+      ),
       configService,
       // TODO[主链路-05]: ChatService 是 chat:send 进入业务层后的门面；它会把请求交给 ChatExecutionCoordinator 进入统一执行路径。
       chatService,
@@ -328,23 +336,30 @@ function createVelarHookCommandGateway(
   const resolveAndFocusHookWindow = async (
     sessionId: string,
     options: { waitBridgeReady?: boolean } = {}
-  ): Promise<{ window: BrowserWindow; surface: 'chat' | 'workbench'; projectRoot: Nullable<string> }> => {
+  ): Promise<{
+    window: BrowserWindow
+    surface: 'chat' | 'workbench'
+    projectRoot: Nullable<string>
+  }> => {
     const { surface, projectRoot } = await chatService.resolveHookSessionSurface(sessionId)
     const openWindowForRoot = desktopActions.openWorkbenchWindowForRoot
 
     const window =
       surface === 'workbench' && projectRoot
-        ? desktopActions.findWorkbenchWindowByRootPath?.(projectRoot) ??
+        ? (desktopActions.findWorkbenchWindowByRootPath?.(projectRoot) ??
           (openWindowForRoot
             ? await openWindowForRoot({ projectRootPath: projectRoot })
-            : getVelarHookTargetWindow(projectRoot))
+            : getVelarHookTargetWindow(projectRoot)))
         : getVelarHookTargetWindow()
     if (!window) {
       throw new AppError('VALIDATION', 'No Velar window is available for the hook session.')
     }
 
     if (options.waitBridgeReady) {
-      const ready = await velarHookBridgeReady.waitFor(window.webContents, HookWorkbenchBridgeReadyTimeoutMs)
+      const ready = await velarHookBridgeReady.waitFor(
+        window.webContents,
+        HookWorkbenchBridgeReadyTimeoutMs
+      )
       if (!ready) {
         throw new AppError('TIMEOUT', 'Window renderer did not become hook-ready in time.')
       }
@@ -367,7 +382,8 @@ function createVelarHookCommandGateway(
 
       typedIpc.renderer.send(window.webContents, IpcChannel.Chat_HookSendTask, {
         sessionId,
-        workspaceRoot: toOptional(normalizeHookText(command.workspaceRoot)) ?? toOptional(projectRoot),
+        workspaceRoot:
+          toOptional(normalizeHookText(command.workspaceRoot)) ?? toOptional(projectRoot),
         workbenchProjectRoot: surface === 'workbench' ? toOptional(projectRoot) : undefined,
         folderId: toOptional(normalizeHookText(command.folderId)),
         browserSiteUrl: toOptional(normalizeHookText(command.browserSiteUrl)),
@@ -552,8 +568,30 @@ function createVelarHookCommandGateway(
         surface: command.surface,
         projectRoot: command.projectRoot,
       }),
-    resolveSessionId: async (rawSessionId) =>
-      chatService.resolveHookMemberSessionId(rawSessionId),
+    compactSession: async (command) => {
+      // 压缩看门/contextViewStore 记账都在 renderer——把驱动事件发给目标窗口，
+      // 由 renderer 走 compactSessionContext(sessionId,'manual') 完整链路（等价 UI 触发）。
+      const sessionId = command.sessionId.trim()
+      const { window } = await resolveAndFocusHookWindow(sessionId, { waitBridgeReady: true })
+      typedIpc.renderer.send(window.webContents, IpcChannel.Chat_HookCompactSession, { sessionId })
+      return { dispatched: true, sessionId }
+    },
+    armHandoff: async (command) => {
+      const sessionId = command.sessionId.trim()
+      const { window } = await resolveAndFocusHookWindow(sessionId, { waitBridgeReady: true })
+      typedIpc.renderer.send(window.webContents, IpcChannel.Chat_HookArmHandoff, { sessionId })
+      return { dispatched: true, sessionId }
+    },
+    resolveHandoff: async (command) => {
+      const sessionId = command.sessionId.trim()
+      const { window } = await resolveAndFocusHookWindow(sessionId, { waitBridgeReady: true })
+      typedIpc.renderer.send(window.webContents, IpcChannel.Chat_HookResolveHandoff, {
+        sessionId,
+        approved: command.approved,
+      })
+      return { dispatched: true, sessionId, approved: command.approved }
+    },
+    resolveSessionId: async (rawSessionId) => chatService.resolveHookMemberSessionId(rawSessionId),
   })
 }
 
@@ -571,9 +609,8 @@ function getVelarHookTargetWindow(projectRoot?: string): Nullable<BrowserWindow>
   const normalizedProjectRoot = projectRoot?.trim()
   // 无 projectRoot（chat 会话）：优先主窗口（承载 chat + 全部 folder），
   // 别落到恰好排在前面的 standalone 工作台窗口——那里的 ChatProvider 被项目 scope 隔离。
-  if (!normalizedProjectRoot) return toNullable(
-      windows.find((window) => !isStandaloneWorkbenchWindow(window)) ?? windows[0]
-    )
+  if (!normalizedProjectRoot)
+    return toNullable(windows.find((window) => !isStandaloneWorkbenchWindow(window)) ?? windows[0])
 
   const matchingWorkbenchWindow = windows.find((window) => {
     const rendererUrlText = window.webContents.getURL()
@@ -645,11 +682,5 @@ export function resolveVelarHookEndpointFilePath(): string {
   )
 }
 
-export type {
-  KnowledgeRuntime,
-  MemoryRuntime,
-  ServiceBundle,
-  SystemRuntime,
-  WorkspaceRuntime,
-}
+export type { KnowledgeRuntime, MemoryRuntime, ServiceBundle, SystemRuntime, WorkspaceRuntime }
 export { MainComposition }

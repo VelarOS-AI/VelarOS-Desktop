@@ -869,6 +869,7 @@ class ChatService {
       turnCount: turns.length,
       // turnContexts 若未随会话落盘则为空——此时需调试面板/round-trip，hook 会如实返回 0。
       turns: turns.slice(-limit).map((turn) => project(turn)),
+      context: projectHookSessionContextState(session),
     }
   }
 
@@ -1212,6 +1213,47 @@ function fullHookDebugTurn(turn: unknown): Record<string, unknown> {
     controlPlaneLedger: record.controlPlaneLedger,
     messages: record.messages,
     assistantResponse: record.assistantResponse,
+  }
+}
+
+/**
+ * 会话级上下文治理投影（压缩/转交可观测性）：contextViews 每代压缩的前后 token、
+ * runtime 的 contextCompaction/handoffSuggestion 状态机、usageTelemetry 供应方真值 token、
+ * trace 里的 context-compaction 事件。全部是已落盘字段的只读摘要，供 headless 压测断言
+ * ——不加这层投影，外部只能靠截图/间接 marker 猜「有没有压缩过」。
+ */
+function projectHookSessionContextState(session: Record<string, unknown>): Record<string, unknown> {
+  const runtime = isPlainObject(session.runtime) ? (session.runtime as Record<string, unknown>) : {}
+  const viewStore = isPlainObject(session.contextViewStore)
+    ? (session.contextViewStore as Record<string, unknown>)
+    : {}
+  const views = isArray(viewStore.views) ? viewStore.views : []
+  const trace = isArray(session.trace) ? session.trace : []
+  const usageTelemetry = isArray(runtime.usageTelemetry) ? runtime.usageTelemetry : []
+  return {
+    contextViews: views.map((view) => {
+      const record = isPlainObject(view) ? (view as Record<string, unknown>) : {}
+      return {
+        id: record.id,
+        trigger: record.trigger,
+        createdAt: record.createdAt,
+        coveredMessageCount: record.coveredMessageCount,
+        removedMessages: record.removedMessages,
+        passes: record.passes,
+        estimatedBefore: record.estimatedBefore,
+        estimatedAfter: record.estimatedAfter,
+        tokenStats: record.tokenStats,
+      }
+    }),
+    contextCompaction: runtime.contextCompaction,
+    lastContextCompactionAt: runtime.lastContextCompactionAt,
+    lastContextUsageEstimate: runtime.lastContextUsageEstimate,
+    handoffSuggestion: runtime.handoffSuggestion,
+    stickyDockItems: deepTruncateHookValue(runtime.stickyDockItems, 400),
+    usageTelemetry: usageTelemetry.slice(-12),
+    compactionTrace: trace
+      .filter((entry) => isPlainObject(entry) && (entry as Record<string, unknown>).kind === 'context-compaction')
+      .slice(-12),
   }
 }
 

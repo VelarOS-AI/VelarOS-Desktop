@@ -21,6 +21,12 @@ type AgentSkillKind = 'role' | 'capability'
  */
 interface AgentSkillDefinition extends AgentSkillDescriptor {
   markdown: string
+  /** 目录式技能（<id>/SKILL.md）的根目录；平铺单文件技能为空。 */
+  baseDir?: string
+  /** 目录式技能的捆绑资源相对路径清单（渐进披露第三层，tool_read skill:<id>/<路径> 按需读取）。 */
+  resourcePaths?: readonly string[]
+  /** 项目级技能的来源项目根：仅当会话活跃根等于它时可见（根级精筛）。 */
+  projectRoot?: string
   /** 用户可暂停技能；禁用后不参与列表、自动命中或 tool_read。 */
   enabled: boolean
   /** 技能类型：决定注入方式（role=全文常驻，capability=指针+按需）。与 sourceKind（来源）区分。 */
@@ -77,6 +83,11 @@ function createSkillDefinition(args: {
   workspaceSpaces?: readonly WorkspaceSpaceKind[]
   enabled?: boolean
   userVisible?: boolean
+  argumentHint?: LooseOptional<string>
+  baseDir?: LooseOptional<string>
+  resourcePaths?: readonly string[]
+  projectRoot?: LooseOptional<string>
+  allowedTools?: readonly string[]
 }): AgentSkillDefinition {
   return {
     id: args.id,
@@ -87,6 +98,11 @@ function createSkillDefinition(args: {
     roleIds: args.roleIds,
     priority: args.priority ?? 100,
     userVisible: args.userVisible ?? true,
+    ...(args.argumentHint?.trim() ? { argumentHint: args.argumentHint.trim() } : {}),
+    ...(args.baseDir?.trim() ? { baseDir: args.baseDir.trim() } : {}),
+    ...(args.resourcePaths?.length ? { resourcePaths: [...args.resourcePaths] } : {}),
+    ...(args.projectRoot?.trim() ? { projectRoot: args.projectRoot.trim() } : {}),
+    ...(args.allowedTools?.length ? { allowedTools: [...args.allowedTools] } : {}),
     enabled: args.enabled ?? true,
     markdown: args.markdown.trim(),
     skillKind: args.skillKind ?? 'capability',

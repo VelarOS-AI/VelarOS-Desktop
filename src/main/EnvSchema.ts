@@ -27,6 +27,7 @@ export function validateMainProcessEnv(): void {
     VELAROS_OLLAMA_BASE_URL: str({ default: '' }),
     VELAROS_OLLAMA_CHAT_MODEL: str({ default: '' }),
     VELAROS_OLLAMA_CONTEXT_WINDOW: str({ default: '' }),
+    VELAROS_CLOUD_URL: str({ default: '' }),
     // Token 估算引擎；详见 packages/core/src/utils/tokenizer.ts。
     // 实际读取在 @velaros/core 内 `process.env` 直读，这里仅做启动期类型/选项校验。
     VELAROS_TOKENIZER_ENGINE: str({ choices: ['heuristic', 'tiktoken'], default: 'heuristic' }),
@@ -63,6 +64,9 @@ export const env = {
   },
   get VELAROS_OLLAMA_CONTEXT_WINDOW(): string {
     return readStringEnv(process.env.VELAROS_OLLAMA_CONTEXT_WINDOW)
+  },
+  get VELAROS_CLOUD_URL(): string {
+    return readStringEnv(process.env.VELAROS_CLOUD_URL)
   },
 } as const
 

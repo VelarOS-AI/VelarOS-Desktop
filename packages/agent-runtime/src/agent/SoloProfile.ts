@@ -10,13 +10,33 @@ interface SoloProfileSkillRepository {
     roleId: AgentRoleId,
     selectedSkillIds?: string[],
     promptFeatures?: readonly ChatPromptFeatureId[],
-    workspaceSpace?: WorkspaceSpaceKind
+    workspaceSpace?: WorkspaceSpaceKind,
+    workspaceRoot?: Nullable<string>
   ): string
   listSkillsForRole(
     roleId: AgentRoleId,
     selectedSkillIds?: string[],
-    workspaceSpace?: WorkspaceSpaceKind
+    workspaceSpace?: WorkspaceSpaceKind,
+    workspaceRoot?: Nullable<string>
   ): AgentSkillDescriptor[]
+}
+
+
+/** 显式选中技能的 allowed-tools 并集；没有任何选中技能声明门控时返回 null（不限制）。 */
+function resolveSelectedSkillAllowedTools(
+  skillDescriptors: readonly AgentSkillDescriptor[],
+  selectedSkillIds: readonly string[] | undefined
+): Nullable<string[]> {
+  const selected = new Set((selectedSkillIds ?? []).map((id) => id.trim()).filter(Boolean))
+  if (selected.size === 0) return null
+  const union = new Set<string>()
+  let declared = false
+  for (const descriptor of skillDescriptors) {
+    if (!selected.has(descriptor.id) || !descriptor.allowedTools?.length) continue
+    declared = true
+    for (const toolName of descriptor.allowedTools) union.add(toolName)
+  }
+  return declared ? [...union] : null
 }
 
 class SoloProfile {
@@ -36,6 +56,8 @@ class SoloProfile {
     selectedSkillIds?: string[]
     promptFeatures?: readonly ChatPromptFeatureId[]
     activeWorkspaceSpace?: WorkspaceSpaceKind
+    /** 当前会话活跃项目根；项目级技能按它做根级精筛。 */
+    activeWorkspaceRoot?: Nullable<string>
     /** 当前 surface 可在执行中切换空间；allow-list 不能冻结在初始空间。 */
     allowRuntimeWorkspaceSwitching?: boolean
     /** 当前 surface 必须从模型和发现面移除的工具。 */
@@ -58,7 +80,14 @@ class SoloProfile {
       'solo-agent',
       options.selectedSkillIds,
       options.promptFeatures,
-      options.activeWorkspaceSpace
+      options.activeWorkspaceSpace,
+      options.activeWorkspaceRoot
+    )
+    const skillDescriptors = this.skillRepository.listSkillsForRole(
+      'solo-agent',
+      options.selectedSkillIds,
+      options.activeWorkspaceSpace,
+      options.activeWorkspaceRoot
     )
     const contract: AgentRoleDefinition = {
       id: 'solo-agent',
@@ -100,10 +129,10 @@ class SoloProfile {
       description: contract.description,
       workflowType: contract.workflowTypes[0],
       skillMarkdown: contract.skillMarkdown,
-      skillDescriptors: this.skillRepository.listSkillsForRole(
-        contract.id,
-        options.selectedSkillIds,
-        options.activeWorkspaceSpace
+      skillDescriptors,
+      selectedSkillAllowedTools: resolveSelectedSkillAllowedTools(
+        skillDescriptors,
+        options.selectedSkillIds
       ),
       activeWorkspaceSpace: options.activeWorkspaceSpace,
       enabledToolCategories,

@@ -54,6 +54,8 @@ interface AgentRoleResolution {
   activeWorkspaceSpace?: WorkspaceSpaceKind
   enabledToolCategories: ToolCategoryId[]
   allowedTools: string[]
+  /** 显式选中技能声明的工具门控并集；null = 本轮无技能门控。 */
+  selectedSkillAllowedTools: Nullable<string[]>
   usesCodingContext: boolean
   nextAllowedRoles: AgentRoleId[]
   routeNote: string

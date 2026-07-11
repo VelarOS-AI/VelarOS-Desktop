@@ -32,7 +32,10 @@ import type {
   ChatFolderRegistrySnapshot,
   ChatGetGoalLifecycleRequest,
   ChatGetGoalLifecycleResponse,
+  ChatHookArmHandoffEvent,
+  ChatHookCompactSessionEvent,
   ChatHookProvideGuidanceEvent,
+  ChatHookResolveHandoffEvent,
   ChatHookSendTaskEvent,
   ChatLoadOlderMessagesRequest,
   ChatLoadOlderMessagesResponse,
@@ -67,6 +70,11 @@ import type {
   ChatWorkspaceCrewSessionClearRequest,
   ChatWorkspaceCrewSessionReconcileRequest,
   CliConnectorCatalog,
+  CloudAccountBenefitsSnapshot,
+  CloudAccountSignInRequest,
+  CloudAccountSnapshot,
+  CloudFeedbackSubmission,
+  CloudRedeemCodeResult,
   CustomAgentMarketCatalog,
   CustomSubAgentDescriptor,
   ExecutionAbortSubAgentWorkerRequest,
@@ -268,6 +276,13 @@ export interface RendererIpcMethodTable {
   getLightOpenFiles: () => Promise<string[]>
   onLightOpenFile: (listener: (path: string) => void) => () => void
   onBackendLogNotification: (listener: (event: BackendLogNotificationEvent) => void) => () => void
+
+  signInCloudAccount: (request: CloudAccountSignInRequest) => Promise<Result<CloudAccountSnapshot>>
+  signOutCloudAccount: () => Promise<Result<void>>
+  getCloudAccountSnapshot: () => Promise<Result<CloudAccountSnapshot>>
+  getCloudAccountBenefits: () => Promise<Result<CloudAccountBenefitsSnapshot>>
+  redeemCloudAccountCode: (code: string) => Promise<Result<CloudRedeemCodeResult>>
+  submitCloudAccountFeedback: (input: CloudFeedbackSubmission) => Promise<Result<{ id: string }>>
 
   // Chat
   sendChat: (request: ChatSendRequest) => Promise<void>
@@ -474,6 +489,9 @@ export interface RendererIpcMethodTable {
   /** hook 桥订阅就绪上报：主进程等到该信号后才向本窗口投递 hook 任务事件。 */
   hookBridgeReady: () => Promise<void>
   onHookProvideGuidance: (cb: (event: ChatHookProvideGuidanceEvent) => void) => () => void
+  onHookCompactSession: (cb: (event: ChatHookCompactSessionEvent) => void) => () => void
+  onHookArmHandoff: (cb: (event: ChatHookArmHandoffEvent) => void) => () => void
+  onHookResolveHandoff: (cb: (event: ChatHookResolveHandoffEvent) => void) => () => void
   getChatStreamSnapshots: (request?: ChatStreamSnapshotRequest) => Promise<ChatStreamSnapshot[]>
   onBrowserSiteChanged: (cb: (event: SystemBrowserSiteChangedEvent) => void) => () => void
 
@@ -794,7 +812,16 @@ export interface RendererIpcApi {
     | 'getLightOpenFiles'
     | 'onLightOpenFile'
     | 'onBackendLogNotification'
-  >
+  > & {
+    account: RendererIpcMethodPick<
+      | 'signInCloudAccount'
+      | 'signOutCloudAccount'
+      | 'getCloudAccountSnapshot'
+      | 'getCloudAccountBenefits'
+      | 'redeemCloudAccountCode'
+      | 'submitCloudAccountFeedback'
+    >
+  }
   chat: RendererIpcMethodPick<
     | 'sendChat'
     | 'abortChat'
@@ -843,6 +870,9 @@ export interface RendererIpcApi {
     | 'onHookSendTask'
     | 'hookBridgeReady'
     | 'onHookProvideGuidance'
+    | 'onHookCompactSession'
+    | 'onHookArmHandoff'
+    | 'onHookResolveHandoff'
     | 'getChatStreamSnapshots'
     | 'onMemoryBackgroundJobFinished'
     | 'createMemoryFromChatQa'

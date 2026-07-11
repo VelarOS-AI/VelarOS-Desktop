@@ -52,6 +52,30 @@ export function events(query = {}) {
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
 /**
+ * 等会话最终回答真正落盘可读：wait_for_idle 只保证「内核空闲」，但渲染进程把流式回答
+ * 提交进会话 + 写盘是**紧随其后的异步动作**（主→渲染→磁盘有个小窗口，尤其高并发下）。
+ * hook 客户端在 idle 后立刻 get_transcript 可能抢在写盘前读到空/半截转录。任何靠 hook 驱动
+ * 的自动化（含自迭代闭环）都应轮询到最终回答可读为止，而非读一次。
+ *
+ * predicate(transcriptData) → true 视为已就绪。返回最后一次 transcript data（就绪或超时）。
+ */
+export async function waitForTranscript(
+  sessionId,
+  predicate,
+  { timeoutMs = 15_000, pollMs = 750, limit = 20 } = {}
+) {
+  const deadline = Date.now() + timeoutMs
+  let last = null
+  for (;;) {
+    const res = await command({ kind: 'get_transcript', sessionId, limit }).catch(() => null)
+    last = res?.data ?? null
+    if (last && predicate(last)) return last
+    if (Date.now() >= deadline) return last
+    await sleep(pollMs)
+  }
+}
+
+/**
  * 长轮询等目标会话空闲/待确认/待输入；auto-approve 时自动放行工具确认，直到真正空闲或超时。
  *
  * 竞态防护（关键）：send/start 之后内核短暂 running=false（agent 还没起跑），此时不能误判空闲。

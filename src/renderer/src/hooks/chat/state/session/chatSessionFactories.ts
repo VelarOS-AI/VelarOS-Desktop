@@ -100,6 +100,7 @@ export const createHandoffSuggestionState = (): ChatRuntimeState['handoffSuggest
   status: 'idle',
   compactionGenerations: 0,
   lastCompactionSourceCount: null,
+  lastCompactionAfterPercent: null,
   runwaySamples: [],
   snoozedAtGenerations: null,
   snoozedAtMessageCount: null,

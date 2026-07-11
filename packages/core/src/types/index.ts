@@ -28,7 +28,6 @@ import type {
 } from './execution'
 import type { VelarHookSendTaskConfig } from './hooks'
 import type { RunProfileSelectionId } from './runProfile'
-import type { ChatMessageTurnContext, ContextDeltaReceipt } from './turnContext'
 import type {
   MemorySaveCardBlock,
   ScheduledTaskProposalBlock,
@@ -49,12 +48,14 @@ import type {
   ToolSurfaceProfileId,
   UserActionCardBlock,
 } from './tool'
+import type { ChatMessageTurnContext, ContextDeltaReceipt } from './turnContext'
 import type { WorkspaceAutoApprovalNoticeBlock } from './workspace'
 
 export * from './agent'
 export * from './appResourcePlugin'
 export * from './chatRuntime'
 export * from './cliConnector'
+export * from './cloudAccount'
 export * from './codeIntelligence'
 export * from './execution'
 export * from './knowledge'
@@ -1313,6 +1314,22 @@ export interface ChatHookProvideGuidanceEvent {
   messageId: string
   message: string
   timestamp: number
+}
+
+/** hook compact_session：驱动 renderer 对目标会话执行一次真实的手动上下文压缩。 */
+export interface ChatHookCompactSessionEvent {
+  sessionId: string
+}
+
+/** hook arm_handoff：绕过降级判定，直接给目标会话布防转交建议卡（测试驱动）。 */
+export interface ChatHookArmHandoffEvent {
+  sessionId: string
+}
+
+/** hook resolve_handoff：程序化解析目标会话当前布防的转交建议卡（等价点击卡片按钮）。 */
+export interface ChatHookResolveHandoffEvent {
+  sessionId: string
+  approved: boolean
 }
 
 export type BackendLogNotificationLevel = 'warn' | 'error' | 'fatal'

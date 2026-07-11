@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+
 import type { ComputerSidecarManager } from '@velaros/computer-runtime'
 import { getToolSpaceCategoriesByScope } from '@velaros/core/constants/toolSpacePolicy'
 import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
@@ -102,6 +105,7 @@ interface BuildToolContextArgs {
     | 'sessionId'
     | 'locale'
     | 'selectedSkillIds'
+    | 'skillArguments'
     | 'sessionLineage'
     | 'developerContext'
     | 'agentSurfaceId'
@@ -359,6 +363,7 @@ class ToolContextBuilder {
     const browserSessionId = args.config.browserSessionId?.trim() || sessionId
     const locale = args.config.locale ?? 'zh-CN'
     const selectedSkillIds = args.config.selectedSkillIds ?? []
+    const skillArguments = args.config.skillArguments?.trim() ?? ''
     const developerContext = args.config.developerContext
     const agentSurfaceId = args.config.agentSurfaceId
     const planningMode = !!args.config.promptFeatures?.includes('plan')
@@ -648,19 +653,25 @@ class ToolContextBuilder {
         return args.roleState.getResolution().nextAllowedRoles
       },
     } satisfies ToolContext['role']
+    const getActiveWorkspaceRootForSkills = (): Nullable<string> =>
+      args.workspaceRootService.getActiveRootPath(sessionId)
     const skills = {
       listRoleSkills: () =>
         this.skillRepository?.listSkillsForRole(
           role.id,
           selectedSkillIds,
-          getActiveWorkspaceSpace()
+          getActiveWorkspaceSpace(),
+          getActiveWorkspaceRootForSkills()
         ) ?? [],
       readRoleSkill: (skillId: string) => {
+        // 目录式技能资源：skill:<id>/<相对路径>（渐进披露第三层）。
+        const [baseSkillId, ...resourceSegments] = skillId.split('/')
         const skill = this.skillRepository?.readSkillForRole(
           role.id,
-          skillId,
+          baseSkillId ?? skillId,
           selectedSkillIds,
-          getActiveWorkspaceSpace()
+          getActiveWorkspaceSpace(),
+          getActiveWorkspaceRootForSkills()
         )
         if (!skill) return null
 
@@ -669,12 +680,41 @@ class ToolContextBuilder {
           skillKind: _skillKind,
           autoInjectPromptFeatures: _autoInjectPromptFeatures,
           workspaceSpaces: _workspaceSpaces,
+          baseDir,
+          resourcePaths,
           ...descriptor
         } = skill
-        return {
-          descriptor,
-          markdown,
+
+        if (resourceSegments.length > 0) {
+          const resourcePath = resourceSegments.join('/')
+          // 只允许读取已枚举的资源（天然防目录穿越）。
+          if (!baseDir || !resourcePaths?.includes(resourcePath)) return null
+          try {
+            const resourceContent = readFileSync(join(baseDir, resourcePath), 'utf8')
+            return { descriptor: { ...descriptor, id: skillId }, markdown: resourceContent }
+          } catch {
+            return null
+          }
         }
+
+        // $ARGUMENTS 参数化：正文占位符替换为选中技能时的用户消息文本；
+        // 未选中/无参数时给出确定性的兜底指引，避免占位符原样漏给模型。
+        let servedMarkdown = markdown.includes('$ARGUMENTS')
+          ? markdown.replaceAll(
+              '$ARGUMENTS',
+              skillArguments || '（未提供显式参数，以用户本次请求原文为准）'
+            )
+          : markdown
+        // 目录式技能：正文末尾附捆绑资源清单，模型按需二跳读取。
+        if (resourcePaths?.length) {
+          servedMarkdown += [
+            '\n\n## 本技能的捆绑资源（按需读取，不要臆测内容）',
+            ...resourcePaths.map(
+              (rel) => `- tool_read({ ids: ["skill:${skill.id}/${rel}"], detail: "full" })`
+            ),
+          ].join('\n')
+        }
+        return { descriptor, markdown: servedMarkdown }
       },
       isSkillSelected: (skillId: string) => selectedSkillIds.includes(skillId.trim()),
     } satisfies ToolContext['skills']

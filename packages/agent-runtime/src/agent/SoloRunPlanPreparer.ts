@@ -101,6 +101,8 @@ interface PrepareSoloRunPlanForTurnInput<TContext extends SoloRunPlanToolContext
   history: ModelMessage[]
   configuredTools?: readonly string[]
   roleAllowedTools: readonly string[]
+  /** 显式选中技能声明的工具门控并集（allowed-tools）；null/空 = 不限制。 */
+  skillAllowedToolNames?: Nullable<readonly string[]>
   promptFeatures?: readonly ChatPromptFeatureId[]
   goalMode?: boolean
   roleRuntime: SoloRunPlanRoleRuntime
@@ -162,11 +164,25 @@ const ProposalModeAllowedNonInspectToolNames = new Set<string>([
   'wait_background_jobs',
   'cancel_background_job',
   'tool_replace',
+  // tool_read 是只读的技能/工具页读取入口：不带进来会把 runtime.available-skill-pages
+  // 索引段一起干掉（段的 when 依赖 tool_read 在场），提案轮次对技能完全失明。
+  'tool_read',
   'browser_navigate_page',
   'browser_wait_for_page',
   'browser_switch_page_target',
 ])
 const GoalModeRequiredToolNames = ['get_goal', 'create_goal', 'update_goal'] as const
+/**
+ * 技能工具门控（allowed-tools）轮次仍保留的交互必备工具：读技能正文/资源、追问与确认卡、
+ * 上下文自理。声明集之外全部收掉——显式选中即用户对工具面的明确授权边界。
+ */
+const SkillGateAlwaysKeptToolNames = new Set<string>([
+  'tool_read',
+  'ask_user',
+  'show_user_action_cards',
+  'recall_context',
+  'distill_context',
+])
 const GoalLifecycleToolNameSet = new Set<string>(GoalModeRequiredToolNames)
 
 /**
@@ -614,12 +630,17 @@ async function prepareSoloRunPlanForTurn<TContext extends SoloRunPlanToolContext
   const descriptorByName = new Map(
     runtimeToolCategories.flatMap((entry) => entry.tools.map((tool) => [tool.name, tool] as const))
   )
-  const allowedTools = proposalMode
-    ? runPlan.capabilities.residentToolNames.filter((toolName) => {
-        const role = descriptorByName.get(toolName)?.role
-        return role === 'inspect' || ProposalModeAllowedNonInspectToolNames.has(toolName)
-      })
-    : runPlan.capabilities.residentToolNames
+  const skillGate = input.skillAllowedToolNames?.length
+    ? new Set([...input.skillAllowedToolNames, ...SkillGateAlwaysKeptToolNames])
+    : null
+  const allowedTools = (
+    proposalMode
+      ? runPlan.capabilities.residentToolNames.filter((toolName) => {
+          const role = descriptorByName.get(toolName)?.role
+          return role === 'inspect' || ProposalModeAllowedNonInspectToolNames.has(toolName)
+        })
+      : runPlan.capabilities.residentToolNames
+  ).filter((toolName) => !skillGate || skillGate.has(toolName))
   const forcedToolChoice = toNullable(runPlan.capabilities.forcedToolChoice)
   const bootstrapToolChoice =
     forcedToolChoice && allowedTools.includes(forcedToolChoice.toolName)

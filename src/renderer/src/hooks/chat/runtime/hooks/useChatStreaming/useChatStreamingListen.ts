@@ -22,6 +22,8 @@ import type { ChatStreamPacerApi } from './useChatStreamPacer'
 interface UseChatStreamingListenOptions {
   registry: ChatStreamingSessionRegistry
   pacer: ChatStreamPacerApi
+  /** 回放某会话积压的流日志（drain pending → 应用 → 提交 + 收尾）。终止后台会话时用。 */
+  replayPendingLog: (sessionId: string) => void
 }
 
 /**
@@ -33,6 +35,7 @@ const DeferredTerminalGraceMs = 1_500
 export function useChatStreamingListen({
   registry,
   pacer,
+  replayPendingLog,
 }: UseChatStreamingListenOptions): void {
   const {
     isSessionActiveInAnySurface,
@@ -53,6 +56,10 @@ export function useChatStreamingListen({
     if (!isSessionActiveInAnySurface(sourceSessionId)) {
       if (!consumer.acceptAppliedSequence(sequence)) return
       consumer.enqueuePendingEvent(sequence ?? 0, event)
+      // 后台会话（当前没有任何 surface 在看）跑完时，仍须把最终回答提交进会话并落盘：
+      // 否则积压的流日志只会在下次切到该会话时才回放，headless / 并发会话的答案会永久丢失
+      // （只临时驻留在主进程 2 分钟 TTL 的快照里）。终止事件到达即 drain + 回放，就地收尾。
+      if (isTerminalStreamEvent(event)) replayPendingLog(sourceSessionId)
       return
     }
 
@@ -129,6 +136,8 @@ export function useChatStreamingListen({
     if (!isSessionActiveInAnySurface(sourceSessionId)) {
       if (!consumer.acceptAppliedSequence(sequence)) return
       consumer.enqueuePendingDelta(sequence ?? 0, text)
+      // 后台会话的尾部 delta 若补齐了此前提前到达、被暂缓的终止事件缺口，立即收尾落盘。
+      flushDeferredTerminalIfReady(streamScopeId, consumer)
       return
     }
 
@@ -167,8 +176,8 @@ export function useChatStreamingListen({
 
     // 终止事件（end/done）抢先于尾部 delta 到达时（两条 IPC 通道抖动），暂缓收尾，
     // 等缺口 delta 补齐或 grace 超时再重放；否则尾部 delta 会被当作非 streaming 迟到输入丢弃。
+    // 前台/后台会话一视同仁：后台会话同样要在缺口补齐后才 drain 回放，避免截断最终回答。
     if (
-      isSessionActiveInAnySurface(sourceSessionId) &&
       isTerminalStreamEvent(event) &&
       !consumer.wasUserAborted &&
       consumer.hasSequenceGapBefore(sequence)

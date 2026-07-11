@@ -55,6 +55,8 @@ class AgentRoleEngine {
         options.selectedSkillIds,
         options.activeWorkspaceSpace
       ),
+      // 多角色路径暂不接技能工具门控（主 surface 全走 solo-agent）。
+      selectedSkillAllowedTools: null,
       activeWorkspaceSpace: options.activeWorkspaceSpace,
       enabledToolCategories,
       allowedTools,

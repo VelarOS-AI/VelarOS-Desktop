@@ -185,8 +185,11 @@ export function updateChatSession(
     const sessions = prev.chat.sessions.map((session) => {
       if (session.id !== sessionId) return session
 
+      const updated = updater(session)
+      if (updated === session) return session
+
       didUpdate = true
-      return updater(session)
+      return updated
     })
 
     if (didUpdate)

@@ -22,6 +22,7 @@ import {
 } from '@components/chat/conversation/models/messageBubbleToolModel'
 import type { ToolCallBlock } from '@components/debug/toolRenders/ToolCallBlock'
 import { useDisclosurePresence } from '@hooks/ui/useDisclosurePresence'
+import { useTimerScope } from '@hooks/ui/useTimerScope'
 import { AutoScrollSuspendEventName } from '@utils/dom/scrollBehavior.utils'
 import { StyleUtils } from '@utils/style/style.utils'
 import { inferToolLeadingKind } from '@utils/tool/inferToolLeadingKind'
@@ -72,6 +73,18 @@ function isToolActivityRendererLoaded(): boolean {
   return toolCallBlockModuleLoaded
 }
 
+export function shouldInitiallyExpandToolActivityDisclosure({
+  autoCollapseOnMount,
+  defaultExpanded,
+  shouldKeepExpanded,
+}: {
+  autoCollapseOnMount: boolean
+  defaultExpanded: boolean
+  shouldKeepExpanded: boolean
+}): boolean {
+  return autoCollapseOnMount || defaultExpanded || shouldKeepExpanded
+}
+
 const LazyToolCallBlock = lazy(async () =>
   loadToolCallBlockModule().then((module) => ({
     default: module.ToolCallBlock,
@@ -99,16 +112,22 @@ export function ToolActivityDisclosure({
   const activityBlocks = blocks ?? EmptyToolActivityBlocks
   const hasRunningTool = isRunning ?? activityBlocks.some((block) => block.isRunning)
   const shouldKeepExpanded = keepExpanded || hasRunningTool
-  // autoCollapseOnMount（刚结束流式的「已处理」组）不再参与初始展开：否则会先挂载成展开再收起，
-  // 视觉上就是「思考结束工具又自己展开了一下」。直接初始折叠，无闪烁。
-  const shouldInitiallyExpand = defaultExpanded || shouldKeepExpanded
+  const shouldAutoCollapseAfterMountRef = useRef(autoCollapseOnMount && !shouldKeepExpanded)
+  const shouldAutoCollapseAfterMount = shouldAutoCollapseAfterMountRef.current
+  // 刚结束流式的「已处理」组会以新容器挂载。先继承展开态，待浏览器至少绘制一帧后再
+  // 切到折叠态，CSS 才有真实的起止状态可用于播放收起动画。
+  const shouldInitiallyExpand = shouldInitiallyExpandToolActivityDisclosure({
+    autoCollapseOnMount: shouldAutoCollapseAfterMount,
+    defaultExpanded,
+    shouldKeepExpanded,
+  })
   const [expanded, setExpanded] = useState(shouldInitiallyExpand)
   const [contentRequested, setContentRequested] = useState(shouldInitiallyExpand)
   const [contentLoadPending, setContentLoadPending] = useState(false)
   const mountedRef = useRef(true)
   const lastHasRunningToolRef = useRef(hasRunningTool)
   const lastShouldKeepExpandedRef = useRef(shouldKeepExpanded)
-  const hasAutoCollapsedOnMountRef = useRef(false)
+  const timers = useTimerScope('ToolActivityDisclosure')
   const { mounted: isMounted, visible: isVisible } = useDisclosurePresence(expanded)
   const lazyChildren = isFunction(children) ? (children as () => ReactNode) : null
   const eagerChildren: ReactNode = lazyChildren ? null : (children as ReactNode)
@@ -150,11 +169,27 @@ export function ToolActivityDisclosure({
   }, [contentRequested, expanded, hasRunningTool, shouldKeepExpanded])
 
   useEffect(() => {
-    if (autoCollapseOnMount && !hasAutoCollapsedOnMountRef.current) {
-      hasAutoCollapsedOnMountRef.current = true
-      setExpanded(false)
+    if (!shouldAutoCollapseAfterMount) return
+
+    let collapseFrame: ReturnType<typeof timers.nextFrame> | undefined
+    const paintedExpandedFrame = timers.nextFrame(
+      () => {
+        collapseFrame = timers.nextFrame(
+          () => {
+            collapseFrame = undefined
+            setExpanded(false)
+          },
+          { label: 'collapse processed tool activity' }
+        )
+      },
+      { label: 'paint expanded processed tool activity' }
+    )
+
+    return () => {
+      paintedExpandedFrame.cancel()
+      collapseFrame?.cancel()
     }
-  }, [autoCollapseOnMount])
+  }, [shouldAutoCollapseAfterMount, timers])
 
   useEffect(() => {
     if (contentRequested && contentIsLazy) {
@@ -222,11 +257,7 @@ export function ToolActivityDisclosure({
       >
         {hasRunningTool && <span className={styles.runningStatusDot} aria-hidden="true" />}
         {shouldShowContentSpinner && (
-          <SpinnerGapIcon
-            size={12}
-            className={styles.toolActivityLoadingIcon}
-            aria-hidden="true"
-          />
+          <SpinnerGapIcon size={12} className={styles.toolActivityLoadingIcon} aria-hidden="true" />
         )}
         <span className={styles.toolActivityLabel}>{displayLabel}</span>
         <CaretRightIcon
@@ -325,7 +356,8 @@ function MergedToolCallRowInner({
   appendTitlePart(`×${count}`)
   const planUpdateIndex = planUpdateIndexByToolCallId?.get(group.representative.toolCallId)
 
-  if (count <= 1) return (
+  if (count <= 1)
+    return (
       <div className={styles.toolGroupRow}>
         <Suspense fallback={null}>
           <LazyToolCallBlock
@@ -360,13 +392,14 @@ function MergedToolCallRowInner({
           statusLabel: statusLabel ?? `×${count}`,
           statusTitle: statusLabel ?? `×${count}`,
           actionLayout: optionalWhenLazy(commandCopyValue, () => 'overlay'),
-          action: optionalWhen(commandCopyValue, ((
+          action: optionalWhen(
+            commandCopyValue,
             <CopyButton
               value={toOptional(commandCopyValue) ?? ''}
               label={t('chat.commandCopy')}
               copiedLabel={t('chat.codeBlockCopied')}
             />
-          ))),
+          ),
         },
       ]}
     />

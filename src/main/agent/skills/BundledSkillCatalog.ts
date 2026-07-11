@@ -5,11 +5,17 @@ import { browserWorkspaceOperatorSkillMarkdown } from './bundled/browserWorkspac
 import { bugReproDebuggerSkillMarkdown } from './bundled/bugReproDebugger'
 import { computerUseOperatorSkillMarkdown } from './bundled/computerUseOperator'
 import { findSkillsSkillMarkdown } from './bundled/findSkills'
+import { longJobBackgroundSkillMarkdown } from './bundled/longJobBackground'
 import { officeArtifactOperatorSkillMarkdown } from './bundled/officeArtifactOperator'
+import { parallelResearchSkillMarkdown } from './bundled/parallelResearch'
+import { projectOnboardingSkillMarkdown } from './bundled/projectOnboarding'
+import { safeRefactorSkillMarkdown } from './bundled/safeRefactor'
 import { scheduledTaskCreatorSkillMarkdown } from './bundled/scheduledTaskCreator'
 import { scheduledTaskManagerSkillMarkdown } from './bundled/scheduledTaskManager'
 import { skillVetterSkillMarkdown } from './bundled/skillVetter'
+import { taskMemoryDistillSkillMarkdown } from './bundled/taskMemoryDistill'
 import { toolCapabilityRouterSkillMarkdown } from './bundled/toolCapabilityRouter'
+import { webDataHarvestSkillMarkdown } from './bundled/webDataHarvest'
 import { widgetVisualOutputSkillMarkdown } from './bundled/widgetVisualOutput'
 import { workspaceChangePlannerSkillMarkdown } from './bundled/workspaceChangePlanner'
 
@@ -121,6 +127,46 @@ const BundledSkillCatalog: readonly BundledSkillCatalogEntry[] = [
     id: 'project-workspace-changes',
     version: '1.0.0',
     content: workspaceChangePlannerSkillMarkdown,
+    systemKind: 'optional-enhancement',
+    workspaceSpaces: [WorkspaceSpaceKind.Project],
+  },
+  // ── 任务型技能（playbook）：与上面"工具用法说明"型不同，是面向具体任务的操作手册 ──
+  {
+    id: 'parallel-research',
+    version: '1.0.0',
+    content: parallelResearchSkillMarkdown,
+    systemKind: 'optional-enhancement',
+  },
+  {
+    id: 'long-job-background',
+    version: '1.0.0',
+    content: longJobBackgroundSkillMarkdown,
+    systemKind: 'optional-enhancement',
+  },
+  {
+    id: 'task-memory-distill',
+    version: '1.0.0',
+    content: taskMemoryDistillSkillMarkdown,
+    systemKind: 'optional-enhancement',
+  },
+  {
+    id: 'web-data-harvest',
+    version: '1.0.0',
+    content: webDataHarvestSkillMarkdown,
+    systemKind: 'optional-enhancement',
+    workspaceSpaces: [WorkspaceSpaceKind.Browser],
+  },
+  {
+    id: 'project-onboarding',
+    version: '1.0.0',
+    content: projectOnboardingSkillMarkdown,
+    systemKind: 'optional-enhancement',
+    workspaceSpaces: [WorkspaceSpaceKind.Project],
+  },
+  {
+    id: 'safe-refactor',
+    version: '1.0.0',
+    content: safeRefactorSkillMarkdown,
     systemKind: 'optional-enhancement',
     workspaceSpaces: [WorkspaceSpaceKind.Project],
   },

@@ -91,6 +91,7 @@ export function useChatStreaming({
   useChatStreamingListen({
     registry,
     pacer,
+    replayPendingLog: applicators.flushSessionCache,
   })
 
   const {

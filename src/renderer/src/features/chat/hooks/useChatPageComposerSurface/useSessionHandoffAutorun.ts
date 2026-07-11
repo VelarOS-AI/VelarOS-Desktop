@@ -2,12 +2,21 @@
  * 会话转交种子的消费端：新会话成为当前会话且空闲时，认领本会话的转交种子（续跑简报），
  * autorun 则自动提交、否则仅回填到输入框。是 useChatHandoffSuggestion 批准分支的对端。
  *
+ * 认领时机有两个，缺一不可：
+ *  1. effect（挂载/会话切换/空闲态变化）——覆盖「先写种子、后进入会话」的常规顺序；
+ *  2. 种子写入广播（SessionHandoffSeedWrittenEventName）——覆盖「会话已激活、effect 已跑过、
+ *     种子才落地」的真实时序（approveHandoff 里 addWorkspaceToFolder 先激活后 resolve，
+ *     种子写在 resolve 之后；没有广播则 deps 不变、effect 永不重查，种子搁浅到 TTL 过期）。
+ *
  * 提交失败（会话尚未就绪等）自动回退为回填，避免简报丢失。
  */
 import { useEffect, useRef } from 'react'
 
-import { takeSessionHandoffSeed } from '@hooks/chat/runtime/hooks/useChat/sessionHandoffStore'
-import { useMemoizedFn } from '@hooks/generic'
+import {
+  SessionHandoffSeedWrittenEventName,
+  takeSessionHandoffSeed,
+} from '@hooks/chat/runtime/hooks/useChat/sessionHandoffStore'
+import { useEventListener, useMemoizedFn } from '@hooks/generic'
 
 const log = Log.tag('use-session-handoff-autorun')
 
@@ -30,7 +39,7 @@ export function useSessionHandoffAutorun({
   const submitPromptLatest = useMemoizedFn(submitPrompt)
   const prefillPromptLatest = useMemoizedFn(prefillPrompt)
 
-  useEffect(() => {
+  const claimSeed = useMemoizedFn((): void => {
     if (!sessionId || !canAutorun) return
     if (consumedSessionIdsRef.current.has(sessionId)) return
 
@@ -55,5 +64,11 @@ export function useSessionHandoffAutorun({
         })
         prefillPromptLatest(seed.prompt)
       })
-  }, [canAutorun, prefillPromptLatest, sessionId, submitPromptLatest])
+  })
+
+  useEffect(() => {
+    claimSeed()
+  }, [canAutorun, claimSeed, sessionId])
+
+  useEventListener(SessionHandoffSeedWrittenEventName, () => claimSeed())
 }

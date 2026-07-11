@@ -171,6 +171,9 @@ export function useChatContextCompaction({
               view.sourceMessageCount
             ),
             lastCompactionSourceCount: view.sourceMessageCount,
+            lastCompactionAfterPercent: isNumber(view.estimatedAfter?.percent)
+              ? view.estimatedAfter.percent
+              : previousHandoff.lastCompactionAfterPercent,
             updatedAt: finishedAt,
           }
           const nextSession: ChatSession = {

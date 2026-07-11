@@ -35,7 +35,10 @@ import type {
   ChatFolderRegistrySnapshot,
   ChatGetGoalLifecycleRequest,
   ChatGetGoalLifecycleResponse,
+  ChatHookArmHandoffEvent,
+  ChatHookCompactSessionEvent,
   ChatHookProvideGuidanceEvent,
+  ChatHookResolveHandoffEvent,
   ChatHookSendTaskEvent,
   ChatLoadOlderMessagesRequest,
   ChatLoadOlderMessagesResponse,
@@ -72,6 +75,12 @@ import type {
   ChatWorkspaceCrewSessionClearRequest,
   ChatWorkspaceCrewSessionReconcileRequest,
   CliConnectorCatalog,
+  CloudAccountBenefitsSnapshot,
+  CloudAccountRedeemRequest,
+  CloudAccountSignInRequest,
+  CloudAccountSnapshot,
+  CloudFeedbackSubmission,
+  CloudRedeemCodeResult,
   CustomAgentMarketCatalog,
   CustomSubAgentDescriptor,
   ExecutionAbortSubAgentWorkerRequest,
@@ -330,11 +339,24 @@ export type IpcRequestContracts = {
     AppOpenWorkbenchWindowRequest | undefined,
     void
   >
-  [IpcChannel.App_OpenFileHistoryWindow]: IpcRequestContract<
-    AppOpenFileHistoryWindowRequest,
-    void
-  >
+  [IpcChannel.App_OpenFileHistoryWindow]: IpcRequestContract<AppOpenFileHistoryWindowRequest, void>
   [IpcChannel.App_GetLightOpenFiles]: IpcRequestContract<void, string[]>
+
+  [IpcChannel.Account_SignIn]: IpcRequestContract<
+    CloudAccountSignInRequest,
+    Result<CloudAccountSnapshot>
+  >
+  [IpcChannel.Account_SignOut]: IpcRequestContract<void, Result<void>>
+  [IpcChannel.Account_GetSnapshot]: IpcRequestContract<void, Result<CloudAccountSnapshot>>
+  [IpcChannel.Account_GetBenefits]: IpcRequestContract<void, Result<CloudAccountBenefitsSnapshot>>
+  [IpcChannel.Account_RedeemCode]: IpcRequestContract<
+    CloudAccountRedeemRequest,
+    Result<CloudRedeemCodeResult>
+  >
+  [IpcChannel.Account_SubmitFeedback]: IpcRequestContract<
+    CloudFeedbackSubmission,
+    Result<{ id: string }>
+  >
 
   [IpcChannel.Chat_Send]: IpcRequestContract<ChatSendRequest, void>
   [IpcChannel.Chat_HookBridgeReady]: IpcRequestContract<void, void>
@@ -1019,6 +1041,9 @@ export type IpcEventContracts = {
   [IpcChannel.Chat_StreamEvent]: IpcEventContract<ChatStreamEventEnvelope>
   [IpcChannel.Chat_HookSendTask]: IpcEventContract<ChatHookSendTaskEvent>
   [IpcChannel.Chat_HookProvideGuidance]: IpcEventContract<ChatHookProvideGuidanceEvent>
+  [IpcChannel.Chat_HookCompactSession]: IpcEventContract<ChatHookCompactSessionEvent>
+  [IpcChannel.Chat_HookArmHandoff]: IpcEventContract<ChatHookArmHandoffEvent>
+  [IpcChannel.Chat_HookResolveHandoff]: IpcEventContract<ChatHookResolveHandoffEvent>
   [IpcChannel.Chat_WorkspaceCrewDebugSnapshotChanged]: IpcEventContract<ChatWorkspaceCrewDebugSnapshotChangedEvent>
   [IpcChannel.Chat_TurnContextChanged]: IpcEventContract<ChatTurnContextChangedEvent>
   [IpcChannel.Memory_BackgroundJobFinished]: IpcEventContract<MemoryBackgroundJobFinishedEvent>

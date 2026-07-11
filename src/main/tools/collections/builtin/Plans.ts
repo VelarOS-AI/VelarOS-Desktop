@@ -19,15 +19,6 @@ export interface UserPlanStep {
   status: UserPlanStatus
 }
 
-export type PlanStepEvidenceKind = 'verification' | 'command' | 'diff' | 'files' | 'manual'
-
-export interface PlanStepEvidenceClaim {
-  kind: PlanStepEvidenceKind
-  summary: string
-  command?: string
-  paths?: string[]
-}
-
 type PlanStepRef = string | number
 
 /** 对模型开放的计划步骤状态，收窄为用户能理解的几种状态。 */
@@ -51,8 +42,6 @@ export type UpdatePlanInput = {
   plan?: UserPlanStep[]
   /** 标记当前计划中的一个或多个步骤已完成；传步骤 id、标题或 1-based 序号。 */
   complete_step?: PlanStepRef | PlanStepRef[]
-  /** 完成步骤时声明的证据；verification/command/diff/files 会匹配 host evidence。 */
-  evidence?: PlanStepEvidenceClaim[]
 }
 
 interface PlanStepCompletionResult {
@@ -173,28 +162,6 @@ function completeSinglePlanStep(
     ),
   }
 }
-
-export function assertNoUnsignedPlanStepCompletions(
-  previousPlan: readonly UserPlanStep[],
-  nextPlan: readonly UserPlanStep[]
-): void {
-  const unsignedCompletedSteps = nextPlan.filter((nextStep, index) => {
-    if (nextStep.status !== 'completed') return false
-    const previousStep = findPreviousPlanStep(previousPlan, nextStep, index)
-    return previousStep?.status !== 'completed'
-  })
-  if (unsignedCompletedSteps.isEmpty) return
-
-  const labels = unsignedCompletedSteps
-    .slice(0, 4)
-    .map((step) => step.id || step.step)
-    .join(', ')
-  throw new AppError(
-    'VALIDATION',
-    `Full plan updates cannot newly complete execution plan steps without complete_step. Use complete_step first for: ${labels}.`
-  )
-}
-
 export function formatActivePlanContent(
   explanation: Nullable<string>,
   plan: ExecutionTaskPlanStep[]
@@ -257,24 +224,6 @@ function validPlanStepIndex(steps: readonly UserPlanStep[], oneBased: number): n
   if (!Number.isInteger(oneBased) || oneBased < 1 || oneBased > steps.length) return -1
   return oneBased - 1
 }
-
-function findPreviousPlanStep(
-  previousPlan: readonly UserPlanStep[],
-  nextStep: UserPlanStep,
-  index: number
-): Nullable<UserPlanStep> {
-  if (nextStep.id) {
-    const byId = previousPlan.find((step) => step.id === nextStep.id)
-    if (byId) return byId
-  }
-
-  const normalizedTitle = normalizePlanStepText(nextStep.step)
-  const byTitle = previousPlan.find((step) => normalizePlanStepText(step.step) === normalizedTitle)
-  if (byTitle) return byTitle
-
-  return toNullable(previousPlan[index])
-}
-
 function normalizePlanStepText(text: string): string {
   return text
     .normalize('NFKC')

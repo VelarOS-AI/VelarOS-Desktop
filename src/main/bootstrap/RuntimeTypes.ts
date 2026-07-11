@@ -13,6 +13,7 @@ import type {
   MemoryVectors,
 } from '@velaros/memory'
 
+import type { CloudAccountService } from '../account/CloudAccountService'
 import type { RunContext } from '../agent/context/RunContext'
 import type { ToolContextBuilder } from '../agent/context/ToolContext'
 import type { CustomAgentFileStore } from '../agent/custom-agents/CustomAgentFileStore'
@@ -45,14 +46,13 @@ import type {
   WorkspaceKernelRegistry,
   WorkspaceRootService,
 } from '../workspace/domain'
-import type {
-  WorkspaceSandboxService,
-  WorkspaceWritebackCoordinator,
-} from '../workspace/sandbox'
+import type { WorkspaceSandboxService, WorkspaceWritebackCoordinator } from '../workspace/sandbox'
 import type { WorkbenchService } from '../workspace/workbench/Service'
 
 /** IPC 层最终会使用的应用服务集合。 */
 interface ServiceBundle {
+  /** VelarOS Cloud 登录、授权、兑换与反馈。 */
+  cloudAccountService: CloudAccountService
   /** 配置读写与运行时配置快照。 */
   configService: ConfigService
   /** 聊天入口服务，负责把 renderer 请求交给执行协调器。 */
