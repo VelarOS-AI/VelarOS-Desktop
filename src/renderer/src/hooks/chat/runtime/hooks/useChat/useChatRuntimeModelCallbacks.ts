@@ -8,6 +8,7 @@ import {
 
 import { updateChatSession } from '@hooks/chat/runtime/models/chatStore'
 import { type ChatSession } from '@hooks/chat/runtime/models/chatTypes'
+import { recordPendingDisabledPromptFeatures } from '@hooks/chat/runtime/models/pendingDisabledPromptFeatures'
 import { useMemoizedFn } from '@hooks/generic'
 
 import { PromptFeaturesDisabledEventName, PromptFeaturesEnabledEventName } from './pure'
@@ -96,6 +97,9 @@ export function useChatRuntimeModelSyncCallbacks(params: {
     (features: ChatPromptFeatureId[], sessionId: string): void => {
       if (features.isEmpty) return
 
+      // 双通道:window 事件只对当前活跃会话生效(桥按 sessionId 过滤);待办账本兜住
+      // 非活跃会话(后台批准提案),用户切回时由 composer surface 消费并剥除草稿 feature。
+      recordPendingDisabledPromptFeatures(sessionId, features)
       window.dispatchEvent(
         new CustomEvent(PromptFeaturesDisabledEventName, {
           detail: {

@@ -152,7 +152,16 @@ class ExecutionInteractionFacade {
       throw new AppError('VALIDATION', '确认卡片已过期，请忽略这组旧卡片。')
     }
 
-    return this.resolveConfirmation(execution.id, request.approved, request.rejectionMessage)
+    // 卡结果必须进 decision.message:读卡结果决定语义的工具(如 proposal_review 要求
+    // actionKind==='acknowledge' 才算批准)靠 readActionCardResults(decision.message) 解析。
+    // UI 自己把同一份 JSON 借道 rejectionMessage 传输;这里以结构化字段为真源统一序列化,
+    // headless 调用方(hook resolve_confirmation 带 cardResults)不必知道借道约定——
+    // 否则校验通过后卡结果被丢,approve 也会被这类工具判成退回。
+    const message = !resultCardIds.isEmpty
+      ? JSON.stringify({ userActionCardResults: request.userActionCardResults })
+      : request.rejectionMessage
+
+    return this.resolveConfirmation(execution.id, request.approved, message)
   }
 
   /** 按 sourceSessionId 查找处于指定 status 的 execution（优先 active guard）。 */

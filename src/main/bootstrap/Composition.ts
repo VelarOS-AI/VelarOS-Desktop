@@ -8,6 +8,7 @@ import { BrowserWindow, Notification, shell } from 'electron'
 import { AgentPermissionPolicy, ChatMessageHelper } from '@velaros/agent-runtime'
 import { appResourceRuntime } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
+import type { UserActionCardResult } from '@velaros/core/types'
 import { onTurnContextAppend } from '@velaros/core/utils/TurnContextLedger'
 import { IpcChannel } from '@velaros/ipc'
 
@@ -540,14 +541,34 @@ function createVelarHookCommandGateway(
       }),
     resolveConfirmation: async (command) => {
       // 复用前端「批准/拒绝」确认卡的同一条后端路径，让 hook 能 headless 放行工具确认流。
+      // cardResults 等价前端点卡片动作按钮:proposal_review/scheduled-task 等「读卡结果
+      // 决定语义」的工具,只有 approved 布尔会被判成退回(actionKind 缺失)。
+      const allowedActionKinds = new Set([
+        'acknowledge',
+        'reject',
+        'submit_input',
+        'submit_form',
+        'enable_prompt_features',
+      ])
+      const userActionCardResults = (command.cardResults ?? [])
+        .filter((entry) => allowedActionKinds.has(entry.actionKind))
+        .map((entry) => ({
+          cardId: entry.cardId,
+          actionKind: entry.actionKind as UserActionCardResult['actionKind'],
+          approved: entry.approved,
+          message: toOptional(normalizeHookText(entry.message)),
+          values: entry.values,
+        }))
       await chatService.handleResolveConfirmation({
         sessionId: command.sessionId.trim(),
         approved: command.approved,
         rejectionMessage: toOptional(normalizeHookText(command.rejectionMessage)),
+        userActionCardResults: userActionCardResults.length ? userActionCardResults : undefined,
       })
       return {
         resolved: true,
         approved: command.approved,
+        cardResultCount: userActionCardResults.length,
       }
     },
     getRuntimeStatus: async (command) => {

@@ -195,6 +195,20 @@ export interface VelarHookResolveConfirmationCommand extends VelarHookBaseComman
   approved: boolean
   /** 拒绝时给模型的说明（可选）。 */
   rejectionMessage?: string
+  /**
+   * 内嵌 user-action-card 的点选结果(可选),等价前端点卡片上的具体动作按钮。
+   * 只传 approved 对「读卡结果决定语义」的工具不够——如 proposal_review 要求
+   * actionKind==='acknowledge' 才算批准、scheduled-task 提案卡点确认才建任务;
+   * headless 驱动(自驱测试/无人值守)不带该字段时这类卡会被判为退回。
+   */
+  cardResults?: Array<{
+    cardId: string
+    /** 卡片动作 kind,如 'acknowledge' / 'reject'。 */
+    actionKind: string
+    approved: boolean
+    message?: string
+    values?: Record<string, string | number | boolean | string[]>
+  }>
 }
 
 /** 查询会话实时运行态（running / 待确认 / 待输入 / 排队 / 后台 job），用于实时观测与自动放行决策。 */

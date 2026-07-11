@@ -298,8 +298,34 @@ class ChatService {
   }): Promise<Record<string, unknown>> {
     const resolved = await this.resolveHookMemberSessionId(payload.sessionId)
     const status = await this.kernelSessionBridge.runtimeStatus(resolved.sessionId)
+    // 待确认时附上确认详情(消息+内嵌卡片的 id/标题/动作 kind):headless 驱动要带
+    // cardResults 批准「读卡结果决定语义」的卡(proposal_review 等),没有真实 cardId
+    // 就只能瞎猜并被「卡片已过期」校验拒绝。只投影轻量字段,避免状态轮询payload膨胀。
+    let pendingConfirmation: Record<string, unknown> | undefined
+    if (status.hasPendingConfirmation) {
+      const interaction = await this.kernelSessionBridge.pendingInteraction(
+        resolved.sessionId,
+        'confirmation'
+      )
+      if (interaction?.kind === 'confirmation') {
+        pendingConfirmation = {
+          message: interaction.message.slice(0, 600),
+          userActionCards: (interaction.userActionCards ?? []).map((card) => ({
+            id: card.id,
+            title: card.title,
+            blocking: card.blocking,
+            actionKinds: card.actions.map((action) => action.kind),
+          })),
+        }
+      }
+    }
     // found 让调用方区分「会话存在且空闲」与「id 不存在」；sessionId 回传解析后的成员 id。
-    return { ...status, found: resolved.found, sessionId: resolved.sessionId }
+    return {
+      ...status,
+      found: resolved.found,
+      sessionId: resolved.sessionId,
+      ...(pendingConfirmation ? { pendingConfirmation } : {}),
+    }
   }
 
   /**

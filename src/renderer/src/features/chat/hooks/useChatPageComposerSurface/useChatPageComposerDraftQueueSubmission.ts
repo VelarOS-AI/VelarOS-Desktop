@@ -33,6 +33,7 @@ import {
   resolveChatInteractionState,
 } from '@hooks/chat/runtime/models/chatRuntimeLifecycle'
 import type { ChatFolderSurfaceScope } from '@hooks/chat/runtime/models/chatTypes'
+import { consumePendingDisabledPromptFeatures } from '@hooks/chat/runtime/models/pendingDisabledPromptFeatures'
 import { useLatest, useMemoizedFn, useMonotonicAsyncRequest } from '@hooks/generic'
 import { useWorkbenchChatActionBridge } from '@/features/workbench'
 import {
@@ -362,6 +363,8 @@ export function useChatPageComposerDraftQueueSubmission({
           (feature) => !disabled.has(feature)
         )
       )
+      // 活跃会话即时清完顺手核销待办账本,避免用户手动重开后被切换时的消费再次剥除。
+      consumePendingDisabledPromptFeatures(currentSession.id)
     }
   )
 
@@ -370,6 +373,18 @@ export function useChatPageComposerDraftQueueSubmission({
     onPromptFeaturesDisabled: handlePromptFeaturesDisabled,
     sessionId: currentSession.id,
   })
+
+  // 非活跃会话的宿主关停(如后台批准方案)不经过上面的事件桥——切进该会话时消费待办
+  // 账本,把 feature 从草稿剥除(一次性:随后用户手动重开不受影响)。保证「方案批准后,
+  // 下次对话自动退出方案模式」对后台完成的会话同样成立。
+  useEffect(() => {
+    const pending = consumePendingDisabledPromptFeatures(composerDraftScopeKey)
+    if (pending.isEmpty) return
+    const disabled = new Set(pending)
+    composerDraftLatest.current.setPromptFeatures(
+      composerDraftLatest.current.draft.promptFeatures.filter((feature) => !disabled.has(feature))
+    )
+  }, [composerDraftScopeKey, composerDraftLatest])
 
   const submitQueuedComposerDraft = useMemoizedFn(
     (item: QueuedComposerDraft): Promise<boolean> =>
