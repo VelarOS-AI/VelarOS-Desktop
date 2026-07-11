@@ -493,6 +493,12 @@ export interface AgentConfig {
   toolSurfaceProfile?: ToolSurfaceProfileId
   runProfile?: RunProfileSelectionId
   permissionConfirmationMode?: PermissionConfirmationMode
+  /**
+   * 无人值守执行（定时任务等）：无 UI 应答确认卡,故 never-ask 下破坏性命令仍自动放行
+   * (创建定时任务即视为对其自主执行的授权)。交互式会话该字段为 false,破坏性命令在 never-ask
+   * 下也强制确认。
+   */
+  unattended?: boolean
   windowId?: number
   abortController?: AbortController
   execution?: LooseOptional<ToolExecutionApi>

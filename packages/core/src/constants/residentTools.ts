@@ -11,7 +11,15 @@ function isHiddenToolSpaceToolName(toolName: string): boolean {
   return HiddenToolSpaceToolNameSet.has(toolName)
 }
 
-const AlwaysResidentGlobalToolNames = ['show_widget', 'action_card_read_me'] as const
+// 交付类工具铁常驻:非常驻+需 tool_replace 换入的摩擦会让模型退回裸 write/文本贴聊天,
+// 系统性回避正规产物交付(真机马拉松实证)。show_widget/produce_artifact 都是"用户要产物时"
+// 该一步可达的交付出口。produce_artifact 仅在有 workspaceRoot/proposal 时 isAvailable,常驻只提升
+// 已可用工具的优先级、不绕过 isAvailable(纯无根 system 空间仍不出现,那是独立的产物存储决策)。
+const AlwaysResidentGlobalToolNames = [
+  'show_widget',
+  'produce_artifact',
+  'action_card_read_me',
+] as const
 
 const MinimalResidentBootstrapToolNames = [
   'read',

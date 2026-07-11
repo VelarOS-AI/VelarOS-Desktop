@@ -111,6 +111,7 @@ interface BuildToolContextArgs {
     | 'agentSurfaceId'
     | 'browserActionPolicy'
     | 'permissionConfirmationMode'
+    | 'unattended'
     | 'workspaceSandboxEnabled'
     | 'promptFeatures'
     | 'space'
@@ -249,11 +250,22 @@ class ToolContextBuilder {
   private shouldAutoApproveConfirmation(
     codingSession: ToolCodingSessionApi,
     permissionConfirmationMode: PermissionConfirmationMode,
+    unattended: boolean,
     options?: ToolConfirmationDecisionOptions
   ): boolean {
     // 显式要求人工确认（计划执行/浏览器动作/阻塞式用户动作卡等硬门禁）在任何权限模式下都不自动放行，
     // 包括 never-ask。否则「实施此计划？」这类确认会被一律放行，门禁形同虚设。
     if (options?.requireManualApproval) return false
+
+    // 破坏性 shell 命令（rm -rf / git push --force / mkfs / dd 等,riskScope 以 :dangerous 结尾）在
+    // 交互式 never-ask 下也强制确认——never-ask 是为省日常确认,不该把不可逆破坏也一并零门放行。
+    // 无人值守（定时任务,无 UI 应答）豁免:创建定时任务即视为对其自主执行的授权,否则会永久挂起。
+    if (
+      !unattended &&
+      permissionConfirmationMode === 'never-ask' &&
+      this.resolveConfirmationRiskScope(options)?.endsWith(':dangerous')
+    )
+      return false
 
     switch (permissionConfirmationMode) {
       case 'never-ask':
@@ -289,7 +301,8 @@ class ToolContextBuilder {
   private buildSessionExecutionApi(
     execution: LooseOptional<ToolExecutionApi>,
     codingSession: ToolCodingSessionApi,
-    permissionConfirmationMode: PermissionConfirmationMode
+    permissionConfirmationMode: PermissionConfirmationMode,
+    unattended: boolean
   ): Nullable<ToolExecutionApi> {
     if (!execution) return null
 
@@ -303,7 +316,7 @@ class ToolContextBuilder {
     return {
       ...execution,
       awaitConfirmation: async (message, abortSignal, options) => {
-        if (this.shouldAutoApproveConfirmation(codingSession, permissionConfirmationMode, options))
+        if (this.shouldAutoApproveConfirmation(codingSession, permissionConfirmationMode, unattended, options))
           return
 
         const reusableKey = this.resolveReusableConfirmationKey(options)
@@ -323,7 +336,7 @@ class ToolContextBuilder {
         return confirmation
       },
       awaitConfirmationDecision: async (message, abortSignal, options) => {
-        if (this.shouldAutoApproveConfirmation(codingSession, permissionConfirmationMode, options))
+        if (this.shouldAutoApproveConfirmation(codingSession, permissionConfirmationMode, unattended, options))
           return {
             approved: true,
             message: null,
@@ -399,7 +412,8 @@ class ToolContextBuilder {
     const execution = this.buildSessionExecutionApi(
       args.execution,
       args.codingSession,
-      args.config.permissionConfirmationMode ?? 'standard-open'
+      args.config.permissionConfirmationMode ?? 'standard-open',
+      args.config.unattended === true
     )
     // 工作区/浏览器 API 分别由专门辅助类负责，避免本类继续膨胀。
     const workspace = this.workspaceContextHelper.buildWorkspace({

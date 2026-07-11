@@ -35,11 +35,12 @@ import type { ConfigService } from '../config/Service'
 import { ExecutionEventBus } from '../execution/Events'
 import type { SoloExecutionService } from '../execution/Solo'
 import { resolveExecutionChatConfig } from '../model/ExecutionChatConfig'
-import type { ScheduledTaskTranscriptStore } from '../storage/scheduler/ScheduledTaskTranscriptStore'
 import type { ScheduledTaskLedgerStore } from '../storage/scheduler/ScheduledTaskLedgerStore'
+import type { ScheduledTaskTranscriptStore } from '../storage/scheduler/ScheduledTaskTranscriptStore'
 import type { ToolBrowserRuntimeApi } from '../tools/ToolTypes'
 import type { WorkspaceRootService } from '../workspace/domain'
 
+import type { ScheduledTaskChatStreamSink } from './ScheduledTaskChatStream'
 import {
   buildFallbackScheduledTaskLedgerUpdate,
   buildScheduledTaskLedgerDocument,
@@ -47,10 +48,9 @@ import {
   classifyScheduledTaskLedgerStatus,
 } from './ScheduledTaskLedger'
 import {
-  ScheduledTaskModelLedgerSummarizer,
   type ScheduledTaskLedgerSummarizer,
+  ScheduledTaskModelLedgerSummarizer,
 } from './ScheduledTaskLedgerSummarizer'
-import type { ScheduledTaskChatStreamSink } from './ScheduledTaskChatStream'
 import { ScheduledTaskTranscriptRecorder } from './ScheduledTaskTranscriptRecorder'
 
 const log = Log.tag('AgentScheduledTaskRunner')
@@ -383,6 +383,8 @@ export class AgentScheduledTaskRunner {
       // 事件出口永远得不到回应而把这次执行（及该任务的 inFlight）永久挂起。
       // 取舍：创建定时任务本身即视为对其自主执行的授权（与 Computer Use 同理）。
       permissionConfirmationMode: 'never-ask',
+      // 无 UI 应答确认卡:破坏性命令硬门化对定时任务豁免(否则确认无人应答会永久挂起)。
+      unattended: true,
       workspaceSandboxEnabled: false,
       autoMemoryEnabled: false,
       promptFeatures: normalizePromptFeatures(task.promptFeatures ?? []),

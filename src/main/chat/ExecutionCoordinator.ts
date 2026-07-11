@@ -220,6 +220,8 @@ class ChatExecutionCoordinator {
             runProfile: resolved.runProfile,
             permissionConfirmationMode:
               this.configService.systemConfig.advancedRuntime.permissionConfirmationMode,
+            // 交互式会话:破坏性命令在 never-ask 下也强制确认(unattended=false)。
+            unattended: false,
             agentSurfaceId: surfaceProfile.id,
             surfaceProfile,
             developerContext: toNullable(request.developerContext),
