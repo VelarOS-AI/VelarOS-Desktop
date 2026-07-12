@@ -31,7 +31,18 @@ const AutomaticBrowserScreenshotLoginConfidenceThreshold = 0.62
  * 登录墙、截图门控不触发」的缝(见 BrowserLoginDetection)。范围刻意收窄到这两个低频观察入口,
  * 避免给每个 browser 工具都加一次页面往返。
  */
-const BrowserLoginObservationTools = new Set(['browser_inspect_page', 'browser_navigate_page'])
+const BrowserLoginObservationTools = new Set(['browser_inspect_page'])
+
+/**
+ * 导航已收敛进 browser_act(action:'navigate')——旧名 browser_navigate_page 在注册面不存在,
+ * 挂死名等于导航路径的登录检测静默失效(审计抓出)。按 args 判别只对 navigate 动作触发
+ * DOM 登录检测,不给 click/type 等高频动作加页面往返。
+ */
+function isBrowserNavigateAction(tool: PendingTool): boolean {
+  if (tool.toolName !== 'browser_act') return false
+  const action = (tool.args as LooseOptional<Record<string, unknown>>)?.action
+  return action === 'navigate'
+}
 const BrowserPageStateFollowupTools = new Set([
   'enter_browser_site',
   'browser_show_page',
@@ -48,31 +59,14 @@ const BrowserPageStateFollowupTools = new Set([
   'browser_fetch_resource',
   'browser_list_media_sources',
   'browser_list_page_resources',
-  'browser_extract_page_content',
   'browser_export_page',
   'browser_capture_region',
   'browser_act',
   'browser_files',
-  'browser_perform_target_action',
-  'browser_navigate_page',
-  'browser_scroll_page',
-  'browser_type_text',
-  'browser_press_key',
-  'browser_move_mouse',
-  'browser_click_coordinates',
-  'browser_wait_for_selector',
-  'browser_set_viewport',
-  'browser_set_page_zoom',
   'browser_read_page_storage',
   'browser_evaluate_script',
   'browser_extract',
-  'browser_extract_table',
-  'browser_extract_list',
-  'browser_paginate_extract',
-  'browser_extract_page_content',
   'browser_recipe',
-  'browser_run_recipe_skeleton',
-  'browser_rerun_recipe_from_run',
 ])
 
 interface ToolResultModelImage {
@@ -148,7 +142,10 @@ class BrowserToolResultEnhancer {
       }
     }
     // 观察/导航工具:不截图路径的登录墙门控(截图门控只覆盖 browser_capture_screenshot)。
-    if (BrowserLoginObservationTools.has(tool.toolName) && this.ctx.browser.isActive()) {
+    if (
+      (BrowserLoginObservationTools.has(tool.toolName) || isBrowserNavigateAction(tool)) &&
+      this.ctx.browser.isActive()
+    ) {
       result = await this.applyObservationLoginGate(tool, result)
     }
     return result

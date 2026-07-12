@@ -64,17 +64,18 @@ class CapabilityRunPlanner {
   /** project space 一进来就常驻的核心工作集(仅在 workspace 类别启用时 materialize)。 */
   private readonly projectSpaceResidentToolNames: readonly string[] =
     ProjectSpaceResidentToolNames
+  // 保护集必须对齐桌面真实注册面(read/stat/search/listFiles/symbols/diff/edit/rollback):
+  // status/prepareEdit/commitEdit/applyEdit/validate 只存在于 workspace 包的 spec 面
+  // (MCP/CLI),桌面从不暴露——挂在这里等于保护不存在的工具(审计抓出的陈旧指针)。
   private readonly workspaceCoreProtectedToolNames = new Set<string>([
-    WorkspaceKernelToolNames.status,
     WorkspaceKernelToolNames.read,
     WorkspaceKernelToolNames.stat,
     WorkspaceKernelToolNames.search,
     WorkspaceKernelToolNames.listFiles,
+    WorkspaceKernelToolNames.symbols,
     WorkspaceKernelToolNames.diff,
-    WorkspaceKernelToolNames.prepareEdit,
-    WorkspaceKernelToolNames.commitEdit,
-    WorkspaceKernelToolNames.applyEdit,
-    WorkspaceKernelToolNames.validate,
+    WorkspaceKernelToolNames.edit,
+    WorkspaceKernelToolNames.rollback,
     this.workspaceExecuteCommandToolName,
   ])
 

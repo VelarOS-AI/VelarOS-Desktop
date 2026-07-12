@@ -90,25 +90,6 @@ function createBuiltInPromptSegments(): PromptSegmentDefinition[] {
         ].join('\n'),
     },
     {
-      id: 'runtime.sub-agent-dispatch',
-      label: 'Sub-Agent Dispatch',
-      stability: 'stable',
-      source: 'built-in',
-      priority: 650,
-      when: (context) => isTrue(context.facts?.allowSubAgentDispatch),
-      render: () =>
-        [
-          '子 Agent 并行派发（dispatch_agent）：',
-          '- 只有当子任务可并行且不阻塞主链路时，才用 dispatch_agent 派发；同一轮可多次调用实现并行。',
-          '- explore：只读探索/搜索；edit：代码修改；verify：测试与校验；browser：浏览器任务；general：通用。',
-          '- mode=sync（默认）会阻塞到子 Agent 完成、直接内联返回结果：主链路依赖该结果时用它，拿到就继续，不要再 wait_background_jobs、也不要因为没立刻拿到就重派。',
-          '- mode=async 后台 fire-and-forget，立即返回可等待 job：父 Agent 先继续非重叠工作，之后用 read_background_job_output/wait_background_jobs 主动收束。',
-          '- 每个子 Agent 在独立上下文中运行，只返回摘要；主 Agent 负责综合与收口。',
-          '- 不要为一步就能完成的小事派发子 Agent；不要派发强依赖彼此实时同步的串行中间状态。',
-          '- 子 Agent 失败时会返回错误摘要，主 Agent 应调整策略或自行接手剩余工作。',
-        ].join('\n'),
-    },
-    {
       id: 'user.systemPromptAppend',
       label: 'User Prompt Appendix',
       stability: 'dynamic',

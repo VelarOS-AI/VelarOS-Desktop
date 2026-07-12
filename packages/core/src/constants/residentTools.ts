@@ -119,13 +119,15 @@ const ResidentControlToolNames = [
  * velar-toolmap-read-loop)。这些工具仅在 browser 类别启用(=browser space)时 materialize
  * 成常驻,其余工作区不受影响;全局 bootstrap 列表刻意不含 browser 工具,避免污染别的空间。
  */
+// 注意:注册面只暴露聚合器(导航是 browser_act 的 action、正文提取是 browser_extract),
+// 别再写细粒度旧名 browser_navigate_page/browser_extract_page_content——那是已收敛进
+// 聚合器的内部 dispatch,常驻名单挂旧名会静默 no-op(审计抓出的陈旧指针)。
 const BrowserSpaceResidentToolNames = [
-  'browser_navigate_page',
   'browser_get_page_state',
   'browser_inspect_page',
   'browser_act',
   'browser_evaluate_script',
-  'browser_extract_page_content',
+  'browser_extract',
 ] as const
 
 /**
