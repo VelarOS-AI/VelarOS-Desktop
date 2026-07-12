@@ -132,7 +132,7 @@ const webRead = defineVelaTool<WebReadInput>({
         .describe(
           parameterDescription({
             description: 'web_search 返回的 source_id。',
-            notes: ['与 url 二选一。'],
+            notes: ['和 url 传其一即可;都给时优先 source_id。'],
           })
         ),
       url: z
@@ -143,12 +143,12 @@ const webRead = defineVelaTool<WebReadInput>({
         .describe(
           parameterDescription({
             description: '要直接抓取正文的网页 URL（http/https）。',
-            notes: ['与 source_id 二选一；返回的 source_id 可继续续读。'],
+            notes: ['和 source_id 传其一即可;返回的 source_id 可继续续读。'],
           })
         ),
     })
-    .refine((value) => Boolean(value.source_id) !== Boolean(value.url), {
-      message: 'web_read 需要 source_id 或 url 恰好其一。',
+    .refine((value) => Boolean(value.source_id) || Boolean(value.url), {
+      message: 'web_read 需要传 source_id 或 url(至少其一)。',
     }),
   permissions: ['network'],
   isConcurrencySafe: () => false,
