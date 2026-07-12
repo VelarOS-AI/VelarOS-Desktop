@@ -72,7 +72,18 @@ function buildToolFingerprint(
     return JSON.stringify(normalized)
   }
 
-  return toolName === 'update_plan' ? JSON.stringify(normalizeToolCallFingerprintValue(args.plan ?? args)) : JSON.stringify(normalizeToolCallFingerprintValue(args))
+  // update_plan 指纹必须含语义修饰字段:只看 plan 会把「同计划 + lifecycle:completed 收尾」
+  // 「同计划 + complete_step 完成某步」误判成重复提交而拦截——自动过滤器不得静默否决
+  // 显式收尾/完成意图(真机踩过:收尾调用被拦成"重复计划")。explanation 是纯注释,刻意排除,
+  // 保证"只换说明的刷屏重复"仍会被拦。
+  if (toolName === 'update_plan') return JSON.stringify(
+      normalizeToolCallFingerprintValue({
+        plan: args.plan ?? null,
+        complete_step: args.complete_step ?? null,
+        lifecycle: args.lifecycle ?? null,
+      })
+    )
+  return JSON.stringify(normalizeToolCallFingerprintValue(args))
 }
 
 /**
