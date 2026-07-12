@@ -107,6 +107,17 @@ class AgentRunner {
    * AgentRunner 实例与聊天服务同生命周期，重启应用后自动清除（不持久化）。
    */
   private readonly sessionApprovalRegistry = new Map<string, Set<ToolCategoryId>>()
+  /**
+   * 跨 run 延续 tool_replace 换页驻留(工具名+类别)。
+   * 根因:每条用户消息新建 CodingSessionTracker,budgetOverride 状态随 run 死亡——
+   * 模型换入的工具下一条消息即"失忆"(真机 12 次 tool_unavailable 废调,掉线边界与
+   * run 边界严格重合)。与 approvalRegistry 同生命周期(内存态,app 重启即清);
+   * 仅主 agent 路径读写,子 agent tracker 不吸父的换页集。
+   */
+  private readonly sessionPageInRegistry = new Map<
+    string,
+    { toolNames: Set<string>; categories: Set<ToolCategoryId> }
+  >()
   private readonly preservedWorkspaceSandboxes = new Map<string, WorkspaceSandbox>()
   /** Crew 跨工作区代理协调器：持有 session 级 crew runtime 与浏览器租约仲裁器。 */
   private readonly workspaceCrew: WorkspaceCrewCoordinator
@@ -344,6 +355,7 @@ class AgentRunner {
         runtimeConfig.sessionLineage
       )
       const previousApprovedCategories = this.sessionApprovalRegistry.get(approvalRegistryKey)
+      const previousPageIn = this.sessionPageInRegistry.get(approvalRegistryKey)
       const surfaceRunPolicy = AgentSurfaceRegistry.deriveRunPolicy({
         profile: surfaceProfile,
         hasProjectWorkspace,
@@ -375,6 +387,16 @@ class AgentRunner {
           activeWorkspaceSpace: surfaceRunPolicy.activeSpace,
         }
       )
+      // 跨 run 恢复换页驻留:enableTool* 会把租约 touchedAt 重置到本 run 起点,
+      // 64 轮租约/字节预算/allowedToolCategories 校验全部照旧生效——极端时只回到旧换出行为。
+      if (previousPageIn) {
+        if (previousPageIn.categories.size > 0) {
+          codingSession.enableToolCategories([...previousPageIn.categories], '恢复跨 run 换页驻留')
+        }
+        if (previousPageIn.toolNames.size > 0) {
+          codingSession.enableToolNames([...previousPageIn.toolNames], '恢复跨 run 换页驻留')
+        }
+      }
       // 角色配置解析决定主 Agent 允许暴露给模型的工具和角色提示。
       const resolution = this.primaryAgentProfile.resolve({
         browserModeActive,
@@ -585,6 +607,17 @@ class AgentRunner {
           throw new AppError('RUNTIME', '目标运行已受阻。')
         }
       } finally {
+        // 执行结束后保存换页驻留集(pageOut/租约到期的自然不在集合里,不会复活)。
+        const pagedInToolNames = codingSession.getBudgetOverrideToolNames()
+        const pagedInCategories = codingSession.getBudgetOverrideToolCategories()
+        if (!pagedInToolNames.isEmpty || !pagedInCategories.isEmpty) {
+          this.sessionPageInRegistry.set(approvalRegistryKey, {
+            toolNames: new Set(pagedInToolNames),
+            categories: new Set<ToolCategoryId>(pagedInCategories),
+          })
+        } else {
+          this.sessionPageInRegistry.delete(approvalRegistryKey)
+        }
         // 执行结束后按本轮最新集合覆盖授权注册表；空集合表示清掉旧授权。
         const approvedNow = codingSession.getSessionApprovedToolCategories()
         if (!approvedNow.isEmpty) {

@@ -18,6 +18,7 @@ import type {
   ChatHookResolveHandoffEvent,
   ChatHookSendTaskEvent,
   ChatMessage,
+  ContextDeltaReceipt,
   SerializedMessage,
 } from '@velaros/core/types'
 
@@ -33,6 +34,10 @@ import type { ChatFolder, ChatSession, ChatState } from '@hooks/chat/runtime/mod
 import { useMemoizedFn } from '@hooks/generic'
 import { prepareWorkspaceForOutboundMessage } from '@hooks/workspace/sessionWorkspace/chatSessionWorkspaceBridge'
 import { rendererIpc } from '@/ipc'
+import {
+  applyTurnContextFreezeToMessage,
+  freezeTurnContextForSend,
+} from '@/utils/chat/turnContextFreeze'
 
 import {
   applyExecutionFailureToSession,
@@ -268,10 +273,56 @@ export function useChatGatewayBridges({
         activeWorkspaceContextSpace: sessionForSend.space,
         workspaceRootApi: rendererIpc.workspace,
       })
+      // 环境回合上下文冻结:hook 发送与 composer 同协议(此前 hook 路径从不冻结,
+      // anchors 永远到不了 hook 会话——包括片8的项目根 anchors)。peek 必须在
+      // prepareWorkspaceForOutboundMessage 之后:新会话的 root 此刻才注册进 main。
+      let effectiveMessages = requestPayload
+      let turnContextReceipt: LooseOptional<ContextDeltaReceipt>
+      try {
+        const snapshot = await rendererIpc.chat.turnContextPeek({
+          sessionId: memberId,
+          space: sessionForSend.space,
+        })
+        const freeze = freezeTurnContextForSend({
+          snapshot: toNullable(snapshot),
+          dismissedDeltaIds: [],
+          space: sessionForSend.space,
+          contextViewId: toNullable(sessionForSend.contextView?.id),
+          history: targetSession.messages,
+          messageId: userMessage.id,
+        })
+        if (freeze) {
+          // 纯文本 hook 消息没有预构建 serialized——冻结块要进 textBlocks 必须先补一份,
+          // 否则 applyTurnContextFreezeToMessage 只挂 receipt 丢正文块。
+          const baseMessage = userMessage.serialized
+            ? userMessage
+            : {
+                ...userMessage,
+                serialized: {
+                  role: 'user' as const,
+                  textBlocks: [messageText],
+                  toolCalls: [],
+                },
+              }
+          const frozenMessage = applyTurnContextFreezeToMessage(baseMessage, freeze)
+          updateChatSession(memberId, (session) => ({
+            ...session,
+            messages: session.messages.map((message) =>
+              message.id === frozenMessage.id ? frozenMessage : message
+            ),
+          }))
+          effectiveMessages = serializeMessages(
+            nextMessages.map((message) => (message.id === frozenMessage.id ? frozenMessage : message))
+          )
+          turnContextReceipt = freeze.turnContext.receipt
+        }
+      } catch {
+        // 冻结失败不阻塞发送(退回无环境块,与旧行为一致)。
+      }
       await rendererIpc.chat.sendChat({
         sessionId: memberId,
         workspaceRoot: event.workspaceRoot?.trim() || sessionForSend.rootPath || undefined,
-        messages: requestPayload,
+        messages: effectiveMessages,
         locale,
         space: sessionForSend.space,
         pureChatMode: effectivePureChatMode,
@@ -282,6 +333,7 @@ export function useChatGatewayBridges({
         reasoningLevel: config.reasoningLevel,
         promptFeatures: effectivePromptFeatures,
         selectedSkillIds: config.selectedSkillIds,
+        turnContextReceipt: toNullable(turnContextReceipt),
       })
     })().catch((error) => {
       const message = AppError.getMessage(error)

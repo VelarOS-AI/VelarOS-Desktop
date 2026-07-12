@@ -1913,6 +1913,11 @@ async function planToolSpaceReplacement(
     requiresApproval.push(pending.id)
   }
 
+  // 反馈闭环:换入目标本轮已经可见(跨 run 驻留恢复/本就常驻)时,明确告诉模型
+  // "已驻留,直接调用"——否则模型每条消息都习惯性 map+replace 一轮纯仪式
+  // (真机:跨 run 恢复生效后模型仍连续 4 轮重复换入同一工具,因为结果从不说已可用)。
+  const visibleNow = new Set(ctx.getCurrentVisibleToolNames?.() ?? [])
+  const alreadyResidentTools = preparedTools.filter((name) => visibleNow.has(name))
   if (!preparedTools.isEmpty && options.apply) {
     ctx.codingSession.enableToolNames(preparedTools, input.reason)
   }
@@ -1988,6 +1993,8 @@ async function planToolSpaceReplacement(
         )
       ),
     ],
+    // 已可见的换入目标本轮即可直接调用,不必等下一轮。
+    alreadyResidentTools,
     effectiveTurn: 'next' as const,
     activeThisTurn: false,
     nextTurnHint: buildReplaceNextTurnHint({
@@ -2002,7 +2009,9 @@ async function planToolSpaceReplacement(
       missingWorkspaceRoot: bootstrapRecommendation.missingWorkspaceRoot,
     }),
     message: options.apply
-      ? 'ContextOS 工具页替换已处理。'
+      ? alreadyResidentTools.length === preparedTools.length && !alreadyResidentTools.isEmpty
+        ? `换入目标已全部驻留(${alreadyResidentTools.join('、')}),本轮即可直接调用,无需再 tool_replace。`
+        : 'ContextOS 工具页替换已处理。'
       : 'ContextOS 工具页替换计划已生成；dry-run 未改变会话工具状态。',
   }
 }
