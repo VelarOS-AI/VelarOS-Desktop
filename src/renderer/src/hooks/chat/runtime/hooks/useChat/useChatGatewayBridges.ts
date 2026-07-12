@@ -213,19 +213,29 @@ export function useChatGatewayBridges({
     const requestPayload = serializeMessages(nextMessages)
     const streamScopeId = getChatStreamScopeId(memberId)
 
+    // 外部 hook 可像 UI composer 一样覆盖本次发送的运行参数；省略字段回落上下文默认。
+    const config = event.config ?? {}
+    const isSystemSpace = targetSession.space === 'system'
+    const sessionForSend = targetSession
+    // 会话执行模式粘性：pureChatMode/promptFeatures 与 UI 路径同款回落——省略时用
+    // 会话上次生效值，本次生效值写回会话（兑现「省略字段回落 session 默认」契约；
+    // 方案批准的宿主关停会剥除会话值，回落不会复活已退出的模式）。
+    const effectivePureChatMode = config.pureChatMode ?? sessionForSend.pureChatMode
+    const effectivePromptFeatures = effectivePureChatMode
+      ? []
+      : config.promptFeatures ?? sessionForSend.promptFeatures
+
     prepareSessionStreamStart(memberId, {
       htmlArtifactProtocolEnabled: false,
     })
     markSessionStreaming(streamScopeId, true)
     setPendingClientRequest(streamScopeId, requestPayload)
     updateChatSession(memberId, (session) =>
-      applyOptimisticUserMessageToSession(session, userMessage)
+      applyOptimisticUserMessageToSession(
+        { ...session, promptFeatures: effectivePromptFeatures },
+        userMessage
+      )
     )
-
-    // 外部 hook 可像 UI composer 一样覆盖本次发送的运行参数；省略字段回落上下文默认。
-    const config = event.config ?? {}
-    const isSystemSpace = targetSession.space === 'system'
-    const sessionForSend = targetSession
     void (async () => {
       // 与 UI 发送路径一致：先把工作区上下文同步到 main（project root 注册 /
       // browser 站点绑定 / system 同步）。hook 会话缺这一步时 main 侧无工作区——
@@ -244,13 +254,13 @@ export function useChatGatewayBridges({
         messages: requestPayload,
         locale,
         space: sessionForSend.space,
-        pureChatMode: config.pureChatMode,
+        pureChatMode: effectivePureChatMode,
         goalMode: isSystemSpace ? false : config.goalMode ?? sessionForSend.goalMode,
         provider: config.provider || sessionForSend.selectedProvider || undefined,
         model: config.model?.trim() || sessionForSend.selectedModel || undefined,
         runProfile: config.runProfile,
         reasoningLevel: config.reasoningLevel,
-        promptFeatures: config.promptFeatures,
+        promptFeatures: effectivePromptFeatures,
         selectedSkillIds: config.selectedSkillIds,
       })
     })().catch((error) => {

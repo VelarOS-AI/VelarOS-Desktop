@@ -1,6 +1,8 @@
+import { normalizePromptFeatures } from '@velaros/core/constants/promptFeatures'
 import { WorkspaceSpaceKind, type WorkspaceSpaceKind as WorkspaceSpaceKindValue } from '@velaros/core/constants/workspaceSpaces'
 import type {
   ChatMessage,
+  ChatPromptFeatureId,
   ChatProviderId,
   TextBlock,
   ThinkingBlock,
@@ -168,6 +170,7 @@ type WorkspaceContextRuntimeFields = Omit<
   | 'rootPath'
   | 'browserSiteUrl'
   | 'goalMode'
+  | 'promptFeatures'
   | 'pureChatMode'
   | 'selectedProvider'
   | 'selectedModel'
@@ -232,6 +235,7 @@ export interface CreateWorkspaceContextOptions {
   rootPath?: LooseOptional<string>
   browserSiteUrl?: LooseOptional<string>
   goalMode?: boolean
+  promptFeatures?: ChatPromptFeatureId[]
   pureChatMode?: boolean
   selectedProvider?: LooseOptional<ChatProviderId>
   selectedModel?: string
@@ -249,6 +253,7 @@ export function createWorkspaceContext({
   rootPath = null,
   browserSiteUrl = null,
   goalMode = false,
+  promptFeatures = [],
   pureChatMode = false,
   selectedProvider = null,
   selectedModel = '',
@@ -277,6 +282,7 @@ export function createWorkspaceContext({
     rootPath: normalizedRootPath,
     browserSiteUrl: normalizedBrowserSiteUrl,
     goalMode: space === WorkspaceSpaceKind.System ? false : goalMode,
+    promptFeatures: pureChatMode ? [] : normalizePromptFeatures(promptFeatures),
     pureChatMode,
     selectedProvider,
     selectedModel: selectedModel.trim(),

@@ -39,6 +39,7 @@ import {
   freezeTurnContextForSend,
 } from '@utils/chat/turnContextFreeze'
 import { rendererIpc } from '@/ipc'
+import { useCloudFeatureAccess } from '@/runtime/account/CloudAccountContext'
 
 import {
   applyAwaitingInputSubmitToSession,
@@ -170,6 +171,7 @@ export function useChatExecutionSendMessage({
   submission: ChatComposerSubmission,
   options?: { sessionId?: LooseOptional<string> }
 ) => Promise<void> {
+  const featureAccess = useCloudFeatureAccess()
   return useMemoizedFn(async (
     submission: ChatComposerSubmission,
     options?: { sessionId?: LooseOptional<string> }
@@ -343,13 +345,22 @@ export function useChatExecutionSendMessage({
     const nextMessages = [...currentSession.messages, userMessage]
     const requestPayload = serializeMessages(nextMessages)
 
+    // 会话执行模式粘性：省略时回落会话上次生效值；同时把本次生效值写回会话,
+    // 作为后续 hook send 省略 config 时的回落默认（「省略字段回落 session 默认」契约）。
+    const effectivePromptFeatures = pureChatMode
+      ? []
+      : submission.promptFeatures ?? currentSession.promptFeatures
+
     prepareSessionStreamStart(sessionId, {
       htmlArtifactProtocolEnabled: false,
     })
     markSessionStreaming(streamScopeId, true)
     updateChatSession(sessionId, (session) =>
       updateSessionWorkspaceContext(session, (contextSession) =>
-        applyOptimisticUserMessageToSession(contextSession, userMessage)
+        applyOptimisticUserMessageToSession(
+          { ...contextSession, promptFeatures: effectivePromptFeatures },
+          userMessage
+        )
       )
     )
 
@@ -446,9 +457,14 @@ export function useChatExecutionSendMessage({
       space: sessionSpace,
       pureChatMode,
       model: currentSession.selectedModel || undefined,
-      runProfile: pureChatMode ? 'auto' : submission.runProfile,
+      runProfile:
+        pureChatMode
+          ? 'auto'
+          : submission.runProfile === 'expanded' && !featureAccess.experimentalFeatures
+            ? 'balanced'
+            : submission.runProfile,
       reasoningLevel: submission.thinkingDepth,
-      promptFeatures: pureChatMode ? [] : submission.promptFeatures,
+      promptFeatures: effectivePromptFeatures,
       selectedSkillIds: pureChatMode ? [] : submission.selectedSkillIds,
       agentSurfaceId: toNullable(submission.agentSurfaceId),
       developerContext: toNullable(submission.developerContext),

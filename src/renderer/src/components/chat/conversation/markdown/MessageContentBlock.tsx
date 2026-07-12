@@ -336,6 +336,7 @@ function MessageContentBlockInner({
       blockIndex,
       formatPathForDisplay,
       onOpenBrowserLink,
+      onOpenWorkspacePath,
       activeUserActionCardIds,
       onResolveUserActionCard,
       consumedScheduledTaskProposalIds,

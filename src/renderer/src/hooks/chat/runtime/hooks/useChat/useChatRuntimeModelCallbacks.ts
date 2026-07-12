@@ -1,5 +1,6 @@
 import type { MutableRefObject } from 'react'
 
+import { normalizePromptFeatures } from '@velaros/core/constants/promptFeatures'
 import {
   type ChatConfig,
   type ChatPromptFeatureId,
@@ -82,6 +83,11 @@ export function useChatRuntimeModelSyncCallbacks(params: {
     ): void => {
       if (features.isEmpty) return
 
+      // 会话执行模式粘性与草稿同步开启，后续 send 省略 promptFeatures 时回落值保持一致。
+      updateChatSession(sessionId, (session) => ({
+        ...session,
+        promptFeatures: normalizePromptFeatures([...session.promptFeatures, ...features]),
+      }))
       window.dispatchEvent(
         new CustomEvent(PromptFeaturesEnabledEventName, {
           detail: {
@@ -100,6 +106,13 @@ export function useChatRuntimeModelSyncCallbacks(params: {
       // 双通道:window 事件只对当前活跃会话生效(桥按 sessionId 过滤);待办账本兜住
       // 非活跃会话(后台批准提案),用户切回时由 composer surface 消费并剥除草稿 feature。
       recordPendingDisabledPromptFeatures(sessionId, features)
+      // 同步剥除会话粘性值:否则 hook 下一轮省略 config 时回落会复活刚被宿主关停的模式,
+      // 破坏「方案批准后下轮自动退出」的一次性语义。
+      const disabled = new Set(features)
+      updateChatSession(sessionId, (session) => ({
+        ...session,
+        promptFeatures: session.promptFeatures.filter((feature) => !disabled.has(feature)),
+      }))
       window.dispatchEvent(
         new CustomEvent(PromptFeaturesDisabledEventName, {
           detail: {

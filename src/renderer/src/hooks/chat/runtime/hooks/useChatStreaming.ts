@@ -92,6 +92,8 @@ export function useChatStreaming({
     registry,
     pacer,
     replayPendingLog: applicators.flushSessionCache,
+    onPromptFeaturesEnabled,
+    onPromptFeaturesDisabled,
   })
 
   const {

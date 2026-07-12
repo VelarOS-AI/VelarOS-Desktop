@@ -426,6 +426,12 @@ export interface ChatSession {
   rootPath: Nullable<string>
   browserSiteUrl: Nullable<string>
   goalMode: boolean
+  /**
+   * 会话执行模式粘性：上次发送实际生效的 prompt features（plan/proposal 等）。
+   * hook send 省略 config.promptFeatures 时回落到它，兑现「省略字段回落 session 默认」契约；
+   * 宿主自动关停（如方案批准）会同步剥除，保证一次性退出语义。
+   */
+  promptFeatures: ChatPromptFeatureId[]
   /** 纯聊天模式，与 space 正交：任意工作区都可独立开关，不再由 space===System 派生。 */
   pureChatMode: boolean
   selectedProvider: Nullable<ChatProviderId>
@@ -542,6 +548,7 @@ export type StoredChatSession = Omit<
   | 'executionGraph'
   | 'workerThreads'
   | 'goalMode'
+  | 'promptFeatures'
   | 'pureChatMode'
   | 'isPinned'
   | 'isMemberPinned'
@@ -560,6 +567,7 @@ export type StoredChatSession = Omit<
   /** @deprecated 旧版持久化的工具参数配置字段；当前会话改由 `runProfile` 推导。 */
   toolSurfaceProfile?: ToolSurfaceProfileId
   goalMode?: boolean
+  promptFeatures?: ChatPromptFeatureId[]
   pureChatMode?: boolean
   turnContexts?: ChatTurnContextSnapshot[]
   debugNetworkTrace?: DebugNetworkEntry[]

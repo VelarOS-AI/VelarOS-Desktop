@@ -1,10 +1,16 @@
 import type { ChatStreamConsumer } from '@velaros/core/chat-stream'
-import type { ChatStreamDeltaEnvelope, ChatStreamEventEnvelope } from '@velaros/core/types'
+import type {
+  ChatPromptFeatureId,
+  ChatStreamDeltaEnvelope,
+  ChatStreamEventEnvelope,
+} from '@velaros/core/types'
 
 import { useMemoizedFn } from '@hooks/ahooks'
 import { useStreamListener } from '@hooks/chat/runtime/hooks/useStreamListener'
 import {
   isTerminalStreamEvent,
+  readDisabledPromptFeatures,
+  readEnabledPromptFeatures,
   shouldDropLateStreamInput,
   shouldRecoverStoppedSessionForStreamEvent,
   shouldRecoverStreamingAfterDisconnect,
@@ -24,6 +30,10 @@ interface UseChatStreamingListenOptions {
   pacer: ChatStreamPacerApi
   /** 回放某会话积压的流日志（drain pending → 应用 → 提交 + 收尾）。终止后台会话时用。 */
   replayPendingLog: (sessionId: string) => void
+  /** 宿主开启 prompt features（tool-result 副作用，到达即应用，不随帧队列节流）。 */
+  onPromptFeaturesEnabled?: (features: ChatPromptFeatureId[], sessionId: string) => void
+  /** 宿主关停 prompt features（同上；如方案批准自动退出方案模式）。 */
+  onPromptFeaturesDisabled?: (features: ChatPromptFeatureId[], sessionId: string) => void
 }
 
 /**
@@ -36,6 +46,8 @@ export function useChatStreamingListen({
   registry,
   pacer,
   replayPendingLog,
+  onPromptFeaturesEnabled,
+  onPromptFeaturesDisabled,
 }: UseChatStreamingListenOptions): void {
   const {
     isSessionActiveInAnySurface,
@@ -47,11 +59,23 @@ export function useChatStreamingListen({
   // listen 只负责「按会话状态分类」，一律把执行交给起搏器：streaming 走帧队列（enqueue*），
   // awaiting / 已停会话走按序直写（*InOrder）。起搏器是唯一的顺序 + 写入权威。
 
+  // prompt-feature 副作用（如方案批准 → 自动退出方案模式）到达即应用，不随帧队列节流：
+  // 帧队列按阅读速度放帧，main 侧 run 已结束时 renderer 可能还在放前面的帧——紧随其后的
+  // hook send 会读到未剥除的会话模式并复活它。副作用幂等，提早应用无害；帧内的第二次
+  // 应用（ChatStreamEventApplicator，兼顾快照恢复路径）是无害重放。
+  const applyPromptFeatureSideEffectsEagerly = (envelope: ChatStreamEventEnvelope): void => {
+    const { sourceSessionId, event } = envelope
+    if (event.type !== 'tool-result') return
+    onPromptFeaturesEnabled?.(readEnabledPromptFeatures(event.payload.result), sourceSessionId)
+    onPromptFeaturesDisabled?.(readDisabledPromptFeatures(event.payload.result), sourceSessionId)
+  }
+
   // 真正处理一个 stream 事件（不含暂缓逻辑）。终止事件的暂缓在 handleStreamEvent 里把关。
   const processStreamEvent = useMemoizedFn((envelope: ChatStreamEventEnvelope): void => {
     const { sourceSessionId, event, sequence } = envelope
     const streamScopeId = getChatStreamScopeId(sourceSessionId)
     const consumer = getChatStreamConsumer(streamScopeId)
+    applyPromptFeatureSideEffectsEagerly(envelope)
 
     if (!isSessionActiveInAnySurface(sourceSessionId)) {
       if (!consumer.acceptAppliedSequence(sequence)) return

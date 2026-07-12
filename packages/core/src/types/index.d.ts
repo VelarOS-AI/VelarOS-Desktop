@@ -1,7 +1,8 @@
 import type { WorkspaceSpaceKind } from '../constants/workspaceSpaces';
 import type { SerializedError } from '../error';
 import type { ContextUsageEstimate } from '../utils/contextUsage';
-import type { AgentDeveloperContext, AgentSurfaceId, ChatPromptFeatureId, DebugModelMessage, StreamAssistantRawPayload, StreamToolResultModelImage, StreamToolResultEffects, StreamTurnContextPayload, StreamWorkerThreadPayload } from './agent';
+
+import type { AgentDeveloperContext, AgentSurfaceId, ChatPromptFeatureId, DebugModelMessage, StreamAssistantRawPayload, StreamToolResultEffects, StreamToolResultModelImage, StreamTurnContextPayload, StreamWorkerThreadPayload } from './agent';
 import type { StreamStatePayload } from './chatRuntime';
 import type { ChatContextEvidenceRecord, ChatContextUsageAccountingConfidence, ChatContextUsageAccountingSource } from './chatRuntime';
 import type { ExecutionEventRecord, ExecutionPlanView, ExecutionStatus, ExecutionTaskExecutionAdvice, ExecutionTaskRecord } from './execution';
@@ -807,6 +808,8 @@ export interface StoredChatSession {
     updatedAt: number;
     thinkingDepth?: ThinkingDepth;
     goalMode?: boolean;
+    /** 会话执行模式粘性：上次发送实际生效的 prompt features（hook send 省略 config 时的回落默认）。 */
+    promptFeatures?: ChatPromptFeatureId[];
     space?: WorkspaceSpaceKind;
     pureChatMode?: boolean;
     toolSurfaceProfile?: ToolSurfaceProfileId;

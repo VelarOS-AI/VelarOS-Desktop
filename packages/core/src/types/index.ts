@@ -59,6 +59,7 @@ export * from './cloudAccount'
 export * from './codeIntelligence'
 export * from './execution'
 export * from './knowledge'
+export * from './modelPricing'
 export * from './runProfile'
 export * from './scheduledTask'
 export * from './skill'
@@ -1012,6 +1013,8 @@ export interface StoredChatSession {
   updatedAt: number
   thinkingDepth?: ThinkingDepth
   goalMode?: boolean
+  /** 会话执行模式粘性：上次发送实际生效的 prompt features（hook send 省略 config 时的回落默认）。 */
+  promptFeatures?: ChatPromptFeatureId[]
   space?: WorkspaceSpaceKind
   pureChatMode?: boolean
   toolSurfaceProfile?: ToolSurfaceProfileId

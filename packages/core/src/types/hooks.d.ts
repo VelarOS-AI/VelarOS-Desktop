@@ -48,7 +48,7 @@ export interface VelarHookSendTaskConfig {
     provider?: ChatProviderId;
     /** 指定模型（不指定用上下文已选模型）。 */
     model?: string;
-    /** 提示词特性开关。 */
+    /** 提示词特性开关；省略时回落会话上次生效值（方案批准等宿主关停后回落值同步清空，不会复活已退出的模式）。 */
     promptFeatures?: ChatPromptFeatureId[];
     /** 目标导向模式。 */
     goalMode?: boolean;
