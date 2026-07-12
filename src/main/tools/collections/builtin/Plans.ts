@@ -122,7 +122,12 @@ function completeSinglePlanStep(
 
   const index = findPlanStepIndex(steps, stepRef)
   if (index < 0) {
-    throw new AppError('VALIDATION', `No plan step matches "${String(stepRef)}".`)
+    // 可操作错误:列出当前有效步骤(1-based 序号 + 标题 + 状态),让模型不必瞎猜 id。
+    // 步骤常无 id(创建时未指定),故引用请优先用序号或精确标题,别自造 "step-1"/"ci-1"。
+    throw new AppError(
+      'VALIDATION',
+      `No plan step matches "${String(stepRef)}"。用 1-based 序号或精确标题引用(步骤通常没有 id,别自造 id)。当前计划步骤:${describePlanStepRefs(steps)}`
+    )
   }
 
   const currentStep = steps[index]!
@@ -193,6 +198,16 @@ function findNextPendingPlanStepIndex(
   completedIndex: number
 ): number {
   return steps.findIndex((step, index) => index > completedIndex && step.status === 'pending')
+}
+
+/** 把当前步骤格式化成可引用清单:"1. 标题[id][状态]; 2. …",供匹配失败时回给模型自纠。 */
+function describePlanStepRefs(steps: readonly UserPlanStep[]): string {
+  return steps
+    .map((step, index) => {
+      const idPart = step.id ? ` (id:${step.id})` : ''
+      return `${index + 1}. ${step.step}${idPart} [${step.status}]`
+    })
+    .join('; ')
 }
 
 function findPlanStepIndex(steps: readonly UserPlanStep[], stepRef: string | number): number {

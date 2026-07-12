@@ -1,14 +1,10 @@
 import { z } from 'zod'
 
-import { AppError } from '@velaros/core/error'
-
 import {
   renderParameterDescription as parameterDescription,
 } from '../../ToolDescription'
 import { defineVelaTool } from '../../ToolTypes'
 
-import {
-} from './Goals'
 import type { UpdatePlanInput } from './Plans'
 import {
   completePlanSteps,
@@ -21,6 +17,13 @@ import {
 
 const planStepRefSchema = z.union([z.string().trim().min(1).max(160), z.number().int().positive()])
 
+/** 回带每步的可引用 ref(1-based 序号)+标题+状态,供模型下次 complete_step 直接照 ref 传,不必猜 id。 */
+function describePlanStepRefsForModel(
+  plan: ReadonlyArray<{ title: string; status: string }>
+): Array<{ ref: number; title: string; status: string }> {
+  return plan.map((step, index) => ({ ref: index + 1, title: step.title, status: step.status }))
+}
+
 /** 更新当前 execution 的可见计划。 */
 const updatePlan = defineVelaTool<UpdatePlanInput>({
   name: 'update_plan',
@@ -30,15 +33,16 @@ const updatePlan = defineVelaTool<UpdatePlanInput>({
   suitable: ['任务需要多个具体步骤，或需要同步现有计划进度。'],
   forbidden: ['不要为简单单步任务创建计划。'],
   usage: [
-    '传完整 plan 列表，而不是增量 patch；可传 explanation 和 lifecycle。',
-    '完成一个或多个步骤只传 complete_step（步骤 id、标题或 1-based 序号，单个或数组）；host 标记 completed 并自动推进下一个 pending。',
+    '维护计划最省心的方式:直接传完整 plan 列表(每步带 status:pending/in_progress/completed),这一项就能建立并同步整个计划,想改哪步就改它的 status。',
+    '完成某步的简写:传 complete_step(1-based 序号或精确标题;步骤没有 id,别自造 "step-1"),host 标记 completed 并自动推进下一个 pending。',
+    'plan 和 complete_step 可以一起传(先按 plan 重建、再完成引用步骤);两个都不传则视为读取当前计划、不报错。',
   ],
   examples: [
-    { plan: [{ step: "实现", status: "in_progress" }] },
-    { complete_step: '实现' },
+    { plan: [{ step: "实现", status: "in_progress" }, { step: "验证", status: "pending" }] },
+    { complete_step: 1 },
     { complete_step: ['实现', '验证'] },
   ],
-  notes: ['同一轮还要执行工具时，尽量同批发出。'],
+  notes: ['返回里的 steps 字段给出每步 ref(序号)+标题+状态,下次引用照它传。同一轮还要执行工具时尽量同批发出。'],
   schema: z
     .object({
       explanation: z.string().min(1).max(500).optional().describe(
@@ -105,48 +109,56 @@ const updatePlan = defineVelaTool<UpdatePlanInput>({
         .optional()
         .describe(
           parameterDescription({
-            description: '要标记完成的一个或多个步骤 id、标题或 1-based 序号。',
+            description: '要标记完成的一个或多个步骤:用 1-based 序号或精确标题引用。',
+            notes: [
+              '步骤通常没有 id,优先用序号(1、2、3…);不要自造 id。',
+              '可以和 plan 一起传:先按 plan 重建列表,再完成引用的步骤。',
+            ],
           })
         ),
-    })
-    .refine((input) => !!input.plan?.length || isPresent(input.complete_step), {
-      message: '至少传 plan 或 complete_step 之一。',
-    })
-    .refine((input) => !(input.plan?.length && isPresent(input.complete_step)), {
-      message: 'complete_step 不能和完整 plan 同时传。',
-    })
-,
+    }),
   permissions: [],
   isAvailable: (ctx) => ctx.codingSession.hasPromptFeatureAccess('plan'),
   isConcurrencySafe: () => true,
   execute: async (input, ctx) => {
     ctx.abortSignal.throwIfAborted()
     const execution = ctx.execution!
-    if (input.plan?.length && isPresent(input.complete_step)) {
-      throw new AppError('VALIDATION', 'complete_step cannot be combined with full plan.')
-    }
 
     // 先读取旧计划，用于判断这次是否是初始计划。
     const previousPlan = execution.getCurrentPlan()
     const previousUserPlan = toUserPlanSteps(previousPlan)
-    const stepCompletion = isPresent(input.complete_step)
-      ? completePlanSteps(previousUserPlan, input.complete_step)
-      : null
-    const updateInput = stepCompletion
-      ? {
-          explanation: input.explanation,
-          lifecycle: input.lifecycle,
-          plan: stepCompletion.plan,
-        }
-      : input
 
-    if (!updateInput.plan?.length) {
-      throw new AppError('VALIDATION', 'update_plan requires plan or complete_step.')
-    }
+    const hasPlan = !!input.plan?.length
+    const hasComplete = isPresent(input.complete_step)
+
+    // 空调用 = 无操作:回带当前计划状态,不报错(宽容:模型偶尔空传不该被判失败)。
+    if (!hasPlan && !hasComplete && !input.lifecycle && !input.explanation)
+      return {
+        updated: false,
+        noop: true,
+        plan: previousPlan,
+        steps: describePlanStepRefsForModel(previousPlan),
+      }
+
+    // 基线列表:传了完整 plan 就用它重建,否则沿用旧计划。
+    // complete_step 与 plan 可组合:先重建、再针对重建后的列表完成引用步骤。
+    const basePlan = hasPlan ? input.plan! : previousUserPlan
+    const stepCompletion = hasComplete ? completePlanSteps(basePlan, input.complete_step!) : null
+    const effectivePlan = stepCompletion ? stepCompletion.plan : basePlan
+
+    if (!effectivePlan.length)
+      // 只更新 lifecycle/explanation 却没有任何步骤且无旧计划:无步骤可维护,回带当前(no-op)。
+      return {
+        updated: false,
+        noop: true,
+        plan: previousPlan,
+        steps: describePlanStepRefsForModel(previousPlan),
+      }
+
     const updateWithPlan = {
-      explanation: updateInput.explanation,
-      lifecycle: updateInput.lifecycle,
-      plan: updateInput.plan,
+      explanation: input.explanation,
+      lifecycle: input.lifecycle,
+      plan: effectivePlan,
     }
 
     const plan = execution.updateCurrentPlan(updateWithPlan)
@@ -175,6 +187,9 @@ const updatePlan = defineVelaTool<UpdatePlanInput>({
       activeContextStatus: lifecycle,
       explanation: toNullable(input.explanation),
       plan,
+      // 显式回带每步的可引用 ref(1-based 序号)+标题+状态:下次 complete_step 直接照 ref 传,
+      // 不必自己数数组位置、更不要自造 id(步骤没有 id)。
+      steps: describePlanStepRefsForModel(plan),
       completedStep: toNullable(stepCompletion?.completedStep),
       completedSteps: stepCompletion?.completedSteps ?? [],
       promotedStep: toNullable(stepCompletion?.promotedStep),
@@ -201,8 +216,11 @@ const getPlan = defineVelaTool<Record<string, never>>({
     const execution = ctx.execution!
 
     // 同时返回任务、推荐动作和执行建议，方便模型恢复当前执行上下文。
+    const currentPlan = execution.getCurrentPlan()
     return {
-      plan: execution.getCurrentPlan(),
+      plan: currentPlan,
+      // 显式可引用 ref(1-based 序号):complete_step 直接照 ref 传,别自造 id。
+      steps: describePlanStepRefsForModel(currentPlan),
       task: execution.getCurrentTask(),
       recommendedAction: execution.getCurrentRecommendedAction(),
       executionAdvice: execution.getCurrentExecutionAdvice(),

@@ -213,7 +213,11 @@ function completeGoalStep(
 
   const index = findGoalStepIndex(steps, stepRef)
   if (index < 0) {
-    throw new AppError('VALIDATION', `No goal step matches "${String(stepRef)}".`)
+    // 可操作错误:列出当前有效步骤(1-based 序号+标题+状态),让模型不必瞎猜 id。
+    throw new AppError(
+      'VALIDATION',
+      `No goal step matches "${String(stepRef)}"。用 1-based 序号或精确标题引用(步骤通常没有 id,别自造 id)。当前目标步骤:${describeGoalStepRefs(steps)}`
+    )
   }
 
   const currentStep = steps[index]!
@@ -253,6 +257,13 @@ function completeGoalStep(
 
 function isCompletableGoalStepStatus(status: UserPlanStatus): boolean {
   return status === 'pending' || status === 'in_progress' || status === 'completed'
+}
+
+/** 把目标步骤格式化成可引用清单:"1. 标题[id][状态]; …",供匹配失败时回给模型自纠。 */
+function describeGoalStepRefs(steps: readonly GoalStep[]): string {
+  return steps
+    .map((step, index) => `${index + 1}. ${step.step}${step.id ? ` (id:${step.id})` : ''} [${step.status}]`)
+    .join('; ')
 }
 function findGoalStepIndex(steps: readonly GoalStep[], stepRef: string | number): number {
   if (isNumber(stepRef) && Number.isInteger(stepRef)) {

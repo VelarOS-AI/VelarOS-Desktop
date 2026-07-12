@@ -20,6 +20,13 @@ import {
 } from './Goals'
 import { planStatusSchema } from './Plans'
 
+/** 回带每个目标步骤的可引用 ref(1-based 序号)+标题+状态,供模型下次 complete_step 照 ref 传,不必猜 id。 */
+function describeGoalStepRefsForModel(
+  steps: readonly GoalStep[]
+): Array<{ ref: number; title: string; status: string }> {
+  return steps.map((step, index) => ({ ref: index + 1, title: step.step, status: step.status }))
+}
+
 const goalStatusSchema = z.enum(['complete', 'blocked'])
 const goalStepSchema = z.object({
   id: z.string().min(1).max(80).optional().describe(
@@ -223,17 +230,18 @@ const updateGoal = defineVelaTool<{
   ],
   forbidden: ['不要用它创建目标；不要在第一次卡住时直接标记 blocked。'],
   usage: [
-    '不传 status 时只更新 objective/steps/constraints。',
-    'complete_step 传步骤 id、标题或 1-based 序号；host 会把该步骤标为 completed，并在没有进行中步骤时推进下一个 pending。',
-    'status=complete 仅在目标真正完成时使用；status=blocked 需要满足连续阻塞审计阈值。',
+    '维护步骤最省心:传完整 steps 列表(每步带 status),这一项就能同步全部步骤;想改哪步就改它的 status。',
+    '完成某步的简写:传 complete_step(1-based 序号或精确标题,别自造 id);host 标记 completed 并推进下一个 pending。steps 与 complete_step 可一起传。',
+    'status=complete 宣布目标完成:未收尾的 pending/in_progress 步骤会被自动标完成,不用逐个 complete_step;status=blocked 需满足连续阻塞审计阈值。',
+    '所有字段都不传则视为读取当前目标、不报错。',
   ],
   examples: [
     { steps: [{ step: '跑验证', status: 'in_progress' }] },
-    { complete_step: '跑验证' },
+    { complete_step: 1 },
     { status: 'complete' },
     { status: 'blocked' },
   ],
-  notes: ['目标进入终态后，目标模式收尾门才允许本次执行完成。'],
+  notes: ['返回里的 steps 字段给出每步 ref(序号)+标题+状态,下次引用照它传。目标进入终态后,目标模式收尾门才允许本次执行完成。'],
   schema: z
     .object({
       status: goalStatusSchema
@@ -267,7 +275,11 @@ const updateGoal = defineVelaTool<{
         .optional()
         .describe(
           parameterDescription({
-            description: '可选：完成一个目标步骤；传步骤 id、标题或 1-based 序号。',
+            description: '可选:完成一个目标步骤;用 1-based 序号或精确标题引用。',
+            notes: [
+              '步骤通常没有 id,优先用序号;不要自造 id。',
+              '可以和 steps 一起传:先按 steps 重建、再完成引用的步骤。',
+            ],
           })
         ),
       constraints: z
@@ -277,23 +289,9 @@ const updateGoal = defineVelaTool<{
         .optional()
         .describe(
           parameterDescription({
-            description: '仅在当前目标边界内持续遵守的完整约束列表；跨目标长期有效的用户指令使用 active directive。',
+            description: '仅在当前目标边界内持续遵守的完整约束列表;跨目标长期有效的用户指令使用 active directive。',
           })
         ),
-    })
-    .refine(
-      (input) =>
-        !!input.status ||
-        !!input.objective ||
-        !!input.steps?.length ||
-        isPresent(input.complete_step) ||
-        !!input.constraints?.length,
-      {
-        message: '至少传 status、objective、steps、complete_step 或 constraints 之一。',
-      }
-    )
-    .refine((input) => !(input.steps?.length && isPresent(input.complete_step)), {
-      message: 'complete_step 不能和完整 steps 同时传。',
     }),
   permissions: [],
   isConcurrencySafe: () => false,
@@ -308,22 +306,46 @@ const updateGoal = defineVelaTool<{
       throw new AppError('VALIDATION', 'No active goal exists. Use create_goal first.')
     }
 
+    const hasStatus = !!input.status
+    const hasSteps = !!input.steps?.length
+    const hasComplete = isPresent(input.complete_step)
+    const hasObjective = !!input.objective
+    const hasConstraints = !!input.constraints?.length
+
+    // 空调用 = 无操作:回带当前目标状态,不报错(宽容)。
+    if (!hasStatus && !hasSteps && !hasComplete && !hasObjective && !hasConstraints) {
+      const goal = toGoalSnapshot(artifact)
+      return {
+        status: goal.status,
+        goal,
+        steps: describeGoalStepRefsForModel(goal.steps),
+        noop: true,
+      }
+    }
+
+    // 基线步骤:传了 steps 就用它重建,否则沿用当前;complete_step 可与 steps 组合(先重建再完成)。
+    const baseSteps = hasSteps ? input.steps! : toGoalSnapshot(artifact).steps
+    const stepCompletion = hasComplete ? completeGoalStep(baseSteps, input.complete_step!) : null
+    let nextSteps = stepCompletion ? stepCompletion.steps : hasSteps ? baseSteps : undefined
+
+    // status=complete 时把还没收尾的 pending/in_progress 步骤自动标 completed:模型宣布目标完成
+    // 即隐含这些步骤已做,不该因为没逐个 complete_step 就被拦(failed 步骤仍保留、由下面的门禁判定)。
+    if (input.status === 'complete') {
+      const source = nextSteps ?? toGoalSnapshot(artifact).steps
+      nextSteps = source.map((step) =>
+        step.status === 'pending' || step.status === 'in_progress'
+          ? { ...step, status: 'completed' as const }
+          : step
+      )
+    }
+
     let currentArtifact = artifact
-    if (input.steps && isPresent(input.complete_step)) {
-      throw new AppError('VALIDATION', 'complete_step cannot be combined with full steps.')
-    }
-
-    let stepCompletion: Nullable<ReturnType<typeof completeGoalStep>> = null
-    if (isPresent(input.complete_step)) {
-      stepCompletion = completeGoalStep(toGoalSnapshot(artifact).steps, input.complete_step)
-    }
-
-    if (input.objective || input.steps || stepCompletion || input.constraints) {
+    if (hasObjective || nextSteps || hasConstraints) {
       currentArtifact = await ctx.activeContext.upsertActiveContextArtifact(
         buildGoalStateUpsertInput({
           artifact,
           objective: input.objective,
-          steps: stepCompletion?.steps ?? input.steps,
+          steps: nextSteps,
           constraints: input.constraints,
         })
       )
@@ -351,6 +373,7 @@ const updateGoal = defineVelaTool<{
     return {
       status: goal.status,
       goal,
+      steps: describeGoalStepRefsForModel(goal.steps),
       completedStep: toNullable(stepCompletion?.completedStep),
       promotedStep: toNullable(stepCompletion?.promotedStep),
       allStepsResolved: toNullable(stepCompletion?.allStepsResolved),
