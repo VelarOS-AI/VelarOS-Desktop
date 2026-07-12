@@ -508,29 +508,14 @@ export class ToolExecutor {
   }
 
   private emitToolProgress(toolCallId: string, chunk: string): void {
-    if (!chunk) return
-
-    this.events.emitToolProgress?.({
-      toolCallId,
-      chunk,
-      timestamp: Date.now(),
-    })
+    emitToolProgressEvent(this.events, toolCallId, chunk)
   }
 
   private emitToolMetadata(
     toolCallId: string,
     payload: { title?: string; metadata?: Record<string, unknown> }
   ): void {
-    const title = payload.title?.trim()
-    const metadata = payload.metadata
-    if (!title && !metadata) return
-
-    this.events.emitToolMetadata?.({
-      toolCallId,
-      title: toOptional(title),
-      metadata,
-      timestamp: Date.now(),
-    })
+    emitToolMetadataEvent(this.events, toolCallId, payload)
   }
 
   private buildExecutionAppError(
@@ -927,4 +912,35 @@ export class ToolExecutor {
 }
 
 export { ReflectToolCallToolName }
+export function emitToolProgressEvent(
+  events: ToolExecutorEvents,
+  toolCallId: string,
+  chunk: string
+): void {
+  if (!chunk) return
+
+  events.emitToolProgress?.({
+    toolCallId,
+    chunk,
+    timestamp: Date.now(),
+  })
+}
+
+export function emitToolMetadataEvent(
+  events: ToolExecutorEvents,
+  toolCallId: string,
+  payload: { title?: string; metadata?: Record<string, unknown> }
+): void {
+  const title = payload.title?.trim()
+  const metadata = payload.metadata
+  if (!title && !metadata) return
+
+  events.emitToolMetadata?.({
+    toolCallId,
+    title: toOptional(title),
+    metadata,
+    timestamp: Date.now(),
+  })
+}
+
 export type { ToolExecutorEvents }
