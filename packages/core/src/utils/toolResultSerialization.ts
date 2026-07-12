@@ -135,12 +135,15 @@ function buildDepthLimitMarker(value: unknown, jsonPath: string): Record<string,
     reason: 'depth-limit',
     jsonPath,
     omittedType: describeTruncatedValueType(value),
-    recoverWith: {
+    // 统一召回 affordance 形(与折叠桩信封 retrieval 同构);<toolCallId> 由模型代入本次调用 id。
+    retrieval: {
       tool: 'recall_context',
-      refKind: 'tool-payload',
-      ref: '<toolCallId>',
-      jsonPath,
-      reason: `Read the full tool result payload and inspect ${jsonPath}.`,
+      args: {
+        ref: '<toolCallId>',
+        refKind: 'tool-payload',
+        jsonPath,
+        reason: `Read the full tool result payload and inspect ${jsonPath}.`,
+      },
     },
   }
 
@@ -368,6 +371,11 @@ function buildTruncatedToolResult(
       originalLength: serialized.length,
       preview:
         serialized.length > previewLength ? `${serialized.slice(0, previewLength)}…` : serialized,
+      // 此层不知 toolCallId:<toolCallId> 由模型代入本次工具调用 id(与深度截断标记同约定)。
+      retrieval: {
+        tool: 'recall_context',
+        args: { ref: '<toolCallId>', refKind: 'tool-payload' },
+      },
     }
     const nextSerialized = stringifyToolResult(compacted)
     if (nextSerialized.length <= maxSerializedLength) return { compacted, serialized: nextSerialized }
