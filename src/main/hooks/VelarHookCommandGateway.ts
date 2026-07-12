@@ -58,6 +58,9 @@ interface VelarHookCommandAdapters {
   resolveHandoff: (
     command: Extract<VelarHookCommand, { kind: 'resolve_handoff' }>
   ) => Promise<Record<string, unknown>>
+  createScheduledTask: (
+    command: Extract<VelarHookCommand, { kind: 'create_scheduled_task' }>
+  ) => Promise<Record<string, unknown>>
   /** 把传入 id（可能是 folder 或成员 id）解析到「成员（工作区）会话 id」，统一 send/读/控的寻址。 */
   resolveSessionId: (rawSessionId: string) => Promise<{ sessionId: string; found: boolean }>
 }
@@ -172,6 +175,8 @@ class VelarHookCommandGateway {
         return this.adapters.armHandoff(command)
       case 'resolve_handoff':
         return this.adapters.resolveHandoff(command)
+      case 'create_scheduled_task':
+        return this.adapters.createScheduledTask(command)
     }
   }
 
@@ -186,6 +191,13 @@ class VelarHookCommandGateway {
         return { code: 'INVALID_SURFACE', message: 'surface must be chat or workbench.' }
       if (isPresent(command.projectRoot) && !this.isNonBlank(command.projectRoot))
         return { code: 'INVALID_PROJECT_ROOT', message: 'projectRoot must not be blank.' }
+      return null
+    }
+
+    if (command.kind === 'create_scheduled_task') {
+      if (!this.isNonBlank(command.name)) return { code: 'INVALID_NAME', message: 'name is required.' }
+      if (!this.isNonBlank(command.prompt)) return { code: 'INVALID_PROMPT', message: 'prompt is required.' }
+      if (!isPlainObject(command.schedule)) return { code: 'INVALID_SCHEDULE', message: 'schedule is required.' }
       return null
     }
 

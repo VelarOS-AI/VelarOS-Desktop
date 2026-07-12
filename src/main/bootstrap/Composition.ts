@@ -7,6 +7,8 @@ import { BrowserWindow, Notification, shell } from 'electron'
 
 import { AgentPermissionPolicy, ChatMessageHelper } from '@velaros/agent-runtime'
 import { appResourceRuntime } from '@velaros/core'
+import { resolveWorkspaceSpaceKind } from '@velaros/core/constants/typedFieldAsserts'
+import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import { AppError } from '@velaros/core/error'
 import type { UserActionCardResult } from '@velaros/core/types'
 import { onTurnContextAppend } from '@velaros/core/utils/TurnContextLedger'
@@ -250,6 +252,7 @@ class MainComposition {
     const velarHookCommandGateway = createVelarHookCommandGateway(
       velarHookRuntime,
       chatService,
+      scheduledTaskService,
       this.desktopActions
     )
     const velarHookHttpServer = new VelarHookHttpServer({
@@ -326,6 +329,7 @@ const HookWorkbenchBridgeReadyTimeoutMs = 15_000
 function createVelarHookCommandGateway(
   velarHookRuntime: VelarHookRuntime,
   chatService: ChatService,
+  scheduledTaskService: ScheduledTaskService,
   desktopActions: SystemRuntimeDesktopActions = {}
 ): VelarHookCommandGateway {
   /**
@@ -590,6 +594,19 @@ function createVelarHookCommandGateway(
         surface: command.surface,
         projectRoot: command.projectRoot,
       }),
+    createScheduledTask: async (command) => {
+      // 直通 ScheduledTaskService(与提案卡点确认走的 renderer IPC 同一服务):
+      // 自驱测试/无人值守需要任务夹具,提案卡是 notice 无法 headless 点击。
+      const task = scheduledTaskService.createTask({
+        name: command.name.trim(),
+        prompt: command.prompt.trim(),
+        schedule: command.schedule,
+        space: resolveWorkspaceSpaceKind(command.space, WorkspaceSpaceKind.System, 'hook.create_scheduled_task.space'),
+        workspaceRoot: toOptional(normalizeHookText(command.workspaceRoot)),
+        enabled: command.enabled ?? true,
+      })
+      return { created: true, taskId: task.id, name: task.name }
+    },
     compactSession: async (command) => {
       // 压缩看门/contextViewStore 记账都在 renderer——把驱动事件发给目标窗口，
       // 由 renderer 走 compactSessionContext(sessionId,'manual') 完整链路（等价 UI 触发）。
