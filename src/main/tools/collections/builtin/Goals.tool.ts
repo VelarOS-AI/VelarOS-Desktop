@@ -19,12 +19,13 @@ import {
   toGoalSnapshot,
 } from './Goals'
 import { planStatusSchema } from './Plans'
+import { describeStepRefsForModel } from './StepRefs'
 
-/** 回带每个目标步骤的可引用 ref(1-based 序号)+标题+状态,供模型下次 complete_step 照 ref 传,不必猜 id。 */
+/** 目标步骤 → 模型可引用清单(共享步骤引擎;目标步骤的标题字段是 step)。 */
 function describeGoalStepRefsForModel(
   steps: readonly GoalStep[]
 ): Array<{ ref: number; title: string; status: string }> {
-  return steps.map((step, index) => ({ ref: index + 1, title: step.step, status: step.status }))
+  return describeStepRefsForModel(steps, (step) => step.step)
 }
 
 const goalStatusSchema = z.enum(['complete', 'blocked'])

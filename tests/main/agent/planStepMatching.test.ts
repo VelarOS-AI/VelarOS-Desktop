@@ -70,3 +70,58 @@ describe('update_goal complete_step 匹配', () => {
     expect(message).toContain('序号')
   })
 })
+
+// ── 共享步骤引擎(StepRefs)语义锁:两侧差异参数不得静默漂移 ──────────────────────
+
+describe('共享步骤引擎:goal 采纳 plan 的宽容匹配器', () => {
+  test('全角/半角冒号差异的标题也能命中(NFKC 归一,旧 goal 匹配器做不到)', () => {
+    const steps: GoalStep[] = [{ step: '修复：保存失败', status: 'pending' }]
+    const result = completeGoalStep(steps, '修复:保存失败')
+    expect(result.completedStep.status).toBe('completed')
+  })
+
+  test('唯一子串命中(标题较长时模型只引用片段)', () => {
+    const result = completeGoalStep(GOAL, '定位保存失败')
+    expect(result.completedStep.step).toBe('定位保存失败路径')
+  })
+})
+
+describe('共享步骤引擎:晋升回退策略按侧保留', () => {
+  test('goal:完成位之后无 pending 时回退晋升前面的 pending', () => {
+    const steps: GoalStep[] = [
+      { step: '早期步骤', status: 'pending' },
+      { step: '当前步骤', status: 'in_progress' },
+    ]
+    const result = completeGoalStep(steps, 2)
+    expect(result.promotedStep?.step).toBe('早期步骤')
+  })
+
+  test('plan:完成位之后无 pending 时不回退(保持既有语义)', () => {
+    const steps: UserPlanStep[] = [
+      { step: '早期步骤', status: 'pending' },
+      { step: '当前步骤', status: 'in_progress' },
+    ]
+    const result = completePlanSteps(steps, 2)
+    expect(result.promotedStep).toBeNull()
+  })
+})
+
+describe('共享步骤引擎:已解决状态集按侧保留', () => {
+  test('plan:failed 计入 allStepsResolved', () => {
+    const steps: UserPlanStep[] = [
+      { step: 'a', status: 'in_progress' },
+      { step: 'b', status: 'failed' },
+    ]
+    const result = completePlanSteps(steps, 1)
+    expect(result.allStepsResolved).toBe(true)
+  })
+
+  test('goal:failed 不计入 allStepsResolved(failed 挡目标收尾)', () => {
+    const steps: GoalStep[] = [
+      { step: 'a', status: 'in_progress' },
+      { step: 'b', status: 'failed' },
+    ]
+    const result = completeGoalStep(steps, 1)
+    expect(result.allStepsResolved).toBe(false)
+  })
+})

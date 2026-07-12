@@ -6,6 +6,8 @@ import type {
 
 import type { ActiveDirectiveType } from './ActiveDirectives'
 import type { UserPlanStatus } from './Plans'
+import type { StepEngineOptions } from './StepRefs'
+import { completeSteps } from './StepRefs'
 
 const GoalArtifactId = 'active-goal'
 const MinBlockedAuditTurns = 3
@@ -203,94 +205,30 @@ function buildGoalStateUpsertInput(input: {
   }
 }
 
+/**
+ * goal 侧步骤引擎参数:failed 不计入已解决(failed 步骤挡目标收尾,由 assertGoalCanComplete 把关);
+ * 无 in_progress 时晋升可回退到任意位置的第一个 pending。
+ * 匹配器与 plan 共享(NFKC/全角冒号归一/唯一子串命中,比旧 goal 匹配器更宽容)。
+ */
+const GoalStepEngineOptions: StepEngineOptions = {
+  kindLabel: 'goal',
+  listLabel: '当前目标步骤',
+  emptyMessage: 'Active goal has no steps to complete.',
+  resolvedStatuses: ['completed', 'skipped'],
+  promoteFallbackAnywhere: true,
+}
+
 function completeGoalStep(
   steps: readonly GoalStep[],
   stepRef: string | number
 ): GoalStepCompletionResult {
-  if (steps.isEmpty) {
-    throw new AppError('VALIDATION', 'Active goal has no steps to complete.')
-  }
-
-  const index = findGoalStepIndex(steps, stepRef)
-  if (index < 0) {
-    // 可操作错误:列出当前有效步骤(1-based 序号+标题+状态),让模型不必瞎猜 id。
-    throw new AppError(
-      'VALIDATION',
-      `No goal step matches "${String(stepRef)}"。用 1-based 序号或精确标题引用(步骤通常没有 id,别自造 id)。当前目标步骤:${describeGoalStepRefs(steps)}`
-    )
-  }
-
-  const currentStep = steps[index]!
-  if (!isCompletableGoalStepStatus(currentStep.status)) {
-    throw new AppError(
-      'VALIDATION',
-      `Step "${currentStep.step}" is ${currentStep.status}; complete_step requires pending, in_progress, or completed.`
-    )
-  }
-
-  const nextSteps = steps.map((step) => ({ ...step }))
-  const completedStep = {
-    ...nextSteps[index]!,
-    status: 'completed' as const,
-  }
-  nextSteps[index] = completedStep
-
-  let promotedStep: Nullable<GoalStep> = null
-  if (!nextSteps.some((step) => step.status === 'in_progress')) {
-    const promotedIndex = findNextPendingStepIndex(nextSteps, index)
-    if (promotedIndex >= 0) {
-      promotedStep = {
-        ...nextSteps[promotedIndex]!,
-        status: 'in_progress' as const,
-      }
-      nextSteps[promotedIndex] = promotedStep
-    }
-  }
-
+  const completion = completeSteps(steps, stepRef, GoalStepEngineOptions)
   return {
-    steps: nextSteps,
-    completedStep,
-    promotedStep,
-    allStepsResolved: nextSteps.every((step) => isResolvedGoalStep(step)),
+    steps: completion.steps,
+    completedStep: completion.completedStep,
+    promotedStep: completion.promotedStep,
+    allStepsResolved: completion.allStepsResolved,
   }
-}
-
-function isCompletableGoalStepStatus(status: UserPlanStatus): boolean {
-  return status === 'pending' || status === 'in_progress' || status === 'completed'
-}
-
-/** 把目标步骤格式化成可引用清单:"1. 标题[id][状态]; …",供匹配失败时回给模型自纠。 */
-function describeGoalStepRefs(steps: readonly GoalStep[]): string {
-  return steps
-    .map((step, index) => `${index + 1}. ${step.step}${step.id ? ` (id:${step.id})` : ''} [${step.status}]`)
-    .join('; ')
-}
-function findGoalStepIndex(steps: readonly GoalStep[], stepRef: string | number): number {
-  if (isNumber(stepRef) && Number.isInteger(stepRef)) {
-    const index = stepRef - 1
-    return index >= 0 && index < steps.length ? index : -1
-  }
-
-  const raw = String(stepRef).trim()
-  const parsedIndex = /^[1-9]\d*$/u.test(raw) ? Number(raw) - 1 : -1
-  if (parsedIndex >= 0 && parsedIndex < steps.length) return parsedIndex
-
-  const normalized = normalizeGoalStepMatch(raw)
-  return steps.findIndex((step) =>
-    [step.id, step.step].some((value) => normalizeGoalStepMatch(value) === normalized)
-  )
-}
-
-function findNextPendingStepIndex(steps: readonly GoalStep[], completedIndex: number): number {
-  const afterCompleted = steps.findIndex(
-    (step, index) => index > completedIndex && step.status === 'pending'
-  )
-  if (afterCompleted >= 0) return afterCompleted
-  return steps.findIndex((step) => step.status === 'pending')
-}
-
-function normalizeGoalStepMatch(value: LooseOptional<string>): string {
-  return value?.trim().replace(/\s+/gu, ' ').toLowerCase() ?? ''
 }
 
 function isResolvedGoalStep(step: GoalStep): boolean {

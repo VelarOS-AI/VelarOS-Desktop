@@ -14,14 +14,15 @@ import {
   resolvePlanLifecycle,
   toUserPlanSteps,
 } from './Plans'
+import { describeStepRefsForModel } from './StepRefs'
 
 const planStepRefSchema = z.union([z.string().trim().min(1).max(160), z.number().int().positive()])
 
-/** 回带每步的可引用 ref(1-based 序号)+标题+状态,供模型下次 complete_step 直接照 ref 传,不必猜 id。 */
+/** 计划步骤 → 模型可引用清单(共享步骤引擎;执行计划的标题字段是 title)。 */
 function describePlanStepRefsForModel(
   plan: ReadonlyArray<{ title: string; status: string }>
 ): Array<{ ref: number; title: string; status: string }> {
-  return plan.map((step, index) => ({ ref: index + 1, title: step.title, status: step.status }))
+  return describeStepRefsForModel(plan, (step) => step.title)
 }
 
 /** 更新当前 execution 的可见计划。 */

@@ -1,7 +1,9 @@
 import { z } from 'zod'
 
-import { AppError } from '@velaros/core/error'
 import type { ExecutionTaskPlanStep, ToolExecutionPlanItemStatus } from '@velaros/core/types'
+
+import type { StepEngineOptions } from './StepRefs'
+import { completeSteps } from './StepRefs'
 
 export type UserPlanStatus = Extract<
   ToolExecutionPlanItemStatus,
@@ -72,6 +74,15 @@ export function toUserPlanSteps(plan: readonly ExecutionTaskPlanStep[]): UserPla
   }))
 }
 
+/** plan 侧步骤引擎参数:failed 计入已解决;无 in_progress 时只晋升完成位之后的 pending。 */
+const PlanStepEngineOptions: StepEngineOptions = {
+  kindLabel: 'plan',
+  listLabel: '当前计划步骤',
+  emptyMessage: 'Active execution plan has no steps to complete.',
+  resolvedStatuses: ['completed', 'skipped', 'failed'],
+  promoteFallbackAnywhere: false,
+}
+
 export function completePlanStep(
   steps: readonly UserPlanStep[],
   stepRef: PlanStepRef
@@ -83,88 +94,13 @@ export function completePlanSteps(
   steps: readonly UserPlanStep[],
   stepRefs: PlanStepRef | readonly PlanStepRef[]
 ): PlanStepCompletionResult {
-  const refs: readonly PlanStepRef[] = isArray(stepRefs)
-    ? (stepRefs as readonly PlanStepRef[])
-    : [stepRefs as PlanStepRef]
-  if (refs.isEmpty) {
-    throw new AppError('VALIDATION', 'complete_step requires at least one plan step reference.')
-  }
-
-  let nextPlan = steps.map((step) => ({ ...step }))
-  const completedSteps: UserPlanStep[] = []
-  let promotedStep: Nullable<UserPlanStep> = null
-
-  for (const stepRef of refs) {
-    const completion = completeSinglePlanStep(nextPlan, stepRef)
-    nextPlan = completion.plan
-    completedSteps.push(completion.completedStep)
-    if (completion.promotedStep) promotedStep = completion.promotedStep
-  }
-
+  const completion = completeSteps(steps, stepRefs, PlanStepEngineOptions)
   return {
-    plan: nextPlan,
-    completedStep: completedSteps[completedSteps.length - 1]!,
-    completedSteps,
-    promotedStep,
-    allStepsResolved: nextPlan.every((step) =>
-      step.status === 'completed' || step.status === 'skipped' || step.status === 'failed'
-    ),
-  }
-}
-
-function completeSinglePlanStep(
-  steps: readonly UserPlanStep[],
-  stepRef: PlanStepRef
-): PlanStepCompletionResult {
-  if (steps.isEmpty) {
-    throw new AppError('VALIDATION', 'Active execution plan has no steps to complete.')
-  }
-
-  const index = findPlanStepIndex(steps, stepRef)
-  if (index < 0) {
-    // 可操作错误:列出当前有效步骤(1-based 序号 + 标题 + 状态),让模型不必瞎猜 id。
-    // 步骤常无 id(创建时未指定),故引用请优先用序号或精确标题,别自造 "step-1"/"ci-1"。
-    throw new AppError(
-      'VALIDATION',
-      `No plan step matches "${String(stepRef)}"。用 1-based 序号或精确标题引用(步骤通常没有 id,别自造 id)。当前计划步骤:${describePlanStepRefs(steps)}`
-    )
-  }
-
-  const currentStep = steps[index]!
-  if (!isCompletablePlanStepStatus(currentStep.status)) {
-    throw new AppError(
-      'VALIDATION',
-      `Step "${currentStep.step}" is ${currentStep.status}; complete_step requires pending, in_progress, or completed.`
-    )
-  }
-
-  const nextPlan = steps.map((step) => ({ ...step }))
-  const completedStep = {
-    ...nextPlan[index]!,
-    status: 'completed' as const,
-  }
-  nextPlan[index] = completedStep
-
-  let promotedStep: Nullable<UserPlanStep> = null
-  if (!nextPlan.some((step) => step.status === 'in_progress')) {
-    const promotedIndex = findNextPendingPlanStepIndex(nextPlan, index)
-    if (promotedIndex >= 0) {
-      promotedStep = {
-        ...nextPlan[promotedIndex]!,
-        status: 'in_progress',
-      }
-      nextPlan[promotedIndex] = promotedStep
-    }
-  }
-
-  return {
-    plan: nextPlan,
-    completedStep,
-    completedSteps: [completedStep],
-    promotedStep,
-    allStepsResolved: nextPlan.every((step) =>
-      step.status === 'completed' || step.status === 'skipped' || step.status === 'failed'
-    ),
+    plan: completion.steps,
+    completedStep: completion.completedStep,
+    completedSteps: completion.completedSteps,
+    promotedStep: completion.promotedStep,
+    allStepsResolved: completion.allStepsResolved,
   }
 }
 export function formatActivePlanContent(
@@ -187,63 +123,4 @@ export function formatActivePlanContent(
 function toUserPlanStatus(status: ExecutionTaskPlanStep['status']): UserPlanStatus {
   if (status === 'running' || status === 'delegated') return 'in_progress'
   return status
-}
-
-function isCompletablePlanStepStatus(status: UserPlanStatus): boolean {
-  return status === 'pending' || status === 'in_progress' || status === 'completed'
-}
-
-function findNextPendingPlanStepIndex(
-  steps: readonly UserPlanStep[],
-  completedIndex: number
-): number {
-  return steps.findIndex((step, index) => index > completedIndex && step.status === 'pending')
-}
-
-/** 把当前步骤格式化成可引用清单:"1. 标题[id][状态]; 2. …",供匹配失败时回给模型自纠。 */
-function describePlanStepRefs(steps: readonly UserPlanStep[]): string {
-  return steps
-    .map((step, index) => {
-      const idPart = step.id ? ` (id:${step.id})` : ''
-      return `${index + 1}. ${step.step}${idPart} [${step.status}]`
-    })
-    .join('; ')
-}
-
-function findPlanStepIndex(steps: readonly UserPlanStep[], stepRef: string | number): number {
-  if (isNumber(stepRef)) return validPlanStepIndex(steps, stepRef)
-
-  const raw = stepRef.trim()
-  if (!raw) return -1
-
-  const numeric = Number(raw)
-  if (Number.isInteger(numeric) && String(numeric) === raw) return validPlanStepIndex(steps, numeric)
-
-  const byId = steps.findIndex((step) => step.id === raw)
-  if (byId >= 0) return byId
-
-  const normalizedRef = normalizePlanStepText(raw)
-  const exact = steps.findIndex((step) => normalizePlanStepText(step.step) === normalizedRef)
-  if (exact >= 0) return exact
-
-  const containing = steps
-    .map((step, index) => ({ index, title: normalizePlanStepText(step.step) }))
-    .filter(
-      ({ title }) =>
-        title.length >= 4 && (title.includes(normalizedRef) || normalizedRef.includes(title))
-    )
-  return containing.length === 1 ? containing[0]!.index : -1
-}
-
-function validPlanStepIndex(steps: readonly UserPlanStep[], oneBased: number): number {
-  if (!Number.isInteger(oneBased) || oneBased < 1 || oneBased > steps.length) return -1
-  return oneBased - 1
-}
-function normalizePlanStepText(text: string): string {
-  return text
-    .normalize('NFKC')
-    .trim()
-    .replace(/\s+/g, ' ')
-    .replace(/：/g, ':')
-    .toLowerCase()
 }
