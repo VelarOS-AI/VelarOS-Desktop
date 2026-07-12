@@ -16,7 +16,6 @@ import {
 const ToolInputBoundMessages = {
   readUpperBoundRequired: '必须提供 endLine 或 maxChars，用于限制读取范围',
   lineRangeOrder: 'endLine 必须大于或等于 startLine',
-  recursiveMaxDepthRequired: 'recursive=true 时必须提供 maxDepth，用于限制递归范围',
   contentSearchPerFileLimitRequired:
     'content 模式必须提供 maxResultsPerFile，用于限制单文件结果数量',
 } as const
@@ -235,20 +234,6 @@ function applyDefaultRecursiveMaxDepth<T extends RecursiveTraversalInput>(value:
   return value
 }
 
-/** recursive=true 时必须给 maxDepth，避免无上限遍历。 */
-function refineRecursiveTraversalInput(
-  value: RecursiveTraversalInput,
-  refinementContext: z.RefinementCtx
-): void {
-  if (value.recursive && !isNumber(value.maxDepth)) {
-    addCustomIssue(
-      refinementContext,
-      ['maxDepth'],
-      ToolInputBoundMessages.recursiveMaxDepthRequired
-    )
-  }
-}
-
 /** content 模式必须限制单文件命中数，paths 模式不需要。 */
 function refineContentSearchInput(
   value: ContentSearchInput,
@@ -270,7 +255,6 @@ export {
   optionalReadStartLine,
   refineBoundedReadInput,
   refineContentSearchInput,
-  refineRecursiveTraversalInput,
   requiredNonNegativeMaxDepth,
   requiredPositiveMaxDepth,
   requiredResultLimit,
