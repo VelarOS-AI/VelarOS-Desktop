@@ -70,6 +70,7 @@ export interface ExecutionTaskPlanStep {
     status: ExecutionTaskPlanStepStatus;
     taskId: Nullable<string>;
     updatedAt: Nullable<number>;
+    origin?: 'scaffold' | 'manual';
 }
 export interface ExecutionPlanViewStep extends ExecutionTaskPlanStep {
     active: boolean;

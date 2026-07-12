@@ -120,7 +120,12 @@ class ExecWorkflowRoute {
     roleId: Nullable<AgentRoleId>,
     workflowType: Nullable<WorkflowType>,
   ): ExecutionTaskPlanStep[] {
-    const step = (input: ExecutionTaskPlanStep): ExecutionTaskPlanStep => input
+    // 所有 workflow 默认步骤都是 scaffold 来源:一旦模型经 update_plan 写了 manual 步骤,
+    // 角色 turn 的 scaffold 合并就不得覆盖它(见 plan-ledger.mergeExecutionPlan)。
+    const step = (input: ExecutionTaskPlanStep): ExecutionTaskPlanStep => ({
+      origin: 'scaffold',
+      ...input,
+    })
     const plan: ExecutionTaskPlanStep[] = (() => {
       switch (workflowType) {
         case 'architecture-task':
