@@ -47,6 +47,7 @@ import type {
   ContextMemoryReclaimAction,
   ContextMemoryZoneId,
 } from './ContextMemoryZones'
+import { buildContextRefEnvelope } from './contextRefEnvelope'
 import {
   applyProviderRequestReclaimState,
   buildInitialReclaimState,
@@ -635,20 +636,30 @@ function buildDuplicateToolResultReference(
   hash: string,
   seen: ToolResultPayloadSeenEntry
 ): string {
-  return JSON.stringify({
-    __contextRef: 'duplicate-tool-result',
-    sameAsToolCallId: seen.toolCallId,
-    sameAsToolName: seen.toolName,
-    payloadRef: seen.payloadRef,
-    payloadHash: hash,
-    originalToolCallId: payload.toolCallId,
-    originalLength: payload.value.length,
-    // 桩必须自带召回出路(审计:此桩此前无 retrieval,内容被折叠后模型无路可走)。
-    retrieval: {
-      tool: 'recall_context',
-      args: { ref: seen.payloadRef || seen.toolCallId },
-    },
-  })
+  // B2:统一信封。ref 优先内容寻址;机器桩必须带显式 refKind(禁止依赖前缀推断)。
+  const ref = seen.payloadRef || seen.toolCallId
+  return JSON.stringify(
+    buildContextRefEnvelope({
+      __contextRef: 'duplicate-tool-result',
+      ref,
+      toolCallId: payload.toolCallId,
+      toolName: payload.toolName,
+      payloadRef: seen.payloadRef,
+      payloadHash: hash,
+      originalLength: payload.value.length,
+      reason: 'duplicate of earlier tool result',
+      retrieval: {
+        tool: 'recall_context',
+        args: {
+          ref,
+          refKind: seen.payloadRef ? 'payload-ref' : 'tool-payload',
+          reason: 'need the deduplicated tool result',
+          maxChars: 8_000,
+        },
+      },
+      meta: { sameAsToolCallId: seen.toolCallId, sameAsToolName: seen.toolName },
+    })
+  )
 }
 
 function buildToolPayloadReference(
@@ -656,20 +667,27 @@ function buildToolPayloadReference(
   hash: string,
   payloadRef: string
 ): string {
-  return JSON.stringify({
-    __contextRef: 'tool-payload-ref',
-    toolCallId: payload.toolCallId,
-    toolName: payload.toolName,
-    payloadRef,
-    payloadHash: hash,
-    originalLength: payload.value.length,
-    // 同名桩的 sanitize 生产者一直带 retrieval,此处此前不带——同一种桩两种 affordance
-    // 是模型心智负担(审计),补齐对齐。
-    retrieval: {
-      tool: 'recall_context',
-      args: { ref: payloadRef },
-    },
-  })
+  // B2:与 sanitize 同名生产者完全同形(消掉"同一种桩两种 affordance")。
+  return JSON.stringify(
+    buildContextRefEnvelope({
+      __contextRef: 'tool-payload-ref',
+      ref: payloadRef,
+      toolCallId: payload.toolCallId,
+      toolName: payload.toolName,
+      payloadRef,
+      payloadHash: hash,
+      originalLength: payload.value.length,
+      retrieval: {
+        tool: 'recall_context',
+        args: {
+          ref: payloadRef,
+          refKind: 'payload-ref',
+          reason: 'need full historical tool result',
+          maxChars: 8_000,
+        },
+      },
+    })
+  )
 }
 
 function createToolPayloadReferenceLedgerEntry(input: {

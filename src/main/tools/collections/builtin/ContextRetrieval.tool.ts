@@ -18,10 +18,11 @@ const recallContext = defineVelaTool<RecallContextInput>({
   forbidden: [
     '不要用它读取工作区当前文件内容；当前状态必须用工作区工具重新确认。',
     '不要重复取回同一个 ref；摘要足够时直接继续。',
+    '折叠桩标注 excerptTruncated:false 时内容已完整可见，不要对它召回。',
   ],
   usage: [
     '搜索未知内容时传 query，kind 默认 all，会同时查会话历史和终端日志。',
-    '精确取回时传 ref + refKind + reason，例如 evidence、tool-payload、payload-ref 或 context-handle。',
+    '精确取回时只需传 ref（refKind/reason 可省略，系统按 ref 形状自动判别）。',
   ],
   examples: [
     { query: "BASE_REVISION_MISMATCH", kind: "all" },

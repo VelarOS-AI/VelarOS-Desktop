@@ -30,7 +30,7 @@ import {
 } from './ContextCodeSnippetPruner'
 import type { ContextEvidenceGraph } from './ContextEvidenceGraph'
 import type { ContextLedgerEntry,ContextMemoryBlock } from './ContextLedger'
-import { isFoldStubText } from './contextRefEnvelope'
+import { buildContextRefEnvelope, isFoldStubText } from './contextRefEnvelope'
 
 const log = Log.tag('ContextAttentionRouter')
 
@@ -134,62 +134,78 @@ function buildToolPayloadAttentionHandle(input: {
   reason: string
   codePruning?: ContextCodePruningTrace
 }): string {
-  if (input.codePruning?.recall && input.codePruning.selectedLines < input.codePruning.originalLines) return JSON.stringify({
-      __contextRef: 'attention-code-pruned-context-handle',
-      contentKind: 'task-aware-pruned-code',
-      blockId: input.blockId,
-      toolCallId: input.toolCallId,
-      toolName: input.toolName,
-      payloadHash: shortHash(input.value),
-      originalLength: input.value.length,
-      reason: input.reason,
-      prunedCode: input.codePruning.prunedPreview,
-      codePruning: {
-        strategy: input.codePruning.strategy,
-        language: input.codePruning.language,
-        filePaths: input.codePruning.filePaths,
-        originalLines: input.codePruning.originalLines,
-        selectedLines: input.codePruning.selectedLines,
-        prunedLines: input.codePruning.prunedLines,
-        selectedLineNumbers: input.codePruning.selectedLineNumbers,
-        selectedRanges: input.codePruning.selectedRanges,
-        reasons: input.codePruning.reasons,
-        rubricScores: input.codePruning.rubricScores,
-        editGuard: input.codePruning.editGuard,
-        prunedPreview: input.codePruning.prunedPreview,
-        confidence: input.codePruning.confidence,
-        previewTruncated: input.codePruning.previewTruncated,
-        parseDiagnostics: toOptional(input.codePruning.parseDiagnostics),
-      },
-      recall: input.codePruning.recall,
-    })
+  // B2:统一信封。ref 必须保持 toolCallId(回学归因 blockIdsByRecallRef 按它对块,
+  // 改成 ctx-payload:* 会让 recalled/missing 信号全部失联——红旗项)。
+  const attentionRetrieval = {
+    tool: 'recall_context' as const,
+    args: {
+      ref: input.toolCallId,
+      refKind: 'tool-payload' as const,
+      reason: 'need full historical tool result',
+      maxChars: 8_000,
+    },
+  }
+
+  if (input.codePruning?.recall && input.codePruning.selectedLines < input.codePruning.originalLines) {
+    return JSON.stringify(
+      buildContextRefEnvelope({
+        __contextRef: 'attention-code-pruned-context-handle',
+        ref: input.toolCallId,
+        toolCallId: input.toolCallId,
+        toolName: input.toolName,
+        payloadHash: shortHash(input.value),
+        originalLength: input.value.length,
+        reason: input.reason,
+        excerpt: input.codePruning.prunedPreview,
+        excerptKind: 'code',
+        excerptTruncated: true,
+        retrieval: attentionRetrieval,
+        // 富元数据整体归 meta(kind 扩展字段),裁剪信息零丢失。
+        meta: {
+          blockId: input.blockId,
+          codePruning: {
+            strategy: input.codePruning.strategy,
+            language: input.codePruning.language,
+            filePaths: input.codePruning.filePaths,
+            originalLines: input.codePruning.originalLines,
+            selectedLines: input.codePruning.selectedLines,
+            prunedLines: input.codePruning.prunedLines,
+            selectedLineNumbers: input.codePruning.selectedLineNumbers,
+            selectedRanges: input.codePruning.selectedRanges,
+            reasons: input.codePruning.reasons,
+            rubricScores: input.codePruning.rubricScores,
+            editGuard: input.codePruning.editGuard,
+            prunedPreview: input.codePruning.prunedPreview,
+            confidence: input.codePruning.confidence,
+            previewTruncated: input.codePruning.previewTruncated,
+            parseDiagnostics: toOptional(input.codePruning.parseDiagnostics),
+          },
+        },
+      })
+    )
+  }
 
   // 结构感知预览:保留全部顶层字段、只截断大嵌套值(取代盲砍前 N 字)。
   const structured = buildStructuredExcerpt(input.value)
 
-  return JSON.stringify({
-    __contextRef: 'attention-context-handle',
-    blockId: input.blockId,
-    toolCallId: input.toolCallId,
-    toolName: input.toolName,
-    payloadHash: shortHash(input.value),
-    originalLength: input.value.length,
-    excerpt: structured.excerpt,
-    excerptKind: structured.kind,
-    excerptTruncated: structured.truncated,
-    reason: input.reason,
-    recall: structured.truncated
-      ? {
-          tool: 'recall_context',
-          args: {
-            ref: input.toolCallId,
-            refKind: 'tool-payload',
-            reason: 'need full historical tool result',
-            maxChars: 8_000,
-          },
-        }
-      : undefined,
-  })
+  return JSON.stringify(
+    buildContextRefEnvelope({
+      __contextRef: 'attention-context-handle',
+      ref: input.toolCallId,
+      toolCallId: input.toolCallId,
+      toolName: input.toolName,
+      payloadHash: shortHash(input.value),
+      originalLength: input.value.length,
+      excerpt: structured.excerpt,
+      excerptKind: structured.kind,
+      excerptTruncated: structured.truncated,
+      reason: input.reason,
+      // retrieval 恒存在恒同形(统一解析);未截断时靠 excerptTruncated:false +
+      // recall_context 的 forbidden 口径压制空转召回(红旗项,需观测 recall outcome)。
+      retrieval: attentionRetrieval,
+      meta: { blockId: input.blockId },
+    })
+  )
 }
 
 function rewriteToolMessageWithHandle(

@@ -12,7 +12,7 @@ import {
 } from '@velaros/core/utils/toolResultSerialization'
 import { isRecord } from '@velaros/core/utils/unknownJsonRecord'
 
-import { isFoldStubText } from '../context/contextRefEnvelope'
+import { buildContextRefEnvelope, isFoldStubText } from '../context/contextRefEnvelope'
 import { buildToolPayloadRefOccurrenceKey } from '../context/ToolPayloadReferencePlanner'
 
 import {
@@ -1043,8 +1043,10 @@ function buildHistoryBudgetToolPayloadReference(
   reference: ToolResultReference,
   payloadRef: string
 ): string {
-  return JSON.stringify({
+  // B2:统一信封(共享 builder)。
+  return JSON.stringify(buildContextRefEnvelope({
     __contextRef: 'tool-payload-ref',
+    ref: payloadRef,
     toolCallId: reference.toolCallId ?? undefined,
     toolName: reference.toolName ?? undefined,
     payloadRef,
@@ -1059,7 +1061,7 @@ function buildHistoryBudgetToolPayloadReference(
         maxChars: 8_000,
       },
     },
-  })
+  }))
 }
 
 function readTextToolResultReference(

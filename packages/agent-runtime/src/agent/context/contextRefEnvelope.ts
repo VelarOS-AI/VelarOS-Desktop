@@ -46,7 +46,7 @@ export interface ContextRefEnvelope {
   payloadRef?: string
   payloadHash?: string
   excerpt?: string
-  excerptKind?: 'structured' | 'head' | 'facts' | 'code'
+  excerptKind?: 'structured' | 'head' | 'facts' | 'code' | 'text' | 'json'
   /** false=摘录未截断(内容已完整可见,不必召回);true/缺省=可能需要召回。 */
   excerptTruncated?: boolean
   originalLength?: number

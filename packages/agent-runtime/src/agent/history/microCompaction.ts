@@ -1,6 +1,6 @@
 import type { ModelMessage } from 'ai'
 
-import { isFoldStubText } from '../context/contextRefEnvelope'
+import { buildContextRefEnvelope, isFoldStubText } from '../context/contextRefEnvelope'
 
 import { isInternalFollowUpMessage } from './internalMessages'
 
@@ -111,22 +111,28 @@ function isAlreadyMicroCompacted(value: string): boolean {
 
 function buildMicroCompactToolResultReference(slot: ToolResultSlot): string {
   const excerpt = slot.value.slice(0, MicroCompactExcerptChars).trimEnd()
-  return JSON.stringify({
-    __contextRef: 'micro-compacted-tool-result',
-    toolCallId: slot.toolCallId,
-    toolName: slot.toolName,
-    excerpt,
-    originalLength: slot.value.length,
-    retrieval: {
-      tool: 'recall_context',
-      args: {
-        ref: slot.toolCallId,
-        refKind: 'tool-payload',
-        reason: 'need full historical tool result',
-        maxChars: 8_000,
+  // B2:统一信封(共享 builder;判别键值不变,补 v/顶层 ref)。
+  return JSON.stringify(
+    buildContextRefEnvelope({
+      __contextRef: 'micro-compacted-tool-result',
+      ref: slot.toolCallId,
+      toolCallId: slot.toolCallId,
+      toolName: slot.toolName,
+      excerpt,
+      excerptKind: 'head',
+      excerptTruncated: slot.value.length > excerpt.length,
+      originalLength: slot.value.length,
+      retrieval: {
+        tool: 'recall_context',
+        args: {
+          ref: slot.toolCallId,
+          refKind: 'tool-payload',
+          reason: 'need full historical tool result',
+          maxChars: 8_000,
+        },
       },
-    },
-  })
+    })
+  )
 }
 
 function collectToolResultSlots(history: ModelMessage[], slice: ConversationSlice): ToolResultSlot[] {
