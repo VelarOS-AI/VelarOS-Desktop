@@ -1,7 +1,7 @@
 // VelarOS agent-lab: 本机 velar-hooks HTTP 客户端（复用 endpoint 文件发现 + Bearer 鉴权）。
 // agent-lab 是「agent-in-the-loop」测试层：驱动真实运行的 app，捕获内部 agent 的完整执行与
 // 上下文，做覆盖/边界/上下文/记忆的量化验证——区别于 scripts/tools 下的单元级工具测试。
-import { readFile } from 'node:fs/promises'
+import { readFile, utimes } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -126,19 +126,36 @@ export async function waitForTranscript(
  * accepted/completed,renderer 却不处理,所有会话 sessionFound:false,整轮电池白烧。
  * 电池开跑前调用本探针可立刻发现;恢复法=touch src/renderer/index.html 触发 vite 整页重载。
  */
-export async function ensureBridgeAlive({ timeoutMs = 45_000 } = {}) {
-  const sid = `bridge-probe-${Date.now()}`
-  const sent = await command({ kind: 'send_task', sessionId: sid, message: '回一个字:好' })
-  if (!sent?.ok) throw new Error(`bridge probe send 被拒: ${JSON.stringify(sent?.error)}`)
-  const deadline = Date.now() + timeoutMs
-  while (Date.now() < deadline) {
-    const res = await command({ kind: 'get_transcript', sessionId: sid, limit: 2 }).catch(() => null)
-    if (res?.data?.sessionFound) return true
-    await sleep(2_000)
+export async function ensureBridgeAlive({ timeoutMs = 45_000, autoHeal = true } = {}) {
+  const probeOnce = async (ms) => {
+    const sid = `bridge-probe-${Date.now()}`
+    const sent = await command({ kind: 'send_task', sessionId: sid, message: '回一个字:好' })
+    if (!sent?.ok) throw new Error(`bridge probe send 被拒: ${JSON.stringify(sent?.error)}`)
+    const deadline = Date.now() + ms
+    while (Date.now() < deadline) {
+      const res = await command({ kind: 'get_transcript', sessionId: sid, limit: 2 }).catch(() => null)
+      if (res?.data?.sessionFound) return true
+      await sleep(2_000)
+    }
+    return false
   }
+
+  if (await probeOnce(timeoutMs)) return true
+
+  if (autoHeal) {
+    // 自愈:HMR 杀桥后 touch index.html 触发 vite 整页重载(比重启 app 轻),再复探一次。
+    // 桥可能在电池中途被 codex 的 renderer 保存杀掉,所以调用方也可在 case 间重调本函数。
+    const indexHtml = new URL('../../src/renderer/index.html', import.meta.url)
+    const now = new Date()
+    await utimes(indexHtml, now, now).catch(() => {})
+    console.info('  [bridge] 探测失败,已 touch index.html 触发整页重载,复探中…')
+    await sleep(6_000)
+    if (await probeOnce(timeoutMs)) return true
+  }
+
   throw new Error(
-    'hook 桥疑似断开(send accepted 但会话从未落地)。多为 renderer HMR 杀桥——' +
-      '恢复:touch src/renderer/index.html 触发整页重载后重试。'
+    'hook 桥断开(send accepted 但会话从未落地)且自愈失败。多为 renderer HMR 杀桥/编译错误——' +
+      '查 vite 输出;手动恢复:touch src/renderer/index.html 或重启 app。'
   )
 }
 

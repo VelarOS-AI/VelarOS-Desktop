@@ -27,6 +27,8 @@ async function debugBlob(sessionId) {
 }
 
 async function runCase(label, payload, waitMs = 240_000) {
+  // 每个 case 前复探桥活性:codex 改 renderer 触发 HMR 会在电池中途杀桥(踩过),自愈后继续。
+  await ensureBridgeAlive()
   const sid = `${label}-${Date.now()}`
   const sent = await command({ kind: 'send_task', sessionId: sid, ...payload })
   if (!sent?.ok) return { sid, error: sent?.error }
@@ -78,6 +80,7 @@ const results = []
     'RxMFvXpn5kx71QGvGSCCASIYIIIBIhggggEiGCCCASIYIIIBIhggggEiGCCCASIYIMIHrmgB8XcC' +
     'D2sAAAAASUVORK5CYII='
   writeFileSync(imgPath, Buffer.from(png64, 'base64'))
+  await ensureBridgeAlive()
   const sid = `vp-image-${Date.now()}`
   let cliOk = true
   try {
