@@ -146,6 +146,10 @@ const ProjectSpaceResidentToolNames = [
   'ws_file_stat',
   'ws_edit',
   'ws_run_command',
+  // 实证(288会话审计):code_graph 是 project 空间换入最多且换入后真实使用最重的工具
+  // (63 次使用/5 次换入/12 次因跨轮被驱逐产生的 tool_unavailable 废调)。常驻只提升可见性,
+  // codegraph 插件未装时 isAvailable=false 不会 materialize(同 produce_artifact 先例)。
+  'code_graph',
 ] as const
 
 /**
