@@ -9,7 +9,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { finalText } from './analyze.mjs'
-import { command, waitForTranscript, waitIdle } from './client.mjs'
+import { command, ensureBridgeAlive, waitForTranscript, waitIdle } from './client.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const RUN_DIR = join(HERE, 'runs', `marathon-friction-${Date.now()}`)
@@ -108,6 +108,8 @@ async function main() {
   const aggregate = {}
   const firedAll = new Set()
   for (const task of Tasks) {
+    // 逐 case 桥活性复探(HMR 杀桥自愈),避免中途死桥导致整轮假失败。
+    await ensureBridgeAlive()
     const sid = `friction-${task.id}-${Date.now()}`
     const startedAt = Date.now()
     console.info(`\n── ${task.id} ──`)
