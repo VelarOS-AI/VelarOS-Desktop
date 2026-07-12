@@ -237,7 +237,6 @@ function createRuntimePromptSegments(snapshot: RuntimePromptSnapshot): PromptSeg
         [
           '本轮已选能力：',
           `- ${formatLabelList(snapshot.selectedPromptFeatureLabels)}`,
-          '- 工具空间：使用 tool_map 查询工具页状态，使用 tool_replace 换入 loadable 能力或工具；真实目标工具只在下一轮 schema 暴露后调用。',
         ].join('\n'),
     },
     {
@@ -251,7 +250,7 @@ function createRuntimePromptSegments(snapshot: RuntimePromptSnapshot): PromptSeg
         [
           '已确认可用的系统命令提示：',
           ...snapshot.systemToolHints.map((hint) => `- ${hint.availableCommand}：${hint.prompt}`),
-          '- 未列出的系统命令不要默认假设可用；缺失且最适合当前任务时，使用当前开放的安装建议能力；否则改用已开放工具或请求用户帮助。',
+          '- 未列出的系统命令不要默认假设可用；缺失时按安装建议流程处理或改用已开放工具。',
         ].join('\n'),
     },
     createTextPromptSegment({

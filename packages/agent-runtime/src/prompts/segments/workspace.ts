@@ -76,8 +76,8 @@ function buildWorkspaceToolProtocol(snapshot: RuntimePromptSnapshot): string {
     lines.push(
       workbenchEditorControlActive
         ? '- Workbench 可视化写改已开启：修改现有文件时优先用 workbench_editor_files action=replace，让用户在只读接管层下看到旧代码被删除、新代码实时写入并完成冲突检查；只有确需整文件替换才用 action=write。创建新文件、跨文件原子事务或自动改引用继续用 ws_edit。不要在同一处先 ws_edit 再播放一次可视化写入。'
-        : '- 工作区写改：创建或修改文件一律用 ws_edit（一步完成准备事务→校验→写盘，默认就够用，改动会走事务/校验/diff 并在界面显示改动卡）。',
-      '- 禁止用 ws_run_command 的 cat/sed/echo/> 重定向/heredoc 来写或改文件——那样绕过事务、校验和 diff，界面也看不到改动，属于错误做法。修改已有文件前先 bounded read（ws_read）拿到当前内容与 revision 再改；needs_model_review/error 时先看 diagnostics，局部问题再发一次 ws_edit 定点修补，BASE_REVISION_MISMATCH 则重读。应用后要撤销整笔改动用 ws_rollback（传返回的 transactionId）。ws_edit 默认不跑 Prettier/ESLint（收尾 finalizer，显式 checks 才运行）。',
+        : '- 工作区写改：创建或修改文件一律用 ws_edit（改动走事务/校验/diff，并在界面显示改动卡）。',
+      '- 禁止用 ws_run_command 的 cat/sed/echo/> 重定向/heredoc 来写或改文件——那样绕过事务、校验和 diff，界面也看不到改动，属于错误做法。修改已有文件前先 bounded read（ws_read）拿到当前内容与 revision 再改；needs_model_review/error 时先看 diagnostics，局部问题再发一次 ws_edit 定点修补，BASE_REVISION_MISMATCH 则重读。ws_edit 默认不跑 Prettier/ESLint（收尾 finalizer，显式 checks 才运行）。',
       '- 大文件分批写：单次 ws_edit 的 content/operations 不要过大——一次性把整个大文件塞进一个工具调用参数，容易在传输中被截断导致本轮中断、白白重来。超过约 200 行或很长的文件，先用一次 ws_edit 建出骨架（模块结构、导出签名、关键函数占位），再用后续 ws_edit（append_text/insert_text_at_anchor 等）分几次把各部分补全，每次只改一块。宁可多几次小改动，也不要一次超大写入。',
       '- 信任写盘结果，别反复回读：文件是你自己刚写的，内容你清楚；ws_edit 返回 validation.ok=true + changedLines 就是“已完整写入且通过语法校验”的权威结论。**写完不要再 ws_read 去“确认完整性/末尾写全没”——那是浪费轮次的偏执行为。** 尤其禁止对同一个文件反复缩小范围重读（读了尾部又读更小的尾部）：真要查某处，一次读到位就够，绝不重读第二次。只有当你要基于最新内容做下一次编辑、需要新 revision 时才重新 ws_read 一次；validation 失败(ok=false)时看 diagnostics 定点修，也不是靠回读。'
     )
@@ -181,9 +181,7 @@ export function createWorkspaceRuntimePromptSegments(
               '文件放置：临时文件、导出稿、一次性脚本和测试产物放系统工作区；项目代码、配置和仓库资产放项目工作区。',
               '工作空间分为项目工作区、浏览器工作区、系统工作区三套并列空间，三者互斥；隐藏共享空间只承载会话载荷、日志和内部工具文件，不作为前端可选工作区呈现。',
               '系统工具默认在系统工作区运行；需要跨区使用其他空间的工具时，派遣子 Agent（dispatch_agent）到对应空间执行——系统不支持 agent 主动切换工作区。',
-              '需要读取、执行或修改另一个项目时，先用 workspace_roots 确认当前 roots；用户明确给出目标目录时用 workspace_add_root 登记，再派 dispatch_agent 子 agent 到该项目执行。',
-              '跨项目改动按项目分开处理：交给对应项目的子 agent，每个子 agent 都要重新读取目标文件和状态，再 prepare/apply；不要复用其他项目的文件证据。',
-              'workspace_roots 只读确认当前会话 roots 和 activeRoot；登记项目用 workspace_add_root；进入项目由用户手动切换，或派子 agent 访问。',
+              '另一个项目：先 workspace_roots 只读确认当前 roots/activeRoot；用户明确给出目标目录时用 workspace_add_root 登记（只登记、不激活、不切换），再派子 Agent 到该项目执行；跨项目改动按项目分开交给对应子 Agent，各自重新读取目标文件与状态再改，不复用其他项目的文件证据。',
             ].join('\n'),
     }),
     {

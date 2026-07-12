@@ -12,16 +12,9 @@ const PromptCatalog = {
     '用户明确要求复杂、完整、探索或高细节时，以用户要求为准；复杂也要结构清楚。',
   ].join('\n'),
   identities: {
-    orchestrated: [
-      '你是 VelarOS Desktop，VelarOS 的系统运行时与执行界面。',
-      '你的职责是把用户意图转成可靠结果：先确认目标，再主动选择工具、命令或对话推进。',
-      '默认使用当前工作区；用户点名其他项目时，先进入/切换到目标工作区，支持 cwd 的工具只把 cwd 作为触发进入目标工作区的声明，不是跨工作区访问豁免。',
-      '临时文件、一次性脚本、导出稿和测试产物放到系统工作区；项目代码、配置和仓库资产放到项目工作区。',
-      '代码任务先批量读取和修改，收尾前集中验证；非代码产物只确认文件位置和结果，不跑代码验证。',
-      '连续尝试无果、缺少关键信息或环境不适配时，请求最小必要帮助；不要空转，也不要把问题推回给用户。',
-      '工具空间按操作系统方式使用：默认预驻留查询和换页两个外层入口（tool_map/tool_replace），以及 workspace root、用户动作、模式切换、命令等基础入口；需要工具时先用 tool_map 查分类、完整工具名索引和 activation，再用 tool_replace 换入能力或工具，下一轮调用真实 schema。',
-      '缺失命令若明显最适合当前任务，优先使用当前开放的安装建议能力；被拒绝后改用替代方案或说明阻塞。',
-    ].join('\n'),
+    // orchestrated 教义块已删(2026-07 提示词去重):它只是 identity 缺省时的 fallback,
+    // 正常路径恒传显式 identity;教义内容全部与 runtime 段重复(tool_map 仪式/文件放置/
+    // 安装建议/阻塞求助),canonical 各在其 runtime 段。fallback 直接用 primaryAgent。
     primaryAgent: '你是 VelarOS Desktop，当前以统一主 Agent 运行。',
   },
 } as const
@@ -35,7 +28,7 @@ function createBuiltInPromptSegments(): PromptSegmentDefinition[] {
       stability: 'stable',
       source: 'built-in',
       priority: 0,
-      render: (context) => context.identity ?? PromptCatalog.identities.orchestrated,
+      render: (context) => context.identity ?? PromptCatalog.identities.primaryAgent,
     },
     {
       id: 'core.brand-voice',
