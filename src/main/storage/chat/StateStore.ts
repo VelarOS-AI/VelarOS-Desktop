@@ -3,6 +3,7 @@ import { existsSync, readdirSync, readFileSync, rmSync } from 'node:fs'
 import { mkdir, readdir, readFile, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 
+import { CHAT_STORAGE_FORMAT_VERSION } from '@velaros/core/constants/chatStorage'
 import { StoragePaths } from '@velaros/core/constants/storage'
 import type {
   ChatContextEvidenceRecord,
@@ -35,7 +36,7 @@ const ChatWorkerThreadsFileName = 'worker-threads-v1.json'
 /** 子 Agent 执行线程详情目录名（每个线程一个文件，按需加载）。 */
 const WorkerThreadDetailDirectoryName = 'worker-thread-details'
 /** manifest schema 版本；与 renderer 保存的 ChatSessionStateSaveSnapshot.version 对齐。 */
-const SessionStateSchemaVersion = 6
+const SessionStateSchemaVersion = CHAT_STORAGE_FORMAT_VERSION
 /** 单 chunk 最多消息条数；影响随机读放大与 manifest.chunks 数量。 */
 const MessageChunkSize = 64
 /** message chunk 文件目录名（相对隐藏系统工作区）。 */

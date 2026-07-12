@@ -83,6 +83,7 @@
 | [tool-result-compaction.md](./tool-result-compaction.md) | 工具结果压缩 |
 | [context-compaction.md](./context-compaction.md) | 上下文压缩 |
 | [chat-session-persistence.md](./chat-session-persistence.md) | 聊天会话持久化 |
+| [chat-storage-migrations.md](./chat-storage-migrations.md) | 更新后启动期的签名 WASM 聊天格式迁移、回滚与不可用状态 |
 | [workbench-editor.md](./workbench-editor.md) | 工作台编辑器 |
 | [hooks.md](./hooks.md) | renderer hooks 清单 |
 | [ui-velar-surfaces.md](./ui-velar-surfaces.md) | 设置/弹窗：无边框浅色表面与业务原语 |
