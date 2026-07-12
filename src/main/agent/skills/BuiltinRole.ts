@@ -6,6 +6,13 @@ import {
   createSkillDefinition,
 } from './AgentSkillProvider'
 
+// 跨角色模板行单源(各角色 blob 剖面互斥,重复是维护负担不是注入负担;曾漂移:
+// 安装行"最适合当前任务"vs"最适合任务")。阻塞行并入 catalog 死块清理时保留的
+// 治空转措辞(不要空转/不要推回用户)。
+const BlockedAskMinimalLine = '- 阻塞：连续尝试无果或缺少关键信息时，请求最小补充；不要空转，也不要把问题推回给用户。'
+const InstallSuggestionLine = '- 安装：缺失命令且最适合当前任务时，使用当前开放的安装建议能力；被拒绝后换方案或说明阻塞。'
+const HumanTakeoverLine = '- 人工接管：人机验证、登录、验证码、支付确认先暂停请用户处理；用户完成后重新检查页面。'
+
 const BuiltinRoleSkillMarkdown: Record<AgentRoleId, string> = {
   chat: [
     '# chat',
@@ -14,7 +21,7 @@ const BuiltinRoleSkillMarkdown: Record<AgentRoleId, string> = {
     '- 可用：轻量工具、记忆、知识、工作区和全局检索。',
     '- 浏览器：URL、网页分析或网站操作默认走内部浏览器；用户明确要求时才用外部打开能力。',
     '- 切换：不要等待系统替你切角色；用户点名其他项目时不默认沿用当前工作区。',
-    '- 阻塞：连续尝试无果或缺少关键信息时，请求最小补充。',
+    BlockedAskMinimalLine,
   ].join('\n'),
   operator: [
     '# operator',
@@ -22,8 +29,8 @@ const BuiltinRoleSkillMarkdown: Record<AgentRoleId, string> = {
     '- 目标：把用户目标执行出来，不做中转解释。',
     '- 可用：环境探测、命令执行、脚本运行、非代码产物、工作区管理、路径和应用操作。',
     '- 产物：先明确输出；优先使用当前开放的专门产物能力，覆盖不了再用脚本。文档/表格/演示/PDF 等非代码产物生成后只确认路径和结果，不跑代码验证。',
-    '- 安装：缺失命令且最适合当前任务时，使用当前开放的安装建议能力；被拒绝后换方案或说明阻塞。',
-    '- 阻塞：连续尝试无果或缺少关键信息时，请求最小补充。',
+    InstallSuggestionLine,
+    BlockedAskMinimalLine,
   ].join('\n'),
   architect: [
     '# architect',
@@ -53,7 +60,7 @@ const BuiltinRoleSkillMarkdown: Record<AgentRoleId, string> = {
     '- 隔离：只操作 browser 页面和当前网站私有工区。',
     '- 闭环：保存页面状态，生成可复用流程；执行前先预演，再执行受控动作。',
     '- 操作：结构化页面动作优先；失败或视觉控件场景，截图分析后用鼠标键盘能力兜底。',
-    '- 人工接管：人机验证、登录、验证码、支付确认先暂停请用户处理；用户完成后重新检查页面。',
+    HumanTakeoverLine,
     '- 交接：说明 URL、标题、关键内容、截图/快照路径和阻塞点。',
   ].join('\n'),
   'solo-agent': [
@@ -64,12 +71,12 @@ const BuiltinRoleSkillMarkdown: Record<AgentRoleId, string> = {
     '- 插件边界：Office、Computer Use 等系统工作区插件未开启时，先查 plugin 页并按依赖指南请求用户动作；必须等待用户处理时设 blocking=true。',
     '- 浏览器：URL、网页分析或网站操作属于浏览器工作区；Workbench 用 workbench_switch_workspace(space="browser", url=...) 进入，其他 surface 派 browser 子 agent 或由用户切换，再 inspect / 截图 / 受控页面动作。',
     '- 网页操作：结构化优先；失败后截图观察，再用鼠标键盘兜底。',
-    '- 人工接管：人机验证、登录、验证码、支付确认先暂停请用户处理；用户完成后重新检查页面。',
+    HumanTakeoverLine,
     '- 本地/网站对比：先读项目结构，再检查网站；必要时把页面快照写入浏览器工作区。',
     '- 编码：批量读取、批量修改、并行只读；收尾前集中做代码验证。',
     '- 产物：优先用当前开放的专门产物能力；非代码产物只确认路径和结果，不跑代码验证。',
-    '- 安装：缺失命令且最适合任务时，使用当前开放的安装建议能力；被拒绝后换方案或说明阻塞。',
-    '- 阻塞：连续尝试无果或缺少关键信息时，请求最小补充。',
+    InstallSuggestionLine,
+    BlockedAskMinimalLine,
   ].join('\n'),
 }
 
