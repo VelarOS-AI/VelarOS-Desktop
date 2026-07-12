@@ -39,6 +39,7 @@ export type VelarHookCommandKind =
   | 'arm_handoff'
   | 'resolve_handoff'
   | 'create_scheduled_task'
+  | 'plugin_op'
 
 export interface VelarHookEvent {
   id: string
@@ -322,6 +323,24 @@ export interface VelarHookResolveHandoffCommand extends VelarHookBaseCommand {
   approved: boolean
 }
 
+/**
+ * 资源插件运维命令(headless 驱动插件市场链路;无需 sessionId,直通 main 侧 installer)。
+ * op=list 返回目录+安装态;install 后台起安装(结果轮询 list 观察 status);
+ * set_enabled 启停已装插件。
+ */
+export interface VelarHookPluginOpCommand {
+  kind: 'plugin_op'
+  id?: string
+  source?: string
+  sessionId?: string
+  metadata?: Record<string, unknown>
+  op: 'list' | 'install' | 'set_enabled'
+  /** install/set_enabled 的目标插件 id。 */
+  pluginId?: string
+  /** set_enabled 的目标状态。 */
+  enabled?: boolean
+}
+
 export type VelarHookCommand =
   | VelarHookSendTaskCommand
   | VelarHookStartWorkbenchSessionCommand
@@ -341,6 +360,7 @@ export type VelarHookCommand =
   | VelarHookArmHandoffCommand
   | VelarHookResolveHandoffCommand
   | VelarHookCreateScheduledTaskCommand
+  | VelarHookPluginOpCommand
 
 export interface VelarHookCommandResult {
   ok: boolean

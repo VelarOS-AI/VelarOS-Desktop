@@ -53,6 +53,7 @@ Usage:
   node scripts/tools/velar-hooks.mjs status --session ID [--workspace-context ID]
   node scripts/tools/velar-hooks.mjs transcript --session ID [--workspace-context ID] [--limit N]
   node scripts/tools/velar-hooks.mjs debug --session ID [--workspace-context ID] [--limit N]   # providerTurns（调试面板下载等价，按工作区分区）
+  node scripts/tools/velar-hooks.mjs plugin list|install <id>|enable <id>|disable <id>          # 资源插件运维（headless 驱动插件市场链路；装态轮询 plugin list）
   node scripts/tools/velar-hooks.mjs compact --session ID                                      # 驱动一次真实手动上下文压缩（headless 验证压缩链路）
   node scripts/tools/velar-hooks.mjs arm-handoff --session ID                                  # 测试驱动：直接布防转交建议卡（绕过降级判定）
   node scripts/tools/velar-hooks.mjs resolve-handoff --session ID approve|reject               # 等价点击转交卡「开新会话续跑/暂不」
@@ -342,6 +343,29 @@ async function main() {
             imageAttachments: buildSendImageAttachments(flags),
           }),
         }),
+        null,
+        2
+      )
+    )
+    return
+  }
+
+  if (command === 'plugin') {
+    // plugin list | plugin install <id> | plugin enable <id> | plugin disable <id>
+    const sub = rest[0]
+    const pluginId = rest[1]
+    const payload =
+      sub === 'list'
+        ? { op: 'list' }
+        : sub === 'install'
+          ? { op: 'install', pluginId }
+          : sub === 'enable' || sub === 'disable'
+            ? { op: 'set_enabled', pluginId, enabled: sub === 'enable' }
+            : null
+    if (!payload) throw new Error('用法: plugin list | plugin install <id> | plugin enable <id> | plugin disable <id>')
+    console.log(
+      JSON.stringify(
+        await postHookCommand({ kind: 'plugin_op', source: 'codex', ...payload }),
         null,
         2
       )

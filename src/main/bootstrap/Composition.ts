@@ -7,12 +7,14 @@ import { BrowserWindow, Notification, shell } from 'electron'
 
 import { AgentPermissionPolicy, ChatMessageHelper } from '@velaros/agent-runtime'
 import { appResourceRuntime } from '@velaros/core'
+import { isAppResourcePluginId } from '@velaros/core/constants/appResourcePlugins'
 import { resolveWorkspaceSpaceKind } from '@velaros/core/constants/typedFieldAsserts'
 import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import { AppError } from '@velaros/core/error'
 import type { UserActionCardResult } from '@velaros/core/types'
 import { onTurnContextAppend } from '@velaros/core/utils/TurnContextLedger'
 import { IpcChannel } from '@velaros/ipc'
+import { velarCloudModelRuntime } from '@velaros/model-runtime'
 
 import { CloudAccountService } from '../account/CloudAccountService'
 import { installContextAttentionReplayPersistence } from '../agent/context/ContextAttentionReplayWiring'
@@ -113,7 +115,30 @@ class MainComposition {
     // 用户安装根参与扫描、持久化的停用集立即生效（消费方走各 resolver 的 resolve() 收口）。
     appResourceRuntime.registerExtraResourceRoots([storagePathService.getPluginResourcesDir()])
     appResourceRuntime.setDisabledPlugins(configService.getDisabledAppResourcePlugins())
-    const appResourcePluginInstaller = new AppResourcePluginInstaller()
+    appResourceRuntime.setPluginEntitlementAllowed(false)
+    const cloudAccountService = new CloudAccountService(
+      env.VELAROS_CLOUD_URL,
+      httpClient,
+      new CloudAccountTokenStore(),
+      (url) => shell.openExternal(url),
+      fetch,
+      (features) => appResourceRuntime.setPluginEntitlementAllowed(!!features?.pluginMarketplace)
+    )
+    if (env.VELAROS_CLOUD_URL.trim()) {
+      velarCloudModelRuntime.register({
+        baseURL: cloudAccountService.getManagedModelBaseUrl(),
+        fetch: (input, init) => cloudAccountService.fetchManagedModel(input, init),
+      })
+    }
+    const appResourcePluginInstaller = new AppResourcePluginInstaller({
+      artifactBase: () => cloudAccountService.getPluginArtifactBaseUrl(),
+      fetchImpl: (input, init) => cloudAccountService.fetchPluginResource(input, init),
+    })
+    // 提为具名依赖:bundle 与 hook gateway 的 plugin_op 适配器共用同一实例。
+    const appResourcePluginService = new AppResourcePluginService({
+      disabledPlugins: () => appResourceRuntime.disabledPlugins(),
+      installState: (id) => appResourcePluginInstaller.installState(id),
+    })
     // 旧配置式 skill → 技能文件（marker 保证只跑一次）。
     migrateLegacyConfigSkills(skillFileStore)
     const skillMarketClient = new SkillMarketClient({ store: skillFileStore })
@@ -253,6 +278,7 @@ class MainComposition {
       velarHookRuntime,
       chatService,
       scheduledTaskService,
+      { appResourcePluginService, appResourcePluginInstaller, configService },
       this.desktopActions
     )
     const velarHookHttpServer = new VelarHookHttpServer({
@@ -308,10 +334,7 @@ class MainComposition {
       customAgentMarketClient,
       skillMarketClient,
       appResourcePluginInstaller,
-      appResourcePluginService: new AppResourcePluginService({
-        disabledPlugins: () => configService.getDisabledAppResourcePlugins(),
-        installState: (id) => appResourcePluginInstaller.installState(id),
-      }),
+      appResourcePluginService,
       whisperTranscriptionService: new WhisperTranscriptionService(),
       // ExecutionService 暴露给 bundle 只是为了在 disposeAsync 时 flush 节流写盘，
       // IPC 链路仍然走 chatService -> ChatExecutionCoordinator -> SoloExecutionService。
@@ -326,12 +349,22 @@ class MainComposition {
 
 const HookWorkbenchBridgeReadyTimeoutMs = 15_000
 
+/** plugin_op 适配器依赖:与 System_* IPC 同源实例,保证 headless 与 UI 状态不分叉。 */
+interface VelarHookPluginOpDependencies {
+  appResourcePluginService: AppResourcePluginService
+  appResourcePluginInstaller: AppResourcePluginInstaller
+  configService: ConfigService
+}
+
 function createVelarHookCommandGateway(
   velarHookRuntime: VelarHookRuntime,
   chatService: ChatService,
   scheduledTaskService: ScheduledTaskService,
+  pluginOpDependencies: VelarHookPluginOpDependencies,
   desktopActions: SystemRuntimeDesktopActions = {}
 ): VelarHookCommandGateway {
+  const { appResourcePluginService, appResourcePluginInstaller, configService } =
+    pluginOpDependencies
   /**
    * hook 目标窗口解析+聚焦（所有可见性操作的共同前置）。
    * 界面反馈硬要求：不论 send/focus/screenshot，都要把用户视线带到实际操作的会话上。
@@ -646,6 +679,30 @@ function createVelarHookCommandGateway(
         approved: command.approved,
       })
       return { dispatched: true, sessionId, approved: command.approved }
+    },
+    pluginOp: async (command) => {
+      // headless 插件市场运维:list 直读目录;install 后台起安装(状态轮询 list 观察,
+      // 与 renderer IPC 同语义);set_enabled 完整镜像 System_SetAppResourcePluginEnabled
+      // 的副作用链(config 落盘→runtime 停用集→广播全窗口),UI 与 headless 状态不分叉。
+      if (command.op === 'list') {
+        return { catalog: appResourcePluginService.listCatalog() }
+      }
+      const pluginId = command.pluginId?.trim()
+      if (!isAppResourcePluginId(pluginId)) {
+        throw new AppError('VALIDATION', `未知资源插件：${String(command.pluginId)}`)
+      }
+      if (command.op === 'install') {
+        void appResourcePluginInstaller.install(pluginId)
+        return { installStarted: true, pluginId, catalog: appResourcePluginService.listCatalog() }
+      }
+      const disabled = configService.setAppResourcePluginEnabled(pluginId, command.enabled === true)
+      appResourceRuntime.setDisabledPlugins(disabled)
+      const catalog = appResourcePluginService.listCatalog()
+      for (const window of BrowserWindow.getAllWindows()) {
+        if (window.isDestroyed() || window.webContents.isDestroyed()) continue
+        typedIpc.renderer.send(window.webContents, IpcChannel.System_AppResourcePluginsChanged, catalog)
+      }
+      return { pluginId, enabled: command.enabled === true, catalog }
     },
     resolveSessionId: async (rawSessionId) => chatService.resolveHookMemberSessionId(rawSessionId),
   })

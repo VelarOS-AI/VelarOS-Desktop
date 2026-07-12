@@ -61,6 +61,9 @@ interface VelarHookCommandAdapters {
   createScheduledTask: (
     command: Extract<VelarHookCommand, { kind: 'create_scheduled_task' }>
   ) => Promise<Record<string, unknown>>
+  pluginOp: (
+    command: Extract<VelarHookCommand, { kind: 'plugin_op' }>
+  ) => Promise<Record<string, unknown>>
   /** 把传入 id（可能是 folder 或成员 id）解析到「成员（工作区）会话 id」，统一 send/读/控的寻址。 */
   resolveSessionId: (rawSessionId: string) => Promise<{ sessionId: string; found: boolean }>
 }
@@ -102,7 +105,8 @@ class VelarHookCommandGateway {
       const data = await this.dispatch(resolvedCommand)
       const enriched =
         resolvedCommand.kind === 'list_sessions' ||
-        resolvedCommand.kind === 'start_workbench_session'
+        resolvedCommand.kind === 'start_workbench_session' ||
+        resolvedCommand.kind === 'plugin_op'
           ? data
           : { ...data, resolvedSessionId: resolved.sessionId, sessionFound: resolved.found }
       this.recordCommandEvent('command.completed', resolvedCommand, commandId, { result: enriched })
@@ -133,6 +137,7 @@ class VelarHookCommandGateway {
     if (
       command.kind === 'list_sessions' ||
       command.kind === 'start_workbench_session' ||
+      command.kind === 'plugin_op' ||
       !this.isNonBlank(command.sessionId)
     )
       return { sessionId: (command.sessionId ?? '').trim(), found: true }
@@ -177,10 +182,21 @@ class VelarHookCommandGateway {
         return this.adapters.resolveHandoff(command)
       case 'create_scheduled_task':
         return this.adapters.createScheduledTask(command)
+      case 'plugin_op':
+        return this.adapters.pluginOp(command)
     }
   }
 
   private validateCommand(command: VelarHookCommand): Nullable<{ code: string; message: string }> {
+    // plugin_op 是插件运维命令,无需 sessionId;op 取值与目标插件 id 在边界校验。
+    if (command.kind === 'plugin_op') {
+      if (command.op !== 'list' && command.op !== 'install' && command.op !== 'set_enabled')
+        return { code: 'INVALID_OP', message: 'op must be list, install or set_enabled.' }
+      if (command.op !== 'list' && !this.isNonBlank(command.pluginId))
+        return { code: 'INVALID_PLUGIN_ID', message: 'pluginId is required for install/set_enabled.' }
+      return null
+    }
+
     // list_sessions 是会话发现命令，无需 sessionId，但过滤值仍需在边界校验。
     if (command.kind === 'list_sessions') {
       if (
