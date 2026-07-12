@@ -1,5 +1,4 @@
 import { describe, expect, test } from 'bun:test'
-
 import { z } from 'zod'
 
 import { browserFilesSchema } from '../../../packages/browser-tools/src/BrowserFilesSchema'
@@ -7,7 +6,7 @@ import { browserPerformanceTools } from '../../../packages/browser-tools/src/Per
 import { schemaToInputSchema } from '../../../packages/core/src/tool-contract/schema-bundle'
 import { requiredResultLimit } from '../../../packages/core/src/utils/ToolInputBounds'
 import { readInputSchema } from '../../../packages/workspace/src/tool-schemas'
-import { searchConversationHistorySchema } from '../../../src/main/tools/collections/builtin/ContextRetrieval'
+import { inferRecallRefKind, recallContextSchema, searchConversationHistorySchema } from '../../../src/main/tools/collections/builtin/ContextRetrieval'
 import { plansTools } from '../../../src/main/tools/collections/builtin/Plans.tool'
 import { toolSpaceSchema } from '../../../src/main/tools/collections/builtin/ToolSpaceSchemas'
 import { desktopListFilesSchema } from '../../../src/main/tools/collections/workspace/workspaceDesktopExtensions'
@@ -135,6 +134,26 @@ describe('片2:数量参数全面钳制(超限收敛而非整调用报废)', () 
       maxResults?: number
     }
     expect(parsed.maxResults).toBe(20)
+  })
+})
+
+describe('recall_context 精确取回去仪式:refKind 前缀推断 + reason 可省略', () => {
+  test('只传 ref 通过 schema(不再必答 refKind/reason)', () => {
+    const result = recallContextSchema.safeParse({ ref: 'ctx-payload:sess:abc123' })
+    expect(result.success).toBe(true)
+  })
+
+  test('refKind 按前缀正确推断', () => {
+    expect(inferRecallRefKind('ctx-payload:sess:abc')).toBe('payload-ref')
+    expect(inferRecallRefKind('tool:call_00_xyz')).toBe('context-handle')
+    expect(inferRecallRefKind('message:42')).toBe('context-handle')
+    expect(inferRecallRefKind('call_00_xyz:file-read:0')).toBe('evidence')
+    expect(inferRecallRefKind('call_00_xyz')).toBe('tool-payload')
+  })
+
+  test('query 和 ref 都缺才报错(可操作提示)', () => {
+    const result = recallContextSchema.safeParse({})
+    expect(result.success).toBe(false)
   })
 })
 

@@ -3,7 +3,7 @@ import { DynamicHandlesMarker, PinnedEvidenceMarker } from '@velaros/agent-runti
 import { defineVelaTool } from '../../ToolTypes'
 
 import type { RecallContextInput } from './ContextRetrieval'
-import { recallContextSchema } from './ContextRetrieval'
+import { inferRecallRefKind, recallContextSchema } from './ContextRetrieval'
 
 const recallContext = defineVelaTool<RecallContextInput>({
   name: 'recall_context',
@@ -40,11 +40,14 @@ const recallContext = defineVelaTool<RecallContextInput>({
     const conversation = ctx.conversation
     const maxChars = toNullable(input.maxChars)
 
-    if (input.ref && input.refKind) {
-      switch (input.refKind) {
+    if (input.ref) {
+      // refKind 可省略(按 ref 前缀判别);reason 缺省兜底——两者此前的必填是纯仪式硬拒。
+      const refKind = input.refKind ?? inferRecallRefKind(input.ref)
+      const reason = input.reason?.trim() || '(未说明)'
+      switch (refKind) {
         case 'evidence':
           return {
-            kind: input.refKind,
+            kind: refKind,
             result: await conversation.readEvidence({
               sessionId: ctx.sessionId,
               evidenceId: input.ref,
@@ -53,33 +56,33 @@ const recallContext = defineVelaTool<RecallContextInput>({
           }
         case 'tool-payload':
           return {
-            kind: input.refKind,
+            kind: refKind,
             result: await conversation.readToolPayload({
               sessionId: ctx.sessionId,
               toolCallId: input.ref,
               jsonPath: input.jsonPath,
-              reason: input.reason!,
+              reason,
               maxChars,
             }),
           }
         case 'payload-ref':
           return {
-            kind: input.refKind,
+            kind: refKind,
             result: await conversation.readToolPayload({
               sessionId: ctx.sessionId,
               payloadRef: input.ref,
               jsonPath: input.jsonPath,
-              reason: input.reason!,
+              reason,
               maxChars,
             }),
           }
         case 'context-handle':
           return {
-            kind: input.refKind,
+            kind: refKind,
             result: await conversation.retrieveContextPayload({
               sessionId: ctx.sessionId,
               handleId: input.ref,
-              reason: input.reason!,
+              reason,
               maxChars,
             }),
           }

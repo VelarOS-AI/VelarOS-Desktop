@@ -239,7 +239,7 @@ export const recallContextSchema = z
             'payload-ref：按 ctx-payload:* 内容引用读取工具 payload。',
             'context-handle：按动态上下文 handle 取回压缩上下文。',
           ],
-          notes: ['传 ref 时必须传 refKind。'],
+          notes: ['可省略——系统按 ref 前缀自动判别(ctx-payload:*/tool:*/message:*/含冒号段的 evidence id/裸 tool call id)。'],
         })
       ),
     jsonPath: z
@@ -260,7 +260,7 @@ export const recallContextSchema = z
       .optional()
       .describe(
         parameterDescription({
-          description: '为什么现在需要这段历史上下文；精确 ref 读取时必填。',
+          description: '为什么现在需要这段历史上下文（可省略）。',
         })
       ),
     maxResults: z
@@ -286,23 +286,9 @@ export const recallContextSchema = z
       ),
   })
   .superRefine((input, refinementContext) => {
-    if (input.ref) {
-      if (!input.refKind) {
-        refinementContext.addIssue({
-          code: z.ZodIssueCode.custom,
-          path: ['refKind'],
-          message: '传 ref 时必须提供 refKind。',
-        })
-      }
-      if (!input.reason?.trim()) {
-        refinementContext.addIssue({
-          code: z.ZodIssueCode.custom,
-          path: ['reason'],
-          message: '精确取回 ref 时必须提供 reason。',
-        })
-      }
-      return
-    }
+    // 宽容:传 ref 即可——refKind 按前缀自动判别、reason 缺省兜底(真机实证:两个必填
+    // 都是模型高频踩的仪式,对只读取回无功能作用,硬拒只烧一轮重试)。
+    if (input.ref) return
 
     if (!input.query?.trim()) {
       refinementContext.addIssue({
@@ -319,3 +305,16 @@ export type ReadEvidenceInput = z.infer<typeof readEvidenceSchema>
 export type ReadToolPayloadInput = z.infer<typeof readToolPayloadSchema>
 export type SearchTerminalOutputInput = z.infer<typeof searchTerminalOutputSchema>
 export type RetrieveChatContextInput = z.infer<typeof retrieveChatContextSchema>
+
+/** recall 精确取回的 refKind 前缀判别:模型可省略 refKind,系统按 ref 形状推断。 */
+export function inferRecallRefKind(
+  ref: string
+): 'evidence' | 'tool-payload' | 'payload-ref' | 'context-handle' {
+  if (ref.startsWith('ctx-payload:')) return 'payload-ref'
+  // tool:*/message:* 都是 retrieveContextPayload 原生认识的 handle 前缀,直接走 handle 通道;
+  // 若推断成 tool-payload 会经 readToolPayload 再包一层 tool: 前缀,变成 tool:tool:* 而 miss。
+  if (ref.startsWith('tool:') || ref.startsWith('message:')) return 'context-handle'
+  // evidence id 形如 <toolCallId>:<kind>:<index>(至少两个冒号段);裸 tool call id 无冒号。
+  if (ref.split(':').length >= 3) return 'evidence'
+  return 'tool-payload'
+}

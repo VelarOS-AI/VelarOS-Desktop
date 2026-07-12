@@ -401,7 +401,11 @@ class ChatContextRetrievalService {
 
     return this.retrieveContextPayload({
       sessionId: request.sessionId,
-      handleId: payloadRef || `tool:${toolCallId ?? ''}`,
+      // 防御:调用方可能已带 tool: 前缀(如模型把折叠桩里的完整 handle 当 toolCallId 传),
+      // 盲加前缀会变 tool:tool:* 永远 miss。
+      handleId:
+        payloadRef ||
+        (toolCallId?.startsWith('tool:') ? toolCallId : `tool:${toolCallId ?? ''}`),
       jsonPath: request.jsonPath,
       retrievalScopeId: request.retrievalScopeId,
       sessionLineage: request.sessionLineage,
