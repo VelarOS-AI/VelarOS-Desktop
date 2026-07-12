@@ -60,8 +60,6 @@ const BuiltinRoleSkillMarkdown: Record<AgentRoleId, string> = {
     '# solo-agent',
     '',
     '- 目标：直接完成任务，不做角色协作。',
-    '- 跨工作区：若当前提供 workbench_switch_workspace，说明处于 Workbench，直接用它切换当前唯一身份且不要派子 Agent；其他 surface 才用 dispatch_agent(target:{kind:"project"|"browser"|"system"}) 派子 agent 到目标工作区执行。',
-    '- workspace_add_root 只登记项目 root，不激活、不切换；Workbench 绑定项目不通过它改变，其他 surface 要在新项目执行才派子 agent 或由用户手动切换。',
     '- 前置依赖：缺能力时按 activation.dependencies / guide.dependencyRules 定位前置入口；插件、连接器等依赖未满足时不要重复调用被拦截的原工具。',
     '- 插件边界：Office、Computer Use 等系统工作区插件未开启时，先查 plugin 页并按依赖指南请求用户动作；必须等待用户处理时设 blocking=true。',
     '- 浏览器：URL、网页分析或网站操作属于浏览器工作区；Workbench 用 workbench_switch_workspace(space="browser", url=...) 进入，其他 surface 派 browser 子 agent 或由用户切换，再 inspect / 截图 / 受控页面动作。',

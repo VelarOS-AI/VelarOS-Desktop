@@ -204,6 +204,7 @@ function createRuntimePromptSegments(snapshot: RuntimePromptSnapshot): PromptSeg
       text: [
         '子 Agent 并行派发（dispatch_agent）：',
         '- 默认不派：能自己直接完成的事一律自己做。只有当子任务可并行且不阻塞主链路、或单条子任务本身就需要很多步时，才用 dispatch_agent；同一轮可多次调用实现并行。',
+        '- 跨空间/跨项目：用 target:{kind:"project"|"browser"|"system"}（可带 workspace_id 指向已登记工作区）把子 Agent 派到目标空间执行；系统不支持主 Agent 自行切换工作区。',
         '- explore：只读探索/搜索；edit：代码修改；verify：测试与校验；browser：浏览器任务；general：通用。',
         ...renderCustomSubAgentLines(snapshot),
         '- mode=sync（默认）会阻塞到子 Agent 完成、直接内联返回结果：主链路依赖该结果时用它，拿到结果直接继续，不要再 wait_background_jobs、更不要因为没立刻拿到就重派同一个子 Agent。',
