@@ -144,6 +144,42 @@
   line-height: 1.35;
 }
 
+/* 可点标题：整行点开侧边栏文档预览；右侧侧边栏图标示意可点。 */
+.openableTitle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.openableTitleText {
+  overflow-wrap: anywhere;
+}
+
+.openableTitleIcon {
+  flex: none;
+  color: var(--color-text-tertiary);
+  transition: color 0.12s ease;
+}
+
+.openableTitle:hover .openableTitleText,
+.openableTitle:focus-visible .openableTitleText {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.openableTitle:hover .openableTitleIcon,
+.openableTitle:focus-visible .openableTitleIcon {
+  color: var(--color-accent-foreground);
+}
+
 .card :global(.velar-action-card-description) {
   overflow: hidden;
   text-overflow: ellipsis;

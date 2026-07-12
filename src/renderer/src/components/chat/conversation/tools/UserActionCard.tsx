@@ -10,6 +10,7 @@ import {
   PaperPlaneTiltIcon,
   PencilSimpleLineIcon,
   PuzzlePieceIcon,
+  SidebarSimpleIcon,
   TargetIcon,
   WarningCircleIcon,
   WrenchIcon,
@@ -446,6 +447,32 @@ export function UserActionCard({
       </div>
     )
 
+  // 固定模版:带文档产物的卡(如 proposal_review)不把正文塞进卡里,改成「点标题开侧边栏预览」
+  // + 标题右侧一个侧边栏图标示意可点。侧边栏预览走既有 onOpenArtifact(= 打开工作区文档)。
+  const openableArtifactPath =
+    !!viewModel.card.artifact?.path && !!onOpenArtifact ? viewModel.card.artifact.path : null
+  const openArtifact = (): void => {
+    if (openableArtifactPath) onOpenArtifact?.(openableArtifactPath)
+  }
+  const titleNode: ReactElement | string = openableArtifactPath ? (
+    <button
+      type="button"
+      className={styles.openableTitle}
+      onClick={openArtifact}
+      title={viewModel.card.artifact?.label ?? t('common.open')}
+    >
+      <span className={styles.openableTitleText}>{viewModel.card.title}</span>
+      <SidebarSimpleIcon
+        size={15}
+        weight="bold"
+        className={styles.openableTitleIcon}
+        aria-hidden="true"
+      />
+    </button>
+  ) : (
+    viewModel.card.title
+  )
+
   const renderSkipButton = (className: string): Nullable<ReactElement> => {
     if (cardVisualIcon === 'plugin') return null
     if (!viewModel.shouldShowSkipButton) return null
@@ -521,7 +548,7 @@ export function UserActionCard({
         tone={selectCardTone(viewModel.card)}
         icon={shouldRenderPlanChoiceCard ? null : renderCardIcon(cardVisualIcon)}
         iconClassName={cardIconClassName}
-        title={viewModel.card.title}
+        title={titleNode}
         description={
           viewModel.completedEntry?.action.completedDescription ?? viewModel.card.description
         }
@@ -592,17 +619,6 @@ export function UserActionCard({
           )
         }
       >
-        {!!viewModel.card.artifact?.path && !!onOpenArtifact && (
-          <Button
-            size="sm"
-            variant="ghost"
-            className={styles.artifactButton}
-            onClick={() => onOpenArtifact(viewModel.card.artifact!.path)}
-          >
-            <ArrowSquareOutIcon size={14} weight="bold" />
-            {viewModel.card.artifact.label ?? '查看文档'}
-          </Button>
-        )}
         {shouldRenderPlanChoiceCard ? renderChoiceActions() : null}
         {!!viewModel.card.form && (
           <UserActionFormFields
