@@ -207,6 +207,8 @@ import type {
   WorkbenchLanguageServiceDocumentSymbolsResult,
   WorkbenchLanguageServiceFormatResult,
   WorkbenchLanguageServiceHoverQueryResult,
+  WorkbenchLanguageServiceInlayHintsRequest,
+  WorkbenchLanguageServiceInlayHintsResult,
   WorkbenchLanguageServicePositionRequest,
   WorkbenchLanguageServiceReferencesResult,
   WorkbenchLanguageServiceRenameRequest,
@@ -463,6 +465,9 @@ export interface RendererIpcMethodTable {
   getWorkbenchLanguageServiceDocumentHighlights: (
     request: WorkbenchLanguageServicePositionRequest
   ) => Promise<Result<WorkbenchLanguageServiceDocumentHighlightsResult>>
+  getWorkbenchLanguageServiceInlayHints: (
+    request: WorkbenchLanguageServiceInlayHintsRequest
+  ) => Promise<Result<WorkbenchLanguageServiceInlayHintsResult>>
   runWorkbenchCommand: (
     request: WorkbenchRunCommandRequest
   ) => Promise<Result<WorkbenchRunCommandResult>>
@@ -928,6 +933,7 @@ export interface RendererIpcApi {
     | 'getWorkbenchLanguageServiceFormat'
     | 'getWorkbenchLanguageServiceDocumentSymbols'
     | 'getWorkbenchLanguageServiceDocumentHighlights'
+    | 'getWorkbenchLanguageServiceInlayHints'
     | 'runWorkbenchCommand'
     | 'startWorkbenchTerminalSession'
     | 'stopWorkbenchTerminalSession'

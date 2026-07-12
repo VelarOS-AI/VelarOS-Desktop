@@ -253,7 +253,7 @@ export function Sidebar({ control }: SidebarProps): ReactElement {
     onSetFolderPinned: chatSessionList.setSidebarFolderPinned,
     onSetSessionPinned: chatSessionList.setSidebarFolderMemberPinned,
     onSelectSession: chatSessionList.selectSession,
-    onDeleteSession: chatSessionList.deleteSession,
+    onArchiveSession: chatSessionList.archiveSession,
     onTerminateSessionBackgroundTasks: terminateSessionBackgroundTasks,
     onBeginRename: beginRename,
     onCommitRename: commitRename,

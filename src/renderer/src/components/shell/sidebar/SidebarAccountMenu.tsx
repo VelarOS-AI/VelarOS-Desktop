@@ -1,5 +1,6 @@
 import { type ReactElement, useState } from 'react'
 import {
+  ArchiveIcon,
   ChartDonutIcon,
   ChatCircleTextIcon,
   GearSixIcon,
@@ -114,6 +115,10 @@ export function SidebarAccountMenu({
           <button type="button" onClick={() => navigate('settings')}>
             <GearSixIcon size={17} />
             <span>{t('account.menuSettings')}</span>
+          </button>
+          <button type="button" onClick={() => navigate('archive')}>
+            <ArchiveIcon size={17} />
+            <span>{t('account.menuArchive')}</span>
           </button>
           {!!snapshot && (
             <button

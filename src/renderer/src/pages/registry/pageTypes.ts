@@ -10,6 +10,7 @@ export const PageIds = [
   'workbench',
   'memory',
   'tasks',
+  'archive',
   'usage',
   'settings',
 ] as const

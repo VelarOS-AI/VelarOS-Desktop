@@ -1,5 +1,5 @@
+import { type ReactElement, useMemo } from 'react'
 import { FolderIcon, PlusIcon, TrashIcon } from '@phosphor-icons/react'
-import type { ReactElement } from 'react'
 
 import { Button } from '@velaros/ui/primitives/buttons/Button'
 import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
@@ -7,6 +7,7 @@ import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
 import { Text } from '@velaros/ui/primitives/display/Text'
 import { Title } from '@velaros/ui/primitives/display/Title'
 
+import { createWorkbenchProjectTitleLabels } from '@/features/workbench/models/project/workbenchProjectPresentation'
 import type { WorkbenchProject } from '@/features/workbench/models/project/workbenchProjects'
 import { useI18n } from '@/i18n'
 
@@ -28,6 +29,7 @@ export function ProjectManager({
   onRemoveProject,
 }: ProjectManagerProps): ReactElement {
   const { t } = useI18n()
+  const projectTitleLabels = useMemo(() => createWorkbenchProjectTitleLabels(projects), [projects])
 
   return (
     <main className={styles.root}>
@@ -63,18 +65,17 @@ export function ProjectManager({
                   <span className={styles.projectIcon}>
                     <FolderIcon size={18} />
                   </span>
-                  <span className={styles.projectCopy}>
-                    <Text truncate className={styles.projectName}>
-                      {project.name}
-                    </Text>
-                    <Text truncate tone="caption" className={styles.projectPath}>
-                      {project.rootPath}
-                    </Text>
-                  </span>
+                  <Text truncate className={styles.projectName}>
+                    {projectTitleLabels.get(project.id) ?? project.name}
+                  </Text>
+                  <Text truncate tone="caption" className={styles.projectPath}>
+                    {project.rootPath}
+                  </Text>
                 </Button>
                 <IconButton
                   variant="ghost"
                   size="icon-sm"
+                  className={styles.projectRemoveButton}
                   label={t('workbench.removeProject')}
                   title={t('workbench.removeProject')}
                   onClick={() => onRemoveProject(project.id)}

@@ -11,9 +11,12 @@
 }
 
 .managerShell {
-  @apply mx-auto w-full max-w-5xl;
+  @apply mx-auto w-full;
+  max-width: 1280px;
   padding: var(--ui-space-page);
   gap: 18px;
+  container-name: workbench-project-manager;
+  container-type: inline-size;
 }
 
 .managerHeader {
@@ -39,9 +42,8 @@
 }
 
 .projectGrid {
-  @apply grid;
-  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-  gap: 10px;
+  @apply flex min-h-0 flex-1 flex-col overflow-y-auto;
+  scrollbar-gutter: stable;
 }
 
 .projectGridEmpty {
@@ -50,40 +52,72 @@
 }
 
 .projectCard {
-  @apply flex flex-row items-center gap-2 border bg-card;
-  border-color: var(--workbench-border);
-  border-radius: var(--workbench-radius-lg);
-  padding: 8px;
+  @apply flex min-h-14 shrink-0 flex-row items-stretch border-0 bg-transparent;
+  border-radius: 0;
+  padding-inline: 8px 4px;
 }
 
-/* `projectMain` aligns with `.velar-button-size-block` (horizontal row inside project tiles) */
+.projectCard:nth-child(even) {
+  background: color-mix(in srgb, var(--workbench-control-bg) 38%, transparent);
+}
+
+.projectCard:hover,
+.projectCard:focus-within {
+  background: color-mix(in srgb, var(--workbench-hover) 72%, transparent);
+}
+
+/* 路径紧跟标题并吃掉剩余空间；删除入口由卡片外层固定在最右。 */
 .projectCard .projectMain {
-  @apply flex min-h-0 min-w-0 flex-1 items-center gap-3 rounded-md border-0 bg-transparent p-2 text-left;
-  border-radius: var(--workbench-radius);
+  @apply flex min-h-0 min-w-0 flex-1 items-center border-0 bg-transparent px-2 py-2 text-left;
+  gap: 12px;
+  border-radius: 0;
 }
 
 .projectCard .projectMain:hover {
-  background: var(--workbench-hover);
+  background: transparent;
 }
 
 .projectIcon {
-  @apply flex h-9 w-9 shrink-0 items-center justify-center text-muted-foreground;
-  border-radius: var(--workbench-radius);
-  background: var(--workbench-control-bg);
-}
-
-.projectCopy {
-  @apply flex min-w-0 flex-1 flex-col;
-  gap: 2px;
+  @apply flex h-5 w-5 shrink-0 items-center justify-center text-muted-foreground;
 }
 
 .projectName {
-  @apply truncate font-medium text-foreground;
-  font-size: var(--ui-font-body);
+  @apply shrink truncate font-medium text-foreground;
+  max-width: 46%;
+  font-size: var(--ui-font-body-sm);
+  line-height: 20px;
 }
 
 .projectPath {
-  @apply truncate;
+  @apply min-w-0 flex-1 truncate font-mono;
+  font-size: 11px;
+  line-height: 20px;
+}
+
+.projectRemoveButton {
+  @apply my-auto shrink-0;
+}
+
+@container workbench-project-manager (max-width: 720px) {
+  .projectCard {
+    min-height: 68px;
+  }
+
+  .projectCard .projectMain {
+    @apply grid;
+    grid-template-columns: 20px minmax(0, 1fr);
+    grid-template-rows: auto auto;
+    column-gap: 12px;
+    row-gap: 1px;
+  }
+
+  .projectIcon {
+    grid-row: 1 / span 2;
+  }
+
+  .projectPath {
+    grid-column: 2;
+  }
 }
 
 .emptyManager {
@@ -4490,7 +4524,7 @@ button.statusBarItem:hover {
   opacity: 1;
 }
 
-.codeMirrorEditor :global(.cm-activeLine) {
+.codeMirrorEditor :global(.cm-focused .cm-activeLine) {
   background: var(--workbench-editor-active-line);
 }
 
@@ -4507,7 +4541,7 @@ button.statusBarItem:hover {
   background: color-mix(in srgb, var(--status-red) 12%, var(--workbench-editor-active-line));
 }
 
-.codeMirrorEditor :global(.cm-activeLineGutter) {
+.codeMirrorEditor :global(.cm-focused .cm-activeLineGutter) {
   background: var(--workbench-editor-active-gutter);
   color: var(--workbench-editor-fg);
 }
@@ -5406,6 +5440,25 @@ button.statusBarItem:hover {
      无法解析时回退到中性浅灰。 */
   background: var(--workbench-token-occurrence-bg, rgba(120, 128, 145, 0.14));
   border-radius: 3px;
+}
+
+.codeMirrorEditor :global(.cm-workbenchDeprecated),
+.codeMirrorEditor :global(.cm-workbenchDeprecated *) {
+  text-decoration-line: line-through !important;
+  text-decoration-thickness: 1px !important;
+}
+
+.codeMirrorEditor :global(.cm-workbenchInlayTypeHint) {
+  display: inline-block;
+  padding-inline: 3px;
+  color: color-mix(in srgb, var(--workbench-editor-muted) 88%, transparent);
+  background: color-mix(in srgb, var(--workbench-editor-muted) 10%, transparent);
+  border-radius: 4px;
+  font-size: 0.92em;
+  font-style: normal;
+  line-height: 1.35;
+  cursor: default;
+  user-select: none;
 }
 
 .editorPlaceholder {

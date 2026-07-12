@@ -18,6 +18,8 @@ import type {
   WorkbenchLanguageServiceDocumentSymbolsResult,
   WorkbenchLanguageServiceFormatResult,
   WorkbenchLanguageServiceHoverQueryResult,
+  WorkbenchLanguageServiceInlayHintsRequest,
+  WorkbenchLanguageServiceInlayHintsResult,
   WorkbenchLanguageServicePositionRequest,
   WorkbenchLanguageServiceReferencesResult,
   WorkbenchLanguageServiceRenameRequest,
@@ -60,7 +62,10 @@ import type {
   WorkbenchTerminalStartResult,
   WorkbenchTerminalStopRequest,
 } from '@velaros/core/types'
-import type { WorkbenchInstallLanguageGrammarRequest, WorkbenchLanguageGrammarCatalog } from '@velaros/ipc'
+import type {
+  WorkbenchInstallLanguageGrammarRequest,
+  WorkbenchLanguageGrammarCatalog,
+} from '@velaros/ipc'
 import { IpcChannel } from '@velaros/ipc'
 
 import { IpcEndpoint } from '../ipc/Base'
@@ -162,7 +167,10 @@ class WorkbenchIpc extends IpcEndpoint {
 
     this.handleResult(
       IpcChannel.Workbench_ListLocalHistory,
-      (_event, request: WorkbenchListLocalHistoryRequest): Promise<WorkbenchListLocalHistoryResult> =>
+      (
+        _event,
+        request: WorkbenchListLocalHistoryRequest
+      ): Promise<WorkbenchListLocalHistoryResult> =>
         Promise.resolve(this.workbenchService.listLocalHistory(request))
     )
 
@@ -319,6 +327,15 @@ class WorkbenchIpc extends IpcEndpoint {
         request: WorkbenchLanguageServicePositionRequest
       ): Promise<WorkbenchLanguageServiceDocumentHighlightsResult> =>
         this.workbenchService.getLanguageServiceDocumentHighlights(request)
+    )
+
+    this.handleResult(
+      IpcChannel.Workbench_GetLanguageServiceInlayHints,
+      (
+        _event,
+        request: WorkbenchLanguageServiceInlayHintsRequest
+      ): Promise<WorkbenchLanguageServiceInlayHintsResult> =>
+        this.workbenchService.getLanguageServiceInlayHints(request)
     )
 
     // ─── 命令运行 ────────────────────────────────────────────────────────

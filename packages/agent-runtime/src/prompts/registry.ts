@@ -2,6 +2,8 @@ import type { ChatConfig, PromptSegmentOverride } from '@velaros/core/types'
 
 /** Prompt 段稳定性：stable 适合缓存，dynamic 每轮可能变化。 */
 type PromptSegmentStability = 'stable' | 'dynamic'
+/** protected 段属于上下文保护区，不允许被运行配置的 prompt 预算裁剪。 */
+type PromptSegmentRetention = 'normal' | 'protected'
 /** Prompt 段来源，用于调试面板解释每段从哪里来。 */
 type PromptSegmentSource =
   | 'built-in'
@@ -40,6 +42,8 @@ interface PromptSegmentDefinition {
   source: PromptSegmentSource
   /** 排序优先级，越小越靠前。 */
   priority: number
+  /** protected 表示该段必须逐轮保留，由独立生命周期负责控制容量。 */
+  retention?: PromptSegmentRetention
   /** 可选标签，便于未来筛选。 */
   tags?: string[]
   /** 激活谓词，返回 false 时跳过该段。 */
@@ -61,6 +65,7 @@ interface PromptContribution {
   stability: PromptSegmentStability
   source: PromptSegmentSource
   priority: number
+  retention: PromptSegmentRetention
   text: string
 }
 
@@ -181,6 +186,7 @@ class SegmentRegistry {
         stability: definition.stability,
         source: definition.source,
         priority: definition.priority,
+        retention: definition.retention ?? 'normal',
         text,
       })
     }
@@ -244,6 +250,7 @@ export type {
   PromptRenderContext,
   PromptSegmentDefinition,
   PromptSegmentProvider,
+  PromptSegmentRetention,
   PromptSegmentSource,
   PromptSegmentStability,
 }

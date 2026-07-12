@@ -1069,6 +1069,8 @@ export interface ChatFolderRegistryEntry {
   titleManuallyEdited: boolean
   isPinned: boolean
   sidebarOrder: Nullable<number>
+  /** 归档时间；null 表示正常显示，非空表示仅在归档页显示。 */
+  archivedAt?: LooseOptional<number>
   surfaceScope: Nullable<{
     surface: 'workbench'
     projectRoot: string

@@ -181,8 +181,9 @@
   opacity: 0.48;
 }
 
-:global(.velar-popover-content).gitActionMenu {
+:global(.velar-popover-content).gitActionMenu[data-slot='popover-content'] {
   padding: 2px 4px;
+  background: var(--popover);
 }
 
 .gitActionMenuItem {
@@ -231,11 +232,12 @@
   overflow: hidden;
 }
 
-:global(.velar-popover-content).gitBranchMenu {
+:global(.velar-popover-content).gitBranchMenu[data-slot='popover-content'] {
   width: var(--git-branch-menu-width);
   min-width: var(--git-branch-menu-width);
   max-width: var(--git-branch-menu-width);
   box-sizing: border-box;
+  background: var(--popover);
 }
 
 .gitBranchSearchRow {

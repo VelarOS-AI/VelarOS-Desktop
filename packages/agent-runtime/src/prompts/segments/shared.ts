@@ -17,6 +17,7 @@ import type {
 
 import type {
   PromptSegmentDefinition,
+  PromptSegmentRetention,
   PromptSegmentSource,
   PromptSegmentStability,
 } from '../registry'
@@ -210,6 +211,7 @@ export function createTextPromptSegment(args: {
   stability: PromptSegmentStability
   source: PromptSegmentSource
   priority: number
+  retention?: PromptSegmentRetention
   text: Nullable<string>
   /** 激活谓词，返回 false 时跳过该段。 */
   when?: () => boolean
@@ -220,6 +222,7 @@ export function createTextPromptSegment(args: {
     stability: args.stability,
     source: args.source,
     priority: args.priority,
+    retention: args.retention,
     when: args.when,
     render: () => args.text,
   }

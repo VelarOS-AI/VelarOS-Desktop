@@ -328,7 +328,8 @@ export function acquireTypeScriptLanguageService(
   projectRoot: string,
   requestAbsolutePath: string,
   priorityPaths: string[],
-  overlayFiles: Map<string, string>
+  overlayFiles: Map<string, string>,
+  preserveExistingOverlays = false
 ): {
   service: ts.LanguageService
   files: Map<string, string>
@@ -361,14 +362,16 @@ export function acquireTypeScriptLanguageService(
 
   // Reconcile only the dirty (overlay) files against the previous request. Disk files
   // keep their existing versions untouched so TypeScript preserves its incremental caches.
-  const nextOverlayPaths = new Set<string>()
+  const nextOverlayPaths = preserveExistingOverlays
+    ? new Set(project.overlayPaths)
+    : new Set<string>()
   for (const [path, content] of overlayFiles) {
     if (!TypeScriptExtensions.has(extensionWithDot(path))) continue
     setPooledFile(project, path, content)
     nextOverlayPaths.add(path)
   }
 
-  for (const path of project.overlayPaths) {
+  for (const path of preserveExistingOverlays ? [] : project.overlayPaths) {
     if (nextOverlayPaths.has(path)) continue
 
     const diskContent = project.diskFiles.get(path)

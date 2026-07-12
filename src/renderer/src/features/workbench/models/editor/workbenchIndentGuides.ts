@@ -1,4 +1,4 @@
-import type { Text } from '@codemirror/state'
+import { Text } from '@codemirror/state'
 
 export interface WorkbenchIndentGuideDescriptor {
   /** 零基、结束行不包含，匹配缩进引导描述模型。 */
@@ -196,6 +196,43 @@ export function buildWorkbenchIdeaIndentGuideColumns(
 
   for (const columns of columnsByLine.values()) {
     columns.sort((a, b) => a - b)
+  }
+
+  return columnsByLine
+}
+
+export function buildWorkbenchIdeaIndentGuideColumnsForLineRange(
+  doc: Text,
+  tabSize: number,
+  startLine: number,
+  endLine: number,
+  bufferLines = 60
+): Map<number, number[]> {
+  if (doc.length === 0) return new Map()
+
+  const normalizedStart = Math.max(1, Math.min(startLine, doc.lines) - bufferLines)
+  const normalizedEnd = Math.min(doc.lines, Math.max(endLine, normalizedStart) + bufferLines)
+  const from = doc.line(normalizedStart).from
+  const to = doc.line(normalizedEnd).to
+  const sourceLines = doc.sliceString(from, to).split('\n')
+  const hasSyntheticRoot = normalizedStart > 1
+  const firstContentLine = sourceLines.find((line) => !line.isBlank) ?? ''
+  const syntheticIndent = Math.max(
+    0,
+    countLeadingIndentColumns(firstContentLine, tabSize) - tabSize
+  )
+  const localDoc = Text.of(
+    hasSyntheticRoot ? [`${' '.repeat(syntheticIndent)}_`, ...sourceLines] : sourceLines
+  )
+  const localColumns = buildWorkbenchIdeaIndentGuideColumns(localDoc, tabSize)
+  const globalLineOffset = hasSyntheticRoot ? normalizedStart - 2 : 0
+  const columnsByLine = new Map<number, number[]>()
+
+  for (const [localLine, columns] of localColumns) {
+    const globalLine = localLine + globalLineOffset
+    if (globalLine >= normalizedStart && globalLine <= normalizedEnd) {
+      columnsByLine.set(globalLine, columns)
+    }
   }
 
   return columnsByLine

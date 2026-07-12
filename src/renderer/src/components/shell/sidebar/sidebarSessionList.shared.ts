@@ -117,7 +117,7 @@ export interface SidebarSessionListActions {
   onSetFolderPinned: (folderId: string, pinned: boolean) => void
   onSetSessionPinned: (memberSessionId: string, pinned: boolean) => void
   onSelectSession: (sessionId: string, memberSessionId?: LooseOptional<string>) => void
-  onDeleteSession: (sessionId: string) => Promise<void>
+  onArchiveSession: (sessionId: string) => Promise<void>
   onTerminateSessionBackgroundTasks: (sessionId: string) => Promise<number>
   onBeginRename: (sessionId: string, itemId: string, title: string) => void
   onCommitRename: () => void

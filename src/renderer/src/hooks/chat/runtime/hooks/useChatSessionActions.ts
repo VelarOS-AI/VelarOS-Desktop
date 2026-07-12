@@ -34,6 +34,7 @@ import { rendererIpc } from '@/ipc'
 
 import type { SidebarFolderMemberMoveRequest } from '../../state/session/chatSessionState'
 import {
+  archiveFolderInChatState,
   canSelectSessionWorkspaceContext,
   createEmptyFolderInChatState,
   createFreshFolder,
@@ -50,6 +51,7 @@ import {
   setSidebarFolderMemberPinned,
   setSidebarFolderPinned,
   sortSessions,
+  unarchiveFolderInChatState,
 } from '../../state/session/chatSessionState'
 
 import type { StartNewChatOptions } from './useChat/chatContext'
@@ -97,7 +99,7 @@ function findUnstartedScopedFolder(
 
 function activateFolderInChatState(state: ChatState, folderId: string): ChatState {
   const folder = state.folders.find((entry) => entry.id === folderId)
-  if (!folder) return state
+  if (!folder || isPresent(folder.archivedAt)) return state
 
   if (!folder.surfaceScope) return state.activeFolderId === folderId ? state : { ...state, activeFolderId: folderId }
 
@@ -168,6 +170,8 @@ export interface UseChatSessionActionsReturn {
   ) => void
   renameSession: (sessionId: string, title: string) => boolean
   deletingSessionId: Nullable<string>
+  archiveSession: (sessionId: string) => Promise<void>
+  unarchiveSession: (sessionId: string) => Promise<void>
   deleteSession: (sessionId: string) => Promise<void>
 }
 
@@ -322,6 +326,7 @@ export function useChatSessionActions({
         const target = state.sessions.find((session) => session.id === memberId)
         if (!target) return
         const folder = state.folders.find((entry) => entry.id === target.folderId)
+        if (!folder || isPresent(folder.archivedAt)) return
         if (state.activeFolderId === target.folderId && folder?.activeMemberSessionId === memberId)
           return
         setChatState((prev) => selectFolderMemberSession(prev, memberId))
@@ -348,7 +353,7 @@ export function useChatSessionActions({
       // 只给 folder：激活该 folder（成员保持其活跃成员）。
       if (state.activeFolderId === sessionId) return
       const folder = state.folders.find((entry) => entry.id === sessionId)
-      if (!folder) return
+      if (!folder || isPresent(folder.archivedAt)) return
       setChatState((prev) => activateFolderInChatState(prev, sessionId))
       bumpConversationVersion()
       if (folder.activeMemberSessionId) flushSessionCache(folder.activeMemberSessionId)
@@ -745,7 +750,55 @@ export function useChatSessionActions({
     []
   )
 
-  // sessionId = folder id（侧边栏删除一段对话 = 删整个 folder 及其全部成员会话）。
+  const archiveSession = useCallback(
+    (sessionId: string): Promise<void> => {
+      const currentState = getChatState()
+      const targetFolder = currentState.folders.find((folder) => folder.id === sessionId)
+      if (!targetFolder || isPresent(targetFolder.archivedAt)) return Promise.resolve()
+      const folderMembers = currentState.sessions.filter((session) => session.folderId === sessionId)
+      if (folderMembers.some((member) => member.isStreaming)) {
+        throw new AppError('VALIDATION', readMessage(locale, 'sidebar.archiveWhileStreaming'))
+      }
+      if (deletingSessionId) {
+        throw new AppError('VALIDATION', readMessage(locale, 'sidebar.archiveAlreadyInProgress'))
+      }
+
+      setDeletingSessionId(sessionId)
+      const shouldRefreshConversation =
+        currentState.activeFolderId === sessionId ||
+        Object.values(currentState.surfaceActiveFolderIds ?? {}).includes(sessionId)
+      let nextChatState = currentState
+      setChatState((prev) => {
+        nextChatState = archiveFolderInChatState(prev, sessionId)
+        return nextChatState
+      })
+      if (chatStore.getState().diskSessionHydrated) saveFolderRegistryToDiskSync(nextChatState)
+      if (shouldRefreshConversation) bumpConversationVersion()
+      setDeletingSessionId((current) => (current === sessionId ? null : current))
+      return Promise.resolve()
+    },
+    [bumpConversationVersion, deletingSessionId, locale]
+  )
+
+  const unarchiveSession = useCallback(
+    (sessionId: string): Promise<void> => {
+      if (deletingSessionId) {
+        throw new AppError('VALIDATION', readMessage(locale, 'sidebar.archiveAlreadyInProgress'))
+      }
+      let nextChatState = getChatState()
+      setDeletingSessionId(sessionId)
+      setChatState((prev) => {
+        nextChatState = unarchiveFolderInChatState(prev, sessionId)
+        return nextChatState
+      })
+      if (chatStore.getState().diskSessionHydrated) saveFolderRegistryToDiskSync(nextChatState)
+      setDeletingSessionId((current) => (current === sessionId ? null : current))
+      return Promise.resolve()
+    },
+    [deletingSessionId, locale]
+  )
+
+  // 真删除仅供归档管理页调用：删整个 folder 及其全部成员会话。
   const deleteSession = useCallback(
     async (sessionId: string): Promise<void> => {
       const currentState = getChatState()
@@ -822,6 +875,8 @@ export function useChatSessionActions({
     setSessionModelSelection,
     renameSession,
     deletingSessionId,
+    archiveSession,
+    unarchiveSession,
     deleteSession,
   }
 }

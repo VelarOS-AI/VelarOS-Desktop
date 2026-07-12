@@ -17,6 +17,8 @@ import type {
   WorkbenchLanguageServiceDocumentSymbolsResult,
   WorkbenchLanguageServiceFormatResult,
   WorkbenchLanguageServiceHoverQueryResult,
+  WorkbenchLanguageServiceInlayHintsRequest,
+  WorkbenchLanguageServiceInlayHintsResult,
   WorkbenchLanguageServicePositionRequest,
   WorkbenchLanguageServiceReferencesResult,
   WorkbenchLanguageServiceRenameRequest,
@@ -118,7 +120,9 @@ class WorkbenchService {
     return this.inlineCompletion.generate(request)
   }
 
-  public async indexProject(request: WorkbenchIndexProjectRequest): Promise<WorkbenchIndexProjectResult> {
+  public async indexProject(
+    request: WorkbenchIndexProjectRequest
+  ): Promise<WorkbenchIndexProjectResult> {
     // 索引是 Workbench 内搜索的预热步骤，不改变文件内容。
     return this.parts.search.indexProject(request)
   }
@@ -137,7 +141,8 @@ class WorkbenchService {
         scheduled: true,
       }
     }
-    if (request.syncOnlyIfIndexed) return {
+    if (request.syncOnlyIfIndexed)
+      return {
         projectIndex: this.createScheduledProjectIndexResult(request, currentStatus),
         status: currentStatus,
         scheduled: false,
@@ -192,7 +197,8 @@ class WorkbenchService {
 
   private runProjectAiIndexInBackground(request: WorkbenchStartProjectAiIndexRequest): void {
     this.timers.after(0, () => {
-      void this.parts.search.indexProject(request)
+      void this.parts.search
+        .indexProject(request)
         .then((projectIndex) => {
           this.projectMemoryLifecycle.scheduleProjectIndex(projectIndex, {
             force: !!request.force,
@@ -247,12 +253,16 @@ class WorkbenchService {
     return this.parts.files.readLocalHistorySnapshot(request)
   }
 
-  public async createEntry(request: WorkbenchCreateEntryRequest): Promise<WorkbenchEntryMutationResult> {
+  public async createEntry(
+    request: WorkbenchCreateEntryRequest
+  ): Promise<WorkbenchEntryMutationResult> {
     const result = await this.parts.files.createEntry(request)
     return result
   }
 
-  public async renameEntry(request: WorkbenchRenameEntryRequest): Promise<WorkbenchEntryMutationResult> {
+  public async renameEntry(
+    request: WorkbenchRenameEntryRequest
+  ): Promise<WorkbenchEntryMutationResult> {
     const result = await this.parts.files.renameEntry(request)
     return result
   }
@@ -262,7 +272,9 @@ class WorkbenchService {
     return result
   }
 
-  public async deleteEntry(request: WorkbenchDeleteEntryRequest): Promise<WorkbenchDeleteEntryResult> {
+  public async deleteEntry(
+    request: WorkbenchDeleteEntryRequest
+  ): Promise<WorkbenchDeleteEntryResult> {
     const result = await this.parts.files.deleteEntry(request)
     return result
   }
@@ -352,6 +364,12 @@ class WorkbenchService {
     return this.parts.languageServices.getDocumentHighlights(request)
   }
 
+  public async getLanguageServiceInlayHints(
+    request: WorkbenchLanguageServiceInlayHintsRequest
+  ): Promise<WorkbenchLanguageServiceInlayHintsResult> {
+    return this.parts.languageServices.getInlayHints(request)
+  }
+
   public async runCommand(
     request: WorkbenchRunCommandRequest,
     onOutput?: (event: WorkbenchRunCommandOutputEvent) => void
@@ -389,7 +407,6 @@ class WorkbenchService {
   public async closeAllTerminalSessions(): Promise<void> {
     await this.parts.terminal.closeAllSessions()
   }
-
 }
 
 export { WorkbenchService }

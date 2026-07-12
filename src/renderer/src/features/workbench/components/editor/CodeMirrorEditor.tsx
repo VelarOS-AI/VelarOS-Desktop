@@ -35,7 +35,7 @@ import {
   indentOnInput,
   indentUnit,
 } from '@codemirror/language'
-import { type Diagnostic, forceLinting, linter, lintKeymap } from '@codemirror/lint'
+import { type Diagnostic, linter, lintKeymap } from '@codemirror/lint'
 import { searchKeymap, selectNextOccurrence } from '@codemirror/search'
 import type { Extension } from '@codemirror/state'
 import {
@@ -66,7 +66,7 @@ import { HammerIcon, PlayIcon } from '@phosphor-icons/react'
 
 import type { WorkbenchLanguageServiceFileEdit } from '@velaros/core/types'
 
-import { useLatest, useTimerScope } from '@hooks/generic'
+import { useLatest } from '@hooks/generic'
 import { useBlockWheelScroll } from '@hooks/ui/useBlockWheelScroll'
 import { useDismissOnWindowInteract } from '@hooks/ui/useDismissOnWindowInteract'
 import {
@@ -102,6 +102,7 @@ import {
   mapWorkbenchDiagnosticToCodeMirror,
 } from '@/features/workbench/models/editor/workbenchCodeMirrorDiagnostics'
 import { buildWorkbenchExternalValueSyncTransaction } from '@/features/workbench/models/editor/workbenchCodeMirrorExternalSync'
+import { createWorkbenchInlayHintExtension } from '@/features/workbench/models/editor/workbenchCodeMirrorInlayHints'
 import {
   workbenchInlineCompletionExtension,
   type WorkbenchInlineCompletionRuntime,
@@ -133,7 +134,7 @@ import {
 } from '@/features/workbench/models/editor/workbenchCodeMirrorTheme'
 import { createWorkbenchTokenOccurrenceHighlightExtension } from '@/features/workbench/models/editor/workbenchCodeMirrorTokenOccurrenceHighlight'
 import { getWorkbenchEditorLineCount } from '@/features/workbench/models/editor/workbenchEditorModel'
-import { buildWorkbenchIdeaIndentGuideColumns } from '@/features/workbench/models/editor/workbenchIndentGuides'
+import { buildWorkbenchIdeaIndentGuideColumnsForLineRange } from '@/features/workbench/models/editor/workbenchIndentGuides'
 import {
   readDownloadedWorkbenchLanguagePluginIds,
   WORKBENCH_LANGUAGE_PLUGIN_INSTALL_STATE_CHANGED_EVENT,
@@ -144,6 +145,7 @@ import {
   getWorkbenchLanguageServiceDefinition,
   getWorkbenchLanguageServiceDiagnostics,
   getWorkbenchLanguageServiceFormat,
+  getWorkbenchLanguageServiceInlayHints,
   getWorkbenchLanguageServiceRename,
 } from '@/features/workbench/models/editor/workbenchLanguageServiceIpc'
 import { createWorkbenchPackageScriptRunGutterExtension } from '@/features/workbench/models/editor/workbenchPackageScriptRunGutter'
@@ -643,7 +645,7 @@ function createWorkbenchLanguageServiceLinter({
   return linter(
     async (view): Promise<Diagnostic[]> => {
       if (!path || !usesWorkbenchBuiltinLanguageService(path)) return []
-      // 切换文件时旧 linter 仍可能被 forceLinting 触发一次；此时激活的已是别的文件，
+      // 切换文件时旧 linter 的延迟任务仍可能返回；此时激活的已是别的文件，
       // 别把旧文件的诊断打到刚换入的文档上（否则会短暂爆红后又消失）。
       if (getActivePath() !== path) return []
 
@@ -726,23 +728,29 @@ function buildIndentGuideDecorationsForViewport(
 const workbenchIndentGuideExtension = ViewPlugin.fromClass(
   class {
     decorations: DecorationSet
-    columnsByLine = new Map<number, number[]>()
 
     constructor(view: EditorView) {
-      this.columnsByLine = buildWorkbenchIdeaIndentGuideColumns(view.state.doc, view.state.tabSize)
-      this.decorations = buildIndentGuideDecorationsForViewport(view, this.columnsByLine)
+      this.decorations = this.buildDecorations(view)
     }
 
     public update(update: ViewUpdate): void {
       if (update.docChanged || update.viewportChanged) {
-        if (update.docChanged) {
-          this.columnsByLine = buildWorkbenchIdeaIndentGuideColumns(
-            update.view.state.doc,
-            update.view.state.tabSize
-          )
-        }
-        this.decorations = buildIndentGuideDecorationsForViewport(update.view, this.columnsByLine)
+        this.decorations = this.buildDecorations(update.view)
       }
+    }
+
+    private buildDecorations(view: EditorView): DecorationSet {
+      const firstVisible = view.visibleRanges[0]
+      const lastVisible = view.visibleRanges[view.visibleRanges.length - 1]
+      if (!firstVisible || !lastVisible) return Decoration.none
+
+      const columnsByLine = buildWorkbenchIdeaIndentGuideColumnsForLineRange(
+        view.state.doc,
+        view.state.tabSize,
+        view.state.doc.lineAt(firstVisible.from).number,
+        view.state.doc.lineAt(lastVisible.to).number
+      )
+      return buildIndentGuideDecorationsForViewport(view, columnsByLine)
     }
   },
   {
@@ -995,7 +1003,6 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
     const contextMenuRef = useRef<HTMLDivElement>(null)
     const viewRef = useRef<EditorView>(null)
     const autoFoldedPathRef = useRef<string>(null)
-    const timers = useTimerScope('CodeMirrorEditor')
     const pathRef = useLatest(path)
     const openTabsLatest = useLatest(openTabs)
     const projectContextIndexRef = useLatest(projectContextIndex)
@@ -1188,6 +1195,8 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
         getOpenTabs: () => openTabsLatest.current,
       }
 
+      let syncedInlayHintOpenFiles: Nullable<Map<string, string>> = null
+
       return [
         createWorkbenchLanguageServiceHoverTooltip(languageServiceContext, (view, position) => {
           const diagnosticRange = collectDiagnosticsAtPosition(view, position)
@@ -1217,6 +1226,39 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
         }),
         createWorkbenchTokenOccurrenceHighlightExtension(),
         createWorkbenchSignatureHelpExtension(languageServiceContext),
+        createWorkbenchInlayHintExtension({
+          cacheKey: `${projectRoot}\u0000${path ?? ''}`,
+          request: async (content, ranges) => {
+            if (!path || !isTypeScriptEditorPath(path)) return []
+
+            const currentOpenTabs = openTabsLatest.current
+            const syncOpenFiles =
+              !syncedInlayHintOpenFiles ||
+              syncedInlayHintOpenFiles.size !== currentOpenTabs.length ||
+              currentOpenTabs.some((tab) => syncedInlayHintOpenFiles?.get(tab.path) !== tab.content)
+            if (syncOpenFiles) {
+              syncedInlayHintOpenFiles = new Map(
+                currentOpenTabs.map((tab) => [tab.path, tab.content])
+              )
+            }
+            const request = buildWorkbenchLanguageServiceRequestBase({
+              projectRoot,
+              path,
+              language,
+              content,
+              openTabs: syncOpenFiles ? currentOpenTabs : [],
+            })
+            if (!syncOpenFiles) delete request.openFiles
+
+            const result = await getWorkbenchLanguageServiceInlayHints({
+              ...request,
+              ranges: [...ranges],
+              syncOpenFiles,
+            })
+
+            return result.ok && result.data.path === path ? result.data.hints : []
+          },
+        }),
       ]
     }, [language, openTabsLatest, path, projectRoot])
 
@@ -1882,21 +1924,14 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
       emitCursorPosition(view, callbacksRef.current.onCursorPositionChange)
       if (path) {
         autoFoldedPathRef.current = path
-        timers.nextFrame(
-          () => {
-            if (viewRef.current === view) {
-              foldImportBlock(view)
-            }
-          },
-          { label: 'workbench.editor.autoFoldImports' }
-        )
+        foldImportBlock(view)
       }
 
       return () => {
         view.destroy()
         viewRef.current = null
       }
-    }, [timers])
+    }, [])
 
     useEffect(() => {
       const view = viewRef.current
@@ -1915,7 +1950,6 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
       )
       // 外部整篇替换会清空评论锚点，按存储行号重新锚定当前文件的评论。
       reanchorWorkbenchComments(view)
-      forceLinting(view)
       emitCursorPosition(view, callbacksRef.current.onCursorPositionChange)
     }, [value])
 
@@ -2009,15 +2043,8 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
       if (!view || !path || autoFoldedPathRef.current === path) return
 
       autoFoldedPathRef.current = path
-      timers.nextFrame(
-        () => {
-          if (viewRef.current === view) {
-            foldImportBlock(view)
-          }
-        },
-        { label: 'workbench.editor.autoFoldImports' }
-      )
-    }, [path, timers, value])
+      foldImportBlock(view)
+    }, [path, value])
 
     return (
       <>

@@ -396,6 +396,8 @@ export const rendererIpc = {
       invokeIpc(IpcChannel.Workbench_GetLanguageServiceDocumentSymbols, request),
     getWorkbenchLanguageServiceDocumentHighlights: (request) =>
       invokeIpc(IpcChannel.Workbench_GetLanguageServiceDocumentHighlights, request),
+    getWorkbenchLanguageServiceInlayHints: (request) =>
+      invokeIpc(IpcChannel.Workbench_GetLanguageServiceInlayHints, request),
     runWorkbenchCommand: (request) => invokeIpc(IpcChannel.Workbench_RunCommand, request),
     startWorkbenchTerminalSession: (request) =>
       invokeIpc(IpcChannel.Workbench_StartTerminalSession, request),

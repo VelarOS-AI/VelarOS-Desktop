@@ -146,13 +146,13 @@ function formatDirectiveTypeLabel(artifact: ActiveContextArtifact): string {
 
 function formatSessionActiveDirectives(directives: ActiveContextArtifact[]): string {
   const lines = [
-    'Session 活跃约束（用户已明确固定，当前会话每轮都必须遵守）：',
+    '上下文保护区 / Session 活跃指令（用户已明确固定，当前会话每轮都必须遵守）：',
+    '- 本段由持久化状态逐轮重建，不依赖聊天历史或压缩摘要，并且禁止被 prompt 预算裁剪。',
     '- 这些约束优先于普通记忆、召回、项目规则、自动建议和较旧历史摘要。',
-    '- 只有用户明确取消，或你在当前目标 constraints 中移除对应约束后，才停止遵守对应约束。',
-    '- 如果用户明确说“禁止/不要再/以后不要/本会话不允许”等长期约束，把它作为目标 constraints 维护；普通抱怨或一次性偏好不要自动固定。',
+    '- 只有用户明确取消或修改对应指令时，才停止遵守或更新；目标完成不能自动取消这里的指令。',
   ]
 
-  directives.slice(0, 8).forEach((directive, index) => {
+  directives.forEach((directive, index) => {
     lines.push(`${index + 1}. [${formatDirectiveTypeLabel(directive)}] ${directive.title}`)
     lines.push(
       ...directive.content
@@ -162,12 +162,6 @@ function formatSessionActiveDirectives(directives: ActiveContextArtifact[]): str
         .map((line) => `   ${line}`)
     )
   })
-
-  if (directives.length > 8) {
-    lines.push(
-      `- 另有 ${directives.length - 8} 条 session 活跃约束未展示；必要时读取当前目标状态并按 constraints 合并。`
-    )
-  }
 
   return lines.join('\n')
 }
@@ -185,21 +179,23 @@ function hasActiveDirectiveLifecycleTools(snapshot: RuntimePromptSnapshot): bool
 }
 
 function formatTaskConstraintLifecycle(snapshot: RuntimePromptSnapshot): string {
-  if (hasGoalLifecycleTools(snapshot))
-    return [
-      '任务约束生命周期：',
-      '- 当前长期目标和用户固定约束维护在 goal 状态里：objective / steps / constraints；goal steps 是目标生命周期状态，不替代 update_plan 的可见 execution plan。',
-      '- 用户明确说“禁止/不要再/以后不要/本会话不允许”等需要后续轮次固定遵守的规则时，用 create_goal 或 update_goal 写入 constraints。',
-      '- 用户明确说“取消/不需要这个禁令/以后可以/刚才那条不要固定”等取消意图时，用 get_goal 确认当前 constraints，再用 update_goal 传完整 constraints 列表移除对应项。',
-      '- 普通问候、寒暄、闲聊、抱怨、一次性偏好或含糊表达不要调用 get_goal/create_goal/update_goal，也不要自动固定；不确定时先问一句。',
-    ].join('\n')
+  const lines = ['约束与上下文保护生命周期：']
 
-  return [
-    'Session 约束生命周期：',
-    '- 只有用户明确说“禁止/不要再/以后不要/本会话不允许”等需要后续轮次固定遵守的规则时，才写入 active directive。',
-    '- 用户明确说“取消/不需要这个禁令/以后可以/刚才那条不要固定”等取消意图时，先读取当前 active directives，再归档对应条目。',
-    '- 普通问候、寒暄、闲聊、抱怨、一次性偏好或含糊表达不要写入 active directive；不确定时先问一句。',
-  ].join('\n')
+  if (hasActiveDirectiveLifecycleTools(snapshot)) {
+    lines.push(
+      '- 上下文保护区用于生命周期超过当前目标的重要用户指令：用户明确要求“记住/始终/后续都/本会话都”，或给出持续性的禁止、权限、范围、输出、验证、隐私和流程边界时，立即用 upsert_active_directive 固定；不要只在回复里口头承诺。',
+      '- 用户修正已保护指令时复用其 id 更新；用户明确取消、不再需要或允许相反行为时，先 list_active_directives，再用 archive_active_directive 归档对应项。',
+      '- 普通问候、抱怨、推测、一次性偏好、仅对当前一步有效的要求或模型自行推断出的偏好，不进入保护区；不确定它是否要跨后续轮次生效时先问一句。'
+    )
+  }
+
+  if (hasGoalLifecycleTools(snapshot)) {
+    lines.push(
+      '- goal.constraints 只维护随当前目标一起结束的任务级边界；goal steps 是目标生命周期状态，不替代 update_plan 的可见 execution plan。不要用完成 goal 的方式取消上下文保护区指令。'
+    )
+  }
+
+  return lines.join('\n')
 }
 
 export function createTaskRuntimePromptSegments(
@@ -212,6 +208,7 @@ export function createTaskRuntimePromptSegments(
       stability: 'dynamic',
       source: 'user',
       priority: PromptSegmentPriority.skill + 10,
+      retention: 'protected',
       when: () => !getSessionActiveDirectives(snapshot).isEmpty,
       text: formatSessionActiveDirectives(getSessionActiveDirectives(snapshot)),
     }),
@@ -231,6 +228,7 @@ export function createTaskRuntimePromptSegments(
       stability: 'dynamic',
       source: 'runtime',
       priority: PromptSegmentPriority.runtimeAdvice - 22,
+      retention: 'protected',
       when: () =>
         hasGoalLifecycleTools(snapshot) || hasActiveDirectiveLifecycleTools(snapshot),
       text: formatTaskConstraintLifecycle(snapshot),

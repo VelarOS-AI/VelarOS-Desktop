@@ -90,6 +90,7 @@ export interface SidebarFolderGroup {
   kind: ChatSessionKind
   surfaceScope: Nullable<ChatFolderSurfaceScope>
   isPinned: boolean
+  archivedAt: Nullable<number>
   createdAt: number
   updatedAt: number
   /** 该 folder 的工作区成员行（系统/项目/浏览器各一行）。 */
@@ -164,6 +165,7 @@ export function toSidebarFolderGroups(
         kind: folder.kind,
         surfaceScope: folder.surfaceScope,
         isPinned: folder.isPinned,
+        archivedAt: folder.archivedAt,
         createdAt: folder.createdAt,
         updatedAt: folder.updatedAt,
         members,
@@ -193,6 +195,7 @@ export function areSidebarFolderGroupsEqual(
       group.surfaceScope?.surface === next.surfaceScope?.surface &&
       group.surfaceScope?.projectRoot === next.surfaceScope?.projectRoot &&
       group.isPinned === next.isPinned &&
+      group.archivedAt === next.archivedAt &&
       group.createdAt === next.createdAt &&
       group.updatedAt === next.updatedAt &&
       group.activeMemberItemId === next.activeMemberItemId &&
@@ -205,6 +208,7 @@ export function areSidebarFolderGroupsEqual(
 export interface ChatSessionListStateSlice {
   sessions: ChatSessionListItem[]
   folderGroups: SidebarFolderGroup[]
+  archivedFolderGroups: SidebarFolderGroup[]
   activeSessionId: string
   activeMemberSessionId: string
   diskSessionHydrated: boolean
@@ -221,7 +225,8 @@ export function areChatSessionListStateSlicesEqual(
     left.diskSessionHydrated === right.diskSessionHydrated &&
     left.isStreaming === right.isStreaming &&
     areChatSessionListItemsEqual(left.sessions, right.sessions) &&
-    areSidebarFolderGroupsEqual(left.folderGroups, right.folderGroups)
+    areSidebarFolderGroupsEqual(left.folderGroups, right.folderGroups) &&
+    areSidebarFolderGroupsEqual(left.archivedFolderGroups, right.archivedFolderGroups)
   )
 }
 

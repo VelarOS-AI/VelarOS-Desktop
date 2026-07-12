@@ -1,11 +1,11 @@
 import { type ReactElement, useEffect, useRef, useState } from 'react'
 import {
+  ArchiveIcon,
   DatabaseIcon,
   PencilSimpleIcon,
   PushPinSimpleIcon,
   PushPinSimpleSlashIcon,
   SpinnerGapIcon,
-  TrashIcon,
 } from '@phosphor-icons/react'
 
 import { AppError } from '@velaros/core/error'
@@ -64,21 +64,21 @@ export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactEle
   const [marqueeActive, setMarqueeActive] = useState(false)
   const { session, state, actions } = control
   const actionsLatest = useLatest(actions)
-  const showDeleteError = useMemoizedFn((error: AppError): void => {
+  const showArchiveError = useMemoizedFn((error: AppError): void => {
     messageLatest.current.open({
-      title: tLatest.current('sidebar.deleteErrorTitle'),
-      description: error.message.trim() || tLatest.current('sidebar.deleteErrorFallback'),
+      title: tLatest.current('sidebar.archiveErrorTitle'),
+      description: error.message.trim() || tLatest.current('sidebar.archiveErrorFallback'),
       tone: error.code === 'VALIDATION' || error.code === 'NOT_FOUND' ? 'warning' : 'error',
       showClose: true,
     })
   })
-  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
-  const deleteSession = useMemoizedFn(async (): Promise<void> => {
+  const [archiveDialogOpen, setArchiveDialogOpen] = useState(false)
+  const archiveSession = useMemoizedFn(async (): Promise<void> => {
     try {
-      await actionsLatest.current.onDeleteSession(session.id)
-      setDeleteDialogOpen(false)
+      await actionsLatest.current.onArchiveSession(session.id)
+      setArchiveDialogOpen(false)
     } catch (error) {
-      showDeleteError(AppError.from(error))
+      showArchiveError(AppError.from(error))
     }
   })
   // 重命名作用于成员（工作区）会话：用 workspaceContextId（成员 id），而非 session.id（=folderId）。
@@ -363,31 +363,31 @@ export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactEle
               </IconButton>
             )}
             <IconButton
-              label={t('sidebar.delete')}
-              variant="destructiveGhost"
+              label={t('sidebar.archive')}
+              variant="ghost"
               size="icon-sm"
-              className={cx('sessionAction', 'sessionActionDanger')}
+              className={styles.sessionAction}
               disabled={isDeleteActionDisabled}
               onClick={(event) => {
                 event.stopPropagation()
                 if (isEmptySession) {
-                  void deleteSession()
+                  void archiveSession()
                   return
                 }
-                setDeleteDialogOpen(true)
+                setArchiveDialogOpen(true)
               }}
             >
-              <TrashIcon className={styles.sessionActionIcon} />
+              <ArchiveIcon className={styles.sessionActionIcon} />
             </IconButton>
           </>
         )}
       </div>
 
       <Dialog
-        open={deleteDialogOpen}
+        open={archiveDialogOpen}
         onOpenChange={(nextOpen) => {
           if (!isDeletingThisSession) {
-            setDeleteDialogOpen(nextOpen)
+            setArchiveDialogOpen(nextOpen)
           }
         }}
       >
@@ -399,29 +399,28 @@ export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactEle
           }}
         >
           <DialogHeader>
-            <DialogTitle>{t('sidebar.deleteDialogTitle', { title: displayTitle })}</DialogTitle>
-            <DialogDescription>{t('sidebar.deleteDialogDescription')}</DialogDescription>
+            <DialogTitle>{t('sidebar.archiveDialogTitle', { title: displayTitle })}</DialogTitle>
+            <DialogDescription>{t('sidebar.archiveDialogDescription')}</DialogDescription>
           </DialogHeader>
           <DialogFooter>
             <Button
               variant="outline"
               size="sm"
               disabled={isDeletingThisSession}
-              onClick={() => setDeleteDialogOpen(false)}
+              onClick={() => setArchiveDialogOpen(false)}
             >
               {t('common.cancel')}
             </Button>
             <Button
               variant="outline"
               size="sm"
-              className={styles.deleteConfirmButton}
               disabled={isDeleteActionDisabled}
-              onClick={() => void deleteSession()}
+              onClick={() => void archiveSession()}
             >
               {isDeletingThisSession && <SpinnerGapIcon size={14} className={styles.spinIcon} />}
               {isDeletingThisSession
-                ? t('sidebar.deletePendingAction')
-                : t('sidebar.deleteConfirmAction')}
+                ? t('sidebar.archivePendingAction')
+                : t('sidebar.archiveConfirmAction')}
             </Button>
           </DialogFooter>
         </DialogContent>

@@ -10,6 +10,7 @@ import {
 } from 'react'
 import { createPortal } from 'react-dom'
 import {
+  ArchiveIcon,
   CaretDownIcon,
   CaretRightIcon,
   DatabaseIcon,
@@ -18,7 +19,6 @@ import {
   PlusIcon,
   PushPinSimpleIcon,
   PushPinSimpleSlashIcon,
-  TrashIcon,
 } from '@phosphor-icons/react'
 
 import { type WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
@@ -124,7 +124,7 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
   )
   const [addMenu, setAddMenu] =
     useState<Nullable<{ folderId: string; top: number; left: number }>>(null)
-  const [pendingDeleteFolder, setPendingDeleteFolder] =
+  const [pendingArchiveFolder, setPendingArchiveFolder] =
     useState<Nullable<{ folderId: string; title: string }>>(null)
   const [folderDragState, setFolderDragState] = useState<Nullable<FolderDragState>>(null)
   const folderDragStateRef = useRef<Nullable<FolderDragState>>(null)
@@ -789,18 +789,18 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
             </IconButton>
 
             <IconButton
-              label={t('sidebar.deleteFolder')}
+              label={t('sidebar.archiveFolder')}
               size="icon-sm"
-              variant="destructiveGhost"
-              className={`${styles.sessionAction} ${styles.sessionFolderDeleteButton} ${styles.sessionActionDanger}`}
+              variant="ghost"
+              className={`${styles.sessionAction} ${styles.sessionFolderArchiveButton}`}
               disabled={isDeleteDisabled || deletingSessionId === group.folderId}
               draggable={false}
               onClick={(event) => {
                 event.stopPropagation()
-                setPendingDeleteFolder({ folderId: group.folderId, title: folderTitle })
+                setPendingArchiveFolder({ folderId: group.folderId, title: folderTitle })
               }}
             >
-              <TrashIcon className={styles.sessionActionIcon} />
+              <ArchiveIcon className={styles.sessionActionIcon} />
             </IconButton>
           </div>
 
@@ -948,33 +948,32 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
         : null}
 
       <Dialog
-        open={!!pendingDeleteFolder}
+        open={!!pendingArchiveFolder}
         onOpenChange={(open) => {
-          if (!open) setPendingDeleteFolder(null)
+          if (!open) setPendingArchiveFolder(null)
         }}
       >
         <DialogContent className="velar-confirm-dialog">
           <DialogHeader>
             <DialogTitle>
-              {t('sidebar.deleteFolderDialogTitle', { title: pendingDeleteFolder?.title ?? '' })}
+              {t('sidebar.archiveFolderDialogTitle', { title: pendingArchiveFolder?.title ?? '' })}
             </DialogTitle>
-            <DialogDescription>{t('sidebar.deleteFolderDialogDescription')}</DialogDescription>
+            <DialogDescription>{t('sidebar.archiveFolderDialogDescription')}</DialogDescription>
           </DialogHeader>
           <DialogFooter>
-            <Button variant="outline" size="sm" onClick={() => setPendingDeleteFolder(null)}>
+            <Button variant="outline" size="sm" onClick={() => setPendingArchiveFolder(null)}>
               {t('common.cancel')}
             </Button>
             <Button
               variant="outline"
               size="sm"
-              className={styles.deleteConfirmButton}
               onClick={() => {
-                const folderId = pendingDeleteFolder?.folderId
-                setPendingDeleteFolder(null)
-                if (folderId) void actions.onDeleteSession(folderId)
+                const folderId = pendingArchiveFolder?.folderId
+                setPendingArchiveFolder(null)
+                if (folderId) void actions.onArchiveSession(folderId)
               }}
             >
-              {t('sidebar.deleteConfirmAction')}
+              {t('sidebar.archiveConfirmAction')}
             </Button>
           </DialogFooter>
         </DialogContent>

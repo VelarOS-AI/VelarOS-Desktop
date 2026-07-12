@@ -1,5 +1,5 @@
 import { type ReactElement, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { ChatCircleTextIcon, PlusIcon, SpinnerGapIcon, TrashIcon } from '@phosphor-icons/react'
+import { ArchiveIcon, ChatCircleTextIcon, PlusIcon, SpinnerGapIcon } from '@phosphor-icons/react'
 
 import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import { AppError } from '@velaros/core/error'
@@ -398,7 +398,7 @@ export function WorkbenchChatPanel({
     activeMemberSessionId,
     activeSessionId,
     addWorkspaceToFolder,
-    deleteSession,
+    archiveSession,
     deletingSessionId,
     diskSessionHydrated,
     folderGroups,
@@ -550,18 +550,18 @@ export function WorkbenchChatPanel({
     setSessionMenuOpen(false)
   }
 
-  const handleDeleteSession = async (): Promise<void> => {
+  const handleArchiveSession = async (): Promise<void> => {
     if (isDeleteDisabled || !activeGroup) return
 
     try {
-      await deleteSession(activeGroup.folderId)
+      await archiveSession(activeGroup.folderId)
       setDeleteDialogOpen(false)
     } catch (error) {
       const appError = AppError.from(error)
       messageLatest.current.open({
-        title: tLatest.current('sidebar.deleteErrorTitle'),
+        title: tLatest.current('sidebar.archiveErrorTitle'),
         description:
-          appError.message.trim() || tLatest.current('sidebar.deleteErrorFallback'),
+          appError.message.trim() || tLatest.current('sidebar.archiveErrorFallback'),
         tone:
           appError.code === 'VALIDATION' || appError.code === 'NOT_FOUND'
             ? 'warning'
@@ -602,19 +602,19 @@ export function WorkbenchChatPanel({
           <PlusIcon size={15} weight="bold" />
         </IconButton>
         <IconButton
-          variant="destructiveGhost"
+          variant="ghost"
           size="icon-sm"
           hoverBackground={false}
           className={styles.workbenchChatIconButton}
-          label={t('workbench.deleteChatSession')}
-          title={t('workbench.deleteChatSession')}
+          label={t('workbench.archiveChatSession')}
+          title={t('workbench.archiveChatSession')}
           disabled={isDeleteDisabled}
           onClick={() => setDeleteDialogOpen(true)}
         >
           {isDeletingActiveGroup ? (
             <SpinnerGapIcon size={15} className={styles.spinIcon} />
           ) : (
-            <TrashIcon size={15} />
+            <ArchiveIcon size={15} />
           )}
         </IconButton>
       </header>
@@ -646,9 +646,9 @@ export function WorkbenchChatPanel({
         >
           <DialogHeader>
             <DialogTitle>
-              {t('sidebar.deleteDialogTitle', { title: activeGroupLabel })}
+              {t('sidebar.archiveDialogTitle', { title: activeGroupLabel })}
             </DialogTitle>
-            <DialogDescription>{t('sidebar.deleteDialogDescription')}</DialogDescription>
+            <DialogDescription>{t('sidebar.archiveDialogDescription')}</DialogDescription>
           </DialogHeader>
           <DialogFooter>
             <Button
@@ -663,14 +663,14 @@ export function WorkbenchChatPanel({
               variant="outline"
               size="sm"
               disabled={isDeleteDisabled}
-              onClick={() => void handleDeleteSession()}
+              onClick={() => void handleArchiveSession()}
             >
               {isDeletingActiveGroup && (
                 <SpinnerGapIcon size={14} className={styles.spinIcon} />
               )}
               {isDeletingActiveGroup
-                ? t('sidebar.deletePendingAction')
-                : t('sidebar.deleteConfirmAction')}
+                ? t('sidebar.archivePendingAction')
+                : t('sidebar.archiveConfirmAction')}
             </Button>
           </DialogFooter>
         </DialogContent>

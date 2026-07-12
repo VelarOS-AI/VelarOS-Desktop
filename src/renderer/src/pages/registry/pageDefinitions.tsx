@@ -1,5 +1,6 @@
 import { lazy, Suspense } from 'react'
 import {
+  ArchiveIcon,
   ChartDonutIcon,
   ChatCircleTextIcon,
   CodeIcon,
@@ -18,6 +19,7 @@ const LazyChatPage = lazy(() => import('../ChatPage'))
 const LazyWorkbenchPage = lazy(() => import('../WorkbenchPage'))
 const LazyMemoryPage = lazy(() => import('../MemoryPage'))
 const LazyAccountUsagePage = lazy(() => import('../AccountUsagePage'))
+const LazyArchivePage = lazy(() => import('../ArchivePage'))
 const LazySettingsPage = lazy(() => import('../SettingsPage'))
 
 export const PageDefinitionList = [
@@ -79,6 +81,19 @@ export const PageDefinitionList = [
     order: 25,
     showInSidebar: true,
     render: () => <TasksPage />,
+  }),
+  definePage({
+    id: 'archive',
+    path: '/archive',
+    labelKey: 'archive.title',
+    icon: ArchiveIcon,
+    order: 40,
+    showInSidebar: false,
+    render: () => (
+      <Suspense fallback={null}>
+        <LazyArchivePage />
+      </Suspense>
+    ),
   }),
   definePage({
     id: 'usage',

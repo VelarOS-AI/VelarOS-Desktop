@@ -127,6 +127,8 @@ export interface UseChatReturn {
   ) => void
   renameSession: (sessionId: string, title: string) => boolean
   deletingSessionId: Nullable<string>
+  archiveSession: (sessionId: string) => Promise<void>
+  unarchiveSession: (sessionId: string) => Promise<void>
   deleteSession: (sessionId: string) => Promise<void>
   hasOlderMessages: boolean
   isLoadingOlderMessages: boolean
@@ -187,6 +189,8 @@ type ChatContextSessionActionSlice = Pick<
   | 'setSessionModel'
   | 'setSessionModelSelection'
   | 'renameSession'
+  | 'archiveSession'
+  | 'unarchiveSession'
   | 'deleteSession'
 >
 
@@ -202,6 +206,8 @@ export interface ChatSessionListContextValue {
   sessions: ChatSessionListItem[]
   /** 侧边栏 folder 分组（折叠目录 + 嵌套工作区成员行）。 */
   folderGroups: SidebarFolderGroup[]
+  /** 已归档 folder，只供归档管理页消费。 */
+  archivedFolderGroups: SidebarFolderGroup[]
   activeSessionId: string
   activeMemberSessionId: string
   diskSessionHydrated: boolean

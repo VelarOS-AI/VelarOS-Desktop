@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto'
+
 import { z } from 'zod'
 
 import type { ActiveContextArtifact } from '@velaros/core/types'
@@ -11,6 +13,10 @@ const directiveTypeSchema = z.enum([
 ])
 
 type ActiveDirectiveType = z.infer<typeof directiveTypeSchema>
+
+const ActiveDirectiveLimits = {
+  maxActive: 8,
+} as const
 
 interface ActiveDirectiveMetadata {
   directive?: unknown
@@ -38,6 +44,47 @@ function getDirectiveType(artifact: ActiveContextArtifact): Nullable<ActiveDirec
   return parsed.success ? parsed.data : null
 }
 
+function normalizeDirectiveIdentity(value: string): string {
+  return value.normalize('NFKC').trim().toLowerCase().replace(/\s+/gu, ' ')
+}
+
+function createDirectiveArtifactId(value: string): string {
+  const digest = createHash('sha256')
+    .update(normalizeDirectiveIdentity(value))
+    .digest('hex')
+    .slice(0, 24)
+
+  return `active-directive:${digest}`
+}
+
+function resolveDirectiveArtifactId(
+  input: { id?: string; title: string },
+  artifacts: ActiveContextArtifact[]
+): string {
+  const requestedId = input.id?.trim()
+  if (requestedId && artifacts.some((artifact) => artifact.id === requestedId)) return requestedId
+
+  if (!requestedId) {
+    const normalizedTitle = normalizeDirectiveIdentity(input.title)
+    const existingByTitle = artifacts
+      .filter(
+        (artifact) =>
+          isActiveDirectiveArtifact(artifact) &&
+          normalizeDirectiveIdentity(artifact.title) === normalizedTitle
+      )
+      .sort((left, right) => {
+        if (left.status === 'active' && right.status !== 'active') return -1
+        if (left.status !== 'active' && right.status === 'active') return 1
+        return right.updatedAt - left.updatedAt
+      })[0]
+    if (existingByTitle) return existingByTitle.id
+  }
+
+  return createDirectiveArtifactId(
+    requestedId ? `id:${requestedId}` : `title:${input.title}`
+  )
+}
+
 function matchesDirectiveTitle(
   artifact: ActiveContextArtifact,
   title: Nullable<string>
@@ -56,21 +103,21 @@ function readGoalConstraintReferences(
 
   const metadataRecord = metadata as Record<string, unknown>
   const constraints = metadataRecord.constraints
-  if (!isTrue(metadataRecord.goal) || !Array.isArray(constraints)) return []
+  if (!isTrue(metadataRecord.goal) || !isArray(constraints)) return []
 
   return constraints.flatMap((constraint): GoalConstraintReference[] => {
     if (!isObject(constraint)) return []
 
     const constraintRecord = constraint as Record<string, unknown>
     const constraintId = constraintRecord.id
-    if (typeof constraintId !== 'string') return []
+    if (!isString(constraintId)) return []
     if (!idSet.has(constraintId)) return []
 
     const title = constraintRecord.title
     return [{
       goalId: artifact.id,
       constraintId,
-      title: typeof title === 'string' ? title : null,
+      title: isString(title) ? title : null,
     }]
   })
 }
@@ -105,10 +152,13 @@ function buildNoArchiveDiagnostic(
 }
 
 export {
+  ActiveDirectiveLimits,
   type ActiveDirectiveType,
   buildNoArchiveDiagnostic,
+  createDirectiveArtifactId,
   directiveTypeSchema,
   getDirectiveType,
   isActiveDirectiveArtifact,
   matchesDirectiveTitle,
+  resolveDirectiveArtifactId,
 }

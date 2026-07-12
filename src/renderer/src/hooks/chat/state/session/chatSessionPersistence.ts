@@ -132,6 +132,7 @@ export function deriveFoldersFromSessions(
       titleManuallyEdited: false,
       isPinned: session.isPinned,
       sidebarOrder: session.sidebarOrder,
+      archivedAt: null,
       surfaceScope: null,
       createdAt: session.createdAt,
       updatedAt: session.updatedAt,
@@ -178,6 +179,7 @@ export function restoreFoldersFromRegistry(
     titleManuallyEdited: entry.titleManuallyEdited,
     isPinned: entry.isPinned,
     sidebarOrder: entry.sidebarOrder,
+    archivedAt: toNullable(entry.archivedAt),
     surfaceScope: entry.surfaceScope,
     createdAt: entry.createdAt,
     updatedAt: entry.updatedAt,
@@ -1436,12 +1438,47 @@ export function deleteFolderFromChatState(state: ChatState, folderId: string): C
   }
 }
 
+/** 归档只改变 folder 可见性；成员会话、消息和工作区快照全部保留。 */
+export function archiveFolderInChatState(
+  state: ChatState,
+  folderId: string,
+  archivedAt = Date.now()
+): ChatState {
+  const target = state.folders.find((folder) => folder.id === folderId)
+  if (!target || isPresent(target.archivedAt)) return state
+
+  return {
+    ...state,
+    folders: state.folders.map((folder) =>
+      folder.id === folderId
+        ? { ...folder, archivedAt, isPinned: false, updatedAt: archivedAt }
+        : folder
+    ),
+    activeFolderId: state.activeFolderId === folderId ? '' : state.activeFolderId,
+    surfaceActiveFolderIds: removeFolderFromSurfaceActiveFolderIds(state, folderId),
+  }
+}
+
+/** 取消归档后恢复到原列表，但不抢占用户当前正在查看的会话。 */
+export function unarchiveFolderInChatState(state: ChatState, folderId: string): ChatState {
+  const target = state.folders.find((folder) => folder.id === folderId)
+  if (!target || !isPresent(target.archivedAt)) return state
+
+  const restoredAt = Date.now()
+  return {
+    ...state,
+    folders: state.folders.map((folder) =>
+      folder.id === folderId ? { ...folder, archivedAt: null, updatedAt: restoredAt } : folder
+    ),
+  }
+}
+
 /** 把某成员会话设为活跃（并把其所属 folder 设为活跃 folder）。 */
 export function selectFolderMemberSession(state: ChatState, sessionId: string): ChatState {
   const session = state.sessions.find((entry) => entry.id === sessionId)
   if (!session) return state
   const folder = state.folders.find((entry) => entry.id === session.folderId)
-  if (!folder) return state
+  if (!folder || isPresent(folder.archivedAt)) return state
   return {
     ...state,
     ...getActiveFolderPatchForFolder(state, folder),
@@ -1645,7 +1682,11 @@ export function serializeSessionForDiskSnapshot(
 }
 
 export function getActiveFolder(state: ChatState): ChatFolder {
-  return state.folders.find((folder) => folder.id === state.activeFolderId) ?? state.folders[0]
+  return (
+    state.folders.find(
+      (folder) => folder.id === state.activeFolderId && !isPresent(folder.archivedAt)
+    ) ?? state.folders.find((folder) => !isPresent(folder.archivedAt))
+  )!
 }
 
 export function getChatFolderSurfaceActiveKey(
@@ -1705,7 +1746,8 @@ export function getActiveFolderIdForSurface(
   const folder = state.folders.find((entry) => entry.id === folderId)
   if (
     folder?.surfaceScope?.surface === scope.surface &&
-    folder.surfaceScope.projectRoot === scope.projectRoot
+    folder.surfaceScope.projectRoot === scope.projectRoot &&
+    !isPresent(folder.archivedAt)
   )
     return folder.id
 
@@ -1744,10 +1786,10 @@ export function getActiveSession(state: ChatState): ChatSession {
 }
 
 export function isGlobalSessionKindFolder(
-  folder: Pick<ChatFolder, 'kind' | 'surfaceScope'>,
+  folder: Pick<ChatFolder, 'archivedAt' | 'kind' | 'surfaceScope'>,
   kind: ChatSessionKind
 ): boolean {
-  return folder.kind === kind && !folder.surfaceScope
+  return folder.kind === kind && !folder.surfaceScope && !isPresent(folder.archivedAt)
 }
 
 /** 返回某 kind 的最近全局 folder 的活跃成员会话（kind 现在是 folder 级属性）。 */

@@ -1,23 +1,27 @@
 import { z } from 'zod'
 
+import { AppError } from '@velaros/core/error'
+
 import { renderParameterDescription as parameterDescription } from '../../ToolDescription'
 import { defineVelaTool } from '../../ToolTypes'
 
 import {
+  ActiveDirectiveLimits,
   type ActiveDirectiveType,
   buildNoArchiveDiagnostic,
   directiveTypeSchema,
   getDirectiveType,
   isActiveDirectiveArtifact,
   matchesDirectiveTitle,
+  resolveDirectiveArtifactId,
 } from './ActiveDirectives'
 
 const listActiveDirectives = defineVelaTool<Record<string, never>>({
   name: 'list_active_directives',
   role: 'inspect',
   category: 'general',
-  summary: '列出当前 session 中仍然生效的用户活跃约束。',
-  suitable: ['需要确认本 session 已固定的禁令、偏好、流程或需求约束。'],
+  summary: '列出当前 session 上下文保护区中仍然生效的用户长期指令。',
+  suitable: ['需要确认本 session 已固定且不能被历史压缩丢失的禁令、偏好、流程或需求约束。'],
   forbidden: ['不要把普通记忆或跨 session 偏好当成 active directive。'],
   usage: ['无需参数；只返回 metadata.directive=true 的 session 约束。'],
   examples: [{}],
@@ -49,10 +53,10 @@ const upsertActiveDirective = defineVelaTool<{
   name: 'upsert_active_directive',
   role: 'control',
   category: 'general',
-  summary: '把用户明确要求后续轮次固定遵守的约束写入当前 session。',
-  suitable: ['用户明确说禁止、不要再、以后不要、本会话里不允许、固定这个约束。'],
-  forbidden: ['不要因普通抱怨、一次性偏好或不确定表达自动写入。'],
-  usage: ['只创建 session 级 directive；不要传 workspace/global scope。'],
+  summary: '把用户明确要求后续轮次持续遵守的重要指令写入当前 session 上下文保护区。',
+  suitable: ['用户明确要求记住、始终遵守、后续都遵守，或给出禁止、权限、范围、流程等持续性边界。'],
+  forbidden: ['不要因普通抱怨、一次性偏好、不确定表达或仅属于当前目标的临时条件自动写入。'],
+  usage: ['只创建 session 级 directive；与当前目标一起结束的条件应放 goal.constraints。'],
   examples: [
     {
       title: '禁止自动重建索引',
@@ -60,7 +64,9 @@ const upsertActiveDirective = defineVelaTool<{
       directiveType: 'prohibition',
     },
   ],
-  notes: ['用户取消后用 archive_active_directive 归档。'],
+  notes: [
+    `最多同时保护 ${ActiveDirectiveLimits.maxActive} 条；用户取消后用 archive_active_directive 归档。`,
+  ],
   schema: z.object({
     id: z
       .string()
@@ -116,8 +122,34 @@ const upsertActiveDirective = defineVelaTool<{
   permissions: [],
   isConcurrencySafe: () => false,
   execute: async (input, ctx) => {
+    const artifacts = await ctx.activeContext.listActiveContextArtifacts({
+      status: 'all',
+      kinds: ['requirement'],
+    })
+    const id = resolveDirectiveArtifactId(input, artifacts)
+    const existing = artifacts.find((artifact) => artifact.id === id)
+    if (existing && !isActiveDirectiveArtifact(existing)) {
+      throw new AppError(
+        'VALIDATION',
+        `Active directive id conflicts with non-directive active context: ${id}`
+      )
+    }
+
+    const activeDirectives = artifacts.filter(
+      (artifact) => artifact.status === 'active' && isActiveDirectiveArtifact(artifact)
+    )
+    if (
+      existing?.status !== 'active' &&
+      activeDirectives.length >= ActiveDirectiveLimits.maxActive
+    ) {
+      throw new AppError(
+        'VALIDATION',
+        `Context protection area already contains ${ActiveDirectiveLimits.maxActive} active directives. Archive or merge one before adding another.`
+      )
+    }
+
     const directive = await ctx.activeContext.upsertActiveContextArtifact({
-      id: input.id,
+      id,
       kind: 'requirement',
       scope: 'session',
       status: 'active',
@@ -145,7 +177,7 @@ const archiveActiveDirective = defineVelaTool<{
   name: 'archive_active_directive',
   role: 'control',
   category: 'general',
-  summary: '取消当前 session 中一个或多个已固定的活跃约束。',
+  summary: '取消当前 session 上下文保护区中一个或多个已固定的长期指令。',
   suitable: ['用户明确说取消限制、不需要禁令、以后可以、刚才那条不要固定。'],
   forbidden: ['不要归档普通 active context；只处理 metadata.directive=true 的条目。'],
   usage: ['session directive；goal.constraints 用 update_goal。'],

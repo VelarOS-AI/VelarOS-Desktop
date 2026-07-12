@@ -229,6 +229,8 @@ import type {
   WorkbenchLanguageServiceDocumentSymbolsResult,
   WorkbenchLanguageServiceFormatResult,
   WorkbenchLanguageServiceHoverQueryResult,
+  WorkbenchLanguageServiceInlayHintsRequest,
+  WorkbenchLanguageServiceInlayHintsResult,
   WorkbenchLanguageServicePositionRequest,
   WorkbenchLanguageServiceReferencesResult,
   WorkbenchLanguageServiceRenameRequest,
@@ -736,6 +738,10 @@ export type IpcRequestContracts = {
   [IpcChannel.Workbench_GetLanguageServiceDocumentHighlights]: IpcRequestContract<
     WorkbenchLanguageServicePositionRequest,
     Result<WorkbenchLanguageServiceDocumentHighlightsResult>
+  >
+  [IpcChannel.Workbench_GetLanguageServiceInlayHints]: IpcRequestContract<
+    WorkbenchLanguageServiceInlayHintsRequest,
+    Result<WorkbenchLanguageServiceInlayHintsResult>
   >
   [IpcChannel.Workbench_RunCommand]: IpcRequestContract<
     WorkbenchRunCommandRequest,

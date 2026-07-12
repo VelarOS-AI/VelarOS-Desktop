@@ -34,6 +34,7 @@ export interface BuiltContext {
     stability: ContextSegment['stability']
     source: string
     priority: number
+    retention: 'normal' | 'protected'
     text: string
   }>
   skippedSegments: Array<{
@@ -151,6 +152,7 @@ function formatPromptSegment(part: StructuredPromptPart): string {
     ['st', part.stability],
     ['p', priorityRange],
     ['tier', getPromptPriorityTier(part.priority)],
+    part.retention === 'protected' ? ['ret', 'protected'] : null,
     part.mergedIds ? ['n', String(part.mergedIds.length)] : null,
   ]
     .filter(isPresent)
@@ -180,7 +182,7 @@ function buildStructuredSystemPrompt(args: {
 }): { systemPrompt: string; stableCutoff: number } {
   const header = [
     '<sp v="2">',
-    '<rules>sp=system prompt. layer groups stable/cacheable and dynamic/current-turn text. seg=prompt block. src=source; st=stability; p=priority, lower wins; tier=P0..P3; n=merged segment count. P0 wins conflicts.</rules>',
+    '<rules>sp=system prompt. layer groups stable/cacheable and dynamic/current-turn text. seg=prompt block. src=source; st=stability; p=priority, lower wins; tier=P0..P3; ret=protected means never trim; n=merged segment count. P0 wins conflicts.</rules>',
   ].join('\n')
   const stablePrefix = [
     header,
@@ -211,6 +213,7 @@ function buildStructuredSystemPrompt(args: {
 }
 
 function canTrimPromptPart(part: PromptContribution): boolean {
+  if (part.retention === 'protected') return false
   if (part.source === 'user') return false
 
   return part.priority >= 1_000
@@ -404,6 +407,7 @@ class ContextBuilder {
         stability: part.stability,
         source: part.source,
         priority: part.priority,
+        retention: part.retention,
         text: part.text,
       })),
       skippedSegments: budgeted.skipped.map((part) => ({

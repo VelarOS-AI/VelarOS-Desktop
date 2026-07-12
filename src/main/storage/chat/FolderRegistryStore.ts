@@ -69,8 +69,11 @@ class ChatFolderRegistryStore {
     if (!snapshot) return null
     if (!snapshot.activeFolderId) return null
 
-    const activeFolder = snapshot.folders.find((folder) => folder.id === snapshot.activeFolderId)
-    return toNullable(activeFolder?.activeMemberSessionId ?? snapshot.folders[0]?.activeMemberSessionId)
+    const activeFolder = snapshot.folders.find(
+      (folder) => folder.id === snapshot.activeFolderId && !isPresent(folder.archivedAt)
+    )
+    const fallbackFolder = snapshot.folders.find((folder) => !isPresent(folder.archivedAt))
+    return toNullable(activeFolder?.activeMemberSessionId ?? fallbackFolder?.activeMemberSessionId)
   }
 
   private parseSnapshot(raw: string): Nullable<ChatFolderRegistrySnapshot> {
@@ -119,6 +122,7 @@ class ChatFolderRegistryStore {
       titleManuallyEdited: !!record.titleManuallyEdited,
       isPinned: !!record.isPinned,
       sidebarOrder: numberOrNull(record.sidebarOrder),
+      archivedAt: numberOrNull(record.archivedAt),
       surfaceScope: this.normalizeSurfaceScope(record.surfaceScope),
       createdAt: isNumber(record.createdAt) ? record.createdAt : Date.now(),
       updatedAt: isNumber(record.updatedAt) ? record.updatedAt : Date.now(),

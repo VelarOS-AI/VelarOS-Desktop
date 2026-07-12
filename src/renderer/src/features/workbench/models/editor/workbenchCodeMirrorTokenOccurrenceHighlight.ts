@@ -112,28 +112,55 @@ export function createWorkbenchTokenOccurrenceHighlightExtension(): Extension {
       }
 
       public update(update: ViewUpdate): void {
-        if (!update.selectionSet && !update.docChanged && !update.viewportChanged) return
+        if (
+          !update.selectionSet &&
+          !update.docChanged &&
+          !update.viewportChanged &&
+          !update.focusChanged
+        )
+          return
 
-        const token = resolveCaretToken(update.state)
+        const token = update.view.hasFocus ? resolveCaretToken(update.state) : null
+        const tokenChanged = token?.text !== this.tokenText
         // 光标仍在同一个词、且文档与视口都没变时，无需重建。
-        if (token?.text === this.tokenText && !update.docChanged && !update.viewportChanged) return
+        if (
+          !tokenChanged &&
+          !update.docChanged &&
+          !update.viewportChanged &&
+          !update.focusChanged
+        )
+          return
 
         this.tokenText = token?.text ?? null
-        this.applyToken(update.view, token)
+        this.applyToken(
+          update.view,
+          token,
+          tokenChanged || update.selectionSet || update.docChanged || update.focusChanged
+        )
       }
 
       private sync(view: EditorView): void {
-        const token = resolveCaretToken(view.state)
+        const token = view.hasFocus ? resolveCaretToken(view.state) : null
         this.tokenText = token?.text ?? null
         this.applyToken(view, token)
       }
 
-      private applyToken(view: EditorView, token: Nullable<WorkbenchCaretToken>): void {
+      private applyToken(
+        view: EditorView,
+        token: Nullable<WorkbenchCaretToken>,
+        shouldMeasureBackground = true
+      ): void {
         this.decorations = token ? buildTokenOccurrenceDecorations(view, token) : Decoration.none
+
+        if (!token) {
+          view.dom.style.removeProperty(TOKEN_OCCURRENCE_BG_VAR)
+          return
+        }
+        if (!shouldMeasureBackground) return
 
         view.requestMeasure({
           key: this,
-          read: () => (token ? resolveTokenBackground(view, token) : null),
+          read: () => resolveTokenBackground(view, token),
           write: (background) => {
             view.dom.style.setProperty(TOKEN_OCCURRENCE_BG_VAR, background ?? '')
           },

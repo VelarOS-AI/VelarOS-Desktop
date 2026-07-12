@@ -84,11 +84,7 @@ export interface WorkbenchStartProjectAiIndexResult {
   scheduled?: boolean
 }
 
-export type WorkbenchProjectAiIndexState =
-  | 'indexing'
-  | 'ready'
-  | 'not-indexed'
-  | 'failed'
+export type WorkbenchProjectAiIndexState = 'indexing' | 'ready' | 'not-indexed' | 'failed'
 
 export type WorkbenchProjectAiIndexPhase =
   | 'not-indexed'
@@ -231,6 +227,7 @@ export type WorkbenchLanguageServiceCapability =
   | 'format'
   | 'document-symbols'
   | 'document-highlights'
+  | 'inlay-hints'
 
 export interface WorkbenchLanguageServicePosition {
   line: number
@@ -257,6 +254,17 @@ export interface WorkbenchLanguageServiceRequest {
   language?: string
   content?: string
   openFiles?: WorkbenchLanguageServiceOpenFile[]
+}
+
+export interface WorkbenchLanguageServiceOffsetRange {
+  from: number
+  to: number
+}
+
+export interface WorkbenchLanguageServiceInlayHintsRequest extends WorkbenchLanguageServiceRequest {
+  ranges: WorkbenchLanguageServiceOffsetRange[]
+  /** 首次/标签集合变化时同步全部打开文件；滚动更新可复用主进程已有 overlay。 */
+  syncOpenFiles: boolean
 }
 
 export interface WorkbenchLanguageServicePositionRequest extends WorkbenchLanguageServiceRequest {
@@ -338,6 +346,8 @@ export interface WorkbenchLanguageServiceDiagnostic {
   source?: string
   /** 可用时返回 TypeScript 诊断码，例如 6133 未使用的局部变量。 */
   code?: number
+  /** 标识该诊断范围引用了已弃用的声明。 */
+  deprecated?: boolean
   range: WorkbenchLanguageServiceRange
 }
 
@@ -479,6 +489,20 @@ export interface WorkbenchLanguageServiceDocumentHighlightsResult {
   projectRoot: string
   path: string
   highlights: WorkbenchLanguageServiceDocumentHighlight[]
+}
+
+export interface WorkbenchLanguageServiceInlayHint {
+  position: WorkbenchLanguageServicePosition
+  text: string
+  kind: 'type'
+  whitespaceBefore?: boolean
+  whitespaceAfter?: boolean
+}
+
+export interface WorkbenchLanguageServiceInlayHintsResult {
+  projectRoot: string
+  path: string
+  hints: WorkbenchLanguageServiceInlayHint[]
 }
 
 export interface WorkbenchSaveFileRequest {

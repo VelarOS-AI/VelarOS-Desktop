@@ -30,6 +30,7 @@ export const WORKBENCH_TS_UNRESOLVED_NAME_DIAGNOSTIC_CODES = new Set([
 ])
 
 const UNRESOLVED_NAME_MESSAGE_PATTERN = /^Cannot find name /
+const WORKBENCH_TS_DEPRECATED_DIAGNOSTIC_CODES = new Set([6385, 6387])
 
 export function isWorkbenchUnusedVariableDiagnosticCode(code: LooseOptional<number>): boolean {
   return isPresent(code) && WORKBENCH_TS_UNUSED_DIAGNOSTIC_CODES.has(code)
@@ -51,6 +52,18 @@ export function isWorkbenchUnresolvedNameDiagnostic(
   )
 }
 
+export function isWorkbenchDeprecatedDiagnostic(
+  diagnostic: Pick<WorkbenchLanguageServiceDiagnostic, 'code' | 'deprecated' | 'source'>
+): boolean {
+  if (diagnostic.deprecated) return true
+
+  return (
+    diagnostic.source === 'typescript' &&
+    isPresent(diagnostic.code) &&
+    WORKBENCH_TS_DEPRECATED_DIAGNOSTIC_CODES.has(diagnostic.code)
+  )
+}
+
 export function mapWorkbenchDiagnosticToCodeMirror(
   state: EditorState,
   diagnostic: WorkbenchLanguageServiceDiagnostic
@@ -58,7 +71,17 @@ export function mapWorkbenchDiagnosticToCodeMirror(
   const range = diagnosticToCodeMirrorLintRange(state, diagnostic)
   if (!range) return null
 
-  if (isWorkbenchUnusedVariableDiagnosticCode(diagnostic.code)) {
+  if (isWorkbenchDeprecatedDiagnostic(diagnostic))
+    return {
+      from: range.from,
+      to: range.to,
+      severity: 'info',
+      markClass: ' cm-workbenchDeprecated',
+      message: range.message,
+      source: diagnostic.source ?? 'typescript',
+    }
+
+  if (isWorkbenchUnusedVariableDiagnosticCode(diagnostic.code))
     return {
       from: range.from,
       to: range.to,
@@ -67,9 +90,8 @@ export function mapWorkbenchDiagnosticToCodeMirror(
       message: range.message,
       source: diagnostic.source ?? 'typescript',
     }
-  }
 
-  if (isWorkbenchUnresolvedNameDiagnostic(diagnostic)) {
+  if (isWorkbenchUnresolvedNameDiagnostic(diagnostic))
     return {
       from: range.from,
       to: range.to,
@@ -78,7 +100,6 @@ export function mapWorkbenchDiagnosticToCodeMirror(
       message: range.message,
       source: diagnostic.source ?? 'typescript',
     }
-  }
 
   return {
     from: range.from,
@@ -104,12 +125,19 @@ const UNUSED_VARIABLE_FOREGROUND_MARK = Decoration.mark({
     style: `color: ${WORKBENCH_UNUSED_VARIABLE_COLOR}`,
   },
 })
+const DEPRECATED_FOREGROUND_MARK = Decoration.mark({
+  class: 'cm-workbenchDeprecated',
+  attributes: {
+    style: 'text-decoration-line: line-through; text-decoration-thickness: 1px;',
+  },
+})
 
 function diagnosticForegroundMark(diagnostic: Diagnostic): Nullable<Decoration> {
   const markClass = diagnostic.markClass?.trim() ?? ''
   if (!markClass) return null
   if (markClass.includes('cm-workbenchErrorIdentifier')) return ERROR_IDENTIFIER_FOREGROUND_MARK
   if (markClass.includes('cm-workbenchUnusedVariable')) return UNUSED_VARIABLE_FOREGROUND_MARK
+  if (markClass.includes('cm-workbenchDeprecated')) return DEPRECATED_FOREGROUND_MARK
   return null
 }
 
@@ -117,7 +145,9 @@ export function buildWorkbenchDiagnosticForegroundDecorations(
   diagnostics: readonly Diagnostic[]
 ): DecorationSet {
   const builder = new RangeSetBuilder<Decoration>()
-  const sorted = [...diagnostics].sort((left, right) => left.from - right.from || left.to - right.to)
+  const sorted = [...diagnostics].sort(
+    (left, right) => left.from - right.from || left.to - right.to
+  )
 
   for (const diagnostic of sorted) {
     const mark = diagnosticForegroundMark(diagnostic)

@@ -319,6 +319,8 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
       setSessionModel: sessionActions.setSessionModel,
       setSessionModelSelection: sessionActions.setSessionModelSelection,
       renameSession: sessionActions.renameSession,
+      archiveSession: sessionActions.archiveSession,
+      unarchiveSession: sessionActions.unarchiveSession,
       deleteSession: sessionActions.deleteSession,
       deletingSessionId: sessionActions.deletingSessionId,
       isLoadingOlderMessages,
@@ -334,6 +336,7 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
       rewindToMessage,
       sendMessage,
       sessionActions.addWorkspaceToFolder,
+      sessionActions.archiveSession,
       sessionActions.bindActiveSessionProject,
       sessionActions.clearActiveSessionSelection,
       sessionActions.deleteSession,
@@ -356,6 +359,7 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
       sessionActions.startNewChat,
       sessionActions.startNewFolder,
       sessionActions.openFolderMemory,
+      sessionActions.unarchiveSession,
       stopStreaming,
       translateThinkingBlock,
     ]
@@ -405,11 +409,13 @@ function selectChatSessionListStateSlice(
   surfaceScope?: LooseOptional<ChatFolderSurfaceScope>
 ): ChatSessionListStateSlice {
   const items = aggregateFolderListItems(state.chat.sessions, state.chat.folders)
+  const allFolderGroups = toSidebarFolderGroups(state.chat.sessions, state.chat.folders)
   const activeFolderId = getActiveFolderIdForSurface(state.chat, surfaceScope)
   const activeSession = getCurrentChatSessionForSurface(state, surfaceScope)
   return {
     sessions: items,
-    folderGroups: toSidebarFolderGroups(state.chat.sessions, state.chat.folders),
+    folderGroups: allFolderGroups.filter((group) => !isPresent(group.archivedAt)),
+    archivedFolderGroups: allFolderGroups.filter((group) => isPresent(group.archivedAt)),
     activeSessionId: activeFolderId,
     activeMemberSessionId: activeSession.id,
     diskSessionHydrated: state.diskSessionHydrated,

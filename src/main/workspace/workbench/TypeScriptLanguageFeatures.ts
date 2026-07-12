@@ -6,7 +6,9 @@ import type {
   WorkbenchLanguageServiceDocumentHighlight,
   WorkbenchLanguageServiceDocumentSymbol,
   WorkbenchLanguageServiceHoverResult,
+  WorkbenchLanguageServiceInlayHint,
   WorkbenchLanguageServiceLocation,
+  WorkbenchLanguageServiceOffsetRange,
   WorkbenchLanguageServicePosition,
   WorkbenchLanguageServiceRange,
   WorkbenchLanguageServiceSignatureHelpResult,
@@ -41,6 +43,47 @@ const DISPLAY_PART_KINDS: readonly WorkbenchLanguageServiceDisplayPartKind[] = [
   'linkText',
 ]
 const DISPLAY_PART_KIND_SET = new Set<string>(DISPLAY_PART_KINDS)
+const MAX_WORKBENCH_INFERRED_TYPE_HINT_LENGTH = 56
+const MAX_WORKBENCH_INFERRED_TYPE_GENERIC_DEPTH = 2
+
+export function shouldDisplayWorkbenchInferredTypeHint(text: string): boolean {
+  const inferredType = text.replace(/^:\s*/u, '').trim()
+  if (!inferredType || inferredType.length > MAX_WORKBENCH_INFERRED_TYPE_HINT_LENGTH) return false
+  if (/[\r\n{}();:&?]/u.test(inferredType) || /=>/u.test(inferredType)) return false
+  if (/\b(?:extends|import|infer|keyof|typeof)\b/u.test(inferredType)) return false
+  if (/\[[^\]]+\]/u.test(inferredType)) return false
+  if (!/^[\p{L}\p{N}_$.'"<>\u005B\u005D,|\s-]+$/u.test(inferredType)) return false
+
+  let genericDepth = 0
+  let maxGenericDepth = 0
+  let arrayDepth = 0
+  for (const character of inferredType) {
+    if (character === '<') {
+      genericDepth += 1
+      maxGenericDepth = Math.max(maxGenericDepth, genericDepth)
+    } else if (character === '>') {
+      genericDepth -= 1
+      if (genericDepth < 0) return false
+    } else if (character === '[') {
+      arrayDepth += 1
+    } else if (character === ']') {
+      arrayDepth -= 1
+      if (arrayDepth < 0) return false
+    }
+  }
+
+  if (genericDepth !== 0 || arrayDepth !== 0) return false
+  if (maxGenericDepth > MAX_WORKBENCH_INFERRED_TYPE_GENERIC_DEPTH) return false
+  if (inferredType.split('|').length > 3) return false
+
+  return true
+}
+
+export function isTypeScriptDeprecatedDiagnostic(
+  diagnostic: Pick<ts.Diagnostic, 'reportsDeprecated'>
+): boolean {
+  return isPresent(diagnostic.reportsDeprecated)
+}
 
 function displayPartsToText(parts: readonly ts.SymbolDisplayPart[] | undefined): string {
   return parts?.map((part) => part.text).join('') ?? ''
@@ -77,7 +120,8 @@ function rangeFromTextSpan(
 }
 
 function offsetFromPosition(content: string, position: WorkbenchLanguageServicePosition): number {
-  if (typeof position.offset === 'number') return Math.min(Math.max(0, position.offset), content.length)
+  if (typeof position.offset === 'number')
+    return Math.min(Math.max(0, position.offset), content.length)
 
   const lines = content.split('\n')
   const lineIndex = Math.min(Math.max(0, position.line - 1), Math.max(0, lines.length - 1))
@@ -119,7 +163,9 @@ function locationFromFileSpan(
   }
 }
 
-function mapNavigationBarKind(kind: ts.ScriptElementKind): WorkbenchLanguageServiceDocumentSymbol['kind'] {
+function mapNavigationBarKind(
+  kind: ts.ScriptElementKind
+): WorkbenchLanguageServiceDocumentSymbol['kind'] {
   switch (kind) {
     case ts.ScriptElementKind.classElement:
       return 'class'
@@ -258,7 +304,8 @@ export function buildTypeScriptSignatureHelp({
     activeSignature: help.selectedItemIndex,
     activeParameter: help.argumentIndex,
     signatures: help.items.map((item) => ({
-      label: displayPartsToText(item.prefixDisplayParts) + displayPartsToText(item.suffixDisplayParts),
+      label:
+        displayPartsToText(item.prefixDisplayParts) + displayPartsToText(item.suffixDisplayParts),
       documentation: displayPartsToText(item.documentation) || undefined,
       parameters: item.parameters.map((parameter) => ({
         label: displayPartsToText(parameter.displayParts),
@@ -333,7 +380,8 @@ export function buildTypeScriptDocumentHighlights({
       ts.HighlightSpanKind.writtenReference,
     ]) ?? []
 
-  const fileHighlights = highlights.find((entry) => entry.fileName === fileName)?.highlightSpans ?? []
+  const fileHighlights =
+    highlights.find((entry) => entry.fileName === fileName)?.highlightSpans ?? []
 
   return fileHighlights
     .map((highlight) => {
@@ -344,5 +392,65 @@ export function buildTypeScriptDocumentHighlights({
         kind: highlight.kind === ts.HighlightSpanKind.writtenReference ? 'write' : 'read',
       }
     })
-    .filter((highlight): highlight is WorkbenchLanguageServiceDocumentHighlight => highlight != null)
+    .filter(
+      (highlight): highlight is WorkbenchLanguageServiceDocumentHighlight => highlight != null
+    )
+}
+
+export function buildTypeScriptInlayHints({
+  service,
+  fileName,
+  content,
+  ranges,
+}: {
+  service: ts.LanguageService
+  fileName: string
+  content: string
+  ranges: readonly WorkbenchLanguageServiceOffsetRange[]
+}): WorkbenchLanguageServiceInlayHint[] {
+  const preferences = {
+    includeInlayFunctionParameterTypeHints: true,
+    includeInlayVariableTypeHints: true,
+    includeInlayVariableTypeHintsWhenTypeMatchesName: true,
+    includeInlayPropertyDeclarationTypeHints: true,
+    includeInlayFunctionLikeReturnTypeHints: true,
+  }
+  const hints = ranges
+    .slice(0, 8)
+    .map((range) => {
+      const start = Math.min(Math.max(0, range.from), content.length)
+      const end = Math.min(Math.max(start, range.to), content.length)
+      return { start, length: end - start }
+    })
+    .filter((span) => span.length > 0)
+    .flatMap((span) => service.provideInlayHints(fileName, span, preferences) ?? [])
+  const sourceFile =
+    service.getProgram?.()?.getSourceFile(fileName) ??
+    ts.createSourceFile(fileName, content, ts.ScriptTarget.Latest, true)
+  const seen = new Set<string>()
+
+  return hints
+    .filter((hint) => hint.kind === ts.InlayHintKind.Type)
+    .flatMap((hint) => {
+      const text = hint.text || hint.displayParts?.map((part) => part.text).join('') || ''
+      const key = `${hint.position}:${text}`
+      if (seen.has(key)) return []
+      seen.add(key)
+      const location = sourceFile.getLineAndCharacterOfPosition(hint.position)
+
+      return [
+        {
+          position: {
+            line: location.line + 1,
+            column: location.character + 1,
+            offset: hint.position,
+          },
+          text,
+          kind: 'type' as const,
+          whitespaceBefore: hint.whitespaceBefore,
+          whitespaceAfter: hint.whitespaceAfter,
+        },
+      ]
+    })
+    .filter((hint) => shouldDisplayWorkbenchInferredTypeHint(hint.text))
 }

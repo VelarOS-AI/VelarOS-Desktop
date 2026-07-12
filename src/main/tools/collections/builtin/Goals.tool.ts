@@ -171,7 +171,7 @@ const createGoal = defineVelaTool<{
       .optional()
       .describe(
         parameterDescription({
-          description: '目标边界内需要持续遵守的完整约束列表；用于替代单独的 active directive 状态。',
+          description: '仅在当前目标边界内持续遵守的完整约束列表；跨目标长期有效的用户指令使用 active directive。',
         })
       ),
   }),
@@ -277,7 +277,7 @@ const updateGoal = defineVelaTool<{
         .optional()
         .describe(
           parameterDescription({
-            description: '目标边界内需要持续遵守的完整约束列表；用于替代单独的 active directive 状态。',
+            description: '仅在当前目标边界内持续遵守的完整约束列表；跨目标长期有效的用户指令使用 active directive。',
           })
         ),
     })

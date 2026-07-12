@@ -21,7 +21,7 @@ import { restoreFoldersFromRegistry } from '../../../state/session/chatSessionSt
 import { mergeDiskSessionsPreservingInMemory } from './chatDiskHydrateMerge.pure'
 
 function isGlobalRestorableFolder(folder: ChatFolder): boolean {
-  return !folder.surfaceScope
+  return !folder.surfaceScope && !isPresent(folder.archivedAt)
 }
 
 /** 活跃 folder：注册表记录优先，其次活跃成员的 folderId，最后回退首个 folder。 */

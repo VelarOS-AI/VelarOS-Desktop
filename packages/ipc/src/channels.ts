@@ -188,6 +188,7 @@ export enum IpcChannel {
   Workbench_GetLanguageServiceFormat = 'workbench:get-language-service-format',
   Workbench_GetLanguageServiceDocumentSymbols = 'workbench:get-language-service-document-symbols',
   Workbench_GetLanguageServiceDocumentHighlights = 'workbench:get-language-service-document-highlights',
+  Workbench_GetLanguageServiceInlayHints = 'workbench:get-language-service-inlay-hints',
   Workbench_RunCommand = 'workbench:run-command',
   Workbench_RunCommandOutput = 'workbench:run-command-output',
   Workbench_StartTerminalSession = 'workbench:start-terminal-session',

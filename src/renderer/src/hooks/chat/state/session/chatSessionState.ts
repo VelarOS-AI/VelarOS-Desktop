@@ -26,6 +26,7 @@ export type {
 } from './chatSessionPersistence'
 export {
   applyWorkspacePayloadSnapshotToSession,
+  archiveFolderInChatState,
   buildPersistableSessionWorkspacePayloads,
   buildSessionWorkspacePayloadStateFingerprint,
   canSelectSessionWorkspaceContext,
@@ -58,6 +59,7 @@ export {
   setSidebarFolderMemberPinned,
   setSidebarFolderPinned,
   sortSessions,
+  unarchiveFolderInChatState,
   updateActiveSession,
   updateSession,
   updateSessionWorkspaceContext,

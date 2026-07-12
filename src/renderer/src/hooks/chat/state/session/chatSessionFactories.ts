@@ -306,6 +306,7 @@ export function createFolder({
     titleManuallyEdited: false,
     isPinned: false,
     sidebarOrder: null,
+    archivedAt: null,
     surfaceScope,
     createdAt,
     updatedAt: createdAt,

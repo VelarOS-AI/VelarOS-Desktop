@@ -30,6 +30,9 @@ type WorkbenchLanguageServiceDocumentSymbolsPayload = Parameters<
 type WorkbenchLanguageServiceDocumentHighlightsPayload = Parameters<
   typeof rendererIpc.workbench.getWorkbenchLanguageServiceDocumentHighlights
 >[0]
+type WorkbenchLanguageServiceInlayHintsPayload = Parameters<
+  typeof rendererIpc.workbench.getWorkbenchLanguageServiceInlayHints
+>[0]
 
 type WorkbenchInlineCompletionPayload = Parameters<
   typeof rendererIpc.workbench.getWorkbenchInlineCompletion
@@ -99,4 +102,10 @@ export function getWorkbenchLanguageServiceDocumentHighlights(
   payload: WorkbenchLanguageServiceDocumentHighlightsPayload
 ): ReturnType<typeof rendererIpc.workbench.getWorkbenchLanguageServiceDocumentHighlights> {
   return rendererIpc.workbench.getWorkbenchLanguageServiceDocumentHighlights(payload)
+}
+
+export function getWorkbenchLanguageServiceInlayHints(
+  payload: WorkbenchLanguageServiceInlayHintsPayload
+): ReturnType<typeof rendererIpc.workbench.getWorkbenchLanguageServiceInlayHints> {
+  return rendererIpc.workbench.getWorkbenchLanguageServiceInlayHints(payload)
 }

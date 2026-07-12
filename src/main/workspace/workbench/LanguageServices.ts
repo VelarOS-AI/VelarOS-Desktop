@@ -23,6 +23,8 @@ import type {
   WorkbenchLanguageServiceFileEdit,
   WorkbenchLanguageServiceFormatResult,
   WorkbenchLanguageServiceHoverResult,
+  WorkbenchLanguageServiceInlayHintsRequest,
+  WorkbenchLanguageServiceInlayHintsResult,
   WorkbenchLanguageServiceLocation,
   WorkbenchLanguageServicePosition,
   WorkbenchLanguageServicePositionRequest,
@@ -53,8 +55,10 @@ import {
   buildTypeScriptDocumentSymbols,
   buildTypeScriptFormatEdits,
   buildTypeScriptHoverResult,
+  buildTypeScriptInlayHints,
   buildTypeScriptReferences,
   buildTypeScriptSignatureHelp,
+  isTypeScriptDeprecatedDiagnostic,
 } from './TypeScriptLanguageFeatures'
 import {
   acquireTypeScriptLanguageService,
@@ -154,7 +158,8 @@ class WorkbenchLanguageServices {
       )
       .filter((location): location is WorkbenchLanguageServiceLocation => isPresent(location))
 
-    if (!locations.isEmpty) return {
+    if (!locations.isEmpty)
+      return {
         projectRoot: snapshot.projectRoot,
         path: snapshot.requestPath,
         locations,
@@ -172,13 +177,14 @@ class WorkbenchLanguageServices {
     request: WorkbenchLanguageServicePositionRequest
   ): Promise<WorkbenchLanguageServiceCompletionResult> {
     const resolved = await this.resolveLanguageService(request)
-    if (resolved.service?.runtime !== 'typescript-language-service') return {
+    if (resolved.service?.runtime !== 'typescript-language-service')
+      return {
         projectRoot: resolved.projectRoot,
         path: request.path,
         items: this.getBuiltinLanguageServiceCompletions(
           request,
           resolved.projectRoot,
-          (toNullable(resolved.service?.runtime))
+          toNullable(resolved.service?.runtime)
         ),
       }
 
@@ -205,13 +211,14 @@ class WorkbenchLanguageServices {
     request: WorkbenchLanguageServiceRequest
   ): Promise<WorkbenchLanguageServiceDiagnosticsResult> {
     const resolved = await this.resolveLanguageService(request)
-    if (resolved.service?.runtime !== 'typescript-language-service') return {
+    if (resolved.service?.runtime !== 'typescript-language-service')
+      return {
         projectRoot: resolved.projectRoot,
         path: request.path,
         diagnostics: this.getBuiltinLanguageServiceDiagnostics(
           request,
           resolved.projectRoot,
-          (toNullable(resolved.service?.runtime))
+          toNullable(resolved.service?.runtime)
         ),
       }
 
@@ -227,8 +234,8 @@ class WorkbenchLanguageServices {
       path: snapshot.requestPath,
       diagnostics: diagnostics
         .map((diagnostic) => this.diagnosticFromTypeScript(snapshot, diagnostic))
-        .filter(
-          (diagnostic): diagnostic is WorkbenchLanguageServiceDiagnostic => isPresent(diagnostic)
+        .filter((diagnostic): diagnostic is WorkbenchLanguageServiceDiagnostic =>
+          isPresent(diagnostic)
         ),
     }
   }
@@ -237,7 +244,8 @@ class WorkbenchLanguageServices {
     request: WorkbenchLanguageServiceRenameRequest
   ): Promise<WorkbenchLanguageServiceRenameResult> {
     const resolved = await this.resolveLanguageService(request)
-    if (resolved.service?.runtime !== 'typescript-language-service') return { projectRoot: resolved.projectRoot, path: request.path, changes: [] }
+    if (resolved.service?.runtime !== 'typescript-language-service')
+      return { projectRoot: resolved.projectRoot, path: request.path, changes: [] }
 
     const snapshot = await this.createTypeScriptProjectSnapshot(request)
     const offset = this.offsetFromPosition(
@@ -280,7 +288,8 @@ class WorkbenchLanguageServices {
     hover: Nullable<WorkbenchLanguageServiceHoverResult>
   }> {
     const resolved = await this.resolveLanguageService(request)
-    if (resolved.service?.runtime !== 'typescript-language-service') return { projectRoot: resolved.projectRoot, path: request.path, hover: null }
+    if (resolved.service?.runtime !== 'typescript-language-service')
+      return { projectRoot: resolved.projectRoot, path: request.path, hover: null }
 
     const snapshot = await this.createTypeScriptProjectSnapshot(request)
     const content = snapshot.files.get(snapshot.requestAbsolutePath) ?? ''
@@ -300,7 +309,8 @@ class WorkbenchLanguageServices {
     request: WorkbenchLanguageServicePositionRequest
   ): Promise<WorkbenchLanguageServiceReferencesResult> {
     const resolved = await this.resolveLanguageService(request)
-    if (resolved.service?.runtime !== 'typescript-language-service') return { projectRoot: resolved.projectRoot, path: request.path, locations: [] }
+    if (resolved.service?.runtime !== 'typescript-language-service')
+      return { projectRoot: resolved.projectRoot, path: request.path, locations: [] }
 
     const snapshot = await this.createTypeScriptProjectSnapshot(request)
     const content = snapshot.files.get(snapshot.requestAbsolutePath) ?? ''
@@ -326,7 +336,8 @@ class WorkbenchLanguageServices {
     signatureHelp: Nullable<WorkbenchLanguageServiceSignatureHelpResult>
   }> {
     const resolved = await this.resolveLanguageService(request)
-    if (resolved.service?.runtime !== 'typescript-language-service') return { projectRoot: resolved.projectRoot, path: request.path, signatureHelp: null }
+    if (resolved.service?.runtime !== 'typescript-language-service')
+      return { projectRoot: resolved.projectRoot, path: request.path, signatureHelp: null }
 
     const snapshot = await this.createTypeScriptProjectSnapshot(request)
     const content = snapshot.files.get(snapshot.requestAbsolutePath) ?? ''
@@ -402,7 +413,8 @@ class WorkbenchLanguageServices {
     request: WorkbenchLanguageServiceRequest
   ): Promise<WorkbenchLanguageServiceDocumentSymbolsResult> {
     const resolved = await this.resolveLanguageService(request)
-    if (resolved.service?.runtime !== 'typescript-language-service') return { projectRoot: resolved.projectRoot, path: request.path, symbols: [] }
+    if (resolved.service?.runtime !== 'typescript-language-service')
+      return { projectRoot: resolved.projectRoot, path: request.path, symbols: [] }
 
     const snapshot = await this.createTypeScriptProjectSnapshot(request)
     const content = snapshot.files.get(snapshot.requestAbsolutePath) ?? ''
@@ -421,7 +433,8 @@ class WorkbenchLanguageServices {
     request: WorkbenchLanguageServicePositionRequest
   ): Promise<WorkbenchLanguageServiceDocumentHighlightsResult> {
     const resolved = await this.resolveLanguageService(request)
-    if (resolved.service?.runtime !== 'typescript-language-service') return { projectRoot: resolved.projectRoot, path: request.path, highlights: [] }
+    if (resolved.service?.runtime !== 'typescript-language-service')
+      return { projectRoot: resolved.projectRoot, path: request.path, highlights: [] }
 
     const snapshot = await this.createTypeScriptProjectSnapshot(request)
     const content = snapshot.files.get(snapshot.requestAbsolutePath) ?? ''
@@ -433,6 +446,27 @@ class WorkbenchLanguageServices {
         fileName: snapshot.requestAbsolutePath,
         content,
         position: request.position,
+      }),
+    }
+  }
+
+  public async getInlayHints(
+    request: WorkbenchLanguageServiceInlayHintsRequest
+  ): Promise<WorkbenchLanguageServiceInlayHintsResult> {
+    const resolved = await this.resolveLanguageService(request)
+    if (resolved.service?.runtime !== 'typescript-language-service')
+      return { projectRoot: resolved.projectRoot, path: request.path, hints: [] }
+
+    const snapshot = await this.createTypeScriptProjectSnapshot(request, !request.syncOpenFiles)
+    const content = snapshot.files.get(snapshot.requestAbsolutePath) ?? ''
+    return {
+      projectRoot: snapshot.projectRoot,
+      path: snapshot.requestPath,
+      hints: buildTypeScriptInlayHints({
+        service: snapshot.service,
+        fileName: snapshot.requestAbsolutePath,
+        content,
+        ranges: request.ranges,
       }),
     }
   }
@@ -460,7 +494,8 @@ class WorkbenchLanguageServices {
   private capabilitiesForBuiltinService(
     service: WorkbenchLanguageServiceDescriptor
   ): WorkbenchLanguageServiceCapability[] {
-    if (service.runtime === 'typescript-language-service') return [
+    if (service.runtime === 'typescript-language-service')
+      return [
         'completion',
         'definition',
         'diagnostics',
@@ -471,6 +506,7 @@ class WorkbenchLanguageServices {
         'format',
         'document-symbols',
         'document-highlights',
+        'inlay-hints',
       ]
 
     return ['completion', 'diagnostics']
@@ -600,7 +636,8 @@ class WorkbenchLanguageServices {
   }
 
   private async createTypeScriptProjectSnapshot(
-    request: WorkbenchLanguageServiceRequest
+    request: WorkbenchLanguageServiceRequest,
+    preserveExistingOverlays = false
   ): Promise<TypeScriptProjectSnapshot> {
     const projectRoot = await this.pathResolver.resolveProjectRoot(request.projectRoot)
     const requestAbsolutePath = this.resolveAbsoluteProjectPath(projectRoot, request.path)
@@ -616,15 +653,15 @@ class WorkbenchLanguageServices {
       }
     }
 
-    // The request's own content is the authoritative live buffer — apply it last so a
-    // stale open-file snapshot of the same path cannot clobber it and leave old errors.
+    // 当前请求正文是实时缓冲区的权威值，最后写入可避免同路径的旧标签快照覆盖它。
     overlayFiles.set(requestAbsolutePath, requestContent)
 
     const { service, files } = acquireTypeScriptLanguageService(
       projectRoot,
       requestAbsolutePath,
       priorityPaths,
-      overlayFiles
+      overlayFiles,
+      preserveExistingOverlays
     )
 
     return {
@@ -697,7 +734,7 @@ class WorkbenchLanguageServices {
     snapshot: TypeScriptProjectSnapshot,
     diagnostic: ts.Diagnostic
   ): Nullable<WorkbenchLanguageServiceDiagnostic> {
-    if (!diagnostic.file ||!isNumber(diagnostic.start)) return null
+    if (!diagnostic.file || !isNumber(diagnostic.start)) return null
 
     // Read line/column straight off the diagnostic's already-parsed SourceFile instead of
     // re-parsing the whole file once per diagnostic.
@@ -727,6 +764,7 @@ class WorkbenchLanguageServices {
       message: ts.flattenDiagnosticMessageText(diagnostic.messageText, '\n'),
       source: 'typescript',
       code: typeof diagnostic.code === 'number' ? diagnostic.code : undefined,
+      deprecated: isTypeScriptDeprecatedDiagnostic(diagnostic),
       range,
     }
   }

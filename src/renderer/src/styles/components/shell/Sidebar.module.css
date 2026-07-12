@@ -450,7 +450,7 @@ button.sessionFolderMain {
 }
 
 /* 目录操作收进 .sessionFolderControls，默认不占标题宽度。 */
-.sessionFolderDeleteButton {
+.sessionFolderArchiveButton {
   @apply shrink-0;
 }
 
@@ -716,15 +716,6 @@ button.sessionAction:hover {
 .sessionAction .sessionActionIcon.sessionActionIcon {
   width: var(--shell-sidebar-action-icon-size);
   height: var(--shell-sidebar-action-icon-size);
-}
-
-.sessionActionDanger {
-  color: var(--destructive);
-}
-
-button.sessionActionDanger:hover {
-  background: color-mix(in srgb, var(--status-red) 8%, transparent);
-  color: var(--destructive);
 }
 
 .sessionStopIcon {
@@ -1049,18 +1040,6 @@ button.sessionActionDanger:hover {
 
 .sessionFolderSubmenuLabel {
   @apply min-w-0 flex-1 truncate text-[12px] leading-4;
-}
-
-.deleteConfirmButton {
-  color: var(--status-red);
-  background: var(--card);
-  border-color: color-mix(in srgb, var(--status-red) 18%, transparent);
-}
-
-.deleteConfirmButton:hover:not(:disabled) {
-  color: color-mix(in srgb, var(--status-red) 88%, var(--foreground));
-  background: color-mix(in srgb, var(--status-red) 4%, transparent);
-  border-color: color-mix(in srgb, var(--status-red) 28%, transparent);
 }
 
 :global(.velar-dialog-content).sessionSearchDialog {
