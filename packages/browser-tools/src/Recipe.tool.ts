@@ -75,13 +75,12 @@ const browserGenerateRecipeSkeleton = defineBrowserTool<{
       ),
     maxTextChars: z
       .number()
-      .int()
-      .positive()
-      .max(100000)
+      .transform((value) => Math.min(100000, Math.max(1, Math.round(value))))
       .optional()
       .describe(
         parameterDescription({
           description: '生成 skeleton 时最多读取多少正文字符。',
+          notes: ['上限 100000,超出自动钳制。'],
         })
       ),
     overwrite: z.boolean().optional().describe(
@@ -203,9 +202,10 @@ const browserReadRecipeSkeleton = defineBrowserTool<{
           usage: ['用于判断哪些步骤 ready、哪些输入缺失。'],
         })
       ),
-    maxSteps: z.number().int().positive().max(50).optional().describe(
+    maxSteps: z.number().transform((value) => Math.min(50, Math.max(1, Math.round(value)))).optional().describe(
       parameterDescription({
         description: '最多预览多少个可执行步骤。',
+        notes: ['上限 50,超出自动钳制。'],
       })
     ),
   }),
@@ -268,9 +268,10 @@ const browserRunRecipeSkeleton = defineBrowserTool<{
           notes: ['变量值只用于执行，不写入 runs/ 运行记录。'],
         })
       ),
-    maxSteps: z.number().int().positive().max(50).optional().describe(
+    maxSteps: z.number().transform((value) => Math.min(50, Math.max(1, Math.round(value)))).optional().describe(
       parameterDescription({
         description: '最多执行多少个可执行步骤。',
+        notes: ['上限 50,超出自动钳制。'],
       })
     ),
     dryRun: z
@@ -390,9 +391,10 @@ const browserRerunRecipeFromRun = defineBrowserTool<{
           notes: ['变量值只用于执行，不复用或写入历史 run。'],
         })
       ),
-    maxSteps: z.number().int().positive().max(50).optional().describe(
+    maxSteps: z.number().transform((value) => Math.min(50, Math.max(1, Math.round(value)))).optional().describe(
       parameterDescription({
         description: '最多执行多少个可执行步骤。',
+        notes: ['上限 50,超出自动钳制。'],
       })
     ),
     dryRun: z.boolean().optional().describe(

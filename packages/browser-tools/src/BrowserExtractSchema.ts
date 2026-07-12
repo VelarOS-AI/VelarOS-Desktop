@@ -155,29 +155,34 @@ const browserExtractSchema = z
       })
     ),
     ignoreSelectors: ignoreSelectorsSchema,
-    tableIndex: z.number().int().min(0).max(50).optional().describe(
+    tableIndex: z.number().transform((value) => Math.min(50, Math.max(0, Math.round(value)))).optional().describe(
       parameterDescription({
         description: 'table 动作选择第几张表格。',
+        notes: ['范围 [0,50],超出自动钳制。'],
       })
     ),
-    maxRows: z.number().int().positive().max(2000).optional().describe(
+    maxRows: z.number().transform((value) => Math.min(2000, Math.max(1, Math.round(value)))).optional().describe(
       parameterDescription({
         description: 'table 动作最多提取多少行。',
+        notes: ['上限 2000,超出自动钳制。'],
       })
     ),
-    maxItems: z.number().int().positive().max(500).optional().describe(
+    maxItems: z.number().transform((value) => Math.min(500, Math.max(1, Math.round(value)))).optional().describe(
       parameterDescription({
         description: 'list 动作最多提取多少条。',
+        notes: ['上限 500,超出自动钳制。'],
       })
     ),
-    maxPages: z.number().int().positive().max(20).optional().describe(
+    maxPages: z.number().transform((value) => Math.min(20, Math.max(1, Math.round(value)))).optional().describe(
       parameterDescription({
         description: 'paginate 动作最多翻几页。',
+        notes: ['上限 20,超出自动钳制。'],
       })
     ),
-    maxItemsPerPage: z.number().int().positive().max(500).optional().describe(
+    maxItemsPerPage: z.number().transform((value) => Math.min(500, Math.max(1, Math.round(value)))).optional().describe(
       parameterDescription({
         description: 'paginate 动作每页最多提取多少条。',
+        notes: ['上限 500,超出自动钳制。'],
       })
     ),
     nextPageSelector: z.string().optional().describe(
@@ -190,9 +195,10 @@ const browserExtractSchema = z
         description: 'content 动作的输出格式。',
       })
     ),
-    maxChars: z.number().int().positive().max(200000).optional().describe(
+    maxChars: z.number().transform((value) => Math.min(200000, Math.max(1, Math.round(value)))).optional().describe(
       parameterDescription({
         description: 'content 动作最多返回多少字符。',
+        notes: ['上限 200000,超出自动钳制。'],
       })
     ),
     save: z.boolean().optional().describe(

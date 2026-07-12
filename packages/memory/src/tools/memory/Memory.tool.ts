@@ -299,11 +299,16 @@ const searchMemories = defineMemoryTool<SearchMemoriesInput>({
         notes: ['只作为搜索 query 的提示，不是结构化过滤。'],
       })
     ),
-    limit: z.number().int().positive().max(50).optional().describe(
-      parameterDescription({
-        description: '返回结果的最大数量。',
-      })
-    ),
+    limit: z
+      .number()
+      .transform((value) => Math.min(50, Math.max(1, Math.round(value))))
+      .optional()
+      .describe(
+        parameterDescription({
+          description: '返回结果的最大数量。',
+          notes: ['上限 50，超出自动钳制。'],
+        })
+      ),
     workspaceRoot: z
       .string()
       .optional()

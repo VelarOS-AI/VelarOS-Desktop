@@ -164,11 +164,16 @@ const searchKnowledge = defineMemoryTool<{
           description: '可选的知识文档 id 过滤范围。',
         })
       ),
-    limit: z.number().int().positive().max(20).optional().describe(
-      parameterDescription({
-        description: '返回结果的最大数量。',
-      })
-    ),
+    limit: z
+      .number()
+      .transform((value) => Math.min(20, Math.max(1, Math.round(value))))
+      .optional()
+      .describe(
+        parameterDescription({
+          description: '返回结果的最大数量。',
+          notes: ['上限 20，超出自动钳制。'],
+        })
+      ),
   }),
   permissions: ['memory:read'],
   capabilities: KnowledgeReadCapability,

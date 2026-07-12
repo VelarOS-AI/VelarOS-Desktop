@@ -223,9 +223,10 @@ const browserRecipeSchema = z
         description: '是否覆盖同名页面 snapshot。',
       })
     ),
-    maxTextChars: z.number().int().positive().max(100000).optional().describe(
+    maxTextChars: z.number().transform((value) => Math.min(100000, Math.max(1, Math.round(value)))).optional().describe(
       parameterDescription({
         description: '生成 skeleton 时最多读取多少正文字符。',
+        notes: ['上限 100000,超出自动钳制。'],
       })
     ),
     overwrite: z.boolean().optional().describe(
@@ -240,9 +241,10 @@ const browserRecipeSchema = z
     ),
     inputs: inputsSchema.optional(),
     variables: variablesSchema.optional(),
-    maxSteps: z.number().int().positive().max(50).optional().describe(
+    maxSteps: z.number().transform((value) => Math.min(50, Math.max(1, Math.round(value)))).optional().describe(
       parameterDescription({
         description: '预览或执行时最多处理多少个步骤。',
+        notes: ['上限 50,超出自动钳制。'],
       })
     ),
     dryRun: z.boolean().optional().describe(

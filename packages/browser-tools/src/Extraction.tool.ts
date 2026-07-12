@@ -35,20 +35,18 @@ const browserExtractTable = defineBrowserTool<{
     ),
     tableIndex: z
       .number()
-      .int()
-      .min(0)
-      .max(50)
+      .transform((value) => Math.min(50, Math.max(0, Math.round(value))))
       .optional()
       .describe(
         parameterDescription({
           description: '当页面有多张表格时选择第几张。',
-          notes: ['从 0 开始，默认 0。'],
+          notes: ['从 0 开始，默认 0。', '范围 [0,50],超出自动钳制。'],
         })
       ),
-    maxRows: z.number().int().positive().max(2000).optional().describe(
+    maxRows: z.number().transform((value) => Math.min(2000, Math.max(1, Math.round(value)))).optional().describe(
       parameterDescription({
         description: '最多提取多少行。',
-        notes: ['默认 200。'],
+        notes: ['默认 200。', '上限 2000,超出自动钳制。'],
       })
     ),
     save: z.boolean().optional().describe(
@@ -120,10 +118,10 @@ const browserExtractList = defineBrowserTool<{
           notes: ['省略时自动检测 ul、ol、article、.item 等常见结构。'],
         })
       ),
-    maxItems: z.number().int().positive().max(500).optional().describe(
+    maxItems: z.number().transform((value) => Math.min(500, Math.max(1, Math.round(value)))).optional().describe(
       parameterDescription({
         description: '最多提取多少条。',
-        notes: ['默认 50。'],
+        notes: ['默认 50。', '上限 500,超出自动钳制。'],
       })
     ),
     save: z.boolean().optional().describe(
@@ -195,22 +193,20 @@ const browserPaginateExtract = defineBrowserTool<{
         usage: ['会透传给每页列表提取。'],
       })
     ),
-    maxPages: z.number().int().positive().max(20).optional().describe(
+    maxPages: z.number().transform((value) => Math.min(20, Math.max(1, Math.round(value)))).optional().describe(
       parameterDescription({
         description: '最多翻几页。',
-        notes: ['默认 5。'],
+        notes: ['默认 5。', '上限 20,超出自动钳制。'],
       })
     ),
     maxItemsPerPage: z
       .number()
-      .int()
-      .positive()
-      .max(500)
+      .transform((value) => Math.min(500, Math.max(1, Math.round(value))))
       .optional()
       .describe(
         parameterDescription({
           description: '每页最多提取多少条。',
-          notes: ['默认 50。'],
+          notes: ['默认 50。', '上限 500,超出自动钳制。'],
         })
       ),
     nextPageSelector: z.string().optional().describe(
@@ -347,10 +343,10 @@ const browserExtractPageContent = defineBrowserTool<{
         notes: ['适合过滤导航、侧栏、cookie banner、广告等重复噪音。'],
       })
     ),
-    maxChars: z.number().int().positive().max(200000).optional().describe(
+    maxChars: z.number().transform((value) => Math.min(200000, Math.max(1, Math.round(value)))).optional().describe(
       parameterDescription({
         description: '最多返回多少字符。',
-        notes: ['默认 50000。'],
+        notes: ['默认 50000。', '上限 200000,超出自动钳制。'],
       })
     ),
     save: z.boolean().optional().describe(

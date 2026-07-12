@@ -54,10 +54,10 @@ const browserWaitForPendingEvent = defineBrowserTool<{
         notes: ['默认 download。'],
       })
     ),
-    timeoutMs: z.number().int().positive().max(60000).optional().describe(
+    timeoutMs: z.number().transform((value) => Math.min(60000, Math.max(1, Math.round(value)))).optional().describe(
       parameterDescription({
         description: '最长等待毫秒数。',
-        notes: ['默认 5000。'],
+        notes: ['默认 5000。', '上限 60000,超出自动钳制。'],
       })
     ),
   }),

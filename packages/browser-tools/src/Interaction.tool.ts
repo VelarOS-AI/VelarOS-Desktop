@@ -639,14 +639,12 @@ const browserWaitForSelector = defineBrowserTool<{
     ),
     timeoutMs: z
       .number()
-      .int()
-      .positive()
-      .max(60000)
+      .transform((value) => Math.min(60000, Math.max(1, Math.round(value))))
       .optional()
       .describe(
         parameterDescription({
           description: '最长等待毫秒数。',
-          notes: ['默认 5000。'],
+          notes: ['默认 5000。', '上限 60000,超出自动钳制。'],
         })
       ),
   }),
@@ -692,10 +690,10 @@ const browserWaitForPage = defineBrowserTool<{
   notes: ['等待期间不应并发执行其他页面操作。'],
   schema: z
     .object({
-      durationMs: z.number().int().positive().max(60000).optional().describe(
+      durationMs: z.number().transform((value) => Math.min(60000, Math.max(1, Math.round(value)))).optional().describe(
         parameterDescription({
           description: '额外等待的毫秒数。',
-          notes: ['适合等待动画、轻量 SPA 更新或懒加载。'],
+          notes: ['适合等待动画、轻量 SPA 更新或懒加载。', '上限 60000,超出自动钳制。'],
         })
       ),
       loadState: z.enum(['domcontentloaded', 'load', 'networkidle']).optional().describe(
@@ -725,10 +723,10 @@ const browserWaitForPage = defineBrowserTool<{
           description: '要等待出现在页面正文中的文本。',
         })
       ),
-      timeoutMs: z.number().int().positive().max(60000).optional().describe(
+      timeoutMs: z.number().transform((value) => Math.min(60000, Math.max(1, Math.round(value)))).optional().describe(
         parameterDescription({
           description: '等待 loadState、urlPattern、text 或 functionExpression 的最长毫秒数。',
-          notes: ['默认 5000。'],
+          notes: ['默认 5000。', '上限 60000,超出自动钳制。'],
         })
       ),
     })

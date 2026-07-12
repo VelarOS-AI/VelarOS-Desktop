@@ -19,14 +19,21 @@ const codeSearchSymbols = defineWorkspaceVelaTool<{ query: string; kind?: string
   summary: '在代码知识图中按名称搜索符号。',
   suitable: ['需要跨文件定位类、函数、方法等符号，并继续使用 CodeGraph nodeId/关系图时。'],
   forbidden: ['不能替代全文 grep；字面量搜索请用 ws_search。'] as ['不能替代全文 grep；字面量搜索请用 ws_search。'],
-  notes: ['需要项目已执行 CodeGraph 索引；只要语言服务即时符号搜索时改用 find_symbols。'],
+  notes: [
+    '需要项目已执行 CodeGraph 索引；只要语言服务即时符号搜索时改用 find_symbols。',
+    'limit 上限 50，超出自动钳制。',
+  ],
   usage: ['传 query；可选 kind、limit。'],
   examples: [{ query: 'UserService' }],
   permissions: ['fs:read'],
   schema: z.object({
     query: z.string().min(1),
     kind: z.string().optional(),
-    limit: z.number().int().min(1).max(50).optional().default(20),
+    limit: z
+      .number()
+      .transform((value) => Math.min(50, Math.max(1, Math.round(value))))
+      .optional()
+      .default(20),
   }),
   async execute(input, ctx) {
     const provider = codeIntelligenceService.resolveProvider(ctx.workspace.getRootPath())
@@ -58,13 +65,17 @@ const codeBuildContext = defineWorkspaceVelaTool<{ task: string; maxNodes?: numb
   summary: '为任务构建相关代码上下文（知识图）。',
   suitable: ['回答架构/流程类问题前一次性拉取相关代码。'],
   forbidden: ['索引未就绪时可能返回空上下文。'] as ['索引未就绪时可能返回空上下文。'],
-  notes: ['优先用于架构/流程类问题。'],
+  notes: ['优先用于架构/流程类问题。', 'maxNodes 上限 40，超出自动钳制。'],
   usage: ['传自然语言 task 描述。'],
   examples: [{ task: 'how does login flow work' }],
   permissions: ['fs:read'],
   schema: z.object({
     task: z.string().min(1),
-    maxNodes: z.number().int().min(1).max(40).optional().default(20),
+    maxNodes: z
+      .number()
+      .transform((value) => Math.min(40, Math.max(1, Math.round(value))))
+      .optional()
+      .default(20),
   }),
   async execute(input, ctx) {
     const root = ctx.workspace.getRootPath()
@@ -175,13 +186,17 @@ const codeCallers = defineWorkspaceVelaTool<{ nodeId: string; depth?: number }>(
   summary: '查找调用指定符号的代码。',
   suitable: ['影响分析、重构前确认调用方。'],
   forbidden: ['动态分派可能不完整。'] as ['动态分派可能不完整。'],
-  notes: ['结果列表有上限。'],
+  notes: ['结果列表有上限。', 'depth 范围 [1,5]，超出自动钳制。'],
   usage: ['传 nodeId。'],
   examples: [{ nodeId: 'function:abc' }],
   permissions: ['fs:read'],
   schema: z.object({
     nodeId: z.string().min(1),
-    depth: z.number().int().min(1).max(5).optional().default(2),
+    depth: z
+      .number()
+      .transform((value) => Math.min(5, Math.max(1, Math.round(value))))
+      .optional()
+      .default(2),
   }),
   async execute(input, ctx) {
     const root = ctx.workspace.getRootPath()
@@ -208,13 +223,17 @@ const codeCallees = defineWorkspaceVelaTool<{ nodeId: string; depth?: number }>(
   summary: '查找指定符号调用的下游代码。',
   suitable: ['理解实现细节、追踪调用链。'],
   forbidden: ['间接调用可能未完全展开。'] as ['间接调用可能未完全展开。'],
-  notes: ['结果列表有上限。'],
+  notes: ['结果列表有上限。', 'depth 范围 [1,5]，超出自动钳制。'],
   usage: ['传 nodeId。'],
   examples: [{ nodeId: 'function:abc' }],
   permissions: ['fs:read'],
   schema: z.object({
     nodeId: z.string().min(1),
-    depth: z.number().int().min(1).max(5).optional().default(2),
+    depth: z
+      .number()
+      .transform((value) => Math.min(5, Math.max(1, Math.round(value))))
+      .optional()
+      .default(2),
   }),
   async execute(input, ctx) {
     const root = ctx.workspace.getRootPath()
@@ -241,13 +260,20 @@ const codeImpact = defineWorkspaceVelaTool<{ nodeId: string; depth?: number }>({
   summary: '分析修改某符号的影响半径。',
   suitable: ['已知 CodeGraph nodeId 且需要图关系聚合计数时。'],
   forbidden: ['启发式边可能高估影响。'] as ['启发式边可能高估影响。'],
-  notes: ['返回聚合计数，非完整图导出；按文件/符号名做语言服务影响分析时改用 analyze_symbol_impact。'],
+  notes: [
+    '返回聚合计数，非完整图导出；按文件/符号名做语言服务影响分析时改用 analyze_symbol_impact。',
+    'depth 范围 [1,5]，超出自动钳制。',
+  ],
   usage: ['传 nodeId、可选 depth。'],
   examples: [{ nodeId: 'function:abc' }],
   permissions: ['fs:read'],
   schema: z.object({
     nodeId: z.string().min(1),
-    depth: z.number().int().min(1).max(5).optional().default(2),
+    depth: z
+      .number()
+      .transform((value) => Math.min(5, Math.max(1, Math.round(value))))
+      .optional()
+      .default(2),
   }),
   async execute(input, ctx) {
     const root = ctx.workspace.getRootPath()
@@ -323,12 +349,15 @@ const codeFindCycles = defineWorkspaceVelaTool<{ maxFiles?: number }>({
   forbidden: ['仅覆盖采样文件子集，超大仓库可能不完整。'] as [
     '仅覆盖采样文件子集，超大仓库可能不完整。',
   ],
-  notes: ['默认扫描最多 60 个已索引文件。'],
+  notes: ['默认扫描最多 60 个已索引文件。', 'maxFiles 范围 [10,120]，超出自动钳制。'],
   usage: ['可选 maxFiles 提示采样规模（当前实现固定上限）。'],
   examples: [{}],
   permissions: ['fs:read'],
   schema: z.object({
-    maxFiles: z.number().int().min(10).max(120).optional(),
+    maxFiles: z
+      .number()
+      .transform((value) => Math.min(120, Math.max(10, Math.round(value))))
+      .optional(),
   }),
   async execute(_input, ctx) {
     const root = ctx.workspace.getRootPath()
@@ -345,12 +374,16 @@ const codeFindDeadCode = defineWorkspaceVelaTool<{ limit?: number }>({
   summary: '启发式查找无调用方的函数/方法（候选死代码）。',
   suitable: ['清理未使用实现前的候选列表。'],
   forbidden: ['动态调用、反射、导出 API 可能被误判。'] as ['动态调用、反射、导出 API 可能被误判。'],
-  notes: ['以 callers 为空为条件，结果需人工确认。'],
+  notes: ['以 callers 为空为条件，结果需人工确认。', 'limit 上限 80，超出自动钳制。'],
   usage: ['可选 limit（默认 30）。'],
   examples: [{ limit: 20 }],
   permissions: ['fs:read'],
   schema: z.object({
-    limit: z.number().int().min(1).max(80).optional().default(30),
+    limit: z
+      .number()
+      .transform((value) => Math.min(80, Math.max(1, Math.round(value))))
+      .optional()
+      .default(30),
   }),
   async execute(input, ctx) {
     const root = ctx.workspace.getRootPath()
@@ -464,9 +497,15 @@ const codeIndexStatus = defineWorkspaceVelaTool<Record<string, never>>({
 const languageFallbackCommonSchema = {
   language: z.string().optional(),
   cwd: z.string().optional(),
-  limit: z.number().int().min(1).max(200).optional(),
+  limit: z
+    .number()
+    .transform((value) => Math.min(200, Math.max(1, Math.round(value))))
+    .optional(),
   extensions: z.array(z.string().min(1)).max(20).optional(),
-  maxDepth: z.number().int().min(0).max(16).optional(),
+  maxDepth: z
+    .number()
+    .transform((value) => Math.min(16, Math.max(0, Math.round(value))))
+    .optional(),
 }
 
 const codeGraphSchema = z.discriminatedUnion('action', [
@@ -474,12 +513,20 @@ const codeGraphSchema = z.discriminatedUnion('action', [
     action: z.literal('search_symbols'),
     query: z.string().min(1),
     kind: z.string().optional(),
-    limit: z.number().int().min(1).max(50).optional().default(20),
+    limit: z
+      .number()
+      .transform((value) => Math.min(50, Math.max(1, Math.round(value))))
+      .optional()
+      .default(20),
   }),
   z.object({
     action: z.literal('build_context'),
     task: z.string().min(1),
-    maxNodes: z.number().int().min(1).max(40).optional().default(20),
+    maxNodes: z
+      .number()
+      .transform((value) => Math.min(40, Math.max(1, Math.round(value))))
+      .optional()
+      .default(20),
   }),
   z.object({
     action: z.literal('explore'),
@@ -497,17 +544,29 @@ const codeGraphSchema = z.discriminatedUnion('action', [
   z.object({
     action: z.literal('callers'),
     nodeId: z.string().min(1),
-    depth: z.number().int().min(1).max(5).optional().default(2),
+    depth: z
+      .number()
+      .transform((value) => Math.min(5, Math.max(1, Math.round(value))))
+      .optional()
+      .default(2),
   }),
   z.object({
     action: z.literal('callees'),
     nodeId: z.string().min(1),
-    depth: z.number().int().min(1).max(5).optional().default(2),
+    depth: z
+      .number()
+      .transform((value) => Math.min(5, Math.max(1, Math.round(value))))
+      .optional()
+      .default(2),
   }),
   z.object({
     action: z.literal('impact'),
     nodeId: z.string().min(1),
-    depth: z.number().int().min(1).max(5).optional().default(2),
+    depth: z
+      .number()
+      .transform((value) => Math.min(5, Math.max(1, Math.round(value))))
+      .optional()
+      .default(2),
   }),
   z.object({
     action: z.literal('type_hierarchy'),
@@ -519,11 +578,18 @@ const codeGraphSchema = z.discriminatedUnion('action', [
   }),
   z.object({
     action: z.literal('find_cycles'),
-    maxFiles: z.number().int().min(10).max(120).optional(),
+    maxFiles: z
+      .number()
+      .transform((value) => Math.min(120, Math.max(10, Math.round(value))))
+      .optional(),
   }),
   z.object({
     action: z.literal('find_dead_code'),
-    limit: z.number().int().min(1).max(80).optional().default(30),
+    limit: z
+      .number()
+      .transform((value) => Math.min(80, Math.max(1, Math.round(value))))
+      .optional()
+      .default(30),
   }),
   z.object({
     action: z.literal('routing_manifest'),
@@ -601,7 +667,10 @@ const codeGraphSchema = z.discriminatedUnion('action', [
     cwd: z.string().optional(),
     path: z.string().min(1),
     symbol: z.string().min(1),
-    context: z.number().int().min(0).max(20).optional(),
+    context: z
+      .number()
+      .transform((value) => Math.min(20, Math.max(0, Math.round(value))))
+      .optional(),
   }),
 ])
 
@@ -623,6 +692,7 @@ const codeGraph = defineWorkspaceVelaTool<z.input<typeof codeGraphSchema>>({
     'nodeId 形如 "kind:name"（如 function:handleRequest、class:UserService），来自 search_symbols / build_context 的返回结果——先查到 nodeId 再传给关系类 action，不要自己编。',
     'depth 是关系遍历层数（1-5，默认 2）：1 只看直接调用方/被调方，越大越深、结果越多越慢。',
     '图谱关系类 action（callers/callees/impact/trace/read_node/type_hierarchy 等）走 CodeGraph 索引，需先建图；按 path/symbol/query 直接查的语言服务类 action 不需预建图。',
+    '数量类参数超出范围自动钳制：limit 上限 50（search_symbols）/80（find_dead_code）/200（语言服务类）；maxNodes 上限 40；depth 范围 [1,5]；maxFiles 范围 [10,120]；maxDepth 范围 [0,16]；context 范围 [0,20]。',
   ],
   usage: [
     '传 action，再传该 action 需要的字段：',

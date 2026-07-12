@@ -38,14 +38,12 @@ const webSearch = defineVelaTool<WebSearchInput>({
     ),
     max_results: z
       .number()
-      .int()
-      .positive()
-      .max(20)
+      .transform((value) => Math.min(20, Math.max(1, Math.round(value))))
       .optional()
       .describe(
         parameterDescription({
           description: '可选结果数量提示。',
-          notes: ['工具会自动决定数量并限制输出。'],
+          notes: ['工具会自动决定数量并限制输出。', '上限 20，超出自动钳制。'],
         })
       ),
   }),

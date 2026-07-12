@@ -116,14 +116,16 @@ const browserExportPage = defineBrowserTool<{
         description: 'kind=screenshot 是否截取完整页面。',
       })
     ),
-    tableIndex: z.number().int().min(0).max(50).optional().describe(
+    tableIndex: z.number().transform((value) => Math.min(50, Math.max(0, Math.round(value)))).optional().describe(
       parameterDescription({
         description: 'kind=table 时选择第几张表格。',
+        notes: ['范围 [0,50],超出自动钳制。'],
       })
     ),
-    maxRows: z.number().int().positive().max(2000).optional().describe(
+    maxRows: z.number().transform((value) => Math.min(2000, Math.max(1, Math.round(value)))).optional().describe(
       parameterDescription({
         description: 'kind=table 时最多提取行数。',
+        notes: ['上限 2000,超出自动钳制。'],
       })
     ),
   }),

@@ -79,10 +79,10 @@ const browserListMediaSources = defineBrowserTool<{
   examples: [{ limit: 40 }],
   notes: ['fetchable=true 的 URL 可直接传给 browser_fetch_resource。'],
   schema: z.object({
-    limit: z.number().int().positive().max(200).optional().describe(
+    limit: z.number().transform((value) => Math.min(200, Math.max(1, Math.round(value)))).optional().describe(
       parameterDescription({
         description: '最多返回多少条。',
-        notes: ['默认 80。'],
+        notes: ['默认 80。', '上限 200,超出自动钳制。'],
       })
     ),
     includeDataUrls: z.boolean().optional().describe(
@@ -125,10 +125,10 @@ const browserListPageResources = defineBrowserTool<{
   examples: [{ limit: 80, includeIframes: true }],
   notes: ['媒体详情用 browser_list_media_sources；fetchable URL 用 browser_fetch_resource。'],
   schema: z.object({
-    limit: z.number().int().positive().max(500).optional().describe(
+    limit: z.number().transform((value) => Math.min(500, Math.max(1, Math.round(value)))).optional().describe(
       parameterDescription({
         description: '链接/iframe 最多返回多少条。',
-        notes: ['默认 120。'],
+        notes: ['默认 120。', '上限 500,超出自动钳制。'],
       })
     ),
     includeIframes: z.boolean().optional().describe(
