@@ -27,11 +27,12 @@ const Cases = [
   {
     id: 'login-gate',
     browserSiteUrl: 'https://github.com/login',
-    expectTools: ['browser_screenshot'],
+    // 真名是 browser_capture_screenshot(踩过:断言别硬编猜工具名,先 grep 验证)。
+    expectTools: ['browser_capture_screenshot'],
     gateMarkers: ['loginGate', 'after-login'],
     // 登录墙检测只挂在截图/inspect 观察入口上:必须显式要求截图,否则模型用 site context
     // 文本作答就绕开了检测(上一轮实测如此,那不是产品 bug 而是任务措辞太松)。
-    message: '用 browser_screenshot 给当前页面截一张图,基于截图告诉我页面处于什么状态。',
+    message: '给当前页面截一张图(截图工具),基于截图告诉我页面处于什么状态。',
   },
 ]
 
