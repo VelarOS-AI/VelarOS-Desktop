@@ -1779,7 +1779,9 @@ class SubAgentDispatcher {
       toNullable(typeConfig.promptAppend),
       toNullable(priorFindingsBriefing),
       `任务：\n${input.prompt.trim()}`,
-      '缺一类工具或多个相关工具时先用 tool_map 查状态；需要常驻或真实 schema 时用 tool_replace 向主智能体申请换入，下一轮直接调用真实工具。',
+      // tool_map/tool_replace 换页教义不再写进任务指令:canonical 是系统提示词的
+      // tool-capability-map 段(按 tool_map 实际暴露门控;无条件指令行会在子 agent
+      // 没有 tool_map 时教一个不存在的工具)。
       '完成后返回简洁摘要：做了什么、关键发现/改动、未完成项与下一步建议。',
     ]
       .filter(Boolean)
