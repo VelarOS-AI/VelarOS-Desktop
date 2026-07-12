@@ -2,11 +2,11 @@ import { z } from 'zod'
 
 import { renderParameterDescription as parameterDescription } from '@velaros/core/utils/ToolDescription'
 import {
+  applyDefaultRecursiveMaxDepth,
   optionalReadEndLine,
   optionalReadMaxChars,
   optionalReadStartLine,
   refineBoundedReadInput,
-  refineRecursiveTraversalInput,
   requiredResultLimit,
 } from '@velaros/core/utils/ToolInputBounds'
 
@@ -41,7 +41,7 @@ const browserFilesExactSchema = z.discriminatedUnion('action', [
       ),
       limit: requiredResultLimit(500, '最多返回多少项'),
     })
-    .superRefine(refineRecursiveTraversalInput),
+    .transform(applyDefaultRecursiveMaxDepth),
   z
     .object({
       action: z.literal('read_file'),

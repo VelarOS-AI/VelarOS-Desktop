@@ -32,6 +32,9 @@ function isChineseOrEnglishToolSearchQuery(query: string): boolean {
   return ToolFindQueryHasSearchLanguage.test(query) && ToolFindQueryAllowedCharacters.test(query)
 }
 
+// 宽容:tool-space 各 op schema 用 .strip()(而非 .strict())——模型常把某个 op 的合法过滤 key
+// (如 read op 里带 find/map 才认的 toolOsStates)带到别的 op 上,strict 会硬报 Unrecognized key
+// 让模型循环重试。strip 静默丢弃不属于本 op 的 key,按有效参数执行(模型核心意图仍达成)。
 const toolSpaceBaseSchema = z.object({
   op: z.enum(['find', 'page', 'map', 'read', 'replace']).describe(
     parameterDescription({
@@ -114,8 +117,8 @@ export const toolSpaceFindSchema = toolSpaceBaseSchema.extend({
         description: '搜索结果游标；第一页省略，后续使用上一次返回的 nextCursor。',
       })
     ),
-}).strict()
-export const toolSpaceFindMethodSchema = toolSpaceFindSchema.omit({ op: true }).strict()
+}).strip()
+export const toolSpaceFindMethodSchema = toolSpaceFindSchema.omit({ op: true }).strip()
 
 export const toolSpacePageSchema = toolSpaceBaseSchema.extend({
   op: z.literal('page'),
@@ -156,8 +159,8 @@ export const toolSpacePageSchema = toolSpaceBaseSchema.extend({
     .nullable()
     .optional()
     .describe(parameterDescription({ description: '上一页返回的 nextCursor；第一页省略。' })),
-}).strict()
-export const toolSpacePageMethodSchema = toolSpacePageSchema.omit({ op: true }).strict()
+}).strip()
+export const toolSpacePageMethodSchema = toolSpacePageSchema.omit({ op: true }).strip()
 
 export const toolSpaceMapSchema = toolSpaceBaseSchema.extend({
   op: z.literal('map'),
@@ -220,8 +223,8 @@ export const toolSpaceMapSchema = toolSpaceBaseSchema.extend({
           '每个分类最多展开多少个工具页，避免一次返回过大；map 会按 category_row_budget 动态降低实际值，并在返回 filters.parameterAdjusted/parameterAdjustments 中说明。',
       })
     ),
-}).strict()
-export const toolSpaceMapMethodSchema = toolSpaceMapSchema.omit({ op: true }).strict()
+}).strip()
+export const toolSpaceMapMethodSchema = toolSpaceMapSchema.omit({ op: true }).strip()
 
 export const toolSpaceReadSchema = toolSpaceBaseSchema.extend({
   op: z.literal('read'),
@@ -245,21 +248,21 @@ export const toolSpaceReadSchema = toolSpaceBaseSchema.extend({
         description: '详情级别。full 时技能页额外返回按需读取说明。',
       })
     ),
-}).strict()
-export const toolSpaceReadMethodSchema = toolSpaceReadSchema.omit({ op: true }).strict()
+}).strip()
+export const toolSpaceReadMethodSchema = toolSpaceReadSchema.omit({ op: true }).strip()
 
 const toolSpaceMapQueryMethodSchema = toolSpaceMapMethodSchema
   .extend({ op: z.literal('map').optional() })
-  .strict()
+  .strip()
 const toolSpaceFindQueryMethodSchema = toolSpaceFindMethodSchema
   .extend({ op: z.literal('find') })
-  .strict()
+  .strip()
 const toolSpacePageQueryMethodSchema = toolSpacePageMethodSchema
   .extend({ op: z.literal('page') })
-  .strict()
+  .strip()
 const toolSpaceReadQueryMethodSchema = toolSpaceReadMethodSchema
   .extend({ op: z.literal('read') })
-  .strict()
+  .strip()
 
 const toolSpaceQueryOperationSchema = z
   .enum(['map', 'find', 'page', 'read'])
@@ -347,7 +350,7 @@ const toolSpaceQueryMethodObjectSchema = z.object({
           'map/batch 模式每个分类最多展开多少个工具页；map 可能按 category_row_budget 动态降低实际值，并通过 parameterAdjusted/parameterAdjustments 返回调整详情。',
       })
     ),
-}).strict()
+}).strip()
 
 function stripUndefinedFields(input: Record<string, unknown>): Record<string, unknown> {
   const result: Record<string, unknown> = {}
@@ -424,10 +427,10 @@ export const toolSpaceReplaceSchema = toolSpaceBaseSchema.extend({
     .min(1)
     .max(240)
     .describe(parameterDescription({ description: '为什么需要这次工具页替换。' })),
-}).strict()
+}).strip()
 export const toolSpaceReplaceMethodSchema = toolSpaceReplaceSchema
   .omit({ op: true })
-  .strict()
+  .strip()
   .superRefine((value, issueCtx) => {
     if (!value.pageIn.isEmpty || !value.pageOut.isEmpty) return
 
@@ -531,7 +534,7 @@ const toolBatchSchema = z.object({
     .min(1)
     .max(240)
     .describe(parameterDescription({ description: '为什么需要这次批量工具管理。' })),
-}).strict()
+}).strip()
 
 export const toolBatchMethodSchema = toolBatchSchema.superRefine((value, issueCtx) => {
   const targetCount =

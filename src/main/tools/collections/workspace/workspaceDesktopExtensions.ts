@@ -8,7 +8,6 @@ import { z } from 'zod'
 
 import { WorkspaceKernelToolNames as wsTool } from '@velaros/core/constants/workspaceToolNames'
 import {
-  refineRecursiveTraversalInput,
   requiredResultLimit,
 } from '@velaros/core/utils/ToolInputBounds'
 import {
@@ -295,16 +294,14 @@ export const desktopListFilesSchema = z
       ),
     ...desktopConfirmRiskField,
   })
-  .superRefine(refineRecursiveTraversalInput)
-  .superRefine((value, ctx) => {
-    const hasFilters = !!(value.query?.trim() || value.glob?.trim() || value.extensions?.length)
-    if (hasFilters && !isNumber(value.maxDepth)) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: ['maxDepth'],
-        message: '使用 query、glob 或 extensions 过滤时必须提供 maxDepth',
-      })
-    }
+  // 宽容:recursive 或用了 query/glob/extensions 过滤但没给 maxDepth 时,自动默认一个安全深度,
+  // 不再硬报错(模型高频忘传 maxDepth)。深度仍有界(默认 6,字段上限 12)。
+  .transform((value) => {
+    const needsDepth =
+      value.recursive ||
+      !!(value.query?.trim() || value.glob?.trim() || value.extensions?.length)
+    if (needsDepth && !isNumber(value.maxDepth)) return { ...value, maxDepth: 6 }
+    return value
   })
 
 /**

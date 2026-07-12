@@ -8,11 +8,11 @@ import {
 } from '@velaros/core/utils/CommandExecutionPolicy'
 import { renderParameterDescription as parameterDescription } from '@velaros/core/utils/ToolDescription'
 import {
+  applyDefaultRecursiveMaxDepth,
   optionalReadEndLine,
   optionalReadMaxChars,
   optionalReadStartLine,
   refineBoundedReadInput,
-  refineRecursiveTraversalInput,
   requiredNonNegativeMaxDepth,
   requiredResultLimit,
 } from '@velaros/core/utils/ToolInputBounds'
@@ -198,7 +198,7 @@ const list = defineSystemTool<{
       ).optional(),
       limit: requiredResultLimit(200, parameterDescription({ description: '最多返回的条目数。' })),
     })
-    .superRefine(refineRecursiveTraversalInput),
+    .transform(applyDefaultRecursiveMaxDepth),
   permissions: ['fs:read'],
   capabilities: {
     effectKind: 'read',
