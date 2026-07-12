@@ -6,6 +6,14 @@ import {
   renderParameterDescription as parameterDescription,
 } from '../../ToolDescription'
 
+const MAX_CHARS_MIN = 1_000
+const MAX_CHARS_MAX = 30_000
+
+/** maxChars 钳制到 [1000, 30000]:模型传超限值不该被硬拒(schema error),自动夹到范围。 */
+function clampMaxChars(value: number): number {
+  return Math.min(MAX_CHARS_MAX, Math.max(MAX_CHARS_MIN, Math.round(value)))
+}
+
 export const searchConversationHistorySchema = z.object({
   query: z
     .string()
@@ -32,8 +40,7 @@ export const searchConversationHistorySchema = z.object({
   maxChars: z
     .number()
     .int()
-    .min(1_000)
-    .max(30_000)
+    .transform(clampMaxChars)
     .optional()
     .describe(
       parameterDescription({
@@ -55,8 +62,7 @@ export const readEvidenceSchema = z.object({
   maxChars: z
     .number()
     .int()
-    .min(1_000)
-    .max(30_000)
+    .transform(clampMaxChars)
     .optional()
     .describe(
       parameterDescription({
@@ -110,8 +116,7 @@ export const readToolPayloadSchema = z.object({
   maxChars: z
     .number()
     .int()
-    .min(1_000)
-    .max(30_000)
+    .transform(clampMaxChars)
     .optional()
     .describe(
       parameterDescription({
@@ -149,8 +154,7 @@ export const searchTerminalOutputSchema = z.object({
   maxChars: z
     .number()
     .int()
-    .min(1_000)
-    .max(30_000)
+    .transform(clampMaxChars)
     .optional()
     .describe(
       parameterDescription({
@@ -180,8 +184,7 @@ export const retrieveChatContextSchema = z.object({
   maxChars: z
     .number()
     .int()
-    .min(1_000)
-    .max(30_000)
+    .transform(clampMaxChars)
     .optional()
     .describe(
       parameterDescription({
@@ -279,8 +282,7 @@ export const recallContextSchema = z
     maxChars: z
       .number()
       .int()
-      .min(1_000)
-      .max(30_000)
+      .transform(clampMaxChars)
       .optional()
       .describe(
         parameterDescription({
