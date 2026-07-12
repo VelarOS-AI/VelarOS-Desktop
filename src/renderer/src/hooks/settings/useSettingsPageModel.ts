@@ -10,6 +10,8 @@ import {
   type SettingsFocusTarget,
   type SettingsTab,
 } from '@/pages/registry/settingsPageTabs'
+import { useCloudFeatureAccess } from '@/runtime/account/CloudAccountContext'
+import type { CloudFeatureAccessSnapshot } from '@/runtime/account/cloudAccountModel'
 
 type ProviderCardRef = RefObject<LooseOptional<HTMLDivElement>>
 
@@ -22,6 +24,7 @@ interface UseSettingsPageModelInput {
 interface SettingsPageModel {
   activeTab: SettingsTab
   debugFeaturesEnabled: boolean
+  featureAccess: CloudFeatureAccessSnapshot
   providerCardRef: ProviderCardRef
   setActiveTab(tab: SettingsTab): void
 }
@@ -32,21 +35,22 @@ export function useSettingsPageModel({
   requestedKey = 0,
 }: UseSettingsPageModelInput): SettingsPageModel {
   const { debugFeaturesEnabled } = useRendererPreferences()
+  const featureAccess = useCloudFeatureAccess()
   const [activeTab, setActiveTab] = useState<SettingsTab>(DefaultSettingsTab)
   const providerCardRef = useRef<LooseOptional<HTMLDivElement>>(null)
 
   // 关闭调试能力时若仍停在 tools 分页，强制回到 system，避免出现空路由。
   useEffect(() => {
-    if (!isSettingsTabVisible(activeTab, debugFeaturesEnabled)) {
+    if (!isSettingsTabVisible(activeTab, debugFeaturesEnabled, featureAccess)) {
       setActiveTab(DefaultSettingsTab)
     }
-  }, [activeTab, debugFeaturesEnabled])
+  }, [activeTab, debugFeaturesEnabled, featureAccess])
 
   useEffect(() => {
     const nextTab =
       requestedTab ?? (requestedFocus ? getSettingsTabForFocusTarget(requestedFocus) : null)
 
-    if (!nextTab || !isSettingsTabVisible(nextTab, debugFeaturesEnabled)) return
+    if (!nextTab || !isSettingsTabVisible(nextTab, debugFeaturesEnabled, featureAccess)) return
 
     setActiveTab(nextTab)
 
@@ -54,11 +58,12 @@ export function useSettingsPageModel({
     if (requestedFocus) {
       requestScrollIntoView(() => getSettingsFocusElement(requestedFocus, { providerCardRef }))
     }
-  }, [debugFeaturesEnabled, requestedFocus, requestedKey, requestedTab])
+  }, [debugFeaturesEnabled, featureAccess, requestedFocus, requestedKey, requestedTab])
 
   return {
     activeTab,
     debugFeaturesEnabled,
+    featureAccess,
     providerCardRef,
     setActiveTab,
   }

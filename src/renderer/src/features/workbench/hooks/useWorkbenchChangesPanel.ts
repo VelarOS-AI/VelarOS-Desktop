@@ -100,7 +100,8 @@ export function useWorkbenchChangesPanel(
   } = useMonotonicAsyncRequest()
 
   const branch = status?.branch ?? t('common.unknown')
-  const branches = summary?.branches ?? EMPTY_GIT_BRANCHES
+  const branches =
+    summary?.branches.filter((entry) => entry.kind !== 'remote') ?? EMPTY_GIT_BRANCHES
   const branchNamesKey = branches.map((entry) => entry.name).join('\n')
   const logBranch = selectedLogBranch ?? status?.branch ?? branches[0]?.name ?? ''
   const branchBlockedReason = hasUnsavedOpenTabs
@@ -111,15 +112,17 @@ export function useWorkbenchChangesPanel(
 
   const branchOptions = useMemo(
     () =>
-      (summary?.branches ?? []).map((entry) => ({
-        value: entry.name,
-        label: entry.name,
-        description: entry.current
-          ? t('workbench.gitBranchCurrent')
-          : entry.upstream
-            ? t('workbench.gitBranchRemote', { upstream: entry.upstream })
-            : t('workbench.gitBranchLocal'),
-      })),
+      (summary?.branches ?? [])
+        .filter((entry) => entry.kind !== 'remote')
+        .map((entry) => ({
+          value: entry.name,
+          label: entry.name,
+          description: entry.current
+            ? t('workbench.gitBranchCurrent')
+            : entry.upstream
+              ? t('workbench.gitBranchRemote', { upstream: entry.upstream })
+              : t('workbench.gitBranchLocal'),
+        })),
     [summary?.branches, t]
   )
 

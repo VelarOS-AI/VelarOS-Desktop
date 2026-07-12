@@ -1,11 +1,4 @@
-import {
-  type ReactElement,
-  type ReactNode,
-  useCallback,
-  useEffect,
-  useMemo,
-  useState,
-} from 'react'
+import { type ReactElement, type ReactNode, useCallback, useEffect, useMemo, useState } from 'react'
 
 import type {
   ChatMessage,
@@ -59,6 +52,7 @@ import {
   type ToolRenderSegment,
 } from '@utils/tool/toolCallRenderGrouping.utils'
 import { useI18n } from '@/i18n'
+import { useModelPricing } from '@/runtime/pricing/ModelPricingContext'
 
 import styles from '@/styles/components/chat/conversation/bubbles/MessageBubble.module.css'
 
@@ -181,6 +175,7 @@ export function AssistantMessageBubble({
   }) => Promise<void>
 }): Nullable<ReactElement> {
   const { t, locale } = useI18n()
+  const { catalog: pricingCatalog } = useModelPricing()
   const copyText = useMemo(() => extractMessageText(message), [message])
   const blockIndexByRef = useMemo(() => {
     const nextBlockIndexByRef = new Map<ContentBlock, number>()
@@ -206,12 +201,20 @@ export function AssistantMessageBubble({
         ? estimateAssistantMessageCost({
             provider: billingModel.provider,
             model: billingModel.model,
+            pricingCatalog,
             question: questionText,
             answer: copyText,
             turnContexts: runtimeCostContexts,
           })
         : null,
-    [billingModel?.model, billingModel?.provider, copyText, questionText, runtimeCostContexts]
+    [
+      billingModel?.model,
+      billingModel?.provider,
+      copyText,
+      pricingCatalog,
+      questionText,
+      runtimeCostContexts,
+    ]
   )
   const {
     actionRows,
@@ -340,35 +343,32 @@ export function AssistantMessageBubble({
     () => hasVisibleToolModelImages(visibleBlocks),
     [visibleBlocks]
   )
-  const activityTrailingElement = useMemo(
-    () => {
-      const elements: ReactElement[] = []
+  const activityTrailingElement = useMemo(() => {
+    const elements: ReactElement[] = []
 
-      if (hasBrowserScreenshotGroup) {
-        elements.push(
-          <BrowserScreenshotGroup
-            key="browser-screenshots"
-            blocks={visibleBlocks}
-            displayMode={browserScreenshotDisplayMode}
-            sessionId={sessionId}
-          />
-        )
-      }
+    if (hasBrowserScreenshotGroup) {
+      elements.push(
+        <BrowserScreenshotGroup
+          key="browser-screenshots"
+          blocks={visibleBlocks}
+          displayMode={browserScreenshotDisplayMode}
+          sessionId={sessionId}
+        />
+      )
+    }
 
-      if (hasToolModelImageGroup) {
-        elements.push(<ToolModelImageGroup key="tool-model-images" blocks={visibleBlocks} />)
-      }
+    if (hasToolModelImageGroup) {
+      elements.push(<ToolModelImageGroup key="tool-model-images" blocks={visibleBlocks} />)
+    }
 
-      return elements.isEmpty ? null : <>{elements}</>
-    },
-    [
-      browserScreenshotDisplayMode,
-      hasBrowserScreenshotGroup,
-      hasToolModelImageGroup,
-      sessionId,
-      visibleBlocks,
-    ]
-  )
+    return elements.isEmpty ? null : <>{elements}</>
+  }, [
+    browserScreenshotDisplayMode,
+    hasBrowserScreenshotGroup,
+    hasToolModelImageGroup,
+    sessionId,
+    visibleBlocks,
+  ])
   const showInlineNotice =
     !!inlineNotice && (!hasRenderableContent || inlineNotice.tone === 'running')
   const showGeneratedArtifacts = shouldShowAssistantGeneratedArtifacts({

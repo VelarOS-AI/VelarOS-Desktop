@@ -14,8 +14,9 @@ export default defineComponentLibraryEntry({
     domain: 'Main window',
     source: '@velaros/ui/primitives/layout/Tabs',
     usage:
-      'Velar uses Radix Tabs for the settings shell (see SettingsPage + SettingsTabsFrame): title row, TabsList triggers, and TabsContent per domain section.',
-    avoid: 'Do not reuse this shell for chat-level navigation; keep chat navigation in shell/top bar patterns.',
+      'Use the shared Radix Tabs for page and settings navigation. TabsList and TabsTrigger provide the canonical neutral segmented surface: gray container, white selected tile, thin border, and low elevation.',
+    avoid:
+      'Do not reuse this shell for chat-level navigation; keep chat navigation in shell/top bar patterns.',
     recommendations: tabsRecommendations,
     apiComponents: ['TabsList', 'TabsTrigger', 'TabsContent'],
     examples: [],

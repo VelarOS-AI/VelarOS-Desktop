@@ -491,6 +491,8 @@ export interface ChatFolder {
   memberSessionIds: string[]
   /** 当前活跃成员会话 id（侧边栏折叠态 + 右侧切换器共用）。 */
   activeMemberSessionId: string
+  /** 进入记忆成员前最后选中的普通对话成员；用于返回“对话”时精确恢复。 */
+  lastChatMemberSessionId?: string
 }
 
 export interface ChatState {

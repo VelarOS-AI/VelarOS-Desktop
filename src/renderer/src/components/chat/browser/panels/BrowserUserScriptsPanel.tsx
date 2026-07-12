@@ -19,6 +19,7 @@ import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
 import { Label } from '@velaros/ui/primitives/display/Label'
 import { Text } from '@velaros/ui/primitives/display/Text'
 import { Input } from '@velaros/ui/primitives/forms/Input'
+import { SegmentedControl } from '@velaros/ui/primitives/forms/SegmentedControl'
 import { Select } from '@velaros/ui/primitives/forms/Select'
 import { Switch } from '@velaros/ui/primitives/forms/Switch'
 import { Textarea } from '@velaros/ui/primitives/forms/Textarea'
@@ -81,10 +82,7 @@ export function BrowserUserScriptsPanel({
   const editorRisk = draft
     ? summarizeBrowserUserScriptRisk({ matches: draft.matches, world: draft.world })
     : null
-  const canSaveDraft =
-    !!draft?.name.trim() &&
-    !!draft.source.trim() &&
-    !draft.matches.isEmpty
+  const canSaveDraft = !!draft?.name.trim() && !!draft.source.trim() && !draft.matches.isEmpty
 
   useEffect(() => {
     if (!isOpen) {
@@ -214,27 +212,41 @@ export function BrowserUserScriptsPanel({
         />
       </div>
 
-      <div className={styles.tabs} role="tablist" aria-label={t('browser.userScriptsFilter')}>
-        {(
-          [
-            ['current-site', t('browser.userScriptsCurrentSite'), currentSiteCount],
-            ['all', t('browser.userScriptsAll'), controller.overview.scripts.length],
-            ['errors', t('browser.userScriptsErrors'), errorCount],
-          ] as const
-        ).map(([value, label, count]) => (
-          <button
-            key={value}
-            type="button"
-            className={filter === value ? styles.tabActive : styles.tab}
-            role="tab"
-            aria-selected={filter === value}
-            onClick={() => setFilter(value)}
-          >
-            <span>{label}</span>
-            <span className={styles.tabCount}>{count}</span>
-          </button>
-        ))}
-      </div>
+      <SegmentedControl
+        ariaLabel={t('browser.userScriptsFilter')}
+        className={styles.tabs}
+        value={filter}
+        options={[
+          {
+            value: 'current-site',
+            label: (
+              <>
+                <span>{t('browser.userScriptsCurrentSite')}</span>
+                <span className={styles.tabCount}>{currentSiteCount}</span>
+              </>
+            ),
+          },
+          {
+            value: 'all',
+            label: (
+              <>
+                <span>{t('browser.userScriptsAll')}</span>
+                <span className={styles.tabCount}>{controller.overview.scripts.length}</span>
+              </>
+            ),
+          },
+          {
+            value: 'errors',
+            label: (
+              <>
+                <span>{t('browser.userScriptsErrors')}</span>
+                <span className={styles.tabCount}>{errorCount}</span>
+              </>
+            ),
+          },
+        ]}
+        onChange={setFilter}
+      />
 
       <div className={styles.body}>
         {!!(controller.error || actionError) && (
@@ -334,9 +346,7 @@ export function BrowserUserScriptsPanel({
                     size="icon-sm"
                     variant="ghost"
                     label={t('browser.userScriptsMoveDown', { name: script.name })}
-                    disabled={
-                      busy || script.position >= controller.overview.scripts.length - 1
-                    }
+                    disabled={busy || script.position >= controller.overview.scripts.length - 1}
                     onClick={() =>
                       void runAction(async () => controller.moveScript(script.id, 'down'))
                     }
@@ -374,7 +384,8 @@ export function BrowserUserScriptsPanel({
                         !window.confirm(
                           t('browser.userScriptsDeleteConfirm', { name: script.name })
                         )
-                      ) return
+                      )
+                        return
                       void runAction(async () => controller.deleteScript(script.id))
                     }}
                   >
@@ -528,7 +539,6 @@ export function BrowserUserScriptsPanel({
                 <Text>{t('browser.userScriptsEditorRisk')}</Text>
               </div>
             )}
-
 
             <Stack gap="sm">
               <Label htmlFor="browser-user-script-source">

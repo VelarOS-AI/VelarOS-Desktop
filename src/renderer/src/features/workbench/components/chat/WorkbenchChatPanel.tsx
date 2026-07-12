@@ -353,7 +353,11 @@ function WorkbenchChatSessionPanel({
             }
           },
         },
-        features: { ...inner.features, commentMentions },
+        features: {
+          ...inner.features,
+          commentMentions,
+          workbenchEditorControlAvailable: true,
+        },
       },
     }
   }, [composer.control, comments, selectedCommentIds, commentMentions, t, locale])

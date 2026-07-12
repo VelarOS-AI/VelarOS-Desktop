@@ -227,7 +227,7 @@
 }
 
 .gitBranchMenu {
-  --git-branch-menu-width: 190px;
+  --git-branch-menu-width: min(264px, calc(100vw - 16px));
   padding: 0;
   overflow: hidden;
 }
@@ -237,12 +237,28 @@
   min-width: var(--git-branch-menu-width);
   max-width: var(--git-branch-menu-width);
   box-sizing: border-box;
-  background: var(--popover);
+  background: var(--card);
+  border-color: var(--border-strong);
+  box-shadow:
+    0 14px 34px color-mix(in srgb, var(--foreground) 18%, transparent),
+    0 1px 0 color-mix(in srgb, var(--card) 70%, transparent) inset;
 }
 
 .gitBranchSearchRow {
-  @apply flex h-8 items-center gap-1.5 px-2.5;
-  border-bottom: 1px solid var(--border);
+  @apply flex items-center;
+  height: 44px;
+  padding: 7px 8px;
+}
+
+.gitBranchSearchField {
+  @apply flex h-full min-w-0 flex-1 items-center gap-1.5 rounded-md border px-2;
+  background: var(--card);
+  border-color: var(--border-strong);
+}
+
+.gitBranchSearchField:focus-within {
+  border-color: color-mix(in srgb, var(--foreground) 42%, transparent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--foreground) 10%, transparent);
 }
 
 .gitBranchSearchIcon {
@@ -250,22 +266,94 @@
 }
 
 .gitBranchSearchInput {
-  @apply min-w-0 flex-1 border-0 bg-transparent py-0 text-[11px] font-medium leading-tight text-foreground outline-none;
+  @apply h-full min-w-0 flex-1 border-0 bg-transparent p-0 text-[11px] font-medium leading-tight text-foreground outline-none;
+  box-shadow: none;
+}
+
+.gitBranchSearchInput:focus,
+.gitBranchSearchInput:focus-visible {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
 }
 
 .gitBranchSearchInput::placeholder {
   color: var(--muted-foreground);
 }
 
+.gitBranchSearchAction {
+  @apply flex h-6 w-6 shrink-0 items-center justify-center rounded border-0 bg-transparent p-0 text-muted-foreground outline-none;
+}
+
+.gitBranchSearchAction:hover:not(:disabled),
+.gitBranchSearchAction:focus-visible {
+  color: var(--foreground);
+  background: var(--control-gray-hover-bg);
+}
+
+.gitBranchSearchAction:disabled {
+  opacity: 0.48;
+}
+
+.gitBranchActions {
+  @apply flex flex-col px-1.5 pb-1.5;
+  border-bottom: 1px solid var(--border);
+}
+
+.gitBranchAction {
+  @apply flex w-full items-center justify-start gap-2 rounded-md border-0 bg-transparent px-2 text-left text-[11px] font-medium text-foreground outline-none;
+  min-height: 28px;
+  transform: none;
+}
+
+.gitBranchAction:hover:not(:disabled),
+.gitBranchAction:focus-visible {
+  background: var(--control-gray-hover-bg);
+  transform: none;
+}
+
+.gitBranchAction:disabled {
+  color: var(--muted-foreground);
+}
+
+.gitBranchActionIcon {
+  @apply flex h-4 w-4 shrink-0 items-center justify-center text-muted-foreground;
+}
+
+.gitBranchActionDivider {
+  height: 1px;
+  margin: 3px 4px;
+  background: var(--border);
+}
+
 .gitBranchList {
-  @apply flex max-h-[204px] min-h-[72px] flex-col overflow-y-auto px-1.5 py-1.5;
-  scrollbar-width: none;
-  border-bottom: 1px solid var(--input);
+  @apply flex min-h-[64px] flex-col overflow-y-auto py-1;
+  max-height: min(232px, calc(100vh - 224px));
+  scrollbar-color: var(--scrollbar-thumb) transparent;
+  scrollbar-width: thin;
 }
 
 .gitBranchList::-webkit-scrollbar {
-  width: 0;
-  height: 0;
+  width: 8px;
+}
+
+.gitBranchList::-webkit-scrollbar-thumb {
+  background: var(--scrollbar-thumb);
+  border: 2px solid transparent;
+  border-radius: 999px;
+  background-clip: padding-box;
+}
+
+.gitBranchSection {
+  @apply flex flex-col;
+}
+
+.gitBranchSection + .gitBranchSection {
+  margin-top: 2px;
+}
+
+.gitBranchSectionHeader {
+  @apply flex h-7 items-center gap-1.5 px-2.5 text-[11px] font-semibold text-foreground;
 }
 
 .gitBranchGroup {
@@ -277,14 +365,17 @@
 }
 
 .gitBranchGroupHeader {
-  @apply flex h-8 w-full items-center gap-1.5 rounded-none border-0 bg-transparent px-2 text-left text-[12px] font-semibold leading-4 text-muted-foreground outline-none;
-  letter-spacing: 0.04em;
+  @apply flex h-7 w-full items-center gap-1.5 rounded-md border-0 bg-transparent px-2 text-left text-[11px] font-medium leading-4 text-foreground outline-none;
+  margin-inline: 4px;
+  width: calc(100% - 8px);
+  transform: none;
 }
 
 .gitBranchGroupHeader:hover,
 .gitBranchGroupHeader:focus-visible {
   background: var(--control-gray-hover-bg);
   color: var(--foreground);
+  transform: none;
 }
 
 .gitBranchGroupCaret {
@@ -300,18 +391,22 @@
   @apply min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-nowrap;
 }
 
-.gitBranchGroupCount {
-  @apply shrink-0 text-[11px] font-medium tabular-nums text-muted-foreground;
+.gitBranchGroupFolder {
+  @apply shrink-0 text-muted-foreground;
 }
 
 .gitBranchItem {
-  @apply flex h-8 w-full items-center justify-between gap-1.5 rounded-none border-0 bg-transparent px-2 py-0 text-left outline-none;
+  @apply flex h-7 items-center justify-between gap-1.5 rounded-md border-0 bg-transparent px-2 py-0 text-left outline-none;
+  width: calc(100% - 8px);
+  margin-inline: 4px;
   color: var(--foreground);
+  transform: none;
 }
 
 .gitBranchItem:hover:not(:disabled),
 .gitBranchItem:focus-visible {
   background: var(--control-gray-hover-bg);
+  transform: none;
 }
 
 .gitBranchItem:disabled {
@@ -319,11 +414,15 @@
 }
 
 .gitBranchItemCurrent {
-  background: var(--control-gray-hover-bg);
+  background: var(--control-checked-surface);
 }
 
 .gitBranchItemIcon {
   @apply shrink-0 text-muted-foreground;
+}
+
+.gitBranchItemIconCurrent {
+  color: var(--status-yellow, #f59e0b);
 }
 
 .gitBranchItemMeta {
@@ -331,94 +430,54 @@
 }
 
 .gitBranchItemName {
-  @apply min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-nowrap text-[11px] font-semibold leading-3.5;
+  @apply min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-nowrap text-[11px] font-medium leading-4;
 }
 
-.gitBranchHoverPreview {
-  z-index: 80;
-  gap: 6px;
-  padding-right: 10px;
-  color: var(--foreground);
-  background: var(--control-gray-hover-bg);
+.gitBranchAhead {
+  @apply inline-flex shrink-0 items-center gap-0.5 text-[11px] font-semibold tabular-nums;
+  color: var(--status-green);
 }
 
-.gitBranchHoverPreviewIcon {
+.gitBranchUpstream {
+  @apply max-w-[72px] shrink overflow-hidden text-ellipsis whitespace-nowrap text-[10px] text-muted-foreground;
+}
+
+.gitBranchItemChevron {
   @apply shrink-0 text-muted-foreground;
-}
-
-.gitBranchHoverPreviewName {
-  @apply min-w-0 overflow-hidden text-ellipsis whitespace-nowrap text-[11px] font-semibold leading-3.5;
-}
-
-.gitBranchHoverPreviewCheck {
-  margin-left: 6px;
-  flex-shrink: 0;
-}
-
-.gitBranchItemDescription {
-  @apply shrink-0 whitespace-nowrap text-[9px] leading-3 text-muted-foreground;
+  opacity: 0.72;
 }
 
 .gitBranchEmpty {
-  @apply px-2 py-3 text-center text-[9px] leading-3 text-muted-foreground;
+  @apply px-3 py-4 text-center text-[10px] leading-4 text-muted-foreground;
 }
 
-.gitBranchCreateButton {
-  @apply mx-1.5 mb-1.5 mt-1 flex h-8 items-center gap-1.5 rounded-[9px] border-0 bg-transparent px-2 text-left text-[11px] font-semibold outline-none;
-  width: calc(100% - 12px);
-  color: var(--foreground);
+.gitBranchContextMenu {
+  @apply fixed z-[1000] flex w-[188px] flex-col rounded-lg border p-1 shadow-xl;
+  background: var(--card);
+  border-color: var(--border-strong);
 }
 
-.gitBranchCreateButton:hover:not(:disabled),
-.gitBranchCreateButton:focus-visible {
+.gitBranchContextMenu > button {
+  @apply flex min-h-7 w-full items-center gap-1.5 rounded-md border-0 bg-transparent px-2 text-left text-[11px] text-foreground outline-none;
+}
+
+.gitBranchContextMenu > button:hover:not(:disabled),
+.gitBranchContextMenu > button:focus-visible {
   background: var(--control-gray-hover-bg);
 }
 
-.gitBranchCreateButton:disabled {
-  color: var(--muted-foreground);
+.gitBranchContextMenu > button:disabled {
+  opacity: 0.48;
 }
 
-.gitBranchCreateButton svg {
-  flex-shrink: 0;
-}
-
-.gitBranchCreateButton span {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.gitBranchCreateButtonWithActions {
-  margin-bottom: 1px;
-}
-
-.gitBranchFooterAction {
-  @apply flex h-8 w-full items-center justify-start gap-1.5 rounded-[9px] border-0 bg-transparent px-2 text-left outline-none;
-  color: var(--foreground);
-  transform: none;
-}
-
-.gitBranchFooterAction:hover:not(:disabled),
-.gitBranchFooterAction:focus-visible {
-  background: var(--control-gray-hover-bg);
-  transform: none;
-}
-
-.gitBranchFooterAction:active:not(:disabled) {
-  transform: none;
-}
-
-.gitBranchFooterAction:disabled {
-  color: var(--muted-foreground);
-}
-
-.gitBranchFooterActionIcon {
+.gitBranchContextMenu > button > svg {
   @apply shrink-0 text-muted-foreground;
 }
 
-.gitBranchFooterActionLabel {
-  @apply min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-nowrap text-[11px] font-semibold leading-4;
+.gitBranchContextDivider {
+  height: 1px;
+  margin: 3px;
+  background: var(--border);
 }
 
 .gitBranchAnchor .gitBranchButton {
@@ -432,185 +491,6 @@
 .gitBranchAnchor .gitBranchButton:hover:not(:disabled),
 .gitBranchAnchor .gitBranchButton:active {
   transform: none;
-}
-
-.gitBranchMenu.gitBranchMenu {
-  padding: 0;
-  overflow: hidden;
-}
-
-.gitBranchMenu .gitBranchSearchRow {
-  display: flex;
-  height: 32px;
-  align-items: center;
-  gap: 6px;
-  padding: 0 10px;
-}
-
-.gitBranchMenu .gitBranchSearchInput {
-  height: 100%;
-  min-width: 0;
-  flex: 1 1 auto;
-  padding: 0;
-  font-size: 11px;
-  font-weight: 500;
-  line-height: 1;
-  background: transparent;
-  border: 0;
-  border-radius: 0;
-  box-shadow: none;
-}
-
-.gitBranchMenu .gitBranchSearchInput:focus,
-.gitBranchMenu .gitBranchSearchInput:focus-visible {
-  background: transparent;
-  border-color: transparent;
-  box-shadow: none;
-}
-
-.gitBranchMenu .gitBranchList {
-  display: flex;
-  min-height: 72px;
-  max-height: 204px;
-  flex-direction: column;
-  padding: 6px;
-  overflow-y: auto;
-  scrollbar-width: none;
-}
-
-.gitBranchMenu .gitBranchList::-webkit-scrollbar {
-  width: 0;
-  height: 0;
-}
-
-.gitBranchMenu .gitBranchGroupHeader {
-  display: flex;
-  width: 100%;
-  height: 32px;
-  min-height: 32px;
-  align-items: center;
-  justify-content: flex-start;
-  gap: 6px;
-  padding: 0 8px;
-  font-size: 12px;
-  font-weight: 600;
-  line-height: 16px;
-  color: var(--muted-foreground);
-  text-align: left;
-  white-space: nowrap;
-  background: transparent;
-  border: 0;
-  border-radius: 0;
-  box-shadow: none;
-  transform: none;
-}
-
-.gitBranchMenu .gitBranchItem {
-  display: flex;
-  width: 100%;
-  height: 32px;
-  min-height: 32px;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
-  padding: 0 8px;
-  color: var(--foreground);
-  text-align: left;
-  white-space: nowrap;
-  background: transparent;
-  border: 0;
-  border-radius: 0;
-  box-shadow: none;
-  transform: none;
-}
-
-.gitBranchMenu .gitBranchGroupHeader:hover,
-.gitBranchMenu .gitBranchGroupHeader:focus-visible,
-.gitBranchMenu .gitBranchItem:hover:not(:disabled),
-.gitBranchMenu .gitBranchItem:focus-visible,
-.gitBranchMenu .gitBranchCreateButton:hover:not(:disabled),
-.gitBranchMenu .gitBranchCreateButton:focus-visible,
-.gitBranchMenu .gitBranchFooterAction:hover:not(:disabled),
-.gitBranchMenu .gitBranchFooterAction:focus-visible {
-  background: var(--control-gray-hover-bg);
-  transform: none;
-}
-
-.gitBranchMenu .gitBranchItem:disabled {
-  opacity: 1;
-}
-
-.gitBranchMenu .gitBranchItemCurrent {
-  background: var(--control-gray-hover-bg);
-}
-
-.gitBranchMenu .gitBranchItemMeta {
-  display: flex;
-  min-width: 0;
-  flex: 1 1 auto;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.gitBranchMenu .gitBranchCreateButton {
-  display: flex;
-  width: calc(100% - 12px);
-  height: 32px;
-  min-height: 32px;
-  align-items: center;
-  justify-content: flex-start;
-  gap: 6px;
-  margin: 4px 6px 6px;
-  padding: 0 8px;
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--foreground);
-  text-align: left;
-  white-space: nowrap;
-  background: transparent;
-  border: 0;
-  border-radius: 9px;
-  box-shadow: none;
-  transform: none;
-}
-
-.gitBranchMenu .gitBranchCreateButton:disabled {
-  color: var(--muted-foreground);
-}
-
-.gitBranchMenu .gitBranchCreateButtonWithActions {
-  margin-bottom: 1px;
-}
-
-.gitBranchMenu .gitBranchFooterAction {
-  display: flex;
-  width: calc(100% - 12px);
-  height: 32px;
-  min-height: 32px;
-  align-items: center;
-  justify-content: flex-start;
-  gap: 6px;
-  margin: 0 6px 1px;
-  padding: 0 8px;
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--foreground);
-  text-align: left;
-  white-space: nowrap;
-  background: transparent;
-  border: 0;
-  border-radius: 9px;
-  box-shadow: none;
-  transform: none;
-}
-
-.gitBranchMenu .gitBranchFooterAction:last-child {
-  margin-bottom: 6px;
-}
-
-.gitBranchMenu .gitBranchFooterAction:disabled {
-  color: var(--muted-foreground);
 }
 
 .gitCreateDialog {

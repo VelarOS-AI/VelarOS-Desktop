@@ -104,22 +104,30 @@ class GitParser {
       }, initial)
   }
 
-  /** 解析自定义格式的 branch 列表：name、当前分支标记、upstream。 */
+  /** 解析本地与远程引用：短名称、完整 ref、HEAD、upstream、提交时间、符号引用。 */
   public createBranchListResult(rawBranches: string): WorkspaceGitBranch[] {
     return rawBranches
       .split(/\r?\n/)
       .map((line) => line.trimEnd())
       .filter(Boolean)
       .map((line) => {
-        const [name = '', head = '', upstream = ''] = line.split('\t')
+        const [name = '', refname = '', head = '', upstream = '', timestamp = '', symref = ''] =
+          line.split('\t')
+        const kind: NonNullable<WorkspaceGitBranch['kind']> = refname.startsWith('refs/remotes/')
+          ? 'remote'
+          : 'local'
 
         return {
           name,
           current: head === '*',
           upstream: upstream || null,
+          kind,
+          lastCommitAt: Number(timestamp) * 1000 || 0,
+          symbolic: !!symref,
         }
       })
-      .filter((branch) => !!branch.name)
+      .filter((branch) => !!branch.name && !branch.symbolic)
+      .map(({ symbolic: _symbolic, ...branch }) => branch)
   }
 
   /**

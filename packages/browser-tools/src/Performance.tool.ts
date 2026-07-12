@@ -75,11 +75,17 @@ const browserPerformance = defineBrowserTool<{
           description: 'start_trace 是否先重载页面录完整加载；默认 true，录交互时传 false。',
         })
       ),
-      autoStopMs: z.number().int().min(1000).max(60_000).nullable().optional().describe(
-        parameterDescription({
-          description: 'start_trace 录制窗口毫秒数；默认 5000，null 表示录到 stop_trace。',
-        })
-      ),
+      autoStopMs: z
+        .number()
+        .nullable()
+        .transform((value) => (value === null ? null : Math.min(60_000, Math.max(1000, Math.round(value)))))
+        .optional()
+        .describe(
+          parameterDescription({
+            description: 'start_trace 录制窗口毫秒数；默认 5000，null 表示录到 stop_trace。',
+            notes: ['范围 [1000,60000],超出自动钳制。'],
+          })
+        ),
       insightSetId: z.string().min(1).max(120).optional().describe(
         parameterDescription({
           description: 'analyze_insight 的 insight 集合 id（取自 trace 摘要清单）。',

@@ -21,6 +21,8 @@ import type {
 import { useAppResourcePluginSettings } from '@hooks/settings/useAppResourcePluginSettings'
 import { requestInsertChatDraft } from '@utils/chat/chatDraftInsertion.utils'
 import { useI18n } from '@/i18n'
+import { useCloudFeatureAccess } from '@/runtime/account/CloudAccountContext'
+import { CloudPlanFeatureGate } from '@/runtime/account/CloudPlanFeatureGate'
 
 import styles from '@/styles/components/settings/AppResourcePluginMarketplacePanel.module.css'
 
@@ -70,6 +72,13 @@ function PluginActionZone(props: {
 }
 
 export function AppResourcePluginMarketplacePanel(): ReactElement {
+  const featureAccess = useCloudFeatureAccess()
+  if (!featureAccess.pluginMarketplace)
+    return <CloudPlanFeatureGate feature="pluginMarketplace" />
+  return <AuthorizedPluginMarketplacePanel />
+}
+
+function AuthorizedPluginMarketplacePanel(): ReactElement {
   const { t } = useI18n()
   const model = useAppResourcePluginSettings()
   const navigate = useNavigate()

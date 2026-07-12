@@ -372,6 +372,10 @@ export interface WorkspaceGitBranch {
     name: string;
     current: boolean;
     upstream: Nullable<string>;
+    /** 本地分支或远程跟踪引用；旧调用方未提供时按本地分支处理。 */
+    kind?: 'local' | 'remote';
+    /** 最近一次提交时间，用于让分支菜单保持稳定、常用分支优先。 */
+    lastCommitAt?: number;
 }
 export interface WorkspaceGitLogEntry {
     sha: string;
@@ -398,7 +402,7 @@ export interface WorkspaceGitCommitResult {
     changedFiles: number;
     lineStats: WorkspaceGitLineStats;
 }
-export type WorkspaceGitRemoteAction = 'update' | 'upload';
+export type WorkspaceGitRemoteAction = 'fetch' | 'update' | 'upload';
 export type WorkspaceGitFileAction = 'discard' | 'stage' | 'unstage';
 export interface WorkspaceGitRemoteActionResult {
     action: WorkspaceGitRemoteAction;

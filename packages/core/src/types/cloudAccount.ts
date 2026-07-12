@@ -3,6 +3,7 @@ export interface CloudAccountIdentitySnapshot {
   displayName: string
   email: string
   initials: string
+  registeredAt?: string
 }
 
 export interface CloudSoftwareEntitlementSnapshot {
@@ -10,6 +11,7 @@ export interface CloudSoftwareEntitlementSnapshot {
   billingInterval: 'month' | 'year' | 'one-time' | 'none'
   accessKind:
     | 'subscription'
+    | 'fixed-term'
     | 'lifetime'
     | 'activation-code'
     | 'redeem-code'
@@ -22,6 +24,12 @@ export interface CloudSoftwareEntitlementSnapshot {
   updatesUntil?: string
 }
 
+export interface CloudSoftwareFeatureAccessSnapshot {
+  workbenchEditor: boolean
+  pluginMarketplace: boolean
+  experimentalFeatures: boolean
+}
+
 export interface CloudApiBalanceBucketSnapshot {
   remainingMicros: number
   limitMicros?: number
@@ -31,6 +39,7 @@ export interface CloudApiBalanceBucketSnapshot {
 export interface CloudAccountSnapshot {
   account: CloudAccountIdentitySnapshot
   software: CloudSoftwareEntitlementSnapshot
+  features: CloudSoftwareFeatureAccessSnapshot
   api: {
     currency: string
     included: CloudApiBalanceBucketSnapshot
@@ -42,7 +51,23 @@ export interface CloudAccountSnapshot {
     manageSubscription: string
     topUpApiBalance: string
   }
+  managedModel?: CloudManagedModelConfig
   updatedAt: string
+}
+
+export interface CloudManagedModelConfig {
+  enabled: boolean
+  providerId: 'velar'
+  displayName: 'Velar'
+  managed: true
+  protocol: 'openai-chat-completions'
+  endpointPath: '/v1/model'
+  defaultModel: 'velar/auto'
+  models: Array<{
+    id: string
+    label: string
+    task: 'auto' | 'chat' | 'coding' | 'browser' | 'vision' | 'background' | 'fast' | 'embedding'
+  }>
 }
 
 export interface CloudAccountBenefitsSnapshot {
@@ -118,4 +143,72 @@ export interface CloudFeedbackSubmission {
   images: CloudFeedbackImageInput[]
   appVersion?: string
   platform?: string
+}
+
+export interface CloudSupportConversationMessage {
+  role: 'user' | 'assistant'
+  content: string
+}
+
+export interface CloudSupportChatRequest {
+  message: string
+  history?: CloudSupportConversationMessage[]
+  locale?: string
+  appVersion?: string
+  platform?: string
+}
+
+export interface CloudSupportChatResponse {
+  answer: string
+  outcome: 'answered' | 'blocked' | 'out_of_scope' | 'feedback_submitted'
+  feedbackId?: string
+  sources: Array<{ id: string; title: string }>
+  quota: {
+    used: number
+    limit: number
+    remaining: number
+    resetsAt: string
+  }
+}
+
+export interface CloudModelBillingQuery {
+  provider?: string
+  cursor?: string
+  limit?: number
+}
+
+export interface CloudModelUsageLineItem {
+  id: string
+  createdAt: string
+  status: 'reserved' | 'streaming' | 'settled' | 'needs-reconcile' | 'canceled' | 'failed'
+  task?: string
+  creditsUsed: number
+}
+
+export interface CloudModelBillingSummary {
+  balanceCredits: number
+  totalPurchasedCredits: number
+  totalPaidMinorUnits: number
+  totalPaidByCurrency: Array<{
+    currency: 'USD' | 'CNY'
+    minorUnits: number
+  }>
+  totalCreditsUsed: number
+  topUpOffers: Array<{
+    offerVersionId: string
+    label: string
+    includedCredits: number
+  }>
+  topUps: Array<{
+    id: string
+    offerVersionId: string
+    paidMinorUnits: number
+    creditedCredits: number
+    currency: 'USD' | 'CNY'
+    completedAt: string
+    invoiceNumber?: string
+  }>
+  usage: CloudModelUsageLineItem[]
+  nextCursor?: string
+  billingPortalUrl?: string
 }

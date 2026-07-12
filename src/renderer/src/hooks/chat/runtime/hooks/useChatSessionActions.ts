@@ -45,6 +45,7 @@ import {
   isGlobalSessionKindFolder,
   moveSidebarFolderMember,
   reorderSidebarFolders,
+  resolveFolderMemberSessionIdForKind,
   selectFolderMemberSession,
   selectOrCreateFolderMemberSession,
   selectOrCreateFolderMemoryMember,
@@ -282,7 +283,21 @@ export function useChatSessionActions({
     (kind: ChatSessionKind): void => {
       const currentState = getChatState()
       const activeFolder = toNullable(getActiveFolder(currentState))
-      if (activeFolder && isGlobalSessionKindFolder(activeFolder, kind)) return
+      if (activeFolder && isGlobalSessionKindFolder(activeFolder, kind)) {
+        const activeSession = toNullable(getActiveSession(currentState))
+        if (activeSession?.kind === kind) return
+
+        const memberSessionId = resolveFolderMemberSessionIdForKind(
+          currentState,
+          activeFolder.id,
+          kind
+        )
+        if (!memberSessionId) return
+        setChatState((prev) => selectFolderMemberSession(prev, memberSessionId))
+        bumpConversationVersion()
+        flushSessionCache(memberSessionId)
+        return
+      }
 
       // 切换 folder 类型时：后台 execution 继续运行（不 abort），切回时 flushSessionCache 回放积压事件。
       const existingFolder = currentState.folders.find((folder) =>

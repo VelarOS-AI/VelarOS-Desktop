@@ -105,13 +105,20 @@ export function useMemoryGraphSimulation({
       catCharge.clear()
       const cx = W / 2
       const cy = H / 2
-      const R = Math.min(W, H) * 0.42
+      const R = Math.min(W * 0.32, H * 0.34)
       const stats = cats.map((c) => {
         const ns = entityNodes.filter((n) => n.cat === c)
         const imp = ns.reduce((a, n) => a + (Number.isFinite(n.importance) ? n.importance : 0), 0)
         return { cat: c, count: ns.length, imp }
       })
       const ranked = [...stats].sort((a, b) => b.imp - a.imp)
+      if (ranked.length === 1) {
+        const only = ranked[0]
+        catCenter.set(only.cat, { x: cx, y: cy })
+        catCohesion.set(only.cat, 0.075)
+        catCharge.set(only.cat, -520)
+        return
+      }
       const rankOf = new Map(ranked.map((s, i) => [s.cat, i]))
       const maxRank = Math.max(1, ranked.length - 1)
       // angular slots weighted by sqrt(count) so larger clusters get more room
@@ -122,10 +129,10 @@ export function useMemoryGraphSimulation({
         const angle = ((acc + w / 2) / totalW) * 2 * Math.PI - Math.PI / 2
         acc += w
         const t = rankOf.get(s.cat)! / maxRank // 0 = most important
-        const rr = 0.46 + t * 0.6 // important → near center, light → outer ring
+        const rr = 0.72 + t * 0.28
         catCenter.set(s.cat, { x: cx + Math.cos(angle) * R * rr, y: cy + Math.sin(angle) * R * rr })
-        catCohesion.set(s.cat, 0.34 - t * 0.16) // 0.34 (heavy) → 0.18 (light)
-        catCharge.set(s.cat, -(210 - t * 90)) // -210 (heavy) → -120 (light)
+        catCohesion.set(s.cat, 0.11 - t * 0.025)
+        catCharge.set(s.cat, -(500 - t * 80))
       }
     }
     computeCenters()
@@ -182,7 +189,7 @@ export function useMemoryGraphSimulation({
         d3
           .forceLink<GraphNode, SimLink>(simLinks)
           .id((d) => d.id)
-          .distance((l) => ((l.source as GraphNode).cat === (l.target as GraphNode).cat ? 52 : 96))
+          .distance((l) => ((l.source as GraphNode).cat === (l.target as GraphNode).cat ? 132 : 210))
           .strength(linkStrength)
       )
       .force('charge', d3.forceManyBody<GraphNode>().strength(chargeStrength).theta(1.15))
@@ -191,22 +198,22 @@ export function useMemoryGraphSimulation({
       .force('cy', d3.forceY<GraphNode>((d) => centerOf(d).y).strength(cohesionStrength))
 
     const collideForce = d3
-      .forceCollide<GraphNode>((d) => (d.shown ? nodeRadius(d) + 9 : 0))
+      .forceCollide<GraphNode>((d) => (d.shown ? nodeRadius(d) + 34 : 0))
       .iterations(2)
     sim.force('collide', collideForce)
     sim.velocityDecay(0.68).alphaDecay(0.12).alphaMin(0.001)
 
     // ---- links ----
     const link = linkG
-      .selectAll<SVGLineElement, SimLink>('line')
+      .selectAll<SVGPathElement, SimLink>('path')
       .data(simLinks)
-      .join('line')
+      .join('path')
       .attr('class', 'mg-link')
       .attr('stroke', (l) => REL_META[l.edge.relType].color)
       .attr('stroke-dasharray', (l) => REL_META[l.edge.relType].dash || null)
       .attr('stroke-width', (l) => linkWidth(l) * sizeFactor)
 
-    const linkEls = link.nodes() as SVGLineElement[]
+    const linkEls = link.nodes() as SVGPathElement[]
     const linkIndicesByNodeId = new Map<string, number[]>()
     for (let i = 0; i < simLinks.length; i++) {
       const edge = simLinks[i].edge
@@ -270,8 +277,7 @@ export function useMemoryGraphSimulation({
       })
       .on('click', (e, d) => {
         e.stopPropagation()
-        // self opens the persona panel and lights up everything related to "me"
-        doSpread(d.id)
+        focusNode(d.id)
       })
 
     // opaque backing so links passing behind a node don't bleed through its
@@ -292,8 +298,8 @@ export function useMemoryGraphSimulation({
       .append('circle')
       .attr('class', 'mg-node-body')
       .attr('r', (d) => vr(d))
-      .attr('fill', (d) => `${catColor(d.cat)}26`)
-      .attr('stroke', (d) => catColor(d.cat))
+      .attr('fill', (d) => catColor(d.cat))
+      .attr('stroke', 'none')
       .style('color', (d) => catColor(d.cat))
       .style('animation-delay', (_d, i) => `${(i % 9) * 0.55}s`)
 
@@ -314,7 +320,7 @@ export function useMemoryGraphSimulation({
       .attr('stroke', (d) => catColor(d.cat))
       .attr('stroke-linecap', 'round')
 
-    node.append('text').attr('class', 'mg-node-label').attr('text-anchor', 'middle')
+    node.append('text').attr('class', 'mg-node-label').attr('text-anchor', 'start')
 
     function paintNodeLabel(nodeEl: SVGGElement, graphNode: GraphNode): void {
       const text = d3.select(nodeEl).select<SVGTextElement>('text.mg-node-label')
@@ -342,8 +348,8 @@ export function useMemoryGraphSimulation({
           (update) => update,
           (exit) => exit.remove()
         )
-        .attr('x', 0)
-        .attr('dy', (_line, index) => (index === 0 ? r + lineHeight * 0.62 : lineHeight))
+        .attr('x', r + 8)
+        .attr('dy', (_line, index) => (index === 0 ? lineHeight * 0.34 : lineHeight))
         .text((line) => line)
     }
 
@@ -424,10 +430,12 @@ export function useMemoryGraphSimulation({
       const sig = `${x1.toFixed(1)},${y1.toFixed(1)},${x2.toFixed(1)},${y2.toFixed(1)}`
       if (lastLinkPos.get(index) === sig) return
       lastLinkPos.set(index, sig)
-      el.setAttribute('x1', String(x1))
-      el.setAttribute('y1', String(y1))
-      el.setAttribute('x2', String(x2))
-      el.setAttribute('y2', String(y2))
+      const curveSeed = [...l.edge.id].reduce((sum, char) => sum + char.charCodeAt(0), 0)
+      const curveDirection = curveSeed % 2 === 0 ? 1 : -1
+      const curve = Math.min(34, Math.max(10, dist * 0.13)) * curveDirection
+      const middleX = (x1 + x2) / 2 - dy * curve
+      const middleY = (y1 + y2) / 2 + dx * curve
+      el.setAttribute('d', `M ${x1} ${y1} Q ${middleX} ${middleY} ${x2} ${y2}`)
     }
 
     function positionLinksForNode(nodeId: string) {
@@ -484,9 +492,8 @@ export function useMemoryGraphSimulation({
     }
 
     // re-apply the zoom-aware visual size to circles, labels and lines (no physics)
-    function nodeBodyFill(graphNode: GraphNode, selectedId: Nullable<string>): string {
-      const alpha = selectedId && graphNode.id === selectedId ? '38' : '26'
-      return `${catColor(graphNode.cat)}${alpha}`
+    function nodeBodyFill(graphNode: GraphNode): string {
+      return catColor(graphNode.cat)
     }
 
     function resolveSelectedLinkStroke(link: SimLink, accentColor: string): string {
@@ -508,7 +515,7 @@ export function useMemoryGraphSimulation({
       const accentColor = selectedNode ? catColor(selectedNode.cat) : null
 
       node.classed('self', (d) => !!id && d.id === id)
-      node.select('.mg-node-body').attr('fill', (d) => nodeBodyFill(d, id))
+      node.select('.mg-node-body').attr('fill', (d) => nodeBodyFill(d))
       node.select('.mg-node-selection-glow').attr('fill', (d) => catColor(d.cat))
       node.select('.mg-node-selection-ring').attr('stroke', (d) => catColor(d.cat))
       node.select('.mg-node-selection-halo').attr('stroke', (d) => catColor(d.cat))
@@ -543,7 +550,7 @@ export function useMemoryGraphSimulation({
     }
 
     // ---- hulls (CiteSpace blobs) ----
-    const PAD = 14
+    const PAD = 34
     function groupsFor(lvl: Level): Array<{
       key: string
       name: string
@@ -576,7 +583,7 @@ export function useMemoryGraphSimulation({
           nodes: entityNodes.filter((n) => ok(n) && n.cat === c),
         }))
       }
-      return g.filter((x) => x.nodes.length >= 3)
+      return g.filter((x) => x.nodes.length >= 1)
     }
     function hullPath(ns: GraphNode[]): string | null {
       const pts: Array<[number, number]> = []
@@ -628,20 +635,17 @@ export function useMemoryGraphSimulation({
       }
 
       return [...byName.entries()].map(([name, clusterGroups]) => {
-        const subCentroids = clusterGroups.map((group) => ({
-          x: d3.mean(group.nodes, (node) => node.x ?? 0) ?? 0,
-          y: d3.mean(group.nodes, (node) => node.y ?? 0) ?? 0,
-        }))
         const anchor = clusterGroups.reduce((largest, group) =>
           group.nodes.length > largest.nodes.length ? group : largest
         )
+        const allNodes = clusterGroups.flatMap((group) => group.nodes)
 
         return {
           key: `label:${name}`,
           name,
           color: anchor.color,
-          x: d3.mean(subCentroids, (centroid) => centroid.x) ?? 0,
-          y: d3.mean(subCentroids, (centroid) => centroid.y) ?? 0,
+          x: (d3.min(allNodes, (node) => node.x ?? 0) ?? 0) - 30,
+          y: (d3.min(allNodes, (node) => node.y ?? 0) ?? 0) - 42,
         }
       })
     }
@@ -653,7 +657,7 @@ export function useMemoryGraphSimulation({
       }
 
       const groups = buildDistinctLabelGroups(getHullGroups())
-      const hlScreen = Math.max(20, Math.min(40, 28 / Math.sqrt(curK)))
+      const hlScreen = Math.max(12, Math.min(16, 14 / Math.sqrt(curK)))
       const hlFont = hlScreen / curK
       hullLabelG
         .selectAll<SVGTextElement, HullLabelGroup>('text.mg-hl')
@@ -663,6 +667,7 @@ export function useMemoryGraphSimulation({
         .attr('x', (d) => d.x)
         .attr('y', (d) => d.y)
         .attr('dominant-baseline', 'central')
+        .attr('text-anchor', 'start')
         .style('font-size', `${hlFont}px`)
         .style('stroke-width', `${hlFont * 0.12}px`)
         .attr('fill', (d) => d.color)
@@ -724,13 +729,14 @@ export function useMemoryGraphSimulation({
       const cand = entityNodes
         .filter((n) => n.alive && !hiddenRef.current.has(n.cat))
         .sort((a, b) => b.importance - a.importance)
-      const keep = Math.max(8, Math.round(cand.length * nodeDensity))
+      const keep = cand.length <= 18 ? cand.length : Math.max(8, Math.round(cand.length * nodeDensity))
       const visSet = new Set(cand.slice(0, keep).map((n) => n.id))
       for (const id of pinnedVisible) {
         const pinned = localNodeById.get(id)
         if (pinned?.alive && !hiddenRef.current.has(pinned.cat)) visSet.add(id)
       }
-      const labelKeep = Math.max(4, Math.round(cand.length * labelDensity))
+      const labelKeep =
+        cand.length <= 18 ? cand.length : Math.max(4, Math.round(cand.length * labelDensity))
       const labelSet = new Set(cand.slice(0, labelKeep).map((n) => n.id))
       for (const id of pinnedVisible) labelSet.add(id)
       const willShow = (n: GraphNode) =>
@@ -826,7 +832,7 @@ export function useMemoryGraphSimulation({
     let pendingZoomK = curK
 
     function syncHullLabelFont(k: number): void {
-      const hlScreen = Math.max(20, Math.min(40, 28 / Math.sqrt(k)))
+      const hlScreen = Math.max(12, Math.min(16, 14 / Math.sqrt(k)))
       const hlFont = hlScreen / k
       hullLabelG
         .selectAll<SVGTextElement, unknown>('text.mg-hl')
@@ -1034,7 +1040,10 @@ export function useMemoryGraphSimulation({
       const y = target.y ?? 0
       const current = d3.zoomTransform(svg.node()!)
       const k = Math.max(current.k, MED_K)
-      const transform = d3.zoomIdentity.translate(W / 2 - k * x, H / 2 - k * y).scale(k)
+      const drawerSafeCenterX = W / 2 - Math.min(164, W * 0.18)
+      const transform = d3.zoomIdentity
+        .translate(drawerSafeCenterX - k * x, H / 2 - k * y)
+        .scale(k)
 
       svg.transition().duration(520).call(zoom.transform, transform)
       doSpread(id, { keepCue: true })

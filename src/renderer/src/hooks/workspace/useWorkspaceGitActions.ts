@@ -27,7 +27,7 @@ export interface WorkspaceGitActions {
   switchBranch: (
     targetBranch: string,
     locale: AppLocale,
-    options?: { create?: boolean }
+    options?: { create?: boolean; startPoint?: string }
   ) => Promise<SystemWorkspaceGitSwitchBranchResult>
   setActiveRoot: (rootPath: string) => Promise<void>
 }
@@ -69,7 +69,7 @@ export function useWorkspaceGitActions(sessionId: string): WorkspaceGitActions {
     async (
       targetBranch: string,
       locale: AppLocale,
-      options: { create?: boolean } = {}
+      options: { create?: boolean; startPoint?: string } = {}
     ): Promise<SystemWorkspaceGitSwitchBranchResult> =>
       Result.unwrap(
         await rendererIpc.workspace.switchWorkspaceGitBranch(

@@ -11,7 +11,7 @@ import { useLatest, useTimerScope } from '@hooks/generic'
 import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
 import { useWorkspaceGitActions } from '@hooks/workspace/useWorkspaceGitActions'
 
-export type GitPendingAction = Nullable<'commit' | 'switch' | 'create' | 'update' | 'upload'>
+export type GitPendingAction = Nullable<'commit' | 'switch' | 'create' | 'fetch' | 'update' | 'upload'>
 
 const DefaultNewBranchPrefix = 'velar/'
 
@@ -21,7 +21,7 @@ export interface GitCommitPanelState {
   branchMenuOpen: boolean
   gitActionMenuOpen: boolean
   branchSearch: string
-  expandedBranchGroups: Set<string>
+  collapsedBranchGroups: Set<string>
   createDialogOpen: boolean
   newBranchName: string
   branchSearchInputRef: React.RefObject<Nullable<HTMLInputElement>>
@@ -49,7 +49,7 @@ export interface GitCommitPanelActions {
   handleSwitchBranch: (
     targetBranch: string,
     status: SystemWorkspaceGitSummary['status'],
-    options?: { create?: boolean }
+    options?: { create?: boolean; startPoint?: string }
   ) => Promise<void>
   handleConfirmCreateBranch: (
     checkout: boolean,
@@ -79,7 +79,7 @@ export function useGitCommitPanel(
   const [branchMenuOpen, setBranchMenuOpen] = useState(false)
   const [gitActionMenuOpen, setGitActionMenuOpen] = useState(false)
   const [branchSearch, setBranchSearch] = useState('')
-  const [expandedBranchGroups, setExpandedBranchGroups] = useState<Set<string>>(() => new Set())
+  const [collapsedBranchGroups, setCollapsedBranchGroups] = useState<Set<string>>(() => new Set())
   const [createDialogOpen, setCreateDialogOpen] = useState(false)
   const [newBranchName, setNewBranchName] = useState(DefaultNewBranchPrefix)
   const branchSearchInputRef = useRef<HTMLInputElement>(null)
@@ -89,7 +89,8 @@ export function useGitCommitPanel(
   const isCommitting = pendingAction === 'commit'
   const isSwitching = pendingAction === 'switch'
   const isCreatingBranch = pendingAction === 'create'
-  const isGitRemoteActionPending = pendingAction === 'update' || pendingAction === 'upload'
+  const isGitRemoteActionPending =
+    pendingAction === 'fetch' || pendingAction === 'update' || pendingAction === 'upload'
 
   const setBranchMenuOpenState = useCallback(
     (nextOpen: boolean) => {
@@ -109,7 +110,7 @@ export function useGitCommitPanel(
   )
 
   const toggleBranchGroup = useCallback((groupKey: string) => {
-    setExpandedBranchGroups((prev) => {
+    setCollapsedBranchGroups((prev) => {
       const next = new Set(prev)
       if (next.has(groupKey)) next.delete(groupKey)
       else next.add(groupKey)
@@ -185,9 +186,11 @@ export function useGitCommitPanel(
         await onRepositoryChangedLatest.current?.()
         messageLatest.current.success({
           title:
-            action === 'update'
-              ? tLatest.current('topBar.gitUpdateSuccessTitle')
-              : tLatest.current('topBar.gitUploadSuccessTitle'),
+            action === 'fetch'
+              ? tLatest.current('topBar.gitFetchSuccessTitle')
+              : action === 'update'
+                ? tLatest.current('topBar.gitUpdateSuccessTitle')
+                : tLatest.current('topBar.gitUploadSuccessTitle'),
           description: tLatest.current('topBar.gitRemoteActionSuccessDescription', {
             branch: result.action.branch,
           }),
@@ -197,9 +200,11 @@ export function useGitCommitPanel(
         const appError = AppError.from(error)
         messageLatest.current.open({
           title:
-            action === 'update'
-              ? tLatest.current('topBar.gitUpdateErrorTitle')
-              : tLatest.current('topBar.gitUploadErrorTitle'),
+            action === 'fetch'
+              ? tLatest.current('topBar.gitFetchErrorTitle')
+              : action === 'update'
+                ? tLatest.current('topBar.gitUpdateErrorTitle')
+                : tLatest.current('topBar.gitUploadErrorTitle'),
           description:
             appError.message.trim() || tLatest.current('topBar.gitRemoteActionErrorFallback'),
           tone: appError.code === 'VALIDATION' ? 'warning' : 'error',
@@ -217,7 +222,7 @@ export function useGitCommitPanel(
     async (
       targetBranch: string,
       status: SystemWorkspaceGitSummary['status'],
-      options: { create?: boolean } = {}
+      options: { create?: boolean; startPoint?: string } = {}
     ): Promise<void> => {
       if (isBusy || (!options.create && targetBranch === status?.branch)) return
       setBranchMenuOpenState(false)
@@ -319,7 +324,7 @@ export function useGitCommitPanel(
     branchMenuOpen,
     gitActionMenuOpen,
     branchSearch,
-    expandedBranchGroups,
+    collapsedBranchGroups,
     createDialogOpen,
     newBranchName,
     branchSearchInputRef,

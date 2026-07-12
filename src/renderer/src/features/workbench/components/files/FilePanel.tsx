@@ -9,6 +9,9 @@ import {
   useState,
 } from 'react'
 import {
+  ArrowClockwiseIcon,
+  ClockCounterClockwiseIcon,
+  CopyIcon,
   FilePlusIcon,
   FolderPlusIcon,
   GitBranchIcon,
@@ -24,6 +27,7 @@ import type {
   WorkbenchDirectoryEntry,
   WorkbenchSearchEntriesResult,
 } from '@velaros/core/types'
+import { platformCompatibility } from '@velaros/core/utils/PlatformCompatibilityHelper'
 import { Button } from '@velaros/ui/primitives/buttons/Button'
 import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
 import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
@@ -55,6 +59,7 @@ import type { WorkbenchGitDecorationMap } from '@/features/workbench/models/git/
 import type { WorkbenchProject } from '@/features/workbench/models/project/workbenchProjects'
 import { ROOT_PATH } from '@/features/workbench/models/shared/workbenchUtils'
 import { useI18n } from '@/i18n'
+import { rendererIpc } from '@/ipc'
 
 import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
 
@@ -120,6 +125,15 @@ export interface WorkbenchFilePanelGitControlProps {
   onInitializeRepository: () => Promise<void> | void
 }
 
+export function resolveWorkbenchEntryAbsolutePath(
+  projectRoot: string,
+  entryPath: string
+): string {
+  return entryPath === ROOT_PATH
+    ? projectRoot
+    : platformCompatibility.joinPathText(projectRoot, entryPath)
+}
+
 interface FilePanelProps {
   tree: WorkbenchFilePanelTreeProps
   search: WorkbenchFilePanelSearchProps
@@ -156,6 +170,7 @@ export function FilePanel({
     onMoveEntries,
     onSearchQueryChange,
     onResetSearch,
+    onRefreshProject,
     onCloseProject,
     onOpenSearchEntry,
     onOpenContentSearchMatch,
@@ -510,6 +525,7 @@ export function FilePanel({
           x={contextMenu.x}
           y={contextMenu.y}
           ariaLabel={contextMenu.entry.name}
+          compact
           onDismiss={() => setContextMenu(null)}
           items={[
             {
@@ -544,6 +560,70 @@ export function FilePanel({
                 })
               },
             },
+            {
+              id: 'search-project',
+              label: t('workbench.searchFiles'),
+              icon: <MagnifyingGlassIcon size={14} />,
+              separatorBefore: true,
+              onSelect: () => {
+                setActiveSearchResultIndex(0)
+                setIsSearchVisible(true)
+              },
+            },
+            {
+              id: 'refresh-project',
+              label: t('workbench.refreshFiles'),
+              icon: <ArrowClockwiseIcon size={14} />,
+              disabled: isLoadingTree || isMutatingTree,
+              onSelect: onRefreshProject,
+            },
+            {
+              id: 'copy-relative-path',
+              label: t('workbench.copyRelativePath'),
+              icon: <CopyIcon size={14} />,
+              disabled: contextMenu.entry.path === ROOT_PATH,
+              separatorBefore: true,
+              onSelect: () => navigator.clipboard.writeText(contextMenu.entry.path),
+            },
+            {
+              id: 'copy-absolute-path',
+              label: t('workbench.copyAbsolutePath'),
+              icon: <CopyIcon size={14} />,
+              onSelect: () =>
+                navigator.clipboard.writeText(
+                  resolveWorkbenchEntryAbsolutePath(project.rootPath, contextMenu.entry.path)
+                ),
+            },
+            ...(contextMenu.entry.type === 'file'
+              ? [
+                  {
+                    id: 'local-history',
+                    label: t('workbench.editorContextLocalHistory'),
+                    icon: <ClockCounterClockwiseIcon size={14} />,
+                    separatorBefore: true,
+                    onSelect: () =>
+                      rendererIpc.app.openFileHistoryWindow({
+                        sessionId: toNullable(git?.sessionId),
+                        projectRoot: project.rootPath,
+                        path: contextMenu.entry.path,
+                        mode: 'local',
+                      }),
+                  },
+                  {
+                    id: 'git-history',
+                    label: t('workbench.editorContextGitHistory'),
+                    icon: <GitBranchIcon size={14} />,
+                    disabled: !git?.hasRepository,
+                    onSelect: () =>
+                      rendererIpc.app.openFileHistoryWindow({
+                        sessionId: toNullable(git?.sessionId),
+                        projectRoot: project.rootPath,
+                        path: contextMenu.entry.path,
+                        mode: 'git',
+                      }),
+                  },
+                ]
+              : []),
             {
               id: 'rename',
               label: t('workbench.renameEntry'),

@@ -7,6 +7,7 @@ import type { ChatMessageRunMarker, ChatRuntimeState, ChatTurnContextSnapshot } 
 import { buildConversationRecalledMemoryMap } from '@utils/chat/chatConversationScroll.utils'
 import { buildChatTranscriptDerivedIndexes } from '@utils/chat/chatTranscriptDerivedIndexes.utils'
 import { estimateSessionCost } from '@utils/chat/messageCostEstimate.utils'
+import { useModelPricing } from '@/runtime/pricing/ModelPricingContext'
 
 type RuntimeUsageTelemetryEntry = ChatRuntimeState['usageTelemetry'][number]
 
@@ -125,6 +126,7 @@ export function useChatConversationTranscriptModel({
   billingModel,
   shouldRenderAwaitingInputCard,
 }: UseChatConversationTranscriptModelOptions): UseChatConversationTranscriptModelReturn {
+  const { catalog: pricingCatalog } = useModelPricing()
   const messageRunMarkerMap = useMemo(() => {
     const nextMessageRunMarkerMap = new Map<string, ChatMessageRunMarker>()
 
@@ -213,6 +215,7 @@ export function useChatConversationTranscriptModel({
       ? estimateSessionCost({
           provider: billingModel.provider,
           model: billingModel.model,
+          pricingCatalog,
           messages: [questionMessage, assistantMessage].filter(isPresent),
           turnContexts: runtimeCostContextMap.get(latestCompletedAssistantMessageId) ?? [],
           usageTelemetry: runUsageTelemetry,
@@ -221,7 +224,9 @@ export function useChatConversationTranscriptModel({
     const totalTokens =
       sumUsageTelemetryTotalTokens(runUsageTelemetry) ??
       (costEstimate ? costEstimate.inputTokens + costEstimate.outputTokens : null)
-    const costUsd = costEstimate?.usd ?? sumUsageTelemetryReportedCostUsd(runUsageTelemetry)
+    const costUsd = costEstimate?.hasUnpricedUsage
+      ? null
+      : (costEstimate?.usd ?? sumUsageTelemetryReportedCostUsd(runUsageTelemetry))
 
     if (!isPresent(durationMs) && !isPresent(totalTokens) && !isPresent(costUsd)) return nextMap
 
@@ -237,6 +242,7 @@ export function useChatConversationTranscriptModel({
     latestCompletedAssistantMessage,
     latestCompletedAssistantMessageId,
     messageRunMarkerMap,
+    pricingCatalog,
     runtime.lastRunFinishedAt,
     runtime.lastRunStartedAt,
     runtime.usageTelemetry,

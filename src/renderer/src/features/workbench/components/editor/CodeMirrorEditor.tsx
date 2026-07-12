@@ -66,7 +66,7 @@ import { HammerIcon, PlayIcon } from '@phosphor-icons/react'
 
 import type { WorkbenchLanguageServiceFileEdit } from '@velaros/core/types'
 
-import { useLatest } from '@hooks/generic'
+import { useLatest, useTimerScope } from '@hooks/generic'
 import { useBlockWheelScroll } from '@hooks/ui/useBlockWheelScroll'
 import { useDismissOnWindowInteract } from '@hooks/ui/useDismissOnWindowInteract'
 import {
@@ -87,6 +87,7 @@ import {
   useWorkbenchComments,
 } from '@/features/workbench/models/comments/workbenchCommentStore'
 import { getWorkbenchCodeMirrorAutocompleteTheme } from '@/features/workbench/models/editor/workbenchCodeMirrorAutocompleteTheme'
+import { createWorkbenchBasicSyntaxExtension } from '@/features/workbench/models/editor/workbenchCodeMirrorBasicSyntax'
 import {
   workbenchCompletionAddToOptions,
   workbenchCompletionOptionClass,
@@ -204,6 +205,8 @@ const INDENT_GUIDE_STROKE_PX = 0.75
 const INDENT_GUIDE_COLOR = 'rgba(105, 118, 142, 0.26)'
 const IDENTIFIER_PATTERN = /[A-Za-z_$][\w$]*/g
 const WorkbenchHasMultilineTextSelectionClass = 'cm-workbenchHasMultilineTextSelection'
+const FullSyntaxActivationDelayMs = 90
+const SemanticFeaturesActivationDelayMs = 220
 
 interface WorkbenchIdentifierRange {
   text: string
@@ -1024,6 +1027,7 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
     const autocompleteThemeCompartment = useMemo(() => new Compartment(), [])
     const languageServiceCompartment = useMemo(() => new Compartment(), [])
     const syntaxThemeCompartment = useMemo(() => new Compartment(), [])
+    const progressiveLoadTimers = useTimerScope('WorkbenchEditorProgressiveLoad')
     const [downloadedLanguagePluginIds, setDownloadedLanguagePluginIds] = useState<Set<string>>(
       () => readDownloadedWorkbenchLanguagePluginIds()
     )
@@ -1036,6 +1040,10 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
     )
     const languageSupportRef = useLatest(languageSupport)
     const languageExtension = languageSupport.extension
+    const basicLanguageExtension = useMemo(
+      () => createWorkbenchBasicSyntaxExtension(languageSupport.languageId),
+      [languageSupport.languageId]
+    )
 
     const projectRootRef = useLatest(projectRoot)
     const aiCompletionEnabled = useWorkbenchAiCompletionEnabled()
@@ -1896,19 +1904,15 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
           workbenchIndentGuideExtension,
           workbenchCommentExtension,
           mouseHandlers,
-          languageServiceCompartment.of(languageServiceExtensions),
+          languageServiceCompartment.of([]),
           packageScriptRunCompartment.of(packageScriptRunExtension),
           updateListener,
-          languageCompartment.of(languageExtension),
+          languageCompartment.of(basicLanguageExtension),
           readOnlyCompartment.of(buildReadOnlyExtensions(readOnly, disabled)),
           completionCompartment.of(
             EditorState.languageData.of(() => [{ autocomplete: completionSource }])
           ),
-          lintCompartment.of([
-            languageServiceLinter,
-            workbenchCodeMirrorLintTheme,
-            diagnosticForegroundExtension,
-          ]),
+          lintCompartment.of([]),
           workbenchInlineCompletionExtension(inlineCompletionRuntime),
           workbenchEditorChromeTheme,
         ],
@@ -1940,6 +1944,13 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
       const currentValue = view.state.doc.toString()
       if (currentValue === value) return
 
+      view.dispatch({
+        effects: [
+          languageCompartment.reconfigure(basicLanguageExtension),
+          languageServiceCompartment.reconfigure([]),
+          lintCompartment.reconfigure([]),
+        ],
+      })
       view.dispatch(
         buildWorkbenchExternalValueSyncTransaction({
           state: view.state,
@@ -1951,7 +1962,13 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
       // 外部整篇替换会清空评论锚点，按存储行号重新锚定当前文件的评论。
       reanchorWorkbenchComments(view)
       emitCursorPosition(view, callbacksRef.current.onCursorPositionChange)
-    }, [value])
+    }, [
+      basicLanguageExtension,
+      languageCompartment,
+      languageServiceCompartment,
+      lintCompartment,
+      value,
+    ])
 
     // 存储侧评论被删除/消费时，回收对应的编辑器锚点装饰。
     const workbenchComments = useWorkbenchComments(projectRoot)
@@ -1967,12 +1984,6 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
       )
       view.dispatch({ effects: retainWorkbenchCommentAnchorsEffect.of(desired) })
     }, [workbenchComments, pathRef])
-
-    useEffect(() => {
-      viewRef.current?.dispatch({
-        effects: languageCompartment.reconfigure(languageExtension),
-      })
-    }, [languageCompartment, languageExtension])
 
     // 已下载但语法 chunk 尚未加载时，按需拉取对应语法并在完成后触发重算。
     useEffect(() => {
@@ -2005,20 +2016,58 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
     }, [completionCompartment, completionSource])
 
     useEffect(() => {
-      viewRef.current?.dispatch({
-        effects: lintCompartment.reconfigure([
-          languageServiceLinter,
-          workbenchCodeMirrorLintTheme,
-          diagnosticForegroundExtension,
-        ]),
-      })
-    }, [diagnosticForegroundExtension, languageServiceLinter, lintCompartment])
+      const view = viewRef.current
+      if (!view) return
 
-    useEffect(() => {
-      viewRef.current?.dispatch({
-        effects: languageServiceCompartment.reconfigure(languageServiceExtensions),
+      view.dispatch({
+        effects: [
+          languageCompartment.reconfigure(basicLanguageExtension),
+          languageServiceCompartment.reconfigure([]),
+          lintCompartment.reconfigure([]),
+        ],
       })
-    }, [languageServiceCompartment, languageServiceExtensions])
+
+      const syntaxLease = progressiveLoadTimers.after(
+        FullSyntaxActivationDelayMs,
+        () => {
+          if (viewRef.current !== view) return
+          view.dispatch({ effects: languageCompartment.reconfigure(languageExtension) })
+        },
+        { label: 'workbench.editor.activateFullSyntax' }
+      )
+      const semanticLease = progressiveLoadTimers.after(
+        SemanticFeaturesActivationDelayMs,
+        () => {
+          if (viewRef.current !== view) return
+          view.dispatch({
+            effects: [
+              languageServiceCompartment.reconfigure(languageServiceExtensions),
+              lintCompartment.reconfigure([
+                languageServiceLinter,
+                workbenchCodeMirrorLintTheme,
+                diagnosticForegroundExtension,
+              ]),
+            ],
+          })
+        },
+        { label: 'workbench.editor.activateSemanticFeatures' }
+      )
+
+      return () => {
+        syntaxLease.cancel()
+        semanticLease.cancel()
+      }
+    }, [
+      basicLanguageExtension,
+      diagnosticForegroundExtension,
+      languageCompartment,
+      languageExtension,
+      languageServiceCompartment,
+      languageServiceExtensions,
+      languageServiceLinter,
+      lintCompartment,
+      progressiveLoadTimers,
+    ])
 
     useEffect(() => {
       viewRef.current?.dispatch({

@@ -130,6 +130,7 @@ class ChatFolderRegistryStore {
       activeMemberSessionId: isString(record.activeMemberSessionId)
         ? record.activeMemberSessionId
         : memberSessionIds[0] ?? '',
+      lastChatMemberSessionId: optionalWhen(isString, record.lastChatMemberSessionId),
     }
   }
 

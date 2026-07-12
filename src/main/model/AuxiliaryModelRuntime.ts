@@ -24,6 +24,24 @@ interface ResolveAuxiliaryModelRuntimeInput {
 
 const log = logRuntime.tag('AuxiliaryModelRuntime')
 
+const VelarAuxiliaryModelByTask: Record<AuxiliaryModelTaskId, string> = {
+  thinkingTranslation: 'velar/fast',
+  gitCommitMessage: 'velar/fast',
+  memoryPageChat: 'velar/chat',
+  memoryChatDraft: 'velar/fast',
+  memoryCuration: 'velar/background',
+  memoryRelevance: 'velar/fast',
+  subAgentGuidanceRelay: 'velar/fast',
+  sessionHandoffBrief: 'velar/background',
+  editorTabCompletion: 'velar/fast',
+}
+
+function withVelarTaskModel(chatConfig: ChatConfig, taskId: AuxiliaryModelTaskId): ChatConfig {
+  return chatConfig.provider === 'velar'
+    ? { ...chatConfig, model: VelarAuxiliaryModelByTask[taskId] }
+    : chatConfig
+}
+
 /**
  * 解析后台辅助任务的模型。
  *
@@ -39,7 +57,10 @@ async function resolveAuxiliaryModelRuntime({
 }: ResolveAuxiliaryModelRuntimeInput): Promise<ResolvedAuxiliaryModelRuntime> {
   const taskConfig = systemConfig.auxiliaryModels?.[taskId]
   if (!taskConfig || taskConfig.provider === 'chat-config')
-    return modelResolver.resolve({ ...chatConfig, thinkingDepth }, systemConfig)
+    return modelResolver.resolve(
+      { ...withVelarTaskModel(chatConfig, taskId), thinkingDepth },
+      systemConfig
+    )
 
   const providerRuntime =
     findProviderRuntimeConfig(systemConfig.providerRuntimeConfigs, taskConfig.provider) ??
@@ -54,9 +75,10 @@ async function resolveAuxiliaryModelRuntime({
     apiKey: providerRuntime.apiKey,
     baseURL: providerRuntime.baseURL,
   }
+  const routedChatConfig = withVelarTaskModel(configuredChatConfig, taskId)
 
   try {
-    return await modelResolver.resolve({ ...configuredChatConfig, thinkingDepth }, systemConfig)
+    return await modelResolver.resolve({ ...routedChatConfig, thinkingDepth }, systemConfig)
   } catch (error) {
     log.debug('auxiliary model unavailable; falling back to chat config', {
       taskId,
@@ -64,7 +86,10 @@ async function resolveAuxiliaryModelRuntime({
       model: taskConfig.model,
       error: error instanceof Error ? error.message : String(error),
     })
-    return modelResolver.resolve({ ...chatConfig, thinkingDepth }, systemConfig)
+    return modelResolver.resolve(
+      { ...withVelarTaskModel(chatConfig, taskId), thinkingDepth },
+      systemConfig
+    )
   }
 }
 

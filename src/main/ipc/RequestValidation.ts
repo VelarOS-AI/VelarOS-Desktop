@@ -248,6 +248,13 @@ const WorkbenchMoveEntryRequestSchema = WorkbenchPathRequestSchema.extend({
   name: z.string().optional(),
 })
 
+const WorkbenchEditorCommandResultSchema = z.looseObject({
+  commandId: RequiredStringSchema,
+  success: z.boolean(),
+  message: z.string(),
+  data: UnknownRecordSchema.optional(),
+})
+
 const WorkbenchRestoreDeletedEntryRequestSchema = z.looseObject({
   projectRoot: RequiredStringSchema,
   restoreId: RequiredStringSchema,
@@ -327,6 +334,7 @@ const SystemWorkspaceGitFileActionRequestSchema = withSession({
 const SystemWorkspaceGitSwitchBranchRequestSchema = withSession({
   branch: RequiredStringSchema,
   create: z.boolean().optional(),
+  startPoint: z.string().optional(),
   locale: z.string().optional(),
 })
 
@@ -337,7 +345,7 @@ const SystemWorkspaceGitCreateBranchRequestSchema = withSession({
 const SystemWorkspaceGitInitializeRepositoryRequestSchema = withSession({})
 
 const SystemWorkspaceGitActionRequestSchema = withSession({
-  action: z.enum(['update', 'upload']),
+  action: z.enum(['fetch', 'update', 'upload']),
   githubToken: z.string().optional(),
   privateKeyPath: z.string().optional(),
   sshKeyPath: z.string().optional(),
@@ -396,14 +404,38 @@ const CloudFeedbackSubmissionSchema = z.looseObject({
     .max(4),
 })
 
+const CloudSupportChatRequestSchema = z.looseObject({
+  message: z.string().trim().min(1).max(2_000),
+  history: z
+    .array(
+      z.looseObject({
+        role: z.enum(['user', 'assistant']),
+        content: z.string().trim().min(1).max(4_000),
+      })
+    )
+    .max(12)
+    .optional(),
+  locale: z.string().trim().min(2).max(32).optional(),
+  appVersion: z.string().max(100).optional(),
+  platform: z.string().max(200).optional(),
+})
+
 const IpcRequestArgSchemas = {
   [IpcChannel.Account_SignIn]: single(CloudAccountSignInRequestSchema),
   [IpcChannel.Account_SignInGoogle]: EmptyArgsSchema,
   [IpcChannel.Account_SignOut]: EmptyArgsSchema,
   [IpcChannel.Account_GetSnapshot]: EmptyArgsSchema,
   [IpcChannel.Account_GetBenefits]: EmptyArgsSchema,
+  [IpcChannel.Account_GetModelBilling]: single(
+    z.looseObject({
+      provider: z.string().trim().min(1).max(80).optional(),
+      cursor: z.string().datetime().optional(),
+      limit: z.number().int().min(1).max(100).optional(),
+    })
+  ),
   [IpcChannel.Account_RedeemCode]: single(CloudAccountRedeemRequestSchema),
   [IpcChannel.Account_SubmitFeedback]: single(CloudFeedbackSubmissionSchema),
+  [IpcChannel.Account_AskSupport]: single(CloudSupportChatRequestSchema),
   [IpcChannel.Chat_PersistSessionWorkspacePayloads]: single(
     ChatPersistSessionWorkspacePayloadsRequestSchema
   ),
@@ -493,6 +525,7 @@ const IpcRequestArgSchemas = {
   ),
   [IpcChannel.System_WriteLocalAttachmentFile]: single(SystemLocalAttachmentFileWriteRequestSchema),
   [IpcChannel.Workbench_CreateEntry]: single(WorkbenchCreateEntryRequestSchema),
+  [IpcChannel.Workbench_AcknowledgeEditorCommand]: single(WorkbenchEditorCommandResultSchema),
   [IpcChannel.Workbench_DeleteEntry]: single(WorkbenchPathRequestSchema),
   [IpcChannel.Workbench_MoveEntry]: single(WorkbenchMoveEntryRequestSchema),
   [IpcChannel.Workbench_RenameEntry]: single(WorkbenchRenameEntryRequestSchema),

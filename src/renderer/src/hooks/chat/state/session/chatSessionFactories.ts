@@ -318,6 +318,7 @@ export function createFolder({
     updatedAt: createdAt,
     memberSessionIds: [],
     activeMemberSessionId: '',
+    lastChatMemberSessionId: '',
   }
 }
 
@@ -451,7 +452,12 @@ export function createFreshFolder({
     title,
   })
   return {
-    folder: { ...folder, memberSessionIds: [session.id], activeMemberSessionId: session.id },
+    folder: {
+      ...folder,
+      memberSessionIds: [session.id],
+      activeMemberSessionId: session.id,
+      lastChatMemberSessionId: session.kind === 'chat' ? session.id : '',
+    },
     session,
   }
 }

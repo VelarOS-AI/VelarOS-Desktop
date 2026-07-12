@@ -3,7 +3,11 @@ import { z } from 'zod'
 import { getToolSpaceCategoriesByScope } from '@velaros/core/constants/toolSpacePolicy'
 import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import { AppError } from '@velaros/core/error'
+import type { WorkbenchEditorCommand } from '@velaros/core/types'
 
+import { isWorkbenchEditorControlAvailable } from '../../../agent/WorkbenchEditorControlPolicy'
+import { workbenchEditorCommandBridge } from '../../../workspace/workbench/EditorCommandBridge'
+import type { ToolContext } from '../../ToolContextTypes'
 import { defineVelaTool } from '../../ToolTypes'
 
 const workspaceSpaceSchema = z.enum([
@@ -11,6 +15,71 @@ const workspaceSpaceSchema = z.enum([
   WorkspaceSpaceKind.System,
   WorkspaceSpaceKind.Browser,
 ])
+
+const workbenchEditorNavigationCommandSchema = z.discriminatedUnion('action', [
+  z.object({ action: z.literal('search'), query: z.string().min(1) }),
+  z.object({
+    action: z.literal('open'),
+    path: z.string().min(1),
+    line: z.number().int().positive().optional(),
+    column: z.number().int().positive().optional(),
+  }),
+  z.object({ action: z.literal('reveal'), path: z.string().min(1) }),
+  z.object({ action: z.literal('close'), path: z.string().min(1) }),
+  z.object({ action: z.literal('refresh') }),
+])
+
+const workbenchEditorMutationCommandSchema = z.discriminatedUnion('action', [
+  z.object({
+    action: z.literal('move'),
+    fromPath: z.string().min(1),
+    toPath: z.string().min(1),
+  }),
+  z.object({ action: z.literal('delete'), path: z.string().min(1) }),
+  z.object({
+    action: z.literal('write'),
+    path: z.string().min(1),
+    content: z.string(),
+  }),
+  z.object({
+    action: z.literal('replace'),
+    path: z.string().min(1),
+    oldText: z.string().min(1),
+    newText: z.string(),
+    replaceAll: z.boolean().optional().default(false),
+  }),
+])
+
+async function executeWorkbenchEditorCommand(
+  command: WorkbenchEditorCommand,
+  ctx: ToolContext
+) {
+  ctx.abortSignal.throwIfAborted()
+  const projectRoot = ctx.workspace.getRootPath()
+  const result = await workbenchEditorCommandBridge.execute({
+    windowId: ctx.windowId,
+    sessionId: ctx.sessionId,
+    projectRoot,
+    command,
+  })
+  const changedFiles =
+    command.action === 'move'
+      ? [command.fromPath, command.toPath]
+      : command.action === 'delete'
+        ? [command.path]
+        : command.action === 'write' || command.action === 'replace'
+          ? [command.path]
+        : []
+  return {
+    action: command.action,
+    synchronized: true,
+    projectRoot,
+    changed: !changedFiles.isEmpty,
+    changedFiles,
+    message: result.message,
+    ...result.data,
+  }
+}
 
 const workbenchSwitchWorkspace = defineVelaTool<{
   space: z.infer<typeof workspaceSpaceSchema>
@@ -104,8 +173,84 @@ const workbenchSwitchWorkspace = defineVelaTool<{
   },
 })
 
+const workbenchEditor = defineVelaTool<z.infer<typeof workbenchEditorNavigationCommandSchema>>({
+  name: 'workbench_editor',
+  role: 'inspect',
+  category: 'general',
+  summary: '操控当前 Workbench 编辑器界面：搜索、打开定位、在文件树中显示、关闭或刷新。',
+  suitable: [
+    '用户希望在 Workbench 界面里看到 AI 找到或正在处理的文件。',
+    '需要打开指定文件并定位到行列，或把路径显示到文件树中。',
+  ],
+  forbidden: [
+    '只在用户通过 + 菜单开启“AI 操控编辑器”后使用。',
+    '不要用它读取文件正文；正文理解继续使用工作区读取工具。',
+  ],
+  protocol: [
+    '命令会发送给当前 Workbench 窗口，并等待界面完成回执后才返回。',
+    'path 使用相对当前项目根目录的路径；行列从 1 开始。',
+  ],
+  usage: ['传 action 以及该动作需要的 query/path/line/column。'],
+  examples: [
+    { action: 'search', query: 'WorkbenchChatPanel' },
+    { action: 'open', path: 'src/app.ts', line: 24, column: 3 },
+    { action: 'reveal', path: 'src/features' },
+    { action: 'refresh' },
+  ],
+  notes: ['搜索会在左侧项目面板显示结果；打开和定位会同步编辑器标签、文件树选中与光标。'],
+  schema: workbenchEditorNavigationCommandSchema,
+  permissions: ['fs:read'],
+  isAvailable: isWorkbenchEditorControlAvailable,
+  isConcurrencySafe: () => false,
+  execute: executeWorkbenchEditorCommand,
+})
+
+const workbenchEditorFiles = defineVelaTool<z.infer<typeof workbenchEditorMutationCommandSchema>>({
+  name: 'workbench_editor_files',
+  role: 'edit',
+  category: 'general',
+  summary: '通过当前 Workbench 编辑器可视化写代码、精确替换、移动或安全删除项目文件，并同步界面。',
+  suitable: [
+    '用户希望 AI 移动、重命名或删除 Workbench 文件树中的项目条目。',
+    '文件操作完成后必须让打开标签、选中路径和文件树保持一致。',
+    '修改现有代码时，希望用户在编辑器中看到自动删除、输入和保存过程。',
+  ],
+  forbidden: [
+    '只在用户通过 + 菜单开启“AI 操控编辑器”后使用。',
+    '不要覆盖已存在的目标；不要删除项目根目录或非空目录。',
+    '存在未保存编辑器内容时不要绕过 Workbench 的保护。',
+  ],
+  protocol: [
+    'move 传完整 fromPath/toPath；delete 传 path。路径均相对当前项目根目录。',
+    '现有文件整体改写用 write；局部修改优先用 replace(oldText/newText)，避免无必要的整文件回放。',
+    '删除复用 Workbench 可撤销删除机制；界面执行失败或超时会让工具调用失败。',
+  ],
+  usage: ['写代码用 replace/write；移动用 move；删除用 delete。'],
+  examples: [
+    { action: 'move', fromPath: 'src/old.ts', toPath: 'src/core/new.ts' },
+    { action: 'delete', path: 'src/unused.ts' },
+    {
+      action: 'replace',
+      path: 'src/app.ts',
+      oldText: 'const ready = false',
+      newText: 'const ready = true',
+    },
+  ],
+  notes: [
+    'write/replace 会先锁定 Workbench 界面，再在真实编辑器标签中播放代码写入动画，最后走冲突检查保存。',
+    '这组命令操控 Workbench 自己的文件操作控制器，不直接绕过界面写磁盘。',
+  ],
+  schema: workbenchEditorMutationCommandSchema,
+  permissions: ['fs:read', 'fs:write'],
+  isAvailable: isWorkbenchEditorControlAvailable,
+  isConcurrencySafe: () => false,
+  execute: executeWorkbenchEditorCommand,
+})
+
 const workbenchWorkspaceTools = {
   workbench_switch_workspace: workbenchSwitchWorkspace,
+  workbench_editor: workbenchEditor,
+  workbench_editor_files: workbenchEditorFiles,
 }
 
 export { workbenchWorkspaceTools }

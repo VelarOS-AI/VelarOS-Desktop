@@ -120,6 +120,7 @@ export function SystemSettingsSection(): ReactElement {
             <Switch
               size="sm"
               checked={settings.advancedRuntime.workspaceSandboxEnabled.value}
+              disabled={settings.advancedRuntime.workspaceSandboxEnabled.disabled}
               onCheckedChange={settings.advancedRuntime.workspaceSandboxEnabled.onChange}
             />
           </SettingsRow>

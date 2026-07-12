@@ -78,11 +78,14 @@ class GitStore {
     return status.entries
   }
 
-  /** 列出本地分支，同时带上当前分支标记和 upstream。 */
+  /** 列出本地与远程分支，同时带上当前分支、upstream 和最近提交时间。 */
   public async listBranches(): Promise<WorkspaceGitBranch[]> {
     const output = await this.gitCommandRunner.runGit([
-      'branch',
-      '--format=%(refname:short)%09%(HEAD)%09%(upstream:short)',
+      'for-each-ref',
+      '--sort=-committerdate',
+      '--format=%(refname:short)%09%(refname)%09%(HEAD)%09%(upstream:short)%09%(committerdate:unix)%09%(symref)',
+      'refs/heads',
+      'refs/remotes',
     ])
     return this.gitParser.createBranchListResult(output)
   }
@@ -261,15 +264,26 @@ class GitStore {
   }
 
   /** 切换或新建并切换分支；分支名禁止空白、首尾空格和以 '-' 开头。 */
-  public async switchBranch(branch: string, options: { create?: boolean } = {}): Promise<void> {
+  public async switchBranch(
+    branch: string,
+    options: { create?: boolean; startPoint?: string } = {}
+  ): Promise<void> {
     const targetBranch = branch.trim()
+    const startPoint = options.startPoint?.trim()
 
-    if (!targetBranch || targetBranch !== branch || targetBranch.startsWith('-')) {
+    if (
+      !targetBranch ||
+      targetBranch !== branch ||
+      targetBranch.startsWith('-') ||
+      (isPresent(startPoint) && (startPoint !== options.startPoint || startPoint.startsWith('-')))
+    ) {
       throw new AppError('VALIDATION', '目标分支名称无效。')
     }
 
     const branches = await this.listBranches()
-    const branchExists = branches.some((entry) => entry.name === targetBranch)
+    const branchExists = branches.some(
+      (entry) => entry.kind !== 'remote' && entry.name === targetBranch
+    )
     if (options.create && branchExists) {
       throw new AppError('VALIDATION', `本地分支已存在：${targetBranch}`)
     }
@@ -278,9 +292,20 @@ class GitStore {
       throw new AppError('VALIDATION', `找不到本地分支：${targetBranch}`)
     }
 
-    await this.gitCommandRunner.runGit(
-      options.create ? ['switch', '--create', targetBranch] : ['switch', targetBranch]
-    )
+    if (startPoint && !branches.some((entry) => entry.name === startPoint)) {
+      throw new AppError('VALIDATION', `找不到分支起点：${startPoint}`)
+    }
+
+    const args = options.create ? ['switch', '--create', targetBranch] : ['switch', targetBranch]
+    if (options.create && startPoint) {
+      const tracksRemote = branches.some(
+        (entry) => entry.kind === 'remote' && entry.name === startPoint
+      )
+      if (tracksRemote) args.push('--track')
+      args.push(startPoint)
+    }
+
+    await this.gitCommandRunner.runGit(args)
   }
 
   /** 只创建本地分支，不切换当前 HEAD。 */
@@ -292,12 +317,30 @@ class GitStore {
     }
 
     const branches = await this.listBranches()
-    const branchExists = branches.some((entry) => entry.name === targetBranch)
+    const branchExists = branches.some(
+      (entry) => entry.kind !== 'remote' && entry.name === targetBranch
+    )
     if (branchExists) {
       throw new AppError('VALIDATION', `本地分支已存在：${targetBranch}`)
     }
 
     await this.gitCommandRunner.runGit(['branch', targetBranch])
+  }
+
+  /** 获取并清理远程跟踪引用，不合并或改写当前工作树。 */
+  public async fetchRemotes(
+    options: WorkspaceGitRemoteActionOptions = {}
+  ): Promise<WorkspaceGitRemoteActionResult> {
+    const status = await this.getStatus()
+    const branch = this.assertCurrentBranch(status)
+    const output = await this.gitCommandRunner.runGit(['fetch', '--prune'], options)
+
+    return {
+      action: 'fetch',
+      branch,
+      upstream: status.upstream,
+      output: output.trim(),
+    }
   }
 
   /** 对当前分支执行 ff-only pull，并用 autostash 避免本地改动直接阻塞。 */

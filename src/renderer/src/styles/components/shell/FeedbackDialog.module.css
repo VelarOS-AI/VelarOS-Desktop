@@ -1,65 +1,110 @@
 @reference "../../../index.css";
 
 .body {
-  @apply min-h-[300px];
+  @apply min-h-[520px] p-0;
 }
 
-.form {
-  @apply flex flex-col gap-3;
+.supportShell {
+  @apply flex min-h-[520px] flex-col;
 }
 
-.form textarea {
-  @apply min-h-40 resize-none;
+.securityNote {
+  @apply mx-5 mt-4 flex items-start gap-2 rounded-xl border border-primary/15 bg-primary/5 px-3 py-2.5 text-xs leading-5 text-muted-foreground;
 }
 
-.formMeta {
-  @apply -mt-1 flex items-center justify-between gap-3 text-xs text-muted-foreground;
+.securityNote svg {
+  @apply mt-0.5 shrink-0 text-primary;
 }
 
-.imageGrid {
-  @apply grid grid-cols-4 gap-2;
+.transcript {
+  @apply flex min-h-64 flex-1 flex-col gap-4 overflow-y-auto px-5 py-5;
+  max-height: min(48vh, 460px);
 }
 
-.imageCard {
-  @apply relative m-0 aspect-square overflow-hidden rounded-xl bg-muted;
+.message {
+  @apply flex items-start gap-2.5;
 }
 
-.imageCard img {
-  @apply size-full object-cover;
+.message[data-role='user'] {
+  @apply justify-end;
 }
 
-.imageCard button {
-  @apply absolute right-1.5 top-1.5 flex size-7 items-center justify-center rounded-full border-0 bg-background/90 text-foreground shadow-sm backdrop-blur transition-colors;
+.botAvatar {
+  @apply flex size-8 shrink-0 items-center justify-center rounded-full border border-border/70 bg-background text-primary shadow-sm;
 }
 
-.imageCard button:hover {
-  @apply bg-destructive text-white;
+.messageContent {
+  @apply flex max-w-[82%] flex-col items-start gap-1.5;
 }
 
-.fileInput {
-  @apply hidden;
+.message[data-role='user'] .messageContent {
+  @apply items-end;
 }
 
-.addImage {
-  @apply self-start;
+.bubble {
+  @apply whitespace-pre-wrap rounded-2xl bg-muted px-3.5 py-2.5 text-sm leading-6 text-foreground;
+}
+
+.message[data-role='user'] .bubble {
+  @apply rounded-br-md bg-primary text-primary-foreground;
+}
+
+.sources {
+  @apply px-1 text-[11px] leading-4 text-muted-foreground;
+}
+
+.ticket {
+  @apply flex items-center gap-1 rounded-full bg-primary/10 px-2 py-1 text-[11px] font-medium text-primary;
+}
+
+.thinking {
+  @apply flex h-10 items-center gap-1 rounded-2xl bg-muted px-4;
+}
+
+.thinking i {
+  @apply size-1.5 animate-pulse rounded-full bg-muted-foreground/60;
+}
+
+.thinking i:nth-child(2) {
+  animation-delay: 120ms;
+}
+
+.thinking i:nth-child(3) {
+  animation-delay: 240ms;
+}
+
+.suggestions {
+  @apply flex flex-wrap gap-2 px-5 pb-3;
+}
+
+.suggestions button {
+  @apply rounded-full border border-border bg-background px-3 py-1.5 text-xs text-muted-foreground transition-colors;
+}
+
+.suggestions button:hover {
+  @apply border-primary/40 bg-primary/5 text-foreground;
+}
+
+.composer {
+  @apply relative border-t border-border/70 bg-background/70 p-4 backdrop-blur;
+}
+
+.composer textarea {
+  @apply min-h-24 resize-none pr-28;
+}
+
+.sendButton {
+  @apply absolute bottom-6 right-6;
 }
 
 .error {
-  @apply m-0 rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive;
+  @apply mx-4 mb-4 mt-0 rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive;
 }
 
-.success {
-  @apply flex min-h-[270px] flex-col items-center justify-center px-8 text-center;
+.footer {
+  @apply flex w-full items-center justify-between gap-4;
 }
 
-.success svg {
-  @apply mb-3 text-primary;
-}
-
-.success strong {
-  @apply text-base font-semibold text-foreground;
-}
-
-.success span {
-  @apply mt-1.5 max-w-sm text-sm leading-6 text-muted-foreground;
+.footer > span {
+  @apply text-xs text-muted-foreground;
 }

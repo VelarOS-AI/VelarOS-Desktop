@@ -5,8 +5,14 @@ import type {
   CloudFeedbackSubmission,
   CloudGoogleDesktopSession,
   CloudGoogleDesktopStart,
+  CloudModelBillingQuery,
+  CloudModelBillingSummary,
   CloudPasswordSession,
   CloudRedeemCodeResult,
+  CloudSoftwareFeatureAccessSnapshot,
+  CloudSupportChatRequest,
+  CloudSupportChatResponse,
+  ModelPricingCatalog,
 } from '@velaros/core/types'
 import { TimerScope } from '@velaros/core/utils/TimerScope'
 
@@ -14,6 +20,7 @@ import type { HttpClient } from '../storage/core/HttpClient'
 
 const RefreshBeforeExpiryMs = 60_000
 const GoogleSignInWaitMaxMs = 3 * 60_000
+const ModelPricingClientCacheMs = 15 * 60_000
 
 interface CloudAccountSessionStore {
   load(): Promise<Nullable<CloudPasswordSession>>
@@ -28,19 +35,30 @@ export class CloudAccountService {
   readonly #http: CloudAccountHttpClient
   readonly #tokens: CloudAccountSessionStore
   readonly #openExternal: (url: string) => Promise<void>
+  readonly #fetch: typeof fetch
+  readonly #onFeatureAccess: (features: Nullable<CloudSoftwareFeatureAccessSnapshot>) => void
   #session: Nullable<CloudPasswordSession> = null
   #googleSignIn: Nullable<Promise<CloudAccountSnapshot>> = null
+  #modelPricingCache: Nullable<{
+    catalog: ModelPricingCatalog
+    expiresAt: number
+  }> = null
 
   constructor(
     baseUrl: string,
     http: CloudAccountHttpClient,
     tokens: CloudAccountSessionStore,
-    openExternal: (url: string) => Promise<void>
+    openExternal: (url: string) => Promise<void>,
+    fetchImpl: typeof fetch = fetch,
+    onFeatureAccess: (features: Nullable<CloudSoftwareFeatureAccessSnapshot>) => void = () =>
+      undefined
   ) {
     this.#baseUrl = baseUrl.trim().replace(/\/$/, '')
     this.#http = http
     this.#tokens = tokens
     this.#openExternal = openExternal
+    this.#fetch = fetchImpl
+    this.#onFeatureAccess = onFeatureAccess
   }
 
   public async signIn(email: string, password: string): Promise<CloudAccountSnapshot> {
@@ -58,6 +76,7 @@ export class CloudAccountService {
 
   public async signOut(): Promise<void> {
     this.#session = null
+    this.#onFeatureAccess(null)
     await this.#tokens.clear()
   }
 
@@ -71,11 +90,55 @@ export class CloudAccountService {
   }
 
   public async getSnapshot(): Promise<CloudAccountSnapshot> {
-    return this.#authorizedJson<CloudAccountSnapshot>('/v1/account/usage')
+    try {
+      const snapshot = await this.#authorizedJson<CloudAccountSnapshot>('/v1/account/usage')
+      this.#onFeatureAccess(snapshot.features)
+      return snapshot
+    } catch (error) {
+      this.#onFeatureAccess(null)
+      throw error
+    }
   }
 
   public async getBenefits(): Promise<CloudAccountBenefitsSnapshot> {
     return this.#authorizedJson<CloudAccountBenefitsSnapshot>('/v1/account/benefits')
+  }
+
+  public async getModelPricing(): Promise<ModelPricingCatalog> {
+    this.#requireConfigured()
+    if (this.#modelPricingCache && this.#modelPricingCache.expiresAt > Date.now())
+      return this.#modelPricingCache.catalog
+
+    try {
+      const catalog = await this.#http.requestJson<ModelPricingCatalog>({
+        url: `${this.#baseUrl}/v1/model-pricing`,
+        method: 'GET',
+        errorContext: 'VelarOS 模型价格目录',
+      })
+      const serverExpiry = Date.parse(catalog.expiresAt)
+      this.#modelPricingCache = {
+        catalog,
+        expiresAt: Math.min(
+          Number.isFinite(serverExpiry) ? serverExpiry : Number.POSITIVE_INFINITY,
+          Date.now() + ModelPricingClientCacheMs
+        ),
+      }
+      return catalog
+    } catch (error) {
+      if (this.#modelPricingCache) return this.#modelPricingCache.catalog
+      throw error
+    }
+  }
+
+  public async getModelBilling(
+    query: CloudModelBillingQuery = {}
+  ): Promise<CloudModelBillingSummary> {
+    const search = new URLSearchParams()
+    if (query.provider) search.set('provider', query.provider)
+    if (query.cursor) search.set('cursor', query.cursor)
+    if (query.limit) search.set('limit', String(query.limit))
+    const suffix = search.size > 0 ? `?${search.toString()}` : ''
+    return this.#authorizedJson<CloudModelBillingSummary>(`/v1/model/billing${suffix}`)
   }
 
   public async redeemCode(code: string): Promise<CloudRedeemCodeResult> {
@@ -103,6 +166,57 @@ export class CloudAccountService {
       throw new AppError('NETWORK', `反馈提交失败：${response.status}`)
     }
     return (await response.json()) as { id: string }
+  }
+
+  public async askSupport(input: CloudSupportChatRequest): Promise<CloudSupportChatResponse> {
+    return this.#authorizedJson<CloudSupportChatResponse>('/v1/support/chat', {
+      method: 'POST',
+      body: input,
+    })
+  }
+
+  public getPluginArtifactBaseUrl(): string {
+    this.#requireConfigured()
+    return `${this.#baseUrl}/v1/plugins/`
+  }
+
+  public getManagedModelBaseUrl(): string {
+    this.#requireConfigured()
+    return `${this.#baseUrl}/v1/model`
+  }
+
+  public async fetchManagedModel(
+    input: string | URL | Request,
+    init?: RequestInit
+  ): Promise<Response> {
+    const target = new URL(input instanceof Request ? input.url : input.toString())
+    const modelBase = new URL(`${this.getManagedModelBaseUrl()}/`)
+    if (target.origin !== modelBase.origin || !target.pathname.startsWith(modelBase.pathname)) {
+      throw new AppError('SECURITY', 'Velar 模型请求地址不受信任。')
+    }
+
+    const session = await this.#requireSession()
+    const headers = new Headers(input instanceof Request ? input.headers : undefined)
+    new Headers(init?.headers).forEach((value, key) => headers.set(key, value))
+    headers.set('Authorization', `Bearer ${session.accessToken}`)
+    if (!headers.has('Idempotency-Key')) headers.set('Idempotency-Key', crypto.randomUUID())
+    return this.#fetch(input, { ...init, headers })
+  }
+
+  public async fetchPluginResource(
+    input: string | URL | Request,
+    init?: RequestInit
+  ): Promise<Response> {
+    const target = new URL(input instanceof Request ? input.url : input.toString())
+    const pluginBase = new URL(this.getPluginArtifactBaseUrl())
+    if (target.origin !== pluginBase.origin || !target.pathname.startsWith(pluginBase.pathname)) {
+      throw new AppError('SECURITY', '插件下载地址不受信任。')
+    }
+
+    const session = await this.#requireSession()
+    const headers = new Headers(init?.headers)
+    headers.set('Authorization', `Bearer ${session.accessToken}`)
+    return this.#fetch(target, { ...init, headers })
   }
 
   async #authorizedJson<T>(

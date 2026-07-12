@@ -138,6 +138,7 @@ export function deriveFoldersFromSessions(
       updatedAt: session.updatedAt,
       memberSessionIds: [session.id],
       activeMemberSessionId: session.id,
+      lastChatMemberSessionId: session.kind === 'chat' ? session.id : '',
     })
   }
   return [...byId.values()]
@@ -185,6 +186,7 @@ export function restoreFoldersFromRegistry(
     updatedAt: entry.updatedAt,
     memberSessionIds: [...entry.memberSessionIds],
     activeMemberSessionId: entry.activeMemberSessionId,
+    lastChatMemberSessionId: entry.lastChatMemberSessionId ?? '',
   }))
   const sessionById = new Map(sessions.map((session) => [session.id, session]))
 
@@ -199,6 +201,12 @@ export function restoreFoldersFromRegistry(
         activeMemberSessionId: memberSessionIds.includes(folder.activeMemberSessionId)
           ? folder.activeMemberSessionId
           : memberSessionIds[0] ?? '',
+        lastChatMemberSessionId: memberSessionIds.some(
+          (memberId) =>
+            memberId === folder.lastChatMemberSessionId && sessionById.get(memberId)?.kind === 'chat'
+        )
+          ? folder.lastChatMemberSessionId
+          : memberSessionIds.find((memberId) => sessionById.get(memberId)?.kind === 'chat') ?? '',
       }
     })
 }
@@ -1479,15 +1487,54 @@ export function selectFolderMemberSession(state: ChatState, sessionId: string): 
   if (!session) return state
   const folder = state.folders.find((entry) => entry.id === session.folderId)
   if (!folder || isPresent(folder.archivedAt)) return state
+  const previousActiveSession = state.sessions.find(
+    (entry) => entry.id === folder.activeMemberSessionId
+  )
+  const lastChatMemberSessionId =
+    session.kind === 'chat'
+      ? session.id
+      : previousActiveSession?.kind === 'chat'
+        ? previousActiveSession.id
+        : folder.lastChatMemberSessionId
   return {
     ...state,
     ...getActiveFolderPatchForFolder(state, folder),
     folders: state.folders.map((folder) =>
       folder.id === session.folderId
-        ? { ...folder, activeMemberSessionId: sessionId, updatedAt: Date.now() }
+        ? {
+            ...folder,
+            activeMemberSessionId: sessionId,
+            lastChatMemberSessionId,
+            updatedAt: Date.now(),
+          }
         : folder
     ),
   }
+}
+
+/** 找到 folder 内应恢复的指定类型成员；普通对话优先使用进入记忆前保存的精确指针。 */
+export function resolveFolderMemberSessionIdForKind(
+  state: ChatState,
+  folderId: string,
+  kind: ChatSessionKind
+): string {
+  const folder = state.folders.find((entry) => entry.id === folderId)
+  if (!folder || isPresent(folder.archivedAt)) return ''
+
+  const preferredMemberId =
+    kind === 'chat' ? folder.lastChatMemberSessionId : folder.activeMemberSessionId
+  const preferredSession = state.sessions.find(
+    (session) =>
+      session.id === preferredMemberId && session.folderId === folder.id && session.kind === kind
+  )
+  if (preferredSession) return preferredSession.id
+
+  return (
+    folder.memberSessionIds.find((memberId) => {
+      const session = state.sessions.find((entry) => entry.id === memberId)
+      return session?.folderId === folder.id && session.kind === kind
+    }) ?? ''
+  )
 }
 
 export interface CreateFolderMemberSessionOptions {
@@ -1540,6 +1587,8 @@ export function createFolderMemberSession(
             ...entry,
             memberSessionIds: [...entry.memberSessionIds, session.id],
             activeMemberSessionId: session.id,
+            lastChatMemberSessionId:
+              session.kind === 'chat' ? session.id : entry.lastChatMemberSessionId,
             updatedAt: Date.now(),
           }
         : entry
@@ -1570,7 +1619,7 @@ export function selectOrCreateFolderMemoryMember(
     space: WorkspaceSpaceKind.System,
     title: dedupeFolderMemberTitle(state, folderId, title.trim() || 'Memory'),
   })
-  return {
+  const stateWithMemoryMember: ChatState = {
     ...state,
     sessions: [...state.sessions, session],
     ...getActiveFolderPatchForFolder(state, folder),
@@ -1579,12 +1628,12 @@ export function selectOrCreateFolderMemoryMember(
         ? {
             ...entry,
             memberSessionIds: [...entry.memberSessionIds, session.id],
-            activeMemberSessionId: session.id,
             updatedAt: Date.now(),
           }
         : entry
     ),
   }
+  return selectFolderMemberSession(stateWithMemoryMember, session.id)
 }
 
 /** 在某 folder 找同 space+target 的成员；有则选中，无则新建（forceNew 强制新建）。 */

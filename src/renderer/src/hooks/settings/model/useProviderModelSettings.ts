@@ -33,6 +33,7 @@ interface UseProviderModelSettingsOptions {
     patch: Partial<AgentProviderRuntimeConfig>
   ) => Promise<Result<void>>
   includeDebugProviders?: boolean
+  includeManagedProviders?: boolean
   t: Translate
 }
 
@@ -307,13 +308,17 @@ export function buildProviderSettingsOptions({
   presets,
   selectedProvider,
   includeDebugProviders,
+  includeManagedProviders = false,
 }: {
   presets: readonly ChatProviderPreset[]
   selectedProvider: ChatProviderId
   includeDebugProviders: boolean
+  includeManagedProviders?: boolean
 }): Array<{ value: ChatProviderId; label: string; description: string }> {
   const visiblePresets = presets.filter(
-    (preset) => !preset.debugOnly || includeDebugProviders || preset.id === selectedProvider
+    (preset) =>
+      (!preset.debugOnly || includeDebugProviders || preset.id === selectedProvider) &&
+      (!preset.managedByCloud || includeManagedProviders)
   )
   const orderedPresets = [
     ...visiblePresets.filter((preset) => !preset.debugOnly),
@@ -332,6 +337,7 @@ export function useProviderModelSettings({
   providerRuntimeConfigs,
   setProviderRuntimeConfig,
   includeDebugProviders = false,
+  includeManagedProviders = false,
   t,
 }: UseProviderModelSettingsOptions): UseProviderModelSettingsReturn {
   const [selectedProvider, setSelectedProvider] = useState<ChatProviderId>(initialProvider)
@@ -375,6 +381,7 @@ export function useProviderModelSettings({
     presets: ChatProviderPresets,
     selectedProvider,
     includeDebugProviders,
+    includeManagedProviders,
   })
 
   useEffect(() => {

@@ -32,6 +32,9 @@ export type {
 } from './ModelRequestTypes'
 export { OpenAICompatibleModelAdapter } from './OpenAICompatibleModelAdapter'
 export { OpenAIModelAdapter } from './OpenAIModelAdapter'
+export { velarCloudModelRuntime } from './VelarCloudModelRuntime'
+export type { VelarCloudModelRuntimeBinding } from './VelarCloudModelRuntime'
+export { VelarModelAdapter } from './VelarModelAdapter'
 export {
   applyPromptCacheCallOptions,
   applyPromptCacheProviderOptions,

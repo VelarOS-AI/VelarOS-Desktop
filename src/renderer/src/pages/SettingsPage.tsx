@@ -30,7 +30,10 @@ function SettingsPage({
 }: SettingsPageProps): ReactElement {
   const { t } = useI18n()
   const model = useSettingsPageModel({ requestedFocus, requestedKey, requestedTab })
-  const visibleTabDefinitions = getVisibleSettingsTabDefinitions(model.debugFeaturesEnabled)
+  const visibleTabDefinitions = getVisibleSettingsTabDefinitions(
+    model.debugFeaturesEnabled,
+    model.featureAccess
+  )
   const tabs = visibleTabDefinitions.map(({ value, labelKey }) => ({
     value,
     label: t(labelKey),

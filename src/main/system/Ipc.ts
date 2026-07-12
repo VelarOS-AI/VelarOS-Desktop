@@ -740,6 +740,7 @@ class SystemIpc extends IpcEndpoint {
           normalized.sessionId,
           normalized.branch,
           normalized.create,
+          normalized.startPoint,
           normalized.locale
         )
       }

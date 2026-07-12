@@ -81,7 +81,11 @@ import type {
   CloudAccountSignInRequest,
   CloudAccountSnapshot,
   CloudFeedbackSubmission,
+  CloudModelBillingQuery,
+  CloudModelBillingSummary,
   CloudRedeemCodeResult,
+  CloudSupportChatRequest,
+  CloudSupportChatResponse,
   CustomAgentMarketCatalog,
   CustomSubAgentDescriptor,
   ExecutionAbortSubAgentWorkerRequest,
@@ -117,6 +121,7 @@ import type {
   MemorySearchResult,
   MemoryUpsertInput,
   MicrophonePermissionStatus,
+  ModelPricingCatalog,
   ProviderModelCatalog,
   ScheduledTask,
   ScheduledTaskCreateInput,
@@ -355,6 +360,11 @@ export type IpcRequestContracts = {
   [IpcChannel.Account_SignOut]: IpcRequestContract<void, Result<void>>
   [IpcChannel.Account_GetSnapshot]: IpcRequestContract<void, Result<CloudAccountSnapshot>>
   [IpcChannel.Account_GetBenefits]: IpcRequestContract<void, Result<CloudAccountBenefitsSnapshot>>
+  [IpcChannel.Account_GetModelPricing]: IpcRequestContract<void, Result<ModelPricingCatalog>>
+  [IpcChannel.Account_GetModelBilling]: IpcRequestContract<
+    CloudModelBillingQuery,
+    Result<CloudModelBillingSummary>
+  >
   [IpcChannel.Account_RedeemCode]: IpcRequestContract<
     CloudAccountRedeemRequest,
     Result<CloudRedeemCodeResult>
@@ -362,6 +372,10 @@ export type IpcRequestContracts = {
   [IpcChannel.Account_SubmitFeedback]: IpcRequestContract<
     CloudFeedbackSubmission,
     Result<{ id: string }>
+  >
+  [IpcChannel.Account_AskSupport]: IpcRequestContract<
+    CloudSupportChatRequest,
+    Result<CloudSupportChatResponse>
   >
 
   [IpcChannel.Chat_Send]: IpcRequestContract<ChatSendRequest, void>

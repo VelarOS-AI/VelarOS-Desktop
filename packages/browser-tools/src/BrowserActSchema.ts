@@ -817,9 +817,10 @@ const browserActSchema = z
         description: 'wait_for_selector 是否要求匹配元素可见。',
       })
     ),
-    durationMs: z.number().int().positive().max(60000).optional().describe(
+    durationMs: z.number().transform((value) => Math.min(60000, Math.max(1, Math.round(value)))).optional().describe(
       parameterDescription({
         description: 'wait 动作额外等待的毫秒数。',
+        notes: ['上限 60000,超出自动钳制。'],
       })
     ),
     loadState: z.enum(['domcontentloaded', 'load', 'networkidle']).optional().describe(
@@ -827,9 +828,10 @@ const browserActSchema = z
         description: 'wait 动作要等待的页面加载状态。',
       })
     ),
-    timeoutMs: z.number().int().positive().max(60000).optional().describe(
+    timeoutMs: z.number().transform((value) => Math.min(60000, Math.max(1, Math.round(value)))).optional().describe(
       parameterDescription({
         description: 'wait_for_selector、wait_for_url、wait_for_function、wait_for_text 或 wait 动作最长等待毫秒数。',
+        notes: ['上限 60000,超出自动钳制。'],
       })
     ),
     width: z.number().int().min(320).max(3840).optional().describe(

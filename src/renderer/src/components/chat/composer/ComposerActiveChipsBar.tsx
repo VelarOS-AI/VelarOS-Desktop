@@ -33,6 +33,7 @@ import {
   type ComposerFunctionBarChipPlacement,
   type ComposerFunctionBarChipSlotId,
 } from './composerPrimaryPanelOrder'
+import { groupComposerTurnContextChips } from './composerTurnContextChipGroups'
 
 import styles from '@/styles/components/chat/composer/ChatInput.module.css'
 
@@ -228,20 +229,19 @@ function ComposerActiveChipsBarInner({
           )
         })
       case 'turn-context':
-        return (turnContextDeltas ?? []).map((delta) => (
+        return groupComposerTurnContextChips(turnContextDeltas ?? []).map((group) => (
           <ComposerActiveChip
-            key={`${slot}-${delta.id}`}
+            key={`${slot}-${group.id}`}
             className={resolveComposerFunctionBarChipClassName(slot)}
             chipDataPluginId="turn-context"
-            title={delta.summaryText}
-            label={delta.label}
+            title={group.title}
+            label={group.label}
             icon={<PulseIcon size={12} weight="bold" />}
             disabled={disabled}
-            onRemove={optionalWhenLazy(
-              onDismissTurnContextDelta,
-              () => () => onDismissTurnContextDelta!(delta.id)
-            )}
-            removeAriaLabel={delta.label}
+            onRemove={optionalWhenLazy(onDismissTurnContextDelta, () => () => {
+              for (const delta of group.deltas) onDismissTurnContextDelta!(delta.id)
+            })}
+            removeAriaLabel={group.label}
           />
         ))
       case 'plugins':

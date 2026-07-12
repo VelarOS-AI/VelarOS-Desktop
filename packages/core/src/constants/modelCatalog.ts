@@ -25,6 +25,7 @@ export const AirJellyModelLabels = {
 } as const satisfies Record<AirJellyModelSelectionId, string>
 export const OpenRouterAutoModelId = 'openrouter/auto'
 export const OpenRouterFreeModelId = 'openrouter/free'
+export const VelarAutoModelId = 'velar/auto'
 
 export function isAirJellyModelTierId(value: unknown): value is AirJellyModelTierId {
   return AirJellyModelTierIds.includes(value as AirJellyModelTierId)
@@ -47,6 +48,7 @@ export function isDirectOpenAICompatibleProvider(providerId: ChatProviderId): bo
 }
 
 export const CustomModelProviderIds = [
+  'velar',
   'openrouter',
   'openai',
   'anthropic',
@@ -168,6 +170,15 @@ const AirJellySharedProviderCatalog = {
     id,
     contextWindow: AirJellyAutoFallbackContextWindow,
   })),
+} satisfies SharedProviderCatalog
+
+const VelarSharedProviderCatalog = {
+  provider: 'velar',
+  defaultModel: VelarAutoModelId,
+  models: [
+    { id: VelarAutoModelId, contextWindow: 200_000 },
+    { id: 'velar/embedding', contextWindow: 8_192 },
+  ],
 } satisfies SharedProviderCatalog
 
 const CustomProviderCatalog = {
@@ -380,6 +391,7 @@ const sharedProviderCatalogs = [
   LmStudioProviderCatalog,
   OpenAICompatibleGatewayProviderCatalog,
   CustomProviderCatalog,
+  VelarSharedProviderCatalog,
   AirJellySharedProviderCatalog,
 ] as const satisfies readonly SharedProviderCatalog[]
 
@@ -887,7 +899,10 @@ function resolveKnownModelContextWindow(model: string): Nullable<number> {
   return null
 }
 
-function buildAirJellyModelLookupCandidates(model: string, provider?: LooseOptional<string>): string[] {
+function buildAirJellyModelLookupCandidates(
+  model: string,
+  provider?: LooseOptional<string>
+): string[] {
   const candidates: string[] = []
   const seen = new Set<string>()
   const normalizedProvider = provider?.trim().toLowerCase() ?? ''
@@ -907,7 +922,7 @@ function buildAirJellyModelLookupCandidates(model: string, provider?: LooseOptio
 function normalizeAirJellyBedrockAnthropicModel(candidate: string): Nullable<string> {
   const normalized = candidate.trim().toLowerCase()
   const match = /^(?:global|us|eu|apac)\.anthropic\.(.+)$/u.exec(normalized)
-  return (toNullable(match?.[1]))
+  return toNullable(match?.[1])
 }
 
 function resolveAirJellySpecificModelContextWindow(
@@ -929,7 +944,10 @@ function resolveAirJellySpecificModelContextWindow(
   return null
 }
 
-export function resolveAirJellyAutoContextWindow(model: string, provider?: LooseOptional<string>): number {
+export function resolveAirJellyAutoContextWindow(
+  model: string,
+  provider?: LooseOptional<string>
+): number {
   return (
     resolveAirJellySpecificModelContextWindow(model, provider) ??
     resolveOpenRouterCompatibleModelContextWindow(model, provider) ??
@@ -970,12 +988,14 @@ export function resolveProviderModelSelection(
   const requestedModel = currentModel?.trim() ?? ''
   const suggestions = getVisibleProviderModels(providerId, getSharedProviderModels(providerId))
 
-  if (CustomModelProviderIds.includes(providerId) && !requestedModel.isBlank) return {
+  if (CustomModelProviderIds.includes(providerId) && !requestedModel.isBlank)
+    return {
       model: requestedModel,
       didFallback: false,
     }
 
-  if (!requestedModel.isBlank && suggestions.includes(requestedModel)) return {
+  if (!requestedModel.isBlank && suggestions.includes(requestedModel))
+    return {
       model: requestedModel,
       didFallback: false,
     }

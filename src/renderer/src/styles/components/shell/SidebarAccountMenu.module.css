@@ -75,8 +75,17 @@
 }
 
 .menu button:hover,
-.menu button:focus-visible {
+.menu button:focus-visible,
+.menu button[data-active='true'] {
   @apply bg-muted;
+}
+
+.menu button[data-active='true'] {
+  @apply font-medium;
+}
+
+.menu button[data-active='true'] svg {
+  @apply text-foreground;
 }
 
 .menu button svg {

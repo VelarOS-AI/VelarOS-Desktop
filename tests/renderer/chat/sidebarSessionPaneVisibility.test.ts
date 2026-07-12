@@ -2,6 +2,7 @@ import { describe, expect, test } from 'bun:test'
 
 import {
   isSidebarSessionFolderGroupVisibleInGlobalPane,
+  resolveSidebarSessionPane,
   type SidebarSessionFolderGroupVisibilityCandidate,
 } from '../../../src/renderer/src/utils/app/sidebarSessionPane.utils'
 
@@ -18,6 +19,38 @@ function group(
 }
 
 describe('sidebar session pane visibility', () => {
+  test('keeps chat sessions visible on pages without their own session kind', () => {
+    const chatSession = { kind: 'chat' as const, id: 'chat-session' }
+
+    expect(
+      resolveSidebarSessionPane({
+        activePageDefinition: {},
+        pageGateContext: { debugFeaturesEnabled: false },
+        sessions: [chatSession],
+      })
+    ).toEqual({
+      visible: true,
+      mode: 'chat',
+      sessions: [chatSession],
+    })
+  })
+
+  test('keeps using the current page session kind when one is declared', () => {
+    const chatSession = { kind: 'chat' as const, id: 'chat-session' }
+
+    expect(
+      resolveSidebarSessionPane({
+        activePageDefinition: { sessionKind: 'chat' },
+        pageGateContext: { debugFeaturesEnabled: false },
+        sessions: [chatSession],
+      })
+    ).toEqual({
+      visible: true,
+      mode: 'chat',
+      sessions: [chatSession],
+    })
+  })
+
   test('hides scoped workbench folders from the global chat sidebar', () => {
     expect(
       isSidebarSessionFolderGroupVisibleInGlobalPane(

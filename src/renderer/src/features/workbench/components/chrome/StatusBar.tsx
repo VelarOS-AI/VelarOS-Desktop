@@ -20,6 +20,7 @@ interface StatusBarProps {
   isSavingFile: boolean
   openFileCount: number
   commandStatusLabel: string
+  isIndexingProject: boolean
   projectAiIndexStatus: Nullable<WorkbenchProjectAiIndexStatus>
   projectAiIndexSkipped: boolean
   onOpenProjectAiIndexDetails?: () => void
@@ -33,6 +34,7 @@ export function StatusBar({
   isSavingFile,
   openFileCount,
   commandStatusLabel,
+  isIndexingProject,
   projectAiIndexStatus,
   projectAiIndexSkipped,
   onOpenProjectAiIndexDetails,
@@ -91,6 +93,16 @@ export function StatusBar({
       <Text truncate tone="caption" className={styles.statusBarItem}>
         {commandStatusLabel}
       </Text>
+      {isIndexingProject && (
+        <span className={styles.statusIndexProgress} role="status" aria-live="polite">
+          <Text truncate tone="caption">
+            {t('workbench.contextIndexing')}
+          </Text>
+          <span className={styles.statusIndexProgressTrack} aria-hidden="true">
+            <span className={styles.statusIndexProgressIndicator} />
+          </span>
+        </span>
+      )}
       {aiIndexLabel && onOpenProjectAiIndexDetails ? (
         <button
           type="button"
@@ -102,15 +114,17 @@ export function StatusBar({
             {aiIndexLabel}
           </Text>
         </button>
-      ) : !!aiIndexLabel && (
-        <Text
-          truncate
-          tone="caption"
-          className={styles.statusBarItem}
-          title={getProjectAiIndexTitle(projectAiIndexStatus)}
-        >
-          {aiIndexLabel}
-        </Text>
+      ) : (
+        !!aiIndexLabel && (
+          <Text
+            truncate
+            tone="caption"
+            className={styles.statusBarItem}
+            title={getProjectAiIndexTitle(projectAiIndexStatus)}
+          >
+            {aiIndexLabel}
+          </Text>
+        )
       )}
     </footer>
   )
@@ -126,8 +140,8 @@ function getProjectAiIndexLabel(
   switch (status.status) {
     case 'indexing': {
       return t(projectAiIndexPhaseKey(status.phase), {
-      count: status.indexedFiles,
-    })
+        count: status.indexedFiles,
+      })
     }
     case 'ready': {
       return t('workbench.aiIndexReady')
@@ -141,7 +155,9 @@ function getProjectAiIndexLabel(
   }
 }
 
-function getProjectAiIndexTitle(status: LooseOptional<WorkbenchProjectAiIndexStatus>): string | undefined {
+function getProjectAiIndexTitle(
+  status: LooseOptional<WorkbenchProjectAiIndexStatus>
+): string | undefined {
   return (status?.error ?? status?.memoryId) as string
 }
 

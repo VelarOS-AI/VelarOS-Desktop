@@ -14,6 +14,10 @@ function createDefaultAuxiliaryModelConfigs(): SystemConfig['auxiliaryModels'] {
       provider: 'chat-config',
       model: '',
     },
+    memoryPageChat: {
+      provider: 'chat-config',
+      model: '',
+    },
     memoryChatDraft: {
       provider: 'chat-config',
       model: '',

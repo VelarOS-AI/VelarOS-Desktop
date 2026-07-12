@@ -12,6 +12,7 @@ import { OpenAICompatibleModelAdapter } from './OpenAICompatibleModelAdapter'
 import { OpenAIModelAdapter } from './OpenAIModelAdapter'
 import { ProviderScriptModelAdapter } from './ProviderScriptRegistry'
 import { UserJsModelAdapter } from './UserJsModelAdapter'
+import { VelarModelAdapter } from './VelarModelAdapter'
 
 /**
  * 模型适配器注册表。
@@ -56,6 +57,7 @@ class ModelAdapterRegistry extends Singleton {
 
 /** 全局模型适配器注册表，顺序会影响 provider 匹配优先级。 */
 export const modelAdapterRegistry = new ModelAdapterRegistry([
+  new VelarModelAdapter(),
   new ProviderScriptModelAdapter(),
   new AnthropicModelAdapter(getModelProviderIdsByAdapterKind('anthropic-sdk')),
   new GoogleModelAdapter(getModelProviderIdsByAdapterKind('google-sdk')),

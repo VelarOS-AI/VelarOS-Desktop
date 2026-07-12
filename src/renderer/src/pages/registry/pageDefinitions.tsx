@@ -2,6 +2,7 @@ import { lazy, Suspense } from 'react'
 import {
   ArchiveIcon,
   ChartDonutIcon,
+  ChartLineUpIcon,
   ChatCircleTextIcon,
   CodeIcon,
   DatabaseIcon,
@@ -19,6 +20,7 @@ const LazyChatPage = lazy(() => import('../ChatPage'))
 const LazyWorkbenchPage = lazy(() => import('../WorkbenchPage'))
 const LazyMemoryPage = lazy(() => import('../MemoryPage'))
 const LazyAccountUsagePage = lazy(() => import('../AccountUsagePage'))
+const LazyTokenUsagePage = lazy(() => import('../TokenUsagePage'))
 const LazyArchivePage = lazy(() => import('../ArchivePage'))
 const LazySettingsPage = lazy(() => import('../SettingsPage'))
 
@@ -65,8 +67,8 @@ export const PageDefinitionList = [
     labelKey: 'common.memory',
     icon: DatabaseIcon,
     order: 20,
-    // 记忆不再是全局侧边栏入口——改由每个文件夹的记忆入口进入，页面按文件夹聚合。
-    showInSidebar: false,
+    // 全局记忆入口展示完整记忆库；文件夹里的记忆成员继续承载会话级视图。
+    showInSidebar: true,
     render: () => (
       <Suspense fallback={null}>
         <LazyMemoryPage />
@@ -105,6 +107,19 @@ export const PageDefinitionList = [
     render: () => (
       <Suspense fallback={null}>
         <LazyAccountUsagePage />
+      </Suspense>
+    ),
+  }),
+  definePage({
+    id: 'token-usage',
+    path: '/account/token-usage',
+    labelKey: 'account.tokenUsageTitle',
+    icon: ChartLineUpIcon,
+    order: 46,
+    showInSidebar: false,
+    render: () => (
+      <Suspense fallback={null}>
+        <LazyTokenUsagePage />
       </Suspense>
     ),
   }),

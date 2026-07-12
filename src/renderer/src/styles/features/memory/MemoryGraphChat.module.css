@@ -1,11 +1,11 @@
 @reference "../../../index.css";
 
 .chatRoot {
-  @apply absolute inset-x-4 bottom-4 z-20 mx-auto w-full max-w-2xl;
+  @apply absolute inset-x-4 bottom-4 z-20 mx-auto w-full max-w-3xl;
 }
 
 .chatIdleMark {
-  @apply pointer-events-none absolute -left-3 -top-2 z-10 flex size-12 items-center justify-center;
+  @apply pointer-events-none flex size-8 shrink-0 items-center justify-center;
 }
 
 .chatIdleMarkIcon {
@@ -70,7 +70,12 @@
 }
 
 .chatComposerRow {
-  @apply flex items-center gap-2.5;
+  @apply flex items-center gap-2 rounded-[22px] px-2 py-1.5 pl-3;
+  background: color-mix(in srgb, var(--semantic-surface-l1) 88%, transparent);
+  border-color: color-mix(in srgb, var(--semantic-border-primary) 58%, transparent);
+  box-shadow: 0 12px 32px rgba(15, 15, 15, 0.08);
+  -webkit-backdrop-filter: blur(24px) saturate(1.35);
+  backdrop-filter: blur(24px) saturate(1.35);
 }
 
 .chatOpenButton {
@@ -94,11 +99,11 @@
 }
 
 .chatInputSurface {
-  @apply min-w-0 flex-1 rounded-[20px] px-5 py-3.5;
+  @apply min-w-0 flex-1 px-2 py-2;
 }
 
 .chatTextarea {
-  @apply block max-h-40 w-full resize-none overflow-y-hidden bg-transparent text-[15px] leading-relaxed text-foreground outline-none;
+  @apply block max-h-40 w-full resize-none overflow-y-hidden bg-transparent text-[14px] leading-relaxed text-foreground outline-none;
 }
 
 .chatTextarea::placeholder {
@@ -110,7 +115,7 @@
 }
 
 .chatSendButton {
-  @apply relative flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-full transition-[opacity,box-shadow,transform] duration-300 disabled:cursor-not-allowed disabled:opacity-35;
+  @apply relative flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-xl transition-[opacity,box-shadow,transform] duration-300 disabled:cursor-not-allowed disabled:opacity-45;
   isolation: isolate;
 }
 
@@ -124,7 +129,8 @@
 
 .chatSendButtonSend {
   --memory-chat-send-accent: var(--memory-page-ui-accent, var(--primary, #111111));
-  color: var(--memory-chat-send-accent);
+  color: var(--primary-foreground);
+  background: var(--memory-chat-send-accent);
 }
 
 .chatSendButtonSend::before,

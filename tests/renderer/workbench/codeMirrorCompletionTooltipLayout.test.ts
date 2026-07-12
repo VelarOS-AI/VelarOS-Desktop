@@ -24,6 +24,7 @@ describe('workbench CodeMirror completion tooltip layout', () => {
     )
 
     expect(gutterStyles).toContain('margin-inline-end: 1px')
+    expect(gutterStyles).toContain('border-right: 1px solid var(--workbench-border)')
 
     // CodeMirror clips when cursorRight < roundedVisibleLeft - 0.1. The
     // Workbench gutter currently renders fractionally below its offsetWidth.

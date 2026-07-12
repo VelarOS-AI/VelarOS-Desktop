@@ -128,6 +128,13 @@ const PromptFeatureManifestDefinitions = [
     toolCategoryIds: [],
   },
   {
+    id: 'workbench-editor',
+    label: 'Workbench Editor Control',
+    labelKey: 'chat.composerWorkbenchEditorControl',
+    iconId: 'widget',
+    toolCategoryIds: [],
+  },
+  {
     id: 'widget',
     label: 'Widget',
     labelKey: 'chat.composerPluginWidget',

@@ -76,8 +76,11 @@ export const rendererIpc = {
       signOutCloudAccount: () => invokeIpc(IpcChannel.Account_SignOut),
       getCloudAccountSnapshot: () => invokeIpc(IpcChannel.Account_GetSnapshot),
       getCloudAccountBenefits: () => invokeIpc(IpcChannel.Account_GetBenefits),
+      getCloudModelPricing: () => invokeIpc(IpcChannel.Account_GetModelPricing),
+      getCloudModelBilling: (query?) => invokeIpc(IpcChannel.Account_GetModelBilling, query ?? {}),
       redeemCloudAccountCode: (code) => invokeIpc(IpcChannel.Account_RedeemCode, { code }),
       submitCloudAccountFeedback: (input) => invokeIpc(IpcChannel.Account_SubmitFeedback, input),
+      askCloudAccountSupport: (input) => invokeIpc(IpcChannel.Account_AskSupport, input),
     },
   },
   browser: {
@@ -209,7 +212,8 @@ export const rendererIpc = {
     hookBridgeReady: () => invokeIpc(IpcChannel.Chat_HookBridgeReady),
     onHookProvideGuidance: (listener) => onIpc(IpcChannel.Chat_HookProvideGuidance, listener),
     onHookCompactSession: (listener) => onIpc(IpcChannel.Chat_HookCompactSession, listener),
-    onHookResolveConfirmation: (listener) => onIpc(IpcChannel.Chat_HookResolveConfirmation, listener),
+    onHookResolveConfirmation: (listener) =>
+      onIpc(IpcChannel.Chat_HookResolveConfirmation, listener),
     onHookArmHandoff: (listener) => onIpc(IpcChannel.Chat_HookArmHandoff, listener),
     onHookResolveHandoff: (listener) => onIpc(IpcChannel.Chat_HookResolveHandoff, listener),
     getChatStreamSnapshots: (request?) => invokeIpc(IpcChannel.Chat_GetStreamSnapshots, request),
@@ -411,8 +415,7 @@ export const rendererIpc = {
     onWorkbenchTerminalOutput: (listener) => onIpc(IpcChannel.Workbench_TerminalOutput, listener),
     onWorkbenchProjectAiIndexStatusChanged: (listener) =>
       onIpc(IpcChannel.Workbench_ProjectAiIndexStatusChanged, listener),
-    onWorkbenchEditorCommand: (listener) =>
-      onIpc(IpcChannel.Workbench_EditorCommand, listener),
+    onWorkbenchEditorCommand: (listener) => onIpc(IpcChannel.Workbench_EditorCommand, listener),
     acknowledgeWorkbenchEditorCommand: (result) =>
       invokeIpc(IpcChannel.Workbench_AcknowledgeEditorCommand, result),
     indexWorkbenchProject: (request) => invokeIpc(IpcChannel.Workbench_IndexProject, request),

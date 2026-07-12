@@ -12,23 +12,29 @@ import type { AuxiliaryModelSettingsCardProps } from '@components/business/model
 import { useRendererPreferences, useSystemConfig } from '@hooks/app/provider/AppConfigProvider'
 import { useI18n } from '@/i18n'
 
-const AuxiliaryModelTaskOrder: AuxiliaryModelTaskId[] = [
-  'thinkingTranslation',
-  'gitCommitMessage',
+export const MemoryAuxiliaryModelTaskOrder: AuxiliaryModelTaskId[] = [
+  'memoryPageChat',
   'memoryChatDraft',
   'memoryCuration',
   'memoryRelevance',
+]
+
+export const GeneralAuxiliaryModelTaskOrder: AuxiliaryModelTaskId[] = [
+  'thinkingTranslation',
+  'gitCommitMessage',
   'subAgentGuidanceRelay',
   'sessionHandoffBrief',
 ]
 
 function createModelDrafts(configs: AuxiliaryModelConfigs): Record<AuxiliaryModelTaskId, string> {
   return Object.fromEntries(
-    AuxiliaryModelTaskOrder.map((taskId) => [taskId, configs[taskId].model])
+    Object.entries(configs).map(([taskId, config]) => [taskId, config.model])
   ) as Record<AuxiliaryModelTaskId, string>
 }
 
-export function useAuxiliaryModelSettings(): AuxiliaryModelSettingsCardProps {
+export function useAuxiliaryModelSettings(
+  taskOrder: readonly AuxiliaryModelTaskId[] = GeneralAuxiliaryModelTaskOrder
+): AuxiliaryModelSettingsCardProps {
   const { t } = useI18n()
   const { debugFeaturesEnabled } = useRendererPreferences()
   const { auxiliaryModels, setAuxiliaryModelConfig } = useSystemConfig().modelProvider
@@ -60,7 +66,7 @@ export function useAuxiliaryModelSettings(): AuxiliaryModelSettingsCardProps {
 
   return useMemo(
     (): AuxiliaryModelSettingsCardProps => ({
-      items: AuxiliaryModelTaskOrder.map((taskId) => {
+      items: taskOrder.map((taskId) => {
         const config = auxiliaryModels[taskId]
         const providerOptions = buildProviderOptions(config.provider)
         const optionValueSet = new Set(providerOptions.map((option) => option.value))
@@ -97,6 +103,6 @@ export function useAuxiliaryModelSettings(): AuxiliaryModelSettingsCardProps {
         }
       }),
     }),
-    [auxiliaryModels, buildProviderOptions, modelDrafts, setAuxiliaryModelConfig, t]
+    [auxiliaryModels, buildProviderOptions, modelDrafts, setAuxiliaryModelConfig, t, taskOrder]
   )
 }

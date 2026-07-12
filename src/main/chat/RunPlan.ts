@@ -16,7 +16,10 @@ import { resolveExecutionChatConfig } from '../model/ExecutionChatConfig'
 interface ResolveChatRunPlanInput {
   request: ChatSendRequest
   chatConfig: ChatConfig
-  systemConfig: Pick<SystemConfig, 'providerRuntimeConfigs' | 'advancedRuntime'>
+  systemConfig: Pick<
+    SystemConfig,
+    'providerRuntimeConfigs' | 'advancedRuntime' | 'auxiliaryModels'
+  >
 }
 
 interface ChatRunPlan {
@@ -31,14 +34,24 @@ function resolveChatRunPlan({
   chatConfig,
   systemConfig,
 }: ResolveChatRunPlanInput): ChatRunPlan {
-  const effectiveChatConfig = resolveExecutionChatConfig(chatConfig, systemConfig, {
-    provider: request.provider,
-    model: request.model,
-  })
   const surfaceProfile = AgentSurfaceRegistry.resolve({
     agentSurfaceId: request.agentSurfaceId,
     developerContext: request.developerContext,
   })
+  const memoryPageChatConfig = systemConfig.auxiliaryModels.memoryPageChat
+  const modelSelection =
+    surfaceProfile.id === 'memory-manager'
+      ? memoryPageChatConfig.provider === 'chat-config'
+        ? {}
+        : {
+            provider: memoryPageChatConfig.provider,
+            model: memoryPageChatConfig.model,
+          }
+      : {
+          provider: request.provider,
+          model: request.model,
+        }
+  const effectiveChatConfig = resolveExecutionChatConfig(chatConfig, systemConfig, modelSelection)
   const requestOptions = resolveChatSendRequestOptions(request)
   const resolvedRequestOptions: ResolvedChatSendRequestOptions = {
     ...requestOptions,

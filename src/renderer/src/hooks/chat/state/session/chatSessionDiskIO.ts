@@ -57,6 +57,7 @@ export function serializeFolderRegistry(state: ChatState): ChatFolderRegistrySna
       updatedAt: folder.updatedAt,
       memberSessionIds: [...folder.memberSessionIds],
       activeMemberSessionId: folder.activeMemberSessionId,
+      lastChatMemberSessionId: folder.lastChatMemberSessionId,
     })),
     updatedAt: Date.now(),
   }

@@ -29,6 +29,7 @@ import { useChatConfig } from '@hooks/chat/config/useChatConfig'
 import { useLatest, useMemoizedFn, useMonotonicAsyncRequest } from '@hooks/generic'
 import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
 import { rendererIpc } from '@/ipc'
+import { useCloudFeatureAccess } from '@/runtime/account/CloudAccountContext'
 
 import { readNotificationPermission } from './notificationPermission'
 
@@ -180,6 +181,7 @@ export interface UseSystemSettingsReturn {
       label: string
       hint: string
       value: boolean
+      disabled: boolean
       onChange: (value: boolean) => void
     }
     permissionConfirmationMode: {
@@ -363,6 +365,7 @@ export function useGitSettings(): UseGitSettingsReturn {
 }
 
 export function useSystemSettings(): UseSystemSettingsReturn {
+  const featureAccess = useCloudFeatureAccess()
   const { locale, setLocale, t, messageLatest } = useStableGlobalMessageTranslate()
   const {
     debugFeaturesEnabled,
@@ -574,6 +577,7 @@ export function useSystemSettings(): UseSystemSettingsReturn {
         label: t('settings.workspaceSandboxEnabledLabel'),
         hint: t('settings.workspaceSandboxEnabledHint'),
         value: advancedRuntime.workspaceSandboxEnabled,
+        disabled: !featureAccess.experimentalFeatures,
         onChange: (workspaceSandboxEnabled) => {
           updateAdvancedRuntimeConfig({ workspaceSandboxEnabled })
         },

@@ -48,6 +48,7 @@ export {
   MESSAGE_LOAD_CHUNK,
   moveSidebarFolderMember,
   reorderSidebarFolders,
+  resolveFolderMemberSessionIdForKind,
   restoreFoldersFromRegistry,
   restoreSessionFromDisk,
   rewindSessionWorkspaceContextBeforeMessage,

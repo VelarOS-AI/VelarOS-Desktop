@@ -4,6 +4,7 @@ import type {
   WorkbenchCreateEntryRequest,
   WorkbenchDeleteEntryRequest,
   WorkbenchDeleteEntryResult,
+  WorkbenchEditorCommandResult,
   WorkbenchEntryMutationResult,
   WorkbenchGetCodeGraphRequest,
   WorkbenchGetCodeGraphResult,
@@ -72,6 +73,7 @@ import { IpcEndpoint } from '../ipc/Base'
 import { typedIpc } from '../ipc/TypedIpc'
 import { languageGrammarInstaller } from '../resources/LanguageGrammarInstaller'
 
+import { workbenchEditorCommandBridge } from './workbench/EditorCommandBridge'
 import type { WorkbenchService } from './workbench/Service'
 
 /**
@@ -207,6 +209,14 @@ class WorkbenchIpc extends IpcEndpoint {
       IpcChannel.Workbench_DeleteEntry,
       (_event, request: WorkbenchDeleteEntryRequest): Promise<WorkbenchDeleteEntryResult> =>
         this.workbenchService.deleteEntry(request)
+    )
+
+    this.handleResult(
+      IpcChannel.Workbench_AcknowledgeEditorCommand,
+      (event, result: WorkbenchEditorCommandResult): Promise<void> => {
+        workbenchEditorCommandBridge.acknowledge(result, event.sender.id)
+        return Promise.resolve()
+      }
     )
 
     this.handleResult(

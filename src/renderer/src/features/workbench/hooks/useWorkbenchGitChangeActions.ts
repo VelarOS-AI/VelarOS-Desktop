@@ -71,7 +71,7 @@ export function useWorkbenchGitChangeActions({
 
     try {
       setPendingFileAction(actionId)
-      await Result.unwrap(
+      Result.unwrap(
         await rendererIpc.workspace.performWorkspaceGitFileAction(sessionId, item.path, action)
       )
       if (action === 'discard') {

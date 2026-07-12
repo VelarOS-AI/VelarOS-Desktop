@@ -52,6 +52,7 @@ export function WorkbenchChromeExample(): ReactElement {
           isSavingFile={false}
           openFileCount={4}
           commandStatusLabel="Shell ready"
+          isIndexingProject={false}
           projectAiIndexStatus={null}
           projectAiIndexSkipped={false}
         />

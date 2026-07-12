@@ -58,6 +58,7 @@ export interface ModelProviderConfigCardCopy {
 }
 
 export interface ModelProviderConfigCardControl {
+  managedByCloud?: boolean
   provider: {
     value: ChatProviderId
     options: Array<SelectOption<ChatProviderId>>
@@ -144,124 +145,131 @@ function ModelProviderConfigCardImpl({
         />
       </SettingsRow>
 
-      {adapter && (
+      {control.managedByCloud ? null : (
         <>
-          <SettingsRow title={copy.adapterProviderIdLabel} description={copy.adapterProviderIdHint}>
-            <Input
-              className={styles.selectControl}
-              size="sm"
-              value={adapter.providerId}
-              placeholder="my-provider"
-              onChange={(event) => adapter.onProviderIdChange(event.target.value)}
-            />
+          {adapter && (
+            <>
+              <SettingsRow
+                title={copy.adapterProviderIdLabel}
+                description={copy.adapterProviderIdHint}
+              >
+                <Input
+                  className={styles.selectControl}
+                  size="sm"
+                  value={adapter.providerId}
+                  placeholder="my-provider"
+                  onChange={(event) => adapter.onProviderIdChange(event.target.value)}
+                />
+              </SettingsRow>
+
+              <SettingsRow title={copy.adapterFileLabel} description={copy.adapterFileHint}>
+                <div className={styles.adapterFileRow}>
+                  <input
+                    id={fileInputId}
+                    ref={fileInputRef}
+                    type="file"
+                    accept=".js,.cjs,text/javascript,application/javascript"
+                    className={styles.hiddenInput}
+                    aria-label={copy.adapterUploadLabel}
+                    onChange={handleAdapterFileChange}
+                  />
+                  <Button variant="outline" size="sm" onClick={() => fileInputRef.current?.click()}>
+                    <UploadSimpleIcon size={16} />
+                    {copy.adapterUploadLabel}
+                  </Button>
+                  <Button variant="outline" size="sm" onClick={adapter.onDownloadTemplate}>
+                    <DownloadSimpleIcon size={16} />
+                    {copy.adapterDownloadTemplateLabel}
+                  </Button>
+                  <span className={styles.adapterFilename}>
+                    {adapter.filename || copy.adapterFileMissingLabel}
+                  </span>
+                </div>
+              </SettingsRow>
+            </>
+          )}
+
+          <SettingsRow title={copy.apiKeyLabel} description={apiKey.hint}>
+            <div className={cx('apiKeyRow', shouldShowApiKeyStatusIcon && 'apiKeyRowWithStatus')}>
+              <div className={cx('apiKeyInputWrap')}>
+                <Input
+                  className={cx('apiKeyInput', isApiKeyInvalid && 'controlInvalid')}
+                  size="sm"
+                  type="password"
+                  placeholder={copy.apiKeyLabel}
+                  value={apiKey.value}
+                  disabled={apiKey.disabled || apiKey.validationState?.status === 'valid'}
+                  onChange={(event) => {
+                    apiKey.onChange(event.target.value)
+                  }}
+                  onBlur={apiKey.onBlur}
+                />
+              </div>
+              {apiKeyValidationStatus === 'valid' && (
+                <span
+                  className={cx('apiKeyStatusOverlay', 'apiKeyStateSuccess')}
+                  role="img"
+                  aria-label={copy.validationValidLabel}
+                >
+                  <CheckCircleIcon
+                    className={cx('apiKeyStateIcon')}
+                    size={17}
+                    weight="fill"
+                    aria-hidden="true"
+                  />
+                </span>
+              )}
+              {apiKeyValidationStatus === 'invalid' && (
+                <span
+                  className={cx('apiKeyStatusOverlay', 'apiKeyStateError')}
+                  role="img"
+                  aria-label={copy.validationInvalidLabel}
+                >
+                  <XCircleIcon
+                    className={cx('apiKeyStateIcon')}
+                    size={17}
+                    weight="fill"
+                    aria-hidden="true"
+                  />
+                </span>
+              )}
+              <Button
+                size="sm"
+                variant={apiKey.validationState?.status === 'valid' ? 'outline' : 'secondary'}
+                disabled={apiKey.actionDisabled}
+                onClick={apiKey.onValidate}
+              >
+                {apiKey.actionLabel}
+              </Button>
+            </div>
           </SettingsRow>
 
-          <SettingsRow title={copy.adapterFileLabel} description={copy.adapterFileHint}>
-            <div className={styles.adapterFileRow}>
-              <input
-                id={fileInputId}
-                ref={fileInputRef}
-                type="file"
-                accept=".js,.cjs,text/javascript,application/javascript"
-                className={styles.hiddenInput}
-                aria-label={copy.adapterUploadLabel}
-                onChange={handleAdapterFileChange}
+          {baseURL.visible && (
+            <SettingsRow title={copy.baseUrlLabel} description={copy.baseUrlHint}>
+              <Input
+                className={styles.wideControl}
+                size="sm"
+                value={baseURL.value}
+                placeholder={copy.baseUrlLabel}
+                onChange={(event) => baseURL.onChange(event.target.value)}
               />
-              <Button variant="outline" size="sm" onClick={() => fileInputRef.current?.click()}>
-                <UploadSimpleIcon size={16} />
-                {copy.adapterUploadLabel}
-              </Button>
-              <Button variant="outline" size="sm" onClick={adapter.onDownloadTemplate}>
-                <DownloadSimpleIcon size={16} />
-                {copy.adapterDownloadTemplateLabel}
-              </Button>
-              <span className={styles.adapterFilename}>
-                {adapter.filename || copy.adapterFileMissingLabel}
-              </span>
-            </div>
+            </SettingsRow>
+          )}
+
+          <SettingsRow title={copy.modelLabel} description={copy.modelHint}>
+            <TextSelect
+              label={copy.modelLabel}
+              value={control.model.value}
+              options={control.model.options}
+              disabled={control.model.disabled}
+              loading={control.model.loading}
+              onOpen={control.model.onOpen}
+              onChange={control.model.onChange}
+              onCommit={control.model.onCommit}
+            />
           </SettingsRow>
         </>
       )}
-
-      <SettingsRow title={copy.apiKeyLabel} description={apiKey.hint}>
-        <div className={cx('apiKeyRow', shouldShowApiKeyStatusIcon && 'apiKeyRowWithStatus')}>
-          <div className={cx('apiKeyInputWrap')}>
-            <Input
-              className={cx('apiKeyInput', isApiKeyInvalid && 'controlInvalid')}
-              size="sm"
-              type="password"
-              placeholder={copy.apiKeyLabel}
-              value={apiKey.value}
-              disabled={apiKey.disabled || apiKey.validationState?.status === 'valid'}
-              onChange={(event) => {
-                apiKey.onChange(event.target.value)
-              }}
-              onBlur={apiKey.onBlur}
-            />
-          </div>
-          {apiKeyValidationStatus === 'valid' && (
-            <span
-              className={cx('apiKeyStatusOverlay', 'apiKeyStateSuccess')}
-              role="img"
-              aria-label={copy.validationValidLabel}
-            >
-              <CheckCircleIcon
-                className={cx('apiKeyStateIcon')}
-                size={17}
-                weight="fill"
-                aria-hidden="true"
-              />
-            </span>
-          )}
-          {apiKeyValidationStatus === 'invalid' && (
-            <span
-              className={cx('apiKeyStatusOverlay', 'apiKeyStateError')}
-              role="img"
-              aria-label={copy.validationInvalidLabel}
-            >
-              <XCircleIcon
-                className={cx('apiKeyStateIcon')}
-                size={17}
-                weight="fill"
-                aria-hidden="true"
-              />
-            </span>
-          )}
-          <Button
-            size="sm"
-            variant={apiKey.validationState?.status === 'valid' ? 'outline' : 'secondary'}
-            disabled={apiKey.actionDisabled}
-            onClick={apiKey.onValidate}
-          >
-            {apiKey.actionLabel}
-          </Button>
-        </div>
-      </SettingsRow>
-
-      {baseURL.visible && (
-        <SettingsRow title={copy.baseUrlLabel} description={copy.baseUrlHint}>
-          <Input
-            className={styles.wideControl}
-            size="sm"
-            value={baseURL.value}
-            placeholder={copy.baseUrlLabel}
-            onChange={(event) => baseURL.onChange(event.target.value)}
-          />
-        </SettingsRow>
-      )}
-
-      <SettingsRow title={copy.modelLabel} description={copy.modelHint}>
-        <TextSelect
-          label={copy.modelLabel}
-          value={control.model.value}
-          options={control.model.options}
-          disabled={control.model.disabled}
-          loading={control.model.loading}
-          onOpen={control.model.onOpen}
-          onChange={control.model.onChange}
-          onCommit={control.model.onCommit}
-        />
-      </SettingsRow>
     </SettingsCard>
   )
 }

@@ -42,6 +42,7 @@ export interface AppOpenFileHistoryWindowRequest {
 }
 
 export type ChatProviderId =
+  | 'velar'
   | 'openrouter'
   | 'openai'
   | 'anthropic'
@@ -65,6 +66,7 @@ export type AuxiliaryModelProviderTarget = 'chat-config' | ChatProviderId
 export type AuxiliaryModelTaskId =
   | 'thinkingTranslation'
   | 'gitCommitMessage'
+  | 'memoryPageChat'
   | 'memoryChatDraft'
   | 'memoryCuration'
   | 'memoryRelevance'
@@ -241,7 +243,11 @@ export interface SystemBrowserConfig {
 
 export type PermissionConfirmationMode = 'standard-open' | 'never-ask' | 'ask-every-time'
 export type ReasoningLanguagePreference = 'auto' | 'zh' | 'en'
-export type SystemNotificationSource = 'tool' | 'scheduled-task' | 'execution' | 'background-execution'
+export type SystemNotificationSource =
+  | 'tool'
+  | 'scheduled-task'
+  | 'execution'
+  | 'background-execution'
 export type SystemNotificationUrgency = 'normal' | 'attention'
 export type SystemNotificationPermissionStatus = 'granted' | 'denied' | 'unknown'
 /** 系统麦克风权限状态（语音输入所需）。对应 Electron getMediaAccessStatus('microphone')。 */
@@ -1442,10 +1448,7 @@ export interface BrowserDragEndpointResult {
   point: Nullable<{ x: number; y: number }>
 }
 
-export type BrowserDragFailureReason =
-  | 'source-not-found'
-  | 'target-not-found'
-  | 'not-interactable'
+export type BrowserDragFailureReason = 'source-not-found' | 'target-not-found' | 'not-interactable'
 
 export interface BrowserDragResult {
   url: string
@@ -2065,6 +2068,7 @@ export interface SystemWorkspaceGitFileAtCommitRequest extends SystemSessionRequ
 export interface SystemWorkspaceGitSwitchBranchRequest extends SystemSessionRequest {
   branch: string
   create?: boolean
+  startPoint?: string
   locale?: AppLocale
 }
 

@@ -3,21 +3,17 @@ import type { GraphNode } from './types'
 
 export function nodeLabelFontSize(node: GraphNode, sizeFactor: number): number {
   const r = nodeRadius(node) * sizeFactor
-  return Math.max(8, Math.min(14, 6.5 + r * 0.32))
+  return Math.max(10, Math.min(12.5, 9.25 + r * 0.42))
 }
 
 export function nodeLabelMaxWidth(node: GraphNode, sizeFactor: number): number {
   const r = nodeRadius(node) * sizeFactor
-  return Math.max(52, Math.min(240, r * 6.2))
+  return Math.max(92, Math.min(170, 72 + r * 12))
 }
 
 export function nodeLabelMaxLines(node: GraphNode): number {
   const r = nodeRadius(node)
-  if (r >= 26) return 6
-  if (r >= 20) return 5
-  if (r >= 14) return 4
-  if (r >= 10) return 3
-  return 2
+  return r >= 6.5 ? 2 : 1
 }
 
 function estimateCharWidth(char: string, fontSize: number): number {

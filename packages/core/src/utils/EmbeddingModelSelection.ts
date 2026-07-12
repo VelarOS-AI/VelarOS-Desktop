@@ -11,6 +11,7 @@ const EmbeddingAdapterKinds = new Set([
 export const AirJellyDefaultEmbeddingModelId = 'airjelly/default-embedding'
 
 const DefaultEmbeddingModelsByProvider: Partial<Record<ChatProviderId, string>> = {
+  velar: 'velar/embedding',
   airjelly: AirJellyDefaultEmbeddingModelId,
   openai: 'text-embedding-3-large',
   openrouter: 'openai/text-embedding-3-large',

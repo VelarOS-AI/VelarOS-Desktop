@@ -1,14 +1,18 @@
 import {
+  createContext,
   type CSSProperties,
   type KeyboardEvent,
+  memo,
   type MouseEvent,
   type ReactElement,
+  useContext,
   useEffect,
   useRef,
 } from 'react'
 import { CaretDownIcon, CaretRightIcon, FolderIcon, FolderOpenIcon } from '@phosphor-icons/react'
 import type { NodeRendererProps } from 'react-arborist'
 
+import { AppError } from '@velaros/core/error'
 import type { WorkbenchDirectoryEntry } from '@velaros/core/types'
 import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
 import { FileTypeIcon } from '@velaros/ui/primitives/display/FileTypeIcon'
@@ -50,27 +54,28 @@ function arboristTreeRowOuterStyle(
   }
 }
 
-export interface FileTreeRowExtraProps {
-  expandedPaths: Set<string>
+export interface FileTreeRowRuntime {
   gitDecorations: WorkbenchGitDecorationMap
   isMutatingTree: boolean
   onContextMenuEntry: (entry: WorkbenchDirectoryEntry, event: MouseEvent) => void
 }
 
-export function FileTreeRow({
-  expandedPaths,
-  gitDecorations,
-  isMutatingTree,
+export const FileTreeRowRuntimeContext = createContext<Nullable<FileTreeRowRuntime>>(null)
+
+export const FileTreeRow = memo(function FileTreeRow({
   node,
-  onContextMenuEntry,
   style,
   dragHandle,
-}: NodeRendererProps<FileTreeNodeData> & FileTreeRowExtraProps): ReactElement {
+}: NodeRendererProps<FileTreeNodeData>): ReactElement {
+  const runtime = useContext(FileTreeRowRuntimeContext)
+  if (!runtime) throw new AppError('INVARIANT', '文件树行缺少运行时上下文')
+
+  const { gitDecorations, isMutatingTree, onContextMenuEntry } = runtime
   const inputRef = useRef<HTMLInputElement>(null)
   const entry = node.data.entry
   const canExpandDirectory = entry.type === 'directory' && entry.hasChildren
   const showExpandDisclosure = canExpandDirectory && !isWorkbenchTreeRoot(entry)
-  const expanded = canExpandDirectory && expandedPaths.has(entry.path)
+  const expanded = canExpandDirectory && node.isOpen
   const gitDecoration = gitDecorations.get(entry.path)
   const isGitIgnored = !!entry.gitIgnored
   const fileKind =
@@ -136,8 +141,8 @@ export function FileTreeRow({
             >
               {expanded ? <CaretDownIcon size={13} /> : <CaretRightIcon size={13} />}
             </IconButton>
-          ) : !isWorkbenchTreeRoot(entry) && (
-            <span className={styles.treeSpacer} />
+          ) : (
+            !isWorkbenchTreeRoot(entry) && <span className={styles.treeSpacer} />
           )}
           <span className={styles.treeFolderIcon}>
             {expanded ? (
@@ -174,4 +179,4 @@ export function FileTreeRow({
       )}
     </div>
   )
-}
+})

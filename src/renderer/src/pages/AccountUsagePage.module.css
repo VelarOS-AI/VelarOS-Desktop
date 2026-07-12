@@ -43,6 +43,10 @@
   @apply m-0 text-sm font-semibold text-foreground;
 }
 
+.sectionDescription {
+  @apply mt-1 mb-0 max-w-xl text-xs leading-relaxed text-muted-foreground;
+}
+
 .sectionHeader button {
   @apply h-auto p-0 text-xs;
 }
@@ -83,6 +87,87 @@
   @apply mt-2 block text-xs text-muted-foreground;
 }
 
+.billingMetrics {
+  @apply mt-4 grid grid-cols-4 overflow-hidden rounded-xl border border-border bg-card;
+}
+
+.billingMetrics > div {
+  @apply flex min-w-0 flex-col gap-1 border-r border-border px-4 py-3.5 last:border-r-0;
+}
+
+.billingMetrics span {
+  @apply text-xs text-muted-foreground;
+}
+
+.billingMetrics strong {
+  @apply truncate text-lg font-semibold tracking-tight text-foreground;
+}
+
+.billingDisclosure {
+  @apply mt-3 flex items-start gap-2 rounded-lg bg-muted/55 px-3 py-2.5 text-xs text-muted-foreground;
+}
+
+.billingDisclosure svg {
+  @apply mt-0.5 shrink-0;
+}
+
+.billingDisclosure p {
+  @apply m-0 leading-relaxed;
+}
+
+.usageHeader {
+  @apply mt-6 mb-2.5 flex items-center justify-between gap-4;
+}
+
+.usageHeader > strong {
+  @apply text-sm font-semibold text-foreground;
+}
+
+.usageHeader label {
+  @apply flex items-center gap-2 text-xs text-muted-foreground;
+}
+
+.usageHeader select {
+  @apply h-8 rounded-lg border border-border bg-background px-2.5 text-xs text-foreground outline-none;
+}
+
+.usageTableWrap {
+  @apply relative overflow-hidden rounded-xl border border-border;
+}
+
+.usageTable {
+  @apply w-full border-collapse text-left text-xs;
+}
+
+.usageTable th {
+  @apply whitespace-nowrap border-b border-border bg-muted/40 px-3 py-2.5 font-medium text-muted-foreground;
+}
+
+.usageTable td {
+  @apply border-b border-border/70 px-3 py-3 align-top text-foreground last:text-right;
+}
+
+.usageTable tr:last-child td {
+  @apply border-b-0;
+}
+
+.usageTable td span {
+  @apply mt-0.5 block whitespace-nowrap text-[11px] text-muted-foreground;
+}
+
+.usageTable td strong {
+  @apply font-medium text-foreground;
+}
+
+.emptyUsage {
+  @apply py-8 text-muted-foreground;
+  text-align: center !important;
+}
+
+.billingLoading {
+  @apply absolute inset-0 flex items-center justify-center bg-background/80 text-xs text-muted-foreground backdrop-blur-[1px];
+}
+
 .notice {
   @apply flex items-start justify-between gap-4 text-xs text-muted-foreground;
 }
@@ -114,5 +199,25 @@
 
   .notice {
     @apply flex-col items-start;
+  }
+
+  .billingMetrics {
+    @apply grid-cols-2;
+  }
+
+  .billingMetrics > div:nth-child(2) {
+    @apply border-r-0;
+  }
+
+  .billingMetrics > div:nth-child(-n + 2) {
+    @apply border-b border-border;
+  }
+
+  .usageTableWrap {
+    @apply overflow-x-auto;
+  }
+
+  .usageTable {
+    min-width: 760px;
   }
 }

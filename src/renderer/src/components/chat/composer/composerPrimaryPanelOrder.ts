@@ -12,6 +12,7 @@ export const COMPOSER_PRIMARY_PANEL_SLOT_ORDER = [
   'plan',
   'proposal',
   'html-artifact',
+  'workbench-editor',
   'goal',
   'plugins',
   'skills',

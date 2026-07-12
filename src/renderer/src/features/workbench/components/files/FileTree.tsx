@@ -5,13 +5,17 @@ import {
   useEffect,
   useMemo,
   useRef,
+  useState,
 } from 'react'
-import type { NodeRendererProps, TreeApi } from 'react-arborist'
+import type { NodeApi, NodeRendererProps, TreeApi } from 'react-arborist'
 import { Tree } from 'react-arborist'
 
 import type { WorkbenchDirectoryEntry } from '@velaros/core/types'
 
-import { FileTreeRow } from '@/features/workbench/components/files/FileTreeRow'
+import {
+  FileTreeRow,
+  FileTreeRowRuntimeContext,
+} from '@/features/workbench/components/files/FileTreeRow'
 import { useFileTreeActions } from '@/features/workbench/hooks/useFileTreeActions'
 import {
   buildTreeNodes,
@@ -59,6 +63,19 @@ interface FileTreeProps {
   ) => Promise<void>
 }
 
+function renderFileTreeNode(props: NodeRendererProps<FileTreeNodeData>): ReactElement {
+  return <FileTreeRow {...props} />
+}
+
+function matchFileTreeSearch(node: NodeApi<FileTreeNodeData>, normalizedTerm: string): boolean {
+  if (normalizedTerm.isBlank) return true
+
+  return (
+    node.data.name.toLowerCase().includes(normalizedTerm) ||
+    node.data.entry.path.toLowerCase().includes(normalizedTerm)
+  )
+}
+
 export function FileTree({
   entries,
   selectedPath,
@@ -80,6 +97,7 @@ export function FileTree({
   const treeRef = useRef<FileTreeApi>(null)
   const selectionOriginRef = useRef<'tree'>(null)
   const syncingOpenStateRef = useRef(false)
+  const openStateChangedInTreeRef = useRef(false)
 
   const {
     setTreeShell,
@@ -110,11 +128,48 @@ export function FileTree({
   })
 
   const treeData = useMemo(() => buildTreeNodes(entries, childrenByPath), [childrenByPath, entries])
-  const initialOpenState = useMemo(() => createOpenState(expandedPaths), [expandedPaths])
+  const [initialOpenState] = useState(() => createOpenState(expandedPaths))
+  const normalizedSearchTerm = useMemo(() => searchTerm.trim().toLowerCase(), [searchTerm])
+  // @arch-guard:suspend velaros/code-style/prefer-meaningful-use-memo 理由：Context value 的引用稳定性用于阻止文件选择时刷新全部可见树行。
+  const rowRuntime = useMemo(
+    () => ({ gitDecorations, isMutatingTree, onContextMenuEntry: handleTreeContextMenuEntry }),
+    [gitDecorations, handleTreeContextMenuEntry, isMutatingTree]
+  )
+  const disableTreeEntryMutation = useCallback(
+    (data: FileTreeNodeData) => isMutatingTree || data.entry.path === ROOT_PATH,
+    [isMutatingTree]
+  )
+  const disableTreeDrop = useCallback(
+    ({
+      parentNode,
+      dragNodes,
+    }: {
+      parentNode: NodeApi<FileTreeNodeData>
+      dragNodes: Array<NodeApi<FileTreeNodeData>>
+    }): boolean => {
+      if (isMutatingTree || !parentNode || parentNode.data.entry.type !== 'directory') return true
+
+      return dragNodes.some(
+        (dragNode) => parentNode.id === dragNode.id || parentNode.id.startsWith(`${dragNode.id}/`)
+      )
+    },
+    [isMutatingTree]
+  )
+  const handleTreeToggleFromTree = useCallback(
+    (id: string): void => {
+      if (!syncingOpenStateRef.current) openStateChangedInTreeRef.current = true
+      handleTreeToggle(id)
+    },
+    [handleTreeToggle]
+  )
 
   useEffect(() => {
     const tree = treeRef.current
     if (!tree) return
+    if (openStateChangedInTreeRef.current) {
+      openStateChangedInTreeRef.current = false
+      return
+    }
 
     syncingOpenStateRef.current = true
     try {
@@ -148,64 +203,38 @@ export function FileTree({
     tree.deselectAll()
   }, [selectedPath])
 
-  const renderTreeNode = useCallback(
-    (props: NodeRendererProps<FileTreeNodeData>) => (
-      <FileTreeRow
-        {...props}
-        expandedPaths={expandedPaths}
-        gitDecorations={gitDecorations}
-        isMutatingTree={isMutatingTree}
-        onContextMenuEntry={handleTreeContextMenuEntry}
-      />
-    ),
-    [expandedPaths, gitDecorations, handleTreeContextMenuEntry, isMutatingTree]
-  )
-
   return (
     <div ref={setTreeShell} className={styles.arboristTreeShell}>
-      <Tree<FileTreeNodeData>
-        ref={setTreeRef}
-        data={treeData}
-        idAccessor="id"
-        childrenAccessor="children"
-        rowHeight={ROW_HEIGHT}
-        overscanCount={18}
-        indent={TREE_INDENT}
-        width={treeSize.width}
-        height={treeSize.height}
-        initialOpenState={initialOpenState}
-        disableEdit={(data) => isMutatingTree || data.entry.path === ROOT_PATH}
-        disableDrag={(data) => isMutatingTree || data.entry.path === ROOT_PATH}
-        disableDrop={({ parentNode, dragNodes }) => {
-          if (isMutatingTree || !parentNode || parentNode.data.entry.type !== 'directory') return true
-
-          return dragNodes.some(
-            (dragNode) =>
-              parentNode.id === dragNode.id || parentNode.id.startsWith(`${dragNode.id}/`)
-          )
-        }}
-        searchTerm={searchTerm}
-        searchMatch={(node, term) => {
-          const normalizedTerm = term.trim().toLowerCase()
-          if (!normalizedTerm) return true
-
-          return (
-            node.data.name.toLowerCase().includes(normalizedTerm) ||
-            node.data.entry.path.toLowerCase().includes(normalizedTerm)
-          )
-        }}
-        onActivate={handleTreeActivate}
-        onSelect={handleTreeSelect}
-        onToggle={handleTreeToggle}
-        onCreate={handleTreeCreate}
-        onRename={handleTreeRename}
-        onDelete={handleTreeDelete}
-        onMove={handleTreeMove}
-        className={styles.arboristTreeList}
-        rowClassName={styles.arboristTreeVirtualRow}
-      >
-        {renderTreeNode}
-      </Tree>
+      <FileTreeRowRuntimeContext.Provider value={rowRuntime}>
+        <Tree<FileTreeNodeData>
+          ref={setTreeRef}
+          data={treeData}
+          idAccessor="id"
+          childrenAccessor="children"
+          rowHeight={ROW_HEIGHT}
+          overscanCount={18}
+          indent={TREE_INDENT}
+          width={treeSize.width}
+          height={treeSize.height}
+          initialOpenState={initialOpenState}
+          disableEdit={disableTreeEntryMutation}
+          disableDrag={disableTreeEntryMutation}
+          disableDrop={disableTreeDrop}
+          searchTerm={normalizedSearchTerm}
+          searchMatch={matchFileTreeSearch}
+          onActivate={handleTreeActivate}
+          onSelect={handleTreeSelect}
+          onToggle={handleTreeToggleFromTree}
+          onCreate={handleTreeCreate}
+          onRename={handleTreeRename}
+          onDelete={handleTreeDelete}
+          onMove={handleTreeMove}
+          className={styles.arboristTreeList}
+          rowClassName={styles.arboristTreeVirtualRow}
+        >
+          {renderFileTreeNode}
+        </Tree>
+      </FileTreeRowRuntimeContext.Provider>
     </div>
   )
 }

@@ -4,26 +4,36 @@ import { Button } from '@velaros/ui/primitives/buttons/Button'
 
 import { cn } from '../../lib/cn'
 
-interface SegmentOption<T extends string> {
+export interface SegmentOption<T extends string> {
   value: T
-  label: string
+  label: React.ReactNode
+  disabled?: boolean
 }
 
 interface SegmentedControlProps<T extends string> {
+  ariaLabel?: string
   className?: string
   value: T
+  variant?: 'solid' | 'subtle'
   options: Array<SegmentOption<T>>
   onChange: (value: T) => void
 }
 
 function SegmentedControlImpl<T extends string>({
+  ariaLabel,
   className,
   value,
+  variant = 'solid',
   options,
   onChange,
 }: SegmentedControlProps<T>): React.ReactElement {
   return (
-    <div data-slot="segmented-control" className={cn('velar-segmented-control', className)}>
+    <div
+      data-slot="segmented-control"
+      role="group"
+      aria-label={ariaLabel}
+      className={cn('velar-segmented-control', `velar-segmented-control-${variant}`, className)}
+    >
       {options.map((option) => {
         const isActive = option.value === value
 
@@ -36,6 +46,8 @@ function SegmentedControlImpl<T extends string>({
               'velar-segmented-control-item',
               isActive ? 'velar-segmented-control-active' : 'velar-segmented-control-inactive'
             )}
+            aria-pressed={isActive}
+            disabled={option.disabled}
             onClick={() => onChange(option.value)}
           >
             {option.label}

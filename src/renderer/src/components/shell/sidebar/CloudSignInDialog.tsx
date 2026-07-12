@@ -1,10 +1,10 @@
 import { type FormEvent, type ReactElement, useState } from 'react'
-import { GoogleLogo } from '@phosphor-icons/react'
 
 import { Button } from '@velaros/ui/primitives/buttons/Button'
 import { Input } from '@velaros/ui/primitives/forms/Input'
 import { SettingsPanelDialog } from '@velaros/ui/primitives/overlays/SettingsPanelDialog'
 
+import { GoogleBrandIcon } from '@components/brand'
 import { useI18n } from '@/i18n'
 import { useCloudAccount } from '@/runtime/account/CloudAccountContext'
 
@@ -79,7 +79,7 @@ export function CloudSignInDialog({
           disabled={!!submitting}
           onClick={() => void submitGoogle()}
         >
-          <GoogleLogo size={19} weight="bold" />
+          <GoogleBrandIcon size={19} />
           {submitting === 'google'
             ? t('account.googleSignInWaiting')
             : t('account.googleSignInSubmit')}

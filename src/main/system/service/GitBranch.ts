@@ -47,6 +47,7 @@ class GitBranchService {
     sessionId: string,
     branch: string,
     createBranch = false,
+    startPoint?: string,
     locale: AppLocale = 'zh-CN'
   ): Promise<SystemWorkspaceGitSwitchBranchResult> {
     const targetBranch = branch.trim()
@@ -69,13 +70,18 @@ class GitBranchService {
       throw new AppError('VALIDATION', '当前 Git 工作区没有可识别的本地分支。')
     }
 
-    const branchExists = branches.some((entry) => entry.name === targetBranch)
+    const branchExists = branches.some(
+      (entry) => entry.kind !== 'remote' && entry.name === targetBranch
+    )
     if (createBranch && branchExists) {
       throw new AppError('VALIDATION', `本地分支已存在：${targetBranch}`)
     }
 
     if (!createBranch && !branchExists) {
       throw new AppError('VALIDATION', `找不到本地分支：${targetBranch}`)
+    }
+    if (startPoint && !branches.some((entry) => entry.name === startPoint)) {
+      throw new AppError('VALIDATION', `找不到分支起点：${startPoint}`)
     }
 
     if (createBranch || previousBranch !== targetBranch) {
@@ -97,6 +103,7 @@ class GitBranchService {
       await this.workspaceRootService.runWithSessionContext(sessionId, () =>
         this.workspaceDomainService.switchGitBranch(targetBranch, {
           create: createBranch,
+          startPoint,
         })
       )
     }

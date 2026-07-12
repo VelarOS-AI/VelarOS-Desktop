@@ -12,6 +12,7 @@ import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
 import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
 import { Text } from '@velaros/ui/primitives/display/Text'
 import { Input } from '@velaros/ui/primitives/forms/Input'
+import { SegmentedControl } from '@velaros/ui/primitives/forms/SegmentedControl'
 import { ScrollArea } from '@velaros/ui/primitives/layout/ScrollArea'
 
 import { HistoryTimeline } from '@/features/workbench/components/editor/HistoryTimeline'
@@ -153,53 +154,30 @@ export function FileHistoryView({
           <Text truncate className={styles.editorGitHistoryTitle}>
             {t('workbench.fileHistoryTitle', { file: fileNameFromPath(path) })}
           </Text>
-          <div className={styles.editorHistoryTabs} role="tablist">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={mode === 'local'}
-              className={styles.editorHistoryTab}
-              data-active={mode === 'local'}
-              onClick={() => setMode('local')}
-            >
-              {t('workbench.editorContextLocalHistory')}
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={mode === 'git'}
-              className={styles.editorHistoryTab}
-              data-active={mode === 'git'}
-              disabled={!sessionId}
-              onClick={() => setMode('git')}
-            >
-              {t('workbench.editorContextGitHistory')}
-            </button>
-          </div>
+          <SegmentedControl
+            ariaLabel={t('workbench.fileHistoryTitle', { file: fileNameFromPath(path) })}
+            value={mode}
+            options={[
+              { value: 'local', label: t('workbench.editorContextLocalHistory') },
+              {
+                value: 'git',
+                label: t('workbench.editorContextGitHistory'),
+                disabled: !sessionId,
+              },
+            ]}
+            onChange={setMode}
+          />
         </div>
         <div className={styles.editorLocalHistoryActions}>
-          <div className={styles.editorHistoryTabs} role="tablist">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={view === 'content'}
-              className={styles.editorHistoryTab}
-              data-active={view === 'content'}
-              onClick={() => setView('content')}
-            >
-              {t('workbench.fileHistoryViewContent')}
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={view === 'diff'}
-              className={styles.editorHistoryTab}
-              data-active={view === 'diff'}
-              onClick={() => setView('diff')}
-            >
-              {t('workbench.fileHistoryViewDiff')}
-            </button>
-          </div>
+          <SegmentedControl
+            ariaLabel={t('workbench.fileHistoryViewContent')}
+            value={view}
+            options={[
+              { value: 'content', label: t('workbench.fileHistoryViewContent') },
+              { value: 'diff', label: t('workbench.fileHistoryViewDiff') },
+            ]}
+            onChange={setView}
+          />
           <Button
             size="sm"
             variant="outline"

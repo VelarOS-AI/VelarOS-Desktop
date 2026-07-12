@@ -3,22 +3,239 @@
 .root {
   @apply relative h-full min-h-0 w-full overflow-hidden;
   --memory-page-ui-accent: var(--primary);
-  --memory-page-violet: color-mix(in srgb, var(--primary) 72%, #7c3aed);
-  --memory-page-rose: color-mix(in srgb, var(--primary) 74%, #be3455);
-  --memory-page-amber: color-mix(in srgb, var(--primary) 64%, #b7791f);
-  --memory-page-stone: color-mix(in srgb, var(--primary) 52%, #57534e);
   --memory-page-accent: var(--memory-page-ui-accent);
-  --memory-page-accent-border: color-mix(in srgb, var(--memory-page-accent) 45%, transparent);
-  --memory-page-accent-ring: color-mix(in srgb, var(--memory-page-accent) 22%, transparent);
+  --memory-page-accent-border: color-mix(in srgb, var(--memory-page-accent) 28%, transparent);
+  --memory-page-accent-ring: color-mix(in srgb, var(--memory-page-accent) 14%, transparent);
   --memory-accent: var(--memory-page-ui-accent);
-  --memory-accent-soft: color-mix(in srgb, var(--memory-page-ui-accent) 16%, transparent);
+  --memory-accent-soft: color-mix(in srgb, var(--memory-page-ui-accent) 12%, transparent);
   --memory-chat-idle-mark: var(--memory-page-ui-accent);
-  background: color-mix(in srgb, var(--background) 92%, var(--muted) 8%);
+  background: color-mix(in srgb, var(--background) 96%, var(--muted) 4%);
   padding-bottom: 88px;
 }
 
 .svg {
-  @apply absolute inset-0 h-full w-full select-none;
+  @apply absolute select-none;
+  inset: 72px 0 auto;
+  height: calc(100% - 214px);
+  width: 100%;
+  transition: opacity 180ms ease;
+}
+
+.graphSurfaceVisible {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.graphSurfaceHidden {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.graphHeader {
+  @apply pointer-events-none absolute inset-x-0 top-0 z-40 flex h-[72px] items-center justify-between px-6;
+}
+
+.headerLeft,
+.toolbarRight,
+.headerSearchRoot {
+  @apply pointer-events-auto flex items-center;
+}
+
+.headerLeft {
+  @apply gap-2;
+}
+
+.pageTitle {
+  @apply m-0 text-[26px] font-semibold tracking-tight text-foreground;
+}
+
+.headerSearchRoot {
+  @apply relative;
+}
+
+.headerIconButton {
+  @apply inline-flex size-9 shrink-0 items-center justify-center rounded-xl text-muted-foreground transition-[background,color,box-shadow,transform] duration-200;
+  background: color-mix(in srgb, var(--semantic-surface-l1) 76%, transparent);
+}
+
+.headerIconButton:hover,
+.headerIconButtonActive {
+  @apply text-foreground;
+  background: color-mix(in srgb, var(--primary) 7%, var(--semantic-surface-l1));
+}
+
+.headerIconButton:active {
+  transform: scale(0.96);
+}
+
+.headerSearchField {
+  @apply flex h-9 w-0 items-center overflow-hidden rounded-xl opacity-0 transition-[width,opacity,margin] duration-300;
+  margin-left: 0;
+  background: color-mix(in srgb, var(--semantic-surface-l1) 86%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--semantic-border-primary) 58%, transparent);
+}
+
+.headerSearchFieldExpanded {
+  width: min(260px, 28vw);
+  margin-left: 4px;
+  opacity: 1;
+}
+
+.headerSearchInput {
+  @apply min-w-0 flex-1 border-0 bg-transparent px-3 text-[13px] text-foreground outline-none;
+}
+
+.headerSearchInput::placeholder {
+  color: var(--muted-foreground);
+}
+
+.headerSearchClose {
+  @apply mr-1 inline-flex size-7 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors;
+}
+
+.headerSearchClose:hover {
+  @apply bg-muted/70 text-foreground;
+}
+
+.headerSearchResults {
+  @apply absolute left-11 top-11 flex w-[260px] flex-col gap-0.5 rounded-xl p-1.5;
+  background: color-mix(in srgb, var(--semantic-surface-l1) 96%, transparent);
+  border: 1px solid color-mix(in srgb, var(--semantic-border-primary) 70%, transparent);
+  box-shadow: 0 14px 38px rgba(15, 15, 15, 0.13);
+  -webkit-backdrop-filter: blur(18px) saturate(1.25);
+  backdrop-filter: blur(18px) saturate(1.25);
+}
+
+.searchResultsEmpty {
+  @apply px-2 py-3 text-[11px] text-muted-foreground;
+}
+
+.searchResultItem {
+  @apply flex w-full cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-left transition-colors;
+}
+
+.searchResultItem:hover,
+.searchResultItemActive {
+  @apply bg-muted/70;
+}
+
+.searchResultDot {
+  @apply size-1.5 shrink-0 rounded-full;
+}
+
+.searchResultName {
+  @apply min-w-0 flex-1 truncate text-[12px] text-foreground;
+}
+
+.toolbarRight {
+  @apply absolute right-6 top-[18px] z-50 gap-2;
+}
+
+.viewSwitch {
+  @apply flex items-center rounded-xl p-0.5;
+  background: color-mix(in srgb, var(--semantic-surface-l1) 84%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--semantic-border-primary) 52%, transparent);
+}
+
+.viewSwitchButton {
+  @apply h-8 rounded-[10px] px-4 text-[12px] font-medium text-muted-foreground transition-[background,color,box-shadow] duration-200;
+}
+
+.viewSwitchButtonActive {
+  color: var(--primary-foreground);
+  background: var(--primary);
+  box-shadow: 0 4px 12px color-mix(in srgb, var(--primary) 16%, transparent);
+}
+
+.settingsPopover {
+  @apply absolute right-0 top-11 w-[228px] rounded-xl p-3;
+  background: color-mix(in srgb, var(--semantic-surface-l1) 97%, transparent);
+  border: 1px solid color-mix(in srgb, var(--semantic-border-primary) 68%, transparent);
+  box-shadow: 0 16px 42px rgba(15, 15, 15, 0.14);
+  -webkit-backdrop-filter: blur(20px) saturate(1.25);
+  backdrop-filter: blur(20px) saturate(1.25);
+}
+
+.settingsPopoverWithDrawer {
+  right: 340px;
+}
+
+.settingsStaticRow,
+.settingsStaticValue,
+.densityHeader,
+.settingsFooter {
+  @apply flex items-center justify-between gap-2;
+}
+
+.settingsStaticRow {
+  @apply pb-2 text-[11px] text-muted-foreground;
+}
+
+.settingsStaticValue {
+  @apply font-medium text-foreground;
+}
+
+.settingsDensityRow {
+  @apply border-t py-2.5;
+  border-color: color-mix(in srgb, var(--semantic-border-primary) 52%, transparent);
+}
+
+.controlLabel {
+  @apply text-[11px] font-medium text-muted-foreground;
+}
+
+.densityCount {
+  @apply text-[10px] tabular-nums text-muted-foreground;
+}
+
+.densitySlider {
+  @apply mt-2 block w-full;
+}
+
+.settingsLegend {
+  @apply border-t py-2;
+  border-color: color-mix(in srgb, var(--semantic-border-primary) 52%, transparent);
+}
+
+.legendButton {
+  @apply flex w-full cursor-pointer items-center gap-2 rounded-lg px-1.5 py-1 text-[11px] transition-colors;
+}
+
+.legendButton:hover {
+  @apply bg-muted/60;
+}
+
+.legendButtonOff {
+  opacity: 0.38;
+}
+
+.legendDot {
+  @apply size-2 shrink-0 rounded-full;
+}
+
+.legendLabel {
+  @apply flex-1 text-left text-muted-foreground;
+}
+
+.legendCount {
+  @apply text-[10px] tabular-nums text-muted-foreground;
+}
+
+.settingsFooter {
+  @apply min-h-7 border-t pt-2;
+  border-color: color-mix(in srgb, var(--semantic-border-primary) 52%, transparent);
+}
+
+.vectorPendingHint {
+  @apply truncate text-[9px] text-muted-foreground;
+}
+
+.settingsRefreshButton {
+  @apply ml-auto inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-[10px] text-muted-foreground transition-colors;
+}
+
+.settingsRefreshButton:hover:not(:disabled) {
+  @apply bg-muted/65 text-foreground;
 }
 
 .stateLayer {
@@ -37,186 +254,248 @@
   @apply text-muted-foreground;
 }
 
-.controls {
-  @apply absolute left-4 top-4 z-10 flex flex-col gap-2.5;
-  width: 216px;
+.timelineView {
+  @apply absolute inset-x-0 overflow-hidden;
+  top: 72px;
+  bottom: 142px;
 }
 
-.refreshFab {
-  @apply absolute right-4 z-20;
-  bottom: 1rem;
+.timelineSvg {
+  @apply h-full w-full;
 }
 
-.refreshFabButton:global(.velar-icon-button) {
-  @apply size-10 rounded-full shadow-md;
-  background: color-mix(in srgb, var(--semantic-surface-l1) 88%, transparent);
-  border: 1px solid color-mix(in srgb, var(--semantic-border-primary) 55%, transparent);
-  -webkit-backdrop-filter: blur(16px) saturate(1.2);
-  backdrop-filter: blur(16px) saturate(1.2);
+.timelineGuide {
+  stroke: color-mix(in srgb, var(--semantic-border-primary) 48%, transparent);
+  stroke-dasharray: 3 6;
 }
 
-.refreshFabButton:global(.velar-icon-button:hover:not(:disabled)) {
-  background: color-mix(in srgb, var(--semantic-surface-l1) 96%, transparent);
+.timelineMonthLabel {
+  fill: var(--muted-foreground);
+  font-size: 12px;
 }
 
-.vectorPendingHint {
-  font-size: 9px;
-  color: var(--muted-foreground);
-  white-space: nowrap;
+.timelineLaneLabel {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.timelineLink {
+  fill: none;
+  stroke-linecap: round;
+}
+
+.timelineNode {
+  cursor: pointer;
+  outline: none;
+}
+
+.timelineNode:focus-visible .timelineNodeGlow {
+  opacity: 0.16;
+}
+
+.timelineNodeLabel {
+  fill: var(--semantic-content-secondary);
+  font-size: 11px;
+  transition: fill 160ms ease;
+}
+
+.timelineNode:hover .timelineNodeLabel,
+.timelineNodeSelected .timelineNodeLabel {
+  fill: var(--foreground);
+  font-weight: 600;
+}
+
+.timelineNodeGlow {
+  transform-origin: center;
+  animation: timelineNodeGlow 2.6s ease-in-out infinite;
+}
+
+@keyframes timelineNodeGlow {
+  0%,
+  100% {
+    transform: scale(0.92);
+  }
+  50% {
+    transform: scale(1.08);
+  }
+}
+
+.timelineScrubber {
+  @apply absolute z-20;
+  left: 5%;
+  right: 112px;
+  bottom: 104px;
+  height: 52px;
+}
+
+.timelineScrubberTrack {
+  @apply absolute inset-x-0 top-[34px] h-px;
+  background: color-mix(in srgb, var(--foreground) 24%, transparent);
+}
+
+.timelineScrubberStep {
+  @apply absolute top-0 flex -translate-x-1/2 flex-col items-center gap-2 text-[10px] text-muted-foreground;
+}
+
+.timelineScrubberLabel {
+  @apply flex flex-col items-center whitespace-nowrap leading-tight;
+}
+
+.timelineScrubberLabel small {
+  @apply mt-0.5 text-[8px] font-normal opacity-70;
+}
+
+.timelineScrubberDot {
+  @apply size-1.5 rounded-full;
+  background: color-mix(in srgb, var(--foreground) 28%, transparent);
+  transition: transform 160ms ease, background 160ms ease;
+}
+
+.timelineScrubberStep:hover .timelineScrubberDot,
+.timelineScrubberStepActive .timelineScrubberDot {
+  background: var(--primary);
+  transform: scale(1.7);
+}
+
+.timelineToday {
+  @apply absolute right-0 top-[26px] translate-x-[calc(100%+10px)] whitespace-nowrap text-[10px] font-medium text-foreground;
 }
 
 .detailPanel {
-  @apply absolute right-4 top-4 z-10 w-[272px] overflow-hidden;
-  max-height: calc(100% - 120px);
+  @apply absolute bottom-[88px] right-3 top-[82px] z-30 flex w-[328px] flex-col overflow-hidden rounded-l-2xl rounded-r-xl;
+  background: color-mix(in srgb, var(--semantic-surface-l1) 97%, transparent);
+  border: 1px solid color-mix(in srgb, var(--semantic-border-primary) 64%, transparent);
+  box-shadow: -18px 0 42px rgba(15, 15, 15, 0.12);
+  -webkit-backdrop-filter: blur(22px) saturate(1.22);
+  backdrop-filter: blur(22px) saturate(1.22);
+  transition:
+    opacity 220ms ease,
+    transform 260ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform, opacity;
 }
 
-.controlPanel {
-  padding: 10px 12px;
+.detailPanelOpen {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translateX(0);
 }
 
-.controlHeader,
-.densityHeader {
-  @apply mb-2 flex items-center justify-between gap-2;
-}
-
-.controlTitleRow {
-  @apply flex items-center gap-1.5;
-}
-
-.controlLabel,
-.densityHint,
-.detailMeta,
-.detailHint,
-.detailSummary {
-  font-size: 10px;
-  line-height: var(--ui-line-compact);
-  color: var(--muted-foreground);
-}
-
-.controlLabel {
-  @apply font-medium tracking-wider text-muted-foreground;
-}
-
-.clearButton {
-  @apply inline-flex h-5 w-5 items-center justify-center rounded-md text-muted-foreground;
-}
-
-.clearButton:hover {
-  @apply bg-muted text-foreground;
-}
-
-.searchField {
-  @apply flex h-8 items-center gap-1.5 rounded-lg border px-2;
-}
-
-.searchInput {
-  @apply min-w-0 flex-1 border-none bg-transparent text-[12px] text-foreground outline-none;
-}
-
-.searchInput::placeholder {
-  color: var(--muted-foreground);
-}
-
-.searchIconActive {
-  color: var(--memory-page-accent);
-}
-
-.chips {
-  @apply mt-2 flex flex-wrap gap-1;
-}
-
-.searchResults {
-  @apply mt-2 flex max-h-40 flex-col gap-0.5 overflow-y-auto;
-}
-
-.searchResultsEmpty {
-  @apply px-1 py-1.5 text-[10px] text-muted-foreground;
-}
-
-.searchResultItem {
-  @apply flex w-full cursor-pointer items-center gap-1.5 rounded-md px-1.5 py-1 text-left transition-colors;
-}
-
-.searchResultItem:hover {
-  @apply bg-muted/60;
-}
-
-.searchResultItemActive {
-  @apply bg-muted/80;
-}
-
-.searchResultDot {
-  @apply h-1.5 w-1.5 shrink-0 rounded-full;
-}
-
-.searchResultName {
-  @apply min-w-0 flex-1 truncate text-[11px] text-foreground;
-}
-
-.chips :global(.mg-chip) {
-  border-radius: 999px;
-  padding: 2px 8px;
-  font-size: 10px;
-}
-
-.densityCount {
-  @apply tabular-nums text-muted-foreground;
-  font-size: 10px;
-}
-
-.densityHeader {
-  @apply mb-1.5 flex items-center justify-between gap-2;
-}
-
-.densityBlock + .densityBlock {
-  @apply mt-3;
-}
-
-.densitySlider {
-  @apply block w-full;
-}
-
-.legendList {
-  @apply mt-1.5 flex flex-col gap-0.5;
-}
-
-.legendButton {
-  @apply flex w-full cursor-pointer items-center gap-1.5 rounded-md px-1 py-0.5 text-[11px] transition-colors;
-}
-
-.legendButton:hover {
-  @apply bg-muted/60;
-}
-
-.legendButtonOff {
-  opacity: 0.4;
-}
-
-.legendDot {
-  @apply h-2 w-2 shrink-0 rounded-full;
-}
-
-.legendLabel {
-  @apply flex-1 text-left text-muted-foreground;
-}
-
-.legendCount {
-  font-size: 10px;
-  color: var(--foreground-tertiary);
+.detailPanelClosed {
+  opacity: 0;
+  pointer-events: none;
+  transform: translateX(calc(100% + 20px));
 }
 
 .detailHeader {
-  @apply relative border-b px-4 py-3.5;
-  border-color: color-mix(in srgb, var(--border) 82%, transparent);
-  padding-right: 2.75rem;
+  @apply relative border-b px-5 pb-4 pt-5;
+  border-color: color-mix(in srgb, var(--semantic-border-primary) 58%, transparent);
+  padding-right: 3rem;
 }
 
 .detailHeaderWithMenu {
-  padding-right: 2.75rem;
+  padding-right: 3rem;
 }
 
 .detailHeaderActions {
-  @apply absolute right-1 top-1.5 flex flex-col items-center gap-0.5;
+  @apply absolute right-2 top-2 flex flex-col items-center gap-0.5;
+}
+
+.detailClose {
+  @apply inline-flex size-8 items-center justify-center rounded-lg text-muted-foreground transition-colors;
+}
+
+.detailClose:hover {
+  @apply bg-muted/60 text-foreground;
+}
+
+.detailTitleRow {
+  @apply flex items-start gap-2;
+}
+
+.detailTitleDot {
+  @apply mt-2 size-2 shrink-0 rounded-full;
+}
+
+.detailTitle {
+  @apply text-[17px] font-semibold leading-snug text-foreground;
+}
+
+.detailCategory {
+  @apply mt-2 text-[10px] font-semibold tracking-[0.12em];
+  text-transform: uppercase;
+}
+
+.detailBody {
+  @apply min-h-0 flex-1 overflow-y-auto px-5 py-4;
+}
+
+.detailSection + .detailSection,
+.detailMetaGrid + .detailSection {
+  @apply mt-5;
+}
+
+.detailSectionTitle {
+  @apply mb-2 text-[11px] font-semibold text-foreground;
+}
+
+.detailSummary,
+.detailHint {
+  @apply m-0 whitespace-pre-wrap text-[11px] leading-relaxed text-muted-foreground;
+  overflow-wrap: anywhere;
+}
+
+.detailMetaGrid {
+  @apply mt-5 grid grid-cols-2 gap-3 border-y py-3;
+  border-color: color-mix(in srgb, var(--semantic-border-primary) 52%, transparent);
+}
+
+.detailMetaGrid div {
+  @apply min-w-0;
+}
+
+.detailMetaGrid span,
+.detailMetaGrid strong {
+  @apply block truncate;
+}
+
+.detailMetaGrid span {
+  @apply text-[9px] text-muted-foreground;
+}
+
+.detailMetaGrid strong {
+  @apply mt-1 text-[10px] font-medium text-foreground;
+}
+
+.neighborList {
+  @apply flex flex-col gap-0.5;
+}
+
+.neighborButton {
+  @apply flex w-full items-center gap-2 rounded-lg px-1.5 py-1.5 text-left transition-colors;
+}
+
+.neighborButton:hover {
+  @apply bg-muted/60;
+}
+
+.neighborDot {
+  @apply size-2 shrink-0 rounded-full;
+}
+
+.neighborText {
+  @apply min-w-0 flex-1;
+}
+
+.neighborName {
+  @apply block truncate text-[11px] font-medium text-foreground;
+}
+
+.neighborRelation {
+  @apply block truncate text-[10px] leading-snug text-muted-foreground;
+}
+
+.neighborType {
+  @apply shrink-0 self-center text-[9px] text-muted-foreground;
 }
 
 .detailMenuTrigger {
@@ -225,14 +504,6 @@
 
 .detailMenuTrigger:hover {
   @apply text-foreground;
-}
-
-.detailClose {
-  @apply inline-flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground;
-}
-
-.detailClose:hover {
-  @apply bg-muted/60 text-foreground;
 }
 
 :global(.velar-popover-content).detailActionPopover {
@@ -252,7 +523,7 @@
 }
 
 .detailActionMenuIcon {
-  @apply h-[22px] w-[22px] min-h-[22px] min-w-[22px] text-muted-foreground;
+  @apply h-[22px] min-h-[22px] w-[22px] min-w-[22px] text-muted-foreground;
 }
 
 .detailActionMenuIcon:hover:not(:disabled) {
@@ -267,79 +538,39 @@
   @apply bg-destructive/10 text-destructive;
 }
 
-.detailCategory {
-  font-size: 9px;
-  font-weight: 600;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-}
-
-.detailTitle {
-  @apply mt-1 text-base font-medium text-foreground;
-}
-
-.detailMeta {
-  @apply mt-1;
-}
-
-.detailBody {
-  max-height: 52vh;
-  overflow-y: auto;
-  overflow-x: hidden;
-  padding: 12px 16px;
-}
-
-.detailSummary {
-  @apply mt-0;
-  font-size: 11px;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  word-break: break-word;
-}
-
-.neighborList {
-  @apply mt-3 flex flex-col gap-0.5;
-}
-
-.neighborButton {
-  @apply flex w-full items-center gap-2 rounded-md px-1.5 py-1.5 text-left transition-colors;
-}
-
-.neighborButton:hover {
-  @apply bg-muted/60;
-}
-
-.neighborDot {
-  @apply h-2 w-2 shrink-0 rounded-full;
-}
-
-.neighborText {
-  @apply min-w-0 flex-1;
-}
-
-.neighborName {
-  @apply block truncate text-[11px] font-medium text-foreground;
-}
-
-.neighborRelation {
-  @apply block truncate text-[10px] leading-snug text-muted-foreground;
-}
-
-.neighborType {
-  @apply shrink-0 self-center text-[9px] text-muted-foreground;
-}
-
 @media (max-width: 960px) {
-  .controls {
-    width: 188px;
+  .graphHeader {
+    @apply px-4;
   }
 
-  .stateLayer {
-    align-items: flex-start;
-    padding: 18rem 2rem 9rem;
+  .toolbarRight {
+    right: 16px;
+  }
+
+  .headerSearchFieldExpanded {
+    width: 180px;
   }
 
   .detailPanel {
-    width: min(272px, calc(100vw - 32px));
+    width: min(352px, calc(100vw - 32px));
+  }
+
+  .settingsPopoverWithDrawer {
+    right: 0;
+  }
+
+  .timelineToday {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .detailPanel,
+  .graphSurfaceHidden,
+  .graphSurfaceVisible,
+  .headerSearchField,
+  .timelineNodeGlow {
+    animation: none !important;
+    transition-duration: 0.01ms !important;
   }
 }

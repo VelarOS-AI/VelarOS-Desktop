@@ -340,7 +340,7 @@ export const generatedComponentApiRows: Record<string, ComponentLibraryApiRow[]>
     {
       "name": "BubbleTooltip.align",
       "description": "Auto-generated from TypeScript props.",
-      "type": "\"center\" | \"start\" | \"end\"",
+      "type": "\"end\" | \"center\" | \"start\"",
       "defaultValue": "'center'"
     },
     {
@@ -491,9 +491,20 @@ export const generatedComponentApiRows: Record<string, ComponentLibraryApiRow[]>
       "defaultValue": "false"
     },
     {
+      "name": "CalendarDatePicker.displayValue",
+      "description": "Auto-generated from TypeScript props.",
+      "type": "string"
+    },
+    {
       "name": "CalendarDatePicker.id",
       "description": "Auto-generated from TypeScript props.",
       "type": "string"
+    },
+    {
+      "name": "CalendarDatePicker.localeCode",
+      "description": "Auto-generated from TypeScript props.",
+      "type": "\"en-US\" | \"zh-CN\"",
+      "defaultValue": "'zh-CN'"
     },
     {
       "name": "CalendarDatePicker.onChange",
@@ -517,6 +528,145 @@ export const generatedComponentApiRows: Record<string, ComponentLibraryApiRow[]>
       "name": "CalendarDatePicker.value",
       "description": "Auto-generated from TypeScript props.",
       "type": "LooseOptional<string>"
+    },
+    {
+      "name": "CalendarDatePicker.weekStartsOn",
+      "description": "Auto-generated from TypeScript props.",
+      "type": "0 | 1 | 4 | 2 | 3 | 5 | 6",
+      "defaultValue": "0"
+    }
+  ],
+  CalendarDateRangePicker: [
+    {
+      "name": "CalendarDateRangePicker.ariaLabel",
+      "description": "Auto-generated from TypeScript props.",
+      "type": "string",
+      "defaultValue": "'Choose date range'"
+    },
+    {
+      "name": "CalendarDateRangePicker.calendarLabel",
+      "description": "Auto-generated from TypeScript props.",
+      "type": "string",
+      "defaultValue": "'Calendar range'"
+    },
+    {
+      "name": "CalendarDateRangePicker.clearLabel",
+      "description": "Auto-generated from TypeScript props.",
+      "type": "string",
+      "defaultValue": "'清除'"
+    },
+    {
+      "name": "CalendarDateRangePicker.disabled",
+      "description": "Auto-generated from TypeScript props.",
+      "type": "boolean",
+      "defaultValue": "false"
+    },
+    {
+      "name": "CalendarDateRangePicker.displayValue",
+      "description": "Auto-generated from TypeScript props.",
+      "type": "string"
+    },
+    {
+      "name": "CalendarDateRangePicker.id",
+      "description": "Auto-generated from TypeScript props.",
+      "type": "string"
+    },
+    {
+      "name": "CalendarDateRangePicker.localeCode",
+      "description": "Auto-generated from TypeScript props.",
+      "type": "\"en-US\" | \"zh-CN\"",
+      "defaultValue": "'zh-CN'"
+    },
+    {
+      "name": "CalendarDateRangePicker.maxValue",
+      "description": "Auto-generated from TypeScript props.",
+      "type": "string"
+    },
+    {
+      "name": "CalendarDateRangePicker.minValue",
+      "description": "Auto-generated from TypeScript props.",
+      "type": "string"
+    },
+    {
+      "name": "CalendarDateRangePicker.onChange",
+      "description": "Auto-generated from TypeScript props.",
+      "type": "(value: Nullable<Required<CalendarDateRangeValue>>) => void",
+      "recommended": "Required"
+    },
+    {
+      "name": "CalendarDateRangePicker.placeholder",
+      "description": "Auto-generated from TypeScript props.",
+      "type": "string",
+      "defaultValue": "'选择日期范围'"
+    },
+    {
+      "name": "CalendarDateRangePicker.todayLabel",
+      "description": "Auto-generated from TypeScript props.",
+      "type": "string",
+      "defaultValue": "'今天'"
+    },
+    {
+      "name": "CalendarDateRangePicker.value",
+      "description": "Auto-generated from TypeScript props.",
+      "type": "LooseOptional<Required<CalendarDateRangeValue>>"
+    },
+    {
+      "name": "CalendarDateRangePicker.weekStartsOn",
+      "description": "Auto-generated from TypeScript props.",
+      "type": "0 | 1 | 4 | 2 | 3 | 5 | 6",
+      "defaultValue": "0"
+    }
+  ],
+  CalendarRange: [
+    {
+      "name": "CalendarRange.ariaLabel",
+      "description": "Auto-generated from TypeScript props.",
+      "type": "string",
+      "defaultValue": "'Calendar range'"
+    },
+    {
+      "name": "CalendarRange.disabled",
+      "description": "Auto-generated from TypeScript props.",
+      "type": "boolean",
+      "defaultValue": "false"
+    },
+    {
+      "name": "CalendarRange.localeCode",
+      "description": "Auto-generated from TypeScript props.",
+      "type": "\"en-US\" | \"zh-CN\"",
+      "defaultValue": "'zh-CN'"
+    },
+    {
+      "name": "CalendarRange.maxValue",
+      "description": "Auto-generated from TypeScript props.",
+      "type": "string"
+    },
+    {
+      "name": "CalendarRange.minValue",
+      "description": "Auto-generated from TypeScript props.",
+      "type": "string"
+    },
+    {
+      "name": "CalendarRange.monthValue",
+      "description": "Auto-generated from TypeScript props.",
+      "type": "LooseOptional<string>"
+    },
+    {
+      "name": "CalendarRange.onChange",
+      "description": "Auto-generated from TypeScript props.",
+      "type": "(value: CalendarDateRangeValue) => void",
+      "recommended": "Required"
+    },
+    {
+      "name": "CalendarRange.value",
+      "description": "Auto-generated from TypeScript props.",
+      "type": "LooseOptional<CalendarDateRangeValue>"
+    },
+    {
+      "name": "CalendarRange.weekStartsOn",
+      "description": "Auto-generated from TypeScript props.",
+      "type": "0 | 1 | 4 | 2 | 3 | 5 | 6",
+      "defaultValue": "0"
     }
   ],
   Card: [
@@ -553,7 +703,7 @@ export const generatedComponentApiRows: Record<string, ComponentLibraryApiRow[]>
     {
       "name": "CascadingMenu.align",
       "description": "Auto-generated from TypeScript props.",
-      "type": "(\"center\" | \"start\" | \"end\")",
+      "type": "(\"end\" | \"center\" | \"start\")",
       "defaultValue": "'start'"
     },
     {
@@ -1291,14 +1441,22 @@ export const generatedComponentApiRows: Record<string, ComponentLibraryApiRow[]>
     {
       "name": "Flex.align",
       "description": "Auto-generated from TypeScript props.",
-      "type": "\"center\" | \"start\" | \"end\" | \"stretch\" | \"baseline\" | null",
+      "type": "\"end\" | \"center\" | \"start\" | \"stretch\" | \"baseline\" | null",
       "defaultValue": "'stretch'"
     },
     {
       "name": "Flex.justify",
       "description": "Auto-generated from TypeScript props.",
-      "type": "\"center\" | \"start\" | \"end\" | \"between\" | \"around\" | \"evenly\" | null",
+      "type": "\"end\" | \"center\" | \"start\" | \"between\" | \"around\" | \"evenly\" | null",
       "defaultValue": "'start'"
+    }
+  ],
+  GoogleBrandIcon: [
+    {
+      "name": "GoogleBrandIcon.size",
+      "description": "Auto-generated from TypeScript props.",
+      "type": "number",
+      "defaultValue": "20"
     }
   ],
   Grid: [
@@ -1322,13 +1480,13 @@ export const generatedComponentApiRows: Record<string, ComponentLibraryApiRow[]>
     {
       "name": "Grid.align",
       "description": "Auto-generated from TypeScript props.",
-      "type": "\"center\" | \"start\" | \"end\" | \"stretch\" | null",
+      "type": "\"end\" | \"center\" | \"start\" | \"stretch\" | null",
       "defaultValue": "'stretch'"
     },
     {
       "name": "Grid.justify",
       "description": "Auto-generated from TypeScript props.",
-      "type": "\"center\" | \"start\" | \"end\" | \"between\" | null",
+      "type": "\"end\" | \"center\" | \"start\" | \"between\" | null",
       "defaultValue": "'start'"
     },
     {
@@ -1485,13 +1643,13 @@ export const generatedComponentApiRows: Record<string, ComponentLibraryApiRow[]>
     {
       "name": "Inline.align",
       "description": "Auto-generated from TypeScript props.",
-      "type": "\"center\" | \"start\" | \"end\" | \"stretch\" | null",
+      "type": "\"end\" | \"center\" | \"start\" | \"stretch\" | null",
       "defaultValue": "'center'"
     },
     {
       "name": "Inline.justify",
       "description": "Auto-generated from TypeScript props.",
-      "type": "\"center\" | \"start\" | \"end\" | \"between\" | null",
+      "type": "\"end\" | \"center\" | \"start\" | \"between\" | null",
       "defaultValue": "'start'"
     },
     {
@@ -1528,16 +1686,16 @@ export const generatedComponentApiRows: Record<string, ComponentLibraryApiRow[]>
       "type": "boolean"
     },
     {
-      "name": "Link.variant",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "\"default\" | \"danger\" | \"muted\" | null",
-      "defaultValue": "'default'"
-    },
-    {
       "name": "Link.display",
       "description": "Auto-generated from TypeScript props.",
       "type": "\"block\" | \"inline\" | null",
       "defaultValue": "'inline'"
+    },
+    {
+      "name": "Link.variant",
+      "description": "Auto-generated from TypeScript props.",
+      "type": "\"default\" | \"danger\" | \"muted\" | null",
+      "defaultValue": "'default'"
     }
   ],
   List: [
@@ -1664,16 +1822,16 @@ export const generatedComponentApiRows: Record<string, ComponentLibraryApiRow[]>
       "defaultValue": "false"
     },
     {
-      "name": "Paragraph.tone",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "\"default\" | \"secondary\" | \"muted\" | null",
-      "defaultValue": "'default'"
-    },
-    {
       "name": "Paragraph.spacing",
       "description": "Auto-generated from TypeScript props.",
       "type": "\"none\" | \"sm\" | \"md\" | \"lg\" | null",
       "defaultValue": "'md'"
+    },
+    {
+      "name": "Paragraph.tone",
+      "description": "Auto-generated from TypeScript props.",
+      "type": "\"default\" | \"secondary\" | \"muted\" | null",
+      "defaultValue": "'default'"
     }
   ],
   Picker: [
@@ -1903,7 +2061,7 @@ export const generatedComponentApiRows: Record<string, ComponentLibraryApiRow[]>
     {
       "name": "Row.justify",
       "description": "Auto-generated from TypeScript props.",
-      "type": "\"center\" | \"start\" | \"end\" | \"between\" | null",
+      "type": "\"end\" | \"center\" | \"start\" | \"between\" | null",
       "defaultValue": "'start'"
     },
     {
@@ -1923,10 +2081,20 @@ export const generatedComponentApiRows: Record<string, ComponentLibraryApiRow[]>
   ],
   SegmentedControl: [
     {
+      "name": "SegmentedControl.ariaLabel",
+      "description": "Auto-generated from TypeScript props.",
+      "type": "string"
+    },
+    {
       "name": "SegmentedControl.value",
       "description": "Auto-generated from TypeScript props.",
       "type": "T",
       "recommended": "Required"
+    },
+    {
+      "name": "SegmentedControl.variant",
+      "description": "Auto-generated from TypeScript props.",
+      "type": "\"solid\" | \"subtle\""
     },
     {
       "name": "SegmentedControl.options",
@@ -2111,16 +2279,16 @@ export const generatedComponentApiRows: Record<string, ComponentLibraryApiRow[]>
       "defaultValue": "false"
     },
     {
-      "name": "Space.size",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "\"none\" | \"xs\" | \"sm\" | \"md\" | \"lg\" | \"xl\" | null",
-      "defaultValue": "'sm'"
-    },
-    {
       "name": "Space.direction",
       "description": "Auto-generated from TypeScript props.",
       "type": "\"horizontal\" | \"vertical\" | null",
       "defaultValue": "'horizontal'"
+    },
+    {
+      "name": "Space.size",
+      "description": "Auto-generated from TypeScript props.",
+      "type": "\"none\" | \"xs\" | \"sm\" | \"md\" | \"lg\" | \"xl\" | null",
+      "defaultValue": "'sm'"
     }
   ],
   Spin: [
@@ -2158,7 +2326,7 @@ export const generatedComponentApiRows: Record<string, ComponentLibraryApiRow[]>
     {
       "name": "Stack.align",
       "description": "Auto-generated from TypeScript props.",
-      "type": "\"center\" | \"start\" | \"end\" | \"stretch\" | null",
+      "type": "\"end\" | \"center\" | \"start\" | \"stretch\" | null",
       "defaultValue": "'stretch'"
     }
   ],

@@ -535,12 +535,14 @@ class SystemService {
     sessionId: string,
     branch: string,
     createBranch = false,
+    startPoint?: string,
     locale: AppLocale = 'zh-CN'
   ): Promise<SystemWorkspaceGitSwitchBranchResult> {
     return this.workspaceGitService.switchWorkspaceGitBranch(
       sessionId,
       branch,
       createBranch,
+      startPoint,
       locale
     )
   }

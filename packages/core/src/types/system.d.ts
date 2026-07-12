@@ -20,7 +20,7 @@ export interface AppOpenFileHistoryWindowRequest {
 export type ChatProviderId = 'openrouter' | 'openai' | 'anthropic' | 'google' | 'deepseek' | 'xai' | 'qwen' | 'moonshot' | 'zhipu' | 'mistral' | 'minimax' | 'groq' | 'volcengine' | 'ollama' | 'lmstudio' | 'freellmapi' | 'airjelly' | 'custom';
 export type EmbeddingProviderTarget = 'auto' | 'chat-config' | ChatProviderId;
 export type AuxiliaryModelProviderTarget = 'chat-config' | ChatProviderId;
-export type AuxiliaryModelTaskId = 'thinkingTranslation' | 'gitCommitMessage' | 'memoryChatDraft' | 'memoryCuration' | 'memoryRelevance' | 'subAgentGuidanceRelay' | 'sessionHandoffBrief';
+export type AuxiliaryModelTaskId = 'thinkingTranslation' | 'gitCommitMessage' | 'memoryPageChat' | 'memoryChatDraft' | 'memoryCuration' | 'memoryRelevance' | 'subAgentGuidanceRelay' | 'sessionHandoffBrief' | 'editorTabCompletion';
 export type SystemDefaultEditorId = 'velaros-light' | 'system' | 'visual-studio-code' | 'cursor' | 'windsurf' | 'trae' | 'zed' | 'webstorm' | 'sublime-text';
 export type BuiltInAgentRoleId = 'chat' | 'operator' | 'architect' | 'coder' | 'browser';
 export type AgentRoleId = BuiltInAgentRoleId | 'solo-agent';
@@ -1591,6 +1591,7 @@ export interface SystemWorkspaceGitFileAtCommitRequest extends SystemSessionRequ
 export interface SystemWorkspaceGitSwitchBranchRequest extends SystemSessionRequest {
     branch: string;
     create?: boolean;
+    startPoint?: string;
     locale?: AppLocale;
 }
 export interface SystemWorkspaceGitCreateBranchRequest extends SystemSessionRequest {

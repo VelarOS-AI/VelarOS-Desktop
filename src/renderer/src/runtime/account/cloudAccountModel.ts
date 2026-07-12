@@ -1,7 +1,16 @@
+import type {
+  CloudModelBillingQuery,
+  CloudModelBillingSummary,
+  CloudSupportChatRequest,
+  CloudSupportChatResponse,
+  ModelPricingCatalog,
+} from '@velaros/core/types'
+
 export type SoftwareBillingInterval = 'month' | 'year' | 'one-time' | 'none'
 
 export type SoftwareAccessKind =
   | 'subscription'
+  | 'fixed-term'
   | 'lifetime'
   | 'activation-code'
   | 'redeem-code'
@@ -16,6 +25,7 @@ export interface CloudAccountIdentity {
   readonly displayName: string
   readonly email: string
   readonly initials: string
+  readonly registeredAt?: string
 }
 
 export interface SoftwareEntitlementSnapshot {
@@ -26,6 +36,18 @@ export interface SoftwareEntitlementSnapshot {
   readonly renewsAt?: string
   readonly validUntil?: string
   readonly updatesUntil?: string
+}
+
+export interface CloudFeatureAccessSnapshot {
+  readonly workbenchEditor: boolean
+  readonly pluginMarketplace: boolean
+  readonly experimentalFeatures: boolean
+}
+
+export const NoCloudFeatureAccess: CloudFeatureAccessSnapshot = {
+  workbenchEditor: false,
+  pluginMarketplace: false,
+  experimentalFeatures: false,
 }
 
 export interface ApiBalanceBucket {
@@ -50,9 +72,34 @@ export interface CloudAccountLinks {
 export interface CloudAccountSnapshot {
   readonly account: CloudAccountIdentity
   readonly software: SoftwareEntitlementSnapshot
+  readonly features: CloudFeatureAccessSnapshot
   readonly api: ApiBalanceSnapshot
   readonly links: CloudAccountLinks
+  readonly managedModel?: ManagedModelConfig
   readonly updatedAt: string
+}
+
+export interface ManagedModelConfig {
+  readonly enabled: boolean
+  readonly providerId: 'velar'
+  readonly displayName: 'Velar'
+  readonly managed: true
+  readonly protocol: 'openai-chat-completions'
+  readonly endpointPath: '/v1/model'
+  readonly defaultModel: 'velar/auto'
+  readonly models: ReadonlyArray<{
+    readonly id: string
+    readonly label: string
+    readonly task:
+      | 'auto'
+      | 'chat'
+      | 'coding'
+      | 'browser'
+      | 'vision'
+      | 'background'
+      | 'fast'
+      | 'embedding'
+  }>
 }
 
 export interface ReferralBenefitSnapshot {
@@ -109,9 +156,12 @@ export interface CloudAccountBridge {
   signInWithGoogle(): Promise<CloudAccountSnapshot>
   getSnapshot(): Promise<CloudAccountSnapshot>
   getBenefits(): Promise<AccountBenefitsSnapshot>
+  getModelPricing(): Promise<ModelPricingCatalog>
+  getModelBilling(query?: CloudModelBillingQuery): Promise<CloudModelBillingSummary>
   redeemCode(code: string): Promise<RedeemCodeResult>
   signOut(): Promise<void>
   submitFeedback(input: FeedbackSubmission): Promise<{ readonly id: string }>
+  askSupport(input: CloudSupportChatRequest): Promise<CloudSupportChatResponse>
 }
 
 export const CloudAccountPreviewQueryKey = 'accountPreview'
@@ -122,6 +172,7 @@ export const CloudAccountPreviewSnapshot: CloudAccountSnapshot = {
     displayName: 'VelarOS User',
     email: 'user@example.com',
     initials: 'VU',
+    registeredAt: '2026-07-05T00:00:00.000Z',
   },
   software: {
     offerLabel: 'VelarOS Annual',
@@ -130,6 +181,11 @@ export const CloudAccountPreviewSnapshot: CloudAccountSnapshot = {
     status: 'active',
     renewsAt: '2027-07-11T00:00:00.000Z',
     updatesUntil: '2027-07-11T00:00:00.000Z',
+  },
+  features: {
+    workbenchEditor: true,
+    pluginMarketplace: true,
+    experimentalFeatures: true,
   },
   api: {
     currency: 'USD',
@@ -145,6 +201,16 @@ export const CloudAccountPreviewSnapshot: CloudAccountSnapshot = {
   links: {
     manageSubscription: 'https://velaros.app/account/subscription',
     topUpApiBalance: 'https://velaros.app/account/api-balance',
+  },
+  managedModel: {
+    enabled: true,
+    providerId: 'velar',
+    displayName: 'Velar',
+    managed: true,
+    protocol: 'openai-chat-completions',
+    endpointPath: '/v1/model',
+    defaultModel: 'velar/auto',
+    models: [{ id: 'velar/auto', label: 'Velar Auto', task: 'auto' }],
   },
   updatedAt: '2026-07-11T08:00:00.000Z',
 }

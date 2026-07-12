@@ -23,10 +23,11 @@ function useElementSize(): [
 
     const updateSize = (): void => {
       const nextRect = node.getBoundingClientRect()
-      setSize({
-        width: Math.max(1, nextRect.width),
-        height: Math.max(1, nextRect.height),
-      })
+      const width = Math.max(1, nextRect.width)
+      const height = Math.max(1, nextRect.height)
+      setSize((current) =>
+        current.width === width && current.height === height ? current : { width, height }
+      )
     }
     updateSize()
 

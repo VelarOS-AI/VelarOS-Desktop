@@ -3,31 +3,49 @@
 .velar-segmented-control {
   display: inline-flex;
   align-items: center;
-  gap: var(--ui-space-1);
+  gap: 0;
   border-style: solid;
   border-width: 1px;
   padding: 2px;
-  border-radius: var(--ui-radius-chip);
-  background: rgba(255, 255, 255, 0.78);
-  border-color: rgba(15, 15, 15, 0.08);
+  border-radius: var(--ui-radius-control);
+  background: var(--background-muted);
+  border-color: var(--border);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--background-panel-strong) 64%, transparent);
 }
 
 .velar-segmented-control-item {
-  border-color: transparent;
-  padding-inline: var(--ui-space-control-y);
-  padding-block: var(--ui-space-1);
-  font-size: 11px;
+  box-sizing: border-box;
+  min-width: 52px;
+  height: var(--ui-control-height-sm);
+  padding-inline: var(--ui-space-3);
+  padding-block: 0;
+  border: 1px solid transparent;
+  border-radius: var(--ui-radius-control-sm);
+  color: var(--foreground-secondary);
+  background: transparent;
+  font-size: var(--ui-font-body-md);
   font-weight: var(--font-weight-medium);
   box-shadow: none;
-transition: color var(--ui-transition-fast), background-color var(--ui-transition-fast), border-color var(--ui-transition-fast), opacity var(--ui-transition-fast);
-  min-height: auto;
-  border-radius: var(--ui-radius-control-sm);
+  transition:
+    color var(--ui-transition-fast),
+    background-color var(--ui-transition-fast),
+    border-color var(--ui-transition-fast),
+    opacity var(--ui-transition-fast);
 }
 
-.velar-segmented-control-active {
-  background-color: var(--primary);
-  color: var(--primary-foreground);
-  box-shadow: 0 6px 12px rgba(var(--primary-rgb), 0.14);
+.velar-segmented-control-item:focus-visible {
+  position: relative;
+  z-index: 1;
+  outline: 2px solid var(--ring);
+  outline-offset: 1px;
+}
+
+.velar-segmented-control-active,
+.velar-segmented-control-active:hover {
+  border-color: var(--border);
+  background: var(--background-panel-strong);
+  color: var(--foreground);
+  box-shadow: var(--shadow-xs);
 }
 
 .velar-segmented-control-inactive {
@@ -36,6 +54,6 @@ transition: color var(--ui-transition-fast), background-color var(--ui-transitio
 
 .velar-segmented-control-inactive:hover {
   color: var(--foreground);
-  background: var(--control-gray-hover-bg);
+  background: color-mix(in srgb, var(--background-panel-strong) 42%, transparent);
   transform: none;
 }

@@ -136,13 +136,12 @@ export function resolveSidebarSessionPane<TSession extends SidebarPaneSession>({
   pageGateContext: PageGateContext
   sessions: readonly TSession[]
 }): SidebarSessionPaneState<TSession> {
-  if (!isPageVisible(activePageDefinition, pageGateContext) || !activePageDefinition.sessionKind) return {
-      visible: false,
-      mode: null,
-      sessions: [],
-    }
-
-  const mode = activePageDefinition.sessionKind
+  // 会话是侧边栏的常驻导航，不应随工作台、记忆、任务或设置等页面一起卸载。
+  // 只有可见页面显式声明了专属会话类型时才切换类型，其余页面继续展示聊天会话。
+  const mode =
+    isPageVisible(activePageDefinition, pageGateContext) && activePageDefinition.sessionKind
+      ? activePageDefinition.sessionKind
+      : 'chat'
   return {
     visible: true,
     mode,

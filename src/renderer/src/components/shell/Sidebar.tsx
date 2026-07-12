@@ -35,6 +35,7 @@ import {
 } from '@/config/pages.config'
 import { selectWorkspaceCrewDebugScopeForSession } from '@/features/chat/crew-debug/crewDebugSelectionStore'
 import { useI18n } from '@/i18n'
+import { useCloudFeatureAccess } from '@/runtime/account/CloudAccountContext'
 
 import { SidebarAccountMenu } from './sidebar/SidebarAccountMenu'
 import { SidebarCrewBrowserPreview } from './sidebar/SidebarCrewBrowserPreview'
@@ -133,8 +134,11 @@ export function Sidebar({ control }: SidebarProps): ReactElement {
   const [browserPreviewTarget, setBrowserPreviewTarget] =
     useState<Nullable<SidebarCrewBrowserPreviewTarget>>(null)
   const { debugFeaturesEnabled } = useRendererPreferences()
+  const featureAccess = useCloudFeatureAccess()
   const pageGateContext: PageGateContext = { debugFeaturesEnabled }
-  const visibleNavigationPages = getVisibleNavigationPageDefinitions(pageGateContext)
+  const visibleNavigationPages = getVisibleNavigationPageDefinitions(pageGateContext).filter(
+    (page) => page.id !== 'workbench' || featureAccess.workbenchEditor
+  )
   const chatSessionList = useChatSessionList()
   const {
     editingSessionId,
@@ -166,11 +170,15 @@ export function Sidebar({ control }: SidebarProps): ReactElement {
   const navigateToPage = (pageId: PageId): void => {
     const pageDefinition = getPageDefinition(pageId)
 
-    if (!isPageVisible(pageDefinition, pageGateContext)) {
+    if (
+      !isPageVisible(pageDefinition, pageGateContext) ||
+      (pageId === 'workbench' && !featureAccess.workbenchEditor)
+    ) {
       routeToDefaultPage()
       return
     }
 
+    if (pageId === 'chat') chatSessionList.ensureSessionKind('chat')
     onNavigate(pageId)
   }
   const sessionListState = {
@@ -273,7 +281,7 @@ export function Sidebar({ control }: SidebarProps): ReactElement {
           control={{
             collapsed,
             onToggleSidebar,
-            onNavigateChat: () => routeToSessionKind('chat'),
+            onNavigateChat: () => navigateToPage('chat'),
           }}
         />
 
@@ -420,7 +428,11 @@ export function Sidebar({ control }: SidebarProps): ReactElement {
             )}
           </>
         )}
-        <SidebarAccountMenu collapsed={collapsed} onNavigate={navigateToPage} />
+        <SidebarAccountMenu
+          collapsed={collapsed}
+          activePageId={activePageId}
+          onNavigate={navigateToPage}
+        />
       </Stack>
       {!!browserPreviewTarget && (
         <SidebarCrewBrowserPreview

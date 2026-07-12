@@ -4,6 +4,7 @@ import type {
   ChatContextUsageAccountingSource,
   ChatMessage,
   ChatProviderId,
+  ModelPricingCatalog,
   StreamUsageTelemetryPayload,
 } from '@velaros/core/types'
 import { estimateContextUsage } from '@velaros/core/utils/contextUsage'
@@ -31,124 +32,7 @@ export interface SessionCostEstimate extends MessageCostEstimate {
   isRuntimeBacked: boolean
   usageSource: ChatContextUsageAccountingSource
   confidence: ChatContextUsageAccountingConfidence
-}
-
-const CnyPerUsdEstimate = 6.83
-
-const DeepSeekV4FlashPrice = {
-  inputUsdPerMillion: 0.14,
-  outputUsdPerMillion: 0.28,
-} satisfies ModelTokenPrice
-
-const ExactModelPrices: Record<string, ModelTokenPrice> = {
-  'openrouter/free': { inputUsdPerMillion: 0, outputUsdPerMillion: 0 },
-
-  'anthropic/claude-sonnet-latest': { inputUsdPerMillion: 3, outputUsdPerMillion: 15 },
-  'anthropic/claude-opus-latest': { inputUsdPerMillion: 5, outputUsdPerMillion: 25 },
-  'anthropic/claude-haiku-latest': { inputUsdPerMillion: 1, outputUsdPerMillion: 5 },
-  'anthropic/claude-opus-4.7': { inputUsdPerMillion: 5, outputUsdPerMillion: 25 },
-  'anthropic/claude-opus-4.6': { inputUsdPerMillion: 5, outputUsdPerMillion: 25 },
-  'anthropic/claude-opus-4.6-fast': { inputUsdPerMillion: 30, outputUsdPerMillion: 150 },
-  'anthropic/claude-sonnet-4.6': { inputUsdPerMillion: 3, outputUsdPerMillion: 15 },
-  'anthropic/claude-opus-4.5': { inputUsdPerMillion: 5, outputUsdPerMillion: 25 },
-  'anthropic/claude-sonnet-4.5': { inputUsdPerMillion: 3, outputUsdPerMillion: 15 },
-
-  'openai/gpt-latest': { inputUsdPerMillion: 5, outputUsdPerMillion: 30 },
-  'openai/gpt-mini-latest': { inputUsdPerMillion: 0.75, outputUsdPerMillion: 4.5 },
-  'openai/gpt-5.5-pro': { inputUsdPerMillion: 30, outputUsdPerMillion: 180 },
-  'openai/gpt-5.5': { inputUsdPerMillion: 5, outputUsdPerMillion: 30 },
-  'openai/gpt-5.4-pro': { inputUsdPerMillion: 30, outputUsdPerMillion: 180 },
-  'openai/gpt-5.4': { inputUsdPerMillion: 2.5, outputUsdPerMillion: 15 },
-  'openai/gpt-5.4-mini': { inputUsdPerMillion: 0.75, outputUsdPerMillion: 4.5 },
-  'openai/gpt-5.3-codex': { inputUsdPerMillion: 1.75, outputUsdPerMillion: 14 },
-  'openai/gpt-5.3-chat': { inputUsdPerMillion: 1.75, outputUsdPerMillion: 14 },
-  'openai/gpt-5.2-codex': { inputUsdPerMillion: 1.75, outputUsdPerMillion: 14 },
-  'openai/gpt-5.1-codex-max': { inputUsdPerMillion: 1.25, outputUsdPerMillion: 10 },
-  'openai/gpt-5.2': { inputUsdPerMillion: 1.75, outputUsdPerMillion: 14 },
-  'openai/gpt-5.1-codex-mini': { inputUsdPerMillion: 0.25, outputUsdPerMillion: 2 },
-  'openai/gpt-4o-mini': { inputUsdPerMillion: 0.15, outputUsdPerMillion: 0.6 },
-  'openai/o3-pro': { inputUsdPerMillion: 20, outputUsdPerMillion: 80 },
-  'openai/o3': { inputUsdPerMillion: 2, outputUsdPerMillion: 8 },
-  'openai/o4-mini-high': { inputUsdPerMillion: 1.1, outputUsdPerMillion: 4.4 },
-
-  'google/gemini-pro-latest': { inputUsdPerMillion: 2, outputUsdPerMillion: 12 },
-  'google/gemini-flash-latest': { inputUsdPerMillion: 0.5, outputUsdPerMillion: 3 },
-  'google/gemini-3.1-pro-preview': { inputUsdPerMillion: 2, outputUsdPerMillion: 12 },
-  'google/gemini-3.1-pro-preview-customtools': {
-    inputUsdPerMillion: 2,
-    outputUsdPerMillion: 12,
-  },
-  'google/gemini-3.1-flash-lite-preview': {
-    inputUsdPerMillion: 0.25,
-    outputUsdPerMillion: 1.5,
-  },
-  'google/gemini-3-flash-preview': { inputUsdPerMillion: 0.5, outputUsdPerMillion: 3 },
-  'google/gemini-2.5-pro': { inputUsdPerMillion: 1.25, outputUsdPerMillion: 10 },
-  'google/gemini-2.5-flash': { inputUsdPerMillion: 0.3, outputUsdPerMillion: 2.5 },
-
-  'deepseek/deepseek-v4-pro': { inputUsdPerMillion: 0.435, outputUsdPerMillion: 0.87 },
-  'deepseek/deepseek-v4-flash': DeepSeekV4FlashPrice,
-  'deepseek/deepseek-v3.2-speciale': {
-    inputUsdPerMillion: 0.4,
-    outputUsdPerMillion: 1.2,
-  },
-  'deepseek/deepseek-v3.2': { inputUsdPerMillion: 0.252, outputUsdPerMillion: 0.378 },
-  'deepseek/deepseek-r1-0528': { inputUsdPerMillion: 0.5, outputUsdPerMillion: 2.15 },
-  'deepseek/deepseek-r1': { inputUsdPerMillion: 0.7, outputUsdPerMillion: 2.5 },
-  'deepseek-v4-pro': { inputUsdPerMillion: 0.435, outputUsdPerMillion: 0.87 },
-  'deepseek-v4-flash': DeepSeekV4FlashPrice,
-  'deepseek-chat': DeepSeekV4FlashPrice,
-  'deepseek-reasoner': DeepSeekV4FlashPrice,
-
-  'x-ai/grok-4.20-multi-agent': { inputUsdPerMillion: 2, outputUsdPerMillion: 6 },
-  'x-ai/grok-4.20': { inputUsdPerMillion: 2, outputUsdPerMillion: 6 },
-  'x-ai/grok-4.1-fast': { inputUsdPerMillion: 0.2, outputUsdPerMillion: 0.5 },
-  'x-ai/grok-code-fast-1': { inputUsdPerMillion: 0.2, outputUsdPerMillion: 1.5 },
-  'x-ai/grok-4': { inputUsdPerMillion: 3, outputUsdPerMillion: 15 },
-
-  'qwen/qwen3.6-max-preview': { inputUsdPerMillion: 1.04, outputUsdPerMillion: 6.24 },
-  'qwen/qwen3.6-plus': { inputUsdPerMillion: 0.325, outputUsdPerMillion: 1.95 },
-  'qwen/qwen3.5-plus-20260420': { inputUsdPerMillion: 0.4, outputUsdPerMillion: 2.4 },
-  'qwen/qwen3-max-thinking': { inputUsdPerMillion: 0.78, outputUsdPerMillion: 3.9 },
-  'qwen/qwen3-coder-next': { inputUsdPerMillion: 0.14, outputUsdPerMillion: 0.8 },
-  'qwen/qwen3.6-flash': { inputUsdPerMillion: 0.25, outputUsdPerMillion: 1.5 },
-
-  'moonshotai/kimi-latest': { inputUsdPerMillion: 0.74, outputUsdPerMillion: 3.49 },
-  'moonshotai/kimi-k2.6': { inputUsdPerMillion: 0.74, outputUsdPerMillion: 3.49 },
-  'moonshotai/kimi-k2.5': { inputUsdPerMillion: 0.44, outputUsdPerMillion: 2 },
-  'moonshotai/kimi-k2-thinking': { inputUsdPerMillion: 0.6, outputUsdPerMillion: 2.5 },
-
-  'z-ai/glm-5.1': { inputUsdPerMillion: 1.05, outputUsdPerMillion: 3.5 },
-  'z-ai/glm-5-turbo': { inputUsdPerMillion: 1.2, outputUsdPerMillion: 4 },
-  'z-ai/glm-5': { inputUsdPerMillion: 0.6, outputUsdPerMillion: 2.08 },
-  'z-ai/glm-4.6': { inputUsdPerMillion: 0.39, outputUsdPerMillion: 1.9 },
-
-  'mistralai/mistral-large-2512': { inputUsdPerMillion: 0.5, outputUsdPerMillion: 1.5 },
-  'mistralai/mistral-medium-3.1': { inputUsdPerMillion: 0.4, outputUsdPerMillion: 2 },
-  'mistralai/codestral-2508': { inputUsdPerMillion: 0.3, outputUsdPerMillion: 0.9 },
-  'mistralai/devstral-2512': { inputUsdPerMillion: 0.4, outputUsdPerMillion: 2 },
-  'mistralai/mistral-small-2603': { inputUsdPerMillion: 0.15, outputUsdPerMillion: 0.6 },
-
-  'meta-llama/llama-4-maverick': { inputUsdPerMillion: 0.15, outputUsdPerMillion: 0.6 },
-  'meta-llama/llama-4-scout': { inputUsdPerMillion: 0.08, outputUsdPerMillion: 0.3 },
-  'meta-llama/llama-3.3-70b-instruct': {
-    inputUsdPerMillion: 0.1,
-    outputUsdPerMillion: 0.32,
-  },
-
-  'minimax/minimax-m2.7': { inputUsdPerMillion: 0.3, outputUsdPerMillion: 1.2 },
-  'minimax/minimax-m2.5': { inputUsdPerMillion: 0.15, outputUsdPerMillion: 1.15 },
-  'minimax/minimax-m1': { inputUsdPerMillion: 0.4, outputUsdPerMillion: 2.2 },
-
-  'perplexity/sonar-pro-search': { inputUsdPerMillion: 3, outputUsdPerMillion: 15 },
-  'perplexity/sonar-reasoning-pro': { inputUsdPerMillion: 2, outputUsdPerMillion: 8 },
-  'perplexity/sonar-deep-research': { inputUsdPerMillion: 2, outputUsdPerMillion: 8 },
-
-  'amazon/nova-premier-v1': { inputUsdPerMillion: 2.5, outputUsdPerMillion: 12.5 },
-  'amazon/nova-pro-v1': { inputUsdPerMillion: 0.8, outputUsdPerMillion: 3.2 },
-  'amazon/nova-2-lite-v1': { inputUsdPerMillion: 0.3, outputUsdPerMillion: 2.5 },
-  'cohere/command-a': { inputUsdPerMillion: 2.5, outputUsdPerMillion: 10 },
-  'ai21/jamba-large-1.7': { inputUsdPerMillion: 2, outputUsdPerMillion: 8 },
+  hasUnpricedUsage: boolean
 }
 
 const ProviderModelPricePrefixes: Partial<Record<ChatProviderId, string>> = {
@@ -163,6 +47,8 @@ const ProviderModelPricePrefixes: Partial<Record<ChatProviderId, string>> = {
   mistral: 'mistralai',
   minimax: 'minimax',
 }
+
+const PricingIndexCache = new WeakMap<ModelPricingCatalog, ReadonlyMap<string, ModelTokenPrice>>()
 
 function normalizeModelId(model: string): string {
   return model.trim().toLowerCase().replace(/^~/u, '')
@@ -191,16 +77,12 @@ function getAnthropicClaudeAliases(model: string): string[] {
   return [...aliases]
 }
 
-function getGatewayModelAliases(model: string): string[] {
-  return [...getAnthropicClaudeAliases(model)]
-}
-
 function getModelLookupCandidates(provider: ChatProviderId, model: string): string[] {
   const normalizedModel = normalizeModelId(model)
   if (!normalizedModel) return []
 
   const candidates = new Set([normalizedModel])
-  getGatewayModelAliases(normalizedModel).forEach((candidate) => candidates.add(candidate))
+  getAnthropicClaudeAliases(normalizedModel).forEach((candidate) => candidates.add(candidate))
   const lastSlashIndex = normalizedModel.lastIndexOf('/')
   const pricePrefix = ProviderModelPricePrefixes[provider]
 
@@ -211,17 +93,45 @@ function getModelLookupCandidates(provider: ChatProviderId, model: string): stri
   if (lastSlashIndex >= 0 && lastSlashIndex < normalizedModel.length - 1) {
     const modelTail = normalizedModel.slice(lastSlashIndex + 1)
     candidates.add(modelTail)
-    getGatewayModelAliases(modelTail).forEach((candidate) => candidates.add(candidate))
+    getAnthropicClaudeAliases(modelTail).forEach((candidate) => candidates.add(candidate))
   }
 
   return [...candidates]
 }
 
-function resolveModelPrice(provider: ChatProviderId, model: string): Nullable<ModelTokenPrice> {
-  const candidates = getModelLookupCandidates(provider, model)
+function buildPricingIndex(catalog: ModelPricingCatalog): ReadonlyMap<string, ModelTokenPrice> {
+  const index = new Map<string, ModelTokenPrice>()
+  for (const entry of catalog.entries) {
+    const price = {
+      inputUsdPerMillion: entry.inputUsdPerMillion,
+      outputUsdPerMillion: entry.outputUsdPerMillion,
+    }
+    const provider = normalizeModelId(entry.provider)
+    const identifiers = [entry.model, ...entry.aliases]
+    for (const identifier of identifiers) {
+      const normalized = normalizeModelId(identifier)
+      if (!normalized) continue
+      index.set(normalized, price)
+      if (provider && !normalized.includes('/')) index.set(`${provider}/${normalized}`, price)
+    }
+  }
+  return index
+}
 
-  for (const candidate of candidates) {
-    const price = ExactModelPrices[candidate]
+function resolveModelPrice(
+  catalog: LooseOptional<ModelPricingCatalog>,
+  provider: ChatProviderId,
+  model: string
+): Nullable<ModelTokenPrice> {
+  if (!catalog) return null
+  let index = PricingIndexCache.get(catalog)
+  if (!index) {
+    index = buildPricingIndex(catalog)
+    PricingIndexCache.set(catalog, index)
+  }
+
+  for (const candidate of getModelLookupCandidates(provider, model)) {
+    const price = index.get(candidate)
     if (price) return price
   }
 
@@ -272,6 +182,7 @@ function createEmptySessionCostEstimate(isRuntimeBacked: boolean): SessionCostEs
     isRuntimeBacked,
     usageSource: isRuntimeBacked ? 'provider' : 'local-estimate',
     confidence: isRuntimeBacked ? 'high' : 'low',
+    hasUnpricedUsage: false,
   }
 }
 
@@ -293,14 +204,13 @@ export function resolveLatestRuntimeCostModel(input: {
     const runtimeModel = context.roleRuntimeModel
     const provider = runtimeModel?.provider ?? input.provider
     const model = (runtimeModel?.model ?? input.model).trim()
-    const price = resolveModelPrice(provider, model)
-
-    if (!price) continue
+    if (!model) continue
     if (
       latest &&
       (context.turn < latest.turn ||
         (context.turn === latest.turn && context.timestamp <= latest.timestamp))
-    ) continue
+    )
+      continue
 
     latest = {
       provider,
@@ -310,21 +220,17 @@ export function resolveLatestRuntimeCostModel(input: {
     }
   }
 
-  return latest
-    ? {
-        provider: latest.provider,
-        model: latest.model,
-      }
-    : null
+  return latest ? { provider: latest.provider, model: latest.model } : null
 }
 
 function estimateVisibleSessionCost(input: {
   provider: ChatProviderId
   model: string
   messages: ChatMessage[]
+  pricingCatalog?: LooseOptional<ModelPricingCatalog>
 }): Nullable<SessionCostEstimate> {
   const model = input.model.trim()
-  const price = resolveModelPrice(input.provider, model)
+  const price = resolveModelPrice(input.pricingCatalog, input.provider, model)
 
   if (!price) return null
 
@@ -339,33 +245,33 @@ function estimateVisibleSessionCost(input: {
       continue
     }
 
-    if (message.role !== 'assistant' || text.isBlank) {
-      continue
-    }
+    if (message.role !== 'assistant' || text.isBlank) continue
 
     const inputTokens = estimateTextTokens(model, 'user', latestQuestion)
     const outputTokens = estimateTextTokens(model, 'assistant', text)
     addCostEstimate(estimate, calculateTokenCost(price, inputTokens, outputTokens))
   }
 
-  return estimate
+  return estimate.turnCount > 0 ? estimate : null
 }
 
 function estimateRuntimeTelemetryCost(input: {
   provider: ChatProviderId
   model: string
+  pricingCatalog?: LooseOptional<ModelPricingCatalog>
   usageTelemetry: StreamUsageTelemetryPayload[]
   turnContexts?: LooseOptional<ChatTurnContextSnapshot[]>
 }): Nullable<SessionCostEstimate> {
   if (input.usageTelemetry.isEmpty) return null
 
-  const runtimeCostModel = input.turnContexts && !input.turnContexts.isEmpty
-    ? resolveLatestRuntimeCostModel({
-        provider: input.provider,
-        model: input.model,
-        turnContexts: input.turnContexts,
-      })
-    : null
+  const runtimeCostModel =
+    input.turnContexts && !input.turnContexts.isEmpty
+      ? resolveLatestRuntimeCostModel({
+          provider: input.provider,
+          model: input.model,
+          turnContexts: input.turnContexts,
+        })
+      : null
   const estimate = createEmptySessionCostEstimate(true)
 
   for (const usage of input.usageTelemetry) {
@@ -373,7 +279,7 @@ function estimateRuntimeTelemetryCost(input: {
 
     if (isFiniteNumber(usage.costUsd)) {
       addCostEstimate(estimate, {
-        usd: usage.costUsd,
+        usd: Math.max(0, usage.costUsd),
         inputTokens: usage.inputTokens ?? 0,
         outputTokens,
       })
@@ -384,28 +290,25 @@ function estimateRuntimeTelemetryCost(input: {
 
     const provider = usage.provider ?? runtimeCostModel?.provider ?? input.provider
     const model = (usage.model || runtimeCostModel?.model || input.model).trim()
-    const price = resolveModelPrice(provider, model)
+    const price = resolveModelPrice(input.pricingCatalog, provider, model)
+    if (!isPresent(usage.inputTokens) && !isPresent(usage.outputTokens)) continue
     if (!price) {
-      continue
-    }
-    if (!isPresent(usage.inputTokens) && !isPresent(usage.outputTokens)) {
+      estimate.hasUnpricedUsage = true
       continue
     }
 
-    addCostEstimate(
-      estimate,
-      calculateTokenCost(price, usage.inputTokens ?? 0, outputTokens)
-    )
+    addCostEstimate(estimate, calculateTokenCost(price, usage.inputTokens ?? 0, outputTokens))
     estimate.usageSource = usage.source
     estimate.confidence = usage.confidence
   }
 
-  return estimate.turnCount > 0 ? estimate : null
+  return estimate.turnCount > 0 || estimate.hasUnpricedUsage ? estimate : null
 }
 
 export function estimateMessageCost(input: {
   provider: ChatProviderId
   model: string
+  pricingCatalog?: LooseOptional<ModelPricingCatalog>
   question: string
   answer: string
 }): Nullable<MessageCostEstimate> {
@@ -413,7 +316,7 @@ export function estimateMessageCost(input: {
   if (answer.isBlank) return null
 
   const model = input.model.trim()
-  const price = resolveModelPrice(input.provider, model)
+  const price = resolveModelPrice(input.pricingCatalog, input.provider, model)
   if (!price) return null
 
   const inputTokens = estimateTextTokens(model, 'user', input.question)
@@ -424,6 +327,7 @@ export function estimateMessageCost(input: {
 export function estimateAssistantMessageCost(input: {
   provider: ChatProviderId
   model: string
+  pricingCatalog?: LooseOptional<ModelPricingCatalog>
   question: string
   answer: string
   turnContexts?: ChatTurnContextSnapshot[]
@@ -431,13 +335,14 @@ export function estimateAssistantMessageCost(input: {
   const answer = input.answer.trim()
   if (answer.isBlank) return null
 
-  const runtimeCostModel = input.turnContexts && !input.turnContexts.isEmpty
-    ? resolveLatestRuntimeCostModel({
-        provider: input.provider,
-        model: input.model,
-        turnContexts: input.turnContexts,
-      })
-    : null
+  const runtimeCostModel =
+    input.turnContexts && !input.turnContexts.isEmpty
+      ? resolveLatestRuntimeCostModel({
+          provider: input.provider,
+          model: input.model,
+          turnContexts: input.turnContexts,
+        })
+      : null
 
   return estimateMessageCost({
     ...input,
@@ -450,24 +355,27 @@ export function estimateSessionCost(input: {
   provider: ChatProviderId
   model: string
   messages: ChatMessage[]
+  pricingCatalog?: LooseOptional<ModelPricingCatalog>
   turnContexts?: ChatTurnContextSnapshot[]
   usageTelemetry?: StreamUsageTelemetryPayload[]
 }): Nullable<SessionCostEstimate> {
   const runtimeEstimate = estimateRuntimeTelemetryCost({
     provider: input.provider,
     model: input.model,
+    pricingCatalog: input.pricingCatalog,
     turnContexts: input.turnContexts,
     usageTelemetry: input.usageTelemetry ?? [],
   })
   if (runtimeEstimate) return runtimeEstimate
 
-  const runtimeCostModel = input.turnContexts && !input.turnContexts.isEmpty
-    ? resolveLatestRuntimeCostModel({
-        provider: input.provider,
-        model: input.model,
-        turnContexts: input.turnContexts,
-      })
-    : null
+  const runtimeCostModel =
+    input.turnContexts && !input.turnContexts.isEmpty
+      ? resolveLatestRuntimeCostModel({
+          provider: input.provider,
+          model: input.model,
+          turnContexts: input.turnContexts,
+        })
+      : null
 
   return estimateVisibleSessionCost({
     ...input,
@@ -476,18 +384,12 @@ export function estimateSessionCost(input: {
   })
 }
 
-export function formatMessageCostEstimate(locale: AppLocale, usd: number): string {
-  const isChinese = locale.startsWith('zh')
-  const amount = isChinese ? usd * CnyPerUsdEstimate : usd
-  const symbol = isChinese ? '¥' : '$'
+export function formatMessageCostEstimate(_locale: AppLocale, usd: number): string {
+  const amount = Math.max(0, usd)
 
-  if (amount <= 0) return `${symbol}0`
-
-  if (amount < 0.0001) return `<${symbol}0.0001`
-
-  if (amount < 0.01) return `${symbol}${amount.toFixed(4).replace(/0+$/u, '').replace(/\.$/u, '')}`
-
-  if (amount < 1) return `${symbol}${amount.toFixed(3).replace(/0+$/u, '').replace(/\.$/u, '')}`
-
-  return `${symbol}${amount.toFixed(2)}`
+  if (amount <= 0) return '$0'
+  if (amount < 0.0001) return '<$0.0001'
+  if (amount < 0.01) return `$${amount.toFixed(4).replace(/0+$/u, '').replace(/\.$/u, '')}`
+  if (amount < 1) return `$${amount.toFixed(3).replace(/0+$/u, '').replace(/\.$/u, '')}`
+  return `$${amount.toFixed(2)}`
 }

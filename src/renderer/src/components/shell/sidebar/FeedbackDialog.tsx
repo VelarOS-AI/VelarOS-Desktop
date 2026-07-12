@@ -1,30 +1,21 @@
-import { useEffect, useRef, useState, type ChangeEvent, type ReactElement } from 'react'
-import { CheckCircleIcon, ImageIcon, TrashIcon } from '@phosphor-icons/react'
+import { type KeyboardEvent, type ReactElement, useEffect, useMemo, useRef, useState } from 'react'
+import { PaperPlaneRightIcon, RobotIcon, ShieldCheckIcon, TicketIcon } from '@phosphor-icons/react'
 
-import { useI18n } from '@/i18n'
-import { useCloudAccount } from '@/runtime/account/CloudAccountContext'
-import type { FeedbackImageMediaType } from '@/runtime/account/cloudAccountModel'
-
+import type { CloudSupportChatResponse } from '@velaros/core/types'
 import { Button } from '@velaros/ui/primitives/buttons/Button'
 import { Textarea } from '@velaros/ui/primitives/forms/Textarea'
 import { SettingsPanelDialog } from '@velaros/ui/primitives/overlays/SettingsPanelDialog'
 
+import { useI18n } from '@/i18n'
+import { useCloudAccount } from '@/runtime/account/CloudAccountContext'
+
 import styles from '@/styles/components/shell/FeedbackDialog.module.css'
 
-const MaxImages = 4
-const MaxImageBytes = 5 * 1024 * 1024
-const MaxTotalImageBytes = 15 * 1024 * 1024
-const AcceptedImageTypes = new Set<FeedbackImageMediaType>([
-  'image/png',
-  'image/jpeg',
-  'image/webp',
-  'image/gif',
-])
-
-interface SelectedImage {
+interface SupportMessage {
   readonly id: string
-  readonly file: File
-  readonly previewUrl: string
+  readonly role: 'user' | 'assistant'
+  readonly content: string
+  readonly response?: CloudSupportChatResponse
 }
 
 export function FeedbackDialog({
@@ -35,212 +26,200 @@ export function FeedbackDialog({
   readonly onOpenChange: (open: boolean) => void
 }): ReactElement {
   const { t } = useI18n()
-  const { submitFeedback } = useCloudAccount()
-  const inputRef = useRef<HTMLInputElement>(null)
-  const imagesRef = useRef<SelectedImage[]>([])
-  const [message, setMessage] = useState('')
-  const [images, setImages] = useState<SelectedImage[]>([])
-  const [submitting, setSubmitting] = useState(false)
-  const [submitted, setSubmitted] = useState(false)
+  const { askSupport } = useCloudAccount()
+  const transcriptRef = useRef<HTMLDivElement>(null)
+  const [messages, setMessages] = useState<SupportMessage[]>([])
+  const [draft, setDraft] = useState('')
+  const [sending, setSending] = useState(false)
   const [error, setError] = useState<Nullable<string>>(null)
 
-  useEffect(() => {
-    imagesRef.current = images
-  }, [images])
-
-  useEffect(
-    () => () => {
-      imagesRef.current.forEach((image) => URL.revokeObjectURL(image.previewUrl))
-    },
-    []
+  const remaining = useMemo(
+    () => messages.findLast((message) => message.response)?.response?.quota.remaining,
+    [messages]
   )
 
+  useEffect(() => {
+    const transcript = transcriptRef.current
+    if (transcript) transcript.scrollTop = transcript.scrollHeight
+  }, [messages, sending])
+
   const reset = (): void => {
-    images.forEach((image) => URL.revokeObjectURL(image.previewUrl))
-    setMessage('')
-    setImages([])
-    setSubmitted(false)
+    setMessages([])
+    setDraft('')
+    setSending(false)
     setError(null)
   }
 
   const handleOpenChange = (nextOpen: boolean): void => {
-    if (submitting) return
+    if (sending) return
     onOpenChange(nextOpen)
     if (!nextOpen) reset()
   }
 
-  const handleFiles = (event: ChangeEvent<HTMLInputElement>): void => {
-    const selected = Array.from(event.target.files ?? [])
-    event.target.value = ''
-    if (selected.isEmpty) return
-
-    const available = MaxImages - images.length
-    if (selected.length > available) {
-      setError(t('account.feedbackTooManyImages', { count: MaxImages }))
-      return
+  const send = async (preset?: string): Promise<void> => {
+    const content = (preset ?? draft).trim()
+    if (!content || sending) return
+    const history = messages.slice(-12).map(({ role, content: historyContent }) => ({
+      role,
+      content: historyContent,
+    }))
+    const userMessage: SupportMessage = {
+      id: crypto.randomUUID(),
+      role: 'user',
+      content,
     }
-
-    if (
-      selected.some(
-        (file) =>
-          !AcceptedImageTypes.has(file.type as FeedbackImageMediaType) || file.size > MaxImageBytes
-      )
-    ) {
-      setError(t('account.feedbackInvalidImage'))
-      return
-    }
-
-    const totalBytes = [...images.map((image) => image.file), ...selected].reduce(
-      (sum, file) => sum + file.size,
-      0
-    )
-    if (totalBytes > MaxTotalImageBytes) {
-      setError(t('account.feedbackImagesTooLarge'))
-      return
-    }
-
-    setError(null)
-    setImages((current) => [
-      ...current,
-      ...selected.map((file) => ({
-        id: `${file.name}-${file.size}-${file.lastModified}-${crypto.randomUUID()}`,
-        file,
-        previewUrl: URL.createObjectURL(file),
-      })),
-    ])
-  }
-
-  const removeImage = (id: string): void => {
-    setImages((current) => {
-      const target = current.find((image) => image.id === id)
-      if (target) URL.revokeObjectURL(target.previewUrl)
-      return current.filter((image) => image.id !== id)
-    })
-  }
-
-  const send = async (): Promise<void> => {
-    const trimmed = message.trim()
-    if (!trimmed) {
-      setError(t('account.feedbackMessageRequired'))
-      return
-    }
-
-    setSubmitting(true)
+    setMessages((current) => [...current, userMessage])
+    setDraft('')
+    setSending(true)
     setError(null)
     try {
-      await submitFeedback({
-        message: trimmed,
-        images: await Promise.all(
-          images.map(async ({ file }) => ({
-            name: file.name,
-            mediaType: file.type as FeedbackImageMediaType,
-            bytes: new Uint8Array(await file.arrayBuffer()),
-          }))
-        ),
+      const response = await askSupport({
+        message: content,
+        history,
+        locale: navigator.language,
         platform: navigator.platform || navigator.userAgent,
       })
-      setSubmitted(true)
+      setMessages((current) => [
+        ...current,
+        {
+          id: crypto.randomUUID(),
+          role: 'assistant',
+          content: response.answer,
+          response,
+        },
+      ])
     } catch (reason) {
-      Log.tag('feedback').warn('Failed to submit user feedback', reason)
-      setError(t('account.feedbackSubmitFailed'))
+      Log.tag('ai-support').warn('AI support request failed', reason)
+      setMessages((current) => current.filter((message) => message.id !== userMessage.id))
+      setDraft(content)
+      setError(reason instanceof Error ? reason.message : t('account.supportFailed'))
     } finally {
-      setSubmitting(false)
+      setSending(false)
     }
+  }
+
+  const handleKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>): void => {
+    if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing) return
+    event.preventDefault()
+    void send()
   }
 
   return (
     <SettingsPanelDialog
       open={open}
       onOpenChange={handleOpenChange}
-      title={t('account.feedbackTitle')}
-      description={submitted ? undefined : t('account.feedbackDescription')}
+      title={t('account.supportTitle')}
+      description={t('account.supportDescription')}
       size="lg"
       chroming="soft"
       bodyClassName={styles.body}
       footer={
-        submitted ? (
-          <Button size="sm" onClick={() => handleOpenChange(false)}>
+        <div className={styles.footer}>
+          <span>
+            {remaining === undefined
+              ? t('account.supportQuotaHint')
+              : t('account.supportQuotaRemaining', { count: remaining })}
+          </span>
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={sending}
+            onClick={() => handleOpenChange(false)}
+          >
             {t('common.close')}
           </Button>
-        ) : (
-          <>
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={submitting}
-              onClick={() => handleOpenChange(false)}
-            >
-              {t('common.cancel')}
-            </Button>
-            <Button size="sm" disabled={submitting || !message.trim()} onClick={() => void send()}>
-              {submitting ? t('account.feedbackSubmitting') : t('account.feedbackSubmit')}
-            </Button>
-          </>
-        )
+        </div>
       }
     >
-      {submitted ? (
-        <div className={styles.success}>
-          <CheckCircleIcon size={34} weight="duotone" />
-          <strong>{t('account.feedbackSuccessTitle')}</strong>
-          <span>{t('account.feedbackSuccessDescription')}</span>
+      <div className={styles.supportShell}>
+        <div className={styles.securityNote}>
+          <ShieldCheckIcon size={17} weight="duotone" />
+          <span>{t('account.supportSecurityNote')}</span>
         </div>
-      ) : (
-        <div className={styles.form}>
-          <Textarea
-            rows={7}
-            maxLength={10_000}
-            value={message}
-            placeholder={t('account.feedbackPlaceholder')}
-            aria-label={t('account.feedbackTitle')}
-            disabled={submitting}
-            onChange={(event) => setMessage(event.target.value)}
-          />
-          <div className={styles.formMeta}>
-            <span>{t('account.feedbackImageHint')}</span>
-            <span>{message.length.toLocaleString()} / 10,000</span>
-          </div>
 
-          {!!images.length && (
-            <div className={styles.imageGrid}>
-              {images.map((image) => (
-                <figure key={image.id} className={styles.imageCard}>
-                  <img src={image.previewUrl} alt={image.file.name} />
-                  <button
-                    type="button"
-                    aria-label={t('account.feedbackRemoveImage', { name: image.file.name })}
-                    disabled={submitting}
-                    onClick={() => removeImage(image.id)}
-                  >
-                    <TrashIcon size={15} />
-                  </button>
-                </figure>
-              ))}
+        <div ref={transcriptRef} className={styles.transcript} aria-live="polite">
+          <div className={styles.message} data-role="assistant">
+            <span className={styles.botAvatar}>
+              <RobotIcon size={18} weight="duotone" />
+            </span>
+            <div className={styles.bubble}>{t('account.supportWelcome')}</div>
+          </div>
+          {messages.map((message) => (
+            <div key={message.id} className={styles.message} data-role={message.role}>
+              {message.role === 'assistant' && (
+                <span className={styles.botAvatar}>
+                  <RobotIcon size={18} weight="duotone" />
+                </span>
+              )}
+              <div className={styles.messageContent}>
+                <div className={styles.bubble}>{message.content}</div>
+                {!!message.response?.sources.length && (
+                  <span className={styles.sources}>
+                    {t('account.supportSources', {
+                      sources: message.response.sources.map((source) => source.title).join('、'),
+                    })}
+                  </span>
+                )}
+                {message.response?.outcome === 'feedback_submitted' && (
+                  <span className={styles.ticket}>
+                    <TicketIcon size={14} />
+                    {t('account.supportTicketCreated')}
+                  </span>
+                )}
+              </div>
+            </div>
+          ))}
+          {sending && (
+            <div className={styles.message} data-role="assistant">
+              <span className={styles.botAvatar}>
+                <RobotIcon size={18} weight="duotone" />
+              </span>
+              <div className={styles.thinking}>
+                <i />
+                <i />
+                <i />
+              </div>
             </div>
           )}
+        </div>
 
-          <input
-            ref={inputRef}
-            className={styles.fileInput}
-            type="file"
-            accept="image/png,image/jpeg,image/webp,image/gif"
-            multiple
-            onChange={handleFiles}
+        {messages.length === 0 && (
+          <div className={styles.suggestions}>
+            {[
+              t('account.supportSuggestionLogin'),
+              t('account.supportSuggestionModel'),
+              t('account.supportSuggestionFeedback'),
+            ].map((suggestion) => (
+              <button key={suggestion} type="button" onClick={() => void send(suggestion)}>
+                {suggestion}
+              </button>
+            ))}
+          </div>
+        )}
+
+        <div className={styles.composer}>
+          <Textarea
+            rows={3}
+            maxLength={2_000}
+            value={draft}
+            placeholder={t('account.supportPlaceholder')}
+            aria-label={t('account.supportTitle')}
+            disabled={sending}
+            onChange={(event) => setDraft(event.target.value)}
+            onKeyDown={handleKeyDown}
           />
           <Button
-            variant="outline"
             size="sm"
-            className={styles.addImage}
-            disabled={submitting || images.length >= MaxImages}
-            onClick={() => inputRef.current?.click()}
+            className={styles.sendButton}
+            disabled={sending || !draft.trim()}
+            onClick={() => void send()}
           >
-            <ImageIcon size={16} />
-            {t('account.feedbackAddImages', { count: MaxImages - images.length })}
+            <PaperPlaneRightIcon size={16} weight="fill" />
+            {t('account.supportSend')}
           </Button>
-
-          {!!error && <p className={styles.error}>{error}</p>}
         </div>
-      )}
+        {!!error && <p className={styles.error}>{error}</p>}
+      </div>
     </SettingsPanelDialog>
   )
 }

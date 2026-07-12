@@ -472,6 +472,7 @@ class WorkspaceGitService {
     sessionId: string,
     branch: string,
     createBranch = false,
+    startPoint?: string,
     locale: AppLocale = 'zh-CN'
   ): Promise<SystemWorkspaceGitSwitchBranchResult> {
     const activeRoot = this.getActiveProjectWorkspaceRoot(
@@ -482,13 +483,16 @@ class WorkspaceGitService {
       activeRoot.path,
       sessionId,
       'git-head',
-      createBranch ? `git switch -c ${branch}` : `git switch ${branch}`,
+      createBranch
+        ? `git switch -c ${branch}${startPoint ? ` ${startPoint}` : ''}`
+        : `git switch ${branch}`,
       () =>
         this.branchService.switchWorkspaceGitBranch(
           activeRoot,
           sessionId,
           branch,
           createBranch,
+          startPoint,
           locale
         )
     )
@@ -528,6 +532,8 @@ class WorkspaceGitService {
       () =>
         this.workspaceRootService.runWithSessionContext(sessionId, () => {
           switch (action) {
+            case 'fetch':
+              return this.workspaceDomainService.fetchGitRemotes(remoteOptions)
             case 'update':
               return this.workspaceDomainService.updateCurrentGitBranch(remoteOptions)
             case 'upload':

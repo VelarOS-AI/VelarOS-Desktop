@@ -83,9 +83,13 @@ class PureChatExecutionService {
           provider: params.config.provider,
           model: params.config.model,
         })
+        const routedChatConfig =
+          effectiveChatConfig.provider === 'velar'
+            ? { ...effectiveChatConfig, model: 'velar/chat' }
+            : effectiveChatConfig
         const runtime = await this.modelResolver.resolve(
           {
-            ...effectiveChatConfig,
+            ...routedChatConfig,
             thinkingDepth: resolveThinkingDepth(
               'fast',
               systemConfig.thinkingDepth,
@@ -97,8 +101,7 @@ class PureChatExecutionService {
         )
         const pureChatModelRequestOptions = {
           ...(runtime.modelRequestOptions ?? {}),
-          requestPolicy:
-            runtime.modelRequestOptions?.requestPolicy ?? UtilityCallRequestPolicy,
+          requestPolicy: runtime.modelRequestOptions?.requestPolicy ?? UtilityCallRequestPolicy,
         }
         events.emitRuntime(ChatRuntimeEvents.phase('building-prompt'))
         const systemPrompt = buildPureChatSystemPrompt(params.config.locale)
@@ -106,12 +109,12 @@ class PureChatExecutionService {
         events.emitTurnContext(
           buildPureChatTurnContextPayload({
             systemPrompt,
-	            messages: params.messages,
-	            provider: params.config.provider,
-	            model: runtime.model,
-	            providerModel: runtime.providerModel,
-	            contextWindow: runtime.contextWindow,
-	          })
+            messages: params.messages,
+            provider: params.config.provider,
+            model: runtime.model,
+            providerModel: runtime.providerModel,
+            contextWindow: runtime.contextWindow,
+          })
         )
 
         events.emitRuntime(ChatRuntimeEvents.phase('requesting-model'))
@@ -159,7 +162,9 @@ class PureChatExecutionService {
                 if (requestSignal.aborted) break
                 if (!chunk) continue
 
-                emitInlineReasoningSegments(splitInlineReasoningTagDelta(inlineReasoningTagState, chunk))
+                emitInlineReasoningSegments(
+                  splitInlineReasoningTagDelta(inlineReasoningTagState, chunk)
+                )
               }
 
               if (requestSignal.aborted) return
@@ -191,7 +196,8 @@ class PureChatExecutionService {
   }
 
   private toPureChatAppError(error: unknown): AppError {
-    if (error instanceof Error && error.name === 'TimeoutError') return new AppError('TIMEOUT', error.message || '纯净聊天请求超时。', error)
+    if (error instanceof Error && error.name === 'TimeoutError')
+      return new AppError('TIMEOUT', error.message || '纯净聊天请求超时。', error)
 
     return AppError.from(error)
   }

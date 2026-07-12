@@ -2,6 +2,7 @@ import { type ReactElement, useState } from 'react'
 import {
   ArchiveIcon,
   ChartDonutIcon,
+  ChartLineUpIcon,
   ChatCircleTextIcon,
   GearSixIcon,
   SignInIcon,
@@ -24,11 +25,13 @@ import styles from '@/styles/components/shell/SidebarAccountMenu.module.css'
 
 interface SidebarAccountMenuProps {
   readonly collapsed: boolean
+  readonly activePageId: PageId
   readonly onNavigate: (page: PageId) => void
 }
 
 export function SidebarAccountMenu({
   collapsed,
+  activePageId,
   onNavigate,
 }: SidebarAccountMenuProps): ReactElement {
   const { t } = useI18n()
@@ -108,15 +111,35 @@ export function SidebarAccountMenu({
               <span>{t('account.menuRedeemInvite')}</span>
             </button>
           )}
-          <button type="button" onClick={() => navigate('usage')}>
+          <button
+            type="button"
+            data-active={activePageId === 'usage'}
+            onClick={() => navigate('usage')}
+          >
             <ChartDonutIcon size={17} />
             <span>{t('account.menuUsage')}</span>
           </button>
-          <button type="button" onClick={() => navigate('settings')}>
+          <button
+            type="button"
+            data-active={activePageId === 'token-usage'}
+            onClick={() => navigate('token-usage')}
+          >
+            <ChartLineUpIcon size={17} />
+            <span>{t('account.menuTokenUsage')}</span>
+          </button>
+          <button
+            type="button"
+            data-active={activePageId === 'settings'}
+            onClick={() => navigate('settings')}
+          >
             <GearSixIcon size={17} />
             <span>{t('account.menuSettings')}</span>
           </button>
-          <button type="button" onClick={() => navigate('archive')}>
+          <button
+            type="button"
+            data-active={activePageId === 'archive'}
+            onClick={() => navigate('archive')}
+          >
             <ArchiveIcon size={17} />
             <span>{t('account.menuArchive')}</span>
           </button>

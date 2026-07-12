@@ -75,7 +75,11 @@ import type {
   CloudAccountSignInRequest,
   CloudAccountSnapshot,
   CloudFeedbackSubmission,
+  CloudModelBillingQuery,
+  CloudModelBillingSummary,
   CloudRedeemCodeResult,
+  CloudSupportChatRequest,
+  CloudSupportChatResponse,
   CustomAgentMarketCatalog,
   CustomSubAgentDescriptor,
   ExecutionAbortSubAgentWorkerRequest,
@@ -111,6 +115,7 @@ import type {
   MemorySearchResult,
   MemoryUpsertInput,
   MicrophonePermissionStatus,
+  ModelPricingCatalog,
   ProviderModelCatalog,
   ScheduledTask,
   ScheduledTaskCreateInput,
@@ -287,8 +292,15 @@ export interface RendererIpcMethodTable {
   signOutCloudAccount: () => Promise<Result<void>>
   getCloudAccountSnapshot: () => Promise<Result<CloudAccountSnapshot>>
   getCloudAccountBenefits: () => Promise<Result<CloudAccountBenefitsSnapshot>>
+  getCloudModelPricing: () => Promise<Result<ModelPricingCatalog>>
+  getCloudModelBilling: (
+    query?: CloudModelBillingQuery
+  ) => Promise<Result<CloudModelBillingSummary>>
   redeemCloudAccountCode: (code: string) => Promise<Result<CloudRedeemCodeResult>>
   submitCloudAccountFeedback: (input: CloudFeedbackSubmission) => Promise<Result<{ id: string }>>
+  askCloudAccountSupport: (
+    input: CloudSupportChatRequest
+  ) => Promise<Result<CloudSupportChatResponse>>
 
   // Chat
   sendChat: (request: ChatSendRequest) => Promise<void>
@@ -831,8 +843,11 @@ export interface RendererIpcApi {
       | 'signOutCloudAccount'
       | 'getCloudAccountSnapshot'
       | 'getCloudAccountBenefits'
+      | 'getCloudModelPricing'
+      | 'getCloudModelBilling'
       | 'redeemCloudAccountCode'
       | 'submitCloudAccountFeedback'
+      | 'askCloudAccountSupport'
     >
   }
   chat: RendererIpcMethodPick<

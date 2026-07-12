@@ -21,8 +21,10 @@ export function ModelSettingsSection({ providerCardRef }: ModelSettingsSectionPr
   const { t } = useI18n()
   const {
     providerCard,
+    managedByCloud,
     embeddingCard,
     summarizerCard,
+    memoryCard,
     auxiliaryCard,
     teamConfigImport,
     footer,
@@ -53,12 +55,35 @@ export function ModelSettingsSection({ providerCardRef }: ModelSettingsSectionPr
         }}
       />
 
-      <EmbeddingModelSettingsCard {...embeddingCard} />
+      {!managedByCloud && (
+        <SettingsSection
+          title={t('settings.modelGroupVector')}
+          description={t('settings.modelGroupVectorHint')}
+        >
+          <EmbeddingModelSettingsCard {...embeddingCard} />
+        </SettingsSection>
+      )}
 
-      <AuxiliaryModelSettingsCard
-        {...auxiliaryCard}
-        leadingContent={<ContextSummarizerModelSettingsRows {...summarizerCard} />}
-      />
+      {!managedByCloud && (
+        <SettingsSection
+          title={t('settings.modelGroupMemory')}
+          description={t('settings.modelGroupMemoryHint')}
+        >
+          <AuxiliaryModelSettingsCard {...memoryCard} />
+        </SettingsSection>
+      )}
+
+      {!managedByCloud && (
+        <SettingsSection
+          title={t('settings.modelGroupAuxiliary')}
+          description={t('settings.modelGroupAuxiliaryHint')}
+        >
+          <AuxiliaryModelSettingsCard
+            {...auxiliaryCard}
+            leadingContent={<ContextSummarizerModelSettingsRows {...summarizerCard} />}
+          />
+        </SettingsSection>
+      )}
 
       {teamConfigImport && <TeamModelConfigImportCard {...teamConfigImport} />}
 

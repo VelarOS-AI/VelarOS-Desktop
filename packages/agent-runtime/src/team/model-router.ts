@@ -195,7 +195,10 @@ class TeamRouter {
     const requestedModel = chatConfig.model.trim().isBlank
       ? runtimeConfig.defaultModel
       : chatConfig.model
-    const model = getResolvedProviderModel(chatConfig.provider, requestedModel)
+    const model =
+      chatConfig.provider === 'velar'
+        ? this.resolveVelarManagedModel(category)
+        : getResolvedProviderModel(chatConfig.provider, requestedModel)
     const now = Date.now()
 
     return {
@@ -215,6 +218,15 @@ class TeamRouter {
         timestamp: now,
       },
     }
+  }
+
+  private resolveVelarManagedModel(category: TeamModelRouteCategory): string {
+    if (category === 'browser') return 'velar/browser'
+    if (category === 'writer') return 'velar/chat'
+    if (category === 'classifier') return 'velar/fast'
+    if (category === 'planner' || category === 'scout') return 'velar/background'
+    if (category === 'verifier') return 'velar/coding'
+    return 'velar/coding'
   }
 
   /** OpenRouter 团队配置只允许收窄 allowed_models，不再跨 provider 路由。 */

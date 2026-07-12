@@ -31,6 +31,7 @@ import { RightToolStrip } from '@/features/workbench/components/chrome/RightTool
 import { StatusBar } from '@/features/workbench/components/chrome/StatusBar'
 import { CodeGraphDialog } from '@/features/workbench/components/codeGraph/CodeGraphDialog'
 import { CodeInsightPanel } from '@/features/workbench/components/editor/CodeInsightPanel'
+import { WorkbenchAutomationShield } from '@/features/workbench/components/editor/WorkbenchAutomationShield'
 import { WorkbenchEmbeddedKernel } from '@/features/workbench/components/embedded/WorkbenchEmbeddedKernel'
 import {
   buildStandaloneWorkbenchEditorChrome,
@@ -62,6 +63,7 @@ export function StandaloneWorkbenchPagePresentation(): ReactElement {
     gitState,
     editorNavigation,
     pendingBrowserElementSelections,
+    automation,
     chrome,
     dialogs,
     actions,
@@ -156,12 +158,10 @@ export function StandaloneWorkbenchPagePresentation(): ReactElement {
         data-workbench-density={workbenchPreferences.preferences.density}
         data-workbench-accent={workbenchPreferences.preferences.accent}
         data-workbench-viewport={layout.viewportProfile}
+        data-ai-automation-active={!!automation.state}
         style={shellStyle}
       >
-        <section
-          className={styles.ideBody}
-          data-right-tool-open={surface.isRightToolOpen}
-        >
+        <section className={styles.ideBody} data-right-tool-open={surface.isRightToolOpen}>
           <aside className={styles.leftToolPane}>
             <div
               className={styles.leftToolRailColumn}
@@ -231,11 +231,8 @@ export function StandaloneWorkbenchPagePresentation(): ReactElement {
             onPointerDown={(event) => layout.beginResizePane('right', event)}
             onDoubleClick={() => layout.resetPaneSize('right')}
           />
-          <div
-            className={styles.rightToolPanel}
-            data-open={surface.isRightToolOpen}
-          >
-            {(surface.activeRightTool === 'chat' && surface.isRightToolOpen) && (
+          <div className={styles.rightToolPanel} data-open={surface.isRightToolOpen}>
+            {surface.activeRightTool === 'chat' && surface.isRightToolOpen && (
               <div className={styles.rightToolContent} data-tool-window="chat">
                 <WorkbenchChatPanel
                   projectRoot={workbench.activeProject.rootPath}
@@ -337,7 +334,9 @@ export function StandaloneWorkbenchPagePresentation(): ReactElement {
               onStopRunSession={(sessionId) => void workbench.stopRunSession(sessionId)}
               onRunInputChange={workbench.setRunSessionInput}
               onSubmitRunInput={(sessionId) => void workbench.writeRunSessionInput(sessionId)}
-              onInterruptRunSession={(sessionId) => void workbench.sendRunSessionInterrupt(sessionId)}
+              onInterruptRunSession={(sessionId) =>
+                void workbench.sendRunSessionInterrupt(sessionId)
+              }
               onOpenConsoleLink={editorNavigation.debug.openTab}
             />
           </section>
@@ -358,10 +357,14 @@ export function StandaloneWorkbenchPagePresentation(): ReactElement {
           isSavingFile={workbench.isSavingFile}
           openFileCount={workbench.openTabs.length}
           commandStatusLabel={commandStatusLabel}
+          isIndexingProject={workbench.isIndexingProject}
           projectAiIndexStatus={workbench.projectAiIndexStatus}
           projectAiIndexSkipped={projectAiIndexSkipped}
           onOpenProjectAiIndexDetails={() => setAiIndexDetailsOpen(true)}
         />
+        {!!automation.state && (
+          <WorkbenchAutomationShield state={automation.state} onExit={automation.exit} />
+        )}
         <ProjectAiIndexDetailsDialog
           open={aiIndexDetailsOpen}
           projectName={workbench.activeProject.name}

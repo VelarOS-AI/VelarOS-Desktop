@@ -37,7 +37,7 @@ export function MemoryGraphStyles() {
   transition:margin .22s ease;
 }
 .mg-chat-stack-idle{
-  margin-left:1.5rem;
+  margin-left:0;
 }
 .mg-chat-stack-expanded{
   margin-left:0;
@@ -127,9 +127,9 @@ export function MemoryGraphStyles() {
 
 .mg-detail{transition:opacity .3s,transform .3s}
 
-.mg-hull{fill-opacity:.06;stroke-opacity:.26;stroke-width:1.1;stroke-linejoin:round;pointer-events:none;transition:fill-opacity .35s,stroke-opacity .35s}
+.mg-hull{fill-opacity:.055;stroke:none;pointer-events:none;transition:fill-opacity .35s}
 .mg-svg.mg-focus .mg-hulls{opacity:.22;transition:opacity .3s}
-.mg-hl{font-weight:700;letter-spacing:.5px;text-anchor:middle;pointer-events:none;paint-order:stroke;stroke:var(--semantic-surface-l1,#f2f2f2);stroke-linejoin:round;opacity:.72}
+.mg-hl{font-weight:600;letter-spacing:.2px;pointer-events:none;paint-order:stroke;stroke:var(--semantic-surface-l1,#f2f2f2);stroke-linejoin:round;opacity:.72}
 .mg-svg:not(.mg-dragging):not(.mg-simulating):not(.mg-zooming) .mg-hl{transition:opacity .3s}
 .mg-svg.mg-dragging .mg-hl,
 .mg-svg.mg-simulating .mg-hl,
@@ -146,10 +146,9 @@ export function MemoryGraphStyles() {
 
 .mg-node{cursor:pointer}
 .mg-node-bg{fill:var(--semantic-surface-l1,#f2f2f2);stroke:none;pointer-events:none}
-.mg-node-body{stroke-width:1.4}
+.mg-node-body{stroke:none!important;stroke-width:0!important}
 .mg-node-selection-glow{opacity:0;pointer-events:none;transform-box:fill-box;transform-origin:center}
-.mg-node-selection-halo{opacity:0;pointer-events:none;stroke-opacity:.42}
-.mg-node-selection-ring{opacity:0;stroke-width:1.25;pointer-events:none;transform-box:fill-box;transform-origin:center;stroke-opacity:.55}
+.mg-node-selection-halo,.mg-node-selection-ring{display:none!important}
 .mg-svg:not(.mg-dragging):not(.mg-simulating):not(.mg-zooming) .mg-node-body{transition:opacity .35s,stroke .25s,fill .25s}
 .mg-svg:not(.mg-dragging):not(.mg-simulating):not(.mg-zooming) .mg-node-selection-glow,
 .mg-svg:not(.mg-dragging):not(.mg-simulating):not(.mg-zooming) .mg-node-selection-halo,
@@ -175,13 +174,10 @@ export function MemoryGraphStyles() {
 .mg-svg.mg-dragging .mg-node-selection-ring,
 .mg-svg.mg-simulating .mg-node-selection-ring,
 .mg-svg.mg-zooming .mg-node-selection-ring{transition:none;animation:none!important}
-.mg-node.self .mg-node-body{stroke-width:2}
-.mg-node.self .mg-node-selection-halo{opacity:.65}
+.mg-node.self .mg-node-body{stroke:none!important;stroke-width:0!important}
 .mg-node.self .mg-node-selection-glow{opacity:.1;animation:mg-selected-glow 3.5s ease-in-out infinite}
-.mg-node.self .mg-node-selection-ring{opacity:.75;animation:mg-selected-ring 3.5s ease-in-out infinite}
 @media (prefers-reduced-motion:reduce){
-  .mg-node.self .mg-node-selection-glow,
-  .mg-node.self .mg-node-selection-ring{animation:none}
+  .mg-node.self .mg-node-selection-glow{animation:none}
   .mg-node.self .mg-node-selection-glow{opacity:.08}
 }
 @media (prefers-reduced-motion:no-preference){
@@ -202,7 +198,7 @@ export function MemoryGraphStyles() {
 .mg-svg.mg-simulating .mg-node-label,
 .mg-svg.mg-zooming .mg-node-label{transition:none!important}
 .mg-node.mg-node-labeled .mg-node-label{opacity:0.9}
-.mg-node.self .mg-node-label{opacity:1!important;font-weight:500;fill:var(--foreground,#242423);stroke:none}
+.mg-node.self .mg-node-label{opacity:1!important;font-weight:600;fill:var(--foreground,#242423);stroke:none}
 .mg-node:hover .mg-node-label{opacity:1}
 .mg-svg.mg-focus .mg-node{opacity:.08}
 .mg-svg.mg-focus .mg-node-label{opacity:0!important}

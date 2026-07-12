@@ -127,6 +127,8 @@ export interface ChatInputFeaturesControl {
   commentMentions?: ChatInputCommentMentions
   manualTestPrompts?: ChatInputManualTestPromptOption[]
   quickPrompts?: ChatInputManualTestPromptOption[]
+  /** 仅 Workbench 注入：在 + 菜单显示 AI 编辑器控制开关。 */
+  workbenchEditorControlAvailable?: boolean
 }
 
 export interface ChatInputChromeControl {
@@ -270,6 +272,7 @@ export function ChatInput({ control, density = 'default' }: ChatInputProps): Rea
     selectedSkillIds = EmptySelectedSkillIds,
     commentMentions,
     quickPrompts = EmptyManualTestPrompts,
+    workbenchEditorControlAvailable = false,
   } = control.features ?? {}
   const {
     onRemoveBrowserElementSelection,
@@ -531,6 +534,12 @@ export function ChatInput({ control, density = 'default' }: ChatInputProps): Rea
   const handleHtmlArtifactsChange = useCallback(
     (enabled: boolean): void => {
       updatePromptFeature('html-artifact', enabled)
+    },
+    [updatePromptFeature]
+  )
+  const handleWorkbenchEditorControlChange = useCallback(
+    (enabled: boolean): void => {
+      updatePromptFeature('workbench-editor', enabled)
     },
     [updatePromptFeature]
   )
@@ -815,6 +824,10 @@ export function ChatInput({ control, density = 'default' }: ChatInputProps): Rea
     canToggleHtmlArtifacts: !!onPromptFeaturesChange,
     htmlArtifactsActive: selectedPromptFeatures.has('html-artifact'),
     updateHtmlArtifacts: handleHtmlArtifactsChange,
+    canToggleWorkbenchEditorControl:
+      workbenchEditorControlAvailable && !!onPromptFeaturesChange,
+    workbenchEditorControlActive: selectedPromptFeatures.has('workbench-editor'),
+    updateWorkbenchEditorControl: handleWorkbenchEditorControlChange,
     canToggleGoalMode: !!onGoalModeChange,
     goalModeActive: goalMode,
     updateGoalMode: handleGoalModeChange,

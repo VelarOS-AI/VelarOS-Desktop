@@ -301,12 +301,7 @@ class MainComposition {
 
     // Service 层只拿自己需要的领域对象；IPC 适配器会在 MainServices 中注册。
     return {
-      cloudAccountService: new CloudAccountService(
-        env.VELAROS_CLOUD_URL,
-        httpClient,
-        new CloudAccountTokenStore(),
-        (url) => shell.openExternal(url)
-      ),
+      cloudAccountService,
       configService,
       // TODO[主链路-05]: ChatService 是 chat:send 进入业务层后的门面；它会把请求交给 ChatExecutionCoordinator 进入统一执行路径。
       chatService,
@@ -659,7 +654,11 @@ function createVelarHookCommandGateway(
         name: command.name.trim(),
         prompt: command.prompt.trim(),
         schedule: command.schedule,
-        space: resolveWorkspaceSpaceKind(command.space, WorkspaceSpaceKind.System, 'hook.create_scheduled_task.space'),
+        space: resolveWorkspaceSpaceKind(
+          command.space,
+          WorkspaceSpaceKind.System,
+          'hook.create_scheduled_task.space'
+        ),
         workspaceRoot: toOptional(normalizeHookText(command.workspaceRoot)),
         enabled: command.enabled ?? true,
       })

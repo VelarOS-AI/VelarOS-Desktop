@@ -6,29 +6,27 @@
 }
 
 .content {
-  @apply mx-auto flex w-full max-w-[92rem] flex-col pb-10;
-  gap: 24px;
+  @apply mx-auto flex w-full max-w-[56rem] flex-col pb-10;
+  gap: 20px;
 }
 
 .header h1 {
   @apply m-0 text-foreground;
-  font-size: 25px;
+  font-size: 22px;
   font-weight: 650;
-  letter-spacing: -0.035em;
+  letter-spacing: -0.03em;
 }
 
 .header p {
-  @apply mt-1.5 mb-0 text-sm text-muted-foreground;
+  @apply mt-1 mb-0 text-sm text-muted-foreground;
 }
 
 .toolbar {
-  @apply grid items-center gap-3;
-  grid-template-columns: minmax(18rem, 1fr) minmax(12rem, 17rem) minmax(13rem, 20rem);
+  @apply flex flex-wrap items-center gap-2;
 }
 
 .searchField {
-  @apply flex h-11 min-w-0 items-center gap-2 rounded-xl border border-border bg-background px-3 text-muted-foreground;
-  box-shadow: 0 1px 2px color-mix(in srgb, var(--foreground) 4%, transparent);
+  @apply flex h-9 min-w-[14rem] flex-1 items-center gap-2 rounded-lg border border-border bg-background px-2.5 text-muted-foreground;
 }
 
 .searchField:focus-within {
@@ -39,70 +37,109 @@
   @apply h-full min-w-0 flex-1 border-0 bg-transparent p-0 text-sm text-foreground shadow-none outline-none;
 }
 
-.filterSelect,
-.projectSelect {
-  @apply h-11 rounded-xl;
+.sourceFilter {
+  @apply shrink-0;
+}
+
+.locationSelect {
+  @apply h-9 shrink-0 rounded-lg;
 }
 
 .sections {
-  @apply flex flex-col gap-8;
+  @apply flex flex-col gap-6;
 }
 
-.projectSection {
-  @apply flex flex-col gap-3;
+.section {
+  @apply flex flex-col gap-2;
 }
 
-.projectHeader {
+.sectionHeader {
   @apply flex items-center justify-between gap-4 px-0.5;
 }
 
-.projectTitle {
-  @apply flex min-w-0 items-center gap-2.5 text-foreground;
+.sectionTitle {
+  @apply flex min-w-0 items-center gap-1.5 text-muted-foreground;
 }
 
-.projectTitle h2 {
-  @apply m-0 truncate text-base font-semibold;
+.sectionTitle h2 {
+  @apply m-0 truncate text-[13px] font-medium;
 }
 
-.projectHeader > span {
-  @apply shrink-0 text-sm text-muted-foreground;
+.sectionHeader > span {
+  @apply shrink-0 text-xs text-muted-foreground;
 }
 
 .sessionCard {
-  @apply overflow-hidden rounded-2xl border border-border bg-background px-5;
-  box-shadow: 0 1px 2px color-mix(in srgb, var(--foreground) 3%, transparent);
+  @apply overflow-hidden rounded-xl border border-border bg-background;
 }
 
 .sessionRow {
-  @apply flex min-h-[7.1rem] items-center justify-between gap-5 border-b border-border py-4;
+  @apply flex items-center gap-3 border-b border-border px-3.5 py-2.5;
 }
 
 .sessionRow:last-child {
   @apply border-b-0;
 }
 
+.sessionRow:hover,
+.sessionRow:focus-within {
+  background: color-mix(in srgb, var(--muted) 45%, transparent);
+}
+
+.rowIcon {
+  @apply flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground;
+}
+
+.rowIconAccent {
+  background: color-mix(in srgb, var(--primary) 12%, transparent);
+  color: var(--primary);
+}
+
 .sessionMeta {
-  @apply min-w-0;
+  @apply min-w-0 flex-1;
 }
 
 .sessionMeta h3 {
-  @apply m-0 truncate text-base font-semibold text-foreground;
+  @apply m-0 truncate text-sm font-medium text-foreground;
 }
 
-.sessionMeta time {
-  @apply mt-1 block text-sm text-muted-foreground;
+.metaLine {
+  @apply mt-0.5 flex flex-wrap items-center gap-1.5;
+}
+
+.chip {
+  @apply rounded-full bg-muted px-1.5 text-[11px] leading-[18px] text-muted-foreground;
+}
+
+.chipAccent {
+  @apply rounded-full px-1.5 text-[11px] leading-[18px];
+  background: color-mix(in srgb, var(--primary) 12%, transparent);
+  color: var(--primary);
+}
+
+.hostText {
+  @apply truncate text-[11px] text-muted-foreground;
+}
+
+.rowDate {
+  @apply shrink-0 text-xs text-muted-foreground;
 }
 
 .sessionActions {
-  @apply flex shrink-0 items-center gap-3;
+  @apply pointer-events-none flex shrink-0 items-center gap-1.5 opacity-0 transition-opacity;
+}
+
+.sessionRow:hover .sessionActions,
+.sessionRow:focus-within .sessionActions {
+  @apply pointer-events-auto opacity-100;
+}
+
+.restoreButton:global(.velar-button) {
+  @apply rounded-lg px-3;
 }
 
 .deleteButton:global(.velar-button) {
   @apply text-muted-foreground;
-}
-
-.restoreButton:global(.velar-button) {
-  @apply rounded-xl px-4 font-semibold;
 }
 
 .spinIcon {
@@ -110,45 +147,27 @@
 }
 
 .emptyState {
-  @apply flex min-h-72 flex-col items-center justify-center rounded-2xl border border-dashed border-border px-6 text-center;
+  @apply flex flex-col items-center justify-center px-6 py-20 text-center;
 }
 
 .emptyIcon {
-  @apply mb-4 flex size-12 items-center justify-center rounded-full bg-muted text-muted-foreground;
+  @apply mb-3 flex size-11 items-center justify-center rounded-full bg-muted text-muted-foreground;
 }
 
 .emptyState h2 {
-  @apply m-0 text-base font-semibold text-foreground;
+  @apply m-0 text-sm font-semibold text-foreground;
 }
 
 .emptyState p {
-  @apply mt-1.5 mb-0 text-sm text-muted-foreground;
-}
-
-@media (max-width: 900px) {
-  .toolbar {
-    grid-template-columns: 1fr 1fr;
-  }
-
-  .searchField {
-    grid-column: 1 / -1;
-  }
+  @apply mt-1 mb-0 text-sm text-muted-foreground;
 }
 
 @media (max-width: 640px) {
-  .toolbar {
-    grid-template-columns: 1fr;
-  }
-
   .searchField {
-    grid-column: auto;
-  }
-
-  .sessionRow {
-    @apply items-start;
+    @apply min-w-full;
   }
 
   .sessionActions {
-    @apply flex-col items-end gap-2;
+    @apply pointer-events-auto opacity-100;
   }
 }

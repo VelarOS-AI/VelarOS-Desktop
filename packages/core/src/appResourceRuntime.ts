@@ -1,3 +1,4 @@
+import { AppResourcePluginIdList } from './constants/appResourcePlugins'
 import type { AppResourcePluginId } from './types/appResourcePlugin'
 
 /**
@@ -9,7 +10,8 @@ import type { AppResourcePluginId } from './types/appResourcePlugin'
  */
 class AppResourceRuntimeRegistry {
   private readonly extraRoots: string[] = []
-  private disabled: ReadonlySet<AppResourcePluginId> = new Set()
+  private userDisabled: ReadonlySet<AppResourcePluginId> = new Set()
+  private pluginEntitlementAllowed = true
 
   /** 注册额外的资源扫描根（幂等，保持注册顺序，优先于内置默认根）。 */
   public registerExtraResourceRoots(roots: readonly string[]): void {
@@ -26,15 +28,22 @@ class AppResourceRuntimeRegistry {
 
   /** 整体覆盖用户停用集（来源：持久化配置 + 设置页开关）。 */
   public setDisabledPlugins(ids: readonly AppResourcePluginId[]): void {
-    this.disabled = new Set(ids)
+    this.userDisabled = new Set(ids)
+  }
+
+  /** 套餐总门禁；关闭时即使磁盘已存在插件，resolver 也一律不加载。 */
+  public setPluginEntitlementAllowed(allowed: boolean): void {
+    this.pluginEntitlementAllowed = allowed
   }
 
   public isDisabled(id: AppResourcePluginId): boolean {
-    return this.disabled.has(id)
+    return !this.pluginEntitlementAllowed || this.userDisabled.has(id)
   }
 
   public disabledPlugins(): AppResourcePluginId[] {
-    return [...this.disabled]
+    return this.pluginEntitlementAllowed
+      ? [...this.userDisabled]
+      : [...AppResourcePluginIdList]
   }
 }
 

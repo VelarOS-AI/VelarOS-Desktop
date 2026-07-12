@@ -4,8 +4,8 @@
 //   dist-plugins/<tool>-<platform>-<arch>-<version>.tar.gz + manifest.json（sha256/size/version）
 //
 // 产物供应用内插件市场运行时下载：
-//   - 生产：上传到 GitHub Releases（AppResourcePluginInstaller 的默认 artifact base）
-//   - 本地验证：VELAROS_PLUGIN_ARTIFACT_BASE=file:///…/dist-plugins 启动应用即可端到端走通
+//   - 生产：上传到 VelarOS Cloud 配置的插件产物上游；Desktop 只访问 Cloud 的鉴权下载接口
+//   - 本地验证：为 Cloud 的 VELAROS_PLUGIN_ARTIFACT_BASE 配置测试产物源，再由 Desktop 登录下载
 import { createHash } from 'node:crypto'
 import { createReadStream } from 'node:fs'
 import { mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises'

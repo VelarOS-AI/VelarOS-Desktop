@@ -46,6 +46,7 @@ import { useTimerScope } from '@hooks/generic'
 import { useSidebarSessionBackgroundTasks } from '@hooks/shell/useSidebarSessionBackgroundTasks'
 import { useI18n } from '@/i18n'
 
+import { resolveSidebarFolderAddMenuPosition } from './sidebarFolderAddMenuPosition.pure'
 import {
   readCollapsedSidebarFolderIds,
   saveCollapsedSidebarFolderIds,
@@ -174,8 +175,14 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
   const openAddMenu = useCallback(
     (folderId: string, anchor: HTMLElement): void => {
       cancelAddMenuClose()
-      const rect = anchor.getBoundingClientRect()
-      setAddMenu({ folderId, top: rect.bottom, left: rect.left })
+      const anchorRect = anchor.getBoundingClientRect()
+      const sidebarRect = anchor.closest('aside')?.getBoundingClientRect() ?? anchorRect
+      const position = resolveSidebarFolderAddMenuPosition({
+        anchorRect,
+        sidebarRect,
+        viewport: { width: window.innerWidth, height: window.innerHeight },
+      })
+      setAddMenu({ folderId, ...position })
     },
     [cancelAddMenuClose]
   )

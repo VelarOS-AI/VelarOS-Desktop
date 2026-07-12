@@ -12,6 +12,8 @@ import {
   useWorkbenchProjectWindowActions,
   WorkbenchPageModelProvider,
 } from '@/features/workbench'
+import { useCloudFeatureAccess } from '@/runtime/account/CloudAccountContext'
+import { CloudPlanFeatureGate } from '@/runtime/account/CloudPlanFeatureGate'
 
 interface WorkbenchPageProps {
   standalone?: boolean
@@ -27,6 +29,11 @@ function WorkbenchPage({
   lockedProjectRootPath = null,
   registerLockedProject = false,
 }: WorkbenchPageProps): ReactElement {
+  const featureAccess = useCloudFeatureAccess()
+  if (!featureAccess.resolved) return <></>
+  if (!featureAccess.workbenchEditor)
+    return <CloudPlanFeatureGate feature="workbenchEditor" />
+
   if (!standalone) return <WorkbenchProjectManagerRoute />
 
   return (

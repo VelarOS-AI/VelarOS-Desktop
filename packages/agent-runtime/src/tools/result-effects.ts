@@ -16,6 +16,7 @@ const WorkspaceFileMutationTools = new Set<string>([
   'search_replace_in_files',
   'rename_symbol',
   'move_file',
+  'workbench_editor_files',
 ])
 
 const BrowserContextMutationTools = new Set([

@@ -82,7 +82,7 @@ Whisper 构建脚本会复用 `out/.whisper-build/` 里的源码、编译产物�
 **运行时怎么工作**（已有机制，无需改代码）：
 - 插件面板列出全部资源插件；未安装的显示为 `missing`，可点安装。
 - `AppResourcePluginService.listCatalog()` 固定枚举所有资源插件，缺失时状态 `missing` 或 `fallback`、`installSource: not-installed`。
-- 安装走 `AppResourcePluginInstaller`：拉 `manifest.json` → 流式下载 tar.gz（带进度）→ sha256 校验 → 解压到用户数据目录 → resolver 即时点亮，**无需重启**。
+- 安装走 `AppResourcePluginInstaller`：使用当前 VelarOS 登录令牌从 Cloud 拉 `manifest.json` → 由 Cloud 鉴权并代理流式下载 tar.gz（带进度）→ sha256 校验 → 解压到用户数据目录 → resolver 即时点亮，**无需重启**。Desktop 不直接访问 GitHub 或其他插件产物上游。
 - 资源缺失且未安装时，`*Resolver.resolve()` 返回 `null`，对应能力**优雅关闭、不崩**。
 
 **发布前必做（适用于其他按需下载插件）：**
@@ -93,12 +93,8 @@ bun run build                               # 自动准备 Whisper，并把 out/
 bun run scripts:run plugins:archive         # 生成各平台 tar.gz + manifest.json
 ```
 
-然后把 `dist-plugins/` 里的 **tar.gz + manifest.json** 上传到 GitHub Releases（默认地址见 `AppResourcePluginInstaller.DefaultArtifactBase`，即仓库 Releases 的 `latest/download`）。内网 / 自建源可用环境变量 `VELAROS_PLUGIN_ARTIFACT_BASE` 覆盖（支持 `https://` 与 `file://`）。
+然后把 `dist-plugins/` 里的 **tar.gz + manifest.json** 上传到 VelarOS Cloud 所配置的插件产物上游。上游地址只在 Cloud 的 `VELAROS_PLUGIN_ARTIFACT_BASE` 中配置；Desktop 固定通过 `/v1/plugins/*` 下载，不保存或推断上游地址。
 
-**本地端到端验证**（不用真上传）：
-
-```bash
-VELAROS_PLUGIN_ARTIFACT_BASE=file://$(pwd)/dist-plugins  # 指向本地产物，启动 app 后在插件面板点安装
-```
+**本地端到端验证**：为本地 Cloud 配置一个 HTTPS 测试产物源，登录 Desktop 后从插件面板安装；验证 Cloud 返回 401/403 权限结果以及年度版、永久版、试用账户的安装成功路径。
 
 > 每个平台（darwin-arm64 / darwin-x64 / win32-x64 / …）都要各自跑一遍 `plugins:archive` 并把对应产物汇总进同一个 `manifest.json`——manifest 的 `platforms` 是按平台键分的。当前只生成了运行打包那台机的平台。

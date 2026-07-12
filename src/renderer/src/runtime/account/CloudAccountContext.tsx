@@ -1,8 +1,23 @@
-import { createContext, type ReactNode, useCallback, useContext, useEffect, useState } from 'react'
+import {
+  createContext,
+  type ReactNode,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+} from 'react'
 import { useLocation } from 'react-router-dom'
 
 import { AppError } from '@velaros/core/error'
+import type {
+  CloudModelBillingQuery,
+  CloudModelBillingSummary,
+  CloudSupportChatRequest,
+  CloudSupportChatResponse,
+} from '@velaros/core/types'
 
+import { useSystemConfig } from '@hooks/app/provider/AppConfigProvider'
 import { rendererIpc, rendererIpcAvailable } from '@/ipc'
 
 import {
@@ -12,9 +27,16 @@ import {
   CloudAccountPreviewQueryKey,
   CloudAccountPreviewSnapshot,
   type CloudAccountState,
+  type CloudFeatureAccessSnapshot,
   type FeedbackSubmission,
+  NoCloudFeatureAccess,
   type RedeemCodeResult,
 } from './cloudAccountModel'
+
+export interface CloudFeatureAccess extends CloudFeatureAccessSnapshot {
+  readonly resolved: boolean
+  readonly managedModel: boolean
+}
 
 interface CloudAccountContextValue {
   readonly state: CloudAccountState
@@ -23,7 +45,9 @@ interface CloudAccountContextValue {
   readonly signInWithGoogle: () => Promise<void>
   readonly signOut: () => Promise<void>
   readonly submitFeedback: (input: FeedbackSubmission) => Promise<{ readonly id: string }>
+  readonly askSupport: (input: CloudSupportChatRequest) => Promise<CloudSupportChatResponse>
   readonly getBenefits: () => Promise<AccountBenefitsSnapshot>
+  readonly getModelBilling: (query?: CloudModelBillingQuery) => Promise<CloudModelBillingSummary>
   readonly redeemCode: (code: string) => Promise<RedeemCodeResult>
 }
 
@@ -33,7 +57,7 @@ interface CloudAccountBridgeWindow {
 
 const CloudAccountContext = createContext<Nullable<CloudAccountContextValue>>(null)
 
-function readCloudAccountBridge(): CloudAccountBridge | undefined {
+export function readCloudAccountBridge(): CloudAccountBridge | undefined {
   const injected = (window as unknown as CloudAccountBridgeWindow).velarosCloudAccount
   if (injected) return injected
   if (!rendererIpcAvailable) return undefined
@@ -51,6 +75,8 @@ function readCloudAccountBridge(): CloudAccountBridge | undefined {
     signInWithGoogle: () => unwrap(rendererIpc.app.account.signInCloudAccountWithGoogle()),
     getSnapshot: () => unwrap(rendererIpc.app.account.getCloudAccountSnapshot()),
     getBenefits: () => unwrap(rendererIpc.app.account.getCloudAccountBenefits()),
+    getModelBilling: (query) => unwrap(rendererIpc.app.account.getCloudModelBilling(query)),
+    getModelPricing: () => unwrap(rendererIpc.app.account.getCloudModelPricing()),
     redeemCode: (code) => unwrap(rendererIpc.app.account.redeemCloudAccountCode(code)),
     signOut: () => unwrap(rendererIpc.app.account.signOutCloudAccount()),
     submitFeedback: (input) =>
@@ -60,6 +86,7 @@ function readCloudAccountBridge(): CloudAccountBridge | undefined {
           images: input.images.map((image) => ({ ...image, bytes: image.bytes.slice() })),
         })
       ),
+    askSupport: (input) => unwrap(rendererIpc.app.account.askCloudAccountSupport(input)),
   }
 }
 
@@ -69,6 +96,7 @@ export function CloudAccountProvider({
   readonly children: ReactNode
 }): React.JSX.Element {
   const location = useLocation()
+  const { advancedRuntime } = useSystemConfig()
   const [state, setState] = useState<CloudAccountState>({ status: 'loading' })
   const previewEnabled =
     import.meta.env.DEV &&
@@ -153,6 +181,22 @@ export function CloudAccountProvider({
     [previewEnabled]
   )
 
+  const askSupport = useCallback(
+    async (input: CloudSupportChatRequest): Promise<CloudSupportChatResponse> => {
+      if (previewEnabled)
+        return {
+          answer: '这是 AI 客服预览回答。正式环境会依据服务端产品知识库回答。',
+          outcome: 'answered',
+          sources: [{ id: 'preview', title: 'VelarOS 产品售后知识' }],
+          quota: { used: 1, limit: 100, remaining: 99, resetsAt: '2026-08-01T00:00:00.000Z' },
+        }
+      const bridge = readCloudAccountBridge()
+      if (!bridge) throw new AppError('NETWORK', '请先登录 VelarOS，再使用 AI 客服。')
+      return bridge.askSupport(input)
+    },
+    [previewEnabled]
+  )
+
   const getBenefits = useCallback(async (): Promise<AccountBenefitsSnapshot> => {
     if (previewEnabled) return CloudAccountPreviewBenefits
     const bridge = readCloudAccountBridge()
@@ -170,9 +214,47 @@ export function CloudAccountProvider({
     [previewEnabled]
   )
 
+  const getModelBilling = useCallback(
+    async (query?: CloudModelBillingQuery): Promise<CloudModelBillingSummary> => {
+      if (previewEnabled)
+        return {
+          balanceCredits: 8_000,
+          totalPurchasedCredits: 8_000,
+          totalPaidMinorUnits: 2_000,
+          totalPaidByCurrency: [{ currency: 'USD', minorUnits: 2_000 }],
+          totalCreditsUsed: 0,
+          topUpOffers: [],
+          topUps: [],
+          usage: [],
+        }
+      const bridge = readCloudAccountBridge()
+      if (!bridge) throw new AppError('NETWORK', '请先登录 VelarOS。')
+      return bridge.getModelBilling(query)
+    },
+    [previewEnabled]
+  )
+
   useEffect((): void => {
     void refresh()
   }, [refresh])
+
+  useEffect((): void => {
+    if (state.status !== 'ready' || state.snapshot.features.experimentalFeatures) return
+    if (
+      !advancedRuntime.config.workspaceSandboxEnabled &&
+      advancedRuntime.config.runProfileOverride === 'auto'
+    )
+      return
+    void advancedRuntime.setConfig({
+      workspaceSandboxEnabled: false,
+      runProfileOverride: 'auto',
+    })
+  }, [
+    advancedRuntime.config.runProfileOverride,
+    advancedRuntime.config.workspaceSandboxEnabled,
+    advancedRuntime.setConfig,
+    state,
+  ])
 
   const value: CloudAccountContextValue = {
     state,
@@ -181,7 +263,9 @@ export function CloudAccountProvider({
     signInWithGoogle,
     signOut,
     submitFeedback,
+    askSupport,
     getBenefits,
+    getModelBilling,
     redeemCode,
   }
 
@@ -194,4 +278,23 @@ export function useCloudAccount(): CloudAccountContextValue {
     throw new AppError('INVARIANT', 'useCloudAccount 必须在 CloudAccountProvider 内使用。')
   }
   return value
+}
+
+export function useCloudFeatureAccess(): CloudFeatureAccess {
+  const { state } = useCloudAccount()
+  return useMemo(
+    () =>
+      state.status === 'ready'
+        ? {
+            ...state.snapshot.features,
+            managedModel: !!state.snapshot.managedModel?.enabled,
+            resolved: true,
+          }
+        : {
+            ...NoCloudFeatureAccess,
+            managedModel: false,
+            resolved: state.status !== 'loading',
+          },
+    [state]
+  )
 }

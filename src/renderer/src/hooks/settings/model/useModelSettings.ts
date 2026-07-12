@@ -16,7 +16,11 @@ import type {
 } from '@components/business/model'
 import { useRendererPreferences, useSystemConfig } from '@hooks/app/provider/AppConfigProvider'
 import { useChatConfig } from '@hooks/chat/config/useChatConfig'
-import { useAuxiliaryModelSettings } from '@hooks/settings/model/useAuxiliaryModelSettings'
+import {
+  GeneralAuxiliaryModelTaskOrder,
+  MemoryAuxiliaryModelTaskOrder,
+  useAuxiliaryModelSettings,
+} from '@hooks/settings/model/useAuxiliaryModelSettings'
 import { useContextSummarizerModelSettings } from '@hooks/settings/model/useContextSummarizerModelSettings'
 import { useEmbeddingModelSettings } from '@hooks/settings/model/useEmbeddingModelSettings'
 import {
@@ -27,6 +31,7 @@ import {
 import { useTeamModelConfigImportSettings } from '@hooks/settings/model/useTeamModelConfigImportSettings'
 import { downloadTextFile } from '@utils/dom/download.utils'
 import { useI18n } from '@/i18n'
+import { useCloudFeatureAccess } from '@/runtime/account/CloudAccountContext'
 
 const CustomAdapterTemplateFilename = 'velaros-custom-model-adapter.template.js'
 
@@ -46,12 +51,14 @@ function createCustomAdapterTemplate(): string {
 }
 
 export interface UseModelSettingsReturn {
+  managedByCloud: boolean
   providerCard: {
     control: ModelProviderConfigCardControl
     compatibilityNote?: string
   }
   embeddingCard: EmbeddingModelSettingsCardProps
   summarizerCard: ContextSummarizerModelSettingsCardProps
+  memoryCard: AuxiliaryModelSettingsCardProps
   auxiliaryCard: AuxiliaryModelSettingsCardProps
   teamConfigImport: Nullable<TeamModelConfigImportCardProps>
   footer: {
@@ -63,6 +70,7 @@ export interface UseModelSettingsReturn {
 export function useModelSettings(): UseModelSettingsReturn {
   const { t } = useI18n()
   const { debugFeaturesEnabled } = useRendererPreferences()
+  const cloudFeatures = useCloudFeatureAccess()
   const { modelProvider } = useSystemConfig()
   const { providerRuntimeConfigs, setProviderRuntimeConfig } = modelProvider
   const { config: cfg, error: chatConfigError, saveState, updateConfig } = useChatConfig()
@@ -71,10 +79,12 @@ export function useModelSettings(): UseModelSettingsReturn {
     providerRuntimeConfigs,
     setProviderRuntimeConfig,
     includeDebugProviders: debugFeaturesEnabled,
+    includeManagedProviders: cloudFeatures.managedModel,
     t,
   })
   const providerPreset = getModelProviderManifest(providerSettings.provider.selected)
   const providerManifest = getModelProviderManifest(providerSettings.provider.selected)
+  const managedByCloud = !!providerManifest.managedByCloud
   const isProviderScriptAdapter = providerManifest.adapterKind === 'provider-script'
   const canConfigureTeamModel = isOpenRouterCompatibleProvider(providerSettings.provider.selected)
   const customAdapterProviderId = getModelProviderIdsByAdapterKind('custom-js').first ?? 'custom'
@@ -89,16 +99,31 @@ export function useModelSettings(): UseModelSettingsReturn {
     candidateModels: providerSettings.model.options.map((option) => option.value),
   })
   const summarizerCard = useContextSummarizerModelSettings()
-  const auxiliaryCard = useAuxiliaryModelSettings()
+  const memoryCard = useAuxiliaryModelSettings(MemoryAuxiliaryModelTaskOrder)
+  const auxiliaryCard = useAuxiliaryModelSettings(GeneralAuxiliaryModelTaskOrder)
   const teamConfigImport = useTeamModelConfigImportSettings()
   const handleProviderChange = useCallback(
     (provider: ChatProviderId): void => {
       providerSettings.provider.applyPreset(provider)
+      const preset = getModelProviderManifest(provider)
+      if (preset.managedByCloud) {
+        void setProviderRuntimeConfig(provider, {
+          enabled: true,
+          apiKey: preset.defaultApiKey ?? '',
+          baseURL: '',
+          defaultModel: preset.defaultModel,
+        })
+      }
       void updateConfig(buildProviderPresetChatConfigPatch(provider, providerRuntimeConfigs), {
         persist: 'immediate',
       })
     },
-    [providerRuntimeConfigs, providerSettings.provider.applyPreset, updateConfig]
+    [
+      providerRuntimeConfigs,
+      providerSettings.provider.applyPreset,
+      setProviderRuntimeConfig,
+      updateConfig,
+    ]
   )
   const handleDefaultModelCommit = useCallback(
     (value?: string): void => {
@@ -116,6 +141,7 @@ export function useModelSettings(): UseModelSettingsReturn {
   )
 
   const providerCardControl: ModelProviderConfigCardControl = {
+    managedByCloud,
     provider: {
       value: providerSettings.provider.selected,
       options: providerSettings.provider.options,
@@ -185,12 +211,14 @@ export function useModelSettings(): UseModelSettingsReturn {
     }),
   }
   return {
+    managedByCloud,
     providerCard: {
       control: providerCardControl,
       compatibilityNote: providerPreset.compatibilityNote,
     },
     embeddingCard,
     summarizerCard,
+    memoryCard,
     auxiliaryCard,
     teamConfigImport: canConfigureTeamModel ? teamConfigImport : null,
     footer: {

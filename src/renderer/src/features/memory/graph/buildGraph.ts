@@ -21,31 +21,30 @@ function buildTimeline(memories: MemoryRecord[]): {
   frames: string[]
   birthOf: Map<string, number>
 } {
-  const times = memories
-    .map((memory) => memory.createdAt)
-    .filter((value): value is number => typeof value === 'number' && value > 0)
-
-  if (times.isEmpty) return { frames: [monthKey(Date.now())], birthOf: new Map() }
-
-  const min = Math.min(...times)
-  const max = Math.max(...times)
+  const currentMonth = new Date()
+  currentMonth.setDate(1)
+  currentMonth.setHours(0, 0, 0, 0)
   const months: string[] = []
-  const cursor = new Date(min)
-  cursor.setDate(1)
-  const end = new Date(max)
+  const cursor = new Date(currentMonth)
+  cursor.setMonth(cursor.getMonth() - (MAX_FRAMES - 1))
 
-  while (cursor.getFullYear() < end.getFullYear() || cursor.getMonth() <= end.getMonth()) {
+  for (let index = 0; index < MAX_FRAMES; index += 1) {
     months.push(monthKey(cursor.getTime()))
     cursor.setMonth(cursor.getMonth() + 1)
-    if (cursor.getFullYear() > end.getFullYear() + 1) break
   }
 
-  const frames = months.length <= MAX_FRAMES ? months : months.slice(months.length - MAX_FRAMES)
+  const frames = months
   const frameIndex = new Map(frames.map((month, index) => [month, index]))
   const birthOf = new Map<string, number>()
 
   for (const memory of memories) {
-    birthOf.set(memory.id, frameIndex.get(monthKey(memory.createdAt)) ?? 0)
+    const memoryMonth = monthKey(memory.createdAt)
+    const exactFrame = frameIndex.get(memoryMonth)
+    if (exactFrame !== undefined) {
+      birthOf.set(memory.id, exactFrame)
+      continue
+    }
+    birthOf.set(memory.id, memory.createdAt < currentMonth.getTime() ? 0 : MAX_FRAMES - 1)
   }
 
   return { frames, birthOf }
@@ -120,7 +119,7 @@ function assignSubClusters(nodes: GraphNode[], edges: GraphEdge[]): void {
 }
 
 export function nodeRadius(node: GraphNode): number {
-  return Math.max(6, Math.min(34, 5 + Math.sqrt(Math.max(0, node.curRecall)) * 2.2))
+  return Math.max(4, Math.min(7.5, 3.5 + Math.sqrt(Math.max(0, node.curRecall)) * 0.45))
 }
 
 export function buildMemoryGraph(memories: MemoryRecord[], similarityLinks: MemorySimilarityLink[]) {

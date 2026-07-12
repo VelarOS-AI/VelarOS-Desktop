@@ -39,13 +39,6 @@ interface PluginArtifactManifestEntry {
   platforms: Record<string, { file: string; sha256: string; size: number }>
 }
 
-/**
- * 产物基地址：默认走仓库 GitHub Releases 的固定资产约定；
- * 开发/内网可用 VELAROS_PLUGIN_ARTIFACT_BASE 覆盖（支持 http(s):// 与 file://）。
- */
-const DefaultArtifactBase =
-  'https://github.com/Error-Zhang/VelarOS-Desktop/releases/latest/download'
-
 /** 各插件在安装根下的一级目录名（与 out/resources 及各 resolver 的扫描约定一致）。 */
 const PluginToolDirs: Record<AppResourcePluginId, string> = {
   codegraph: 'codegraph',
@@ -57,8 +50,8 @@ const PluginToolDirs: Record<AppResourcePluginId, string> = {
 
 interface AppResourcePluginInstallerDependencies {
   installRoot?: () => string
-  artifactBase?: () => string
-  fetchImpl?: typeof fetch
+  artifactBase: () => string
+  fetchImpl: typeof fetch
   now?: () => number
 }
 
@@ -81,12 +74,10 @@ class AppResourcePluginInstaller {
   private readonly inflight = new Map<AppResourcePluginId, Promise<void>>()
   private readonly listeners = new Set<InstallListener>()
 
-  constructor(dependencies: AppResourcePluginInstallerDependencies = {}) {
+  constructor(dependencies: AppResourcePluginInstallerDependencies) {
     this.installRoot = dependencies.installRoot ?? (() => storagePathService.getPluginResourcesDir())
-    this.artifactBase =
-      dependencies.artifactBase ??
-      (() => process.env.VELAROS_PLUGIN_ARTIFACT_BASE?.trim() || DefaultArtifactBase)
-    this.fetchImpl = dependencies.fetchImpl ?? fetch
+    this.artifactBase = dependencies.artifactBase
+    this.fetchImpl = dependencies.fetchImpl
     this.now = dependencies.now ?? Date.now
   }
 

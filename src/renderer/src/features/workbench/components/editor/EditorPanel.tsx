@@ -10,7 +10,7 @@ import {
   useRef,
   useState,
 } from 'react'
-import { GitBranchIcon, MagnifyingGlassIcon, WarningCircleIcon } from '@phosphor-icons/react'
+import { WarningCircleIcon } from '@phosphor-icons/react'
 
 import type {
   WorkbenchLanguageServiceDiagnostic,
@@ -193,12 +193,10 @@ export function EditorPanel({
     onSaveAllOpenFiles,
     onResolveExternalFileConflict,
     onEditorContentChange,
-    onOpenQuickOpen,
     onGoToDefinition,
     onApplyLanguageServiceFileChanges,
     packageManager,
     onRunPackageScript,
-    onToggleGitTool,
     onToggleProblems,
     onCursorPositionChange,
     onActiveProblemIdChange,
@@ -392,7 +390,10 @@ export function EditorPanel({
   const canKeepLocalExternalConflict =
     selectedExternalChange?.status === 'modified' && !!selectedExternalChange.diskFile
   const shouldShowExternalConflictDialog = selectedExternalChange?.status === 'modified'
-  const shortcutModifier = /Mac|iPhone|iPad/.test(navigator.platform) ? 'Cmd' : 'Ctrl'
+  const isApplePlatform = /Mac|iPhone|iPad/.test(navigator.platform)
+  const quickOpenShortcut = isApplePlatform ? '⌘P' : 'Ctrl+P'
+  const problemsShortcut = isApplePlatform ? '⌘⇧I' : 'Ctrl+Shift+I'
+  const gitShortcut = isApplePlatform ? '⌘⇧G' : 'Ctrl+Shift+G'
 
   function selectFindMatch(index: number): void {
     if (!findMatches.length) return
@@ -772,23 +773,25 @@ export function EditorPanel({
                   <div className={styles.editorEmpty} data-embedded={!showTopBar}>
                     <div className={styles.editorEmptyCard}>
                       {showTopBar && (
-                        <div className={styles.editorEmptyShortcuts}>
-                          <Button variant="ghost" size="sm" onClick={onOpenQuickOpen}>
-                            <MagnifyingGlassIcon size={15} />
-                            <Text truncate>{t('workbench.globalSearchFiles')}</Text>
-                            <kbd>{shortcutModifier} P</kbd>
-                          </Button>
-                          <Button variant="ghost" size="sm" onClick={onToggleProblems}>
-                            <WarningCircleIcon size={15} />
-                            <Text truncate>{t('workbench.editorEmptyProblems')}</Text>
-                            <kbd>{shortcutModifier} Shift I</kbd>
-                          </Button>
-                          <Button variant="ghost" size="sm" onClick={onToggleGitTool}>
-                            <GitBranchIcon size={15} />
-                            <Text truncate>{t('workbench.editorEmptyGit')}</Text>
-                            <kbd>{shortcutModifier} Shift G</kbd>
-                          </Button>
-                        </div>
+                        <>
+                          <div className={styles.editorEmptyShortcuts}>
+                            <div className={styles.editorEmptyShortcutRow}>
+                              <Text>{t('workbench.globalSearchFiles')}</Text>
+                              <kbd>{quickOpenShortcut}</kbd>
+                            </div>
+                            <div className={styles.editorEmptyShortcutRow}>
+                              <Text>{t('workbench.editorEmptyProblems')}</Text>
+                              <kbd>{problemsShortcut}</kbd>
+                            </div>
+                            <div className={styles.editorEmptyShortcutRow}>
+                              <Text>{t('workbench.editorEmptyGit')}</Text>
+                              <kbd>{gitShortcut}</kbd>
+                            </div>
+                          </div>
+                          <Paragraph spacing="none" className={styles.editorEmptyHint}>
+                            {t('workbench.editorEmptyTitle')}
+                          </Paragraph>
+                        </>
                       )}
                     </div>
                   </div>

@@ -10,7 +10,7 @@ import {
 import {
   ArrowUpIcon,
   ChatCircleTextIcon,
-  SparkleIcon,
+  ChatTeardropDotsIcon,
   StopIcon,
   XIcon,
 } from '@phosphor-icons/react'
@@ -169,12 +169,6 @@ export function MemoryGraphChatPanel({
 
   return (
     <section className={styles.chatRoot}>
-      {showIdleMark && (
-        <div className={styles.chatIdleMark} aria-hidden>
-          <SparkleIcon size={22} weight="duotone" className={styles.chatIdleMarkIcon} />
-        </div>
-      )}
-
       <div className={`mg-chat-stack ${chatStackStateClassName} ${styles.chatStack}`}>
         {hasChatActivity && isChatExpanded && (
           <div
@@ -236,7 +230,16 @@ export function MemoryGraphChatPanel({
           </div>
         )}
 
-        <div className={`mg-chat-composer-row ${styles.chatComposerRow}`}>
+        <div className={`mg-panel mg-chat-composer-row ${styles.chatComposerRow}`}>
+          {showIdleMark && (
+            <div className={styles.chatIdleMark} aria-hidden>
+              <ChatTeardropDotsIcon
+                size={20}
+                weight="duotone"
+                className={styles.chatIdleMarkIcon}
+              />
+            </div>
+          )}
           {isChatCollapsed && (
             <button
               type="button"
@@ -250,7 +253,7 @@ export function MemoryGraphChatPanel({
           )}
 
           <div
-            className={`mg-panel mg-chat-input-surface ${styles.chatInputSurface}`}
+            className={styles.chatInputSurface}
             onMouseDown={handleComposerSurfaceMouseDown}
           >
             <textarea
@@ -272,7 +275,7 @@ export function MemoryGraphChatPanel({
             type="button"
             onClick={handleSendButtonClick}
             disabled={!sessionReady || (!isStreaming && note.trim().isEmpty)}
-            className={`${styles.chatSendButton} ${isStreaming ? styles.chatSendButtonStop : `${styles.chatSendButtonSend} mg-chat-send-button`}`}
+            className={`${styles.chatSendButton} ${isStreaming ? styles.chatSendButtonStop : styles.chatSendButtonSend}`}
             title={isStreaming ? t('memoryPage.graphChatStop') : t('memoryPage.graphChatSend')}
           >
             <span className={styles.chatSendButtonIcon}>

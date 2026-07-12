@@ -256,7 +256,7 @@ export function useWorkbenchCommitPanel({
     try {
       setPendingFileAction(items.length === 1 ? `discard:${items[0].path}` : 'discard:selected')
       for (const item of items) {
-        await Result.unwrap(
+        Result.unwrap(
           await rendererIpc.workspace.performWorkspaceGitFileAction(sessionId, item.path, 'discard')
         )
       }
@@ -313,7 +313,7 @@ export function useWorkbenchCommitPanel({
         untrackedItems.length === 1 ? `stage:${untrackedItems[0].path}` : 'stage:selected'
       )
       for (const item of untrackedItems) {
-        await Result.unwrap(
+        Result.unwrap(
           await rendererIpc.workspace.performWorkspaceGitFileAction(sessionId, item.path, 'stage')
         )
       }

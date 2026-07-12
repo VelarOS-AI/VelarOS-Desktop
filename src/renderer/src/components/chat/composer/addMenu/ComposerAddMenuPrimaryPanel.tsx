@@ -8,6 +8,7 @@ import {
   PaperclipIcon,
   PuzzlePieceIcon,
   TargetIcon,
+  TerminalWindowIcon,
 } from '@phosphor-icons/react'
 
 import { cn } from '@velaros/ui/lib/cn'
@@ -58,6 +59,9 @@ export function ComposerAddMenuPrimaryPanel({
     canToggleHtmlArtifacts,
     htmlArtifactsActive,
     updateHtmlArtifacts,
+    canToggleWorkbenchEditorControl = false,
+    workbenchEditorControlActive = false,
+    updateWorkbenchEditorControl,
     canToggleGoalMode,
     goalModeActive,
     updateGoalMode,
@@ -156,6 +160,27 @@ export function ComposerAddMenuPrimaryPanel({
               help={t('chat.composerHtmlArtifactsHint')}
             />
             <ComposerMenuSwitchIndicator checked={htmlArtifactsActive} />
+          </Button>
+        )
+      case 'workbench-editor':
+        return canToggleWorkbenchEditorControl && (
+          <Button
+            variant="ghost"
+            size="block"
+            {...menu.getLeafItemProps<HTMLButtonElement>({
+              className: menu.classes.item,
+            })}
+            aria-pressed={workbenchEditorControlActive}
+            data-active={workbenchEditorControlActive}
+            onClick={() => updateWorkbenchEditorControl?.(!workbenchEditorControlActive)}
+            disabled={disabled}
+          >
+            <TerminalWindowIcon size={14} />
+            <ComposerMenuItemBody
+              label={t('chat.composerWorkbenchEditorControl')}
+              help={t('chat.composerWorkbenchEditorControlHint')}
+            />
+            <ComposerMenuSwitchIndicator checked={workbenchEditorControlActive} />
           </Button>
         )
       case 'goal':

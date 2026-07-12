@@ -41,6 +41,9 @@ export interface ComposerAddMenuFeaturesProps {
   canToggleHtmlArtifacts: boolean
   htmlArtifactsActive: boolean
   updateHtmlArtifacts: (enabled: boolean) => void
+  canToggleWorkbenchEditorControl?: boolean
+  workbenchEditorControlActive?: boolean
+  updateWorkbenchEditorControl?: (enabled: boolean) => void
   canToggleGoalMode: boolean
   goalModeActive: boolean
   updateGoalMode: (enabled: boolean) => void

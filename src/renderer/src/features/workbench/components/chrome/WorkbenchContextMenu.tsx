@@ -27,6 +27,7 @@ interface WorkbenchContextMenuProps {
   items: readonly WorkbenchContextMenuItem[]
   onDismiss: () => void
   ariaLabel?: string
+  compact?: boolean
 }
 
 const ViewportPadding = 8
@@ -37,6 +38,7 @@ export function WorkbenchContextMenu({
   items,
   onDismiss,
   ariaLabel,
+  compact = false,
 }: WorkbenchContextMenuProps): ReactElement {
   const menuRef = useRef<HTMLDivElement>(null)
   const [position, setPosition] = useState({ x, y })
@@ -97,6 +99,7 @@ export function WorkbenchContextMenu({
       role="menu"
       aria-label={ariaLabel}
       className={styles.workbenchContextMenu}
+      data-compact={compact ? 'true' : undefined}
       style={{ left: position.x, top: position.y }}
       onKeyDown={handleKeyDown}
       onMouseDown={(event) => event.stopPropagation()}

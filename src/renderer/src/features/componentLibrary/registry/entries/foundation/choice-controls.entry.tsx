@@ -19,8 +19,9 @@ export default defineComponentLibraryEntry({
     domain: 'Main window',
     source: '@velaros/ui',
     usage:
-      'Switch rows mirror PermissionToggleCard; SegmentedControl mirrors TeamModelMatrixCard strategy headers; Checkbox mirrors ToolCatalogPanel tool rows. Those product components are reference compositions—follow this section instead of duplicating them as catalog leaves.',
-    avoid: 'Do not replace SegmentedControl with Tabs for app-level navigation; reserve Tabs for shells such as SettingsPage.',
+      'Switch rows mirror PermissionToggleCard; SegmentedControl is the canonical compact tab/filter surface and shares the same neutral container and selected-tile treatment as Tabs; Checkbox mirrors ToolCatalogPanel tool rows. Those product components are reference compositions—follow this section instead of duplicating them as catalog leaves.',
+    avoid:
+      'Do not replace SegmentedControl with Tabs for app-level navigation; reserve Tabs for shells such as SettingsPage.',
     recommendations: choiceRecommendations,
     apiComponents: ['Switch', 'Checkbox', 'SegmentedControl', 'RadioGroup', 'Radio'],
     examples: [

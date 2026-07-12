@@ -73,9 +73,11 @@
   box-shadow: 0 0 0 4px rgba(var(--status-blue-rgb), 0.08);
 }
 
-.velar-calendar-nav-button:disabled {
+.velar-calendar-nav-button:disabled,
+.velar-calendar-nav-button[aria-disabled='true'] {
   cursor: default;
   opacity: 50%;
+  pointer-events: none;
 }
 
 .velar-calendar-chevron {
@@ -165,6 +167,32 @@
   color: var(--primary-foreground);
 }
 
+.velar-calendar-range-start,
+.velar-calendar-range-middle,
+.velar-calendar-range-end {
+  background: var(--background-muted);
+}
+
+.velar-calendar-range-start {
+  border-radius: var(--ui-radius-control-sm) 0 0 var(--ui-radius-control-sm);
+}
+
+.velar-calendar-range-end {
+  border-radius: 0 var(--ui-radius-control-sm) var(--ui-radius-control-sm) 0;
+}
+
+.velar-calendar-range-start.velar-calendar-range-end {
+  border-radius: var(--ui-radius-control-sm);
+}
+
+.velar-calendar-range-middle .velar-calendar-day-button,
+.velar-calendar-range-middle .velar-calendar-day-button:hover {
+  border-color: transparent;
+  background: transparent;
+  color: var(--foreground);
+  border-radius: 0;
+}
+
 .velar-calendar-day-disabled .velar-calendar-day-button {
   cursor: default;
   color: var(--foreground-tertiary);
@@ -220,6 +248,29 @@
   height: 15px;
   flex-shrink: 0;
   color: var(--muted-foreground);
+}
+
+.velar-calendar-date-range-picker-trigger {
+  justify-content: space-between;
+}
+
+.velar-calendar-date-range-picker-icons {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: var(--ui-space-1);
+  color: var(--muted-foreground);
+}
+
+.velar-calendar-date-range-picker-chevron {
+  width: 13px;
+  height: 13px;
+  transition: transform var(--ui-transition-fast);
+}
+
+.velar-calendar-date-range-picker-trigger[aria-expanded='true']
+  .velar-calendar-date-range-picker-chevron {
+  transform: rotate(180deg);
 }
 
 .velar-calendar-date-picker-label {

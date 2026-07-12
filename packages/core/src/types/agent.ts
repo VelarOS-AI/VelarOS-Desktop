@@ -55,6 +55,7 @@ export type ChatPromptFeatureId =
   | 'office-latex-pdf'
   | 'computer-use'
   | 'html-artifact'
+  | 'workbench-editor'
   | 'widget'
 
 export type AgentDeveloperContext = 'memory-manager'

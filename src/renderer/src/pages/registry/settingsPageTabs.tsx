@@ -13,6 +13,7 @@ import {
   ToolSettingsPanel,
 } from '@components/settings'
 import type { MessageKey, TranslateParams } from '@/i18n'
+import type { CloudFeatureAccessSnapshot } from '@/runtime/account/cloudAccountModel'
 
 import {
   type SettingsFocusTarget,
@@ -75,11 +76,13 @@ export interface SettingsFocusTargets {
 }
 
 export function getVisibleSettingsTabDefinitions(
-  debugFeaturesEnabled: boolean
+  debugFeaturesEnabled: boolean,
+  featureAccess: CloudFeatureAccessSnapshot
 ): readonly SettingsTabDefinition[] {
   return SettingsTabDefinitions.filter((definition) => {
     const debugOnly = (definition as { debugOnly?: boolean }).debugOnly
-    return !debugOnly || debugFeaturesEnabled
+    if (debugOnly && !debugFeaturesEnabled) return false
+    return definition.value !== 'plugins' || featureAccess.pluginMarketplace
   })
 }
 
@@ -90,8 +93,12 @@ export function isSettingsTab(value: LooseOptional<string>): value is SettingsTa
   )
 }
 
-export function isSettingsTabVisible(value: SettingsTab, debugFeaturesEnabled: boolean): boolean {
-  return getVisibleSettingsTabDefinitions(debugFeaturesEnabled).some(
+export function isSettingsTabVisible(
+  value: SettingsTab,
+  debugFeaturesEnabled: boolean,
+  featureAccess: CloudFeatureAccessSnapshot
+): boolean {
+  return getVisibleSettingsTabDefinitions(debugFeaturesEnabled, featureAccess).some(
     (definition) => definition.value === value
   )
 }

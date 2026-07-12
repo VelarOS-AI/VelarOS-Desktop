@@ -1,6 +1,7 @@
 import { type ReactElement } from 'react'
 import {
   ArrowDownIcon,
+  ArrowDownLeftIcon,
   ArrowUpIcon,
   CaretDownIcon,
   GitBranchIcon,
@@ -31,7 +32,7 @@ import {
 } from '../topbar'
 
 import { GitChangeStats } from './GitChangeStats'
-import { WorkspaceGitBranchMenu } from './WorkspaceGitBranchMenu'
+import { WorkspaceGitBranchMenu, type WorkspaceGitBranchMenuAction } from './WorkspaceGitBranchMenu'
 import { WorkspaceGitCreateBranchDialog } from './WorkspaceGitCreateBranchDialog'
 
 import styles from '@/styles/components/business/git/WorkspaceGitControl.module.css'
@@ -63,7 +64,7 @@ export interface WorkspaceGitCommitControlPreviewProps {
   changedFiles?: number
   dirty?: boolean
   disabled?: boolean
-  pendingAction?: LooseOptional<'commit' | 'switch' | 'update' | 'upload'>
+  pendingAction?: LooseOptional<'commit' | 'switch' | 'fetch' | 'update' | 'upload'>
   variant?: WorkspaceGitCommitControlVariant
 }
 
@@ -88,7 +89,8 @@ export function WorkspaceGitCommitControlPreview({
   const isBusy = isPresent(pendingAction)
   const isCommitting = pendingAction === 'commit'
   const isSwitching = pendingAction === 'switch'
-  const isGitRemoteActionPending = pendingAction === 'update' || pendingAction === 'upload'
+  const isGitRemoteActionPending =
+    pendingAction === 'fetch' || pendingAction === 'update' || pendingAction === 'upload'
   const isDisabled = disabled || !isDirty || isBusy
   const tooltip = isSwitching
     ? t('topBar.gitSwitchPendingTooltip', { branch })
@@ -232,55 +234,63 @@ export function WorkspaceGitCommitControl({
       void panel.handleGitRemoteAction(action)
     }
 
-  const branchMenuActions =
-    (variant === 'branch-menu-actions') && (
-      <>
-        <Button
-          variant="ghost"
-          size="block"
-          className={styles.gitBranchFooterAction}
-          disabled={isDisabled}
-          onClick={handleBranchMenuCommit}
-        >
-          {panel.isCommitting ? (
-            <SpinnerGapIcon size={15} className={styles.statusSpinIcon} />
-          ) : (
-            <GitCommitIcon size={15} weight="bold" className={styles.gitBranchFooterActionIcon} />
-          )}
-          <span className={styles.gitBranchFooterActionLabel}>
-            {panel.isCommitting ? t('topBar.gitCommitPending') : t('topBar.gitCommit')}
-          </span>
-        </Button>
-        <Button
-          variant="ghost"
-          size="block"
-          className={styles.gitBranchFooterAction}
-          disabled={disabled || panel.isBusy}
-          onClick={handleBranchMenuRemoteAction('upload')}
-        >
-          {panel.pendingAction === 'upload' ? (
-            <SpinnerGapIcon size={15} className={styles.statusSpinIcon} />
-          ) : (
-            <ArrowUpIcon size={15} className={styles.gitBranchFooterActionIcon} />
-          )}
-          <span className={styles.gitBranchFooterActionLabel}>{t('workbench.gitUpload')}</span>
-        </Button>
-        <Button
-          variant="ghost"
-          size="block"
-          className={styles.gitBranchFooterAction}
-          disabled={disabled || panel.isBusy}
-          onClick={handleBranchMenuRemoteAction('update')}
-        >
-          {panel.pendingAction === 'update' ? (
-            <SpinnerGapIcon size={15} className={styles.statusSpinIcon} />
-          ) : (
-            <ArrowDownIcon size={15} className={styles.gitBranchFooterActionIcon} />
-          )}
-          <span className={styles.gitBranchFooterActionLabel}>{t('workbench.gitUpdate')}</span>
-        </Button>
-      </>
-    )
+  const branchMenuActions: readonly WorkspaceGitBranchMenuAction[] =
+    variant === 'branch-menu-actions'
+      ? [
+          {
+            id: 'update',
+            label: t('topBar.gitUpdate'),
+            icon:
+              panel.pendingAction === 'update' ? (
+                <SpinnerGapIcon size={15} className={styles.statusSpinIcon} />
+              ) : (
+                <ArrowDownIcon size={15} />
+              ),
+            disabled: disabled || panel.isBusy,
+            keywords: ['pull', 'fetch', 'update'],
+            onSelect: handleBranchMenuRemoteAction('update'),
+          },
+          {
+            id: 'commit',
+            label: panel.isCommitting ? t('topBar.gitCommitPending') : t('topBar.gitCommit'),
+            icon: panel.isCommitting ? (
+              <SpinnerGapIcon size={15} className={styles.statusSpinIcon} />
+            ) : (
+              <GitCommitIcon size={15} weight="bold" />
+            ),
+            disabled: isDisabled,
+            keywords: ['commit'],
+            onSelect: handleBranchMenuCommit,
+          },
+          {
+            id: 'upload',
+            label: t('topBar.gitUpload'),
+            icon:
+              panel.pendingAction === 'upload' ? (
+                <SpinnerGapIcon size={15} className={styles.statusSpinIcon} />
+              ) : (
+                <ArrowUpIcon size={15} />
+              ),
+            disabled: disabled || panel.isBusy,
+            keywords: ['push', 'upload'],
+            onSelect: handleBranchMenuRemoteAction('upload'),
+          },
+        ]
+      : []
+  const branchMenuToolbarActions: readonly WorkspaceGitBranchMenuAction[] = [
+    {
+      id: 'fetch',
+      label: t('topBar.gitFetch'),
+      icon:
+        panel.pendingAction === 'fetch' ? (
+          <SpinnerGapIcon size={14} className={styles.statusSpinIcon} />
+        ) : (
+          <ArrowDownLeftIcon size={14} />
+        ),
+      disabled: disabled || panel.isBusy,
+      onSelect: () => void panel.handleGitRemoteAction('fetch'),
+    },
+  ]
 
   return (
     <>
@@ -304,14 +314,18 @@ export function WorkspaceGitCommitControl({
           disabled={disabled}
           layout={layout}
           branchSearch={panel.branchSearch}
-          expandedBranchGroups={panel.expandedBranchGroups}
+          collapsedBranchGroups={panel.collapsedBranchGroups}
           searchInputRef={panel.branchSearchInputRef}
           openCreateDialogAfterMenuCloseRef={panel.openCreateDialogAfterMenuCloseRef}
           onBranchSearchChange={panel.setBranchSearch}
           onToggleBranchGroup={panel.toggleBranchGroup}
           onOpenCreateDialog={panel.openCreateBranchDialog}
-          onSwitchBranch={(name) => void panel.handleSwitchBranch(name, status)}
-          footerActions={branchMenuActions}
+          onSwitchBranch={(name, _status, options) =>
+            void panel.handleSwitchBranch(name, status, options)
+          }
+          onPushCurrentBranch={handleBranchMenuRemoteAction('upload')}
+          menuActions={branchMenuActions}
+          toolbarActions={branchMenuToolbarActions}
         />
 
         {/* Commit + Remote action 菜单 */}

@@ -16,6 +16,7 @@ import {
 } from '@components/business/menu'
 import type { ModelSelectOption, ProviderModelSelectOption } from '@utils/model/modelOptions.utils'
 import type { MessageKey } from '@/i18n'
+import { useCloudFeatureAccess } from '@/runtime/account/CloudAccountContext'
 
 import type { ChatComposerModelSelectorControl } from './ChatComposer'
 import type {
@@ -118,6 +119,7 @@ function ComposerModelRunSelectorImpl({
   pureChat,
   density = 'default',
 }: ComposerModelRunSelectorProps): ReactElement {
+  const featureAccess = useCloudFeatureAccess()
   const [open, setOpen] = useState(false)
   const [activeProvider, setActiveProvider] = useState<Nullable<string>>(null)
   const isCompact = density === 'compact'
@@ -144,9 +146,17 @@ function ComposerModelRunSelectorImpl({
     modelSelector && visibleProvider
       ? `${visibleProvider.label} / ${selectedModelLabel}`
       : selectedModelLabel
+  const visibleRunProfileValue =
+    runProfile?.value === 'expanded' && !featureAccess.experimentalFeatures
+      ? 'balanced'
+      : runProfile?.value
+  const visibleRunProfileOptions = featureAccess.experimentalFeatures
+    ? RunProfileOptions
+    : RunProfileOptions.filter((option) => option.value !== 'expanded')
   const selectedRunProfileLabel = runProfile
     ? t(
-        RunProfileOptions.find((option) => option.value === runProfile.value)?.labelKey ??
+        visibleRunProfileOptions.find((option) => option.value === visibleRunProfileValue)
+          ?.labelKey ??
           'chat.composerRunProfile_auto'
       )
     : t('chat.composerRunProfile_auto')
@@ -215,8 +225,8 @@ function ComposerModelRunSelectorImpl({
             {!!runProfile && (
               <div className={styles.composerModelRunMenuSegment}>
                 <ComposerTierSlider
-                  value={runProfile.value}
-                  options={RunProfileOptions.map((option) => ({
+                  value={visibleRunProfileValue ?? 'auto'}
+                  options={visibleRunProfileOptions.map((option) => ({
                     value: option.value,
                     label: t(option.labelKey),
                   }))}

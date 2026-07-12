@@ -86,6 +86,10 @@ class InlineCompletionGenerator {
     const systemConfig = this.configService.systemConfig
     const taskConfig = systemConfig.auxiliaryModels?.editorTabCompletion
 
+    if ((!taskConfig || taskConfig.provider === 'chat-config') && chatConfig.provider === 'velar') {
+      return { ...chatConfig, model: 'velar/fast' }
+    }
+
     if (taskConfig && taskConfig.provider !== 'chat-config') {
       const providerRuntime =
         findProviderRuntimeConfig(systemConfig.providerRuntimeConfigs, taskConfig.provider) ??
@@ -98,7 +102,10 @@ class InlineCompletionGenerator {
       return {
         ...chatConfig,
         provider: taskConfig.provider,
-        model: getResolvedProviderModel(taskConfig.provider, model || undefined),
+        model:
+          taskConfig.provider === 'velar'
+            ? 'velar/fast'
+            : getResolvedProviderModel(taskConfig.provider, model || undefined),
         apiKey: providerRuntime.apiKey,
         baseURL: providerRuntime.baseURL,
       }

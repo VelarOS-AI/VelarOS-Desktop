@@ -428,13 +428,23 @@ class WorkspaceDomainService {
   }
 
   /** 切换到指定 Git 分支，必要时可创建分支。 */
-  public async switchGitBranch(branch: string, options?: { create?: boolean }): Promise<void> {
+  public async switchGitBranch(
+    branch: string,
+    options?: { create?: boolean; startPoint?: string }
+  ): Promise<void> {
     return this.gitStore.switchBranch(branch, options)
   }
 
   /** 从当前提交创建新的 Git 分支。 */
   public async createGitBranch(branch: string): Promise<void> {
     return this.gitStore.createBranch(branch)
+  }
+
+  /** 获取远程跟踪引用，但不合并到当前分支。 */
+  public async fetchGitRemotes(
+    options: WorkspaceGitRemoteActionOptions = {}
+  ): Promise<WorkspaceGitRemoteActionResult> {
+    return this.gitStore.fetchRemotes(options)
   }
 
   /** 从远端更新当前 Git 分支。 */

@@ -1,6 +1,6 @@
 import type { Diagnostic } from '@codemirror/lint'
 import { forEachDiagnostic } from '@codemirror/lint'
-import type { EditorState, Extension } from '@codemirror/state'
+import type { EditorState, Extension, Transaction } from '@codemirror/state'
 import {
   type EditorView,
   hoverTooltip,
@@ -287,6 +287,12 @@ function shouldRequestSignatureHelp(state: EditorState, position: number): boole
   return /[(,]\s*$/.test(before)
 }
 
+export function hasWorkbenchPointerSelection(
+  transactions: ReadonlyArray<Pick<Transaction, 'isUserEvent'>>
+): boolean {
+  return transactions.some((transaction) => transaction.isUserEvent('select.pointer'))
+}
+
 export function createWorkbenchLanguageServiceHoverTooltip(
   context: WorkbenchLanguageServiceEditorContext,
   fallbackHover?: (view: EditorView, position: number) => Tooltip | null
@@ -339,6 +345,11 @@ export function createWorkbenchSignatureHelpExtension(
       }
 
       public update(update: ViewUpdate): void {
+        if (update.selectionSet && hasWorkbenchPointerSelection(update.transactions)) {
+          this.hide()
+          return
+        }
+
         if (update.docChanged || update.selectionSet) {
           void this.sync()
         }
@@ -399,6 +410,7 @@ export function createWorkbenchSignatureHelpExtension(
       }
 
       public hide(): void {
+        requestGeneration += 1
         if (!tooltip) return
         tooltip.style.display = 'none'
       }

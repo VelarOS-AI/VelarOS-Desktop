@@ -44,6 +44,7 @@ import { useLayout } from './hooks/app/navigation/useLayout'
 import { useSearchParamValues } from './hooks/app/navigation/useSearchParamValues'
 import { useRendererPreferences } from './hooks/app/provider/AppConfigProvider'
 import { ChatProvider, useChatAppShell } from './hooks/chat/runtime/hooks/useChat'
+import { useCloudFeatureAccess } from './runtime/account/CloudAccountContext'
 
 import styles from '@/styles/app/App.module.css'
 
@@ -170,6 +171,7 @@ function MainApp(): ReactElement {
   const { sidebarCollapsed, setSidebarCollapsed, toggleSidebar } = useLayout()
   const [chatDebugPanelOpen, setChatDebugPanelOpenState] = useState(false)
   const { debugFeaturesEnabled } = useRendererPreferences()
+  const featureAccess = useCloudFeatureAccess()
   const [browserLayoutActive, setBrowserLayoutActive] = useState(false)
   const [browserStartPageActive, setBrowserStartPageActive] = useState(false)
   // App 外壳只订阅低频切片：流式 delta 不触发根组件重渲染（值比较 selector）。
@@ -283,6 +285,11 @@ function MainApp(): ReactElement {
       return
     }
 
+    if (featureAccess.resolved && page === 'workbench' && !featureAccess.workbenchEditor) {
+      void navigate(DefaultPagePath, { replace: true })
+      return
+    }
+
     if (!isPageVisible(pageDefinition, pageGateContext)) {
       void navigate(DefaultPagePath, { replace: true })
       return
@@ -308,6 +315,8 @@ function MainApp(): ReactElement {
   }, [
     chatShellSession.currentSessionKind,
     debugFeaturesEnabled,
+    featureAccess.resolved,
+    featureAccess.workbenchEditor,
     chatShellActions.ensureSessionKind,
     navigate,
     page,

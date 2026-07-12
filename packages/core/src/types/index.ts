@@ -1084,6 +1084,8 @@ export interface ChatFolderRegistryEntry {
   memberSessionIds: string[]
   /** 当前活跃成员会话 id。 */
   activeMemberSessionId: string
+  /** 进入记忆成员前最后选中的普通对话成员。 */
+  lastChatMemberSessionId?: string
 }
 
 /** folder 注册表磁盘快照（storage/chat/folders.json）。 */

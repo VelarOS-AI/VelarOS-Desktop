@@ -15,8 +15,11 @@ export enum IpcChannel {
   Account_SignOut = 'account:sign-out',
   Account_GetSnapshot = 'account:get-snapshot',
   Account_GetBenefits = 'account:get-benefits',
+  Account_GetModelPricing = 'account:get-model-pricing',
+  Account_GetModelBilling = 'account:get-model-billing',
   Account_RedeemCode = 'account:redeem-code',
   Account_SubmitFeedback = 'account:submit-feedback',
+  Account_AskSupport = 'account:ask-support',
 
   // Chat
   Chat_Send = 'chat:send',

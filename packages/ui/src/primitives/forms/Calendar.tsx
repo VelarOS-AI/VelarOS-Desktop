@@ -1,6 +1,6 @@
-import { memo, type ReactElement, useState } from 'react'
-import { CalendarBlankIcon, XIcon } from '@phosphor-icons/react'
-import { DayPicker, type DayPickerProps } from 'react-day-picker'
+import { memo, type ReactElement, useEffect, useState } from 'react'
+import { CalendarBlankIcon, CaretDownIcon, XIcon } from '@phosphor-icons/react'
+import { type DateRange, DayPicker, type DayPickerProps } from 'react-day-picker'
 import { enUS, zhCN } from 'react-day-picker/locale'
 
 import { cn } from '../../lib/cn'
@@ -42,6 +42,9 @@ const calendarClassNames: DayPickerProps['classNames'] = {
   months: 'velar-calendar-months',
   nav: 'velar-calendar-nav',
   outside: 'velar-calendar-day-adjacent',
+  range_end: 'velar-calendar-range-end',
+  range_middle: 'velar-calendar-range-middle',
+  range_start: 'velar-calendar-range-start',
   selected: 'velar-calendar-day-selected',
   today: 'velar-calendar-day-today',
   week: 'velar-calendar-week',
@@ -92,32 +95,120 @@ export const Calendar = memo(function Calendar({
 
 Calendar.displayName = 'Calendar'
 
+export interface CalendarDateRangeValue {
+  end?: string
+  start: string
+}
+
+export interface CalendarRangeProps {
+  ariaLabel?: string
+  className?: string
+  disabled?: boolean
+  localeCode?: 'en-US' | 'zh-CN'
+  maxValue?: string
+  minValue?: string
+  monthValue?: LooseOptional<string>
+  onChange: (value: CalendarDateRangeValue) => void
+  value?: LooseOptional<CalendarDateRangeValue>
+  weekStartsOn?: 0 | 1 | 2 | 3 | 4 | 5 | 6
+}
+
+function toCalendarDateRange(value: LooseOptional<CalendarDateRangeValue>): DateRange | undefined {
+  const from = calendarDateValueToDate(value?.start)
+  if (!from) return undefined
+
+  return {
+    from,
+    to: nullableDateToOptional(calendarDateValueToDate(value?.end)),
+  }
+}
+
+export const CalendarRange = memo(function CalendarRange({
+  ariaLabel = 'Calendar range',
+  className,
+  disabled = false,
+  localeCode = 'zh-CN',
+  maxValue,
+  minValue,
+  monthValue,
+  onChange,
+  value,
+  weekStartsOn = 0,
+}: CalendarRangeProps): ReactElement {
+  const selectedRange = toCalendarDateRange(value)
+  const controlledMonth = calendarDateValueToDate(monthValue)
+  const maxDate = calendarDateValueToDate(maxValue)
+  const minDate = calendarDateValueToDate(minValue)
+  const defaultMonth = selectedRange?.from ?? controlledMonth ?? new Date()
+  const disabledDates = [
+    ...(minDate ? [{ before: minDate }] : []),
+    ...(maxDate ? [{ after: maxDate }] : []),
+  ]
+
+  return (
+    <div className={cn('velar-calendar', className)} role="group" aria-label={ariaLabel}>
+      <DayPicker
+        mode="range"
+        resetOnSelect
+        weekStartsOn={weekStartsOn}
+        locale={localeCode === 'en-US' ? enUS : zhCN}
+        selected={selectedRange}
+        defaultMonth={defaultMonth}
+        month={nullableDateToOptional(controlledMonth)}
+        disabled={disabled ? true : disabledDates.length > 0 ? disabledDates : undefined}
+        disableNavigation={disabled}
+        startMonth={nullableDateToOptional(minDate)}
+        endMonth={nullableDateToOptional(maxDate)}
+        className="velar-calendar-day-picker"
+        classNames={calendarClassNames}
+        onSelect={(nextRange) => {
+          if (!nextRange?.from) return
+          onChange({
+            start: dateToCalendarDateValue(nextRange.from),
+            end: nextRange.to ? dateToCalendarDateValue(nextRange.to) : undefined,
+          })
+        }}
+      />
+    </div>
+  )
+})
+
+CalendarRange.displayName = 'CalendarRange'
+
 export interface CalendarDatePickerProps {
   ariaLabel?: string
   calendarLabel?: string
+  className?: string
   clearLabel?: string
   disabled?: boolean
+  displayValue?: string
   id?: string
+  localeCode?: 'en-US' | 'zh-CN'
   onChange: (value: Nullable<string>) => void
   placeholder?: string
   todayLabel?: string
   value?: LooseOptional<string>
+  weekStartsOn?: 0 | 1 | 2 | 3 | 4 | 5 | 6
 }
 
 export const CalendarDatePicker = memo(function CalendarDatePicker({
   ariaLabel = 'Choose date',
   calendarLabel = 'Calendar',
+  className,
   clearLabel = '清除',
   disabled = false,
+  displayValue,
   id,
+  localeCode = 'zh-CN',
   onChange,
   placeholder = '选择日期',
   todayLabel = '今天',
   value,
+  weekStartsOn = 0,
 }: CalendarDatePickerProps): ReactElement {
   const [open, setOpen] = useState(false)
   const todayValue = getTodayCalendarDateValue()
-  const displayValue = formatCalendarDateDisplay(value)
+  const resolvedDisplayValue = displayValue?.trim() || formatCalendarDateDisplay(value)
 
   const handleChange = (nextValue: string): void => {
     onChange(nextValue)
@@ -146,7 +237,8 @@ export const CalendarDatePicker = memo(function CalendarDatePicker({
           type="button"
           className={cn(
             'velar-calendar-date-picker-trigger',
-            !displayValue && 'velar-calendar-date-picker-trigger-placeholder'
+            !resolvedDisplayValue && 'velar-calendar-date-picker-trigger-placeholder',
+            className
           )}
           disabled={disabled}
           aria-label={ariaLabel}
@@ -155,14 +247,18 @@ export const CalendarDatePicker = memo(function CalendarDatePicker({
           onClick={() => setOpen((current) => !current)}
         >
           <CalendarBlankIcon className="velar-calendar-date-picker-icon" />
-          <span className="velar-calendar-date-picker-label">{displayValue || placeholder}</span>
+          <span className="velar-calendar-date-picker-label">
+            {resolvedDisplayValue || placeholder}
+          </span>
         </button>
       </PopoverAnchor>
       <PopoverContent align="start" sideOffset={8} className="velar-calendar-date-picker-popover">
         <Calendar
           value={value}
           ariaLabel={calendarLabel}
+          localeCode={localeCode}
           monthValue={value ?? todayValue}
+          weekStartsOn={weekStartsOn}
           onChange={handleChange}
         />
         <div className="velar-calendar-date-picker-actions">
@@ -190,3 +286,137 @@ export const CalendarDatePicker = memo(function CalendarDatePicker({
 })
 
 CalendarDatePicker.displayName = 'CalendarDatePicker'
+
+export interface CalendarDateRangePickerProps {
+  ariaLabel?: string
+  calendarLabel?: string
+  className?: string
+  clearLabel?: string
+  disabled?: boolean
+  displayValue?: string
+  id?: string
+  localeCode?: 'en-US' | 'zh-CN'
+  maxValue?: string
+  minValue?: string
+  onChange: (value: Nullable<Required<CalendarDateRangeValue>>) => void
+  placeholder?: string
+  todayLabel?: string
+  value?: LooseOptional<Required<CalendarDateRangeValue>>
+  weekStartsOn?: 0 | 1 | 2 | 3 | 4 | 5 | 6
+}
+
+export const CalendarDateRangePicker = memo(function CalendarDateRangePicker({
+  ariaLabel = 'Choose date range',
+  calendarLabel = 'Calendar range',
+  className,
+  clearLabel = '清除',
+  disabled = false,
+  displayValue,
+  id,
+  localeCode = 'zh-CN',
+  maxValue,
+  minValue,
+  onChange,
+  placeholder = '选择日期范围',
+  todayLabel = '今天',
+  value,
+  weekStartsOn = 0,
+}: CalendarDateRangePickerProps): ReactElement {
+  const [open, setOpen] = useState(false)
+  const [draftValue, setDraftValue] = useState<LooseOptional<CalendarDateRangeValue>>(value)
+  const todayValue = getTodayCalendarDateValue()
+  const resolvedDisplayValue = displayValue?.trim()
+  const valueStart = value?.start
+  const valueEnd = value?.end
+
+  useEffect(() => {
+    if (open) return
+    setDraftValue(valueStart && valueEnd ? { start: valueStart, end: valueEnd } : undefined)
+  }, [open, valueEnd, valueStart])
+
+  const handleOpenChange = (nextOpen: boolean): void => {
+    if (disabled) return
+    if (nextOpen) setDraftValue(value)
+    setOpen(nextOpen)
+  }
+
+  const handleRangeChange = (nextValue: CalendarDateRangeValue): void => {
+    setDraftValue(nextValue)
+    if (!nextValue.end) return
+    onChange({ start: nextValue.start, end: nextValue.end })
+    setOpen(false)
+  }
+
+  const handleToday = (): void => {
+    onChange({ start: todayValue, end: todayValue })
+    setOpen(false)
+  }
+
+  const handleClear = (): void => {
+    onChange(null)
+    setOpen(false)
+  }
+
+  return (
+    <Popover open={open} onOpenChange={handleOpenChange}>
+      <PopoverAnchor asChild>
+        <button
+          id={id}
+          type="button"
+          className={cn(
+            'velar-calendar-date-picker-trigger',
+            'velar-calendar-date-range-picker-trigger',
+            !resolvedDisplayValue && 'velar-calendar-date-picker-trigger-placeholder',
+            className
+          )}
+          disabled={disabled}
+          aria-label={ariaLabel}
+          aria-haspopup="dialog"
+          aria-expanded={open}
+          onClick={() => handleOpenChange(!open)}
+        >
+          <span className="velar-calendar-date-picker-label">
+            {resolvedDisplayValue || placeholder}
+          </span>
+          <span className="velar-calendar-date-range-picker-icons" aria-hidden="true">
+            <CalendarBlankIcon className="velar-calendar-date-picker-icon" />
+            <CaretDownIcon className="velar-calendar-date-range-picker-chevron" />
+          </span>
+        </button>
+      </PopoverAnchor>
+      <PopoverContent align="end" sideOffset={8} className="velar-calendar-date-picker-popover">
+        <CalendarRange
+          value={draftValue}
+          ariaLabel={calendarLabel}
+          localeCode={localeCode}
+          maxValue={maxValue}
+          minValue={minValue}
+          monthValue={draftValue?.start ?? value?.start ?? todayValue}
+          weekStartsOn={weekStartsOn}
+          onChange={handleRangeChange}
+        />
+        <div className="velar-calendar-date-picker-actions">
+          <Button
+            variant="ghost"
+            size="sm"
+            className="velar-calendar-date-picker-action"
+            onClick={handleClear}
+          >
+            <XIcon size={14} />
+            {clearLabel}
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
+            className="velar-calendar-date-picker-action"
+            onClick={handleToday}
+          >
+            {todayLabel}
+          </Button>
+        </div>
+      </PopoverContent>
+    </Popover>
+  )
+})
+
+CalendarDateRangePicker.displayName = 'CalendarDateRangePicker'
