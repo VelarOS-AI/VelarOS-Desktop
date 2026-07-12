@@ -1,5 +1,8 @@
 import { describe, expect, test } from 'bun:test'
 
+import { browserFilesSchema } from '../../../packages/browser-tools/src/BrowserFilesSchema'
+import { browserPerformanceTools } from '../../../packages/browser-tools/src/Performance.tool'
+import { schemaToInputSchema } from '../../../packages/core/src/tool-contract/schema-bundle'
 import { plansTools } from '../../../src/main/tools/collections/builtin/Plans.tool'
 import { toolSpaceSchema } from '../../../src/main/tools/collections/builtin/ToolSpaceSchemas'
 import { desktopListFilesSchema } from '../../../src/main/tools/collections/workspace/workspaceDesktopExtensions'
@@ -39,6 +42,62 @@ describe('tool_map 未知 key 改 strip(不再硬报 Unrecognized key)', () => {
       toolOsStates: ['resident'],
     })
     expect(parsed.op).toBe('find')
+  })
+})
+
+describe('带 .transform 的宽容 schema 仍能转 provider JSON Schema(io:input)', () => {
+  test('ws_list_files(对象级 transform 补 maxDepth)→ 完整参数,非零参数兜底', () => {
+    const json = schemaToInputSchema(desktopListFilesSchema) as {
+      properties?: Record<string, unknown>
+      description?: string
+    }
+    expect(json.properties).toBeDefined()
+    expect(Object.keys(json.properties!)).toContain('recursive')
+    expect(Object.keys(json.properties!)).toContain('maxDepth')
+    expect(json.description ?? '').not.toContain('unsupported tool input schema')
+  })
+
+  test('update_plan(字段级 union+可选)→ 参数齐全', () => {
+    const json = schemaToInputSchema(plansTools.update_plan.schema) as {
+      properties?: Record<string, unknown>
+    }
+    expect(Object.keys(json.properties ?? {})).toContain('complete_step')
+    expect(Object.keys(json.properties ?? {})).toContain('plan')
+  })
+})
+
+describe('browser_files 等 maxChars 超限改钳制(optionalReadMaxChars)', () => {
+  test('read_file maxChars 500000 → 钳到 200000,不再 Too big', () => {
+    const parsed = browserFilesSchema.parse({
+      action: 'read_file',
+      path: 'artifacts/memory/a.heapsnapshot',
+      maxChars: 500_000,
+    }) as { maxChars?: number }
+    expect(parsed.maxChars).toBe(200_000)
+  })
+
+  test('合法值原样保留', () => {
+    const parsed = browserFilesSchema.parse({
+      action: 'read_file',
+      path: 'a.txt',
+      maxChars: 1_234,
+    }) as { maxChars?: number }
+    expect(parsed.maxChars).toBe(1_234)
+  })
+})
+
+describe('browser_performance 缺 action 带 insight 字段 → 推断 analyze_insight', () => {
+  test('{insightSetId, insightName} → action 补为 analyze_insight', () => {
+    const parsed = browserPerformanceTools.browser_performance.schema.parse({
+      insightSetId: 'NAVIGATION_0',
+      insightName: 'RenderBlocking',
+    }) as { action?: string }
+    expect(parsed.action).toBe('analyze_insight')
+  })
+
+  test('什么都不带 → 仍然可操作报错(列出可选动作)', () => {
+    const result = browserPerformanceTools.browser_performance.schema.safeParse({})
+    expect(result.success).toBe(false)
   })
 })
 

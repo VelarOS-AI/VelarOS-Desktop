@@ -197,13 +197,15 @@ function optionalReadEndLine(description: string) {
   return z.number().int().positive().optional().describe(normalizeParameterDescription(description))
 }
 
-/** 可选字符上限 schema，工具可传入各自的最大值。 */
+/**
+ * 可选字符上限 schema，工具可传入各自的最大值。
+ * 宽容:超上限钳制到 max 而非拒绝(模型读大文件时常直接给巨大 maxChars,结果仍有界);
+ * 非整数取整、非正数提到 1。
+ */
 function optionalReadMaxChars(max: number, description: string) {
   return z
     .number()
-    .int()
-    .positive()
-    .max(max)
+    .transform((value) => Math.min(max, Math.max(1, Math.round(value))))
     .optional()
     .describe(normalizeParameterDescription(description))
 }

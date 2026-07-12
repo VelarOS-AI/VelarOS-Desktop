@@ -13,7 +13,8 @@ import { defineBrowserTool } from './Types'
  * 等指标与 insights → 按需对单个 insight 深挖。
  */
 const browserPerformance = defineBrowserTool<{
-  action: 'start_trace' | 'stop_trace' | 'analyze_insight' | 'take_heapsnapshot'
+  // action 可省略:带 insightSetId/insightName 时 schema transform 推断为 analyze_insight。
+  action?: 'start_trace' | 'stop_trace' | 'analyze_insight' | 'take_heapsnapshot'
   reload?: boolean
   autoStopMs?: number | null
   insightSetId?: string
@@ -52,7 +53,12 @@ const browserPerformance = defineBrowserTool<{
   ],
   schema: z
     .object({
-      action: z.enum(['start_trace', 'stop_trace', 'analyze_insight', 'take_heapsnapshot']).describe(
+      // 宽容:action 可省略——带 insightSetId/insightName 时推断为 analyze_insight(模型连续
+      // 分析多个 insight 时常只换 insight 字段不重复 action);其余情况仍必填。
+      action: z
+        .enum(['start_trace', 'stop_trace', 'analyze_insight', 'take_heapsnapshot'])
+        .optional()
+        .describe(
         parameterDescription({
           description: '性能/内存分析动作。',
           values: [
@@ -61,6 +67,7 @@ const browserPerformance = defineBrowserTool<{
             'analyze_insight：对最近一次 trace 的指定 insight 输出详细分析。',
             'take_heapsnapshot：采集 V8 堆快照并落盘。',
           ],
+          notes: ['省略时:带 insightSetId/insightName 视为 analyze_insight;否则必填。'],
         })
       ),
       reload: z.boolean().optional().describe(
@@ -90,7 +97,21 @@ const browserPerformance = defineBrowserTool<{
       ),
     })
     .strict()
+    // 缺 action 但带 insight 字段 → 推断 analyze_insight(这两个字段只属于该动作,推断无歧义)。
+    .transform((input) => {
+      if (!input.action && (input.insightSetId?.trim() || input.insightName?.trim())) return { ...input, action: 'analyze_insight' as const }
+      return input
+    })
     .superRefine((input, ctx) => {
+      if (!input.action) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['action'],
+          message:
+            '缺少 action。可选:start_trace / stop_trace / analyze_insight / take_heapsnapshot(带 insightSetId/insightName 时可省略,自动视为 analyze_insight)。',
+        })
+        return
+      }
       if (input.action === 'analyze_insight') {
         if (!input.insightSetId?.trim()) {
           ctx.addIssue({
@@ -116,7 +137,12 @@ const browserPerformance = defineBrowserTool<{
     ctx.abortSignal.throwIfAborted()
     requireActiveBrowserSite(ctx)
 
-    switch (args.action) {
+    // schema 已保证:action 缺失只在带 insight 字段时被推断补全,否则 superRefine 拦下;
+    // 这里的空值分支只是类型收窄兜底。
+    const action = args.action
+    if (!action) throw new Error('Unsupported browser_performance action.')
+
+    switch (action) {
       case 'start_trace':
         return ctx.browser.startPerformanceTrace({
           reload: args.reload,
@@ -132,7 +158,7 @@ const browserPerformance = defineBrowserTool<{
       case 'take_heapsnapshot':
         return ctx.browser.captureHeapSnapshot({ path: args.path })
       default:
-        args.action satisfies never
+        action satisfies never
         throw new Error('Unsupported browser_performance action.')
     }
   },

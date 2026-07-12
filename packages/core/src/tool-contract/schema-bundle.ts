@@ -37,10 +37,17 @@ interface SchemaBundleContext {
 
 const BundleSharedSchemaRefPrefix = '#/$defs/'
 
-/** 将单个 Zod schema 转为自包含 JSON schema，供 MCP 等标准工具描述使用。 */
+/**
+ * 将单个 Zod schema 转为自包含 JSON schema，供 MCP 等标准工具描述使用。
+ *
+ * io:'input'——工具入参 schema 描述的是**输入**侧:带 .transform 的宽容 schema
+ * (钳制/默认值补全)在输入侧完全可表示;默认 output 视角会直接抛
+ * "Transforms cannot be represented in JSON Schema",导致这些工具退化成
+ * 零参数兜底 schema(模型侧看不到任何参数)。.default() 字段在输入侧也正确标记为可省略。
+ */
 export function schemaToInputSchema(schema: z.ZodType): Record<string, unknown> {
   return withReadBoundJsonSchemaConstraints(
-    stripSchemaMetadata(z.toJSONSchema(schema))
+    stripSchemaMetadata(z.toJSONSchema(schema, { io: 'input' }))
   ) as Record<string, unknown>
 }
 
@@ -71,6 +78,7 @@ export function createToolSchemaBundle(
   }
 
   const schemas = z.toJSONSchema(registry, {
+    io: 'input',
     reused: 'ref',
     uri: (schemaId) => schemaId === sharedSchemaId ? sharedSchemaExternalUri : schemaId,
   }).schemas
