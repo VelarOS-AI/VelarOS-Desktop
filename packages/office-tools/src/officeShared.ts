@@ -52,26 +52,11 @@ type OfficeToolPermission =
   | 'memory:read'
   | 'memory:write'
 
-interface WorkspaceMutationAuthorizationInput {
-  cwd?: string
-  operation: string
-  targetPath?: LooseOptional<string>
-  activate?: boolean
-}
-
-interface WorkspaceAuthorizationDecision {
-  approved: boolean
-  rootPath: string
-  switched: boolean
-  alreadyAuthorized: boolean
-  rejectionMessage: Nullable<string>
-  message: string
-  deferred?: boolean
-  workspaceSwitchSuggestion?: unknown
-  workspaceAutoApprovalNotice?: unknown
-  autoApproved?: boolean
-  authorizationScope?: 'operation' | 'workspace'
-}
+// 授权契约权威在 @velaros/core/types/workspace(本地旧版含无读者死字段 workspaceSwitchSuggestion,已随收敛删除)。
+import type {
+  WorkspaceAuthorizationDecision,
+  WorkspaceMutationAuthorizationInput,
+} from '@velaros/core/types'
 
 interface OfficeWorkspaceApi {
   getRootPath: () => string

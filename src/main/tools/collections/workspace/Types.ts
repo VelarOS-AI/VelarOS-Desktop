@@ -25,27 +25,13 @@ import type { WorkspaceKernel } from '@velaros/workspace'
 import type { CodingVerificationFailure } from '../../context/CodingSessionTypes'
 import type { ToolWorkspaceSandboxApi } from '../../ToolContextTypes'
 
-interface WorkspaceMutationAuthorizationInput {
-  cwd?: string
-  operation: string
-  targetPath?: LooseOptional<string>
-  activate?: boolean
-}
+// 授权契约权威在 @velaros/core/types/workspace,别在这里重新定义(曾漂移)。
+import type {
+  WorkspaceAuthorizationDecision,
+  WorkspaceMutationAuthorizationInput,
+} from '@velaros/core/types'
 
-type WorkspaceMutationAuthorizationScope = 'operation' | 'workspace'
-
-export interface WorkspaceAuthorizationDecision {
-  approved: boolean
-  rootPath: string
-  switched: boolean
-  alreadyAuthorized: boolean
-  rejectionMessage: Nullable<string>
-  message: string
-  deferred?: boolean
-  workspaceAutoApprovalNotice?: WorkspaceAutoApprovalNotice
-  autoApproved?: boolean
-  authorizationScope?: WorkspaceMutationAuthorizationScope
-}
+export type { WorkspaceAuthorizationDecision }
 
 export interface CodingSessionSnapshot {
   modifiedPaths: string[]

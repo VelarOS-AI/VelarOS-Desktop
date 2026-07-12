@@ -527,3 +527,42 @@ export interface WorkspaceGitDiffResult {
   diff: string
   truncated: boolean
 }
+
+/** 工作区写操作授权请求(全仓唯一权威;app/包侧曾四份漂移,一律 re-export 本定义)。 */
+export interface WorkspaceMutationAuthorizationInput {
+  /** 可选当前工作目录。 */
+  cwd?: string
+  /** 操作名称，用于生成确认文案。 */
+  operation: string
+  /** 目标路径；为空时按 cwd 或当前 root 判断。 */
+  targetPath?: LooseOptional<string>
+  /** 授权通过后是否激活该 root。 */
+  activate?: boolean
+}
+
+/** 授权范围。当前策略进入工作区后统一为 workspace。 */
+export type WorkspaceMutationAuthorizationScope = 'operation' | 'workspace'
+
+/** 工作区授权决策结果(全仓唯一权威)。 */
+export interface WorkspaceAuthorizationDecision {
+  /** 用户/策略是否允许本次操作。 */
+  approved: boolean
+  /** 本次决策对应的工作区 root。 */
+  rootPath: string
+  /** 是否发生了 active root 切换。 */
+  switched: boolean
+  /** 目标 root 是否原本就已授权。 */
+  alreadyAuthorized: boolean
+  /** 拒绝时给工具/模型看的原因。 */
+  rejectionMessage: Nullable<string>
+  /** 成功或拒绝的可读说明。 */
+  message: string
+  /** 本次没有立即激活，而是发出了非阻塞提示。 */
+  deferred?: boolean
+  /** 会话风险确认自动批准触发时的可见 UI 记录。 */
+  workspaceAutoApprovalNotice?: WorkspaceAutoApprovalNotice
+  /** 本次确认是否由会话风险确认策略完成。 */
+  autoApproved?: boolean
+  /** 授权范围。 */
+  authorizationScope?: WorkspaceMutationAuthorizationScope
+}
