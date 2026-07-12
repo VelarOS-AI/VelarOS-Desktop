@@ -73,8 +73,11 @@ export async function executeWorkspaceRead(
 ) {
   const { path, baseRevisions, allowUnbounded: _allowUnbounded, ...rest } = input
   const paths = normalizeReadPaths(path)
-  assertAgentReadBound(input)
-  const readInput = input.allowUnbounded && !input.maxBytes && !input.maxChars
+  // 宽容:没给任何上界不再硬拒(真机实测这是全场最高频工具错误,27失败/20会话,
+  // 且每次都引发补参重试+同文件重读)。缺上界=按安全默认上限读(结果仍有界,
+  // 超大输出另有 kernel 页出兜底);allowUnbounded 语义不变。
+  const appliedDefaultBound = !hasAgentReadBound(input)
+  const readInput = appliedDefaultBound || (input.allowUnbounded && !input.maxBytes && !input.maxChars)
     ? { ...rest, maxChars: DefaultAgentReadMaxChars }
     : rest
   const files = await Promise.all(
@@ -85,23 +88,28 @@ export async function executeWorkspaceRead(
     }))
   )
   const rootPath = options.rootPath ?? (await workspace.status()).root
-  return { rootPath, count: files.length, files }
+  return {
+    rootPath,
+    count: files.length,
+    files,
+    // 回显调整:让模型知道系统补了默认上限,而不是静默改写(可自行传 range/maxChars 收窄)。
+    ...(appliedDefaultBound
+      ? { appliedDefaultBound: { maxChars: DefaultAgentReadMaxChars } }
+      : {}),
+  }
 }
 
 function normalizeReadPaths(path: string | string[]): string[] {
   return isString(path) ? [path] : path
 }
 
-function assertAgentReadBound(input: AgentReadInput): void {
-  const hasBound = Boolean(
+function hasAgentReadBound(input: AgentReadInput): boolean {
+  return Boolean(
     input.range?.endLine ||
     input.maxBytes ||
     input.maxChars ||
     input.allowUnbounded
   )
-  if (hasBound) return
-
-  throw new Error('Workspace read must be bounded: pass range, maxBytes, maxChars, or allowUnbounded:true.')
 }
 
 export async function executeWorkspaceRunBatch(

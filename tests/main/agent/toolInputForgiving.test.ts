@@ -1,8 +1,13 @@
 import { describe, expect, test } from 'bun:test'
 
+import { z } from 'zod'
+
 import { browserFilesSchema } from '../../../packages/browser-tools/src/BrowserFilesSchema'
 import { browserPerformanceTools } from '../../../packages/browser-tools/src/Performance.tool'
 import { schemaToInputSchema } from '../../../packages/core/src/tool-contract/schema-bundle'
+import { requiredResultLimit } from '../../../packages/core/src/utils/ToolInputBounds'
+import { readInputSchema } from '../../../packages/workspace/src/tool-schemas'
+import { searchConversationHistorySchema } from '../../../src/main/tools/collections/builtin/ContextRetrieval'
 import { plansTools } from '../../../src/main/tools/collections/builtin/Plans.tool'
 import { toolSpaceSchema } from '../../../src/main/tools/collections/builtin/ToolSpaceSchemas'
 import { desktopListFilesSchema } from '../../../src/main/tools/collections/workspace/workspaceDesktopExtensions'
@@ -98,6 +103,38 @@ describe('browser_performance 缺 action 带 insight 字段 → 推断 analyze_i
   test('什么都不带 → 仍然可操作报错(列出可选动作)', () => {
     const result = browserPerformanceTools.browser_performance.schema.safeParse({})
     expect(result.success).toBe(false)
+  })
+})
+
+describe('片2:数量参数全面钳制(超限收敛而非整调用报废)', () => {
+  test('requiredResultLimit:超限钳到 max、省略回落默认', () => {
+    const schema = z.object({ limit: requiredResultLimit(50, '最多返回多少条') })
+    expect(schema.parse({ limit: 200 }).limit).toBe(50)
+    expect(schema.parse({ limit: 3 }).limit).toBe(3)
+    expect(schema.parse({}).limit).toBe(50)
+  })
+
+  test('ws_read maxChars/maxBytes 超限钳制(全场最高频错误的 schema 侧)', () => {
+    const parsed = readInputSchema.parse({ path: 'src/a.ts', maxChars: 900_000 }) as {
+      maxChars?: number
+    }
+    expect(parsed.maxChars).toBe(500_000)
+    const parsedBytes = readInputSchema.parse({ path: 'src/a.ts', maxBytes: 99 * 1024 * 1024 }) as {
+      maxBytes?: number
+    }
+    expect(parsedBytes.maxBytes).toBe(5 * 1024 * 1024)
+  })
+
+  test('ws_read 什么上限都不传 → schema 层放行(执行层补安全默认,不再硬拒)', () => {
+    const result = readInputSchema.safeParse({ path: 'src/a.ts' })
+    expect(result.success).toBe(true)
+  })
+
+  test('recall_context maxResults 超限钳到 20', () => {
+    const parsed = searchConversationHistorySchema.parse({ query: '报错', maxResults: 50 }) as {
+      maxResults?: number
+    }
+    expect(parsed.maxResults).toBe(20)
   })
 })
 

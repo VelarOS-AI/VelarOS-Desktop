@@ -4,7 +4,6 @@ import '../extensions'
 import { z } from 'zod'
 
 import { isArray, isRecord, isString } from '../typeGuards'
-import { withReadBoundJsonSchemaConstraints } from '../utils/ToolInputBounds'
 
 export interface ToolSchemaSource {
   name: string
@@ -46,8 +45,8 @@ const BundleSharedSchemaRefPrefix = '#/$defs/'
  * 零参数兜底 schema(模型侧看不到任何参数)。.default() 字段在输入侧也正确标记为可省略。
  */
 export function schemaToInputSchema(schema: z.ZodType): Record<string, unknown> {
-  return withReadBoundJsonSchemaConstraints(
-    stripSchemaMetadata(z.toJSONSchema(schema, { io: 'input' }))
+  return stripSchemaMetadata(
+    z.toJSONSchema(schema, { io: 'input' })
   ) as Record<string, unknown>
 }
 
@@ -82,8 +81,9 @@ export function createToolSchemaBundle(
     reused: 'ref',
     uri: (schemaId) => schemaId === sharedSchemaId ? sharedSchemaExternalUri : schemaId,
   }).schemas
-  const sharedSchema = withReadBoundJsonSchemaConstraints(
-    normalizeSharedSchemaRefs(stripSchemaMetadata(schemas[sharedSchemaId] ?? {}), context)
+  const sharedSchema = normalizeSharedSchemaRefs(
+    stripSchemaMetadata(schemas[sharedSchemaId] ?? {}),
+    context
   )
   const sharedDefs = isRecord(sharedSchema) && isRecord(sharedSchema.$defs) ? sharedSchema.$defs : {}
 
@@ -93,8 +93,9 @@ export function createToolSchemaBundle(
     tools: tools.map((tool) => ({
       name: tool.name,
       description: tool.description,
-      inputSchema: withReadBoundJsonSchemaConstraints(
-        normalizeSharedSchemaRefs(stripSchemaMetadata(schemas[tool.name] ?? {}), context)
+      inputSchema: normalizeSharedSchemaRefs(
+        stripSchemaMetadata(schemas[tool.name] ?? {}),
+        context
       ) as Record<string, unknown>,
     })),
   }, context)

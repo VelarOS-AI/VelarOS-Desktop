@@ -67,13 +67,17 @@ function buildWorkspaceToolProtocol(snapshot: RuntimePromptSnapshot): string {
 
   if (hasWorkspaceInspectCapability(snapshot)) {
     lines.push(
-      '- workspace inspect：遵循 ws_list_files/ws_search -> ws_file_stat/ws_read(bounded)；路径、目录树、glob 和深度发现用 ws_list_files，limit 必传，深度字段是 maxDepth 不是 depth；使用 query、glob 或 extensions 时必须同时传 maxDepth。ws_read 只用于文件正文窗口读取，字段是 path/range:{startLine,endLine}/maxChars/maxBytes；path 可传单个字符串或字符串数组；不支持 paths、ranges 或顶层 startLine/endLine，也不要把 maxDepth 等目录发现字段传给 read。先定位候选，再有界读取。禁止整文件盲读；读结果 stale:true 必须重读。'
+      '- workspace inspect：遵循 ws_list_files/ws_search -> ws_file_stat/ws_read；目录树、glob 与深度发现用 ws_list_files（深度字段是 maxDepth）；ws_read 只读文件正文窗口，字段是 path/range:{startLine,endLine}/maxChars，path 可传字符串或数组。limit/maxDepth/读取上限省略时系统按安全默认执行，不会报错。先定位候选，再窗口读取；禁止整文件盲读；读结果 stale:true 必须重读。'
     )
   }
 
   if (hasWorkspaceEditCapability(snapshot)) {
+    const workbenchEditorControlActive = hasRuntimeTool(snapshot, 'workbench_editor_files')
     lines.push(
-      '- 工作区写改：创建或修改文件一律用 ws_edit（一步完成准备事务→校验→写盘，默认就够用，改动会走事务/校验/diff 并在界面显示改动卡）。禁止用 ws_run_command 的 cat/sed/echo/> 重定向/heredoc 来写或改文件——那样绕过事务、校验和 diff，界面也看不到改动，属于错误做法。修改已有文件前先 bounded read（ws_read）拿到当前内容与 revision 再改；needs_model_review/error 时先看 diagnostics，局部问题再发一次 ws_edit 定点修补，BASE_REVISION_MISMATCH 则重读。应用后要撤销整笔改动用 ws_rollback（传返回的 transactionId）。ws_edit 默认不跑 Prettier/ESLint（收尾 finalizer，显式 checks 才运行）。',
+      workbenchEditorControlActive
+        ? '- Workbench 可视化写改已开启：修改现有文件时优先用 workbench_editor_files action=replace，让用户在只读接管层下看到旧代码被删除、新代码实时写入并完成冲突检查；只有确需整文件替换才用 action=write。创建新文件、跨文件原子事务或自动改引用继续用 ws_edit。不要在同一处先 ws_edit 再播放一次可视化写入。'
+        : '- 工作区写改：创建或修改文件一律用 ws_edit（一步完成准备事务→校验→写盘，默认就够用，改动会走事务/校验/diff 并在界面显示改动卡）。',
+      '- 禁止用 ws_run_command 的 cat/sed/echo/> 重定向/heredoc 来写或改文件——那样绕过事务、校验和 diff，界面也看不到改动，属于错误做法。修改已有文件前先 bounded read（ws_read）拿到当前内容与 revision 再改；needs_model_review/error 时先看 diagnostics，局部问题再发一次 ws_edit 定点修补，BASE_REVISION_MISMATCH 则重读。应用后要撤销整笔改动用 ws_rollback（传返回的 transactionId）。ws_edit 默认不跑 Prettier/ESLint（收尾 finalizer，显式 checks 才运行）。',
       '- 大文件分批写：单次 ws_edit 的 content/operations 不要过大——一次性把整个大文件塞进一个工具调用参数，容易在传输中被截断导致本轮中断、白白重来。超过约 200 行或很长的文件，先用一次 ws_edit 建出骨架（模块结构、导出签名、关键函数占位），再用后续 ws_edit（append_text/insert_text_at_anchor 等）分几次把各部分补全，每次只改一块。宁可多几次小改动，也不要一次超大写入。',
       '- 信任写盘结果，别反复回读：文件是你自己刚写的，内容你清楚；ws_edit 返回 validation.ok=true + changedLines 就是“已完整写入且通过语法校验”的权威结论。**写完不要再 ws_read 去“确认完整性/末尾写全没”——那是浪费轮次的偏执行为。** 尤其禁止对同一个文件反复缩小范围重读（读了尾部又读更小的尾部）：真要查某处，一次读到位就够，绝不重读第二次。只有当你要基于最新内容做下一次编辑、需要新 revision 时才重新 ws_read 一次；validation 失败(ok=false)时看 diagnostics 定点修，也不是靠回读。'
     )

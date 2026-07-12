@@ -3,14 +3,12 @@ import { z } from 'zod'
 import type { SystemDevEnvironmentSummary, SystemProjectContextSummary } from '@velaros/core/types'
 import { renderParameterDescription as parameterDescription } from '@velaros/core/utils/ToolDescription'
 import {
-  refineContentSearchInput,
   requiredNonNegativeMaxDepth,
   requiredResultLimit,
 } from '@velaros/core/utils/ToolInputBounds'
 
 import type { ToolContext } from './Types'
 
-export { refineContentSearchInput }
 
 // get_project_context 的 include 白名单，控制返回摘要中要保留哪些大字段。
 export const projectContextIncludeSchema = z.enum([

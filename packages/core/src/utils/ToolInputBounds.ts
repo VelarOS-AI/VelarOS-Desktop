@@ -16,8 +16,6 @@ import {
 const ToolInputBoundMessages = {
   readUpperBoundRequired: '必须提供 endLine 或 maxChars，用于限制读取范围',
   lineRangeOrder: 'endLine 必须大于或等于 startLine',
-  contentSearchPerFileLimitRequired:
-    'content 模式必须提供 maxResultsPerFile，用于限制单文件结果数量',
 } as const
 
 /** 带上界的文件读取输入。 */
@@ -36,14 +34,6 @@ interface RecursiveTraversalInput {
   recursive?: boolean
   /** 递归最大深度。 */
   maxDepth?: number
-}
-
-/** 内容搜索输入。 */
-interface ContentSearchInput {
-  /** paths 只搜路径，content 会读取文件内容。 */
-  mode?: 'paths' | 'content'
-  /** content 模式下单文件最大命中数。 */
-  maxResultsPerFile?: number
 }
 
 type JsonSchemaObject = Record<string, unknown>
@@ -164,27 +154,41 @@ function normalizeParameterDescription(description: string): string {
     : parameterDescription({ description })
 }
 
+/**
+ * 通用数量钳制:取整,收进 [min,max]。
+ * 铁律:数量/大小类参数超限一律钳制而非拒绝——模型给大值是"尽量多"的合理意图,
+ * 结果仍有界;硬拒只会烧一轮重试。上下界写进参数描述保住模型可见性
+ * (transform 后 JSON Schema 不再带 minimum/maximum)。
+ */
+function clampInt(value: number, min: number, max: number): number {
+  return Math.min(max, Math.max(min, Math.round(value)))
+}
+
 function requiredResultLimit(max: number, description: string) {
-  // 可选 + 以 max 为默认上限：省略 limit 时按 max 兜底（结果仍有界），消除"首次调用必漏 limit
-  // 导致 schema 失败"的门槛；仍可显式传更小的 limit 收窄范围。名字保留 required 仅为兼容既有引用，
-  // 语义上是"有界结果上限"。
+  // 可选 + 以 max 为默认上限:省略按 max 兜底,超限钳到 max(结果仍有界),
+  // 消除"首漏 limit 报 schema 错"与"limit 给大即整调用报废"两个门槛。
+  // 名字保留 required 仅为兼容既有引用,语义是"有界结果上限"。
   return z
     .number()
-    .int()
-    .positive()
-    .max(max)
+    .transform((value) => clampInt(value, 1, max))
     .default(max)
     .describe(normalizeParameterDescription(description))
 }
 
-/** 必填正整数递归深度，适合要求至少进入一层子目录的工具。 */
+/** 正整数递归深度,超限钳制(≥1;适合要求至少进入一层子目录的工具)。 */
 function requiredPositiveMaxDepth(max: number, description: string) {
-  return z.number().int().positive().max(max).describe(normalizeParameterDescription(description))
+  return z
+    .number()
+    .transform((value) => clampInt(value, 1, max))
+    .describe(normalizeParameterDescription(description))
 }
 
-/** 必填非负递归深度，允许 maxDepth=0 表示只处理当前层。 */
+/** 非负递归深度,超限钳制(maxDepth=0 表示只处理当前层)。 */
 function requiredNonNegativeMaxDepth(max: number, description: string) {
-  return z.number().int().min(0).max(max).describe(normalizeParameterDescription(description))
+  return z
+    .number()
+    .transform((value) => clampInt(value, 0, max))
+    .describe(normalizeParameterDescription(description))
 }
 
 /** 可选起始行 schema，统一要求正整数。 */
@@ -236,19 +240,6 @@ function applyDefaultRecursiveMaxDepth<T extends RecursiveTraversalInput>(value:
   return value
 }
 
-/** content 模式必须限制单文件命中数，paths 模式不需要。 */
-function refineContentSearchInput(
-  value: ContentSearchInput,
-  refinementContext: z.RefinementCtx
-): void {
-  if ((value.mode ?? 'paths') === 'content' &&!isNumber(value.maxResultsPerFile)) {
-    addCustomIssue(
-      refinementContext,
-      ['maxResultsPerFile'],
-      ToolInputBoundMessages.contentSearchPerFileLimitRequired
-    )
-  }
-}
 
 export {
   applyDefaultRecursiveMaxDepth,
@@ -256,7 +247,6 @@ export {
   optionalReadMaxChars,
   optionalReadStartLine,
   refineBoundedReadInput,
-  refineContentSearchInput,
   requiredNonNegativeMaxDepth,
   requiredPositiveMaxDepth,
   requiredResultLimit,

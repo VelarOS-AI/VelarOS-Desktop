@@ -27,9 +27,7 @@ export const searchConversationHistorySchema = z.object({
     ),
   maxResults: z
     .number()
-    .int()
-    .min(1)
-    .max(20)
+    .transform((value) => Math.min(20, Math.max(1, Math.round(value))))
     .optional()
     .describe(
       parameterDescription({
@@ -141,9 +139,7 @@ export const searchTerminalOutputSchema = z.object({
     ),
   maxResults: z
     .number()
-    .int()
-    .min(1)
-    .max(20)
+    .transform((value) => Math.min(20, Math.max(1, Math.round(value))))
     .optional()
     .describe(
       parameterDescription({
@@ -269,9 +265,7 @@ export const recallContextSchema = z
       ),
     maxResults: z
       .number()
-      .int()
-      .min(1)
-      .max(20)
+      .transform((value) => Math.min(20, Math.max(1, Math.round(value))))
       .optional()
       .describe(
         parameterDescription({

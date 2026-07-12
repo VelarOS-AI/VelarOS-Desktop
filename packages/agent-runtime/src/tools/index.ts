@@ -144,7 +144,6 @@ export {
   optionalReadMaxChars,
   optionalReadStartLine,
   refineBoundedReadInput,
-  refineContentSearchInput,
   requiredNonNegativeMaxDepth,
   requiredPositiveMaxDepth,
   requiredResultLimit,

@@ -1048,20 +1048,32 @@ function defineReadInputSchema(description: string) {
         usage: ['键是 path 指定的工作区相对路径，值是该路径期望的 revision。'],
       })
     ),
-    maxBytes: z.number().int().positive().max(5 * 1024 * 1024).optional().describe(
-      parameterDescription({
-        description: '读取结果允许返回的最大字节数。',
-      })
-    ),
-    maxChars: z.number().int().positive().max(500_000).optional().describe(
-      parameterDescription({
-        description: '读取结果允许返回的最大字符数。',
-      })
-    ),
+    // 宽容:上限超出直接钳到顶(不整调用报废);上界写在描述里保住模型可见性。
+    maxBytes: z
+      .number()
+      .transform((value) => Math.min(5 * 1024 * 1024, Math.max(1, Math.round(value))))
+      .optional()
+      .describe(
+        parameterDescription({
+          description: '读取结果允许返回的最大字节数。',
+          notes: ['上限 5MB，超出自动钳制。'],
+        })
+      ),
+    maxChars: z
+      .number()
+      .transform((value) => Math.min(500_000, Math.max(1, Math.round(value))))
+      .optional()
+      .describe(
+        parameterDescription({
+          description: '读取结果允许返回的最大字符数。',
+          notes: ['上限 500000，超出自动钳制。'],
+        })
+      ),
     allowUnbounded: z.boolean().optional().describe(
       parameterDescription({
         description: '是否显式允许无界读取。',
-        usage: ['只有确认文件足够小或调用方能承受完整内容时才传 true；默认必须提供 range、maxBytes 或 maxChars。'],
+        usage: ['只有确认文件足够小或调用方能承受完整内容时才传 true。'],
+        notes: ['range/maxBytes/maxChars 都省略时按安全默认上限读取，不会报错。'],
       })
     ),
     trust: trustLabelSchema.optional(),
