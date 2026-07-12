@@ -12,6 +12,7 @@ import {
 } from '@velaros/core/utils/toolResultSerialization'
 import { isRecord } from '@velaros/core/utils/unknownJsonRecord'
 
+import { isFoldStubText } from '../context/contextRefEnvelope'
 import { buildToolPayloadRefOccurrenceKey } from '../context/ToolPayloadReferencePlanner'
 
 import {
@@ -1100,18 +1101,9 @@ function collectToolResultReferences(history: ModelMessage[]): ToolResultReferen
 }
 
 function isAlreadyBudgetedToolResultReference(value: string): boolean {
-  try {
-    const parsed = JSON.parse(value)
-    return (
-      isRecord(parsed) &&
-      (isTrue(parsed.__truncated) ||
-        parsed.__contextRef === 'tool-payload-ref' ||
-        parsed.__contextRef === 'micro-compacted-tool-result')
-    )
-  } catch {
-    // arch-guard:silent-catch-ok 这里预期会遇到非 JSON 工具输出，false 是显式兜底值。
-    return false
-  }
+  // 统一嗅探(B1):任意代际折叠桩(含 __kernelRef/__contextSummary)都视为已折叠,
+  // 预算回收不再把别层的桩再压一层。
+  return isFoldStubText(value)
 }
 
 function resolveAggregateToolResultPayloadRef(

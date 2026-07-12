@@ -1,5 +1,7 @@
 import type { ModelMessage } from 'ai'
 
+import { isFoldStubText } from '../context/contextRefEnvelope'
+
 import { isInternalFollowUpMessage } from './internalMessages'
 
 /** 单个 conversation 内保留完整正文的最近工具结果条数。 */
@@ -102,16 +104,9 @@ function parseJsonFailureCandidate(value: string): Nullable<unknown> {
 }
 
 function isAlreadyMicroCompacted(value: string): boolean {
-  const trimmed = value.trim()
-  if (!trimmed.startsWith('{')) return false
-
-  try {
-    const parsed = JSON.parse(trimmed)
-    return isRecord(parsed) && parsed.__contextRef === 'micro-compacted-tool-result'
-  } catch {
-    // arch-guard:silent-catch-ok 非 JSON 工具输出视为未 micro-compact。
-    return false
-  }
+  // 统一嗅探(B1):任意代际折叠桩都不再二次折叠——旧实现只认自家 kind,
+  // __kernelRef/__truncated 桩会被再压成"桩中桩"。
+  return isFoldStubText(value)
 }
 
 function buildMicroCompactToolResultReference(slot: ToolResultSlot): string {

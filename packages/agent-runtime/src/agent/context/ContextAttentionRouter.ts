@@ -30,6 +30,7 @@ import {
 } from './ContextCodeSnippetPruner'
 import type { ContextEvidenceGraph } from './ContextEvidenceGraph'
 import type { ContextLedgerEntry,ContextMemoryBlock } from './ContextLedger'
+import { isFoldStubText } from './contextRefEnvelope'
 
 const log = Log.tag('ContextAttentionRouter')
 
@@ -209,7 +210,9 @@ function rewriteToolMessageWithHandle(
     const value = readString(output.value)
     if (!toolCallId || !toolName || !value) return part
     if (outputType !== 'text' && outputType !== 'error-text') return part
-    if (value.includes('"__contextRef"')) return part
+    // 统一嗅探(B1,修真实缺陷):旧判定只认 __contextRef,会把 __kernelRef/__truncated 桩
+    // 再包一层 attention-handle(双重折叠,模型要剥两层皮才知道去召回什么)。
+    if (isFoldStubText(value)) return part
 
     changed = true
     return {
