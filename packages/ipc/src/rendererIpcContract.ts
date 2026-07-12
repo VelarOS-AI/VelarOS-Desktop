@@ -35,6 +35,7 @@ import type {
   ChatHookArmHandoffEvent,
   ChatHookCompactSessionEvent,
   ChatHookProvideGuidanceEvent,
+  ChatHookResolveConfirmationEvent,
   ChatHookResolveHandoffEvent,
   ChatHookSendTaskEvent,
   ChatLoadOlderMessagesRequest,
@@ -193,6 +194,8 @@ import type {
   WorkbenchCreateEntryRequest,
   WorkbenchDeleteEntryRequest,
   WorkbenchDeleteEntryResult,
+  WorkbenchEditorCommandEvent,
+  WorkbenchEditorCommandResult,
   WorkbenchEntryMutationResult,
   WorkbenchGetCodeGraphRequest,
   WorkbenchGetCodeGraphResult,
@@ -487,6 +490,8 @@ export interface RendererIpcMethodTable {
   onWorkbenchProjectAiIndexStatusChanged: (
     cb: (event: WorkbenchProjectAiIndexStatusChangedEvent) => void
   ) => () => void
+  onWorkbenchEditorCommand: (cb: (event: WorkbenchEditorCommandEvent) => void) => () => void
+  acknowledgeWorkbenchEditorCommand: (result: WorkbenchEditorCommandResult) => Promise<Result<void>>
   onWorkspaceFilesChanged: (cb: (event: SystemWorkspaceFilesChangedEvent) => void) => () => void
   onWorkspaceRootsChanged: (cb: (event: SystemWorkspaceRootsChangedEvent) => void) => () => void
   onStreamDelta: (cb: (envelope: ChatStreamDeltaEnvelope) => void) => () => void
@@ -496,6 +501,7 @@ export interface RendererIpcMethodTable {
   hookBridgeReady: () => Promise<void>
   onHookProvideGuidance: (cb: (event: ChatHookProvideGuidanceEvent) => void) => () => void
   onHookCompactSession: (cb: (event: ChatHookCompactSessionEvent) => void) => () => void
+  onHookResolveConfirmation: (cb: (event: ChatHookResolveConfirmationEvent) => void) => () => void
   onHookArmHandoff: (cb: (event: ChatHookArmHandoffEvent) => void) => () => void
   onHookResolveHandoff: (cb: (event: ChatHookResolveHandoffEvent) => void) => () => void
   getChatStreamSnapshots: (request?: ChatStreamSnapshotRequest) => Promise<ChatStreamSnapshot[]>
@@ -793,7 +799,7 @@ export interface RendererIpcMethodTable {
     sessionId: string,
     branch: string,
     locale?: AppLocale,
-    options?: { create?: boolean }
+    options?: { create?: boolean; startPoint?: string }
   ) => Promise<Result<SystemWorkspaceGitSwitchBranchResult>>
   createWorkspaceGitBranch: (
     sessionId: string,
@@ -878,6 +884,7 @@ export interface RendererIpcApi {
     | 'hookBridgeReady'
     | 'onHookProvideGuidance'
     | 'onHookCompactSession'
+    | 'onHookResolveConfirmation'
     | 'onHookArmHandoff'
     | 'onHookResolveHandoff'
     | 'getChatStreamSnapshots'
@@ -941,6 +948,8 @@ export interface RendererIpcApi {
     | 'onWorkbenchRunCommandOutput'
     | 'onWorkbenchTerminalOutput'
     | 'onWorkbenchProjectAiIndexStatusChanged'
+    | 'onWorkbenchEditorCommand'
+    | 'acknowledgeWorkbenchEditorCommand'
     | 'indexWorkbenchProject'
     | 'startWorkbenchProjectAiIndex'
     | 'getWorkbenchProjectAiIndexStatus'

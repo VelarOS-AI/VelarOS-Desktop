@@ -14,6 +14,7 @@ import type {
   ChatHookArmHandoffEvent,
   ChatHookCompactSessionEvent,
   ChatHookProvideGuidanceEvent,
+  ChatHookResolveConfirmationEvent,
   ChatHookResolveHandoffEvent,
   ChatHookSendTaskEvent,
   ChatMessage,
@@ -300,6 +301,22 @@ export function useChatGatewayBridges({
     })
   })
 
+  /**
+   * hook resolve_confirmation：主进程 headless 放行确认后,让目标会话重新进入 streaming 态。
+   * UI 点按钮走 useChatExecutionResolveConfirmation 会自己 prepare+markStreaming;hook 批准
+   * 绕过 renderer,不补这一步则批准后的恢复流(tool-result+后续回答)被当迟到输入丢弃、
+   * 不落 state store（archive 完整但 UI/transcript 冻结在确认点）。与 send_task 桥同款 re-prime。
+   */
+  const handleHookResolveConfirmation = useMemoizedFn(
+    (event: ChatHookResolveConfirmationEvent): void => {
+      const sessionId = event.sessionId.trim()
+      if (!sessionId) return
+      const streamScopeId = getChatStreamScopeId(sessionId)
+      prepareSessionStreamStart(sessionId, { htmlArtifactProtocolEnabled: false })
+      markSessionStreaming(streamScopeId, true)
+    }
+  )
+
   /** hook arm_handoff：绕过降级判定直接布防转交建议卡（测试驱动，走正常批准/拒绝链路）。 */
   const handleHookArmHandoff = useMemoizedFn((event: ChatHookArmHandoffEvent): void => {
     const sessionId = event.sessionId.trim()
@@ -345,10 +362,20 @@ export function useChatGatewayBridges({
     const unsubscribeCompact = rendererIpc.chat.onHookCompactSession(handleHookCompactSession)
     const unsubscribeArm = rendererIpc.chat.onHookArmHandoff(handleHookArmHandoff)
     const unsubscribeResolve = rendererIpc.chat.onHookResolveHandoff(handleHookResolveHandoff)
+    const unsubscribeConfirm = rendererIpc.chat.onHookResolveConfirmation(
+      handleHookResolveConfirmation
+    )
     return () => {
       unsubscribeCompact()
       unsubscribeArm()
       unsubscribeResolve()
+      unsubscribeConfirm()
     }
-  }, [handleHookCompactSession, handleHookArmHandoff, handleHookResolveHandoff, isDiskSessionHydrated])
+  }, [
+    handleHookCompactSession,
+    handleHookArmHandoff,
+    handleHookResolveHandoff,
+    handleHookResolveConfirmation,
+    isDiskSessionHydrated,
+  ])
 }

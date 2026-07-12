@@ -563,8 +563,19 @@ function createVelarHookCommandGateway(
           message: toOptional(normalizeHookText(entry.message)),
           values: entry.values,
         }))
+      const sessionId = command.sessionId.trim()
+      // 先让 renderer 重进 streaming 态,再放行 resume:UI 点按钮会自己 re-prime,hook 批准
+      // 绕过 renderer,不补则批准后的恢复流被当迟到输入丢弃、不落 state store（见桥注释）。
+      // 仅批准需要(拒绝会终止/非终止跳过,不产生后续恢复流)。fire-and-forget:re-prime 在
+      // 恢复流的模型输出之前(有模型延迟)几乎必然先落地;waitBridgeReady 保事件不早于订阅。
+      if (command.approved) {
+        const { window } = await resolveAndFocusHookWindow(sessionId, { waitBridgeReady: true })
+        typedIpc.renderer.send(window.webContents, IpcChannel.Chat_HookResolveConfirmation, {
+          sessionId,
+        })
+      }
       await chatService.handleResolveConfirmation({
-        sessionId: command.sessionId.trim(),
+        sessionId,
         approved: command.approved,
         rejectionMessage: toOptional(normalizeHookText(command.rejectionMessage)),
         userActionCardResults: userActionCardResults.length ? userActionCardResults : undefined,

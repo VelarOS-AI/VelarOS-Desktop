@@ -209,6 +209,7 @@ export const rendererIpc = {
     hookBridgeReady: () => invokeIpc(IpcChannel.Chat_HookBridgeReady),
     onHookProvideGuidance: (listener) => onIpc(IpcChannel.Chat_HookProvideGuidance, listener),
     onHookCompactSession: (listener) => onIpc(IpcChannel.Chat_HookCompactSession, listener),
+    onHookResolveConfirmation: (listener) => onIpc(IpcChannel.Chat_HookResolveConfirmation, listener),
     onHookArmHandoff: (listener) => onIpc(IpcChannel.Chat_HookArmHandoff, listener),
     onHookResolveHandoff: (listener) => onIpc(IpcChannel.Chat_HookResolveHandoff, listener),
     getChatStreamSnapshots: (request?) => invokeIpc(IpcChannel.Chat_GetStreamSnapshots, request),
@@ -410,6 +411,10 @@ export const rendererIpc = {
     onWorkbenchTerminalOutput: (listener) => onIpc(IpcChannel.Workbench_TerminalOutput, listener),
     onWorkbenchProjectAiIndexStatusChanged: (listener) =>
       onIpc(IpcChannel.Workbench_ProjectAiIndexStatusChanged, listener),
+    onWorkbenchEditorCommand: (listener) =>
+      onIpc(IpcChannel.Workbench_EditorCommand, listener),
+    acknowledgeWorkbenchEditorCommand: (result) =>
+      invokeIpc(IpcChannel.Workbench_AcknowledgeEditorCommand, result),
     indexWorkbenchProject: (request) => invokeIpc(IpcChannel.Workbench_IndexProject, request),
     startWorkbenchProjectAiIndex: (request) =>
       invokeIpc(IpcChannel.Workbench_StartProjectAiIndex, request),
@@ -538,6 +543,7 @@ export const rendererIpc = {
         sessionId,
         branch,
         create: options?.create,
+        startPoint: options?.startPoint,
         locale,
       }),
     generateWorkspaceGitCommitMessage: (sessionId, locale?, paths?) =>

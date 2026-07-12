@@ -26,6 +26,7 @@ export enum IpcChannel {
   Chat_HookBridgeReady = 'chat:hook-bridge-ready',
   Chat_HookProvideGuidance = 'chat:hook-provide-guidance',
   Chat_HookCompactSession = 'chat:hook-compact-session',
+  Chat_HookResolveConfirmation = 'chat:hook-resolve-confirmation',
   Chat_HookArmHandoff = 'chat:hook-arm-handoff',
   Chat_HookResolveHandoff = 'chat:hook-resolve-handoff',
   Chat_Abort = 'chat:abort',
@@ -202,6 +203,8 @@ export enum IpcChannel {
   Workbench_ListLanguageGrammars = 'workbench:list-language-grammars',
   Workbench_InstallLanguageGrammar = 'workbench:install-language-grammar',
   Workbench_LanguageGrammarsChanged = 'workbench:language-grammars-changed',
+  Workbench_EditorCommand = 'workbench:editor-command',
+  Workbench_AcknowledgeEditorCommand = 'workbench:acknowledge-editor-command',
 
   // Models
   Model_ListProviderModels = 'model:list-provider-models',

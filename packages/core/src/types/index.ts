@@ -1323,6 +1323,16 @@ export interface ChatHookCompactSessionEvent {
   sessionId: string
 }
 
+/**
+ * hook resolve_confirmation：主进程 headless 放行确认后,通知 renderer 对目标会话重新进入
+ * streaming 态(prepareSessionStreamStart + markSessionStreaming)。UI 点按钮走
+ * useChatExecutionResolveConfirmation 会自己 re-prime;hook 批准绕过 renderer,不补这一步
+ * 则恢复流(tool-result+后续回答)会被当迟到输入丢弃、不落 state store。
+ */
+export interface ChatHookResolveConfirmationEvent {
+  sessionId: string
+}
+
 /** hook arm_handoff：绕过降级判定，直接给目标会话布防转交建议卡（测试驱动）。 */
 export interface ChatHookArmHandoffEvent {
   sessionId: string

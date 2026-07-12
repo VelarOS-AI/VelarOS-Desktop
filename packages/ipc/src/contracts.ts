@@ -38,6 +38,7 @@ import type {
   ChatHookArmHandoffEvent,
   ChatHookCompactSessionEvent,
   ChatHookProvideGuidanceEvent,
+  ChatHookResolveConfirmationEvent,
   ChatHookResolveHandoffEvent,
   ChatHookSendTaskEvent,
   ChatLoadOlderMessagesRequest,
@@ -215,6 +216,8 @@ import type {
   WorkbenchCreateEntryRequest,
   WorkbenchDeleteEntryRequest,
   WorkbenchDeleteEntryResult,
+  WorkbenchEditorCommandEvent,
+  WorkbenchEditorCommandResult,
   WorkbenchEntryMutationResult,
   WorkbenchGetCodeGraphRequest,
   WorkbenchGetCodeGraphResult,
@@ -683,6 +686,10 @@ export type IpcRequestContracts = {
     WorkbenchDeleteEntryRequest,
     Result<WorkbenchDeleteEntryResult>
   >
+  [IpcChannel.Workbench_AcknowledgeEditorCommand]: IpcRequestContract<
+    WorkbenchEditorCommandResult,
+    Result<void>
+  >
   [IpcChannel.Workbench_RestoreDeletedEntry]: IpcRequestContract<
     WorkbenchRestoreDeletedEntryRequest,
     Result<WorkbenchRestoreDeletedEntryResult>
@@ -1049,6 +1056,7 @@ export type IpcEventContracts = {
   [IpcChannel.Chat_HookSendTask]: IpcEventContract<ChatHookSendTaskEvent>
   [IpcChannel.Chat_HookProvideGuidance]: IpcEventContract<ChatHookProvideGuidanceEvent>
   [IpcChannel.Chat_HookCompactSession]: IpcEventContract<ChatHookCompactSessionEvent>
+  [IpcChannel.Chat_HookResolveConfirmation]: IpcEventContract<ChatHookResolveConfirmationEvent>
   [IpcChannel.Chat_HookArmHandoff]: IpcEventContract<ChatHookArmHandoffEvent>
   [IpcChannel.Chat_HookResolveHandoff]: IpcEventContract<ChatHookResolveHandoffEvent>
   [IpcChannel.Chat_WorkspaceCrewDebugSnapshotChanged]: IpcEventContract<ChatWorkspaceCrewDebugSnapshotChangedEvent>
@@ -1058,6 +1066,7 @@ export type IpcEventContracts = {
   [IpcChannel.Workbench_RunCommandOutput]: IpcEventContract<WorkbenchRunCommandOutputEvent>
   [IpcChannel.Workbench_TerminalOutput]: IpcEventContract<WorkbenchTerminalOutputEvent>
   [IpcChannel.Workbench_ProjectAiIndexStatusChanged]: IpcEventContract<WorkbenchProjectAiIndexStatusChangedEvent>
+  [IpcChannel.Workbench_EditorCommand]: IpcEventContract<WorkbenchEditorCommandEvent>
   [IpcChannel.System_BrowserSiteChanged]: IpcEventContract<SystemBrowserSiteChangedEvent>
   [IpcChannel.System_WorkspaceRootsChanged]: IpcEventContract<SystemWorkspaceRootsChangedEvent>
   [IpcChannel.System_WorkspaceFilesChanged]: IpcEventContract<SystemWorkspaceFilesChangedEvent>
