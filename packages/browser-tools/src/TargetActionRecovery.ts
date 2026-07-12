@@ -28,9 +28,9 @@ interface TargetActionEffectRecovery {
 /**
  * selector 未命中时，尝试通过截图标注或 bounds 查询做坐标点击恢复。
  *
- * 镜像警示：agent-runtime/src/tools/BrowserTargetActionRecovery.ts 是增强层同构实现
- * (Executor 事后增强，本函数失败后它会再兜一轮)。两边行为已漂移过一次(covered 短路/
- * 异常降级/abort 检查单边)——改本文件恢复逻辑时必须同步核对那份。
+ * 坐标恢复的全仓唯一实现(战役四:增强层第二份同构恢复已删,那边只剩 blocker/effect
+ * 纯注解)。历史教训:双份曾双向漂移(covered 短路/异常降级/abort 检查各修一边)——
+ * 别再在别处复制本逻辑。
  */
 export async function performTargetActionWithRecovery(
   action: BrowserTargetActionOptions,

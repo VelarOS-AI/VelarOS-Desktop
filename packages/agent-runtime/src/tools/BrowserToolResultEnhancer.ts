@@ -19,7 +19,7 @@ import { buildBrowserScreenshotOptions } from '@velaros/core/utils/BrowserScreen
 
 import {
   isTargetActionResult,
-  recoverBrowserTargetActionMiss,
+  annotateBrowserTargetActionMiss,
 } from './BrowserTargetActionRecovery'
 import type { ToolExecutionPolicyContext } from './ExecutionPolicy'
 import type { PendingTool, ToolExecutorEvents, ToolResult } from './Executor'
@@ -200,10 +200,8 @@ class BrowserToolResultEnhancer {
     const targetActionArgs = readBrowserTargetActionArgs(tool)
     if (!targetActionArgs || !isTargetActionResult(output)) return output
 
-    if (!output.matched && !this.ctx.browser.isActive()) return output
-
-    const recovered = await recoverBrowserTargetActionMiss({
-      ctx: this.ctx,
+    // 纯注解(blocker/effect 指引);坐标恢复唯一实现在 browser-tools 工具内层,已先跑过。
+    const recovered = annotateBrowserTargetActionMiss({
       args: targetActionArgs,
       result: output,
     })
