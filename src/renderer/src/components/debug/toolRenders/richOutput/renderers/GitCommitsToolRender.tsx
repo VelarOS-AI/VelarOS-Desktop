@@ -49,7 +49,7 @@ export const GitCommitsToolRender = memo(function GitCommitsToolRender({
       title={t('chat.richGitTitle')}
       badge={formatCount(count, commits.length)}
       toolBlock={block}
-      tone={block.isRunning ? 'running' : 'neutral'}
+      tone={block.isRunning ? 'running' : 'success'}
       compact={compact}
     >
       {block.isRunning ? (

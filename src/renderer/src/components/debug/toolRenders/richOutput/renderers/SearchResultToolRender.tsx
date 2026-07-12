@@ -62,7 +62,7 @@ export const SearchResultToolRender = memo(function SearchResultToolRender({
       subtitle={query}
       badge={formatCount(count, results.length)}
       toolBlock={block}
-      tone={block.isRunning ? 'running' : 'neutral'}
+      tone={block.isRunning ? 'running' : 'success'}
       compact={compact}
     >
       {block.isRunning ? (

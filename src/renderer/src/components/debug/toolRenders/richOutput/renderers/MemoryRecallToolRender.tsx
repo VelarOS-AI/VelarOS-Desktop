@@ -68,7 +68,7 @@ export const MemoryRecallToolRender = memo(function MemoryRecallToolRender({
       subtitle={subtitle}
       badge={formatCount(count, memories.length)}
       toolBlock={block}
-      tone={block.isRunning ? 'running' : 'neutral'}
+      tone={block.isRunning ? 'running' : 'success'}
       compact={compact}
     >
       {block.isRunning ? (

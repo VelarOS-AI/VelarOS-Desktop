@@ -97,7 +97,7 @@ export const ArtifactToolRender = memo(function ArtifactToolRender({
       subtitle={subtitle || title}
       badge={artifactType}
       toolBlock={block}
-      tone={block.isRunning ? 'running' : 'neutral'}
+      tone={block.isRunning ? 'running' : 'success'}
       compact={compact}
       actions={
         optionalWhen(path, ((

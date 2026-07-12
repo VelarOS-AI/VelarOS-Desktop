@@ -17,6 +17,17 @@
   border-color: var(--border);
 }
 
+/* 完成态状态样式:与紧凑行的 tone 背景保持一致(velar-compact-tool-row-success/warning/error)。 */
+.success {
+  border-color: color-mix(in srgb, var(--status-green) 16%, transparent);
+  background: color-mix(in srgb, var(--status-green-soft) 42%, var(--background));
+}
+
+.warning {
+  border-color: color-mix(in srgb, var(--status-amber) 16%, transparent);
+  background: color-mix(in srgb, var(--status-amber-soft) 42%, var(--background));
+}
+
 .error {
   border-color: color-mix(in srgb, var(--status-red) 18%, transparent);
   background: color-mix(in srgb, var(--status-red-soft) 78%, var(--background));

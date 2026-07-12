@@ -11,7 +11,7 @@ import styles from '@/styles/components/debug/toolRenders/richOutput/RichOutputT
 
 const cx = StyleUtils.bindCx(styles)
 
-export type RichCardCollapsibleTone = 'neutral' | 'running' | 'error'
+export type RichCardCollapsibleTone = 'neutral' | 'running' | 'success' | 'warning' | 'error'
 
 export interface RichCardCollapsibleShellProps {
   rootRef: React.RefCallback<HTMLDivElement> | React.RefObject<Nullable<HTMLDivElement>>

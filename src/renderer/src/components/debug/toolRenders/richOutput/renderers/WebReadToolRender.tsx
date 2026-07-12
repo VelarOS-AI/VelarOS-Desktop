@@ -73,7 +73,7 @@ export const WebReadToolRender = memo(function WebReadToolRender({
       subtitle={title}
       badge={badge}
       toolBlock={block}
-      tone={block.isRunning ? 'running' : hasToolError ? 'error' : 'neutral'}
+      tone={block.isRunning ? 'running' : hasToolError ? 'error' : 'success'}
       compact={compact}
       actions={
         optionalWhen(url, ((
