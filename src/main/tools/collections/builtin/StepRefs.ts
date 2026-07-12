@@ -168,10 +168,32 @@ function completeSingleStep<T extends UserStep>(
   }
 
   const currentStep = steps[index]!
+  // 宽容铁律:complete_step 指向「本引擎语义下已解决」的步骤(如 goals 的 skipped、
+  // plans 的 failed)= 模型在说"这步已收尾",幂等 no-op 保留原状态,不作为错误——
+  // steps 与 complete_step 允许同传,steps 先落后引用步常已是 skipped(真机 F5 五连拒实证)。
+  if (options.resolvedStatuses.includes(currentStep.status) && currentStep.status !== 'completed') {
+    const nextSteps = steps.map((step) => ({ ...step }))
+    let promotedStep: Nullable<T> = null
+    if (!nextSteps.some((step) => step.status === 'in_progress')) {
+      const promotedIndex = findPromotableStepIndex(nextSteps, index, options)
+      if (promotedIndex >= 0) {
+        promotedStep = { ...nextSteps[promotedIndex]!, status: 'in_progress' as const }
+        nextSteps[promotedIndex] = promotedStep
+      }
+    }
+    return {
+      steps: nextSteps,
+      completedStep: nextSteps[index]!,
+      completedSteps: [],
+      promotedStep,
+      allStepsResolved: allResolved(nextSteps, options),
+    }
+  }
   if (!isCompletableStepStatus(currentStep.status)) {
+    // 未解决且不可收尾(如 goals 的 failed):给出出路而不是死胡同。
     throw new AppError(
       'VALIDATION',
-      `Step "${currentStep.step}" is ${currentStep.status}; complete_step requires pending, in_progress, or completed.`
+      `Step "${currentStep.step}" is ${currentStep.status}; 若该步已解决,在 steps 里把它改成 completed/skipped 再提交;complete_step 只收尾 pending/in_progress/completed 的步骤。`
     )
   }
 

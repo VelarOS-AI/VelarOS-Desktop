@@ -125,3 +125,32 @@ describe('共享步骤引擎:已解决状态集按侧保留', () => {
     expect(result.allStepsResolved).toBe(false)
   })
 })
+
+describe('complete_step 指向已解决步骤:幂等 no-op(真机 F5 五连拒回归锁)', () => {
+  test('goals:skipped 步被 complete_step 引用 → 保留 skipped 不报错,照常晋升下一 pending', () => {
+    const steps: GoalStep[] = [
+      { step: 'A', status: 'completed' },
+      { step: 'B', status: 'skipped' },
+      { step: 'C', status: 'pending' },
+    ]
+    const result = completeGoalStep(steps, 2)
+    expect(result.steps[1]!.status).toBe('skipped')
+    expect(result.completedStep?.step).toBe('B')
+    expect(result.promotedStep?.step).toBe('C')
+  })
+
+  test('goals:failed 步不可静默收尾,错误给出改 steps 的出路', () => {
+    const steps: GoalStep[] = [{ step: 'A', status: 'failed' }]
+    expect(() => completeGoalStep(steps, 1)).toThrow(/steps 里把它改成/)
+  })
+
+  test('plans:failed 属已解决 → complete_step 引用时保留 failed 幂等通过', () => {
+    const steps: UserPlanStep[] = [
+      { step: 'A', status: 'failed' },
+      { step: 'B', status: 'pending' },
+    ]
+    const result = completePlanSteps(steps, 1)
+    expect(result.plan[0]!.status).toBe('failed')
+    expect(result.promotedStep?.step).toBe('B')
+  })
+})
