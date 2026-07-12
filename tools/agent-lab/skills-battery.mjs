@@ -7,7 +7,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { finalText } from './analyze.mjs'
-import { command, waitForTranscript, waitIdle } from './client.mjs'
+import { command, ensureBridgeAlive, waitForTranscript, waitIdle } from './client.mjs'
 
 const PROJ = join(homedir(), 'VelarLab', 'coverage2-proj')
 const RUN_DIR = join(dirname(fileURLToPath(import.meta.url)), 'runs', `skills-battery-${Date.now()}`)
@@ -89,6 +89,7 @@ async function inspect(sessionId, kase) {
 }
 
 async function main() {
+  await ensureBridgeAlive()
   mkdirSync(RUN_DIR, { recursive: true })
   const records = []
   for (const kase of Cases) {

@@ -120,6 +120,29 @@ export async function waitForTranscript(
 }
 
 /**
+ * 桥活性前置探针:发一条极小任务,确认 renderer 真在消费 hook send(会话落地)。
+ *
+ * 背景坑:编辑 chat runtime hook 触发 HMR 后,hook 桥监听会静默断掉——main 侧命令照常
+ * accepted/completed,renderer 却不处理,所有会话 sessionFound:false,整轮电池白烧。
+ * 电池开跑前调用本探针可立刻发现;恢复法=touch src/renderer/index.html 触发 vite 整页重载。
+ */
+export async function ensureBridgeAlive({ timeoutMs = 45_000 } = {}) {
+  const sid = `bridge-probe-${Date.now()}`
+  const sent = await command({ kind: 'send_task', sessionId: sid, message: '回一个字:好' })
+  if (!sent?.ok) throw new Error(`bridge probe send 被拒: ${JSON.stringify(sent?.error)}`)
+  const deadline = Date.now() + timeoutMs
+  while (Date.now() < deadline) {
+    const res = await command({ kind: 'get_transcript', sessionId: sid, limit: 2 }).catch(() => null)
+    if (res?.data?.sessionFound) return true
+    await sleep(2_000)
+  }
+  throw new Error(
+    'hook 桥疑似断开(send accepted 但会话从未落地)。多为 renderer HMR 杀桥——' +
+      '恢复:touch src/renderer/index.html 触发整页重载后重试。'
+  )
+}
+
+/**
  * 长轮询等目标会话空闲/待确认/待输入；auto-approve 时自动放行工具确认，直到真正空闲或超时。
  *
  * 竞态防护（关键）：send/start 之后内核短暂 running=false（agent 还没起跑），此时不能误判空闲。

@@ -6,7 +6,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { finalText } from './analyze.mjs'
-import { command, waitForTranscript, waitIdle } from './client.mjs'
+import { command, ensureBridgeAlive, waitForTranscript, waitIdle } from './client.mjs'
 
 const RUN_DIR = join(dirname(fileURLToPath(import.meta.url)), 'runs', `browser-perf-${Date.now()}`)
 
@@ -66,6 +66,7 @@ async function inspect(sessionId, kase) {
 }
 
 async function main() {
+  await ensureBridgeAlive()
   mkdirSync(RUN_DIR, { recursive: true })
   const records = []
   for (const kase of Cases) {
