@@ -231,3 +231,39 @@ describe('renderTurnContextBlock', () => {
     expect(first).toContain('ws_read')
   })
 })
+
+describe('ProjectRootsSource(开局静态注入,anchors-only)', () => {
+  const makeSource = (roots: Array<{ path: string; active: boolean; exists?: boolean }>) =>
+    // 动态 import 避免顶部 import 列表 churn;bun 支持顶层 require 风格
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    require('../../../src/main/chat/turncontext/ProjectRootsSource').createProjectRootsSource({
+      hasActiveProjectRoot: () => roots.some((r) => r.active),
+      listRoots: () =>
+        roots.map((r) => ({
+          path: r.path,
+          active: r.active,
+          exists: r.exists ?? true,
+          removable: true,
+          source: 'user',
+        })),
+    })
+
+  test('活跃根 + 其他根进 anchors,文案含"无需再调用 workspace_roots"', () => {
+    const source = makeSource([
+      { path: '/proj/a', active: true },
+      { path: '/proj/b', active: false },
+    ])
+    const peek = source.peekCached({ sessionId: 's1', afterSeq: 0, generation: 'g' })
+    expect(peek.deltas).toEqual([])
+    expect(peek.anchors.length).toBe(2)
+    expect(peek.anchors[0].text).toContain('/proj/a')
+    expect(peek.anchors[0].text).toContain('无需再调用 workspace_roots')
+    expect(peek.anchors[1].text).toContain('/proj/b')
+  })
+
+  test('无活跃项目根 → 零 anchors(system/browser 会话不受污染)', () => {
+    const source = makeSource([{ path: '/proj/a', active: false }])
+    const peek = source.peekCached({ sessionId: 's1', afterSeq: 0, generation: 'g' })
+    expect(peek.anchors).toEqual([])
+  })
+})

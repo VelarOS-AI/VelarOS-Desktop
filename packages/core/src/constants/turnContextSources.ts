@@ -11,6 +11,7 @@ export const TurnContextSourcesBySpace: Record<WorkspaceSpaceKind, readonly Turn
     'workspace.editor-focus',
     'workspace.editor-selection',
     'workspace.filesystem-touches',
+    'workspace.project-roots',
     'task.lifecycle',
   ],
   [WorkspaceSpaceKind.Browser]: ['browser.manual-activity', 'browser.current-page', 'task.lifecycle'],

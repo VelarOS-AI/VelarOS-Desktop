@@ -29,6 +29,7 @@ import { PureChatExecutionService } from '../chat/PureChatExecutionService'
 import { ChatService } from '../chat/Service'
 import { SessionSearchService } from '../chat/SessionSearchService'
 import { createBrowserCurrentPageSource } from '../chat/turncontext/BrowserCurrentPageSource'
+import { createProjectRootsSource } from '../chat/turncontext/ProjectRootsSource'
 import { ChatTurnContextFanIn } from '../chat/turncontext/FanIn'
 import { codeIntelligenceService } from '../codeIntelligence/Runtime'
 import { ConfigService } from '../config/Service'
@@ -222,6 +223,13 @@ class MainComposition {
     }
     turnContextFanIn.register(executionRuntime.backgroundJobManager.createTurnContextSource())
     turnContextFanIn.register(executionRuntime.browserRuntime.createUserActivityTurnContextSource())
+    turnContextFanIn.register(
+      createProjectRootsSource({
+        hasActiveProjectRoot: (sessionId) =>
+          workspaceRuntime.workspaceRootService.hasActiveProjectRoot(sessionId),
+        listRoots: (sessionId) => workspaceRuntime.workspaceRootService.listRoots(sessionId),
+      })
+    )
     turnContextFanIn.register(
       createBrowserCurrentPageSource({
         isBrowserModeActive: (sessionId) =>

@@ -11,6 +11,7 @@ export type TurnContextSourceId =
   | 'workspace.editor-focus'
   | 'workspace.editor-selection'
   | 'workspace.filesystem-touches'
+  | 'workspace.project-roots'
   | 'task.lifecycle'
   | 'browser.manual-activity'
   | 'browser.current-page'
