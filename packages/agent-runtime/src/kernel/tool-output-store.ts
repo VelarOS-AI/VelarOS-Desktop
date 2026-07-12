@@ -1,3 +1,4 @@
+import { buildContextRefEnvelope, type ContextRefEnvelope } from '../agent/context/contextRefEnvelope'
 import { AppError } from '@velaros/core/error'
 
 import type {
@@ -6,27 +7,9 @@ import type {
 } from '../agent/context/ContextPayloadStore'
 import { ToolResultCanonicalizer } from '../agent/context/ToolResultCanonicalizer'
 
-export interface KernelToolOutputProjection {
-  __kernelRef: 'tool-output'
-  outputId: string
-  payloadRef?: string
-  hash?: string
-  toolCallId: string
-  toolName: string
-  chars: number
-  preview: string
-  sameAsToolCallId?: string
-  retrieval?: KernelToolOutputRetrievalHint
-}
-
-export interface KernelToolOutputRetrievalHint {
-  tool: 'recall_context'
-  args: {
-    ref: string
-    refKind: 'payload-ref'
-    reason: string
-  }
-}
+// B3:kernel 页出桩统一为 ContextRefEnvelope(唯一持久化桩;旧 __kernelRef 归档由
+// isFoldStubText/normalizeLegacyFoldStub 永久只读兼容)。outputId/hash 归 meta。
+export type KernelToolOutputProjection = ContextRefEnvelope
 
 export interface KernelStoredToolOutput {
   outputId: string
@@ -144,17 +127,6 @@ function serializeOutput(output: unknown): string {
   }
 }
 
-function createPayloadRetrievalHint(payloadRef: string, toolName: string): KernelToolOutputRetrievalHint {
-  return {
-    tool: 'recall_context',
-    args: {
-      ref: payloadRef,
-      refKind: 'payload-ref',
-      reason: `need full ${toolName} tool output`,
-    },
-  }
-}
-
 export class InMemoryKernelToolOutputStore implements KernelToolOutputStore {
   private readonly outputs = new Map<string, KernelStoredToolOutput>()
   private readonly projectionChars: number
@@ -186,15 +158,25 @@ export class InMemoryKernelToolOutputStore implements KernelToolOutputStore {
     }
     this.outputs.set(outputId, stored)
 
+    // InMemory 店无 payload 落盘:retrieval 走 toolCallId 的 tool-payload 通道
+    // (显式 refKind——outputId 形如 session:tool-output:1 会被前缀推断误判,只进 meta)。
+    const preview = projectSerializedPreview(serialized, this.projectionChars)
     return {
-      output: {
-        __kernelRef: 'tool-output',
-        outputId,
+      output: buildContextRefEnvelope({
+        __contextRef: 'tool-output',
+        ref: input.toolCallId,
         toolCallId: input.toolCallId,
         toolName: input.toolName,
-        chars: serialized.length,
-        preview: projectSerializedPreview(serialized, this.projectionChars),
-      } satisfies KernelToolOutputProjection,
+        excerpt: preview,
+        excerptKind: 'head',
+        excerptTruncated: serialized.length > preview.length,
+        originalLength: serialized.length,
+        retrieval: {
+          tool: 'recall_context',
+          args: { ref: input.toolCallId, refKind: 'tool-payload', reason: 'need full tool output' },
+        },
+        meta: { outputId },
+      }),
       stored,
     }
   }
@@ -248,20 +230,31 @@ export class ContextPayloadKernelToolOutputStore implements KernelToolOutputStor
     })
 
     const payloadRef = stored.payloadRef ?? stored.outputId
-    const projection: KernelToolOutputProjection = {
-      __kernelRef: 'tool-output',
-      outputId: stored.outputId,
-      payloadRef: stored.payloadRef,
-      hash: stored.hash,
+    const preview = projectSerializedPreview(serialized, this.projectionChars)
+    const projection = buildContextRefEnvelope({
+      __contextRef: 'tool-output',
+      ref: payloadRef,
       toolCallId: input.toolCallId,
       toolName: input.toolName,
-      chars: stored.chars,
-      preview: projectSerializedPreview(serialized, this.projectionChars),
-      retrieval: createPayloadRetrievalHint(payloadRef, input.toolName),
-    }
-    if (stored.sameAsToolCallId) {
-      projection.sameAsToolCallId = stored.sameAsToolCallId
-    }
+      payloadRef: stored.payloadRef,
+      payloadHash: stored.hash,
+      excerpt: preview,
+      excerptKind: 'head',
+      excerptTruncated: stored.chars > preview.length,
+      originalLength: stored.chars,
+      retrieval: {
+        tool: 'recall_context',
+        args: {
+          ref: payloadRef,
+          refKind: 'payload-ref',
+          reason: `need full ${input.toolName} output`,
+        },
+      },
+      meta: {
+        outputId: stored.outputId,
+        ...(stored.sameAsToolCallId ? { sameAsToolCallId: stored.sameAsToolCallId } : {}),
+      },
+    })
 
     return {
       output: projection,

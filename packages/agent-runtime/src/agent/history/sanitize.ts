@@ -1018,20 +1018,34 @@ function compactToolResultOutputValue(value: string): string {
 }
 
 function buildHistoryBudgetToolResultSummary(reference: ToolResultReference): string {
+  // B3:有 toolCallId 即升级统一信封;没有则保留旧 __truncated 形
+  // (旧键嗅探永久兜底——core toolResultSerialization 也独立生产该键)。
+  if (reference.toolCallId) {
+    return JSON.stringify(
+      buildContextRefEnvelope({
+        __contextRef: 'history-budget-truncated',
+        ref: reference.toolCallId,
+        toolCallId: reference.toolCallId,
+        toolName: reference.toolName ?? undefined,
+        excerpt: reference.value.slice(0, 200),
+        excerptKind: 'head',
+        excerptTruncated: true,
+        originalLength: reference.value.length,
+        retrieval: {
+          tool: 'recall_context',
+          args: {
+            ref: reference.toolCallId,
+            refKind: 'tool-payload',
+            reason: 'need full historical tool result',
+            maxChars: 8_000,
+          },
+        },
+      })
+    )
+  }
   return JSON.stringify({
     __truncated: true,
     originalLength: reference.value.length,
-    // 死桩复活:即使没有 ctx-payload ref,toolCallId 仍可走 recall 的 tool-payload 通道
-    // (检索索引按 toolCallId 建有 payload 条目)。此前该桩无任何召回路径(审计)。
-    ...(reference.toolCallId
-      ? {
-          toolCallId: reference.toolCallId,
-          retrieval: {
-            tool: 'recall_context',
-            args: { ref: reference.toolCallId },
-          },
-        }
-      : {}),
   })
 }
 

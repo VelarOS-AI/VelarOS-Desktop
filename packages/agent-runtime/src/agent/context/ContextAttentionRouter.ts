@@ -301,27 +301,33 @@ function rewriteLongMessageWithSummary(
 
   return {
     ...message,
-    content: JSON.stringify({
-      __contextSummary: 'attention-grounded-summary',
-      blockId: plan.blockId,
-      reason: plan.reason,
-      source: {
-        messageIndex: plan.messageIndex,
-        role: message.role,
-      },
-      facts: buildGroundedFacts(text, plan.query),
-      excerpt: summarizeText(text),
-      omittedChars: Math.max(0, text.length - ContextAttentionInlineExcerptChars),
-      recall: {
-        tool: 'recall_context',
-        args: {
-          ref: plan.blockId,
-          refKind: 'context-handle',
-          reason: 'need full summarized conversation turn',
-          maxChars: 8_000,
+    // B3:判别键统一为 __contextRef(旧键 __contextSummary 由 isFoldStubText 永久兼容识别);
+    // ref 保持 blockId(回学归因 blockIdsByRecallRef 依赖它,红旗项)。
+    content: JSON.stringify(
+      buildContextRefEnvelope({
+        __contextRef: 'attention-grounded-summary',
+        ref: plan.blockId,
+        reason: plan.reason,
+        excerpt: summarizeText(text),
+        excerptKind: 'facts',
+        excerptTruncated: text.length > ContextAttentionInlineExcerptChars,
+        originalLength: text.length,
+        retrieval: {
+          tool: 'recall_context',
+          args: {
+            ref: plan.blockId,
+            refKind: 'context-handle',
+            reason: 'need full summarized conversation turn',
+            maxChars: 8_000,
+          },
         },
-      },
-    }),
+        meta: {
+          blockId: plan.blockId,
+          source: { messageIndex: plan.messageIndex, role: message.role },
+          facts: buildGroundedFacts(text, plan.query),
+        },
+      })
+    ),
   } as ModelMessage
 }
 

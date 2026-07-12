@@ -344,7 +344,15 @@ function readStringField(record: Record<string, unknown>, key: string): Nullable
 
 export function isSerializedContextRefCandidateText(value: string): boolean {
   const trimmed = value.trim()
-  if (!trimmed.includes('__contextRef')) return false
+  // B3:计数纳入旧键代际(先决已证:QueryTurn/StreamTurn 对一切显式 allowTools 强插
+  // recall_context,不变量不可能假阳性)。fingerprint.contextRefCount 语义自此变宽。
+  if (
+    !trimmed.includes('__contextRef') &&
+    !trimmed.includes('__kernelRef') &&
+    !trimmed.includes('__truncated') &&
+    !trimmed.includes('__contextSummary')
+  )
+    return false
 
   return trimmed.startsWith('{') || trimmed.startsWith('[')
 }
@@ -369,7 +377,13 @@ function countContextRefs(value: unknown, visited: WeakSet<object> = new WeakSet
   if (isArray(value)) return value.reduce<number>((count, item) => count + countContextRefs(item, visited), 0)
 
   const record = value as Record<string, unknown>
-  const ownRef = Object.prototype.hasOwnProperty.call(record, '__contextRef') ? 1 : 0
+  const ownRef =
+    Object.prototype.hasOwnProperty.call(record, '__contextRef') ||
+    Object.prototype.hasOwnProperty.call(record, '__kernelRef') ||
+    record.__truncated === true ||
+    Object.prototype.hasOwnProperty.call(record, '__contextSummary')
+      ? 1
+      : 0
   return Object.values(record).reduce<number>(
     (count, item) => count + countContextRefs(item, visited),
     ownRef
