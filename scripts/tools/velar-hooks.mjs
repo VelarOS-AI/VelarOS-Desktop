@@ -1,8 +1,10 @@
 #!/usr/bin/env node
 // 用途：通过本机 Velar hooks endpoint 调试对话、工作区成员和运行态。
+import { randomUUID } from 'node:crypto'
+import { readFileSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { basename, extname, join, resolve } from 'node:path'
 
 const DefaultEndpointFile = join(tmpdir(), 'velaros-hooks-endpoint.json')
 const WorkbenchOperations = new Set([
@@ -211,6 +213,44 @@ function buildScopedCommand(kind, flags, message) {
   }
 }
 
+const HookImageMediaTypes = {
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.webp': 'image/webp',
+  '.gif': 'image/gif',
+}
+const HookImageMaxBytes = 5 * 1024 * 1024
+
+/** --image path1,path2 → send_task 的 imageAttachments(base64;等价 composer 贴图)。 */
+function buildSendImageAttachments(flags) {
+  const raw = optionalFlag(flags, 'image')
+  if (!raw) return undefined
+  const paths = raw.split(',').map((item) => item.trim()).filter(Boolean)
+  if (!paths.length) return undefined
+  if (paths.length > 4) throw new Error('--image 一次最多 4 张。')
+  return paths.map((imagePath) => {
+    const resolved = resolve(imagePath)
+    const extension = extname(resolved).toLowerCase()
+    const mediaType = HookImageMediaTypes[extension]
+    if (!mediaType) {
+      throw new Error(`--image 不支持的图片类型 "${extension}"(支持 ${Object.keys(HookImageMediaTypes).join('/')})。`)
+    }
+    const bytes = readFileSync(resolved)
+    if (bytes.byteLength > HookImageMaxBytes) {
+      throw new Error(`--image 文件过大(${Math.round(bytes.byteLength / 1024 / 1024)}MB > 5MB): ${resolved}`)
+    }
+    return {
+      id: `hook-img-${randomUUID()}`,
+      kind: 'image',
+      filename: basename(resolved),
+      mediaType,
+      data: bytes.toString('base64'),
+      size: bytes.byteLength,
+    }
+  })
+}
+
 function postHookCommand(command) {
   return request('/v1/hooks/commands', {
     method: 'POST',
@@ -299,6 +339,7 @@ async function main() {
             folderId: optionalFlag(flags, 'folder'),
             browserSiteUrl: optionalFlag(flags, 'browser-site'),
             config: buildSendConfig(flags),
+            imageAttachments: buildSendImageAttachments(flags),
           }),
         }),
         null,

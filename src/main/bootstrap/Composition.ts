@@ -386,6 +386,11 @@ function createVelarHookCommandGateway(
         waitBridgeReady: true,
       })
 
+      // 图片输入透传:只留合法项(有 base64 数据 + image/ 媒体类型),上限 4 张防滥用。
+      const imageAttachments = (command.imageAttachments ?? [])
+        .filter((item) => !!item?.data?.trim() && item.mediaType?.startsWith('image/'))
+        .slice(0, 4)
+
       typedIpc.renderer.send(window.webContents, IpcChannel.Chat_HookSendTask, {
         sessionId,
         workspaceRoot:
@@ -397,6 +402,7 @@ function createVelarHookCommandGateway(
         message: command.message.trim(),
         timestamp: Date.now(),
         config: toOptional(command.config),
+        imageAttachments: imageAttachments.isEmpty ? undefined : imageAttachments,
       })
       return {
         accepted: true,

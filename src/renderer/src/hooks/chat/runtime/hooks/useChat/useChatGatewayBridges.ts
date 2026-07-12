@@ -199,12 +199,32 @@ export function useChatGatewayBridges({
     const memberId = targetSession.id
     const runId = genRunId()
     const timestamp = event.timestamp || Date.now()
+    // hook 携带的图片输入:装配等价 composer 贴图——attachments 供 UI 气泡展示,
+    // 预构建 serialized 带 imageAttachments 让 serializeMessages 原样透传给模型(image part)。
+    const hookImages = event.imageAttachments ?? []
     const userMessage: ChatMessage = {
       id: event.messageId,
       role: 'user',
       runId,
       turnId: runId,
       blocks: [makeTextBlock(messageText)],
+      ...(hookImages.length
+        ? {
+            attachments: hookImages.map((image) => ({
+              id: image.id,
+              kind: 'image' as const,
+              name: image.filename,
+              mediaType: image.mediaType,
+              size: image.size,
+            })),
+            serialized: {
+              role: 'user' as const,
+              textBlocks: [messageText],
+              toolCalls: [],
+              imageAttachments: hookImages,
+            },
+          }
+        : {}),
       timestamp,
     }
     const nextMessages = targetSession.messages.some((message) => message.id === userMessage.id)

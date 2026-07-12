@@ -99,6 +99,17 @@ export interface VelarHookSendTaskConfig {
   pureChatMode?: boolean
 }
 
+/** hook 发送携带的图片输入;与 SerializedImageAttachment 同构(types 模块不反向依赖 index 聚合,先例同 scheduledTask)。 */
+export interface VelarHookSerializedImageAttachment {
+  id: string
+  kind: 'image'
+  filename: string
+  mediaType: string
+  /** base64(不带 data: 前缀)。 */
+  data: string
+  size: number
+}
+
 export interface VelarHookSendTaskCommand extends VelarHookBaseCommand {
   kind: 'send_task'
   message: string
@@ -112,6 +123,8 @@ export interface VelarHookSendTaskCommand extends VelarHookBaseCommand {
   browserSiteUrl?: string
   /** 本次发送的运行参数覆盖；等价 UI composer 的模型/运行模式/思考力度等选择。 */
   config?: VelarHookSendTaskConfig
+  /** 图片输入（等价 composer 贴图/选图）；renderer 会按 image part 发给模型。 */
+  imageAttachments?: VelarHookSerializedImageAttachment[]
 }
 
 /**

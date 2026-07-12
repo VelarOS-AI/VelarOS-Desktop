@@ -1311,6 +1311,8 @@ export interface ChatHookSendTaskEvent {
   timestamp: number
   /** 外部 hook 指定的发送配置覆盖（模型/运行模式/思考力度等）；省略则用目标上下文默认。 */
   config?: VelarHookSendTaskConfig
+  /** hook 携带的图片输入（等价 composer 贴图/选图）；renderer 装配进 serialized.imageAttachments。 */
+  imageAttachments?: SerializedImageAttachment[]
 }
 
 /** hook provide_guidance：向运行中的会话追加用户引导（renderer 负责入会话+持久化）。 */
