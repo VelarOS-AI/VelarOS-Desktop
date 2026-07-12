@@ -33,10 +33,33 @@ import type {
   ListExportsInput,
 } from './LanguageService'
 
+// 共享脚手架(LanguageService):三份逐行同构拷贝已收敛,语言差异只剩默认扩展名表。
+import {
+  collectSourceFiles,
+  compactStatement,
+  DefaultNavigationMaxDepth as DefaultMaxDepth,
+  hasMatchingExtension as isJsTsFile,
+  lineAt,
+  normalizeExtensionsWithDefault,
+  normalizeSourcePath as normalizePath,
+  readSourceFile,
+  type SourceFileSelection as FileSelection,
+  sourceFileExtension as fileExtension,
+} from './LanguageService'
+
 const DefaultJsTsExtensions = ['ts', 'tsx', 'js', 'jsx', 'mts', 'cts', 'mjs', 'cjs'] as const
-const DefaultMaxDepth = 12
+
+function normalizeExtensions(input?: string[]): string[] {
+  return normalizeExtensionsWithDefault(input, DefaultJsTsExtensions)
+}
+
+function collectJsTsFiles(
+  ctx: LanguageToolContext,
+  input: FileSelection
+): Promise<{ files: string[]; truncated: boolean }> {
+  return collectSourceFiles(ctx, input, DefaultJsTsExtensions)
+}
 const DefaultLimit = 100
-const MaxReadableSourceBytes = 1_000_000
 
 interface KernelSymbol {
   name: string
@@ -88,48 +111,6 @@ interface JsTsExportRecord extends Omit<LanguageExportRecord, 'language'> {
   localName?: string
   source?: string
   reExport: boolean
-}
-
-interface FileSelection {
-  path?: string
-  extensions?: string[]
-  maxDepth?: number
-  maxFiles?: number
-}
-
-interface FileSelectionResult {
-  files: string[]
-  truncated: boolean
-}
-
-function normalizePath(input: string): string {
-  return input.replace(/\\/g, '/').replace(/^\.\//, '')
-}
-
-function normalizeExtension(input: string): string {
-  return input.trim().replace(/^\./, '').toLowerCase()
-}
-
-function normalizeExtensions(input?: string[]): string[] {
-  const source = input && !input.isEmpty ? input : [...DefaultJsTsExtensions]
-  return [...new Set(source.map(normalizeExtension).filter(Boolean))]
-}
-
-function fileExtension(filePath: string): string {
-  return nodePath.posix.extname(normalizePath(filePath)).replace(/^\./, '').toLowerCase()
-}
-
-function isJsTsFile(filePath: string, extensions: string[]): boolean {
-  return extensions.includes(fileExtension(filePath))
-}
-
-function compactStatement(input: string): string {
-  const compact = input.replace(/\s+/g, ' ').trim()
-  return compact.length > 240 ? `${compact.slice(0, 237)}...` : compact
-}
-
-function lineAt(content: string, line: number): string {
-  return content.split(/\r?\n/)[Math.max(0, line - 1)] ?? ''
 }
 
 function scriptKindForPath(path: string): ts.ScriptKind {
@@ -502,38 +483,6 @@ function dedupeSymbols(symbols: JsTsSymbolRecord[]): JsTsSymbolRecord[] {
     }
   }
   return [...byKey.values()]
-}
-
-async function collectJsTsFiles(
-  ctx: LanguageToolContext,
-  input: FileSelection
-): Promise<FileSelectionResult> {
-  const kernel = await ctx.workspace.kernel()
-  const extensions = normalizeExtensions(input.extensions)
-  const selectedPath = optionalWhenLazy(input.path?.trim(), () => normalizePath(input.path!.trim()))
-
-  if (selectedPath && isJsTsFile(selectedPath, extensions)) return { files: [selectedPath], truncated: false }
-
-  const maxFiles = input.maxFiles ?? 2500
-  const entries = await kernel.listFiles({
-    path: selectedPath ?? '.',
-    recursive: true,
-    maxDepth: input.maxDepth ?? DefaultMaxDepth,
-    maxFiles: maxFiles + 1,
-  })
-  const files = entries
-    .filter((entry) => entry.type === 'file' && isJsTsFile(entry.path, extensions))
-    .map((entry) => entry.path)
-    .sort()
-
-  return { files: files.slice(0, maxFiles), truncated: files.length > maxFiles }
-}
-
-async function readSourceFile(ctx: LanguageToolContext, path: string): Promise<Nullable<string>> {
-  const kernel = await ctx.workspace.kernel()
-  const result = await kernel.read({ path, maxBytes: MaxReadableSourceBytes })
-  if (result.snapshot.isBinary || !result.content) return null
-  return result.content
 }
 
 async function collectSymbolRecords(

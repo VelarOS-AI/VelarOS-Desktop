@@ -69,19 +69,15 @@ export const maxDepthSchema = z
     })
   )
 
-export function normalizePath(input: string): string {
-  return input.replace(/\\/g, '/').replace(/^\.\//, '')
-}
+// 第三份拷贝已收敛:实现在 LanguageService(共享脚手架),此处保名 import+re-export
+// (本文件自身也在用,export-from 不入本地作用域)。
+import {
+  normalizeExtension,
+  normalizeSourcePath as normalizePath,
+  sourceFileExtension as pathExtension,
+} from './LanguageService'
 
-export function normalizeExtension(input: string): string {
-  return input.trim().replace(/^\./, '').toLowerCase()
-}
-
-export function pathExtension(input: string): string {
-  const normalized = normalizePath(input)
-  const match = normalized.match(/\.([^.\\/]+)$/)
-  return match?.[1]?.toLowerCase() ?? ''
-}
+export { normalizeExtension, normalizePath, pathExtension }
 
 export function serviceMatchesExtensions(
   service: LanguageNavigationService,

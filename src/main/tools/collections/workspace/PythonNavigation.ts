@@ -22,17 +22,31 @@ import type {
   ListExportsInput,
 } from './LanguageService'
 
-const DefaultPythonExtensions = ['py', 'pyi'] as const
-const DefaultMaxDepth = 12
-const DefaultLimit = 100
-const MaxReadableSourceBytes = 1_000_000
+// 共享脚手架(LanguageService):三份逐行同构拷贝已收敛,语言差异只剩默认扩展名表。
+import {
+  collectSourceFiles,
+  compactStatement,
+  hasMatchingExtension as isPythonFile,
+  lineAt,
+  normalizeExtensionsWithDefault,
+  normalizeSourcePath as normalizePath,
+  readSourceFile,
+  type SourceFileSelection as FileSelection,
+} from './LanguageService'
 
-interface FileSelection {
-  path?: string
-  extensions?: string[]
-  maxDepth?: number
-  maxFiles?: number
+const DefaultPythonExtensions = ['py', 'pyi'] as const
+
+function normalizeExtensions(input?: string[]): string[] {
+  return normalizeExtensionsWithDefault(input, DefaultPythonExtensions)
 }
+
+function collectPythonFiles(
+  ctx: LanguageToolContext,
+  input: FileSelection
+): Promise<{ files: string[]; truncated: boolean }> {
+  return collectSourceFiles(ctx, input, DefaultPythonExtensions)
+}
+const DefaultLimit = 100
 
 interface PythonSyntaxNode {
   name: string
@@ -47,27 +61,6 @@ interface PythonImportGroup {
   importedName: string
 }
 
-function normalizePath(input: string): string {
-  return input.replace(/\\/g, '/').replace(/^\.\//, '')
-}
-
-function normalizeExtension(input: string): string {
-  return input.trim().replace(/^\./, '').toLowerCase()
-}
-
-function normalizeExtensions(input?: string[]): string[] {
-  const source = input && !input.isEmpty ? input : [...DefaultPythonExtensions]
-  return [...new Set(source.map(normalizeExtension).filter(Boolean))]
-}
-
-function fileExtension(filePath: string): string {
-  return nodePath.posix.extname(normalizePath(filePath)).replace(/^\./, '').toLowerCase()
-}
-
-function isPythonFile(filePath: string, extensions: string[]): boolean {
-  return extensions.includes(fileExtension(filePath))
-}
-
 function toLineColumn(content: string, offset: number): { line: number; column: number } {
   const safeOffset = Math.max(0, Math.min(offset, content.length))
   const prefix = content.slice(0, safeOffset)
@@ -76,15 +69,6 @@ function toLineColumn(content: string, offset: number): { line: number; column: 
     line: prefix.split('\n').length,
     column: lastNewline === -1 ? safeOffset + 1 : safeOffset - lastNewline,
   }
-}
-
-function lineAt(content: string, line: number): string {
-  return content.split(/\r?\n/)[Math.max(0, line - 1)] ?? ''
-}
-
-function compactStatement(input: string): string {
-  const compact = input.replace(/\s+/g, ' ').trim()
-  return compact.length > 240 ? `${compact.slice(0, 237)}...` : compact
 }
 
 function parsePythonSource(content: string): PythonSyntaxNode {
@@ -144,38 +128,6 @@ function parseAllNames(content: string): Nullable<Set<string>> {
   }
 
   return !names.isEmpty ? new Set(names) : null
-}
-
-async function collectPythonFiles(
-  ctx: LanguageToolContext,
-  input: FileSelection
-): Promise<{ files: string[]; truncated: boolean }> {
-  const kernel = await ctx.workspace.kernel()
-  const extensions = normalizeExtensions(input.extensions)
-  const selectedPath = optionalWhenLazy(input.path?.trim(), () => normalizePath(input.path!.trim()))
-
-  if (selectedPath && isPythonFile(selectedPath, extensions)) return { files: [selectedPath], truncated: false }
-
-  const maxFiles = input.maxFiles ?? 2500
-  const entries = await kernel.listFiles({
-    path: selectedPath ?? '.',
-    recursive: true,
-    maxDepth: input.maxDepth ?? DefaultMaxDepth,
-    maxFiles: maxFiles + 1,
-  })
-  const files = entries
-    .filter((entry) => entry.type === 'file' && isPythonFile(entry.path, extensions))
-    .map((entry) => entry.path)
-    .sort()
-
-  return { files: files.slice(0, maxFiles), truncated: files.length > maxFiles }
-}
-
-async function readSourceFile(ctx: LanguageToolContext, path: string): Promise<Nullable<string>> {
-  const kernel = await ctx.workspace.kernel()
-  const result = await kernel.read({ path, maxBytes: MaxReadableSourceBytes })
-  if (result.snapshot.isBinary || !result.content) return null
-  return result.content
 }
 
 function parsePythonSymbols(path: string, content: string): LanguageSymbolRecord[] {
