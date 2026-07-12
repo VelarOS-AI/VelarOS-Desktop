@@ -204,6 +204,14 @@ class ChatContextRetrievalService {
     }
 
     recordContextAttentionRecallOutcome(sessionId, { ref: handleId, found: false })
+    // 铁律1:匹配失败必须列出有效项供自纠,并自动把 ref 当 query 兜底搜一轮——
+    // 把"召回失败→模型盲猜重试"的抖动收敛成一次往返。
+    const validHandleSamples = await this.listValidHandleSamples(sessionId)
+    const fallbackSearch = await this.searchConversationHistory({
+      sessionId,
+      query: handleId,
+      maxResults: 3,
+    }).catch(() => null)
     return {
       handleId,
       sessionId,
@@ -212,8 +220,30 @@ class ChatContextRetrievalService {
       content: null,
       repeated,
       retrievalCount,
-      warning:
-        '未知的动态上下文 handle；请使用压缩上下文中列出的 handle。',
+      warning: [
+        '未知的动态上下文 handle。',
+        validHandleSamples.length
+          ? `当前会话有效句柄样本(最多10条):${validHandleSamples.join('、')}`
+          : null,
+        fallbackSearch?.items?.length
+          ? '已自动按该 ref 关键词搜索历史,见 fallbackSearch。'
+          : null,
+      ]
+        .filter((item): item is string => Boolean(item))
+        .join(' '),
+      ...(fallbackSearch?.items?.length ? { metadata: { fallbackSearch: fallbackSearch.items } } : {}),
+    }
+  }
+
+  /** 有效句柄样本(≤10):动态工具 payload handle + evidence id,供召回失败时模型自纠。 */
+  private async listValidHandleSamples(sessionId: string): Promise<string[]> {
+    try {
+      const index = await this.loadRetrievalIndex(sessionId)
+      const payloadHandles = index.toolPayloads.slice(-6).map((entry) => entry.handleId)
+      const evidenceIds = index.evidence.slice(-4).map((record) => record.id)
+      return [...payloadHandles, ...evidenceIds].slice(0, 10)
+    } catch {
+      return []
     }
   }
 
@@ -349,7 +379,12 @@ class ChatContextRetrievalService {
     const index = await this.loadRetrievalIndex(sessionId)
     const evidence = index.evidence.find((record) => record.id === evidenceId)
 
-    if (!evidence) return {
+    if (!evidence) {
+      // 铁律1:miss 必须列有效项。证据集通常很小,直接回带 {id, kind, path} 样本供自纠。
+      const samples = index.evidence
+        .slice(-8)
+        .map((record) => `${record.id}(${record.kind}${record.path ? `:${record.path}` : ''})`)
+      return {
         sessionId,
         evidenceId,
         found: false,
@@ -357,8 +392,14 @@ class ChatContextRetrievalService {
         payloadHandleId: null,
         repeated,
         retrievalCount,
-        warning: '未在活跃 Context OS 视图或运行时账本中找到该证据。',
+        warning: [
+          '未在活跃 Context OS 视图或运行时账本中找到该证据。',
+          samples.length ? `当前有效证据样本:${samples.join('、')}` : null,
+        ]
+          .filter((item): item is string => Boolean(item))
+          .join(' '),
       }
+    }
 
     const stale = evidence.lifecycle === 'stale' || evidence.lifecycle === 'reread-required'
     const payloadHandleId = this.payloadReader.resolveEvidencePayloadHandle(evidence)

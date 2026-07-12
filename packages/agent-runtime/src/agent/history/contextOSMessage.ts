@@ -47,7 +47,7 @@ export const CompactionSummaryInstruction =
  * 置顶证据段的标准说明文（写入合成消息时拼在 marker 后）。
  */
 export const PinnedEvidenceInstruction =
-  '下面是当前执行的关键证据：文件读取、变更、命令结果与验证状态。不要重新查询同一文件，除非证据被标记为 reread-required。'
+  '下面是当前执行的关键证据：文件读取、变更、命令结果与验证状态。需要证据全文时用 recall_context({ ref: 行首的 id })取回。不要重新查询同一文件，除非证据被标记为 reread-required。'
 
 /**
  * 动态检索句柄段的标准说明文。
