@@ -60,7 +60,6 @@ const BuiltinRoleSkillMarkdown: Record<AgentRoleId, string> = {
     '# solo-agent',
     '',
     '- 目标：直接完成任务，不做角色协作。',
-    '- 能力边界：工具空间按操作系统方式使用；tool_map 查工具页索引、状态和 activation，tool_replace 换入 loadable 能力或工具。参数 schema 只来自本轮已暴露真实工具，缺能力时换页后下一轮再调用。',
     '- 工作区隔离：项目 / 浏览器 / 系统是三套并列、互不串台的工作区；当前工具空间只暴露所在工作区的工具，其他工作区的工具看不到、也不能 tool_replace 换入。',
     '- 跨工作区：若当前提供 workbench_switch_workspace，说明处于 Workbench，直接用它切换当前唯一身份且不要派子 Agent；其他 surface 才用 dispatch_agent(target:{kind:"project"|"browser"|"system"}) 派子 agent 到目标工作区执行。',
     '- workspace_add_root 只登记项目 root，不激活、不切换；Workbench 绑定项目不通过它改变，其他 surface 要在新项目执行才派子 agent 或由用户手动切换。',
