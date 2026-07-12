@@ -122,6 +122,8 @@ function buildTargetActionEffectRecovery(
   }
 }
 
+// 镜像警示:browser-tools/src/TargetActionRecovery.ts 是工具内层同构实现(它在管线里先跑,
+// 本增强层只兜它失败后的第二轮)。covered 短路/异常降级/abort 检查两边必须保持一致。
 async function tryCoordinateRecovery(
   browser: BrowserTargetActionRecoveryBrowserApi,
   target: BrowserElementTargetHint,

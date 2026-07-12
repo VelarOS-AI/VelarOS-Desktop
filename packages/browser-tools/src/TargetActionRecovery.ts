@@ -25,7 +25,13 @@ interface TargetActionEffectRecovery {
   recommendedNextActions: Array<'inspect_page' | 'observe_actions'>
 }
 
-/** selector 未命中时，尝试通过截图标注或 bounds 查询做坐标点击恢复。 */
+/**
+ * selector 未命中时，尝试通过截图标注或 bounds 查询做坐标点击恢复。
+ *
+ * 镜像警示：agent-runtime/src/tools/BrowserTargetActionRecovery.ts 是增强层同构实现
+ * (Executor 事后增强，本函数失败后它会再兜一轮)。两边行为已漂移过一次(covered 短路/
+ * 异常降级/abort 检查单边)——改本文件恢复逻辑时必须同步核对那份。
+ */
 export async function performTargetActionWithRecovery(
   action: BrowserTargetActionOptions,
   ctx: ToolContext
@@ -39,13 +45,24 @@ export async function performTargetActionWithRecovery(
   const actionEffect = buildTargetActionEffectRecovery(action, result)
   if (result.matched || action.action !== 'click') return actionEffect ? { ...result, actionEffect } : result
 
-  const recovery = await tryCoordinateRecovery(action.target, ctx)
-  if (!recovery) return result
+  // 被遮挡的元素不做坐标恢复:对同一中心点再点一次只会点中遮挡层,
+  // 且误标 matched:true 会让增强层的 covered 指引(targetBlocker)整条失效。
+  if (result.failureReason === 'covered') return result
 
-  return {
-    ...result,
-    matched: true,
-    selectorRecovery: recovery,
+  try {
+    const recovery = await tryCoordinateRecovery(action.target, ctx)
+    if (!recovery) return result
+
+    return {
+      ...result,
+      matched: true,
+      selectorRecovery: recovery,
+    }
+  } catch (error) {
+    // 恢复本身失败(页面跳走/target 销毁等)不升级为工具错误:
+    // 手里已有结构化 miss 结果与 nextActions 指引,退回它;用户中止照常外抛。
+    if (ctx.abortSignal.aborted) throw error
+    return result
   }
 }
 
@@ -69,6 +86,8 @@ async function tryCoordinateRecovery(
   target: BrowserElementTargetHint,
   ctx: ToolContext
 ): Promise<Nullable<Record<string, unknown>>> {
+  ctx.abortSignal.throwIfAborted()
+
   const screenshot = await ctx.browser.captureScreenshot(
     buildBrowserScreenshotOptions({
       path: `artifacts/screenshots/recovery/target-action-${Date.now()}.png`,
@@ -81,6 +100,8 @@ async function tryCoordinateRecovery(
     findClickPointFromLabels(labels, target) ?? (await findClickPointFromBounds(target, ctx))
   if (!clickPoint) return null
 
+  // 截图 await 期间可能已中止:坐标点击是带副作用的落子,落前必须再查。
+  ctx.abortSignal.throwIfAborted()
   await ctx.browser.clickCoordinates({
     x: clickPoint.x,
     y: clickPoint.y,
@@ -154,7 +175,8 @@ async function findClickPointFromBounds(
     mode: 'function-body',
   })
 
-  const payload = isPlainObject(bounds.result) ? bounds.result : bounds
+  // evaluateScript 恒返回 BrowserEvaluateScriptResult 信封(engine 在页面内构造),载荷只在 .result。
+  const payload = bounds.result
   if (!isPlainObject(payload) || !isTrue(payload.found)) return null
 
   const centerX = readFiniteNumber(payload.centerX)
