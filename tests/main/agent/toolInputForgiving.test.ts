@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 
+import { plansTools } from '../../../src/main/tools/collections/builtin/Plans.tool'
 import { toolSpaceSchema } from '../../../src/main/tools/collections/builtin/ToolSpaceSchemas'
 import { desktopListFilesSchema } from '../../../src/main/tools/collections/workspace/workspaceDesktopExtensions'
 
@@ -38,5 +39,17 @@ describe('tool_map 未知 key 改 strip(不再硬报 Unrecognized key)', () => {
       toolOsStates: ['resident'],
     })
     expect(parsed.op).toBe('find')
+  })
+})
+
+describe('update_plan complete_step 空数组改 no-op(不再硬报 Too small)', () => {
+  test('complete_step: [] 通过 schema、不报错', () => {
+    const parsed = plansTools.update_plan.schema.parse({ complete_step: [] })
+    expect(parsed.complete_step).toEqual([])
+  })
+
+  test('complete_step: [1, 2] 正常通过', () => {
+    const parsed = plansTools.update_plan.schema.parse({ complete_step: [1, 2] })
+    expect(parsed.complete_step).toEqual([1, 2])
   })
 })
