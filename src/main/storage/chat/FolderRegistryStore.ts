@@ -7,6 +7,7 @@ import {
   writeJsonFileAtomicallySync,
 } from '@velaros/core/utils/FilePersistence'
 import { asRecord } from '@velaros/core/utils/unknownJsonRecord'
+import { isChatFolderAvailability } from '@velaros/core/constants/chatStorage'
 
 import { storagePathService } from '../core/PathService'
 
@@ -110,9 +111,7 @@ class ChatFolderRegistryStore {
     if (!id) return null
 
     const memberSessionIds = isArray(record.memberSessionIds)
-      ? record.memberSessionIds.filter((memberId): memberId is string =>
-          isNonBlankString(memberId)
-        )
+      ? record.memberSessionIds.filter((memberId): memberId is string => isNonBlankString(memberId))
       : []
 
     return {
@@ -123,20 +122,38 @@ class ChatFolderRegistryStore {
       isPinned: !!record.isPinned,
       sidebarOrder: numberOrNull(record.sidebarOrder),
       archivedAt: numberOrNull(record.archivedAt),
+      availability: isChatFolderAvailability(record.availability)
+        ? record.availability
+        : 'available',
+      unavailableState: this.normalizeUnavailableState(record.unavailableState),
       surfaceScope: this.normalizeSurfaceScope(record.surfaceScope),
       createdAt: isNumber(record.createdAt) ? record.createdAt : Date.now(),
       updatedAt: isNumber(record.updatedAt) ? record.updatedAt : Date.now(),
       memberSessionIds,
       activeMemberSessionId: isString(record.activeMemberSessionId)
         ? record.activeMemberSessionId
-        : memberSessionIds[0] ?? '',
+        : (memberSessionIds[0] ?? ''),
       lastChatMemberSessionId: optionalWhen(isString, record.lastChatMemberSessionId),
     }
   }
 
-  private normalizeSurfaceScope(
-    value: unknown
-  ): ChatFolderRegistryEntry['surfaceScope'] {
+  private normalizeUnavailableState(value: unknown): ChatFolderRegistryEntry['unavailableState'] {
+    const record = asRecord(value)
+    if (
+      !record ||
+      record.reason !== 'migration-failed' ||
+      !isNumber(record.sourceVersion) ||
+      !isString(record.backupId)
+    )
+      return null
+    return {
+      reason: 'migration-failed',
+      sourceVersion: record.sourceVersion,
+      backupId: record.backupId,
+    }
+  }
+
+  private normalizeSurfaceScope(value: unknown): ChatFolderRegistryEntry['surfaceScope'] {
     const record = asRecord(value)
     if (!record || record.surface !== 'workbench') return null
     const projectRoot = trimmedStringOrEmpty(record.projectRoot)

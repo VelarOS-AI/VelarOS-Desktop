@@ -12,6 +12,7 @@ VelarOS 的长期目标是成为面向 AI 产品的 Agent OS Kernel。当前阶�
 - 服务层规则：[docs/service-rules.md](./docs/service-rules.md)
 - 命令说明：[docs/package-scripts.md](./docs/package-scripts.md)
 - 桌面验证产品专项：[docs/desktop-runtime.md](./docs/desktop-runtime.md)
+- 聊天存储格式迁移：[docs/chat-storage-migrations.md](./docs/chat-storage-migrations.md)
 - WebStorm Tailwind 进程风暴处置：[docs/webstorm-tailwind-process-storm.md](./docs/webstorm-tailwind-process-storm.md)
 
 开始改代码前，至少先读：

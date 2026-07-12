@@ -30,6 +30,8 @@
 
 ## 主流程
 
+聊天格式引导头的检查和必要迁移发生在 Electron ready 之后、`MainServices` 创建之前。格式落后时 `MainWindowManager` 只显示独立迁移加载页，`ChatStorageMigrationCoordinator` 完成本地转换、当前格式验收和原子切换后，才允许业务服务 warmup 与 renderer hydrate。详见 [chat-storage-migrations.md](../chat-storage-migrations.md)。
+
 ```text
 src/main/index.ts
   -> Bootstrap.start()

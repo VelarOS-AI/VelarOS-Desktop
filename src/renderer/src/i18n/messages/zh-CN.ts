@@ -764,6 +764,10 @@ export const zhCNMessages = {
     newFolder: '新建文件夹',
     newSessionInFolder: '在文件夹中新建会话',
     newConversationTitle: '新会话',
+    migrationUnavailableTitle: '历史会话暂不可用',
+    migrationUnavailableDescription:
+      '该会话的 v{version} 数据迁移失败，原始数据已安全备份，后续启动会自动重试。',
+    unavailable: '不可用',
     addWorkspaceToFolder: '在此目录添加工作区',
     reorderFolder: '拖拽调整文件夹顺序',
     pinFolder: '置顶文件夹',

@@ -221,6 +221,23 @@ class StoragePathService extends Singleton {
     return this.ensureDir(join(this.getRootDir(), StoragePaths.CHAT_DIR))
   }
 
+  /** chat 根路径（不创建）；启动迁移的 rename/swap 必须使用无副作用路径。 */
+  public getChatPath(): string {
+    return join(this.getRootDir(), StoragePaths.CHAT_DIR)
+  }
+
+  public getChatStorageFormatPath(chatRoot = this.getChatPath()): string {
+    return join(chatRoot, StoragePaths.CHAT_FORMAT_FILE)
+  }
+
+  public getChatMigrationBackupsDir(): string {
+    return this.ensureDir(join(this.getRootDir(), StoragePaths.CHAT_MIGRATION_BACKUPS_DIR))
+  }
+
+  public getChatMigrationWorkDir(): string {
+    return this.ensureDir(join(this.getRootDir(), StoragePaths.CHAT_MIGRATION_WORK_DIR))
+  }
+
   /** folder 注册表文件路径（虚拟文件夹唯一落盘形态）。 */
   public getChatFoldersRegistryPath(): string {
     return join(this.getChatDir(), StoragePaths.CHAT_FOLDERS_FILE)

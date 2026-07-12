@@ -23,6 +23,7 @@ import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
 import { Link } from '@velaros/ui/primitives/display/Link'
 
 import { MessageStatusMarker } from '@components/chat/conversation/bubbles/MessageStatusMarker'
+import { isAssistantTextRevealComplete } from '@components/chat/conversation/models/messageBubbleRenderModel'
 import { useSystemConfig } from '@hooks/app/provider/AppConfigProvider'
 import type { ChatMessageRunMarker } from '@hooks/chat'
 import { useMessageMarkdownComponents } from '@hooks/chat/messages/useMessageMarkdownComponents'
@@ -999,6 +1000,7 @@ MessageMarkdownBlock.displayName = 'MessageMarkdownBlock'
 function StreamingTextBlockInner({
   block,
   animateText,
+  isMessageStreaming,
   revealKey,
   streamingRevealSegmentKey,
   tailMarker,
@@ -1008,6 +1010,7 @@ function StreamingTextBlockInner({
 }: {
   block: TextBlock
   animateText: boolean
+  isMessageStreaming: boolean
   revealKey: string
   streamingRevealSegmentKey?: string
   tailMarker?: LooseOptional<ChatMessageRunMarker>
@@ -1018,10 +1021,6 @@ function StreamingTextBlockInner({
 }): Nullable<ReactElement> {
   const { t } = useI18n()
   const markdownContentRef = useRef<HTMLDivElement>(null)
-  const tailMarkerNode = useMemo(
-    () => (tailMarker ? <MessageStatusMarker marker={tailMarker} /> : null),
-    [tailMarker]
-  )
   const targetStreamdownText = useMemo(
     () => prepareStreamdownMarkdownText(block.text),
     [block.text]
@@ -1032,6 +1031,16 @@ function StreamingTextBlockInner({
     revealKey,
     rememberVisibleText: animateText,
   })
+  const isTextRevealComplete = isAssistantTextRevealComplete({
+    isStreaming: isMessageStreaming,
+    targetText: targetStreamdownText,
+    visibleText: visibleStreamdownText,
+  })
+  const visibleTailMarker = isTextRevealComplete ? tailMarker : null
+  const tailMarkerNode = useMemo(
+    () => (visibleTailMarker ? <MessageStatusMarker marker={visibleTailMarker} /> : null),
+    [visibleTailMarker]
+  )
   const streamdownText = visibleStreamdownText
   const components = useMessageMarkdownComponents(
     onOpenBrowserLink,
@@ -1042,20 +1051,19 @@ function StreamingTextBlockInner({
 
   useLayoutEffect(() => {
     activateLastMarkdownTailMarkerSlot(markdownContentRef.current)
-  }, [streamdownText, tailMarker])
+  }, [streamdownText, visibleTailMarker])
 
   useEffect(() => {
     if (!streamingRevealSegmentKey || !onStreamingTextRevealStateChange) return
 
     onStreamingTextRevealStateChange({
       segmentKey: streamingRevealSegmentKey,
-      isComplete: visibleStreamdownText === targetStreamdownText,
+      isComplete: isTextRevealComplete,
     })
   }, [
+    isTextRevealComplete,
     onStreamingTextRevealStateChange,
     streamingRevealSegmentKey,
-    targetStreamdownText,
-    visibleStreamdownText,
   ])
 
   if (block.text.isBlank) return null
@@ -1067,7 +1075,7 @@ function StreamingTextBlockInner({
         className={cx(
           'markdownContent',
           'streamingMarkdownChunk',
-          !!tailMarker && 'markdownContentWithTailMarker'
+          !!visibleTailMarker && 'markdownContentWithTailMarker'
         )}
       >
         <MessageStreamdown

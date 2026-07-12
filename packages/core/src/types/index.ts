@@ -1052,6 +1052,13 @@ export interface ChatSessionStateSaveSnapshot {
   workerThreads?: unknown[]
 }
 
+export interface ChatFolderUnavailableState {
+  reason: 'migration-failed'
+  sourceVersion: number
+  /** 备份目录的稳定 id；不向 renderer 暴露绝对路径。 */
+  backupId: string
+}
+
 /**
  * 单个 session 状态的保存请求。
  * snapshot 是 renderer 侧已拆分的 metadata + timeline windows。
@@ -1074,6 +1081,9 @@ export interface ChatFolderRegistryEntry {
   sidebarOrder: Nullable<number>
   /** 归档时间；null 表示正常显示，非空表示仅在归档页显示。 */
   archivedAt?: LooseOptional<number>
+  /** 数据迁移失败时保留在侧边栏但禁止进入；缺省等同 available。 */
+  availability?: LooseOptional<'available' | 'migration-failed'>
+  unavailableState?: LooseOptional<ChatFolderUnavailableState>
   surfaceScope: Nullable<{
     surface: 'workbench'
     projectRoot: string

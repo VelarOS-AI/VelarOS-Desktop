@@ -24,6 +24,7 @@ import {
   type GoalCompletionActivitySummary,
   type MessageRenderSegment,
   shouldRenderSegmentOutsideProcessedActivityDisclosure,
+  shouldShowAssistantTailRunMarker,
   shouldUseProcessedActivitySummaryBoundary,
 } from '@components/chat/conversation/models/messageBubbleRenderModel'
 import {
@@ -141,6 +142,7 @@ function AssistantMessageSegmentsInner({
   messageId,
   lastTextSegmentKey,
   streamingTextSegmentKey,
+  isTextRevealComplete,
   sessionId,
   runMarker = null,
   planUpdateIndexByToolCallId,
@@ -163,6 +165,7 @@ function AssistantMessageSegmentsInner({
   messageId: string
   lastTextSegmentKey?: string
   streamingTextSegmentKey?: LooseOptional<string>
+  isTextRevealComplete: boolean
   sessionId: string
   runMarker?: LooseOptional<ChatMessageRunMarker>
   questionMessage?: LooseOptional<ChatMessage>
@@ -195,6 +198,11 @@ function AssistantMessageSegmentsInner({
     useState<ReadonlySet<string>>(() => new Set())
   const shouldRevealStreamingText =
     isStreaming || recentlyStreamingMessageIdRef.current === messageId
+  const showTailRunMarker = shouldShowAssistantTailRunMarker({
+    isStreaming,
+    isTextRevealComplete,
+    runMarker,
+  })
 
   useEffect(() => {
     if (isStreaming) {
@@ -355,7 +363,7 @@ function AssistantMessageSegmentsInner({
           sessionId={sessionId}
           messageId={messageId}
           runMarker={
-            !isStreaming && runMarker && segment.key === lastTextSegmentKey ? runMarker : null
+            showTailRunMarker && runMarker && segment.key === lastTextSegmentKey ? runMarker : null
           }
           planUpdateIndex={planUpdateIndex}
           blockIndex={getBlockIndex?.(segment.block)}

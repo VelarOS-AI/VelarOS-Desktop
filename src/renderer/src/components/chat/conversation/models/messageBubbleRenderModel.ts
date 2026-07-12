@@ -72,6 +72,12 @@ export interface AssistantGeneratedArtifactsVisibilityOptions {
   runMarker?: LooseOptional<Pick<ChatMessageRunMarker, 'status'>>
 }
 
+export interface AssistantTextRevealCompletionOptions {
+  isStreaming: boolean
+  targetText: string
+  visibleText: string
+}
+
 export interface StreamingThinkingRevealGateOptions {
   isStreaming: boolean
   completedThinkingSegmentKeys: ReadonlySet<string>
@@ -87,6 +93,22 @@ export function shouldShowAssistantGeneratedArtifacts({
   if (!runMarker) return true
 
   return runMarker.status === 'completed'
+}
+
+export function isAssistantTextRevealComplete({
+  isStreaming,
+  targetText,
+  visibleText,
+}: AssistantTextRevealCompletionOptions): boolean {
+  return !isStreaming && visibleText === targetText
+}
+
+export function shouldShowAssistantTailRunMarker({
+  isStreaming,
+  isTextRevealComplete = true,
+  runMarker,
+}: AssistantGeneratedArtifactsVisibilityOptions): boolean {
+  return !isStreaming && isTextRevealComplete && !!runMarker
 }
 
 function isResponseDurationTimestamp(value: LooseOptional<number>): value is number {
@@ -313,6 +335,22 @@ export function getStreamingTextSegmentKey(segments: ToolRenderSegment[]): strin
     tailSegment?.kind === 'block' && tailSegment.block.type === 'text',
     () => tailSegment!.key
   )
+}
+
+export function getLastTextSegmentKey(
+  segments: readonly ToolRenderSegment[]
+): string | undefined {
+  for (let index = segments.length - 1; index >= 0; index -= 1) {
+    const segment = segments[index]
+    if (
+      segment?.kind === 'block' &&
+      segment.block.type === 'text' &&
+      !segment.block.text.isBlank
+    )
+      return segment.key
+  }
+
+  return undefined
 }
 
 function getToolBlocksFromRenderSegment(

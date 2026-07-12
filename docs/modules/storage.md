@@ -1,5 +1,7 @@
 # Storage 与基础设施
 
+聊天持久化只支持当前 `CHAT_STORAGE_FORMAT_VERSION`。历史格式由启动期下载的签名 WASM 在本地 staging 中转换，主存储代码不保留历史解析分支；失败数据进入备份并以 `migration-failed` folder 状态留在当前 UI。完整协议见 [chat-storage-migrations.md](../chat-storage-migrations.md)。
+
 ## 模块范围
 
 - 代码目录：`src/main/storage/core/**`、`src/main/storage/migrations/**`、各 feature 自有 storage 目录、以及拥有独立 runtime 的 packages。

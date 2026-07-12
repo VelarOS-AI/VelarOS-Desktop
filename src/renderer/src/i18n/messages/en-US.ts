@@ -794,6 +794,10 @@ export const enUSMessages = {
     newFolder: 'New folder',
     newSessionInFolder: 'New session in folder',
     newConversationTitle: 'New conversation',
+    migrationUnavailableTitle: 'Historical conversation unavailable',
+    migrationUnavailableDescription:
+      'Migration of this v{version} conversation failed. Its original data is backed up and the app will retry on a later launch.',
+    unavailable: 'Unavailable',
     addWorkspaceToFolder: 'Add workspace to this folder',
     reorderFolder: 'Drag to reorder folder',
     pinFolder: 'Pin folder',

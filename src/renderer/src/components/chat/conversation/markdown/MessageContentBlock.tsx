@@ -366,6 +366,7 @@ function MessageContentBlockInner({
         <LazyStreamingTextBlock
           block={block}
           animateText={isStreaming && animateStreamingText}
+          isMessageStreaming={isStreaming}
           revealKey={streamingTextRevealKey}
           streamingRevealSegmentKey={streamingTextRevealSegmentKey}
           tailMarker={!isStreaming && runMarker ? runMarker : null}

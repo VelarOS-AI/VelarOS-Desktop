@@ -19,6 +19,7 @@ import { MessageFileChangeSummary } from '@components/chat/conversation/files/Me
 import {
   buildMessageRenderSegments,
   extractMessageText,
+  getLastTextSegmentKey,
   getStreamingTextSegmentKey,
   getVisibleMessageBlocks,
   type GoalCompletionActivitySummary,
@@ -49,7 +50,6 @@ import {
   buildToolRenderSegments,
   isToolActivitySummaryExcludedToolCall,
   type ToolActivitySummaryExclusionPredicate,
-  type ToolRenderSegment,
 } from '@utils/tool/toolCallRenderGrouping.utils'
 import { useI18n } from '@/i18n'
 import { useModelPricing } from '@/runtime/pricing/ModelPricingContext'
@@ -95,15 +95,6 @@ function createPlanAwareToolActivityExclusionPredicate(
 
     return isExcluded
   }
-}
-
-function getLastTextSegmentKey(segments: readonly ToolRenderSegment[]): string | undefined {
-  for (let index = segments.length - 1; index >= 0; index -= 1) {
-    const segment = segments[index]
-    if (segment?.kind === 'block' && segment.block.type === 'text') return segment.key
-  }
-
-  return undefined
 }
 
 export function AssistantMessageBubble({
@@ -266,7 +257,7 @@ export function AssistantMessageBubble({
     message,
     showToolDetails,
   ])
-  const textRevealSegmentKey = streamingTextSegmentKey ?? null
+  const textRevealSegmentKey = lastTextSegmentKey ?? null
   const [textRevealCompletionState, setTextRevealCompletionState] =
     useState<TextRevealCompletionState>(() =>
       buildInitialTextRevealCompletionState({
@@ -320,8 +311,10 @@ export function AssistantMessageBubble({
   const handleStreamingTextRevealStateChange = useCallback(
     ({ isComplete, segmentKey }: { segmentKey: string; isComplete: boolean }): void => {
       setTextRevealCompletionState((current) => {
+        if (segmentKey !== textRevealSegmentKey) return current
+
         const nextState: TextRevealCompletionState = {
-          isComplete,
+          isComplete: !isStreaming && isComplete,
           messageId: message.id,
           segmentKey,
         }
@@ -333,7 +326,7 @@ export function AssistantMessageBubble({
           : nextState
       })
     },
-    [message.id]
+    [isStreaming, message.id, textRevealSegmentKey]
   )
   const hasBrowserScreenshotGroup = useMemo(
     () => hasVisibleBrowserScreenshots(visibleBlocks),
@@ -401,6 +394,7 @@ export function AssistantMessageBubble({
             messageId={message.id}
             lastTextSegmentKey={lastTextSegmentKey}
             streamingTextSegmentKey={streamingTextSegmentKey}
+            isTextRevealComplete={isTextRevealComplete}
             sessionId={sessionId}
             runMarker={runMarker}
             planUpdateIndexByToolCallId={planUpdateIndexByToolCallId}

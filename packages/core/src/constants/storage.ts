@@ -17,12 +17,18 @@ export const StoragePaths = {
   CHAT_SESSIONS_DIR: 'sessions',
   /** folder 注册表文件（虚拟文件夹的唯一落盘形态）。 */
   CHAT_FOLDERS_FILE: 'folders.json',
+  /** chat 根格式引导头；客户端只读这个稳定头，不解析旧聊天协议。 */
+  CHAT_FORMAT_FILE: 'storage-format.json',
   /** 成员目录下 app 私有存档区（manifest/消息/载荷/索引），永远在模型执行根之外。 */
   CHAT_SESSION_ARCHIVE_DIR: 'archive',
   /** 成员目录下 system 空间执行根（模型可见 scratch）。 */
   CHAT_SESSION_SCRATCH_DIR: 'workspace',
   /** 成员目录下浏览器站点工作区根（browser/<siteKey>）。 */
   CHAT_SESSION_BROWSER_DIR: 'browser',
+  /** 历史聊天格式迁移的只读备份；不放进 chat 根，避免原子替换时被覆盖。 */
+  CHAT_MIGRATION_BACKUPS_DIR: 'chat-migration-backups',
+  /** 迁移 staging 与已下载 WASM 的短期工作目录。 */
+  CHAT_MIGRATION_WORK_DIR: 'chat-migration-work',
   /** 任务级 sandbox worktree 的 app 受管容器目录。 */
   SANDBOX_WORKTREE_DIR: 'sandbox-worktrees',
   /** 定时任务单次运行 transcript 的单文件存储目录（每个 runId 一个 JSON）。 */
@@ -64,7 +70,9 @@ export const MemoryKinds = {
 const MEMORY_KIND_VALUE_SET = new Set<string>(Object.values(MemoryKinds))
 
 /** 校验 IPC / 工具写入的 kind，拒绝历史或幻觉中的非法取值。 */
-export function isMemoryKind(value: unknown): value is (typeof MemoryKinds)[keyof typeof MemoryKinds] {
+export function isMemoryKind(
+  value: unknown
+): value is (typeof MemoryKinds)[keyof typeof MemoryKinds] {
   return isString(value) && MEMORY_KIND_VALUE_SET.has(value)
 }
 

@@ -5,6 +5,11 @@ import { MainProcessEnvironment } from './ProcessEnvironment'
 import { MainProcessLifecycle } from './ProcessLifecycle'
 import { MainServices } from './Services'
 import { MainWindowManager } from './WindowManager'
+import { env } from '../EnvSchema'
+import {
+  ChatStorageMigrationCoordinator,
+  parseStorageMigrationTrustedKeys,
+} from '../storage/migrations/ChatStorageMigrationCoordinator'
 
 const APP_DISPLAY_NAME = 'VelarOS Desktop'
 
@@ -53,12 +58,42 @@ class MainBootstrap {
       })
       this.windowManager.registerAppHandlers()
       this.windowManager.registerIpcHandlers()
+      await this.ensureChatStorageReady()
       // TODO[主链路-02]: Electron ready 后进入后端正式入口；这里会创建 ExecutionRuntime/AgentRunner，并注册 chat:send 等 IPC handler。
       await this.initializeMainServices()
       await this.windowManager.createMainWindow()
     } catch (error) {
       this.log.caught('main bootstrap failed', error)
       await this.lifecycle.shutdown(1)
+    }
+  }
+
+  private async ensureChatStorageReady(): Promise<void> {
+    const coordinator = new ChatStorageMigrationCoordinator({
+      appVersion: app.getVersion(),
+      cloudBaseUrl: env.VELAROS_CLOUD_URL,
+      trustedPublicKeys: parseStorageMigrationTrustedKeys(
+        env.VELAROS_STORAGE_MIGRATION_PUBLIC_KEYS_JSON
+      ),
+    })
+    const inspection = await coordinator.inspect()
+    if (inspection.kind === 'ready') return
+
+    await this.windowManager.showStorageMigrationLoadingWindow()
+    try {
+      const result = await coordinator.migrate((progress) => {
+        this.windowManager.updateStorageMigrationProgress(progress.percent)
+      })
+      if (result.status === 'degraded') {
+        this.log.warn(
+          'chat storage migration degraded; unavailable session shells installed',
+          result
+        )
+      } else {
+        this.log.info('chat storage migration completed', result)
+      }
+    } finally {
+      this.windowManager.closeStorageMigrationLoadingWindow()
     }
   }
 

@@ -54,6 +54,8 @@ class MainWindowManager {
 
   /** 默认聊天/设置/Workbench 容器窗口。 */
   private mainWindow: Nullable<BrowserWindow> = null
+  /** 聊天格式迁移期间的最小启动页；正式 renderer hydrate 前独立显示。 */
+  private storageMigrationWindow: Nullable<BrowserWindow> = null
   /** Standalone Workbench 窗口按 projectId 复用，避免同项目打开多个编辑器窗口。 */
   private workbenchWindows = new Map<string, BrowserWindow>()
   /** 文件历史窗口按 项目根+文件路径 复用，避免同一文件打开多个历史窗口。 */
@@ -109,6 +111,89 @@ class MainWindowManager {
       },
       { useSystemSidebarMaterial: true }
     )
+  }
+
+  public async showStorageMigrationLoadingWindow(): Promise<void> {
+    const existing = this.getAliveWindow(this.storageMigrationWindow)
+    if (existing) return
+    const window = new BrowserWindow(
+      this.createWindowOptions(
+        {
+          width: 460,
+          height: 270,
+          minWidth: 460,
+          minHeight: 270,
+          maxWidth: 460,
+          maxHeight: 270,
+          resizable: false,
+          fullscreenable: false,
+          title: 'VelarOS',
+          backgroundColor: '#0b0d10',
+        },
+        { includePreload: false }
+      )
+    )
+    this.storageMigrationWindow = window
+    window.on('closed', () => {
+      if (this.storageMigrationWindow === window) this.storageMigrationWindow = null
+    })
+    window.on('ready-to-show', () => window.show())
+    await window.loadURL(
+      `data:text/html;charset=UTF-8,${encodeURIComponent(this.storageMigrationLoadingHtml())}`
+    )
+  }
+
+  public updateStorageMigrationProgress(percent: number): void {
+    const window = this.getAliveWindow(this.storageMigrationWindow)
+    if (!window) return
+    const normalized = Math.max(0, Math.min(100, Math.round(percent)))
+    void window.webContents
+      .executeJavaScript(`window.__velarosSetMigrationProgress?.(${normalized})`, true)
+      .catch((error) => this.log.warn('storage migration progress update failed', { error }))
+  }
+
+  public closeStorageMigrationLoadingWindow(): void {
+    const window = this.getAliveWindow(this.storageMigrationWindow)
+    if (window) window.close()
+    this.storageMigrationWindow = null
+  }
+
+  private storageMigrationLoadingHtml(): string {
+    return `<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <style>
+    :root { color-scheme: dark; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #0b0d10; color: #f5f7fa; }
+    main { width: 340px; text-align: center; }
+    .mark { width: 42px; height: 42px; margin: 0 auto 20px; border-radius: 13px; background: linear-gradient(145deg, #8b5cf6, #4f46e5); box-shadow: 0 12px 40px rgba(99,102,241,.28); }
+    h1 { margin: 0 0 22px; font-size: 16px; font-weight: 600; letter-spacing: .01em; }
+    .track { width: 100%; height: 6px; overflow: hidden; border-radius: 999px; background: rgba(255,255,255,.1); }
+    .bar { width: 0%; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #8b5cf6, #6366f1); transition: width .22s ease; }
+    .status { margin-top: 12px; color: rgba(255,255,255,.62); font-size: 12px; font-variant-numeric: tabular-nums; }
+  </style>
+</head>
+<body>
+  <main>
+    <div class="mark" aria-hidden="true"></div>
+    <h1>正在准备 VelarOS</h1>
+    <div class="track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="bar"></div></div>
+    <div class="status">数据迁移中 0%</div>
+  </main>
+  <script>
+    window.__velarosSetMigrationProgress = (value) => {
+      const percent = Math.max(0, Math.min(100, Math.round(Number(value) || 0)))
+      document.querySelector('.bar').style.width = percent + '%'
+      document.querySelector('.track').setAttribute('aria-valuenow', String(percent))
+      document.querySelector('.status').textContent = '数据迁移中 ' + percent + '%'
+    }
+  </script>
+</body>
+</html>`
   }
 
   /** 系统 openPath 默认落到独立 Light 窗口；已存在则追加/激活同一窗口的 tab。 */
@@ -329,7 +414,8 @@ class MainWindowManager {
       const isChatPopout =
         details.frameName === BrowserChatPopoutWindowFrameName && details.url === 'about:blank'
 
-      if (isChatPopout) return {
+      if (isChatPopout)
+        return {
           action: 'allow',
           overrideBrowserWindowOptions: this.createWindowOptions(
             {
