@@ -70,7 +70,8 @@ class AgentSkillRepository {
     const fullMarkdown: string[] = []
     const linkedSkills: AgentSkillDefinition[] = []
 
-    for (const skill of this.getDefinitionsForRole(roleId, workspaceSpace, workspaceRoot)) {
+    const definitionsInSpace = this.getDefinitionsForRole(roleId, workspaceSpace, workspaceRoot)
+    for (const skill of definitionsInSpace) {
       if (this.shouldInjectFullMarkdown(skill)) {
         fullMarkdown.push(skill.markdown.trim())
         continue
@@ -79,6 +80,15 @@ class AgentSkillRepository {
       if (selected.has(skill.id) || this.hasAutoInjectPromptFeature(skill, featureSet)) {
         linkedSkills.push(skill)
       }
+    }
+
+    // 显式选中优先于空间过滤:workspaceSpaces 只收敛"泛化索引",不否决用户亲手选的技能。
+    // 否则跨空间选中会被静默吞掉(既不注入也不提示),用户/调用方完全无感。
+    const idsInSpace = new Set(definitionsInSpace.map((skill) => skill.id))
+    for (const skillId of selected) {
+      if (idsInSpace.has(skillId)) continue
+      const skill = this.getDefinitionForRoleIgnoringSpace(roleId, skillId, workspaceRoot)
+      if (skill && !this.shouldInjectFullMarkdown(skill)) linkedSkills.push(skill)
     }
 
     return [...fullMarkdown, this.formatLinkedSkillPrompt(linkedSkills, selected)]
@@ -90,7 +100,7 @@ class AgentSkillRepository {
   public readSkillForRole(
     roleId: AgentRoleId,
     skillId: string,
-    _selectedSkillIds: string[] = [],
+    selectedSkillIds: string[] = [],
     workspaceSpace?: WorkspaceSpaceKind,
     workspaceRoot?: Nullable<string>
   ): Nullable<AgentSkillDefinition> {
@@ -101,7 +111,14 @@ class AgentSkillRepository {
     const skill = this.getDefinitionsForRole(roleId, workspaceSpace, workspaceRoot).find(
       (candidate) => candidate.id === normalizedId
     )
-    return skill ? { ...skill } : null
+    if (skill) return { ...skill }
+
+    // 与注入侧同一契约:显式选中的技能即使不在当前空间的泛化索引里也允许读取,
+    // 否则"命中 Skill"段让模型去读、读取却 404,选中意图断在半路。
+    const selected = new Set(selectedSkillIds.map((id) => id.trim()).filter(Boolean))
+    if (!selected.has(normalizedId)) return null
+    const selectedSkill = this.getDefinitionForRoleIgnoringSpace(roleId, normalizedId, workspaceRoot)
+    return selectedSkill ? { ...selectedSkill } : null
   }
 
   /**
@@ -167,6 +184,22 @@ class AgentSkillRepository {
       .filter((skill) => this.isSkillVisibleInWorkspace(skill, workspaceSpace))
       .filter((skill) => this.isSkillVisibleForProjectRoot(skill, workspaceRoot))
       .sort((left, right) => left.priority - right.priority || left.id.localeCompare(right.id))
+  }
+
+  /**
+   * 显式选中的技能查找:跳过空间过滤(enabled/项目根精筛仍生效)。
+   * workspaceSpaces 的定位是收敛"泛化索引",不是权限;用户亲手选中的技能在任何空间都应可注入/可读。
+   */
+  private getDefinitionForRoleIgnoringSpace(
+    roleId: AgentRoleId,
+    skillId: string,
+    workspaceRoot?: Nullable<string>
+  ): Nullable<AgentSkillDefinition> {
+    if (!this.roleSkillIds.get(roleId)?.has(skillId)) return null
+    const skill = this.skillsById.get(skillId)
+    if (!skill || isFalse(skill.enabled)) return null
+    if (!this.isSkillVisibleForProjectRoot(skill, workspaceRoot)) return null
+    return skill
   }
 
   /** 项目级技能根级精筛：只在会话活跃根等于其来源项目根时可见（多项目互不泄漏）。 */
