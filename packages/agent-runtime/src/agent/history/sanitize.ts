@@ -1016,10 +1016,21 @@ function compactToolResultOutputValue(value: string): string {
   return serializeToolResultForModel(deserializeSerializedToolResult(value))
 }
 
-function buildHistoryBudgetToolResultSummary(value: string): string {
+function buildHistoryBudgetToolResultSummary(reference: ToolResultReference): string {
   return JSON.stringify({
     __truncated: true,
-    originalLength: value.length,
+    originalLength: reference.value.length,
+    // 死桩复活:即使没有 ctx-payload ref,toolCallId 仍可走 recall 的 tool-payload 通道
+    // (检索索引按 toolCallId 建有 payload 条目)。此前该桩无任何召回路径(审计)。
+    ...(reference.toolCallId
+      ? {
+          toolCallId: reference.toolCallId,
+          retrieval: {
+            tool: 'recall_context',
+            args: { ref: reference.toolCallId },
+          },
+        }
+      : {}),
   })
 }
 
@@ -1163,7 +1174,7 @@ function enforceAggregateToolResultBudget(
     const payloadRef = resolveAggregateToolResultPayloadRef(reference, payloadRefs)
     const replacement = payloadRef
       ? buildHistoryBudgetToolPayloadReference(reference, payloadRef)
-      : buildHistoryBudgetToolResultSummary(reference.value)
+      : buildHistoryBudgetToolResultSummary(reference)
     usedSerializedLength += replacement.length
     bytesSaved += reference.value.length - replacement.length
     replacements.set(`${reference.messageIndex}:${reference.partIndex}`, replacement)

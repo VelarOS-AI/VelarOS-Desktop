@@ -643,6 +643,11 @@ function buildDuplicateToolResultReference(
     payloadHash: hash,
     originalToolCallId: payload.toolCallId,
     originalLength: payload.value.length,
+    // 桩必须自带召回出路(审计:此桩此前无 retrieval,内容被折叠后模型无路可走)。
+    retrieval: {
+      tool: 'recall_context',
+      args: { ref: seen.payloadRef || seen.toolCallId },
+    },
   })
 }
 
@@ -658,6 +663,12 @@ function buildToolPayloadReference(
     payloadRef,
     payloadHash: hash,
     originalLength: payload.value.length,
+    // 同名桩的 sanitize 生产者一直带 retrieval,此处此前不带——同一种桩两种 affordance
+    // 是模型心智负担(审计),补齐对齐。
+    retrieval: {
+      tool: 'recall_context',
+      args: { ref: payloadRef },
+    },
   })
 }
 
