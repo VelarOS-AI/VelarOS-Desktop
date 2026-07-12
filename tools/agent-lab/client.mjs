@@ -20,15 +20,59 @@ export async function resolveEndpoint() {
   return endpoint
 }
 
-async function httpJson(path, options = {}) {
-  const endpoint = await resolveEndpoint()
-  const response = await fetch(`${endpoint.url}${path}`, {
-    ...options,
-    headers: { Authorization: `Bearer ${endpoint.token}`, ...(options.headers ?? {}) },
-  })
-  const body = await response.json().catch(() => null)
-  if (!response.ok) throw new Error(`velar-hooks 请求失败 (${response.status})：${JSON.stringify(body)}`)
-  return body
+const httpSleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+
+/**
+ * 健康感知重试:共享开发环境里 codex 编辑常触发 app 自动重启,期间 endpoint 文件短暂消失、
+ * 端口拒连。任何一次 hook 请求都可能撞上这个窗口。此处对「网络级失败 / endpoint 缺失 / 5xx」
+ * 退避重试并**每次重新解析 endpoint**(重启后端口/token 会变),让长跑覆盖对瞬时重启免疫。
+ * 业务级失败(4xx 带 body)不重试——那是真实的命令错误,应如实抛给调用方。
+ */
+async function httpJson(path, options = {}, { retries = 12, backoffMs = 2500 } = {}) {
+  let lastError = null
+  for (let attempt = 0; attempt <= retries; attempt += 1) {
+    let endpoint
+    try {
+      endpoint = await resolveEndpoint()
+    } catch (error) {
+      // endpoint 文件缺失 = app 正在重启,等待恢复。
+      lastError = error
+      if (attempt < retries) {
+        await httpSleep(backoffMs)
+        continue
+      }
+      throw error
+    }
+
+    let response
+    try {
+      response = await fetch(`${endpoint.url}${path}`, {
+        ...options,
+        headers: { Authorization: `Bearer ${endpoint.token}`, ...(options.headers ?? {}) },
+      })
+    } catch (error) {
+      // 端口拒连 / fetch 失败 = 重启窗口,退避重试。
+      lastError = error
+      if (attempt < retries) {
+        await httpSleep(backoffMs)
+        continue
+      }
+      throw error
+    }
+
+    if (response.status >= 500 && response.status < 600 && attempt < retries) {
+      // 5xx 多为重启后未就绪的瞬时态,退避重试。
+      lastError = new Error(`velar-hooks 请求失败 (${response.status})`)
+      await httpSleep(backoffMs)
+      continue
+    }
+
+    const body = await response.json().catch(() => null)
+    if (!response.ok)
+      throw new Error(`velar-hooks 请求失败 (${response.status})：${JSON.stringify(body)}`)
+    return body
+  }
+  throw lastError ?? new Error('velar-hooks 请求失败:重试耗尽')
 }
 
 /** 发一条 hook 命令，返回 { ok, status, data, error }。 */
