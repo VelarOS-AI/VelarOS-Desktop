@@ -128,7 +128,9 @@ export async function waitForTranscript(
  */
 export async function ensureBridgeAlive({ timeoutMs = 45_000, autoHeal = true } = {}) {
   const probeOnce = async (ms) => {
-    const sid = `bridge-probe-${Date.now()}`
+    // 固定单例会话:探针曾用时间戳 id 每次新开会话,把用户侧边栏刷成 173 个「回一个字:好」
+    // 心跳垃圾(用户实拍投诉)。复用固定 id 后全 harness 生命周期至多 1 个条目。
+    const sid = 'bridge-probe'
     const sent = await command({ kind: 'send_task', sessionId: sid, message: '回一个字:好' })
     if (!sent?.ok) throw new Error(`bridge probe send 被拒: ${JSON.stringify(sent?.error)}`)
     const deadline = Date.now() + ms
