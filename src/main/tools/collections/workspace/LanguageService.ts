@@ -281,3 +281,92 @@ export async function readSourceFile(
   if (result.snapshot.isBinary || !result.content) return null
   return result.content
 }
+
+export const DefaultNavigationLimit = 100
+
+/**
+ * importers 扫描共享外壳:选文件规模公式/循环读文件/排序/截断/装配单实现;
+ * 语言差异(import 提取与目标匹配)走 extractMatches 回调。
+ */
+export async function scanImporters(
+  ctx: LanguageToolContext,
+  input: FindImportersInput,
+  defaultExtensions: readonly string[],
+  extractMatches: (file: string, content: string, fileSet: Set<string>) => LanguageImportRecord[]
+): Promise<LanguageImporterResult> {
+  const limit = input.limit ?? DefaultNavigationLimit
+  const selection = await collectSourceFiles(
+    ctx,
+    {
+      path: input.path,
+      extensions: input.extensions,
+      maxDepth: input.maxDepth,
+      maxFiles: Math.min(5000, Math.max(limit * 50, 500)),
+    },
+    defaultExtensions
+  )
+  const fileSet = new Set(selection.files.map(normalizeSourcePath))
+  const importers: LanguageImportRecord[] = []
+
+  for (const file of selection.files) {
+    const content = await readSourceFile(ctx, file)
+    if (!isPresent(content)) continue
+    importers.push(...extractMatches(file, content, fileSet))
+  }
+
+  importers.sort((a, b) => a.path.localeCompare(b.path) || a.line - b.line)
+  return {
+    importers: importers.slice(0, limit),
+    importerCount: importers.length,
+    scannedFiles: selection.files.length,
+    fileListTruncated: selection.truncated,
+    truncated: importers.length > limit,
+  }
+}
+
+/**
+ * references 扫描共享外壳;语言差异(AST 遍历)走 collectFileMatches 回调。
+ * 注:此前 JsTs 版忽略 input.maxDepth 写死默认值而 Python 版尊重入参(微漂移),
+ * 收敛后统一尊重入参。
+ */
+export async function scanReferences(
+  ctx: LanguageToolContext,
+  input: FindReferencesInput,
+  defaultExtensions: readonly string[],
+  collectFileMatches: (
+    file: string,
+    content: string,
+    isMatch: (text: string) => boolean,
+    remaining: number
+  ) => LanguageReferenceRecord[]
+): Promise<LanguageReferenceResult> {
+  const exactWord = input.exactWord ?? true
+  const limit = input.limit ?? DefaultNavigationLimit
+  const isMatch = (text: string): boolean =>
+    exactWord ? text === input.symbol : text.includes(input.symbol)
+  const selection = await collectSourceFiles(
+    ctx,
+    {
+      path: input.path,
+      extensions: input.extensions,
+      maxDepth: input.maxDepth,
+      maxFiles: Math.min(5000, Math.max(limit * 40, 500)),
+    },
+    defaultExtensions
+  )
+  const references: LanguageReferenceRecord[] = []
+
+  for (const file of selection.files) {
+    const content = await readSourceFile(ctx, file)
+    if (!isPresent(content)) continue
+    references.push(...collectFileMatches(file, content, isMatch, limit + 1 - references.length))
+    if (references.length > limit) break
+  }
+
+  return {
+    references: references.slice(0, limit),
+    referenceCount: references.length,
+    scannedFiles: selection.files.length,
+    truncated: references.length > limit || selection.truncated,
+  }
+}

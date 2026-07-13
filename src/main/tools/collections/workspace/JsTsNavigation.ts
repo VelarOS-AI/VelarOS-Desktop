@@ -36,6 +36,9 @@ import type {
 // 共享脚手架(LanguageService):三份逐行同构拷贝已收敛,语言差异只剩默认扩展名表。
 import {
   collectSourceFiles,
+  DefaultNavigationLimit,
+  scanImporters,
+  scanReferences,
   compactStatement,
   DefaultNavigationMaxDepth as DefaultMaxDepth,
   hasMatchingExtension as isJsTsFile,
@@ -59,7 +62,7 @@ function collectJsTsFiles(
 ): Promise<{ files: string[]; truncated: boolean }> {
   return collectSourceFiles(ctx, input, DefaultJsTsExtensions)
 }
-const DefaultLimit = 100
+const DefaultLimit = DefaultNavigationLimit
 
 interface KernelSymbol {
   name: string
@@ -689,88 +692,45 @@ async function collectImporters(
   ctx: LanguageToolContext,
   input: FindImportersInput
 ): Promise<LanguageImporterResult> {
-  const limit = input.limit ?? DefaultLimit
-  const selection = await collectJsTsFiles(ctx, {
-    path: input.path,
-    extensions: input.extensions,
-    maxDepth: input.maxDepth,
-    maxFiles: Math.min(5000, Math.max(limit * 50, 500)),
-  })
-  const fileSet = new Set(selection.files.map(normalizePath))
-  const importers: Array<JsTsImportRecord & { resolvedPath?: string }> = []
-
-  for (const file of selection.files) {
-    const content = await readSourceFile(ctx, file)
-    if (!isPresent(content)) continue
+  return scanImporters(ctx, input, DefaultJsTsExtensions, (file, content, fileSet) => {
+    const matches: Array<JsTsImportRecord & { resolvedPath?: string; language: string }> = []
     for (const record of extractImportsFromContent(file, content)) {
       if (!input.includeReExports && record.kind === 'export-from') continue
       if (!importMatchesTarget(record, input, fileSet)) continue
-      importers.push({
+      matches.push({
         ...record,
         resolvedPath: optionalWhenLazy(record.isRelative, () => resolveImportedPath(record.path, record.specifier, fileSet) || undefined),
+        language: jsTsLanguageService.id,
       })
     }
-  }
-
-  importers.sort((a, b) => a.path.localeCompare(b.path) || a.line - b.line)
-  return {
-    importers: importers
-      .slice(0, limit)
-      .map((record) => ({ ...record, language: jsTsLanguageService.id })),
-    importerCount: importers.length,
-    scannedFiles: selection.files.length,
-    fileListTruncated: selection.truncated,
-    truncated: importers.length > limit,
-  }
+    return matches
+  })
 }
 
 async function collectReferences(
   ctx: LanguageToolContext,
   input: FindReferencesInput
 ): Promise<LanguageReferenceResult> {
-  const exactWord = input.exactWord ?? true
-  const limit = input.limit ?? DefaultLimit
-  const selection = await collectJsTsFiles(ctx, {
-    path: input.path,
-    extensions: input.extensions,
-    maxDepth: DefaultMaxDepth,
-    maxFiles: Math.min(5000, Math.max(limit * 40, 500)),
-  })
-  const references: LanguageReferenceRecord[] = []
-
-  for (const file of selection.files) {
-    const content = await readSourceFile(ctx, file)
-    if (!isPresent(content)) continue
-
+  return scanReferences(ctx, input, DefaultJsTsExtensions, (file, content, isMatch, remaining) => {
+    const matches: LanguageReferenceRecord[] = []
     const sourceFile = parseJsTsSource(file, content)
     const visit = (node: ts.Node): void => {
-      if (ts.isIdentifier(node)) {
-        const text = node.getText(sourceFile)
-        const matched = exactWord ? text === input.symbol : text.includes(input.symbol)
-        if (matched) {
-          const position = nodePosition(sourceFile, node)
-          references.push({
-            path: file,
-            language: jsTsLanguageService.id,
-            line: position.line,
-            column: position.column,
-            excerpt: lineAt(content, position.line).trim(),
-          })
-        }
+      if (matches.length >= remaining) return
+      if (ts.isIdentifier(node) && isMatch(node.getText(sourceFile))) {
+        const position = nodePosition(sourceFile, node)
+        matches.push({
+          path: file,
+          language: jsTsLanguageService.id,
+          line: position.line,
+          column: position.column,
+          excerpt: lineAt(content, position.line).trim(),
+        })
       }
-      if (references.length > limit) return
       ts.forEachChild(node, visit)
     }
     visit(sourceFile)
-    if (references.length > limit) break
-  }
-
-  return {
-    references: references.slice(0, limit),
-    referenceCount: references.length,
-    truncated: references.length > limit || selection.truncated,
-    scannedFiles: selection.files.length,
-  }
+    return matches
+  })
 }
 
 async function collectDiagnostics(

@@ -25,6 +25,9 @@ import type {
 // 共享脚手架(LanguageService):三份逐行同构拷贝已收敛,语言差异只剩默认扩展名表。
 import {
   collectSourceFiles,
+  DefaultNavigationLimit,
+  scanImporters,
+  scanReferences,
   compactStatement,
   hasMatchingExtension as isPythonFile,
   lineAt,
@@ -46,7 +49,7 @@ function collectPythonFiles(
 ): Promise<{ files: string[]; truncated: boolean }> {
   return collectSourceFiles(ctx, input, DefaultPythonExtensions)
 }
-const DefaultLimit = 100
+const DefaultLimit = DefaultNavigationLimit
 
 interface PythonSyntaxNode {
   name: string
@@ -467,85 +470,43 @@ async function findImporters(
   ctx: LanguageToolContext,
   input: FindImportersInput
 ): Promise<LanguageImporterResult> {
-  const limit = input.limit ?? DefaultLimit
-  const selection = await collectPythonFiles(ctx, {
-    path: input.path,
-    extensions: input.extensions,
-    maxDepth: input.maxDepth,
-    maxFiles: Math.min(5000, Math.max(limit * 50, 500)),
-  })
-  const fileSet = new Set(selection.files.map(normalizePath))
-  const importers: LanguageImportRecord[] = []
-
-  for (const file of selection.files) {
-    const content = await readSourceFile(ctx, file)
-    if (!isPresent(content)) continue
+  return scanImporters(ctx, input, DefaultPythonExtensions, (file, content, fileSet) => {
+    const matches: LanguageImportRecord[] = []
     for (const record of parsePythonImports(file, content)) {
       if (!importMatchesTarget(record, input, fileSet)) continue
       const resolvedPath = toNullable(
         pythonImportTargetCandidates(record).find((candidate) => fileSet.has(candidate))
       )
-      importers.push({ ...record, resolvedPath })
+      matches.push({ ...record, resolvedPath })
     }
-  }
-
-  importers.sort((a, b) => a.path.localeCompare(b.path) || a.line - b.line)
-  return {
-    importers: importers.slice(0, limit),
-    importerCount: importers.length,
-    scannedFiles: selection.files.length,
-    fileListTruncated: selection.truncated,
-    truncated: importers.length > limit,
-  }
+    return matches
+  })
 }
 
 async function findReferences(
   ctx: LanguageToolContext,
   input: FindReferencesInput
 ): Promise<LanguageReferenceResult> {
-  const exactWord = input.exactWord ?? true
-  const limit = input.limit ?? DefaultLimit
-  const selection = await collectPythonFiles(ctx, {
-    path: input.path,
-    extensions: input.extensions,
-    maxDepth: input.maxDepth,
-    maxFiles: Math.min(5000, Math.max(limit * 40, 500)),
-  })
-  const references: LanguageReferenceRecord[] = []
-
-  for (const file of selection.files) {
-    const content = await readSourceFile(ctx, file)
-    if (!isPresent(content)) continue
-
+  return scanReferences(ctx, input, DefaultPythonExtensions, (file, content, isMatch, remaining) => {
+    const matches: LanguageReferenceRecord[] = []
     const root = parsePythonSource(content)
     const visit = (node: PythonSyntaxNode): void => {
-      if (node.name === 'VariableName') {
-        const text = nodeText(content, node)
-        const matched = exactWord ? text === input.symbol : text.includes(input.symbol)
-        if (matched) {
-          const position = nodePosition(content, node)
-          references.push({
-            path: file,
-            language: pythonLanguageService.id,
-            line: position.line,
-            column: position.column,
-            excerpt: lineAt(content, position.line).trim(),
-          })
-        }
+      if (matches.length >= remaining) return
+      if (node.name === 'VariableName' && isMatch(nodeText(content, node))) {
+        const position = nodePosition(content, node)
+        matches.push({
+          path: file,
+          language: pythonLanguageService.id,
+          line: position.line,
+          column: position.column,
+          excerpt: lineAt(content, position.line).trim(),
+        })
       }
-      if (references.length > limit) return
       for (const child of childrenOf(node)) visit(child)
     }
     visit(root)
-    if (references.length > limit) break
-  }
-
-  return {
-    references: references.slice(0, limit),
-    referenceCount: references.length,
-    scannedFiles: selection.files.length,
-    truncated: references.length > limit || selection.truncated,
-  }
+    return matches
+  })
 }
 
 export const pythonLanguageService: LanguageNavigationService = {

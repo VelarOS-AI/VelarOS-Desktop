@@ -16,7 +16,9 @@ import {
 import { pythonLanguageService } from './PythonNavigation'
 import type { VelaTool } from './Types'
 
-export const DefaultLimit = 100
+import { DefaultNavigationLimit as DefaultLimit } from './LanguageService'
+
+export { DefaultLimit }
 export const DefaultMaxDepth = 12
 
 export const builtinLanguageToolsPlugin: LanguageToolsPlugin = {
