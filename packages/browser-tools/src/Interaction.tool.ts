@@ -212,6 +212,7 @@ const browserNavigatePage = defineBrowserTool<{
     })
     .superRefine((input, issueCtx) => {
       // goto 没有 URL 时无法执行，提前用 zod 返回结构化错误。
+      // (注:action 必填,「两参皆空」在基础 parse 就挡住,无需 ① 判别路径的那道空校验。)
       if (input.action === 'goto' && !input.url?.trim()) {
         issueCtx.addIssue({
           code: z.ZodIssueCode.custom,
