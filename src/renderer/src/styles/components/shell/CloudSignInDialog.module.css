@@ -37,3 +37,11 @@
 .form button:not(.googleButton) {
   @apply mt-2 w-full;
 }
+
+.registerPrompt {
+  @apply flex items-center justify-center gap-1 text-xs text-muted-foreground;
+}
+
+.form button.registerLink {
+  @apply m-0 h-auto w-auto p-0 text-xs;
+}

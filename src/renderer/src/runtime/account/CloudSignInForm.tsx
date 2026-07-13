@@ -7,6 +7,7 @@ import { GoogleBrandIcon } from '@components/brand'
 import { useI18n } from '@/i18n'
 
 import { useCloudAccount } from './CloudAccountContext'
+import { openVelarOSAccountUrl } from './cloudAccountModel'
 
 import styles from '@/styles/components/shell/CloudSignInDialog.module.css'
 
@@ -102,6 +103,18 @@ export function CloudSignInForm({
       <Button type="submit" disabled={!!submitting || !email.trim() || !password}>
         {submitting === 'password' ? t('account.signInSubmitting') : t('account.signInSubmit')}
       </Button>
+      <div className={styles.registerPrompt}>
+        <span>{t('account.registerPrompt')}</span>
+        <Button
+          type="button"
+          variant="link"
+          className={styles.registerLink}
+          disabled={!!submitting}
+          onClick={() => openVelarOSAccountUrl('https://velaros.cn/register')}
+        >
+          {t('account.registerLink')}
+        </Button>
+      </div>
     </form>
   )
 }
