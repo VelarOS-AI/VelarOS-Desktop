@@ -19,7 +19,7 @@ bun tools/agent-lab/clean.mjs --apply    # 清理测试会话垃圾(需先停 ap
 1. **构建期检查**(`bun run check`):架构守卫/脚本规范/迁移/**schema 完整性**(`check:schemas`,拦工具零参数退化+browser 模型面保形基线)/lint/typecheck。重要规则一律内置成检查,不写易腐的单测。
 2. **agent-lab 真机跑分**(见上)。
 
-`tests/` 目录按维护者决定**不再维护**(产品演化快,临时测试很快过时);不要在那里新增测试,需要锁的规则做成 check 或 agent-lab 场景。
+仓库**不设单测层**(tests/ 已整体退役:产品演化快,临时测试很快过时);不要新建测试目录,需要锁的规则做成 check 链检查或 agent-lab 场景。
 
 ## 文档约定
 
