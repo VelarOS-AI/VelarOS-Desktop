@@ -1,0 +1,71 @@
+# Agent 执行链路统一优化沉淀
+
+> 目的:固化 2026-07 四轮统一优化战役的产出——宽容铁律、单源契约、测试基建、否决判决与坑清单。写新工具、动 agent 链路、或想合并"看起来重复"的代码之前,先读本档。实证基础:288 会话/1460 工具调用的摩擦挖掘 + 每片改动过真机摩擦回归门(10 任务电池零调用失败)。
+
+## 1. 八条宽容铁律(工具参数设计的强制约定)
+
+模型调工具失败的最大来源不是模型,而是苛刻的 schema。以下八条来自真机实证,已代码化为 `packages/core/src/utils/ForgivingSchema.ts`(7 原语 + 8 语义锁测试),**新工具一律用这套原语拼参数,不要手写硬拒**:
+
+1. **引用集合参数 miss 要回带有效项清单 + 可引用句柄**(1-based 序号;`buildValidItemsHint`)。别让模型瞎猜 id。
+2. **互斥参数都传时按优先序收下**(`preferFirst`);**空输入是 no-op 不是错误**(`emptyIsNoop`)。
+3. **数量参数(limit/maxChars/maxDepth)一律钳制不拒绝**(`clampedInt`;既有共享原语在 `core/utils/ToolInputBounds.ts`)。传 999 收下当上限,不报错。
+4. **模型面 schema 用 `.strip()` 不用 `.strict()`**,判别功能性(discriminated union 判型)除外。
+5. **条件必填给安全默认**(`withDefaultNote`),默认值写进参数描述。
+6. **缺判别字段从 action 专属字段推断**(`inferActionFromFields`);唯一命中才推断,歧义不猜。
+7. **自动过滤器/scaffold 不得静默否决显式意图**(例:计划合并器不得用脚手架步骤覆盖模型手写计划——靠 origin 标记区分)。
+8. **系统替模型做的调整要回显**(`buildAppliedAdjustments`):钳了值/给了默认/采了别名,结果里告诉模型。
+
+推论:**完成态引用一律幂等**——`complete_step` 指向已 skipped/已 resolved 的步骤是"确认收尾"不是错误(StepRefs 引擎已实现,真机 F5 五连拒事故的教训)。
+
+## 2. 单源契约与"别再复制"清单
+
+以下每一处都曾双份/多份维护并**实际发生过漂移 bug**(一边修了 bug 另一边没修)。权威定义已收敛,文件内有警示注释;想复制前先看这张表:
+
+| 契约/逻辑 | 唯一权威 | 曾经的漂移 |
+|---|---|---|
+| ToolBrowserApi / BrowserPageState | `packages/browser-tools/src/Types.ts` | getTurnContextSnapshot 单边缺失 |
+| SystemToolSystemApi | `packages/system-tools/src/Types.ts`(app 侧 extends 加宿主专属) | sendNotification 单边、terminateBackgroundTask 签名分叉 |
+| WorkspaceAuthorizationDecision 系 | `packages/core/src/types/workspace.ts` | 四份并存,一份把 notice 退化成 unknown,一份含零读者死字段 |
+| 浏览器坐标恢复 | `packages/browser-tools/src/TargetActionRecovery.ts` | 双份双向漂移(covered 短路/异常降级/abort 检查各修一边)+ 双倍截图副作用;增强层只留纯注解 |
+| 折叠桩标记 | `packages/agent-runtime/src/agent/context/contextRefEnvelope.ts` | 曾有 8 种皮各自嗅探,互认缺失导致双重折叠 |
+| 步骤生命周期引擎 | `src/main/tools/collections/builtin/StepRefs.ts` | Plans/Goals 双份;语义差异(failed 是否算已解决)走参数 |
+| 语言导航脚手架 | `src/main/tools/collections/workspace/LanguageService.ts` | 三份助手 + 四个 driver 外壳;JsTs 曾忽略 maxDepth 入参 |
+| 工具事件发射 | `packages/agent-runtime/src/tools/Executor.ts`(emitTool*Event) | Executor/ControlToolRunner 双份 |
+
+约束两条:
+- 包接口加**必选**成员前想清楚:`LocalSystemKernel`(CLI)implements 包接口,会被 break;Electron 宿主专属能力一律 app 侧 `extends`。
+- 语义差异**参数化而非静默统一**。四战役修的漂移 bug,多半源于当年"看着一样就复制,后来各改各的"。
+
+## 3. 测试与验证基建(怎么用)
+
+- **摩擦回归门**:`node tools/agent-lab/marathon-friction.mjs` —— 10 个真实任务驱动运行中的 app,覆盖 20+ 工具,基线是零调用失败。动过 agent 链路后跑一遍即知有没有弄坏。
+- **agent-lab 工作台**(`tools/agent-lab/`):场景驱动 + 全量上下文归档 + 断言 + 报告;`scenarios/` 下加场景即扩展电池。
+- **velar-hooks CLI**(`scripts/tools/velar-hooks.mjs`):headless 驱动真实 app(发任务/批准/截图/运行态/压缩/转交),自驱测试遥控器。
+- **browser schema 快照锁**:`tests/main/agent/browserSchemaSnapshot.test.ts` —— 40 个浏览器工具模型面 JSON schema 哈希基线。改坏 schema(含 transform 未走 `io:'input'` 导致的零参数退化)单测当场红。有意变化用 `BROWSER_SCHEMA_SNAPSHOT_UPDATE=1` 重生成并在提交里说明。
+- **语义锁测试**:`planStepMatching` / `promptDedupTwoState` / `foldStubB3` / `forgivingSchemaKit` / `contextRefEnvelope` —— 行为契约锁,改动相关语义先看这些测试在锁什么。
+
+## 4. 否决判决存档(别再捡起来)
+
+以下候选经深查后**判定不做**,证据一并存档;重新提起前先推翻当时的证据:
+
+- **tool_map 结果瘦身**:map 主体是真实工具清单,裁了丢信息;两轮独立分析同结论。
+- **browser schema 全量片段化**:审计估计"逐字 5 份",深侦察实测=真重复约 15 字段 + 刻意语境变体约 8 + 分层 transform 差异 3 + 措辞漂移 8;静默统一陷阱密布(判别功能性/语境措辞/钳制与硬拒分层)。快照锁保留为保形基建。
+- **exact 层 timeout 硬拒改钳制**:`browserActExactSchema` 全仓零外部消费者,模型面 flat 层已钳制,exact 只见钳后值——死防线,不动。
+- **web_* 蛇形参数改 camelCase**:`source_id` 入参镜像结果字段名,是自洽岛;单改入参反而制造新的不一致。改要连结果字段+渲染器整链一起(待产品决策)。
+- **编辑前置召回门**(ContextCodeEditRecallGuard):已删除,死锁根因见档;**别再给编辑加前置激活门**。
+
+## 5. 坑清单(真踩过的)
+
+- `z.toJSONSchema` 遇到带 transform 的 schema 必须传 `{ io: 'input' }`,否则抛错并让工具**静默退化成零参数兜底**(模型看到没有参数的工具)。
+- `export type { X } from '...'` **不把名字带进本地作用域**;本文件还要用的,import 和 export 分开写。
+- `packages/core` 源码改完必须 `cd packages/core && bun run build`——workspace 桥消费 dist,陈旧 dist 会让测试用旧代码。
+- 并行开发的另一实例(codex)会把 WIP **暂存进 git index**:提交前必查 `git diff --cached --name-only`,pre-commit 钩子还会整文件重暂存,共改文件用 hunk 级过滤 + `--no-verify`。
+- renderer 的 HMR 会杀 hook 桥:headless 电池跑一半 fired=0 多半是并行实例在编辑 renderer,不是产品 bug。
+- 子 agent 的系统提示词**不进会话归档**(worker-thread-details 只存生命周期);断言提示词内容一律走段渲染层单测,别跟异步归档赛跑。
+- 注意力路由的折叠桩 `ref` 必须保持 toolCallId/message:N 形式,否则召回结果回学(blockIdsByRecallRef)静默失联。
+
+## 6. 待裁决与欠账
+
+- **待产品裁决**:工具合并候选(get_browser_workspace_manifest→browser_files、capture_region→export_page、request_confirmation 与 action cards 语义)、改名候选(task/job 混用、get_project_context vs get_project_info)、web_* 参数风格整链统一。
+- **欠账**:并行实例安静后补跑一次干净的摩擦电池(战役四收尾时电池被并行 HMR 干扰,有效案例全部零失败但未取得单跑 10/10)。
+- **候选(证据在,可拾起)**:语言导航新语言接入直接用 LanguageService 脚手架;ForgivingSchema 存量工具回迁(低优先,实证摩擦大头已修)。

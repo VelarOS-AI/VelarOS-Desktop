@@ -72,6 +72,7 @@
 | [solo-coding-workflow-orchestrator-v3.md](./solo-coding-workflow-orchestrator-v3.md) | Solo coding 阶段化编排规格 |
 | [desktop-runtime.md](./desktop-runtime.md) | 桌面验证产品运行时说明 |
 | [agent-role-execution.md](./agent-role-execution.md) | 角色路由与 execution 架构 |
+| [agent-execution-hardening.md](./agent-execution-hardening.md) | Agent 执行链路统一优化沉淀:宽容铁律/单源契约/测试基建/否决判决/坑清单 |
 
 ### 专题手册
 
