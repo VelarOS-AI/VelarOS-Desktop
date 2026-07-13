@@ -11,7 +11,7 @@ version: 1.0.0
 ## 工作流程
 
 1. find_references / analyze_symbol_impact 摸清波及面，向用户报数（多少文件、多少调用点）再动手。
-2. 优先语义级工具：rename_symbol、move_file_update_imports；禁止用裸文本替换做跨文件改名。
+2. 优先语义级工具：rename_symbol、move_file；禁止用裸文本替换做跨文件改名。
 3. 每完成一步用 language_diagnostics 确认没有新增错误，再进行下一步。
 4. 重构完成后用 ws_run_command 跑受影响的测试与类型检查。
 5. git_diff 汇总全部变更请用户过目；中途失败用 ws_rollback 回到重构前状态，不要留半成品。

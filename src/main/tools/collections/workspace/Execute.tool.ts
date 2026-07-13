@@ -157,7 +157,8 @@ const runCommand = defineWorkspaceVelaTool<{
   parallel?: boolean
   allowRepeat?: boolean
 }>({
-  name: 'run_command',
+  // 内部契约名必须与注册名一致:examples registry 按本名建键,按暴露名取示例的消费方会 miss。
+  name: 'ws_run_command',
   role: 'execute',
   category: 'workspace-execute',
   summary: '在工作区中运行 shell 命令。',

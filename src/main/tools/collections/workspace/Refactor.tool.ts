@@ -449,7 +449,8 @@ const moveFileUpdateImports = defineWorkspaceVelaTool<{
   dryRun?: boolean
   cwd?: string
 }>({
-  name: 'move_file_update_imports',
+  // 内部契约名必须与注册名一致(examples registry 键脱节问题,同 ws_run_command)。
+  name: 'move_file',
   role: 'edit',
   category: 'workspace-edit',
   summary: '移动或重命名文件并更新引用路径。',
