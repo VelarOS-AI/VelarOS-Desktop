@@ -26,6 +26,7 @@ import type {
   ToolExecutionPlanUpdate,
 } from '@velaros/core/types'
 
+import { cloudSessionAccess } from '../../account/CloudSessionAccess'
 import type { SubAgentGuidanceRelayService } from '../../agent/SubAgentGuidanceRelayService'
 import { storagePathService } from '../../storage/core/PathService'
 import type { WorkspaceCollaborationCoordinator } from '../../workspace/collaboration'
@@ -168,6 +169,7 @@ class ExecutionService {
    * 绑定 stream listener、状态收尾、异常转换和清理 listener。
    */
   public async runManagedExecution(params: RunManagedExecutionParams): Promise<ExecutionRecord> {
+    cloudSessionAccess.assertAuthenticated()
     return this.managedRunner.run(params)
   }
 
@@ -436,6 +438,15 @@ class ExecutionService {
       executionIds,
     })
     return true
+  }
+
+  /** Cloud 登录失效等系统级边界使用：一次中断所有活跃 agent 执行。 */
+  public abortAllActive(reason = '系统停止了运行。'): readonly string[] {
+    const executionIds = this.sourceSessionGuard.abortAll(reason)
+    if (!executionIds.isEmpty) {
+      this.log.info('all active executions abort requested', { executionIds, reason })
+    }
+    return executionIds
   }
 
   /** 读取指定执行记录。 */

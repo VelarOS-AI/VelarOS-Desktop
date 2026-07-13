@@ -18,6 +18,7 @@ import type {
 } from '@velaros/core/types'
 
 import { useSystemConfig } from '@hooks/app/provider/AppConfigProvider'
+import { useTimerScope } from '@hooks/generic'
 import { rendererIpc, rendererIpcAvailable } from '@/ipc'
 
 import {
@@ -56,6 +57,7 @@ interface CloudAccountBridgeWindow {
 }
 
 const CloudAccountContext = createContext<Nullable<CloudAccountContextValue>>(null)
+const DesktopSessionHeartbeatMs = 60_000
 
 export function readCloudAccountBridge(): CloudAccountBridge | undefined {
   const injected = (window as unknown as CloudAccountBridgeWindow).velarosCloudAccount
@@ -97,6 +99,7 @@ export function CloudAccountProvider({
 }): React.JSX.Element {
   const location = useLocation()
   const { advancedRuntime } = useSystemConfig()
+  const heartbeatTimers = useTimerScope('CloudAccountProvider.sessionHeartbeat')
   const [state, setState] = useState<CloudAccountState>({ status: 'loading' })
   const previewEnabled =
     import.meta.env.DEV &&
@@ -131,7 +134,6 @@ export function CloudAccountProvider({
   const signIn = useCallback(async (email: string, password: string): Promise<void> => {
     const bridge = readCloudAccountBridge()
     if (!bridge) throw new AppError('NETWORK', 'VelarOS 账户服务不可用。')
-    setState({ status: 'loading' })
     try {
       const snapshot = await bridge.signIn(email, password)
       setState({ status: 'ready', snapshot, isPreview: false })
@@ -144,7 +146,6 @@ export function CloudAccountProvider({
   const signInWithGoogle = useCallback(async (): Promise<void> => {
     const bridge = readCloudAccountBridge()
     if (!bridge) throw new AppError('NETWORK', 'VelarOS 账户服务不可用。')
-    setState({ status: 'loading' })
     try {
       const snapshot = await bridge.signInWithGoogle()
       setState({ status: 'ready', snapshot, isPreview: false })
@@ -168,6 +169,17 @@ export function CloudAccountProvider({
     setState({ status: 'signed-out' })
   }, [previewEnabled])
 
+  const invokeAuthenticated = useCallback(async <T,>(operation: () => Promise<T>): Promise<T> => {
+    try {
+      return await operation()
+    } catch (error) {
+      if (error instanceof AppError && error.code === 'AUTH') {
+        setState({ status: 'signed-out' })
+      }
+      throw error
+    }
+  }, [])
+
   const submitFeedback = useCallback(
     async (input: FeedbackSubmission): Promise<{ readonly id: string }> => {
       if (previewEnabled) return { id: 'preview-feedback' }
@@ -176,9 +188,9 @@ export function CloudAccountProvider({
       if (!bridge) {
         throw new AppError('NETWORK', '请先登录 VelarOS，再提交反馈。')
       }
-      return bridge.submitFeedback(input)
+      return invokeAuthenticated(() => bridge.submitFeedback(input))
     },
-    [previewEnabled]
+    [invokeAuthenticated, previewEnabled]
   )
 
   const askSupport = useCallback(
@@ -192,26 +204,26 @@ export function CloudAccountProvider({
         }
       const bridge = readCloudAccountBridge()
       if (!bridge) throw new AppError('NETWORK', '请先登录 VelarOS，再使用 AI 客服。')
-      return bridge.askSupport(input)
+      return invokeAuthenticated(() => bridge.askSupport(input))
     },
-    [previewEnabled]
+    [invokeAuthenticated, previewEnabled]
   )
 
   const getBenefits = useCallback(async (): Promise<AccountBenefitsSnapshot> => {
     if (previewEnabled) return CloudAccountPreviewBenefits
     const bridge = readCloudAccountBridge()
     if (!bridge) throw new AppError('NETWORK', '请先登录 VelarOS。')
-    return bridge.getBenefits()
-  }, [previewEnabled])
+    return invokeAuthenticated(() => bridge.getBenefits())
+  }, [invokeAuthenticated, previewEnabled])
 
   const redeemCode = useCallback(
     async (code: string): Promise<RedeemCodeResult> => {
       if (previewEnabled) return { redeemed: true, softwareDays: 30, modelCreditMicros: 0 }
       const bridge = readCloudAccountBridge()
       if (!bridge) throw new AppError('NETWORK', '请先登录 VelarOS。')
-      return bridge.redeemCode(code)
+      return invokeAuthenticated(() => bridge.redeemCode(code))
     },
-    [previewEnabled]
+    [invokeAuthenticated, previewEnabled]
   )
 
   const getModelBilling = useCallback(
@@ -229,14 +241,50 @@ export function CloudAccountProvider({
         }
       const bridge = readCloudAccountBridge()
       if (!bridge) throw new AppError('NETWORK', '请先登录 VelarOS。')
-      return bridge.getModelBilling(query)
+      return invokeAuthenticated(() => bridge.getModelBilling(query))
     },
-    [previewEnabled]
+    [invokeAuthenticated, previewEnabled]
   )
 
   useEffect((): void => {
     void refresh()
   }, [refresh])
+
+  useEffect(() => {
+    if (previewEnabled || state.status !== 'ready') return
+    const bridge = readCloudAccountBridge()
+    if (!bridge) return
+    let cancelled = false
+    let heartbeatTimer: Nullable<ReturnType<typeof heartbeatTimers.after>> = null
+
+    const scheduleNextCheck = (): void => {
+      if (cancelled) return
+      heartbeatTimer = heartbeatTimers.after(DesktopSessionHeartbeatMs, () => void checkSession(), {
+        label: 'cloud-account.session-heartbeat',
+      })
+    }
+
+    const checkSession = async (): Promise<void> => {
+      try {
+        const snapshot = await bridge.getSnapshot()
+        if (!cancelled) setState({ status: 'ready', snapshot, isPreview: false })
+      } catch (error) {
+        if (cancelled) return
+        if (error instanceof AppError && error.code === 'AUTH') {
+          setState({ status: 'signed-out' })
+          return
+        }
+        Log.tag('cloud-account').warn('Cloud account heartbeat failed', error)
+      }
+      scheduleNextCheck()
+    }
+
+    scheduleNextCheck()
+    return () => {
+      cancelled = true
+      heartbeatTimer?.cancel()
+    }
+  }, [heartbeatTimers, previewEnabled, state.status])
 
   useEffect((): void => {
     if (state.status !== 'ready' || state.snapshot.features.experimentalFeatures) return

@@ -27,8 +27,10 @@ import type {
 } from '@velaros/core/types'
 import { type TimerLease, TimerScope } from '@velaros/core/utils/TimerScope'
 
-import type { ScheduledTaskTranscriptStore } from '../storage/scheduler/ScheduledTaskTranscriptStore'
+import type { CloudSessionAccess } from '../account/CloudSessionAccess'
+import { cloudSessionAccess } from '../account/CloudSessionAccess'
 import type { ScheduledTaskLedgerStore } from '../storage/scheduler/ScheduledTaskLedgerStore'
+import type { ScheduledTaskTranscriptStore } from '../storage/scheduler/ScheduledTaskTranscriptStore'
 
 import {
   advanceNextRunAt,
@@ -78,6 +80,8 @@ interface ScheduledTaskServiceOptions {
   systemNotificationService?: {
     send: (request: SystemNotificationRequest) => SystemNotificationResult
   }
+  /** 已由 Cloud 实时验证的会话闸门；未登录时任何触发路径都不得执行任务。 */
+  sessionAccess?: Pick<CloudSessionAccess, 'authenticated' | 'assertAuthenticated'>
 }
 
 /**
@@ -97,6 +101,7 @@ export class ScheduledTaskService {
   private readonly systemNotificationService: Nullable<NonNullable<
     ScheduledTaskServiceOptions['systemNotificationService']
   >>
+  private readonly sessionAccess: Pick<CloudSessionAccess, 'authenticated' | 'assertAuthenticated'>
   private tickLease: Nullable<TimerLease> = null
   private ticking = false
 
@@ -112,20 +117,30 @@ export class ScheduledTaskService {
     this.transcriptStore = options.transcriptStore ?? null
     this.ledgerStore = options.ledgerStore ?? null
     this.systemNotificationService = toNullable(options.systemNotificationService)
+    this.sessionAccess = options.sessionAccess ?? cloudSessionAccess
   }
 
   /** 启动周期 tick；幂等。 */
   public start(): void {
-    if (this.tickLease) return
+    if (this.tickLease || !this.sessionAccess.authenticated) return
     this.tickLease = this.timers.every(this.tickIntervalMs, () => {
       void this.tick()
     })
   }
 
-  /** 停止 tick 并释放计时器。 */
-  public stop(): void {
-    this.timers.dispose()
+  /** 暂停 tick 并中止在跑任务；保留计时器作用域，后续登录可恢复。 */
+  public pause(reason = TerminatedRunDetail): void {
+    this.tickLease?.cancel()
     this.tickLease = null
+    for (const controller of this.inFlightControllers.values()) {
+      if (!controller.signal.aborted) controller.abort(reason)
+    }
+  }
+
+  /** 永久停止调度器并释放计时器。 */
+  public stop(): void {
+    this.pause()
+    this.timers.dispose()
   }
 
   public listTasks(): ScheduledTask[] {
@@ -236,6 +251,7 @@ export class ScheduledTaskService {
 
   /** 手动立即触发一次（不改变既有调度节奏之外的语义，仍会推进 nextRunAt）。 */
   public async runNow(id: string): Promise<ScheduledTaskRun> {
+    this.sessionAccess.assertAuthenticated()
     const task = this.requireTask(id)
     return this.fireTask(task)
   }
@@ -250,6 +266,7 @@ export class ScheduledTaskService {
 
   /** 扫描并串行触发当前所有到期任务；返回本次触发产生的运行记录。 */
   public async runDueTasks(): Promise<ScheduledTaskRun[]> {
+    this.sessionAccess.assertAuthenticated()
     const now = this.now()
     const due = this.repository
       .listTasks()
@@ -275,6 +292,7 @@ export class ScheduledTaskService {
   }
 
   private async fireTask(task: ScheduledTask): Promise<ScheduledTaskRun> {
+    this.sessionAccess.assertAuthenticated()
     if (this.inFlightControllers.has(task.id)) {
       const skipped: ScheduledTaskRun = {
         id: this.idFactory(),

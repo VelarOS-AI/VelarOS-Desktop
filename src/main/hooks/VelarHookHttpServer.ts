@@ -92,12 +92,15 @@ class VelarHookHttpServer {
     await this.removeEndpointFile()
     if (!server) return
 
-    await new Promise<void>((resolve, reject) => {
+    const stopped = new Promise<void>((resolve, reject) => {
       server.close((error) => {
         if (error) reject(error)
         else resolve()
       })
     })
+    // SSE/keep-alive 连接不会自行结束；主动断开，保证退出登录后 stop 可完成、再次登录可恢复。
+    server.closeAllConnections()
+    await stopped
   }
 
   private async handle(request: IncomingMessage, response: ServerResponse): Promise<void> {

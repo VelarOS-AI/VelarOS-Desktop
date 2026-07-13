@@ -18,6 +18,9 @@ import { TimerScope } from '@velaros/core/utils/TimerScope'
 
 import type { HttpClient } from '../storage/core/HttpClient'
 
+import type { CloudSessionAccess } from './CloudSessionAccess'
+import { cloudSessionAccess } from './CloudSessionAccess'
+
 const RefreshBeforeExpiryMs = 60_000
 const GoogleSignInWaitMaxMs = 3 * 60_000
 const ModelPricingClientCacheMs = 15 * 60_000
@@ -26,6 +29,17 @@ interface CloudAccountSessionStore {
   load(): Promise<Nullable<CloudPasswordSession>>
   save(session: CloudPasswordSession): Promise<void>
   clear(): Promise<void>
+}
+
+interface CloudAccountSessionLease {
+  readonly session: CloudPasswordSession
+  readonly revision: number
+}
+
+interface AuthorizedJsonOptions<T> {
+  readonly method?: 'GET' | 'POST'
+  readonly body?: unknown
+  readonly onSuccess?: (value: T) => void
 }
 
 type CloudAccountHttpClient = Pick<HttpClient, 'postJson' | 'requestJson'>
@@ -37,7 +51,12 @@ export class CloudAccountService {
   readonly #openExternal: (url: string) => Promise<void>
   readonly #fetch: typeof fetch
   readonly #onFeatureAccess: (features: Nullable<CloudSoftwareFeatureAccessSnapshot>) => void
+  readonly #sessionAccess: CloudSessionAccess
   #session: Nullable<CloudPasswordSession> = null
+  #sessionRevision = 0
+  #sessionMutationTail: Promise<void> = Promise.resolve()
+  #sessionRefresh: Nullable<Promise<CloudPasswordSession>> = null
+  #storedSessionLoadAllowed = true
   #googleSignIn: Nullable<Promise<CloudAccountSnapshot>> = null
   #modelPricingCache: Nullable<{
     catalog: ModelPricingCatalog
@@ -51,7 +70,8 @@ export class CloudAccountService {
     openExternal: (url: string) => Promise<void>,
     fetchImpl: typeof fetch = fetch,
     onFeatureAccess: (features: Nullable<CloudSoftwareFeatureAccessSnapshot>) => void = () =>
-      undefined
+      undefined,
+    sessionAccess: CloudSessionAccess = cloudSessionAccess
   ) {
     this.#baseUrl = baseUrl.trim().replace(/\/$/, '')
     this.#http = http
@@ -59,6 +79,7 @@ export class CloudAccountService {
     this.#openExternal = openExternal
     this.#fetch = fetchImpl
     this.#onFeatureAccess = onFeatureAccess
+    this.#sessionAccess = sessionAccess
   }
 
   public async signIn(email: string, password: string): Promise<CloudAccountSnapshot> {
@@ -70,14 +91,17 @@ export class CloudAccountService {
         errorContext: 'VelarOS 登录',
       }
     )
-    await this.#storeSession(session)
+    await this.#storeNewSession(session)
     return this.getSnapshot()
   }
 
   public async signOut(): Promise<void> {
+    this.#sessionRevision += 1
     this.#session = null
+    this.#storedSessionLoadAllowed = false
+    this.#sessionAccess.setAuthenticated(false)
     this.#onFeatureAccess(null)
-    await this.#tokens.clear()
+    await this.#mutateStoredSession(() => this.#tokens.clear())
   }
 
   public signInWithGoogle(): Promise<CloudAccountSnapshot> {
@@ -90,14 +114,12 @@ export class CloudAccountService {
   }
 
   public async getSnapshot(): Promise<CloudAccountSnapshot> {
-    try {
-      const snapshot = await this.#authorizedJson<CloudAccountSnapshot>('/v1/account/usage')
-      this.#onFeatureAccess(snapshot.features)
-      return snapshot
-    } catch (error) {
-      this.#onFeatureAccess(null)
-      throw error
-    }
+    return this.#authorizedJson<CloudAccountSnapshot>('/v1/account/usage', {
+      onSuccess: (snapshot) => {
+        this.#sessionAccess.setAuthenticated(true)
+        this.#onFeatureAccess(snapshot.features)
+      },
+    })
   }
 
   public async getBenefits(): Promise<CloudAccountBenefitsSnapshot> {
@@ -149,7 +171,7 @@ export class CloudAccountService {
   }
 
   public async submitFeedback(input: CloudFeedbackSubmission): Promise<{ id: string }> {
-    const session = await this.#requireSession()
+    const lease = await this.#requireSession()
     const form = new FormData()
     form.set('message', input.message)
     if (input.appVersion) form.set('appVersion', input.appVersion)
@@ -159,10 +181,16 @@ export class CloudAccountService {
     }
     const response = await fetch(`${this.#baseUrl}/v1/feedback`, {
       method: 'POST',
-      headers: { Authorization: `Bearer ${session.accessToken}` },
+      headers: { Authorization: `Bearer ${lease.session.accessToken}` },
       body: form,
     })
     if (!response.ok) {
+      if (response.status === 401) {
+        if (!(await this.#signOutIfCurrent(lease))) {
+          throw new AppError('STALE_SESSION', '账户请求使用的登录状态已被替换。')
+        }
+        throw new AppError('AUTH', '当前账号已在另一台设备登录，请重新登录。')
+      }
       throw new AppError('NETWORK', `反馈提交失败：${response.status}`)
     }
     return (await response.json()) as { id: string }
@@ -195,12 +223,14 @@ export class CloudAccountService {
       throw new AppError('SECURITY', 'Velar 模型请求地址不受信任。')
     }
 
-    const session = await this.#requireSession()
+    const lease = await this.#requireSession()
     const headers = new Headers(input instanceof Request ? input.headers : undefined)
     new Headers(init?.headers).forEach((value, key) => headers.set(key, value))
-    headers.set('Authorization', `Bearer ${session.accessToken}`)
+    headers.set('Authorization', `Bearer ${lease.session.accessToken}`)
     if (!headers.has('Idempotency-Key')) headers.set('Idempotency-Key', crypto.randomUUID())
-    return this.#fetch(input, { ...init, headers })
+    const response = await this.#fetch(input, { ...init, headers })
+    if (response.status === 401) await this.#signOutIfCurrent(lease)
+    return response
   }
 
   public async fetchPluginResource(
@@ -213,24 +243,35 @@ export class CloudAccountService {
       throw new AppError('SECURITY', '插件下载地址不受信任。')
     }
 
-    const session = await this.#requireSession()
+    const lease = await this.#requireSession()
     const headers = new Headers(init?.headers)
-    headers.set('Authorization', `Bearer ${session.accessToken}`)
-    return this.#fetch(target, { ...init, headers })
+    headers.set('Authorization', `Bearer ${lease.session.accessToken}`)
+    const response = await this.#fetch(target, { ...init, headers })
+    if (response.status === 401) await this.#signOutIfCurrent(lease)
+    return response
   }
 
-  async #authorizedJson<T>(
-    path: string,
-    options: { method?: 'GET' | 'POST'; body?: unknown } = {}
-  ): Promise<T> {
-    const session = await this.#requireSession()
-    return this.#http.requestJson<T>({
-      url: `${this.#baseUrl}${path}`,
-      method: options.method ?? 'GET',
-      headers: { Authorization: `Bearer ${session.accessToken}` },
-      body: options.body,
-      errorContext: 'VelarOS 账户服务',
-    })
+  async #authorizedJson<T>(path: string, options: AuthorizedJsonOptions<T> = {}): Promise<T> {
+    const lease = await this.#requireSession()
+    try {
+      const result = await this.#http.requestJson<T>({
+        url: `${this.#baseUrl}${path}`,
+        method: options.method ?? 'GET',
+        headers: { Authorization: `Bearer ${lease.session.accessToken}` },
+        body: options.body,
+        errorContext: 'VelarOS 账户服务',
+      })
+      this.#assertCurrentSessionLease(lease)
+      options.onSuccess?.(result)
+      return result
+    } catch (error) {
+      if (error instanceof AppError && error.code === 'AUTH') {
+        if (!(await this.#signOutIfCurrent(lease))) {
+          throw new AppError('STALE_SESSION', '账户请求使用的登录状态已被替换。', error)
+        }
+      }
+      throw error
+    }
   }
 
   async #performGoogleSignIn(): Promise<CloudAccountSnapshot> {
@@ -263,7 +304,7 @@ export class CloudAccountService {
         retryAfterMs = Math.max(500, result.retryAfterMs)
         continue
       }
-      await this.#storeSession(result.session)
+      await this.#storeNewSession(result.session)
       return this.getSnapshot()
     }
     throw new AppError('TIMEOUT', 'Google 登录等待超时，请重新尝试。')
@@ -281,40 +322,117 @@ export class CloudAccountService {
     }
   }
 
-  async #requireSession(): Promise<CloudPasswordSession> {
+  async #requireSession(): Promise<CloudAccountSessionLease> {
     this.#requireConfigured()
-    const session = this.#session ?? (await this.#tokens.load())
+    await this.#sessionMutationTail
+    const revision = this.#sessionRevision
+    const session =
+      this.#session ?? (this.#storedSessionLoadAllowed ? await this.#tokens.load() : null)
+    if (revision !== this.#sessionRevision) return this.#requireSession()
     if (!session) throw new AppError('AUTH', '请先登录 VelarOS。')
     this.#session = session
     if (Date.parse(session.refreshExpiresAt) <= Date.now()) {
       await this.signOut()
       throw new AppError('AUTH', '登录状态已过期，请重新登录。')
     }
-    if (Date.parse(session.accessExpiresAt) - Date.now() <= RefreshBeforeExpiryMs)
-      return this.#refresh(session.refreshToken)
-    return session
+    const currentSession =
+      Date.parse(session.accessExpiresAt) - Date.now() <= RefreshBeforeExpiryMs
+        ? await this.#refresh(session.refreshToken)
+        : session
+    if (
+      revision !== this.#sessionRevision ||
+      currentSession.accessToken !== this.#session?.accessToken
+    ) {
+      throw new AppError('STALE_SESSION', '登录状态已被更新，忽略旧会话结果。')
+    }
+    return { session: currentSession, revision }
   }
 
   async #refresh(refreshToken: string): Promise<CloudPasswordSession> {
+    if (this.#sessionRefresh) return this.#sessionRefresh
+
+    const revision = this.#sessionRevision
+    const operation = this.#performRefresh(refreshToken, revision)
+    this.#sessionRefresh = operation
     try {
-      const session = await this.#http.postJson<CloudPasswordSession>(
+      return await operation
+    } finally {
+      if (this.#sessionRefresh === operation) this.#sessionRefresh = null
+    }
+  }
+
+  async #performRefresh(refreshToken: string, revision: number): Promise<CloudPasswordSession> {
+    let session: CloudPasswordSession
+    try {
+      session = await this.#http.postJson<CloudPasswordSession>(
         `${this.#baseUrl}/v1/auth/session/refresh`,
         {
           body: { refreshToken },
           errorContext: 'VelarOS 登录续期',
         }
       )
-      await this.#storeSession(session)
-      return session
     } catch (error) {
-      await this.signOut()
+      if (error instanceof AppError && error.code === 'AUTH') {
+        const currentSession = this.#session
+        if (revision !== this.#sessionRevision || currentSession?.refreshToken !== refreshToken) {
+          throw new AppError('STALE_SESSION', '会话续期请求使用的登录状态已被替换。', error)
+        }
+        await this.signOut()
+      }
       throw error
+    }
+    await this.#storeSession(session, revision)
+    return session
+  }
+
+  async #storeNewSession(session: CloudPasswordSession): Promise<void> {
+    const revision = ++this.#sessionRevision
+    await this.#storeSession(session, revision)
+  }
+
+  async #storeSession(session: CloudPasswordSession, revision: number): Promise<void> {
+    await this.#mutateStoredSession(async () => {
+      this.#assertCurrentSessionRevision(revision)
+      await this.#tokens.save(session)
+      this.#assertCurrentSessionRevision(revision)
+      this.#storedSessionLoadAllowed = true
+      this.#session = session
+    })
+  }
+
+  async #mutateStoredSession<T>(mutation: () => Promise<T>): Promise<T> {
+    const operation = this.#sessionMutationTail.then(mutation)
+    this.#sessionMutationTail = operation.then(
+      () => undefined,
+      () => undefined
+    )
+    return operation
+  }
+
+  #assertCurrentSessionRevision(revision: number): void {
+    if (revision !== this.#sessionRevision) {
+      throw new AppError('STALE_SESSION', '登录状态已被更新，忽略旧会话结果。')
     }
   }
 
-  async #storeSession(session: CloudPasswordSession): Promise<void> {
-    await this.#tokens.save(session)
-    this.#session = session
+  #assertCurrentSessionLease(lease: CloudAccountSessionLease): void {
+    if (
+      lease.revision !== this.#sessionRevision ||
+      lease.session.accessToken !== this.#session?.accessToken
+    ) {
+      throw new AppError('STALE_SESSION', '账户请求使用的登录状态已被替换。')
+    }
+  }
+
+  async #signOutIfCurrent(lease: CloudAccountSessionLease): Promise<boolean> {
+    try {
+      this.#assertCurrentSessionLease(lease)
+    } catch (error) {
+      if (error instanceof AppError && error.code === 'STALE_SESSION') return false
+      throw error
+    }
+    await this.signOut()
+    return true
   }
 
   #requireConfigured(): void {

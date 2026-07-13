@@ -13,6 +13,7 @@ import { I18nProvider } from '@/i18n'
 import { AppConfigProvider } from '../hooks/app/provider/AppConfigProvider'
 
 import { CloudAccountProvider } from './account/CloudAccountContext'
+import { CloudAuthenticationGate } from './account/CloudAuthenticationGate'
 import { ModelPricingProvider } from './pricing/ModelPricingContext'
 import { StartupSequence } from './StartupSequence'
 
@@ -22,15 +23,17 @@ function RootRuntime(): ReactElement {
       <AppConfigProvider>
         <I18nProvider>
           <CloudAccountProvider>
-            <ModelPricingProvider>
-              {/* 全局渲染兜底：任何页面子树渲染异常降级为整页错误结果，避免白屏。 */}
-              <RenderErrorBoundary
-                scope="app-shell"
-                fallback={(error) => <AppShellRenderFailureResult error={error} />}
-              >
-                <StartupSequence />
-              </RenderErrorBoundary>
-            </ModelPricingProvider>
+            {/* 全局渲染兜底：连登录门禁也在边界内，避免账户页异常导致白屏。 */}
+            <RenderErrorBoundary
+              scope="app-shell"
+              fallback={(error) => <AppShellRenderFailureResult error={error} />}
+            >
+              <CloudAuthenticationGate>
+                <ModelPricingProvider>
+                  <StartupSequence />
+                </ModelPricingProvider>
+              </CloudAuthenticationGate>
+            </RenderErrorBoundary>
           </CloudAccountProvider>
         </I18nProvider>
       </AppConfigProvider>

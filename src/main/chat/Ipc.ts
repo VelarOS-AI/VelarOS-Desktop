@@ -57,6 +57,7 @@ import type {
 } from '@velaros/core/types'
 import { IpcChannel } from '@velaros/ipc'
 
+import { cloudSessionAccess } from '../account/CloudSessionAccess'
 import { velarHookBridgeReady } from '../hooks/VelarHookBridgeReady'
 import { IpcEndpoint } from '../ipc/Base'
 
@@ -70,6 +71,7 @@ class ChatIpc extends IpcEndpoint {
   /** 注册 chat + execution 相关全部 IPC handler。 */
   protected registerHandlers(): void {
     this.handleRaw(IpcChannel.Chat_Send, async (event, payload: ChatSendRequest) => {
+      cloudSessionAccess.assertAuthenticated()
       const win = BrowserWindow.fromWebContents(event.sender)
       if (!win) return
       await this.chatService.handleSend(win, payload)

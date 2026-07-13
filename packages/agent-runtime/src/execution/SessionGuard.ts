@@ -72,6 +72,16 @@ class SourceSessionGuard {
     return abortedExecutionIds
   }
 
+  /** 账号失效或进程进入安全停用态时，中断全部来源作用域的活跃执行。 */
+  public abortAll(reason = '系统停止了运行。'): string[] {
+    const abortedExecutionIds: string[] = []
+    for (const current of this.activeExecutions.values()) {
+      current.abortController.abort(reason)
+      abortedExecutionIds.push(current.executionId)
+    }
+    return abortedExecutionIds
+  }
+
   /** 执行结束时清理 active 状态；generation 不匹配说明已经被新执行取代。 */
   public finish(sourceScopeId: string, generation: number): boolean {
     const current = this.activeExecutions.get(sourceScopeId)

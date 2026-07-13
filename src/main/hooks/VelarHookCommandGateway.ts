@@ -6,6 +6,9 @@ import type {
   VelarHookEventKind,
 } from '@velaros/core/types'
 
+import type { CloudSessionAccess } from '../account/CloudSessionAccess'
+import { cloudSessionAccess } from '../account/CloudSessionAccess'
+
 import type { VelarHookRuntime } from './VelarHookRuntime'
 
 interface VelarHookCommandAdapters {
@@ -71,10 +74,15 @@ interface VelarHookCommandAdapters {
 class VelarHookCommandGateway {
   constructor(
     private readonly runtime: VelarHookRuntime,
-    private readonly adapters: VelarHookCommandAdapters
+    private readonly adapters: VelarHookCommandAdapters,
+    private readonly sessionAccess: Pick<
+      CloudSessionAccess,
+      'assertAuthenticated'
+    > = cloudSessionAccess
   ) {}
 
   public async execute(command: VelarHookCommand): Promise<VelarHookCommandResult> {
+    this.sessionAccess.assertAuthenticated()
     const commandId = this.normalizeCommandId(command.id)
     const materializedCommand = this.materializeCommand(command)
 
