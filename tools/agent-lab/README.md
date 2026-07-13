@@ -1,56 +1,84 @@
-# agent-lab — VelarOS 自迭代测试工作台
+# agent-lab — Agent Benchmark 练习场
 
-**agent-in-the-loop 层**：驱动真实运行的 VelarOS app（经 velar-hooks），让内部 agent 跑真实任务，
-把它的**每一步执行 + 收到的完整数据 + 完整上下文**归档到磁盘，做覆盖/边界/上下文/记忆的量化验证。
+用真实运行中的 VelarOS app 给内部 agent 跑分:发真任务、走真链路、全量归档、硬断言。产品维护的一环——改动 agent 链路(工具/提示词/上下文/派发)后在这里过门。
 
-区别于 `scripts/tools/`（单元级、直连 kernel、无真实模型）——这里跑的是端到端的真实 agent。
+区别于 `tests/`(单元级、无真实模型):这里跑的是端到端真实 agent,每案例把**完整上下文**(系统提示词逐段/工具全表/控制面账本/telemetry)归档到 `runs/`,上下文丢了也能复原每一步。
 
-## 为什么持久化是核心
-
-每个场景一跑就把全部可观测数据落盘到 `runs/<runId>/<scenarioId>/`：
-
-- `transcript.json` — 会话消息（role/text/工具调用+结果）
-- `debug-full.json` — **完整上下文**：系统提示词逐段全文、跳过的段及原因、召回记忆、
-  全量消息与助手响应、允许工具全表、控制面账本（注意力路由/裁剪决策）、工具分配/规划 telemetry
-- `events.json` — hook 事件流
-- `metrics.json` — 抽取的量化指标（工具覆盖、probe 数、上下文指标）
-- `result.json` — 断言结果
-
-上下文丢失也能从 `runs/` 完整复原「后面发生了什么」。报告只读磁盘，不依赖内存。
-
-## 用法
+## 30 秒上手
 
 ```bash
-# 前置：VelarOS app 正在运行（bun dev）
-bun tools/agent-lab/run.mjs --list           # 列出场景
-bun tools/agent-lab/run.mjs                   # 跑全部
-bun tools/agent-lab/run.mjs project-fix-bug   # 跑指定
+bun run dev                              # ① 启动 app(另一个终端)
+bun tools/agent-lab/run.mjs              # ② 看有哪些套件
+bun tools/agent-lab/run.mjs friction     # ③ 跑摩擦回归门(~12 分钟,基线=零调用失败)
 ```
 
-结果：`runs/<runId>/report.md`（聚合报告）+ 每场景全量归档目录。
+结果:终端逐案例打印 + `runs/<runId>/report.md` 汇总 + 每案例全量归档(transcript/debug-full/events/metrics)。
 
-## 写场景
+## 套件一览
 
-`scenarios/*.mjs`，default 导出一个场景对象或数组：
+| 套件 | 干什么 | 何时跑 |
+|---|---|---|
+| `friction` | 10 个真实任务扫全工具面调用失败 | **默认门**:改完 agent 链路必跑 |
+| `resilience` | 中止/工具失败/权限拒绝不 brick 会话 | 动了执行循环/错误处理 |
+| `scenarios` | 全部声明式基础场景 | 大改后全面体检 |
+| `dispatch` | 子 agent 派发 + 后台 job + 并发隔离 | 动了 SubAgentDispatcher/后台任务 |
+| `context` | 压缩/召回/会话转交全链路 | 动了上下文治理 |
+| `modes` | goal/plan/proposal 模式 + skills | 动了执行模式/技能系统 |
+| `coverage` | 四期递进的工具面横扫 | 定期,或加删工具后 |
+| `project` | CLI+API 两个项目端到端迭代,地面真值验收 | 大版本前 |
+| `daily` | 日常任务(文件/计算/定时/周报) | 定期 |
+| `browser` | 真实站点导航提取 + 性能 + 登录墙 | 动了浏览器链路 |
+
+组合:`quick` = friction+resilience(PR 级,~25 分钟);`full` = 全部(~4 小时,大版本前)。
+
+## 常用命令
+
+```bash
+bun tools/agent-lab/run.mjs quick                 # PR 级快速信心集
+bun tools/agent-lab/run.mjs friction context      # 跑多个套件
+bun tools/agent-lab/run.mjs scenario --list       # 列出全部单场景
+bun tools/agent-lab/run.mjs scenario 01-project-edit-verify   # 只跑一个场景
+bun tools/agent-lab/clean.mjs                     # 预览练习场造的会话垃圾
+bun tools/agent-lab/clean.mjs --apply             # 清掉(需先停 app)
+```
+
+## 加一个测试
+
+**声明式场景**(推荐):在 `scenarios/` 下新建 `<id>.mjs`,default 导出:
 
 ```js
+import { check, finalText, toolsUsed } from '../analyze.mjs'
 export default {
-  id: 'project-fix-bug',
-  space: 'project',              // project|workbench|system|browser
-  timeoutMs: 240_000,
-  async setup({ scenarioDir }) {
-    // 造测试项目/文件；返回 { projectRoot } 或 { sessionId }
-    return { projectRoot: '/tmp/...' }
-  },
-  task: '给内部 agent 的任务消息',
+  id: 'my-case',
+  space: 'system',              // system | project | browser | workbench
+  timeoutMs: 300_000,
+  // project/workbench 空间需要 setup 造项目(用 scenarios/_helpers.mjs 的 makeProject):
+  // async setup({ scenarioDir }) { return { projectRoot } },
+  task: '给 agent 的真实任务描述',
   steps: [{ send: '追加消息' }, { input: '应答追问' }],   // 可选多步
-  async assert({ sessionId, projectRoot }, capture) {
-    // capture = { transcript, debug, events }；用 analyze.mjs 的纯函数抽信号
-    return [check('测试通过', ...)]
+  async assert({ sessionId, projectRoot }, { transcript, debug, events }) {
+    return [
+      check('调了目标工具', toolsUsed(transcript).includes('save_memory')),
+      check('答案含地面真值', /期望字符串/.test(finalText(transcript))),
+    ]
   },
 }
 ```
 
-## 覆盖目标
+写完在 `suites.mjs` 挂进合适的套件(或用 id 前缀被现有套件的 prefixes 捕获)。**电池**(多轮复杂编排)参考 `marathon-friction.mjs`,写完同样在 `suites.mjs` 注册。
 
-工具全覆盖 · 上下文溢出 · 记忆召回 · 工具边界 · 错误处理 · 并发压力 · turn-context 投递 · 句柄召回。
+判据两条:
+- **一次性修复验证不进套件**——修复用 `tests/` 单测锁,这里只放有长期回归价值的电池。
+- **地面真值优先**:文件真的存在、独立进程冒烟真的通过、公开网页的稳定字符串——比"回答里有关键词"硬得多。
+
+## 断言武器库(analyze.mjs)
+
+`toolsUsed(transcript)` 工具调用名全集 · `finalText(transcript)` 最终回答 · `check(name, ok, detail?)` 断言条目 · `probeCallsBeforeFirstAction(transcript)` 开局探测计数 · `contextMetrics(debug)` 上下文指标。
+
+## 环境与坑
+
+- **前置**:app 跑着(`bun run dev`);入口自动做桥健康检查并自愈(touch index.html 触发整页重载)。
+- **测试会话是真会话**,会出现在侧边栏;跑完用 `clean.mjs` 清。桥探针是固定单例会话(`bridge-probe`),不会繁殖。
+- **并行开发实例(codex 等)编辑 renderer 会触发 HMR 杀桥**:症状=案例 fired=0。不是产品 bug,等它安静或重跑。
+- **runs/ 已 gitignore**,占大了手动清:`rm -rf tools/agent-lab/runs/*`。
+- headless 底层是 `scripts/tools/velar-hooks.mjs`(发任务/批准/截图/debug/压缩/转交),可单独使用。
