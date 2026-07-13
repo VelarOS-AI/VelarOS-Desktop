@@ -50,7 +50,7 @@ async function firedAndErrors(sessionId) {
 
 async function main() {
   mkdirSync(RUN_DIR, { recursive: true })
-  if (!existsSync(ROOT)) { console.error(`靶场项目不存在: ${ROOT}(先跑 marathon-project2)`); process.exit(2) }
+  if (!existsSync(ROOT)) { console.error(`靶场项目不存在: ${ROOT}(先跑 batteries/project-api.mjs)`); process.exit(2) }
   console.info(`▶ 代码智能横扫 会话=${SESSION} 靶场=${ROOT}\n  归档 → ${RUN_DIR}`)
   // 窗口先行不走(用聊天页 project 会话,全天验证过)。
   const warm = await command({ kind: 'send_task', sessionId: SESSION, workspaceRoot: ROOT, message: '这个项目会话接下来做代码智能分析,先回复"准备好了"。' })
