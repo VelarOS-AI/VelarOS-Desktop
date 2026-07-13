@@ -50,16 +50,8 @@
   gap: 8px;
 }
 
-.heading h1,
 .heading p {
   margin: 0;
-}
-
-.heading h1 {
-  color: var(--foreground);
-  font-size: 24px;
-  font-weight: 700;
-  letter-spacing: -0.025em;
 }
 
 .heading p {

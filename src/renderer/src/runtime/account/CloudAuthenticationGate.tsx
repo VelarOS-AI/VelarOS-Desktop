@@ -29,14 +29,13 @@ export function CloudAuthenticationGate({
 
   const unavailable = state.status === 'error'
   return (
-    <main className={styles.root} aria-labelledby="cloud-authentication-title">
+    <main className={styles.root} aria-label={t('account.signInTitle')}>
       <section className={styles.card}>
         <div className={styles.brand}>
           <VelarSailMark size="tiny" motion="steady" showWindLines={false} />
           <span>VelarOS</span>
         </div>
         <div className={styles.heading}>
-          <h1 id="cloud-authentication-title">{t('account.signInTitle')}</h1>
           <p>{t(unavailable ? 'account.unavailableDescription' : 'account.signInDescription')}</p>
         </div>
         {unavailable ? (

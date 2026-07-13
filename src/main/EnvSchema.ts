@@ -13,6 +13,7 @@ import { cleanEnv, str } from 'envalid'
 
 const NodeEnvChoices = ['development', 'production', 'test'] as const
 type NodeEnvValue = (typeof NodeEnvChoices)[number]
+const DefaultVelarCloudUrl = 'https://velaros.cn/api'
 
 /**
  * 启动期校验主进程环境变量配置。
@@ -27,7 +28,7 @@ export function validateMainProcessEnv(): void {
     VELAROS_OLLAMA_BASE_URL: str({ default: '' }),
     VELAROS_OLLAMA_CHAT_MODEL: str({ default: '' }),
     VELAROS_OLLAMA_CONTEXT_WINDOW: str({ default: '' }),
-    VELAROS_CLOUD_URL: str({ default: '' }),
+    VELAROS_CLOUD_URL: str({ default: DefaultVelarCloudUrl }),
     VELAROS_STORAGE_MIGRATION_PUBLIC_KEYS_JSON: str({ default: '' }),
     // Token 估算引擎；详见 packages/core/src/utils/tokenizer.ts。
     // 实际读取在 @velaros/core 内 `process.env` 直读，这里仅做启动期类型/选项校验。
@@ -67,7 +68,7 @@ export const env = {
     return readStringEnv(process.env.VELAROS_OLLAMA_CONTEXT_WINDOW)
   },
   get VELAROS_CLOUD_URL(): string {
-    return readStringEnv(process.env.VELAROS_CLOUD_URL)
+    return readStringEnv(process.env.VELAROS_CLOUD_URL).trim() || DefaultVelarCloudUrl
   },
   get VELAROS_STORAGE_MIGRATION_PUBLIC_KEYS_JSON(): string {
     return readStringEnv(process.env.VELAROS_STORAGE_MIGRATION_PUBLIC_KEYS_JSON)
