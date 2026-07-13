@@ -4,6 +4,18 @@
 
 区别于 `tests/`(单元级、无真实模型):这里跑的是端到端真实 agent,每案例把**完整上下文**(系统提示词逐段/工具全表/控制面账本/telemetry)归档到 `runs/`,上下文丢了也能复原每一步。
 
+## 目录结构
+
+```
+run.mjs / suites.mjs      入口 + 套件注册表(唯一目录)
+client / harness / analyze / report   核心基建(hook 通信/场景执行/信号抽取/报告)
+batteries/                电池脚本(多轮编排,自包含可单独 bun 直跑)
+scenarios/                声明式单场景(harness 驱动)
+baselines/                check-schemas 的模型面基线
+clean.mjs                 会话垃圾清扫器 · check-schemas.mjs  schema 完整性检查(check 链)
+runs/                     输出归档(gitignore)
+```
+
 ## 30 秒上手
 
 ```bash
@@ -65,10 +77,10 @@ export default {
 }
 ```
 
-写完在 `suites.mjs` 挂进合适的套件(或用 id 前缀被现有套件的 prefixes 捕获)。**电池**(多轮复杂编排)参考 `marathon-friction.mjs`,写完同样在 `suites.mjs` 注册。
+写完在 `suites.mjs` 挂进合适的套件(或用 id 前缀被现有套件的 prefixes 捕获)。**电池**(多轮复杂编排)放 `batteries/`,参考 `batteries/friction.mjs`,写完在 `suites.mjs` 注册。
 
 判据两条:
-- **一次性修复验证不进套件**——修复用 `tests/` 单测锁,这里只放有长期回归价值的电池。
+- **一次性修复验证不进套件**——需要锁的规则做成 check 链检查(如 `check:schemas`),这里只放有长期回归价值的电池。
 - **地面真值优先**:文件真的存在、独立进程冒烟真的通过、公开网页的稳定字符串——比"回答里有关键词"硬得多。
 
 ## 断言武器库(analyze.mjs)

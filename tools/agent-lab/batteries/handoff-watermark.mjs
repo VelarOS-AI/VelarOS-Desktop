@@ -6,8 +6,8 @@ import { mkdir, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { finalText } from './analyze.mjs'
-import { command, waitForTranscript, waitIdle } from './client.mjs'
+import { finalText } from '../analyze.mjs'
+import { command, waitForTranscript, waitIdle } from '../client.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const Needle = 'velaros-p7-anchor-6161'

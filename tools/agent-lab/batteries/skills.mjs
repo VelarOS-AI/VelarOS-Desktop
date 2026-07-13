@@ -6,8 +6,8 @@ import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { finalText } from './analyze.mjs'
-import { command, ensureBridgeAlive, waitForTranscript, waitIdle } from './client.mjs'
+import { finalText } from '../analyze.mjs'
+import { command, ensureBridgeAlive, waitForTranscript, waitIdle } from '../client.mjs'
 
 const PROJ = join(homedir(), 'VelarLab', 'coverage2-proj')
 const RUN_DIR = join(dirname(fileURLToPath(import.meta.url)), 'runs', `skills-battery-${Date.now()}`)

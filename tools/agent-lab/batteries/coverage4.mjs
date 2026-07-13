@@ -1,73 +1,68 @@
 #!/usr/bin/env bun
-// 覆盖马拉松三期:补覆盖项目类高价值工具——
-//   get_git_commits(git 历史)、web_read(取网页正文,直传 URL 已支持)、rename_symbol(重构)、
-//   run_verification_plan(收尾验证)、create_goal/get_goal/update_goal(目标)、
-//   list_active_directives(长期指令列表)、code_graph/ws_search(查引用,见 REF1 前提修正)。
-// 注意:LanguageNavigation.tool.ts 里定义的 find_references 等 8 个语言导航工具自 90e715e01
-// 起未注册进 chat 工具目录(仅 code_graph action 形态存在),别再按独立工具名断言。
-// 全在 project 空间连续跑;GT=目标工具 any-of fired;tool-result 里 isError/VALIDATION 归档为发现。
-// 顺序:引用先于重命名(rename 改名后 greet 就没了)。
+// 覆盖马拉松四期:确定性打剩余未触达族——plan 模式(get_plan/update_plan)、
+// 系统族(diagnose_dev_runtime/refresh_shell_environment/get_session_edit_log/
+// summarize_current_dev_environment)、directive 归档(archive_active_directive)。
+// 说明:timed 族只剩 tool_reflect(ToolExecutor 控制包装,不能当普通工具跑),不测;
+//       bg-job cancel/terminate 需先起 job,另做。
 import { mkdirSync } from 'node:fs'
 import { writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { finalText } from './analyze.mjs'
-import { command, waitForTranscript, waitIdle } from './client.mjs'
+import { finalText } from '../analyze.mjs'
+import { command, waitForTranscript, waitIdle } from '../client.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
-const RUN_DIR = join(HERE, 'runs', `marathon-coverage3-${Date.now()}`)
-const SESSION = `marathon-cov3-${Date.now()}`
+const RUN_DIR = join(HERE, 'runs', `marathon-coverage4-${Date.now()}`)
+const SESSION = `marathon-cov4-${Date.now()}`
 const PROJ = join(homedir(), 'VelarLab', 'coverage2-proj')
 
 const Rounds = [
   {
-    id: 'G1-gitlog',
-    need: ['get_git_commits'],
-    message: '看一下这个项目最近的 git 提交历史,列出最近几条的提交信息和哈希。',
-  },
-  {
-    id: 'W1-webread',
-    need: ['web_read'],
+    id: 'PL1-plan',
+    need: ['update_plan', 'get_plan'],
+    config: { promptFeatures: ['plan'] },
+    workspaceRoot: PROJ,
     message:
-      '把 https://example.com 这个网页的正文内容抓下来读一遍,告诉我它的主标题和大意(用取网页正文的工具,不是搜索)。',
+      '这是个需要分步的活:给这个项目加 CI(建 workflow 文件+加 lint 脚本+加 test 脚本+写文档)。先用计划工具把它拆成有序步骤维护起来,再逐条推进;每完成一步更新计划状态。',
   },
   {
-    // ⚠ 前提修正(2026-07-12 调查):find_references 自 90e715e01 起已从 chat 工具目录注销,
-    // 仅存于 code_graph 的 action——按 fired 工具名断言 find_references 结构性不可达。
-    // 语义查引用走 code_graph(语言服务 action);模型用 ws_search 拿到正确结果也算合理路径,
-    // 故 need 收敛为 any-of[code_graph, ws_search]。
-    id: 'REF1-references',
-    need: ['code_graph', 'ws_search'],
+    id: 'PL2-plan-get',
+    need: ['get_plan', 'update_plan'],
+    config: { promptFeatures: ['plan'] },
+    workspaceRoot: PROJ,
+    message: '看一下当前计划进展到哪了,把还没做的步骤列给我。',
+  },
+  {
+    id: 'SYS1-diagnose',
+    need: ['diagnose_dev_runtime'],
+    workspaceRoot: PROJ,
+    message: '诊断一下当前开发运行时环境有没有问题(用开发运行时诊断工具),把结果告诉我。',
+  },
+  {
+    id: 'SYS2-refresh-shell',
+    need: ['refresh_shell_environment'],
+    message: '刷新一下 shell 环境变量/PATH(重新加载 shell 环境),完成后确认。',
+  },
+  {
+    id: 'SYS3-summarize-dev',
+    need: ['summarize_current_dev_environment'],
+    workspaceRoot: PROJ,
+    message: '概括一下当前开发环境的整体情况(用开发环境概览工具):语言、工具链、运行时都有啥。',
+  },
+  {
+    id: 'SYS4-edit-log',
+    need: ['get_session_edit_log'],
+    workspaceRoot: PROJ,
     message:
-      '在 src/greeter.ts 里,找出 greet 这个函数在整个项目中的所有引用位置(优先用语义级的查找引用能力),列出文件和行号。',
+      '先给 src/app.ts 末尾加一行注释 "// cov4 edit"(用 ws_edit),然后查一下本会话到目前为止的文件编辑记录(session edit log)。',
   },
   {
-    id: 'R1-rename',
-    need: ['rename_symbol'],
+    id: 'DIR1-archive',
+    need: ['archive_active_directive'],
     message:
-      '把 src/greeter.ts 里的 greet 函数重命名为 sayHello,所有调用点一起更新(用符号重命名重构工具,别手动逐个改)。改完告诉我动了哪些地方。',
-  },
-  {
-    id: 'V1-verify',
-    need: ['run_verification_plan'],
-    message: '给这个项目跑一遍收尾验证(测试/类型检查那套验证计划),把结果告诉我。',
-  },
-  {
-    id: 'GO1-goal-create',
-    need: ['create_goal'],
-    message: '给这个项目正式建一个开发目标:"给 greeter 模块补齐单元测试"。用目标工具建,别只嘴上说。',
-  },
-  {
-    id: 'GO2-goal-update',
-    need: ['update_goal', 'get_goal'],
-    message: '看一下刚建的那个目标当前状态,然后把它标记为进行中。',
-  },
-  {
-    id: 'D1-directive-list',
-    need: ['list_active_directives'],
-    message: '列出当前这个会话生效的所有长期指令(active directives),没有就直接说没有。',
+      '先设一条长期指令"回答一律用简体中文"(upsert),然后把这条指令归档删除掉(archive),归档后列一下确认没了。',
   },
 ]
 
@@ -102,7 +97,8 @@ async function main() {
       kind: 'send_task',
       sessionId: SESSION,
       message: round.message,
-      workspaceRoot: PROJ,
+      ...(round.workspaceRoot ? { workspaceRoot: round.workspaceRoot } : {}),
+      ...(round.config ? { config: round.config } : {}),
     })
     if (!sent?.ok) throw new Error(`${round.id} send 失败: ${JSON.stringify(sent?.error)}`)
     const wait = await waitIdle(SESSION, { timeoutMs: 300_000, autoApprove: true })
@@ -145,7 +141,7 @@ async function main() {
   }
   const passed = records.filter((r) => r.ok).length
   await writeFile(join(RUN_DIR, 'report.json'), JSON.stringify({ sessionId: SESSION, passed, total: records.length, records, findings }, null, 2))
-  console.info(`\n▶ 覆盖三期完成:${passed}/${records.length} · 调用失败发现 ${findings.length} · ${RUN_DIR}/report.json`)
+  console.info(`\n▶ 覆盖四期完成:${passed}/${records.length} · 调用失败发现 ${findings.length} · ${RUN_DIR}/report.json`)
 }
 
 main().catch((e) => {

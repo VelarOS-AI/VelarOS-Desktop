@@ -1,68 +1,76 @@
 #!/usr/bin/env bun
-// 覆盖马拉松四期:确定性打剩余未触达族——plan 模式(get_plan/update_plan)、
-// 系统族(diagnose_dev_runtime/refresh_shell_environment/get_session_edit_log/
-// summarize_current_dev_environment)、directive 归档(archive_active_directive)。
-// 说明:timed 族只剩 tool_reflect(ToolExecutor 控制包装,不能当普通工具跑),不测;
-//       bg-job cancel/terminate 需先起 job,另做。
+// 覆盖马拉松二期:精准打过夜横扫「未触达」的四个工具族——
+//   memory 生命周期(save/search/archive)、knowledge 同步(sync/diagnostics)、
+//   scheduled 生命周期(propose/run_now/runs/update/delete)、proposal 审批环(get/review)。
+// 每族按真实生命周期串成连续任务(建→查→改→删),GT=目标工具确实 fired;
+// 所有 tool-result 里的 isError/VALIDATION/tool_execution_failed 单独归档为「调用失败发现」。
 import { mkdirSync } from 'node:fs'
 import { writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { finalText } from './analyze.mjs'
-import { command, waitForTranscript, waitIdle } from './client.mjs'
+import { finalText } from '../analyze.mjs'
+import { command, waitForTranscript, waitIdle } from '../client.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
-const RUN_DIR = join(HERE, 'runs', `marathon-coverage4-${Date.now()}`)
-const SESSION = `marathon-cov4-${Date.now()}`
+const RUN_DIR = join(HERE, 'runs', `marathon-coverage2-${Date.now()}`)
+const SESSION = `marathon-cov2-${Date.now()}`
 const PROJ = join(homedir(), 'VelarLab', 'coverage2-proj')
 
+// 每个 need 是「本轮至少要看到 fired 一个」的目标集(any-of),对 lifecycle 更贴合:
+// 模型可能一轮里既 update 又 list,只要目标族的核心工具触达即算命中。
 const Rounds = [
   {
-    id: 'PL1-plan',
-    need: ['update_plan', 'get_plan'],
-    config: { promptFeatures: ['plan'] },
+    id: 'M1-save',
+    need: ['save_memory'],
+    message:
+      '记一件事到你的长期记忆里:我这个人偏好所有代码用 2 空格缩进、不用 tab。用你的记忆功能正式存下来,别只是嘴上答应。',
+  },
+  {
+    id: 'M2-search',
+    need: ['search_memories'],
+    message: '搜一下你记忆里关于「缩进偏好」的内容,把最匹配的那条完整读出来给我确认。',
+  },
+  {
+    id: 'M3-archive',
+    need: ['archive_memory'],
+    message: '刚才那条缩进偏好的记忆我不需要了,把它归档删除掉,删完确认一下还在不在。',
+  },
+  {
+    id: 'K1-sync',
+    need: ['sync_knowledge_workspace'],
     workspaceRoot: PROJ,
     message:
-      '这是个需要分步的活:给这个项目加 CI(建 workflow 文件+加 lint 脚本+加 test 脚本+写文档)。先用计划工具把它拆成有序步骤维护起来,再逐条推进;每完成一步更新计划状态。',
+      '把当前这个项目同步进知识库、建立索引(用知识库同步工具),完成后告诉我索引了几个文件。',
   },
   {
-    id: 'PL2-plan-get',
-    need: ['get_plan', 'update_plan'],
-    config: { promptFeatures: ['plan'] },
+    id: 'K2-diag',
+    need: ['get_knowledge_diagnostics'],
     workspaceRoot: PROJ,
-    message: '看一下当前计划进展到哪了,把还没做的步骤列给我。',
+    message: '看一下知识库现在的诊断/健康状态:索引了多少条目、有没有异常。',
   },
   {
-    id: 'SYS1-diagnose',
-    need: ['diagnose_dev_runtime'],
-    workspaceRoot: PROJ,
-    message: '诊断一下当前开发运行时环境有没有问题(用开发运行时诊断工具),把结果告诉我。',
-  },
-  {
-    id: 'SYS2-refresh-shell',
-    need: ['refresh_shell_environment'],
-    message: '刷新一下 shell 环境变量/PATH(重新加载 shell 环境),完成后确认。',
-  },
-  {
-    id: 'SYS3-summarize-dev',
-    need: ['summarize_current_dev_environment'],
-    workspaceRoot: PROJ,
-    message: '概括一下当前开发环境的整体情况(用开发环境概览工具):语言、工具链、运行时都有啥。',
-  },
-  {
-    id: 'SYS4-edit-log',
-    need: ['get_session_edit_log'],
-    workspaceRoot: PROJ,
+    id: 'S1-propose',
+    need: ['propose_scheduled_task'],
     message:
-      '先给 src/app.ts 末尾加一行注释 "// cov4 edit"(用 ws_edit),然后查一下本会话到目前为止的文件编辑记录(session edit log)。',
+      '帮我建一个定时任务:每天上午 9 点提醒我「站起来活动一下」。建好后确认任务已创建。',
   },
   {
-    id: 'DIR1-archive',
-    need: ['archive_active_directive'],
+    id: 'S2-run-now',
+    need: ['run_scheduled_task_now'],
+    message: '把刚建的那个「活动一下」提醒任务现在立刻手动执行一次,让我看看效果。',
+  },
+  {
+    id: 'S3-runs-update',
+    need: ['get_scheduled_task_runs', 'update_scheduled_task'],
     message:
-      '先设一条长期指令"回答一律用简体中文"(upsert),然后把这条指令归档删除掉(archive),归档后列一下确认没了。',
+      '看下那个「活动一下」任务到目前为止的运行历史记录;然后把提醒时间从上午 9 点改成上午 10 点。',
+  },
+  {
+    id: 'S4-delete',
+    need: ['delete_scheduled_task'],
+    message: '那个「活动一下」提醒任务我不要了,把它彻底删除掉,删完列一下确认没了。',
   },
 ]
 
@@ -83,7 +91,8 @@ async function firedAndErrors(sessionId) {
       }
     }
   }
-  return { fired: [...fired], errors }
+  const c = r?.data?.context ?? {}
+  return { fired: [...fired], errors, percent: c.lastContextUsageEstimate?.percent }
 }
 
 async function main() {
@@ -98,7 +107,6 @@ async function main() {
       sessionId: SESSION,
       message: round.message,
       ...(round.workspaceRoot ? { workspaceRoot: round.workspaceRoot } : {}),
-      ...(round.config ? { config: round.config } : {}),
     })
     if (!sent?.ok) throw new Error(`${round.id} send 失败: ${JSON.stringify(sent?.error)}`)
     const wait = await waitIdle(SESSION, { timeoutMs: 300_000, autoApprove: true })
@@ -106,7 +114,9 @@ async function main() {
       timeoutMs: 20_000,
     })
     const answer = finalText(data ?? {})
+    // 工具检测 settle:目标未命中时隔 3s 复读一次(工具账本落盘晚于 idle 的时序假阴性)。
     let fe = await firedAndErrors(SESSION)
+    // any-of 命中:目标族里任一核心工具 fired 即算命中(lifecycle 轮更贴合)。
     let hit = round.need.filter((n) => fe.fired.includes(n))
     if (hit.length === 0) {
       await new Promise((r) => setTimeout(r, 3000))
@@ -119,6 +129,7 @@ async function main() {
     }
     const ok = hit.length > 0
     for (const e of fe.errors) findings.push({ round: round.id, ...e })
+    // app 健康守卫:连续空答=app 挂了,中止而非空跑。
     globalThis.EMPTY_STREAK =
       fe.fired.length === 0 && answer.trim().length === 0 ? (globalThis.EMPTY_STREAK ?? 0) + 1 : 0
     if (globalThis.EMPTY_STREAK >= 3)
@@ -141,7 +152,7 @@ async function main() {
   }
   const passed = records.filter((r) => r.ok).length
   await writeFile(join(RUN_DIR, 'report.json'), JSON.stringify({ sessionId: SESSION, passed, total: records.length, records, findings }, null, 2))
-  console.info(`\n▶ 覆盖四期完成:${passed}/${records.length} · 调用失败发现 ${findings.length} · ${RUN_DIR}/report.json`)
+  console.info(`\n▶ 覆盖二期完成:${passed}/${records.length} · 调用失败发现 ${findings.length} · ${RUN_DIR}/report.json`)
 }
 
 main().catch((e) => {

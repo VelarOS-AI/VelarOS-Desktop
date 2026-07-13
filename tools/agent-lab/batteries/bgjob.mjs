@@ -1,7 +1,7 @@
 #!/usr/bin/env bun
 // 后台 job 生命周期收尾覆盖:cancel_background_job(内核 job=dispatch_agent async)
 // + terminate_background_task(系统后台任务=长命令)。都需先起再收。
-import { command, waitIdle } from './client.mjs'
+import { command, waitIdle } from '../client.mjs'
 
 const SESSION = `bgjob-${Date.now()}`
 const PROJ = '/Users/mac/VelarLab/coverage2-proj'

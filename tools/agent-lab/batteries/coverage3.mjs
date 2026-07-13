@@ -1,76 +1,73 @@
 #!/usr/bin/env bun
-// 覆盖马拉松二期:精准打过夜横扫「未触达」的四个工具族——
-//   memory 生命周期(save/search/archive)、knowledge 同步(sync/diagnostics)、
-//   scheduled 生命周期(propose/run_now/runs/update/delete)、proposal 审批环(get/review)。
-// 每族按真实生命周期串成连续任务(建→查→改→删),GT=目标工具确实 fired;
-// 所有 tool-result 里的 isError/VALIDATION/tool_execution_failed 单独归档为「调用失败发现」。
+// 覆盖马拉松三期:补覆盖项目类高价值工具——
+//   get_git_commits(git 历史)、web_read(取网页正文,直传 URL 已支持)、rename_symbol(重构)、
+//   run_verification_plan(收尾验证)、create_goal/get_goal/update_goal(目标)、
+//   list_active_directives(长期指令列表)、code_graph/ws_search(查引用,见 REF1 前提修正)。
+// 注意:LanguageNavigation.tool.ts 里定义的 find_references 等 8 个语言导航工具自 90e715e01
+// 起未注册进 chat 工具目录(仅 code_graph action 形态存在),别再按独立工具名断言。
+// 全在 project 空间连续跑;GT=目标工具 any-of fired;tool-result 里 isError/VALIDATION 归档为发现。
+// 顺序:引用先于重命名(rename 改名后 greet 就没了)。
 import { mkdirSync } from 'node:fs'
 import { writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { finalText } from './analyze.mjs'
-import { command, waitForTranscript, waitIdle } from './client.mjs'
+import { finalText } from '../analyze.mjs'
+import { command, waitForTranscript, waitIdle } from '../client.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
-const RUN_DIR = join(HERE, 'runs', `marathon-coverage2-${Date.now()}`)
-const SESSION = `marathon-cov2-${Date.now()}`
+const RUN_DIR = join(HERE, 'runs', `marathon-coverage3-${Date.now()}`)
+const SESSION = `marathon-cov3-${Date.now()}`
 const PROJ = join(homedir(), 'VelarLab', 'coverage2-proj')
 
-// 每个 need 是「本轮至少要看到 fired 一个」的目标集(any-of),对 lifecycle 更贴合:
-// 模型可能一轮里既 update 又 list,只要目标族的核心工具触达即算命中。
 const Rounds = [
   {
-    id: 'M1-save',
-    need: ['save_memory'],
+    id: 'G1-gitlog',
+    need: ['get_git_commits'],
+    message: '看一下这个项目最近的 git 提交历史,列出最近几条的提交信息和哈希。',
+  },
+  {
+    id: 'W1-webread',
+    need: ['web_read'],
     message:
-      '记一件事到你的长期记忆里:我这个人偏好所有代码用 2 空格缩进、不用 tab。用你的记忆功能正式存下来,别只是嘴上答应。',
+      '把 https://example.com 这个网页的正文内容抓下来读一遍,告诉我它的主标题和大意(用取网页正文的工具,不是搜索)。',
   },
   {
-    id: 'M2-search',
-    need: ['search_memories'],
-    message: '搜一下你记忆里关于「缩进偏好」的内容,把最匹配的那条完整读出来给我确认。',
-  },
-  {
-    id: 'M3-archive',
-    need: ['archive_memory'],
-    message: '刚才那条缩进偏好的记忆我不需要了,把它归档删除掉,删完确认一下还在不在。',
-  },
-  {
-    id: 'K1-sync',
-    need: ['sync_knowledge_workspace'],
-    workspaceRoot: PROJ,
+    // ⚠ 前提修正(2026-07-12 调查):find_references 自 90e715e01 起已从 chat 工具目录注销,
+    // 仅存于 code_graph 的 action——按 fired 工具名断言 find_references 结构性不可达。
+    // 语义查引用走 code_graph(语言服务 action);模型用 ws_search 拿到正确结果也算合理路径,
+    // 故 need 收敛为 any-of[code_graph, ws_search]。
+    id: 'REF1-references',
+    need: ['code_graph', 'ws_search'],
     message:
-      '把当前这个项目同步进知识库、建立索引(用知识库同步工具),完成后告诉我索引了几个文件。',
+      '在 src/greeter.ts 里,找出 greet 这个函数在整个项目中的所有引用位置(优先用语义级的查找引用能力),列出文件和行号。',
   },
   {
-    id: 'K2-diag',
-    need: ['get_knowledge_diagnostics'],
-    workspaceRoot: PROJ,
-    message: '看一下知识库现在的诊断/健康状态:索引了多少条目、有没有异常。',
-  },
-  {
-    id: 'S1-propose',
-    need: ['propose_scheduled_task'],
+    id: 'R1-rename',
+    need: ['rename_symbol'],
     message:
-      '帮我建一个定时任务:每天上午 9 点提醒我「站起来活动一下」。建好后确认任务已创建。',
+      '把 src/greeter.ts 里的 greet 函数重命名为 sayHello,所有调用点一起更新(用符号重命名重构工具,别手动逐个改)。改完告诉我动了哪些地方。',
   },
   {
-    id: 'S2-run-now',
-    need: ['run_scheduled_task_now'],
-    message: '把刚建的那个「活动一下」提醒任务现在立刻手动执行一次,让我看看效果。',
+    id: 'V1-verify',
+    need: ['run_verification_plan'],
+    message: '给这个项目跑一遍收尾验证(测试/类型检查那套验证计划),把结果告诉我。',
   },
   {
-    id: 'S3-runs-update',
-    need: ['get_scheduled_task_runs', 'update_scheduled_task'],
-    message:
-      '看下那个「活动一下」任务到目前为止的运行历史记录;然后把提醒时间从上午 9 点改成上午 10 点。',
+    id: 'GO1-goal-create',
+    need: ['create_goal'],
+    message: '给这个项目正式建一个开发目标:"给 greeter 模块补齐单元测试"。用目标工具建,别只嘴上说。',
   },
   {
-    id: 'S4-delete',
-    need: ['delete_scheduled_task'],
-    message: '那个「活动一下」提醒任务我不要了,把它彻底删除掉,删完列一下确认没了。',
+    id: 'GO2-goal-update',
+    need: ['update_goal', 'get_goal'],
+    message: '看一下刚建的那个目标当前状态,然后把它标记为进行中。',
+  },
+  {
+    id: 'D1-directive-list',
+    need: ['list_active_directives'],
+    message: '列出当前这个会话生效的所有长期指令(active directives),没有就直接说没有。',
   },
 ]
 
@@ -91,8 +88,7 @@ async function firedAndErrors(sessionId) {
       }
     }
   }
-  const c = r?.data?.context ?? {}
-  return { fired: [...fired], errors, percent: c.lastContextUsageEstimate?.percent }
+  return { fired: [...fired], errors }
 }
 
 async function main() {
@@ -106,7 +102,7 @@ async function main() {
       kind: 'send_task',
       sessionId: SESSION,
       message: round.message,
-      ...(round.workspaceRoot ? { workspaceRoot: round.workspaceRoot } : {}),
+      workspaceRoot: PROJ,
     })
     if (!sent?.ok) throw new Error(`${round.id} send 失败: ${JSON.stringify(sent?.error)}`)
     const wait = await waitIdle(SESSION, { timeoutMs: 300_000, autoApprove: true })
@@ -114,9 +110,7 @@ async function main() {
       timeoutMs: 20_000,
     })
     const answer = finalText(data ?? {})
-    // 工具检测 settle:目标未命中时隔 3s 复读一次(工具账本落盘晚于 idle 的时序假阴性)。
     let fe = await firedAndErrors(SESSION)
-    // any-of 命中:目标族里任一核心工具 fired 即算命中(lifecycle 轮更贴合)。
     let hit = round.need.filter((n) => fe.fired.includes(n))
     if (hit.length === 0) {
       await new Promise((r) => setTimeout(r, 3000))
@@ -129,7 +123,6 @@ async function main() {
     }
     const ok = hit.length > 0
     for (const e of fe.errors) findings.push({ round: round.id, ...e })
-    // app 健康守卫:连续空答=app 挂了,中止而非空跑。
     globalThis.EMPTY_STREAK =
       fe.fired.length === 0 && answer.trim().length === 0 ? (globalThis.EMPTY_STREAK ?? 0) + 1 : 0
     if (globalThis.EMPTY_STREAK >= 3)
@@ -152,7 +145,7 @@ async function main() {
   }
   const passed = records.filter((r) => r.ok).length
   await writeFile(join(RUN_DIR, 'report.json'), JSON.stringify({ sessionId: SESSION, passed, total: records.length, records, findings }, null, 2))
-  console.info(`\n▶ 覆盖二期完成:${passed}/${records.length} · 调用失败发现 ${findings.length} · ${RUN_DIR}/report.json`)
+  console.info(`\n▶ 覆盖三期完成:${passed}/${records.length} · 调用失败发现 ${findings.length} · ${RUN_DIR}/report.json`)
 }
 
 main().catch((e) => {
