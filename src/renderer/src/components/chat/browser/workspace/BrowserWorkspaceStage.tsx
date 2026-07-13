@@ -16,7 +16,7 @@ import {
   MagnifyingGlassPlusIcon,
 } from '@phosphor-icons/react'
 
-import type { BrowserPageZoomOptions } from '@velaros/core/types'
+import type { BrowserPageZoomOptions, BrowserViewportOptions } from '@velaros/core/types'
 import { Button } from '@velaros/ui/primitives/buttons/Button'
 import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
 import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
@@ -31,9 +31,9 @@ import {
 } from '@utils/browser/browserAddress.utils'
 import { useI18n } from '@/i18n'
 
-import styles from '@/styles/components/chat/browser/workspace/BrowserWorkspaceStage.module.css'
+import { computeBrowserViewportPresentation } from './browserViewportPresentation'
 
-const FitViewportWidth = 1365
+import styles from '@/styles/components/chat/browser/workspace/BrowserWorkspaceStage.module.css'
 
 interface BrowserWorkspaceStageProps {
   viewportRef: RefObject<Nullable<HTMLDivElement>>
@@ -47,6 +47,7 @@ interface BrowserWorkspaceStageProps {
   isZooming?: boolean
   isZoomOverlayVisible?: boolean
   pageZoomFactor?: number
+  viewport?: LooseOptional<BrowserViewportOptions>
   onReload?: () => void
   onNavigateAddress?: (url: string) => void
   onPageZoom?: (options: BrowserPageZoomOptions) => Promise<void> | void
@@ -67,6 +68,7 @@ export function BrowserWorkspaceStage({
   isZooming = false,
   isZoomOverlayVisible = false,
   pageZoomFactor = 1,
+  viewport = null,
   onReload,
   onNavigateAddress,
   onPageZoom,
@@ -88,25 +90,21 @@ export function BrowserWorkspaceStage({
   const showStartPage = !currentUrl && !showLoading && !presentationError
   const normalizedZoomPercent = Math.round(pageZoomFactor * 100)
   const showZoomOverlay = !!onPageZoom && (isZoomOverlayVisible || isZooming)
-  const shouldFitViewport = fitViewportWidth && viewportSize.width > 0
-  const displayScale = shouldFitViewport
-    ? Math.min(1, viewportSize.width / FitViewportWidth)
-    : 1
-  const frameWidth = shouldFitViewport && displayScale < 1 ? FitViewportWidth : viewportSize.width
-  const frameHeight =
-    shouldFitViewport && displayScale < 1 && viewportSize.height > 0
-      ? viewportSize.height / displayScale
-      : viewportSize.height
+  const viewportPresentation = computeBrowserViewportPresentation(
+    viewportSize,
+    viewport,
+    fitViewportWidth
+  )
+  const { displayScale, emulated, layoutHeight: frameHeight, layoutWidth: frameWidth } =
+    viewportPresentation
   const viewportStyle = useMemo(
     () =>
       ({
         '--browser-stage-display-scale': String(displayScale),
-        '--browser-stage-layout-width':
-          shouldFitViewport && frameWidth > 0 ? `${frameWidth}px` : '100%',
-        '--browser-stage-layout-height':
-          shouldFitViewport && frameHeight > 0 ? `${frameHeight}px` : '100%',
+        '--browser-stage-layout-width': frameWidth > 0 ? `${frameWidth}px` : '100%',
+        '--browser-stage-layout-height': frameHeight > 0 ? `${frameHeight}px` : '100%',
       }) as CSSProperties,
-    [displayScale, frameHeight, frameWidth, shouldFitViewport]
+    [displayScale, frameHeight, frameWidth]
   )
   const attachWebviewRef = (element: Nullable<HTMLWebViewElement>): void => {
     const webview = element as Nullable<BrowserWebviewElement>
@@ -201,7 +199,8 @@ export function BrowserWorkspaceStage({
           ref={viewportRef}
           className={styles.viewportMount}
           style={viewportStyle}
-          data-fit-viewport={shouldFitViewport}
+          data-fit-viewport={fitViewportWidth}
+          data-emulated-viewport={emulated}
         >
           {renderWebview && (
             <div className={styles.webviewFrame}>
@@ -303,6 +302,11 @@ export function BrowserWorkspaceStage({
           )}
           <div className={styles.fallback} aria-hidden="true" />
         </div>
+        {viewport && (
+          <Text className={styles.viewportBadge} aria-label={t('browser.emulatedViewport')}>
+            {viewport.width} × {viewport.height}
+          </Text>
+        )}
         {showZoomOverlay && (
           <div className={styles.zoomOverlay} role="toolbar" aria-label={t('browser.pageZoom')}>
             <IconButton

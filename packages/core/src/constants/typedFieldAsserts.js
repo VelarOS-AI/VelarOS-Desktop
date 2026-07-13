@@ -38,10 +38,7 @@ function reasoningLevelToThinkingDepth(level) {
             return 'balanced';
     }
 }
-const StoredChatSessionKindValues = [
-    'chat',
-    'memory',
-];
+const StoredChatSessionKindValues = ['chat'];
 const storedChatSessionKindField = createTypedEnumAsserts(StoredChatSessionKindValues, 'sessionKind');
 const RunProfileIdValues = ['compact', 'balanced', 'expanded'];
 const runProfileIdField = createTypedEnumAsserts(RunProfileIdValues, 'runProfile');

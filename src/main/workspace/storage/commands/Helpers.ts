@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process'
 import { createWriteStream, type WriteStream } from 'node:fs'
 import { rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -5,12 +6,9 @@ import { join } from 'node:path'
 
 import { AppError } from '@velaros/core/error'
 import {
+  analyzeCommandExecution,
   shouldReapForegroundProcessGroupAfterExit,
 } from '@velaros/core/utils/CommandExecutionPolicy'
-import {
-  containsTokenSequence,
-  tokenizeShellCommand,
-} from '@velaros/core/utils/CommandParsingHelper'
 import { platformCompatibility } from '@velaros/core/utils/PlatformCompatibilityHelper'
 import { TimerScope } from '@velaros/core/utils/TimerScope'
 
@@ -80,7 +78,7 @@ class CommandHelper {
       throw new AppError('VALIDATION', '命令不能为空')
     }
 
-    if (!allowDangerous && this.isDangerousCommand(trimmed)) {
+    if (!allowDangerous && analyzeCommandExecution(trimmed).isDangerous) {
       throw new AppError('PERMISSION', `命令被安全策略拒绝：${trimmed}`)
     }
 
@@ -181,6 +179,20 @@ class CommandHelper {
   public terminateForegroundProcess(pid: number | undefined, signal: NodeJS.Signals = 'SIGTERM'): void {
     if (!pid) return
 
+    const treeKillSpec = platformCompatibility.getProcessTreeKillCommandSpec(pid, signal)
+    if (treeKillSpec) {
+      try {
+        execFileSync(treeKillSpec.file, treeKillSpec.args, { stdio: 'ignore' })
+        return
+      } catch (error) {
+        log.debug('终止 Windows 前台进程树失败，回退到进程 pid', {
+          pid,
+          signal,
+          error,
+        })
+      }
+    }
+
     const killPid = platformCompatibility.getProcessKillPid(pid)
     try {
       process.kill(killPid, signal)
@@ -270,39 +282,6 @@ class CommandHelper {
     return platformCompatibility.getFallbackTerminateCommand(command)
   }
 
-  /**
-   * 判断命令是否危险。
-   *
-   * 这里用 token 级判断覆盖 sudo、关机、格式化、根目录 rm -rf、diskutil erase 等高风险操作。
-   */
-  private isDangerousCommand(command: string): boolean {
-    const normalizedTokens = tokenizeShellCommand(command).map((token) => token.toLowerCase())
-    if (normalizedTokens.isEmpty) return false
-
-    if (normalizedTokens.includes('sudo')) return true
-
-    if (
-      normalizedTokens.includes('shutdown') ||
-      normalizedTokens.includes('reboot') ||
-      normalizedTokens.includes('halt') ||
-      normalizedTokens.includes('poweroff') ||
-      normalizedTokens.includes('mkfs')
-    ) return true
-
-    if (
-      normalizedTokens.includes('rm') &&
-      normalizedTokens.some((token) => token === '-rf' || token === '-fr') &&
-      normalizedTokens.includes('/')
-    ) return true
-
-    if (normalizedTokens[0] === 'dd' && normalizedTokens.some((token) => token.startsWith('if='))) return true
-
-    if (containsTokenSequence(normalizedTokens, ['diskutil', 'erase'])) return true
-
-    if (normalizedTokens[0] === 'diskutil' && (!!normalizedTokens[1]?.startsWith('erase'))) return true
-
-    return false
-  }
 }
 
 export { CommandHelper, CommandHelper as WorkspaceCommandHelper }

@@ -4,7 +4,7 @@ export declare const OpenAICompatibleGatewayDefaultBaseURL = "http://localhost:3
 export declare const OpenRouterCompatibleProviderIds: readonly ["openrouter"];
 export declare const DirectOpenAICompatibleProviderIds: readonly ["xai", "qwen", "moonshot", "zhipu", "mistral", "minimax", "groq", "volcengine", "ollama", "lmstudio", "freellmapi"];
 export type ModelProviderAdapterKind = 'openai-sdk' | 'openai-compatible' | 'anthropic-sdk' | 'google-sdk' | 'deepseek-sdk' | 'provider-script' | 'custom-js';
-export type ModelProviderValidationKind = 'openrouter-key' | 'openai-compatible-models' | 'anthropic-models' | 'google-models' | 'provider-script' | 'custom-adapter-source';
+export type ModelProviderValidationKind = 'velar-managed' | 'openrouter-key' | 'openai-compatible-models' | 'anthropic-models' | 'google-models' | 'provider-script' | 'custom-adapter-source';
 export interface ModelProviderOperationalManifest {
     id: ChatProviderId;
     label: string;
@@ -19,6 +19,7 @@ export interface ModelProviderOperationalManifest {
     enabledByDefault?: boolean;
     debugOnly?: boolean;
     baseURLConfigurable?: boolean;
+    managedByCloud?: boolean;
 }
 export declare const ModelProviderOperationalManifests: readonly ModelProviderOperationalManifest[];
 export declare function getModelProviderOperationalManifest(providerId: ChatProviderId): ModelProviderOperationalManifest;

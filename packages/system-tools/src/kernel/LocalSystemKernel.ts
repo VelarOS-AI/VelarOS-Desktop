@@ -1,4 +1,4 @@
-import { execFile, spawn } from 'node:child_process'
+import { execFile, execFileSync, spawn } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { lstat, readdir } from 'node:fs/promises'
 import { cpus, freemem, homedir, loadavg, platform, release, totalmem } from 'node:os'
@@ -1020,6 +1020,12 @@ class LocalSystemKernel implements SystemToolSystemApi {
 
   private killProcessTree(pid: number, signal: NodeJS.Signals): void {
     if (!pid) return
+
+    const treeKillSpec = this.platformTools.getProcessTreeKillCommandSpec(pid, signal)
+    if (treeKillSpec) {
+      execFileSync(treeKillSpec.file, treeKillSpec.args, { stdio: 'ignore' })
+      return
+    }
 
     const killPid = this.platformTools.getProcessKillPid(pid)
     try {

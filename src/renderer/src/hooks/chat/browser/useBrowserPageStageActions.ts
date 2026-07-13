@@ -931,12 +931,13 @@ export function useBrowserPageStageActions({
         )
 
         if (isCurrentBrowserStageScope(targetSessionId, targetScopeId)) {
-          setPageState({
+          setPageState((previous) => ({
             canGoBack: result.canGoBack,
             canGoForward: result.canGoForward,
             url: result.url,
             title: result.title,
-          })
+            viewport: previous.viewport,
+          }))
           setPresentationError(null)
           didNavigate = true
         }

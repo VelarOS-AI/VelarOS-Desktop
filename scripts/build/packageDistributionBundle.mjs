@@ -1,7 +1,7 @@
 // 用途：组装「点对点分发包」——本体 + 三个资源插件文件夹 + .velaros provider 脚本 + 安装 Skill，
 //       发给别人后由对方的 AI（如 Claude Code）读 INSTALL.md 完成侧载安装（不做校验）。
 //
-// 前置：先跑过 `bun run package:mac`（产出 release/mac-<arch>/VelarOS.app）以及 `bun run build`
+// 前置：先跑过 `bun run scripts:run package:mac`（产出 release/mac-<arch>/VelarOS.app）以及 `bun run build`
 //       （填好 out/resources/<tool>）。本脚本只做「组装」，不重新构建。
 //
 // 产物：release/bundle/
@@ -107,7 +107,7 @@ cp "<发行包>/.velaros/provider-scripts/airjelly-provider.js" ~/.velaros/provi
 async function main() {
   const appPath = await findBuiltApp()
   if (!appPath) {
-    console.error('✗ 找不到已构建的 VelarOS.app（release/mac-*/）。请先 `bun run package:mac`。')
+    console.error('✗ 找不到已构建的 VelarOS.app（release/mac-*/）。请先 `bun run scripts:run package:mac`。')
     process.exit(1)
   }
 

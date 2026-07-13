@@ -91,6 +91,7 @@ export function useBrowserPageStageAttachment({
         canGoForward: state.canGoForward,
         url: state.url,
         title: state.title,
+        viewport: state.viewport,
       })
       setPresentationError(null)
       return true
@@ -134,6 +135,7 @@ export function useBrowserPageStageAttachment({
         canGoForward: state.canGoForward,
         url: state.url,
         title: state.title,
+        viewport: state.viewport,
       })
       setPresentationError(null)
     } catch (err) {

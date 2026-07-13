@@ -2,6 +2,7 @@ import { isAbsolute, resolve } from 'node:path'
 
 import { isFiniteNumber, isString } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
+import type { BrowserViewportOptions } from '@velaros/core/types'
 import {
   getRelativePathInsideRoot,
   toPortableRelativePath,
@@ -25,6 +26,7 @@ import type { BrowserSession } from './BrowserRuntimeTypes'
 export interface ExternalBrowserPageSession {
   driver: BrowserPageDriver
   visible: boolean
+  viewport?: LooseOptional<BrowserViewportOptions>
   url: Nullable<string>
   title: Nullable<string>
   disposeHost?: LooseOptional<() => void>

@@ -72,9 +72,9 @@ class ProcessIdentityStore implements BackgroundTaskProcessController {
   }
 
   public terminate(pid: number, signal: NodeJS.Signals): void {
-    if (this.platform === 'win32') {
-      const args = ['/PID', String(pid), '/T', ...(signal === 'SIGKILL' ? ['/F'] : [])]
-      this.execFileSync('taskkill', args, { stdio: 'ignore' })
+    const treeKillSpec = this.platformTools.getProcessTreeKillCommandSpec(pid, signal)
+    if (treeKillSpec) {
+      this.execFileSync(treeKillSpec.file, treeKillSpec.args, { stdio: 'ignore' })
       return
     }
 

@@ -30,3 +30,91 @@ jobs:
 
       - name: Existing 1.0 release gate
         run: node scripts/package-scripts/run.mjs release:1.0
+
+      - name: Cross-platform policy tests
+        run: >-
+          bun --config=scripts/test/bunfig.platform.toml test
+          packages/core/test/CommandPlatformPolicy.test.ts
+          packages/system-tools/test/WorkspaceBoundary.test.ts
+          src/main/system/storage/commands/CommandSandbox.test.ts
+          src/main/workspace/collaboration/ShellCommandClassifier.test.ts
+          src/main/workspace/workbench/terminalCwdMarker.test.ts
+
+      - name: Packaging script tests
+        run: node --test scripts/build/assertNativePackageHost.test.mjs scripts/build/mergePluginManifests.test.mjs
+
+  package-native:
+    needs: release-gate
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform_key: darwin-arm64
+            runner: macos-14
+            package_command: package:mac
+          - platform_key: win32-x64
+            runner: windows-latest
+            package_command: package:win
+          - platform_key: linux-x64
+            runner: ubuntu-latest
+            package_command: package:linux
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.2.15
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Build native installer
+        run: bun run scripts:run ${{ matrix.package_command }}
+
+      - name: Archive current-platform resource plugins
+        run: bun run scripts:run plugins:archive
+
+      - name: Upload installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: velaros-installer-${{ matrix.platform_key }}
+          if-no-files-found: error
+          path: |
+            release/*.dmg
+            release/*.zip
+            release/*.exe
+            release/*.AppImage
+            release/*.yml
+
+      - name: Upload platform plugin artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: velaros-plugins-${{ matrix.platform_key }}
+          if-no-files-found: error
+          path: dist-plugins/**
+
+  merge-plugin-manifests:
+    needs: package-native
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download platform plugin artifacts
+        uses: actions/download-artifact@v4
+        with:
+          pattern: velaros-plugins-*
+          path: dist-plugins-platforms
+
+      - name: Merge and verify platform manifests
+        run: node scripts/build/mergePluginManifests.mjs dist-plugins-platforms dist-plugins
+
+      - name: Upload merged plugin catalog
+        uses: actions/upload-artifact@v4
+        with:
+          name: velaros-plugins-all-platforms
+          if-no-files-found: error
+          path: dist-plugins/**

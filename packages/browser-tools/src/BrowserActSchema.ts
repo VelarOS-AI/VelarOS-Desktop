@@ -694,7 +694,7 @@ const browserActSchema = z
           'wait_for_function：等待页面表达式返回 truthy。',
           'wait_for_text：等待页面正文出现指定文本。',
           'wait：等待页面加载状态或短暂停顿。',
-          'set_viewport：设置页面 viewport。',
+          'set_viewport：设置页面 CSS viewport 分辨率，用于响应式设计检查；工作区外框不变。',
           'set_page_zoom：调整页面缩放。',
           'configure_network：配置外部 CDP 浏览器网络状态。',
           'configure_emulation：配置外部 CDP 浏览器环境模拟。',

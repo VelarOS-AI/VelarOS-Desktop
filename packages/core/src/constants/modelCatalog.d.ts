@@ -14,11 +14,12 @@ export declare const AirJellyModelLabels: {
 };
 export declare const OpenRouterAutoModelId = "openrouter/auto";
 export declare const OpenRouterFreeModelId = "openrouter/free";
+export declare const VelarAutoModelId = "velar/auto";
 export declare function isAirJellyModelTierId(value: unknown): value is AirJellyModelTierId;
 export declare function getAirJellyModelLabel(model: string): string;
 export declare function isOpenRouterCompatibleProvider(providerId: ChatProviderId): boolean;
 export declare function isDirectOpenAICompatibleProvider(providerId: ChatProviderId): boolean;
-export declare const CustomModelProviderIds: readonly ["openrouter", "openai", "anthropic", "google", "deepseek", "xai", "qwen", "moonshot", "zhipu", "mistral", "minimax", "groq", "volcengine", "ollama", "lmstudio", "freellmapi", "custom", "airjelly"];
+export declare const CustomModelProviderIds: readonly ["velar", "openrouter", "openai", "anthropic", "google", "deepseek", "xai", "qwen", "moonshot", "zhipu", "mistral", "minimax", "groq", "volcengine", "ollama", "lmstudio", "freellmapi", "custom", "airjelly"];
 export interface ModelCapabilityProfile {
     quality: number;
     speed: number;

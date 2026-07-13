@@ -45,7 +45,7 @@ function buildAnchors(deps: BrowserCurrentPageSourceDeps, sessionId: string): Tu
       key: 'page',
       text:
         `当前页面：${snapshot.title ?? '未知标题'} | ${snapshot.url ?? '未知地址'}` +
-        `（${describeLoadState(snapshot)}${snapshot.visible ? '' : '；页面窗口当前隐藏'}）。` +
+        `（${describeLoadState(snapshot)}${describeViewport(snapshot)}${snapshot.visible ? '' : '；页面窗口当前隐藏'}）。` +
         '状态已是最新，无需先调用 browser_get_page_state 确认。',
     },
   ]
@@ -75,6 +75,12 @@ function describeLoadState(snapshot: BrowserTurnContextSnapshot): string {
       : '加载失败'
   }
   return '未知'
+}
+
+function describeViewport(snapshot: BrowserTurnContextSnapshot): string {
+  return snapshot.viewport
+    ? `；CSS viewport ${snapshot.viewport.width}×${snapshot.viewport.height}`
+    : ''
 }
 
 function describePendingEvents(snapshot: BrowserTurnContextSnapshot): Nullable<string> {

@@ -413,6 +413,8 @@ export interface BrowserTurnContextSnapshot {
   }>
   /** 受控页面当前是否展示在 UI 中。 */
   visible: boolean
+  /** 模型显式设置的 CSS viewport。 */
+  viewport: Nullable<BrowserViewportOptions>
   pendingEvents: BrowserTurnContextPendingEvents
   /** 最近窗口期内的 console/page error 级诊断条数。 */
   recentErrorCount: number
@@ -1881,6 +1883,8 @@ export interface BrowserPageWindowState {
   title: Nullable<string>
   canGoBack: boolean
   canGoForward: boolean
+  /** 模型显式设置的 CSS viewport；null 表示跟随浏览器工作区可用尺寸。 */
+  viewport: Nullable<BrowserViewportOptions>
 }
 
 /**
@@ -1969,6 +1973,13 @@ export interface SystemBrowserSiteChangedEvent {
   sessionId: string
   overview: SystemOverview
   navigationHistory?: LooseOptional<BrowserNavigationHistoryRestore>
+}
+
+/** 模型或主进程修改受控页面 viewport 后推送给可见浏览器工作区。 */
+export interface SystemBrowserViewportChangedEvent {
+  sessionId: string
+  viewport: BrowserViewportOptions
+  changedAt: number
 }
 
 export interface SystemWorkspaceRootsChangedEvent {

@@ -148,6 +148,7 @@ const SystemToolDefinitions: SystemToolDefinition[] = [
     prompt: '代码和文件内容搜索优先使用 rg；需要列文件时用 rg --files，并按任务限制路径和输出量。',
     installCommands: {
       darwin: 'brew install ripgrep',
+      win32: 'winget install --id BurntSushi.ripgrep.MSVC --exact',
       linux: createLinuxInstallCommand({
         apt: ['ripgrep'],
         dnf: ['ripgrep'],
@@ -179,6 +180,7 @@ const SystemToolDefinitions: SystemToolDefinition[] = [
       '需要一次性数据处理、格式转换或轻量脚本时可以使用 Python；优先使用可用的 python3/python 命令。',
     installCommands: {
       darwin: 'brew install python',
+      win32: 'winget install --id Python.Python.3.13 --exact',
       linux: createLinuxInstallCommand({
         apt: ['python3'],
         dnf: ['python3'],
@@ -194,6 +196,7 @@ const SystemToolDefinitions: SystemToolDefinition[] = [
     prompt: '需要检查仓库状态、diff、日志或分支信息时可以使用 git 命令。',
     installCommands: {
       darwin: 'brew install git',
+      win32: 'winget install --id Git.Git --exact',
       linux: createLinuxInstallCommand({
         apt: ['git'],
         dnf: ['git'],
@@ -209,6 +212,7 @@ const SystemToolDefinitions: SystemToolDefinition[] = [
     prompt: '需要运行项目脚本、前端构建或 JS/TS 工具链时可以使用 node 运行时。',
     installCommands: {
       darwin: 'brew install node',
+      win32: 'winget install --id OpenJS.NodeJS.LTS --exact',
       linux: createLinuxInstallCommand({
         apt: ['nodejs', 'npm'],
         dnf: ['nodejs', 'npm'],
@@ -224,6 +228,12 @@ const SystemToolDefinitions: SystemToolDefinition[] = [
     prompt: 'Python 项目存在 uv 配置或用户点名 uv 时，可以优先使用 uv 管理依赖和命令。',
     installCommands: {
       darwin: 'brew install uv',
+      win32: 'winget install --id astral-sh.uv --exact',
+      linux: createLinuxInstallCommand({
+        apt: ['uv'],
+        dnf: ['uv'],
+        pacman: ['uv'],
+      }),
     },
   },
   {
@@ -235,6 +245,7 @@ const SystemToolDefinitions: SystemToolDefinition[] = [
       '需要将 Word/Office 文档转换为 PDF 时，可以使用 soffice/libreoffice 的 headless 转换能力。',
     installCommands: {
       darwin: 'brew install --cask libreoffice',
+      win32: 'winget install --id TheDocumentFoundation.LibreOffice --exact',
       linux: createLinuxInstallCommand({
         apt: ['libreoffice'],
         dnf: ['libreoffice'],

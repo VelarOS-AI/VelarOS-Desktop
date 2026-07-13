@@ -1,6 +1,5 @@
 import { createDefaultProviderRuntimeConfigs } from '@velaros/core/constants/chat';
 import { createDefaultTeamModelMatrix } from '@velaros/core/constants/team';
-export const DefaultSessionAutoMemoryEnabled = false;
 function createDefaultAuxiliaryModelConfigs() {
     return {
         thinkingTranslation: {
@@ -11,23 +10,16 @@ function createDefaultAuxiliaryModelConfigs() {
             provider: 'chat-config',
             model: '',
         },
-        memoryChatDraft: {
-            provider: 'chat-config',
-            model: '',
-        },
-        memoryCuration: {
-            provider: 'chat-config',
-            model: '',
-        },
-        memoryRelevance: {
-            provider: 'chat-config',
-            model: '',
-        },
         subAgentGuidanceRelay: {
             provider: 'chat-config',
             model: '',
         },
         sessionHandoffBrief: {
+            provider: 'chat-config',
+            model: '',
+        },
+        // 编辑器 Tab 内联补全。默认沿用主聊天服务商与密钥；model 留空表示自动挑该服务商下更快的补全型号。
+        editorTabCompletion: {
             provider: 'chat-config',
             model: '',
         },
@@ -57,7 +49,7 @@ export const DefaultSystemConfig = {
     openRouter: {
         useFreeModelsForDebug: false,
     },
-    memoryEmbedding: {
+    knowledgeEmbedding: {
         provider: 'auto',
         model: '',
     },
@@ -73,9 +65,20 @@ export const DefaultSystemConfig = {
     appResourcePlugins: {
         disabled: [],
     },
+    memory: {
+        enabled: true,
+        backgroundGrowthEnabled: true,
+        allowBatteryGrowth: false,
+        automaticDeepRecallEnabled: true,
+        capture: {
+            chat: true,
+            workspace: true,
+            computerUse: true,
+            execution: true,
+        },
+    },
     advancedRuntime: {
         runProfileOverride: 'auto',
-        autoMemoryEnabled: false,
         maxConcurrentSubAgents: 4,
         workspaceSandboxEnabled: false,
         systemNotificationsEnabled: false,

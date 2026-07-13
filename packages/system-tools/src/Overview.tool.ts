@@ -15,7 +15,7 @@ const getSystemOverview = defineSystemTool<{ compact?: boolean }>({
       '需要知道当前是否允许打开路径、运行命令、刷新 shell 或启动后台任务。',
     ],
   forbidden: [
-      '不要用它检测具体命令是否存在；命令可用性用 bash 直接探测（如 command -v <cmd>）。',
+      '不要用它检测具体命令是否存在；命令可用性用 bash 工具探测（Windows 用 where，macOS/Linux 用 command -v）。',
       '不要用它读取文件或执行命令；它只返回状态概览。',
     ],
   protocol: [

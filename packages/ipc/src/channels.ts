@@ -6,7 +6,13 @@ export enum IpcChannel {
   App_OpenWorkbenchWindow = 'app:open-workbench-window',
   App_OpenFileHistoryWindow = 'app:open-file-history-window',
   App_GetLightOpenFiles = 'app:get-light-open-files',
+  App_ToggleCrewBrowserPreviewWindow = 'app:toggle-crew-browser-preview-window',
+  App_GetCrewBrowserPreviewWindows = 'app:get-crew-browser-preview-windows',
+  App_CloseCrewBrowserPreviewWindow = 'app:close-crew-browser-preview-window',
+  App_SetCrewBrowserPreviewAspectRatio = 'app:set-crew-browser-preview-aspect-ratio',
   App_LightOpenFile = 'app:light-open-file',
+  App_CrewBrowserPreviewWindowsChanged = 'app:crew-browser-preview-windows-changed',
+  App_CrewBrowserPreviewWindowMotion = 'app:crew-browser-preview-window-motion',
   App_BackendLogNotification = 'app:backend-log-notification',
 
   // VelarOS 账户
@@ -222,6 +228,7 @@ export enum IpcChannel {
   System_NavigateBrowserPage = 'system:navigate-browser-page',
   System_EnterBrowserSite = 'system:enter-browser-site',
   System_BrowserSiteChanged = 'system:browser-site-changed',
+  System_BrowserViewportChanged = 'system:browser-viewport-changed',
   System_WorkspaceRootsChanged = 'system:workspace-roots-changed',
   System_WorkspaceFilesChanged = 'system:workspace-files-changed',
   System_CaptureBrowserPageScreenshot = 'system:capture-browser-page-screenshot',

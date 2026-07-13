@@ -13,8 +13,9 @@ export interface DebugModelMessage {
     content: unknown;
 }
 export type ChatPromptFeatureId = 'plan' | 'proposal' | 'office' | 'office-document' | 'office-spreadsheet' | 'office-presentation' | 'office-pdf-convert' | 'office-pdf-edit' | 'office-latex-pdf' | 'computer-use' | 'html-artifact' | 'workbench-editor' | 'widget';
-export type AgentDeveloperContext = 'memory-manager';
-export type AgentSurfaceId = 'chat' | 'memory-manager' | 'workbench-ai' | 'browser-control';
+/** 迁移期字段已清空；新场景只使用 AgentSurfaceId。 */
+export type AgentDeveloperContext = never;
+export type AgentSurfaceId = 'chat' | 'workbench-ai' | 'browser-control';
 export interface PromptSegmentTrace {
     id: string;
     label?: string;
@@ -375,16 +376,22 @@ export interface AgentConfig {
     workspaceSandboxEnabled?: boolean;
     goalMode?: boolean;
     space?: WorkspaceSpaceKind;
-    /** 记忆管理台（memory-manager 面）绑定的文件夹成员会话集；据此把记忆召回限到本文件夹产出 + 全局。 */
-    memoryFolderSessionIds?: readonly string[];
     browserActionPolicy?: LooseOptional<BrowserActionPolicyConfig>;
     toolSurfaceProfile?: ToolSurfaceProfileId;
     runProfile?: RunProfileSelectionId;
     permissionConfirmationMode?: PermissionConfirmationMode;
+    /**
+     * 无人值守执行（定时任务等）：无 UI 应答确认卡,故 never-ask 下破坏性命令仍自动放行
+     * (创建定时任务即视为对其自主执行的授权)。交互式会话该字段为 false,破坏性命令在 never-ask
+     * 下也强制确认。
+     */
+    unattended?: boolean;
     windowId?: number;
     abortController?: AbortController;
     execution?: LooseOptional<ToolExecutionApi>;
     selectedSkillIds?: string[];
+    /** 选中技能的调用参数（携带选择的那条用户消息文本）；技能正文 $ARGUMENTS 占位符按需替换。 */
+    skillArguments?: string;
     agentSurfaceId?: LooseOptional<AgentSurfaceId>;
     developerContext?: LooseOptional<AgentDeveloperContext>;
 }

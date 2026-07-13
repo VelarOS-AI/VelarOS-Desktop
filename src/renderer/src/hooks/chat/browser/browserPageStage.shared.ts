@@ -2,7 +2,7 @@ import type { BrowserPageWindowState } from '@velaros/core/types'
 
 export type BrowserPageDisplayState = Pick<
   BrowserPageWindowState,
-  'canGoBack' | 'canGoForward' | 'url' | 'title'
+  'canGoBack' | 'canGoForward' | 'url' | 'title' | 'viewport'
 >
 
 export const EmptyBrowserPageState: BrowserPageDisplayState = {
@@ -10,6 +10,7 @@ export const EmptyBrowserPageState: BrowserPageDisplayState = {
   canGoForward: false,
   url: null,
   title: null,
+  viewport: null,
 }
 
 export type BrowserWebviewElement = HTMLElement & {

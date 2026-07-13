@@ -289,7 +289,7 @@ export function buildSystemOverview(ctx: ToolContext, compact: boolean) {
       roots: overview.workspaceRoots,
     },
     capabilities,
-    note: '如果要检查 shell、PATH、命令可用性或包管理器状态，请用 bash 直接探测（如 command -v <cmd>、echo $PATH、<pm> --version）。',
+    note: '如果要检查 shell、PATH、命令可用性或包管理器状态，请用 bash 工具直接探测；Windows 使用 where <cmd>/echo %PATH%，macOS/Linux 使用 command -v <cmd>/echo $PATH。',
   }
 }
 

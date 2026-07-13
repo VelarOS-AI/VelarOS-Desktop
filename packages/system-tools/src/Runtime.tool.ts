@@ -22,12 +22,12 @@ const refreshShellEnvironment = defineSystemTool<Record<string, never>>({
       '需要让后续系统命令看到最新 PATH 和环境变量。',
     ],
   forbidden: [
-      '不要把它当作命令存在性检查；检查命令可用性用 bash（如 command -v）。',
+      '不要把它当作命令存在性检查；检查命令可用性用 bash 工具（Windows 用 where，macOS/Linux 用 command -v）。',
       '不要在宿主环境未允许刷新 shell 时反复调用。',
     ],
   protocol: [
       '先确认缺失命令或 PATH 变化，再刷新 shell 环境。',
-      '刷新后用 bash 验证目标命令是否可见。',
+      '刷新后用 bash 工具按宿主 shell 语法验证目标命令是否可见。',
     ],
   usage: ['调用时传空对象。'],
   examples: [{}],

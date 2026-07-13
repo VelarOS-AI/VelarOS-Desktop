@@ -1,4 +1,4 @@
-import { spawn as defaultSpawn } from 'node:child_process'
+import { execFileSync as defaultExecFileSync, spawn as defaultSpawn } from 'node:child_process'
 import { existsSync as defaultExistsSync } from 'node:fs'
 import {
   mkdtemp as defaultMkdtemp,
@@ -12,6 +12,7 @@ import { join } from 'node:path'
 import { isArray, isNonBlankString, isObject, isPresent, isString } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 import { logRuntime } from '@velaros/core/logger'
+import { PlatformCompatibility } from '@velaros/core/utils/PlatformCompatibilityHelper'
 import { TimerScope } from '@velaros/core/utils/TimerScope'
 
 import type { BrowserPageDriver } from './BrowserPageDriver'
@@ -50,6 +51,7 @@ export interface CdpExternalBrowserLauncherDependencies {
   unlink?: LooseOptional<(path: string) => Promise<void>>
   fetch?: LooseOptional<typeof fetch>
   processKill?: LooseOptional<(pid: number, signal?: NodeJS.Signals | number) => boolean>
+  execFileSync?: LooseOptional<typeof defaultExecFileSync>
   connectPageDriver?: LooseOptional<
     (
       webSocketDebuggerUrl: string,
@@ -115,6 +117,7 @@ class CdpExternalBrowserLauncher {
   private readonly unlink: (path: string) => Promise<void>
   private readonly fetch: typeof fetch
   private readonly processKill: (pid: number, signal?: NodeJS.Signals | number) => boolean
+  private readonly execFileSync: typeof defaultExecFileSync
   private readonly connectPageDriver: (
     webSocketDebuggerUrl: string,
     options: CdpBrowserPageDriverConnectOptions
@@ -130,6 +133,7 @@ class CdpExternalBrowserLauncher {
     this.unlink = dependencies.unlink ?? defaultUnlink
     this.fetch = dependencies.fetch ?? globalThis.fetch
     this.processKill = dependencies.processKill ?? process.kill
+    this.execFileSync = dependencies.execFileSync ?? defaultExecFileSync
     this.connectPageDriver =
       dependencies.connectPageDriver ??
       ((webSocketDebuggerUrl, options) =>
@@ -623,10 +627,27 @@ class CdpExternalBrowserLauncher {
     child: CdpExternalBrowserChildProcess,
     platform: NodeJS.Platform
   ): boolean {
-    if (platform === 'win32') return false
-
     const pid = child.pid
     if (!isPresent(pid) || !Number.isInteger(pid) || pid <= 0) return false
+
+    if (platform === 'win32') {
+      const commandSpec = new PlatformCompatibility({ platform }).getProcessTreeKillCommandSpec(
+        pid,
+        'SIGTERM'
+      )
+      if (!commandSpec) return false
+
+      try {
+        this.execFileSync(commandSpec.file, commandSpec.args, { stdio: 'ignore' })
+        return true
+      } catch (error) {
+        this.log.debug('清理 Windows 外部浏览器进程树失败，回退到主进程 kill', {
+          pid,
+          error: AppError.from(error).message,
+        })
+        return false
+      }
+    }
 
     try {
       return this.processKill(-pid, 'SIGTERM')

@@ -1,7 +1,7 @@
 import type { ChatPromptFeatureId } from '../types/agent';
 import type { ReasoningLevel, ThinkingDepth } from '../types/team';
-/** 磁盘 session kind：`chat` 普通会话，`memory` 记忆页图谱问答。 */
-export type StoredChatSessionKind = 'chat' | 'memory';
+/** 磁盘 session kind：前端只保留普通聊天会话。 */
+export type StoredChatSessionKind = 'chat';
 interface TypedEnumAsserts<T extends string> {
     values: readonly T[];
     is: (value: unknown) => value is T;
@@ -14,7 +14,7 @@ declare const ThinkingDepthValues: readonly ["fast", "balanced", "deep"];
 declare const ReasoningLevelValues: readonly ["off", "low", "medium", "high", "ultra"];
 /** 把 Composer 的 5 档思考力度映射到团队 3 档 ThinkingDepth（用于 prompt 段/编码追踪等既有运行时消费方）。 */
 declare function reasoningLevelToThinkingDepth(level?: LooseOptional<ReasoningLevel>): ThinkingDepth;
-declare const StoredChatSessionKindValues: readonly ["chat", "memory"];
+declare const StoredChatSessionKindValues: readonly ["chat"];
 declare const RunProfileIdValues: readonly ["compact", "balanced", "expanded"];
 declare const RunProfileSelectionIdValues: readonly ["auto", "compact", "balanced", "expanded"];
 declare const ToolSurfaceProfileIdValues: readonly ["preset", "guided", "direct", "expert"];
@@ -23,7 +23,7 @@ declare const SubAgentTypeIdValues: readonly ["explore", "edit", "verify", "gene
 type SubAgentTypeId = (typeof SubAgentTypeIdValues)[number];
 declare const isThinkingDepth: (value: unknown) => value is "balanced" | "fast" | "deep", assertThinkingDepth: (value: unknown, field?: string) => "balanced" | "fast" | "deep", parseOptionalThinkingDepth: (value: unknown, field?: string) => "balanced" | "fast" | "deep" | undefined, resolveThinkingDepth: (value: unknown, fallback: "balanced" | "fast" | "deep", field?: string) => "balanced" | "fast" | "deep";
 declare const isReasoningLevel: (value: unknown) => value is "off" | "low" | "medium" | "high" | "ultra", assertReasoningLevel: (value: unknown, field?: string) => "off" | "low" | "medium" | "high" | "ultra", parseOptionalReasoningLevel: (value: unknown, field?: string) => "off" | "low" | "medium" | "high" | "ultra" | undefined, resolveReasoningLevel: (value: unknown, fallback: "off" | "low" | "medium" | "high" | "ultra", field?: string) => "off" | "low" | "medium" | "high" | "ultra";
-declare const isStoredChatSessionKind: (value: unknown) => value is "memory" | "chat", assertStoredChatSessionKind: (value: unknown, field?: string) => "memory" | "chat", parseOptionalStoredChatSessionKind: (value: unknown, field?: string) => "memory" | "chat" | undefined, resolveStoredChatSessionKind: (value: unknown, fallback: "memory" | "chat", field?: string) => "memory" | "chat";
+declare const isStoredChatSessionKind: (value: unknown) => value is "chat", assertStoredChatSessionKind: (value: unknown, field?: string) => "chat", parseOptionalStoredChatSessionKind: (value: unknown, field?: string) => "chat" | undefined, resolveStoredChatSessionKind: (value: unknown, fallback: "chat", field?: string) => "chat";
 declare const isRunProfileId: (value: unknown) => value is "compact" | "balanced" | "expanded", assertRunProfileId: (value: unknown, field?: string) => "compact" | "balanced" | "expanded", parseOptionalRunProfileId: (value: unknown, field?: string) => "compact" | "balanced" | "expanded" | undefined, resolveRunProfileId: (value: unknown, fallback: "compact" | "balanced" | "expanded", field?: string) => "compact" | "balanced" | "expanded";
 declare const isRunProfileSelectionId: (value: unknown) => value is "compact" | "balanced" | "expanded" | "auto", assertRunProfileSelectionId: (value: unknown, field?: string) => "compact" | "balanced" | "expanded" | "auto", parseOptionalRunProfileSelectionId: (value: unknown, field?: string) => "compact" | "balanced" | "expanded" | "auto" | undefined, resolveRunProfileSelectionId: (value: unknown, fallback: "compact" | "balanced" | "expanded" | "auto", field?: string) => "compact" | "balanced" | "expanded" | "auto";
 declare const isToolSurfaceProfileId: (value: unknown) => value is "preset" | "guided" | "direct" | "expert", assertToolSurfaceProfileId: (value: unknown, field?: string) => "preset" | "guided" | "direct" | "expert", parseOptionalToolSurfaceProfileId: (value: unknown, field?: string) => "preset" | "guided" | "direct" | "expert" | undefined, resolveToolSurfaceProfileId: (value: unknown, fallback: "preset" | "guided" | "direct" | "expert", field?: string) => "preset" | "guided" | "direct" | "expert";

@@ -342,6 +342,19 @@ export class PlatformCompatibility {
     return force ? `kill -KILL ${pid}` : `kill -TERM ${pid}`
   }
 
+  /** Windows 不能用负 pid 表示进程组；统一生成 taskkill 进程树终止规格。 */
+  public getProcessTreeKillCommandSpec(
+    pid: number,
+    signal: NodeJS.Signals
+  ): Nullable<CommandSpec> {
+    if (!this.isWindows() || !Number.isInteger(pid) || pid <= 0) return null
+
+    return {
+      file: 'taskkill',
+      args: ['/PID', String(pid), '/T', ...(signal === 'SIGKILL' ? ['/F'] : [])],
+    }
+  }
+
   public getFallbackTerminateCommand(command: string): Nullable<string> {
     if (this.isWindows()) return null
 

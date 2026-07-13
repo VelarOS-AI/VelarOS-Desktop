@@ -880,7 +880,7 @@ button.sessionAction:hover {
 
 .crewLanePreviewButton,
 .crewLaneCancelButton {
-  @apply inline-flex h-5 w-5 shrink-0 items-center justify-center rounded text-muted-foreground transition-colors;
+  @apply inline-flex h-6 w-6 shrink-0 items-center justify-center rounded text-muted-foreground transition-colors;
 }
 
 .crewLanePreviewButton:hover,
@@ -905,115 +905,6 @@ button.sessionAction:hover {
 
 .crewLanePreviewButton:focus-visible {
   @apply ring-ring/50;
-}
-
-.crewBrowserPreview {
-  @apply fixed z-[90] flex min-w-0 flex-col overflow-hidden border bg-card shadow-2xl;
-  right: 18px;
-  bottom: 18px;
-  width: min(23rem, calc(100vw - 2rem));
-  border-radius: var(--ui-radius-panel);
-  border-color: color-mix(in srgb, var(--border) 78%, transparent);
-  background: color-mix(in srgb, var(--card) 97%, transparent);
-  box-shadow:
-    0 22px 64px color-mix(in srgb, black 24%, transparent),
-    0 0 0 1px color-mix(in srgb, white 3%, transparent) inset;
-  backdrop-filter: blur(18px);
-  -webkit-app-region: no-drag;
-}
-
-.crewBrowserPreviewHeader {
-  @apply flex min-w-0 shrink-0 cursor-move select-none items-center gap-2 border-b px-2.5 py-2;
-  min-height: 40px;
-  border-color: color-mix(in srgb, var(--border) 68%, transparent);
-  touch-action: none;
-}
-
-.crewBrowserPreviewIcon {
-  @apply inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-muted-foreground;
-  background: color-mix(in srgb, var(--foreground) 6%, transparent);
-}
-
-.crewBrowserPreviewHeading {
-  @apply flex min-w-0 flex-1 flex-col;
-}
-
-.crewBrowserPreviewTitle {
-  @apply truncate text-[11px] font-semibold leading-4 text-foreground;
-}
-
-.crewBrowserPreviewKicker {
-  @apply truncate text-[9px] leading-3 text-muted-foreground;
-}
-
-.crewBrowserPreviewLive {
-  @apply inline-flex shrink-0 items-center gap-1 rounded-full px-1.5 py-0.5 text-[9px] font-medium leading-3;
-  color: var(--status-green);
-  background: color-mix(in srgb, var(--status-green) 10%, transparent);
-}
-
-.crewBrowserPreviewLiveDot {
-  @apply h-1.5 w-1.5 rounded-full;
-  background: var(--status-green);
-  animation: crew-browser-preview-live 1.8s ease-in-out infinite;
-}
-
-.crewBrowserPreviewClose {
-  @apply shrink-0 text-muted-foreground;
-}
-
-.crewBrowserPreviewViewport {
-  @apply relative flex min-w-0 items-center justify-center overflow-hidden;
-  aspect-ratio: 16 / 10;
-  background:
-    radial-gradient(
-      circle at 50% 0%,
-      color-mix(in srgb, var(--foreground) 7%, transparent),
-      transparent 58%
-    ),
-    color-mix(in srgb, black 88%, var(--card));
-}
-
-.crewBrowserPreviewImage {
-  @apply block h-full w-full select-none object-contain;
-}
-
-.crewBrowserPreviewWaiting {
-  @apply flex max-w-56 flex-col items-center gap-2 px-4 text-center text-[10px] leading-4 text-muted-foreground;
-}
-
-.crewBrowserPreviewWaitingPulse {
-  @apply h-2 w-2 rounded-full;
-  background: var(--status-green);
-  box-shadow: 0 0 0 0 color-mix(in srgb, var(--status-green) 28%, transparent);
-  animation: crew-browser-preview-waiting 1.8s ease-out infinite;
-}
-
-.crewBrowserPreviewFooter {
-  @apply truncate border-t px-2.5 py-1.5 font-mono text-[9px] leading-3 text-muted-foreground;
-  border-color: color-mix(in srgb, var(--border) 64%, transparent);
-}
-
-@keyframes crew-browser-preview-live {
-  0%,
-  100% {
-    opacity: 0.45;
-  }
-
-  50% {
-    opacity: 1;
-  }
-}
-
-@keyframes crew-browser-preview-waiting {
-  0% {
-    box-shadow: 0 0 0 0 color-mix(in srgb, var(--status-green) 28%, transparent);
-  }
-
-  75%,
-  100% {
-    box-shadow: 0 0 0 8px transparent;
-  }
 }
 
 .sessionInput {
@@ -1237,11 +1128,6 @@ button.sessionSearchResult {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .crewBrowserPreviewLiveDot,
-  .crewBrowserPreviewWaitingPulse {
-    animation: none;
-  }
-
   .sessionTitleTyping .sessionTitleText {
     animation: none;
     border-right-color: transparent;

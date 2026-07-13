@@ -5,6 +5,7 @@ import type {
   BrowserPageDiagnosticEntry,
   BrowserUserActivityEvent,
   BrowserUserActivitySummary,
+  BrowserViewportOptions,
 } from '@velaros/core/types'
 
 import type { BrowserPageDriverFactory } from './BrowserPageDriver'
@@ -25,6 +26,8 @@ export interface BrowserSession {
   webContents: electron.WebContents
   /** 当前页面是否展示在 UI 中。 */
   visible: boolean
+  /** 显式 viewport 覆盖；未设置时由可见容器自然决定。 */
+  viewport?: LooseOptional<BrowserViewportOptions>
   /** 最近同步到系统上下文的页面 URL。 */
   url: Nullable<string>
   /** 控制台、加载错误、渲染进程异常等诊断记录。 */
@@ -84,6 +87,7 @@ export interface ElectronBrowserRuntimeOptions {
     navigationHistory?: LooseOptional<BrowserNavigationHistoryRestore>
   ) => void
   onSessionPageReady?: (sessionId: string, url: string) => void
+  onSessionViewportChange?: (sessionId: string, viewport: BrowserViewportOptions) => void
   onSessionClosed?: (sessionId: string) => void
   onUserActivity?: (activity: BrowserUserActivityEvent) => void
   resolvePermissionRequest?: (input: BrowserPermissionRequest) => boolean

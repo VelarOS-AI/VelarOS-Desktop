@@ -68,7 +68,17 @@ export const rendererIpc = {
     openWorkbenchWindow: (request?) => invokeIpc(IpcChannel.App_OpenWorkbenchWindow, request),
     openFileHistoryWindow: (request) => invokeIpc(IpcChannel.App_OpenFileHistoryWindow, request),
     getLightOpenFiles: () => invokeIpc(IpcChannel.App_GetLightOpenFiles),
+    toggleCrewBrowserPreviewWindow: (request) =>
+      invokeIpc(IpcChannel.App_ToggleCrewBrowserPreviewWindow, request),
+    getCrewBrowserPreviewWindows: () => invokeIpc(IpcChannel.App_GetCrewBrowserPreviewWindows),
+    closeCrewBrowserPreviewWindow: () => invokeIpc(IpcChannel.App_CloseCrewBrowserPreviewWindow),
+    setCrewBrowserPreviewAspectRatio: (aspectRatio) =>
+      invokeIpc(IpcChannel.App_SetCrewBrowserPreviewAspectRatio, aspectRatio),
     onLightOpenFile: (listener) => onIpc(IpcChannel.App_LightOpenFile, listener),
+    onCrewBrowserPreviewWindowsChanged: (listener) =>
+      onIpc(IpcChannel.App_CrewBrowserPreviewWindowsChanged, listener),
+    onCrewBrowserPreviewWindowMotion: (listener) =>
+      onIpc(IpcChannel.App_CrewBrowserPreviewWindowMotion, listener),
     onBackendLogNotification: (listener) => onIpc(IpcChannel.App_BackendLogNotification, listener),
     account: {
       signInCloudAccount: (request) => invokeIpc(IpcChannel.Account_SignIn, request),
@@ -136,6 +146,8 @@ export const rendererIpc = {
         sessionId,
         ...request,
       }),
+    onBrowserViewportChanged: (listener) =>
+      onIpc(IpcChannel.System_BrowserViewportChanged, listener),
   },
   chat: {
     sendChat: (request) => invokeIpc(IpcChannel.Chat_Send, request),

@@ -65,6 +65,7 @@ export function WorkbenchAgentBrowserPanel({
       isZooming={stage.isZooming}
       isZoomOverlayVisible={stage.isZoomOverlayVisible}
       pageZoomFactor={stage.pageZoomFactor}
+      viewport={stage.pageState.viewport}
       presentationError={stage.presentationError}
       renderWebview={browserSurface.browserAutomationMode === 'webview'}
       toolbarSlot={toolbar}

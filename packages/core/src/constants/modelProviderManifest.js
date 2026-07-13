@@ -18,6 +18,18 @@ export const DirectOpenAICompatibleProviderIds = [
 ];
 const BaseModelProviderOperationalManifests = [
     {
+        id: 'velar',
+        label: 'Velar',
+        defaultBaseURL: '',
+        description: '由 VelarOS Cloud 按工作类型自动选择和编排模型，无需配置密钥或模型。',
+        defaultApiKey: 'velar-managed',
+        apiKeyOptional: true,
+        enabledByDefault: false,
+        managedByCloud: true,
+        adapterKind: 'openai-compatible',
+        validationKind: 'velar-managed',
+    },
+    {
         id: 'openrouter',
         label: 'OpenRouter',
         defaultBaseURL: 'https://openrouter.ai/api/v1',

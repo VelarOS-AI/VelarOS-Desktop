@@ -226,20 +226,66 @@ function resolveDangerousReason(command: string): Nullable<string> {
 
   if (normalizedTokens[0] === 'diskutil' && !!normalizedTokens[1]?.startsWith('erase')) return '命令看起来会抹除磁盘或卷。'
 
+  if (
+    normalizedTokens.some((token) =>
+      [
+        'clear-disk',
+        'diskpart',
+        'format',
+        'format.com',
+        'format-volume',
+        'initialize-disk',
+        'remove-partition',
+      ].includes(token)
+    )
+  ) return '命令可能会格式化、初始化或修改 Windows 磁盘分区。'
+
+  if (
+    normalizedTokens.includes('stop-computer') ||
+    normalizedTokens.includes('restart-computer')
+  ) return '命令可能会关闭或重启当前 Windows 系统。'
+
+  if (
+    containsTokenSequence(normalizedTokens, ['reg', 'delete']) ||
+    containsTokenSequence(normalizedTokens, ['reg.exe', 'delete']) ||
+    normalizedTokens.includes('bcdedit') ||
+    normalizedTokens.includes('bcdedit.exe')
+  ) return '命令可能会删除 Windows 注册表项或修改启动配置。'
+
+  if (hasWindowsRecursiveForceRemove(normalizedTokens)) return '命令包含 Windows 高风险递归删除模式。'
+
   return null
 }
 
 const MutatingCommandNames = new Set([
   'chmod',
   'chown',
+  'clear-content',
+  'copy',
+  'copy-item',
   'cp',
+  'del',
+  'erase',
   'install',
+  'md',
   'mkdir',
+  'move',
+  'move-item',
   'mv',
+  'new-item',
+  'out-file',
+  'rd',
+  'remove-item',
+  'ren',
+  'rename',
+  'rename-item',
   'rm',
   'rmdir',
+  'robocopy',
+  'set-content',
   'touch',
   'truncate',
+  'xcopy',
 ])
 
 const MutatingPackageManagers = new Set(['bun', 'npm', 'pnpm', 'yarn'])
@@ -975,6 +1021,21 @@ function hasRecursiveForceRemove(normalizedTokens: string[]): boolean {
   return hasRecursiveFlag && hasForceFlag
 }
 
+function hasWindowsRecursiveForceRemove(normalizedTokens: string[]): boolean {
+  return normalizedTokens.some((token, index) => {
+    if (['rd', 'rmdir', 'del', 'erase'].includes(token)) {
+      const args = commandTail(normalizedTokens, index)
+      return args.includes('/s') && (args.includes('/q') || args.includes('/f'))
+    }
+
+    if (token !== 'remove-item') return false
+    const args = commandTail(normalizedTokens, index)
+    const hasRecursive = args.includes('-recurse') || args.includes('-r')
+    const hasForce = args.includes('-force')
+    return hasRecursive && hasForce
+  })
+}
+
 function hasWorldWritableChmod(normalizedTokens: string[]): boolean {
   return normalizedTokens.some((token, index) => {
     if (token !== 'chmod' || !isShellCommandPosition(normalizedTokens, index)) return false
@@ -995,6 +1056,23 @@ function hasAbsolutePathMutation(normalizedTokens: string[]): boolean {
     'touch',
     'mkdir',
     'rmdir',
+    'copy',
+    'xcopy',
+    'robocopy',
+    'move',
+    'del',
+    'erase',
+    'rd',
+    'ren',
+    'rename',
+    'copy-item',
+    'move-item',
+    'remove-item',
+    'rename-item',
+    'new-item',
+    'set-content',
+    'clear-content',
+    'out-file',
   ])
 
   return normalizedTokens.some((token, index) => {
@@ -1003,7 +1081,7 @@ function hasAbsolutePathMutation(normalizedTokens: string[]): boolean {
     return normalizedTokens.slice(index + 1).some((candidate) => {
       if (!candidate || candidate.startsWith('-')) return false
 
-      return candidate.startsWith('/')
+      return candidate.startsWith('/') || /^[a-z]:[\\/]/iu.test(candidate) || candidate.startsWith('\\\\')
     })
   })
 }

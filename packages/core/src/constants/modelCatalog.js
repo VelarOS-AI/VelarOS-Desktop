@@ -12,6 +12,7 @@ export const AirJellyModelLabels = {
 };
 export const OpenRouterAutoModelId = 'openrouter/auto';
 export const OpenRouterFreeModelId = 'openrouter/free';
+export const VelarAutoModelId = 'velar/auto';
 export function isAirJellyModelTierId(value) {
     return AirJellyModelTierIds.includes(value);
 }
@@ -25,6 +26,7 @@ export function isDirectOpenAICompatibleProvider(providerId) {
     return DirectOpenAICompatibleProviderIds.includes(providerId);
 }
 export const CustomModelProviderIds = [
+    'velar',
     'openrouter',
     'openai',
     'anthropic',
@@ -118,6 +120,14 @@ const AirJellySharedProviderCatalog = {
         id,
         contextWindow: AirJellyAutoFallbackContextWindow,
     })),
+};
+const VelarSharedProviderCatalog = {
+    provider: 'velar',
+    defaultModel: VelarAutoModelId,
+    models: [
+        { id: VelarAutoModelId, contextWindow: 200_000 },
+        { id: 'velar/embedding', contextWindow: 8_192 },
+    ],
 };
 const CustomProviderCatalog = {
     provider: 'custom',
@@ -314,6 +324,7 @@ const sharedProviderCatalogs = [
     LmStudioProviderCatalog,
     OpenAICompatibleGatewayProviderCatalog,
     CustomProviderCatalog,
+    VelarSharedProviderCatalog,
     AirJellySharedProviderCatalog,
 ];
 export const SharedProviderCatalogs = sharedProviderCatalogs.map((catalog) => ({
@@ -787,7 +798,7 @@ function buildAirJellyModelLookupCandidates(model, provider) {
 function normalizeAirJellyBedrockAnthropicModel(candidate) {
     const normalized = candidate.trim().toLowerCase();
     const match = /^(?:global|us|eu|apac)\.anthropic\.(.+)$/u.exec(normalized);
-    return (toNullable(match?.[1]));
+    return toNullable(match?.[1]);
 }
 function resolveAirJellySpecificModelContextWindow(model, provider) {
     const candidates = buildAirJellyModelLookupCandidates(model, provider);

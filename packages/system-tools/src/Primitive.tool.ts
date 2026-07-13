@@ -41,7 +41,7 @@ const read = defineSystemTool<{
     '用 endLine 或 maxChars 控制返回体积；hasMore=true 时按 nextStartLine 续读。',
   ],
   usage: ['传 path，并提供 endLine 或 maxChars；startLine 用于续读或局部定位。'],
-  examples: [{ path: '/tmp/build.log', startLine: 1, endLine: 120 }],
+  examples: [{ path: '~/build.log', startLine: 1, endLine: 120 }],
   notes: ['支持绝对路径和 ~；相对路径由系统 kernel 解析；工作区内文件正文使用 ws_read。'],
   schema: z
     .object({
@@ -79,7 +79,7 @@ const write = defineSystemTool<{
   suitable: ['创建小型文本文件、配置片段或命令产物。'],
   forbidden: ['不要覆盖已有文件而不显式设置 overwrite=true。'],
   usage: ['传 path 和 content；覆盖已有文件时必须传 overwrite=true。'],
-  examples: [{ path: '/tmp/agent-note.txt', content: 'hello\n', overwrite: true }],
+  examples: [{ path: '~/agent-note.txt', content: 'hello\n', overwrite: true }],
   notes: [
     '只接受文本内容；二进制写入不在本工具范围内。',
     'content 是 JSON 解析后的原始字符串；字面 \\n 按两个字符写入。',
@@ -228,7 +228,7 @@ const grep = defineSystemTool<{
   forbidden: ['不要省略 limit 做开放式全盘搜索。'],
   protocol: ['先用较小 limit 定位候选；如需查看上下文，使用当前可见的读取工具。'],
   usage: ['传 path、pattern、limit；目录搜索可传 maxDepth 和 maxResultsPerFile。'],
-  examples: [{ path: '/tmp', pattern: 'ERROR', limit: 20, maxDepth: 3 }],
+  examples: [{ path: '~', pattern: 'ERROR', limit: 20, maxDepth: 3 }],
   notes: [
     '用于系统路径；工作区内正文搜索优先使用 ws_search。',
     '入口 symlink 目录会解析到真实路径；truncated=true 表示已达 limit 且还有更多匹配。',
@@ -266,19 +266,20 @@ const bash = defineSystemTool<{
 }>({
   name: 'bash',
   role: 'execute',
-  summary: '在系统 shell 中执行命令。',
+  summary: '在宿主系统默认 shell 中执行命令（Windows 为 cmd.exe，macOS/Linux 为 POSIX shell）。',
   suitable: ['执行系统诊断、跨目录探测、工具安装后检查或本地脚本。'],
   forbidden: ['不要执行危险写命令、长期服务或重复命令，除非已有用户意图或确认。'],
   protocol: [
     '属于当前项目的命令必须使用 ws_run_command。',
-    '默认 sandbox cwd；非项目 root、/tmp。',
+    '默认使用系统临时目录作为 cwd；不要假设 /tmp、$PATH 或其他 POSIX 语法在 Windows 可用。',
+    'Windows 使用 cmd.exe 语法；命令探测用 where，环境变量用 %NAME%。macOS/Linux 使用 POSIX shell 语法。',
     'workspace-space-isolation 拒绝项目 cwd 时改用 ws_run_command。',
     '长期服务传 background=true；危险命令会走确认流程。',
     '输出可能很长时设置 maxOutputChars，并用返回的 logPath 续读完整日志。',
   ],
   usage: ['传 command；需要特定目录时传 cwd。'],
   examples: [{ command: 'git --version', maxOutputChars: 2000 }],
-  notes: ['cwd 只影响本次命令；项目内用 ws_run_command。'],
+  notes: ['工具名 bash 为兼容旧契约保留，实际 shell 由宿主平台决定；cwd 只影响本次命令；项目内用 ws_run_command。'],
   schema: z.object({
     command: z.string().min(1).describe(parameterDescription({ description: '要执行的 shell 命令。' })),
     cwd: z.string().optional().describe(parameterDescription({ description: '可选系统工作目录。' })),
@@ -464,7 +465,7 @@ const open = defineSystemTool<{
     'action=reveal 传 path。',
     'action=application 传 application，可选 targetPath 和 args。',
   ],
-  examples: [{ action: 'reveal', path: '/tmp/report.pdf' }],
+  examples: [{ action: 'reveal', path: '~/report.pdf' }],
   notes: ['实际打开方式由宿主和操作系统决定。'],
   schema: z
     .object({

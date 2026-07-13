@@ -17,12 +17,18 @@ export declare const StoragePaths: {
     readonly CHAT_SESSIONS_DIR: "sessions";
     /** folder 注册表文件（虚拟文件夹的唯一落盘形态）。 */
     readonly CHAT_FOLDERS_FILE: "folders.json";
+    /** chat 根格式引导头；客户端只读这个稳定头，不解析旧聊天协议。 */
+    readonly CHAT_FORMAT_FILE: "storage-format.json";
     /** 成员目录下 app 私有存档区（manifest/消息/载荷/索引），永远在模型执行根之外。 */
     readonly CHAT_SESSION_ARCHIVE_DIR: "archive";
     /** 成员目录下 system 空间执行根（模型可见 scratch）。 */
     readonly CHAT_SESSION_SCRATCH_DIR: "workspace";
     /** 成员目录下浏览器站点工作区根（browser/<siteKey>）。 */
     readonly CHAT_SESSION_BROWSER_DIR: "browser";
+    /** 历史聊天格式迁移的只读备份；不放进 chat 根，避免原子替换时被覆盖。 */
+    readonly CHAT_MIGRATION_BACKUPS_DIR: "chat-migration-backups";
+    /** 迁移 staging 与已下载 WASM 的短期工作目录。 */
+    readonly CHAT_MIGRATION_WORK_DIR: "chat-migration-work";
     /** 任务级 sandbox worktree 的 app 受管容器目录。 */
     readonly SANDBOX_WORKTREE_DIR: "sandbox-worktrees";
     /** 定时任务单次运行 transcript 的单文件存储目录（每个 runId 一个 JSON）。 */
@@ -31,6 +37,7 @@ export declare const StoragePaths: {
     readonly SCHEDULED_TASK_LEDGERS_DIR: "scheduled-task-ledgers";
     /** 用户在插件市场下载安装的资源插件根目录（结构与 out/resources 一致：<tool>/<pkg>）。 */
     readonly PLUGIN_RESOURCES_DIR: "plugin-resources";
+    /** 用户按需下载的 workbench 语法插件根目录（每种语言一个子目录：<id>/index.js）。 */
     readonly LANGUAGE_GRAMMARS_DIR: "language-grammars";
     /** 文件式技能目录（每个技能一个 markdown 文件，frontmatter 带元数据）。 */
     readonly SKILLS_DIR: "skills";
@@ -38,44 +45,9 @@ export declare const StoragePaths: {
     readonly AGENTS_DIR: "agents";
     /** 注意力路由回放记录目录（每个会话一个 JSONL，供 context:replay / context:benchmark 消费）。 */
     readonly CONTEXT_REPLAYS_DIR: "context-replays";
+    /** 工作台本地历史快照根目录（按 项目根+文件路径 哈希分桶，每桶 index.json + <id>.snap）。 */
+    readonly WORKBENCH_LOCAL_HISTORY_DIR: "workbench-local-history";
 };
-/**
- * 记忆语义类型（type 轴，与 scope 正交）。作用域（全局 / 项目:<根路径> / 站点:<来源> /
- * 系统）由空间自动派生，见 memoryScope.ts；kind 只描述「这是什么」，不再编码「在哪」。
- * 可沉淀的客观事实应进入工作区 Knowledge 域；记忆层保留 agent/用户上下文与运行记录。
- */
-export declare const MemoryKinds: {
-    /** 客观事实/观察/结论（项目、任务、会话中学到的东西）；作用域由空间决定。 */
-    readonly FACT: "fact";
-    /** 用户稳定偏好/身份/profile；全局。 */
-    readonly PREFERENCE: "preference";
-    /** 用户对「你该怎么工作」的纠正/确认（含 Why / How to apply），驱动 agent 自我改进；全局。 */
-    readonly FEEDBACK: "feedback";
-    /** 指向外部资源的指针（dashboard / ticket / URL 等），本身不是事实而是入口；全局。 */
-    readonly REFERENCE: "reference";
-    /** 可复用的操作流程/配方（浏览器 recipe、命令序列等）；作用域由空间决定。 */
-    readonly PROCEDURE: "procedure";
-};
-/** 校验 IPC / 工具写入的 kind，拒绝历史或幻觉中的非法取值。 */
-export declare function isMemoryKind(value: unknown): value is (typeof MemoryKinds)[keyof typeof MemoryKinds];
-/**
- * 记忆 → 工作区知识库「沉淀」状态（metadata.memoryPromotion）。
- * 与 MemoryKinds 正交：kind 描述作用域；promotion 描述与 Knowledge 域文档的关联与生命周期。
- */
-export declare const MemoryPromotionStates: {
-    readonly NONE: "none";
-    /** 已标记待沉淀，尚未绑定 KnowledgeRecord.id */
-    readonly CANDIDATE: "candidate";
-    /** 已绑定一条或多条知识库文档 */
-    readonly LINKED: "linked";
-    /** 权威内容已在文档/知识库侧，本条仅追溯 */
-    readonly SUPERSEDED: "superseded";
-};
-export type MemoryPromotionState = (typeof MemoryPromotionStates)[keyof typeof MemoryPromotionStates];
-export declare function isMemoryPromotionState(value: unknown): value is MemoryPromotionState;
-/** metadata.memoryPromotion 当前写入版本；升级解析逻辑时递增。 */
-export declare const MEMORY_PROMOTION_META_SCHEMA_VERSION: 1;
-export type MemoryPromotionMetaSchemaVersion = typeof MEMORY_PROMOTION_META_SCHEMA_VERSION;
 export declare const MemoryIndexStatuses: {
     readonly PENDING: "pending";
     readonly READY: "ready";

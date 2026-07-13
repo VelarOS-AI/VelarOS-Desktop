@@ -19,7 +19,6 @@ import {
   resolveActiveSidebarCrewAgentRunGroups,
   resolveSidebarCrewBrowserPreviewTarget,
   resolveSidebarSessionPane,
-  type SidebarCrewBrowserPreviewTarget,
 } from '@utils/app/sidebarSessionPane.utils'
 import { StyleUtils } from '@utils/style/style.utils'
 import {
@@ -35,10 +34,10 @@ import {
 } from '@/config/pages.config'
 import { selectWorkspaceCrewDebugScopeForSession } from '@/features/chat/crew-debug/crewDebugSelectionStore'
 import { useI18n } from '@/i18n'
+import { rendererIpc } from '@/ipc'
 import { useCloudFeatureAccess } from '@/runtime/account/CloudAccountContext'
 
 import { SidebarAccountMenu } from './sidebar/SidebarAccountMenu'
-import { SidebarCrewBrowserPreview } from './sidebar/SidebarCrewBrowserPreview'
 import { SidebarHeader } from './sidebar/SidebarHeader'
 import { SidebarNavigation } from './sidebar/SidebarNavigation'
 import { SidebarSessionList } from './sidebar/SidebarSessionList'
@@ -120,6 +119,14 @@ export function SidebarPreview(): ReactElement {
 }
 
 const cx = StyleUtils.bindCx(styles)
+const log = Log.tag('sidebar-crew-browser-preview-window')
+
+function getCrewBrowserPreviewWindowKey(identity: {
+  parentCrewSessionId: string
+  instanceId: string
+}): string {
+  return `${identity.parentCrewSessionId}\u0000${identity.instanceId}`
+}
 
 export function Sidebar({ control }: SidebarProps): ReactElement {
   const {
@@ -130,9 +137,10 @@ export function Sidebar({ control }: SidebarProps): ReactElement {
     onOpenChatDebugPanel,
     onShowBrowserStartPage,
   } = control
-  const { t } = useI18n()
-  const [browserPreviewTarget, setBrowserPreviewTarget] =
-    useState<Nullable<SidebarCrewBrowserPreviewTarget>>(null)
+  const { locale, t } = useI18n()
+  const [openBrowserPreviewKeys, setOpenBrowserPreviewKeys] = useState<ReadonlySet<string>>(
+    () => new Set()
+  )
   const { debugFeaturesEnabled } = useRendererPreferences()
   const featureAccess = useCloudFeatureAccess()
   const pageGateContext: PageGateContext = { debugFeaturesEnabled }
@@ -212,26 +220,28 @@ export function Sidebar({ control }: SidebarProps): ReactElement {
     [chatSessionList.activeSessionId, chatSessionList.sessions]
   )
   useEffect(() => {
-    setBrowserPreviewTarget((current) => {
-      if (!current) return current
-
-      const group = crewAgentRunGroups.find(
-        (candidate) =>
-          candidate.parentCrewSessionId === current.parentCrewSessionId &&
-          candidate.instanceId === current.instanceId &&
-          candidate.spaceKind === WorkspaceSpaceKind.Browser
+    let mounted = true
+    const applyWindowIdentities = (
+      identities: Array<{ parentCrewSessionId: string; instanceId: string }>
+    ): void => {
+      if (!mounted) return
+      setOpenBrowserPreviewKeys(
+        new Set(identities.map((identity) => getCrewBrowserPreviewWindowKey(identity)))
       )
-      if (!group) return null
-      const nextTarget = resolveSidebarCrewBrowserPreviewTarget(group)
-      if (!nextTarget) return null
-      if (
-        current.title === nextTarget.title &&
-        current.running === nextTarget.running
-      ) return current
+    }
+    const unsubscribe = rendererIpc.app.onCrewBrowserPreviewWindowsChanged(applyWindowIdentities)
+    void rendererIpc.app
+      .getCrewBrowserPreviewWindows()
+      .then(applyWindowIdentities)
+      .catch((error) => {
+        log.debug('读取浏览器观察窗状态失败', { error: String(error) })
+      })
 
-      return nextTarget
-    })
-  }, [crewAgentRunGroups])
+    return () => {
+      mounted = false
+      unsubscribe()
+    }
+  }, [])
   const activeSessionKind = sessionPane.mode
   const sessionListActions = {
     onNavigateChat: () => routeToSessionKind('chat'),
@@ -318,9 +328,9 @@ export function Sidebar({ control }: SidebarProps): ReactElement {
                     const cancellable = isSidebarCrewAgentRunGroupCancellable(group)
                     const resolvedBrowserPreviewTarget =
                       resolveSidebarCrewBrowserPreviewTarget(group)
-                    const browserPreviewOpen =
-                      browserPreviewTarget?.parentCrewSessionId === group.parentCrewSessionId &&
-                      browserPreviewTarget.instanceId === group.instanceId
+                    const browserPreviewOpen = openBrowserPreviewKeys.has(
+                      getCrewBrowserPreviewWindowKey(group)
+                    )
                     const browserPreviewLabelKey = browserPreviewOpen
                       ? 'sidebar.hideCrewBrowserPreview'
                       : 'sidebar.showCrewBrowserPreview'
@@ -376,18 +386,21 @@ export function Sidebar({ control }: SidebarProps): ReactElement {
                             onClick={(event) => {
                               event.preventDefault()
                               event.stopPropagation()
-                              setBrowserPreviewTarget((current) => {
-                                if (
-                                  current?.parentCrewSessionId === group.parentCrewSessionId &&
-                                  current.instanceId === group.instanceId
-                                ) return null
-
-                                return resolvedBrowserPreviewTarget
-                              })
+                              void rendererIpc.app
+                                .toggleCrewBrowserPreviewWindow({
+                                  parentCrewSessionId:
+                                    resolvedBrowserPreviewTarget.parentCrewSessionId,
+                                  instanceId: resolvedBrowserPreviewTarget.instanceId,
+                                  title: resolvedBrowserPreviewTarget.title,
+                                  locale,
+                                })
+                                .catch((error) => {
+                                  log.caught('切换浏览器观察窗失败', error)
+                                })
                             }}
                           >
                             <PictureInPictureIcon
-                              size={13}
+                              size={14}
                               weight={browserPreviewOpen ? 'fill' : 'regular'}
                             />
                           </button>
@@ -429,12 +442,6 @@ export function Sidebar({ control }: SidebarProps): ReactElement {
           onNavigate={navigateToPage}
         />
       </Stack>
-      {!!browserPreviewTarget && (
-        <SidebarCrewBrowserPreview
-          target={browserPreviewTarget}
-          onClose={() => setBrowserPreviewTarget(null)}
-        />
-      )}
     </aside>
   )
 }

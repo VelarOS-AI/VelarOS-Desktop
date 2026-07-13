@@ -1,5 +1,4 @@
 import type { WorkspaceRootSource } from '../constants/workspaceSpaces';
-
 import type { AppResourcePluginId } from './appResourcePlugin';
 import type { RunProfileSelectionId } from './runProfile';
 import type { TeamModelMatrix, ThinkingDepth } from './team';
@@ -17,10 +16,10 @@ export interface AppOpenFileHistoryWindowRequest {
     path: string;
     mode: 'local' | 'git';
 }
-export type ChatProviderId = 'openrouter' | 'openai' | 'anthropic' | 'google' | 'deepseek' | 'xai' | 'qwen' | 'moonshot' | 'zhipu' | 'mistral' | 'minimax' | 'groq' | 'volcengine' | 'ollama' | 'lmstudio' | 'freellmapi' | 'airjelly' | 'custom';
+export type ChatProviderId = 'velar' | 'openrouter' | 'openai' | 'anthropic' | 'google' | 'deepseek' | 'xai' | 'qwen' | 'moonshot' | 'zhipu' | 'mistral' | 'minimax' | 'groq' | 'volcengine' | 'ollama' | 'lmstudio' | 'freellmapi' | 'airjelly' | 'custom';
 export type EmbeddingProviderTarget = 'auto' | 'chat-config' | ChatProviderId;
 export type AuxiliaryModelProviderTarget = 'chat-config' | ChatProviderId;
-export type AuxiliaryModelTaskId = 'thinkingTranslation' | 'gitCommitMessage' | 'memoryPageChat' | 'memoryChatDraft' | 'memoryCuration' | 'memoryRelevance' | 'subAgentGuidanceRelay' | 'sessionHandoffBrief' | 'editorTabCompletion';
+export type AuxiliaryModelTaskId = 'thinkingTranslation' | 'gitCommitMessage' | 'subAgentGuidanceRelay' | 'sessionHandoffBrief' | 'editorTabCompletion';
 export type SystemDefaultEditorId = 'velaros-light' | 'system' | 'visual-studio-code' | 'cursor' | 'windsurf' | 'trae' | 'zed' | 'webstorm' | 'sublime-text';
 export type BuiltInAgentRoleId = 'chat' | 'operator' | 'architect' | 'coder' | 'browser';
 export type AgentRoleId = BuiltInAgentRoleId | 'solo-agent';
@@ -93,7 +92,7 @@ export interface ModelRequestOptions {
     providerOptions?: Record<string, unknown>;
     requestPolicy?: ModelRequestPolicy;
 }
-export interface MemoryEmbeddingConfig {
+export interface KnowledgeEmbeddingConfig {
     provider: EmbeddingProviderTarget;
     model: string;
 }
@@ -191,7 +190,6 @@ export interface SystemAppResourcePluginConfig {
 }
 export interface SystemAdvancedRuntimeConfig {
     runProfileOverride: RunProfileSelectionId;
-    autoMemoryEnabled: boolean;
     /** 单次执行内子智能体最大并发数（1-16）；缺省 4。 */
     maxConcurrentSubAgents: number;
     workspaceSandboxEnabled: boolean;
@@ -200,6 +198,48 @@ export interface SystemAdvancedRuntimeConfig {
     /** Electron/OS 通知授权状态；只有 granted 时才允许开启系统通知。 */
     systemNotificationsPermissionStatus: SystemNotificationPermissionStatus;
     permissionConfirmationMode: PermissionConfirmationMode;
+}
+/** 记忆树第一版的运行配置；可视化后置，但采集、整理和召回链路由此统一治理。 */
+export interface SystemMemoryCaptureConfig {
+    chat: boolean;
+    workspace: boolean;
+    computerUse: boolean;
+    execution: boolean;
+}
+export interface SystemMemoryConfig {
+    /** 自动记忆总开关。关闭后停止采集新 Evidence，已有记忆仍可手动召回。 */
+    enabled: boolean;
+    /** 是否允许即时及空闲 MemoryDream 自动整理；手动“现在整理”不受影响。 */
+    backgroundGrowthEnabled: boolean;
+    /** 空闲整理是否允许在电池供电时运行。 */
+    allowBatteryGrowth: boolean;
+    /** 普通自动召回无结果时是否自动尝试深层记忆。 */
+    automaticDeepRecallEnabled: boolean;
+    capture: SystemMemoryCaptureConfig;
+}
+/** Settings IPC 使用的只读记忆树诊断快照。 */
+export interface MemoryTreeDiagnosticsSnapshot {
+    evidenceCount: number;
+    conceptCount: number;
+    episodeCount: number;
+    claimCount: number;
+    relationCount: number;
+    treeNodeCount: number;
+    dreamRunCount: number;
+    ingestFrontier: number;
+    dreamFrontier: number;
+    treeVersion: number;
+    pendingEvidenceCount: number;
+    stalledDreamRunCount: number;
+}
+export interface MemoryTreeDreamRunSummary {
+    runId: string;
+    state: 'committed' | 'skipped' | 'failed' | 'cancelled';
+    candidateCount: number;
+    acceptedCount: number;
+    rejectedCount: number;
+    treeVersionBefore: number;
+    treeVersionAfter: number;
 }
 export interface SystemConfig {
     thinkingDepth: ThinkingDepth;
@@ -213,11 +253,12 @@ export interface SystemConfig {
     prompt: SystemPromptConfig;
     providerRuntimeConfigs: AgentProviderRuntimeConfig[];
     openRouter: OpenRouterRoutingConfig;
-    memoryEmbedding: MemoryEmbeddingConfig;
+    knowledgeEmbedding: KnowledgeEmbeddingConfig;
     contextSummarizer: ContextSummarizerConfig;
     auxiliaryModels: AuxiliaryModelConfigs;
     browser: SystemBrowserConfig;
     appResourcePlugins: SystemAppResourcePluginConfig;
+    memory: SystemMemoryConfig;
     advancedRuntime: SystemAdvancedRuntimeConfig;
 }
 export interface RendererPreferences {
@@ -318,6 +359,108 @@ export interface BrowserWorkspaceArtifactsOverview {
     browserContext: BrowserSiteContext;
     manifest: BrowserWorkspaceManifest;
     artifacts: BrowserWorkspaceArtifactListItem[];
+}
+export type BrowserUserScriptRunAt = 'document-start' | 'document-end' | 'document-idle';
+export type BrowserUserScriptWorld = 'isolated' | 'main';
+export type BrowserUserScriptSource = 'agent' | 'user' | 'user-import';
+export type BrowserUserScriptRunStatus = 'success' | 'error' | 'unsupported';
+/** 某个脚本最近一次自动注入或手动运行结果。 */
+export interface BrowserUserScriptLastRun {
+    status: BrowserUserScriptRunStatus;
+    url: string;
+    documentId: string;
+    scriptRevision: number;
+    startedAt: number;
+    finishedAt: number;
+    error?: LooseOptional<string>;
+}
+/** 浏览器会话全局用户脚本索引中保存的持久脚本元数据。 */
+export interface BrowserUserScriptRecord {
+    id: string;
+    name: string;
+    description?: LooseOptional<string>;
+    version: string;
+    /** 宿主维护的执行修订号，用于 document + revision 幂等注入。 */
+    revision: number;
+    /** 注入顺序，数字越小越先执行。 */
+    position: number;
+    match: string[];
+    excludeMatch?: LooseOptional<string[]>;
+    runAt: BrowserUserScriptRunAt;
+    world: BrowserUserScriptWorld;
+    enabled: boolean;
+    source: BrowserUserScriptSource;
+    relativePath: string;
+    createdAt: number;
+    updatedAt: number;
+    lastRun?: LooseOptional<BrowserUserScriptLastRun>;
+}
+export interface BrowserUserScriptOverview {
+    browserContext: BrowserSiteContext;
+    globalEnabled: boolean;
+    scripts: BrowserUserScriptRecord[];
+    /** 使用宿主注入 matcher 针对 browserContext.url 计算，Renderer 不应重复实现匹配规则。 */
+    matchedScriptIds: string[];
+}
+export interface BrowserUserScriptDraft {
+    name: string;
+    code: string;
+    description?: LooseOptional<string>;
+    version?: LooseOptional<string>;
+    match: string[];
+    excludeMatch?: LooseOptional<string[]>;
+    runAt?: LooseOptional<BrowserUserScriptRunAt>;
+    world?: LooseOptional<BrowserUserScriptWorld>;
+    enabled?: LooseOptional<boolean>;
+    source?: LooseOptional<BrowserUserScriptSource>;
+}
+export interface BrowserUserScriptPatch {
+    name?: LooseOptional<string>;
+    code?: LooseOptional<string>;
+    description?: LooseOptional<string>;
+    version?: LooseOptional<string>;
+    match?: LooseOptional<string[]>;
+    excludeMatch?: LooseOptional<string[]>;
+    runAt?: LooseOptional<BrowserUserScriptRunAt>;
+    world?: LooseOptional<BrowserUserScriptWorld>;
+}
+export type BrowserUserScriptManageRequest = {
+    action: 'list';
+} | {
+    action: 'read';
+    id: string;
+} | {
+    action: 'create';
+    script: BrowserUserScriptDraft;
+} | {
+    action: 'update';
+    id: string;
+    patch: BrowserUserScriptPatch;
+} | {
+    action: 'set_enabled';
+    id: string;
+    enabled: boolean;
+} | {
+    action: 'set_global_enabled';
+    enabled: boolean;
+} | {
+    action: 'move';
+    id: string;
+    direction: 'up' | 'down';
+} | {
+    action: 'delete';
+    id: string;
+} | {
+    action: 'run_now';
+    id: string;
+};
+export interface BrowserUserScriptMutationResult {
+    overview: BrowserUserScriptOverview;
+    script?: LooseOptional<BrowserUserScriptRecord>;
+    code?: LooseOptional<string>;
+    run?: LooseOptional<BrowserUserScriptLastRun>;
+    /** 禁用脚本不会撤销已执行的页面副作用；需要刷新页面才能得到干净文档。 */
+    refreshRequired?: LooseOptional<boolean>;
 }
 export interface BrowserPageHeading {
     level: number;
@@ -1410,6 +1553,8 @@ export interface BrowserPageWindowState {
     title: Nullable<string>;
     canGoBack: boolean;
     canGoForward: boolean;
+    /** 模型显式设置的 CSS viewport；null 表示跟随浏览器工作区可用尺寸。 */
+    viewport: Nullable<BrowserViewportOptions>;
 }
 /**
  * 供宿主 UI 短时观察受控页面的轻量预览帧。
@@ -1482,6 +1627,12 @@ export interface SystemBrowserSiteChangedEvent {
     overview: SystemOverview;
     navigationHistory?: LooseOptional<BrowserNavigationHistoryRestore>;
 }
+/** 模型或主进程修改受控页面 viewport 后推送给可见浏览器工作区。 */
+export interface SystemBrowserViewportChangedEvent {
+    sessionId: string;
+    viewport: BrowserViewportOptions;
+    changedAt: number;
+}
 export interface SystemWorkspaceRootsChangedEvent {
     sessionId: string;
     overview: SystemOverview;
@@ -1520,6 +1671,9 @@ export interface SystemBrowserPageRuntimeRequest extends SystemSessionRequest {
 export interface SystemBrowserWorkspaceArtifactsRequest extends SystemSessionRequest {
     kind?: BrowserWorkspaceArtifactKind;
     limit?: number;
+}
+export interface SystemBrowserUserScriptsRequest extends SystemSessionRequest {
+    request: BrowserUserScriptManageRequest;
 }
 export interface SystemBrowserWorkspaceFileRequest extends SystemSessionRequest {
     /** 当前站点工作区内的相对路径，或由 browser_files 返回的绝对路径。 */

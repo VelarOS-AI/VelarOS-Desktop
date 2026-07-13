@@ -11,6 +11,7 @@ import type {
   ActiveContextArtifact,
   ActiveContextGovernanceApplyResult,
   ActiveContextGovernanceReport,
+  AppLocale,
   AppOpenFileHistoryWindowRequest,
   AppOpenWorkbenchWindowRequest,
   AppResourcePluginCatalog,
@@ -136,6 +137,7 @@ import type {
   SystemBrowserSiteChangedEvent,
   SystemBrowserSiteRequest,
   SystemBrowserUserScriptsRequest,
+  SystemBrowserViewportChangedEvent,
   SystemBrowserWorkspaceArtifactsRequest,
   SystemBrowserWorkspaceFileRequest,
   SystemCaptureWorkspaceCheckpointRequest,
@@ -320,6 +322,18 @@ export interface AppOpenSettingsWindowRequest {
   request?: number
 }
 
+export interface AppCrewBrowserPreviewWindowIdentity {
+  parentCrewSessionId: string
+  instanceId: string
+}
+
+export interface AppCrewBrowserPreviewWindowRequest extends AppCrewBrowserPreviewWindowIdentity {
+  title: string
+  locale: AppLocale
+}
+
+export type AppCrewBrowserPreviewWindowMotion = 'focus' | 'moving' | 'settled'
+
 export interface SystemSetAppResourcePluginEnabledRequest {
   id: AppResourcePluginId
   enabled: boolean
@@ -338,6 +352,16 @@ export type IpcRequestContracts = {
   >
   [IpcChannel.App_OpenFileHistoryWindow]: IpcRequestContract<AppOpenFileHistoryWindowRequest, void>
   [IpcChannel.App_GetLightOpenFiles]: IpcRequestContract<void, string[]>
+  [IpcChannel.App_ToggleCrewBrowserPreviewWindow]: IpcRequestContract<
+    AppCrewBrowserPreviewWindowRequest,
+    boolean
+  >
+  [IpcChannel.App_GetCrewBrowserPreviewWindows]: IpcRequestContract<
+    void,
+    AppCrewBrowserPreviewWindowIdentity[]
+  >
+  [IpcChannel.App_CloseCrewBrowserPreviewWindow]: IpcRequestContract<void, void>
+  [IpcChannel.App_SetCrewBrowserPreviewAspectRatio]: IpcRequestContract<number, void>
 
   [IpcChannel.Account_SignIn]: IpcRequestContract<
     CloudAccountSignInRequest,
@@ -593,10 +617,7 @@ export type IpcRequestContracts = {
     void,
     Result<MemoryTreeDiagnosticsSnapshot>
   >
-  [IpcChannel.MemoryTree_RunDreamNow]: IpcRequestContract<
-    void,
-    Result<MemoryTreeDreamRunSummary>
-  >
+  [IpcChannel.MemoryTree_RunDreamNow]: IpcRequestContract<void, Result<MemoryTreeDreamRunSummary>>
 
   [IpcChannel.Tool_GetOverview]: IpcRequestContract<void, Result<ToolOverview>>
 
@@ -1025,6 +1046,10 @@ export type IpcRequestContracts = {
 
 export type IpcEventContracts = {
   [IpcChannel.App_LightOpenFile]: IpcEventContract<string>
+  [IpcChannel.App_CrewBrowserPreviewWindowsChanged]: IpcEventContract<
+    AppCrewBrowserPreviewWindowIdentity[]
+  >
+  [IpcChannel.App_CrewBrowserPreviewWindowMotion]: IpcEventContract<AppCrewBrowserPreviewWindowMotion>
   [IpcChannel.App_BackendLogNotification]: IpcEventContract<BackendLogNotificationEvent>
   [IpcChannel.Chat_StreamDelta]: IpcEventContract<ChatStreamDeltaEnvelope>
   [IpcChannel.Chat_StreamEvent]: IpcEventContract<ChatStreamEventEnvelope>
@@ -1042,6 +1067,7 @@ export type IpcEventContracts = {
   [IpcChannel.Workbench_ProjectAiIndexStatusChanged]: IpcEventContract<WorkbenchProjectAiIndexStatusChangedEvent>
   [IpcChannel.Workbench_EditorCommand]: IpcEventContract<WorkbenchEditorCommandEvent>
   [IpcChannel.System_BrowserSiteChanged]: IpcEventContract<SystemBrowserSiteChangedEvent>
+  [IpcChannel.System_BrowserViewportChanged]: IpcEventContract<SystemBrowserViewportChangedEvent>
   [IpcChannel.System_WorkspaceRootsChanged]: IpcEventContract<SystemWorkspaceRootsChangedEvent>
   [IpcChannel.System_WorkspaceFilesChanged]: IpcEventContract<SystemWorkspaceFilesChangedEvent>
   [IpcChannel.System_BackgroundTasksChanged]: IpcEventContract<SystemBackgroundTasksChangedEvent>

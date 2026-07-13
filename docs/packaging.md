@@ -6,19 +6,20 @@
 
 ```bash
 # macOS（Apple 芯片，产出 dmg + zip）
-bun run package:mac
+bun run scripts:run package:mac
 
 # Windows（x64，产出 nsis 安装包）
-bun run package:win
+bun run scripts:run package:win
 
 # Linux（x64，产出 AppImage）
-bun run package:linux
+bun run scripts:run package:linux
 ```
 
 产物在 `release/`（已 gitignore）。
 
 - `package:*` 会先跑 `bun run build`（含 `bun run check`）再打包。
-- 只想快速验证打包装配、跳过重新构建：`bun run package:dir`（用现有 `out/` 直接装配一个未压缩的 `.app`）。
+- 正式包必须在目标系统原生构建：macOS arm64、Windows x64、Linux x64。命令会先校验宿主，禁止从 macOS 交叉生成 Windows/Linux 包，避免把宿主机原生模块和资源误装进目标包。
+- 只想快速验证打包装配、跳过重新构建：`bun run scripts:run package:dir`（用现有 `out/` 直接装配一个未压缩目录产物）。
 
 > 首次打包会自动下载对应平台的 Electron 二进制并重编译原生模块（better-sqlite3 等），稍慢。
 
@@ -53,7 +54,7 @@ xattr -cr /Applications/VelarOS.app
 图标从**单一 SVG 真源自动生成**，不手放静态文件：
 
 - 源：`src/renderer/public/velaros-icon.svg`（与 `brandIcon.ts` 的 `VelarSailIconSvg` 同一帆标，也是运行时窗口/favicon 图标）。
-- `bun run build:icon`（脚本 `scripts/build/generateAppIcon.mjs`）用 `@napi-rs/canvas` 把它渲染成 `build/icon.png`（1024²，已 gitignore）。
+- `bun run scripts:run build:icon`（脚本 `scripts/build/generateAppIcon.mjs`）用 `@napi-rs/canvas` 把它渲染成 `build/icon.png`（1024²，已 gitignore）。
 - electron-builder 以 `build/icon.png` 为源，**自动生成 mac 的 `.icns` 与 win 的 `.ico`**。
 - `package:mac/win/linux` 已在打包前自动调用 `build:icon`，无需手动。
 
@@ -80,6 +81,7 @@ Whisper 构建脚本会复用 `out/.whisper-build/` 里的源码、编译产物�
 判据：这些包不在 `out/main` 的运行时 `require()/import()` 传递闭包内。**新增排除前务必核对闭包**，且**切勿排除动态加载的依赖**——如 `@lancedb/lancedb-<platform>`（运行时拼平台包名 require）、`pyright`（子进程 spawn），静态扫描看不到它们但必须保留。
 
 **运行时怎么工作**（已有机制，无需改代码）：
+
 - 插件面板列出全部资源插件；未安装的显示为 `missing`，可点安装。
 - `AppResourcePluginService.listCatalog()` 固定枚举所有资源插件，缺失时状态 `missing` 或 `fallback`、`installSource: not-installed`。
 - 安装走 `AppResourcePluginInstaller`：使用当前 VelarOS 登录令牌从 Cloud 拉 `manifest.json` → 由 Cloud 鉴权并代理流式下载 tar.gz（带进度）→ sha256 校验 → 解压到用户数据目录 → resolver 即时点亮，**无需重启**。Desktop 不直接访问 GitHub 或其他插件产物上游。
@@ -97,4 +99,4 @@ bun run scripts:run plugins:archive         # 生成各平台 tar.gz + manifest.
 
 **本地端到端验证**：为本地 Cloud 配置一个 HTTPS 测试产物源，登录 Desktop 后从插件面板安装；验证 Cloud 返回 401/403 权限结果以及年度版、永久版、试用账户的安装成功路径。
 
-> 每个平台（darwin-arm64 / darwin-x64 / win32-x64 / …）都要各自跑一遍 `plugins:archive` 并把对应产物汇总进同一个 `manifest.json`——manifest 的 `platforms` 是按平台键分的。当前只生成了运行打包那台机的平台。
+> 本地执行 `plugins:archive` 仍只生成当前机器的平台。Release CI 会在 darwin-arm64、win32-x64、linux-x64 原生 runner 上分别归档，再通过 `mergePluginManifests.mjs` 校验 sha256、版本一致性并汇总成一个按平台键索引的 `manifest.json`。

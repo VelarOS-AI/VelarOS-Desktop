@@ -23,8 +23,8 @@ const systemProjectExtensionTools = {
  * 默认模型工具面收敛为少量正交基础工具。高层项目发现、运行时诊断留在
  * 扩展工具面单独启用；旧原子工具名已经退出注册面。
  *
- * 注意：系统控制里的 shell 基础工具名为 bash；项目工作区命令使用
- * ws_run_command。
+ * 注意：系统控制里的 shell 基础工具为兼容旧契约仍命名 bash，但会按宿主选择
+ * cmd.exe 或 POSIX shell；项目工作区命令使用 ws_run_command。
  */
 const rawSystemTools = {
   ...systemPrimitiveTools,

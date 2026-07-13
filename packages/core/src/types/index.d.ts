@@ -1,26 +1,28 @@
 import type { WorkspaceSpaceKind } from '../constants/workspaceSpaces';
 import type { SerializedError } from '../error';
 import type { ContextUsageEstimate } from '../utils/contextUsage';
-
 import type { AgentDeveloperContext, AgentSurfaceId, ChatPromptFeatureId, DebugModelMessage, StreamAssistantRawPayload, StreamToolResultEffects, StreamToolResultModelImage, StreamTurnContextPayload, StreamWorkerThreadPayload } from './agent';
 import type { StreamStatePayload } from './chatRuntime';
 import type { ChatContextEvidenceRecord, ChatContextUsageAccountingConfidence, ChatContextUsageAccountingSource } from './chatRuntime';
 import type { ExecutionEventRecord, ExecutionPlanView, ExecutionStatus, ExecutionTaskExecutionAdvice, ExecutionTaskRecord } from './execution';
 import type { VelarHookSendTaskConfig } from './hooks';
 import type { RunProfileSelectionId } from './runProfile';
-import type { MemorySaveCardBlock, ScheduledTaskProposalBlock, SessionLineageContext } from './storage';
+import type { ScheduledTaskProposalBlock, SessionLineageContext } from './storage';
 import type { AgentProviderAdapterConfig, AgentRoleId, AppLocale, BrowserElementSelection, ChatProviderId } from './system';
 import type { SystemToolInstallSuggestionBlock } from './systemTool';
 import type { ReasoningLevel, ThinkingDepth } from './team';
 import type { CapabilityAutoApprovalNoticeBlock, ToolCategoryId, ToolSurfaceProfileId, UserActionCardBlock } from './tool';
+import type { ChatMessageTurnContext, ContextDeltaReceipt } from './turnContext';
 import type { WorkspaceAutoApprovalNoticeBlock } from './workspace';
 export * from './agent';
 export * from './appResourcePlugin';
 export * from './chatRuntime';
 export * from './cliConnector';
+export * from './cloudAccount';
 export * from './codeIntelligence';
 export * from './execution';
 export * from './knowledge';
+export * from './modelPricing';
 export * from './runProfile';
 export * from './scheduledTask';
 export * from './skill';
@@ -30,6 +32,7 @@ export * from './system';
 export * from './systemTool';
 export * from './team';
 export * from './tool';
+export * from './turnContext';
 export * from './workbench';
 export * from './workspace';
 export interface TextBlock {
@@ -135,7 +138,7 @@ export interface HtmlArtifactProtocolDiagnostic {
     patchId?: string;
     createdAt?: number;
 }
-export type ContentBlock = TextBlock | ThinkingBlock | ToolCallBlock | HtmlArtifactBlock | SystemToolInstallSuggestionBlock | CapabilityAutoApprovalNoticeBlock | UserActionCardBlock | WorkspaceAutoApprovalNoticeBlock | MemorySaveCardBlock | ScheduledTaskProposalBlock;
+export type ContentBlock = TextBlock | ThinkingBlock | ToolCallBlock | HtmlArtifactBlock | SystemToolInstallSuggestionBlock | CapabilityAutoApprovalNoticeBlock | UserActionCardBlock | WorkspaceAutoApprovalNoticeBlock | ScheduledTaskProposalBlock;
 export interface ChatAttachmentMeta {
     id: string;
     kind: 'image' | 'file';
@@ -165,6 +168,8 @@ export interface ChatMessage {
     attachments?: ChatAttachmentMeta[];
     /** 用户在浏览器拾取模式中选择的页面元素，仅用于前端展示与会话恢复。 */
     browserElementSelections?: BrowserElementSelection[];
+    /** 发送时冻结的环境回合上下文（receipt + 气泡 chips）；仅用户消息。 */
+    turnContext?: ChatMessageTurnContext;
     serialized?: SerializedMessage;
     /** 用户原始 serialized payload 已移到隐藏系统工作区文件中 */
     serializedStoredInWorkspace?: boolean;
@@ -223,6 +228,8 @@ export interface ChatSendRequest {
     toolSurfaceProfile?: ToolSurfaceProfileId;
     agentSurfaceId?: LooseOptional<AgentSurfaceId>;
     developerContext?: LooseOptional<AgentDeveloperContext>;
+    /** 本次发送冻结的环境回合上下文回执；main 在 accept 后据此推进 cursor。 */
+    turnContextReceipt?: LooseOptional<ContextDeltaReceipt>;
 }
 export interface ExecutionProvideGuidanceRequest {
     sessionId: string;
@@ -797,7 +804,7 @@ export interface StoredChatSession {
     id: string;
     /** 所属 folder id；成员会话搜索结果需要用它回到正确的侧边栏容器。 */
     folderId?: LooseOptional<string>;
-    kind?: LooseOptional<'chat' | 'memory'>;
+    kind?: LooseOptional<'chat'>;
     title: string;
     titleManuallyEdited?: boolean;
     isPinned?: boolean;
@@ -845,6 +852,12 @@ export interface ChatSessionStateSaveSnapshot {
     /** 子 Agent 执行线程独立保存，不写入 session manifest。 */
     workerThreads?: unknown[];
 }
+export interface ChatFolderUnavailableState {
+    reason: 'migration-failed';
+    sourceVersion: number;
+    /** 备份目录的稳定 id；不向 renderer 暴露绝对路径。 */
+    backupId: string;
+}
 /**
  * 单个 session 状态的保存请求。
  * snapshot 是 renderer 侧已拆分的 metadata + timeline windows。
@@ -859,11 +872,16 @@ export interface ChatSaveSessionStateRequest {
  */
 export interface ChatFolderRegistryEntry {
     id: string;
-    kind: 'chat' | 'memory';
+    kind: 'chat';
     title: string;
     titleManuallyEdited: boolean;
     isPinned: boolean;
     sidebarOrder: Nullable<number>;
+    /** 归档时间；null 表示正常显示，非空表示仅在归档页显示。 */
+    archivedAt?: LooseOptional<number>;
+    /** 数据迁移失败时保留在侧边栏但禁止进入；缺省等同 available。 */
+    availability?: LooseOptional<'available' | 'migration-failed'>;
+    unavailableState?: LooseOptional<ChatFolderUnavailableState>;
     surfaceScope: Nullable<{
         surface: 'workbench';
         projectRoot: string;
@@ -874,8 +892,6 @@ export interface ChatFolderRegistryEntry {
     memberSessionIds: string[];
     /** 当前活跃成员会话 id。 */
     activeMemberSessionId: string;
-    /** 进入记忆成员前最后选中的普通对话成员。 */
-    lastChatMemberSessionId?: string;
 }
 /** folder 注册表磁盘快照（storage/chat/folders.json）。 */
 export interface ChatFolderRegistrySnapshot {
@@ -941,7 +957,7 @@ export type ChatSessionSearchMatchType = 'keyword';
 export interface ChatSessionSearchRequest {
     query: string;
     limit?: LooseOptional<number>;
-    kinds?: LooseOptional<Array<'chat' | 'memory'>>;
+    kinds?: LooseOptional<Array<'chat'>>;
 }
 export interface ChatSessionSearchMatch {
     messageId: string;
@@ -956,7 +972,7 @@ export interface ChatSessionSearchResultGroup {
     sessionId: string;
     folderId: string;
     title: string;
-    kind: 'chat' | 'memory';
+    kind: 'chat';
     createdAt: number;
     updatedAt: number;
     topScore: number;
@@ -1070,6 +1086,8 @@ export interface ChatStreamEventEnvelope {
 export interface ChatHookSendTaskEvent {
     sessionId: string;
     workspaceRoot?: LooseOptional<string>;
+    /** 指定后把新会话归入该项目的 Workbench surfaceScope，而不是普通聊天页。 */
+    workbenchProjectRoot?: LooseOptional<string>;
     /** 目标 folder id：存在则把 sessionId 作为新成员追加进该 folder（一 folder 多工作区成员）。 */
     folderId?: LooseOptional<string>;
     /** 浏览器工作区成员的站点 URL；给了则把新成员建成 browser 工作区。 */
@@ -1088,6 +1106,28 @@ export interface ChatHookProvideGuidanceEvent {
     messageId: string;
     message: string;
     timestamp: number;
+}
+/** hook compact_session：驱动 renderer 对目标会话执行一次真实的手动上下文压缩。 */
+export interface ChatHookCompactSessionEvent {
+    sessionId: string;
+}
+/**
+ * hook resolve_confirmation：主进程 headless 放行确认后,通知 renderer 对目标会话重新进入
+ * streaming 态(prepareSessionStreamStart + markSessionStreaming)。UI 点按钮走
+ * useChatExecutionResolveConfirmation 会自己 re-prime;hook 批准绕过 renderer,不补这一步
+ * 则恢复流(tool-result+后续回答)会被当迟到输入丢弃、不落 state store。
+ */
+export interface ChatHookResolveConfirmationEvent {
+    sessionId: string;
+}
+/** hook arm_handoff：绕过降级判定，直接给目标会话布防转交建议卡（测试驱动）。 */
+export interface ChatHookArmHandoffEvent {
+    sessionId: string;
+}
+/** hook resolve_handoff：程序化解析目标会话当前布防的转交建议卡（等价点击卡片按钮）。 */
+export interface ChatHookResolveHandoffEvent {
+    sessionId: string;
+    approved: boolean;
 }
 export type BackendLogNotificationLevel = 'warn' | 'error' | 'fatal';
 export type BackendLogNotificationTone = 'warning' | 'error';

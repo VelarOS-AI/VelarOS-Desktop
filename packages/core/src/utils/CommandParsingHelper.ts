@@ -29,7 +29,13 @@ function tokenizeShellCommand(command: string): string[] {
       }
 
       if (quote === '"' && char === '\\') {
-        escaping = true
+        const nextChar = command[index + 1] ?? ''
+        // 双引号里的 Windows 路径分隔符必须保留；只把真正的 shell 转义序列吞掉。
+        if (nextChar === '"' || nextChar === '\\' || nextChar === '$' || nextChar === '`') {
+          escaping = true
+        } else {
+          current += char
+        }
         continue
       }
 
@@ -43,7 +49,20 @@ function tokenizeShellCommand(command: string): string[] {
     }
 
     if (char === '\\') {
-      escaping = true
+      const nextChar = command[index + 1] ?? ''
+      // POSIX 用反斜杠转义空白/操作符；C:\\Users 这类 Windows 路径则保留分隔符。
+      if (
+        nextChar &&
+        (isWhitespace(nextChar) ||
+          isOperatorStart(nextChar) ||
+          nextChar === '"' ||
+          nextChar === "'" ||
+          nextChar === '\\')
+      ) {
+        escaping = true
+      } else {
+        current += char
+      }
       continue
     }
 

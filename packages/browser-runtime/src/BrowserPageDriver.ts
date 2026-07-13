@@ -631,8 +631,29 @@ class ElectronWebContentsBrowserPageDriver implements BrowserPageDriver {
     return Promise.resolve()
   }
 
-  public setViewport(_options: BrowserViewportOptions): Promise<void> {
-    return Promise.resolve()
+  public async setViewport(options: BrowserViewportOptions): Promise<void> {
+    // Device metrics override 依赖持续存在的 debugger 连接。复用 emulation hold，
+    // 避免后续截图/trace 的临时 driver 把连接 detach 后悄悄丢失 viewport。
+    if (!this.webContents.debugger.isAttached()) {
+      this.webContents.debugger.attach('1.3')
+    }
+    if (!webContentsEmulationHolds.has(this.webContents)) {
+      webContentsEmulationHolds.set(this.webContents, {
+        state: createDefaultCdpEmulationState(),
+        networkEnabled: false,
+      })
+    }
+
+    const width = Math.max(1, Math.round(options.width))
+    const height = Math.max(1, Math.round(options.height))
+    await this.debuggerSend('Emulation.setDeviceMetricsOverride', {
+      width,
+      height,
+      screenWidth: width,
+      screenHeight: height,
+      deviceScaleFactor: 1,
+      mobile: false,
+    })
   }
 
   public getPageZoomFactor(): number {

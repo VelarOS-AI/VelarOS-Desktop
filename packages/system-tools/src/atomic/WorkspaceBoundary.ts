@@ -1,5 +1,5 @@
 import { homedir, tmpdir } from 'node:os'
-import { relative, resolve, sep } from 'node:path'
+import * as path from 'node:path'
 
 import { AppError } from '@velaros/core/error'
 
@@ -7,11 +7,32 @@ import type { ToolContext } from '../Types.js'
 
 import { resolveSystemPathInput } from './Filesystem.js'
 
-export function isPathInsideRoot(candidatePath: string, rootPath: string): boolean {
-  const resolvedCandidate = resolve(candidatePath)
-  const resolvedRoot = resolve(rootPath)
+interface SensitiveSystemMutationPathOptions {
+  platform?: NodeJS.Platform
+  homeDir?: string
+  tempDir?: string
+  env?: NodeJS.ProcessEnv
+}
+
+function pathApi(platform: NodeJS.Platform): typeof path.posix | typeof path.win32 {
+  return platform === 'win32' ? path.win32 : path.posix
+}
+
+function comparisonPath(value: string, platform: NodeJS.Platform): string {
+  const resolved = pathApi(platform).resolve(value)
+  return platform === 'win32' ? resolved.toLowerCase() : resolved
+}
+
+export function isPathInsideRoot(
+  candidatePath: string,
+  rootPath: string,
+  platform: NodeJS.Platform = process.platform
+): boolean {
+  const resolvedCandidate = comparisonPath(candidatePath, platform)
+  const resolvedRoot = comparisonPath(rootPath, platform)
+  const separator = pathApi(platform).sep
   if (resolvedCandidate === resolvedRoot) return true
-  return resolvedCandidate.startsWith(`${resolvedRoot}${sep}`)
+  return resolvedCandidate.startsWith(`${resolvedRoot}${separator}`)
 }
 
 // scratch/临时目录永远豁免确认（与 bash 默认 sandbox cwd 一致）。
@@ -31,31 +52,67 @@ const SensitiveSystemRootPrefixes = [
   '/private/var',
 ] as const
 
-function isWithinAnyRoot(candidatePath: string, roots: readonly string[]): boolean {
-  return roots.some((root) => isPathInsideRoot(candidatePath, root))
+function isWithinAnyRoot(
+  candidatePath: string,
+  roots: readonly string[],
+  platform: NodeJS.Platform
+): boolean {
+  return roots.some((root) => isPathInsideRoot(candidatePath, root, platform))
+}
+
+function windowsSensitiveRoots(env: NodeJS.ProcessEnv): string[] {
+  const systemDrive = env.SystemDrive ?? env.SYSTEMDRIVE ?? 'C:'
+  return [
+    env.SystemRoot ?? env.SYSTEMROOT ?? `${systemDrive}\\Windows`,
+    env.ProgramFiles ?? env.PROGRAMFILES,
+    env['ProgramFiles(x86)'] ?? env.PROGRAMFILES_X86,
+    env.ProgramData ?? env.PROGRAMDATA ?? `${systemDrive}\\ProgramData`,
+  ].filter((value): value is string => !!value?.trim())
 }
 
 /**
  * 该绝对路径的写/改是否触及系统敏感区——需要与 bash 的危险写入一致地走确认。
  *
- * 命中条件：①系统级根目录（/etc、/usr、/System、/Library 等）；②用户主目录下的 dotfile
- * 或 dot 目录（~/.zshrc、~/.ssh/**、~/.aws/** 等凭证与登录执行面）；③macOS 自启动项
- * （~/Library/LaunchAgents|LaunchDaemons）。临时目录始终豁免。
+ * 命中条件：①系统级根目录（Unix 系统目录，或 Windows/System32、Program Files、ProgramData）；
+ * ②用户主目录下的 dotfile/dot 目录；③macOS LaunchAgents/LaunchDaemons 与 Windows Startup。
+ * 临时目录始终豁免；Windows 路径按大小写不敏感规则比较。
  */
-export function isSensitiveSystemMutationPath(resolvedPath: string): boolean {
-  const abs = resolve(resolvedPath)
-  if (isWithinAnyRoot(abs, [tmpdir(), ...ScratchRootPrefixes])) return false
-  if (isWithinAnyRoot(abs, SensitiveSystemRootPrefixes)) return true
+export function isSensitiveSystemMutationPath(
+  resolvedPath: string,
+  options: SensitiveSystemMutationPathOptions = {}
+): boolean {
+  const platform = options.platform ?? process.platform
+  const paths = pathApi(platform)
+  const abs = paths.resolve(resolvedPath)
+  const temp = options.tempDir ?? tmpdir()
+  const scratchRoots = platform === 'win32' ? [temp] : [temp, ...ScratchRootPrefixes]
+  if (isWithinAnyRoot(abs, scratchRoots, platform)) return false
 
-  const home = homedir()
-  if (home && isPathInsideRoot(abs, home)) {
-    const relativeSegments = relative(home, abs).split(sep)
+  if (platform === 'win32') {
+    if (comparisonPath(abs, platform) === comparisonPath(paths.parse(abs).root, platform))
+      return true
+    if (isWithinAnyRoot(abs, windowsSensitiveRoots(options.env ?? process.env), platform))
+      return true
+  } else if (isWithinAnyRoot(abs, SensitiveSystemRootPrefixes, platform)) return true
+
+  const home = options.homeDir ?? homedir()
+  if (home && isPathInsideRoot(abs, home, platform)) {
+    const relativeSegments = paths.relative(home, abs).split(paths.sep)
     const firstSegment = relativeSegments[0] ?? ''
     if (firstSegment.startsWith('.')) return true
-    if (
+    if (platform === 'win32') {
+      const normalizedSegments = relativeSegments.map((segment) => segment.toLowerCase())
+      if (
+        normalizedSegments
+          .join('\\')
+          .startsWith('appdata\\roaming\\microsoft\\windows\\start menu\\programs\\startup')
+      )
+        return true
+    } else if (
       relativeSegments[0] === 'Library' &&
       (relativeSegments[1] === 'LaunchAgents' || relativeSegments[1] === 'LaunchDaemons')
-    ) return true
+    )
+      return true
   }
   return false
 }

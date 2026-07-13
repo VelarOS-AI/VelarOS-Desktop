@@ -122,6 +122,7 @@ import type {
   SystemBrowserSaveRecipeStepRequest,
   SystemBrowserSaveRecipeStepResult,
   SystemBrowserSiteChangedEvent,
+  SystemBrowserViewportChangedEvent,
   SystemBrowserWorkspaceFileRequest,
   SystemCaptureWorkspaceCheckpointRequest,
   SystemCaptureWorkspaceCheckpointResult,
@@ -250,6 +251,9 @@ import type {
 } from '@velaros/core/types'
 
 import type {
+  AppCrewBrowserPreviewWindowIdentity,
+  AppCrewBrowserPreviewWindowMotion,
+  AppCrewBrowserPreviewWindowRequest,
   AppOpenSettingsWindowRequest,
   CustomAgentIdRequest,
   CustomAgentSaveRequest,
@@ -271,7 +275,17 @@ export interface RendererIpcMethodTable {
   openWorkbenchWindow: (request?: AppOpenWorkbenchWindowRequest) => Promise<void>
   openFileHistoryWindow: (request: AppOpenFileHistoryWindowRequest) => Promise<void>
   getLightOpenFiles: () => Promise<string[]>
+  toggleCrewBrowserPreviewWindow: (request: AppCrewBrowserPreviewWindowRequest) => Promise<boolean>
+  getCrewBrowserPreviewWindows: () => Promise<AppCrewBrowserPreviewWindowIdentity[]>
+  closeCrewBrowserPreviewWindow: () => Promise<void>
+  setCrewBrowserPreviewAspectRatio: (aspectRatio: number) => Promise<void>
   onLightOpenFile: (listener: (path: string) => void) => () => void
+  onCrewBrowserPreviewWindowsChanged: (
+    listener: (windows: AppCrewBrowserPreviewWindowIdentity[]) => void
+  ) => () => void
+  onCrewBrowserPreviewWindowMotion: (
+    listener: (motion: AppCrewBrowserPreviewWindowMotion) => void
+  ) => () => void
   onBackendLogNotification: (listener: (event: BackendLogNotificationEvent) => void) => () => void
 
   signInCloudAccount: (request: CloudAccountSignInRequest) => Promise<Result<CloudAccountSnapshot>>
@@ -505,6 +519,7 @@ export interface RendererIpcMethodTable {
   onHookResolveHandoff: (cb: (event: ChatHookResolveHandoffEvent) => void) => () => void
   getChatStreamSnapshots: (request?: ChatStreamSnapshotRequest) => Promise<ChatStreamSnapshot[]>
   onBrowserSiteChanged: (cb: (event: SystemBrowserSiteChangedEvent) => void) => () => void
+  onBrowserViewportChanged: (cb: (event: SystemBrowserViewportChangedEvent) => void) => () => void
 
   // Config
   getConfig: <K extends ConfigKeyValue>(key: K) => Promise<Result<AppConfigMap[K]>>
@@ -513,7 +528,6 @@ export interface RendererIpcMethodTable {
   setChatConfig: (config: ChatConfig) => Promise<Result<void>>
   getSystemConfig: () => Promise<Result<SystemConfig>>
   setSystemConfig: (config: SystemConfig) => Promise<Result<void>>
-
 
   // Scheduler（定时任务）
   listScheduledTasks: () => Promise<Result<ScheduledTask[]>>
@@ -799,7 +813,13 @@ export interface RendererIpcApi {
     | 'openWorkbenchWindow'
     | 'openFileHistoryWindow'
     | 'getLightOpenFiles'
+    | 'toggleCrewBrowserPreviewWindow'
+    | 'getCrewBrowserPreviewWindows'
+    | 'closeCrewBrowserPreviewWindow'
+    | 'setCrewBrowserPreviewAspectRatio'
     | 'onLightOpenFile'
+    | 'onCrewBrowserPreviewWindowsChanged'
+    | 'onCrewBrowserPreviewWindowMotion'
     | 'onBackendLogNotification'
   > & {
     account: RendererIpcMethodPick<
@@ -986,6 +1006,7 @@ export interface RendererIpcApi {
     | 'readBrowserWorkspaceFile'
     | 'getBrowserRecipeSkeletonPreview'
     | 'saveBrowserRecipeStepFromSelection'
+    | 'onBrowserViewportChanged'
   >
   settings: RendererIpcMethodPick<
     | 'getSystemConfig'

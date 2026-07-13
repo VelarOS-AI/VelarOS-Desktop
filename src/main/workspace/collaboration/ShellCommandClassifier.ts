@@ -1,3 +1,5 @@
+import { isShellCommandLikelyMutating } from '@velaros/core/utils/CommandExecutionPolicy'
+
 import type {
   CollaborationOperationInput,
   CollaborationResourceKind,
@@ -92,16 +94,9 @@ function classifyFilesystemSegment(
   tokens: readonly string[],
   input: ShellCollaborationClassificationInput
 ): Nullable<CollaborationOperationInput> {
-  const executable = tokens[0]
-  if (!executable) return null
+  if (!tokens[0]) return null
 
-  if (['cp', 'mkdir', 'mv', 'rm', 'rmdir', 'touch'].includes(executable)) return {
-      rootPath: input.rootPath,
-      resourceKind: 'workspace-mutate',
-      operation: segment,
-    }
-
-  if (/[^\d]>{1,2}\s*\S+/.test(segment)) return {
+  if (isShellCommandLikelyMutating(segment)) return {
       rootPath: input.rootPath,
       resourceKind: 'workspace-mutate',
       operation: segment,

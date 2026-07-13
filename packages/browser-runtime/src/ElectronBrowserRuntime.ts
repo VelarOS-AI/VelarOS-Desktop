@@ -325,6 +325,7 @@ class ElectronBrowserRuntime {
     url: string
     title: string
     loadState: 'loaded' | 'error' | 'unknown'
+    viewport: Nullable<BrowserViewportOptions>
     lastNavigationError: LooseOptional<{
       url: string
       errorCode: number
@@ -341,6 +342,7 @@ class ElectronBrowserRuntime {
           url: state.url || context.url,
           title: state.title,
           loadState: state.url ? 'loaded' : 'unknown',
+          viewport: toNullable(externalSession.viewport),
           lastNavigationError: null,
         }
       }
@@ -352,7 +354,13 @@ class ElectronBrowserRuntime {
       const url = this.getLoadedPageUrl(session) ?? session.url ?? ''
       const title = wc.getTitle() || ''
       const loadState = session.lastNavigationError ? 'error' : url ? 'loaded' : 'unknown'
-      return { url, title, loadState, lastNavigationError: toNullable(session.lastNavigationError) }
+      return {
+        url,
+        title,
+        loadState,
+        viewport: toNullable(session.viewport),
+        lastNavigationError: toNullable(session.lastNavigationError),
+      }
     })
   }
 
@@ -377,6 +385,7 @@ class ElectronBrowserRuntime {
         loadState: externalSession.url ? 'loaded' : 'unknown',
         lastNavigationError: null,
         visible: externalSession.visible,
+        viewport: toNullable(externalSession.viewport),
         pendingEvents,
         recentErrorCount: 0,
         capturedAt: Date.now(),
@@ -399,6 +408,7 @@ class ElectronBrowserRuntime {
           }
         : null,
       visible: session.visible,
+      viewport: toNullable(session.viewport),
       pendingEvents,
       recentErrorCount: session.diagnostics.filter(
         (entry) =>
@@ -563,6 +573,9 @@ class ElectronBrowserRuntime {
       await this.restoreNavigationHistory(embeddedWebContents, navigationHistory, abortSignal)
       const session = await this.ensureContextPageUnlocked(sessionId, context, abortSignal)
       session.visible = true
+      if (session.viewport) {
+        await this.getPageDriver(sessionId, session).setViewport?.(session.viewport)
+      }
 
       return this.buildWindowState(session)
     })
@@ -660,6 +673,7 @@ class ElectronBrowserRuntime {
     const session: ExternalBrowserPageSession = {
       driver,
       visible: true,
+      viewport: previous?.driver === driver ? previous.viewport : null,
       url: toNullable(driver.getURL()),
       title: toNullable(driver.getTitle()),
       disposeHost,
@@ -689,6 +703,7 @@ class ElectronBrowserRuntime {
           title: null,
           canGoBack: false,
           canGoForward: false,
+          viewport: null,
         }
 
       session.visible = false
@@ -931,9 +946,19 @@ class ElectronBrowserRuntime {
     options: BrowserViewportOptions,
     abortSignal?: AbortSignal
   ): Promise<BrowserViewportResult> {
-    return this.actionQueue.run(sessionId, () =>
-      this.interaction.setViewport(sessionId, context, options, abortSignal)
-    )
+    return this.actionQueue.run(sessionId, async () => {
+      const result = await this.interaction.setViewport(sessionId, context, options, abortSignal)
+      const viewport = { width: result.width, height: result.height }
+      const externalSession = this.getExternalPageSession(sessionId)
+      if (externalSession) {
+        externalSession.viewport = viewport
+      } else {
+        const browserSession = this.sessionManager.getSession(sessionId)
+        if (browserSession) browserSession.viewport = viewport
+      }
+      this.sessionManager.notifyViewportChanged(sessionId, viewport)
+      return result
+    })
   }
 
   public async setPageZoom(
@@ -1701,6 +1726,7 @@ class ElectronBrowserRuntime {
         title: null,
         canGoBack: false,
         canGoForward: false,
+        viewport: null,
       }
 
     return {
@@ -1711,6 +1737,7 @@ class ElectronBrowserRuntime {
       title: session.webContents.getTitle() || null,
       canGoBack: this.canNavigateRenderableHistory(session, -1),
       canGoForward: this.canNavigateRenderableHistory(session, 1),
+      viewport: toNullable(session.viewport),
     }
   }
 
@@ -1737,6 +1764,7 @@ class ElectronBrowserRuntime {
         title: null,
         canGoBack: false,
         canGoForward: false,
+        viewport: null,
       }
 
     return {
@@ -1747,6 +1775,7 @@ class ElectronBrowserRuntime {
       title: toNullable(session.title || session.driver.getTitle()),
       canGoBack: false,
       canGoForward: false,
+      viewport: toNullable(session.viewport),
     }
   }
 

@@ -20,6 +20,7 @@ import type {
   ChatWorkspaceCrewDebugSnapshotChangedEvent,
   ExecutionRecord,
   SystemBrowserSiteChangedEvent,
+  SystemBrowserViewportChangedEvent,
   SystemWorkspaceRootsChangedEvent,
 } from '@velaros/core/types'
 import { IpcChannel } from '@velaros/ipc'
@@ -78,6 +79,15 @@ function emitBrowserSiteChanged(event: SystemBrowserSiteChangedEvent): void {
   for (const window of BrowserWindow.getAllWindows()) {
     if (!window.isDestroyed()) {
       typedIpc.renderer.send(window.webContents, IpcChannel.System_BrowserSiteChanged, event)
+    }
+  }
+}
+
+/** 把模型设置的页面 viewport 投影到固定尺寸的 renderer 浏览器外框。 */
+function emitBrowserViewportChanged(event: SystemBrowserViewportChangedEvent): void {
+  for (const window of BrowserWindow.getAllWindows()) {
+    if (!window.isDestroyed()) {
+      typedIpc.renderer.send(window.webContents, IpcChannel.System_BrowserViewportChanged, event)
     }
   }
 }
@@ -199,6 +209,9 @@ function createExecutionRuntime(
     onSessionPageReady: (sessionId, url) => {
       browserAutoSnapshotService.schedule(sessionId, url)
       void browserUserScriptService.injectMatchingScripts(sessionId, url)
+    },
+    onSessionViewportChange: (sessionId, viewport) => {
+      emitBrowserViewportChanged({ sessionId, viewport, changedAt: Date.now() })
     },
     onSessionClosed: (sessionId) => {
       browserAutoSnapshotService.clearSession(sessionId)

@@ -33,5 +33,13 @@ export declare const ContextUsageHighWatermarkPercent = 50;
 export declare const ContextUsageSemanticPreSummaryPercent = 75;
 export declare const ContextUsageCompactionPercent = 80;
 export declare const ContextUsagePayloadCompactionChars = 400000;
+/**
+ * 治理窗口上限（tokens）：百分比水位一律按 min(模型窗口, 本上限) 计。
+ * 超大窗口（如 1M）下，80% 水位≈78 万 tokens 实际不可达——压缩、语义预摘要、
+ * 转交降级判定整套百分比治理会休眠，历史无界增长只剩注意力路由器兜底，
+ * 成本与时延失去约束。按治理窗口计百分比后，大窗口模型的治理行为与 200K 窗口一致；
+ * 小于上限的窗口不受影响（min 取模型窗口本身）。
+ */
+export declare const ContextUsageGovernedWindowTokens = 200000;
 export declare function estimateContextUsage(model: string, systemPrompt: string, history: unknown, options?: EstimateContextUsageOptions): ContextUsageEstimate;
 //# sourceMappingURL=contextUsage.d.ts.map

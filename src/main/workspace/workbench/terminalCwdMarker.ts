@@ -19,8 +19,14 @@ const MARKER_END = '\x07'
  * 用八进制转义 `\033`/`\007`，zsh、bash、fish 的 printf 内建都能解析；作为独立的一行
  * 顶层命令执行，因此运行在主 shell 进程里，`$PWD` 反映用户 `cd` 之后的真实目录。
  */
-export function buildTerminalCwdProbeCommand(): string {
-  return "printf '\\033]697;VELAROS_CWD=%s\\007' \"$PWD\"\n"
+export function buildTerminalCwdProbeCommand(platform: NodeJS.Platform = process.platform): string {
+  if (platform === 'win32') {
+    // cmd.exe 没有 printf/$PWD；借助系统自带 PowerShell 继承 cmd 当前目录，并强制以 UTF-8
+    // 输出 OSC 标记，避免中文 Windows 路径按活动代码页写出后被 Node 误解码。
+    return '@powershell.exe -NoLogo -NoProfile -NonInteractive -Command "[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false); [Console]::Out.Write([char]27 + \']697;VELAROS_CWD=\' + (Get-Location).Path + [char]7)"\r\n'
+  }
+
+  return 'printf \'\\033]697;VELAROS_CWD=%s\\007\' "$PWD"\n'
 }
 
 export interface TerminalCwdScanResult {

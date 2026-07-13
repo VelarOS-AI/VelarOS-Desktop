@@ -776,12 +776,12 @@ const browserSetViewport = defineBrowserTool<{
 }>({
   name: 'browser_set_viewport',
   role: 'control',
-  summary: '设置当前页面视口尺寸。',
-  suitable: ['复现移动端或桌面端布局，或截图前固定尺寸。'],
+  summary: '设置当前页面的 CSS viewport 分辨率。',
+  suitable: ['检查响应式设计、复现移动端或桌面端布局，或截图前固定尺寸。'],
   forbidden: ['不要用它缩放页面内容；缩放用 browser_set_page_zoom。'],
   usage: ['传 width 和 height。'],
   examples: [{ width: 1440, height: 900 }],
-  notes: ['会影响后续截图和坐标操作。'],
+  notes: ['浏览器工作区外框保持不变，页面会在内部按目标分辨率缩放；会影响后续截图和坐标操作。'],
   schema: z.object({
     width: z.number().int().min(320).max(3840).describe(
       parameterDescription({

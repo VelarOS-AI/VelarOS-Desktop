@@ -301,6 +301,15 @@ export function useBrowserPageStage({
     })
   }, [browserUrl, hasBrowserContext])
 
+  useEffect(
+    () =>
+      rendererIpc.browser.onBrowserViewportChanged((event) => {
+        if (event.sessionId !== scopeId) return
+        setPageState((previous) => ({ ...previous, viewport: event.viewport }))
+      }),
+    [scopeId]
+  )
+
   return {
     viewportRef,
     webviewRef,

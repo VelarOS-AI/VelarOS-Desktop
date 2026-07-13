@@ -10,6 +10,7 @@ type CommandSandboxReason =
   | 'disabled'
   | 'unsupported-platform'
   | 'sandbox-exec-unavailable'
+  | 'bubblewrap-unavailable'
   | 'enforced'
 
 interface CommandSandboxSpec {
@@ -22,6 +23,8 @@ interface CommandSandboxBuildOptions extends CommandSandboxSpec {
   platform?: NodeJS.Platform
   sandboxExecPath?: string
   sandboxExecAvailable?: boolean
+  bubblewrapPath?: string
+  bubblewrapAvailable?: boolean
   homeDir?: string
   tempDir?: string
 }
@@ -40,6 +43,7 @@ interface SeatbeltWriteAllowDirOptions {
 }
 
 const SandboxExecPath = '/usr/bin/sandbox-exec'
+const BubblewrapPath = '/usr/bin/bwrap'
 const ToolchainCacheSubdirs = [
   'Library/Caches',
   '.cache',
@@ -132,6 +136,43 @@ function buildSeatbeltProfile(options: CommandSandboxBuildOptions): string {
   return lines.join('\n')
 }
 
+function buildBubblewrapSpawnSpec(
+  shellSpec: CommandSpec,
+  options: CommandSandboxBuildOptions
+): CommandSandboxSpawnSpecResult {
+  const bubblewrapPath = options.bubblewrapPath ?? BubblewrapPath
+  const available = options.bubblewrapAvailable ?? sandboxExecExists(bubblewrapPath)
+  if (!available) return commandSandboxSpecDisabled('bubblewrap-unavailable', shellSpec)
+
+  const args = [
+    '--die-with-parent',
+    '--new-session',
+    '--unshare-pid',
+    '--ro-bind',
+    '/',
+    '/',
+    '--dev-bind',
+    '/dev',
+    '/dev',
+    '--proc',
+    '/proc',
+  ]
+
+  if (isFalse(options.network)) args.push('--unshare-net')
+
+  for (const writeDir of buildSeatbeltWriteAllowDirs(options)) {
+    if (writeDir === '/dev' || !existsSync(writeDir)) continue
+    args.push('--bind', writeDir, writeDir)
+  }
+
+  args.push('--', shellSpec.file, ...shellSpec.args)
+  return {
+    spec: { file: bubblewrapPath, args },
+    sandboxed: true,
+    reason: 'enforced',
+  }
+}
+
 function buildCommandSandboxSpawnSpec(
   shellSpec: CommandSpec,
   options: CommandSandboxBuildOptions
@@ -139,6 +180,7 @@ function buildCommandSandboxSpawnSpec(
   if (options.mode === 'off') return commandSandboxSpecDisabled('disabled', shellSpec)
 
   const platform = options.platform ?? process.platform
+  if (platform === 'linux') return buildBubblewrapSpawnSpec(shellSpec, options)
   if (platform !== 'darwin') return commandSandboxSpecDisabled('unsupported-platform', shellSpec)
 
   const sandboxExecPath = options.sandboxExecPath ?? SandboxExecPath
@@ -158,6 +200,7 @@ function buildCommandSandboxSpawnSpec(
 }
 
 export {
+  buildBubblewrapSpawnSpec,
   buildCommandSandboxSpawnSpec,
   buildSeatbeltProfile,
   buildSeatbeltWriteAllowDirs,

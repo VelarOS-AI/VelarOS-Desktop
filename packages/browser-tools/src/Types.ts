@@ -101,6 +101,8 @@ export interface BrowserPageState {
   title: string
   /** 最近一次加载是否成功。 */
   loadState: 'loaded' | 'error' | 'unknown'
+  /** 模型显式设置的 CSS viewport。 */
+  viewport: Nullable<BrowserViewportOptions>
   /** 最近一次导航失败详情；成功或未知时为 null。 */
   lastNavigationError: LooseOptional<{
     url: string

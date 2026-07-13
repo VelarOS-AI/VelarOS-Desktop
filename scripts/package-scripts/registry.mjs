@@ -201,7 +201,7 @@ const ROOT_SCRIPT_METADATA = {
   check: {
     category: CATEGORY_LABELS.quality,
     audience: AUDIENCE_LABELS.release,
-    summary: '运行完整仓库门禁：组件库、架构检查、脚本检查、migration、lint 和 typecheck。',
+    summary: '运行完整仓库门禁：组件库、架构、脚本、migration、schema、lint 和 typecheck。',
   },
   'release:1.0': {
     category: CATEGORY_LABELS.quality,
@@ -268,6 +268,11 @@ const ROOT_SCRIPT_METADATA = {
     category: CATEGORY_LABELS.quality,
     audience: AUDIENCE_LABELS.ai,
     summary: '验证数据库 migration 编号和命名。',
+  },
+  'check:schemas': {
+    category: CATEGORY_LABELS.quality,
+    audience: AUDIENCE_LABELS.ai,
+    summary: '验证 Agent Lab 与运行时共用的 JSON schema 合同。',
   },
   lint: {
     category: CATEGORY_LABELS.quality,

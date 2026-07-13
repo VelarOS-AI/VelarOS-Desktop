@@ -8,6 +8,7 @@ import type {
   BrowserPageDiagnosticKind,
   BrowserPageDiagnosticLevel,
   BrowserUserActivityKind,
+  BrowserViewportOptions,
 } from '@velaros/core/types'
 import { type TimerLease, TimerScope } from '@velaros/core/utils/TimerScope'
 
@@ -141,6 +142,11 @@ class BrowserSessionManager {
   /** 更新运行时回调，通常在服务组合重新绑定 session 回调时调用。 */
   public setCallbacks(callbacks: ElectronBrowserRuntimeOptions): void {
     this.callbacks = callbacks
+  }
+
+  /** viewport 属于运行时会话状态，同时要推给固定外框内的 renderer 投影。 */
+  public notifyViewportChanged(sessionId: string, viewport: BrowserViewportOptions): void {
+    this.callbacks.onSessionViewportChange?.(sessionId, viewport)
   }
 
   /** 暴露待处理浏览器事件 broker，供 runtime 工具层处理 dialog/download/permission。 */
