@@ -21,6 +21,10 @@ bun tools/agent-lab/clean.mjs --apply    # 清理测试会话垃圾(需先停 ap
 
 `tests/` 目录按维护者决定**不再维护**(产品演化快,临时测试很快过时);不要在那里新增测试,需要锁的规则做成 check 或 agent-lab 场景。
 
+## 文档约定
+
+**团队知识一律写 `docs/`(或工具目录内 README)并挂进 docs/readme.md 索引**。每个人/每个 AI 实例的 `.claude` 文件夹互不相通——私有记忆只能当个人工作缓存,任何别人可能需要的结论、坑、决策必须落仓库文档,否则等于没写。
+
 ## Agent 链路开发约定
 
 - 新工具参数用宽容原语拼(`packages/core/src/utils/ForgivingSchema.ts`),铁律与单源契约清单见 [docs/agent-execution-hardening.md](docs/agent-execution-hardening.md)。

@@ -74,6 +74,7 @@
 | [agent-role-execution.md](./agent-role-execution.md) | 角色路由与 execution 架构 |
 | [agent-execution-hardening.md](./agent-execution-hardening.md) | Agent 执行链路统一优化沉淀:宽容铁律/单源契约/测试基建/否决判决/坑清单 |
 | [../tools/agent-lab/README.md](../tools/agent-lab/README.md) | agent-lab benchmark 练习场:套件跑分/回归门/写场景教程 |
+| [headless-driving.md](./headless-driving.md) | velar-hooks headless 驱动手册:能力地图/产品行为契约/坑 |
 
 ### 专题手册
 
