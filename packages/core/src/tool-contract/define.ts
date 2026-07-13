@@ -18,7 +18,9 @@ import type {
 function validateToolContractExamples(
   toolName: string,
   schema: {
-    safeParse(input: unknown):
+    safeParse(
+      input: unknown
+    ):
       | { success: true }
       | { success: false; error: { issues: Array<{ path: PropertyKey[]; message: string }> } }
   },
@@ -62,10 +64,7 @@ function buildToolContractDescription(
   })
 }
 
-function defineToolContract<
-  TInput extends Record<string, unknown>,
-  TContext = unknown,
->(
+function defineToolContract<TInput extends Record<string, unknown>, TContext = unknown>(
   input: DefineToolContractInput<TInput, TContext>,
   examples: ToolContractExampleRegistry = DefaultToolContractExampleRegistry
 ): ToolContractSpec<TInput, TContext> {
@@ -85,7 +84,12 @@ function defineToolContract<
     category: input.category,
     role: input.role,
     descriptionSpec,
-    description: buildToolContractDescription(input.name, input.category, descriptionSpec, examples),
+    description: buildToolContractDescription(
+      input.name,
+      input.category,
+      descriptionSpec,
+      examples
+    ),
     examples: input.examples,
     schema: input.schema,
     executeSchema: input.executeSchema,
@@ -93,6 +97,7 @@ function defineToolContract<
     permissions: input.permissions ?? [],
     capabilities: input.capabilities,
     exposure: input.exposure,
+    hideWhenUnavailable: input.hideWhenUnavailable,
     isAvailable: input.isAvailable,
     isConcurrencySafe: input.isConcurrencySafe,
     execute: input.execute,
@@ -155,20 +160,28 @@ function defineToolRuntimeSpec<
   return {
     name: input.name,
     role: input.role,
-    description: buildToolContractDescription(input.name, input.category, descriptionSpec, examples),
+    description: buildToolContractDescription(
+      input.name,
+      input.category,
+      descriptionSpec,
+      examples
+    ),
     schema: input.schema,
     surfaces,
     permissions: input.permissions,
     capabilities: input.capabilities,
     exposure: input.exposure,
     outputInline: input.outputInline,
+    hideWhenUnavailable: input.hideWhenUnavailable,
     isAvailable: input.isAvailable,
     isConcurrencySafe: input.isConcurrencySafe,
     execute: input.execute,
   }
 }
 
-function isToolContractSpec(value: unknown): value is ToolContractSpec<Record<string, unknown>, unknown> {
+function isToolContractSpec(
+  value: unknown
+): value is ToolContractSpec<Record<string, unknown>, unknown> {
   return (
     isObject(value) &&
     'name' in value &&
@@ -180,4 +193,9 @@ function isToolContractSpec(value: unknown): value is ToolContractSpec<Record<st
   )
 }
 
-export { buildToolContractDescription, defineToolContract, defineToolRuntimeSpec, isToolContractSpec }
+export {
+  buildToolContractDescription,
+  defineToolContract,
+  defineToolRuntimeSpec,
+  isToolContractSpec,
+}

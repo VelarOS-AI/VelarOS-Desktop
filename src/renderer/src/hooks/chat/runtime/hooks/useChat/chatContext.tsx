@@ -11,7 +11,6 @@ import type { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces
 import type {
   ChatMessage,
   ChatProviderId,
-  MemoryBackgroundJobFinishedEvent,
   StreamExecutionGraphPayload,
   UserActionCardResult,
 } from '@velaros/core/types'
@@ -79,10 +78,8 @@ export interface UseChatReturn {
     messageId: string,
     options?: { restoreFiles?: boolean; sessionId?: LooseOptional<string> }
   ) => Promise<Nullable<ChatMessage>>
-  appendMemorySaveCard: (event: MemoryBackgroundJobFinishedEvent) => void
   startNewChat: (options?: StartNewChatOptions) => string
   startNewFolder: (kind: ChatSessionKind) => string
-  openFolderMemory: (folderId: string, title: string) => void
   clearActiveSessionSelection: () => void
   ensureSessionKind: (kind: ChatSession['kind']) => void
   selectSession: (sessionId: string, memberSessionId?: LooseOptional<string>) => void
@@ -162,7 +159,6 @@ type ChatContextActionSlice = Pick<
   | 'stopStreaming'
   | 'translateThinkingBlock'
   | 'rewindToMessage'
-  | 'appendMemorySaveCard'
   | 'dismissStickyDockItem'
 >
 
@@ -170,7 +166,6 @@ type ChatContextSessionActionSlice = Pick<
   UseChatReturn,
   | 'startNewChat'
   | 'startNewFolder'
-  | 'openFolderMemory'
   | 'clearActiveSessionSelection'
   | 'ensureSessionKind'
   | 'selectSession'

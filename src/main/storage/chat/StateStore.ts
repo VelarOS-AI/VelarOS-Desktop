@@ -363,42 +363,30 @@ class ChatStateStore {
   ): Promise<ChatStartupSessionStateResponse> {
     const entries = this.listSessionStateDirectoryNames()
     if (entries.isEmpty) return { activeEntry: null, sessionCount: 0 }
+    if (!activeSessionId) return { activeEntry: null, sessionCount: entries.length }
 
-    const sessionsBaseDir = this.getSessionsBaseDir()
-    const manifests = (
-      await Promise.allSettled(
-        entries.map(async (dirName) => {
-          const manifest = await this.loadManifestFromDir(
-            this.getArchiveDirForMemberDirName(sessionsBaseDir, dirName)
-          )
-          return manifest ? { dirName, manifest } : null
-        })
-      )
-    )
-      .flatMap((result) => (result.status === 'fulfilled' && result.value ? [result.value] : []))
-    const startupManifests = activeSessionId
-      ? manifests.filter(({ manifest }) => manifest.sessionId === activeSessionId)
-      : []
+    // PERF GUARD: folders.json 已经给出首屏活跃成员；这里必须按 sessionId 直读。
+    // 不要为了定位一个 manifest 对 entries 做 map/loadManifestFromDir，否则会在首屏前解析
+    // 全部会话（本地数百份 manifest 时会卡数秒）。全量扫描由后台 loadAllSessions() 承担。
+    const manifest = await this.loadManifest(activeSessionId)
+    if (!manifest) return { activeEntry: null, sessionCount: entries.length }
 
-    for (const { dirName, manifest } of startupManifests) {
-      try {
-        const session = await this.rehydrateSessionForRenderer(
-          manifest,
-          this.getArchiveDirForMemberDirName(sessionsBaseDir, dirName)
-        )
-        return {
-          activeEntry: {
-            sessionId: manifest.sessionId,
-            data: JSON.stringify(session),
-          },
-          sessionCount: manifests.length,
-        }
-      } catch (error) {
-        Log.tag('ChatStateStore').error('failed to load startup session manifest', { error, dirName })
+    try {
+      const session = await this.rehydrateSessionForRenderer(manifest)
+      return {
+        activeEntry: {
+          sessionId: manifest.sessionId,
+          data: JSON.stringify(session),
+        },
+        sessionCount: entries.length,
       }
+    } catch (error) {
+      Log.tag('ChatStateStore').error('failed to load startup session manifest', {
+        error,
+        sessionId: activeSessionId,
+      })
+      return { activeEntry: null, sessionCount: entries.length }
     }
-
-    return { activeEntry: null, sessionCount: manifests.length }
   }
 
   /** 删除整个成员会话容器目录（archive/workspace/browser 一并移除）。 */

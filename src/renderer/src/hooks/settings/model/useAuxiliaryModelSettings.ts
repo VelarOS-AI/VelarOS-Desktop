@@ -12,13 +12,6 @@ import type { AuxiliaryModelSettingsCardProps } from '@components/business/model
 import { useRendererPreferences, useSystemConfig } from '@hooks/app/provider/AppConfigProvider'
 import { useI18n } from '@/i18n'
 
-export const MemoryAuxiliaryModelTaskOrder: AuxiliaryModelTaskId[] = [
-  'memoryPageChat',
-  'memoryChatDraft',
-  'memoryCuration',
-  'memoryRelevance',
-]
-
 export const GeneralAuxiliaryModelTaskOrder: AuxiliaryModelTaskId[] = [
   'thinkingTranslation',
   'gitCommitMessage',

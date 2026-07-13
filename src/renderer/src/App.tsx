@@ -66,7 +66,10 @@ const LazyWorkbenchPage = lazy(async () => import('./pages/WorkbenchPage'))
 let chatPagePreload: Nullable<Promise<unknown>> = null
 
 function preloadChatPageRoute(): Promise<unknown> {
-  chatPagePreload ??= import('./pages/ChatPage')
+  chatPagePreload ??= import('./pages/ChatPage').then((module) => {
+    globalThis.performance?.mark('velaros:chat-page:module-loaded')
+    return module
+  })
 
   return chatPagePreload
 }
@@ -280,11 +283,6 @@ function MainApp(): ReactElement {
   }, [pageTransitionSignal])
 
   useEffect(() => {
-    if (page === 'settings' && requestedTabParam === 'memory') {
-      void navigate(getPagePath('memory'), { replace: true })
-      return
-    }
-
     if (featureAccess.resolved && page === 'workbench' && !featureAccess.workbenchEditor) {
       void navigate(DefaultPagePath, { replace: true })
       return

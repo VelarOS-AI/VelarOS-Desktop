@@ -6,12 +6,14 @@ import type {
   AuxiliaryModelConfigs,
   AuxiliaryModelTaskId,
   ContextSummarizerConfig,
-  MemoryEmbeddingConfig,
+  KnowledgeEmbeddingConfig,
   OpenRouterRoutingConfig,
   SystemAdvancedRuntimeConfig,
   SystemBrowserConfig,
   SystemDefaultEditorId,
   SystemGitConfig,
+  SystemMemoryCaptureConfig,
+  SystemMemoryConfig,
   SystemProjectDiscoveryConfig,
   TeamModelMatrix,
   TeamWorkerModelConfig,
@@ -66,11 +68,11 @@ export interface SystemConfigModelProviderContextValue {
   thinking: SystemConfigThinkingContextValue
   providerRuntimeConfigs: AgentProviderRuntimeConfig[]
   openRouter: OpenRouterRoutingConfig
-  memoryEmbedding: MemoryEmbeddingConfig
+  knowledgeEmbedding: KnowledgeEmbeddingConfig
   contextSummarizer: ContextSummarizerConfig
   auxiliaryModels: AuxiliaryModelConfigs
   setOpenRouterConfig: (patch: Partial<OpenRouterRoutingConfig>) => Promise<Result<void>>
-  setMemoryEmbeddingConfig: (patch: Partial<MemoryEmbeddingConfig>) => Promise<Result<void>>
+  setKnowledgeEmbeddingConfig: (patch: Partial<KnowledgeEmbeddingConfig>) => Promise<Result<void>>
   setContextSummarizerConfig: (patch: Partial<ContextSummarizerConfig>) => Promise<Result<void>>
   setAuxiliaryModelConfig: (
     taskId: AuxiliaryModelTaskId,
@@ -93,6 +95,15 @@ export interface SystemConfigAdvancedRuntimeContextValue {
   setConfig: (patch: Partial<SystemAdvancedRuntimeConfig>) => Promise<Result<void>>
 }
 
+export type SystemMemoryConfigPatch = Omit<Partial<SystemMemoryConfig>, 'capture'> & {
+  capture?: Partial<SystemMemoryCaptureConfig>
+}
+
+export interface SystemConfigMemoryContextValue {
+  config: SystemMemoryConfig
+  setConfig: (patch: SystemMemoryConfigPatch) => Promise<Result<void>>
+}
+
 export interface SystemConfigBrowserContextValue {
   config: SystemBrowserConfig
   setConfig: (patch: Partial<SystemBrowserConfig>) => Promise<Result<void>>
@@ -106,5 +117,6 @@ export interface SystemConfigContextValue {
   modelProvider: SystemConfigModelProviderContextValue
   tools: SystemConfigToolsContextValue
   browser: SystemConfigBrowserContextValue
+  memory: SystemConfigMemoryContextValue
   advancedRuntime: SystemConfigAdvancedRuntimeContextValue
 }

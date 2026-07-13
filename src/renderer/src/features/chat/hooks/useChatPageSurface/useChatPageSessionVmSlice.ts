@@ -18,18 +18,20 @@ import type {
 import type { ChatInputSkillDetailHandler } from '@components/chat/composer/chatInputTypes'
 import { useChatPageChromeState } from '@hooks/chat/browser/useChatPageChromeState'
 import { useChatConversationViewModel } from '@hooks/chat/conversation/useChatConversationViewModel'
-import { resolveAgentSurfaceComposerCapabilities } from '@/features/agentSurface/models/agentSurfaceComposerCapabilities'
-import { useChatPageComposerSurface } from '@/features/chat/hooks/useChatPageComposerSurface'
+import {
+  FullChatComposerCapabilities,
+  useChatPageComposerSurface,
+} from '@/features/chat/hooks/useChatPageComposerSurface'
 import { buildChatManualTestPrompts } from '@/features/chat/models/chatManualTestPrompts'
 
 import type { UseChatPageChatContextSliceResult } from './useChatPageChatContextSlice'
-import type { UseChatPageWorkspaceBrowserSliceResult } from './useChatPageWorkspaceBrowserSlice'
+import type { UseChatPageWorkspaceSliceResult } from './useChatPageWorkspaceSlice'
 
 const EmptyLockedPromptFeatures: ChatPromptFeatureId[] = []
 
 export interface UseChatPageSessionVmSliceParams {
   chat: UseChatPageChatContextSliceResult
-  workspaceBrowser: UseChatPageWorkspaceBrowserSliceResult
+  workspaceBrowser: UseChatPageWorkspaceSliceResult
   onBrowserLayoutActiveChange?: (active: boolean) => void
   browserStartPageActive?: boolean
   onOpenSkillDetail?: ChatInputSkillDetailHandler
@@ -54,8 +56,8 @@ export function useChatPageSessionVmSlice({
   developerContext = null,
   composerPlaceholder,
 }: UseChatPageSessionVmSliceParams): UseChatPageSessionVmSliceResult {
-  const { browserSurface, workspaceOverview } = workspaceBrowser
-  const isBrowserLayoutActive = browserSurface.isBrowserLayoutActive || browserStartPageActive
+  const { workspaceOverview } = workspaceBrowser
+  const isBrowserLayoutActive = !!workspaceOverview?.browserSiteContext || browserStartPageActive
   // 浏览器是独立工作区，不再作为 prompt feature 锁定；这里恒为空锁定集。
   const lockedPromptFeatures: ChatPromptFeatureId[] = EmptyLockedPromptFeatures
 
@@ -65,7 +67,7 @@ export function useChatPageSessionVmSlice({
   })
 
   const composer = useChatPageComposerSurface({
-    composerCapabilities: resolveAgentSurfaceComposerCapabilities(agentSurfaceId),
+    composerCapabilities: FullChatComposerCapabilities,
     clearPreflightNotice: chat.preflight.clearPreflightNotice,
     config: chat.chatConfig.config,
     currentSession: chat.chatRuntime.currentSession,

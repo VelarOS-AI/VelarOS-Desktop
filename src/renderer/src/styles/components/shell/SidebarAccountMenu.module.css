@@ -54,6 +54,18 @@
   @apply block truncate;
 }
 
+.profileName {
+  @apply flex min-w-0 items-center gap-1.5;
+}
+
+.profileName strong {
+  @apply min-w-0 flex-1;
+}
+
+.profileName .officialBadge {
+  @apply mt-0 inline-flex shrink-0 items-center gap-0.5 rounded-full bg-primary/10 px-1.5 py-0.5 text-[9px] font-semibold text-primary;
+}
+
 .profileText strong {
   @apply text-sm font-semibold text-foreground;
 }

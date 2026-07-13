@@ -5,13 +5,7 @@ import type {
   WriteLeaseCoordinator,
 } from '@velaros/agent-runtime'
 import type { ElectronBrowserRuntime } from '@velaros/browser-runtime'
-import type {
-  Embeddings,
-  KnowledgeDomain,
-  KnowledgeVectors,
-  MemoryDomain,
-  MemoryVectors,
-} from '@velaros/memory'
+import type { KnowledgeDomain, KnowledgeVectors, MemoryDomain } from '@velaros/memory'
 
 import type { CloudAccountService } from '../account/CloudAccountService'
 import type { RunContext } from '../agent/context/RunContext'
@@ -113,11 +107,9 @@ interface SystemRuntime {
   systemDomainService: SystemDomainService
 }
 
-/** 记忆 runtime：结构化记录和向量索引成对出现，查询和维护都需要二者。 */
+/** 记忆 runtime：统一 Evidence -> Meaning -> Identity -> Tree 内核。 */
 interface MemoryRuntime {
   memoryDomainService: MemoryDomain
-  memoryVectors: MemoryVectors
-  embeddingService: Embeddings
 }
 
 /** 知识 runtime：项目文档/代码片段索引与向量库。 */

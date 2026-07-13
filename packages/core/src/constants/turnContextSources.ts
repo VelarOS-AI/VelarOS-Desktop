@@ -13,9 +13,15 @@ export const TurnContextSourcesBySpace: Record<WorkspaceSpaceKind, readonly Turn
     'workspace.filesystem-touches',
     'workspace.project-roots',
     'task.lifecycle',
+    'memory.recall',
   ],
-  [WorkspaceSpaceKind.Browser]: ['browser.manual-activity', 'browser.current-page', 'task.lifecycle'],
-  [WorkspaceSpaceKind.System]: ['task.lifecycle'],
+  [WorkspaceSpaceKind.Browser]: [
+    'browser.manual-activity',
+    'browser.current-page',
+    'task.lifecycle',
+    'memory.recall',
+  ],
+  [WorkspaceSpaceKind.System]: ['task.lifecycle', 'memory.recall'],
 }
 
 /** anchors 心跳：载体消息距今达到该 user 轮数即强制重发（防旧轮被注意力路由摘要化）。 */

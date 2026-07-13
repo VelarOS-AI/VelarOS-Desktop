@@ -1,13 +1,15 @@
 import { createHash, createPublicKey, verify } from 'node:crypto'
-import { cp, mkdir, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises'
+import { access, cp, mkdir, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 
 import { CHAT_STORAGE_FORMAT_VERSION } from '@velaros/core/constants/chatStorage'
 import { StoragePaths } from '@velaros/core/constants/storage'
 import { AppError } from '@velaros/core/error'
 import { writeJsonFileAtomically } from '@velaros/core/utils/FilePersistence'
+import { optionalWhen } from '@velaros/core/utils/optionalWhen'
 
 import { storagePathService } from '../core/PathService'
+
 import { WasiStorageMigrationRunner } from './WasiStorageMigrationRunner'
 
 const StorageFormatSchemaVersion = 1
@@ -114,9 +116,9 @@ function readMarker(value: unknown): Nullable<ChatStorageFormatMarker> {
     state: record.state,
     appVersion: record.appVersion,
     updatedAt: record.updatedAt,
-    ...(isNumber(record.sourceVersion) ? { sourceVersion: record.sourceVersion } : {}),
-    ...(isString(record.backupId) ? { backupId: record.backupId } : {}),
-    ...(isString(record.failure) ? { failure: record.failure } : {}),
+    sourceVersion: optionalWhen(isNumber(record.sourceVersion), record.sourceVersion as number),
+    backupId: optionalWhen(isString(record.backupId), record.backupId as string),
+    failure: optionalWhen(isString(record.failure), record.failure as string),
   }
 }
 
@@ -176,7 +178,7 @@ export function parseStorageMigrationTrustedKeys(raw: string): Readonly<Record<s
     if (!isObject(parsed)) return {}
     return Object.fromEntries(
       Object.entries(parsed as Record<string, unknown>).filter(
-        ([id, value]) => /^[A-Za-z0-9._-]{1,64}$/.test(id) && isString(value) && !!value.trim()
+        ([id, value]) => /^[A-Za-z0-9._-]{1,64}$/.test(id) && isNonBlankString(value)
       ) as Array<[string, string]>
     )
   } catch (error) {
@@ -217,6 +219,9 @@ export class ChatStorageMigrationCoordinator {
   public async inspect(): Promise<ChatStorageMigrationInspection> {
     const marker = await this.#loadMarker(this.#chatPath())
     if (!marker) {
+      if (await this.#markerFileExists(this.#chatPath())) {
+        throw new AppError('STORAGE', '聊天存储格式标记已损坏，已拒绝猜测数据版本。')
+      }
       await this.#writeMarker(this.#chatPath(), {
         formatVersion: CHAT_STORAGE_FORMAT_VERSION,
         state: 'ready',
@@ -225,9 +230,7 @@ export class ChatStorageMigrationCoordinator {
     }
     if (marker.state === 'degraded') {
       const sourceVersion = marker.sourceVersion
-      if (sourceVersion && marker.backupId) {
-        return { kind: 'migration-required', sourceVersion }
-      }
+      if (sourceVersion && marker.backupId) return { kind: 'migration-required', sourceVersion }
       return { kind: 'ready' }
     }
     if (marker.formatVersion === CHAT_STORAGE_FORMAT_VERSION) return { kind: 'ready' }
@@ -422,6 +425,57 @@ export class ChatStorageMigrationCoordinator {
         !isObject(manifestRecord.session)
       )
         throw new AppError('STORAGE', `迁移后的会话 ${entry.name} manifest 无效。`)
+      for (const timeline of manifestRecord.timelines) {
+        const timelineRecord = isObject(timeline) ? (timeline as Record<string, unknown>) : null
+        if (
+          !timelineRecord ||
+          !isString(timelineRecord.key) ||
+          !isNumber(timelineRecord.messageCount) ||
+          !isArray(timelineRecord.chunks)
+        )
+          throw new AppError('STORAGE', `迁移后的会话 ${entry.name} timeline 无效。`)
+        let expectedStart = 0
+        for (const chunk of timelineRecord.chunks) {
+          const chunkRef = isObject(chunk) ? (chunk as Record<string, unknown>) : null
+          if (
+            !chunkRef ||
+            !isString(chunkRef.id) ||
+            !isNumber(chunkRef.start) ||
+            !isNumber(chunkRef.end) ||
+            !isNumber(chunkRef.count) ||
+            chunkRef.start !== expectedStart ||
+            chunkRef.end - chunkRef.start !== chunkRef.count
+          )
+            throw new AppError('STORAGE', `迁移后的会话 ${entry.name} chunk 索引无效。`)
+          const timelineDirectory = createHash('sha256')
+            .update(JSON.stringify(timelineRecord.key))
+            .digest('hex')
+          const chunkPath = join(
+            sessionsRoot,
+            entry.name,
+            StoragePaths.CHAT_SESSION_ARCHIVE_DIR,
+            'messages',
+            timelineDirectory,
+            `${chunkRef.id}.json`
+          )
+          const chunkData: unknown = JSON.parse(await readFile(chunkPath, 'utf8'))
+          const chunkRecord = isObject(chunkData) ? (chunkData as Record<string, unknown>) : null
+          if (
+            !chunkRecord ||
+            chunkRecord.version !== 1 ||
+            chunkRecord.sessionId !== manifestRecord.sessionId ||
+            chunkRecord.timelineKey !== timelineRecord.key ||
+            chunkRecord.start !== chunkRef.start ||
+            chunkRecord.end !== chunkRef.end ||
+            !isArray(chunkRecord.messages) ||
+            chunkRecord.messages.length !== chunkRef.count
+          )
+            throw new AppError('STORAGE', `迁移后的会话 ${entry.name} chunk 内容无效。`)
+          expectedStart = chunkRef.end
+        }
+        if (expectedStart !== timelineRecord.messageCount)
+          throw new AppError('STORAGE', `迁移后的会话 ${entry.name} 消息数量不完整。`)
+      }
     }
   }
 
@@ -466,7 +520,6 @@ export class ChatStorageMigrationCoordinator {
         updatedAt: now,
         memberSessionIds: [],
         activeMemberSessionId: '',
-        lastChatMemberSessionId: '',
       }))
     if (folders.isEmpty) {
       folders.push({
@@ -488,7 +541,6 @@ export class ChatStorageMigrationCoordinator {
         updatedAt: now,
         memberSessionIds: [],
         activeMemberSessionId: '',
-        lastChatMemberSessionId: '',
       })
     }
     await writeJsonFileAtomically(join(shellRoot, StoragePaths.CHAT_FOLDERS_FILE), {
@@ -529,8 +581,21 @@ export class ChatStorageMigrationCoordinator {
       return readMarker(
         JSON.parse(await readFile(join(root, StoragePaths.CHAT_FORMAT_FILE), 'utf8'))
       )
-    } catch {
+    } catch (error) {
+      if (!isObject(error) || (error as { code?: unknown }).code !== 'ENOENT') {
+        this.#log.warn('聊天存储格式标记无法读取', { root, error })
+      }
       return null
+    }
+  }
+
+  async #markerFileExists(root: string): Promise<boolean> {
+    try {
+      await access(join(root, StoragePaths.CHAT_FORMAT_FILE))
+      return true
+    } catch (error) {
+      if (isObject(error) && (error as { code?: unknown }).code === 'ENOENT') return false
+      throw new AppError('STORAGE', '无法检查聊天存储格式标记。', error)
     }
   }
 
@@ -546,9 +611,9 @@ export class ChatStorageMigrationCoordinator {
       state: input.state,
       appVersion: this.options.appVersion,
       updatedAt: this.#now().toISOString(),
-      ...(input.sourceVersion ? { sourceVersion: input.sourceVersion } : {}),
-      ...(input.backupId ? { backupId: input.backupId } : {}),
-      ...(input.failure ? { failure: input.failure } : {}),
+      sourceVersion: optionalWhen(!!input.sourceVersion, input.sourceVersion),
+      backupId: optionalWhen(!!input.backupId, input.backupId),
+      failure: optionalWhen(!!input.failure, input.failure),
     } satisfies ChatStorageFormatMarker)
   }
 

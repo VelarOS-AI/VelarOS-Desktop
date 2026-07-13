@@ -46,7 +46,7 @@ class HttpClient extends Singleton {
               ['Accept', 'application/json'],
               ...optionalHeader(
                 'Content-Type',
-                optionalWhenLazy((isPresent(options.body)), () => 'application/json')
+                optionalWhenLazy(isPresent(options.body), () => 'application/json')
               ),
               ...Object.entries(options.headers ?? {}),
             ],
@@ -61,6 +61,12 @@ class HttpClient extends Singleton {
 
       if (!response.ok) {
         const detail = await this.readErrorText(response)
+        if (response.status === 401) {
+          throw new AppError(
+            'AUTH',
+            `${this.getErrorPrefix(options.errorContext)}登录状态已失效，请重新登录。`
+          )
+        }
         throw new AppError(
           'NETWORK',
           `${this.getErrorPrefix(options.errorContext)}请求失败：${response.status} ${response.statusText}${detail ? ` - ${detail}` : ''}`

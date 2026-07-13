@@ -98,11 +98,11 @@ function AppConfigProvider({ children }: { children: React.ReactNode }): React.R
       },
       providerRuntimeConfigs: runtimeConfig.providerRuntimeConfigs,
       openRouter: runtimeConfig.openRouter,
-      memoryEmbedding: runtimeConfig.memoryEmbedding,
+      knowledgeEmbedding: runtimeConfig.knowledgeEmbedding,
       contextSummarizer: runtimeConfig.contextSummarizer,
       auxiliaryModels: runtimeConfig.auxiliaryModels,
       setOpenRouterConfig: systemConfigActions.setOpenRouterConfig,
-      setMemoryEmbeddingConfig: systemConfigActions.setMemoryEmbeddingConfig,
+      setKnowledgeEmbeddingConfig: systemConfigActions.setKnowledgeEmbeddingConfig,
       setContextSummarizerConfig: systemConfigActions.setContextSummarizerConfig,
       setAuxiliaryModelConfig: systemConfigActions.setAuxiliaryModelConfig,
       setProviderRuntimeConfig: systemConfigActions.setProviderRuntimeConfig,
@@ -115,6 +115,10 @@ function AppConfigProvider({ children }: { children: React.ReactNode }): React.R
     browser: {
       config: runtimeConfig.browser,
       setConfig: systemConfigActions.setBrowserConfig,
+    },
+    memory: {
+      config: runtimeConfig.memory,
+      setConfig: systemConfigActions.setMemoryConfig,
     },
     advancedRuntime: {
       config: runtimeConfig.advancedRuntime,

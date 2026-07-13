@@ -14,8 +14,8 @@ import { embeddingChatProviderContext } from './EmbeddingChatProviderContext'
 /**
  * 创建记忆 runtime。
  *
- * 记忆系统由两部分组成：Repository 保存原始记录，VectorStore 保存语义向量。
- * Mutation/Query/Maintenance 三个领域服务共享这两类存储和同一个 embedding 服务。
+ * 记忆运行时只暴露统一 MemoryTreeDomain：写入先进入 Evidence，再由 Dream 投影为
+ * Concept / Episode / Claim / Relation 与版本化树。
  */
 function createMemoryRuntime(configStore: ConfigStore, httpClient: HttpClient): MemoryRuntime {
   return createMemoryPackageRuntime({

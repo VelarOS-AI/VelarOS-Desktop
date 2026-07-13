@@ -28,11 +28,11 @@ export function BusinessSurfaceExamples(): ReactElement {
 
 export const businessSurfaceRecommendations = [
   {
-    id: 'memory-record-detail-pane',
-    title: 'Memory inspect sections',
+    id: 'inspect-detail-pane',
+    title: 'Inspect sections',
     description:
-      'MemoryRecordDetail composes BusinessSurface variants for summary vs code-style blocks plus tag chips—prefer this over bespoke bordered panels inside settings dialogs.',
-    code: `// components/business/memory/MemoryRecordDetail.tsx
+      'Compose BusinessSurface variants for summary and code-style blocks instead of bespoke bordered panels inside settings dialogs.',
+    code: `// Generic inspection panel
 <BusinessSurface variant="default" padded>...</BusinessSurface>
 <BusinessSurface variant="code" padded>...</BusinessSurface>`,
   },

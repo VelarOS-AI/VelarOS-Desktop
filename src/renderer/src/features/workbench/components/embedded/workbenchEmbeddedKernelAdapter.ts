@@ -30,6 +30,7 @@ export function buildStandaloneWorkbenchEditorChrome(
     projectAiIndexStatus: workbench.projectAiIndexStatus,
     projectAiIndexSkipped: chrome.projectAiIndexSkipped,
     isStartingProjectAiIndex: workbench.isStartingProjectAiIndex,
+    codeGraphAvailable: chrome.codeGraphAvailable,
     canOpenCodeGraph: chrome.canOpenCodeGraph,
   }
   const editorChromeActions = {

@@ -7,21 +7,9 @@ import {
   type TintedSurfaceForegroundStyle,
 } from './tintedSurfaceStyle'
 
-export type MemoryRecordListPillTone =
-  | 'kind-fact'
-  | 'kind-preference'
-  | 'kind-feedback'
-  | 'kind-reference'
-  | 'kind-procedure'
-  | 'index-pending'
-  | 'index-partial'
-  | 'index-failed'
-  | 'archived'
-
 /** 与 `theme-light.css` status / metric token 对齐的 accent 基色（hex）。 */
 export const TintedSurfaceAccentHex = {
   blue: '#6b7280',
-  memory: '#3b82f6',
   green: '#15803d',
   red: '#dc2626',
   amber: '#d97706',
@@ -39,7 +27,6 @@ export type TintedSurfaceAccentHexKey = keyof typeof TintedSurfaceAccentHex
 /** CSS soft / color-mix 背景在 #fff 上的近似 hex，仅用于前景对比度计算。 */
 export const TintedSurfaceBackgroundHex = {
   blueSoft: rgbToHex(compositeRgbOnWhite(107, 114, 128, 0.11)),
-  memorySoft: rgbToHex(compositeRgbOnWhite(59, 130, 246, 0.2)),
   greenSoft: rgbToHex(compositeRgbOnWhite(21, 128, 61, 0.1)),
   redSoft: rgbToHex(compositeRgbOnWhite(220, 38, 38, 0.1)),
   amberSoft: rgbToHex(compositeRgbOnWhite(217, 119, 6, 0.1)),
@@ -48,8 +35,6 @@ export const TintedSurfaceBackgroundHex = {
   tealSoft: rgbToHex(compositeRgbOnWhite(15, 118, 110, 0.11)),
   emeraldSoft: rgbToHex(compositeRgbOnWhite(4, 120, 87, 0.11)),
   taskSoft: rgbToHex(compositeRgbOnWhite(249, 115, 22, 0.18)),
-  warnSoft: rgbToHex(compositeRgbOnWhite(217, 119, 6, 0.22)),
-  archivedSoft: rgbToHex(compositeRgbOnWhite(132, 132, 132, 0.2)),
   brandChromeSoft: rgbToHex(compositeRgbOnWhite(66, 133, 244, 0.13)),
 } as const
 
@@ -148,67 +133,6 @@ export function resolveComposerChipTintedForegroundStyle(
   isDarkMode: boolean
 ): TintedSurfaceForegroundStyle {
   return buildTintedSurfaceForegroundStyle(resolveComposerChipTintedPreset(input), isDarkMode)
-}
-
-export function resolveMemoryPillTintedPreset(
-  pillTone: MemoryRecordListPillTone
-): TintedSurfacePreset {
-  switch (pillTone) {
-    case 'kind-fact':
-      return {
-        accent: TintedSurfaceAccentHex.teal,
-        background: TintedSurfaceBackgroundHex.tealSoft,
-      }
-    case 'kind-preference':
-      return {
-        accent: TintedSurfaceAccentHex.violet,
-        background: TintedSurfaceBackgroundHex.violetSoft,
-      }
-    case 'kind-feedback':
-      return {
-        accent: TintedSurfaceAccentHex.memory,
-        background: TintedSurfaceBackgroundHex.memorySoft,
-      }
-    case 'kind-reference':
-      return {
-        accent: TintedSurfaceAccentHex.orange,
-        background: TintedSurfaceBackgroundHex.taskSoft,
-      }
-    case 'kind-procedure':
-      return {
-        accent: TintedSurfaceAccentHex.amber,
-        background: TintedSurfaceBackgroundHex.amberSoft,
-      }
-    case 'index-pending':
-      return {
-        accent: TintedSurfaceAccentHex.amber,
-        background: TintedSurfaceBackgroundHex.warnSoft,
-      }
-    case 'index-partial':
-      return {
-        accent: TintedSurfaceAccentHex.amber,
-        background: TintedSurfaceBackgroundHex.amberSoft,
-      }
-    case 'index-failed':
-      return { accent: TintedSurfaceAccentHex.red, background: TintedSurfaceBackgroundHex.redSoft }
-    case 'archived':
-      return {
-        accent: TintedSurfaceAccentHex.neutral,
-        background: TintedSurfaceBackgroundHex.archivedSoft,
-      }
-    default:
-      return {
-        accent: TintedSurfaceAccentHex.blue,
-        background: TintedSurfaceBackgroundHex.blueSoft,
-      }
-  }
-}
-
-export function resolveMemoryPillTintedForegroundStyle(
-  pillTone: MemoryRecordListPillTone,
-  isDarkMode: boolean
-): TintedSurfaceForegroundStyle {
-  return buildTintedSurfaceForegroundStyle(resolveMemoryPillTintedPreset(pillTone), isDarkMode)
 }
 
 export function mergeTintedSurfaceForegroundStyle(

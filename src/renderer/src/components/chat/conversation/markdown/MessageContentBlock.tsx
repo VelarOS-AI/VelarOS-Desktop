@@ -1,4 +1,13 @@
-import { lazy, memo, type ReactElement, Suspense, useEffect, useRef, useState } from 'react'
+import {
+  lazy,
+  memo,
+  type ReactElement,
+  Suspense,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react'
 
 import type { ContentBlock, TextBlock, UserActionCardResult } from '@velaros/core/types'
 
@@ -6,7 +15,6 @@ import { areRunMarkersEqual } from '@components/chat/conversation/models/message
 import { shouldRenderToolBlockCompact } from '@components/chat/conversation/models/messageBubbleToolModel'
 import { AskUserCarousel } from '@components/chat/conversation/tools/AskUserCarousel'
 import { CapabilityAutoApprovalNoticeCard } from '@components/chat/conversation/tools/CapabilityAutoApprovalNoticeCard'
-import { MemorySaveCard } from '@components/chat/conversation/tools/MemorySaveCard'
 import { ScheduledTaskProposalCard } from '@components/chat/conversation/tools/ScheduledTaskProposalCard'
 import { SystemToolInstallSuggestionCard } from '@components/chat/conversation/tools/SystemToolInstallSuggestionCard'
 import {
@@ -210,9 +218,6 @@ const STRUCTURED_BLOCK_RENDERERS = {
     )
   },
   'workspace-auto-approval': () => null,
-  'memory-save-card': (block) => (
-    <MemorySaveCard block={block as Extract<ContentBlock, { type: 'memory-save-card' }>} />
-  ),
   'scheduled-task-proposal': (block, ctx) => {
     const proposalBlock = block as Extract<ContentBlock, { type: 'scheduled-task-proposal' }>
 
@@ -269,18 +274,37 @@ function useAfterFirstPaint(): boolean {
 function DeferredMessageMarkdownBlock({
   block,
   tailMarker,
+  streamingTextRevealSegmentKey,
   formatPathForDisplay,
   onOpenBrowserLink,
   onOpenWorkspacePath,
+  onStreamingTextRevealStateChange,
 }: {
   block: TextBlock
   tailMarker?: LooseOptional<ChatMessageRunMarker>
+  streamingTextRevealSegmentKey?: string
   formatPathForDisplay?: (path: string) => string
   onOpenBrowserLink?: (url: string) => void | Promise<void>
   onOpenWorkspacePath?: (path: string) => unknown
+  onStreamingTextRevealStateChange?: (request: {
+    segmentKey: string
+    isComplete: boolean
+  }) => void
 }): ReactElement {
   const richRendererReady = useAfterFirstPaint()
   const fallback = <PlainTextBlockFallback block={block} />
+
+  useLayoutEffect(() => {
+    if (!streamingTextRevealSegmentKey || !onStreamingTextRevealStateChange) return
+
+    // 静态正文不会经过 StreamingTextBlock 的逐字揭示回调。若它接手的是刚结束的
+    // run，必须主动把同一完成信号闭合，否则父级会一直把附件和操作项卡在
+    // “正文仍在揭示”状态，直到页面重挂载后才恢复。
+    onStreamingTextRevealStateChange({
+      segmentKey: streamingTextRevealSegmentKey,
+      isComplete: true,
+    })
+  }, [onStreamingTextRevealStateChange, streamingTextRevealSegmentKey])
 
   if (!richRendererReady) return fallback
 
@@ -383,9 +407,11 @@ function MessageContentBlockInner({
     <DeferredMessageMarkdownBlock
       block={block}
       tailMarker={runMarker}
+      streamingTextRevealSegmentKey={streamingTextRevealSegmentKey}
       formatPathForDisplay={formatPathForDisplay}
       onOpenBrowserLink={onOpenBrowserLink}
       onOpenWorkspacePath={onOpenWorkspacePath}
+      onStreamingTextRevealStateChange={onStreamingTextRevealStateChange}
     />
   )
 }
@@ -480,7 +506,6 @@ function areMessageContentBlockPropsEqual(
     case 'system-tool-install-suggestion':
     case 'capability-auto-approval':
     case 'workspace-auto-approval':
-    case 'memory-save-card':
       return true
     case 'scheduled-task-proposal':
       return areScheduledTaskProposalBlockPropsEqual(prev, next)

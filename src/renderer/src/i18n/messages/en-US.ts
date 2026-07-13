@@ -34,6 +34,7 @@ export const enUSMessages = {
     closeNotification: 'Close notification',
   },
   account: {
+    officialAccount: 'Official',
     accountMenu: 'Account menu',
     usageTitle: 'Software access',
     usageSubtitle: 'View your VelarOS software entitlement and subscription status.',
@@ -66,7 +67,7 @@ export const enUSMessages = {
     menuSettings: 'Settings',
     menuArchive: 'Archived sessions',
     menuFeedback: 'AI Support',
-    menuRedeemInvite: 'Redeem & invite',
+    menuRedeemCode: 'Use redemption code',
     menuSignOut: 'Sign out',
     menuSignIn: 'Sign in to VelarOS',
     signInTitle: 'Sign in to VelarOS',
@@ -97,22 +98,21 @@ export const enUSMessages = {
     feedbackSuccessDescription: 'Thanks for taking the time. We will review it in the admin inbox.',
     supportTitle: 'VelarOS AI Support',
     supportDescription:
-      'Answers support questions from official product knowledge and can create a human support ticket when needed.',
+      'Answers from official product knowledge, asks for missing details, and can email the developer for you.',
     supportWelcome:
-      'Hi, I’m VelarOS AI Support. Ask me about product usage, accounts, subscriptions, model top-ups and billing, setup, or troubleshooting.',
+      'Hi, I’m VelarOS AI Support. Ask me about product usage, accounts, subscriptions, Velar Credit packs, payment methods, billing, setup, or troubleshooting.',
     supportSecurityNote:
       'Never send passwords, verification codes, API keys, or access tokens. Support only uses product knowledge and cannot read your device or internal secrets.',
     supportPlaceholder:
-      'Describe your VelarOS issue, or say “create a ticket” for human follow-up…',
+      'Describe your VelarOS issue, or say “email the developer” to send feedback…',
     supportSend: 'Send',
     supportFailed: 'AI Support is temporarily unavailable. Try again shortly.',
     supportQuotaHint: 'Each account has a fixed monthly support allowance',
     supportQuotaRemaining: '{count} support questions remaining this month',
     supportSources: 'Sources: {sources}',
-    supportTicketCreated: 'Sent to the support team',
     supportSuggestionLogin: 'Why can’t I sign in?',
-    supportSuggestionModel: 'How do I top up my Velar model balance?',
-    supportSuggestionFeedback: 'Create a ticket: I found a product issue',
+    supportSuggestionModel: 'Which Velar Credit packs and payment methods are available?',
+    supportSuggestionFeedback: 'Email the developer: I found a product issue',
     signedOutLabel: 'Not signed in',
     connectingHint: 'Sign in to view software access',
     signedOutDescription: 'Sign in to VelarOS to view software access and subscription status.',
@@ -133,13 +133,14 @@ export const enUSMessages = {
     pluginMarketplaceRequiresFullPlan:
       'The plugin marketplace is available with annual, lifetime, and trial access.',
     viewFullPlans: 'View full plans',
-    redeemTitle: 'Redeem & invite',
-    redeemDescription: 'Redeem software access time or share your invite link with friends.',
+    redeemTitle: 'Use redemption code',
+    redeemDescription: 'Apply a code directly to the software access or benefits on this account.',
     redeemCodeLabel: 'Redemption code',
     redeemCodePlaceholder: 'Enter a redemption code',
     redeemSubmit: 'Redeem',
     redeemSubmitting: 'Redeeming…',
     redeemSuccess: '{days} days of software access were added to your account.',
+    redeemSuccessGeneric: 'Redeemed successfully. Your account benefits were updated.',
     redeemFailed: 'Redemption failed. Check the code and try again.',
     inviteTitle: 'Invite friends aboard',
     inviteDescription:
@@ -318,7 +319,7 @@ export const enUSMessages = {
     exampleOverlaySettingsDialog: 'Settings-style dialog',
     exampleOverlayEditMemory: 'Edit memory',
     exampleOverlaySettingsDescription:
-      'MemoryEditDialog / MemoryInspectDialog use chroming="soft" and a footer action band.',
+      'Settings edit and inspect dialogs use chroming="soft" and a footer action band.',
     exampleOverlayFormPlaceholder: 'Form body placeholder: Select, Input, Textarea, and more.',
     exampleBusinessCommandLabel: 'Run command',
     exampleBusinessCommandPassed: 'Passed',
@@ -405,7 +406,7 @@ export const enUSMessages = {
       confirmationCardMessage: 'Model requests confirmation.',
     },
     businessSurfaceExample: {
-      defaultBody: 'default: MemoryRecordDetail sections, Skill editor blocks.',
+      defaultBody: 'default: Skill editor and other read-only or form blocks.',
       dangerBody: 'danger: destructive or inconsistent state emphasis.',
     },
     buttonAuxiliaryExample: {
@@ -413,7 +414,7 @@ export const enUSMessages = {
       copiedLabel: 'Copied',
       deleteLabel: 'Delete',
       deleteBorderedAria: 'Delete button bordered',
-      borderedToggleHint: 'Toggle DeleteOutlineIconButton bordered (MemoryBatchActionDock).',
+      borderedToggleHint: 'Toggle DeleteOutlineIconButton bordered.',
     },
     dataTableExample: {
       row1Title: 'VelarOS system workspace',
@@ -436,7 +437,7 @@ export const enUSMessages = {
       colKind: 'Kind',
       colUpdated: 'Updated',
       leadCaption:
-        'DataTable adds framed striped chrome; BusinessDataTable defaults to borderless for settings lists (Memory, Skill). Shown below: business list variant.',
+        'DataTable adds framed striped chrome; BusinessDataTable defaults to borderless for settings lists such as Skills. Shown below: business list variant.',
     },
     feedbackExample: {
       badgeReady: 'Ready',
@@ -453,7 +454,7 @@ export const enUSMessages = {
     },
     formExample: {
       notesAria: 'Notes',
-      notesDefault: 'Same as MemoryEditDialog: long copy lives in a dedicated Textarea field.',
+      notesDefault: 'Long copy lives in a dedicated Textarea field.',
       planModeCaption: 'Plan mode (ChatInput menu row)',
       stepsLabel: 'Steps',
       defaultEditorTitle: 'Default editor',
@@ -824,7 +825,6 @@ export const enUSMessages = {
     deleteFolder: 'Delete folder',
     archive: 'Archive session',
     archiveFolder: 'Archive folder',
-    folderMemory: 'Session memory',
     deleteFolderDialogTitle: 'Delete folder “{title}”?',
     deleteFolderDialogDescription:
       'All workspaces in this folder and their messages will be permanently deleted.',
@@ -1021,64 +1021,19 @@ export const enUSMessages = {
     guidingConversation: 'Guiding',
     copyPrompt: 'Copy prompt',
     copyAnswer: 'Copy answer',
-    saveQaMemory: 'Summarize and save to memory',
-    qaMemorySaving: 'Organizing in background…',
-    qaMemoryQueued: 'Memory organization started',
-    qaMemoryQueuedDescription:
-      'You can keep chatting; a memory card will appear at the end of this turn when it finishes.',
-    qaMemorySaved: 'Q&A summary saved to memory',
-    qaMemorySavedDescription: 'Saved as "{title}".',
-    qaMemoryUndo: 'Undo this memory save',
-    qaMemoryUndoing: 'Undoing…',
-    qaMemoryRemoved: 'Memory save undone',
-    qaMemoryRemovedDescription: 'Deleted "{title}".',
-    qaMemorySaveErrorTitle: 'Failed to save Q&A memory',
-    qaMemorySaveErrorFallback: 'Something went wrong while generating or saving the memory.',
-    qaMemoryUndoErrorTitle: 'Failed to undo memory save',
-    qaMemoryUndoErrorFallback: 'Something went wrong while deleting this memory.',
-    memoryCardTitle: 'Memory saved',
-    memoryCardDescription: 'Background organization finished and wrote this to local memory.',
-    memoryCardOpen: 'View',
-    memoryCardDelete: 'Delete',
-    memoryCardDeleting: 'Deleting',
-    memoryCardDeleted: 'Memory deleted',
-    memoryCardDeletedDescription: 'Deleted "{title}".',
-    memoryCardDeleteFailed: 'Failed to delete memory',
-    memoryCardDeleteFailedFallback: 'Something went wrong while deleting this memory.',
-    memoryCardDialogTitle: 'Memory details',
-    memoryCardKind: 'Kind',
-    memoryCardSummary: 'Summary',
-    memoryCardSource: 'Source',
-    memoryCardTags: 'Tags',
-    memoryCardSavedAt: 'Saved at',
     scheduledTaskCardTitle: 'Create scheduled task',
     scheduledTaskCardDescription:
       'Review and edit as needed; confirm to create this scheduled task.',
     scheduledTaskCardCreatedTitle: 'Scheduled task created',
     scheduledTaskCardCreatedDescription: 'Created “{name}”. You can find it on the Tasks board.',
-    recalledMemoryGroupTitle: 'Recalled memories',
-    recalledMemoryGroupLabel: 'Recalled memories {count}',
-    recalledMemoryGroupDescription:
-      'Project, task, and historical session memories recalled before this model request.',
-    recalledMemoryGroupMeta: '{count} items',
-    recalledMemorySourceProject: 'Project',
-    recalledMemorySourceTask: 'Task',
-    recalledMemorySourceSession: 'Session',
-    recalledMemoryOpen: 'View recalled memory "{title}"',
-    recalledMemoryScore: 'Score {score}',
-    recalledMemoryDetailExcerpt: 'Recalled excerpt',
-    recalledMemoryDetailId: 'Memory ID',
-    recalledMemoryDetailScore: 'Score',
-    recalledMemoryEmptySummary: 'No summary yet',
     rewindToBeforeMessage: 'Rewind to before this turn',
     rewindDialogTitle: 'Rewind to before this turn?',
-    rewindDialogDescription: 'Deletes conversation and memories after this turn.',
+    rewindDialogDescription: 'Deletes conversation after this turn.',
     rewindDialogRestoreFiles: 'Also roll back files',
     rewindConfirmAction: 'Rewind',
     rewindPendingAction: 'Rewinding…',
     rewindSuccessTitle: 'Rewound to the selected point',
-    rewindSuccessDescription:
-      'Later conversation and related memories were removed. You can restart from here.',
+    rewindSuccessDescription: 'Later conversation was removed. You can restart from here.',
     rewindErrorTitle: 'Failed to rewind',
     rewindErrorFallback: 'Something went wrong while rewinding the conversation state.',
     rewindWhileActive:
@@ -1352,15 +1307,6 @@ export const enUSMessages = {
       'Enter and verify the current provider API key before starting the chat.',
     preflightProviderInvalidDescription:
       'The current provider API key failed validation. Fix it before starting the chat.',
-    preflightEmbeddingTitle: 'Embedding model is not configured',
-    preflightEmbeddingAutoProviderDescription:
-      'Auto memory is enabled. Auto could not resolve an embedding model. Choose a concrete embedding provider and model in settings.',
-    preflightEmbeddingMissingModelDescription:
-      'Auto memory is enabled. The selected embedding provider has no usable embedding model. Enter one or choose another provider in settings.',
-    preflightEmbeddingUnconfiguredProviderDescription:
-      'Auto memory is enabled. The embedding provider is not configured. Complete its settings before starting a chat.',
-    preflightEmbeddingUnsupportedProviderDescription:
-      'Auto memory is enabled. The selected embedding provider does not support embeddings. Choose a supported provider manually.',
     openModelSettings: 'Open settings',
     apiKeyInvalid:
       'The API key is missing or invalid. Check the current provider API key in Settings > AI Model.',
@@ -2764,6 +2710,57 @@ export const enUSMessages = {
     autoMemoryEnabledLabel: 'Auto memory',
     autoMemoryEnabledHint:
       'Allow the runtime to write and reuse project/session memory when appropriate.',
+    memoryTitle: 'Memory',
+    memoryDescription:
+      'The Memory Tree has no visual page yet, but Evidence capture, background classification, durable storage, and model recall continue to work internally.',
+    memoryOverviewTitle: 'Memory runtime',
+    memoryEnabledLabel: 'Automatic memory',
+    memoryEnabledHint:
+      'Collect new long-term Evidence automatically. Turning this off keeps existing memory available for explicit recall.',
+    memoryBackgroundGrowthLabel: 'Background memory growth',
+    memoryBackgroundGrowthHint:
+      'Run MemoryDream immediately or while idle to classify Evidence into concepts, episodes, claims, and relations.',
+    memoryAllowBatteryGrowthLabel: 'Grow while on battery',
+    memoryAllowBatteryGrowthHint:
+      'Allow idle background consolidation on battery power. Manual consolidation is always available.',
+    memoryAutomaticDeepRecallLabel: 'Automatic deep recall',
+    memoryAutomaticDeepRecallHint:
+      'Expand the search when normal recall finds nothing. Recovered items are marked as fuzzy and potentially outdated.',
+    memoryCaptureTitle: 'Capture sources',
+    memoryCaptureDescription:
+      'Only minimal task evidence is retained; screenshots, command output, and secrets are excluded.',
+    memoryCaptureChatLabel: 'Conversations',
+    memoryCaptureChatHint:
+      'Retain user messages and conversation evolution for continuity across sessions.',
+    memoryCaptureWorkspaceLabel: 'Workspace',
+    memoryCaptureWorkspaceHint:
+      'Record successful inspect, edit, execute, and code-intelligence actions without copying file bodies or command output.',
+    memoryCaptureComputerUseLabel: 'Computer Use',
+    memoryCaptureComputerUseHint:
+      'Record explicitly observed desktop actions without retaining screenshots or typed text.',
+    memoryCaptureExecutionLabel: 'Task execution',
+    memoryCaptureExecutionHint:
+      'Record task phases and outcomes to form an episode from start to finish.',
+    memoryDiagnosticsTitle: 'Growth and diagnostics',
+    memoryDiagnosticsDescription:
+      'Inspect the local memory kernel or consolidate Evidence that has not been classified yet.',
+    memoryRuntimeStatusLabel: 'Local memory status',
+    memoryRuntimeStatusLoading: 'Reading memory kernel status…',
+    memoryRuntimeStatusSummary:
+      '{evidence} Evidence · {claims} Claims · {pending} pending · tree version v{version}',
+    memoryTreeStateLabel: 'Classification result',
+    memoryTreeStateHint: 'V1 shows statistics only, without a Memory Tree visualization.',
+    memoryTreeStateValue:
+      '{concepts} concepts · {episodes} episodes · {relations} relations · {nodes} tree nodes',
+    memoryRefreshAction: 'Refresh',
+    memoryRunNowAction: 'Grow now',
+    memoryRunInProgress: 'Growing…',
+    memoryRunCompleted: 'Memory growth complete',
+    memoryRunCompletedDescription:
+      'Classified {count} Evidence items. Current tree version: v{version}.',
+    memoryRunFailed: 'Memory growth failed',
+    memoryDiagnosticsFailed: 'Could not read memory status',
+    memoryConfigSaveFailed: 'Could not save memory settings',
     workspaceSandboxEnabledLabel: 'Workspace sandbox',
     workspaceSandboxEnabledHint:
       'Allow the primary agent to run code changes in an isolated workspace before writing results back.',
@@ -2913,7 +2910,7 @@ export const enUSMessages = {
     adapterFileMissingValidation: 'Upload the Custom Adapter JS file first.',
     embeddingProviderLabel: 'Embedding provider',
     embeddingProviderHint:
-      'Controls which provider handles memory and knowledge vectorization. Auto resolves once and saves a concrete provider/model.',
+      'Controls which provider handles knowledge vectorization. Auto resolves once and saves a concrete provider/model.',
     embeddingProviderAutoLabel: 'Auto',
     embeddingProviderAutoHint:
       'Pick an embedding model for the current model provider and save it as a fixed config.',
@@ -2938,11 +2935,7 @@ export const enUSMessages = {
       'Leave empty to use the selected provider default. Falls back to the main chat model when unavailable.',
     auxiliaryModelModelPlaceholder: 'For example gpt-4o-mini',
     modelGroupVector: 'Vector',
-    modelGroupVectorHint:
-      'Configure the provider and model used for memory and knowledge retrieval.',
-    modelGroupMemory: 'Memory',
-    modelGroupMemoryHint:
-      'Configure models for Memory page chat, extraction, curation, and relevance filtering.',
+    modelGroupVectorHint: 'Configure the provider and model used for knowledge retrieval.',
     modelGroupAuxiliary: 'Other auxiliary models',
     modelGroupAuxiliaryHint:
       'Configure background tasks such as summarization, translation, Git copy, and handoff.',
@@ -2954,22 +2947,6 @@ export const enUSMessages = {
       gitCommitMessage: {
         label: 'Git commit subject',
         hint: 'Generates a one-line commit message from Git status and diff.',
-      },
-      memoryPageChat: {
-        label: 'Memory page chat',
-        hint: 'Powers Q&A, retrieval, curation, and archive actions below the Memory graph.',
-      },
-      memoryChatDraft: {
-        label: 'Chat memory draft',
-        hint: 'Extracts automatic memory drafts from QA turns or multi-turn windows.',
-      },
-      memoryCuration: {
-        label: 'Memory curation',
-        hint: 'Cleans manual or feedback input into bounded long-term memories.',
-      },
-      memoryRelevance: {
-        label: 'Memory relevance',
-        hint: 'Selects which candidate memories should be injected into the current turn.',
       },
       subAgentGuidanceRelay: {
         label: 'Sub-agent guidance relay',
@@ -2984,14 +2961,6 @@ export const enUSMessages = {
         hint: 'Inline code completion in the workbench editor. Configure it under Editor settings.',
       },
     },
-    embeddingRebuildLabel: 'Rebuild vector index',
-    embeddingRebuildHint:
-      'After switching the embedding model, manually rebuild the vector index for memories and knowledge.',
-    embeddingRebuildAction: 'Rebuild index',
-    embeddingRebuildRunning: 'Rebuilding…',
-    embeddingRebuildResult:
-      'Done: memories {memSucceeded} ok / {memFailed} failed, knowledge {knSucceeded} ok / {knFailed} failed',
-    embeddingRebuildError: 'Rebuild failed, check your embedding model config',
     systemPromptAppendLabel: 'Additional prompt',
     systemPromptAppendHint:
       'This text is appended after the built-in prompt for your long-term preferences or rules.',

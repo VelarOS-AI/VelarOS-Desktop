@@ -107,9 +107,7 @@ function reasonsForToolPage(input: {
   }
 
   if (!input.runtimeAvailable) {
-    reasons.push(
-      reason('runtime', 'unavailable', '工具注册存在，但当前运行态不可用。')
-    )
+    reasons.push(reason('runtime', 'unavailable', '工具注册存在，但当前运行态不可用。'))
   }
 
   if (input.visible) {
@@ -134,9 +132,7 @@ function reasonsForToolPage(input: {
 class ToolCapabilityRegistry {
   private readonly helper: ToolRegistryHelper
 
-  constructor(
-    promptFeaturePolicy: RuntimePromptFeaturePolicy = defaultRuntimePromptFeaturePolicy
-  ) {
+  constructor(promptFeaturePolicy: RuntimePromptFeaturePolicy = defaultRuntimePromptFeaturePolicy) {
     this.helper = new ToolRegistryHelper(promptFeaturePolicy)
   }
 
@@ -148,10 +144,7 @@ class ToolCapabilityRegistry {
     return this.helper.listAvailable(registry, ctx, options.allowList, options.scope ?? 'enabled')
   }
 
-  public listCategories<
-    TContext extends ToolRegistryContext,
-    TTool extends RegistryTool<TContext>,
-  >(
+  public listCategories<TContext extends ToolRegistryContext, TTool extends RegistryTool<TContext>>(
     registry: RegisteredToolMap<TTool>,
     ctx: TContext,
     options: ToolCapabilityRegistryListOptions = {}
@@ -185,6 +178,8 @@ class ToolCapabilityRegistry {
       const categoryEnabled = ctx.codingSession.hasToolCategoryAccess(entry.categoryId)
       const activeCategory = ctx.codingSession.hasActiveToolCategoryAccess(entry.categoryId)
       const runtimeAvailable = entry.tool.isAvailable ? entry.tool.isAvailable(ctx) : true
+      if (!runtimeAvailable && entry.tool.hideWhenUnavailable) continue
+
       const visible = visibleNames.has(name)
       const pluginBacked = isPluginBackedToolCategory(entry.categoryId)
       const availabilityInput: ToolDiscoveryToolAvailabilityInput = {

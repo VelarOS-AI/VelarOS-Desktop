@@ -126,22 +126,6 @@ export enum IpcChannel {
   Config_Get = 'config:get',
   Config_Set = 'config:set',
 
-  // Memory
-  Memory_Upsert = 'memory:upsert',
-  Memory_ApproveCandidate = 'memory:approve-candidate',
-  Memory_CreateFromChatQa = 'memory:create-from-chat-qa',
-  Memory_CreateFromChatQaBackground = 'memory:create-from-chat-qa-background',
-  Memory_BackgroundJobFinished = 'memory:background-job-finished',
-  Memory_DeleteAfterCheckpoint = 'memory:delete-after-checkpoint',
-  Memory_Get = 'memory:get',
-  Memory_List = 'memory:list',
-  Memory_Search = 'memory:search',
-  Memory_SetArchived = 'memory:set-archived',
-  Memory_Delete = 'memory:delete',
-  Memory_GetDiagnostics = 'memory:get-diagnostics',
-  Memory_Reindex = 'memory:reindex',
-  Memory_Optimize = 'memory:optimize',
-
   // Scheduler（定时任务）
   Scheduler_ListTasks = 'scheduler:list-tasks',
   Scheduler_GetTask = 'scheduler:get-task',
@@ -159,6 +143,10 @@ export enum IpcChannel {
   Knowledge_GetDiagnostics = 'knowledge:get-diagnostics',
   Knowledge_Reindex = 'knowledge:reindex',
   Knowledge_SyncWorkspace = 'knowledge:sync-workspace',
+
+  // Memory Tree（第一版只开放设置治理，不开放记忆页面）
+  MemoryTree_GetDiagnostics = 'memory-tree:get-diagnostics',
+  MemoryTree_RunDreamNow = 'memory-tree:run-dream-now',
 
   // Tools
   Tool_GetOverview = 'tool:get-overview',

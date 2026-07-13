@@ -114,25 +114,15 @@ export function formatLocalDateInput(timestamp: number): string {
   return `${year}-${month}-${day}`
 }
 
-export function inferTokenUsageRangeMode(
+export function createTokenUsageCalendarSelection(
   startDateValue: string,
   endDateValue: string
-): TokenUsageRangeMode {
-  const start = parseLocalDateInput(startDateValue)
-  const end = parseLocalDateInput(endDateValue)
-  if (!start || !end) return 'custom'
-  if (start.getTime() === end.getTime()) return 'day'
-
-  const isCalendarWeek =
-    start.getDay() === 1 && end.getDay() === 0 && addLocalDays(start, 6).getTime() === end.getTime()
-  if (isCalendarWeek) return 'week'
-
-  const monthEnd = new Date(start.getFullYear(), start.getMonth() + 1, 0)
-  const isCalendarMonth =
-    start.getDate() === 1 &&
-    end.getTime() === monthEnd.getTime() &&
-    end.getMonth() === start.getMonth()
-  return isCalendarMonth ? 'month' : 'custom'
+): TokenUsageRangeSelection {
+  return {
+    mode: 'custom',
+    startDate: startDateValue,
+    endDate: endDateValue,
+  }
 }
 
 interface ResolvedTokenUsageRange {
@@ -182,9 +172,8 @@ function resolveRange(
       range = { start: anchor, end: endOfLocalDay(anchor), hourly: true }
       break
     case 'week': {
-      const daysSinceMonday = (anchor.getDay() + 6) % 7
-      const start = addLocalDays(anchor, -daysSinceMonday)
-      range = { start, end: endOfLocalDay(addLocalDays(start, 6)), hourly: false }
+      const start = addLocalDays(anchor, -6)
+      range = { start, end: endOfLocalDay(anchor), hourly: false }
       break
     }
     case 'month': {
@@ -272,7 +261,8 @@ function resolveRuntimeModel(
   context: Nullable<ChatTurnContextSnapshot>
 } {
   const sameTurnContexts = session.turnContexts.filter((context) => context.turn === usage.turn)
-  const candidateContexts = sameTurnContexts.isEmpty ? session.turnContexts : sameTurnContexts
+  const matchedByTurn = !sameTurnContexts.isEmpty
+  const candidateContexts = matchedByTurn ? sameTurnContexts : session.turnContexts
   let closestContext: Nullable<ChatTurnContextSnapshot> = null
   let closestDistance = Number.POSITIVE_INFINITY
 
@@ -284,7 +274,7 @@ function resolveRuntimeModel(
     closestDistance = distance
   }
 
-  if (closestDistance > RuntimeModelMatchWindowMs) closestContext = null
+  if (!matchedByTurn && closestDistance > RuntimeModelMatchWindowMs) closestContext = null
 
   const runtimeModel = closestContext?.roleRuntimeModel
   const provider = usage.provider ?? runtimeModel?.provider ?? session.selectedProvider
@@ -300,7 +290,7 @@ function resolveRuntimeModel(
 
   return {
     provider,
-    providerLabel: formatProviderLabel(providerFromModel || provider || 'unknown'),
+    providerLabel: formatProviderLabel(provider || providerFromModel || 'unknown'),
     model: model.trim() || 'auto',
     context: closestContext,
   }

@@ -1,5 +1,8 @@
 # AI 生成记忆模板规范 v1
 
+> 状态：待删除的历史字段规范，仅用于理解当前旧代码；新的系统重构不得把本文当作目标架构，也不需要兼容本文的数据格式。
+> 目标架构以 [VelarOS 记忆树产品愿景与重构架构](./memory-tree-product-architecture.md) 为准。当前代码的 `MemoryKinds` 是 `fact / preference / feedback / reference / procedure`，scope 与 type 正交；本文早期使用的 `session / task / project / user` kind 仅保留为历史设计记录，后续实现不得复活。
+
 ## 背景结论
 
 当前项目已经具备记忆基础能力：`MemoryRecord`、`MemoryKinds`、SQLite/LanceDB 索引、QA 自动沉淀、模型清洗、自动合并、归档与 `memoryPromotion` 沉淀状态。

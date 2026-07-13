@@ -1,4 +1,3 @@
-import { MemoryMetadata } from './metadata'
 import { MemoryText } from './text'
 import { CodingMemoryToolFlow } from './tool-flow'
 import type {
@@ -11,7 +10,6 @@ import type {
 class CodingMemoryContext {
   constructor(
     private readonly textHelper = new MemoryText(),
-    private readonly metadataHelper = new MemoryMetadata(textHelper),
     private readonly toolFlowHelper = new CodingMemoryToolFlow(),
   ) {}
 
@@ -20,16 +18,10 @@ class CodingMemoryContext {
   public buildCodingRecallContext(options: BuildCodingRecallContextOptions): Nullable<string> {
     const sections: string[] = []
     const userTask = this.textHelper.extractLatestUserText(options.initialMessages)
-    const projectMemory = (toNullable(options.projectMemory))
-    const taskMemory = (toNullable(options.taskMemory))
-    const recentSessions = (options.recentSessions ?? []).slice(0, 3)
     const currentPaths = (options.currentPaths ?? []).slice(0, 6)
     const taskPathHints = (options.taskPathHints ?? []).slice(0, 6)
     const structuralPaths = (options.structuralPaths ?? []).slice(0, 6)
     const symbolHints = (options.symbolHints ?? []).slice(0, 6)
-    const projectProfile = this.metadataHelper.buildRecallProfile(projectMemory, recentSessions)
-    const taskProfile = this.metadataHelper.buildRecallProfile(taskMemory, recentSessions)
-
     if (!currentPaths.isEmpty || !taskPathHints.isEmpty) {
       sections.push([
         '当前信号',
@@ -46,29 +38,6 @@ class CodingMemoryContext {
       ].filter((line): line is string => !!line).join('\n'))
     }
 
-    if (projectMemory) {
-      sections.push([
-        '项目记忆',
-        `- ${projectMemory.title}: ${projectMemory.summary}`,
-        ...this.metadataHelper.buildProfileLines(projectProfile),
-      ].join('\n'))
-    }
-
-    if (taskMemory) {
-      sections.push([
-        '任务记忆',
-        `- ${taskMemory.title}: ${taskMemory.summary}`,
-        ...this.metadataHelper.buildProfileLines(taskProfile),
-      ].join('\n'))
-    }
-
-    if (!recentSessions.isEmpty) {
-      sections.push([
-        '相关已验证会话',
-        ...recentSessions.map((memory) => `- ${memory.title}: ${memory.summary}`),
-      ].join('\n'))
-    }
-
     if (sections.isEmpty) return null
 
     const header = userTask
@@ -77,7 +46,7 @@ class CodingMemoryContext {
 
     return [
       header,
-      '把召回记忆视作有帮助的先验上下文，在依赖它之前先与当前工作区重新确认。',
+      '这些信号只用于定位，在依赖它们之前先与当前工作区重新确认。',
       ...sections,
     ].join('\n\n')
   }
@@ -192,40 +161,29 @@ class CodingMemoryContext {
   private createCodingStrategySnapshot(
     options: BuildCodingStrategyContextOptions,
   ): Nullable<CodingStrategySnapshot> {
-    const recentSessions = options.recentSessions ?? []
-    const projectProfile = this.metadataHelper.buildRecallProfile((toNullable(options.projectMemory)), recentSessions)
-    const taskProfile = this.metadataHelper.buildRecallProfile((toNullable(options.taskMemory)), recentSessions)
     const pathSignals: string[] = [
       ...(options.currentPaths ?? []),
       ...(options.taskPathHints ?? []),
       ...(options.structuralPaths ?? []),
     ]
-    const focusPaths = this.metadataHelper.mergeStringValues(
-      pathSignals,
-      this.metadataHelper.mergeStringValues(taskProfile.focusPaths, projectProfile.focusPaths, 8),
-      8,
-    ).slice(0, 6)
+    const focusPaths = mergeStringValues([], pathSignals, 8).slice(0, 6)
     const incomingSymbols = (options.symbolHints ?? []).slice(0, 5)
-    const hintedSymbols = this.metadataHelper.mergeStringValues(
-      incomingSymbols,
-      this.metadataHelper.mergeStringValues(taskProfile.symbolHints, projectProfile.symbolHints, 6),
-      6,
-    ).slice(0, 5)
-    const validationCommands = this.metadataHelper.mergeStringValues(
+    const hintedSymbols = mergeStringValues([], incomingSymbols, 6).slice(0, 5)
+    const validationCommands = mergeStringValues(
+      [],
       options.verificationPlan?.suggestions.map((suggestion) => suggestion.command) ?? [],
-      this.metadataHelper.mergeStringValues(taskProfile.verificationCommands, projectProfile.verificationCommands, 6),
-      6,
+      6
     ).slice(0, 4)
     const structuralPaths = (options.structuralPaths ?? []).slice(0, 5)
-    const suggestedToolFlow = this.metadataHelper.mergeStringValues(
+    const suggestedToolFlow = mergeStringValues(
+      [],
       this.toolFlowHelper.buildSuggestedToolFlow(
         focusPaths,
         hintedSymbols,
         structuralPaths,
         validationCommands,
       ),
-      this.metadataHelper.mergeStringValues(taskProfile.preferredToolFlow, projectProfile.preferredToolFlow, 6),
-      6,
+      6
     )
     const verificationNote = (toNullable(options.verificationPlan?.notes?.[0]))
 
@@ -247,6 +205,12 @@ class CodingMemoryContext {
       verificationNote,
     }
   }
+}
+
+function mergeStringValues(existing: string[], next: string[], limit: number): string[] {
+  return [...next, ...existing.filter((value) => !next.includes(value))]
+    .filter((value, index, values) => value && values.indexOf(value) === index)
+    .slice(0, limit)
 }
 
 export { CodingMemoryContext }

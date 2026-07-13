@@ -5,6 +5,7 @@ import {
   ChartLineUpIcon,
   ChatCircleTextIcon,
   GearSixIcon,
+  SealCheckIcon,
   SignInIcon,
   SignOutIcon,
   TicketIcon,
@@ -19,7 +20,7 @@ import { useCloudAccount } from '@/runtime/account/CloudAccountContext'
 
 import { CloudSignInDialog } from './CloudSignInDialog'
 import { FeedbackDialog } from './FeedbackDialog'
-import { RedeemInviteDialog } from './RedeemInviteDialog'
+import { RedeemCodeDialog } from './RedeemCodeDialog'
 
 import styles from '@/styles/components/shell/SidebarAccountMenu.module.css'
 
@@ -38,8 +39,9 @@ export function SidebarAccountMenu({
   const { state, signOut } = useCloudAccount()
   const [open, setOpen] = useState(false)
   const [feedbackOpen, setFeedbackOpen] = useState(false)
-  const [redeemInviteOpen, setRedeemInviteOpen] = useState(false)
+  const [redeemCodeOpen, setRedeemCodeOpen] = useState(false)
   const [signInOpen, setSignInOpen] = useState(false)
+  const [openSupportAfterSignIn, setOpenSupportAfterSignIn] = useState(false)
   const snapshot = state.status === 'ready' ? state.snapshot : null
   const displayName = snapshot?.account.displayName ?? t('account.signedOutLabel')
   const secondaryLabel = snapshot?.account.email ?? t('account.connectingHint')
@@ -79,7 +81,15 @@ export function SidebarAccountMenu({
             {snapshot ? snapshot.account.initials : <UserCircleIcon size={18} />}
           </span>
           <div className={styles.profileText}>
-            <strong>{displayName}</strong>
+            <div className={styles.profileName}>
+              <strong>{displayName}</strong>
+              {snapshot?.account.official && (
+                <span className={styles.officialBadge}>
+                  <SealCheckIcon size={12} weight="fill" />
+                  {t('account.officialAccount')}
+                </span>
+              )}
+            </div>
             <span>{secondaryLabel}</span>
           </div>
         </div>
@@ -92,6 +102,7 @@ export function SidebarAccountMenu({
               type="button"
               onClick={() => {
                 setOpen(false)
+                setOpenSupportAfterSignIn(false)
                 setSignInOpen(true)
               }}
             >
@@ -104,11 +115,11 @@ export function SidebarAccountMenu({
               type="button"
               onClick={() => {
                 setOpen(false)
-                setRedeemInviteOpen(true)
+                setRedeemCodeOpen(true)
               }}
             >
               <TicketIcon size={17} />
-              <span>{t('account.menuRedeemInvite')}</span>
+              <span>{t('account.menuRedeemCode')}</span>
             </button>
           )}
           <button
@@ -143,18 +154,21 @@ export function SidebarAccountMenu({
             <ArchiveIcon size={17} />
             <span>{t('account.menuArchive')}</span>
           </button>
-          {!!snapshot && (
-            <button
-              type="button"
-              onClick={() => {
-                setOpen(false)
+          <button
+            type="button"
+            onClick={() => {
+              setOpen(false)
+              if (snapshot) {
                 setFeedbackOpen(true)
-              }}
-            >
-              <ChatCircleTextIcon size={17} />
-              <span>{t('account.menuFeedback')}</span>
-            </button>
-          )}
+                return
+              }
+              setOpenSupportAfterSignIn(true)
+              setSignInOpen(true)
+            }}
+          >
+            <ChatCircleTextIcon size={17} />
+            <span>{t('account.menuFeedback')}</span>
+          </button>
           {!!snapshot && (
             <button
               type="button"
@@ -171,8 +185,18 @@ export function SidebarAccountMenu({
         </nav>
       </AnchoredPopover>
       <FeedbackDialog open={feedbackOpen} onOpenChange={setFeedbackOpen} />
-      <RedeemInviteDialog open={redeemInviteOpen} onOpenChange={setRedeemInviteOpen} />
-      <CloudSignInDialog open={signInOpen} onOpenChange={setSignInOpen} />
+      <RedeemCodeDialog open={redeemCodeOpen} onOpenChange={setRedeemCodeOpen} />
+      <CloudSignInDialog
+        open={signInOpen}
+        onOpenChange={(nextOpen) => {
+          setSignInOpen(nextOpen)
+          if (!nextOpen) setOpenSupportAfterSignIn(false)
+        }}
+        onSignedIn={() => {
+          if (!openSupportAfterSignIn) return
+          setFeedbackOpen(true)
+        }}
+      />
     </div>
   )
 }

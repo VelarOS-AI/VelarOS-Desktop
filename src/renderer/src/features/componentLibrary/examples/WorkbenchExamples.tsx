@@ -55,6 +55,7 @@ export function WorkbenchChromeExample(): ReactElement {
           isIndexingProject={false}
           projectAiIndexStatus={null}
           projectAiIndexSkipped={false}
+          codeGraphAvailable={false}
         />
       </Stack>
     </div>

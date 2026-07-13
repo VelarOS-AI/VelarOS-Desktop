@@ -19,7 +19,7 @@ export default defineComponentLibraryEntry({
     domain: 'Main window',
     source: '@velaros/ui (CopyButton, DeleteOutlineIconButton)',
     usage:
-      'Button: text or icon+text actions in settings dialogs (MemoryEditDialog / MemoryDeleteDialog), destructive confirms, and TopBar secondary actions. IconButton: icon-only anchors in Memory / Skills section search popovers and SettingsSection titleAddon rows (ghost + icon-sm with panel module classes). CopyButton + DeleteOutlineIconButton: clipboard and destructive icon affordances (MemoryBatchActionDock).',
+      'Button: text or icon+text actions in settings dialogs, destructive confirms, and TopBar secondary actions. IconButton: icon-only anchors in section search popovers and SettingsSection titleAddon rows. CopyButton + DeleteOutlineIconButton: clipboard and destructive icon affordances.',
     avoid:
       'Do not use Button for icon-only targets; do not put visible copy inside IconButton. Keep dialog footers on size="sm" to match Velar settings density.',
     recommendations: buttonAndIconRecommendations,

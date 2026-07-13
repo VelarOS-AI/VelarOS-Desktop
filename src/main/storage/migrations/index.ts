@@ -6,6 +6,7 @@ import { ScheduledTasksMigration } from './Migration005ScheduledTasks'
 import { ScheduledTaskExecutionMetadataMigration } from './Migration006ScheduledTaskExecutionMetadata'
 import { ScheduledTaskModesMigration } from './Migration007ScheduledTaskModes'
 import { ScheduledTaskAttachmentsMigration } from './Migration008ScheduledTaskAttachments'
+import { MemoryTreeFoundationMigration } from './Migration009MemoryTreeFoundation'
 import type { StorageMigration } from './MigrationTypes'
 
 /**
@@ -26,4 +27,5 @@ export const StorageMigrations: StorageMigration[] = [
   ScheduledTaskExecutionMetadataMigration,
   ScheduledTaskModesMigration,
   ScheduledTaskAttachmentsMigration,
+  MemoryTreeFoundationMigration,
 ]

@@ -68,7 +68,6 @@ import { useChatContextCompaction } from './useChatContextCompaction'
 import { useChatDiskHydrateEffect } from './useChatDiskHydrate'
 import { useChatGatewayBridges } from './useChatGatewayBridges'
 import { useChatHandoffSuggestion } from './useChatHandoffSuggestion'
-import { useChatMemoryBridge } from './useChatMemoryBridge'
 import {
   selectQueuedSubmissionsForSession,
   useChatQueuedSubmissionDrainEffect,
@@ -107,7 +106,6 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
   const { compactSessionContext, restoreContextView } = useChatContextCompaction({
     ensureSessionWorkspacePayloadsHydrated,
   })
-  const { appendMemorySaveCard } = useChatMemoryBridge()
 
   const {
     syncFallbackRuntimeModel,
@@ -293,11 +291,9 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
       stopStreaming,
       translateThinkingBlock,
       rewindToMessage,
-      appendMemorySaveCard,
       dismissStickyDockItem,
       startNewChat: sessionActions.startNewChat,
       startNewFolder: sessionActions.startNewFolder,
-      openFolderMemory: sessionActions.openFolderMemory,
       clearActiveSessionSelection: sessionActions.clearActiveSessionSelection,
       ensureSessionKind: sessionActions.ensureSessionKind,
       selectSession: sessionActions.selectSession,
@@ -327,7 +323,6 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
       loadOlderMessages,
     }),
     [
-      appendMemorySaveCard,
       dismissStickyDockItem,
       isLoadingOlderMessages,
       loadOlderMessages,
@@ -358,7 +353,6 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
       sessionActions.setSessionPureChatMode,
       sessionActions.startNewChat,
       sessionActions.startNewFolder,
-      sessionActions.openFolderMemory,
       sessionActions.unarchiveSession,
       stopStreaming,
       translateThinkingBlock,

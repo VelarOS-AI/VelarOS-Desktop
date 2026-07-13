@@ -211,6 +211,8 @@ Agent 内核越复杂，越需要 trace、replay、scenario eval 和 regression 
 
 目标：让 memory 成为可被不同产品复用和扩展的上下文底座。
 
+桌面验证产品的权威目标形态见 [记忆树产品愿景与重构架构](./memory-tree-product-architecture.md)。Kernel 不写死树的视觉表现，但必须提供让这棵树可信生长的统一 Evidence / Concept / Episode / Claim / Relation / NutrientSignal / IdentityEpoch 模型与确定性 Tree Projection（产出版本化 TreeSnapshot / TreeDiff）。后续项目记忆、任务记忆、用户画像、兴趣与主动上下文都在这套根基上扩展，不再新增平行 memory schema。
+
 优先任务：
 
 - 引入 memory namespace
@@ -219,7 +221,9 @@ Agent 内核越复杂，越需要 trace、replay、scenario eval 和 regression 
 - 引入 retention policy
 - 引入 write policy 和 recall policy
 - 支持 product-defined schema extension
-- 支持 memory graph：user、project、task、session、entity、artifact
+- 支持统一意义模型：evidence、concept、episode、claim、relation、nutrient signal、identity epoch，以及确定性 tree projection（产出版本化 snapshot / diff）
+- 支持 user、project、task、goal、interest、procedure、entity、artifact 等可扩展 concept type
+- 支持稳定 identity、时间谱系、冲突覆盖、树投影与树路径召回
 - 明确 memory 与 knowledge 的边界
 
 完成标准：

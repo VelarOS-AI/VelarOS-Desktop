@@ -16,23 +16,16 @@ import {
 } from '@velaros/agent-runtime'
 import { type AgentMemoryHelper } from '@velaros/agent-runtime'
 import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
-import { AppError } from '@velaros/core/error'
 import type {
   ChatConfig,
   ChatPromptFeatureId,
-  MemoryRecord,
-  MemorySearchResult,
   PromptSegmentTrace,
   RecalledMemoryTrace,
   RunProfileId,
   SkippedPromptSegmentTrace,
   SystemConfig,
 } from '@velaros/core/types'
-import {
-  buildMemoryOverviewSection,
-  type KnowledgeContext,
-  MemoryOverviewKinds,
-} from '@velaros/memory'
+import { type KnowledgeContext } from '@velaros/memory'
 
 import type { ToolContext } from '../../tools/ToolTypes'
 import type { WorkspaceAgentSignalsCoordinator } from '../../workspace/domain/signals'
@@ -43,11 +36,6 @@ import { DesktopPromptFeaturePolicy } from '../PromptFeaturePolicy'
 import type { CodingContextSignals } from './ToolContext'
 import { type ToolContextBuilder } from './ToolContext'
 import { type BuildTurnContextPayloadArgs, TurnPayload } from './TurnPayload'
-
-const runContextLog = Log.tag('RunContext')
-
-/** 常驻记忆总览每次最多拉取的记忆条数；再由构建器按行/字节双上限截断。 */
-const MemoryOverviewFetchLimit = 80
 
 interface BuildSystemPromptArgs {
   /** 聊天模型配置。 */
@@ -232,7 +220,7 @@ class RunContext {
       stableCutoff: built.stableCutoff,
       promptSegments: built.segments,
       skippedPromptSegments: built.skippedSegments,
-      recalledMemories: this.buildRecalledMemoryTraces(activeCodingSignals),
+      recalledMemories: [],
       devEnvironmentContext: runtimeState.devEnvironmentContext,
     }
   }
@@ -307,9 +295,6 @@ class RunContext {
       builder = builder.registerPromptSegment(segment)
     }
 
-    // 常驻记忆总览：user/feedback/reference 的紧凑索引，始终注入（非编码任务也需要）。
-    builder = await this.registerMemoryOverviewSegment(builder, toolContext)
-
     const codingContext = activeCodingSignals
       ? this.createCodingContext(messages, activeCodingSignals)
       : null
@@ -375,7 +360,7 @@ class RunContext {
       stableCutoff: built.stableCutoff,
       promptSegments: built.segments,
       skippedPromptSegments: built.skippedSegments,
-      recalledMemories: this.buildRecalledMemoryTraces(activeCodingSignals),
+      recalledMemories: [],
       devEnvironmentContext: runtimeState.devEnvironmentContext,
     }
   }
@@ -383,33 +368,6 @@ class RunContext {
   /** 构建本轮轮次上下文载荷。 */
   public buildTurnContextPayload(args: BuildTurnContextPayloadArgs) {
     return this.turnContextPayloadBuilder.build(args)
-  }
-
-  /**
-   * 注入常驻记忆总览段。
-   *
-   * 拉取 user/feedback/reference 记忆压成紧凑索引常驻 system prompt；失败只记日志并跳过，
-   * 绝不阻断提示词构建。
-   */
-  private async registerMemoryOverviewSegment(
-    builder: ContextBuilder,
-    toolContext: ToolContext
-  ): Promise<ContextBuilder> {
-    try {
-      const memories = await toolContext.memory.listMemories({
-        kinds: [...MemoryOverviewKinds],
-        limit: MemoryOverviewFetchLimit,
-      })
-      const section = buildMemoryOverviewSection(memories)
-      if (!section) return builder
-
-      return builder.registerPromptSegment(createMemoryPromptSegment('memory-overview', section))
-    } catch (error) {
-      runContextLog.debug('failed to build memory overview segment; skipping', {
-        error: AppError.getMessage(error),
-      })
-      return builder
-    }
   }
 
   /** 如果任务明显涉及代码但还没检查工作区，生成预检提醒。 */
@@ -483,52 +441,6 @@ class RunContext {
     }
   }
 
-  private buildRecalledMemoryTraces(
-    signals: LooseOptional<CodingContextSignals>
-  ): RecalledMemoryTrace[] {
-    if (!signals) return []
-
-    const records: RecalledMemoryTrace[] = []
-    const seen = new Set<string>()
-
-    const pushMemory = (
-      memory: Nullable<MemoryRecord>,
-      sourceRole: RecalledMemoryTrace['sourceRole']
-    ): void => {
-      if (!memory || seen.has(memory.id)) return
-
-      seen.add(memory.id)
-      records.push({
-        id: memory.id,
-        kind: memory.kind,
-        title: memory.title,
-        summary: memory.summary,
-        excerpt: this.buildMemoryTraceExcerpt(memory),
-        source: memory.source,
-        sourceRole,
-        tags: memory.tags.slice(0, 6),
-        updatedAt: memory.updatedAt,
-        ...this.buildMemoryTraceScore(memory),
-      })
-    }
-
-    pushMemory(signals.projectMemory, 'project')
-    pushMemory(signals.taskMemory, 'task')
-    signals.recentSessions.slice(0, 3).forEach((memory) => pushMemory(memory, 'session'))
-
-    return records
-  }
-
-  private buildMemoryTraceExcerpt(memory: MemoryRecord | MemorySearchResult): string {
-    const snippet = (memory as { snippet?: unknown }).snippet
-    const source = trimmedStringOrEmpty(snippet) || memory.summary.trim() || memory.content.trim()
-    return source.length > 240 ? `${source.slice(0, 240).trimEnd()}...` : source
-  }
-
-  private buildMemoryTraceScore(memory: MemoryRecord): Partial<Pick<RecalledMemoryTrace, 'score'>> {
-    const score = (memory as { score?: unknown }).score
-    return isNumber(score) ? { score } : {}
-  }
 }
 
 export { RunContext }

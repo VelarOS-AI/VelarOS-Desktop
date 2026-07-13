@@ -110,8 +110,6 @@ export interface SidebarSessionListActions {
   onStartNewFolder: () => string
   /** 在指定 folder 上新增一个工作区成员（系统/项目/浏览器）并切过去。 */
   onAddWorkspaceToFolder: (folderId: string, space: WorkspaceSpaceKind) => void
-  /** 打开该 folder 的记忆成员（每 folder 一个；不存在则创建并选中）。 */
-  onOpenFolderMemory: (folderId: string) => void
   onReorderFolders: (orderedFolderIds: readonly string[]) => void
   onMoveSession: (request: SidebarFolderMemberMoveRequest) => void
   onSetFolderPinned: (folderId: string, pinned: boolean) => void
@@ -175,9 +173,7 @@ export function getSidebarSessionDisplayTitle(
 }
 
 export function isSidebarSessionRenameAllowed(
-  session: Pick<ChatSessionListItem, 'workspaceSpace'> & Partial<Pick<ChatSessionListItem, 'kind'>>
+  session: Pick<ChatSessionListItem, 'workspaceSpace'>
 ): boolean {
-  if (session.kind === 'memory') return false
-
   return isWorkspaceSessionRenameAllowed({ space: session.workspaceSpace })
 }

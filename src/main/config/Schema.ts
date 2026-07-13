@@ -35,8 +35,8 @@ export const PersistedOpenRouterRoutingConfigSchema = z.object({
   useFreeModelsForDebug: z.boolean().default(false),
 })
 
-/** 记忆向量模型配置。 */
-export const PersistedMemoryEmbeddingConfigSchema = z.object({
+/** 知识库向量模型配置。 */
+export const PersistedKnowledgeEmbeddingConfigSchema = z.object({
   provider: z.string().trim().optional(),
   model: z.string().default(''),
 })
@@ -58,6 +58,7 @@ export const PersistedAdvancedRuntimeConfigSchema = z
   .object({
     // 退役档（如旧的 'tiny'）落到 undefined，等价回退 auto，不让历史配置卡住加载。
     runProfileOverride: z.enum(['auto', 'compact', 'balanced', 'expanded']).optional().catch(undefined),
+    /** 旧配置迁移入口；当前权威字段是 system.memory.enabled。 */
     autoMemoryEnabled: z.boolean().optional(),
     maxConcurrentSubAgents: z.number().int().min(1).max(16).optional(),
     workspaceSandboxEnabled: z.boolean().optional(),
@@ -66,6 +67,25 @@ export const PersistedAdvancedRuntimeConfigSchema = z
     permissionConfirmationMode: z.enum(['standard-open', 'never-ask', 'ask-every-time']).optional(),
     /** 旧版 boolean，仅用于 ConfigNormalizer 迁移历史持久化配置。 */
     cautiousPermissionMode: z.boolean().optional(),
+  })
+  .partial()
+
+/** 记忆树无界面第一版运行配置。 */
+export const PersistedMemoryConfigSchema = z
+  .object({
+    enabled: z.boolean().optional(),
+    backgroundGrowthEnabled: z.boolean().optional(),
+    allowBatteryGrowth: z.boolean().optional(),
+    automaticDeepRecallEnabled: z.boolean().optional(),
+    capture: z
+      .object({
+        chat: z.boolean().optional(),
+        workspace: z.boolean().optional(),
+        computerUse: z.boolean().optional(),
+        execution: z.boolean().optional(),
+      })
+      .partial()
+      .optional(),
   })
   .partial()
 
@@ -153,11 +173,12 @@ export const PersistedSystemConfigSchema = z.looseObject({
     .optional(),
   providerRuntimeConfigs: z.array(PersistedProviderRuntimeConfigSchema).optional(),
   openRouter: PersistedOpenRouterRoutingConfigSchema.optional(),
-  memoryEmbedding: PersistedMemoryEmbeddingConfigSchema.optional(),
+  knowledgeEmbedding: PersistedKnowledgeEmbeddingConfigSchema.optional(),
   contextSummarizer: PersistedContextSummarizerConfigSchema.optional(),
   auxiliaryModels: z.record(z.string(), PersistedAuxiliaryModelConfigSchema).optional(),
   browser: PersistedBrowserConfigSchema.optional(),
   appResourcePlugins: PersistedAppResourcePluginConfigSchema.optional(),
+  memory: PersistedMemoryConfigSchema.optional(),
   advancedRuntime: PersistedAdvancedRuntimeConfigSchema.optional(),
 })
 

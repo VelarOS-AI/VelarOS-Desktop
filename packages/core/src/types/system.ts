@@ -66,10 +66,6 @@ export type AuxiliaryModelProviderTarget = 'chat-config' | ChatProviderId
 export type AuxiliaryModelTaskId =
   | 'thinkingTranslation'
   | 'gitCommitMessage'
-  | 'memoryPageChat'
-  | 'memoryChatDraft'
-  | 'memoryCuration'
-  | 'memoryRelevance'
   | 'subAgentGuidanceRelay'
   | 'sessionHandoffBrief'
   | 'editorTabCompletion'
@@ -166,7 +162,7 @@ export interface ModelRequestOptions {
   requestPolicy?: ModelRequestPolicy
 }
 
-export interface MemoryEmbeddingConfig {
+export interface KnowledgeEmbeddingConfig {
   provider: EmbeddingProviderTarget
   model: string
 }
@@ -304,7 +300,6 @@ export interface SystemAppResourcePluginConfig {
 
 export interface SystemAdvancedRuntimeConfig {
   runProfileOverride: RunProfileSelectionId
-  autoMemoryEnabled: boolean
   /** 单次执行内子智能体最大并发数（1-16）；缺省 4。 */
   maxConcurrentSubAgents: number
   workspaceSandboxEnabled: boolean
@@ -313,6 +308,52 @@ export interface SystemAdvancedRuntimeConfig {
   /** Electron/OS 通知授权状态；只有 granted 时才允许开启系统通知。 */
   systemNotificationsPermissionStatus: SystemNotificationPermissionStatus
   permissionConfirmationMode: PermissionConfirmationMode
+}
+
+/** 记忆树第一版的运行配置；可视化后置，但采集、整理和召回链路由此统一治理。 */
+export interface SystemMemoryCaptureConfig {
+  chat: boolean
+  workspace: boolean
+  computerUse: boolean
+  execution: boolean
+}
+
+export interface SystemMemoryConfig {
+  /** 自动记忆总开关。关闭后停止采集新 Evidence，已有记忆仍可手动召回。 */
+  enabled: boolean
+  /** 是否允许即时及空闲 MemoryDream 自动整理；手动“现在整理”不受影响。 */
+  backgroundGrowthEnabled: boolean
+  /** 空闲整理是否允许在电池供电时运行。 */
+  allowBatteryGrowth: boolean
+  /** 普通自动召回无结果时是否自动尝试深层记忆。 */
+  automaticDeepRecallEnabled: boolean
+  capture: SystemMemoryCaptureConfig
+}
+
+/** Settings IPC 使用的只读记忆树诊断快照。 */
+export interface MemoryTreeDiagnosticsSnapshot {
+  evidenceCount: number
+  conceptCount: number
+  episodeCount: number
+  claimCount: number
+  relationCount: number
+  treeNodeCount: number
+  dreamRunCount: number
+  ingestFrontier: number
+  dreamFrontier: number
+  treeVersion: number
+  pendingEvidenceCount: number
+  stalledDreamRunCount: number
+}
+
+export interface MemoryTreeDreamRunSummary {
+  runId: string
+  state: 'committed' | 'skipped' | 'failed' | 'cancelled'
+  candidateCount: number
+  acceptedCount: number
+  rejectedCount: number
+  treeVersionBefore: number
+  treeVersionAfter: number
 }
 
 export interface SystemConfig {
@@ -327,11 +368,12 @@ export interface SystemConfig {
   prompt: SystemPromptConfig
   providerRuntimeConfigs: AgentProviderRuntimeConfig[]
   openRouter: OpenRouterRoutingConfig
-  memoryEmbedding: MemoryEmbeddingConfig
+  knowledgeEmbedding: KnowledgeEmbeddingConfig
   contextSummarizer: ContextSummarizerConfig
   auxiliaryModels: AuxiliaryModelConfigs
   browser: SystemBrowserConfig
   appResourcePlugins: SystemAppResourcePluginConfig
+  memory: SystemMemoryConfig
   advancedRuntime: SystemAdvancedRuntimeConfig
 }
 

@@ -15,10 +15,7 @@ export function extractRollbackChangeIds(messages: readonly ChatMessage[]): stri
     const descriptors = extractMessageFileChangeDescriptors(message)
     for (let descriptorIndex = descriptors.length - 1; descriptorIndex >= 0; descriptorIndex -= 1) {
       const descriptor = descriptors[descriptorIndex]
-      if (!descriptor) continue
-      if (seen.has(descriptor.changeId)) {
-        continue
-      }
+      if (!descriptor || seen.has(descriptor.changeId)) continue
 
       seen.add(descriptor.changeId)
       changeIds.push(descriptor.changeId)
@@ -37,16 +34,4 @@ export async function rollbackRemovedMessageFileChanges(
   for (const changeId of rollbackChangeIds) {
     Result.unwrap(await rendererIpc.workspace.rollbackFileChange(sessionId, changeId))
   }
-}
-
-export async function deleteMemoriesAfterCheckpoint(
-  sessionId: string,
-  cutoffTimestamp: number
-): Promise<void> {
-  Result.unwrap(
-    await rendererIpc.chat.deleteMemoriesAfterCheckpoint({
-      sessionId,
-      cutoffTimestamp,
-    })
-  )
 }

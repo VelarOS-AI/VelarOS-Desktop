@@ -23,7 +23,6 @@ version: 1.0.0
 - PDF 转换和编辑：convert_word_to_pdf、convert_pdf_to_word、edit_pdf_document。
 - LaTeX PDF：create_latex_pdf。
 - 预览检查：preview_office_document（解析 docx/pptx/xlsx 输出 HTML 预览，用于检查结构/标题/表格/幻灯片，不是像素级渲染器）。
-- 文档转 Markdown：convert_document_to_markdown。
 
 ## 工作规则
 

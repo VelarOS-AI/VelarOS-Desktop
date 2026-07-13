@@ -20,6 +20,10 @@ import { restoreFoldersFromRegistry } from '../../../state/session/chatSessionSt
 
 import { mergeDiskSessionsPreservingInMemory } from './chatDiskHydrateMerge.pure'
 
+function markChatStartup(name: string): void {
+  globalThis.performance?.mark(`velaros:${name}`)
+}
+
 function isGlobalRestorableFolder(folder: ChatFolder): boolean {
   return !folder.surfaceScope && !isPresent(folder.archivedAt)
 }
@@ -104,8 +108,10 @@ export function useChatDiskHydrateEffect(defaultRunStrategy: ThinkingDepth): boo
     const generation = startDiskSessionHydrate()
 
     void (async (): Promise<void> => {
+      markChatStartup('chat-disk-hydrate:started')
       // folder 注册表是 folder 元数据唯一落盘真值；缺失时 restore 内部回退成员分组兜底。
       const registry = await loadFolderRegistryFromDisk()
+      markChatStartup('chat-folder-registry:loaded')
       const startupState = await loadStartupSessionFromDisk(defaultRunStrategy)
       if (!isDiskSessionHydrateGenerationActive(generation)) return
 
@@ -123,6 +129,7 @@ export function useChatDiskHydrateEffect(defaultRunStrategy: ThinkingDepth): boo
             registry,
           })
         })
+        markChatStartup('chat-startup-session:committed-to-store')
       }
 
       const diskState = await loadAllSessionsFromDisk(defaultRunStrategy)
@@ -155,6 +162,7 @@ export function useChatDiskHydrateEffect(defaultRunStrategy: ThinkingDepth): boo
           registry,
         })
       })
+      markChatStartup('chat-all-sessions:committed-to-store')
     })()
       .catch((error) => {
         Log.tag('chat-persistence').error('useChatDiskHydrateEffect failed', { error })

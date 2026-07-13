@@ -1,15 +1,16 @@
 import { app } from 'electron'
 
-import { MainComposition } from './Composition'
-import { MainProcessEnvironment } from './ProcessEnvironment'
-import { MainProcessLifecycle } from './ProcessLifecycle'
-import { MainServices } from './Services'
-import { MainWindowManager } from './WindowManager'
 import { env } from '../EnvSchema'
 import {
   ChatStorageMigrationCoordinator,
   parseStorageMigrationTrustedKeys,
 } from '../storage/migrations/ChatStorageMigrationCoordinator'
+
+import { MainComposition } from './Composition'
+import { MainProcessEnvironment } from './ProcessEnvironment'
+import { MainProcessLifecycle } from './ProcessLifecycle'
+import { MainServices } from './Services'
+import { MainWindowManager } from './WindowManager'
 
 const APP_DISPLAY_NAME = 'VelarOS Desktop'
 

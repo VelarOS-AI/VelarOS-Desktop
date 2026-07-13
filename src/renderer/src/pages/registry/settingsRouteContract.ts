@@ -20,6 +20,10 @@ export const SettingsTabRouteDefinitions = [
     labelKey: 'settings.tabModel',
   },
   {
+    value: 'memory',
+    labelKey: 'settings.tabMemory',
+  },
+  {
     value: 'skills',
     labelKey: 'settings.tabSkills',
   },

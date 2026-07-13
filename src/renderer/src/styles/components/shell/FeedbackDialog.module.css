@@ -53,8 +53,8 @@
   @apply px-1 text-[11px] leading-4 text-muted-foreground;
 }
 
-.ticket {
-  @apply flex items-center gap-1 rounded-full bg-primary/10 px-2 py-1 text-[11px] font-medium text-primary;
+.interactionCard {
+  @apply mt-1 w-full;
 }
 
 .thinking {

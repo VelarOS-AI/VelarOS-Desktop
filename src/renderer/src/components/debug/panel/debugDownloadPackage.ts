@@ -4,7 +4,6 @@ import type {
   AppLocale,
   ChatContextRetrievalIndexDiagnostics,
   ChatSessionContextView,
-  MemoryDiagnostics,
   StreamExecutionGraphPayload,
 } from '@velaros/core/types'
 
@@ -61,7 +60,6 @@ export interface StructuredDebugDownloadPackageInput {
     network: DebugNetworkEntry[]
     ipc: DebugIpcTapEvent[]
   }
-  memoryDiagnostics?: LooseOptional<MemoryDiagnostics>
   consoleEntries: RuntimeInspectionConsoleEntry[]
   logRecords: DebugLogPanelRecord[]
 }
@@ -226,7 +224,6 @@ export interface StructuredDebugDownloadPackage {
       ipcEventCount: number
       consoleEntryCount: number
       logRecordCount: number
-      hasMemoryDiagnostics: boolean
       workerThreadCount: number
       failedWorkerThreadCount: number
       runningWorkerThreadCount: number
@@ -260,7 +257,6 @@ export interface StructuredDebugDownloadPackage {
     ipc: unknown
     console: unknown
     logs: unknown
-    memory: unknown
   }
   redaction: {
     enabled: true
@@ -711,7 +707,6 @@ export function buildStructuredDebugDownloadPackage({
   retrievalIndexDiagnostics = null,
   activeContextGovernanceReport = null,
   debugTraces,
-  memoryDiagnostics = null,
   consoleEntries,
   logRecords,
 }: StructuredDebugDownloadPackageInput): StructuredDebugDownloadPackage {
@@ -772,7 +767,6 @@ export function buildStructuredDebugDownloadPackage({
         ipcEventCount: debugTraces.ipc.length,
         consoleEntryCount: consoleEntries.length,
         logRecordCount: logRecords.length,
-        hasMemoryDiagnostics: !!memoryDiagnostics,
         workerThreadCount: workerThreads.length,
         failedWorkerThreadCount: countWorkerThreadsByStatus(workerThreads, 'failed'),
         runningWorkerThreadCount: countWorkerThreadsByStatus(workerThreads, 'running'),
@@ -806,7 +800,6 @@ export function buildStructuredDebugDownloadPackage({
       ipc: redact(debugTraces.ipc),
       console: redact(consoleEntries),
       logs: redact(logRecords),
-      memory: redact(memoryDiagnostics),
     },
     redaction: {
       enabled: true,

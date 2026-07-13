@@ -75,6 +75,7 @@ export function StandaloneWorkbenchPagePresentation(): ReactElement {
     globalGitConfig,
     shellStyle,
     projectAiIndexSkipped,
+    codeGraphAvailable,
     macTitleInset,
     commandStatusLabel,
   } = chrome
@@ -360,59 +361,64 @@ export function StandaloneWorkbenchPagePresentation(): ReactElement {
           isIndexingProject={workbench.isIndexingProject}
           projectAiIndexStatus={workbench.projectAiIndexStatus}
           projectAiIndexSkipped={projectAiIndexSkipped}
+          codeGraphAvailable={codeGraphAvailable}
           onOpenProjectAiIndexDetails={() => setAiIndexDetailsOpen(true)}
         />
         {!!automation.state && (
           <WorkbenchAutomationShield state={automation.state} onExit={automation.exit} />
         )}
-        <ProjectAiIndexDetailsDialog
-          open={aiIndexDetailsOpen}
-          projectName={workbench.activeProject.name}
-          projectRoot={workbench.activeProject.rootPath}
-          status={workbench.projectAiIndexStatus}
-          skipped={projectAiIndexSkipped}
-          isStarting={workbench.isStartingProjectAiIndex}
-          onOpenChange={setAiIndexDetailsOpen}
-          onStartProjectAiIndex={startProjectAiIndex}
-        />
-        <CodeGraphDialog
-          open={codeGraphOpen}
-          onOpenChange={setCodeGraphOpen}
-          projectRoot={workbench.activeProject.rootPath}
-          projectName={workbench.activeProject.name}
-          currentFilePath={workbench.selectedFilePath}
-          onOpenFile={(path) => void editorNavigation.selectFile(path)}
-        />
-        <Dialog
-          open={aiIndexPromptOpen}
-          onOpenChange={(open) => {
-            if (!open) {
-              skipProjectAiIndex()
-              return
-            }
-            setAiIndexPromptOpen(open)
-          }}
-        >
-          <DialogContent className={styles.aiIndexPromptDialog}>
-            <DialogHeader>
-              <DialogTitle>{t('workbench.aiIndexPromptTitle')}</DialogTitle>
-              <DialogDescription>
-                {t('workbench.aiIndexPromptDescription', {
-                  project: workbench.activeProject.name,
-                })}
-              </DialogDescription>
-            </DialogHeader>
-            <div className={styles.aiIndexPromptBody}>
-              <p>{t('workbench.aiIndexPromptKnowledge')}</p>
-            </div>
-            <DialogFooter>
-              <Button variant="ghost" onClick={skipProjectAiIndex}>
-                {t('workbench.aiIndexPromptSkip')}
-              </Button>
-              <Button onClick={startProjectAiIndex}>{t('workbench.aiIndexPromptStart')}</Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
+        {codeGraphAvailable && (
+          <>
+            <ProjectAiIndexDetailsDialog
+              open={aiIndexDetailsOpen}
+              projectName={workbench.activeProject.name}
+              projectRoot={workbench.activeProject.rootPath}
+              status={workbench.projectAiIndexStatus}
+              skipped={projectAiIndexSkipped}
+              isStarting={workbench.isStartingProjectAiIndex}
+              onOpenChange={setAiIndexDetailsOpen}
+              onStartProjectAiIndex={startProjectAiIndex}
+            />
+            <CodeGraphDialog
+              open={codeGraphOpen}
+              onOpenChange={setCodeGraphOpen}
+              projectRoot={workbench.activeProject.rootPath}
+              projectName={workbench.activeProject.name}
+              currentFilePath={workbench.selectedFilePath}
+              onOpenFile={(path) => void editorNavigation.selectFile(path)}
+            />
+            <Dialog
+              open={aiIndexPromptOpen}
+              onOpenChange={(open) => {
+                if (!open) {
+                  skipProjectAiIndex()
+                  return
+                }
+                setAiIndexPromptOpen(open)
+              }}
+            >
+              <DialogContent className={styles.aiIndexPromptDialog}>
+                <DialogHeader>
+                  <DialogTitle>{t('workbench.aiIndexPromptTitle')}</DialogTitle>
+                  <DialogDescription>
+                    {t('workbench.aiIndexPromptDescription', {
+                      project: workbench.activeProject.name,
+                    })}
+                  </DialogDescription>
+                </DialogHeader>
+                <div className={styles.aiIndexPromptBody}>
+                  <p>{t('workbench.aiIndexPromptKnowledge')}</p>
+                </div>
+                <DialogFooter>
+                  <Button variant="ghost" onClick={skipProjectAiIndex}>
+                    {t('workbench.aiIndexPromptSkip')}
+                  </Button>
+                  <Button onClick={startProjectAiIndex}>{t('workbench.aiIndexPromptStart')}</Button>
+                </DialogFooter>
+              </DialogContent>
+            </Dialog>
+          </>
+        )}
         <WorkbenchSettingsDialog
           open={settingsOpen}
           preferences={workbenchPreferences.preferences}

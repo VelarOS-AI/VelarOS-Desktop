@@ -155,9 +155,7 @@ export function createWorkspaceRuntimePromptSegments(
       source: 'runtime',
       priority: PromptSegmentPriority.runtime + 9,
       when: () =>
-        snapshot.agentSurfaceId !== 'memory-manager' &&
-        !!snapshot.projectAiRulesPrompt &&
-        hasActiveProject(snapshot),
+        !!snapshot.projectAiRulesPrompt && hasActiveProject(snapshot),
       text: snapshot.projectAiRulesPrompt,
     }),
     createTextPromptSegment({

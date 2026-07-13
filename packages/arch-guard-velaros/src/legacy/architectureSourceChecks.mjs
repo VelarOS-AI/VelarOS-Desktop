@@ -673,10 +673,10 @@ function checkRendererChatBoundaries(file, source, imports, report) {
 
   if (
     file === RENDERER_CHAT_EXECUTION_ACTIONS_FILE &&
-    /\bwindow\.api\.(?:rollbackFileChange|deleteMemoriesAfterCheckpoint)\b/.test(source)
+    /\bwindow\.api\.rollbackFileChange\b/.test(source)
   ) {
     runtimeSection.add(
-      `${file}: rewind file-change and memory cleanup side effects must stay in chatExecutionRewindEffects.`
+      `${file}: rewind file-change side effects must stay in chatExecutionRewindEffects.`
     )
   }
 

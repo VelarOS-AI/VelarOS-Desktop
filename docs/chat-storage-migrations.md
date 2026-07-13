@@ -72,6 +72,17 @@ Electron ready
 
 转换器在 Worker 中通过 WASI preview1 运行，只提供 `/source` 和 `/destination` 两个预打开目录，不提供网络或其它 Desktop 宿主 API。Cloud 只下发公开转换器和迁移计划，聊天内容、附件与工具结果不上传。
 
+WASM 必须导出 WASI `_start`，并接受以下只读参数约定：
+
+```text
+--source=/source
+--destination=/destination
+--source-version=<精确源版本>
+--target-version=<精确目标版本>
+```
+
+转换器只能向 `/destination` 写入完整的新格式树，并在根部生成目标版本的 `storage-format.json`；不得原地修改 `/source`，也不得依赖进程环境变量。
+
 可信 Ed25519 SPKI 公钥通过 `VELAROS_STORAGE_MIGRATION_PUBLIC_KEYS_JSON` 固化到 Desktop 发布环境。私钥只能在离线产物签名环境中存在，不能部署到 Cloud。
 
 ## 失败、回滚与不可用会话

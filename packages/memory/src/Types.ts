@@ -17,15 +17,26 @@ import type {
   KnowledgeSearchResult,
   KnowledgeWorkspaceSyncOptions,
   KnowledgeWorkspaceSyncResult,
-  MemoryListOptions,
-  MemoryRecord,
-  MemorySearchOptions,
-  MemorySearchResult,
-  MemoryUpsertInput,
   SessionLineageContext,
   SystemOverview,
   ToolPermission,
 } from '@velaros/core/types'
+
+import type {
+  MemoryCaptureResult,
+  MemoryDreamRunOptions,
+  MemoryDreamRunResult,
+  MemoryEvidenceInput,
+  MemoryEvidenceEligibilityResult,
+  MemoryEvidenceEligibilityState,
+  MemoryForgetResult,
+  MemoryRecallItem,
+  MemoryRecallOptions,
+  MemorySourceEligibilityResult,
+  MemoryTreeDiagnostics,
+  MemoryTreeIntegrityReport,
+  MemoryTreeState,
+} from './memory-tree/Types'
 
 type SQLiteDatabase = InstanceType<typeof BetterSqlite3>
 
@@ -43,7 +54,7 @@ export interface MemoryConfigStore {
   isAnswerEmbeddingAllowed?: () => boolean
   readonly store: {
     readonly system: {
-      readonly memoryEmbedding: {
+      readonly knowledgeEmbedding: {
         readonly provider: EmbeddingProviderTarget
         readonly model: string
       }
@@ -119,11 +130,28 @@ export interface MemoryRuntimeProviders {
 }
 
 export interface MemoryApi {
-  upsertMemory: (input: MemoryUpsertInput) => Promise<MemoryRecord>
-  getMemory: (id: string) => Promise<MemoryRecord>
-  listMemories: (options?: MemoryListOptions) => Promise<MemoryRecord[]>
-  searchMemories: (query: string, options?: MemorySearchOptions) => Promise<MemorySearchResult[]>
-  setMemoryArchived: (id: string, archived: boolean) => Promise<MemoryRecord>
+  captureEvidence: (input: MemoryEvidenceInput) => Promise<MemoryCaptureResult> | MemoryCaptureResult
+  recall: (
+    query: string,
+    options?: MemoryRecallOptions
+  ) => Promise<MemoryRecallItem[]> | MemoryRecallItem[]
+  getClaim: (claimId: string) => Promise<Nullable<MemoryRecallItem>> | Nullable<MemoryRecallItem>
+  getTreeState: () => Promise<MemoryTreeState> | MemoryTreeState
+  getTreeStateAtVersion: (version: number) => Promise<MemoryTreeState> | MemoryTreeState
+  verifyTreeIntegrity: () => Promise<MemoryTreeIntegrityReport> | MemoryTreeIntegrityReport
+  getDiagnostics: () => Promise<MemoryTreeDiagnostics> | MemoryTreeDiagnostics
+  runDream: (
+    options: MemoryDreamRunOptions
+  ) => Promise<MemoryDreamRunResult> | MemoryDreamRunResult
+  forgetClaim: (claimId: string) => Promise<MemoryForgetResult> | MemoryForgetResult
+  setEvidenceEligibility: (
+    evidenceId: string,
+    state: MemoryEvidenceEligibilityState
+  ) => Promise<MemoryEvidenceEligibilityResult> | MemoryEvidenceEligibilityResult
+  setSessionEvidenceEligibility: (
+    sessionId: string,
+    state: MemoryEvidenceEligibilityState
+  ) => Promise<MemorySourceEligibilityResult> | MemorySourceEligibilityResult
 }
 
 export interface KnowledgeApi {

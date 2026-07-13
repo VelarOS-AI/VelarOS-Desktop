@@ -23,6 +23,7 @@ interface StatusBarProps {
   isIndexingProject: boolean
   projectAiIndexStatus: Nullable<WorkbenchProjectAiIndexStatus>
   projectAiIndexSkipped: boolean
+  codeGraphAvailable: boolean
   onOpenProjectAiIndexDetails?: () => void
 }
 
@@ -37,6 +38,7 @@ export function StatusBar({
   isIndexingProject,
   projectAiIndexStatus,
   projectAiIndexSkipped,
+  codeGraphAvailable,
   onOpenProjectAiIndexDetails,
 }: StatusBarProps): ReactElement {
   const { t } = useI18n()
@@ -93,7 +95,7 @@ export function StatusBar({
       <Text truncate tone="caption" className={styles.statusBarItem}>
         {commandStatusLabel}
       </Text>
-      {isIndexingProject && (
+      {codeGraphAvailable && isIndexingProject && (
         <span className={styles.statusIndexProgress} role="status" aria-live="polite">
           <Text truncate tone="caption">
             {t('workbench.contextIndexing')}
@@ -103,7 +105,7 @@ export function StatusBar({
           </span>
         </span>
       )}
-      {aiIndexLabel && onOpenProjectAiIndexDetails ? (
+      {codeGraphAvailable && aiIndexLabel && onOpenProjectAiIndexDetails ? (
         <button
           type="button"
           className={styles.statusBarItem}
@@ -115,6 +117,7 @@ export function StatusBar({
           </Text>
         </button>
       ) : (
+        codeGraphAvailable &&
         !!aiIndexLabel && (
           <Text
             truncate

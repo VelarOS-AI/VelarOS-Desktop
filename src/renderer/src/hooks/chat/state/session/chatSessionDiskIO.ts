@@ -25,6 +25,10 @@ interface RestoredStartupChatDiskState {
   sessionCount: number
 }
 
+function markChatStartup(name: string): void {
+  globalThis.performance?.mark(`velaros:${name}`)
+}
+
 export function saveSessionToDisk(session: ChatSession): void {
   void rendererIpc.chat.saveSessionState({
     sessionId: session.id,
@@ -59,7 +63,6 @@ export function serializeFolderRegistry(state: ChatState): ChatFolderRegistrySna
       updatedAt: folder.updatedAt,
       memberSessionIds: [...folder.memberSessionIds],
       activeMemberSessionId: folder.activeMemberSessionId,
-      lastChatMemberSessionId: folder.lastChatMemberSessionId,
     })),
     updatedAt: Date.now(),
   }
@@ -109,14 +112,19 @@ export async function loadStartupSessionFromDisk(
   _defaultRunStrategy = DefaultSystemConfig.thinkingDepth
 ): Promise<Nullable<RestoredStartupChatDiskState>> {
   try {
+    markChatStartup('chat-startup-session:request')
     const result = await rendererIpc.chat.loadStartupSessionState()
+    markChatStartup('chat-startup-session:response')
     if (!result.ok || !result.data.activeEntry) return null
 
     const session = restoreSessionDataFromDisk(result.data.activeEntry.data)
+    markChatStartup('chat-startup-session:restored')
     if (!session) return null
 
     const pendingReconciled = await reconcileSessionsPendingInteractionWithMain([session])
+    markChatStartup('chat-startup-session:pending-reconciled')
     const [reconciled] = await reconcileSessionsWorkspaceCrewWithMain(pendingReconciled)
+    markChatStartup('chat-startup-session:crew-reconciled')
     if (!reconciled) return null
 
     return {
@@ -134,7 +142,9 @@ export async function loadAllSessionsFromDisk(
   _defaultRunStrategy = DefaultSystemConfig.thinkingDepth
 ): Promise<Nullable<RestoredChatDiskState>> {
   try {
+    markChatStartup('chat-all-sessions:request')
     const result = await rendererIpc.chat.loadAllSessionStates()
+    markChatStartup('chat-all-sessions:response')
     if (!result.ok || result.data.isEmpty) return null
 
     const sessions = result.data.flatMap(({ data }) => {
@@ -148,6 +158,7 @@ export async function loadAllSessionsFromDisk(
     const pendingReconciled = await reconcileSessionsPendingInteractionWithMain(startupSessions)
     const reconciled = await reconcileSessionsWorkspaceCrewWithMain(pendingReconciled)
     const sorted = sortSessions(reconciled)
+    markChatStartup('chat-all-sessions:restored')
     return { sessions: sorted, activeSessionId: sorted[0].id }
   } catch (error) {
     Log.tag('chat-persistence').error('loadAllSessionsFromDisk failed', { error })

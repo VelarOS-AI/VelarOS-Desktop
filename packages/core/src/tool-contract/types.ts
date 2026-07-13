@@ -70,6 +70,8 @@ export interface ToolContractRuntimeSpec<
    * 被卸载后模型还得 recall_context 召回，自我抵消。声明在工具上、单一来源、易维护。
    */
   outputInline?: boolean
+  /** 运行依赖不存在时不进入工具发现目录。 */
+  hideWhenUnavailable?: boolean
   isAvailable?: (ctx: TContext) => boolean
   isConcurrencySafe?: (input: TInput) => boolean
   execute: ToolContractExecute<TInput, TContext, TResult>
@@ -101,6 +103,7 @@ export interface DefineToolRuntimeSpecInput<
   exposure?: ToolExposurePolicy
   /** 见 ToolContractRuntimeSpec.outputInline：输出禁止 page-out，始终内联。 */
   outputInline?: boolean
+  hideWhenUnavailable?: boolean
   isAvailable?: (ctx: TContext) => boolean
   isConcurrencySafe?: (input: TInput) => boolean
   execute: ToolContractExecute<TInput, TContext, TResult>
@@ -118,6 +121,7 @@ export interface DefineToolContractInput<
   permissions?: ToolPermission[]
   capabilities?: ToolCapabilitySchema
   exposure?: ToolExposurePolicy
+  hideWhenUnavailable?: boolean
   isAvailable?: (ctx: TContext) => boolean
   isConcurrencySafe?: (input: TInput) => boolean
   execute: (input: TInput, ctx: TContext) => Promise<unknown> | unknown
@@ -127,9 +131,9 @@ export interface ToolContractSpec<
   TInput extends Record<string, unknown> = Record<string, unknown>,
   TContext = unknown,
 > extends Omit<
-    DefineToolContractInput<TInput, TContext>,
-    'summary' | 'suitable' | 'forbidden' | 'protocol' | 'usage' | 'examples' | 'notes'
-  > {
+  DefineToolContractInput<TInput, TContext>,
+  'summary' | 'suitable' | 'forbidden' | 'protocol' | 'usage' | 'examples' | 'notes'
+> {
   descriptionSpec: ToolContractDescriptionSpec
   description: string
   examples: NonEmptyToolContractList<Record<string, unknown>>

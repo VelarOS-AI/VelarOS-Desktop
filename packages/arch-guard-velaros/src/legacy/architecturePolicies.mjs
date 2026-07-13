@@ -44,7 +44,6 @@ function buildSharedCoreDirectImportMap() {
     'constants/workspaceVisibility',
     'error',
     'logger',
-    'memory/memoryMetadataContract',
     'result',
     'types',
     'types/agent',
@@ -105,7 +104,6 @@ const APP_SHARED_IMPLEMENTATION_ALLOWLIST = new Set([
 
 const ALLOWED_NON_INDEX_REEXPORT_SHIMS = new Set([
   'packages/memory/src/knowledge/domain/Types.ts',
-  'packages/memory/src/memory/domain/QueryHelper.ts',
   'src/main/Ipc.ts',
   'src/main/bootstrap/Runtime.ts',
   'src/renderer/src/features/chat/hooks/useChatPageSurface.ts',

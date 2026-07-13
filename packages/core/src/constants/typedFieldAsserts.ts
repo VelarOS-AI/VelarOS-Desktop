@@ -6,8 +6,8 @@ import type { ReasoningLevel, ThinkingDepth } from '../types/team'
 
 import { WorkspaceSpaceKind, type WorkspaceSpaceKind as WorkspaceSpaceKindValue } from './workspaceSpaces'
 
-/** 磁盘 session kind：`chat` 普通会话，`memory` 记忆页图谱问答。 */
-export type StoredChatSessionKind = 'chat' | 'memory'
+/** 磁盘 session kind：前端只保留普通聊天会话。 */
+export type StoredChatSessionKind = 'chat'
 
 interface TypedEnumAsserts<T extends string> {
   values: readonly T[]
@@ -66,10 +66,7 @@ function reasoningLevelToThinkingDepth(level?: LooseOptional<ReasoningLevel>): T
   }
 }
 
-const StoredChatSessionKindValues = [
-  'chat',
-  'memory',
-] as const satisfies readonly StoredChatSessionKind[]
+const StoredChatSessionKindValues = ['chat'] as const satisfies readonly StoredChatSessionKind[]
 const storedChatSessionKindField = createTypedEnumAsserts(
   StoredChatSessionKindValues,
   'sessionKind'

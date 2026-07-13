@@ -2,7 +2,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import { AppError } from '@velaros/core/error'
 import { Result } from '@velaros/core/result'
-import type { WorkbenchIndexProjectResult, WorkbenchProjectAiIndexStatus } from '@velaros/core/types'
+import type {
+  WorkbenchIndexProjectResult,
+  WorkbenchProjectAiIndexStatus,
+} from '@velaros/core/types'
 
 import { useLatest, useMonotonicAsyncRequest } from '@hooks/generic'
 import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
@@ -22,15 +25,16 @@ function normalizeProjectRoot(root: LooseOptional<string>): Nullable<string> {
 
 interface UseWorkbenchProjectIndexControllerOptions {
   activeProject: Nullable<WorkbenchProject>
+  enabled: boolean
 }
 
 export function useWorkbenchProjectIndexController({
   activeProject,
+  enabled,
 }: UseWorkbenchProjectIndexControllerOptions) {
   const { messageLatest, tLatest } = useStableGlobalMessageTranslate()
-  const [projectIndexResult, setProjectIndexResult] = useState<Nullable<WorkbenchIndexProjectResult>>(
-    null
-  )
+  const [projectIndexResult, setProjectIndexResult] =
+    useState<Nullable<WorkbenchIndexProjectResult>>(null)
   const [projectAiIndexStatus, setProjectAiIndexStatus] =
     useState<Nullable<WorkbenchProjectAiIndexStatus>>(null)
   const [isIndexingProject, setIsIndexingProject] = useState(false)
@@ -67,9 +71,7 @@ export function useWorkbenchProjectIndexController({
 
       announced.add(notice.key)
       const notify =
-        notice.severity === 'error'
-          ? messageLatest.current.error
-          : messageLatest.current.warning
+        notice.severity === 'error' ? messageLatest.current.error : messageLatest.current.warning
       notify({
         title: tLatest.current(notice.titleKey as MessageKey),
         description: toOptional(notice.description),
@@ -87,6 +89,11 @@ export function useWorkbenchProjectIndexController({
   )
 
   const refreshProjectAiIndexStatus = useCallback(async (): Promise<void> => {
+    if (!enabled) {
+      setProjectAiIndexStatus(null)
+      return
+    }
+
     const owningProject = activeProjectRef.current
     if (!owningProject) {
       setProjectAiIndexStatus(null)
@@ -113,10 +120,10 @@ export function useWorkbenchProjectIndexController({
         setProjectAiIndexStatus(null)
       }
     }
-  }, [activeProjectRef, applyProjectAiIndexStatus])
+  }, [activeProjectRef, applyProjectAiIndexStatus, enabled])
 
   const refreshProjectIndex = useCallback(async (): Promise<void> => {
-    if (!activeProject) {
+    if (!enabled || !activeProject) {
       resetProjectIndex()
       return
     }
@@ -159,6 +166,7 @@ export function useWorkbenchProjectIndexController({
     activeProject?.rootPath,
     activeProjectRef,
     completeIfActive,
+    enabled,
     isActive,
     messageLatest,
     refreshProjectAiIndexStatus,
@@ -169,6 +177,8 @@ export function useWorkbenchProjectIndexController({
 
   const startProjectAiIndex = useCallback(
     async (force = true, forceCodeGraph = false): Promise<void> => {
+      if (!enabled) return
+
       const owningProject = activeProjectRef.current
       if (!owningProject) return
 
@@ -220,32 +230,40 @@ export function useWorkbenchProjectIndexController({
         }
       }
     },
-    [activeProjectRef, applyProjectAiIndexStatus, messageLatest, refreshProjectAiIndexStatus, tLatest]
+    [
+      activeProjectRef,
+      applyProjectAiIndexStatus,
+      enabled,
+      messageLatest,
+      refreshProjectAiIndexStatus,
+      tLatest,
+    ]
   )
 
   useEffect(() => {
-    if (!activeProject) {
+    if (!enabled || !activeProject) {
       resetProjectIndex()
       return
     }
 
     void refreshProjectIndex()
-  }, [activeProject?.id, refreshProjectIndex, resetProjectIndex])
+  }, [activeProject?.id, enabled, refreshProjectIndex, resetProjectIndex])
 
-  useEffect(
-    () =>
-      rendererIpc.workbench.onWorkbenchProjectAiIndexStatusChanged((event) => {
-        const currentProject = activeProjectRef.current
-        if (
-          !currentProject ||
-          normalizeProjectRoot(currentProject.rootPath) !==
-            normalizeProjectRoot(event.status.projectRoot)
-        ) return
+  useEffect(() => {
+    if (!enabled) return
 
-        applyProjectAiIndexStatus(event.status)
-      }),
-    [activeProjectRef, applyProjectAiIndexStatus]
-  )
+    return rendererIpc.workbench.onWorkbenchProjectAiIndexStatusChanged((event) => {
+      const currentProject = activeProjectRef.current
+      if (
+        !currentProject ||
+        normalizeProjectRoot(currentProject.rootPath) !==
+          normalizeProjectRoot(event.status.projectRoot)
+      )
+        return
+
+      applyProjectAiIndexStatus(event.status)
+    })
+  }, [activeProjectRef, applyProjectAiIndexStatus, enabled])
 
   return {
     projectIndexResult,

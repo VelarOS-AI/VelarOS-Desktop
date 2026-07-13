@@ -6,9 +6,13 @@ import type { AppResourcePluginCatalog, ToolOverview } from '@velaros/core/types
 import type { ToolCatalogCategory } from '@components/business/tool'
 import { useSystemConfig } from '@hooks/app/provider/AppConfigProvider'
 import { useResult } from '@hooks/app/useResult'
-import { type MessageKey, useI18n } from '@/i18n'
+import { useI18n } from '@/i18n'
 import { rendererIpc } from '@/ipc'
 
+import {
+  AllAppResourceToolNames,
+  buildAppResourceHiddenToolNames,
+} from './appResourceToolVisibility'
 import { buildToolCatalogCategories } from './toolSettingsViewModel'
 
 export interface UseToolSettingsReturn {
@@ -21,9 +25,9 @@ export function useToolSettings(): UseToolSettingsReturn {
   const { tools } = useSystemConfig()
   const { isEnabled: isToolEnabled, setEnabled: setToolEnabled } = tools
   const [overview, setOverview] = useState<Nullable<ToolOverview>>(null)
-  const [disabledToolMessageByName, setDisabledToolMessageByName] = useState<
-    ReadonlyMap<string, string>
-  >(new Map())
+  const [hiddenToolNames, setHiddenToolNames] = useState<ReadonlySet<string>>(
+    () => new Set(AllAppResourceToolNames)
+  )
   const { run, error } = useResult()
 
   useEffect(() => {
@@ -37,33 +41,42 @@ export function useToolSettings(): UseToolSettingsReturn {
 
   useEffect(() => {
     let mounted = true
+    const applyCatalog = (catalog: AppResourcePluginCatalog): void => {
+      if (!mounted) return
+      setHiddenToolNames(buildAppResourceHiddenToolNames(catalog))
+    }
 
     void rendererIpc.settings.listAppResourcePlugins().then((result) => {
       if (!mounted) return
 
       Result.match(result, {
         ok: (catalog) => {
-          setDisabledToolMessageByName(buildResourceDisabledToolMessages(catalog, t))
+          applyCatalog(catalog)
         },
         fail: () => {
-          setDisabledToolMessageByName(new Map())
+          setHiddenToolNames(new Set(AllAppResourceToolNames))
         },
       })
     })
 
+    const unsubscribe = rendererIpc.settings.onAppResourcePluginsChanged(applyCatalog)
+
     return () => {
       mounted = false
+      unsubscribe()
     }
-  }, [t])
+  }, [])
 
   const categories = overview?.categories ?? []
 
-  if (error) return {
+  if (error)
+    return {
       categories: [],
       stateMessage: error.message,
     }
 
-  if (!overview || !categories.length) return {
+  if (!overview || !categories.length)
+    return {
       categories: [],
       stateMessage: t('tools.noOverview'),
     }
@@ -75,33 +88,7 @@ export function useToolSettings(): UseToolSettingsReturn {
       t,
       isToolEnabled,
       setToolEnabled,
-      disabledToolMessageByName,
+      hiddenToolNames,
     }),
   }
-}
-
-type ResourceDisabledToolReasonKey =
-  | 'settings.pluginReasonCodeGraphResourceMissing'
-  | 'settings.pluginReasonMarkItDownResourceMissing'
-
-function buildResourceDisabledToolMessages(
-  catalog: AppResourcePluginCatalog,
-  t: (key: ResourceDisabledToolReasonKey & MessageKey) => string
-): ReadonlyMap<string, string> {
-  const messages = new Map<string, string>()
-  const codeGraph = catalog.plugins.find((plugin) => plugin.id === 'codegraph')
-  const markItDown = catalog.plugins.find((plugin) => plugin.id === 'markitdown')
-
-  if (codeGraph?.status !== 'available') {
-    messages.set('code_graph', t('settings.pluginReasonCodeGraphResourceMissing'))
-  }
-
-  if (markItDown?.status !== 'available') {
-    messages.set(
-      'convert_document_to_markdown',
-      t('settings.pluginReasonMarkItDownResourceMissing')
-    )
-  }
-
-  return messages
 }

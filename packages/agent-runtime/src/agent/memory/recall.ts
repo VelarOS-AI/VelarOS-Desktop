@@ -1,9 +1,6 @@
 import type { ModelMessage } from 'ai'
 
-import type { MemoryRecord } from '@velaros/core/types'
-
 import { CodingMemoryContext } from './context'
-import { MemoryMetadata } from './metadata'
 import { MemoryText } from './text'
 import { CodingMemoryToolFlow } from './tool-flow'
 import type {
@@ -29,11 +26,9 @@ import type {
 class AgentMemory {
   constructor(
     private readonly textHelper = new MemoryText(),
-    private readonly metadataHelper = new MemoryMetadata(textHelper),
     toolFlowHelper = new CodingMemoryToolFlow(),
     private readonly contextHelper = new CodingMemoryContext(
       textHelper,
-      metadataHelper,
       toolFlowHelper
     )
   ) {}
@@ -76,17 +71,6 @@ class AgentMemory {
     return this.contextHelper.buildFailedVerificationRecoveryReminder(options)
   }
 
-  public getProjectMemoryId(workspaceRoot: string): string {
-    return `project:${this.textHelper.hashKey(workspaceRoot)}`
-  }
-
-  public getTaskMemoryId(initialMessages: ModelMessage[], workspaceRoot: string): Nullable<string> {
-    const userTask = this.textHelper.extractLatestUserText(initialMessages)
-    if (!userTask) return null
-
-    return `task:${this.textHelper.hashKey(`${workspaceRoot}\n${this.textHelper.normalizeTaskKey(userTask)}`)}`
-  }
-
   public getTaskKey(task: string): string {
     return this.textHelper.getTaskKey(task)
   }
@@ -97,22 +81,6 @@ class AgentMemory {
 
   public getTaskSymbolHints(messages: ModelMessage[]): string[] {
     return this.textHelper.getTaskSymbolHints(messages)
-  }
-
-  public rankSessionMemories<TMemory extends MemoryRecord>(
-    memories: TMemory[],
-    taskPathHints: string[],
-    currentPaths: string[],
-    structuralPaths: string[] = [],
-    symbolHints: string[] = []
-  ): TMemory[] {
-    return this.metadataHelper.rankSessionMemories(
-      memories,
-      taskPathHints,
-      currentPaths,
-      structuralPaths,
-      symbolHints
-    )
   }
 
   public buildRecallQuery(messages: ModelMessage[], workspaceRoot: string): string {

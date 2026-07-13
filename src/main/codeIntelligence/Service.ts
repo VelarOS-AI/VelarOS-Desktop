@@ -32,11 +32,12 @@ class CodeIntelligenceService implements CodeIntelligenceHostApi {
 
   constructor(
     private readonly createProvider: () => CodeIntelligenceProvider,
-    private readonly config: CodeIntelligenceConfig = DefaultCodeIntelligenceConfig
+    private readonly config: CodeIntelligenceConfig = DefaultCodeIntelligenceConfig,
+    private readonly isProviderAvailable: () => boolean = () => true
   ) {}
 
   public get available(): boolean {
-    return this.config.provider === 'codegraph'
+    return this.config.provider === 'codegraph' && this.isProviderAvailable()
   }
 
   public isProjectEnabled(projectRoot: string): boolean {

@@ -8,7 +8,6 @@ import type { SettingsFocusTarget, SettingsTab } from './settingsRouteContract'
 export const PageIds = [
   'chat',
   'workbench',
-  'memory',
   'tasks',
   'archive',
   'usage',
@@ -19,7 +18,7 @@ export const PageIds = [
 export type PageId = (typeof PageIds)[number]
 export type PagePath = `/${string}`
 export type PageSessionKind = 'chat'
-export type PageRuntimeSessionKind = PageSessionKind | 'memory'
+export type PageRuntimeSessionKind = PageSessionKind
 export type PageDevGate = 'debugFeatures'
 
 export interface PageGateContext {

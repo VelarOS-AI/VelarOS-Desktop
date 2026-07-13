@@ -35,7 +35,9 @@ import {
 import type { ChatFolderSurfaceScope } from '@hooks/chat/runtime/models/chatTypes'
 import { consumePendingDisabledPromptFeatures } from '@hooks/chat/runtime/models/pendingDisabledPromptFeatures'
 import { useLatest, useMemoizedFn, useMonotonicAsyncRequest } from '@hooks/generic'
-import { useWorkbenchChatActionBridge } from '@/features/workbench'
+// PERF GUARD: 必须从 leaf 引入；@/features/workbench barrel 会把完整 Standalone Workbench、
+// editor 和全部 hooks 一起带进 Chat composer 的启动模块图。
+import { useWorkbenchChatActionBridge } from '@/features/workbench/hooks/useWorkbenchChatActionBridge'
 import {
   normalizeWorkbenchChatHandoffProjectRoot,
   type WorkbenchChatDraftHandoff,
@@ -254,12 +256,12 @@ export function useChatPageComposerDraftQueueSubmission({
   })
 
   const planModePreflight = usePlanModePreflight({
-    enabled: agentSurfaceId !== 'memory-manager',
+    enabled: true,
     locale,
     scopeKey: composerDraftScopeKey,
   })
   const goalModePreflight = useGoalModePreflight({
-    enabled: agentSurfaceId !== 'memory-manager',
+    enabled: true,
     locale,
     scopeKey: composerDraftScopeKey,
   })

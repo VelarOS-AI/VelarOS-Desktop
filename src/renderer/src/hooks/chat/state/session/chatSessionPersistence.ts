@@ -140,7 +140,6 @@ export function deriveFoldersFromSessions(
       updatedAt: session.updatedAt,
       memberSessionIds: [session.id],
       activeMemberSessionId: session.id,
-      lastChatMemberSessionId: session.kind === 'chat' ? session.id : '',
     })
   }
   return [...byId.values()]
@@ -190,7 +189,6 @@ export function restoreFoldersFromRegistry(
     updatedAt: entry.updatedAt,
     memberSessionIds: [...entry.memberSessionIds],
     activeMemberSessionId: entry.activeMemberSessionId,
-    lastChatMemberSessionId: entry.lastChatMemberSessionId ?? '',
   }))
   const sessionById = new Map(sessions.map((session) => [session.id, session]))
 
@@ -205,12 +203,6 @@ export function restoreFoldersFromRegistry(
         activeMemberSessionId: memberSessionIds.includes(folder.activeMemberSessionId)
           ? folder.activeMemberSessionId
           : memberSessionIds[0] ?? '',
-        lastChatMemberSessionId: memberSessionIds.some(
-          (memberId) =>
-            memberId === folder.lastChatMemberSessionId && sessionById.get(memberId)?.kind === 'chat'
-        )
-          ? folder.lastChatMemberSessionId
-          : memberSessionIds.find((memberId) => sessionById.get(memberId)?.kind === 'chat') ?? '',
       }
     })
 }
@@ -1491,15 +1483,6 @@ export function selectFolderMemberSession(state: ChatState, sessionId: string): 
   if (!session) return state
   const folder = state.folders.find((entry) => entry.id === session.folderId)
   if (!folder || isPresent(folder.archivedAt)) return state
-  const previousActiveSession = state.sessions.find(
-    (entry) => entry.id === folder.activeMemberSessionId
-  )
-  const lastChatMemberSessionId =
-    session.kind === 'chat'
-      ? session.id
-      : previousActiveSession?.kind === 'chat'
-        ? previousActiveSession.id
-        : folder.lastChatMemberSessionId
   return {
     ...state,
     ...getActiveFolderPatchForFolder(state, folder),
@@ -1508,7 +1491,6 @@ export function selectFolderMemberSession(state: ChatState, sessionId: string): 
         ? {
             ...folder,
             activeMemberSessionId: sessionId,
-            lastChatMemberSessionId,
             updatedAt: Date.now(),
           }
         : folder
@@ -1516,7 +1498,7 @@ export function selectFolderMemberSession(state: ChatState, sessionId: string): 
   }
 }
 
-/** 找到 folder 内应恢复的指定类型成员；普通对话优先使用进入记忆前保存的精确指针。 */
+/** 找到 folder 内应恢复的聊天成员。 */
 export function resolveFolderMemberSessionIdForKind(
   state: ChatState,
   folderId: string,
@@ -1525,8 +1507,7 @@ export function resolveFolderMemberSessionIdForKind(
   const folder = state.folders.find((entry) => entry.id === folderId)
   if (!folder || isPresent(folder.archivedAt)) return ''
 
-  const preferredMemberId =
-    kind === 'chat' ? folder.lastChatMemberSessionId : folder.activeMemberSessionId
+  const preferredMemberId = folder.activeMemberSessionId
   const preferredSession = state.sessions.find(
     (session) =>
       session.id === preferredMemberId && session.folderId === folder.id && session.kind === kind
@@ -1539,6 +1520,36 @@ export function resolveFolderMemberSessionIdForKind(
       return session?.folderId === folder.id && session.kind === kind
     }) ?? ''
   )
+}
+
+export interface GlobalSessionKindSelection {
+  folderId: string
+  memberSessionId: string
+}
+
+/**
+ * 找到切换到全局 session kind 时应激活的 folder + 成员。
+ *
+ * folder 的 kind 只描述它所属的侧栏分组；chat folder 的活跃成员仍可能是内嵌的
+ * memory 成员。因此不能只恢复 folder.activeMemberSessionId，必须再次解析目标 kind。
+ */
+export function resolveGlobalSessionKindSelection(
+  state: ChatState,
+  kind: ChatSessionKind
+): Nullable<GlobalSessionKindSelection> {
+  const activeFolder = toNullable(getActiveFolder(state))
+  const candidateFolders = activeFolder
+    ? [activeFolder, ...state.folders.filter((folder) => folder.id !== activeFolder.id)]
+    : state.folders
+
+  for (const folder of candidateFolders) {
+    if (!isGlobalSessionKindFolder(folder, kind)) continue
+
+    const memberSessionId = resolveFolderMemberSessionIdForKind(state, folder.id, kind)
+    if (memberSessionId) return { folderId: folder.id, memberSessionId }
+  }
+
+  return null
 }
 
 export interface CreateFolderMemberSessionOptions {
@@ -1591,53 +1602,11 @@ export function createFolderMemberSession(
             ...entry,
             memberSessionIds: [...entry.memberSessionIds, session.id],
             activeMemberSessionId: session.id,
-            lastChatMemberSessionId:
-              session.kind === 'chat' ? session.id : entry.lastChatMemberSessionId,
             updatedAt: Date.now(),
           }
         : entry
     ),
   }
-}
-
-/**
- * 记忆成员：每个 folder 只有一个 `kind:'memory'` 的成员（记忆视图，非 agent 会话）。
- * 已存在则选中，否则新建并选中。
- */
-export function selectOrCreateFolderMemoryMember(
-  state: ChatState,
-  folderId: string,
-  title: string
-): ChatState {
-  const existing = state.sessions.find(
-    (session) => session.folderId === folderId && session.kind === 'memory'
-  )
-  if (existing) return selectFolderMemberSession(state, existing.id)
-
-  const folder = state.folders.find((entry) => entry.id === folderId)
-  if (!folder) return state
-
-  const session = createSession({
-    folderId,
-    kind: 'memory',
-    space: WorkspaceSpaceKind.System,
-    title: dedupeFolderMemberTitle(state, folderId, title.trim() || 'Memory'),
-  })
-  const stateWithMemoryMember: ChatState = {
-    ...state,
-    sessions: [...state.sessions, session],
-    ...getActiveFolderPatchForFolder(state, folder),
-    folders: state.folders.map((entry) =>
-      entry.id === folderId
-        ? {
-            ...entry,
-            memberSessionIds: [...entry.memberSessionIds, session.id],
-            updatedAt: Date.now(),
-          }
-        : entry
-    ),
-  }
-  return selectFolderMemberSession(stateWithMemoryMember, session.id)
 }
 
 /** 在某 folder 找同 space+target 的成员；有则选中，无则新建（forceNew 强制新建）。 */

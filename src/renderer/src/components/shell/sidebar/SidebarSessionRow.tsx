@@ -1,7 +1,6 @@
 import { type ReactElement, useEffect, useRef, useState } from 'react'
 import {
   ArchiveIcon,
-  DatabaseIcon,
   PencilSimpleIcon,
   PushPinSimpleIcon,
   PushPinSimpleSlashIcon,
@@ -239,16 +238,10 @@ export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactEle
           actions.onNavigateChat()
         }}
       >
-        {session.kind === 'memory' ? (
-          <span className={styles.sessionWorkspaceIcon} aria-hidden="true">
-            <DatabaseIcon size={11} weight="bold" />
-          </span>
-        ) : (
-          <SidebarSessionWorkspaceIcon
-            space={session.workspaceSpace}
-            running={session.isStreaming}
-          />
-        )}
+        <SidebarSessionWorkspaceIcon
+          space={session.workspaceSpace}
+          running={session.isStreaming}
+        />
         {isEditing ? (
           <Input
             value={state.editingTitle}

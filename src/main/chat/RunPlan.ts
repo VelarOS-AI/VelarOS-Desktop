@@ -18,7 +18,7 @@ interface ResolveChatRunPlanInput {
   chatConfig: ChatConfig
   systemConfig: Pick<
     SystemConfig,
-    'providerRuntimeConfigs' | 'advancedRuntime' | 'auxiliaryModels'
+    'providerRuntimeConfigs' | 'advancedRuntime' | 'memory'
   >
 }
 
@@ -38,24 +38,15 @@ function resolveChatRunPlan({
     agentSurfaceId: request.agentSurfaceId,
     developerContext: request.developerContext,
   })
-  const memoryPageChatConfig = systemConfig.auxiliaryModels.memoryPageChat
-  const modelSelection =
-    surfaceProfile.id === 'memory-manager'
-      ? memoryPageChatConfig.provider === 'chat-config'
-        ? {}
-        : {
-            provider: memoryPageChatConfig.provider,
-            model: memoryPageChatConfig.model,
-          }
-      : {
-          provider: request.provider,
-          model: request.model,
-        }
+  const modelSelection = {
+    provider: request.provider,
+    model: request.model,
+  }
   const effectiveChatConfig = resolveExecutionChatConfig(chatConfig, systemConfig, modelSelection)
   const requestOptions = resolveChatSendRequestOptions(request)
   const resolvedRequestOptions: ResolvedChatSendRequestOptions = {
     ...requestOptions,
-    autoMemoryEnabled: systemConfig.advancedRuntime.autoMemoryEnabled,
+    autoMemoryEnabled: systemConfig.memory.enabled,
     workspaceSandboxEnabled: systemConfig.advancedRuntime.workspaceSandboxEnabled,
   }
   const runProfilePolicy = resolveRunProfilePolicyForRuntime({

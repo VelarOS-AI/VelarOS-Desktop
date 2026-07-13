@@ -1,9 +1,12 @@
+import type { UserActionCard } from './tool'
+
 export interface CloudAccountIdentitySnapshot {
   id: string
   displayName: string
   email: string
   initials: string
   registeredAt?: string
+  official?: boolean
 }
 
 export interface CloudSoftwareEntitlementSnapshot {
@@ -160,8 +163,17 @@ export interface CloudSupportChatRequest {
 
 export interface CloudSupportChatResponse {
   answer: string
-  outcome: 'answered' | 'blocked' | 'out_of_scope' | 'feedback_submitted'
+  outcome:
+    | 'answered'
+    | 'blocked'
+    | 'out_of_scope'
+    | 'developer_email_sent'
+    | 'developer_email_not_sent'
   feedbackId?: string
+  interaction?: {
+    tool: 'ask_user' | 'show_user_action_cards'
+    cards: UserActionCard[]
+  }
   sources: Array<{ id: string; title: string }>
   quota: {
     used: number

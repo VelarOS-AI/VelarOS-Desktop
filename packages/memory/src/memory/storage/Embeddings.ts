@@ -21,6 +21,8 @@ import type { EmbeddingApi } from './EmbeddingApi'
 
 const log = logRuntime.tag('Embeddings')
 const OfficialOpenAIEmbeddingBaseURL = 'https://api.openai.com/v1'
+/** 查询向量 LRU 容量：128 条 × ~1536 维 float ≈ 1.5MB，覆盖召回/去重的高频重复查询。 */
+const QueryEmbeddingCacheMaxEntries = 128
 
 /** 实际用于生成 embedding 的 provider/model 组合。 */
 interface EmbeddingRuntimeSelection {
@@ -46,18 +48,54 @@ function looksLikeJwtToken(value: string): boolean {
  * 并解析不同 provider 返回的 embedding 响应。
  */
 class Embeddings {
+  /** 单文本查询向量缓存；key 含 provider/model，切换向量供应商后旧条目自然失配。 */
+  private readonly queryEmbeddingCache = new Map<string, number[]>()
+
   constructor(
     private readonly embeddingApi: EmbeddingApi,
     private readonly configStore: MemoryConfigStore,
     private readonly httpClient: MemoryHttpClient
   ) {}
 
-  /** 单文本 embedding 快捷入口。 */
+  /** 单文本 embedding 快捷入口。搜索查询高频重复，命中缓存可省掉整跳远程请求。 */
   public async embedText(text: string): Promise<number[]> {
+    const cacheKey = this.buildQueryEmbeddingCacheKey(text)
+    const cachedVector = cacheKey ? this.readQueryEmbeddingCache(cacheKey) : null
+    if (cachedVector) return cachedVector
+
     const vectors = await this.embedTexts([text])
     const vector = vectors.first
     if (!vector) throw new AppError('NETWORK', 'Embedding 响应为空')
+    if (cacheKey) this.writeQueryEmbeddingCache(cacheKey, vector)
     return vector
+  }
+
+  private buildQueryEmbeddingCacheKey(text: string): Nullable<string> {
+    try {
+      const runtime = this.getRuntimeSelection()
+      return `${runtime.provider}|${runtime.model}|${text}`
+    } catch {
+      // arch-guard:silent-catch-ok runtime 配置不可用时按未命中处理，让 embedTexts 抛出真实配置错误。
+      return null
+    }
+  }
+
+  private readQueryEmbeddingCache(cacheKey: string): Nullable<number[]> {
+    const vector = this.queryEmbeddingCache.get(cacheKey)
+    if (!vector) return null
+
+    // 命中后重新入队，保持 LRU 语义。
+    this.queryEmbeddingCache.delete(cacheKey)
+    this.queryEmbeddingCache.set(cacheKey, vector)
+    return vector
+  }
+
+  private writeQueryEmbeddingCache(cacheKey: string, vector: number[]): void {
+    if (this.queryEmbeddingCache.size >= QueryEmbeddingCacheMaxEntries) {
+      const oldestKey = this.queryEmbeddingCache.keys().next().value
+      if (oldestKey) this.queryEmbeddingCache.delete(oldestKey)
+    }
+    this.queryEmbeddingCache.set(cacheKey, vector)
   }
 
   /** 批量生成 embedding。 */
@@ -105,7 +143,7 @@ class Embeddings {
     const sessionChatProvider = toNullable(this.configStore.getEmbeddingChatProvider?.())
     // provider 先按用户设置解析；auto 在模型执行上下文中跟随当前会话 provider。
     const provider = this.resolveEmbeddingProvider(
-      systemConfig.memoryEmbedding.provider,
+      systemConfig.knowledgeEmbedding.provider,
       systemConfig.providerRuntimeConfigs,
       store.chat.provider,
       sessionChatProvider
@@ -133,7 +171,7 @@ class Embeddings {
 
     return {
       provider,
-      model: this.resolveEmbeddingModel(provider, systemConfig.memoryEmbedding.model),
+      model: this.resolveEmbeddingModel(provider, systemConfig.knowledgeEmbedding.model),
       apiKey: providerRuntime.apiKey,
       baseURL: providerRuntime.baseURL,
     }

@@ -27,10 +27,6 @@ const log = logRuntime.tag('AuxiliaryModelRuntime')
 const VelarAuxiliaryModelByTask: Record<AuxiliaryModelTaskId, string> = {
   thinkingTranslation: 'velar/fast',
   gitCommitMessage: 'velar/fast',
-  memoryPageChat: 'velar/chat',
-  memoryChatDraft: 'velar/fast',
-  memoryCuration: 'velar/background',
-  memoryRelevance: 'velar/fast',
   subAgentGuidanceRelay: 'velar/fast',
   sessionHandoffBrief: 'velar/background',
   editorTabCompletion: 'velar/fast',

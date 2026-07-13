@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 
 import { MemoryIndexStatuses } from '@velaros/core/constants/storage'
-import type { ChatProviderId, MemoryIndexStatus } from '@velaros/core/types'
+import type { ChatProviderId, KnowledgeIndexStatus } from '@velaros/core/types'
 
 interface EmbeddingRuntimeIdentity {
   provider: ChatProviderId
@@ -9,7 +9,7 @@ interface EmbeddingRuntimeIdentity {
 }
 
 interface IndexedRecordIdentity {
-  indexStatus: MemoryIndexStatus
+  indexStatus: KnowledgeIndexStatus
   chunkCount: number
   indexTextHash: string
   embeddingProvider: string

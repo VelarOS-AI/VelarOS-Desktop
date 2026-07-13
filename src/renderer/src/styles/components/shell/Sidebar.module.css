@@ -470,7 +470,7 @@ button.sessionFolderMain {
   color: var(--foreground);
 }
 
-/* 「+」默认折叠；悬浮目录头时显现，悬浮其上在正下方浮出三个工作区图标按钮。 */
+/* 「+」默认折叠；悬浮目录头时显现，悬浮其上在侧栏外浮出工作区与记忆入口。 */
 .folderAddControl {
   @apply relative flex shrink-0 items-center;
   width: 0;

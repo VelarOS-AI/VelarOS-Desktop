@@ -84,9 +84,9 @@ const buttonRecommendations = [
     id: 'primary-command',
     title: 'Settings dialog footer (save flow)',
     description:
-      'Same pairing as MemoryEditDialog: outline cancel plus primary save, both size="sm", inside SettingsPanelDialog footer.',
+      'Pair outline cancel with primary save, both size="sm", inside a SettingsPanelDialog footer.',
     preview: <SaveDialogFooterPreview />,
-    code: `// components/settings/memory/MemoryEditDialog.tsx
+    code: `// Generic settings editor footer
 <Button variant="outline" size="sm" onClick={() => onOpenChange(false)}>
   {t('common.cancel')}
 </Button>
@@ -98,14 +98,14 @@ const buttonRecommendations = [
     id: 'secondary-command',
     title: 'Destructive confirmation footer',
     description:
-      'Same as MemoryDeleteDialog: outline dismiss plus destructive confirm with compact sm controls.',
+      'Pair outline dismiss with destructive confirm using compact sm controls.',
     preview: <DeleteDialogFooterPreview />,
-    code: `// components/settings/memory/MemoryDeleteDialog.tsx
+    code: `// Generic destructive confirmation footer
 <Button variant="outline" size="sm" onClick={() => onOpenChange(false)}>
   {t('common.cancel')}
 </Button>
 <Button variant="destructive" size="sm" onClick={onConfirm}>
-  {t('memory.deleteConfirmAction')}
+  {t('common.delete')}
 </Button>`,
   },
 ]
@@ -113,14 +113,14 @@ const buttonRecommendations = [
 const iconButtonRecommendations = [
   {
     id: 'toolbar-icon',
-    title: 'Anchored search control (memory settings)',
+    title: 'Anchored search control (settings)',
     description:
-      'Same wiring as MemorySettingsPanel section search: ghost + icon-sm inside AnchoredPopover anchor slot.',
+      'Use ghost + icon-sm inside the AnchoredPopover anchor slot.',
     preview: <SearchSectionIconPreview />,
-    code: `// components/settings/memory/MemorySettingsPanel.tsx
+    code: `// Generic settings section search
 <IconButton
   {...anchorProps}
-  label={t('memory.sectionSearchAriaLabel')}
+  label={t('componentLibrary.searchAriaLabel')}
   variant="ghost"
   size="icon-sm"
   className={styles.searchIconBtn}

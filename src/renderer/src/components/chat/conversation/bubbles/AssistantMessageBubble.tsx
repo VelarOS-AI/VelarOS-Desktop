@@ -4,7 +4,6 @@ import type {
   ChatMessage,
   ChatProviderId,
   ContentBlock,
-  SessionLineageContext,
   ToolCallBlock as ToolCallBlockType,
   UserActionCardResult,
   WorkspaceRootEntry,
@@ -101,7 +100,6 @@ export function AssistantMessageBubble({
   browserScreenshotDisplayMode = 'original',
   message,
   sessionId,
-  sessionLineage,
   questionMessage = null,
   isStreaming = false,
   runMarker = null,
@@ -131,7 +129,6 @@ export function AssistantMessageBubble({
   browserScreenshotDisplayMode?: BrowserScreenshotDisplayMode
   message: ChatMessage
   sessionId: string
-  sessionLineage?: LooseOptional<SessionLineageContext>
   questionMessage?: LooseOptional<ChatMessage>
   isStreaming?: boolean
   runMarker?: LooseOptional<ChatMessageRunMarker>
@@ -394,7 +391,6 @@ export function AssistantMessageBubble({
             messageId={message.id}
             lastTextSegmentKey={lastTextSegmentKey}
             streamingTextSegmentKey={streamingTextSegmentKey}
-            isTextRevealComplete={isTextRevealComplete}
             sessionId={sessionId}
             runMarker={runMarker}
             planUpdateIndexByToolCallId={planUpdateIndexByToolCallId}
@@ -435,10 +431,6 @@ export function AssistantMessageBubble({
         {showGeneratedArtifacts && (
           <AssistantMessageFooter
             message={message}
-            sessionId={sessionId}
-            sessionLineage={sessionLineage}
-            questionMessage={questionMessage}
-            questionText={questionText}
             answerText={copyText}
             answerCostEstimate={answerCostEstimate}
             copyLabel={t('chat.copyAnswer')}

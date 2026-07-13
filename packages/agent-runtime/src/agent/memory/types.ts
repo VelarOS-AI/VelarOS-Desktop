@@ -1,13 +1,10 @@
 import type { ModelMessage } from 'ai'
 
-import type { MemoryRecord, WorkspaceVerificationPlan } from '@velaros/core/types'
+import type { WorkspaceVerificationPlan } from '@velaros/core/types'
 
 interface CodingContextOptions {
   initialMessages: ModelMessage[]
   workspaceRoot: string
-  projectMemory?: LooseOptional<MemoryRecord>
-  taskMemory?: LooseOptional<MemoryRecord>
-  recentSessions?: MemoryRecord[]
   currentPaths?: string[]
   taskPathHints?: string[]
   structuralPaths?: string[]

@@ -1,13 +1,8 @@
 import { type ReactElement, useState } from 'react'
-import {
-  CheckIcon,
-  ClockCounterClockwiseIcon,
-  DatabaseIcon,
-  SpinnerGapIcon,
-} from '@phosphor-icons/react'
+import { ClockCounterClockwiseIcon, SpinnerGapIcon } from '@phosphor-icons/react'
 
 import { AppError } from '@velaros/core/error'
-import type { AppLocale, SessionLineageContext } from '@velaros/core/types'
+import type { AppLocale } from '@velaros/core/types'
 import { Button } from '@velaros/ui/primitives/buttons/Button'
 import { IconButton, type IconButtonPresetSize } from '@velaros/ui/primitives/buttons/IconButton'
 import { Checkbox } from '@velaros/ui/primitives/forms/Checkbox'
@@ -25,8 +20,6 @@ import {
   formatMessageDateTime,
   formatMessageTime,
 } from '@components/chat/conversation/models/messageBubbleRenderModel'
-import type { ChatMessageMemoryRecordSummary } from '@hooks/chat/messages/chatMessageMemoryAction.pure'
-import { useChatMessageMemoryActionViewModel } from '@hooks/chat/messages/useChatMessageMemoryActionViewModel'
 import { useLatest, useLockFn } from '@hooks/generic'
 import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
 import {
@@ -235,61 +228,5 @@ export function MessageCostEstimate({
     <span className={styles.messageCostEstimate} title={title}>
       {label}
     </span>
-  )
-}
-
-export function MessageMemoryButton({
-  sessionId,
-  sessionLineage,
-  questionMessageId,
-  assistantMessageId,
-  existingSavedMemory = null,
-  question,
-  answer,
-}: {
-  sessionId: string
-  sessionLineage?: LooseOptional<SessionLineageContext>
-  questionMessageId: string
-  assistantMessageId: string
-  existingSavedMemory?: LooseOptional<ChatMessageMemoryRecordSummary>
-  question: string
-  answer: string
-}): Nullable<ReactElement> {
-  const memoryAction = useChatMessageMemoryActionViewModel({
-    answer,
-    assistantMessageId,
-    existingSavedMemory,
-    question,
-    questionMessageId,
-    sessionId,
-    sessionLineage,
-  })
-
-  if (!memoryAction.isVisible) return null
-
-  return (
-    <IconButton
-      label={memoryAction.label}
-      variant="ghost"
-      size={MESSAGE_ACTION_ICON_SIZE}
-      shape="round"
-      className={cx(
-        'assistantMemoryButton',
-        memoryAction.status === 'saving' && 'assistantMemoryButtonSaving',
-        memoryAction.status === 'saved' && 'assistantMemoryButtonSaved'
-      )}
-      disabled={memoryAction.isDisabled}
-      onClick={() => {
-        void memoryAction.toggleMemory()
-      }}
-    >
-      {memoryAction.isPending ? (
-        <SpinnerGapIcon size={14} className={styles.assistantMemorySpinIcon} />
-      ) : memoryAction.status === 'saved' ? (
-        <CheckIcon size={14} weight="bold" />
-      ) : (
-        <DatabaseIcon size={14} />
-      )}
-    </IconButton>
   )
 }

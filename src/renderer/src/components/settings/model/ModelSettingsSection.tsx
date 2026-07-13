@@ -24,7 +24,6 @@ export function ModelSettingsSection({ providerCardRef }: ModelSettingsSectionPr
     managedByCloud,
     embeddingCard,
     summarizerCard,
-    memoryCard,
     auxiliaryCard,
     teamConfigImport,
     footer,
@@ -61,15 +60,6 @@ export function ModelSettingsSection({ providerCardRef }: ModelSettingsSectionPr
           description={t('settings.modelGroupVectorHint')}
         >
           <EmbeddingModelSettingsCard {...embeddingCard} />
-        </SettingsSection>
-      )}
-
-      {!managedByCloud && (
-        <SettingsSection
-          title={t('settings.modelGroupMemory')}
-          description={t('settings.modelGroupMemoryHint')}
-        >
-          <AuxiliaryModelSettingsCard {...memoryCard} />
         </SettingsSection>
       )}
 

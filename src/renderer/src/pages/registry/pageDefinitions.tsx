@@ -5,7 +5,6 @@ import {
   ChartLineUpIcon,
   ChatCircleTextIcon,
   CodeIcon,
-  DatabaseIcon,
   GearSixIcon,
   ListChecksIcon,
 } from '@phosphor-icons/react'
@@ -18,7 +17,6 @@ import { definePage, type PageDefinition } from './pageTypes'
 
 const LazyChatPage = lazy(() => import('../ChatPage'))
 const LazyWorkbenchPage = lazy(() => import('../WorkbenchPage'))
-const LazyMemoryPage = lazy(() => import('../MemoryPage'))
 const LazyAccountUsagePage = lazy(() => import('../AccountUsagePage'))
 const LazyTokenUsagePage = lazy(() => import('../TokenUsagePage'))
 const LazyArchivePage = lazy(() => import('../ArchivePage'))
@@ -58,20 +56,6 @@ export const PageDefinitionList = [
     render: () => (
       <Suspense fallback={null}>
         <LazyWorkbenchPage />
-      </Suspense>
-    ),
-  }),
-  definePage({
-    id: 'memory',
-    path: '/memory',
-    labelKey: 'common.memory',
-    icon: DatabaseIcon,
-    order: 20,
-    // 全局记忆入口展示完整记忆库；文件夹里的记忆成员继续承载会话级视图。
-    showInSidebar: true,
-    render: () => (
-      <Suspense fallback={null}>
-        <LazyMemoryPage />
       </Suspense>
     ),
   }),

@@ -2,8 +2,6 @@ import { createDefaultProviderRuntimeConfigs } from '@velaros/core/constants/cha
 import { createDefaultTeamModelMatrix } from '@velaros/core/constants/team'
 import type { ChatConfig, RendererPreferences, SystemConfig } from '@velaros/core/types'
 
-export const DefaultSessionAutoMemoryEnabled = false
-
 function createDefaultAuxiliaryModelConfigs(): SystemConfig['auxiliaryModels'] {
   return {
     thinkingTranslation: {
@@ -11,22 +9,6 @@ function createDefaultAuxiliaryModelConfigs(): SystemConfig['auxiliaryModels'] {
       model: '',
     },
     gitCommitMessage: {
-      provider: 'chat-config',
-      model: '',
-    },
-    memoryPageChat: {
-      provider: 'chat-config',
-      model: '',
-    },
-    memoryChatDraft: {
-      provider: 'chat-config',
-      model: '',
-    },
-    memoryCuration: {
-      provider: 'chat-config',
-      model: '',
-    },
-    memoryRelevance: {
       provider: 'chat-config',
       model: '',
     },
@@ -70,7 +52,7 @@ export const DefaultSystemConfig: SystemConfig = {
   openRouter: {
     useFreeModelsForDebug: false,
   },
-  memoryEmbedding: {
+  knowledgeEmbedding: {
     provider: 'auto',
     model: '',
   },
@@ -86,9 +68,20 @@ export const DefaultSystemConfig: SystemConfig = {
   appResourcePlugins: {
     disabled: [],
   },
+  memory: {
+    enabled: true,
+    backgroundGrowthEnabled: true,
+    allowBatteryGrowth: false,
+    automaticDeepRecallEnabled: true,
+    capture: {
+      chat: true,
+      workspace: true,
+      computerUse: true,
+      execution: true,
+    },
+  },
   advancedRuntime: {
     runProfileOverride: 'auto',
-    autoMemoryEnabled: false,
     maxConcurrentSubAgents: 4,
     workspaceSandboxEnabled: false,
     systemNotificationsEnabled: false,

@@ -58,11 +58,11 @@ export type ChatPromptFeatureId =
   | 'workbench-editor'
   | 'widget'
 
-export type AgentDeveloperContext = 'memory-manager'
+/** 迁移期字段已清空；新场景只使用 AgentSurfaceId。 */
+export type AgentDeveloperContext = never
 
 export type AgentSurfaceId =
   | 'chat'
-  | 'memory-manager'
   | 'workbench-ai'
   | 'browser-control'
 
@@ -488,8 +488,6 @@ export interface AgentConfig {
   workspaceSandboxEnabled?: boolean
   goalMode?: boolean
   space?: WorkspaceSpaceKind
-  /** 记忆管理台（memory-manager 面）绑定的文件夹成员会话集；据此把记忆召回限到本文件夹产出 + 全局。 */
-  memoryFolderSessionIds?: readonly string[]
   browserActionPolicy?: LooseOptional<BrowserActionPolicyConfig>
   toolSurfaceProfile?: ToolSurfaceProfileId
   runProfile?: RunProfileSelectionId

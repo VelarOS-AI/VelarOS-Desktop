@@ -90,7 +90,7 @@ const LazyBrowserWorkspaceStage = lazy(async () =>
 
 type ChatPageChromeStateModel = ReturnType<typeof useChatPageChromeState>
 
-interface ChatBrowserStageSurfaceProps {
+export interface ChatBrowserStageSurfaceProps {
   browserSurface: ChatBrowserWorkspaceSurfaceModel
   chatPane: ReactNode
   chromeState: ChatPageChromeStateModel

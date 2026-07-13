@@ -386,7 +386,7 @@ export class AgentScheduledTaskRunner {
       // 无 UI 应答确认卡:破坏性命令硬门化对定时任务豁免(否则确认无人应答会永久挂起)。
       unattended: true,
       workspaceSandboxEnabled: false,
-      autoMemoryEnabled: false,
+      autoMemoryEnabled: this.configService.systemConfig.memory.enabled,
       promptFeatures: normalizePromptFeatures(task.promptFeatures ?? []),
       goalMode: task.goalMode === true,
     }

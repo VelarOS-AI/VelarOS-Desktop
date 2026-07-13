@@ -6,20 +6,16 @@
  *   └─ ChatConversationSurface（懒加载面板钩子见对应文件）
  */
 import {
-  lazy,
   type ReactElement,
   type ReactNode,
   type RefObject,
-  Suspense,
-  useEffect,
   useMemo,
-  useState,
 } from 'react'
 
 import type { ChatMessage, UserActionCard, UserActionCardResult } from '@velaros/core/types'
 
 import type { WorkspaceSessionControlProps } from '@components/business/workspace/workspaceSessionControl.shared'
-import type { ChatComposerControl } from '@components/chat/composer/ChatComposer'
+import { ChatComposer, type ChatComposerControl } from '@components/chat/composer/ChatComposer'
 import type { FileChangeSummaryListEntry } from '@components/chat/conversation/files/FileChangeSummaryList'
 import type {
   ChatConversationPaneProps,
@@ -28,48 +24,11 @@ import type {
 import type { BrowserScreenshotDisplayMode } from '@components/chat/conversation/tools/BrowserScreenshotGroup'
 import { ChatToolRenderCapabilitiesProvider } from '@hooks/chat/toolRender/chatToolRenderCapabilitiesContext'
 import { createLiveChatToolRenderCapabilities } from '@hooks/chat/toolRender/createLiveChatToolRenderCapabilities'
-import { useTimerScope } from '@hooks/generic'
 import { ChatConversationSurface } from '@/features/chat/surfaces/ChatConversationSurface'
-
-const LazyChatComposer = lazy(async () =>
-  import('@components/chat/composer/ChatComposer').then((module) => ({
-    default: module.ChatComposer,
-  }))
-)
 
 type ResolveConfirmationArgs = Parameters<
   NonNullable<ChatConversationPaneProps['onResolveConfirmation']>
 >
-
-function useDeferredComposerMount(defer: boolean): boolean {
-  const [mounted, setMounted] = useState(!defer)
-  const timers = useTimerScope('ChatSessionPaneSurface.deferredComposer')
-
-  useEffect(() => {
-    if (!defer) {
-      setMounted(true)
-      return
-    }
-
-    setMounted(false)
-    let secondFrame: Nullable<ReturnType<typeof timers.nextFrame>> = null
-    const firstFrame = timers.nextFrame(
-      () => {
-        secondFrame = timers.nextFrame(() => setMounted(true), {
-          label: 'chat.composer.ready',
-        })
-      },
-      { label: 'chat.composer.afterTranscriptPaint' }
-    )
-
-    return () => {
-      firstFrame.cancel()
-      secondFrame?.cancel()
-    }
-  }, [defer, timers])
-
-  return mounted
-}
 
 export interface ChatSessionPaneComposerCapabilities {
   planModePreflightCard?: LooseOptional<UserActionCard>
@@ -124,7 +83,6 @@ export interface ChatSessionPaneSurfaceProps {
   onOpenFileChange?: (entry: FileChangeSummaryListEntry) => void | Promise<void>
   selectedWorkerThreadId?: LooseOptional<string>
   onOpenWorkerThread?: ChatConversationPaneProps['onOpenWorkerThread']
-  onOpenRecalledMemory?: ChatConversationPaneProps['onOpenRecalledMemory']
   onOpenWorkspacePath?: (path: string) => unknown
   onReviewFileChanges?: (entries: FileChangeSummaryListEntry[]) => void | Promise<void>
 }
@@ -150,17 +108,14 @@ export function ChatSessionPaneSurface({
   onOpenFileChange,
   selectedWorkerThreadId = null,
   onOpenWorkerThread,
-  onOpenRecalledMemory,
   onOpenWorkspacePath,
   onReviewFileChanges,
 }: ChatSessionPaneSurfaceProps): ReactElement {
   const toolRenderCapabilities = useMemo(() => createLiveChatToolRenderCapabilities(), [])
-  const composerMounted = useDeferredComposerMount(!isLanding && !conversation.messages.isEmpty)
-  const composer = !!composerMounted && (
-    <Suspense fallback={null}>
-      <LazyChatComposer control={composerControl} density={composerDensity} />
-    </Suspense>
-  )
+  // PERF GUARD: composer 是每个可交互会话的必需 UI，必须与 transcript 同批解析和提交。
+  // 不要在 transcript 绘制后再 lazy/双 RAF 挂载：workspace chrome 的 Suspense 切换会重挂
+  // ChatPane，进而重跑延迟流程，并在 dev 下形成数秒 composer 模块瀑布。
+  const composer = <ChatComposer control={composerControl} density={composerDensity} />
 
   return (
     <ChatToolRenderCapabilitiesProvider value={toolRenderCapabilities}>
@@ -183,7 +138,6 @@ export function ChatSessionPaneSurface({
         onOpenFileChange={onOpenFileChange}
         selectedWorkerThreadId={selectedWorkerThreadId}
         onOpenWorkerThread={onOpenWorkerThread}
-        onOpenRecalledMemory={onOpenRecalledMemory}
         onOpenWorkspacePath={onOpenWorkspacePath}
         onReviewFileChanges={onReviewFileChanges}
         onResolveConfirmation={optionalWhen(!conversationReadOnly, (...args) => {

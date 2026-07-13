@@ -9,7 +9,7 @@ import {
 
 describe('EmbeddingModelSelection', () => {
   test('defaults embedding provider selection to Auto', () => {
-    expect(DefaultSystemConfig.memoryEmbedding.provider).toBe('auto')
+    expect(DefaultSystemConfig.knowledgeEmbedding.provider).toBe('auto')
   })
 
   test('uses the AirJelly default embedding model marker for visible config', () => {

@@ -26,6 +26,7 @@ import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
 import { useWorkspaceFilesChangedRefresh } from '@hooks/workspace/useWorkspaceFilesChangedRefresh'
 import { useAgentSurfaceWorkspaceBrowser } from '@/features/agentSurface'
 import { agentSurfaceWorkspaceRefreshKey } from '@/features/agentSurface/models/agentSurfaceWorkspaceRefreshKey'
+import { useCodeGraphResourceAvailability } from '@/features/workbench/hooks/useCodeGraphResourceAvailability'
 import { useWorkbenchAgentWorkspaceSignalsReporting } from '@/features/workbench/hooks/useWorkbenchAgentWorkspaceSignalsReporting'
 import { useWorkbenchChatChangePreview } from '@/features/workbench/hooks/useWorkbenchChatChangePreview'
 import { useWorkbenchContentSearchController } from '@/features/workbench/hooks/useWorkbenchContentSearchController'
@@ -94,10 +95,7 @@ function normalizeWorkspaceRoot(root: LooseOptional<string>): string {
   return (root ?? '').replace(/[\\/]+$/, '')
 }
 
-type WorkbenchEditorWriteCommand = Extract<
-  WorkbenchEditorCommand,
-  { action: 'replace' | 'write' }
->
+type WorkbenchEditorWriteCommand = Extract<WorkbenchEditorCommand, { action: 'replace' | 'write' }>
 
 function getWorkbenchEditorCommandPath(command: WorkbenchEditorCommand): Nullable<string> {
   switch (command.action) {
@@ -248,12 +246,14 @@ export function useStandaloneWorkbenchPageModel(
   } = useSystemConfig()
   const sessionCursorByPathRef = useRef<Record<string, PersistedWorkbenchEditorCursor>>({})
   const shouldUseProjectSession = surfaceMode === 'standalone'
+  const codeGraphResourceAvailable = useCodeGraphResourceAvailability()
   const workbench = useWorkbenchController({
     bootstrapProjects,
     lockedProjectId,
     persistProjectList: shouldPersistProjectList,
     persistProjectSession: shouldUseProjectSession,
     restoreProjectSession: shouldUseProjectSession,
+    projectIndexEnabled: codeGraphResourceAvailable,
     sessionCursorByPathRef,
   })
   const workbenchChatSurfaceScope = useMemo(
@@ -293,7 +293,6 @@ export function useStandaloneWorkbenchPageModel(
   const [aiIndexPromptOpen, setAiIndexPromptOpen] = useState(false)
   const [aiIndexDetailsOpen, setAiIndexDetailsOpen] = useState(false)
   const [codeGraphOpen, setCodeGraphOpen] = useState(false)
-  const [codeGraphResourceAvailable, setCodeGraphResourceAvailable] = useState(true)
   const [pendingBrowserElementSelections, setPendingBrowserElementSelections] = useState<
     PendingWorkbenchBrowserElementSelection[]
   >([])
@@ -303,6 +302,14 @@ export function useStandaloneWorkbenchPageModel(
   const workbenchEditorAutomationAbortRef = useRef<Nullable<AbortController>>(null)
   const workbenchEditorAutomationRollbackRef = useRef<Nullable<() => void>>(null)
   const automationTimers = useTimerScope('WorkbenchEditorAutomation')
+
+  useEffect(() => {
+    if (codeGraphResourceAvailable) return
+    setAiIndexPromptOpen(false)
+    setAiIndexDetailsOpen(false)
+    setCodeGraphOpen(false)
+  }, [codeGraphResourceAvailable])
+
   const activeWorkbenchChatSessionId =
     surface.activeRightTool === 'chat' && currentSession.kind === 'chat' ? currentSession.id : null
   const gitSurfacesActive = resolveWorkbenchGitSurfacesActive({
@@ -397,7 +404,8 @@ export function useStandaloneWorkbenchPageModel(
       }
 
       const targetContent = resolveWorkbenchAutomatedEditContent(command, file.content)
-      if (targetContent === file.content) return { path: command.path, changed: false, charactersWritten: 0 }
+      if (targetContent === file.content)
+        return { path: command.path, changed: false, charactersWritten: 0 }
 
       await editorNavigation.selectFile(command.path)
       signal.throwIfAborted()
@@ -616,8 +624,7 @@ export function useStandaloneWorkbenchPageModel(
           block.toolName === 'workbench_switch_workspace' &&
           !block.error &&
           !!block.effects?.browserContextChanged &&
-          readStringScalar(asRecord(block.result)?.['activeSpace']) ===
-            WorkspaceSpaceKind.Browser
+          readStringScalar(asRecord(block.result)?.['activeSpace']) === WorkspaceSpaceKind.Browser
       )
     return activation?.type === 'tool-call' ? activation.toolCallId : null
   }, [currentSession.messages])
@@ -683,29 +690,6 @@ export function useStandaloneWorkbenchPageModel(
     workbench.projectAiIndexStatus?.status === 'ready' &&
     !!workbench.projectAiIndexStatus?.codeIndex?.initialized
 
-  useEffect(() => {
-    let mounted = true
-
-    void rendererIpc.settings.listAppResourcePlugins().then((result) => {
-      if (!mounted) return
-
-      Result.match(result, {
-        ok: (catalog) => {
-          const codeGraphPlugin = catalog.plugins.find((plugin) => plugin.id === 'codegraph')
-          setCodeGraphResourceAvailable(codeGraphPlugin?.status === 'available')
-        },
-        fail: (error) => {
-          log.debug('读取 CodeGraph 资源插件状态失败', { error })
-          setCodeGraphResourceAvailable(true)
-        },
-      })
-    })
-
-    return () => {
-      mounted = false
-    }
-  }, [])
-
   /** `titleBarStyle: hiddenInset`: reserve horizontal inset for macOS traffic lights on the standalone window */
   const macTitleInset =
     /^Mac/i.test(navigator.platform) || /\bMac OS X\b/i.test(navigator.userAgent)
@@ -739,6 +723,7 @@ export function useStandaloneWorkbenchPageModel(
 
   useEffect(() => {
     if (
+      !codeGraphResourceAvailable ||
       !workbench.activeProject ||
       !workbench.projectAiIndexStatus ||
       workbench.projectAiIndexStatus.status !== 'not-indexed' ||
@@ -750,6 +735,7 @@ export function useStandaloneWorkbenchPageModel(
     setAiIndexPromptOpen(true)
   }, [
     projectAiIndexSkipped,
+    codeGraphResourceAvailable,
     workbench.activeProject,
     workbench.isStartingProjectAiIndex,
     workbench.projectAiIndexStatus,
@@ -833,7 +819,9 @@ export function useStandaloneWorkbenchPageModel(
     if (!workbench.activeProject) return
 
     try {
-      Result.unwrap(await rendererIpc.workspace.initializeWorkspaceGitRepository(gitState.sessionId))
+      Result.unwrap(
+        await rendererIpc.workspace.initializeWorkspaceGitRepository(gitState.sessionId)
+      )
       await refreshProjectAndGit()
       translate.messageLatest.current.success({
         title: translate.tLatest.current('workbench.gitInitializeRepositorySuccessTitle'),
@@ -1157,6 +1145,7 @@ export function useStandaloneWorkbenchPageModel(
       effectiveGitSshKeyPath,
       shellStyle,
       projectAiIndexSkipped,
+      codeGraphAvailable: codeGraphResourceAvailable,
       canOpenCodeGraph,
       macTitleInset,
       commandStatusLabel,

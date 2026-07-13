@@ -5,7 +5,6 @@ import type { ComputerSidecarManager } from '@velaros/computer-runtime'
 import { getToolSpaceCategoriesByScope } from '@velaros/core/constants/toolSpacePolicy'
 import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import {
-  GLOBAL_MEMORY_SCOPE,
   type MemoryScopeId,
   resolveActiveMemoryScope,
 } from '@velaros/core/memory/memoryScope'
@@ -14,10 +13,6 @@ import type {
   ActiveContextListOptions,
   ActiveContextUpsertInput,
   ChatContextEvidenceRecord,
-  MemoryListOptions,
-  MemoryRecord,
-  MemorySearchOptions,
-  MemorySearchResult,
   PermissionConfirmationMode,
   ToolApprovalRiskLevel,
   ToolCategoryId,
@@ -27,7 +22,7 @@ import type {
 } from '@velaros/core/types'
 import type { ToolAvailabilityScope } from '@velaros/core/types'
 import type { KnowledgeSearchResult } from '@velaros/core/types'
-import type { KnowledgeDomain, MemoryDomain, MemoryRelevanceReranker } from '@velaros/memory'
+import type { KnowledgeDomain, MemoryDomain } from '@velaros/memory'
 
 import type { ChatContextRetrievalService } from '../../chat/ContextRetrievalService'
 import type { ExecutionEventBus } from '../../execution/Events'
@@ -69,10 +64,6 @@ const ProjectToolCategoryIds = getToolSpaceCategoriesByScope('project')
 interface CodingContextSignals {
   /** 当前工作区根路径。 */
   workspaceRoot: string
-  /** 项目级记忆。 */
-  projectMemory: Nullable<MemoryRecord>
-  /** 任务级记忆。 */
-  taskMemory: Nullable<MemoryRecord>
   /** 当前消息中明确提到或已打开的路径。 */
   currentPaths: string[]
   /** 从用户任务中推断出的路径提示。 */
@@ -81,8 +72,6 @@ interface CodingContextSignals {
   structuralPaths: string[]
   /** 符号名、函数名、类名等提示。 */
   symbolHints: string[]
-  /** 近期相关会话记忆。 */
-  recentSessions: MemorySearchResult[]
   /** 普通知识检索结果。 */
   knowledgeHits: KnowledgeSearchResult[]
   /** 代码知识检索结果。 */
@@ -90,9 +79,6 @@ interface CodingContextSignals {
   /** 建议验证计划。 */
   verificationPlan: Nullable<WorkspaceVerificationPlan>
 }
-
-/** 启用相关性重排时，向召回层过取候选的倍数（再由重排器截断回 limit）。 */
-const MemorySearchRerankCandidateMultiplier = 3
 
 interface BuildToolContextArgs {
   /** 本次执行的中止控制器。 */
@@ -115,7 +101,6 @@ interface BuildToolContextArgs {
     | 'workspaceSandboxEnabled'
     | 'promptFeatures'
     | 'space'
-    | 'memoryFolderSessionIds'
   > &
     Partial<Pick<AgentConfig, 'provider' | 'model' | 'apiKey' | 'baseURL'>> & {
       browserSessionId?: LooseOptional<string>
@@ -195,8 +180,6 @@ class ToolContextBuilder {
     chatPayloadStore: ChatPayloadStore,
     /** 历史会话/工具载荷的按需检索服务。 */
     private readonly contextRetrievalService: ChatContextRetrievalService,
-    /** 记忆相关性重排器；未注入时记忆搜索保持纯向量/文本召回顺序。 */
-    private readonly memoryRelevanceReranker?: MemoryRelevanceReranker,
     /** 技能仓库；未注入时技能按需读取能力为空，保持测试/轻量运行时兼容。 */
     private readonly skillRepository?: AgentSkillRepository,
     /** 工作区工具上下文构建辅助。 */
@@ -399,8 +382,6 @@ class ToolContextBuilder {
     const hasWorkspaceRoot = (): boolean =>
       getActiveWorkspaceSpace() === WorkspaceSpaceKind.Project &&
       args.workspaceRootService.hasActiveProjectRoot(sessionId)
-    // 记忆管理台（memory-manager 面）是管理透镜：跨所有空间可见、不归属某个 scope 桶。
-    const isMemoryManagerSurface = args.config.developerContext === 'memory-manager'
     // 当前空间派生的记忆作用域：project:<root> / site:<origin> / system（惰性读，反映当前浏览/根状态）。
     const resolveMemoryScope = (): MemoryScopeId =>
       resolveActiveMemoryScope({
@@ -472,51 +453,22 @@ class ToolContextBuilder {
       searchKnowledge: (query, options) =>
         args.knowledgeDomainService.searchKnowledge(query, options),
     } satisfies ToolContext['knowledge']
-    const withMemoryScope = <TOptions extends MemoryListOptions | MemorySearchOptions>(
-      options?: TOptions
-    ): TOptions | undefined => {
-      const scopedOptions = { ...(options ?? {}) } as TOptions
-      if (!scopedOptions.sessionLineage && sessionLineage) {
-        scopedOptions.sessionLineage = sessionLineage
-      }
-      if (isMemoryManagerSurface) {
-        // 记忆管理台是管理透镜：绑定文件夹时限到本文件夹产出 + 全局；未绑定则跨所有空间可见。
-        const folderSessionIds = args.config.memoryFolderSessionIds ?? []
-        if (folderSessionIds.length > 0 && !scopedOptions.sourceSessionIds) {
-          scopedOptions.sourceSessionIds = folderSessionIds
-        }
-        return scopedOptions
-      }
-      // 空间作用域：注入当前空间派生的 scope（Query/SQL 只放行 scope 匹配 + global）。
-      if (!isNonBlankString(scopedOptions.scope)) {
-        scopedOptions.scope = resolveMemoryScope()
-      }
-      return scopedOptions
-    }
-    const reranker = this.memoryRelevanceReranker
     const memory = {
-      upsertMemory: (input) => args.memoryDomainService.upsertMemory(input),
-      getMemory: (id) => args.memoryDomainService.getMemory(id),
-      listMemories: (options) => args.memoryDomainService.listMemories(withMemoryScope(options)),
-      searchMemories: async (query, options) => {
-        // 无重排器或空查询时，保持原始向量/文本召回，不引入额外模型调用。
-        if (!reranker || query.trim().isBlank) return args.memoryDomainService.searchMemories(query, withMemoryScope(options))
-        // 有 limit 时过取候选，让重排器在更大候选池里挑选后再截断回 limit。
-        const limit = options?.limit
-        const searchOptions = isPositiveNumber(limit)
-          ? { ...options, limit: limit * MemorySearchRerankCandidateMultiplier }
-          : options
-        const results = await args.memoryDomainService.searchMemories(
-          query,
-          withMemoryScope(searchOptions)
-        )
-        return reranker.rerank(query, results, {
-          limit,
-          recentTools: args.codingSession.getRecentToolNames?.() ?? [],
-          signal: args.abortController.signal,
-        })
-      },
-      setMemoryArchived: (id, archived) => args.memoryDomainService.setMemoryArchived(id, archived),
+      // 工具只入队 Evidence，不在调用内同步触发 Dream：整理交给后台调度器（受「后台记忆生长」
+      // 开关门控）和下一次会话采集的批量续跑，避免 save_memory 绕过开关并阻塞工具调用。
+      captureEvidence: (input) => args.memoryDomainService.captureEvidence(input, false),
+      recall: (query, options) => args.memoryDomainService.recall(query, options),
+      getClaim: (claimId) => args.memoryDomainService.getClaim(claimId),
+      getTreeState: () => args.memoryDomainService.getTreeState(),
+      getTreeStateAtVersion: (version) => args.memoryDomainService.getTreeStateAtVersion(version),
+      verifyTreeIntegrity: () => args.memoryDomainService.verifyTreeIntegrity(),
+      getDiagnostics: () => args.memoryDomainService.getDiagnostics(),
+      runDream: (options) => args.memoryDomainService.runDream(options),
+      forgetClaim: (claimId) => args.memoryDomainService.forgetClaim(claimId),
+      setEvidenceEligibility: (evidenceId, state) =>
+        args.memoryDomainService.setEvidenceEligibility(evidenceId, state),
+      setSessionEvidenceEligibility: (sessionId, state) =>
+        args.memoryDomainService.setSessionEvidenceEligibility(sessionId, state),
     } satisfies ToolContext['memory']
     const getConversationService = () =>
       args.contextRetrievalService ?? this.contextRetrievalService
@@ -745,7 +697,7 @@ class ToolContextBuilder {
       windowId: args.config.windowId ?? 0,
       sessionId,
       get memoryScope() {
-        return isMemoryManagerSurface ? GLOBAL_MEMORY_SCOPE : resolveMemoryScope()
+        return resolveMemoryScope()
       },
       sessionLineage,
       locale,

@@ -244,7 +244,7 @@ function checkRendererPageRegistry(report) {
     /<Route\s+path=\{getPagePath\(['"](chat|memory|settings|devWorkbench)['"]\)\}/.test(
       rendererAppSource
     ) ||
-    /from\s+['"]\.\/pages\/(?:ChatPage|MemoryPage|SettingsPage|DevWorkbenchPage)['"]/.test(
+    /from\s+['"]\.\/pages\/(?:ChatPage|SettingsPage|DevWorkbenchPage)['"]/.test(
       rendererAppSource
     )
   ) {

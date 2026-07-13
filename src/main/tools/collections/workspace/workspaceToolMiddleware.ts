@@ -63,13 +63,15 @@ export interface WorkspaceToolMiddlewareConfig<TInput extends Record<string, any
   approval?: boolean
 }
 
-export interface DefineWorkspaceVelaToolOptions<TInput extends Record<string, any>>
-  extends ToolContractDescriptionSpec {
+export interface DefineWorkspaceVelaToolOptions<
+  TInput extends Record<string, any>,
+> extends ToolContractDescriptionSpec {
   name: string
   category: ToolCategoryId
   schema: VelaTool<TInput>['schema']
   permissions: VelaTool<TInput>['permissions']
   capabilities?: VelaTool<TInput>['capabilities']
+  hideWhenUnavailable?: VelaTool<TInput>['hideWhenUnavailable']
   isAvailable?: VelaTool<TInput>['isAvailable']
   isConcurrencySafe?: VelaTool<TInput>['isConcurrencySafe']
   surfaces?: Partial<Record<string, WorkspaceToolSurfaceOption<TInput>>>
@@ -103,16 +105,20 @@ function buildWorkspaceToolSurfaces<TInput extends Record<string, any>>(
       return [
         profile,
         {
-          description: buildToolContractDescription(`${options.name}.${profile}`, options.category, {
-            role: surface.role,
-            summary: surface.summary,
-            suitable: surface.suitable,
-            forbidden: surface.forbidden,
-            protocol: surface.protocol,
-            usage: surface.usage,
-            examples: surface.examples,
-            notes: surface.notes,
-          }),
+          description: buildToolContractDescription(
+            `${options.name}.${profile}`,
+            options.category,
+            {
+              role: surface.role,
+              summary: surface.summary,
+              suitable: surface.suitable,
+              forbidden: surface.forbidden,
+              protocol: surface.protocol,
+              usage: surface.usage,
+              examples: surface.examples,
+              notes: surface.notes,
+            }
+          ),
           schema: surface.schema,
           normalize: surface.normalize,
         },
@@ -121,10 +127,7 @@ function buildWorkspaceToolSurfaces<TInput extends Record<string, any>>(
   ) as VelaTool<TInput>['surfaces']
 }
 
-function annotateWorkspaceExecutionResult(
-  result: unknown,
-  ctx: WorkspaceToolContext
-): unknown {
+function annotateWorkspaceExecutionResult(result: unknown, ctx: WorkspaceToolContext): unknown {
   if (!isPlainObject(result)) return result
   const sandbox = ctx.workspaceSandbox?.current
   if (!sandbox) return result
@@ -156,12 +159,14 @@ export function defineWorkspaceVelaTool<TInput extends Record<string, any>>(
   const middleware = options.middleware
   // role 必须随工具对象透出:ExecutionPolicy 的方案模式门禁按 descriptor.role==='inspect' 放行
   // 只读工具,漏带会让 ws_read/ws_search 等只读工具在方案模式被误拦(模型被迫盲写提案)。
-  if (!middleware) return {
+  if (!middleware)
+    return {
       description: buildWorkspaceToolDescription(options),
       schema: options.schema,
       role: options.role,
       permissions: options.permissions,
       capabilities: options.capabilities,
+      hideWhenUnavailable: options.hideWhenUnavailable,
       isAvailable: options.isAvailable,
       isConcurrencySafe: options.isConcurrencySafe,
       surfaces: buildWorkspaceToolSurfaces(options),
@@ -205,7 +210,8 @@ export function defineWorkspaceVelaTool<TInput extends Record<string, any>>(
         const transactionId = (input as { transactionId?: string }).transactionId
         if (transactionId) {
           const advisories = transactionPreflightAdvisories(kernel.getTransaction(transactionId))
-          if (!advisories.isEmpty) return annotate(buildModelPreflightResult(middleware.action, advisories))
+          if (!advisories.isEmpty)
+            return annotate(buildModelPreflightResult(middleware.action, advisories))
         }
       }
 
@@ -218,26 +224,30 @@ export function defineWorkspaceVelaTool<TInput extends Record<string, any>>(
 
       if (middleware?.approval) {
         const execution = ctx.execution
-        if (!execution) return {
+        if (!execution)
+          return {
             approved: false,
             skipped: true,
             changed: false,
             message: '当前运行上下文不支持工作区写入审批，已跳过该写操作。',
           }
 
-        return annotate(await withApprovalContext(
-          {
-            execution,
-            abortSignal: ctx.abortSignal,
-          },
-          run
-        ))
+        return annotate(
+          await withApprovalContext(
+            {
+              execution,
+              abortSignal: ctx.abortSignal,
+            },
+            run
+          )
+        )
       }
       return annotate(await run())
     }
 
     const runScoped = async (): Promise<unknown> => {
-      if (middleware?.directory) return runWithDirectory(ctx, (input as { cwd?: string }).cwd, runBody)
+      if (middleware?.directory)
+        return runWithDirectory(ctx, (input as { cwd?: string }).cwd, runBody)
       return runBody()
     }
 
@@ -247,22 +257,26 @@ export function defineWorkspaceVelaTool<TInput extends Record<string, any>>(
       } catch (error) {
         applyRevisionHints(error, middleware?.revisionMismatchHints)
         if (isFalse(normalizeErrors)) throw error
-        return annotate(buildToolErrorResult(
-          middleware?.action ?? 'workspace',
-          error,
-          resolveErrorExtra(input, middleware?.normalizeErrors)
-        ))
+        return annotate(
+          buildToolErrorResult(
+            middleware?.action ?? 'workspace',
+            error,
+            resolveErrorExtra(input, middleware?.normalizeErrors)
+          )
+        )
       }
     }
 
-    return annotate(await runWorkspaceTool(
-      middleware.action,
-      runScoped,
-      resolveErrorExtra(input, middleware.normalizeErrors),
-      optionalWhen(middleware.revisionMismatchHints === 'prepare', {
-        beforeErrorReturn: augmentPrepareEditSnapshotHints,
-      })
-    ))
+    return annotate(
+      await runWorkspaceTool(
+        middleware.action,
+        runScoped,
+        resolveErrorExtra(input, middleware.normalizeErrors),
+        optionalWhen(middleware.revisionMismatchHints === 'prepare', {
+          beforeErrorReturn: augmentPrepareEditSnapshotHints,
+        })
+      )
+    )
   }
 
   const description = buildWorkspaceToolDescription(options)
@@ -274,6 +288,7 @@ export function defineWorkspaceVelaTool<TInput extends Record<string, any>>(
     role: options.role,
     permissions: options.permissions,
     capabilities: options.capabilities,
+    hideWhenUnavailable: options.hideWhenUnavailable,
     isAvailable: options.isAvailable,
     isConcurrencySafe: options.isConcurrencySafe,
     surfaces,

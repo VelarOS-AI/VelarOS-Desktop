@@ -9,7 +9,6 @@ import {
   getModelProviderManifest,
   getResolvedProviderModel,
 } from '@velaros/core/constants/chat'
-import { resolveMemoryEmbeddingPreflight } from '@velaros/core/utils/MemoryEmbeddingPreflight'
 
 import { useSystemConfig } from '@hooks/app/provider/AppConfigProvider'
 import { useChatConfig } from '@hooks/chat/config/useChatConfig'
@@ -21,26 +20,19 @@ import {
   rememberProviderValidation,
   validateProviderRuntimeConfig,
 } from '@utils/model/providerValidation.utils'
-import { type MessageKey, useI18n } from '@/i18n'
+import { useI18n } from '@/i18n'
 
 export interface ProviderPreflightResult {
   notice?: ChatNoticeMeta
   focus: 'provider'
 }
 
-const EmbeddingPreflightDescriptionKeys = {
-  'auto-provider': 'chat.preflightEmbeddingAutoProviderDescription',
-  'missing-model': 'chat.preflightEmbeddingMissingModelDescription',
-  'unconfigured-provider': 'chat.preflightEmbeddingUnconfiguredProviderDescription',
-  'unsupported-provider': 'chat.preflightEmbeddingUnsupportedProviderDescription',
-} as const satisfies Record<string, MessageKey>
-
 export function useProviderPreflightValidation(): {
   validateProviderPreflight: () => Promise<ProviderPreflightResult>
 } {
   const { t } = useI18n()
-  const { advancedRuntime, modelProvider } = useSystemConfig()
-  const { memoryEmbedding, providerRuntimeConfigs } = modelProvider
+  const { modelProvider } = useSystemConfig()
+  const { providerRuntimeConfigs } = modelProvider
   const { config } = useChatConfig()
   const { currentSession } = useChat()
 
@@ -137,33 +129,14 @@ export function useProviderPreflightValidation(): {
     }
     if (providerPreflight.notice) return providerPreflight
 
-    const embeddingPreflight = resolveMemoryEmbeddingPreflight({
-      autoMemoryEnabled: advancedRuntime.config.autoMemoryEnabled,
-      chatProvider: config.provider,
-      memoryEmbedding,
-      providerRuntimeConfigs,
-      sessionProvider: currentSession.selectedProvider,
-    })
-    if (!embeddingPreflight.ok)
-      return {
-        focus: 'provider',
-        notice: {
-          tone: 'error',
-          title: t('chat.preflightEmbeddingTitle'),
-          description: t(EmbeddingPreflightDescriptionKeys[embeddingPreflight.reason]),
-        },
-      }
-
     return { focus: 'provider' }
   }, [
-    advancedRuntime.config.autoMemoryEnabled,
     config.apiKey,
     config.baseURL,
     config.model,
     config.provider,
     currentSession.selectedModel,
     currentSession.selectedProvider,
-    memoryEmbedding,
     providerRuntimeConfigs,
     t,
   ])

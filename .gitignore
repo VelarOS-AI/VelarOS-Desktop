@@ -30,8 +30,8 @@ Thumbs.db
 .tmp
 .codegraph/
 dist-skills/
-# Local-only ad hoc tests. Do not commit anything under src/test/.
-src/test/
+# 所有测试文件从此不在维护都为临时文件，需要内置的重要测试需要申请进入构建期检查.
+tests
 # 邀请码签名私钥（保密，勿提交）
 scripts/tools/.invite-signing-key.pem
 
@@ -41,3 +41,5 @@ release/
 # 从 velaros-icon.svg 自动生成的打包图标
 build/icon.png
 tools/agent-lab/runs/
+
+S

@@ -31,6 +31,7 @@ import { ExecutionEventBus } from '../execution/Events'
 import { type SoloExecutionService } from '../execution/Solo'
 import type { VelarHookRuntime } from '../hooks/VelarHookRuntime'
 import { embeddingChatProviderContext } from '../memory/EmbeddingChatProviderContext'
+import type { MemoryEvidenceBridge } from '../memory/EvidenceBridge'
 import type { ToolContext } from '../tools/ToolTypes'
 import type { WorkspaceRootService } from '../workspace/domain/Roots'
 
@@ -83,7 +84,13 @@ class ChatExecutionCoordinator {
     private readonly workspaceRootService?: Pick<WorkspaceRootService, 'runWithRootOverride'>,
     private readonly velarHookRuntime?: VelarHookRuntime,
     /** 环境回合上下文 fan-in；缺省时不做 mid-run 投递（如测试或纯聊天组合）。 */
-    private readonly turnContextFanIn?: ChatTurnContextFanIn
+    private readonly turnContextFanIn?: ChatTurnContextFanIn,
+    private readonly memoryEvidenceBridge?: Pick<
+      MemoryEvidenceBridge,
+      | 'captureComputerUseObservation'
+      | 'captureWorkspaceToolObservation'
+      | 'captureExecutionObservation'
+    >
   ) {
     this.contextViewCompaction = new ContextViewCompactionService(
       messageHelper,
@@ -101,9 +108,14 @@ class ChatExecutionCoordinator {
       window,
       sourceSessionId: request.sessionId,
     })
+    const observedToolCalls = new Map<
+      string,
+      { toolName: string; args: Record<string, unknown>; categoryId: string }
+    >()
     let hasStreamFailureEvent = false
     const events = new ExecutionEventBus({
       agent: (agentEvent) => {
+        this.captureObservedToolEvidence(request, agentEvent, observedToolCalls)
         this.recordExecutionHookEvent('execution.agent', request, this.summarizeAgentEvent(agentEvent))
         if (chatStreamProtocol.isFailureAgentEvent(agentEvent)) {
           hasStreamFailureEvent = true
@@ -112,6 +124,7 @@ class ChatExecutionCoordinator {
         streamBridge.handleEvent(agentEvent)
       },
       state: (executionState) => {
+        this.captureExecutionStateEvidence(request, executionState)
         this.recordExecutionHookEvent(
           'execution.state',
           request,
@@ -321,6 +334,98 @@ class ChatExecutionCoordinator {
     return summary
   }
 
+  private captureObservedToolEvidence(
+    request: ChatSendRequest,
+    event: AgentEvent,
+    calls: Map<string, { toolName: string; args: Record<string, unknown>; categoryId: string }>
+  ): void {
+    if (!this.memoryEvidenceBridge) return
+    if (event.type === 'tool-start') {
+      if (
+        event.categoryId &&
+        ['computer-control', 'workspace-inspect', 'workspace-edit', 'workspace-execute', 'code-intelligence'].includes(
+          event.categoryId
+        )
+      ) {
+        calls.set(event.toolCallId, {
+          toolName: event.toolName,
+          args: event.args,
+          categoryId: event.categoryId,
+        })
+      }
+      return
+    }
+    if (event.type !== 'tool-done') return
+
+    const call = calls.get(event.toolCallId)
+    calls.delete(event.toolCallId)
+    if (!call || event.error) return
+    const base = {
+      sessionId: request.sessionId,
+      toolCallId: event.toolCallId,
+      toolName: call.toolName,
+      args: call.args,
+      workspaceRoot: request.workspaceRoot,
+      occurredAt: Date.now(),
+      taskTitle: this.currentTaskTitle(request),
+      space: request.space,
+    }
+    if (call.categoryId === 'computer-control') {
+      this.memoryEvidenceBridge.captureComputerUseObservation(base)
+      return
+    }
+    this.memoryEvidenceBridge.captureWorkspaceToolObservation({
+      ...base,
+      categoryId: call.categoryId as
+        | 'workspace-inspect'
+        | 'workspace-edit'
+        | 'workspace-execute'
+        | 'code-intelligence',
+      taskTitle: base.taskTitle,
+    })
+  }
+
+  private captureExecutionStateEvidence(
+    request: ChatSendRequest,
+    payload: StreamStatePayload
+  ): void {
+    if (!this.memoryEvidenceBridge) return
+    if (
+      ![
+        'phase',
+        'turn-start',
+        'turn-end',
+        'done',
+        'aborted',
+        'error',
+        'awaiting-confirmation',
+        'awaiting-input',
+      ].includes(payload.kind)
+    ) return
+    const record = payload as unknown as Record<string, unknown>
+    const detail = trimmedStringOrEmpty(record.teamPhase) ||
+      (isFiniteNumber(record.turn) ? String(record.turn) : '')
+    const kind = detail ? `${payload.kind}:${detail}` : payload.kind
+    const message = [...request.messages].reverse().find((item) => item.role === 'user')
+    const executionId = trimmedStringOrEmpty(record.executionId)
+    this.memoryEvidenceBridge.captureExecutionObservation({
+      sessionId: request.sessionId,
+      sourceEventId: `${message?.messageId || `${request.sessionId}:run`}:${executionId || 'execution'}`,
+      kind,
+      taskTitle: this.currentTaskTitle(request),
+      workspaceRoot: request.workspaceRoot,
+      executionId,
+      occurredAt: Date.now(),
+      space: request.space,
+    })
+  }
+
+  private currentTaskTitle(request: ChatSendRequest): string {
+    const message = [...request.messages].reverse().find((item) => item.role === 'user')
+    const text = message?.textBlocks.filter(isNonBlankString).join(' ').replace(/\s+/g, ' ').trim() ?? ''
+    return text.length <= 80 ? text : `${text.slice(0, 79).trimEnd()}…`
+  }
+
   private summarizeStatePayload(payload: StreamStatePayload): Record<string, unknown> {
     const record = payload as unknown as Record<string, unknown>
     return this.pickHookPayload(record, ['kind', 'phase', 'status', 'executionId', 'message'])
@@ -416,7 +521,7 @@ class ChatExecutionCoordinator {
     if (!fanIn) return undefined
 
     return () => {
-      const snapshot = fanIn.peek(sessionId, space)
+      const snapshot = fanIn.peek(sessionId, space, { includeModelOnly: true })
       if (snapshot.deltas.isEmpty && snapshot.overflowNotes.isEmpty) return null
 
       // mid-run 只投 delta，不重发 anchors（anchors 重发是 pre-send 冻结的职责）。

@@ -1,4 +1,4 @@
-import { useCallback, useMemo } from 'react'
+import { useCallback, useEffect, useMemo } from 'react'
 
 import type { ChatPromptFeatureId } from '@velaros/core/types'
 
@@ -19,6 +19,8 @@ interface UseComposerPromptFeaturesArgs {
   promptFeatures: ChatPromptFeatureId[]
   lockedPromptFeatures?: ChatPromptFeatureId[]
   onPromptFeaturesChange?: (features: ChatPromptFeatureId[]) => void
+  unavailablePromptFeatures?: ReadonlySet<ChatPromptFeatureId>
+  resourceAvailabilityResolved?: boolean
 }
 
 interface UseComposerPromptFeaturesResult {
@@ -32,13 +34,11 @@ interface UseComposerPromptFeaturesResult {
     excludedFeatures: readonly ChatPromptFeatureId[],
     enabled: boolean
   ) => void
-  updatePromptFeatureGroup: (
-    option: ChatInputPromptFeatureGroupOption,
-    enabled: boolean
-  ) => void
+  updatePromptFeatureGroup: (option: ChatInputPromptFeatureGroupOption, enabled: boolean) => void
 }
 
 const EmptyLockedPromptFeatures: ChatPromptFeatureId[] = []
+const EmptyUnavailablePromptFeatures = new Set<ChatPromptFeatureId>()
 
 function emitOrderedFeatures(nextFeatures: Set<ChatPromptFeatureId>): ChatPromptFeatureId[] {
   return ChatPromptFeatureOrder.filter((candidate) => nextFeatures.has(candidate))
@@ -46,11 +46,13 @@ function emitOrderedFeatures(nextFeatures: Set<ChatPromptFeatureId>): ChatPrompt
 
 function buildPromptFeatureSet(
   promptFeatures: readonly ChatPromptFeatureId[],
-  lockedPromptFeatures: readonly ChatPromptFeatureId[]
+  lockedPromptFeatures: readonly ChatPromptFeatureId[],
+  unavailablePromptFeatures: ReadonlySet<ChatPromptFeatureId>
 ): Set<ChatPromptFeatureId> {
   const nextFeatures = new Set<ChatPromptFeatureId>()
   promptFeatures.forEach((feature) => nextFeatures.add(feature))
   lockedPromptFeatures.forEach((feature) => nextFeatures.add(feature))
+  unavailablePromptFeatures.forEach((feature) => nextFeatures.delete(feature))
   return nextFeatures
 }
 
@@ -58,36 +60,64 @@ export function useComposerPromptFeatures({
   promptFeatures,
   lockedPromptFeatures = EmptyLockedPromptFeatures,
   onPromptFeaturesChange,
+  unavailablePromptFeatures = EmptyUnavailablePromptFeatures,
+  resourceAvailabilityResolved = true,
 }: UseComposerPromptFeaturesArgs): UseComposerPromptFeaturesResult {
   const lockedPromptFeatureSet = useMemo(
     () => new Set<ChatPromptFeatureId>(lockedPromptFeatures),
     [lockedPromptFeatures]
   )
   const selectedPromptFeatures = useMemo(
-    () => buildPromptFeatureSet(promptFeatures, lockedPromptFeatures),
-    [lockedPromptFeatures, promptFeatures]
+    () => buildPromptFeatureSet(promptFeatures, lockedPromptFeatures, unavailablePromptFeatures),
+    [lockedPromptFeatures, promptFeatures, unavailablePromptFeatures]
   )
 
   const activePluginOptions = useMemo(
     () => buildActivePluginOptions(selectedPromptFeatures),
     [selectedPromptFeatures]
   )
-  const pluginOptions = useMemo(() => buildAvailablePluginOptions(), [])
+  const pluginOptions = useMemo(
+    () => buildAvailablePluginOptions(unavailablePromptFeatures),
+    [unavailablePromptFeatures]
+  )
+
+  useEffect(() => {
+    if (!resourceAvailabilityResolved || !onPromptFeaturesChange) return
+    const nextFeatureSet = new Set(promptFeatures)
+    unavailablePromptFeatures.forEach((feature) => nextFeatureSet.delete(feature))
+    const nextFeatures = emitOrderedFeatures(nextFeatureSet)
+    if (
+      nextFeatures.length === promptFeatures.length &&
+      nextFeatures.every((feature, index) => feature === promptFeatures[index])
+    )
+      return
+    onPromptFeaturesChange(nextFeatures)
+  }, [
+    onPromptFeaturesChange,
+    promptFeatures,
+    resourceAvailabilityResolved,
+    unavailablePromptFeatures,
+  ])
 
   const hasOfficeFeatureSelected = useMemo(
     () =>
       selectedPromptFeatures.has('office') ||
       OfficePromptFeatureIds.some((feature) => selectedPromptFeatures.has(feature)),
-    [selectedPromptFeatures],
+    [selectedPromptFeatures]
   )
 
   const updatePromptFeature = useCallback(
     (feature: ChatPromptFeatureId, enabled: boolean): void => {
       if (!onPromptFeaturesChange) return
+      if (unavailablePromptFeatures.has(feature)) return
 
       if (!enabled && lockedPromptFeatureSet.has(feature)) return
 
-      const nextFeatures = buildPromptFeatureSet(promptFeatures, lockedPromptFeatures)
+      const nextFeatures = buildPromptFeatureSet(
+        promptFeatures,
+        lockedPromptFeatures,
+        unavailablePromptFeatures
+      )
 
       if (feature === 'office') {
         if (enabled) {
@@ -118,23 +148,28 @@ export function useComposerPromptFeatures({
       lockedPromptFeatureSet.forEach((lockedFeature) => nextFeatures.add(lockedFeature))
       onPromptFeaturesChange(emitOrderedFeatures(nextFeatures))
     },
-    [lockedPromptFeatureSet, lockedPromptFeatures, onPromptFeaturesChange, promptFeatures]
+    [
+      lockedPromptFeatureSet,
+      lockedPromptFeatures,
+      onPromptFeaturesChange,
+      promptFeatures,
+      unavailablePromptFeatures,
+    ]
   )
 
   const updatePromptFeatureGroup = useCallback(
     (option: ChatInputPromptFeatureGroupOption, enabled: boolean): void => {
       if (!onPromptFeaturesChange) return
 
-      onPromptFeaturesChange(
-        applyPromptFeatureGroupSelection({
-          promptFeatures,
-          lockedPromptFeatures,
-          option,
-          enabled,
-        })
-      )
+      const nextFeatures = applyPromptFeatureGroupSelection({
+        promptFeatures,
+        lockedPromptFeatures,
+        option,
+        enabled,
+      }).filter((feature) => !unavailablePromptFeatures.has(feature))
+      onPromptFeaturesChange(nextFeatures)
     },
-    [lockedPromptFeatures, onPromptFeaturesChange, promptFeatures]
+    [lockedPromptFeatures, onPromptFeaturesChange, promptFeatures, unavailablePromptFeatures]
   )
 
   const updateExclusivePromptFeature = useCallback(
@@ -144,8 +179,13 @@ export function useComposerPromptFeatures({
       enabled: boolean
     ): void => {
       if (!onPromptFeaturesChange) return
+      if (unavailablePromptFeatures.has(feature)) return
 
-      const nextFeatures = buildPromptFeatureSet(promptFeatures, lockedPromptFeatures)
+      const nextFeatures = buildPromptFeatureSet(
+        promptFeatures,
+        lockedPromptFeatures,
+        unavailablePromptFeatures
+      )
       if (enabled) {
         excludedFeatures.forEach((excluded) => {
           if (!lockedPromptFeatureSet.has(excluded)) nextFeatures.delete(excluded)
@@ -157,7 +197,13 @@ export function useComposerPromptFeatures({
       lockedPromptFeatureSet.forEach((lockedFeature) => nextFeatures.add(lockedFeature))
       onPromptFeaturesChange(emitOrderedFeatures(nextFeatures))
     },
-    [lockedPromptFeatureSet, lockedPromptFeatures, onPromptFeaturesChange, promptFeatures]
+    [
+      lockedPromptFeatureSet,
+      lockedPromptFeatures,
+      onPromptFeaturesChange,
+      promptFeatures,
+      unavailablePromptFeatures,
+    ]
   )
 
   return {

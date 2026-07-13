@@ -20,7 +20,6 @@ export type DebugModuleId =
   | 'trace'
   | 'ipc'
   | 'requests'
-  | 'memory'
   | 'console'
   | 'logs'
 
@@ -33,7 +32,6 @@ const DEBUG_MODULE_IDS: DebugModuleId[] = [
   'trace',
   'ipc',
   'requests',
-  'memory',
   'console',
   'logs',
 ]

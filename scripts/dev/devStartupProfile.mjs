@@ -208,6 +208,12 @@ function printProfile(profile) {
   const slowResources = [...profile.renderer.resources]
     .sort((left, right) => right.duration - left.duration)
     .slice(0, 20)
+  const latestResources = [...profile.renderer.resources]
+    .sort(
+      (left, right) =>
+        right.startTime + right.duration - (left.startTime + left.duration)
+    )
+    .slice(0, 30)
 
   console.log('\nStartup profile marks:')
   for (const markEntry of profile.marks) {
@@ -241,6 +247,13 @@ function printProfile(profile) {
     )
   }
 
+  console.log('\nLatest renderer resources:')
+  for (const resource of latestResources) {
+    console.log(
+      `- ${resource.startTime}ms +${resource.duration}ms ${resource.initiatorType} ${resource.name}`
+    )
+  }
+
   console.log('\nStartup profile JSON:')
   console.log(JSON.stringify({
     marks: profile.marks,
@@ -253,6 +266,7 @@ function printProfile(profile) {
       resourceCount: profile.renderer.resources.length,
       interestingResources,
       slowResources,
+      latestResources,
     },
   }, null, 2))
 }

@@ -32,12 +32,12 @@ import { useModelPricing } from '@/runtime/pricing/ModelPricingContext'
 
 import {
   buildTokenUsageOverview,
+  createTokenUsageCalendarSelection,
   formatLocalDateInput,
-  inferTokenUsageRangeMode,
   type TokenUsageBucket,
   type TokenUsageModelBreakdown,
   type TokenUsageRangeMode,
-  type TokenUsageRangePreset,
+  type TokenUsageRangeSelection,
 } from './tokenUsagePage.model'
 
 import styles from './TokenUsagePage.module.css'
@@ -321,9 +321,10 @@ export default function TokenUsagePage(): ReactElement {
   const sessions = useChatStore((state) => state.chat.sessions)
   const hydrated = useChatStore((state) => state.diskSessionHydrated)
   const [now] = useState(Date.now)
-  const [rangeMode, setRangeMode] = useState<TokenUsageRangeMode>('month')
-  const [anchorDate, setAnchorDate] = useState(() => formatLocalDateInput(now))
-  const [customRange, setCustomRange] = useState<Nullable<Required<CalendarDateRangeValue>>>(null)
+  const [rangeSelection, setRangeSelection] = useState<TokenUsageRangeSelection>(() => ({
+    mode: 'month',
+    anchorDate: formatLocalDateInput(now),
+  }))
   const registeredAt =
     accountState.status === 'ready' ? accountState.snapshot.account.registeredAt : undefined
   const registeredTimestamp = registeredAt ? Date.parse(registeredAt) : Number.NaN
@@ -334,22 +335,15 @@ export default function TokenUsagePage(): ReactElement {
     () =>
       buildTokenUsageOverview({
         sessions,
-        selection:
-          rangeMode === 'custom' && customRange
-            ? {
-                mode: 'custom',
-                startDate: customRange.start,
-                endDate: customRange.end,
-              }
-            : { mode: rangeMode, anchorDate },
+        selection: rangeSelection,
         locale,
         minimumDate,
         now,
         pricingCatalog,
       }),
-    [anchorDate, customRange, locale, minimumDate, now, pricingCatalog, rangeMode, sessions]
+    [locale, minimumDate, now, pricingCatalog, rangeSelection, sessions]
   )
-  const rangeOptions: Array<{ value: TokenUsageRangePreset; label: string }> = [
+  const rangeOptions: Array<{ value: TokenUsageRangeMode; label: string }> = [
     { value: 'day', label: t('account.tokenUsageDay') },
     { value: 'week', label: t('account.tokenUsageWeek') },
     { value: 'month', label: t('account.tokenUsageMonth') },
@@ -360,24 +354,22 @@ export default function TokenUsagePage(): ReactElement {
   }
   const rangeDisplay = formatUsageRangeDisplay(locale, overview.startAt, overview.endAt)
 
-  const handlePresetChange = (nextMode: TokenUsageRangePreset): void => {
-    setCustomRange(null)
-    setRangeMode(nextMode)
+  const handlePresetChange = (nextMode: TokenUsageRangeMode): void => {
+    if (nextMode === 'custom') return
+    setRangeSelection((current) => ({
+      mode: nextMode,
+      anchorDate: current.mode === 'custom' ? current.endDate : current.anchorDate,
+    }))
   }
 
   const handleRangeChange = (nextRange: Nullable<Required<CalendarDateRangeValue>>): void => {
     if (!nextRange) {
       const today = formatLocalDateInput(Date.now())
-      setAnchorDate(today)
-      setCustomRange(null)
-      setRangeMode('day')
+      setRangeSelection({ mode: 'day', anchorDate: today })
       return
     }
 
-    const nextMode = inferTokenUsageRangeMode(nextRange.start, nextRange.end)
-    setAnchorDate(nextRange.end)
-    setCustomRange(nextMode === 'custom' ? nextRange : null)
-    setRangeMode(nextMode)
+    setRangeSelection(createTokenUsageCalendarSelection(nextRange.start, nextRange.end))
   }
 
   return (
@@ -390,7 +382,7 @@ export default function TokenUsagePage(): ReactElement {
           </div>
           <div className={styles.rangeControls}>
             <SegmentedControl
-              value={rangeMode as TokenUsageRangePreset}
+              value={rangeSelection.mode}
               variant="subtle"
               options={rangeOptions}
               ariaLabel={t('account.tokenUsageRangeLabel')}

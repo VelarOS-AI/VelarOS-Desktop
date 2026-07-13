@@ -8,15 +8,16 @@ import type {
   AuxiliaryModelConfig,
   AuxiliaryModelTaskId,
   ContextSummarizerConfig,
-  MemoryEmbeddingConfig,
+  KnowledgeEmbeddingConfig,
   OpenRouterRoutingConfig,
   SystemAdvancedRuntimeConfig,
   SystemBrowserConfig,
   SystemConfig,
   SystemDefaultEditorId,
   SystemGitConfig,
-  SystemProjectDiscoveryConfig,
+  SystemMemoryConfig,
   SystemNotificationPermissionStatus,
+  SystemProjectDiscoveryConfig,
   TeamModelMatrix,
   TeamWorkerModelConfig,
   TeamWorkerType,
@@ -24,6 +25,7 @@ import type {
 } from '@velaros/core/types'
 
 import type { SystemConfigUpdater } from '@hooks/app/provider/appConfig.shared'
+import type { SystemMemoryConfigPatch } from '@hooks/app/provider/appContext.shared'
 
 interface UseSystemConfigActionsOptions {
   runtimeConfig: SystemConfig
@@ -37,7 +39,7 @@ export interface UseSystemConfigActionsReturn {
   setProjectDiscoveryConfig: (patch: Partial<SystemProjectDiscoveryConfig>) => Promise<Result<void>>
   setGitConfig: (patch: Partial<SystemGitConfig>) => Promise<Result<void>>
   setOpenRouterConfig: (patch: Partial<OpenRouterRoutingConfig>) => Promise<Result<void>>
-  setMemoryEmbeddingConfig: (patch: Partial<MemoryEmbeddingConfig>) => Promise<Result<void>>
+  setKnowledgeEmbeddingConfig: (patch: Partial<KnowledgeEmbeddingConfig>) => Promise<Result<void>>
   setContextSummarizerConfig: (patch: Partial<ContextSummarizerConfig>) => Promise<Result<void>>
   setAuxiliaryModelConfig: (
     taskId: AuxiliaryModelTaskId,
@@ -54,6 +56,7 @@ export interface UseSystemConfigActionsReturn {
     patch: Partial<AgentProviderRuntimeConfig>
   ) => Promise<Result<void>>
   setBrowserConfig: (patch: Partial<SystemBrowserConfig>) => Promise<Result<void>>
+  setMemoryConfig: (patch: SystemMemoryConfigPatch) => Promise<Result<void>>
   setAdvancedRuntimeConfig: (patch: Partial<SystemAdvancedRuntimeConfig>) => Promise<Result<void>>
   isToolEnabled: (toolName: string) => boolean
   setToolEnabled: (toolName: string, enabled: boolean) => Promise<Result<void>>
@@ -138,14 +141,14 @@ export function useSystemConfigActions({
     [persistConfig]
   )
 
-  const setMemoryEmbeddingConfig = useCallback(
-    async (patch: Partial<MemoryEmbeddingConfig>): Promise<Result<void>> =>
+  const setKnowledgeEmbeddingConfig = useCallback(
+    async (patch: Partial<KnowledgeEmbeddingConfig>): Promise<Result<void>> =>
       persistConfig((current) => ({
         ...current,
-        memoryEmbedding: {
-          ...current.memoryEmbedding,
+        knowledgeEmbedding: {
+          ...current.knowledgeEmbedding,
           ...patch,
-          model: isUndefined(patch.model) ? current.memoryEmbedding.model : patch.model.trim(),
+          model: isUndefined(patch.model) ? current.knowledgeEmbedding.model : patch.model.trim(),
         },
       })),
     [persistConfig]
@@ -273,6 +276,22 @@ export function useSystemConfigActions({
     [persistConfig]
   )
 
+  const setMemoryConfig = useCallback(
+    async (patch: SystemMemoryConfigPatch): Promise<Result<void>> =>
+      persistConfig((current) => ({
+        ...current,
+        memory: {
+          ...current.memory,
+          ...patch,
+          capture: {
+            ...current.memory.capture,
+            ...patch.capture,
+          },
+        } satisfies SystemMemoryConfig,
+      })),
+    [persistConfig]
+  )
+
   const setAdvancedRuntimeConfig = useCallback(
     async (patch: Partial<SystemAdvancedRuntimeConfig>): Promise<Result<void>> =>
       persistConfig((current) => {
@@ -294,9 +313,6 @@ export function useSystemConfigActions({
               current.advancedRuntime.runProfileOverride,
               'advancedRuntime.runProfileOverride'
             ),
-            autoMemoryEnabled: isBoolean(patch.autoMemoryEnabled)
-              ? patch.autoMemoryEnabled
-              : current.advancedRuntime.autoMemoryEnabled,
             workspaceSandboxEnabled: isBoolean(patch.workspaceSandboxEnabled)
               ? patch.workspaceSandboxEnabled
               : current.advancedRuntime.workspaceSandboxEnabled,
@@ -341,13 +357,14 @@ export function useSystemConfigActions({
     setGitConfig,
     setProjectDiscoveryConfig,
     setOpenRouterConfig,
-    setMemoryEmbeddingConfig,
+    setKnowledgeEmbeddingConfig,
     setContextSummarizerConfig,
     setAuxiliaryModelConfig,
     setTeamModelMatrix,
     setTeamWorkerModelConfig,
     setProviderRuntimeConfig,
     setBrowserConfig,
+    setMemoryConfig,
     setAdvancedRuntimeConfig,
     isToolEnabled,
     setToolEnabled,

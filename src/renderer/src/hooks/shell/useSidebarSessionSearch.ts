@@ -62,7 +62,6 @@ export function useSidebarSessionSearch({
   const localResults = useMemo<SidebarSessionSearchResult[]>(
     () =>
       sessions
-        .filter((session) => session.kind !== 'memory')
         .map((session) => {
           const title = getSidebarSessionDisplayTitle(session, {
             chat: chatFallbackTitle,

@@ -2,7 +2,6 @@ export * from '../sub-agent'
 export type {
   CodingContextCollectOptions,
   CodingContextKnowledgeDomain,
-  CodingContextMemoryDomain,
   CodingContextMemoryMode,
   CodingContextSignals,
   CodingContextWorkspaceDomain,

@@ -13,26 +13,12 @@ import {
   KnowledgeVectorQuery,
   KnowledgeVectors,
 } from '../knowledge/storage'
-import {
-  MemoryDomain,
-  MemoryMaintenance,
-  MemoryMutation,
-  MemoryQuery,
-} from '../memory/domain'
-import {
-  EmbeddingApi,
-  Embeddings,
-  MemoryRepo,
-  MemoryRows,
-  MemoryVectorQuery,
-  MemoryVectors,
-} from '../memory/storage'
+import { EmbeddingApi, Embeddings } from '../memory/storage'
+import { MemoryTreeDomain, MemoryTreeRepository } from '../memory-tree'
 import type { MemoryRuntimeProviders } from '../Types'
 
 interface MemoryRuntime {
-  memoryDomainService: MemoryDomain
-  memoryVectors: MemoryVectors
-  embeddingService: Embeddings
+  memoryDomainService: MemoryTreeDomain
 }
 
 interface KnowledgeRuntime {
@@ -49,28 +35,8 @@ function createEmbeddingService(providers: MemoryRuntimeProviders): Embeddings {
 }
 
 function createMemoryRuntime(providers: MemoryRuntimeProviders): MemoryRuntime {
-  const memoryRows = new MemoryRows()
-  const memoryVectorQuery = new MemoryVectorQuery()
-  const memoryRepo = new MemoryRepo(memoryRows, providers.databaseProvider)
-  const memoryVectors = new MemoryVectors(memoryVectorQuery, providers.storagePathProvider)
-  const embeddingService = createEmbeddingService(providers)
-  const memoryMutationService = new MemoryMutation(memoryRepo, embeddingService, memoryVectors)
-  const memoryQueryService = new MemoryQuery(memoryRepo, embeddingService, memoryVectors)
-  const memoryMaintenanceService = new MemoryMaintenance(
-    memoryRepo,
-    memoryMutationService,
-    memoryVectors,
-    embeddingService
-  )
-
   return {
-    memoryDomainService: new MemoryDomain(
-      memoryMutationService,
-      memoryQueryService,
-      memoryMaintenanceService
-    ),
-    memoryVectors,
-    embeddingService,
+    memoryDomainService: new MemoryTreeDomain(new MemoryTreeRepository(providers.databaseProvider)),
   }
 }
 

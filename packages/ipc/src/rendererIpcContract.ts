@@ -99,21 +99,8 @@ import type {
   KnowledgeWorkspaceSyncOptions,
   KnowledgeWorkspaceSyncResult,
   ListProviderModelsRequest,
-  MemoryBackgroundJobFinishedEvent,
-  MemoryCreateFromChatQaBackgroundResult,
-  MemoryCreateFromChatQaInput,
-  MemoryCreateFromChatQaResult,
-  MemoryDeleteAfterCheckpointInput,
-  MemoryDeleteAfterCheckpointResult,
-  MemoryDiagnostics,
-  MemoryListOptions,
-  MemoryOptimizeResult,
-  MemoryRecord,
-  MemoryReindexOptions,
-  MemoryReindexResult,
-  MemorySearchOptions,
-  MemorySearchResult,
-  MemoryUpsertInput,
+  MemoryTreeDiagnosticsSnapshot,
+  MemoryTreeDreamRunSummary,
   MicrophonePermissionStatus,
   ModelPricingCatalog,
   ProviderModelCatalog,
@@ -527,32 +514,6 @@ export interface RendererIpcMethodTable {
   getSystemConfig: () => Promise<Result<SystemConfig>>
   setSystemConfig: (config: SystemConfig) => Promise<Result<void>>
 
-  // Memory
-  upsertMemory: (input: MemoryUpsertInput) => Promise<Result<MemoryRecord>>
-  approveMemoryCandidate: (id: string) => Promise<Result<MemoryRecord>>
-  createMemoryFromChatQa: (
-    input: MemoryCreateFromChatQaInput
-  ) => Promise<Result<MemoryCreateFromChatQaResult>>
-  createMemoryFromChatQaBackground: (
-    input: MemoryCreateFromChatQaInput
-  ) => Promise<Result<MemoryCreateFromChatQaBackgroundResult>>
-  onMemoryBackgroundJobFinished: (
-    cb: (event: MemoryBackgroundJobFinishedEvent) => void
-  ) => () => void
-  deleteMemoriesAfterCheckpoint: (
-    input: MemoryDeleteAfterCheckpointInput
-  ) => Promise<Result<MemoryDeleteAfterCheckpointResult>>
-  getMemory: (id: string) => Promise<Result<MemoryRecord>>
-  listMemories: (options?: MemoryListOptions) => Promise<Result<MemoryRecord[]>>
-  searchMemories: (
-    query: string,
-    options?: MemorySearchOptions
-  ) => Promise<Result<MemorySearchResult[]>>
-  setMemoryArchived: (id: string, archived: boolean) => Promise<Result<MemoryRecord>>
-  deleteMemory: (id: string) => Promise<Result<void>>
-  getMemoryDiagnostics: () => Promise<Result<MemoryDiagnostics>>
-  reindexMemories: (options?: MemoryReindexOptions) => Promise<Result<MemoryReindexResult>>
-  optimizeMemoryStore: () => Promise<Result<MemoryOptimizeResult>>
 
   // Scheduler（定时任务）
   listScheduledTasks: () => Promise<Result<ScheduledTask[]>>
@@ -576,6 +537,10 @@ export interface RendererIpcMethodTable {
     workspaceRoot: string,
     options?: KnowledgeWorkspaceSyncOptions
   ) => Promise<Result<KnowledgeWorkspaceSyncResult>>
+
+  // Memory Tree
+  getMemoryTreeDiagnostics: () => Promise<Result<MemoryTreeDiagnosticsSnapshot>>
+  runMemoryDreamNow: () => Promise<Result<MemoryTreeDreamRunSummary>>
 
   // Tools
   getToolOverview: () => Promise<Result<ToolOverview>>
@@ -903,10 +868,6 @@ export interface RendererIpcApi {
     | 'onHookArmHandoff'
     | 'onHookResolveHandoff'
     | 'getChatStreamSnapshots'
-    | 'onMemoryBackgroundJobFinished'
-    | 'createMemoryFromChatQa'
-    | 'createMemoryFromChatQaBackground'
-    | 'deleteMemoriesAfterCheckpoint'
     | 'readLocalAttachmentFile'
     | 'writeLocalAttachmentFile'
     | 'deleteSession'
@@ -1050,19 +1011,11 @@ export interface RendererIpcApi {
     | 'installSkillFromMarket'
     | 'onSkillsChanged'
     | 'onSkillMarketChanged'
-    | 'listMemories'
-    | 'searchMemories'
-    | 'getMemory'
-    | 'upsertMemory'
-    | 'deleteMemory'
-    | 'setMemoryArchived'
-    | 'approveMemoryCandidate'
-    | 'reindexMemories'
-    | 'optimizeMemoryStore'
     | 'reindexKnowledge'
     | 'syncKnowledgeWorkspace'
-    | 'getMemoryDiagnostics'
     | 'getKnowledgeDiagnostics'
+    | 'getMemoryTreeDiagnostics'
+    | 'runMemoryDreamNow'
     | 'listProviderModels'
     | 'validateProviderRuntime'
     | 'listDefaultEditors'

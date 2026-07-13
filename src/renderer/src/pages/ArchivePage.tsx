@@ -3,7 +3,6 @@ import {
   ArchiveIcon,
   ChatCircleTextIcon,
   CodeIcon,
-  DatabaseIcon,
   DesktopIcon,
   FolderSimpleIcon,
   GlobeIcon,
@@ -35,8 +34,8 @@ import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
 
 import styles from './ArchivePage.module.css'
 
-/** 来源筛选：对话/工作台/记忆是「入口」维度，与下方按位置分组的维度正交。 */
-type ArchiveSourceFilter = 'all' | 'chat' | 'workbench' | 'memory'
+/** 来源筛选：对话/工作台是「入口」维度，与下方按位置分组的维度正交。 */
+type ArchiveSourceFilter = 'all' | 'chat' | 'workbench'
 type ArchiveFolderSource = Exclude<ArchiveSourceFilter, 'all'>
 
 type ArchiveSectionKind = 'project' | 'system' | 'browser' | 'unknown'
@@ -65,7 +64,6 @@ function basename(path: string): string {
 }
 
 function resolveFolderSource(group: SidebarFolderGroup): ArchiveFolderSource {
-  if (group.kind === 'memory') return 'memory'
   if (group.surfaceScope?.surface === 'workbench') return 'workbench'
   return 'chat'
 }
@@ -171,7 +169,6 @@ export default function ArchivePage(): ReactElement {
     { value: 'all', label: t('archive.filterAll') },
     { value: 'chat', label: t('archive.filterChat') },
     { value: 'workbench', label: t('archive.filterWorkbench') },
-    { value: 'memory', label: t('archive.filterMemory') },
   ]
 
   const sections = useMemo<ArchivedSection[]>(() => {
@@ -248,7 +245,6 @@ export default function ArchivePage(): ReactElement {
 
   const resolveRowIcon = (folder: ArchivedFolderView): ReactElement => {
     if (folder.source === 'workbench') return <CodeIcon size={17} />
-    if (folder.source === 'memory') return <DatabaseIcon size={17} />
     if (folder.sectionKind === 'browser') return <GlobeIcon size={17} />
     return <ChatCircleTextIcon size={17} />
   }
@@ -372,9 +368,6 @@ export default function ArchivePage(): ReactElement {
                                   {t('archive.workbenchBadge')}
                                 </span>
                               )}
-                              {folder.source === 'memory' && (
-                                <span className={styles.chip}>{t('archive.memoryBadge')}</span>
-                              )}
                               {chipSpaces.map((space) => (
                                 <span key={space} className={styles.chip}>
                                   {spaceChipLabel(space)}
@@ -386,12 +379,6 @@ export default function ArchivePage(): ReactElement {
                             </div>
                           )}
                         </div>
-                        <time
-                          className={styles.rowDate}
-                          dateTime={new Date(folder.group.archivedAt ?? 0).toISOString()}
-                        >
-                          {formatArchivedAt(folder.group.archivedAt)}
-                        </time>
                         <div className={styles.sessionActions}>
                           <Button
                             variant="secondary"
@@ -414,6 +401,12 @@ export default function ArchivePage(): ReactElement {
                             <TrashIcon size={16} />
                           </IconButton>
                         </div>
+                        <time
+                          className={styles.rowDate}
+                          dateTime={new Date(folder.group.archivedAt ?? 0).toISOString()}
+                        >
+                          {formatArchivedAt(folder.group.archivedAt)}
+                        </time>
                       </article>
                     )
                   })}

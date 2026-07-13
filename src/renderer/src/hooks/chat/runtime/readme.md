@@ -20,7 +20,6 @@ define shared DTOs, preload channels or main-process behavior.
 - `useChat/useChatContextCompaction.ts`：上下文压缩控制器（执行主流程 + 两个看门 effect）。
 - `useChat/useChatGatewayBridges.ts`：velar-hooks send_task 与 dev gateway 会话桥接。
 - `useChat/useChatThinkingTranslation.ts`：思考过程翻译动作。
-- `useChat/useChatMemoryBridge.ts`：记忆保存卡片 + 自动记忆后台任务。
 - `useChatStreaming.ts`: coordinates stream state, sequence acceptance,
   background-session event cache, display-queue scheduling, text flush scheduling
   and local abort state.

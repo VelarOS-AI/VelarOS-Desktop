@@ -49,6 +49,7 @@ export interface TopToolbarProps {
   projectAiIndexSkipped: boolean
   isStartingProjectAiIndex: boolean
   onStartProjectAiIndex: () => void
+  codeGraphAvailable: boolean
   canOpenCodeGraph: boolean
   onOpenCodeGraph: () => void
 }
@@ -109,6 +110,7 @@ export function WorkbenchTopTrailing({
   projectAiIndexSkipped,
   isStartingProjectAiIndex,
   onStartProjectAiIndex,
+  codeGraphAvailable,
   canOpenCodeGraph,
   onOpenCodeGraph,
 }: Pick<
@@ -121,6 +123,7 @@ export function WorkbenchTopTrailing({
   | 'projectAiIndexSkipped'
   | 'isStartingProjectAiIndex'
   | 'onStartProjectAiIndex'
+  | 'codeGraphAvailable'
   | 'canOpenCodeGraph'
   | 'onOpenCodeGraph'
 > & {
@@ -184,20 +187,22 @@ export function WorkbenchTopTrailing({
         isRunningCommand={isRunningCommand}
         hasActiveRunCommand={hasActiveRunCommand}
       />
-      <WorkbenchTopIconAction
-        tooltip={codeGraphTooltip}
-        label={codeGraphLabel}
-        className={actionButtonClassName}
-        tooltipSide={tooltipSide}
-        disabled={aiIndexRunning}
-        onClick={handleCodeGraphAction}
-      >
-        {aiIndexRunning ? (
-          <SpinnerGapIcon size={17} className={styles.spinIcon} />
-        ) : (
-          <GraphIcon size={17} />
-        )}
-      </WorkbenchTopIconAction>
+      {codeGraphAvailable && (
+        <WorkbenchTopIconAction
+          tooltip={codeGraphTooltip}
+          label={codeGraphLabel}
+          className={actionButtonClassName}
+          tooltipSide={tooltipSide}
+          disabled={aiIndexRunning}
+          onClick={handleCodeGraphAction}
+        >
+          {aiIndexRunning ? (
+            <SpinnerGapIcon size={17} className={styles.spinIcon} />
+          ) : (
+            <GraphIcon size={17} />
+          )}
+        </WorkbenchTopIconAction>
+      )}
     </>
   )
 }

@@ -14,14 +14,13 @@ import { createPortal } from 'react-dom'
 import {
   CornersInIcon,
   CornersOutIcon,
-  DatabaseIcon,
   FileCodeIcon,
   FolderIcon,
   SidebarSimpleIcon,
   WrenchIcon,
 } from '@phosphor-icons/react'
 
-import type { ChatMessage, RecalledMemoryTrace, WorkspaceRootEntry } from '@velaros/core/types'
+import type { ChatMessage, WorkspaceRootEntry } from '@velaros/core/types'
 import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
 
 import type { FileChangeSummaryListEntry } from '@components/chat/conversation/files/FileChangeSummaryList'
@@ -37,7 +36,6 @@ import {
 import { useRendererPreferences } from '@hooks/app/provider/AppConfigProvider'
 import type { ChatWorkerThread } from '@hooks/chat'
 import { usePointerResize } from '@hooks/ui/usePointerResize'
-import { formatRecalledMemoryCardTitle } from '@utils/chat/memoryRecallPresentation.utils'
 import { formatWorkerThreadDisplayName } from '@utils/chat/workerThreadDisplay.utils'
 import { ChatWorkspaceStageTopBarControlsId } from '@/features/chat/surfaces/chatTopBarControlsHost'
 import type { ChatWorkspaceStageFileActions } from '@/features/chat/surfaces/chatWorkspaceStageFileActions'
@@ -51,11 +49,6 @@ import styles from '@/styles/features/chat/ChatWorkspaceStageChrome.module.css'
 const LazyChatWorkspaceWorkbenchStage = lazy(async () =>
   import('@/features/chat/surfaces/ChatWorkspaceWorkbenchStage').then((module) => ({
     default: module.ChatWorkspaceWorkbenchStage,
-  }))
-)
-const LazyChatMemoryRecallDetailPanel = lazy(async () =>
-  import('@/features/chat/surfaces/ChatMemoryRecallDetailPanel').then((module) => ({
-    default: module.ChatMemoryRecallDetailPanel,
   }))
 )
 const LazyChatSkillPreviewPanel = lazy(async () =>
@@ -104,18 +97,15 @@ interface ChatWorkspaceStageAuxiliaryTabsInput {
   onOpenBrowserLink?: (url: string) => void | Promise<void>
   onOpenFileChange?: (entry: FileChangeSummaryListEntry) => void | Promise<void>
   onReviewFileChanges?: (entries: FileChangeSummaryListEntry[]) => void | Promise<void>
-  onSelectedRecalledMemoryChange?: (memory: Nullable<RecalledMemoryTrace>) => void
   onSelectedWorkerThreadIdChange?: (threadId: Nullable<string>) => void
   activeAuxiliaryTabId: Nullable<string>
   onActiveAuxiliaryTabIdChange: (tabId: Nullable<string>) => void
-  openedRecalledMemories: RecalledMemoryTrace[]
   openedSkillPreviews: ChatWorkspaceStageSkillPreview[]
   sessionId: string
   stageFileActions: ChatWorkspaceStageFileActions
   t: ReturnType<typeof useI18n>['t']
   visibleWorkerThreads: ChatWorkerThread[]
   workspaceRoots?: WorkspaceRootEntry[]
-  onCloseRecalledMemory: (memory: RecalledMemoryTrace) => void
   onCloseSkillPreview: (skill: ChatWorkspaceStageSkillPreview) => void
   onCloseWorkerThread: (threadId: string) => void
 }
@@ -124,31 +114,12 @@ function buildWorkerThreadTabId(threadId: string): string {
   return `worker-thread:${threadId}`
 }
 
-function buildMemoryRecallTabId(memory: RecalledMemoryTrace): string {
-  return `memory:${memory.sourceRole}:${memory.id}`
-}
-
 function buildSkillPreviewTabId(skill: Pick<ChatWorkspaceStageSkillPreview, 'id'>): string {
   return `skill:${skill.id}`
 }
 
-function getRecalledMemorySourceRoleLabel(
-  sourceRole: RecalledMemoryTrace['sourceRole'],
-  t: ReturnType<typeof useI18n>['t']
-): string {
-  switch (sourceRole) {
-    case 'project':
-      return t('chat.recalledMemorySourceProject')
-    case 'task':
-      return t('chat.recalledMemorySourceTask')
-    case 'session':
-      return t('chat.recalledMemorySourceSession')
-  }
-}
-
 function buildChatWorkspaceStageAuxiliaryTabs({
   activeWorkspaceRoot,
-  onCloseRecalledMemory,
   onCloseSkillPreview,
   onCloseWorkerThread,
   onOpenBrowserLink,
@@ -156,9 +127,7 @@ function buildChatWorkspaceStageAuxiliaryTabs({
   onReviewFileChanges,
   activeAuxiliaryTabId,
   onActiveAuxiliaryTabIdChange,
-  onSelectedRecalledMemoryChange,
   onSelectedWorkerThreadIdChange,
-  openedRecalledMemories,
   openedSkillPreviews,
   sessionId,
   stageFileActions,
@@ -203,31 +172,6 @@ function buildChatWorkspaceStageAuxiliaryTabs({
     }
   })
 
-  const memoryTabs = openedRecalledMemories.map((memory) => {
-    const sourceRoleLabel = getRecalledMemorySourceRoleLabel(memory.sourceRole, t)
-    const memoryTitle = formatRecalledMemoryCardTitle(memory.title, sourceRoleLabel)
-    const memoryTabId = buildMemoryRecallTabId(memory)
-
-    return {
-      id: memoryTabId,
-      title: memoryTitle,
-      label: memoryTitle,
-      icon: <DatabaseIcon size={14} weight="duotone" />,
-      active: activeAuxiliaryTabId === memoryTabId,
-      kind: 'memory',
-      onSelect: () => {
-        onActiveAuxiliaryTabIdChange(memoryTabId)
-        onSelectedRecalledMemoryChange?.(memory)
-      },
-      onClose: () => onCloseRecalledMemory(memory),
-      content: (
-        <Suspense fallback={<div className={styles.stageLoading} aria-busy="true" />}>
-          <LazyChatMemoryRecallDetailPanel memory={memory} />
-        </Suspense>
-      ),
-    }
-  })
-
   const skillTabs = openedSkillPreviews.map((skill) => {
     const skillTabId = buildSkillPreviewTabId(skill)
 
@@ -248,7 +192,7 @@ function buildChatWorkspaceStageAuxiliaryTabs({
     }
   })
 
-  return [...workerThreadTabs, ...memoryTabs, ...skillTabs]
+  return [...workerThreadTabs, ...skillTabs]
 }
 
 function clampWorkspaceStageChatRailWidth(
@@ -302,7 +246,6 @@ interface ChatWorkspaceStageChromeProps {
   requestedWorkspacePath?: LooseOptional<string>
   requestedSystemWorkspacePath?: LooseOptional<string>
   requestedSkillPreview?: LooseOptional<ChatWorkspaceStageSkillPreview>
-  selectedRecalledMemory?: LooseOptional<RecalledMemoryTrace>
   sessionId: string
   selectedWorkerThreadId?: LooseOptional<string>
   workerThreadOpenRequestKey?: number
@@ -315,7 +258,6 @@ interface ChatWorkspaceStageChromeProps {
   onReviewFileChanges?: (entries: FileChangeSummaryListEntry[]) => void | Promise<void>
   onRequestedSystemWorkspacePathConsumed?: () => void
   onRequestedWorkspacePathConsumed?: () => void
-  onSelectedRecalledMemoryChange?: (memory: Nullable<RecalledMemoryTrace>) => void
   onSelectedWorkerThreadIdChange?: (threadId: Nullable<string>) => void
 }
 
@@ -330,12 +272,10 @@ export function ChatWorkspaceStageChrome({
   onReviewFileChanges,
   onRequestedSystemWorkspacePathConsumed,
   onRequestedWorkspacePathConsumed,
-  onSelectedRecalledMemoryChange,
   onSelectedWorkerThreadIdChange,
   requestedWorkspacePath = null,
   requestedSystemWorkspacePath = null,
   requestedSkillPreview = null,
-  selectedRecalledMemory = null,
   selectedWorkerThreadId = null,
   sessionId,
   workerThreadOpenRequestKey = 0,
@@ -357,6 +297,8 @@ export function ChatWorkspaceStageChrome({
   const [isWorkspaceStageFilePanelOpen, setIsWorkspaceStageFilePanelOpen] = useState(false)
   const [isWorkspaceStageFilePanelInline, setIsWorkspaceStageFilePanelInline] = useState(false)
   const [isWorkspaceStageOpen, setIsWorkspaceStageOpen] = useState(false)
+  const [activatedWorkspaceStageKey, setActivatedWorkspaceStageKey] =
+    useState<Nullable<string>>(null)
   const [workspaceStageHasEditorTabs, setWorkspaceStageHasEditorTabs] = useState(false)
   const [closedWorkerThreadIds, setClosedWorkerThreadIds] = useState<ReadonlySet<string>>(
     () => new Set()
@@ -364,9 +306,6 @@ export function ChatWorkspaceStageChrome({
   const [openedWorkspaceStageWorkerThreadIds, setOpenedWorkspaceStageWorkerThreadIds] = useState<
     ReadonlySet<string>
   >(() => new Set())
-  const [openedWorkspaceStageMemories, setOpenedWorkspaceStageMemories] = useState<
-    RecalledMemoryTrace[]
-  >([])
   const [openedWorkspaceStageSkillPreviews, setOpenedWorkspaceStageSkillPreviews] = useState<
     ChatWorkspaceStageSkillPreview[]
   >([])
@@ -384,6 +323,7 @@ export function ChatWorkspaceStageChrome({
   const selectedWorkerThreadOpenRequestKeyRef = useRef(workerThreadOpenRequestKey)
   const hasProjectStage = !!workspaceRootPath
   const hasSystemFileStage = isSystemWorkspaceActive
+  const workspaceStageKey = `${sessionId}:${workspaceRootPath ?? 'system'}`
   const stageWorkerThreadPlacement = useMemo(
     () => groupWorkerThreadsByTranscriptAnchor(messages, workerThreads),
     [messages, workerThreads]
@@ -413,10 +353,9 @@ export function ChatWorkspaceStageChrome({
   const workspaceStageAuxiliaryTabIds = useMemo(
     () => [
       ...workspaceStageWorkerThreads.map((thread) => buildWorkerThreadTabId(thread.threadId)),
-      ...openedWorkspaceStageMemories.map((memory) => buildMemoryRecallTabId(memory)),
       ...openedWorkspaceStageSkillPreviews.map((skill) => buildSkillPreviewTabId(skill)),
     ],
-    [openedWorkspaceStageMemories, openedWorkspaceStageSkillPreviews, workspaceStageWorkerThreads]
+    [openedWorkspaceStageSkillPreviews, workspaceStageWorkerThreads]
   )
   const resolveNextWorkspaceStageAuxiliaryTabId = useCallback(
     (closedTabId: string): Nullable<string> => {
@@ -445,23 +384,6 @@ export function ChatWorkspaceStageChrome({
 
       const next = new Set(current)
       next.delete(threadId)
-      return next
-    })
-  }, [])
-  const openWorkspaceStageMemory = useCallback(function openWorkspaceStageMemory(
-    memory: RecalledMemoryTrace
-  ): void {
-    const memoryTabId = buildMemoryRecallTabId(memory)
-
-    setOpenedWorkspaceStageMemories((current) => {
-      const existingIndex = current.findIndex(
-        (item) => buildMemoryRecallTabId(item) === memoryTabId
-      )
-      if (existingIndex < 0) return [...current, memory]
-      if (current[existingIndex] === memory) return current
-
-      const next = [...current]
-      next[existingIndex] = memory
       return next
     })
   }, [])
@@ -496,31 +418,6 @@ export function ChatWorkspaceStageChrome({
       )
     },
     [resolveNextWorkspaceStageAuxiliaryTabId]
-  )
-  const handleRecalledMemoryClose = useCallback(
-    (memory: RecalledMemoryTrace): void => {
-      const closedTabId = buildMemoryRecallTabId(memory)
-      const nextActiveTabId = resolveNextWorkspaceStageAuxiliaryTabId(closedTabId)
-
-      setOpenedWorkspaceStageMemories((current) =>
-        current.filter((item) => buildMemoryRecallTabId(item) !== closedTabId)
-      )
-      setActiveWorkspaceStageAuxiliaryTabId((current) =>
-        current === closedTabId ? nextActiveTabId : current
-      )
-
-      if (
-        selectedRecalledMemory &&
-        buildMemoryRecallTabId(selectedRecalledMemory) === closedTabId
-      ) {
-        onSelectedRecalledMemoryChange?.(null)
-      }
-    },
-    [
-      onSelectedRecalledMemoryChange,
-      resolveNextWorkspaceStageAuxiliaryTabId,
-      selectedRecalledMemory,
-    ]
   )
   const handleWorkerThreadClose = useCallback(
     (threadId: string): void => {
@@ -561,7 +458,6 @@ export function ChatWorkspaceStageChrome({
     () =>
       buildChatWorkspaceStageAuxiliaryTabs({
         activeWorkspaceRoot: workspaceRootPath,
-        onCloseRecalledMemory: handleRecalledMemoryClose,
         onCloseSkillPreview: handleSkillPreviewClose,
         onCloseWorkerThread: handleWorkerThreadClose,
         onOpenBrowserLink,
@@ -569,9 +465,7 @@ export function ChatWorkspaceStageChrome({
         onReviewFileChanges,
         activeAuxiliaryTabId: activeWorkspaceStageAuxiliaryTabId,
         onActiveAuxiliaryTabIdChange: setActiveWorkspaceStageAuxiliaryTabId,
-        onSelectedRecalledMemoryChange,
         onSelectedWorkerThreadIdChange,
-        openedRecalledMemories: openedWorkspaceStageMemories,
         openedSkillPreviews: openedWorkspaceStageSkillPreviews,
         sessionId,
         stageFileActions,
@@ -581,15 +475,12 @@ export function ChatWorkspaceStageChrome({
       }),
     [
       activeWorkspaceStageAuxiliaryTabId,
-      handleRecalledMemoryClose,
       handleSkillPreviewClose,
       handleWorkerThreadClose,
       onOpenBrowserLink,
       onOpenFileChange,
       onReviewFileChanges,
-      onSelectedRecalledMemoryChange,
       onSelectedWorkerThreadIdChange,
-      openedWorkspaceStageMemories,
       openedWorkspaceStageSkillPreviews,
       sessionId,
       stageFileActions,
@@ -611,6 +502,8 @@ export function ChatWorkspaceStageChrome({
     workspaceStageAuxiliaryTabs.length > 0
   const workspaceStageHasVisibleContent =
     workspaceStageHasEditorTabs || workspaceStageHasPendingEditorTabs
+  const shouldMountWorkspaceStage =
+    isWorkspaceStageOpen || activatedWorkspaceStageKey === workspaceStageKey
   const activeWorkspacePath = requestedWorkspacePath
   const sessionChangeEntries = resolveChatWorkspaceStageSessionChanges(messages)
   const contentStyle = optionalWhen(hasWorkspaceStage, {
@@ -619,12 +512,13 @@ export function ChatWorkspaceStageChrome({
 
   const openWorkspaceStage = useCallback(
     (options: { revealProjectFiles?: boolean } = {}): void => {
+      setActivatedWorkspaceStageKey(workspaceStageKey)
       setIsWorkspaceStageOpen(true)
       if (options.revealProjectFiles && hasProjectStage) {
         setIsWorkspaceStageFilePanelOpen(true)
       }
     },
-    [hasProjectStage]
+    [hasProjectStage, workspaceStageKey]
   )
 
   const revealWorkspaceStageProjectFiles = useCallback(
@@ -673,15 +567,6 @@ export function ChatWorkspaceStageChrome({
     deactivateWorkspaceStageAuxiliaryTab()
     openWorkspaceStage()
   }, [deactivateWorkspaceStageAuxiliaryTab, hasRequestedWorkspaceStagePath, openWorkspaceStage])
-
-  useEffect(() => {
-    if (!selectedRecalledMemory) return
-
-    openWorkspaceStageMemory(selectedRecalledMemory)
-    setActiveWorkspaceStageAuxiliaryTabId(buildMemoryRecallTabId(selectedRecalledMemory))
-    openWorkspaceStage()
-    setIsWorkspaceStageExpanded(false)
-  }, [openWorkspaceStage, openWorkspaceStageMemory, selectedRecalledMemory])
 
   useEffect(() => {
     if (!requestedSkillPreview) return
@@ -978,7 +863,7 @@ export function ChatWorkspaceStageChrome({
             />
             <div ref={stagePaneRef} className={styles.stagePane}>
               <Suspense fallback={<div className={styles.stageLoading} aria-busy="true" />}>
-                {workspaceRootPath ? (
+                {!shouldMountWorkspaceStage ? null : workspaceRootPath ? (
                   <LazyChatWorkspaceWorkbenchStage
                     workspaceRootPath={workspaceRootPath}
                     activeWorkspacePath={activeWorkspacePath}

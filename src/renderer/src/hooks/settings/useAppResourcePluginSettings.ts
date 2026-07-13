@@ -124,14 +124,16 @@ function buildActionViewModel(
     }
   }
 
-  if (install?.phase === 'failed') return {
+  if (install?.phase === 'failed')
+    return {
       errorLabel: t('settings.pluginInstallFailed', {
         reason: translateInstallError(toNullable(install.error), t),
       }),
       action: { kind: 'install', label: t('settings.pluginInstallRetryAction') },
     }
 
-  if (!plugin.installed) return {
+  if (!plugin.installed)
+    return {
       errorLabel: null,
       action: { kind: 'install', label: t('settings.pluginInstallAction') },
     }
@@ -210,7 +212,10 @@ export function useAppResourcePluginSettings(): UseAppResourcePluginSettingsRetu
   )
 
   const plugins = useMemo(
-    () => (catalog?.plugins ?? []).map((plugin) => buildPluginViewModel(plugin, t)),
+    () =>
+      (catalog?.plugins ?? [])
+        .filter((plugin) => plugin.installed)
+        .map((plugin) => buildPluginViewModel(plugin, t)),
     [catalog?.plugins, t]
   )
 

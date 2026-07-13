@@ -7,7 +7,6 @@ import {
   restoreWorkspaceCheckpoint,
 } from '@hooks/chat/runtime/effects/chatExecutionCheckpointEffects'
 import {
-  deleteMemoriesAfterCheckpoint,
   rollbackRemovedMessageFileChanges,
 } from '@hooks/chat/runtime/effects/chatExecutionRewindEffects'
 import { isChatSessionBusy } from '@hooks/chat/runtime/models/chatRuntimeLifecycle'
@@ -95,7 +94,6 @@ export function useChatExecutionStopRewind({
       if (fileEffects.rollbackFileChanges) {
         await rollbackRemovedMessageFileChanges(currentSession.id, checkpoint.removedMessages)
       }
-      await deleteMemoriesAfterCheckpoint(currentSession.id, checkpoint.cutoffTimestamp)
 
       pendingClientRequestRef.current = null
       updateChatSession(currentSession.id, (session) => {

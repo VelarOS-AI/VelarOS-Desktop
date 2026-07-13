@@ -13,7 +13,6 @@ import {
   ArchiveIcon,
   CaretDownIcon,
   CaretRightIcon,
-  DatabaseIcon,
   DotsSixVerticalIcon,
   FolderSimpleIcon,
   PlusIcon,
@@ -201,15 +200,6 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
       cancelAddMenuClose()
       setAddMenu(null)
       actions.onAddWorkspaceToFolder(folderId, space)
-    },
-    [actions, cancelAddMenuClose]
-  )
-
-  const openFolderMemory = useCallback(
-    (folderId: string): void => {
-      cancelAddMenuClose()
-      setAddMenu(null)
-      actions.onOpenFolderMemory(folderId)
     },
     [actions, cancelAddMenuClose]
   )
@@ -965,16 +955,6 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
                   </button>
                 )
               })}
-              <button
-                type="button"
-                className={styles.folderAddItem}
-                aria-label={t('sidebar.folderMemory')}
-                title={t('sidebar.folderMemory')}
-                onClick={() => openFolderMemory(addMenu.folderId)}
-              >
-                <DatabaseIcon className={styles.sessionActionIcon} />
-                <span className={styles.folderAddItemTip}>{t('sidebar.folderMemory')}</span>
-              </button>
             </div>,
             document.body
           )

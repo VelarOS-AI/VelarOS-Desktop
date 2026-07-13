@@ -60,16 +60,15 @@ const zhExampleLabels: Record<string, string> = {
 const zhRecommendationPatches: Record<string, LocalizedRecommendationPatch> = {
   'buttons:primary-command': {
     title: '设置弹窗底部（保存流）',
-    description:
-      '与 MemoryEditDialog 一致：outline 取消 + 主按钮保存，均为 size="sm"，放在 SettingsPanelDialog footer。',
+    description: 'outline 取消 + 主按钮保存，均为 size="sm"，放在 SettingsPanelDialog footer。',
   },
   'buttons:secondary-command': {
     title: '危险操作确认底部',
-    description: '与 MemoryDeleteDialog 一致：outline 关闭 + destructive 确认，保持紧凑 sm 高度。',
+    description: 'outline 关闭 + destructive 确认，保持紧凑 sm 高度。',
   },
   'buttons:toolbar-icon': {
-    title: '分区搜索（记忆设置）',
-    description: '与 MemorySettingsPanel 区块搜索一致：AnchoredPopover 锚点内 ghost + icon-sm。',
+    title: '分区搜索（设置页）',
+    description: '与 SkillSettingsPanel 区块搜索一致：AnchoredPopover 锚点内 ghost + icon-sm。',
   },
   'buttons:visible-boundary': {
     title: '区块标题附加操作（技能）',
@@ -81,11 +80,11 @@ const zhRecommendationPatches: Record<string, LocalizedRecommendationPatch> = {
   },
   'fields:select-with-description': {
     title: '表单栅格里的 Select',
-    description: '与 MemoryEditDialog 相同：绑定草稿态的 Select size="sm"。',
+    description: '绑定草稿态的 Select size="sm"。',
   },
   'fields:textarea-notes': {
     title: '长文本字段',
-    description: '与 MemoryEditDialog 正文相同：多行 Textarea size="sm"。',
+    description: '多行 Textarea size="sm"。',
   },
   'fields:calendar-date-picker': {
     title: '定时任务日期锚点',
@@ -105,9 +104,8 @@ const zhRecommendationPatches: Record<string, LocalizedRecommendationPatch> = {
     description: '与 ToolCatalogPanel 相同：行尾的 Checkbox size="sm" 与堆叠文案。',
   },
   'feedback:action-card': {
-    title: '对话中的记忆保存卡片',
-    description:
-      '与 MemorySaveCard 相同：success 语气、DatabaseIcon、紧凑标题/描述与 Phosphor 图标按钮。',
+    title: '对话中的操作反馈卡片',
+    description: '使用明确的状态语气、紧凑标题/描述与 Phosphor 图标按钮。',
   },
   'tabs:local-tabs': {
     title: '设置页外壳',
@@ -147,12 +145,12 @@ const zhRecommendationPatches: Record<string, LocalizedRecommendationPatch> = {
   'data-table:settings-business-data-table': {
     title: '设置列表基于 BusinessDataTable',
     description:
-      '技能、记忆等设置里的表格不是第二套表格基元：SkillManagementPanel、MemoryRecordList 等在 BusinessDataTable 上叠无边框样式、可选 headerSlot 工具条、排序列、行操作与客户端分页。新增类似列表应对齐这些实现，而不是在组件库再挂一层「业务表格」条目。',
+      '设置里的表格不是第二套表格基元：SkillManagementPanel 在 BusinessDataTable 上叠无边框样式、可选 headerSlot 工具条、排序列、行操作与客户端分页。新增类似列表应对齐该实现，而不是在组件库再挂一层「业务表格」条目。',
   },
   'fields:settings-memory-and-model-forms': {
-    title: '设置里的模型 / 系统 / 记忆表单组合',
+    title: '设置里的模型 / 系统表单组合',
     description:
-      'MemoryOverviewPanel、ModelSelectionControl、ModelProviderConfigCard、ModelSettingsStatusBlock、DefaultEditorSelectRow、SystemPromptAppendField 等仍由本节 Input / Select / Textarea / SettingsRow 等基元堆叠而成；请直接对照源码实现，而不是在业务组件分区重复开条目。',
+      'ModelSelectionControl、ModelProviderConfigCard、ModelSettingsStatusBlock、DefaultEditorSelectRow、SystemPromptAppendField 等仍由本节 Input / Select / Textarea / SettingsRow 等基元堆叠而成；请直接对照源码实现，而不是在业务组件分区重复开条目。',
   },
   'layout-primitives:project-discovery-roots-list': {
     title: '可编辑扫描根列表',
@@ -160,9 +158,8 @@ const zhRecommendationPatches: Record<string, LocalizedRecommendationPatch> = {
       'ProjectDiscoveryRootsPanel 在设置卡片内用 Stack、行内操作与边框 token 组成密集列表；在「布局基元」推荐用法中对照实现即可。',
   },
   'business-surfaces:memory-record-detail-pane': {
-    title: '记忆检查分区',
-    description:
-      'MemoryRecordDetail 用 BusinessSurface 的 default / code 变体承载摘要与代码式正文及标签行；见 BusinessSurface 推荐用法。',
+    title: '检查面板分区',
+    description: '使用 BusinessSurface 的 default / code 变体承载摘要与代码式正文；见推荐用法。',
   },
 }
 
@@ -170,13 +167,13 @@ const zhEntryPatches: Record<string, LocalizedEntryPatch> = {
   buttons: {
     domain: '主窗口',
     usage:
-      'Button 用于 Memory 设置弹窗、TopBar 等；IconButton 用于分区搜索、SettingsSection 标题附加区（ghost + icon-sm）；CopyButton 与 DeleteOutlineIconButton 用于剪贴板与危险图标操作（如 MemoryBatchActionDock）。',
+      'Button 用于设置弹窗、TopBar 等；IconButton 用于分区搜索、SettingsSection 标题附加区（ghost + icon-sm）；CopyButton 与 DeleteOutlineIconButton 用于剪贴板与危险图标操作。',
     avoid: '图标独占点击不要用 Button；IconButton 内不要放可见文字；对话框 footer 保持 sm 密度。',
   },
   fields: {
     domain: '主窗口',
     usage:
-      'MemoryEditDialog 的 Select/Textarea、设置分区 Popover 内的 Input 等；扩展控件用 NumberInput / Picker。模型 / 系统 / 记忆设置里其它表单行见本页「推荐用法」中的源码索引。',
+      '设置表单使用 Select/Textarea、分区 Popover 内的 Input 等；扩展控件用 NumberInput / Picker。模型 / 系统设置里的其它表单行见本页「推荐用法」中的源码索引。',
     avoid: '不要把 IPC DTO 直接绑到控件；由 hooks/settings 映射成 view model。',
   },
   'choice-controls': {
@@ -188,7 +185,7 @@ const zhEntryPatches: Record<string, LocalizedEntryPatch> = {
   feedback: {
     domain: '主窗口',
     usage:
-      'ActionCard 参考 MemorySaveCard；徽标/面板/SettingsSection 参考模型与系统设置卡片的排版。',
+      'ActionCard 用于紧凑操作反馈；徽标/面板/SettingsSection 参考模型与系统设置卡片的排版。',
     avoid: 'ActionCard 不要塞长文；表格或大段说明用 SettingsCard / Panel。',
   },
   'velar-sail-mark': {
@@ -213,13 +210,13 @@ const zhEntryPatches: Record<string, LocalizedEntryPatch> = {
   'data-table': {
     domain: '主窗口',
     usage:
-      'DataTable 用于带外框条纹与分页的通用表；BusinessDataTable 默认无边框列表样式。记忆、技能等设置里的表格是该基元上的组合实现，见本页「推荐用法」。',
+      'DataTable 用于带外框条纹与分页的通用表；BusinessDataTable 默认无边框列表样式。技能等设置列表是该基元上的组合实现，见本页「推荐用法」。',
     avoid: '不要用于对话流式长文；语义保持原生 table。',
   },
   'business-surfaces': {
     domain: '主窗口',
     usage:
-      'BusinessSurface 用于 SettingsPanelDialog 内与详情里的无框 tonal 块（MemoryRecordDetail、SkillEditorDialog）；记忆详情分区组合见「推荐用法」。',
+      'BusinessSurface 用于 SettingsPanelDialog 内与详情里的无框 tonal 块（如 SkillEditorDialog）；详情分区组合见「推荐用法」。',
     avoid: '不要用它替换通用布局里的 Panel；仅用于业务/只读块。',
   },
   'layout-primitives': {

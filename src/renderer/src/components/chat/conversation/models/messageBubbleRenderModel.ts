@@ -291,7 +291,6 @@ export function hasVisibleSegmentContent(segment: ToolRenderSegment): boolean {
     case 'capability-auto-approval':
     case 'html-artifact':
     case 'user-action-card':
-    case 'memory-save-card':
     case 'scheduled-task-proposal':
       return true
     case 'workspace-auto-approval':
@@ -469,14 +468,6 @@ function messageRenderSegmentIsTrailingActivity(segment: MessageRenderSegment): 
   )
 }
 
-function messageRenderSegmentIsPostSummaryCompanion(segment: MessageRenderSegment): boolean {
-  return (
-    segment.kind === 'segment' &&
-    segment.segment.kind === 'block' &&
-    segment.segment.block.type === 'memory-save-card'
-  )
-}
-
 export function getProcessedActivitySummaryBoundaryIndex(
   segments: MessageRenderSegment[],
   options: ProcessedActivitySummaryBoundaryOptions = {}
@@ -492,10 +483,6 @@ export function getProcessedActivitySummaryBoundaryIndex(
     if (messageSegmentHasStartedText(segment)) {
       summaryTextIndex = index
       break
-    }
-
-    if (messageRenderSegmentIsPostSummaryCompanion(segment)) {
-      continue
     }
 
     if (options.allowTrailingActivity && messageRenderSegmentIsTrailingActivity(segment)) {

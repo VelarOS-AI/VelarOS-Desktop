@@ -132,39 +132,6 @@ const ChatUpdateGoalLifecycleRequestSchema = withSession({
   action: z.enum(['resume', 'pause', 'block', 'complete', 'cancel', 'remove']),
 })
 
-const MemoryUpsertRequestSchema = z.looseObject({
-  id: OptionalStringSchema,
-  kind: RequiredStringSchema,
-  title: RequiredStringSchema,
-  summary: z.string().optional(),
-  content: z.string(),
-  source: z.string().optional(),
-  tags: z.array(z.string()).optional(),
-  metadata: UnknownRecordSchema.optional(),
-})
-
-const MemoryCreateFromChatQaRequestSchema = z.looseObject({
-  sessionId: RequiredStringSchema,
-  userMessageId: RequiredStringSchema,
-  assistantMessageId: RequiredStringSchema,
-  sourceMessageIds: z.array(z.string()).optional(),
-  question: z.string(),
-  answer: z.string(),
-  targetKind: z.string().optional(),
-  workspaceRoot: OptionalStringSchema,
-  trigger: z.enum(['manual', 'model']).optional(),
-  conversationMessageCount: z.number().optional(),
-  conversationTurnCount: z.number().optional(),
-  sessionLineage: LooseRecordSchema.optional(),
-})
-
-const MemoryDeleteAfterCheckpointRequestSchema = z.looseObject({
-  sessionId: RequiredStringSchema,
-  cutoffTimestamp: z.number().finite(),
-})
-
-const MemoryReindexRequestSchema = z.looseObject({}).optional()
-
 const ScheduledTaskScheduleSchema = z.discriminatedUnion('kind', [
   z.looseObject({
     kind: z.literal('interval'),
@@ -462,21 +429,13 @@ const IpcRequestArgSchemas = {
   [IpcChannel.Execution_ProvideInput]: single(ExecutionProvideInputRequestSchema),
   [IpcChannel.Execution_RelaySubAgentGuidance]: single(ExecutionRelaySubAgentGuidanceRequestSchema),
   [IpcChannel.Execution_ResolveConfirmation]: single(ExecutionResolveConfirmationRequestSchema),
-  [IpcChannel.Memory_ApproveCandidate]: single(RequiredStringSchema),
-  [IpcChannel.Memory_CreateFromChatQa]: single(MemoryCreateFromChatQaRequestSchema),
-  [IpcChannel.Memory_CreateFromChatQaBackground]: single(MemoryCreateFromChatQaRequestSchema),
-  [IpcChannel.Memory_Delete]: single(RequiredStringSchema),
-  [IpcChannel.Memory_DeleteAfterCheckpoint]: single(MemoryDeleteAfterCheckpointRequestSchema),
-  [IpcChannel.Memory_Optimize]: EmptyArgsSchema,
-  [IpcChannel.Memory_Reindex]: optionalSingle(MemoryReindexRequestSchema),
-  [IpcChannel.Memory_SetArchived]: tuple([RequiredStringSchema, z.boolean()]),
-  [IpcChannel.Memory_Upsert]: single(MemoryUpsertRequestSchema),
   [IpcChannel.Scheduler_CreateTask]: single(ScheduledTaskCreateRequestSchema),
   [IpcChannel.Scheduler_DeleteTask]: single(RequiredStringSchema),
   [IpcChannel.Scheduler_GenerateRule]: single(GenerateScheduleRuleRequestSchema),
   [IpcChannel.Scheduler_RunNow]: single(RequiredStringSchema),
   [IpcChannel.Scheduler_TerminateRun]: single(RequiredStringSchema),
   [IpcChannel.Scheduler_UpdateTask]: single(ScheduledTaskUpdateRequestSchema),
+  [IpcChannel.MemoryTree_RunDreamNow]: EmptyArgsSchema,
   [IpcChannel.System_AddWorkspaceRoot]: single(SystemWorkspaceRootMutationRequestSchema),
   [IpcChannel.System_CaptureWorkspaceCheckpoint]: single(
     SystemCaptureWorkspaceCheckpointRequestSchema

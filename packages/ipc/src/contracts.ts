@@ -105,21 +105,8 @@ import type {
   KnowledgeWorkspaceSyncOptions,
   KnowledgeWorkspaceSyncResult,
   ListProviderModelsRequest,
-  MemoryBackgroundJobFinishedEvent,
-  MemoryCreateFromChatQaBackgroundResult,
-  MemoryCreateFromChatQaInput,
-  MemoryCreateFromChatQaResult,
-  MemoryDeleteAfterCheckpointInput,
-  MemoryDeleteAfterCheckpointResult,
-  MemoryDiagnostics,
-  MemoryListOptions,
-  MemoryOptimizeResult,
-  MemoryRecord,
-  MemoryReindexOptions,
-  MemoryReindexResult,
-  MemorySearchOptions,
-  MemorySearchResult,
-  MemoryUpsertInput,
+  MemoryTreeDiagnosticsSnapshot,
+  MemoryTreeDreamRunSummary,
   MicrophonePermissionStatus,
   ModelPricingCatalog,
   ProviderModelCatalog,
@@ -566,41 +553,6 @@ export type IpcRequestContracts = {
   [IpcChannel.CustomAgent_ListMarket]: IpcRequestContract<void, Result<CustomAgentMarketCatalog>>
   [IpcChannel.CustomAgent_InstallFromMarket]: IpcRequestContract<CustomAgentIdRequest, Result<void>>
 
-  [IpcChannel.Memory_Upsert]: IpcRequestContract<MemoryUpsertInput, Result<MemoryRecord>>
-  [IpcChannel.Memory_ApproveCandidate]: IpcRequestContract<string, Result<MemoryRecord>>
-  [IpcChannel.Memory_CreateFromChatQa]: IpcRequestContract<
-    MemoryCreateFromChatQaInput,
-    Result<MemoryCreateFromChatQaResult>
-  >
-  [IpcChannel.Memory_CreateFromChatQaBackground]: IpcRequestContract<
-    MemoryCreateFromChatQaInput,
-    Result<MemoryCreateFromChatQaBackgroundResult>
-  >
-  [IpcChannel.Memory_DeleteAfterCheckpoint]: IpcRequestContract<
-    MemoryDeleteAfterCheckpointInput,
-    Result<MemoryDeleteAfterCheckpointResult>
-  >
-  [IpcChannel.Memory_Get]: IpcRequestContract<string, Result<MemoryRecord>>
-  [IpcChannel.Memory_List]: IpcRequestContract<
-    MemoryListOptions | undefined,
-    Result<MemoryRecord[]>
-  >
-  [IpcChannel.Memory_Search]: IpcRequestContract<
-    [query: string, options?: MemorySearchOptions],
-    Result<MemorySearchResult[]>
-  >
-  [IpcChannel.Memory_SetArchived]: IpcRequestContract<
-    [id: string, archived: boolean],
-    Result<MemoryRecord>
-  >
-  [IpcChannel.Memory_Delete]: IpcRequestContract<string, Result<void>>
-  [IpcChannel.Memory_GetDiagnostics]: IpcRequestContract<void, Result<MemoryDiagnostics>>
-  [IpcChannel.Memory_Reindex]: IpcRequestContract<
-    MemoryReindexOptions | undefined,
-    Result<MemoryReindexResult>
-  >
-  [IpcChannel.Memory_Optimize]: IpcRequestContract<void, Result<MemoryOptimizeResult>>
-
   [IpcChannel.Scheduler_ListTasks]: IpcRequestContract<void, Result<ScheduledTask[]>>
   [IpcChannel.Scheduler_GetTask]: IpcRequestContract<string, Result<ScheduledTask>>
   [IpcChannel.Scheduler_CreateTask]: IpcRequestContract<
@@ -635,6 +587,15 @@ export type IpcRequestContracts = {
   [IpcChannel.Knowledge_SyncWorkspace]: IpcRequestContract<
     [workspaceRoot: string, options?: KnowledgeWorkspaceSyncOptions],
     Result<KnowledgeWorkspaceSyncResult>
+  >
+
+  [IpcChannel.MemoryTree_GetDiagnostics]: IpcRequestContract<
+    void,
+    Result<MemoryTreeDiagnosticsSnapshot>
+  >
+  [IpcChannel.MemoryTree_RunDreamNow]: IpcRequestContract<
+    void,
+    Result<MemoryTreeDreamRunSummary>
   >
 
   [IpcChannel.Tool_GetOverview]: IpcRequestContract<void, Result<ToolOverview>>
@@ -1075,7 +1036,6 @@ export type IpcEventContracts = {
   [IpcChannel.Chat_HookResolveHandoff]: IpcEventContract<ChatHookResolveHandoffEvent>
   [IpcChannel.Chat_WorkspaceCrewDebugSnapshotChanged]: IpcEventContract<ChatWorkspaceCrewDebugSnapshotChangedEvent>
   [IpcChannel.Chat_TurnContextChanged]: IpcEventContract<ChatTurnContextChangedEvent>
-  [IpcChannel.Memory_BackgroundJobFinished]: IpcEventContract<MemoryBackgroundJobFinishedEvent>
   [IpcChannel.Scheduler_TasksChanged]: IpcEventContract<ScheduledTasksChangedEvent>
   [IpcChannel.Workbench_RunCommandOutput]: IpcEventContract<WorkbenchRunCommandOutputEvent>
   [IpcChannel.Workbench_TerminalOutput]: IpcEventContract<WorkbenchTerminalOutputEvent>

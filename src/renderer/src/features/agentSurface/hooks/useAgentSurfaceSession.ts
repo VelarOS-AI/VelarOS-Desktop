@@ -6,8 +6,7 @@ import type { AgentDeveloperContext, AgentSurfaceId, WorkspaceRootEntry } from '
 import { type useChat } from '@hooks/chat'
 import { useChatConversationViewModel } from '@hooks/chat/conversation/useChatConversationViewModel'
 import type { ChatSession } from '@hooks/chat/runtime/models/chatTypes'
-
-import { resolveAgentSurfaceComposerCapabilities } from '../models/agentSurfaceComposerCapabilities'
+import { FullChatComposerCapabilities } from '@/features/chat/hooks/useChatPageComposerSurface/buildChatPageComposerControl'
 
 import { useAgentSurfaceComposer } from './useAgentSurfaceComposer'
 import {
@@ -62,7 +61,7 @@ export function useAgentSurfaceSessionFromRuntimeContext({
   conversationWorkspace,
 }: UseAgentSurfaceSessionFromRuntimeContextParams): UseAgentSurfaceSessionResult {
   const composer = useAgentSurfaceComposer({
-    composerCapabilities: resolveAgentSurfaceComposerCapabilities(agentSurfaceId),
+    composerCapabilities: FullChatComposerCapabilities,
     composerWorkspaceSpace,
     clearPreflightNotice: chat.preflight.clearPreflightNotice,
     config: chat.chatConfig.config,

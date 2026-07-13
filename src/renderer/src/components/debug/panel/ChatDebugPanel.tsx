@@ -21,7 +21,6 @@ import {
   useDebugConsoleEntries,
   useDebugIpcTrace,
   useDebugLogRecords,
-  useDebugMemoryDiagnostics,
   useDebugNetworkTrace,
   useDebugPanelStore,
   useDebugSessionSnapshot,
@@ -109,7 +108,6 @@ export const ChatDebugPanel = memo(
     })
     const networkEntries = useDebugNetworkTrace(open, sessionId)
     const ipcEvents = useDebugIpcTrace(open, sessionId)
-    const memoryDiagnostics = useDebugMemoryDiagnostics(open)
     const consoleEntries = useDebugConsoleEntries(open)
     const logRecords = useDebugLogRecords(open)
 
@@ -129,7 +127,6 @@ export const ChatDebugPanel = memo(
             network: networkEntries,
             ipc: ipcEvents,
           },
-          memoryDiagnostics,
           consoleEntries,
           logRecords,
         })),
@@ -143,7 +140,6 @@ export const ChatDebugPanel = memo(
         lastContextUsageEstimate,
         locale,
         logRecords,
-        memoryDiagnostics,
         networkEntries,
         retrievalIndexDiagnostics,
         sessionId,

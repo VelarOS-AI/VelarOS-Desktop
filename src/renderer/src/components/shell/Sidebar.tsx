@@ -251,11 +251,6 @@ export function Sidebar({ control }: SidebarProps): ReactElement {
         if (space === WorkspaceSpaceKind.Browser) onShowBrowserStartPage?.()
       })
     },
-    onOpenFolderMemory: (folderId: string): void => {
-      // 记忆成员留在 chat pane：创建/选中后停在 chat 路由，主内容渲染记忆视图。
-      chatSessionList.openFolderMemory(folderId, t('sidebar.folderMemory'))
-      routeToSessionKind('chat')
-    },
     onReorderFolders: chatSessionList.reorderSidebarFolders,
     onMoveSession: chatSessionList.moveSidebarFolderMember,
     onSetFolderPinned: chatSessionList.setSidebarFolderPinned,

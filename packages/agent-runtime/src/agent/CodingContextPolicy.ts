@@ -21,9 +21,6 @@ interface CodingContextCollectOptions {
 type ResolvedCodingContextMemoryMode = Exclude<CodingContextMemoryMode, 'auto'>
 
 interface CodingContextRecallBudget {
-  sessionSearchLimit: number
-  sessionReturnLimit: number
-  sessionMinScore: number
   knowledgeSearchLimit: number
   knowledgeReturnLimit: number
   codeKnowledgeSearchLimit: number
@@ -34,10 +31,7 @@ interface CodingContextCollectionPolicy {
   memoryMode: ResolvedCodingContextMemoryMode
   reason: string
   recallBudget: CodingContextRecallBudget
-  projectMemory: boolean
-  taskMemory: boolean
   structuralPaths: boolean
-  sessionMemory: boolean
   knowledge: boolean
   codeKnowledge: boolean
   verificationPlan: boolean
@@ -82,21 +76,17 @@ function resolveCodingContextCollectionPolicy(
       reason,
       resolveRecallBudget(promptText, memoryMode, wantsMemory, wantsBroadContext)
     )
-  const createProjectOnlyPolicy = (reason: string) => ({
-    ...createPolicy('off', reason),
-    projectMemory: true,
-  })
-
   switch (thinkingDepthPolicy) {
     case 'off':
-      return createProjectOnlyPolicy('run-strategy-fast')
+      return createPolicy('off', 'run-strategy-fast')
     case 'deep':
       return createPolicy('deep', 'run-strategy-deep')
     default:
       break
   }
 
-  if (!wantsMemory && !wantsBroadContext && isTrivialInput) return createProjectOnlyPolicy('trivial-input')
+  if (!wantsMemory && !wantsBroadContext && isTrivialInput)
+    return createPolicy('off', 'trivial-input')
 
   if (!wantsMemory && !wantsBroadContext && hasTaskHints && isLightTask) return createPolicy('scoped', 'path-scoped-task')
 
@@ -129,10 +119,7 @@ function createCollectionPolicy(
         memoryMode,
         reason,
         recallBudget,
-        projectMemory: false,
-        taskMemory: false,
         structuralPaths: false,
-        sessionMemory: false,
         knowledge: false,
         codeKnowledge: false,
         verificationPlan: true,
@@ -142,10 +129,7 @@ function createCollectionPolicy(
         memoryMode,
         reason,
         recallBudget,
-        projectMemory: true,
-        taskMemory: true,
         structuralPaths: true,
-        sessionMemory: false,
         knowledge: false,
         codeKnowledge: false,
         verificationPlan: true,
@@ -155,10 +139,7 @@ function createCollectionPolicy(
         memoryMode,
         reason,
         recallBudget,
-        projectMemory: true,
-        taskMemory: true,
         structuralPaths: true,
-        sessionMemory: true,
         knowledge: true,
         codeKnowledge: true,
         verificationPlan: true,
@@ -174,13 +155,7 @@ function resolveRecallBudget(
 ): CodingContextRecallBudget {
   const complexity = getRecallComplexity(promptText)
   const isDeep = memoryMode === 'deep' || wantsMemory || wantsBroadContext
-  const baseSessionSearchLimit = complexity === 'small' ? 3 : complexity === 'medium' ? 5 : 8
-  const baseSessionReturnLimit = complexity === 'small' ? 2 : complexity === 'medium' ? 3 : 4
-
   return {
-    sessionSearchLimit: isDeep ? Math.max(baseSessionSearchLimit, 8) : baseSessionSearchLimit,
-    sessionReturnLimit: isDeep ? Math.max(baseSessionReturnLimit, 4) : baseSessionReturnLimit,
-    sessionMinScore: 0.005,
     knowledgeSearchLimit: isDeep ? 6 : complexity === 'small' ? 3 : 4,
     knowledgeReturnLimit: isDeep ? 4 : complexity === 'small' ? 2 : 3,
     codeKnowledgeSearchLimit: isDeep ? 7 : complexity === 'small' ? 4 : 5,

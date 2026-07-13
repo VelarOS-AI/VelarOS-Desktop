@@ -4,6 +4,7 @@ import { AppError } from '@velaros/core/error'
 import { DefaultCodeIntelligenceConfig } from '@velaros/core/types'
 import { TimerScope } from '@velaros/core/utils/TimerScope'
 
+import { codeGraphBinaryResolver } from './codegraph/CodeGraphBinaryResolver'
 import { CodeGraphCli, type CodeGraphCliRunner } from './codegraph/CodeGraphCli'
 import { codeGraphMcpSessionRegistry } from './codegraph/CodeGraphMcpSession'
 import { CodeGraphProvider } from './codegraph/CodeGraphProvider'
@@ -81,7 +82,11 @@ const codeGraphCliRunner: CodeGraphCliRunner = (launch, args, cwd, timeoutMs = 3
 function createCodeIntelligenceService(): CodeIntelligenceService {
   const config = DefaultCodeIntelligenceConfig
   const cli = new CodeGraphCli(codeGraphCliRunner)
-  return new CodeIntelligenceService(() => new CodeGraphProvider(cli, config), config)
+  return new CodeIntelligenceService(
+    () => new CodeGraphProvider(cli, config),
+    config,
+    () => !!codeGraphBinaryResolver.resolve()
+  )
 }
 
 const codeIntelligenceService = createCodeIntelligenceService()

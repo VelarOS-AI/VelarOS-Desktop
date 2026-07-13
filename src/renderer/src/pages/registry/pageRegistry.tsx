@@ -99,9 +99,7 @@ export function canRenderPageForRuntimeSession(
   currentSessionKind: PageRuntimeSessionKind
 ): boolean {
   if (!definition.sessionKind) return true
-  if (definition.sessionKind === currentSessionKind) return true
-
-  return definition.sessionKind === 'chat' && currentSessionKind === 'memory'
+  return definition.sessionKind === currentSessionKind
 }
 
 export function renderPageRoute(

@@ -23,7 +23,7 @@ import type {
   SystemWorkspaceRootsChangedEvent,
 } from '@velaros/core/types'
 import { IpcChannel } from '@velaros/ipc'
-import { KnowledgeContext, type MemoryRelevanceReranker } from '@velaros/memory'
+import { KnowledgeContext } from '@velaros/memory'
 
 import { AgentRoleEngine } from '../agent/AgentRoleEngine'
 import { AgentRunner } from '../agent/AgentRunner'
@@ -135,7 +135,6 @@ function createExecutionRuntime(
   chatPayloadStore: ChatPayloadStore,
   contextRetrievalService: ChatContextRetrievalService,
   chatStateStore: ChatStateStore,
-  memoryRelevanceReranker?: MemoryRelevanceReranker,
   systemNotificationService?: Pick<SystemNotificationService, 'send'>
 ): ExecutionRuntime {
   const contextBuilder = new ContextBuilder()
@@ -153,14 +152,12 @@ function createExecutionRuntime(
     activeContextStore,
     chatPayloadStore,
     contextRetrievalService,
-    memoryRelevanceReranker,
     skillRepository
   )
   const memoryHelper = new AgentMemoryHelper()
   const knowledgeHelper = new KnowledgeContext()
   const codingContextCoordinator = new CodingContextCoordinator(
     memoryHelper,
-    memoryRuntime.memoryDomainService,
     knowledgeRuntime.knowledgeDomainService,
     workspaceRuntime.workspaceDomainService
   )

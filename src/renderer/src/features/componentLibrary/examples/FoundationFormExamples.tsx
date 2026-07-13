@@ -29,13 +29,13 @@ import {
 } from '@/features/componentLibrary/playgrounds'
 import { useI18n } from '@/i18n'
 
-function MemoryKindSelectFieldPreview(): ReactElement {
+function CategorySelectFieldPreview(): ReactElement {
   const [kind, setKind] = useState<'note' | 'fact'>('note')
   const { t } = useI18n()
 
   return (
     <Stack gap="xs" className="max-w-[400px]">
-      <Text tone="caption">{t('chat.memoryCardKind')}</Text>
+      <Text tone="caption">{t('componentLibrary.dataTableExample.colKind')}</Text>
       <Select
         size="sm"
         value={kind}
@@ -49,7 +49,7 @@ function MemoryKindSelectFieldPreview(): ReactElement {
   )
 }
 
-function MemoryNotesTextareaPreview(): ReactElement {
+function NotesTextareaPreview(): ReactElement {
   const { t } = useI18n()
 
   return (
@@ -121,14 +121,14 @@ function ToolCatalogCheckboxRowPreview(): ReactElement {
   )
 }
 
-function MemorySearchInputPreview(): ReactElement {
+function SettingsSearchInputPreview(): ReactElement {
   const { t } = useI18n()
 
   return (
     <Input
       size="sm"
-      placeholder={t('memory.searchPlaceholder')}
-      aria-label={t('memory.sectionSearchAriaLabel')}
+      placeholder={t('componentLibrary.searchPlaceholder')}
+      aria-label={t('componentLibrary.searchAriaLabel')}
       defaultValue=""
     />
   )
@@ -226,25 +226,25 @@ export const fieldRecommendations = [
     id: 'compact-filter',
     title: 'Popover filter field',
     description:
-      'Same as MemorySettingsPanel / SkillSettingsPanel search popovers: Input size="sm" with localized placeholder.',
-    preview: <MemorySearchInputPreview />,
-    code: `// components/settings/memory/MemorySettingsPanel.tsx
+      'Settings search popovers use an Input size="sm" with a localized placeholder.',
+    preview: <SettingsSearchInputPreview />,
+    code: `// Generic settings search popover
 <Input
   size="sm"
   className={styles.searchInput}
   value={query}
-  placeholder={t('memory.searchPlaceholder')}
+  placeholder={t('componentLibrary.searchPlaceholder')}
   onChange={(event) => onQueryChange(event.target.value)}
-  aria-label={t('memory.searchPlaceholder')}
+  aria-label={t('componentLibrary.searchAriaLabel')}
 />`,
   },
   {
     id: 'select-with-description',
     title: 'Form grid select',
     description:
-      'Same as MemoryEditDialog: Select size="sm" bound to draft state with localized option labels.',
-    preview: <MemoryKindSelectFieldPreview />,
-    code: `// components/settings/memory/MemoryEditDialog.tsx
+      'Use Select size="sm" bound to draft state with localized option labels.',
+    preview: <CategorySelectFieldPreview />,
+    code: `// Generic settings form select
 <Select
   size="sm"
   value={draft.kind}
@@ -255,9 +255,9 @@ export const fieldRecommendations = [
   {
     id: 'textarea-notes',
     title: '长文本字段',
-    description: '与 MemoryEditDialog 正文一致：Textarea 使用 size="sm"，承载多行用户输入。',
-    preview: <MemoryNotesTextareaPreview />,
-    code: `// components/settings/memory/MemoryEditDialog.tsx
+    description: 'Textarea 使用 size="sm"，承载多行用户输入。',
+    preview: <NotesTextareaPreview />,
+    code: `// Generic settings notes field
 <Textarea
   rows={4}
   value={draft.summary}
@@ -284,10 +284,10 @@ export const fieldRecommendations = [
   },
   {
     id: 'settings-memory-and-model-forms',
-    title: '设置页：记忆 / 模型 / 系统表单串联',
+    title: '设置页：模型 / 系统表单串联',
     description:
-      'MemoryOverviewPanel、ModelSelectionControl、ModelProviderConfigCard、ModelSettingsStatusBlock、DefaultEditorSelectRow、SystemPromptAppendField 等在同一段设置密度下复用本节登记的 Input / Select / Textarea / SettingsRow，可作为密集设置参考实现，无需再拆额外目录叶子节点。',
-    code: `// 详见 components/business 下 MemoryOverviewPanel、ModelSelectionControl、ModelProviderConfigCard 等参考实现。`,
+      'ModelSelectionControl、ModelProviderConfigCard、ModelSettingsStatusBlock、DefaultEditorSelectRow、SystemPromptAppendField 等在同一段设置密度下复用本节登记的 Input / Select / Textarea / SettingsRow。',
+    code: `// 详见 components/business/model 下的设置实现。`,
   },
 ]
 

@@ -1,5 +1,7 @@
 import React, {
+  lazy,
   type ReactElement,
+  Suspense,
   useCallback,
   useId,
   useLayoutEffect,
@@ -19,7 +21,6 @@ import type { HtmlArtifactBlock as HtmlArtifactContentBlock } from '@velaros/cor
 import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
 import { Link } from '@velaros/ui/primitives/display/Link'
 
-import { HtmlArtifactBlock } from '@components/chat/conversation/artifacts/HtmlArtifactBlock'
 import {
   countCodeBlockLines,
   EXPANDABLE_CODE_BLOCK_INITIAL_VISIBLE_LINES,
@@ -39,6 +40,13 @@ const CodeLanguageClassPattern = /(?:^|\s)language-([^\s]+)/u
 const NonExpandableCodeBlockLanguages = new Set(['mermaid'])
 const RenderableHtmlCodeBlockLanguages = new Set(['html', 'htm'])
 const TailMarkerCandidateTags = ['p', 'li', 'h1', 'h2', 'h3', 'h4'] as const
+// PERF GUARD: 不要静态导入 HtmlArtifactBlock；它会继续拉入 WidgetFrame 和源码预览，
+// 导致普通 markdown 消息也为从未打开的 HTML 预览支付首屏成本。
+const LazyHtmlArtifactBlock = lazy(async () =>
+  import('@components/chat/conversation/artifacts/HtmlArtifactBlock').then((module) => ({
+    default: module.HtmlArtifactBlock,
+  }))
+)
 
 interface ExpandableCodeBlockState {
   code: string
@@ -140,7 +148,18 @@ function RenderableHtmlCodeBlockFrame({
     [artifactId, code, t]
   )
 
-  if (showHtmlPreview) return <HtmlArtifactBlock block={block} />
+  if (showHtmlPreview)
+    return (
+      <Suspense
+        fallback={
+          <ExpandableCodeBlockFrame code={code} isStreaming={isStreaming}>
+            {children}
+          </ExpandableCodeBlockFrame>
+        }
+      >
+        <LazyHtmlArtifactBlock block={block} />
+      </Suspense>
+    )
 
   return (
     <ExpandableCodeBlockFrame code={code} isStreaming={isStreaming}>

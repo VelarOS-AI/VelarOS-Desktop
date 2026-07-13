@@ -1,9 +1,8 @@
-import { Fragment, memo, type ReactElement, type ReactNode } from 'react'
+import { Fragment, memo, type ReactElement, type ReactNode, useLayoutEffect } from 'react'
 
 import type {
   ChatMessage,
   ChatProviderId,
-  SessionLineageContext,
   ToolCallBlock as ToolCallBlockType,
   UserActionCardResult,
   WorkspaceRootEntry,
@@ -29,6 +28,14 @@ import type { SectionMetric } from '@utils/dom/scrollBehavior.utils'
 
 const EmptyRuntimeCostContexts: ChatTurnContextSnapshot[] = []
 
+function markFirstChatTranscriptCommit(): void {
+  const performance = globalThis.performance
+  if (!performance || performance.getEntriesByName('velaros:chat-transcript:committed').length > 0)
+    return
+
+  performance.mark('velaros:chat-transcript:committed')
+}
+
 interface ChatTranscriptNavigationState {
   hasPreviousSection: boolean
   hasNextSection: boolean
@@ -50,7 +57,6 @@ export interface ChatTranscriptProps {
   /** 已经过 useChatTranscriptWindow 切片的窗口消息，全量渲染。 */
   messages: ChatMessage[]
   sessionId: string
-  sessionLineage?: LooseOptional<SessionLineageContext>
   className?: string
   itemClassName?: string
   getQuestionMessage?: (message: ChatMessage) => Nullable<ChatMessage>
@@ -97,7 +103,6 @@ function ChatTranscriptInner({
   browserScreenshotDisplayMode = 'original',
   messages,
   sessionId,
-  sessionLineage,
   className,
   itemClassName,
   getQuestionMessage,
@@ -132,6 +137,10 @@ function ChatTranscriptInner({
   canRewindToMessage,
   canChooseRewindFiles,
 }: ChatTranscriptProps): ReactElement {
+  useLayoutEffect(() => {
+    markFirstChatTranscriptCommit()
+  }, [])
+
   const renderMessageItem = (message: ChatMessage): ReactElement => {
     const inlineNotice = toNullable(getInlineNotice?.(message))
 
@@ -149,7 +158,6 @@ function ChatTranscriptInner({
             message={message}
             browserScreenshotDisplayMode={browserScreenshotDisplayMode}
             sessionId={sessionId}
-            sessionLineage={sessionLineage}
             questionMessage={toNullable(getQuestionMessage?.(message))}
             isGuidedInput={!!getIsGuidedInput?.(message)}
             isStreaming={!!getIsStreaming?.(message)}

@@ -71,15 +71,20 @@ export function applyPromptFeatureGroupSelection(input: {
   return emitOrderedFeatures(nextFeatures)
 }
 
-export function buildAvailablePluginOptions(): ChatInputPromptFeatureGroupOption[] {
+export function buildAvailablePluginOptions(
+  unavailablePromptFeatures: ReadonlySet<ChatPromptFeatureId> = new Set()
+): ChatInputPromptFeatureGroupOption[] {
   const topLevelOptions = ChatPromptFeatureOptions.map((option) => ({
     ...option,
     featureIds: [option.id],
-  }))
+  })).filter((option) => !unavailablePromptFeatures.has(option.id))
 
-  return [...topLevelOptions, ...OfficePromptFeatureOptions.map(clonePromptFeatureOption)].sort(
-    (a, b) => getPromptFeatureRank(a) - getPromptFeatureRank(b)
-  )
+  return [
+    ...topLevelOptions,
+    ...OfficePromptFeatureOptions.map(clonePromptFeatureOption).filter((option) =>
+      option.featureIds.every((feature) => !unavailablePromptFeatures.has(feature))
+    ),
+  ].sort((a, b) => getPromptFeatureRank(a) - getPromptFeatureRank(b))
 }
 
 export function buildActivePluginOptions(

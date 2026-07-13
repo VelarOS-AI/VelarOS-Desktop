@@ -42,13 +42,11 @@ import {
   getActiveFolder,
   getActiveSession,
   getChatFolderSurfaceActiveKey,
-  isGlobalSessionKindFolder,
   moveSidebarFolderMember,
   reorderSidebarFolders,
-  resolveFolderMemberSessionIdForKind,
+  resolveGlobalSessionKindSelection,
   selectFolderMemberSession,
   selectOrCreateFolderMemberSession,
-  selectOrCreateFolderMemoryMember,
   setSidebarFolderMemberPinned,
   setSidebarFolderPinned,
   sortSessions,
@@ -144,7 +142,6 @@ export interface UseChatSessionActionsReturn {
     space: WorkspaceSpaceKind,
     options?: { projectRef?: LooseOptional<string>; forceNew?: boolean }
   ) => Promise<boolean>
-  openFolderMemory: (folderId: string, title: string) => void
   bindActiveSessionProject: (projectRef: string) => boolean
   reorderSidebarFolders: (orderedFolderIds: readonly string[]) => void
   moveSidebarFolderMember: (request: SidebarFolderMemberMoveRequest) => void
@@ -282,31 +279,19 @@ export function useChatSessionActions({
   const ensureSessionKind = useCallback(
     (kind: ChatSessionKind): void => {
       const currentState = getChatState()
-      const activeFolder = toNullable(getActiveFolder(currentState))
-      if (activeFolder && isGlobalSessionKindFolder(activeFolder, kind)) {
+      const selection = resolveGlobalSessionKindSelection(currentState, kind)
+      if (selection) {
         const activeSession = toNullable(getActiveSession(currentState))
-        if (activeSession?.kind === kind) return
+        if (
+          currentState.activeFolderId === selection.folderId &&
+          activeSession?.id === selection.memberSessionId
+        ) return
 
-        const memberSessionId = resolveFolderMemberSessionIdForKind(
-          currentState,
-          activeFolder.id,
-          kind
-        )
-        if (!memberSessionId) return
-        setChatState((prev) => selectFolderMemberSession(prev, memberSessionId))
+        // 切换 folder 类型时：后台 execution 继续运行（不 abort），切回时选中该
+        // folder 的目标 kind 成员，并 flush 其积压事件，不能沿用 memory 活跃成员。
+        setChatState((prev) => selectFolderMemberSession(prev, selection.memberSessionId))
         bumpConversationVersion()
-        flushSessionCache(memberSessionId)
-        return
-      }
-
-      // 切换 folder 类型时：后台 execution 继续运行（不 abort），切回时 flushSessionCache 回放积压事件。
-      const existingFolder = currentState.folders.find((folder) =>
-        isGlobalSessionKindFolder(folder, kind)
-      )
-      if (existingFolder) {
-        setChatState((prev) => activateFolderInChatState(prev, existingFolder.id))
-        bumpConversationVersion()
-        if (existingFolder.activeMemberSessionId) flushSessionCache(existingFolder.activeMemberSessionId)
+        flushSessionCache(selection.memberSessionId)
         return
       }
 
@@ -315,9 +300,13 @@ export function useChatSessionActions({
         kind,
         title: resolveWorkspaceBaseTitle(WorkspaceSpaceKind.System),
       })
+      let selectedMemberSessionId = session.id
       setChatState((prev) => {
-        const inState = prev.folders.find((entry) => isGlobalSessionKindFolder(entry, kind))
-        if (inState) return activateFolderInChatState(prev, inState.id)
+        const inStateSelection = resolveGlobalSessionKindSelection(prev, kind)
+        if (inStateSelection) {
+          selectedMemberSessionId = inStateSelection.memberSessionId
+          return selectFolderMemberSession(prev, inStateSelection.memberSessionId)
+        }
         return {
           ...prev,
           folders: [folder, ...prev.folders],
@@ -326,7 +315,7 @@ export function useChatSessionActions({
         }
       })
       bumpConversationVersion()
-      flushSessionCache(session.id)
+      flushSessionCache(selectedMemberSessionId)
     },
     [bumpConversationVersion, flushSessionCache]
   )
@@ -602,14 +591,6 @@ export function useChatSessionActions({
     [bumpConversationVersion, flushSessionCache]
   )
 
-  const openFolderMemory = useCallback(
-    (folderId: string, title: string): void => {
-      setChatState((prev) => selectOrCreateFolderMemoryMember(prev, folderId, title))
-      bumpConversationVersion()
-    },
-    [bumpConversationVersion]
-  )
-
   const setSessionGoalMode = useCallback(
     (
       goalMode: ChatSessionGoalMode,
@@ -878,7 +859,6 @@ export function useChatSessionActions({
     selectOrCreateActiveSessionBrowserWorkspaceContext,
     selectOrCreateActiveSessionSystemWorkspaceContext,
     addWorkspaceToFolder,
-    openFolderMemory,
     bindActiveSessionProject,
     reorderSidebarFolders: reorderSidebarFolderGroups,
     moveSidebarFolderMember: moveSidebarFolderMemberState,

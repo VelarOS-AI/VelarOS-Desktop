@@ -39,6 +39,7 @@ function gateComputerControlCollection(collection: ToolCollection): ToolCollecti
       name,
       {
         ...tool,
+        hideWhenUnavailable: true,
         isAvailable: (ctx: ToolContext) =>
           ctx.codingSession.hasPromptFeatureAccess('computer-use') && isComputerUseRuntimeReady(),
       },

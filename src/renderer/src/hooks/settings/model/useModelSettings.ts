@@ -18,7 +18,6 @@ import { useRendererPreferences, useSystemConfig } from '@hooks/app/provider/App
 import { useChatConfig } from '@hooks/chat/config/useChatConfig'
 import {
   GeneralAuxiliaryModelTaskOrder,
-  MemoryAuxiliaryModelTaskOrder,
   useAuxiliaryModelSettings,
 } from '@hooks/settings/model/useAuxiliaryModelSettings'
 import { useContextSummarizerModelSettings } from '@hooks/settings/model/useContextSummarizerModelSettings'
@@ -58,7 +57,6 @@ export interface UseModelSettingsReturn {
   }
   embeddingCard: EmbeddingModelSettingsCardProps
   summarizerCard: ContextSummarizerModelSettingsCardProps
-  memoryCard: AuxiliaryModelSettingsCardProps
   auxiliaryCard: AuxiliaryModelSettingsCardProps
   teamConfigImport: Nullable<TeamModelConfigImportCardProps>
   footer: {
@@ -99,7 +97,6 @@ export function useModelSettings(): UseModelSettingsReturn {
     candidateModels: providerSettings.model.options.map((option) => option.value),
   })
   const summarizerCard = useContextSummarizerModelSettings()
-  const memoryCard = useAuxiliaryModelSettings(MemoryAuxiliaryModelTaskOrder)
   const auxiliaryCard = useAuxiliaryModelSettings(GeneralAuxiliaryModelTaskOrder)
   const teamConfigImport = useTeamModelConfigImportSettings()
   const handleProviderChange = useCallback(
@@ -218,7 +215,6 @@ export function useModelSettings(): UseModelSettingsReturn {
     },
     embeddingCard,
     summarizerCard,
-    memoryCard,
     auxiliaryCard,
     teamConfigImport: canConfigureTeamModel ? teamConfigImport : null,
     footer: {

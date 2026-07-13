@@ -82,6 +82,7 @@ interface ChatCommandConsoleSurfaceProps {
   sessionRootPath: Nullable<string>
   topBarHost?: LooseOptional<HTMLElement>
   topBarHostId?: string
+  showTrigger?: boolean
   onOpenChange: (open: boolean) => void
 }
 
@@ -393,6 +394,7 @@ export function ChatCommandConsoleSurface({
   sessionRootPath,
   topBarHost = null,
   topBarHostId = DefaultTopBarHostId,
+  showTrigger = true,
   onOpenChange,
 }: ChatCommandConsoleSurfaceProps): ReactElement {
   const { locale, t, messageLatest, tLatest } = useStableGlobalMessageTranslate()
@@ -475,13 +477,18 @@ export function ChatCommandConsoleSurface({
   }, [sessionId])
 
   useEffect(() => {
+    if (!showTrigger) {
+      setResolvedTopBarHost(null)
+      return
+    }
+
     if (topBarHost) {
       setResolvedTopBarHost(topBarHost)
       return
     }
 
     setResolvedTopBarHost(document.getElementById(topBarHostId))
-  }, [topBarHost, topBarHostId])
+  }, [showTrigger, topBarHost, topBarHostId])
 
   useEffect(() => {
     if (!open || !runningEntryId) return undefined
@@ -613,7 +620,7 @@ export function ChatCommandConsoleSurface({
 
   return (
     <>
-      {resolvedTopBarHost ? createPortal(topBarButton, resolvedTopBarHost) : null}
+      {showTrigger && resolvedTopBarHost ? createPortal(topBarButton, resolvedTopBarHost) : null}
       {open && (
         <section
           ref={panelRef}

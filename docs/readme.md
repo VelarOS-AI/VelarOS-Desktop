@@ -64,6 +64,9 @@
 | 文档 | 用途 |
 | --- | --- |
 | [product.md](./product.md) | 产品定位和范围 |
+| [memory-tree-product-requirements.md](./memory-tree-product-requirements.md) | 记忆树已确认需求、当前假设、用户场景与分轮讨论计划 |
+| [memory-tree-product-architecture.md](./memory-tree-product-architecture.md) | 记忆树产品愿景、MemoryDream 后台整理、树数据模型与大规模重构路线 |
+| [memory-tree-revision-notes.md](./memory-tree-revision-notes.md) | 记忆树第二轮架构复审与第四轮修订记录、现状侦察结论与产品裁决 |
 | [kernel-evolution-plan.md](./kernel-evolution-plan.md) | Agent OS Kernel 演进路线 |
 | [refactor/backend-refactor-plan.md](./refactor/backend-refactor-plan.md) | 后端瘦身与架构升级计划 |
 | [refactor/frontend-refactor-plan.md](./refactor/frontend-refactor-plan.md) | 前端架构升级、组件库和视觉域计划 |
@@ -92,6 +95,12 @@
 | [ui-velar-surfaces.md](./ui-velar-surfaces.md) | 设置/弹窗：无边框浅色表面与业务原语 |
 | [airjelly-openai-gateway.md](./airjelly-openai-gateway.md) | AirJelly OpenAI 网关 |
 | [dev-environment-context-plan.md](./dev-environment-context-plan.md) | 开发环境上下文计划 |
+| [memory-tree-product-requirements.md](./memory-tree-product-requirements.md) | 记忆树需求基线与讨论记录 |
+| [memory-tree-product-architecture.md](./memory-tree-product-architecture.md) | 记忆树、记忆生长任务、谱系与树路径召回专题 |
+| [memory-tree-review-prompt.md](./memory-tree-review-prompt.md) | 交给独立评审者的记忆树文档与架构审查提示词 |
+| [memory-tree-revision-notes.md](./memory-tree-revision-notes.md) | 第二轮架构复审与第四轮修订记录：动因、证据、复用判定与裁决 |
+| [memory-tree-third-round-review.md](./memory-tree-third-round-review.md) | 第三轮独立评审报告（NEEDS REVISION，两项 P0 已在第四轮修订处理） |
+| [memory-tree-fifth-round-review.md](./memory-tree-fifth-round-review.md) | 第五轮独立评审报告（NEEDS REVISION，聚焦擦除、加密索引、Dream 披露竞态与历史重锚） |
 
 ### 记录与排障
 

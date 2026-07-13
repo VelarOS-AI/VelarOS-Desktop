@@ -5,10 +5,7 @@ import {
   cloakBrowserRuntimeResolver,
   type CloakBrowserRuntimeSpec,
 } from '@velaros/browser-runtime'
-import {
-  type ComputerHelperLaunchSpec,
-  computerHelperResolver,
-} from '@velaros/computer-runtime'
+import { type ComputerHelperLaunchSpec, computerHelperResolver } from '@velaros/computer-runtime'
 import type {
   AppResourcePluginCapability,
   AppResourcePluginCatalog,
@@ -114,7 +111,8 @@ const PluginDescriptors: Record<AppResourcePluginId, AppResourcePluginDescriptor
  * 应用托管资源插件目录服务。
  *
  * 把「物理安装状态（resolver）+ 用户启停（config）+ 安装进度（installer）」
- * 合成一份 catalog：未安装走兜底并可下载；已安装可随时停用回兜底。
+ * 合成一份 installed-only catalog：未安装资源不发布任何记录；已安装资源可随时停用。
+ * Chromium Web Speech、前台 WebView 等内建能力独立存在，不伪装成缺失插件的 fallback 条目。
  */
 class AppResourcePluginService {
   private readonly codeGraphResolver: AppResourceResolver<CodeGraphLaunchSpec>
@@ -123,7 +121,9 @@ class AppResourcePluginService {
   private readonly computerUseResolver: AppResourceResolver<ComputerHelperLaunchSpec>
   private readonly whisperResolver: AppResourceResolver<WhisperRuntimeSpec>
   private readonly disabledPlugins: () => readonly AppResourcePluginId[]
-  private readonly installState: (id: AppResourcePluginId) => Nullable<AppResourcePluginInstallState>
+  private readonly installState: (
+    id: AppResourcePluginId
+  ) => Nullable<AppResourcePluginInstallState>
   private readonly userInstallRoot: () => string
   private readonly now: () => number
 
@@ -141,28 +141,32 @@ class AppResourcePluginService {
   }
 
   public listCatalog(): AppResourcePluginCatalog {
+    const plugins = [
+      this.describePlugin('codegraph', this.resolvePhysical(this.codeGraphResolver), toRuntime),
+      this.describePlugin('markitdown', this.resolvePhysical(this.markItDownResolver), toRuntime),
+      this.describePlugin(
+        'cloakbrowser',
+        this.resolvePhysical(this.cloakBrowserResolver),
+        toCloakBrowserRuntime
+      ),
+      this.describePlugin(
+        'computeruse',
+        this.resolvePhysical(this.computerUseResolver),
+        toComputerUseRuntime
+      ),
+      this.describePlugin('whisper', this.resolvePhysical(this.whisperResolver), toWhisperRuntime),
+    ]
     return {
       generatedAt: this.now(),
-      plugins: [
-        this.describePlugin('codegraph', this.resolvePhysical(this.codeGraphResolver), toRuntime),
-        this.describePlugin('markitdown', this.resolvePhysical(this.markItDownResolver), toRuntime),
-        this.describePlugin(
-          'cloakbrowser',
-          this.resolvePhysical(this.cloakBrowserResolver),
-          toCloakBrowserRuntime
-        ),
-        this.describePlugin(
-          'computeruse',
-          this.resolvePhysical(this.computerUseResolver),
-          toComputerUseRuntime
-        ),
-        this.describePlugin('whisper', this.resolvePhysical(this.whisperResolver), toWhisperRuntime),
-      ],
+      // 物理包不存在时不发布记录；消费方把它当成从未存在的能力。
+      plugins: plugins.filter((plugin) => plugin.installed),
     }
   }
 
   private resolvePhysical<T>(resolver: AppResourceResolver<T>): Nullable<T> {
-    return resolver.resolveIgnoringDisabled ? resolver.resolveIgnoringDisabled() : resolver.resolve()
+    return resolver.resolveIgnoringDisabled
+      ? resolver.resolveIgnoringDisabled()
+      : resolver.resolve()
   }
 
   private describePlugin<T extends { packageRoot: string }>(
@@ -178,7 +182,13 @@ class AppResourcePluginService {
     const record: AppResourcePluginRecord = {
       id,
       category: descriptor.category,
-      status: installed ? (enabled ? 'available' : 'disabled') : fallbackAvailable ? 'fallback' : 'missing',
+      status: installed
+        ? enabled
+          ? 'available'
+          : 'disabled'
+        : fallbackAvailable
+          ? 'fallback'
+          : 'missing',
       installed,
       enabled,
       installSource: installed ? this.detectInstallSource(spec.packageRoot) : 'not-installed',
@@ -188,7 +198,8 @@ class AppResourcePluginService {
       capabilities: this.describeCapabilities(descriptor, { installed, enabled }),
     }
 
-    if (fallbackAvailable && descriptor.fallbackReason) record.fallbackReason = descriptor.fallbackReason
+    if (fallbackAvailable && descriptor.fallbackReason)
+      record.fallbackReason = descriptor.fallbackReason
     if (!installed) record.missingReason = descriptor.missingReason
     if (installed) record.runtime = runtimeOf(spec)
 
@@ -202,15 +213,17 @@ class AppResourcePluginService {
     descriptor: AppResourcePluginDescriptor,
     state: { installed: boolean; enabled: boolean }
   ): AppResourcePluginCapability[] {
-    const enhanced = descriptor.enhancedCapabilities.map((capabilityId): AppResourcePluginCapability => {
-      if (state.enabled) return { id: capabilityId, status: 'available' }
+    const enhanced = descriptor.enhancedCapabilities.map(
+      (capabilityId): AppResourcePluginCapability => {
+        if (state.enabled) return { id: capabilityId, status: 'available' }
 
-      return {
-        id: capabilityId,
-        status: 'disabled',
-        reason: state.installed ? 'disabled-by-user' : descriptor.missingReason,
+        return {
+          id: capabilityId,
+          status: 'disabled',
+          reason: state.installed ? 'disabled-by-user' : descriptor.missingReason,
+        }
       }
-    })
+    )
 
     if (!descriptor.fallbackCapability) return enhanced
 

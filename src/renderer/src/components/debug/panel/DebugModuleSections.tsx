@@ -17,7 +17,6 @@ import {
   useDebugConsoleEntries,
   useDebugIpcTrace,
   useDebugLogRecords,
-  useDebugMemoryDiagnostics,
   useDebugNetworkTrace,
 } from '@hooks/debug'
 import { isToolRelatedIpcChannel } from '@hooks/debug/debugIpcChannels.utils'
@@ -53,7 +52,6 @@ const DEBUG_MODULE_ORDER: DebugModuleId[] = [
   'trace',
   'ipc',
   'requests',
-  'memory',
   'console',
   'logs',
 ]
@@ -142,7 +140,6 @@ export function DebugModuleSections({
 
   const networkEntries = useDebugNetworkTrace(collectorsEnabled, sessionId)
   const ipcEvents = useDebugIpcTrace(collectorsEnabled, sessionId)
-  const memoryDiagnostics = useDebugMemoryDiagnostics(collectorsEnabled && activeModule === 'memory')
   const consoleEntries = useDebugConsoleEntries(collectorsEnabled)
   const logRecords = useDebugLogRecords(collectorsEnabled)
 
@@ -213,18 +210,6 @@ export function DebugModuleSections({
       })
   }, [activeModule, locale, snapshot.trace])
 
-  const memoryPayload = useMemo(
-    () =>
-      activeModule === 'memory'
-        ? {
-            evidenceLedger: snapshot.runtime.evidenceLedger,
-            lastContextUsageEstimate: snapshot.runtime.lastContextUsageEstimate,
-            memoryDiagnostics,
-          }
-        : null,
-    [activeModule, memoryDiagnostics, snapshot]
-  )
-
   const networkEntriesNewestFirst = useMemo(
     () =>
       activeModule === 'requests'
@@ -290,8 +275,6 @@ export function DebugModuleSections({
           return t('debug.sections.ipc')
         case 'requests':
           return t('debug.sections.requests')
-        case 'memory':
-          return t('debug.sections.memory')
         case 'console':
           return t('debug.sections.console')
         case 'logs':
@@ -315,7 +298,6 @@ export function DebugModuleSections({
       trace: Math.min(snapshot.trace.length, MAX_DEBUG_LIST_ITEMS),
       ipc: ipcEvents.length,
       requests: networkEntries.length,
-      memory: snapshot.memoryEvidenceCount,
       console: consoleEntries.length,
       logs: logRecords.length,
     }
@@ -403,14 +385,6 @@ export function DebugModuleSections({
             ))}
           </div>
         )
-      case 'memory':
-        return !snapshot.memoryEvidenceCount && !memoryDiagnostics ? (
-          <DebugEmptyLine />
-        ) : memoryPayload ? (
-          <DebugJsonBlock value={memoryPayload} />
-        ) : (
-          <DebugEmptyLine />
-        )
       case 'console':
         return !consoleEntriesVisible.length ? (
           <DebugEmptyLine />
@@ -470,8 +444,6 @@ export function DebugModuleSections({
     ipcEvents.length,
     locale,
     logRecordsVisible,
-    memoryDiagnostics,
-    memoryPayload,
     networkEntries.length,
     networkEntriesNewestFirst,
     runtimePayload,

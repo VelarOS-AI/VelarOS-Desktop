@@ -51,7 +51,6 @@ function buildSharedCoreDirectImportMap(): Readonly<Record<string, string>> {
     'constants/workspaceVisibility',
     'error',
     'logger',
-    'memory/memoryMetadataContract',
     'result',
     'types',
     'types/agent',

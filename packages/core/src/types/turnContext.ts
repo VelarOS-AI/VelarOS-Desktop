@@ -5,7 +5,7 @@ import type { WorkspaceSpaceKind } from '../constants/workspaceSpaces'
 // 一套协议、一个会话级 cursor、两个投递点：
 // - Pre-send：renderer peek → composer chips 可审 → 冻结进 user 消息 textBlocks + receipt。
 // - Mid-run：agent turn 开始时 peek → history note 追加，立即提交 cursor。
-// 事件到达模型恰好一次（走时间上先到的投递点），同一 cursor 无跨通道去重。
+// 可见 source 到达模型恰好一次；rendererVisible=false 的 source 跳过 pre-send，只在 mid-run 投递。
 
 export type TurnContextSourceId =
   | 'workspace.editor-focus'
@@ -15,6 +15,7 @@ export type TurnContextSourceId =
   | 'task.lifecycle'
   | 'browser.manual-activity'
   | 'browser.current-page'
+  | 'memory.recall'
 
 /** 摘要不足时可用哪个现有工具核实当前事实；argsHint 只能由事件自身字段构造。 */
 export interface TurnContextInspectHint {
@@ -72,6 +73,8 @@ export interface TurnContextSourcePeekResult {
 export interface TurnContextDeltaSource {
   id: TurnContextSourceId
   spaces: readonly WorkspaceSpaceKind[]
+  /** 为 false 时只参与模型 mid-run 投递，不进入 renderer 的 composer chip 快照。 */
+  rendererVisible?: boolean
   peekCached(input: TurnContextSourcePeekInput): TurnContextSourcePeekResult
 }
 

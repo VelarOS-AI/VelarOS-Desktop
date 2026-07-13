@@ -11,7 +11,7 @@ import type {
   AgentProviderRuntimeConfig,
   ChatProviderId,
   EmbeddingProviderTarget,
-  MemoryEmbeddingConfig,
+  KnowledgeEmbeddingConfig,
   ProviderModelCatalog,
 } from '@velaros/core/types'
 import {
@@ -162,7 +162,7 @@ export function buildEmbeddingProviderChangePatch({
   value: EmbeddingProviderTarget
   currentProvider: ChatProviderId
   candidateModels: readonly string[]
-}): Partial<MemoryEmbeddingConfig> {
+}): Partial<KnowledgeEmbeddingConfig> {
   if (value === 'auto' || value === 'chat-config') {
     const resolved = resolveAutoEmbeddingSelection({
       provider: currentProvider,
@@ -212,7 +212,7 @@ export function useEmbeddingModelSettings({
 }: UseEmbeddingModelSettingsOptions): EmbeddingModelSettingsCardProps {
   const { t } = useI18n()
   const { debugFeaturesEnabled } = useRendererPreferences()
-  const { memoryEmbedding, providerRuntimeConfigs, setMemoryEmbeddingConfig } =
+  const { knowledgeEmbedding, providerRuntimeConfigs, setKnowledgeEmbeddingConfig } =
     useSystemConfig().modelProvider
   const providerOptions = useMemo(
     (): Array<SelectOption<EmbeddingProviderTarget>> =>
@@ -224,14 +224,14 @@ export function useEmbeddingModelSettings({
         },
         ...ChatProviderPresets.filter(
           (preset) =>
-            !preset.debugOnly || debugFeaturesEnabled || preset.id === memoryEmbedding.provider
+            !preset.debugOnly || debugFeaturesEnabled || preset.id === knowledgeEmbedding.provider
         ).map((preset) => ({
           value: preset.id,
           label: preset.label,
           description: preset.description,
         })),
       ],
-    [debugFeaturesEnabled, memoryEmbedding.provider, t]
+    [debugFeaturesEnabled, knowledgeEmbedding.provider, t]
   )
 
   const optionValueSet = useMemo(
@@ -240,22 +240,22 @@ export function useEmbeddingModelSettings({
   )
 
   const providerSelection = useMemo((): EmbeddingProviderTarget => {
-    if (optionValueSet.has(memoryEmbedding.provider))
-      return memoryEmbedding.provider
+    if (optionValueSet.has(knowledgeEmbedding.provider))
+      return knowledgeEmbedding.provider
 
     return optionValueSet.has(DefaultEmbeddingProviderTarget)
       ? DefaultEmbeddingProviderTarget
       : (providerOptions.first?.value ?? DefaultEmbeddingProviderTarget)
-  }, [memoryEmbedding.provider, optionValueSet, providerOptions])
+  }, [knowledgeEmbedding.provider, optionValueSet, providerOptions])
   const resolvedModelDraft = useMemo(
     () =>
       resolveEmbeddingModelDraft({
         providerSelection,
-        configuredModel: memoryEmbedding.model,
+        configuredModel: knowledgeEmbedding.model,
         currentProvider,
         candidateModels,
       }),
-    [candidateModels, currentProvider, memoryEmbedding.model, providerSelection]
+    [candidateModels, currentProvider, knowledgeEmbedding.model, providerSelection]
   )
   const [modelDraft, setModelDraft] = useState(resolvedModelDraft)
   const modelControlState = useMemo(
@@ -348,9 +348,9 @@ export function useEmbeddingModelSettings({
         candidateModels,
       })
       if (!isUndefined(patch.model)) setModelDraft(patch.model)
-      void setMemoryEmbeddingConfig(patch)
+      void setKnowledgeEmbeddingConfig(patch)
     },
-    [candidateModels, currentProvider, setMemoryEmbeddingConfig]
+    [candidateModels, currentProvider, setKnowledgeEmbeddingConfig]
   )
 
   const loadModelOptions = useCallback(
@@ -466,21 +466,21 @@ export function useEmbeddingModelSettings({
     if (providerSelection !== 'airjelly') return
 
     const airJellyModel = resolveDefaultEmbeddingModelForProvider(providerSelection)
-    if (memoryEmbedding.model === airJellyModel) return
+    if (knowledgeEmbedding.model === airJellyModel) return
 
-    void setMemoryEmbeddingConfig({ model: airJellyModel })
-  }, [memoryEmbedding.model, providerSelection, setMemoryEmbeddingConfig])
+    void setKnowledgeEmbeddingConfig({ model: airJellyModel })
+  }, [knowledgeEmbedding.model, providerSelection, setKnowledgeEmbeddingConfig])
 
   const commitModelDraft = useCallback(
     (value?: string) => {
       if (modelControlState.disabled) return
 
       const next = (value ?? modelDraft).trim()
-      if (next === memoryEmbedding.model) return
+      if (next === knowledgeEmbedding.model) return
 
-      void setMemoryEmbeddingConfig({ model: next })
+      void setKnowledgeEmbeddingConfig({ model: next })
     },
-    [memoryEmbedding.model, modelControlState.disabled, modelDraft, setMemoryEmbeddingConfig]
+    [knowledgeEmbedding.model, modelControlState.disabled, modelDraft, setKnowledgeEmbeddingConfig]
   )
 
   const copy = useMemo(

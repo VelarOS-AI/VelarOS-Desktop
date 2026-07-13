@@ -9,6 +9,8 @@ import type {
 } from '@velaros/core/types'
 import { renderTurnContextBlock } from '@velaros/core/utils/TurnContextFormat'
 
+import { groupTurnContextChips } from './turnContextChipGroups.utils'
+
 export interface TurnContextFreezeResult {
   /** 追加进 serialized.textBlocks 的冻结块；无内容为 null（0 字符护栏）。 */
   textBlock: Nullable<string>
@@ -79,7 +81,10 @@ export function freezeTurnContextForSend(input: FreezeTurnContextInput): Nullabl
     textBlock,
     turnContext: {
       receipt,
-      chips: included.map((delta) => ({ sourceId: delta.sourceId, label: delta.label })),
+      chips: groupTurnContextChips(included).map((group) => ({
+        sourceId: group.sourceId,
+        label: group.label,
+      })),
     },
   }
 }

@@ -17,6 +17,7 @@ import type {
 } from '@velaros/core/types'
 import { Inline } from '@velaros/ui/primitives/layout/Inline'
 
+import { groupTurnContextChips } from '@utils/chat/turnContextChipGroups.utils'
 import { StyleUtils } from '@utils/style/style.utils'
 import type { MessageKey } from '@/i18n'
 
@@ -33,7 +34,6 @@ import {
   type ComposerFunctionBarChipPlacement,
   type ComposerFunctionBarChipSlotId,
 } from './composerPrimaryPanelOrder'
-import { groupComposerTurnContextChips } from './composerTurnContextChipGroups'
 
 import styles from '@/styles/components/chat/composer/ChatInput.module.css'
 
@@ -229,7 +229,7 @@ function ComposerActiveChipsBarInner({
           )
         })
       case 'turn-context':
-        return groupComposerTurnContextChips(turnContextDeltas ?? []).map((group) => (
+        return groupTurnContextChips(turnContextDeltas ?? []).map((group) => (
           <ComposerActiveChip
             key={`${slot}-${group.id}`}
             className={resolveComposerFunctionBarChipClassName(slot)}

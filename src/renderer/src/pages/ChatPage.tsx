@@ -9,30 +9,34 @@ import { lazy, type ReactElement, Suspense, useEffect, useState } from 'react'
 import type {
   AgentDeveloperContext,
   AgentSurfaceId,
-  RecalledMemoryTrace,
 } from '@velaros/core/types'
 
-import { BrowserElementPickerButton } from '@components/chat/browser/chrome/BrowserElementPickerButton'
-import { BrowserSaveRecipeStepButton } from '@components/chat/browser/chrome/BrowserSaveRecipeStepButton'
+import { ChatWindow } from '@components/chat/ChatWindow'
 import type { ChatInputSkillOption } from '@components/chat/composer/chatInputTypes'
-import { getCurrentChatSession, useChatStore } from '@hooks/chat/runtime/models/chatStore'
 import { useMemoizedFn } from '@hooks/generic'
 import { findWorkspaceRootForPath } from '@utils/workspace/workspacePath.utils'
 import { useChatPageSurface } from '@/features/chat/hooks/useChatPageSurface'
-import { ChatBrowserStageSurface } from '@/features/chat/surfaces/ChatBrowserStageSurface'
-import { ChatCommandConsoleSurface } from '@/features/chat/surfaces/ChatCommandConsoleSurface'
+import { ChatCommandConsoleEntryPoint } from '@/features/chat/surfaces/ChatCommandConsoleEntryPoint'
 import { ChatSessionPaneSurface } from '@/features/chat/surfaces/ChatSessionPaneSurface'
 import type { ChatWorkspaceStageSkillPreview } from '@/features/chat/surfaces/ChatWorkspaceStageChrome'
 import {
   type ChatWorkspaceStageFileActions,
   EmptyChatWorkspaceStageFileActions,
 } from '@/features/chat/surfaces/chatWorkspaceStageFileActions'
-import { FolderMemoryView } from '@/features/memory'
 import { rendererIpc } from '@/ipc'
+
+import chatWindowStyles from '@/styles/components/chat/ChatWindow.module.css'
 
 const LazyChatDebugPaneSurface = lazy(async () =>
   import('@/features/chat/surfaces/ChatDebugPaneSurface').then((module) => ({
     default: module.ChatDebugPaneSurface,
+  }))
+)
+// PERF GUARD: browser controller 必须留在条件 lazy 边界内。静态导入该入口会让所有普通
+// Chat 会话加载 useBrowserPageStage、browser actions 和 webview 控件。
+const LazyChatBrowserStageEntryPoint = lazy(async () =>
+  import('@/features/chat/surfaces/ChatBrowserStageEntryPoint').then((module) => ({
+    default: module.ChatBrowserStageEntryPoint,
   }))
 )
 const LazyChatWorkspaceStageChrome = lazy(async () =>
@@ -109,20 +113,19 @@ function ChatPage({
       composerPlaceholder,
       onOpenSkillDetail: openSkillDetailInStage,
     })
-  const { workspace: browserWorkspace, chrome: chromeState } = browser
-  const isBrowserLayoutActive = browserWorkspace.isBrowserLayoutActive || browserStartPageActive
-  const browserSurface =
-    isBrowserLayoutActive === browserWorkspace.isBrowserLayoutActive
-      ? browserWorkspace
-      : {
-          ...browserWorkspace,
-          isBrowserLayoutActive,
-        }
+  const {
+    context: browserContext,
+    chrome: chromeState,
+    enterBrowserSite,
+    leaveBrowserSite,
+    persistedWorkspace,
+  } = browser
+  const isBrowserLayoutActive = !!browserContext || browserStartPageActive
   useEffect(() => {
-    if (browserStartPageActive && browserWorkspace.browserContext) {
+    if (browserStartPageActive && browserContext) {
       onCloseBrowserStartPage?.()
     }
-  }, [browserStartPageActive, browserWorkspace.browserContext, onCloseBrowserStartPage])
+  }, [browserContext, browserStartPageActive, onCloseBrowserStartPage])
   const lastBrowserElementSelection = toNullable(
     composer.control.input.features?.browserElementSelections?.last
   )
@@ -131,27 +134,9 @@ function ChatPage({
       `请对 ${relativePath} 执行 browser_run_recipe_skeleton，dryRun=true 预检。`
     )
   })
-  const handleExitBrowserWorkspace = useMemoizedFn(async (): Promise<void> => {
-    onCloseBrowserStartPage?.()
-    if (browserWorkspace.browserContext) {
-      await browserWorkspace.openBrowserHome()
-    }
+  const handleBrowserWorkspaceExited = useMemoizedFn((): void => {
     workspace.clearActiveSessionSelection()
   })
-  const browserStageToolbarSlot = isBrowserLayoutActive && (
-    <>
-      <BrowserElementPickerButton
-        stage={browserWorkspace.stage}
-        disabled={execution.isWorkspaceMutating}
-        onPicked={composer.addBrowserElementSelection}
-      />
-      <BrowserSaveRecipeStepButton
-        sessionId={session.id}
-        selection={lastBrowserElementSelection}
-        disabled={execution.isWorkspaceMutating}
-      />
-    </>
-  )
 
   const chatPaneVariant = isBrowserLayoutActive ? 'side' : 'default'
   const [requestedWorkspacePath, setRequestedWorkspacePath] = useState<Nullable<string>>(null)
@@ -163,8 +148,6 @@ function ChatPage({
     useState<Nullable<string>>(null)
   const [selectedWorkerThreadId, setSelectedWorkerThreadId] = useState<Nullable<string>>(null)
   const [workerThreadOpenRequestKey, setWorkerThreadOpenRequestKey] = useState(0)
-  const [selectedRecalledMemory, setSelectedRecalledMemory] =
-    useState<Nullable<RecalledMemoryTrace>>(null)
   useEffect(() => {
     setRequestedWorkspacePath(null)
     setRequestedWorkspaceRootPath(null)
@@ -172,7 +155,6 @@ function ChatPage({
     setRequestedBrowserWorkspacePath(null)
     setSelectedWorkerThreadId(null)
     setWorkerThreadOpenRequestKey(0)
-    setSelectedRecalledMemory(null)
     setRequestedSkillPreview(null)
   }, [session.id])
   const canOpenWorkspacePathInStage = useMemoizedFn(
@@ -214,7 +196,7 @@ function ChatPage({
 
     // Browser 空间的文件链接只能交给当前站点私有 workspace 解析。即使校验失败也不回退
     // system/project opener，避免浏览器 Agent 通过链接跨越空间隔离。
-    if (browserWorkspace.browserContext) {
+    if (browserContext) {
       try {
         const preview = await rendererIpc.browser.readBrowserWorkspaceFile(session.id, {
           path: normalizedPath,
@@ -262,9 +244,6 @@ function ChatPage({
     setSelectedWorkerThreadId(threadId)
     setWorkerThreadOpenRequestKey((current) => current + 1)
   })
-  const openRecalledMemoryInStage = useMemoizedFn((memory: RecalledMemoryTrace): void => {
-    setSelectedRecalledMemory(memory)
-  })
   const activeRequestedWorkspacePath =
     requestedWorkspaceRootPath === workspace.activeProjectRootPath ? requestedWorkspacePath : null
   const clearRequestedWorkspacePath = useMemoizedFn((): void => {
@@ -301,11 +280,10 @@ function ChatPage({
       }}
       showLandingWorkspaceControl={false}
       variant={chatPaneVariant}
-      onOpenBrowserLink={browserSurface.openBrowserLink}
+      onOpenBrowserLink={enterBrowserSite}
       onOpenFileChange={workspaceStageActions.onOpenFileChange}
       selectedWorkerThreadId={selectedWorkerThreadId}
       onOpenWorkerThread={openWorkerThreadInStage}
-      onOpenRecalledMemory={openRecalledMemoryInStage}
       onOpenWorkspacePath={openWorkspacePathInStage}
       onReviewFileChanges={workspaceStageActions.onReviewFileChanges}
     />
@@ -323,16 +301,14 @@ function ChatPage({
         requestedSystemWorkspacePath={requestedSystemWorkspacePath}
         requestedSkillPreview={requestedSkillPreview}
         sessionId={session.id}
-        selectedRecalledMemory={selectedRecalledMemory}
         selectedWorkerThreadId={selectedWorkerThreadId}
         workerThreadOpenRequestKey={workerThreadOpenRequestKey}
         workerThreads={conversation.conversationState.workerThreads}
         workspaceRoots={workspace.projectRoots}
         workspaceRootPath={workspace.activeProjectRootPath}
         onDebugOpenChange={debug.onOpenChange}
-        onOpenBrowserLink={browserSurface.openBrowserLink}
+        onOpenBrowserLink={enterBrowserSite}
         onSelectedWorkerThreadIdChange={setSelectedWorkerThreadId}
-        onSelectedRecalledMemoryChange={setSelectedRecalledMemory}
         onRequestedSystemWorkspacePathConsumed={clearRequestedSystemWorkspacePath}
         onRequestedWorkspacePathConsumed={clearRequestedWorkspacePath}
       >
@@ -341,7 +317,6 @@ function ChatPage({
     </Suspense>
   )
   const [debugPanelWidthExpanded, setDebugPanelWidthExpanded] = useState(false)
-  const [commandConsoleOpen, setCommandConsoleOpen] = useState(false)
   const debugPane = optionalWhenLazy(debug.open, () => (
     <Suspense fallback={null}>
       <LazyChatDebugPaneSurface
@@ -367,43 +342,55 @@ function ChatPage({
 
   return (
     <>
-      <ChatCommandConsoleSurface
+      <ChatCommandConsoleEntryPoint
         activeProjectRootPath={workspace.activeProjectRootPath}
         messages={conversation.conversationState.messages}
-        open={commandConsoleOpen}
         sessionId={session.id}
         sessionRootPath={session.rootPath}
-        onOpenChange={setCommandConsoleOpen}
       />
-      <ChatBrowserStageSurface
-        browserSurface={browserSurface}
-        chatPane={workspaceChromeChatPane}
-        chromeState={chromeState}
-        debugOpen={debug.open}
-        debugPane={debugPane}
-        debugSidePaneExpanded={debugPanelWidthExpanded}
-        isWorkspaceMutating={execution.isWorkspaceMutating}
-        sessionId={session.id}
-        stageToolbarSlot={browserStageToolbarSlot}
-        onDryRunRecipe={handleDryRunRecipe}
-        onDebugOpenChange={debug.onOpenChange}
-        onExitBrowserWorkspace={handleExitBrowserWorkspace}
-        onOpenBrowserHome={onOpenBrowserStartPage}
-        requestedBrowserWorkspacePath={requestedBrowserWorkspacePath}
-        onRequestedBrowserWorkspacePathConsumed={clearRequestedBrowserWorkspacePath}
-      />
+      {isBrowserLayoutActive ? (
+        <Suspense fallback={<ChatWindow mainPane={workspaceChromeChatPane} />}>
+          <LazyChatBrowserStageEntryPoint
+            browserContext={browserContext}
+            enterBrowserSite={enterBrowserSite}
+            leaveBrowserSite={leaveBrowserSite}
+            persistedBrowserNavigationHistory={persistedWorkspace.browserNavigationHistory}
+            persistedBrowserNavigationHistoryIndex={
+              persistedWorkspace.browserNavigationHistoryIndex
+            }
+            persistedBrowserSiteUrls={persistedWorkspace.browserSiteUrls}
+            forceBrowserLayoutActive={browserStartPageActive}
+            browserElementSelection={lastBrowserElementSelection}
+            chatPane={workspaceChromeChatPane}
+            chromeState={chromeState}
+            debugOpen={debug.open}
+            debugPane={debugPane}
+            debugSidePaneExpanded={debugPanelWidthExpanded}
+            isWorkspaceMutating={execution.isWorkspaceMutating}
+            sessionId={session.id}
+            onBrowserElementPicked={composer.addBrowserElementSelection}
+            onBrowserStartPageClose={onCloseBrowserStartPage}
+            onBrowserWorkspaceExited={handleBrowserWorkspaceExited}
+            onDryRunRecipe={handleDryRunRecipe}
+            onDebugOpenChange={debug.onOpenChange}
+            onOpenBrowserHome={onOpenBrowserStartPage}
+            requestedBrowserWorkspacePath={requestedBrowserWorkspacePath}
+            onRequestedBrowserWorkspacePathConsumed={clearRequestedBrowserWorkspacePath}
+          />
+        </Suspense>
+      ) : debugPane ? (
+        <ChatWindow
+          mainPane={workspaceChromeChatPane}
+          sidePane={debugPane}
+          sidePaneClassName={`${chatWindowStyles.debugSidePaneSlot} ${
+            debugPanelWidthExpanded ? chatWindowStyles.debugSidePaneSlotExpanded : ''
+          }`.trim()}
+        />
+      ) : (
+        <ChatWindow mainPane={workspaceChromeChatPane} />
+      )}
     </>
   )
 }
 
-/**
- * 聊天路由分派：活跃成员是记忆成员（kind='memory'）时，主内容渲染文件夹记忆视图，
- * 而非对话表面；其余走正常聊天页。侧边栏（chat pane）保持不变。
- */
-function ChatPageRoute(props: ChatPageProps): ReactElement {
-  const isMemoryMember = useChatStore((state) => getCurrentChatSession(state)?.kind === 'memory')
-  if (isMemoryMember) return <FolderMemoryView />
-  return <ChatPage {...props} />
-}
-
-export default ChatPageRoute
+export default ChatPage

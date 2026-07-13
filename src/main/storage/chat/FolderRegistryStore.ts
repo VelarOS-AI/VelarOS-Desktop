@@ -1,13 +1,13 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 
+import { isChatFolderAvailability } from '@velaros/core/constants/chatStorage'
 import type { ChatFolderRegistryEntry, ChatFolderRegistrySnapshot } from '@velaros/core/types'
 import {
   writeJsonFileAtomically,
   writeJsonFileAtomicallySync,
 } from '@velaros/core/utils/FilePersistence'
 import { asRecord } from '@velaros/core/utils/unknownJsonRecord'
-import { isChatFolderAvailability } from '@velaros/core/constants/chatStorage'
 
 import { storagePathService } from '../core/PathService'
 
@@ -116,7 +116,7 @@ class ChatFolderRegistryStore {
 
     return {
       id,
-      kind: record.kind === 'memory' ? record.kind : 'chat',
+      kind: 'chat',
       title: isString(record.title) ? record.title : '',
       titleManuallyEdited: !!record.titleManuallyEdited,
       isPinned: !!record.isPinned,
@@ -133,7 +133,6 @@ class ChatFolderRegistryStore {
       activeMemberSessionId: isString(record.activeMemberSessionId)
         ? record.activeMemberSessionId
         : (memberSessionIds[0] ?? ''),
-      lastChatMemberSessionId: optionalWhen(isString, record.lastChatMemberSessionId),
     }
   }
 

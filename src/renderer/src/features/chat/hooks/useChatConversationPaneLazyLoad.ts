@@ -25,6 +25,7 @@ function preloadChatConversationPane(): Promise<ChatConversationPaneComponent> {
   chatConversationPanePreload ??= import('@components/chat/conversation/layout/ChatConversationPane').then(
     (module) => {
       loadedChatConversationPane = module.ChatConversationPane
+      globalThis.performance?.mark('velaros:chat-conversation-pane:module-loaded')
       return module.ChatConversationPane
     }
   )

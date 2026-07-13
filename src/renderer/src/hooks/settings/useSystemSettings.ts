@@ -171,12 +171,6 @@ export interface UseSystemSettingsReturn {
   advancedRuntime: {
     title: string
     autoTranslateThinking: ThinkingTranslationSettingsCardProps
-    autoMemoryEnabled: {
-      label: string
-      hint: string
-      value: boolean
-      onChange: (value: boolean) => void
-    }
     workspaceSandboxEnabled: {
       label: string
       hint: string
@@ -563,14 +557,6 @@ export function useSystemSettings(): UseSystemSettingsReturn {
         autoTranslateThinking: thinking.autoTranslateThinking,
         onAutoTranslateThinkingChange: (enabled) => {
           void thinking.setAutoTranslateThinking(enabled)
-        },
-      },
-      autoMemoryEnabled: {
-        label: t('settings.autoMemoryEnabledLabel'),
-        hint: t('settings.autoMemoryEnabledHint'),
-        value: advancedRuntime.autoMemoryEnabled,
-        onChange: (autoMemoryEnabled) => {
-          updateAdvancedRuntimeConfig({ autoMemoryEnabled })
         },
       },
       workspaceSandboxEnabled: {

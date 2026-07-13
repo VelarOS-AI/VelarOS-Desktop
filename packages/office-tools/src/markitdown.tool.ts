@@ -1,3 +1,4 @@
+import { markItDownBinaryResolver } from './markitdownResolver'
 import {
   type ConvertDocumentToMarkdownInput,
   convertDocumentToMarkdownSchema,
@@ -22,7 +23,8 @@ const convertDocumentToMarkdown = defineOfficeTool<ConvertDocumentToMarkdownInpu
   schema: convertDocumentToMarkdownSchema,
   permissions: ['fs:read', 'fs:write', 'process:exec'],
   capabilities: OfficeDocumentProcessCapability,
-  isAvailable: toolRequiresWorkspace,
+  hideWhenUnavailable: true,
+  isAvailable: (ctx) => toolRequiresWorkspace(ctx) && !!markItDownBinaryResolver.resolve(),
   isConcurrencySafe: (input) => !input.outputPath,
   execute: executeConvertDocumentToMarkdown,
 })

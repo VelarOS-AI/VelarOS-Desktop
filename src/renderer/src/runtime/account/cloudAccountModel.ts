@@ -26,6 +26,7 @@ export interface CloudAccountIdentity {
   readonly email: string
   readonly initials: string
   readonly registeredAt?: string
+  readonly official?: boolean
 }
 
 export interface SoftwareEntitlementSnapshot {

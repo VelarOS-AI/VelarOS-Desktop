@@ -26,5 +26,4 @@ export type {
   UseAgentSurfaceWorkspaceBrowserResult,
 } from './hooks/useAgentSurfaceWorkspaceBrowser'
 export { useAgentSurfaceWorkspaceBrowser } from './hooks/useAgentSurfaceWorkspaceBrowser'
-export { useMemoryManagerAgentSurface } from './hooks/useMemoryManagerAgentSurface'
 export { agentSurfaceWorkspaceRefreshKey } from './models/agentSurfaceWorkspaceRefreshKey'

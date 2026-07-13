@@ -40,7 +40,6 @@ import {
   resolveHandoffDegradationSignal,
   shouldArmHandoffSuggestion,
 } from './handoffSuggestion.pure'
-import { buildSessionLineageContext } from './pure'
 import { writeSessionHandoffSeed } from './sessionHandoffStore'
 
 const log = Log.tag('use-chat-handoff-suggestion')
@@ -183,7 +182,6 @@ export function useChatHandoffSuggestion({
   // 降级看门：仅评估空闲、压缩已结算的会话；满足条件则布防一张 sticky 卡片。
   useEffect(() => {
     for (const session of sessions) {
-      if (session.kind === 'memory') continue
       if (isChatSessionBusy(session)) continue
       if (session.runtime.status === 'running') continue
       if (!isSessionCompactionSettled(session)) continue
@@ -272,37 +270,6 @@ export function useChatHandoffSuggestion({
     }
   })
 
-  // 最佳努力：把续跑简报作为一条 QA 记忆写入本工作区作用域，供新会话召回续跑。
-  const writeHandoffMemory = useMemoizedFn((session: ChatSession, brief: string): void => {
-    const workspaceRoot = session.workspaceSourceRoot?.trim() ?? ''
-    if (workspaceRoot.isBlank) return
-    const lastUser = [...session.messages].reverse().find((message) => message.role === 'user')
-    const lastAssistant = [...session.messages]
-      .reverse()
-      .find((message) => message.role === 'assistant')
-    if (!lastUser || !lastAssistant) return
-
-    void rendererIpc.chat
-      .createMemoryFromChatQaBackground({
-        sessionId: session.id,
-        userMessageId: lastUser.id,
-        assistantMessageId: lastAssistant.id,
-        question: translateMessage(localeRef.current, 'chat.handoffMemoryQuestion'),
-        answer: brief,
-        targetKind: 'fact',
-        workspaceRoot,
-        trigger: 'model',
-        conversationMessageCount: session.messages.length,
-        sessionLineage: buildSessionLineageContext(session),
-      })
-      .catch((error) => {
-        log.debug('转交记忆写入失败（忽略）', {
-          sessionId: session.id,
-          error: AppError.getMessage(error),
-        })
-      })
-  })
-
   const approveHandoff = useMemoizedFn(async (sourceSessionId: string): Promise<void> => {
     await ensureSessionWorkspacePayloadsHydrated(sourceSessionId).catch(() => undefined)
     const source = toNullable(
@@ -311,8 +278,6 @@ export function useChatHandoffSuggestion({
     if (!source) return
 
     const brief = await generateHandoffBrief(source)
-    writeHandoffMemory(source, brief)
-
     const actions = sessionActionsRef.current
     const folderId = actions.startNewFolder(source.kind)
     const projectRef =

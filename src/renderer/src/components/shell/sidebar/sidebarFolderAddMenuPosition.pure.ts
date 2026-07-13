@@ -1,5 +1,6 @@
 interface RectLike {
   readonly top: number
+  readonly bottom: number
   readonly left: number
   readonly right: number
 }
@@ -27,8 +28,8 @@ const MENU_WIDTH = 38
 const MENU_HEIGHT = 134
 
 /**
- * 文件夹新增菜单优先放在整个侧边栏之外，避免 portal 浮层覆盖侧边栏下方的会话操作列。
- * 视口右侧不足时退到侧边栏左侧；极窄窗口下才夹取到可见范围内。
+ * 文件夹新增菜单优先放在整个侧边栏之外，并与触发按钮垂直居中，避免视觉上向下漂移。
+ * 视口右侧不足时退到侧边栏左侧；靠近上下边缘时夹取到可见范围内。
  */
 export function resolveSidebarFolderAddMenuPosition({
   anchorRect,
@@ -45,8 +46,10 @@ export function resolveSidebarFolderAddMenuPosition({
     : fitsLeft
       ? leftSideLeft
       : Math.max(VIEWPORT_MARGIN, viewport.width - VIEWPORT_MARGIN - MENU_WIDTH)
+  const anchorCenterY = (anchorRect.top + anchorRect.bottom) / 2
+  const centeredTop = anchorCenterY - MENU_HEIGHT / 2
   const maxTop = Math.max(VIEWPORT_MARGIN, viewport.height - VIEWPORT_MARGIN - MENU_HEIGHT)
-  const top = Math.min(Math.max(anchorRect.top, VIEWPORT_MARGIN), maxTop)
+  const top = Math.min(Math.max(centeredTop, VIEWPORT_MARGIN), maxTop)
 
   return { top, left }
 }

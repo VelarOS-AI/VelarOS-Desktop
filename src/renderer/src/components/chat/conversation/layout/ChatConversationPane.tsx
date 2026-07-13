@@ -16,9 +16,7 @@ import type {
   ChatGoalLifecycleAction,
   ChatMessage,
   ChatProviderId,
-  RecalledMemoryTrace,
   SerializedMessage,
-  SessionLineageContext,
   ToolCallBlock as ToolCallBlockType,
   UserActionCard as UserActionCardType,
   UserActionCardResult,
@@ -38,7 +36,6 @@ import {
 import { MessageBubble } from '@components/chat/conversation/bubbles/MessageBubble'
 import { ChatAwaitingInputCard } from '@components/chat/conversation/cards/ChatAwaitingInputCard'
 import { ChatConfirmationCard } from '@components/chat/conversation/cards/ChatConfirmationCard'
-import { MemoryRecallGroup } from '@components/chat/conversation/cards/MemoryRecallGroup'
 import type { FileChangeSummaryListEntry } from '@components/chat/conversation/files/FileChangeSummaryList'
 import { ChatScrollNavigator } from '@components/chat/conversation/layout/ChatScrollNavigator'
 import {
@@ -132,7 +129,6 @@ export interface ChatConversationState {
   hasStreamingThinkingBlock: boolean
   liveTraceSummary?: string
   runningLabel: string
-  sessionLineage?: LooseOptional<SessionLineageContext>
   activeWorkspaceRoot?: LooseOptional<string>
   workspaceSourceRoot?: LooseOptional<string>
   workspaceRoots?: WorkspaceRootEntry[]
@@ -162,7 +158,6 @@ export interface ChatConversationPaneProps {
   onOpenFileChange?: (entry: FileChangeSummaryListEntry) => void | Promise<void>
   selectedWorkerThreadId?: LooseOptional<string>
   onOpenWorkerThread?: (threadId: string) => void
-  onOpenRecalledMemory?: (memory: RecalledMemoryTrace) => void
   onOpenWorkspacePath?: (path: string) => unknown
   onReviewFileChanges?: (entries: FileChangeSummaryListEntry[]) => void | Promise<void>
   onResolveConfirmation?: (
@@ -233,7 +228,6 @@ export function ChatConversationPane({
   onOpenFileChange,
   selectedWorkerThreadId = null,
   onOpenWorkerThread,
-  onOpenRecalledMemory,
   onOpenWorkspacePath,
   onReviewFileChanges,
   onResolveConfirmation,
@@ -261,7 +255,6 @@ export function ChatConversationPane({
   const {
     liveTraceSummary,
     runningLabel,
-    sessionLineage,
     space,
     activeWorkspaceRoot,
     workspaceRoots = EmptyWorkspaceRoots,
@@ -410,7 +403,6 @@ export function ChatConversationPane({
   const {
     messageRunMarkerMap,
     runtimeCostContextMap,
-    recalledMemoryMap,
     planUpdateIndexByToolCallId,
     latestPlanUpdateToolCallId,
     assistantQuestionMap,
@@ -679,21 +671,6 @@ export function ChatConversationPane({
     },
     [renderWorkerThreadPanel, workerThreadPlacement]
   )
-  const renderRecalledMemoriesActivityElement = useCallback(
-    (message: ChatMessage) => {
-      const memories = recalledMemoryMap.get(message.id)
-
-      return memories && !memories.isEmpty ? (
-        <MemoryRecallGroup
-          memories={memories}
-          variant={variant}
-          onOpenMemory={onOpenRecalledMemory}
-        />
-      ) : null
-    },
-    [onOpenRecalledMemory, recalledMemoryMap, variant]
-  )
-
   return (
     <section className={cx('chatPane', variant === 'side' && 'chatPaneSide')}>
       <div key={conversationRefreshKey} className={styles.conversationBody}>
@@ -730,7 +707,6 @@ export function ChatConversationPane({
               messages={windowMessages}
               browserScreenshotDisplayMode={browserScreenshotDisplayMode}
               sessionId={sessionId}
-              sessionLineage={sessionLineage}
               className={styles.messageSequence}
               getQuestionMessage={getTranscriptQuestionMessage}
               getIsGuidedInput={getTranscriptIsGuidedInput}
@@ -749,7 +725,6 @@ export function ChatConversationPane({
               billingModel={billingModel}
               getRuntimeCostContexts={getTranscriptRuntimeCostContexts}
               getGoalCompletionSummary={getTranscriptGoalCompletionSummary}
-              renderActivityLeadingElement={renderRecalledMemoriesActivityElement}
               renderAfterMessage={renderWorkerThreadsAfterMessage}
               renderAfterToolCall={renderWorkerThreadsAfterToolCall}
               onOpenBrowserLink={onOpenBrowserLink}

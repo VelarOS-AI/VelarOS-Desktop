@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import type { MutableRefObject, RefObject } from 'react'
 
 import { Result } from '@velaros/core/result'
-import { type AppLocale, type AppResourcePluginCatalog } from '@velaros/core/types'
+import type { AppLocale } from '@velaros/core/types'
 
 import { focusComposerTextareaNextFrame } from '@components/chat/composer/chatInputComposerFocus.utils'
 import {
@@ -45,6 +45,7 @@ export interface UseChatInputVoiceRecognitionOptions {
   disabled: boolean
   isStreaming: boolean
   hideSubmit: boolean
+  localWhisperAvailable: boolean
 
   t: (key: MessageKey, params?: Record<string, string | number>) => string
   tLatest: MutableRefObject<(key: MessageKey, params?: Record<string, string | number>) => string>
@@ -72,6 +73,7 @@ export function useChatInputVoiceRecognition({
   disabled,
   isStreaming,
   hideSubmit,
+  localWhisperAvailable,
   t,
   tLatest,
   globalMessageLatest,
@@ -88,7 +90,6 @@ export function useChatInputVoiceRecognition({
 
   const [isVoiceListening, setIsVoiceListening] = useState(false)
   const [isVoiceProcessing, setIsVoiceProcessing] = useState(false)
-  const [localWhisperAvailable, setLocalWhisperAvailable] = useState(false)
   const [voiceInputError, setVoiceInputError] = useState<Nullable<string>>(null)
 
   const speechRecognitionConstructor = useMemo(() => getSpeechRecognitionConstructor(), [])
@@ -103,11 +104,6 @@ export function useChatInputVoiceRecognition({
   const stopBrowserVoiceRecognition = useMemoizedFn((): void => {
     recognitionRef.current?.stop()
     setIsVoiceListening(false)
-  })
-
-  const applyPluginCatalog = useMemoizedFn((catalog: AppResourcePluginCatalog): void => {
-    const whisper = catalog.plugins.find((plugin) => plugin.id === 'whisper')
-    setLocalWhisperAvailable(whisper?.status === 'available')
   })
 
   const getVoiceInputErrorMessage = useMemoizedFn(
@@ -159,10 +155,12 @@ export function useChatInputVoiceRecognition({
     globalMessageLatest.current.error({
       title: message,
       duration: optionalWhenLazy(canOpenSettings, () => 10_000),
-      actionLabel: optionalWhenLazy(canOpenSettings, () => tLatest.current('chat.voiceInputOpenMicrophoneSettings')),
-      onAction: optionalWhen(canOpenSettings, (() => {
-            void openMicrophoneSettings()
-          })),
+      actionLabel: optionalWhenLazy(canOpenSettings, () =>
+        tLatest.current('chat.voiceInputOpenMicrophoneSettings')
+      ),
+      onAction: optionalWhen(canOpenSettings, () => {
+        void openMicrophoneSettings()
+      }),
     })
   })
 
@@ -217,10 +215,7 @@ export function useChatInputVoiceRecognition({
     if (transcript.trim().isBlank) return
 
     const parsedTranscript = parseVoiceTranscript(transcript)
-    const nextBaseValue = appendVoiceTranscript(
-      voiceBaseValueRef.current,
-      parsedTranscript.text
-    )
+    const nextBaseValue = appendVoiceTranscript(voiceBaseValueRef.current, parsedTranscript.text)
     voiceBaseValueRef.current = nextBaseValue
     updateVoiceDraft(nextBaseValue)
 
@@ -274,9 +269,7 @@ export function useChatInputVoiceRecognition({
     if (localCaptureStartPendingRef.current) return
     localCaptureStartPendingRef.current = true
     try {
-      const permission = Result.unwrap(
-        await rendererIpc.settings.requestMicrophonePermission()
-      )
+      const permission = Result.unwrap(await rendererIpc.settings.requestMicrophonePermission())
       if (permission !== 'granted') {
         showVoiceInputError(tLatest.current('chat.voiceInputPermissionError'), true)
         return
@@ -360,25 +353,6 @@ export function useChatInputVoiceRecognition({
   }, [composerValue, isVoiceListening])
 
   useEffect(() => {
-    let active = true
-    void rendererIpc.settings
-      .listAppResourcePlugins()
-      .then((result) => {
-        if (active) applyPluginCatalog(Result.unwrap(result))
-      })
-      .catch((error) => {
-        Log.tag('useChatInputVoiceRecognition').warn('读取本地语音插件状态失败', { error })
-      })
-    const unsubscribe = rendererIpc.settings.onAppResourcePluginsChanged((catalog) => {
-      if (active) applyPluginCatalog(catalog)
-    })
-    return () => {
-      active = false
-      unsubscribe()
-    }
-  }, [applyPluginCatalog])
-
-  useEffect(() => {
     if (isVoiceListening && (disabled || isStreaming || hideSubmit)) {
       if (localCaptureRef.current) {
         void abortLocalVoiceRecognition()
@@ -386,7 +360,14 @@ export function useChatInputVoiceRecognition({
         stopBrowserVoiceRecognition()
       }
     }
-  }, [abortLocalVoiceRecognition, disabled, hideSubmit, isStreaming, isVoiceListening, stopBrowserVoiceRecognition])
+  }, [
+    abortLocalVoiceRecognition,
+    disabled,
+    hideSubmit,
+    isStreaming,
+    isVoiceListening,
+    stopBrowserVoiceRecognition,
+  ])
 
   useEffect(
     () => () => {

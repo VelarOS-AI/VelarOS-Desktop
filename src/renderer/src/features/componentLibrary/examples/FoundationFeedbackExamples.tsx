@@ -1,5 +1,5 @@
 import { type ReactElement, useState } from 'react'
-import { CheckIcon, DatabaseIcon, EyeIcon, TrashIcon } from '@phosphor-icons/react'
+import { CheckIcon, EyeIcon, TrashIcon } from '@phosphor-icons/react'
 
 import { Badge } from '@velaros/ui/primitives/display/Badge'
 import { Text } from '@velaros/ui/primitives/display/Text'
@@ -17,21 +17,21 @@ import {
 } from '@/features/componentLibrary/playgrounds'
 import { useI18n } from '@/i18n'
 
-function MemorySaveActionCardPreview(): ReactElement {
+function OperationResultActionCardPreview(): ReactElement {
   const { t } = useI18n()
 
   return (
     <ActionCard
       tone="success"
-      icon={<DatabaseIcon size={17} weight="duotone" />}
-      title={t('chat.memoryCardTitle')}
-      description={t('chat.memoryCardDescription')}
+      icon={<CheckIcon size={17} weight="bold" />}
+      title={t('common.saved')}
+      description={t('componentLibrary.feedbackExample.insetText')}
       actions={
         <>
-          <ActionCardIconButton label={t('chat.memoryCardOpen')}>
+          <ActionCardIconButton label={t('common.open')}>
             <EyeIcon size={15} />
           </ActionCardIconButton>
-          <ActionCardIconButton label={t('chat.memoryCardDelete')}>
+          <ActionCardIconButton label={t('common.delete')}>
             <TrashIcon size={15} />
           </ActionCardIconButton>
         </>
@@ -98,15 +98,15 @@ export function SettingsLayoutExamples(): ReactElement {
 export const feedbackRecommendations = [
   {
     id: 'action-card',
-    title: 'Chat memory save card',
+    title: 'Chat operation result card',
     description:
-      'Same as MemorySaveCard: success tone, DatabaseIcon, compact title/description, icon-only actions with Phosphor icons.',
-    preview: <MemorySaveActionCardPreview />,
-    code: `// components/chat/conversation/tools/MemorySaveCard.tsx
+      'Use a semantic tone, compact title/description, and icon-only actions with accessible labels.',
+    preview: <OperationResultActionCardPreview />,
+    code: `// Generic chat operation feedback
 <ActionCard
   tone="success"
-  icon={<DatabaseIcon size={17} weight="duotone" />}
-  title={t('chat.memoryCardTitle')}
+  icon={<CheckIcon size={17} weight="bold" />}
+  title={t('common.saved')}
   description={detail}
   actions={...}
 />`,

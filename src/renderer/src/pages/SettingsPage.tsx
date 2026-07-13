@@ -32,7 +32,8 @@ function SettingsPage({
   const model = useSettingsPageModel({ requestedFocus, requestedKey, requestedTab })
   const visibleTabDefinitions = getVisibleSettingsTabDefinitions(
     model.debugFeaturesEnabled,
-    model.featureAccess
+    model.featureAccess,
+    model.hasInstalledAppResourcePlugins
   )
   const tabs = visibleTabDefinitions.map(({ value, labelKey }) => ({
     value,

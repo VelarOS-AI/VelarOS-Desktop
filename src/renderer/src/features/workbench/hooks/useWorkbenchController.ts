@@ -27,9 +27,8 @@ interface UseWorkbenchControllerOptions {
   persistProjectList?: boolean
   persistProjectSession?: boolean
   restoreProjectSession?: boolean
-  sessionCursorByPathRef?: React.MutableRefObject<
-    Record<string, { line: number; column: number }>
-  >
+  projectIndexEnabled?: boolean
+  sessionCursorByPathRef?: React.MutableRefObject<Record<string, { line: number; column: number }>>
 }
 
 export interface WorkbenchSelectFileOptions {
@@ -42,11 +41,10 @@ export function useWorkbenchController(options: UseWorkbenchControllerOptions = 
   const shouldRestoreProjectSession = options.restoreProjectSession ?? true
   const [pendingSessionNavigation, setPendingSessionNavigation] =
     useState<Nullable<EditorNavigationRequest>>(null)
-  const internalSessionCursorByPathRef = useRef<
-    Record<string, { line: number; column: number }>
-  >({})
-  const sessionCursorByPathRef =
-    options.sessionCursorByPathRef ?? internalSessionCursorByPathRef
+  const internalSessionCursorByPathRef = useRef<Record<string, { line: number; column: number }>>(
+    {}
+  )
+  const sessionCursorByPathRef = options.sessionCursorByPathRef ?? internalSessionCursorByPathRef
   const sessionNavigationIdRef = useRef(0)
   const openedProjectIdRef = useRef<Nullable<string>>(null)
 
@@ -63,6 +61,7 @@ export function useWorkbenchController(options: UseWorkbenchControllerOptions = 
   })
   const projectIndex = useWorkbenchProjectIndexController({
     activeProject: project.activeProject,
+    enabled: options.projectIndexEnabled ?? true,
   })
   const editor = useWorkbenchEditorController({
     activeProject: project.activeProject,
@@ -79,13 +78,12 @@ export function useWorkbenchController(options: UseWorkbenchControllerOptions = 
     },
   })
 
-  const selectFile = useMemoizedFn(async (
-    path: string,
-    options: WorkbenchSelectFileOptions = {}
-  ): Promise<void> => {
-    await editor.selectFile(path, options)
-    await tree.revealEntryPath(path, options)
-  })
+  const selectFile = useMemoizedFn(
+    async (path: string, options: WorkbenchSelectFileOptions = {}): Promise<void> => {
+      await editor.selectFile(path, options)
+      await tree.revealEntryPath(path, options)
+    }
+  )
 
   const mutation = useWorkbenchMutationController({
     activeProject: project.activeProject,
@@ -149,7 +147,8 @@ export function useWorkbenchController(options: UseWorkbenchControllerOptions = 
         openedProjectIdRef.current === nextProject.id &&
         project.activeProjectId === nextProject.id &&
         !tree.rootEntries.isEmpty
-      ) return
+      )
+        return
 
       if (previousActiveProjectId && previousActiveProjectId !== nextProject.id) {
         persistActiveProjectSession()

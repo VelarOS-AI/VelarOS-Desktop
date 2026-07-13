@@ -207,7 +207,8 @@ function riskForTool(tool: ToolDescriptor): ToolSpacePageRisk {
   const permissions = tool.permissions ?? []
   if (permissions.includes('process:exec:unsafe')) return 'destructive'
   if (permissions.some((permission) => permission.startsWith('process:exec'))) return 'execute'
-  if (permissions.some((permission) => ['fs:write', 'memory:write'].includes(permission))) return 'write'
+  if (permissions.some((permission) => ['fs:write', 'memory:write'].includes(permission)))
+    return 'write'
   if (
     permissions.some((permission) =>
       [
@@ -219,12 +220,14 @@ function riskForTool(tool: ToolDescriptor): ToolSpacePageRisk {
         'system:app',
       ].includes(permission)
     )
-  ) return 'external'
+  )
+    return 'external'
   if (
     permissions.some((permission) =>
       ['fs:read', 'memory:read', 'workspace:root'].includes(permission)
     )
-  ) return 'read'
+  )
+    return 'read'
   return 'none'
 }
 
@@ -247,10 +250,7 @@ function requiresToolCategoryApproval(
   ctx: ToolSpaceResolverContext,
   categoryId: ToolCategoryId
 ): boolean {
-  return (
-    ctx.requiresToolCategoryApproval?.(categoryId) ??
-    isFunction(ctx.requestToolCategoryAccess)
-  )
+  return ctx.requiresToolCategoryApproval?.(categoryId) ?? isFunction(ctx.requestToolCategoryAccess)
 }
 
 function reason(
@@ -289,7 +289,8 @@ function runtimeUnavailableMessage(toolName: LooseOptional<string>): string {
     case 'update_plan':
       return 'update_plan 需要 plan 提示能力启用；简单任务可直接执行，复杂任务需先启用计划能力后再维护计划。'
     default:
-      if (toolName?.startsWith('browser_')) return '该 browser 操作工具需要当前会话已有 active browser site；请先调用 enter_browser_site 进入目标网站，成功后再重新查看或调用该浏览器工具。'
+      if (toolName?.startsWith('browser_'))
+        return '该 browser 操作工具需要当前会话已有 active browser site；请先调用 enter_browser_site 进入目标网站，成功后再重新查看或调用该浏览器工具。'
       return '工具注册存在，但当前运行态不可用；通常由角色模式、workspace、prompt feature、插件或工具 isAvailable 条件阻止。'
   }
 }
@@ -726,7 +727,8 @@ function resolveCapabilityCategoryAccess(
   if (
     isPluginBackedToolCategory(categoryId) &&
     toolCategoryAccess.reason === 'workspace-space-isolation'
-  ) return {
+  )
+    return {
       allowed: true,
       reason: null,
     }
@@ -741,56 +743,58 @@ function schemaPolicyFromCapabilityPage(page: ToolCapabilityPage): ToolSpaceSche
 }
 
 function buildToolSpacePagesFromCapabilities(pages: ToolCapabilityPage[]): ToolSpacePage[] {
-  return pages.filter((page) => !isHiddenToolSpaceToolName(page.name)).map((page) => {
-    const descriptor = page.descriptor
-    const descriptionParts = parseStructuredToolDescription(descriptor.description)
-    const runtimeAvailable = page.availability !== 'unavailable'
-    const categoryEnabled = page.resident || page.availability === 'loadable'
-    return {
-      id: page.id,
-      kind: 'tool',
-      name: page.name,
-      categoryId: page.categoryId,
-      summary: normalizeDescription(descriptionParts?.description ?? descriptor.description),
-      suitable: descriptionParts?.suitable ?? [],
-      forbidden: descriptionParts?.forbidden ?? [],
-      aliases: aliasesForTool(descriptor),
-      searchHints: searchHintsForTool({
-        tool: descriptor,
-        categoryId: page.categoryId,
-        descriptionParts,
-      }),
-      permissions: page.permissions,
-      risk: riskForTool(descriptor),
-      availability: page.availability,
-      toolOsState: toolOsStateForDiscoveryAvailability(page.availability),
-      schemaState: page.schemaState,
-      schemaPolicy: schemaPolicyFromCapabilityPage(page),
-      nextAction: page.nextAction,
-      resident: page.resident,
-      reflectEligible: page.reflectEligible && !isReflectionBlockedTool(descriptor),
-      access: buildToolAccessDecision({
-        targetId: page.id,
+  return pages
+    .filter((page) => !isHiddenToolSpaceToolName(page.name))
+    .map((page) => {
+      const descriptor = page.descriptor
+      const descriptionParts = parseStructuredToolDescription(descriptor.description)
+      const runtimeAvailable = page.availability !== 'unavailable'
+      const categoryEnabled = page.resident || page.availability === 'loadable'
+      return {
+        id: page.id,
         kind: 'tool',
-        toolName: page.name,
+        name: page.name,
         categoryId: page.categoryId,
-        finalState: page.availability,
+        summary: normalizeDescription(descriptionParts?.description ?? descriptor.description),
+        suitable: descriptionParts?.suitable ?? [],
+        forbidden: descriptionParts?.forbidden ?? [],
+        aliases: aliasesForTool(descriptor),
+        searchHints: searchHintsForTool({
+          tool: descriptor,
+          categoryId: page.categoryId,
+          descriptionParts,
+        }),
+        permissions: page.permissions,
+        risk: riskForTool(descriptor),
+        availability: page.availability,
+        toolOsState: toolOsStateForDiscoveryAvailability(page.availability),
+        schemaState: page.schemaState,
+        schemaPolicy: schemaPolicyFromCapabilityPage(page),
         nextAction: page.nextAction,
-        categoryAllowed: true,
-        categoryEnabled,
-        categoryAccessAllowed: page.availability !== 'requires_user_action',
-        categoryUnavailableReason: null,
-        systemEnabled: true,
-        pluginBacked: false,
-        visible: page.resident,
-        runtimeAvailable,
-        requiresApproval: page.availability === 'requires_approval',
+        resident: page.resident,
+        reflectEligible: page.reflectEligible && !isReflectionBlockedTool(descriptor),
+        access: buildToolAccessDecision({
+          targetId: page.id,
+          kind: 'tool',
+          toolName: page.name,
+          categoryId: page.categoryId,
+          finalState: page.availability,
+          nextAction: page.nextAction,
+          categoryAllowed: true,
+          categoryEnabled,
+          categoryAccessAllowed: page.availability !== 'requires_user_action',
+          categoryUnavailableReason: null,
+          systemEnabled: true,
+          pluginBacked: false,
+          visible: page.resident,
+          runtimeAvailable,
+          requiresApproval: page.availability === 'requires_approval',
+          reasons: page.reasons,
+        }),
         reasons: page.reasons,
-      }),
-      reasons: page.reasons,
-      description: descriptor.description,
-    }
-  })
+        description: descriptor.description,
+      }
+    })
 }
 
 function buildToolSpacePages(ctx: ToolSpaceResolverContext): ToolSpacePage[] {
@@ -825,6 +829,12 @@ function buildToolSpacePages(ctx: ToolSpaceResolverContext): ToolSpacePage[] {
 
   for (const entry of catalog) {
     if (isCategoryIsolated(entry.category.id)) continue
+    if (
+      (entry.category.id === 'code-intelligence' || entry.category.id === 'computer-control') &&
+      !runtimeAvailableCategories.has(entry.category.id)
+    )
+      continue
+
     const access = decideToolCategoryAccess(entry.category.id, runtimeState)
     const capabilityAccess = resolveCapabilityCategoryAccess(
       entry.category.id,
@@ -884,6 +894,9 @@ function buildToolSpacePages(ctx: ToolSpaceResolverContext): ToolSpacePage[] {
   cards.push(
     ...buildPluginEntries(PluginPromptFeatures, enabledFeatures, true)
       .map(createPluginPage)
+      .filter(
+        (card) => card.name !== 'computer-use' || runtimeAvailableCategories.has('computer-control')
+      )
       .filter((card) => !isCategoryIsolated(card.categoryId))
   )
 
@@ -895,10 +908,7 @@ function buildToolSpaceCategoryFilter(
 ): Nullable<Set<ToolCategoryId>> {
   if (categoryIds.isEmpty) return null
 
-  return new Set<ToolCategoryId>([
-    ...categoryIds,
-    ...expandToolSpaceCategoryList(categoryIds),
-  ])
+  return new Set<ToolCategoryId>([...categoryIds, ...expandToolSpaceCategoryList(categoryIds)])
 }
 
 const ToolSpacePageMatchReasonByAvailability: Record<ToolDiscoveryAvailability, string> = {

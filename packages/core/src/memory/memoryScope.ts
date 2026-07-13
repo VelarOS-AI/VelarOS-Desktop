@@ -1,11 +1,10 @@
-import { MemoryKinds } from '../constants/storage'
 import { WorkspaceSpaceKind } from '../constants/workspaceSpaces'
 
 /**
  * 记忆作用域 id（序列化字符串）——空间自然实体的归集键，取代旧的
  * session / workspaceContextId 作用域轴。跨会话共享、按实体/相关性召回。
  *
- * - `global`         —— 跨一切（preference/feedback/reference 等全局类型）
+ * - `global`         —— 跨一切的全局证据
  * - `project:<root>` —— project 空间，按项目根聚
  * - `site:<origin>`  —— browser 空间，按站点 origin 聚
  * - `system`         —— system 空间共享池，靠相关性召回（taskKey 仅可选聚类标签）
@@ -15,17 +14,19 @@ export type MemoryScopeId = string
 export const GLOBAL_MEMORY_SCOPE = 'global'
 export const SYSTEM_MEMORY_SCOPE = 'system'
 
-type MemoryKind = (typeof MemoryKinds)[keyof typeof MemoryKinds]
-
-const GlobalMemoryKindSet = new Set<MemoryKind>([
-  MemoryKinds.PREFERENCE,
-  MemoryKinds.FEEDBACK,
-  MemoryKinds.REFERENCE,
-])
-
-/** 全局类型：无论在哪个空间保存都归 `global`，跨空间可见。 */
-export function isGlobalMemoryKind(kind: MemoryKind): boolean {
-  return GlobalMemoryKindSet.has(kind)
+/**
+ * 由 scopeId 前缀确定性派生 scopeType。只有真正的 `global` 才是「跨一切可见」类型；
+ * `site:`/`system` 必须归各自类型而不是塌陷成 global，否则召回的 `scope_type = 'global'`
+ * 逃逸分支会让站点/系统记忆泄漏进任意会话。
+ */
+export function scopeTypeForScopeId(
+  scopeId: LooseOptional<string>
+): 'global' | 'workspace' | 'site' | 'system' {
+  const normalized = scopeId?.trim() ?? ''
+  if (normalized.startsWith('project:')) return 'workspace'
+  if (normalized.startsWith('site:')) return 'site'
+  if (normalized === SYSTEM_MEMORY_SCOPE) return 'system'
+  return 'global'
 }
 
 /** project 空间 scope：`project:<root>`；无根回退 system 池。 */

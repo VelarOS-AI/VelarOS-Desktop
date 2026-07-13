@@ -10,6 +10,7 @@ import { Textarea } from '@velaros/ui/primitives/forms/Textarea'
 import { Stack } from '@velaros/ui/primitives/layout/Stack'
 import { ImagePreviewDialog } from '@velaros/ui/primitives/overlays/ImagePreviewDialog'
 
+import { useAppResourcePluginAvailabilitySnapshot } from '@hooks/app/useAppResourcePluginAvailability'
 import { buildChatInputComposerAddMenuProps } from '@hooks/chat/composer/buildChatInputComposerAddMenuProps'
 import {
   type ChatInputVoiceInsertBridge,
@@ -175,12 +176,22 @@ const EmptyQueuedDrafts: ChatInputQueuedDraft[] = []
 const EmptyBrowserElementSelections: BrowserElementSelection[] = []
 const EmptyTurnContextDeltas: TurnContextDelta[] = []
 const EmptyPromptFeatures: ChatPromptFeatureId[] = []
+const EmptyUnavailablePromptFeatures = new Set<ChatPromptFeatureId>()
+const ComputerUseUnavailablePromptFeatures = new Set<ChatPromptFeatureId>(['computer-use'])
 const EmptyAvailableSkills: ChatInputSkillOption[] = []
 const EmptySelectedSkillIds: string[] = []
 const EmptyCommentMentions: ChatInputCommentMentionOption[] = []
 const EmptySelectedCommentIds: string[] = []
 const EmptyManualTestPrompts: ChatInputManualTestPromptOption[] = []
 const EmptyVirtualPasteReferences: ChatVirtualPasteReference[] = []
+
+function markFirstChatComposerCommit(): void {
+  const performance = globalThis.performance
+  if (!performance || performance.getEntriesByName('velaros:chat-composer:committed').length > 0)
+    return
+
+  performance.mark('velaros:chat-composer:committed')
+}
 
 function clampChatInputSelection(
   selection: ChatInputSelectionRange,
@@ -232,6 +243,10 @@ function readClipboardFiles(dataTransfer: DataTransfer): File[] {
 
 // ── 主组件 ──────────────────────────────────────────────────────────────────
 export function ChatInput({ control, density = 'default' }: ChatInputProps): React.ReactElement {
+  useLayoutEffect(() => {
+    markFirstChatComposerCommit()
+  }, [])
+
   const {
     t,
     locale,
@@ -436,6 +451,7 @@ export function ChatInput({ control, density = 'default' }: ChatInputProps): Rea
     },
     [handleFileSelect]
   )
+  const appResourcePlugins = useAppResourcePluginAvailabilitySnapshot()
 
   const {
     selectedPromptFeatures,
@@ -448,6 +464,10 @@ export function ChatInput({ control, density = 'default' }: ChatInputProps): Rea
     lockedPromptFeatures,
     promptFeatures,
     onPromptFeaturesChange,
+    unavailablePromptFeatures: appResourcePlugins.availableIds.has('computeruse')
+      ? EmptyUnavailablePromptFeatures
+      : ComputerUseUnavailablePromptFeatures,
+    resourceAvailabilityResolved: appResourcePlugins.resolved,
   })
   const selectedSkillIdSet = new Set(selectedSkillIds)
   const activeSkillOptions: ChatInputSkillOption[] = []
@@ -497,6 +517,7 @@ export function ChatInput({ control, density = 'default' }: ChatInputProps): Rea
     disabled: composerDisabled,
     isStreaming,
     hideSubmit,
+    localWhisperAvailable: appResourcePlugins.availableIds.has('whisper'),
     t,
     tLatest,
     globalMessageLatest,
@@ -824,8 +845,7 @@ export function ChatInput({ control, density = 'default' }: ChatInputProps): Rea
     canToggleHtmlArtifacts: !!onPromptFeaturesChange,
     htmlArtifactsActive: selectedPromptFeatures.has('html-artifact'),
     updateHtmlArtifacts: handleHtmlArtifactsChange,
-    canToggleWorkbenchEditorControl:
-      workbenchEditorControlAvailable && !!onPromptFeaturesChange,
+    canToggleWorkbenchEditorControl: workbenchEditorControlAvailable && !!onPromptFeaturesChange,
     workbenchEditorControlActive: selectedPromptFeatures.has('workbench-editor'),
     updateWorkbenchEditorControl: handleWorkbenchEditorControlChange,
     canToggleGoalMode: !!onGoalModeChange,

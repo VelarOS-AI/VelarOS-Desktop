@@ -1,11 +1,20 @@
 import { type KeyboardEvent, type ReactElement, useEffect, useMemo, useRef, useState } from 'react'
-import { PaperPlaneRightIcon, RobotIcon, ShieldCheckIcon, TicketIcon } from '@phosphor-icons/react'
+import { PaperPlaneRightIcon, RobotIcon, ShieldCheckIcon } from '@phosphor-icons/react'
 
-import type { CloudSupportChatResponse } from '@velaros/core/types'
+import type {
+  CloudSupportChatResponse,
+  UserActionCard as UserActionCardType,
+  UserActionFormValue,
+} from '@velaros/core/types'
 import { Button } from '@velaros/ui/primitives/buttons/Button'
 import { Textarea } from '@velaros/ui/primitives/forms/Textarea'
 import { SettingsPanelDialog } from '@velaros/ui/primitives/overlays/SettingsPanelDialog'
 
+import { AskUserCarousel } from '@components/chat/conversation/tools/AskUserCarousel'
+import {
+  UserActionCard,
+  type UserActionResolution,
+} from '@components/chat/conversation/tools/UserActionCard'
 import { useI18n } from '@/i18n'
 import { useCloudAccount } from '@/runtime/account/CloudAccountContext'
 
@@ -16,6 +25,42 @@ interface SupportMessage {
   readonly role: 'user' | 'assistant'
   readonly content: string
   readonly response?: CloudSupportChatResponse
+}
+
+function hasInteractionValue(value: LooseOptional<UserActionFormValue>): boolean {
+  if (Array.isArray(value)) return value.length > 0
+  if (typeof value === 'string') return !!value.trim()
+  return value !== undefined
+}
+
+function formatInteractionValue(value: UserActionFormValue): string {
+  if (Array.isArray(value)) return value.join('、')
+  if (typeof value === 'boolean') return value ? '是' : '否'
+  return String(value)
+}
+
+function summarizeInteractionResolution(
+  card: UserActionCardType,
+  resolution: UserActionResolution,
+  english: boolean
+): string {
+  if (!resolution.approved || resolution.actionKind === 'reject')
+    return english
+      ? `I cancelled the requested information for “${card.title}”.`
+      : `我取消了「${card.title}」的信息补充。`
+
+  const lines = (card.form?.fields ?? []).flatMap((field) => {
+    const value = resolution.values?.[field.id]
+    return hasInteractionValue(value) && value !== undefined
+      ? [`${field.label}：${formatInteractionValue(value)}`]
+      : []
+  })
+  if (resolution.message?.trim()) lines.push(resolution.message.trim())
+  if (lines.length === 0)
+    return english ? `I confirmed “${card.title}”.` : `我已确认「${card.title}」。`
+  return english
+    ? `Here is the requested information for “${card.title}”:\n${lines.join('\n')}`
+    : `我已补充「${card.title}」：\n${lines.join('\n')}`
 }
 
 export function FeedbackDialog({
@@ -104,6 +149,15 @@ export function FeedbackDialog({
     void send()
   }
 
+  const resolveInteraction = (card: UserActionCardType, resolution: UserActionResolution): void => {
+    const content = summarizeInteractionResolution(
+      card,
+      resolution,
+      navigator.language.toLowerCase().startsWith('en')
+    )
+    void send(content)
+  }
+
   return (
     <SettingsPanelDialog
       open={open}
@@ -160,12 +214,28 @@ export function FeedbackDialog({
                     })}
                   </span>
                 )}
-                {message.response?.outcome === 'feedback_submitted' && (
-                  <span className={styles.ticket}>
-                    <TicketIcon size={14} />
-                    {t('account.supportTicketCreated')}
-                  </span>
-                )}
+                {message.response?.interaction?.cards.map((card) => {
+                  const block = { type: 'user-action-card' as const, card }
+                  return (
+                    <div key={card.id} className={styles.interactionCard}>
+                      {card.form?.presentation === 'wizard' ? (
+                        <AskUserCarousel
+                          block={block}
+                          sessionId={`ai-support:${message.id}`}
+                          disabled={sending}
+                          onActionComplete={(resolution) => resolveInteraction(card, resolution)}
+                        />
+                      ) : (
+                        <UserActionCard
+                          block={block}
+                          sessionId={`ai-support:${message.id}`}
+                          disabled={sending}
+                          onActionComplete={(resolution) => resolveInteraction(card, resolution)}
+                        />
+                      )}
+                    </div>
+                  )
+                })}
               </div>
             </div>
           ))}

@@ -21,6 +21,9 @@ interface ToolRenderRegistrationModule {
   default: ToolRenderRegistration | ToolRenderRegistration[]
 }
 
+// PERF GUARD:这里只允许 eager 加载轻量注册元数据；registrations 内的实际 renderer 必须
+// 继续使用 React.lazy。静态导入 renderer 会让任意 tool-call 消息加载 widget、artifact 等
+// 全部调试渲染实现，即使当前会话根本没有这些工具结果。
 const toolRenderRegistrationModules = import.meta.glob<ToolRenderRegistrationModule>(
   './registrations/*.tool-render.tsx',
   { eager: true }

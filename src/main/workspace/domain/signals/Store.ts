@@ -93,7 +93,7 @@ class WorkspaceAgentSignalsStore {
     const preview = added.slice(0, 8)
     const extra = added.length > preview.length ? `（另有 ${added.length - preview.length} 项）` : ''
     this.turnContextLedgers['workspace.filesystem-touches'].append(sid, {
-      label: `文件变化 ×${added.length}`,
+      label: '文件变化',
       summaryText:
         `检测到外部文件活动：${preview.join(', ')}${extra}。` +
         `这些内容可能比旧快照更新，编辑前请重新读取。`,

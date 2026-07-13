@@ -98,6 +98,17 @@ export default defineConfig(({ mode }) => {
           'Content-Security-Policy': rendererDevCsp,
         },
         port: 5200,
+        // PERF GUARD: Chat 是默认右侧路由；提前转换这些冷启动瀑布入口，避免页面首屏后
+        // 再等 conversation / composer 的整条模块图。不要只留下 ChatPage 单文件，Vite dev
+        // 不会替动态入口完整预热其子图。此配置仅影响 dev server，不改变生产分包。
+        warmup: {
+          clientFiles: [
+            './src/pages/ChatPage.tsx',
+            './src/components/chat/conversation/markdown/MessageMarkdownBlocks.tsx',
+            './src/components/chat/composer/**/*.{ts,tsx}',
+            './src/hooks/chat/composer/**/*.{ts,tsx}',
+          ],
+        },
       },
       resolve: {
         alias: createRendererResolveAliases(),

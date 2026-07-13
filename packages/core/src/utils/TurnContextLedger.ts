@@ -125,13 +125,17 @@ export class TurnContextSessionLedgers {
 
   constructor(
     private readonly sourceId: TurnContextSourceId,
-    private readonly options: { maxEntries?: number; maxSessions?: number } = {},
+    private readonly options: {
+      maxEntries?: number
+      maxSessions?: number
+      notifyRenderer?: boolean
+    } = {},
   ) {}
 
   /** 唯一写入口：定稿 delta 并广播变更通知（供 pre-send chips 实时刷新）。 */
   public append(sessionId: string, input: TurnContextLedgerAppendInput): TurnContextDelta {
     const delta = this.for(sessionId).append(input)
-    emitTurnContextAppend(sessionId, this.sourceId)
+    if (!isFalse(this.options.notifyRenderer)) emitTurnContextAppend(sessionId, this.sourceId)
     return delta
   }
 

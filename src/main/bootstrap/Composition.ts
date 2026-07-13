@@ -12,6 +12,7 @@ import { resolveWorkspaceSpaceKind } from '@velaros/core/constants/typedFieldAss
 import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import { AppError } from '@velaros/core/error'
 import type { UserActionCardResult } from '@velaros/core/types'
+import { TimerScope } from '@velaros/core/utils/TimerScope'
 import { onTurnContextAppend } from '@velaros/core/utils/TurnContextLedger'
 import { IpcChannel } from '@velaros/ipc'
 import { velarCloudModelRuntime } from '@velaros/model-runtime'
@@ -29,8 +30,8 @@ import { PureChatExecutionService } from '../chat/PureChatExecutionService'
 import { ChatService } from '../chat/Service'
 import { SessionSearchService } from '../chat/SessionSearchService'
 import { createBrowserCurrentPageSource } from '../chat/turncontext/BrowserCurrentPageSource'
-import { createProjectRootsSource } from '../chat/turncontext/ProjectRootsSource'
 import { ChatTurnContextFanIn } from '../chat/turncontext/FanIn'
+import { createProjectRootsSource } from '../chat/turncontext/ProjectRootsSource'
 import { codeIntelligenceService } from '../codeIntelligence/Runtime'
 import { ConfigService } from '../config/Service'
 import { ConfigStore } from '../config/Store'
@@ -43,9 +44,10 @@ import { VelarHookRuntime } from '../hooks/VelarHookRuntime'
 import { typedIpc } from '../ipc/TypedIpc'
 import { createKnowledgeRuntime } from '../knowledge/Runtime'
 import { KnowledgeService } from '../knowledge/Service'
-import { createMemoryRelevanceReranker } from '../memory/RelevanceRerankerFactory'
+import { MemoryEvidenceBridge } from '../memory/EvidenceBridge'
 import { createMemoryRuntime } from '../memory/Runtime'
 import { MemoryService } from '../memory/Service'
+import { MemoryTurnRecallCoordinator } from '../memory/TurnRecallCoordinator'
 import { ModelService } from '../model/Service'
 import { AppResourcePluginInstaller } from '../resources/AppResourcePluginInstaller'
 import { AppResourcePluginService } from '../resources/AppResourcePluginService'
@@ -167,8 +169,19 @@ class MainComposition {
     )
     const sessionSearchService = new SessionSearchService(chatStateStore)
     const velarHookRuntime = new VelarHookRuntime()
-    // agent 记忆搜索在向量/文本召回之上叠加一层 LLM 相关性重排；失败安全降级。
-    const memoryRelevanceReranker = createMemoryRelevanceReranker(configService)
+    // 回合开始记忆自动召回：发送后按 Claim/树路径异步检索，经模型专用上下文投递点注入。
+    const memoryTurnRecall = new MemoryTurnRecallCoordinator({
+      recall: (query, options) => memoryRuntime.memoryDomainService.recall(query, options),
+      isEnabled: () => configService.systemConfig.memory.enabled,
+      isAutomaticDeepRecallEnabled: () =>
+        configService.systemConfig.memory.automaticDeepRecallEnabled,
+      isBrowserModeActive: (sessionId) =>
+        workspaceRuntime.workspaceRootService.isBrowserModeActive(sessionId),
+      getBrowserSiteUrl: (sessionId) =>
+        toNullable(workspaceRuntime.workspaceRootService.getBrowserSiteContext(sessionId)?.url),
+      getActiveProjectRoot: (sessionId) =>
+        workspaceRuntime.workspaceRootService.getActiveRootPath(sessionId),
+    })
     // TODO[主链路-04]: 构建 Agent 执行 runtime；里面会 new AgentRunner、ExecutionService、SoloExecutionService，是模型一轮执行的核心对象池。
     const executionRuntime = createExecutionRuntime(
       workspaceRuntime,
@@ -181,7 +194,6 @@ class MainComposition {
       chatPayloadStore,
       contextRetrievalService,
       chatStateStore,
-      memoryRelevanceReranker,
       systemNotificationService
     )
     executionRuntime.contextHelper.attachSystemNotificationService(systemNotificationService)
@@ -215,8 +227,8 @@ class MainComposition {
     // 让 scheduling 分类的工具能读到列表/更新/删除/立即运行。
     executionRuntime.contextHelper.attachSchedulingService(scheduledTaskService)
 
-    // 环境回合上下文：唯一聚合权威。五个 source 由各领域 owner 自产 adapter，
-    // 两个投递点（renderer pre-send chips / SoloLoop mid-run note）共享同一 cursor。
+    // 环境回合上下文：唯一聚合权威。各领域 owner 自产 adapter；可见 source 走
+    // renderer pre-send chips / SoloLoop mid-run 双投递，模型专用 source 只走 mid-run。
     const turnContextFanIn = new ChatTurnContextFanIn()
     for (const source of workspaceRuntime.workspaceAgentSignals.createTurnContextSources()) {
       turnContextFanIn.register(source)
@@ -238,24 +250,40 @@ class MainComposition {
           executionRuntime.browserRuntime.getTurnContextSnapshot(sessionId),
       })
     )
-    // delta 写入 → 按会话防抖广播；renderer 收到后自行 peek 刷新 composer chips。
-    const turnContextChangedTimers = new Map<string, NodeJS.Timeout>()
+    turnContextFanIn.register(memoryTurnRecall.createTurnContextSource())
+    // 可见 delta 写入 → 按会话防抖广播；模型专用 source 不触发 renderer 通知。
+    const turnContextChangedTimers = new TimerScope({ name: 'TurnContextChangedBroadcast' })
+    const turnContextChangedPendingSessions = new Set<string>()
     onTurnContextAppend((sessionId) => {
-      if (turnContextChangedTimers.has(sessionId)) return
-      turnContextChangedTimers.set(
-        sessionId,
-        setTimeout(() => {
-          turnContextChangedTimers.delete(sessionId)
+      if (turnContextChangedPendingSessions.has(sessionId)) return
+      turnContextChangedPendingSessions.add(sessionId)
+      turnContextChangedTimers.after(
+        300,
+        () => {
+          turnContextChangedPendingSessions.delete(sessionId)
           for (const window of BrowserWindow.getAllWindows()) {
             if (window.isDestroyed()) continue
             typedIpc.renderer.send(window.webContents, IpcChannel.Chat_TurnContextChanged, {
               sessionId,
             })
           }
-        }, 300)
+        },
+        { label: sessionId, unref: true }
       )
     })
 
+    const memoryEvidenceBridge = new MemoryEvidenceBridge(memoryRuntime.memoryDomainService, {
+      isEnabled: () => configService.systemConfig.memory.enabled,
+      isGrowthEnabled: () => configService.systemConfig.memory.backgroundGrowthEnabled,
+      isChatCaptureEnabled: () => configService.systemConfig.memory.capture.chat,
+      isWorkspaceCaptureEnabled: () => configService.systemConfig.memory.capture.workspace,
+      isComputerUseCaptureEnabled: () => configService.systemConfig.memory.capture.computerUse,
+      isExecutionCaptureEnabled: () => configService.systemConfig.memory.capture.execution,
+      getBrowserSiteUrl: (sessionId) =>
+        toNullable(workspaceRuntime.workspaceRootService.getBrowserSiteContext(sessionId)?.url),
+      getActiveProjectRoot: (sessionId) =>
+        workspaceRuntime.workspaceRootService.getActiveRootPath(sessionId),
+    })
     const chatExecutionCoordinator = new ChatExecutionCoordinator(
       executionRuntime.soloExecutionService,
       new PureChatExecutionService(executionRuntime.executionService, configService),
@@ -265,7 +293,8 @@ class MainComposition {
       undefined,
       workspaceRuntime.workspaceRootService,
       velarHookRuntime,
-      turnContextFanIn
+      turnContextFanIn,
+      memoryEvidenceBridge
     )
     const chatService = new ChatService(
       executionRuntime.executionService,
@@ -280,6 +309,8 @@ class MainComposition {
         backgroundJobManager: executionRuntime.backgroundJobManager,
         velarHookRuntime,
         turnContextFanIn,
+        memoryTurnRecall,
+        memoryEvidenceBridge,
       }
     )
     const velarHookCommandGateway = createVelarHookCommandGateway(
@@ -324,11 +355,12 @@ class MainComposition {
         workspaceRuntime.workspaceCollaborationCoordinator
       ),
       knowledgeService: new KnowledgeService(knowledgeRuntime.knowledgeDomainService),
-      memoryService: new MemoryService(
-        memoryRuntime.memoryDomainService,
-        memoryRuntime.memoryVectors,
-        configService
-      ),
+      memoryService: new MemoryService(memoryRuntime.memoryDomainService, {
+        isAutoMemoryEnabled: () => configService.systemConfig.memory.enabled,
+        isBackgroundGrowthEnabled: () =>
+          configService.systemConfig.memory.backgroundGrowthEnabled,
+        allowBatteryGrowth: () => configService.systemConfig.memory.allowBatteryGrowth,
+      }),
       modelService: new ModelService(),
       scheduledTaskService,
       toolService: new ToolService(toolBootstrap, toolRegistry, configService),
@@ -740,9 +772,7 @@ function createVelarHookCommandGateway(
       // headless 插件市场运维:list 直读目录;install 后台起安装(状态轮询 list 观察,
       // 与 renderer IPC 同语义);set_enabled 完整镜像 System_SetAppResourcePluginEnabled
       // 的副作用链(config 落盘→runtime 停用集→广播全窗口),UI 与 headless 状态不分叉。
-      if (command.op === 'list') {
-        return { catalog: appResourcePluginService.listCatalog() }
-      }
+      if (command.op === 'list') return { catalog: appResourcePluginService.listCatalog() }
       const pluginId = command.pluginId?.trim()
       if (!isAppResourcePluginId(pluginId)) {
         throw new AppError('VALIDATION', `未知资源插件：${String(command.pluginId)}`)

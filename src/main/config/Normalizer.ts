@@ -50,8 +50,8 @@ type PersistedProjectDiscoveryConfigInput =
 type PersistedGitConfigInput = NonNullable<PersistedSystemConfigInput>['git']
 type PersistedPromptConfigInput = NonNullable<PersistedSystemConfigInput>['prompt']
 type PersistedOpenRouterRoutingConfigInput = NonNullable<PersistedSystemConfigInput>['openRouter']
-type PersistedMemoryEmbeddingConfigInput =
-  NonNullable<PersistedSystemConfigInput>['memoryEmbedding']
+type PersistedKnowledgeEmbeddingConfigInput =
+  NonNullable<PersistedSystemConfigInput>['knowledgeEmbedding']
 type PersistedContextSummarizerConfigInput =
   NonNullable<PersistedSystemConfigInput>['contextSummarizer']
 type PersistedAuxiliaryModelConfigsInput =
@@ -59,6 +59,7 @@ type PersistedAuxiliaryModelConfigsInput =
 type PersistedBrowserConfigInput = NonNullable<PersistedSystemConfigInput>['browser']
 type PersistedAppResourcePluginConfigInput =
   NonNullable<PersistedSystemConfigInput>['appResourcePlugins']
+type PersistedMemoryConfigInput = NonNullable<PersistedSystemConfigInput>['memory']
 type PersistedAdvancedRuntimeConfigInput =
   NonNullable<PersistedSystemConfigInput>['advancedRuntime']
 type PersistedTeamModelMatrixInput = NonNullable<
@@ -196,11 +197,15 @@ class ConfigNormalizer {
         chatConfig
       ),
       openRouter: this.normalizeOpenRouterConfig(input?.openRouter),
-      memoryEmbedding: this.normalizeMemoryEmbeddingConfig(input?.memoryEmbedding),
+      knowledgeEmbedding: this.normalizeKnowledgeEmbeddingConfig(input?.knowledgeEmbedding),
       contextSummarizer: this.normalizeContextSummarizerConfig(input?.contextSummarizer),
       auxiliaryModels: this.normalizeAuxiliaryModelConfigs(input?.auxiliaryModels),
       browser: this.normalizeBrowserConfig(input?.browser),
       appResourcePlugins: this.normalizeAppResourcePluginConfig(input?.appResourcePlugins),
+      memory: this.normalizeMemoryConfig(
+        input?.memory,
+        input?.advancedRuntime?.autoMemoryEnabled
+      ),
       advancedRuntime: this.normalizeAdvancedRuntimeConfig(input?.advancedRuntime),
     }
   }
@@ -433,13 +438,13 @@ class ConfigNormalizer {
     }
   }
 
-  /** 归一化记忆向量模型配置。 */
-  private normalizeMemoryEmbeddingConfig(
-    input: PersistedMemoryEmbeddingConfigInput
-  ): SystemConfig['memoryEmbedding'] {
+  /** 归一化知识库向量模型配置。 */
+  private normalizeKnowledgeEmbeddingConfig(
+    input: PersistedKnowledgeEmbeddingConfigInput
+  ): SystemConfig['knowledgeEmbedding'] {
     const raw = input?.provider?.trim()
-    const model = input?.model?.trim() || DefaultSystemConfig.memoryEmbedding.model
-    const fallback = DefaultSystemConfig.memoryEmbedding.provider
+    const model = input?.model?.trim() || DefaultSystemConfig.knowledgeEmbedding.model
+    const fallback = DefaultSystemConfig.knowledgeEmbedding.provider
     if (!raw) return { provider: fallback, model }
 
     if (raw === 'auto') return { provider: 'auto', model }
@@ -513,6 +518,43 @@ class ConfigNormalizer {
     }
   }
 
+  /** 记忆配置是唯一运行权威；旧 advancedRuntime 开关只在首次归一化时迁入。 */
+  private normalizeMemoryConfig(
+    input: PersistedMemoryConfigInput,
+    legacyEnabled: unknown
+  ): SystemConfig['memory'] {
+    const defaults = DefaultSystemConfig.memory
+    const enabled = isBoolean(input?.enabled)
+      ? input.enabled
+      : isBoolean(legacyEnabled)
+        ? legacyEnabled
+        : defaults.enabled
+    return {
+      enabled,
+      backgroundGrowthEnabled: isBoolean(input?.backgroundGrowthEnabled)
+        ? input.backgroundGrowthEnabled
+        : defaults.backgroundGrowthEnabled,
+      allowBatteryGrowth: isBoolean(input?.allowBatteryGrowth)
+        ? input.allowBatteryGrowth
+        : defaults.allowBatteryGrowth,
+      automaticDeepRecallEnabled: isBoolean(input?.automaticDeepRecallEnabled)
+        ? input.automaticDeepRecallEnabled
+        : defaults.automaticDeepRecallEnabled,
+      capture: {
+        chat: isBoolean(input?.capture?.chat) ? input.capture.chat : defaults.capture.chat,
+        workspace: isBoolean(input?.capture?.workspace)
+          ? input.capture.workspace
+          : defaults.capture.workspace,
+        computerUse: isBoolean(input?.capture?.computerUse)
+          ? input.capture.computerUse
+          : defaults.capture.computerUse,
+        execution: isBoolean(input?.capture?.execution)
+          ? input.capture.execution
+          : defaults.capture.execution,
+      },
+    }
+  }
+
   /** 归一化高级运行时控制。 */
   private normalizeAdvancedRuntimeConfig(
     input: PersistedAdvancedRuntimeConfigInput
@@ -530,9 +572,6 @@ class ConfigNormalizer {
         DefaultSystemConfig.advancedRuntime.runProfileOverride,
         'system.advancedRuntime.runProfileOverride'
       ),
-      autoMemoryEnabled: isBoolean(input?.autoMemoryEnabled)
-        ? input.autoMemoryEnabled
-        : DefaultSystemConfig.advancedRuntime.autoMemoryEnabled,
       maxConcurrentSubAgents: this.resolveMaxConcurrentSubAgents(input?.maxConcurrentSubAgents),
       workspaceSandboxEnabled: isBoolean(input?.workspaceSandboxEnabled)
         ? input.workspaceSandboxEnabled

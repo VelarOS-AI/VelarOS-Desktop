@@ -6,6 +6,7 @@ import {
   AppResourcePluginMarketplacePanel,
   CliConnectorMarketplacePanel,
   CustomAgentSettingsPanel,
+  MemorySettingsSection,
   ModelSettingsSection,
   PermissionsSettingsSection,
   SkillSettingsPanel,
@@ -53,6 +54,7 @@ const SettingsTabRenderers = {
   model: ({ providerCardRef }) => (
     <ModelSettingsSection providerCardRef={providerCardRef as ModelSettingsProviderCardRef} />
   ),
+  memory: () => <MemorySettingsSection />,
   skills: () => <SkillSettingsPanel />,
   agents: () => <CustomAgentSettingsPanel />,
   plugins: () => <AppResourcePluginMarketplacePanel />,
@@ -77,35 +79,39 @@ export interface SettingsFocusTargets {
 
 export function getVisibleSettingsTabDefinitions(
   debugFeaturesEnabled: boolean,
-  featureAccess: CloudFeatureAccessSnapshot
+  featureAccess: CloudFeatureAccessSnapshot,
+  hasInstalledAppResourcePlugins: boolean
 ): readonly SettingsTabDefinition[] {
   return SettingsTabDefinitions.filter((definition) => {
     const debugOnly = (definition as { debugOnly?: boolean }).debugOnly
     if (debugOnly && !debugFeaturesEnabled) return false
-    return definition.value !== 'plugins' || featureAccess.pluginMarketplace
+    return (
+      definition.value !== 'plugins' ||
+      (featureAccess.pluginMarketplace && hasInstalledAppResourcePlugins)
+    )
   })
 }
 
 export function isSettingsTab(value: LooseOptional<string>): value is SettingsTab {
   return (
-    isString(value) &&
-    SettingsTabRouteDefinitions.some((definition) => definition.value === value)
+    isString(value) && SettingsTabRouteDefinitions.some((definition) => definition.value === value)
   )
 }
 
 export function isSettingsTabVisible(
   value: SettingsTab,
   debugFeaturesEnabled: boolean,
-  featureAccess: CloudFeatureAccessSnapshot
+  featureAccess: CloudFeatureAccessSnapshot,
+  hasInstalledAppResourcePlugins: boolean
 ): boolean {
-  return getVisibleSettingsTabDefinitions(debugFeaturesEnabled, featureAccess).some(
-    (definition) => definition.value === value
-  )
+  return getVisibleSettingsTabDefinitions(
+    debugFeaturesEnabled,
+    featureAccess,
+    hasInstalledAppResourcePlugins
+  ).some((definition) => definition.value === value)
 }
 
-export function isSettingsFocusTarget(
-  value: LooseOptional<string>
-): value is SettingsFocusTarget {
+export function isSettingsFocusTarget(value: LooseOptional<string>): value is SettingsFocusTarget {
   return (
     isString(value) &&
     SettingsFocusTargetDefinitions.some((definition) => definition.value === value)

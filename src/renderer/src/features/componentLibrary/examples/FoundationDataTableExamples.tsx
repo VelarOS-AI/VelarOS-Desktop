@@ -138,8 +138,8 @@ export const dataTableRecommendations = [
     id: 'settings-business-data-table',
     title: 'Settings lists compose BusinessDataTable',
     description:
-      'Skill and memory settings screens are not a second table primitive: SkillManagementPanel and MemoryRecordList wrap BusinessDataTable (borderless chrome, optional headerSlot toolbars, sortable columns, row actions, client-side pagination). Model new settings inventories on those files instead of adding another component-library leaf.',
-    code: `// Pattern: settings inventory (see SkillManagementPanel.tsx, MemoryRecordList.tsx)
+      'Settings screens are not a second table primitive: SkillManagementPanel wraps BusinessDataTable with borderless chrome, optional headerSlot toolbars, sortable columns, row actions, and client-side pagination.',
+    code: `// Pattern: settings inventory (see SkillManagementPanel.tsx)
 <BusinessDataTable
   borderless
   columns={columns}

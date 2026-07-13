@@ -1,226 +1,201 @@
 import { z } from 'zod'
 
-import { MemoryKinds } from '@velaros/core/constants/storage'
-import {
-  GLOBAL_MEMORY_SCOPE,
-  isGlobalMemoryKind,
-  SYSTEM_MEMORY_SCOPE,
-} from '@velaros/core/memory/memoryScope'
+import { AppError } from '@velaros/core/error'
+import { GLOBAL_MEMORY_SCOPE, scopeTypeForScopeId } from '@velaros/core/memory/memoryScope'
 import { renderParameterDescription as parameterDescription } from '@velaros/core/utils/ToolDescription'
 
 import { MemoryReadCapability, MemoryWriteCapability } from '../../Capabilities'
-import { defineMemoryTool } from '../../Types'
+import type { MemoryEvidenceCategory, MemoryRecallItem } from '../../memory-tree'
+import { defineMemoryTool, type MemoryToolContext } from '../../Types'
 
-import { compactMemory, compactRelatedMemory } from './format'
-import { buildMergedMemoryInput, resolveMemoryMergeDecision } from './merge'
-import type { ArchiveMemoryInput, SaveMemoryInput, SearchMemoriesInput } from './schema'
-import { memoryKindSchema } from './schema'
-import {
-  applyMemoryScopeMetadata,
-  buildSessionMemoryMetadata,
-  resolveSaveMemoryScope,
-  resolveSearchMemoryScope,
-} from './scope'
+const memoryCategorySchema = z.enum([
+  'conversation',
+  'fact',
+  'preference',
+  'feedback',
+  'procedure',
+  'project',
+  'task',
+  'goal',
+  'interest',
+  'entity',
+  'artifact',
+  // 旧调用兼容只存在于工具输入边界，进入内核前立即归一化。
+  'session',
+  'user',
+  'reference',
+])
+
+type MemoryToolCategory = z.infer<typeof memoryCategorySchema>
+
+interface SaveMemoryInput extends Record<string, unknown> {
+  kind: MemoryToolCategory
+  title: string
+  content: string
+  summary?: string
+  source?: string
+  tags?: string[]
+  workspaceRoot?: string
+  taskKey?: string
+  userConfirmed?: boolean
+  privacyClass?: 'standard' | 'personal' | 'sensitive'
+}
+
+interface SearchMemoriesInput extends Record<string, unknown> {
+  query?: string
+  mode?: 'search' | 'browse' | 'profile'
+  limit?: number
+  workspaceRoot?: string
+  deep?: boolean
+  categories?: MemoryToolCategory[]
+}
+
+interface GetMemoryInput extends Record<string, unknown> {
+  id: string
+}
+
+interface ForgetMemoryInput extends Record<string, unknown> {
+  id: string
+  reason?: string
+}
+
+function normalizeCategory(category: MemoryToolCategory): MemoryEvidenceCategory {
+  if (category === 'session') return 'conversation'
+  if (category === 'user') return 'preference'
+  if (category === 'reference') return 'artifact'
+  return category
+}
+
+function inferWorkspaceRoot(input: SaveMemoryInput | SearchMemoriesInput, ctx: MemoryToolContext): string {
+  const explicit = input.workspaceRoot?.trim()
+  if (explicit) return explicit
+  const scope = ctx.memoryScope?.trim() ?? ''
+  return scope.startsWith('project:') ? scope.slice('project:'.length) : ''
+}
+
+function compactRecall(item: MemoryRecallItem): Record<string, unknown> {
+  return {
+    id: item.id,
+    title: item.title,
+    summary: item.summary,
+    conceptType: item.conceptType,
+    predicate: item.predicate,
+    scopeType: item.scopeType,
+    scopeId: item.scopeId,
+    confidence: item.confidence,
+    activation: item.activation,
+    snapshotVersion: item.snapshotVersion,
+    retrievalReason: item.retrievalReason,
+    path: item.path.map((node) => ({ type: node.nodeType, title: node.title })),
+    evidenceIds: item.evidenceIds,
+  }
+}
 
 const saveMemory = defineMemoryTool<SaveMemoryInput>({
   name: 'save_memory',
   role: 'memory',
   category: 'memory',
-  summary: '保存可长期复用的信息到记忆。',
-  suitable: ['需要保存稳定用户偏好、项目事实、决策、对你工作方式的反馈、外部资源指针或任务上下文。'],
+  summary: '把一条可追溯证据交给记忆树，而不是直接改写长期结论。',
+  suitable: [
+    '用户明确表达长期偏好、纠正、目标或稳定事实。',
+    '任务、项目、方法或产物对未来会话仍有价值。',
+  ],
   forbidden: [
-    '不要保存无意义寒暄、一次性填充内容或未经确认的临时猜测。',
-    '不要保存可从代码、git 历史或 CLAUDE.md 派生的信息（代码结构、架构、过往修复、文件布局）——这些用 grep/git 就能查到。',
-    '不要把只在当前会话有用的信息写进记忆：拆解步骤/进度用 tasks，方案对齐用 plan，记忆只留对未来会话仍有价值的内容。',
+    '不要保存密码、Token、Cookie、私钥或恢复码。',
+    '不要把未经证据支持的推断伪装成用户事实。',
+    '不要保存只对当前回合有用的临时步骤。',
   ],
   protocol: [
-    '保存前先用 search_memories 查是否已有同主题记忆；找到候选时传 mergeWithMemoryId 合并，避免重复记忆。',
-    '按主题语义组织，而非按时间顺序堆叠；保持 title 与 content 同步，发现过时就更新或归档。',
-    'feedback 记忆要写清 Why（为什么这样要求）与 How to apply（以后如何执行），而不只是结论。',
+    '工具只提交 Evidence；Concept、Episode、Claim、Relation 与树版本由 MemoryDream 统一生成。',
+    '来源、会话、工作区和认识状态会被保留，禁止绕过证据层直接写结论。',
   ],
-  usage: ['传 kind、title 和 content；作用域由当前空间自动决定，无需手动指定，可选 taskKey 做聚类。'],
+  usage: ['传 kind、title、content；用户刚刚明确确认时设置 userConfirmed=true。'],
   examples: [
-    // 项目/任务/会话中的客观事实、决策、结论都用 fact；作用域按当前空间自动归集。
-    {
-      kind: 'fact',
-      title: 'API auth decision',
-      content: '统一用短期 JWT + 刷新令牌；登录走 /auth/session，令牌存 httpOnly cookie。',
-    },
-    // 稳定用户偏好
     {
       kind: 'preference',
-      title: '偏好简洁中文回复',
-      content: '用户偏好简短中文回答，先给结论再给理由，不要冗长铺垫。',
+      title: '回复风格',
+      content: '用户偏好简洁中文回答，先给结论。',
+      userConfirmed: true,
     },
-    // 工作方式反馈：写清 Why 与 How to apply
     {
-      kind: 'feedback',
-      title: '改动前先跑测试',
-      content:
-        '用户要求改代码前先运行相关测试确认基线。\nWhy：避免把已存在的失败误当成本次改动引入。\nHow to apply：编辑前先跑一次目标测试，记录结果，改完再对比。',
-      tags: ['workflow', 'testing'],
-    },
-    // 外部资源指针
-    {
-      kind: 'reference',
-      title: '部署面板',
-      content: '生产部署状态看板：https://dash.example.com/deploys',
-      source: 'user request',
-    },
-    // 合并更新已有记忆：先 search_memories 拿到 id，再传 mergeWithMemoryId
-    {
-      kind: 'fact',
-      title: 'API auth decision',
-      content: '补充：刷新令牌有效期 30 天，轮换后旧令牌立即失效。',
-      mergeWithMemoryId: 'mem_123',
-    },
-    // 可复用的操作流程/配方用 procedure；日常任务可带 taskKey 聚类。
-    {
-      kind: 'procedure',
-      title: '迁移脚本执行步骤',
-      content: '先跑 users 表迁移，再处理 orders 表外键顺序；每步后校验行数。',
-      taskKey: 'db-migration',
+      kind: 'task',
+      title: '重构记忆系统',
+      content: '第一版只实现后端统一记忆内核，Canvas 可视化后置。',
+      workspaceRoot: '/workspace/VelarOS',
     },
   ],
-  notes: ['未传 mergeWithMemoryId 时也会自动查找高置信候选，减少重复记忆。'],
+  notes: ['同一来源重复提交会按 provenance 幂等；重复主题由 MemoryDream 归并。'],
   schema: z.object({
-    kind: memoryKindSchema.describe(
-      parameterDescription({
-        description: '记忆类型。',
-        values: [
-          'session：当前会话相关记忆。',
-          'user：稳定用户偏好或个人事实（用户是谁、角色、长期偏好）。',
-          'project：项目级事实或决策。',
-          'task：项目内具体任务上下文。',
-          'feedback：用户对你工作方式的纠正或确认（含 Why 与 How to apply），用于指导以后的行为。',
-          'reference：指向外部资源的指针（dashboard、ticket、文档、URL 等）。',
-        ],
-      })
+    kind: memoryCategorySchema.describe(
+      parameterDescription({ description: '证据类别。' })
     ),
-    title: z.string().min(1).describe(
-      parameterDescription({
-        description: '记忆的简短标题。',
-      })
+    title: z.string().min(1).max(240).describe(
+      parameterDescription({ description: '这条证据的简短主题。' })
     ),
-    summary: z.string().optional().describe(
-      parameterDescription({
-        description: '可选的简明摘要。',
-      })
+    content: z.string().min(1).max(24_000).describe(
+      parameterDescription({ description: '需要进入记忆生长管线的证据内容。' })
     ),
-    content: z.string().min(1).describe(
-      parameterDescription({
-        description: '需要持久化保存的完整内容。',
-      })
+    summary: z.string().max(1_000).optional().describe(
+      parameterDescription({ description: '可选的人类可读摘要。' })
     ),
-    source: z.string().optional().describe(
-      parameterDescription({
-        description: '可选来源。',
-        notes: ['例如 chat 或 user request。'],
-      })
+    source: z.string().max(240).optional().describe(
+      parameterDescription({ description: '可选来源说明。' })
     ),
-    tags: z.array(z.string()).optional().describe(
-      parameterDescription({
-        description: '便于后续检索的可选标签。',
-      })
+    tags: z.array(z.string().max(80)).max(24).optional().describe(
+      parameterDescription({ description: '可选标签，只作为证据元数据。' })
     ),
-    metadata: z.record(z.string(), z.unknown()).optional().describe(
-      parameterDescription({
-        description: '可选的结构化元数据。',
-      })
+    workspaceRoot: z.string().optional().describe(
+      parameterDescription({ description: '可选工作区根；默认从当前项目空间派生。' })
     ),
-    workspaceRoot: z
-      .string()
-      .optional()
-      .describe(
-        parameterDescription({
-          description: '可选的项目工作区根目录。',
-          notes: ['session、project、task 记忆省略时默认使用当前激活工作区。'],
-        })
-      ),
-    taskKey: z
-      .string()
-      .optional()
-      .describe(
-        parameterDescription({
-          description: '可选任务键。',
-          usage: ['用于把同一项目内的任务记忆限定到具体任务主题。'],
-        })
-      ),
-    mergeWithMemoryId: z
-      .string()
-      .optional()
-      .describe(
-        parameterDescription({
-          description: '要合并更新的已有记忆 id。',
-          usage: ['如果 search_memories 已找到同主题记忆，传入该 id。'],
-        })
-      ),
-    upsertByTitle: z
-      .boolean()
-      .optional()
-      .describe(
-        parameterDescription({
-          description: '是否按相同 kind 和 title 合并更新。',
-          notes: ['兼容旧流程，默认 false。'],
-        })
-      ),
+    taskKey: z.string().max(240).optional().describe(
+      parameterDescription({ description: '可选任务稳定键。' })
+    ),
+    userConfirmed: z.boolean().optional().describe(
+      parameterDescription({ description: '内容是否由用户本轮明确陈述或确认。' })
+    ),
+    privacyClass: z.enum(['standard', 'personal', 'sensitive']).optional().describe(
+      parameterDescription({ description: '可选隐私级；秘密信息无论级别都禁止写入。' })
+    ),
   }),
   permissions: ['memory:write'],
   capabilities: MemoryWriteCapability,
   isConcurrencySafe: () => false,
   execute: async (input, ctx) => {
     ctx.abortSignal.throwIfAborted()
-    const scope = await resolveSaveMemoryScope(input, ctx)
-    // 空间作用域：全局类型统一归 global，其余盖当前空间实体 scope（缺省 system 池）。
-    const scopeId = isGlobalMemoryKind(input.kind)
-      ? GLOBAL_MEMORY_SCOPE
-      : ctx.memoryScope?.trim() || SYSTEM_MEMORY_SCOPE
-    const metadata = {
-      ...applyMemoryScopeMetadata(
-        buildSessionMemoryMetadata(input.metadata, ctx.sessionId, ctx.sessionLineage),
-        scope
-      ),
-      scope: scopeId,
-    }
-    const { decision, candidates, searched } = await resolveMemoryMergeDecision(input, ctx, scope)
-
-    const memoryInput = decision
-      ? buildMergedMemoryInput(
-          {
-            kind: input.kind,
-            title: input.title,
-            summary: input.summary,
-            content: input.content,
-            source: input.source,
-            tags: input.tags,
-            metadata,
-          },
-          decision.existing,
-          decision
-        )
-      : {
-          kind: input.kind,
-          title: input.title,
-          summary: input.summary,
-          content: input.content,
-          source: input.source,
-          tags: input.tags,
-          metadata,
-        }
-
-    const memory = await ctx.memory.upsertMemory(memoryInput)
-
+    const workspaceRoot = inferWorkspaceRoot(input, ctx)
+    const memoryScope = ctx.memoryScope?.trim()
+    const result = await ctx.memory.captureEvidence({
+      // 工具内容的作者是模型，不是用户：信任级封顶在 agent_derived，绝不由模型自报的
+      // userConfirmed 铸造 user_stated/user_correction。真实用户确认经聊天消息采集独立进入
+      // user_stated 证据；此处放行自报会给 prompt injection 一条伪造「用户已确认」的提权通道。
+      sourceType: 'agent_tool',
+      trustLevel: 'agent_derived',
+      sessionId: ctx.sessionId,
+      workspaceRoot,
+      scopeType: memoryScope ? scopeTypeForScopeId(memoryScope) : undefined,
+      scopeId: memoryScope,
+      title: input.title,
+      content: input.content,
+      category: normalizeCategory(input.kind),
+      privacyClass: input.privacyClass ?? (['preference', 'feedback', 'user'].includes(input.kind) ? 'personal' : 'standard'),
+      metadata: {
+        summary: input.summary ?? '',
+        source: input.source ?? 'memory tool',
+        tags: input.tags ?? [],
+        taskKey: input.taskKey ?? '',
+        // 模型自报的「用户确认」仅作提示保留，不参与信任级铸造。
+        agentAssertedUserConfirmation: input.userConfirmed ?? false,
+        sessionLineage: toNullable(ctx.sessionLineage),
+      },
+    })
+    const diagnostics = await ctx.memory.getDiagnostics()
     return {
-      saved: true,
-      action: decision?.action ?? 'created',
-      searchedBeforeWrite: searched,
-      mergedMemoryId: toNullable(decision?.existing.id),
-      mergeReason: toNullable(decision?.reason),
-      mergeConfidence: toNullable(decision?.confidence),
-      relatedCandidates: candidates.slice(0, 3).map(compactRelatedMemory),
-      workspaceRoot: toNullable(scope.workspaceRoot),
-      taskKey: toNullable(scope.taskKey),
-      memory,
+      accepted: true,
+      inserted: result.inserted,
+      evidenceId: result.evidence.id,
+      ingestSequence: result.evidence.ingestSequence,
+      treeVersion: diagnostics.treeVersion,
+      message: '证据已进入统一记忆生长管线；长期结论由 MemoryDream 整理后生成。',
     }
   },
 })
@@ -229,295 +204,129 @@ const searchMemories = defineMemoryTool<SearchMemoriesInput>({
   name: 'search_memories',
   role: 'memory',
   category: 'memory',
-  summary: '统一搜索、浏览、实体查找和用户画像记忆。',
-  suitable: ['答案可能已在记忆里，或保存前需要查找同主题记忆。', '需要浏览近期记忆、查实体或读取用户偏好画像。'],
-  forbidden: ['不要在未搜索记忆时重复询问用户已保存的信息。'],
-  usage: ['语义搜索传 query；浏览传 mode=browse；实体查找传 mode=entity + entityName；用户画像传 mode=profile。'],
-  examples: [
-    { query: "auth decision", kinds: ["fact"], limit: 5 },
-    { mode: "browse", kind: "fact", limit: 10 },
-    { mode: "entity", entityName: "VelarOS", entityType: "project" },
-    { mode: "profile" },
+  summary: '沿当前记忆树路径召回带来源的 Claim。',
+  suitable: ['回答依赖用户历史、项目连续性、任务演化、偏好或既有结论。'],
+  forbidden: ['不要把召回结果当成无来源的绝对事实；注意 confidence 与 evidenceIds。'],
+  protocol: [
+    '返回 Claim、Concept 与当前树路径。',
+    '普通召回只返回 active 记忆；deep=true 才包含 dormant 记忆。',
   ],
-  notes: ['检索 fact/procedure 且省略 workspaceRoot 时默认使用当前激活工作区作用域。'],
-  schema: z.object({
-    mode: z
-      .enum(['search', 'browse', 'entity', 'profile'])
-      .optional()
-      .describe(
-        parameterDescription({
-          description: '记忆查询模式。',
-          values: [
-            'search：按 query 做语义和文本搜索。',
-            'browse：不传语义 query，按类型浏览近期记忆。',
-            'entity：按实体名查找相关记忆。',
-            'profile：读取 user 与 feedback 记忆形成用户与协作画像。',
-          ],
-          notes: ['默认根据参数推断：有 entityName 用 entity；有 query 用 search；否则 browse。'],
+  usage: ['search 模式传 query；browse/profile 可以省略 query。'],
+  notes: ['结果绑定当前树版本；需要核对来源时继续调用 get_memory。'],
+  examples: [
+    { query: '记忆系统重构', limit: 8 },
+    { mode: 'profile', limit: 12 },
+    { query: '之前暂停的任务', deep: true },
+  ],
+  schema: z
+    .object({
+      query: z.string().max(500).optional(),
+      mode: z.enum(['search', 'browse', 'profile']).optional(),
+      limit: z.number().int().min(1).max(50).optional(),
+      workspaceRoot: z.string().optional(),
+      deep: z.boolean().optional(),
+      categories: z.array(memoryCategorySchema).optional(),
+    })
+    .superRefine((input, context) => {
+      if ((input.mode ?? 'search') === 'search' && !input.query?.trim()) {
+        context.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['query'],
+          message: 'search 模式必须提供 query。',
         })
-      ),
-    query: z.string().min(1).max(500).optional().describe(
-      parameterDescription({
-        description: '描述要召回记忆的搜索语句。',
-        notes: ['search 模式必填；browse/profile 模式不需要。'],
-      })
-    ),
-    kind: memoryKindSchema.optional().describe(
-      parameterDescription({
-        description: '用于 browse 的单个记忆类型过滤。',
-        values: [
-          'session：会话记忆。',
-          'user：用户记忆。',
-          'project：项目记忆。',
-          'task：任务记忆。',
-          'feedback：工作方式反馈记忆。',
-          'reference：外部资源指针记忆。',
-        ],
-      })
-    ),
-    kinds: z.array(memoryKindSchema).optional().describe(
-      parameterDescription({
-        description: '用于 search 的可选记忆类型过滤。',
-        values: [
-          'session：会话记忆。',
-          'user：用户记忆。',
-          'project：项目记忆。',
-          'task：任务记忆。',
-          'feedback：工作方式反馈记忆。',
-          'reference：外部资源指针记忆。',
-        ],
-      })
-    ),
-    entityName: z.string().min(1).max(200).optional().describe(
-      parameterDescription({
-        description: 'entity 模式要查找的实体名称。',
-      })
-    ),
-    entityType: z.string().min(1).max(80).optional().describe(
-      parameterDescription({
-        description: 'entity 模式的可选实体类型提示。',
-        notes: ['只作为搜索 query 的提示，不是结构化过滤。'],
-      })
-    ),
-    limit: z
-      .number()
-      .transform((value) => Math.min(50, Math.max(1, Math.round(value))))
-      .optional()
-      .describe(
-        parameterDescription({
-          description: '返回结果的最大数量。',
-          notes: ['上限 50，超出自动钳制。'],
-        })
-      ),
-    workspaceRoot: z
-      .string()
-      .optional()
-      .describe(
-        parameterDescription({
-          description: '可选项目工作区根目录。',
-          usage: ['用于只召回该项目范围内的 project、task 或 session 记忆。'],
-        })
-      ),
-    taskKey: z.string().optional().describe(
-      parameterDescription({
-        description: '可选任务键。',
-        usage: ['用于只召回同一任务主题的记忆。'],
-      })
-    ),
-    createdAfter: z
-      .string()
-      .optional()
-      .describe(
-        parameterDescription({
-          description: '可选的创建时间下限。',
-          usage: ['传 ISO 8601 日期字符串，只返回此时间之后创建的记忆。'],
-          notes: ['例如 2025-01-01。'],
-        })
-      ),
-  }).superRefine((input, refinementContext) => {
-    const mode = input.mode ?? (input.entityName ? 'entity' : input.query ? 'search' : 'browse')
-    if (mode === 'search' && !input.query?.trim()) {
-      refinementContext.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: ['query'],
-        message: 'search 模式必须提供 query。',
-      })
-    }
-    if (mode === 'entity' && !input.entityName?.trim()) {
-      refinementContext.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: ['entityName'],
-        message: 'entity 模式必须提供 entityName。',
-      })
-    }
-  }),
+      }
+    }),
   permissions: ['memory:read'],
   capabilities: MemoryReadCapability,
   isConcurrencySafe: () => true,
   execute: async (input, ctx) => {
     ctx.abortSignal.throwIfAborted()
-    const mode = input.mode ?? (input.entityName ? 'entity' : input.query ? 'search' : 'browse')
-
-    if (mode === 'profile') {
-      const memories = await ctx.memory.listMemories({
-        kinds: [MemoryKinds.PREFERENCE, MemoryKinds.FEEDBACK],
-        limit: 20,
-      })
-      return {
-        mode,
-        count: memories.length,
-        profile: memories
-          .map((memory) => memory.summary || memory.content || memory.title)
-          .filter((value) => !value.isBlank)
-          .join('\n'),
-        memories: memories.map(compactMemory),
-      }
-    }
-
-    if (mode === 'browse') {
-      const kinds = input.kinds ?? optionalWhenLazy(input.kind, () => [input.kind!])
-      const scope = await resolveSearchMemoryScope(
-        { kinds, workspaceRoot: input.workspaceRoot, taskKey: input.taskKey },
-        ctx
-      )
-      const memories = await ctx.memory.listMemories({
-        kinds,
-        limit: input.limit ?? 20,
-        workspaceRoot: scope.workspaceRoot,
-        taskKey: scope.taskKey,
-      })
-      return {
-        mode,
-        workspaceRoot: toNullable(scope.workspaceRoot),
-        taskKey: toNullable(scope.taskKey),
-        count: memories.length,
-        memories: memories.map(compactMemory),
-      }
-    }
-
-    if (mode === 'entity') {
-      const scope = await resolveSearchMemoryScope(
-        { workspaceRoot: input.workspaceRoot, taskKey: input.taskKey },
-        ctx
-      )
-      const entityName = input.entityName!.trim()
-      const entityType = input.entityType?.trim()
-      const query = [entityType, entityName].filter(Boolean).join(' ')
-      const results = await ctx.memory.searchMemories(query, {
-        limit: input.limit ?? 8,
-        workspaceRoot: scope.workspaceRoot,
-        taskKey: scope.taskKey,
-      })
-      return {
-        mode,
-        entity: entityName,
-        entityType: toNullable(entityType),
-        workspaceRoot: toNullable(scope.workspaceRoot),
-        taskKey: toNullable(scope.taskKey),
-        count: results.length,
-        results,
-      }
-    }
-
-    const { query, kinds, limit, createdAfter, workspaceRoot, taskKey } = input
-    // createdAfter 用毫秒时间戳传给 memory 层；非法日期视为未设置过滤。
-    const createdAfterMs = optionalWhenLazy(createdAfter, () => new Date(createdAfter as string).getTime())
-    const scope = await resolveSearchMemoryScope({ kinds, workspaceRoot, taskKey }, ctx)
-    const results = await ctx.memory.searchMemories(query!.trim(), {
-      kinds,
-      limit,
-      workspaceRoot: scope.workspaceRoot,
-      taskKey: scope.taskKey,
-      createdAfter: optionalWhen(!(Number.isNaN(createdAfterMs)), createdAfterMs),
+    const mode = input.mode ?? 'search'
+    const workspaceRoot = inferWorkspaceRoot(input, ctx)
+    const query = mode === 'profile' ? '' : input.query?.trim() ?? ''
+    const categories =
+      mode === 'profile'
+        ? (['preference', 'feedback', 'interest'] as MemoryEvidenceCategory[])
+        : input.categories?.map(normalizeCategory)
+    // 按当前空间作用域收敛召回：browser/system 空间若不传 scopeId，recall 的 effectiveScope
+    // 为空 = 无作用域过滤，会翻出所有项目/站点的 claim。global（记忆管理面）才代表「全部」。
+    const memoryScope = ctx.memoryScope?.trim()
+    const scopeId = memoryScope && memoryScope !== GLOBAL_MEMORY_SCOPE ? memoryScope : undefined
+    const memories = await ctx.memory.recall(query, {
+      limit: input.limit ?? (mode === 'browse' ? 20 : 10),
+      workspaceRoot,
+      scopeId,
+      categories,
+      includeDormant: input.deep,
+      deep: input.deep,
     })
     return {
-      mode: 'search',
-      query: query!.trim(),
-      count: results.length,
-      workspaceRoot: toNullable(scope.workspaceRoot),
-      taskKey: toNullable(scope.taskKey),
-      memories: results.map(compactMemory),
-      results,
+      mode,
+      query,
+      snapshotVersion: memories.first?.snapshotVersion ?? 0,
+      count: memories.length,
+      memories: memories.map(compactRecall),
     }
   },
 })
 
-const getMemory = defineMemoryTool<{ id: string }>({
+const getMemory = defineMemoryTool<GetMemoryInput>({
   name: 'get_memory',
   role: 'memory',
   category: 'memory',
-  summary: '按精确 id 获取单条记忆。',
-  suitable: ['search_memories 返回候选后，需要读取完整记录。'],
-  forbidden: ['不要用它搜索未知记忆；搜索用 search_memories。'],
-  usage: ['传精确 id。'],
-  examples: [{ id: "mem_123" }],
-  notes: ['已归档记忆不可见。'],
-  schema: z.object({
-    id: z.string().min(1).describe(
-      parameterDescription({
-        description: '精确的记忆 id。',
-      })
-    ),
-  }),
+  summary: '按 Claim id 读取记忆结论、树路径和 Evidence 来源。',
+  suitable: ['search_memories 返回候选后，需要检查完整值和 provenance。'],
+  forbidden: ['不要用它搜索未知记忆。'],
+  usage: ['传 search_memories 返回的 id。'],
+  notes: ['id 是 Claim id。'],
+  examples: [{ id: 'claim_abcd' }],
+  schema: z.object({ id: z.string().min(1) }),
   permissions: ['memory:read'],
   capabilities: MemoryReadCapability,
   isConcurrencySafe: () => true,
   execute: async ({ id }, ctx) => {
     ctx.abortSignal.throwIfAborted()
-    // 精确读取用于补全 search_memories 返回的候选详情。
-    const memory = await ctx.memory.getMemory(id)
-    if (memory.archived) {
-      throw new Error('该记忆已归档，模型不可见；如需恢复或真删除，请让用户在记忆管理页面处理。')
-    }
+    const memory = await ctx.memory.getClaim(id)
+    if (!memory) throw new AppError('NOT_FOUND', `记忆主张不存在：${id}`)
     return { memory }
   },
 })
 
-const archiveMemory = defineMemoryTool<ArchiveMemoryInput>({
+const forgetMemory = defineMemoryTool<ForgetMemoryInput>({
   name: 'archive_memory',
   role: 'memory',
   category: 'memory',
-  summary: '归档一条记忆。',
-  suitable: ['需要让某条记忆对模型默认不可见。'],
-  forbidden: ['不要把归档描述成真删除。'],
-  usage: ['传记忆 id；可传 reason 说明本次归档原因。'],
-  examples: [{ id: "mem_123", reason: "outdated" }],
-  notes: ['归档是软删除；真正删除只能由用户在记忆管理页面执行。'],
+  summary: '让一条 Claim 沉睡并退出普通召回，保留 Evidence 供深层回忆。',
+  suitable: ['用户明确表示某个结论过时、暂时不希望它继续影响日常回答。'],
+  forbidden: ['不要把自然遗忘描述为物理删除。'],
+  usage: ['传 Claim id；reason 只写入本次工具结果，不另建秘密日志。'],
+  notes: ['这是权重和生命周期变化，不执行物理删除。'],
+  examples: [{ id: 'claim_abcd', reason: '该偏好只适用于旧项目' }],
   schema: z.object({
-    id: z.string().min(1).describe(
-      parameterDescription({
-        description: '要归档的记忆 id。',
-      })
-    ),
-    reason: z.string().max(500).optional().describe(
-      parameterDescription({
-        description: '可选归档原因。',
-        notes: ['仅用于本次工具结果说明。'],
-      })
-    ),
+    id: z.string().min(1),
+    reason: z.string().max(500).optional(),
   }),
   permissions: ['memory:write'],
   capabilities: MemoryWriteCapability,
   isConcurrencySafe: () => false,
   execute: async ({ id, reason }, ctx) => {
     ctx.abortSignal.throwIfAborted()
-    const memory = await ctx.memory.setMemoryArchived(id, true)
+    const result = await ctx.memory.forgetClaim(id)
     return {
-      archived: true,
-      softDelete: true,
+      forgotten: true,
+      physicalDelete: false,
       reason: toNullable(reason),
-      message:
-        '记忆已归档。归档是软删除：该记忆默认不可见，也不会参与搜索、召回、画像或自动上下文；真正删除需要用户在记忆管理页面手动执行。',
-      memory,
+      ...result,
+      message: '该 Claim 已进入沉睡并退出普通召回；Evidence 仍可在深层回忆中被重新发现。',
     }
   },
 })
 
-/** memory 类别公开工具集合。 */
 const memoryTools = {
   save_memory: saveMemory,
   search_memories: searchMemories,
   get_memory: getMemory,
-  archive_memory: archiveMemory,
+  archive_memory: forgetMemory,
 }
+
 export { memoryTools }

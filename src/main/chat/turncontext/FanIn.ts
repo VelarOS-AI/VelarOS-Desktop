@@ -34,7 +34,11 @@ export class ChatTurnContextFanIn {
     this.sources.set(source.id, source)
   }
 
-  public peek(sessionId: string, space: WorkspaceSpaceKind): TurnContextPeekSnapshot {
+  public peek(
+    sessionId: string,
+    space: WorkspaceSpaceKind,
+    options: { includeModelOnly?: boolean } = {}
+  ): TurnContextPeekSnapshot {
     const cursor = this.cursorsBySession.get(sessionId) ?? {}
     const observedThrough: TurnContextCursorVector = {}
     const merged: TurnContextDelta[] = []
@@ -44,6 +48,7 @@ export class ChatTurnContextFanIn {
     for (const sourceId of TurnContextSourcesBySpace[space]) {
       const source = this.sources.get(sourceId)
       if (!source || !source.spaces.includes(space)) continue
+      if (isFalse(source.rendererVisible) && !options.includeModelOnly) continue
 
       const sourceCursor = cursor[sourceId]
       const result = source.peekCached({

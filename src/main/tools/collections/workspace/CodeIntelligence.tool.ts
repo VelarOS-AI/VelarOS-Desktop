@@ -12,51 +12,55 @@ import { executeLanguageServiceAction } from './CodeIntelligenceFallback'
 import { codingLanguageNavigationTools } from './LanguageNavigation.tool'
 import { defineWorkspaceVelaTool } from './workspaceToolMiddleware'
 
-const codeSearchSymbols = defineWorkspaceVelaTool<{ query: string; kind?: string; limit?: number }>({
-  name: 'code_search_symbols',
-  role: 'inspect',
-  category: 'workspace-inspect',
-  summary: '在代码知识图中按名称搜索符号。',
-  suitable: ['需要跨文件定位类、函数、方法等符号，并继续使用 CodeGraph nodeId/关系图时。'],
-  forbidden: ['不能替代全文 grep；字面量搜索请用 ws_search。'] as ['不能替代全文 grep；字面量搜索请用 ws_search。'],
-  notes: [
-    '需要项目已执行 CodeGraph 索引；只要语言服务即时符号搜索时改用 find_symbols。',
-    'limit 上限 50，超出自动钳制。',
-  ],
-  usage: ['传 query；可选 kind、limit。'],
-  examples: [{ query: 'UserService' }],
-  permissions: ['fs:read'],
-  schema: z.object({
-    query: z.string().min(1),
-    kind: z.string().optional(),
-    limit: z
-      .number()
-      .transform((value) => Math.min(50, Math.max(1, Math.round(value))))
-      .optional()
-      .default(20),
-  }),
-  async execute(input, ctx) {
-    const provider = codeIntelligenceService.resolveProvider(ctx.workspace.getRootPath())
-    const limit = input.limit ?? 20
-    const results = await provider.searchNodes({
-      projectRoot: ctx.workspace.getRootPath(),
-      query: input.query,
-      kind: input.kind as any,
-      limit,
-    })
-    return {
-      results: results.slice(0, limit).map((r) => ({
-        id: r.node.id,
-        name: r.node.name,
-        kind: r.node.kind,
-        path: r.node.filePath,
-        score: r.score,
-        line: r.node.range.startLine,
-      })),
-      truncated: results.length > limit,
-    }
-  },
-})
+const codeSearchSymbols = defineWorkspaceVelaTool<{ query: string; kind?: string; limit?: number }>(
+  {
+    name: 'code_search_symbols',
+    role: 'inspect',
+    category: 'workspace-inspect',
+    summary: '在代码知识图中按名称搜索符号。',
+    suitable: ['需要跨文件定位类、函数、方法等符号，并继续使用 CodeGraph nodeId/关系图时。'],
+    forbidden: ['不能替代全文 grep；字面量搜索请用 ws_search。'] as [
+      '不能替代全文 grep；字面量搜索请用 ws_search。',
+    ],
+    notes: [
+      '需要项目已执行 CodeGraph 索引；只要语言服务即时符号搜索时改用 find_symbols。',
+      'limit 上限 50，超出自动钳制。',
+    ],
+    usage: ['传 query；可选 kind、limit。'],
+    examples: [{ query: 'UserService' }],
+    permissions: ['fs:read'],
+    schema: z.object({
+      query: z.string().min(1),
+      kind: z.string().optional(),
+      limit: z
+        .number()
+        .transform((value) => Math.min(50, Math.max(1, Math.round(value))))
+        .optional()
+        .default(20),
+    }),
+    async execute(input, ctx) {
+      const provider = codeIntelligenceService.resolveProvider(ctx.workspace.getRootPath())
+      const limit = input.limit ?? 20
+      const results = await provider.searchNodes({
+        projectRoot: ctx.workspace.getRootPath(),
+        query: input.query,
+        kind: input.kind as any,
+        limit,
+      })
+      return {
+        results: results.slice(0, limit).map((r) => ({
+          id: r.node.id,
+          name: r.node.name,
+          kind: r.node.kind,
+          path: r.node.filePath,
+          score: r.score,
+          line: r.node.range.startLine,
+        })),
+        truncated: results.length > limit,
+      }
+    },
+  }
+)
 
 const codeBuildContext = defineWorkspaceVelaTool<{ task: string; maxNodes?: number }>({
   name: 'code_build_context',
@@ -678,7 +682,8 @@ const codeGraph = defineWorkspaceVelaTool<z.input<typeof codeGraphSchema>>({
   name: 'code_graph',
   role: 'inspect',
   category: 'code-intelligence',
-  summary: '统一访问 CodeGraph 索引、节点关系、影响面和架构图谱；也含免建图的语言服务即时查引用/查符号。',
+  summary:
+    '统一访问 CodeGraph 索引、节点关系、影响面和架构图谱；也含免建图的语言服务即时查引用/查符号。',
   suitable: [
     '需要基于已索引代码图谱做跨文件符号关系、调用链、依赖、死代码或路由分析。',
     '需要语义级查找引用、符号影响面或按符号读源码（语言服务类 action，无需预建索引）。',
@@ -732,6 +737,8 @@ const codeGraph = defineWorkspaceVelaTool<z.input<typeof codeGraphSchema>>({
     { action: 'index_status' },
   ],
   permissions: ['fs:read'],
+  hideWhenUnavailable: true,
+  isAvailable: () => codeIntelligenceService.available,
   schema: codeGraphSchema,
   async execute(input, ctx) {
     const parsed = input as z.output<typeof codeGraphSchema>
@@ -814,7 +821,11 @@ const codeGraph = defineWorkspaceVelaTool<z.input<typeof codeGraphSchema>>({
       }
       case 'find_references': {
         const { action: _action, ...args } = parsed
-        return executeLanguageServiceAction(codingLanguageNavigationTools.find_references, args, ctx)
+        return executeLanguageServiceAction(
+          codingLanguageNavigationTools.find_references,
+          args,
+          ctx
+        )
       }
       case 'language_diagnostics': {
         const { action: _action, ...args } = parsed

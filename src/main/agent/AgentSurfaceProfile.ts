@@ -21,19 +21,17 @@ import { optionalWhenLazy } from '@velaros/core/utils/optionalWhen'
 /**
  * 智能体场景（Surface）配置与运行期策略。
  *
- * 场景配置把「聊天 / 记忆管理 / 工作台 / 开发控制台 / 浏览器控制」等入口
+ * 场景配置把「聊天 / 工作台 / 浏览器控制」等入口
  * 的差异收敛成显式配置：工具白名单、上下文采集、记忆自治、模型模式等。
  * 智能体宿主在每次流式执行开始时解析场景并派生运行策略，再交给编码会话追踪器。
  */
 type AgentPromptProfileId =
   | 'chat-default'
-  | 'memory-management'
   | 'workbench-coding'
   | 'browser-control'
 
 type AgentContextCollectorId =
   | 'chat-history'
-  | 'memory-page-state'
   | 'workbench-project'
   | 'browser-page-state'
 
@@ -139,34 +137,6 @@ const AgentSurfaceProfiles: Record<AgentSurfaceId, AgentSurfaceProfile> = {
       message: '当前聊天场景支持完整 AI 能力。',
     },
   },
-  'memory-manager': {
-    id: 'memory-manager',
-    label: '记忆管理',
-    sessionNamespace: 'memory-manager',
-    defaultPromptProfile: 'memory-management',
-    toolPolicy: {
-      baseCategories: ['memory'],
-      allowedCategories: ['memory'],
-      includeWorkspaceBundleWhenActive: false,
-      includeMemoryWhenAutoEnabled: false,
-      includePromptFeatureCategories: false,
-      restoreApprovedCategories: false,
-    },
-    contextPolicy: {
-      collectors: ['memory-page-state'],
-      includeCodingSignals: false,
-      includeWorkspaceSignals: false,
-      includeBrowserSignals: false,
-    },
-    memoryPolicy: {
-      allowAutoRecall: false,
-      allowAutoWrite: false,
-      allowArchive: true,
-    },
-    unsupportedBehavior: {
-      message: '当前记忆管理场景只支持检索、读取、保存、合并和归档记忆。',
-    },
-  },
   'workbench-ai': {
     id: 'workbench-ai',
     label: '工作台 AI',
@@ -224,15 +194,7 @@ const AgentSurfaceProfiles: Record<AgentSurfaceId, AgentSurfaceProfile> = {
 }
 
 function resolveAgentSurfaceId(input: ResolveAgentSurfaceInput): AgentSurfaceId {
-  // 新入口优先读 agentSurfaceId；developerContext 仅作迁移期回退。
-  if (input.agentSurfaceId) return input.agentSurfaceId
-
-  switch (input.developerContext) {
-    case 'memory-manager':
-      return 'memory-manager'
-    default:
-      return 'chat'
-  }
+  return input.agentSurfaceId ?? 'chat'
 }
 
 function uniqueToolCategories(categories: readonly ToolCategoryId[]): ToolCategoryId[] {

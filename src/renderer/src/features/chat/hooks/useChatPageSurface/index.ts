@@ -6,11 +6,15 @@
  */
 
 import { WorkspaceRootSource, WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
-import type { AgentDeveloperContext, AgentSurfaceId, WorkspaceRootEntry } from '@velaros/core/types'
+import type {
+  AgentDeveloperContext,
+  AgentSurfaceId,
+  BrowserSiteContext,
+  WorkspaceRootEntry,
+} from '@velaros/core/types'
 
 import type { ChatInputSkillDetailHandler } from '@components/chat/composer/chatInputTypes'
 import { type useChat } from '@hooks/chat'
-import type { ChatBrowserWorkspaceSurfaceModel } from '@hooks/chat/browser/useChatBrowserWorkspaceSurface'
 import { type useChatPageChromeState } from '@hooks/chat/browser/useChatPageChromeState'
 import { type useChatConversationViewModel } from '@hooks/chat/conversation/useChatConversationViewModel'
 import type { ChatSession } from '@hooks/chat/runtime/models/chatTypes'
@@ -19,13 +23,16 @@ import { type useChatPageComposerSurface } from '@/features/chat/hooks/useChatPa
 
 import { useChatPageChatContextSlice } from './useChatPageChatContextSlice'
 import { useChatPageSessionVmSlice } from './useChatPageSessionVmSlice'
-import { useChatPageWorkspaceBrowserSlice } from './useChatPageWorkspaceBrowserSlice'
+import { useChatPageWorkspaceSlice } from './useChatPageWorkspaceSlice'
 
 export interface UseChatPageSurfaceResult {
   /** 工作区网页视图、地址和布局标记；与外壳字段配合用于头部和浮窗。 */
   browser: {
-    workspace: ChatBrowserWorkspaceSurfaceModel
+    context: Nullable<BrowserSiteContext>
     chrome: ReturnType<typeof useChatPageChromeState>
+    enterBrowserSite: ReturnType<typeof useChatPageWorkspaceSlice>['enterBrowserSite']
+    leaveBrowserSite: ReturnType<typeof useChatPageWorkspaceSlice>['leaveBrowserSite']
+    persistedWorkspace: ReturnType<typeof useChatPageWorkspaceSlice>['persistedWorkspace']
   }
   composer: ReturnType<typeof useChatPageComposerSurface>
   conversation: ReturnType<typeof useChatConversationViewModel>
@@ -34,7 +41,7 @@ export interface UseChatPageSurfaceResult {
     activeProjectRootPath: Nullable<string>
     isSystemWorkspaceActive: boolean
     projectRoots: WorkspaceRootEntry[]
-    setActiveProjectRootPath: ReturnType<typeof useChatPageWorkspaceBrowserSlice>['setActiveRoot']
+    setActiveProjectRootPath: ReturnType<typeof useChatPageWorkspaceSlice>['setActiveRoot']
     selectOrCreateProjectWorkspaceContext: ReturnType<
       typeof useChat
     >['selectOrCreateActiveSessionProjectWorkspaceContext']
@@ -42,7 +49,7 @@ export interface UseChatPageSurfaceResult {
       typeof useChat
     >['selectOrCreateActiveSessionBrowserWorkspaceContext']
     setSystemWorkspaceActive: ReturnType<
-      typeof useChatPageWorkspaceBrowserSlice
+      typeof useChatPageWorkspaceSlice
     >['setSystemWorkspaceActive']
     clearActiveSessionSelection: ReturnType<typeof useChat>['clearActiveSessionSelection']
     selectOrCreateSystemWorkspaceContext: ReturnType<
@@ -87,7 +94,10 @@ export function useChatPageSurface({
   onOpenSkillDetail,
 }: UseChatPageSurfaceParams): UseChatPageSurfaceResult {
   const chatContext = useChatPageChatContextSlice({ onOpenSettingsLocation })
-  const workspaceBrowser = useChatPageWorkspaceBrowserSlice({
+  // PERF GUARD: 默认 Chat 路由只能用轻量 workspace slice。不要换回
+  // useChatPageWorkspaceBrowserSlice；后者会让普通 project/system 会话也实例化
+  // useBrowserPageStage，并把整条 browser actions 模块图拉进右侧首屏。
+  const workspaceBrowser = useChatPageWorkspaceSlice({
     sessionId: chatContext.chatRuntime.currentSession.id,
     workspaceRefreshKey: chatContext.workspaceRefreshKey,
     selectOrCreateBrowserWorkspaceContext:
@@ -106,8 +116,11 @@ export function useChatPageSurface({
 
   return {
     browser: {
-      workspace: workspaceBrowser.browserSurface,
+      context: toNullable(workspaceBrowser.workspaceOverview?.browserSiteContext),
       chrome: sessionVm.chrome,
+      enterBrowserSite: workspaceBrowser.enterBrowserSite,
+      leaveBrowserSite: workspaceBrowser.leaveBrowserSite,
+      persistedWorkspace: workspaceBrowser.persistedWorkspace,
     },
     composer: sessionVm.composer,
     conversation: sessionVm.conversation,
@@ -166,3 +179,8 @@ export type {
   UseChatPageWorkspaceBrowserSliceResult,
 } from './useChatPageWorkspaceBrowserSlice'
 export { useChatPageWorkspaceBrowserSlice } from './useChatPageWorkspaceBrowserSlice'
+export type {
+  UseChatPageWorkspaceSliceParams,
+  UseChatPageWorkspaceSliceResult,
+} from './useChatPageWorkspaceSlice'
+export { useChatPageWorkspaceSlice } from './useChatPageWorkspaceSlice'

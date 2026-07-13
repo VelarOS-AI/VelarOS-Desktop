@@ -217,13 +217,6 @@ export const rendererIpc = {
     onHookArmHandoff: (listener) => onIpc(IpcChannel.Chat_HookArmHandoff, listener),
     onHookResolveHandoff: (listener) => onIpc(IpcChannel.Chat_HookResolveHandoff, listener),
     getChatStreamSnapshots: (request?) => invokeIpc(IpcChannel.Chat_GetStreamSnapshots, request),
-    onMemoryBackgroundJobFinished: (listener) =>
-      onIpc(IpcChannel.Memory_BackgroundJobFinished, listener),
-    createMemoryFromChatQa: (input) => invokeIpc(IpcChannel.Memory_CreateFromChatQa, input),
-    createMemoryFromChatQaBackground: (input) =>
-      invokeIpc(IpcChannel.Memory_CreateFromChatQaBackground, input),
-    deleteMemoriesAfterCheckpoint: (input) =>
-      invokeIpc(IpcChannel.Memory_DeleteAfterCheckpoint, input),
     readLocalAttachmentFile: (request) =>
       invokeIpc(IpcChannel.System_ReadLocalAttachmentFile, request),
     writeLocalAttachmentFile: (request) =>
@@ -300,20 +293,12 @@ export const rendererIpc = {
     installSkillFromMarket: (request) => invokeIpc(IpcChannel.Skill_InstallFromMarket, request),
     onSkillsChanged: (listener) => onIpc(IpcChannel.Skill_Changed, listener),
     onSkillMarketChanged: (listener) => onIpc(IpcChannel.Skill_MarketChanged, listener),
-    listMemories: (options?) => invokeIpc(IpcChannel.Memory_List, options),
-    searchMemories: (query, options) => invokeIpc(IpcChannel.Memory_Search, query, options),
-    getMemory: (id) => invokeIpc(IpcChannel.Memory_Get, id),
-    upsertMemory: (input) => invokeIpc(IpcChannel.Memory_Upsert, input),
-    deleteMemory: (id) => invokeIpc(IpcChannel.Memory_Delete, id),
-    setMemoryArchived: (id, archived) => invokeIpc(IpcChannel.Memory_SetArchived, id, archived),
-    approveMemoryCandidate: (id) => invokeIpc(IpcChannel.Memory_ApproveCandidate, id),
-    reindexMemories: (options?) => invokeIpc(IpcChannel.Memory_Reindex, options),
-    optimizeMemoryStore: () => invokeIpc(IpcChannel.Memory_Optimize),
     reindexKnowledge: (options?) => invokeIpc(IpcChannel.Knowledge_Reindex, options),
     syncKnowledgeWorkspace: (workspaceRoot, options?) =>
       invokeIpc(IpcChannel.Knowledge_SyncWorkspace, workspaceRoot, options),
-    getMemoryDiagnostics: () => invokeIpc(IpcChannel.Memory_GetDiagnostics),
     getKnowledgeDiagnostics: () => invokeIpc(IpcChannel.Knowledge_GetDiagnostics),
+    getMemoryTreeDiagnostics: () => invokeIpc(IpcChannel.MemoryTree_GetDiagnostics),
+    runMemoryDreamNow: () => invokeIpc(IpcChannel.MemoryTree_RunDreamNow),
     listProviderModels: (request) => invokeIpc(IpcChannel.Model_ListProviderModels, request),
     validateProviderRuntime: (request) =>
       invokeIpc(IpcChannel.Model_ValidateProviderRuntime, request),

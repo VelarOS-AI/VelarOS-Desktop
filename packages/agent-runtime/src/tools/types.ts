@@ -37,6 +37,8 @@ interface RegistryTool<TContext extends ToolRegistryContext = ToolRegistryContex
   exposure?: ToolExposurePolicy
   /** 输出禁止 page-out、始终内联（发现/索引类工具，如 tool_map）。 */
   outputInline?: boolean
+  /** 运行依赖不存在时从工具发现层彻底移除，而不是展示为不可用。 */
+  hideWhenUnavailable?: boolean
   isAvailable?: (ctx: TContext) => boolean
 }
 

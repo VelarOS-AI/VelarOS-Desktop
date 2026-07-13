@@ -3,7 +3,6 @@ import { memo, type ReactElement, type ReactNode } from 'react'
 import type {
   ChatMessage,
   ChatProviderId,
-  SessionLineageContext,
   ToolCallBlock as ToolCallBlockType,
   UserActionCardResult,
   WorkspaceRootEntry,
@@ -32,7 +31,6 @@ interface MessageBubbleProps {
   browserScreenshotDisplayMode?: BrowserScreenshotDisplayMode
   message: ChatMessage
   sessionId: string
-  sessionLineage?: LooseOptional<SessionLineageContext>
   questionMessage?: LooseOptional<ChatMessage>
   isGuidedInput?: boolean
   isStreaming?: boolean
@@ -207,7 +205,6 @@ function MessageBubbleInner(props: MessageBubbleProps): Nullable<ReactElement> {
       message={props.message}
       browserScreenshotDisplayMode={props.browserScreenshotDisplayMode}
       sessionId={props.sessionId}
-      sessionLineage={props.sessionLineage}
       questionMessage={props.questionMessage}
       isStreaming={props.isStreaming}
       runMarker={props.runMarker}

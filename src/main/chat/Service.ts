@@ -85,6 +85,8 @@ import { type ExecutionService } from '../execution/domain/ExecutionService'
 import type { VelarHookRuntime } from '../hooks/VelarHookRuntime'
 import { buildVelarHookSessionCatalog } from '../hooks/VelarHookSessionCatalog'
 import { typedIpc } from '../ipc/TypedIpc'
+import type { MemoryEvidenceBridge } from '../memory/EvidenceBridge'
+import type { MemoryTurnRecallCoordinator } from '../memory/TurnRecallCoordinator'
 import { resolveAuxiliaryModelRuntime } from '../model/AuxiliaryModelRuntime'
 import { resolveExecutionChatConfig } from '../model/ExecutionChatConfig'
 import type { ActiveContextStore } from '../storage/chat/ActiveContextStore'
@@ -119,6 +121,13 @@ interface ChatServiceOptions {
   velarHookRuntime?: VelarHookRuntime
   /** 环境回合上下文 fan-in：pre-send peek + accept 后 cursor 提交。 */
   turnContextFanIn?: ChatTurnContextFanIn
+  /** 回合开始记忆自动召回：send accept 后异步触发，投递走 turn-context 协议。 */
+  memoryTurnRecall?: Pick<MemoryTurnRecallCoordinator, 'notifyUserMessage'>
+  /** 主进程 Evidence 采集桥；替代 renderer 自动记忆。 */
+  memoryEvidenceBridge?: Pick<
+    MemoryEvidenceBridge,
+    'captureUserMessage' | 'captureSessionSnapshot' | 'markSessionSourceDeleted' | 'flush'
+  >
 }
 
 /**
@@ -153,6 +162,13 @@ class ChatService {
   private readonly kernelSessionBridge: ChatKernelSessionBridge
   private readonly velarHookRuntime: Nullable<VelarHookRuntime>
   private readonly turnContextFanIn: Nullable<ChatTurnContextFanIn>
+  private readonly memoryTurnRecall: Nullable<Pick<MemoryTurnRecallCoordinator, 'notifyUserMessage'>>
+  private readonly memoryEvidenceBridge: Nullable<
+    Pick<
+      MemoryEvidenceBridge,
+      'captureUserMessage' | 'captureSessionSnapshot' | 'markSessionSourceDeleted' | 'flush'
+    >
+  >
   private readonly knownHookSessionIds = new Set<string>()
 
   constructor(
@@ -182,6 +198,8 @@ class ChatService {
       options.modelRequestService ?? new ModelRequestService({ streamText: options.streamText })
     this.velarHookRuntime = toNullable(options.velarHookRuntime)
     this.turnContextFanIn = toNullable(options.turnContextFanIn)
+    this.memoryTurnRecall = toNullable(options.memoryTurnRecall)
+    this.memoryEvidenceBridge = toNullable(options.memoryEvidenceBridge)
     this.kernelSessionBridge =
       options.kernelSessionBridge ??
       new ChatKernelSessionBridge({
@@ -207,7 +225,29 @@ class ChatService {
     if (payload.turnContextReceipt) {
       this.turnContextFanIn?.commit(payload.sessionId, payload.turnContextReceipt.observedThrough)
     }
+    this.triggerMemoryTurnRecall(payload)
+    this.memoryEvidenceBridge?.captureUserMessage(payload)
     await this.kernelSessionBridge.send(win, payload)
+  }
+
+  /**
+   * 回合开始记忆自动召回：取本轮用户输入的首个文本块（不含冻结的环境块）作查询，
+   * 后台召回后经只对模型可见的 turn-context 投递点注入；同步返回，不影响发送。
+   */
+  private triggerMemoryTurnRecall(payload: ChatSendRequest): void {
+    if (!this.memoryTurnRecall || !isArray(payload.messages)) return
+
+    const latestUserMessage = [...payload.messages]
+      .reverse()
+      .find((message) => message?.role === 'user')
+    const query = latestUserMessage?.textBlocks?.first?.trim() ?? ''
+    if (query.isBlank) return
+
+    this.memoryTurnRecall.notifyUserMessage({
+      sessionId: payload.sessionId,
+      query,
+      space: payload.space,
+    })
   }
 
   /** 环境回合上下文 pre-send peek：纯内存同步聚合，供 composer chips 渲染与发送冻结。 */
@@ -215,7 +255,7 @@ class ChatService {
     sessionId: string
     space: WorkspaceSpaceKind
   }): Nullable<TurnContextPeekSnapshot> {
-    return this.turnContextFanIn?.peek(payload.sessionId, payload.space) ?? null
+    return toNullable(this.turnContextFanIn?.peek(payload.sessionId, payload.space))
   }
 
   /**
@@ -816,6 +856,7 @@ class ChatService {
     if (firstError) {
       throw firstError
     }
+    await this.memoryEvidenceBridge?.flush()
   }
 
   // ─── Session State（完整磁盘存储） ─────────────────────────────────────────
@@ -826,6 +867,7 @@ class ChatService {
       const input = payload.snapshot
       if (!input) return
       await this.sessionStateStore.saveSession(payload.sessionId, input)
+      this.memoryEvidenceBridge?.captureSessionSnapshot(payload.sessionId, input)
       this.recordSessionSavedHookEvent(payload.sessionId, input)
     })()
     return this.trackPendingWrite(write)
@@ -833,7 +875,10 @@ class ChatService {
 
   /** 删除单个成员 session 的聊天磁盘状态。 */
   public handleDeleteSessionState(payload: SystemSessionRequest): Promise<void> {
-    return this.trackPendingWrite(this.sessionStateStore.deleteSession(payload.sessionId))
+    const write = this.sessionStateStore.deleteSession(payload.sessionId).then(() => {
+      this.memoryEvidenceBridge?.markSessionSourceDeleted(payload.sessionId)
+    })
+    return this.trackPendingWrite(write)
   }
 
   /** 同步保存 session state（beforeunload sendSync）。 */
@@ -842,6 +887,7 @@ class ChatService {
       const input = payload.snapshot
       if (!input) return
       this.sessionStateStore.saveSessionSync(payload.sessionId, input)
+      this.memoryEvidenceBridge?.captureSessionSnapshot(payload.sessionId, input)
       this.recordSessionSavedHookEvent(payload.sessionId, input)
     } catch (error) {
       this.log.error('session state sync write failed', { error, sessionId: payload.sessionId })

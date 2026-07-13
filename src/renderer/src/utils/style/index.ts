@@ -1,12 +1,9 @@
 export { StyleUtils } from './style.utils'
 export {
   buildTintedSurfaceForegroundStyle,
-  type MemoryRecordListPillTone,
   mergeTintedSurfaceForegroundStyle,
   resolveComposerChipTintedForegroundStyle,
   resolveComposerChipTintedPreset,
-  resolveMemoryPillTintedForegroundStyle,
-  resolveMemoryPillTintedPreset,
   TintedSurfaceAccentHex,
   type TintedSurfaceAccentHexKey,
   TintedSurfaceBackgroundHex,

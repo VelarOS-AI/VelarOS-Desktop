@@ -49,61 +49,6 @@ export const StoragePaths = {
   WORKBENCH_LOCAL_HISTORY_DIR: 'workbench-local-history',
 } as const
 
-/**
- * 记忆语义类型（type 轴，与 scope 正交）。作用域（全局 / 项目:<根路径> / 站点:<来源> /
- * 系统）由空间自动派生，见 memoryScope.ts；kind 只描述「这是什么」，不再编码「在哪」。
- * 可沉淀的客观事实应进入工作区 Knowledge 域；记忆层保留 agent/用户上下文与运行记录。
- */
-export const MemoryKinds = {
-  /** 客观事实/观察/结论（项目、任务、会话中学到的东西）；作用域由空间决定。 */
-  FACT: 'fact',
-  /** 用户稳定偏好/身份/profile；全局。 */
-  PREFERENCE: 'preference',
-  /** 用户对「你该怎么工作」的纠正/确认（含 Why / How to apply），驱动 agent 自我改进；全局。 */
-  FEEDBACK: 'feedback',
-  /** 指向外部资源的指针（dashboard / ticket / URL 等），本身不是事实而是入口；全局。 */
-  REFERENCE: 'reference',
-  /** 可复用的操作流程/配方（浏览器 recipe、命令序列等）；作用域由空间决定。 */
-  PROCEDURE: 'procedure',
-} as const
-
-const MEMORY_KIND_VALUE_SET = new Set<string>(Object.values(MemoryKinds))
-
-/** 校验 IPC / 工具写入的 kind，拒绝历史或幻觉中的非法取值。 */
-export function isMemoryKind(
-  value: unknown
-): value is (typeof MemoryKinds)[keyof typeof MemoryKinds] {
-  return isString(value) && MEMORY_KIND_VALUE_SET.has(value)
-}
-
-/**
- * 记忆 → 工作区知识库「沉淀」状态（metadata.memoryPromotion）。
- * 与 MemoryKinds 正交：kind 描述作用域；promotion 描述与 Knowledge 域文档的关联与生命周期。
- */
-export const MemoryPromotionStates = {
-  NONE: 'none',
-  /** 已标记待沉淀，尚未绑定 KnowledgeRecord.id */
-  CANDIDATE: 'candidate',
-  /** 已绑定一条或多条知识库文档 */
-  LINKED: 'linked',
-  /** 权威内容已在文档/知识库侧，本条仅追溯 */
-  SUPERSEDED: 'superseded',
-} as const
-
-const MEMORY_PROMOTION_STATE_SET = new Set<string>(Object.values(MemoryPromotionStates))
-
-export type MemoryPromotionState =
-  (typeof MemoryPromotionStates)[keyof typeof MemoryPromotionStates]
-
-export function isMemoryPromotionState(value: unknown): value is MemoryPromotionState {
-  return isString(value) && MEMORY_PROMOTION_STATE_SET.has(value)
-}
-
-/** metadata.memoryPromotion 当前写入版本；升级解析逻辑时递增。 */
-export const MEMORY_PROMOTION_META_SCHEMA_VERSION = 1 as const
-
-export type MemoryPromotionMetaSchemaVersion = typeof MEMORY_PROMOTION_META_SCHEMA_VERSION
-
 export const MemoryIndexStatuses = {
   PENDING: 'pending',
   READY: 'ready',

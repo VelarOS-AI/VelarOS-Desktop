@@ -57,6 +57,7 @@ const SystemWorkspaceEditorChrome: TopToolbarProps = {
   projectAiIndexSkipped: true,
   isStartingProjectAiIndex: false,
   onStartProjectAiIndex: noop,
+  codeGraphAvailable: false,
   canOpenCodeGraph: false,
   onOpenCodeGraph: noop,
 }

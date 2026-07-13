@@ -21,7 +21,7 @@ export default defineComponentLibraryEntry({
     domain: 'Main window',
     source: '@velaros/ui (ActionCard, Settings primitives)',
     usage:
-      'ActionCard follows MemorySaveCard in chat; Badge/Panel/Settings primitives compose settings sections such as ModelSettingsSection cards.',
+      'ActionCard provides compact operation feedback in chat; Badge/Panel/Settings primitives compose settings sections such as ModelSettingsSection cards.',
     avoid:
       'Keep ActionCard copy to a single detail line; push tables or long prose into SettingsCard / Panel instead.',
     recommendations: feedbackRecommendations,

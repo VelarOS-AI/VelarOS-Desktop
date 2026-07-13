@@ -103,17 +103,6 @@ export function SystemSettingsSection(): ReactElement {
           </SettingsRow>
 
           <SettingsRow
-            title={settings.advancedRuntime.autoMemoryEnabled.label}
-            description={settings.advancedRuntime.autoMemoryEnabled.hint}
-          >
-            <Switch
-              size="sm"
-              checked={settings.advancedRuntime.autoMemoryEnabled.value}
-              onCheckedChange={settings.advancedRuntime.autoMemoryEnabled.onChange}
-            />
-          </SettingsRow>
-
-          <SettingsRow
             title={settings.advancedRuntime.workspaceSandboxEnabled.label}
             description={settings.advancedRuntime.workspaceSandboxEnabled.hint}
           >

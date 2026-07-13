@@ -320,7 +320,6 @@ export function createFolder({
     updatedAt: createdAt,
     memberSessionIds: [],
     activeMemberSessionId: '',
-    lastChatMemberSessionId: '',
   }
 }
 
@@ -458,7 +457,6 @@ export function createFreshFolder({
       ...folder,
       memberSessionIds: [session.id],
       activeMemberSessionId: session.id,
-      lastChatMemberSessionId: session.kind === 'chat' ? session.id : '',
     },
     session,
   }

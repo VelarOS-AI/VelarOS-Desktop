@@ -29,7 +29,6 @@ import type {
 import type { VelarHookSendTaskConfig } from './hooks'
 import type { RunProfileSelectionId } from './runProfile'
 import type {
-  MemorySaveCardBlock,
   ScheduledTaskProposalBlock,
   SessionLineageContext,
 } from './storage'
@@ -183,7 +182,6 @@ export type ContentBlock =
   | CapabilityAutoApprovalNoticeBlock
   | UserActionCardBlock
   | WorkspaceAutoApprovalNoticeBlock
-  | MemorySaveCardBlock
   | ScheduledTaskProposalBlock
 
 export interface ChatAttachmentMeta {
@@ -1002,7 +1000,7 @@ export interface StoredChatSession {
   id: string
   /** 所属 folder id；成员会话搜索结果需要用它回到正确的侧边栏容器。 */
   folderId?: LooseOptional<string>
-  kind?: LooseOptional<'chat' | 'memory'>
+  kind?: LooseOptional<'chat'>
   title: string
   titleManuallyEdited?: boolean
   isPinned?: boolean
@@ -1074,7 +1072,7 @@ export interface ChatSaveSessionStateRequest {
  */
 export interface ChatFolderRegistryEntry {
   id: string
-  kind: 'chat' | 'memory'
+  kind: 'chat'
   title: string
   titleManuallyEdited: boolean
   isPinned: boolean
@@ -1094,8 +1092,6 @@ export interface ChatFolderRegistryEntry {
   memberSessionIds: string[]
   /** 当前活跃成员会话 id。 */
   activeMemberSessionId: string
-  /** 进入记忆成员前最后选中的普通对话成员。 */
-  lastChatMemberSessionId?: string
 }
 
 /** folder 注册表磁盘快照（storage/chat/folders.json）。 */
@@ -1174,7 +1170,7 @@ export type ChatSessionSearchMatchType = 'keyword'
 export interface ChatSessionSearchRequest {
   query: string
   limit?: LooseOptional<number>
-  kinds?: LooseOptional<Array<'chat' | 'memory'>>
+  kinds?: LooseOptional<Array<'chat'>>
 }
 
 export interface ChatSessionSearchMatch {
@@ -1191,7 +1187,7 @@ export interface ChatSessionSearchResultGroup {
   sessionId: string
   folderId: string
   title: string
-  kind: 'chat' | 'memory'
+  kind: 'chat'
   createdAt: number
   updatedAt: number
   topScore: number

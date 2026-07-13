@@ -11,7 +11,6 @@ import {
   ToolResultSummaryList,
   ChatInteractionNotice,
   InteractionSuggestionCard,
-  MemoryRecordList,
   ModelSelectionControl,
   ProjectDiscoveryRootsPanel,
   SessionStickyDock,
@@ -27,7 +26,6 @@ Domain-specific entries are also allowed when they make ownership clearer:
 ```ts
 import { WorkspaceSessionControl } from '@/components/business/workspace'
 import { WorkspaceGitCommitControl } from '@/components/business/git'
-import { MemoryRecordList } from '@/components/business/memory'
 import { ModelSelectionControl } from '@/components/business/model'
 import { ProjectDiscoveryRootsPanel } from '@/components/business/system'
 import { SessionStickyDock } from '@/components/business/session'
@@ -48,7 +46,6 @@ import { ToolResultSummaryList } from '@/components/business/tool-result'
 
 - `workspace`: system/project/browser workspace display, add-root flow and workspace switching.
 - `git`: shared branch, commit, update and upload affordance.
-- `memory`: memory overview panels, record lists, detail panes and future memory affordances.
 - `model`: model selection surfaces for chat, dev console and settings.
 - `session`: insertable session-level cards and docks for conversation surfaces.
 - `chat`: conversation notices and ActionCard suggestion shells reused across chat tool cards.

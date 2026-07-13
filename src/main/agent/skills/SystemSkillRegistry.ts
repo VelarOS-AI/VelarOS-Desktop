@@ -1,3 +1,4 @@
+import { computerHelperResolver } from '@velaros/computer-runtime'
 import { AppError } from '@velaros/core/error'
 import { htmlArtifactSystemSkill } from '@velaros/html-artifacts'
 
@@ -35,7 +36,9 @@ function registerDefaultSystemSkills(): void {
 
 function getSystemSkillCatalog(): readonly BundledSkillCatalogEntry[] {
   registerDefaultSystemSkills()
-  return [...BundledSkillCatalog, ...RegisteredSystemSkills.values()]
+  return [...BundledSkillCatalog, ...RegisteredSystemSkills.values()].filter(
+    (entry) => entry.id !== 'computer-use-desktop-control' || !!computerHelperResolver.resolve()
+  )
 }
 
 export {

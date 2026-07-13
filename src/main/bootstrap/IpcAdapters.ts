@@ -79,7 +79,7 @@ const IpcDefinitions = [
     create: (services): IpcAdapter => new KnowledgeIpc(services.knowledgeService),
   },
   {
-    id: 'memory',
+    id: 'memory-tree',
     create: (services): IpcAdapter => new MemoryIpc(services.memoryService),
   },
   {
