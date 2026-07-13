@@ -49,4 +49,106 @@ void describe('Cloud session capability boundaries', () => {
       (error: unknown) => error instanceof AppError && error.code === 'AUTH'
     )
   })
+
+  void test('does not let an old Hook request cross logout and relogin during session resolution', async () => {
+    const [{ VelarHookCommandGateway }, { VelarHookRuntime }] = await Promise.all([
+      import('../hooks/VelarHookCommandGateway'),
+      import('../hooks/VelarHookRuntime'),
+    ])
+    const access = new CloudSessionAccess()
+    access.setAuthenticated(true)
+    let releaseResolution: (() => void) | undefined
+    let markResolutionStarted: (() => void) | undefined
+    const resolutionStarted = new Promise<void>((resolve) => {
+      markResolutionStarted = resolve
+    })
+    const waitForResolution = new Promise<void>((resolve) => {
+      releaseResolution = resolve
+    })
+    let dispatchCount = 0
+    const gateway = new VelarHookCommandGateway(
+      new VelarHookRuntime(),
+      {
+        resolveSessionId: async () => {
+          markResolutionStarted?.()
+          await waitForResolution
+          return { sessionId: 'member-1', found: true }
+        },
+        sendTask: async () => {
+          dispatchCount += 1
+          return { accepted: true }
+        },
+      } as unknown as ConstructorParameters<typeof VelarHookCommandGateway>[1],
+      access
+    )
+
+    const execution = gateway.execute({
+      id: 'command-race',
+      kind: 'send_task',
+      sessionId: 'folder-1',
+      message: 'do not deliver after logout',
+    } as VelarHookCommand)
+    await resolutionStarted
+    access.setAuthenticated(false)
+    access.setAuthenticated(true)
+    releaseResolution?.()
+
+    await assert.rejects(
+      execution,
+      (error: unknown) => error instanceof AppError && error.code === 'AUTH'
+    )
+    assert.equal(dispatchCount, 0)
+  })
+
+  void test('requires adapters to recheck the same lease after their own async waits', async () => {
+    const [{ VelarHookCommandGateway }, { VelarHookRuntime }] = await Promise.all([
+      import('../hooks/VelarHookCommandGateway'),
+      import('../hooks/VelarHookRuntime'),
+    ])
+    const access = new CloudSessionAccess()
+    access.setAuthenticated(true)
+    let releaseAdapter: (() => void) | undefined
+    let markAdapterStarted: (() => void) | undefined
+    const adapterStarted = new Promise<void>((resolve) => {
+      markAdapterStarted = resolve
+    })
+    const waitInAdapter = new Promise<void>((resolve) => {
+      releaseAdapter = resolve
+    })
+    let sideEffectCount = 0
+    const gateway = new VelarHookCommandGateway(
+      new VelarHookRuntime(),
+      {
+        resolveSessionId: async () => ({ sessionId: 'member-1', found: true }),
+        sendTask: async (
+          _command: Extract<VelarHookCommand, { kind: 'send_task' }>,
+          authorization: ReturnType<CloudSessionAccess['createLease']>
+        ) => {
+          markAdapterStarted?.()
+          await waitInAdapter
+          authorization.assertCurrent()
+          sideEffectCount += 1
+          return { accepted: true }
+        },
+      } as unknown as ConstructorParameters<typeof VelarHookCommandGateway>[1],
+      access
+    )
+
+    const execution = gateway.execute({
+      id: 'command-adapter-race',
+      kind: 'send_task',
+      sessionId: 'folder-1',
+      message: 'do not deliver after logout',
+    } as VelarHookCommand)
+    await adapterStarted
+    access.setAuthenticated(false)
+    access.setAuthenticated(true)
+    releaseAdapter?.()
+
+    await assert.rejects(
+      execution,
+      (error: unknown) => error instanceof AppError && error.code === 'AUTH'
+    )
+    assert.equal(sideEffectCount, 0)
+  })
 })

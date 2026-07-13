@@ -1,5 +1,5 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
-import type { AddressInfo } from 'node:net'
+import type { AddressInfo, Socket } from 'node:net'
 
 import { AppError } from '@velaros/core/error'
 import type {
@@ -8,6 +8,9 @@ import type {
   VelarHookEventQuery,
   VelarHookHttpEndpoint,
 } from '@velaros/core/types'
+
+import type { CloudSessionAccess, CloudSessionLease } from '../account/CloudSessionAccess'
+import { cloudSessionAccess } from '../account/CloudSessionAccess'
 
 import type { VelarHookCommandGateway } from './VelarHookCommandGateway'
 import type { VelarHookRuntime } from './VelarHookRuntime'
@@ -18,6 +21,7 @@ interface VelarHookHttpServerOptions {
   host?: string
   port?: number
   token: string
+  sessionAccess?: Pick<CloudSessionAccess, 'createLease'>
   /** 把传入 id（folder 或成员 id）解析到成员会话 id，供 SSE 按成员过滤事件。省略则按原样匹配。 */
   resolveSessionId?: (rawSessionId: string) => Promise<{ sessionId: string; found: boolean }>
   endpointStore?: {
@@ -50,11 +54,16 @@ const MaxRequestBodyBytes = 1024 * 1024
 class VelarHookHttpServer {
   private server: Nullable<Server> = null
   private endpoint: Nullable<VelarHookHttpEndpoint> = null
+  private readonly sockets = new Set<Socket>()
+  private readonly authenticatedSockets = new Set<Socket>()
+  private readonly authenticatedStreams = new Set<ServerResponse>()
+  private readonly sessionAccess: Pick<CloudSessionAccess, 'createLease'>
 
   constructor(private readonly options: VelarHookHttpServerOptions) {
     if (!options.token.trim()) {
       throw new AppError('VALIDATION', 'Velar hook HTTP token is required.')
     }
+    this.sessionAccess = options.sessionAccess ?? cloudSessionAccess
   }
 
   public async start(): Promise<VelarHookHttpEndpoint> {
@@ -64,6 +73,13 @@ class VelarHookHttpServer {
     const port = this.options.port ?? 0
     this.server = createServer((request, response) => {
       void this.handle(request, response)
+    })
+    this.server.on('connection', (socket) => {
+      this.sockets.add(socket)
+      socket.once('close', () => {
+        this.sockets.delete(socket)
+        this.authenticatedSockets.delete(socket)
+      })
     })
 
     await new Promise<void>((resolve, reject) => {
@@ -89,18 +105,47 @@ class VelarHookHttpServer {
     const server = this.server
     this.server = null
     this.endpoint = null
-    await this.removeEndpointFile()
-    if (!server) return
+    if (!server) {
+      await this.removeEndpointFile()
+      return
+    }
 
     const stopped = new Promise<void>((resolve, reject) => {
       server.close((error) => {
-        if (error) reject(error)
+        if (error && (error as NodeJS.ErrnoException).code !== 'ERR_SERVER_NOT_RUNNING')
+          reject(error)
         else resolve()
       })
     })
-    // SSE/keep-alive 连接不会自行结束；主动断开，保证退出登录后 stop 可完成、再次登录可恢复。
-    server.closeAllConnections()
-    await stopped
+    this.revokeAuthenticatedConnections()
+    for (const socket of this.sockets) socket.destroy()
+    this.sockets.clear()
+    await Promise.all([stopped, this.removeEndpointFile()])
+  }
+
+  /**
+   * 登录失效时立即终止旧 SSE、keep-alive 和进行中的 HTTP 连接，但保留本机监听入口。
+   * 后续请求会在读取命令体之前得到结构化 LOGIN_REQUIRED，而不是把操作码送入内部。
+   */
+  public revokeAuthenticatedConnections(): void {
+    const event = `data: ${JSON.stringify({
+      type: 'auth_required',
+      at: Date.now(),
+      code: 'LOGIN_REQUIRED',
+      message: '请先登录 VelarOS 后再使用 Hooks。',
+    })}\n\n`
+    const streamSockets = new Set<Socket>()
+    for (const response of this.authenticatedStreams) {
+      if (response.writableEnded) continue
+      const socket = response.socket
+      if (socket) streamSockets.add(socket)
+      response.end(event, () => socket?.destroy())
+    }
+    this.authenticatedStreams.clear()
+    for (const socket of this.authenticatedSockets) {
+      if (!streamSockets.has(socket)) socket.destroy()
+    }
+    this.authenticatedSockets.clear()
   }
 
   private async handle(request: IncomingMessage, response: ServerResponse): Promise<void> {
@@ -116,24 +161,40 @@ class VelarHookHttpServer {
         return
       }
 
+      // Cloud 登录门禁必须早于 query/session 解析和命令体读取，外部操作码不会穿透到内部。
+      const authorization = this.sessionAccess.createLease()
+      this.trackAuthenticatedSocket(request.socket)
+
       if (request.method === 'GET' && url.pathname === '/v1/hooks/events') {
+        authorization.assertCurrent()
         this.writeJson(response, 200, this.options.runtime.listEvents(this.parseEventQuery(url)))
         return
       }
 
       if (request.method === 'GET' && url.pathname === '/v1/hooks/stream') {
-        await this.handleStream(request, response, url)
+        await this.handleStream(request, response, url, authorization)
         return
       }
 
       if (request.method === 'POST' && url.pathname === '/v1/hooks/commands') {
         const command = (await this.readJson(request)) as VelarHookCommand
-        this.writeJson(response, 200, await this.options.gateway.execute(command))
+        authorization.assertCurrent()
+        this.writeJson(response, 200, await this.options.gateway.execute(command, authorization))
         return
       }
 
       this.writeJson(response, 404, { ok: false, error: 'not_found' })
     } catch (error) {
+      if (error instanceof AppError && error.code === 'AUTH') {
+        this.writeJson(response, 423, {
+          ok: false,
+          error: {
+            code: 'LOGIN_REQUIRED',
+            message: '请先登录 VelarOS 后再使用 Hooks。',
+          },
+        })
+        return
+      }
       this.writeJson(response, 400, {
         ok: false,
         error: AppError.getMessage(error),
@@ -149,7 +210,8 @@ class VelarHookHttpServer {
   private async handleStream(
     request: IncomingMessage,
     response: ServerResponse,
-    url: URL
+    url: URL,
+    authorization: CloudSessionLease
   ): Promise<void> {
     const rawSessionId = (
       url.searchParams.get('session') ??
@@ -164,6 +226,7 @@ class VelarHookHttpServer {
     const resolved = this.options.resolveSessionId
       ? await this.options.resolveSessionId(rawSessionId)
       : { sessionId: rawSessionId, found: true }
+    authorization.assertCurrent()
     const memberSessionId = resolved.sessionId
 
     response.writeHead(200, {
@@ -172,6 +235,7 @@ class VelarHookHttpServer {
       Connection: 'keep-alive',
       'X-Accel-Buffering': 'no',
     })
+    this.authenticatedStreams.add(response)
 
     let lastActivityAt = Date.now()
     const send = (event: Record<string, unknown>): void => {
@@ -211,9 +275,13 @@ class VelarHookHttpServer {
       send({ type: 'heartbeat', at: Date.now(), idleMs: Date.now() - lastActivityAt })
     }, StreamHeartbeatIntervalMs)
 
+    let cleanedUp = false
     const cleanup = (): void => {
+      if (cleanedUp) return
+      cleanedUp = true
       clearInterval(heartbeat)
       unsubscribe()
+      this.authenticatedStreams.delete(response)
       if (!response.writableEnded) response.end()
     }
     request.on('close', cleanup)
@@ -251,6 +319,10 @@ class VelarHookHttpServer {
     return token === this.options.token
   }
 
+  private trackAuthenticatedSocket(socket: Socket): void {
+    this.authenticatedSockets.add(socket)
+  }
+
   private async readJson(request: IncomingMessage): Promise<unknown> {
     let size = 0
     const chunks: Buffer[] = []
@@ -268,6 +340,11 @@ class VelarHookHttpServer {
   }
 
   private writeJson(response: ServerResponse, statusCode: number, body: unknown): void {
+    if (response.writableEnded || response.destroyed) return
+    if (response.headersSent) {
+      response.end()
+      return
+    }
     response.writeHead(statusCode, {
       'Content-Type': 'application/json; charset=utf-8',
       'Cache-Control': 'no-store',

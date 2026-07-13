@@ -36,6 +36,7 @@ export interface KernelSessionDrainTarget {
 
 export interface PromoteKernelInputOptions {
   cutoffSeq?: number
+  inputId?: string
 }
 
 export type KernelSessionDrainRunner = (target: KernelSessionDrainTarget) => Promise<void> | void
@@ -204,6 +205,9 @@ export class InMemoryKernelSessionInputStore implements KernelSessionInputStore 
       if (input.status !== 'admitted' || input.delivery !== 'steer') {
         continue
       }
+      if (isPresent(options.inputId) && input.id !== options.inputId) {
+        continue
+      }
       if (isPresent(options.cutoffSeq) && input.seq > options.cutoffSeq) {
         continue
       }
@@ -233,7 +237,11 @@ export class InMemoryKernelSessionInputStore implements KernelSessionInputStore 
     let cancelled = 0
 
     for (const input of sessionInputs) {
-      if (input.status !== 'admitted') {
+      // 指定 inputId 的安全吊销允许撤回刚刚 promote、但尚未被下一轮消费的输入；
+      // 未指定 id 的普通 cancel 仍只影响排队中的 admitted 输入。
+      const canCancel =
+        input.status === 'admitted' || (isPresent(inputId) && input.status === 'promoted')
+      if (!canCancel) {
         continue
       }
       if (isPresent(inputId) && input.id !== inputId) {

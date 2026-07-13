@@ -11,6 +11,7 @@ import type {
 import type { HttpClient, JsonRequestOptions } from '../storage/core/HttpClient'
 
 import { CloudAccountService } from './CloudAccountService'
+import { CloudSessionAccess } from './CloudSessionAccess'
 
 const AccountSnapshot: CloudAccountSnapshot = {
   account: {
@@ -286,13 +287,17 @@ void describe('CloudAccountService session refresh', () => {
     const store = new MemorySessionStore(oldSession)
     const http = new ReplacedSessionHttpClient(replacementSession)
     const featureAccessEvents: Array<typeof AccountSnapshot.features | null> = []
+    const sessionAccess = new CloudSessionAccess()
+    sessionAccess.setAuthenticated(true)
+    const oldCapabilityLease = sessionAccess.createLease()
     const service = new CloudAccountService(
       'https://velaros.cn/api',
       http,
       store,
       async () => undefined,
       fetch,
-      (features) => featureAccessEvents.push(features)
+      (features) => featureAccessEvents.push(features),
+      sessionAccess
     )
 
     const oldRequest = service.getSnapshot()
@@ -307,6 +312,11 @@ void describe('CloudAccountService session refresh', () => {
     assert.equal(store.clearCount, 0)
     assert.deepEqual(store.session, replacementSession)
     assert.deepEqual(featureAccessEvents, [AccountSnapshot.features])
+    assert.equal(sessionAccess.authenticated, true)
+    assert.throws(
+      () => oldCapabilityLease.assertCurrent(),
+      (error: unknown) => error instanceof AppError && error.code === 'AUTH'
+    )
   })
 
   void test('does not let a late successful request restore access after explicit sign-out', async () => {

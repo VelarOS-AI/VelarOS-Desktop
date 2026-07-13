@@ -386,6 +386,8 @@ export class CloudAccountService {
   }
 
   async #storeNewSession(session: CloudPasswordSession): Promise<void> {
+    // 新登录可能替换当前账号；先锁住旧能力，使旧 Hook/agent lease 永远不能被新会话复活。
+    this.#sessionAccess.setAuthenticated(false)
     const revision = ++this.#sessionRevision
     await this.#storeSession(session, revision)
   }

@@ -7,6 +7,7 @@ import { TimerScope } from '@velaros/core/utils/TimerScope'
 import { CloudAuthenticatedRuntimeController } from '../account/CloudAuthenticatedRuntimeController'
 import { cloudSessionAccess } from '../account/CloudSessionAccess'
 import { disposeCodeIntelligenceRuntime } from '../codeIntelligence/Runtime'
+import { velarHookBridgeReady } from '../hooks/VelarHookBridgeReady'
 import type { IpcAdapter } from '../ipc/Base'
 import { storagePathService } from '../storage/core/PathService'
 
@@ -37,7 +38,7 @@ class MainServices {
   private readonly services: ServiceBundle
   /** IPC endpoint 实例需要复用，才能让 IpcEndpoint 的重复注册保护生效。 */
   private readonly ipcAdapters: IpcAdapter[]
-  /** 只有 Cloud 实时验证通过后才启用调度、Hooks 与 agent 执行。 */
+  /** Hook 入口常驻但锁定；只有 Cloud 实时验证通过后才启用调度、Hook 操作与 agent 执行。 */
   private readonly cloudAuthenticatedRuntime: CloudAuthenticatedRuntimeController
   private readonly cloudSessionHeartbeatTimers = new TimerScope({
     name: 'MainServices.cloudSessionHeartbeat',
@@ -55,6 +56,7 @@ class MainServices {
       onHookEndpointChanged: (endpoint) => {
         configureAppRuntimeFacts({ velarHookHttpUrl: toNullable(endpoint?.url) })
       },
+      onSessionLocked: () => velarHookBridgeReady.reset(),
       onError: (error) => this.log.warn('Cloud authenticated runtime transition failed', error),
     })
   }
@@ -69,7 +71,7 @@ class MainServices {
       userDataRoot: storagePathService.getElectronUserDataDir(),
       velarHookEndpointFilePath: resolveVelarHookEndpointFilePath(),
     })
-    // 默认未认证：清理上次异常退出遗留的 Hook endpoint；登录成功后再恢复运行资源。
+    // Hook localhost 入口常驻以返回清晰登录提示；调度和操作能力仍只在认证后恢复。
     await this.cloudAuthenticatedRuntime.start()
     this.cloudSessionHeartbeatTimers.every(CloudSessionHeartbeatMs, () => {
       void this.refreshCloudSession()

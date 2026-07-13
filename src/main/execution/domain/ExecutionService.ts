@@ -249,7 +249,8 @@ class ExecutionService {
   public async provideGuidanceForSourceSession(request: {
     sessionId: string
     message: ModelMessage
-  }): Promise<void> {
+  }, authorization?: { assertCurrent(): void }): Promise<void> {
+    authorization?.assertCurrent()
     const sourceScopeId = createChatStreamScopeKey(request.sessionId)
     const executionId = this.sourceSessionGuard.getActiveExecutionId(sourceScopeId)
     if (!executionId) {
@@ -264,16 +265,19 @@ class ExecutionService {
     const activeWorkers = this.guidanceRelayRegistry.listActiveWorkers(executionId)
     if (!activeWorkers.isEmpty && this.guidanceRelayService) {
       try {
+        authorization?.assertCurrent()
         const planned = await this.guidanceRelayService.planRelay({
           userGuidance,
           workers: activeWorkers,
         })
+        authorization?.assertCurrent()
 
         for (const relay of planned.relays) {
           this.guidanceRelayRegistry.enqueueRelay(executionId, relay.threadId, relay.message)
         }
 
         if (planned.mainAgentMessage) {
+          authorization?.assertCurrent()
           const enqueued = this.guidanceQueue.enqueue(executionId, {
             role: 'user',
             content: planned.mainAgentMessage,
@@ -292,6 +296,7 @@ class ExecutionService {
         this.emitExecutionDebug(executionId)
         return
       } catch (error) {
+        if (error instanceof AppError && error.code === 'AUTH') throw error
         this.log.warn('sub-agent guidance relay failed; falling back to main-agent queue', {
           executionId,
           error: AppError.getMessage(error),
@@ -299,6 +304,7 @@ class ExecutionService {
       }
     }
 
+    authorization?.assertCurrent()
     const enqueued = this.guidanceQueue.enqueue(executionId, request.message)
     if (!enqueued) {
       throw new AppError('VALIDATION', '引导消息为空或不是用户消息。')

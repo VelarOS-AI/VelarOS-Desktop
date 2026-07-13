@@ -7,9 +7,9 @@ import type { WebContents } from 'electron'
  * 投递 hook 任务事件前先 waitFor，避免新开的 Workbench 窗口在水合完成前丢事件
  * （事件是 fire-and-forget，丢了不会重试）。
  */
-class VelarHookBridgeReadyRegistry {
+export class VelarHookBridgeReadyRegistry {
   private readonly readyWebContentsIds = new Set<number>()
-  private readonly waitersByWebContentsId = new Map<number, Set<() => void>>()
+  private readonly waitersByWebContentsId = new Map<number, Set<(ready: boolean) => void>>()
 
   public markReady(webContentsId: number): void {
     this.readyWebContentsIds.add(webContentsId)
@@ -17,7 +17,7 @@ class VelarHookBridgeReadyRegistry {
     if (!waiters) return
 
     this.waitersByWebContentsId.delete(webContentsId)
-    for (const resolve of waiters) resolve()
+    for (const resolve of waiters) resolve(true)
   }
 
   /** 等待目标 webContents 的 hook 桥就绪；销毁或超时返回 false。 */
@@ -29,13 +29,16 @@ class VelarHookBridgeReadyRegistry {
       const waiters = this.waitersByWebContentsId.get(webContents.id) ?? new Set()
       this.waitersByWebContentsId.set(webContents.id, waiters)
 
+      let settled = false
       const settle = (ready: boolean): void => {
+        if (settled) return
+        settled = true
         clearTimeout(timer)
         waiters.delete(onReady)
         webContents.removeListener('destroyed', onDestroyed)
         resolve(ready)
       }
-      const onReady = (): void => settle(true)
+      const onReady = (ready: boolean): void => settle(ready)
       const onDestroyed = (): void => settle(false)
       const timer = setTimeout(() => settle(false), timeoutMs)
 
@@ -47,7 +50,17 @@ class VelarHookBridgeReadyRegistry {
   /** 窗口销毁后清理 ready 位，避免 webContentsId 复用带来的假就绪。 */
   public forget(webContentsId: number): void {
     this.readyWebContentsIds.delete(webContentsId)
+    const waiters = this.waitersByWebContentsId.get(webContentsId)
     this.waitersByWebContentsId.delete(webContentsId)
+    for (const resolve of waiters ?? []) resolve(false)
+  }
+
+  /** 登录失效时清掉旧 renderer 的就绪代次，重登录必须重新挂载 Hook listener 后再上报。 */
+  public reset(): void {
+    this.readyWebContentsIds.clear()
+    const waiters = [...this.waitersByWebContentsId.values()].flatMap((entries) => [...entries])
+    this.waitersByWebContentsId.clear()
+    for (const resolve of waiters) resolve(false)
   }
 }
 

@@ -1,72 +1,42 @@
 import { randomUUID } from 'node:crypto'
 
+import { AppError } from '@velaros/core/error'
 import type {
   VelarHookCommand,
   VelarHookCommandResult,
   VelarHookEventKind,
 } from '@velaros/core/types'
 
-import type { CloudSessionAccess } from '../account/CloudSessionAccess'
+import type { CloudSessionAccess, CloudSessionLease } from '../account/CloudSessionAccess'
 import { cloudSessionAccess } from '../account/CloudSessionAccess'
 
 import type { VelarHookRuntime } from './VelarHookRuntime'
 
+type VelarHookCommandAdapter<Kind extends VelarHookCommand['kind']> = (
+  command: Extract<VelarHookCommand, { kind: Kind }>,
+  authorization: CloudSessionLease
+) => Promise<Record<string, unknown>>
+
 interface VelarHookCommandAdapters {
-  sendTask: (command: Extract<VelarHookCommand, { kind: 'send_task' }>) => Promise<Record<string, unknown>>
-  startWorkbenchSession: (
-    command: Extract<VelarHookCommand, { kind: 'start_workbench_session' }>
-  ) => Promise<Record<string, unknown>>
-  abortSession: (
-    command: Extract<VelarHookCommand, { kind: 'abort_session' }>
-  ) => Promise<Record<string, unknown>>
-  provideGuidance: (
-    command: Extract<VelarHookCommand, { kind: 'provide_guidance' }>
-  ) => Promise<Record<string, unknown>>
-  provideInput: (
-    command: Extract<VelarHookCommand, { kind: 'provide_input' }>
-  ) => Promise<Record<string, unknown>>
-  focusSession: (
-    command: Extract<VelarHookCommand, { kind: 'focus_session' }>
-  ) => Promise<Record<string, unknown>>
-  captureWindow: (
-    command: Extract<VelarHookCommand, { kind: 'capture_window' }>
-  ) => Promise<Record<string, unknown>>
-  getStatus: (
-    command: Extract<VelarHookCommand, { kind: 'get_status' }>
-  ) => Promise<Record<string, unknown>>
-  getTranscript: (
-    command: Extract<VelarHookCommand, { kind: 'get_transcript' }>
-  ) => Promise<Record<string, unknown>>
-  getDebug: (
-    command: Extract<VelarHookCommand, { kind: 'get_debug' }>
-  ) => Promise<Record<string, unknown>>
-  resolveConfirmation: (
-    command: Extract<VelarHookCommand, { kind: 'resolve_confirmation' }>
-  ) => Promise<Record<string, unknown>>
-  getRuntimeStatus: (
-    command: Extract<VelarHookCommand, { kind: 'get_runtime_status' }>
-  ) => Promise<Record<string, unknown>>
-  waitForIdle: (
-    command: Extract<VelarHookCommand, { kind: 'wait_for_idle' }>
-  ) => Promise<Record<string, unknown>>
-  listSessions: (
-    command: Extract<VelarHookCommand, { kind: 'list_sessions' }>
-  ) => Promise<Record<string, unknown>>
-  compactSession: (
-    command: Extract<VelarHookCommand, { kind: 'compact_session' }>
-  ) => Promise<Record<string, unknown>>
-  armHandoff: (
-    command: Extract<VelarHookCommand, { kind: 'arm_handoff' }>
-  ) => Promise<Record<string, unknown>>
-  resolveHandoff: (
-    command: Extract<VelarHookCommand, { kind: 'resolve_handoff' }>
-  ) => Promise<Record<string, unknown>>
-  createScheduledTask: (
-    command: Extract<VelarHookCommand, { kind: 'create_scheduled_task' }>
-  ) => Promise<Record<string, unknown>>
-  pluginOp: (
-    command: Extract<VelarHookCommand, { kind: 'plugin_op' }>
-  ) => Promise<Record<string, unknown>>
+  sendTask: VelarHookCommandAdapter<'send_task'>
+  startWorkbenchSession: VelarHookCommandAdapter<'start_workbench_session'>
+  abortSession: VelarHookCommandAdapter<'abort_session'>
+  provideGuidance: VelarHookCommandAdapter<'provide_guidance'>
+  provideInput: VelarHookCommandAdapter<'provide_input'>
+  focusSession: VelarHookCommandAdapter<'focus_session'>
+  captureWindow: VelarHookCommandAdapter<'capture_window'>
+  getStatus: VelarHookCommandAdapter<'get_status'>
+  getTranscript: VelarHookCommandAdapter<'get_transcript'>
+  getDebug: VelarHookCommandAdapter<'get_debug'>
+  resolveConfirmation: VelarHookCommandAdapter<'resolve_confirmation'>
+  getRuntimeStatus: VelarHookCommandAdapter<'get_runtime_status'>
+  waitForIdle: VelarHookCommandAdapter<'wait_for_idle'>
+  listSessions: VelarHookCommandAdapter<'list_sessions'>
+  compactSession: VelarHookCommandAdapter<'compact_session'>
+  armHandoff: VelarHookCommandAdapter<'arm_handoff'>
+  resolveHandoff: VelarHookCommandAdapter<'resolve_handoff'>
+  createScheduledTask: VelarHookCommandAdapter<'create_scheduled_task'>
+  pluginOp: VelarHookCommandAdapter<'plugin_op'>
   /** 把传入 id（可能是 folder 或成员 id）解析到「成员（工作区）会话 id」，统一 send/读/控的寻址。 */
   resolveSessionId: (rawSessionId: string) => Promise<{ sessionId: string; found: boolean }>
 }
@@ -77,12 +47,15 @@ class VelarHookCommandGateway {
     private readonly adapters: VelarHookCommandAdapters,
     private readonly sessionAccess: Pick<
       CloudSessionAccess,
-      'assertAuthenticated'
+      'createLease'
     > = cloudSessionAccess
   ) {}
 
-  public async execute(command: VelarHookCommand): Promise<VelarHookCommandResult> {
-    this.sessionAccess.assertAuthenticated()
+  public async execute(
+    command: VelarHookCommand,
+    authorization: CloudSessionLease = this.sessionAccess.createLease()
+  ): Promise<VelarHookCommandResult> {
+    authorization.assertCurrent()
     const commandId = this.normalizeCommandId(command.id)
     const materializedCommand = this.materializeCommand(command)
 
@@ -104,13 +77,16 @@ class VelarHookCommandGateway {
     // 统一寻址：把 folder/成员 id 解析到成员 id，用解析后的 command 记录事件 + 派发，
     // 让命令生命周期事件与 agent 执行事件落在同一成员 id 下（修复事件流被拆成两半）。
     const resolved = await this.resolveCommandSession(materializedCommand)
+    authorization.assertCurrent()
     const resolvedCommand = { ...materializedCommand, sessionId: resolved.sessionId } as VelarHookCommand
 
     this.recordCommandEvent('command.received', resolvedCommand, commandId)
     this.recordCommandEvent('command.accepted', resolvedCommand, commandId)
 
     try {
-      const data = await this.dispatch(resolvedCommand)
+      authorization.assertCurrent()
+      const data = await this.dispatch(resolvedCommand, authorization)
+      authorization.assertCurrent()
       const enriched =
         resolvedCommand.kind === 'list_sessions' ||
         resolvedCommand.kind === 'start_workbench_session' ||
@@ -128,6 +104,7 @@ class VelarHookCommandGateway {
     } catch (error) {
       const normalized = this.normalizeError(error)
       this.recordCommandEvent('command.failed', resolvedCommand, commandId, { error: normalized })
+      if (error instanceof AppError && error.code === 'AUTH') throw error
       return {
         ok: false,
         commandId,
@@ -152,46 +129,49 @@ class VelarHookCommandGateway {
     return this.adapters.resolveSessionId(command.sessionId.trim())
   }
 
-  private dispatch(command: VelarHookCommand): Promise<Record<string, unknown>> {
+  private dispatch(
+    command: VelarHookCommand,
+    authorization: CloudSessionLease
+  ): Promise<Record<string, unknown>> {
     switch (command.kind) {
       case 'send_task':
-        return this.adapters.sendTask(command)
+        return this.adapters.sendTask(command, authorization)
       case 'start_workbench_session':
-        return this.adapters.startWorkbenchSession(command)
+        return this.adapters.startWorkbenchSession(command, authorization)
       case 'abort_session':
-        return this.adapters.abortSession(command)
+        return this.adapters.abortSession(command, authorization)
       case 'provide_guidance':
-        return this.adapters.provideGuidance(command)
+        return this.adapters.provideGuidance(command, authorization)
       case 'provide_input':
-        return this.adapters.provideInput(command)
+        return this.adapters.provideInput(command, authorization)
       case 'focus_session':
-        return this.adapters.focusSession(command)
+        return this.adapters.focusSession(command, authorization)
       case 'capture_window':
-        return this.adapters.captureWindow(command)
+        return this.adapters.captureWindow(command, authorization)
       case 'get_status':
-        return this.adapters.getStatus(command)
+        return this.adapters.getStatus(command, authorization)
       case 'get_transcript':
-        return this.adapters.getTranscript(command)
+        return this.adapters.getTranscript(command, authorization)
       case 'get_debug':
-        return this.adapters.getDebug(command)
+        return this.adapters.getDebug(command, authorization)
       case 'resolve_confirmation':
-        return this.adapters.resolveConfirmation(command)
+        return this.adapters.resolveConfirmation(command, authorization)
       case 'get_runtime_status':
-        return this.adapters.getRuntimeStatus(command)
+        return this.adapters.getRuntimeStatus(command, authorization)
       case 'wait_for_idle':
-        return this.adapters.waitForIdle(command)
+        return this.adapters.waitForIdle(command, authorization)
       case 'list_sessions':
-        return this.adapters.listSessions(command)
+        return this.adapters.listSessions(command, authorization)
       case 'compact_session':
-        return this.adapters.compactSession(command)
+        return this.adapters.compactSession(command, authorization)
       case 'arm_handoff':
-        return this.adapters.armHandoff(command)
+        return this.adapters.armHandoff(command, authorization)
       case 'resolve_handoff':
-        return this.adapters.resolveHandoff(command)
+        return this.adapters.resolveHandoff(command, authorization)
       case 'create_scheduled_task':
-        return this.adapters.createScheduledTask(command)
+        return this.adapters.createScheduledTask(command, authorization)
       case 'plugin_op':
-        return this.adapters.pluginOp(command)
+        return this.adapters.pluginOp(command, authorization)
     }
   }
 
@@ -303,14 +283,15 @@ class VelarHookCommandGateway {
   }
 
   private normalizeError(error: unknown): { code: string; message: string } {
-    if (error instanceof Error) return {
-        code: 'HOOK_COMMAND_FAILED',
-        message: error.message,
-      }
-    return {
-      code: 'HOOK_COMMAND_FAILED',
-      message: String(error),
-    }
+    return error instanceof AppError && error.code === 'AUTH'
+      ? {
+          code: 'LOGIN_REQUIRED',
+          message: '请先登录 VelarOS 后再使用 Hooks。',
+        }
+      : {
+          code: 'HOOK_COMMAND_FAILED',
+          message: error instanceof Error ? error.message : String(error),
+        }
   }
 
   private isNonBlank(value: unknown): value is string {

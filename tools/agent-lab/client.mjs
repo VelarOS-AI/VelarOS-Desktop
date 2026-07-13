@@ -6,6 +6,14 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 const DefaultEndpointFile = join(tmpdir(), 'velaros-hooks-endpoint.json')
+const HooksLoginRequiredMessage = 'VelarOS Hooks 暂不可用，请先打开客户端并登录。'
+
+function createHookClientError(code, message, status) {
+  const error = new Error(message)
+  error.code = code
+  if (status !== undefined) error.status = status
+  return error
+}
 
 export async function resolveEndpoint() {
   if (process.env.VELAR_HOOKS_URL && process.env.VELAR_HOOKS_TOKEN)
@@ -13,10 +21,17 @@ export async function resolveEndpoint() {
 
   const endpointFile = process.env.VELAR_HOOKS_ENDPOINT_FILE || DefaultEndpointFile
   const raw = await readFile(endpointFile, 'utf8').catch((error) => {
-    throw new Error(`无法读取 velar-hooks endpoint 文件 ${endpointFile}：${error.message}（app 是否在跑？）`)
+    throw createHookClientError(
+      'HOOKS_UNAVAILABLE',
+      `${HooksLoginRequiredMessage} 无法读取 endpoint 文件 ${endpointFile}：${error.message}`
+    )
   })
   const endpoint = JSON.parse(raw)
-  if (!endpoint?.url || !endpoint?.token) throw new Error(`endpoint 文件无效：${endpointFile}`)
+  if (!endpoint?.url || !endpoint?.token)
+    throw createHookClientError(
+      'HOOKS_UNAVAILABLE',
+      `${HooksLoginRequiredMessage} Endpoint 文件无效：${endpointFile}`
+    )
   return endpoint
 }
 
@@ -68,8 +83,22 @@ async function httpJson(path, options = {}, { retries = 12, backoffMs = 2500 } =
     }
 
     const body = await response.json().catch(() => null)
-    if (!response.ok)
-      throw new Error(`velar-hooks 请求失败 (${response.status})：${JSON.stringify(body)}`)
+    if (!response.ok) {
+      const code = body?.error?.code
+      const message = body?.error?.message
+      if (code === 'LOGIN_REQUIRED' || code === 'AUTH') {
+        throw createHookClientError(
+          'LOGIN_REQUIRED',
+          message || HooksLoginRequiredMessage,
+          response.status
+        )
+      }
+      throw createHookClientError(
+        code || 'HOOK_REQUEST_FAILED',
+        `velar-hooks 请求失败 (${response.status})：${JSON.stringify(body)}`,
+        response.status
+      )
+    }
     return body
   }
   throw lastError ?? new Error('velar-hooks 请求失败:重试耗尽')

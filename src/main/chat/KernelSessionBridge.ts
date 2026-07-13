@@ -45,6 +45,10 @@ interface KernelScopeSource {
   sessionId: string
 }
 
+interface KernelSessionAuthorization {
+  assertCurrent(): void
+}
+
 const DefaultKernelBackgroundJobStalledAfterMs = 120_000
 
 interface ChatKernelSessionBridgeOptions {
@@ -123,7 +127,8 @@ class ChatKernelSessionBridge {
 
   public async provideGuidance(
     payload: ExecutionProvideGuidanceRequest,
-    message: ModelMessage
+    message: ModelMessage,
+    authorization?: KernelSessionAuthorization
   ): Promise<void> {
     const scopeId = this.rememberScope(payload.sessionId)
     const content = payload.message.textBlocks.join('\n').trim()
@@ -139,11 +144,37 @@ class ChatKernelSessionBridge {
         turnId: toNullable(payload.message.turnId),
       },
     }
-    await this.controller.steer(input)
-    await this.options.executionService.provideGuidanceForSourceSession({
-      sessionId: payload.sessionId,
-      message,
-    })
+    if (!authorization) {
+      await this.controller.steer(input)
+      await this.options.executionService.provideGuidanceForSourceSession({
+        sessionId: payload.sessionId,
+        message,
+      })
+      return
+    }
+
+    authorization.assertCurrent()
+    const admitted = await this.inputStore.admit(input)
+    try {
+      authorization.assertCurrent()
+      await this.inputStore.promoteSteers(input.sessionId, {
+        cutoffSeq: admitted.seq,
+        inputId: admitted.id,
+      })
+      authorization.assertCurrent()
+      await this.options.executionService.provideGuidanceForSourceSession(
+        { sessionId: payload.sessionId, message },
+        authorization
+      )
+      authorization.assertCurrent()
+    } catch (error) {
+      try {
+        await this.inputStore.cancel(input.sessionId, admitted.id)
+      } catch (cancelError) {
+        this.log.error('失效 Hook 引导输入吊销失败', AppError.from(cancelError))
+      }
+      throw error
+    }
   }
 
   public async answer(payload: ExecutionProvideInputRequest): Promise<void> {

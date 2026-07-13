@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os'
 import { basename, extname, join, resolve } from 'node:path'
 
 const DefaultEndpointFile = join(tmpdir(), 'velaros-hooks-endpoint.json')
+const HooksLoginRequiredMessage = 'VelarOS Hooks 暂不可用，请先打开客户端并登录。'
 const WorkbenchOperations = new Set([
   'list',
   'start',
@@ -133,13 +134,57 @@ async function resolveEndpoint() {
 
   const endpointFile = process.env.VELAR_HOOKS_ENDPOINT_FILE || DefaultEndpointFile
   const raw = await readFile(endpointFile, 'utf8').catch((error) => {
-    throw new Error(`Unable to read Velar hooks endpoint file at ${endpointFile}: ${error.message}`)
+    throw createHookClientError(
+      'HOOKS_UNAVAILABLE',
+      `${HooksLoginRequiredMessage} 无法读取 endpoint 文件 ${endpointFile}：${error.message}`
+    )
   })
   const endpoint = JSON.parse(raw)
   if (!endpoint?.url || !endpoint?.token) {
-    throw new Error(`Invalid Velar hooks endpoint file at ${endpointFile}.`)
+    throw createHookClientError(
+      'HOOKS_UNAVAILABLE',
+      `${HooksLoginRequiredMessage} Endpoint 文件无效：${endpointFile}`
+    )
   }
   return endpoint
+}
+
+function createHookClientError(code, message, status) {
+  const error = new Error(message)
+  error.code = code
+  if (status !== undefined) error.status = status
+  return error
+}
+
+function createHookResponseError(response, body) {
+  const code = body?.error?.code
+  const message = body?.error?.message
+  if (code === 'LOGIN_REQUIRED' || code === 'AUTH') {
+    return createHookClientError(
+      'LOGIN_REQUIRED',
+      message || HooksLoginRequiredMessage,
+      response.status
+    )
+  }
+  return createHookClientError(
+    code || 'HOOK_REQUEST_FAILED',
+    `Velar hooks request failed (${response.status}): ${JSON.stringify(body)}`,
+    response.status
+  )
+}
+
+function ignoreTransientHookError(error) {
+  if (Number.isInteger(error?.status) && error.status >= 400 && error.status < 500) {
+    throw error
+  }
+  if (
+    error?.code === 'LOGIN_REQUIRED' ||
+    error?.code === 'AUTH' ||
+    error?.code === 'HOOKS_UNAVAILABLE'
+  ) {
+    throw error
+  }
+  return null
 }
 
 async function request(path, options = {}) {
@@ -150,10 +195,15 @@ async function request(path, options = {}) {
       Authorization: `Bearer ${endpoint.token}`,
       ...(options.headers ?? {}),
     },
+  }).catch((error) => {
+    throw createHookClientError(
+      'HOOKS_UNAVAILABLE',
+      `${HooksLoginRequiredMessage} ${error.message}`
+    )
   })
   const body = await response.json().catch(() => null)
   if (!response.ok) {
-    throw new Error(`Velar hooks request failed (${response.status}): ${JSON.stringify(body)}`)
+    throw createHookResponseError(response, body)
   }
   return body
 }
@@ -603,8 +653,17 @@ async function main() {
         headers: { Authorization: `Bearer ${endpoint.token}`, Accept: 'text/event-stream' },
         signal: controller.signal,
       }
-    )
-    if (!res.ok || !res.body) throw new Error(`Velar hooks stream failed (${res.status}).`)
+    ).catch((error) => {
+      throw createHookClientError(
+        'HOOKS_UNAVAILABLE',
+        `${HooksLoginRequiredMessage} ${error.message}`
+      )
+    })
+    if (!res.ok) {
+      const body = await res.json().catch(() => null)
+      throw createHookResponseError(res, body)
+    }
+    if (!res.body) throw new Error(`Velar hooks stream failed (${res.status}): empty body.`)
     const TerminalRuntimeKinds = new Set(['done', 'aborted', 'error'])
     const reader = res.body.getReader()
     const decoder = new TextDecoder()
@@ -659,7 +718,7 @@ async function main() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ ...scoped, kind, ...extra }),
-      }).catch(() => null)
+      }).catch(ignoreTransientHookError)
     const log = (m) => console.log(`[${new Date().toISOString().slice(11, 19)}] ${m}`)
 
     const started = Date.now()
@@ -671,7 +730,9 @@ async function main() {
     while (Date.now() - started < timeoutMs) {
       const q = new URLSearchParams({ afterSequence: String(lastSeq), sessionId })
       if (workspaceContextId) q.set('workspaceContextId', workspaceContextId)
-      const ev = await request(`/v1/hooks/events?${q.toString()}`).catch(() => null)
+      const ev = await request(`/v1/hooks/events?${q.toString()}`).catch(
+        ignoreTransientHookError
+      )
       let think = 0
       let out = 0
       let agentEvents = 0

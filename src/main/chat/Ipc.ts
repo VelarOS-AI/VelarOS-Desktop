@@ -146,6 +146,7 @@ class ChatIpc extends IpcEndpoint {
 
     // hook 桥就绪上报：主进程据此决定何时可以向该窗口投递 Chat_HookSendTask。
     this.handleRaw(IpcChannel.Chat_HookBridgeReady, (event): void => {
+      cloudSessionAccess.assertAuthenticated()
       const webContentsId = event.sender.id
       velarHookBridgeReady.markReady(webContentsId)
       event.sender.once('destroyed', () => velarHookBridgeReady.forget(webContentsId))

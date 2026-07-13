@@ -1,4 +1,4 @@
-import { mkdir, rm, writeFile } from 'node:fs/promises'
+import { chmod, mkdir, rm, writeFile } from 'node:fs/promises'
 import { dirname } from 'node:path'
 
 import type { VelarHookHttpEndpoint } from '@velaros/core/types'
@@ -13,7 +13,11 @@ class VelarHookEndpointStore {
 
   public async write(record: VelarHookEndpointRecord): Promise<void> {
     await mkdir(dirname(this.filePath), { recursive: true })
-    await writeFile(this.filePath, `${JSON.stringifyPretty(record)}\n`, 'utf8')
+    await writeFile(this.filePath, `${JSON.stringifyPretty(record)}\n`, {
+      encoding: 'utf8',
+      mode: 0o600,
+    })
+    await chmod(this.filePath, 0o600)
   }
 
   public async remove(): Promise<void> {

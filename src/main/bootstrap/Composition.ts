@@ -377,15 +377,17 @@ function createVelarHookCommandGateway(
    */
   const resolveAndFocusHookWindow = async (
     sessionId: string,
-    options: { waitBridgeReady?: boolean } = {}
+    options: { waitBridgeReady?: boolean; assertCurrent?: () => void } = {}
   ): Promise<{
     window: BrowserWindow
     surface: 'chat' | 'workbench'
     projectRoot: Nullable<string>
   }> => {
     const { surface, projectRoot } = await chatService.resolveHookSessionSurface(sessionId)
+    options.assertCurrent?.()
     const openWindowForRoot = desktopActions.openWorkbenchWindowForRoot
 
+    options.assertCurrent?.()
     const window =
       surface === 'workbench' && projectRoot
         ? (desktopActions.findWorkbenchWindowByRootPath?.(projectRoot) ??
@@ -393,6 +395,7 @@ function createVelarHookCommandGateway(
             ? await openWindowForRoot({ projectRootPath: projectRoot })
             : getVelarHookTargetWindow(projectRoot)))
         : getVelarHookTargetWindow()
+    options.assertCurrent?.()
     if (!window) {
       throw new AppError('VALIDATION', 'No Velar window is available for the hook session.')
     }
@@ -402,11 +405,13 @@ function createVelarHookCommandGateway(
         window.webContents,
         HookWorkbenchBridgeReadyTimeoutMs
       )
+      options.assertCurrent?.()
       if (!ready) {
         throw new AppError('TIMEOUT', 'Window renderer did not become hook-ready in time.')
       }
     }
 
+    options.assertCurrent?.()
     if (window.isMinimized()) window.restore()
     if (!window.isVisible()) window.show()
     window.focus()
@@ -414,12 +419,13 @@ function createVelarHookCommandGateway(
   }
 
   return new VelarHookCommandGateway(velarHookRuntime, {
-    sendTask: async (command) => {
+    sendTask: async (command, authorization) => {
       const sessionId = command.sessionId.trim()
       // 窗口先行推广到 send（不只 start）：每次 hook 发消息都把对应窗口带到前台并聚焦，
       // 用户能看到每一步操作，而不只是首次。事件发给聚焦后的正确窗口（workbench 会话进项目窗）。
       const { window, surface, projectRoot } = await resolveAndFocusHookWindow(sessionId, {
         waitBridgeReady: true,
+        assertCurrent: () => authorization.assertCurrent(),
       })
 
       // 图片输入透传:只留合法项(有 base64 数据 + image/ 媒体类型),上限 4 张防滥用。
@@ -447,7 +453,7 @@ function createVelarHookCommandGateway(
         windowFocused: true,
       }
     },
-    startWorkbenchSession: async (command) => {
+    startWorkbenchSession: async (command, authorization) => {
       const projectRoot = command.projectRoot.trim()
       const sessionId = command.sessionId?.trim()
       if (!sessionId) {
@@ -461,11 +467,13 @@ function createVelarHookCommandGateway(
       // standalone Workbench 窗口（新开时项目会注册进项目工作区），任务事件发给项目窗口，
       // 会话与流式直接落在用户可见的工作台里。
       const openWindowForRoot = desktopActions.openWorkbenchWindowForRoot
+      authorization.assertCurrent()
       const window =
         desktopActions.findWorkbenchWindowByRootPath?.(projectRoot) ??
         (openWindowForRoot
           ? await openWindowForRoot({ projectRootPath: projectRoot })
           : getVelarHookTargetWindow(projectRoot))
+      authorization.assertCurrent()
       if (!window) {
         throw new AppError(
           'VALIDATION',
@@ -478,6 +486,7 @@ function createVelarHookCommandGateway(
         window.webContents,
         HookWorkbenchBridgeReadyTimeoutMs
       )
+      authorization.assertCurrent()
       if (!bridgeReady) {
         throw new AppError(
           'TIMEOUT',
@@ -514,23 +523,33 @@ function createVelarHookCommandGateway(
         requested: true,
       }
     },
-    provideGuidance: async (command) => {
+    provideGuidance: async (command, authorization) => {
+      const sessionId = command.sessionId.trim()
       const messageId = command.id?.trim() || `hook-guidance:${randomUUID()}`
       const timestamp = Date.now()
-      await chatService.handleProvideGuidance({
-        sessionId: command.sessionId.trim(),
-        message: {
-          messageId,
-          timestamp,
-          role: 'user',
-          textBlocks: [command.message.trim()],
-          toolCalls: [],
+      // 先完成可能跨异步边界的窗口解析，再把引导送入内核；这样送入内核到 renderer
+      // 可见广播之间没有 await，注销无法把一条半完成的旧 Hook 引导留在内部队列。
+      const { window: guidanceWindow } = await resolveAndFocusHookWindow(
+        sessionId,
+        { assertCurrent: () => authorization.assertCurrent() }
+      )
+      authorization.assertCurrent()
+      await chatService.handleProvideGuidance(
+        {
+          sessionId,
+          message: {
+            messageId,
+            timestamp,
+            role: 'user',
+            textBlocks: [command.message.trim()],
+            toolCalls: [],
+          },
         },
-      })
-      // steer 只进内核;聚焦目标窗口并同步广播给 renderer 让引导消息落进会话页(可见+持久化)。
-      const { window: guidanceWindow } = await resolveAndFocusHookWindow(command.sessionId.trim())
+        authorization
+      )
+      authorization.assertCurrent()
       typedIpc.renderer.send(guidanceWindow.webContents, IpcChannel.Chat_HookProvideGuidance, {
-        sessionId: command.sessionId.trim(),
+        sessionId,
         messageId,
         message: command.message.trim(),
         timestamp,
@@ -539,27 +558,37 @@ function createVelarHookCommandGateway(
         delivered: true,
       }
     },
-    provideInput: async (command) => {
+    provideInput: async (command, authorization) => {
       // 应答显式的 awaiting-input 等待点（等价前端输入框回答 agent 追问）。
       // 先聚焦让用户看到答案落入哪个会话，再把答案送进内核放行执行。
-      await resolveAndFocusHookWindow(command.sessionId.trim())
+      await resolveAndFocusHookWindow(command.sessionId.trim(), {
+        assertCurrent: () => authorization.assertCurrent(),
+      })
+      authorization.assertCurrent()
       await chatService.handleProvideInput({
         sessionId: command.sessionId.trim(),
         answer: command.answer.trim(),
       })
       return { delivered: true }
     },
-    focusSession: async (command) => {
+    focusSession: async (command, authorization) => {
       // 纯界面导航：把会话所在窗口带到前台并聚焦，不发消息、不改运行态。
-      const { surface, projectRoot } = await resolveAndFocusHookWindow(command.sessionId.trim())
+      const { surface, projectRoot } = await resolveAndFocusHookWindow(command.sessionId.trim(), {
+        assertCurrent: () => authorization.assertCurrent(),
+      })
       return { focused: true, surface, projectRoot: toOptional(projectRoot) }
     },
-    captureWindow: async (command) => {
+    captureWindow: async (command, authorization) => {
       // 截取会话所在窗口画面存 PNG，返回路径——外部驱动据此自证界面反馈。
-      const { window } = await resolveAndFocusHookWindow(command.sessionId.trim())
+      const { window } = await resolveAndFocusHookWindow(command.sessionId.trim(), {
+        assertCurrent: () => authorization.assertCurrent(),
+      })
       const image = await window.webContents.capturePage()
+      authorization.assertCurrent()
       const outputDir = normalizeHookText(command.outputDir) ?? tmpdir()
+      authorization.assertCurrent()
       await mkdir(outputDir, { recursive: true })
+      authorization.assertCurrent()
       const filePath = join(
         outputDir,
         `velaros-window-${command.sessionId.trim().replace(/[^\w.-]/g, '_')}-${Date.now()}.png`
@@ -585,7 +614,7 @@ function createVelarHookCommandGateway(
         limit: command.limit,
         full: command.full,
       }),
-    resolveConfirmation: async (command) => {
+    resolveConfirmation: async (command, authorization) => {
       // 复用前端「批准/拒绝」确认卡的同一条后端路径，让 hook 能 headless 放行工具确认流。
       // cardResults 等价前端点卡片动作按钮:proposal_review/scheduled-task 等「读卡结果
       // 决定语义」的工具,只有 approved 布尔会被判成退回(actionKind 缺失)。
@@ -611,11 +640,16 @@ function createVelarHookCommandGateway(
       // 仅批准需要(拒绝会终止/非终止跳过,不产生后续恢复流)。fire-and-forget:re-prime 在
       // 恢复流的模型输出之前(有模型延迟)几乎必然先落地;waitBridgeReady 保事件不早于订阅。
       if (command.approved) {
-        const { window } = await resolveAndFocusHookWindow(sessionId, { waitBridgeReady: true })
+        const { window } = await resolveAndFocusHookWindow(sessionId, {
+          waitBridgeReady: true,
+          assertCurrent: () => authorization.assertCurrent(),
+        })
+        authorization.assertCurrent()
         typedIpc.renderer.send(window.webContents, IpcChannel.Chat_HookResolveConfirmation, {
           sessionId,
         })
       }
+      authorization.assertCurrent()
       await chatService.handleResolveConfirmation({
         sessionId,
         approved: command.approved,
@@ -635,11 +669,14 @@ function createVelarHookCommandGateway(
       })
       return { ...status }
     },
-    waitForIdle: async (command) => {
-      const status = await chatService.handleWaitForRuntimeIdle({
-        sessionId: command.sessionId.trim(),
-        timeoutMs: command.timeoutMs,
-      })
+    waitForIdle: async (command, authorization) => {
+      const status = await chatService.handleWaitForRuntimeIdle(
+        {
+          sessionId: command.sessionId.trim(),
+          timeoutMs: command.timeoutMs,
+        },
+        authorization
+      )
       return { ...status }
     },
     listSessions: async (command) =>
@@ -664,23 +701,35 @@ function createVelarHookCommandGateway(
       })
       return { created: true, taskId: task.id, name: task.name }
     },
-    compactSession: async (command) => {
+    compactSession: async (command, authorization) => {
       // 压缩看门/contextViewStore 记账都在 renderer——把驱动事件发给目标窗口，
       // 由 renderer 走 compactSessionContext(sessionId,'manual') 完整链路（等价 UI 触发）。
       const sessionId = command.sessionId.trim()
-      const { window } = await resolveAndFocusHookWindow(sessionId, { waitBridgeReady: true })
+      const { window } = await resolveAndFocusHookWindow(sessionId, {
+        waitBridgeReady: true,
+        assertCurrent: () => authorization.assertCurrent(),
+      })
+      authorization.assertCurrent()
       typedIpc.renderer.send(window.webContents, IpcChannel.Chat_HookCompactSession, { sessionId })
       return { dispatched: true, sessionId }
     },
-    armHandoff: async (command) => {
+    armHandoff: async (command, authorization) => {
       const sessionId = command.sessionId.trim()
-      const { window } = await resolveAndFocusHookWindow(sessionId, { waitBridgeReady: true })
+      const { window } = await resolveAndFocusHookWindow(sessionId, {
+        waitBridgeReady: true,
+        assertCurrent: () => authorization.assertCurrent(),
+      })
+      authorization.assertCurrent()
       typedIpc.renderer.send(window.webContents, IpcChannel.Chat_HookArmHandoff, { sessionId })
       return { dispatched: true, sessionId }
     },
-    resolveHandoff: async (command) => {
+    resolveHandoff: async (command, authorization) => {
       const sessionId = command.sessionId.trim()
-      const { window } = await resolveAndFocusHookWindow(sessionId, { waitBridgeReady: true })
+      const { window } = await resolveAndFocusHookWindow(sessionId, {
+        waitBridgeReady: true,
+        assertCurrent: () => authorization.assertCurrent(),
+      })
+      authorization.assertCurrent()
       typedIpc.renderer.send(window.webContents, IpcChannel.Chat_HookResolveHandoff, {
         sessionId,
         approved: command.approved,

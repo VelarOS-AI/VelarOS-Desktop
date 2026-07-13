@@ -239,13 +239,16 @@ class ChatService {
    * 注入一条非阻塞用户引导消息，下一轮 agent loop 消费一次。
    * 消息必须是 user role 的 ModelMessage。
    */
-  public async handleProvideGuidance(payload: ExecutionProvideGuidanceRequest): Promise<void> {
+  public async handleProvideGuidance(
+    payload: ExecutionProvideGuidanceRequest,
+    authorization?: { assertCurrent(): void }
+  ): Promise<void> {
     const [message] = this.executionCoordinator.toModelMessages([payload.message])
     if (!message || message.role !== 'user') {
       throw new AppError('VALIDATION', '引导消息为空或不是用户消息。')
     }
 
-    await this.kernelSessionBridge.provideGuidance(payload, message)
+    await this.kernelSessionBridge.provideGuidance(payload, message, authorization)
   }
 
   /** 中断指定子智能体 worker，不影响主 execution。 */
@@ -333,22 +336,29 @@ class ChatService {
    * 待确认/待输入、或到达 timeoutMs（clamp 到安全上限）才返回；让 hook 调用方一条请求挂起到结束，
    * 免客户端 sleep 轮询。返回内容同 handleRuntimeStatus，另带 waited/waitedMs/timedOut。
    */
-  public async handleWaitForRuntimeIdle(payload: {
-    sessionId: string
-    timeoutMs?: number
-  }): Promise<Record<string, unknown>> {
+  public async handleWaitForRuntimeIdle(
+    payload: {
+      sessionId: string
+      timeoutMs?: number
+    },
+    authorization?: { assertCurrent(): void }
+  ): Promise<Record<string, unknown>> {
     const DefaultWaitMs = 110_000
     const MaxWaitMs = 300_000
     const PollIntervalMs = 400
     const timeoutMs = Math.min(MaxWaitMs, Math.max(1_000, payload.timeoutMs ?? DefaultWaitMs))
+    authorization?.assertCurrent()
     const resolved = await this.resolveHookMemberSessionId(payload.sessionId)
+    authorization?.assertCurrent()
     // 启动宽限：send 派发到 run 真正 running=true 之间有一小段窗口，此时 running 仍是 false，
     // 不能误判成「已空闲」立刻返回。宽限期内即使不忙也继续等（待用户处理除外）。
     const StartupGraceMs = 3_000
     const startedAt = Date.now()
 
     for (;;) {
+      authorization?.assertCurrent()
       const status = await this.kernelSessionBridge.runtimeStatus(resolved.sessionId)
+      authorization?.assertCurrent()
       const busy =
         status.running === true ||
         status.pendingPrompt === true ||
@@ -359,7 +369,9 @@ class ChatService {
       const timedOut = busy && elapsed >= timeoutMs
 
       // 收尾条件：id 不存在 / 待用户处理 / 过启动窗口后确认空闲 / 超时。
-      if (!resolved.found || pendingUser || idleSettled || timedOut) return {
+      if (!resolved.found || pendingUser || idleSettled || timedOut) {
+        authorization?.assertCurrent()
+        return {
           ...status,
           found: resolved.found,
           sessionId: resolved.sessionId,
@@ -367,8 +379,10 @@ class ChatService {
           waitedMs: elapsed,
           timedOut,
         }
+      }
 
       await new Promise<void>((resolve) => setTimeout(resolve, PollIntervalMs))
+      authorization?.assertCurrent()
     }
   }
 
