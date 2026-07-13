@@ -14,7 +14,7 @@
 | `maintenance/`       | 清理、本机进程监控和低频维护工具。                           |
 | `package-scripts/`   | root script 注册表、帮助输出和脚本运行器。                   |
 | `provider-scripts/`  | 本地 provider 注入脚本和示例配置；用途不明确时先确认再删除。 |
-| `tools/`             | Agent / tool 审计 CLI 和 Velar hooks 工具。                  |
+| `tools/`             | Agent / tool 审计 CLI 和 Velar hooks 工具(需 VelarOS 全局扩展的测试驱动在仓库根 `tools/`,不在此目录)。 |
 | `workspace/`         | workspace package 发布和 preflight 辅助脚本。                |
 
 ## 脚本格式规范

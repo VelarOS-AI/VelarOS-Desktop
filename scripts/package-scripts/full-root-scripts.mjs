@@ -42,7 +42,7 @@ const FULL_ROOT_SCRIPT_COMMANDS = new Map([
   ],
   [
     'check',
-    'node scripts/package-scripts/run.mjs check:component-library && node scripts/package-scripts/run.mjs check:architecture && node scripts/package-scripts/run.mjs check:scripts && node scripts/package-scripts/run.mjs check:migrations && bun run lint && bun run typecheck',
+    'node scripts/package-scripts/run.mjs check:component-library && node scripts/package-scripts/run.mjs check:architecture && node scripts/package-scripts/run.mjs check:scripts && node scripts/package-scripts/run.mjs check:migrations && node scripts/package-scripts/run.mjs check:schemas && bun run lint && bun run typecheck',
   ],
   [
     'release:1.0',
@@ -72,6 +72,7 @@ const FULL_ROOT_SCRIPT_COMMANDS = new Map([
   ],
   ['check:scripts', 'node scripts/checks/scriptPurposeComments.mjs'],
   ['check:migrations', 'node scripts/checks/migrations.mjs'],
+  ['check:schemas', 'bun tools/agent-lab/check-schemas.mjs'],
   ['lint', 'eslint . --max-warnings=0'],
   ['lint:fix', 'eslint . --fix --max-warnings=0'],
   ['typecheck:node', 'tsc --noEmit -p tsconfig.node.json --composite false'],

@@ -13,6 +13,14 @@ bun tools/agent-lab/clean.mjs --apply    # 清理测试会话垃圾(需先停 ap
 
 前置:app 正在运行(`bun run dev`)。改动 agent 链路(工具/提示词/上下文/派发)后必过 `friction` 门。
 
+## 质量门策略
+
+质量保障两层,没有第三层:
+1. **构建期检查**(`bun run check`):架构守卫/脚本规范/迁移/**schema 完整性**(`check:schemas`,拦工具零参数退化+browser 模型面保形基线)/lint/typecheck。重要规则一律内置成检查,不写易腐的单测。
+2. **agent-lab 真机跑分**(见上)。
+
+`tests/` 目录按维护者决定**不再维护**(产品演化快,临时测试很快过时);不要在那里新增测试,需要锁的规则做成 check 或 agent-lab 场景。
+
 ## Agent 链路开发约定
 
 - 新工具参数用宽容原语拼(`packages/core/src/utils/ForgivingSchema.ts`),铁律与单源契约清单见 [docs/agent-execution-hardening.md](docs/agent-execution-hardening.md)。

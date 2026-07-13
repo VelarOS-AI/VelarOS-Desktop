@@ -1,4 +1,5 @@
 #!/usr/bin/env bun
+// 用途:离线跑 agent 工具执行矩阵(velaros.agentToolExecutionMatrix 产物),审计工具执行面。
 
 import * as path from 'node:path'
 

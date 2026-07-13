@@ -39,6 +39,14 @@ const FORBIDDEN_RUNTIME_PATTERNS = [
   },
 ]
 
+// 运行时边界逐文件豁免(必须写清理由,新增豁免走 review):
+const RuntimeBoundaryAllowlist = new Map([
+  [
+    'scripts/build/packageLanguageGrammars.mjs',
+    '构建产物代码文本里写 globalThis 转发(esbuild 插件生成),脚本自身不接入 App 全局',
+  ],
+])
+
 function normalizePath(filePath) {
   return relative(ROOT_DIR, filePath).split(sep).join('/')
 }
@@ -88,6 +96,7 @@ const missingPurposeComments = scriptFiles
 
 const runtimeBoundaryViolations = scriptFiles
   .filter((filePath) => SCRIPT_EXTENSIONS.has(extname(filePath)))
+  .filter((filePath) => !RuntimeBoundaryAllowlist.has(normalizePath(filePath)))
   .flatMap((filePath) => {
     const source = readFileSync(filePath, 'utf8')
     return FORBIDDEN_RUNTIME_PATTERNS.filter(({ pattern }) => pattern.test(source)).map(

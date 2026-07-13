@@ -41,8 +41,8 @@
 - **摩擦回归门**:`node tools/agent-lab/marathon-friction.mjs` —— 10 个真实任务驱动运行中的 app,覆盖 20+ 工具,基线是零调用失败。动过 agent 链路后跑一遍即知有没有弄坏。
 - **agent-lab 工作台**(`tools/agent-lab/`):场景驱动 + 全量上下文归档 + 断言 + 报告;`scenarios/` 下加场景即扩展电池。
 - **velar-hooks CLI**(`scripts/tools/velar-hooks.mjs`):headless 驱动真实 app(发任务/批准/截图/运行态/压缩/转交),自驱测试遥控器。
-- **browser schema 快照锁**:`tests/main/agent/browserSchemaSnapshot.test.ts` —— 40 个浏览器工具模型面 JSON schema 哈希基线。改坏 schema(含 transform 未走 `io:'input'` 导致的零参数退化)单测当场红。有意变化用 `BROWSER_SCHEMA_SNAPSHOT_UPDATE=1` 重生成并在提交里说明。
-- **语义锁测试**:`planStepMatching` / `promptDedupTwoState` / `foldStubB3` / `forgivingSchemaKit` / `contextRefEnvelope` —— 行为契约锁,改动相关语义先看这些测试在锁什么。
+- **schema 完整性检查**:`bun run check` 链内的 `check:schemas`(tools/agent-lab/check-schemas.mjs)—— 61 个包级工具 bundle 构建不抛+零参数退化拦截+browser 40 工具模型面哈希对基线(tools/agent-lab/baselines/)。有意变化用 `SCHEMA_BASELINE_UPDATE=1` 重生成并在提交里说明。
+- 质量策略:重要规则内置为 check(如 `check:schemas`/架构守卫)或 agent-lab 场景;`tests/` 层按维护者决定不再维护、不要新增。
 
 ## 4. 否决判决存档(别再捡起来)
 
