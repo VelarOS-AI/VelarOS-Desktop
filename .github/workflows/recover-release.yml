@@ -42,7 +42,7 @@ jobs:
       - macOS
       - ARM64
       - velaros-release
-    timeout-minutes: 60
+    timeout-minutes: 180
     environment: release-candidates
     steps:
       - name: Validate recovery target
@@ -65,7 +65,26 @@ jobs:
           ref: ${{ inputs.source_commit }}
           fetch-depth: 1
 
+      - name: Restore candidates cached by this runner
+        id: recovery-cache
+        shell: bash
+        env:
+          SOURCE_RUN_ID: ${{ inputs.source_run_id }}
+        run: |
+          cache_root="$HOME/.cache/velaros-release-recovery/$SOURCE_RUN_ID"
+          if [[ -f "$cache_root/.complete" ]]; then
+            rm -rf release-candidates/installers release-candidates/plugins
+            mkdir -p release-candidates
+            cp -R "$cache_root/installers" release-candidates/installers
+            cp -R "$cache_root/plugins" release-candidates/plugins
+            echo "hit=true" >> "$GITHUB_OUTPUT"
+            echo "Reused complete candidate cache for source run $SOURCE_RUN_ID."
+          else
+            echo "hit=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Download native installers from source run
+        if: steps.recovery-cache.outputs.hit != 'true'
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           pattern: velaros-installer-*
@@ -74,12 +93,29 @@ jobs:
           github-token: ${{ github.token }}
 
       - name: Download merged plugins from source run
+        if: steps.recovery-cache.outputs.hit != 'true'
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: velaros-plugins-all-platforms
           path: release-candidates/plugins
           run-id: ${{ inputs.source_run_id }}
           github-token: ${{ github.token }}
+
+      - name: Cache complete candidates on this runner
+        if: steps.recovery-cache.outputs.hit != 'true'
+        shell: bash
+        env:
+          SOURCE_RUN_ID: ${{ inputs.source_run_id }}
+        run: |
+          cache_root="$HOME/.cache/velaros-release-recovery/$SOURCE_RUN_ID"
+          cache_tmp="$cache_root.tmp-$GITHUB_RUN_ID"
+          rm -rf "$cache_tmp"
+          mkdir -p "$cache_tmp"
+          cp -R release-candidates/installers "$cache_tmp/installers"
+          cp -R release-candidates/plugins "$cache_tmp/plugins"
+          touch "$cache_tmp/.complete"
+          rm -rf "$cache_root"
+          mv "$cache_tmp" "$cache_root"
 
       - name: Publish immutable Desktop prerelease candidate
         shell: bash
