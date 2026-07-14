@@ -17,7 +17,7 @@ bun run scripts:run package:linux
 
 产物在 `release/`（已 gitignore）。
 
-- `package:*` 会先跑 `bun run build`（含 `bun run check`）再打包。
+- `package:*` 会先跑 `release:1.0` 专用门禁（组件 API、工具 schema、全仓类型、workspace preflight、当前差异架构和 diff 空白检查），再执行 production build 与打包；完整仓库清理仍使用 `bun run check`。
 - 正式包必须在目标系统原生构建：macOS arm64、Windows x64、Linux x64。命令会先校验宿主，禁止从 macOS 交叉生成 Windows/Linux 包，避免把宿主机原生模块和资源误装进目标包。
 - 只想快速验证打包装配、跳过重新构建：`bun run scripts:run package:dir`（用现有 `out/` 直接装配一个未压缩目录产物）。
 

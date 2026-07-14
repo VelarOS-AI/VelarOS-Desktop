@@ -1,5 +1,5 @@
 {
-  "__sharedDefs": "e06cd5fa7daabc76365cea4044f5b068e8fd2f6cab0686c3a66755e1213afd65",
+  "__sharedDefs": "bc38a0331aa6e79548f8d0c69ae395c9511c5bcb9d18389ed62616ea23e0bda6",
   "enter_browser_site": "791e9cedcfef33087dde5c4e7f580aad938fa412f90853d81f0375a601467d64",
   "leave_browser_site": "efddc7bd8bbcef73a14eb1ace1ffdaec81e518ef1e13c1e9271d0b8acb694a49",
   "browser_get_page_state": "efddc7bd8bbcef73a14eb1ace1ffdaec81e518ef1e13c1e9271d0b8acb694a49",
@@ -12,7 +12,7 @@
   "browser_inspect_page": "cab78ea9ce01ebe38c911e7e7a1302a5e81458095e525629f45156ef08057bf0",
   "browser_observe_actions": "8cc900f4e96cf7fcec637b46ec556812dc7b49fe44dba6495eb73b2b1988368c",
   "browser_capture_screenshot": "91830b0916a0978d0f4cc2cd4becd3ef7806fb290d600cd73782bf6e8513247c",
-  "browser_act": "a16c0845e16858e009eb76e89861791aa19048969bd61a5e07fb88210227a95c",
+  "browser_act": "0b9daebdef1e1e877829cd01c8797aeef1d95ad4fdd1ea5c31127c8fe5ba0a7e",
   "browser_query_elements": "4099cfd5a39e1cf73376a3908c4146c65a7f5fb99b082943929ce11c0e4cd8bd",
   "browser_get_page_diagnostics": "6efd50d12b20059063220b91c23cab13d011c60bdf4714499e09609e2aa2dd80",
   "browser_list_console_events": "c87c201a10cc216c1fb5dc5c299ff171603210092ee9275d41cb2295f71692d8",

@@ -179,14 +179,20 @@ jobs:
         with:
           bun-version: 1.2.15
 
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          # MarkItDown 0.1.6 的依赖尚未支持 hosted runner 默认的 Python 3.14。
+          python-version: '3.13'
+
       - name: Install dependencies
         run: bun install --frozen-lockfile
 
       - name: Build only missing current-platform resource plugins
-        run: bun run scripts:run plugins:build ${{ needs.release-gate.outputs.plugin_ids }}
+        # 直接调用脚本，避免 Windows cmd 把通用脚本运行器的 POSIX 单引号当成参数内容。
+        run: node scripts/build/buildResourcePlugins.mjs ${{ needs.release-gate.outputs.plugin_ids }}
 
       - name: Archive only missing current-platform resource plugins
-        run: bun run scripts:run plugins:archive ${{ needs.release-gate.outputs.plugin_ids }}
+        run: node scripts/build/packagePluginArtifacts.mjs ${{ needs.release-gate.outputs.plugin_ids }}
 
       - name: Upload platform plugin artifacts
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4

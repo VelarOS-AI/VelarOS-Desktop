@@ -222,7 +222,7 @@ const ROOT_SCRIPT_METADATA = {
     category: CATEGORY_LABELS.quality,
     audience: AUDIENCE_LABELS.release,
     summary:
-      '运行 1.0 发布门禁：全仓类型检查、workspace 1.0 preflight、当前差异架构检查和 diff 空白检查。',
+      '运行 1.0 发布门禁：组件 API、工具 schema、全仓类型、workspace preflight、当前差异架构和 diff 空白检查。',
   },
   'check:component-library': {
     category: CATEGORY_LABELS.componentLibrary,

@@ -14,15 +14,15 @@ const FULL_ROOT_SCRIPT_COMMANDS = new Map([
   ['build:icon', 'node scripts/build/generateAppIcon.mjs'],
   [
     'package:mac',
-    'node scripts/build/assertNativePackageHost.mjs darwin && bun run build && node scripts/build/releaseSecurity.mjs && bun run scripts:run build:icon && electron-builder --mac',
+    'node scripts/build/assertNativePackageHost.mjs darwin && bun run scripts:run release:1.0 && electron-vite build && node scripts/build/releaseSecurity.mjs && bun run scripts:run build:icon && electron-builder --mac',
   ],
   [
     'package:win',
-    'node scripts/build/assertNativePackageHost.mjs win32 && bun run build && node scripts/build/releaseSecurity.mjs && bun run scripts:run build:icon && electron-builder --win',
+    'node scripts/build/assertNativePackageHost.mjs win32 && bun run scripts:run release:1.0 && electron-vite build && node scripts/build/releaseSecurity.mjs && bun run scripts:run build:icon && electron-builder --win',
   ],
   [
     'package:linux',
-    'node scripts/build/assertNativePackageHost.mjs linux && bun run build && node scripts/build/releaseSecurity.mjs && bun run scripts:run build:icon && electron-builder --linux',
+    'node scripts/build/assertNativePackageHost.mjs linux && bun run scripts:run release:1.0 && electron-vite build && node scripts/build/releaseSecurity.mjs && bun run scripts:run build:icon && electron-builder --linux',
   ],
   ['package:dir', 'node scripts/build/releaseSecurity.mjs && electron-builder --dir'],
   ['package:bundle', 'node scripts/build/packageDistributionBundle.mjs'],
@@ -55,7 +55,7 @@ const FULL_ROOT_SCRIPT_COMMANDS = new Map([
   ],
   [
     'release:1.0',
-    'bun run typecheck && npm --workspace @velaros/workspace run preflight:1.0 && bun --conditions=source packages/arch-guard/src/bin.ts run --changed --no-baseline && git diff --check',
+    'node scripts/package-scripts/run.mjs check:component-library && node scripts/package-scripts/run.mjs check:schemas && bun run typecheck && npm --workspace @velaros/workspace run preflight:1.0 && bun --conditions=source packages/arch-guard/src/bin.ts run --changed --no-baseline && git diff --check',
   ],
   ['check:component-library', 'node scripts/package-scripts/run.mjs component-library:verify'],
   ['arch-guard:velaros-plugin-build', 'bun run --cwd packages/arch-guard-velaros build'],

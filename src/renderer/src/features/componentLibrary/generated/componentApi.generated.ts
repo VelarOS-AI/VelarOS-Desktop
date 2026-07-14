@@ -122,8 +122,7 @@ export const generatedComponentApiRows: Record<string, ComponentLibraryApiRow[]>
     {
       "name": "Alert.closeLabel",
       "description": "Auto-generated from TypeScript props.",
-      "type": "string",
-      "defaultValue": "'Dismiss'"
+      "type": "string"
     },
     {
       "name": "Alert.variant",
@@ -422,8 +421,7 @@ export const generatedComponentApiRows: Record<string, ComponentLibraryApiRow[]>
     {
       "name": "Calendar.ariaLabel",
       "description": "Auto-generated from TypeScript props.",
-      "type": "string",
-      "defaultValue": "'Calendar'"
+      "type": "string"
     },
     {
       "name": "Calendar.disabled",
@@ -434,8 +432,7 @@ export const generatedComponentApiRows: Record<string, ComponentLibraryApiRow[]>
     {
       "name": "Calendar.localeCode",
       "description": "Auto-generated from TypeScript props.",
-      "type": "\"en-US\" | \"zh-CN\"",
-      "defaultValue": "'zh-CN'"
+      "type": "\"en-US\" | \"zh-CN\""
     },
     {
       "name": "Calendar.monthValue",
@@ -469,20 +466,17 @@ export const generatedComponentApiRows: Record<string, ComponentLibraryApiRow[]>
     {
       "name": "CalendarDatePicker.ariaLabel",
       "description": "Auto-generated from TypeScript props.",
-      "type": "string",
-      "defaultValue": "'Choose date'"
+      "type": "string"
     },
     {
       "name": "CalendarDatePicker.calendarLabel",
       "description": "Auto-generated from TypeScript props.",
-      "type": "string",
-      "defaultValue": "'Calendar'"
+      "type": "string"
     },
     {
       "name": "CalendarDatePicker.clearLabel",
       "description": "Auto-generated from TypeScript props.",
-      "type": "string",
-      "defaultValue": "'清除'"
+      "type": "string"
     },
     {
       "name": "CalendarDatePicker.disabled",
@@ -503,8 +497,7 @@ export const generatedComponentApiRows: Record<string, ComponentLibraryApiRow[]>
     {
       "name": "CalendarDatePicker.localeCode",
       "description": "Auto-generated from TypeScript props.",
-      "type": "\"en-US\" | \"zh-CN\"",
-      "defaultValue": "'zh-CN'"
+      "type": "\"en-US\" | \"zh-CN\""
     },
     {
       "name": "CalendarDatePicker.onChange",
@@ -515,14 +508,12 @@ export const generatedComponentApiRows: Record<string, ComponentLibraryApiRow[]>
     {
       "name": "CalendarDatePicker.placeholder",
       "description": "Auto-generated from TypeScript props.",
-      "type": "string",
-      "defaultValue": "'选择日期'"
+      "type": "string"
     },
     {
       "name": "CalendarDatePicker.todayLabel",
       "description": "Auto-generated from TypeScript props.",
-      "type": "string",
-      "defaultValue": "'今天'"
+      "type": "string"
     },
     {
       "name": "CalendarDatePicker.value",
@@ -540,20 +531,17 @@ export const generatedComponentApiRows: Record<string, ComponentLibraryApiRow[]>
     {
       "name": "CalendarDateRangePicker.ariaLabel",
       "description": "Auto-generated from TypeScript props.",
-      "type": "string",
-      "defaultValue": "'Choose date range'"
+      "type": "string"
     },
     {
       "name": "CalendarDateRangePicker.calendarLabel",
       "description": "Auto-generated from TypeScript props.",
-      "type": "string",
-      "defaultValue": "'Calendar range'"
+      "type": "string"
     },
     {
       "name": "CalendarDateRangePicker.clearLabel",
       "description": "Auto-generated from TypeScript props.",
-      "type": "string",
-      "defaultValue": "'清除'"
+      "type": "string"
     },
     {
       "name": "CalendarDateRangePicker.disabled",
@@ -574,8 +562,7 @@ export const generatedComponentApiRows: Record<string, ComponentLibraryApiRow[]>
     {
       "name": "CalendarDateRangePicker.localeCode",
       "description": "Auto-generated from TypeScript props.",
-      "type": "\"en-US\" | \"zh-CN\"",
-      "defaultValue": "'zh-CN'"
+      "type": "\"en-US\" | \"zh-CN\""
     },
     {
       "name": "CalendarDateRangePicker.maxValue",
@@ -596,14 +583,12 @@ export const generatedComponentApiRows: Record<string, ComponentLibraryApiRow[]>
     {
       "name": "CalendarDateRangePicker.placeholder",
       "description": "Auto-generated from TypeScript props.",
-      "type": "string",
-      "defaultValue": "'选择日期范围'"
+      "type": "string"
     },
     {
       "name": "CalendarDateRangePicker.todayLabel",
       "description": "Auto-generated from TypeScript props.",
-      "type": "string",
-      "defaultValue": "'今天'"
+      "type": "string"
     },
     {
       "name": "CalendarDateRangePicker.value",
@@ -621,8 +606,7 @@ export const generatedComponentApiRows: Record<string, ComponentLibraryApiRow[]>
     {
       "name": "CalendarRange.ariaLabel",
       "description": "Auto-generated from TypeScript props.",
-      "type": "string",
-      "defaultValue": "'Calendar range'"
+      "type": "string"
     },
     {
       "name": "CalendarRange.disabled",
@@ -633,8 +617,7 @@ export const generatedComponentApiRows: Record<string, ComponentLibraryApiRow[]>
     {
       "name": "CalendarRange.localeCode",
       "description": "Auto-generated from TypeScript props.",
-      "type": "\"en-US\" | \"zh-CN\"",
-      "defaultValue": "'zh-CN'"
+      "type": "\"en-US\" | \"zh-CN\""
     },
     {
       "name": "CalendarRange.maxValue",
@@ -2395,8 +2378,7 @@ export const generatedComponentApiRows: Record<string, ComponentLibraryApiRow[]>
     {
       "name": "Tag.closeLabel",
       "description": "Auto-generated from TypeScript props.",
-      "type": "string",
-      "defaultValue": "'Remove'"
+      "type": "string"
     },
     {
       "name": "Tag.variant",
@@ -2648,6 +2630,14 @@ export const generatedComponentApiRows: Record<string, ComponentLibraryApiRow[]>
       "name": "TooltipContent.portalContainer",
       "description": "Auto-generated from TypeScript props.",
       "type": "LooseOptional<HTMLElement>"
+    }
+  ],
+  UiLocalizationProvider: [
+    {
+      "name": "UiLocalizationProvider.messages",
+      "description": "Auto-generated from TypeScript props.",
+      "type": "UiLocalizationMessages",
+      "recommended": "Required"
     }
   ],
   VelarSailMark: [

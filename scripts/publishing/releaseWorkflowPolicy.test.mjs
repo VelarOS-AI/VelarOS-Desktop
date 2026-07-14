@@ -43,14 +43,24 @@ test('release workflow pins actions and exposes release credentials only to owne
   assert.match(packageSoftware, /secrets\.APPLE_APP_SPECIFIC_PASSWORD/u)
   assert.doesNotMatch(packageSoftware, /VELAROS_RELEASE_REPO_TOKEN/u)
 
+  const packageScripts = await readFile(
+    resolve(repoRoot, 'scripts/package-scripts/full-root-scripts.mjs'),
+    'utf8'
+  )
+  assert.match(packageScripts, /package:mac[\s\S]+release:1\.0[\s\S]+electron-vite build/u)
+  assert.doesNotMatch(packageScripts, /package:mac[\s\S]+bun run build/u)
+  assert.match(packageScripts, /release:1\.0[\s\S]+check:component-library[\s\S]+check:schemas/u)
+
   const packagePlugins = workflow.slice(
     workflow.indexOf('  package-plugins:'),
     workflow.indexOf('  merge-plugin-manifests:')
   )
   assert.match(
     packagePlugins,
-    /plugins:build \$\{\{ needs\.release-gate\.outputs\.plugin_ids \}\}/u
+    /buildResourcePlugins\.mjs \$\{\{ needs\.release-gate\.outputs\.plugin_ids \}\}/u
   )
+  assert.match(packagePlugins, /actions\/setup-python@[a-f0-9]{40} # v6/u)
+  assert.match(packagePlugins, /python-version: '3\.13'/u)
   assert.doesNotMatch(packagePlugins, /\$\{\{\s*(?:secrets|vars)\./u)
 
   const publishJob = workflow.slice(workflow.indexOf('  publish-candidates:'))
