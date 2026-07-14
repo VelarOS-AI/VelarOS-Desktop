@@ -107,7 +107,9 @@ mac:
         - arm64
   # Developer ID 直分发：本机钥匙串已安装该身份；CI 则通过 CSC_LINK/CSC_KEY_PASSWORD
   # 导入同一证书。forceCodeSigning 防止凭据失效时静默产出未签名安装包。
-  identity: 'Developer ID Application: zhenglian zhang (BQLV66VD9C)'
+  # electron-builder 26 会自动限定 Developer ID Application 类型，identity 只写证书名称；
+  # afterSign 仍会核验最终 Authority、Team ID 与 hardened runtime。
+  identity: 'zhenglian zhang (BQLV66VD9C)'
   forceCodeSigning: true
   hardenedRuntime: true
   entitlements: build/entitlements.mac.plist

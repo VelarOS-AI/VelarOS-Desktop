@@ -125,6 +125,9 @@ async function verifyProductionBuild(root = repoRoot) {
   if (!/^asar:\s*\n\s+smartUnpack:\s+false\s*$/mu.test(builderConfig)) {
     throw new Error('electron-builder.yml 必须关闭 smartUnpack，并由 asarUnpack 精确控制解包范围')
   }
+  if (/identity:\s*['"]Developer ID Application:/u.test(builderConfig)) {
+    throw new Error('electron-builder 26 的 identity 不得包含 Developer ID Application: 前缀')
+  }
   for (const requiredPolicy of [
     'runAsNode: false',
     'enableNodeOptionsEnvironmentVariable: false',
