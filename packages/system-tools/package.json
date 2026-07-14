@@ -1,0 +1,40 @@
+{
+  "name": "@velaros/system-tools",
+  "version": "0.1.0",
+  "description": "System control, project discovery, runtime diagnosis, workspace root, and dev-workbench tools for VelarOS-compatible runtimes.",
+  "type": "module",
+  "bin": {
+    "velaros-system": "./dist/cli.js"
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./cli": {
+      "types": "./dist/cli.d.ts",
+      "import": "./dist/cli.js"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "clean": "rm -rf dist",
+    "build": "bun run clean && tsc -p tsconfig.build.json && node ../../scripts/build/fix-esm-extensions.mjs dist && chmod +x dist/cli.js && node ../../scripts/build/copy-velaros-globals-to-dist.mjs",
+    "test": "bun run build && node --test test/*.mjs",
+    "prepack": "bun run --cwd ../core build && bun run build"
+  },
+  "dependencies": {
+    "@velaros/core": "workspace:*",
+    "zod": "^4.3.6"
+  },
+  "devDependencies": {
+    "@types/node": "^22.19.17",
+    "typescript": "^5.7.0"
+  }
+}

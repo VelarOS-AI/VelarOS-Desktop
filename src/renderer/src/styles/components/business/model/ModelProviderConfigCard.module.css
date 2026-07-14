@@ -1,0 +1,109 @@
+@reference "../../../../index.css";
+
+.root {
+  --model-provider-control-width: min(100%, 212px);
+}
+
+.selectControl {
+  width: var(--model-provider-control-width);
+}
+
+.wideControl {
+  width: min(100%, 420px);
+}
+
+.apiKeyRow {
+  @apply flex items-center gap-2;
+  position: relative;
+}
+
+.adapterFileRow {
+  @apply flex min-w-0 items-center gap-2;
+}
+
+.hiddenInput {
+  display: none;
+}
+
+.adapterFilename {
+  @apply min-w-0 truncate text-muted-foreground;
+  font-size: var(--ui-font-body-sm);
+  line-height: var(--ui-line-compact);
+}
+
+.apiKeyInputWrap {
+  position: relative;
+  width: var(--model-provider-control-width);
+}
+
+.apiKeyInput {
+  width: 100%;
+}
+
+.apiKeyRowWithStatus .apiKeyInput {
+  padding-right: var(--velar-input-padding-inline, 11px);
+}
+
+.apiKeyStatusOverlay {
+  position: absolute;
+  top: 50%;
+  left: min(calc(var(--model-provider-control-width) - 28px), calc(100% - 28px));
+  z-index: 2;
+  display: inline-flex;
+  width: 18px;
+  height: 18px;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  transform: translateY(-50%);
+}
+
+.apiKeyStateIcon {
+  display: block;
+  width: 17px;
+  height: 17px;
+}
+
+.apiKeyStateSuccess {
+  color: var(--status-green);
+}
+
+.apiKeyStateError {
+  color: var(--status-red);
+}
+
+.controlInvalid {
+  border-color: color-mix(in srgb, var(--status-red) 22%, transparent) !important;
+  background: color-mix(in srgb, var(--status-red) 5%, transparent) !important;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--status-red) 4%, transparent);
+}
+
+.controlInvalid:hover,
+.controlInvalid[data-state='open'],
+.controlInvalid:focus-visible {
+  border-color: color-mix(in srgb, var(--status-red) 28%, transparent) !important;
+  background: color-mix(in srgb, var(--status-red) 7%, transparent) !important;
+}
+
+.multiControlRow {
+  align-items: start;
+}
+
+@media (max-width: 960px) {
+  .selectControl,
+  .apiKeyInput,
+  .wideControl {
+    width: 100%;
+  }
+
+  .apiKeyRow,
+  .adapterFileRow {
+    @apply flex-col items-stretch;
+  }
+
+  .apiKeyStatusOverlay {
+    top: calc(var(--ui-control-height-xs) / 2);
+    right: 11px;
+    left: auto;
+  }
+}

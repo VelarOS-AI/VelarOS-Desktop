@@ -1,0 +1,33 @@
+{
+  "name": "@velaros/computer-tools",
+  "version": "0.1.0",
+  "description": "OS-level desktop control (Computer Use) agent tool collection for VelarOS-compatible runtimes.",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "clean": "rm -rf dist",
+    "build": "bun run clean && tsc -p tsconfig.build.json && node ../../scripts/build/fix-esm-extensions.mjs dist",
+    "prepack": "bun run --cwd ../core build && bun run --cwd ../computer-runtime build && bun run build"
+  },
+  "dependencies": {
+    "@velaros/computer-runtime": "workspace:*",
+    "@velaros/core": "workspace:*",
+    "zod": "^4.3.6"
+  },
+  "devDependencies": {
+    "@types/node": "^22.19.17",
+    "typescript": "^5.7.0"
+  }
+}

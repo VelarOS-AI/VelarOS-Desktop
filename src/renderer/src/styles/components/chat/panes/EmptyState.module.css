@@ -1,0 +1,110 @@
+@reference "../../../../index.css";
+
+.root {
+  @apply flex w-full flex-col items-center;
+  gap: 10px;
+}
+
+.brandMark {
+  margin-bottom: -2px;
+  color: var(--foreground);
+}
+
+.title {
+  @apply text-center font-semibold tracking-tight text-foreground;
+  font-size: 30px;
+  line-height: 1.15;
+}
+
+.promptSection {
+  width: 100%;
+  max-width: 52rem;
+  margin-top: 14px;
+}
+
+.promptSectionHeader {
+  @apply flex flex-col items-center gap-1 text-center;
+  margin-bottom: 10px;
+}
+
+.promptSectionTitle {
+  @apply font-semibold text-foreground;
+  font-size: var(--ui-font-body);
+}
+
+.promptRow {
+  @apply flex flex-wrap items-stretch justify-center;
+  gap: 10px;
+  width: 100%;
+}
+
+.promptCard {
+  @apply flex w-full items-start justify-start text-left;
+  flex: 0 1 16.5rem;
+  max-width: 16.5rem;
+  min-height: 78px;
+  border-radius: var(--ui-radius-control);
+  padding: 12px 14px;
+  background: var(--card);
+  border-color: var(--border);
+  box-shadow: var(--shadow-sm);
+  animation: prompt-card-enter 340ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  transition:
+    transform 160ms ease,
+    background-color 160ms ease,
+    border-color 160ms ease,
+    box-shadow 160ms ease;
+}
+
+.promptCard:nth-child(2) {
+  animation-delay: 55ms;
+}
+
+.promptCard:nth-child(3) {
+  animation-delay: 110ms;
+}
+
+.promptCard:hover {
+  transform: translateY(-2px);
+  background: var(--surface-interaction-card);
+  border-color: color-mix(in srgb, var(--foreground) 16%, var(--border));
+  box-shadow: var(--shadow-md);
+}
+
+.promptBody {
+  @apply flex min-w-0 flex-1 flex-col;
+}
+
+.promptTitle {
+  @apply font-semibold text-foreground;
+  font-size: var(--ui-font-body-sm);
+  line-height: var(--ui-line-compact);
+}
+
+.promptText {
+  margin-top: 5px;
+  color: var(--foreground-tertiary);
+  font-size: 11px;
+  line-height: 1.35;
+}
+
+@keyframes prompt-card-enter {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .promptCard,
+  .promptCard:hover {
+    animation: none;
+    transition: none;
+    transform: none;
+  }
+}

@@ -1,0 +1,142 @@
+# VelarOS 文档中心
+
+> 本目录是 VelarOS Desktop 的长期知识库。文档按“产品事实、当前架构、工程规范、运行维护、历史档案”分层；历史计划不能冒充当前实现。
+
+## 第一次阅读
+
+1. [product.md](./product.md)：产品是什么、服务谁、哪些能力可以对外表达。
+2. [architecture-map.md](./architecture-map.md)：当前真实运行路径和代码 owner。
+3. [modules/readme.md](./modules/readme.md)：按模块找到入口、职责和验证要求。
+4. [rules.md](./rules.md)：全仓库硬规则。
+5. 按任务继续读对应专题文档。
+
+## 1. 产品
+
+| 文档 | 状态 | 用途 |
+| --- | --- | --- |
+| [product.md](./product.md) | 现行 | 桌面产品定位、能力、边界与官网表达 |
+| [brand.md](./brand.md) | 现行 | 名称、语气、视觉与截图规则 |
+| [history.md](./history.md) | 历史总览 | 产品和技术如何演进到今天 |
+| [design-principles.md](./design-principles.md) | 现行 | 新增机制前的减法与所有权原则 |
+| [memory-tree-product-requirements.md](./memory-tree-product-requirements.md) | 专题规格 | 记忆树已确认需求；不等于全部已发布 |
+| [memory-tree-product-architecture.md](./memory-tree-product-architecture.md) | 候选架构 | 记忆树数据模型和演进设计 |
+
+## 2. 技术与架构
+
+| 文档 | 用途 |
+| --- | --- |
+| [architecture-map.md](./architecture-map.md) | 启动、聊天执行、Agent、工具、Workspace 的主路径 |
+| [engineering.md](./engineering.md) | 目录、package 和代码归属 |
+| [modules/readme.md](./modules/readme.md) | 模块级文档总索引 |
+| [agent-role-execution.md](./agent-role-execution.md) | 角色、执行和派发边界 |
+| [agent-surface-profiles.md](./agent-surface-profiles.md) | Chat、Workbench、Browser 等专用场景的隔离 |
+| [context-management-architecture.md](./context-management-architecture.md) | 上下文治理架构 |
+| [context-compaction.md](./context-compaction.md) | 长历史压缩与保护区 |
+| [tool-result-compaction.md](./tool-result-compaction.md) | 工具结果折叠和召回 |
+| [tool-surface-profiles.md](./tool-surface-profiles.md) | 工具面按产品场景收敛 |
+| [prompt-architecture.md](./prompt-architecture.md) | Prompt 组成和 owner |
+| [chat-session-persistence.md](./chat-session-persistence.md) | 会话写入、恢复和生命周期 |
+| [storage-schema.md](./storage-schema.md) | 正式存储基线与版本化迁移规则 |
+| [workbench-editor.md](./workbench-editor.md) | Workbench 编辑器结构与行为 |
+| [hooks.md](./hooks.md) | Velar Hooks 控制面 |
+| [workspace-collaboration-coordinator.md](./workspace-collaboration-coordinator.md) | 工作区协作和租约 |
+| [dev-environment-context-plan.md](./dev-environment-context-plan.md) | 系统观测、项目发现与证据化推断的实施规划 |
+
+长期内核方向见 [kernel-evolution-plan.md](./kernel-evolution-plan.md)。它是方向性文档，不能替代当前架构地图。
+
+## 3. 工程规范
+
+| 文档 | 用途 |
+| --- | --- |
+| [rules.md](./rules.md) | 全仓库硬规则 |
+| [js-ts-code-style.md](./js-ts-code-style.md) | JS/TS、缺席值和数据重组规则 |
+| [service-rules.md](./service-rules.md) | main、preload、IPC、shared 边界 |
+| [renderer-rules.md](./renderer-rules.md) | renderer 组件、hooks 与样式规则 |
+| [frontend-development.md](./frontend-development.md) | 前端开发速查 |
+| [frontend/css-standard.md](./frontend/css-standard.md) | CSS 与布局标准 |
+| [ui-velar-surfaces.md](./ui-velar-surfaces.md) | Velar 浅色业务表面约定 |
+| [harness/readme.md](./harness/readme.md) | AI 修改、验证与交接总协议 |
+| [harness/documentation-sync.md](./harness/documentation-sync.md) | 代码变化应同步哪份文档 |
+| [package-scripts.md](./package-scripts.md) | 根命令与 package scripts |
+
+## 4. 问题、排障与踩坑
+
+| 文档 | 用途 |
+| --- | --- |
+| [gotchas.md](./gotchas.md) | 已复现、已解释、可防回归的工程坑 |
+| [logging.md](./logging.md) | 日志位置、级别和排查入口 |
+| [webstorm-tailwind-process-storm.md](./webstorm-tailwind-process-storm.md) | WebStorm 进程风暴专项 |
+| [dev-startup-performance.md](./dev-startup-performance.md) | 开发启动性能与测量 |
+| [packaging.md](./packaging.md) | 打包、签名、资源和分发 |
+| [release-candidates.md](./release-candidates.md) | 当前私有 Release 候选链路 |
+| [headless-driving.md](./headless-driving.md) | Velar Hooks 无头驱动与常见失败 |
+
+当前缺陷必须由可复现证据和 owner 文档承载；不要把一次性聊天结论直接写成“已知问题”。已经完成的审计、评审和实施计划进入历史档案。
+
+## 5. 模块文档
+
+[modules/readme.md](./modules/readme.md) 是当前模块 owner 的唯一总索引，覆盖：
+
+- bootstrap、IPC、services、storage 与 shared contracts；
+- Agent runtime、模型运行时、工具系统与 execution；
+- Workspace、Memory / Knowledge、System 与 Browser runtime；
+- Renderer、Workbench 和 team agent。
+
+改动模块入口、职责、协议、状态或验证方式时，必须同步对应 `docs/modules/*.md`。
+
+## 6. 历史档案
+
+[archive/readme.md](./archive/readme.md) 记录逻辑归档范围、归档原因和现行替代文档。
+
+为避免破坏旧提交、代码注释和外部交接中的稳定链接，第一轮整理采用“逻辑归档”：文件保留原路径，但不再出现在现行阅读路径中。以下目录默认按历史材料阅读：
+
+- `docs/superpowers/plans/`
+- `docs/superpowers/specs/`
+- `docs/maintenance/`
+- `docs/refactor/`
+
+点状审计、旧基线和已完成方案也统一登记在归档索引中。
+
+## 按任务阅读
+
+### 改产品或官网
+
+1. [product.md](./product.md)
+2. [brand.md](./brand.md)
+3. 目标页面和真实客户端界面
+
+### 改主进程、IPC 或存储
+
+1. [architecture-map.md](./architecture-map.md)
+2. [service-rules.md](./service-rules.md)
+3. [modules/readme.md](./modules/readme.md) 中对应模块
+
+### 改 Agent、模型或工具
+
+1. [modules/agent-runtime.md](./modules/agent-runtime.md)
+2. [modules/model-runtime.md](./modules/model-runtime.md)
+3. [modules/tools.md](./modules/tools.md)
+4. [agent-role-execution.md](./agent-role-execution.md)
+
+### 改 Renderer 或 Workbench
+
+1. [frontend-development.md](./frontend-development.md)
+2. [renderer-rules.md](./renderer-rules.md)
+3. [modules/renderer.md](./modules/renderer.md) 或 [modules/workbench.md](./modules/workbench.md)
+4. [workbench-editor.md](./workbench-editor.md)
+
+### 处理故障
+
+1. [gotchas.md](./gotchas.md)
+2. [logging.md](./logging.md)
+3. 对应模块文档和最窄验证入口
+
+## 文档生命周期
+
+- **现行**：描述当前真实产品、代码或流程；代码变化时必须同步。
+- **专题规格**：已确认需求或设计，但不代表全部发布。
+- **方向**：长期演进判断，不能覆盖当前事实。
+- **历史**：一次性计划、审计、评审、迁移记录或已被替代的基线。
+- **废弃**：确认无引用、无历史价值且无合规要求后才能删除。
+
+新增文档前先判断能否更新现有 owner 文档。能合并就不要再建第二份真相。

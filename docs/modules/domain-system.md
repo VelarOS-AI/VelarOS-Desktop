@@ -1,0 +1,38 @@
+# System Domain
+
+## 模块范围
+
+- Main system runtime/domain/service/storage：`src/main/system/**`
+- System tools package：`packages/system-tools/src/**`
+- Project scoring helper：`src/main/system/domain/ProjectScoring.ts`
+
+## 职责
+
+- 提供系统概览、项目发现、环境分析、进程/端口/日志/命令资源 façade。
+- 提供 Git branch、workspace Git、commit message、browser service 编排。
+- 提供 system-control 工具集合。
+- 维护 system IPC 请求归一化和分片 adapter。
+
+## 不负责
+
+- 不承载 workspace 文件写入核心逻辑。
+- 不决定 agent 角色。
+- 不直接实现 renderer UI。
+
+## 入口文件
+
+- `src/main/system/Runtime.ts`
+- `src/main/system/domain/Service.ts`
+- `src/main/system/domain/Project.ts`
+- `src/main/system/domain/DevEnvironment.ts`
+- `src/main/system/domain/RuntimeResources.ts`
+- `src/main/system/service/SystemService.ts`
+- `src/main/system/service/SystemBrowserService.ts`
+- `src/main/system/service/WorkspaceGit.ts`
+- `src/main/system/Ipc.ts`
+- `packages/system-tools/src/Collection.ts`
+
+## 验证锚点
+
+- `bun run scripts:run check:architecture`
+- `bun run typecheck`

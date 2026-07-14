@@ -1,0 +1,545 @@
+// 用途：验证 Release 候选规划、版本不可变规则、幂等跳过和 Cloud 导入清单合同。
+import assert from 'node:assert/strict'
+import { createHash, generateKeyPairSync, verify as verifyBytes } from 'node:crypto'
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, describe, test } from 'node:test'
+
+import {
+  applyAttestations,
+  buildCloudImportCatalog,
+  buildPluginPlans,
+  buildSoftwarePlan,
+  canonicalJson,
+  isTrustedGitHubAssetHost,
+  parseArguments,
+  publishPlan,
+  validateSourceCommit,
+} from './publishReleaseCandidates.mjs'
+
+const cleanupRoots = []
+
+afterEach(async () => {
+  await Promise.all(
+    cleanupRoots.splice(0).map((root) => rm(root, { recursive: true, force: true }))
+  )
+})
+
+async function temporaryRoot() {
+  const root = await mkdtemp(join(tmpdir(), 'velaros-release-candidates-'))
+  cleanupRoots.push(root)
+  return root
+}
+
+async function writeFileWithParents(path, content) {
+  await mkdir(join(path, '..'), { recursive: true })
+  await writeFile(path, content)
+}
+
+async function writePluginCatalog(root) {
+  const files = [
+    ['codegraph-darwin-arm64-1.2.3.tar.gz', 'darwin'],
+    ['codegraph-win32-x64-1.2.3.tar.gz', 'windows'],
+  ]
+  const platforms = {}
+  for (const [file, content] of files) {
+    await writeFile(join(root, file), content)
+    const platformKey = file.includes('darwin') ? 'darwin-arm64' : 'win32-x64'
+    platforms[platformKey] = {
+      file,
+      sha256: createHash('sha256').update(content).digest('hex'),
+      size: Buffer.byteLength(content),
+    }
+  }
+  await writeFile(
+    join(root, 'manifest.json'),
+    JSON.stringify({ plugins: { codegraph: { version: '1.2.3', platforms } } })
+  )
+}
+
+class FakeGitHubClient {
+  constructor() {
+    this.release = null
+    this.assets = []
+    this.uploads = []
+    this.nextAssetId = 100
+  }
+
+  async getReleaseByTag() {
+    return this.release
+  }
+
+  async createCandidateRelease() {
+    this.release = { id: 7, draft: false, prerelease: true }
+    return this.release
+  }
+
+  async listReleaseAssets() {
+    return this.assets
+  }
+
+  async remoteAssetSha256(asset) {
+    return asset.sha256
+  }
+
+  async uploadAsset(_releaseId, artifact) {
+    const asset = {
+      id: this.nextAssetId,
+      name: artifact.fileName,
+      size: artifact.sizeBytes,
+      sha256: artifact.sha256,
+    }
+    this.nextAssetId += 1
+    this.assets.push(asset)
+    this.uploads.push(asset.name)
+    return asset
+  }
+}
+
+describe('release candidate publisher', () => {
+  test('classifies every software distribution asset and ignores builder diagnostics', async () => {
+    const root = await temporaryRoot()
+    const installers = join(root, 'installers')
+    await writeFileWithParents(
+      join(installers, 'velaros-installer-darwin-arm64', 'VelarOS-0.1.0.dmg'),
+      'dmg'
+    )
+    await writeFileWithParents(
+      join(installers, 'velaros-installer-darwin-arm64', 'VelarOS-0.1.0-mac.zip'),
+      'zip'
+    )
+    await writeFileWithParents(
+      join(installers, 'velaros-installer-darwin-arm64', 'latest-mac.yml'),
+      'metadata'
+    )
+    await writeFileWithParents(
+      join(installers, 'velaros-installer-darwin-arm64', 'builder-debug.yml'),
+      'diagnostic'
+    )
+    await writeFileWithParents(
+      join(installers, 'velaros-installer-darwin-arm64', 'VelarOS-0.1.0-mac.zip.blockmap'),
+      'blockmap'
+    )
+
+    const plan = await buildSoftwarePlan({
+      installersDirectory: installers,
+      version: '0.1.0',
+      channel: 'stable',
+    })
+
+    assert.deepEqual(
+      plan.artifacts.map(({ artifactRole, format }) => [artifactRole, format]).sort(),
+      [
+        ['installer', 'dmg'],
+        ['update-metadata', 'blockmap'],
+        ['update-metadata', 'yml'],
+        ['update-package', 'zip'],
+      ]
+    )
+    assert.ok(plan.artifacts.every((artifact) => artifact.fileName.includes('0.1.0')))
+    assert.ok(plan.artifacts.every((artifact) => artifact.signatureStatus === 'unsigned'))
+
+    const verifiedMetadata = Object.fromEntries(
+      plan.artifacts
+        .filter((artifact) => artifact.artifactRole === 'update-metadata')
+        .map((artifact) => [
+          artifact.fileName,
+          { sha256: artifact.sha256, signatureStatus: 'verified' },
+        ])
+    )
+    applyAttestations([plan], { schemaVersion: 1, artifacts: verifiedMetadata })
+    assert.ok(
+      plan.artifacts
+        .filter((artifact) => artifact.artifactRole === 'update-metadata')
+        .every((artifact) => artifact.signatureStatus === 'verified')
+    )
+  })
+
+  test('keeps every plugin version independent and verifies its manifest hash', async () => {
+    const root = await temporaryRoot()
+    await writePluginCatalog(root)
+
+    const [plan] = await buildPluginPlans({ pluginsDirectory: root, channel: 'beta' })
+
+    assert.equal(plan.tag, 'plugin-codegraph-v1.2.3')
+    assert.equal(plan.channel, 'beta')
+    assert.deepEqual(
+      plan.artifacts.map(({ artifactRole, format }) => [artifactRole, format]),
+      [
+        ['plugin-package', 'tar.gz'],
+        ['plugin-package', 'tar.gz'],
+      ]
+    )
+  })
+
+  test('uploads manifest last, then gives an entirely skipped rerun one source commit', async () => {
+    const root = await temporaryRoot()
+    const installers = join(root, 'installers')
+    const manifests = join(root, 'manifests')
+    const dmgPath = join(installers, 'velaros-installer-darwin-arm64', 'VelarOS-2.0.0.dmg')
+    await writeFileWithParents(dmgPath, 'candidate')
+    const plan = await buildSoftwarePlan({
+      installersDirectory: installers,
+      version: '2.0.0',
+      channel: 'canary',
+    })
+    const client = new FakeGitHubClient()
+
+    const first = await publishPlan({
+      plan,
+      client,
+      manifestDirectory: manifests,
+      dryRun: false,
+      sourceRepository: 'Error-Zhang/VelarOS-Desktop',
+      sourceCommit: 'abc1234',
+    })
+    assert.match(client.uploads.at(-1), /^candidate-desktop-v2\.0\.0-canary\.json$/u)
+    const firstUploadCount = client.uploads.length
+    const firstCatalog = buildCloudImportCatalog([first], 'abc1234')
+    assert.equal(firstCatalog.artifacts[0].sourceCommit, 'abc1234')
+
+    const second = await publishPlan({
+      plan,
+      client,
+      manifestDirectory: manifests,
+      dryRun: false,
+      sourceRepository: 'Error-Zhang/VelarOS-Desktop',
+      sourceCommit: 'abc1234',
+    })
+    assert.equal(client.uploads.length, firstUploadCount)
+    assert.ok(second.assets.every((asset) => !asset.uploaded))
+
+    const catalog = buildCloudImportCatalog([second], 'abc1234')
+    assert.deepEqual(catalog, {
+      schemaVersion: 1,
+      artifacts: [
+        {
+          kind: 'software',
+          version: '2.0.0',
+          channel: 'canary',
+          platform: 'darwin',
+          arch: 'arm64',
+          assetId: String(first.assets[0].assetId),
+          fileName: 'VelarOS-2.0.0.dmg',
+          sha256: plan.artifacts[0].sha256,
+          sizeBytes: 9,
+          signatureStatus: 'unsigned',
+          artifactRole: 'installer',
+          format: 'dmg',
+          githubTag: 'desktop-v2.0.0',
+          sourceCommit: 'abc1234',
+        },
+      ],
+    })
+  })
+
+  test('reuses unchanged binaries across canary and stable without allowing arbitrary extras', async () => {
+    const root = await temporaryRoot()
+    const installers = join(root, 'installers')
+    const manifests = join(root, 'manifests')
+    await writeFileWithParents(
+      join(installers, 'velaros-installer-linux-x64', 'VelarOS-2.1.0.AppImage'),
+      'same-binary'
+    )
+    const client = new FakeGitHubClient()
+    const canaryPlan = await buildSoftwarePlan({
+      installersDirectory: installers,
+      version: '2.1.0',
+      channel: 'canary',
+    })
+    await publishPlan({
+      plan: canaryPlan,
+      client,
+      manifestDirectory: manifests,
+      dryRun: false,
+      sourceRepository: '',
+      sourceCommit: 'abc1234',
+    })
+    const afterCanary = client.uploads.length
+
+    const stablePlan = await buildSoftwarePlan({
+      installersDirectory: installers,
+      version: '2.1.0',
+      channel: 'stable',
+    })
+    await publishPlan({
+      plan: stablePlan,
+      client,
+      manifestDirectory: manifests,
+      dryRun: false,
+      sourceRepository: '',
+      sourceCommit: 'def5678',
+    })
+
+    assert.equal(client.uploads.length, afterCanary + 1)
+    assert.equal(client.uploads.at(-1), 'candidate-desktop-v2.1.0-stable.json')
+    assert.ok(client.assets.some((asset) => asset.name === 'candidate-desktop-v2.1.0-canary.json'))
+
+    client.assets.push({ id: 999, name: 'unmanaged-extra.txt', size: 1, sha256: '0'.repeat(64) })
+    const betaPlan = await buildSoftwarePlan({
+      installersDirectory: installers,
+      version: '2.1.0',
+      channel: 'beta',
+    })
+    await assert.rejects(
+      publishPlan({
+        plan: betaPlan,
+        client,
+        manifestDirectory: manifests,
+        dryRun: false,
+        sourceRepository: '',
+        sourceCommit: 'def5678',
+      }),
+      /当前版本计划之外的资产/u
+    )
+  })
+
+  test('gives partially skipped plugin assets the same current source commit', async () => {
+    const root = await temporaryRoot()
+    const plugins = join(root, 'plugins')
+    const manifests = join(root, 'manifests')
+    await mkdir(plugins, { recursive: true })
+    await writePluginCatalog(plugins)
+    const client = new FakeGitHubClient()
+    const [canaryPlan] = await buildPluginPlans({ pluginsDirectory: plugins, channel: 'canary' })
+    const first = await publishPlan({
+      plan: canaryPlan,
+      client,
+      manifestDirectory: manifests,
+      dryRun: false,
+      sourceRepository: '',
+      sourceCommit: 'abc1234',
+    })
+    assert.ok(
+      buildCloudImportCatalog([first], 'abc1234').artifacts.every(
+        (artifact) => artifact.sourceCommit === 'abc1234'
+      )
+    )
+
+    const missingAssetName = canaryPlan.artifacts[0].fileName
+    client.assets = client.assets.filter((asset) => asset.name !== missingAssetName)
+    const [stablePlan] = await buildPluginPlans({ pluginsDirectory: plugins, channel: 'stable' })
+    const partiallyReused = await publishPlan({
+      plan: stablePlan,
+      client,
+      manifestDirectory: manifests,
+      dryRun: false,
+      sourceRepository: '',
+      sourceCommit: 'def5678',
+    })
+    assert.ok(partiallyReused.assets.some((asset) => asset.uploaded))
+    assert.ok(partiallyReused.assets.some((asset) => !asset.uploaded))
+    assert.ok(
+      buildCloudImportCatalog([partiallyReused], 'def5678').artifacts.every(
+        (artifact) => artifact.sourceCommit === 'def5678'
+      )
+    )
+  })
+
+  test('rejects changed bytes under an existing version', async () => {
+    const root = await temporaryRoot()
+    const installers = join(root, 'installers')
+    const manifests = join(root, 'manifests')
+    const dmgPath = join(installers, 'velaros-installer-darwin-arm64', 'VelarOS-3.0.0.dmg')
+    await writeFileWithParents(dmgPath, 'first')
+    const client = new FakeGitHubClient()
+    const firstPlan = await buildSoftwarePlan({
+      installersDirectory: installers,
+      version: '3.0.0',
+      channel: 'stable',
+    })
+    await publishPlan({
+      plan: firstPlan,
+      client,
+      manifestDirectory: manifests,
+      dryRun: false,
+      sourceRepository: '',
+      sourceCommit: '',
+    })
+
+    await writeFile(dmgPath, 'other')
+    const changedPlan = await buildSoftwarePlan({
+      installersDirectory: installers,
+      version: '3.0.0',
+      channel: 'stable',
+    })
+    await assert.rejects(
+      publishPlan({
+        plan: changedPlan,
+        client,
+        manifestDirectory: manifests,
+        dryRun: false,
+        sourceRepository: '',
+        sourceCommit: '',
+      }),
+      /同版本禁止覆盖，请先提升版本号/u
+    )
+  })
+
+  test('candidate manifest stays deterministic and excludes source commit', async () => {
+    const root = await temporaryRoot()
+    const installers = join(root, 'installers')
+    const manifests = join(root, 'manifests')
+    await writeFileWithParents(
+      join(installers, 'velaros-installer-linux-x64', 'VelarOS-4.0.0.AppImage'),
+      'linux'
+    )
+    const plan = await buildSoftwarePlan({
+      installersDirectory: installers,
+      version: '4.0.0',
+      channel: 'stable',
+    })
+    const client = new FakeGitHubClient()
+    await publishPlan({
+      plan,
+      client,
+      manifestDirectory: manifests,
+      dryRun: false,
+      sourceRepository: 'one',
+      sourceCommit: 'first',
+    })
+    const manifest = JSON.parse(
+      await readFile(join(manifests, 'candidate-desktop-v4.0.0-stable.json'), 'utf8')
+    )
+    assert.equal('sourceCommit' in manifest, false)
+    assert.equal(manifest.state, 'candidate')
+  })
+
+  test('accepts only hash-bound, format-appropriate signing attestations', async () => {
+    const root = await temporaryRoot()
+    const installers = join(root, 'installers')
+    await writeFileWithParents(
+      join(installers, 'velaros-installer-darwin-arm64', 'VelarOS-5.0.0.dmg'),
+      'signed-candidate'
+    )
+    const plan = await buildSoftwarePlan({
+      installersDirectory: installers,
+      version: '5.0.0',
+      channel: 'stable',
+    })
+    const [artifact] = plan.artifacts
+
+    applyAttestations([plan], {
+      schemaVersion: 1,
+      artifacts: {
+        [artifact.fileName]: {
+          sha256: artifact.sha256,
+          signatureStatus: 'notarized',
+        },
+      },
+    })
+    assert.equal(artifact.signatureStatus, 'notarized')
+
+    assert.throws(
+      () =>
+        applyAttestations([plan], {
+          schemaVersion: 1,
+          artifacts: {
+            [artifact.fileName]: {
+              sha256: '0'.repeat(64),
+              signatureStatus: 'notarized',
+            },
+          },
+        }),
+      /sha256 与当前文件不一致/u
+    )
+  })
+
+  test('rejects unsafe repository names and invalid Cloud source commits', () => {
+    assert.throws(
+      () => parseArguments(['--repository', 'owner/repo?token=leak']),
+      /owner\/repository/u
+    )
+    assert.equal(validateSourceCommit('abcdef0'), 'abcdef0')
+    assert.throws(() => validateSourceCommit('abc123'), /7–64 位十六进制/u)
+    assert.throws(() => validateSourceCommit('not-a-git-sha'), /7–64 位十六进制/u)
+    assert.equal(isTrustedGitHubAssetHost('release-assets.githubusercontent.com'), true)
+    assert.equal(isTrustedGitHubAssetHost('github.com.evil.example'), false)
+    assert.equal(isTrustedGitHubAssetHost('evilgithubusercontent.com'), false)
+  })
+
+  test('signs canonical catalog with Ed25519 and detects tampering', () => {
+    const { privateKey, publicKey } = generateKeyPairSync('ed25519')
+    const artifact = {
+      kind: 'software',
+      version: '6.0.0',
+      platform: 'darwin',
+      arch: 'arm64',
+      fileName: 'VelarOS-6.0.0.dmg',
+      sha256: 'a'.repeat(64),
+      sizeBytes: 10,
+      signatureStatus: 'notarized',
+      artifactRole: 'installer',
+      format: 'dmg',
+    }
+    const result = {
+      plan: { channel: 'stable', tag: 'desktop-v6.0.0' },
+      assets: [{ artifact, assetId: '600', uploaded: true }],
+    }
+    const catalog = buildCloudImportCatalog([result], 'abcdef0', {
+      privateKeyBase64: privateKey.export({ format: 'der', type: 'pkcs8' }).toString('base64'),
+      keyId: 'release-2026-01',
+    })
+
+    assert.equal(catalog.attestation.algorithm, 'ed25519')
+    assert.equal(catalog.attestation.keyId, 'release-2026-01')
+    const signedPayload = {
+      schemaVersion: catalog.schemaVersion,
+      artifacts: catalog.artifacts,
+    }
+    assert.equal(
+      verifyBytes(
+        null,
+        Buffer.from(canonicalJson(signedPayload)),
+        publicKey,
+        Buffer.from(catalog.attestation.signature, 'base64url')
+      ),
+      true
+    )
+
+    const tampered = structuredClone(signedPayload)
+    tampered.artifacts[0].sizeBytes += 1
+    assert.equal(
+      verifyBytes(
+        null,
+        Buffer.from(canonicalJson(tampered)),
+        publicKey,
+        Buffer.from(catalog.attestation.signature, 'base64url')
+      ),
+      false
+    )
+  })
+
+  test('rejects trusted artifact statuses without a catalog signing key', () => {
+    const trustedResult = {
+      plan: { channel: 'stable', tag: 'desktop-v7.0.0' },
+      assets: [
+        {
+          artifact: {
+            kind: 'software',
+            version: '7.0.0',
+            platform: 'win32',
+            arch: 'x64',
+            fileName: 'VelarOS-7.0.0.exe',
+            sha256: 'b'.repeat(64),
+            sizeBytes: 11,
+            signatureStatus: 'signed',
+            artifactRole: 'installer',
+            format: 'exe',
+          },
+          assetId: '700',
+          uploaded: true,
+        },
+      ],
+    }
+    assert.throws(
+      () => buildCloudImportCatalog([trustedResult], 'abcdef0'),
+      /必须配置 Release catalog Ed25519 key/u
+    )
+
+    trustedResult.assets[0].artifact.signatureStatus = 'unsigned'
+    const unsignedCatalog = buildCloudImportCatalog([trustedResult], 'abcdef0')
+    assert.equal('attestation' in unsignedCatalog, false)
+  })
+})

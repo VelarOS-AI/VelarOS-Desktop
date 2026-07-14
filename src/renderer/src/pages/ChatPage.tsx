@@ -1,0 +1,393 @@
+/**
+ * 聊天路由入口：组合聊天页表面钩子和三块展示表面。
+ *
+ * 阅读流向：先看聊天页表面钩子，再看分组字段：
+ * 浏览器、组合器、会话区、会话、执行和调试。
+ */
+import { lazy, type ReactElement, Suspense, useEffect, useState } from 'react'
+
+import type {
+  AgentDeveloperContext,
+  AgentSurfaceId,
+} from '@velaros/core/types'
+
+import { ChatWindow } from '@components/chat/ChatWindow'
+import type { ChatInputSkillOption } from '@components/chat/composer/chatInputTypes'
+import { useMemoizedFn } from '@hooks/generic'
+import { findWorkspaceRootForPath } from '@utils/workspace/workspacePath.utils'
+import { useChatPageSurface } from '@/features/chat/hooks/useChatPageSurface'
+import { ChatCommandConsoleEntryPoint } from '@/features/chat/surfaces/ChatCommandConsoleEntryPoint'
+import { ChatDebugSplitSurface } from '@/features/chat/surfaces/ChatDebugSplitSurface'
+import { ChatSessionPaneSurface } from '@/features/chat/surfaces/ChatSessionPaneSurface'
+import type { ChatWorkspaceStageSkillPreview } from '@/features/chat/surfaces/ChatWorkspaceStageChrome'
+import {
+  type ChatWorkspaceStageFileActions,
+  EmptyChatWorkspaceStageFileActions,
+} from '@/features/chat/surfaces/chatWorkspaceStageFileActions'
+import { rendererIpc } from '@/ipc'
+
+const LazyChatDebugPaneSurface = lazy(async () =>
+  import('@/features/chat/surfaces/ChatDebugPaneSurface').then((module) => ({
+    default: module.ChatDebugPaneSurface,
+  }))
+)
+// PERF GUARD: browser controller 必须留在条件 lazy 边界内。静态导入该入口会让所有普通
+// Chat 会话加载 useBrowserPageStage、browser actions 和 webview 控件。
+const LazyChatBrowserStageEntryPoint = lazy(async () =>
+  import('@/features/chat/surfaces/ChatBrowserStageEntryPoint').then((module) => ({
+    default: module.ChatBrowserStageEntryPoint,
+  }))
+)
+const LazyChatWorkspaceStageChrome = lazy(async () =>
+  import('@/features/chat/surfaces/ChatWorkspaceStageChrome').then((module) => ({
+    default: module.ChatWorkspaceStageChrome,
+  }))
+)
+const log = Log.tag('chat-page')
+
+interface ChatPageProps {
+  conversationRefreshKey: number
+  browserStartPageActive?: boolean
+  agentSurfaceId?: LooseOptional<AgentSurfaceId>
+  developerContext?: LooseOptional<AgentDeveloperContext>
+  composerPlaceholder?: string
+  onOpenSettingsLocation?: (tab: 'system' | 'model' | 'tools', focus: 'provider') => void
+  onBrowserLayoutActiveChange?: (active: boolean) => void
+  onCloseBrowserStartPage?: () => void
+  onOpenBrowserStartPage?: () => void
+  debugOpen?: boolean
+  onDebugOpenChange?: (open: boolean) => void
+}
+
+function ChatPage({
+  conversationRefreshKey,
+  browserStartPageActive = false,
+  agentSurfaceId = null,
+  developerContext = null,
+  composerPlaceholder,
+  onOpenSettingsLocation,
+  onBrowserLayoutActiveChange,
+  onCloseBrowserStartPage,
+  onOpenBrowserStartPage,
+  debugOpen = false,
+  onDebugOpenChange,
+}: ChatPageProps): ReactElement {
+  const [requestedSkillPreview, setRequestedSkillPreview] =
+    useState<Nullable<ChatWorkspaceStageSkillPreview>>(null)
+  const openSkillDetailInStage = useMemoizedFn(
+    async (skill: ChatInputSkillOption): Promise<void> => {
+      try {
+        const result = await rendererIpc.settings.readSkill({ id: skill.id })
+        if (!result.ok) {
+          log.debug('读取 skill 内容失败，跳过工作区侧栏预览', {
+            error: result.error,
+            skillId: skill.id,
+          })
+          return
+        }
+
+        setRequestedSkillPreview({
+          id: skill.id,
+          label: skill.label,
+          description: skill.description,
+          content: result.data,
+        })
+      } catch (error) {
+        log.debug('读取 skill 内容异常，跳过工作区侧栏预览', {
+          error,
+          skillId: skill.id,
+        })
+      }
+    }
+  )
+  const { browser, composer, conversation, session, workspace, execution, debug } =
+    useChatPageSurface({
+      onOpenSettingsLocation,
+      onBrowserLayoutActiveChange,
+      browserStartPageActive,
+      debugOpen,
+      onDebugOpenChange,
+      agentSurfaceId,
+      developerContext,
+      composerPlaceholder,
+      onOpenSkillDetail: openSkillDetailInStage,
+    })
+  const {
+    context: browserContext,
+    chrome: chromeState,
+    enterBrowserSite,
+    leaveBrowserSite,
+    persistedWorkspace,
+  } = browser
+  const isBrowserLayoutActive = !!browserContext || browserStartPageActive
+  useEffect(() => {
+    if (browserStartPageActive && browserContext) {
+      onCloseBrowserStartPage?.()
+    }
+  }, [browserContext, browserStartPageActive, onCloseBrowserStartPage])
+  const lastBrowserElementSelection = toNullable(
+    composer.control.input.features?.browserElementSelections?.last
+  )
+  const handleDryRunRecipe = useMemoizedFn((relativePath: string): void => {
+    composer.control.input.input.onValueChange(
+      `请对 ${relativePath} 执行 browser_run_recipe_skeleton，dryRun=true 预检。`
+    )
+  })
+  const handleBrowserWorkspaceExited = useMemoizedFn((): void => {
+    workspace.clearActiveSessionSelection()
+  })
+
+  const chatPaneVariant = isBrowserLayoutActive ? 'side' : 'default'
+  const [requestedWorkspacePath, setRequestedWorkspacePath] = useState<Nullable<string>>(null)
+  const [requestedWorkspaceRootPath, setRequestedWorkspaceRootPath] =
+    useState<Nullable<string>>(null)
+  const [requestedSystemWorkspacePath, setRequestedSystemWorkspacePath] =
+    useState<Nullable<string>>(null)
+  const [requestedBrowserWorkspacePath, setRequestedBrowserWorkspacePath] =
+    useState<Nullable<string>>(null)
+  const [selectedWorkerThreadId, setSelectedWorkerThreadId] = useState<Nullable<string>>(null)
+  const [workerThreadOpenRequestKey, setWorkerThreadOpenRequestKey] = useState(0)
+  useEffect(() => {
+    setRequestedWorkspacePath(null)
+    setRequestedWorkspaceRootPath(null)
+    setRequestedSystemWorkspacePath(null)
+    setRequestedBrowserWorkspacePath(null)
+    setSelectedWorkerThreadId(null)
+    setWorkerThreadOpenRequestKey(0)
+    setRequestedSkillPreview(null)
+  }, [session.id])
+  const canOpenWorkspacePathInStage = useMemoizedFn(
+    async (path: string, projectRootPath: Nullable<string>): Promise<boolean> => {
+      const normalizedPath = path.trim()
+      if (!normalizedPath) return false
+
+      try {
+        if (projectRootPath)
+          return (
+            await rendererIpc.workbench.readWorkbenchFile({
+              projectRoot: projectRootPath,
+              path: normalizedPath,
+              maxChars: 1,
+            })
+          ).ok
+
+        if (!workspace.isSystemWorkspaceActive) return false
+
+        return (
+          await rendererIpc.chat.readLocalAttachmentFile({
+            sessionId: session.id,
+            path: normalizedPath,
+          })
+        ).ok
+      } catch (error) {
+        log.debug('聊天文件链接预读失败，跳过工作区侧栏打开', {
+          error,
+          path: normalizedPath,
+          projectRootPath,
+        })
+        return false
+      }
+    }
+  )
+  const openWorkspacePathInStage = useMemoizedFn(async (path: string): Promise<boolean> => {
+    const normalizedPath = path.trim()
+    if (!normalizedPath) return false
+
+    // Browser 空间的文件链接只能交给当前站点私有 workspace 解析。即使校验失败也不回退
+    // system/project opener，避免浏览器 Agent 通过链接跨越空间隔离。
+    if (browserContext) {
+      try {
+        const preview = await rendererIpc.browser.readBrowserWorkspaceFile(session.id, {
+          path: normalizedPath,
+          maxChars: 1,
+        })
+        if (!preview.ok) return false
+
+        setRequestedBrowserWorkspacePath(normalizedPath)
+        return true
+      } catch (error) {
+        log.debug('浏览器工作区文件链接预读失败', {
+          error,
+          path: normalizedPath,
+        })
+        return false
+      }
+    }
+
+    const projectRoot = findWorkspaceRootForPath(normalizedPath, workspace.projectRoots)
+    const canOpenPath = await canOpenWorkspacePathInStage(
+      normalizedPath,
+      toNullable(projectRoot?.path)
+    )
+    if (!canOpenPath) return false
+
+    if (!projectRoot) {
+      if (workspace.isSystemWorkspaceActive) {
+        setRequestedSystemWorkspacePath(normalizedPath)
+        return true
+      }
+
+      return false
+    }
+
+    setRequestedWorkspacePath(normalizedPath)
+    setRequestedWorkspaceRootPath(projectRoot.path)
+    workspace.selectOrCreateProjectWorkspaceContext(projectRoot.path)
+    if (workspace.activeProjectRootPath !== projectRoot.path) {
+      await workspace.setActiveProjectRootPath(projectRoot.path)
+    }
+
+    return true
+  })
+  const openWorkerThreadInStage = useMemoizedFn((threadId: string): void => {
+    setSelectedWorkerThreadId(threadId)
+    setWorkerThreadOpenRequestKey((current) => current + 1)
+  })
+  const activeRequestedWorkspacePath =
+    requestedWorkspaceRootPath === workspace.activeProjectRootPath ? requestedWorkspacePath : null
+  const clearRequestedWorkspacePath = useMemoizedFn((): void => {
+    setRequestedWorkspacePath(null)
+    setRequestedWorkspaceRootPath(null)
+  })
+  const clearRequestedSystemWorkspacePath = useMemoizedFn((): void => {
+    setRequestedSystemWorkspacePath(null)
+  })
+  const clearRequestedBrowserWorkspacePath = useMemoizedFn((): void => {
+    setRequestedBrowserWorkspacePath(null)
+  })
+  const scopedConversationRefreshKey = [
+    conversationRefreshKey,
+    conversation.conversationState.activeMemberSessionId,
+  ].join(':workspace:')
+  const renderChatPane = (
+    workspaceStageActions: ChatWorkspaceStageFileActions = EmptyChatWorkspaceStageFileActions
+  ): ReactElement => (
+    <ChatSessionPaneSurface
+      capabilities={{ composer, execution }}
+      composerControl={composer.control}
+      composerDensity={chromeState.browserChatPopoutOpen ? 'compact' : 'default'}
+      conversation={conversation.conversationState}
+      conversationRefreshKey={scopedConversationRefreshKey}
+      isLanding={conversation.isLanding}
+      scrollRef={conversation.scrollRef}
+      sessionId={session.id}
+      workspaceVersion={session.workspaceVersion}
+      landingWorkspaceControl={{
+        browserStartPageActive,
+        onCloseBrowserStartPage,
+        onOpenBrowserStartPage,
+      }}
+      showLandingWorkspaceControl={false}
+      variant={chatPaneVariant}
+      onOpenBrowserLink={enterBrowserSite}
+      onOpenFileChange={workspaceStageActions.onOpenFileChange}
+      selectedWorkerThreadId={selectedWorkerThreadId}
+      onOpenWorkerThread={openWorkerThreadInStage}
+      onOpenWorkspacePath={openWorkspacePathInStage}
+      onReviewFileChanges={workspaceStageActions.onReviewFileChanges}
+    />
+  )
+  const chatPane = renderChatPane()
+  const workspaceChromeChatPane = isBrowserLayoutActive ? (
+    chatPane
+  ) : (
+    <Suspense fallback={chatPane}>
+      <LazyChatWorkspaceStageChrome
+        debugOpen={debug.open}
+        isSystemWorkspaceActive={workspace.isSystemWorkspaceActive}
+        messages={conversation.conversationState.messages}
+        requestedWorkspacePath={activeRequestedWorkspacePath}
+        requestedSystemWorkspacePath={requestedSystemWorkspacePath}
+        requestedSkillPreview={requestedSkillPreview}
+        sessionId={session.id}
+        selectedWorkerThreadId={selectedWorkerThreadId}
+        workerThreadOpenRequestKey={workerThreadOpenRequestKey}
+        workerThreads={conversation.conversationState.workerThreads}
+        workspaceRoots={workspace.projectRoots}
+        workspaceRootPath={workspace.activeProjectRootPath}
+        onDebugOpenChange={debug.onOpenChange}
+        onOpenBrowserLink={enterBrowserSite}
+        onSelectedWorkerThreadIdChange={setSelectedWorkerThreadId}
+        onRequestedSystemWorkspacePathConsumed={clearRequestedSystemWorkspacePath}
+        onRequestedWorkspacePathConsumed={clearRequestedWorkspacePath}
+      >
+        {(workspaceStageActions) => renderChatPane(workspaceStageActions)}
+      </LazyChatWorkspaceStageChrome>
+    </Suspense>
+  )
+  const [debugPanelWidthExpanded, setDebugPanelWidthExpanded] = useState(false)
+  const debugPane = optionalWhenLazy(debug.open, () => (
+    <Suspense fallback={null}>
+      <LazyChatDebugPaneSurface
+        sessionId={session.id}
+        workspaceRoot={session.rootPath}
+        open={debug.open}
+        onOpenChange={debug.onOpenChange}
+        onWidthExpandedChange={setDebugPanelWidthExpanded}
+        turnContexts={session.turnContexts}
+        trace={session.trace}
+        workerThreads={session.workerThreads}
+        executionGraph={session.executionGraph}
+        runtime={session.runtime}
+        isStreaming={session.isStreaming}
+        goalMode={session.goalMode}
+        lastContextUsageEstimate={session.runtime.lastContextUsageEstimate}
+        contextView={session.contextView}
+        contextViews={session.contextViewStore.views}
+        onRestoreContextView={execution.restoreContextView}
+      />
+    </Suspense>
+  ))
+
+  return (
+    <>
+      <ChatCommandConsoleEntryPoint
+        activeProjectRootPath={workspace.activeProjectRootPath}
+        messages={conversation.conversationState.messages}
+        sessionId={session.id}
+        sessionRootPath={session.rootPath}
+      />
+      {isBrowserLayoutActive ? (
+        <Suspense fallback={<ChatWindow mainPane={workspaceChromeChatPane} />}>
+          <LazyChatBrowserStageEntryPoint
+            browserContext={browserContext}
+            enterBrowserSite={enterBrowserSite}
+            leaveBrowserSite={leaveBrowserSite}
+            persistedBrowserNavigationHistory={persistedWorkspace.browserNavigationHistory}
+            persistedBrowserNavigationHistoryIndex={
+              persistedWorkspace.browserNavigationHistoryIndex
+            }
+            persistedBrowserSiteUrls={persistedWorkspace.browserSiteUrls}
+            forceBrowserLayoutActive={browserStartPageActive}
+            browserElementSelection={lastBrowserElementSelection}
+            chatPane={workspaceChromeChatPane}
+            chromeState={chromeState}
+            debugOpen={debug.open}
+            debugPane={debugPane}
+            debugSidePaneExpanded={debugPanelWidthExpanded}
+            isWorkspaceMutating={execution.isWorkspaceMutating}
+            sessionId={session.id}
+            onBrowserElementPicked={composer.addBrowserElementSelection}
+            onBrowserStartPageClose={onCloseBrowserStartPage}
+            onBrowserWorkspaceExited={handleBrowserWorkspaceExited}
+            onDryRunRecipe={handleDryRunRecipe}
+            onDebugOpenChange={debug.onOpenChange}
+            onOpenBrowserHome={onOpenBrowserStartPage}
+            requestedBrowserWorkspacePath={requestedBrowserWorkspacePath}
+            onRequestedBrowserWorkspacePathConsumed={clearRequestedBrowserWorkspacePath}
+          />
+        </Suspense>
+      ) : debugPane ? (
+        <ChatDebugSplitSurface
+          mainPane={workspaceChromeChatPane}
+          debugPane={debugPane}
+          debugSidePaneExpanded={debugPanelWidthExpanded}
+        />
+      ) : (
+        <ChatWindow mainPane={workspaceChromeChatPane} />
+      )}
+    </>
+  )
+}
+
+export default ChatPage

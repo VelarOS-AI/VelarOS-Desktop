@@ -1,0 +1,40 @@
+import { OverlayExample } from '@/features/componentLibrary/examples/OverlayExamples'
+
+import { componentLibraryRegistrySections } from '../../componentLibraryRegistrySections'
+import { defineComponentLibraryEntry } from '../../componentLibraryRegistryTypes'
+
+export default defineComponentLibraryEntry({
+  ...componentLibraryRegistrySections.overlays,
+  entryOrder: 0,
+  entry: {
+    id: 'overlays',
+    name: 'Dialog / SettingsPanelDialog / Popover / Tooltip / CascadingMenu / ImagePreviewDialog',
+    layer: 'UI',
+    status: 'ready',
+    domain: 'Overlay',
+    source: '@velaros/ui/primitives/overlays',
+    usage:
+      'Use Dialog for generic blocking flows; SettingsPanelDialog for Velar settings-style panels (soft chroming, footer band). Popover/AnchoredPopover for contextual surfaces; Tooltip for hover hints; CascadingMenu for nested menus; ImagePreviewDialog for attachment review.',
+    avoid:
+      'Do not use overlays as page layout. Keep menus compact and avoid hidden side effects in examples.',
+    apiComponents: [
+      'DialogContent',
+      'SettingsPanelDialog',
+      'Popover',
+      'PopoverAnchor',
+      'PopoverContent',
+      'AnchoredPopover',
+      'TooltipContent',
+      'BubbleTooltip',
+      'CascadingMenu',
+      'ImagePreviewDialog',
+    ],
+    examples: [
+      {
+        id: 'overlay-fixture',
+        label: 'Fixture: overlay controls',
+        node: <OverlayExample />,
+      },
+    ],
+  },
+})

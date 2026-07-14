@@ -1,0 +1,262 @@
+.panel {
+  display: flex;
+  flex-direction: column;
+  width: min(390px, 40vw);
+  min-width: 300px;
+  max-height: 100%;
+  border-left: 1px solid var(--border-subtle);
+  background: var(--surface-elevated);
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.titleStack,
+.globalCopy,
+.itemTitleStack {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.titleRow,
+.headerActions,
+.itemTitleRow,
+.itemMetaRow,
+.itemActions {
+  display: flex;
+  align-items: center;
+}
+
+.titleRow {
+  gap: 8px;
+}
+
+.headerActions {
+  gap: 2px;
+}
+
+.hiddenInput {
+  display: none;
+}
+
+.panelMeta {
+  overflow: hidden;
+  max-width: 230px;
+  color: var(--text-secondary);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.globalRow,
+.editorEnabledRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.globalRow {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.globalHint {
+  color: var(--text-secondary);
+  font-size: 11px;
+}
+
+.tabs {
+  display: flex;
+  margin: 8px 12px 0;
+}
+
+.tabs :global(.velar-segmented-control-item) {
+  flex: 1 1 0;
+  min-width: 0;
+  font-size: 12px;
+}
+
+.tabCount {
+  opacity: 0.7;
+  font-size: 11px;
+}
+
+.body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+  padding: 8px 12px 12px;
+  overflow: auto;
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 9px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  background: var(--surface-muted);
+}
+
+.item[data-enabled='false'] {
+  opacity: 0.72;
+}
+
+.itemTopRow {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.itemTitleRow {
+  gap: 6px;
+  min-width: 0;
+}
+
+.itemName {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.itemDescription,
+.matchPattern {
+  overflow: hidden;
+  color: var(--text-secondary);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.versionBadge,
+.statusBadge,
+.originBadge,
+.riskBadge {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 3px;
+  min-height: 18px;
+  padding: 1px 5px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--surface-elevated) 82%, transparent);
+  color: var(--text-secondary);
+  font-size: 10px;
+  line-height: 1.2;
+}
+
+.itemMetaRow {
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.statusBadge[data-status='Injected'],
+.statusBadge[data-status='Ready'] {
+  background: color-mix(in srgb, var(--success-surface, #dcfce7) 76%, transparent);
+  color: var(--success-text, #166534);
+}
+
+.statusBadge[data-status='Error'],
+.riskBadge {
+  background: color-mix(in srgb, var(--danger-surface, #fee2e2) 76%, transparent);
+  color: var(--danger-text);
+}
+
+.scriptError,
+.error {
+  color: var(--danger-text);
+  font-size: 11px;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.itemActions {
+  justify-content: flex-end;
+  gap: 2px;
+}
+
+.emptyState {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 140px;
+  color: var(--text-secondary);
+  text-align: center;
+}
+
+.muted,
+.reloadHint {
+  color: var(--text-secondary);
+  font-size: 11px;
+}
+
+.reloadHint {
+  margin-top: auto;
+  padding-top: 8px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.editorFields {
+  min-width: 0;
+}
+
+.editorGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(160px, 0.5fr);
+  gap: 12px;
+}
+
+.sourceEditor {
+  min-height: 260px;
+  font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  font-size: 12px;
+  line-height: 1.55;
+  tab-size: 2;
+}
+
+.editorRisk {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 9px 10px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--warning-surface, #fef3c7) 78%, transparent);
+  color: var(--warning-text, #92400e);
+  font-size: 12px;
+}
+
+@media (max-width: 900px) {
+  .panel {
+    width: min(350px, 46vw);
+    min-width: 280px;
+  }
+
+  .editorGrid {
+    grid-template-columns: 1fr;
+  }
+}

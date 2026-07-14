@@ -1,0 +1,299 @@
+#!/usr/bin/env node
+// 用途：正式构建、ASAR、Electron Fuses、macOS 签名与公证的发布安全门禁。
+import { execFile } from 'node:child_process'
+import { createRequire } from 'node:module'
+import { readdir, readFile, stat } from 'node:fs/promises'
+import { basename, dirname, join, relative, resolve } from 'node:path'
+import { fileURLToPath, pathToFileURL } from 'node:url'
+import { promisify } from 'node:util'
+
+const execFileAsync = promisify(execFile)
+const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
+const forbiddenSourceExtension = /(?:\.map|\.tsx?|\.mts|\.cts|\.tsbuildinfo)$/iu
+const inspectableBundleExtension = /\.(?:[cm]?js|css)$/iu
+const trailingSourceMapDirective =
+  /(?:^|\n)\s*\/\/[#@]\s*sourceMappingURL\s*=[^\r\n]*(?:\r?\n)?$|\/\*[#@]\s*sourceMappingURL\s*=.*?\*\/\s*$/u
+const requiredFuseValues = new Map([
+  [0, 48], // RunAsNode: disabled
+  [1, 49], // EnableCookieEncryption: enabled
+  [2, 48], // EnableNodeOptionsEnvironmentVariable: disabled
+  [3, 48], // EnableNodeCliInspectArguments: disabled
+  [4, 49], // EnableEmbeddedAsarIntegrityValidation: enabled
+  [5, 49], // OnlyLoadAppFromAsar: enabled
+  [6, 49], // LoadBrowserProcessSpecificV8Snapshot: enabled
+  // Renderer 仍通过 loadFile(file://) 加载；迁移 app:// 后再把该 Fuse 关闭。
+  [7, 49], // GrantFileProtocolExtraPrivileges: enabled
+])
+
+async function pathExists(path) {
+  return stat(path).then(
+    () => true,
+    () => false
+  )
+}
+
+async function collectFiles(root, { ignore = () => false } = {}) {
+  const files = []
+  async function walk(directory) {
+    const entries = await readdir(directory, { withFileTypes: true })
+    for (const entry of entries) {
+      const path = join(directory, entry.name)
+      if (ignore(path, entry)) continue
+      if (entry.isDirectory()) await walk(path)
+      else if (entry.isFile()) files.push(path)
+    }
+  }
+  await walk(root)
+  return files.sort()
+}
+
+function failIfForbiddenSource(path, label) {
+  if (forbiddenSourceExtension.test(path)) {
+    throw new Error(`${label} 包含禁止发布的源码或 source map：${path}`)
+  }
+}
+
+async function assertNoSourceMapDirective(path, label) {
+  if (!inspectableBundleExtension.test(path)) return
+  const source = await readFile(path, 'utf8')
+  if (hasSourceMapDirective(source)) {
+    throw new Error(`${label} 包含 sourceMappingURL：${path}`)
+  }
+}
+
+function hasSourceMapDirective(source) {
+  // sourcemap 注释按规范位于文件尾；只检查尾部，避免把 TypeScript 编译器等依赖中
+  // 用于“生成该注释”的字符串模板误判成当前 bundle 自己启用了 map。
+  return trailingSourceMapDirective.test(source.slice(-8_192))
+}
+
+async function assertSafeFileTree(root, label, options = {}) {
+  const files = await collectFiles(root, options)
+  for (const path of files) {
+    failIfForbiddenSource(relative(root, path), label)
+    await assertNoSourceMapDirective(path, label)
+  }
+  return files
+}
+
+async function assertSafeUnpackedTree(root) {
+  const files = await collectFiles(root)
+  for (const path of files) {
+    const relativePath = relative(root, path)
+    failIfForbiddenSource(relativePath, 'app.asar.unpacked')
+    // electron-builder 的原生模块 smart-unpack 会连同 package.json 等非可执行数据
+    // 一起解包；这些数据允许保留，但任何 JS 代码仍必须留在受完整性校验的 ASAR 中。
+    if (/\.(?:[cm]?js)$/iu.test(relativePath)) {
+      throw new Error(`app.asar.unpacked 只能保留原生二进制/数据，不得解包代码：${path}`)
+    }
+  }
+  return files
+}
+
+async function verifyProductionBuild(root = repoRoot) {
+  const requiredRoots = [
+    join(root, 'out', 'main'),
+    join(root, 'out', 'preload'),
+    join(root, 'out', 'renderer'),
+  ]
+  let fileCount = 0
+  let byteCount = 0
+
+  for (const outputRoot of requiredRoots) {
+    if (!(await pathExists(outputRoot))) {
+      throw new Error(`生产构建目录不存在：${outputRoot}`)
+    }
+  }
+  for (const outputRoot of requiredRoots) {
+    const files = await assertSafeFileTree(outputRoot, `生产构建 ${relative(root, outputRoot)}`)
+    fileCount += files.length
+    for (const path of files) byteCount += (await stat(path)).size
+  }
+
+  const viteConfig = await readFile(join(root, 'electron.vite.config.ts'), 'utf8')
+  if (!viteConfig.includes("const isProduction = mode === 'production'")) {
+    throw new Error('electron.vite.config.ts 缺少明确的 production 模式门禁')
+  }
+  if ((viteConfig.match(/minify:\s*isProduction/gu) ?? []).length < 3) {
+    throw new Error('main/preload/renderer 必须全部启用生产压缩')
+  }
+  if (!/renderer:\s*\{[\s\S]*?sourcemap:\s*false/u.test(viteConfig)) {
+    throw new Error('renderer 必须显式设置 sourcemap: false')
+  }
+
+  const builderConfig = await readFile(join(root, 'electron-builder.yml'), 'utf8')
+  if (!/^asar:\s*\n\s+smartUnpack:\s+false\s*$/mu.test(builderConfig)) {
+    throw new Error('electron-builder.yml 必须关闭 smartUnpack，并由 asarUnpack 精确控制解包范围')
+  }
+  if (/identity:\s*['"]Developer ID Application:/u.test(builderConfig)) {
+    throw new Error('electron-builder 26 的 identity 不得包含 Developer ID Application: 前缀')
+  }
+  for (const requiredPolicy of [
+    'runAsNode: false',
+    'enableNodeOptionsEnvironmentVariable: false',
+    'enableNodeCliInspectArguments: false',
+    'enableEmbeddedAsarIntegrityValidation: true',
+    'onlyLoadAppFromAsar: true',
+  ]) {
+    if (!builderConfig.includes(requiredPolicy)) {
+      throw new Error(`electron-builder.yml 缺少发布安全策略：${requiredPolicy}`)
+    }
+  }
+
+  const windowManager = await readFile(join(root, 'src/main/bootstrap/WindowManager.ts'), 'utf8')
+  if (!windowManager.includes('devTools: is.dev')) {
+    throw new Error('生产 BrowserWindow 必须通过 devTools: is.dev 关闭调试能力')
+  }
+  const preferencesProvider = await readFile(
+    join(root, 'src/renderer/src/hooks/app/provider/AppConfigProvider.tsx'),
+    'utf8'
+  )
+  if (
+    !preferencesProvider.includes('debugFeaturesAvailable = import.meta.env.DEV') ||
+    !preferencesProvider.includes(
+      'debugFeaturesEnabled: debugFeaturesAvailable && rendererPreferences.debugFeaturesEnabled'
+    )
+  ) {
+    throw new Error('生产 renderer 必须把调试能力强制归一为关闭')
+  }
+  const systemSettings = await readFile(
+    join(root, 'src/renderer/src/components/settings/sections/SystemSettingsSection.tsx'),
+    'utf8'
+  )
+  if (!systemSettings.includes('{import.meta.env.DEV && (')) {
+    throw new Error('生产设置页必须隐藏调试能力开关')
+  }
+
+  console.log(
+    `release build security ok: ${fileCount} files, ${(byteCount / 1024 / 1024).toFixed(1)} MiB, no source maps`
+  )
+  return { fileCount, byteCount }
+}
+
+function resolveBuilderDependency(packageName) {
+  const rootRequire = createRequire(join(repoRoot, 'package.json'))
+  const electronBuilderRequire = createRequire(rootRequire.resolve('electron-builder/package.json'))
+  const appBuilderRequire = createRequire(
+    electronBuilderRequire.resolve('app-builder-lib/package.json')
+  )
+  return appBuilderRequire(packageName)
+}
+
+function walkAsarHeader(node, prefix = '', files = []) {
+  for (const [name, child] of Object.entries(node?.files ?? {})) {
+    const path = `${prefix}/${name}`
+    if (child.files) walkAsarHeader(child, path, files)
+    else files.push({ path, node: child })
+  }
+  return files
+}
+
+async function afterPack(context) {
+  const resourcesDirectory = context.packager.getResourcesDir(context.appOutDir)
+  const archivePath = join(resourcesDirectory, 'app.asar')
+  if (!(await pathExists(archivePath))) throw new Error(`缺少 app.asar：${archivePath}`)
+  for (const forbiddenFallback of ['app', 'default_app.asar']) {
+    if (await pathExists(join(resourcesDirectory, forbiddenFallback))) {
+      throw new Error(`发布包禁止存在可绕过 app.asar 的入口：${forbiddenFallback}`)
+    }
+  }
+
+  const asar = resolveBuilderDependency('@electron/asar')
+  const entries = asar.listPackage(archivePath)
+  for (const entry of entries) failIfForbiddenSource(entry, 'app.asar')
+
+  for (const entry of entries) {
+    if (!/^\/out\/(?:main|preload|renderer)\//u.test(entry)) continue
+    if (!inspectableBundleExtension.test(entry)) continue
+    const source = asar.extractFile(archivePath, entry.replace(/^\//u, '')).toString('utf8')
+    if (hasSourceMapDirective(source)) throw new Error(`app.asar 包含 sourceMappingURL：${entry}`)
+  }
+
+  const { header } = asar.getRawHeader(archivePath)
+  for (const entry of walkAsarHeader(header)) {
+    if (entry.node.unpacked) continue
+    const integrity = entry.node.integrity
+    if (
+      integrity?.algorithm !== 'SHA256' ||
+      typeof integrity.hash !== 'string' ||
+      !Array.isArray(integrity.blocks) ||
+      integrity.blocks.length === 0
+    ) {
+      throw new Error(`app.asar 文件缺少 SHA256 完整性元数据：${entry.path}`)
+    }
+  }
+
+  const unpackedRoot = `${archivePath}.unpacked`
+  if (await pathExists(unpackedRoot)) {
+    await assertSafeUnpackedTree(unpackedRoot)
+  }
+
+  await assertSafeFileTree(resourcesDirectory, '应用 resources', {
+    ignore: (path) =>
+      path === archivePath || path === unpackedRoot || path.startsWith(`${unpackedRoot}/`),
+  })
+  console.log(`afterPack security ok: ${basename(context.appOutDir)} (${entries.length} ASAR entries)`)
+}
+
+async function runCommand(executable, args) {
+  try {
+    const result = await execFileAsync(executable, args, { maxBuffer: 10 * 1024 * 1024 })
+    return `${result.stdout ?? ''}${result.stderr ?? ''}`.trim()
+  } catch (error) {
+    const detail = `${error?.stdout ?? ''}${error?.stderr ?? ''}${error?.message ?? ''}`.trim()
+    throw new Error(`${executable} ${args.join(' ')} 失败${detail ? `：${detail}` : ''}`)
+  }
+}
+
+async function afterSign(context) {
+  if (context.electronPlatformName !== 'darwin') return
+
+  const productFileName = context.packager.appInfo.productFilename
+  const appPath = join(context.appOutDir, `${productFileName}.app`)
+  const infoPlist = join(appPath, 'Contents', 'Info.plist')
+  const executableName = await runCommand('plutil', [
+    '-extract',
+    'CFBundleExecutable',
+    'raw',
+    '-o',
+    '-',
+    infoPlist,
+  ])
+  const executablePath = join(appPath, 'Contents', 'MacOS', executableName)
+
+  await runCommand('codesign', ['--verify', '--deep', '--strict', '--verbose=2', appPath])
+  const signature = await runCommand('codesign', ['-dv', '--verbose=4', appPath])
+  if (!signature.includes('Authority=Developer ID Application:')) {
+    throw new Error('macOS 正式包不是 Developer ID Application 签名')
+  }
+  if (!signature.includes('TeamIdentifier=BQLV66VD9C')) {
+    throw new Error('macOS 正式包签名 TeamIdentifier 不匹配 BQLV66VD9C')
+  }
+  if (!/flags=.*runtime/u.test(signature)) throw new Error('macOS 正式包未启用 hardened runtime')
+
+  await runCommand('plutil', ['-extract', 'ElectronAsarIntegrity', 'xml1', '-o', '-', infoPlist])
+  await runCommand('xcrun', ['stapler', 'validate', appPath])
+  await runCommand('spctl', ['--assess', '--type', 'execute', '--verbose=4', appPath])
+
+  const { getCurrentFuseWire } = resolveBuilderDependency('@electron/fuses')
+  const fuseWire = await getCurrentFuseWire(executablePath)
+  for (const [index, expected] of requiredFuseValues) {
+    if (fuseWire[index] !== expected) {
+      throw new Error(`Electron Fuse ${index}=${String(fuseWire[index])}，期望 ${expected}`)
+    }
+  }
+  console.log(`afterSign security ok: ${productFileName}.app (Developer ID, notarized, fuses locked)`)
+}
+
+async function runCli() {
+  await verifyProductionBuild(repoRoot)
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+  runCli().catch((error) => {
+    console.error(`✗ ${error instanceof Error ? error.message : String(error)}`)
+    process.exitCode = 1
+  })
+}
+
+export { afterPack, afterSign, assertSafeFileTree, assertSafeUnpackedTree, verifyProductionBuild }

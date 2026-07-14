@@ -1,0 +1,220 @@
+import { type MutableRefObject, type RefObject, useCallback, useRef } from 'react'
+
+import { AppError } from '@velaros/core/error'
+import { Result } from '@velaros/core/result'
+import type { BrowserAutomationMode, BrowserNavigationHistoryRestore } from '@velaros/core/types'
+import type { TimerLease } from '@velaros/core/utils/TimerScope'
+
+import type {
+  BrowserPageDisplayState,
+  BrowserWebviewElement,
+} from '@hooks/chat/browser/browserPageStage.shared'
+import { useLatest, useTimerScope } from '@hooks/generic'
+import { rendererIpc } from '@/ipc'
+
+const log = Log.tag('browser-page-stage-attachment')
+
+export interface UseBrowserPageStageAttachmentOptions {
+  sessionId: string
+  scopeId: string
+  hasBrowserContext: boolean
+  browserAutomationMode: BrowserAutomationMode
+  browserUrl: Nullable<string>
+  webviewRef: RefObject<Nullable<BrowserWebviewElement>>
+  navigationHistory?: BrowserNavigationHistoryRestore
+  setPageState: (state: BrowserPageDisplayState) => void
+  setPresentationError: (message: Nullable<string>) => void
+  beginPagePresenting: () => void
+  endPagePresenting: () => void
+}
+
+export interface BrowserPageStageAttachment {
+  browserUrlRef: MutableRefObject<Nullable<string>>
+  pendingAttachKeyRef: MutableRefObject<Nullable<string>>
+  lastAttachKeyRef: MutableRefObject<Nullable<string>>
+  clearAttachRetry: () => void
+  attachBrowserPage: () => Promise<boolean>
+  requestAttachBrowserPage: (options?: { showLoading?: boolean }) => void
+}
+
+export function useBrowserPageStageAttachment({
+  sessionId,
+  scopeId,
+  hasBrowserContext,
+  browserAutomationMode,
+  browserUrl,
+  webviewRef,
+  navigationHistory,
+  setPageState,
+  setPresentationError,
+  beginPagePresenting,
+  endPagePresenting,
+}: UseBrowserPageStageAttachmentOptions): BrowserPageStageAttachment {
+  const sessionIdRef = useLatest(sessionId)
+  const scopeIdRef = useLatest(scopeId)
+  const browserUrlLatest = useLatest(browserUrl)
+  const navigationHistoryLatest = useLatest(navigationHistory)
+
+  const timers = useTimerScope('useBrowserPageStageAttachment')
+  const attachRetryTimerRef = useRef<TimerLease>(null)
+  const attachRetryAttemptsRef = useRef(0)
+  const pendingAttachKeyRef = useRef<string>(null)
+  const lastAttachKeyRef = useRef<string>(null)
+  const browserUrlRef = useRef<string>(null)
+
+  const clearAttachRetry = useCallback((): void => {
+    if (!isPresent(attachRetryTimerRef.current)) return
+
+    attachRetryTimerRef.current.cancel()
+    attachRetryTimerRef.current = null
+  }, [])
+
+  const attachBrowserPage = useCallback(async (): Promise<boolean> => {
+    const targetSessionId = sessionId
+    const targetScopeId = scopeId
+
+    if (!hasBrowserContext) return true
+
+    if (browserAutomationMode === 'external') {
+      const launchUrl = browserUrlLatest.current?.trim() || undefined
+      const state = Result.unwrap(
+        await rendererIpc.browser.launchExternalBrowserPage(targetSessionId, targetScopeId, {
+          url: launchUrl,
+        })
+      )
+
+      if (sessionIdRef.current !== targetSessionId || scopeIdRef.current !== targetScopeId)
+        return true
+
+      setPageState({
+        canGoBack: state.canGoBack,
+        canGoForward: state.canGoForward,
+        url: state.url,
+        title: state.title,
+        viewport: state.viewport,
+      })
+      setPresentationError(null)
+      return true
+    }
+
+    let webContentsId: number | undefined
+    try {
+      const candidateWebContentsId = webviewRef.current?.getWebContentsId()
+      webContentsId = optionalWhen(isPositiveNumber, candidateWebContentsId)
+    } catch (error) {
+      log.debug('读取 webview webContentsId 失败，等待下一次浏览器挂载', {
+        sessionId: targetSessionId,
+        error: String(error),
+      })
+      webContentsId = undefined
+    }
+    if (!webContentsId) return false
+
+    const attachKey = [targetScopeId, webContentsId, browserUrlRef.current ?? ''].join(':')
+
+    if (pendingAttachKeyRef.current === attachKey || lastAttachKeyRef.current === attachKey) return true
+
+    try {
+      pendingAttachKeyRef.current = attachKey
+      const state = Result.unwrap(
+        await rendererIpc.browser.attachBrowserPage(
+          targetSessionId,
+          targetScopeId,
+          webContentsId,
+          navigationHistoryLatest.current || undefined
+        )
+      )
+
+      if (sessionIdRef.current !== targetSessionId || scopeIdRef.current !== targetScopeId)
+        return true
+
+      lastAttachKeyRef.current = attachKey
+      attachRetryAttemptsRef.current = 0
+      setPageState({
+        canGoBack: state.canGoBack,
+        canGoForward: state.canGoForward,
+        url: state.url,
+        title: state.title,
+        viewport: state.viewport,
+      })
+      setPresentationError(null)
+    } catch (err) {
+      if (sessionIdRef.current === targetSessionId && scopeIdRef.current === targetScopeId) {
+        setPresentationError(AppError.from(err).message)
+      }
+    } finally {
+      if (pendingAttachKeyRef.current === attachKey) {
+        pendingAttachKeyRef.current = null
+      }
+    }
+
+    return true
+  }, [
+    browserAutomationMode,
+    browserUrlLatest,
+    hasBrowserContext,
+    navigationHistoryLatest,
+    sessionId,
+    sessionIdRef,
+    scopeId,
+    scopeIdRef,
+    setPageState,
+    setPresentationError,
+    webviewRef,
+  ])
+
+  const requestAttachBrowserPage = useCallback(
+    (options: { showLoading?: boolean } = {}): void => {
+      if (!hasBrowserContext) return
+
+      if (options.showLoading) {
+        beginPagePresenting()
+      }
+
+      if (isPresent(attachRetryTimerRef.current)) return
+
+      const runAttach = async (): Promise<void> => {
+        attachRetryTimerRef.current = null
+        const didAttach = await attachBrowserPage()
+
+        if (didAttach) {
+          attachRetryAttemptsRef.current = 0
+          endPagePresenting()
+          return
+        }
+
+        if (!hasBrowserContext || attachRetryAttemptsRef.current >= 25) {
+          endPagePresenting()
+          return
+        }
+
+        attachRetryAttemptsRef.current += 1
+        attachRetryTimerRef.current = timers.after(
+          80,
+          () => {
+            void runAttach()
+          },
+          { label: 'browser.attach.retry' }
+        )
+      }
+
+      attachRetryTimerRef.current = timers.after(
+        0,
+        () => {
+          void runAttach()
+        },
+        { label: 'browser.attach.initial' }
+      )
+    },
+    [attachBrowserPage, beginPagePresenting, endPagePresenting, hasBrowserContext, timers]
+  )
+
+  return {
+    browserUrlRef,
+    pendingAttachKeyRef,
+    lastAttachKeyRef,
+    clearAttachRetry,
+    attachBrowserPage,
+    requestAttachBrowserPage,
+  }
+}

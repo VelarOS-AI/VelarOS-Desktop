@@ -1,0 +1,113 @@
+# 打包与分发
+
+用 electron-builder 打包桌面版。配置见根目录 [`electron-builder.yml`](../electron-builder.yml)。
+
+## 打包命令
+
+```bash
+# macOS（Apple 芯片，产出 dmg + zip）
+bun run scripts:run package:mac
+
+# Windows（x64，产出 nsis 安装包）
+bun run scripts:run package:win
+
+# Linux（x64，产出 AppImage）
+bun run scripts:run package:linux
+```
+
+产物在 `release/`（已 gitignore）。
+
+- `package:*` 会先跑 `release:1.0` 专用门禁（组件 API、工具 schema、全仓类型、workspace preflight、当前差异架构和 diff 空白检查），再执行 production build 与打包；完整仓库清理仍使用 `bun run check`。
+- 正式包必须在目标系统原生构建：macOS arm64、Windows x64、Linux x64。命令会先校验宿主，禁止从 macOS 交叉生成 Windows/Linux 包，避免把宿主机原生模块和资源误装进目标包。
+- 只想快速验证打包装配、跳过重新构建：`bun run scripts:run package:dir`（用现有 `out/` 直接装配一个未压缩目录产物）。
+
+> 首次打包会自动下载对应平台的 Electron 二进制并重编译原生模块（better-sqlite3 等），稍慢。
+
+## 关于签名（重要）
+
+macOS 已接入 Developer ID 签名与 Apple notarization；Windows 暂无代码签名证书。
+
+## 正式包安全与性能门禁
+
+- main、preload、renderer 的 production bundle 全部压缩，renderer 永远不生成 source map；发布前和 ASAR 打包后都会再次扫描 `.map`、TypeScript 源文件和 `sourceMappingURL`。
+- 正式包强制关闭并隐藏“调试能力”设置，所有业务 `BrowserWindow` 禁用 DevTools，同时移除远程调试和 Node inspect 命令行入口。
+- Electron Fuses 关闭 `RunAsNode`、`NODE_OPTIONS` 和 Node CLI inspect，开启 ASAR 完整性校验并只允许从 `app.asar` 加载应用代码。
+- `app.asar.unpacked` 只允许原生二进制和数据；JS loader 留在受完整性保护的 ASAR 内。签名后还会校验 Developer ID、hardened runtime、公证票据与 Fuse 状态。
+- 资源插件与 Desktop 主程序分离，不进入安装包。Chromium locale 只保留中英文，压缩等级使用 `normal`，避免 `maximum` 带来的高耗时低收益。
+
+这些措施会显著提高篡改和直接阅读成本，但客户端代码无法做到绝对不可逆；真正的密钥和发布权限不能放进 Desktop。
+
+### macOS
+
+- 使用 `Developer ID Application: zhenglian zhang (BQLV66VD9C)` 签名，开启 hardened runtime，并通过 `build/entitlements.mac*.plist` 给 Electron/V8 及 helper 配置必需权限。
+- `mac.forceCodeSigning: true` 会在证书缺失或失效时直接终止构建，防止静默发布未签名产物。
+- `mac.notarize: true` 已开启。公证凭据只从环境变量或 macOS 钥匙串读取，不提交到仓库。
+
+本机推荐把公证凭据保存为 `notarytool` 钥匙串 profile（密码提示中输入 Apple 账户的 App 专用密码，不是 Apple 账户登录密码）：
+
+```bash
+xcrun notarytool store-credentials "velaros-notary" \
+  --apple-id "你的 Apple 账户邮箱" \
+  --team-id BQLV66VD9C
+
+APPLE_KEYCHAIN_PROFILE=velaros-notary bun run release:mac
+```
+
+CI 可改用 `APPLE_API_KEY`、`APPLE_API_KEY_ID`、`APPLE_API_ISSUER`，或 `APPLE_ID`、`APPLE_APP_SPECIFIC_PASSWORD`、`APPLE_TEAM_ID`。证书通过 `CSC_LINK` / `CSC_KEY_PASSWORD` 注入。
+
+签名并公证成功的正式包可直接打开，不应要求用户执行 `xattr` 绕过 Gatekeeper。
+
+### Windows
+
+未签名，SmartScreen 会弹「Windows 已保护你的电脑」→「更多信息」→「仍要运行」。不需要证书也能装。
+
+## Windows 正式签名（后续）
+
+- **Windows**：买代码签名证书（OV/EV），配 `win.certificateFile` / `certificatePassword`（或用云签名）。
+
+## 图标
+
+图标从**单一 SVG 真源自动生成**，不手放静态文件：
+
+- 源：`src/renderer/public/velaros-icon.svg`（与 `brandIcon.ts` 的 `VelarSailIconSvg` 同一帆标，也是运行时窗口/favicon 图标）。
+- `bun run scripts:run build:icon`（脚本 `scripts/build/generateAppIcon.mjs`）用 `@napi-rs/canvas` 把它渲染成 `build/icon.png`（1024²，已 gitignore）。
+- electron-builder 以 `build/icon.png` 为源，**自动生成 mac 的 `.icns` 与 win 的 `.ico`**。
+- `package:mac/win/linux` 已在打包前自动调用 `build:icon`，无需手动。
+
+改图标只改那个 SVG 即可，打包会自动带上。
+
+## 打进包的原生模块（排错参考）
+
+主进程被 vite bundle 进 `out/main`，运行时仍需从 `node_modules` external require 这些**原生模块**：`better-sqlite3`、`@napi-rs/canvas`、`@lancedb/lancedb`。`asarUnpack` 只解包实际需要 `dlopen` 的 `.node` 文件，JS loader 继续留在 ASAR 内。
+
+> `@lancedb/lancedb` 和 `gpt-tokenizer` 是被 bundle 的 workspace 包的**传递依赖**，electron-builder 的依赖图扫不到，所以已在根 `package.json` 显式提为直接依赖——否则打包会漏掉、运行时 `Cannot find module`。以后再引入这类「只被 workspace 包用到的 external 原生/运行时依赖」，记得同样提为直接依赖。
+
+## 资源插件打包（全部按需下载）
+
+`codegraph`、`markitdown`、`cloakbrowser`、`computeruse`、`whisper` 全部与 Desktop 主程序分离，不进入应用包。根 `build` 只构建 Desktop；资源插件通过 `plugins:build [ids...]` 单独生成，再通过 `plugins:archive [ids...]` 归档。Whisper 的源码、编译产物和模型仍复用 `out/.whisper-build/` 缓存，但缓存和最终 runtime 都不会进入 Desktop 安装包。
+
+### 前端库「双份重复」瘦身
+
+`main` 与 `renderer` 都由 vite 打包（`out/main` + `out/renderer`），纯前端库（mermaid/@phosphor-icons/cytoscape/date-fns/shiki/react-dom/katex/d3…）已 tree-shake 进 `out/renderer`；但因它们在 `dependencies` 里，electron-builder 又把**整包原始版**塞进 asar 的 `node_modules`，运行时永不加载 = 死重量。已在 `electron-builder.yml` 的 `files` 里用 `!node_modules/<pkg>/**` 排除（约 −109M）。
+
+判据：这些包不在 `out/main` 的运行时 `require()/import()` 传递闭包内。**新增排除前务必核对闭包**，且**切勿排除动态加载的依赖**——如 `@lancedb/lancedb-<platform>`（运行时拼平台包名 require）、`pyright`（子进程 spawn），静态扫描看不到它们但必须保留。
+
+**运行时怎么工作**（已有机制，无需改代码）：
+
+- 插件面板列出全部资源插件；未安装的显示为 `missing`，可点安装。
+- `AppResourcePluginService.listCatalog()` 固定枚举所有资源插件，缺失时状态 `missing` 或 `fallback`、`installSource: not-installed`。
+- 安装走 `AppResourcePluginInstaller`：使用当前 VelarOS 登录令牌从 Cloud 拉 `manifest.json` → 由 Cloud 鉴权并代理流式下载 tar.gz（带进度）→ sha256 校验 → 解压到用户数据目录 → resolver 即时点亮，**无需重启**。Desktop 不直接访问 GitHub 或其他插件产物上游。
+- 资源缺失且未安装时，`*Resolver.resolve()` 返回 `null`，对应能力**优雅关闭、不崩**。
+
+**本地插件产物验证：**
+
+```bash
+bun run scripts:run plugins:build             # 或在后面追加指定插件 id
+bun run scripts:run plugins:archive           # 生成当前平台 tar.gz + manifest.json
+```
+
+正式 Release CI 会先按插件版本查询私有 GitHub Release：版本已经有完成 manifest 时跳过构建和上传；缺失版本才在三个原生 runner 构建。Cloud 保存 tag + asset ID，使用只读 GitHub 凭据取得下载响应；Desktop 固定通过 `/v1/plugins/*` 下载，不保存或推断上游地址。
+
+**本地端到端验证**：为本地 Cloud 配置一个 HTTPS 测试产物源，登录 Desktop 后从插件面板安装；验证 Cloud 返回 401/403 权限结果以及年度版、永久版、试用账户的安装成功路径。
+
+> 本地执行 `plugins:archive` 仍只生成当前机器的平台。Release CI 会在 darwin-arm64、win32-x64、linux-x64 原生 runner 上分别归档，再通过 `mergePluginManifests.mjs` 校验 sha256、版本一致性并汇总成一个按平台键索引的 `manifest.json`。

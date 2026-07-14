@@ -1,0 +1,20 @@
+// 知识库领域类型统一从 shared 导出，main 侧通过这个文件保持依赖路径稳定。
+export type {
+  KnowledgeDiagnostics,
+  KnowledgeFileIndexStats,
+  KnowledgeIndexRuntime,
+  KnowledgeIndexStatus,
+  KnowledgeMatchType,
+  KnowledgeRecord,
+  KnowledgeReindexFailure,
+  KnowledgeReindexOptions,
+  KnowledgeReindexResult,
+  KnowledgeSearchOptions,
+  KnowledgeSearchResult,
+  KnowledgeSourceKind,
+  KnowledgeSourceKindCounts,
+  KnowledgeUpsertInput,
+  KnowledgeVectorStoreStats,
+  KnowledgeWorkspaceSyncOptions,
+  KnowledgeWorkspaceSyncResult,
+} from '@velaros/core/types'

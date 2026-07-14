@@ -1,0 +1,47 @@
+node_modules/
+out/
+dist/
+dist-plugins/
+dist-release/
+release-candidates/
+
+package-lock.json
+
+.env
+.env.*
+!.env.example
+
+*.log
+*.tsbuildinfo
+
+.DS_Store
+Thumbs.db
+
+.vite/
+.eslintcache
+
+.data
+.idea
+.velaros
+.velaros-workspace
+.cursor
+.claude
+.arch-guard/*
+!.arch-guard/
+!.arch-guard/baseline.json
+.tmp
+.codegraph/
+dist-skills/
+# 所有测试文件从此不在维护都为临时文件，需要内置的重要测试需要申请进入构建期检查.
+tests
+# 邀请码签名私钥（保密，勿提交）
+scripts/tools/.invite-signing-key.pem
+
+# electron-builder 打包产物
+release/
+
+# 从 velaros-icon.svg 自动生成的打包图标
+build/icon.png
+tools/agent-lab/runs/
+
+S

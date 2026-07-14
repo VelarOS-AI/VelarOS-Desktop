@@ -1,0 +1,51 @@
+{
+  "compilerOptions": {
+    "composite": true,
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "target": "ESNext",
+    "lib": ["ESNext", "DOM", "DOM.Iterable"],
+    "jsx": "react-jsx",
+    "outDir": "./out",
+    "rootDir": ".",
+    "baseUrl": ".",
+    "strict": true,
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "resolveJsonModule": true,
+    "paths": {
+      "@business": ["./src/renderer/src/components/business/index.ts"],
+      "@business/*": ["./src/renderer/src/components/business/*"],
+      "@business-styles/*": ["./src/renderer/src/styles/components/business/*"],
+      "@components/*": ["./src/renderer/src/components/*"],
+      "@utils": ["./src/renderer/src/utils/index.ts"],
+      "@utils/*": ["./src/renderer/src/utils/*"],
+      "@hooks/*": ["./src/renderer/src/hooks/*"],
+      "@features/*": ["./src/renderer/src/features/*"],
+      "@pages/*": ["./src/renderer/src/pages/*"],
+      "@styles/*": ["./src/renderer/src/styles/*"],
+      "@/*": ["./src/renderer/src/*"],
+      "@shared/*": ["./src/shared/*"],
+      "@velaros/core": ["./packages/core/src/index.ts"],
+      "@velaros/core/*": ["./packages/core/src/*"],
+      "@velaros/html-artifacts": ["./packages/html-artifacts/src/index.ts"],
+      "@velaros/html-artifacts/*": ["./packages/html-artifacts/src/*"],
+      "@velaros/ipc": ["./packages/ipc/src/index.ts"],
+      "@velaros/ipc/*": ["./packages/ipc/src/*"],
+      "@velaros/ui": ["./packages/ui/src/index.ts"],
+      "@velaros/ui/*": ["./packages/ui/src/*"]
+    }
+  },
+  "include": [
+    "src/renderer/src/**/*.ts",
+    "src/renderer/src/**/*.tsx",
+    "packages/ui/src/**/*.ts",
+    "packages/ui/src/**/*.tsx",
+    "packages/core/src/**/*.ts",
+    "packages/html-artifacts/src/**/*.ts",
+    "packages/ipc/src/**/*.ts",
+    "src/preload/index.d.ts",
+    "src/shared/**/*.ts",
+    "src/shared/**/*.d.ts"
+  ]
+}

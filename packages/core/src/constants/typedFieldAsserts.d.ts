@@ -1,0 +1,36 @@
+import type { ChatPromptFeatureId } from '../types/agent';
+import type { ReasoningLevel, ThinkingDepth } from '../types/team';
+/** 磁盘 session kind：前端只保留普通聊天会话。 */
+export type StoredChatSessionKind = 'chat';
+interface TypedEnumAsserts<T extends string> {
+    values: readonly T[];
+    is: (value: unknown) => value is T;
+    assert: (value: unknown, field?: string) => T;
+    parseOptional: (value: unknown, field?: string) => T | undefined;
+    resolve: (value: unknown, fallback: T, field?: string) => T;
+}
+declare function createTypedEnumAsserts<const T extends string>(values: readonly T[], defaultFieldName: string): TypedEnumAsserts<T>;
+declare const ThinkingDepthValues: readonly ["fast", "balanced", "deep"];
+declare const ReasoningLevelValues: readonly ["off", "low", "medium", "high", "ultra"];
+/** 把 Composer 的 5 档思考力度映射到团队 3 档 ThinkingDepth（用于 prompt 段/编码追踪等既有运行时消费方）。 */
+declare function reasoningLevelToThinkingDepth(level?: LooseOptional<ReasoningLevel>): ThinkingDepth;
+declare const StoredChatSessionKindValues: readonly ["chat"];
+declare const RunProfileIdValues: readonly ["compact", "balanced", "expanded"];
+declare const RunProfileSelectionIdValues: readonly ["auto", "compact", "balanced", "expanded"];
+declare const ToolSurfaceProfileIdValues: readonly ["preset", "guided", "direct", "expert"];
+declare const WorkspaceSpaceKindValues: readonly ["system", "project", "browser"];
+declare const SubAgentTypeIdValues: readonly ["explore", "edit", "verify", "general", "browser", "shell", "review", "ci", "experiment", "office", "recipe", "memory"];
+type SubAgentTypeId = (typeof SubAgentTypeIdValues)[number];
+declare const isThinkingDepth: (value: unknown) => value is "balanced" | "fast" | "deep", assertThinkingDepth: (value: unknown, field?: string) => "balanced" | "fast" | "deep", parseOptionalThinkingDepth: (value: unknown, field?: string) => "balanced" | "fast" | "deep" | undefined, resolveThinkingDepth: (value: unknown, fallback: "balanced" | "fast" | "deep", field?: string) => "balanced" | "fast" | "deep";
+declare const isReasoningLevel: (value: unknown) => value is "off" | "low" | "medium" | "high" | "ultra", assertReasoningLevel: (value: unknown, field?: string) => "off" | "low" | "medium" | "high" | "ultra", parseOptionalReasoningLevel: (value: unknown, field?: string) => "off" | "low" | "medium" | "high" | "ultra" | undefined, resolveReasoningLevel: (value: unknown, fallback: "off" | "low" | "medium" | "high" | "ultra", field?: string) => "off" | "low" | "medium" | "high" | "ultra";
+declare const isStoredChatSessionKind: (value: unknown) => value is "chat", assertStoredChatSessionKind: (value: unknown, field?: string) => "chat", parseOptionalStoredChatSessionKind: (value: unknown, field?: string) => "chat" | undefined, resolveStoredChatSessionKind: (value: unknown, fallback: "chat", field?: string) => "chat";
+declare const isRunProfileId: (value: unknown) => value is "compact" | "balanced" | "expanded", assertRunProfileId: (value: unknown, field?: string) => "compact" | "balanced" | "expanded", parseOptionalRunProfileId: (value: unknown, field?: string) => "compact" | "balanced" | "expanded" | undefined, resolveRunProfileId: (value: unknown, fallback: "compact" | "balanced" | "expanded", field?: string) => "compact" | "balanced" | "expanded";
+declare const isRunProfileSelectionId: (value: unknown) => value is "compact" | "balanced" | "expanded" | "auto", assertRunProfileSelectionId: (value: unknown, field?: string) => "compact" | "balanced" | "expanded" | "auto", parseOptionalRunProfileSelectionId: (value: unknown, field?: string) => "compact" | "balanced" | "expanded" | "auto" | undefined, resolveRunProfileSelectionId: (value: unknown, fallback: "compact" | "balanced" | "expanded" | "auto", field?: string) => "compact" | "balanced" | "expanded" | "auto";
+declare const isToolSurfaceProfileId: (value: unknown) => value is "preset" | "guided" | "direct" | "expert", assertToolSurfaceProfileId: (value: unknown, field?: string) => "preset" | "guided" | "direct" | "expert", parseOptionalToolSurfaceProfileId: (value: unknown, field?: string) => "preset" | "guided" | "direct" | "expert" | undefined, resolveToolSurfaceProfileId: (value: unknown, fallback: "preset" | "guided" | "direct" | "expert", field?: string) => "preset" | "guided" | "direct" | "expert";
+declare const isWorkspaceSpaceKind: (value: unknown) => value is "browser" | "project" | "system", assertWorkspaceSpaceKind: (value: unknown, field?: string) => "browser" | "project" | "system", parseOptionalWorkspaceSpaceKind: (value: unknown, field?: string) => "browser" | "project" | "system" | undefined, resolveWorkspaceSpaceKind: (value: unknown, fallback: "browser" | "project" | "system", field?: string) => "browser" | "project" | "system";
+declare const isSubAgentTypeId: (value: unknown) => value is "browser" | "memory" | "general" | "office" | "edit" | "verify" | "recipe" | "explore" | "shell" | "review" | "ci" | "experiment", assertSubAgentTypeId: (value: unknown, field?: string) => "browser" | "memory" | "general" | "office" | "edit" | "verify" | "recipe" | "explore" | "shell" | "review" | "ci" | "experiment", parseOptionalSubAgentTypeId: (value: unknown, field?: string) => "browser" | "memory" | "general" | "office" | "edit" | "verify" | "recipe" | "explore" | "shell" | "review" | "ci" | "experiment" | undefined, resolveSubAgentTypeId: (value: unknown, fallback: "browser" | "memory" | "general" | "office" | "edit" | "verify" | "recipe" | "explore" | "shell" | "review" | "ci" | "experiment", field?: string) => "browser" | "memory" | "general" | "office" | "edit" | "verify" | "recipe" | "explore" | "shell" | "review" | "ci" | "experiment";
+/** 校验 prompt feature 数组元素为非空字符串；未知 id 由上层 feature manifest 再过滤。 */
+declare function assertChatPromptFeatureIds(value: unknown, field?: string): ChatPromptFeatureId[];
+export { assertChatPromptFeatureIds, assertReasoningLevel, assertRunProfileId, assertRunProfileSelectionId, assertStoredChatSessionKind, assertSubAgentTypeId, assertThinkingDepth, assertToolSurfaceProfileId, assertWorkspaceSpaceKind, createTypedEnumAsserts, isReasoningLevel, isRunProfileId, isRunProfileSelectionId, isStoredChatSessionKind, isSubAgentTypeId, isThinkingDepth, isToolSurfaceProfileId, isWorkspaceSpaceKind, parseOptionalReasoningLevel, parseOptionalRunProfileId, parseOptionalRunProfileSelectionId, parseOptionalStoredChatSessionKind, parseOptionalSubAgentTypeId, parseOptionalThinkingDepth, parseOptionalToolSurfaceProfileId, parseOptionalWorkspaceSpaceKind, reasoningLevelToThinkingDepth, ReasoningLevelValues, resolveReasoningLevel, resolveRunProfileId, resolveRunProfileSelectionId, resolveStoredChatSessionKind, resolveSubAgentTypeId, resolveThinkingDepth, resolveToolSurfaceProfileId, resolveWorkspaceSpaceKind, RunProfileIdValues, RunProfileSelectionIdValues, StoredChatSessionKindValues, SubAgentTypeIdValues, ThinkingDepthValues, ToolSurfaceProfileIdValues, WorkspaceSpaceKindValues, };
+export type { SubAgentTypeId, TypedEnumAsserts };
+//# sourceMappingURL=typedFieldAsserts.d.ts.map

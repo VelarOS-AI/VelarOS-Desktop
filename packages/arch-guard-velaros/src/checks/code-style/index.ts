@@ -1,0 +1,139 @@
+import type { Check } from '@velaros/arch-guard'
+
+import { canonicalCoercion } from './canonicalCoercion'
+import { canonicalUnknownJsonRecord } from './canonicalUnknownJsonRecord'
+import { forbidClassNameJoinArrays } from './forbidClassNameJoinArrays'
+import { forbidConsole } from './forbidConsole'
+import { forbidDoubleAsAny } from './forbidDoubleAsAny'
+import { forbidFieldRemap } from './forbidFieldRemap'
+import { forbidGlobalThisVelarosGlobals } from './forbidGlobalThisVelarosGlobals'
+import { forbidIsZhLocaleCopyTernary } from './forbidIsZhLocaleCopyTernary'
+import { forbidManualCoreExtensionsImport } from './forbidManualCoreExtensionsImport'
+import { forbidNullishChurn } from './forbidNullishChurn'
+import { forbidRawRuntimeTypeGuards } from './forbidRawRuntimeTypeGuards'
+import { forbidRawTimers } from './forbidRawTimers'
+import { forbidRedundantElse } from './forbidRedundantElse'
+import { forbidRedundantIsNullAfterObjectGuard } from './forbidRedundantIsNullAfterObjectGuard'
+import { forbidRedundantStrictLiteralComparison } from './forbidRedundantStrictLiteralComparison'
+import { forbidSinglePropertyConditionalSpread } from './forbidSinglePropertyConditionalSpread'
+import { forbidTrivialFunctionWrapper } from './forbidTrivialFunctionWrapper'
+import { forbidUselessConditional } from './forbidUselessConditional'
+import { preferAppErrorMessage } from './preferAppErrorMessage'
+import { preferBooleanDataAttributes } from './preferBooleanDataAttributes'
+import { preferBooleanLiteralGuards } from './preferBooleanLiteralGuards'
+import { preferConditionalJsxAnd } from './preferConditionalJsxAnd'
+import { preferDoubleBangOverNullishFalse } from './preferDoubleBangOverNullishFalse'
+import { preferEarlyReturn } from './preferEarlyReturn'
+import { preferIsFiniteNumberGuard } from './preferIsFiniteNumberGuard'
+import { preferIsNonBlankStringGuard } from './preferIsNonBlankStringGuard'
+import { preferIsPlainObjectOverObjectArrayGuard } from './preferIsPlainObjectOverObjectArrayGuard'
+import { preferIsPresentLooseNullish } from './preferIsPresentLooseNullish'
+import { preferJsonStringifyPretty } from './preferJsonStringifyPretty'
+import { preferLooseOptional } from './preferLooseOptional'
+import { preferMeaningfulUseMemo } from './preferMeaningfulUseMemo'
+import { preferNumberOrNullTernary } from './preferNumberOrNullTernary'
+import { preferOptionalWhenOverConditionalUndefined } from './preferOptionalWhenOverConditionalUndefined'
+import { preferPrototypeExtensions } from './preferPrototypeExtensions'
+import { preferSemanticGuardHelpers } from './preferSemanticGuardHelpers'
+import { preferTableBranching } from './preferTableBranching'
+import { preferToolContextNonNullAssertion } from './preferToolContextNonNullAssertion'
+import { preferTrimmedStringOrEmptyTernary } from './preferTrimmedStringOrEmptyTernary'
+import { requireChineseComments } from './requireChineseComments'
+import { requireErrorLogging } from './requireErrorLogging'
+
+/**
+ * 全部 VelarOS 代码风格检查（替代旧的 `velaros/code-style-guardrails` 单体）。
+ *
+ * 这里把彼此关联较弱的一组子规则拆开成独立检查，目的是：
+ *   - 每条规则在列表和解释命令里可单独出现
+ *   - 团队可按需关闭、屏蔽或调整严重级别
+ *   - 单条规则的基线项独立维护，互相不影响
+ *
+ * 共享代价由 `_shared.getCachedSourceFile` 通过上下文缓存跨检查复用。
+ */
+const velarosCodeStyleChecks: readonly Check[] = [
+  forbidConsole,
+  forbidRawTimers,
+  forbidNullishChurn,
+  preferOptionalWhenOverConditionalUndefined,
+  preferDoubleBangOverNullishFalse,
+  forbidRawRuntimeTypeGuards,
+  forbidGlobalThisVelarosGlobals,
+  preferIsPresentLooseNullish,
+  forbidRedundantIsNullAfterObjectGuard,
+  preferAppErrorMessage,
+  preferJsonStringifyPretty,
+  preferIsPlainObjectOverObjectArrayGuard,
+  preferIsFiniteNumberGuard,
+  preferIsNonBlankStringGuard,
+  preferTrimmedStringOrEmptyTernary,
+  preferNumberOrNullTernary,
+  forbidRedundantStrictLiteralComparison,
+  preferLooseOptional,
+  canonicalCoercion,
+  canonicalUnknownJsonRecord,
+  forbidClassNameJoinArrays,
+  forbidManualCoreExtensionsImport,
+  forbidIsZhLocaleCopyTernary,
+  preferTableBranching,
+  preferPrototypeExtensions,
+  preferSemanticGuardHelpers,
+  preferBooleanLiteralGuards,
+  preferBooleanDataAttributes,
+  preferConditionalJsxAnd,
+  requireErrorLogging,
+  forbidFieldRemap,
+  forbidTrivialFunctionWrapper,
+  forbidSinglePropertyConditionalSpread,
+  preferToolContextNonNullAssertion,
+  preferMeaningfulUseMemo,
+  requireChineseComments,
+  // —— 新增"优雅性"规则 ——
+  forbidRedundantElse,
+  forbidUselessConditional,
+  preferEarlyReturn,
+]
+
+export {
+  canonicalCoercion,
+  canonicalUnknownJsonRecord,
+  forbidClassNameJoinArrays,
+  forbidConsole,
+  forbidDoubleAsAny,
+  forbidFieldRemap,
+  forbidGlobalThisVelarosGlobals,
+  forbidIsZhLocaleCopyTernary,
+  forbidManualCoreExtensionsImport,
+  forbidNullishChurn,
+  forbidRawRuntimeTypeGuards,
+  forbidRawTimers,
+  forbidRedundantElse,
+  forbidRedundantIsNullAfterObjectGuard,
+  forbidRedundantStrictLiteralComparison,
+  forbidSinglePropertyConditionalSpread,
+  forbidTrivialFunctionWrapper,
+  forbidUselessConditional,
+  preferAppErrorMessage,
+  preferBooleanLiteralGuards,
+  preferBooleanDataAttributes,
+  preferConditionalJsxAnd,
+  preferDoubleBangOverNullishFalse,
+  preferEarlyReturn,
+  preferIsFiniteNumberGuard,
+  preferIsNonBlankStringGuard,
+  preferIsPlainObjectOverObjectArrayGuard,
+  preferIsPresentLooseNullish,
+  preferJsonStringifyPretty,
+  preferLooseOptional,
+  preferMeaningfulUseMemo,
+  preferNumberOrNullTernary,
+  preferOptionalWhenOverConditionalUndefined,
+  preferPrototypeExtensions,
+  preferSemanticGuardHelpers,
+  preferTableBranching,
+  preferToolContextNonNullAssertion,
+  preferTrimmedStringOrEmptyTernary,
+  requireChineseComments,
+  requireErrorLogging,
+  velarosCodeStyleChecks,
+}

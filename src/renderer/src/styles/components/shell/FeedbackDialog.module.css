@@ -1,0 +1,106 @@
+@reference "../../../index.css";
+
+.body {
+  @apply min-h-[440px] p-0;
+}
+
+.supportShell {
+  @apply flex min-h-[440px] flex-col;
+}
+
+.transcript {
+  @apply flex min-h-64 flex-1 flex-col gap-4 overflow-y-auto px-5 pb-4 pt-5;
+  max-height: min(48vh, 460px);
+}
+
+.message {
+  @apply flex items-start gap-2.5;
+}
+
+.message[data-role='user'] {
+  @apply justify-end;
+}
+
+.botAvatar {
+  @apply flex size-8 shrink-0 items-center justify-center rounded-full border border-border/70 bg-background text-primary shadow-sm;
+}
+
+.messageContent {
+  @apply flex max-w-[82%] flex-col items-start gap-1.5;
+}
+
+.message[data-role='user'] .messageContent {
+  @apply items-end;
+}
+
+.bubble {
+  @apply whitespace-pre-wrap rounded-2xl bg-muted px-3.5 py-2.5 text-sm leading-6 text-foreground;
+}
+
+.message[data-role='user'] .bubble {
+  @apply rounded-br-md bg-primary text-primary-foreground;
+}
+
+.sources {
+  @apply px-1 text-[11px] leading-4 text-muted-foreground;
+}
+
+.interactionCard {
+  @apply mt-1 w-full;
+}
+
+.thinking {
+  @apply flex h-10 items-center gap-1 rounded-2xl bg-muted px-4;
+}
+
+.thinking i {
+  @apply size-1.5 animate-pulse rounded-full bg-muted-foreground/60;
+}
+
+.thinking i:nth-child(2) {
+  animation-delay: 120ms;
+}
+
+.thinking i:nth-child(3) {
+  animation-delay: 240ms;
+}
+
+.suggestions {
+  @apply flex flex-wrap gap-2 px-5 pb-3;
+}
+
+.suggestions button {
+  @apply rounded-full border border-border bg-background px-3 py-1.5 text-xs text-muted-foreground transition-colors;
+}
+
+.suggestions button:hover {
+  @apply border-primary/40 bg-primary/5 text-foreground;
+}
+
+.composer {
+  @apply relative border-t border-border/70 bg-background/70 p-4 backdrop-blur;
+}
+
+.composer textarea {
+  @apply min-h-24 resize-none pr-14;
+}
+
+.composer .sendButton {
+  @apply absolute bottom-4 right-4 flex size-8 items-center justify-center rounded-full border border-transparent bg-primary text-primary-foreground shadow-sm transition-colors;
+}
+
+.composer .sendButton:hover:not(:disabled) {
+  @apply bg-primary/90 text-primary-foreground;
+}
+
+.composer .sendButton:disabled {
+  @apply bg-muted text-muted-foreground shadow-none;
+}
+
+.sendSpin {
+  @apply animate-spin;
+}
+
+.error {
+  @apply mx-4 mb-4 mt-0 rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive;
+}

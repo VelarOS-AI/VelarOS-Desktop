@@ -1,0 +1,388 @@
+import React, { useEffect, useRef, useState } from 'react'
+
+import type { TimerLease } from '@velaros/core/utils/TimerScope'
+import {
+  type HtmlArtifactFrameFit,
+  type HtmlArtifactRenderPatch,
+  normalizeHtmlArtifactExternalUrl,
+  resolveHtmlArtifactFrameFit,
+} from '@velaros/html-artifacts'
+
+import { useEventListener, useLatest, useMemoizedFn, useTimerScope } from '@hooks/generic'
+import { useIntersectionObserver } from '@hooks/ui/useIntersectionObserver'
+import { StyleUtils } from '@utils/style/style.utils'
+
+import { readString } from './widgetArgs.utils'
+import { buildWidgetFrameShellHtml } from './widgetHtmlDocument'
+import {
+  WIDGET_IFRAME_SANDBOX,
+  WIDGET_MSG_ERROR,
+  WIDGET_MSG_OPEN_LINK,
+  WIDGET_MSG_PATCH,
+  WIDGET_MSG_RENDER,
+  WIDGET_MSG_RESIZE,
+  WIDGET_MSG_SEND_PROMPT,
+} from './widgetToolConstants'
+
+import styles from '@/styles/components/debug/toolRenders/widget/WidgetToolRender.module.css'
+
+const cx = StyleUtils.bindCx(styles)
+
+function applyFrameFitToIframe(
+  iframe: HTMLIFrameElement,
+  fit: HtmlArtifactFrameFit,
+  fillHost = false
+): void {
+  iframe.style.transformOrigin = 'top left'
+
+  if (fillHost) {
+    iframe.style.width = '100%'
+    iframe.style.height = '100%'
+    iframe.style.transform = 'none'
+    return
+  }
+
+  if (!fit.locked) {
+    iframe.style.width = '100%'
+    iframe.style.height = `${fit.viewportHeight}px`
+    iframe.style.transform = 'none'
+    return
+  }
+
+  iframe.style.width = `${fit.contentWidth}px`
+  iframe.style.height = `${fit.contentHeight}px`
+  iframe.style.transform = fit.scale === 1 ? 'none' : `scale(${fit.scale})`
+}
+
+function readFrameMeasure(value: any): Nullable<number> {
+  return numberOrNull(value)
+}
+
+function readHostWidth(host: Nullable<HTMLDivElement>): Nullable<number> {
+  if (!host) return null
+
+  return readFrameMeasure(host.getBoundingClientRect().width)
+}
+
+export interface WidgetFrameProps {
+  html: string
+  artifactId?: string
+  fillHost?: boolean
+  fitViewportWidth?: boolean
+  patches?: readonly HtmlArtifactRenderPatch[]
+  patchRevision?: number
+  initialHeight: number
+  reloadKey: number
+  protocolText?: string
+  sizeLockReady?: boolean
+  title: string
+}
+
+export function WidgetFrame({
+  html,
+  artifactId,
+  fillHost = false,
+  fitViewportWidth = false,
+  patches = [],
+  patchRevision = patches.length,
+  initialHeight,
+  reloadKey,
+  protocolText,
+  sizeLockReady = true,
+  title,
+}: WidgetFrameProps): React.ReactElement {
+  const { ref: hostRef, isIntersecting: isInViewport } = useIntersectionObserver<HTMLDivElement>({
+    threshold: 0.01,
+  })
+  const iframeRef = useRef<HTMLIFrameElement>(null)
+  const blobUrlRef = useRef<string>(null)
+  const maxFrameWidthRef = useRef<Nullable<number>>(null)
+  const frameFitRef = useRef<HtmlArtifactFrameFit>(
+    resolveHtmlArtifactFrameFit({ fallbackHeight: initialHeight })
+  )
+  const frameFitFinalizedRef = useRef(false)
+  const frameFitFinalizeTimerRef = useRef<Nullable<TimerLease>>(null)
+  const [frameFit, setFrameFit] = useState<HtmlArtifactFrameFit>(() => frameFitRef.current)
+  const timers = useTimerScope('WidgetFrame')
+  const titleLatest = useLatest(title)
+  const artifactIdLatest = useLatest(artifactId)
+  const htmlLatest = useLatest(html)
+  const patchesLatest = useLatest(patches)
+  const protocolTextLatest = useLatest(protocolText)
+  const sizeLockReadyLatest = useLatest(sizeLockReady)
+  const appliedPatchCountRef = useRef(0)
+  const shellKind = html.trimStart().startsWith('<svg') ? 'svg' : 'html'
+
+  const clearFrameFitFinalization = useMemoizedFn((): void => {
+    if (isNull(frameFitFinalizeTimerRef.current)) return
+
+    frameFitFinalizeTimerRef.current.cancel()
+    frameFitFinalizeTimerRef.current = null
+  })
+
+  const scheduleFrameFitFinalization = useMemoizedFn((): void => {
+    clearFrameFitFinalization()
+
+    if (!sizeLockReadyLatest.current || !frameFitRef.current.locked) return
+
+    frameFitFinalizeTimerRef.current = timers.after(420, () => {
+      frameFitFinalizeTimerRef.current = null
+      if (sizeLockReadyLatest.current && frameFitRef.current.locked) {
+        frameFitFinalizedRef.current = true
+      }
+    }, { label: 'htmlArtifact.fit.finalize' })
+  })
+
+  const postRenderMessage = useMemoizedFn((): void => {
+    const iframeWindow = iframeRef.current?.contentWindow
+    if (!iframeWindow) return
+
+    iframeWindow.postMessage(
+      {
+        type: WIDGET_MSG_RENDER,
+        html: htmlLatest.current,
+        patches: patchesLatest.current,
+      },
+      '*'
+    )
+    appliedPatchCountRef.current = patchesLatest.current.length
+  })
+
+  const postPatchMessage = useMemoizedFn((): void => {
+    const iframeWindow = iframeRef.current?.contentWindow
+    if (!iframeWindow) return
+
+    const nextPatches = patchesLatest.current.slice(appliedPatchCountRef.current)
+    if (nextPatches.isEmpty) return
+
+    iframeWindow.postMessage(
+      {
+        type: WIDGET_MSG_PATCH,
+        patches: nextPatches,
+      },
+      '*'
+    )
+    appliedPatchCountRef.current = patchesLatest.current.length
+  })
+
+  const readFrameMaxWidth = useMemoizedFn(
+    (fallbackWidth: LooseOptional<number>): Nullable<number> => {
+      if (maxFrameWidthRef.current) return maxFrameWidthRef.current
+
+      const measuredWidth = readHostWidth(hostRef.current)
+      if (measuredWidth) {
+        maxFrameWidthRef.current = measuredWidth
+        return measuredWidth
+      }
+
+      return readFrameMeasure(fallbackWidth)
+    }
+  )
+
+  const setResolvedFrameFit = useMemoizedFn((nextFit: HtmlArtifactFrameFit): void => {
+    frameFitRef.current = nextFit
+    setFrameFit(nextFit)
+
+    if (iframeRef.current) {
+      applyFrameFitToIframe(iframeRef.current, nextFit, fillHost)
+    }
+  })
+
+  useEffect(() => {
+    appliedPatchCountRef.current = 0
+    maxFrameWidthRef.current = null
+    frameFitFinalizedRef.current = false
+    clearFrameFitFinalization()
+    setResolvedFrameFit(resolveHtmlArtifactFrameFit({ fallbackHeight: initialHeight }))
+  }, [clearFrameFitFinalization, initialHeight, reloadKey, setResolvedFrameFit])
+
+  useEffect(() => {
+    if (!sizeLockReady) {
+      clearFrameFitFinalization()
+      frameFitFinalizedRef.current = false
+      return
+    }
+
+    scheduleFrameFitFinalization()
+  }, [clearFrameFitFinalization, scheduleFrameFitFinalization, sizeLockReady])
+
+  useEffect(() => () => clearFrameFitFinalization(), [clearFrameFitFinalization])
+
+  useEffect(() => {
+    const host = hostRef.current
+
+    if (!host) return undefined
+
+    host.replaceChildren()
+
+    if (!isInViewport) return undefined
+
+    const revokeCurrentBlob = (): void => {
+      if (blobUrlRef.current) {
+        URL.revokeObjectURL(blobUrlRef.current)
+        blobUrlRef.current = null
+      }
+    }
+
+    const createBlobUrl = (): string => {
+      const shellHtml = buildWidgetFrameShellHtml(htmlLatest.current)
+      return URL.createObjectURL(new Blob([shellHtml], { type: 'text/html' }))
+    }
+    const iframe = document.createElement('iframe')
+    iframe.className = styles.frame
+    iframe.title = title
+    iframe.referrerPolicy = 'no-referrer'
+    iframe.setAttribute('sandbox', WIDGET_IFRAME_SANDBOX)
+    applyFrameFitToIframe(iframe, frameFitRef.current, fillHost)
+    iframe.style.opacity = '0'
+
+    const handleLoad = (): void => {
+      iframe.style.opacity = '1'
+      postRenderMessage()
+    }
+
+    iframe.addEventListener('load', handleLoad)
+
+    const firstUrl = createBlobUrl()
+    blobUrlRef.current = firstUrl
+    iframe.src = firstUrl
+    host.appendChild(iframe)
+    iframeRef.current = iframe
+
+    return () => {
+      iframe.removeEventListener('load', handleLoad)
+      iframe.remove()
+      iframeRef.current = null
+      revokeCurrentBlob()
+    }
+  }, [fillHost, htmlLatest, isInViewport, postRenderMessage, reloadKey, shellKind, title])
+
+  useEffect(() => {
+    postRenderMessage()
+  }, [html, postRenderMessage])
+
+  useEffect(() => {
+    postPatchMessage()
+  }, [patchRevision, postPatchMessage])
+
+  const handleIframeMessage = useMemoizedFn((event: MessageEvent): void => {
+    const iframeWindow = iframeRef.current?.contentWindow
+    if (!iframeWindow || event.source !== iframeWindow) return
+
+    const data = event.data as {
+      type?: any
+      height?: any
+      width?: any
+      naturalHeight?: any
+      naturalWidth?: any
+      rendered?: any
+      prompt?: any
+      url?: any
+      message?: any
+      phase?: any
+      patchType?: any
+      patchId?: any
+    }
+    if (!data || !isObject(data)) return
+
+    if (data.type === WIDGET_MSG_RESIZE) {
+      if (!isTrue(data.rendered)) return
+
+      const naturalHeight = readFrameMeasure(data.naturalHeight) ?? readFrameMeasure(data.height)
+      const reportedNaturalWidth =
+        readFrameMeasure(data.naturalWidth) ?? readFrameMeasure(data.width)
+      const currentFit = frameFitRef.current
+      const finalizedReportHasGrowth =
+        frameFitFinalizedRef.current &&
+        ((isPresent(naturalHeight) && naturalHeight > currentFit.contentHeight + 1) ||
+          (isPresent(reportedNaturalWidth) && reportedNaturalWidth > currentFit.contentWidth + 1))
+
+      if (frameFitFinalizedRef.current && !finalizedReportHasGrowth) return
+      if (finalizedReportHasGrowth) {
+        frameFitFinalizedRef.current = false
+        clearFrameFitFinalization()
+      }
+
+      const maxViewportWidth = readFrameMaxWidth(reportedNaturalWidth)
+      const naturalWidth = reportedNaturalWidth ?? maxViewportWidth
+
+      const nextFit = resolveHtmlArtifactFrameFit({
+        fallbackHeight: initialHeight,
+        preferViewportWidth: fitViewportWidth,
+        maxViewportWidth,
+        naturalHeight,
+        naturalWidth,
+      })
+      setResolvedFrameFit(nextFit)
+
+      if (nextFit.locked && sizeLockReadyLatest.current) {
+        scheduleFrameFitFinalization()
+      }
+      return
+    }
+
+    if (data.type === WIDGET_MSG_SEND_PROMPT) {
+      const prompt = readString(data.prompt)
+      if (prompt) {
+        window.dispatchEvent(
+          new CustomEvent('velaros:widget-prompt', {
+            detail: { prompt, title: titleLatest.current },
+          })
+        )
+      }
+      return
+    }
+
+    if (data.type === WIDGET_MSG_OPEN_LINK) {
+      const url = readString(data.url)
+      const externalUrl = normalizeHtmlArtifactExternalUrl(url)
+      if (externalUrl) {
+        window.open(externalUrl, '_blank', 'noopener,noreferrer')
+      }
+      return
+    }
+
+    if (data.type === WIDGET_MSG_ERROR) {
+      const message = readString(data.message)
+      if (message) {
+        const phase = readString(data.phase)
+        const patchType = readString(data.patchType)
+        const patchId = readString(data.patchId)
+        window.dispatchEvent(
+          new CustomEvent('velaros:widget-error', {
+            detail: {
+              message,
+              artifactId: artifactIdLatest.current,
+              title: titleLatest.current,
+              protocolText: protocolTextLatest.current,
+              phase: toOptional(phase),
+              patchType: toOptional(patchType),
+              patchId: toOptional(patchId),
+            },
+          })
+        )
+      }
+    }
+  })
+
+  useEventListener('message', handleIframeMessage)
+
+  const handleWheelCapture = useMemoizedFn((event: React.WheelEvent<HTMLDivElement>): void => {
+    event.stopPropagation()
+  })
+
+  const frameHostStyle: React.CSSProperties = fillHost
+    ? { height: '100%', width: '100%' }
+    : frameFit.locked
+      ? { height: frameFit.viewportHeight, width: frameFit.viewportWidth }
+      : { minHeight: frameFit.viewportHeight }
+
+  return (
+    <div
+      ref={hostRef}
+      className={cx('frameHost', fillHost ? 'frameHostFill' : false)}
+      onWheelCapture={handleWheelCapture}
+      style={frameHostStyle}
+    />
+  )
+}

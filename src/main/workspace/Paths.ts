@@ -1,0 +1,107 @@
+import { homedir } from 'node:os'
+import { dirname, isAbsolute, resolve } from 'node:path'
+
+import { shouldSkipWorkspaceToolDirectory } from '@velaros/core/constants/workspaceVisibility'
+import { AppError } from '@velaros/core/error'
+import {
+  getRelativePathInsideRoot,
+  toPortableRelativePath,
+} from '@velaros/core/utils/PathContainmentHelper'
+import { platformCompatibility } from '@velaros/core/utils/PlatformCompatibilityHelper'
+
+import type { WorkspaceRootService } from './domain'
+
+/**
+ * 工作区路径辅助器。
+ *
+ * 所有文件、Git、命令相关路径都会经过这里，核心职责是：
+ * 把用户输入统一成平台路径、限制在工作区根目录内，并屏蔽内部保留目录。
+ */
+class WorkspacePaths {
+  constructor(private readonly workspaceRootService: WorkspaceRootService) {}
+
+  /** 当前执行根目录，可能是用户项目根，也可能是某个会话专用执行目录。 */
+  public getRootPath(): string {
+    return this.workspaceRootService.getExecutionRootPath()
+  }
+
+  /** 当前会话隐藏系统工作区根目录，用于存放系统级临时产物（如命令日志）。 */
+  public getSystemWorkspaceRootPath(): Nullable<string> {
+    return this.workspaceRootService.getSystemWorkspaceRootPath()
+  }
+
+  /**
+   * 把用户输入路径解析成绝对路径。
+   *
+   * 默认要求路径在工作区根目录内；只有 root service 明确允许越界访问时，
+   * 才会返回根目录外路径。
+   */
+  public resolveWithinRoot(inputPath: string): string {
+    const rootPath = this.getRootPath()
+    const normalizedInputPath = this.normalizeInputPath(inputPath)
+    const resolvedPath = isAbsolute(normalizedInputPath)
+      ? resolve(normalizedInputPath)
+      : resolve(rootPath, normalizedInputPath)
+
+    // 部分系统级工作流需要访问根目录外资源，这个权限必须由 WorkspaceRootService 明确开启。
+    if (this.workspaceRootService.canAccessOutsideRoot()) return resolvedPath
+
+    if (getRelativePathInsideRoot(rootPath, resolvedPath)) return resolvedPath
+
+    throw new AppError('PERMISSION', `路径超出工作区范围：${inputPath}`)
+  }
+
+  /** 处理用户输入里的 ~、平台分隔符等差异。 */
+  private normalizeInputPath(inputPath: string): string {
+    return platformCompatibility.normalizeUserPathInput(inputPath, homedir())
+  }
+
+  /**
+   * 把绝对路径转成工作区相对路径。
+   *
+   * 如果路径不在根目录内，就退回解析后的绝对路径，避免生成误导性的相对路径。
+   */
+  public toRelativePath(absolutePath: string): string {
+    const rootPath = this.getRootPath()
+    const relativePath = getRelativePathInsideRoot(rootPath, absolutePath)
+
+    if (!relativePath) return resolve(absolutePath)
+
+    return toPortableRelativePath(relativePath)
+  }
+
+  /** 标准化成绝对路径，主要用于返回给上层展示。 */
+  public toAbsolutePath(path: string): string {
+    return resolve(path)
+  }
+
+  /** 获取父目录，写文件前用于递归创建目录。 */
+  public getParentDir(inputPath: string): string {
+    return dirname(inputPath)
+  }
+
+  /** 判断目录是否应从模型可见文件树中跳过。 */
+  public shouldSkipDirectory(name: string): boolean {
+    return shouldSkipWorkspaceToolDirectory(name)
+  }
+
+  /**
+   * 校验路径对模型可见。
+   *
+   * app 私有存档（archive/）物理上在执行根外，resolveWithinRoot 的根禁闭
+   * 已天然挡掉——不再需要保留名黑名单。这里只拦截 shouldSkipWorkspaceToolDirectory
+   * 覆盖的目录（如 .git、node_modules），防止模型绕过遍历排除、直接用绝对路径读写。
+   */
+  public assertPathIsModelVisible(inputPath: string): void {
+    const resolvedPath = this.resolveWithinRoot(inputPath)
+    const rootPath = this.getRootPath()
+    const relativePath = getRelativePathInsideRoot(rootPath, resolvedPath)
+    const normalizedRelativePath = platformCompatibility.splitPathTextSegments(relativePath ?? '')
+
+    if (normalizedRelativePath.some((segment) => shouldSkipWorkspaceToolDirectory(segment))) {
+      throw new AppError('PERMISSION', `路径属于工具排除目录，模型不可访问：${inputPath}`)
+    }
+  }
+}
+
+export { WorkspacePaths as WorkspacePathHelper,WorkspacePaths }

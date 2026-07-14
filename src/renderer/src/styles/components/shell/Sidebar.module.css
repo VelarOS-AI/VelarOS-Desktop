@@ -1,0 +1,1132 @@
+@reference "../../../index.css";
+
+.root {
+  @apply fixed left-0 top-0 z-20 flex h-full flex-col overflow-hidden border-r;
+  --shell-sidebar-active-ink: #000;
+  background: var(--shell-sidebar-bg);
+  border-color: var(--shell-sidebar-border);
+  box-shadow: var(--shell-sidebar-shadow);
+  backdrop-filter: var(--shell-sidebar-backdrop-filter);
+  -webkit-backdrop-filter: var(--shell-sidebar-backdrop-filter);
+  transition: width 280ms ease;
+
+  &.expanded {
+    width: var(--shell-sidebar-expanded-width);
+  }
+
+  &.collapsed {
+    width: var(--shell-sidebar-collapsed-width);
+  }
+}
+
+.previewRoot {
+  position: relative;
+  left: auto;
+  top: auto;
+  z-index: auto;
+  width: var(--shell-sidebar-expanded-width);
+  height: 460px;
+  border: 1px solid var(--shell-sidebar-border);
+  border-radius: var(--ui-radius-panel);
+}
+
+.dragRegion {
+  @apply h-7 shrink-0;
+  -webkit-app-region: drag;
+}
+
+.inner {
+  @apply flex min-h-0 flex-1 flex-col px-2.5;
+
+  &.collapsed {
+    width: var(--shell-sidebar-collapsed-width);
+  }
+}
+
+.header {
+  @apply flex items-center justify-between py-2.5;
+  -webkit-app-region: drag;
+}
+
+.brandButton {
+  @apply flex h-9 shrink-0 items-center justify-start rounded-md border-transparent px-2 shadow-none transition-all duration-300;
+  @apply cursor-pointer;
+  -webkit-app-region: no-drag;
+
+  &.collapsed {
+    @apply w-full justify-center;
+  }
+}
+
+.brandButton:hover {
+  background: var(--shell-sidebar-hover-bg);
+}
+
+.brandTitle {
+  @apply truncate whitespace-nowrap text-[14px] font-semibold text-foreground;
+}
+
+.collapsedBrandMark {
+  @apply shrink-0;
+  color: var(--foreground);
+}
+
+.toggleButton {
+  @apply flex h-8 w-8 shrink-0 items-center justify-center rounded-md border-transparent p-1.5 text-muted-foreground shadow-none transition-all duration-300;
+  -webkit-app-region: no-drag;
+}
+
+.toggleButton:hover {
+  @apply text-foreground;
+  background: var(--shell-sidebar-hover-bg);
+}
+
+.toggleButton.hidden {
+  @apply pointer-events-none opacity-0;
+}
+
+.navBlock {
+  @apply shrink-0;
+}
+
+.navItem {
+  @apply mb-1 flex w-full cursor-pointer items-center border-transparent text-sm shadow-none transition-all;
+  height: var(--shell-sidebar-item-height);
+  border-radius: var(--shell-sidebar-item-radius);
+  -webkit-app-region: no-drag;
+
+  &.collapsed {
+    @apply px-0;
+  }
+
+  &:not(.collapsed) {
+    gap: var(--shell-sidebar-item-gap);
+    padding-inline: var(--shell-sidebar-item-padding-x);
+  }
+}
+
+/* Foundation `.velar-button` uses `justify-center` with equal specificity to module classes */
+button.navItem {
+  justify-content: flex-start;
+  border-radius: var(--shell-sidebar-item-radius);
+}
+
+button.navItem.collapsed {
+  justify-content: center;
+}
+
+.navItem.active {
+  @apply font-medium text-foreground;
+  border-radius: var(--shell-sidebar-item-radius);
+  background: var(--shell-sidebar-active-bg);
+}
+
+.navItem.active svg {
+  color: var(--primary);
+}
+
+.navItem.inactive {
+  color: var(--foreground-secondary);
+}
+
+.navItem.inactive:hover {
+  @apply text-foreground;
+  border-radius: var(--shell-sidebar-item-radius);
+  background: var(--shell-sidebar-hover-bg);
+}
+
+.navLabel {
+  @apply truncate whitespace-nowrap text-[13px];
+
+  &.hiddenLabel {
+    @apply w-0 overflow-hidden opacity-0;
+  }
+}
+
+.sectionDivider {
+  @apply my-2;
+}
+
+.body {
+  @apply flex w-full min-w-0 flex-1 flex-col min-h-0 overflow-y-auto overflow-x-hidden;
+  margin-right: -4px;
+  padding-right: 4px;
+  scrollbar-width: thin;
+  scrollbar-color: transparent transparent;
+}
+
+.body::-webkit-scrollbar {
+  width: 4px;
+  height: 4px;
+  background: transparent;
+}
+
+.body::-webkit-scrollbar-thumb {
+  background: transparent;
+  border-radius: 999px;
+}
+
+.body:hover,
+.body:focus-within,
+.bodyScrollActive {
+  scrollbar-color: var(--scrollbar-thumb) transparent;
+}
+
+.body:hover::-webkit-scrollbar-thumb,
+.body:focus-within::-webkit-scrollbar-thumb,
+.bodyScrollActive::-webkit-scrollbar-thumb {
+  background: var(--scrollbar-thumb);
+  border-radius: 999px;
+}
+
+.body:hover::-webkit-scrollbar-thumb:hover,
+.body:focus-within::-webkit-scrollbar-thumb:hover,
+.bodyScrollActive::-webkit-scrollbar-thumb:hover {
+  background: var(--scrollbar-thumb-hover);
+}
+
+.sessionHeader {
+  @apply mb-2 flex items-center justify-between px-2;
+}
+
+.sessionHeaderTitle {
+  @apply flex min-w-0 items-center gap-1.5;
+}
+
+.sessionHeaderLabel {
+  @apply text-[11px] font-medium;
+  color: var(--foreground-secondary);
+}
+
+.sessionHeaderActions {
+  @apply inline-flex shrink-0 items-center gap-0.5;
+}
+
+.sessionNewButton {
+  @apply flex items-center justify-center rounded-md border-transparent text-muted-foreground/70 shadow-none transition-colors;
+  width: var(--shell-sidebar-action-size);
+  height: var(--shell-sidebar-action-size);
+  -webkit-app-region: no-drag;
+}
+
+.sessionNewButton:hover {
+  @apply text-muted-foreground;
+  background: var(--shell-sidebar-hover-bg);
+}
+
+.sessionNewButtonActive,
+.sessionNewButtonActive:hover {
+  color: var(--status-green);
+  background: var(--status-green-soft);
+}
+
+.sessionNewButtonActive svg,
+.sessionNewButtonActiveIcon.sessionNewButtonActiveIcon {
+  color: var(--status-green);
+}
+
+.sessionList {
+  @apply m-0 w-full min-w-0 list-none flex flex-col gap-0.5 pb-3;
+}
+
+.sessionListKeyboardActive .sessionItem:focus-within,
+.sessionListKeyboardActive .sessionFolderHeader:focus-within {
+  @apply text-foreground;
+  background: var(--shell-sidebar-hover-bg);
+  box-shadow: inset 0 0 0 1px var(--input);
+}
+
+.sessionListKeyboardActive .sessionFolderHeader:focus-within:not(:hover) {
+  @apply text-foreground;
+  background: var(--shell-sidebar-hover-bg);
+  box-shadow: inset 0 0 0 1px var(--input);
+}
+
+.sessionListKeyboardActive button.sessionMain:focus-visible,
+.sessionListKeyboardActive button.sessionFolderMain:focus-visible {
+  background: transparent;
+  box-shadow: none;
+}
+
+.sessionFolderGroup {
+  @apply m-0 list-none flex min-w-0 flex-col gap-1;
+}
+
+.sessionFolderGroup[data-dragging='true'] {
+  position: relative;
+  z-index: 3;
+  border-radius: var(--shell-sidebar-item-radius);
+  background: var(--shell-sidebar-hover-bg);
+  box-shadow: 0 14px 36px color-mix(in srgb, var(--foreground) 18%, transparent);
+  transform: translateY(-1px);
+}
+
+.sessionFolderHeader {
+  @apply relative flex w-full max-w-full min-w-0 items-center gap-1 border-transparent py-0 text-left shadow-none transition-colors;
+  color: var(--foreground-secondary);
+  height: var(--shell-sidebar-item-height);
+  padding-inline: 0 var(--shell-sidebar-row-action-padding-end);
+  border-radius: var(--shell-sidebar-item-radius);
+  cursor: default;
+  user-select: none;
+  -webkit-app-region: no-drag;
+  transition-property: color, background-color, box-shadow, transform;
+  transition-duration: 0.12s;
+  transition-timing-function: ease;
+}
+
+.sessionFolderHeader:hover {
+  @apply text-foreground;
+  border-radius: var(--shell-sidebar-item-radius);
+  background: var(--shell-sidebar-hover-bg);
+}
+
+.sessionFolderHeader:focus-within:not(:hover) {
+  color: var(--foreground-secondary);
+  background: transparent;
+}
+
+.sessionFolderHeader[data-active='true'] {
+  color: var(--shell-sidebar-active-ink);
+}
+
+.sessionFolderGroup[data-dragging='true'] .sessionFolderHeader {
+  @apply text-foreground;
+  background: var(--shell-sidebar-hover-bg);
+  cursor: grabbing;
+}
+
+.sessionFolderGroup[data-member-drop-placement='inside'] .sessionFolderHeader {
+  @apply text-foreground;
+  background: var(--shell-sidebar-hover-bg);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--foreground) 20%, transparent);
+}
+
+.sessionFolderGroup[data-drop-placement='before'] .sessionFolderHeader::before,
+.sessionFolderGroup[data-drop-placement='after'] .sessionFolderHeader::after {
+  content: '';
+  position: absolute;
+  inset-inline: 8px;
+  height: 2px;
+  border-radius: 999px;
+  background: var(--foreground);
+  opacity: 0.22;
+}
+
+.sessionFolderGroup[data-drop-placement='before'] .sessionFolderHeader::before {
+  top: -2px;
+}
+
+.sessionFolderGroup[data-drop-placement='after'] .sessionFolderHeader::after {
+  bottom: -2px;
+}
+
+.sessionFolderControls {
+  @apply flex shrink-0 items-center gap-0.5;
+  width: 0;
+  overflow: hidden;
+  opacity: 0;
+  transition:
+    width 0.14s ease,
+    opacity 0.12s ease;
+  pointer-events: none;
+}
+
+.sessionFolderHeader:hover .sessionFolderControls,
+.sessionListKeyboardActive .sessionFolderHeader:focus-within .sessionFolderControls {
+  width: calc(var(--shell-sidebar-action-size) * 2 + 2px);
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.sessionFolderMain {
+  @apply flex min-w-0 flex-1 items-center justify-start rounded-md border-transparent bg-transparent py-1 text-left shadow-none;
+  width: 100%;
+  height: 100%;
+  gap: var(--shell-sidebar-item-gap);
+  padding-inline: var(--shell-sidebar-item-padding-x);
+  padding-inline-start: var(--shell-sidebar-folder-padding-start);
+}
+
+button.sessionFolderMain {
+  justify-content: flex-start;
+  height: 100%;
+  gap: var(--shell-sidebar-item-gap);
+  padding-inline: var(--shell-sidebar-item-padding-x);
+  padding-inline-start: var(--shell-sidebar-folder-padding-start);
+  border-radius: inherit;
+  cursor: default;
+}
+
+.sessionFolderGroup[data-dragging='true'] button.sessionFolderMain {
+  cursor: grabbing;
+}
+
+.sessionFolderHeader button.sessionFolderMain:hover {
+  background: transparent;
+  transform: none;
+}
+
+.sessionFolderHeader button.sessionFolderMain:focus-visible {
+  background: transparent;
+  box-shadow: none;
+}
+
+.sessionListKeyboardActive .sessionFolderHeader button.sessionFolderMain:focus-visible {
+  background: transparent;
+  box-shadow: none;
+}
+
+.sessionFolderMain svg {
+  @apply shrink-0;
+}
+
+.sessionFolderLeadIconSlot {
+  @apply relative flex shrink-0 items-center justify-center;
+  width: var(--shell-sidebar-folder-icon-size);
+  height: var(--shell-sidebar-folder-icon-size);
+  cursor: grab;
+}
+
+.sessionFolderLeadIconSlot:active,
+.sessionFolderGroup[data-dragging='true'] .sessionFolderLeadIconSlot {
+  cursor: grabbing;
+}
+
+.sessionFolderLeadIconSlot svg {
+  position: absolute;
+  inset: 0;
+  width: var(--shell-sidebar-folder-icon-size);
+  height: var(--shell-sidebar-folder-icon-size);
+  transition: opacity 0.12s ease;
+}
+
+.sessionFolderMain .sessionFolderChevronIcon.sessionFolderChevronIcon {
+  opacity: 1;
+}
+
+.sessionFolderMain .sessionFolderDragIcon.sessionFolderDragIcon {
+  opacity: 0;
+}
+
+.sessionFolderHeader:hover .sessionFolderChevronIcon,
+.sessionFolderGroup[data-dragging='true'] .sessionFolderChevronIcon {
+  opacity: 0;
+}
+
+.sessionFolderHeader:hover .sessionFolderDragIcon,
+.sessionFolderGroup[data-dragging='true'] .sessionFolderDragIcon {
+  opacity: 1;
+}
+
+.sessionFolderMain .sessionFolderGlyphIcon.sessionFolderGlyphIcon {
+  width: 16px;
+  height: 16px;
+}
+
+.sessionFolderHeader[data-pinned='true'] .sessionFolderGlyphIcon {
+  color: var(--status-amber);
+}
+
+.sessionFolderTitle {
+  @apply min-w-0 flex-1 truncate text-left text-[12px] leading-5;
+  color: var(--foreground);
+}
+
+.sessionFolderHeader[data-active='true'] button.sessionFolderMain,
+.sessionFolderHeader[data-active='true'] .sessionFolderMain svg,
+.sessionFolderHeader[data-active='true'] .sessionFolderTitle,
+.sessionFolderHeader[data-active='true'] .sidebarMarqueeTitleText {
+  color: var(--shell-sidebar-active-ink);
+}
+
+.sessionFolderCount {
+  @apply shrink-0 text-[10px] tabular-nums text-muted-foreground/70;
+  margin-inline: 3px 2px;
+}
+
+.sessionFolderHeader[data-active='true'] .sessionFolderCount {
+  color: var(--shell-sidebar-active-ink);
+}
+
+/* 目录操作收进 .sessionFolderControls，默认不占标题宽度。 */
+.sessionFolderArchiveButton {
+  @apply shrink-0;
+}
+
+.sessionFolderPinButton {
+  @apply shrink-0;
+}
+
+.sessionFolderPinButton[data-pinned='true'] {
+  color: var(--foreground);
+}
+
+/* 「+」默认折叠；悬浮目录头时显现，悬浮其上在侧栏外浮出工作区与记忆入口。 */
+.folderAddControl {
+  @apply relative flex shrink-0 items-center;
+  width: 0;
+  overflow: hidden;
+  opacity: 0;
+  transition:
+    width 0.14s ease,
+    opacity 0.12s ease;
+  pointer-events: none;
+}
+
+.sessionFolderHeader:hover .folderAddControl,
+.sessionListKeyboardActive .sessionFolderHeader:focus-within .folderAddControl,
+.folderAddControl:focus-within {
+  width: var(--shell-sidebar-action-size);
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.folderAddButton {
+  @apply flex h-5 w-5 shrink-0 items-center justify-center rounded text-muted-foreground/80 transition-colors;
+  cursor: default;
+}
+
+.folderAddControl:hover .folderAddButton {
+  @apply text-foreground;
+  background: var(--chrome-rail-hover-bg);
+}
+
+.folderAddButton svg {
+  @apply h-3.5 w-3.5;
+}
+
+/* 经 portal 渲染到 body，position:fixed 逃逸侧边栏 overflow/backdrop-filter 裁剪；
+   坐标由 JS 放到整个侧边栏边界之外，不能覆盖下方会话的操作按钮。 */
+.folderAddPopover {
+  @apply fixed z-[60] flex flex-col items-center gap-1 p-1;
+  border-radius: var(--ui-radius-panel);
+  border: 1px solid var(--input);
+  background: var(--card);
+  box-shadow: 0 24px 56px color-mix(in srgb, var(--foreground) 12%, transparent);
+}
+
+.folderAddItem {
+  @apply relative flex h-7 w-7 items-center justify-center rounded-md border-transparent text-foreground-secondary shadow-none transition-colors;
+}
+
+.folderAddItem:hover {
+  @apply text-foreground;
+  background: var(--chrome-rail-hover-bg);
+}
+
+/* 图标右侧气泡说明。 */
+.folderAddItemTip {
+  @apply pointer-events-none absolute left-full top-1/2 z-50 ml-2 -translate-y-1/2 whitespace-nowrap rounded-md px-2 py-1 text-[11px] leading-4 opacity-0;
+  border: 1px solid var(--input);
+  background: var(--card);
+  color: var(--foreground);
+  box-shadow: 0 12px 32px color-mix(in srgb, var(--foreground) 12%, transparent);
+  transition: opacity 0.12s ease;
+}
+
+.folderAddItem:hover .folderAddItemTip {
+  @apply opacity-100;
+}
+
+.sessionFolderList {
+  @apply m-0 list-none flex flex-col gap-0.5 pl-6;
+}
+
+.sessionItem {
+  @apply relative flex w-full max-w-full items-center gap-1 border-transparent py-0 text-left shadow-none transition-colors;
+  min-height: var(--shell-sidebar-item-height);
+  padding-inline: 0 var(--shell-sidebar-row-action-padding-end);
+  border-radius: var(--shell-sidebar-item-radius);
+  -webkit-app-region: no-drag;
+}
+
+.sessionItem[data-dragging='true'] {
+  opacity: 0.58;
+}
+
+.sessionItem[data-drop-placement='before']::before,
+.sessionItem[data-drop-placement='after']::after {
+  content: '';
+  position: absolute;
+  inset-inline: 8px;
+  height: 2px;
+  border-radius: 999px;
+  background: var(--foreground);
+  opacity: 0.24;
+  pointer-events: none;
+}
+
+.sessionItem[data-drop-placement='before']::before {
+  top: -2px;
+}
+
+.sessionItem[data-drop-placement='after']::after {
+  bottom: -2px;
+}
+
+.sessionItemActive {
+  @apply text-foreground;
+  border-radius: var(--shell-sidebar-item-radius);
+  background: var(--shell-sidebar-active-bg);
+}
+
+.sessionItemInactive {
+  color: var(--foreground-secondary);
+}
+
+.sessionItemInactive:hover {
+  @apply text-foreground;
+  border-radius: var(--shell-sidebar-item-radius);
+  background: var(--shell-sidebar-hover-bg);
+}
+
+button.sessionMain {
+  min-height: var(--shell-sidebar-item-height);
+  gap: var(--shell-sidebar-item-gap);
+  padding-inline: var(--shell-sidebar-item-padding-x);
+  padding-inline-start: var(--shell-sidebar-session-padding-start);
+  border-radius: inherit;
+}
+
+.sessionMain {
+  @apply flex min-w-0 flex-1 items-center justify-start overflow-hidden rounded-md border-transparent bg-transparent py-1 text-left shadow-none;
+  width: 100%;
+  min-height: var(--shell-sidebar-item-height);
+  gap: var(--shell-sidebar-item-gap);
+  padding-inline: var(--shell-sidebar-item-padding-x);
+  padding-inline-start: var(--shell-sidebar-session-padding-start);
+}
+
+/* Ghost button hover bg stacks on `sessionItem*` row bg; beat `.velar-button-variant-ghost:hover`. */
+.sessionItem button.sessionMain:hover {
+  background: transparent;
+  transform: none;
+}
+
+/* 成员（工作区）行左侧图标：系统/项目/浏览器，同时承担执行态提示。 */
+.sessionWorkspaceIcon {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 11px;
+  height: 14px;
+  color: var(--muted-foreground);
+}
+
+.sessionItemActive .sessionWorkspaceIcon {
+  color: var(--shell-sidebar-active-ink);
+}
+
+.sessionItemActive .sessionTitle,
+.sessionItemActive .sessionTitleText,
+.sessionItemActive .sidebarMarqueeTitleText {
+  color: var(--shell-sidebar-active-ink);
+}
+
+.sessionWorkspaceIconRunning {
+  color: var(--status-green);
+}
+
+.sessionWorkspaceIconPaused {
+  color: var(--status-amber);
+}
+
+.sessionActions {
+  @apply flex shrink-0 items-center gap-0.5;
+  width: 0;
+  overflow: hidden;
+  opacity: 0;
+  justify-content: flex-end;
+  transition:
+    width 0.14s ease,
+    opacity 0.12s ease;
+  pointer-events: none;
+}
+
+.sessionItem:hover .sessionActions,
+.sessionItem:focus-within .sessionActions {
+  width: calc(var(--shell-sidebar-action-size) * 2 + 2px);
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.sessionActions[data-member-pinned='true'] {
+  width: var(--shell-sidebar-action-size);
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.sessionItem:not(:hover):not(:focus-within)
+  .sessionActions[data-member-pinned='true']:not(.sessionActionsWithStatus)
+  .sessionAction:not(.sessionMemberPinButton) {
+  display: none;
+}
+
+.sessionActionsWithStatus,
+.sessionActionsWithStatus[data-can-rename='true'] {
+  width: var(--shell-sidebar-action-size);
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.sessionItem:not(:hover):not(:focus-within)
+  .sessionActionsWithStatus
+  .sessionAction:not(.sessionTerminateBackgroundButton) {
+  display: none;
+}
+
+.sessionItem:hover .sessionActions[data-can-rename='true'],
+.sessionItem:focus-within .sessionActions[data-can-rename='true'] {
+  width: calc(var(--shell-sidebar-action-size) * 3 + 4px);
+}
+
+.sessionItem:hover .sessionActionsWithStatus,
+.sessionItem:focus-within .sessionActionsWithStatus {
+  width: calc(var(--shell-sidebar-action-size) * 3 + 4px);
+}
+
+.sessionItem:hover .sessionActionsWithStatus[data-can-rename='true'],
+.sessionItem:focus-within .sessionActionsWithStatus[data-can-rename='true'] {
+  width: calc(var(--shell-sidebar-action-size) * 4 + 6px);
+}
+
+.sessionAction {
+  @apply rounded-md text-muted-foreground;
+  width: var(--shell-sidebar-action-size);
+  height: var(--shell-sidebar-action-size);
+}
+
+button.sessionAction {
+  width: var(--shell-sidebar-action-size);
+  height: var(--shell-sidebar-action-size);
+}
+
+button.sessionAction:hover {
+  @apply text-foreground;
+  background: transparent;
+  transform: none;
+}
+
+.sessionMemberPinButton[data-pinned='true'] {
+  color: var(--status-amber);
+}
+
+.sessionAction .sessionActionIcon.sessionActionIcon {
+  width: var(--shell-sidebar-action-icon-size);
+  height: var(--shell-sidebar-action-icon-size);
+}
+
+.sessionStopIcon {
+  @apply block shrink-0;
+  width: 8px;
+  height: 8px;
+  border-radius: 1px;
+  background: currentColor;
+}
+
+.sessionTitleWrap {
+  @apply flex min-w-0 flex-1 items-center gap-1.5;
+}
+
+.sessionTitle {
+  @apply relative min-w-0 flex-1 overflow-hidden text-left text-[12px] leading-5;
+  color: var(--foreground);
+  isolation: isolate;
+}
+
+.sessionTitleText {
+  display: inline-block;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  box-sizing: border-box;
+  border-right: 2px solid transparent;
+  text-overflow: ellipsis;
+  vertical-align: bottom;
+  white-space: nowrap;
+}
+
+.sidebarMarqueeTitle {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.sidebarMarqueeTitleTrack {
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+  transform: translateX(0);
+}
+
+.sidebarMarqueeTitleText {
+  color: inherit;
+  display: inline-block;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  box-sizing: border-box;
+  text-overflow: ellipsis;
+  vertical-align: bottom;
+  white-space: nowrap;
+}
+
+.sidebarMarqueeTitle[data-marquee-active='true'] .sidebarMarqueeTitleTrack {
+  display: inline-flex;
+  align-items: baseline;
+  max-width: none;
+  animation: sidebar-title-marquee-loop var(--sidebar-title-marquee-duration) linear infinite;
+  will-change: transform;
+}
+
+.sidebarMarqueeTitle[data-marquee-active='true'] .sidebarMarqueeTitleText {
+  flex: 0 0 auto;
+  max-width: none;
+  overflow: visible;
+  text-overflow: clip;
+}
+
+.sidebarMarqueeTitleGap {
+  flex: 0 0 var(--sidebar-title-marquee-gap-distance);
+  width: var(--sidebar-title-marquee-gap-distance);
+}
+
+.sessionTitleTyping .sessionTitleText {
+  border-right-color: color-mix(in srgb, var(--foreground-secondary) 72%, transparent);
+  animation: session-title-caret 720ms steps(1, end) infinite;
+}
+
+.sessionKindBadge {
+  @apply shrink-0 text-[9px] font-semibold uppercase leading-4 text-muted-foreground;
+}
+
+/* DEV label: keep muted even when row/title is foreground (Text default tone + hover) */
+.sessionItem .sessionKindBadge {
+  @apply text-muted-foreground;
+}
+
+.sessionItem .sessionKindBadgeRunning {
+  color: var(--status-green);
+}
+
+.crewLaneSection {
+  @apply shrink-0 px-2 pb-2 pt-1;
+}
+
+.crewLaneHeader {
+  @apply mb-1 block text-[10px] font-semibold uppercase leading-4 text-muted-foreground;
+}
+
+.crewLaneList {
+  @apply flex min-w-0 list-none flex-col gap-1 p-0;
+}
+
+.crewLaneItem {
+  @apply flex min-w-0 items-center gap-2 rounded-md px-2 py-1.5;
+  background: color-mix(in srgb, var(--shell-sidebar-hover-bg) 58%, transparent);
+}
+
+.crewLaneSelectButton {
+  @apply flex min-w-0 flex-1 items-center gap-2 rounded text-left;
+}
+
+.crewLaneSelectButton:focus-visible {
+  @apply outline-none ring-1 ring-ring/50;
+}
+
+.crewLaneStatusDot {
+  @apply h-1.5 w-1.5 shrink-0 rounded-full bg-muted-foreground/35;
+}
+
+.crewLaneStatusRunning {
+  background: var(--status-green);
+  animation: session-dot-running 2.2s ease-in-out infinite;
+}
+
+.crewLaneStatusBlocked {
+  background: var(--status-amber);
+}
+
+.crewLaneStatusFailed {
+  background: var(--status-red);
+}
+
+.crewLaneStatusCompleted {
+  background: var(--foreground-secondary);
+}
+
+.crewLaneText {
+  @apply flex min-w-0 flex-1 flex-col;
+}
+
+.crewLaneTitle {
+  @apply truncate text-[11px] font-medium leading-4 text-foreground;
+}
+
+.crewLaneMeta {
+  @apply truncate text-[10px] leading-4 text-muted-foreground;
+}
+
+.crewLanePreviewButton,
+.crewLaneCancelButton {
+  @apply inline-flex h-6 w-6 shrink-0 items-center justify-center rounded text-muted-foreground transition-colors;
+}
+
+.crewLanePreviewButton:hover,
+.crewLanePreviewButton[data-active='true'] {
+  color: var(--foreground);
+  background: var(--chrome-rail-hover-bg);
+}
+
+.crewLanePreviewButton[data-active='true'] {
+  color: var(--primary);
+  background: color-mix(in srgb, var(--primary) 11%, transparent);
+}
+
+.crewLaneCancelButton:hover {
+  @apply bg-destructive/10 text-destructive;
+}
+
+.crewLanePreviewButton:focus-visible,
+.crewLaneCancelButton:focus-visible {
+  @apply outline-none ring-1 ring-destructive/50;
+}
+
+.crewLanePreviewButton:focus-visible {
+  @apply ring-ring/50;
+}
+
+.sessionInput {
+  @apply min-w-0 flex-1 border-transparent bg-transparent px-0 text-left shadow-none;
+  height: auto;
+  padding-block: 0;
+  box-shadow: none;
+}
+
+.sessionInput:focus-visible {
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+}
+
+.sessionFolderSubmenu {
+  @apply absolute right-0 top-[calc(100%+6px)] z-40 flex w-44 flex-col gap-0.5 p-1;
+  border-radius: var(--ui-radius-panel);
+  border: 1px solid var(--input);
+  background: var(--card);
+  box-shadow: 0 24px 56px color-mix(in srgb, var(--foreground) 12%, transparent);
+}
+
+.sessionFolderSubmenuItem {
+  @apply flex h-7 w-full min-w-0 items-center justify-start gap-1.5 rounded-md border-transparent px-2 text-left text-[12px] shadow-none;
+}
+
+.sessionFolderSubmenuItem:hover {
+  background: var(--chrome-rail-hover-bg);
+  transform: none;
+}
+
+.sessionFolderSubmenuLabel {
+  @apply min-w-0 flex-1 truncate text-[12px] leading-4;
+}
+
+:global(.velar-dialog-content).sessionSearchDialog {
+  width: min(88vw, 27rem);
+  max-width: 27rem;
+  padding: 0;
+  overflow: hidden;
+  border-radius: 14px;
+  box-shadow: 0 22px 64px color-mix(in srgb, var(--foreground) 16%, transparent);
+}
+
+.sessionSearchDialog :global(.velar-dialog-header) {
+  padding: 14px 16px 8px;
+}
+
+.sessionSearchDialog :global(.velar-dialog-title) {
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 650;
+}
+
+.sessionSearchDialog :global(.velar-dialog-close-button) {
+  right: 10px;
+  top: 10px;
+  height: 28px;
+  width: 28px;
+}
+
+.sessionSearchField {
+  @apply relative mx-3 mb-2 flex items-center;
+}
+
+.sessionSearchFieldIcon {
+  @apply pointer-events-none absolute left-2.5 text-muted-foreground;
+}
+
+.sessionSearchInput {
+  @apply h-8 rounded-lg border-transparent text-[13px] shadow-none;
+  background: var(--shell-sidebar-hover-bg);
+  --velar-input-padding-inline-start: 2.125rem;
+}
+
+.sessionSearchInput:focus-visible {
+  background: var(--card);
+}
+
+.sessionSearchResults {
+  max-height: min(48vh, 21rem);
+  @apply border-t;
+  border-color: var(--input);
+}
+
+.sessionSearchList {
+  @apply m-0 flex list-none flex-col gap-0.5 p-1.5;
+}
+
+.sessionSearchListItem {
+  @apply min-w-0;
+}
+
+.sessionSearchResult {
+  @apply flex h-auto min-h-12 w-full items-start gap-2 rounded-lg border-transparent px-2.5 py-2 text-left shadow-none;
+}
+
+button.sessionSearchResult {
+  justify-content: flex-start;
+}
+
+.sessionSearchResult:hover {
+  background: var(--shell-sidebar-hover-bg);
+  transform: none;
+}
+
+.sessionSearchResult .sessionWorkspaceIcon {
+  @apply mt-[6px];
+}
+
+.sessionSearchResultActive {
+  @apply text-foreground;
+  background: var(--shell-sidebar-active-bg);
+}
+
+.sessionSearchResultContent {
+  @apply flex min-w-0 flex-1 overflow-hidden;
+}
+
+.sessionSearchResultBody {
+  @apply flex min-w-0 flex-1 flex-col gap-0.5 overflow-hidden;
+}
+
+.sessionSearchTitleRow {
+  @apply flex min-w-0 flex-1 items-center gap-1.5 overflow-hidden;
+}
+
+.sessionSearchResultTitle {
+  @apply block min-w-0 truncate text-left text-[13px] font-medium leading-5 text-foreground;
+}
+
+.sessionSearchKindBadge {
+  @apply shrink-0 rounded-[4px] px-1.5 text-[9px] font-semibold leading-4 text-muted-foreground;
+  background: var(--background-muted);
+}
+
+.sessionSearchTimeRow {
+  @apply flex min-w-0 items-center gap-2 overflow-hidden;
+}
+
+.sessionSearchTimeText {
+  @apply block max-w-full truncate text-[9px] font-normal leading-[11px];
+  color: color-mix(in srgb, var(--foreground) 38%, transparent);
+}
+
+.sessionSearchEmpty {
+  @apply flex min-h-28 items-center justify-center px-4 py-7 text-[12px] text-muted-foreground;
+}
+
+.sessionSearchStatus {
+  @apply px-3 pb-2 text-[11px] text-muted-foreground;
+}
+
+.sessionSearchMatches {
+  @apply m-0 mt-1 flex list-none flex-col gap-1 p-0;
+}
+
+.sessionSearchMatchItem {
+  @apply min-w-0;
+}
+
+.sessionSearchMatchSnippet {
+  @apply block text-left text-[11px] leading-4 text-muted-foreground;
+}
+
+.sessionSearchHighlight {
+  @apply rounded-[2px] px-0.5 text-foreground;
+  background: var(--status-amber-soft);
+  color: inherit;
+}
+
+.spinIcon {
+  @apply animate-spin;
+}
+
+.brandButton:hover,
+.toggleButton:hover,
+.navItem:hover,
+.sessionNewButton:hover,
+.sessionSearchResult:hover,
+.sessionItem:hover {
+  transform: none;
+}
+
+@keyframes session-dot-running {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--status-green) 16%, transparent);
+    opacity: 0.78;
+  }
+
+  50% {
+    box-shadow: 0 0 0 8px color-mix(in srgb, var(--status-green) 0%, transparent);
+    opacity: 1;
+  }
+}
+
+@keyframes session-title-caret {
+  0% {
+    border-right-color: color-mix(in srgb, var(--foreground-secondary) 72%, transparent);
+  }
+
+  82% {
+    border-right-color: color-mix(in srgb, var(--foreground-secondary) 72%, transparent);
+  }
+
+  100% {
+    border-right-color: transparent;
+  }
+}
+
+@keyframes sidebar-title-marquee-loop {
+  0% {
+    transform: translateX(0);
+  }
+
+  100% {
+    transform: translateX(calc(-1 * var(--sidebar-title-marquee-loop-distance)));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sessionTitleTyping .sessionTitleText {
+    animation: none;
+    border-right-color: transparent;
+  }
+
+  .sidebarMarqueeTitle[data-marquee-active='true'] .sidebarMarqueeTitleTrack {
+    animation: none;
+    transform: translateX(0);
+  }
+}

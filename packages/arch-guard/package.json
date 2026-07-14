@@ -1,0 +1,82 @@
+{
+  "name": "@velaros/arch-guard",
+  "version": "0.1.0",
+  "description": "Portable architecture guardrail engine and a tiny set of generic JS/TS checks. Project-specific policies live in project plugins.",
+  "keywords": [
+    "architecture",
+    "lint",
+    "guardrail",
+    "duplication",
+    "plugin"
+  ],
+  "license": "MIT",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "bin": {
+    "arch-guard": "./bin/arch-guard.mjs"
+  },
+  "exports": {
+    ".": {
+      "source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./core": {
+      "source": "./src/core/index.ts",
+      "types": "./dist/core/index.d.ts",
+      "import": "./dist/core/index.js"
+    },
+    "./utils": {
+      "source": "./src/utils/index.ts",
+      "types": "./dist/utils/index.d.ts",
+      "import": "./dist/utils/index.js"
+    },
+    "./config": {
+      "source": "./src/config/index.ts",
+      "types": "./dist/config/index.d.ts",
+      "import": "./dist/config/index.js"
+    },
+    "./reporters": {
+      "source": "./src/reporters/index.ts",
+      "types": "./dist/reporters/index.d.ts",
+      "import": "./dist/reporters/index.js"
+    },
+    "./checks": {
+      "source": "./src/checks/index.ts",
+      "types": "./dist/checks/index.d.ts",
+      "import": "./dist/checks/index.js"
+    },
+    "./checks/duplication": {
+      "source": "./src/checks/duplication/index.ts",
+      "types": "./dist/checks/duplication/index.d.ts",
+      "import": "./dist/checks/duplication/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "bin",
+    "scripts",
+    "README.md"
+  ],
+  "scripts": {
+    "clean": "rm -rf dist",
+    "build": "bun run clean && tsc -p tsconfig.build.json && node scripts/fix-esm-extensions.mjs",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "prepack": "bun run build"
+  },
+  "dependencies": {
+    "typescript": "^5.7.0"
+  },
+  "peerDependencies": {
+    "picomatch": "^4.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.19.17",
+    "@types/picomatch": "^3.0.1",
+    "picomatch": "^4.0.3"
+  },
+  "engines": {
+    "node": ">=18.18"
+  }
+}

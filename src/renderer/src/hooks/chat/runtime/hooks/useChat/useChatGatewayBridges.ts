@@ -1,0 +1,466 @@
+/**
+ * 外部网关桥接（从 useChat Provider 拆出）：
+ *  - hook send_task：velar-hooks 发来的任务事件 → 定位/新建成员会话并发起执行；
+ *  - hook provide_guidance：把引导消息落进目标会话页。
+ *
+ * 状态读写全部走 chatStore；仅流式生命周期函数由 Provider 注入（与流式编排共生）。
+ */
+import { useEffect } from 'react'
+
+import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
+import type {
+  AppLocale,
+  ChatContextCompactionTrigger,
+  ChatHookArmHandoffEvent,
+  ChatHookCompactSessionEvent,
+  ChatHookProvideGuidanceEvent,
+  ChatHookResolveConfirmationEvent,
+  ChatHookResolveHandoffEvent,
+  ChatHookSendTaskEvent,
+  ChatMessage,
+  ContextDeltaReceipt,
+  SerializedMessage,
+} from '@velaros/core/types'
+
+import {
+  bumpChatConversationVersion,
+  getChatState,
+  setChatState,
+  updateChatSession,
+  useChatStore,
+} from '@hooks/chat/runtime/models/chatStore'
+import { getChatStreamScopeId } from '@hooks/chat/runtime/models/chatStreamingStore'
+import type { ChatFolder, ChatSession, ChatState } from '@hooks/chat/runtime/models/chatTypes'
+import { useMemoizedFn } from '@hooks/generic'
+import { prepareWorkspaceForOutboundMessage } from '@hooks/workspace/sessionWorkspace/chatSessionWorkspaceBridge'
+import { rendererIpc } from '@/ipc'
+import {
+  applyTurnContextFreezeToMessage,
+  freezeTurnContextForSend,
+} from '@/utils/chat/turnContextFreeze'
+
+import {
+  applyExecutionFailureToSession,
+  applyOptimisticUserMessageToSession,
+} from '../../../state/session/chatExecutionActions'
+import {
+  saveFolderRegistryToDisk,
+  saveSessionToDisk,
+} from '../../../state/session/chatSessionDiskIO'
+import {
+  createFolder,
+  createSession,
+  genRunId,
+  makeTextBlock,
+  serializeMessages,
+  sortSessions,
+} from '../../../state/session/chatSessionState'
+
+import { HandoffSuggestionResolveEventName } from './handoffSuggestion.pure'
+import { activateHookTargetFolder, resolveHookCreationFolder } from './hookChatTargeting.pure'
+import { forceArmHandoffSuggestionForSession } from './useChatHandoffSuggestion'
+
+const log = Log.tag('use-chat-gateway-bridges')
+
+/**
+ * hook send_task 的目标成员会话解析：event.sessionId 既可能是 folder（对话）id，也可能是
+ * 成员（工作区）会话 id。优先级：sessionId 直接命中成员 → sessionId 当 folder 取其活跃成员 →
+ * 任意属于该 folderId 的成员。都不命中返回 null（调用方据此新建）。
+ */
+function resolveHookTargetMemberSession(
+  state: ChatState,
+  event: Pick<ChatHookSendTaskEvent, 'sessionId'>
+): Nullable<ChatSession> {
+  const directMember = state.sessions.find((session) => session.id === event.sessionId)
+  if (directMember) return directMember
+  const folder = state.folders.find((candidate) => candidate.id === event.sessionId)
+  if (folder) {
+    const activeMemberId = folder.activeMemberSessionId || toNullable(folder.memberSessionIds[0])
+    const activeMember = state.sessions.find((session) => session.id === activeMemberId)
+    if (activeMember) return activeMember
+  }
+  return toNullable(state.sessions.find((session) => session.folderId === event.sessionId))
+}
+
+interface UseChatGatewayBridgesOptions {
+  locale: AppLocale
+  prepareSessionStreamStart: (
+    sessionId: string,
+    options?: { htmlArtifactProtocolEnabled?: boolean }
+  ) => void
+  markSessionStreaming: (streamScopeId: string, streaming: boolean) => void
+  setPendingClientRequest: (streamScopeId: string, request: Nullable<SerializedMessage[]>) => void
+  discardSessionStreamState: (streamScopeId: string) => void
+  ensureSessionWorkspacePayloadsHydrated: (sessionId: string) => Promise<void>
+  /** hook compact_session 驱动的真实手动压缩入口（useChatContextCompaction 提供）。 */
+  compactSessionContext: (sessionId: string, trigger: ChatContextCompactionTrigger) => Promise<void>
+}
+
+export function useChatGatewayBridges({
+  locale,
+  prepareSessionStreamStart,
+  markSessionStreaming,
+  setPendingClientRequest,
+  discardSessionStreamState,
+  ensureSessionWorkspacePayloadsHydrated,
+  compactSessionContext,
+}: UseChatGatewayBridgesOptions): void {
+  const isDiskSessionHydrated = useChatStore((state) => state.diskSessionHydrated)
+
+  const handleHookSendTask = useMemoizedFn((event: ChatHookSendTaskEvent): void => {
+    const messageText = event.message.trim()
+    if (messageText.isBlank) return
+    const hookWorkbenchProjectRoot = event.workbenchProjectRoot?.trim()
+    let targetSession = resolveHookTargetMemberSession(getChatState(), event)
+    if (!targetSession) {
+      // hook 发往不存在的目标：把调用方给的 id 作为成员(工作区/chat 单元)会话 id。执行层按成员 id
+      // keyed，因此 send/follow/runtime 都能用同一个 id 寻址。工作区按参数决定：
+      // - workspaceRoot → 项目工作区成员（space=project + rootPath），项目工具可用；
+      // - browserSiteUrl → 浏览器工作区成员；
+      // - 都没有 → 系统工作区成员。
+      const hookProjectRoot = hookWorkbenchProjectRoot || event.workspaceRoot?.trim()
+      const hookBrowserSite = event.browserSiteUrl?.trim()
+      const memberSpaceOptions = hookProjectRoot
+        ? { space: WorkspaceSpaceKind.Project, projectRef: hookProjectRoot }
+        : hookBrowserSite
+          ? { space: WorkspaceSpaceKind.Browser, browserSiteUrl: hookBrowserSite }
+          : {}
+      // 给了 folderId 且该 folder 存在 → 作为**新成员**追加进该 folder（一 folder 多工作区成员）；
+      // 否则新建独立 folder + 单成员（现状）。
+      const existingFolder = resolveHookCreationFolder(getChatState(), {
+        folderId: event.folderId,
+        workbenchProjectRoot: hookWorkbenchProjectRoot,
+      })
+
+      if (existingFolder) {
+        const session = createSession({
+          id: event.sessionId,
+          folderId: existingFolder.id,
+          kind: 'chat',
+          ...memberSpaceOptions,
+        })
+        setChatState((prev) =>
+          activateHookTargetFolder(
+            {
+              ...prev,
+              folders: prev.folders.map((folder) =>
+                folder.id === existingFolder.id
+                  ? {
+                      ...folder,
+                      memberSessionIds: [...folder.memberSessionIds, session.id],
+                      activeMemberSessionId: session.id,
+                      updatedAt: Date.now(),
+                    }
+                  : folder
+              ),
+              sessions: sortSessions([session, ...prev.sessions]),
+            },
+            existingFolder
+          )
+        )
+        // hook 寻址读磁盘：新成员与注册表指针立即落盘，避免紧随其后的
+        // follow/send --project-root 解析到陈旧成员。
+        saveSessionToDisk(session)
+        saveFolderRegistryToDisk(getChatState())
+        targetSession = session
+      } else {
+        const folder = createFolder({
+          kind: 'chat',
+          surfaceScope: hookWorkbenchProjectRoot
+            ? {
+                surface: 'workbench',
+                projectRoot: hookWorkbenchProjectRoot,
+              }
+            : null,
+        })
+        const session = createSession({
+          id: event.sessionId,
+          folderId: folder.id,
+          kind: 'chat',
+          ...memberSpaceOptions,
+        })
+        const seededFolder: ChatFolder = {
+          ...folder,
+          memberSessionIds: [session.id],
+          activeMemberSessionId: session.id,
+          updatedAt: Date.now(),
+        }
+        setChatState((prev) =>
+          activateHookTargetFolder(
+            {
+              ...prev,
+              folders: [seededFolder, ...prev.folders],
+              sessions: sortSessions([session, ...prev.sessions]),
+            },
+            seededFolder
+          )
+        )
+        saveSessionToDisk(session)
+        saveFolderRegistryToDisk(getChatState())
+        targetSession = session
+      }
+    }
+    // 新模型：一个成员会话即一个 chat 单元，sessionId === workspaceContextId === 成员 id。
+    const memberId = targetSession.id
+    const runId = genRunId()
+    const timestamp = event.timestamp || Date.now()
+    // hook 携带的图片输入:装配等价 composer 贴图——attachments 供 UI 气泡展示,
+    // 预构建 serialized 带 imageAttachments 让 serializeMessages 原样透传给模型(image part)。
+    const hookImages = event.imageAttachments ?? []
+    const userMessage: ChatMessage = {
+      id: event.messageId,
+      role: 'user',
+      runId,
+      turnId: runId,
+      blocks: [makeTextBlock(messageText)],
+      ...(hookImages.length
+        ? {
+            attachments: hookImages.map((image) => ({
+              id: image.id,
+              kind: 'image' as const,
+              name: image.filename,
+              mediaType: image.mediaType,
+              size: image.size,
+            })),
+            serialized: {
+              role: 'user' as const,
+              textBlocks: [messageText],
+              toolCalls: [],
+              imageAttachments: hookImages,
+            },
+          }
+        : {}),
+      timestamp,
+    }
+    const nextMessages = targetSession.messages.some((message) => message.id === userMessage.id)
+      ? targetSession.messages
+      : [...targetSession.messages, userMessage]
+    const requestPayload = serializeMessages(nextMessages)
+    const streamScopeId = getChatStreamScopeId(memberId)
+
+    // 外部 hook 可像 UI composer 一样覆盖本次发送的运行参数；省略字段回落上下文默认。
+    const config = event.config ?? {}
+    const isSystemSpace = targetSession.space === 'system'
+    const sessionForSend = targetSession
+    // 会话执行模式粘性：pureChatMode/promptFeatures 与 UI 路径同款回落——省略时用
+    // 会话上次生效值，本次生效值写回会话（兑现「省略字段回落 session 默认」契约；
+    // 方案批准的宿主关停会剥除会话值，回落不会复活已退出的模式）。
+    const effectivePureChatMode = config.pureChatMode ?? sessionForSend.pureChatMode
+    const effectivePromptFeatures = effectivePureChatMode
+      ? []
+      : config.promptFeatures ?? sessionForSend.promptFeatures
+
+    prepareSessionStreamStart(memberId, {
+      htmlArtifactProtocolEnabled: false,
+    })
+    markSessionStreaming(streamScopeId, true)
+    setPendingClientRequest(streamScopeId, requestPayload)
+    updateChatSession(memberId, (session) =>
+      applyOptimisticUserMessageToSession(
+        { ...session, promptFeatures: effectivePromptFeatures },
+        userMessage
+      )
+    )
+    void (async () => {
+      // 与 UI 发送路径一致：先把工作区上下文同步到 main（project root 注册 /
+      // browser 站点绑定 / system 同步）。hook 会话缺这一步时 main 侧无工作区——
+      // 浏览器常驻工具集、browser mode、fs watcher 的 root 门控全部失效。
+      await prepareWorkspaceForOutboundMessage(memberId, {
+        ensureWorkspacePayloadsHydrated: ensureSessionWorkspacePayloadsHydrated,
+        activeWorkspaceContextRootPath:
+          event.workspaceRoot?.trim() || sessionForSend.rootPath,
+        activeWorkspaceContextBrowserSiteUrl: sessionForSend.browserSiteUrl,
+        activeWorkspaceContextSpace: sessionForSend.space,
+        workspaceRootApi: rendererIpc.workspace,
+      })
+      // 环境回合上下文冻结:hook 发送与 composer 同协议(此前 hook 路径从不冻结,
+      // anchors 永远到不了 hook 会话——包括片8的项目根 anchors)。peek 必须在
+      // prepareWorkspaceForOutboundMessage 之后:新会话的 root 此刻才注册进 main。
+      let effectiveMessages = requestPayload
+      let turnContextReceipt: LooseOptional<ContextDeltaReceipt>
+      try {
+        const snapshot = await rendererIpc.chat.turnContextPeek({
+          sessionId: memberId,
+          space: sessionForSend.space,
+        })
+        const freeze = freezeTurnContextForSend({
+          snapshot: toNullable(snapshot),
+          dismissedDeltaIds: [],
+          space: sessionForSend.space,
+          contextViewId: toNullable(sessionForSend.contextView?.id),
+          history: targetSession.messages,
+          messageId: userMessage.id,
+        })
+        if (freeze) {
+          // 纯文本 hook 消息没有预构建 serialized——冻结块要进 textBlocks 必须先补一份,
+          // 否则 applyTurnContextFreezeToMessage 只挂 receipt 丢正文块。
+          const baseMessage = userMessage.serialized
+            ? userMessage
+            : {
+                ...userMessage,
+                serialized: {
+                  role: 'user' as const,
+                  textBlocks: [messageText],
+                  toolCalls: [],
+                },
+              }
+          const frozenMessage = applyTurnContextFreezeToMessage(baseMessage, freeze)
+          updateChatSession(memberId, (session) => ({
+            ...session,
+            messages: session.messages.map((message) =>
+              message.id === frozenMessage.id ? frozenMessage : message
+            ),
+          }))
+          effectiveMessages = serializeMessages(
+            nextMessages.map((message) => (message.id === frozenMessage.id ? frozenMessage : message))
+          )
+          turnContextReceipt = freeze.turnContext.receipt
+        }
+      } catch {
+        // 冻结失败不阻塞发送(退回无环境块,与旧行为一致)。
+      }
+      await rendererIpc.chat.sendChat({
+        sessionId: memberId,
+        workspaceRoot: event.workspaceRoot?.trim() || sessionForSend.rootPath || undefined,
+        messages: effectiveMessages,
+        locale,
+        space: sessionForSend.space,
+        pureChatMode: effectivePureChatMode,
+        goalMode: isSystemSpace ? false : config.goalMode ?? sessionForSend.goalMode,
+        provider: config.provider || sessionForSend.selectedProvider || undefined,
+        model: config.model?.trim() || sessionForSend.selectedModel || undefined,
+        runProfile: config.runProfile,
+        reasoningLevel: config.reasoningLevel,
+        promptFeatures: effectivePromptFeatures,
+        selectedSkillIds: config.selectedSkillIds,
+        // Workbench hook 虽共用 Chat_HookSendTask 传输，仍必须进入 Workbench
+        // agent surface；否则只是「在 Workbench 窗口里跑普通 chat agent」，专属工具与策略都不会生效。
+        agentSurfaceId: hookWorkbenchProjectRoot ? 'workbench-ai' : undefined,
+        turnContextReceipt: toNullable(turnContextReceipt),
+      })
+    })().catch((error) => {
+      const message = AppError.getMessage(error)
+      log.error('hook send task failed', { error, sessionId: memberId })
+      setPendingClientRequest(streamScopeId, null)
+      markSessionStreaming(streamScopeId, false)
+      discardSessionStreamState(streamScopeId)
+      updateChatSession(memberId, (session) =>
+        applyExecutionFailureToSession(session, message)
+      )
+    })
+  })
+
+  /** hook provide_guidance:把引导消息落进目标会话页(内核 steer 由主进程完成,这里只管可见+持久化)。 */
+  const handleHookProvideGuidance = useMemoizedFn((event: ChatHookProvideGuidanceEvent): void => {
+    const messageText = event.message.trim()
+    if (messageText.isBlank) return
+    const targetSession = resolveHookTargetMemberSession(getChatState(), event)
+    if (!targetSession) {
+      log.warn('hook guidance dropped: target session not found', { sessionId: event.sessionId })
+      return
+    }
+    if (targetSession.messages.some((message) => message.id === event.messageId)) return
+
+    const guidanceMessage: ChatMessage = {
+      id: event.messageId,
+      role: 'user',
+      runId: genRunId(),
+      turnId: undefined,
+      blocks: [makeTextBlock(messageText)],
+      timestamp: event.timestamp || Date.now(),
+    }
+    updateChatSession(targetSession.id, (session) => ({
+      ...session,
+      messages: [...session.messages, guidanceMessage],
+      updatedAt: Date.now(),
+    }))
+    bumpChatConversationVersion()
+  })
+
+  /** hook compact_session：对目标会话执行真实手动压缩（等价 UI 触发，含 contextViewStore/转交记账）。 */
+  const handleHookCompactSession = useMemoizedFn((event: ChatHookCompactSessionEvent): void => {
+    const sessionId = event.sessionId.trim()
+    if (!sessionId) return
+    void compactSessionContext(sessionId, 'manual').catch((error) => {
+      log.error('hook compact session failed', { error, sessionId })
+    })
+  })
+
+  /**
+   * hook resolve_confirmation：主进程 headless 放行确认后,让目标会话重新进入 streaming 态。
+   * UI 点按钮走 useChatExecutionResolveConfirmation 会自己 prepare+markStreaming;hook 批准
+   * 绕过 renderer,不补这一步则批准后的恢复流(tool-result+后续回答)被当迟到输入丢弃、
+   * 不落 state store（archive 完整但 UI/transcript 冻结在确认点）。与 send_task 桥同款 re-prime。
+   */
+  const handleHookResolveConfirmation = useMemoizedFn(
+    (event: ChatHookResolveConfirmationEvent): void => {
+      const sessionId = event.sessionId.trim()
+      if (!sessionId) return
+      const streamScopeId = getChatStreamScopeId(sessionId)
+      prepareSessionStreamStart(sessionId, { htmlArtifactProtocolEnabled: false })
+      markSessionStreaming(streamScopeId, true)
+    }
+  )
+
+  /** hook arm_handoff：绕过降级判定直接布防转交建议卡（测试驱动，走正常批准/拒绝链路）。 */
+  const handleHookArmHandoff = useMemoizedFn((event: ChatHookArmHandoffEvent): void => {
+    const sessionId = event.sessionId.trim()
+    if (!sessionId) return
+    const armed = forceArmHandoffSuggestionForSession(sessionId, locale)
+    if (!armed) log.warn('hook arm handoff: target session not found', { sessionId })
+  })
+
+  /** hook resolve_handoff：等价点击当前布防卡的「开新会话续跑/暂不」——复用卡片同一解析事件。 */
+  const handleHookResolveHandoff = useMemoizedFn((event: ChatHookResolveHandoffEvent): void => {
+    const sessionId = event.sessionId.trim()
+    if (!sessionId) return
+    const session = getChatState().sessions.find((entry) => entry.id === sessionId)
+    const cardId = session?.runtime.handoffSuggestion.armedCardId
+    if (!cardId) {
+      log.warn('hook resolve handoff: no armed handoff card', { sessionId })
+      return
+    }
+    window.dispatchEvent(
+      new CustomEvent(HandoffSuggestionResolveEventName, {
+        detail: { sessionId, cardId, approved: event.approved },
+      })
+    )
+  })
+
+  useEffect(() => {
+    if (!isDiskSessionHydrated) return
+
+    const unsubscribe = rendererIpc.chat.onHookSendTask(handleHookSendTask)
+    // 订阅挂上后上报就绪：主进程新开 Workbench 窗口投递 hook 任务前会等待该信号，
+    // 避免事件早于水合到达被静默丢弃。
+    void rendererIpc.chat.hookBridgeReady().catch(() => undefined)
+    return unsubscribe
+  }, [handleHookSendTask, isDiskSessionHydrated])
+
+  useEffect(() => {
+    if (!isDiskSessionHydrated) return
+    return rendererIpc.chat.onHookProvideGuidance(handleHookProvideGuidance)
+  }, [handleHookProvideGuidance, isDiskSessionHydrated])
+
+  useEffect(() => {
+    if (!isDiskSessionHydrated) return
+    const unsubscribeCompact = rendererIpc.chat.onHookCompactSession(handleHookCompactSession)
+    const unsubscribeArm = rendererIpc.chat.onHookArmHandoff(handleHookArmHandoff)
+    const unsubscribeResolve = rendererIpc.chat.onHookResolveHandoff(handleHookResolveHandoff)
+    const unsubscribeConfirm = rendererIpc.chat.onHookResolveConfirmation(
+      handleHookResolveConfirmation
+    )
+    return () => {
+      unsubscribeCompact()
+      unsubscribeArm()
+      unsubscribeResolve()
+      unsubscribeConfirm()
+    }
+  }, [
+    handleHookCompactSession,
+    handleHookArmHandoff,
+    handleHookResolveHandoff,
+    handleHookResolveConfirmation,
+    isDiskSessionHydrated,
+  ])
+}

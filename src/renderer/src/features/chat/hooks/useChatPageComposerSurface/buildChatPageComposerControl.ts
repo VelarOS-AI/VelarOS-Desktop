@@ -1,0 +1,205 @@
+/**
+ * 从接线输出和外壳专用属性纯组装聊天组合器控制对象。
+ *
+ * 依赖聊天组合器组件和草稿队列提交钩子。
+ */
+import type { ChatPromptFeatureId, ChatSuggestionItem, TurnContextDelta } from '@velaros/core/types'
+
+import type { ChatComposerControl } from '@components/chat/composer/ChatComposer'
+import type {
+  ChatInputManualTestPromptOption,
+  ChatInputSkillDetailHandler,
+} from '@components/chat/composer/chatInputTypes'
+import type { ChatRuntimeState } from '@hooks/chat/runtime/models/chatTypes'
+
+import type { UseChatPageComposerDraftQueueSubmissionReturn } from './useChatPageComposerDraftQueueSubmission'
+
+/**
+ * 组合器「+」菜单各能力的可见性开关。
+ *
+ * 用于让专用 agent surface（如记忆管理台）只暴露自身需要的控制，其余聊天页能力在「+」菜单隐藏。
+ * 每一项关闭后，对应的回调不会写入组合器控制对象，`ChatInput` 据此隐藏菜单条目与活动芯片。
+ */
+export interface ChatComposerCapabilities {
+  attachFiles: boolean
+  promptFeatures: boolean
+  skills: boolean
+  manualTests: boolean
+  goalMode: boolean
+}
+
+/** 聊天页默认拥有全部组合器能力。 */
+export const FullChatComposerCapabilities: ChatComposerCapabilities = {
+  attachFiles: true,
+  promptFeatures: true,
+  skills: true,
+  manualTests: true,
+  goalMode: true,
+}
+
+export interface BuildChatPageComposerControlArgs {
+  capabilities?: ChatComposerCapabilities
+  lockedPromptFeatures?: ChatPromptFeatureId[]
+  manualTestPrompts?: ChatInputManualTestPromptOption[]
+  followUpSuggestions?: ChatSuggestionItem[]
+  selectedFollowUpSuggestionId?: LooseOptional<string>
+  onSelectFollowUpSuggestion?: (id: string) => void
+  onOpenFile?: (file: File) => void | Promise<void>
+  onOpenSkillDetail?: ChatInputSkillDetailHandler
+  placeholder: string
+  runtime: ChatRuntimeState
+  stopStreaming: () => void
+  /** 环境回合上下文待附加 delta（已减 dismissed）。 */
+  turnContextDeltas?: TurnContextDelta[]
+  wiring: Pick<
+    UseChatPageComposerDraftQueueSubmissionReturn,
+    | 'composerDraft'
+    | 'composerModeControls'
+    | 'composerOptions'
+    | 'handleSend'
+    | 'isAwaitingInput'
+    | 'isAwaitingInteraction'
+    | 'isPlanModePreflightPending'
+    | 'isStreaming'
+    | 'queuedComposerDrafts'
+    | 'guideQueuedComposerDraft'
+    | 'returnQueuedComposerDraftToInput'
+  >
+}
+
+export function resolveChatPageComposerCanStopRun({
+  isStreaming,
+  runtime,
+}: {
+  isStreaming: boolean
+  runtime: Pick<ChatRuntimeState, 'status' | 'teamPhase'>
+}): boolean {
+  return resolveChatPageComposerRunActive({ isStreaming, runtime })
+}
+
+function resolveChatPageComposerRunActive({
+  isStreaming,
+  runtime,
+}: {
+  isStreaming: boolean
+  runtime: Pick<ChatRuntimeState, 'status'>
+}): boolean {
+  return (
+    runtime.status === 'running' ||
+    runtime.status === 'awaiting-confirmation' ||
+    runtime.status === 'awaiting-input' ||
+    (isStreaming && runtime.status === 'idle')
+  )
+}
+
+export function buildChatPageComposerControl({
+  capabilities = FullChatComposerCapabilities,
+  lockedPromptFeatures,
+  manualTestPrompts,
+  followUpSuggestions,
+  selectedFollowUpSuggestionId,
+  onSelectFollowUpSuggestion,
+  onOpenFile,
+  onOpenSkillDetail,
+  placeholder,
+  runtime,
+  stopStreaming,
+  turnContextDeltas,
+  wiring,
+}: BuildChatPageComposerControlArgs): ChatComposerControl {
+  const { draft } = wiring.composerDraft
+  const isRunActive = resolveChatPageComposerRunActive({
+    isStreaming: wiring.isStreaming,
+    runtime,
+  })
+
+  return {
+    scopeKey: wiring.composerDraft.scopeKey,
+    input: {
+      input: {
+        value: draft.input,
+        selection: draft.selection,
+        placeholder,
+        suggestion: {
+          options: followUpSuggestions,
+          selectedId: selectedFollowUpSuggestionId,
+          onSelect: onSelectFollowUpSuggestion,
+        },
+        disabled: wiring.isAwaitingInteraction || wiring.isPlanModePreflightPending,
+        onValueChange: wiring.composerDraft.setInput,
+        onSelectionChange: wiring.composerDraft.setSelection,
+        virtualPasteReferences: draft.virtualPasteReferences,
+        onVirtualPasteReferencesChange: wiring.composerDraft.setVirtualPasteReferences,
+        onSend: wiring.handleSend,
+      },
+      attachments: {
+        files: draft.files,
+        onOpenFile: optionalWhen(capabilities.attachFiles, onOpenFile),
+        onFilesChange: optionalWhen(
+          capabilities.attachFiles &&
+            !(wiring.isAwaitingInput || wiring.isPlanModePreflightPending),
+          wiring.composerDraft.setFiles
+        ),
+      },
+      queue: {
+        queuedDrafts: wiring.queuedComposerDrafts.drafts,
+        isQueueDraining: wiring.queuedComposerDrafts.isDraining,
+        onQueuedDraftMove: wiring.queuedComposerDrafts.moveDraft,
+        onQueuedDraftRemove: wiring.queuedComposerDrafts.removeDraft,
+        onQueuedDraftUpdate: wiring.queuedComposerDrafts.updateDraft,
+        onQueuedDraftGuide: wiring.guideQueuedComposerDraft,
+        onQueuedDraftReturnToInput: wiring.returnQueuedComposerDraftToInput,
+        onQueuedDraftRunNow: wiring.queuedComposerDrafts.runDraftNow,
+      },
+      execution: {
+        ...wiring.composerOptions.execution,
+        goalMode: draft.goalMode,
+        onGoalModeChange: optionalWhen(capabilities.goalMode, wiring.composerDraft.setGoalMode),
+      },
+      runProfile: {
+        value: draft.runProfile,
+        disabled:
+          wiring.isStreaming || wiring.isAwaitingInteraction || wiring.isPlanModePreflightPending,
+        onChange: wiring.composerDraft.setRunProfile,
+      },
+      thinkingDepth: {
+        value: draft.thinkingDepth,
+        disabled:
+          wiring.isStreaming || wiring.isAwaitingInteraction || wiring.isPlanModePreflightPending,
+        onChange: wiring.composerDraft.setThinkingDepth,
+      },
+      pureChat: optionalWhen(isPresent(wiring.composerModeControls.setPureChatMode), {
+        value: wiring.composerModeControls.pureChatMode,
+        disabled:
+          wiring.isStreaming || wiring.isAwaitingInteraction || wiring.isPlanModePreflightPending,
+        onChange: wiring.composerModeControls.setPureChatMode!,
+      }),
+      features: {
+        browserElementSelections: draft.browserElementSelections,
+        turnContextDeltas,
+        onDismissTurnContextDelta: wiring.composerDraft.dismissTurnContextDelta,
+        lockedPromptFeatures,
+        promptFeatures: draft.promptFeatures,
+        availableSkills: wiring.composerOptions.availableSkillOptions,
+        selectedSkillIds: draft.selectedSkillIds,
+        manualTestPrompts: optionalWhen(capabilities.manualTests, manualTestPrompts),
+        onRemoveBrowserElementSelection: wiring.composerDraft.removeBrowserElementSelection,
+        onOpenSkillDetail: optionalWhen(capabilities.skills, onOpenSkillDetail),
+        onPromptFeaturesChange: optionalWhen(
+          capabilities.promptFeatures,
+          wiring.composerDraft.setPromptFeatures
+        ),
+        onSelectedSkillIdsChange: optionalWhen(
+          capabilities.skills,
+          wiring.composerDraft.setSelectedSkillIds
+        ),
+      },
+      streaming: {
+        isStreaming: isRunActive,
+        canStop: resolveChatPageComposerCanStopRun({ isStreaming: isRunActive, runtime }),
+        onStop: stopStreaming,
+      },
+    },
+    modelSelector: wiring.composerOptions.modelSelector,
+  }
+}

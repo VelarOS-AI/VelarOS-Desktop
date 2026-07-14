@@ -1,0 +1,955 @@
+/**
+ * ScheduledTaskComposerDialog — 新建/编辑定时任务的弹窗（composer）。
+ *
+ * 弹窗主体与聊天内确认卡共用 {@link ScheduledTaskComposerBody}，保证调度、工作区、
+ * 浏览器 URL、模型和思考深度选择在两个入口里行为一致。
+ */
+import {
+  type ChangeEvent,
+  type ReactElement,
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
+import {
+  CalendarCheckIcon,
+  CaretDownIcon,
+  FolderOpenIcon,
+  GlobeIcon,
+  PuzzlePieceIcon,
+} from '@phosphor-icons/react'
+
+import { normalizePromptFeatures } from '@velaros/core/constants/promptFeatures'
+import {
+  ReasoningLevelValues,
+} from '@velaros/core/constants/typedFieldAsserts'
+import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
+import { AppError } from '@velaros/core/error'
+import { Result } from '@velaros/core/result'
+import type { ChatPromptFeatureId } from '@velaros/core/types'
+import type {
+  ChatProviderId,
+  ReasoningLevel,
+  ScheduledTask,
+  ScheduledTaskCreateInput,
+  ScheduledTaskUpdateInput,
+} from '@velaros/core/types'
+import { Button } from '@velaros/ui/primitives/buttons/Button'
+import { Input } from '@velaros/ui/primitives/forms/Input'
+import { Textarea } from '@velaros/ui/primitives/forms/Textarea'
+import { ImagePreviewDialog } from '@velaros/ui/primitives/overlays/ImagePreviewDialog'
+import { Popover, PopoverAnchor, PopoverContent } from '@velaros/ui/primitives/overlays/Popover'
+import { SettingsPanelDialog } from '@velaros/ui/primitives/overlays/SettingsPanelDialog'
+
+import { WorkspaceSpaceIcon } from '@components/business/workspace/WorkspaceSpaceIcon'
+import type { ChatComposerModelSelectorControl } from '@components/chat/composer/ChatComposer'
+import type { ChatInputThinkingDepthControl } from '@components/chat/composer/chatInputTypes'
+import {
+  ComposerAddMenu,
+  type ComposerAddMenuFeaturesProps,
+} from '@components/chat/composer/ComposerAddMenu'
+import { ComposerFilePreview } from '@components/chat/composer/ComposerFilePreview'
+import { ComposerModelRunSelector } from '@components/chat/composer/ComposerModelRunSelector'
+import { useSystemConfig } from '@hooks/app/provider/AppConfigProvider'
+import { useChatInputFileAttachments } from '@hooks/chat/composer/useChatInputFileAttachments'
+import { useComposerAddMenuState } from '@hooks/chat/composer/useComposerAddMenuState'
+import { useChatConfig } from '@hooks/chat/config/useChatConfig'
+import { useInstalledSkills } from '@hooks/chat/useInstalledSkills'
+import { useImagePreviewDialogMessages } from '@hooks/ui/useImagePreviewDialogMessages'
+import { useObjectUrls } from '@hooks/ui/useObjectUrl'
+import { buildComposerMessage } from '@utils/chat/chatComposer.utils'
+import { formatChatComposerLimitViolation } from '@utils/chat/chatComposerLimits'
+import {
+  buildAvailableProviderModelOptions,
+  parseVelarManagedTierOptionValue,
+  resolveEffectiveProviderModelSelection,
+  toVelarManagedTierOptionValue,
+} from '@utils/model/modelOptions.utils'
+import { StyleUtils } from '@utils/style/style.utils'
+import { useGlobalMessage } from '@/contexts/GlobalMessageContext'
+import { useI18n } from '@/i18n'
+import { rendererIpc } from '@/ipc'
+import { useCloudAccount, useCloudManagedModelConfig } from '@/runtime/account/CloudAccountContext'
+
+import {
+  defaultScheduleFormDraft,
+  formDraftToSchedule,
+  isScheduleDraftSubmittable,
+  type ScheduleFormDraft,
+  scheduleToFormDraft,
+} from '../models/scheduleFormat'
+
+import { ScheduleDraftFields } from './ScheduleDraftFields'
+
+import styles from '@/styles/features/tasks/TasksPage.module.css'
+
+const cx = StyleUtils.bindCx(styles)
+
+const DefaultReasoningLevel: ReasoningLevel = 'medium'
+const EmptyScheduledTaskSkillItems: ComposerAddMenuFeaturesProps['availableSkills'] = []
+const EmptyScheduledTaskQuickPrompts: ComposerAddMenuFeaturesProps['quickPrompts'] = []
+const EmptyScheduledTaskPluginOptions: ComposerAddMenuFeaturesProps['pluginOptions'] = []
+const EmptyScheduledTaskSelectedSkillIds = new Set<string>()
+const EmptyScheduledTaskFiles: File[] = []
+const noopScheduledTaskComposerMenuAction = (): void => undefined
+
+interface ScheduledTaskAttachmentPayload {
+  attachments: NonNullable<ScheduledTaskCreateInput['attachments']>
+  serializedImageAttachments: NonNullable<ScheduledTaskCreateInput['serializedImageAttachments']>
+}
+
+export async function buildScheduledTaskAttachmentPayload(
+  prompt: string,
+  files: readonly File[],
+  locale: ReturnType<typeof useI18n>['locale']
+): Promise<ScheduledTaskAttachmentPayload> {
+  if (files.isEmpty) return { attachments: [], serializedImageAttachments: [] }
+
+  const message = await buildComposerMessage(prompt, [...files], locale)
+  return {
+    attachments: message.attachments,
+    serializedImageAttachments: message.serialized.imageAttachments ?? [],
+  }
+}
+
+export type ScheduledTaskComposerState =
+  | { mode: 'closed' }
+  | { mode: 'create' }
+  | { mode: 'edit'; task: ScheduledTask }
+
+interface ScheduledTaskComposerDialogProps {
+  state: ScheduledTaskComposerState
+  submitting: boolean
+  onCreate: (input: ScheduledTaskCreateInput) => void
+  onUpdate: (input: ScheduledTaskUpdateInput) => void
+  onClose: () => void
+}
+
+export interface ScheduledTaskComposerBodyProps {
+  idPrefix: string
+  name: string
+  prompt: string
+  draft: ScheduleFormDraft
+  space: WorkspaceSpaceKind
+  workspaceRoot: string
+  browserUrl: string
+  provider: Nullable<ChatProviderId>
+  model: string
+  reasoningLevel: ReasoningLevel
+  promptFeatures: ChatPromptFeatureId[]
+  goalMode: boolean
+  files?: File[]
+  disabled?: boolean
+  autoFocusName?: boolean
+  initialNlInput?: string
+  actions?: ReactNode
+  hideTitleInput?: boolean
+  onNameChange: (value: string) => void
+  onPromptChange: (value: string) => void
+  onDraftChange: (patch: Partial<ScheduleFormDraft>) => void
+  onSpaceChange: (value: WorkspaceSpaceKind) => void
+  onWorkspaceRootChange: (value: string) => void
+  onBrowserUrlChange: (value: string) => void
+  onModelSelectionChange: (provider: ChatProviderId, model: string) => void
+  onReasoningLevelChange: (value: ReasoningLevel) => void
+  onPromptFeaturesChange: (value: ChatPromptFeatureId[]) => void
+  onGoalModeChange: (value: boolean) => void
+  onFilesChange?: (value: File[]) => void
+}
+
+export function ScheduledTaskComposerDialog({
+  state,
+  submitting,
+  onCreate,
+  onUpdate,
+  onClose,
+}: ScheduledTaskComposerDialogProps): ReactElement {
+  const { t, locale } = useI18n()
+  const isOpen = state.mode !== 'closed'
+  const isEdit = state.mode === 'edit'
+  const task = state.mode === 'edit' ? state.task : undefined
+
+  const [name, setName] = useState('')
+  const [prompt, setPrompt] = useState('')
+  const [space, setSpace] = useState<WorkspaceSpaceKind>(WorkspaceSpaceKind.Project)
+  const [workspaceRoot, setWorkspaceRoot] = useState('')
+  const [browserUrl, setBrowserUrl] = useState('')
+  const [provider, setProvider] = useState<Nullable<ChatProviderId>>(null)
+  const [model, setModel] = useState('')
+  const [reasoningLevel, setReasoningLevel] = useState<ReasoningLevel>(DefaultReasoningLevel)
+  const [promptFeatures, setPromptFeatures] = useState<ChatPromptFeatureId[]>([])
+  const [goalMode, setGoalMode] = useState(false)
+  const [files, setFiles] = useState<File[]>([])
+  const [draft, setDraft] = useState<ScheduleFormDraft>(defaultScheduleFormDraft())
+
+  // 每次打开（或切换编辑目标）时用任务数据/默认值重置表单，避免残留上一次的输入。
+  useEffect(() => {
+    if (!isOpen) return
+    setName(task?.name ?? '')
+    setPrompt(task?.prompt ?? '')
+    setSpace(inferTaskSpace(task))
+    setWorkspaceRoot(task?.workspaceRoot ?? '')
+    setBrowserUrl(task?.browserUrl ?? '')
+    setProvider(task?.provider ?? null)
+    setModel(task?.model ?? '')
+    setReasoningLevel(task?.reasoningLevel ?? DefaultReasoningLevel)
+    setPromptFeatures(normalizePromptFeatures(task?.promptFeatures ?? []))
+    setGoalMode(task?.goalMode === true)
+    setFiles([])
+    setDraft(task ? scheduleToFormDraft(task.schedule) : defaultScheduleFormDraft())
+  }, [isOpen, task])
+
+  const updateDraft = (patch: Partial<ScheduleFormDraft>): void => {
+    setDraft((previous) => ({ ...previous, ...patch }))
+  }
+
+  const canSubmit =
+    !name.trim().isBlank &&
+    !prompt.trim().isBlank &&
+    isScheduleDraftSubmittable(draft) &&
+    isScheduledTaskExecutionTargetSubmittable(space, workspaceRoot, browserUrl) &&
+    !submitting
+
+  const handleSubmit = async (): Promise<void> => {
+    const trimmedName = name.trim()
+    const trimmedPrompt = prompt.trim()
+    if (trimmedName.isBlank || trimmedPrompt.isBlank) return
+    if (!isScheduleDraftSubmittable(draft)) return
+    if (!isScheduledTaskExecutionTargetSubmittable(space, workspaceRoot, browserUrl)) return
+    const schedule = formDraftToSchedule(draft)
+    const normalizedRoot = workspaceRoot.trim() || null
+    const normalizedBrowserUrl = space === WorkspaceSpaceKind.Browser ? browserUrl.trim() : null
+    const normalizedModel = model.trim() || null
+    const attachmentPayload = files.length
+      ? await buildScheduledTaskAttachmentPayload(trimmedPrompt, files, locale)
+      : {
+          attachments: task?.attachments ?? [],
+          serializedImageAttachments: task?.serializedImageAttachments ?? [],
+        }
+
+    if (isEdit && task) {
+      onUpdate({
+        id: task.id,
+        name: trimmedName,
+        prompt: trimmedPrompt,
+        schedule,
+        space,
+        workspaceRoot: normalizedRoot,
+        browserUrl: normalizedBrowserUrl,
+        provider,
+        model: normalizedModel,
+        reasoningLevel,
+        promptFeatures: normalizePromptFeatures(promptFeatures),
+        goalMode,
+        ...attachmentPayload,
+      })
+    } else {
+      onCreate({
+        name: trimmedName,
+        prompt: trimmedPrompt,
+        schedule,
+        space,
+        workspaceRoot: normalizedRoot,
+        browserUrl: normalizedBrowserUrl,
+        provider,
+        model: normalizedModel,
+        reasoningLevel,
+        promptFeatures: normalizePromptFeatures(promptFeatures),
+        goalMode,
+        ...attachmentPayload,
+      })
+    }
+  }
+
+  return (
+    <SettingsPanelDialog
+      open={isOpen}
+      onOpenChange={(open) => {
+        if (!open && !submitting) onClose()
+      }}
+      title={
+        <Input
+          id="scheduled-task-name"
+          aria-label={t('tasksPage.fieldName')}
+          autoFocus
+          value={name}
+          placeholder={t('tasksPage.fieldNamePlaceholder')}
+          disabled={submitting}
+          className={cx('scheduledTaskTitleInput', 'scheduledTaskHeaderTitleInput')}
+          onChange={(event) => setName(event.target.value)}
+        />
+      }
+      chroming="soft"
+      size="lg"
+      className={cx('scheduledTaskComposerDialog')}
+      bodyClassName={cx('scheduledTaskComposerDialogBody')}
+    >
+      <ScheduledTaskComposerBody
+        idPrefix="scheduled-task"
+        name={name}
+        prompt={prompt}
+        draft={draft}
+        space={space}
+        workspaceRoot={workspaceRoot}
+        browserUrl={browserUrl}
+        provider={provider}
+        model={model}
+        reasoningLevel={reasoningLevel}
+        promptFeatures={promptFeatures}
+        goalMode={goalMode}
+        files={files}
+        disabled={submitting}
+        hideTitleInput
+        actions={
+          <>
+            <Button variant="ghost" size="sm" onClick={onClose} disabled={submitting}>
+              {t('common.cancel')}
+            </Button>
+            <Button size="sm" onClick={() => void handleSubmit()} disabled={!canSubmit}>
+              {isEdit ? t('common.save') : t('tasksPage.createTask')}
+            </Button>
+          </>
+        }
+        onNameChange={setName}
+        onPromptChange={setPrompt}
+        onDraftChange={updateDraft}
+        onSpaceChange={setSpace}
+        onWorkspaceRootChange={setWorkspaceRoot}
+        onBrowserUrlChange={setBrowserUrl}
+        onModelSelectionChange={(nextProvider, nextModel) => {
+          setProvider(nextProvider)
+          setModel(nextModel)
+        }}
+        onReasoningLevelChange={setReasoningLevel}
+        onPromptFeaturesChange={setPromptFeatures}
+        onGoalModeChange={setGoalMode}
+        onFilesChange={setFiles}
+      />
+    </SettingsPanelDialog>
+  )
+}
+
+export function ScheduledTaskComposerBody({
+  idPrefix,
+  name,
+  prompt,
+  draft,
+  space,
+  workspaceRoot,
+  browserUrl,
+  provider,
+  model,
+  reasoningLevel,
+  promptFeatures,
+  goalMode,
+  files = EmptyScheduledTaskFiles,
+  disabled = false,
+  autoFocusName = false,
+  initialNlInput,
+  actions,
+  hideTitleInput = false,
+  onNameChange,
+  onPromptChange,
+  onDraftChange,
+  onSpaceChange,
+  onWorkspaceRootChange,
+  onBrowserUrlChange,
+  onModelSelectionChange,
+  onReasoningLevelChange,
+  onPromptFeaturesChange,
+  onGoalModeChange,
+  onFilesChange,
+}: ScheduledTaskComposerBodyProps): ReactElement {
+  const { t } = useI18n()
+  const globalMessage = useGlobalMessage()
+  const installedSkills = useInstalledSkills()
+  const {
+    composerMenuOpen,
+    composerSubmenuId,
+    setComposerMenuOpenState,
+    closeComposerSubmenus,
+    handleComposerActiveSubmenuChange,
+  } = useComposerAddMenuState()
+  const [spaceMenuOpen, setSpaceMenuOpen] = useState(false)
+  const [scheduleMenuOpen, setScheduleMenuOpen] = useState(false)
+  const [skillMenuOpen, setSkillMenuOpen] = useState(false)
+  const [pickingWorkspaceRoot, setPickingWorkspaceRoot] = useState(false)
+  const [workspaceRootError, setWorkspaceRootError] = useState<Nullable<string>>(null)
+  const [previewOpenIndex, setPreviewOpenIndex] = useState<Nullable<number>>(null)
+  const filesRef = useRef<File[]>(files)
+  const browserUrlInputId =
+    idPrefix === 'scheduled-task' ? 'scheduled-task-browser-url' : `${idPrefix}-browser-url`
+  const modelControls = useScheduledTaskModelControls({
+    provider,
+    model,
+    reasoningLevel,
+    disabled,
+    onModelSelectionChange,
+    onReasoningLevelChange,
+  })
+  const planModeActive = promptFeatures.includes('plan')
+  const selectedPromptFeatures = useMemo(
+    () => new Set<ChatPromptFeatureId>(promptFeatures),
+    [promptFeatures]
+  )
+  const handleAttachmentLimitViolation = useCallback(
+    (violation: Parameters<typeof formatChatComposerLimitViolation>[0]): void => {
+      globalMessage.warning({
+        title: t('chat.composerLimitTitle'),
+        description: formatChatComposerLimitViolation(violation, t),
+      })
+    },
+    [globalMessage, t]
+  )
+  const {
+    fileInputRef,
+    canAcceptFiles,
+    handleFileSelect,
+    handleRemoveFile,
+    handleSelectFiles,
+  } = useChatInputFileAttachments({
+    files,
+    onFilesChange,
+    filesRef,
+    disabled,
+    closeComposerMenu: () => setComposerMenuOpenState(false),
+    onAttachmentLimitViolation: handleAttachmentLimitViolation,
+  })
+  const handleHiddenFileInputChange = useCallback(
+    (event: ChangeEvent<HTMLInputElement>): void => {
+      handleFileSelect(event.target.files)
+      event.target.value = ''
+    },
+    [handleFileSelect]
+  )
+  const imageSourceFiles = useMemo(() => {
+    const nextImageSourceFiles: File[] = []
+    for (const file of files) {
+      if (file.type.startsWith('image/')) nextImageSourceFiles.push(file)
+    }
+    return nextImageSourceFiles
+  }, [files])
+  const imagePreviewUrls = useObjectUrls(imageSourceFiles)
+  const imagePreviewMessages = useImagePreviewDialogMessages()
+  const previewItems = useMemo(() => {
+    const items: Array<{
+      id: string
+      src: string
+      alt: string
+      title: string
+      description: string
+    }> = []
+
+    imageSourceFiles.forEach((file, index) => {
+      const src = imagePreviewUrls[index]
+      if (!src) return
+      items.push({
+        id: `${file.name}-${file.size}-${file.lastModified}`,
+        src,
+        alt: file.name,
+        title: file.name,
+        description: file.type || t('composer.fileLabel', { meta: file.name }),
+      })
+    })
+
+    return items
+  }, [imagePreviewUrls, imageSourceFiles, t])
+
+  useEffect(() => {
+    if (!isPresent(previewOpenIndex)) return
+
+    if (previewOpenIndex >= imageSourceFiles.length) {
+      setPreviewOpenIndex(imageSourceFiles.length ? imageSourceFiles.length - 1 : null)
+    }
+  }, [imageSourceFiles.length, previewOpenIndex])
+
+  const updatePlanMode = (enabled: boolean): void => {
+    onPromptFeaturesChange(
+      enabled
+        ? normalizePromptFeatures([...promptFeatures, 'plan'])
+        : promptFeatures.filter((feature) => feature !== 'plan')
+    )
+  }
+
+  const handleImportSkillPrompt = async (skillId: string): Promise<void> => {
+    const result = await rendererIpc.settings.readSkill({ id: skillId })
+    if (result.ok) {
+      onPromptChange(result.data)
+      setSkillMenuOpen(false)
+    }
+  }
+
+  const handlePickWorkspaceRoot = async (): Promise<void> => {
+    if (disabled || pickingWorkspaceRoot) return
+    setPickingWorkspaceRoot(true)
+    setWorkspaceRootError(null)
+    try {
+      const selectedPath = Result.unwrap(await rendererIpc.workspace.pickDirectory())
+      const normalizedPath = selectedPath?.trim()
+      if (!normalizedPath) return
+      onWorkspaceRootChange(normalizedPath)
+      if (space === WorkspaceSpaceKind.System) onSpaceChange(WorkspaceSpaceKind.Project)
+    } catch (pickError) {
+      setWorkspaceRootError(AppError.getMessage(pickError))
+    } finally {
+      setPickingWorkspaceRoot(false)
+    }
+  }
+
+  return (
+    <div className={cx('scheduledTaskComposerShell')}>
+      <div className={cx('scheduledTaskComposerMain')}>
+        {!hideTitleInput && (
+          <div className={cx('formField')}>
+            <Input
+              id={`${idPrefix}-name`}
+              aria-label={t('tasksPage.fieldName')}
+              autoFocus={autoFocusName}
+              value={name}
+              placeholder={t('tasksPage.fieldNamePlaceholder')}
+              disabled={disabled}
+              className={cx('scheduledTaskTitleInput')}
+              onChange={(event) => onNameChange(event.target.value)}
+            />
+          </div>
+        )}
+
+        <div className={cx('formField')}>
+          <Textarea
+            id={`${idPrefix}-prompt`}
+            aria-label={t('tasksPage.fieldPrompt')}
+            value={prompt}
+            rows={10}
+            disabled={disabled}
+            className={cx('scheduledTaskComposerPrompt')}
+            placeholder={t('tasksPage.fieldPromptPlaceholder')}
+            onChange={(event) => onPromptChange(event.target.value)}
+          />
+          <ComposerFilePreview
+            files={files}
+            disabled={disabled}
+            imageOpenPreviewLabel={t('chat.openImagePreview')}
+            removeFileLabel={t('chat.removeFile')}
+            onPreviewImageSubsetIndex={setPreviewOpenIndex}
+            onRemoveFileAtFilesIndex={handleRemoveFile}
+          />
+        </div>
+      </div>
+
+      <div className={cx('scheduledTaskComposerToolbar')}>
+        {!!onFilesChange && (
+          <Input
+            ref={fileInputRef}
+            type="file"
+            multiple
+            variant="ghost"
+            size="sm"
+            onChange={handleHiddenFileInputChange}
+            className={cx('scheduledTaskFileInputHidden')}
+            disabled={!canAcceptFiles}
+          />
+        )}
+        <ComposerAddMenu
+          chrome={{
+            disabled,
+            t,
+            anchorMenuLabel: t('chat.composerAddMenu'),
+          }}
+          menu={{
+            menuOpen: composerMenuOpen,
+            onMenuOpenChange: setComposerMenuOpenState,
+            activeSubmenuId: composerSubmenuId,
+            onActiveSubmenuChangeFromCascading: handleComposerActiveSubmenuChange,
+            onCloseSubmenus: closeComposerSubmenus,
+          }}
+          attachments={{
+            showAddFilesItem: !!onFilesChange,
+            onSelectFilesClick: handleSelectFiles,
+          }}
+          features={{
+            showSkillsSubmenu: false,
+            showQuickPromptsSubmenu: false,
+            showPluginsSubmenu: false,
+            canTogglePlanFeature: true,
+            planModeActive,
+            updatePlanMode,
+            canToggleProposalFeature: false,
+            proposalModeActive: false,
+            updateProposalMode: noopScheduledTaskComposerMenuAction,
+            canToggleHtmlArtifacts: false,
+            htmlArtifactsActive: false,
+            updateHtmlArtifacts: noopScheduledTaskComposerMenuAction,
+            canToggleGoalMode: true,
+            goalModeActive: goalMode,
+            updateGoalMode: onGoalModeChange,
+            availableSkills: EmptyScheduledTaskSkillItems,
+            quickPrompts: EmptyScheduledTaskQuickPrompts,
+            pluginOptions: EmptyScheduledTaskPluginOptions,
+            selectedPromptFeatures,
+            updatePromptFeatureGroup: noopScheduledTaskComposerMenuAction,
+            selectedSkillIdSet: EmptyScheduledTaskSelectedSkillIds,
+            updateSelectedSkill: noopScheduledTaskComposerMenuAction,
+            handleSelectQuickPrompt: noopScheduledTaskComposerMenuAction,
+          }}
+        />
+
+        <Popover open={spaceMenuOpen} onOpenChange={setSpaceMenuOpen}>
+          <PopoverAnchor asChild>
+            <Button
+              variant="ghost"
+              size="sm"
+              disabled={disabled}
+              className={cx('scheduledTaskToolbarButton')}
+              onClick={() => setSpaceMenuOpen((open) => !open)}
+            >
+              <WorkspaceSpaceIcon space={space} size={16} />
+              <span>{getSpaceLabel(space, t)}</span>
+              <CaretDownIcon size={12} />
+            </Button>
+          </PopoverAnchor>
+          <PopoverContent
+            align="start"
+            sideOffset={8}
+            widthStrategy="content"
+            className={cx('scheduledTaskToolbarPopover')}
+          >
+            <div className={cx('scheduledTaskToolbarMenu')}>
+              <span className={cx('scheduledTaskPopoverLabel')}>{t('tasksPage.fieldSpace')}</span>
+              {WorkspaceSpaceOptions.map((option) => (
+                <button
+                  key={option}
+                  type="button"
+                  className={cx(
+                    'scheduledTaskToolbarMenuItem',
+                    option === space && 'scheduledTaskToolbarMenuItemActive'
+                  )}
+                  onClick={() => {
+                    onSpaceChange(option)
+                    setSpaceMenuOpen(false)
+                  }}
+                >
+                  <WorkspaceSpaceIcon space={option} size={16} />
+                  <span>{getSpaceLabel(option, t)}</span>
+                </button>
+              ))}
+            </div>
+          </PopoverContent>
+        </Popover>
+
+        {space === WorkspaceSpaceKind.Project && (
+          <>
+            <Button
+              variant="ghost"
+              size="sm"
+              disabled={disabled || pickingWorkspaceRoot}
+              className={cx(
+                'scheduledTaskToolbarButton',
+                workspaceRoot.trim().isBlank && 'scheduledTaskToolbarPlaceholder'
+              )}
+              onClick={() => void handlePickWorkspaceRoot()}
+            >
+              <FolderOpenIcon size={16} />
+              <span>{getProjectTargetLabel(workspaceRoot, t)}</span>
+            </Button>
+            {isPresent(workspaceRootError) && (
+              <span className={cx('rruleHint', 'rruleHintWarning')}>{workspaceRootError}</span>
+            )}
+          </>
+        )}
+
+        {space === WorkspaceSpaceKind.Browser && (
+          <label className={cx('scheduledTaskToolbarUrlField')} htmlFor={browserUrlInputId}>
+            <GlobeIcon size={16} />
+            <Input
+              id={browserUrlInputId}
+              value={browserUrl}
+              disabled={disabled}
+              className={cx('scheduledTaskToolbarUrlInput')}
+              placeholder={t('tasksPage.fieldBrowserUrlPlaceholder')}
+              onChange={(event) => onBrowserUrlChange(event.target.value)}
+            />
+          </label>
+        )}
+
+        <Popover open={scheduleMenuOpen} onOpenChange={setScheduleMenuOpen}>
+          <PopoverAnchor asChild>
+            <Button
+              variant="ghost"
+              size="sm"
+              disabled={disabled}
+              className={cx('scheduledTaskToolbarButton')}
+              onClick={() => setScheduleMenuOpen((open) => !open)}
+            >
+              <CalendarCheckIcon size={16} />
+              <span>{formatScheduleToolbarLabel(draft, t)}</span>
+              <CaretDownIcon size={12} />
+            </Button>
+          </PopoverAnchor>
+          <PopoverContent
+            align="start"
+            side="top"
+            sideOffset={8}
+            widthStrategy="content"
+            className={cx('scheduledTaskToolbarPopover', 'scheduledTaskSchedulePopover')}
+          >
+            <span className={cx('scheduledTaskPopoverLabel')}>{t('tasksPage.fieldSchedule')}</span>
+            <ScheduleDraftFields
+              draft={draft}
+              onChange={onDraftChange}
+              idPrefix={idPrefix}
+              disabled={disabled}
+              initialNlInput={initialNlInput}
+            />
+          </PopoverContent>
+        </Popover>
+
+        <div className={cx('scheduledTaskModelControl')}>
+          <ComposerModelRunSelector
+            t={t}
+            modelSelector={modelControls.modelSelector}
+            thinkingDepth={modelControls.thinkingDepth}
+          />
+        </div>
+
+        <Popover open={skillMenuOpen} onOpenChange={setSkillMenuOpen}>
+          <PopoverAnchor asChild>
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              disabled={disabled}
+              className={cx('scheduledTaskToolbarIconButton')}
+              title={t('tasksPage.importPromptFromSkill')}
+              onClick={() => setSkillMenuOpen((open) => !open)}
+            >
+              <PuzzlePieceIcon size={16} />
+            </Button>
+          </PopoverAnchor>
+          <PopoverContent
+            align="end"
+            sideOffset={8}
+            widthStrategy="content"
+            className={cx('scheduledTaskToolbarPopover', 'skillImportPopover')}
+          >
+            {installedSkills.isEmpty ? (
+              <div className={cx('skillImportEmpty')}>{t('tasksPage.skillImportEmpty')}</div>
+            ) : (
+              <div className={cx('skillImportList')}>
+                {installedSkills.map((skill) => (
+                  <button
+                    key={skill.id}
+                    type="button"
+                    className={cx('skillImportItem')}
+                    onClick={() => void handleImportSkillPrompt(skill.id)}
+                  >
+                    <span className={cx('skillImportName')}>{skill.name}</span>
+                    {!skill.description.isBlank && (
+                      <span className={cx('skillImportDescription')}>{skill.description}</span>
+                    )}
+                  </button>
+                ))}
+              </div>
+            )}
+          </PopoverContent>
+        </Popover>
+
+        {!!actions && <div className={cx('scheduledTaskComposerActions')}>{actions}</div>}
+      </div>
+      <ImagePreviewDialog
+        items={previewItems}
+        openIndex={previewOpenIndex}
+        onOpenIndexChange={setPreviewOpenIndex}
+        messages={imagePreviewMessages}
+      />
+    </div>
+  )
+}
+
+export function isScheduledTaskExecutionTargetSubmittable(
+  space: WorkspaceSpaceKind,
+  workspaceRoot: string,
+  browserUrl: string
+): boolean {
+  if (space === WorkspaceSpaceKind.Browser) return !browserUrl.trim().isBlank
+  if (space === WorkspaceSpaceKind.Project) return !workspaceRoot.trim().isBlank
+  return true
+}
+
+function useScheduledTaskModelControls({
+  provider,
+  model,
+  reasoningLevel,
+  disabled,
+  onModelSelectionChange,
+  onReasoningLevelChange,
+}: {
+  provider: Nullable<ChatProviderId>
+  model: string
+  reasoningLevel: ReasoningLevel
+  disabled: boolean
+  onModelSelectionChange: (provider: ChatProviderId, model: string) => void
+  onReasoningLevelChange: (value: ReasoningLevel) => void
+}): {
+  modelSelector?: ChatComposerModelSelectorControl
+  thinkingDepth: ChatInputThinkingDepthControl
+} {
+  const { t } = useI18n()
+  const { updateManagedModelTier } = useCloudAccount()
+  const { config, isSaving } = useChatConfig()
+  const { modelProvider } = useSystemConfig()
+  const managedModel = useCloudManagedModelConfig()
+  const providerModelOptions = useMemo(
+    () =>
+      buildAvailableProviderModelOptions({
+        config,
+        providerRuntimeConfigs: modelProvider.providerRuntimeConfigs,
+        selectedProvider: provider,
+        selectedModel: model,
+        managedModel,
+        t,
+      }),
+    [config, managedModel, model, modelProvider.providerRuntimeConfigs, provider, t]
+  )
+  const effectiveSelection = useMemo(
+    () =>
+      resolveEffectiveProviderModelSelection({
+        config,
+        providerRuntimeConfigs: modelProvider.providerRuntimeConfigs,
+        selectedProvider: provider,
+        selectedModel: model,
+      }),
+    [config, model, modelProvider.providerRuntimeConfigs, provider]
+  )
+
+  useEffect(() => {
+    if (provider || !model.trim().isBlank) return
+    onModelSelectionChange(effectiveSelection.provider, effectiveSelection.model)
+  }, [
+    effectiveSelection.model,
+    effectiveSelection.provider,
+    model,
+    onModelSelectionChange,
+    provider,
+  ])
+
+  const modelSelector = useMemo((): ChatComposerModelSelectorControl | undefined => {
+    if (providerModelOptions.isEmpty) return undefined
+    return {
+      label: t('chat.selectModel'),
+      provider: effectiveSelection.provider,
+      model:
+        effectiveSelection.provider === 'velar' && managedModel
+          ? toVelarManagedTierOptionValue(managedModel.routePolicy.selectedTier)
+          : effectiveSelection.model,
+      providers: providerModelOptions,
+      disabled: disabled || isSaving,
+      onChange: (nextProvider, nextModel) => {
+        const tier =
+          nextProvider === 'velar' ? parseVelarManagedTierOptionValue(nextModel) : undefined
+        if (tier && managedModel) {
+          onModelSelectionChange(nextProvider, managedModel.defaultModel)
+          void updateManagedModelTier(tier).catch((error) => {
+            Log.tag('cloud-account').warn('Failed to update the managed model tier', error)
+          })
+          return
+        }
+        onModelSelectionChange(nextProvider, nextModel)
+      },
+    }
+  }, [
+    disabled,
+    effectiveSelection.model,
+    effectiveSelection.provider,
+    isSaving,
+    managedModel,
+    onModelSelectionChange,
+    providerModelOptions,
+    t,
+    updateManagedModelTier,
+  ])
+
+  return {
+    modelSelector,
+    thinkingDepth: {
+      value: ReasoningLevelValues.includes(reasoningLevel) ? reasoningLevel : DefaultReasoningLevel,
+      disabled,
+      onChange: onReasoningLevelChange,
+    },
+  }
+}
+
+const WorkspaceSpaceOptions = [
+  WorkspaceSpaceKind.Project,
+  WorkspaceSpaceKind.System,
+  WorkspaceSpaceKind.Browser,
+] as const
+
+function inferTaskSpace(task: LooseOptional<ScheduledTask>): WorkspaceSpaceKind {
+  return (
+    task?.space ??
+    (task?.browserUrl
+      ? WorkspaceSpaceKind.Browser
+      : task?.workspaceRoot
+        ? WorkspaceSpaceKind.Project
+        : WorkspaceSpaceKind.Project)
+  )
+}
+
+function getSpaceLabel(
+  space: WorkspaceSpaceKind,
+  t: (key: any) => string
+): string {
+  switch (space) {
+    case WorkspaceSpaceKind.Browser:
+      return t('tasksPage.spaceBrowser')
+    case WorkspaceSpaceKind.System:
+      return t('tasksPage.spaceSystem')
+    case WorkspaceSpaceKind.Project:
+    default:
+      return t('tasksPage.spaceProject')
+  }
+}
+
+function getProjectTargetLabel(workspaceRoot: string, t: (key: any) => string): string {
+  return getPathBasename(workspaceRoot) || t('tasksPage.fieldWorkspaceRootPlaceholder')
+}
+
+function formatScheduleToolbarLabel(
+  draft: ScheduleFormDraft,
+  t: (key: any) => string
+): string {
+  if (draft.kind === 'interval')
+    return `${t('tasksPage.scheduleInterval')} ${draft.intervalMinutes}${t(
+      'tasksPage.intervalUnitMinutes'
+    )}`
+  if (draft.kind === 'rrule') return t('tasksPage.scheduleRrule')
+  return `${getScheduleKindLabel(draft.kind, t)} ${formatTime(draft.dailyHour, draft.dailyMinute)}`
+}
+
+function getScheduleKindLabel(kind: ScheduleFormDraft['kind'], t: (key: any) => string): string {
+  switch (kind) {
+    case 'once':
+      return t('tasksPage.scheduleOnce')
+    case 'weekday':
+      return t('tasksPage.scheduleWeekday')
+    case 'weekly':
+      return t('tasksPage.scheduleWeekly')
+    case 'monthly':
+      return t('tasksPage.scheduleMonthly')
+    case 'daily':
+    default:
+      return t('tasksPage.scheduleDaily')
+  }
+}
+
+function formatTime(hour: number, minute: number): string {
+  return `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`
+}
+
+function getPathBasename(path: string): string {
+  const normalized = path.trim().replace(/[/\\]+$/u, '')
+  if (normalized.isBlank) return ''
+  return normalized.split(/[/\\]/u).last ?? normalized
+}

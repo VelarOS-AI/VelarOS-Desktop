@@ -1,0 +1,47 @@
+@reference "../../../index.css";
+
+.body {
+  @apply min-h-[250px];
+}
+
+.form {
+  @apply grid gap-4;
+}
+
+.googleButton {
+  @apply mt-0 w-full;
+}
+
+.divider {
+  @apply flex items-center gap-3 text-xs text-muted-foreground;
+}
+
+.divider::before,
+.divider::after {
+  content: '';
+  @apply h-px flex-1 bg-border;
+}
+
+.form label {
+  @apply grid gap-2;
+}
+
+.form label span {
+  @apply text-xs font-medium text-muted-foreground;
+}
+
+.form p {
+  @apply m-0 rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive;
+}
+
+.form button:not(.googleButton) {
+  @apply mt-2 w-full;
+}
+
+.registerPrompt {
+  @apply flex items-center justify-center gap-1 text-xs text-muted-foreground;
+}
+
+.form button.registerLink {
+  @apply m-0 h-auto w-auto p-0 text-xs;
+}

@@ -1,0 +1,28 @@
+@reference "../../../index.css";
+
+.spaceDockControls {
+  display: inline-flex;
+  width: 100%;
+  min-width: 0;
+  justify-content: center;
+}
+
+.overflowButton {
+  @apply shrink-0 shadow-none;
+}
+
+.overflowAnchor {
+  @apply shrink-0;
+}
+
+.overflowPanel {
+  min-width: 168px;
+}
+
+.overflowMenuList {
+  display: flex;
+  min-width: 168px;
+  flex-direction: column;
+  gap: 2px;
+  padding: 4px;
+}

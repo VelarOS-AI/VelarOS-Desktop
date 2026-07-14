@@ -1,0 +1,30 @@
+import { TypeGuards } from '../typeGuards.js';
+/**
+ * 条件为真时返回 `value`，否则返回 `undefined` 或显式 fallback。
+ *
+ * 替代业务里的 `cond ? value : undefined` / `cond ? undefined : value`。
+ * 真分支有副作用或需短路求值时用 **`optionalWhenLazy`**。
+ *
+ * 类型守卫与同参 identity 请写 **`optionalWhen(isString, value)`**（勿写 **`optionalWhen(isString(value), value)`**）。
+ * 需要默认值时写 **`optionalWhen(isString, value, '')`**。
+ * 只有 `TypeGuards` 里的 predicate 函数会被当作类型守卫执行；其它函数作为条件传入会抛错。
+ *
+ * 宿主进程在入口加载 `@velaros/core/extensions` 时，会把同一函数挂到 **`globalThis.optionalWhen`**。
+ */
+type AnyFunction = (...args: any[]) => unknown;
+type OptionalWhenTypeGuard<T> = (value: unknown) => value is T;
+type OptionalWhenKnownTypeGuard = typeof TypeGuards.isNull | typeof TypeGuards.isNotNull | typeof TypeGuards.isUndefined | typeof TypeGuards.isNotUndefined | typeof TypeGuards.isPresent | typeof TypeGuards.isBoolean | typeof TypeGuards.isTrue | typeof TypeGuards.isFalse | typeof TypeGuards.isString | typeof TypeGuards.isNonBlankString | typeof TypeGuards.isNumber | typeof TypeGuards.isPositiveNumber | typeof TypeGuards.isFiniteNumber | typeof TypeGuards.isFunction | typeof TypeGuards.isBigInt | typeof TypeGuards.isSymbol | typeof TypeGuards.isObject | typeof TypeGuards.isRecord | typeof TypeGuards.isPlainObject | typeof TypeGuards.isArray | typeof TypeGuards.isNonEmptyArray;
+type OptionalWhenGuardedValue<T> = T extends OptionalWhenTypeGuard<infer Value> ? Value : never;
+type NonFunctionCondition<T> = T extends AnyFunction ? never : T;
+export declare function optionalWhen<G extends OptionalWhenKnownTypeGuard>(guard: G, value: unknown): OptionalWhenGuardedValue<G> | undefined;
+export declare function optionalWhen<G extends OptionalWhenKnownTypeGuard, F>(guard: G, value: unknown, fallback: F): OptionalWhenGuardedValue<G> | F;
+export declare function optionalWhen<C, T>(condition: NonFunctionCondition<C>, value: T): T | undefined;
+export declare function optionalWhen<C, T, F>(condition: NonFunctionCondition<C>, value: T, fallback: F): T | F;
+/**
+ * 条件为真时执行 `value` 并返回结果，否则返回 `undefined`（短路求值）。
+ *
+ * 替代 `cond ? value() : undefined` 及真分支含调用的 `cond ? expr : undefined`。
+ */
+export declare function optionalWhenLazy<T>(condition: unknown, value: () => T): T | undefined;
+export {};
+//# sourceMappingURL=optionalWhen.d.ts.map

@@ -1,0 +1,119 @@
+@reference "../../../index.css";
+
+.footer {
+  @apply mt-auto shrink-0 px-2 pb-2 pt-1;
+}
+
+.footer[data-collapsed='true'] {
+  @apply px-1.5;
+}
+
+.anchor {
+  @apply block w-full;
+}
+
+.trigger {
+  @apply flex w-full items-center gap-2 rounded-[var(--shell-sidebar-item-radius)] border-0 bg-transparent px-2 text-left text-foreground outline-none transition-colors;
+  height: var(--shell-sidebar-item-height);
+}
+
+.trigger:hover,
+.trigger[data-state='open'] {
+  @apply bg-muted;
+}
+
+.footer[data-collapsed='true'] .trigger {
+  @apply justify-center px-0;
+}
+
+.avatar {
+  @apply flex size-6 shrink-0 items-center justify-center rounded-full bg-muted text-[9px] font-semibold tracking-[0.02em] text-muted-foreground;
+}
+
+.avatar[data-signed-in='true'] {
+  @apply bg-primary/12 text-primary;
+}
+
+.triggerLabel {
+  @apply min-w-0 truncate text-sm font-medium;
+}
+
+.popover {
+  @apply w-[272px] rounded-[15px] border border-border bg-popover p-1.5 text-popover-foreground shadow-xl;
+}
+
+.profile {
+  @apply flex h-9 w-full items-center gap-2 rounded-[10px] border-0 bg-transparent px-2 text-left outline-none transition-colors;
+}
+
+.profile:hover:not(:disabled),
+.profile:focus-visible,
+.profile[data-active='true'] {
+  @apply bg-muted;
+}
+
+.profile:disabled {
+  @apply cursor-default opacity-100;
+}
+
+.profileText {
+  @apply min-w-0 flex-1;
+}
+
+.profileText strong {
+  @apply block truncate;
+}
+
+.profileName {
+  @apply flex min-w-0 items-center gap-1.5;
+}
+
+.profileName strong {
+  @apply min-w-0 flex-1;
+}
+
+.profileName .officialBadge {
+  @apply mt-0 inline-flex shrink-0 items-center gap-0.5 rounded-full bg-primary/10 px-1.5 py-0.5 text-[9px] font-semibold text-primary;
+}
+
+.profileText strong {
+  @apply text-sm font-semibold text-foreground;
+}
+
+.separator {
+  @apply mx-1.5 my-1 h-px bg-border;
+}
+
+.menu {
+  @apply flex flex-col;
+}
+
+.menu button {
+  @apply flex h-[34px] w-full items-center gap-2 rounded-[9px] border-0 bg-transparent px-2.5 text-left text-[13px] text-foreground outline-none transition-colors;
+}
+
+.menu button:hover,
+.menu button:focus-visible,
+.menu button[data-active='true'] {
+  @apply bg-muted;
+}
+
+.menu button[data-active='true'] {
+  @apply font-medium;
+}
+
+.menu button[data-active='true'] svg {
+  @apply text-foreground;
+}
+
+.menu button svg {
+  @apply shrink-0 text-muted-foreground;
+}
+
+.menu .signOut {
+  @apply text-destructive;
+}
+
+.menu .signOut svg {
+  @apply text-destructive;
+}

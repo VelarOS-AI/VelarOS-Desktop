@@ -1,0 +1,72 @@
+import type { ReactElement } from 'react'
+
+import { Button } from '@velaros/ui/primitives/buttons/Button'
+import { List } from '@velaros/ui/primitives/layout/List'
+import { Stack } from '@velaros/ui/primitives/layout/Stack'
+
+import { StyleUtils } from '@utils/style/style.utils'
+import { useI18n } from '@/i18n'
+
+import {
+  getSidebarSessionKeyboardItemId,
+  type SidebarNavigationControl,
+  SidebarSessionKeyboardItemAttribute,
+} from './sidebarSessionList.shared'
+
+import styles from '@/styles/components/shell/Sidebar.module.css'
+
+const cx = StyleUtils.bindCx(styles)
+
+interface SidebarNavigationProps {
+  control: SidebarNavigationControl
+}
+
+export function SidebarNavigation({ control }: SidebarNavigationProps): ReactElement {
+  const { t } = useI18n()
+  const { activePageId, collapsed, pages, onNavigate } = control
+  const navItems = pages.map((page) => ({
+    id: page.id,
+    label: t(page.labelKey),
+    icon: page.icon,
+  }))
+
+  return (
+    <nav className={styles.navBlock} aria-label={t('sidebar.primaryNavigationAriaLabel')}>
+      <Stack gap="xs">
+        <List
+          items={navItems}
+          keyExtractor={(item) => item.id}
+          wrapper="fragment"
+          renderItem={(item) => {
+            const isActive = activePageId === item.id
+
+            return (
+              <Button
+                {...{
+                  [SidebarSessionKeyboardItemAttribute]: getSidebarSessionKeyboardItemId(
+                    'nav',
+                    item.id
+                  ),
+                }}
+                key={item.id}
+                variant="ghost"
+                className={cx(
+                  'navItem',
+                  isActive ? 'active' : 'inactive',
+                  collapsed && 'collapsed'
+                )}
+                onClick={() => {
+                  onNavigate(item.id)
+                }}
+                title={optionalWhen(collapsed, item.label)}
+              >
+                <item.icon size={16} weight={isActive ? 'fill' : 'regular'} />
+                <p className={cx('navLabel', collapsed && 'hiddenLabel')}>{item.label}</p>
+              </Button>
+            )
+          }}
+        />
+      </Stack>
+    </nav>
+  )
+}

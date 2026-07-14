@@ -1,0 +1,60 @@
+@reference "../../../../index.css";
+
+.root {
+  @apply flex flex-col;
+  gap: 12px;
+  padding-inline: var(--settings-card-padding-x);
+  padding-block: var(--settings-card-padding-y);
+  border-bottom: 1px solid var(--settings-card-divider-color);
+}
+
+.header {
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(160px, 228px);
+  gap: var(--settings-card-gap);
+  align-items: start;
+}
+
+.meta {
+  @apply min-w-0;
+}
+
+.title {
+  @apply font-medium text-foreground;
+  font-size: var(--ui-font-body);
+}
+
+.description {
+  @apply mt-1 text-muted-foreground;
+  font-size: var(--ui-font-body-sm);
+  line-height: var(--ui-line-compact);
+}
+
+.control {
+  @apply flex items-start justify-end;
+}
+
+.tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: flex-start;
+}
+
+.tag {
+  max-width: min(100%, 520px);
+}
+
+@media (max-width: 960px) {
+  .header {
+    grid-template-columns: 1fr;
+  }
+
+  .control {
+    @apply justify-start;
+  }
+
+  .tag {
+    max-width: 100%;
+  }
+}

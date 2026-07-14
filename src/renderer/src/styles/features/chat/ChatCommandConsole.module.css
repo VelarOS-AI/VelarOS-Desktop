@@ -1,0 +1,204 @@
+@reference "../../../index.css";
+
+.topBarButton {
+  @apply shrink-0;
+}
+
+.topBarButton[data-active='true'] {
+  color: var(--foreground);
+  background: color-mix(in srgb, var(--foreground) 8%, transparent);
+}
+
+.panel {
+  @apply fixed z-50 flex min-w-0 flex-col overflow-hidden border bg-card shadow-xl;
+  top: 50%;
+  left: 50%;
+  width: min(42rem, calc(100vw - 3rem));
+  max-height: min(72vh, 38rem);
+  transform: translate(-50%, -50%);
+  border-radius: var(--ui-radius-panel);
+  border-color: color-mix(in srgb, var(--border) 78%, transparent);
+  background: color-mix(in srgb, var(--card) 98%, transparent);
+  backdrop-filter: blur(16px);
+  -webkit-app-region: no-drag;
+}
+
+.panelHeader {
+  @apply flex min-w-0 shrink-0 cursor-move select-none items-center gap-3 border-b px-3 py-2;
+  border-color: color-mix(in srgb, var(--border) 72%, transparent);
+  touch-action: none;
+}
+
+.panelTitle {
+  @apply flex min-w-0 flex-1 items-center gap-2 font-semibold text-foreground;
+  font-size: var(--ui-font-caption);
+  line-height: var(--ui-line-compact);
+}
+
+.panelHeaderActions {
+  @apply ml-auto flex shrink-0 items-center gap-1;
+}
+
+.closeButton {
+  @apply shrink-0 cursor-pointer text-muted-foreground;
+}
+
+.commandList {
+  @apply flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-3;
+}
+
+.commandRow {
+  @apply min-w-0 scroll-m-12;
+}
+
+.commandRow[data-active='true'] {
+  @apply rounded-md;
+  outline: 1px solid color-mix(in srgb, var(--foreground) 16%, transparent);
+  outline-offset: 2px;
+}
+
+.commandCard {
+  border-radius: var(--ui-radius-control);
+}
+
+.commandCard :global(.velar-disclosure-summary-main) {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.commandCard :global(.velar-disclosure-copy) {
+  min-width: 0;
+  flex: 1 1 auto;
+  overflow: hidden;
+}
+
+.commandCard :global(.velar-disclosure-title-row) {
+  min-width: 0;
+  max-width: 100%;
+  flex-wrap: nowrap;
+  overflow: hidden;
+}
+
+.commandCard :global(.velar-disclosure-title) {
+  min-width: 0;
+  max-width: 100%;
+  flex: 1 1 auto;
+  overflow: hidden;
+}
+
+.commandCard :global(.velar-tool-disclosure-card-title-label) {
+  @apply min-w-0 truncate font-mono;
+  flex: 1 1 auto;
+  max-width: 100%;
+  overflow: hidden;
+  font-size: 11px;
+  line-height: var(--ui-line-compact);
+  white-space: nowrap;
+}
+
+.commandCard :global(.velar-tool-disclosure-card-title-row) {
+  min-width: 0;
+  max-width: 100%;
+  flex: 1 1 auto;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.commandTitle {
+  @apply block min-w-0 truncate;
+  max-width: 100%;
+}
+
+.leadingIcon {
+  @apply inline-flex h-4 w-4 shrink-0 items-center justify-center text-muted-foreground;
+}
+
+.cardMeta {
+  @apply flex min-w-0 shrink-0 items-center gap-2;
+}
+
+.commandInputDock {
+  @apply shrink-0 border-t;
+  border-top-color: color-mix(in srgb, var(--border) 70%, transparent);
+}
+
+.commandInputForm {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: var(--ui-space-2);
+  padding: 8px 10px;
+}
+
+.commandInputIcon {
+  @apply shrink-0 text-muted-foreground;
+}
+
+.commandInput {
+  min-width: 0;
+  flex: 1 1 auto;
+  border: 0;
+  background: transparent;
+  color: var(--foreground);
+  font-size: 12px;
+  line-height: var(--ui-line-compact);
+  outline: none;
+}
+
+.commandInput::placeholder {
+  color: var(--muted-foreground);
+}
+
+.commandInput:disabled {
+  @apply cursor-not-allowed opacity-60;
+}
+
+.commandInputSubmit {
+  @apply inline-flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-full text-foreground transition-colors;
+  background: color-mix(in srgb, var(--foreground) 8%, transparent);
+}
+
+.commandInputSubmit:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--foreground) 12%, transparent);
+}
+
+.commandInputSubmit:disabled {
+  @apply cursor-default opacity-45;
+}
+
+.terminateButton {
+  @apply inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-md border px-2 py-1 font-medium text-foreground transition-colors;
+  border-color: color-mix(in srgb, var(--foreground) 16%, transparent);
+  background: color-mix(in srgb, var(--foreground) 4%, transparent);
+  font-size: 10px;
+  line-height: 1;
+}
+
+.terminateButton:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--foreground) 8%, transparent);
+}
+
+.terminateButton:disabled {
+  @apply cursor-default opacity-60;
+}
+
+.spinIcon {
+  animation: command-console-spin 900ms linear infinite;
+}
+
+.emptyState {
+  @apply flex min-h-32 items-center justify-center px-4 py-10 text-center text-muted-foreground;
+  font-size: var(--ui-font-caption);
+}
+
+@keyframes command-console-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (max-width: 720px) {
+  .panel {
+    width: calc(100vw - 1.5rem);
+  }
+}

@@ -1,0 +1,826 @@
+import type { ToolSet } from 'ai'
+import { tool } from 'ai'
+import { z } from 'zod'
+
+import {
+  type RegisteredTool,
+  type ToolCapabilityPage,
+  ToolCapabilityRegistry,
+  ToolRegistryHelper,
+} from '@velaros/agent-runtime'
+import { ResidentControlToolNames } from '@velaros/core/constants/residentTools'
+import { isToolCategoryHiddenByWorkspaceIsolation } from '@velaros/core/constants/toolSpacePolicy'
+import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
+import { AppError } from '@velaros/core/error'
+import type { ToolSurfaceProfileId } from '@velaros/core/types'
+import type {
+  ToolAvailabilityScope,
+  ToolCategoryOverview,
+  ToolDescriptor,
+  ToolProviderDescriptor,
+} from '@velaros/core/types'
+
+import { DesktopPromptFeaturePolicy } from '../agent/PromptFeaturePolicy'
+
+import type { ToolProvider, ToolRegistration } from './Provider'
+import { describeProvider } from './Provider'
+import { compactStructuredToolDescription, isStructuredToolDescription } from './ToolDescription'
+import { ToolSurfaceCatalog } from './ToolSurfaceCatalog'
+import type { ToolCategoryId, ToolContext, ToolPermission, VelaTool } from './ToolTypes'
+
+type AnyVelaTool = VelaTool<any>
+type ToolRegistryEntry = RegisteredTool<AnyVelaTool>
+interface ToolRegistrationOptions {
+  override?: boolean
+}
+
+interface ToAiToolsOptions {
+  toolSchemaChars?: Readonly<Record<string, number>>
+  historyToolNames?: readonly string[]
+}
+
+/**
+ * 工具块打提示词缓存断点的最小体量（序列化字符数）。
+ *
+ * Anthropic ephemeral 缓存对 Sonnet/Opus 最小 1024 token、Haiku 2048 token；低于此不缓存。
+ * 取 ~2000 token（约 8000 字符）的安全线：低于它的小工具集（典型子 Agent）不打断点，
+ * 既避免浪费缓存写入额度，也跨模型留足余量。
+ */
+const PromptCacheMinToolSchemaChars = 8000
+const HistoryOnlyToolPlaceholderDescription =
+  'Historical tool schema placeholder for earlier tool calls in this conversation. Do not call this tool in the current turn; use the currently available tools instead.'
+const HistoryCompatibleToolDescriptionPrefix =
+  'History-compatible schema for an earlier tool call. This tool is not currently resident; if it is still unavailable in the current context, execution will return availability guidance.'
+
+/**
+ * 工具注册表。
+ *
+ * 这里保存所有可供 Agent 使用的工具定义，并负责：
+ * - 按 provider 注册/卸载工具。
+ * - 根据当前 ToolContext 做可见性和权限过滤。
+ * - 把 VelaTool 转成 AI SDK ToolSet，供模型调用。
+ */
+class ToolRegistry {
+  private readonly log = Log.tag('ToolRegistry')
+  /** toolName -> tool 定义和分类/provider 元信息。 */
+  private readonly registry = new Map<string, ToolRegistryEntry>()
+  /** toolName -> 被显式覆盖的旧注册记录；只用于设置页展示和覆盖方卸载后恢复。 */
+  private readonly overriddenRegistry = new Map<string, ToolRegistryEntry[]>()
+  /** providerId -> provider 描述，用于 UI 展示工具来源。 */
+  private readonly providers = new Map<string, ToolProviderDescriptor>()
+  /** providerId -> 这个 provider 注册过的工具名集合，卸载时使用。 */
+  private readonly providerToolNames = new Map<string, Set<string>>()
+  /** 复杂的过滤/分类/概览逻辑下沉到 helper，Registry 保持薄一点。 */
+  private readonly helper = new ToolRegistryHelper(DesktopPromptFeaturePolicy)
+  /** 只读工具合同/能力视图，逐步接管 descriptor、category 和工具页表语义。 */
+  private readonly capabilities = new ToolCapabilityRegistry(DesktopPromptFeaturePolicy)
+  /** Surface 选择和模型 schema 派生缓存下沉到独立 catalog。 */
+  private readonly surfaceCatalog = new ToolSurfaceCatalog(this.log)
+
+  /** 被覆盖记录的递增 id，保证设置页 React key 不撞。 */
+  private overrideSequence = 0
+  /** 活跃工具注册签名序列，用于拒绝 provider-turn 内的 stale tool call。 */
+  private registrationSequence = 0
+
+  /** 注册单个工具；同名工具必须显式传 override=true 才能覆盖。 */
+  public register(
+    name: string,
+    t: AnyVelaTool,
+    categoryId: ToolCategoryId,
+    provider?: Pick<ToolProviderDescriptor, 'id' | 'kind'>,
+    options: ToolRegistrationOptions = {}
+  ): this {
+    this.assertToolRegistrationContract(name, t, categoryId, provider)
+    const existing = this.registry.get(name)
+    if (existing) {
+      if (!options.override) {
+        this.throwImplicitOverrideError(name, existing, provider)
+      }
+
+      this.log.warn('tool already registered, explicit override applied', { name })
+      this.moveActiveToolToOverriddenRegistry(name, existing, provider)
+      this.removeToolFromProviderIndex(name)
+    }
+
+    this.registry.set(name, {
+      descriptorId: name,
+      registrationSignature: this.nextRegistrationSignature(name, provider),
+      tool: t,
+      categoryId,
+      providerId: provider?.id,
+      providerKind: provider?.kind,
+      registrationStatus: 'active',
+    })
+    this.clearSurfaceCache(name)
+    if (provider) {
+      // provider 索引用来支持卸载整个 provider 和展示 provider 工具数量。
+      const names = this.providerToolNames.get(provider.id) ?? new Set<string>()
+      names.add(name)
+      this.providerToolNames.set(provider.id, names)
+      this.updateProviderToolCount(provider.id)
+    }
+    return this
+  }
+
+  /** 批量注册工具集合，常用于内置工具 category 扫描。 */
+  public registerAll(
+    tools: Record<string, AnyVelaTool>,
+    resolveCategoryId: (toolName: string) => ToolCategoryId,
+    provider?: Pick<ToolProviderDescriptor, 'id' | 'kind'>,
+    options: ToolRegistrationOptions = {}
+  ): this {
+    for (const [name, t] of Object.entries(tools)) {
+      this.register(name, t, resolveCategoryId(name), provider, options)
+    }
+    return this
+  }
+
+  /** 注册一个 ToolProvider；同 id provider 和同名工具都必须显式声明覆盖。 */
+  public registerProvider(provider: ToolProvider): this {
+    const registrations = [...provider.listTools()]
+    const descriptor = describeProvider(provider, registrations.length)
+
+    this.assertProviderCanRegister(provider, registrations)
+    if (this.providers.has(provider.id)) {
+      this.unregisterProvider(provider.id)
+    }
+
+    this.providers.set(provider.id, descriptor)
+    this.providerToolNames.set(provider.id, new Set<string>())
+    for (const registration of registrations) {
+      this.register(registration.name, registration.tool, registration.categoryId, descriptor, {
+        override: registration.override,
+      })
+    }
+    this.updateProviderToolCount(provider.id)
+    return this
+  }
+
+  /** 卸载 provider 及其名下工具。 */
+  public unregisterProvider(providerId: string): this {
+    this.removeOverriddenToolsForProvider(providerId)
+
+    const toolNames = this.providerToolNames.get(providerId)
+    if (!toolNames) {
+      this.providers.delete(providerId)
+      return this
+    }
+
+    for (const toolName of toolNames) {
+      const entry = this.registry.get(toolName)
+      if (entry?.providerId === providerId) {
+        this.registry.delete(toolName)
+        // surface/schema 缓存按 toolName 索引；这条路径不会走 register()，
+        // 必须在删除注册条目和触发可能的 restore 之前显式清缓存，
+        // 否则 restore 出来的旧 provider 工具会沿用本 provider 的字节数估算。
+        this.clearSurfaceCache(toolName)
+        this.restoreLatestOverriddenTool(toolName)
+      }
+    }
+    this.providerToolNames.delete(providerId)
+    this.providers.delete(providerId)
+    return this
+  }
+
+  /** 当前所有已注册工具名。 */
+  get names(): string[] {
+    return Array.from(this.registry.keys())
+  }
+
+  /** provider 描述按 id 排序，保证 UI 输出稳定。 */
+  get providerDescriptors(): ToolProviderDescriptor[] {
+    return [...this.providers.values()].sort((left, right) => left.id.localeCompare(right.id))
+  }
+
+  /** 获取单个工具定义（ToolExecutor 运行时按需获取） */
+  public get(name: string): AnyVelaTool | undefined {
+    return this.registry.get(name)?.tool
+  }
+
+  /** 获取当前活跃注册签名；模型工具调用必须匹配其曝光时的签名。 */
+  public getRegistrationSignature(name: string): Nullable<string> {
+    return toNullable(this.registry.get(name)?.registrationSignature)
+  }
+
+  /** 获取单个工具的展示描述。 */
+  public getDescriptor(name: string): Nullable<ToolDescriptor> {
+    const entry = this.registry.get(name)
+    if (!entry) return null
+
+    return {
+      name,
+      description: this.structureDescription(entry.categoryId, entry.tool.description),
+      role: entry.tool.role,
+      permissions: entry.tool.permissions,
+      capabilities: entry.tool.capabilities,
+      exposure: entry.tool.exposure,
+      outputInline: entry.tool.outputInline,
+      categoryId: entry.categoryId,
+      systemEnabled: true,
+      providerId: entry.providerId,
+      providerKind: entry.providerKind,
+    }
+  }
+
+  /**
+   * 将工具转换为模型 SDK 工具格式，并注入工具上下文。
+   *
+   * 双重过滤：
+   *   1. 允许列表：只暴露指定名称的工具（子智能体场景用于限制工具集）。
+   *   2. 权限集合：工具声明的权限必须全部在已授权权限内才能使用。
+   *      没有通过权限检查的工具不会出现在模型工具列表里，而不是运行时报错。
+   *      这是"工具即能力边界"原则的执行点。
+   */
+  public toAiTools(
+    ctx: ToolContext,
+    allowList?: string[],
+    options: ToAiToolsOptions = {}
+  ): ToolSet {
+    const result: ToolSet = {}
+    const visibleSurfaceProfiles: Record<string, ToolSurfaceProfileId | 'base'> = {}
+    const visibleRegistrationSignatures: Record<string, string> = {}
+    const orderedToolNames: string[] = []
+    const entries = this.orderEntriesForAllowList(
+      this.helper.listAvailableEntries(this.registry, ctx, allowList, 'enabled'),
+      allowList
+    )
+    // 并列工作区隔离：归属其他工作区的工具（系统类 system-control、项目类 ws_*/git_*、浏览器类）
+    // 不暴露为可调用工具。逃生门（workspace_*/dispatch_agent/tool_map，均为 general）与共享能力
+    // （web/memory/knowledge）不受影响。历史占位工具单独追加，不走此过滤以保历史完整。
+    const browserModeActive = !!ctx.isBrowserModeActive?.()
+    const hasProjectWorkspace = ctx.hasWorkspaceRoot?.() ?? true
+    const activeSpace = browserModeActive
+      ? WorkspaceSpaceKind.Browser
+      : hasProjectWorkspace
+        ? WorkspaceSpaceKind.Project
+        : WorkspaceSpaceKind.System
+    for (const [name, entry] of entries) {
+      if (
+        isToolCategoryHiddenByWorkspaceIsolation(entry.categoryId, {
+          activeSpace,
+          hasProjectWorkspace,
+        })
+      )
+        continue
+      const selectedSurface = this.surfaceCatalog.selectForContext(name, entry.tool, ctx)
+      visibleSurfaceProfiles[name] = selectedSurface.profileId
+      result[name] = tool({
+        description: this.structureDescription(
+          entry.categoryId,
+          this.compactModelDescription(selectedSurface.description)
+        ),
+        inputSchema: this.surfaceCatalog.createInputSchema(name, selectedSurface),
+      })
+      if (entry.registrationSignature) {
+        visibleRegistrationSignatures[name] = entry.registrationSignature
+      }
+      orderedToolNames.push(name)
+    }
+    const executableToolNames = [...orderedToolNames]
+    this.appendHistoryOnlyToolPlaceholders(
+      result,
+      orderedToolNames,
+      visibleSurfaceProfiles,
+      ctx,
+      allowList,
+      options
+    )
+    ctx.setCurrentVisibleToolNames?.(executableToolNames)
+    ctx.setCurrentVisibleToolSurfaceProfiles(visibleSurfaceProfiles)
+    ctx.setCurrentVisibleToolRegistrationSignatures?.(visibleRegistrationSignatures)
+    this.applyToolPrefixCacheBreakpoint(
+      result,
+      orderedToolNames,
+      ctx,
+      allowList,
+      options.toolSchemaChars
+    )
+
+    return result
+  }
+
+  private appendHistoryOnlyToolPlaceholders(
+    tools: ToolSet,
+    orderedToolNames: string[],
+    visibleSurfaceProfiles: Record<string, ToolSurfaceProfileId | 'base'>,
+    ctx: ToolContext,
+    allowList: string[] | undefined,
+    options: ToAiToolsOptions
+  ): void {
+    const historyToolNames = new Set(
+      (options.historyToolNames ?? []).map((toolName) => toolName.trim()).filter(Boolean)
+    )
+    if (historyToolNames.size === 0) return
+
+    const requestOrder = allowList ?? [...historyToolNames].sort((left, right) =>
+      left.localeCompare(right)
+    )
+    for (const toolName of requestOrder) {
+      if (!historyToolNames.has(toolName) || tools[toolName]) continue
+
+      const entry = this.registry.get(toolName)
+      if (entry) {
+        const selectedSurface = this.surfaceCatalog.selectForContext(toolName, entry.tool, ctx)
+        visibleSurfaceProfiles[toolName] = selectedSurface.profileId
+        tools[toolName] = tool({
+          description: this.structureDescription(
+            entry.categoryId,
+            `${HistoryCompatibleToolDescriptionPrefix}\n\n${this.compactModelDescription(selectedSurface.description)}`
+          ),
+          inputSchema: this.surfaceCatalog.createInputSchema(toolName, selectedSurface),
+        })
+        orderedToolNames.push(toolName)
+        continue
+      }
+
+      tools[toolName] = tool({
+        description: HistoryOnlyToolPlaceholderDescription,
+        inputSchema: z.object({}),
+      })
+      orderedToolNames.push(toolName)
+    }
+  }
+
+  /**
+   * 在工具块末尾打一个 Anthropic 提示词缓存断点。
+   *
+   * 取舍：Anthropic 缓存是严格前缀式（工具 → 系统 → 消息）。本系统的系统段含日期时间、
+   * 工作区状态、编码会话等易变片段，逐轮变化，因此缓存「系统+历史」前缀跨轮命中率低；
+   * 而工具块体量大、跨轮稳定、且排在最前，是真正值得缓存的稳定前缀。故只在工具块尾部
+   * 打一个断点缓存整段工具结构：多轮循环里工具不变即可命中，显著省 token 与首字延迟。
+   *
+   * 安全性：缓存标记挂在 `providerOptions.anthropic` 命名空间下，非 Anthropic 供应方会直接
+   * 忽略（它们各自走自动缓存）；经网关解析到 Anthropic 时该断点会原样透传到底层模型。
+   * 低于最小可缓存体量时不打断点，避免浪费缓存写入额度。
+   */
+  private applyToolPrefixCacheBreakpoint(
+    tools: ToolSet,
+    orderedToolNames: string[],
+    ctx: ToolContext,
+    allowList?: string[],
+    toolSchemaChars?: Readonly<Record<string, number>>
+  ): void {
+    const lastToolName = orderedToolNames.at(-1)
+    if (!isPresent(lastToolName)) return
+    const estimatedSchemaChars =
+      this.sumPreparedToolSchemaChars(orderedToolNames, toolSchemaChars) ??
+      this.estimateToolsSerializedChars(ctx, allowList)
+    if (estimatedSchemaChars < PromptCacheMinToolSchemaChars) return
+    const lastTool = tools[lastToolName]
+    if (!lastTool) return
+    tools[lastToolName] = {
+      ...lastTool,
+      providerOptions: {
+        ...(lastTool.providerOptions ?? {}),
+        anthropic: {
+          ...(lastTool.providerOptions?.anthropic ?? {}),
+          cacheControl: { type: 'ephemeral' },
+        },
+      },
+    }
+  }
+
+  private sumPreparedToolSchemaChars(
+    toolNames: readonly string[],
+    toolSchemaChars?: Readonly<Record<string, number>>
+  ): Nullable<number> {
+    if (!toolSchemaChars) return null
+
+    let total = 0
+    for (const toolName of toolNames) {
+      if (!Object.prototype.hasOwnProperty.call(toolSchemaChars, toolName)) return null
+      total += Math.max(0, toolSchemaChars[toolName] ?? 0)
+    }
+
+    return total
+  }
+
+  private orderEntriesForAllowList(
+    entries: Array<[string, ToolRegistryEntry]>,
+    allowList?: string[]
+  ): Array<[string, ToolRegistryEntry]> {
+    const order = allowList
+      ? new Map(allowList.map((toolName, index) => [toolName, index]))
+      : null
+    const residentOrder = new Map<string, number>(
+      ResidentControlToolNames.map((toolName, index) => [toolName, index])
+    )
+    return [...entries].sort(([left], [right]) => {
+      const leftResidentIndex = residentOrder.get(left)
+      const rightResidentIndex = residentOrder.get(right)
+      const leftResident = isNumber(leftResidentIndex)
+      const rightResident = isNumber(rightResidentIndex)
+      if (leftResident || rightResident) {
+        if (leftResident && rightResident) return leftResidentIndex! - rightResidentIndex!
+        return leftResident ? -1 : 1
+      }
+
+      if (!order) return left.localeCompare(right)
+
+      const leftIndex = order.get(left) ?? Number.MAX_SAFE_INTEGER
+      const rightIndex = order.get(right) ?? Number.MAX_SAFE_INTEGER
+      if (leftIndex !== rightIndex) return leftIndex - rightIndex
+      return left.localeCompare(right)
+    })
+  }
+
+  /** 列出当前上下文可见的工具描述，供模型入口和设置页复用。 */
+  public listAvailable(
+    ctx: ToolContext,
+    allowList?: string[],
+    scope: ToolAvailabilityScope = 'enabled'
+  ): ToolDescriptor[] {
+    return this.capabilities
+      .listTools(this.registry, ctx, { allowList, scope })
+      .map((descriptor) => this.structureDescriptorDescription(descriptor))
+  }
+
+  /**
+   * 估算当前可见工具集发给模型时的 JSON 字节数。
+   *
+   * 历史管理在压缩判断里会把工具占用算进上下文预算；旧版用 `工具数 × 800`，
+   * 工具多且结构简单时会显著高估、触发不必要的压缩，复杂结构又可能低估爆窗口。
+   * 这里按工具结构实测每个工具一次（结果缓存到注册或卸载时为止），
+   * 之后每轮直接读缓存累加，开销可忽略且远比常数估计准确。
+   */
+  public estimateToolsSerializedChars(ctx: ToolContext, allowList?: string[]): number {
+    const activeProfile = ctx.codingSession.getToolSurfaceProfile()
+    let total = 0
+    for (const [name, entry] of this.helper.listAvailableEntries(
+      this.registry,
+      ctx,
+      allowList,
+      'enabled'
+    )) {
+      total += this.surfaceCatalog.estimateForContext(name, entry.tool, ctx, activeProfile)
+    }
+    return total
+  }
+
+  /** 估算每个当前可见工具的 schema 字符数，用于运行模式按预算排序。 */
+  public estimateToolSerializedCharsByName(
+    ctx: ToolContext,
+    allowList?: string[]
+  ): Record<string, number> {
+    const activeProfile = ctx.codingSession.getToolSurfaceProfile()
+    const charsByName: Record<string, number> = {}
+
+    for (const [name, entry] of this.helper.listAvailableEntries(
+      this.registry,
+      ctx,
+      allowList,
+      'enabled'
+    )) {
+      charsByName[name] = this.surfaceCatalog.estimateForContext(
+        name,
+        entry.tool,
+        ctx,
+        activeProfile
+      )
+    }
+
+    return charsByName
+  }
+
+  /** 估算每个当前可见工具的 provider schema 摘要，用于 prefix-cache 诊断。 */
+  public estimateToolSchemaHashesByName(
+    ctx: ToolContext,
+    allowList?: string[]
+  ): Record<string, string> {
+    const activeProfile = ctx.codingSession.getToolSurfaceProfile()
+    const hashesByName: Record<string, string> = {}
+
+    for (const [name, entry] of this.helper.listAvailableEntries(
+      this.registry,
+      ctx,
+      allowList,
+      'enabled'
+    )) {
+      hashesByName[name] = this.surfaceCatalog.hashForContext(
+        name,
+        entry.tool,
+        ctx,
+        activeProfile
+      )
+    }
+
+    return hashesByName
+  }
+
+  /**
+   * 返回某个已注册工具在当前上下文下的真实 `JSON input schema`。
+   *
+   * `ContextOS` 可以隐藏工具说明和驻留状态，但不能隐藏调用契约本身：权限、插件、
+   * `workspace root` 和能力开关仍由执行策略拦截；`schema` 只用于让模型正确构造
+   * `tool_reflect` 或 `page-in` 后的真实调用参数。
+   */
+  public describeToolInputSchema(
+    ctx: ToolContext,
+    toolName: string
+  ): Nullable<{ profileId: ToolSurfaceProfileId | 'base'; description: string; schema: unknown }> {
+    const entry = this.registry.get(toolName)
+    if (!entry) return null
+
+    return this.surfaceCatalog.describeForContext(toolName, entry.tool, ctx)
+  }
+
+  /** 估算指定工具参数复杂度下工具 schema 序列化后的字符数。 */
+  public estimateToolsSerializedCharsForProfile(
+    ctx: ToolContext,
+    profile: ToolSurfaceProfileId,
+    allowList?: string[]
+  ): number {
+    let total = 0
+    for (const [name, entry] of this.helper.listAvailableEntries(
+      this.registry,
+      ctx,
+      allowList,
+      'enabled'
+    )) {
+      total += this.surfaceCatalog.estimateForProfile(name, entry.tool, profile)
+    }
+    return total
+  }
+
+  private structureDescription(categoryId: ToolCategoryId, description: string): string {
+    const structuredDescription = description.trim()
+    if (!isStructuredToolDescription(structuredDescription)) return structuredDescription
+
+    return structuredDescription
+  }
+
+  private compactModelDescription(description: string): string {
+    return compactStructuredToolDescription(description)
+  }
+
+  private structureDescriptorDescription(descriptor: ToolDescriptor): ToolDescriptor {
+    return {
+      ...descriptor,
+      description: this.structureDescription(descriptor.categoryId, descriptor.description),
+    }
+  }
+
+  private assertToolRegistrationContract(
+    name: string,
+    toolDefinition: AnyVelaTool,
+    categoryId: ToolCategoryId,
+    provider?: Pick<ToolProviderDescriptor, 'id' | 'kind'>
+  ): void {
+    if (isPresent(toolDefinition.name) && toolDefinition.name !== name) {
+      throw new AppError(
+        'VALIDATION',
+        `工具注册名与契约名不一致：registered=${name}, contract=${toolDefinition.name}`,
+        undefined,
+        {
+          toolName: name,
+          contractToolName: toolDefinition.name,
+          providerId: toNullable(provider?.id),
+        }
+      )
+    }
+
+    if (provider?.kind !== 'builtin') return
+
+    this.assertStructuredDescriptionAtRegistration(name, categoryId, toolDefinition.description)
+    for (const [profileId, surface] of Object.entries(toolDefinition.surfaces ?? {})) {
+      if (!surface) continue
+      this.assertStructuredDescriptionAtRegistration(
+        `${name}.${profileId}`,
+        categoryId,
+        surface.description
+      )
+    }
+  }
+
+  private assertStructuredDescriptionAtRegistration(
+    name: string,
+    categoryId: ToolCategoryId,
+    description: string
+  ): void {
+    if (isStructuredToolDescription(description.trim())) return
+
+    throw new AppError(
+      'VALIDATION',
+      `Tool descriptor in category ${categoryId} is not fully structured: ${name}`,
+      undefined,
+      {
+        categoryId,
+        toolName: name,
+      }
+    )
+  }
+
+  private clearSurfaceCache(name: string): void {
+    this.surfaceCatalog.clearTool(name)
+  }
+
+  /** 按类别列出当前上下文可见的工具概览，供工具面板展示。 */
+  public listCategories(
+    ctx: ToolContext,
+    allowList?: string[],
+    scope: ToolAvailabilityScope = 'enabled'
+  ): ToolCategoryOverview[] {
+    return this.capabilities.listCategories(this.registry, ctx, { allowList, scope }).map((entry) => ({
+      ...entry,
+      tools: entry.tools.map((descriptor) => this.structureDescriptorDescription(descriptor)),
+    }))
+  }
+
+  /** 列出能力注册表产出的 Tool Space 工具页，作为运行时页表的工具源。 */
+  public listCapabilityPages(ctx: ToolContext, allowList?: string[]): ToolCapabilityPage[] {
+    return this.capabilities
+      .listCapabilityPages(this.registry, ctx, { allowList })
+      .map((page) => ({
+        ...page,
+        descriptor: this.structureDescriptorDescription(page.descriptor),
+      }))
+  }
+
+  /** 不带上下文的全量概览，默认认为没有工具被系统禁用。 */
+  public getOverview(): ToolCategoryOverview[] {
+    return this.getOverviewWithDisabledTools([])
+  }
+
+  /** 带 disabledToolNames 的全量概览，用于设置页展示系统禁用状态。 */
+  public getOverviewWithDisabledTools(disabledToolNames: string[]): ToolCategoryOverview[] {
+    return this.helper.getOverviewWithDisabledTools(
+      this.registry,
+      disabledToolNames,
+      this.overriddenRegistry
+    )
+  }
+
+  /** 获取某个工具的权限声明（用于 UI 展示） */
+  public getPermissions(name: string): ToolPermission[] {
+    return this.registry.get(name)?.tool.permissions ?? []
+  }
+
+  /** 输出工具注册摘要，便于启动诊断且避免刷出完整工具名列表。 */
+  public logRegisteredTools(): void {
+    const categoryCounts = new Map<ToolCategoryId, number>()
+    for (const entry of this.registry.values()) {
+      categoryCounts.set(entry.categoryId, (categoryCounts.get(entry.categoryId) ?? 0) + 1)
+    }
+
+    this.log.debug('registered tools', {
+      total: this.registry.size,
+      categories: [...categoryCounts.entries()]
+        .sort(([left], [right]) => left.localeCompare(right))
+        .map(([categoryId, count]) => ({
+          categoryId,
+          count,
+        })),
+    })
+  }
+
+  private assertProviderCanRegister(
+    provider: ToolProvider,
+    registrations: readonly ToolRegistration[]
+  ): void {
+    if (this.providers.has(provider.id) && !provider.override) {
+      throw new AppError('VALIDATION', `工具 provider 已被注册：${provider.id}`, undefined, {
+        providerId: provider.id,
+      })
+    }
+
+    const names = new Set<string>()
+    for (const registration of registrations) {
+      if (names.has(registration.name)) {
+        throw new AppError('VALIDATION', `工具名已被重复注册：${registration.name}`, undefined, {
+          toolName: registration.name,
+          providerId: provider.id,
+        })
+      }
+      names.add(registration.name)
+
+      const existing = this.registry.get(registration.name)
+      if (existing?.providerId === provider.id && provider.override) {
+        continue
+      }
+
+      if (existing && !registration.override) {
+        this.throwImplicitOverrideError(registration.name, existing, {
+          id: provider.id,
+          kind: provider.kind,
+        })
+      }
+    }
+  }
+
+  /** 从旧 provider 反向索引里移除工具名。 */
+  private removeToolFromProviderIndex(name: string): void {
+    const current = this.registry.get(name)
+    if (!current?.providerId) return
+
+    const names = this.providerToolNames.get(current.providerId)
+    names?.delete(name)
+    this.updateProviderToolCount(current.providerId)
+  }
+
+  private moveActiveToolToOverriddenRegistry(
+    name: string,
+    entry: ToolRegistryEntry,
+    provider?: Pick<ToolProviderDescriptor, 'id' | 'kind'>
+  ): void {
+    const entries = this.overriddenRegistry.get(name) ?? []
+    entries.push({
+      ...entry,
+      descriptorId: `${name}:overridden:${entry.providerId ?? 'unknown'}:${++this.overrideSequence}`,
+      registrationStatus: 'overridden',
+      overriddenByProviderId: provider?.id,
+      overriddenByProviderKind: provider?.kind,
+    })
+    this.overriddenRegistry.set(name, entries)
+  }
+
+  private removeOverriddenToolsForProvider(providerId: string): void {
+    for (const [name, entries] of this.overriddenRegistry) {
+      const remaining = entries.filter((entry) => entry.providerId !== providerId)
+      if (!remaining.isEmpty) {
+        this.overriddenRegistry.set(name, remaining)
+      } else {
+        this.overriddenRegistry.delete(name)
+      }
+    }
+  }
+
+  private restoreLatestOverriddenTool(name: string): void {
+    const entries = this.overriddenRegistry.get(name)
+    if (!entries?.length) return
+
+    const restored = entries.pop()!
+
+    if (entries.isEmpty) {
+      this.overriddenRegistry.delete(name)
+    }
+
+    const provider =
+      restored.providerId && restored.providerKind
+        ? { id: restored.providerId, kind: restored.providerKind }
+        : undefined
+    this.registry.set(name, {
+      ...restored,
+      descriptorId: name,
+      registrationSignature: this.nextRegistrationSignature(name, provider),
+      registrationStatus: 'active',
+      overriddenByProviderId: undefined,
+      overriddenByProviderKind: undefined,
+    })
+    // restore 不走 register()，需要显式清掉旧字节数缓存，
+    // 让下次估算重新对 restored.tool 的 schema 序列化。
+    this.clearSurfaceCache(name)
+
+    if (restored.providerId) {
+      const names = this.providerToolNames.get(restored.providerId) ?? new Set<string>()
+      names.add(name)
+      this.providerToolNames.set(restored.providerId, names)
+      this.updateProviderToolCount(restored.providerId)
+    }
+  }
+
+  private throwImplicitOverrideError(
+    name: string,
+    existing: ToolRegistryEntry,
+    provider?: Pick<ToolProviderDescriptor, 'id' | 'kind'>
+  ): never {
+    throw new AppError(
+      'VALIDATION',
+      `工具名已被注册，覆盖需要显式声明 override=true：${name}`,
+      undefined,
+      {
+        toolName: name,
+        existingProviderId: toNullable(existing.providerId),
+        existingProviderKind: toNullable(existing.providerKind),
+        providerId: toNullable(provider?.id),
+        providerKind: toNullable(provider?.kind),
+      }
+    )
+  }
+
+  /** 重新计算 provider 的工具数量。 */
+  private updateProviderToolCount(providerId: string): void {
+    const descriptor = this.providers.get(providerId)
+    if (!descriptor) return
+
+    this.providers.set(providerId, {
+      ...descriptor,
+      toolCount: this.providerToolNames.get(providerId)?.size ?? 0,
+    })
+  }
+
+  private nextRegistrationSignature(
+    name: string,
+    provider?: Pick<ToolProviderDescriptor, 'id' | 'kind'>
+  ): string {
+    this.registrationSequence += 1
+    return [
+      this.registrationSequence,
+      name,
+      provider?.kind ?? 'direct',
+      provider?.id ?? 'direct',
+    ].join(':')
+  }
+}
+
+export { ToolRegistry }
+export type { ToolContext }

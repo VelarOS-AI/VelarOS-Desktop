@@ -1,0 +1,297 @@
+import type { ChatPromptFeatureId } from './agent';
+import type { RunProfileSelectionId } from './runProfile';
+import type { ScheduledTaskSchedule } from './scheduledTask';
+import type { ChatProviderId } from './system';
+import type { ReasoningLevel } from './team';
+export type VelarHookEventKind = 'chat.send.accepted' | 'chat.abort.requested' | 'session.created' | 'session.saved' | 'session.loaded' | 'session.deleted' | 'execution.agent' | 'execution.state' | 'execution.debug' | 'command.received' | 'command.accepted' | 'command.completed' | 'command.rejected' | 'command.failed';
+export type VelarHookCommandKind = 'send_task' | 'start_workbench_session' | 'abort_session' | 'provide_guidance' | 'provide_input' | 'focus_session' | 'capture_window' | 'get_status' | 'get_transcript' | 'get_debug' | 'resolve_confirmation' | 'get_runtime_status' | 'wait_for_idle' | 'list_sessions' | 'compact_session' | 'arm_handoff' | 'resolve_handoff' | 'create_scheduled_task' | 'plugin_op';
+export interface VelarHookEvent {
+    id: string;
+    sequence: number;
+    timestamp: number;
+    kind: VelarHookEventKind;
+    source: string;
+    sessionId?: string;
+    executionId?: string;
+    payload: Record<string, unknown>;
+}
+export type VelarHookEventInput = Omit<VelarHookEvent, 'id' | 'sequence' | 'timestamp'> & {
+    id?: string;
+    timestamp?: number;
+};
+export interface VelarHookEventQuery {
+    afterSequence?: number;
+    limit?: number;
+    sessionId?: string;
+    kinds?: VelarHookEventKind[];
+}
+export interface VelarHookSnapshot {
+    events: VelarHookEvent[];
+    nextSequence: number;
+    droppedBeforeSequence: number;
+}
+interface VelarHookBaseCommand {
+    id?: string;
+    source?: string;
+    sessionId: string;
+    metadata?: Record<string, unknown>;
+}
+/**
+ * send_task 可选的发送配置覆盖：让外部 hook 像 UI composer 一样指定本次请求的运行参数。
+ * 省略的字段回落到目标 session/workspace 上下文的默认值。非法值由后端 resolveChatSendRequest 兜底校验。
+ */
+export interface VelarHookSendTaskConfig {
+    /** 思考力度 5 档（off/low/medium/high/ultra）。 */
+    reasoningLevel?: ReasoningLevel;
+    /** 运行模式（工具面/提示词预算/上下文窗口）。 */
+    runProfile?: RunProfileSelectionId;
+    /** 指定 provider（不指定用上下文已选 provider）。 */
+    provider?: ChatProviderId;
+    /** 指定模型（不指定用上下文已选模型）。 */
+    model?: string;
+    /** 提示词特性开关；省略时回落会话上次生效值（方案批准等宿主关停后回落值同步清空，不会复活已退出的模式）。 */
+    promptFeatures?: ChatPromptFeatureId[];
+    /** 目标导向模式。 */
+    goalMode?: boolean;
+    /** 选中技能 id（等价 composer / 选择）；配合 $ARGUMENTS：消息文本即调用参数。 */
+    selectedSkillIds?: string[];
+    /** 纯聊天模式（与 space 正交）。 */
+    pureChatMode?: boolean;
+}
+/** hook 发送携带的图片输入;与 SerializedImageAttachment 同构(types 模块不反向依赖 index 聚合,先例同 scheduledTask)。 */
+export interface VelarHookSerializedImageAttachment {
+    id: string;
+    kind: 'image';
+    filename: string;
+    mediaType: string;
+    /** base64(不带 data: 前缀)。 */
+    data: string;
+    size: number;
+}
+export interface VelarHookSendTaskCommand extends VelarHookBaseCommand {
+    kind: 'send_task';
+    message: string;
+    workspaceRoot?: string;
+    /**
+     * 目标 folder（对话）id。给了且该 folder 存在时，把本次 sessionId 作为**新成员**追加进该
+     * folder（一 folder 多工作区成员）；省略则按现状新建独立 folder + 单成员。
+     */
+    folderId?: string;
+    /** 浏览器工作区成员的目标站点 URL；给了则把新成员建成 browser 工作区。 */
+    browserSiteUrl?: string;
+    /** 本次发送的运行参数覆盖；等价 UI composer 的模型/运行模式/思考力度等选择。 */
+    config?: VelarHookSendTaskConfig;
+    /** 图片输入（等价 composer 贴图/选图）；renderer 会按 image part 发给模型。 */
+    imageAttachments?: VelarHookSerializedImageAttachment[];
+}
+/**
+ * 在指定 Workbench 项目中创建一个新的成员会话并发送首条消息。
+ * sessionId 可选；省略时由 hook gateway 生成，调用方从命令结果中取得后继续 wait/stream/read。
+ */
+export interface VelarHookStartWorkbenchSessionCommand {
+    kind: 'start_workbench_session';
+    id?: string;
+    source?: string;
+    sessionId?: string;
+    metadata?: Record<string, unknown>;
+    projectRoot: string;
+    message: string;
+    config?: VelarHookSendTaskConfig;
+}
+export interface VelarHookAbortSessionCommand extends VelarHookBaseCommand {
+    kind: 'abort_session';
+    reason?: string;
+}
+export interface VelarHookProvideGuidanceCommand extends VelarHookBaseCommand {
+    kind: 'provide_guidance';
+    message: string;
+}
+/**
+ * 应答会话的"等待用户输入"提示（awaiting-input），等价前端在输入框回答被 agent 追问的问题。
+ * 与 provide_guidance 不同：guidance 是运行中追加引导，provide_input 是应答显式的输入等待点。
+ */
+export interface VelarHookProvideInputCommand extends VelarHookBaseCommand {
+    kind: 'provide_input';
+    answer: string;
+}
+/**
+ * 把目标会话所在的窗口/界面聚焦到前台并选中该会话——不发消息、不改运行态，纯界面导航。
+ * 让外部驱动能"把人的视线带到正在操作的会话上"，实现操作可见。
+ */
+export interface VelarHookFocusSessionCommand extends VelarHookBaseCommand {
+    kind: 'focus_session';
+}
+/**
+ * 截取目标会话所在窗口的当前画面并存成 PNG 文件，返回文件路径——供外部驱动自证界面反馈
+ * （"我这一步操作后界面确实变成了这样"）。
+ */
+export interface VelarHookCaptureWindowCommand extends VelarHookBaseCommand {
+    kind: 'capture_window';
+    /** 截图落盘目录；省略用系统临时目录。文件名由服务端按会话+时间生成。 */
+    outputDir?: string;
+}
+export interface VelarHookGetStatusCommand extends VelarHookBaseCommand {
+    kind: 'get_status';
+}
+/** 读取会话转录（messages：role/text/工具调用 + 截断后的工具结果），用于外部调试分析。 */
+export interface VelarHookGetTranscriptCommand extends VelarHookBaseCommand {
+    kind: 'get_transcript';
+    /** 只取最近 N 条消息；省略取全部。 */
+    limit?: number;
+}
+/** 读取会话调试包（等价调试面板下载的 providerTurns），用于外部分析执行链路。 */
+export interface VelarHookGetDebugCommand extends VelarHookBaseCommand {
+    kind: 'get_debug';
+    /** 只取最近 N 轮 turnContext；省略取全部。 */
+    limit?: number;
+    /**
+     * full=true 返回未截断的完整上下文可观测性：系统提示词全文、逐段 promptSegments（含文本）、
+     * 跳过的段及原因、召回记忆、完整消息与助手响应、允许工具全表、工具分配/规划/控制面账本。
+     * 供自动化测试工作台把内部 agent 的每一步与完整上下文归档到磁盘。默认 false（紧凑截断视图）。
+     */
+    full?: boolean;
+}
+/** 程序化 resolve 工具确认流（permission/confirmation 卡片），等价前端点「批准/拒绝」。 */
+export interface VelarHookResolveConfirmationCommand extends VelarHookBaseCommand {
+    kind: 'resolve_confirmation';
+    /** true=批准，false=拒绝。 */
+    approved: boolean;
+    /** 拒绝时给模型的说明（可选）。 */
+    rejectionMessage?: string;
+    /**
+     * 内嵌 user-action-card 的点选结果(可选),等价前端点卡片上的具体动作按钮。
+     * 只传 approved 对「读卡结果决定语义」的工具不够——如 proposal_review 要求
+     * actionKind==='acknowledge' 才算批准、scheduled-task 提案卡点确认才建任务;
+     * headless 驱动(自驱测试/无人值守)不带该字段时这类卡会被判为退回。
+     */
+    cardResults?: Array<{
+        cardId: string;
+        /** 卡片动作 kind,如 'acknowledge' / 'reject'。 */
+        actionKind: string;
+        approved: boolean;
+        message?: string;
+        values?: Record<string, string | number | boolean | string[]>;
+    }>;
+}
+/** 查询会话实时运行态（running / 待确认 / 待输入 / 排队 / 后台 job），用于实时观测与自动放行决策。 */
+export interface VelarHookGetRuntimeStatusCommand extends VelarHookBaseCommand {
+    kind: 'get_runtime_status';
+}
+/**
+ * 长轮询等待：挂起直到目标会话**空闲**（running=false）、或出现**待确认/待输入**、或到达
+ * timeoutMs 上限才返回，避免调用方 sleep 轮询。返回内容同 get_runtime_status，另带 waited/timedOut。
+ */
+export interface VelarHookWaitForIdleCommand extends VelarHookBaseCommand {
+    kind: 'wait_for_idle';
+    /** 本次等待的最长挂起时间（ms）；省略用服务端默认，服务端会 clamp 到安全上限。 */
+    timeoutMs?: number;
+}
+/** 列出所有 folder（对话）及其工作区成员（id/space/标题/活跃），用于发现成员会话 id。无需 sessionId。 */
+export interface VelarHookListSessionsCommand {
+    kind: 'list_sessions';
+    id?: string;
+    source?: string;
+    sessionId?: string;
+    metadata?: Record<string, unknown>;
+    /** 只列普通聊天或 Workbench 私有会话；省略则列全部。 */
+    surface?: 'chat' | 'workbench';
+    /** Workbench 项目根精确过滤；通常与 surface=workbench 一起使用。 */
+    projectRoot?: string;
+}
+/**
+ * 直通创建定时任务(等价 UI 在提案卡上点确认):自驱测试/无人值守闭环需要任务夹具,
+ * 而 propose_scheduled_task 的提案卡是 notice(非阻塞确认),headless 无法点击。无需 sessionId。
+ */
+export interface VelarHookCreateScheduledTaskCommand {
+    kind: 'create_scheduled_task';
+    id?: string;
+    source?: string;
+    sessionId?: string;
+    metadata?: Record<string, unknown>;
+    name: string;
+    prompt: string;
+    schedule: ScheduledTaskSchedule;
+    workspaceRoot?: string;
+    /** 省略默认 system。 */
+    space?: 'system' | 'project' | 'browser';
+    /** 省略默认 true。 */
+    enabled?: boolean;
+}
+export interface VelarHookSessionMemberSummary {
+    sessionId: string;
+    space: Nullable<string>;
+    workspaceRoot: Nullable<string>;
+    title: Nullable<string>;
+    messageCount: number;
+    updatedAt: number;
+}
+export interface VelarHookSessionFolderSummary {
+    folderId: string;
+    surface: 'chat' | 'workbench';
+    projectRoot: Nullable<string>;
+    title: Nullable<string>;
+    activeMemberSessionId: string;
+    updatedAt: number;
+    members: VelarHookSessionMemberSummary[];
+}
+export interface VelarHookListSessionsData extends Record<string, unknown> {
+    folderCount: number;
+    folders: VelarHookSessionFolderSummary[];
+}
+/**
+ * 驱动一次真实的手动上下文压缩（等价 UI 触发 compactSessionContext(sessionId,'manual')）：
+ * 走 renderer→main 全量视图压缩→renderer 落 contextViewStore→转交 runway/代数记账的完整链路。
+ * 压缩看门在超大窗口（如 1M tokens）下水位实际不可达，headless 验证压缩/转交链路必须有此驱动。
+ */
+export interface VelarHookCompactSessionCommand extends VelarHookBaseCommand {
+    kind: 'compact_session';
+}
+/**
+ * 测试驱动：绕过「压不下去+变频繁」自适应降级判定，直接给目标会话布防一张转交建议卡
+ * （等价调试面板 forceArm）。触发数学另有纯函数单测覆盖；此命令只为 headless 驱动卡片后链路。
+ */
+export interface VelarHookArmHandoffCommand extends VelarHookBaseCommand {
+    kind: 'arm_handoff';
+}
+/** 程序化解析转交建议卡（等价点击「开新会话续跑」/「暂不」），批准即走真实简报+新会话续跑链。 */
+export interface VelarHookResolveHandoffCommand extends VelarHookBaseCommand {
+    kind: 'resolve_handoff';
+    /** true=开新会话续跑，false=暂不（snooze）。 */
+    approved: boolean;
+}
+/**
+ * 资源插件运维命令(headless 驱动插件市场链路;无需 sessionId,直通 main 侧 installer)。
+ * op=list 返回目录+安装态;install 后台起安装(结果轮询 list 观察 status);
+ * set_enabled 启停已装插件。
+ */
+export interface VelarHookPluginOpCommand {
+    kind: 'plugin_op';
+    id?: string;
+    source?: string;
+    sessionId?: string;
+    metadata?: Record<string, unknown>;
+    op: 'list' | 'install' | 'set_enabled';
+    /** install/set_enabled 的目标插件 id。 */
+    pluginId?: string;
+    /** set_enabled 的目标状态。 */
+    enabled?: boolean;
+}
+export type VelarHookCommand = VelarHookSendTaskCommand | VelarHookStartWorkbenchSessionCommand | VelarHookAbortSessionCommand | VelarHookProvideGuidanceCommand | VelarHookProvideInputCommand | VelarHookFocusSessionCommand | VelarHookCaptureWindowCommand | VelarHookGetStatusCommand | VelarHookGetTranscriptCommand | VelarHookGetDebugCommand | VelarHookResolveConfirmationCommand | VelarHookGetRuntimeStatusCommand | VelarHookWaitForIdleCommand | VelarHookListSessionsCommand | VelarHookCompactSessionCommand | VelarHookArmHandoffCommand | VelarHookResolveHandoffCommand | VelarHookCreateScheduledTaskCommand | VelarHookPluginOpCommand;
+export interface VelarHookCommandResult {
+    ok: boolean;
+    commandId: string;
+    kind: VelarHookCommandKind;
+    status: 'accepted' | 'completed' | 'rejected' | 'failed';
+    data?: Record<string, unknown>;
+    error?: {
+        code: string;
+        message: string;
+    };
+}
+export interface VelarHookHttpEndpoint {
+    url: string;
+    host: string;
+    port: number;
+}
+export {};
+//# sourceMappingURL=hooks.d.ts.map

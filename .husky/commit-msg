@@ -1,0 +1,19 @@
+#!/usr/bin/env sh
+set -eu
+
+msg_file="$1"
+# 取主题行(第一行),去首尾空白
+subject=$(sed -n '1p' "$msg_file" | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')
+
+# autosquash 中间态放行:fixup!/squash! 是「push 前压掉」工作流的合法标记
+case "$subject" in
+  fixup!*|squash!*) exit 0 ;;
+esac
+
+# 空信息暂存式提交一律拒绝(主题只有一个垃圾词/标点)
+if printf '%s' "$subject" | grep -qiE '^(暂存|临时|待整理|wip|tmp|temp|update|test|提交|commit|\.+|-+)$'; then
+  echo "✗ commit-msg 被拒:主题「$subject」是空信息暂存式提交。" >&2
+  echo "  写清这次改动做了什么;临时进度请用  git commit --fixup=<sha>  在 push 前 autosquash 压掉。" >&2
+  echo "  确需绕过:git commit --no-verify" >&2
+  exit 1
+fi

@@ -1,0 +1,1008 @@
+import { join } from 'node:path'
+
+import { is } from '@electron-toolkit/utils'
+import { app, BrowserWindow, nativeImage, screen, shell } from 'electron'
+
+import { WORKBENCH_DESKTOP_VIEWPORT } from '@velaros/core/constants/workbenchViewport'
+import { AppError } from '@velaros/core/error'
+import type {
+  AppOpenFileHistoryWindowRequest,
+  AppOpenWorkbenchWindowRequest,
+} from '@velaros/core/types'
+import { isScheduledTaskSessionId } from '@velaros/core/types'
+import { optionalWhen, optionalWhenLazy } from '@velaros/core/utils/optionalWhen'
+import {
+  type AppCrewBrowserPreviewWindowIdentity,
+  type AppCrewBrowserPreviewWindowRequest,
+  type AppOpenSettingsWindowRequest,
+  buildMainSettingsWindowRoute,
+  IpcChannel,
+} from '@velaros/ipc'
+
+import { BrowserChatPopoutWindowFrameName } from '@shared/constants/windows'
+
+import appIconPath from '../../renderer/public/velaros-icon.png?asset'
+import { typedIpc } from '../ipc/TypedIpc'
+
+import {
+  BrowserPreviewWindowChromeHeight,
+  BrowserPreviewWindowMinimumSize,
+  computeBrowserPreviewWindowBounds,
+  computeBrowserPreviewWindowMinimumSize,
+  fitBrowserPreviewWindowToAspectRatio,
+  normalizeBrowserPreviewAspectRatio,
+} from './BrowserPreviewWindowPlacement'
+
+type ManagedWindowOptions = Electron.BrowserWindowConstructorOptions & {
+  allowEmbeddedWebviews?: boolean
+  showWhenReady?: boolean | (() => boolean)
+  rendererRoute?: string
+  onCreated?: (window: BrowserWindow) => void
+  onClosed?: (window: BrowserWindow) => void
+}
+
+type WindowDefaultsOptions = {
+  includePreload?: boolean
+  useSystemSidebarMaterial?: boolean
+}
+
+interface MainWindowManagerOptions {
+  /** 主窗口关闭后的回调，用于释放浏览器会话等资源。 */
+  onMainWindowClosed?: () => void
+}
+
+interface CrewBrowserPreviewWindowRecord {
+  target: AppCrewBrowserPreviewWindowRequest
+  window: BrowserWindow
+  aspectRatio: Nullable<number>
+}
+
+/**
+ * Electron 桌面窗口管理器。
+ *
+ * 负责 BrowserWindow 的创建、复用、样式、路由导航、快捷键与安全策略；
+ * 不承载服务装配、IPC 业务 handler 注册或进程退出逻辑。
+ */
+class MainWindowManager {
+  private readonly DEFAULT_VELAROS_WINDOW_SIZE = { width: 1280, height: 820 } as const
+  private readonly DEFAULT_MAIN_WINDOW_MIN_SIZE = { minWidth: 288 } as const
+  private readonly DEFAULT_AUX_WINDOW_SIZE = { width: 1040, height: 720 } as const
+  private readonly DEFAULT_WORKSPACE_WINDOW_SIZE = this.DEFAULT_AUX_WINDOW_SIZE
+
+  private readonly log = Log.tag('MainWindow')
+  /** 默认聊天/设置/Workbench 容器窗口。 */
+  private mainWindow: Nullable<BrowserWindow> = null
+  /** Standalone Workbench 窗口按 projectId 复用，避免同项目打开多个编辑器窗口。 */
+  private workbenchWindows = new Map<string, BrowserWindow>()
+  /** 文件历史窗口按 项目根+文件路径 复用，避免同一文件打开多个历史窗口。 */
+  private fileHistoryWindows = new Map<string, BrowserWindow>()
+  /** Browser 子 Agent 的只读观察窗；每条 lane 独立存在，允许错位叠放和自由切层。 */
+  private crewBrowserPreviewWindows = new Map<string, CrewBrowserPreviewWindowRecord>()
+  /** 独立 Light 文件窗口；所有非 Workbench 文件打开都汇入这个窗口的 tab。 */
+  private lightWindow: Nullable<BrowserWindow> = null
+  /** Light 窗口当前已请求打开的文件列表；renderer 初次加载时用它恢复 tab。 */
+  private lightWindowFilePaths: Set<string> = new Set()
+  /** 应用图标按进程缓存，避免每次创建窗口都重复解码图片。 */
+  private applicationIcon: Nullable<Electron.NativeImage> = null
+
+  constructor(private readonly options: MainWindowManagerOptions = {}) {}
+
+  /** 注册窗口相关 IPC handler。 */
+  public registerIpcHandlers(): void {
+    typedIpc.main.handle(IpcChannel.App_OpenChatWindow, this.handleOpenChatWindow)
+    typedIpc.main.handle(IpcChannel.App_OpenSettingsWindow, this.handleOpenSettingsWindow)
+    typedIpc.main.handle(IpcChannel.App_OpenWorkbenchWindow, this.handleOpenWorkbenchWindow)
+    typedIpc.main.handle(IpcChannel.App_OpenFileHistoryWindow, this.handleOpenFileHistoryWindow)
+    typedIpc.main.handle(IpcChannel.App_GetLightOpenFiles, this.handleGetLightOpenFiles)
+    typedIpc.main.handle(
+      IpcChannel.App_ToggleCrewBrowserPreviewWindow,
+      this.handleToggleCrewBrowserPreviewWindow
+    )
+    typedIpc.main.handle(
+      IpcChannel.App_GetCrewBrowserPreviewWindows,
+      this.handleGetCrewBrowserPreviewWindows
+    )
+    typedIpc.main.handle(
+      IpcChannel.App_CloseCrewBrowserPreviewWindow,
+      this.handleCloseCrewBrowserPreviewWindow
+    )
+    typedIpc.main.handle(
+      IpcChannel.App_SetCrewBrowserPreviewAspectRatio,
+      this.handleSetCrewBrowserPreviewAspectRatio
+    )
+    typedIpc.main.on(
+      IpcChannel.App_ActivateCrewBrowserPreviewWindow,
+      this.handleActivateCrewBrowserPreviewWindow
+    )
+    typedIpc.main.on(
+      IpcChannel.App_MoveCrewBrowserPreviewWindow,
+      this.handleMoveCrewBrowserPreviewWindow
+    )
+  }
+
+  /** 注册 app 级窗口事件：快捷键安装与 macOS Dock 激活补窗。 */
+  public registerAppHandlers(): void {
+    app.on('browser-window-created', this.handleBrowserWindowCreated)
+    app.on('activate', this.handleAppActivate)
+  }
+
+  /** macOS Dock 图标与窗口共用同一套应用图标资源。 */
+  public applyDockIcon(): void {
+    app.dock?.setIcon(this.getApplicationIcon())
+  }
+
+  /** 创建主窗口；实际显示等待 renderer ready-to-show，避免用户看到白屏。 */
+  public async createMainWindow(): Promise<BrowserWindow> {
+    return this.createManagedWindow(
+      {
+        ...this.DEFAULT_VELAROS_WINDOW_SIZE,
+        ...this.DEFAULT_MAIN_WINDOW_MIN_SIZE,
+        webPreferences: {
+          webviewTag: true,
+        },
+        allowEmbeddedWebviews: true,
+        onCreated: (window) => {
+          this.mainWindow = window
+        },
+        onClosed: (window) => {
+          if (this.mainWindow === window) {
+            this.mainWindow = null
+            this.closeAllCrewBrowserPreviewWindows()
+            this.options.onMainWindowClosed?.()
+          }
+        },
+      },
+      { useSystemSidebarMaterial: true }
+    )
+  }
+
+  /** 系统 openPath 默认落到独立 Light 窗口；已存在则追加/激活同一窗口的 tab。 */
+  public readonly openLightPath = async (path: string): Promise<void> => {
+    this.lightWindowFilePaths.add(path)
+
+    const window = await this.getOrCreateLightWindow()
+    this.openWindow(window)
+
+    if (this.getAliveWindow(this.lightWindow) && !window.webContents.isLoadingMainFrame()) {
+      typedIpc.renderer.send(window.webContents, IpcChannel.App_LightOpenFile, path)
+    }
+  }
+
+  /** Workbench 独立窗口标题优先使用项目名，没有项目名时使用默认标题。 */
+  private getWorkbenchWindowTitle(projectName?: LooseOptional<string>): string {
+    return projectName || 'VelarOS Workbench'
+  }
+
+  /** 创建带统一 Desktop 默认项的独立业务窗口。 */
+  private async createManagedWindow(
+    {
+      allowEmbeddedWebviews = false,
+      showWhenReady = true,
+      rendererRoute,
+      onCreated,
+      onClosed,
+      ...windowOptions
+    }: ManagedWindowOptions,
+    defaults: WindowDefaultsOptions = {}
+  ): Promise<BrowserWindow> {
+    const window = new BrowserWindow(this.createWindowOptions(windowOptions, defaults))
+
+    if (defaults.useSystemSidebarMaterial) {
+      this.applySystemSidebarMaterial(window)
+    }
+
+    onCreated?.(window)
+    window.on('ready-to-show', () => {
+      const shouldShow = isFunction(showWhenReady) ? showWhenReady() : showWhenReady
+      if (shouldShow) {
+        window.show()
+      }
+    })
+    window.on('closed', () => onClosed?.(window))
+    this.configureExternalNavigation(window)
+    if (allowEmbeddedWebviews) {
+      this.configureEmbeddedWebviews(window)
+    }
+    await this.loadRendererRoute(window, rendererRoute)
+
+    return window
+  }
+
+  private createWindowOptions(
+    windowOptions: Electron.BrowserWindowConstructorOptions,
+    defaults: WindowDefaultsOptions = {}
+  ): Electron.BrowserWindowConstructorOptions {
+    const includePreload = defaults.includePreload ?? true
+
+    return {
+      show: false,
+      paintWhenInitiallyHidden: true,
+      icon: this.getApplicationIcon(),
+      titleBarStyle: 'hiddenInset',
+      ...(process.platform === 'darwin' && defaults.useSystemSidebarMaterial
+        ? {
+            backgroundColor: '#00000000',
+            transparent: true,
+            vibrancy: 'sidebar' as const,
+            visualEffectState: 'active' as const,
+          }
+        : {}),
+      ...windowOptions,
+      webPreferences: {
+        preload: optionalWhenLazy(includePreload, () => join(__dirname, '../preload/index.js')),
+        backgroundThrottling: false,
+        transparent: optionalWhen(defaults.useSystemSidebarMaterial, true),
+        ...(windowOptions.webPreferences ?? {}),
+        // 生产包从 BrowserWindow 能力层关闭 DevTools，而不只是隐藏菜单或快捷键。
+        devTools: is.dev,
+        contextIsolation: true,
+        nodeIntegration: false,
+        sandbox: true,
+      },
+    }
+  }
+
+  /** macOS 系统级侧栏材质需要窗口、webContents 和 renderer 三层同时保留透明通道。 */
+  private applySystemSidebarMaterial(window: BrowserWindow): void {
+    if (process.platform !== 'darwin') return
+
+    window.setBackgroundColor('#00000000')
+    window.setWindowButtonVisibility(true)
+    window.setVibrancy('sidebar', { animationDuration: 0 })
+    this.log.info('macOS sidebar material enabled', {
+      backgroundColor: '#00000000',
+      transparent: true,
+      vibrancy: 'sidebar',
+      visualEffectState: 'active',
+      webContentsTransparent: true,
+    })
+  }
+
+  /** 为指定项目或临时 workspace root 创建 standalone Workbench 窗口。 */
+  private async createWorkbenchWindow(
+    windowKey: string,
+    projectName: LooseOptional<string>,
+    route: {
+      projectId?: LooseOptional<string>
+      projectRootPath?: LooseOptional<string>
+      registerProject?: boolean
+    }
+  ): Promise<BrowserWindow> {
+    const rendererRoute = this.getWorkbenchRendererRoute(route)
+
+    return this.createManagedWindow({
+      ...this.DEFAULT_WORKSPACE_WINDOW_SIZE,
+      minWidth: WORKBENCH_DESKTOP_VIEWPORT.minWidth,
+      minHeight: WORKBENCH_DESKTOP_VIEWPORT.minHeight,
+      title: this.getWorkbenchWindowTitle(projectName),
+      webPreferences: {
+        webviewTag: true,
+      },
+      allowEmbeddedWebviews: true,
+      rendererRoute,
+      onCreated: (window) => this.workbenchWindows.set(windowKey, window),
+      onClosed: () => this.workbenchWindows.delete(windowKey),
+    })
+  }
+
+  /** 创建独立 Light 文件窗口。 */
+  private async createLightWindow(): Promise<BrowserWindow> {
+    return this.createManagedWindow({
+      ...this.DEFAULT_AUX_WINDOW_SIZE,
+      minWidth: 720,
+      minHeight: 480,
+      title: 'VelarOS Light',
+      webPreferences: {
+        webviewTag: false,
+      },
+      rendererRoute: '/light',
+      onCreated: (window) => {
+        this.lightWindow = window
+      },
+      onClosed: (window) => {
+        if (this.lightWindow === window) {
+          this.lightWindow = null
+          this.lightWindowFilePaths.clear()
+        }
+      },
+    })
+  }
+
+  private getCrewBrowserPreviewWindowKey(target: AppCrewBrowserPreviewWindowIdentity): string {
+    return `${target.parentCrewSessionId}\u0000${target.instanceId}`
+  }
+
+  private normalizeCrewBrowserPreviewWindowTarget(
+    request: LooseOptional<AppCrewBrowserPreviewWindowRequest>
+  ): Nullable<AppCrewBrowserPreviewWindowRequest> {
+    const parentCrewSessionId = request?.parentCrewSessionId?.trim()
+    const instanceId = request?.instanceId?.trim()
+    const title = request?.title?.trim().slice(0, 160)
+    if (
+      !parentCrewSessionId ||
+      !instanceId ||
+      !title ||
+      isScheduledTaskSessionId(parentCrewSessionId) ||
+      parentCrewSessionId.length > 200 ||
+      instanceId.length > 200
+    )
+      return null
+
+    return {
+      parentCrewSessionId,
+      instanceId,
+      title,
+      locale: request?.locale === 'en-US' ? 'en-US' : 'zh-CN',
+    }
+  }
+
+  private getCrewBrowserPreviewWindowRoute(target: AppCrewBrowserPreviewWindowRequest): string {
+    const searchParams = new URLSearchParams({
+      parentCrewSessionId: target.parentCrewSessionId,
+      instanceId: target.instanceId,
+      title: target.title,
+      locale: target.locale,
+    })
+    return `/browser-preview?${searchParams.toString()}`
+  }
+
+  private getCrewBrowserPreviewWindowIdentities(): AppCrewBrowserPreviewWindowIdentity[] {
+    return [...this.crewBrowserPreviewWindows.values()].flatMap(({ target, window }) =>
+      window.isVisible()
+        ? [
+            {
+              parentCrewSessionId: target.parentCrewSessionId,
+              instanceId: target.instanceId,
+            },
+          ]
+        : []
+    )
+  }
+
+  private notifyCrewBrowserPreviewWindowsChanged(): void {
+    const identities = this.getCrewBrowserPreviewWindowIdentities()
+    for (const window of BrowserWindow.getAllWindows()) {
+      if (window.isDestroyed() || window.webContents.isDestroyed()) continue
+      try {
+        typedIpc.renderer.send(
+          window.webContents,
+          IpcChannel.App_CrewBrowserPreviewWindowsChanged,
+          identities
+        )
+      } catch (error) {
+        this.log.debug('browser preview window state notification skipped', {
+          windowId: window.id,
+          error: String(error),
+        })
+      }
+    }
+  }
+
+  /**
+   * 以系统画中画的方式展示独立观察窗：不设置 parent，避免被主窗口裁剪或跟随最小化；
+   * macOS 用 showInactive 保持当前工作焦点，用户仍可直接拖动、缩放和切层。
+   */
+  private presentCrewBrowserPreviewWindow(record: CrewBrowserPreviewWindowRecord): void {
+    if (record.window.isDestroyed()) return
+    if (record.window.isMinimized()) record.window.restore()
+    if (!record.window.isVisible()) {
+      if (process.platform === 'darwin') record.window.showInactive()
+      else record.window.show()
+    }
+    this.promoteCrewBrowserPreviewWindow(record.window)
+  }
+
+  /** 同级画中画用相对层级排序，避免 moveTop 在 macOS floating level 内不生效。 */
+  private promoteCrewBrowserPreviewWindow(window: BrowserWindow): void {
+    if (window.isDestroyed()) return
+    const level = process.platform === 'darwin' ? 'floating' : 'normal'
+    for (const record of this.crewBrowserPreviewWindows.values()) {
+      if (record.window.isDestroyed()) continue
+      record.window.setAlwaysOnTop(true, level, record.window === window ? 1 : 0)
+    }
+    window.moveTop()
+  }
+
+  private async createCrewBrowserPreviewWindow(
+    target: AppCrewBrowserPreviewWindowRequest,
+    ownerWindow: Nullable<BrowserWindow>
+  ): Promise<BrowserWindow> {
+    const key = this.getCrewBrowserPreviewWindowKey(target)
+    const display = ownerWindow
+      ? screen.getDisplayMatching(ownerWindow.getBounds())
+      : screen.getDisplayNearestPoint(screen.getCursorScreenPoint())
+    const bounds = computeBrowserPreviewWindowBounds(
+      display.workArea,
+      this.crewBrowserPreviewWindows.size
+    )
+
+    return this.createManagedWindow({
+      ...bounds,
+      minWidth: BrowserPreviewWindowMinimumSize.width,
+      minHeight: BrowserPreviewWindowMinimumSize.height,
+      title: target.title,
+      frame: false,
+      backgroundColor: '#ffffff',
+      alwaysOnTop: true,
+      hasShadow: true,
+      maximizable: false,
+      minimizable: false,
+      fullscreenable: false,
+      resizable: true,
+      movable: true,
+      focusable: true,
+      skipTaskbar: true,
+      roundedCorners: true,
+      rendererRoute: this.getCrewBrowserPreviewWindowRoute(target),
+      onCreated: (window) => {
+        const record: CrewBrowserPreviewWindowRecord = {
+          target,
+          window,
+          aspectRatio: null,
+        }
+        this.crewBrowserPreviewWindows.set(key, record)
+        if (process.platform === 'darwin') {
+          window.setWindowButtonVisibility(false)
+          window.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true })
+        }
+        this.promoteCrewBrowserPreviewWindow(window)
+        // 同级 always-on-top 窗口按最近点击重新排序，点击哪个就把哪个提到最前。
+        window.on('focus', () => {
+          if (window.isDestroyed()) return
+          this.promoteCrewBrowserPreviewWindow(window)
+        })
+        this.notifyCrewBrowserPreviewWindowsChanged()
+      },
+      onClosed: (window) => {
+        const current = this.crewBrowserPreviewWindows.get(key)
+        if (current?.window !== window) return
+        this.crewBrowserPreviewWindows.delete(key)
+        this.notifyCrewBrowserPreviewWindowsChanged()
+      },
+    })
+  }
+
+  /**
+   * Hooks/自动化使用的幂等显示入口。它只负责拉起原生独立窗口，不切换 lane 运行态；
+   * 同一 parent session + instance 已存在时复用，避免重复创建悬浮窗。
+   */
+  public readonly showCrewBrowserPreviewWindow = async (input: {
+    target: AppCrewBrowserPreviewWindowRequest
+    ownerWindow?: LooseOptional<BrowserWindow>
+  }): Promise<{
+    windowId: number
+    visible: boolean
+    alwaysOnTop: boolean
+    movable: boolean
+    resizable: boolean
+    bounds: Electron.Rectangle
+  }> => {
+    const target = this.normalizeCrewBrowserPreviewWindowTarget(input.target)
+    if (!target) {
+      throw new AppError('VALIDATION', 'Invalid browser picture-in-picture target.')
+    }
+
+    const key = this.getCrewBrowserPreviewWindowKey(target)
+    let record = this.crewBrowserPreviewWindows.get(key)
+    if (!record || record.window.isDestroyed()) {
+      const window = await this.createCrewBrowserPreviewWindow(
+        target,
+        this.getAliveWindow(input.ownerWindow) ?? this.getAliveWindow(this.mainWindow)
+      )
+      record = this.crewBrowserPreviewWindows.get(key)
+      if (!record || record.window !== window) {
+        throw new AppError('INVARIANT', 'Browser picture-in-picture window was not registered.')
+      }
+    }
+
+    this.presentCrewBrowserPreviewWindow(record)
+    this.notifyCrewBrowserPreviewWindowsChanged()
+    this.log.info('browser picture-in-picture window shown', {
+      parentCrewSessionId: target.parentCrewSessionId,
+      instanceId: target.instanceId,
+      windowId: record.window.id,
+      bounds: record.window.getBounds(),
+    })
+    return {
+      windowId: record.window.id,
+      visible: record.window.isVisible(),
+      alwaysOnTop: record.window.isAlwaysOnTop(),
+      movable: record.window.isMovable(),
+      resizable: record.window.isResizable(),
+      bounds: record.window.getBounds(),
+    }
+  }
+
+  private closeAllCrewBrowserPreviewWindows(): void {
+    for (const record of [...this.crewBrowserPreviewWindows.values()]) {
+      if (!record.window.isDestroyed()) record.window.close()
+    }
+  }
+
+  private findCrewBrowserPreviewWindowByWebContents(
+    webContents: Electron.WebContents
+  ): Nullable<CrewBrowserPreviewWindowRecord> {
+    return toNullable(
+      [...this.crewBrowserPreviewWindows.values()].find(
+        (record) => record.window.webContents === webContents
+      )
+    )
+  }
+
+  private getAliveWindow(window?: LooseOptional<BrowserWindow>): Nullable<BrowserWindow> {
+    return window && !window.isDestroyed() ? window : null
+  }
+
+  /** 统一单例窗口的存活复用逻辑。 */
+  private async getOrCreateWindow(
+    window: LooseOptional<BrowserWindow>,
+    createWindow: () => Promise<BrowserWindow>
+  ): Promise<BrowserWindow> {
+    return this.getAliveWindow(window) ?? createWindow()
+  }
+
+  /** 主窗口可能被用户关闭；需要跳转时先复用现有窗口，否则重新创建。 */
+  private async getOrCreateMainWindow(): Promise<BrowserWindow> {
+    return this.getOrCreateWindow(this.mainWindow, () => this.createMainWindow())
+  }
+
+  /** Light 文件窗口按应用维度复用，后续文件都追加为 tab。 */
+  private async getOrCreateLightWindow(): Promise<BrowserWindow> {
+    return this.getOrCreateWindow(this.lightWindow, () => this.createLightWindow())
+  }
+
+  private async getOrCreateWorkbenchWindow(
+    windowKey: string,
+    projectName: LooseOptional<string>,
+    route: {
+      projectId?: LooseOptional<string>
+      projectRootPath?: LooseOptional<string>
+      registerProject?: boolean
+    }
+  ): Promise<BrowserWindow> {
+    const window = this.getAliveWindow(this.workbenchWindows.get(windowKey))
+    if (window) {
+      window.setTitle(this.getWorkbenchWindowTitle(projectName))
+      return window
+    }
+
+    return this.createWorkbenchWindow(windowKey, projectName, route)
+  }
+
+  /** 把主窗口切到指定 hash 路由，并确保窗口可见、聚焦。 */
+  private async focusMainWindowAtHash(pagePath: string): Promise<void> {
+    const window = await this.getOrCreateMainWindow()
+
+    try {
+      await window.webContents.executeJavaScript(
+        `window.location.hash = ${JSON.stringify(pagePath)}`,
+        true
+      )
+    } catch (error) {
+      this.log.caught('main window page navigation failed', error)
+    }
+
+    if (window.isMinimized()) {
+      window.restore()
+    }
+    if (!window.isVisible()) {
+      window.show()
+    }
+    window.focus()
+  }
+
+  /** 控制新窗口打开策略：只允许内部聊天弹窗，其余 URL 交给系统浏览器。 */
+  private configureExternalNavigation(window: BrowserWindow): void {
+    window.webContents.setWindowOpenHandler((details) => {
+      const isChatPopout =
+        details.frameName === BrowserChatPopoutWindowFrameName && details.url === 'about:blank'
+
+      if (isChatPopout)
+        return {
+          action: 'allow',
+          overrideBrowserWindowOptions: this.createWindowOptions(
+            {
+              width: 480,
+              height: 720,
+              minWidth: 360,
+              minHeight: 420,
+              show: true,
+              title: 'Current session chat',
+              webPreferences: {
+                contextIsolation: true,
+                nodeIntegration: false,
+                sandbox: true,
+                backgroundThrottling: false,
+              },
+            },
+            { includePreload: false }
+          ),
+        }
+
+      void shell.openExternal(details.url)
+      return { action: 'deny' }
+    })
+  }
+
+  /** 收紧 webview 权限，禁止外部页面携带 preload/node 权限进入 renderer。 */
+  private configureEmbeddedWebviews(window: BrowserWindow): void {
+    window.webContents.on('will-attach-webview', (event, webPreferences, params) => {
+      const src = params.src
+      if (src && src !== 'about:blank') {
+        event.preventDefault()
+        this.log.warn('blocked unexpected embedded browser initial src', { src })
+        return
+      }
+
+      delete webPreferences.preload
+      webPreferences.nodeIntegration = false
+      webPreferences.contextIsolation = true
+      webPreferences.sandbox = true
+      webPreferences.javascript = true
+    })
+  }
+
+  /** 开发环境加载 Vite dev server，生产环境加载构建后的 renderer/index.html。 */
+  private async loadRendererRoute(window: BrowserWindow, route?: string): Promise<void> {
+    if (is.dev && process.env['ELECTRON_RENDERER_URL']) {
+      const url = route
+        ? `${process.env['ELECTRON_RENDERER_URL']}#${route}`
+        : process.env['ELECTRON_RENDERER_URL']
+      await window.loadURL(url)
+      return
+    }
+
+    await window.loadFile(
+      join(__dirname, '../renderer/index.html'),
+      optionalWhenLazy(route, () => ({ hash: route! }))
+    )
+  }
+
+  /** 使用 electron-vite 托管后的 PNG 作为系统窗口图标。 */
+  private getApplicationIcon(): Electron.NativeImage {
+    this.applicationIcon ||= nativeImage.createFromPath(appIconPath)
+    return this.applicationIcon
+  }
+
+  /** Standalone Workbench 通过 hash query 携带项目 ID 或临时 root，使 renderer 直接进入目标项目。 */
+  private getWorkbenchRendererRoute({
+    projectId,
+    projectRootPath,
+    registerProject,
+  }: {
+    projectId?: LooseOptional<string>
+    projectRootPath?: LooseOptional<string>
+    registerProject?: boolean
+  }): string {
+    const searchParams = new URLSearchParams({ standalone: '1' })
+    if (projectId) searchParams.set('projectId', projectId)
+    if (projectRootPath) searchParams.set('projectRootPath', projectRootPath)
+    // hook 发起的项目窗口要求把项目正式注册进项目工作区（非 transient）。
+    if (registerProject) searchParams.set('registerProject', '1')
+
+    return `/workbench?${searchParams.toString()}`
+  }
+
+  /** 按项目根匹配已打开的 standalone Workbench 窗口（URL 携带 projectRootPath 时可命中）。 */
+  public readonly findWorkbenchWindowByRootPath = (
+    projectRootPath: string
+  ): Nullable<BrowserWindow> => {
+    const normalizedRoot = projectRootPath.trim()
+    if (!normalizedRoot) return null
+
+    const windows = BrowserWindow.getAllWindows().filter((window) => !window.isDestroyed())
+    return toNullable(
+      windows.find((window) => {
+        const rendererUrlText = window.webContents.getURL()
+        if (!URL.canParse(rendererUrlText)) return false
+
+        const routeText = new URL(rendererUrlText).hash.slice(1)
+        if (!URL.canParse(routeText, 'http://velaros.local')) return false
+
+        const route = new URL(routeText, 'http://velaros.local')
+        return (
+          route.pathname === '/workbench' &&
+          route.searchParams.get('projectRootPath')?.trim() === normalizedRoot
+        )
+      })
+    )
+  }
+
+  /**
+   * hook 发起 workbench 任务的窗口先行入口：复用同项目根窗口，否则创建
+   * 带 registerProject 标记的 standalone 窗口，并恢复/聚焦到前台。
+   */
+  public readonly openWorkbenchWindowForRoot = async (input: {
+    projectRootPath: string
+    projectName?: LooseOptional<string>
+  }): Promise<BrowserWindow> => {
+    const projectRootPath = input.projectRootPath.trim()
+    const existing = this.findWorkbenchWindowByRootPath(projectRootPath)
+    const window =
+      existing ??
+      (await this.getOrCreateWorkbenchWindow(
+        `workspace-root:${projectRootPath}`,
+        input.projectName,
+        { projectRootPath, registerProject: true }
+      ))
+    this.openWindow(window)
+    return window
+  }
+
+  /** 统一处理窗口快捷键：生产禁用刷新，开发支持 F12 开关 DevTools。 */
+  private watchWindowShortcuts(window: BrowserWindow): void {
+    const { webContents } = window
+
+    webContents.on('before-input-event', (event, input) => {
+      if (input.type !== 'keyDown') return
+
+      if (!is.dev) {
+        const isDevToolsShortcut =
+          input.code === 'F12' ||
+          (input.code === 'KeyI' && ((input.control && input.shift) || (input.meta && input.alt)))
+        if (isDevToolsShortcut) {
+          event.preventDefault()
+          return
+        }
+        if (input.code === 'KeyR' && (input.control || input.meta)) {
+          event.preventDefault()
+        }
+        return
+      }
+
+      if (input.code === 'F12') {
+        event.preventDefault()
+        if (webContents.isDevToolsOpened()) {
+          webContents.closeDevTools()
+        } else {
+          webContents.openDevTools({ mode: 'right' })
+        }
+      }
+    })
+  }
+
+  private openWindow(window: BrowserWindow): void {
+    if (window.isMinimized()) {
+      window.restore()
+    }
+    if (!window.isVisible()) {
+      window.show()
+    }
+    window.focus()
+  }
+
+  /** 每个新 BrowserWindow 都会安装同一套快捷键规则。 */
+  private readonly handleBrowserWindowCreated = (
+    _: Electron.Event,
+    window: BrowserWindow
+  ): void => {
+    this.watchWindowShortcuts(window)
+    if (!is.dev) {
+      // 防御性兜底：即使未来某个窗口绕过统一 options，也不允许生产 DevTools 常驻。
+      window.webContents.on('devtools-opened', () => window.webContents.closeDevTools())
+    }
+  }
+
+  /** macOS Dock 激活但没有窗口时需要重新拉起主窗口。 */
+  private readonly handleAppActivate = (): void => {
+    if (BrowserWindow.getAllWindows().isEmpty) {
+      void this.createMainWindow().catch((error) => {
+        this.log.caught('main window recreate failed', error)
+      })
+    }
+  }
+
+  /** Light renderer 初次挂载时拉取主进程已收集的打开文件列表。 */
+  private readonly handleGetLightOpenFiles = (): string[] => [...this.lightWindowFilePaths]
+
+  /** 侧边栏按钮按 lane 独立切换原生画中画窗口；多个 lane 可以同时存在。 */
+  private readonly handleToggleCrewBrowserPreviewWindow = async (
+    event: Electron.IpcMainInvokeEvent,
+    request: AppCrewBrowserPreviewWindowRequest
+  ): Promise<boolean> => {
+    const target = this.normalizeCrewBrowserPreviewWindowTarget(request)
+    if (!target) return false
+
+    const key = this.getCrewBrowserPreviewWindowKey(target)
+    const existing = this.crewBrowserPreviewWindows.get(key)
+    if (existing && !existing.window.isDestroyed()) {
+      if (existing.window.isVisible()) {
+        existing.window.hide()
+        this.notifyCrewBrowserPreviewWindowsChanged()
+        return false
+      }
+
+      this.presentCrewBrowserPreviewWindow(existing)
+      this.notifyCrewBrowserPreviewWindowsChanged()
+      return true
+    }
+
+    const ownerWindow = BrowserWindow.fromWebContents(event.sender)
+    try {
+      await this.showCrewBrowserPreviewWindow({ target, ownerWindow })
+      return true
+    } catch (error) {
+      const incomplete = this.crewBrowserPreviewWindows.get(key)
+      if (incomplete && !incomplete.window.isDestroyed()) incomplete.window.close()
+      this.log.caught('browser preview window creation failed', error)
+      throw error
+    }
+  }
+
+  private readonly handleGetCrewBrowserPreviewWindows = (): AppCrewBrowserPreviewWindowIdentity[] =>
+    this.getCrewBrowserPreviewWindowIdentities()
+
+  /** 关闭请求只接受来自已登记观察窗自身的 webContents，避免误关主窗口。 */
+  private readonly handleCloseCrewBrowserPreviewWindow = (
+    event: Electron.IpcMainInvokeEvent
+  ): void => {
+    const record = this.findCrewBrowserPreviewWindowByWebContents(event.sender)
+    if (record && !record.window.isDestroyed()) record.window.close()
+  }
+
+  /** 首帧返回真实 viewport 后锁定原生 resize 比例，chrome 高度不计入网页比例。 */
+  private readonly handleSetCrewBrowserPreviewAspectRatio = (
+    event: Electron.IpcMainInvokeEvent,
+    requestedAspectRatio: number
+  ): void => {
+    const record = this.findCrewBrowserPreviewWindowByWebContents(event.sender)
+    if (!record || !Number.isFinite(requestedAspectRatio)) return
+
+    const aspectRatio = normalizeBrowserPreviewAspectRatio(requestedAspectRatio)
+    if (record.aspectRatio && Math.abs(record.aspectRatio - aspectRatio) < 0.005) return
+    record.aspectRatio = aspectRatio
+
+    const currentBounds = record.window.getBounds()
+    const display = screen.getDisplayMatching(currentBounds)
+    const minimumSize = computeBrowserPreviewWindowMinimumSize({
+      workArea: display.workArea,
+      aspectRatio,
+    })
+    const nextBounds = fitBrowserPreviewWindowToAspectRatio({
+      bounds: currentBounds,
+      workArea: display.workArea,
+      aspectRatio,
+    })
+    record.window.setMinimumSize(minimumSize.width, minimumSize.height)
+    record.window.setAspectRatio(aspectRatio, {
+      width: 0,
+      height: BrowserPreviewWindowChromeHeight,
+    })
+    record.window.setBounds(nextBounds, process.platform === 'darwin')
+  }
+
+  /** 整窗手动拖拽开始时显式激活，确保多个画中画按最后点击顺序叠放。 */
+  private readonly handleActivateCrewBrowserPreviewWindow = (
+    event: Electron.IpcMainEvent
+  ): void => {
+    const record = this.findCrewBrowserPreviewWindowByWebContents(event.sender)
+    if (!record || record.window.isDestroyed()) return
+    record.window.focus()
+    this.promoteCrewBrowserPreviewWindow(record.window)
+  }
+
+  /** renderer 只发送每帧最新位置；主进程直接移动原生窗口，不使用动画。 */
+  private readonly handleMoveCrewBrowserPreviewWindow = (
+    event: Electron.IpcMainEvent,
+    position: { x: number; y: number }
+  ): void => {
+    const record = this.findCrewBrowserPreviewWindowByWebContents(event.sender)
+    if (
+      !record ||
+      record.window.isDestroyed() ||
+      !Number.isFinite(position?.x) ||
+      !Number.isFinite(position?.y)
+    )
+      return
+
+    record.window.setPosition(Math.round(position.x), Math.round(position.y), false)
+  }
+
+  /** renderer 请求打开聊天页时复用主窗口并切到 /chat。 */
+  private readonly handleOpenChatWindow = async (): Promise<void> => {
+    await this.focusMainWindowAtHash('/chat')
+  }
+
+  /** renderer 请求打开主窗口设置页，支持设置页内部 deep link。 */
+  private readonly handleOpenSettingsWindow = async (
+    _event: Electron.IpcMainInvokeEvent,
+    request?: AppOpenSettingsWindowRequest
+  ): Promise<void> => {
+    await this.focusMainWindowAtHash(
+      buildMainSettingsWindowRoute({
+        tab: request?.tab,
+        focus: request?.focus,
+        request: request?.request ?? Date.now(),
+      })
+    )
+  }
+
+  /** 文件历史 hash 路由：携带 会话/项目根/文件路径/模式，让 renderer 直接进入目标视图。 */
+  private getFileHistoryRendererRoute(request: AppOpenFileHistoryWindowRequest): string {
+    const searchParams = new URLSearchParams({
+      projectRoot: request.projectRoot,
+      path: request.path,
+      mode: request.mode,
+    })
+    const sessionId = request.sessionId?.trim()
+    if (sessionId) searchParams.set('sessionId', sessionId)
+
+    return `/file-history?${searchParams.toString()}`
+  }
+
+  /** 为单个文件创建/复用独立的历史窗口；复用时切到新的 hash 路由并聚焦。 */
+  private async openFileHistoryWindowFor(request: AppOpenFileHistoryWindowRequest): Promise<void> {
+    const windowKey = `${request.projectRoot} ${request.path}`
+    const rendererRoute = this.getFileHistoryRendererRoute(request)
+    const existing = this.getAliveWindow(this.fileHistoryWindows.get(windowKey))
+
+    if (existing) {
+      try {
+        await existing.webContents.executeJavaScript(
+          `window.location.hash = ${JSON.stringify(rendererRoute)}`,
+          true
+        )
+      } catch (error) {
+        this.log.caught('file history window navigation failed', error)
+      }
+      this.openWindow(existing)
+      return
+    }
+
+    const window = await this.createManagedWindow({
+      ...this.DEFAULT_AUX_WINDOW_SIZE,
+      minWidth: 720,
+      minHeight: 460,
+      title: 'VelarOS History',
+      rendererRoute,
+      onCreated: (created) => this.fileHistoryWindows.set(windowKey, created),
+      onClosed: (closed) => {
+        if (this.fileHistoryWindows.get(windowKey) === closed) {
+          this.fileHistoryWindows.delete(windowKey)
+        }
+      },
+    })
+    this.openWindow(window)
+  }
+
+  /** renderer 请求打开 Workbench：有 projectId 走独立窗口，没有则回主窗口 Workbench 页。 */
+  private readonly handleOpenWorkbenchWindow = async (
+    _event: Electron.IpcMainInvokeEvent,
+    request?: LooseOptional<AppOpenWorkbenchWindowRequest>
+  ): Promise<void> => {
+    const projectId = request?.projectId?.trim() || null
+    const projectRootPath = request?.projectRootPath?.trim() || null
+    const projectName = request?.projectName
+
+    if (!projectId && !projectRootPath) {
+      await this.focusMainWindowAtHash('/workbench')
+      return
+    }
+
+    const windowKey = projectId ?? `workspace-root:${projectRootPath}`
+    const window = await this.getOrCreateWorkbenchWindow(windowKey, projectName, {
+      projectId,
+      projectRootPath,
+    })
+    this.openWindow(window)
+  }
+
+  /** renderer 请求打开某个文件的历史：始终走独立、可自由拖拽的窗口。 */
+  private readonly handleOpenFileHistoryWindow = async (
+    _event: Electron.IpcMainInvokeEvent,
+    request: AppOpenFileHistoryWindowRequest
+  ): Promise<void> => {
+    const projectRoot = request?.projectRoot?.trim()
+    const path = request?.path?.trim()
+    if (!projectRoot || !path) return
+
+    await this.openFileHistoryWindowFor({
+      sessionId: request.sessionId,
+      projectRoot,
+      path,
+      mode: request.mode === 'git' ? 'git' : 'local',
+    })
+  }
+}
+
+export { MainWindowManager }

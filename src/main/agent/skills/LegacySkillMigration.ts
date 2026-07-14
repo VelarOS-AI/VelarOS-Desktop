@@ -1,0 +1,32 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+
+import { asRecord } from '@velaros/core/utils/unknownJsonRecord'
+
+import { storagePathService } from '../../storage/core/PathService'
+
+import type { SkillFileStore } from './SkillFileStore'
+
+/**
+ * 一次性迁移：旧「配置式 skill」（settings.json 里 system.skills.entries）→ 技能文件。
+ *
+ * 强类型配置已不再包含 skills 段，所以这里直接读原始 settings.json；
+ * SkillFileStore 内部用 marker 文件保证只迁移一次，旧字段留在文件里无害。
+ */
+function migrateLegacyConfigSkills(store: SkillFileStore): void {
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(
+      readFileSync(join(storagePathService.getConfigDir(), 'settings.json'), 'utf8')
+    )
+  } catch {
+    return
+  }
+
+  const entries = asRecord(asRecord(asRecord(parsed)?.system)?.skills)?.entries
+  if (!Array.isArray(entries) || entries.length === 0) return
+
+  store.migrateLegacyEntries(entries.map((entry) => asRecord(entry) ?? {}))
+}
+
+export { migrateLegacyConfigSkills }

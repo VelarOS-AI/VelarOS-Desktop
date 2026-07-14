@@ -1,0 +1,78 @@
+import { asRecord, readFirstString, readString } from '@utils'
+
+import type { ToolCallBlock } from '@velaros/core/types'
+
+export interface PlanToolStepPreview {
+  id: Nullable<string>
+  title: string
+  objective: Nullable<string>
+  status: string
+}
+
+function readPlanSteps(value: any): PlanToolStepPreview[] {
+  if (!isArray(value)) return []
+
+  return value.flatMap((item): PlanToolStepPreview[] => {
+    const record = asRecord(item)
+    const title = readFirstString(record?.title, record?.step)
+
+    if (!title) return []
+
+    return [
+      {
+        id: readString(record, 'id'),
+        title,
+        objective: readString(record, 'objective'),
+        status: readString(record, 'status') ?? 'pending',
+      },
+    ]
+  })
+}
+
+export function getPlanToolBlockSteps(
+  block: Pick<ToolCallBlock, 'args' | 'result'>
+): PlanToolStepPreview[] {
+  const resultRecord = asRecord(block.result)
+  const resultSteps = readPlanSteps(resultRecord?.plan)
+
+  return !resultSteps.isEmpty ? resultSteps : readPlanSteps(block.args.plan)
+}
+
+export function getPlanToolBlockExplanation(
+  block: Pick<ToolCallBlock, 'args' | 'result'>
+): Nullable<string> {
+  const resultRecord = asRecord(block.result)
+  return readFirstString(resultRecord?.explanation, block.args?.explanation)
+}
+
+export function arePlanToolStepsCompleted(steps: readonly PlanToolStepPreview[]): boolean {
+  return !steps.isEmpty && steps.every((step) => isTerminalPlanStepStatus(step.status))
+}
+
+export function hasFailedPlanToolStep(steps: readonly PlanToolStepPreview[]): boolean {
+  return steps.some((step) => step.status === 'failed')
+}
+
+export function isPlanToolBlockComplete(
+  block: Pick<ToolCallBlock, 'args' | 'result'> & Partial<Pick<ToolCallBlock, 'error'>>
+): boolean {
+  if (block.error) return true
+
+  return arePlanToolStepsCompleted(getPlanToolBlockSteps(block))
+}
+
+export function getPlanToolBlockSignature(
+  block: Pick<ToolCallBlock, 'args' | 'result' | 'toolCallId' | 'error'>
+): string {
+  const steps = getPlanToolBlockSteps(block)
+  const explanation = getPlanToolBlockExplanation(block) ?? ''
+  const stepSignature = steps
+    .map((step) => [step.id ?? '', step.title, step.objective ?? '', step.status].join('|'))
+    .join('||')
+
+  return [block.toolCallId, explanation, block.error ?? '', stepSignature].join('::')
+}
+
+function isTerminalPlanStepStatus(status: string): boolean {
+  return status === 'completed' || status === 'skipped' || status === 'failed'
+}

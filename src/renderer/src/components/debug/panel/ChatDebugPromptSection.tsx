@@ -1,0 +1,148 @@
+import type { ReactElement } from 'react'
+
+import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
+import { Stack } from '@velaros/ui/primitives/layout/Stack'
+
+import { type ChatTurnContextSnapshot } from '@hooks/chat'
+import { formatDebugValue } from '@utils/chat/chatTrace.utils'
+import { useI18n } from '@/i18n'
+
+import { getExpectedOutputLabel, getRuntimeSourceLabel, getWorkflowLabel } from './ChatDebug.shared'
+
+import styles from '@/styles/components/debug/panel/ChatDebugPanel.module.css'
+
+interface ChatDebugPromptSectionProps {
+  snapshot: Nullable<ChatTurnContextSnapshot>
+}
+
+function hasPromptPreviewContent(snapshot: ChatTurnContextSnapshot): boolean {
+  return (
+    !!snapshot.systemPrompt?.trim() ||
+    !!snapshot.roleLabel ||
+    !!snapshot.roleDescription ||
+    !!snapshot.roleSkillMarkdown ||
+    !!snapshot.devEnvironmentContext ||
+    !snapshot.promptSegments.isEmpty ||
+    !snapshot.skippedPromptSegments.isEmpty
+  )
+}
+
+export function ChatDebugPromptSection({ snapshot }: ChatDebugPromptSectionProps): ReactElement {
+  const { t, locale } = useI18n()
+
+  if (!snapshot || !hasPromptPreviewContent(snapshot)) return (
+      <Paragraph spacing="none" className={styles.empty}>
+        {t('debug.noPromptPreview')}
+      </Paragraph>
+    )
+
+  return (
+    <section className={styles.systemPromptSection}>
+      {(!!snapshot.roleLabel || !!snapshot.roleDescription) && (
+        <section className={styles.block}>
+          <Paragraph spacing="none" className={styles.blockTitle}>
+            {t('debug.role')}
+          </Paragraph>
+          <Stack gap="xs">
+            <Paragraph spacing="none" className={styles.empty}>
+              {snapshot.roleLabel}
+              {!!snapshot.roleId && ` · ${snapshot.roleId}`}
+            </Paragraph>
+            {!!snapshot.roleDescription && (
+              <Paragraph spacing="none" className={styles.empty}>
+                {snapshot.roleDescription}
+              </Paragraph>
+            )}
+            {!!snapshot.workflowType && (
+              <Paragraph spacing="none" className={styles.empty}>
+                {t('debug.workflow')} · {getWorkflowLabel(snapshot.workflowType, locale)}
+              </Paragraph>
+            )}
+            {!!snapshot.roleExpectedOutput && (
+              <Paragraph spacing="none" className={styles.empty}>
+                {t('debug.expectedOutput')} ·{' '}
+                {getExpectedOutputLabel(snapshot.roleExpectedOutput, locale)}
+              </Paragraph>
+            )}
+            {!!snapshot.roleRouteNote && (
+              <Paragraph spacing="none" className={styles.empty}>
+                {snapshot.roleRouteNote}
+              </Paragraph>
+            )}
+            {!!snapshot.roleRuntimeModel && (
+              <Stack gap="xs">
+                <Paragraph spacing="none" className={styles.empty}>
+                  {t('debug.actualRuntimeModel')} · {snapshot.roleRuntimeModel.provider} /{' '}
+                  {snapshot.roleRuntimeModel.providerModel || snapshot.roleRuntimeModel.model}
+                  {!!snapshot.roleRuntimeModel.providerModel &&
+                    snapshot.roleRuntimeModel.providerModel !== snapshot.roleRuntimeModel.model &&
+                    ` (${snapshot.roleRuntimeModel.model})`}
+                </Paragraph>
+                <Paragraph spacing="none" className={styles.empty}>
+                  {t('debug.resolutionSource')} ·{' '}
+                  {getRuntimeSourceLabel(snapshot.roleRuntimeModel.resolutionSource, locale)}
+                </Paragraph>
+                {snapshot.roleRuntimeModel.resolutionTrace &&
+                  !snapshot.roleRuntimeModel.resolutionTrace.isEmpty && (
+                  <pre className={styles.code}>
+                    {formatDebugValue(snapshot.roleRuntimeModel.resolutionTrace)}
+                  </pre>
+                )}
+                {!!snapshot.roleRuntimeModel.fallbackReason && (
+                  <Paragraph spacing="none" className={styles.empty}>
+                    {snapshot.roleRuntimeModel.fallbackReason}
+                  </Paragraph>
+                )}
+              </Stack>
+            )}
+          </Stack>
+        </section>
+      )}
+
+      {!!snapshot.roleSkillMarkdown && (
+        <section className={styles.block}>
+          <Paragraph spacing="none" className={styles.blockTitle}>
+            {t('debug.roleSkill')}
+          </Paragraph>
+          <pre className={styles.code}>{snapshot.roleSkillMarkdown}</pre>
+        </section>
+      )}
+
+      {!!snapshot.devEnvironmentContext && (
+        <section className={styles.block}>
+          <Paragraph spacing="none" className={styles.blockTitle}>
+            {t('debug.devEnvironmentContext')}
+          </Paragraph>
+          <pre className={styles.code}>{snapshot.devEnvironmentContext}</pre>
+        </section>
+      )}
+
+      {!snapshot.promptSegments.isEmpty && (
+        <section className={styles.block}>
+          <Paragraph spacing="none" className={styles.blockTitle}>
+            {t('debug.promptSegments')}
+          </Paragraph>
+          <pre className={styles.code}>{formatDebugValue(snapshot.promptSegments)}</pre>
+        </section>
+      )}
+
+      {!snapshot.skippedPromptSegments.isEmpty && (
+        <section className={styles.block}>
+          <Paragraph spacing="none" className={styles.blockTitle}>
+            {t('debug.skippedPromptSegments')}
+          </Paragraph>
+          <pre className={styles.code}>{formatDebugValue(snapshot.skippedPromptSegments)}</pre>
+        </section>
+      )}
+
+      {!!snapshot.systemPrompt?.trim() && (
+        <section className={styles.block}>
+          <Paragraph spacing="none" className={styles.blockTitle}>
+            {t('debug.sections.prompt')}
+          </Paragraph>
+          <pre className={styles.code}>{snapshot.systemPrompt}</pre>
+        </section>
+      )}
+    </section>
+  )
+}

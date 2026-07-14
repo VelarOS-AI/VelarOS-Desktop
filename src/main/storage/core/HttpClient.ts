@@ -1,0 +1,128 @@
+import { AppError } from '@velaros/core/error'
+import { TimerScope } from '@velaros/core/utils/TimerScope'
+
+import { Singleton } from './Singleton'
+
+const DEFAULT_TIMEOUT_MS = 30_000
+const log = Log.tag('HttpClient')
+
+type HeaderEntry = [string, string]
+
+/** JSON 请求参数。 */
+interface JsonRequestOptions {
+  url: string
+  method?: 'DELETE' | 'GET' | 'PATCH' | 'POST' | 'PUT'
+  headers?: Record<string, string>
+  body?: any
+  timeoutMs?: number
+  errorContext?: string
+}
+
+function optionalHeader(name: string, value: LooseOptional<string>): HeaderEntry[] {
+  return isPresent(value) ? [[name, value]] : []
+}
+
+/**
+ * 简单 JSON HTTP 客户端。
+ *
+ * 统一处理 JSON body/header、超时、非 2xx 错误文本读取和 AppError 转换。
+ */
+class HttpClient extends Singleton {
+  constructor() {
+    super()
+  }
+
+  /** 发送 JSON 请求并解析 JSON 响应。 */
+  public async requestJson<TResponse>(options: JsonRequestOptions): Promise<TResponse> {
+    const timers = new TimerScope({ name: 'HttpClient.requestJson' })
+
+    try {
+      const response = await timers.withTimeout(
+        options.timeoutMs ?? DEFAULT_TIMEOUT_MS,
+        (signal) =>
+          fetch(options.url, {
+            method: options.method ?? 'GET',
+            headers: [
+              ['Accept', 'application/json'],
+              ...optionalHeader(
+                'Content-Type',
+                optionalWhenLazy(isPresent(options.body), () => 'application/json')
+              ),
+              ...Object.entries(options.headers ?? {}),
+            ],
+            body: mapDefined(options.body, JSON.stringify),
+            signal,
+          }),
+        {
+          label: 'http.request',
+          timeoutMessage: `${this.getErrorPrefix(options.errorContext)}请求超时`,
+        }
+      )
+
+      if (!response.ok) {
+        const detail = await this.readErrorText(response)
+        if (response.status === 401) {
+          throw new AppError(
+            'AUTH',
+            `${this.getErrorPrefix(options.errorContext)}登录状态已失效，请重新登录。`
+          )
+        }
+        throw new AppError(
+          'NETWORK',
+          `${this.getErrorPrefix(options.errorContext)}请求失败：${response.status} ${response.statusText}${detail ? ` - ${detail}` : ''}`
+        )
+      }
+
+      return (await response.json()) as TResponse
+    } catch (error) {
+      if (error instanceof AppError) {
+        throw error
+      }
+
+      if (
+        error instanceof DOMException &&
+        (error.name === 'AbortError' || error.name === 'TimeoutError')
+      ) {
+        throw new AppError('TIMEOUT', `${this.getErrorPrefix(options.errorContext)}请求超时`, error)
+      }
+
+      throw AppError.from(error, 'NETWORK')
+    } finally {
+      timers.dispose()
+    }
+  }
+
+  /** POST JSON 快捷入口。 */
+  public async postJson<TResponse>(
+    url: string,
+    options: Omit<JsonRequestOptions, 'method' | 'url'> = {}
+  ): Promise<TResponse> {
+    return this.requestJson<TResponse>({
+      ...options,
+      method: 'POST',
+      url,
+    })
+  }
+
+  /** 读取错误响应正文，最多保留 200 字符用于提示。 */
+  private async readErrorText(response: Response): Promise<string> {
+    try {
+      const text = (await response.text()).trim()
+      return text ? text.slice(0, 200) : ''
+    } catch (error) {
+      log.debug('读取 HTTP 错误响应正文失败，使用空详情', {
+        error: String(error),
+      })
+      return ''
+    }
+  }
+
+  /** 给错误信息加上调用方上下文前缀。 */
+  private getErrorPrefix(errorContext?: string): string {
+    return errorContext ? `${errorContext} ` : ''
+  }
+}
+
+export type { JsonRequestOptions }
+export const httpClient = new HttpClient()
+export type { HttpClient }

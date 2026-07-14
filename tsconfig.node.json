@@ -1,0 +1,111 @@
+{
+  "compilerOptions": {
+    "types": ["electron-vite/node"],
+    "composite": false,
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "target": "ESNext",
+    "lib": [
+      "ESNext"
+    ],
+    "outDir": "./out",
+    "rootDir": ".",
+    "baseUrl": ".",
+    "strict": true,
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "resolveJsonModule": true,
+    "paths": {
+      "@velaros/agent-runtime": [
+        "./packages/agent-runtime/src/index.ts"
+      ],
+      "@velaros/browser-runtime": [
+        "./packages/browser-runtime/src/index.ts"
+      ],
+      "@velaros/browser-tools": [
+        "./packages/browser-tools/src/index.ts"
+      ],
+      "@velaros/cli": [
+        "./packages/cli/src/index.ts"
+      ],
+      "@velaros/cli/*": [
+        "./packages/cli/src/*"
+      ],
+      "@velaros/computer-runtime": [
+        "./packages/computer-runtime/src/index.ts"
+      ],
+      "@velaros/computer-tools": [
+        "./packages/computer-tools/src/index.ts"
+      ],
+      "@velaros/core": [
+        "./packages/core/src/index.ts"
+      ],
+      "@velaros/core/*": [
+        "./packages/core/src/*"
+      ],
+      "@velaros/html-artifacts": [
+        "./packages/html-artifacts/src/index.ts"
+      ],
+      "@velaros/html-artifacts/*": [
+        "./packages/html-artifacts/src/*"
+      ],
+      "@velaros/arch-guard": [
+        "./packages/arch-guard/src/index.ts"
+      ],
+      "@velaros/arch-guard/*": [
+        "./packages/arch-guard/src/*"
+      ],
+      "@velaros/ipc": [
+        "./packages/ipc/src/index.ts"
+      ],
+      "@velaros/ipc/*": [
+        "./packages/ipc/src/*"
+      ],
+      "@velaros/model-runtime": [
+        "./packages/model-runtime/src/index.ts"
+      ],
+      "@velaros/memory": [
+        "./packages/memory/src/index.ts"
+      ],
+      "@velaros/office-tools": [
+        "./packages/office-tools/src/index.ts"
+      ],
+      "@velaros/system-tools": [
+        "./packages/system-tools/src/index.ts"
+      ],
+      "@velaros/workspace": [
+        "./packages/workspace/src/index.ts"
+      ],
+      "@velaros/workspace/agent-tools": [
+        "./packages/workspace/src/agent-tools.ts"
+      ],
+      "@velaros/workspace/plugins": [
+        "./packages/workspace/src/plugins/index.ts"
+      ],
+      "@velaros/workspace/plugins/*": [
+        "./packages/workspace/src/plugins/*.ts"
+      ],
+      "@velaros/workspace/providers": [
+        "./packages/workspace/src/providers/index.ts"
+      ],
+      "@velaros/workspace/velaros": [
+        "./packages/workspace/src/velaros/index.ts"
+      ],
+      "@velaros/workspace/result": [
+        "./packages/workspace/src/result.ts"
+      ],
+      "@shared/*": [
+        "./src/shared/*"
+      ]
+    }
+  },
+  "include": [
+    "src/main/**/*.ts",
+    "src/preload/**/*.ts",
+    "src/preload/**/*.d.ts",
+    "src/shared/**/*.ts",
+    "src/shared/**/*.d.ts",
+    "dev/**/*.ts",
+    "electron.vite.config.ts"
+  ]
+}

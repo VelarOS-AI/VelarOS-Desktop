@@ -1,0 +1,648 @@
+import type { ModelMessage } from 'ai'
+import type { BrowserWindow } from 'electron'
+
+import type { ChatMessageHelper } from '@velaros/agent-runtime'
+import { type AgentPermissionPolicy } from '@velaros/agent-runtime'
+import { chatStreamProtocol } from '@velaros/core/chat-stream'
+import { reasoningLevelToThinkingDepth } from '@velaros/core/constants/typedFieldAsserts'
+import type { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
+import { AppError } from '@velaros/core/error'
+import type {
+  AgentEvent,
+  BrowserPagePreviewFrame,
+  BrowserPagePreviewStreamEvent,
+  ChatCompactContextRequest,
+  ChatCompactContextResponse,
+  ChatSendContextView,
+  ChatSendRequest,
+  ChatWorkspaceCrewBrowserPreviewRequest,
+  ChatWorkspaceCrewDebugScope,
+  SerializedMessage,
+  StreamExecutionGraphPayload,
+  StreamStatePayload,
+} from '@velaros/core/types'
+import { ChatRuntimeEvents } from '@velaros/core/types'
+import {
+  renderTurnContextBlock,
+  TurnContextMidRunNoteLead,
+} from '@velaros/core/utils/TurnContextFormat'
+
+import type { ConfigService } from '../config/Service'
+import { ExecutionEventBus } from '../execution/Events'
+import { type SoloExecutionService } from '../execution/Solo'
+import type { VelarHookRuntime } from '../hooks/VelarHookRuntime'
+import { embeddingChatProviderContext } from '../memory/EmbeddingChatProviderContext'
+import type { MemoryEvidenceBridge } from '../memory/EvidenceBridge'
+import type { ToolContext } from '../tools/ToolTypes'
+import type { WorkspaceRootService } from '../workspace/domain/Roots'
+
+import type { ChatTurnContextFanIn } from './turncontext/FanIn'
+import {
+  ContextViewCompactionService,
+  type ContextViewSemanticSummarizeFn,
+} from './ContextViewCompactionService'
+import { type PureChatExecutionService } from './PureChatExecutionService'
+import { resolveChatRunPlan } from './RunPlan'
+import { ChatStreamBridge } from './StreamBridge'
+
+interface ChatExecutionCoordinatorRunOptions {
+  internalFollowUps?: readonly ModelMessage[]
+  /** 隐式等待：收尾前若仍有后台子 agent 在跑则阻塞等待（返回 true），不让对话结束。 */
+  awaitPendingBackgroundJobs?: () => Promise<boolean>
+  readBackgroundJobOutput?: ToolContext['readBackgroundJobOutput']
+  waitBackgroundJobs?: ToolContext['waitBackgroundJobs']
+  cancelBackgroundJob?: ToolContext['cancelBackgroundJob']
+}
+
+/**
+ * 聊天执行协调：run 链路 + context view 压缩。
+ *
+ * ## run 链路
+ * ```
+ * ChatService.handleSend
+ *   → ChatExecutionCoordinator.run(window, request)
+ *       → resolveChatRunPlan
+ *       → buildRequestModelMessages
+ *       → ChatStreamBridge + ExecutionEventBus → SoloExecutionService.run
+ * ```
+ *
+ * ## compact 链路
+ * ```
+ * ChatService.handleCompactContext → compactContextView → ContextViewCompactionService.compact
+ * ```
+ */
+class ChatExecutionCoordinator {
+  private readonly log = Log.tag('ChatExecutionCoordinator')
+  private readonly contextViewCompaction: ContextViewCompactionService
+
+  constructor(
+    private readonly soloExecutionService: SoloExecutionService,
+    private readonly pureChatExecutionService: PureChatExecutionService,
+    private readonly messageHelper: ChatMessageHelper,
+    private readonly permissionPolicy: AgentPermissionPolicy,
+    private readonly configService: ConfigService,
+    contextSemanticSummarizer?: ContextViewSemanticSummarizeFn,
+    private readonly workspaceRootService?: Pick<WorkspaceRootService, 'runWithRootOverride'>,
+    private readonly velarHookRuntime?: VelarHookRuntime,
+    /** 环境回合上下文 fan-in；缺省时不做 mid-run 投递（如测试或纯聊天组合）。 */
+    private readonly turnContextFanIn?: ChatTurnContextFanIn,
+    private readonly memoryEvidenceBridge?: Pick<
+      MemoryEvidenceBridge,
+      | 'captureComputerUseObservation'
+      | 'captureWorkspaceToolObservation'
+      | 'captureExecutionObservation'
+    >
+  ) {
+    this.contextViewCompaction = new ContextViewCompactionService(
+      messageHelper,
+      configService,
+      contextSemanticSummarizer
+    )
+  }
+
+  public async run(
+    window: BrowserWindow,
+    request: ChatSendRequest,
+    options: ChatExecutionCoordinatorRunOptions = {}
+  ): Promise<void> {
+    const streamBridge = new ChatStreamBridge({
+      window,
+      sourceSessionId: request.sessionId,
+    })
+    const observedToolCalls = new Map<
+      string,
+      { toolName: string; args: Record<string, unknown>; categoryId: string }
+    >()
+    let hasStreamFailureEvent = false
+    const events = new ExecutionEventBus({
+      agent: (agentEvent) => {
+        this.captureObservedToolEvidence(request, agentEvent, observedToolCalls)
+        this.recordExecutionHookEvent('execution.agent', request, this.summarizeAgentEvent(agentEvent))
+        if (chatStreamProtocol.isFailureAgentEvent(agentEvent)) {
+          hasStreamFailureEvent = true
+        }
+
+        streamBridge.handleEvent(agentEvent)
+      },
+      state: (executionState) => {
+        this.captureExecutionStateEvidence(request, executionState)
+        this.recordExecutionHookEvent(
+          'execution.state',
+          request,
+          this.summarizeStatePayload(executionState)
+        )
+        streamBridge.handleExecutionState(executionState)
+      },
+      debug: (debugPayload) => {
+        this.recordExecutionHookEvent(
+          'execution.debug',
+          request,
+          this.summarizeDebugPayload(debugPayload)
+        )
+        streamBridge.handleExecutionDebug(debugPayload)
+      },
+    })
+
+    try {
+      await this.runWithRequestWorkspaceRoot(request, async () => {
+        const runPlan = resolveChatRunPlan({
+          request,
+          chatConfig: this.configService.chatConfig,
+          systemConfig: this.configService.systemConfig,
+        })
+        const {
+          chatConfig: effectiveChatConfig,
+          surfaceProfile,
+          requestOptions: resolved,
+          runProfilePolicy,
+        } = runPlan
+
+        const canUsePureChat =
+          resolved.pureChatMode &&
+          surfaceProfile.id === 'chat' &&
+          !isPresent(request.developerContext)
+        const modelMessages = this.buildRequestModelMessages(request, options.internalFollowUps)
+
+        if (resolved.pureChatMode && !canUsePureChat) {
+          this.log.warn('忽略非 chat surface 的纯净聊天模式请求，回退 Agent 路径', {
+            sessionId: request.sessionId,
+            agentSurfaceId: surfaceProfile.id,
+            developerContext: request.developerContext,
+          })
+        }
+
+        if (canUsePureChat) {
+          await embeddingChatProviderContext.runWithAnswerProvider(
+            effectiveChatConfig.provider,
+            async () => {
+              await this.pureChatExecutionService.run({
+                sourceSessionId: request.sessionId,
+                messages: modelMessages,
+                config: {
+                  provider: effectiveChatConfig.provider,
+                  model: effectiveChatConfig.model,
+                  apiKey: effectiveChatConfig.apiKey,
+                  baseURL: effectiveChatConfig.baseURL,
+                  locale: request.locale,
+                  sessionId: request.sessionId,
+                  windowId: window.id,
+                },
+                events,
+              })
+            }
+          )
+          return
+        }
+
+        const executionParams = {
+          sourceSessionId: request.sessionId,
+          messages: modelMessages,
+          config: {
+            provider: effectiveChatConfig.provider,
+            model: effectiveChatConfig.model,
+            apiKey: effectiveChatConfig.apiKey,
+            baseURL: effectiveChatConfig.baseURL,
+            locale: request.locale,
+            sessionId: request.sessionId,
+            windowId: window.id,
+            promptFeatures: resolved.promptFeatures,
+            workspaceSandboxEnabled: resolved.workspaceSandboxEnabled,
+            goalMode: resolved.goalMode,
+            space: resolved.space,
+            // 思考力度 5 档（off/low/medium/high/ultra）与运行模式解耦：
+            // reasoningLevel 透传给 adapter 决定 reasoning 开关/力度/预算；
+            // 同时映射回团队 3 档 thinkingDepth，供 prompt 段/编码追踪等既有运行时消费方使用。
+            reasoningLevel: resolved.reasoningLevel,
+            // 思考力度的唯一显式入口是 reasoningLevel(composer 滑条);未指定则回落运行模式默认。
+            // 旧版请求里的 legacy thinkingDepth 字段不再参与覆盖(由 reasoningLevel 取代)。
+            thinkingDepth: resolved.reasoningLevel
+              ? reasoningLevelToThinkingDepth(resolved.reasoningLevel)
+              : runProfilePolicy.defaults.thinkingDepth,
+            autoMemoryEnabled: resolved.autoMemoryEnabled,
+            sessionLineage: request.sessionLineage,
+            selectedSkillIds: request.selectedSkillIds,
+            // $ARGUMENTS 参数化：选中技能时，携带选择的那条用户消息文本即调用参数
+            // （等价 Claude Code 的 `/skill args` 一行式），渲染层零改动。
+            skillArguments: request.selectedSkillIds?.length
+              ? [...request.messages]
+                  .reverse()
+                  .find((message) => message.role === 'user')
+                  ?.textBlocks.join('\n')
+                  .trim()
+              : undefined,
+            toolSurfaceProfile: runProfilePolicy.defaults.toolSurfaceProfile,
+            runProfile: resolved.runProfile,
+            permissionConfirmationMode:
+              this.configService.systemConfig.advancedRuntime.permissionConfirmationMode,
+            // 交互式会话:破坏性命令在 never-ask 下也强制确认(unattended=false)。
+            unattended: false,
+            agentSurfaceId: surfaceProfile.id,
+            surfaceProfile,
+            developerContext: toNullable(request.developerContext),
+            grantedPermissions: this.permissionPolicy.resolveGrantedPermissions(),
+            consumeTurnContextNote: this.buildConsumeTurnContextNote(
+              request.sessionId,
+              resolved.space
+            ),
+            awaitPendingBackgroundJobs: options.awaitPendingBackgroundJobs,
+            readBackgroundJobOutput: options.readBackgroundJobOutput,
+            waitBackgroundJobs: options.waitBackgroundJobs,
+            cancelBackgroundJob: options.cancelBackgroundJob,
+          },
+          events,
+        }
+
+        await embeddingChatProviderContext.runWithAnswerProvider(
+          effectiveChatConfig.provider,
+          async () => {
+            await this.soloExecutionService.run(executionParams)
+          }
+        )
+      })
+    } catch (error) {
+      const appError = AppError.from(error)
+      this.log.error('聊天执行失败', appError)
+
+      if (!hasStreamFailureEvent) {
+        events.emitRuntime(
+          ChatRuntimeEvents.error(appError.message, appError.code, appError.context)
+        )
+      }
+    }
+  }
+
+  public getWorkspaceCrewPresenceSnapshot(
+    sessionId: string
+  ): Nullable<Record<string, unknown>> {
+    return this.soloExecutionService.getWorkspaceCrewPresenceSnapshot(sessionId)
+  }
+
+  private runWithRequestWorkspaceRoot<T>(
+    request: ChatSendRequest,
+    action: () => T
+  ): T {
+    const workspaceRoot = request.workspaceRoot?.trim()
+    if (!workspaceRoot || !this.workspaceRootService) return action()
+
+    return this.workspaceRootService.runWithRootOverride(
+      request.sessionId,
+      workspaceRoot,
+      action
+    )
+  }
+
+  private recordExecutionHookEvent(
+    kind: Parameters<VelarHookRuntime['recordEvent']>[0]['kind'],
+    request: ChatSendRequest,
+    payload: Record<string, unknown>
+  ): void {
+    if (!this.velarHookRuntime) return
+
+    try {
+      this.velarHookRuntime.recordEvent({
+        kind,
+        source: 'velar',
+        sessionId: request.sessionId,
+        payload,
+      })
+    } catch (error) {
+      this.log.warn('Velar hook execution event recording failed', AppError.from(error))
+    }
+  }
+
+  private summarizeAgentEvent(event: AgentEvent): Record<string, unknown> {
+    const record = event as unknown as Record<string, unknown>
+    const summary: Record<string, unknown> = {
+      type: record.type,
+    }
+    for (const key of ['toolCallId', 'toolName', 'categoryId', 'id', 'code', 'kind']) {
+      if (isPresent(record[key])) summary[key] = record[key]
+    }
+    // runtime 事件的判别信息（done/error/phase/awaiting-*）在 payload.kind 里，提到顶层，
+    // 让 SSE 订阅方能识别「跑完 / 出错 / 换阶段 / 等用户」等节点，而不只看到笼统的 type=runtime。
+    if (record.type === 'runtime' && isPresent(record.payload) && typeof record.payload === 'object') {
+      const payload = record.payload as Record<string, unknown>
+      if (isPresent(payload.kind)) summary.runtimeKind = payload.kind
+      if (isPresent(payload.phase)) summary.phase = payload.phase
+      if (isString(payload.message)) summary.message = payload.message.truncate(200)
+    }
+    if (isString(record.text)) {
+      summary.textLength = record.text.length
+    }
+    if (isString(record.message)) {
+      summary.message = record.message.truncate(200)
+    }
+    return summary
+  }
+
+  private captureObservedToolEvidence(
+    request: ChatSendRequest,
+    event: AgentEvent,
+    calls: Map<string, { toolName: string; args: Record<string, unknown>; categoryId: string }>
+  ): void {
+    if (!this.memoryEvidenceBridge) return
+    if (event.type === 'tool-start') {
+      if (
+        event.categoryId &&
+        ['computer-control', 'workspace-inspect', 'workspace-edit', 'workspace-execute', 'code-intelligence'].includes(
+          event.categoryId
+        )
+      ) {
+        calls.set(event.toolCallId, {
+          toolName: event.toolName,
+          args: event.args,
+          categoryId: event.categoryId,
+        })
+      }
+      return
+    }
+    if (event.type !== 'tool-done') return
+
+    const call = calls.get(event.toolCallId)
+    calls.delete(event.toolCallId)
+    if (!call || event.error) return
+    const base = {
+      sessionId: request.sessionId,
+      toolCallId: event.toolCallId,
+      toolName: call.toolName,
+      args: call.args,
+      workspaceRoot: request.workspaceRoot,
+      occurredAt: Date.now(),
+      taskTitle: this.currentTaskTitle(request),
+      space: request.space,
+    }
+    if (call.categoryId === 'computer-control') {
+      this.memoryEvidenceBridge.captureComputerUseObservation(base)
+      return
+    }
+    this.memoryEvidenceBridge.captureWorkspaceToolObservation({
+      ...base,
+      categoryId: call.categoryId as
+        | 'workspace-inspect'
+        | 'workspace-edit'
+        | 'workspace-execute'
+        | 'code-intelligence',
+      taskTitle: base.taskTitle,
+    })
+  }
+
+  private captureExecutionStateEvidence(
+    request: ChatSendRequest,
+    payload: StreamStatePayload
+  ): void {
+    if (!this.memoryEvidenceBridge) return
+    if (
+      ![
+        'phase',
+        'turn-start',
+        'turn-end',
+        'done',
+        'aborted',
+        'error',
+        'awaiting-confirmation',
+        'awaiting-input',
+      ].includes(payload.kind)
+    ) return
+    const record = payload as unknown as Record<string, unknown>
+    const detail = trimmedStringOrEmpty(record.teamPhase) ||
+      (isFiniteNumber(record.turn) ? String(record.turn) : '')
+    const kind = detail ? `${payload.kind}:${detail}` : payload.kind
+    const message = [...request.messages].reverse().find((item) => item.role === 'user')
+    const executionId = trimmedStringOrEmpty(record.executionId)
+    this.memoryEvidenceBridge.captureExecutionObservation({
+      sessionId: request.sessionId,
+      sourceEventId: `${message?.messageId || `${request.sessionId}:run`}:${executionId || 'execution'}`,
+      kind,
+      taskTitle: this.currentTaskTitle(request),
+      workspaceRoot: request.workspaceRoot,
+      executionId,
+      occurredAt: Date.now(),
+      space: request.space,
+    })
+  }
+
+  private currentTaskTitle(request: ChatSendRequest): string {
+    const message = [...request.messages].reverse().find((item) => item.role === 'user')
+    const text = message?.textBlocks.filter(isNonBlankString).join(' ').replace(/\s+/g, ' ').trim() ?? ''
+    return text.length <= 80 ? text : `${text.slice(0, 79).trimEnd()}…`
+  }
+
+  private summarizeStatePayload(payload: StreamStatePayload): Record<string, unknown> {
+    const record = payload as unknown as Record<string, unknown>
+    return this.pickHookPayload(record, ['kind', 'phase', 'status', 'executionId', 'message'])
+  }
+
+  private summarizeDebugPayload(payload: StreamExecutionGraphPayload): Record<string, unknown> {
+    const record = payload as unknown as Record<string, unknown>
+    return this.pickHookPayload(record, [
+      'kind',
+      'executionId',
+      'currentTaskId',
+      'activeTaskId',
+      'taskCount',
+      'nodeCount',
+    ])
+  }
+
+  private pickHookPayload(
+    record: Record<string, unknown>,
+    keys: readonly string[]
+  ): Record<string, unknown> {
+    const summary: Record<string, unknown> = {}
+    for (const key of keys) {
+      if (isPresent(record[key])) {
+        summary[key] = isString(record[key]) ? record[key].truncate(200) : record[key]
+      }
+    }
+    return summary
+  }
+
+  public getWorkspaceCrewDebugSnapshot(
+    sessionId: string,
+    selectedScope: ChatWorkspaceCrewDebugScope
+  ): Nullable<Record<string, unknown>> {
+    return this.soloExecutionService.getWorkspaceCrewDebugSnapshot(sessionId, selectedScope)
+  }
+
+  public captureWorkspaceCrewBrowserPreview(
+    request: ChatWorkspaceCrewBrowserPreviewRequest
+  ): Promise<BrowserPagePreviewFrame> {
+    return this.soloExecutionService.captureWorkspaceCrewBrowserPreview(request)
+  }
+
+  public startWorkspaceCrewBrowserPreviewStream(
+    request: ChatWorkspaceCrewBrowserPreviewRequest,
+    onEvent: (event: BrowserPagePreviewStreamEvent) => void
+  ): Promise<() => Promise<void>> {
+    return this.soloExecutionService.startWorkspaceCrewBrowserPreviewStream(request, onEvent)
+  }
+
+  public cancelWorkspaceCrewInstance(
+    sessionId: string,
+    instanceId: string,
+    reason?: string
+  ): Array<Record<string, unknown>> {
+    return this.soloExecutionService.cancelWorkspaceCrewInstance(sessionId, instanceId, reason)
+  }
+
+  public retryWorkspaceCrewEnvelope(
+    sessionId: string,
+    envelopeId: string,
+    reason?: string
+  ): Promise<Record<string, unknown>> {
+    return this.soloExecutionService.retryWorkspaceCrewEnvelope(sessionId, envelopeId, reason)
+  }
+
+  public reconcileWorkspaceCrewSession(
+    sessionId: string,
+    reason?: string
+  ): Array<Record<string, unknown>> {
+    return this.soloExecutionService.reconcileWorkspaceCrewSession(sessionId, reason)
+  }
+
+  public clearWorkspaceCrewSession(
+    sessionId: string,
+    reason?: string
+  ): Array<Record<string, unknown>> {
+    return this.soloExecutionService.clearWorkspaceCrewSession(sessionId, reason)
+  }
+
+  public compactContextView(
+    request: ChatCompactContextRequest
+  ): Promise<ChatCompactContextResponse> {
+    return this.contextViewCompaction.compact(request)
+  }
+
+  public toModelMessages(messages: SerializedMessage[]): ModelMessage[] {
+    return this.messageHelper.toModelMessages(messages)
+  }
+
+  /**
+   * 环境回合上下文 mid-run 投递闭包：每个模型 turn 开头由 SoloLoop 调用。
+   * peek → 渲染 note → 提交 cursor；与 pre-send chips 共享 cursor，事件恰好一次。
+   */
+  private buildConsumeTurnContextNote(
+    sessionId: string,
+    space: WorkspaceSpaceKind
+  ): (() => Nullable<string>) | undefined {
+    const fanIn = this.turnContextFanIn
+    if (!fanIn) return undefined
+
+    return () => {
+      const snapshot = fanIn.peek(sessionId, space, { includeModelOnly: true })
+      if (snapshot.deltas.isEmpty && snapshot.overflowNotes.isEmpty) return null
+
+      // mid-run 只投 delta，不重发 anchors（anchors 重发是 pre-send 冻结的职责）。
+      const block = renderTurnContextBlock({
+        anchors: [],
+        overflowNotes: snapshot.overflowNotes,
+        deltas: snapshot.deltas,
+      })
+      if (!block) return null
+
+      fanIn.commit(sessionId, snapshot.observedThrough)
+      return `${TurnContextMidRunNoteLead}\n${block}`
+    }
+  }
+
+  private buildRequestModelMessages(
+    request: ChatSendRequest,
+    internalFollowUps: readonly ModelMessage[] = []
+  ): ModelMessage[] {
+    // pre-send 冻结已在 renderer 完成（环境块随消息进 textBlocks），这里不再做任何附加。
+    const requestMessages = request.messages
+    const contextView = request.modelContextView
+    if (!this.isUsableContextView(contextView, requestMessages))
+      return appendInternalFollowUps(
+        this.messageHelper.toModelMessages(requestMessages),
+        internalFollowUps
+      )
+
+    const contextViewMessages = this.normalizeContextViewMessages(contextView.messages)
+    if (!contextViewMessages) {
+      this.log.warn('忽略无效 context view：model messages 结构不合法', {
+        sessionId: request.sessionId,
+        viewId: contextView.viewId,
+      })
+      return appendInternalFollowUps(
+        this.messageHelper.toModelMessages(requestMessages),
+        internalFollowUps
+      )
+    }
+
+    const appendedMessages = this.messageHelper.toModelMessages(
+      requestMessages.slice(contextView.coveredMessageCount)
+    )
+    return appendInternalFollowUps(
+      [...contextViewMessages, ...appendedMessages],
+      internalFollowUps
+    )
+  }
+
+  private isUsableContextView(
+    contextView: LooseOptional<ChatSendContextView>,
+    messages: SerializedMessage[]
+  ): contextView is ChatSendContextView {
+    const hasValidShape =
+      !!contextView &&
+      isArray(contextView.messages) &&
+      !contextView.messages.isEmpty &&
+      Number.isInteger(contextView.coveredMessageCount) &&
+      contextView.coveredMessageCount >= 0 &&
+      contextView.coveredMessageCount <= messages.length
+    if (!hasValidShape) return false
+
+    if (contextView.coveredMessageCount === 0)
+      return (
+        !isPresent(contextView.sourceLastMessageId) &&
+        !isPresent(contextView.sourceLastMessageTimestamp)
+      )
+
+    const boundaryMessage = messages[contextView.coveredMessageCount - 1]
+    return (
+      isString(contextView.sourceLastMessageId) &&
+      isNumber(contextView.sourceLastMessageTimestamp) &&
+      boundaryMessage?.messageId === contextView.sourceLastMessageId &&
+      boundaryMessage?.timestamp === contextView.sourceLastMessageTimestamp
+    )
+  }
+
+  private normalizeContextViewMessages(messages: unknown[]): Nullable<ModelMessage[]> {
+    const normalized = messages.filter((message): message is ModelMessage =>
+      this.isContextViewModelMessage(message)
+    )
+    return normalized.length === messages.length ? normalized : null
+  }
+
+  private isContextViewModelMessage(message: unknown): message is ModelMessage {
+    if (!isObject(message)) return false
+    const record = message as Record<string, unknown>
+    const role = record.role
+    if (role !== 'system' && role !== 'user' && role !== 'assistant' && role !== 'tool')
+      return false
+
+    return this.isModelMessageContent(record.content)
+  }
+
+  private isModelMessageContent(content: unknown): boolean {
+    if (isString(content)) return true
+    if (!isArray(content) || content.isEmpty) return false
+
+    return content.every(
+      (part) => isObject(part) && isString((part as Record<string, unknown>).type)
+    )
+  }
+}
+
+function appendInternalFollowUps(
+  messages: ModelMessage[],
+  internalFollowUps: readonly ModelMessage[]
+): ModelMessage[] {
+  if (internalFollowUps.isEmpty) return messages
+
+  return [...messages, ...internalFollowUps]
+}
+
+export { ChatExecutionCoordinator }
+export type { ChatExecutionCoordinatorRunOptions }
+export type { ContextViewSemanticSummarizeFn } from './ContextViewCompactionService'

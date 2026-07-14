@@ -1,0 +1,149 @@
+# electron-builder 打包配置。
+# Desktop 只携带主体运行时代码；独立资源插件由 GitHub Release + Cloud 下载链路分发。
+appId: com.velaros.desktop
+productName: VelarOS
+copyright: Copyright © 2026 VelarOS
+
+# electron-vite 产物在 out/；主进程入口是 package.json 的 main。
+directories:
+  output: release
+  buildResources: build
+
+# normal 相比 maximum 几乎不增加安装包体积，但明显减少压缩耗时。
+compression: normal
+# 应用自带中英文文案；只保留实际使用的 Chromium locale，减少复制、签名与包体积。
+electronLanguages:
+  - en-US
+  - zh-CN
+
+# 两道产物门禁：打包后检查源码/map/ASAR 布局；签名后检查 Fuses、Developer ID 与公证票据。
+afterPack: ./scripts/build/releaseSecurity.mjs
+afterSign: ./scripts/build/releaseSecurity.mjs
+
+# Electron 二进制级加固。Fuses 在签名前写入，后续篡改会破坏操作系统代码签名。
+electronFuses:
+  runAsNode: false
+  enableCookieEncryption: true
+  enableNodeOptionsEnvironmentVariable: false
+  enableNodeCliInspectArguments: false
+  enableEmbeddedAsarIntegrityValidation: true
+  onlyLoadAppFromAsar: true
+  loadBrowserProcessSpecificV8Snapshot: true
+  # 当前 renderer 仍由 loadFile(file://) 加载；迁移到自定义 app:// 协议后才能安全关闭。
+  grantFileProtocolExtraPrivileges: true
+
+# 只把编译产物与 package.json 打进 asar；node_modules 的生产依赖由
+# electron-builder 依赖图自动纳入（已把 @lancedb/lancedb、gpt-tokenizer 提为直接依赖，
+# 否则作为被 bundle 的 workspace 包的传递依赖会被漏掉）。
+files:
+  - out/**
+  - package.json
+  # out/resources 和 .whisper-build 都是插件构建/缓存目录，绝不能随主体应用分发。
+  - '!out/resources/**'
+  - '!out/.whisper-build/**'
+  - '!**/*.map'
+  - '!**/*.ts'
+  - '!**/*.tsx'
+  - '!**/*.mts'
+  - '!**/*.cts'
+  - '!**/*.tsbuildinfo'
+  # codegraph 平台包不进主程序 node_modules：正式包只从用户已安装的资源插件目录解析，
+  # 避免把同一套二进制同时塞进 Desktop 与独立插件 Release。
+  - '!node_modules/@colbymchenry/**'
+  # pdfjs 内嵌的 @napi-rs/canvas(0.1.100,~25M skia)不打包：本项目只用 pdfjs 提取文本、
+  # 不做 Node 端页面渲染，这份 canvas 运行时永不加载；即便将来触发渲染，node 解析也会
+  # 冒泡到顶层已打包的 @napi-rs/canvas(1.0.0)。只保留顶层一份，避免重复维护。
+  - '!node_modules/pdfjs-dist/node_modules/@napi-rs/**'
+  # 纯前端库的「双份重复」瘦身：main/renderer 都被 vite 打包(out/main+out/renderer)，
+  # 这些库只在 renderer 用、已 tree-shake 进 out/renderer；但因在 dependencies 里，
+  # electron-builder 又把整包原始未 tree-shake 版塞进 asar/node_modules，运行时永不加载。
+  # 判据：这些包不在 out/main 的运行时 require/import 传递闭包内(已核对)。切勿排除
+  # @lancedb(动态拼平台包名 require)、pyright(子进程 spawn)等非静态加载的依赖。
+  - '!node_modules/mermaid/**'
+  - '!node_modules/@mermaid-js/**'
+  - '!node_modules/@phosphor-icons/**'
+  - '!node_modules/cytoscape/**'
+  - '!node_modules/cytoscape-fcose/**'
+  - '!node_modules/date-fns/**'
+  - '!node_modules/date-fns-jalali/**'
+  - '!node_modules/@shikijs/langs/**'
+  - '!node_modules/@shikijs/themes/**'
+  - '!node_modules/react-dom/**'
+  - '!node_modules/react-router/**'
+  - '!node_modules/react-day-picker/**'
+  - '!node_modules/katex/**'
+  - '!node_modules/d3/**'
+
+# 资源插件和 Desktop 主体完全分离：codegraph / markitdown / cloakbrowser /
+# computer-use / whisper 都不进入应用包。它们由独立插件构建上传到 GitHub Release，
+# Cloud 按 tag + asset id 取得下载响应，Desktop 再经鉴权接口按需安装到 userData。
+# 因此这里故意不配置 extraResources，避免插件更新导致主程序重新构建和发版。
+
+# 原生模块（含 .node）不能从 asar 内 dlopen/exec，必须解包到 app.asar.unpacked。
+# 关闭 smartUnpack，防止 electron-builder 因发现一个原生二进制就把整个依赖目录的
+# JS、构建脚本和源码一起解包；实际范围只由下面的 *.node 规则决定。
+asar:
+  smartUnpack: false
+asarUnpack:
+  # 只解包 dlopen 必需的原生二进制；JS loader 继续留在带完整性校验的 app.asar。
+  - '**/*.node'
+
+mac:
+  category: public.app-category.developer-tools
+  # Info.plist 用途说明。Computer Use（桌面控制）需要「屏幕录制」权限来截屏观察桌面、
+  # 需要「辅助功能」权限来合成鼠标/键盘输入。真正的授权仍由用户在「系统设置 → 隐私与安全性」
+  # 里完成（见 packages/computer-tools/src/Context.ts 的权限网关引导）；这里声明用途，
+  # 覆盖会读取该说明的系统弹窗/审查场景，并记录清楚这些权限归属于 Computer Use。
+  extendInfo:
+    NSMicrophoneUsageDescription: 'VelarOS 的语音输入功能需要访问麦克风，以便将你的语音转换为聊天输入文本。'
+    NSScreenCaptureUsageDescription: 'VelarOS 的 Computer Use（桌面控制）功能需要「屏幕录制」权限来截取屏幕画面，以便观察桌面并执行你请求的自动化操作。'
+    NSAppleEventsUsageDescription: 'VelarOS 的 Computer Use（桌面控制）功能需要控制其他应用来执行你请求的自动化操作。'
+  target:
+    - target: dmg
+      arch:
+        - arm64
+    - target: zip
+      arch:
+        - arm64
+  # Developer ID 直分发：本机钥匙串已安装该身份；CI 则通过 CSC_LINK/CSC_KEY_PASSWORD
+  # 导入同一证书。forceCodeSigning 防止凭据失效时静默产出未签名安装包。
+  # electron-builder 26 会自动限定 Developer ID Application 类型，identity 只写证书名称；
+  # afterSign 仍会核验最终 Authority、Team ID 与 hardened runtime。
+  identity: 'zhenglian zhang (BQLV66VD9C)'
+  forceCodeSigning: true
+  hardenedRuntime: true
+  entitlements: build/entitlements.mac.plist
+  entitlementsInherit: build/entitlements.mac.inherit.plist
+  # 凭据只从 APPLE_* 环境变量或 notarytool 钥匙串 profile 读取，绝不写入仓库。
+  notarize: true
+  gatekeeperAssess: false
+
+dmg:
+  title: ${productName}
+  # 简单拖拽安装布局。
+  contents:
+    - x: 130
+      y: 220
+    - x: 410
+      y: 220
+      type: link
+      path: /Applications
+
+win:
+  target:
+    - target: nsis
+      arch:
+        - x64
+  # 无代码签名证书：产物未签名，用户会看到 SmartScreen 提示，仍可运行。
+
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+
+linux:
+  target:
+    - target: AppImage
+      arch:
+        - x64
+  category: Development
