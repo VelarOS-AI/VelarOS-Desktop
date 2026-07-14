@@ -158,10 +158,22 @@ export class CloudAccountService {
       this.#onFeatureAccess(snapshot.features)
       return snapshot
     } catch (error) {
-      if (!this.#isOfflineFallbackError(error)) throw error
+      if (!this.#isOfflineFallbackError(error)) {
+        if (error instanceof AppError && error.code === 'SECURITY') this.#suspendCloudAccess()
+        throw error
+      }
       const cache = await this.#tokens.loadOfflineRuntime()
-      if (!cache) throw error
-      const snapshot = resolveOfflineAccountSnapshot(cache)
+      if (!cache) {
+        this.#suspendCloudAccess()
+        throw error
+      }
+      let snapshot: CloudAccountSnapshot
+      try {
+        snapshot = resolveOfflineAccountSnapshot(cache)
+      } catch (offlineError) {
+        this.#suspendCloudAccess()
+        throw offlineError
+      }
       this.#sessionAccess.setAuthenticated(true)
       this.#onFeatureAccess(snapshot.features)
       return snapshot
@@ -560,6 +572,11 @@ export class CloudAccountService {
       error instanceof AppError &&
       (error.code === 'NETWORK' || error.code === 'TIMEOUT' || error.code === 'UNAVAILABLE')
     )
+  }
+
+  #suspendCloudAccess(): void {
+    this.#sessionAccess.setAuthenticated(false)
+    this.#onFeatureAccess(null)
   }
 
   async #recordActiveUse(): Promise<void> {

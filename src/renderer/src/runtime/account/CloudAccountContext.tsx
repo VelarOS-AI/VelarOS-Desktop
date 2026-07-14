@@ -275,6 +275,8 @@ export function CloudAccountProvider({
           return
         }
         Log.tag('cloud-account').warn('Cloud account heartbeat failed', error)
+        setState({ status: 'local-only' })
+        return
       }
       scheduleNextCheck()
     }
