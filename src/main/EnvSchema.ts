@@ -13,7 +13,7 @@ import { cleanEnv, str } from 'envalid'
 
 const NodeEnvChoices = ['development', 'production', 'test'] as const
 type NodeEnvValue = (typeof NodeEnvChoices)[number]
-const DefaultVelarCloudUrl = 'https://velaros.cn/api'
+const DefaultVelarCloudUrl = 'https://8.152.209.233/api'
 
 /**
  * 启动期校验主进程环境变量配置。

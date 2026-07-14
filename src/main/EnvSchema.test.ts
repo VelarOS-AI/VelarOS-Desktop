@@ -8,10 +8,10 @@ void describe('main process environment', () => {
     const original = process.env.VELAROS_CLOUD_URL
     try {
       delete process.env.VELAROS_CLOUD_URL
-      assert.equal(env.VELAROS_CLOUD_URL, 'https://velaros.cn/api')
+      assert.equal(env.VELAROS_CLOUD_URL, 'https://8.152.209.233/api')
 
       process.env.VELAROS_CLOUD_URL = '   '
-      assert.equal(env.VELAROS_CLOUD_URL, 'https://velaros.cn/api')
+      assert.equal(env.VELAROS_CLOUD_URL, 'https://8.152.209.233/api')
 
       process.env.VELAROS_CLOUD_URL = '  http://127.0.0.1:4410  '
       assert.equal(env.VELAROS_CLOUD_URL, 'http://127.0.0.1:4410')
