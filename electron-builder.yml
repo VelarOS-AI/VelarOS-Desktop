@@ -80,7 +80,10 @@ files:
 # 因此这里故意不配置 extraResources，避免插件更新导致主程序重新构建和发版。
 
 # 原生模块（含 .node）不能从 asar 内 dlopen/exec，必须解包到 app.asar.unpacked。
-asar: true
+# 关闭 smartUnpack，防止 electron-builder 因发现一个原生二进制就把整个依赖目录的
+# JS、构建脚本和源码一起解包；实际范围只由下面的 *.node 规则决定。
+asar:
+  smartUnpack: false
 asarUnpack:
   # 只解包 dlopen 必需的原生二进制；JS loader 继续留在带完整性校验的 app.asar。
   - '**/*.node'

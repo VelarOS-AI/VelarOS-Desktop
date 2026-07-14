@@ -122,8 +122,10 @@ async function verifyProductionBuild(root = repoRoot) {
   }
 
   const builderConfig = await readFile(join(root, 'electron-builder.yml'), 'utf8')
+  if (!/^asar:\s*\n\s+smartUnpack:\s+false\s*$/mu.test(builderConfig)) {
+    throw new Error('electron-builder.yml 必须关闭 smartUnpack，并由 asarUnpack 精确控制解包范围')
+  }
   for (const requiredPolicy of [
-    'asar: true',
     'runAsNode: false',
     'enableNodeOptionsEnvironmentVariable: false',
     'enableNodeCliInspectArguments: false',
