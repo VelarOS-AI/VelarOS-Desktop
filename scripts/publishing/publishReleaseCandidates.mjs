@@ -267,18 +267,26 @@ async function buildSoftwarePlan({ installersDirectory, version, channel }) {
 
   const artifacts = []
   const platformRoleKeys = new Set()
+  const releaseFileNames = new Set()
   for (const path of files) {
     const { platform, arch } = inferInstallerPlatform(path, installersDirectory)
     const rule = softwareArtifactRule(path)
     const platformRoleKey = `${platform}-${arch}-${rule.artifactRole}-${rule.format}`
-    if (platformRoleKeys.has(platformRoleKey)) {
+    // electron-builder 会同时为 macOS ZIP 更新包和 DMG 安装包生成 blockmap。
+    // blockmap 以对应资产文件名区分；其他角色仍然必须保持平台内单例。
+    if (rule.format !== 'blockmap' && platformRoleKeys.has(platformRoleKey)) {
       throw new Error(`同一软件版本只能有一个 ${platformRoleKey} 资产`)
     }
     platformRoleKeys.add(platformRoleKey)
+    const fileName = versionedFileName(basename(path), version)
+    if (releaseFileNames.has(fileName)) {
+      throw new Error(`同一软件版本不能包含重名发布资产：${fileName}`)
+    }
+    releaseFileNames.add(fileName)
     artifacts.push(
       await createArtifact({
         path,
-        fileName: versionedFileName(basename(path), version),
+        fileName,
         platform,
         arch,
         kind: 'software',

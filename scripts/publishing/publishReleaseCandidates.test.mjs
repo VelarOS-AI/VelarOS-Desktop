@@ -119,7 +119,11 @@ describe('release candidate publisher', () => {
     )
     await writeFileWithParents(
       join(installers, 'velaros-installer-darwin-arm64', 'VelarOS-0.1.0-mac.zip.blockmap'),
-      'blockmap'
+      'zip-blockmap'
+    )
+    await writeFileWithParents(
+      join(installers, 'velaros-installer-darwin-arm64', 'VelarOS-0.1.0.dmg.blockmap'),
+      'dmg-blockmap'
     )
 
     const plan = await buildSoftwarePlan({
@@ -132,6 +136,7 @@ describe('release candidate publisher', () => {
       plan.artifacts.map(({ artifactRole, format }) => [artifactRole, format]).sort(),
       [
         ['installer', 'dmg'],
+        ['update-metadata', 'blockmap'],
         ['update-metadata', 'blockmap'],
         ['update-metadata', 'yml'],
         ['update-package', 'zip'],

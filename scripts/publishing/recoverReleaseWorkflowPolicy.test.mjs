@@ -15,14 +15,22 @@ test('release recovery is manual, self-hosted, pinned, and publish-only', async 
 
   assert.match(workflow, /^on:\n {2}workflow_dispatch:/mu)
   assert.doesNotMatch(workflow, /^ {2}(?:push|pull_request|schedule):/mu)
-  assert.match(workflow, /if: \$\{\{ inputs\.confirm_publish \}\}/u)
+  assert.match(
+    workflow,
+    /if: \$\{\{ inputs\.confirm_publish && github\.ref == 'refs\/heads\/main' \}\}/u
+  )
   assert.match(workflow, /(?:\n {6}- (?:self-hosted|macOS|ARM64|velaros-release)){4}/u)
   assert.match(workflow, /environment: release-candidates/u)
   assert.match(workflow, /timeout-minutes: 180/u)
   assert.match(workflow, /run-id: \$\{\{ inputs\.source_run_id \}\}/u)
   assert.match(workflow, /\.cache\/velaros-release-recovery\/\$SOURCE_RUN_ID/u)
-  assert.match(workflow, /if: steps\.recovery-cache\.outputs\.installers_hit != 'true'/u)
-  assert.match(workflow, /if: steps\.recovery-cache\.outputs\.plugins_hit != 'true'/u)
+  assert.match(workflow, /git merge-base --is-ancestor "\$SOURCE_COMMIT" HEAD/u)
+  assert.match(workflow, /name: velaros-plugins-darwin-arm64/u)
+  assert.match(workflow, /name: velaros-plugins-linux-x64/u)
+  assert.match(workflow, /name: velaros-plugins-win32-x64/u)
+  assert.match(workflow, /mergePluginManifests\.mjs/u)
+  assert.match(workflow, /if: steps\.recovery_cache\.outputs\.installers_hit != 'true'/u)
+  assert.match(workflow, /if: steps\.recovery_cache\.outputs\.plugins_hit != 'true'/u)
   assert.match(workflow, /--source-commit "\$SOURCE_COMMIT"/u)
   assert.doesNotMatch(workflow, /package:(?:mac|win|linux)|electron-builder|buildResourcePlugins/u)
   assert.doesNotMatch(workflow, /CSC_LINK|APPLE_APP_SPECIFIC_PASSWORD/u)
