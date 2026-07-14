@@ -72,19 +72,26 @@ jobs:
           SOURCE_RUN_ID: ${{ inputs.source_run_id }}
         run: |
           cache_root="$HOME/.cache/velaros-release-recovery/$SOURCE_RUN_ID"
-          if [[ -f "$cache_root/.complete" ]]; then
-            rm -rf release-candidates/installers release-candidates/plugins
-            mkdir -p release-candidates
+          mkdir -p release-candidates
+          if [[ -f "$cache_root/.installers-complete" ]]; then
+            rm -rf release-candidates/installers
             cp -R "$cache_root/installers" release-candidates/installers
-            cp -R "$cache_root/plugins" release-candidates/plugins
-            echo "hit=true" >> "$GITHUB_OUTPUT"
-            echo "Reused complete candidate cache for source run $SOURCE_RUN_ID."
+            echo "installers_hit=true" >> "$GITHUB_OUTPUT"
+            echo "Reused complete installer cache for source run $SOURCE_RUN_ID."
           else
-            echo "hit=false" >> "$GITHUB_OUTPUT"
+            echo "installers_hit=false" >> "$GITHUB_OUTPUT"
+          fi
+          if [[ -f "$cache_root/.plugins-complete" ]]; then
+            rm -rf release-candidates/plugins
+            cp -R "$cache_root/plugins" release-candidates/plugins
+            echo "plugins_hit=true" >> "$GITHUB_OUTPUT"
+            echo "Reused complete plugin cache for source run $SOURCE_RUN_ID."
+          else
+            echo "plugins_hit=false" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Download native installers from source run
-        if: steps.recovery-cache.outputs.hit != 'true'
+        if: steps.recovery-cache.outputs.installers_hit != 'true'
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           pattern: velaros-installer-*
@@ -93,7 +100,7 @@ jobs:
           github-token: ${{ github.token }}
 
       - name: Download merged plugins from source run
-        if: steps.recovery-cache.outputs.hit != 'true'
+        if: steps.recovery-cache.outputs.plugins_hit != 'true'
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: velaros-plugins-all-platforms
@@ -101,21 +108,35 @@ jobs:
           run-id: ${{ inputs.source_run_id }}
           github-token: ${{ github.token }}
 
-      - name: Cache complete candidates on this runner
-        if: steps.recovery-cache.outputs.hit != 'true'
+      - name: Cache complete installers on this runner
+        if: steps.recovery-cache.outputs.installers_hit != 'true'
         shell: bash
         env:
           SOURCE_RUN_ID: ${{ inputs.source_run_id }}
         run: |
           cache_root="$HOME/.cache/velaros-release-recovery/$SOURCE_RUN_ID"
-          cache_tmp="$cache_root.tmp-$GITHUB_RUN_ID"
+          cache_tmp="$cache_root/installers.tmp-$GITHUB_RUN_ID"
           rm -rf "$cache_tmp"
-          mkdir -p "$cache_tmp"
-          cp -R release-candidates/installers "$cache_tmp/installers"
-          cp -R release-candidates/plugins "$cache_tmp/plugins"
-          touch "$cache_tmp/.complete"
-          rm -rf "$cache_root"
-          mv "$cache_tmp" "$cache_root"
+          mkdir -p "$cache_root"
+          cp -R release-candidates/installers "$cache_tmp"
+          rm -rf "$cache_root/installers"
+          mv "$cache_tmp" "$cache_root/installers"
+          touch "$cache_root/.installers-complete"
+
+      - name: Cache complete plugins on this runner
+        if: steps.recovery-cache.outputs.plugins_hit != 'true'
+        shell: bash
+        env:
+          SOURCE_RUN_ID: ${{ inputs.source_run_id }}
+        run: |
+          cache_root="$HOME/.cache/velaros-release-recovery/$SOURCE_RUN_ID"
+          cache_tmp="$cache_root/plugins.tmp-$GITHUB_RUN_ID"
+          rm -rf "$cache_tmp"
+          mkdir -p "$cache_root"
+          cp -R release-candidates/plugins "$cache_tmp"
+          rm -rf "$cache_root/plugins"
+          mv "$cache_tmp" "$cache_root/plugins"
+          touch "$cache_root/.plugins-complete"
 
       - name: Publish immutable Desktop prerelease candidate
         shell: bash
