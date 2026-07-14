@@ -15,6 +15,11 @@ const CANDIDATE_MANIFEST_SCHEMA_VERSION = 1
 const CATALOG_SCHEMA_VERSION = 1
 const ALLOWED_CHANNELS = new Set(['stable', 'beta', 'canary'])
 const ALLOWED_KINDS = new Set(['all', 'software', 'plugins'])
+const ALLOWED_SOFTWARE_PLATFORM_KEYS = new Set([
+  'darwin-arm64',
+  'win32-x64',
+  'linux-x64',
+])
 const ALLOWED_SIGNATURE_STATUSES = new Set(['unsigned', 'signed', 'notarized', 'verified'])
 const SOFTWARE_INSTALLER_EXTENSIONS = new Map([
   ['.dmg', { platform: 'darwin', artifactRole: 'installer', format: 'dmg' }],
@@ -37,6 +42,8 @@ function parseArguments(argv) {
     attestationsPath: '',
     channel: 'stable',
     kind: 'all',
+    platformKey: '',
+    pluginId: '',
     dryRun: false,
   }
 
@@ -82,6 +89,12 @@ function parseArguments(argv) {
       case '--kind':
         options.kind = value
         break
+      case '--platform':
+        options.platformKey = value
+        break
+      case '--plugin-id':
+        options.pluginId = value
+        break
       default:
         throw new Error(`未知参数：${argument}`)
     }
@@ -92,6 +105,18 @@ function parseArguments(argv) {
   }
   if (!ALLOWED_KINDS.has(options.kind)) {
     throw new Error(`--kind 只支持 ${[...ALLOWED_KINDS].join(' / ')}`)
+  }
+  if (options.platformKey && !ALLOWED_SOFTWARE_PLATFORM_KEYS.has(options.platformKey)) {
+    throw new Error(`--platform 只支持 ${[...ALLOWED_SOFTWARE_PLATFORM_KEYS].join(' / ')}`)
+  }
+  if (options.platformKey && options.kind !== 'software') {
+    throw new Error('--platform 只能与 --kind software 一起使用')
+  }
+  if (options.pluginId && options.kind !== 'plugins') {
+    throw new Error('--plugin-id 只能与 --kind plugins 一起使用')
+  }
+  if (options.pluginId && !/^[a-z0-9][a-z0-9_-]*$/u.test(options.pluginId)) {
+    throw new Error('--plugin-id 格式无效')
   }
   if (options.repository && !/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/u.test(options.repository)) {
     throw new Error('目标仓库必须使用 owner/repository 格式')
@@ -116,6 +141,8 @@ VelarOS 私有 Release 候选上传器
   --attestations PATH      签名/公证验证步骤生成的 JSON；默认所有可执行产物为 unsigned
   --channel CHANNEL        stable / beta / canary，默认 stable
   --kind KIND              all / software / plugins，默认 all
+  --platform PLATFORM      仅发布一个软件平台：darwin-arm64 / win32-x64 / linux-x64
+  --plugin-id PLUGIN       仅发布一个插件
   --source-commit SHA      源提交（CI 默认 GITHUB_SHA）
   --source-repository REPO 源代码仓库（CI 默认 GITHUB_REPOSITORY）
 `)
@@ -249,7 +276,7 @@ async function createArtifact({
   }
 }
 
-async function buildSoftwarePlan({ installersDirectory, version, channel }) {
+async function buildSoftwarePlan({ installersDirectory, version, channel, platformKey = '' }) {
   if (!(await pathExists(installersDirectory))) {
     throw new Error(`软件安装包目录不存在：${installersDirectory}`)
   }
@@ -270,6 +297,7 @@ async function buildSoftwarePlan({ installersDirectory, version, channel }) {
   const releaseFileNames = new Set()
   for (const path of files) {
     const { platform, arch } = inferInstallerPlatform(path, installersDirectory)
+    if (platformKey && `${platform}-${arch}` !== platformKey) continue
     const rule = softwareArtifactRule(path)
     const platformRoleKey = `${platform}-${arch}-${rule.artifactRole}-${rule.format}`
     // electron-builder 会同时为 macOS ZIP 更新包和 DMG 安装包生成 blockmap。
@@ -296,6 +324,13 @@ async function buildSoftwarePlan({ installersDirectory, version, channel }) {
       })
     )
   }
+  if (artifacts.length === 0) {
+    throw new Error(
+      platformKey
+        ? `没有找到 ${platformKey} 软件发布资产：${installersDirectory}`
+        : `没有找到软件发布资产：${installersDirectory}`
+    )
+  }
 
   return {
     kind: 'software',
@@ -303,11 +338,16 @@ async function buildSoftwarePlan({ installersDirectory, version, channel }) {
     channel,
     tag: `desktop-v${version}`,
     title: `VelarOS Desktop v${version} candidate`,
+    ...(platformKey ? { platformKey } : {}),
     artifacts: artifacts.sort((left, right) => left.fileName.localeCompare(right.fileName)),
   }
 }
 
-async function buildPluginPlans({ pluginsDirectory, channel }) {
+async function buildPluginPlans({
+  pluginsDirectory,
+  channel,
+  pluginId: requestedPluginId = '',
+}) {
   const manifestPath = join(pluginsDirectory, 'manifest.json')
   if (!(await pathExists(manifestPath))) throw new Error(`插件 manifest 不存在：${manifestPath}`)
   const manifest = JSON.parse(await readFile(manifestPath, 'utf8'))
@@ -319,6 +359,7 @@ async function buildPluginPlans({ pluginsDirectory, channel }) {
   for (const [pluginId, entry] of Object.entries(manifest.plugins).sort(([left], [right]) =>
     left.localeCompare(right)
   )) {
+    if (requestedPluginId && pluginId !== requestedPluginId) continue
     if (!/^[a-z0-9][a-z0-9_-]*$/u.test(pluginId)) throw new Error(`插件 id 无效：${pluginId}`)
     const version = validateVersion(entry?.version, `插件 ${pluginId}`)
     const artifacts = []
@@ -363,7 +404,13 @@ async function buildPluginPlans({ pluginsDirectory, channel }) {
       artifacts,
     })
   }
-  if (plans.length === 0) throw new Error(`插件 manifest 为空：${manifestPath}`)
+  if (plans.length === 0) {
+    throw new Error(
+      requestedPluginId
+        ? `插件 manifest 不包含 ${requestedPluginId}：${manifestPath}`
+        : `插件 manifest 为空：${manifestPath}`
+    )
+  }
   return plans
 }
 
@@ -445,14 +492,29 @@ function applyAttestations(plans, attestations) {
 
 function candidateManifestFileName(plan) {
   return plan.kind === 'software'
-    ? `candidate-desktop-v${plan.version}-${plan.channel}.json`
+    ? `candidate-desktop-v${plan.version}${plan.platformKey ? `-${plan.platformKey}` : ''}-${plan.channel}.json`
     : `candidate-plugin-${plan.pluginId}-v${plan.version}-${plan.channel}.json`
 }
 
 function allowedCandidateManifestFileNames(plan) {
+  if (plan.kind === 'software') {
+    return new Set(
+      [...ALLOWED_CHANNELS].flatMap((channel) => [
+        candidateManifestFileName({ ...plan, platformKey: '', channel }),
+        ...[...ALLOWED_SOFTWARE_PLATFORM_KEYS].map((platformKey) =>
+          candidateManifestFileName({ ...plan, platformKey, channel })
+        ),
+      ])
+    )
+  }
   return new Set(
     [...ALLOWED_CHANNELS].map((channel) => candidateManifestFileName({ ...plan, channel }))
   )
+}
+
+function isAllowedIndependentSoftwareAsset(plan, fileName) {
+  if (plan.kind !== 'software' || !fileName.includes(plan.version)) return false
+  return [...SOFTWARE_INSTALLER_EXTENSIONS.keys()].some((extension) => fileName.endsWith(extension))
 }
 
 async function writeCandidateManifest(plan, directory) {
@@ -653,7 +715,10 @@ async function publishPlan({
   const expectedNames = new Set(expectedArtifacts.map((artifact) => artifact.fileName))
   const allowedChannelManifests = allowedCandidateManifestFileNames(plan)
   const unexpected = remoteAssets.filter(
-    (asset) => !expectedNames.has(asset.name) && !allowedChannelManifests.has(asset.name)
+    (asset) =>
+      !expectedNames.has(asset.name) &&
+      !allowedChannelManifests.has(asset.name) &&
+      !isAllowedIndependentSoftwareAsset(plan, asset.name)
   )
   if (unexpected.length > 0) {
     throw new Error(
@@ -897,6 +962,7 @@ async function run(options) {
         installersDirectory: options.installersDirectory,
         version: desktopVersion,
         channel: options.channel,
+        platformKey: options.platformKey,
       })
     )
   }
@@ -905,6 +971,7 @@ async function run(options) {
       ...(await buildPluginPlans({
         pluginsDirectory: options.pluginsDirectory,
         channel: options.channel,
+        pluginId: options.pluginId,
       }))
     )
   }

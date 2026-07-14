@@ -65,9 +65,48 @@ test('workflow outputs only missing plugin ids', () => {
     }),
     {
       software_needed: 'false',
+      software_platform_keys: '',
+      software_matrix: '{"include":[]}',
       plugins_needed: 'true',
       plugin_ids: 'whisper',
+      plugin_matrix:
+        '{"include":[{"plugin_id":"whisper","platform_key":"darwin-arm64","runner":"macos-14"},{"plugin_id":"whisper","platform_key":"win32-x64","runner":"windows-latest"},{"plugin_id":"whisper","platform_key":"linux-x64","runner":"ubuntu-latest"}]}',
+      plugin_publish_matrix: '{"include":[{"plugin_id":"whisper"}]}',
       all_existing: 'false',
     }
   )
+})
+
+test('workflow outputs only missing Desktop platform builds', () => {
+  const outputs = githubOutputs({
+    software: {
+      needed: true,
+      platforms: [
+        {
+          platform_key: 'darwin-arm64',
+          runner: 'macos-14',
+          package_command: 'package:mac',
+          needed: false,
+        },
+        {
+          platform_key: 'linux-x64',
+          runner: 'ubuntu-latest',
+          package_command: 'package:linux',
+          needed: true,
+        },
+      ],
+    },
+    plugins: [],
+  })
+  assert.equal(outputs.software_platform_keys, 'linux-x64')
+  assert.deepEqual(JSON.parse(outputs.software_matrix), {
+    include: [
+      {
+        platform_key: 'linux-x64',
+        runner: 'ubuntu-latest',
+        package_command: 'package:linux',
+        needed: true,
+      },
+    ],
+  })
 })

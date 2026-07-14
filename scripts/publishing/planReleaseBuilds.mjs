@@ -9,6 +9,11 @@ import { getResourcePluginCatalog } from '../build/resourcePluginCatalog.mjs'
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const API_VERSION = '2022-11-28'
 const repositoryPattern = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/u
+const SoftwarePlatforms = [
+  { platform_key: 'darwin-arm64', runner: 'macos-14', package_command: 'package:mac' },
+  { platform_key: 'win32-x64', runner: 'windows-latest', package_command: 'package:win' },
+  { platform_key: 'linux-x64', runner: 'ubuntu-latest', package_command: 'package:linux' },
+]
 
 function parseArguments(argv) {
   const options = {
@@ -109,15 +114,19 @@ async function createBuildPlan({ dryRun, probe }) {
   if (!dryRun) await probe.assertPrivateRepository()
 
   const softwareTag = `desktop-v${desktopVersion}`
-  const softwareComplete = dryRun
-    ? false
-    : await probe.hasCompleteCandidate(
-        softwareTag,
-        new RegExp(
-          `^candidate-desktop-v${escapeRegExp(desktopVersion)}-(?:stable|beta|canary)\\.json$`,
-          'u'
+  const softwarePlatforms = []
+  for (const platform of SoftwarePlatforms) {
+    const complete = dryRun
+      ? false
+      : await probe.hasCompleteCandidate(
+          softwareTag,
+          new RegExp(
+            `^candidate-desktop-v${escapeRegExp(desktopVersion)}-(?:${escapeRegExp(platform.platform_key)}-)?(?:stable|beta|canary)\\.json$`,
+            'u'
+          )
         )
-      )
+    softwarePlatforms.push({ ...platform, needed: !complete })
+  }
 
   const pluginPlans = []
   for (const plugin of plugins) {
@@ -137,7 +146,12 @@ async function createBuildPlan({ dryRun, probe }) {
   return {
     schemaVersion: 1,
     mode: dryRun ? 'build-validation' : 'remote-version-check',
-    software: { version: desktopVersion, tag: softwareTag, needed: !softwareComplete },
+    software: {
+      version: desktopVersion,
+      tag: softwareTag,
+      needed: softwarePlatforms.some(({ needed }) => needed),
+      platforms: softwarePlatforms,
+    },
     plugins: pluginPlans,
   }
 }
@@ -148,10 +162,22 @@ function escapeRegExp(value) {
 
 function githubOutputs(plan) {
   const pluginIds = plan.plugins.filter(({ needed }) => needed).map(({ id }) => id)
+  const softwarePlatforms = (plan.software.platforms ?? SoftwarePlatforms).filter(
+    ({ needed = plan.software.needed }) => needed
+  )
+  const pluginBuildMatrix = pluginIds.flatMap((plugin_id) =>
+    SoftwarePlatforms.map(({ platform_key, runner }) => ({ plugin_id, platform_key, runner }))
+  )
   return {
     software_needed: String(plan.software.needed),
+    software_platform_keys: softwarePlatforms.map(({ platform_key }) => platform_key).join(' '),
+    software_matrix: JSON.stringify({ include: softwarePlatforms }),
     plugins_needed: String(pluginIds.length > 0),
     plugin_ids: pluginIds.join(' '),
+    plugin_matrix: JSON.stringify({ include: pluginBuildMatrix }),
+    plugin_publish_matrix: JSON.stringify({
+      include: pluginIds.map((plugin_id) => ({ plugin_id })),
+    }),
     all_existing: String(!plan.software.needed && pluginIds.length === 0),
   }
 }

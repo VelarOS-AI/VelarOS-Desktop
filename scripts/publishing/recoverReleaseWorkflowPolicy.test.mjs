@@ -28,6 +28,8 @@ test('release recovery is manual, self-hosted, pinned, and publish-only', async 
   assert.match(workflow, /name: velaros-plugins-darwin-arm64/u)
   assert.match(workflow, /name: velaros-plugins-linux-x64/u)
   assert.match(workflow, /name: velaros-plugins-win32-x64/u)
+  assert.match(workflow, /pattern: velaros-plugin-candidate-\*/u)
+  assert.match(workflow, /layout=\$\{independent \? 'independent' : 'legacy'\}/u)
   assert.match(workflow, /mergePluginManifests\.mjs/u)
   assert.match(workflow, /if: steps\.recovery_cache\.outputs\.installers_hit != 'true'/u)
   assert.match(workflow, /if: steps\.recovery_cache\.outputs\.plugins_hit != 'true'/u)

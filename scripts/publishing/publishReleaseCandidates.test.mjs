@@ -161,6 +161,61 @@ describe('release candidate publisher', () => {
     )
   })
 
+  test('publishes software platforms independently under one version tag', async () => {
+    const root = await temporaryRoot()
+    const installers = join(root, 'installers')
+    const manifests = join(root, 'manifests')
+    await writeFileWithParents(
+      join(installers, 'velaros-installer-darwin-arm64', 'VelarOS-5.0.0.dmg'),
+      'mac'
+    )
+    await writeFileWithParents(
+      join(installers, 'velaros-installer-win32-x64', 'VelarOS Setup 5.0.0.exe'),
+      'windows'
+    )
+    const client = new FakeGitHubClient()
+    const macPlan = await buildSoftwarePlan({
+      installersDirectory: installers,
+      version: '5.0.0',
+      channel: 'canary',
+      platformKey: 'darwin-arm64',
+    })
+    const windowsPlan = await buildSoftwarePlan({
+      installersDirectory: installers,
+      version: '5.0.0',
+      channel: 'canary',
+      platformKey: 'win32-x64',
+    })
+
+    await publishPlan({
+      plan: macPlan,
+      client,
+      manifestDirectory: manifests,
+      dryRun: false,
+      sourceRepository: '',
+      sourceCommit: 'abc1234',
+    })
+    await publishPlan({
+      plan: windowsPlan,
+      client,
+      manifestDirectory: manifests,
+      dryRun: false,
+      sourceRepository: '',
+      sourceCommit: 'abc1234',
+    })
+
+    assert.ok(
+      client.assets.some(
+        (asset) => asset.name === 'candidate-desktop-v5.0.0-darwin-arm64-canary.json'
+      )
+    )
+    assert.ok(
+      client.assets.some(
+        (asset) => asset.name === 'candidate-desktop-v5.0.0-win32-x64-canary.json'
+      )
+    )
+  })
+
   test('keeps every plugin version independent and verifies its manifest hash', async () => {
     const root = await temporaryRoot()
     await writePluginCatalog(root)
@@ -455,6 +510,18 @@ describe('release candidate publisher', () => {
     assert.throws(
       () => parseArguments(['--repository', 'owner/repo?token=leak']),
       /owner\/repository/u
+    )
+    assert.equal(
+      parseArguments(['--kind', 'software', '--platform', 'darwin-arm64']).platformKey,
+      'darwin-arm64'
+    )
+    assert.equal(
+      parseArguments(['--kind', 'plugins', '--plugin-id', 'whisper']).pluginId,
+      'whisper'
+    )
+    assert.throws(
+      () => parseArguments(['--kind', 'plugins', '--platform', 'darwin-arm64']),
+      /--platform 只能/u
     )
     assert.equal(validateSourceCommit('abcdef0'), 'abcdef0')
     assert.throws(() => validateSourceCommit('abc123'), /7–64 位十六进制/u)

@@ -34,6 +34,11 @@ test('release workflow pins actions and exposes release credentials only to owne
     workflow,
     /plugins_needed: \$\{\{ steps\.release-plan\.outputs\.plugins_needed \}\}/u
   )
+  assert.match(
+    workflow,
+    /software_matrix: \$\{\{ steps\.release-plan\.outputs\.software_matrix \}\}/u
+  )
+  assert.match(workflow, /plugin_matrix: \$\{\{ steps\.release-plan\.outputs\.plugin_matrix \}\}/u)
   assert.match(workflow, /if: \$\{\{ needs\.release-gate\.outputs\.software_needed == 'true' \}\}/u)
   assert.match(workflow, /if: \$\{\{ needs\.release-gate\.outputs\.plugins_needed == 'true' \}\}/u)
 
@@ -86,7 +91,11 @@ test('release workflow pins actions and exposes release credentials only to owne
   )
   assert.match(
     packagePlugins,
-    /buildResourcePlugins\.mjs \$\{\{ needs\.release-gate\.outputs\.plugin_ids \}\}/u
+    /buildResourcePlugins\.mjs \$\{\{ matrix\.plugin_id \}\}/u
+  )
+  assert.match(
+    packagePlugins,
+    /name: velaros-plugin-platform-\$\{\{ matrix\.plugin_id \}\}-\$\{\{ matrix\.platform_key \}\}/u
   )
   assert.match(packagePlugins, /actions\/setup-python@[a-f0-9]{40} # v6/u)
   assert.match(packagePlugins, /python-version: '3\.13'/u)
@@ -95,8 +104,10 @@ test('release workflow pins actions and exposes release credentials only to owne
 
   const publishJob = workflow.slice(workflow.indexOf('  publish-candidates:'))
   assert.match(publishJob, /\n {4}environment: release-candidates\n/u)
-  assert.match(publishJob, /name: Upload immutable Desktop prerelease candidate/u)
-  assert.match(publishJob, /name: Upload immutable plugin prerelease candidates/u)
+  assert.match(publishJob, /name: Upload immutable Desktop platform candidates independently/u)
+  assert.match(publishJob, /name: Upload immutable plugin candidates independently/u)
+  assert.match(publishJob, /--platform "\$platform_key"/u)
+  assert.match(publishJob, /--plugin-id "\$plugin_id"/u)
   assert.equal((publishJob.match(/secrets\.VELAROS_RELEASE_REPO_TOKEN/gu) ?? []).length, 2)
   assert.equal((publishJob.match(/Real uploads require confirm_upload=true/gu) ?? []).length, 2)
   const catalogUploadStart = publishJob.indexOf(

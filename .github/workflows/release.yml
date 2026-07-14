@@ -36,8 +36,12 @@ jobs:
     environment: release-candidates
     outputs:
       software_needed: ${{ steps.release-plan.outputs.software_needed }}
+      software_platform_keys: ${{ steps.release-plan.outputs.software_platform_keys }}
+      software_matrix: ${{ steps.release-plan.outputs.software_matrix }}
       plugins_needed: ${{ steps.release-plan.outputs.plugins_needed }}
       plugin_ids: ${{ steps.release-plan.outputs.plugin_ids }}
+      plugin_matrix: ${{ steps.release-plan.outputs.plugin_matrix }}
+      plugin_publish_matrix: ${{ steps.release-plan.outputs.plugin_publish_matrix }}
       all_existing: ${{ steps.release-plan.outputs.all_existing }}
     steps:
       - name: Require explicit upload confirmation
@@ -107,17 +111,7 @@ jobs:
     if: ${{ needs.release-gate.outputs.software_needed == 'true' }}
     strategy:
       fail-fast: false
-      matrix:
-        include:
-          - platform_key: darwin-arm64
-            runner: macos-14
-            package_command: package:mac
-          - platform_key: win32-x64
-            runner: windows-latest
-            package_command: package:win
-          - platform_key: linux-x64
-            runner: ubuntu-latest
-            package_command: package:linux
+      matrix: ${{ fromJSON(needs.release-gate.outputs.software_matrix) }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 120
     environment: release-candidates
@@ -162,14 +156,7 @@ jobs:
     if: ${{ needs.release-gate.outputs.plugins_needed == 'true' }}
     strategy:
       fail-fast: false
-      matrix:
-        include:
-          - platform_key: darwin-arm64
-            runner: macos-14
-          - platform_key: win32-x64
-            runner: windows-latest
-          - platform_key: linux-x64
-            runner: ubuntu-latest
+      matrix: ${{ fromJSON(needs.release-gate.outputs.plugin_matrix) }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 120
     steps:
@@ -193,44 +180,49 @@ jobs:
           # setup-python 已把选定版本注册为 python；显式传入，避免 Windows 的 py
           # 启动器绕过 3.13 并选到 hosted runner 自带的 3.14。
           VELAROS_MARKITDOWN_PYTHON: python
-        run: node scripts/build/buildResourcePlugins.mjs ${{ needs.release-gate.outputs.plugin_ids }}
+        run: node scripts/build/buildResourcePlugins.mjs ${{ matrix.plugin_id }}
 
-      - name: Archive only missing current-platform resource plugins
-        run: node scripts/build/packagePluginArtifacts.mjs ${{ needs.release-gate.outputs.plugin_ids }}
+      - name: Archive one current-platform resource plugin
+        run: node scripts/build/packagePluginArtifacts.mjs ${{ matrix.plugin_id }}
 
-      - name: Upload platform plugin artifacts
+      - name: Upload independent platform plugin artifact
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: velaros-plugins-${{ matrix.platform_key }}
+          name: velaros-plugin-platform-${{ matrix.plugin_id }}-${{ matrix.platform_key }}
           if-no-files-found: error
           retention-days: 1
-          path: dist-plugins/**
+          path: |
+            dist-plugins/${{ matrix.plugin_id }}-${{ matrix.platform_key }}-*.tar.gz
+            dist-plugins/manifest.json
 
   merge-plugin-manifests:
     needs:
       - release-gate
       - package-plugins
     if: ${{ needs.release-gate.outputs.plugins_needed == 'true' && needs.package-plugins.result == 'success' }}
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.release-gate.outputs.plugin_publish_matrix) }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
 
-      - name: Download platform plugin artifacts
+      - name: Download one plugin's platform artifacts
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
-          pattern: velaros-plugins-*
-          path: dist-plugins-platforms
+          pattern: velaros-plugin-platform-${{ matrix.plugin_id }}-*
+          path: dist-plugin-platforms
 
-      - name: Merge and verify platform manifests
-        run: node scripts/build/mergePluginManifests.mjs dist-plugins-platforms dist-plugins
+      - name: Merge and verify one plugin's platform manifests
+        run: node scripts/build/mergePluginManifests.mjs dist-plugin-platforms dist-plugin
 
-      - name: Upload merged plugin catalog
+      - name: Upload independent multi-platform plugin candidate
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: velaros-plugins-all-platforms
+          name: velaros-plugin-candidate-${{ matrix.plugin_id }}
           if-no-files-found: error
           retention-days: 1
-          path: dist-plugins/**
+          path: dist-plugin/**
 
   publish-candidates:
     needs:
@@ -257,14 +249,21 @@ jobs:
           pattern: velaros-installer-*
           path: release-candidates/installers
 
-      - name: Download merged plugin catalog
+      - name: Download independent plugin candidates
         if: ${{ needs.release-gate.outputs.plugins_needed == 'true' }}
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
-          name: velaros-plugins-all-platforms
-          path: release-candidates/plugins
+          pattern: velaros-plugin-candidate-*
+          path: release-candidates/plugin-candidates
 
-      - name: Upload immutable Desktop prerelease candidate
+      - name: Merge independently stored plugin candidates for publishing
+        if: ${{ needs.release-gate.outputs.plugins_needed == 'true' }}
+        run: >-
+          node scripts/build/mergePluginManifests.mjs
+          release-candidates/plugin-candidates
+          release-candidates/plugins
+
+      - name: Upload immutable Desktop platform candidates independently
         if: ${{ needs.release-gate.outputs.software_needed == 'true' }}
         shell: bash
         env:
@@ -277,23 +276,27 @@ jobs:
           RELEASE_CHANNEL: ${{ inputs.channel || 'stable' }}
           RELEASE_DRY_RUN: ${{ inputs.dry_run || 'false' }}
           RELEASE_CONFIRM_UPLOAD: ${{ inputs.confirm_upload || 'false' }}
+          SOFTWARE_PLATFORM_KEYS: ${{ needs.release-gate.outputs.software_platform_keys }}
         run: |
           if [[ "$RELEASE_DRY_RUN" != "true" && "$RELEASE_CONFIRM_UPLOAD" != "true" ]]; then
             echo "::error::Real uploads require confirm_upload=true."
             exit 1
           fi
-          args=(
-            --kind software
-            --installers-dir release-candidates/installers
-            --catalog dist-release/candidate-catalog-software.json
-            --channel "$RELEASE_CHANNEL"
-          )
-          if [[ "$RELEASE_DRY_RUN" == "true" ]]; then
-            args+=(--dry-run)
-          fi
-          node scripts/publishing/publishReleaseCandidates.mjs "${args[@]}"
+          for platform_key in $SOFTWARE_PLATFORM_KEYS; do
+            args=(
+              --kind software
+              --platform "$platform_key"
+              --installers-dir release-candidates/installers
+              --catalog "dist-release/candidate-catalog-software-$platform_key.json"
+              --channel "$RELEASE_CHANNEL"
+            )
+            if [[ "$RELEASE_DRY_RUN" == "true" ]]; then
+              args+=(--dry-run)
+            fi
+            node scripts/publishing/publishReleaseCandidates.mjs "${args[@]}"
+          done
 
-      - name: Upload immutable plugin prerelease candidates
+      - name: Upload immutable plugin candidates independently
         if: ${{ needs.release-gate.outputs.plugins_needed == 'true' }}
         shell: bash
         env:
@@ -306,21 +309,25 @@ jobs:
           RELEASE_CHANNEL: ${{ inputs.channel || 'stable' }}
           RELEASE_DRY_RUN: ${{ inputs.dry_run || 'false' }}
           RELEASE_CONFIRM_UPLOAD: ${{ inputs.confirm_upload || 'false' }}
+          PLUGIN_IDS: ${{ needs.release-gate.outputs.plugin_ids }}
         run: |
           if [[ "$RELEASE_DRY_RUN" != "true" && "$RELEASE_CONFIRM_UPLOAD" != "true" ]]; then
             echo "::error::Real uploads require confirm_upload=true."
             exit 1
           fi
-          args=(
-            --kind plugins
-            --plugins-dir release-candidates/plugins
-            --catalog dist-release/candidate-catalog-plugins.json
-            --channel "$RELEASE_CHANNEL"
-          )
-          if [[ "$RELEASE_DRY_RUN" == "true" ]]; then
-            args+=(--dry-run)
-          fi
-          node scripts/publishing/publishReleaseCandidates.mjs "${args[@]}"
+          for plugin_id in $PLUGIN_IDS; do
+            args=(
+              --kind plugins
+              --plugin-id "$plugin_id"
+              --plugins-dir release-candidates/plugins
+              --catalog "dist-release/candidate-catalog-plugin-$plugin_id.json"
+              --channel "$RELEASE_CHANNEL"
+            )
+            if [[ "$RELEASE_DRY_RUN" == "true" ]]; then
+              args+=(--dry-run)
+            fi
+            node scripts/publishing/publishReleaseCandidates.mjs "${args[@]}"
+          done
 
       - name: Preserve candidate catalog for admin import
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
