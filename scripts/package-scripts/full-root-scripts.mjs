@@ -55,7 +55,7 @@ const FULL_ROOT_SCRIPT_COMMANDS = new Map([
   ],
   [
     'release:1.0',
-    'node scripts/package-scripts/run.mjs check:component-library && node scripts/package-scripts/run.mjs check:schemas && bun run typecheck && npm --workspace @velaros/workspace run preflight:1.0 && bun --conditions=source packages/arch-guard/src/bin.ts run --changed --no-baseline && git diff --check',
+    'node scripts/package-scripts/run.mjs check:component-library && bun run typecheck && npm --workspace @velaros/workspace run preflight:1.0 && node scripts/package-scripts/run.mjs check:schemas && bun --conditions=source packages/arch-guard/src/bin.ts run --changed --no-baseline && git diff --check',
   ],
   ['check:component-library', 'node scripts/package-scripts/run.mjs component-library:verify'],
   ['arch-guard:velaros-plugin-build', 'bun run --cwd packages/arch-guard-velaros build'],

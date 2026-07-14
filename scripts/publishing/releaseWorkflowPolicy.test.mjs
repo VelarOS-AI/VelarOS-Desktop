@@ -5,6 +5,8 @@ import { dirname, resolve } from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 
+import { getFullRootScriptCommand } from '../package-scripts/full-root-scripts.mjs'
+
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 
 test('release workflow pins actions and exposes release credentials only to owned release steps', async () => {
@@ -50,6 +52,12 @@ test('release workflow pins actions and exposes release credentials only to owne
   assert.match(packageScripts, /package:mac[\s\S]+release:1\.0[\s\S]+electron-vite build/u)
   assert.doesNotMatch(packageScripts, /package:mac[\s\S]+bun run build/u)
   assert.match(packageScripts, /release:1\.0[\s\S]+check:component-library[\s\S]+check:schemas/u)
+  const releaseGateCommand = getFullRootScriptCommand('release:1.0')
+  assert.ok(releaseGateCommand)
+  assert.ok(
+    releaseGateCommand.indexOf('preflight:1.0') < releaseGateCommand.indexOf('check:schemas'),
+    'workspace preflight must build @velaros/core before schema checks import browser tools'
+  )
 
   const packagePlugins = workflow.slice(
     workflow.indexOf('  package-plugins:'),
