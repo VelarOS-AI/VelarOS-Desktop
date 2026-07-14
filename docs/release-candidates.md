@@ -43,7 +43,7 @@ bun run release:one-click --channel canary
 
 真实发布会先查询私有 GitHub Release。三个 Desktop 平台分别检查自己的 `candidate-desktop-v<version>-<platform>-<channel>.json` 完成标记；已经完整上传的平台会跳过，缺失或中断的平台单独进入对应的原生矩阵。每个插件也单独生成候选 Artifact 和完成标记，因此某个平台或插件失败时可以只重试该发布单元，不会要求重打已经成功的本体或其他插件。
 
-三个 Desktop 本体可以独立上传和保留，但相同版本、通道与 tag 的平台会在 Cloud 后台聚合成一个版本组。上传不会自动改变官网；管理员显式启用该版本组后，官网只展示这个版本组里已经完整登记的平台下载入口。
+三个 Desktop 本体可以独立上传、保留和发布。Cloud 后台为 macOS、Windows、Linux 分别维护 current 槽位，管理员可以为每个平台选择不同版本；切换或回滚一个平台不会下架另外两个平台。上传本身不会自动改变官网。
 
 Actions 中间构建产物只保留 1 天；最终二进制以私有 GitHub Release 为准。Cloud 导入清单和构建计划保留 7 天。
 
