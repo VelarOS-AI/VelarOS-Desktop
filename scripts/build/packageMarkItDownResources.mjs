@@ -50,7 +50,9 @@ async function resolvePythonCommand() {
   const configured = process.env.VELAROS_MARKITDOWN_PYTHON?.trim()
   if (configured) return configured
 
-  const candidates = process.platform === 'win32' ? ['py', 'python'] : ['python3', 'python']
+  // setup-python 会把所选版本注册为 python。Windows 的 py 启动器可能忽略 PATH，
+  // 转而选择 hosted runner 更新的系统版本，因此只能作为最后回退。
+  const candidates = process.platform === 'win32' ? ['python', 'py'] : ['python3', 'python']
   for (const candidate of candidates) {
     try {
       await run(candidate, ['--version'], { stdio: 'ignore' })

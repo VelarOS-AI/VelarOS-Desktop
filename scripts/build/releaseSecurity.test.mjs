@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, test } from 'node:test'
 
-import { assertSafeFileTree } from './releaseSecurity.mjs'
+import { assertSafeFileTree, assertSafeUnpackedTree } from './releaseSecurity.mjs'
 
 const cleanupRoots = []
 
@@ -48,4 +48,20 @@ test('does not confuse compiler sourceMappingURL templates with bundle metadata'
     'main/index.js': 'const compilerTemplate=`//# sourceMappingURL=${url}`;export{compilerTemplate};',
   })
   await assert.doesNotReject(assertSafeFileTree(root, 'fixture'))
+})
+
+test('accepts native binaries and package metadata in app.asar.unpacked', async () => {
+  const root = await fixture({
+    'node_modules/native-addon/package.json': '{"name":"native-addon"}',
+    'node_modules/native-addon/addon.node': 'native-binary-placeholder',
+  })
+  await assert.doesNotReject(assertSafeUnpackedTree(root))
+})
+
+test('rejects executable code and source maps in app.asar.unpacked', async () => {
+  const codeRoot = await fixture({ 'node_modules/native-addon/index.js': 'module.exports={}' })
+  await assert.rejects(assertSafeUnpackedTree(codeRoot), /不得解包代码/u)
+
+  const sourceRoot = await fixture({ 'node_modules/native-addon/index.js.map': '{}' })
+  await assert.rejects(assertSafeUnpackedTree(sourceRoot), /源码或 source map/u)
 })

@@ -69,6 +69,7 @@ test('release workflow pins actions and exposes release credentials only to owne
   )
   assert.match(packagePlugins, /actions\/setup-python@[a-f0-9]{40} # v6/u)
   assert.match(packagePlugins, /python-version: '3\.13'/u)
+  assert.match(packagePlugins, /VELAROS_MARKITDOWN_PYTHON: python/u)
   assert.doesNotMatch(packagePlugins, /\$\{\{\s*(?:secrets|vars)\./u)
 
   const publishJob = workflow.slice(workflow.indexOf('  publish-candidates:'))

@@ -76,6 +76,20 @@ async function assertSafeFileTree(root, label, options = {}) {
   return files
 }
 
+async function assertSafeUnpackedTree(root) {
+  const files = await collectFiles(root)
+  for (const path of files) {
+    const relativePath = relative(root, path)
+    failIfForbiddenSource(relativePath, 'app.asar.unpacked')
+    // electron-builder 的原生模块 smart-unpack 会连同 package.json 等非可执行数据
+    // 一起解包；这些数据允许保留，但任何 JS 代码仍必须留在受完整性校验的 ASAR 中。
+    if (/\.(?:[cm]?js)$/iu.test(relativePath)) {
+      throw new Error(`app.asar.unpacked 只能保留原生二进制/数据，不得解包代码：${path}`)
+    }
+  }
+  return files
+}
+
 async function verifyProductionBuild(root = repoRoot) {
   const requiredRoots = [
     join(root, 'out', 'main'),
@@ -206,13 +220,7 @@ async function afterPack(context) {
 
   const unpackedRoot = `${archivePath}.unpacked`
   if (await pathExists(unpackedRoot)) {
-    const unpackedFiles = await collectFiles(unpackedRoot)
-    for (const path of unpackedFiles) {
-      const extension = path.toLowerCase()
-      if (forbiddenSourceExtension.test(extension) || /\.(?:[cm]?js|json)$/u.test(extension)) {
-        throw new Error(`app.asar.unpacked 只能保留原生二进制/数据，不得解包代码：${path}`)
-      }
-    }
+    await assertSafeUnpackedTree(unpackedRoot)
   }
 
   await assertSafeFileTree(resourcesDirectory, '应用 resources', {
@@ -283,4 +291,4 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
   })
 }
 
-export { afterPack, afterSign, assertSafeFileTree, verifyProductionBuild }
+export { afterPack, afterSign, assertSafeFileTree, assertSafeUnpackedTree, verifyProductionBuild }

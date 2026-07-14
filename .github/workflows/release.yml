@@ -189,6 +189,10 @@ jobs:
 
       - name: Build only missing current-platform resource plugins
         # 直接调用脚本，避免 Windows cmd 把通用脚本运行器的 POSIX 单引号当成参数内容。
+        env:
+          # setup-python 已把选定版本注册为 python；显式传入，避免 Windows 的 py
+          # 启动器绕过 3.13 并选到 hosted runner 自带的 3.14。
+          VELAROS_MARKITDOWN_PYTHON: python
         run: node scripts/build/buildResourcePlugins.mjs ${{ needs.release-gate.outputs.plugin_ids }}
 
       - name: Archive only missing current-platform resource plugins
