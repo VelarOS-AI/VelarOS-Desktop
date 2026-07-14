@@ -246,7 +246,7 @@ jobs:
           mv "$cache_tmp" "$cache_root/plugins"
           touch "$cache_root/.plugins-complete"
 
-      - name: Publish immutable Desktop prerelease candidate
+      - name: Publish immutable Desktop platform candidates independently
         shell: bash
         env:
           VELAROS_RELEASE_REPOSITORY: ${{ vars.VELAROS_RELEASE_REPOSITORY }}
@@ -258,14 +258,17 @@ jobs:
           RELEASE_CHANNEL: ${{ inputs.channel }}
           SOURCE_COMMIT: ${{ inputs.source_commit }}
         run: |
-          node scripts/publishing/publishReleaseCandidates.mjs \
-            --kind software \
-            --installers-dir release-candidates/installers \
-            --catalog dist-release/candidate-catalog-software.json \
-            --channel "$RELEASE_CHANNEL" \
-            --source-commit "$SOURCE_COMMIT"
+          for platform_key in darwin-arm64 win32-x64 linux-x64; do
+            node scripts/publishing/publishReleaseCandidates.mjs \
+              --kind software \
+              --platform "$platform_key" \
+              --installers-dir release-candidates/installers \
+              --catalog "dist-release/candidate-catalog-software-$platform_key.json" \
+              --channel "$RELEASE_CHANNEL" \
+              --source-commit "$SOURCE_COMMIT"
+          done
 
-      - name: Publish immutable plugin prerelease candidates
+      - name: Publish immutable plugin candidates independently
         shell: bash
         env:
           VELAROS_RELEASE_REPOSITORY: ${{ vars.VELAROS_RELEASE_REPOSITORY }}
@@ -277,9 +280,16 @@ jobs:
           RELEASE_CHANNEL: ${{ inputs.channel }}
           SOURCE_COMMIT: ${{ inputs.source_commit }}
         run: |
-          node scripts/publishing/publishReleaseCandidates.mjs \
-            --kind plugins \
-            --plugins-dir release-candidates/plugins \
-            --catalog dist-release/candidate-catalog-plugins.json \
-            --channel "$RELEASE_CHANNEL" \
-            --source-commit "$SOURCE_COMMIT"
+          plugin_ids="$(
+            node -e \
+              "const m=require('./release-candidates/plugins/manifest.json'); console.log(Object.keys(m.plugins).sort().join(' '))"
+          )"
+          for plugin_id in $plugin_ids; do
+            node scripts/publishing/publishReleaseCandidates.mjs \
+              --kind plugins \
+              --plugin-id "$plugin_id" \
+              --plugins-dir release-candidates/plugins \
+              --catalog "dist-release/candidate-catalog-plugin-$plugin_id.json" \
+              --channel "$RELEASE_CHANNEL" \
+              --source-commit "$SOURCE_COMMIT"
+          done

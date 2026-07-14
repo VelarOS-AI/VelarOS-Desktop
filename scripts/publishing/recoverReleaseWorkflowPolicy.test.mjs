@@ -34,6 +34,8 @@ test('release recovery is manual, self-hosted, pinned, and publish-only', async 
   assert.match(workflow, /if: steps\.recovery_cache\.outputs\.installers_hit != 'true'/u)
   assert.match(workflow, /if: steps\.recovery_cache\.outputs\.plugins_hit != 'true'/u)
   assert.match(workflow, /--source-commit "\$SOURCE_COMMIT"/u)
+  assert.match(workflow, /--platform "\$platform_key"/u)
+  assert.match(workflow, /--plugin-id "\$plugin_id"/u)
   assert.doesNotMatch(workflow, /package:(?:mac|win|linux)|electron-builder|buildResourcePlugins/u)
   assert.doesNotMatch(workflow, /CSC_LINK|APPLE_APP_SPECIFIC_PASSWORD/u)
 
