@@ -51,6 +51,13 @@ test('release workflow pins actions and exposes release credentials only to owne
   )
   assert.match(packageScripts, /package:mac[\s\S]+release:1\.0[\s\S]+electron-vite build/u)
   assert.doesNotMatch(packageScripts, /package:mac[\s\S]+bun run build/u)
+  for (const commandName of ['package:mac', 'package:win', 'package:linux', 'package:dir']) {
+    assert.match(
+      getFullRootScriptCommand(commandName) ?? '',
+      /electron-builder [^\n]+ --publish never/u,
+      `${commandName} must never let electron-builder publish implicitly in CI`
+    )
+  }
   assert.match(packageScripts, /release:1\.0[\s\S]+check:component-library[\s\S]+check:schemas/u)
   const releaseGateCommand = getFullRootScriptCommand('release:1.0')
   assert.ok(releaseGateCommand)
@@ -58,6 +65,12 @@ test('release workflow pins actions and exposes release credentials only to owne
     releaseGateCommand.indexOf('preflight:1.0') < releaseGateCommand.indexOf('check:schemas'),
     'workspace preflight must build @velaros/core before schema checks import browser tools'
   )
+  const workspacePreflight = await readFile(
+    resolve(repoRoot, 'scripts/workspace/preflight-1-0.mjs'),
+    'utf8'
+  )
+  assert.match(workspacePreflight, /process\.platform === 'win32' \? 'npm\.cmd' : 'npm'/u)
+  assert.match(workspacePreflight, /result\.error/u)
 
   const packagePlugins = workflow.slice(
     workflow.indexOf('  package-plugins:'),
