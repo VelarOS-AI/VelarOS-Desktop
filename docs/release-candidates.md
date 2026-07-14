@@ -1,6 +1,6 @@
 # 私有 Release 候选链路
 
-这条链路把 Desktop 主程序和资源插件作为两条独立产物线构建，并分别上传到专用的私有 GitHub 仓库。GitHub 中的产物是 `prerelease` 候选；只有 Cloud 管理后台把某个候选设为当前版本后，官网或应用内市场才会展示和下载它。
+这条链路把 macOS、Windows、Linux 三个 Desktop 本体和每个资源插件都作为独立发布单元构建，并分别上传到专用的私有 GitHub 仓库。GitHub 中的产物是 `prerelease` 候选；只有 Cloud 管理后台把某个候选版本组设为当前版本后，官网或应用内市场才会展示和下载它。
 
 ## 一次性准备
 
@@ -41,7 +41,9 @@ bun run release:one-click --channel canary
 
 工作流只支持手动 `workflow_dispatch`，推送分支或 tag 都不会自动发布。
 
-真实发布会先查询私有 GitHub Release。某个版本只要已经存在最后上传的 `candidate-*.json` 完成标记，就不会再次构建或上传；只有版本缺失、或上一次中断而没有完成标记时才会进入对应的原生矩阵。Desktop 和插件矩阵互不依赖，插件版本变化不会触发 Desktop 重打。
+真实发布会先查询私有 GitHub Release。三个 Desktop 平台分别检查自己的 `candidate-desktop-v<version>-<platform>-<channel>.json` 完成标记；已经完整上传的平台会跳过，缺失或中断的平台单独进入对应的原生矩阵。每个插件也单独生成候选 Artifact 和完成标记，因此某个平台或插件失败时可以只重试该发布单元，不会要求重打已经成功的本体或其他插件。
+
+三个 Desktop 本体可以独立上传和保留，但相同版本、通道与 tag 的平台会在 Cloud 后台聚合成一个版本组。上传不会自动改变官网；管理员显式启用该版本组后，官网只展示这个版本组里已经完整登记的平台下载入口。
 
 Actions 中间构建产物只保留 1 天；最终二进制以私有 GitHub Release 为准。Cloud 导入清单和构建计划保留 7 天。
 
@@ -62,7 +64,7 @@ bun run release:candidates --dry-run \
 - 每个插件版本来自 `scripts/build/resourcePluginCatalog.mjs` 的发布版本源（CodeGraph 跟随依赖包版本），tag 为 `plugin-<id>-v<version>`。插件彼此独立；只提升一个插件版本时，其他插件会在构建前被跳过。
 - Release 已有同名、同大小、同 SHA-256 的资产时跳过上传。
 - 同一个版本下只要文件大小或 SHA-256 改变，脚本就失败并要求提升版本号；不会删除或覆盖远端资产。
-- 每个 Release 最后上传一份带 channel 的确定性 `candidate-*-<channel>.json`。同一版本可以先进入 canary、再进入 stable；不同 channel 的 manifest 互不覆盖。最后上传可让中途失败的 Release 在重跑时补齐，而不会把不完整候选误认为完整。
+- Desktop Release 为每个平台最后上传一份带 channel 的确定性 `candidate-desktop-v<version>-<platform>-<channel>.json`；每个插件 Release 也保留自己的完成 manifest。同一版本可以先进入 canary、再进入 stable；不同 channel 和不同发布单元的 manifest 互不覆盖。最后上传可让中途失败的单元在重跑时补齐，而不会把其他平台或插件误判为完整。
 
 主程序构建不再生成或携带 codegraph、markitdown、cloakbrowser、computer-use、whisper。插件由 `plugins:build [ids...]` 独立构建，再由 `plugins:archive [ids...]` 归档，因此插件更新不再扩大安装包或触发 Desktop 重新签名、公证。
 
@@ -78,7 +80,7 @@ bun run release:candidates --dry-run \
 
 ## Cloud 管理后台导入
 
-成功上传后会生成 `dist-release/candidate-catalog.json`，Actions 也会保存同名 artifact。它的主体是：
+成功上传后会按发布单元生成 `dist-release/candidate-catalog-software-<platform>.json` 或 `dist-release/candidate-catalog-plugin-<plugin-id>.json`，Actions 会统一保存这些 catalog artifact。它们的主体是：
 
 ```json
 {
