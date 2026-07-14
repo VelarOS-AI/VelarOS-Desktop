@@ -1,0 +1,120 @@
+name: Recover Release Candidate Publishing
+
+# 仅用于原生构建已全部成功、最终 publisher 因 hosted runner 计费等外部原因未启动时，
+# 在一次性自托管 runner 上复用原 run 产物。它不重新构建，也不改变管理员发布门禁。
+on:
+  workflow_dispatch:
+    inputs:
+      source_run_id:
+        description: Completed source workflow run id containing release artifacts
+        type: string
+        required: true
+      source_commit:
+        description: Original source commit recorded in the candidate catalog
+        type: string
+        required: true
+      channel:
+        description: Candidate channel (activation still requires Cloud admin)
+        type: choice
+        options:
+          - stable
+          - beta
+          - canary
+        default: canary
+      confirm_publish:
+        description: Explicitly confirm publishing existing artifacts
+        type: boolean
+        default: false
+
+permissions:
+  actions: read
+  contents: read
+
+concurrency:
+  group: release-recovery-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  publish-existing-candidates:
+    if: ${{ inputs.confirm_publish }}
+    runs-on:
+      - self-hosted
+      - macOS
+      - ARM64
+      - velaros-release
+    timeout-minutes: 60
+    environment: release-candidates
+    steps:
+      - name: Validate recovery target
+        shell: bash
+        env:
+          SOURCE_RUN_ID: ${{ inputs.source_run_id }}
+          SOURCE_COMMIT: ${{ inputs.source_commit }}
+        run: |
+          if [[ ! "$SOURCE_RUN_ID" =~ ^[0-9]+$ ]]; then
+            echo "::error::source_run_id must be numeric."
+            exit 1
+          fi
+          if [[ ! "$SOURCE_COMMIT" =~ ^[a-fA-F0-9]{40}$ ]]; then
+            echo "::error::source_commit must be a full Git SHA."
+            exit 1
+          fi
+
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+        with:
+          ref: ${{ inputs.source_commit }}
+          fetch-depth: 1
+
+      - name: Download native installers from source run
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          pattern: velaros-installer-*
+          path: release-candidates/installers
+          run-id: ${{ inputs.source_run_id }}
+          github-token: ${{ github.token }}
+
+      - name: Download merged plugins from source run
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: velaros-plugins-all-platforms
+          path: release-candidates/plugins
+          run-id: ${{ inputs.source_run_id }}
+          github-token: ${{ github.token }}
+
+      - name: Publish immutable Desktop prerelease candidate
+        shell: bash
+        env:
+          VELAROS_RELEASE_REPOSITORY: ${{ vars.VELAROS_RELEASE_REPOSITORY }}
+          VELAROS_RELEASE_REPO_TOKEN: ${{ secrets.VELAROS_RELEASE_REPO_TOKEN }}
+          VELAROS_RELEASE_CATALOG_URL: ${{ vars.VELAROS_RELEASE_CATALOG_URL }}
+          VELAROS_RELEASE_INGEST_TOKEN: ${{ secrets.VELAROS_RELEASE_INGEST_TOKEN }}
+          VELAROS_RELEASE_ATTESTATION_PRIVATE_KEY: ${{ secrets.VELAROS_RELEASE_ATTESTATION_PRIVATE_KEY }}
+          VELAROS_RELEASE_ATTESTATION_KEY_ID: ${{ vars.VELAROS_RELEASE_ATTESTATION_KEY_ID }}
+          RELEASE_CHANNEL: ${{ inputs.channel }}
+          SOURCE_COMMIT: ${{ inputs.source_commit }}
+        run: |
+          node scripts/publishing/publishReleaseCandidates.mjs \
+            --kind software \
+            --installers-dir release-candidates/installers \
+            --catalog dist-release/candidate-catalog-software.json \
+            --channel "$RELEASE_CHANNEL" \
+            --source-commit "$SOURCE_COMMIT"
+
+      - name: Publish immutable plugin prerelease candidates
+        shell: bash
+        env:
+          VELAROS_RELEASE_REPOSITORY: ${{ vars.VELAROS_RELEASE_REPOSITORY }}
+          VELAROS_RELEASE_REPO_TOKEN: ${{ secrets.VELAROS_RELEASE_REPO_TOKEN }}
+          VELAROS_RELEASE_CATALOG_URL: ${{ vars.VELAROS_RELEASE_CATALOG_URL }}
+          VELAROS_RELEASE_INGEST_TOKEN: ${{ secrets.VELAROS_RELEASE_INGEST_TOKEN }}
+          VELAROS_RELEASE_ATTESTATION_PRIVATE_KEY: ${{ secrets.VELAROS_RELEASE_ATTESTATION_PRIVATE_KEY }}
+          VELAROS_RELEASE_ATTESTATION_KEY_ID: ${{ vars.VELAROS_RELEASE_ATTESTATION_KEY_ID }}
+          RELEASE_CHANNEL: ${{ inputs.channel }}
+          SOURCE_COMMIT: ${{ inputs.source_commit }}
+        run: |
+          node scripts/publishing/publishReleaseCandidates.mjs \
+            --kind plugins \
+            --plugins-dir release-candidates/plugins \
+            --catalog dist-release/candidate-catalog-plugins.json \
+            --channel "$RELEASE_CHANNEL" \
+            --source-commit "$SOURCE_COMMIT"
