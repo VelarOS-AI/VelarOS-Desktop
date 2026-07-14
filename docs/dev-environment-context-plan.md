@@ -144,7 +144,7 @@ interface InferenceEvidence {
 
 对应新增迁移：
 
-- 后续新增时使用下一个连续 migration 版本，例如 `src/main/storage/migrations/Migration003DevEnvironment.ts`
+- 后续新增时使用下一个连续 migration 版本，当前 v1 基线后的下一个文件应为 `src/main/storage/migrations/Migration002DevEnvironment.ts`
 
 ### 三、为什么先不把所有原始采样都落库
 

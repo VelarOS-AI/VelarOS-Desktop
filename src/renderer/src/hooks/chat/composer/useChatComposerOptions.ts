@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useCallback, useMemo } from 'react'
 
 import type { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import type {
@@ -13,10 +13,12 @@ import type { ChatInputExecutionControl } from '@components/chat/composer/ChatIn
 import type { ChatInputSkillOption } from '@components/chat/composer/chatInputTypes'
 import {
   buildAvailableProviderModelOptions,
+  parseVelarManagedTierOptionValue,
   resolveEffectiveProviderModelSelection,
+  toVelarManagedTierOptionValue,
 } from '@utils/model/modelOptions.utils'
 import { useI18n } from '@/i18n'
-import { useCloudManagedModelConfig } from '@/runtime/account/CloudAccountContext'
+import { useCloudAccount, useCloudManagedModelConfig } from '@/runtime/account/CloudAccountContext'
 
 interface UseChatComposerOptionsInput {
   config: ChatConfig
@@ -81,6 +83,7 @@ export function useChatComposerOptions({
   workspaceSpace,
 }: UseChatComposerOptionsInput): UseChatComposerOptionsReturn {
   const { t } = useI18n()
+  const { updateManagedModelTier } = useCloudAccount()
   const managedModel = useCloudManagedModelConfig()
   const { availableSkillOptions, enabledSkillIds } = useMemo(
     () => buildUserSelectableSkillOptions(skills, workspaceSpace),
@@ -109,26 +112,44 @@ export function useChatComposerOptions({
     [config, providerRuntimeConfigs, selectedModel, selectedProvider]
   )
   const execution: ChatInputExecutionControl = {}
+  const visibleModel =
+    effectiveSelection.provider === 'velar' && managedModel
+      ? toVelarManagedTierOptionValue(managedModel.routePolicy.selectedTier)
+      : effectiveSelection.model
+  const handleModelSelectionChange = useCallback(
+    (provider: ChatProviderId, model: string): void => {
+      const tier = provider === 'velar' ? parseVelarManagedTierOptionValue(model) : undefined
+      if (tier && managedModel) {
+        onModelSelectionChange(provider, managedModel.defaultModel)
+        void updateManagedModelTier(tier).catch((error) => {
+          Log.tag('cloud-account').warn('Failed to update the managed model tier', error)
+        })
+        return
+      }
+      onModelSelectionChange(provider, model)
+    },
+    [managedModel, onModelSelectionChange, updateManagedModelTier]
+  )
   const modelSelector = useMemo((): ChatComposerModelSelectorControl | undefined => {
     if (providerModelOptions.isEmpty) return undefined
 
     return {
       label: t('chat.selectModel'),
       provider: effectiveSelection.provider,
-      model: effectiveSelection.model,
+      model: visibleModel,
       providers: providerModelOptions,
       disabled: isStreaming || isModelSaving || isAwaitingInteraction,
-      onChange: onModelSelectionChange,
+      onChange: handleModelSelectionChange,
     }
   }, [
-    effectiveSelection.model,
     effectiveSelection.provider,
+    handleModelSelectionChange,
     isAwaitingInteraction,
     isModelSaving,
     isStreaming,
-    onModelSelectionChange,
     providerModelOptions,
     t,
+    visibleModel,
   ])
 
   return {

@@ -20,25 +20,18 @@ export function useChatSupportedModelsGateEffect(params: {
     const supportedModels = new Set(
       getVisibleProviderModels(chatProvider, getModelProviderManifest(chatProvider).modelSuggestions)
     )
-    const enabledVelarModels = new Set(
-      managedModel?.models
-        .filter((model) => model.enabled !== false && model.task !== 'embedding')
-        .map((model) => model.id) ?? []
-    )
-    const fallbackVelarModel = enabledVelarModels.values().next().value as string | undefined
-
     setChatState((prev) => {
       let didChange = false
       const sessions = prev.sessions.map((session) => {
         const provider = session.selectedProvider ?? chatProvider
         if (provider === 'velar' && managedModel) {
           const selectedModel = session.selectedModel || (chatProvider === 'velar' ? chatModel : '')
-          if (managedModel.enabled && enabledVelarModels.has(selectedModel)) return session
+          if (selectedModel === managedModel.defaultModel) return session
 
           didChange = true
           return {
             ...session,
-            selectedModel: fallbackVelarModel ?? '',
+            selectedModel: managedModel.defaultModel,
             contextView: null,
             contextViewStore: {
               ...session.contextViewStore,

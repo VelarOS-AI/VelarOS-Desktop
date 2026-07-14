@@ -48,6 +48,10 @@ import {
 import { extractIdentifierAtPosition } from '../../codeIntelligence/codegraph/symbolExtraction'
 import { codeIntelligenceService } from '../../codeIntelligence/Runtime'
 
+import {
+  clearWorkbenchProjectEslintCache,
+  getWorkbenchJavaScriptLintDiagnostics,
+} from './JavaScriptLinting'
 import type {
   WorkbenchLanguageServiceProjectFileRequest,
   WorkbenchLanguageServiceProjectRequest,
@@ -125,12 +129,16 @@ class WorkbenchLanguageServices {
     const projectRoot = await this.pathResolver.resolveProjectRoot(request.projectRoot)
     const absolutePath = this.resolveAbsoluteProjectPath(projectRoot, request.path)
     synchronizeTypeScriptProjectFile(projectRoot, absolutePath, request.content)
-    if (basename(absolutePath) === 'package.json') clearWorkbenchProjectPrettierCache(projectRoot)
+    if (basename(absolutePath) === 'package.json') {
+      clearWorkbenchProjectEslintCache(projectRoot)
+      clearWorkbenchProjectPrettierCache(projectRoot)
+    }
   }
 
   public async invalidateProject(request: WorkbenchLanguageServiceProjectRequest): Promise<void> {
     const projectRoot = await this.pathResolver.resolveProjectRoot(request.projectRoot)
     clearTypeScriptProjectCache(projectRoot)
+    clearWorkbenchProjectEslintCache(projectRoot)
     clearWorkbenchProjectPrettierCache(projectRoot)
   }
 
@@ -250,15 +258,24 @@ class WorkbenchLanguageServices {
       ...snapshot.service.getSemanticDiagnostics(snapshot.requestAbsolutePath),
       ...snapshot.service.getSuggestionDiagnostics(snapshot.requestAbsolutePath),
     ]
+    const eslintDiagnostics = await getWorkbenchJavaScriptLintDiagnostics({
+      projectRoot: snapshot.projectRoot,
+      absolutePath: snapshot.requestAbsolutePath,
+      relativePath: snapshot.requestPath,
+      content: snapshot.files.get(snapshot.requestAbsolutePath) ?? '',
+    })
 
     return {
       projectRoot: snapshot.projectRoot,
       path: snapshot.requestPath,
-      diagnostics: diagnostics
-        .map((diagnostic) => this.diagnosticFromTypeScript(snapshot, diagnostic))
-        .filter((diagnostic): diagnostic is WorkbenchLanguageServiceDiagnostic =>
-          isPresent(diagnostic)
-        ),
+      diagnostics: [
+        ...diagnostics
+          .map((diagnostic) => this.diagnosticFromTypeScript(snapshot, diagnostic))
+          .filter((diagnostic): diagnostic is WorkbenchLanguageServiceDiagnostic =>
+            isPresent(diagnostic)
+          ),
+        ...eslintDiagnostics,
+      ],
     }
   }
 

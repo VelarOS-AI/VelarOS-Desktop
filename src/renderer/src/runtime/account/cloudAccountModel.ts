@@ -90,10 +90,25 @@ export interface ManagedModelConfig {
   readonly protocol: 'openai-chat-completions'
   readonly endpointPath: '/v1/model'
   readonly defaultModel: 'velar/auto'
+  readonly routePolicy: {
+    readonly selectedTier: ManagedModelTier
+    readonly tiers: ReadonlyArray<{
+      readonly tier: ManagedModelTier
+      readonly displayName: string
+      readonly status: 'available' | 'disabled' | 'not-configured'
+      readonly billing: 'monthly-request-quota' | 'velar-credits'
+      readonly quota?: {
+        readonly periodKey: string
+        readonly used: number
+        readonly limit: number
+        readonly remaining: number
+        readonly resetsAt: string
+      }
+    }>
+  }
   readonly models: ReadonlyArray<{
     readonly id: string
     readonly label: string
-    readonly enabled: boolean
     readonly task:
       | 'auto'
       | 'chat'
@@ -105,6 +120,8 @@ export interface ManagedModelConfig {
       | 'embedding'
   }>
 }
+
+export type ManagedModelTier = 'free' | 'lite' | 'balance' | 'pro' | 'extra'
 
 export interface ReferralBenefitSnapshot {
   readonly code: string
@@ -162,6 +179,7 @@ export interface CloudAccountBridge {
   getBenefits(): Promise<AccountBenefitsSnapshot>
   getModelPricing(): Promise<ModelPricingCatalog>
   getModelBilling(query?: CloudModelBillingQuery): Promise<CloudModelBillingSummary>
+  updateManagedModelTier(tier: ManagedModelTier): Promise<ManagedModelConfig>
   redeemCode(code: string): Promise<RedeemCodeResult>
   signOut(): Promise<void>
   submitFeedback(input: FeedbackSubmission): Promise<{ readonly id: string }>
@@ -216,7 +234,42 @@ export const CloudAccountPreviewSnapshot: CloudAccountSnapshot = {
     protocol: 'openai-chat-completions',
     endpointPath: '/v1/model',
     defaultModel: 'velar/auto',
-    models: [{ id: 'velar/auto', label: 'Velar Auto', task: 'auto', enabled: true }],
+    routePolicy: {
+      selectedTier: 'balance',
+      tiers: [
+        {
+          tier: 'free',
+          displayName: 'Free',
+          status: 'available',
+          billing: 'monthly-request-quota',
+        },
+        {
+          tier: 'lite',
+          displayName: 'Lite',
+          status: 'available',
+          billing: 'velar-credits',
+        },
+        {
+          tier: 'balance',
+          displayName: 'Balance',
+          status: 'available',
+          billing: 'velar-credits',
+        },
+        {
+          tier: 'pro',
+          displayName: 'Pro',
+          status: 'available',
+          billing: 'velar-credits',
+        },
+        {
+          tier: 'extra',
+          displayName: 'Extra',
+          status: 'available',
+          billing: 'velar-credits',
+        },
+      ],
+    },
+    models: [{ id: 'velar/auto', label: 'Velar Auto', task: 'auto' }],
   },
   updatedAt: '2026-07-11T08:00:00.000Z',
 }

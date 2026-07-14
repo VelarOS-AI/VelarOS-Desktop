@@ -157,14 +157,11 @@ function normalizeCommonJsAutoImport(fileName: string, newText: string): string 
   const namespaceImport = /^import\s+\*\s+as\s+([\w$]+)\s+from\s+(['"][^'"]+['"]);?$/u.exec(
     statement
   )
-  if (namespaceImport) {
+  if (namespaceImport)
     return `const ${namespaceImport[1]} = require(${namespaceImport[2]});${suffix}`
-  }
 
   const defaultImport = /^import\s+([\w$]+)\s+from\s+(['"][^'"]+['"]);?$/u.exec(statement)
-  if (defaultImport) {
-    return `const ${defaultImport[1]} = require(${defaultImport[2]});${suffix}`
-  }
+  if (defaultImport) return `const ${defaultImport[1]} = require(${defaultImport[2]});${suffix}`
 
   return newText
 }

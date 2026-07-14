@@ -220,7 +220,7 @@ function fingerprintsEqual(
  *
  * ## 新鲜度（`fresh`）
  * `save`/`load` 时写入 {@link sourceFingerprint}：
- * - `manifest-v3.json` `mtime`
+ * - `manifest.json` `mtime`
  * - `payloads/` 目录 `mtime`
  * - `payloads/` 下所有文件 `path:size:mtime` 排序后 `SHA256`
  *

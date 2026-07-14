@@ -21,6 +21,9 @@ export class CloudAccountIpc extends IpcEndpoint {
     this.handleResult(IpcChannel.Account_GetModelBilling, (_event, query) =>
       this.service.getModelBilling(query)
     )
+    this.handleResult(IpcChannel.Account_UpdateManagedModelTier, (_event, tier) =>
+      this.service.updateManagedModelTier(tier)
+    )
     this.handleResult(IpcChannel.Account_RedeemCode, (_event, request) =>
       this.service.redeemCode(request.code)
     )

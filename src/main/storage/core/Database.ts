@@ -38,10 +38,15 @@ class DatabaseManager extends Singleton {
       timeout: MemoryConfig.SQLITE_BUSY_TIMEOUT_MS,
     })
 
-    this.configureConnection(database)
-    const migrationManager = new MigrationManager(database, StorageMigrations)
-    // 迁移失败会直接抛错——故意不静默，避免在错误 schema 上继续写入数据。
-    migrationManager.migrate()
+    try {
+      this.configureConnection(database)
+      const migrationManager = new MigrationManager(database, StorageMigrations)
+      // 迁移失败会直接抛错，避免在错误 schema 上继续写入数据。
+      migrationManager.migrate()
+    } catch (error) {
+      database.close()
+      throw error
+    }
     this.instance = database
     log.info('local database ready', { path: databasePath })
     return database

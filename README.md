@@ -1,30 +1,30 @@
 # VelarOS
 
-VelarOS 的长期目标是成为面向 AI 产品的 Agent OS Kernel。当前阶段先把 Electron 桌面应用做成第一款验证产品，用真实桌面任务验证并打磨 `Runtime Core`、`Capability Layer`、`State Layer` 和 `Product API Layer`。
+VelarOS 是一个以日常任务、Workbench 和浏览器三个主要工作空间组织执行的桌面 Agent 产品。仓库同时沉淀可复用的 Agent Runtime、模型、工具、浏览器、记忆与 Workspace packages，但当前产品事实以 Desktop 为准。
 
 ## 文档入口
 
+- 文档中心：[docs/readme.md](./docs/readme.md)
 - 产品说明：[docs/product.md](./docs/product.md)
-- 内核演进计划：[docs/kernel-evolution-plan.md](./docs/kernel-evolution-plan.md)
+- 发展历史：[docs/history.md](./docs/history.md)
+- 当前架构：[docs/architecture-map.md](./docs/architecture-map.md)
+- 模块索引：[docs/modules/readme.md](./docs/modules/readme.md)
+- 存储基线与迁移：[docs/storage-schema.md](./docs/storage-schema.md)
 - 工程规范：[docs/engineering.md](./docs/engineering.md)
-- 通用规则：[docs/rules.md](./docs/rules.md)
-- 渲染层规则：[docs/renderer-rules.md](./docs/renderer-rules.md)
-- 服务层规则：[docs/service-rules.md](./docs/service-rules.md)
-- 命令说明：[docs/package-scripts.md](./docs/package-scripts.md)
-- 桌面验证产品专项：[docs/desktop-runtime.md](./docs/desktop-runtime.md)
-- 聊天存储格式迁移：[docs/chat-storage-migrations.md](./docs/chat-storage-migrations.md)
-- WebStorm Tailwind 进程风暴处置：[docs/webstorm-tailwind-process-storm.md](./docs/webstorm-tailwind-process-storm.md)
+- 问题与踩坑：[docs/gotchas.md](./docs/gotchas.md)
+- 历史档案：[docs/archive/readme.md](./docs/archive/readme.md)
 
 开始改代码前，至少先读：
 
 1. [docs/product.md](./docs/product.md)
-2. [docs/kernel-evolution-plan.md](./docs/kernel-evolution-plan.md)
-3. [docs/engineering.md](./docs/engineering.md)
-4. 按改动范围继续读对应规则文档
+2. [docs/architecture-map.md](./docs/architecture-map.md)
+3. [docs/modules/readme.md](./docs/modules/readme.md)
+4. [docs/rules.md](./docs/rules.md)
+5. 按改动范围继续读对应规则或专题文档
 
 ## 技术栈
 
-- 桌面验证产品：Electron 41、electron-vite
+- 桌面产品：Electron 41、electron-vite
 - 前端：React 19、TypeScript 5、React Router
 - UI：Radix UI、CSS Modules、Tailwind CSS 4、Phosphor Icons
 - 状态与工具：ahooks、zod、clsx、class-variance-authority
@@ -37,7 +37,7 @@ VelarOS 的长期目标是成为面向 AI 产品的 Agent OS Kernel。当前阶�
 - `src/preload`: Electron preload 与 IPC 暴露
 - `src/renderer`: 桌面验证产品的页面、组件、hooks、配置
 - `src/shared`: 跨端共享类型、常量、纯工具
-- `docs`: 产品定位、内核演进计划、工程规范、渲染层与服务层规则
+- `docs`: 产品、架构、历史、规范、问题复盘与历史档案
 
 ## CLI 入口
 

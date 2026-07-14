@@ -42,7 +42,6 @@ export function validateMainProcessEnv(): void {
     VELAROS_WEBSITE_URL: str({ default: DefaultVelarWebsiteUrl }),
     VELAROS_CLOUD_URL: str({ default: '' }),
     VELAROS_SUPPORT_EMAIL: str({ default: '' }),
-    VELAROS_STORAGE_MIGRATION_PUBLIC_KEYS_JSON: str({ default: '' }),
     // Token 估算引擎；详见 packages/core/src/utils/tokenizer.ts。
     // 实际读取在 @velaros/core 内 `process.env` 直读，这里仅做启动期类型/选项校验。
     VELAROS_TOKENIZER_ENGINE: str({ choices: ['heuristic', 'tiktoken'], default: 'heuristic' }),
@@ -150,9 +149,6 @@ export const env = {
   },
   get VELAROS_SUPPORT_EMAIL(): string {
     return readVelarOSDeploymentConfiguration().supportEmail
-  },
-  get VELAROS_STORAGE_MIGRATION_PUBLIC_KEYS_JSON(): string {
-    return readStringEnv(process.env.VELAROS_STORAGE_MIGRATION_PUBLIC_KEYS_JSON)
   },
 } as const
 

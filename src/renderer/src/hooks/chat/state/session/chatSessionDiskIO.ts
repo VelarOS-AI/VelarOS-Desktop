@@ -56,8 +56,6 @@ export function serializeFolderRegistry(state: ChatState): ChatFolderRegistrySna
       isPinned: folder.isPinned,
       sidebarOrder: folder.sidebarOrder,
       archivedAt: folder.archivedAt,
-      availability: folder.availability,
-      unavailableState: folder.unavailableState,
       surfaceScope: folder.surfaceScope,
       createdAt: folder.createdAt,
       updatedAt: folder.updatedAt,
@@ -99,8 +97,7 @@ function restoreSessionDataFromDisk(data: string): Nullable<ChatSession> {
 }
 
 /**
- * v5：扁平「一 session = 一工作区」，只要求会话有非空 id。
- * 旧 v4「内嵌 workspaceContexts」格式已废弃，不再读取（main 侧也只读 manifest-v5）。
+ * 扁平「一 session = 一工作区」，只要求会话有非空 id。
  */
 function isFlatWorkspaceSessionRecord(value: unknown): boolean {
   if (!value || !isObject(value)) return false

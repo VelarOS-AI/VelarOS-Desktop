@@ -30,10 +30,7 @@ import {
 import { useTeamModelConfigImportSettings } from '@hooks/settings/model/useTeamModelConfigImportSettings'
 import { downloadTextFile } from '@utils/dom/download.utils'
 import { useI18n } from '@/i18n'
-import {
-  useCloudFeatureAccess,
-  useCloudManagedModelConfig,
-} from '@/runtime/account/CloudAccountContext'
+import { useCloudFeatureAccess } from '@/runtime/account/CloudAccountContext'
 
 const CustomAdapterTemplateFilename = 'velaros-custom-model-adapter.template.js'
 
@@ -72,7 +69,6 @@ export function useModelSettings(): UseModelSettingsReturn {
   const { t } = useI18n()
   const { debugFeaturesEnabled } = useRendererPreferences()
   const cloudFeatures = useCloudFeatureAccess()
-  const managedModel = useCloudManagedModelConfig()
   const { modelProvider } = useSystemConfig()
   const { providerRuntimeConfigs, setProviderRuntimeConfig } = modelProvider
   const { config: cfg, error: chatConfigError, saveState, updateConfig } = useChatConfig()
@@ -82,7 +78,6 @@ export function useModelSettings(): UseModelSettingsReturn {
     setProviderRuntimeConfig,
     includeDebugProviders: debugFeaturesEnabled,
     includeManagedProviders: cloudFeatures.managedModel,
-    managedModel,
     t,
   })
   const providerPreset = getModelProviderManifest(providerSettings.provider.selected)

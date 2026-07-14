@@ -17,6 +17,7 @@ import { useMemoizedFn } from '@hooks/generic'
 import { findWorkspaceRootForPath } from '@utils/workspace/workspacePath.utils'
 import { useChatPageSurface } from '@/features/chat/hooks/useChatPageSurface'
 import { ChatCommandConsoleEntryPoint } from '@/features/chat/surfaces/ChatCommandConsoleEntryPoint'
+import { ChatDebugSplitSurface } from '@/features/chat/surfaces/ChatDebugSplitSurface'
 import { ChatSessionPaneSurface } from '@/features/chat/surfaces/ChatSessionPaneSurface'
 import type { ChatWorkspaceStageSkillPreview } from '@/features/chat/surfaces/ChatWorkspaceStageChrome'
 import {
@@ -24,8 +25,6 @@ import {
   EmptyChatWorkspaceStageFileActions,
 } from '@/features/chat/surfaces/chatWorkspaceStageFileActions'
 import { rendererIpc } from '@/ipc'
-
-import chatWindowStyles from '@/styles/components/chat/ChatWindow.module.css'
 
 const LazyChatDebugPaneSurface = lazy(async () =>
   import('@/features/chat/surfaces/ChatDebugPaneSurface').then((module) => ({
@@ -379,12 +378,10 @@ function ChatPage({
           />
         </Suspense>
       ) : debugPane ? (
-        <ChatWindow
+        <ChatDebugSplitSurface
           mainPane={workspaceChromeChatPane}
-          sidePane={debugPane}
-          sidePaneClassName={`${chatWindowStyles.debugSidePaneSlot} ${
-            debugPanelWidthExpanded ? chatWindowStyles.debugSidePaneSlotExpanded : ''
-          }`.trim()}
+          debugPane={debugPane}
+          debugSidePaneExpanded={debugPanelWidthExpanded}
         />
       ) : (
         <ChatWindow mainPane={workspaceChromeChatPane} />

@@ -1,6 +1,6 @@
 # Storage 与基础设施
 
-聊天持久化只支持当前 `CHAT_STORAGE_FORMAT_VERSION`。历史格式由启动期下载的签名 WASM 在本地 staging 中转换，主存储代码不保留历史解析分支；失败数据进入备份并以 `migration-failed` folder 状态留在当前 UI。完整协议见 [chat-storage-migrations.md](../chat-storage-migrations.md)。
+当前从测试版 v1 存储基线开始：SQLite 开发期迁移已压缩成一个完整初始 schema，聊天会话使用稳定的 `manifest.json`。详见 [storage-schema.md](../storage-schema.md)。
 
 ## 模块范围
 
@@ -66,7 +66,7 @@ ConfigService / runtime factories
 
 - `MemoryVectorStore` 只维护当前 LanceDB memory vector schema，不再运行旧 archived 字段归一化。
 - `MemoryVectorSchemaHelper` 只保留当前 scalar index descriptor 判断工具。
-- storage migration 列表不保留已退场的旧 memory chunk FTS 清理迁移；新增 migration 时按当前 schema 和 repository 语义推进。
+- v1 发布后不再改写基线；新增 migration 从 v2 开始追加，并按当前 schema 和 repository 语义推进。
 - workspace 文件读写/search/symbols 已由 `@velaros/workspace` kernel 承担；Desktop storage 只保留 Git、命令、路径和 preview/cache 等宿主能力。
 
 ## 扩展点

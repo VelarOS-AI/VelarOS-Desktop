@@ -90,6 +90,17 @@ class ProjectSkillProvider implements AgentSkillProvider {
       .join('|')
   }
 
+  public readSkillResource(skill: AgentSkillDefinition, resourcePath: string): Nullable<string> {
+    const normalized = resourcePath.trim()
+    if (!skill.baseDir || !skill.resourcePaths?.includes(normalized)) return null
+    try {
+      return readFileSync(join(skill.baseDir, normalized), 'utf8')
+    } catch (error) {
+      this.log.warn('读取项目技能资源失败', { skillId: skill.id, resourcePath: normalized, error })
+      return null
+    }
+  }
+
   private scanEntries(): Array<{ root: string; filePath: string }> {
     const entries: Array<{ root: string; filePath: string }> = []
     for (const root of this.uniqueRoots()) {

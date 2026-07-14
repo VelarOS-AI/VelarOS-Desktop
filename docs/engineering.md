@@ -6,7 +6,7 @@
 
 - `src/main/bootstrap/**` 只做对象图装配和生命周期。
 - `src/main/{chat,config,knowledge,memory,model,system,tools,workspace}/**` 放 Electron main 侧应用 façade、IPC、runtime glue 和宿主上下文。
-- `src/main/execution/devWorkbench/**` 提供开发工作台运行/验证账本（文件态 `.velaros/agent-runs/`）与 session worktree 生命周期；外部 Agent 通过 `velaros agent` CLI 读取运行 artifact，不再使用 HTTP 网关、aiManager 命名或旧 quality runner。
+- `tools/agent-lab/**` 提供 Agent benchmark 练习场；`src/main/hooks/**` 与 `scripts/tools/velar-hooks.mjs` 提供受控的 headless 驱动入口。它们是验证与控制面，不属于产品 Workbench 编辑器实现。
 - 通用能力优先进入 `packages/*`，确保未来可以作为 npm 包独立安装。
 - `src/main/agent/**` 保留宿主装配、角色、skills、ToolContext bridge；通用 loop、history、tool executor、prompt、team helper 放 `packages/agent-runtime`。
 - 工具集合按真实能力来源聚合，不再为每个 package 留 main 桥接文件。
@@ -50,14 +50,15 @@ src/main/workspace/
 
 不适合：可复用算法、模型 provider、browser session runtime、workspace tool schema、memory/knowledge domain 这类可独立成包的实现。
 
-开发工作台：
+Agent 验证与 headless 控制：
 
 ```text
-src/main/execution/devWorkbench/
-src/renderer/src/features/devWorkbench/
+tools/agent-lab/
+src/main/hooks/
+scripts/tools/velar-hooks.mjs
 ```
 
-提供 dev 会话下的完整聊天能力 + 轻量运行/验证账本。已移除 selfIteration / aiManager / AppTaskServer HTTP 网关；外部观测统一走 `velaros agent` CLI 与 `.velaros/agent-runs/` artifact 桥。
+Agent Lab 负责可重复的场景与回归门；Hooks 负责在明确会话、权限和 Cloud 登录边界内驱动真实产品链路。产品 Workbench 代码位于 `src/main/workspace/workbench/**` 与 `src/renderer/src/features/workbench/**`。
 
 ## Packages
 
@@ -66,7 +67,7 @@ src/renderer/src/features/devWorkbench/
 | 包                          | 职责                                                                        |
 | --------------------------- | --------------------------------------------------------------------------- |
 | `@velaros/agent-runtime`    | agent loop、history、prompt、execution helpers、tool executor、team helpers |
-| `@velaros/model-runtime`    | model resolver、provider adapter、AirJelly gateway、embedding factory       |
+| `@velaros/model-runtime`    | model resolver、provider adapter、请求路由、embedding factory               |
 | `@velaros/memory` | memory/knowledge domain、storage、runtime、tools                            |
 | `@velaros/browser-runtime`  | Electron browser session、脚本构建、artifact 管理                           |
 | `@velaros/browser-tools`    | browser LLM tools                                                           |

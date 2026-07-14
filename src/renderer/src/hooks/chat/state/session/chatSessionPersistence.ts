@@ -4,7 +4,7 @@
  * 存储架构（简化后）：
  *
  *  磁盘文件（主进程，权威存储）
- *    - 每个 `session` 一个 `manifest-v4.json`，消息由主进程拆成 `timeline` 分块
+ *    - 每个 `session` 一个 `manifest.json`，消息由主进程拆成 `timeline` 分块
  *    - 写入时机：`streaming` 结束时（异步）+ `beforeunload` 时（同步）
  *    - 读取时机：应用启动后异步批量加载
  *
@@ -133,8 +133,6 @@ export function deriveFoldersFromSessions(
       isPinned: session.isPinned,
       sidebarOrder: session.sidebarOrder,
       archivedAt: null,
-      availability: 'available',
-      unavailableState: null,
       surfaceScope: null,
       createdAt: session.createdAt,
       updatedAt: session.updatedAt,
@@ -182,8 +180,6 @@ export function restoreFoldersFromRegistry(
     isPinned: entry.isPinned,
     sidebarOrder: entry.sidebarOrder,
     archivedAt: toNullable(entry.archivedAt),
-    availability: entry.availability ?? 'available',
-    unavailableState: entry.unavailableState ?? null,
     surfaceScope: entry.surfaceScope,
     createdAt: entry.createdAt,
     updatedAt: entry.updatedAt,
@@ -1664,7 +1660,7 @@ export interface SelectOrCreateSessionBrowserWorkspaceContextOptions {
   forceNew?: boolean
 }
 
-/** v5：扁平会话快照——剥离内联 messages 等大字段，不再有内嵌 workspaceContexts。 */
+/** 扁平会话快照：剥离内联 messages 等大字段。 */
 function stripSessionSnapshotMessages(stored: Record<string, unknown>): Record<string, unknown> {
   const { workerThreads: _workerThreads, ...sessionMetadata } = stored
 
@@ -1678,7 +1674,7 @@ function stripSessionSnapshotMessages(stored: Record<string, unknown>): Record<s
   }
 }
 
-/** v5：worker threads 直接取自该成员会话，单独存储（不再按 workspaceContextId 分区）。 */
+/** worker threads 直接取自该成员会话并单独存储。 */
 function collectSessionWorkerThreads(session: ChatSession): Array<Record<string, unknown>> {
   return session.workerThreads.map((thread) => ({ ...thread }))
 }
@@ -1696,7 +1692,7 @@ export function serializeSessionForDiskSnapshot(
 
 
   return {
-    version: 6,
+    version: 1,
     session: stripSessionSnapshotMessages(stored),
     timelines,
     workerThreads: collectSessionWorkerThreads(normalizedSession),

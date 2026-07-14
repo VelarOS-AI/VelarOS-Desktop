@@ -79,6 +79,8 @@ import type {
   CloudAccountSignInRequest,
   CloudAccountSnapshot,
   CloudFeedbackSubmission,
+  CloudManagedModelConfig,
+  CloudManagedModelTier,
   CloudModelBillingQuery,
   CloudModelBillingSummary,
   CloudRedeemCodeResult,
@@ -301,6 +303,9 @@ export interface RendererIpcMethodTable {
   getCloudModelBilling: (
     query?: CloudModelBillingQuery
   ) => Promise<Result<CloudModelBillingSummary>>
+  updateCloudManagedModelTier: (
+    tier: CloudManagedModelTier
+  ) => Promise<Result<CloudManagedModelConfig>>
   redeemCloudAccountCode: (code: string) => Promise<Result<CloudRedeemCodeResult>>
   submitCloudAccountFeedback: (input: CloudFeedbackSubmission) => Promise<Result<{ id: string }>>
   askCloudAccountSupport: (
@@ -849,6 +854,7 @@ export interface RendererIpcApi {
       | 'getCloudAccountBenefits'
       | 'getCloudModelPricing'
       | 'getCloudModelBilling'
+      | 'updateCloudManagedModelTier'
       | 'redeemCloudAccountCode'
       | 'submitCloudAccountFeedback'
       | 'askCloudAccountSupport'

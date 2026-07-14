@@ -145,7 +145,7 @@ function ModelProviderConfigCardImpl({
         />
       </SettingsRow>
 
-      {control.managedByCloud ? null : (
+      {!control.managedByCloud && (
         <>
           {adapter && (
             <>

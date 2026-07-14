@@ -88,8 +88,6 @@ export interface SidebarFolderGroup {
   surfaceScope: Nullable<ChatFolderSurfaceScope>
   isPinned: boolean
   archivedAt: Nullable<number>
-  availability: 'available' | 'migration-failed'
-  unavailableSourceVersion: Nullable<number>
   createdAt: number
   updatedAt: number
   /** 该 folder 的工作区成员行（系统/项目/浏览器各一行）。 */
@@ -163,8 +161,6 @@ export function toSidebarFolderGroups(
         surfaceScope: folder.surfaceScope,
         isPinned: folder.isPinned,
         archivedAt: folder.archivedAt,
-        availability: folder.availability,
-        unavailableSourceVersion: folder.unavailableState?.sourceVersion ?? null,
         createdAt: folder.createdAt,
         updatedAt: folder.updatedAt,
         members,
@@ -192,8 +188,6 @@ export function areSidebarFolderGroupsEqual(
       group.surfaceScope?.projectRoot === next.surfaceScope?.projectRoot &&
       group.isPinned === next.isPinned &&
       group.archivedAt === next.archivedAt &&
-      group.availability === next.availability &&
-      group.unavailableSourceVersion === next.unavailableSourceVersion &&
       group.createdAt === next.createdAt &&
       group.updatedAt === next.updatedAt &&
       group.activeMemberItemId === next.activeMemberItemId &&

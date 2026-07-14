@@ -88,7 +88,7 @@ class WorkspacePaths {
   /**
    * 校验路径对模型可见。
    *
-   * v6 布局下 app 私有存档（archive/）物理上在执行根外，resolveWithinRoot 的根禁闭
+   * app 私有存档（archive/）物理上在执行根外，resolveWithinRoot 的根禁闭
    * 已天然挡掉——不再需要保留名黑名单。这里只拦截 shouldSkipWorkspaceToolDirectory
    * 覆盖的目录（如 .git、node_modules），防止模型绕过遍历排除、直接用绝对路径读写。
    */

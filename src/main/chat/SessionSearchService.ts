@@ -112,12 +112,11 @@ class SessionSearchService {
     const filteredSessions = allowedKinds
       ? sessions.filter((session) => allowedKinds.has(session.kind ?? 'chat'))
       : sessions
-    if (normalizedQuery.isBlank) {
+    if (normalizedQuery.isBlank)
       return {
         query,
         groups: this.listSessionGroups(filteredSessions),
       }
-    }
 
     const terms = chatSearchRanking.normalizeSearchTerms(query)
     const rankedCandidates = this.rankKeywordCandidates(
@@ -287,7 +286,7 @@ class SessionSearchService {
   }
 
   private listSearchMessageScopes(session: StoredChatSession): SearchMessageScope[] {
-    // v5：会话即工作区，直接搜索其线性消息（不再有内嵌 workspaceContexts 分区）。
+    // 会话即工作区，直接搜索其线性消息。
     return [
       {
         title: session.title,

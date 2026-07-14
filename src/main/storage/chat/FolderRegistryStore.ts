@@ -1,7 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 
-import { isChatFolderAvailability } from '@velaros/core/constants/chatStorage'
 import type { ChatFolderRegistryEntry, ChatFolderRegistrySnapshot } from '@velaros/core/types'
 import {
   writeJsonFileAtomically,
@@ -122,10 +121,6 @@ class ChatFolderRegistryStore {
       isPinned: !!record.isPinned,
       sidebarOrder: numberOrNull(record.sidebarOrder),
       archivedAt: numberOrNull(record.archivedAt),
-      availability: isChatFolderAvailability(record.availability)
-        ? record.availability
-        : 'available',
-      unavailableState: this.normalizeUnavailableState(record.unavailableState),
       surfaceScope: this.normalizeSurfaceScope(record.surfaceScope),
       createdAt: isNumber(record.createdAt) ? record.createdAt : Date.now(),
       updatedAt: isNumber(record.updatedAt) ? record.updatedAt : Date.now(),
@@ -133,22 +128,6 @@ class ChatFolderRegistryStore {
       activeMemberSessionId: isString(record.activeMemberSessionId)
         ? record.activeMemberSessionId
         : (memberSessionIds[0] ?? ''),
-    }
-  }
-
-  private normalizeUnavailableState(value: unknown): ChatFolderRegistryEntry['unavailableState'] {
-    const record = asRecord(value)
-    if (
-      !record ||
-      record.reason !== 'migration-failed' ||
-      !isNumber(record.sourceVersion) ||
-      !isString(record.backupId)
-    )
-      return null
-    return {
-      reason: 'migration-failed',
-      sourceVersion: record.sourceVersion,
-      backupId: record.backupId,
     }
   }
 

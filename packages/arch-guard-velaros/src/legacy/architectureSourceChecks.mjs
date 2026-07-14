@@ -100,6 +100,8 @@ const MAIN_DIRECT_FILE_SYSTEM_ALLOWED_FILES = new Set([
   'src/main/agent/custom-agents/CustomAgentFileStore.ts',
   'src/main/agent/custom-agents/CustomAgentMarketClient.ts',
   'src/main/agent/skills/LegacySkillMigration.ts',
+  // 项目技能 provider 只扫描已注册项目根下的 .velaros/skills，并在读取前校验枚举资源。
+  'src/main/agent/skills/ProjectSkillProvider.ts',
   'src/main/agent/skills/SkillFileStore.ts',
   'src/main/agent/skills/SkillMarketClient.ts',
   'src/main/chat/contextRetrieval/ReferenceReader.ts',

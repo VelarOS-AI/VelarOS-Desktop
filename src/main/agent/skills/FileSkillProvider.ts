@@ -59,6 +59,10 @@ class FileSkillProvider implements AgentSkillProvider {
   public getVersion(): string {
     return this.store.version()
   }
+
+  public readSkillResource(skill: AgentSkillDefinition, resourcePath: string): Nullable<string> {
+    return this.store.readSkillResource(skill.id, resourcePath)
+  }
 }
 
 export { FileSkillProvider }

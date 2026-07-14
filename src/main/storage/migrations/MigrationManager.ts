@@ -46,20 +46,38 @@ export class MigrationManager {
 
   /** 读取当前已应用版本和待执行版本。 */
   public getStatus(): MigrationStatus {
+    this.assertMigrationPlan()
     this.ensureMigrationsTable()
     const rows = this.database
       .prepare('SELECT version, name, applied_at FROM schema_migrations ORDER BY version ASC')
       .all() as MigrationRow[]
 
-    const appliedVersions = new Set(rows.map((row) => row.version))
-    // 只按版本号判断是否已应用，方便迁移名称重命名不影响历史数据库。
+    rows.forEach((row, index) => {
+      const expectedVersion = index + 1
+      if (row.version !== expectedVersion) {
+        throw new AppError(
+          'STORAGE',
+          `database migration history is discontinuous: expected v${expectedVersion}, got v${row.version}`
+        )
+      }
+    })
+
+    const currentVersion = rows.last?.version ?? 0
+    const latestVersion = this.migrations.last?.version ?? 0
+    if (currentVersion > latestVersion) {
+      throw new AppError(
+        'STORAGE',
+        `database schema v${currentVersion} is newer than supported v${latestVersion}`
+      )
+    }
+
     const pendingVersions = this.migrations
       .map((migration) => migration.version)
-      .filter((version) => !appliedVersions.has(version))
+      .filter((version) => version > currentVersion)
 
     return {
-      currentVersion: rows.last?.version ?? 0,
-      latestVersion: this.migrations.last?.version ?? 0,
+      currentVersion,
+      latestVersion,
       pendingVersions,
     }
   }
@@ -116,5 +134,20 @@ export class MigrationManager {
         )
       }
     }
+  }
+
+  /** 迁移清单必须从 v1 开始严格连续；数组顺序就是执行顺序。 */
+  private assertMigrationPlan(): void {
+    this.migrations.forEach((migration, index) => {
+      const expectedVersion = index + 1
+      if (migration.version !== expectedVersion) {
+        throw new AppError(
+          'STORAGE',
+          `invalid storage migration plan: expected v${expectedVersion}, got v${migration.version}`,
+          undefined,
+          { expectedVersion, actualVersion: migration.version, name: migration.name }
+        )
+      }
+    })
   }
 }

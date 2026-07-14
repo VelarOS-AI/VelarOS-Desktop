@@ -60,6 +60,8 @@ interface AgentSkillProvider {
   readonly kind: AgentSkillSourceKind
   readonly label: string
   listSkills(): readonly AgentSkillDefinition[]
+  /** 读取已枚举的目录式技能资源；实现方必须再次校验相对路径是否属于该技能。 */
+  readSkillResource?(skill: AgentSkillDefinition, resourcePath: string): Nullable<string>
   /**
    * 可选的版本号，repository 会用它判断是否需要重新加载技能集合。
    *

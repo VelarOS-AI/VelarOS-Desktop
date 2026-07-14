@@ -1,20 +1,8 @@
-import type { StorageMigration } from './MigrationTypes'
-
 /**
- * 记忆树第一代后端 schema。
- *
- * 当前没有生产用户，旧表、chunk 与 FTS 直接废弃，不做逐行兼容或双写。
- * 加密外置、Erasure Saga 与独立 index generation 后置；本迁移先冻结统一意义模型、
- * provenance、Dream 账本、树版本与树路径召回所需的权威结构。
+ * 测试版 v1 记忆树权威 schema。
+ * 这是基线 schema 的领域片段，不包含历史转换或兼容 SQL。
  */
-export const MemoryTreeFoundationMigration: StorageMigration = {
-  version: 9,
-  name: 'memory_tree_foundation',
-  upSql: `
-    DROP TABLE IF EXISTS memory_search_fts;
-    DROP TABLE IF EXISTS memory_chunks;
-    DROP TABLE IF EXISTS memories;
-
+export const MemoryTreeSchemaSql = `
     CREATE TABLE IF NOT EXISTS memory_meta (
       key TEXT PRIMARY KEY,
       integer_value INTEGER NOT NULL DEFAULT 0,
@@ -321,5 +309,4 @@ export const MemoryTreeFoundationMigration: StorageMigration = {
       VALUES ('dream_frontier', 0, '', 0);
     INSERT OR IGNORE INTO memory_meta(key, integer_value, text_value, updated_at)
       VALUES ('tree_version', 0, '', 0);
-  `,
-}
+`

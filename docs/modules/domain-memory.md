@@ -7,7 +7,7 @@
 - 记忆树内核：`packages/memory/src/memory-tree/**`
 - 记忆工具：`packages/memory/src/tools/memory/**`
 - Desktop 接入：`src/main/memory/**`
-- 数据迁移：`src/main/storage/migrations/Migration009MemoryTreeFoundation.ts`
+- 数据 schema：`src/main/storage/schema/MemoryTreeSchema.ts`（由 v1 存储基线引用）
 - Knowledge：`packages/memory/src/knowledge/**` 与 `src/main/knowledge/**`
 
 记忆与 Knowledge 共用宿主数据库，但领域模型彼此独立。Knowledge 继续使用 `knowledgeEmbedding` 配置检索工作区文档、代码和配置；记忆第一版只使用 SQLite FTS 与树路径召回，不再依赖 embedding，也不再复用旧的扁平 `MemoryRecord`、memory vector store 或 curation pipeline。
@@ -76,7 +76,7 @@ Chat / Execution / Workspace / Computer Use / memory tool
 
 ## 存储
 
-Migration 009 会直接移除旧 `memories`、`memory_chunks` 和 `memory_search_fts`，建立：
+测试版 v1 基线不创建已退役的 `memories`、`memory_chunks` 和 `memory_search_fts`，直接建立：
 
 - `memory_evidence`
 - `memory_concepts` / `memory_concept_aliases`
@@ -101,11 +101,11 @@ Migration 009 会直接移除旧 `memories`、`memory_chunks` 和 `memory_search
 - `src/main/memory/EvidenceBridge.ts`
 - `src/main/memory/DreamScheduler.ts`
 - `src/main/memory/TurnRecallCoordinator.ts`
-- `src/main/storage/migrations/Migration009MemoryTreeFoundation.ts`
+- `src/main/storage/schema/MemoryTreeSchema.ts`
 
 ## 验证锚点
 
 - `bun run typecheck`
 - `bun run --cwd packages/memory typecheck`
 - `node scripts/package-scripts/run.mjs check:migrations`
-- `src/main/storage/migrations/Migration009MemoryTreeFoundation.test.ts`
+- `src/main/storage/schema/MemoryTreeSchema.test.ts`

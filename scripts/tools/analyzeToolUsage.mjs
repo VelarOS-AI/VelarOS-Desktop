@@ -2,7 +2,7 @@
 /**
  * 工具使用离线分析器（只读，事后统计）。
  *
- * 遍历本机聊天存档（v6 布局：storage/chat/sessions/<member>/archive/），把「哪个会话、
+ * 遍历本机聊天存档（storage/chat/sessions/<member>/archive/），把「哪个会话、
  * 在什么时间、属于哪个工作区、执行了什么任务、每个工具成功/失败多少次、失败原因是什么」
  * 全部算出来，产出一份 Markdown 报告（可选 JSON），供开发者做后续分析。
  *
@@ -32,7 +32,7 @@ const APP_ROOT_DIR = 'storage'
 const DEV_ROOT_DIR = '.data'
 const CHAT_SUBPATH = ['chat', 'sessions']
 const ARCHIVE_DIR = 'archive'
-const MANIFEST_FILE = 'manifest-v6.json'
+const MANIFEST_FILE = 'manifest.json'
 const MESSAGES_DIR = 'messages'
 const WORKER_THREADS_FILE = 'worker-threads-v1.json'
 const WORKER_DETAIL_DIR = 'worker-thread-details'

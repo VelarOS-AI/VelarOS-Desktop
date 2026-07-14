@@ -1208,9 +1208,9 @@ FTS、向量与树投影物化视图统一装入按代际管理的 index generat
 
 ### 全新 schema 策略
 
-当前没有生产用户，因此采用 storage generation reset。落地方式参照现有 `ChatStorageMigrationCoordinator` 的 generation 模式（marker 文件 + staging + 原子换根 + 降级壳思想），为记忆库复刻协调器，接线在 Bootstrap 早期、`DatabaseManager` 首次初始化之前；转换逻辑随 app 内置，不需要 chat 协调器的云端 WASM 分发段。表内后续演进继续走既有 `StorageMigrations` 追加，generation 只接管跨库一致性重建。
+当前没有生产用户，因此已在测试版切线时直接执行存储基线重置：SQLite 开发期 v1–v9 压缩为一个完整 v1 schema，旧记忆、聊天、向量与执行历史直接丢弃。当前不再为这批开发数据保留 generation 协调器、远程转换协议或降级壳。详见 `storage-schema.md`。
 
-与 chat 协调器的关键差异：记忆版协调器按五物理根执行，**整备份与换根复制只覆盖 authority/ 与 blobs/ 两根**；index/ 整体排除（换根后从权威库 + blob 重建），keyring/ 永不复制——其换代与回滚遵循“密钥层级”一节的原子换代与配对剔除协议（密文与密钥成对切换，且回滚目标代必须已同步剔除已擦 DEK），不允许出现“密文换了、密钥没换”的半态。具体策略：
+测试版发布后，表内演进继续走 `StorageMigrations` 追加。若未来真正出现 authority/blob/index/keyring 的跨库一致性变更，必须基于当时已发布的物理边界单独设计，不复活已退役的 chat 原型代码。当前基线策略是：
 
 - 新 schema 直接创建 concept、episode、claim、evidence、relation、tree 和 dream 表。
 - 删除旧 `memories`、`memory_chunks`、`memory_search_fts` schema、repository、vector row 和 DTO。
@@ -1267,7 +1267,7 @@ Evidence（权威事实来源）
 | `DeterministicCurator` 的确定性脱敏正则 | 重构后复用 | 作为确定性隐私入口（secret redaction + privacy classification）的种子实现 |
 | `TurnRecallCoordinator` + `MemoryRelevanceSelector`（turn-context 第八源 `memory.recall`） | 复用形态 | “同步零 LLM、异步严格选择注入”正是新召回性能契约的原型；数据源改为树路径 facade |
 | `packages/memory/src/knowledge/**`（知识域） | 保持不动 | 兄弟域，本轮不触碰；树保存用户与任务上下文，Knowledge 保存权威资料 |
-| `ChatStorageMigrationCoordinator` 的 generation 模式 | 复用模式（不可直接复用实现） | marker + staging + 原子换根 + 降级壳思想保留；但它做目录级无差别复制，记忆版必须按五物理根执行（排除 keyring 与 index），转换逻辑随 app 内置，砍掉云端 WASM 分发段 |
+| 测试版 v1 存储基线 | 已落地 | 直接创建当前 authority schema；开发期旧数据不转换、不备份、不带入正式迁移链 |
 | Electron `safeStorage`（现有 CloudAccountTokenStore 用法） | 只作 seed | 适合保护单个 wrapping root，不等同于十万级 per-blob DEK 的完整 ContentKeyService |
 | renderer 侧自动沉淀（`useChatMemoryBridge` 计划构建） | 删除 | 采集职责移到 main 侧 `MemoryEvidenceBridge`；renderer 不再决定“什么值得记”，浏览器与系统空间会话因此首次获得平等采集 |
 | `save_memory` 绕过 curation 的直写路径 | 删除 | 现状工具直写与 IPC / 自动路径各走一套合并规则，正是被禁的平行写入管线；新工具只能提交证据与提案 |

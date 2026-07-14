@@ -33,6 +33,7 @@ import {
   type CloudFeatureAccessSnapshot,
   type FeedbackSubmission,
   type ManagedModelConfig,
+  type ManagedModelTier,
   NoCloudFeatureAccess,
   type RedeemCodeResult,
 } from './cloudAccountModel'
@@ -52,6 +53,7 @@ interface CloudAccountContextValue {
   readonly askSupport: (input: CloudSupportChatRequest) => Promise<CloudSupportChatResponse>
   readonly getBenefits: () => Promise<AccountBenefitsSnapshot>
   readonly getModelBilling: (query?: CloudModelBillingQuery) => Promise<CloudModelBillingSummary>
+  readonly updateManagedModelTier: (tier: ManagedModelTier) => Promise<void>
   readonly redeemCode: (code: string) => Promise<RedeemCodeResult>
   readonly openWebsitePage: (target: CloudWebsitePageTarget) => Promise<void>
   readonly openAccountPage: (target: CloudAccountPageTarget) => Promise<void>
@@ -83,6 +85,8 @@ export function readCloudAccountBridge(): CloudAccountBridge | undefined {
     getSnapshot: () => unwrap(rendererIpc.app.account.getCloudAccountSnapshot()),
     getBenefits: () => unwrap(rendererIpc.app.account.getCloudAccountBenefits()),
     getModelBilling: (query) => unwrap(rendererIpc.app.account.getCloudModelBilling(query)),
+    updateManagedModelTier: (tier) =>
+      unwrap(rendererIpc.app.account.updateCloudManagedModelTier(tier)),
     getModelPricing: () => unwrap(rendererIpc.app.account.getCloudModelPricing()),
     redeemCode: (code) => unwrap(rendererIpc.app.account.redeemCloudAccountCode(code)),
     signOut: () => unwrap(rendererIpc.app.account.signOutCloudAccount()),
@@ -253,6 +257,43 @@ export function CloudAccountProvider({
     [invokeAuthenticated, previewEnabled]
   )
 
+  const updateManagedModelTier = useCallback(
+    async (tier: ManagedModelTier): Promise<void> => {
+      if (previewEnabled) {
+        setState((current) =>
+          current.status === 'ready' && current.snapshot.managedModel
+            ? {
+                ...current,
+                snapshot: {
+                  ...current.snapshot,
+                  managedModel: {
+                    ...current.snapshot.managedModel,
+                    routePolicy: {
+                      ...current.snapshot.managedModel.routePolicy,
+                      selectedTier: tier,
+                    },
+                  },
+                },
+              }
+            : current
+        )
+        return
+      }
+      const bridge = readCloudAccountBridge()
+      if (!bridge) throw new AppError('NETWORK', '请先登录 VelarOS。')
+      const managedModel = await invokeAuthenticated(() => bridge.updateManagedModelTier(tier))
+      setState((current) =>
+        current.status === 'ready'
+          ? {
+              ...current,
+              snapshot: { ...current.snapshot, managedModel },
+            }
+          : current
+      )
+    },
+    [invokeAuthenticated, previewEnabled]
+  )
+
   const openWebsitePage = useCallback(async (target: CloudWebsitePageTarget): Promise<void> => {
     const bridge = readCloudAccountBridge()
     if (!bridge) return
@@ -345,6 +386,7 @@ export function CloudAccountProvider({
     askSupport,
     getBenefits,
     getModelBilling,
+    updateManagedModelTier,
     redeemCode,
     openWebsitePage,
     openAccountPage,

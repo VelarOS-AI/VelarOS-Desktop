@@ -121,6 +121,14 @@ class AgentSkillRepository {
     return selectedSkill ? { ...selectedSkill } : null
   }
 
+  /** 由技能来源 provider 读取已枚举资源，调用方不直接接触文件系统。 */
+  public readSkillResource(skill: AgentSkillDefinition, resourcePath: string): Nullable<string> {
+    const normalized = resourcePath.trim()
+    if (!normalized || !skill.resourcePaths?.includes(normalized)) return null
+    const provider = this.providers.find((candidate) => candidate.id === skill.sourceId)
+    return toNullable(provider?.readSkillResource?.(skill, normalized))
+  }
+
   /**
    * 只在任一供应方版本发生变化时重载。
    *

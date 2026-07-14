@@ -14,6 +14,15 @@ import { AgentModelResolver, ModelRequestService } from '@velaros/model-runtime'
 
 import type { ConfigService } from '../../config/Service'
 
+/**
+ * AirJelly 内联补全固定走最快档 'lite'。
+ *
+ * AirJelly 主聊天默认模型是服务端自动路由的 'auto'；实测把 'auto' 原样用于短 FIM 补全请求，
+ * 网关几乎总是返回空补全(约 9 成),补全“看似从不生效”。必须像 velar('velar/fast')那样钉到
+ * 具体的快档模型才有稳定输出。lite 是最快档,最适合低延迟内联补全。
+ */
+const AirJellyInlineCompletionModel = 'lite'
+
 const InlineCompletionMaxOutputTokens = 160
 /** 单次补全最长字符数；超过即停止流式生成，避免整段函数式的过长建议。 */
 const InlineCompletionMaxChars = 480
@@ -44,6 +53,13 @@ class InlineCompletionGenerator {
     request: WorkbenchInlineCompletionRequest
   ): Promise<WorkbenchInlineCompletionResult> {
     const prefix = request.prefix ?? ''
+    // 临时探针：确认前端是否真的把补全请求打到了后端（renderer 日志不落盘，只能从主进程侧看）。
+    this.log.info('inline completion requested', {
+      path: request.path,
+      language: request.language,
+      prefixLen: prefix.length,
+      suffixLen: (request.suffix ?? '').length,
+    })
     // 光标前完全没有内容时不值得请求模型。
     if (prefix.trim().isBlank) return EmptyResult
 
@@ -63,7 +79,7 @@ class InlineCompletionGenerator {
         prompt: this.buildPrompt(request),
         // 流式生成出错时不抛（补全是锦上添花，绝不打断编辑），但必须把错误记下来——否则
         // 整条链路三层静默吞错，补全“从不出现却查不到原因”。
-        onError: (error) =>
+        onError: ({ error }) =>
           this.log.warn('inline completion stream error', {
             provider: chatConfig.provider,
             model: runtime.model,
@@ -72,7 +88,15 @@ class InlineCompletionGenerator {
         stopWhen: (accumulated) => accumulated.length > InlineCompletionMaxChars,
       })
 
-      return { completion: this.cleanCompletion(text) }
+      const completion = this.cleanCompletion(text)
+      // 临时探针：看模型到底返回了什么——区分“模型返回空”与“返回了但被前端过滤”。
+      this.log.info('inline completion result', {
+        model: runtime.model,
+        rawLen: text.length,
+        rawSnippet: text.slice(0, 80),
+        cleanedLen: completion.length,
+      })
+      return { completion }
     } catch (error) {
       this.log.warn('inline completion generation failed; returning empty', {
         error: AppError.getMessage(error),
@@ -93,8 +117,11 @@ class InlineCompletionGenerator {
     const systemConfig = this.configService.systemConfig
     const taskConfig = systemConfig.auxiliaryModels?.editorTabCompletion
 
-    if ((!taskConfig || taskConfig.provider === 'chat-config') && chatConfig.provider === 'velar') {
-      return { ...chatConfig, model: 'velar/fast' }
+    if (!taskConfig || taskConfig.provider === 'chat-config') {
+      if (chatConfig.provider === 'velar') return { ...chatConfig, model: 'velar/fast' }
+      if (chatConfig.provider === 'airjelly') {
+        return { ...chatConfig, model: AirJellyInlineCompletionModel }
+      }
     }
 
     if (taskConfig && taskConfig.provider !== 'chat-config') {
@@ -112,7 +139,9 @@ class InlineCompletionGenerator {
         model:
           taskConfig.provider === 'velar'
             ? 'velar/fast'
-            : getResolvedProviderModel(taskConfig.provider, model || undefined),
+            : taskConfig.provider === 'airjelly'
+              ? AirJellyInlineCompletionModel
+              : getResolvedProviderModel(taskConfig.provider, model || undefined),
         apiKey: providerRuntime.apiKey,
         baseURL: providerRuntime.baseURL,
       }

@@ -83,7 +83,7 @@ VelarOS 是 BYOK 产品，新用户可能长期没有配置任何 provider。原
 复用表新增 15 行真实代码 owner（详见架构文档），关键判断：
 
 - **保持不动**：knowledge 兄弟域、`shared/` 混合检索基建、`Embeddings` 注入式基础设施、`recall_context` / `distill_context` 句柄体系（会话内工作记忆，与长期树分层，交点只在证据采集）。
-- **复用形态**：`TurnRecallCoordinator` 第八源注入模式、`ChatStorageMigrationCoordinator` 的 generation 模式（marker + 备份 + 原子换根 + 降级壳，砍云端 WASM 分发段）、`DeterministicCurator` 脱敏正则作为隐私入口种子。
+- **复用形态**：`TurnRecallCoordinator` 第八源注入模式、`DeterministicCurator` 脱敏正则作为隐私入口种子；旧 chat generation 协调器已在测试版基线整理中退役。
 - **删除**：renderer 侧自动沉淀（采集职责移到 main 侧证据桥，顺带修复“浏览器 / 系统空间会话从不自动沉淀”的现状不平等）、`save_memory` 绕过 curation 的直写路径（被禁的平行写入管线，现状真实存在）、编码记忆辅助器（其唯一写入口的生产者已消失，半死链路）、每文件夹记忆入口、关系 / 时间双视图与前端相似度连线。
 - **新造**：揭晓 gate——现有 entitlement 全是服务端计划位，树成熟度是本地信号，`revealed` 由本地 policy 组合计算，成熟度不上报云端。
 
@@ -109,7 +109,7 @@ VelarOS 是 BYOK 产品，新用户可能长期没有配置任何 provider。原
 3. “多套写入管线”反模式已被证实存在：`save_memory` 直写不走 curation，IPC 与自动沉淀走 curation，各自维护合并规则。
 4. Memory 页图谱的“关系”是前端即时算的向量相似度（且 cap 前 20 条记忆），正是新架构明令删除的“前端临时关系真相”。
 5. 自动沉淀由 renderer 发起且要求 `workspaceRoot` 非空——浏览器与系统空间会话在现状下从不自动沉淀。
-6. 迁移基建成熟：`MigrationManager`（表内演进）与 `ChatStorageMigrationCoordinator`（目录级 generation）双层机制齐备，记忆库可直接复刻后者。
+6. 当前只保留 `MigrationManager` 承担正式版本的表内演进；跨库 generation 变更需在出现真实发布需求时重新设计。
 7. 现有 Settings 只有一个记忆开关（`autoMemoryEnabled`）；“记忆”顶层 Tab 是全新建设。
 8. Canvas 无三方图形库（仅 d3）；`CodeGraphCanvas` 是自绘 canvas 的现成范本。
 

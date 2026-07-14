@@ -1021,7 +1021,7 @@ export interface ChatMessagePaging {
  *
  * - 写出：`serializeSessionForDisk`（renderer，不含 executionGraph）
  * - 重组：`ChatStateStore.loadAllSessions` → `entry.data`
- * - 持久化 v4：manifest 中的 `session` 为去掉 messages 后的 metadata；完整快照由上述路径重组
+ * - 持久化：manifest 中的 `session` 为去掉 messages 后的 metadata；完整快照由上述路径重组
  *
  * renderer `chatTypes.StoredChatSession` 与之同构。
  */
@@ -1071,19 +1071,12 @@ export interface StoredChatSession {
 }
 
 export interface ChatSessionStateSaveSnapshot {
-  version: 6
+  version: 1
   /** 已移除时间线消息数组的 `StoredChatSession` 元数据。 */
   session: Record<string, unknown>
   timelines: ChatSessionStateTimelineSnapshot[]
   /** 子 Agent 执行线程独立保存，不写入 session manifest。 */
   workerThreads?: unknown[]
-}
-
-export interface ChatFolderUnavailableState {
-  reason: 'migration-failed'
-  sourceVersion: number
-  /** 备份目录的稳定 id；不向 renderer 暴露绝对路径。 */
-  backupId: string
 }
 
 /**
@@ -1108,9 +1101,6 @@ export interface ChatFolderRegistryEntry {
   sidebarOrder: Nullable<number>
   /** 归档时间；null 表示正常显示，非空表示仅在归档页显示。 */
   archivedAt?: LooseOptional<number>
-  /** 数据迁移失败时保留在侧边栏但禁止进入；缺省等同 available。 */
-  availability?: LooseOptional<'available' | 'migration-failed'>
-  unavailableState?: LooseOptional<ChatFolderUnavailableState>
   surfaceScope: Nullable<{
     surface: 'workbench'
     projectRoot: string

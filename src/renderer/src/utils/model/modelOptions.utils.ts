@@ -23,6 +23,7 @@ import type {
   ChatConfig,
   ChatProviderId,
   CloudManagedModelConfig,
+  CloudManagedModelTier,
 } from '@velaros/core/types'
 
 import type { MessageKey } from '@/i18n'
@@ -55,6 +56,23 @@ export interface BuildComposerModelOptionsArgs {
 }
 
 type Translate = (key: MessageKey, params?: Record<string, string | number>) => string
+const VelarManagedTierOptionPrefix = 'velar-tier:'
+
+export function toVelarManagedTierOptionValue(tier: CloudManagedModelTier): string {
+  return `${VelarManagedTierOptionPrefix}${tier}`
+}
+
+export function parseVelarManagedTierOptionValue(value: string): CloudManagedModelTier | undefined {
+  if (!value.startsWith(VelarManagedTierOptionPrefix)) return undefined
+  const tier = value.slice(VelarManagedTierOptionPrefix.length)
+  return tier === 'free' ||
+    tier === 'lite' ||
+    tier === 'balance' ||
+    tier === 'pro' ||
+    tier === 'extra'
+    ? tier
+    : undefined
+}
 
 function isAirJellyCatalogModel(model: string): boolean {
   return model === AirJellyAutoModelId || isAirJellyModelTierId(model)
@@ -234,15 +252,17 @@ export function buildAvailableProviderModelOptions({
           ].filter((model, index, list) => !model.isBlank && list.indexOf(model) === index)
     const baseOptions =
       preset.id === 'velar' && managedModel
-        ? managedModel.models
-            .filter((model) => model.task !== 'embedding')
-            .map((model) => ({
-              value: model.id,
-              label: model.label,
-              disabled: model.enabled === false,
-              description:
-                model.enabled === false ? t('chat.modelDisabledByAdministrator') : undefined,
-            }))
+        ? managedModel.routePolicy.tiers.map((tier) => ({
+            value: toVelarManagedTierOptionValue(tier.tier),
+            label: tier.displayName,
+            disabled: tier.status !== 'available',
+            description:
+              tier.status === 'disabled'
+                ? t('chat.modelTierDisabledByAdministrator')
+                : tier.status === 'not-configured'
+                  ? t('chat.modelTierNotConfigured')
+                  : undefined,
+          }))
         : modelValues.map((model) => createModelSelectOption(preset.id, model, t))
     const models = buildComposerModelOptions({
       provider: preset.id,
@@ -259,7 +279,10 @@ export function buildAvailableProviderModelOptions({
         value: preset.id,
         label: preset.label,
         description: preset.description,
-        defaultModel,
+        defaultModel:
+          preset.id === 'velar' && managedModel
+            ? toVelarManagedTierOptionValue(managedModel.routePolicy.selectedTier)
+            : defaultModel,
         models,
       },
     ]

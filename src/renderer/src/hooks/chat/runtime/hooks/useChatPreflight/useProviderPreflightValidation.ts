@@ -66,15 +66,21 @@ export function useProviderPreflightValidation(): {
     )
 
     if (effectiveProvider === 'velar') {
-      const selectedModel = managedModel?.models.find((model) => model.id === effectiveModel)
-      if (!managedModel?.enabled || !selectedModel || selectedModel.enabled === false) return {
-        focus: 'provider',
-        notice: {
-          tone: 'error',
-          title: t('chat.preflightProviderTitle'),
-          description: t('chat.modelDisabledByAdministrator'),
-        },
-      }
+      const selectedTier = managedModel?.routePolicy.tiers.find(
+        (tier) => tier.tier === managedModel.routePolicy.selectedTier
+      )
+      if (!managedModel?.enabled || selectedTier?.status !== 'available')
+        return {
+          focus: 'provider',
+          notice: {
+            tone: 'error',
+            title: t('chat.preflightProviderTitle'),
+            description:
+              selectedTier?.status === 'not-configured'
+                ? t('chat.modelTierNotConfigured')
+                : t('chat.modelTierDisabledByAdministrator'),
+          },
+        }
     }
 
     if (effectiveApiKey.isBlank && !providerPreset.apiKeyOptional) return {

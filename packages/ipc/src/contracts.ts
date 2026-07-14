@@ -86,6 +86,8 @@ import type {
   CloudAccountSignInRequest,
   CloudAccountSnapshot,
   CloudFeedbackSubmission,
+  CloudManagedModelConfig,
+  CloudManagedModelTier,
   CloudModelBillingQuery,
   CloudModelBillingSummary,
   CloudRedeemCodeResult,
@@ -388,6 +390,10 @@ export type IpcRequestContracts = {
   [IpcChannel.Account_GetModelBilling]: IpcRequestContract<
     CloudModelBillingQuery,
     Result<CloudModelBillingSummary>
+  >
+  [IpcChannel.Account_UpdateManagedModelTier]: IpcRequestContract<
+    CloudManagedModelTier,
+    Result<CloudManagedModelConfig>
   >
   [IpcChannel.Account_RedeemCode]: IpcRequestContract<
     CloudAccountRedeemRequest,

@@ -6,6 +6,8 @@ import type {
   CloudFeedbackSubmission,
   CloudGoogleDesktopSession,
   CloudGoogleDesktopStart,
+  CloudManagedModelConfig,
+  CloudManagedModelTier,
   CloudModelBillingQuery,
   CloudModelBillingSummary,
   CloudPasswordSession,
@@ -39,7 +41,7 @@ interface CloudAccountSessionLease {
 }
 
 interface AuthorizedJsonOptions<T> {
-  readonly method?: 'GET' | 'POST'
+  readonly method?: 'GET' | 'POST' | 'PATCH'
   readonly body?: unknown
   readonly onSuccess?: (value: T) => void
 }
@@ -174,6 +176,15 @@ export class CloudAccountService {
     if (query.limit) search.set('limit', String(query.limit))
     const suffix = search.size > 0 ? `?${search.toString()}` : ''
     return this.#authorizedJson<CloudModelBillingSummary>(`/v1/model/billing${suffix}`)
+  }
+
+  public async updateManagedModelTier(
+    tier: CloudManagedModelTier
+  ): Promise<CloudManagedModelConfig> {
+    return this.#authorizedJson<CloudManagedModelConfig>('/v1/model/config', {
+      method: 'PATCH',
+      body: { tier },
+    })
   }
 
   public async redeemCode(code: string): Promise<CloudRedeemCodeResult> {

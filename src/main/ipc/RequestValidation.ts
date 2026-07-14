@@ -411,6 +411,9 @@ const IpcRequestArgSchemas = {
       limit: z.number().int().min(1).max(100).optional(),
     })
   ),
+  [IpcChannel.Account_UpdateManagedModelTier]: single(
+    z.enum(['free', 'lite', 'balance', 'pro', 'extra'])
+  ),
   [IpcChannel.Account_RedeemCode]: single(CloudAccountRedeemRequestSchema),
   [IpcChannel.Account_SubmitFeedback]: single(CloudFeedbackSubmissionSchema),
   [IpcChannel.Account_AskSupport]: single(CloudSupportChatRequestSchema),

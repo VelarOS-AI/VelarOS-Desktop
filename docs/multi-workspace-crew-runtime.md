@@ -334,7 +334,7 @@ MVP 不做完整五态和 suspend/resume。先做：
 **但这四个"可X"里有四处会和前面的设计打架，必须先钉死：**
 
 1. **"可恢复"≠续跑，它是重启时的孤儿对账。** broker 的 future/mailbox/in-flight worker 都是内存态，应用重启即全丢——一个 `running` 的后台 agent 重启后**实际已死**。所以"可恢复"只能是：重启时把孤儿 `running` lane **归一化为终态**（`interrupted`/`aborted`）并照此展示，**不是**把它复活续跑。这有现成先例可复用：现有 `restoreSessionFromDisk()` 已经在做"清空流式临时 runtime、关 `isStreaming`"的归一化（见 `docs/chat-session-persistence.md`）。后台 lane 套同一套对账即可，但必须显式写出来——否则会有人去实现一个根本不可能存在的"重启续跑"。
-2. **不要造第二份 transcript 存储（呼应 §1.2）。** lane 本身就是一条后台 session，它的 transcript/debug 应**直接复用现有 chat-session 持久化**（`manifest-v3.json` + message chunks）。`AgentRunRecord` 是一层**薄索引/投影**，`transcriptRef`/`debugRef` 指向既有存储，而不是把完整后台 transcript 再拷一份进 run 记录。否则就正中 §1.2 警告的"另一个无限增长 transcript 容器"。
+2. **不要造第二份 transcript 存储（呼应 §1.2）。** lane 本身就是一条后台 session，它的 transcript/debug 应**直接复用现有 chat-session 持久化**（`manifest.json` + message chunks）。`AgentRunRecord` 是一层**薄索引/投影**，`transcriptRef`/`debugRef` 指向既有存储，而不是把完整后台 transcript 再拷一份进 run 记录。否则就正中 §1.2 警告的"另一个无限增长 transcript 容器"。
 3. **stop/delete 必须走 broker 取消路径，不能直接 kill lane。** 如果用户删/停的是一条 A 正在 `await` 的 B 后台 run，必须把 `cancelled` 终态**回传给 A 的 future**，否则 A 永久挂起——直接违反 §4.4"无开放式等待"。这是 §4.4 gate 3（级联取消）的**反向**：系统超时要级联取消，用户手动取消同样要级联 resolve 所有等待方。侧边栏的停止/删除动作本质是一个取消 envelope，不是一个 UI 删除。
 4. **run status 不要复用 `WorkspaceEnvelopeStatus`（同 §1.3 的纪律）。** 一条 run 一生会服务多个 envelope；run 的生命周期是 `idle/running/blocked/awaiting-input/interrupted/completed/...`，而 envelope status 是 per-request。把 envelope 枚举塞进 `AgentRunRecord.status` 是重蹈"别污染 ExecutionStatus"的覆辙。记录里可以**单列**"当前/最后一个 envelope 的状态"，但 run 自己用独立枚举。
 

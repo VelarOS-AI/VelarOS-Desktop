@@ -69,11 +69,30 @@ export interface CloudManagedModelConfig {
   protocol: 'openai-chat-completions'
   endpointPath: '/v1/model'
   defaultModel: 'velar/auto'
+  routePolicy: CloudManagedModelRoutePolicy
   models: ReadonlyArray<{
     id: string
     label: string
     task: 'auto' | 'chat' | 'coding' | 'browser' | 'vision' | 'background' | 'fast' | 'embedding'
-    enabled: boolean
+  }>
+}
+
+export type CloudManagedModelTier = 'free' | 'lite' | 'balance' | 'pro' | 'extra'
+
+export interface CloudManagedModelRoutePolicy {
+  selectedTier: CloudManagedModelTier
+  tiers: ReadonlyArray<{
+    tier: CloudManagedModelTier
+    displayName: string
+    status: 'available' | 'disabled' | 'not-configured'
+    billing: 'monthly-request-quota' | 'velar-credits'
+    quota?: {
+      periodKey: string
+      used: number
+      limit: number
+      remaining: number
+      resetsAt: string
+    }
   }>
 }
 

@@ -1,72 +1,16 @@
+import { MemoryTreeSchemaSql } from '../schema/MemoryTreeSchema'
+
 import type { StorageMigration } from './MigrationTypes'
 
-/** V1 完整初始 schema：记忆、命令历史、知识库。 */
+/** 测试版 v1 完整存储基线。 */
 export const InitialStorageMigration: StorageMigration = {
   version: 1,
-  name: 'initial_storage',
+  name: 'beta_storage_baseline',
   upSql: `
-    -- ── 记忆 ──────────────────────────────────────────────────────────────────
-    CREATE TABLE IF NOT EXISTS memories (
-      id TEXT PRIMARY KEY,
-      kind TEXT NOT NULL,
-      title TEXT NOT NULL,
-      summary TEXT NOT NULL DEFAULT '',
-      content TEXT NOT NULL,
-      source TEXT NOT NULL DEFAULT '',
-      tags_json TEXT NOT NULL DEFAULT '[]',
-      metadata_json TEXT NOT NULL DEFAULT '{}',
-      index_status TEXT NOT NULL DEFAULT 'pending',
-      index_error TEXT NOT NULL DEFAULT '',
-      chunk_count INTEGER NOT NULL DEFAULT 0,
-      archived INTEGER NOT NULL DEFAULT 0,
-      index_text_hash TEXT NOT NULL DEFAULT '',
-      embedding_provider TEXT NOT NULL DEFAULT '',
-      embedding_model TEXT NOT NULL DEFAULT '',
-      created_at INTEGER NOT NULL,
-      updated_at INTEGER NOT NULL,
-      last_accessed_at INTEGER NOT NULL
-    ) STRICT;
-
-    CREATE TABLE IF NOT EXISTS memory_chunks (
-      id TEXT PRIMARY KEY,
-      memory_id TEXT NOT NULL,
-      chunk_index INTEGER NOT NULL,
-      content TEXT NOT NULL,
-      embedding_json TEXT NOT NULL DEFAULT '',
-      embedding_model TEXT NOT NULL DEFAULT '',
-      embedding_dimensions INTEGER NOT NULL DEFAULT 0,
-      created_at INTEGER NOT NULL,
-      updated_at INTEGER NOT NULL,
-      FOREIGN KEY (memory_id) REFERENCES memories(id) ON DELETE CASCADE
-    ) STRICT;
-
-    CREATE VIRTUAL TABLE IF NOT EXISTS memory_search_fts USING fts5(
-      memory_id UNINDEXED,
-      title,
-      summary,
-      content,
-      tags,
-      tokenize = 'unicode61'
-    );
-
-    CREATE INDEX IF NOT EXISTS idx_memories_kind ON memories(kind);
-    CREATE INDEX IF NOT EXISTS idx_memories_archived ON memories(archived);
-    CREATE INDEX IF NOT EXISTS idx_memories_updated_at ON memories(updated_at DESC);
-    CREATE INDEX IF NOT EXISTS idx_memories_accessed_at ON memories(last_accessed_at DESC);
-    CREATE INDEX IF NOT EXISTS idx_memories_index_status ON memories(index_status);
-    CREATE INDEX IF NOT EXISTS idx_memories_source ON memories(source);
-    CREATE INDEX IF NOT EXISTS idx_memories_embedding_runtime
-      ON memories(embedding_provider, embedding_model, index_status);
-    CREATE INDEX IF NOT EXISTS idx_memories_workspace_root
-      ON memories(json_extract(metadata_json, '$.workspaceRoot'));
-    CREATE INDEX IF NOT EXISTS idx_memories_task_key
-      ON memories(json_extract(metadata_json, '$.taskKey'));
-    CREATE INDEX IF NOT EXISTS idx_memory_chunks_memory_id ON memory_chunks(memory_id);
-    CREATE INDEX IF NOT EXISTS idx_memory_chunks_chunk_index ON memory_chunks(memory_id, chunk_index);
-
-    -- ── 命令历史 & 后台任务 ───────────────────────────────────────────────────
+    -- 命令历史与后台任务
     CREATE TABLE IF NOT EXISTS command_runs (
       id TEXT PRIMARY KEY,
+      session_id TEXT,
       scope TEXT NOT NULL,
       command TEXT NOT NULL,
       cwd TEXT NOT NULL,
@@ -91,10 +35,12 @@ export const InitialStorageMigration: StorageMigration = {
     CREATE TABLE IF NOT EXISTS background_tasks (
       id TEXT PRIMARY KEY,
       run_id TEXT NOT NULL UNIQUE,
+      session_id TEXT,
       scope TEXT NOT NULL,
       command TEXT NOT NULL,
       cwd TEXT NOT NULL,
       pid INTEGER NOT NULL,
+      process_started_at TEXT,
       log_path TEXT,
       ports_json TEXT NOT NULL DEFAULT '[]',
       reason TEXT,
@@ -117,12 +63,58 @@ export const InitialStorageMigration: StorageMigration = {
       ON command_runs(background, started_at DESC);
     CREATE INDEX IF NOT EXISTS idx_command_runs_success_started_at
       ON command_runs(success, started_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_command_runs_session_started_at
+      ON command_runs(session_id, started_at DESC);
     CREATE INDEX IF NOT EXISTS idx_background_tasks_started_at
       ON background_tasks(started_at DESC);
     CREATE INDEX IF NOT EXISTS idx_background_tasks_pid
       ON background_tasks(pid);
+    CREATE INDEX IF NOT EXISTS idx_background_tasks_session_started_at
+      ON background_tasks(session_id, started_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_background_tasks_pid_process_started_at
+      ON background_tasks(pid, process_started_at);
 
-    -- ── 知识库 ────────────────────────────────────────────────────────────────
+    -- 定时任务
+    CREATE TABLE IF NOT EXISTS scheduled_tasks (
+      id TEXT PRIMARY KEY,
+      name TEXT NOT NULL,
+      prompt TEXT NOT NULL,
+      schedule_json TEXT NOT NULL,
+      space TEXT NOT NULL DEFAULT 'system',
+      workspace_root TEXT,
+      browser_url TEXT,
+      provider TEXT,
+      model TEXT,
+      reasoning_level TEXT,
+      prompt_features_json TEXT NOT NULL DEFAULT '[]',
+      goal_mode INTEGER NOT NULL DEFAULT 0,
+      attachments_json TEXT NOT NULL DEFAULT '[]',
+      image_attachments_json TEXT NOT NULL DEFAULT '[]',
+      enabled INTEGER NOT NULL DEFAULT 1,
+      next_run_at INTEGER,
+      last_run_at INTEGER,
+      last_run_status TEXT,
+      created_at INTEGER NOT NULL,
+      updated_at INTEGER NOT NULL
+    ) STRICT;
+
+    CREATE INDEX IF NOT EXISTS idx_scheduled_tasks_due
+      ON scheduled_tasks(enabled, next_run_at);
+
+    CREATE TABLE IF NOT EXISTS scheduled_task_runs (
+      id TEXT PRIMARY KEY,
+      task_id TEXT NOT NULL,
+      started_at INTEGER NOT NULL,
+      finished_at INTEGER,
+      status TEXT NOT NULL,
+      detail TEXT,
+      FOREIGN KEY (task_id) REFERENCES scheduled_tasks(id) ON DELETE CASCADE
+    ) STRICT;
+
+    CREATE INDEX IF NOT EXISTS idx_scheduled_task_runs_task
+      ON scheduled_task_runs(task_id, started_at DESC);
+
+    -- 工作区知识库
     CREATE TABLE IF NOT EXISTS knowledge_documents (
       id TEXT PRIMARY KEY,
       workspace_root TEXT NOT NULL,
@@ -205,5 +197,8 @@ export const InitialStorageMigration: StorageMigration = {
       ON knowledge_file_index(index_runtime_key, source_kind);
     CREATE INDEX IF NOT EXISTS idx_knowledge_file_index_last_seen
       ON knowledge_file_index(last_seen_at DESC);
+
+    -- 记忆树
+    ${MemoryTreeSchemaSql}
   `,
 }

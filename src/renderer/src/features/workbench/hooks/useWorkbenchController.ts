@@ -59,6 +59,8 @@ export function useWorkbenchController(options: UseWorkbenchControllerOptions = 
     activeProject: project.activeProject,
     rootEntries: tree.rootEntries,
   })
+  const commandState = command.state
+  const commandActions = command.actions
   const projectIndex = useWorkbenchProjectIndexController({
     activeProject: project.activeProject,
     enabled: options.projectIndexEnabled ?? true,
@@ -68,11 +70,11 @@ export function useWorkbenchController(options: UseWorkbenchControllerOptions = 
     onSelectEntryPath: tree.setSelectedEntryPath,
     onFileMetadataSaved: tree.refreshTreeFileMetadata,
     onFileSaved: () => {
-      command.markValidationStale()
+      commandActions.command.markValidationStale()
       void projectIndex.refreshProjectIndex()
     },
     onExternalFilesChanged: () => {
-      command.markValidationStale()
+      commandActions.command.markValidationStale()
       void tree.refreshLoadedDirectories()
       void projectIndex.refreshProjectIndex()
     },
@@ -98,7 +100,7 @@ export function useWorkbenchController(options: UseWorkbenchControllerOptions = 
     pruneTreeCache: tree.pruneTreeCache,
     resetSearch: search.resetSearch,
     onTreeChanged: () => {
-      command.markValidationStale()
+      commandActions.command.markValidationStale()
       void projectIndex.refreshProjectIndex()
     },
   })
@@ -302,20 +304,20 @@ export function useWorkbenchController(options: UseWorkbenchControllerOptions = 
     isSearchingEntries: search.isSearchingEntries,
     isIndexingProject: projectIndex.isIndexingProject,
     isStartingProjectAiIndex: projectIndex.isStartingProjectAiIndex,
-    isRunningCommand: command.isRunningCommand,
-    hasActiveRunCommand: command.hasActiveRunCommand,
-    isValidationStale: command.isValidationStale,
-    commandInput: command.commandInput,
-    commandResult: command.commandResult,
-    commandHistory: command.commandHistory,
-    commandSuggestions: command.commandSuggestions,
-    runConfigurations: command.runConfigurations,
-    runOutputLines: command.runOutputLines,
-    terminalSessions: command.terminalSessions,
-    activeTerminalSessionId: command.activeTerminalSessionId,
-    runSessions: command.runSessions,
-    activeRunSessionId: command.activeRunSessionId,
-    lastLaunchedCommand: command.lastLaunchedCommand,
+    isRunningCommand: commandState.command.isRunningCommand,
+    hasActiveRunCommand: commandState.command.hasActiveRunCommand,
+    isValidationStale: commandState.command.isValidationStale,
+    commandInput: commandState.command.commandInput,
+    commandResult: commandState.command.commandResult,
+    commandHistory: commandState.command.commandHistory,
+    commandSuggestions: commandState.command.commandSuggestions,
+    runConfigurations: commandState.command.runConfigurations,
+    runOutputLines: commandState.command.runOutputLines,
+    terminalSessions: commandState.terminal.terminalSessions,
+    activeTerminalSessionId: commandState.terminal.activeTerminalSessionId,
+    runSessions: commandState.run.runSessions,
+    activeRunSessionId: commandState.run.activeRunSessionId,
+    lastLaunchedCommand: commandState.command.lastLaunchedCommand,
     projectIndexResult: projectIndex.projectIndexResult,
     projectAiIndexStatus: projectIndex.projectAiIndexStatus,
     projectContextIndex,
@@ -327,9 +329,9 @@ export function useWorkbenchController(options: UseWorkbenchControllerOptions = 
     setAutomatedPreviewActive: editor.setAutomatedPreviewActive,
     setTreeActionName: mutation.setTreeActionName,
     setSearchQuery: search.setSearchQuery,
-    setCommandInput: command.setCommandInput,
-    setActiveTerminalSessionId: command.setActiveTerminalSessionId,
-    clearCommandResult: command.clearCommandResult,
+    setCommandInput: commandActions.command.setCommandInput,
+    setActiveTerminalSessionId: commandActions.terminal.setActiveTerminalSessionId,
+    clearCommandResult: commandActions.command.clearCommandResult,
     selectEntryPath: tree.setSelectedEntryPath,
     addProject,
     removeProject,
@@ -367,20 +369,20 @@ export function useWorkbenchController(options: UseWorkbenchControllerOptions = 
     saveAllOpenFiles: editor.saveAllOpenFiles,
     reloadSelectedFileFromDisk: editor.reloadSelectedFileFromDisk,
     resolveSelectedExternalFileConflict: editor.resolveSelectedExternalFileConflict,
-    runCommand: command.runCommand,
-    rerunLastCommand: command.rerunLastCommand,
-    createTerminalSession: command.createTerminalSession,
-    setTerminalInput: command.setTerminalInput,
-    runTerminalInput: command.runTerminalInput,
-    stopTerminalSession: command.stopTerminalSession,
-    closeTerminalSession: command.closeTerminalSession,
-    setActiveRunSessionId: command.setActiveRunSessionId,
-    launchRunSession: command.launchRunSession,
-    stopRunSession: command.stopRunSession,
-    restartRunSession: command.restartRunSession,
-    closeRunSession: command.closeRunSession,
-    setRunSessionInput: command.setRunSessionInput,
-    writeRunSessionInput: command.writeRunSessionInput,
-    sendRunSessionInterrupt: command.sendRunSessionInterrupt,
+    runCommand: commandActions.command.runCommand,
+    rerunLastCommand: commandActions.command.rerunLastCommand,
+    createTerminalSession: commandActions.terminal.createTerminalSession,
+    setTerminalInput: commandActions.terminal.setTerminalInput,
+    runTerminalInput: commandActions.terminal.runTerminalInput,
+    stopTerminalSession: commandActions.terminal.stopTerminalSession,
+    closeTerminalSession: commandActions.terminal.closeTerminalSession,
+    setActiveRunSessionId: commandActions.run.setActiveRunSessionId,
+    launchRunSession: commandActions.run.launchRunSession,
+    stopRunSession: commandActions.run.stopRunSession,
+    restartRunSession: commandActions.run.restartRunSession,
+    closeRunSession: commandActions.run.closeRunSession,
+    setRunSessionInput: commandActions.run.setRunSessionInput,
+    writeRunSessionInput: commandActions.run.writeRunSessionInput,
+    sendRunSessionInterrupt: commandActions.run.sendRunSessionInterrupt,
   }
 }

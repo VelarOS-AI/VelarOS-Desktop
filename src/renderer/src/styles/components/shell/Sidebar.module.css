@@ -433,14 +433,6 @@ button.sessionFolderMain {
   color: var(--foreground);
 }
 
-.sessionFolderGroup[data-unavailable='true'] .sessionFolderHeader {
-  opacity: 0.72;
-}
-
-.sessionFolderGroup[data-unavailable='true'] .sessionFolderGlyphIcon {
-  color: var(--status-amber);
-}
-
 .sessionFolderHeader[data-active='true'] button.sessionFolderMain,
 .sessionFolderHeader[data-active='true'] .sessionFolderMain svg,
 .sessionFolderHeader[data-active='true'] .sessionFolderTitle,

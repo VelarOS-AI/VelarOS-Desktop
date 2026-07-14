@@ -18,7 +18,6 @@ import {
   PlusIcon,
   PushPinSimpleIcon,
   PushPinSimpleSlashIcon,
-  WarningCircleIcon,
 } from '@phosphor-icons/react'
 
 import { type WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
@@ -683,17 +682,13 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
 
   const renderFolderGroup = (group: (typeof folderGroups)[number]): ReactElement => {
     const folderCollapsed = collapsedFolderIds.has(group.folderId)
-    const folderUnavailable = group.availability === 'migration-failed'
-    const folderTitle = folderUnavailable
-      ? t('sidebar.migrationUnavailableTitle')
-      : group.title.trim() || t('sidebar.newConversationTitle')
+    const folderTitle = group.title.trim() || t('sidebar.newConversationTitle')
     const folderHasActiveMember = group.folderId === activeSessionId
 
     return (
       <li
         key={group.folderId}
         className={styles.sessionFolderGroup}
-        data-unavailable={folderUnavailable}
         data-dragging={folderDragState?.draggingFolderId === group.folderId}
         data-drop-placement={optionalWhen(
           folderDragState?.overFolderId === group.folderId,
@@ -728,17 +723,9 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
           className={styles.sessionFolderHeader}
           data-pinned={group.isPinned}
           data-active={folderHasActiveMember}
-          draggable={!folderUnavailable}
-          title={
-            folderUnavailable
-              ? t('sidebar.migrationUnavailableDescription', {
-                  version: group.unavailableSourceVersion ?? '?',
-                })
-              : t('sidebar.reorderFolder')
-          }
-          onDragStart={(event) => {
-            if (!folderUnavailable) beginFolderDrag(event, group.folderId)
-          }}
+          draggable
+          title={t('sidebar.reorderFolder')}
+          onDragStart={(event) => beginFolderDrag(event, group.folderId)}
           onMouseEnter={() => setActiveFolderTitleMarqueeId(group.folderId)}
           onMouseLeave={() => setActiveFolderTitleMarqueeId(null)}
         >
@@ -752,12 +739,9 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
             variant="ghost"
             size="sm"
             className={styles.sessionFolderMain}
-            aria-expanded={folderUnavailable ? undefined : !folderCollapsed}
-            disabled={folderUnavailable}
+            aria-expanded={!folderCollapsed}
             data-active={folderHasActiveMember}
-            onClick={() => {
-              if (!folderUnavailable) toggleFolder(group.folderId)
-            }}
+            onClick={() => toggleFolder(group.folderId)}
           >
             <span className={styles.sessionFolderLeadIconSlot} aria-hidden="true">
               {folderCollapsed ? (
@@ -767,11 +751,7 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
               )}
               <DotsSixVerticalIcon className={styles.sessionFolderDragIcon} />
             </span>
-            {folderUnavailable ? (
-              <WarningCircleIcon className={styles.sessionFolderGlyphIcon} />
-            ) : (
-              <FolderSimpleIcon className={styles.sessionFolderGlyphIcon} />
-            )}
+            <FolderSimpleIcon className={styles.sessionFolderGlyphIcon} />
             <SidebarMarqueeTitle
               className={styles.sessionFolderTitle}
               title={folderTitle}
@@ -781,69 +761,63 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
             </SidebarMarqueeTitle>
           </Button>
 
-          {!folderUnavailable && (
-            <div
-              className={styles.sessionFolderControls}
-              data-folder-drag-exempt="true"
+          <div
+            className={styles.sessionFolderControls}
+            data-folder-drag-exempt="true"
+            draggable={false}
+          >
+            <IconButton
+              label={group.isPinned ? t('sidebar.unpinFolder') : t('sidebar.pinFolder')}
+              size="icon-sm"
+              variant="ghost"
+              className={`${styles.sessionAction} ${styles.sessionFolderPinButton}`}
+              data-pinned={group.isPinned}
               draggable={false}
+              onClick={(event) => {
+                event.stopPropagation()
+                actions.onSetFolderPinned(group.folderId, !group.isPinned)
+              }}
             >
-              <IconButton
-                label={group.isPinned ? t('sidebar.unpinFolder') : t('sidebar.pinFolder')}
-                size="icon-sm"
-                variant="ghost"
-                className={`${styles.sessionAction} ${styles.sessionFolderPinButton}`}
-                data-pinned={group.isPinned}
-                draggable={false}
-                onClick={(event) => {
-                  event.stopPropagation()
-                  actions.onSetFolderPinned(group.folderId, !group.isPinned)
-                }}
-              >
-                {group.isPinned ? (
-                  <PushPinSimpleSlashIcon className={styles.sessionActionIcon} />
-                ) : (
-                  <PushPinSimpleIcon className={styles.sessionActionIcon} />
-                )}
-              </IconButton>
+              {group.isPinned ? (
+                <PushPinSimpleSlashIcon className={styles.sessionActionIcon} />
+              ) : (
+                <PushPinSimpleIcon className={styles.sessionActionIcon} />
+              )}
+            </IconButton>
 
-              <IconButton
-                label={t('sidebar.archiveFolder')}
-                size="icon-sm"
-                variant="ghost"
-                className={`${styles.sessionAction} ${styles.sessionFolderArchiveButton}`}
-                disabled={isDeleteDisabled || deletingSessionId === group.folderId}
-                draggable={false}
-                onClick={(event) => {
-                  event.stopPropagation()
-                  setPendingArchiveFolder({ folderId: group.folderId, title: folderTitle })
-                }}
-              >
-                <ArchiveIcon className={styles.sessionActionIcon} />
-              </IconButton>
-            </div>
-          )}
-
-          <span className={styles.sessionFolderCount}>
-            {folderUnavailable ? t('sidebar.unavailable') : group.members.length}
-          </span>
-
-          {!folderUnavailable && (
-            <div
-              className={styles.folderAddControl}
-              data-folder-drag-exempt="true"
+            <IconButton
+              label={t('sidebar.archiveFolder')}
+              size="icon-sm"
+              variant="ghost"
+              className={`${styles.sessionAction} ${styles.sessionFolderArchiveButton}`}
+              disabled={isDeleteDisabled || deletingSessionId === group.folderId}
               draggable={false}
-              onMouseEnter={(event) => openAddMenu(group.folderId, event.currentTarget)}
-              onMouseLeave={scheduleAddMenuClose}
+              onClick={(event) => {
+                event.stopPropagation()
+                setPendingArchiveFolder({ folderId: group.folderId, title: folderTitle })
+              }}
             >
-              <span
-                className={styles.folderAddButton}
-                aria-label={t('sidebar.addWorkspaceToFolder')}
-                title={t('sidebar.addWorkspaceToFolder')}
-              >
-                <PlusIcon className={styles.sessionActionIcon} />
-              </span>
-            </div>
-          )}
+              <ArchiveIcon className={styles.sessionActionIcon} />
+            </IconButton>
+          </div>
+
+          <span className={styles.sessionFolderCount}>{group.members.length}</span>
+
+          <div
+            className={styles.folderAddControl}
+            data-folder-drag-exempt="true"
+            draggable={false}
+            onMouseEnter={(event) => openAddMenu(group.folderId, event.currentTarget)}
+            onMouseLeave={scheduleAddMenuClose}
+          >
+            <span
+              className={styles.folderAddButton}
+              aria-label={t('sidebar.addWorkspaceToFolder')}
+              title={t('sidebar.addWorkspaceToFolder')}
+            >
+              <PlusIcon className={styles.sessionActionIcon} />
+            </span>
+          </div>
         </div>
 
         {!folderCollapsed && !group.members.isEmpty && (

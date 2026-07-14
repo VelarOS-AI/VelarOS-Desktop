@@ -1,5 +1,4 @@
 import { randomUUID } from 'node:crypto'
-import { mkdir, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -63,6 +62,7 @@ import { ChatStateStore } from '../storage/chat/StateStore'
 import { httpClient } from '../storage/core/HttpClient'
 import { storagePathService } from '../storage/core/PathService'
 import { VelarHookEndpointStore } from '../storage/hooks/VelarHookEndpointStore'
+import { writeWindowCaptureArtifact } from '../storage/hooks/WindowCaptureArtifactStore'
 import { ScheduledTaskLedgerFileStore } from '../storage/scheduler/ScheduledTaskLedgerStore'
 import { ScheduledTaskTranscriptFileStore } from '../storage/scheduler/ScheduledTaskTranscriptStore'
 import { WhisperTranscriptionService } from '../storage/speech/WhisperTranscriptionService'
@@ -622,13 +622,12 @@ function createVelarHookCommandGateway(
       authorization.assertCurrent()
       const outputDir = normalizeHookText(command.outputDir) ?? tmpdir()
       authorization.assertCurrent()
-      await mkdir(outputDir, { recursive: true })
-      authorization.assertCurrent()
-      const filePath = join(
+      const filePath = await writeWindowCaptureArtifact({
         outputDir,
-        `velaros-window-${command.sessionId.trim().replace(/[^\w.-]/g, '_')}-${Date.now()}.png`
-      )
-      await writeFile(filePath, image.toPNG())
+        sessionId: command.sessionId,
+        png: image.toPNG(),
+      })
+      authorization.assertCurrent()
       const size = image.getSize()
       return { captured: true, filePath, width: size.width, height: size.height }
     },

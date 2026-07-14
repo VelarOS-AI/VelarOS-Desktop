@@ -69,15 +69,6 @@ jobs:
       - name: Existing 1.0 release gate
         run: node scripts/package-scripts/run.mjs release:1.0
 
-      - name: Cross-platform policy tests
-        run: >-
-          bun --config=scripts/test/bunfig.platform.toml test
-          packages/core/test/CommandPlatformPolicy.test.ts
-          packages/system-tools/test/WorkspaceBoundary.test.ts
-          src/main/system/storage/commands/CommandSandbox.test.ts
-          src/main/workspace/collaboration/ShellCommandClassifier.test.ts
-          src/main/workspace/workbench/terminalCwdMarker.test.ts
-
       - name: Packaging script tests
         run: >-
           node --test

@@ -13,7 +13,6 @@ import type { Result } from '@velaros/core/result'
 import type {
   AgentProviderRuntimeConfig,
   ChatProviderId,
-  CloudManagedModelConfig,
   ProviderModelCatalog,
 } from '@velaros/core/types'
 
@@ -35,7 +34,6 @@ interface UseProviderModelSettingsOptions {
   ) => Promise<Result<void>>
   includeDebugProviders?: boolean
   includeManagedProviders?: boolean
-  managedModel?: CloudManagedModelConfig
   t: Translate
 }
 
@@ -163,35 +161,13 @@ export function buildProviderSuggestedModelOptions({
   provider,
   currentModel,
   catalog,
-  managedModel,
-  disabledDescription,
 }: {
   provider: ChatProviderId
   currentModel: string
   catalog: Nullable<ProviderModelCatalog>
-  managedModel?: CloudManagedModelConfig
-  disabledDescription?: string
 }): ProviderSuggestedModelOption[] {
   const options: ProviderSuggestedModelOption[] = []
   const seen = new Set<string>()
-
-  if (provider === 'velar' && managedModel) {
-    managedModel.models
-      .filter((model) => model.task !== 'embedding')
-      .forEach((model) => {
-        appendModelOption(options, seen, provider, model.id, model.label, {
-          disabled: model.enabled === false,
-          description: model.enabled === false ? disabledDescription : undefined,
-        })
-      })
-    if (!seen.has(currentModel.trim())) {
-      appendModelOption(options, seen, provider, currentModel, currentModel, {
-        disabled: true,
-        description: disabledDescription,
-      })
-    }
-    return options
-  }
 
   appendModelOption(options, seen, provider, currentModel)
 
@@ -366,7 +342,6 @@ export function useProviderModelSettings({
   setProviderRuntimeConfig,
   includeDebugProviders = false,
   includeManagedProviders = false,
-  managedModel,
   t,
 }: UseProviderModelSettingsOptions): UseProviderModelSettingsReturn {
   const [selectedProvider, setSelectedProvider] = useState<ChatProviderId>(initialProvider)
@@ -474,10 +449,8 @@ export function useProviderModelSettings({
         provider: selectedProvider,
         currentModel: modelDraft,
         catalog: activeModelCatalog,
-        managedModel,
-        disabledDescription: t('chat.modelDisabledByAdministrator'),
       }),
-    [activeModelCatalog, managedModel, modelDraft, selectedProvider, t]
+    [activeModelCatalog, modelDraft, selectedProvider]
   )
 
   const loadModelSuggestions = useCallback(

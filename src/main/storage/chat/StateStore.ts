@@ -3,7 +3,7 @@ import { existsSync, readdirSync, readFileSync, rmSync } from 'node:fs'
 import { mkdir, readdir, readFile, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 
-import { CHAT_STORAGE_FORMAT_VERSION } from '@velaros/core/constants/chatStorage'
+import { CHAT_STORAGE_SCHEMA_VERSION } from '@velaros/core/constants/chatStorage'
 import { StoragePaths } from '@velaros/core/constants/storage'
 import type {
   ChatContextEvidenceRecord,
@@ -24,19 +24,16 @@ import { asRecord, readStringScalar } from '@velaros/core/utils/unknownJsonRecor
 import { storagePathService } from '../core/PathService'
 
 /**
- * v6 会话状态 manifest 文件名（位于成员目录的 archive/ 私有存档区）。
- *
- * v6 起采用 storage/chat/sessions/<memberId>/ 布局：archive/（存档）、workspace/（system
- * 执行根）、browser/<site>/ 三分区物理隔离，模型可见性由目录结构而非黑名单表达。
- * 旧 v5（storage/sessions 哈希目录、存档与执行根混放）不再读取也不迁移（clean break）。
+ * 测试版 v1 会话 manifest，位于成员目录的 archive/ 私有存档区。
+ * storage/chat/sessions/<memberId>/ 按 archive/、workspace/、browser/<site>/ 物理分区。
  */
-const ChatSessionStateFileName = 'manifest-v6.json'
+const ChatSessionStateFileName = 'manifest.json'
 /** 子 Agent 执行线程独立文件名（位于成员 archive/ 存档区根）。 */
 const ChatWorkerThreadsFileName = 'worker-threads-v1.json'
 /** 子 Agent 执行线程详情目录名（每个线程一个文件，按需加载）。 */
 const WorkerThreadDetailDirectoryName = 'worker-thread-details'
 /** manifest schema 版本；与 renderer 保存的 ChatSessionStateSaveSnapshot.version 对齐。 */
-const SessionStateSchemaVersion = CHAT_STORAGE_FORMAT_VERSION
+const SessionStateSchemaVersion = CHAT_STORAGE_SCHEMA_VERSION
 /** 单 chunk 最多消息条数；影响随机读放大与 manifest.chunks 数量。 */
 const MessageChunkSize = 64
 /** message chunk 文件目录名（相对隐藏系统工作区）。 */
@@ -62,7 +59,7 @@ interface MessageChunkRef {
 
 /**
  * 一条消息时间线在 manifest 中的引用。
- * 线性主线仍沿用旧 `branch:{id}` key，避免迁移既有 chunk 目录。
+ * 线性主线使用 `branch:{id}` key。
  */
 interface MessageTimelineRef {
   key: string
@@ -71,7 +68,7 @@ interface MessageTimelineRef {
 }
 
 /**
- * 磁盘 manifest 根结构（manifest-v6.json）。
+ * 磁盘 manifest 根结构（manifest.json）。
  * session 字段不含 messages 数组——消息只在 chunks 里。
  * 扁平「一 session = 一工作区」，不再有内嵌 workspaceContexts。
  */
@@ -157,11 +154,11 @@ interface EvidenceLedgerCandidate {
 }
 
 /**
- * 会话**完整状态**磁盘存储（`schema v4`）。
+ * 会话完整状态磁盘存储。
  *
  * ## 布局（每个隐藏系统/共享工作区）
  * ```
- * manifest-v4.json          ← 轻量元数据 + `timeline`/`chunk` 索引
+ * manifest.json             ← 轻量元数据 + `timeline`/`chunk` 索引
  * messages/{hash(timelineKey)}/
  *   00000000.json             ← 最多 64 条 `ChatMessage`
  *   00000064.json
@@ -180,7 +177,6 @@ interface EvidenceLedgerCandidate {
  * - {@link SessionSearchService.loadAllSessions}
  * - {@link ContextRetrievalIndexBuilder} / {@link ChatContextRetrievalService}
  *
- * `v1` `chat-state-v1.json` 已废弃，不再读取。
  */
 class ChatStateStore {
   private readonly sessionWriteQueues = new Map<string, Promise<void>>()
@@ -188,7 +184,7 @@ class ChatStateStore {
   /**
    * 异步保存会话状态。
    *
-   * @param input v4 {@link ChatSessionStateSaveSnapshot}
+   * @param input 当前基线的 {@link ChatSessionStateSaveSnapshot}
    *
    * 无内容变化（manifest fingerprint 相同）时 early return，不写盘。
    */
@@ -502,7 +498,7 @@ class ChatStateStore {
     }
   }
 
-  /** 解析 v4 save 输入；失败返回 null 并打日志。 */
+  /** 解析当前 save 输入；失败返回 null 并打日志。 */
   private parseSessionSaveInput(
     sessionId: string,
     input: ChatSessionStateSaveSnapshot
@@ -525,7 +521,7 @@ class ChatStateStore {
     session: Record<string, any>,
     timelines: TimelineSaveInput[]
   ): TimelineSaveInput[] {
-    // v5：每个 session 只有一条线性主线 timeline（branch:{activeBranchId}）。
+    // 每个 session 只有一条线性主线 timeline（branch:{activeBranchId}）。
     const allowedTimelineKeys = new Set<string>([
       this.branchTimelineKey(this.resolveActiveBranchId(session)),
     ])
@@ -602,7 +598,7 @@ class ChatStateStore {
     }
   }
 
-  /** 从 session 元数据 + 各 timeline 消息条数生成 manifest-v4 根结构。 */
+  /** 从 session 元数据 + 各 timeline 消息条数生成 manifest 根结构。 */
   private buildManifest(
     session: Record<string, any>,
     timelines: Map<string, ChatMessage[]>
@@ -1196,7 +1192,7 @@ class ChatStateStore {
 
   /**
    * 将 manifest 还原为 renderer 可用的扁平 StoredChatSession 形状（含活跃 timeline 窗口）。
-   * v5：一 session = 一工作区，单条线性主线 + 一组 worker threads，无内嵌 workspaceContexts。
+   * 一 session = 一工作区，单条线性主线 + 一组 worker threads。
    * 首屏与全量恢复路径一致（窗口只截到活跃 timeline 的最近一屏）。
    */
   private async rehydrateSessionForRenderer(
@@ -1228,7 +1224,7 @@ class ChatStateStore {
     return summaries
   }
 
-  /** 按 sessionId 异步读取 manifest-v6.json。 */
+  /** 按 sessionId 异步读取 manifest.json。 */
   private async loadManifest(sessionId: string): Promise<Nullable<SessionManifest>> {
     return this.loadManifestFromPath(this.getManifestPath(sessionId))
   }
@@ -1286,8 +1282,7 @@ class ChatStateStore {
   private normalizeManifest(raw: string): Nullable<SessionManifest> {
     try {
       const parsed = JSON.parse(raw) as Partial<SessionManifest>
-      // v6：只接受本版本 manifest。旧版本文件名不同、不会进来；
-      // 即使误读到也因 version 不符被拒，clean break、不迁移。
+      // 只接受当前基线 manifest。
       if (
         parsed.version !== SessionStateSchemaVersion ||
         !isString(parsed.sessionId) ||
@@ -1519,7 +1514,7 @@ class ChatStateStore {
 
   /**
    * 解析线性主线或指定历史主线 id 的 timeline ref。
-   * v5：每个 session 只有一条线性主线，按 branch:{branchId} 寻址。
+   * 每个 session 只有一条线性主线，按 branch:{branchId} 寻址。
    */
   private resolveTimelineRef(
     manifest: SessionManifest,
@@ -1541,7 +1536,7 @@ class ChatStateStore {
     return toNullable(manifest.timelines.find((timeline) => timeline.key === key))
   }
 
-  /** 线性主线 timeline 命名沿用旧 `branch:` 前缀，避免迁移既有 chunk 目录。 */
+  /** 线性主线 timeline 使用 `branch:` 前缀。 */
   private branchTimelineKey(branchId: string): string {
     return `branch:${branchId}`
   }
@@ -1551,7 +1546,7 @@ class ChatStateStore {
     return this.hashJson(timelineKey)
   }
 
-  /** manifest-v6.json 绝对路径（成员 archive/ 存档区内）。 */
+  /** manifest.json 绝对路径（成员 archive/ 存档区内）。 */
   private getManifestPath(sessionId: string): string {
     return this.getManifestPathInDir(storagePathService.getSessionArchivePath(sessionId))
   }

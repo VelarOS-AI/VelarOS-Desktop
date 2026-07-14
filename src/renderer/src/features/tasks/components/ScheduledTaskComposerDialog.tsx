@@ -64,13 +64,15 @@ import { buildComposerMessage } from '@utils/chat/chatComposer.utils'
 import { formatChatComposerLimitViolation } from '@utils/chat/chatComposerLimits'
 import {
   buildAvailableProviderModelOptions,
+  parseVelarManagedTierOptionValue,
   resolveEffectiveProviderModelSelection,
+  toVelarManagedTierOptionValue,
 } from '@utils/model/modelOptions.utils'
 import { StyleUtils } from '@utils/style/style.utils'
 import { useGlobalMessage } from '@/contexts/GlobalMessageContext'
 import { useI18n } from '@/i18n'
 import { rendererIpc } from '@/ipc'
-import { useCloudManagedModelConfig } from '@/runtime/account/CloudAccountContext'
+import { useCloudAccount, useCloudManagedModelConfig } from '@/runtime/account/CloudAccountContext'
 
 import {
   defaultScheduleFormDraft,
@@ -794,6 +796,7 @@ function useScheduledTaskModelControls({
   thinkingDepth: ChatInputThinkingDepthControl
 } {
   const { t } = useI18n()
+  const { updateManagedModelTier } = useCloudAccount()
   const { config, isSaving } = useChatConfig()
   const { modelProvider } = useSystemConfig()
   const managedModel = useCloudManagedModelConfig()
@@ -836,19 +839,35 @@ function useScheduledTaskModelControls({
     return {
       label: t('chat.selectModel'),
       provider: effectiveSelection.provider,
-      model: effectiveSelection.model,
+      model:
+        effectiveSelection.provider === 'velar' && managedModel
+          ? toVelarManagedTierOptionValue(managedModel.routePolicy.selectedTier)
+          : effectiveSelection.model,
       providers: providerModelOptions,
       disabled: disabled || isSaving,
-      onChange: onModelSelectionChange,
+      onChange: (nextProvider, nextModel) => {
+        const tier =
+          nextProvider === 'velar' ? parseVelarManagedTierOptionValue(nextModel) : undefined
+        if (tier && managedModel) {
+          onModelSelectionChange(nextProvider, managedModel.defaultModel)
+          void updateManagedModelTier(tier).catch((error) => {
+            Log.tag('cloud-account').warn('Failed to update the managed model tier', error)
+          })
+          return
+        }
+        onModelSelectionChange(nextProvider, nextModel)
+      },
     }
   }, [
     disabled,
     effectiveSelection.model,
     effectiveSelection.provider,
     isSaving,
+    managedModel,
     onModelSelectionChange,
     providerModelOptions,
     t,
+    updateManagedModelTier,
   ])
 
   return {

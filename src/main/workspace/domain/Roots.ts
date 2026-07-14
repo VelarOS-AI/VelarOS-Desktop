@@ -588,7 +588,7 @@ class WorkspaceRootService {
     const nextState: WorkspaceSessionState = {
       sessionId,
       agentSurfaceId: null,
-      // v6 布局：system 执行根 = 成员目录下 workspace/ 分区；archive/（聊天存档）在执行根外，
+      // system 执行根 = 成员目录下 workspace/ 分区；archive/（聊天存档）在执行根外，
       // 模型天然不可见，不再依赖保留名黑名单遮掩。目录惰性创建（首次作为执行根时）。
       systemWorkspaceRoot: storagePathService.getSessionScratchPath(sessionId),
       roots: [],
@@ -689,7 +689,7 @@ class WorkspaceRootService {
 
   /**
    * 防止把 app 受管的成员会话容器（scratch/archive/browser 分区）当作普通项目 root 选择。
-   * v6 布局下 systemWorkspaceRoot = <member>/workspace，其父级即成员容器目录。
+   * systemWorkspaceRoot = <member>/workspace，其父级即成员容器目录。
    */
   private assertRootPathIsSelectable(state: WorkspaceSessionState, resolvedPath: string): void {
     if (!state.systemWorkspaceRoot) return

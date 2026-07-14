@@ -1,6 +1,3 @@
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
-
 import type { ComputerSidecarManager } from '@velaros/computer-runtime'
 import { getToolSpaceCategoriesByScope } from '@velaros/core/constants/toolSpacePolicy'
 import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
@@ -684,7 +681,6 @@ class ToolContextBuilder {
           skillKind: _skillKind,
           autoInjectPromptFeatures: _autoInjectPromptFeatures,
           workspaceSpaces: _workspaceSpaces,
-          baseDir,
           resourcePaths,
           ...descriptor
         } = skill
@@ -692,13 +688,10 @@ class ToolContextBuilder {
         if (resourceSegments.length > 0) {
           const resourcePath = resourceSegments.join('/')
           // 只允许读取已枚举的资源（天然防目录穿越）。
-          if (!baseDir || !resourcePaths?.includes(resourcePath)) return null
-          try {
-            const resourceContent = readFileSync(join(baseDir, resourcePath), 'utf8')
-            return { descriptor: { ...descriptor, id: skillId }, markdown: resourceContent }
-          } catch {
-            return null
-          }
+          if (!resourcePaths?.includes(resourcePath)) return null
+          const resourceContent = this.skillRepository?.readSkillResource(skill, resourcePath)
+          if (!resourceContent) return null
+          return { descriptor: { ...descriptor, id: skillId }, markdown: resourceContent }
         }
 
         // $ARGUMENTS 参数化：正文占位符替换为选中技能时的用户消息文本；

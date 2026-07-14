@@ -313,8 +313,6 @@ export function createFolder({
     isPinned: false,
     sidebarOrder: null,
     archivedAt: null,
-    availability: 'available',
-    unavailableState: null,
     surfaceScope,
     createdAt,
     updatedAt: createdAt,

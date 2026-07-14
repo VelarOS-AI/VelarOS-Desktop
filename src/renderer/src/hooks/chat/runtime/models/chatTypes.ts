@@ -483,13 +483,6 @@ export interface ChatFolder {
   sidebarOrder: Nullable<number>
   /** 归档时间；归档只隐藏 folder，不删除成员会话及其磁盘状态。 */
   archivedAt: Nullable<number>
-  /** migration-failed folder 只展示恢复入口，不允许选择或写入。 */
-  availability: 'available' | 'migration-failed'
-  unavailableState: LooseOptional<{
-    reason: 'migration-failed'
-    sourceVersion: number
-    backupId: string
-  }>
   /** null = 普通聊天；非空 = 特定产品 surface 私有会话，不进入普通聊天列表。 */
   surfaceScope: Nullable<ChatFolderSurfaceScope>
   createdAt: number
