@@ -1,6 +1,6 @@
 import type { PromptSegmentDefinition } from '../registry'
 
-import { PromptSegmentPriority, type RuntimePromptSnapshot } from './shared'
+import { hasRuntimeTool, PromptSegmentPriority, type RuntimePromptSnapshot } from './shared'
 
 /** 项目操作提醒的最小次数阈值；低于该值不提示，避免 dynamic 层小步变化打破缓存。 */
 const BrowserModeProjectActivityNudgeThreshold = 5
@@ -53,7 +53,9 @@ export function createBrowserRuntimePromptSegments(
             } else {
               lines.push(
                 '- 需要检查网页时以内部浏览器为目标；浏览器是独立工作区，当前工作区不直接暴露浏览器工具。',
-                '- 用 dispatch_agent(target:{kind:"browser"}) 派浏览器子 agent 去目标网站执行（侧边栏后台，无需用户批准）：进入后第一步 enter_browser_site，再 inspect/screenshot/受控页面动作。'
+                hasRuntimeTool(snapshot, 'dispatch_agent')
+                  ? '- dispatch_agent 目前只能派往项目，不能把浏览器作为子 Agent 目标；请用户切换到 Browser 工作区后继续。'
+                  : '- Browser 工作区不允许派发子 Agent；请用户切换到 Browser 工作区后继续。'
               )
             }
             break

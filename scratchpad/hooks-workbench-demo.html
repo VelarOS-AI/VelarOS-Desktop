@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Hooks → Workbench 演示</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: #0d1117;
+      color: #c9d1d9;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      padding: 2rem;
+    }
+    .container {
+      max-width: 720px;
+      width: 100%;
+      background: #161b22;
+      border: 1px solid #30363d;
+      border-radius: 12px;
+      padding: 2.5rem;
+      box-shadow: 0 8px 32px rgba(0,0,0,0.4);
+    }
+    .header {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      margin-bottom: 2rem;
+      padding-bottom: 1.25rem;
+      border-bottom: 1px solid #21262d;
+    }
+    .header .dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: #3fb950;
+      box-shadow: 0 0 8px #3fb95088;
+    }
+    .header h1 {
+      font-size: 1.25rem;
+      font-weight: 600;
+      color: #f0f6fc;
+      letter-spacing: -0.01em;
+    }
+    .header .badge {
+      font-size: 0.7rem;
+      padding: 2px 8px;
+      border-radius: 10px;
+      background: #1f6feb22;
+      color: #58a6ff;
+      border: 1px solid #1f6feb44;
+    }
+    #demo-status {
+      background: #0d1117;
+      border: 1px solid #21262d;
+      border-radius: 8px;
+      padding: 1.5rem;
+    }
+    #demo-status .panel-title {
+      font-size: 1.1rem;
+      font-weight: 600;
+      color: #f0f6fc;
+      margin-bottom: 1rem;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+    #demo-status .panel-title .icon {
+      font-size: 1.3rem;
+    }
+    #demo-status .panel-state {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      margin-bottom: 1rem;
+      padding: 0.75rem;
+      background: #23863622;
+      border: 1px solid #23863644;
+      border-radius: 6px;
+      color: #3fb950;
+      font-weight: 500;
+      font-size: 0.95rem;
+    }
+    #demo-status .flow-steps {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+    }
+    #demo-status .flow-steps li {
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+      padding: 0.6rem 0.75rem;
+      background: #1c2128;
+      border: 1px solid #30363d;
+      border-radius: 6px;
+      font-size: 0.9rem;
+    }
+    #demo-status .flow-steps li .step-dot {
+      width: 22px;
+      height: 22px;
+      background: #1f6feb;
+      color: #f0f6fc;
+      border-radius: 50%;
+      font-size: 0.7rem;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    #demo-status .flow-steps li .step-dot.active {
+      background: #3fb950;
+      box-shadow: 0 0 8px #3fb95088;
+    }
+    .footer {
+      margin-top: 2rem;
+      padding-top: 1rem;
+      border-top: 1px solid #21262d;
+      font-size: 0.75rem;
+      color: #484f58;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <span class="dot"></span>
+      <h1>VelarOS Workbench</h1>
+      <span class="badge">hooks demo</span>
+    </div>
+    <div id="demo-status">
+      <div class="panel-title">Hooks → Workbench</div>
+      <div class="panel-state">AI 已完成可视化写入</div>
+      <ul class="flow-steps">
+        <li><span class="step-dot"></span>Hook 发起</li>
+        <li><span class="step-dot"></span>Workbench 接管</li>
+        <li><span class="step-dot active"></span>编辑器落盘</li>
+      </ul>
+    </div>
+    <div class="footer">scratchpad/hooks-workbench-demo.html</div>
+  </div>
+</body>
+</html>

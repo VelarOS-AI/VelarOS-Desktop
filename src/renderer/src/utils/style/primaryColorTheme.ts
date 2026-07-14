@@ -1,4 +1,4 @@
-export const DEFAULT_PRIMARY_COLOR = '#111111'
+export const DEFAULT_PRIMARY_COLOR = '#333366'
 
 export type PrimaryColorThemeVariables = Record<`--${string}`, string>
 

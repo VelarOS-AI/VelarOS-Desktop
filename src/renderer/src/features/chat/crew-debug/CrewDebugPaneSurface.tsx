@@ -1,6 +1,8 @@
 import { ArrowClockwiseIcon, StopCircleIcon } from '@phosphor-icons/react'
 import type { ReactElement, ReactNode } from 'react'
 
+import { useI18n } from '@/i18n'
+
 import {
   buildCrewDebugPaneState,
   type CrewDebugRunDetailHandoff,
@@ -42,6 +44,7 @@ function CrewDebugPaneSurface({
   recoveringSession = false,
   clearingSession = false,
 }: CrewDebugPaneSurfaceProps): ReactElement {
+  const { t } = useI18n()
   const state = buildCrewDebugPaneState(snapshot)
   const selectScope = (scope: CrewDebugScope): void => {
     if (!onSelectScope) return
@@ -59,22 +62,22 @@ function CrewDebugPaneSurface({
             type="button"
             data-crew-debug-select-crew="true"
             disabled={state.selectedScope.kind === 'crew'}
-            aria-label="Show crew overview"
+            aria-label={t('debug.crewShowOverview')}
             onClick={() => selectScope({ kind: 'crew' })}
           >
-            Overview
+            {t('debug.crewOverview')}
           </button>
         )}
         {!!onDownloadPackage && (
           <button
             type="button"
             data-crew-debug-download="true"
-            aria-label="Download scoped crew debug package"
+            aria-label={t('debug.crewDownloadPackage')}
             onClick={() => {
               void onDownloadPackage()
             }}
           >
-            Download
+            {t('debug.crewDownload')}
           </button>
         )}
         {!!onRecoverSession && (
@@ -82,12 +85,12 @@ function CrewDebugPaneSurface({
             type="button"
             data-crew-debug-recover-session="true"
             disabled={recoveringSession}
-            aria-label="Recover workspace crew session"
+            aria-label={t('debug.crewRecoverSession')}
             onClick={() => {
               void onRecoverSession()
             }}
           >
-            {recoveringSession ? 'Recovering' : 'Recover'}
+            {recoveringSession ? t('debug.crewRecovering') : t('debug.crewRecover')}
           </button>
         )}
         {!!onClearSession && (
@@ -95,12 +98,12 @@ function CrewDebugPaneSurface({
             type="button"
             data-crew-debug-clear-session="true"
             disabled={clearingSession}
-            aria-label="Clear workspace crew session"
+            aria-label={t('debug.crewClearSession')}
             onClick={() => {
               void onClearSession()
             }}
           >
-            {clearingSession ? 'Clearing' : 'Clear'}
+            {clearingSession ? t('debug.crewClearing') : t('debug.crewClear')}
           </button>
         )}
         <span data-kind="instances">{state.summary.instanceCount}</span>
@@ -124,12 +127,12 @@ function CrewDebugPaneSurface({
                   <button
                     type="button"
                     data-crew-debug-select-instance={instance.instanceId}
-                    aria-label={`Inspect ${instance.label}`}
+                    aria-label={t('debug.crewInspectInstance', { label: instance.label })}
                     onClick={() =>
                       selectScope({ kind: 'instance', instanceId: instance.instanceId })
                     }
                   >
-                    Inspect
+                    {t('debug.crewInspect')}
                   </button>
                 )}
               </div>
@@ -145,10 +148,10 @@ function CrewDebugPaneSurface({
                   <button
                     type="button"
                     data-crew-debug-select-run={run.runId}
-                    aria-label={`Inspect run ${run.runId}`}
+                    aria-label={t('debug.crewInspectRun', { id: run.runId })}
                     onClick={() => selectScope({ kind: 'run', runId: run.runId })}
                   >
-                    Inspect
+                    {t('debug.crewInspect')}
                   </button>
                 )}
               </div>
@@ -164,12 +167,12 @@ function CrewDebugPaneSurface({
                   <button
                     type="button"
                     data-crew-debug-select-envelope={envelope.envelopeId}
-                    aria-label={`Inspect envelope ${envelope.envelopeId}`}
+                    aria-label={t('debug.crewInspectEnvelope', { id: envelope.envelopeId })}
                     onClick={() =>
                       selectScope({ kind: 'envelope', envelopeId: envelope.envelopeId })
                     }
                   >
-                    Inspect
+                    {t('debug.crewInspect')}
                   </button>
                 )}
               </div>
@@ -289,8 +292,12 @@ function CrewDebugPaneSurface({
               type="button"
               data-crew-debug-retry-envelope={state.selectedEnvelopeDetail.envelopeId}
               disabled={retryingEnvelopeIds.includes(state.selectedEnvelopeDetail.envelopeId)}
-              title={`Retry envelope ${state.selectedEnvelopeDetail.envelopeId}`}
-              aria-label={`Retry envelope ${state.selectedEnvelopeDetail.envelopeId}`}
+              title={t('debug.crewRetryEnvelope', {
+                id: state.selectedEnvelopeDetail.envelopeId,
+              })}
+              aria-label={t('debug.crewRetryEnvelope', {
+                id: state.selectedEnvelopeDetail.envelopeId,
+              })}
               onClick={() => {
                 void onRetryEnvelope(state.selectedEnvelopeDetail!.envelopeId)
               }}
@@ -298,8 +305,8 @@ function CrewDebugPaneSurface({
               <ArrowClockwiseIcon size={14} weight="bold" aria-hidden />
               <span>
                 {retryingEnvelopeIds.includes(state.selectedEnvelopeDetail.envelopeId)
-                  ? 'Retrying'
-                  : 'Retry'}
+                  ? t('debug.crewRetrying')
+                  : t('debug.crewRetry')}
               </span>
             </button>
           )}
@@ -315,14 +322,14 @@ function CrewDebugPaneSurface({
                 type="button"
                 data-crew-debug-stop-instance={instance.instanceId}
                 disabled={stopping}
-                title={`Stop ${instance.label}`}
-                aria-label={`Stop ${instance.label}`}
+                title={t('debug.crewStopInstance', { label: instance.label })}
+                aria-label={t('debug.crewStopInstance', { label: instance.label })}
                 onClick={() => {
                   void onStopInstance(instance.instanceId)
                 }}
               >
                 <StopCircleIcon size={14} weight="bold" aria-hidden />
-                <span>{stopping ? 'Stopping' : 'Stop'}</span>
+                <span>{stopping ? t('debug.crewStopping') : t('debug.crewStop')}</span>
                 <span>{instance.label}</span>
               </button>
             )

@@ -28,6 +28,7 @@ import { useAgentSurfaceWorkspaceBrowser } from '@/features/agentSurface'
 import { agentSurfaceWorkspaceRefreshKey } from '@/features/agentSurface/models/agentSurfaceWorkspaceRefreshKey'
 import { useCodeGraphResourceAvailability } from '@/features/workbench/hooks/useCodeGraphResourceAvailability'
 import { useWorkbenchAgentWorkspaceSignalsReporting } from '@/features/workbench/hooks/useWorkbenchAgentWorkspaceSignalsReporting'
+import { useWorkbenchAiChangeArchive } from '@/features/workbench/hooks/useWorkbenchAiChangeArchive'
 import { useWorkbenchChatChangePreview } from '@/features/workbench/hooks/useWorkbenchChatChangePreview'
 import { useWorkbenchContentSearchController } from '@/features/workbench/hooks/useWorkbenchContentSearchController'
 import { useWorkbenchController } from '@/features/workbench/hooks/useWorkbenchController'
@@ -266,7 +267,7 @@ export function useStandaloneWorkbenchPageModel(
         : null,
     [workbench.activeProject]
   )
-  const { currentSession, conversationVersion } = useChat({
+  const { currentSession, conversationVersion, sessions } = useChat({
     surfaceScope: workbenchChatSurfaceScope,
   })
   const agentBrowserWorkspace = useAgentSurfaceWorkspaceBrowser({
@@ -743,6 +744,7 @@ export function useStandaloneWorkbenchPageModel(
 
   const chatChangePreview = useWorkbenchChatChangePreview({
     activeDiffItem: editorNavigation.diffItem,
+    autoOpen: false,
     changeItems: gitState.changeItems,
     enabled: !!workbench.activeProject && !!activeWorkbenchChatSessionId,
     onOpenDiff: editorNavigation.openDiff,
@@ -768,7 +770,10 @@ export function useStandaloneWorkbenchPageModel(
   useWorkbenchAgentWorkspaceSignalsReporting({
     projectRoot: workbench.activeProject?.rootPath,
     chatSessionId: activeWorkbenchChatSessionId,
-    focusedRelativePath: workbench.selectedFilePath,
+    focusedRelativePath:
+      editorNavigation.diffItem?.path ??
+      editorNavigation.lightTab?.path ??
+      workbench.selectedFilePath,
     cursor: editorNavigation.cursorPosition,
   })
 
@@ -808,6 +813,20 @@ export function useStandaloneWorkbenchPageModel(
     await refreshProjectTree()
     await gitState.refreshAfterGitAction()
   }
+
+  const isAiChangePathDirty = useMemoizedFn((path: string): boolean =>
+    workbench.openTabs.some((tab) => tab.path === path && tab.content !== tab.file.content)
+  )
+  const refreshAfterAiChangeApply = useMemoizedFn(async (): Promise<void> => {
+    await refreshProjectAndGit()
+  })
+  const aiChangeArchive = useWorkbenchAiChangeArchive({
+    active: surfaceMode === 'standalone' && surface.activeLeftTool === 'ai-changes',
+    projectRoot: workbench.activeProject?.rootPath,
+    sessions,
+    isPathDirty: isAiChangePathDirty,
+    onFilesChanged: refreshAfterAiChangeApply,
+  })
 
   async function handleRepositoryChanged(): Promise<void> {
     workbench.closeAllOpenFiles()
@@ -901,6 +920,15 @@ export function useStandaloneWorkbenchPageModel(
         description: appError.message,
       })
     }
+  }
+
+  function handleWorkbenchChatFileChangeArchiveOpen(entry: FileChangeSummaryListEntry): void {
+    surface.setActiveLeftTool('ai-changes')
+    aiChangeArchive.selectLinkedEntry({
+      sessionId: currentSession.id,
+      path: entry.path,
+      changeIds: entry.changeIds,
+    })
   }
 
   async function handleWorkbenchChatFileChangesReview(
@@ -1126,6 +1154,7 @@ export function useStandaloneWorkbenchPageModel(
     editorNavigation,
     agentBrowser,
     pendingBrowserElementSelections,
+    aiChangeArchive,
     chatChangePreview,
     gitChangeActions,
     automation: {
@@ -1169,6 +1198,7 @@ export function useStandaloneWorkbenchPageModel(
       handleRepositoryChanged,
       initializeRepository,
       handleWorkbenchChatFileChangeOpen,
+      handleWorkbenchChatFileChangeArchiveOpen,
       handleWorkbenchChatFileChangesReview,
       handleWorkbenchChatWorkspacePathOpen,
       handleWorkbenchBrowserElementPicked,

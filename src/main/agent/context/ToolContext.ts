@@ -4,10 +4,8 @@ import { join } from 'node:path'
 import type { ComputerSidecarManager } from '@velaros/computer-runtime'
 import { getToolSpaceCategoriesByScope } from '@velaros/core/constants/toolSpacePolicy'
 import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
-import {
-  type MemoryScopeId,
-  resolveActiveMemoryScope,
-} from '@velaros/core/memory/memoryScope'
+import { AppError } from '@velaros/core/error'
+import { type MemoryScopeId, resolveActiveMemoryScope } from '@velaros/core/memory/memoryScope'
 import type {
   ActiveContextGovernanceOptions,
   ActiveContextListOptions,
@@ -57,6 +55,7 @@ import type { AgentSkillRepository } from '../skills'
 import { BrowserToolContext, type WorkspaceCrewBrowserLeaseToolGate } from './BrowserTools'
 import { ComputerToolContext } from './ComputerTools'
 import { SystemToolContext } from './SystemTools'
+import { resolveUnattendedConfirmationRejection } from './UnattendedToolPolicy'
 import { WorkspaceToolContext } from './WorkspaceTools'
 
 const ProjectToolCategoryIds = getToolSpaceCategoriesByScope('project')
@@ -219,12 +218,16 @@ class ToolContextBuilder {
     return options?.approvalRisk === 'low' ? 'low' : 'high'
   }
 
-  private resolveConfirmationRiskScope(options?: ToolConfirmationDecisionOptions): Nullable<string> {
+  private resolveConfirmationRiskScope(
+    options?: ToolConfirmationDecisionOptions
+  ): Nullable<string> {
     const scope = options?.riskScope?.trim()
     return scope ? scope : null
   }
 
-  private resolveReusableConfirmationKey(options?: ToolConfirmationDecisionOptions): Nullable<string> {
+  private resolveReusableConfirmationKey(
+    options?: ToolConfirmationDecisionOptions
+  ): Nullable<string> {
     if (options?.requireManualApproval) return null
     if (options?.userActionCards && !options.userActionCards.isEmpty) return null
     return this.resolveConfirmationRiskScope(options)
@@ -241,8 +244,7 @@ class ToolContextBuilder {
     if (options?.requireManualApproval) return false
 
     // 破坏性 shell 命令（rm -rf / git push --force / mkfs / dd 等,riskScope 以 :dangerous 结尾）在
-    // 交互式 never-ask 下也强制确认——never-ask 是为省日常确认,不该把不可逆破坏也一并零门放行。
-    // 无人值守（定时任务,无 UI 应答）豁免:创建定时任务即视为对其自主执行的授权,否则会永久挂起。
+    // 交互式 never-ask 下也强制确认。无人值守的高风险请求已在调用本方法前直接拒绝，不会挂起。
     if (
       !unattended &&
       permissionConfirmationMode === 'never-ask' &&
@@ -298,8 +300,30 @@ class ToolContextBuilder {
     // 标准开放模式只自动放行显式低风险和已确认同类风险；其它模式在同一入口调整确认强度。
     return {
       ...execution,
+      awaitUserInput: async (question, abortSignal) => {
+        if (unattended) {
+          throw new AppError(
+            'PERMISSION',
+            '后台定时任务不能等待用户输入；请在当前上下文内完成或明确报告阻塞原因。'
+          )
+        }
+        return execution.awaitUserInput(question, abortSignal)
+      },
       awaitConfirmation: async (message, abortSignal, options) => {
-        if (this.shouldAutoApproveConfirmation(codingSession, permissionConfirmationMode, unattended, options))
+        const unattendedRejection = resolveUnattendedConfirmationRejection(unattended, options)
+        if (unattendedRejection) {
+          throw new AppError('PERMISSION', unattendedRejection.reason, undefined, {
+            riskScope: this.resolveConfirmationRiskScope(options),
+          })
+        }
+        if (
+          this.shouldAutoApproveConfirmation(
+            codingSession,
+            permissionConfirmationMode,
+            unattended,
+            options
+          )
+        )
           return
 
         const reusableKey = this.resolveReusableConfirmationKey(options)
@@ -319,7 +343,21 @@ class ToolContextBuilder {
         return confirmation
       },
       awaitConfirmationDecision: async (message, abortSignal, options) => {
-        if (this.shouldAutoApproveConfirmation(codingSession, permissionConfirmationMode, unattended, options))
+        const unattendedRejection = resolveUnattendedConfirmationRejection(unattended, options)
+        if (unattendedRejection)
+          return {
+            approved: false,
+            message: unattendedRejection.reason,
+            autoApproved: false,
+          }
+        if (
+          this.shouldAutoApproveConfirmation(
+            codingSession,
+            permissionConfirmationMode,
+            unattended,
+            options
+          )
+        )
           return {
             approved: true,
             message: null,
@@ -394,7 +432,7 @@ class ToolContextBuilder {
       args.execution,
       args.codingSession,
       args.config.permissionConfirmationMode ?? 'standard-open',
-      args.config.unattended === true
+      Boolean(args.config.unattended)
     )
     // 工作区/浏览器 API 分别由专门辅助类负责，避免本类继续膨胀。
     const workspace = this.workspaceContextHelper.buildWorkspace({
@@ -427,6 +465,7 @@ class ToolContextBuilder {
       systemNotificationService: this.systemNotificationService,
       codingSession: args.codingSession,
       hostSandbox: args.hostSandbox,
+      allowBackgroundCommands: !args.config.unattended,
     })
     const computer = this.computerContextHelper.buildComputer({
       abortSignal: args.abortController.signal,
@@ -499,7 +538,9 @@ class ToolContextBuilder {
 
       return { ...options, workspaceRoot } as TOptions
     }
-    const withWorkspaceArtifactRoot = (input: ActiveContextUpsertInput): ActiveContextUpsertInput => {
+    const withWorkspaceArtifactRoot = (
+      input: ActiveContextUpsertInput
+    ): ActiveContextUpsertInput => {
       if (input.scope !== 'workspace') return input
       if (isNonBlankString(input.workspaceRoot)) return input
 
@@ -510,10 +551,7 @@ class ToolContextBuilder {
     }
     const activeContext = {
       listActiveContextArtifacts: (options = {}) =>
-        this.activeContextStore.listActive(
-          sessionId,
-          withActiveContextWorkspaceRoot(options)
-        ),
+        this.activeContextStore.listActive(sessionId, withActiveContextWorkspaceRoot(options)),
       upsertActiveContextArtifact: (input) =>
         this.activeContextStore.upsert(sessionId, withWorkspaceArtifactRoot(input)),
       archiveActiveContextArtifacts: (filter) => this.activeContextStore.archive(sessionId, filter),

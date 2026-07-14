@@ -13,10 +13,7 @@
  */
 import type { ModelMessage } from 'ai'
 
-import { normalizePromptFeatures } from '@velaros/core/constants/promptFeatures'
-import {
-  reasoningLevelToThinkingDepth,
-} from '@velaros/core/constants/typedFieldAsserts'
+import { reasoningLevelToThinkingDepth } from '@velaros/core/constants/typedFieldAsserts'
 import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import { AppError } from '@velaros/core/error'
 import type {
@@ -24,11 +21,8 @@ import type {
   ScheduledTaskRunStatus,
   StreamWorkerThreadPayload,
 } from '@velaros/core/types'
-import type {
-  ScheduledTaskRunTranscript,
-  ScheduledTaskTranscriptBlock,
-} from '@velaros/core/types'
-import { ChatRuntimeEvents } from '@velaros/core/types'
+import type { ScheduledTaskRunTranscript, ScheduledTaskTranscriptBlock } from '@velaros/core/types'
+import { ChatRuntimeEvents, ScheduledTaskSessionPrefix } from '@velaros/core/types'
 
 import type { AgentRunnerConfig } from '../agent/AgentRunner'
 import type { ConfigService } from '../config/Service'
@@ -51,12 +45,11 @@ import {
   type ScheduledTaskLedgerSummarizer,
   ScheduledTaskModelLedgerSummarizer,
 } from './ScheduledTaskLedgerSummarizer'
+import { resolveScheduledTaskToolPolicy } from './ScheduledTaskToolPolicy'
 import { ScheduledTaskTranscriptRecorder } from './ScheduledTaskTranscriptRecorder'
 
 const log = Log.tag('AgentScheduledTaskRunner')
 
-/** 定时任务无头执行使用的会话 id 前缀，便于在日志/后台任务里识别来源。 */
-const ScheduledSessionPrefix = 'scheduled-task'
 const ScheduledTaskTerminatedDetail = '定时任务运行已被终止。'
 
 interface AgentScheduledTaskRunnerOptions {
@@ -90,7 +83,7 @@ export class AgentScheduledTaskRunner {
     runId: string
   ): Promise<{ status: ScheduledTaskRunStatus; detail?: string }> {
     const startedAt = Date.now()
-    const sourceSessionId = `${ScheduledSessionPrefix}:${task.id}`
+    const sourceSessionId = `${ScheduledTaskSessionPrefix}${task.id}`
     const recorder = new ScheduledTaskTranscriptRecorder()
     const previousLedger = this.loadTaskLedger(task.id)
     try {
@@ -150,22 +143,24 @@ export class AgentScheduledTaskRunner {
 
       // 旁路监听执行流累积 transcript；tap 自身被兜底，绝不让记录失败打断执行。
       const streamBus = this.createStreamEventBus(sourceSessionId)
-      const events = streamBus.forWorkerExecution({
-        threadId: runId,
-        activationId: runId,
-        taskId: task.id,
-        title: task.name,
-      }).withAgentTap((event) => {
-        try {
-          recorder.handle(event)
-          this.persistTranscriptSnapshot(task, runId, startedAt, null, 'success', null, recorder)
-        } catch (tapError) {
-          log.warn('定时任务 transcript 记录失败', {
-            taskId: task.id,
-            error: AppError.getMessage(tapError),
-          })
-        }
-      })
+      const events = streamBus
+        .forWorkerExecution({
+          threadId: runId,
+          activationId: runId,
+          taskId: task.id,
+          title: task.name,
+        })
+        .withAgentTap((event) => {
+          try {
+            recorder.handle(event)
+            this.persistTranscriptSnapshot(task, runId, startedAt, null, 'success', null, recorder)
+          } catch (tapError) {
+            log.warn('定时任务 transcript 记录失败', {
+              taskId: task.id,
+              error: AppError.getMessage(tapError),
+            })
+          }
+        })
 
       await this.runInTaskWorkspace(task, sourceSessionId, signal, async () => {
         await this.soloExecutionService.run({
@@ -189,7 +184,15 @@ export class AgentScheduledTaskRunner {
           recorder,
           previousLedger
         )
-        this.emitWorkerLifecycle(task, runId, sourceSessionId, 'failed', 'aborted', Date.now(), detail)
+        this.emitWorkerLifecycle(
+          task,
+          runId,
+          sourceSessionId,
+          'failed',
+          'aborted',
+          Date.now(),
+          detail
+        )
         this.options.stream?.emitRuntime(
           sourceSessionId,
           ChatRuntimeEvents.aborted(detail, undefined, 'EXECUTION_ABORTED')
@@ -207,7 +210,15 @@ export class AgentScheduledTaskRunner {
         recorder,
         previousLedger
       )
-      this.emitWorkerLifecycle(task, runId, sourceSessionId, 'completed', 'completed', Date.now(), null)
+      this.emitWorkerLifecycle(
+        task,
+        runId,
+        sourceSessionId,
+        'completed',
+        'completed',
+        Date.now(),
+        null
+      )
       this.options.stream?.emitRuntime(sourceSessionId, ChatRuntimeEvents.done())
       return { status: 'success' }
     } catch (error) {
@@ -250,7 +261,15 @@ export class AgentScheduledTaskRunner {
         recorder,
         previousLedger
       )
-      this.emitWorkerLifecycle(task, runId, sourceSessionId, 'failed', 'failed', Date.now(), message)
+      this.emitWorkerLifecycle(
+        task,
+        runId,
+        sourceSessionId,
+        'failed',
+        'failed',
+        Date.now(),
+        message
+      )
       this.options.stream?.emitRuntime(sourceSessionId, ChatRuntimeEvents.error(message))
       return { status: 'failed', detail: message }
     }
@@ -355,7 +374,7 @@ export class AgentScheduledTaskRunner {
    * 从 chatConfig + 系统配置组装一份最小可用的 {@link AgentRunnerConfig}。
    *
    * 只复制 {@link ChatExecutionCoordinator} 中无头执行真正需要的子集：模型凭据、
-   * 工作区上下文、权限确认模式（自动批准以便无人值守运行）。
+   * 工作区上下文、scheduled-task surface 与精确工具白名单。
    * sessionId / abortController / execution 由 SoloExecutionService 内部补齐。
    */
   private buildAgentConfig(task: ScheduledTask): AgentRunnerConfig {
@@ -368,6 +387,12 @@ export class AgentScheduledTaskRunner {
       }
     )
     const reasoningLevel = task.reasoningLevel ?? undefined
+    const goalMode = Boolean(task.goalMode)
+    const toolPolicy = resolveScheduledTaskToolPolicy({
+      space: this.resolveTaskSpace(task),
+      promptFeatures: task.promptFeatures,
+      goalMode,
+    })
 
     return {
       provider: chatConfig.provider,
@@ -379,16 +404,18 @@ export class AgentScheduledTaskRunner {
       thinkingDepth: reasoningLevel
         ? reasoningLevelToThinkingDepth(reasoningLevel)
         : this.configService.systemConfig.thinkingDepth,
-      // 无人值守：强制 never-ask 自动批准。否则在 ask-every-time 下，工具确认卡会因 noop
-      // 事件出口永远得不到回应而把这次执行（及该任务的 inFlight）永久挂起。
-      // 取舍：创建定时任务本身即视为对其自主执行的授权（与 Computer Use 同理）。
+      // 无人值守：不创建确认卡。精确白名单之外不可见；白名单内仍只自动放行显式低风险操作，
+      // 高风险、人工确认和所有等待用户输入的请求都由 ToolContext 直接拒绝，避免后台挂起。
       permissionConfirmationMode: 'never-ask',
-      // 无 UI 应答确认卡:破坏性命令硬门化对定时任务豁免(否则确认无人应答会永久挂起)。
+      // 无 UI 应答确认卡：低风险可自动批准，高风险/人工确认由 ToolContext 直接拒绝。
       unattended: true,
       workspaceSandboxEnabled: false,
-      autoMemoryEnabled: this.configService.systemConfig.memory.enabled,
-      promptFeatures: normalizePromptFeatures(task.promptFeatures ?? []),
-      goalMode: task.goalMode === true,
+      autoMemoryEnabled: false,
+      promptFeatures: toolPolicy.promptFeatures,
+      goalMode,
+      tools: toolPolicy.tools,
+      browserActionPolicy: toolPolicy.browserActionPolicy,
+      agentSurfaceId: 'scheduled-task',
     }
   }
 
@@ -427,6 +454,8 @@ export class AgentScheduledTaskRunner {
       '',
       '后台任务执行要求：',
       '- 不要等待用户交互；若无法继续，请给出清晰原因。',
+      '- 不要派发子 Agent、创建后台进程或尝试打开/操控 VelarOS 界面。',
+      '- 只能使用本次定时任务白名单中可见的工具；不要尝试发现、安装或申请其它工具。',
       '- 无法理解任务目标、上下文或约束时，直接拒绝执行；不要猜测、不要试探性操作，避免意外影响环境。',
       '- 不要生成面向聊天页面的详细收尾总结；执行记录会由系统单独生成任务执行账本摘要。',
       '- 完成后最终回复保持极短：成功只需回复“完成。”；阻塞、失败、拒绝或中断只用一句话说明原因。',
@@ -552,8 +581,10 @@ export class AgentScheduledTaskRunner {
   private resolveWorkspaceRuntimeIssue(task: ScheduledTask): Nullable<string> {
     if (this.resolveTaskSpace(task) !== WorkspaceSpaceKind.Browser) return null
     if (!task.browserUrl?.trim()) return '浏览器工作区定时任务缺少 URL，已跳过本次执行。'
-    if (!this.options.workspaceRootService?.runWithBrowserWorkspace) return '浏览器工作区定时任务需要工作区运行时，当前运行时未接入，已跳过本次执行。'
-    if (!this.options.browserRuntime?.openPage) return '浏览器工作区定时任务需要无头浏览器运行时，当前运行时未接入，已跳过本次执行。'
+    if (!this.options.workspaceRootService?.runWithBrowserWorkspace)
+      return '浏览器工作区定时任务需要工作区运行时，当前运行时未接入，已跳过本次执行。'
+    if (!this.options.browserRuntime?.openPage)
+      return '浏览器工作区定时任务需要无头浏览器运行时，当前运行时未接入，已跳过本次执行。'
     return null
   }
 
@@ -567,21 +598,25 @@ export class AgentScheduledTaskRunner {
     if (space === WorkspaceSpaceKind.Browser && task.browserUrl?.trim()) {
       const workspaceRootService = this.options.workspaceRootService
       const browserRuntime = this.options.browserRuntime
-      await workspaceRootService!.runWithBrowserWorkspace(sourceSessionId, task.browserUrl, async () => {
-        const browserContext = workspaceRootService!.getBrowserSiteContext(sourceSessionId)
-        if (!browserContext) throw new AppError('VALIDATION', '无法创建浏览器工作区上下文。')
-        await browserRuntime!.openPage(sourceSessionId, browserContext, signal)
-        try {
-          await action()
-        } finally {
-          await browserRuntime!.closeSession(sourceSessionId).catch((error) => {
-            log.warn('定时任务浏览器后台 session 关闭失败', {
-              taskId: task.id,
-              error: AppError.getMessage(error),
+      await workspaceRootService!.runWithBrowserWorkspace(
+        sourceSessionId,
+        task.browserUrl,
+        async () => {
+          const browserContext = workspaceRootService!.getBrowserSiteContext(sourceSessionId)
+          if (!browserContext) throw new AppError('VALIDATION', '无法创建浏览器工作区上下文。')
+          await browserRuntime!.openPage(sourceSessionId, browserContext, signal)
+          try {
+            await action()
+          } finally {
+            await browserRuntime!.closeSession(sourceSessionId).catch((error) => {
+              log.warn('定时任务浏览器后台 session 关闭失败', {
+                taskId: task.id,
+                error: AppError.getMessage(error),
+              })
             })
-          })
+          }
         }
-      })
+      )
       return
     }
 
@@ -611,6 +646,7 @@ export class AgentScheduledTaskRunner {
 
 function getAbortDetail(signal: AbortSignal): string {
   if (isString(signal.reason) && !signal.reason.trim().isBlank) return signal.reason
-  if (signal.reason instanceof Error && !signal.reason.message.trim().isBlank) return signal.reason.message
+  if (signal.reason instanceof Error && !signal.reason.message.trim().isBlank)
+    return signal.reason.message
   return ScheduledTaskTerminatedDetail
 }

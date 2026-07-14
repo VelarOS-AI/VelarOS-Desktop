@@ -332,6 +332,7 @@ export default [
     files: ['**/*.{ts,tsx}'],
     ignores: [
       'src/main/index.ts',
+      'src/main/workspace/workbench/LanguageServiceWorker.ts',
       'src/renderer/src/main.tsx',
       'src/shared/extensions.ts',
       'src/test/setup/bunExtensions.ts',

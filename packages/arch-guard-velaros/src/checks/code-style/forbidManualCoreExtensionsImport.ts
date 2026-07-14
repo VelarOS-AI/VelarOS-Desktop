@@ -10,6 +10,7 @@ const Specifiers = new Set(['@velaros/core/extensions', '@shared/extensions'])
 /** 仅允许在这些文件内出现上述 specifier（含 re-export from）。 */
 const AllowlistedCanonicalPath = new Set([
   'src/main/index.ts',
+  'src/main/workspace/workbench/LanguageServiceWorker.ts',
   'src/renderer/src/main.tsx',
   'src/renderer/src/main.component-library.tsx',
   'src/shared/extensions.ts',

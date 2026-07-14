@@ -17,6 +17,7 @@ import type {
   WorkbenchFilePanelTreeProps,
 } from '@/features/workbench/components/files/FilePanel'
 import type { CommitPanelProps } from '@/features/workbench/components/git/CommitPanel'
+import type { WorkbenchAiChangeArchiveState } from '@/features/workbench/hooks/useWorkbenchAiChangeArchive'
 import type { WorkbenchDebugTab } from '@/features/workbench/hooks/useWorkbenchEditorNavigationState'
 import type { WorkbenchGitDecorationMap } from '@/features/workbench/models/git/workbenchGitModel'
 import type { WorkbenchProject } from '@/features/workbench/models/project/workbenchProjects'
@@ -26,7 +27,7 @@ import type {
   WorkbenchEditorSurfaceBundle,
 } from '@/features/workbench/types/workbenchSurfaceBundles'
 
-export type WorkbenchEmbeddedKernelLeftMode = 'files' | 'changes'
+export type WorkbenchEmbeddedKernelLeftMode = 'ai-changes' | 'files' | 'changes'
 
 export interface WorkbenchEmbeddedFilePanelModel {
   tree: WorkbenchFilePanelTreeProps
@@ -103,6 +104,7 @@ export interface WorkbenchEmbeddedEditorPanelModel {
 
 export interface WorkbenchEmbeddedKernelModel {
   activeProject: WorkbenchProject
+  aiChanges: WorkbenchAiChangeArchiveState
   files: WorkbenchEmbeddedFilePanelModel
   changes: WorkbenchEmbeddedChangesPanelModel
   editor: WorkbenchEmbeddedEditorPanelModel

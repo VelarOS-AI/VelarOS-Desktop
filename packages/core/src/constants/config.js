@@ -90,7 +90,7 @@ export const DefaultRendererPreferences = {
     locale: 'zh-CN',
     debugFeaturesEnabled: false,
     showTranslationKeys: false,
-    primaryColor: '#111111',
+    primaryColor: '#333366',
 };
 export const ConfigKey = {
     CHAT: 'chat',

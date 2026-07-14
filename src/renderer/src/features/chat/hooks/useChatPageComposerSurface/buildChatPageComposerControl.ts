@@ -3,7 +3,7 @@
  *
  * 依赖聊天组合器组件和草稿队列提交钩子。
  */
-import type { ChatPromptFeatureId, TurnContextDelta } from '@velaros/core/types'
+import type { ChatPromptFeatureId, ChatSuggestionItem, TurnContextDelta } from '@velaros/core/types'
 
 import type { ChatComposerControl } from '@components/chat/composer/ChatComposer'
 import type {
@@ -41,6 +41,9 @@ export interface BuildChatPageComposerControlArgs {
   capabilities?: ChatComposerCapabilities
   lockedPromptFeatures?: ChatPromptFeatureId[]
   manualTestPrompts?: ChatInputManualTestPromptOption[]
+  followUpSuggestions?: ChatSuggestionItem[]
+  selectedFollowUpSuggestionId?: LooseOptional<string>
+  onSelectFollowUpSuggestion?: (id: string) => void
   onOpenFile?: (file: File) => void | Promise<void>
   onOpenSkillDetail?: ChatInputSkillDetailHandler
   placeholder: string
@@ -93,6 +96,9 @@ export function buildChatPageComposerControl({
   capabilities = FullChatComposerCapabilities,
   lockedPromptFeatures,
   manualTestPrompts,
+  followUpSuggestions,
+  selectedFollowUpSuggestionId,
+  onSelectFollowUpSuggestion,
   onOpenFile,
   onOpenSkillDetail,
   placeholder,
@@ -114,6 +120,11 @@ export function buildChatPageComposerControl({
         value: draft.input,
         selection: draft.selection,
         placeholder,
+        suggestion: {
+          options: followUpSuggestions,
+          selectedId: selectedFollowUpSuggestionId,
+          onSelect: onSelectFollowUpSuggestion,
+        },
         disabled: wiring.isAwaitingInteraction || wiring.isPlanModePreflightPending,
         onValueChange: wiring.composerDraft.setInput,
         onSelectionChange: wiring.composerDraft.setSelection,

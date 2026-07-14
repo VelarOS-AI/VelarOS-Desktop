@@ -4,6 +4,11 @@ import type { ChatWorkerThread } from '@hooks/chat'
 import type { MessageKey } from '@/i18n'
 
 export type WorkerThreadLayoutKind = 'single' | 'two' | 'three' | 'grid'
+export type WorkerThreadPanelVariant = 'default' | 'side'
+
+export function shouldExpandWorkerThreadInline(variant?: WorkerThreadPanelVariant): boolean {
+  return variant === 'side'
+}
 
 export function formatWorkerThreadTarget(thread: ChatWorkerThread): Nullable<string> {
   const target = thread.workspaceTarget

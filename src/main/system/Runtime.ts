@@ -1,5 +1,7 @@
 import type { BrowserWindow } from 'electron'
 
+import type { AppCrewBrowserPreviewWindowRequest } from '@velaros/ipc'
+
 import type { SystemRuntime, WorkspaceRuntime } from '../bootstrap/RuntimeTypes'
 import type { ConfigStore } from '../config/Store'
 import { shellEnvService } from '../storage/core/ShellEnv'
@@ -32,6 +34,18 @@ interface SystemRuntimeDesktopActions {
     projectRootPath: string
     projectName?: LooseOptional<string>
   }) => Promise<BrowserWindow>
+  /** 显示独立的系统级 browser crew 画中画观察窗；hooks 与侧边栏共用主进程窗口实现。 */
+  showCrewBrowserPreviewWindow?: (input: {
+    target: AppCrewBrowserPreviewWindowRequest
+    ownerWindow?: LooseOptional<BrowserWindow>
+  }) => Promise<{
+    windowId: number
+    visible: boolean
+    alwaysOnTop: boolean
+    movable: boolean
+    resizable: boolean
+    bounds: Electron.Rectangle
+  }>
 }
 
 /**

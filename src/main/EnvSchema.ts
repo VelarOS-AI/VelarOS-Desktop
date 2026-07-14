@@ -11,9 +11,20 @@
 
 import { cleanEnv, str } from 'envalid'
 
+import { AppError } from '@velaros/core/error'
+
 const NodeEnvChoices = ['development', 'production', 'test'] as const
 type NodeEnvValue = (typeof NodeEnvChoices)[number]
-const DefaultVelarCloudUrl = 'https://velaros.cn/api'
+const DefaultVelarWebsiteUrl = 'https://velaros.cn'
+
+export interface VelarOSDeploymentConfiguration {
+  /** 当前国内版或国际版面向浏览器的官网 origin。 */
+  readonly websiteOrigin: string
+  /** VelarOS Cloud API 基地址；与官网同源时包含 `/api` 前缀。 */
+  readonly cloudBaseUrl: string
+  /** 当前发行版本对外展示的支持邮箱。 */
+  readonly supportEmail: string
+}
 
 /**
  * 启动期校验主进程环境变量配置。
@@ -28,16 +39,80 @@ export function validateMainProcessEnv(): void {
     VELAROS_OLLAMA_BASE_URL: str({ default: '' }),
     VELAROS_OLLAMA_CHAT_MODEL: str({ default: '' }),
     VELAROS_OLLAMA_CONTEXT_WINDOW: str({ default: '' }),
-    VELAROS_CLOUD_URL: str({ default: DefaultVelarCloudUrl }),
+    VELAROS_WEBSITE_URL: str({ default: DefaultVelarWebsiteUrl }),
+    VELAROS_CLOUD_URL: str({ default: '' }),
+    VELAROS_SUPPORT_EMAIL: str({ default: '' }),
     VELAROS_STORAGE_MIGRATION_PUBLIC_KEYS_JSON: str({ default: '' }),
     // Token 估算引擎；详见 packages/core/src/utils/tokenizer.ts。
     // 实际读取在 @velaros/core 内 `process.env` 直读，这里仅做启动期类型/选项校验。
     VELAROS_TOKENIZER_ENGINE: str({ choices: ['heuristic', 'tiktoken'], default: 'heuristic' }),
   })
+  readVelarOSDeploymentConfiguration()
 }
 
 function readStringEnv(value: string | undefined): string {
   return value ?? ''
+}
+
+function parseHttpUrl(value: string, name: string): URL {
+  let url: URL
+  try {
+    url = new URL(value)
+  } catch (error) {
+    throw new AppError('VALIDATION', `${name} 必须是绝对 HTTP(S) URL。`, error)
+  }
+  const loopback =
+    url.hostname === 'localhost' || url.hostname === '127.0.0.1' || url.hostname === '::1'
+  if (url.protocol !== 'https:' && !(url.protocol === 'http:' && loopback)) {
+    throw new AppError('VALIDATION', `${name} 在本地开发以外必须使用 HTTPS。`)
+  }
+  if (url.username || url.password || url.search || url.hash) {
+    throw new AppError('VALIDATION', `${name} 不能包含凭据、查询参数或片段。`)
+  }
+  return url
+}
+
+function normalizeWebsiteOrigin(value: string): string {
+  const url = parseHttpUrl(value, 'VELAROS_WEBSITE_URL')
+  if (url.pathname !== '/' && url.pathname !== '') {
+    throw new AppError('VALIDATION', 'VELAROS_WEBSITE_URL 必须是不带路径的 origin。')
+  }
+  return url.origin
+}
+
+function normalizeCloudBaseUrl(value: string): string {
+  const url = parseHttpUrl(value, 'VELAROS_CLOUD_URL')
+  return url.toString().replace(/\/$/u, '')
+}
+
+function normalizeSupportEmail(value: string): string {
+  const email = value.trim().toLowerCase()
+  if (email.length > 320 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/u.test(email)) {
+    throw new AppError('VALIDATION', 'VELAROS_SUPPORT_EMAIL 必须是有效邮箱地址。')
+  }
+  return email
+}
+
+function deriveSupportEmail(websiteOrigin: string): string {
+  const hostname = new URL(websiteOrigin).hostname.replace(/^(?:global|www)\./u, '')
+  return `support@${hostname}`
+}
+
+/**
+ * 一次读取完整部署快照，防止国内版与国际版混用不同 origin。
+ * `VELAROS_CLOUD_URL` 可留空，默认跟随官网的 `/api` 路径。
+ */
+export function readVelarOSDeploymentConfiguration(): VelarOSDeploymentConfiguration {
+  const websiteOrigin = normalizeWebsiteOrigin(
+    readStringEnv(process.env.VELAROS_WEBSITE_URL).trim() || DefaultVelarWebsiteUrl
+  )
+  const cloudBaseUrl = normalizeCloudBaseUrl(
+    readStringEnv(process.env.VELAROS_CLOUD_URL).trim() || `${websiteOrigin}/api`
+  )
+  const supportEmail = normalizeSupportEmail(
+    readStringEnv(process.env.VELAROS_SUPPORT_EMAIL).trim() || deriveSupportEmail(websiteOrigin)
+  )
+  return { websiteOrigin, cloudBaseUrl, supportEmail }
 }
 
 /**
@@ -67,8 +142,14 @@ export const env = {
   get VELAROS_OLLAMA_CONTEXT_WINDOW(): string {
     return readStringEnv(process.env.VELAROS_OLLAMA_CONTEXT_WINDOW)
   },
+  get VELAROS_WEBSITE_URL(): string {
+    return readVelarOSDeploymentConfiguration().websiteOrigin
+  },
   get VELAROS_CLOUD_URL(): string {
-    return readStringEnv(process.env.VELAROS_CLOUD_URL).trim() || DefaultVelarCloudUrl
+    return readVelarOSDeploymentConfiguration().cloudBaseUrl
+  },
+  get VELAROS_SUPPORT_EMAIL(): string {
+    return readVelarOSDeploymentConfiguration().supportEmail
   },
   get VELAROS_STORAGE_MIGRATION_PUBLIC_KEYS_JSON(): string {
     return readStringEnv(process.env.VELAROS_STORAGE_MIGRATION_PUBLIC_KEYS_JSON)

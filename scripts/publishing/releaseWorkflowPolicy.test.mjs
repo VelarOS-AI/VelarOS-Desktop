@@ -1,0 +1,67 @@
+// 用途：锁定 Release workflow 的手动确认、第三方 Action SHA 和最小 secret 暴露边界。
+import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
+import { dirname, resolve } from 'node:path'
+import { test } from 'node:test'
+import { fileURLToPath } from 'node:url'
+
+const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
+
+test('release workflow pins actions and exposes release credentials only to owned release steps', async () => {
+  const workflow = await readFile(resolve(repoRoot, '.github/workflows/release.yml'), 'utf8')
+  assert.match(workflow, /^on:\n {2}workflow_dispatch:/mu)
+  assert.doesNotMatch(workflow, /^ {2}push:/mu)
+  assert.match(
+    workflow,
+    / {6}confirm_upload:\n {8}description: [^\n]+\n {8}type: boolean\n {8}default: false/u
+  )
+  assert.match(workflow, /if: \$\{\{ !inputs\.dry_run && !inputs\.confirm_upload \}\}/u)
+  const actionReferences = [...workflow.matchAll(/uses:\s+([^\s#]+)(?:\s+#\s*(v\d+))?/gu)]
+  assert.ok(actionReferences.length > 0)
+  for (const [, reference, versionComment] of actionReferences) {
+    assert.match(reference, /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+@[a-f0-9]{40}$/u)
+    assert.match(versionComment ?? '', /^v\d+$/u)
+  }
+
+  assert.match(workflow, /name: Check immutable versions before native builds/u)
+  assert.match(
+    workflow,
+    /software_needed: \$\{\{ steps\.release-plan\.outputs\.software_needed \}\}/u
+  )
+  assert.match(
+    workflow,
+    /plugins_needed: \$\{\{ steps\.release-plan\.outputs\.plugins_needed \}\}/u
+  )
+  assert.match(workflow, /if: \$\{\{ needs\.release-gate\.outputs\.software_needed == 'true' \}\}/u)
+  assert.match(workflow, /if: \$\{\{ needs\.release-gate\.outputs\.plugins_needed == 'true' \}\}/u)
+
+  const packageSoftware = workflow.slice(
+    workflow.indexOf('  package-software:'),
+    workflow.indexOf('  package-plugins:')
+  )
+  assert.match(packageSoftware, /secrets\.CSC_LINK/u)
+  assert.match(packageSoftware, /secrets\.APPLE_APP_SPECIFIC_PASSWORD/u)
+  assert.doesNotMatch(packageSoftware, /VELAROS_RELEASE_REPO_TOKEN/u)
+
+  const packagePlugins = workflow.slice(
+    workflow.indexOf('  package-plugins:'),
+    workflow.indexOf('  merge-plugin-manifests:')
+  )
+  assert.match(
+    packagePlugins,
+    /plugins:build \$\{\{ needs\.release-gate\.outputs\.plugin_ids \}\}/u
+  )
+  assert.doesNotMatch(packagePlugins, /\$\{\{\s*(?:secrets|vars)\./u)
+
+  const publishJob = workflow.slice(workflow.indexOf('  publish-candidates:'))
+  assert.match(publishJob, /\n {4}environment: release-candidates\n/u)
+  assert.match(publishJob, /name: Upload immutable Desktop prerelease candidate/u)
+  assert.match(publishJob, /name: Upload immutable plugin prerelease candidates/u)
+  assert.equal((publishJob.match(/secrets\.VELAROS_RELEASE_REPO_TOKEN/gu) ?? []).length, 2)
+  assert.equal((publishJob.match(/Real uploads require confirm_upload=true/gu) ?? []).length, 2)
+  const catalogUploadStart = publishJob.indexOf(
+    '      - name: Preserve candidate catalog for admin import'
+  )
+  assert.ok(catalogUploadStart > 0)
+  assert.doesNotMatch(publishJob.slice(catalogUploadStart), /\$\{\{\s*(?:secrets|vars)\./u)
+})

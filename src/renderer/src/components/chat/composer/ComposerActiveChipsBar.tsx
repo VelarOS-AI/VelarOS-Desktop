@@ -69,6 +69,11 @@ function formatBrowserElementSelectionTitle(
   return title
 }
 
+function resolveCurrentFileLabel(path: string): string {
+  const segments = path.replace(/\\/gu, '/').split('/').filter(Boolean)
+  return segments[segments.length - 1] ?? path
+}
+
 export interface ComposerActiveChipsBarProps {
   leading?: ReactNode
   placement: ComposerFunctionBarChipPlacement
@@ -85,6 +90,8 @@ export interface ComposerActiveChipsBarProps {
   onRemoveBrowserElementSelection?: (id: string) => void
   /** 环境回合上下文待附加 delta（已减去 dismissed）；发送时冻结进消息。 */
   turnContextDeltas?: TurnContextDelta[]
+  /** Workbench 当前可见文件；稳定状态只显示一枚，不参与历史 delta 分组。 */
+  workbenchCurrentFilePath?: string
   onDismissTurnContextDelta?: (id: string) => void
   activePluginOptions: ChatInputPromptFeatureGroupOption[]
   activeSkillOptions: ChatInputSkillOption[]
@@ -112,6 +119,7 @@ function ComposerActiveChipsBarInner({
   browserElementSelections,
   onRemoveBrowserElementSelection,
   turnContextDeltas,
+  workbenchCurrentFilePath,
   onDismissTurnContextDelta,
   activePluginOptions,
   activeSkillOptions,
@@ -229,21 +237,42 @@ function ComposerActiveChipsBarInner({
           )
         })
       case 'turn-context':
-        return groupTurnContextChips(turnContextDeltas ?? []).map((group) => (
-          <ComposerActiveChip
-            key={`${slot}-${group.id}`}
-            className={resolveComposerFunctionBarChipClassName(slot)}
-            chipDataPluginId="turn-context"
-            title={group.title}
-            label={group.label}
-            icon={<PulseIcon size={12} weight="bold" />}
-            disabled={disabled}
-            onRemove={optionalWhenLazy(onDismissTurnContextDelta, () => () => {
-              for (const delta of group.deltas) onDismissTurnContextDelta!(delta.id)
-            })}
-            removeAriaLabel={group.label}
-          />
-        ))
+        return [
+          ...(workbenchCurrentFilePath?.trim()
+            ? [
+                <ComposerActiveChip
+                  key={`${slot}-workbench-current-file`}
+                  className={resolveComposerFunctionBarChipClassName(slot)}
+                  chipDataPluginId="workbench-current-file"
+                  title={workbenchCurrentFilePath}
+                  label={resolveCurrentFileLabel(workbenchCurrentFilePath)}
+                  icon={<FileCodeIcon size={12} weight="bold" />}
+                  disabled={disabled}
+                />,
+              ]
+            : []),
+          ...groupTurnContextChips(
+            (turnContextDeltas ?? []).filter(
+              (delta) =>
+                delta.sourceId !== 'workspace.editor-focus' &&
+                delta.sourceId !== 'workspace.editor-selection'
+            )
+          ).map((group) => (
+            <ComposerActiveChip
+              key={`${slot}-${group.id}`}
+              className={resolveComposerFunctionBarChipClassName(slot)}
+              chipDataPluginId="turn-context"
+              title={group.title}
+              label={group.label}
+              icon={<PulseIcon size={12} weight="bold" />}
+              disabled={disabled}
+              onRemove={optionalWhenLazy(onDismissTurnContextDelta, () => () => {
+                for (const delta of group.deltas) onDismissTurnContextDelta!(delta.id)
+              })}
+              removeAriaLabel={group.label}
+            />
+          )),
+        ]
       case 'plugins':
         return [
           ...activePluginOptions.map((option) => {

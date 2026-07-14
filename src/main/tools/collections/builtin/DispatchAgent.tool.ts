@@ -1,5 +1,6 @@
 import { resolveReadonlyMode } from '@velaros/agent-runtime'
 import { isSubAgentTypeId } from '@velaros/core/constants/subAgent'
+import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import { AppError } from '@velaros/core/error'
 
 import { defineVelaTool } from '../../ToolTypes'
@@ -15,15 +16,16 @@ const dispatchAgent = defineVelaTool<DispatchAgentInput>({
   name: 'dispatch_agent',
   role: 'control',
   category: 'general',
-  summary: '派发独立 sub-agent 执行复杂/多步/可并行子任务；可跨工作区代理。',
+  summary: '在当前项目或其他已登记项目中派发独立 sub-agent。',
   suitable: [
     '仅复杂任务：并行探索多目录/方案，或单条子任务本身就需很多步。',
-    '跨工作区代理访问另一已登记工作区，但不切当前主线程。',
+    '跨项目代理访问另一已登记项目，但不切当前主线程。',
   ],
   forbidden: [
     '默认不派：简单/单步任务（读文件、跑命令）自己直接做，更快。',
     '工具调不出时用 tool_map/tool_replace 换入自用，别拿子 Agent 绕过。',
     '不派彼此实时同步的串行任务；子 Agent 不能再派子 Agent。',
+    '当前处于 System 或 Browser 身份时禁止派发；目标也只能是 Project。',
   ],
   usage: [
     '同一轮可多次调用 dispatch_agent 实现并行；系统会自动限制并发数。',
@@ -33,7 +35,7 @@ const dispatchAgent = defineVelaTool<DispatchAgentInput>({
     'mode=async 后台 fire-and-forget，立即返回可等待 job；父 Agent 先继续非重叠工作，之后用 read_background_job_output/wait_background_jobs 主动收束。',
     'thread_id 续跑已有 worker；interrupt 配合 thread_id 中断运行中 worker。',
     'agent_name 必须是英文代号名，不要带数字，例如 Atlas、Forge、Scout、Beacon。',
-    'target.kind 对应 project/browser/system；省略 target 时运行时使用当前空间。project/browser 传 workspace_id 时创建跨工作区代理，侧边栏归属发起工作区，不激活目标工作区主线程。',
+    'target 省略时使用当前 Project；target.kind=project 且传 workspace_id 时创建跨项目代理，侧边栏归属发起项目，不激活目标项目主线程。',
     'tool_scope 可用 type_default、inherit 或 custom；custom 时填写 tool_categories。',
     'prompt 必须自洽：写清目标、已知事实、范围边界、成功标准和输出长度；不要把理解外包给子 Agent，主 Agent 负责综合与收口。description 用于 UI 展示。',
   ],
@@ -85,17 +87,22 @@ const dispatchAgent = defineVelaTool<DispatchAgentInput>({
   ],
   notes: [
     '子 Agent 在独立上下文中运行；回传为 summary 文本 + 结构化 `<subagent-result>` 块（含 thread_id、status、artifacts）。',
-    '跨工作区代理在后端 lane 执行，模型不需要调用额外的委托工具。',
+    '跨项目代理在后端 lane 执行，模型不需要调用额外的委托工具。',
     '失败或 wind_down 时同样返回结构化结果；主 Agent 可用 thread_id 续跑或自行接手。',
   ],
   schema: dispatchAgentSchema,
   permissions: [],
-  isAvailable: (ctx) => !!ctx.dispatchSubAgent || !!ctx.workspaceCrew?.isPrincipal(),
+  isAvailable: (ctx) =>
+    ctx.codingSession.getActiveWorkspaceSpace() === WorkspaceSpaceKind.Project &&
+    (!!ctx.dispatchSubAgent || !!ctx.workspaceCrew?.isPrincipal()),
   isConcurrencySafe: () => true,
   execute: async (input, ctx) => {
     const target = input.target
 
-    if (target && target.kind !== 'system' && target.workspace_id) {
+    if (ctx.codingSession.getActiveWorkspaceSpace() !== WorkspaceSpaceKind.Project) {
+      throw new AppError('PERMISSION', '只有 Project 身份可以派发子 Agent。')
+    }
+    if (target?.workspace_id) {
       if (!ctx.workspaceCrew?.isPrincipal() || !ctx.workspaceCrew.submit) {
         throw new AppError(
           'VALIDATION',

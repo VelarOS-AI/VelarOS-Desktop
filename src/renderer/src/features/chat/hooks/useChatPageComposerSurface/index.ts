@@ -17,7 +17,10 @@ import type {
 import type { ChatComposerControl } from '@components/chat/composer/ChatComposer'
 import type { QueuedComposerDraft } from '@hooks/chat/composer/useQueuedComposerDrafts'
 import { useChatTurnContext } from '@hooks/chat/turncontext/useChatTurnContext'
+import { useMemoizedFn } from '@hooks/generic'
 import { rendererIpc } from '@/ipc'
+
+import { type ChatSuggestionsState, useChatSuggestions } from '../useChatSuggestions'
 
 import { buildChatPageComposerControl } from './buildChatPageComposerControl'
 import type { UseChatPageComposerSurfaceParams } from './composerSurfaceParams'
@@ -44,12 +47,27 @@ export interface UseChatPageComposerSurfaceReturn {
   restoreMessageToInput: (message: Nullable<ChatMessage>) => Promise<void>
   resolvePlanModePreflightCard: (result: UserActionCardResult) => void
   submitAwaitingInput: (answer: string) => Promise<void>
+  suggestions: ChatSuggestionsState & {
+    applyLandingSuggestion: (id: string) => void
+  }
 }
 
 export function useChatPageComposerSurface(
   params: UseChatPageComposerSurfaceParams
 ): UseChatPageComposerSurfaceReturn {
   const wiring = useChatPageComposerDraftQueueSubmission(params)
+  const suggestions = useChatSuggestions({
+    currentSession: params.currentSession,
+    locale: params.locale,
+    messages: params.messages,
+    runtime: params.runtime,
+    isStreaming: params.isStreaming,
+  })
+  const applyLandingSuggestion = useMemoizedFn((id: string): void => {
+    const suggestion = suggestions.landing.find((item) => item.id === id)
+    if (!suggestion) return
+    wiring.composerDraft.replaceWithPrompt(suggestion.prompt)
+  })
   // 环境回合上下文：事件驱动快照 → composer chips；用户删掉的 delta 从展示与冻结中排除。
   const turnContextSnapshot = useChatTurnContext(
     params.currentSession.id,
@@ -75,6 +93,9 @@ export function useChatPageComposerSurface(
     onOpenFile: openAttachedFile,
     onOpenSkillDetail: params.onOpenSkillDetail,
     placeholder: params.placeholder,
+    followUpSuggestions: suggestions.followUp,
+    selectedFollowUpSuggestionId: toOptional(suggestions.selectedFollowUpId),
+    onSelectFollowUpSuggestion: suggestions.selectFollowUp,
     runtime: params.runtime,
     stopStreaming: params.stopStreaming,
     turnContextDeltas,
@@ -92,5 +113,9 @@ export function useChatPageComposerSurface(
     restoreMessageToInput: wiring.restoreMessageToInput,
     resolvePlanModePreflightCard: wiring.resolvePlanModePreflightCard,
     submitAwaitingInput: wiring.submitAwaitingInput,
+    suggestions: {
+      ...suggestions,
+      applyLandingSuggestion,
+    },
   }
 }

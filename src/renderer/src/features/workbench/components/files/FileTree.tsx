@@ -23,9 +23,11 @@ import {
   type FileTreeNodeData,
   ROW_HEIGHT,
   TREE_INDENT,
+  TREE_OVERSCAN_COUNT,
 } from '@/features/workbench/models/files/fileTree.model'
 import type { WorkbenchGitDecorationMap } from '@/features/workbench/models/git/workbenchGitModel'
 import { ROOT_PATH } from '@/features/workbench/models/shared/workbenchUtils'
+import { useI18n } from '@/i18n'
 
 import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
 
@@ -94,6 +96,7 @@ export function FileTree({
   onDeleteEntries,
   onMoveEntries,
 }: FileTreeProps): ReactElement {
+  const { t } = useI18n()
   const treeRef = useRef<FileTreeApi>(null)
   const selectionOriginRef = useRef<'tree'>(null)
   const syncingOpenStateRef = useRef(false)
@@ -127,13 +130,22 @@ export function FileTree({
     onMoveEntries,
   })
 
-  const treeData = useMemo(() => buildTreeNodes(entries, childrenByPath), [childrenByPath, entries])
+  const treeData = useMemo(
+    () => buildTreeNodes(entries, childrenByPath, expandedPaths),
+    [childrenByPath, entries, expandedPaths]
+  )
   const [initialOpenState] = useState(() => createOpenState(expandedPaths))
   const normalizedSearchTerm = useMemo(() => searchTerm.trim().toLowerCase(), [searchTerm])
   // @arch-guard:suspend velaros/code-style/prefer-meaningful-use-memo 理由：Context value 的引用稳定性用于阻止文件选择时刷新全部可见树行。
   const rowRuntime = useMemo(
-    () => ({ gitDecorations, isMutatingTree, onContextMenuEntry: handleTreeContextMenuEntry }),
-    [gitDecorations, handleTreeContextMenuEntry, isMutatingTree]
+    () => ({
+      collapseDirectoryLabel: t('workbench.treeCollapseFolder'),
+      expandDirectoryLabel: t('workbench.treeExpandFolder'),
+      gitDecorations,
+      isMutatingTree,
+      onContextMenuEntry: handleTreeContextMenuEntry,
+    }),
+    [gitDecorations, handleTreeContextMenuEntry, isMutatingTree, t]
   )
   const disableTreeEntryMutation = useCallback(
     (data: FileTreeNodeData) => isMutatingTree || data.entry.path === ROOT_PATH,
@@ -178,7 +190,10 @@ export function FileTree({
           tree.close(node.id)
         }
       })
-      expandedPaths.forEach((path) => tree.open(path))
+      expandedPaths.forEach((path) => {
+        const node = tree.get(path)
+        if (node && node.data.entry.type === 'directory' && !node.isOpen) tree.open(path)
+      })
     } finally {
       syncingOpenStateRef.current = false
     }
@@ -212,7 +227,7 @@ export function FileTree({
           idAccessor="id"
           childrenAccessor="children"
           rowHeight={ROW_HEIGHT}
-          overscanCount={18}
+          overscanCount={TREE_OVERSCAN_COUNT}
           indent={TREE_INDENT}
           width={treeSize.width}
           height={treeSize.height}

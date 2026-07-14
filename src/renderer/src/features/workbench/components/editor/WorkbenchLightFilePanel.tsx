@@ -13,8 +13,11 @@ import { useI18n } from '@/i18n'
 
 import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
 
+const codeMirrorEditorModulePromise =
+  import('@/features/workbench/components/editor/CodeMirrorEditor')
+
 const LazyCodeMirrorEditor = lazy(async () => {
-  const module = await import('@/features/workbench/components/editor/CodeMirrorEditor')
+  const module = await codeMirrorEditorModulePromise
 
   return { default: module.CodeMirrorEditor }
 })
@@ -41,13 +44,7 @@ export function WorkbenchLightFilePanel({
   return (
     <section className={styles.lightEditorPanel}>
       <div className={styles.lightEditorScroll}>
-        <Suspense
-          fallback={
-            <Text tone="secondary" className={styles.lightEditorLoading}>
-              {t('workbench.loadingFile')}
-            </Text>
-          }
-        >
+        <Suspense fallback={null}>
           <LazyCodeMirrorEditor
             projectRoot={tab.projectRoot}
             path={languagePath}

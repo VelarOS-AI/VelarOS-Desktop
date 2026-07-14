@@ -1,0 +1,27 @@
+import type { ChatMessage } from '@velaros/core/types'
+
+const DefaultSuggestionTranscriptMaxChars = 48_000
+
+function readVisibleMessageText(message: ChatMessage): string {
+  return message.blocks
+    .map((block) => (block.type === 'text' ? block.text.trim() : ''))
+    .filter((text) => !!text)
+    .join('\n')
+}
+
+/** 下一步推荐只需要最近可见对话；thinking、工具 payload 和旧首部都不进入辅助请求。 */
+export function buildChatSuggestionTranscript(
+  messages: readonly ChatMessage[],
+  maxChars = DefaultSuggestionTranscriptMaxChars
+): string {
+  const transcript = messages
+    .flatMap((message) => {
+      if (message.role !== 'user' && message.role !== 'assistant') return []
+      const text = readVisibleMessageText(message)
+      if (!text) return []
+      return [`${message.role === 'user' ? 'User' : 'Assistant'}: ${text}`]
+    })
+    .join('\n\n')
+
+  return transcript.length <= maxChars ? transcript : transcript.slice(-maxChars)
+}

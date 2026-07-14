@@ -41,6 +41,7 @@ import type {
   BrowserPageNavigationOptions,
   BrowserPageNavigationResult,
   BrowserPagePreviewFrame,
+  BrowserPagePreviewStreamEvent,
   BrowserPageScrollOptions,
   BrowserPageScrollResult,
   BrowserPageStorageOptions,
@@ -140,6 +141,16 @@ export interface ToolBrowserRuntimeApi {
     options?: { maxWidth?: number; quality?: number },
     abortSignal?: AbortSignal
   ) => Promise<BrowserPagePreviewFrame>
+  /** 启动 CDP 实时预览帧流；只供宿主原生画中画使用。 */
+  startPreviewFrameStream?: (
+    sessionId: string,
+    context: BrowserSiteContext,
+    options: { maxWidth?: number; quality?: number },
+    onEvent: (event: BrowserPagePreviewStreamEvent) => void,
+    abortSignal?: AbortSignal
+  ) => Promise<void>
+  /** 停止指定浏览器 session 的实时预览流。 */
+  stopPreviewFrameStream?: (sessionId: string) => Promise<void>
   /** 执行目标元素动作。 */
   performTargetAction: (
     sessionId: string,
@@ -425,4 +436,3 @@ export interface ToolBrowserRuntimeApi {
   /** 应用退出或运行时重建时释放全部 browser 资源。 */
   dispose: () => void
 }
-

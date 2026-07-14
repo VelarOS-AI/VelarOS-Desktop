@@ -19,6 +19,12 @@
   font-size: 21px;
 }
 
+.tabsList {
+  padding: 0;
+  border: 0;
+  box-shadow: none;
+}
+
 @media (max-width: 960px) {
   .header {
     @apply flex-col items-start;

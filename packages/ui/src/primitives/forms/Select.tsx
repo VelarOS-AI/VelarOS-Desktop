@@ -27,6 +27,7 @@ export interface SelectOption<T extends string = string> {
   value: T
   label: string
   description?: string
+  disabled?: boolean
   icon?: ReactNode
   tone?: 'danger'
 }
@@ -107,6 +108,7 @@ function SelectImpl<T extends string>({
               <SelectPrimitive.Item
                 key={option.value}
                 value={option.value}
+                disabled={option.disabled}
                 data-tone={option.tone}
                 className={'velar-select-item'}
               >

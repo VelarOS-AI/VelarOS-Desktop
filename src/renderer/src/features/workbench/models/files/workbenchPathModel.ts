@@ -52,3 +52,10 @@ export function getWorkbenchPathAncestorDirectories(path: Nullable<string>): str
 
   return ancestors
 }
+
+export function getWorkbenchPathParentDirectory(path: string): string {
+  const segments = splitWorkbenchPath(path)
+  if (segments.length <= 1) return ROOT_PATH
+
+  return segments.slice(0, -1).join('/')
+}

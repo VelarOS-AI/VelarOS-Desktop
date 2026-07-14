@@ -110,6 +110,7 @@ export function useChatGatewayBridges({
   const handleHookSendTask = useMemoizedFn((event: ChatHookSendTaskEvent): void => {
     const messageText = event.message.trim()
     if (messageText.isBlank) return
+    const hookWorkbenchProjectRoot = event.workbenchProjectRoot?.trim()
     let targetSession = resolveHookTargetMemberSession(getChatState(), event)
     if (!targetSession) {
       // hook 发往不存在的目标：把调用方给的 id 作为成员(工作区/chat 单元)会话 id。执行层按成员 id
@@ -117,7 +118,6 @@ export function useChatGatewayBridges({
       // - workspaceRoot → 项目工作区成员（space=project + rootPath），项目工具可用；
       // - browserSiteUrl → 浏览器工作区成员；
       // - 都没有 → 系统工作区成员。
-      const hookWorkbenchProjectRoot = event.workbenchProjectRoot?.trim()
       const hookProjectRoot = hookWorkbenchProjectRoot || event.workspaceRoot?.trim()
       const hookBrowserSite = event.browserSiteUrl?.trim()
       const memberSpaceOptions = hookProjectRoot
@@ -333,6 +333,9 @@ export function useChatGatewayBridges({
         reasoningLevel: config.reasoningLevel,
         promptFeatures: effectivePromptFeatures,
         selectedSkillIds: config.selectedSkillIds,
+        // Workbench hook 虽共用 Chat_HookSendTask 传输，仍必须进入 Workbench
+        // agent surface；否则只是「在 Workbench 窗口里跑普通 chat agent」，专属工具与策略都不会生效。
+        agentSurfaceId: hookWorkbenchProjectRoot ? 'workbench-ai' : undefined,
         turnContextReceipt: toNullable(turnContextReceipt),
       })
     })().catch((error) => {

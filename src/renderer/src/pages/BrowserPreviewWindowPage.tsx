@@ -1,10 +1,12 @@
 import { type ReactElement, useEffect, useMemo, useRef, useState } from 'react'
-import { BrowserIcon, XIcon } from '@phosphor-icons/react'
+import { CursorIcon, XIcon } from '@phosphor-icons/react'
 import { useSearchParams } from 'react-router-dom'
 
 import { Result } from '@velaros/core/result'
-import type { BrowserPagePreviewFrame } from '@velaros/core/types'
-import type { AppCrewBrowserPreviewWindowMotion } from '@velaros/ipc'
+import type {
+  BrowserPagePreviewFrame,
+  BrowserPagePreviewPointerEvent,
+} from '@velaros/core/types'
 
 import { useTimerScope } from '@hooks/generic'
 import { useI18n } from '@/i18n'
@@ -12,9 +14,7 @@ import { rendererIpc } from '@/ipc'
 
 import styles from '@/styles/pages/BrowserPreviewWindowPage.module.css'
 
-const FocusedPreviewRefreshIntervalMs = 1_050
-const BackgroundPreviewRefreshIntervalMs = 2_700
-const PreviewMotionResetMs = 440
+const StreamStartRetryMs = 900
 const log = Log.tag('crew-browser-preview-window')
 
 interface BrowserPreviewTarget {
@@ -23,28 +23,26 @@ interface BrowserPreviewTarget {
   title: string
 }
 
-interface PreviewWindowActivity {
-  visible: boolean
-  focused: boolean
-}
-
-function readPreviewWindowActivity(): PreviewWindowActivity {
-  return {
-    visible: document.visibilityState === 'visible',
-    focused: document.hasFocus(),
-  }
+interface BrowserPreviewWindowDragState {
+  pointerId: number
+  startPointerX: number
+  startPointerY: number
+  startWindowX: number
+  startWindowY: number
 }
 
 function BrowserPreviewWindowPage(): ReactElement {
   const { t } = useI18n()
   const [searchParams] = useSearchParams()
   const timers = useTimerScope('BrowserPreviewWindowPage')
+  const canvasRef = useRef<Nullable<HTMLCanvasElement>>(null)
   const lastAspectRatioRef = useRef<Nullable<number>>(null)
+  const dragStateRef = useRef<Nullable<BrowserPreviewWindowDragState>>(null)
+  const pendingWindowPositionRef = useRef<Nullable<{ x: number; y: number }>>(null)
+  const dragFrameRef = useRef<Nullable<number>>(null)
   const [frame, setFrame] = useState<Nullable<BrowserPagePreviewFrame>>(null)
-  const [captureAvailable, setCaptureAvailable] = useState(true)
-  const [clockNow, setClockNow] = useState(() => Date.now())
-  const [windowActivity, setWindowActivity] = useState(readPreviewWindowActivity)
-  const [motion, setMotion] = useState<AppCrewBrowserPreviewWindowMotion | 'idle'>('idle')
+  const [pointer, setPointer] = useState<Nullable<BrowserPagePreviewPointerEvent>>(null)
+  const [streamAvailable, setStreamAvailable] = useState(true)
   const target = useMemo<Nullable<BrowserPreviewTarget>>(() => {
     const parentCrewSessionId = searchParams.get('parentCrewSessionId')?.trim()
     const instanceId = searchParams.get('instanceId')?.trim()
@@ -57,74 +55,126 @@ function BrowserPreviewWindowPage(): ReactElement {
     if (target) document.title = target.title
   }, [target])
 
-  useEffect(() => {
-    const updateActivity = (): void => {
-      const nextActivity = readPreviewWindowActivity()
-      setWindowActivity((currentActivity) =>
-        currentActivity.visible === nextActivity.visible &&
-        currentActivity.focused === nextActivity.focused
-          ? currentActivity
-          : nextActivity
-      )
-    }
+  useEffect(
+    () => () => {
+      if (dragFrameRef.current !== null) window.cancelAnimationFrame(dragFrameRef.current)
+    },
+    []
+  )
 
-    window.addEventListener('focus', updateActivity)
-    window.addEventListener('blur', updateActivity)
-    document.addEventListener('visibilitychange', updateActivity)
-    return () => {
-      window.removeEventListener('focus', updateActivity)
-      window.removeEventListener('blur', updateActivity)
-      document.removeEventListener('visibilitychange', updateActivity)
-    }
-  }, [])
+  const flushWindowPosition = (): void => {
+    dragFrameRef.current = null
+    const position = pendingWindowPositionRef.current
+    pendingWindowPositionRef.current = null
+    if (position) rendererIpc.app.moveCrewBrowserPreviewWindow(position)
+  }
 
-  useEffect(() => {
-    let resetTimer: Nullable<ReturnType<typeof timers.after>> = null
-    return rendererIpc.app.onCrewBrowserPreviewWindowMotion((nextMotion) => {
-      resetTimer?.cancel()
-      setMotion(nextMotion)
-      if (nextMotion === 'moving') return
-      resetTimer = timers.after(PreviewMotionResetMs, () => setMotion('idle'), {
-        label: 'browserPreview.motionReset',
-      })
+  const scheduleWindowPosition = (position: { x: number; y: number }): void => {
+    pendingWindowPositionRef.current = position
+    if (dragFrameRef.current !== null) return
+    dragFrameRef.current = window.requestAnimationFrame(flushWindowPosition)
+  }
+
+  const stopWindowDrag = (event: React.PointerEvent<HTMLElement>): void => {
+    const dragState = dragStateRef.current
+    if (!dragState || dragState.pointerId !== event.pointerId) return
+    dragStateRef.current = null
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId)
+    }
+    if (dragFrameRef.current !== null) {
+      window.cancelAnimationFrame(dragFrameRef.current)
+      flushWindowPosition()
+    }
+  }
+
+  const handleWindowPointerDown = (event: React.PointerEvent<HTMLElement>): void => {
+    if (!event.isPrimary || event.button !== 0) return
+    const targetElement = event.target instanceof Element ? event.target : null
+    if (targetElement?.closest('button')) return
+
+    dragStateRef.current = {
+      pointerId: event.pointerId,
+      startPointerX: event.screenX,
+      startPointerY: event.screenY,
+      startWindowX: window.screenX,
+      startWindowY: window.screenY,
+    }
+    event.currentTarget.setPointerCapture(event.pointerId)
+    rendererIpc.app.activateCrewBrowserPreviewWindow()
+  }
+
+  const handleWindowPointerMove = (event: React.PointerEvent<HTMLElement>): void => {
+    const dragState = dragStateRef.current
+    if (!dragState || dragState.pointerId !== event.pointerId) return
+    scheduleWindowPosition({
+      x: dragState.startWindowX + event.screenX - dragState.startPointerX,
+      y: dragState.startWindowY + event.screenY - dragState.startPointerY,
     })
-  }, [timers])
+  }
 
   useEffect(() => {
-    if (!target || !windowActivity.visible) return
+    if (!target) return
 
     let cancelled = false
-    let refreshTimer: Nullable<ReturnType<typeof timers.after>> = null
+    let streamStarted = false
+    let drawing = false
+    let pendingFrame: Nullable<BrowserPagePreviewFrame> = null
+    let drawRequest: Nullable<number> = null
+    let retryTimer: Nullable<ReturnType<typeof timers.after>> = null
     let didLogUnavailable = false
 
-    const scheduleNextFrame = (): void => {
-      if (cancelled) return
-      refreshTimer = timers.after(
-        windowActivity.focused
-          ? FocusedPreviewRefreshIntervalMs
-          : BackgroundPreviewRefreshIntervalMs,
-        () => void captureFrame(),
-        { label: 'browserPreview.refresh' }
-      )
+    const scheduleDraw = (): void => {
+      if (cancelled || drawing || drawRequest !== null || !pendingFrame) return
+      drawRequest = window.requestAnimationFrame(drawNextFrame)
     }
 
-    const captureFrame = async (): Promise<void> => {
-      try {
-        const nextFrame = Result.unwrap(
-          await rendererIpc.chat.captureWorkspaceCrewBrowserPreview({
-            sessionId: target.parentCrewSessionId,
-            instanceId: target.instanceId,
-            maxWidth: windowActivity.focused
-              ? Math.min(1_440, Math.max(720, Math.round(window.innerWidth * 2)))
-              : Math.min(1_200, Math.max(640, Math.round(window.innerWidth * 1.5))),
-            quality: windowActivity.focused ? 72 : 64,
-          })
-        )
-        if (cancelled) return
+    const drawNextFrame = (): void => {
+      drawRequest = null
+      const nextFrame = pendingFrame
+      if (cancelled || drawing || !nextFrame) return
+      pendingFrame = null
+      drawing = true
 
-        setFrame(nextFrame)
-        setCaptureAvailable(true)
-        const aspectRatio = nextFrame.width / nextFrame.height
+      const image = new Image()
+      const finish = (): void => {
+        drawing = false
+        scheduleDraw()
+      }
+      image.onload = () => {
+        if (cancelled) {
+          finish()
+          return
+        }
+        const canvas = canvasRef.current
+        const width = image.naturalWidth
+        const height = image.naturalHeight
+        const context = canvas?.getContext('2d', { alpha: false })
+        if (!canvas || !context || width <= 0 || height <= 0) {
+          finish()
+          return
+        }
+
+        // 只在 JPEG 完整解码后覆盖同一个 canvas；旧画面一直保留，因此不会换帧闪白。
+        if (canvas.width !== width) canvas.width = width
+        if (canvas.height !== height) canvas.height = height
+        context.imageSmoothingEnabled = true
+        context.imageSmoothingQuality = 'high'
+        context.drawImage(image, 0, 0, width, height)
+
+        const renderedFrame = { ...nextFrame, width, height }
+        setFrame((currentFrame) =>
+          currentFrame &&
+          currentFrame.width === renderedFrame.width &&
+          currentFrame.height === renderedFrame.height &&
+          currentFrame.url === renderedFrame.url &&
+          currentFrame.title === renderedFrame.title
+            ? currentFrame
+            : renderedFrame
+        )
+        setStreamAvailable(true)
+
+        const aspectRatio = width / height
         if (
           Number.isFinite(aspectRatio) &&
           (!lastAspectRatioRef.current ||
@@ -132,106 +182,121 @@ function BrowserPreviewWindowPage(): ReactElement {
         ) {
           lastAspectRatioRef.current = aspectRatio
           void rendererIpc.app.setCrewBrowserPreviewAspectRatio(aspectRatio).catch((error) => {
-            log.debug('浏览器观察窗比例同步失败', { error: String(error) })
+            log.debug('浏览器画中画比例同步失败', { error: String(error) })
           })
         }
+        finish()
+      }
+      image.onerror = finish
+      image.src = nextFrame.dataUrl
+    }
+
+    const unsubscribePreview = rendererIpc.chat.onWorkspaceCrewBrowserPreviewEvent((event) => {
+      if (event.kind === 'pointer') {
+        // 指针不混入 JPEG；高频移动只更新一个轻量坐标，不触发图片解码。
+        setPointer(event.pointer)
+        return
+      }
+      // 解码跟不上时直接覆盖待处理项，永远只保留最新帧，避免拖窗期间形成任务队列。
+      pendingFrame = event.frame
+      scheduleDraw()
+    })
+
+    const startStream = async (): Promise<void> => {
+      try {
+        Result.unwrap(
+          await rendererIpc.chat.startWorkspaceCrewBrowserPreviewStream({
+            sessionId: target.parentCrewSessionId,
+            instanceId: target.instanceId,
+            maxWidth: Math.min(1_280, Math.max(720, Math.round(window.innerWidth * 2))),
+            quality: 62,
+          })
+        )
+        if (cancelled) {
+          void rendererIpc.chat.stopWorkspaceCrewBrowserPreviewStream()
+          return
+        }
+        streamStarted = true
+        setStreamAvailable(true)
       } catch (error) {
-        if (!cancelled) setCaptureAvailable(false)
+        if (cancelled) return
+        setStreamAvailable(false)
         if (!didLogUnavailable) {
           didLogUnavailable = true
-          log.debug('后台浏览器预览帧尚未就绪，等待下一次刷新', {
+          log.debug('后台浏览器实时画面尚未就绪，等待重新连接', {
             parentCrewSessionId: target.parentCrewSessionId,
             instanceId: target.instanceId,
             error: String(error),
           })
         }
-      } finally {
-        scheduleNextFrame()
+        retryTimer = timers.after(StreamStartRetryMs, () => void startStream(), {
+          label: 'browserPreview.streamRetry',
+        })
       }
     }
 
-    void captureFrame()
+    void startStream()
     return () => {
       cancelled = true
-      refreshTimer?.cancel()
+      retryTimer?.cancel()
+      unsubscribePreview()
+      pendingFrame = null
+      if (drawRequest !== null) window.cancelAnimationFrame(drawRequest)
+      if (streamStarted) void rendererIpc.chat.stopWorkspaceCrewBrowserPreviewStream()
     }
-  }, [target, timers, windowActivity.focused, windowActivity.visible])
-
-  useEffect(() => {
-    if (!frame || captureAvailable || !windowActivity.visible) return
-    setClockNow(Date.now())
-    const clockTimer = timers.every(1_000, () => setClockNow(Date.now()), {
-      label: 'browserPreview.staleClock',
-    })
-    return () => {
-      clockTimer.cancel()
-    }
-  }, [captureAvailable, frame, timers, windowActivity.visible])
+  }, [target, timers])
 
   if (!target)
     return <main className={styles.invalid}>{t('sidebar.crewBrowserPreviewUnavailable')}</main>
 
-  const statusLabel =
-    frame && captureAvailable
-      ? t('sidebar.crewBrowserPreviewLive')
-      : frame
-        ? t('sidebar.crewBrowserPreviewPaused')
-        : captureAvailable
-          ? t('sidebar.crewBrowserPreviewWaiting')
-          : t('sidebar.crewBrowserPreviewUnavailable')
-  const staleAgeSeconds = frame ? Math.max(0, Math.floor((clockNow - frame.capturedAt) / 1_000)) : 0
+  const waitingLabel = streamAvailable
+    ? t('sidebar.crewBrowserPreviewWaiting')
+    : t('sidebar.crewBrowserPreviewUnavailable')
+  const websiteTitle = frame?.title?.trim() || target.title
 
   return (
-    <main className={styles.windowRoot} data-motion={motion}>
-      <header className={styles.toolbar}>
-        <span className={styles.browserMark} aria-hidden="true">
-          <BrowserIcon size={14} weight="duotone" />
-        </span>
-        <span className={styles.title}>{target.title}</span>
-        <span className={styles.readonly}>{t('sidebar.crewBrowserPreviewReadonly')}</span>
-        <span
-          className={styles.statusDot}
-          data-live={!!(frame && captureAvailable)}
-          aria-label={statusLabel}
-          title={statusLabel}
-        />
-        <button
-          type="button"
-          className={styles.closeButton}
-          aria-label={t('common.close')}
-          title={t('common.close')}
-          onClick={() => void rendererIpc.app.closeCrewBrowserPreviewWindow()}
-        >
-          <XIcon size={13} />
-        </button>
-      </header>
-      <section className={styles.viewport} aria-label={t('sidebar.crewBrowserPreviewTitle')}>
-        {frame ? (
-          <img
-            className={styles.previewImage}
-            data-stale={!captureAvailable}
-            src={frame.dataUrl}
-            alt={frame.title || target.title}
-            draggable={false}
+    <main className={styles.windowRoot}>
+      <section
+        className={styles.viewport}
+        aria-label={t('sidebar.crewBrowserPreviewTitle')}
+        onPointerDown={handleWindowPointerDown}
+        onPointerMove={handleWindowPointerMove}
+        onPointerUp={stopWindowDrag}
+        onPointerCancel={stopWindowDrag}
+      >
+        <canvas ref={canvasRef} className={styles.previewCanvas} data-visible={!!frame} />
+        {pointer && (
+          <CursorIcon
+            className={styles.agentPointer}
+            data-pressed={pointer.phase === 'down'}
+            size={18}
+            weight="fill"
+            style={{
+              left: `${pointer.xRatio * 100}%`,
+              top: `${pointer.yRatio * 100}%`,
+            }}
+            aria-hidden="true"
           />
-        ) : (
+        )}
+        {!frame && (
           <div className={styles.waiting} aria-live="polite">
-            <span className={styles.waitingPulse} aria-hidden="true" />
-            <span>{statusLabel}</span>
+            {waitingLabel}
           </div>
         )}
-        {!!frame && !captureAvailable && (
-          <div className={styles.staleNotice} role="status" aria-live="polite">
-            <span className={styles.staleGlyph} aria-hidden="true" />
-            <span className={styles.staleText}>
-              <strong>{t('sidebar.crewBrowserPreviewPaused')}</strong>
-              <span>
-                {t('sidebar.crewBrowserPreviewLastUpdated', { seconds: staleAgeSeconds })}
-              </span>
-            </span>
-          </div>
-        )}
-        {!!frame?.url && <span className={styles.url}>{frame.url}</span>}
+        <div className={styles.floatingControls}>
+          <span className={styles.title} title={websiteTitle}>
+            {websiteTitle}
+          </span>
+          <button
+            type="button"
+            className={styles.closeButton}
+            aria-label={t('common.close')}
+            title={t('common.close')}
+            onClick={() => void rendererIpc.app.closeCrewBrowserPreviewWindow()}
+          >
+            <XIcon size={13} weight="bold" />
+          </button>
+        </div>
       </section>
     </main>
   )

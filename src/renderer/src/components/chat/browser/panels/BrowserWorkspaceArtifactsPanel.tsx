@@ -85,17 +85,20 @@ export function BrowserWorkspaceArtifactsPanel({
     const fileName = path.split(/[\\/]/).at(-1) || path
     setPreviewTitle(fileName)
     setPreviewText('')
-    void panel.loadFilePreview(path).then((file) => {
-      if (cancelled || !file) return
+    void panel
+      .loadFilePreview(path)
+      .then((file) => {
+        if (cancelled || !file) return
 
-      setPreviewText(
-        file.truncated
-          ? `${file.content}\n\n… 已省略 ${file.totalChars - file.returnedChars} 个字符`
-          : file.content
-      )
-    }).finally(() => {
-      if (!cancelled) onRequestedPathConsumed?.()
-    })
+        setPreviewText(
+          file.truncated
+            ? `${file.content}\n\n… 已省略 ${file.totalChars - file.returnedChars} 个字符`
+            : file.content
+        )
+      })
+      .finally(() => {
+        if (!cancelled) onRequestedPathConsumed?.()
+      })
 
     return () => {
       cancelled = true
@@ -133,7 +136,7 @@ export function BrowserWorkspaceArtifactsPanel({
           >
             <ArrowsClockwiseIcon size={14} />
           </IconButton>
-          <IconButton label="Close" size="icon-sm" variant="ghost" onClick={onClose}>
+          <IconButton label={t('common.close')} size="icon-sm" variant="ghost" onClick={onClose}>
             <XIcon size={14} />
           </IconButton>
         </div>
@@ -162,7 +165,7 @@ export function BrowserWorkspaceArtifactsPanel({
       <div className={cx('body')}>
         {!!panel.error && <Text className={cx('error')}>{panel.error}</Text>}
         {panel.isLoading && <Text className={cx('muted')}>…</Text>}
-        {(!panel.isLoading && items.isEmpty) && (
+        {!panel.isLoading && items.isEmpty && (
           <Text className={cx('muted')}>
             {totalArtifacts > 0
               ? t('browser.workspaceArtifactsKindEmpty', { kind: activeKindLabel })

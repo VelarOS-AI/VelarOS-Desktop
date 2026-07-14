@@ -10,9 +10,10 @@ export enum IpcChannel {
   App_GetCrewBrowserPreviewWindows = 'app:get-crew-browser-preview-windows',
   App_CloseCrewBrowserPreviewWindow = 'app:close-crew-browser-preview-window',
   App_SetCrewBrowserPreviewAspectRatio = 'app:set-crew-browser-preview-aspect-ratio',
+  App_ActivateCrewBrowserPreviewWindow = 'app:activate-crew-browser-preview-window',
+  App_MoveCrewBrowserPreviewWindow = 'app:move-crew-browser-preview-window',
   App_LightOpenFile = 'app:light-open-file',
   App_CrewBrowserPreviewWindowsChanged = 'app:crew-browser-preview-windows-changed',
-  App_CrewBrowserPreviewWindowMotion = 'app:crew-browser-preview-window-motion',
   App_BackendLogNotification = 'app:backend-log-notification',
 
   // VelarOS 账户
@@ -26,6 +27,8 @@ export enum IpcChannel {
   Account_RedeemCode = 'account:redeem-code',
   Account_SubmitFeedback = 'account:submit-feedback',
   Account_AskSupport = 'account:ask-support',
+  Account_OpenWebsitePage = 'account:open-website-page',
+  Account_OpenAccountPage = 'account:open-account-page',
 
   // Chat
   Chat_Send = 'chat:send',
@@ -41,6 +44,7 @@ export enum IpcChannel {
   Chat_Abort = 'chat:abort',
   Chat_TranslateThinking = 'chat:translate-thinking',
   Chat_SummarizeForHandoff = 'chat:summarize-for-handoff',
+  Chat_GenerateSuggestions = 'chat:generate-suggestions',
   Chat_CompactContext = 'chat:compact-context',
   Chat_TurnContextPeek = 'chat:turn-context-peek',
   Chat_TurnContextChanged = 'chat:turn-context-changed',
@@ -52,6 +56,9 @@ export enum IpcChannel {
   Chat_GetWorkspaceCrewPresenceSnapshot = 'chat:get-workspace-crew-presence-snapshot',
   Chat_GetWorkspaceCrewDebugSnapshot = 'chat:get-workspace-crew-debug-snapshot',
   Chat_CaptureWorkspaceCrewBrowserPreview = 'chat:capture-workspace-crew-browser-preview',
+  Chat_StartWorkspaceCrewBrowserPreviewStream = 'chat:start-workspace-crew-browser-preview-stream',
+  Chat_StopWorkspaceCrewBrowserPreviewStream = 'chat:stop-workspace-crew-browser-preview-stream',
+  Chat_WorkspaceCrewBrowserPreviewEvent = 'chat:workspace-crew-browser-preview-event',
   Chat_WorkspaceCrewDebugSnapshotChanged = 'chat:workspace-crew-debug-snapshot-changed',
   Chat_CancelWorkspaceCrewInstance = 'chat:cancel-workspace-crew-instance',
   Chat_RetryWorkspaceCrewEnvelope = 'chat:retry-workspace-crew-envelope',

@@ -5,6 +5,11 @@
   width: 100%;
 }
 
+.controlGroup {
+  @apply flex min-w-0 items-center justify-end gap-3;
+  width: 100%;
+}
+
 .selectControl {
   width: 100%;
   max-width: 420px;

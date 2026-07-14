@@ -789,8 +789,16 @@ export function ChatWorkspaceStageChrome({
             variant="ghost"
             size="icon-sm"
             className={styles.workspaceStageControlButton}
-            title={isWorkspaceStageExpanded ? 'Restore workspace stage' : 'Expand workspace stage'}
-            label={isWorkspaceStageExpanded ? 'Restore workspace stage' : 'Expand workspace stage'}
+            title={
+              isWorkspaceStageExpanded
+                ? t('workbench.restoreWorkspaceStage')
+                : t('workbench.expandWorkspaceStage')
+            }
+            label={
+              isWorkspaceStageExpanded
+                ? t('workbench.restoreWorkspaceStage')
+                : t('workbench.expandWorkspaceStage')
+            }
             data-active={isWorkspaceStageExpanded}
             onClick={toggleWorkspaceStageExpanded}
           >
@@ -801,8 +809,8 @@ export function ChatWorkspaceStageChrome({
               variant="ghost"
               size="icon-sm"
               className={styles.workspaceStageControlButton}
-              title="Toggle file tree"
-              label="Toggle file tree"
+              title={t('workbench.toggleFileTree')}
+              label={t('workbench.toggleFileTree')}
               data-active={isWorkspaceStageFilePanelOpen}
               onClick={toggleWorkspaceStageFilePanel}
             >
@@ -815,8 +823,16 @@ export function ChatWorkspaceStageChrome({
         variant="ghost"
         size="icon-sm"
         className={styles.workspaceStageControlButton}
-        title={isWorkspaceStageOpen ? 'Hide workspace stage' : 'Show workspace stage'}
-        label={isWorkspaceStageOpen ? 'Hide workspace stage' : 'Show workspace stage'}
+        title={
+          isWorkspaceStageOpen
+            ? t('workbench.hideWorkspaceStage')
+            : t('workbench.showWorkspaceStage')
+        }
+        label={
+          isWorkspaceStageOpen
+            ? t('workbench.hideWorkspaceStage')
+            : t('workbench.showWorkspaceStage')
+        }
         disabled={!hasWorkspaceStage}
         data-active={hasWorkspaceStage && isWorkspaceStageOpen}
         onClick={toggleWorkspaceStageOpen}
@@ -828,8 +844,8 @@ export function ChatWorkspaceStageChrome({
           variant="ghost"
           size="icon-sm"
           className={styles.workspaceStageControlButton}
-          title={debugOpen ? 'Hide debug panel' : 'Show debug panel'}
-          label={debugOpen ? 'Hide debug panel' : 'Show debug panel'}
+          title={debugOpen ? t('debug.closePanel') : t('debug.openPanel')}
+          label={debugOpen ? t('debug.closePanel') : t('debug.openPanel')}
           data-active={debugOpen}
           onClick={toggleDebugPane}
         >
@@ -858,7 +874,7 @@ export function ChatWorkspaceStageChrome({
               data-chat-workspace-stage-splitter="true"
               role="separator"
               aria-orientation="vertical"
-              aria-label="Resize workspace stage panes"
+              aria-label={t('workbench.resizeWorkspaceStagePanes')}
               onPointerDown={handleWorkspaceStageResizePointerDown}
             />
             <div ref={stagePaneRef} className={styles.stagePane}>

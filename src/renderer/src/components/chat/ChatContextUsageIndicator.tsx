@@ -47,7 +47,7 @@ export function ChatContextUsageIndicator({
           <Text className={styles.tooltipTitle}>{t('topBar.contextUsageEstimate')}</Text>
           <Text className={styles.tooltipMeta}>
             {t('topBar.contextTokenEstimate')}: {vm.tooltip.tokenPercentLabel} ·{' '}
-            {vm.tooltip.usedTokenLabel} / {vm.tooltip.totalTokenLabel} tokens
+            {vm.tooltip.usedTokenLabel} / {vm.tooltip.totalTokenLabel} {t('common.tokenUnit')}
           </Text>
         </div>
       }

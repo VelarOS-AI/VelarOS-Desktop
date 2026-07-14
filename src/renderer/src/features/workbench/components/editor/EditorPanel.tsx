@@ -33,7 +33,10 @@ import { useDismissOnWindowInteract } from '@hooks/ui/useDismissOnWindowInteract
 import { type TopToolbarProps } from '@/features/workbench/components/chrome/TopToolbar'
 import { WorkbenchTopBar } from '@/features/workbench/components/chrome/WorkbenchTopBar'
 import type { EditorNavigationRequest } from '@/features/workbench/components/editor/CodeInsightPanel'
-import type { CodeMirrorEditorHandle } from '@/features/workbench/components/editor/CodeMirrorEditor'
+import type {
+  CodeMirrorEditor as CodeMirrorEditorComponent,
+  CodeMirrorEditorHandle,
+} from '@/features/workbench/components/editor/CodeMirrorEditor'
 import { EditorFileDiagnosticSummary } from '@/features/workbench/components/editor/EditorFileDiagnosticSummary'
 import { EditorFindBar } from '@/features/workbench/components/editor/EditorFindBar'
 import { EditorGoToLineBar } from '@/features/workbench/components/editor/EditorGoToLineBar'
@@ -73,8 +76,23 @@ import { useI18n } from '@/i18n'
 
 import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
 
+interface CodeMirrorEditorModule {
+  CodeMirrorEditor: typeof CodeMirrorEditorComponent
+}
+
+let codeMirrorEditorModulePromise: Nullable<Promise<CodeMirrorEditorModule>> = null
+
+function loadCodeMirrorEditorModule(): Promise<CodeMirrorEditorModule> {
+  codeMirrorEditorModulePromise ??=
+    import('@/features/workbench/components/editor/CodeMirrorEditor').catch((error) => {
+      codeMirrorEditorModulePromise = null
+      throw error
+    })
+  return codeMirrorEditorModulePromise
+}
+
 const LazyCodeMirrorEditor = lazy(async () => {
-  const module = await import('@/features/workbench/components/editor/CodeMirrorEditor')
+  const module = await loadCodeMirrorEditorModule()
 
   return { default: module.CodeMirrorEditor }
 })
@@ -212,7 +230,6 @@ export function EditorPanel({
     hasUnsavedChanges,
     canEditSelectedFile,
     projectContextIndex,
-    isLoadingFile,
     isSavingFile,
   } = workbenchEditor
   const { t } = useI18n()
@@ -240,6 +257,18 @@ export function EditorPanel({
   const [activeDiagnosticIndex, setActiveDiagnosticIndex] = useState(-1)
   const onActiveProblemIdChangeLatest = useLatest(onActiveProblemIdChange)
   const lastSyncedProblemIdRef = useRef<Nullable<string>>(null)
+
+  // 编辑器 chunk 较大：让空闲期预热承担解析成本；若用户立刻点文件，lazy 仍会立即复用同一请求。
+  useEffect(() => {
+    if (selectedFile || !window.requestIdleCallback) return undefined
+
+    const handle = window.requestIdleCallback(() => {
+      void loadCodeMirrorEditorModule().catch((error) => {
+        Log.tag('workbench-editor-panel').debug('空闲期预热编辑器失败', { error })
+      })
+    })
+    return () => window.cancelIdleCallback(handle)
+  }, [selectedFile])
 
   const selectedLanguage = selectedFile ? fileLanguage(selectedFile.path) : ''
   const selectedPackageManager = useMemo(
@@ -734,18 +763,8 @@ export function EditorPanel({
                 />
               )}
               <div className={styles.editorScroll}>
-                {isLoadingFile ? (
-                  <Paragraph spacing="none" className={styles.editorPlaceholder}>
-                    {t('workbench.loadingFile')}
-                  </Paragraph>
-                ) : selectedFile ? (
-                  <Suspense
-                    fallback={
-                      <Paragraph spacing="none" className={styles.editorPlaceholder}>
-                        {t('workbench.loadingFile')}
-                      </Paragraph>
-                    }
-                  >
+                {selectedFile ? (
+                  <Suspense fallback={null}>
                     <LazyCodeMirrorEditor
                       ref={editorRef}
                       projectRoot={projectRoot}

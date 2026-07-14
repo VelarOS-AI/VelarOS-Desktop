@@ -1,5 +1,8 @@
 import type { UserActionCard } from './tool'
 
+export type CloudWebsitePageTarget = 'register' | 'pricing'
+export type CloudAccountPageTarget = 'manageSubscription' | 'topUpApiBalance'
+
 export interface CloudAccountIdentitySnapshot {
   id: string
   displayName: string
@@ -66,10 +69,11 @@ export interface CloudManagedModelConfig {
   protocol: 'openai-chat-completions'
   endpointPath: '/v1/model'
   defaultModel: 'velar/auto'
-  models: Array<{
+  models: ReadonlyArray<{
     id: string
     label: string
     task: 'auto' | 'chat' | 'coding' | 'browser' | 'vision' | 'background' | 'fast' | 'embedding'
+    enabled: boolean
   }>
 }
 

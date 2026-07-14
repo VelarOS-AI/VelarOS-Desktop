@@ -18,7 +18,12 @@ import {
   isOpenRouterCompatibleProvider,
   OpenRouterFreeModelId,
 } from '@velaros/core/constants/modelCatalog'
-import type { AgentProviderRuntimeConfig, ChatConfig, ChatProviderId } from '@velaros/core/types'
+import type {
+  AgentProviderRuntimeConfig,
+  ChatConfig,
+  ChatProviderId,
+  CloudManagedModelConfig,
+} from '@velaros/core/types'
 
 import type { MessageKey } from '@/i18n'
 
@@ -31,6 +36,7 @@ export interface ModelSelectOption {
   value: string
   label: string
   description?: string
+  disabled?: boolean
 }
 
 export interface ProviderModelSelectOption {
@@ -187,12 +193,14 @@ export function buildAvailableProviderModelOptions({
   providerRuntimeConfigs,
   selectedProvider,
   selectedModel,
+  managedModel,
   t,
 }: {
   config: ChatConfig
   providerRuntimeConfigs: AgentProviderRuntimeConfig[]
   selectedProvider: Nullable<ChatProviderId>
   selectedModel: string
+  managedModel?: CloudManagedModelConfig
   t: Translate
 }): ProviderModelSelectOption[] {
   const effectiveSelection = resolveEffectiveProviderModelSelection({
@@ -224,7 +232,18 @@ export function buildAvailableProviderModelOptions({
             shouldIncludeRuntimeDefaultModel(preset.id, defaultModel) ? defaultModel : '',
             ...getVisibleProviderModels(preset.id, preset.modelSuggestions),
           ].filter((model, index, list) => !model.isBlank && list.indexOf(model) === index)
-    const baseOptions = modelValues.map((model) => createModelSelectOption(preset.id, model, t))
+    const baseOptions =
+      preset.id === 'velar' && managedModel
+        ? managedModel.models
+            .filter((model) => model.task !== 'embedding')
+            .map((model) => ({
+              value: model.id,
+              label: model.label,
+              disabled: model.enabled === false,
+              description:
+                model.enabled === false ? t('chat.modelDisabledByAdministrator') : undefined,
+            }))
+        : modelValues.map((model) => createModelSelectOption(preset.id, model, t))
     const models = buildComposerModelOptions({
       provider: preset.id,
       defaultModel,

@@ -3,7 +3,7 @@ import { useState } from 'react'
 import type { RightToolWindow } from '@/features/workbench/components/chrome/RightToolStrip'
 import type { BottomTool } from '@/features/workbench/components/terminal/CommandPanel'
 
-export type WorkbenchLeftTool = 'commit' | 'project'
+export type WorkbenchLeftTool = 'ai-changes' | 'commit' | 'project'
 
 export interface WorkbenchSurfaceState {
   activeBottomTool: BottomTool

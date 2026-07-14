@@ -1,4 +1,3 @@
-
 import electron from 'electron'
 
 import { AppError } from '@velaros/core/error'
@@ -47,6 +46,7 @@ import type {
   BrowserPageNavigationOptions,
   BrowserPageNavigationResult,
   BrowserPagePreviewFrame,
+  BrowserPagePreviewStreamEvent,
   BrowserPageScrollOptions,
   BrowserPageScrollResult,
   BrowserPageStorageOptions,
@@ -134,15 +134,16 @@ function buildBrowserUserScriptExecutionSource(
   force: boolean
 ): string {
   const scriptKey = `${script.id}@${script.revision}`
-  const idlePrelude = script.runAt === 'document-idle'
-    ? `await new Promise((resolve) => {
+  const idlePrelude =
+    script.runAt === 'document-idle'
+      ? `await new Promise((resolve) => {
         if (typeof globalThis.requestIdleCallback === 'function') {
           globalThis.requestIdleCallback(() => resolve(undefined), { timeout: 1500 });
         } else {
           globalThis.setTimeout(() => resolve(undefined), 0);
         }
       });`
-    : ''
+      : ''
   return `(async () => {
     const stateKey = '__velarosUserScriptsV1__';
     const state = globalThis[stateKey] || Object.defineProperty(globalThis, stateKey, {
@@ -177,13 +178,6 @@ import {
   type CdpExternalBrowserLaunchOptions,
 } from './CdpExternalBrowserLauncher'
 import { CloakBrowserLauncher } from './CloakBrowserLauncher'
-
-
-
-
-
-
-
 
 const TurnContextRecentErrorWindowMs = 5 * 60 * 1000
 
@@ -255,7 +249,8 @@ class ElectronBrowserRuntime {
     this.kernel,
     this.scripts,
     this.pageWaiter,
-    this.targetRefs
+    this.targetRefs,
+    (sessionId, pointer) => this.screenshot.notifyPreviewPointer(sessionId, pointer)
   )
   /** 页面数据域执行体（检查/存储/网络数据/媒体/诊断/上传/导出/等待）。 */
   private readonly pageData = new BrowserPageDataEngine(
@@ -273,8 +268,7 @@ class ElectronBrowserRuntime {
     this.createPageDriver = options.createPageDriver ?? createElectronWebContentsBrowserPageDriver
     this.externalBrowserLauncher =
       options.externalBrowserLauncher ?? new CdpExternalBrowserLauncher()
-    this.backgroundBrowserLauncher =
-      options.backgroundBrowserLauncher ?? new CloakBrowserLauncher()
+    this.backgroundBrowserLauncher = options.backgroundBrowserLauncher ?? new CloakBrowserLauncher()
     this.sessionManager = new BrowserSessionManager({
       callbacks: this.withActivityCallbacks(options),
       diagnostics: this.diagnostics,
@@ -379,7 +373,8 @@ class ElectronBrowserRuntime {
     }
 
     const externalSession = this.externalPageSessions.get(sessionId)
-    if (externalSession) return {
+    if (externalSession)
+      return {
         url: externalSession.url,
         title: externalSession.title,
         loadState: externalSession.url ? 'loaded' : 'unknown',
@@ -412,8 +407,7 @@ class ElectronBrowserRuntime {
       pendingEvents,
       recentErrorCount: session.diagnostics.filter(
         (entry) =>
-          entry.level === 'error' &&
-          entry.capturedAt >= Date.now() - TurnContextRecentErrorWindowMs
+          entry.level === 'error' && entry.capturedAt >= Date.now() - TurnContextRecentErrorWindowMs
       ).length,
       capturedAt: Date.now(),
     }
@@ -666,7 +660,9 @@ class ElectronBrowserRuntime {
   ): ExternalBrowserPageSession {
     const previous = this.externalPageSessions.get(sessionId)
     if (previous?.driver !== driver) {
-      this.disposeExternalPageSession(previous, { disposeHost: options.disposePreviousHost ?? true })
+      this.disposeExternalPageSession(previous, {
+        disposeHost: options.disposePreviousHost ?? true,
+      })
     }
     const disposeHost =
       options.disposeHost ?? (previous?.driver === driver ? previous.disposeHost : null)
@@ -863,6 +859,28 @@ class ElectronBrowserRuntime {
     )
   }
 
+  /** 启动画中画的 CDP 持续帧流，不占用浏览器 actionQueue。 */
+  public startPreviewFrameStream(
+    sessionId: string,
+    context: BrowserSiteContext,
+    options: { maxWidth?: number; quality?: number },
+    onEvent: (event: BrowserPagePreviewStreamEvent) => void,
+    abortSignal?: AbortSignal
+  ): Promise<void> {
+    return this.screenshot.startPreviewFrameStream(
+      sessionId,
+      context,
+      options,
+      onEvent,
+      abortSignal
+    )
+  }
+
+  /** 停止画中画实时帧流。 */
+  public stopPreviewFrameStream(sessionId: string): Promise<void> {
+    return this.screenshot.stopPreviewFrameStream(sessionId)
+  }
+
   public async performTargetAction(
     sessionId: string,
     context: BrowserSiteContext,
@@ -1030,21 +1048,24 @@ class ElectronBrowserRuntime {
         finishedAt: Date.now(),
         error,
       })
-      if (this.externalPageSessions.has(sessionId)) return unsupported('external CDP 尚未实现 evaluate-on-new-document 用户脚本注册。')
-      if (input.script.runAt === 'document-start' && !input.force) return unsupported('嵌入式浏览器尚未实现 document-start 预加载；请改用 document-end。')
+      if (this.externalPageSessions.has(sessionId))
+        return unsupported('external CDP 尚未实现 evaluate-on-new-document 用户脚本注册。')
+      if (input.script.runAt === 'document-start' && !input.force)
+        return unsupported('嵌入式浏览器尚未实现 document-start 预加载；请改用 document-end。')
 
       const session = await this.getLivePageSessionUnlocked(sessionId, abortSignal)
       const url = this.resolveCurrentPageUrl(session, context.url)
       const source = buildBrowserUserScriptExecutionSource(input.script, input.code, !!input.force)
       try {
-        const result = input.script.world === 'main'
-          ? await session.webContents.executeJavaScript(source, false)
-          : await session.webContents.executeJavaScriptInIsolatedWorld(
-              1201,
-              [{ code: source, url: `velaros-userscript://${input.script.id}.js` }],
-              false
-            )
-        const payload = isObject(result) ? result as Record<string, unknown> : {}
+        const result =
+          input.script.world === 'main'
+            ? await session.webContents.executeJavaScript(source, false)
+            : await session.webContents.executeJavaScriptInIsolatedWorld(
+                1201,
+                [{ code: source, url: `velaros-userscript://${input.script.id}.js` }],
+                false
+              )
+        const payload = isObject(result) ? (result as Record<string, unknown>) : {}
         return {
           status: payload.ok ? 'success' : 'error',
           url,
@@ -1224,7 +1245,8 @@ class ElectronBrowserRuntime {
     return this.actionQueue.run(sessionId, async () => {
       abortSignal?.throwIfAborted()
       const externalSession = this.getExternalPageSession(sessionId)
-      if (externalSession) return this.navigateExternalPage(sessionId, externalSession, context, options)
+      if (externalSession)
+        return this.navigateExternalPage(sessionId, externalSession, context, options)
 
       const session = await this.getLivePageSessionUnlocked(sessionId, abortSignal)
       let navigated = false
@@ -1288,6 +1310,7 @@ class ElectronBrowserRuntime {
       height: 720,
       show: false,
       webPreferences: {
+        devTools: !electron.app.isPackaged,
         contextIsolation: true,
         nodeIntegration: false,
         sandbox: true,
@@ -1595,7 +1618,8 @@ class ElectronBrowserRuntime {
 
       const targetUrl = this.normalizeUrl(options.url)
       const previousUrl = session.url || session.driver.getURL() || this.normalizeUrl(context.url)
-      if (previousUrl === targetUrl) return this.buildExternalNavigationResult(session, options.action, false)
+      if (previousUrl === targetUrl)
+        return this.buildExternalNavigationResult(session, options.action, false)
 
       const previousSessionUrl = session.url
       const state = await session.driver.navigateTo(targetUrl)
@@ -1827,12 +1851,7 @@ class ElectronBrowserRuntime {
 
     if (entries.length < 2) return
 
-    const index = clampInteger(
-      navigationHistory.index,
-      0,
-      entries.length - 1,
-      entries.length - 1
-    )
+    const index = clampInteger(navigationHistory.index, 0, entries.length - 1, entries.length - 1)
 
     try {
       await webContents.navigationHistory.restore({ entries, index })

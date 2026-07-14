@@ -12,7 +12,9 @@ import { access, cp, mkdir, rm, writeFile } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-const ComputerUseVersion = '0.1.0'
+import { ResourcePlugins } from './resourcePluginCatalog.mjs'
+
+const ComputerUseVersion = ResourcePlugins.find(({ id }) => id === 'computeruse').version
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const runtimeSourceDir = join(repoRoot, 'packages', 'computer-runtime', 'runtime')
 const outputRoot = join(repoRoot, 'out', 'resources', 'computer-use')

@@ -1,34 +1,43 @@
 @reference "../../../index.css";
 
-.body {
-  @apply min-h-[220px];
+/* 外层弹窗页眉多余,整体隐藏,只留内容卡片。 */
+.dialog :global(.velar-settings-panel-dialog-header) {
+  @apply hidden;
+}
+
+.dialog :global(.velar-settings-panel-dialog-body) {
+  @apply pt-5 pb-2;
 }
 
 .card {
-  @apply flex min-h-[180px] flex-col rounded-2xl border border-border bg-background/55 p-5;
+  @apply flex flex-col items-center gap-4 px-2 pb-2 pt-1 text-center;
 }
 
 .icon {
-  @apply mb-5 flex size-9 items-center justify-center rounded-full bg-muted text-muted-foreground;
+  @apply flex size-12 items-center justify-center rounded-full bg-primary/10 text-primary;
+}
+
+.copy h3 {
+  @apply mb-0 text-base font-semibold tracking-tight text-foreground;
+}
+
+.copy p {
+  @apply mb-0 mt-1.5 text-sm leading-6 text-muted-foreground;
+}
+
+.field {
+  @apply mt-1 flex w-full flex-col gap-2 text-left;
 }
 
 .eyebrow {
   @apply text-xs font-medium text-muted-foreground;
 }
 
-.card h3 {
-  @apply mb-0 mt-1.5 text-base font-semibold tracking-tight text-foreground;
+.inputRow {
+  @apply flex gap-2;
 }
 
-.card p {
-  @apply mb-0 mt-2 text-sm leading-6 text-muted-foreground;
-}
-
-.redeemForm {
-  @apply mt-6 flex gap-2;
-}
-
-.redeemForm input {
+.inputRow input {
   @apply min-w-0 flex-1 uppercase;
 }
 
@@ -46,7 +55,7 @@
 }
 
 @media (max-width: 560px) {
-  .redeemForm {
+  .inputRow {
     @apply flex-col;
   }
 }

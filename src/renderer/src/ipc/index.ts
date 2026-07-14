@@ -53,6 +53,13 @@ function sendSyncIpc<C extends IpcRequestChannel>(
   return window.electron.ipcRenderer.sendSync(channel, ...args) as IpcResponse<C>
 }
 
+function sendIpc<C extends IpcRequestChannel>(
+  channel: C,
+  ...args: IpcRequestArgs<C>
+): void {
+  window.electron.ipcRenderer.send(channel, ...args)
+}
+
 function onIpc<C extends IpcEventChannel>(
   channel: C,
   listener: (payload: IpcEventPayload<C>) => void
@@ -74,11 +81,13 @@ export const rendererIpc = {
     closeCrewBrowserPreviewWindow: () => invokeIpc(IpcChannel.App_CloseCrewBrowserPreviewWindow),
     setCrewBrowserPreviewAspectRatio: (aspectRatio) =>
       invokeIpc(IpcChannel.App_SetCrewBrowserPreviewAspectRatio, aspectRatio),
+    activateCrewBrowserPreviewWindow: () =>
+      sendIpc(IpcChannel.App_ActivateCrewBrowserPreviewWindow),
+    moveCrewBrowserPreviewWindow: (position) =>
+      sendIpc(IpcChannel.App_MoveCrewBrowserPreviewWindow, position),
     onLightOpenFile: (listener) => onIpc(IpcChannel.App_LightOpenFile, listener),
     onCrewBrowserPreviewWindowsChanged: (listener) =>
       onIpc(IpcChannel.App_CrewBrowserPreviewWindowsChanged, listener),
-    onCrewBrowserPreviewWindowMotion: (listener) =>
-      onIpc(IpcChannel.App_CrewBrowserPreviewWindowMotion, listener),
     onBackendLogNotification: (listener) => onIpc(IpcChannel.App_BackendLogNotification, listener),
     account: {
       signInCloudAccount: (request) => invokeIpc(IpcChannel.Account_SignIn, request),
@@ -91,6 +100,8 @@ export const rendererIpc = {
       redeemCloudAccountCode: (code) => invokeIpc(IpcChannel.Account_RedeemCode, { code }),
       submitCloudAccountFeedback: (input) => invokeIpc(IpcChannel.Account_SubmitFeedback, input),
       askCloudAccountSupport: (input) => invokeIpc(IpcChannel.Account_AskSupport, input),
+      openCloudWebsitePage: (target) => invokeIpc(IpcChannel.Account_OpenWebsitePage, target),
+      openCloudAccountPage: (target) => invokeIpc(IpcChannel.Account_OpenAccountPage, target),
     },
   },
   browser: {
@@ -159,6 +170,7 @@ export const rendererIpc = {
     translateThinking: (request) => invokeIpc(IpcChannel.Chat_TranslateThinking, request),
     summarizeSessionForHandoff: (request) =>
       invokeIpc(IpcChannel.Chat_SummarizeForHandoff, request),
+    generateChatSuggestions: (request) => invokeIpc(IpcChannel.Chat_GenerateSuggestions, request),
     compactChatContext: (request) => invokeIpc(IpcChannel.Chat_CompactContext, request),
     turnContextPeek: (request) => invokeIpc(IpcChannel.Chat_TurnContextPeek, request),
     onTurnContextChanged: (listener) => onIpc(IpcChannel.Chat_TurnContextChanged, listener),
@@ -191,6 +203,12 @@ export const rendererIpc = {
       invokeIpc(IpcChannel.Chat_GetWorkspaceCrewDebugSnapshot, request),
     captureWorkspaceCrewBrowserPreview: (request) =>
       invokeIpc(IpcChannel.Chat_CaptureWorkspaceCrewBrowserPreview, request),
+    startWorkspaceCrewBrowserPreviewStream: (request) =>
+      invokeIpc(IpcChannel.Chat_StartWorkspaceCrewBrowserPreviewStream, request),
+    stopWorkspaceCrewBrowserPreviewStream: () =>
+      invokeIpc(IpcChannel.Chat_StopWorkspaceCrewBrowserPreviewStream),
+    onWorkspaceCrewBrowserPreviewEvent: (listener) =>
+      onIpc(IpcChannel.Chat_WorkspaceCrewBrowserPreviewEvent, listener),
     onWorkspaceCrewDebugSnapshotChanged: (listener) =>
       onIpc(IpcChannel.Chat_WorkspaceCrewDebugSnapshotChanged, listener),
     cancelWorkspaceCrewInstance: (request) =>
@@ -470,12 +488,12 @@ export const rendererIpc = {
         editor: options?.editor,
       }),
     revealPath: (sessionId, path) => invokeIpc(IpcChannel.System_RevealPath, { sessionId, path }),
-    getFileChangePreview: (sessionId, changeId, path) =>
+    getFileChangePreview: (sessionId, changeId, path?: string) =>
       invokeIpc(IpcChannel.System_GetFileChangePreview, { sessionId, changeId, path }),
-    restoreFileChange: (sessionId, changeId) =>
-      invokeIpc(IpcChannel.System_RestoreFileChange, { sessionId, changeId }),
-    rollbackFileChange: (sessionId, changeId) =>
-      invokeIpc(IpcChannel.System_RollbackFileChange, { sessionId, changeId }),
+    restoreFileChange: (sessionId, changeId, path?: string) =>
+      invokeIpc(IpcChannel.System_RestoreFileChange, { sessionId, changeId, path }),
+    rollbackFileChange: (sessionId, changeId, path?: string) =>
+      invokeIpc(IpcChannel.System_RollbackFileChange, { sessionId, changeId, path }),
     captureWorkspaceCheckpoint: (request) =>
       invokeIpc(IpcChannel.System_CaptureWorkspaceCheckpoint, request),
     restoreWorkspaceCheckpoint: (request) =>

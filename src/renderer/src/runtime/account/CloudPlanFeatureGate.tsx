@@ -5,7 +5,7 @@ import { Result } from '@velaros/ui/primitives/display/Result'
 
 import { useI18n } from '@/i18n'
 
-import { openVelarOSAccountUrl } from './cloudAccountModel'
+import { useCloudAccount } from './CloudAccountContext'
 
 export function CloudPlanFeatureGate({
   feature,
@@ -13,6 +13,7 @@ export function CloudPlanFeatureGate({
   readonly feature: 'workbenchEditor' | 'pluginMarketplace'
 }): ReactElement {
   const { t } = useI18n()
+  const { openWebsitePage } = useCloudAccount()
   const description =
     feature === 'workbenchEditor'
       ? t('account.workbenchRequiresFullPlan')
@@ -24,10 +25,7 @@ export function CloudPlanFeatureGate({
       title={t('account.featureRequiresFullPlanTitle')}
       subTitle={description}
       extra={
-        <Button
-          variant="secondary"
-          onClick={() => openVelarOSAccountUrl('https://velaros.cn/pricing')}
-        >
+        <Button variant="secondary" onClick={() => void openWebsitePage('pricing')}>
           {t('account.viewFullPlans')}
         </Button>
       }

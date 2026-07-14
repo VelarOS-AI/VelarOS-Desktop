@@ -35,6 +35,10 @@ function createRendererResolveAliases(rootDir = process.cwd()): AliasOptions {
       replacement: fromRoot('packages/core/src/index.ts'),
     },
     {
+      find: /^@velaros\/core\/types$/,
+      replacement: fromRoot('packages/core/src/types/index.ts'),
+    },
+    {
       find: /^@velaros\/core\/(.+)$/,
       replacement: fromRoot('packages/core/src/$1'),
     },

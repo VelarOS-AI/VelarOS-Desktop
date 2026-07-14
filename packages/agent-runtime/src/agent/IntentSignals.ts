@@ -1,6 +1,7 @@
 import type { ModelMessage } from 'ai'
 
 import type { ToolCategoryId } from '@velaros/core/types'
+import { stripTurnContextBlocks } from '@velaros/core/utils/TurnContextFormat'
 
 const GreetingOnlyPattern =
   /^(你好|您好|嗨|哈喽|hello|hi|hey|早上好|晚上好|下午好)[!！。.\s]*$/i
@@ -75,7 +76,10 @@ function extractLatestUserTextFromMessages(
       continue
     }
 
-    const text = extractTextFromMessageContent(message.content)
+    // <environment-context> 由宿主以 user role 附加，但明确不是用户输入。
+    // 若不在意图入口剔除，其中的「记忆/页面/文件」会把单一工作区任务
+    // 误判为多域任务，进而强制 tool_map 起手。
+    const text = stripTurnContextBlocks(extractTextFromMessageContent(message.content))
     if (text) return text
   }
 

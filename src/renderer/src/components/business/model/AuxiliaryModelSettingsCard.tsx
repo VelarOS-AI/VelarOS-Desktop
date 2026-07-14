@@ -4,6 +4,7 @@ import type { AuxiliaryModelProviderTarget, AuxiliaryModelTaskId } from '@velaro
 import { Input } from '@velaros/ui/primitives/forms/Input'
 import { type SelectOption } from '@velaros/ui/primitives/forms/Select'
 import { Select } from '@velaros/ui/primitives/forms/Select'
+import { Switch } from '@velaros/ui/primitives/forms/Switch'
 import { SettingsCard, SettingsRow } from '@velaros/ui/product/layout/Settings'
 
 import { StyleUtils } from '@utils/style/style.utils'
@@ -14,6 +15,8 @@ export interface AuxiliaryModelSettingsItem {
   taskId: AuxiliaryModelTaskId
   title: string
   description: string
+  enabled?: boolean
+  enabledLabel?: string
   providerSelection: AuxiliaryModelProviderTarget
   providerOptions: Array<SelectOption<AuxiliaryModelProviderTarget>>
   modelDraft: string
@@ -21,6 +24,7 @@ export interface AuxiliaryModelSettingsItem {
   modelHint: string
   modelPlaceholder: string
   setModelDraft: (value: string) => void
+  onEnabledChange?: (enabled: boolean) => void
   onProviderChange: (value: AuxiliaryModelProviderTarget) => void
   onModelDraftCommit: () => void
 }
@@ -42,7 +46,15 @@ function AuxiliaryModelSettingsRow({ item }: { item: AuxiliaryModelSettingsItem 
   return (
     <>
       <SettingsRow title={item.title} description={item.description}>
-        <div className={styles.controlAnchor}>
+        <div className={styles.controlGroup}>
+          {isBoolean(item.enabled) && item.enabledLabel && item.onEnabledChange && (
+            <Switch
+              checked={item.enabled}
+              size="sm"
+              aria-label={item.enabledLabel}
+              onCheckedChange={item.onEnabledChange}
+            />
+          )}
           <Select<AuxiliaryModelProviderTarget>
             className={styles.selectControl}
             size="sm"

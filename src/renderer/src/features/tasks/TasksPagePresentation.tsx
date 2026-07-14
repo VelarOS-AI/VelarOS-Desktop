@@ -11,14 +11,15 @@ import {
 } from '@phosphor-icons/react'
 
 import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
-import type {
-  ReasoningLevel,
-  ScheduledTask,
-  ScheduledTaskCreateInput,
-  ScheduledTaskRun,
-  ScheduledTaskUpdateInput,
-  SerializedMessage,
-  SystemBackgroundTaskRecord,
+import {
+  type ReasoningLevel,
+  type ScheduledTask,
+  type ScheduledTaskCreateInput,
+  type ScheduledTaskRun,
+  ScheduledTaskSessionPrefix,
+  type ScheduledTaskUpdateInput,
+  type SerializedMessage,
+  type SystemBackgroundTaskRecord,
 } from '@velaros/core/types'
 import { Button } from '@velaros/ui/primitives/buttons/Button'
 import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
@@ -50,8 +51,6 @@ import { transcriptToReplayWorkerThread } from './models/transcriptReplay'
 import styles from '@/styles/features/tasks/TasksPage.module.css'
 
 const cx = StyleUtils.bindCx(styles)
-const ScheduledTaskSessionPrefix = 'scheduled-task:'
-
 const LazyScheduledTaskComposerDialog = lazy(async () =>
   import('./components/ScheduledTaskComposerDialog').then((module) => ({
     default: module.ScheduledTaskComposerDialog,
@@ -201,10 +200,7 @@ export function TasksPagePresentation({ scheduled, background }: TasksPageModel)
 
   return (
     <main className={cx('root')}>
-      <div
-        className={cx('taskWorkspaceContent')}
-        data-task-detail-open={isPresent(selectedTask)}
-      >
+      <div className={cx('taskWorkspaceContent')} data-task-detail-open={isPresent(selectedTask)}>
         <div className={cx('taskRail')}>
           <div className={cx('scrollArea')}>
             <div className={cx('content')}>
@@ -638,7 +634,7 @@ function ScheduledTaskRunReplayPanel({
           <Title level={2} className={cx('taskReplayTitle')} title={replayTitle}>
             {replayTitle}
           </Title>
-          {(task.running === true) && (
+          {task.running === true && (
             <Button
               size="sm"
               className={cx('taskRunNowButton')}

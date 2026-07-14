@@ -18,6 +18,19 @@ export interface ScreencastCapturedFrame {
   bytes: Buffer
   /** CDP 帧时间戳（epoch 秒）。 */
   timestamp: number
+  /** CDP 报告的页面画面宽度。 */
+  width: number
+  /** CDP 报告的页面画面高度。 */
+  height: number
+}
+
+export interface CdpScreencastConsumerOptions {
+  /** false 时不在主进程累计帧，只把最新画面交给消费者。 */
+  retainFrames?: boolean
+  /** 实时帧消费者；异常与 CDP ack 隔离，不能阻断后续画面。 */
+  onFrame?: (frame: ScreencastCapturedFrame) => void
+  /** CDP JPEG 编码质量。 */
+  quality?: number
 }
 
 export interface CdpScreencastStartOptions {
@@ -34,7 +47,11 @@ export interface CdpScreencastStartOptions {
 interface CdpScreencastFrameEvent {
   data?: string
   sessionId?: number
-  metadata?: { timestamp?: number }
+  metadata?: {
+    timestamp?: number
+    deviceWidth?: number
+    deviceHeight?: number
+  }
 }
 
 export const DefaultScreencastStartOptions: CdpScreencastStartOptions = {
@@ -46,11 +63,15 @@ export const DefaultScreencastStartOptions: CdpScreencastStartOptions = {
 
 export class CdpScreencastRecorder {
   private frames: ScreencastCapturedFrame[] = []
+  private capturedFrameCount = 0
   private unsubscribe: Nullable<() => void> = null
   private running = false
   private frameLimitReached = false
 
-  constructor(private readonly transport: CdpTraceTransport) {}
+  constructor(
+    private readonly transport: CdpTraceTransport,
+    private readonly consumer: CdpScreencastConsumerOptions = {}
+  ) {}
 
   public isRunning(): boolean {
     return this.running
@@ -62,6 +83,7 @@ export class CdpScreencastRecorder {
     }
 
     this.frames = []
+    this.capturedFrameCount = 0
     this.frameLimitReached = false
     // 先订阅再启动，避免首帧竞态丢失。
     this.unsubscribe = this.transport.onEvent<CdpScreencastFrameEvent>(
@@ -71,15 +93,16 @@ export class CdpScreencastRecorder {
       }
     )
 
+    // startScreencast 可能在 command promise resolve 前就送出首帧，先置 running 避免丢帧。
+    this.running = true
     try {
       await this.transport.send('Page.startScreencast', {
         format: 'jpeg',
-        quality: 60,
+        quality: this.consumer.quality ?? 60,
         maxWidth: options.maxWidth,
         maxHeight: options.maxHeight,
         everyNthFrame: options.everyNthFrame,
       })
-      this.running = true
     } catch (error) {
       this.cleanup()
       throw AppError.from(error)
@@ -125,11 +148,20 @@ export class CdpScreencastRecorder {
     const data = params?.data
     if (typeof data !== 'string' || data.length === 0) return
 
-    this.frames.push({
+    const frame: ScreencastCapturedFrame = {
       bytes: Buffer.from(data, 'base64'),
       timestamp: params?.metadata?.timestamp ?? Date.now() / 1000,
-    })
-    if (this.frames.length >= maxFrames) {
+      width: Math.max(1, Math.round(params?.metadata?.deviceWidth ?? 1)),
+      height: Math.max(1, Math.round(params?.metadata?.deviceHeight ?? 1)),
+    }
+    this.capturedFrameCount += 1
+    if (this.consumer.retainFrames !== false) this.frames.push(frame)
+    try {
+      this.consumer.onFrame?.(frame)
+    } catch {
+      // UI 消费者失败不能卡住 CDP screencast 的 ack/后续帧。
+    }
+    if (this.capturedFrameCount >= maxFrames) {
       this.frameLimitReached = true
       await this.transport.send('Page.stopScreencast').catch(() => undefined)
     }
@@ -139,6 +171,7 @@ export class CdpScreencastRecorder {
     this.unsubscribe?.()
     this.unsubscribe = null
     this.running = false
+    this.capturedFrameCount = 0
   }
 }
 

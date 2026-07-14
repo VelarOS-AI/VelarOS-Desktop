@@ -1,5 +1,6 @@
 import { dirname, isAbsolute, resolve } from 'node:path'
 
+import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import type { WorkspaceAutoApprovalNotice } from '@velaros/core/types'
 
 import type {
@@ -33,7 +34,7 @@ class WorkspaceAuthorization {
 
   /**
    * 登记项目 root（add 语义）。系统不再支持 agent 切换工作区：这里只把 root 登记进会话备选，
-   * 永远不激活/切换。要在该项目里执行，请派 dispatch_agent 子 agent，或由用户手动切换。
+   * 永远不激活/切换。Project 身份可派 dispatch_agent；System/Browser 需要用户或 Workbench 切回 Project。
    */
   private async prepareWorkspaceSwitch(
     args: WorkspaceAuthorizationArgs,
@@ -46,7 +47,7 @@ class WorkspaceAuthorization {
       rootPath,
       switched: false,
       alreadyAuthorized: false,
-      message: '已登记工作区 root（未激活、未切换）；要在该项目里执行请派子 agent，或由用户手动切换。',
+      message: `已登记工作区 root（未激活、未切换）；${this.describeInactiveRootNextStep(args)}`,
     })
   }
 
@@ -62,8 +63,8 @@ class WorkspaceAuthorization {
     const executionRoot = this.resolveExecutionRootPath(args)
     const wasActive = activeRoot === rootPath || executionRoot === rootPath
 
-    // 变更类操作要求目标根已激活。系统不再支持 agent 切换工作区：目标未激活时直接拒绝，
-    // 引导改用 dispatch_agent 子 agent，或由用户手动切换工作区。
+    // 变更类操作要求目标根已激活。目标未激活时直接拒绝：Project 可派子 Agent，
+    // System/Browser 则引导用户或 Workbench 切回 Project。
     if (wasActive) return this.buildWorkspaceAuthorizationDecision({
         approved: true,
         rootPath,
@@ -80,9 +81,14 @@ class WorkspaceAuthorization {
       alreadyAuthorized: false,
       rejectionMessage: null,
       authorizationScope: 'workspace',
-      message:
-        '目标工作区尚未激活，且系统不支持 agent 切换工作区。要在该项目里执行，请用 workspace_add_root 登记后派 dispatch_agent 子 agent，或请用户在工作区切换器里手动切换。',
+      message: `目标工作区尚未激活，且系统不支持 agent 切换工作区。${this.describeInactiveRootNextStep(args)}`,
     })
+  }
+
+  private describeInactiveRootNextStep(args: WorkspaceAuthorizationArgs): string {
+    return args.codingSession?.getActiveWorkspaceSpace() === WorkspaceSpaceKind.Project
+      ? '要在该项目里执行，请从当前 Project 身份派 dispatch_agent 子 Agent，或由用户手动切换。'
+      : '当前 System/Browser 身份不允许派发子 Agent；请用户或 Workbench 切换到 Project 后再跨项目执行。'
   }
 
   private buildWorkspaceAuthorizationDecision(input: {

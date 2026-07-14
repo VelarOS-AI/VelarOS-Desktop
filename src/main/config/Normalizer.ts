@@ -480,13 +480,18 @@ class ConfigNormalizer {
       const rawInput = input?.[taskId]
       const rawProvider = rawInput?.provider?.trim()
       const model = rawInput?.model?.trim() ?? defaultConfig.model
+      const enabled = isBoolean(rawInput?.enabled) ? rawInput.enabled : defaultConfig.enabled
+      const enabledPatch = isBoolean(enabled) ? { enabled } : {}
       if (!rawProvider || rawProvider === 'chat-config')
-        return [taskId, { provider: 'chat-config', model }] as const
+        return [taskId, { provider: 'chat-config', model, ...enabledPatch }] as const
 
       if (KnownProviderIds.has(rawProvider as ChatProviderId))
-        return [taskId, { provider: rawProvider as ChatProviderId, model }] as const
+        return [
+          taskId,
+          { provider: rawProvider as ChatProviderId, model, ...enabledPatch },
+        ] as const
 
-      return [taskId, { provider: defaultConfig.provider, model }] as const
+      return [taskId, { provider: defaultConfig.provider, model, ...enabledPatch }] as const
     })
 
     return Object.fromEntries(entries) as SystemConfig['auxiliaryModels']

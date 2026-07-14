@@ -9,7 +9,9 @@ import {
   useAgentSurfaceRuntimeContext,
   useAgentSurfaceSessionFromRuntimeContext,
 } from '@/features/agentSurface'
+import { resolveWorkbenchCrossProjectRoots } from '@/features/workbench/models/chat/workbenchCrossProjectRoots'
 import { createWorkbenchMainSettingsLocationOpener } from '@/features/workbench/models/navigation/workbenchMainSettingsNavigation'
+import { readWorkbenchProjects } from '@/features/workbench/models/project/workbenchProjects'
 import { useSessionWorkspace } from '@/hooks/workspace/useSessionWorkspace'
 import { rendererIpc } from '@/ipc'
 
@@ -72,12 +74,17 @@ function useWorkbenchAgentSurfaceWorkspaceSync({
 
     if (!normalizedProjectRoot || !overview || workspace.isMutating) return undefined
 
-    const hasProjectRoot = overview.workspaceRoots.some(
-      (root) => root.path === normalizedProjectRoot
+    const registeredRootPaths = new Set(overview.workspaceRoots.map((root) => root.path))
+    const relatedRootPaths = resolveWorkbenchCrossProjectRoots(
+      normalizedProjectRoot,
+      readWorkbenchProjects()
+    )
+    const missingRootPaths = relatedRootPaths.filter(
+      (rootPath) => !registeredRootPaths.has(rootPath)
     )
     const isProjectRootActive = overview.activeWorkspaceRoot === normalizedProjectRoot
 
-    if (hasProjectRoot && isProjectRootActive) {
+    if (missingRootPaths.isEmpty && isProjectRootActive) {
       syncInFlightRef.current = null
       return undefined
     }
@@ -85,7 +92,7 @@ function useWorkbenchAgentSurfaceWorkspaceSync({
     const syncKey = [
       sessionId,
       normalizedProjectRoot,
-      hasProjectRoot ? 'registered' : 'missing',
+      missingRootPaths.join('|'),
       overview.activeWorkspaceRoot ?? '',
     ].join(':')
 
@@ -96,12 +103,13 @@ function useWorkbenchAgentSurfaceWorkspaceSync({
 
     const syncWorkspace = async (): Promise<void> => {
       try {
-        if (!hasProjectRoot) {
-          await workspace.addRoot(normalizedProjectRoot)
-          return
+        for (const rootPath of missingRootPaths) {
+          await workspace.addRoot(rootPath, { activate: false })
         }
 
-        await workspace.setActiveRoot(normalizedProjectRoot)
+        if (!isProjectRootActive) {
+          await workspace.setActiveRoot(normalizedProjectRoot)
+        }
       } finally {
         if (!disposed) {
           syncInFlightRef.current = null

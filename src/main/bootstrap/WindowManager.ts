@@ -8,11 +8,10 @@ import type {
   AppOpenFileHistoryWindowRequest,
   AppOpenWorkbenchWindowRequest,
 } from '@velaros/core/types'
+import { isScheduledTaskSessionId } from '@velaros/core/types'
 import { optionalWhen, optionalWhenLazy } from '@velaros/core/utils/optionalWhen'
-import { type TimerLease, TimerScope } from '@velaros/core/utils/TimerScope'
 import {
   type AppCrewBrowserPreviewWindowIdentity,
-  type AppCrewBrowserPreviewWindowMotion,
   type AppCrewBrowserPreviewWindowRequest,
   type AppOpenSettingsWindowRequest,
   buildMainSettingsWindowRoute,
@@ -55,8 +54,6 @@ interface CrewBrowserPreviewWindowRecord {
   target: AppCrewBrowserPreviewWindowRequest
   window: BrowserWindow
   aspectRatio: Nullable<number>
-  motionActive: boolean
-  motionSettleTimer: Nullable<TimerLease>
 }
 
 /**
@@ -72,8 +69,6 @@ class MainWindowManager {
   private readonly DEFAULT_WORKSPACE_WINDOW_SIZE = this.DEFAULT_AUX_WINDOW_SIZE
 
   private readonly log = Log.tag('MainWindow')
-  private readonly timers = new TimerScope({ name: 'MainWindowManager' })
-
   /** 默认聊天/设置/Workbench 容器窗口。 */
   private mainWindow: Nullable<BrowserWindow> = null
   /** 聊天格式迁移期间的最小启动页；正式 renderer hydrate 前独立显示。 */
@@ -115,6 +110,14 @@ class MainWindowManager {
     typedIpc.main.handle(
       IpcChannel.App_SetCrewBrowserPreviewAspectRatio,
       this.handleSetCrewBrowserPreviewAspectRatio
+    )
+    typedIpc.main.on(
+      IpcChannel.App_ActivateCrewBrowserPreviewWindow,
+      this.handleActivateCrewBrowserPreviewWindow
+    )
+    typedIpc.main.on(
+      IpcChannel.App_MoveCrewBrowserPreviewWindow,
+      this.handleMoveCrewBrowserPreviewWindow
     )
   }
 
@@ -314,6 +317,8 @@ class MainWindowManager {
         backgroundThrottling: false,
         transparent: optionalWhen(defaults.useSystemSidebarMaterial, true),
         ...(windowOptions.webPreferences ?? {}),
+        // 生产包从 BrowserWindow 能力层关闭 DevTools，而不只是隐藏菜单或快捷键。
+        devTools: is.dev,
         contextIsolation: true,
         nodeIntegration: false,
         sandbox: true,
@@ -401,6 +406,7 @@ class MainWindowManager {
       !parentCrewSessionId ||
       !instanceId ||
       !title ||
+      isScheduledTaskSessionId(parentCrewSessionId) ||
       parentCrewSessionId.length > 200 ||
       instanceId.length > 200
     )
@@ -456,48 +462,29 @@ class MainWindowManager {
     }
   }
 
-  private notifyCrewBrowserPreviewWindowMotion(
-    record: CrewBrowserPreviewWindowRecord,
-    motion: AppCrewBrowserPreviewWindowMotion
-  ): void {
-    if (record.window.isDestroyed() || record.window.webContents.isDestroyed()) return
-    try {
-      typedIpc.renderer.send(
-        record.window.webContents,
-        IpcChannel.App_CrewBrowserPreviewWindowMotion,
-        motion
-      )
-    } catch (error) {
-      this.log.debug('browser preview motion notification skipped', {
-        windowId: record.window.id,
-        motion,
-        error: String(error),
-      })
-    }
-  }
-
-  private scheduleCrewBrowserPreviewWindowSettled(record: CrewBrowserPreviewWindowRecord): void {
-    if (!record.motionActive) {
-      record.motionActive = true
-      this.notifyCrewBrowserPreviewWindowMotion(record, 'moving')
-    }
-    record.motionSettleTimer?.cancel()
-    record.motionSettleTimer = this.timers.after(
-      130,
-      () => {
-        record.motionSettleTimer = null
-        record.motionActive = false
-        this.notifyCrewBrowserPreviewWindowMotion(record, 'settled')
-      },
-      { label: 'crewBrowserPreview.motionSettled' }
-    )
-  }
-
-  private raiseCrewBrowserPreviewWindow(record: CrewBrowserPreviewWindowRecord): void {
+  /**
+   * 以系统画中画的方式展示独立观察窗：不设置 parent，避免被主窗口裁剪或跟随最小化；
+   * macOS 用 showInactive 保持当前工作焦点，用户仍可直接拖动、缩放和切层。
+   */
+  private presentCrewBrowserPreviewWindow(record: CrewBrowserPreviewWindowRecord): void {
     if (record.window.isDestroyed()) return
-    record.window.setAlwaysOnTop(true, process.platform === 'darwin' ? 'floating' : 'normal')
-    record.window.moveTop()
-    this.notifyCrewBrowserPreviewWindowMotion(record, 'focus')
+    if (record.window.isMinimized()) record.window.restore()
+    if (!record.window.isVisible()) {
+      if (process.platform === 'darwin') record.window.showInactive()
+      else record.window.show()
+    }
+    this.promoteCrewBrowserPreviewWindow(record.window)
+  }
+
+  /** 同级画中画用相对层级排序，避免 moveTop 在 macOS floating level 内不生效。 */
+  private promoteCrewBrowserPreviewWindow(window: BrowserWindow): void {
+    if (window.isDestroyed()) return
+    const level = process.platform === 'darwin' ? 'floating' : 'normal'
+    for (const record of this.crewBrowserPreviewWindows.values()) {
+      if (record.window.isDestroyed()) continue
+      record.window.setAlwaysOnTop(true, level, record.window === window ? 1 : 0)
+    }
+    window.moveTop()
   }
 
   private async createCrewBrowserPreviewWindow(
@@ -518,9 +505,8 @@ class MainWindowManager {
       minWidth: BrowserPreviewWindowMinimumSize.width,
       minHeight: BrowserPreviewWindowMinimumSize.height,
       title: target.title,
-      titleBarStyle: 'hidden',
-      ...(process.platform === 'darwin' ? {} : { frame: false }),
-      backgroundColor: '#111317',
+      frame: false,
+      backgroundColor: '#ffffff',
       alwaysOnTop: true,
       hasShadow: true,
       maximizable: false,
@@ -528,6 +514,7 @@ class MainWindowManager {
       fullscreenable: false,
       resizable: true,
       movable: true,
+      focusable: true,
       skipTaskbar: true,
       roundedCorners: true,
       rendererRoute: this.getCrewBrowserPreviewWindowRoute(target),
@@ -536,28 +523,76 @@ class MainWindowManager {
           target,
           window,
           aspectRatio: null,
-          motionActive: false,
-          motionSettleTimer: null,
         }
         this.crewBrowserPreviewWindows.set(key, record)
         if (process.platform === 'darwin') {
           window.setWindowButtonVisibility(false)
           window.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true })
         }
-        window.setAlwaysOnTop(true, process.platform === 'darwin' ? 'floating' : 'normal')
-        window.on('focus', () => this.raiseCrewBrowserPreviewWindow(record))
-        window.on('move', () => this.scheduleCrewBrowserPreviewWindowSettled(record))
-        window.on('resize', () => this.scheduleCrewBrowserPreviewWindowSettled(record))
+        this.promoteCrewBrowserPreviewWindow(window)
+        // 同级 always-on-top 窗口按最近点击重新排序，点击哪个就把哪个提到最前。
+        window.on('focus', () => {
+          if (window.isDestroyed()) return
+          this.promoteCrewBrowserPreviewWindow(window)
+        })
         this.notifyCrewBrowserPreviewWindowsChanged()
       },
       onClosed: (window) => {
         const current = this.crewBrowserPreviewWindows.get(key)
         if (current?.window !== window) return
-        current.motionSettleTimer?.cancel()
         this.crewBrowserPreviewWindows.delete(key)
         this.notifyCrewBrowserPreviewWindowsChanged()
       },
     })
+  }
+
+  /**
+   * Hooks/自动化使用的幂等显示入口。它只负责拉起原生独立窗口，不切换 lane 运行态；
+   * 同一 parent session + instance 已存在时复用，避免重复创建悬浮窗。
+   */
+  public readonly showCrewBrowserPreviewWindow = async (input: {
+    target: AppCrewBrowserPreviewWindowRequest
+    ownerWindow?: LooseOptional<BrowserWindow>
+  }): Promise<{
+    windowId: number
+    visible: boolean
+    alwaysOnTop: boolean
+    movable: boolean
+    resizable: boolean
+    bounds: Electron.Rectangle
+  }> => {
+    const target = this.normalizeCrewBrowserPreviewWindowTarget(input.target)
+    if (!target) throw new Error('Invalid browser picture-in-picture target.')
+
+    const key = this.getCrewBrowserPreviewWindowKey(target)
+    let record = this.crewBrowserPreviewWindows.get(key)
+    if (!record || record.window.isDestroyed()) {
+      const window = await this.createCrewBrowserPreviewWindow(
+        target,
+        this.getAliveWindow(input.ownerWindow) ?? this.getAliveWindow(this.mainWindow)
+      )
+      record = this.crewBrowserPreviewWindows.get(key)
+      if (!record || record.window !== window) {
+        throw new Error('Browser picture-in-picture window was not registered.')
+      }
+    }
+
+    this.presentCrewBrowserPreviewWindow(record)
+    this.notifyCrewBrowserPreviewWindowsChanged()
+    this.log.info('browser picture-in-picture window shown', {
+      parentCrewSessionId: target.parentCrewSessionId,
+      instanceId: target.instanceId,
+      windowId: record.window.id,
+      bounds: record.window.getBounds(),
+    })
+    return {
+      windowId: record.window.id,
+      visible: record.window.isVisible(),
+      alwaysOnTop: record.window.isAlwaysOnTop(),
+      movable: record.window.isMovable(),
+      resizable: record.window.isResizable(),
+      bounds: record.window.getBounds(),
+    }
   }
 
   private closeAllCrewBrowserPreviewWindows(): void {
@@ -784,6 +819,13 @@ class MainWindowManager {
       if (input.type !== 'keyDown') return
 
       if (!is.dev) {
+        const isDevToolsShortcut =
+          input.code === 'F12' ||
+          (input.code === 'KeyI' && ((input.control && input.shift) || (input.meta && input.alt)))
+        if (isDevToolsShortcut) {
+          event.preventDefault()
+          return
+        }
         if (input.code === 'KeyR' && (input.control || input.meta)) {
           event.preventDefault()
         }
@@ -817,6 +859,10 @@ class MainWindowManager {
     window: BrowserWindow
   ): void => {
     this.watchWindowShortcuts(window)
+    if (!is.dev) {
+      // 防御性兜底：即使未来某个窗口绕过统一 options，也不允许生产 DevTools 常驻。
+      window.webContents.on('devtools-opened', () => window.webContents.closeDevTools())
+    }
   }
 
   /** macOS Dock 激活但没有窗口时需要重新拉起主窗口。 */
@@ -848,16 +894,14 @@ class MainWindowManager {
         return false
       }
 
-      this.openWindow(existing.window)
+      this.presentCrewBrowserPreviewWindow(existing)
       this.notifyCrewBrowserPreviewWindowsChanged()
       return true
     }
 
     const ownerWindow = BrowserWindow.fromWebContents(event.sender)
     try {
-      const window = await this.createCrewBrowserPreviewWindow(target, ownerWindow)
-      this.openWindow(window)
-      this.notifyCrewBrowserPreviewWindowsChanged()
+      await this.showCrewBrowserPreviewWindow({ target, ownerWindow })
       return true
     } catch (error) {
       const incomplete = this.crewBrowserPreviewWindows.get(key)
@@ -907,6 +951,33 @@ class MainWindowManager {
       height: BrowserPreviewWindowChromeHeight,
     })
     record.window.setBounds(nextBounds, process.platform === 'darwin')
+  }
+
+  /** 整窗手动拖拽开始时显式激活，确保多个画中画按最后点击顺序叠放。 */
+  private readonly handleActivateCrewBrowserPreviewWindow = (
+    event: Electron.IpcMainEvent
+  ): void => {
+    const record = this.findCrewBrowserPreviewWindowByWebContents(event.sender)
+    if (!record || record.window.isDestroyed()) return
+    record.window.focus()
+    this.promoteCrewBrowserPreviewWindow(record.window)
+  }
+
+  /** renderer 只发送每帧最新位置；主进程直接移动原生窗口，不使用动画。 */
+  private readonly handleMoveCrewBrowserPreviewWindow = (
+    event: Electron.IpcMainEvent,
+    position: { x: number; y: number }
+  ): void => {
+    const record = this.findCrewBrowserPreviewWindowByWebContents(event.sender)
+    if (
+      !record ||
+      record.window.isDestroyed() ||
+      !Number.isFinite(position?.x) ||
+      !Number.isFinite(position?.y)
+    )
+      return
+
+    record.window.setPosition(Math.round(position.x), Math.round(position.y), false)
   }
 
   /** renderer 请求打开聊天页时复用主窗口并切到 /chat。 */

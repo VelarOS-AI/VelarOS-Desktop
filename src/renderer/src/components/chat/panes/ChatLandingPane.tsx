@@ -1,5 +1,6 @@
 import type { ReactElement, ReactNode } from 'react'
 
+import type { ChatSuggestionItem } from '@velaros/core/types'
 import { ScrollArea } from '@velaros/ui/primitives/layout/ScrollArea'
 import { Stack } from '@velaros/ui/primitives/layout/Stack'
 
@@ -29,6 +30,8 @@ interface ChatLandingPaneProps {
     | 'showAddButton'
     | 'variant'
   >
+  suggestions?: ChatSuggestionItem[]
+  onSelectSuggestion?: (id: string) => void
 }
 
 export function ChatLandingPane({
@@ -39,6 +42,8 @@ export function ChatLandingPane({
   showWorkspaceControl = true,
   variant = 'default',
   workspaceControl,
+  suggestions,
+  onSelectSuggestion,
 }: ChatLandingPaneProps): ReactElement {
   const resolvedSideLayout =
     variant === 'side' && sideLayout === 'default' ? 'centerDock' : sideLayout
@@ -49,6 +54,8 @@ export function ChatLandingPane({
       refreshKey={workspaceVersion}
       showWorkspaceControl={showWorkspaceControl}
       workspaceControl={workspaceControl}
+      suggestions={suggestions}
+      onSelectSuggestion={onSelectSuggestion}
     />
   )
 

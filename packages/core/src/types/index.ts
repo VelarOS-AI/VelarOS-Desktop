@@ -321,6 +321,35 @@ export interface ChatSummarizeForHandoffResponse {
   brief: string
 }
 
+export type ChatSuggestionPhase = 'new-session' | 'next-turn'
+
+export interface ChatSuggestionItem {
+  id: string
+  title: string
+  prompt: string
+  reason: string
+  confidence: number
+}
+
+export interface ChatGenerateSuggestionsRequest {
+  sessionId: string
+  phase: ChatSuggestionPhase
+  locale: AppLocale
+  workspaceRoot?: string
+  workspaceHint?: string
+  /** next-turn only：renderer 已裁剪并序列化的最近对话。 */
+  transcript?: string
+  provider?: ChatProviderId
+  model?: string
+  thinkingDepth?: ThinkingDepth
+}
+
+export interface ChatGenerateSuggestionsResponse {
+  suggestions: ChatSuggestionItem[]
+  /** 新会话阶段参与判断的有效记忆条数，便于区分“记忆不足”和“模型无建议”。 */
+  memoryCount: number
+}
+
 export type ChatContextCompactionTrigger = 'manual' | 'auto'
 
 export interface ChatSendContextView {

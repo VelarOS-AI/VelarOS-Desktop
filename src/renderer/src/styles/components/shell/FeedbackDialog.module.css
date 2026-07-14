@@ -1,23 +1,15 @@
 @reference "../../../index.css";
 
 .body {
-  @apply min-h-[520px] p-0;
+  @apply min-h-[440px] p-0;
 }
 
 .supportShell {
-  @apply flex min-h-[520px] flex-col;
-}
-
-.securityNote {
-  @apply mx-5 mt-4 flex items-start gap-2 rounded-xl border border-primary/15 bg-primary/5 px-3 py-2.5 text-xs leading-5 text-muted-foreground;
-}
-
-.securityNote svg {
-  @apply mt-0.5 shrink-0 text-primary;
+  @apply flex min-h-[440px] flex-col;
 }
 
 .transcript {
-  @apply flex min-h-64 flex-1 flex-col gap-4 overflow-y-auto px-5 py-5;
+  @apply flex min-h-64 flex-1 flex-col gap-4 overflow-y-auto px-5 pb-4 pt-5;
   max-height: min(48vh, 460px);
 }
 
@@ -90,21 +82,25 @@
 }
 
 .composer textarea {
-  @apply min-h-24 resize-none pr-28;
+  @apply min-h-24 resize-none pr-14;
 }
 
-.sendButton {
-  @apply absolute bottom-6 right-6;
+.composer .sendButton {
+  @apply absolute bottom-4 right-4 flex size-8 items-center justify-center rounded-full border border-transparent bg-primary text-primary-foreground shadow-sm transition-colors;
+}
+
+.composer .sendButton:hover:not(:disabled) {
+  @apply bg-primary/90 text-primary-foreground;
+}
+
+.composer .sendButton:disabled {
+  @apply bg-muted text-muted-foreground shadow-none;
+}
+
+.sendSpin {
+  @apply animate-spin;
 }
 
 .error {
   @apply mx-4 mb-4 mt-0 rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive;
-}
-
-.footer {
-  @apply flex w-full items-center justify-between gap-4;
-}
-
-.footer > span {
-  @apply text-xs text-muted-foreground;
 }

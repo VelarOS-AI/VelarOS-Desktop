@@ -44,6 +44,7 @@ Usage:
   node scripts/tools/velar-hooks.mjs input --session ID <answer>                              # 应答会话的"等待输入"追问（等价前端输入框回答）
   node scripts/tools/velar-hooks.mjs focus --session ID                                       # 把会话所在窗口带到前台并聚焦（纯界面导航，不发消息）
   node scripts/tools/velar-hooks.mjs screenshot --session ID [--out-dir DIR]                  # 截会话窗口存 PNG，返回文件路径（自证界面反馈）
+  node scripts/tools/velar-hooks.mjs preview --session ID --instance ID [--title TITLE]        # 显示 browser 子 Agent 的独立系统画中画窗口
   node scripts/tools/velar-hooks.mjs abort --session ID [--workspace-context ID] [reason]
   node scripts/tools/velar-hooks.mjs approve --session ID [--workspace-context ID]          # 批准待确认的工具调用
   node scripts/tools/velar-hooks.mjs reject --session ID [--workspace-context ID] [reason]  # 拒绝待确认的工具调用
@@ -505,6 +506,26 @@ async function main() {
           body: JSON.stringify({
             ...buildScopedCommand('capture_window', flags),
             outputDir: optionalFlag(flags, 'out-dir'),
+          }),
+        }),
+        null,
+        2
+      )
+    )
+    return
+  }
+
+  if (command === 'preview') {
+    console.log(
+      JSON.stringify(
+        await request('/v1/hooks/commands', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            ...buildScopedCommand('show_browser_preview', flags),
+            instanceId: requireFlag(flags, 'instance'),
+            title: optionalFlag(flags, 'title'),
+            locale: optionalFlag(flags, 'locale'),
           }),
         }),
         null,

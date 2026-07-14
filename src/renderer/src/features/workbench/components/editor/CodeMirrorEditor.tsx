@@ -134,7 +134,6 @@ import {
   workbenchCodeMirrorLintTheme,
 } from '@/features/workbench/models/editor/workbenchCodeMirrorTheme'
 import { createWorkbenchTokenOccurrenceHighlightExtension } from '@/features/workbench/models/editor/workbenchCodeMirrorTokenOccurrenceHighlight'
-import { getWorkbenchEditorLineCount } from '@/features/workbench/models/editor/workbenchEditorModel'
 import { buildWorkbenchIdeaIndentGuideColumnsForLineRange } from '@/features/workbench/models/editor/workbenchIndentGuides'
 import {
   readDownloadedWorkbenchLanguagePluginIds,
@@ -149,7 +148,10 @@ import {
   getWorkbenchLanguageServiceInlayHints,
   getWorkbenchLanguageServiceRename,
 } from '@/features/workbench/models/editor/workbenchLanguageServiceIpc'
-import { createWorkbenchPackageScriptRunGutterExtension } from '@/features/workbench/models/editor/workbenchPackageScriptRunGutter'
+import {
+  createWorkbenchPackageScriptRunGutterExtension,
+  shouldShowWorkbenchPackageScriptRunGutter,
+} from '@/features/workbench/models/editor/workbenchPackageScriptRunGutter'
 import type { WorkbenchProjectContextIndex } from '@/features/workbench/models/project/workbenchProjectContextIndex'
 import type { WorkbenchThemeId } from '@/features/workbench/models/settings/workbenchPreferences'
 import type { WorkbenchOpenEditorTab } from '@/features/workbench/types/workbenchTypes'
@@ -207,6 +209,16 @@ const IDENTIFIER_PATTERN = /[A-Za-z_$][\w$]*/g
 const WorkbenchHasMultilineTextSelectionClass = 'cm-workbenchHasMultilineTextSelection'
 const FullSyntaxActivationDelayMs = 90
 const SemanticFeaturesActivationDelayMs = 220
+
+function requestWorkbenchEditorIdleTask(callback: () => void): () => void {
+  if (!window.requestIdleCallback) {
+    callback()
+    return () => undefined
+  }
+
+  const handle = window.requestIdleCallback(callback)
+  return () => window.cancelIdleCallback(handle)
+}
 
 interface WorkbenchIdentifierRange {
   text: string
@@ -1087,16 +1099,17 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
         }),
       [language, openTabsLatest, path, pathRef, projectRoot]
     )
+    const packageScriptRunContent = shouldShowWorkbenchPackageScriptRunGutter(path) ? value : ''
     const packageScriptRunExtension = useMemo(
       () =>
         createWorkbenchPackageScriptRunGutterExtension({
-          content: value,
+          content: packageScriptRunContent,
           disabled: disabled || !callbacksRef.current.onRunPackageScript,
           onRunScript: (command) => callbacksRef.current.onRunPackageScript?.(command),
           packageManager,
           path: onRunPackageScript ? path : null,
         }),
-      [disabled, onRunPackageScript, packageManager, path, value]
+      [disabled, onRunPackageScript, packageManager, packageScriptRunContent, path]
     )
     const diagnosticForegroundExtension = useMemo(
       () => createWorkbenchDiagnosticForegroundExtension(),
@@ -2027,11 +2040,16 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
         ],
       })
 
+      let cancelSyntaxIdle = (): void => undefined
+      let cancelSemanticIdle = (): void => undefined
       const syntaxLease = progressiveLoadTimers.after(
         FullSyntaxActivationDelayMs,
         () => {
           if (viewRef.current !== view) return
-          view.dispatch({ effects: languageCompartment.reconfigure(languageExtension) })
+          cancelSyntaxIdle = requestWorkbenchEditorIdleTask(() => {
+            if (viewRef.current !== view) return
+            view.dispatch({ effects: languageCompartment.reconfigure(languageExtension) })
+          })
         },
         { label: 'workbench.editor.activateFullSyntax' }
       )
@@ -2039,15 +2057,18 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
         SemanticFeaturesActivationDelayMs,
         () => {
           if (viewRef.current !== view) return
-          view.dispatch({
-            effects: [
-              languageServiceCompartment.reconfigure(languageServiceExtensions),
-              lintCompartment.reconfigure([
-                languageServiceLinter,
-                workbenchCodeMirrorLintTheme,
-                diagnosticForegroundExtension,
-              ]),
-            ],
+          cancelSemanticIdle = requestWorkbenchEditorIdleTask(() => {
+            if (viewRef.current !== view) return
+            view.dispatch({
+              effects: [
+                languageServiceCompartment.reconfigure(languageServiceExtensions),
+                lintCompartment.reconfigure([
+                  languageServiceLinter,
+                  workbenchCodeMirrorLintTheme,
+                  diagnosticForegroundExtension,
+                ]),
+              ],
+            })
           })
         },
         { label: 'workbench.editor.activateSemanticFeatures' }
@@ -2056,6 +2077,8 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
       return () => {
         syntaxLease.cancel()
         semanticLease.cancel()
+        cancelSyntaxIdle()
+        cancelSemanticIdle()
       }
     }, [
       basicLanguageExtension,
@@ -2100,7 +2123,6 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
         <div
           ref={containerRef}
           className={styles.codeMirrorEditor}
-          data-line-count={getWorkbenchEditorLineCount(value)}
           data-language-support={languageSupport.mode}
           data-language-plugin={languageSupport.plugin?.id}
           onContextMenu={openEditorContextMenu}

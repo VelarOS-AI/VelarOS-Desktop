@@ -2,6 +2,7 @@ import type { ModelMessage } from 'ai'
 
 import type {
   BrowserPagePreviewFrame,
+  BrowserPagePreviewStreamEvent,
   ChatWorkspaceCrewBrowserPreviewRequest,
   ChatWorkspaceCrewDebugScope,
   ExecutionRecord,
@@ -113,6 +114,18 @@ class SoloExecutionService {
       request.sessionId,
       request.instanceId,
       { maxWidth: request.maxWidth, quality: request.quality }
+    )
+  }
+
+  public startWorkspaceCrewBrowserPreviewStream(
+    request: ChatWorkspaceCrewBrowserPreviewRequest,
+    onEvent: (event: BrowserPagePreviewStreamEvent) => void
+  ): Promise<() => Promise<void>> {
+    return this.agentRunner.startWorkspaceCrewBrowserPreviewStream(
+      request.sessionId,
+      request.instanceId,
+      { maxWidth: request.maxWidth, quality: request.quality },
+      onEvent
     )
   }
 

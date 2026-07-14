@@ -1,17 +1,14 @@
-import {
-  type ComponentPropsWithoutRef,
-  forwardRef,
-  memo,
-  type ReactElement,
-  useState,
-} from 'react'
+import { type ComponentPropsWithoutRef, forwardRef, memo, type ReactElement, useState } from 'react'
 import { ClockIcon } from '@phosphor-icons/react'
 
+import { useUiLocalization } from '../../i18n/UiLocalizationProvider'
 import { cn } from '../../lib/cn'
 import { Popover, PopoverAnchor, PopoverContent } from '../overlays/Popover'
 
-export interface TimePickerProps
-  extends Omit<ComponentPropsWithoutRef<'button'>, 'disabled' | 'onChange' | 'type' | 'value'> {
+export interface TimePickerProps extends Omit<
+  ComponentPropsWithoutRef<'button'>,
+  'disabled' | 'onChange' | 'type' | 'value'
+> {
   disabled?: boolean
   onChange: (value: string) => void
   placeholder?: string
@@ -49,6 +46,7 @@ export const TimePicker = memo(
     },
     ref
   ): ReactElement {
+    const localization = useUiLocalization()
     const [open, setOpen] = useState(false)
     const timeParts = getTimeParts(value)
     const displayValue = value.trim() || placeholder
@@ -64,7 +62,10 @@ export const TimePicker = memo(
     const renderOption = (kind: 'hour' | 'minute', optionValue: string): ReactElement => {
       const selected =
         kind === 'hour' ? optionValue === timeParts.hour : optionValue === timeParts.minute
-      const label = kind === 'hour' ? `${optionValue} hour` : `${optionValue} minute`
+      const label =
+        kind === 'hour'
+          ? localization.hourOption(optionValue)
+          : localization.minuteOption(optionValue)
 
       return (
         <button
@@ -126,11 +127,15 @@ export const TimePicker = memo(
           className="velar-time-picker-popover"
           widthStrategy="anchor"
         >
-          <div className="velar-time-picker-panel" aria-label="Choose time">
-            <div className="velar-time-picker-column" role="listbox" aria-label="Hour">
+          <div className="velar-time-picker-panel" aria-label={localization.chooseTime}>
+            <div className="velar-time-picker-column" role="listbox" aria-label={localization.hour}>
               {HourValues.map((hour) => renderOption('hour', hour))}
             </div>
-            <div className="velar-time-picker-column" role="listbox" aria-label="Minute">
+            <div
+              className="velar-time-picker-column"
+              role="listbox"
+              aria-label={localization.minute}
+            >
               {MinuteValues.map((minute) => renderOption('minute', minute))}
             </div>
           </div>

@@ -7,6 +7,7 @@ import {
   FolderIcon,
   GitBranchIcon,
   GitCommitIcon,
+  GitDiffIcon,
   PlayIcon,
   TerminalWindowIcon,
   WarningCircleIcon,
@@ -92,7 +93,7 @@ export function StandaloneWorkbenchPagePresentation(): ReactElement {
   const {
     refreshGitPanel,
     handleRepositoryChanged,
-    handleWorkbenchChatFileChangeOpen,
+    handleWorkbenchChatFileChangeArchiveOpen,
     handleWorkbenchChatFileChangesReview,
     handleWorkbenchChatWorkspacePathOpen,
     toggleBottomTool,
@@ -192,6 +193,17 @@ export function StandaloneWorkbenchPagePresentation(): ReactElement {
                 >
                   <GitCommitIcon size={18} />
                 </IconButton>
+                <IconButton
+                  variant="ghost"
+                  size="icon-sm"
+                  className={styles.leftToolButton}
+                  title={t('workbench.aiChangesToolWindow')}
+                  label={t('workbench.aiChangesToolWindow')}
+                  data-active={surface.activeLeftTool === 'ai-changes'}
+                  onClick={() => surface.setActiveLeftTool('ai-changes')}
+                >
+                  <GitDiffIcon size={18} weight="duotone" />
+                </IconButton>
               </div>
               <div className={styles.leftToolRailBottom}>
                 {bottomToolItems.map((item) => (
@@ -215,7 +227,13 @@ export function StandaloneWorkbenchPagePresentation(): ReactElement {
           </aside>
           <WorkbenchEmbeddedKernel
             model={embeddedKernelModel}
-            leftMode={surface.activeLeftTool === 'project' ? 'files' : 'changes'}
+            leftMode={
+              surface.activeLeftTool === 'project'
+                ? 'files'
+                : surface.activeLeftTool === 'commit'
+                  ? 'changes'
+                  : 'ai-changes'
+            }
             embeddedChrome={{
               filePanelWidth: layout.filePaneWidth,
               isFilePanelOpen: true,
@@ -237,11 +255,16 @@ export function StandaloneWorkbenchPagePresentation(): ReactElement {
               <div className={styles.rightToolContent} data-tool-window="chat">
                 <WorkbenchChatPanel
                   projectRoot={workbench.activeProject.rootPath}
+                  currentFilePath={
+                    editorNavigation.diffItem?.path ??
+                    editorNavigation.lightTab?.path ??
+                    workbench.selectedFilePath
+                  }
                   pendingBrowserElementSelections={pendingBrowserElementSelections}
                   onBrowserElementSelectionsConsumed={
                     actions.consumeWorkbenchBrowserElementSelections
                   }
-                  onOpenFileChange={(entry) => void handleWorkbenchChatFileChangeOpen(entry)}
+                  onOpenFileChange={(entry) => handleWorkbenchChatFileChangeArchiveOpen(entry)}
                   onReviewFileChanges={(entries) =>
                     void handleWorkbenchChatFileChangesReview(entries)
                   }

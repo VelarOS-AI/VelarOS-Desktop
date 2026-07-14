@@ -7,6 +7,7 @@ import type {
   BrowserDragCoordinatesOptions,
   BrowserEmulationOptions,
   BrowserGeolocationState,
+  BrowserMouseButton,
   BrowserMoveMouseOptions,
   BrowserNetworkControlOptions,
   BrowserNetworkRequestDetailsOptions,
@@ -37,6 +38,7 @@ import {
   createWebContentsCdpTraceTransport,
 } from './BrowserPerformanceTracing'
 import {
+  type CdpScreencastConsumerOptions,
   CdpScreencastRecorder,
   type CdpScreencastStartOptions,
   type ScreencastCapturedFrame,
@@ -47,6 +49,29 @@ export type BrowserPageDriverKind = 'webview' | 'external'
 export interface BrowserPageDriverState {
   url: string
   title: string
+}
+
+export interface BrowserPageDriverPointerEvent {
+  x: number
+  y: number
+  phase: 'move' | 'down' | 'up'
+  button?: LooseOptional<BrowserMouseButton>
+}
+
+export type BrowserPageDriverPointerListener = (
+  event: BrowserPageDriverPointerEvent
+) => void
+
+export interface BrowserPageDriverMoveMouseOptions extends BrowserMoveMouseOptions {
+  onPointerEvent?: LooseOptional<BrowserPageDriverPointerListener>
+}
+
+export interface BrowserPageDriverClickCoordinatesOptions extends BrowserClickCoordinatesOptions {
+  onPointerEvent?: LooseOptional<BrowserPageDriverPointerListener>
+}
+
+export interface BrowserPageDriverDragCoordinatesOptions extends BrowserDragCoordinatesOptions {
+  onPointerEvent?: LooseOptional<BrowserPageDriverPointerListener>
 }
 
 export interface BrowserPageDriverScreenshotOptions {
@@ -183,9 +208,9 @@ export interface BrowserPageDriver {
   ): Promise<BrowserPageDriverScreenshot>
   typeText?(options: BrowserTypeTextOptions): Promise<void>
   pressKey?(options: BrowserPressKeyOptions): Promise<void>
-  moveMouse?(options: BrowserMoveMouseOptions): Promise<void>
-  clickCoordinates?(options: BrowserClickCoordinatesOptions): Promise<void>
-  dragCoordinates?(options: BrowserDragCoordinatesOptions): Promise<void>
+  moveMouse?(options: BrowserPageDriverMoveMouseOptions): Promise<void>
+  clickCoordinates?(options: BrowserPageDriverClickCoordinatesOptions): Promise<void>
+  dragCoordinates?(options: BrowserPageDriverDragCoordinatesOptions): Promise<void>
   setViewport?(options: BrowserViewportOptions): Promise<void>
   setFileInputFiles?(options: BrowserPageDriverFileInputOptions): Promise<boolean>
   printToPdf?(options: BrowserPageDriverPdfOptions): Promise<Buffer>
@@ -225,7 +250,10 @@ export interface BrowserPageDriver {
   /** 采集 V8 堆快照，流式写入 sink。 */
   captureHeapSnapshot?(sink: (chunk: string) => void): Promise<{ chunks: number; bytes: number }>
   /** 开始页面录屏（CDP Page.startScreencast）。 */
-  startScreencast?(options: CdpScreencastStartOptions): Promise<void>
+  startScreencast?(
+    options: CdpScreencastStartOptions,
+    consumer?: CdpScreencastConsumerOptions
+  ): Promise<void>
   /** 停止录屏并取回帧序列。 */
   stopScreencast?(): Promise<{ frames: ScreencastCapturedFrame[]; frameLimitReached: boolean }>
   isScreencasting?(): boolean
@@ -484,14 +512,18 @@ class ElectronWebContentsBrowserPageDriver implements BrowserPageDriver {
     }
   }
 
-  public async startScreencast(options: CdpScreencastStartOptions): Promise<void> {
+  public async startScreencast(
+    options: CdpScreencastStartOptions,
+    consumer: CdpScreencastConsumerOptions = {}
+  ): Promise<void> {
     if (webContentsScreencastSessions.get(this.webContents)?.recorder.isRunning()) {
       throw new AppError('VALIDATION', '页面录屏已在进行中，请先 stop。')
     }
 
     const detachAfterStop = this.attachDebugger()
     const recorder = new CdpScreencastRecorder(
-      createWebContentsCdpTraceTransport(this.webContents)
+      createWebContentsCdpTraceTransport(this.webContents),
+      consumer
     )
     try {
       await recorder.start(options)
@@ -543,7 +575,7 @@ class ElectronWebContentsBrowserPageDriver implements BrowserPageDriver {
     return Promise.resolve()
   }
 
-  public clickCoordinates(options: BrowserClickCoordinatesOptions): Promise<void> {
+  public clickCoordinates(options: BrowserPageDriverClickCoordinatesOptions): Promise<void> {
     const x = Math.round(options.x)
     const y = Math.round(options.y)
     const button = options.button ?? 'left'
@@ -563,6 +595,7 @@ class ElectronWebContentsBrowserPageDriver implements BrowserPageDriver {
       button,
       clickCount,
     })
+    options.onPointerEvent?.({ x, y, phase: 'down', button })
     this.webContents.sendInputEvent({
       type: 'mouseUp',
       x,
@@ -570,10 +603,11 @@ class ElectronWebContentsBrowserPageDriver implements BrowserPageDriver {
       button,
       clickCount,
     })
+    options.onPointerEvent?.({ x, y, phase: 'up', button })
     return Promise.resolve()
   }
 
-  public moveMouse(options: BrowserMoveMouseOptions): Promise<void> {
+  public moveMouse(options: BrowserPageDriverMoveMouseOptions): Promise<void> {
     const x = Math.round(options.x)
     const y = Math.round(options.y)
     this.webContents.focus()
@@ -584,10 +618,11 @@ class ElectronWebContentsBrowserPageDriver implements BrowserPageDriver {
       button: 'left',
       clickCount: 1,
     })
+    options.onPointerEvent?.({ x, y, phase: 'move' })
     return Promise.resolve()
   }
 
-  public dragCoordinates(options: BrowserDragCoordinatesOptions): Promise<void> {
+  public dragCoordinates(options: BrowserPageDriverDragCoordinatesOptions): Promise<void> {
     const startX = Math.round(options.startX)
     const startY = Math.round(options.startY)
     const endX = Math.round(options.endX)
@@ -602,6 +637,7 @@ class ElectronWebContentsBrowserPageDriver implements BrowserPageDriver {
       button: 'left',
       clickCount: 1,
     })
+    options.onPointerEvent?.({ x: startX, y: startY, phase: 'move' })
     this.webContents.sendInputEvent({
       type: 'mouseDown',
       x: startX,
@@ -609,16 +645,20 @@ class ElectronWebContentsBrowserPageDriver implements BrowserPageDriver {
       button: 'left',
       clickCount: 1,
     })
+    options.onPointerEvent?.({ x: startX, y: startY, phase: 'down', button: 'left' })
 
     for (let index = 1; index <= steps; index += 1) {
       const progress = index / steps
+      const x = Math.round(startX + (endX - startX) * progress)
+      const y = Math.round(startY + (endY - startY) * progress)
       this.webContents.sendInputEvent({
         type: 'mouseMove',
-        x: Math.round(startX + (endX - startX) * progress),
-        y: Math.round(startY + (endY - startY) * progress),
+        x,
+        y,
         button: 'left',
         clickCount: 1,
       })
+      options.onPointerEvent?.({ x, y, phase: 'move', button: 'left' })
     }
 
     this.webContents.sendInputEvent({
@@ -628,6 +668,7 @@ class ElectronWebContentsBrowserPageDriver implements BrowserPageDriver {
       button: 'left',
       clickCount: 1,
     })
+    options.onPointerEvent?.({ x: endX, y: endY, phase: 'up', button: 'left' })
     return Promise.resolve()
   }
 

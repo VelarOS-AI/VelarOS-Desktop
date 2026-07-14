@@ -34,71 +34,34 @@ const dispatchAgentContextRefSchema = z.object({
   ),
 })
 
-const dispatchAgentTargetSchema = z.discriminatedUnion('kind', [
-  z.object({
-    kind: z.literal('project').describe(
-      parameterDescription({
-        description:
-          '项目工作区。省略 workspace_id 时使用当前 project 空间；传 workspace_id 时创建跨项目代理。',
-      })
-    ),
-    workspace_id: z.string().trim().min(1).max(160).optional().describe(
-      parameterDescription({
-        description: '目标项目代理 id，来自 Workspace proxies 列表，例如 project-2。',
-      })
-    ),
-    deadline_ms: z.number().int().min(100).max(10 * 60_000).default(30_000).describe(
-      parameterDescription({
-        description: '跨项目代理提交/确认 deadline，单位毫秒；目标任务完成后通过代理 lane 通知。',
-      })
-    ),
-    idempotency_key: z.string().trim().min(1).max(240).optional().describe(
-      parameterDescription({
-        description: '可选幂等键；重试同一跨项目派发时复用，防止重复投递。',
-      })
-    ),
-    context_refs: z.array(dispatchAgentContextRefSchema).max(20).default([]).describe(
-      parameterDescription({
-        description: '显式授权给目标项目代理的 artifact 引用；不要传原始对话历史。',
-      })
-    ),
-  }),
-  z.object({
-    kind: z.literal('browser').describe(
-      parameterDescription({
-        description:
-          '浏览器工作区。省略 workspace_id 时使用当前 browser 空间；传 workspace_id 时创建后台浏览器代理。',
-      })
-    ),
-    workspace_id: z.string().trim().min(1).max(160).optional().describe(
-      parameterDescription({
-        description: '目标浏览器代理 id，来自 Workspace proxies 列表，例如 browser-1。',
-      })
-    ),
-    deadline_ms: z.number().int().min(100).max(10 * 60_000).default(30_000).describe(
-      parameterDescription({
-        description: '后台浏览器代理提交/确认 deadline，单位毫秒；目标任务完成后通过代理 lane 通知。',
-      })
-    ),
-    idempotency_key: z.string().trim().min(1).max(240).optional().describe(
-      parameterDescription({
-        description: '可选幂等键；重试同一浏览器代理派发时复用，防止重复投递。',
-      })
-    ),
-    context_refs: z.array(dispatchAgentContextRefSchema).max(20).default([]).describe(
-      parameterDescription({
-        description: '显式授权给目标浏览器代理的 artifact 引用；不要传原始对话历史。',
-      })
-    ),
-  }),
-  z.object({
-    kind: z.literal('system').describe(
-      parameterDescription({
-        description: '系统工作区。使用当前 system 空间，不切换项目或浏览器主线程。',
-      })
-    ),
-  }),
-])
+const dispatchAgentTargetSchema = z.object({
+  kind: z.literal('project').describe(
+    parameterDescription({
+      description:
+        '项目工作区。省略 workspace_id 时使用当前 Project；传 workspace_id 时创建跨项目代理。',
+    })
+  ),
+  workspace_id: z.string().trim().min(1).max(160).optional().describe(
+    parameterDescription({
+      description: '目标项目代理 id，来自 Workspace proxies 列表，例如 project-2。',
+    })
+  ),
+  deadline_ms: z.number().int().min(100).max(10 * 60_000).default(30_000).describe(
+    parameterDescription({
+      description: '跨项目代理提交/确认 deadline，单位毫秒；目标任务完成后通过代理 lane 通知。',
+    })
+  ),
+  idempotency_key: z.string().trim().min(1).max(240).optional().describe(
+    parameterDescription({
+      description: '可选幂等键；重试同一跨项目派发时复用，防止重复投递。',
+    })
+  ),
+  context_refs: z.array(dispatchAgentContextRefSchema).max(20).default([]).describe(
+    parameterDescription({
+      description: '显式授权给目标项目代理的 artifact 引用；不要传原始对话历史。',
+    })
+  ),
+})
 
 const SubAgentBlockedToolCategorySet = new Set<ToolCategoryId>(SubAgentBlockedToolCategories)
 const SubAgentAssignableToolCategoryIds = Object.keys(ToolCategoryDefinitions)
@@ -125,7 +88,7 @@ const dispatchAgentSchema = z.object({
     .describe(
       parameterDescription({
         description:
-          '派发目标。省略时运行时使用当前空间（project/browser/system）；传 workspace_id 时走对应工作区后台代理 lane。',
+          '项目派发目标。省略时使用当前 Project；传 workspace_id 时走已登记项目的后台代理 lane。System 与 Browser 目前不允许派发。',
       })
     ),
   agent_name: z

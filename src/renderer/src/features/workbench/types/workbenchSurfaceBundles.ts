@@ -35,13 +35,12 @@ export interface WorkbenchEditorDocumentBundle {
   hasUnsavedChanges: boolean
 }
 
-/** 完整编辑器面板状态，包括加载、保存和项目索引。 */
+/** 完整编辑器面板状态，包括保存状态和项目索引。 */
 export interface WorkbenchEditorSurfaceBundle extends WorkbenchEditorDocumentBundle {
   selectedFilePath: Nullable<string>
   selectedFile: Nullable<WorkbenchReadFileResult>
   canEditSelectedFile: boolean
   projectContextIndex: WorkbenchProjectContextIndex
-  isLoadingFile: boolean
   isSavingFile: boolean
 }
 

@@ -28,6 +28,11 @@ export function ModelSettingsSection({ providerCardRef }: ModelSettingsSectionPr
     teamConfigImport,
     footer,
   } = useModelSettings()
+  const visibleAuxiliaryItems = managedByCloud
+    ? auxiliaryCard.items.filter(
+        (item) => item.taskId === 'thinkingTranslation' || item.taskId === 'chatSuggestions'
+      )
+    : auxiliaryCard.items
 
   return (
     <SettingsSection title={t('settings.tabModel')}>
@@ -63,17 +68,18 @@ export function ModelSettingsSection({ providerCardRef }: ModelSettingsSectionPr
         </SettingsSection>
       )}
 
-      {!managedByCloud && (
-        <SettingsSection
-          title={t('settings.modelGroupAuxiliary')}
-          description={t('settings.modelGroupAuxiliaryHint')}
-        >
-          <AuxiliaryModelSettingsCard
-            {...auxiliaryCard}
-            leadingContent={<ContextSummarizerModelSettingsRows {...summarizerCard} />}
-          />
-        </SettingsSection>
-      )}
+      <SettingsSection
+        title={t('settings.modelGroupAuxiliary')}
+        description={t('settings.modelGroupAuxiliaryHint')}
+      >
+        <AuxiliaryModelSettingsCard
+          {...auxiliaryCard}
+          items={visibleAuxiliaryItems}
+          leadingContent={
+            !managedByCloud && <ContextSummarizerModelSettingsRows {...summarizerCard} />
+          }
+        />
+      </SettingsSection>
 
       {teamConfigImport && <TeamModelConfigImportCard {...teamConfigImport} />}
 

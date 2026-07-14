@@ -121,6 +121,7 @@ function ProviderModelSelectionControlImpl({
                     key={option.value}
                     menu={menu}
                     selected={selected}
+                    disabled={option.disabled}
                     title={option.description || option.label}
                     onClick={() => {
                       onChange(activeProviderOption.value, option.value)

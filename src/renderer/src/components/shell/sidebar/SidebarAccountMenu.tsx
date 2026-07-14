@@ -4,7 +4,6 @@ import {
   ChartDonutIcon,
   ChartLineUpIcon,
   ChatCircleTextIcon,
-  GearSixIcon,
   SealCheckIcon,
   SignInIcon,
   SignOutIcon,
@@ -14,13 +13,13 @@ import {
 
 import { AnchoredPopover } from '@velaros/ui/primitives/overlays/AnchoredPopover'
 
+import { RedeemCodeDialog } from '@components/account/RedeemCodeDialog'
 import type { PageId } from '@/config/pages.config'
 import { useI18n } from '@/i18n'
 import { useCloudAccount } from '@/runtime/account/CloudAccountContext'
 
 import { CloudSignInDialog } from './CloudSignInDialog'
 import { FeedbackDialog } from './FeedbackDialog'
-import { RedeemCodeDialog } from './RedeemCodeDialog'
 
 import styles from '@/styles/components/shell/SidebarAccountMenu.module.css'
 
@@ -44,7 +43,6 @@ export function SidebarAccountMenu({
   const [openSupportAfterSignIn, setOpenSupportAfterSignIn] = useState(false)
   const snapshot = state.status === 'ready' ? state.snapshot : null
   const displayName = snapshot?.account.displayName ?? t('account.signedOutLabel')
-  const secondaryLabel = snapshot?.account.email ?? t('account.connectingHint')
 
   const navigate = (page: PageId): void => {
     setOpen(false)
@@ -65,6 +63,7 @@ export function SidebarAccountMenu({
           <button
             type="button"
             className={styles.trigger}
+            data-testid="sidebar-account-trigger"
             aria-label={t('account.accountMenu')}
             title={collapsed ? displayName : undefined}
             {...getAnchorProps<HTMLButtonElement>()}
@@ -76,7 +75,14 @@ export function SidebarAccountMenu({
           </button>
         )}
       >
-        <div className={styles.profile}>
+        <button
+          type="button"
+          className={styles.profile}
+          data-testid="sidebar-account-profile"
+          data-active={activePageId === 'profile'}
+          disabled={!snapshot}
+          onClick={() => navigate('profile')}
+        >
           <span className={styles.avatar} data-signed-in={!!snapshot}>
             {snapshot ? snapshot.account.initials : <UserCircleIcon size={18} />}
           </span>
@@ -90,9 +96,8 @@ export function SidebarAccountMenu({
                 </span>
               )}
             </div>
-            <span>{secondaryLabel}</span>
           </div>
-        </div>
+        </button>
 
         <div className={styles.separator} />
 
@@ -137,14 +142,6 @@ export function SidebarAccountMenu({
           >
             <ChartLineUpIcon size={17} />
             <span>{t('account.menuTokenUsage')}</span>
-          </button>
-          <button
-            type="button"
-            data-active={activePageId === 'settings'}
-            onClick={() => navigate('settings')}
-          >
-            <GearSixIcon size={17} />
-            <span>{t('account.menuSettings')}</span>
           </button>
           <button
             type="button"

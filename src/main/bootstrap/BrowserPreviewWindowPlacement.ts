@@ -7,9 +7,9 @@ export interface BrowserPreviewWorkArea {
 
 export interface BrowserPreviewWindowBounds extends BrowserPreviewWorkArea {}
 
-export const BrowserPreviewWindowDefaultSize = { width: 640, height: 398 } as const
-export const BrowserPreviewWindowMinimumSize = { width: 320, height: 228 } as const
-export const BrowserPreviewWindowChromeHeight = 38
+export const BrowserPreviewWindowDefaultSize = { width: 320, height: 180 } as const
+export const BrowserPreviewWindowMinimumSize = { width: 240, height: 135 } as const
+export const BrowserPreviewWindowChromeHeight = 0
 
 /** 与浏览器 viewport 工具当前允许的 320×2160 到 3840×240 范围保持一致。 */
 export const BrowserPreviewViewportAspectRatioRange = {
@@ -20,7 +20,7 @@ export const BrowserPreviewViewportAspectRatioRange = {
 const BrowserPreviewWindowMargin = 24
 const BrowserPreviewWindowCascadeStep = 24
 const BrowserPreviewWindowMaxCascadeIndex = 5
-const BrowserPreviewWindowMinimumPageShortEdge = 160
+const BrowserPreviewWindowMinimumPageShortEdge = 135
 
 function clamp(value: number, minimum: number, maximum: number): number {
   return Math.min(Math.max(value, minimum), maximum)

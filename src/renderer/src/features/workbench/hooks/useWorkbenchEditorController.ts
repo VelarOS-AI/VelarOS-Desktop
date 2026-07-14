@@ -67,13 +67,13 @@ export function useWorkbenchEditorController({
   const [openTabsByPath, setOpenTabsByPath] = useState<Map<string, WorkbenchOpenEditorTab>>(
     () => new Map()
   )
-  const [isLoadingFile, setIsLoadingFile] = useState(false)
   const [isSavingFile, setIsSavingFile] = useState(false)
   const [isAutomatedPreviewActive, setIsAutomatedPreviewActive] = useState(false)
   const [saveRevision, setSaveRevision] = useState(0)
   const externalChangeNoticeKeysRef = useRef(new Set<string>())
   const externalFileRefreshInFlightRef = useRef(false)
   const openedFileSnapshotsRef = useRef<WorkbenchOpenFileSnapshot[]>([])
+  const pendingFilePathRef = useRef<Nullable<string>>(null)
   const timers = useTimerScope('useWorkbenchEditorController')
   const { abandonInFlightRequests, completeIfActive, isActive, start } = useMonotonicAsyncRequest()
   const selectedFilePathRef = useLatest(selectedFilePath)
@@ -90,7 +90,7 @@ export function useWorkbenchEditorController({
     () => [...openTabsByPath.values()].some((tab) => tab.content !== tab.file.content),
     [openTabsByPath]
   )
-  const canEditSelectedFile = !!selectedFile && !selectedFile.truncated && !isLoadingFile
+  const canEditSelectedFile = !!selectedFile && !selectedFile.truncated
   const openTabs = useMemo(() => [...openTabsByPath.values()], [openTabsByPath])
   const openedFileSnapshots = useMemo(() => {
     const snapshots = reuseWorkbenchOpenFileSnapshots(openedFileSnapshotsRef.current, openTabs)
@@ -225,7 +225,7 @@ export function useWorkbenchEditorController({
     setSelectedFile(null)
     setEditorContent('')
     setOpenTabsByPath(new Map())
-    setIsLoadingFile(false)
+    pendingFilePathRef.current = null
   })
 
   const revertSelectedFile = useMemoizedFn((): void => {
@@ -235,58 +235,68 @@ export function useWorkbenchEditorController({
     rememberOpenFile(selectedFile, selectedFile.content)
   })
 
-  const selectFile = useMemoizedFn(async (
-    path: string,
-    options: WorkbenchFileOpenOptions = {}
-  ): Promise<void> => {
-    if (!activeProject) return
+  const selectFile = useMemoizedFn(
+    async (path: string, options: WorkbenchFileOpenOptions = {}): Promise<void> => {
+      if (!activeProject) return
 
-    if (path === selectedFilePath) return
+      if (path === selectedFilePath) {
+        if (pendingFilePathRef.current) {
+          abandonInFlightRequests()
+          pendingFilePathRef.current = null
+        }
+        return
+      }
+      if (path === pendingFilePathRef.current) return
 
-    const existingTab = openTabsByPath.get(path)
-    if (existingTab) {
-      onSelectEntryPathLatest.current(path)
-      setSelectedFilePath(path)
-      setSelectedFile(existingTab.file)
-      setEditorContent(existingTab.content)
-      return
-    }
+      const existingTab = openTabsByPath.get(path)
+      if (existingTab) {
+        abandonInFlightRequests()
+        pendingFilePathRef.current = null
+        onSelectEntryPathLatest.current(path)
+        setSelectedFilePath(path)
+        setSelectedFile(existingTab.file)
+        setEditorContent(existingTab.content)
+        return
+      }
 
-    const owningProjectId = activeProject.id
-    const generation = start()
-    onSelectEntryPathLatest.current(path)
-    setSelectedFilePath(path)
-    setIsLoadingFile(true)
+      const owningProjectId = activeProject.id
+      const generation = start()
+      pendingFilePathRef.current = path
 
-    try {
-      const result = Result.unwrap(
-        await rendererIpc.workbench.readWorkbenchFile({
-          projectRoot: activeProject.rootPath,
-          path,
-          maxChars: 300_000,
-        })
-      )
-      if (!isActive(generation) || activeProjectRef.current?.id !== owningProjectId) return
+      try {
+        const result = Result.unwrap(
+          await rendererIpc.workbench.readWorkbenchFile({
+            projectRoot: activeProject.rootPath,
+            path,
+            maxChars: 300_000,
+          })
+        )
+        if (!isActive(generation) || activeProjectRef.current?.id !== owningProjectId) return
 
-      setSelectedFile(result)
-      setEditorContent(result.content)
-      rememberOpenFile(result, result.content)
-    } catch (error) {
-      const appError = AppError.from(error)
-      if (!isActive(generation) || activeProjectRef.current?.id !== owningProjectId) return
+        // JetBrains 式提交：读取完成前保留当前编辑器；就绪后同一批次提交树选中、
+        // 选项卡和正文，避免半成品 tab 与“正在读取文件”占位来回闪烁。
+        onSelectEntryPathLatest.current(path)
+        setSelectedFilePath(path)
+        setSelectedFile(result)
+        setEditorContent(result.content)
+        rememberOpenFile(result, result.content)
+      } catch (error) {
+        const appError = AppError.from(error)
+        if (!isActive(generation) || activeProjectRef.current?.id !== owningProjectId) return
 
-      setSelectedFile(null)
-      setEditorContent('')
-      if (!options.quiet) {
-        messageLatest.current.error({
-          title: tLatest.current('workbench.readFileFailed'),
-          description: appError.message,
+        if (!options.quiet) {
+          messageLatest.current.error({
+            title: tLatest.current('workbench.readFileFailed'),
+            description: appError.message,
+          })
+        }
+      } finally {
+        completeIfActive(generation, () => {
+          if (pendingFilePathRef.current === path) pendingFilePathRef.current = null
         })
       }
-    } finally {
-      completeIfActive(generation, () => setIsLoadingFile(false))
     }
-  })
+  )
 
   const preloadOpenTab = useMemoizedFn(async (path: string): Promise<boolean> => {
     if (!activeProject || openTabsByPath.has(path)) return true
@@ -404,7 +414,7 @@ export function useWorkbenchEditorController({
 
     if (!selectedFilePath || !isSameOrChildPath(selectedFilePath, path)) return
 
-    const nextSelectedTab = (toNullable(remainingTabs[0]))
+    const nextSelectedTab = toNullable(remainingTabs[0])
     if (!nextSelectedTab) {
       setSelectedFilePath(null)
       setSelectedFile(null)
@@ -438,7 +448,9 @@ export function useWorkbenchEditorController({
 
     if (path !== selectedFilePath) return
 
-    const nextSelectedTab = toNullable(remainingTabs[Math.max(0, closingIndex - 1)] ?? remainingTabs[0])
+    const nextSelectedTab = toNullable(
+      remainingTabs[Math.max(0, closingIndex - 1)] ?? remainingTabs[0]
+    )
     if (!nextSelectedTab) {
       setSelectedFilePath(null)
       setSelectedFile(null)
@@ -472,7 +484,7 @@ export function useWorkbenchEditorController({
 
     if (selectedFilePath && dirtyTabs.some((tab) => tab.path === selectedFilePath)) return
 
-    const nextSelectedTab = (toNullable(dirtyTabs[0]))
+    const nextSelectedTab = toNullable(dirtyTabs[0])
     if (!nextSelectedTab) {
       setSelectedFilePath(null)
       setSelectedFile(null)
@@ -719,7 +731,10 @@ export function useWorkbenchEditorController({
     [runRefreshOpenFilesFromDisk, timers]
   )
 
-  useEffect(() => () => scheduleRefreshOpenFilesFromDisk.dispose(), [scheduleRefreshOpenFilesFromDisk])
+  useEffect(
+    () => () => scheduleRefreshOpenFilesFromDisk.dispose(),
+    [scheduleRefreshOpenFilesFromDisk]
+  )
 
   const reloadOpenFileFromDisk = useMemoizedFn(async (path: string): Promise<void> => {
     const project = activeProjectRef.current
@@ -840,10 +855,8 @@ export function useWorkbenchEditorController({
     enabled: !!activeProject,
     refreshInFlightRef: externalFileRefreshInFlightRef,
     onChanged: (event) => {
-      if (
-        document.visibilityState === 'hidden' ||
-        !shouldRefreshOpenFilesForWorkspaceEvent(event)
-      ) return
+      if (document.visibilityState === 'hidden' || !shouldRefreshOpenFilesForWorkspaceEvent(event))
+        return
 
       if (getWorkbenchEditorFilesChangedRefreshDelayMs(event) <= 0) {
         scheduleRefreshOpenFilesFromDisk.cancel()
@@ -860,12 +873,8 @@ export function useWorkbenchEditorController({
       tab: WorkbenchOpenEditorTab,
       options: WorkbenchSaveEditorTabOptions = {}
     ): Promise<void> => {
-      if (
-        !activeProject ||
-        tab.file.truncated ||
-        tab.content === tab.file.content ||
-        isSavingFile
-      ) return
+      if (!activeProject || tab.file.truncated || tab.content === tab.file.content || isSavingFile)
+        return
       if (options.silent && silentSaveInFlightPathsRef.current.has(tab.path)) return
 
       const latestTab = openTabsByPathLatest.current.get(tab.path)
@@ -1015,7 +1024,6 @@ export function useWorkbenchEditorController({
     canEditSelectedFile,
     openTabs,
     openedFileSnapshots,
-    isLoadingFile,
     isSavingFile,
     saveRevision,
     setEditorContent: updateEditorContent,

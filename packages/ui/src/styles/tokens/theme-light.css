@@ -21,8 +21,8 @@
   --card-foreground: oklch(0.18 0 0);
   --popover: #ffffff;
   --popover-foreground: oklch(0.18 0 0);
-  --primary: #111111;
-  --primary-rgb: 17, 17, 17;
+  --primary: #333366;
+  --primary-rgb: 51, 51, 102;
   --primary-foreground: #ffffff;
   --secondary: rgba(17, 17, 17, 0.04);
   --secondary-foreground: oklch(0.24 0 0);

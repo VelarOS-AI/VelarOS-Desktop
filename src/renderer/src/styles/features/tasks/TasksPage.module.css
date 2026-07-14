@@ -468,7 +468,7 @@
 }
 
 .scheduledTaskSchedulePopover {
-  @apply w-[min(92vw,36rem)] p-3;
+  @apply max-h-none w-[min(92vw,36rem)] overflow-visible p-3;
 }
 
 .scheduledTaskToolbarMenu {

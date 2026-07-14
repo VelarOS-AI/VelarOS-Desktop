@@ -22,6 +22,7 @@ import { TimerScope } from '@velaros/core/utils/TimerScope'
 import { modelAdapterRegistry, providerScriptRegistry } from '@velaros/model-runtime'
 
 interface ModelServiceOptions {
+  websiteOrigin: string
   providerValidationTimeoutMs?: number
 }
 
@@ -49,8 +50,10 @@ function optionalHeader(name: string, value: LooseOptional<string>): HeaderEntry
 class ModelService {
   private readonly log = Log.tag('ModelService')
   private readonly providerValidationTimeoutMs: number
+  private readonly websiteOrigin: string
 
-  constructor(options: ModelServiceOptions = {}) {
+  constructor(options: ModelServiceOptions) {
+    this.websiteOrigin = new URL(options.websiteOrigin).origin
     this.providerValidationTimeoutMs = Math.max(
       1,
       options.providerValidationTimeoutMs ?? DefaultProviderValidationTimeoutMs
@@ -274,7 +277,9 @@ class ModelService {
   ): ProviderModelCatalogEntry[] {
     if (purpose !== 'embedding') return models
 
-    const embeddingModelIds = new Set(filterEmbeddingModelCandidates(models.map((model) => model.id)))
+    const embeddingModelIds = new Set(
+      filterEmbeddingModelCandidates(models.map((model) => model.id))
+    )
     return models.filter((model) => embeddingModelIds.has(model.id))
   }
 
@@ -419,7 +424,7 @@ class ModelService {
               optionalWhenLazy(!request.apiKey.isBlank, () => `Bearer ${request.apiKey}`)
             ),
             ['Content-Type', 'application/json'],
-            ['HTTP-Referer', 'https://velaros.app'],
+            ['HTTP-Referer', this.websiteOrigin],
             ['X-Title', 'VelarOS Desktop'],
           ],
         }

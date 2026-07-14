@@ -1,6 +1,7 @@
 import React, { memo } from 'react'
-import { cva,type VariantProps } from 'class-variance-authority'
+import { cva, type VariantProps } from 'class-variance-authority'
 
+import { useUiLocalization } from '../../i18n/UiLocalizationProvider'
 import { cn } from '../../lib/cn'
 const progressVariants = cva('', {
   variants: {
@@ -22,7 +23,8 @@ const progressVariants = cva('', {
   },
 })
 
-export interface ProgressProps extends React.ComponentProps<'div'>, VariantProps<typeof progressVariants> {
+export interface ProgressProps
+  extends React.ComponentProps<'div'>, VariantProps<typeof progressVariants> {
   /** 0–100 when not `indeterminate` */
   value?: number
   indeterminate?: boolean
@@ -39,6 +41,7 @@ export const Progress = memo(
   }: ProgressProps): React.ReactElement => {
     const pct = Math.min(100, Math.max(0, value))
     const resolvedTone = tone ?? 'primary'
+    const localization = useUiLocalization()
 
     return (
       <div
@@ -47,7 +50,9 @@ export const Progress = memo(
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={optionalWhen(!indeterminate, pct)}
-        aria-label={indeterminate ? 'Loading' : `${Math.round(pct)} percent`}
+        aria-label={
+          indeterminate ? localization.loading : localization.progressPercent(Math.round(pct))
+        }
         className={cn(progressVariants({ size, tone: resolvedTone }), className)}
         {...props}
       >

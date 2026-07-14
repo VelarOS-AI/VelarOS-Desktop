@@ -333,6 +333,7 @@ function ComposerModelRunSelectorImpl({
                     key={option.value}
                     menu={menu}
                     selected={selected}
+                    disabled={option.disabled}
                     title={option.description || option.label}
                     onClick={() => {
                       modelSelector.onChange(activeProviderOption.value, option.value)

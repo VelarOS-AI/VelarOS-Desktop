@@ -44,7 +44,7 @@ const toolSpaceMap = defineVelaTool<z.input<typeof toolSpaceQueryMethodSchema>>(
   ],
   notes: [
     '这是首选查询入口：先看结构化状态清单、依赖关系和一类激活路径，再决定是否 tool_replace。',
-    '只列出当前工作区（项目/浏览器/系统）的工具——三套工作区互相隔离，其他工作区的工具不会在这里出现，也无法 tool_replace 换入。Workbench 中若 workbench_switch_workspace 可见，就用它切换当前唯一身份且不要派子 Agent；其他 surface 仍用 dispatch_agent 或由用户手动切换。',
+    '只列出当前工作区（项目/浏览器/系统）的工具——三套工作区互相隔离，其他工作区的工具不会在这里出现，也无法 tool_replace 换入。只有 Project 身份可用 dispatch_agent 跨项目派发；Workbench 用 workbench_switch_workspace 切换身份，System/Browser 暂不派子 Agent。',
   ],
   schema: toolSpaceQueryMethodSchema,
   permissions: [],
@@ -96,7 +96,7 @@ const toolSpaceReplace = defineVelaTool<z.input<typeof toolSpaceReplaceMethodSch
   forbidden: ['不要用它执行目标工具；replace 后下一轮再调用真实工具。'],
   protocol: [
     'pageIn 可传 tool:* 或 capability:*；capability:* 表示一类激活。',
-    'capability:workspace 或 workspace 工具需要 active workspace root；没有 root 时会返回 requiresUserActionDetails 并建议 workspace_roots、workspace_add_root（登记后派子 agent 进入）。',
+    'capability:workspace 或 workspace 工具需要 active workspace root；没有 root 时会返回 requiresUserActionDetails 并建议 workspace_roots、workspace_add_root。登记后只有 Project 身份可派子 Agent 进入。',
     'requiresUserActionDetails / requiresApprovalDetails 会说明阻塞原因和下一步。',
   ],
   usage: ['传 pageIn/pageOut 和 reason。'],

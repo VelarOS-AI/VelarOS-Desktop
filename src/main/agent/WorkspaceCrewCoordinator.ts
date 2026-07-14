@@ -15,6 +15,7 @@ import {
 import { AppError } from '@velaros/core/error'
 import type {
   BrowserPagePreviewFrame,
+  BrowserPagePreviewStreamEvent,
   BrowserSiteContext,
   ChatWorkspaceCrewDebugSnapshotChangedEvent,
   ToolCategoryId,
@@ -236,6 +237,54 @@ class WorkspaceCrewCoordinator {
     }
 
     return capturePreviewFrame(instance.laneSourceSessionId, browserContext, options)
+  }
+
+  /** 校验 lane 所有权后，直接订阅后台浏览器的 CDP screencast 帧。 */
+  public async startBrowserPreviewStream(
+    parentCrewSessionId: string,
+    instanceId: string,
+    options: { maxWidth?: number; quality?: number },
+    onEvent: (event: BrowserPagePreviewStreamEvent) => void
+  ): Promise<() => Promise<void>> {
+    const runtime = this.crewRuntimes.get(parentCrewSessionId)
+    const instance = runtime?.registry.getInstance(instanceId)
+    if (
+      !instance ||
+      instance.parentCrewSessionId !== parentCrewSessionId ||
+      instance.spaceKind !== WorkspaceSpaceKind.Browser
+    ) {
+      throw new AppError('NOT_FOUND', '浏览器工作区子 Agent 不可用。')
+    }
+
+    const browserContext = this.options.workspaceRootService.getBrowserSiteContext(
+      instance.laneSourceSessionId
+    )
+    if (!browserContext) {
+      throw new AppError('NOT_FOUND', '浏览器工作区子 Agent 尚未进入站点。')
+    }
+
+    const startPreviewFrameStream = this.options.browserRuntime.startPreviewFrameStream?.bind(
+      this.options.browserRuntime
+    )
+    const stopPreviewFrameStream = this.options.browserRuntime.stopPreviewFrameStream?.bind(
+      this.options.browserRuntime
+    )
+    if (!startPreviewFrameStream || !stopPreviewFrameStream) {
+      throw new AppError('INTERNAL', '浏览器运行时不支持实时画中画。')
+    }
+
+    await startPreviewFrameStream(
+      instance.laneSourceSessionId,
+      browserContext,
+      options,
+      onEvent
+    )
+    let stopped = false
+    return async () => {
+      if (stopped) return
+      stopped = true
+      await stopPreviewFrameStream(instance.laneSourceSessionId)
+    }
   }
 
   /**

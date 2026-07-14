@@ -1,8 +1,10 @@
 import type {
+  CloudAccountPageTarget,
   CloudModelBillingQuery,
   CloudModelBillingSummary,
   CloudSupportChatRequest,
   CloudSupportChatResponse,
+  CloudWebsitePageTarget,
   ModelPricingCatalog,
 } from '@velaros/core/types'
 
@@ -91,6 +93,7 @@ export interface ManagedModelConfig {
   readonly models: ReadonlyArray<{
     readonly id: string
     readonly label: string
+    readonly enabled: boolean
     readonly task:
       | 'auto'
       | 'chat'
@@ -163,6 +166,8 @@ export interface CloudAccountBridge {
   signOut(): Promise<void>
   submitFeedback(input: FeedbackSubmission): Promise<{ readonly id: string }>
   askSupport(input: CloudSupportChatRequest): Promise<CloudSupportChatResponse>
+  openWebsitePage(target: CloudWebsitePageTarget): Promise<void>
+  openAccountPage(target: CloudAccountPageTarget): Promise<void>
 }
 
 export const CloudAccountPreviewQueryKey = 'accountPreview'
@@ -200,8 +205,8 @@ export const CloudAccountPreviewSnapshot: CloudAccountSnapshot = {
     totalRemainingMicros: 28_020_000,
   },
   links: {
-    manageSubscription: 'https://velaros.app/account/subscription',
-    topUpApiBalance: 'https://velaros.app/account/api-balance',
+    manageSubscription: 'https://example.invalid/account/subscription',
+    topUpApiBalance: 'https://example.invalid/account/api-balance',
   },
   managedModel: {
     enabled: true,
@@ -211,7 +216,7 @@ export const CloudAccountPreviewSnapshot: CloudAccountSnapshot = {
     protocol: 'openai-chat-completions',
     endpointPath: '/v1/model',
     defaultModel: 'velar/auto',
-    models: [{ id: 'velar/auto', label: 'Velar Auto', task: 'auto' }],
+    models: [{ id: 'velar/auto', label: 'Velar Auto', task: 'auto', enabled: true }],
   },
   updatedAt: '2026-07-11T08:00:00.000Z',
 }
@@ -219,7 +224,7 @@ export const CloudAccountPreviewSnapshot: CloudAccountSnapshot = {
 export const CloudAccountPreviewBenefits: AccountBenefitsSnapshot = {
   referral: {
     code: 'VELAR2026',
-    inviteUrl: 'https://velaros.cn/register?ref=VELAR2026',
+    inviteUrl: 'https://example.invalid/register?ref=VELAR2026',
     registeredCount: 3,
     purchasedCount: 1,
     rewardedDays: 35,
@@ -237,23 +242,4 @@ export function formatAccountDate(locale: string, value: string): string {
     month: 'short',
     day: 'numeric',
   }).format(new Date(value))
-}
-
-export function isTrustedVelarOSAccountUrl(value: string): boolean {
-  if (!URL.canParse(value)) return false
-  const url = new URL(value)
-  return (
-    url.protocol === 'https:' &&
-    (url.hostname === 'velaros.app' ||
-      url.hostname.endsWith('.velaros.app') ||
-      url.hostname === 'velaros.cn' ||
-      url.hostname.endsWith('.velaros.cn') ||
-      url.hostname === 'velaros.ai' ||
-      url.hostname.endsWith('.velaros.ai'))
-  )
-}
-
-export function openVelarOSAccountUrl(value: string): void {
-  if (!isTrustedVelarOSAccountUrl(value)) return
-  window.open(value, '_blank', 'noopener,noreferrer')
 }

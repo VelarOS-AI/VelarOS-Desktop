@@ -96,7 +96,7 @@ const workbenchSwitchWorkspace = defineVelaTool<{
   ],
   forbidden: [
     '不要把多个空间的工具混在同一身份里；切换后只使用新空间工具。',
-    '不要用它派发子 Agent；Workbench 不提供子 Agent 派发。',
+    '不要在 System 或 Browser 身份派发子 Agent；需要跨项目时先切回 Project。',
   ],
   protocol: [
     '每次 Workbench 执行默认从 project 开始；space=system/project 不需要额外参数。',
@@ -112,6 +112,7 @@ const workbenchSwitchWorkspace = defineVelaTool<{
   notes: [
     '浏览器页面会连接到 Workbench 编辑区的正式受控浏览器标签。',
     '切换不会改写 Workbench 项目会话的持久绑定。',
+    'dispatch_agent 只在 Project 身份可见，可把任务发往其他已登记项目。',
   ],
   schema: z.object({
     space: workspaceSpaceSchema.describe('目标工作区身份。'),

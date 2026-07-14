@@ -25,7 +25,11 @@ type OpenProjectHandler = (
 ) => Promise<void>
 
 interface WorkbenchProjectWorkspaceBindingApi {
-  addWorkspaceRoot: (sessionId: string, path: string) => Promise<Result<SystemOverview>>
+  addWorkspaceRoot: (
+    sessionId: string,
+    path: string,
+    options?: { activate?: boolean }
+  ) => Promise<Result<SystemOverview>>
   setActiveWorkspaceRoot: (sessionId: string, path: string) => Promise<Result<SystemOverview>>
 }
 
@@ -54,10 +58,19 @@ function readInitialWorkbenchProjects(
 
 export async function bindWorkbenchProjectWorkspace(
   project: WorkbenchProject,
+  relatedProjects: readonly WorkbenchProject[] = [project],
   api: WorkbenchProjectWorkspaceBindingApi = rendererIpc.workspace
 ): Promise<SystemOverview> {
   const sessionId = getWorkbenchSessionId(project.id)
-  Result.unwrap(await api.addWorkspaceRoot(sessionId, project.rootPath))
+  const registeredProjects = normalizeWorkbenchProjectList([project, ...relatedProjects])
+
+  // 每个 Workbench 会话都登记项目列表中的其他根，但只把当前项目设为 active。
+  // 这样 dispatch_agent 可以为其他 project 建独立 lane，又不会把编辑器绑定切走。
+  for (const registeredProject of registeredProjects) {
+    Result.unwrap(
+      await api.addWorkspaceRoot(sessionId, registeredProject.rootPath, { activate: false })
+    )
+  }
   const overview = Result.unwrap(await api.setActiveWorkspaceRoot(sessionId, project.rootPath))
   persistSessionWorkspaceOverview(sessionId, overview)
   return overview
@@ -111,8 +124,11 @@ export function useWorkbenchProjectController(
     )
   }
 
-  async function bindProjectWorkspace(project: WorkbenchProject): Promise<void> {
-    await bindWorkbenchProjectWorkspace(project)
+  async function bindProjectWorkspace(
+    project: WorkbenchProject,
+    relatedProjects: readonly WorkbenchProject[] = projectsRef.current
+  ): Promise<void> {
+    await bindWorkbenchProjectWorkspace(project, relatedProjects)
     setWorkspaceBindingVersion((version) => version + 1)
   }
 

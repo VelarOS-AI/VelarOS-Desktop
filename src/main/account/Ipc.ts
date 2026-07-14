@@ -30,5 +30,11 @@ export class CloudAccountIpc extends IpcEndpoint {
     this.handleResult(IpcChannel.Account_AskSupport, (_event, input) =>
       this.service.askSupport(input)
     )
+    this.handleResult(IpcChannel.Account_OpenWebsitePage, (_event, target) =>
+      this.service.openWebsitePage(target)
+    )
+    this.handleResult(IpcChannel.Account_OpenAccountPage, (_event, target) =>
+      this.service.openAccountPage(target)
+    )
   }
 }

@@ -9,14 +9,12 @@ import { Title } from '@velaros/ui/primitives/display/Title'
 
 import { WorkbenchLightFilePanel } from '@/features/workbench/components/editor/WorkbenchLightFilePanel'
 import type { LightEditorPageModel } from '@/features/workbench/hooks/useLightEditorPageModel'
-import { fileNameFromPath } from '@/features/workbench/models/lightEditorModel'
 
 import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
 
 export function LightEditorPagePresentation({
   tabs,
   activeTab,
-  loadingPaths,
   t,
   setActiveTabId,
   closeTab,
@@ -41,11 +39,7 @@ export function LightEditorPagePresentation({
         {tabs.map((tab) => {
           const active = tab.id === activeTab?.id
           return (
-            <div
-              key={tab.id}
-              className={styles.lightWindowTab}
-              data-active={active}
-            >
+            <div key={tab.id} className={styles.lightWindowTab} data-active={active}>
               <Button
                 variant="ghost"
                 size="block"
@@ -70,14 +64,6 @@ export function LightEditorPagePresentation({
             </div>
           )
         })}
-        {[...loadingPaths].map((path) => (
-          <div key={path} className={styles.lightWindowTab} data-active="true">
-            <div className={styles.lightWindowTabMain}>
-              <FileTypeIcon fileName={path} size={13} />
-              <Text truncate>{fileNameFromPath(path)}</Text>
-            </div>
-          </div>
-        ))}
       </div>
       {activeTab ? (
         <WorkbenchLightFilePanel

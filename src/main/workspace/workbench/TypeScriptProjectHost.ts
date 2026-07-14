@@ -1,10 +1,13 @@
+import { createHash } from 'node:crypto'
 import { type Dirent, existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
-import { dirname, resolve } from 'node:path'
+import { basename, dirname, isAbsolute, relative, resolve, sep } from 'node:path'
 
 import * as ts from 'typescript'
 
 const TypeScriptExtensions = new Set(['.ts', '.tsx', '.js', '.jsx', '.cts', '.mts', '.cjs', '.mjs'])
+const JavaScriptExtensions = new Set(['.js', '.jsx', '.cjs', '.mjs'])
 const MaxTypeScriptProjectFiles = 2000
+const MaxPackageTypeEntries = 256
 const SkippedDirectoryNames = new Set([
   '.data',
   '.git',
@@ -19,19 +22,26 @@ const SkippedDirectoryNames = new Set([
 
 export interface TypeScriptProjectConfig {
   projectRoot: string
+  projectDirectory: string
   configPath: Nullable<string>
   compilerOptions: ts.CompilerOptions
   fileNames: string[]
+  projectReferences?: readonly ts.ProjectReference[]
+  packageJsonPaths: string[]
+  fingerprint: string
 }
 
 interface TypeScriptProjectCacheEntry {
+  cacheKey: string
   config: TypeScriptProjectConfig
   diskFiles: Map<string, string>
 }
 
 interface PooledTypeScriptProject {
   projectRoot: string
+  projectDirectory: string
   compilerOptions: ts.CompilerOptions
+  projectReferences?: readonly ts.ProjectReference[]
   diskFiles: Map<string, string>
   liveFiles: Map<string, string>
   fileVersions: Map<string, number>
@@ -56,17 +66,82 @@ function safeReadFile(path: string): Nullable<string> {
   }
 }
 
+function isPathInside(parentPath: string, childPath: string): boolean {
+  const childRelativePath = relative(parentPath, childPath)
+  return (
+    childRelativePath === '' ||
+    (childRelativePath !== '..' &&
+      !childRelativePath.startsWith(`..${sep}`) &&
+      !isAbsolute(childRelativePath))
+  )
+}
+
+function findNearestPackageJsonPath(
+  projectRoot: string,
+  requestAbsolutePath: string
+): Nullable<string> {
+  let directory = dirname(requestAbsolutePath)
+
+  while (isPathInside(projectRoot, directory)) {
+    const packageJsonPath = resolve(directory, 'package.json')
+    if (existsSync(packageJsonPath)) return packageJsonPath
+
+    if (directory === projectRoot) break
+    const parent = dirname(directory)
+    if (parent === directory) break
+    directory = parent
+  }
+
+  return null
+}
+
+function collectPackageJsonPaths(projectRoot: string, requestAbsolutePath: string): string[] {
+  const packageJsonPaths: string[] = []
+  const nearestPackageJsonPath = findNearestPackageJsonPath(projectRoot, requestAbsolutePath)
+  const rootPackageJsonPath = resolve(projectRoot, 'package.json')
+
+  if (nearestPackageJsonPath) packageJsonPaths.push(nearestPackageJsonPath)
+  if (existsSync(rootPackageJsonPath) && !packageJsonPaths.includes(rootPackageJsonPath)) {
+    packageJsonPaths.push(rootPackageJsonPath)
+  }
+
+  return packageJsonPaths
+}
+
+function readPackageModuleType(
+  packageJsonPath: string | undefined
+): Nullable<'module' | 'commonjs'> {
+  if (!packageJsonPath) return null
+  const content = safeReadFile(packageJsonPath)
+  if (!content) return null
+
+  try {
+    const packageJson = JSON.parse(content) as { type?: unknown }
+    return packageJson.type === 'module' ? 'module' : 'commonjs'
+  } catch {
+    return null
+  }
+}
+
 function findTypeScriptConfigPath(
   projectRoot: string,
   requestAbsolutePath: string
 ): Nullable<string> {
-  const configNames = ['tsconfig.json', 'jsconfig.json'] as const
+  const isJavaScript = JavaScriptExtensions.has(extensionWithDot(requestAbsolutePath))
+  const configNames = isJavaScript
+    ? (['jsconfig.json', 'tsconfig.json'] as const)
+    : (['tsconfig.json', 'jsconfig.json'] as const)
   let directory = dirname(requestAbsolutePath)
+  let nearestConfigPath: Nullable<string> = null
 
-  while (directory.startsWith(projectRoot)) {
+  while (isPathInside(projectRoot, directory)) {
     for (const configName of configNames) {
       const configPath = resolve(directory, configName)
-      if (existsSync(configPath)) return configPath
+      if (!existsSync(configPath)) continue
+
+      nearestConfigPath ??= configPath
+      const owningConfigPath = findOwningReferencedConfigPath(configPath, requestAbsolutePath)
+      if (owningConfigPath) return owningConfigPath
     }
 
     if (directory === projectRoot) break
@@ -75,12 +150,9 @@ function findTypeScriptConfigPath(
     directory = parent
   }
 
-  for (const configName of configNames) {
-    const configPath = resolve(projectRoot, configName)
-    if (existsSync(configPath)) return configPath
-  }
-
-  return null
+  // 新建且尚未写入 config include 的文件仍应继承最近配置；已存在并被某个配置拥有的文件
+  // 会在上面的包含关系检查中优先命中，避免同时存在 tsconfig/jsconfig 时选错项目。
+  return nearestConfigPath
 }
 
 function parseTypeScriptConfigFile(configPath: string): Nullable<ts.ParsedCommandLine> {
@@ -126,52 +198,88 @@ function parseTypeScriptProjectConfig(
 ): TypeScriptProjectConfig {
   const discoveredConfigPath = findTypeScriptConfigPath(projectRoot, requestAbsolutePath)
   const configPath = discoveredConfigPath
-    ? (findOwningReferencedConfigPath(discoveredConfigPath, requestAbsolutePath) ??
-      discoveredConfigPath)
-    : null
+  const packageJsonPaths = collectPackageJsonPaths(projectRoot, requestAbsolutePath)
+  const packageModuleType = readPackageModuleType(packageJsonPaths[0])
+  const requestExtension = extensionWithDot(requestAbsolutePath)
+  const isExplicitCommonJs = requestExtension === '.cjs' || requestExtension === '.cts'
+  const projectDirectory = configPath
+    ? dirname(configPath)
+    : packageJsonPaths[0]
+      ? dirname(packageJsonPaths[0])
+      : projectRoot
   const fallbackOptions: ts.CompilerOptions = {
     allowJs: true,
+    allowImportingTsExtensions: true,
     allowSyntheticDefaultImports: true,
     checkJs: false,
     esModuleInterop: true,
     jsx: ts.JsxEmit.ReactJSX,
-    module: ts.ModuleKind.ESNext,
-    moduleResolution: ts.ModuleResolutionKind.Bundler,
+    module: isExplicitCommonJs ? ts.ModuleKind.Node16 : ts.ModuleKind.Preserve,
+    moduleDetection:
+      packageModuleType === 'module' ? ts.ModuleDetectionKind.Force : ts.ModuleDetectionKind.Auto,
+    moduleResolution: isExplicitCommonJs
+      ? ts.ModuleResolutionKind.Node16
+      : ts.ModuleResolutionKind.Bundler,
     noEmit: true,
+    resolveJsonModule: true,
     skipLibCheck: true,
     target: ts.ScriptTarget.ES2022,
   }
 
-  if (!configPath)
+  const createConfig = (
+    compilerOptions: ts.CompilerOptions,
+    fileNames: string[],
+    projectReferences?: readonly ts.ProjectReference[]
+  ): TypeScriptProjectConfig => {
+    const fingerprint = createHash('sha1')
+      .update(configPath ?? 'inferred')
+      .update(projectDirectory)
+      .update(JSON.stringify(compilerOptions))
+      .update(fileNames.join('\0'))
+    for (const packageJsonPath of packageJsonPaths) {
+      const stats = (() => {
+        try {
+          return statSync(packageJsonPath)
+        } catch {
+          return null
+        }
+      })()
+      fingerprint.update(packageJsonPath)
+      fingerprint.update(stats ? `${stats.size}:${stats.mtimeMs}` : 'missing')
+    }
+
     return {
       projectRoot,
-      configPath: null,
-      compilerOptions: fallbackOptions,
-      fileNames: [],
+      projectDirectory,
+      configPath,
+      compilerOptions,
+      fileNames,
+      projectReferences,
+      packageJsonPaths,
+      fingerprint: fingerprint.digest('hex'),
     }
+  }
+
+  if (!configPath) return createConfig(fallbackOptions, [])
 
   const parsed = parseTypeScriptConfigFile(configPath)
-  if (!parsed)
-    return {
-      projectRoot,
-      configPath,
-      compilerOptions: fallbackOptions,
-      fileNames: [],
-    }
+  if (!parsed) return createConfig(fallbackOptions, [])
 
-  return {
-    projectRoot,
-    configPath,
-    compilerOptions: {
+  return createConfig(
+    {
       ...parsed.options,
+      allowJs: JavaScriptExtensions.has(extensionWithDot(requestAbsolutePath))
+        ? true
+        : parsed.options.allowJs,
       noEmit: true,
       skipLibCheck: parsed.options.skipLibCheck ?? true,
     },
-    fileNames: parsed.fileNames,
-  }
+    parsed.fileNames,
+    parsed.projectReferences
+  )
 }
 
-function collectTypeScriptFilesFromDisk(projectRoot: string): Map<string, string> {
+function collectTypeScriptFilesFromDisk(projectDirectory: string): Map<string, string> {
   const files = new Map<string, string>()
 
   const visit = (directory: string): void => {
@@ -206,8 +314,62 @@ function collectTypeScriptFilesFromDisk(projectRoot: string): Map<string, string
     }
   }
 
-  visit(projectRoot)
+  visit(projectDirectory)
   return files
+}
+
+function readPackageDependencyNames(packageJsonPaths: readonly string[]): string[] {
+  const dependencyNames = new Set<string>()
+
+  for (const packageJsonPath of packageJsonPaths) {
+    const content = safeReadFile(packageJsonPath)
+    if (!content) continue
+
+    try {
+      const packageJson = JSON.parse(content) as Record<string, unknown>
+      for (const field of [
+        'dependencies',
+        'devDependencies',
+        'peerDependencies',
+        'optionalDependencies',
+      ]) {
+        const dependencies = packageJson[field]
+        if (!dependencies || typeof dependencies !== 'object' || Array.isArray(dependencies))
+          continue
+        for (const dependencyName of Object.keys(dependencies)) dependencyNames.add(dependencyName)
+      }
+    } catch {
+      // 无效 package.json 由编辑器诊断负责；语言服务退化为项目内符号，不中断请求。
+    }
+  }
+
+  return [...dependencyNames].slice(0, MaxPackageTypeEntries)
+}
+
+function collectPackageTypeEntryPaths(
+  config: TypeScriptProjectConfig,
+  requestAbsolutePath: string
+): string[] {
+  const entryPaths = new Set<string>()
+
+  for (const packageName of readPackageDependencyNames(config.packageJsonPaths)) {
+    const resolvedModule = ts.resolveModuleName(
+      packageName,
+      requestAbsolutePath,
+      config.compilerOptions,
+      ts.sys
+    ).resolvedModule
+    if (
+      !resolvedModule ||
+      !TypeScriptExtensions.has(extensionWithDot(resolvedModule.resolvedFileName))
+    ) {
+      continue
+    }
+
+    entryPaths.add(resolvedModule.resolvedFileName)
+  }
+
+  return [...entryPaths]
 }
 
 function collectTypeScriptFilesFromConfig(
@@ -235,6 +397,12 @@ function collectTypeScriptFilesFromConfig(
 
   addFile(requestAbsolutePath)
 
+  // Standalone LanguageService 没有 tsserver 的 auto-import provider；把依赖包的类型入口作为
+  // 项目根文件注入，React/Vue/Vite 等包导出的 API 才会进入自动导入候选。
+  for (const entryPath of collectPackageTypeEntryPaths(config, requestAbsolutePath)) {
+    addFile(entryPath)
+  }
+
   if (config.fileNames.length > 0) {
     for (const fileName of config.fileNames) {
       addFile(fileName)
@@ -242,7 +410,7 @@ function collectTypeScriptFilesFromConfig(
     return files
   }
 
-  for (const [path, content] of collectTypeScriptFilesFromDisk(config.projectRoot)) {
+  for (const [path, content] of collectTypeScriptFilesFromDisk(config.projectDirectory)) {
     if (files.size >= MaxTypeScriptProjectFiles) break
     if (seen.has(path)) continue
     seen.add(path)
@@ -252,8 +420,8 @@ function collectTypeScriptFilesFromConfig(
   return files
 }
 
-function getProjectCacheKey(projectRoot: string, configPath: Nullable<string>): string {
-  return `${projectRoot}\0${configPath ?? 'default'}`
+function getProjectCacheKey(config: TypeScriptProjectConfig): string {
+  return `${config.projectRoot}\0${config.configPath ?? `inferred:${config.projectDirectory}`}`
 }
 
 function getOrCreateProjectCache(
@@ -262,12 +430,16 @@ function getOrCreateProjectCache(
   priorityPaths: string[]
 ): TypeScriptProjectCacheEntry {
   const config = parseTypeScriptProjectConfig(projectRoot, requestAbsolutePath)
-  const cacheKey = getProjectCacheKey(projectRoot, config.configPath)
+  const cacheKey = getProjectCacheKey(config)
   const cached = projectCache.get(cacheKey)
-  if (cached) return cached
+  if (cached?.config.fingerprint === config.fingerprint) return cached
+
+  const pooledProject = pooledProjects.get(cacheKey)
+  pooledProject?.service.dispose()
+  pooledProjects.delete(cacheKey)
 
   const diskFiles = collectTypeScriptFilesFromConfig(config, requestAbsolutePath, priorityPaths)
-  const entry: TypeScriptProjectCacheEntry = { config, diskFiles }
+  const entry: TypeScriptProjectCacheEntry = { cacheKey, config, diskFiles }
   projectCache.set(cacheKey, entry)
   return entry
 }
@@ -291,21 +463,23 @@ function createLanguageServiceHost(project: PooledTypeScriptProject): ts.Languag
         project.liveFiles.get(fileName) ?? safeReadFile(fileName) ?? ts.sys.readFile(fileName)
       return content == null ? undefined : ts.ScriptSnapshot.fromString(content)
     },
-    getCurrentDirectory: () => project.projectRoot,
+    getCurrentDirectory: () => project.projectDirectory,
     getDefaultLibFileName: (options) => ts.getDefaultLibFilePath(options),
     fileExists: (fileName) => project.liveFiles.has(fileName) || ts.sys.fileExists(fileName),
     readFile: (fileName) => project.liveFiles.get(fileName) ?? ts.sys.readFile(fileName),
     readDirectory: ts.sys.readDirectory,
     directoryExists: ts.sys.directoryExists,
     getDirectories: ts.sys.getDirectories,
+    realpath: ts.sys.realpath,
     useCaseSensitiveFileNames: () => ts.sys.useCaseSensitiveFileNames,
     getNewLine: () => ts.sys.newLine,
-    getProjectReferences: () => undefined,
+    getProjectReferences: () => project.projectReferences,
   }
 }
 
 export function clearTypeScriptProjectCache(projectRoot?: string): void {
   if (!projectRoot) {
+    for (const project of pooledProjects.values()) project.service.dispose()
     projectCache.clear()
     pooledProjects.clear()
     return
@@ -319,7 +493,48 @@ export function clearTypeScriptProjectCache(projectRoot?: string): void {
 
   for (const key of pooledProjects.keys()) {
     if (key.startsWith(`${projectRoot}\0`)) {
+      pooledProjects.get(key)?.service.dispose()
       pooledProjects.delete(key)
+    }
+  }
+}
+
+export function synchronizeTypeScriptProjectFile(
+  projectRoot: string,
+  absolutePath: string,
+  content: Nullable<string>
+): void {
+  if (!isPathInside(projectRoot, absolutePath)) return
+
+  const fileName = basename(absolutePath)
+  const isProjectMetadata =
+    fileName === 'package.json' || /^[jt]sconfig(?:\..+)?\.json$/iu.test(fileName)
+  if (isProjectMetadata) {
+    clearTypeScriptProjectCache(projectRoot)
+    return
+  }
+
+  if (!TypeScriptExtensions.has(extensionWithDot(absolutePath))) return
+
+  for (const [key, cacheEntry] of projectCache) {
+    if (!key.startsWith(`${projectRoot}\0`)) continue
+    if (!isPathInside(cacheEntry.config.projectDirectory, absolutePath)) continue
+    if (content == null) cacheEntry.diskFiles.delete(absolutePath)
+    else cacheEntry.diskFiles.set(absolutePath, content)
+  }
+
+  for (const [key, project] of pooledProjects) {
+    if (!key.startsWith(`${projectRoot}\0`)) continue
+    if (!isPathInside(project.projectDirectory, absolutePath)) continue
+
+    project.overlayPaths.delete(absolutePath)
+    if (content == null) {
+      project.diskFiles.delete(absolutePath)
+      project.liveFiles.delete(absolutePath)
+      project.fileVersions.delete(absolutePath)
+    } else {
+      project.diskFiles.set(absolutePath, content)
+      setPooledFile(project, absolutePath, content)
     }
   }
 }
@@ -334,9 +549,10 @@ export function acquireTypeScriptLanguageService(
   service: ts.LanguageService
   files: Map<string, string>
   compilerOptions: ts.CompilerOptions
+  config: TypeScriptProjectConfig
 } {
   const cacheEntry = getOrCreateProjectCache(projectRoot, requestAbsolutePath, priorityPaths)
-  const poolKey = getProjectCacheKey(projectRoot, cacheEntry.config.configPath)
+  const poolKey = cacheEntry.cacheKey
 
   let project = pooledProjects.get(poolKey)
   if (!project) {
@@ -348,7 +564,9 @@ export function acquireTypeScriptLanguageService(
 
     const draft: PooledTypeScriptProject = {
       projectRoot,
+      projectDirectory: cacheEntry.config.projectDirectory,
       compilerOptions: cacheEntry.config.compilerOptions,
+      projectReferences: cacheEntry.config.projectReferences,
       diskFiles: cacheEntry.diskFiles,
       liveFiles,
       fileVersions,
@@ -389,6 +607,7 @@ export function acquireTypeScriptLanguageService(
     service: project.service,
     files: project.liveFiles,
     compilerOptions: project.compilerOptions,
+    config: cacheEntry.config,
   }
 }
 

@@ -1,0 +1,155 @@
+# 私有 Release 候选链路
+
+这条链路把 Desktop 主程序和资源插件作为两条独立产物线构建，并分别上传到专用的私有 GitHub 仓库。GitHub 中的产物是 `prerelease` 候选；只有 Cloud 管理后台把某个候选设为当前版本后，官网或应用内市场才会展示和下载它。
+
+## 一次性准备
+
+1. 新建并初始化一个 **Private** 仓库，例如 `Error-Zhang/VelarOS-Releases`。仓库需要有默认分支；不要把安装包、插件或 token 提交到源码仓库，也不要用 Git LFS 存这些文件。
+2. 在 `VelarOS-Desktop` 仓库的 Actions variables 中配置：
+   - `VELAROS_RELEASE_REPOSITORY=Error-Zhang/VelarOS-Releases`
+   - `VELAROS_RELEASE_CATALOG_URL`：可选。Cloud 提供机器 ingest 接口后再填写完整 HTTPS URL；当前可以留空并在后台导入 JSON。
+   - `VELAROS_RELEASE_ATTESTATION_KEY_ID`：可选的 Ed25519 发布密钥 id，例如 `release-2026-01`；与私钥 secret 同时配置。
+3. 在 GitHub 仓库设置中创建 `release-candidates` Environment。当前私有 GitHub Free 方案只把它作为部署记录和发布 secret 的隔离边界，不依赖 required reviewer；真实上传由 `confirm_upload` 和 Cloud 后台启用两层门禁控制。
+4. 在 `release-candidates` Environment 的 Actions secrets 中配置：
+   - `VELAROS_RELEASE_REPO_TOKEN`：只授权目标私有仓库 `Contents: Read and write` 的 fine-grained token。源码仓库的默认 `GITHUB_TOKEN` 不能跨仓库写 Release。
+   - `VELAROS_RELEASE_INGEST_TOKEN`：可选，且必须与 catalog URL 同时配置。脚本只向 HTTPS 地址发送它，`localhost` 开发环境除外。
+   - `VELAROS_RELEASE_ATTESTATION_PRIVATE_KEY`：可选的 Ed25519 PKCS8 DER base64；只在产生可信状态的 catalog 时配置。
+5. Cloud 运行环境使用另一枚只读凭据读取私有 Release 资产。上传凭据和下载凭据必须分开。
+
+上传器会在任何写操作前查询目标仓库；只要仓库不是 `private` 就会直接失败。
+
+工作流中的第三方 Actions 都固定到完整 commit SHA；PAT、ingest token、attestation 私钥、变量和 channel 只注入自有 Node publisher step，不会暴露给 checkout、artifact 下载或 catalog 上传步骤。
+
+## 一键构建和上传
+
+日常发布只需在干净、已推送的分支执行：
+
+```bash
+bun run release:one-click --channel canary
+```
+
+这个命令只做版本、clean tree、upstream 和 `gh auth` 预检，然后 dispatch 远端工作流；非 dry-run 还会检查 Actions variable、`release-candidates` Environment secret 和目标仓库私有性，并显式传入 `confirm_upload=true`。它不会自动改版本、提交或 push。可以用 `--check-only` 只预检，用 `--dry-run` 在凭证尚未准备好时触发完整三平台构建；dry-run 会传 `confirm_upload=false`，不要求发布仓库配置、也不写目标 Release 仓库。
+
+在 GitHub Actions 中运行 **Build Release Candidates**：
+
+- `channel` 选择候选将来的目标通道：`stable`、`beta` 或 `canary`。
+- `dry_run=true` 会强制完成三平台构建和本地清单校验，但不会访问或修改 Release 仓库；它是显式的全量构建验证模式。
+- `confirm_upload` 默认是 `false`。只有 `dry_run=false` 且显式设置 `confirm_upload=true`，才会创建私有仓库中的 published prerelease 候选并上传资产；两者都为 `false` 时工作流会在构建前失败。
+
+工作流只支持手动 `workflow_dispatch`，推送分支或 tag 都不会自动发布。
+
+真实发布会先查询私有 GitHub Release。某个版本只要已经存在最后上传的 `candidate-*.json` 完成标记，就不会再次构建或上传；只有版本缺失、或上一次中断而没有完成标记时才会进入对应的原生矩阵。Desktop 和插件矩阵互不依赖，插件版本变化不会触发 Desktop 重打。
+
+Actions 中间构建产物只保留 1 天；最终二进制以私有 GitHub Release 为准。Cloud 导入清单和构建计划保留 7 天。
+
+本地已有完整三平台产物时可以预检：
+
+```bash
+bun run release:candidates --dry-run \
+  --installers-dir release-candidates/installers \
+  --plugins-dir release-candidates/plugins \
+  --channel stable
+```
+
+本地 dry-run 不需要 token，也不会查询远端。它写出 `dist-release/candidate-catalog.plan.json`，该文件只是计划，不能导入 Cloud。
+
+## 版本和不可变规则
+
+- Desktop 版本来自根 `package.json`，tag 为 `desktop-v<version>`。
+- 每个插件版本来自 `scripts/build/resourcePluginCatalog.mjs` 的发布版本源（CodeGraph 跟随依赖包版本），tag 为 `plugin-<id>-v<version>`。插件彼此独立；只提升一个插件版本时，其他插件会在构建前被跳过。
+- Release 已有同名、同大小、同 SHA-256 的资产时跳过上传。
+- 同一个版本下只要文件大小或 SHA-256 改变，脚本就失败并要求提升版本号；不会删除或覆盖远端资产。
+- 每个 Release 最后上传一份带 channel 的确定性 `candidate-*-<channel>.json`。同一版本可以先进入 canary、再进入 stable；不同 channel 的 manifest 互不覆盖。最后上传可让中途失败的 Release 在重跑时补齐，而不会把不完整候选误认为完整。
+
+主程序构建不再生成或携带 codegraph、markitdown、cloakbrowser、computer-use、whisper。插件由 `plugins:build [ids...]` 独立构建，再由 `plugins:archive [ids...]` 归档，因此插件更新不再扩大安装包或触发 Desktop 重新签名、公证。
+
+软件资产全部保留，为后续自动更新预留数据：
+
+| 文件                                            | `artifactRole`    | `format`   |
+| ----------------------------------------------- | ----------------- | ---------- |
+| macOS `.dmg`、Windows `.exe`、Linux `.AppImage` | `installer`       | 对应扩展名 |
+| macOS `.zip`                                    | `update-package`  | `zip`      |
+| electron-builder `latest*.yml`                  | `update-metadata` | `yml`      |
+| electron-builder `.blockmap`                    | `update-metadata` | `blockmap` |
+| 插件 `.tar.gz`                                  | `plugin-package`  | `tar.gz`   |
+
+## Cloud 管理后台导入
+
+成功上传后会生成 `dist-release/candidate-catalog.json`，Actions 也会保存同名 artifact。它的主体是：
+
+```json
+{
+  "schemaVersion": 1,
+  "artifacts": [
+    {
+      "kind": "software",
+      "version": "0.1.0",
+      "channel": "stable",
+      "platform": "darwin",
+      "arch": "arm64",
+      "assetId": "123456789",
+      "fileName": "VelarOS-0.1.0.dmg",
+      "sha256": "...",
+      "sizeBytes": 123,
+      "signatureStatus": "unsigned",
+      "artifactRole": "installer",
+      "format": "dmg",
+      "githubTag": "desktop-v0.1.0",
+      "sourceCommit": "..."
+    }
+  ],
+  "attestation": {
+    "algorithm": "ed25519",
+    "keyId": "release-2026-01",
+    "signature": "base64url-signature"
+  }
+}
+```
+
+`attestation` 可选。签名内容严格为递归对象键排序后的 canonical JSON：`{schemaVersion,artifacts}`；数组顺序保持不变。没有发布密钥时只允许生成全部 `unsigned` 的候选 catalog。只要任一资产是 `signed`、`notarized` 或 `verified`，缺少私钥或 key id 就会失败。
+
+没有配置 machine ingest、配置不完整或 ingest 请求失败时，上传器仍保留这份 JSON，并提示去管理后台手动导入。导入只创建候选，不会自动设置 `isCurrent`。官网只能读取后台明确启用的 `installer`。
+
+Cloud 持久化 GitHub tag 与 asset ID，并使用独立的只读 GitHub 凭据实时取得下载响应；不会把会过期的 GitHub 重定向签名 URL 固化进 catalog。上传 token 与服务器下载 token 必须继续分离。
+
+只要本次运行能解析 Git commit，catalog 内所有资产都会统一写入当前 `sourceCommit`，包括远端已存在而被跳过的资产。这样 GitHub 已有资产但 Cloud 尚未导入、以及部分上传后的恢复运行，都不会产生缺失或混合 commit。Cloud 对已存在记录忽略后续导入的 commit，继续保留第一次导入时的来源。
+
+## 签名和公证
+
+macOS 主程序已经强制 Developer ID 签名、hardened runtime 和 notarization。候选 catalog 仍只接受实际验证步骤生成的 `--attestations` 文件来提升状态；脚本不会根据文件类型自行伪造 signed、notarized 或 verified。
+
+以后签名步骤验证成功后，可以让验证步骤生成 attestation JSON，再传入 `--attestations <path>`：
+
+```json
+{
+  "schemaVersion": 1,
+  "artifacts": {
+    "VelarOS-0.2.0-arm64.dmg": {
+      "sha256": "与候选文件完全一致的 64 位 SHA-256",
+      "signatureStatus": "notarized"
+    }
+  }
+}
+```
+
+文件 attestation 必须绑定当前文件 SHA-256，并遵守文件类型：macOS 只能标 `signed/notarized`，Windows `.exe` 只能标 `signed`，Linux `.AppImage`、`latest*.yml` 和 `.blockmap` 可在独立校验后标 `verified`。这份文件只能由实际的签名、公证或校验步骤生成，不能手改来绕过 Cloud 发布门禁。可信状态随后还必须由 catalog Ed25519 私钥整体签名。
+
+Ed25519 密钥准备示例：
+
+```bash
+openssl genpkey -algorithm Ed25519 -out release-attestation.pem
+openssl pkcs8 -topk8 -nocrypt -in release-attestation.pem -outform DER | base64
+openssl pkey -in release-attestation.pem -pubout -outform DER | base64
+```
+
+第二条命令的输出保存为 GitHub secret，第三条输出配置到 Cloud。Cloud 公钥列表合同为逗号分隔的 `keyId:base64-SPKI`，例如：
+
+```text
+VELAROS_RELEASE_ATTESTATION_PUBLIC_KEYS=release-2026-01:<base64-SPKI>,release-2026-02:<base64-SPKI>
+```
+
+私钥文件不得提交到任何仓库；完成 secret 配置后应移入受控密钥存储或安全删除。
+
+## 为什么 GitHub 是 prerelease，而不是 draft
+
+目标仓库本身是私有的，普通用户无法直接查看。候选使用 `prerelease=true`、`make_latest=false`，这样 Cloud 的只读凭据可以稳定按 tag 和 asset ID 查询；是否在官网生效仍完全由 Cloud 的当前版本开关控制。不要让官网使用 GitHub 的 `releases/latest`。

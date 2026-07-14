@@ -11,10 +11,12 @@ import { useLocation } from 'react-router-dom'
 
 import { AppError } from '@velaros/core/error'
 import type {
+  CloudAccountPageTarget,
   CloudModelBillingQuery,
   CloudModelBillingSummary,
   CloudSupportChatRequest,
   CloudSupportChatResponse,
+  CloudWebsitePageTarget,
 } from '@velaros/core/types'
 
 import { useSystemConfig } from '@hooks/app/provider/AppConfigProvider'
@@ -30,6 +32,7 @@ import {
   type CloudAccountState,
   type CloudFeatureAccessSnapshot,
   type FeedbackSubmission,
+  type ManagedModelConfig,
   NoCloudFeatureAccess,
   type RedeemCodeResult,
 } from './cloudAccountModel'
@@ -50,6 +53,8 @@ interface CloudAccountContextValue {
   readonly getBenefits: () => Promise<AccountBenefitsSnapshot>
   readonly getModelBilling: (query?: CloudModelBillingQuery) => Promise<CloudModelBillingSummary>
   readonly redeemCode: (code: string) => Promise<RedeemCodeResult>
+  readonly openWebsitePage: (target: CloudWebsitePageTarget) => Promise<void>
+  readonly openAccountPage: (target: CloudAccountPageTarget) => Promise<void>
 }
 
 interface CloudAccountBridgeWindow {
@@ -89,6 +94,8 @@ export function readCloudAccountBridge(): CloudAccountBridge | undefined {
         })
       ),
     askSupport: (input) => unwrap(rendererIpc.app.account.askCloudAccountSupport(input)),
+    openWebsitePage: (target) => unwrap(rendererIpc.app.account.openCloudWebsitePage(target)),
+    openAccountPage: (target) => unwrap(rendererIpc.app.account.openCloudAccountPage(target)),
   }
 }
 
@@ -246,6 +253,30 @@ export function CloudAccountProvider({
     [invokeAuthenticated, previewEnabled]
   )
 
+  const openWebsitePage = useCallback(async (target: CloudWebsitePageTarget): Promise<void> => {
+    const bridge = readCloudAccountBridge()
+    if (!bridge) return
+    try {
+      await bridge.openWebsitePage(target)
+    } catch (error) {
+      Log.tag('cloud-account').warn('Failed to open the configured VelarOS website', error)
+    }
+  }, [])
+
+  const openAccountPage = useCallback(
+    async (target: CloudAccountPageTarget): Promise<void> => {
+      if (previewEnabled) return
+      const bridge = readCloudAccountBridge()
+      if (!bridge) return
+      try {
+        await invokeAuthenticated(() => bridge.openAccountPage(target))
+      } catch (error) {
+        Log.tag('cloud-account').warn('Failed to open a VelarOS account page', error)
+      }
+    },
+    [invokeAuthenticated, previewEnabled]
+  )
+
   useEffect((): void => {
     void refresh()
   }, [refresh])
@@ -315,6 +346,8 @@ export function CloudAccountProvider({
     getBenefits,
     getModelBilling,
     redeemCode,
+    openWebsitePage,
+    openAccountPage,
   }
 
   return <CloudAccountContext.Provider value={value}>{children}</CloudAccountContext.Provider>
@@ -345,4 +378,9 @@ export function useCloudFeatureAccess(): CloudFeatureAccess {
           },
     [state]
   )
+}
+
+export function useCloudManagedModelConfig(): ManagedModelConfig | undefined {
+  const { state } = useCloudAccount()
+  return state.status === 'ready' ? state.snapshot.managedModel : undefined
 }

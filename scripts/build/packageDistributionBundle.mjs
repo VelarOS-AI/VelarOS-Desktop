@@ -55,16 +55,15 @@ description: 在 macOS 上安装 VelarOS 桌面版及其随包资源插件（${S
 
 # 安装 VelarOS（离线侧载）
 
-这个发行包是未公证的 ad-hoc 签名应用 + 随包插件。按下面步骤在 **macOS（Apple 芯片）** 上安装。所有命令在终端执行；\`<发行包>\` 指本文件所在的这个文件夹的绝对路径。
+这个发行包包含 Developer ID 签名并经 Apple 公证的应用本体，以及随包资源插件。按下面步骤在 **macOS（Apple 芯片）** 上安装。所有命令在终端执行；\`<发行包>\` 指本文件所在的这个文件夹的绝对路径。
 
-## 1. 放置并解隔离本体
+## 1. 安装本体
 
 \`\`\`bash
 mv "<发行包>/${APP_NAME}" /Applications/
-xattr -cr "/Applications/${APP_NAME}"
 \`\`\`
 
-> 未公证应用会被 Gatekeeper 拦（提示"已损坏/无法验证"），\`xattr -cr\` 清掉隔离标记即可正常打开。
+> 应用本体已签名并公证，正常情况下可直接打开，不需要绕过 Gatekeeper。
 
 ## 2. 侧载资源插件（${SIDELOAD_PLUGINS.join(' / ')}）
 
@@ -100,7 +99,7 @@ cp "<发行包>/.velaros/provider-scripts/airjelly-provider.js" ~/.velaros/provi
 2. 应用内插件面板中 ${SIDELOAD_PLUGINS.join(' / ')} 显示为已安装（非 \`missing\`）。
 3. 若装了 AirJelly：模型设置里出现 AirJelly provider。
 
-如遇「已损坏」仍打不开，确认第 1、2 步的 \`xattr -cr\` 对 .app 和 plugins 都执行过。
+如资源插件加载失败，确认第 2 步的 \`xattr -cr\` 已对 plugins 执行；应用本体若被 Gatekeeper 拒绝，应停止分发并重新检查签名与公证状态。
 `
 }
 

@@ -8,7 +8,9 @@ import { access, cp, mkdir, rm, writeFile } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-const CloakBrowserVersion = '0.3.32'
+import { ResourcePlugins } from './resourcePluginCatalog.mjs'
+
+const CloakBrowserVersion = ResourcePlugins.find(({ id }) => id === 'cloakbrowser').version
 const PlaywrightCoreVersion = '1.60.0'
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const packageName = `cloakbrowser-${process.platform}-${process.arch}`

@@ -10,6 +10,7 @@ import { AppError } from '@velaros/core/error'
 import type {
   AgentEvent,
   BrowserPagePreviewFrame,
+  BrowserPagePreviewStreamEvent,
   ChatCompactContextRequest,
   ChatCompactContextResponse,
   ChatSendContextView,
@@ -467,6 +468,13 @@ class ChatExecutionCoordinator {
     request: ChatWorkspaceCrewBrowserPreviewRequest
   ): Promise<BrowserPagePreviewFrame> {
     return this.soloExecutionService.captureWorkspaceCrewBrowserPreview(request)
+  }
+
+  public startWorkspaceCrewBrowserPreviewStream(
+    request: ChatWorkspaceCrewBrowserPreviewRequest,
+    onEvent: (event: BrowserPagePreviewStreamEvent) => void
+  ): Promise<() => Promise<void>> {
+    return this.soloExecutionService.startWorkspaceCrewBrowserPreviewStream(request, onEvent)
   }
 
   public cancelWorkspaceCrewInstance(

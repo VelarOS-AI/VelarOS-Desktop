@@ -26,6 +26,8 @@ import {
   getWorkerThreadSummaryText,
   isWorkerThreadActive,
   resolveWorkerThreadLayoutKind,
+  shouldExpandWorkerThreadInline,
+  type WorkerThreadPanelVariant,
 } from './workerThreadPresentation.pure'
 import { WorkerThreadThreadBody } from './WorkerThreadThreadBody'
 
@@ -33,12 +35,11 @@ import styles from '@/styles/components/chat/ChatWindow.module.css'
 
 const cx = StyleUtils.bindCx(styles)
 const log = Log.tag('worker-thread-panel')
-const InlineWorkerThreadDetailsEnabled = false
 
 export interface WorkerThreadPanelProps {
   threads: ChatWorkerThread[]
   sessionId: string
-  variant?: 'default' | 'side'
+  variant?: WorkerThreadPanelVariant
   selectedThreadId?: LooseOptional<string>
   onOpenThread?: (threadId: string) => void
 }
@@ -155,18 +156,14 @@ export function WorkerThreadPanel({
   onOpenThread,
 }: WorkerThreadPanelProps): Nullable<ReactElement> {
   const { t } = useI18n()
-  const [expandedCompletedThreadIds, setExpandedCompletedThreadIds] = useState<Set<string>>(
-    () => new Set()
-  )
+  const [expandedThreadIds, setExpandedThreadIds] = useState<Set<string>>(() => new Set())
+  const showInlineDetails = shouldExpandWorkerThreadInline(variant)
 
   const handleWorkerThreadOpenChange = useCallback(
-    (thread: ChatWorkerThread, displayThreadId: string, open: boolean): void => {
-      if (isWorkerThreadActive(thread)) {
-        if (open) onOpenThread?.(thread.threadId)
-        return
-      }
+    (displayThreadId: string, open: boolean): void => {
+      if (!showInlineDetails) return
 
-      setExpandedCompletedThreadIds((current) => {
+      setExpandedThreadIds((current) => {
         const next = new Set(current)
 
         if (open) {
@@ -178,7 +175,7 @@ export function WorkerThreadPanel({
         return next
       })
     },
-    [onOpenThread]
+    [showInlineDetails]
   )
 
   if (threads.length === 0) return null
@@ -226,8 +223,7 @@ export function WorkerThreadPanel({
             const displayName = formatWorkerThreadDisplayName(thread, index, t)
             const statusLabel = getWorkerThreadStatusLabel(thread, t)
             const threadIsActive = isWorkerThreadActive(thread)
-            const threadIsOpen =
-              !threadIsActive && expandedCompletedThreadIds.has(displayThreadId)
+            const threadIsOpen = showInlineDetails && expandedThreadIds.has(displayThreadId)
             const activityLabel = targetText
               ? t('chat.workerThreadActivityLabelWithMeta', {
                   name: displayName,
@@ -266,19 +262,23 @@ export function WorkerThreadPanel({
                   ) : undefined
                 }
                 subtitle={<WorkerThreadSummarySubtitle thread={thread} />}
-                open={InlineWorkerThreadDetailsEnabled && threadIsOpen}
-                showCaret={InlineWorkerThreadDetailsEnabled && !threadIsActive}
+                open={threadIsOpen}
+                showCaret={showInlineDetails}
                 onOpenChange={
-                  InlineWorkerThreadDetailsEnabled && !threadIsActive
-                    ? (open) => handleWorkerThreadOpenChange(thread, displayThreadId, open)
+                  showInlineDetails
+                    ? (open) => handleWorkerThreadOpenChange(displayThreadId, open)
                     : undefined
                 }
-                onClick={() => {
-                  onOpenThread?.(thread.threadId)
-                }}
+                onClick={
+                  showInlineDetails
+                    ? undefined
+                    : () => {
+                        onOpenThread?.(thread.threadId)
+                      }
+                }
                 contentMaxHeight={variant === 'side' ? 360 : 420}
               >
-                {(InlineWorkerThreadDetailsEnabled && threadIsOpen) && (
+                {threadIsOpen && (
                   <WorkerThreadThreadBody
                     sessionId={sessionId}
                     thread={thread}

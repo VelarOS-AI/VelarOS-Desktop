@@ -53,7 +53,8 @@ function readStoredPreview(value: any): Nullable<SystemFileChangePreviewResult> 
     !isBoolean(rolledBack) ||
     !isString(beforeContent) ||
     !isString(afterContent)
-  ) return null
+  )
+    return null
 
   return {
     changeId,
@@ -80,7 +81,8 @@ function readStoredEntry(value: any): Nullable<StoredTransactionPreviewEntry> {
     : []
   const normalizedSessionId = trimmedStringOrEmpty(sessionId)
 
-  if (!isString(transactionId) || !isString(rootPath) || !normalizedSessionId || !preview) return null
+  if (!isString(transactionId) || !isString(rootPath) || !normalizedSessionId || !preview)
+    return null
 
   return {
     transactionId,
@@ -116,11 +118,7 @@ class WorkspaceTransactionPreviewCache {
    * 同一事务标识重复调用直接跳过：如果直接写入，映射会把键重排到末尾，
    * 在容量上限时反而把其它真正较旧的事务挤出去；同时也会丢掉之前记录的应用或回滚状态。
    */
-  public recordPrepared(
-    rootPath: string,
-    tx: PreparedTransaction,
-    sessionId: string
-  ): void {
+  public recordPrepared(rootPath: string, tx: PreparedTransaction, sessionId: string): void {
     if (tx.patches.isEmpty) return
 
     const normalizedSessionId = trimmedStringOrEmpty(sessionId)
@@ -128,18 +126,21 @@ class WorkspaceTransactionPreviewCache {
 
     if (this.cache.has(tx.transactionId)) return
 
-    const previews = tx.patches.map((patch) => ({
-      changeId: tx.transactionId,
-      rootPath,
-      path: patch.path,
-      // 与 WorkspaceDomainService.writeFile 保持一致：undefined ⇒ 新建文件。
-      created: !isPresent(patch.oldContent),
-      deleted: this.isDeletePatch(patch),
-      rolledBack: false,
-      revertAvailable: true,
-      beforeContent: patch.oldContent ?? '',
-      afterContent: patch.newContent ?? '',
-    } satisfies SystemFileChangePreviewResult))
+    const previews = tx.patches.map(
+      (patch) =>
+        ({
+          changeId: tx.transactionId,
+          rootPath,
+          path: patch.path,
+          // 与 WorkspaceDomainService.writeFile 保持一致：undefined ⇒ 新建文件。
+          created: !isPresent(patch.oldContent),
+          deleted: this.isDeletePatch(patch),
+          rolledBack: false,
+          revertAvailable: true,
+          beforeContent: patch.oldContent ?? '',
+          afterContent: patch.newContent ?? '',
+        }) satisfies SystemFileChangePreviewResult
+    )
     const firstPreview = previews[0]
     if (!firstPreview) return
 
@@ -170,8 +171,41 @@ class WorkspaceTransactionPreviewCache {
     this.persist()
   }
 
+  public markPathApplied(transactionId: string, path: string): void {
+    this.markPathState(transactionId, path, false)
+  }
+
+  public markPathRolledBack(transactionId: string, path: string): void {
+    this.markPathState(transactionId, path, true)
+  }
+
   public get(transactionId: string): TransactionPreviewEntry | undefined {
     return this.cache.get(transactionId)
+  }
+
+  private markPathState(transactionId: string, path: string, rolledBack: boolean): void {
+    const entry = this.cache.get(transactionId)
+    if (!entry) return
+    const normalizedPath = this.normalizePreviewPath(path, entry.rootPath)
+    const matches = (preview: SystemFileChangePreviewResult): boolean => {
+      const previewPath = this.normalizePreviewPath(preview.path, entry.rootPath)
+      return previewPath === normalizedPath
+    }
+    if (matches(entry.preview)) {
+      entry.preview = { ...entry.preview, rolledBack }
+    }
+    entry.previews = entry.previews.map((preview) =>
+      matches(preview) ? { ...preview, rolledBack } : preview
+    )
+    this.persist()
+  }
+
+  private normalizePreviewPath(path: string, rootPath: string): string {
+    const normalizedPath = path.trim().replaceAll('\\', '/').replace(/\/+$/u, '')
+    const normalizedRoot = rootPath.trim().replaceAll('\\', '/').replace(/\/+$/u, '')
+    if (normalizedPath.startsWith(`${normalizedRoot}/`))
+      return normalizedPath.slice(normalizedRoot.length + 1)
+    return normalizedPath.replace(/^\/+/, '')
   }
 
   private isDeletePatch(patch: PreparedTransaction['patches'][number]): boolean {

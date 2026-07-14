@@ -1,5 +1,6 @@
+import { existsSync } from 'node:fs'
 import { createRequire } from 'node:module'
-import { join } from 'node:path'
+import { dirname, isAbsolute, join, relative, sep } from 'node:path'
 
 import type { WorkbenchLanguageServiceTextEdit } from '@velaros/core/types'
 
@@ -24,23 +25,66 @@ interface PrettierModuleLike {
   ): Promise<{ ignored: boolean; inferredParser: string | null }>
 }
 
-/** 每个项目根缓存一次 Prettier 解析结果（命中或未命中都缓存，避免每次格式化重复探测）。 */
+/** 每个 package 边界缓存一次 Prettier 解析结果（命中或未命中都缓存，避免重复探测）。 */
 const projectPrettierCache = new Map<string, Nullable<PrettierModuleLike>>()
 
-function loadProjectPrettier(projectRoot: string): Nullable<PrettierModuleLike> {
-  if (projectPrettierCache.has(projectRoot)) return projectPrettierCache.get(projectRoot) ?? null
+function isPathInside(parentPath: string, childPath: string): boolean {
+  const childRelativePath = relative(parentPath, childPath)
+  return (
+    childRelativePath === '' ||
+    (childRelativePath !== '..' &&
+      !childRelativePath.startsWith(`..${sep}`) &&
+      !isAbsolute(childRelativePath))
+  )
+}
+
+function findNearestPackageJsonPath(projectRoot: string, absolutePath: string): string {
+  let directory = dirname(absolutePath)
+
+  while (isPathInside(projectRoot, directory)) {
+    const packageJsonPath = join(directory, 'package.json')
+    if (existsSync(packageJsonPath)) return packageJsonPath
+
+    if (directory === projectRoot) break
+    const parent = dirname(directory)
+    if (parent === directory) break
+    directory = parent
+  }
+
+  return join(projectRoot, 'package.json')
+}
+
+function loadProjectPrettier(
+  projectRoot: string,
+  absolutePath: string
+): Nullable<PrettierModuleLike> {
+  const packageJsonPath = findNearestPackageJsonPath(projectRoot, absolutePath)
+  if (projectPrettierCache.has(packageJsonPath))
+    return projectPrettierCache.get(packageJsonPath) ?? null
 
   let module: Nullable<PrettierModuleLike> = null
   try {
-    const projectRequire = createRequire(join(projectRoot, 'package.json'))
+    // 从目标文件最近 package 创建 require；Node 会继续向上查找，因此同时兼容子包自装和根目录 hoist。
+    const projectRequire = createRequire(packageJsonPath)
     const entry = projectRequire.resolve('prettier')
     module = projectRequire(entry) as PrettierModuleLike
   } catch {
     module = null
   }
 
-  projectPrettierCache.set(projectRoot, module)
+  projectPrettierCache.set(packageJsonPath, module)
   return module
+}
+
+export function clearWorkbenchProjectPrettierCache(projectRoot?: string): void {
+  if (!projectRoot) {
+    projectPrettierCache.clear()
+    return
+  }
+
+  for (const packageJsonPath of projectPrettierCache.keys()) {
+    if (isPathInside(projectRoot, packageJsonPath)) projectPrettierCache.delete(packageJsonPath)
+  }
 }
 
 /**
@@ -53,7 +97,7 @@ export async function formatWorkbenchDocumentWithProjectPrettier(input: {
   absolutePath: string
   content: string
 }): Promise<Nullable<string>> {
-  const prettier = loadProjectPrettier(input.projectRoot)
+  const prettier = loadProjectPrettier(input.projectRoot, input.absolutePath)
   if (!prettier) return null
 
   try {

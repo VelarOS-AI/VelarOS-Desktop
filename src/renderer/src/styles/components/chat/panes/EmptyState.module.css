@@ -16,57 +16,95 @@
   line-height: 1.15;
 }
 
-.promptRow {
+.promptSection {
   width: 100%;
-  max-width: 60rem;
-  margin-top: 18px;
+  max-width: 52rem;
+  margin-top: 14px;
+}
+
+.promptSectionHeader {
+  @apply flex flex-col items-center gap-1 text-center;
+  margin-bottom: 10px;
+}
+
+.promptSectionTitle {
+  @apply font-semibold text-foreground;
+  font-size: var(--ui-font-body);
+}
+
+.promptRow {
+  @apply flex flex-wrap items-stretch justify-center;
+  gap: 10px;
+  width: 100%;
 }
 
 .promptCard {
-  @apply flex min-h-[118px] w-full items-start justify-start text-left shadow-none;
-  flex: 1 1 17rem;
-  max-width: 19rem;
-  border-radius: var(--ui-radius-panel);
-  padding: 18px;
+  @apply flex w-full items-start justify-start text-left;
+  flex: 0 1 16.5rem;
+  max-width: 16.5rem;
+  min-height: 78px;
+  border-radius: var(--ui-radius-control);
+  padding: 12px 14px;
   background: var(--card);
   border-color: var(--border);
-  box-shadow: var(--shadow-xs);
+  box-shadow: var(--shadow-sm);
+  animation: prompt-card-enter 340ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  transition:
+    transform 160ms ease,
+    background-color 160ms ease,
+    border-color 160ms ease,
+    box-shadow 160ms ease;
+}
+
+.promptCard:nth-child(2) {
+  animation-delay: 55ms;
+}
+
+.promptCard:nth-child(3) {
+  animation-delay: 110ms;
 }
 
 .promptCard:hover {
-  transform: none;
+  transform: translateY(-2px);
   background: var(--surface-interaction-card);
+  border-color: color-mix(in srgb, var(--foreground) 16%, var(--border));
+  box-shadow: var(--shadow-md);
 }
 
-.promptBadge {
-  @apply inline-flex items-center justify-center shrink-0;
-  min-width: 28px;
-  height: 28px;
-  border-radius: 8px;
-  font-size: 11px;
-  line-height: 1;
-  font-weight: 700;
+.promptBody {
+  @apply flex min-w-0 flex-1 flex-col;
 }
 
-.promptToneViolet {
-  color: var(--status-blue);
-  background: var(--status-blue-soft);
-}
-
-.promptToneRed {
-  color: var(--status-red);
-  background: color-mix(in srgb, var(--status-red) 12%, transparent);
-}
-
-.promptToneAmber {
-  color: var(--status-amber);
-  background: color-mix(in srgb, var(--status-amber) 12%, transparent);
+.promptTitle {
+  @apply font-semibold text-foreground;
+  font-size: var(--ui-font-body-sm);
+  line-height: var(--ui-line-compact);
 }
 
 .promptText {
-  @apply text-foreground;
-  margin-top: 14px;
-  font-size: var(--ui-font-body-lg);
-  line-height: 1.45;
-  font-weight: 500;
+  margin-top: 5px;
+  color: var(--foreground-tertiary);
+  font-size: 11px;
+  line-height: 1.35;
+}
+
+@keyframes prompt-card-enter {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .promptCard,
+  .promptCard:hover {
+    animation: none;
+    transition: none;
+    transform: none;
+  }
 }

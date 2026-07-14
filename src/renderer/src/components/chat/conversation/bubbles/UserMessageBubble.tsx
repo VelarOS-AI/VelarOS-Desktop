@@ -88,10 +88,10 @@ function UserMessageBubbleInner({
     guidanceStatus === 'awaiting-decision'
       ? t('chat.awaitingUserDecision')
       : guidanceStatus === 'pending'
-      ? t('chat.guidingConversation')
-      : guidanceStatus === 'sent'
-        ? t('chat.guidedConversation')
-        : null
+        ? t('chat.guidingConversation')
+        : guidanceStatus === 'sent'
+          ? t('chat.guidedConversation')
+          : null
   const statusLabel = guidanceLabel
   const statusIcon = !!guidanceLabel && (
     <SignpostIcon
@@ -151,7 +151,10 @@ function UserMessageBubbleInner({
               onPreviewImage={setPreviewOpenIndex}
             />
             {!!message.turnContext && !message.turnContext.chips.isEmpty && (
-              <div className={styles.userBrowserElementList} aria-label="environment context">
+              <div
+                className={styles.userBrowserElementList}
+                aria-label={t('common.environmentContext')}
+              >
                 {message.turnContext.chips.map((chip, index) => (
                   <span
                     key={`${chip.sourceId}-${index}`}

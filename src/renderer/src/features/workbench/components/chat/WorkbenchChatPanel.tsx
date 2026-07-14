@@ -56,6 +56,7 @@ const EmptyWorkbenchBrowserElementSelections: readonly WorkbenchBrowserElementSe
 
 interface WorkbenchChatPanelProps {
   projectRoot: string
+  currentFilePath: Nullable<string>
   pendingBrowserElementSelections?: readonly WorkbenchBrowserElementSelectionDelivery[]
   onBrowserElementSelectionsConsumed?: (deliveryIds: readonly string[]) => void
   onOpenFileChange?: (entry: FileChangeSummaryListEntry) => void | Promise<void>
@@ -66,6 +67,7 @@ interface WorkbenchChatPanelProps {
 interface WorkbenchChatSessionPanelProps {
   conversationRefreshKey: number
   projectRoot: string
+  currentFilePath: Nullable<string>
   pendingBrowserElementSelections: readonly WorkbenchBrowserElementSelectionDelivery[]
   onBrowserElementSelectionsConsumed?: (deliveryIds: readonly string[]) => void
   onOpenFileChange?: (entry: FileChangeSummaryListEntry) => void | Promise<void>
@@ -255,6 +257,7 @@ function WorkbenchChatSessionMenu({
 function WorkbenchChatSessionPanel({
   conversationRefreshKey,
   projectRoot,
+  currentFilePath,
   pendingBrowserElementSelections,
   onBrowserElementSelectionsConsumed,
   onOpenFileChange,
@@ -356,11 +359,12 @@ function WorkbenchChatSessionPanel({
         features: {
           ...inner.features,
           commentMentions,
+          workbenchCurrentFilePath: toOptional(currentFilePath?.trim()),
           workbenchEditorControlAvailable: true,
         },
       },
     }
-  }, [composer.control, comments, selectedCommentIds, commentMentions, t, locale])
+  }, [composer.control, comments, currentFilePath, selectedCommentIds, commentMentions, t, locale])
 
   return (
     <ChatSessionPaneSurface
@@ -385,6 +389,7 @@ function WorkbenchChatSessionPanel({
 
 export function WorkbenchChatPanel({
   projectRoot,
+  currentFilePath,
   pendingBrowserElementSelections = EmptyWorkbenchBrowserElementSelections,
   onBrowserElementSelectionsConsumed,
   onOpenFileChange,
@@ -627,6 +632,7 @@ export function WorkbenchChatPanel({
           <WorkbenchChatSessionPanel
             conversationRefreshKey={conversationVersion}
             projectRoot={normalizedProjectRoot}
+            currentFilePath={currentFilePath}
             pendingBrowserElementSelections={pendingBrowserElementSelections}
             onBrowserElementSelectionsConsumed={onBrowserElementSelectionsConsumed}
             onOpenFileChange={onOpenFileChange}

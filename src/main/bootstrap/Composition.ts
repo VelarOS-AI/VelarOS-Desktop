@@ -35,7 +35,7 @@ import { createProjectRootsSource } from '../chat/turncontext/ProjectRootsSource
 import { codeIntelligenceService } from '../codeIntelligence/Runtime'
 import { ConfigService } from '../config/Service'
 import { ConfigStore } from '../config/Store'
-import { env } from '../EnvSchema'
+import { readVelarOSDeploymentConfiguration } from '../EnvSchema'
 import { createExecutionRuntime } from '../execution/Runtime'
 import { velarHookBridgeReady } from '../hooks/VelarHookBridgeReady'
 import { VelarHookCommandGateway } from '../hooks/VelarHookCommandGateway'
@@ -108,6 +108,7 @@ class MainComposition {
 
   /** 创建完整的主进程服务包；调用方只需要 warmup/register/dispose。 */
   public createServiceBundle(): ServiceBundle {
+    const deploymentConfiguration = readVelarOSDeploymentConfiguration()
     // 配置和工具注册表是横向依赖，先创建，后面的运行时都会用到。
     const configStore = new ConfigStore()
     const configService = new ConfigService(configStore)
@@ -120,14 +121,15 @@ class MainComposition {
     appResourceRuntime.setDisabledPlugins(configService.getDisabledAppResourcePlugins())
     appResourceRuntime.setPluginEntitlementAllowed(false)
     const cloudAccountService = new CloudAccountService(
-      env.VELAROS_CLOUD_URL,
+      deploymentConfiguration.cloudBaseUrl,
+      deploymentConfiguration.websiteOrigin,
       httpClient,
       new CloudAccountTokenStore(),
       (url) => shell.openExternal(url),
       fetch,
       (features) => appResourceRuntime.setPluginEntitlementAllowed(!!features?.pluginMarketplace)
     )
-    if (env.VELAROS_CLOUD_URL.trim()) {
+    if (deploymentConfiguration.cloudBaseUrl.trim()) {
       velarCloudModelRuntime.register({
         baseURL: cloudAccountService.getManagedModelBaseUrl(),
         fetch: (input, init) => cloudAccountService.fetchManagedModel(input, init),
@@ -311,6 +313,7 @@ class MainComposition {
         turnContextFanIn,
         memoryTurnRecall,
         memoryEvidenceBridge,
+        memorySuggestionSource: memoryRuntime.memoryDomainService,
       }
     )
     const velarHookCommandGateway = createVelarHookCommandGateway(
@@ -361,7 +364,7 @@ class MainComposition {
           configService.systemConfig.memory.backgroundGrowthEnabled,
         allowBatteryGrowth: () => configService.systemConfig.memory.allowBatteryGrowth,
       }),
-      modelService: new ModelService(),
+      modelService: new ModelService({ websiteOrigin: deploymentConfiguration.websiteOrigin }),
       scheduledTaskService,
       toolService: new ToolService(toolBootstrap, toolRegistry, configService),
       skillFileStore,
@@ -629,6 +632,30 @@ function createVelarHookCommandGateway(
       const size = image.getSize()
       return { captured: true, filePath, width: size.width, height: size.height }
     },
+    showBrowserPreview: async (command, authorization) => {
+      const showBrowserPreviewWindow = desktopActions.showCrewBrowserPreviewWindow
+      if (!showBrowserPreviewWindow) {
+        throw new AppError('VALIDATION', 'Browser picture-in-picture window is unavailable.')
+      }
+
+      const sessionId = command.sessionId.trim()
+      const instanceId = command.instanceId.trim()
+      const { window: ownerWindow } = await resolveAndFocusHookWindow(sessionId, {
+        assertCurrent: () => authorization.assertCurrent(),
+      })
+      authorization.assertCurrent()
+      const windowState = await showBrowserPreviewWindow({
+        target: {
+          parentCrewSessionId: sessionId,
+          instanceId,
+          title: normalizeHookText(command.title) ?? `Browser ${instanceId}`,
+          locale: command.locale === 'en-US' ? 'en-US' : 'zh-CN',
+        },
+        ownerWindow,
+      })
+      authorization.assertCurrent()
+      return { opened: true, ...windowState }
+    },
     getStatus: async (command) => ({
       snapshot: velarHookRuntime.listEvents({
         sessionId: command.sessionId.trim(),
@@ -803,13 +830,27 @@ function isStandaloneWorkbenchWindow(window: BrowserWindow): boolean {
   return route.pathname === '/workbench' && route.searchParams.get('standalone') === '1'
 }
 
+function isBrowserPreviewWindow(window: BrowserWindow): boolean {
+  const rendererUrlText = window.webContents.getURL()
+  if (!URL.canParse(rendererUrlText)) return false
+  const routeText = new URL(rendererUrlText).hash.slice(1)
+  if (!URL.canParse(routeText, 'http://velaros.local')) return false
+  return new URL(routeText, 'http://velaros.local').pathname === '/browser-preview'
+}
+
 function getVelarHookTargetWindow(projectRoot?: string): Nullable<BrowserWindow> {
   const windows = BrowserWindow.getAllWindows().filter((window) => !window.isDestroyed())
   const normalizedProjectRoot = projectRoot?.trim()
   // 无 projectRoot（chat 会话）：优先主窗口（承载 chat + 全部 folder），
-  // 别落到恰好排在前面的 standalone 工作台窗口——那里的 ChatProvider 被项目 scope 隔离。
+  // 别落到恰好排在前面的 standalone 工作台或画中画窗口：前者的 ChatProvider 被项目
+  // scope 隔离，后者只挂了预览页，二者都没有主聊天 hook bridge。
   if (!normalizedProjectRoot)
-    return toNullable(windows.find((window) => !isStandaloneWorkbenchWindow(window)) ?? windows[0])
+    return toNullable(
+      windows.find(
+        (window) =>
+          !isStandaloneWorkbenchWindow(window) && !isBrowserPreviewWindow(window)
+      ) ?? windows[0]
+    )
 
   const matchingWorkbenchWindow = windows.find((window) => {
     const rendererUrlText = window.webContents.getURL()

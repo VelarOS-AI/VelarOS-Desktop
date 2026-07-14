@@ -28,6 +28,7 @@ export type VelarHookCommandKind =
   | 'provide_input'
   | 'focus_session'
   | 'capture_window'
+  | 'show_browser_preview'
   | 'get_status'
   | 'get_transcript'
   | 'get_debug'
@@ -178,6 +179,20 @@ export interface VelarHookCaptureWindowCommand extends VelarHookBaseCommand {
   kind: 'capture_window'
   /** 截图落盘目录；省略用系统临时目录。文件名由服务端按会话+时间生成。 */
   outputDir?: string
+}
+
+/**
+ * 直接显示指定 browser crew lane 的系统级画中画窗口。
+ * 窗口由 Electron 主进程创建，不嵌在主窗口 DOM 中，可独立移动、缩放和跨桌面置顶。
+ */
+export interface VelarHookShowBrowserPreviewCommand extends VelarHookBaseCommand {
+  kind: 'show_browser_preview'
+  /** Workspace crew 中真实的 browser lane instance id（例如 browser-1）。 */
+  instanceId: string
+  /** 观察窗标题；省略时使用 Browser <instanceId>。 */
+  title?: string
+  /** 观察窗界面语言；省略时使用 zh-CN。 */
+  locale?: 'zh-CN' | 'en-US'
 }
 
 export interface VelarHookGetStatusCommand extends VelarHookBaseCommand {
@@ -349,6 +364,7 @@ export type VelarHookCommand =
   | VelarHookProvideInputCommand
   | VelarHookFocusSessionCommand
   | VelarHookCaptureWindowCommand
+  | VelarHookShowBrowserPreviewCommand
   | VelarHookGetStatusCommand
   | VelarHookGetTranscriptCommand
   | VelarHookGetDebugCommand

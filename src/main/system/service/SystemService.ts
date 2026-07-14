@@ -202,7 +202,7 @@ class SystemService {
   ): Promise<SystemRollbackFileChangeResult> {
     // rollback 把某个 file change 恢复到修改前状态。
     return this.workspaceRootService.runWithSessionContext(request.sessionId, () =>
-      this.workspaceDomainService.rollbackFileChange(request.changeId)
+      this.workspaceDomainService.rollbackFileChange(request.changeId, request.path)
     )
   }
 
@@ -211,7 +211,7 @@ class SystemService {
   ): Promise<SystemRestoreFileChangeResult> {
     // restore 是 rollback 的反向操作，用于重新应用之前撤回的改动。
     return this.workspaceRootService.runWithSessionContext(request.sessionId, () =>
-      this.workspaceDomainService.restoreFileChange(request.changeId)
+      this.workspaceDomainService.restoreFileChange(request.changeId, request.path)
     )
   }
 

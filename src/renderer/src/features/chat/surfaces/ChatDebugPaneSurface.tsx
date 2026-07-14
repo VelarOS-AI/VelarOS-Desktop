@@ -25,6 +25,7 @@ import {
   chatDebugPaneRuntimeSlice,
   chatDebugPaneSessionSlice,
 } from '@/features/chat/surfaces/buildChatDebugPaneState.pure'
+import { type I18nContextValue, useI18n } from '@/i18n'
 
 interface ChatDebugPaneSurfaceProps {
   sessionId: string
@@ -54,10 +55,12 @@ function buildCrewDebugDownloadFilename(snapshot: CrewDebugSnapshot): string {
 function renderWorkspaceCrewRunDetail({
   detail,
   sessionId,
+  t,
   workerThreads,
 }: {
   detail: CrewDebugRunDetailHandoff
   sessionId: string
+  t: I18nContextValue['t']
   workerThreads: readonly ChatWorkerThread[]
 }) {
   const runWorkerThreads = resolveCrewRunWorkerThreads(detail, workerThreads)
@@ -72,14 +75,10 @@ function renderWorkspaceCrewRunDetail({
         <span data-kind="worker-thread-ids">{detail.workerThreadIds.join(',')}</span>
       </div>
       {runWorkerThreads.isEmpty ? (
-        <div data-kind="worker-thread-detail-empty">No worker thread detail is available.</div>
+        <div data-kind="worker-thread-detail-empty">{t('debug.crewWorkerThreadEmpty')}</div>
       ) : (
         runWorkerThreads.map((thread) => (
-          <WorkerThreadEditorPanel
-            key={thread.threadId}
-            sessionId={sessionId}
-            thread={thread}
-          />
+          <WorkerThreadEditorPanel key={thread.threadId} sessionId={sessionId} thread={thread} />
         ))
       )}
     </section>
@@ -104,6 +103,7 @@ export function ChatDebugPaneSurface({
   contextViews = [],
   onRestoreContextView,
 }: ChatDebugPaneSurfaceProps) {
+  const { t } = useI18n()
   const debugPaneModel = useChatDebugPaneModel({
     open,
     sessionId,
@@ -133,7 +133,7 @@ export function ChatDebugPaneSurface({
           onClearSession={debugPaneModel.clearWorkspaceCrewSession}
           onRetryEnvelope={debugPaneModel.retryWorkspaceCrewEnvelope}
           renderRunDetail={(detail) =>
-            renderWorkspaceCrewRunDetail({ detail, sessionId, workerThreads })
+            renderWorkspaceCrewRunDetail({ detail, sessionId, t, workerThreads })
           }
           stoppingInstanceIds={debugPaneModel.stoppingWorkspaceCrewInstanceIds}
           retryingEnvelopeIds={debugPaneModel.retryingWorkspaceCrewEnvelopeIds}

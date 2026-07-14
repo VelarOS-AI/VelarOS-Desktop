@@ -1,4 +1,4 @@
-import { resolve } from 'node:path'
+import { basename, resolve } from 'node:path'
 
 import * as ts from 'typescript'
 import {
@@ -48,6 +48,10 @@ import {
 import { extractIdentifierAtPosition } from '../../codeIntelligence/codegraph/symbolExtraction'
 import { codeIntelligenceService } from '../../codeIntelligence/Runtime'
 
+import type {
+  WorkbenchLanguageServiceProjectFileRequest,
+  WorkbenchLanguageServiceProjectRequest,
+} from './LanguageServiceWorkerProtocol'
 import type { PathResolver } from './PathResolver'
 import { buildTypeScriptCompletionItems } from './TypeScriptCompletions'
 import {
@@ -62,11 +66,14 @@ import {
 } from './TypeScriptLanguageFeatures'
 import {
   acquireTypeScriptLanguageService,
+  clearTypeScriptProjectCache,
   safeReadFile,
+  synchronizeTypeScriptProjectFile,
   TypeScriptExtensions,
 } from './TypeScriptProjectHost'
 import {
   buildWholeDocumentReplaceEdit,
+  clearWorkbenchProjectPrettierCache,
   formatWorkbenchDocumentBuiltin,
   formatWorkbenchDocumentWithProjectPrettier,
 } from './WorkbenchDocumentFormatter'
@@ -111,6 +118,21 @@ class WorkbenchLanguageServices {
   private readonly log = Log.tag('WorkbenchLanguageServices')
 
   constructor(private readonly pathResolver: PathResolver) {}
+
+  public async synchronizeProjectFile(
+    request: WorkbenchLanguageServiceProjectFileRequest
+  ): Promise<void> {
+    const projectRoot = await this.pathResolver.resolveProjectRoot(request.projectRoot)
+    const absolutePath = this.resolveAbsoluteProjectPath(projectRoot, request.path)
+    synchronizeTypeScriptProjectFile(projectRoot, absolutePath, request.content)
+    if (basename(absolutePath) === 'package.json') clearWorkbenchProjectPrettierCache(projectRoot)
+  }
+
+  public async invalidateProject(request: WorkbenchLanguageServiceProjectRequest): Promise<void> {
+    const projectRoot = await this.pathResolver.resolveProjectRoot(request.projectRoot)
+    clearTypeScriptProjectCache(projectRoot)
+    clearWorkbenchProjectPrettierCache(projectRoot)
+  }
 
   public async resolveLanguageService(
     request: WorkbenchLanguageServiceRequest

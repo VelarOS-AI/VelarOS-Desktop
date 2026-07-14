@@ -14,14 +14,11 @@ import {
 } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 import type {
-  BrowserClickCoordinatesOptions,
-  BrowserDragCoordinatesOptions,
   BrowserEmulationOptions,
   BrowserGeolocationOptions,
   BrowserGeolocationState,
   BrowserKeyModifier,
   BrowserMouseButton,
-  BrowserMoveMouseOptions,
   BrowserNetworkControlOptions,
   BrowserNetworkRequestDetailsOptions,
   BrowserNetworkResponseBodyOptions,
@@ -43,7 +40,9 @@ import type {
   BrowserPageDriver,
   BrowserPageDriverCookie,
   BrowserPageDriverCookieOptions,
+  BrowserPageDriverClickCoordinatesOptions,
   BrowserPageDriverDiagnosticsOptions,
+  BrowserPageDriverDragCoordinatesOptions,
   BrowserPageDriverDownloadEvent,
   BrowserPageDriverDownloadItem,
   BrowserPageDriverDownloadListener,
@@ -55,6 +54,7 @@ import type {
   BrowserPageDriverNetworkIdleOptions,
   BrowserPageDriverNetworkRequestDetailsResult,
   BrowserPageDriverNetworkResponseBodyResult,
+  BrowserPageDriverMoveMouseOptions,
   BrowserPageDriverPdfOptions,
   BrowserPageDriverScreenshot,
   BrowserPageDriverScreenshotOptions,
@@ -63,6 +63,7 @@ import type {
 } from './BrowserPageDriver'
 import { captureCdpHeapSnapshot, CdpTraceCollector } from './BrowserPerformanceTracing'
 import {
+  type CdpScreencastConsumerOptions,
   CdpScreencastRecorder,
   type CdpScreencastStartOptions,
   type ScreencastCapturedFrame,
@@ -644,17 +645,22 @@ class CdpBrowserPageDriver implements BrowserPageDriver {
     }
   }
 
-  public async moveMouse(options: BrowserMoveMouseOptions): Promise<void> {
+  public async moveMouse(options: BrowserPageDriverMoveMouseOptions): Promise<void> {
+    const x = Math.round(options.x)
+    const y = Math.round(options.y)
     await this.options.transport.send('Input.dispatchMouseEvent', {
       type: 'mouseMoved',
-      x: Math.round(options.x),
-      y: Math.round(options.y),
+      x,
+      y,
       button: 'none',
       clickCount: 0,
     })
+    options.onPointerEvent?.({ x, y, phase: 'move' })
   }
 
-  public async clickCoordinates(options: BrowserClickCoordinatesOptions): Promise<void> {
+  public async clickCoordinates(
+    options: BrowserPageDriverClickCoordinatesOptions
+  ): Promise<void> {
     const x = Math.round(options.x)
     const y = Math.round(options.y)
     const button = this.resolveMouseButton(options.button ?? 'left')
@@ -667,6 +673,7 @@ class CdpBrowserPageDriver implements BrowserPageDriver {
       button,
       clickCount,
     })
+    options.onPointerEvent?.({ x, y, phase: 'down', button: options.button ?? 'left' })
     await this.options.transport.send('Input.dispatchMouseEvent', {
       type: 'mouseReleased',
       x,
@@ -674,9 +681,12 @@ class CdpBrowserPageDriver implements BrowserPageDriver {
       button,
       clickCount,
     })
+    options.onPointerEvent?.({ x, y, phase: 'up', button: options.button ?? 'left' })
   }
 
-  public async dragCoordinates(options: BrowserDragCoordinatesOptions): Promise<void> {
+  public async dragCoordinates(
+    options: BrowserPageDriverDragCoordinatesOptions
+  ): Promise<void> {
     const startX = Math.round(options.startX)
     const startY = Math.round(options.startY)
     const endX = Math.round(options.endX)
@@ -688,6 +698,7 @@ class CdpBrowserPageDriver implements BrowserPageDriver {
       x: startX,
       y: startY,
     })
+    options.onPointerEvent?.({ x: startX, y: startY, phase: 'move' })
     await this.options.transport.send('Input.dispatchMouseEvent', {
       type: 'mousePressed',
       x: startX,
@@ -696,16 +707,20 @@ class CdpBrowserPageDriver implements BrowserPageDriver {
       buttons: 1,
       clickCount: 1,
     })
+    options.onPointerEvent?.({ x: startX, y: startY, phase: 'down', button: 'left' })
 
     for (let index = 1; index <= steps; index += 1) {
       const progress = index / steps
+      const x = Math.round(startX + (endX - startX) * progress)
+      const y = Math.round(startY + (endY - startY) * progress)
       await this.options.transport.send('Input.dispatchMouseEvent', {
         type: 'mouseMoved',
-        x: Math.round(startX + (endX - startX) * progress),
-        y: Math.round(startY + (endY - startY) * progress),
+        x,
+        y,
         button: 'left',
         buttons: 1,
       })
+      options.onPointerEvent?.({ x, y, phase: 'move', button: 'left' })
     }
 
     await this.options.transport.send('Input.dispatchMouseEvent', {
@@ -716,6 +731,7 @@ class CdpBrowserPageDriver implements BrowserPageDriver {
       buttons: 0,
       clickCount: 1,
     })
+    options.onPointerEvent?.({ x: endX, y: endY, phase: 'up', button: 'left' })
   }
 
   public async setViewport(options: BrowserViewportOptions): Promise<void> {
@@ -928,17 +944,23 @@ class CdpBrowserPageDriver implements BrowserPageDriver {
   }
 
   /** 开始页面录屏。 */
-  public async startScreencast(options: CdpScreencastStartOptions): Promise<void> {
+  public async startScreencast(
+    options: CdpScreencastStartOptions,
+    consumer: CdpScreencastConsumerOptions = {}
+  ): Promise<void> {
     if (this.screencastRecorder?.isRunning()) {
       throw new AppError('VALIDATION', '页面录屏已在进行中，请先 stop。')
     }
     if (!this.options.transport.onEvent) {
       throw new AppError('VALIDATION', '当前外部浏览器连接不支持事件订阅，无法录屏。')
     }
-    this.screencastRecorder = new CdpScreencastRecorder({
-      send: (method, params) => this.options.transport.send(method, params),
-      onEvent: (method, listener) => this.options.transport.onEvent!(method, listener),
-    })
+    this.screencastRecorder = new CdpScreencastRecorder(
+      {
+        send: (method, params) => this.options.transport.send(method, params),
+        onEvent: (method, listener) => this.options.transport.onEvent!(method, listener),
+      },
+      consumer
+    )
     await this.screencastRecorder.start(options)
   }
 

@@ -19,7 +19,11 @@ import {
 } from '@velaros/core/constants/subAgent'
 import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import { AppError } from '@velaros/core/error'
-import type { BrowserPagePreviewFrame, ChatPromptFeatureId } from '@velaros/core/types'
+import type {
+  BrowserPagePreviewFrame,
+  BrowserPagePreviewStreamEvent,
+  ChatPromptFeatureId,
+} from '@velaros/core/types'
 import type { ToolCategoryId } from '@velaros/core/types'
 import { ChatRuntimeEvents } from '@velaros/core/types'
 import { normalizeSessionLineageId } from '@velaros/core/utils/sessionLineage'
@@ -58,10 +62,7 @@ import type {
   AgentRunnerDomainServices,
   AgentRunnerInfrastructure,
 } from './AgentRunnerTypes'
-import {
-  type AgentSurfaceProfile,
-  AgentSurfaceRegistry,
-} from './AgentSurfaceProfile'
+import { type AgentSurfaceProfile, AgentSurfaceRegistry } from './AgentSurfaceProfile'
 import { CodingSessionTracker } from './CodingSessionTracker'
 import { type ModelRuntime } from './ModelRuntime'
 import { resolveSubAgentExecutionKey, type SubAgentDispatcher } from './SubAgentDispatcher'
@@ -267,6 +268,20 @@ class AgentRunner {
     return this.workspaceCrew.captureBrowserPreview(parentCrewSessionId, instanceId, options)
   }
 
+  public startWorkspaceCrewBrowserPreviewStream(
+    parentCrewSessionId: string,
+    instanceId: string,
+    options: { maxWidth?: number; quality?: number },
+    onEvent: (event: BrowserPagePreviewStreamEvent) => void
+  ): Promise<() => Promise<void>> {
+    return this.workspaceCrew.startBrowserPreviewStream(
+      parentCrewSessionId,
+      instanceId,
+      options,
+      onEvent
+    )
+  }
+
   /**
    * 解析桌面控制 sidecar：优先用注入实例，否则懒创建一个进程级单例。
    * 只构造管理器对象，不在此处启动子进程；真正的启动由首个工具调用触发。
@@ -320,8 +335,7 @@ class AgentRunner {
     // TODO[主链路-24]: 主 Agent 先建立 session 上下文、角色/工具能力和工具上下文，然后把 history 交给 SoloStreamLoop。
     return this.workspaceRootService.runWithSessionContext(sessionId, async () => {
       const { surfaceProfile: resolvedSurfaceProfile, ...runtimeConfig } = config
-      const persistedBrowserModeActive =
-        this.workspaceRootService.isBrowserModeActive(sessionId)
+      const persistedBrowserModeActive = this.workspaceRootService.isBrowserModeActive(sessionId)
       // 显式声明的 space 是本次执行身份真值。Workbench 会保留后台浏览器页面，
       // 但下一条用户消息仍必须从 Project 起手，不能被持久 browser context 抢走。
       const browserModeActive = runtimeConfig.space
@@ -363,10 +377,9 @@ class AgentRunner {
         // 成员会话声明的固定工作区 space（chat:send 透传）；声明式优先于运行态推断。
         declaredSpace: runtimeConfig.space,
         promptFeatures: requestedPromptFeatures,
-        previousApprovedCategories: (previousApprovedCategories
+        previousApprovedCategories: previousApprovedCategories
           ? [...previousApprovedCategories]
-          : []
-        ),
+          : [],
         autoMemoryEnabled: !!loopConfig.autoMemoryEnabled,
       })
       // 统一理念：当前空间自己的工具默认全部激活+常驻，不再按轮次话术意图临时开
@@ -406,9 +419,9 @@ class AgentRunner {
         selectedSkillIds: loopConfig.selectedSkillIds,
         promptFeatures: requestedPromptFeatures,
         activeWorkspaceSpace: surfaceRunPolicy.activeSpace,
-        allowRuntimeWorkspaceSwitching:
-          surfaceProfile.toolPolicy.allowRuntimeWorkspaceSwitching,
+        allowRuntimeWorkspaceSwitching: surfaceProfile.toolPolicy.allowRuntimeWorkspaceSwitching,
         hiddenToolNames: surfaceProfile.toolPolicy.hiddenToolNames,
+        allowSubAgents: surfaceRunPolicy.allowSubAgents,
       })
       // 工具上下文是工具执行时拿到的「能力包」，包含权限、领域服务、浏览器和执行 API。
       const dispatchConfig: AgentConfig = {
@@ -448,7 +461,7 @@ class AgentRunner {
         const sessionContextSnapshot =
           await this.chatStateStore.loadSessionContextSnapshot(sessionId)
         const workspaceCrew = optionalWhenLazy(
-          surfaceProfile.id !== 'workbench-ai',
+          surfaceRunPolicy.allowWorkspaceCrew,
           () =>
             this.workspaceCrew.createRuntimeForTurn({
               parentCrewSessionId: sessionId,
@@ -491,16 +504,38 @@ class AgentRunner {
           workspaceCrew: workspaceCrew
             ? workspaceCrew.runtime.createToolContext(workspaceCrew.sourceInstanceId, true)
             : undefined,
-          query: async (task, opts) => this.query(task, toolContext, opts),
+          query: surfaceRunPolicy.allowSubAgents
+            ? async (task, opts) => {
+                if (codingSession.getActiveWorkspaceSpace() !== WorkspaceSpaceKind.Project) {
+                  throw new AppError(
+                    'PERMISSION',
+                    'Sub-agent queries are only available from the project workspace.'
+                  )
+                }
+                return this.query(task, toolContext, opts)
+              }
+            : async () => {
+                throw new AppError(
+                  'PERMISSION',
+                  `Agent surface "${surfaceProfile.id}" does not allow sub-agent queries.`
+                )
+              },
           dispatchSubAgent: optionalWhen(
-            surfaceProfile.id !== 'workbench-ai',
-            async (input) =>
-              this.subAgentDispatcher.dispatch({
+            surfaceRunPolicy.allowSubAgents,
+            async (input) => {
+              if (codingSession.getActiveWorkspaceSpace() !== WorkspaceSpaceKind.Project) {
+                throw new AppError(
+                  'PERMISSION',
+                  'Sub-agent dispatch is only available from the project workspace.'
+                )
+              }
+              return this.subAgentDispatcher.dispatch({
                 input,
                 parentCtx: toolContext,
                 events,
                 config: dispatchConfig,
               })
+            }
           ),
           readBackgroundJobOutput: loopConfig.readBackgroundJobOutput,
           waitBackgroundJobs: loopConfig.waitBackgroundJobs,

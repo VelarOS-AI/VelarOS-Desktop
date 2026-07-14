@@ -1,6 +1,7 @@
 import { AppError } from '@velaros/core/error'
 import type {
   CloudAccountBenefitsSnapshot,
+  CloudAccountPageTarget,
   CloudAccountSnapshot,
   CloudFeedbackSubmission,
   CloudGoogleDesktopSession,
@@ -12,6 +13,7 @@ import type {
   CloudSoftwareFeatureAccessSnapshot,
   CloudSupportChatRequest,
   CloudSupportChatResponse,
+  CloudWebsitePageTarget,
   ModelPricingCatalog,
 } from '@velaros/core/types'
 import { TimerScope } from '@velaros/core/utils/TimerScope'
@@ -44,8 +46,14 @@ interface AuthorizedJsonOptions<T> {
 
 type CloudAccountHttpClient = Pick<HttpClient, 'postJson' | 'requestJson'>
 
+const WebsitePagePaths: Readonly<Record<CloudWebsitePageTarget, string>> = {
+  register: '/register',
+  pricing: '/pricing',
+}
+
 export class CloudAccountService {
   readonly #baseUrl: string
+  readonly #websiteOrigin: string
   readonly #http: CloudAccountHttpClient
   readonly #tokens: CloudAccountSessionStore
   readonly #openExternal: (url: string) => Promise<void>
@@ -58,6 +66,7 @@ export class CloudAccountService {
   #sessionRefresh: Nullable<Promise<CloudPasswordSession>> = null
   #storedSessionLoadAllowed = true
   #googleSignIn: Nullable<Promise<CloudAccountSnapshot>> = null
+  #accountLinks: Nullable<CloudAccountSnapshot['links']> = null
   #modelPricingCache: Nullable<{
     catalog: ModelPricingCatalog
     expiresAt: number
@@ -65,6 +74,7 @@ export class CloudAccountService {
 
   constructor(
     baseUrl: string,
+    websiteOrigin: string,
     http: CloudAccountHttpClient,
     tokens: CloudAccountSessionStore,
     openExternal: (url: string) => Promise<void>,
@@ -74,6 +84,7 @@ export class CloudAccountService {
     sessionAccess: CloudSessionAccess = cloudSessionAccess
   ) {
     this.#baseUrl = baseUrl.trim().replace(/\/$/, '')
+    this.#websiteOrigin = this.#normalizeWebsiteOrigin(websiteOrigin)
     this.#http = http
     this.#tokens = tokens
     this.#openExternal = openExternal
@@ -101,6 +112,7 @@ export class CloudAccountService {
     this.#storedSessionLoadAllowed = false
     this.#sessionAccess.setAuthenticated(false)
     this.#onFeatureAccess(null)
+    this.#accountLinks = null
     await this.#mutateStoredSession(() => this.#tokens.clear())
   }
 
@@ -116,6 +128,7 @@ export class CloudAccountService {
   public async getSnapshot(): Promise<CloudAccountSnapshot> {
     return this.#authorizedJson<CloudAccountSnapshot>('/v1/account/usage', {
       onSuccess: (snapshot) => {
+        this.#accountLinks = snapshot.links
         this.#sessionAccess.setAuthenticated(true)
         this.#onFeatureAccess(snapshot.features)
       },
@@ -201,6 +214,24 @@ export class CloudAccountService {
       method: 'POST',
       body: input,
     })
+  }
+
+  /** 只按 renderer IPC 传入的封闭枚举打开官网公共页面。 */
+  public async openWebsitePage(target: CloudWebsitePageTarget): Promise<void> {
+    const url = new URL(WebsitePagePaths[target], `${this.#websiteOrigin}/`)
+    await this.#openExternal(url.toString())
+  }
+
+  /**
+   * 从已认证的 Cloud 快照打开账户链接。
+   * renderer 不传 URL；main 使用前按当前官网配置精确校验 origin。
+   */
+  public async openAccountPage(target: CloudAccountPageTarget): Promise<void> {
+    if (!this.#accountLinks) await this.getSnapshot()
+    const value = this.#accountLinks?.[target]
+    if (!value) throw new AppError('INVARIANT', 'VelarOS 账户链接暂不可用。')
+    const url = this.#requireTrustedWebsiteUrl(value)
+    await this.#openExternal(url.toString())
   }
 
   public getPluginArtifactBaseUrl(): string {
@@ -320,6 +351,41 @@ export class CloudAccountService {
     if (url.protocol !== 'https:' || url.hostname !== 'accounts.google.com') {
       throw new AppError('SECURITY', 'Google 登录地址不受信任。')
     }
+  }
+
+  #normalizeWebsiteOrigin(value: string): string {
+    let url: URL
+    try {
+      url = new URL(value)
+    } catch (error) {
+      throw new AppError('INVARIANT', 'VelarOS 官网地址配置无效。', error)
+    }
+    const loopback =
+      url.hostname === 'localhost' || url.hostname === '127.0.0.1' || url.hostname === '::1'
+    if (
+      (url.protocol !== 'https:' && !(url.protocol === 'http:' && loopback)) ||
+      url.username ||
+      url.password ||
+      url.search ||
+      url.hash ||
+      (url.pathname !== '/' && url.pathname !== '')
+    ) {
+      throw new AppError('INVARIANT', 'VelarOS 官网地址必须是安全的 origin。')
+    }
+    return url.origin
+  }
+
+  #requireTrustedWebsiteUrl(value: string): URL {
+    let url: URL
+    try {
+      url = new URL(value)
+    } catch (error) {
+      throw new AppError('SECURITY', 'VelarOS 账户链接无效。', error)
+    }
+    if (url.username || url.password || url.origin !== this.#websiteOrigin) {
+      throw new AppError('SECURITY', 'VelarOS 账户链接不受信任。')
+    }
+    return url
   }
 
   async #requireSession(): Promise<CloudAccountSessionLease> {

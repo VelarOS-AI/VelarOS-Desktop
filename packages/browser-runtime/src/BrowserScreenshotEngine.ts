@@ -13,6 +13,8 @@ import type {
   BrowserElementTargetHint,
   BrowserLoginDetection,
   BrowserPagePreviewFrame,
+  BrowserPagePreviewPointerEvent,
+  BrowserPagePreviewStreamEvent,
   BrowserPageStabilityResult,
   BrowserScreencastStartOptions,
   BrowserScreencastStartResult,
@@ -35,7 +37,7 @@ import {
   toPortableRelativePath,
 } from '@velaros/core/utils/PathContainmentHelper'
 
-import type { BrowserPageDriverScreenshotOptions } from './BrowserPageDriver'
+import type { BrowserPageDriver, BrowserPageDriverScreenshotOptions } from './BrowserPageDriver'
 import type { BrowserPageWaiter } from './BrowserPageWaiter'
 import {
   type BrowserRuntimeKernel,
@@ -101,6 +103,10 @@ const DefaultPreviewMaxWidth = 720
 
 const DefaultPreviewJpegQuality = 68
 
+const DefaultPreviewStreamMaxWidth = 960
+
+const DefaultPreviewStreamMaxHeight = 1_600
+
 /**
  * 截图域执行体：视口/全页/区域截图、元素标注与图例、模型压缩图、diff 采样、
  * 页面元数据脚本与登录态启发检测。
@@ -113,6 +119,14 @@ export class BrowserScreenshotEngine {
   private readonly screenshotDiffFrames = new Map<string, BrowserScreenshotDiffFrame>()
   /** 录屏中的会话（sessionId → 开始信息）。 */
   private readonly screencasts = new Map<string, { startedAt: number; url: string }>()
+  /** UI 画中画实时流；页面帧与指针事件分开发送，不在主进程累计 JPEG。 */
+  private readonly previewStreams = new Map<
+    string,
+    {
+      driver: BrowserPageDriver
+      onEvent: (event: BrowserPagePreviewStreamEvent) => void
+    }
+  >()
 
   constructor(
     private readonly kernel: BrowserRuntimeKernel,
@@ -176,6 +190,95 @@ export class BrowserScreenshotEngine {
       title: toNullable(pageState.title),
       capturedAt: Date.now(),
     }
+  }
+
+  /**
+   * 用 CDP Page.startScreencast 向宿主画中画持续推帧。
+   *
+   * 与 capturePreviewFrame 不同，这里不轮询截图、不进入 actionQueue，也不在主进程保存帧；
+   * 页面每次合成的新画面会直接交给 renderer，关闭窗口时由 stopPreviewFrameStream 释放。
+   */
+  public async startPreviewFrameStream(
+    sessionId: string,
+    context: BrowserSiteContext,
+    options: { maxWidth?: number; quality?: number },
+    onEvent: (event: BrowserPagePreviewStreamEvent) => void,
+    abortSignal?: AbortSignal
+  ): Promise<void> {
+    abortSignal?.throwIfAborted()
+    if (this.previewStreams.has(sessionId)) {
+      throw new AppError('VALIDATION', '该后台浏览器画中画已经在实时同步。')
+    }
+
+    const externalSession = this.kernel.getExternalPageSession(sessionId)
+    if (!externalSession) {
+      throw new AppError('NOT_FOUND', '后台浏览器页面尚未就绪，无法启动实时预览。')
+    }
+    const driver = externalSession.driver
+    if (!driver.startScreencast || !driver.stopScreencast) {
+      throw new AppError('VALIDATION', '当前外部浏览器 driver 不支持实时画面同步。')
+    }
+    if (driver.isScreencasting?.()) {
+      throw new AppError('VALIDATION', '页面正在执行其他录屏任务，暂时无法启动画中画。')
+    }
+
+    const pageState = await this.kernel.refreshPageDriverSessionState(
+      sessionId,
+      { driver, externalSession },
+      context.url
+    )
+    const maxWidth = clampInteger(options.maxWidth, 240, 1_280, DefaultPreviewStreamMaxWidth)
+    const quality = clampInteger(options.quality, 35, 90, 62)
+
+    await driver.startScreencast(
+      {
+        maxWidth,
+        maxHeight: DefaultPreviewStreamMaxHeight,
+        everyNthFrame: 1,
+        maxFrames: Number.MAX_SAFE_INTEGER,
+      },
+      {
+        retainFrames: false,
+        quality,
+        onFrame: (captured) => {
+          const sourceWidth = Math.max(1, captured.width)
+          const sourceHeight = Math.max(1, captured.height)
+          const scale = Math.min(
+            1,
+            maxWidth / sourceWidth,
+            DefaultPreviewStreamMaxHeight / sourceHeight
+          )
+          onEvent({
+            kind: 'frame',
+            frame: {
+              dataUrl: `data:image/jpeg;base64,${captured.bytes.toString('base64')}`,
+              width: Math.max(1, Math.round(sourceWidth * scale)),
+              height: Math.max(1, Math.round(sourceHeight * scale)),
+              url: driver.getURL() || pageState.url || context.url,
+              title: toNullable(driver.getTitle()),
+              capturedAt: Number.isFinite(captured.timestamp)
+                ? Math.round(captured.timestamp * 1_000)
+                : Date.now(),
+            },
+          })
+        },
+      }
+    )
+    this.previewStreams.set(sessionId, { driver, onEvent })
+  }
+
+  /** 高频指针更新沿现有画中画通道发送，避免为了移动光标重复编码整张页面。 */
+  public notifyPreviewPointer(sessionId: string, pointer: BrowserPagePreviewPointerEvent): void {
+    this.previewStreams.get(sessionId)?.onEvent({ kind: 'pointer', pointer })
+  }
+
+  /** 停止画中画的 CDP 实时流；重复调用安全。 */
+  public async stopPreviewFrameStream(sessionId: string): Promise<void> {
+    const stream = this.previewStreams.get(sessionId)
+    if (!stream) return
+    this.previewStreams.delete(sessionId)
+    if (!stream.driver.stopScreencast || !stream.driver.isScreencasting?.()) return
+    await stream.driver.stopScreencast().then(() => undefined)
   }
 
   /** 开始页面录屏（GIF 产物）。 */
@@ -251,7 +354,10 @@ export class BrowserScreenshotEngine {
       decode: createElectronScreencastFrameDecoder(),
     })
 
-    const stem = options.name?.trim().replace(/[^\w一-龥-]+/g, '-').slice(0, 60)
+    const stem = options.name
+      ?.trim()
+      .replace(/[^\w一-龥-]+/g, '-')
+      .slice(0, 60)
     const stamp = new Date().toISOString().replace(/[:.]/g, '-')
     const relativePath = `artifacts/recordings/${stem || `screencast-${stamp}`}.gif`
     const resolvedRoot = resolve(context.workspaceRoot)
@@ -302,7 +408,8 @@ export class BrowserScreenshotEngine {
   ): Promise<BrowserScreenshotArtifact> {
     abortSignal?.throwIfAborted()
     const externalSession = this.getExternalPageSession(sessionId)
-    if (externalSession) return this.captureExternalScreenshot(sessionId, context, externalSession, options)
+    if (externalSession)
+      return this.captureExternalScreenshot(sessionId, context, externalSession, options)
 
     const session = await this.getLivePageSessionUnlocked(sessionId, abortSignal)
     if (this.isWebContentsLoading(session.webContents)) {
@@ -397,7 +504,11 @@ export class BrowserScreenshotEngine {
     }
 
     const metadata = await this.readExternalScreenshotMetadata(session)
-    const screenshotOptions = await this.resolveExternalScreenshotOptions(session, metadata, options)
+    const screenshotOptions = await this.resolveExternalScreenshotOptions(
+      session,
+      metadata,
+      options
+    )
     const captured = await session.driver.captureScreenshot(screenshotOptions)
     const image = electron.nativeImage.createFromBuffer(captured.bytes)
     if (image.isEmpty()) {
@@ -478,12 +589,7 @@ export class BrowserScreenshotEngine {
 
     const rawOptions = isObject(options) ? options : {}
     return {
-      maxWidth: clampInteger(
-        rawOptions.maxWidth,
-        320,
-        32_000,
-        DefaultScreenshotFullPageMaxWidth
-      ),
+      maxWidth: clampInteger(rawOptions.maxWidth, 320, 32_000, DefaultScreenshotFullPageMaxWidth),
       maxHeight: clampInteger(
         rawOptions.maxHeight,
         240,
@@ -500,12 +606,7 @@ export class BrowserScreenshotEngine {
 
     const rawOptions = isObject(options) ? options : {}
     return {
-      maxWidth: clampInteger(
-        rawOptions.maxWidth,
-        320,
-        3840,
-        DefaultScreenshotModelImageMaxWidth
-      ),
+      maxWidth: clampInteger(rawOptions.maxWidth, 320, 3840, DefaultScreenshotModelImageMaxWidth),
       maxHeight: clampInteger(
         rawOptions.maxHeight,
         240,
@@ -552,7 +653,8 @@ export class BrowserScreenshotEngine {
   ): Promise<BrowserPageDriverScreenshotOptions> {
     if (options.region) {
       const clip = await this.resolveExternalScreenshotRegionRect(session, options.region)
-      if (clip) return {
+      if (clip)
+        return {
           mode: 'region',
           metadata,
           clip,
@@ -560,7 +662,8 @@ export class BrowserScreenshotEngine {
     }
 
     const fullPageOptions = this.resolveScreenshotFullPageOptions(options.fullPage)
-    if (fullPageOptions) return {
+    if (fullPageOptions)
+      return {
         mode: 'full-page',
         metadata,
         maxWidth: fullPageOptions.maxWidth,
@@ -1039,6 +1142,7 @@ export class BrowserScreenshotEngine {
         width,
         height,
         webPreferences: {
+          devTools: !electron.app.isPackaged,
           backgroundThrottling: false,
           contextIsolation: true,
           nodeIntegration: false,
@@ -1229,12 +1333,7 @@ export class BrowserScreenshotEngine {
         32_000,
         DEFAULT_BROWSER_VIEWPORT.height
       ),
-      deviceScaleFactor: clampNumber(
-        readFiniteNumber(pageMetadata.deviceScaleFactor),
-        0.1,
-        8,
-        1
-      ),
+      deviceScaleFactor: clampNumber(readFiniteNumber(pageMetadata.deviceScaleFactor), 0.1, 8, 1),
       zoomFactor: clampZoomFactor(session.webContents.getZoomFactor(), 1),
       cursor: this.normalizeScreenshotCursor(pageMetadata.cursor),
       elementLabels,
@@ -1291,12 +1390,7 @@ export class BrowserScreenshotEngine {
         32_000,
         DEFAULT_BROWSER_VIEWPORT.height
       ),
-      deviceScaleFactor: clampNumber(
-        readFiniteNumber(pageMetadata.deviceScaleFactor),
-        0.1,
-        8,
-        1
-      ),
+      deviceScaleFactor: clampNumber(readFiniteNumber(pageMetadata.deviceScaleFactor), 0.1, 8, 1),
       zoomFactor: clampZoomFactor(readFiniteNumber(pageMetadata.zoomFactor), 1),
       cursor: this.normalizeScreenshotCursor(pageMetadata.cursor),
       elementLabels: [],
@@ -1780,5 +1874,4 @@ export class BrowserScreenshotEngine {
       relativePath: toPortableRelativePath(pathFromRoot),
     }
   }
-
 }

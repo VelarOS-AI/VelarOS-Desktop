@@ -19,6 +19,7 @@ import type {
   BackendLogNotificationEvent,
   BrowserPageNavigationResult,
   BrowserPagePreviewFrame,
+  BrowserPagePreviewStreamEvent,
   BrowserPageWindowState,
   BrowserRecipeSkeletonPreview,
   BrowserScreenshotArtifact,
@@ -34,6 +35,8 @@ import type {
   ChatContextRetrievalIndexDiagnostics,
   ChatContextRetrievalIndexDiagnosticsRequest,
   ChatFolderRegistrySnapshot,
+  ChatGenerateSuggestionsRequest,
+  ChatGenerateSuggestionsResponse,
   ChatGetGoalLifecycleRequest,
   ChatGetGoalLifecycleResponse,
   ChatHookArmHandoffEvent,
@@ -78,6 +81,7 @@ import type {
   ChatWorkspaceCrewSessionReconcileRequest,
   CliConnectorCatalog,
   CloudAccountBenefitsSnapshot,
+  CloudAccountPageTarget,
   CloudAccountRedeemRequest,
   CloudAccountSignInRequest,
   CloudAccountSnapshot,
@@ -87,6 +91,7 @@ import type {
   CloudRedeemCodeResult,
   CloudSupportChatRequest,
   CloudSupportChatResponse,
+  CloudWebsitePageTarget,
   CustomAgentMarketCatalog,
   CustomSubAgentDescriptor,
   ExecutionAbortSubAgentWorkerRequest,
@@ -332,7 +337,10 @@ export interface AppCrewBrowserPreviewWindowRequest extends AppCrewBrowserPrevie
   locale: AppLocale
 }
 
-export type AppCrewBrowserPreviewWindowMotion = 'focus' | 'moving' | 'settled'
+export interface AppCrewBrowserPreviewWindowMoveRequest {
+  x: number
+  y: number
+}
 
 export interface SystemSetAppResourcePluginEnabledRequest {
   id: AppResourcePluginId
@@ -362,6 +370,11 @@ export type IpcRequestContracts = {
   >
   [IpcChannel.App_CloseCrewBrowserPreviewWindow]: IpcRequestContract<void, void>
   [IpcChannel.App_SetCrewBrowserPreviewAspectRatio]: IpcRequestContract<number, void>
+  [IpcChannel.App_ActivateCrewBrowserPreviewWindow]: IpcRequestContract<void, void>
+  [IpcChannel.App_MoveCrewBrowserPreviewWindow]: IpcRequestContract<
+    AppCrewBrowserPreviewWindowMoveRequest,
+    void
+  >
 
   [IpcChannel.Account_SignIn]: IpcRequestContract<
     CloudAccountSignInRequest,
@@ -388,6 +401,8 @@ export type IpcRequestContracts = {
     CloudSupportChatRequest,
     Result<CloudSupportChatResponse>
   >
+  [IpcChannel.Account_OpenWebsitePage]: IpcRequestContract<CloudWebsitePageTarget, Result<void>>
+  [IpcChannel.Account_OpenAccountPage]: IpcRequestContract<CloudAccountPageTarget, Result<void>>
 
   [IpcChannel.Chat_Send]: IpcRequestContract<ChatSendRequest, void>
   [IpcChannel.Chat_HookBridgeReady]: IpcRequestContract<void, void>
@@ -399,6 +414,10 @@ export type IpcRequestContracts = {
   [IpcChannel.Chat_SummarizeForHandoff]: IpcRequestContract<
     ChatSummarizeForHandoffRequest,
     Result<ChatSummarizeForHandoffResponse>
+  >
+  [IpcChannel.Chat_GenerateSuggestions]: IpcRequestContract<
+    ChatGenerateSuggestionsRequest,
+    Result<ChatGenerateSuggestionsResponse>
   >
   [IpcChannel.Chat_CompactContext]: IpcRequestContract<
     ChatCompactContextRequest,
@@ -440,6 +459,11 @@ export type IpcRequestContracts = {
     ChatWorkspaceCrewBrowserPreviewRequest,
     Result<BrowserPagePreviewFrame>
   >
+  [IpcChannel.Chat_StartWorkspaceCrewBrowserPreviewStream]: IpcRequestContract<
+    ChatWorkspaceCrewBrowserPreviewRequest,
+    Result<void>
+  >
+  [IpcChannel.Chat_StopWorkspaceCrewBrowserPreviewStream]: IpcRequestContract<void, Result<void>>
   [IpcChannel.Chat_CancelWorkspaceCrewInstance]: IpcRequestContract<
     ChatWorkspaceCrewInstanceCancelRequest,
     Result<Array<Record<string, unknown>>>
@@ -1049,7 +1073,6 @@ export type IpcEventContracts = {
   [IpcChannel.App_CrewBrowserPreviewWindowsChanged]: IpcEventContract<
     AppCrewBrowserPreviewWindowIdentity[]
   >
-  [IpcChannel.App_CrewBrowserPreviewWindowMotion]: IpcEventContract<AppCrewBrowserPreviewWindowMotion>
   [IpcChannel.App_BackendLogNotification]: IpcEventContract<BackendLogNotificationEvent>
   [IpcChannel.Chat_StreamDelta]: IpcEventContract<ChatStreamDeltaEnvelope>
   [IpcChannel.Chat_StreamEvent]: IpcEventContract<ChatStreamEventEnvelope>
@@ -1060,6 +1083,7 @@ export type IpcEventContracts = {
   [IpcChannel.Chat_HookArmHandoff]: IpcEventContract<ChatHookArmHandoffEvent>
   [IpcChannel.Chat_HookResolveHandoff]: IpcEventContract<ChatHookResolveHandoffEvent>
   [IpcChannel.Chat_WorkspaceCrewDebugSnapshotChanged]: IpcEventContract<ChatWorkspaceCrewDebugSnapshotChangedEvent>
+  [IpcChannel.Chat_WorkspaceCrewBrowserPreviewEvent]: IpcEventContract<BrowserPagePreviewStreamEvent>
   [IpcChannel.Chat_TurnContextChanged]: IpcEventContract<ChatTurnContextChangedEvent>
   [IpcChannel.Scheduler_TasksChanged]: IpcEventContract<ScheduledTasksChangedEvent>
   [IpcChannel.Workbench_RunCommandOutput]: IpcEventContract<WorkbenchRunCommandOutputEvent>

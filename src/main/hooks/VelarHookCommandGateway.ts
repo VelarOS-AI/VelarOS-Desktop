@@ -25,6 +25,7 @@ interface VelarHookCommandAdapters {
   provideInput: VelarHookCommandAdapter<'provide_input'>
   focusSession: VelarHookCommandAdapter<'focus_session'>
   captureWindow: VelarHookCommandAdapter<'capture_window'>
+  showBrowserPreview: VelarHookCommandAdapter<'show_browser_preview'>
   getStatus: VelarHookCommandAdapter<'get_status'>
   getTranscript: VelarHookCommandAdapter<'get_transcript'>
   getDebug: VelarHookCommandAdapter<'get_debug'>
@@ -148,6 +149,8 @@ class VelarHookCommandGateway {
         return this.adapters.focusSession(command, authorization)
       case 'capture_window':
         return this.adapters.captureWindow(command, authorization)
+      case 'show_browser_preview':
+        return this.adapters.showBrowserPreview(command, authorization)
       case 'get_status':
         return this.adapters.getStatus(command, authorization)
       case 'get_transcript':
@@ -222,6 +225,18 @@ class VelarHookCommandGateway {
         return null
       case 'provide_input':
         if (!this.isNonBlank(command.answer)) return { code: 'INVALID_ANSWER', message: 'answer is required.' }
+        return null
+      case 'show_browser_preview':
+        if (!this.isNonBlank(command.instanceId))
+          return { code: 'INVALID_INSTANCE', message: 'instanceId is required.' }
+        if (isPresent(command.title) && !this.isNonBlank(command.title))
+          return { code: 'INVALID_TITLE', message: 'title must not be blank.' }
+        if (
+          isPresent(command.locale) &&
+          command.locale !== 'zh-CN' &&
+          command.locale !== 'en-US'
+        )
+          return { code: 'INVALID_LOCALE', message: 'locale must be zh-CN or en-US.' }
         return null
       case 'resolve_handoff':
         if (!isBoolean(command.approved))

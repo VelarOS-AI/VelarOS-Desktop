@@ -42,7 +42,13 @@ import type {
   SystemRestoreWorkspaceCheckpointResult,
   WorkspaceCheckpointSnapshot,
 } from '@velaros/core/types'
-import type { EditIntent, FileListEntry, ReadResult, SearchHit, WorkspaceKernel } from '@velaros/workspace'
+import type {
+  EditIntent,
+  FileListEntry,
+  ReadResult,
+  SearchHit,
+  WorkspaceKernel,
+} from '@velaros/workspace'
 
 import type { WorkspaceCollaborationCoordinator } from '../collaboration'
 import type { WorkspaceSnapshotService } from '../snapshot/WorkspaceSnapshotService'
@@ -51,10 +57,7 @@ import type { GitStore } from '../storage/git/Store'
 
 import type { WorkspaceKernelRegistry } from './KernelRegistry'
 import type { WorkspaceTransactionPreviewCache } from './PreviewCache'
-import {
-  createUnknownWorkspaceProjectInfo,
-  readWorkspacePackageJson,
-} from './ProjectMetadata'
+import { createUnknownWorkspaceProjectInfo, readWorkspacePackageJson } from './ProjectMetadata'
 import type { WorkspaceRootService } from './Roots'
 import type { WorkspaceVerificationService } from './Verification'
 
@@ -536,48 +539,78 @@ class WorkspaceDomainService {
   }
 
   /** 回退已经应用的文件变更事务。 */
-  public async rollbackFileChange(changeId: string): Promise<SystemRollbackFileChangeResult> {
+  public async rollbackFileChange(
+    changeId: string,
+    path?: string
+  ): Promise<SystemRollbackFileChangeResult> {
     const entry = this.getOwnedPreviewEntry(changeId, '找不到回退快照。')
-    this.assertPreviewRevertAvailable(entry, '该变更快照仅用于展示，无法回退。')
+    const selectedPreview = path ? this.selectPreviewForPath(entry, path) : null
+    const mutationEntry = selectedPreview
+      ? { ...entry, preview: selectedPreview, previews: [selectedPreview] }
+      : entry
+    this.assertPreviewRevertAvailable(mutationEntry, '该变更快照仅用于展示，无法回退。')
 
-    await this.runFileChangeTransactionMutation(entry, 'rollback file change transaction', async () => {
-      const kernel = await this.kernelRegistry.getOrCreate(entry.rootPath)
-      if (kernel.getTransaction(changeId)) {
-        await kernel.rollback({ transactionId: changeId })
-      } else {
-        await this.replayFileChangePreview(kernel, entry, 'rollback')
-        this.txPreviewCache.markRolledBack(changeId)
+    await this.runFileChangeTransactionMutation(
+      mutationEntry,
+      'rollback file change transaction',
+      async () => {
+        const kernel = await this.kernelRegistry.getOrCreate(mutationEntry.rootPath)
+        if (!selectedPreview && kernel.getTransaction(changeId)) {
+          await kernel.rollback({ transactionId: changeId })
+        } else {
+          await this.replayFileChangePreview(kernel, mutationEntry, 'rollback')
+          if (selectedPreview) {
+            this.txPreviewCache.markPathRolledBack(changeId, selectedPreview.path)
+          } else {
+            this.txPreviewCache.markRolledBack(changeId)
+          }
+        }
+        this.emitWorkspaceFilesChangedForPreviewEntry(mutationEntry)
       }
-      this.emitWorkspaceFilesChangedForPreviewEntry(entry)
-    })
+    )
 
     return {
       changeId,
-      path: entry.preview.path,
+      path: mutationEntry.preview.path,
       rolledBack: true,
       alreadyRolledBack: false,
     }
   }
 
   /** Re-apply a previously rolled-back transaction. */
-  public async restoreFileChange(changeId: string): Promise<SystemRestoreFileChangeResult> {
+  public async restoreFileChange(
+    changeId: string,
+    path?: string
+  ): Promise<SystemRestoreFileChangeResult> {
     const entry = this.getOwnedPreviewEntry(changeId, '找不到恢复快照。')
-    this.assertPreviewRevertAvailable(entry, '该变更快照仅用于展示，无法恢复。')
+    const selectedPreview = path ? this.selectPreviewForPath(entry, path) : null
+    const mutationEntry = selectedPreview
+      ? { ...entry, preview: selectedPreview, previews: [selectedPreview] }
+      : entry
+    this.assertPreviewRevertAvailable(mutationEntry, '该变更快照仅用于展示，无法恢复。')
 
-    await this.runFileChangeTransactionMutation(entry, 'restore file change transaction', async () => {
-      const kernel = await this.kernelRegistry.getOrCreate(entry.rootPath)
-      if (kernel.getTransaction(changeId)) {
-        await kernel.applyEdit({ transactionId: changeId })
-      } else {
-        await this.replayFileChangePreview(kernel, entry, 'restore')
-        this.txPreviewCache.markApplied(changeId)
+    await this.runFileChangeTransactionMutation(
+      mutationEntry,
+      'restore file change transaction',
+      async () => {
+        const kernel = await this.kernelRegistry.getOrCreate(mutationEntry.rootPath)
+        if (!selectedPreview && kernel.getTransaction(changeId)) {
+          await kernel.applyEdit({ transactionId: changeId })
+        } else {
+          await this.replayFileChangePreview(kernel, mutationEntry, 'restore')
+          if (selectedPreview) {
+            this.txPreviewCache.markPathApplied(changeId, selectedPreview.path)
+          } else {
+            this.txPreviewCache.markApplied(changeId)
+          }
+        }
+        this.emitWorkspaceFilesChangedForPreviewEntry(mutationEntry)
       }
-      this.emitWorkspaceFilesChangedForPreviewEntry(entry)
-    })
+    )
 
     return {
       changeId,
-      path: entry.preview.path,
+      path: mutationEntry.preview.path,
       rolledBack: false,
       alreadyRestored: false,
     }
@@ -620,7 +653,15 @@ class WorkspaceDomainService {
   ): Promise<void> {
     const previews = entry.previews?.length ? entry.previews : [entry.preview]
     const orderedPreviews = mode === 'rollback' ? [...previews].reverse() : previews
-    const operations = orderedPreviews.map((preview) => this.toReplayEditIntent(preview, mode))
+    const operations: EditIntent[] = []
+    for (const preview of orderedPreviews) {
+      const intent = this.toReplayEditIntent(preview, mode)
+      if (intent.operation.type === 'delete_file') {
+        const current = await kernel.stat({ path: preview.path })
+        if (!current.exists) continue
+      }
+      operations.push(intent)
+    }
     if (operations.isEmpty) return
 
     const tx = await kernel.prepareEdit({
@@ -663,21 +704,21 @@ class WorkspaceDomainService {
   }
 
   private selectPreviewForPath(
-    entry: { preview: SystemFileChangePreviewResult; previews?: SystemFileChangePreviewResult[] },
+    entry: {
+      rootPath?: string
+      preview: SystemFileChangePreviewResult
+      previews?: SystemFileChangePreviewResult[]
+    },
     path?: string
   ): SystemFileChangePreviewResult {
     const requestedPath = path?.trim()
     if (!requestedPath) return entry.preview
 
-    const normalizedRequestedPath = this.normalizePreviewPath(requestedPath)
+    const normalizedRequestedPath = this.normalizePreviewPath(requestedPath, entry.rootPath)
     const previews = entry.previews?.isEmpty ? [entry.preview] : (entry.previews ?? [entry.preview])
     const match = previews.find((preview) => {
-      const normalizedPreviewPath = this.normalizePreviewPath(preview.path)
-      return (
-        normalizedPreviewPath === normalizedRequestedPath ||
-        normalizedPreviewPath.endsWith(`/${normalizedRequestedPath}`) ||
-        normalizedRequestedPath.endsWith(`/${normalizedPreviewPath}`)
-      )
+      const normalizedPreviewPath = this.normalizePreviewPath(preview.path, entry.rootPath)
+      return normalizedPreviewPath === normalizedRequestedPath
     })
 
     if (!match) {
@@ -690,8 +731,12 @@ class WorkspaceDomainService {
     return match
   }
 
-  private normalizePreviewPath(path: string): string {
-    return path.replaceAll('\\', '/').replace(/^\/+/, '')
+  private normalizePreviewPath(path: string, rootPath?: string): string {
+    const normalizedPath = path.trim().replaceAll('\\', '/').replace(/\/+$/u, '')
+    const normalizedRoot = rootPath?.trim().replaceAll('\\', '/').replace(/\/+$/u, '')
+    if (normalizedRoot && normalizedPath.startsWith(`${normalizedRoot}/`))
+      return normalizedPath.slice(normalizedRoot.length + 1)
+    return normalizedPath.replace(/^\/+/, '')
   }
 
   private async runFileChangeTransactionMutation<T>(
@@ -843,7 +888,6 @@ class WorkspaceDomainService {
 
     return roots.filter((path) => path === normalizedRootPath)
   }
-
 }
 
 export { WorkspaceDomainService }

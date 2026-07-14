@@ -63,39 +63,35 @@ export function RedeemCodeDialog({
       open={open}
       onOpenChange={handleOpenChange}
       title={t('account.redeemTitle')}
-      description={t('account.redeemDescription')}
       size="md"
       chroming="soft"
-      bodyClassName={styles.body}
-      footer={
-        <Button size="sm" onClick={() => handleOpenChange(false)}>
-          {t('common.close')}
-        </Button>
-      }
+      className={styles.dialog}
     >
-      <section className={styles.card}>
+      <form className={styles.card} onSubmit={(event) => void submit(event)}>
         <span className={styles.icon}>
-          <GiftIcon size={19} />
+          <GiftIcon size={24} weight="fill" />
         </span>
-        <div>
-          <span className={styles.eyebrow}>{t('account.redeemCodeLabel')}</span>
+        <div className={styles.copy}>
           <h3>{t('account.redeemTitle')}</h3>
           <p>{t('account.redeemDescription')}</p>
         </div>
-        <form className={styles.redeemForm} onSubmit={(event) => void submit(event)}>
-          <Input
-            value={code}
-            autoCapitalize="characters"
-            autoComplete="off"
-            placeholder={t('account.redeemCodePlaceholder')}
-            disabled={redeeming}
-            onChange={(event) => setCode(event.target.value.toUpperCase())}
-          />
-          <Button type="submit" size="sm" disabled={redeeming || !code.trim()}>
-            {redeeming ? t('account.redeemSubmitting') : t('account.redeemSubmit')}
-          </Button>
-        </form>
-      </section>
+        <label className={styles.field}>
+          <span className={styles.eyebrow}>{t('account.redeemCodeLabel')}</span>
+          <div className={styles.inputRow}>
+            <Input
+              value={code}
+              autoCapitalize="characters"
+              autoComplete="off"
+              placeholder={t('account.redeemCodePlaceholder')}
+              disabled={redeeming}
+              onChange={(event) => setCode(event.target.value.toUpperCase())}
+            />
+            <Button type="submit" disabled={redeeming || !code.trim()}>
+              {redeeming ? t('account.redeemSubmitting') : t('account.redeemSubmit')}
+            </Button>
+          </div>
+        </label>
+      </form>
 
       {!!message && (
         <p className={styles.success}>

@@ -13,7 +13,8 @@
 }
 
 .trigger {
-  @apply flex h-10 w-full items-center gap-2.5 rounded-xl border-0 bg-transparent px-2 text-left text-foreground outline-none transition-colors;
+  @apply flex w-full items-center gap-2 rounded-[var(--shell-sidebar-item-radius)] border-0 bg-transparent px-2 text-left text-foreground outline-none transition-colors;
+  height: var(--shell-sidebar-item-height);
 }
 
 .trigger:hover,
@@ -26,7 +27,7 @@
 }
 
 .avatar {
-  @apply flex size-7 shrink-0 items-center justify-center rounded-full bg-muted text-[10px] font-semibold tracking-[0.02em] text-muted-foreground;
+  @apply flex size-6 shrink-0 items-center justify-center rounded-full bg-muted text-[9px] font-semibold tracking-[0.02em] text-muted-foreground;
 }
 
 .avatar[data-signed-in='true'] {
@@ -38,19 +39,28 @@
 }
 
 .popover {
-  @apply w-[248px] rounded-2xl border border-border bg-popover p-2 text-popover-foreground shadow-xl;
+  @apply w-[272px] rounded-[15px] border border-border bg-popover p-1.5 text-popover-foreground shadow-xl;
 }
 
 .profile {
-  @apply flex items-center gap-3 px-2 py-2;
+  @apply flex h-9 w-full items-center gap-2 rounded-[10px] border-0 bg-transparent px-2 text-left outline-none transition-colors;
+}
+
+.profile:hover:not(:disabled),
+.profile:focus-visible,
+.profile[data-active='true'] {
+  @apply bg-muted;
+}
+
+.profile:disabled {
+  @apply cursor-default opacity-100;
 }
 
 .profileText {
   @apply min-w-0 flex-1;
 }
 
-.profileText strong,
-.profileText span {
+.profileText strong {
   @apply block truncate;
 }
 
@@ -70,20 +80,16 @@
   @apply text-sm font-semibold text-foreground;
 }
 
-.profileText span {
-  @apply mt-0.5 text-xs text-muted-foreground;
-}
-
 .separator {
-  @apply my-1 h-px bg-border;
+  @apply mx-1.5 my-1 h-px bg-border;
 }
 
 .menu {
-  @apply flex flex-col gap-0.5;
+  @apply flex flex-col;
 }
 
 .menu button {
-  @apply flex h-9 w-full items-center gap-2.5 rounded-lg border-0 bg-transparent px-2.5 text-left text-sm text-foreground outline-none transition-colors;
+  @apply flex h-[34px] w-full items-center gap-2 rounded-[9px] border-0 bg-transparent px-2.5 text-left text-[13px] text-foreground outline-none transition-colors;
 }
 
 .menu button:hover,

@@ -12,7 +12,12 @@ import {
   useMemo,
 } from 'react'
 
-import type { ChatMessage, UserActionCard, UserActionCardResult } from '@velaros/core/types'
+import type {
+  ChatMessage,
+  ChatSuggestionItem,
+  UserActionCard,
+  UserActionCardResult,
+} from '@velaros/core/types'
 
 import type { WorkspaceSessionControlProps } from '@components/business/workspace/workspaceSessionControl.shared'
 import { ChatComposer, type ChatComposerControl } from '@components/chat/composer/ChatComposer'
@@ -36,6 +41,10 @@ export interface ChatSessionPaneComposerCapabilities {
   resolvePlanModePreflightCard?: (result: UserActionCardResult) => void
   restoreMessageToInput: (message: Nullable<ChatMessage>) => Promise<void>
   submitAwaitingInput: (answer: string) => void | Promise<void>
+  suggestions: {
+    landing: ChatSuggestionItem[]
+    applyLandingSuggestion: (id: string) => void
+  }
 }
 
 export interface ChatSessionPaneExecutionCapabilities {
@@ -127,6 +136,7 @@ export function ChatSessionPaneSurface({
         isLanding={isLanding}
         landingSideLayout={landingSideLayout}
         workspaceControl={landingWorkspaceControl}
+        landingSuggestions={capabilities.composer.suggestions.landing}
         preflightUserActionCard={capabilities.composer.planModePreflightCard}
         showLandingWorkspaceControl={showLandingWorkspaceControl}
         scrollRef={scrollRef}
@@ -163,6 +173,10 @@ export function ChatSessionPaneSurface({
         onResolvePreflightUserActionCard={optionalWhen(
           !conversationReadOnly,
           capabilities.composer.resolvePlanModePreflightCard
+        )}
+        onSelectLandingSuggestion={optionalWhen(
+          !conversationReadOnly,
+          capabilities.composer.suggestions.applyLandingSuggestion
         )}
       />
     </ChatToolRenderCapabilitiesProvider>

@@ -11,6 +11,13 @@ import type { ChatPromptFeatureId } from './agent'
 import type { ChatProviderId } from './system'
 import type { ReasoningLevel } from './team'
 
+/** 定时任务无头执行 session 的统一命名空间；主进程和 renderer 都从这里识别来源。 */
+export const ScheduledTaskSessionPrefix = 'scheduled-task:' as const
+
+export function isScheduledTaskSessionId(sessionId: string): boolean {
+  return sessionId.startsWith(ScheduledTaskSessionPrefix)
+}
+
 /** 定时任务保存的附件元数据；普通文件以路径/元信息进入任务上下文。 */
 export interface ScheduledTaskAttachment {
   id: string

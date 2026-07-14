@@ -78,6 +78,7 @@ export function buildStandaloneWorkbenchEmbeddedKernelModel(
 
   return {
     activeProject,
+    aiChanges: model.aiChangeArchive,
     files: {
       tree: {
         project: activeProject,
@@ -130,7 +131,10 @@ export function buildStandaloneWorkbenchEmbeddedKernelModel(
         onOpenContentSearchMatch: (match) =>
           void editorNavigation.goToLocation(match.path, match.line, match.column),
         onSetDirectoryOpen: (path, open) => void workbench.setDirectoryOpen(path, open),
-        onSelectFile: (path) => void editorNavigation.selectFile(path),
+        onSelectFile: (path) => {
+          model.aiChangeArchive.closeSelection()
+          void editorNavigation.selectFile(path)
+        },
       },
     },
     changes: {
@@ -146,7 +150,10 @@ export function buildStandaloneWorkbenchEmbeddedKernelModel(
         selectedFilePath: workbench.selectedFilePath,
         onRefresh: model.actions.refreshGitPanel,
       },
-      onOpenDiff: editorNavigation.openDiff,
+      onOpenDiff: (item) => {
+        model.aiChangeArchive.closeSelection()
+        editorNavigation.openDiff(item)
+      },
       onOpenFile: (path) => void editorNavigation.selectFile(path),
       onDeleteFiles: (items) =>
         model.actions.runTreeMutation(() =>
@@ -178,14 +185,16 @@ export function buildStandaloneWorkbenchEmbeddedKernelModel(
         selectedFile: workbench.selectedFile,
         canEditSelectedFile: workbench.canEditSelectedFile,
         projectContextIndex: workbench.projectContextIndex,
-        isLoadingFile: workbench.isLoadingFile,
         isSavingFile: workbench.isSavingFile,
       },
       gitDecorations: gitState.decorations,
       selectedFileDiagnostics: selectedFileDiagnosticView.diagnostics,
       isSelectedFileDiagnosticsPending: selectedFileDiagnosticView.isPending,
       tabs: {
-        onSelectOpenFile: (path) => void editorNavigation.selectFile(path),
+        onSelectOpenFile: (path) => {
+          model.aiChangeArchive.closeSelection()
+          void editorNavigation.selectFile(path)
+        },
         onCloseOpenFile: workbench.closeOpenFile,
         onCloseOtherOpenFiles: workbench.closeOtherOpenFiles,
         onCloseAllOpenFiles: workbench.closeAllOpenFiles,

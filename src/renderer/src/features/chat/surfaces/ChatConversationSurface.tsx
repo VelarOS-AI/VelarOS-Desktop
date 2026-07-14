@@ -16,7 +16,7 @@ import {
   useEffect,
 } from 'react'
 
-import type { UserActionCard, UserActionCardResult } from '@velaros/core/types'
+import type { ChatSuggestionItem, UserActionCard, UserActionCardResult } from '@velaros/core/types'
 
 import { ChatConversationSkeleton } from '@components/chat/conversation/cards/ChatConversationSkeleton'
 import type { FileChangeSummaryListEntry } from '@components/chat/conversation/files/FileChangeSummaryList'
@@ -52,6 +52,7 @@ interface ChatConversationSurfaceProps {
   workspaceVersion: number
   variant?: ChatConversationSurfaceVariant
   workspaceControl?: ComponentProps<typeof ChatLandingPane>['workspaceControl']
+  landingSuggestions?: ChatSuggestionItem[]
   onOpenBrowserLink?: (url: string) => void | Promise<void>
   onOpenFileChange?: (entry: FileChangeSummaryListEntry) => void | Promise<void>
   selectedWorkerThreadId?: LooseOptional<string>
@@ -69,6 +70,7 @@ interface ChatConversationSurfaceProps {
   }) => Promise<void>
   onDismissStickyDockItem?: (itemId: string) => void
   onResolvePreflightUserActionCard?: (result: UserActionCardResult) => void
+  onSelectLandingSuggestion?: (id: string) => void
 }
 
 export function ChatConversationSurface({
@@ -86,6 +88,7 @@ export function ChatConversationSurface({
   workspaceVersion,
   variant = 'default',
   workspaceControl,
+  landingSuggestions,
   onOpenBrowserLink,
   onOpenFileChange,
   selectedWorkerThreadId = null,
@@ -99,6 +102,7 @@ export function ChatConversationSurface({
   onTranslateThinkingBlock,
   onDismissStickyDockItem,
   onResolvePreflightUserActionCard,
+  onSelectLandingSuggestion,
 }: ChatConversationSurfaceProps): ReactElement {
   const hasPreflightUserActionCard = !!preflightUserActionCard
   const mountConversationPaneLoader = shouldMountChatConversationPaneLoader({
@@ -127,6 +131,8 @@ export function ChatConversationSurface({
         showWorkspaceControl={showLandingWorkspaceControl}
         variant={variant}
         workspaceControl={workspaceControl}
+        suggestions={landingSuggestions}
+        onSelectSuggestion={onSelectLandingSuggestion}
       />
     )
 

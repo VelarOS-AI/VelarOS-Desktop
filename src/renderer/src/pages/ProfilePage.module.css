@@ -1,0 +1,300 @@
+@reference "../index.css";
+
+.root {
+  @apply h-full overflow-y-auto bg-background;
+  padding: 28px 34px 42px;
+}
+
+.inner {
+  @apply mx-auto flex w-full max-w-[1040px] flex-col;
+}
+
+.header {
+  @apply flex items-center justify-between gap-4;
+}
+
+.titleRow,
+.headerActions,
+.identityMeta,
+.sectionHeader,
+.sectionHeader button,
+.featureStatus,
+.accountActions {
+  @apply flex items-center;
+}
+
+.titleRow {
+  @apply gap-2.5;
+}
+
+.header h1,
+.statePage h1 {
+  @apply m-0 text-foreground;
+  font-size: 25px;
+  font-weight: 650;
+  letter-spacing: -0.035em;
+}
+
+.headerActions {
+  @apply gap-2;
+}
+
+.identity {
+  @apply pb-10 pt-12 text-center;
+}
+
+.avatar {
+  @apply mx-auto flex size-20 items-center justify-center rounded-full bg-primary/12 text-2xl font-semibold tracking-[0.02em] text-primary;
+  box-shadow: 0 0 0 8px color-mix(in srgb, var(--primary) 7%, transparent);
+}
+
+.identity h2 {
+  @apply mb-0 mt-6 text-foreground;
+  font-size: 29px;
+  font-weight: 650;
+  letter-spacing: -0.035em;
+}
+
+.identityMeta {
+  @apply mt-2 justify-center gap-2 text-sm text-muted-foreground;
+}
+
+.identityMeta > span:first-child {
+  @apply max-w-[460px] truncate;
+}
+
+.summary {
+  @apply grid overflow-hidden rounded-[15px] border border-border bg-card;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.summary > div {
+  @apply relative min-w-0 px-5 py-4 text-center;
+}
+
+.summary > div + div::before {
+  position: absolute;
+  top: 18px;
+  bottom: 18px;
+  left: 0;
+  width: 1px;
+  background: var(--border);
+  content: '';
+}
+
+.summary strong,
+.summary span {
+  @apply block truncate;
+}
+
+.summary strong {
+  @apply text-base font-semibold tracking-tight text-foreground;
+}
+
+.summary span {
+  @apply mt-1 text-xs text-muted-foreground;
+}
+
+.contentGrid {
+  @apply mt-9 grid gap-10;
+  grid-template-columns: minmax(0, 1.55fr) minmax(280px, 0.85fr);
+}
+
+.sectionHeader {
+  @apply min-h-7 justify-between gap-4;
+}
+
+.sectionHeader h3 {
+  @apply m-0 text-sm font-semibold text-foreground;
+}
+
+.sectionHeader > span,
+.sectionHeader button {
+  @apply text-xs text-muted-foreground;
+}
+
+.sectionHeader button {
+  @apply gap-1 border-0 bg-transparent p-0 outline-none transition-colors;
+}
+
+.sectionHeader button:hover,
+.sectionHeader button:focus-visible {
+  @apply text-foreground;
+}
+
+.activityPanel {
+  @apply relative mt-3 rounded-[14px] bg-muted/55 px-5 pb-4 pt-5;
+}
+
+.activityBars {
+  @apply flex h-[132px] items-end gap-1;
+}
+
+.activityBar {
+  @apply block min-w-1 flex-1 rounded-t-[3px] bg-border;
+  height: var(--profile-usage-level);
+}
+
+.activityBar[data-active='true'] {
+  background: color-mix(in srgb, var(--primary) 56%, var(--background));
+}
+
+.activityBar[data-active='true']:nth-child(4n + 1),
+.activityBar[data-active='true']:nth-child(7n + 2) {
+  background: color-mix(in srgb, var(--primary) 82%, var(--foreground));
+}
+
+.activityDates {
+  @apply mt-2.5 flex justify-between text-[11px] text-muted-foreground;
+}
+
+.usageMetrics {
+  @apply mt-4 flex justify-between gap-5 border-t border-border pt-3.5 text-[11px] text-muted-foreground;
+}
+
+.usageMetrics > span {
+  @apply min-w-0;
+}
+
+.usageMetrics strong {
+  @apply mt-1 block truncate text-sm font-semibold text-foreground;
+}
+
+.loadingHint {
+  @apply mb-0 mt-3 text-xs text-muted-foreground;
+}
+
+.featureList {
+  @apply mt-3 border-t border-border;
+}
+
+.featureRow {
+  @apply flex min-h-14 items-center justify-between gap-4 border-b border-border py-2.5;
+}
+
+.featureRow > div {
+  @apply min-w-0;
+}
+
+.featureRow strong,
+.featureRow > div > span {
+  @apply block truncate;
+}
+
+.featureRow strong {
+  @apply text-[13px] font-medium text-foreground;
+}
+
+.featureRow > div > span {
+  @apply mt-0.5 text-[11px] text-muted-foreground;
+}
+
+.featureStatus {
+  @apply shrink-0 gap-1 text-xs text-muted-foreground;
+}
+
+.featureStatus[data-enabled='true'] {
+  @apply text-primary;
+}
+
+.accountActions {
+  @apply mt-4 gap-2;
+}
+
+.accountActions button {
+  @apply min-w-0 flex-1;
+}
+
+.statePage {
+  @apply flex h-full flex-col items-center justify-center px-6 text-center;
+}
+
+.stateIcon {
+  @apply mb-4 flex size-12 items-center justify-center rounded-full bg-muted text-muted-foreground;
+}
+
+.statePage p {
+  @apply mb-5 mt-2 max-w-md text-sm text-muted-foreground;
+}
+
+.spinningIcon {
+  @apply mb-3 text-muted-foreground;
+  animation: profile-spin 1s linear infinite;
+}
+
+@keyframes profile-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (max-width: 980px) {
+  .contentGrid {
+    @apply grid-cols-1 gap-8;
+  }
+}
+
+@media (max-width: 760px) {
+  .root {
+    padding: 24px 20px 36px;
+  }
+
+  .header {
+    @apply items-start;
+  }
+
+  .headerActions {
+    @apply flex-col items-stretch;
+  }
+
+  .identity {
+    @apply pb-8 pt-9;
+  }
+
+  .summary {
+    @apply grid-cols-2;
+  }
+
+  .summary > div:nth-child(3)::before {
+    display: none;
+  }
+
+  .summary > div:nth-child(n + 3) {
+    @apply border-t border-border;
+  }
+}
+
+@media (max-width: 520px) {
+  .header {
+    @apply flex-col;
+  }
+
+  .headerActions,
+  .accountActions {
+    @apply w-full;
+  }
+
+  .identityMeta {
+    @apply flex-col gap-1;
+  }
+
+  .identityMeta > span[aria-hidden='true'] {
+    display: none;
+  }
+
+  .summary {
+    @apply grid-cols-1;
+  }
+
+  .summary > div + div::before {
+    display: none;
+  }
+
+  .summary > div:nth-child(n + 2) {
+    @apply border-t border-border;
+  }
+
+  .usageMetrics {
+    @apply flex-col;
+  }
+}

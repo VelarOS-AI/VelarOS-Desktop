@@ -1,13 +1,15 @@
-import { memo, type ReactElement } from 'react'
+import { memo, type ReactElement, useMemo } from 'react'
 
 import type { WorkspaceGitBranch, WorkspaceGitLogEntry } from '@velaros/core/types'
-import { Button } from '@velaros/ui/primitives/buttons/Button'
 import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
-import { Text } from '@velaros/ui/primitives/display/Text'
 import { Title } from '@velaros/ui/primitives/display/Title'
 import { Input } from '@velaros/ui/primitives/forms/Input'
 import { ScrollArea } from '@velaros/ui/primitives/layout/ScrollArea'
 
+import {
+  HistoryTimeline,
+  type HistoryTimelineItem,
+} from '@/features/workbench/components/editor/HistoryTimeline'
 import { ChangesPanelBranchList } from '@/features/workbench/components/git/ChangesPanelBranchList'
 import { WorkbenchUnifiedDiffRows } from '@/features/workbench/components/git/WorkbenchUnifiedDiffRows'
 import { formatWorkbenchGitCommitDate } from '@/features/workbench/models/git/changesPanel.model'
@@ -57,6 +59,22 @@ export const ChangesPanelLogView = memo(function ChangesPanelLogView({
   commitDiffRows,
   workbenchTheme,
 }: ChangesPanelLogViewProps): ReactElement {
+  // 提交列表复用历史时间线组件(与文件历史同一套渲染):主题=标题、作者=次要、
+  // 相对时间=尾部元信息、refs=徽标、带 HEAD 的提交渲染成靶心。
+  const commitTimelineItems = useMemo<HistoryTimelineItem[]>(
+    () =>
+      filteredCommits.map((commit) => ({
+        id: commit.sha,
+        title: commit.subject,
+        subtitle: commit.authorName,
+        meta: formatWorkbenchGitCommitDate(locale, commit),
+        timestamp: commit.authoredAt,
+        special: commit.refs.some((ref) => ref.includes('HEAD')),
+        badges: commit.refs.slice(0, 2),
+      })),
+    [filteredCommits, locale]
+  )
+
   return (
     <div className={styles.gitLogView}>
       <aside className={styles.gitLogBranchPane}>
@@ -91,32 +109,11 @@ export const ChangesPanelLogView = memo(function ChangesPanelLogView({
               {t('workbench.gitLogEmpty')}
             </Paragraph>
           ) : (
-            <div className={styles.gitCommitList}>
-              {filteredCommits.map((commit) => (
-                <Button
-                  key={commit.sha}
-                  variant="ghost"
-                  size="block"
-                  className={styles.gitCommitRow}
-                  data-active={selectedCommit?.sha === commit.sha}
-                  onClick={() => onSelectCommitSha(commit.sha)}
-                >
-                  <span className={styles.gitCommitGraphDot} />
-                  <Text truncate className={styles.gitCommitSubject}>
-                    {commit.subject}
-                  </Text>
-                  <Text truncate className={styles.gitCommitRefs}>
-                    {commit.refs.slice(0, 2).join(', ')}
-                  </Text>
-                  <Text truncate className={styles.gitCommitAuthor}>
-                    {commit.authorName}
-                  </Text>
-                  <Text truncate className={styles.gitCommitDate}>
-                    {formatWorkbenchGitCommitDate(locale, commit)}
-                  </Text>
-                </Button>
-              ))}
-            </div>
+            <HistoryTimeline
+              items={commitTimelineItems}
+              selectedId={selectedCommit?.sha ?? null}
+              onSelect={onSelectCommitSha}
+            />
           )}
         </ScrollArea>
       </section>

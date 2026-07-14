@@ -25,15 +25,9 @@ import { optionalWhenLazy } from '@velaros/core/utils/optionalWhen'
  * 的差异收敛成显式配置：工具白名单、上下文采集、记忆自治、模型模式等。
  * 智能体宿主在每次流式执行开始时解析场景并派生运行策略，再交给编码会话追踪器。
  */
-type AgentPromptProfileId =
-  | 'chat-default'
-  | 'workbench-coding'
-  | 'browser-control'
+type AgentPromptProfileId = 'chat-default' | 'workbench-coding' | 'browser-control'
 
-type AgentContextCollectorId =
-  | 'chat-history'
-  | 'workbench-project'
-  | 'browser-page-state'
+type AgentContextCollectorId = 'chat-history' | 'workbench-project' | 'browser-page-state'
 
 interface AgentSurfaceToolPolicy {
   baseCategories: readonly ToolCategoryId[]
@@ -61,6 +55,13 @@ interface AgentSurfaceMemoryPolicy {
   allowArchive: boolean
 }
 
+interface AgentSurfaceCollaborationPolicy {
+  /** 是否装配 dispatchSubAgent/query 等子 Agent 执行入口。 */
+  allowSubAgents: boolean
+  /** 是否为本轮创建 workspace crew runtime、lane 和浏览器租约。 */
+  allowWorkspaceCrew: boolean
+}
+
 interface AgentSurfaceUnsupportedBehavior {
   message: string
 }
@@ -73,6 +74,7 @@ interface AgentSurfaceProfile {
   toolPolicy: AgentSurfaceToolPolicy
   contextPolicy: AgentSurfaceContextPolicy
   memoryPolicy: AgentSurfaceMemoryPolicy
+  collaborationPolicy: AgentSurfaceCollaborationPolicy
   unsupportedBehavior: AgentSurfaceUnsupportedBehavior
 }
 
@@ -101,6 +103,8 @@ interface DerivedAgentSurfaceRunPolicy {
   allowedToolCategories?: ToolCategoryId[]
   memoryAutonomyEnabled: boolean
   shouldCollectCodingContext: boolean
+  allowSubAgents: boolean
+  allowWorkspaceCrew: boolean
 }
 
 const ChatLikeToolPolicy: AgentSurfaceToolPolicy = {
@@ -133,6 +137,10 @@ const AgentSurfaceProfiles: Record<AgentSurfaceId, AgentSurfaceProfile> = {
     toolPolicy: ChatLikeToolPolicy,
     contextPolicy: ChatLikeContextPolicy,
     memoryPolicy: ChatLikeMemoryPolicy,
+    collaborationPolicy: {
+      allowSubAgents: true,
+      allowWorkspaceCrew: true,
+    },
     unsupportedBehavior: {
       message: '当前聊天场景支持完整 AI 能力。',
     },
@@ -150,7 +158,6 @@ const AgentSurfaceProfiles: Record<AgentSurfaceId, AgentSurfaceProfile> = {
       includePromptFeatureCategories: true,
       restoreApprovedCategories: true,
       allowRuntimeWorkspaceSwitching: true,
-      hiddenToolNames: ['dispatch_agent'],
     },
     contextPolicy: {
       collectors: ['workbench-project'],
@@ -159,6 +166,10 @@ const AgentSurfaceProfiles: Record<AgentSurfaceId, AgentSurfaceProfile> = {
       includeBrowserSignals: true,
     },
     memoryPolicy: ChatLikeMemoryPolicy,
+    collaborationPolicy: {
+      allowSubAgents: true,
+      allowWorkspaceCrew: true,
+    },
     unsupportedBehavior: {
       message: '当前 Workbench AI 可在互斥的项目、系统与浏览器工作区身份间切换。',
     },
@@ -175,6 +186,7 @@ const AgentSurfaceProfiles: Record<AgentSurfaceId, AgentSurfaceProfile> = {
       includeMemoryWhenAutoEnabled: false,
       includePromptFeatureCategories: false,
       restoreApprovedCategories: false,
+      hiddenToolNames: ['dispatch_agent'],
     },
     contextPolicy: {
       collectors: ['browser-page-state'],
@@ -187,8 +199,54 @@ const AgentSurfaceProfiles: Record<AgentSurfaceId, AgentSurfaceProfile> = {
       allowAutoWrite: false,
       allowArchive: false,
     },
+    collaborationPolicy: {
+      allowSubAgents: false,
+      allowWorkspaceCrew: false,
+    },
     unsupportedBehavior: {
       message: '当前浏览器控制场景只支持受控网页观察和操作。',
+    },
+  },
+  'scheduled-task': {
+    id: 'scheduled-task',
+    label: '后台定时任务',
+    sessionNamespace: 'scheduled-task',
+    defaultPromptProfile: 'chat-default',
+    toolPolicy: {
+      baseCategories: ['general'],
+      allowedCategories: [
+        'general',
+        'web',
+        'browser',
+        'office',
+        'system-control',
+        'workspace-inspect',
+        'workspace-edit',
+        'workspace-execute',
+      ],
+      includeWorkspaceBundleWhenActive: true,
+      includeMemoryWhenAutoEnabled: false,
+      includePromptFeatureCategories: true,
+      restoreApprovedCategories: false,
+      hiddenToolNames: ['dispatch_agent'],
+    },
+    contextPolicy: {
+      collectors: [],
+      includeCodingSignals: true,
+      includeWorkspaceSignals: true,
+      includeBrowserSignals: true,
+    },
+    memoryPolicy: {
+      allowAutoRecall: false,
+      allowAutoWrite: false,
+      allowArchive: false,
+    },
+    collaborationPolicy: {
+      allowSubAgents: false,
+      allowWorkspaceCrew: false,
+    },
+    unsupportedBehavior: {
+      message: '后台定时任务只使用任务策略白名单内的无人值守能力。',
     },
   },
 }
@@ -240,8 +298,7 @@ function deriveAgentSurfaceRunPolicy({
   autoMemoryEnabled,
 }: DeriveSurfaceRunPolicyInput): DerivedAgentSurfaceRunPolicy {
   const allowedCategories = profile.toolPolicy.allowedCategories
-  const memoryAutonomyEnabled =
-    profile.memoryPolicy.allowAutoWrite && autoMemoryEnabled
+  const memoryAutonomyEnabled = profile.memoryPolicy.allowAutoWrite && autoMemoryEnabled
   const initialPromptFeatures = profile.toolPolicy.includePromptFeatureCategories
     ? [...promptFeatures]
     : []
@@ -250,6 +307,9 @@ function deriveAgentSurfaceRunPolicy({
     hasProjectWorkspace,
     declaredSpace,
   })
+  // 子 Agent 目前只承担项目内/跨项目协作。System 与 Browser 身份即使属于同一
+  // surface，也不能装配或保留派发入口；Workbench 切回 Project 后才重新可用。
+  const projectCollaborationActive = activeSpace === WorkspaceSpaceKind.Project
   const toolSpaceState = {
     activeSpace,
     // 声明式 Project 空间即事实：activeSpace 已由 declaredSpace/推断裁定为 Project。
@@ -303,8 +363,7 @@ function deriveAgentSurfaceRunPolicy({
       ...promptFeatureCategories,
     ].filter(
       (categoryId) =>
-        isCategoryAvailableForRun(categoryId) &&
-        initialToolCategories.includes(categoryId)
+        isCategoryAvailableForRun(categoryId) && initialToolCategories.includes(categoryId)
     )
   )
 
@@ -321,6 +380,9 @@ function deriveAgentSurfaceRunPolicy({
       profile.contextPolicy.includeWorkspaceSignals &&
       hasProjectWorkspace &&
       !browserModeActive,
+    allowSubAgents: profile.collaborationPolicy.allowSubAgents && projectCollaborationActive,
+    allowWorkspaceCrew:
+      profile.collaborationPolicy.allowWorkspaceCrew && projectCollaborationActive,
   }
 }
 
@@ -341,8 +403,4 @@ class AgentSurfaceRegistry {
   }
 }
 
-export {
-  type AgentSurfaceProfile,
-  AgentSurfaceRegistry,
-  type DerivedAgentSurfaceRunPolicy,
-}
+export { type AgentSurfaceProfile, AgentSurfaceRegistry, type DerivedAgentSurfaceRunPolicy }

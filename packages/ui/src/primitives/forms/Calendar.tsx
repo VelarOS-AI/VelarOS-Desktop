@@ -3,6 +3,7 @@ import { CalendarBlankIcon, CaretDownIcon, XIcon } from '@phosphor-icons/react'
 import { type DateRange, DayPicker, type DayPickerProps } from 'react-day-picker'
 import { enUS, zhCN } from 'react-day-picker/locale'
 
+import { useUiLocalization } from '../../i18n/UiLocalizationProvider'
 import { cn } from '../../lib/cn'
 import { Button } from '../buttons/Button'
 import { Popover, PopoverAnchor, PopoverContent } from '../overlays/Popover'
@@ -57,26 +58,32 @@ function nullableDateToOptional(value: Nullable<Date>): Date | undefined {
 }
 
 export const Calendar = memo(function Calendar({
-  ariaLabel = 'Calendar',
+  ariaLabel,
   className,
   disabled = false,
-  localeCode = 'zh-CN',
+  localeCode,
   monthValue,
   onChange,
   onMonthChange,
   value,
   weekStartsOn = 0,
 }: CalendarProps): ReactElement {
+  const localization = useUiLocalization()
+  const resolvedLocaleCode = localeCode ?? localization.localeCode
   const selectedDate = calendarDateValueToDate(value)
   const controlledMonth = calendarDateValueToDate(monthValue)
   const defaultMonth = selectedDate ?? controlledMonth ?? new Date()
 
   return (
-    <div className={cn('velar-calendar', className)} role="group" aria-label={ariaLabel}>
+    <div
+      className={cn('velar-calendar', className)}
+      role="group"
+      aria-label={ariaLabel ?? localization.calendar}
+    >
       <DayPicker
         mode="single"
         weekStartsOn={weekStartsOn}
-        locale={localeCode === 'en-US' ? enUS : zhCN}
+        locale={resolvedLocaleCode === 'en-US' ? enUS : zhCN}
         selected={nullableDateToOptional(selectedDate)}
         defaultMonth={defaultMonth}
         month={nullableDateToOptional(controlledMonth)}
@@ -124,10 +131,10 @@ function toCalendarDateRange(value: LooseOptional<CalendarDateRangeValue>): Date
 }
 
 export const CalendarRange = memo(function CalendarRange({
-  ariaLabel = 'Calendar range',
+  ariaLabel,
   className,
   disabled = false,
-  localeCode = 'zh-CN',
+  localeCode,
   maxValue,
   minValue,
   monthValue,
@@ -135,6 +142,8 @@ export const CalendarRange = memo(function CalendarRange({
   value,
   weekStartsOn = 0,
 }: CalendarRangeProps): ReactElement {
+  const localization = useUiLocalization()
+  const resolvedLocaleCode = localeCode ?? localization.localeCode
   const selectedRange = toCalendarDateRange(value)
   const controlledMonth = calendarDateValueToDate(monthValue)
   const maxDate = calendarDateValueToDate(maxValue)
@@ -146,12 +155,16 @@ export const CalendarRange = memo(function CalendarRange({
   ]
 
   return (
-    <div className={cn('velar-calendar', className)} role="group" aria-label={ariaLabel}>
+    <div
+      className={cn('velar-calendar', className)}
+      role="group"
+      aria-label={ariaLabel ?? localization.calendarRange}
+    >
       <DayPicker
         mode="range"
         resetOnSelect
         weekStartsOn={weekStartsOn}
-        locale={localeCode === 'en-US' ? enUS : zhCN}
+        locale={resolvedLocaleCode === 'en-US' ? enUS : zhCN}
         selected={selectedRange}
         defaultMonth={defaultMonth}
         month={nullableDateToOptional(controlledMonth)}
@@ -192,20 +205,21 @@ export interface CalendarDatePickerProps {
 }
 
 export const CalendarDatePicker = memo(function CalendarDatePicker({
-  ariaLabel = 'Choose date',
-  calendarLabel = 'Calendar',
+  ariaLabel,
+  calendarLabel,
   className,
-  clearLabel = '清除',
+  clearLabel,
   disabled = false,
   displayValue,
   id,
-  localeCode = 'zh-CN',
+  localeCode,
   onChange,
-  placeholder = '选择日期',
-  todayLabel = '今天',
+  placeholder,
+  todayLabel,
   value,
   weekStartsOn = 0,
 }: CalendarDatePickerProps): ReactElement {
+  const localization = useUiLocalization()
   const [open, setOpen] = useState(false)
   const todayValue = getTodayCalendarDateValue()
   const resolvedDisplayValue = displayValue?.trim() || formatCalendarDateDisplay(value)
@@ -241,22 +255,22 @@ export const CalendarDatePicker = memo(function CalendarDatePicker({
             className
           )}
           disabled={disabled}
-          aria-label={ariaLabel}
+          aria-label={ariaLabel ?? localization.chooseDate}
           aria-haspopup="dialog"
           aria-expanded={open}
           onClick={() => setOpen((current) => !current)}
         >
           <CalendarBlankIcon className="velar-calendar-date-picker-icon" />
           <span className="velar-calendar-date-picker-label">
-            {resolvedDisplayValue || placeholder}
+            {resolvedDisplayValue || placeholder || localization.datePlaceholder}
           </span>
         </button>
       </PopoverAnchor>
       <PopoverContent align="start" sideOffset={8} className="velar-calendar-date-picker-popover">
         <Calendar
           value={value}
-          ariaLabel={calendarLabel}
-          localeCode={localeCode}
+          ariaLabel={calendarLabel ?? localization.calendar}
+          localeCode={localeCode ?? localization.localeCode}
           monthValue={value ?? todayValue}
           weekStartsOn={weekStartsOn}
           onChange={handleChange}
@@ -269,7 +283,7 @@ export const CalendarDatePicker = memo(function CalendarDatePicker({
             onClick={handleClear}
           >
             <XIcon size={14} />
-            {clearLabel}
+            {clearLabel ?? localization.clear}
           </Button>
           <Button
             variant="ghost"
@@ -277,7 +291,7 @@ export const CalendarDatePicker = memo(function CalendarDatePicker({
             className="velar-calendar-date-picker-action"
             onClick={handleToday}
           >
-            {todayLabel}
+            {todayLabel ?? localization.today}
           </Button>
         </div>
       </PopoverContent>
@@ -306,22 +320,23 @@ export interface CalendarDateRangePickerProps {
 }
 
 export const CalendarDateRangePicker = memo(function CalendarDateRangePicker({
-  ariaLabel = 'Choose date range',
-  calendarLabel = 'Calendar range',
+  ariaLabel,
+  calendarLabel,
   className,
-  clearLabel = '清除',
+  clearLabel,
   disabled = false,
   displayValue,
   id,
-  localeCode = 'zh-CN',
+  localeCode,
   maxValue,
   minValue,
   onChange,
-  placeholder = '选择日期范围',
-  todayLabel = '今天',
+  placeholder,
+  todayLabel,
   value,
   weekStartsOn = 0,
 }: CalendarDateRangePickerProps): ReactElement {
+  const localization = useUiLocalization()
   const [open, setOpen] = useState(false)
   const [draftValue, setDraftValue] = useState<LooseOptional<CalendarDateRangeValue>>(value)
   const todayValue = getTodayCalendarDateValue()
@@ -370,13 +385,13 @@ export const CalendarDateRangePicker = memo(function CalendarDateRangePicker({
             className
           )}
           disabled={disabled}
-          aria-label={ariaLabel}
+          aria-label={ariaLabel ?? localization.chooseDateRange}
           aria-haspopup="dialog"
           aria-expanded={open}
           onClick={() => handleOpenChange(!open)}
         >
           <span className="velar-calendar-date-picker-label">
-            {resolvedDisplayValue || placeholder}
+            {resolvedDisplayValue || placeholder || localization.dateRangePlaceholder}
           </span>
           <span className="velar-calendar-date-range-picker-icons" aria-hidden="true">
             <CalendarBlankIcon className="velar-calendar-date-picker-icon" />
@@ -387,8 +402,8 @@ export const CalendarDateRangePicker = memo(function CalendarDateRangePicker({
       <PopoverContent align="end" sideOffset={8} className="velar-calendar-date-picker-popover">
         <CalendarRange
           value={draftValue}
-          ariaLabel={calendarLabel}
-          localeCode={localeCode}
+          ariaLabel={calendarLabel ?? localization.calendarRange}
+          localeCode={localeCode ?? localization.localeCode}
           maxValue={maxValue}
           minValue={minValue}
           monthValue={draftValue?.start ?? value?.start ?? todayValue}
@@ -403,7 +418,7 @@ export const CalendarDateRangePicker = memo(function CalendarDateRangePicker({
             onClick={handleClear}
           >
             <XIcon size={14} />
-            {clearLabel}
+            {clearLabel ?? localization.clear}
           </Button>
           <Button
             variant="ghost"
@@ -411,7 +426,7 @@ export const CalendarDateRangePicker = memo(function CalendarDateRangePicker({
             className="velar-calendar-date-picker-action"
             onClick={handleToday}
           >
-            {todayLabel}
+            {todayLabel ?? localization.today}
           </Button>
         </div>
       </PopoverContent>

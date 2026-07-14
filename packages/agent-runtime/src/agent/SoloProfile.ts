@@ -21,7 +21,6 @@ interface SoloProfileSkillRepository {
   ): AgentSkillDescriptor[]
 }
 
-
 /** 显式选中技能的 allowed-tools 并集；没有任何选中技能声明门控时返回 null（不限制）。 */
 function resolveSelectedSkillAllowedTools(
   skillDescriptors: readonly AgentSkillDescriptor[],
@@ -62,19 +61,27 @@ class SoloProfile {
     allowRuntimeWorkspaceSwitching?: boolean
     /** 当前 surface 必须从模型和发现面移除的工具。 */
     hiddenToolNames?: readonly string[]
+    /** 是否允许模型把复杂任务继续派发给子 Agent。 */
+    allowSubAgents: boolean
   }): AgentRoleResolution {
     const hiddenToolNames = new Set(options.hiddenToolNames ?? [])
     const knownToolNames = options.knownToolNames.filter((name) => !hiddenToolNames.has(name))
+    const allowSubAgents = options.allowSubAgents
     const workbenchSpaceSwitchingGuidance = options.allowRuntimeWorkspaceSwitching
       ? [
           '',
           '# Workbench workspace identity',
           '',
-          '- 本 surface 不提供子 Agent 派发；不要寻找或调用 dispatch_agent。',
+          allowSubAgents
+            ? '- Project 身份可以用 dispatch_agent 在当前项目或其他已登记项目中工作；System/Browser 身份禁止派发。'
+            : '- 当前身份不提供子 Agent 派发；需要跨项目时先切回 Project。',
+          allowSubAgents
+            ? '- 跨项目前先用 workspace_roots 确认 Workspace proxies；项目已明确但未登记时，workspace_add_root 只登记而不切换 Workbench 绑定。'
+            : null,
           '- 需要系统、项目或浏览器能力时，使用 workbench_switch_workspace 主动切换当前唯一身份。',
           '- 三套空间工具始终互斥；切换后只使用新身份的工具，完成跨空间步骤时再显式切回。',
           '- 默认从项目身份开始；打开本地页面调试时切到 browser 并提供 URL，受控页面会显示在 Workbench 编辑区。',
-        ].join('\n')
+        ].filter(Boolean).join('\n')
       : ''
     const baseSkillMarkdown = this.skillRepository.getSkillMarkdownForRole(
       'solo-agent',
@@ -100,11 +107,17 @@ class SoloProfile {
       workflowTypes: ['system-task'],
       responsibilities: [
         options.allowRuntimeWorkspaceSwitching
-          ? '直接使用当前空间能力完成任务；跨空间时用 workbench_switch_workspace 切换当前唯一身份。'
-          : '直接使用当前系统已开放的工具能力完成任务；复杂独立子任务可通过 dispatch_agent 按需派发。',
+          ? allowSubAgents
+            ? '直接使用当前 Project 能力完成任务；跨项目工作交给 dispatch_agent，跨空间时用 workbench_switch_workspace。'
+            : '直接使用当前空间能力完成任务；需要派发时先切回 Project。'
+          : allowSubAgents
+            ? '直接使用当前系统已开放的工具能力完成任务；复杂独立子任务可通过 dispatch_agent 按需派发。'
+            : '直接使用当前 surface 明确开放的工具完成任务；不要寻找、请求或派发子 Agent。',
         options.allowRuntimeWorkspaceSwitching
-          ? '系统、项目与浏览器工作空间互斥；切换后只保留当前身份对应的空间能力。'
-          : '系统、项目与浏览器工作空间互斥；进入 browser mode 后只保留 browser 能力，跨空间任务应先切换重心或派发子 Agent。',
+          ? '系统、项目与浏览器工作空间互斥；切换后只保留当前身份能力，子 Agent 仅在 Project 可用。'
+          : allowSubAgents
+            ? '系统、项目与浏览器工作空间互斥；当前 Project 可派子 Agent 到其他项目，不派往 System/Browser。'
+            : '系统、项目与浏览器工作空间互斥；当前 System/Browser 身份不派子 Agent，需要其他空间时由用户切换。',
         '在无法执行时明确说明真实限制，并给出最直接的下一步方案。',
       ],
       expectedOutputKind: 'task-result',

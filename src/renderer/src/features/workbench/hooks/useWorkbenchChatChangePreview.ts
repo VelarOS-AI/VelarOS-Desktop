@@ -15,6 +15,7 @@ const SettledRunStatuses = new Set(['completed', 'failed', 'aborted'])
 
 interface UseWorkbenchChatChangePreviewOptions {
   activeDiffItem: Nullable<WorkbenchGitChangeItem>
+  autoOpen?: boolean
   changeItems: WorkbenchGitChangeItem[]
   enabled: boolean
   onOpenDiff: (item: WorkbenchGitChangeItem) => void
@@ -77,11 +78,12 @@ function pickPreviewItem(
     if (match) return match
   }
 
-  return (toNullable(items[0]))
+  return toNullable(items[0])
 }
 
 export function useWorkbenchChatChangePreview({
   activeDiffItem,
+  autoOpen = true,
   changeItems,
   enabled,
   onOpenDiff,
@@ -103,7 +105,7 @@ export function useWorkbenchChatChangePreview({
   >(() => new Map())
   const runStartedAt = session.runtime.lastRunStartedAt
   const runKey = session.kind === 'chat' && runStartedAt ? `${session.id}:${runStartedAt}` : null
-  const baselineItems = runKey ? (toNullable(baselineItemsByRunKey.get(runKey))) : null
+  const baselineItems = runKey ? toNullable(baselineItemsByRunKey.get(runKey)) : null
   const baselineMap = useMemo(
     () => (baselineItems ? buildChangeBaselineMap(baselineItems) : null),
     [baselineItems]
@@ -136,7 +138,8 @@ export function useWorkbenchChatChangePreview({
   const items = useMemo(() => {
     if (!enabled || session.kind !== 'chat') return []
 
-    if (descriptorPathSet.size > 0) return changeItems.filter((item) => matchesDescriptorPath(item, descriptorPathSet))
+    if (descriptorPathSet.size > 0)
+      return changeItems.filter((item) => matchesDescriptorPath(item, descriptorPathSet))
 
     return shouldUseFallbackChanges && baselineMap
       ? changeItems.filter((item) => hasChangedSinceBaseline(item, baselineMap))
@@ -149,7 +152,8 @@ export function useWorkbenchChatChangePreview({
   )
 
   useEffect(() => {
-    if (!enabled || session.kind !== 'chat' || session.runtime.status !== 'running' || !runKey) return
+    if (!enabled || session.kind !== 'chat' || session.runtime.status !== 'running' || !runKey)
+      return
 
     setBaselineItemsByRunKey((current) => {
       if (current.has(runKey)) return current
@@ -206,16 +210,14 @@ export function useWorkbenchChatChangePreview({
     const activeItemKey = activeDiffItem ? getWorkbenchGitChangeItemKey(activeDiffItem) : null
     if (activeItemKey === autoOpenedItemRef.current.itemKey) return
 
-    if (
-      activeItemKey &&
-      items.some((item) => getWorkbenchGitChangeItemKey(item) === activeItemKey)
-    ) return
+    if (activeItemKey && items.some((item) => getWorkbenchGitChangeItemKey(item) === activeItemKey))
+      return
 
     suppressedAutoOpenRunKeyRef.current = runKey
   }, [activeDiffItem, itemKey, items, runKey])
 
   useEffect(() => {
-    if (!enabled || session.kind !== 'chat' || !preferredItem) return
+    if (!autoOpen || !enabled || session.kind !== 'chat' || !preferredItem) return
 
     if (runKey && suppressedAutoOpenRunKeyRef.current === runKey) return
 
@@ -229,7 +231,8 @@ export function useWorkbenchChatChangePreview({
     if (handledAutoOpenKeyRef.current === autoOpenKey) return
 
     handledAutoOpenKeyRef.current = autoOpenKey
-    if (items.some((item) => isSameWorkbenchGitChangeItem(activeDiffItemLatest.current, item))) return
+    if (items.some((item) => isSameWorkbenchGitChangeItem(activeDiffItemLatest.current, item)))
+      return
 
     onOpenDiffLatest.current(preferredItem)
     autoOpenedItemRef.current = {
@@ -238,6 +241,7 @@ export function useWorkbenchChatChangePreview({
     }
   }, [
     activeDiffItemLatest,
+    autoOpen,
     descriptorPathKey,
     enabled,
     itemKey,
@@ -252,7 +256,7 @@ export function useWorkbenchChatChangePreview({
   ])
 
   return {
-    active: enabled && !items.isEmpty,
+    active: autoOpen && enabled && !items.isEmpty,
     items,
     runKey,
   }

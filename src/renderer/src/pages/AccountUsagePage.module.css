@@ -1,17 +1,28 @@
 @reference "../index.css";
 
 .root {
-  @apply h-full overflow-y-auto;
-  padding: var(--ui-space-page);
+  @apply h-full overflow-y-auto bg-background;
+  padding: 32px 34px 28px;
 }
 
 .inner {
-  @apply mx-auto flex w-full max-w-3xl flex-col pb-8;
-  gap: 28px;
+  @apply mx-auto flex w-full max-w-[1160px] flex-col pb-8;
+}
+
+.header,
+.planSummary,
+.titleRow,
+.headerActions,
+.sectionHeader,
+.sectionTitle,
+.chartLegend,
+.creditMetrics,
+.notice {
+  @apply flex items-center;
 }
 
 .header {
-  @apply flex items-start justify-between gap-4;
+  @apply items-start justify-between gap-6;
 }
 
 .header h1,
@@ -24,111 +35,184 @@
 
 .header p,
 .statePage p {
-  @apply mt-1.5 mb-0 text-sm text-muted-foreground;
+  @apply mb-0 mt-1.5 text-sm text-muted-foreground;
 }
 
 .titleRow {
-  @apply flex items-center gap-2.5;
+  @apply gap-2.5;
 }
 
-.section {
-  @apply border-b border-border pb-6;
+.headerActions {
+  @apply flex-col items-end gap-1;
 }
 
-.sectionHeader {
-  @apply mb-3 flex items-center justify-between gap-4;
+.headerActions button {
+  @apply h-8;
 }
 
-.sectionHeader h2 {
-  @apply m-0 text-sm font-semibold text-foreground;
+.planSection {
+  @apply mt-7 border-b border-border pb-7;
 }
 
-.sectionDescription {
-  @apply mt-1 mb-0 max-w-xl text-xs leading-relaxed text-muted-foreground;
-}
-
-.sectionHeader button {
-  @apply h-auto p-0 text-xs;
-}
-
-.planRow {
-  @apply py-2;
+.planSummary {
+  @apply min-h-8 flex-wrap gap-x-5 gap-y-2;
 }
 
 .planName {
-  @apply flex items-center gap-2;
+  @apply flex items-center gap-2.5;
 }
 
 .planName strong {
-  @apply text-base font-semibold text-foreground;
+  @apply text-lg font-semibold tracking-tight text-foreground;
 }
 
-.planRow p {
-  @apply mt-1 mb-0 text-sm text-muted-foreground;
+.planSummary > span:not(.planDivider) {
+  @apply text-sm text-muted-foreground;
 }
 
-.modelNote {
-  @apply flex items-start gap-3 py-2;
+.planDivider {
+  @apply h-5 w-px bg-border;
 }
 
-.modelIcon {
-  @apply flex size-9 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground;
+.remainingDays {
+  color: var(--primary) !important;
+  font-weight: 600;
 }
 
-.modelNote h2 {
-  @apply m-0 text-sm font-semibold text-foreground;
+.statusBadge {
+  border-color: color-mix(in srgb, var(--primary) 14%, transparent);
+  background: color-mix(in srgb, var(--primary) 9%, var(--background));
+  color: var(--primary);
 }
 
-.modelNote p {
-  @apply mt-1 mb-0 text-sm text-muted-foreground;
+.accessDescription {
+  @apply ml-2;
 }
 
-.modelNote > div > span {
-  @apply mt-2 block text-xs text-muted-foreground;
+.planProgress {
+  @apply mt-4 h-1 w-full overflow-hidden rounded-full bg-muted;
 }
 
-.billingMetrics {
-  @apply mt-4 grid grid-cols-4 overflow-hidden rounded-xl border border-border bg-card;
+.planProgress > span {
+  @apply block h-full rounded-full;
+  width: var(--account-period-progress);
+  background: var(--primary);
 }
 
-.billingMetrics > div {
-  @apply flex min-w-0 flex-col gap-1 border-r border-border px-4 py-3.5 last:border-r-0;
+.planDates {
+  @apply mt-3 flex items-center justify-between text-xs text-muted-foreground;
 }
 
-.billingMetrics span {
+.creditsSection {
+  @apply border-b border-border py-7;
+}
+
+.creditsSection h2,
+.trendSection h2,
+.recordsHeading h2 {
+  @apply m-0 text-base font-semibold tracking-tight text-foreground;
+}
+
+.balanceLabel {
+  @apply mt-4 block text-sm text-muted-foreground;
+}
+
+.balanceValue {
+  @apply mt-1 block text-foreground;
+  font-size: clamp(42px, 5vw, 58px);
+  font-weight: 620;
+  letter-spacing: -0.045em;
+  line-height: 1;
+}
+
+.creditMetrics {
+  @apply mt-5 flex-wrap gap-y-2 text-sm text-muted-foreground;
+}
+
+.creditMetrics > span {
+  @apply flex items-center gap-2 pr-6;
+}
+
+.creditMetrics > span + span {
+  @apply border-l border-border pl-6;
+}
+
+.creditMetrics strong {
+  @apply font-medium text-foreground;
+}
+
+.trendSection {
+  @apply border-b border-border py-6;
+}
+
+.sectionHeader {
+  @apply justify-between gap-4;
+}
+
+.sectionTitle {
+  @apply gap-3;
+}
+
+.sectionTitle h2,
+.recordsHeading h2 {
+  font-size: 14px;
+}
+
+.sectionTitle > span,
+.chartLegend {
   @apply text-xs text-muted-foreground;
 }
 
-.billingMetrics strong {
-  @apply truncate text-lg font-semibold tracking-tight text-foreground;
+.chartLegend {
+  @apply gap-2;
 }
 
-.billingDisclosure {
-  @apply mt-3 flex items-start gap-2 rounded-lg bg-muted/55 px-3 py-2.5 text-xs text-muted-foreground;
+.chartLegend i {
+  @apply h-0.5 w-5 rounded-full;
+  background: var(--primary);
 }
 
-.billingDisclosure svg {
-  @apply mt-0.5 shrink-0;
+.chartFrame {
+  @apply relative mt-4 min-h-[190px] w-full;
 }
 
-.billingDisclosure p {
-  @apply m-0 leading-relaxed;
+.chart {
+  @apply block h-auto w-full overflow-visible;
 }
 
-.usageHeader {
-  @apply mt-6 mb-2.5 flex items-center justify-between gap-4;
+.chartGridLine {
+  stroke: var(--border);
+  stroke-dasharray: 3 4;
+  stroke-width: 1;
 }
 
-.usageHeader > strong {
-  @apply text-sm font-semibold text-foreground;
+.chartAxisText {
+  fill: var(--muted-foreground);
+  font-size: 11px;
 }
 
-.usageHeader label {
-  @apply flex items-center gap-2 text-xs text-muted-foreground;
+.chartArea {
+  fill: color-mix(in srgb, var(--primary) 9%, transparent);
 }
 
-.usageHeader select {
-  @apply h-8 rounded-lg border border-border bg-background px-2.5 text-xs text-foreground outline-none;
+.chartLine {
+  fill: none;
+  stroke: var(--primary);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2.25;
+}
+
+.chartEmpty {
+  @apply absolute inset-0 flex items-center justify-center text-sm text-muted-foreground;
+}
+
+.recordsSection {
+  @apply pt-6;
+}
+
+.recordsHeading {
+  @apply mb-3;
 }
 
 .usageTableWrap {
@@ -143,16 +227,17 @@
   @apply whitespace-nowrap border-b border-border bg-muted/40 px-3 py-2.5 font-medium text-muted-foreground;
 }
 
+.usageTable th:last-child,
+.usageTable td:last-child {
+  @apply text-right;
+}
+
 .usageTable td {
-  @apply border-b border-border/70 px-3 py-3 align-top text-foreground last:text-right;
+  @apply border-b border-border/70 px-3 py-3 align-top text-foreground;
 }
 
 .usageTable tr:last-child td {
   @apply border-b-0;
-}
-
-.usageTable td span {
-  @apply mt-0.5 block whitespace-nowrap text-[11px] text-muted-foreground;
 }
 
 .usageTable td strong {
@@ -168,12 +253,16 @@
   @apply absolute inset-0 flex items-center justify-center bg-background/80 text-xs text-muted-foreground backdrop-blur-[1px];
 }
 
+.expandButton {
+  @apply mx-auto mt-3 flex;
+}
+
 .notice {
-  @apply flex items-start justify-between gap-4 text-xs text-muted-foreground;
+  @apply mt-7 items-start justify-between gap-4 border-t border-border pt-5 text-xs text-muted-foreground;
 }
 
 .notice p {
-  @apply m-0 max-w-xl;
+  @apply m-0 max-w-2xl;
 }
 
 .statePage {
@@ -192,25 +281,57 @@
   @apply mb-3 animate-spin text-muted-foreground;
 }
 
-@media (max-width: 640px) {
+@media (max-width: 760px) {
+  .root {
+    padding: 24px 20px 36px;
+  }
+
+  .header {
+    @apply items-start;
+  }
+
+  .planDivider {
+    @apply hidden;
+  }
+
+  .planSummary {
+    @apply items-start;
+  }
+
+  .creditMetrics > span {
+    @apply pr-4;
+  }
+
+  .creditMetrics > span + span {
+    @apply pl-4;
+  }
+}
+
+@media (max-width: 560px) {
   .header {
     @apply flex-col;
   }
 
-  .notice {
+  .headerActions {
+    @apply w-full flex-row items-center justify-between;
+  }
+
+  .planSummary {
+    @apply flex-col;
+  }
+
+  .creditMetrics {
     @apply flex-col items-start;
   }
 
-  .billingMetrics {
-    @apply grid-cols-2;
+  .creditMetrics > span,
+  .creditMetrics > span + span {
+    @apply border-0 p-0;
   }
 
-  .billingMetrics > div:nth-child(2) {
-    @apply border-r-0;
-  }
-
-  .billingMetrics > div:nth-child(-n + 2) {
-    @apply border-b border-border;
+  .sectionHeader,
+  .notice {
+    @apply flex-col items-start;
   }
 
   .usageTableWrap {
@@ -218,6 +339,6 @@
   }
 
   .usageTable {
-    min-width: 760px;
+    min-width: 620px;
   }
 }

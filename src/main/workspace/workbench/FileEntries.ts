@@ -1,4 +1,4 @@
-import { readdir, realpath, stat } from 'node:fs/promises'
+import { opendir, realpath, stat } from 'node:fs/promises'
 import { basename } from 'node:path'
 
 import { shouldSkipWorkspaceToolDirectory } from '@velaros/core/constants/workspaceVisibility'
@@ -55,19 +55,25 @@ class DirectoryEntries {
     path: string,
     includeHidden: boolean
   ): Promise<boolean> {
-    const entries = await readdir(path, { withFileTypes: true }).catch(() => [])
-    return entries.some((entry) =>
-      this.shouldIncludeDirectoryListingEntry(entry.name, entry.isDirectory(), includeHidden)
-    )
+    const directory = await opendir(path).catch(() => null)
+    if (!directory) return false
+
+    for await (const entry of directory) {
+      if (this.shouldIncludeDirectoryListingEntry(entry.name, entry.isDirectory(), includeHidden))
+        return true
+    }
+    return false
   }
 
   public async hasVisibleChildren(path: string, includeHidden: boolean): Promise<boolean> {
-    const entries = await readdir(path, { withFileTypes: true }).catch(() => [])
-    return entries.some((entry) =>
-      this.shouldIncludeEntry(entry.name, entry.isDirectory(), includeHidden)
-    )
+    const directory = await opendir(path).catch(() => null)
+    if (!directory) return false
+
+    for await (const entry of directory) {
+      if (this.shouldIncludeEntry(entry.name, entry.isDirectory(), includeHidden)) return true
+    }
+    return false
   }
 }
-
 
 export { DirectoryEntries, DirectoryEntries as WorkbenchDirectoryEntryHelper }

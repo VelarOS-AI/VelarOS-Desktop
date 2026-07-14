@@ -16,6 +16,8 @@ export interface HistoryTimelineItem {
   timestamp?: LooseOptional<number>
   /** 定点特殊节点（如 HEAD/当前版本），渲染成靶心样式。 */
   special?: boolean
+  /** 可选徽标（如 Git refs：`HEAD -> main`），渲染在主标题前。 */
+  badges?: LooseOptional<string[]>
 }
 
 /** 时间段分档：当天 / 近一周 / 近一月 / 更早。 */
@@ -88,9 +90,16 @@ export function HistoryTimeline({
                 />
               </span>
               <span className={styles.historyTimelineBody}>
-                <Text truncate className={styles.historyTimelinePrimary}>
-                  {item.title}
-                </Text>
+                <span className={styles.historyTimelinePrimaryRow}>
+                  {item.badges?.map((badge) => (
+                    <span key={badge} className={styles.historyTimelineBadge}>
+                      {badge}
+                    </span>
+                  ))}
+                  <Text truncate className={styles.historyTimelinePrimary}>
+                    {item.title}
+                  </Text>
+                </span>
                 {(!!item.subtitle || !!item.meta) && (
                   <span className={styles.historyTimelineMetaRow}>
                     {!!item.subtitle && (

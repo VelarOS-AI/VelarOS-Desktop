@@ -29,6 +29,7 @@ const VelarAuxiliaryModelByTask: Record<AuxiliaryModelTaskId, string> = {
   gitCommitMessage: 'velar/fast',
   subAgentGuidanceRelay: 'velar/fast',
   sessionHandoffBrief: 'velar/background',
+  chatSuggestions: 'velar/background',
   editorTabCompletion: 'velar/fast',
 }
 

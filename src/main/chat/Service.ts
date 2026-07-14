@@ -11,6 +11,7 @@ import type {
   ActiveContextGovernanceApplyResult,
   ActiveContextGovernanceReport,
   BrowserPagePreviewFrame,
+  BrowserPagePreviewStreamEvent,
   ChatAbortRequest,
   ChatActiveContextRequest,
   ChatApplyActiveContextGovernanceRequest,
@@ -21,6 +22,8 @@ import type {
   ChatContextRetrievalIndexDiagnostics,
   ChatContextRetrievalIndexDiagnosticsRequest,
   ChatFolderRegistrySnapshot,
+  ChatGenerateSuggestionsRequest,
+  ChatGenerateSuggestionsResponse,
   ChatGetGoalLifecycleRequest,
   ChatGetGoalLifecycleResponse,
   ChatLoadOlderMessagesRequest,
@@ -73,6 +76,7 @@ import {
 } from '@velaros/core/utils/goalLifecycle'
 import { TimerScope } from '@velaros/core/utils/TimerScope'
 import { IpcChannel } from '@velaros/ipc'
+import type { MemoryRecallItem, MemoryRecallOptions } from '@velaros/memory'
 import {
   AgentModelResolver,
   type ModelRequestLanguageModel,
@@ -95,6 +99,14 @@ import type { ChatPayloadStore } from '../storage/chat/PayloadStore'
 import type { ChatStateStore } from '../storage/chat/StateStore'
 
 import type { ChatTurnContextFanIn } from './turncontext/FanIn'
+import {
+  type ChatSuggestionDraftSet,
+  ChatSuggestionDraftSetSchema,
+  formatSuggestionMemoryContext,
+  MinimumNewSessionSuggestionMemoryCount,
+  normalizeChatSuggestionDrafts,
+  selectEligibleSuggestionMemories,
+} from './ChatSuggestions'
 import type { ChatContextRetrievalService } from './ContextRetrievalService'
 import { type ChatExecutionCoordinator } from './ExecutionCoordinator'
 import { ChatKernelSessionBridge } from './KernelSessionBridge'
@@ -111,6 +123,12 @@ const ThinkingTranslationTimeoutMs = 30_000
 /** 续跑简报总结输入的最大字符数与超时。 */
 const HandoffBriefMaxChars = 160_000
 const HandoffBriefTimeoutMs = 45_000
+const ChatSuggestionsTimeoutMs = 35_000
+const ChatSuggestionTranscriptMaxChars = 60_000
+
+interface ChatSuggestionMemorySource {
+  recall(query: string, options?: MemoryRecallOptions): MemoryRecallItem[]
+}
 
 interface ChatServiceOptions {
   thinkingTranslationTimeoutMs?: number
@@ -128,6 +146,8 @@ interface ChatServiceOptions {
     MemoryEvidenceBridge,
     'captureUserMessage' | 'captureSessionSnapshot' | 'markSessionSourceDeleted' | 'flush'
   >
+  /** 推荐只读记忆源：renderer 不得直接读取 Claim。 */
+  memorySuggestionSource?: ChatSuggestionMemorySource
 }
 
 /**
@@ -163,6 +183,7 @@ class ChatService {
   private readonly velarHookRuntime: Nullable<VelarHookRuntime>
   private readonly turnContextFanIn: Nullable<ChatTurnContextFanIn>
   private readonly memoryTurnRecall: Nullable<Pick<MemoryTurnRecallCoordinator, 'notifyUserMessage'>>
+  private readonly memorySuggestionSource: Nullable<ChatSuggestionMemorySource>
   private readonly memoryEvidenceBridge: Nullable<
     Pick<
       MemoryEvidenceBridge,
@@ -199,6 +220,7 @@ class ChatService {
     this.velarHookRuntime = toNullable(options.velarHookRuntime)
     this.turnContextFanIn = toNullable(options.turnContextFanIn)
     this.memoryTurnRecall = toNullable(options.memoryTurnRecall)
+    this.memorySuggestionSource = toNullable(options.memorySuggestionSource)
     this.memoryEvidenceBridge = toNullable(options.memoryEvidenceBridge)
     this.kernelSessionBridge =
       options.kernelSessionBridge ??
@@ -655,6 +677,96 @@ class ChatService {
     }
   }
 
+  public async handleGenerateSuggestions(
+    payload: ChatGenerateSuggestionsRequest
+  ): Promise<ChatGenerateSuggestionsResponse> {
+    const transcript = payload.transcript?.trim() ?? ''
+    if (payload.phase === 'next-turn' && transcript.isBlank) {
+      throw new AppError('VALIDATION', '没有可用于生成下一步建议的对话内容。')
+    }
+
+    const systemConfig = this.configService.systemConfig
+    if (systemConfig.auxiliaryModels.chatSuggestions.enabled === false)
+      return { suggestions: [], memoryCount: 0 }
+
+    const recallQuery = payload.phase === 'next-turn' ? transcript.slice(-2_000) : ''
+    const recalledMemories =
+      this.memorySuggestionSource?.recall(recallQuery, {
+        limit: payload.phase === 'new-session' ? 18 : 8,
+        workspaceRoot: payload.workspaceRoot?.trim() || undefined,
+        excludeSessionId: payload.sessionId,
+        excludeAgentConversationEchoes: true,
+        categories: ['preference', 'goal', 'task', 'project', 'interest', 'procedure', 'fact'],
+      }) ?? []
+    const memories = selectEligibleSuggestionMemories(recalledMemories)
+
+    // 新会话推荐宁缺毋滥：稳定 Claim 不够时直接返回空，不让模型从零猜用户。
+    if (payload.phase === 'new-session' && memories.length < MinimumNewSessionSuggestionMemoryCount)
+      return { suggestions: [], memoryCount: memories.length }
+
+    const chatConfig = this.configService.chatConfig
+    const effectiveChatConfig = resolveExecutionChatConfig(chatConfig, systemConfig, {
+      provider: payload.provider,
+      model: payload.model,
+    })
+    const runtime = await resolveAuxiliaryModelRuntime({
+      taskId: 'chatSuggestions',
+      chatConfig: effectiveChatConfig,
+      systemConfig,
+      modelResolver: this.modelResolver,
+      thinkingDepth: resolveThinkingDepth(
+        payload.thinkingDepth,
+        systemConfig.thinkingDepth,
+        'ChatGenerateSuggestionsRequest.thinkingDepth'
+      ),
+    })
+    const promptSections = [
+      payload.workspaceHint?.trim() ? `Workspace context:\n${payload.workspaceHint.trim()}` : '',
+      memories.length
+        ? `Relevant long-term memories:\n${formatSuggestionMemoryContext(memories)}`
+        : '',
+      payload.phase === 'next-turn'
+        ? `Recent conversation:\n${transcript.slice(-ChatSuggestionTranscriptMaxChars)}`
+        : '',
+    ].filter((section) => !section.isBlank)
+
+    const timers = new TimerScope({ name: 'ChatService.generateSuggestions' })
+    try {
+      const draftSet = await timers.withTimeout(
+        ChatSuggestionsTimeoutMs,
+        (abortSignal) =>
+          this.modelRequestService.generateChatSuggestions<ChatSuggestionDraftSet>({
+            model: runtime.provider(runtime.model, runtime.modelRequestOptions),
+            modelRequestOptions: runtime.modelRequestOptions,
+            phase: payload.phase,
+            locale: payload.locale,
+            prompt: promptSections.join('\n\n'),
+            schema: ChatSuggestionDraftSetSchema,
+            schemaName: 'ChatSuggestionSet',
+            schemaDescription: 'Ordered optional chat composer suggestions with confidence scores.',
+            maxRetries: AiSdkMaxRetries,
+            abortSignal,
+          }),
+        {
+          label: `chat.suggestions.${payload.phase}`,
+          timeoutMessage: '聊天建议生成请求超时。',
+        }
+      )
+
+      return {
+        suggestions: normalizeChatSuggestionDrafts(payload.phase, draftSet),
+        memoryCount: memories.length,
+      }
+    } catch (error) {
+      if (this.isTimeoutOrAbortError(error)) {
+        throw new AppError('TIMEOUT', '聊天建议生成请求超时。', error)
+      }
+      throw error
+    } finally {
+      timers.dispose()
+    }
+  }
+
   /** 内部：通过统一请求层收集全文，system prompt 约束仅翻译、不改代码字面量。 */
   private async generateThinkingTranslationText(args: {
     model: ModelRequestLanguageModel
@@ -1062,6 +1174,13 @@ class ChatService {
     payload: ChatWorkspaceCrewBrowserPreviewRequest
   ): Promise<BrowserPagePreviewFrame> {
     return this.executionCoordinator.captureWorkspaceCrewBrowserPreview(payload)
+  }
+
+  public handleStartWorkspaceCrewBrowserPreviewStream(
+    payload: ChatWorkspaceCrewBrowserPreviewRequest,
+    onEvent: (event: BrowserPagePreviewStreamEvent) => void
+  ): Promise<() => Promise<void>> {
+    return this.executionCoordinator.startWorkspaceCrewBrowserPreviewStream(payload, onEvent)
   }
 
   public handleCancelWorkspaceCrewInstance(

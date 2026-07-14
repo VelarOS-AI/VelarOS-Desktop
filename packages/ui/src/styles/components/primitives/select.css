@@ -184,6 +184,11 @@
   background: var(--control-gray-hover-bg);
 }
 
+.velar-select-item[data-disabled] {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
 .velar-select-content[data-size='xs'] .velar-select-item {
   min-height: 30px;
   padding-inline: 10px;

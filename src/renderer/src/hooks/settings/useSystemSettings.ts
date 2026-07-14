@@ -19,7 +19,6 @@ import {
   SystemDefaultEditorSystemId,
 } from '@shared/constants/defaultEditor'
 import { getSystemDefaultEditorIconDataUrl } from '@shared/constants/defaultEditorIcons'
-import type { ThinkingTranslationSettingsCardProps } from '@components/business/model'
 import type {
   DefaultEditorSelectOption,
   ProjectDiscoveryRootItem,
@@ -170,7 +169,6 @@ export interface UseSystemSettingsReturn {
   }
   advancedRuntime: {
     title: string
-    autoTranslateThinking: ThinkingTranslationSettingsCardProps
     workspaceSandboxEnabled: {
       label: string
       hint: string
@@ -368,10 +366,8 @@ export function useSystemSettings(): UseSystemSettingsReturn {
     setPrimaryColor,
     showTranslationKeys,
     setShowTranslationKeys,
-  } =
-    useRendererPreferences()
+  } = useRendererPreferences()
   const systemConfig = useSystemConfig()
-  const { thinking } = systemConfig.modelProvider
   const { config: browserConfig, setConfig: setBrowserConfig } = systemConfig.browser
   const { config: advancedRuntime, setConfig: setAdvancedRuntimeConfig } =
     systemConfig.advancedRuntime
@@ -549,16 +545,6 @@ export function useSystemSettings(): UseSystemSettingsReturn {
     },
     advancedRuntime: {
       title: t('settings.advancedRuntimeLabel'),
-      autoTranslateThinking: {
-        copy: {
-          autoTranslateLabel: t('settings.thinkingAutoTranslateLabel'),
-          autoTranslateHint: t('settings.thinkingAutoTranslateHint'),
-        },
-        autoTranslateThinking: thinking.autoTranslateThinking,
-        onAutoTranslateThinkingChange: (enabled) => {
-          void thinking.setAutoTranslateThinking(enabled)
-        },
-      },
       workspaceSandboxEnabled: {
         label: t('settings.workspaceSandboxEnabledLabel'),
         hint: t('settings.workspaceSandboxEnabledHint'),

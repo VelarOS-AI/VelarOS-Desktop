@@ -32,7 +32,7 @@ export function SettingsTabsFrame({
         <Tabs value={value} onValueChange={onValueChange}>
           <header className={styles.header}>
             <h1 className={styles.pageTitle}>{title}</h1>
-            <TabsList>
+            <TabsList className={styles.tabsList}>
               {tabs.map((tab) => (
                 <TabsTrigger key={tab.value} value={tab.value}>
                   {tab.label}

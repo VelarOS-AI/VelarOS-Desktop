@@ -51,6 +51,7 @@ export const PersistedContextSummarizerConfigSchema = z.object({
 export const PersistedAuxiliaryModelConfigSchema = z.object({
   provider: z.string().trim().optional(),
   model: z.string().default(''),
+  enabled: z.boolean().optional(),
 })
 
 /** 高级运行时控制。 */

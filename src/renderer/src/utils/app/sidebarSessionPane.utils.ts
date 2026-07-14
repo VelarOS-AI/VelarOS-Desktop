@@ -2,6 +2,7 @@ import {
   WorkspaceSpaceKind,
   type WorkspaceSpaceKind as WorkspaceSpaceKindValue,
 } from '@velaros/core/constants/workspaceSpaces'
+import { isScheduledTaskSessionId } from '@velaros/core/types'
 
 import type { ChatSession } from '@hooks/chat'
 import {
@@ -194,7 +195,8 @@ export function isSidebarCrewAgentRunGroupCancellable(group: SidebarCrewAgentRun
     latestRun.runStatus === 'blocked' ||
     latestRun.runStatus === 'awaiting-input' ||
     latestRun.runStatus === 'suspended'
-  ) return true
+  )
+    return true
 
   return latestRun.lastEnvelopeStatus === 'accepted' || latestRun.lastEnvelopeStatus === 'running'
 }
@@ -203,6 +205,7 @@ export function isSidebarCrewAgentRunGroupCancellable(group: SidebarCrewAgentRun
 export function resolveSidebarCrewBrowserPreviewTarget(
   group: SidebarCrewAgentRunGroup
 ): Nullable<SidebarCrewBrowserPreviewTarget> {
+  if (isScheduledTaskSessionId(group.parentCrewSessionId)) return null
   if (group.spaceKind !== WorkspaceSpaceKind.Browser) return null
 
   const latestRun = group.runs.at(-1)

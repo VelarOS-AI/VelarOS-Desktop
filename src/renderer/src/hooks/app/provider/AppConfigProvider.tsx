@@ -1,4 +1,4 @@
-import React, { useCallback } from 'react'
+import React, { useCallback, useEffect } from 'react'
 
 import { useRendererPreferencesState } from '@hooks/app/preferences/useRendererPreferencesState'
 import type {
@@ -19,7 +19,17 @@ import {
 function AppConfigProvider({ children }: { children: React.ReactNode }): React.ReactElement {
   const { rendererPreferences, updateRendererPreferences } = useRendererPreferencesState()
   const { runtimeConfig, persistConfig } = useSystemConfigState()
+  const debugFeaturesAvailable = import.meta.env.DEV
   usePrimaryColorTheme(rendererPreferences.primaryColor)
+
+  // 正式包不只是隐藏开关：即使旧版本 localStorage 曾经开启，也立即回写为关闭。
+  useEffect(() => {
+    if (debugFeaturesAvailable || !rendererPreferences.debugFeaturesEnabled) return
+    void updateRendererPreferences((current) => ({
+      ...current,
+      debugFeaturesEnabled: false,
+    }))
+  }, [debugFeaturesAvailable, rendererPreferences.debugFeaturesEnabled, updateRendererPreferences])
   const setLocale = useCallback(
     async (locale: RendererPreferencesContextValue['locale']): Promise<void> => {
       await updateRendererPreferences((current) => ({
@@ -33,10 +43,10 @@ function AppConfigProvider({ children }: { children: React.ReactNode }): React.R
     async (enabled: boolean): Promise<void> => {
       await updateRendererPreferences((current) => ({
         ...current,
-        debugFeaturesEnabled: enabled,
+        debugFeaturesEnabled: debugFeaturesAvailable && enabled,
       }))
     },
-    [updateRendererPreferences]
+    [debugFeaturesAvailable, updateRendererPreferences]
   )
   const setShowTranslationKeys = useCallback(
     async (enabled: boolean): Promise<void> => {
@@ -63,7 +73,8 @@ function AppConfigProvider({ children }: { children: React.ReactNode }): React.R
 
   const rendererPreferencesValue: RendererPreferencesContextValue = {
     locale: rendererPreferences.locale,
-    debugFeaturesEnabled: rendererPreferences.debugFeaturesEnabled,
+    // 生产构建同步强制 false，避免首帧在旧持久化值清理前短暂暴露调试入口。
+    debugFeaturesEnabled: debugFeaturesAvailable && rendererPreferences.debugFeaturesEnabled,
     showTranslationKeys: rendererPreferences.showTranslationKeys,
     primaryColor: rendererPreferences.primaryColor,
     setLocale,

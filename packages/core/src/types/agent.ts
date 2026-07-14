@@ -61,10 +61,7 @@ export type ChatPromptFeatureId =
 /** 迁移期字段已清空；新场景只使用 AgentSurfaceId。 */
 export type AgentDeveloperContext = never
 
-export type AgentSurfaceId =
-  | 'chat'
-  | 'workbench-ai'
-  | 'browser-control'
+export type AgentSurfaceId = 'chat' | 'workbench-ai' | 'browser-control' | 'scheduled-task'
 
 export interface PromptSegmentTrace {
   id: string
@@ -493,9 +490,8 @@ export interface AgentConfig {
   runProfile?: RunProfileSelectionId
   permissionConfirmationMode?: PermissionConfirmationMode
   /**
-   * 无人值守执行（定时任务等）：无 UI 应答确认卡,故 never-ask 下破坏性命令仍自动放行
-   * (创建定时任务即视为对其自主执行的授权)。交互式会话该字段为 false,破坏性命令在 never-ask
-   * 下也强制确认。
+   * 无人值守执行（定时任务等）：不会创建等待 UI 应答的确认卡。显式低风险确认可按
+   * permissionConfirmationMode 自动处理；高风险或要求人工确认的操作直接拒绝，避免后台挂起。
    */
   unattended?: boolean
   windowId?: number

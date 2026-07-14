@@ -1,18 +1,14 @@
-import React, {
-  createContext,
-  useCallback,
-  useContext,
-} from 'react'
+import React, { createContext, useCallback, useContext, useMemo } from 'react'
 
 import type { AppLocale } from '@velaros/core/types'
+import {
+  type UiLocalizationMessages,
+  UiLocalizationProvider,
+} from '@velaros/ui/i18n/UiLocalizationProvider'
 
 import { useRendererPreferences } from '@hooks/app/provider/appConfigContexts'
 
-import {
-  type I18nContextValue,
-  setTranslationKeyDebugMode,
-  translateMessage,
-} from './i18n.shared'
+import { type I18nContextValue, setTranslationKeyDebugMode, translateMessage } from './i18n.shared'
 
 const i18nContextHotData = import.meta.hot?.data as LooseOptional<{
   i18nContext?: React.Context<Nullable<I18nContextValue>>
@@ -24,6 +20,36 @@ const I18nContext =
 
 if (import.meta.hot) {
   import.meta.hot.data.i18nContext = I18nContext
+}
+
+function createUiLocalizationMessages(
+  locale: AppLocale,
+  t: I18nContextValue['t']
+): UiLocalizationMessages {
+  return {
+    breadcrumb: t('common.breadcrumb'),
+    calendar: t('common.calendar'),
+    calendarRange: t('common.calendarRange'),
+    chooseDate: t('common.chooseDate'),
+    chooseDateRange: t('common.chooseDateRange'),
+    chooseTime: t('common.chooseTime'),
+    clear: t('common.clear'),
+    closeDialog: t('common.closeDialog'),
+    datePlaceholder: t('common.datePlaceholder'),
+    dateRangePlaceholder: t('common.dateRangePlaceholder'),
+    dismiss: t('common.dismiss'),
+    hour: t('common.hour'),
+    hourOption: (value) => t('common.hourOption', { value }),
+    loading: t('common.loading'),
+    localeCode: locale,
+    minute: t('common.minute'),
+    minuteOption: (value) => t('common.minuteOption', { value }),
+    progressPercent: (percent) => t('common.progressPercent', { percent }),
+    remove: t('common.remove'),
+    selectAllOnPage: t('common.selectAllOnPage'),
+    selectRow: t('common.selectRow'),
+    today: t('common.today'),
+  }
 }
 
 function I18nProvider({ children }: { children: React.ReactNode }): React.ReactElement {
@@ -41,10 +67,11 @@ function I18nProvider({ children }: { children: React.ReactNode }): React.ReactE
     setLocale,
     t,
   }
+  const uiLocalizationMessages = useMemo(() => createUiLocalizationMessages(locale, t), [locale, t])
 
   return (
     <I18nContext.Provider value={value}>
-      {children}
+      <UiLocalizationProvider messages={uiLocalizationMessages}>{children}</UiLocalizationProvider>
     </I18nContext.Provider>
   )
 }
@@ -64,10 +91,11 @@ function StaticI18nProvider({
     (key, params) => translateMessage(locale, key, params),
     [locale]
   )
+  const uiLocalizationMessages = useMemo(() => createUiLocalizationMessages(locale, t), [locale, t])
 
   return (
     <I18nContext.Provider value={{ locale, setLocale: async () => undefined, t }}>
-      {children}
+      <UiLocalizationProvider messages={uiLocalizationMessages}>{children}</UiLocalizationProvider>
     </I18nContext.Provider>
   )
 }

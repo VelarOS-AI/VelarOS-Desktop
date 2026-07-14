@@ -125,10 +125,7 @@ export interface WorkbenchFilePanelGitControlProps {
   onInitializeRepository: () => Promise<void> | void
 }
 
-export function resolveWorkbenchEntryAbsolutePath(
-  projectRoot: string,
-  entryPath: string
-): string {
+export function resolveWorkbenchEntryAbsolutePath(projectRoot: string, entryPath: string): string {
   return entryPath === ROOT_PATH
     ? projectRoot
     : platformCompatibility.joinPathText(projectRoot, entryPath)
@@ -511,9 +508,9 @@ export function FilePanel({
                 onDeleteEntries={onDeleteEntries}
                 onMoveEntries={onMoveEntries}
               />
-              {!rootEntries.length && (
+              {!rootEntries.length && !isLoadingTree && (
                 <Paragraph spacing="none" tone="secondary" className={styles.panelEmpty}>
-                  {isLoadingTree ? t('workbench.loadingFiles') : t('workbench.noFiles')}
+                  {t('workbench.noFiles')}
                 </Paragraph>
               )}
             </>

@@ -4,17 +4,15 @@
  */
 import type { AppLocale, ThinkingBlock, ThinkingDepth } from '@velaros/core/types'
 
-import {
-  getChatState,
-  updateChatSession,
-} from '@hooks/chat/runtime/models/chatStore'
+import { getChatState, updateChatSession } from '@hooks/chat/runtime/models/chatStore'
 import type { ChatSession } from '@hooks/chat/runtime/models/chatTypes'
 import { useMemoizedFn } from '@hooks/generic'
 import { resolveThinkingTranslationClick } from '@utils/chat/thinkingTranslation.utils'
 import { rendererIpc } from '@/ipc'
 
-import { getActiveSession } from '../../../state/session/chatSessionState'
 import { persistChatSessionToDiskNow } from '../useChatPersistence'
+
+import { findThinkingTranslationTarget } from './thinkingTranslationTarget.pure'
 
 function updateThinkingBlockInSession(
   session: ChatSession,
@@ -70,12 +68,11 @@ export function useChatThinkingTranslation({
       blockIndex: number
       text: string
     }): Promise<void> => {
-      const session = getActiveSession(getChatState())
-      const message = session.messages.find((item) => item.id === messageId)
-      const block = message?.blocks[blockIndex]
-      if (!message || message.role !== 'assistant' || block?.type !== 'thinking') {
+      const target = findThinkingTranslationTarget(getChatState().sessions, messageId, blockIndex)
+      if (!target) {
         throw new RendererError('未找到要翻译的思考过程。')
       }
+      const { session, block } = target
 
       const sourceText = block.text.trim() || text.trim()
       if (sourceText.isBlank) {
@@ -88,10 +85,15 @@ export function useChatThinkingTranslation({
       if (clickResolution.kind === 'show-original' || clickResolution.kind === 'show-cached') {
         let nextSessionForDisk: Nullable<ChatSession> = null
         updateChatSession(session.id, (current) => {
-          const nextSession = updateThinkingBlockInSession(current, messageId, blockIndex, (entry) => ({
-            ...entry,
-            translationVisible: clickResolution.kind === 'show-cached',
-          }))
+          const nextSession = updateThinkingBlockInSession(
+            current,
+            messageId,
+            blockIndex,
+            (entry) => ({
+              ...entry,
+              translationVisible: clickResolution.kind === 'show-cached',
+            })
+          )
           nextSessionForDisk = nextSession
           return nextSession
         })
@@ -129,13 +131,18 @@ export function useChatThinkingTranslation({
 
       let nextSessionForDisk: Nullable<ChatSession> = null
       updateChatSession(session.id, (current) => {
-        const nextSession = updateThinkingBlockInSession(current, messageId, blockIndex, (entry) => ({
-          ...entry,
-          text: entry.text.trim().isBlank ? sourceText : entry.text,
-          translatedText,
-          translatedLocale: locale,
-          translationVisible: true,
-        }))
+        const nextSession = updateThinkingBlockInSession(
+          current,
+          messageId,
+          blockIndex,
+          (entry) => ({
+            ...entry,
+            text: entry.text.trim().isBlank ? sourceText : entry.text,
+            translatedText,
+            translatedLocale: locale,
+            translationVisible: true,
+          })
+        )
         nextSessionForDisk = nextSession
         return nextSession
       })

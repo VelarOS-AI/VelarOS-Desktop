@@ -23,6 +23,7 @@ import type {
   SystemBrowserViewportChangedEvent,
   SystemWorkspaceRootsChangedEvent,
 } from '@velaros/core/types'
+import { isScheduledTaskSessionId } from '@velaros/core/types'
 import { IpcChannel } from '@velaros/ipc'
 import { KnowledgeContext } from '@velaros/memory'
 
@@ -370,7 +371,7 @@ function notifyExecutionFinished(
   execution: ExecutionRecord
 ): void {
   if (!systemNotificationService) return
-  if (execution.sourceSessionId.startsWith('scheduled-task:')) return
+  if (isScheduledTaskSessionId(execution.sourceSessionId)) return
 
   systemNotificationService.send(buildExecutionNotificationRequest(execution))
 }

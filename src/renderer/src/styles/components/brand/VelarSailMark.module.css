@@ -9,7 +9,7 @@
   --velar-sail-scale: 1;
   --velar-sail-duration: 2600ms;
   --velar-sail-steady-duration: 3200ms;
-  --velar-brand-accent: var(--primary, #111111);
+  --velar-brand-accent: var(--primary, #333366);
   --velar-brand-base: var(--foreground, #111111);
   --velar-brand-ink: color-mix(in srgb, var(--velar-brand-accent) 34%, var(--velar-brand-base));
   --velar-brand-shadow: color-mix(in srgb, var(--velar-brand-accent) 28%, var(--velar-brand-base));

@@ -67,6 +67,7 @@ export {
 } from './BrowserRuntimeTypes'
 export { buildSameViewNavigationBridgeScript } from './BrowserSameViewNavigationBridge'
 export {
+  type CdpScreencastConsumerOptions,
   CdpScreencastRecorder,
   type CdpScreencastStartOptions,
   encodeScreencastFramesToGif,

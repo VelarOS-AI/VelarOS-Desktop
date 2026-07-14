@@ -363,6 +363,19 @@ export const PopoverContent = forwardRef<HTMLDivElement, PopoverContentProps>(
       updatePosition()
     }, [open, updatePosition])
 
+    useLayoutEffect(() => {
+      if (!open || !anchorElement || !contentElement) return
+
+      const ResizeObserverConstructor = globalThis.ResizeObserver
+      if (!ResizeObserverConstructor) return
+
+      const resizeObserver = new ResizeObserverConstructor(updatePosition)
+      resizeObserver.observe(anchorElement)
+      resizeObserver.observe(contentElement)
+
+      return () => resizeObserver.disconnect()
+    }, [anchorElement, contentElement, open, updatePosition])
+
     useEventListener(
       'resize',
       updatePosition,

@@ -13,6 +13,7 @@ interface BuildSystemToolContextArgs {
   systemNotificationService?: Pick<SystemNotificationService, 'send'>
   codingSession?: ToolContext['codingSession']
   hostSandbox?: ToolContext['hostSandbox']
+  allowBackgroundCommands: boolean
 }
 
 /** 将系统领域服务适配为工具上下文可调用的系统能力。 */
@@ -60,15 +61,14 @@ class SystemToolContext {
       diagnoseDevRuntime: (options) => systemDomainService.diagnoseDevRuntime(sessionId, options),
       listProcesses: (options) => systemDomainService.listProcesses(options),
       listOpenPorts: (options) => systemDomainService.listOpenPorts(options),
-      listCommandRuns: (options) =>
-        systemDomainService.listCommandRuns({ ...options, sessionId }),
+      listCommandRuns: (options) => systemDomainService.listCommandRuns({ ...options, sessionId }),
       listBackgroundTasks: (options) =>
         systemDomainService.listBackgroundTasks({ ...options, sessionId }),
       terminateBackgroundTask: (request) =>
         systemDomainService.terminateBackgroundTask({ ...request, sessionId }),
       listWorkspaceRoots: () => getOverview().workspaceRoots,
       // 只添加 root，不自动激活/切换工作区，也不切换工具模式：激活只走「申请整体切换」
-      // （需用户批准）或用户手动切换。模型若要在项目里干活，应派项目子 agent 或申请切换。
+      // （需用户批准）或用户手动切换。子 Agent 仅在 Project 身份中可派发。
       addWorkspaceRoot: (path: string) =>
         systemDomainService.addWorkspaceRoot(sessionId, path, { activate: false }),
       removeWorkspaceRoot: (path: string) =>
@@ -112,7 +112,7 @@ class SystemToolContext {
         )
       },
       canRefreshShellEnvironment: () => true,
-      canStartBackgroundCommands: () => true,
+      canStartBackgroundCommands: () => args.allowBackgroundCommands,
     }
   }
 }

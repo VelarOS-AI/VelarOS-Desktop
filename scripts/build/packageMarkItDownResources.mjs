@@ -7,7 +7,9 @@ import { chmod, cp, mkdir, rm, writeFile } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-const MarkItDownVersion = '0.1.6'
+import { ResourcePlugins } from './resourcePluginCatalog.mjs'
+
+const MarkItDownVersion = ResourcePlugins.find(({ id }) => id === 'markitdown').version
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const packageName = `markitdown-${process.platform}-${process.arch}`
 const outputRoot = join(repoRoot, 'out', 'resources', 'markitdown')

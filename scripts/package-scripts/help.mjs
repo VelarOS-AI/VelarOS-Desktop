@@ -18,6 +18,8 @@ const ROOT_PACKAGE_DIRECT_SCRIPT_NAMES = new Set([
   'dev',
   'build',
   'release:mac',
+  'release:candidates',
+  'release:one-click',
   'check',
   'lint',
   'typecheck',

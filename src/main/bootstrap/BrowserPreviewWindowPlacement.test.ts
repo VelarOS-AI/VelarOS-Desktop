@@ -3,6 +3,7 @@ import { describe, test } from 'node:test'
 
 import {
   BrowserPreviewWindowChromeHeight,
+  BrowserPreviewWindowDefaultSize,
   computeBrowserPreviewWindowBounds,
   computeBrowserPreviewWindowMinimumSize,
   fitBrowserPreviewWindowToAspectRatio,
@@ -15,10 +16,15 @@ void describe('browser preview window placement', () => {
     const first = computeBrowserPreviewWindowBounds(workArea, 0)
     const second = computeBrowserPreviewWindowBounds(workArea, 1)
 
+    assert.deepEqual(BrowserPreviewWindowDefaultSize, { width: 320, height: 180 })
     assert.equal(second.x, first.x - 24)
     assert.equal(second.y, first.y - 24)
     assert.equal(second.width, first.width)
     assert.equal(second.height, first.height)
+    assert.deepEqual(
+      { width: first.width, height: first.height },
+      BrowserPreviewWindowDefaultSize
+    )
   })
 
   void test('locks the visible page area to the captured browser ratio', () => {

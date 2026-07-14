@@ -25,6 +25,7 @@ import type {
   ChatAssessActiveContextGovernanceRequest,
   ChatCompactContextRequest,
   ChatContextRetrievalIndexDiagnosticsRequest,
+  ChatGenerateSuggestionsRequest,
   ChatGetGoalLifecycleRequest,
   ChatLoadOlderMessagesRequest,
   ChatLoadSessionWorkspacePayloadRequest,
@@ -60,12 +61,22 @@ import { IpcChannel } from '@velaros/ipc'
 import { cloudSessionAccess } from '../account/CloudSessionAccess'
 import { velarHookBridgeReady } from '../hooks/VelarHookBridgeReady'
 import { IpcEndpoint } from '../ipc/Base'
+import { typedIpc } from '../ipc/TypedIpc'
 
 import type { ChatService } from './Service'
 
 class ChatIpc extends IpcEndpoint {
+  private readonly browserPreviewStreamStops = new Map<number, () => Promise<void>>()
+
   constructor(private readonly chatService: ChatService) {
     super()
+  }
+
+  private readonly stopBrowserPreviewStream = async (senderId: number): Promise<void> => {
+    const stop = this.browserPreviewStreamStops.get(senderId)
+    if (!stop) return
+    this.browserPreviewStreamStops.delete(senderId)
+    await stop()
   }
 
   /** 注册 chat + execution 相关全部 IPC handler。 */
@@ -131,6 +142,12 @@ class ChatIpc extends IpcEndpoint {
       IpcChannel.Chat_SummarizeForHandoff,
       (_event, payload: ChatSummarizeForHandoffRequest) =>
         this.chatService.handleSummarizeForHandoff(payload)
+    )
+
+    this.handleResult(
+      IpcChannel.Chat_GenerateSuggestions,
+      (_event, payload: ChatGenerateSuggestionsRequest) =>
+        this.chatService.handleGenerateSuggestions(payload)
     )
 
     this.handleResult(
@@ -203,6 +220,38 @@ class ChatIpc extends IpcEndpoint {
       IpcChannel.Chat_CaptureWorkspaceCrewBrowserPreview,
       (_event, payload: ChatWorkspaceCrewBrowserPreviewRequest) =>
         this.chatService.handleCaptureWorkspaceCrewBrowserPreview(payload)
+    )
+
+    this.handleResult(
+      IpcChannel.Chat_StartWorkspaceCrewBrowserPreviewStream,
+      async (event, payload: ChatWorkspaceCrewBrowserPreviewRequest): Promise<void> => {
+        const senderId = event.sender.id
+        await this.stopBrowserPreviewStream(senderId)
+        const stop = await this.chatService.handleStartWorkspaceCrewBrowserPreviewStream(
+          payload,
+          (previewEvent) => {
+            if (event.sender.isDestroyed()) return
+            typedIpc.renderer.send(
+              event.sender,
+              IpcChannel.Chat_WorkspaceCrewBrowserPreviewEvent,
+              previewEvent
+            )
+          }
+        )
+        if (event.sender.isDestroyed()) {
+          await stop()
+          return
+        }
+        this.browserPreviewStreamStops.set(senderId, stop)
+        event.sender.once('destroyed', () => {
+          void this.stopBrowserPreviewStream(senderId).catch(() => undefined)
+        })
+      }
+    )
+
+    this.handleResult(
+      IpcChannel.Chat_StopWorkspaceCrewBrowserPreviewStream,
+      (event): Promise<void> => this.stopBrowserPreviewStream(event.sender.id)
     )
 
     this.handleResult(

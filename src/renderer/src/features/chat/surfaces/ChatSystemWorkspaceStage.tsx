@@ -88,20 +88,16 @@ export function ChatSystemWorkspaceStage({
 }: ChatSystemWorkspaceStageProps): ReactElement {
   const { t } = useI18n()
   const [activeTab, setActiveTab] = useState<Nullable<WorkbenchLightEditorTab>>(null)
-  const [loadingPath, setLoadingPath] = useState<Nullable<string>>(null)
   const [fileError, setFileError] = useState<Nullable<SystemWorkspaceFileError>>(null)
   const latestOpenPathRef = useRef<Nullable<string>>(null)
-  const hasEditorTabs = !!activeTab || !auxiliaryTabs.isEmpty || !!loadingPath
+  const hasEditorTabs = !!activeTab || !auxiliaryTabs.isEmpty
 
   const openFile = useMemoizedFn(async (path: string): Promise<void> => {
     const normalizedPath = path.trim()
     if (!normalizedPath) return
 
-    onStageAuxiliaryTabsInactive?.()
     latestOpenPathRef.current = normalizedPath
     setFileError(null)
-    setActiveTab(null)
-    setLoadingPath(normalizedPath)
 
     try {
       const file = Result.unwrap(
@@ -113,6 +109,7 @@ export function ChatSystemWorkspaceStage({
       const tab = buildLightEditorTab(file)
 
       if (latestOpenPathRef.current === normalizedPath) {
+        onStageAuxiliaryTabsInactive?.()
         setActiveTab(tab)
       }
     } catch (error) {
@@ -123,8 +120,6 @@ export function ChatSystemWorkspaceStage({
         path: normalizedPath,
         message: appError.message,
       })
-    } finally {
-      setLoadingPath((current) => (current === normalizedPath ? null : current))
     }
   })
 
@@ -157,12 +152,7 @@ export function ChatSystemWorkspaceStage({
       data-workbench-density="compact"
     >
       <section className={`${chatStyles.systemFilePreview} ${workbenchStyles.ideMainPane}`}>
-        {loadingPath ? (
-          <div className={chatStyles.systemFileEmpty} aria-busy="true">
-            <FileTypeIcon fileName={loadingPath} size={24} />
-            <Text tone="secondary">{t('workbench.loadingFile')}</Text>
-          </div>
-        ) : activeTab || auxiliaryTabs.length ? (
+        {activeTab || auxiliaryTabs.length ? (
           <EditorPanel
             chrome={SystemWorkspaceEditorChrome}
             showTopBar={false}
@@ -180,7 +170,6 @@ export function ChatSystemWorkspaceStage({
               selectedFile: null,
               canEditSelectedFile: false,
               projectContextIndex: EMPTY_LIGHT_EDITOR_PROJECT_CONTEXT_INDEX,
-              isLoadingFile: false,
               isSavingFile: false,
             }}
             gitDecorations={EMPTY_WORKBENCH_GIT_DECORATIONS}

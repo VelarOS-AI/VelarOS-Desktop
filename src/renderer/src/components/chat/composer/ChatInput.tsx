@@ -3,6 +3,7 @@ import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useSta
 import type {
   BrowserElementSelection,
   ChatPromptFeatureId,
+  ChatSuggestionItem,
   TurnContextDelta,
 } from '@velaros/core/types'
 import { Text } from '@velaros/ui/primitives/display/Text'
@@ -12,6 +13,10 @@ import { ImagePreviewDialog } from '@velaros/ui/primitives/overlays/ImagePreview
 
 import { useAppResourcePluginAvailabilitySnapshot } from '@hooks/app/useAppResourcePluginAvailability'
 import { buildChatInputComposerAddMenuProps } from '@hooks/chat/composer/buildChatInputComposerAddMenuProps'
+import {
+  isNextStepSuggestionExactMatch,
+  matchNextStepSuggestionPrefix,
+} from '@hooks/chat/composer/nextStepSuggestionCompletion.pure'
 import {
   type ChatInputVoiceInsertBridge,
   useChatInputDraftActions,
@@ -71,6 +76,7 @@ import { formatChatInputFileSize, hasDraggedFiles } from './chatInputUtils'
 import { ComposerCommentMentionMenu } from './ComposerCommentMentionMenu'
 import { ComposerDropOverlay } from './ComposerDropOverlay'
 import { ComposerFilePreview } from './ComposerFilePreview'
+import { ComposerNextStepSuggestionMenu } from './ComposerNextStepSuggestionMenu'
 import { ComposerSlashSkillMenu } from './ComposerSlashSkillMenu'
 import { ComposerToolbarLeading } from './ComposerToolbarLeading'
 import { ComposerToolbarRight } from './ComposerToolbarRight'
@@ -82,12 +88,20 @@ export interface ChatInputFieldControl {
   value: string
   selection?: LooseOptional<ChatInputSelectionRange>
   placeholder?: string
+  suggestion?: ChatInputSuggestionControl
   disabled?: boolean
   onValueChange: (value: string) => void
   onSelectionChange?: (selection: ChatInputSelectionRange) => void
   virtualPasteReferences?: ChatVirtualPasteReference[]
   onVirtualPasteReferencesChange?: (references: ChatVirtualPasteReference[]) => void
   onSend: (draft?: ChatInputSendDraft) => void | Promise<void>
+}
+
+export interface ChatInputSuggestionControl {
+  /** 单轮完成后的候选提示词；输入命中前缀时才打开，与 Skill 共用输入框上方的位置。 */
+  options?: ChatSuggestionItem[]
+  selectedId?: LooseOptional<string>
+  onSelect?: (id: string) => void
 }
 
 export interface ChatInputAttachmentsControl {
@@ -116,6 +130,8 @@ export interface ChatInputFeaturesControl {
   browserElementSelections?: BrowserElementSelection[]
   /** 环境回合上下文待附加 delta（已减 dismissed）；chips 可删，发送时冻结。 */
   turnContextDeltas?: TurnContextDelta[]
+  /** Workbench 当前可见文件的轻索引；只展示一枚，切换时原位替换。 */
+  workbenchCurrentFilePath?: string
   onDismissTurnContextDelta?: (id: string) => void
   lockedPromptFeatures?: ChatPromptFeatureId[]
   promptFeatures?: ChatPromptFeatureId[]
@@ -183,6 +199,7 @@ const EmptySelectedSkillIds: string[] = []
 const EmptyCommentMentions: ChatInputCommentMentionOption[] = []
 const EmptySelectedCommentIds: string[] = []
 const EmptyManualTestPrompts: ChatInputManualTestPromptOption[] = []
+const EmptyFollowUpSuggestions: ChatSuggestionItem[] = []
 const EmptyVirtualPasteReferences: ChatVirtualPasteReference[] = []
 
 function markFirstChatComposerCommit(): void {
@@ -258,6 +275,7 @@ export function ChatInput({ control, density = 'default' }: ChatInputProps): Rea
     value,
     selection,
     placeholder = t('chat.placeholder'),
+    suggestion,
     disabled = false,
     onValueChange,
     onSelectionChange,
@@ -281,13 +299,13 @@ export function ChatInput({ control, density = 'default' }: ChatInputProps): Rea
   const {
     browserElementSelections = EmptyBrowserElementSelections,
     turnContextDeltas = EmptyTurnContextDeltas,
+    workbenchCurrentFilePath,
     lockedPromptFeatures = EmptyPromptFeatures,
     promptFeatures = EmptyPromptFeatures,
     availableSkills = EmptyAvailableSkills,
     selectedSkillIds = EmptySelectedSkillIds,
     commentMentions,
     quickPrompts = EmptyManualTestPrompts,
-    workbenchEditorControlAvailable = false,
   } = control.features ?? {}
   const {
     onRemoveBrowserElementSelection,
@@ -304,8 +322,12 @@ export function ChatInput({ control, density = 'default' }: ChatInputProps): Rea
     hideSubmit = false,
   } = control.chrome ?? {}
   const { isStreaming = false, canStop = false, onStop } = control.streaming ?? {}
+  const {
+    options: followUpSuggestions = EmptyFollowUpSuggestions,
+    selectedId: selectedFollowUpSuggestionId,
+    onSelect: onSelectFollowUpSuggestion,
+  } = suggestion ?? {}
   const selectedCommentCount = commentMentions?.selectedIds.length ?? 0
-
   const isComposing = useRef(false)
   const dragDepthRef = useRef(0)
   const valueRef = useRef(value)
@@ -428,6 +450,31 @@ export function ChatInput({ control, density = 'default' }: ChatInputProps): Rea
     auxiliaryContentCount: selectedCommentCount,
   })
   const composerDisabled = interactionState.composerDisabled
+  const visibleFollowUpSuggestions = useMemo(
+    () => matchNextStepSuggestionPrefix(followUpSuggestions, value),
+    [followUpSuggestions, value]
+  )
+  const recommendedFollowUpSuggestion = visibleFollowUpSuggestions.first
+  const canAcceptInlineCompletion =
+    !composerDisabled &&
+    !!recommendedFollowUpSuggestion &&
+    !isNextStepSuggestionExactMatch(recommendedFollowUpSuggestion, value)
+  const visibleSelectedFollowUpSuggestionId = visibleFollowUpSuggestions.some(
+    (suggestion) =>
+      suggestion.id === selectedFollowUpSuggestionId &&
+      isNextStepSuggestionExactMatch(suggestion, value)
+  )
+    ? selectedFollowUpSuggestionId
+    : undefined
+
+  const acceptFollowUpSuggestion = (suggestion: ChatSuggestionItem): void => {
+    onSelectFollowUpSuggestion?.(suggestion.id)
+    handleSelectManualTestPrompt({
+      id: `next-step:${suggestion.id}`,
+      title: suggestion.prompt,
+      prompt: suggestion.prompt,
+    })
+  }
 
   const {
     fileInputRef,
@@ -842,10 +889,11 @@ export function ChatInput({ control, density = 'default' }: ChatInputProps): Rea
     canToggleProposalFeature: !!onPromptFeaturesChange,
     proposalModeActive: selectedPromptFeatures.has('proposal'),
     updateProposalMode: handleProposalModeChange,
-    canToggleHtmlArtifacts: !!onPromptFeaturesChange,
+    // HTML Artifact 与「AI 操控编辑器」仍在开发中，暂时隐藏这两个开关（就绪后改回原判断即可）。
+    canToggleHtmlArtifacts: false,
     htmlArtifactsActive: selectedPromptFeatures.has('html-artifact'),
     updateHtmlArtifacts: handleHtmlArtifactsChange,
-    canToggleWorkbenchEditorControl: workbenchEditorControlAvailable && !!onPromptFeaturesChange,
+    canToggleWorkbenchEditorControl: false,
     workbenchEditorControlActive: selectedPromptFeatures.has('workbench-editor'),
     updateWorkbenchEditorControl: handleWorkbenchEditorControlChange,
     canToggleGoalMode: !!onGoalModeChange,
@@ -931,6 +979,14 @@ export function ChatInput({ control, density = 'default' }: ChatInputProps): Rea
         deleteLabel={t('workbench.editorCommentDelete')}
       />
 
+      <ComposerNextStepSuggestionMenu
+        suggestions={visibleFollowUpSuggestions}
+        selectedId={visibleSelectedFollowUpSuggestionId}
+        onSelect={acceptFollowUpSuggestion}
+        label={t('chat.nextStepSuggestionsTitle')}
+        disabled={composerDisabled}
+      />
+
       <ChatInputCore
         filePreview={
           <ComposerFilePreview
@@ -958,6 +1014,7 @@ export function ChatInput({ control, density = 'default' }: ChatInputProps): Rea
             browserElementSelections={browserElementSelections}
             onRemoveBrowserElementSelection={onRemoveBrowserElementSelection}
             turnContextDeltas={turnContextDeltas}
+            workbenchCurrentFilePath={workbenchCurrentFilePath}
             onDismissTurnContextDelta={onDismissTurnContextDelta}
             activePluginOptions={activePluginOptions}
             activeSkillOptions={activeSkillOptions}
@@ -1031,6 +1088,16 @@ export function ChatInput({ control, density = 'default' }: ChatInputProps): Rea
                 }
               }}
               onKeyDown={(event) => {
+                if (
+                  !isComposing.current &&
+                  event.key === 'Tab' &&
+                  canAcceptInlineCompletion &&
+                  recommendedFollowUpSuggestion
+                ) {
+                  event.preventDefault()
+                  acceptFollowUpSuggestion(recommendedFollowUpSuggestion)
+                  return
+                }
                 if (commentMentionMenu.handleKeyDown(event)) return
                 if (slashSkillMenu.handleKeyDown(event)) return
                 handleKeyDown(event)
@@ -1044,8 +1111,13 @@ export function ChatInput({ control, density = 'default' }: ChatInputProps): Rea
               placeholder={placeholder}
               disabled={composerDisabled}
               rows={isCompact ? 1 : 2}
-              className={styles.textarea}
+              className={cx('textarea', canAcceptInlineCompletion && 'textareaWithCompletion')}
             />
+            {canAcceptInlineCompletion && (
+              <span className={styles.inlineCompletionHint} aria-hidden>
+                {t('chat.suggestionTabHint')}
+              </span>
+            )}
             {!!visibleLimitMessage && (
               <Text
                 className={cx('limitMessage', !!draftLimitError && 'limitMessageError')}
@@ -1085,6 +1157,7 @@ export function ChatInput({ control, density = 'default' }: ChatInputProps): Rea
                 browserElementSelections={browserElementSelections}
                 onRemoveBrowserElementSelection={onRemoveBrowserElementSelection}
                 turnContextDeltas={turnContextDeltas}
+                workbenchCurrentFilePath={workbenchCurrentFilePath}
                 onDismissTurnContextDelta={onDismissTurnContextDelta}
                 activePluginOptions={activePluginOptions}
                 activeSkillOptions={activeSkillOptions}

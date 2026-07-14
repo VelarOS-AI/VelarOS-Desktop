@@ -88,6 +88,17 @@ const ChatSaveFolderRegistryRequestSchema = z.looseObject({
   }),
 })
 
+const ChatGenerateSuggestionsRequestSchema = withSession({
+  phase: z.enum(['new-session', 'next-turn']),
+  locale: z.enum(['zh-CN', 'en-US']),
+  workspaceRoot: z.string().max(4_096).optional(),
+  workspaceHint: z.string().max(4_096).optional(),
+  transcript: z.string().max(60_000).optional(),
+  provider: z.string().max(120).optional(),
+  model: z.string().max(300).optional(),
+  thinkingDepth: ReasoningLevelSchema.optional(),
+})
+
 const ChatWorkspaceCrewCancelRequestSchema = withSession({
   instanceId: RequiredStringSchema,
   reason: OptionalStringSchema,
@@ -403,6 +414,8 @@ const IpcRequestArgSchemas = {
   [IpcChannel.Account_RedeemCode]: single(CloudAccountRedeemRequestSchema),
   [IpcChannel.Account_SubmitFeedback]: single(CloudFeedbackSubmissionSchema),
   [IpcChannel.Account_AskSupport]: single(CloudSupportChatRequestSchema),
+  [IpcChannel.Account_OpenWebsitePage]: single(z.enum(['register', 'pricing'])),
+  [IpcChannel.Account_OpenAccountPage]: single(z.enum(['manageSubscription', 'topUpApiBalance'])),
   [IpcChannel.Chat_PersistSessionWorkspacePayloads]: single(
     ChatPersistSessionWorkspacePayloadsRequestSchema
   ),
@@ -412,12 +425,17 @@ const IpcRequestArgSchemas = {
   [IpcChannel.Chat_CaptureWorkspaceCrewBrowserPreview]: single(
     ChatWorkspaceCrewBrowserPreviewRequestSchema
   ),
+  [IpcChannel.Chat_StartWorkspaceCrewBrowserPreviewStream]: single(
+    ChatWorkspaceCrewBrowserPreviewRequestSchema
+  ),
+  [IpcChannel.Chat_StopWorkspaceCrewBrowserPreviewStream]: EmptyArgsSchema,
   [IpcChannel.Chat_CancelWorkspaceCrewInstance]: single(ChatWorkspaceCrewCancelRequestSchema),
   [IpcChannel.Chat_ClearWorkspaceCrewSession]: single(ReasonRequestSchema),
   [IpcChannel.Chat_ReconcileWorkspaceCrewSession]: single(ReasonRequestSchema),
   [IpcChannel.Chat_RetryWorkspaceCrewEnvelope]: single(ChatWorkspaceCrewRetryRequestSchema),
   [IpcChannel.Chat_UpdateGoalLifecycle]: single(ChatUpdateGoalLifecycleRequestSchema),
   [IpcChannel.Chat_GetGoalLifecycle]: single(SessionRequestSchema),
+  [IpcChannel.Chat_GenerateSuggestions]: single(ChatGenerateSuggestionsRequestSchema),
   [IpcChannel.Chat_SaveSessionState]: single(ChatSaveSessionStateRequestSchema),
   [IpcChannel.Chat_DeleteSessionState]: single(SessionRequestSchema),
   [IpcChannel.Chat_SaveSessionStateSync]: single(ChatSaveSessionStateRequestSchema),

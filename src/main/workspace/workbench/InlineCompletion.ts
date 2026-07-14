@@ -61,13 +61,20 @@ class InlineCompletionGenerator {
         maxOutputTokens: InlineCompletionMaxOutputTokens,
         maxRetries: 0,
         prompt: this.buildPrompt(request),
-        onError: () => undefined,
+        // 流式生成出错时不抛（补全是锦上添花，绝不打断编辑），但必须把错误记下来——否则
+        // 整条链路三层静默吞错，补全“从不出现却查不到原因”。
+        onError: (error) =>
+          this.log.warn('inline completion stream error', {
+            provider: chatConfig.provider,
+            model: runtime.model,
+            error: AppError.getMessage(error),
+          }),
         stopWhen: (accumulated) => accumulated.length > InlineCompletionMaxChars,
       })
 
       return { completion: this.cleanCompletion(text) }
     } catch (error) {
-      this.log.debug('inline completion generation failed; returning empty', {
+      this.log.warn('inline completion generation failed; returning empty', {
         error: AppError.getMessage(error),
       })
       return EmptyResult

@@ -25,28 +25,44 @@ bun run scripts:run package:linux
 
 ## 关于签名（重要）
 
-我们目前**没有 Apple 开发者证书、也没有 Windows 代码签名证书**，所以产物是「未公证 / 未签名」的。软件能用，但用户首次打开要手动放行一次。
+macOS 已接入 Developer ID 签名与 Apple notarization；Windows 暂无代码签名证书。
+
+## 正式包安全与性能门禁
+
+- main、preload、renderer 的 production bundle 全部压缩，renderer 永远不生成 source map；发布前和 ASAR 打包后都会再次扫描 `.map`、TypeScript 源文件和 `sourceMappingURL`。
+- 正式包强制关闭并隐藏“调试能力”设置，所有业务 `BrowserWindow` 禁用 DevTools，同时移除远程调试和 Node inspect 命令行入口。
+- Electron Fuses 关闭 `RunAsNode`、`NODE_OPTIONS` 和 Node CLI inspect，开启 ASAR 完整性校验并只允许从 `app.asar` 加载应用代码。
+- `app.asar.unpacked` 只允许原生二进制和数据；JS loader 留在受完整性保护的 ASAR 内。签名后还会校验 Developer ID、hardened runtime、公证票据与 Fuse 状态。
+- 资源插件与 Desktop 主程序分离，不进入安装包。Chromium locale 只保留中英文，压缩等级使用 `normal`，避免 `maximum` 带来的高耗时低收益。
+
+这些措施会显著提高篡改和直接阅读成本，但客户端代码无法做到绝对不可逆；真正的密钥和发布权限不能放进 Desktop。
 
 ### macOS
 
-- 打出来的 `.app` 是 **ad-hoc 签名**（`electron-builder.yml` 里 `mac.identity: null`）。Apple 芯片要求至少 ad-hoc 签名才能启动——这一步自动完成，能正常跑。
-- 但没做 **notarization（公证）**，所以从网上下载/AirDrop 拿到后，Gatekeeper 会拦，提示「已损坏」或「无法验证开发者」。
+- 使用 `Developer ID Application: zhenglian zhang (BQLV66VD9C)` 签名，开启 hardened runtime，并通过 `build/entitlements.mac*.plist` 给 Electron/V8 及 helper 配置必需权限。
+- `mac.forceCodeSigning: true` 会在证书缺失或失效时直接终止构建，防止静默发布未签名产物。
+- `mac.notarize: true` 已开启。公证凭据只从环境变量或 macOS 钥匙串读取，不提交到仓库。
 
-**发给用户时，附上这句放行说明**（终端里跑一次即可，最稳）：
+本机推荐把公证凭据保存为 `notarytool` 钥匙串 profile（密码提示中输入 Apple 账户的 App 专用密码，不是 Apple 账户登录密码）：
 
 ```bash
-xattr -cr /Applications/VelarOS.app
+xcrun notarytool store-credentials "velaros-notary" \
+  --apple-id "你的 Apple 账户邮箱" \
+  --team-id BQLV66VD9C
+
+APPLE_KEYCHAIN_PROFILE=velaros-notary bun run release:mac
 ```
 
-（或：系统设置 → 隐私与安全性 → 拉到底 →「仍要打开」。macOS Sequoia 之后右键→打开已失效，走设置或上面的命令。）
+CI 可改用 `APPLE_API_KEY`、`APPLE_API_KEY_ID`、`APPLE_API_ISSUER`，或 `APPLE_ID`、`APPLE_APP_SPECIFIC_PASSWORD`、`APPLE_TEAM_ID`。证书通过 `CSC_LINK` / `CSC_KEY_PASSWORD` 注入。
+
+签名并公证成功的正式包可直接打开，不应要求用户执行 `xattr` 绕过 Gatekeeper。
 
 ### Windows
 
 未签名，SmartScreen 会弹「Windows 已保护你的电脑」→「更多信息」→「仍要运行」。不需要证书也能装。
 
-## 想去掉这些警告（以后正式发布时）
+## Windows 正式签名（后续）
 
-- **macOS**：加入 Apple Developer Program（$99/年），用 Developer ID 签名 + notarization。给 `electron-builder.yml` 的 `mac` 配上 `identity`（证书名），并接 `@electron/notarize`（配 `notarize` 字段 + `APPLE_ID`/`APPLE_APP_SPECIFIC_PASSWORD`/`APPLE_TEAM_ID` 环境变量）。之后用户双击零警告。
 - **Windows**：买代码签名证书（OV/EV），配 `win.certificateFile` / `certificatePassword`（或用云签名）。
 
 ## 图标
@@ -60,19 +76,15 @@ xattr -cr /Applications/VelarOS.app
 
 改图标只改那个 SVG 即可，打包会自动带上。
 
-## 打进包的原生资源（排错参考）
+## 打进包的原生模块（排错参考）
 
-主进程被 vite bundle 进 `out/main`，运行时仍需从 `node_modules` external require 这些**原生模块**（已在 `asarUnpack` 解包到 `app.asar.unpacked`）：`better-sqlite3`、`@napi-rs/canvas`、`@lancedb/lancedb`。（codegraph 的 `@colbymchenry` 随按需化已从 node_modules 排除。）
+主进程被 vite bundle 进 `out/main`，运行时仍需从 `node_modules` external require 这些**原生模块**：`better-sqlite3`、`@napi-rs/canvas`、`@lancedb/lancedb`。`asarUnpack` 只解包实际需要 `dlopen` 的 `.node` 文件，JS loader 继续留在 ASAR 内。
 
 > `@lancedb/lancedb` 和 `gpt-tokenizer` 是被 bundle 的 workspace 包的**传递依赖**，electron-builder 的依赖图扫不到，所以已在根 `package.json` 显式提为直接依赖——否则打包会漏掉、运行时 `Cannot find module`。以后再引入这类「只被 workspace 包用到的 external 原生/运行时依赖」，记得同样提为直接依赖。
 
-各工具的二进制 / Python venv 通过 `extraResources` 平铺进 `Contents/Resources/<tool>/`（computer-use / cloakbrowser 内置），与各 `*Resolver.ts` 期望的 `<resourcesPath>/<tool>/` 布局一致。
+## 资源插件打包（全部按需下载）
 
-## 资源插件打包（按需下载 + 预置 Whisper）
-
-`codegraph`(~197M)、`markitdown`(~394M)、`cloakbrowser` 与 `computeruse` **不打进发布包**，改为首次用到时下载/侧载。Whisper 仍走资源插件解析和启停机制，但由根 `build` 自动构建并随应用预置；默认包含 whisper.cpp CLI 与多语言 small 模型（约 466 MiB）。因此用户安装后不需要再下载 Whisper，但压缩后的安装包会增加约 427 MiB。
-
-Whisper 构建脚本会复用 `out/.whisper-build/` 里的源码、编译产物和已校验模型。该目录仅是本地构建缓存，已明确从 `app.asar` 排除；发布包只保留 `extraResources` 中的一份运行时资源。未找到 CMake 时，会通过本机 Python/pip 自动安装锁定版本到该构建缓存；可用 `VELAROS_CMAKE_COMMAND`、`VELAROS_PYTHON_COMMAND`、`VELAROS_WHISPER_MODEL_PATH` 覆盖构建环境。
+`codegraph`、`markitdown`、`cloakbrowser`、`computeruse`、`whisper` 全部与 Desktop 主程序分离，不进入应用包。根 `build` 只构建 Desktop；资源插件通过 `plugins:build [ids...]` 单独生成，再通过 `plugins:archive [ids...]` 归档。Whisper 的源码、编译产物和模型仍复用 `out/.whisper-build/` 缓存，但缓存和最终 runtime 都不会进入 Desktop 安装包。
 
 ### 前端库「双份重复」瘦身
 
@@ -87,15 +99,14 @@ Whisper 构建脚本会复用 `out/.whisper-build/` 里的源码、编译产物�
 - 安装走 `AppResourcePluginInstaller`：使用当前 VelarOS 登录令牌从 Cloud 拉 `manifest.json` → 由 Cloud 鉴权并代理流式下载 tar.gz（带进度）→ sha256 校验 → 解压到用户数据目录 → resolver 即时点亮，**无需重启**。Desktop 不直接访问 GitHub 或其他插件产物上游。
 - 资源缺失且未安装时，`*Resolver.resolve()` 返回 `null`，对应能力**优雅关闭、不崩**。
 
-**发布前必做（适用于其他按需下载插件）：**
+**本地插件产物验证：**
 
 ```bash
-node scripts/build/packageWhisperResources.mjs # 可选：单独预热 Whisper 构建与模型缓存
-bun run build                               # 自动准备 Whisper，并把 out/resources 填好
-bun run scripts:run plugins:archive         # 生成各平台 tar.gz + manifest.json
+bun run scripts:run plugins:build             # 或在后面追加指定插件 id
+bun run scripts:run plugins:archive           # 生成当前平台 tar.gz + manifest.json
 ```
 
-然后把 `dist-plugins/` 里的 **tar.gz + manifest.json** 上传到 VelarOS Cloud 所配置的插件产物上游。上游地址只在 Cloud 的 `VELAROS_PLUGIN_ARTIFACT_BASE` 中配置；Desktop 固定通过 `/v1/plugins/*` 下载，不保存或推断上游地址。
+正式 Release CI 会先按插件版本查询私有 GitHub Release：版本已经有完成 manifest 时跳过构建和上传；缺失版本才在三个原生 runner 构建。Cloud 保存 tag + asset ID，使用只读 GitHub 凭据取得下载响应；Desktop 固定通过 `/v1/plugins/*` 下载，不保存或推断上游地址。
 
 **本地端到端验证**：为本地 Cloud 配置一个 HTTPS 测试产物源，登录 Desktop 后从插件面板安装；验证 Cloud 返回 401/403 权限结果以及年度版、永久版、试用账户的安装成功路径。
 

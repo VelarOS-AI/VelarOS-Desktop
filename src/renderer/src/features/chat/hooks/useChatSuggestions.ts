@@ -1,0 +1,191 @@
+import { useEffect, useState } from 'react'
+
+import { Result } from '@velaros/core/result'
+import type { AppLocale, ChatSuggestionItem } from '@velaros/core/types'
+
+import { useSystemConfig } from '@hooks/app/provider/AppConfigProvider'
+import type { ChatRuntimeState, ChatSession } from '@hooks/chat/runtime/models/chatTypes'
+import { rendererIpc } from '@/ipc'
+
+import { buildChatSuggestionTranscript } from './chatSuggestionTranscript.pure'
+
+const log = Log.tag('chat-suggestions')
+const responseCache = new Map<string, ChatSuggestionItem[]>()
+
+export interface ChatSuggestionsState {
+  landing: ChatSuggestionItem[]
+  followUp: ChatSuggestionItem[]
+  selectedFollowUpId: Nullable<string>
+  selectFollowUp: (id: string) => void
+}
+
+interface UseChatSuggestionsOptions {
+  currentSession: ChatSession
+  locale: AppLocale
+  messages: ChatSession['messages']
+  runtime: ChatRuntimeState
+  isStreaming: boolean
+}
+
+function workspaceHint(session: ChatSession): string | undefined {
+  return session.rootPath?.trim() || session.browserSiteUrl?.trim() || undefined
+}
+
+export function useChatSuggestions({
+  currentSession,
+  locale,
+  messages,
+  runtime,
+  isStreaming,
+}: UseChatSuggestionsOptions): ChatSuggestionsState {
+  const chatSuggestionConfig = useSystemConfig().modelProvider.auxiliaryModels.chatSuggestions
+  const enabled = chatSuggestionConfig.enabled !== false
+  const modelConfigKey = `${chatSuggestionConfig.provider}:${chatSuggestionConfig.model}`
+  const [landing, setLanding] = useState<ChatSuggestionItem[]>([])
+  const [followUp, setFollowUp] = useState<ChatSuggestionItem[]>([])
+  const [selectedFollowUpId, setSelectedFollowUpId] = useState<Nullable<string>>(null)
+
+  useEffect(() => {
+    setLanding([])
+    setFollowUp([])
+    setSelectedFollowUpId(null)
+  }, [currentSession.id])
+
+  useEffect(() => {
+    if (!enabled) {
+      setLanding([])
+      return
+    }
+    if (isStreaming || !messages.isEmpty) return
+
+    const cacheKey = [
+      'new-session',
+      currentSession.id,
+      currentSession.rootPath ?? '',
+      currentSession.browserSiteUrl ?? '',
+      locale,
+      modelConfigKey,
+    ].join(':')
+    setLanding([])
+    const cached = responseCache.get(cacheKey)
+    if (cached) {
+      setLanding(cached)
+      return
+    }
+
+    let active = true
+    void rendererIpc.chat
+      .generateChatSuggestions({
+        sessionId: currentSession.id,
+        phase: 'new-session',
+        locale,
+        workspaceRoot: toOptional(currentSession.rootPath),
+        workspaceHint: workspaceHint(currentSession),
+        provider: toOptional(currentSession.selectedProvider),
+        model: currentSession.selectedModel || undefined,
+      })
+      .then((result) => {
+        if (!active) return
+        const suggestions = Result.unwrap(result).suggestions
+        responseCache.set(cacheKey, suggestions)
+        setLanding(suggestions)
+      })
+      .catch((error) => {
+        if (active) log.debug('新会话记忆建议生成失败，保持空态', { error })
+      })
+
+    return () => {
+      active = false
+    }
+  }, [
+    currentSession.browserSiteUrl,
+    currentSession.id,
+    currentSession.rootPath,
+    currentSession.selectedModel,
+    currentSession.selectedProvider,
+    enabled,
+    isStreaming,
+    locale,
+    messages.length,
+    modelConfigKey,
+  ])
+
+  useEffect(() => {
+    const finishedAt = runtime.lastRunFinishedAt
+    if (!enabled || isStreaming || runtime.status !== 'completed' || !finishedAt) {
+      setFollowUp([])
+      setSelectedFollowUpId(null)
+      return
+    }
+
+    const transcript = buildChatSuggestionTranscript(messages)
+    if (!transcript.trim()) return
+
+    const cacheKey = [
+      'next-turn',
+      currentSession.id,
+      finishedAt,
+      locale,
+      currentSession.selectedProvider ?? '',
+      currentSession.selectedModel,
+      modelConfigKey,
+    ].join(':')
+    setFollowUp([])
+    setSelectedFollowUpId(null)
+    const applySuggestions = (suggestions: ChatSuggestionItem[]): void => {
+      setFollowUp(suggestions)
+      // 每一轮新建议默认都不选中；只有用户按 Tab 或点击完成提示词后才进入选中态。
+      setSelectedFollowUpId(null)
+    }
+    const cached = responseCache.get(cacheKey)
+    if (cached) {
+      applySuggestions(cached)
+      return
+    }
+
+    let active = true
+    void rendererIpc.chat
+      .generateChatSuggestions({
+        sessionId: currentSession.id,
+        phase: 'next-turn',
+        locale,
+        transcript,
+        workspaceRoot: toOptional(currentSession.rootPath),
+        workspaceHint: workspaceHint(currentSession),
+        provider: toOptional(currentSession.selectedProvider),
+        model: currentSession.selectedModel || undefined,
+      })
+      .then((result) => {
+        if (!active) return
+        const suggestions = Result.unwrap(result).suggestions
+        responseCache.set(cacheKey, suggestions)
+        applySuggestions(suggestions)
+      })
+      .catch((error) => {
+        if (active) log.debug('下一步建议生成失败，跳过推荐抽屉', { error })
+      })
+
+    return () => {
+      active = false
+    }
+  }, [
+    currentSession.id,
+    currentSession.rootPath,
+    currentSession.selectedModel,
+    currentSession.selectedProvider,
+    enabled,
+    isStreaming,
+    locale,
+    messages,
+    modelConfigKey,
+    runtime.lastRunFinishedAt,
+    runtime.status,
+  ])
+
+  return {
+    landing,
+    followUp,
+    selectedFollowUpId,
+    selectFollowUp: setSelectedFollowUpId,
+  }
+}

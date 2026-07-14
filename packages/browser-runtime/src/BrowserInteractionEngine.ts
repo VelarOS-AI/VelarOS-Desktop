@@ -12,6 +12,7 @@ import type {
   BrowserMouseButton,
   BrowserMoveMouseOptions,
   BrowserMoveMouseResult,
+  BrowserPagePreviewPointerEvent,
   BrowserPageInspection,
   BrowserPageScrollOptions,
   BrowserPageScrollResult,
@@ -34,6 +35,7 @@ import type {
 import { normalizeBrowserPressKeyOptions } from './BrowserKeyChord'
 import type {
   BrowserPageDriver,
+  BrowserPageDriverPointerListener,
   BrowserPageDriverState,
 } from './BrowserPageDriver'
 import type { BrowserPageScriptBuilder } from './BrowserPageScriptBuilder'
@@ -87,7 +89,11 @@ export class BrowserInteractionEngine {
     private readonly kernel: BrowserRuntimeKernel,
     private readonly scripts: BrowserPageScriptBuilder,
     private readonly pageWaiter: BrowserPageWaiter,
-    private readonly targetRefs: BrowserTargetRefStore
+    private readonly targetRefs: BrowserTargetRefStore,
+    private readonly onPreviewPointer?: LooseOptional<(
+      sessionId: string,
+      pointer: BrowserPagePreviewPointerEvent
+    ) => void>
   ) {}
 
   // ---- kernel 桥接:保持搬入方法体零改写 ----
@@ -189,6 +195,8 @@ export class BrowserInteractionEngine {
         externalSession,
       })
       const actionResult = await this.dispatchCoordinateTargetActionIfNeeded({
+        sessionId,
+        externalSession,
         driver: externalSession.driver,
         options: hydratedOptions,
         result: healedActionResult,
@@ -234,6 +242,7 @@ export class BrowserInteractionEngine {
       clickMode,
     })
     const actionResult = await this.dispatchCoordinateTargetActionIfNeeded({
+      sessionId,
       driver,
       options: hydratedOptions,
       result: healedActionResult,
@@ -522,6 +531,8 @@ export class BrowserInteractionEngine {
   }
 
   private async dispatchCoordinateTargetActionIfNeeded(input: {
+    sessionId: string
+    externalSession?: LooseOptional<ExternalBrowserPageSession>
     driver: BrowserPageDriver
     options: BrowserTargetActionOptions
     result: BrowserTargetActionResult
@@ -544,6 +555,9 @@ export class BrowserInteractionEngine {
         button: 'left',
         clickCount: 1,
         waitForNavigation: false,
+        onPointerEvent: input.externalSession
+          ? this.createPreviewPointerListener(input.sessionId, input.externalSession, 'click')
+          : undefined,
       })
 
       return input.result
@@ -560,6 +574,8 @@ export class BrowserInteractionEngine {
   }
 
   private async dispatchCoordinateTargetHoverIfNeeded(input: {
+    sessionId: string
+    externalSession?: LooseOptional<ExternalBrowserPageSession>
     driver: BrowserPageDriver
     result: BrowserTargetActionResult
   }): Promise<BrowserTargetActionResult> {
@@ -575,6 +591,9 @@ export class BrowserInteractionEngine {
     await input.driver.moveMouse({
       x: hoverPoint.x,
       y: hoverPoint.y,
+      onPointerEvent: input.externalSession
+        ? this.createPreviewPointerListener(input.sessionId, input.externalSession, 'hover')
+        : undefined,
     })
 
     return input.result
@@ -716,6 +735,11 @@ export class BrowserInteractionEngine {
         y: point.y,
         button,
         clickCount,
+        onPointerEvent: this.createPreviewPointerListener(
+          sessionId,
+          externalSession,
+          'click'
+        ),
       })
       const state = await this.refreshExternalPageState(sessionId, externalSession, context.url)
       return {
@@ -846,6 +870,9 @@ export class BrowserInteractionEngine {
       endX: target.x,
       endY: target.y,
       steps: input.steps,
+      onPointerEvent: input.externalSession
+        ? this.createPreviewPointerListener(input.sessionId, input.externalSession, 'drag')
+        : undefined,
     })
 
     if (input.session && input.options.waitForNavigation) {
@@ -892,7 +919,14 @@ export class BrowserInteractionEngine {
         throw new AppError('VALIDATION', '当前外部浏览器 driver 不支持鼠标移动。')
       }
       const point = this.clampExternalViewportPoint(options.x, options.y)
-      await externalSession.driver.moveMouse(point)
+      await externalSession.driver.moveMouse({
+        ...point,
+        onPointerEvent: this.createPreviewPointerListener(
+          sessionId,
+          externalSession,
+          'move'
+        ),
+      })
       const state = await this.refreshExternalPageState(sessionId, externalSession, context.url)
       return {
         url: state.url || context.url,
@@ -961,6 +995,31 @@ export class BrowserInteractionEngine {
     return {
       x: clampInteger(x, 0, 32_000, 0),
       y: clampInteger(y, 0, 32_000, 0),
+    }
+  }
+
+  private createPreviewPointerListener(
+    sessionId: string,
+    externalSession: ExternalBrowserPageSession,
+    action: BrowserPagePreviewPointerEvent['action']
+  ): BrowserPageDriverPointerListener {
+    const viewport = externalSession.viewport ?? DEFAULT_BROWSER_VIEWPORT
+    const width = Math.max(1, viewport.width)
+    const height = Math.max(1, viewport.height)
+
+    return (event): void => {
+      const x = Math.max(0, Math.min(width - 1, Math.round(event.x)))
+      const y = Math.max(0, Math.min(height - 1, Math.round(event.y)))
+      this.onPreviewPointer?.(sessionId, {
+        x,
+        y,
+        xRatio: Math.min(1, Math.max(0, x / width)),
+        yRatio: Math.min(1, Math.max(0, y / height)),
+        action,
+        phase: event.phase,
+        button: toNullable(event.button),
+        capturedAt: Date.now(),
+      })
     }
   }
 

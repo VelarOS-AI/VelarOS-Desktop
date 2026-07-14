@@ -7,6 +7,7 @@ import {
 import { XIcon } from '@phosphor-icons/react'
 import * as DialogPrimitive from '@radix-ui/react-dialog'
 
+import { useUiLocalization } from '@velaros/ui/i18n/UiLocalizationProvider'
 import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
 
 import { cn } from '../../lib/cn'
@@ -41,8 +42,10 @@ export interface DialogContentProps extends ComponentPropsWithoutRef<
 export const DialogContent = forwardRef<
   ElementRef<typeof DialogPrimitive.Content>,
   DialogContentProps
->(
-  ({ className, children, showClose = true, ...props }, ref): ReactElement => (
+>(({ className, children, showClose = true, ...props }, ref): ReactElement => {
+  const localization = useUiLocalization()
+
+  return (
     <DialogPortal>
       <DialogOverlay />
       <DialogPrimitive.Content
@@ -54,7 +57,11 @@ export const DialogContent = forwardRef<
         {children}
         {showClose && (
           <DialogClose asChild>
-            <IconButton label="Close dialog" size="icon-sm" className="velar-dialog-close-button">
+            <IconButton
+              label={localization.closeDialog}
+              size="icon-sm"
+              className="velar-dialog-close-button"
+            >
               <XIcon size={16} />
             </IconButton>
           </DialogClose>
@@ -62,7 +69,7 @@ export const DialogContent = forwardRef<
       </DialogPrimitive.Content>
     </DialogPortal>
   )
-)
+})
 
 DialogContent.displayName = DialogPrimitive.Content.displayName
 

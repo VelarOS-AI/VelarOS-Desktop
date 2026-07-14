@@ -43,7 +43,23 @@ class MainProcessEnvironment {
   public prepareBeforeReady(): void {
     app.setName(this.options.appDisplayName)
     app.setPath('userData', storagePathService.getElectronUserDataDir())
+    this.disableProductionDebugEntryPoints()
     registerLanguageGrammarScheme()
+  }
+
+  /** 生产包拒绝从命令行开启 Chromium/Node 调试；Node inspect 另由 Electron Fuse 硬关闭。 */
+  private disableProductionDebugEntryPoints(): void {
+    if (is.dev) return
+
+    for (const debugSwitch of [
+      'remote-debugging-port',
+      'remote-debugging-pipe',
+      'remote-allow-origins',
+      'inspect',
+      'inspect-brk',
+    ]) {
+      app.commandLine.removeSwitch(debugSwitch)
+    }
   }
 
   /** app ready 之后：日志、元数据、运行时宿主与 renderer 权限。 */

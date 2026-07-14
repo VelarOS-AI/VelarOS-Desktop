@@ -117,7 +117,12 @@ class WorkspaceAgentSignalsStore {
     return list
   }
 
-  /** 记录当前编辑器焦点快照，供后续模型轮次生成工作区提示；变化同时定稿进环境账本。 */
+  /**
+   * 记录当前编辑器快照，供后续模型轮次生成轻量路径索引。
+   *
+   * 当前文件是稳定状态，不是焦点切换历史：这里不追加 editor-focus/editor-selection
+   * delta，避免用户发送前来回切换文件时把一串文件名误当成问题上下文。
+   */
   public recordEditorSnapshot(
     chatSessionId: LooseOptional<string>,
     rootPath: string,
@@ -133,7 +138,6 @@ class WorkspaceAgentSignalsStore {
       return
     }
 
-    const previous = this.editorSnapshots.get(key)
     this.editorSnapshots.set(key, {
       relativePath: rel,
       selection: input.selection,
@@ -143,34 +147,6 @@ class WorkspaceAgentSignalsStore {
     const sid = chatSessionId?.trim()
     if (!sid) return
     this.lastEditorRootBySession.set(sid, root)
-
-    if (rel !== previous?.relativePath) this.turnContextLedgers['workspace.editor-focus'].append(sid, {
-        label: rel.split('/').pop() ?? rel,
-        summaryText: `编辑器焦点切换到 ${rel}。`,
-        inspect: { tool: 'ws_read', argsHint: { path: rel } },
-      })
-
-    const selection = input.selection
-    const isCaretOnly =
-      !selection ||
-      (selection.startLine === selection.endLine &&
-        selection.startColumn !== undefined &&
-        selection.startColumn === selection.endColumn)
-    const selectionChanged =
-      selection &&
-      (previous?.relativePath !== rel ||
-        previous.selection?.startLine !== selection.startLine ||
-        previous.selection?.endLine !== selection.endLine ||
-        previous.selection?.startColumn !== selection.startColumn ||
-        previous.selection?.endColumn !== selection.endColumn)
-    if (selection && !isCaretOnly && selectionChanged) this.turnContextLedgers['workspace.editor-selection'].append(sid, {
-        label: `${rel.split('/').pop() ?? rel}:${selection.startLine}-${selection.endLine}`,
-        summaryText: `在 ${rel} 选中第 ${selection.startLine}-${selection.endLine} 行。`,
-        inspect: {
-          tool: 'ws_read',
-          argsHint: { path: rel, startLine: selection.startLine, endLine: selection.endLine },
-        },
-      })
   }
 
   /** 环境回合上下文：纯内存 peek，不消费。 */
@@ -192,17 +168,13 @@ class WorkspaceAgentSignalsStore {
     const snap = this.editorSnapshots.get(this.editorSnapshotKey(sessionId, root))
     if (!snap || Date.now() - snap.updatedAt > WorkspaceAgentEditorSnapshotTtlMs) return []
 
-    if (sourceId === 'workspace.editor-focus') return [
-        { sourceId, key: 'editor-focus', text: `编辑器焦点：${snap.relativePath}` },
-      ]
+    if (sourceId === 'workspace.editor-selection') return []
 
-    const sel = snap.selection
-    if (!sel || sel.startLine === undefined) return []
     return [
       {
         sourceId,
-        key: 'editor-selection',
-        text: `编辑器选区：${snap.relativePath} 第 ${sel.startLine}-${sel.endLine} 行`,
+        key: 'editor-focus',
+        text: `当前界面文件路径索引：${snap.relativePath}（仅供需要时定位，不代表用户正在询问此文件）`,
       },
     ]
   }

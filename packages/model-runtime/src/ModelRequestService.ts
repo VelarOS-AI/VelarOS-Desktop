@@ -61,6 +61,11 @@ interface GenerateSessionHandoffBriefRequest extends TextStreamAuxiliaryRequest 
   locale: string
 }
 
+interface GenerateChatSuggestionsRequest<TOutput> extends ObjectAuxiliaryRequest<TOutput> {
+  phase: 'new-session' | 'next-turn'
+  locale: string
+}
+
 interface GenerateInlineCompletionRequest extends TextStreamAuxiliaryRequest {
   /** 已构造好的补全提示词（含前后文与语言/文件信息）。 */
   prompt: string
@@ -255,6 +260,39 @@ class ModelRequestService {
         'Keep it under ~350 words.',
       ].join('\n'),
       messages: [{ role: 'user', content: transcript }],
+      ...request,
+    })
+  }
+
+  public generateChatSuggestions<TOutput = unknown>(
+    input: GenerateChatSuggestionsRequest<TOutput>
+  ): Promise<TOutput> {
+    const { prompt, phase, locale, ...request } = input
+    const language = locale === 'zh-CN' ? 'Simplified Chinese' : 'English'
+    const phaseGuidance =
+      phase === 'new-session'
+        ? [
+            'Infer a few useful things the user may want to do now from the supplied long-term memories.',
+            'Only suggest intentions strongly supported by multiple memories. Do not expose private memory details or pretend certainty.',
+          ]
+        : [
+            'Suggest the most likely useful next actions after the completed assistant turn in the supplied recent conversation.',
+            'Do not repeat work that the assistant already completed. Prefer concrete continuation, verification, review, or follow-up actions.',
+            'Each prompt is shown directly as a one-line composer completion. Make it concise and actionable; do not write a heading plus description inside the prompt.',
+          ]
+
+    return this.requestObject({
+      endpoint: `chat.suggestions.${phase}`,
+      system: [
+        'You generate short, optional suggestion cards for a desktop chat composer.',
+        `Write in ${language}.`,
+        ...phaseGuidance,
+        'Return 2 to 4 suggestions ordered by estimated likelihood, highest first.',
+        'Each prompt must be a complete first-person user message that can be sent as-is.',
+        'Keep titles short, reasons to one short sentence, and confidence between 0 and 1.',
+        'Return structured JSON only. Never include markdown fences.',
+      ].join('\n'),
+      messages: [{ role: 'user', content: prompt }],
       ...request,
     })
   }

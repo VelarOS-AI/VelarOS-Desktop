@@ -263,6 +263,7 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
 
   useChatSupportedModelsGateEffect({
     chatProvider: chatConfig.provider,
+    chatModel: chatConfig.model,
     isChatConfigReady,
   })
 

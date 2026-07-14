@@ -19,7 +19,7 @@ export interface AppOpenFileHistoryWindowRequest {
 export type ChatProviderId = 'velar' | 'openrouter' | 'openai' | 'anthropic' | 'google' | 'deepseek' | 'xai' | 'qwen' | 'moonshot' | 'zhipu' | 'mistral' | 'minimax' | 'groq' | 'volcengine' | 'ollama' | 'lmstudio' | 'freellmapi' | 'airjelly' | 'custom';
 export type EmbeddingProviderTarget = 'auto' | 'chat-config' | ChatProviderId;
 export type AuxiliaryModelProviderTarget = 'chat-config' | ChatProviderId;
-export type AuxiliaryModelTaskId = 'thinkingTranslation' | 'gitCommitMessage' | 'subAgentGuidanceRelay' | 'sessionHandoffBrief' | 'editorTabCompletion';
+export type AuxiliaryModelTaskId = 'thinkingTranslation' | 'gitCommitMessage' | 'subAgentGuidanceRelay' | 'sessionHandoffBrief' | 'chatSuggestions' | 'editorTabCompletion';
 export type SystemDefaultEditorId = 'velaros-light' | 'system' | 'visual-studio-code' | 'cursor' | 'windsurf' | 'trae' | 'zed' | 'webstorm' | 'sublime-text';
 export type BuiltInAgentRoleId = 'chat' | 'operator' | 'architect' | 'coder' | 'browser';
 export type AgentRoleId = BuiltInAgentRoleId | 'solo-agent';
@@ -110,6 +110,8 @@ export interface ContextSummarizerConfig {
 export interface AuxiliaryModelConfig {
     provider: AuxiliaryModelProviderTarget;
     model: string;
+    /** 可选的任务级开关；未声明的辅助任务保持现有启用行为。 */
+    enabled?: boolean;
 }
 export type AuxiliaryModelConfigs = Record<AuxiliaryModelTaskId, AuxiliaryModelConfig>;
 export type ToolApprovalRiskLevel = 'low' | 'high';
@@ -1569,6 +1571,25 @@ export interface BrowserPagePreviewFrame {
     title: Nullable<string>;
     capturedAt: number;
 }
+/** Agent 浏览器输入在画中画上的轻量指针事件；与 JPEG 帧分开发送。 */
+export interface BrowserPagePreviewPointerEvent {
+    x: number;
+    y: number;
+    xRatio: number;
+    yRatio: number;
+    action: 'move' | 'hover' | 'click' | 'drag';
+    phase: 'move' | 'down' | 'up';
+    button: Nullable<BrowserMouseButton>;
+    capturedAt: number;
+}
+/** 画中画实时通道：页面合成帧与高频指针事件共用一个有序事件流。 */
+export type BrowserPagePreviewStreamEvent = {
+    kind: 'frame';
+    frame: BrowserPagePreviewFrame;
+} | {
+    kind: 'pointer';
+    pointer: BrowserPagePreviewPointerEvent;
+};
 export interface BrowserPageTargetInfo {
     id: string;
     type: 'page';

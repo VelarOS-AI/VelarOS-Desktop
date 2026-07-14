@@ -14,6 +14,7 @@ import type {
   BrowserPageNavigationOptions,
   BrowserPageNavigationResult,
   BrowserPagePreviewFrame,
+  BrowserPagePreviewStreamEvent,
   BrowserPageWindowState,
   BrowserRecipeSkeletonPreview,
   BrowserScreenshotArtifact,
@@ -30,6 +31,8 @@ import type {
   ChatContextRetrievalIndexDiagnostics,
   ChatContextRetrievalIndexDiagnosticsRequest,
   ChatFolderRegistrySnapshot,
+  ChatGenerateSuggestionsRequest,
+  ChatGenerateSuggestionsResponse,
   ChatGetGoalLifecycleRequest,
   ChatGetGoalLifecycleResponse,
   ChatHookArmHandoffEvent,
@@ -72,6 +75,7 @@ import type {
   ChatWorkspaceCrewSessionReconcileRequest,
   CliConnectorCatalog,
   CloudAccountBenefitsSnapshot,
+  CloudAccountPageTarget,
   CloudAccountSignInRequest,
   CloudAccountSnapshot,
   CloudFeedbackSubmission,
@@ -80,6 +84,7 @@ import type {
   CloudRedeemCodeResult,
   CloudSupportChatRequest,
   CloudSupportChatResponse,
+  CloudWebsitePageTarget,
   CustomAgentMarketCatalog,
   CustomSubAgentDescriptor,
   ExecutionAbortSubAgentWorkerRequest,
@@ -252,7 +257,7 @@ import type {
 
 import type {
   AppCrewBrowserPreviewWindowIdentity,
-  AppCrewBrowserPreviewWindowMotion,
+  AppCrewBrowserPreviewWindowMoveRequest,
   AppCrewBrowserPreviewWindowRequest,
   AppOpenSettingsWindowRequest,
   CustomAgentIdRequest,
@@ -279,12 +284,11 @@ export interface RendererIpcMethodTable {
   getCrewBrowserPreviewWindows: () => Promise<AppCrewBrowserPreviewWindowIdentity[]>
   closeCrewBrowserPreviewWindow: () => Promise<void>
   setCrewBrowserPreviewAspectRatio: (aspectRatio: number) => Promise<void>
+  activateCrewBrowserPreviewWindow: () => void
+  moveCrewBrowserPreviewWindow: (position: AppCrewBrowserPreviewWindowMoveRequest) => void
   onLightOpenFile: (listener: (path: string) => void) => () => void
   onCrewBrowserPreviewWindowsChanged: (
     listener: (windows: AppCrewBrowserPreviewWindowIdentity[]) => void
-  ) => () => void
-  onCrewBrowserPreviewWindowMotion: (
-    listener: (motion: AppCrewBrowserPreviewWindowMotion) => void
   ) => () => void
   onBackendLogNotification: (listener: (event: BackendLogNotificationEvent) => void) => () => void
 
@@ -302,6 +306,8 @@ export interface RendererIpcMethodTable {
   askCloudAccountSupport: (
     input: CloudSupportChatRequest
   ) => Promise<Result<CloudSupportChatResponse>>
+  openCloudWebsitePage: (target: CloudWebsitePageTarget) => Promise<Result<void>>
+  openCloudAccountPage: (target: CloudAccountPageTarget) => Promise<Result<void>>
 
   // Chat
   sendChat: (request: ChatSendRequest) => Promise<void>
@@ -312,6 +318,9 @@ export interface RendererIpcMethodTable {
   summarizeSessionForHandoff: (
     request: ChatSummarizeForHandoffRequest
   ) => Promise<Result<ChatSummarizeForHandoffResponse>>
+  generateChatSuggestions: (
+    request: ChatGenerateSuggestionsRequest
+  ) => Promise<Result<ChatGenerateSuggestionsResponse>>
   compactChatContext: (
     request: ChatCompactContextRequest
   ) => Promise<Result<ChatCompactContextResponse>>
@@ -355,6 +364,13 @@ export interface RendererIpcMethodTable {
   captureWorkspaceCrewBrowserPreview: (
     request: ChatWorkspaceCrewBrowserPreviewRequest
   ) => Promise<Result<BrowserPagePreviewFrame>>
+  startWorkspaceCrewBrowserPreviewStream: (
+    request: ChatWorkspaceCrewBrowserPreviewRequest
+  ) => Promise<Result<void>>
+  stopWorkspaceCrewBrowserPreviewStream: () => Promise<Result<void>>
+  onWorkspaceCrewBrowserPreviewEvent: (
+    listener: (event: BrowserPagePreviewStreamEvent) => void
+  ) => () => void
   onWorkspaceCrewDebugSnapshotChanged: (
     cb: (event: ChatWorkspaceCrewDebugSnapshotChangedEvent) => void
   ) => () => void
@@ -710,11 +726,13 @@ export interface RendererIpcMethodTable {
   ) => Promise<Result<SystemFileChangePreviewResult>>
   rollbackFileChange: (
     sessionId: string,
-    changeId: string
+    changeId: string,
+    path?: string
   ) => Promise<Result<SystemRollbackFileChangeResult>>
   restoreFileChange: (
     sessionId: string,
-    changeId: string
+    changeId: string,
+    path?: string
   ) => Promise<Result<SystemRestoreFileChangeResult>>
   captureWorkspaceCheckpoint: (
     request: SystemCaptureWorkspaceCheckpointRequest
@@ -817,9 +835,10 @@ export interface RendererIpcApi {
     | 'getCrewBrowserPreviewWindows'
     | 'closeCrewBrowserPreviewWindow'
     | 'setCrewBrowserPreviewAspectRatio'
+    | 'activateCrewBrowserPreviewWindow'
+    | 'moveCrewBrowserPreviewWindow'
     | 'onLightOpenFile'
     | 'onCrewBrowserPreviewWindowsChanged'
-    | 'onCrewBrowserPreviewWindowMotion'
     | 'onBackendLogNotification'
   > & {
     account: RendererIpcMethodPick<
@@ -833,6 +852,8 @@ export interface RendererIpcApi {
       | 'redeemCloudAccountCode'
       | 'submitCloudAccountFeedback'
       | 'askCloudAccountSupport'
+      | 'openCloudWebsitePage'
+      | 'openCloudAccountPage'
     >
   }
   chat: RendererIpcMethodPick<
@@ -840,6 +861,7 @@ export interface RendererIpcApi {
     | 'abortChat'
     | 'translateThinking'
     | 'summarizeSessionForHandoff'
+    | 'generateChatSuggestions'
     | 'compactChatContext'
     | 'turnContextPeek'
     | 'onTurnContextChanged'
@@ -861,6 +883,9 @@ export interface RendererIpcApi {
     | 'getWorkspaceCrewPresenceSnapshot'
     | 'getWorkspaceCrewDebugSnapshot'
     | 'captureWorkspaceCrewBrowserPreview'
+    | 'startWorkspaceCrewBrowserPreviewStream'
+    | 'stopWorkspaceCrewBrowserPreviewStream'
+    | 'onWorkspaceCrewBrowserPreviewEvent'
     | 'onWorkspaceCrewDebugSnapshotChanged'
     | 'cancelWorkspaceCrewInstance'
     | 'retryWorkspaceCrewEnvelope'

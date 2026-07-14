@@ -9,7 +9,9 @@ import { pipeline } from 'node:stream/promises'
 import { Readable } from 'node:stream'
 import { fileURLToPath } from 'node:url'
 
-const WhisperCppVersion = '1.8.6'
+import { ResourcePlugins } from './resourcePluginCatalog.mjs'
+
+const WhisperCppVersion = ResourcePlugins.find(({ id }) => id === 'whisper').version
 const CmakeVersion = '4.4.0'
 const WhisperModelName = 'ggml-small.bin'
 const WhisperModelSha1 = '55356645c2b361a969dfd0ef2c5a50d530afd8d5'

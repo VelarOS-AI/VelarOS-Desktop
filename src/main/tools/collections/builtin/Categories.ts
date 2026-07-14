@@ -379,13 +379,13 @@ function buildToolDependencyGuides(card: ToolDiscoveryCard): ToolDependencyGuide
       state: 'requires_user_action',
       required: true,
       summary:
-        '工作区类工具必须先有 active workspace root；先确认 roots，用户已给目标路径时可登记项目（add_root）。系统不支持 agent 切换工作区，进入项目须用户手动切换或派子 agent。',
+        '工作区类工具必须先有 active workspace root；先确认 roots，用户已给目标路径时可登记项目（add_root）。Project 身份可派项目子 Agent；System/Browser 必须先由用户或 Workbench 切回 Project。',
       pageId: 'tool:workspace_add_root',
       pageIn: WorkspaceRootSetupPageIds,
       nextTool: 'workspace_add_root',
       reasonKeys: ['workspace.missing_root'],
       activationHint:
-        '先 tool_replace(pageIn:["tool:workspace_roots","tool:workspace_add_root"])；下一轮用 workspace_roots(action:list) 确认 roots。若用户已给目标目录，调用 workspace_add_root 登记，再派 dispatch_agent 子 agent 进入。',
+        '先 tool_replace(pageIn:["tool:workspace_roots","tool:workspace_add_root"])；下一轮用 workspace_roots(action:list) 确认 roots。若用户已给目标目录，调用 workspace_add_root 登记；只在 Project 身份中派 dispatch_agent 子 Agent 进入。',
     })
   }
 
@@ -629,7 +629,7 @@ function buildToolActivationGuide(card: ToolDiscoveryCard): ToolActivationGuide 
     return withActivationDependencies(card, {
       method: 'request_user_action',
       summary: missingWorkspaceRoot
-        ? '缺少 active workspace root；先确认 roots，用户已给目标目录时调用 workspace_add_root 登记（再派子 agent 进入）。'
+        ? '缺少 active workspace root；先确认 roots，用户已给目标目录时调用 workspace_add_root 登记。Project 身份可再派子 Agent，System/Browser 需先切回 Project。'
         : pluginUserAction
           ? '外部连接器或用户侧动作尚未完成；先用 show_user_action_cards 请求用户动作。'
           : '需要先完成用户动作；查看 reasons 决定是工作区、插件还是连接器。',

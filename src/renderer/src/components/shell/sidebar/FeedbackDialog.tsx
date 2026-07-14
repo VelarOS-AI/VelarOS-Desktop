@@ -1,12 +1,12 @@
-import { type KeyboardEvent, type ReactElement, useEffect, useMemo, useRef, useState } from 'react'
-import { PaperPlaneRightIcon, RobotIcon, ShieldCheckIcon } from '@phosphor-icons/react'
+import { type KeyboardEvent, type ReactElement, useEffect, useRef, useState } from 'react'
+import { ArrowUpIcon, RobotIcon, SpinnerGapIcon } from '@phosphor-icons/react'
 
 import type {
   CloudSupportChatResponse,
   UserActionCard as UserActionCardType,
   UserActionFormValue,
 } from '@velaros/core/types'
-import { Button } from '@velaros/ui/primitives/buttons/Button'
+import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
 import { Textarea } from '@velaros/ui/primitives/forms/Textarea'
 import { SettingsPanelDialog } from '@velaros/ui/primitives/overlays/SettingsPanelDialog'
 
@@ -77,11 +77,6 @@ export function FeedbackDialog({
   const [draft, setDraft] = useState('')
   const [sending, setSending] = useState(false)
   const [error, setError] = useState<Nullable<string>>(null)
-
-  const remaining = useMemo(
-    () => messages.findLast((message) => message.response)?.response?.quota.remaining,
-    [messages]
-  )
 
   useEffect(() => {
     const transcript = transcriptRef.current
@@ -163,34 +158,11 @@ export function FeedbackDialog({
       open={open}
       onOpenChange={handleOpenChange}
       title={t('account.supportTitle')}
-      description={t('account.supportDescription')}
       size="lg"
       chroming="soft"
       bodyClassName={styles.body}
-      footer={
-        <div className={styles.footer}>
-          <span>
-            {remaining === undefined
-              ? t('account.supportQuotaHint')
-              : t('account.supportQuotaRemaining', { count: remaining })}
-          </span>
-          <Button
-            size="sm"
-            variant="outline"
-            disabled={sending}
-            onClick={() => handleOpenChange(false)}
-          >
-            {t('common.close')}
-          </Button>
-        </div>
-      }
     >
       <div className={styles.supportShell}>
-        <div className={styles.securityNote}>
-          <ShieldCheckIcon size={17} weight="duotone" />
-          <span>{t('account.supportSecurityNote')}</span>
-        </div>
-
         <div ref={transcriptRef} className={styles.transcript} aria-live="polite">
           <div className={styles.message} data-role="assistant">
             <span className={styles.botAvatar}>
@@ -278,15 +250,19 @@ export function FeedbackDialog({
             onChange={(event) => setDraft(event.target.value)}
             onKeyDown={handleKeyDown}
           />
-          <Button
-            size="sm"
+          <IconButton
+            shape="round"
+            label={t('account.supportSend')}
             className={styles.sendButton}
             disabled={sending || !draft.trim()}
             onClick={() => void send()}
           >
-            <PaperPlaneRightIcon size={16} weight="fill" />
-            {t('account.supportSend')}
-          </Button>
+            {sending ? (
+              <SpinnerGapIcon size={16} className={styles.sendSpin} />
+            ) : (
+              <ArrowUpIcon size={16} weight="bold" />
+            )}
+          </IconButton>
         </div>
         {!!error && <p className={styles.error}>{error}</p>}
       </div>

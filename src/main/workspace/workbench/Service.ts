@@ -79,6 +79,7 @@ import type { ProjectMemoryLifecycle } from './ProjectMemoryLifecycle'
  * 命令运行和终端会话。这个门面让 IPC 适配器只依赖一个对象。
  */
 class WorkbenchService {
+  private readonly log = Log.tag('WorkbenchService')
   private readonly parts: WorkbenchParts
   private readonly projectAiRulesPrompt = new ProjectAiRulesPrompt()
   private readonly timers = new TimerScope({ name: 'WorkbenchService' })
@@ -232,12 +233,14 @@ class WorkbenchService {
   public async saveFile(request: WorkbenchSaveFileRequest): Promise<WorkbenchSaveFileResult> {
     // 保存文件走冲突检查，避免覆盖掉编辑器外部的改动。
     const result = await this.parts.files.saveFile(request)
+    this.synchronizeLanguageServiceFile(result.projectRoot, result.path, result.content)
     return result
   }
 
   public saveFileSync(request: WorkbenchSaveFileRequest): WorkbenchSaveFileResult {
     // beforeunload 兜底路径：同步落盘，仍走同样的冲突检查。
     const result = this.parts.files.saveFileSync(request)
+    this.synchronizeLanguageServiceFile(result.projectRoot, result.path, result.content)
     return result
   }
 
@@ -257,6 +260,7 @@ class WorkbenchService {
     request: WorkbenchCreateEntryRequest
   ): Promise<WorkbenchEntryMutationResult> {
     const result = await this.parts.files.createEntry(request)
+    this.invalidateLanguageServiceProject(result.projectRoot)
     return result
   }
 
@@ -264,11 +268,13 @@ class WorkbenchService {
     request: WorkbenchRenameEntryRequest
   ): Promise<WorkbenchEntryMutationResult> {
     const result = await this.parts.files.renameEntry(request)
+    this.invalidateLanguageServiceProject(result.projectRoot)
     return result
   }
 
   public async moveEntry(request: WorkbenchMoveEntryRequest): Promise<WorkbenchMoveEntryResult> {
     const result = await this.parts.files.moveEntry(request)
+    this.invalidateLanguageServiceProject(result.projectRoot)
     return result
   }
 
@@ -276,6 +282,7 @@ class WorkbenchService {
     request: WorkbenchDeleteEntryRequest
   ): Promise<WorkbenchDeleteEntryResult> {
     const result = await this.parts.files.deleteEntry(request)
+    this.invalidateLanguageServiceProject(result.projectRoot)
     return result
   }
 
@@ -283,7 +290,22 @@ class WorkbenchService {
     request: WorkbenchRestoreDeletedEntryRequest
   ): Promise<WorkbenchRestoreDeletedEntryResult> {
     const result = await this.parts.files.restoreDeletedEntry(request)
+    this.invalidateLanguageServiceProject(result.projectRoot)
     return result
+  }
+
+  private synchronizeLanguageServiceFile(projectRoot: string, path: string, content: string): void {
+    void this.parts.languageServices
+      .synchronizeProjectFile({ projectRoot, path, content })
+      .catch((error) => {
+        this.log.debug('同步 Workbench 语言服务文件缓存失败', { projectRoot, path, error })
+      })
+  }
+
+  private invalidateLanguageServiceProject(projectRoot: string): void {
+    void this.parts.languageServices.invalidateProject({ projectRoot }).catch((error) => {
+      this.log.debug('刷新 Workbench 语言服务项目缓存失败', { projectRoot, error })
+    })
   }
 
   public async searchEntries(
@@ -401,11 +423,12 @@ class WorkbenchService {
     this.workspaceAgentSignals.recordFromWorkbench(request)
   }
 
-  /**
-   * 进程退出前关闭所有持久终端会话；先 SIGTERM 让 shell 自行清理，超时后 SIGKILL。
-   */
+  /** 进程退出前关闭持久终端，并回收独立的语言服务 worker。 */
   public async closeAllTerminalSessions(): Promise<void> {
-    await this.parts.terminal.closeAllSessions()
+    await Promise.all([
+      this.parts.terminal.closeAllSessions(),
+      this.parts.languageServices.dispose(),
+    ])
   }
 }
 

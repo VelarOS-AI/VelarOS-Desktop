@@ -10,6 +10,7 @@ export const PageIds = [
   'workbench',
   'tasks',
   'archive',
+  'profile',
   'usage',
   'token-usage',
   'settings',

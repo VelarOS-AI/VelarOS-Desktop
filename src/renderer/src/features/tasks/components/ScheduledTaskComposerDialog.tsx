@@ -70,6 +70,7 @@ import { StyleUtils } from '@utils/style/style.utils'
 import { useGlobalMessage } from '@/contexts/GlobalMessageContext'
 import { useI18n } from '@/i18n'
 import { rendererIpc } from '@/ipc'
+import { useCloudManagedModelConfig } from '@/runtime/account/CloudAccountContext'
 
 import {
   defaultScheduleFormDraft,
@@ -687,6 +688,7 @@ export function ScheduledTaskComposerBody({
           </PopoverAnchor>
           <PopoverContent
             align="start"
+            side="top"
             sideOffset={8}
             widthStrategy="content"
             className={cx('scheduledTaskToolbarPopover', 'scheduledTaskSchedulePopover')}
@@ -794,6 +796,7 @@ function useScheduledTaskModelControls({
   const { t } = useI18n()
   const { config, isSaving } = useChatConfig()
   const { modelProvider } = useSystemConfig()
+  const managedModel = useCloudManagedModelConfig()
   const providerModelOptions = useMemo(
     () =>
       buildAvailableProviderModelOptions({
@@ -801,9 +804,10 @@ function useScheduledTaskModelControls({
         providerRuntimeConfigs: modelProvider.providerRuntimeConfigs,
         selectedProvider: provider,
         selectedModel: model,
+        managedModel,
         t,
       }),
-    [config, model, modelProvider.providerRuntimeConfigs, provider, t]
+    [config, managedModel, model, modelProvider.providerRuntimeConfigs, provider, t]
   )
   const effectiveSelection = useMemo(
     () =>

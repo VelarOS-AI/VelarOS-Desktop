@@ -9,10 +9,10 @@ export function createLiveChatToolRenderCapabilities(): ChatToolRenderCapabiliti
       rendererIpc.workspace.getFileChangePreview(sessionId, changeId, path),
     openWorkspacePath: (sessionId, path) => rendererIpc.workspace.openPath(sessionId, path),
     revealWorkspacePath: (sessionId, path) => rendererIpc.workspace.revealPath(sessionId, path),
-    restoreFileChange: (sessionId, changeId) =>
-      rendererIpc.workspace.restoreFileChange(sessionId, changeId),
-    rollbackFileChange: (sessionId, changeId) =>
-      rendererIpc.workspace.rollbackFileChange(sessionId, changeId),
+    restoreFileChange: (sessionId, changeId, path) =>
+      rendererIpc.workspace.restoreFileChange(sessionId, changeId, path),
+    rollbackFileChange: (sessionId, changeId, path) =>
+      rendererIpc.workspace.rollbackFileChange(sessionId, changeId, path),
     terminateBackgroundTask: (sessionId, taskId, force) =>
       rendererIpc.chat.terminateBackgroundTask(sessionId, taskId, { force }),
   }

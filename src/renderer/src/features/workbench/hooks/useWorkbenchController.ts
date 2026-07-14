@@ -156,7 +156,7 @@ export function useWorkbenchController(options: UseWorkbenchControllerOptions = 
 
       try {
         project.activateProject(nextProject.id)
-        await project.bindProjectWorkspace(nextProject)
+        await project.bindProjectWorkspace(nextProject, sourceProjects)
         project.markProjectOpened(nextProject.id, sourceProjects)
         tree.resetTree()
         editor.resetSelectedFile()
@@ -296,7 +296,6 @@ export function useWorkbenchController(options: UseWorkbenchControllerOptions = 
     canEditSelectedFile: editor.canEditSelectedFile,
     isPicking: project.isPicking,
     isLoadingTree: tree.isLoadingTree,
-    isLoadingFile: editor.isLoadingFile,
     isSavingFile: editor.isSavingFile,
     saveRevision: editor.saveRevision,
     isMutatingTree: mutation.isMutatingTree,

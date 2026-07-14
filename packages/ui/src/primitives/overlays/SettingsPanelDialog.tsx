@@ -2,6 +2,7 @@ import { type ReactElement, type ReactNode } from 'react'
 import { XIcon } from '@phosphor-icons/react'
 import * as DialogPrimitive from '@radix-ui/react-dialog'
 
+import { useUiLocalization } from '@velaros/ui/i18n/UiLocalizationProvider'
 import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
 
 import { cn } from '../../lib/cn'
@@ -54,6 +55,7 @@ export function SettingsPanelDialog({
   showClose = true,
 }: SettingsPanelDialogProps): ReactElement {
   const hasDescription = !!description
+  const localization = useUiLocalization()
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -69,13 +71,15 @@ export function SettingsPanelDialog({
             'velar-settings-panel-dialog-shell',
             sizeClass[size],
             chroming === 'soft' && 'velar-settings-panel-dialog-chroming-soft',
-            className,
+            className
           )}
         >
           <div className={'velar-settings-panel-dialog-header'}>
             <div className={'velar-settings-panel-dialog-title-row'}>
               <div className={'velar-settings-panel-dialog-title-cluster'}>
-                <DialogPrimitive.Title className={'velar-settings-panel-dialog-title'}>{title}</DialogPrimitive.Title>
+                <DialogPrimitive.Title className={'velar-settings-panel-dialog-title'}>
+                  {title}
+                </DialogPrimitive.Title>
                 {!!titleAddon && (
                   <div className={'velar-settings-panel-dialog-title-addon'}>{titleAddon}</div>
                 )}
@@ -98,7 +102,11 @@ export function SettingsPanelDialog({
 
           {showClose && (
             <DialogClose asChild>
-              <IconButton label="Close dialog" size="icon-sm" className={'velar-settings-panel-dialog-close-button'}>
+              <IconButton
+                label={localization.closeDialog}
+                size="icon-sm"
+                className={'velar-settings-panel-dialog-close-button'}
+              >
                 <XIcon size={16} />
               </IconButton>
             </DialogClose>

@@ -5,6 +5,8 @@ import {
 } from 'react'
 import { GlobeSimpleIcon } from '@phosphor-icons/react'
 
+import { WorkbenchAiChangeDiffPanel } from '@/features/workbench/components/aiChanges/WorkbenchAiChangeDiffPanel'
+import { WorkbenchAiChangesPanel } from '@/features/workbench/components/aiChanges/WorkbenchAiChangesPanel'
 import {
   EditorPanel,
   type WorkbenchEditorPanelAuxiliaryTab,
@@ -18,6 +20,7 @@ import type {
 import { WorkbenchEmbeddedSessionChangesPanel } from '@/features/workbench/components/embedded/WorkbenchEmbeddedSessionChangesPanel'
 import { FilePanel } from '@/features/workbench/components/files/FilePanel'
 import { CommitPanel } from '@/features/workbench/components/git/CommitPanel'
+import { useI18n } from '@/i18n'
 
 import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
 
@@ -39,8 +42,10 @@ export function WorkbenchEmbeddedKernel({
   model,
   leftMode,
 }: WorkbenchEmbeddedKernelProps): ReactElement {
-  const { files, changes, editor } = model
+  const { t } = useI18n()
+  const { aiChanges, files, changes, editor } = model
   const { debug } = editor
+  const selectedAiChangeEntry = aiChanges.selectedEntry
   // 调试 webview 选项卡：tab bar 项复用 auxiliaryTabs，webview 走常驻层保状态。
   const debugAuxiliaryTabs: WorkbenchEditorPanelAuxiliaryTab[] = [
     ...debug.tabs.map((tab) => ({
@@ -70,6 +75,30 @@ export function WorkbenchEmbeddedKernel({
         ]
       : []),
   ]
+  const aiChangeAuxiliaryTabs: WorkbenchEditorPanelAuxiliaryTab[] = selectedAiChangeEntry
+    ? [
+        {
+          id: `ai-change:${selectedAiChangeEntry.id}`,
+          title: selectedAiChangeEntry.path,
+          label: selectedAiChangeEntry.path,
+          active: true,
+          kind: 'ai-change-archive',
+          content: (
+            <WorkbenchAiChangeDiffPanel
+              entry={selectedAiChangeEntry}
+              snapshot={aiChanges.selectedSnapshot}
+              snapshotError={aiChanges.selectedSnapshotError}
+              nextApplyMode={aiChanges.getNextApplyMode(selectedAiChangeEntry)}
+              pendingApply={aiChanges.pendingApply?.entryId === selectedAiChangeEntry.id}
+              workbenchTheme={editor.workbenchTheme}
+              onApply={() => void aiChanges.applyNext(selectedAiChangeEntry)}
+            />
+          ),
+          onSelect: () => undefined,
+          onClose: aiChanges.closeSelection,
+        },
+      ]
+    : []
   const hasDebugTabsLayer = !debug.tabs.isEmpty || !!debug.agentBrowser
   const debugTabsLayer = hasDebugTabsLayer ? (
     <div className={styles.webviewDebugLayer}>
@@ -102,7 +131,11 @@ export function WorkbenchEmbeddedKernel({
   ) : null
   const editorDiff = {
     ...editor.diff,
-    auxiliaryTabs: [...(editor.diff.auxiliaryTabs ?? []), ...debugAuxiliaryTabs],
+    auxiliaryTabs: [
+      ...(editor.diff.auxiliaryTabs ?? []),
+      ...aiChangeAuxiliaryTabs,
+      ...debugAuxiliaryTabs,
+    ],
     debugTabsLayer,
   }
   const leftPanel = (
@@ -114,6 +147,8 @@ export function WorkbenchEmbeddedKernel({
           git={files.git}
           handlers={files.handlers}
         />
+      ) : leftMode === 'ai-changes' ? (
+        <WorkbenchAiChangesPanel state={aiChanges} />
       ) : changes.kind === 'session' ? (
         <WorkbenchEmbeddedSessionChangesPanel
           entries={changes.entries}
@@ -168,7 +203,7 @@ export function WorkbenchEmbeddedKernel({
             className={styles.embeddedFileResizeHandle}
             role="separator"
             aria-orientation="vertical"
-            aria-label="Resize file panel"
+            aria-label={t('workbench.resizeFilePane')}
             onPointerDown={embeddedChrome.onFilePanelResizePointerDown}
           />
         )}

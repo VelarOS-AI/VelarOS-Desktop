@@ -17,6 +17,7 @@ export const GeneralAuxiliaryModelTaskOrder: AuxiliaryModelTaskId[] = [
   'gitCommitMessage',
   'subAgentGuidanceRelay',
   'sessionHandoffBrief',
+  'chatSuggestions',
 ]
 
 function createModelDrafts(configs: AuxiliaryModelConfigs): Record<AuxiliaryModelTaskId, string> {
@@ -30,7 +31,7 @@ export function useAuxiliaryModelSettings(
 ): AuxiliaryModelSettingsCardProps {
   const { t } = useI18n()
   const { debugFeaturesEnabled } = useRendererPreferences()
-  const { auxiliaryModels, setAuxiliaryModelConfig } = useSystemConfig().modelProvider
+  const { auxiliaryModels, thinking, setAuxiliaryModelConfig } = useSystemConfig().modelProvider
   const [modelDrafts, setModelDrafts] = useState(() => createModelDrafts(auxiliaryModels))
 
   useEffect(() => {
@@ -72,6 +73,23 @@ export function useAuxiliaryModelSettings(
           taskId,
           title: taskLabel,
           description: t(`settings.auxiliaryModelTask.${taskId}.hint`),
+          ...(taskId === 'thinkingTranslation'
+            ? {
+                enabled: thinking.autoTranslateThinking,
+                enabledLabel: t('settings.thinkingAutoTranslateLabel'),
+                onEnabledChange: (enabled: boolean) => {
+                  void thinking.setAutoTranslateThinking(enabled)
+                },
+              }
+            : taskId === 'chatSuggestions'
+              ? {
+                  enabled: config.enabled !== false,
+                  enabledLabel: t('settings.auxiliaryModelTask.chatSuggestions.enabledLabel'),
+                  onEnabledChange: (enabled: boolean) => {
+                    void setAuxiliaryModelConfig(taskId, { enabled })
+                  },
+                }
+              : {}),
           providerSelection,
           providerOptions,
           modelDraft: modelDrafts[taskId],
@@ -96,6 +114,14 @@ export function useAuxiliaryModelSettings(
         }
       }),
     }),
-    [auxiliaryModels, buildProviderOptions, modelDrafts, setAuxiliaryModelConfig, t, taskOrder]
+    [
+      auxiliaryModels,
+      buildProviderOptions,
+      modelDrafts,
+      setAuxiliaryModelConfig,
+      t,
+      taskOrder,
+      thinking,
+    ]
   )
 }

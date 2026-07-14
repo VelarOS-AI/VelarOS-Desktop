@@ -14,11 +14,8 @@ import type { NodeRendererProps } from 'react-arborist'
 
 import { AppError } from '@velaros/core/error'
 import type { WorkbenchDirectoryEntry } from '@velaros/core/types'
-import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
 import { FileTypeIcon } from '@velaros/ui/primitives/display/FileTypeIcon'
-import { Text } from '@velaros/ui/primitives/display/Text'
 import { Input } from '@velaros/ui/primitives/forms/Input'
-import { getFilePresentationVariant } from '@velaros/ui/utils/filePresentation'
 
 import { StyleUtils } from '@utils/style/style.utils'
 import { type FileTreeNodeData } from '@/features/workbench/models/files/fileTree.model'
@@ -55,6 +52,8 @@ function arboristTreeRowOuterStyle(
 }
 
 export interface FileTreeRowRuntime {
+  collapseDirectoryLabel: string
+  expandDirectoryLabel: string
   gitDecorations: WorkbenchGitDecorationMap
   isMutatingTree: boolean
   onContextMenuEntry: (entry: WorkbenchDirectoryEntry, event: MouseEvent) => void
@@ -70,7 +69,13 @@ export const FileTreeRow = memo(function FileTreeRow({
   const runtime = useContext(FileTreeRowRuntimeContext)
   if (!runtime) throw new AppError('INVARIANT', '文件树行缺少运行时上下文')
 
-  const { gitDecorations, isMutatingTree, onContextMenuEntry } = runtime
+  const {
+    collapseDirectoryLabel,
+    expandDirectoryLabel,
+    gitDecorations,
+    isMutatingTree,
+    onContextMenuEntry,
+  } = runtime
   const inputRef = useRef<HTMLInputElement>(null)
   const entry = node.data.entry
   const canExpandDirectory = entry.type === 'directory' && entry.hasChildren
@@ -78,8 +83,7 @@ export const FileTreeRow = memo(function FileTreeRow({
   const expanded = canExpandDirectory && node.isOpen
   const gitDecoration = gitDecorations.get(entry.path)
   const isGitIgnored = !!entry.gitIgnored
-  const fileKind =
-    entry.type === 'file' ? getFilePresentationVariant({ fileName: entry.name }) : null
+  const fileKind = node.data.fileKind
 
   useEffect(() => {
     if (!node.isEditing) return
@@ -128,11 +132,11 @@ export const FileTreeRow = memo(function FileTreeRow({
       {entry.type === 'directory' ? (
         <>
           {showExpandDisclosure ? (
-            <IconButton
-              size="icon-sm"
+            <button
+              type="button"
               className={styles.treeDisclosureButton}
-              label={expanded ? 'Collapse folder' : 'Expand folder'}
-              title={expanded ? 'Collapse folder' : 'Expand folder'}
+              aria-label={expanded ? collapseDirectoryLabel : expandDirectoryLabel}
+              title={expanded ? collapseDirectoryLabel : expandDirectoryLabel}
               disabled={isMutatingTree}
               onClick={(event) => {
                 event.stopPropagation()
@@ -140,23 +144,19 @@ export const FileTreeRow = memo(function FileTreeRow({
               }}
             >
               {expanded ? <CaretDownIcon size={13} /> : <CaretRightIcon size={13} />}
-            </IconButton>
+            </button>
           ) : (
             !isWorkbenchTreeRoot(entry) && <span className={styles.treeSpacer} />
           )}
           <span className={styles.treeFolderIcon}>
-            {expanded ? (
-              <FolderOpenIcon size={15} weight="duotone" />
-            ) : (
-              <FolderIcon size={15} weight="duotone" />
-            )}
+            {expanded ? <FolderOpenIcon size={15} /> : <FolderIcon size={15} />}
           </span>
         </>
       ) : (
         <>
           <span className={styles.treeSpacer} />
           <span className={styles.treeFileIcon} data-kind={fileKind}>
-            <FileTypeIcon fileName={entry.name} size={15} color="currentColor" />
+            <FileTypeIcon fileName={entry.name} size={15} weight="regular" color="currentColor" />
           </span>
         </>
       )}
@@ -173,9 +173,7 @@ export const FileTreeRow = memo(function FileTreeRow({
           onMouseDown={(event) => event.stopPropagation()}
         />
       ) : (
-        <Text truncate className={styles.treeName}>
-          {entry.name}
-        </Text>
+        <span className={styles.treeName}>{entry.name}</span>
       )}
     </div>
   )

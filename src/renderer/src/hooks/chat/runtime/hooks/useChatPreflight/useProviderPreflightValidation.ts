@@ -21,6 +21,7 @@ import {
   validateProviderRuntimeConfig,
 } from '@utils/model/providerValidation.utils'
 import { useI18n } from '@/i18n'
+import { useCloudManagedModelConfig } from '@/runtime/account/CloudAccountContext'
 
 export interface ProviderPreflightResult {
   notice?: ChatNoticeMeta
@@ -35,6 +36,7 @@ export function useProviderPreflightValidation(): {
   const { providerRuntimeConfigs } = modelProvider
   const { config } = useChatConfig()
   const { currentSession } = useChat()
+  const managedModel = useCloudManagedModelConfig()
 
   const validateProviderPreflight = useCallback(async (): Promise<ProviderPreflightResult> => {
     const effectiveProvider = currentSession.selectedProvider ?? config.provider
@@ -62,6 +64,18 @@ export function useProviderPreflightValidation(): {
       effectiveBaseURL,
       runtimeConfig?.adapter
     )
+
+    if (effectiveProvider === 'velar') {
+      const selectedModel = managedModel?.models.find((model) => model.id === effectiveModel)
+      if (!managedModel?.enabled || !selectedModel || selectedModel.enabled === false) return {
+        focus: 'provider',
+        notice: {
+          tone: 'error',
+          title: t('chat.preflightProviderTitle'),
+          description: t('chat.modelDisabledByAdministrator'),
+        },
+      }
+    }
 
     if (effectiveApiKey.isBlank && !providerPreset.apiKeyOptional) return {
         focus: 'provider',
@@ -137,6 +151,7 @@ export function useProviderPreflightValidation(): {
     config.provider,
     currentSession.selectedModel,
     currentSession.selectedProvider,
+    managedModel,
     providerRuntimeConfigs,
     t,
   ])

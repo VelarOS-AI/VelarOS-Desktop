@@ -131,10 +131,25 @@ const ROOT_SCRIPT_METADATA = {
     audience: AUDIENCE_LABELS.release,
     summary: '打包 macOS 应用并生成发布分发 bundle。',
   },
+  'release:candidates': {
+    category: CATEGORY_LABELS.packaging,
+    audience: AUDIENCE_LABELS.release,
+    summary: '把三平台软件和插件幂等上传为私有 GitHub prerelease 候选，并生成 Cloud 导入清单。',
+  },
+  'release:one-click': {
+    category: CATEGORY_LABELS.packaging,
+    audience: AUDIENCE_LABELS.release,
+    summary: '预检版本、干净工作区、GitHub 权限和私有目标仓库后，触发三平台候选构建上传。',
+  },
   'plugins:archive': {
     category: CATEGORY_LABELS.packaging,
     audience: AUDIENCE_LABELS.release,
     summary: '把已构建的资源插件 runtime 打包成插件市场分发产物。',
+  },
+  'plugins:build': {
+    category: CATEGORY_LABELS.build,
+    audience: AUDIENCE_LABELS.release,
+    summary: '独立构建全部或指定资源插件，不触发 Desktop 主程序构建。',
   },
   'plugins:prepare:whisper': {
     category: CATEGORY_LABELS.packaging,

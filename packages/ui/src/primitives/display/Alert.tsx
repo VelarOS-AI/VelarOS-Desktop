@@ -6,8 +6,9 @@ import {
   XCircleIcon,
   XIcon,
 } from '@phosphor-icons/react'
-import { cva,type VariantProps } from 'class-variance-authority'
+import { cva, type VariantProps } from 'class-variance-authority'
 
+import { useUiLocalization } from '../../i18n/UiLocalizationProvider'
 import { cn } from '../../lib/cn'
 const alertVariants = cva('velar-alert', {
   variants: {
@@ -23,7 +24,11 @@ const alertVariants = cva('velar-alert', {
   },
 })
 
-function DefaultIcon({ variant }: { variant: NonNullable<VariantProps<typeof alertVariants>['variant']> }): React.ReactElement {
+function DefaultIcon({
+  variant,
+}: {
+  variant: NonNullable<VariantProps<typeof alertVariants>['variant']>
+}): React.ReactElement {
   const cls = 'shrink-0'
   const size = 18
   switch (variant) {
@@ -39,8 +44,7 @@ function DefaultIcon({ variant }: { variant: NonNullable<VariantProps<typeof ale
 }
 
 export interface AlertProps
-  extends Omit<React.ComponentProps<'div'>, 'title'>,
-    VariantProps<typeof alertVariants> {
+  extends Omit<React.ComponentProps<'div'>, 'title'>, VariantProps<typeof alertVariants> {
   title?: React.ReactNode
   description?: React.ReactNode
   icon?: React.ReactNode
@@ -61,10 +65,11 @@ export const Alert = memo(
     showIcon = true,
     closable = false,
     onClose,
-    closeLabel = 'Dismiss',
+    closeLabel,
     children,
     ...props
   }: AlertProps): React.ReactElement => {
+    const localization = useUiLocalization()
     const v = variant ?? 'info'
     const leading = icon ?? (showIcon && <DefaultIcon variant={v} />)
     const hasBody = isPresent(title) || isPresent(description) || isPresent(children)
@@ -80,12 +85,19 @@ export const Alert = memo(
         {hasBody && (
           <div className={'velar-alert-body'}>
             {isPresent(title) && <div className={'velar-alert-title'}>{title}</div>}
-            {isPresent(description) && <div className={'velar-alert-description'}>{description}</div>}
+            {isPresent(description) && (
+              <div className={'velar-alert-description'}>{description}</div>
+            )}
             {children}
           </div>
         )}
         {closable && isPresent(onClose) && (
-          <button type="button" className={'velar-alert-close'} aria-label={closeLabel} onClick={onClose}>
+          <button
+            type="button"
+            className={'velar-alert-close'}
+            aria-label={closeLabel ?? localization.dismiss}
+            onClick={onClose}
+          >
             <XIcon size={14} weight="bold" aria-hidden />
           </button>
         )}

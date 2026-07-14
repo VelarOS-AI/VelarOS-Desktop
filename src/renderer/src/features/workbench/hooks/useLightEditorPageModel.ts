@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import { AppError } from '@velaros/core/error'
 import { Result } from '@velaros/core/result'
@@ -17,7 +17,6 @@ import { rendererIpc } from '@/ipc'
 export interface LightEditorPageModel {
   tabs: WorkbenchLightEditorTab[]
   activeTab: Nullable<WorkbenchLightEditorTab>
-  loadingPaths: ReadonlySet<string>
   isSaving: boolean
   t: ReturnType<typeof useI18n>['t']
   setActiveTabId: (tabId: string) => void
@@ -31,8 +30,9 @@ export function useLightEditorPageModel(): LightEditorPageModel {
   const { messageLatest, tLatest } = useStableGlobalMessageTranslate()
   const [tabs, setTabs] = useState<WorkbenchLightEditorTab[]>([])
   const [activeTabId, setActiveTabId] = useState<Nullable<string>>(null)
-  const [loadingPaths, setLoadingPaths] = useState<ReadonlySet<string>>(() => new Set())
   const [isSaving, setIsSaving] = useState(false)
+  const pendingPathsRef = useRef(new Set<string>())
+  const latestRequestedPathRef = useRef<Nullable<string>>(null)
   const tabsLatest = useLatest(tabs)
 
   const activeTab = useMemo(
@@ -44,14 +44,15 @@ export function useLightEditorPageModel(): LightEditorPageModel {
     async (path: string): Promise<void> => {
       const normalizedPath = path.trim()
       if (!normalizedPath) return
+      latestRequestedPathRef.current = normalizedPath
 
       if (tabsLatest.current.some((tab) => tab.id === normalizedPath)) {
         setActiveTabId(normalizedPath)
         return
       }
+      if (pendingPathsRef.current.has(normalizedPath)) return
 
-      setActiveTabId(normalizedPath)
-      setLoadingPaths((current) => new Set(current).add(normalizedPath))
+      pendingPathsRef.current.add(normalizedPath)
 
       try {
         const file = Result.unwrap(
@@ -66,20 +67,15 @@ export function useLightEditorPageModel(): LightEditorPageModel {
           if (current.some((existing) => existing.id === tab.id)) return current
           return [...current, tab]
         })
-        setActiveTabId(tab.id)
+        if (latestRequestedPathRef.current === normalizedPath) setActiveTabId(tab.id)
       } catch (error) {
         const appError = AppError.from(error)
         messageLatest.current.error({
           title: tLatest.current('workbench.lightOpenFailedTitle'),
           description: appError.message,
         })
-        setActiveTabId((current) => (current === normalizedPath ? null : current))
       } finally {
-        setLoadingPaths((current) => {
-          const next = new Set(current)
-          next.delete(normalizedPath)
-          return next
-        })
+        pendingPathsRef.current.delete(normalizedPath)
       }
     },
     [messageLatest, tLatest, tabsLatest]
@@ -127,17 +123,21 @@ export function useLightEditorPageModel(): LightEditorPageModel {
     [tabs]
   )
 
-  const updateActiveTabContent = useCallback((content: string): void => {
-    setTabs((current) => {
-      const targetId = activeTabId ?? current.at(-1)?.id
-      if (!targetId) return current
+  const updateActiveTabContent = useCallback(
+    (content: string): void => {
+      setTabs((current) => {
+        const targetId = activeTabId ?? current.at(-1)?.id
+        if (!targetId) return current
 
-      return current.map((tab) => (tab.id === targetId ? { ...tab, content } : tab))
-    })
-  }, [activeTabId])
+        return current.map((tab) => (tab.id === targetId ? { ...tab, content } : tab))
+      })
+    },
+    [activeTabId]
+  )
 
   const saveActiveTab = useCallback(async (): Promise<void> => {
-    const tab = tabsLatest.current.find((entry) => entry.id === activeTabId) ?? tabsLatest.current.at(-1)
+    const tab =
+      tabsLatest.current.find((entry) => entry.id === activeTabId) ?? tabsLatest.current.at(-1)
     if (!tab || tab.truncated || isSaving) return
 
     try {
@@ -174,7 +174,6 @@ export function useLightEditorPageModel(): LightEditorPageModel {
   return {
     tabs,
     activeTab,
-    loadingPaths,
     isSaving,
     t,
     setActiveTabId,

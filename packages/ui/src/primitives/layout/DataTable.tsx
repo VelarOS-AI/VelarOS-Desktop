@@ -12,6 +12,7 @@ import { Button } from '@velaros/ui/primitives/buttons/Button'
 import { Checkbox } from '@velaros/ui/primitives/forms/Checkbox'
 import { Select } from '@velaros/ui/primitives/forms/Select'
 
+import { useUiLocalization } from '../../i18n/UiLocalizationProvider'
 import { cn } from '../../lib/cn'
 /**
  * 带项目样式的语义化表格。
@@ -249,6 +250,7 @@ function DataTableInner<T>({
   bodyMaxHeight,
   rowSelection,
 }: DataTableProps<T>): ReactElement {
+  const localization = useUiLocalization()
   const hasSelection = !!rowSelection
   const selectionFit = !!(rowSelection && !isPresent(rowSelection.columnWidth))
   const selectionColWidth = rowSelection?.columnWidth ?? 36
@@ -429,7 +431,7 @@ function DataTableInner<T>({
                       checked={allPageSelected}
                       indeterminate={somePageSelected && !allPageSelected}
                       disabled={loading || visibleRows.length === 0}
-                      aria-label={rowSelection?.selectAllAriaLabel ?? 'Select all on page'}
+                      aria-label={rowSelection?.selectAllAriaLabel ?? localization.selectAllOnPage}
                       onCheckedChange={() => togglePageSelection()}
                     />
                   )}
@@ -562,7 +564,7 @@ function DataTableInner<T>({
                           size="sm"
                           checked={selectionKeySet.has(rowKey)}
                           disabled={loading || checkboxProps.disabled}
-                          aria-label="Select row"
+                          aria-label={localization.selectRow}
                           onCheckedChange={() => toggleRowSelection(record, rowIndex)}
                         />
                       </td>

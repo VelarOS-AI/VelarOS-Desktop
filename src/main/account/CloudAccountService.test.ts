@@ -149,6 +149,19 @@ class RefreshingHttpClient implements Pick<HttpClient, 'postJson' | 'requestJson
   }
 }
 
+class SnapshotHttpClient implements Pick<HttpClient, 'postJson' | 'requestJson'> {
+  public constructor(private readonly snapshot: CloudAccountSnapshot) {}
+
+  public async postJson<TResponse>(url: string): Promise<TResponse> {
+    throw new Error(`Unexpected POST ${url}`)
+  }
+
+  public async requestJson<TResponse>(options: JsonRequestOptions): Promise<TResponse> {
+    if (options.url.endsWith('/v1/account/usage')) return this.snapshot as TResponse
+    throw new Error(`Unexpected request ${options.url}`)
+  }
+}
+
 class ReplacedSessionHttpClient implements Pick<HttpClient, 'postJson' | 'requestJson'> {
   public rejectOldRequest: Nullable<(error: AppError) => void> = null
   public resolveOldRequest: Nullable<(snapshot: CloudAccountSnapshot) => void> = null
@@ -219,7 +232,13 @@ class ReplacedRefreshHttpClient implements Pick<HttpClient, 'postJson' | 'reques
 }
 
 function createService(http: RefreshingHttpClient, store: MemorySessionStore): CloudAccountService {
-  return new CloudAccountService('https://velaros.cn/api', http, store, async () => undefined)
+  return new CloudAccountService(
+    'https://velaros.cn/api',
+    'https://velaros.cn',
+    http,
+    store,
+    async () => undefined
+  )
 }
 
 void describe('CloudAccountService session refresh', () => {
@@ -292,6 +311,7 @@ void describe('CloudAccountService session refresh', () => {
     const oldCapabilityLease = sessionAccess.createLease()
     const service = new CloudAccountService(
       'https://velaros.cn/api',
+      'https://velaros.cn',
       http,
       store,
       async () => undefined,
@@ -328,6 +348,7 @@ void describe('CloudAccountService session refresh', () => {
     const featureAccessEvents: Array<typeof AccountSnapshot.features | null> = []
     const service = new CloudAccountService(
       'https://velaros.cn/api',
+      'https://velaros.cn',
       http,
       store,
       async () => undefined,
@@ -363,6 +384,7 @@ void describe('CloudAccountService session refresh', () => {
     const featureAccessEvents: Array<typeof AccountSnapshot.features | null> = []
     const service = new CloudAccountService(
       'https://velaros.cn/api',
+      'https://velaros.cn',
       http,
       store,
       async () => undefined,
@@ -394,6 +416,7 @@ void describe('CloudAccountService session refresh', () => {
     const http = new ReplacedRefreshHttpClient(replacementSession)
     const service = new CloudAccountService(
       'https://velaros.cn/api',
+      'https://velaros.cn',
       http,
       store,
       async () => undefined
@@ -422,6 +445,7 @@ void describe('CloudAccountService session refresh', () => {
     const http = new ReplacedRefreshHttpClient(replacementSession)
     const service = new CloudAccountService(
       'https://velaros.cn/api',
+      'https://velaros.cn',
       http,
       store,
       async () => undefined
@@ -468,5 +492,77 @@ void describe('CloudAccountService session refresh', () => {
     )
     assert.equal(store.loadCount, 0)
     assert.equal(store.session, null)
+  })
+})
+
+void describe('CloudAccountService configured website links', () => {
+  void test('builds fixed public pages from the configured international origin', async () => {
+    const opened: string[] = []
+    const service = new CloudAccountService(
+      'https://global.velaros.cn/api',
+      'https://global.velaros.cn',
+      new SnapshotHttpClient(AccountSnapshot),
+      new MemorySessionStore(null),
+      async (url) => {
+        opened.push(url)
+      }
+    )
+
+    await service.openWebsitePage('register')
+    await service.openWebsitePage('pricing')
+
+    assert.deepEqual(opened, [
+      'https://global.velaros.cn/register',
+      'https://global.velaros.cn/pricing',
+    ])
+  })
+
+  void test('opens Cloud account links only when their origin exactly matches configuration', async () => {
+    const opened: string[] = []
+    const session = createSession({
+      accessExpiresAt: new Date(Date.now() + 15 * 60_000).toISOString(),
+    })
+    const service = new CloudAccountService(
+      'https://velaros.cn/api',
+      'https://velaros.cn',
+      new SnapshotHttpClient(AccountSnapshot),
+      new MemorySessionStore(session),
+      async (url) => {
+        opened.push(url)
+      }
+    )
+
+    await service.openAccountPage('manageSubscription')
+    assert.deepEqual(opened, ['https://velaros.cn/account'])
+  })
+
+  void test('rejects sibling and attacker domains returned by Cloud', async () => {
+    const session = createSession({
+      accessExpiresAt: new Date(Date.now() + 15 * 60_000).toISOString(),
+    })
+    const snapshot: CloudAccountSnapshot = {
+      ...AccountSnapshot,
+      links: {
+        ...AccountSnapshot.links,
+        manageSubscription: 'https://account.velaros.cn/subscription',
+        topUpApiBalance: 'https://velaros.cn.evil.example/top-up',
+      },
+    }
+    const service = new CloudAccountService(
+      'https://velaros.cn/api',
+      'https://velaros.cn',
+      new SnapshotHttpClient(snapshot),
+      new MemorySessionStore(session),
+      async () => undefined
+    )
+
+    await assert.rejects(
+      service.openAccountPage('manageSubscription'),
+      (error: unknown) => error instanceof AppError && error.code === 'SECURITY'
+    )
+    await assert.rejects(
+      service.openAccountPage('topUpApiBalance'),
+      (error: unknown) => error instanceof AppError && error.code === 'SECURITY'
+    )
   })
 })

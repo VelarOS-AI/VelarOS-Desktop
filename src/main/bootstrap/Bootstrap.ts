@@ -105,6 +105,7 @@ class MainBootstrap {
         openLightPath: this.windowManager.openLightPath,
         findWorkbenchWindowByRootPath: this.windowManager.findWorkbenchWindowByRootPath,
         openWorkbenchWindowForRoot: this.windowManager.openWorkbenchWindowForRoot,
+        showCrewBrowserPreviewWindow: this.windowManager.showCrewBrowserPreviewWindow,
       })
     )
     this.mainProcessServices = services

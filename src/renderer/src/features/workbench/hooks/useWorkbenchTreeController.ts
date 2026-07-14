@@ -3,11 +3,17 @@ import { useMemo, useState } from 'react'
 import { AppError } from '@velaros/core/error'
 import { Result } from '@velaros/core/result'
 import type {
-  WorkbenchDirectoryEntry, WorkbenchListDirectoryResult, WorkbenchReadFileResult, } from '@velaros/core/types'
+  WorkbenchDirectoryEntry,
+  WorkbenchListDirectoryResult,
+  WorkbenchReadFileResult,
+} from '@velaros/core/types'
 
 import { useLatest, useMemoizedFn } from '@hooks/generic'
 import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
-import { getWorkbenchPathAncestorDirectories } from '@/features/workbench/models/files/workbenchPathModel'
+import {
+  getWorkbenchPathAncestorDirectories,
+  getWorkbenchPathParentDirectory,
+} from '@/features/workbench/models/files/workbenchPathModel'
 import type { WorkbenchProject } from '@/features/workbench/models/project/workbenchProjects'
 import {
   findEntryByPath,
@@ -18,6 +24,7 @@ import {
 import { rendererIpc } from '@/ipc'
 
 const WORKBENCH_TREE_DIRECTORY_LIMIT = 5000
+const WORKBENCH_TREE_DIRECTORY_BATCH_SIZE = 8
 const EMPTY_ROOT_ENTRIES: WorkbenchDirectoryEntry[] = []
 
 interface UseWorkbenchTreeControllerOptions {
@@ -47,7 +54,7 @@ export function useWorkbenchTreeController({ activeProject }: UseWorkbenchTreeCo
     [childrenByPath, selectedEntryPath]
   )
 
-  const loadDirectory = useMemoizedFn(
+  const requestDirectory = useMemoizedFn(
     async (
       project: WorkbenchProject,
       path: string,
@@ -67,13 +74,6 @@ export function useWorkbenchTreeController({ activeProject }: UseWorkbenchTreeCo
 
         if (activeProjectRef.current?.id !== owningProjectId) return null
 
-        setChildrenByPath((current) => {
-          const next = options.replace
-            ? new Map<string, WorkbenchDirectoryEntry[]>()
-            : new Map(current)
-          next.set(result.path, result.entries)
-          return next
-        })
         return result
       } catch (error) {
         if (activeProjectRef.current?.id !== owningProjectId) return null
@@ -86,6 +86,74 @@ export function useWorkbenchTreeController({ activeProject }: UseWorkbenchTreeCo
           })
         }
         return null
+      }
+    }
+  )
+
+  const commitDirectoryResults = useMemoizedFn(
+    (results: readonly WorkbenchListDirectoryResult[], replace = false): void => {
+      if (results.isEmpty) return
+
+      setChildrenByPath((current) => {
+        const next = replace ? new Map<string, WorkbenchDirectoryEntry[]>() : new Map(current)
+        results.forEach((result) => {
+          next.set(result.path, result.entries)
+          if (result.path === ROOT_PATH) return
+
+          const parentPath = getWorkbenchPathParentDirectory(result.path)
+          const parentEntries = next.get(parentPath)
+          if (!parentEntries) return
+
+          const hasChildren = !result.entries.isEmpty
+          const entryIndex = parentEntries.findIndex((entry) => entry.path === result.path)
+          const entry = parentEntries[entryIndex]
+          if (!entry || entry.hasChildren === hasChildren) return
+
+          const nextParentEntries = [...parentEntries]
+          nextParentEntries[entryIndex] = { ...entry, hasChildren }
+          next.set(parentPath, nextParentEntries)
+        })
+        return next
+      })
+    }
+  )
+
+  const loadDirectory = useMemoizedFn(
+    async (
+      project: WorkbenchProject,
+      path: string,
+      options: WorkbenchTreeLoadOptions = {}
+    ): Promise<Nullable<WorkbenchListDirectoryResult>> => {
+      const result = await requestDirectory(project, path, options)
+      if (result) commitDirectoryResults([result], !!options.replace)
+      return result
+    }
+  )
+
+  const loadDirectoryBatch = useMemoizedFn(
+    async (
+      project: WorkbenchProject,
+      paths: readonly string[],
+      options: Pick<WorkbenchTreeLoadOptions, 'quiet'> & { skipCached?: boolean } = {}
+    ): Promise<void> => {
+      const uniquePaths = [...new Set(paths)].filter(
+        (path) => !options.skipCached || !childrenByPathRef.current.has(path)
+      )
+
+      for (
+        let offset = 0;
+        offset < uniquePaths.length;
+        offset += WORKBENCH_TREE_DIRECTORY_BATCH_SIZE
+      ) {
+        const batch = uniquePaths.slice(offset, offset + WORKBENCH_TREE_DIRECTORY_BATCH_SIZE)
+        const results = await Promise.all(
+          batch.map((path) => requestDirectory(project, path, options))
+        )
+        if (activeProjectRef.current?.id !== project.id) return
+
+        commitDirectoryResults(
+          results.filter((result): result is WorkbenchListDirectoryResult => !!result)
+        )
       }
     }
   )
@@ -125,32 +193,36 @@ export function useWorkbenchTreeController({ activeProject }: UseWorkbenchTreeCo
       return
     }
 
-    await Promise.all(loadedPaths.map((path) => loadDirectory(activeProject, path)))
+    await loadDirectoryBatch(activeProject, loadedPaths)
   })
 
-  const restoreExpandedPaths = useMemoizedFn(async (
-    paths: readonly string[],
-    options: Pick<WorkbenchTreeLoadOptions, 'quiet'> = {}
-  ): Promise<void> => {
-    if (!activeProject) return
+  const restoreExpandedPaths = useMemoizedFn(
+    async (
+      paths: readonly string[],
+      options: Pick<WorkbenchTreeLoadOptions, 'quiet'> = {}
+    ): Promise<void> => {
+      if (!activeProject) return
 
-    const normalized = new Set<string>([ROOT_PATH])
-    for (const path of paths) {
-      const trimmed = path.trim()
-      if (!trimmed) continue
-      normalized.add(trimmed)
+      const normalized = new Set<string>([ROOT_PATH])
+      for (const path of paths) {
+        const trimmed = path.trim()
+        if (!trimmed) continue
+        normalized.add(trimmed)
+      }
+
+      setExpandedPaths(normalized)
+
+      const sortedPaths = [...normalized].sort(
+        (left, right) => left.split('/').length - right.split('/').length
+      )
+
+      await loadDirectoryBatch(
+        activeProject,
+        sortedPaths.filter((path) => path !== ROOT_PATH),
+        { ...options, skipCached: true }
+      )
     }
-
-    setExpandedPaths(normalized)
-
-    const sortedPaths = [...normalized].sort(
-      (left, right) => left.split('/').length - right.split('/').length
-    )
-
-    for (const path of sortedPaths) {
-      await loadDirectory(activeProject, path, options)
-    }
-  })
+  )
 
   const toggleDirectory = useMemoizedFn(async (path: string): Promise<void> => {
     if (!activeProject) return
@@ -201,24 +273,24 @@ export function useWorkbenchTreeController({ activeProject }: UseWorkbenchTreeCo
     }
   })
 
-  const revealEntryPath = useMemoizedFn(async (
-    path: string,
-    options: Pick<WorkbenchTreeLoadOptions, 'quiet'> = {}
-  ): Promise<void> => {
-    if (!activeProject) return
+  const revealEntryPath = useMemoizedFn(
+    async (path: string, options: Pick<WorkbenchTreeLoadOptions, 'quiet'> = {}): Promise<void> => {
+      if (!activeProject) return
 
-    const ancestorDirectories = getWorkbenchPathAncestorDirectories(path)
-    setSelectedEntryPath(path)
-    setExpandedPaths((current) => {
-      const next = new Set(current)
-      ancestorDirectories.forEach((directoryPath) => next.add(directoryPath))
-      return next
-    })
+      const ancestorDirectories = getWorkbenchPathAncestorDirectories(path)
+      setSelectedEntryPath(path)
+      setExpandedPaths((current) => {
+        const next = new Set(current)
+        ancestorDirectories.forEach((directoryPath) => next.add(directoryPath))
+        return next
+      })
 
-    for (const directoryPath of ancestorDirectories) {
-      await loadDirectory(activeProject, directoryPath, options)
+      await loadDirectoryBatch(activeProject, ancestorDirectories, {
+        ...options,
+        skipCached: true,
+      })
     }
-  })
+  )
 
   const pruneTreeCache = useMemoizedFn((path: string): void => {
     setChildrenByPath((current) => {

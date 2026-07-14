@@ -68,11 +68,10 @@ const ROOT_PACKAGE_SCRIPT_CONTRACT = new Map([
   ['postinstall', 'electron-rebuild -f -w better-sqlite3'],
   ['prepare', 'husky'],
   ['dev', 'node scripts/dev/devFast.mjs'],
-  [
-    'build',
-    'bun run check && electron-vite build && node scripts/build/packageCodeGraphResources.mjs && node scripts/build/packageMarkItDownResources.mjs && node scripts/build/packageCloakBrowserResources.mjs && node scripts/build/packageComputerUseResources.mjs && node scripts/build/packageWhisperResources.mjs && node scripts/build/packageLanguageGrammars.mjs',
-  ],
+  ['build', 'bun run check && electron-vite build'],
   ['release:mac', 'bun run scripts:run package:mac && bun run scripts:run package:bundle'],
+  ['release:candidates', 'node scripts/package-scripts/run.mjs release:candidates'],
+  ['release:one-click', 'node scripts/package-scripts/run.mjs release:one-click'],
   [
     'check',
     'node scripts/package-scripts/run.mjs check:component-library && node scripts/package-scripts/run.mjs check:architecture && node scripts/package-scripts/run.mjs check:scripts && node scripts/package-scripts/run.mjs check:migrations && node scripts/package-scripts/run.mjs check:schemas && bun run lint && bun run typecheck',

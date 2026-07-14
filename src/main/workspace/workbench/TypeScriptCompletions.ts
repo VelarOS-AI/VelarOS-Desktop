@@ -103,7 +103,9 @@ export function mapTypeScriptCompletionKind(kind: ts.ScriptElementKind): string 
   }
 }
 
-function displayPartsToText(parts: readonly ts.SymbolDisplayPart[] | undefined): string | undefined {
+function displayPartsToText(
+  parts: readonly ts.SymbolDisplayPart[] | undefined
+): string | undefined {
   if (!parts?.length) return undefined
   return parts.map((part) => part.text).join('')
 }
@@ -137,6 +139,36 @@ function shouldResolveCompletionDetails(entry: ts.CompletionEntry, resolvedCount
   return Boolean(entry.source || entry.isSnippet)
 }
 
+function normalizeCommonJsAutoImport(fileName: string, newText: string): string {
+  if (!fileName.toLowerCase().endsWith('.cjs')) return newText
+
+  const lineBreakIndex = newText.indexOf('\n')
+  const statement = (lineBreakIndex === -1 ? newText : newText.slice(0, lineBreakIndex)).trim()
+  const suffix = lineBreakIndex === -1 ? '' : newText.slice(lineBreakIndex)
+  const namedImport = /^import\s+\{\s*([^}]+?)\s*\}\s+from\s+(['"][^'"]+['"]);?$/u.exec(statement)
+  if (namedImport) {
+    const bindings = (namedImport[1] ?? '')
+      .split(',')
+      .map((binding) => binding.trim().replace(/\s+as\s+/u, ': '))
+      .join(', ')
+    return `const { ${bindings} } = require(${namedImport[2]});${suffix}`
+  }
+
+  const namespaceImport = /^import\s+\*\s+as\s+([\w$]+)\s+from\s+(['"][^'"]+['"]);?$/u.exec(
+    statement
+  )
+  if (namespaceImport) {
+    return `const ${namespaceImport[1]} = require(${namespaceImport[2]});${suffix}`
+  }
+
+  const defaultImport = /^import\s+([\w$]+)\s+from\s+(['"][^'"]+['"]);?$/u.exec(statement)
+  if (defaultImport) {
+    return `const ${defaultImport[1]} = require(${defaultImport[2]});${suffix}`
+  }
+
+  return newText
+}
+
 function collectAdditionalTextEdits(
   details: ts.CompletionEntryDetails,
   files: Map<string, string>
@@ -152,7 +184,7 @@ function collectAdditionalTextEdits(
         edits.push({
           path: change.fileName,
           range,
-          newText: textChange.newText,
+          newText: normalizeCommonJsAutoImport(change.fileName, textChange.newText),
         })
       }
     }
@@ -209,15 +241,16 @@ export function buildTypeScriptCompletionItems({
       resolvedCount += 1
       let details: ts.CompletionEntryDetails | undefined
       try {
-        details = service.getCompletionEntryDetails(
-          fileName,
-          offset,
-          entry.name,
-          CompletionFormatCodeSettings,
-          entry.source,
-          CompletionPreferences,
-          entry.data
-        ) ?? undefined
+        details =
+          service.getCompletionEntryDetails(
+            fileName,
+            offset,
+            entry.name,
+            CompletionFormatCodeSettings,
+            entry.source,
+            CompletionPreferences,
+            entry.data
+          ) ?? undefined
       } catch {
         details = undefined
       }
@@ -226,14 +259,16 @@ export function buildTypeScriptCompletionItems({
         if (entry.source) {
           documentation = displayPartsToText(details.documentation)
         }
-        additionalTextEdits = collectAdditionalTextEdits(details, files)?.map((edit) => {
-          const relativePath = toRelativePath(edit.path)
-          if (!relativePath) return null
-          return {
-            ...edit,
-            path: relativePath,
-          }
-        }).filter((edit): edit is NonNullable<typeof edit> => isPresent(edit))
+        additionalTextEdits = collectAdditionalTextEdits(details, files)
+          ?.map((edit) => {
+            const relativePath = toRelativePath(edit.path)
+            if (!relativePath) return null
+            return {
+              ...edit,
+              path: relativePath,
+            }
+          })
+          .filter((edit): edit is NonNullable<typeof edit> => isPresent(edit))
       }
     }
 

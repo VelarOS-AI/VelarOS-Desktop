@@ -32,16 +32,21 @@
   @apply shrink-0;
 }
 
+.periodTabs :global(.velar-segmented-control-active),
+.periodTabs :global(.velar-segmented-control-active:hover) {
+  border-color: color-mix(in srgb, var(--primary) 18%, var(--border));
+  background: color-mix(in srgb, var(--primary) 9%, var(--background));
+  color: var(--primary);
+}
+
 .calendarPicker.calendarPicker {
   width: auto;
   min-width: 238px;
   height: 38px;
   justify-content: space-between;
   padding-inline: 14px 10px;
-  border-color: var(--border);
   background: var(--background-panel);
   border-radius: var(--ui-radius-control);
-  box-shadow: var(--shadow-xs);
 }
 
 .metrics {
@@ -110,12 +115,12 @@
 }
 
 .chartArea {
-  fill: var(--background-muted);
+  fill: color-mix(in srgb, var(--primary) 9%, transparent);
 }
 
 .chartLine {
   fill: none;
-  stroke: var(--foreground);
+  stroke: var(--primary);
   stroke-linecap: round;
   stroke-linejoin: round;
   stroke-width: 2.25;
@@ -127,21 +132,21 @@
 }
 
 .chartHitTarget:focus-visible {
-  fill: color-mix(in srgb, var(--status-violet) 4%, transparent);
+  fill: color-mix(in srgb, var(--primary) 5%, transparent);
 }
 
 .chartActiveLine {
-  stroke: color-mix(in srgb, var(--status-violet) 55%, transparent);
+  stroke: color-mix(in srgb, var(--primary) 55%, transparent);
   stroke-dasharray: 3 3;
   stroke-width: 1;
 }
 
 .chartActiveHalo {
-  fill: color-mix(in srgb, var(--status-violet) 18%, var(--background));
+  fill: color-mix(in srgb, var(--primary) 18%, var(--background));
 }
 
 .chartActivePoint {
-  fill: var(--status-violet);
+  fill: var(--primary);
   stroke: var(--background);
   stroke-width: 2;
 }
@@ -252,8 +257,9 @@
 }
 
 .shareFill {
-  @apply block h-full rounded-full bg-foreground;
+  @apply block h-full rounded-full;
   width: var(--usage-share);
+  background: var(--primary);
 }
 
 .modelEmpty {

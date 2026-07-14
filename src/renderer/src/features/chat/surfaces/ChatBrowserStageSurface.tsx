@@ -34,6 +34,7 @@ import { useMemoizedFn } from '@hooks/generic'
 import { StyleUtils } from '@utils/style/style.utils'
 import { ChatWorkspaceStageTopBarControlsId } from '@/features/chat/surfaces/chatTopBarControlsHost'
 import { computeChatBrowserWindowLayout } from '@/features/chat/surfaces/computeChatBrowserWindowLayout'
+import { useI18n } from '@/i18n'
 
 import chatWindowStyles from '@/styles/components/chat/ChatWindow.module.css'
 import workspaceStageStyles from '@/styles/features/chat/ChatWorkspaceStageChrome.module.css'
@@ -133,11 +134,11 @@ export function ChatBrowserStageSurface({
   sidePaneOverrideClassName,
   sidePaneOverrideStyle,
 }: ChatBrowserStageSurfaceProps): ReactElement {
+  const { t } = useI18n()
   const { isBrowserLayoutActive } = browserSurface
   const { debugFeaturesEnabled } = useRendererPreferences()
-  const [activeBrowserPanel, setActiveBrowserPanel] = useState<
-    Nullable<'artifacts' | 'user-scripts'>
-  >(null)
+  const [activeBrowserPanel, setActiveBrowserPanel] =
+    useState<Nullable<'artifacts' | 'user-scripts'>>(null)
   const [browserSideChatOpen, setBrowserSideChatOpen] = useState(true)
   const [browserSidePaneOverrideOpen, setBrowserSidePaneOverrideOpen] = useState(true)
   const [browserSideChatWidth, setBrowserSideChatWidth] = useState(DefaultBrowserSideChatWidth)
@@ -157,8 +158,7 @@ export function ChatBrowserStageSurface({
   const hasBrowserSidePaneOverride = !!sidePaneOverride
   const artifactsPanelOpen = activeBrowserPanel === 'artifacts'
   const userScriptsPanelOpen = activeBrowserPanel === 'user-scripts'
-  const showBrowserSidePaneOverride =
-    hasBrowserSidePaneOverride && browserSidePaneOverrideOpen
+  const showBrowserSidePaneOverride = hasBrowserSidePaneOverride && browserSidePaneOverrideOpen
   const showBrowserSidePane = layout.showBrowserSidePane && browserSideChatOpen
   const shouldFitBrowserViewportWidth =
     !!activeBrowserPanel || (!debugPane && (showBrowserSidePaneOverride || showBrowserSidePane))
@@ -256,8 +256,8 @@ export function ChatBrowserStageSurface({
         variant="ghost"
         size="icon-sm"
         className={workspaceStageStyles.workspaceStageControlButton}
-        title={showBrowserSidePaneOverride ? 'Hide side pane' : 'Show side pane'}
-        label={showBrowserSidePaneOverride ? 'Hide side pane' : 'Show side pane'}
+        title={showBrowserSidePaneOverride ? t('browser.hideSidePane') : t('browser.showSidePane')}
+        label={showBrowserSidePaneOverride ? t('browser.hideSidePane') : t('browser.showSidePane')}
         disabled={!hasBrowserSidePaneOverride}
         data-active={showBrowserSidePaneOverride}
         onClick={toggleBrowserSidePaneOverride}
@@ -268,8 +268,8 @@ export function ChatBrowserStageSurface({
         variant="ghost"
         size="icon-sm"
         className={workspaceStageStyles.workspaceStageControlButton}
-        title={browserSideChatOpen ? 'Hide linked chat' : 'Show linked chat'}
-        label={browserSideChatOpen ? 'Hide linked chat' : 'Show linked chat'}
+        title={browserSideChatOpen ? t('browser.hideLinkedChat') : t('browser.showLinkedChat')}
+        label={browserSideChatOpen ? t('browser.hideLinkedChat') : t('browser.showLinkedChat')}
         data-active={browserSideChatOpen}
         onClick={toggleBrowserSideChat}
       >
@@ -280,8 +280,8 @@ export function ChatBrowserStageSurface({
           variant="ghost"
           size="icon-sm"
           className={workspaceStageStyles.workspaceStageControlButton}
-          title={debugOpen ? 'Hide debug panel' : 'Show debug panel'}
-          label={debugOpen ? 'Hide debug panel' : 'Show debug panel'}
+          title={debugOpen ? t('debug.closePanel') : t('debug.openPanel')}
+          label={debugOpen ? t('debug.closePanel') : t('debug.openPanel')}
           data-active={debugOpen}
           onClick={toggleDebugPane}
         >
@@ -308,9 +308,7 @@ export function ChatBrowserStageSurface({
         }
         userScriptsPanelOpen={userScriptsPanelOpen}
         onToggleUserScriptsPanel={() =>
-          setActiveBrowserPanel((previous) =>
-            previous === 'user-scripts' ? null : 'user-scripts'
-          )
+          setActiveBrowserPanel((previous) => (previous === 'user-scripts' ? null : 'user-scripts'))
         }
         trailingActions={browserHeaderTrailingActions}
       />
@@ -361,7 +359,7 @@ export function ChatBrowserStageSurface({
         className={chatWindowStyles.browserSideChatResizeHandle}
         role="separator"
         aria-orientation="vertical"
-        aria-label="Resize browser linked chat"
+        aria-label={t('browser.resizeLinkedChat')}
         onPointerDown={handleBrowserSideChatResizePointerDown}
       >
         <span className={chatWindowStyles.browserSideChatResizeHandleBar} />
@@ -402,16 +400,15 @@ export function ChatBrowserStageSurface({
     : browserCompositeSidePane
       ? chatWindowStyles.browserCompositeSidePaneSlot
       : showBrowserSidePaneOverride
-      ? sidePaneOverrideClassName
-      : browserSidePane
-        ? chatWindowStyles.browserResizableSidePane
-        : layout.sidePaneClassName
+        ? sidePaneOverrideClassName
+        : browserSidePane
+          ? chatWindowStyles.browserResizableSidePane
+          : layout.sidePaneClassName
   const sidePaneStyle = optionalWhenLazy(!debugPane, () =>
     optionalWhen(showBrowserSidePaneOverride, sidePaneOverrideStyle)
   )
   const resolvedSidePaneStyle =
-    !debugPane &&
-    (browserCompositeSidePane || (!showBrowserSidePaneOverride && browserSidePane))
+    !debugPane && (browserCompositeSidePane || (!showBrowserSidePaneOverride && browserSidePane))
       ? ({
           '--browser-side-chat-width': `${browserSideChatWidth}px`,
         } as CSSProperties)

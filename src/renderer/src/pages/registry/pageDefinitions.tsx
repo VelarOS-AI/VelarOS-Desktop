@@ -7,6 +7,7 @@ import {
   CodeIcon,
   GearSixIcon,
   ListChecksIcon,
+  UserCircleIcon,
 } from '@phosphor-icons/react'
 
 import { ChatConversationSkeleton } from '@components/chat/conversation/cards/ChatConversationSkeleton'
@@ -18,6 +19,7 @@ import { definePage, type PageDefinition } from './pageTypes'
 const LazyChatPage = lazy(() => import('../ChatPage'))
 const LazyWorkbenchPage = lazy(() => import('../WorkbenchPage'))
 const LazyAccountUsagePage = lazy(() => import('../AccountUsagePage'))
+const LazyProfilePage = lazy(() => import('../ProfilePage'))
 const LazyTokenUsagePage = lazy(() => import('../TokenUsagePage'))
 const LazyArchivePage = lazy(() => import('../ArchivePage'))
 const LazySettingsPage = lazy(() => import('../SettingsPage'))
@@ -82,6 +84,19 @@ export const PageDefinitionList = [
     ),
   }),
   definePage({
+    id: 'profile',
+    path: '/account/profile',
+    labelKey: 'account.profileTitle',
+    icon: UserCircleIcon,
+    order: 44,
+    showInSidebar: false,
+    render: () => (
+      <Suspense fallback={null}>
+        <LazyProfilePage />
+      </Suspense>
+    ),
+  }),
+  definePage({
     id: 'usage',
     path: '/account/usage',
     labelKey: 'account.usageTitle',
@@ -113,7 +128,7 @@ export const PageDefinitionList = [
     labelKey: 'common.settings',
     icon: GearSixIcon,
     order: 50,
-    showInSidebar: false,
+    showInSidebar: true,
     render: ({ settings }) => (
       <Suspense fallback={null}>
         <LazySettingsPage

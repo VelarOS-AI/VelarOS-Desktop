@@ -171,14 +171,17 @@ export function createWorkspaceRuntimePromptSegments(
         snapshot.agentSurfaceId === 'workbench-ai'
           ? [
               '文件放置：临时文件、导出稿、一次性脚本和测试产物放系统工作区；项目代码、配置和仓库资产放项目工作区。',
-              'workspace_roots 只读确认 Workbench 绑定的项目；不要用 workspace_add_root 改变当前 Workbench 项目。',
+              'workspace_roots 只读确认 Workbench 当前项目、已登记 roots 和 Workspace proxies。',
+              hasRuntimeTool(snapshot, 'dispatch_agent')
+                ? '另一项目：Workbench 项目列表会预先登记为非 active roots；用 dispatch_agent target.kind=project + workspace_id 跨项目工作。用户另外给出了项目目录时，可用 workspace_add_root 只登记，不改变 Workbench 当前项目。'
+                : '当前是 System 或 Browser 身份，不允许派发子 Agent；需要跨项目时先用 workbench_switch_workspace 切回 Project。',
             ].join('\n')
           : [
               '文件放置：临时文件、导出稿、一次性脚本和测试产物放系统工作区；项目代码、配置和仓库资产放项目工作区。',
               '工作空间分为项目工作区、浏览器工作区、系统工作区三套并列空间，三者互斥：当前工具空间只暴露所在空间的工具，其他空间工具不可见、也不能 tool_replace 换入；隐藏共享空间只承载会话载荷、日志和内部工具文件，不作为前端可选工作区呈现。',
               hasRuntimeTool(snapshot, 'dispatch_agent')
-                ? '系统工具默认在系统工作区运行；需要跨区使用其他空间的工具时，派遣子 Agent（dispatch_agent）到对应空间执行——系统不支持 agent 主动切换工作区。'
-                : '系统工具默认在系统工作区运行；其他空间的工具不可用——系统不支持 agent 主动切换工作区，需要跨空间的步骤在结果中说明，由主 Agent 处理。',
+                ? '子 Agent 只在 Project 身份中用于当前项目或跨项目工作；不派往 System/Browser。'
+                : '当前 System 或 Browser 身份不允许派发子 Agent；其他空间工具不可用，需要跨空间时由用户或 Workbench 切换到对应空间。',
               hasRuntimeTool(snapshot, 'dispatch_agent')
                 ? '另一个项目：先 workspace_roots 只读确认当前 roots/activeRoot；用户明确给出目标目录时用 workspace_add_root 登记（只登记、不激活、不切换），再派子 Agent 到该项目执行；跨项目改动按项目分开交给对应子 Agent，各自重新读取目标文件与状态再改，不复用其他项目的文件证据。'
                 : '另一个项目：先 workspace_roots 只读确认当前 roots/activeRoot；用户明确给出目标目录时用 workspace_add_root 登记（只登记、不激活、不切换）；不复用其他项目的文件证据。',

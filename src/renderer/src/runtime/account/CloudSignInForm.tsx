@@ -7,7 +7,6 @@ import { GoogleBrandIcon } from '@components/brand'
 import { useI18n } from '@/i18n'
 
 import { useCloudAccount } from './CloudAccountContext'
-import { openVelarOSAccountUrl } from './cloudAccountModel'
 
 import styles from '@/styles/components/shell/CloudSignInDialog.module.css'
 
@@ -21,7 +20,7 @@ export function CloudSignInForm({
   readonly onSubmittingChange?: (submitting: boolean) => void
 }): ReactElement {
   const { t } = useI18n()
-  const { signIn, signInWithGoogle } = useCloudAccount()
+  const { signIn, signInWithGoogle, openWebsitePage } = useCloudAccount()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [submitting, setSubmitting] = useState<Nullable<CloudSignInMethod>>(null)
@@ -84,6 +83,7 @@ export function CloudSignInForm({
         <Input
           type="email"
           autoComplete="email"
+          placeholder={t('account.signInEmailPlaceholder')}
           value={email}
           disabled={!!submitting}
           onChange={(event) => setEmail(event.target.value)}
@@ -94,6 +94,7 @@ export function CloudSignInForm({
         <Input
           type="password"
           autoComplete="current-password"
+          placeholder={t('account.signInPasswordPlaceholder')}
           value={password}
           disabled={!!submitting}
           onChange={(event) => setPassword(event.target.value)}
@@ -110,7 +111,7 @@ export function CloudSignInForm({
           variant="link"
           className={styles.registerLink}
           disabled={!!submitting}
-          onClick={() => openVelarOSAccountUrl('https://velaros.cn/register')}
+          onClick={() => void openWebsitePage('register')}
         >
           {t('account.registerLink')}
         </Button>

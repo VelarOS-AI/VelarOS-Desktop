@@ -29,7 +29,7 @@ interface UseSessionWorkspaceResult {
   isMutating: boolean
   error: Nullable<string>
   refresh: () => Promise<void>
-  addRoot: (path: string) => Promise<void>
+  addRoot: (path: string, options?: { activate?: boolean }) => Promise<void>
   pickProjectDirectory: () => Promise<Nullable<string>>
   pickAndAddRoot: () => Promise<Nullable<string>>
   setActiveRoot: (path: string) => Promise<void>
@@ -145,11 +145,13 @@ export function useSessionWorkspace(
   }, [sessionId])
 
   const addRoot = useCallback(
-    async (path: string): Promise<void> => {
+    async (path: string, options?: { activate?: boolean }): Promise<void> => {
       await mutateWorkspaceOverview(async (): Promise<void> => {
         const owningSessionId = sessionId
 
-        const nextOverview = Result.unwrap(await rendererIpc.workspace.addWorkspaceRoot(owningSessionId, path))
+        const nextOverview = Result.unwrap(
+          await rendererIpc.workspace.addWorkspaceRoot(owningSessionId, path, options)
+        )
 
         if (sessionIdRef.current !== owningSessionId) return
 

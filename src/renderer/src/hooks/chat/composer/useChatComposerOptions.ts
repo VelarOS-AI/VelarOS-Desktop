@@ -16,6 +16,7 @@ import {
   resolveEffectiveProviderModelSelection,
 } from '@utils/model/modelOptions.utils'
 import { useI18n } from '@/i18n'
+import { useCloudManagedModelConfig } from '@/runtime/account/CloudAccountContext'
 
 interface UseChatComposerOptionsInput {
   config: ChatConfig
@@ -80,6 +81,7 @@ export function useChatComposerOptions({
   workspaceSpace,
 }: UseChatComposerOptionsInput): UseChatComposerOptionsReturn {
   const { t } = useI18n()
+  const managedModel = useCloudManagedModelConfig()
   const { availableSkillOptions, enabledSkillIds } = useMemo(
     () => buildUserSelectableSkillOptions(skills, workspaceSpace),
     [skills, workspaceSpace]
@@ -91,9 +93,10 @@ export function useChatComposerOptions({
         providerRuntimeConfigs,
         selectedProvider,
         selectedModel,
+        managedModel,
         t,
       }),
-    [config, providerRuntimeConfigs, selectedModel, selectedProvider, t]
+    [config, managedModel, providerRuntimeConfigs, selectedModel, selectedProvider, t]
   )
   const effectiveSelection = useMemo(
     () =>

@@ -5,7 +5,6 @@ import { Select } from '@velaros/ui/primitives/forms/Select'
 import { Switch } from '@velaros/ui/primitives/forms/Switch'
 import { SettingsCard, SettingsRow, SettingsSection } from '@velaros/ui/product/layout/Settings'
 
-import { ThinkingTranslationSettingsRow } from '@components/business/model'
 import {
   DefaultEditorSelectRow,
   ProjectDiscoveryRootsPanel,
@@ -114,8 +113,6 @@ export function SystemSettingsSection(): ReactElement {
             />
           </SettingsRow>
 
-          <ThinkingTranslationSettingsRow {...settings.advancedRuntime.autoTranslateThinking} />
-
           <SettingsRow
             title={settings.advancedRuntime.systemNotificationsEnabled.label}
             description={settings.advancedRuntime.systemNotificationsEnabled.hint}
@@ -128,16 +125,18 @@ export function SystemSettingsSection(): ReactElement {
             />
           </SettingsRow>
 
-          <SettingsRow
-            title={settings.advancedRuntime.debugFeaturesEnabled.label}
-            description={settings.advancedRuntime.debugFeaturesEnabled.hint}
-          >
-            <Switch
-              size="sm"
-              checked={settings.advancedRuntime.debugFeaturesEnabled.value}
-              onCheckedChange={settings.advancedRuntime.debugFeaturesEnabled.onChange}
-            />
-          </SettingsRow>
+          {import.meta.env.DEV && (
+            <SettingsRow
+              title={settings.advancedRuntime.debugFeaturesEnabled.label}
+              description={settings.advancedRuntime.debugFeaturesEnabled.hint}
+            >
+              <Switch
+                size="sm"
+                checked={settings.advancedRuntime.debugFeaturesEnabled.value}
+                onCheckedChange={settings.advancedRuntime.debugFeaturesEnabled.onChange}
+              />
+            </SettingsRow>
+          )}
         </SettingsCard>
       </SettingsSection>
 

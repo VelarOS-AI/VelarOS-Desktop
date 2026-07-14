@@ -16,6 +16,7 @@ function isEnabledEnv(value: string | undefined): boolean {
 }
 
 export default defineConfig(({ mode }) => {
+  const isProduction = mode === 'production'
   const enableDevSourceMaps = isEnabledEnv(process.env.VELAROS_DEV_SOURCEMAP)
   const enableSourceMaps = mode !== 'production' && (mode !== 'development' || enableDevSourceMaps)
   const enableDevBindDataComponent =
@@ -43,12 +44,21 @@ export default defineConfig(({ mode }) => {
           ],
         },
         sourcemap: enableSourceMaps,
+        // 生产主进程同样压缩；这不是不可逆“加密”，但能减少体积并提高直接阅读成本。
+        minify: isProduction,
+        reportCompressedSize: !isProduction,
         // vendor 的 DevTools trace 引擎 bundle 里有懒加载 worker 的变量拼接 import，
         // 运行时不会触发，跳过 dynamic-import-vars 插件的转换检查。
         dynamicImportVarsOptions: {
           exclude: [resolve('packages/browser-runtime/vendor/**')],
         },
         rollupOptions: {
+          input: {
+            index: resolve('src/main/index.ts'),
+            'workbench-language-worker': resolve(
+              'src/main/workspace/workbench/LanguageServiceWorker.ts'
+            ),
+          },
           treeshake: mode === 'development' ? false : undefined,
           // @napi-rs/canvas is optional/native — keep it external
           external: (id: string) =>
@@ -60,12 +70,15 @@ export default defineConfig(({ mode }) => {
         },
       },
       resolve: {
+        // workspace 源目录仍保留历史同名 .js 生成物；源码构建必须优先命中当前 .ts/.tsx。
+        extensions: ['.ts', '.tsx', '.mts', '.js', '.mjs', '.json'],
         alias: {
           '@velaros/agent-runtime': resolve('packages/agent-runtime/src'),
           '@velaros/browser-tools': resolve('packages/browser-tools/src'),
           '@velaros/browser-runtime': resolve('packages/browser-runtime/src'),
           '@velaros/computer-runtime': resolve('packages/computer-runtime/src'),
           '@velaros/computer-tools': resolve('packages/computer-tools/src'),
+          '@velaros/core/types': resolve('packages/core/src/types/index.ts'),
           '@velaros/core': resolve('packages/core/src'),
           '@velaros/ipc': resolve('packages/ipc/src'),
           '@velaros/model-runtime': resolve('packages/model-runtime/src'),
@@ -83,9 +96,13 @@ export default defineConfig(({ mode }) => {
           exclude: ['@velaros/core', '@velaros/ipc'],
         },
         sourcemap: enableSourceMaps,
+        minify: isProduction,
+        reportCompressedSize: !isProduction,
       },
       resolve: {
+        extensions: ['.ts', '.tsx', '.mts', '.js', '.mjs', '.json'],
         alias: {
+          '@velaros/core/types': resolve('packages/core/src/types/index.ts'),
           '@velaros/core': resolve('packages/core/src'),
           '@velaros/ipc': resolve('packages/ipc/src'),
           '@shared': resolve('src/shared'),
@@ -93,6 +110,12 @@ export default defineConfig(({ mode }) => {
       },
     },
     renderer: {
+      build: {
+        // Renderer 任何模式都不输出 map；主进程/预加载仅允许显式 dev:sourcemap 调试。
+        sourcemap: false,
+        minify: isProduction,
+        reportCompressedSize: !isProduction,
+      },
       server: {
         headers: {
           'Content-Security-Policy': rendererDevCsp,
@@ -111,6 +134,7 @@ export default defineConfig(({ mode }) => {
         },
       },
       resolve: {
+        extensions: ['.ts', '.tsx', '.mts', '.js', '.mjs', '.json'],
         alias: createRendererResolveAliases(),
       },
       css: {

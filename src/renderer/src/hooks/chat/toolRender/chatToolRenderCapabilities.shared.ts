@@ -1,5 +1,8 @@
 import type { Result } from '@velaros/core/result'
-import type { SystemBackgroundTaskTerminateResult, SystemFileChangePreviewResult } from '@velaros/core/types'
+import type {
+  SystemBackgroundTaskTerminateResult,
+  SystemFileChangePreviewResult,
+} from '@velaros/core/types'
 
 export interface LocalAttachmentReadRequest {
   sessionId: string
@@ -26,8 +29,16 @@ export interface ChatToolRenderCapabilities {
   ) => Promise<Result<SystemFileChangePreviewResult>>
   openWorkspacePath?: (sessionId: string, path: string) => Promise<Result<unknown>>
   revealWorkspacePath?: (sessionId: string, path: string) => Promise<Result<unknown>>
-  restoreFileChange?: (sessionId: string, changeId: string) => Promise<Result<unknown>>
-  rollbackFileChange?: (sessionId: string, changeId: string) => Promise<Result<unknown>>
+  restoreFileChange?: (
+    sessionId: string,
+    changeId: string,
+    path?: string
+  ) => Promise<Result<unknown>>
+  rollbackFileChange?: (
+    sessionId: string,
+    changeId: string,
+    path?: string
+  ) => Promise<Result<unknown>>
   terminateBackgroundTask?: (
     sessionId: string,
     taskId: string,

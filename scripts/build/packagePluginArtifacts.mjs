@@ -4,7 +4,7 @@
 //   dist-plugins/<tool>-<platform>-<arch>-<version>.tar.gz + manifest.json（sha256/size/version）
 //
 // 产物供应用内插件市场运行时下载：
-//   - 生产：上传到 VelarOS Cloud 配置的插件产物上游；Desktop 只访问 Cloud 的鉴权下载接口
+//   - 生产：独立上传到私有 GitHub Release；Cloud 用只读凭据取得下载响应，Desktop 只访问 Cloud 鉴权接口
 //   - 本地验证：为 Cloud 的 VELAROS_PLUGIN_ARTIFACT_BASE 配置测试产物源，再由 Desktop 登录下载
 import { createHash } from 'node:crypto'
 import { createReadStream } from 'node:fs'
@@ -14,6 +14,8 @@ import { fileURLToPath } from 'node:url'
 
 import * as tar from 'tar'
 
+import { getResourcePluginCatalog } from './resourcePluginCatalog.mjs'
+
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const resourcesRoot = join(repoRoot, 'out', 'resources')
 const outputRoot = join(repoRoot, 'dist-plugins')
@@ -22,13 +24,11 @@ const requestedPluginIds = new Set(process.argv.slice(2).map((id) => id.trim()).
 
 // 插件 id → out/resources 下的一级目录（目录内为平台包，可能带 npm scope 层级）。
 // 多数插件 id === 目录名；computeruse 的目录名是 computer-use，单独映射。
-const Plugins = [
-  { id: 'codegraph', dir: 'codegraph' },
-  { id: 'markitdown', dir: 'markitdown' },
-  { id: 'cloakbrowser', dir: 'cloakbrowser' },
-  { id: 'computeruse', dir: 'computer-use' },
-  { id: 'whisper', dir: 'whisper' },
-]
+const Plugins = await getResourcePluginCatalog()
+const knownPluginIds = new Set(Plugins.map(({ id }) => id))
+for (const id of requestedPluginIds) {
+  if (!knownPluginIds.has(id)) throw new Error(`unknown resource plugin: ${id}`)
+}
 
 async function exists(path) {
   return stat(path).then(
@@ -67,7 +67,7 @@ async function sha256Of(filePath) {
   return hash.digest('hex')
 }
 
-async function packagePlugin(id, dir) {
+async function packagePlugin(id, dir, expectedVersion) {
   const toolRoot = join(resourcesRoot, dir)
   if (!(await exists(toolRoot))) {
     console.warn(`skip ${id}: ${toolRoot} not found (run the package*Resources script first)`)
@@ -81,14 +81,26 @@ async function packagePlugin(id, dir) {
   }
 
   const version = JSON.parse(await readFile(manifestPath, 'utf8')).version ?? '0.0.0'
+  if (version !== expectedVersion) {
+    throw new Error(`${id} 构建版本 ${version} 与发布版本 ${expectedVersion} 不一致`)
+  }
   const artifactFile = `${id}-${platformKey}-${version}.tar.gz`
   const artifactPath = join(outputRoot, artifactFile)
 
   // 归档内容 = <tool> 目录内的相对结构，安装端解压后整体 rename 成 <installRoot>/<tool>。
   // "./" 前缀避免 @scope 目录被 node-tar 当成 @archive 语法。
-  const entries = (await readdir(toolRoot)).map((entry) => `./${entry}`)
+  const entries = (await readdir(toolRoot)).sort().map((entry) => `./${entry}`)
   await rm(artifactPath, { force: true })
-  await tar.c({ gzip: true, cwd: toolRoot, file: artifactPath, portable: true }, entries)
+  await tar.c(
+    {
+      gzip: true,
+      cwd: toolRoot,
+      file: artifactPath,
+      portable: true,
+      mtime: new Date(0),
+    },
+    entries
+  )
 
   const [sha256, { size }] = await Promise.all([sha256Of(artifactPath), stat(artifactPath)])
   console.log(`packaged ${artifactFile} (${(size / 1024 / 1024).toFixed(1)} MB)`)
@@ -102,9 +114,9 @@ const existing = (await exists(manifestPath))
   ? JSON.parse(await readFile(manifestPath, 'utf8'))
   : { plugins: {} }
 
-for (const { id, dir } of Plugins) {
+for (const { id, dir, version } of Plugins) {
   if (requestedPluginIds.size > 0 && !requestedPluginIds.has(id)) continue
-  const artifact = await packagePlugin(id, dir)
+  const artifact = await packagePlugin(id, dir, version)
   if (!artifact) continue
 
   const entry = existing.plugins[id] ?? { version: artifact.version, platforms: {} }
