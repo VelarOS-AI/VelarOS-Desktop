@@ -21,8 +21,14 @@ import type {
 } from '@velaros/core/types'
 import { TimerScope } from '@velaros/core/utils/TimerScope'
 
-import type { HttpClient } from '../storage/core/HttpClient'
+import type { HttpClient, JsonRequestOptions } from '../storage/core/HttpClient'
 
+import { type CloudEndpointProvider, StaticCloudEndpointProvider } from './CloudEndpointResolver'
+import {
+  acceptOnlineAccountRuntime,
+  type CloudOfflineRuntimeCache,
+  resolveOfflineAccountSnapshot,
+} from './CloudOfflineRuntime'
 import type { CloudSessionAccess } from './CloudSessionAccess'
 import { cloudSessionAccess } from './CloudSessionAccess'
 
@@ -34,12 +40,9 @@ interface CloudAccountSessionStore {
   load(): Promise<Nullable<CloudPasswordSession>>
   save(session: CloudPasswordSession): Promise<void>
   clear(): Promise<void>
-}
-
-export interface CloudAccountRuntimeLeaseStore {
-  saveOnline(response: CloudAccountRuntimeResponse, session: CloudPasswordSession): Promise<void>
-  loadUsable(session: CloudPasswordSession): Promise<Nullable<CloudAccountSnapshot>>
-  clear(): Promise<void>
+  loadOfflineRuntime?(): Promise<Nullable<CloudOfflineRuntimeCache>>
+  saveOfflineRuntime?(runtime: CloudOfflineRuntimeCache): Promise<void>
+  consumeOfflineActiveSeconds?(seconds: number): Promise<void>
 }
 
 interface CloudAccountSessionLease {
@@ -61,7 +64,7 @@ const WebsitePagePaths: Readonly<Record<CloudWebsitePageTarget, string>> = {
 }
 
 export class CloudAccountService {
-  readonly #baseUrl: string
+  readonly #endpoints: CloudEndpointProvider
   readonly #websiteOrigin: string
   readonly #http: CloudAccountHttpClient
   readonly #tokens: CloudAccountSessionStore
@@ -69,7 +72,7 @@ export class CloudAccountService {
   readonly #fetch: typeof fetch
   readonly #onFeatureAccess: (features: Nullable<CloudSoftwareFeatureAccessSnapshot>) => void
   readonly #sessionAccess: CloudSessionAccess
-  readonly #runtimeLeases?: CloudAccountRuntimeLeaseStore
+  readonly #isActivelyUsed: () => boolean
   #session: Nullable<CloudPasswordSession> = null
   #sessionRevision = 0
   #sessionMutationTail: Promise<void> = Promise.resolve()
@@ -81,9 +84,10 @@ export class CloudAccountService {
     catalog: ModelPricingCatalog
     expiresAt: number
   }> = null
+  #lastActiveSampleAt = Date.now()
 
   constructor(
-    baseUrl: string,
+    endpoint: string | CloudEndpointProvider,
     websiteOrigin: string,
     http: CloudAccountHttpClient,
     tokens: CloudAccountSessionStore,
@@ -92,9 +96,9 @@ export class CloudAccountService {
     onFeatureAccess: (features: Nullable<CloudSoftwareFeatureAccessSnapshot>) => void = () =>
       undefined,
     sessionAccess: CloudSessionAccess = cloudSessionAccess,
-    runtimeLeases?: CloudAccountRuntimeLeaseStore
+    isActivelyUsed: () => boolean = () => true
   ) {
-    this.#baseUrl = baseUrl.trim().replace(/\/$/, '')
+    this.#endpoints = isString(endpoint) ? new StaticCloudEndpointProvider(endpoint) : endpoint
     this.#websiteOrigin = this.#normalizeWebsiteOrigin(websiteOrigin)
     this.#http = http
     this.#tokens = tokens
@@ -102,13 +106,13 @@ export class CloudAccountService {
     this.#fetch = fetchImpl
     this.#onFeatureAccess = onFeatureAccess
     this.#sessionAccess = sessionAccess
-    this.#runtimeLeases = runtimeLeases
+    this.#isActivelyUsed = isActivelyUsed
   }
 
   public async signIn(email: string, password: string): Promise<CloudAccountSnapshot> {
     this.#requireConfigured()
-    const session = await this.#http.postJson<CloudPasswordSession>(
-      `${this.#baseUrl}/v1/auth/password/session`,
+    const session = await this.#postJsonAcrossEndpoints<CloudPasswordSession>(
+      '/v1/auth/password/session',
       {
         body: { email, password },
         errorContext: 'VelarOS 登录',
@@ -125,10 +129,7 @@ export class CloudAccountService {
     this.#sessionAccess.setAuthenticated(false)
     this.#onFeatureAccess(null)
     this.#accountLinks = null
-    await Promise.all([
-      this.#mutateStoredSession(() => this.#tokens.clear()),
-      this.#runtimeLeases?.clear(),
-    ])
+    await this.#mutateStoredSession(() => this.#tokens.clear())
   }
 
   public signInWithGoogle(): Promise<CloudAccountSnapshot> {
@@ -141,28 +142,51 @@ export class CloudAccountService {
   }
 
   public async getSnapshot(): Promise<CloudAccountSnapshot> {
+    if (!this.#tokens.loadOfflineRuntime || !this.#tokens.saveOfflineRuntime)
+      return this.#authorizedJson<CloudAccountSnapshot>('/v1/account/usage', {
+        onSuccess: (snapshot) => this.#applySnapshot(snapshot),
+      })
+
+    await this.#recordActiveUse()
     try {
-      const response =
-        await this.#authorizedJson<CloudAccountRuntimeResponse>('/v1/account/runtime')
-      const session = this.#session
-      if (!session) throw new AppError('STALE_SESSION', 'Cloud 账户会话已被替换。')
-      await this.#runtimeLeases?.saveOnline(response, session)
-      this.#applySnapshot(response.snapshot)
-      return response.snapshot
-    } catch (error) {
-      const canUseOfflineLease =
-        error instanceof AppError && (error.code === 'NETWORK' || error.code === 'TIMEOUT')
-      const session = this.#session
-      const snapshot =
-        canUseOfflineLease && session ? await this.#runtimeLeases?.loadUsable(session) : null
-      if (snapshot) {
-        this.#applySnapshot(snapshot)
-        return snapshot
+      const online =
+        await this.#authorizedJsonWithEndpoint<CloudAccountRuntimeResponse>('/v1/account/runtime')
+      const previous = await this.#tokens.loadOfflineRuntime()
+      const cache = acceptOnlineAccountRuntime(
+        online.value,
+        online.baseUrl,
+        previous,
+        new Date(),
+        this.#endpoints.expectedDataSourceId(online.baseUrl),
+        this.#session?.sessionFamilyId
+      )
+      await this.#tokens.saveOfflineRuntime(cache)
+      const snapshot: CloudAccountSnapshot = {
+        ...online.value.snapshot,
+        runtime: { connection: 'online', endpoint: online.baseUrl },
       }
-      this.#sessionAccess.setAuthenticated(false)
-      this.#onFeatureAccess(null)
-      this.#accountLinks = null
-      throw error
+      this.#applySnapshot(snapshot)
+      return snapshot
+    } catch (error) {
+      if (!this.#isOfflineFallbackError(error)) {
+        if (error instanceof AppError && error.code === 'SECURITY') this.#suspendCloudAccess()
+        throw error
+      }
+      const cache = await this.#tokens.loadOfflineRuntime()
+      if (!cache) {
+        this.#suspendCloudAccess()
+        throw error
+      }
+      let snapshot: CloudAccountSnapshot
+      try {
+        snapshot = resolveOfflineAccountSnapshot(cache)
+      } catch (offlineError) {
+        this.#suspendCloudAccess()
+        this.#accountLinks = null
+        throw offlineError
+      }
+      this.#applySnapshot(snapshot)
+      return snapshot
     }
   }
 
@@ -176,11 +200,10 @@ export class CloudAccountService {
       return this.#modelPricingCache.catalog
 
     try {
-      const catalog = await this.#http.requestJson<ModelPricingCatalog>({
-        url: `${this.#baseUrl}/v1/model-pricing`,
-        method: 'GET',
-        errorContext: 'VelarOS 模型价格目录',
-      })
+      const { value: catalog } = await this.#requestJsonAcrossEndpoints<ModelPricingCatalog>(
+        '/v1/model-pricing',
+        { method: 'GET', errorContext: 'VelarOS 模型价格目录' }
+      )
       const serverExpiry = Date.parse(catalog.expiresAt)
       this.#modelPricingCache = {
         catalog,
@@ -232,7 +255,7 @@ export class CloudAccountService {
     for (const image of input.images) {
       form.append('images', new Blob([image.bytes], { type: image.mediaType }), image.name)
     }
-    const response = await fetch(`${this.#baseUrl}/v1/feedback`, {
+    const response = await fetch(`${this.#endpoints.currentBaseUrl()}/v1/feedback`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${lease.session.accessToken}` },
       body: form,
@@ -258,7 +281,8 @@ export class CloudAccountService {
 
   /** 只按 renderer IPC 传入的封闭枚举打开官网公共页面。 */
   public async openWebsitePage(target: CloudWebsitePageTarget): Promise<void> {
-    const url = new URL(WebsitePagePaths[target], `${this.#websiteOrigin}/`)
+    const websiteOrigin = this.#endpoints.currentWebsiteOrigin(this.#websiteOrigin)
+    const url = new URL(WebsitePagePaths[target], `${websiteOrigin}/`)
     await this.#openExternal(url.toString())
   }
 
@@ -276,12 +300,12 @@ export class CloudAccountService {
 
   public getPluginArtifactBaseUrl(): string {
     this.#requireConfigured()
-    return `${this.#baseUrl}/v1/plugins/`
+    return `${this.#endpoints.currentBaseUrl()}/v1/plugins/`
   }
 
   public getManagedModelBaseUrl(): string {
     this.#requireConfigured()
-    return `${this.#baseUrl}/v1/model`
+    return `${this.#endpoints.currentBaseUrl()}/v1/model`
   }
 
   public async fetchManagedModel(
@@ -289,17 +313,29 @@ export class CloudAccountService {
     init?: RequestInit
   ): Promise<Response> {
     const target = new URL(input instanceof Request ? input.url : input.toString())
-    const modelBase = new URL(`${this.getManagedModelBaseUrl()}/`)
-    if (target.origin !== modelBase.origin || !target.pathname.startsWith(modelBase.pathname)) {
+    const candidates = await this.#endpoints.candidates()
+    const trustedBase = candidates
+      .map((baseUrl) => new URL(`${baseUrl}/v1/model/`))
+      .find(
+        (baseUrl) =>
+          target.origin === baseUrl.origin && target.pathname.startsWith(baseUrl.pathname)
+      )
+    if (!trustedBase) {
       throw new AppError('SECURITY', 'Velar 模型请求地址不受信任。')
     }
+    const activeBase = new URL(`${this.getManagedModelBaseUrl()}/`)
+    const activeTarget = new URL(
+      `${target.pathname.slice(trustedBase.pathname.length)}${target.search}`,
+      activeBase
+    )
 
     const lease = await this.#requireSession()
     const headers = new Headers(input instanceof Request ? input.headers : undefined)
     new Headers(init?.headers).forEach((value, key) => headers.set(key, value))
     headers.set('Authorization', `Bearer ${lease.session.accessToken}`)
     if (!headers.has('Idempotency-Key')) headers.set('Idempotency-Key', crypto.randomUUID())
-    const response = await this.#fetch(input, { ...init, headers })
+    const requestInput = input instanceof Request ? new Request(activeTarget, input) : activeTarget
+    const response = await this.#fetch(requestInput, { ...init, headers })
     if (response.status === 401) await this.#signOutIfCurrent(lease)
     return response
   }
@@ -309,31 +345,48 @@ export class CloudAccountService {
     init?: RequestInit
   ): Promise<Response> {
     const target = new URL(input instanceof Request ? input.url : input.toString())
-    const pluginBase = new URL(this.getPluginArtifactBaseUrl())
-    if (target.origin !== pluginBase.origin || !target.pathname.startsWith(pluginBase.pathname)) {
+    const candidates = await this.#endpoints.candidates()
+    const trustedBase = candidates
+      .map((baseUrl) => new URL(`${baseUrl}/v1/plugins/`))
+      .find(
+        (baseUrl) =>
+          target.origin === baseUrl.origin && target.pathname.startsWith(baseUrl.pathname)
+      )
+    if (!trustedBase) {
       throw new AppError('SECURITY', '插件下载地址不受信任。')
     }
+    const activeBase = new URL(this.getPluginArtifactBaseUrl())
+    const activeTarget = new URL(
+      `${target.pathname.slice(trustedBase.pathname.length)}${target.search}`,
+      activeBase
+    )
 
     const lease = await this.#requireSession()
     const headers = new Headers(init?.headers)
     headers.set('Authorization', `Bearer ${lease.session.accessToken}`)
-    const response = await this.#fetch(target, { ...init, headers })
+    const response = await this.#fetch(activeTarget, { ...init, headers })
     if (response.status === 401) await this.#signOutIfCurrent(lease)
     return response
   }
 
   async #authorizedJson<T>(path: string, options: AuthorizedJsonOptions<T> = {}): Promise<T> {
+    return (await this.#authorizedJsonWithEndpoint(path, options)).value
+  }
+
+  async #authorizedJsonWithEndpoint<T>(
+    path: string,
+    options: AuthorizedJsonOptions<T> = {}
+  ): Promise<{ readonly value: T; readonly baseUrl: string }> {
     const lease = await this.#requireSession()
     try {
-      const result = await this.#http.requestJson<T>({
-        url: `${this.#baseUrl}${path}`,
+      const result = await this.#requestJsonAcrossEndpoints<T>(path, {
         method: options.method ?? 'GET',
         headers: { Authorization: `Bearer ${lease.session.accessToken}` },
         body: options.body,
         errorContext: 'VelarOS 账户服务',
       })
       this.#assertCurrentSessionLease(lease)
-      options.onSuccess?.(result)
+      options.onSuccess?.(result.value)
       return result
     } catch (error) {
       if (error instanceof AppError && error.code === 'AUTH') {
@@ -347,8 +400,8 @@ export class CloudAccountService {
 
   async #performGoogleSignIn(): Promise<CloudAccountSnapshot> {
     this.#requireConfigured()
-    const started = await this.#http.postJson<CloudGoogleDesktopStart>(
-      `${this.#baseUrl}/v1/auth/google/desktop/start`,
+    const started = await this.#postJsonAcrossEndpoints<CloudGoogleDesktopStart>(
+      '/v1/auth/google/desktop/start',
       { errorContext: 'Google 登录' }
     )
     this.#requireTrustedGoogleUrl(started.authorizationUrl)
@@ -361,8 +414,8 @@ export class CloudAccountService {
     let retryAfterMs = Math.max(500, started.pollAfterMs)
     while (Date.now() < deadline) {
       await TimerScope.sleep(retryAfterMs, { label: 'CloudAccountService.googleSignInPoll' })
-      const result = await this.#http.postJson<CloudGoogleDesktopSession>(
-        `${this.#baseUrl}/v1/auth/google/desktop/session`,
+      const result = await this.#postJsonAcrossEndpoints<CloudGoogleDesktopSession>(
+        '/v1/auth/google/desktop/session',
         {
           body: {
             attemptId: started.attemptId,
@@ -422,7 +475,8 @@ export class CloudAccountService {
     } catch (error) {
       throw new AppError('SECURITY', 'VelarOS 账户链接无效。', error)
     }
-    if (url.username || url.password || url.origin !== this.#websiteOrigin) {
+    const websiteOrigin = this.#endpoints.currentWebsiteOrigin(this.#websiteOrigin)
+    if (url.username || url.password || url.origin !== websiteOrigin) {
       throw new AppError('SECURITY', 'VelarOS 账户链接不受信任。')
     }
     return url
@@ -470,8 +524,8 @@ export class CloudAccountService {
   async #performRefresh(refreshToken: string, revision: number): Promise<CloudPasswordSession> {
     let session: CloudPasswordSession
     try {
-      session = await this.#http.postJson<CloudPasswordSession>(
-        `${this.#baseUrl}/v1/auth/session/refresh`,
+      session = await this.#postJsonAcrossEndpoints<CloudPasswordSession>(
+        '/v1/auth/session/refresh',
         {
           body: { refreshToken },
           errorContext: 'VelarOS 登录续期',
@@ -494,9 +548,17 @@ export class CloudAccountService {
   async #storeNewSession(session: CloudPasswordSession): Promise<void> {
     // 新登录可能替换当前账号；先锁住旧能力，使旧 Hook/agent lease 永远不能被新会话复活。
     this.#sessionAccess.setAuthenticated(false)
-    await this.#runtimeLeases?.clear()
     const revision = ++this.#sessionRevision
-    await this.#storeSession(session, revision)
+    await this.#mutateStoredSession(async () => {
+      this.#assertCurrentSessionRevision(revision)
+      // 登录身份变更时同时清除旧离线授权，防止同机切换账号后复用旧快照。
+      await this.#tokens.clear()
+      this.#assertCurrentSessionRevision(revision)
+      await this.#tokens.save(session)
+      this.#assertCurrentSessionRevision(revision)
+      this.#storedSessionLoadAllowed = true
+      this.#session = session
+    })
   }
 
   async #storeSession(session: CloudPasswordSession, revision: number): Promise<void> {
@@ -551,8 +613,67 @@ export class CloudAccountService {
   }
 
   #requireConfigured(): void {
-    if (!this.#baseUrl) {
+    if (!this.#endpoints.currentBaseUrl()) {
       throw new AppError('UNAVAILABLE', 'VelarOS Cloud 地址尚未配置。')
     }
+  }
+
+  async #postJsonAcrossEndpoints<T>(
+    path: string,
+    options: Omit<JsonRequestOptions, 'method' | 'url'> = {}
+  ): Promise<T> {
+    return (
+      await this.#runAcrossEndpoints((baseUrl) =>
+        this.#http.postJson<T>(`${baseUrl}${path}`, options)
+      )
+    ).value
+  }
+
+  async #requestJsonAcrossEndpoints<T>(
+    path: string,
+    options: Omit<JsonRequestOptions, 'url'>
+  ): Promise<{ readonly value: T; readonly baseUrl: string }> {
+    return this.#runAcrossEndpoints((baseUrl) =>
+      this.#http.requestJson<T>({ ...options, url: `${baseUrl}${path}` })
+    )
+  }
+
+  async #runAcrossEndpoints<T>(
+    operation: (baseUrl: string) => Promise<T>
+  ): Promise<{ readonly value: T; readonly baseUrl: string }> {
+    const candidates = await this.#endpoints.candidates()
+    let lastError: unknown
+    for (const baseUrl of candidates) {
+      try {
+        const value = await operation(baseUrl)
+        this.#endpoints.markHealthy(baseUrl)
+        return { value, baseUrl }
+      } catch (error) {
+        lastError = error
+        if (!this.#isOfflineFallbackError(error)) throw error
+      }
+    }
+    throw lastError ?? new AppError('NETWORK', 'VelarOS Cloud 暂时不可用。')
+  }
+
+  #isOfflineFallbackError(error: unknown): boolean {
+    return (
+      error instanceof AppError &&
+      (error.code === 'NETWORK' || error.code === 'TIMEOUT' || error.code === 'UNAVAILABLE')
+    )
+  }
+
+  #suspendCloudAccess(): void {
+    this.#sessionAccess.setAuthenticated(false)
+    this.#onFeatureAccess(null)
+    this.#accountLinks = null
+  }
+
+  async #recordActiveUse(): Promise<void> {
+    const now = Date.now()
+    const elapsedSeconds = Math.min(90, Math.max(0, (now - this.#lastActiveSampleAt) / 1_000))
+    this.#lastActiveSampleAt = now
+    if (!this.#isActivelyUsed() || !this.#tokens.consumeOfflineActiveSeconds) return
+    await this.#tokens.consumeOfflineActiveSeconds(elapsedSeconds)
   }
 }

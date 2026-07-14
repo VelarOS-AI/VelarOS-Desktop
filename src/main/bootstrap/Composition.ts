@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-import { BrowserWindow, Notification, shell } from 'electron'
+import { app, BrowserWindow, Notification, powerMonitor, shell } from 'electron'
 
 import { AgentPermissionPolicy, ChatMessageHelper } from '@velaros/agent-runtime'
 import { appResourceRuntime } from '@velaros/core'
@@ -17,6 +17,8 @@ import { IpcChannel } from '@velaros/ipc'
 import { velarCloudModelRuntime } from '@velaros/model-runtime'
 
 import { CloudAccountService } from '../account/CloudAccountService'
+import { CloudEndpointResolver, type CloudMarket } from '../account/CloudEndpointResolver'
+import { cloudSessionAccess } from '../account/CloudSessionAccess'
 import { installContextAttentionReplayPersistence } from '../agent/context/ContextAttentionReplayWiring'
 import { customAgentFileStore } from '../agent/custom-agents/CustomAgentFileStore'
 import { CustomAgentMarketClient } from '../agent/custom-agents/CustomAgentMarketClient'
@@ -35,7 +37,7 @@ import { codeIntelligenceService } from '../codeIntelligence/Runtime'
 import { ConfigService } from '../config/Service'
 import { ConfigStore } from '../config/Store'
 import type { VelarOSDeploymentConfiguration } from '../EnvSchema'
-import { readVelarOSDeploymentConfiguration } from '../EnvSchema'
+import { env, readVelarOSDeploymentConfiguration } from '../EnvSchema'
 import { createExecutionRuntime } from '../execution/Runtime'
 import { velarHookBridgeReady } from '../hooks/VelarHookBridgeReady'
 import { VelarHookCommandGateway } from '../hooks/VelarHookCommandGateway'
@@ -56,8 +58,8 @@ import { scheduledTaskChatStream } from '../scheduler/ScheduledTaskChatStream'
 import { ScheduledTaskModelLedgerSummarizer } from '../scheduler/ScheduledTaskLedgerSummarizer'
 import { ScheduledTaskRepository } from '../scheduler/ScheduledTaskRepository'
 import { ScheduledTaskService } from '../scheduler/ScheduledTaskService'
-import { CloudAccountOfflineLeaseStore } from '../storage/account/CloudAccountOfflineLeaseStore'
 import { CloudAccountTokenStore } from '../storage/account/CloudAccountTokenStore'
+import { DesktopRoutingManifestStore } from '../storage/account/DesktopRoutingManifestStore'
 import { ActiveContextStore } from '../storage/chat/ActiveContextStore'
 import { ChatPayloadStore } from '../storage/chat/PayloadStore'
 import { ChatStateStore } from '../storage/chat/StateStore'
@@ -86,6 +88,13 @@ import type {
   SystemRuntime,
   WorkspaceRuntime,
 } from './RuntimeTypes'
+
+function resolveCloudMarket(): CloudMarket {
+  if (env.VELAROS_MARKET !== 'auto') return env.VELAROS_MARKET
+  const locale = app.getLocale().toLowerCase()
+  const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone
+  return locale === 'zh-cn' || timeZone === 'Asia/Shanghai' ? 'cn' : 'global'
+}
 
 /**
  * 主进程依赖组装器。
@@ -125,23 +134,46 @@ class MainComposition {
     appResourceRuntime.registerExtraResourceRoots([storagePathService.getPluginResourcesDir()])
     appResourceRuntime.setDisabledPlugins(configService.getDisabledAppResourcePlugins())
     appResourceRuntime.setPluginEntitlementAllowed(false)
+    const cloudMarket = resolveCloudMarket()
+    const cloudRoutingManifestUrls =
+      cloudMarket === 'cn'
+        ? [
+            'https://8.152.209.233/velaros-desktop-routing.cn.json',
+            'https://global.velaros.cn/velaros-desktop-routing.cn.json',
+          ]
+        : [
+            'https://global.velaros.cn/velaros-desktop-routing.global.json',
+            'https://8.152.209.233/velaros-desktop-routing.global.json',
+          ]
+    const cloudEndpointResolver = new CloudEndpointResolver({
+      market: cloudMarket,
+      embeddedBaseUrl: deploymentConfiguration.cloudBaseUrl,
+      // 显式环境变量只用于本地/预发覆盖；生产默认走签名路由清单。
+      overrideBaseUrl: process.env.VELAROS_CLOUD_URL,
+      manifestUrls: cloudRoutingManifestUrls,
+      routingPublicKeySpki: 'MCowBQYDK2VwAyEAvv9nJ//GTP8YW+E5A35KZ9RMN1fJigmja7wcCc3gUks=',
+      minimumRevision: 2,
+      manifestStore: new DesktopRoutingManifestStore(cloudMarket),
+    })
+    const cloudAccountStore = new CloudAccountTokenStore()
     const cloudAccountService = new CloudAccountService(
-      deploymentConfiguration.cloudBaseUrl,
+      cloudEndpointResolver,
       deploymentConfiguration.websiteOrigin,
       httpClient,
-      new CloudAccountTokenStore(),
+      cloudAccountStore,
       (url) => shell.openExternal(url),
       fetch,
       (features) => appResourceRuntime.setPluginEntitlementAllowed(!!features?.pluginMarketplace),
-      undefined,
-      new CloudAccountOfflineLeaseStore(deploymentConfiguration.dataSourceId)
+      cloudSessionAccess,
+      () =>
+        BrowserWindow.getAllWindows().some(
+          (window) => !window.isDestroyed() && window.isFocused()
+        ) && powerMonitor.getSystemIdleTime() < 5 * 60
     )
-    if (deploymentConfiguration.cloudBaseUrl.trim()) {
-      velarCloudModelRuntime.register({
-        baseURL: cloudAccountService.getManagedModelBaseUrl(),
-        fetch: (input, init) => cloudAccountService.fetchManagedModel(input, init),
-      })
-    }
+    velarCloudModelRuntime.register({
+      baseURL: cloudAccountService.getManagedModelBaseUrl(),
+      fetch: (input, init) => cloudAccountService.fetchManagedModel(input, init),
+    })
     const appResourcePluginInstaller = new AppResourcePluginInstaller({
       artifactBase: () => cloudAccountService.getPluginArtifactBaseUrl(),
       fetchImpl: (input, init) => cloudAccountService.fetchPluginResource(input, init),
@@ -367,8 +399,7 @@ class MainComposition {
       knowledgeService: new KnowledgeService(knowledgeRuntime.knowledgeDomainService),
       memoryService: new MemoryService(memoryRuntime.memoryDomainService, {
         isAutoMemoryEnabled: () => configService.systemConfig.memory.enabled,
-        isBackgroundGrowthEnabled: () =>
-          configService.systemConfig.memory.backgroundGrowthEnabled,
+        isBackgroundGrowthEnabled: () => configService.systemConfig.memory.backgroundGrowthEnabled,
         allowBatteryGrowth: () => configService.systemConfig.memory.allowBatteryGrowth,
       }),
       modelService: new ModelService({ websiteOrigin: deploymentConfiguration.websiteOrigin }),
@@ -571,10 +602,9 @@ function createVelarHookCommandGateway(
       const timestamp = Date.now()
       // 先完成可能跨异步边界的窗口解析，再把引导送入内核；这样送入内核到 renderer
       // 可见广播之间没有 await，注销无法把一条半完成的旧 Hook 引导留在内部队列。
-      const { window: guidanceWindow } = await resolveAndFocusHookWindow(
-        sessionId,
-        { assertCurrent: () => authorization.assertCurrent() }
-      )
+      const { window: guidanceWindow } = await resolveAndFocusHookWindow(sessionId, {
+        assertCurrent: () => authorization.assertCurrent(),
+      })
       authorization.assertCurrent()
       await chatService.handleProvideGuidance(
         {
@@ -819,7 +849,11 @@ function createVelarHookCommandGateway(
       const catalog = appResourcePluginService.listCatalog()
       for (const window of BrowserWindow.getAllWindows()) {
         if (window.isDestroyed() || window.webContents.isDestroyed()) continue
-        typedIpc.renderer.send(window.webContents, IpcChannel.System_AppResourcePluginsChanged, catalog)
+        typedIpc.renderer.send(
+          window.webContents,
+          IpcChannel.System_AppResourcePluginsChanged,
+          catalog
+        )
       }
       return { pluginId, enabled: command.enabled === true, catalog }
     },
@@ -853,8 +887,7 @@ function getVelarHookTargetWindow(projectRoot?: string): Nullable<BrowserWindow>
   if (!normalizedProjectRoot)
     return toNullable(
       windows.find(
-        (window) =>
-          !isStandaloneWorkbenchWindow(window) && !isBrowserPreviewWindow(window)
+        (window) => !isStandaloneWorkbenchWindow(window) && !isBrowserPreviewWindow(window)
       ) ?? windows[0]
     )
 

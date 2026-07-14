@@ -1,7 +1,5 @@
 import { type ReactElement, type ReactNode } from 'react'
 
-import { Button } from '@velaros/ui/primitives/buttons/Button'
-
 import { VelarSailMark } from '@components/brand'
 import { useI18n } from '@/i18n'
 import { StartupIntro } from '@/runtime/StartupIntro'
@@ -17,9 +15,9 @@ export function CloudAuthenticationGate({
   readonly children: ReactNode
 }): ReactElement {
   const { t } = useI18n()
-  const { state, refresh } = useCloudAccount()
+  const { state } = useCloudAccount()
 
-  if (state.status === 'ready') return <>{children}</>
+  if (state.status === 'ready' || state.status === 'local-only') return <>{children}</>
   if (state.status === 'loading')
     return (
       <div className="appStartupRoot">
@@ -27,7 +25,6 @@ export function CloudAuthenticationGate({
       </div>
     )
 
-  const unavailable = state.status === 'error'
   return (
     <main className={styles.root} aria-label={t('account.signInTitle')}>
       <section className={styles.card}>
@@ -36,15 +33,9 @@ export function CloudAuthenticationGate({
           <span>VelarOS</span>
         </div>
         <div className={styles.heading}>
-          <p>{t(unavailable ? 'account.unavailableDescription' : 'account.signInDescription')}</p>
+          <p>{t('account.signInDescription')}</p>
         </div>
-        {unavailable ? (
-          <div className={styles.unavailable} role="alert">
-            <Button onClick={() => void refresh()}>{t('account.refresh')}</Button>
-          </div>
-        ) : (
-          <CloudSignInForm />
-        )}
+        <CloudSignInForm />
       </section>
     </main>
   )

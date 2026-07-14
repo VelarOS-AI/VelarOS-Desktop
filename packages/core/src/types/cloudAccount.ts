@@ -59,6 +59,16 @@ export interface CloudAccountSnapshot {
   }
   managedModel?: CloudManagedModelConfig
   updatedAt: string
+  /** 仅供 Desktop 展示的连接状态；Cloud 响应本身不包含该字段。 */
+  runtime?: CloudAccountRuntimeStatus
+}
+
+export interface CloudAccountRuntimeStatus {
+  connection: 'online' | 'offline-grace'
+  endpoint?: string
+  leaseExpiresAt?: string
+  offlineActiveSecondsRemaining?: number
+  revalidationRecommended?: boolean
 }
 
 export interface CloudOfflineAccountLeasePayload {

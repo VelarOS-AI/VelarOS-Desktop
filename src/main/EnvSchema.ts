@@ -15,9 +15,10 @@ import { AppError } from '@velaros/core/error'
 
 const NodeEnvChoices = ['development', 'production', 'test'] as const
 type NodeEnvValue = (typeof NodeEnvChoices)[number]
-const VelarOSMarketChoices = ['auto', 'cn', 'global'] as const
-type VelarOSMarket = (typeof VelarOSMarketChoices)[number]
+const CloudMarketChoices = ['auto', 'cn', 'global'] as const
+type CloudMarketValue = (typeof CloudMarketChoices)[number]
 const DefaultVelarWebsiteUrl = 'https://velaros.cn'
+const DefaultVelarCloudUrl = 'https://8.152.209.233/api'
 
 export interface VelarOSDeploymentConfiguration {
   /** 当前国内版或国际版面向浏览器的官网 origin。 */
@@ -28,7 +29,7 @@ export interface VelarOSDeploymentConfiguration {
   readonly supportEmail: string
   /** 签名路由清单中的账户事实源；静态环境覆盖时为空。 */
   readonly dataSourceId?: string
-  readonly routingMarket?: Exclude<VelarOSMarket, 'auto'>
+  readonly routingMarket?: Exclude<CloudMarketValue, 'auto'>
 }
 
 /**
@@ -47,7 +48,10 @@ export function validateMainProcessEnv(): void {
     VELAROS_WEBSITE_URL: str({ default: DefaultVelarWebsiteUrl }),
     VELAROS_CLOUD_URL: str({ default: '' }),
     VELAROS_SUPPORT_EMAIL: str({ default: '' }),
-    VELAROS_MARKET: str({ choices: VelarOSMarketChoices, default: 'auto' }),
+    VELAROS_MARKET: str({ choices: CloudMarketChoices, default: 'auto' }),
+    // 兼容旧开发环境；新配置统一使用 VELAROS_MARKET。
+    VELAROS_CLOUD_MARKET: str({ choices: CloudMarketChoices, default: 'auto' }),
+    VELAROS_STORAGE_MIGRATION_PUBLIC_KEYS_JSON: str({ default: '' }),
     // Token 估算引擎；详见 packages/core/src/utils/tokenizer.ts。
     // 实际读取在 @velaros/core 内 `process.env` 直读，这里仅做启动期类型/选项校验。
     VELAROS_TOKENIZER_ENGINE: str({ choices: ['heuristic', 'tiktoken'], default: 'heuristic' }),
@@ -105,14 +109,14 @@ function deriveSupportEmail(websiteOrigin: string): string {
 
 /**
  * 一次读取完整部署快照，防止国内版与国际版混用不同 origin。
- * `VELAROS_CLOUD_URL` 可留空，默认跟随官网的 `/api` 路径。
+ * `VELAROS_CLOUD_URL` 可留空；当前候选版默认使用内置 Cloud 入口，后续由签名路由清单接管。
  */
 export function readVelarOSDeploymentConfiguration(): VelarOSDeploymentConfiguration {
   const websiteOrigin = normalizeWebsiteOrigin(
     readStringEnv(process.env.VELAROS_WEBSITE_URL).trim() || DefaultVelarWebsiteUrl
   )
   const cloudBaseUrl = normalizeCloudBaseUrl(
-    readStringEnv(process.env.VELAROS_CLOUD_URL).trim() || `${websiteOrigin}/api`
+    readStringEnv(process.env.VELAROS_CLOUD_URL).trim() || DefaultVelarCloudUrl
   )
   const supportEmail = normalizeSupportEmail(
     readStringEnv(process.env.VELAROS_SUPPORT_EMAIL).trim() || deriveSupportEmail(websiteOrigin)
@@ -156,9 +160,18 @@ export const env = {
   get VELAROS_SUPPORT_EMAIL(): string {
     return readVelarOSDeploymentConfiguration().supportEmail
   },
-  get VELAROS_MARKET(): VelarOSMarket {
-    const value = process.env.VELAROS_MARKET
-    return value === 'cn' || value === 'global' ? value : 'auto'
+  get VELAROS_MARKET(): CloudMarketValue {
+    const raw = process.env.VELAROS_MARKET ?? process.env.VELAROS_CLOUD_MARKET
+    if (raw === 'cn' || raw === 'global') return raw
+    return 'auto'
+  },
+  get VELAROS_CLOUD_MARKET(): CloudMarketValue {
+    const raw = process.env.VELAROS_MARKET ?? process.env.VELAROS_CLOUD_MARKET
+    if (raw === 'cn' || raw === 'global') return raw
+    return 'auto'
+  },
+  get VELAROS_STORAGE_MIGRATION_PUBLIC_KEYS_JSON(): string {
+    return readStringEnv(process.env.VELAROS_STORAGE_MIGRATION_PUBLIC_KEYS_JSON)
   },
 } as const
 

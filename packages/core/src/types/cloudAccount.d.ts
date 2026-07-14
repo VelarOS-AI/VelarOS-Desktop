@@ -1,4 +1,6 @@
 import type { UserActionCard } from './tool';
+export type CloudWebsitePageTarget = 'register' | 'pricing';
+export type CloudAccountPageTarget = 'manageSubscription' | 'topUpApiBalance';
 export interface CloudAccountIdentitySnapshot {
     id: string;
     displayName: string;
@@ -43,6 +45,42 @@ export interface CloudAccountSnapshot {
     };
     managedModel?: CloudManagedModelConfig;
     updatedAt: string;
+    /** 仅供 Desktop 展示的连接状态；Cloud 响应本身不包含该字段。 */
+    runtime?: CloudAccountRuntimeStatus;
+}
+export interface CloudAccountRuntimeStatus {
+    connection: 'online' | 'offline-grace';
+    endpoint?: string;
+    leaseExpiresAt?: string;
+    offlineActiveSecondsRemaining?: number;
+    revalidationRecommended?: boolean;
+}
+export interface CloudOfflineAccountLeasePayload {
+    schemaVersion: 1;
+    leaseId: string;
+    authorityId: 'velaros-account-v1';
+    dataSourceId: string;
+    deploymentId: string;
+    accountId: string;
+    sessionFamilyId: string;
+    accountSnapshotDigest: string;
+    issuedAt: string;
+    revalidateAfterActiveSeconds: number;
+    maxOfflineActiveSeconds: number;
+    hardExpiresAt: string;
+}
+export interface CloudSignedOfflineAccountLease {
+    payload: CloudOfflineAccountLeasePayload;
+    attestation: {
+        algorithm: 'ed25519';
+        keyId: string;
+        publicKeySpki: string;
+        signature: string;
+    };
+}
+export interface CloudAccountRuntimeResponse {
+    snapshot: CloudAccountSnapshot;
+    offlineLease: CloudSignedOfflineAccountLease;
 }
 export interface CloudManagedModelConfig {
     enabled: boolean;
@@ -52,10 +90,28 @@ export interface CloudManagedModelConfig {
     protocol: 'openai-chat-completions';
     endpointPath: '/v1/model';
     defaultModel: 'velar/auto';
-    models: Array<{
+    routePolicy: CloudManagedModelRoutePolicy;
+    models: ReadonlyArray<{
         id: string;
         label: string;
         task: 'auto' | 'chat' | 'coding' | 'browser' | 'vision' | 'background' | 'fast' | 'embedding';
+    }>;
+}
+export type CloudManagedModelTier = 'free' | 'lite' | 'balance' | 'pro' | 'extra';
+export interface CloudManagedModelRoutePolicy {
+    selectedTier: CloudManagedModelTier;
+    tiers: ReadonlyArray<{
+        tier: CloudManagedModelTier;
+        displayName: string;
+        status: 'available' | 'disabled' | 'not-configured';
+        billing: 'monthly-request-quota' | 'velar-credits';
+        quota?: {
+            periodKey: string;
+            used: number;
+            limit: number;
+            remaining: number;
+            resetsAt: string;
+        };
     }>;
 }
 export interface CloudAccountBenefitsSnapshot {
@@ -84,6 +140,8 @@ export interface CloudPasswordSession {
         displayName: string;
         email: string;
     };
+    /** 当前 Cloud 会话会返回该字段；旧版加密会话需刷新后才会补齐。 */
+    sessionFamilyId?: string;
     accessToken: string;
     accessExpiresAt: string;
     refreshToken: string;
