@@ -12,6 +12,9 @@
 3. 在 GitHub 仓库设置中创建 `release-candidates` Environment。当前私有 GitHub Free 方案只把它作为部署记录和发布 secret 的隔离边界，不依赖 required reviewer；真实上传由 `confirm_upload` 和 Cloud 后台启用两层门禁控制。
 4. 在 `release-candidates` Environment 的 Actions secrets 中配置：
    - `VELAROS_RELEASE_REPO_TOKEN`：只授权目标私有仓库 `Contents: Read and write` 的 fine-grained token。源码仓库的默认 `GITHUB_TOKEN` 不能跨仓库写 Release。
+   - `CSC_LINK`：Developer ID Application 证书的 `.p12` base64 内容；只注入 macOS 构建。
+   - `CSC_KEY_PASSWORD`：上述 `.p12` 的导出密码。
+   - `APPLE_ID`、`APPLE_APP_SPECIFIC_PASSWORD`、`APPLE_TEAM_ID`：Apple 公证账号、App 专用密码和团队 ID。三项必须同时配置。
    - `VELAROS_RELEASE_INGEST_TOKEN`：可选，且必须与 catalog URL 同时配置。脚本只向 HTTPS 地址发送它，`localhost` 开发环境除外。
    - `VELAROS_RELEASE_ATTESTATION_PRIVATE_KEY`：可选的 Ed25519 PKCS8 DER base64；只在产生可信状态的 catalog 时配置。
 5. Cloud 运行环境使用另一枚只读凭据读取私有 Release 资产。上传凭据和下载凭据必须分开。

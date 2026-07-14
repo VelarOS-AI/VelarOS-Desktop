@@ -56,10 +56,45 @@ test('build-only dry-run preflight does not require target repo variable or writ
   )
 })
 
-test('publish preflight reads the write token from the release environment', async () => {
+test('publish preflight requires upload, signing, and notarization secrets', async () => {
   const calls = []
   const execute = async (executable, args) => {
     calls.push([executable, ...args])
+    const key = [executable, ...args].join(' ')
+    if (key.includes('status --porcelain')) return ''
+    if (key.includes('symbolic-ref')) return 'main'
+    if (key.includes('rev-parse')) return 'a'.repeat(40)
+    if (key.includes('repo view --json nameWithOwner')) return 'Error-Zhang/VelarOS-Desktop'
+    if (key.includes('variable get VELAROS_RELEASE_REPOSITORY'))
+      return 'Error-Zhang/VelarOS-Releases'
+    if (key.includes('repo view Error-Zhang/VelarOS-Releases')) return 'PRIVATE'
+    if (key.includes('secret list'))
+      return JSON.stringify(
+        [
+          'VELAROS_RELEASE_REPO_TOKEN',
+          'CSC_LINK',
+          'CSC_KEY_PASSWORD',
+          'APPLE_ID',
+          'APPLE_APP_SPECIFIC_PASSWORD',
+          'APPLE_TEAM_ID',
+        ].map((name) => ({ name }))
+      )
+    return ''
+  }
+
+  await preflight({ execute })
+
+  assert.ok(
+    calls.some(
+      (call) =>
+        call.join(' ') ===
+        'gh secret list --env release-candidates --repo Error-Zhang/VelarOS-Desktop --json name'
+    )
+  )
+})
+
+test('publish preflight reports missing signing credentials before dispatch', async () => {
+  const execute = async (executable, args) => {
     const key = [executable, ...args].join(' ')
     if (key.includes('status --porcelain')) return ''
     if (key.includes('symbolic-ref')) return 'main'
@@ -72,13 +107,8 @@ test('publish preflight reads the write token from the release environment', asy
     return ''
   }
 
-  await preflight({ execute })
-
-  assert.ok(
-    calls.some(
-      (call) =>
-        call.join(' ') ===
-        'gh secret list --env release-candidates --repo Error-Zhang/VelarOS-Desktop --json name'
-    )
+  await assert.rejects(
+    preflight({ execute }),
+    /CSC_LINK, CSC_KEY_PASSWORD, APPLE_ID, APPLE_APP_SPECIFIC_PASSWORD, APPLE_TEAM_ID/u
   )
 })

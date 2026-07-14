@@ -11,6 +11,14 @@ const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const ALLOWED_CHANNELS = new Set(['stable', 'beta', 'canary'])
 const REPOSITORY_PATTERN = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/u
 const RELEASE_ENVIRONMENT = 'release-candidates'
+const REQUIRED_PUBLISH_SECRETS = [
+  'VELAROS_RELEASE_REPO_TOKEN',
+  'CSC_LINK',
+  'CSC_KEY_PASSWORD',
+  'APPLE_ID',
+  'APPLE_APP_SPECIFIC_PASSWORD',
+  'APPLE_TEAM_ID',
+]
 
 function parseArguments(argv) {
   const options = { channel: 'stable', dryRun: false, checkOnly: false }
@@ -145,11 +153,13 @@ async function preflight({ requirePublishConfig = true, execute = command } = {}
         'name',
       ])
     ).map((entry) => entry.name)
-    if (!secretNames.includes('VELAROS_RELEASE_REPO_TOKEN')) {
+    const missingSecrets = REQUIRED_PUBLISH_SECRETS.filter(
+      (secretName) => !secretNames.includes(secretName)
+    )
+    if (missingSecrets.length > 0)
       throw new Error(
-        `Environment ${RELEASE_ENVIRONMENT} secret VELAROS_RELEASE_REPO_TOKEN 尚未配置`
+        `Environment ${RELEASE_ENVIRONMENT} 缺少真实签名发布所需 secret：${missingSecrets.join(', ')}`
       )
-    }
   }
 
   return {
