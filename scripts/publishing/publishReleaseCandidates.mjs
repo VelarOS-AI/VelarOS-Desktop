@@ -234,6 +234,17 @@ function versionedFileName(fileName, version) {
   return `${stem}-${version}${extension}`
 }
 
+function releaseAssetFileName(fileName) {
+  const normalized = fileName
+    .trim()
+    .replace(/[^A-Za-z0-9._-]+/gu, '.')
+    .replace(/^\.+|\.+$/gu, '')
+  if (!normalized || !/^[A-Za-z0-9][A-Za-z0-9._-]{0,255}$/u.test(normalized)) {
+    throw new Error(`发布资产文件名无法规范化：${fileName}`)
+  }
+  return normalized
+}
+
 function validateVersion(version, label) {
   if (typeof version !== 'string' || !/^[0-9][0-9A-Za-z.+_-]*$/u.test(version)) {
     throw new Error(`${label} 版本号无效：${String(version)}`)
@@ -306,7 +317,9 @@ async function buildSoftwarePlan({ installersDirectory, version, channel, platfo
       throw new Error(`同一软件版本只能有一个 ${platformRoleKey} 资产`)
     }
     platformRoleKeys.add(platformRoleKey)
-    const fileName = versionedFileName(basename(path), version)
+    // GitHub 会把资产名中的空格和其他特殊字符改写为点号。发布前使用与
+    // Cloud 合同一致的安全文件名，确保重跑查找、asset ID 和 catalog 完全一致。
+    const fileName = releaseAssetFileName(versionedFileName(basename(path), version))
     if (releaseFileNames.has(fileName)) {
       throw new Error(`同一软件版本不能包含重名发布资产：${fileName}`)
     }

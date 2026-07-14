@@ -186,6 +186,7 @@ describe('release candidate publisher', () => {
       channel: 'canary',
       platformKey: 'win32-x64',
     })
+    assert.equal(windowsPlan.artifacts[0].fileName, 'VelarOS.Setup.5.0.0.exe')
 
     await publishPlan({
       plan: macPlan,
@@ -203,6 +204,16 @@ describe('release candidate publisher', () => {
       sourceRepository: '',
       sourceCommit: 'abc1234',
     })
+    const uploadsAfterFirstPublish = client.uploads.length
+    await publishPlan({
+      plan: windowsPlan,
+      client,
+      manifestDirectory: manifests,
+      dryRun: false,
+      sourceRepository: '',
+      sourceCommit: 'abc1234',
+    })
+    assert.equal(client.uploads.length, uploadsAfterFirstPublish)
 
     assert.ok(
       client.assets.some(
