@@ -14,9 +14,18 @@ test('workspace package exposes the 1.0 release preflight gate', async () => {
     await fs.readFile(path.resolve(import.meta.dirname, '../package.json'), 'utf8')
   )
 
-  assert.equal(
-    pkg.scripts['preflight:1.0'],
-    'node ../../scripts/workspace/preflight-1-0.mjs'
-  )
+  assert.equal(pkg.scripts['preflight:1.0'], 'node ../../scripts/workspace/preflight-1-0.mjs')
   assert.match(pkg.version, /^1\.0\.\d+(?:-.+)?$/)
+})
+
+test('workspace release preflight builds core before workspace', async () => {
+  const source = await fs.readFile(
+    path.resolve(import.meta.dirname, '../../../scripts/workspace/preflight-1-0.mjs'),
+    'utf8'
+  )
+  const coreBuild = source.indexOf("run('core package 构建'")
+  const workspaceBuild = source.indexOf("run('workspace package 构建'")
+
+  assert.ok(coreBuild >= 0)
+  assert.ok(workspaceBuild > coreBuild)
 })

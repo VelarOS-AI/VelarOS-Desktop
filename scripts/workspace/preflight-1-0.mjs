@@ -34,13 +34,19 @@ async function verifySchemaBundleBudget() {
   const bundle = workspaceModule.createWorkspaceToolSchemaBundle(tools)
   const bundleChars = JSON.stringify(bundle).length
   const sharedDefCount = Object.keys(bundle.$defs).length
-  console.log(JSON.stringify({
-    schemaVersion: bundle.schemaVersion,
-    toolCount: bundle.tools.length,
-    sharedDefCount,
-    bundleChars,
-    budgetChars: SchemaBundleBudgetChars,
-  }, null, 2))
+  console.log(
+    JSON.stringify(
+      {
+        schemaVersion: bundle.schemaVersion,
+        toolCount: bundle.tools.length,
+        sharedDefCount,
+        bundleChars,
+        budgetChars: SchemaBundleBudgetChars,
+      },
+      null,
+      2
+    )
+  )
   if (bundle.schemaVersion !== 1) {
     throw new Error(`workspace schema bundle 版本变更：${bundle.schemaVersion}`)
   }
@@ -52,6 +58,7 @@ async function verifySchemaBundleBudget() {
   }
 }
 
+run('core package 构建', 'npm', ['--workspace', '@velaros/core', 'run', 'build'])
 run('workspace package 构建', 'npm', ['--workspace', '@velaros/workspace', 'run', 'build'])
 await verifySchemaBundleBudget()
 run('工具文件边界架构门禁', 'bun', [
