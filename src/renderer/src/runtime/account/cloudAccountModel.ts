@@ -130,12 +130,12 @@ export interface RedeemCodeResult {
 export type CloudAccountState =
   | { readonly status: 'loading' }
   | { readonly status: 'signed-out' }
+  | { readonly status: 'local-only' }
   | {
       readonly status: 'ready'
       readonly snapshot: CloudAccountSnapshot
       readonly isPreview: boolean
     }
-  | { readonly status: 'error' }
 
 export type FeedbackImageMediaType = 'image/png' | 'image/jpeg' | 'image/webp' | 'image/gif'
 

@@ -3,7 +3,7 @@ import { mkdir, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-import { BrowserWindow, Notification, shell } from 'electron'
+import { app, BrowserWindow, Notification, powerMonitor, shell } from 'electron'
 
 import { AgentPermissionPolicy, ChatMessageHelper } from '@velaros/agent-runtime'
 import { appResourceRuntime } from '@velaros/core'
@@ -18,6 +18,8 @@ import { IpcChannel } from '@velaros/ipc'
 import { velarCloudModelRuntime } from '@velaros/model-runtime'
 
 import { CloudAccountService } from '../account/CloudAccountService'
+import { CloudEndpointResolver, type CloudMarket } from '../account/CloudEndpointResolver'
+import { cloudSessionAccess } from '../account/CloudSessionAccess'
 import { installContextAttentionReplayPersistence } from '../agent/context/ContextAttentionReplayWiring'
 import { customAgentFileStore } from '../agent/custom-agents/CustomAgentFileStore'
 import { CustomAgentMarketClient } from '../agent/custom-agents/CustomAgentMarketClient'
@@ -85,6 +87,13 @@ import type {
   WorkspaceRuntime,
 } from './RuntimeTypes'
 
+function resolveCloudMarket(): CloudMarket {
+  if (env.VELAROS_CLOUD_MARKET !== 'auto') return env.VELAROS_CLOUD_MARKET
+  const locale = app.getLocale().toLowerCase()
+  const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone
+  return locale === 'zh-cn' || timeZone === 'Asia/Shanghai' ? 'cn' : 'global'
+}
+
 /**
  * 主进程依赖组装器。
  *
@@ -119,20 +128,37 @@ class MainComposition {
     appResourceRuntime.registerExtraResourceRoots([storagePathService.getPluginResourcesDir()])
     appResourceRuntime.setDisabledPlugins(configService.getDisabledAppResourcePlugins())
     appResourceRuntime.setPluginEntitlementAllowed(false)
+    const cloudMarket = resolveCloudMarket()
+    const cloudEndpointResolver = new CloudEndpointResolver({
+      market: cloudMarket,
+      embeddedBaseUrl: env.VELAROS_CLOUD_URL,
+      // 显式环境变量只用于本地/预发覆盖；生产默认走签名路由清单。
+      overrideBaseUrl: process.env.VELAROS_CLOUD_URL,
+      manifestUrls: [
+        `https://global.velaros.cn/velaros-desktop-routing.${cloudMarket}.json`,
+        `https://8.152.209.233/velaros-desktop-routing.${cloudMarket}.json`,
+      ],
+      routingPublicKeySpki: 'MCowBQYDK2VwAyEAvv9nJ//GTP8YW+E5A35KZ9RMN1fJigmja7wcCc3gUks=',
+      cachePath: storagePathService.getCloudRoutingManifestPath(),
+    })
+    const cloudAccountStore = new CloudAccountTokenStore()
     const cloudAccountService = new CloudAccountService(
-      env.VELAROS_CLOUD_URL,
+      cloudEndpointResolver,
       httpClient,
-      new CloudAccountTokenStore(),
+      cloudAccountStore,
       (url) => shell.openExternal(url),
       fetch,
-      (features) => appResourceRuntime.setPluginEntitlementAllowed(!!features?.pluginMarketplace)
+      (features) => appResourceRuntime.setPluginEntitlementAllowed(!!features?.pluginMarketplace),
+      cloudSessionAccess,
+      () =>
+        BrowserWindow.getAllWindows().some(
+          (window) => !window.isDestroyed() && window.isFocused()
+        ) && powerMonitor.getSystemIdleTime() < 5 * 60
     )
-    if (env.VELAROS_CLOUD_URL.trim()) {
-      velarCloudModelRuntime.register({
-        baseURL: cloudAccountService.getManagedModelBaseUrl(),
-        fetch: (input, init) => cloudAccountService.fetchManagedModel(input, init),
-      })
-    }
+    velarCloudModelRuntime.register({
+      baseURL: cloudAccountService.getManagedModelBaseUrl(),
+      fetch: (input, init) => cloudAccountService.fetchManagedModel(input, init),
+    })
     const appResourcePluginInstaller = new AppResourcePluginInstaller({
       artifactBase: () => cloudAccountService.getPluginArtifactBaseUrl(),
       fetchImpl: (input, init) => cloudAccountService.fetchPluginResource(input, init),
@@ -357,8 +383,7 @@ class MainComposition {
       knowledgeService: new KnowledgeService(knowledgeRuntime.knowledgeDomainService),
       memoryService: new MemoryService(memoryRuntime.memoryDomainService, {
         isAutoMemoryEnabled: () => configService.systemConfig.memory.enabled,
-        isBackgroundGrowthEnabled: () =>
-          configService.systemConfig.memory.backgroundGrowthEnabled,
+        isBackgroundGrowthEnabled: () => configService.systemConfig.memory.backgroundGrowthEnabled,
         allowBatteryGrowth: () => configService.systemConfig.memory.allowBatteryGrowth,
       }),
       modelService: new ModelService(),
@@ -561,10 +586,9 @@ function createVelarHookCommandGateway(
       const timestamp = Date.now()
       // 先完成可能跨异步边界的窗口解析，再把引导送入内核；这样送入内核到 renderer
       // 可见广播之间没有 await，注销无法把一条半完成的旧 Hook 引导留在内部队列。
-      const { window: guidanceWindow } = await resolveAndFocusHookWindow(
-        sessionId,
-        { assertCurrent: () => authorization.assertCurrent() }
-      )
+      const { window: guidanceWindow } = await resolveAndFocusHookWindow(sessionId, {
+        assertCurrent: () => authorization.assertCurrent(),
+      })
       authorization.assertCurrent()
       await chatService.handleProvideGuidance(
         {
@@ -786,7 +810,11 @@ function createVelarHookCommandGateway(
       const catalog = appResourcePluginService.listCatalog()
       for (const window of BrowserWindow.getAllWindows()) {
         if (window.isDestroyed() || window.webContents.isDestroyed()) continue
-        typedIpc.renderer.send(window.webContents, IpcChannel.System_AppResourcePluginsChanged, catalog)
+        typedIpc.renderer.send(
+          window.webContents,
+          IpcChannel.System_AppResourcePluginsChanged,
+          catalog
+        )
       }
       return { pluginId, enabled: command.enabled === true, catalog }
     },

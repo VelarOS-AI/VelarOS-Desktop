@@ -56,6 +56,46 @@ export interface CloudAccountSnapshot {
   }
   managedModel?: CloudManagedModelConfig
   updatedAt: string
+  /** Desktop-only connection metadata; absent in the Cloud wire response. */
+  runtime?: CloudAccountRuntimeStatus
+}
+
+export interface CloudAccountRuntimeStatus {
+  connection: 'online' | 'offline-grace'
+  endpoint?: string
+  leaseExpiresAt?: string
+  offlineActiveSecondsRemaining?: number
+  revalidationRecommended?: boolean
+}
+
+export interface CloudOfflineAccountLeasePayload {
+  schemaVersion: 1
+  leaseId: string
+  authorityId: 'velaros-account-v1'
+  dataSourceId: string
+  deploymentId: string
+  accountId: string
+  sessionFamilyId: string
+  accountSnapshotDigest: string
+  issuedAt: string
+  revalidateAfterActiveSeconds: number
+  maxOfflineActiveSeconds: number
+  hardExpiresAt: string
+}
+
+export interface CloudSignedOfflineAccountLease {
+  payload: CloudOfflineAccountLeasePayload
+  attestation: {
+    algorithm: 'ed25519'
+    keyId: string
+    publicKeySpki: string
+    signature: string
+  }
+}
+
+export interface CloudAccountRuntimeResponse {
+  snapshot: CloudAccountSnapshot
+  offlineLease: CloudSignedOfflineAccountLease
 }
 
 export interface CloudManagedModelConfig {

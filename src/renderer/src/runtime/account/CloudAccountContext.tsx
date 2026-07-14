@@ -126,7 +126,7 @@ export function CloudAccountProvider({
       setState(
         error instanceof AppError && error.code === 'AUTH'
           ? { status: 'signed-out' }
-          : { status: 'error' }
+          : { status: 'local-only' }
       )
     }
   }, [previewEnabled])
@@ -162,7 +162,7 @@ export function CloudAccountProvider({
         await bridge.signOut()
       } catch (error) {
         Log.tag('cloud-account').warn('Failed to sign out of the cloud account', error)
-        setState({ status: 'error' })
+        setState({ status: 'signed-out' })
         return
       }
     }

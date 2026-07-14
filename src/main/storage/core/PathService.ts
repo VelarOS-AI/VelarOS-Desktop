@@ -99,6 +99,11 @@ class StoragePathService extends Singleton {
     return join(this.getRootDir(), 'cloud-account-session.bin')
   }
 
+  /** 已验证的 Cloud 动态路由清单；内容公开但必须带服务端签名。 */
+  public getCloudRoutingManifestPath(): string {
+    return join(this.getRootDir(), 'cloud-routing-manifest.json')
+  }
+
   /** 注意力路由回放记录目录。 */
   public getContextReplaysDir(): string {
     return this.ensureDir(join(this.getRootDir(), StoragePaths.CONTEXT_REPLAYS_DIR))
