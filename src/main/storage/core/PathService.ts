@@ -99,6 +99,16 @@ class StoragePathService extends Singleton {
     return join(this.getRootDir(), 'cloud-account-session.bin')
   }
 
+  /** Cloud 签名账户快照及离线活跃额度的本机加密文件。 */
+  public getCloudAccountRuntimeLeasePath(): string {
+    return join(this.getRootDir(), 'cloud-account-runtime-lease.bin')
+  }
+
+  /** 已验签 Desktop 路由清单的本机缓存。 */
+  public getDesktopRoutingManifestPath(market: 'cn' | 'global'): string {
+    return join(this.getRootDir(), `desktop-routing-${market}.json`)
+  }
+
   /** 注意力路由回放记录目录。 */
   public getContextReplaysDir(): string {
     return this.ensureDir(join(this.getRootDir(), StoragePaths.CONTEXT_REPLAYS_DIR))

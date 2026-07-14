@@ -2,6 +2,8 @@
 
 VelarOS 是一个以日常任务、Workbench 和浏览器三个主要工作空间组织执行的桌面 Agent 产品。仓库同时沉淀可复用的 Agent Runtime、模型、工具、浏览器、记忆与 Workspace packages，但当前产品事实以 Desktop 为准。
 
+启动时 Desktop 会按 `VELAROS_MARKET=auto|cn|global` 读取官网发布的 Ed25519 签名路由清单，并将 Cloud 账户事实源绑定到清单中的 `dataSourceId`；显式的 `VELAROS_WEBSITE_URL` / `VELAROS_CLOUD_URL` 仍用于开发和受控部署覆盖。Cloud 在线验证成功后会保存签名离线租约，断网执行只能在服务器签发的活跃额度与硬过期时间内继续，不能由本机延长。
+
 ## 文档入口
 
 - 文档中心：[docs/readme.md](./docs/readme.md)

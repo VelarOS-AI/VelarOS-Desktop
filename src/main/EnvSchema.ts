@@ -15,6 +15,8 @@ import { AppError } from '@velaros/core/error'
 
 const NodeEnvChoices = ['development', 'production', 'test'] as const
 type NodeEnvValue = (typeof NodeEnvChoices)[number]
+const VelarOSMarketChoices = ['auto', 'cn', 'global'] as const
+type VelarOSMarket = (typeof VelarOSMarketChoices)[number]
 const DefaultVelarWebsiteUrl = 'https://velaros.cn'
 
 export interface VelarOSDeploymentConfiguration {
@@ -24,6 +26,9 @@ export interface VelarOSDeploymentConfiguration {
   readonly cloudBaseUrl: string
   /** 当前发行版本对外展示的支持邮箱。 */
   readonly supportEmail: string
+  /** 签名路由清单中的账户事实源；静态环境覆盖时为空。 */
+  readonly dataSourceId?: string
+  readonly routingMarket?: Exclude<VelarOSMarket, 'auto'>
 }
 
 /**
@@ -42,6 +47,7 @@ export function validateMainProcessEnv(): void {
     VELAROS_WEBSITE_URL: str({ default: DefaultVelarWebsiteUrl }),
     VELAROS_CLOUD_URL: str({ default: '' }),
     VELAROS_SUPPORT_EMAIL: str({ default: '' }),
+    VELAROS_MARKET: str({ choices: VelarOSMarketChoices, default: 'auto' }),
     // Token 估算引擎；详见 packages/core/src/utils/tokenizer.ts。
     // 实际读取在 @velaros/core 内 `process.env` 直读，这里仅做启动期类型/选项校验。
     VELAROS_TOKENIZER_ENGINE: str({ choices: ['heuristic', 'tiktoken'], default: 'heuristic' }),
@@ -149,6 +155,10 @@ export const env = {
   },
   get VELAROS_SUPPORT_EMAIL(): string {
     return readVelarOSDeploymentConfiguration().supportEmail
+  },
+  get VELAROS_MARKET(): VelarOSMarket {
+    const value = process.env.VELAROS_MARKET
+    return value === 'cn' || value === 'global' ? value : 'auto'
   },
 } as const
 

@@ -1,5 +1,7 @@
 import { app } from 'electron'
 
+import { resolveVelarOSDeploymentConfiguration } from '../account/DesktopRoutingManifest'
+
 import { MainComposition } from './Composition'
 import { MainProcessEnvironment } from './ProcessEnvironment'
 import { MainProcessLifecycle } from './ProcessLifecycle'
@@ -64,13 +66,17 @@ class MainBootstrap {
 
   /** 创建 ServiceBundle，预热知识/记忆/工具，再注册各模块 IPC。 */
   private async initializeMainServices(): Promise<void> {
+    const deploymentConfiguration = await resolveVelarOSDeploymentConfiguration()
     const services = new MainServices(
-      new MainComposition({
-        openLightPath: this.windowManager.openLightPath,
-        findWorkbenchWindowByRootPath: this.windowManager.findWorkbenchWindowByRootPath,
-        openWorkbenchWindowForRoot: this.windowManager.openWorkbenchWindowForRoot,
-        showCrewBrowserPreviewWindow: this.windowManager.showCrewBrowserPreviewWindow,
-      })
+      new MainComposition(
+        {
+          openLightPath: this.windowManager.openLightPath,
+          findWorkbenchWindowByRootPath: this.windowManager.findWorkbenchWindowByRootPath,
+          openWorkbenchWindowForRoot: this.windowManager.openWorkbenchWindowForRoot,
+          showCrewBrowserPreviewWindow: this.windowManager.showCrewBrowserPreviewWindow,
+        },
+        deploymentConfiguration
+      )
     )
     this.mainProcessServices = services
 

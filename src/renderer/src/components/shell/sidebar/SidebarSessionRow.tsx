@@ -11,14 +11,6 @@ import { AppError } from '@velaros/core/error'
 import { Button } from '@velaros/ui/primitives/buttons/Button'
 import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
 import { Input } from '@velaros/ui/primitives/forms/Input'
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@velaros/ui/primitives/overlays/Dialog'
 
 import { useLatest, useMemoizedFn, useTimerScope } from '@hooks/generic'
 import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
@@ -71,11 +63,9 @@ export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactEle
       showClose: true,
     })
   })
-  const [archiveDialogOpen, setArchiveDialogOpen] = useState(false)
   const archiveSession = useMemoizedFn(async (): Promise<void> => {
     try {
       await actionsLatest.current.onArchiveSession(session.id)
-      setArchiveDialogOpen(false)
     } catch (error) {
       showArchiveError(AppError.from(error))
     }
@@ -106,7 +96,6 @@ export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactEle
   const titleAnimationActive = titleRenderState.frame.caretVisible
   const isDeletingThisSession = control.deletingSessionId === session.id
   const isDeleteActionDisabled = control.isDeleteDisabled || isPresent(control.deletingSessionId)
-  const isEmptySession = session.isEmpty
 
   useEffect(() => {
     visibleTitleFrameRef.current = titleRenderState.frame
@@ -238,10 +227,7 @@ export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactEle
           actions.onNavigateChat()
         }}
       >
-        <SidebarSessionWorkspaceIcon
-          space={session.workspaceSpace}
-          running={session.isStreaming}
-        />
+        <SidebarSessionWorkspaceIcon space={session.workspaceSpace} running={session.isStreaming} />
         {isEditing ? (
           <Input
             value={state.editingTitle}
@@ -363,11 +349,7 @@ export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactEle
               disabled={isDeleteActionDisabled}
               onClick={(event) => {
                 event.stopPropagation()
-                if (isEmptySession) {
-                  void archiveSession()
-                  return
-                }
-                setArchiveDialogOpen(true)
+                void archiveSession()
               }}
             >
               <ArchiveIcon className={styles.sessionActionIcon} />
@@ -375,49 +357,6 @@ export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactEle
           </>
         )}
       </div>
-
-      <Dialog
-        open={archiveDialogOpen}
-        onOpenChange={(nextOpen) => {
-          if (!isDeletingThisSession) {
-            setArchiveDialogOpen(nextOpen)
-          }
-        }}
-      >
-        <DialogContent
-          showClose={!isDeletingThisSession}
-          className="velar-confirm-dialog"
-          onInteractOutside={(event) => {
-            event.preventDefault()
-          }}
-        >
-          <DialogHeader>
-            <DialogTitle>{t('sidebar.archiveDialogTitle', { title: displayTitle })}</DialogTitle>
-            <DialogDescription>{t('sidebar.archiveDialogDescription')}</DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={isDeletingThisSession}
-              onClick={() => setArchiveDialogOpen(false)}
-            >
-              {t('common.cancel')}
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={isDeleteActionDisabled}
-              onClick={() => void archiveSession()}
-            >
-              {isDeletingThisSession && <SpinnerGapIcon size={14} className={styles.spinIcon} />}
-              {isDeletingThisSession
-                ? t('sidebar.archivePendingAction')
-                : t('sidebar.archiveConfirmAction')}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
     </li>
   )
 }

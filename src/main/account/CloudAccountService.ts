@@ -2,6 +2,7 @@ import { AppError } from '@velaros/core/error'
 import type {
   CloudAccountBenefitsSnapshot,
   CloudAccountPageTarget,
+  CloudAccountRuntimeResponse,
   CloudAccountSnapshot,
   CloudFeedbackSubmission,
   CloudGoogleDesktopSession,
@@ -35,6 +36,12 @@ interface CloudAccountSessionStore {
   clear(): Promise<void>
 }
 
+export interface CloudAccountRuntimeLeaseStore {
+  saveOnline(response: CloudAccountRuntimeResponse, session: CloudPasswordSession): Promise<void>
+  loadUsable(session: CloudPasswordSession): Promise<Nullable<CloudAccountSnapshot>>
+  clear(): Promise<void>
+}
+
 interface CloudAccountSessionLease {
   readonly session: CloudPasswordSession
   readonly revision: number
@@ -62,6 +69,7 @@ export class CloudAccountService {
   readonly #fetch: typeof fetch
   readonly #onFeatureAccess: (features: Nullable<CloudSoftwareFeatureAccessSnapshot>) => void
   readonly #sessionAccess: CloudSessionAccess
+  readonly #runtimeLeases?: CloudAccountRuntimeLeaseStore
   #session: Nullable<CloudPasswordSession> = null
   #sessionRevision = 0
   #sessionMutationTail: Promise<void> = Promise.resolve()
@@ -83,7 +91,8 @@ export class CloudAccountService {
     fetchImpl: typeof fetch = fetch,
     onFeatureAccess: (features: Nullable<CloudSoftwareFeatureAccessSnapshot>) => void = () =>
       undefined,
-    sessionAccess: CloudSessionAccess = cloudSessionAccess
+    sessionAccess: CloudSessionAccess = cloudSessionAccess,
+    runtimeLeases?: CloudAccountRuntimeLeaseStore
   ) {
     this.#baseUrl = baseUrl.trim().replace(/\/$/, '')
     this.#websiteOrigin = this.#normalizeWebsiteOrigin(websiteOrigin)
@@ -93,6 +102,7 @@ export class CloudAccountService {
     this.#fetch = fetchImpl
     this.#onFeatureAccess = onFeatureAccess
     this.#sessionAccess = sessionAccess
+    this.#runtimeLeases = runtimeLeases
   }
 
   public async signIn(email: string, password: string): Promise<CloudAccountSnapshot> {
@@ -115,7 +125,10 @@ export class CloudAccountService {
     this.#sessionAccess.setAuthenticated(false)
     this.#onFeatureAccess(null)
     this.#accountLinks = null
-    await this.#mutateStoredSession(() => this.#tokens.clear())
+    await Promise.all([
+      this.#mutateStoredSession(() => this.#tokens.clear()),
+      this.#runtimeLeases?.clear(),
+    ])
   }
 
   public signInWithGoogle(): Promise<CloudAccountSnapshot> {
@@ -128,13 +141,29 @@ export class CloudAccountService {
   }
 
   public async getSnapshot(): Promise<CloudAccountSnapshot> {
-    return this.#authorizedJson<CloudAccountSnapshot>('/v1/account/usage', {
-      onSuccess: (snapshot) => {
-        this.#accountLinks = snapshot.links
-        this.#sessionAccess.setAuthenticated(true)
-        this.#onFeatureAccess(snapshot.features)
-      },
-    })
+    try {
+      const response =
+        await this.#authorizedJson<CloudAccountRuntimeResponse>('/v1/account/runtime')
+      const session = this.#session
+      if (!session) throw new AppError('STALE_SESSION', 'Cloud 账户会话已被替换。')
+      await this.#runtimeLeases?.saveOnline(response, session)
+      this.#applySnapshot(response.snapshot)
+      return response.snapshot
+    } catch (error) {
+      const canUseOfflineLease =
+        error instanceof AppError && (error.code === 'NETWORK' || error.code === 'TIMEOUT')
+      const session = this.#session
+      const snapshot =
+        canUseOfflineLease && session ? await this.#runtimeLeases?.loadUsable(session) : null
+      if (snapshot) {
+        this.#applySnapshot(snapshot)
+        return snapshot
+      }
+      this.#sessionAccess.setAuthenticated(false)
+      this.#onFeatureAccess(null)
+      this.#accountLinks = null
+      throw error
+    }
   }
 
   public async getBenefits(): Promise<CloudAccountBenefitsSnapshot> {
@@ -465,6 +494,7 @@ export class CloudAccountService {
   async #storeNewSession(session: CloudPasswordSession): Promise<void> {
     // 新登录可能替换当前账号；先锁住旧能力，使旧 Hook/agent lease 永远不能被新会话复活。
     this.#sessionAccess.setAuthenticated(false)
+    await this.#runtimeLeases?.clear()
     const revision = ++this.#sessionRevision
     await this.#storeSession(session, revision)
   }
@@ -477,6 +507,12 @@ export class CloudAccountService {
       this.#storedSessionLoadAllowed = true
       this.#session = session
     })
+  }
+
+  #applySnapshot(snapshot: CloudAccountSnapshot): void {
+    this.#accountLinks = snapshot.links
+    this.#sessionAccess.setAuthenticated(true)
+    this.#onFeatureAccess(snapshot.features)
   }
 
   async #mutateStoredSession<T>(mutation: () => Promise<T>): Promise<T> {

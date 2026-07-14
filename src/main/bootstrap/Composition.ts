@@ -34,6 +34,7 @@ import { createProjectRootsSource } from '../chat/turncontext/ProjectRootsSource
 import { codeIntelligenceService } from '../codeIntelligence/Runtime'
 import { ConfigService } from '../config/Service'
 import { ConfigStore } from '../config/Store'
+import type { VelarOSDeploymentConfiguration } from '../EnvSchema'
 import { readVelarOSDeploymentConfiguration } from '../EnvSchema'
 import { createExecutionRuntime } from '../execution/Runtime'
 import { velarHookBridgeReady } from '../hooks/VelarHookBridgeReady'
@@ -55,6 +56,7 @@ import { scheduledTaskChatStream } from '../scheduler/ScheduledTaskChatStream'
 import { ScheduledTaskModelLedgerSummarizer } from '../scheduler/ScheduledTaskLedgerSummarizer'
 import { ScheduledTaskRepository } from '../scheduler/ScheduledTaskRepository'
 import { ScheduledTaskService } from '../scheduler/ScheduledTaskService'
+import { CloudAccountOfflineLeaseStore } from '../storage/account/CloudAccountOfflineLeaseStore'
 import { CloudAccountTokenStore } from '../storage/account/CloudAccountTokenStore'
 import { ActiveContextStore } from '../storage/chat/ActiveContextStore'
 import { ChatPayloadStore } from '../storage/chat/PayloadStore'
@@ -104,11 +106,14 @@ import type {
  * IPC 层在 MainServices 注册 {@link ChatIpc}，不经过 Composition。
  */
 class MainComposition {
-  constructor(private readonly desktopActions: SystemRuntimeDesktopActions = {}) {}
+  constructor(
+    private readonly desktopActions: SystemRuntimeDesktopActions = {},
+    private readonly deploymentConfiguration: VelarOSDeploymentConfiguration = readVelarOSDeploymentConfiguration()
+  ) {}
 
   /** 创建完整的主进程服务包；调用方只需要 warmup/register/dispose。 */
   public createServiceBundle(): ServiceBundle {
-    const deploymentConfiguration = readVelarOSDeploymentConfiguration()
+    const deploymentConfiguration = this.deploymentConfiguration
     // 配置和工具注册表是横向依赖，先创建，后面的运行时都会用到。
     const configStore = new ConfigStore()
     const configService = new ConfigService(configStore)
@@ -127,7 +132,9 @@ class MainComposition {
       new CloudAccountTokenStore(),
       (url) => shell.openExternal(url),
       fetch,
-      (features) => appResourceRuntime.setPluginEntitlementAllowed(!!features?.pluginMarketplace)
+      (features) => appResourceRuntime.setPluginEntitlementAllowed(!!features?.pluginMarketplace),
+      undefined,
+      new CloudAccountOfflineLeaseStore(deploymentConfiguration.dataSourceId)
     )
     if (deploymentConfiguration.cloudBaseUrl.trim()) {
       velarCloudModelRuntime.register({

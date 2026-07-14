@@ -61,6 +61,36 @@ export interface CloudAccountSnapshot {
   updatedAt: string
 }
 
+export interface CloudOfflineAccountLeasePayload {
+  schemaVersion: 1
+  leaseId: string
+  authorityId: 'velaros-account-v1'
+  dataSourceId: string
+  deploymentId: string
+  accountId: string
+  sessionFamilyId: string
+  accountSnapshotDigest: string
+  issuedAt: string
+  revalidateAfterActiveSeconds: number
+  maxOfflineActiveSeconds: number
+  hardExpiresAt: string
+}
+
+export interface CloudSignedOfflineAccountLease {
+  payload: CloudOfflineAccountLeasePayload
+  attestation: {
+    algorithm: 'ed25519'
+    keyId: string
+    publicKeySpki: string
+    signature: string
+  }
+}
+
+export interface CloudAccountRuntimeResponse {
+  snapshot: CloudAccountSnapshot
+  offlineLease: CloudSignedOfflineAccountLease
+}
+
 export interface CloudManagedModelConfig {
   enabled: boolean
   providerId: 'velar'
@@ -124,6 +154,8 @@ export interface CloudPasswordSession {
     displayName: string
     email: string
   }
+  /** 当前 Cloud 会话会返回该字段；旧版加密会话需刷新后才会补齐。 */
+  sessionFamilyId?: string
   accessToken: string
   accessExpiresAt: string
   refreshToken: string

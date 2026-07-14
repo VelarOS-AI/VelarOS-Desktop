@@ -209,6 +209,7 @@ const IDENTIFIER_PATTERN = /[A-Za-z_$][\w$]*/g
 const WorkbenchHasMultilineTextSelectionClass = 'cm-workbenchHasMultilineTextSelection'
 const FullSyntaxActivationDelayMs = 90
 const SemanticFeaturesActivationDelayMs = 220
+const EditorIdleActivationTimeoutMs = 800
 
 function requestWorkbenchEditorIdleTask(callback: () => void): () => void {
   if (!window.requestIdleCallback) {
@@ -216,7 +217,9 @@ function requestWorkbenchEditorIdleTask(callback: () => void): () => void {
     return () => undefined
   }
 
-  const handle = window.requestIdleCallback(callback)
+  // 文件树加载、索引和 React 渲染可能长期占满主线程；没有 timeout 时 Chromium
+  // 允许一直不执行 idle callback，进而让语义能力永久缺席。
+  const handle = window.requestIdleCallback(callback, { timeout: EditorIdleActivationTimeoutMs })
   return () => window.cancelIdleCallback(handle)
 }
 
@@ -1925,7 +1928,13 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
           completionCompartment.of(
             EditorState.languageData.of(() => [{ autocomplete: completionSource }])
           ),
-          lintCompartment.of([]),
+          // linter 自身已有请求防抖，挂载扩展不会同步启动语言服务。这里必须立即挂载，
+          // 否则繁忙项目拿不到 idle 时隙时，错误下划线和悬浮提示会永久缺席。
+          lintCompartment.of([
+            languageServiceLinter,
+            workbenchCodeMirrorLintTheme,
+            diagnosticForegroundExtension,
+          ]),
           workbenchInlineCompletionExtension(inlineCompletionRuntime),
           workbenchEditorChromeTheme,
         ],
@@ -1957,13 +1966,6 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
       const currentValue = view.state.doc.toString()
       if (currentValue === value) return
 
-      view.dispatch({
-        effects: [
-          languageCompartment.reconfigure(basicLanguageExtension),
-          languageServiceCompartment.reconfigure([]),
-          lintCompartment.reconfigure([]),
-        ],
-      })
       view.dispatch(
         buildWorkbenchExternalValueSyncTransaction({
           state: view.state,
@@ -1975,13 +1977,7 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
       // 外部整篇替换会清空评论锚点，按存储行号重新锚定当前文件的评论。
       reanchorWorkbenchComments(view)
       emitCursorPosition(view, callbacksRef.current.onCursorPositionChange)
-    }, [
-      basicLanguageExtension,
-      languageCompartment,
-      languageServiceCompartment,
-      lintCompartment,
-      value,
-    ])
+    }, [value])
 
     // 存储侧评论被删除/消费时，回收对应的编辑器锚点装饰。
     const workbenchComments = useWorkbenchComments(projectRoot)
@@ -2029,6 +2025,16 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
     }, [completionCompartment, completionSource])
 
     useEffect(() => {
+      viewRef.current?.dispatch({
+        effects: lintCompartment.reconfigure([
+          languageServiceLinter,
+          workbenchCodeMirrorLintTheme,
+          diagnosticForegroundExtension,
+        ]),
+      })
+    }, [diagnosticForegroundExtension, languageServiceLinter, lintCompartment])
+
+    useEffect(() => {
       const view = viewRef.current
       if (!view) return
 
@@ -2036,7 +2042,6 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
         effects: [
           languageCompartment.reconfigure(basicLanguageExtension),
           languageServiceCompartment.reconfigure([]),
-          lintCompartment.reconfigure([]),
         ],
       })
 
@@ -2062,11 +2067,6 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
             view.dispatch({
               effects: [
                 languageServiceCompartment.reconfigure(languageServiceExtensions),
-                lintCompartment.reconfigure([
-                  languageServiceLinter,
-                  workbenchCodeMirrorLintTheme,
-                  diagnosticForegroundExtension,
-                ]),
               ],
             })
           })
@@ -2082,13 +2082,10 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
       }
     }, [
       basicLanguageExtension,
-      diagnosticForegroundExtension,
       languageCompartment,
       languageExtension,
       languageServiceCompartment,
       languageServiceExtensions,
-      languageServiceLinter,
-      lintCompartment,
       progressiveLoadTimers,
     ])
 

@@ -22,7 +22,10 @@ export interface WorkbenchPreferences {
   editorFontSize: number
   editorLineHeight: number
   theme: WorkbenchThemeId
-  /** 是否启用 AI Tab 内联补全（Cursor 式 ghost text）。服务商/模型在设置的 AI 补全区配置。 */
+  /**
+   * 是否启用 AI Tab 内联补全（Cursor 式 ghost text）。服务商/模型在设置的 AI 补全区配置。
+   * 默认关闭：当前默认 AirJelly 网关补全往返约 2–7s，内联补全体感偏慢，先让用户显式开启。
+   */
   aiCompletionEnabled: boolean
   /**
    * 用户手动编辑的本地历史快照节流窗口（秒）：自动保存时距上一份快照不足该间隔就不新增，
@@ -37,7 +40,7 @@ export const DEFAULT_WORKBENCH_PREFERENCES: WorkbenchPreferences = {
   editorFontSize: 12.5,
   editorLineHeight: 20.25,
   theme: 'light-modern',
-  aiCompletionEnabled: true,
+  aiCompletionEnabled: false,
   localHistoryThrottleSeconds: 60,
 }
 
