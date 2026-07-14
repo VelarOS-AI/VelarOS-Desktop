@@ -141,6 +141,7 @@
     "streamdown": "^2.5.0",
     "tailwind-merge": "^3.5.0",
     "tar": "^7.5.19",
+    "tinykeys": "3.0.0",
     "vscode-css-languageservice": "^6.3.10",
     "vscode-html-languageservice": "^5.6.2",
     "vscode-languageserver-textdocument": "^1.0.12",
