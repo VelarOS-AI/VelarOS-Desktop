@@ -9,7 +9,6 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const SchemaBundleBudgetChars = 40_000
-const npmExecutable = process.platform === 'win32' ? 'npm.cmd' : 'npm'
 
 function run(label, command, args) {
   console.log(`\n==> ${label}`)
@@ -25,6 +24,17 @@ function run(label, command, args) {
   if (result.status !== 0) {
     process.exit(result.status ?? 1)
   }
+}
+
+function runNpm(label, args) {
+  // Windows 上不能把 npm.cmd 直接交给 spawnSync(shell: false)，Node 24 会返回 EINVAL。
+  // npm 生命周期始终提供 npm_execpath；用当前 Node 进程执行 npm CLI，避免 cmd.exe
+  // 参与参数解析，同时保留 shell: false 的安全边界。
+  if (process.platform === 'win32' && process.env.npm_execpath) {
+    run(label, process.execPath, [process.env.npm_execpath, ...args])
+    return
+  }
+  run(label, 'npm', args)
 }
 
 async function verifySchemaBundleBudget() {
@@ -62,8 +72,8 @@ async function verifySchemaBundleBudget() {
   }
 }
 
-run('core package 构建', npmExecutable, ['--workspace', '@velaros/core', 'run', 'build'])
-run('workspace package 构建', npmExecutable, [
+runNpm('core package 构建', ['--workspace', '@velaros/core', 'run', 'build'])
+runNpm('workspace package 构建', [
   '--workspace',
   '@velaros/workspace',
   'run',

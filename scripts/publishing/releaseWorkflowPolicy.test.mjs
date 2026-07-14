@@ -69,7 +69,15 @@ test('release workflow pins actions and exposes release credentials only to owne
     resolve(repoRoot, 'scripts/workspace/preflight-1-0.mjs'),
     'utf8'
   )
-  assert.match(workspacePreflight, /process\.platform === 'win32' \? 'npm\.cmd' : 'npm'/u)
+  assert.match(
+    workspacePreflight,
+    /process\.platform === 'win32' && process\.env\.npm_execpath/u
+  )
+  assert.match(
+    workspacePreflight,
+    /run\(label, process\.execPath, \[process\.env\.npm_execpath, \.\.\.args\]\)/u
+  )
+  assert.doesNotMatch(workspacePreflight, /spawnSync\('npm\.cmd'/u)
   assert.match(workspacePreflight, /result\.error/u)
 
   const packagePlugins = workflow.slice(
