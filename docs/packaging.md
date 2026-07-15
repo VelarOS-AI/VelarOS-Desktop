@@ -67,7 +67,17 @@ bun run release --channel canary --replace-existing
 
 `release` 会自动使用 `APPLE_KEYCHAIN_PROFILE`，未设置时默认检查 `velaros-notary`。它先在本机构建、公证并 staged 上传 macOS 资产，再分别触发 Desktop 与 Plugins 两条 GitHub 工作流；Apple 证书和公证凭据不进入 GitHub。如果本机 `gh auth token` 无权写目标私有 Release 仓库，可仅在当前终端设置 `VELAROS_RELEASE_REPO_TOKEN`。
 
-一键入口会先完成候选资产布局与远端配置预检，再开始耗时的 macOS 签名/公证。相同源码提交已经成功 staged 的 macOS 资产会在重试时直接复用，包括 `--replace-existing` 修复发布；因此 Windows/Linux 工作流或后续网络步骤失败时，不会再次提交 Apple 公证。公证仍必须发生在最终 DMG/ZIP 生成之前，确保安装包内是已经装订票据的应用。
+一键入口会先完成候选资产布局与远端配置预检，再开始耗时的 macOS 签名/公证。公证仍必须发生在最终 DMG/ZIP 生成之前，确保安装包内是已经装订票据的应用。
+
+#### 重试与公证产物复用（强制）
+
+- macOS 候选产物以 `source commit + version + platform + fileName + sizeBytes + SHA-256` 作为唯一身份。字段全部一致时，无论产物还在本机、已经 staged，还是只完成了部分上传，都必须视为同一份文件并直接复用。
+- 开始 `package:mac` 或 `bun run release` 前先检查 `release/`，把其他版本的 DMG、ZIP、blockmap 和 `latest-mac*.yml` 移出候选收集目录。不要等签名、公证完成后才处理混版文件。
+- 上传、DNS、目录整理、catalog/manifest、远端 Windows/Linux 工作流或 GitHub 计费失败，不会让已签名、公证的 macOS 文件失效。重试时只补传缺失资产、补写清单或重跑失败的远端工作流，不得再次提交 Apple 公证。
+- 重试前依次核对本地 staged manifest、远端 staged manifest 与 Release 资产。只要身份字段一致，就保留当前 DMG/ZIP、blockmap、更新元数据和 staged manifest。
+- 仅当源码提交或版本变化、文件缺失/损坏、SHA-256 不一致，或签名/公证验证明确失败时，才重新构建并公证。
+
+如果失败发生在 macOS staged 完成之后，重跑相同 source commit 的发布入口会直接复用远端 staged 资产。若失败发生在 staged 上传完成之前，先从上传/清单阶段恢复并完成 staged，不能直接重跑一键入口触发新的 macOS 构建。
 
 签名并公证成功的正式包可直接打开，不应要求用户执行 `xattr` 绕过 Gatekeeper。
 

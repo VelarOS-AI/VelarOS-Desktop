@@ -44,6 +44,14 @@ Cloud 原位更新同版本记录并保留当前版本状态。未传该参数�
 
 它不会自动改版本、提交或 push。可以用 `--check-only` 只预检；`--dry-run` 会在本机验证 macOS、在 Actions 验证 Windows/Linux，但不会访问或修改目标 Release 仓库。中途中断后重跑会复用同一 commit 已上传的 macOS staged 资产，不会重复等待 Apple 公证。
 
+### 失败恢复规则
+
+- macOS 文件的复用身份是 `source commit + version + platform + fileName + sizeBytes + SHA-256`。身份一致时，本地文件、staged 文件和 Release 资产是同一候选，不因目录或上传状态不同而重新构建。
+- 在任何签名/公证开始前，先清理 `release/` 中其他版本的可收集资产；当前版本已经公证的文件不得在恢复过程中删除或覆盖。
+- 上传、DNS、目录、manifest/catalog、Actions 或 GitHub 计费失败，均从失败阶段继续：补传资产、补写 staged manifest，或重跑同一 source commit 的 Windows/Linux 工作流。
+- 只有文件缺失/损坏、SHA-256 不一致、source commit 或版本变化，以及签名/公证验证明确失败，才允许回退到 macOS 构建和 Apple 公证。
+- `--replace-existing` 只改变已发布同版本坏包的远端替换权限，不改变上述复用判据；内容一致的文件仍然直接复用。
+
 通常只运行本机 `bun run release`。需要单独恢复某条通道时，GitHub Actions 提供 **Release Desktop** 与 **Release Plugins** 两个手动工作流：
 
 - `channel` 选择候选将来的目标通道：`stable`、`beta` 或 `canary`。
