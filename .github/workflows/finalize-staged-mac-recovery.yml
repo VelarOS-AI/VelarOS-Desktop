@@ -1,0 +1,93 @@
+name: Finalize staged macOS recovery
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm_reuse_existing_non_mac:
+        description: Reuse the current Windows/Linux assets and publish the staged macOS replacement
+        required: true
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: velaros-staged-mac-recovery
+  cancel-in-progress: false
+
+jobs:
+  finalize:
+    if: ${{ inputs.confirm_reuse_existing_non_mac == true }}
+    runs-on: [self-hosted, macOS, ARM64, velaros-release-recovery]
+    environment: release-candidates
+    timeout-minutes: 30
+    env:
+      VELAROS_RELEASE_REPOSITORY: ${{ vars.VELAROS_RELEASE_REPOSITORY }}
+      VELAROS_RELEASE_REPO_TOKEN: ${{ secrets.VELAROS_RELEASE_REPO_TOKEN }}
+      VELAROS_RELEASE_CATALOG_URL: ${{ vars.VELAROS_RELEASE_CATALOG_URL }}
+      VELAROS_RELEASE_INGEST_TOKEN: ${{ secrets.VELAROS_RELEASE_INGEST_TOKEN }}
+      VELAROS_RELEASE_ATTESTATION_PRIVATE_KEY: ${{ secrets.VELAROS_RELEASE_ATTESTATION_PRIVATE_KEY }}
+      VELAROS_RELEASE_ATTESTATION_KEY_ID: ${{ vars.VELAROS_RELEASE_ATTESTATION_KEY_ID }}
+    steps:
+      - name: Check out the exact workflow commit without external Actions
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if [[ ! -d .git ]]; then
+            gh repo clone "${GITHUB_REPOSITORY}" . -- --no-checkout --filter=blob:none
+          fi
+          git fetch --depth=1 origin "${GITHUB_SHA}"
+          git checkout --detach "${GITHUB_SHA}"
+
+      - name: Download the existing non-macOS release assets
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.VELAROS_RELEASE_REPO_TOKEN }}
+        run: |
+          set -euo pipefail
+          root="dist-release/staged-mac-recovery/installers"
+          win_dir="${root}/velaros-installer-win32-x64"
+          linux_dir="${root}/velaros-installer-linux-x64"
+          mkdir -p "${win_dir}" "${linux_dir}"
+          for pattern in \
+            'VelarOS.Setup.0.1.0.exe' \
+            'VelarOS.Setup.0.1.0.exe.blockmap' \
+            'latest-0.1.0.yml'; do
+            gh release download desktop-v0.1.0 \
+              --repo "${VELAROS_RELEASE_REPOSITORY}" \
+              --pattern "${pattern}" \
+              --dir "${win_dir}" \
+              --clobber
+          done
+          for pattern in \
+            'VelarOS-0.1.0.AppImage' \
+            'latest-linux-0.1.0.yml'; do
+            gh release download desktop-v0.1.0 \
+              --repo "${VELAROS_RELEASE_REPOSITORY}" \
+              --pattern "${pattern}" \
+              --dir "${linux_dir}" \
+              --clobber
+          done
+          gh release download desktop-v0.1.0 \
+            --repo "${VELAROS_RELEASE_REPOSITORY}" \
+            --pattern 'staged-desktop-v0.1.0-darwin-arm64.json' \
+            --dir dist-release/staged-mac-recovery \
+            --clobber
+
+      - name: Sign, ingest, and finalize the replacement catalog
+        shell: bash
+        run: |
+          set -euo pipefail
+          source_commit="$(jq -er '.sourceCommit' dist-release/staged-mac-recovery/staged-desktop-v0.1.0-darwin-arm64.json)"
+          node scripts/publishing/publishReleaseCandidates.mjs \
+            --repository "${VELAROS_RELEASE_REPOSITORY}" \
+            --installers-dir dist-release/staged-mac-recovery/installers \
+            --catalog dist-release/staged-mac-recovery/candidate-catalog.json \
+            --channel canary \
+            --kind software \
+            --replace-existing \
+            --require-staged-platform darwin-arm64 \
+            --source-commit "${source_commit}" \
+            --source-repository "${GITHUB_REPOSITORY}"
