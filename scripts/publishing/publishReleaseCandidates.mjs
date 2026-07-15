@@ -544,6 +544,7 @@ function buildStagedReleaseManifest(plan, platformKey, sourceCommit) {
     kind: plan.kind,
     ...(plan.pluginId ? { pluginId: plan.pluginId } : {}),
     version: plan.version,
+    channel: plan.channel,
     platform,
     arch,
     sourceCommit,
@@ -957,6 +958,7 @@ function validateStagedManifest(manifest, plan, platformKey, sourceCommit) {
     manifest?.state !== 'staged' ||
     manifest?.kind !== plan.kind ||
     manifest?.version !== plan.version ||
+    (manifest?.channel !== undefined && manifest.channel !== plan.channel) ||
     (manifest?.pluginId ?? null) !== (plan.pluginId ?? null) ||
     manifest?.platform !== platform ||
     manifest?.arch !== arch ||
