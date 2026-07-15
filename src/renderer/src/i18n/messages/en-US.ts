@@ -58,6 +58,7 @@ export const enUSMessages = {
   },
   account: {
     officialAccount: 'Official',
+    administratorAccount: 'Administrator',
     accountMenu: 'Account menu',
     profileTitle: 'Profile',
     profileSummary: 'Account overview',

@@ -10,6 +10,7 @@ export interface CloudAccountIdentitySnapshot {
   initials: string
   registeredAt?: string
   official?: boolean
+  administrator?: boolean
 }
 
 export interface CloudSoftwareEntitlementSnapshot {

@@ -5,6 +5,7 @@ import {
   ChartLineUpIcon,
   ChatCircleTextIcon,
   SealCheckIcon,
+  ShieldCheckIcon,
   SignInIcon,
   SignOutIcon,
   TicketIcon,
@@ -89,12 +90,17 @@ export function SidebarAccountMenu({
           <div className={styles.profileText}>
             <div className={styles.profileName}>
               <strong>{displayName}</strong>
-              {snapshot?.account.official && (
+              {snapshot?.account.administrator ? (
+                <span className={styles.administratorBadge}>
+                  <ShieldCheckIcon size={12} weight="fill" />
+                  {t('account.administratorAccount')}
+                </span>
+              ) : snapshot?.account.official ? (
                 <span className={styles.officialBadge}>
                   <SealCheckIcon size={12} weight="fill" />
                   {t('account.officialAccount')}
                 </span>
-              )}
+              ) : null}
             </div>
           </div>
         </button>

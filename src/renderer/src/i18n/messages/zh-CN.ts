@@ -57,6 +57,7 @@ export const zhCNMessages = {
   },
   account: {
     officialAccount: '官方账号',
+    administratorAccount: '管理员',
     accountMenu: '账户菜单',
     profileTitle: '个人中心',
     profileSummary: '账户概览',
