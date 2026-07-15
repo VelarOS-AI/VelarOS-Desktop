@@ -9,7 +9,7 @@ import { getFullRootScriptCommand } from '../package-scripts/full-root-scripts.m
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 
-test('release workflow pins actions and exposes release credentials only to owned release steps', async () => {
+test('release workflow keeps macOS local, pins actions, and exposes release credentials narrowly', async () => {
   const workflow = await readFile(resolve(repoRoot, '.github/workflows/release.yml'), 'utf8')
   assert.match(workflow, /^on:\n {2}workflow_dispatch:/mu)
   assert.doesNotMatch(workflow, /^ {2}push:/mu)
@@ -41,8 +41,10 @@ test('release workflow pins actions and exposes release credentials only to owne
     workflow.indexOf('  package-software:'),
     workflow.indexOf('  package-plugins:')
   )
-  assert.match(packageSoftware, /secrets\.CSC_LINK/u)
-  assert.match(packageSoftware, /secrets\.APPLE_APP_SPECIFIC_PASSWORD/u)
+  assert.doesNotMatch(packageSoftware, /macos-|darwin-arm64/u)
+  assert.match(packageSoftware, /windows-latest/u)
+  assert.match(packageSoftware, /ubuntu-latest/u)
+  assert.doesNotMatch(packageSoftware, /secrets\.(?:CSC_|APPLE_)/u)
   assert.doesNotMatch(packageSoftware, /VELAROS_RELEASE_REPO_TOKEN/u)
 
   const packageScripts = await readFile(
@@ -65,6 +67,15 @@ test('release workflow pins actions and exposes release credentials only to owne
     releaseGateCommand.indexOf('preflight:1.0') < releaseGateCommand.indexOf('check:schemas'),
     'workspace preflight must build @velaros/core before schema checks import browser tools'
   )
+  const dispatcher = await readFile(
+    resolve(repoRoot, 'scripts/publishing/dispatchReleaseCandidates.mjs'),
+    'utf8'
+  )
+  assert.ok(
+    dispatcher.indexOf('await stageMacReleaseCandidates(') <
+      dispatcher.indexOf("await command('gh', ["),
+    'macOS must be staged locally before dispatching Windows/Linux builds'
+  )
   const workspacePreflight = await readFile(
     resolve(repoRoot, 'scripts/workspace/preflight-1-0.mjs'),
     'utf8'
@@ -83,6 +94,7 @@ test('release workflow pins actions and exposes release credentials only to owne
   assert.match(packagePlugins, /actions\/setup-python@[a-f0-9]{40} # v6/u)
   assert.match(packagePlugins, /python-version: '3\.13'/u)
   assert.match(packagePlugins, /VELAROS_MARKITDOWN_PYTHON: python/u)
+  assert.doesNotMatch(packagePlugins, /macos-|darwin-arm64/u)
   assert.doesNotMatch(packagePlugins, /\$\{\{\s*(?:secrets|vars)\./u)
 
   const publishJob = workflow.slice(workflow.indexOf('  publish-candidates:'))
@@ -91,6 +103,7 @@ test('release workflow pins actions and exposes release credentials only to owne
   assert.match(publishJob, /name: Upload immutable plugin prerelease candidates/u)
   assert.equal((publishJob.match(/secrets\.VELAROS_RELEASE_REPO_TOKEN/gu) ?? []).length, 2)
   assert.equal((publishJob.match(/Real uploads require confirm_upload=true/gu) ?? []).length, 2)
+  assert.equal((publishJob.match(/--require-staged-platform darwin-arm64/gu) ?? []).length, 2)
   const catalogUploadStart = publishJob.indexOf(
     '      - name: Preserve candidate catalog for admin import'
   )

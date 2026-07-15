@@ -30,7 +30,8 @@ bun run scripts:run check:architecture:fix
 | 完整仓库门禁     | `bun run check`                   | 发布前或高风险跨层改动再跑。                                                         |
 | 1.0 发布门禁     | `bun run scripts:run release:1.0` | 组件 API、工具 schema、全仓类型、workspace preflight、当前差异架构和 diff 空白检查。 |
 | 构建桌面应用     | `bun run build`                   | 会先跑完整 `check`，用于全仓清理与完整构建。                                         |
-| 发布 macOS 应用  | `bun run release:mac`             | 保留的发布快捷入口；底层打包细分命令仍在完整命令表里。                               |
+| 本机打 macOS 包  | `bun run release:mac`             | 只在本机生成签名、公证后的 macOS 安装产物和分发 bundle。                             |
+| 发布三平台候选   | `bun run release:one-click`       | 本机 staged 上传 macOS，再由 GitHub 构建 Windows/Linux 并补齐私有候选。              |
 | 使用统一 CLI     | `velaros help`                    | `@velaros/cli` 提供的正式命令行门面。                                                |
 | 查看脚本说明     | `bun run scripts:help`            | 默认只看常用命令；加 `-- --full` 查看完整命令表。                                    |
 

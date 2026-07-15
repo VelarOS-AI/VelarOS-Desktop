@@ -1,24 +1,19 @@
 #!/usr/bin/env node
-// 用途：在本地完成版本、Git、GitHub 权限和私有仓库预检后，一键触发三平台 Release 候选工作流。
-import { execFile } from 'node:child_process'
+// 用途：本机构建并 staged 上传 macOS 候选后，一键触发 GitHub 补齐 Windows/Linux 候选。
+import { execFile, spawn } from 'node:child_process'
 import { readFile } from 'node:fs/promises'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
+
+import { assertMacPackagingHost, stageMacReleaseCandidates } from './stageMacReleaseCandidates.mjs'
 
 const execFileAsync = promisify(execFile)
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const ALLOWED_CHANNELS = new Set(['stable', 'beta', 'canary'])
 const REPOSITORY_PATTERN = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/u
 const RELEASE_ENVIRONMENT = 'release-candidates'
-const REQUIRED_PUBLISH_SECRETS = [
-  'VELAROS_RELEASE_REPO_TOKEN',
-  'CSC_LINK',
-  'CSC_KEY_PASSWORD',
-  'APPLE_ID',
-  'APPLE_APP_SPECIFIC_PASSWORD',
-  'APPLE_TEAM_ID',
-]
+const REQUIRED_PUBLISH_SECRETS = ['VELAROS_RELEASE_REPO_TOKEN']
 
 function parseArguments(argv) {
   const options = { channel: 'stable', dryRun: false, checkOnly: false }
@@ -56,10 +51,10 @@ function printHelp() {
   bun run release:one-click --check-only
 
 说明：
-  --dry-run     强制触发三平台构建验证，但不访问或修改目标 Release 仓库
-  --check-only  只做本地和 GitHub 配置预检，不触发 Actions
+  --dry-run     本机验证 macOS，远端验证 Windows/Linux；不修改目标 Release 仓库
+  --check-only  只做本机和 GitHub 配置预检，不构建、不上传、不触发 Actions
 
-真实发布会先检查目标 GitHub Release；已有完整同版本候选时不重复构建或上传。
+真实发布先在本机构建并上传 macOS staged 资产，再让 GitHub 只构建 Windows/Linux 并补齐完整候选。
 `)
 }
 
@@ -83,6 +78,23 @@ async function command(executable, args) {
     const detail = String(error?.stderr ?? error?.message ?? error).trim()
     throw new Error(`${executable} ${args.join(' ')} 失败${detail ? `：${detail}` : ''}`)
   }
+}
+
+async function inheritedCommand(executable, args) {
+  await new Promise((resolveCommand, rejectCommand) => {
+    const child = spawn(executable, args, { cwd: repoRoot, env: process.env, stdio: 'inherit' })
+    child.on('error', rejectCommand)
+    child.on('exit', (code, signal) => {
+      if (code === 0) resolveCommand()
+      else {
+        rejectCommand(
+          new Error(
+            `${executable} ${args.join(' ')} ${signal ? `收到 ${signal}` : `退出码 ${String(code)}`}`
+          )
+        )
+      }
+    })
+  })
 }
 
 async function preflight({ requirePublishConfig = true, execute = command } = {}) {
@@ -119,6 +131,7 @@ async function preflight({ requirePublishConfig = true, execute = command } = {}
   if (!REPOSITORY_PATTERN.test(sourceRepository)) throw new Error('无法确定 GitHub 源仓库')
 
   let targetRepository = null
+  let releaseToken = ''
   if (requirePublishConfig) {
     targetRepository = await execute('gh', [
       'variable',
@@ -158,8 +171,16 @@ async function preflight({ requirePublishConfig = true, execute = command } = {}
     )
     if (missingSecrets.length > 0)
       throw new Error(
-        `Environment ${RELEASE_ENVIRONMENT} 缺少真实签名发布所需 secret：${missingSecrets.join(', ')}`
+        `Environment ${RELEASE_ENVIRONMENT} 缺少远端发布所需 secret：${missingSecrets.join(', ')}`
       )
+    releaseToken =
+      process.env.VELAROS_RELEASE_REPO_TOKEN?.trim() ||
+      (await execute('gh', ['auth', 'token'])).trim()
+    if (!releaseToken) {
+      throw new Error(
+        '本机缺少可写 Release 仓库的凭据；请登录 gh 或设置 VELAROS_RELEASE_REPO_TOKEN'
+      )
+    }
   }
 
   return {
@@ -167,17 +188,29 @@ async function preflight({ requirePublishConfig = true, execute = command } = {}
     localHead,
     sourceRepository,
     targetRepository,
+    releaseToken,
     version: packageJson.version,
   }
 }
 
 async function run(options) {
+  assertMacPackagingHost()
   const context = await preflight({ requirePublishConfig: !options.dryRun })
   console.log(
     `preflight ok: ${context.sourceRepository}@${context.localHead.slice(0, 12)}${context.targetRepository ? ` -> ${context.targetRepository}` : ' (build-only dry-run)'}`
   )
   console.log(`Desktop version: ${context.version}; no version bump was performed.`)
   if (options.checkOnly) return context
+
+  await stageMacReleaseCandidates({
+    channel: options.channel,
+    dryRun: options.dryRun,
+    sourceRepository: context.sourceRepository,
+    sourceCommit: context.localHead,
+    targetRepository: context.targetRepository ?? '',
+    releaseToken: context.releaseToken,
+    runCommand: inheritedCommand,
+  })
 
   const dispatchInputs = buildDispatchInputs(options)
   await command('gh', [
@@ -196,7 +229,7 @@ async function run(options) {
     `confirm_upload=${dispatchInputs.confirm_upload}`,
   ])
   console.log(
-    `dispatched Build Release Candidates (${options.channel}${options.dryRun ? ', dry-run' : ''})`
+    `dispatched Windows/Linux Release Candidates (${options.channel}${options.dryRun ? ', dry-run' : ''})`
   )
   console.log(
     `Track it with: gh run list --repo ${context.sourceRepository} --workflow release.yml`

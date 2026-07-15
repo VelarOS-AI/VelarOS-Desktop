@@ -13,9 +13,11 @@ const DEFAULT_CATALOG_PATH = join(repoRoot, 'dist-release', 'candidate-catalog.j
 const API_VERSION = '2022-11-28'
 const CANDIDATE_MANIFEST_SCHEMA_VERSION = 1
 const CATALOG_SCHEMA_VERSION = 1
+const STAGED_MANIFEST_SCHEMA_VERSION = 1
 const ALLOWED_CHANNELS = new Set(['stable', 'beta', 'canary'])
 const ALLOWED_KINDS = new Set(['all', 'software', 'plugins'])
 const ALLOWED_SIGNATURE_STATUSES = new Set(['unsigned', 'signed', 'notarized', 'verified'])
+const PLATFORM_KEY_PATTERN = /^(darwin|win32|linux)-(arm64|x64)$/u
 const SOFTWARE_INSTALLER_EXTENSIONS = new Map([
   ['.dmg', { platform: 'darwin', artifactRole: 'installer', format: 'dmg' }],
   ['.exe', { platform: 'win32', artifactRole: 'installer', format: 'exe' }],
@@ -38,6 +40,7 @@ function parseArguments(argv) {
     channel: 'stable',
     kind: 'all',
     dryRun: false,
+    requiredStagedPlatforms: [],
   }
 
   for (let index = 0; index < argv.length; index += 1) {
@@ -82,6 +85,9 @@ function parseArguments(argv) {
       case '--kind':
         options.kind = value
         break
+      case '--require-staged-platform':
+        options.requiredStagedPlatforms.push(value)
+        break
       default:
         throw new Error(`未知参数：${argument}`)
     }
@@ -92,6 +98,11 @@ function parseArguments(argv) {
   }
   if (!ALLOWED_KINDS.has(options.kind)) {
     throw new Error(`--kind 只支持 ${[...ALLOWED_KINDS].join(' / ')}`)
+  }
+  for (const platformKey of options.requiredStagedPlatforms) {
+    if (!PLATFORM_KEY_PATTERN.test(platformKey)) {
+      throw new Error(`--require-staged-platform 平台标识无效：${platformKey}`)
+    }
   }
   if (options.repository && !/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/u.test(options.repository)) {
     throw new Error('目标仓库必须使用 owner/repository 格式')
@@ -116,6 +127,8 @@ VelarOS 私有 Release 候选上传器
   --attestations PATH      签名/公证验证步骤生成的 JSON；默认所有可执行产物为 unsigned
   --channel CHANNEL        stable / beta / canary，默认 stable
   --kind KIND              all / software / plugins，默认 all
+  --require-staged-platform PLATFORM-ARCH
+                           合并并校验已由目标平台上传的 staged 资产；可重复指定
   --source-commit SHA      源提交（CI 默认 GITHUB_SHA）
   --source-repository REPO 源代码仓库（CI 默认 GITHUB_REPOSITORY）
 `)
@@ -131,13 +144,6 @@ async function pathExists(path) {
 async function sha256OfFile(path) {
   const hash = createHash('sha256')
   for await (const chunk of createReadStream(path)) hash.update(chunk)
-  return hash.digest('hex')
-}
-
-async function sha256OfResponse(response) {
-  if (!response.body) throw new Error('GitHub 资产下载响应没有内容')
-  const hash = createHash('sha256')
-  for await (const chunk of response.body) hash.update(chunk)
   return hash.digest('hex')
 }
 
@@ -383,6 +389,121 @@ function buildCandidateReleaseManifest(plan) {
   }
 }
 
+function stagedManifestFileName(plan, platformKey) {
+  return plan.kind === 'software'
+    ? `staged-desktop-v${plan.version}-${platformKey}.json`
+    : `staged-plugin-${plan.pluginId}-v${plan.version}-${platformKey}.json`
+}
+
+function isStagedManifestFileNameForPlan(plan, fileName) {
+  const prefix =
+    plan.kind === 'software'
+      ? `staged-desktop-v${plan.version}-`
+      : `staged-plugin-${plan.pluginId}-v${plan.version}-`
+  if (!fileName.startsWith(prefix) || !fileName.endsWith('.json')) return false
+  return PLATFORM_KEY_PATTERN.test(fileName.slice(prefix.length, -'.json'.length))
+}
+
+function stagedArtifactRecord(artifact) {
+  return {
+    kind: artifact.kind,
+    ...(artifact.pluginId ? { pluginId: artifact.pluginId } : {}),
+    version: artifact.version,
+    platform: artifact.platform,
+    arch: artifact.arch,
+    fileName: artifact.fileName,
+    sha256: artifact.sha256,
+    sizeBytes: artifact.sizeBytes,
+    signatureStatus: artifact.signatureStatus,
+    artifactRole: artifact.artifactRole,
+    format: artifact.format,
+  }
+}
+
+function buildStagedReleaseManifest(plan, platformKey, sourceCommit) {
+  const { platform, arch } = splitPlatformKey(platformKey)
+  const artifacts = plan.artifacts.filter(
+    (artifact) => artifact.platform === platform && artifact.arch === arch
+  )
+  if (artifacts.length === 0) {
+    throw new Error(`${plan.tag} 没有 ${platformKey} staged 资产`)
+  }
+  if (artifacts.length !== plan.artifacts.length) {
+    throw new Error(`${plan.tag} staged 上传只能包含单个平台：${platformKey}`)
+  }
+  validateSourceCommit(sourceCommit)
+  if (!sourceCommit) throw new Error(`${plan.tag} staged 上传必须绑定 source commit`)
+  return {
+    schemaVersion: STAGED_MANIFEST_SCHEMA_VERSION,
+    state: 'staged',
+    kind: plan.kind,
+    ...(plan.pluginId ? { pluginId: plan.pluginId } : {}),
+    version: plan.version,
+    platform,
+    arch,
+    sourceCommit,
+    artifacts: artifacts.map(stagedArtifactRecord),
+  }
+}
+
+function artifactFromStagedRecord(record, plan, platformKey) {
+  const { platform, arch } = splitPlatformKey(platformKey)
+  if (!record || typeof record !== 'object') throw new Error('staged 资产结构无效')
+  if (record.kind !== plan.kind || record.version !== plan.version) {
+    throw new Error(`${plan.tag}/${platformKey} staged 资产种类或版本不匹配`)
+  }
+  if ((record.pluginId ?? null) !== (plan.pluginId ?? null)) {
+    throw new Error(`${plan.tag}/${platformKey} staged 插件 id 不匹配`)
+  }
+  if (record.platform !== platform || record.arch !== arch) {
+    throw new Error(`${plan.tag}/${platformKey} staged 资产平台不匹配`)
+  }
+  if (typeof record.fileName !== 'string' || basename(record.fileName) !== record.fileName) {
+    throw new Error(`${plan.tag}/${platformKey} staged 资产文件名无效`)
+  }
+  if (!/^[a-f0-9]{64}$/u.test(record.sha256)) {
+    throw new Error(`${plan.tag}/${record.fileName} staged sha256 无效`)
+  }
+  if (!Number.isSafeInteger(record.sizeBytes) || record.sizeBytes < 0) {
+    throw new Error(`${plan.tag}/${record.fileName} staged 文件大小无效`)
+  }
+  if (!ALLOWED_SIGNATURE_STATUSES.has(record.signatureStatus)) {
+    throw new Error(`${plan.tag}/${record.fileName} staged signatureStatus 无效`)
+  }
+  if (
+    typeof record.artifactRole !== 'string' ||
+    !record.artifactRole ||
+    typeof record.format !== 'string' ||
+    !record.format
+  ) {
+    throw new Error(`${plan.tag}/${record.fileName} staged 资产角色或格式无效`)
+  }
+  const artifact = {
+    path: null,
+    fileName: record.fileName,
+    platform,
+    arch,
+    kind: plan.kind,
+    ...(plan.pluginId ? { pluginId: plan.pluginId } : {}),
+    version: plan.version,
+    artifactRole: record.artifactRole,
+    format: record.format,
+    sha256: record.sha256,
+    sizeBytes: record.sizeBytes,
+    signatureStatus: record.signatureStatus,
+    staged: true,
+  }
+  if (
+    artifact.signatureStatus !== 'unsigned' &&
+    !allowedAttestationStatuses(artifact).has(artifact.signatureStatus)
+  ) {
+    throw new Error(
+      `${plan.tag}/${record.fileName} staged 资产不能标记为 ${artifact.signatureStatus}`
+    )
+  }
+  return artifact
+}
+
 function allowedAttestationStatuses(artifact) {
   switch (artifact.format) {
     case 'dmg':
@@ -460,6 +581,26 @@ async function writeCandidateManifest(plan, directory) {
     pluginId: plan.pluginId,
     version: plan.version,
     artifactRole: 'candidate-manifest',
+    format: 'json',
+  })
+}
+
+async function writeStagedManifest(plan, platformKey, sourceCommit, directory) {
+  await mkdir(directory, { recursive: true })
+  const path = join(directory, stagedManifestFileName(plan, platformKey))
+  await writeFile(
+    path,
+    `${JSON.stringify(buildStagedReleaseManifest(plan, platformKey, sourceCommit), null, 2)}\n`
+  )
+  return createArtifact({
+    path,
+    fileName: basename(path),
+    platform: 'metadata',
+    arch: 'any',
+    kind: plan.kind,
+    pluginId: plan.pluginId,
+    version: plan.version,
+    artifactRole: 'staged-manifest',
     format: 'json',
   })
 }
@@ -545,15 +686,12 @@ class GitHubReleaseClient {
     }
   }
 
-  async remoteAssetSha256(asset) {
-    const digest = typeof asset.digest === 'string' ? asset.digest : ''
-    if (/^sha256:[a-f0-9]{64}$/u.test(digest)) return digest.slice('sha256:'.length)
-
+  async downloadAssetBytes(asset) {
     const apiResponse = await this.request(
       `https://api.github.com/repos/${this.repository}/releases/assets/${asset.id}`,
       { headers: this.headers('application/octet-stream'), redirect: 'manual' }
     )
-    if (apiResponse.status === 200) return sha256OfResponse(apiResponse)
+    if (apiResponse.status === 200) return Buffer.from(await apiResponse.arrayBuffer())
     if (apiResponse.status !== 302) {
       throw new Error(`GitHub 资产 ${asset.name} 下载校验返回 ${apiResponse.status}`)
     }
@@ -569,7 +707,23 @@ class GitHubReleaseClient {
     if (!assetResponse.ok) {
       throw new Error(`GitHub 资产 ${asset.name} 的签名地址返回 ${assetResponse.status}`)
     }
-    return sha256OfResponse(assetResponse)
+    return Buffer.from(await assetResponse.arrayBuffer())
+  }
+
+  async remoteAssetSha256(asset) {
+    const digest = typeof asset.digest === 'string' ? asset.digest : ''
+    if (/^sha256:[a-f0-9]{64}$/u.test(digest)) return digest.slice('sha256:'.length)
+    return createHash('sha256')
+      .update(await this.downloadAssetBytes(asset))
+      .digest('hex')
+  }
+
+  async readJsonAsset(asset) {
+    try {
+      return JSON.parse((await this.downloadAssetBytes(asset)).toString('utf8'))
+    } catch {
+      throw new Error(`GitHub 资产 ${asset.name} 不是有效 JSON`)
+    }
   }
 
   async uploadAsset(releaseId, artifact) {
@@ -605,6 +759,145 @@ async function verifyRemoteAsset(client, remoteAsset, localArtifact) {
       `${localArtifact.fileName} 已存在但 sha256 变化；同版本禁止覆盖，请先提升版本号`
     )
   }
+}
+
+async function stagePlan({
+  plan,
+  platformKey,
+  client,
+  manifestDirectory,
+  sourceRepository,
+  sourceCommit,
+}) {
+  const manifestArtifact = await writeStagedManifest(
+    plan,
+    platformKey,
+    sourceCommit,
+    manifestDirectory
+  )
+  let release = await client.getReleaseByTag(plan.tag)
+  if (release && (release.draft || !release.prerelease)) {
+    throw new Error(`${plan.tag} 不是 published prerelease candidate，拒绝修改`)
+  }
+  if (!release) {
+    release = await client.createCandidateRelease({
+      tag: plan.tag,
+      title: plan.title,
+      sourceRepository,
+      sourceCommit,
+    })
+    console.log(`created private prerelease candidate ${plan.tag} (#${release.id})`)
+  }
+
+  const remoteAssets = await client.listReleaseAssets(release.id)
+  const remoteByName = new Map(remoteAssets.map((asset) => [asset.name, asset]))
+  for (const artifact of [...plan.artifacts, manifestArtifact]) {
+    const existing = remoteByName.get(artifact.fileName)
+    if (existing) await verifyRemoteAsset(client, existing, artifact)
+  }
+
+  for (const artifact of plan.artifacts) {
+    if (remoteByName.has(artifact.fileName)) {
+      console.log(`skip unchanged ${plan.tag}/${artifact.fileName}`)
+      continue
+    }
+    await client.uploadAsset(release.id, artifact)
+    console.log(`staged ${plan.tag}/${artifact.fileName}`)
+  }
+  if (remoteByName.has(manifestArtifact.fileName)) {
+    console.log(`skip unchanged ${plan.tag}/${manifestArtifact.fileName}`)
+  } else {
+    await client.uploadAsset(release.id, manifestArtifact)
+    console.log(`staged ${plan.tag}/${manifestArtifact.fileName} last`)
+  }
+  return { plan, releaseId: String(release.id), manifestArtifact }
+}
+
+function validateStagedManifest(manifest, plan, platformKey, sourceCommit) {
+  const { platform, arch } = splitPlatformKey(platformKey)
+  if (
+    manifest?.schemaVersion !== STAGED_MANIFEST_SCHEMA_VERSION ||
+    manifest?.state !== 'staged' ||
+    manifest?.kind !== plan.kind ||
+    manifest?.version !== plan.version ||
+    (manifest?.pluginId ?? null) !== (plan.pluginId ?? null) ||
+    manifest?.platform !== platform ||
+    manifest?.arch !== arch ||
+    !Array.isArray(manifest?.artifacts) ||
+    manifest.artifacts.length === 0
+  ) {
+    throw new Error(`${plan.tag}/${platformKey} staged manifest 结构或版本不匹配`)
+  }
+  if (manifest.sourceCommit !== sourceCommit) {
+    throw new Error(
+      `${plan.tag}/${platformKey} staged source commit ${String(manifest.sourceCommit)} 与当前 ${sourceCommit} 不一致；请提升版本后重新构建`
+    )
+  }
+  return manifest.artifacts.map((record) => artifactFromStagedRecord(record, plan, platformKey))
+}
+
+async function loadStagedArtifacts({ plan, platformKey, client, sourceCommit, required = true }) {
+  const release = await client.getReleaseByTag(plan.tag)
+  if (!release) {
+    if (!required) return null
+    throw new Error(`${plan.tag} 缺少本机 ${platformKey} staged Release`)
+  }
+  if (release.draft || !release.prerelease) {
+    throw new Error(`${plan.tag} 不是 published prerelease candidate，拒绝读取 staged 资产`)
+  }
+  const remoteAssets = await client.listReleaseAssets(release.id)
+  const remoteByName = new Map(remoteAssets.map((asset) => [asset.name, asset]))
+  const manifestName = stagedManifestFileName(plan, platformKey)
+  const remoteManifest = remoteByName.get(manifestName)
+  if (!remoteManifest) {
+    if (!required) return null
+    throw new Error(`${plan.tag} 缺少本机 staged 清单 ${manifestName}`)
+  }
+  const artifacts = validateStagedManifest(
+    await client.readJsonAsset(remoteManifest),
+    plan,
+    platformKey,
+    sourceCommit
+  )
+  for (const artifact of artifacts) {
+    const remoteAsset = remoteByName.get(artifact.fileName)
+    if (!remoteAsset) throw new Error(`${plan.tag} 缺少 staged 资产 ${artifact.fileName}`)
+    await verifyRemoteAsset(client, remoteAsset, artifact)
+  }
+  return artifacts
+}
+
+function mergeStagedArtifacts(plan, stagedArtifacts) {
+  const byFileName = new Map(plan.artifacts.map((artifact) => [artifact.fileName, artifact]))
+  const byRole = new Map(
+    plan.artifacts.map((artifact) => [
+      `${artifact.platform}-${artifact.arch}-${artifact.artifactRole}-${artifact.format}`,
+      artifact,
+    ])
+  )
+  for (const artifact of stagedArtifacts) {
+    if (byFileName.has(artifact.fileName)) {
+      throw new Error(`${plan.tag} staged 资产文件名与远端构建冲突：${artifact.fileName}`)
+    }
+    const roleKey = `${artifact.platform}-${artifact.arch}-${artifact.artifactRole}-${artifact.format}`
+    if (byRole.has(roleKey)) throw new Error(`${plan.tag} staged 资产角色重复：${roleKey}`)
+    byFileName.set(artifact.fileName, artifact)
+    byRole.set(roleKey, artifact)
+  }
+  plan.artifacts = [...byFileName.values()].sort((left, right) =>
+    left.fileName.localeCompare(right.fileName)
+  )
+  return plan
+}
+
+async function hydratePlanFromStagedPlatforms({ plan, platformKeys, client, sourceCommit }) {
+  for (const platformKey of platformKeys) {
+    mergeStagedArtifacts(
+      plan,
+      await loadStagedArtifacts({ plan, platformKey, client, sourceCommit, required: true })
+    )
+  }
+  return plan
 }
 
 async function publishPlan({
@@ -645,7 +938,10 @@ async function publishPlan({
   const expectedNames = new Set(expectedArtifacts.map((artifact) => artifact.fileName))
   const allowedChannelManifests = allowedCandidateManifestFileNames(plan)
   const unexpected = remoteAssets.filter(
-    (asset) => !expectedNames.has(asset.name) && !allowedChannelManifests.has(asset.name)
+    (asset) =>
+      !expectedNames.has(asset.name) &&
+      !allowedChannelManifests.has(asset.name) &&
+      !isStagedManifestFileNameForPlan(plan, asset.name)
   )
   if (unexpected.length > 0) {
     throw new Error(
@@ -667,6 +963,8 @@ async function publishPlan({
     const uploaded = !remoteAsset && !dryRun
     if (remoteAsset) {
       console.log(`skip unchanged ${plan.tag}/${artifact.fileName}`)
+    } else if (artifact.staged) {
+      throw new Error(`${plan.tag} staged 资产在最终发布前消失：${artifact.fileName}`)
     } else if (dryRun) {
       console.log(`[dry-run] would upload ${plan.tag}/${artifact.fileName}`)
     } else {
@@ -910,15 +1208,15 @@ async function run(options) {
     privateKeyBase64: process.env.VELAROS_RELEASE_ATTESTATION_PRIVATE_KEY ?? '',
     keyId: process.env.VELAROS_RELEASE_ATTESTATION_KEY_ID ?? '',
   }
-  const signingConfig = parseCatalogSigningConfig(catalogSigningOptions)
-  assertCatalogCanBeEmitted(
-    plans.flatMap((plan) => plan.artifacts),
-    signingConfig
-  )
 
   const sourceCommit = await resolveGitCommit(options.sourceCommit)
   validateSourceCommit(sourceCommit)
   if (options.dryRun) {
+    const signingConfig = parseCatalogSigningConfig(catalogSigningOptions)
+    assertCatalogCanBeEmitted(
+      plans.flatMap((plan) => plan.artifacts),
+      signingConfig
+    )
     console.log(`dry-run: ${plans.length} candidate release(s), no GitHub access or upload`)
     return { plans, catalogPath: await writeDryRunPlan(plans, options.catalogPath, sourceCommit) }
   }
@@ -930,6 +1228,19 @@ async function run(options) {
     token: options.token,
   })
   await client.assertPrivateRepository()
+  for (const plan of plans) {
+    await hydratePlanFromStagedPlatforms({
+      plan,
+      platformKeys: options.requiredStagedPlatforms,
+      client,
+      sourceCommit,
+    })
+  }
+  const signingConfig = parseCatalogSigningConfig(catalogSigningOptions)
+  assertCatalogCanBeEmitted(
+    plans.flatMap((plan) => plan.artifacts),
+    signingConfig
+  )
   const manifestDirectory = join(dirname(options.catalogPath), 'release-manifests')
   const results = []
   for (const plan of plans) {
@@ -971,12 +1282,17 @@ export {
   buildCloudImportCatalog,
   buildPluginPlans,
   buildSoftwarePlan,
+  buildStagedReleaseManifest,
   canonicalJson,
   GitHubReleaseClient,
+  hydratePlanFromStagedPlatforms,
   isTrustedGitHubAssetHost,
+  loadStagedArtifacts,
   parseArguments,
   publishPlan,
   run,
+  stagedManifestFileName,
+  stagePlan,
   validateSourceCommit,
   versionedFileName,
 }

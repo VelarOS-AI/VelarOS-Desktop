@@ -294,7 +294,8 @@ function printMarkdown(rows) {
 | --- | --- |
 | 启动桌面开发环境 | \`bun run dev\` |
 | 完整发布门禁 | \`bun run check\` |
-| 发布 macOS 应用 | \`bun run release:mac\` |
+| 本机打 macOS 包 | \`bun run release:mac\` |
+| 发布三平台候选 | \`bun run release:one-click --channel canary\` |
 | 查看脚本说明 | \`bun run scripts:help\` |
 | 运行完整命令表 | \`bun run scripts:run <script>\` |
 

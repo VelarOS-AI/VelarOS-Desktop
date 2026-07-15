@@ -134,12 +134,12 @@ const ROOT_SCRIPT_METADATA = {
   'release:candidates': {
     category: CATEGORY_LABELS.packaging,
     audience: AUDIENCE_LABELS.release,
-    summary: '把三平台软件和插件幂等上传为私有 GitHub prerelease 候选，并生成 Cloud 导入清单。',
+    summary: '合并本机 staged 与远端产物，幂等上传完整私有 prerelease 候选和 Cloud 清单。',
   },
   'release:one-click': {
     category: CATEGORY_LABELS.packaging,
     audience: AUDIENCE_LABELS.release,
-    summary: '预检版本、干净工作区、GitHub 权限和私有目标仓库后，触发三平台候选构建上传。',
+    summary: '本机构建上传 macOS staged 资产，再触发 GitHub 构建 Windows/Linux 并补齐候选。',
   },
   'plugins:archive': {
     category: CATEGORY_LABELS.packaging,

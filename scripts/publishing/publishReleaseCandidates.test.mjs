@@ -12,9 +12,11 @@ import {
   buildPluginPlans,
   buildSoftwarePlan,
   canonicalJson,
+  hydratePlanFromStagedPlatforms,
   isTrustedGitHubAssetHost,
   parseArguments,
   publishPlan,
+  stagePlan,
   validateSourceCommit,
 } from './publishReleaseCandidates.mjs'
 
@@ -89,11 +91,16 @@ class FakeGitHubClient {
       name: artifact.fileName,
       size: artifact.sizeBytes,
       sha256: artifact.sha256,
+      content: await readFile(artifact.path),
     }
     this.nextAssetId += 1
     this.assets.push(asset)
     this.uploads.push(asset.name)
     return asset
+  }
+
+  async readJsonAsset(asset) {
+    return JSON.parse(asset.content.toString('utf8'))
   }
 }
 
@@ -232,6 +239,111 @@ describe('release candidate publisher', () => {
         },
       ],
     })
+  })
+
+  test('merges locally staged macOS assets before publishing the complete Desktop manifest', async () => {
+    const root = await temporaryRoot()
+    const macInstallers = join(root, 'mac-installers')
+    const remoteInstallers = join(root, 'remote-installers')
+    const manifests = join(root, 'manifests')
+    await writeFileWithParents(
+      join(macInstallers, 'velaros-installer-darwin-arm64', 'VelarOS-2.0.1.dmg'),
+      'mac-dmg'
+    )
+    await writeFileWithParents(
+      join(macInstallers, 'velaros-installer-darwin-arm64', 'VelarOS-2.0.1-mac.zip'),
+      'mac-zip'
+    )
+    await writeFileWithParents(
+      join(remoteInstallers, 'velaros-installer-win32-x64', 'VelarOS-2.0.1.exe'),
+      'windows'
+    )
+    await writeFileWithParents(
+      join(remoteInstallers, 'velaros-installer-linux-x64', 'VelarOS-2.0.1.AppImage'),
+      'linux'
+    )
+    const client = new FakeGitHubClient()
+    const macPlan = await buildSoftwarePlan({
+      installersDirectory: macInstallers,
+      version: '2.0.1',
+      channel: 'stable',
+    })
+    await stagePlan({
+      plan: macPlan,
+      platformKey: 'darwin-arm64',
+      client,
+      manifestDirectory: manifests,
+      sourceRepository: 'Error-Zhang/VelarOS-Desktop',
+      sourceCommit: 'a'.repeat(40),
+    })
+
+    const remotePlan = await buildSoftwarePlan({
+      installersDirectory: remoteInstallers,
+      version: '2.0.1',
+      channel: 'stable',
+    })
+    await hydratePlanFromStagedPlatforms({
+      plan: remotePlan,
+      platformKeys: ['darwin-arm64'],
+      client,
+      sourceCommit: 'a'.repeat(40),
+    })
+    assert.deepEqual([...new Set(remotePlan.artifacts.map(({ platform }) => platform))].sort(), [
+      'darwin',
+      'linux',
+      'win32',
+    ])
+
+    await publishPlan({
+      plan: remotePlan,
+      client,
+      manifestDirectory: manifests,
+      dryRun: false,
+      sourceRepository: 'Error-Zhang/VelarOS-Desktop',
+      sourceCommit: 'a'.repeat(40),
+    })
+    const manifest = JSON.parse(
+      await readFile(join(manifests, 'candidate-desktop-v2.0.1-stable.json'), 'utf8')
+    )
+    assert.deepEqual([...new Set(manifest.artifacts.map(({ platform }) => platform))].sort(), [
+      'darwin',
+      'linux',
+      'win32',
+    ])
+  })
+
+  test('rejects a staged platform built from a different source commit', async () => {
+    const root = await temporaryRoot()
+    const installers = join(root, 'installers')
+    const manifests = join(root, 'manifests')
+    await writeFileWithParents(
+      join(installers, 'velaros-installer-darwin-arm64', 'VelarOS-2.0.2.dmg'),
+      'mac'
+    )
+    const client = new FakeGitHubClient()
+    const stagedPlan = await buildSoftwarePlan({
+      installersDirectory: installers,
+      version: '2.0.2',
+      channel: 'stable',
+    })
+    await stagePlan({
+      plan: stagedPlan,
+      platformKey: 'darwin-arm64',
+      client,
+      manifestDirectory: manifests,
+      sourceRepository: 'Error-Zhang/VelarOS-Desktop',
+      sourceCommit: 'a'.repeat(40),
+    })
+
+    await assert.rejects(
+      hydratePlanFromStagedPlatforms({
+        plan: { ...stagedPlan, artifacts: [] },
+        platformKeys: ['darwin-arm64'],
+        client,
+        sourceCommit: 'b'.repeat(40),
+      }),
+      /source commit/u
+    )
   })
 
   test('reuses unchanged binaries across canary and stable without allowing arbitrary extras', async () => {
@@ -454,6 +566,14 @@ describe('release candidate publisher', () => {
     assert.equal(validateSourceCommit('abcdef0'), 'abcdef0')
     assert.throws(() => validateSourceCommit('abc123'), /7–64 位十六进制/u)
     assert.throws(() => validateSourceCommit('not-a-git-sha'), /7–64 位十六进制/u)
+    assert.deepEqual(
+      parseArguments(['--require-staged-platform', 'darwin-arm64']).requiredStagedPlatforms,
+      ['darwin-arm64']
+    )
+    assert.throws(
+      () => parseArguments(['--require-staged-platform', 'macOS-arm64']),
+      /平台标识无效/u
+    )
     assert.equal(isTrustedGitHubAssetHost('release-assets.githubusercontent.com'), true)
     assert.equal(isTrustedGitHubAssetHost('github.com.evil.example'), false)
     assert.equal(isTrustedGitHubAssetHost('evilgithubusercontent.com'), false)

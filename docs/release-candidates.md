@@ -12,12 +12,11 @@
 3. 在 GitHub 仓库设置中创建 `release-candidates` Environment。当前私有 GitHub Free 方案只把它作为部署记录和发布 secret 的隔离边界，不依赖 required reviewer；真实上传由 `confirm_upload` 和 Cloud 后台启用两层门禁控制。
 4. 在 `release-candidates` Environment 的 Actions secrets 中配置：
    - `VELAROS_RELEASE_REPO_TOKEN`：只授权目标私有仓库 `Contents: Read and write` 的 fine-grained token。源码仓库的默认 `GITHUB_TOKEN` 不能跨仓库写 Release。
-   - `CSC_LINK`：Developer ID Application 证书的 `.p12` base64 内容；只注入 macOS 构建。
-   - `CSC_KEY_PASSWORD`：上述 `.p12` 的导出密码。
-   - `APPLE_ID`、`APPLE_APP_SPECIFIC_PASSWORD`、`APPLE_TEAM_ID`：Apple 公证账号、App 专用密码和团队 ID。三项必须同时配置。
    - `VELAROS_RELEASE_INGEST_TOKEN`：可选，且必须与 catalog URL 同时配置。脚本只向 HTTPS 地址发送它，`localhost` 开发环境除外。
    - `VELAROS_RELEASE_ATTESTATION_PRIVATE_KEY`：可选的 Ed25519 PKCS8 DER base64；只在产生可信状态的 catalog 时配置。
-5. Cloud 运行环境使用另一枚只读凭据读取私有 Release 资产。上传凭据和下载凭据必须分开。
+5. 发布用 Mac 在本机钥匙串安装 Developer ID Application 证书，并按 [`docs/packaging.md`](./packaging.md) 配置 `APPLE_KEYCHAIN_PROFILE`。Apple 证书和公证凭据不再进入 GitHub Actions。
+6. 本机执行 `gh auth login`，并确保当前 token 对目标私有 Release 仓库有写权限；也可以只在本机设置 `VELAROS_RELEASE_REPO_TOKEN` 覆盖 `gh auth token`。
+7. Cloud 运行环境使用另一枚只读凭据读取私有 Release 资产。上传凭据和下载凭据必须分开。
 
 上传器会在任何写操作前查询目标仓库；只要仓库不是 `private` 就会直接失败。
 
@@ -31,17 +30,21 @@
 bun run release:one-click --channel canary
 ```
 
-这个命令只做版本、clean tree、upstream 和 `gh auth` 预检，然后 dispatch 远端工作流；非 dry-run 还会检查 Actions variable、`release-candidates` Environment secret 和目标仓库私有性，并显式传入 `confirm_upload=true`。它不会自动改版本、提交或 push。可以用 `--check-only` 只预检，用 `--dry-run` 在凭证尚未准备好时触发完整三平台构建；dry-run 会传 `confirm_upload=false`，不要求发布仓库配置、也不写目标 Release 仓库。
+这个命令先检查版本、clean tree、upstream、Apple Silicon 宿主、`gh auth`、Actions variable、远端发布 secret 和目标仓库私有性。然后它在本机原生构建 macOS 软件及缺失的 macOS 资源插件，直接把二进制和 `staged-*.json` 上传到目标私有 Release，最后 dispatch 只包含 Windows/Linux 的远端工作流。远端校验 staged 清单的 SHA-256、大小和 source commit，补齐另外两个平台后才上传最终 `candidate-*.json` 完成标记。
+
+它不会自动改版本、提交或 push。可以用 `--check-only` 只预检；`--dry-run` 会在本机验证 macOS、在 Actions 验证 Windows/Linux，但不会访问或修改目标 Release 仓库。中途中断后重跑会复用同一 commit 已上传的 macOS staged 资产，不会重复等待 Apple 公证。
 
 在 GitHub Actions 中运行 **Build Release Candidates**：
 
 - `channel` 选择候选将来的目标通道：`stable`、`beta` 或 `canary`。
-- `dry_run=true` 会强制完成三平台构建和本地清单校验，但不会访问或修改 Release 仓库；它是显式的全量构建验证模式。
+- `dry_run=true` 只负责远端 Windows/Linux 构建验证；完整的一键 dry-run 仍应从本机执行上面的命令，以同时验证本机 macOS。
 - `confirm_upload` 默认是 `false`。只有 `dry_run=false` 且显式设置 `confirm_upload=true`，才会创建私有仓库中的 published prerelease 候选并上传资产；两者都为 `false` 时工作流会在构建前失败。
+
+真实发布不要直接从 Actions 页面起跑：必须先由同一 source commit 的本机步骤上传 `darwin-arm64` staged 资产。缺少 staged 清单时，远端最终发布会失败，而不会伪造一个只有 Windows/Linux 的完整候选。
 
 工作流只支持手动 `workflow_dispatch`，推送分支或 tag 都不会自动发布。
 
-真实发布会先查询私有 GitHub Release。某个版本只要已经存在最后上传的 `candidate-*.json` 完成标记，就不会再次构建或上传；只有版本缺失、或上一次中断而没有完成标记时才会进入对应的原生矩阵。Desktop 和插件矩阵互不依赖，插件版本变化不会触发 Desktop 重打。
+本机和远端都会先查询私有 GitHub Release。某个版本只要已经存在最后上传的 `candidate-*.json` 完成标记，就不会再次构建或上传；只有版本缺失、或上一次中断而没有完成标记时才会继续。`staged-*.json` 只证明 macOS 资产已按某个 source commit 就绪，不代表三平台完整。Desktop 和插件矩阵互不依赖，插件版本变化不会触发 Desktop 重打。
 
 Actions 中间构建产物只保留 1 天；最终二进制以私有 GitHub Release 为准。Cloud 导入清单和构建计划保留 7 天。
 
@@ -62,7 +65,7 @@ bun run release:candidates --dry-run \
 - 每个插件版本来自 `scripts/build/resourcePluginCatalog.mjs` 的发布版本源（CodeGraph 跟随依赖包版本），tag 为 `plugin-<id>-v<version>`。插件彼此独立；只提升一个插件版本时，其他插件会在构建前被跳过。
 - Release 已有同名、同大小、同 SHA-256 的资产时跳过上传。
 - 同一个版本下只要文件大小或 SHA-256 改变，脚本就失败并要求提升版本号；不会删除或覆盖远端资产。
-- 每个 Release 最后上传一份带 channel 的确定性 `candidate-*-<channel>.json`。同一版本可以先进入 canary、再进入 stable；不同 channel 的 manifest 互不覆盖。最后上传可让中途失败的 Release 在重跑时补齐，而不会把不完整候选误认为完整。
+- 本机先上传不代表完成的 `staged-*-darwin-arm64.json`，内容绑定 source commit、平台资产 SHA-256 和大小。远端最后上传带 channel 的确定性 `candidate-*-<channel>.json`；只有它才是完整候选标记。最后上传可让中途失败的 Release 在重跑时补齐，而不会把只有 macOS 的候选误认为完整。
 
 主程序构建不再生成或携带 codegraph、markitdown、cloakbrowser、computer-use、whisper。插件由 `plugins:build [ids...]` 独立构建，再由 `plugins:archive [ids...]` 归档，因此插件更新不再扩大安装包或触发 Desktop 重新签名、公证。
 

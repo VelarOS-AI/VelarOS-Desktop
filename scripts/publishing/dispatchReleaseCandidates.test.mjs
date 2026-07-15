@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
 import { buildDispatchInputs, parseArguments, preflight } from './dispatchReleaseCandidates.mjs'
+import { assertMacPackagingHost, isMacInstallerAsset } from './stageMacReleaseCandidates.mjs'
 
 test('parses one-click dispatch options without changing versions', () => {
   assert.deepEqual(parseArguments(['--channel', 'canary', '--dry-run']), {
@@ -31,6 +32,15 @@ test('requires explicit upload confirmation only for a real one-click release', 
   })
 })
 
+test('local release accepts only the native Apple Silicon host and macOS installer assets', () => {
+  assert.doesNotThrow(() => assertMacPackagingHost({ platform: 'darwin', arch: 'arm64' }))
+  assert.throws(() => assertMacPackagingHost({ platform: 'linux', arch: 'x64' }), /darwin-arm64/u)
+  assert.equal(isMacInstallerAsset('VelarOS-0.1.0-arm64.dmg'), true)
+  assert.equal(isMacInstallerAsset('VelarOS-0.1.0-arm64-mac.zip'), true)
+  assert.equal(isMacInstallerAsset('latest-mac.yml'), true)
+  assert.equal(isMacInstallerAsset('VelarOS-0.1.0.exe'), false)
+})
+
 test('build-only dry-run preflight does not require target repo variable or write secret', async () => {
   const calls = []
   const execute = async (executable, args) => {
@@ -56,7 +66,7 @@ test('build-only dry-run preflight does not require target repo variable or writ
   )
 })
 
-test('publish preflight requires upload, signing, and notarization secrets', async () => {
+test('publish preflight requires only the remote publisher token in Actions', async () => {
   const calls = []
   const execute = async (executable, args) => {
     calls.push([executable, ...args])
@@ -68,17 +78,8 @@ test('publish preflight requires upload, signing, and notarization secrets', asy
     if (key.includes('variable get VELAROS_RELEASE_REPOSITORY'))
       return 'Error-Zhang/VelarOS-Releases'
     if (key.includes('repo view Error-Zhang/VelarOS-Releases')) return 'PRIVATE'
-    if (key.includes('secret list'))
-      return JSON.stringify(
-        [
-          'VELAROS_RELEASE_REPO_TOKEN',
-          'CSC_LINK',
-          'CSC_KEY_PASSWORD',
-          'APPLE_ID',
-          'APPLE_APP_SPECIFIC_PASSWORD',
-          'APPLE_TEAM_ID',
-        ].map((name) => ({ name }))
-      )
+    if (key.includes('secret list')) return JSON.stringify([{ name: 'VELAROS_RELEASE_REPO_TOKEN' }])
+    if (key === 'gh auth token') return 'local-release-token'
     return ''
   }
 
@@ -93,7 +94,7 @@ test('publish preflight requires upload, signing, and notarization secrets', asy
   )
 })
 
-test('publish preflight reports missing signing credentials before dispatch', async () => {
+test('publish preflight reports a missing remote publisher token before dispatch', async () => {
   const execute = async (executable, args) => {
     const key = [executable, ...args].join(' ')
     if (key.includes('status --porcelain')) return ''
@@ -103,12 +104,9 @@ test('publish preflight reports missing signing credentials before dispatch', as
     if (key.includes('variable get VELAROS_RELEASE_REPOSITORY'))
       return 'Error-Zhang/VelarOS-Releases'
     if (key.includes('repo view Error-Zhang/VelarOS-Releases')) return 'PRIVATE'
-    if (key.includes('secret list')) return JSON.stringify([{ name: 'VELAROS_RELEASE_REPO_TOKEN' }])
+    if (key.includes('secret list')) return JSON.stringify([])
     return ''
   }
 
-  await assert.rejects(
-    preflight({ execute }),
-    /CSC_LINK, CSC_KEY_PASSWORD, APPLE_ID, APPLE_APP_SPECIFIC_PASSWORD, APPLE_TEAM_ID/u
-  )
+  await assert.rejects(preflight({ execute }), /VELAROS_RELEASE_REPO_TOKEN/u)
 })

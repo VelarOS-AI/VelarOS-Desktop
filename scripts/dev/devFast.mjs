@@ -323,6 +323,16 @@ async function buildElectronEntrypoints(options) {
       outfile: join(outDir, 'main/index.js'),
       plugins: [createAssetPlugin(outDir)],
     }),
+    // Workbench 语言服务跑在 worker 线程里；LanguageServiceWorkerClient 通过
+    // `new Worker(__dirname/workbench-language-worker.js)` 加载它。electron.vite.config.ts
+    // 的 rollup 入口里已声明该产物，快速 dev 构建必须同样产出，否则 worker 起不来会让
+    // 诊断/补全/悬浮等全部语言服务请求静默失败（编辑器不再显示语法错误）。
+    esbuild({
+      ...common,
+      entryPoints: ['src/main/workspace/workbench/LanguageServiceWorker.ts'],
+      outfile: join(outDir, 'main/workbench-language-worker.js'),
+      plugins: [createAssetPlugin(outDir)],
+    }),
     esbuild({
       ...common,
       entryPoints: ['src/preload/index.ts'],

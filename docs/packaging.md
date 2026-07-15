@@ -53,7 +53,13 @@ xcrun notarytool store-credentials "velaros-notary" \
 APPLE_KEYCHAIN_PROFILE=velaros-notary bun run release:mac
 ```
 
-CI 可改用 `APPLE_API_KEY`、`APPLE_API_KEY_ID`、`APPLE_API_ISSUER`，或 `APPLE_ID`、`APPLE_APP_SPECIFIC_PASSWORD`、`APPLE_TEAM_ID`。证书通过 `CSC_LINK` / `CSC_KEY_PASSWORD` 注入。
+完整候选发布使用同一个本机钥匙串 profile：
+
+```bash
+APPLE_KEYCHAIN_PROFILE=velaros-notary bun run release:one-click --channel canary
+```
+
+该入口在本机构建、公证并 staged 上传 macOS 资产，然后让 GitHub Actions 只构建 Windows/Linux。Apple 证书和公证凭据不进入 GitHub；如果本机 `gh auth token` 无权写目标私有 Release 仓库，可仅在当前终端设置 `VELAROS_RELEASE_REPO_TOKEN`。
 
 签名并公证成功的正式包可直接打开，不应要求用户执行 `xattr` 绕过 Gatekeeper。
 
@@ -106,8 +112,8 @@ bun run scripts:run plugins:build             # 或在后面追加指定插件 i
 bun run scripts:run plugins:archive           # 生成当前平台 tar.gz + manifest.json
 ```
 
-正式 Release CI 会先按插件版本查询私有 GitHub Release：版本已经有完成 manifest 时跳过构建和上传；缺失版本才在三个原生 runner 构建。Cloud 保存 tag + asset ID，使用只读 GitHub 凭据取得下载响应；Desktop 固定通过 `/v1/plugins/*` 下载，不保存或推断上游地址。
+正式发布会先按插件版本查询私有 GitHub Release：版本已经有完成 manifest 时跳过；缺失版本先在本机生成并 staged 上传 `darwin-arm64`，再由 Windows/Linux runner 构建另外两个平台。Cloud 保存 tag + asset ID，使用只读 GitHub 凭据取得下载响应；Desktop 固定通过 `/v1/plugins/*` 下载，不保存或推断上游地址。
 
 **本地端到端验证**：为本地 Cloud 配置一个 HTTPS 测试产物源，登录 Desktop 后从插件面板安装；验证 Cloud 返回 401/403 权限结果以及年度版、永久版、试用账户的安装成功路径。
 
-> 本地执行 `plugins:archive` 仍只生成当前机器的平台。Release CI 会在 darwin-arm64、win32-x64、linux-x64 原生 runner 上分别归档，再通过 `mergePluginManifests.mjs` 校验 sha256、版本一致性并汇总成一个按平台键索引的 `manifest.json`。
+> 本地执行 `plugins:archive` 仍只生成当前机器的平台。一键发布会先把 darwin-arm64 插件 staged 上传；Release CI 只归档 win32-x64、linux-x64，并在最终发布时把远端 staged 清单与两平台合并校验。
