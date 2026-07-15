@@ -3,7 +3,11 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
 import { buildDispatchInputs, parseArguments, preflight } from './dispatchReleaseCandidates.mjs'
-import { assertMacPackagingHost, isMacInstallerAsset } from './stageMacReleaseCandidates.mjs'
+import {
+  assertMacPackagingHost,
+  isMacInstallerAsset,
+  preflightMacCandidateLayout,
+} from './stageMacReleaseCandidates.mjs'
 
 test('parses one-click dispatch options without changing versions', () => {
   assert.deepEqual(parseArguments(['--channel', 'canary', '--dry-run']), {
@@ -58,6 +62,12 @@ test('local release accepts only the native Apple Silicon host and macOS install
   assert.equal(isMacInstallerAsset('VelarOS-0.1.0-arm64-mac.zip'), true)
   assert.equal(isMacInstallerAsset('latest-mac.yml'), true)
   assert.equal(isMacInstallerAsset('VelarOS-0.1.0.exe'), false)
+})
+
+test('validates the complete macOS candidate layout before the notarized build starts', async () => {
+  const plan = await preflightMacCandidateLayout({ version: '0.1.0', channel: 'canary' })
+  assert.equal(plan.artifacts.length, 5)
+  assert.equal(plan.artifacts.filter(({ format }) => format === 'blockmap').length, 2)
 })
 
 test('build-only dry-run preflight does not require target repo variable or write secret', async () => {

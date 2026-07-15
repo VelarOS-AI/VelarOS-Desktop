@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // 用途：在本机原生构建并幂等上传 macOS 软件与资源插件 staged 资产，交给远端 Windows/Linux 工作流补齐最终候选。
-import { cp, mkdir, readdir, rm } from 'node:fs/promises'
+import { cp, mkdir, mkdtemp, readdir, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -82,16 +83,44 @@ async function collectMacInstallers() {
   return join(localCandidateRoot, 'installers')
 }
 
-async function hasCurrentStage({ client, plan, sourceCommit }) {
-  return Boolean(
-    await loadStagedArtifacts({
-      plan,
-      platformKey,
-      client,
-      sourceCommit,
-      required: false,
-    })
-  )
+async function preflightMacCandidateLayout({ version, channel }) {
+  const root = await mkdtemp(join(tmpdir(), 'velaros-mac-candidate-preflight-'))
+  const installersDirectory = join(root, 'velaros-installer-darwin-arm64')
+  const expectedFiles = [
+    `VelarOS-${version}-arm64.dmg`,
+    `VelarOS-${version}-arm64.dmg.blockmap`,
+    `VelarOS-${version}-arm64-mac.zip`,
+    `VelarOS-${version}-arm64-mac.zip.blockmap`,
+    'latest-mac.yml',
+  ]
+  try {
+    await mkdir(installersDirectory, { recursive: true })
+    await Promise.all(
+      expectedFiles.map((fileName) => writeFile(join(installersDirectory, fileName), fileName))
+    )
+    return await buildSoftwarePlan({ installersDirectory: root, version, channel })
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+}
+
+async function hasCurrentStage({ client, plan, sourceCommit, allowSourceReplacement = false }) {
+  try {
+    return Boolean(
+      await loadStagedArtifacts({
+        plan,
+        platformKey,
+        client,
+        sourceCommit,
+        required: false,
+      })
+    )
+  } catch (error) {
+    if (allowSourceReplacement && /staged source commit/u.test(String(error?.message ?? error))) {
+      return false
+    }
+    throw error
+  }
 }
 
 async function stageMacReleaseCandidates({
@@ -119,9 +148,13 @@ async function stageMacReleaseCandidates({
   const softwareDescriptor = softwarePlanDescriptor(buildPlan.software.version, channel)
   const softwareAlreadyStaged =
     !dryRun &&
-    !replaceExisting &&
     buildPlan.software.needed &&
-    (await hasCurrentStage({ client, plan: softwareDescriptor, sourceCommit }))
+    (await hasCurrentStage({
+      client,
+      plan: softwareDescriptor,
+      sourceCommit,
+      allowSourceReplacement: replaceExisting,
+    }))
   const softwareNeedsLocalBuild = buildPlan.software.needed && !softwareAlreadyStaged
 
   const pluginsNeedingLocalBuild = []
@@ -135,6 +168,11 @@ async function stageMacReleaseCandidates({
 
   if (softwareAlreadyStaged) console.log(`reuse staged ${softwareDescriptor.tag}/${platformKey}`)
   if (softwareNeedsLocalBuild) {
+    await preflightMacCandidateLayout({
+      version: buildPlan.software.version,
+      channel,
+    })
+    console.log('macOS candidate layout preflight ok; starting signed/notarized package build')
     await runCommand('node', ['scripts/package-scripts/run.mjs', 'package:mac'])
     const installersDirectory = await collectMacInstallers()
     const softwarePlan = await buildSoftwarePlan({
@@ -193,5 +231,6 @@ export {
   assertMacPackagingHost,
   collectMacInstallers,
   isMacInstallerAsset,
+  preflightMacCandidateLayout,
   stageMacReleaseCandidates,
 }

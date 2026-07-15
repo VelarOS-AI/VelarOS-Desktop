@@ -68,6 +68,8 @@ APPLE_KEYCHAIN_PROFILE=velaros-notary \
 
 该入口在本机构建、公证并 staged 上传 macOS 资产，然后让 GitHub Actions 只构建 Windows/Linux。Apple 证书和公证凭据不进入 GitHub；如果本机 `gh auth token` 无权写目标私有 Release 仓库，可仅在当前终端设置 `VELAROS_RELEASE_REPO_TOKEN`。
 
+一键入口会先完成候选资产布局与远端配置预检，再开始耗时的 macOS 签名/公证。相同源码提交已经成功 staged 的 macOS 资产会在重试时直接复用，包括 `--replace-existing` 修复发布；因此 Windows/Linux 工作流或后续网络步骤失败时，不会再次提交 Apple 公证。公证仍必须发生在最终 DMG/ZIP 生成之前，确保安装包内是已经装订票据的应用。
+
 签名并公证成功的正式包可直接打开，不应要求用户执行 `xattr` 绕过 Gatekeeper。
 
 ### Windows
