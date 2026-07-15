@@ -2,7 +2,12 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { GitHubReleaseProbe, githubOutputs } from './planReleaseBuilds.mjs'
+import {
+  createBuildPlan,
+  GitHubReleaseProbe,
+  githubOutputs,
+  parseArguments,
+} from './planReleaseBuilds.mjs'
 
 function response(status, payload) {
   return new Response(payload === null ? null : JSON.stringify(payload), {
@@ -70,4 +75,19 @@ test('workflow outputs only missing plugin ids', () => {
       all_existing: 'false',
     }
   )
+})
+
+test('explicit replacement forces only Desktop to rebuild under the same version', async () => {
+  const probe = {
+    assertPrivateRepository: async () => {},
+    hasCompleteCandidate: async () => true,
+  }
+  const plan = await createBuildPlan({ dryRun: false, probe, replaceExisting: true })
+  assert.equal(plan.software.needed, true)
+  assert.equal(plan.software.replaceExisting, true)
+  assert.equal(
+    plan.plugins.every(({ needed }) => !needed),
+    true
+  )
+  assert.equal(parseArguments(['--dry-run', '--replace-existing']).replaceExisting, true)
 })

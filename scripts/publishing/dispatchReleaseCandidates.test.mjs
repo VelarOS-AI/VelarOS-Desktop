@@ -10,11 +10,19 @@ test('parses one-click dispatch options without changing versions', () => {
     channel: 'canary',
     dryRun: true,
     checkOnly: false,
+    replaceExisting: false,
   })
   assert.deepEqual(parseArguments(['--check-only']), {
     channel: 'stable',
     dryRun: false,
     checkOnly: true,
+    replaceExisting: false,
+  })
+  assert.deepEqual(parseArguments(['--channel', 'canary', '--replace-existing']), {
+    channel: 'canary',
+    dryRun: false,
+    checkOnly: false,
+    replaceExisting: true,
   })
   assert.throws(() => parseArguments(['--channel', 'production']), /只支持/u)
 })
@@ -24,12 +32,23 @@ test('requires explicit upload confirmation only for a real one-click release', 
     channel: 'stable',
     dry_run: 'false',
     confirm_upload: 'true',
+    replace_existing: 'false',
   })
   assert.deepEqual(buildDispatchInputs({ channel: 'canary', dryRun: true }), {
     channel: 'canary',
     dry_run: 'true',
     confirm_upload: 'false',
+    replace_existing: 'false',
   })
+  assert.deepEqual(
+    buildDispatchInputs({ channel: 'canary', dryRun: false, replaceExisting: true }),
+    {
+      channel: 'canary',
+      dry_run: 'false',
+      confirm_upload: 'true',
+      replace_existing: 'true',
+    }
+  )
 })
 
 test('local release accepts only the native Apple Silicon host and macOS installer assets', () => {

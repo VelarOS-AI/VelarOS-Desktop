@@ -101,6 +101,7 @@ async function stageMacReleaseCandidates({
   sourceCommit,
   targetRepository = '',
   releaseToken = '',
+  replaceExisting = false,
   runCommand,
 }) {
   assertMacPackagingHost()
@@ -109,7 +110,7 @@ async function stageMacReleaseCandidates({
   const probe = dryRun
     ? null
     : new GitHubReleaseProbe({ repository: targetRepository, token: releaseToken })
-  const buildPlan = await createBuildPlan({ dryRun, probe })
+  const buildPlan = await createBuildPlan({ dryRun, probe, replaceExisting })
   const client = dryRun
     ? null
     : new GitHubReleaseClient({ repository: targetRepository, token: releaseToken })
@@ -118,6 +119,7 @@ async function stageMacReleaseCandidates({
   const softwareDescriptor = softwarePlanDescriptor(buildPlan.software.version, channel)
   const softwareAlreadyStaged =
     !dryRun &&
+    !replaceExisting &&
     buildPlan.software.needed &&
     (await hasCurrentStage({ client, plan: softwareDescriptor, sourceCommit }))
   const softwareNeedsLocalBuild = buildPlan.software.needed && !softwareAlreadyStaged
@@ -150,6 +152,7 @@ async function stageMacReleaseCandidates({
         manifestDirectory: localManifestRoot,
         sourceRepository,
         sourceCommit,
+        replaceExisting,
       })
     }
   }

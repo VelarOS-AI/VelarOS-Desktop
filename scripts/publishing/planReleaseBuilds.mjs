@@ -15,6 +15,7 @@ function parseArguments(argv) {
     repository: process.env.VELAROS_RELEASE_REPOSITORY ?? '',
     token: process.env.VELAROS_RELEASE_REPO_TOKEN ?? '',
     dryRun: false,
+    replaceExisting: false,
     githubOutput: process.env.GITHUB_OUTPUT ?? '',
     planPath: join(repoRoot, 'dist-release', 'release-build-plan.json'),
   }
@@ -22,6 +23,10 @@ function parseArguments(argv) {
     const argument = argv[index]
     if (argument === '--dry-run') {
       options.dryRun = true
+      continue
+    }
+    if (argument === '--replace-existing') {
+      options.replaceExisting = true
       continue
     }
     const value = argv[index + 1]
@@ -99,7 +104,7 @@ class GitHubReleaseProbe {
   }
 }
 
-async function createBuildPlan({ dryRun, probe }) {
+async function createBuildPlan({ dryRun, probe, replaceExisting = false }) {
   const packageJson = JSON.parse(await readFile(join(repoRoot, 'package.json'), 'utf8'))
   const desktopVersion = packageJson.version
   if (typeof desktopVersion !== 'string' || !/^[0-9][0-9A-Za-z.+_-]*$/u.test(desktopVersion)) {
@@ -109,15 +114,17 @@ async function createBuildPlan({ dryRun, probe }) {
   if (!dryRun) await probe.assertPrivateRepository()
 
   const softwareTag = `desktop-v${desktopVersion}`
-  const softwareComplete = dryRun
+  const softwareComplete = replaceExisting
     ? false
-    : await probe.hasCompleteCandidate(
-        softwareTag,
-        new RegExp(
-          `^candidate-desktop-v${escapeRegExp(desktopVersion)}-(?:stable|beta|canary)\\.json$`,
-          'u'
+    : dryRun
+      ? false
+      : await probe.hasCompleteCandidate(
+          softwareTag,
+          new RegExp(
+            `^candidate-desktop-v${escapeRegExp(desktopVersion)}-(?:stable|beta|canary)\\.json$`,
+            'u'
+          )
         )
-      )
 
   const pluginPlans = []
   for (const plugin of plugins) {
@@ -136,8 +143,17 @@ async function createBuildPlan({ dryRun, probe }) {
 
   return {
     schemaVersion: 1,
-    mode: dryRun ? 'build-validation' : 'remote-version-check',
-    software: { version: desktopVersion, tag: softwareTag, needed: !softwareComplete },
+    mode: replaceExisting
+      ? 'forced-software-replacement'
+      : dryRun
+        ? 'build-validation'
+        : 'remote-version-check',
+    software: {
+      version: desktopVersion,
+      tag: softwareTag,
+      needed: !softwareComplete,
+      replaceExisting,
+    },
     plugins: pluginPlans,
   }
 }
@@ -160,7 +176,11 @@ async function run(options) {
   const probe = options.dryRun
     ? null
     : new GitHubReleaseProbe({ repository: options.repository, token: options.token })
-  const plan = await createBuildPlan({ dryRun: options.dryRun, probe })
+  const plan = await createBuildPlan({
+    dryRun: options.dryRun,
+    probe,
+    replaceExisting: options.replaceExisting,
+  })
   await mkdir(dirname(options.planPath), { recursive: true })
   await writeFile(options.planPath, `${JSON.stringify(plan, null, 2)}\n`)
 

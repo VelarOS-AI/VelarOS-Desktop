@@ -59,6 +59,13 @@ APPLE_KEYCHAIN_PROFILE=velaros-notary bun run release:mac
 APPLE_KEYCHAIN_PROFILE=velaros-notary bun run release:one-click --channel canary
 ```
 
+修复已发布的同版本 Desktop 坏包时必须额外显式传入 `--replace-existing`；普通发布不要使用：
+
+```bash
+APPLE_KEYCHAIN_PROFILE=velaros-notary \
+  bun run release:one-click --channel canary --replace-existing
+```
+
 该入口在本机构建、公证并 staged 上传 macOS 资产，然后让 GitHub Actions 只构建 Windows/Linux。Apple 证书和公证凭据不进入 GitHub；如果本机 `gh auth token` 无权写目标私有 Release 仓库，可仅在当前终端设置 `VELAROS_RELEASE_REPO_TOKEN`。
 
 签名并公证成功的正式包可直接打开，不应要求用户执行 `xattr` 绕过 Gatekeeper。

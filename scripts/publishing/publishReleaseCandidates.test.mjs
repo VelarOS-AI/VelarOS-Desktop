@@ -65,6 +65,7 @@ class FakeGitHubClient {
     this.release = null
     this.assets = []
     this.uploads = []
+    this.deletes = []
     this.nextAssetId = 100
   }
 
@@ -97,6 +98,12 @@ class FakeGitHubClient {
     this.assets.push(asset)
     this.uploads.push(asset.name)
     return asset
+  }
+
+  async deleteAsset(assetId) {
+    const asset = this.assets.find((candidate) => candidate.id === assetId)
+    if (asset) this.deletes.push(asset.name)
+    this.assets = this.assets.filter((candidate) => candidate.id !== assetId)
   }
 
   async readJsonAsset(asset) {
@@ -487,6 +494,26 @@ describe('release candidate publisher', () => {
       }),
       /同版本禁止覆盖，请先提升版本号/u
     )
+
+    const replaced = await publishPlan({
+      plan: changedPlan,
+      client,
+      manifestDirectory: manifests,
+      dryRun: false,
+      sourceRepository: '',
+      sourceCommit: 'b'.repeat(40),
+      replaceExisting: true,
+    })
+    assert.ok(client.deletes.includes('VelarOS-3.0.0.dmg'))
+    assert.ok(
+      client.deletes.some((fileName) => /^candidate-desktop-v3\.0\.0-stable\.json$/u.test(fileName))
+    )
+    assert.equal(client.assets.filter((asset) => asset.name === 'VelarOS-3.0.0.dmg').length, 1)
+    assert.equal(
+      buildCloudImportCatalog([replaced], 'b'.repeat(40), {}, { replaceExisting: true })
+        .replaceExisting,
+      true
+    )
   })
 
   test('candidate manifest stays deterministic and excludes source commit', async () => {
@@ -570,6 +597,7 @@ describe('release candidate publisher', () => {
       parseArguments(['--require-staged-platform', 'darwin-arm64']).requiredStagedPlatforms,
       ['darwin-arm64']
     )
+    assert.equal(parseArguments(['--kind', 'software', '--replace-existing']).replaceExisting, true)
     assert.throws(
       () => parseArguments(['--require-staged-platform', 'macOS-arm64']),
       /平台标识无效/u

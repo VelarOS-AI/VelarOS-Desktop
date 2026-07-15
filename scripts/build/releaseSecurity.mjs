@@ -20,7 +20,9 @@ const requiredFuseValues = new Map([
   [3, 48], // EnableNodeCliInspectArguments: disabled
   [4, 49], // EnableEmbeddedAsarIntegrityValidation: enabled
   [5, 49], // OnlyLoadAppFromAsar: enabled
-  [6, 49], // LoadBrowserProcessSpecificV8Snapshot: enabled
+  // Electron 官方发行包没有 browser_v8_context_snapshot.bin；这里必须关闭，否则
+  // browser 进程会在 JS 启动前报 Error loading V8 startup snapshot file 并 SIGTRAP。
+  [6, 48], // LoadBrowserProcessSpecificV8Snapshot: disabled
   // Renderer 仍通过 loadFile(file://) 加载；迁移 app:// 后再把该 Fuse 关闭。
   [7, 49], // GrantFileProtocolExtraPrivileges: enabled
 ])
@@ -134,6 +136,7 @@ async function verifyProductionBuild(root = repoRoot) {
     'enableNodeCliInspectArguments: false',
     'enableEmbeddedAsarIntegrityValidation: true',
     'onlyLoadAppFromAsar: true',
+    'loadBrowserProcessSpecificV8Snapshot: false',
   ]) {
     if (!builderConfig.includes(requiredPolicy)) {
       throw new Error(`electron-builder.yml 缺少发布安全策略：${requiredPolicy}`)

@@ -40,6 +40,7 @@ function parseArguments(argv) {
     channel: 'stable',
     kind: 'all',
     dryRun: false,
+    replaceExisting: false,
     requiredStagedPlatforms: [],
   }
 
@@ -51,6 +52,10 @@ function parseArguments(argv) {
     }
     if (argument === '--help') {
       options.help = true
+      continue
+    }
+    if (argument === '--replace-existing') {
+      options.replaceExisting = true
       continue
     }
 
@@ -127,6 +132,7 @@ VelarOS 私有 Release 候选上传器
   --attestations PATH      签名/公证验证步骤生成的 JSON；默认所有可执行产物为 unsigned
   --channel CHANNEL        stable / beta / canary，默认 stable
   --kind KIND              all / software / plugins，默认 all
+  --replace-existing       显式替换同版本 Desktop 资产；默认仍禁止覆盖，且不支持插件
   --require-staged-platform PLATFORM-ARCH
                            合并并校验已由目标平台上传的 staged 资产；可重复指定
   --source-commit SHA      源提交（CI 默认 GITHUB_SHA）
@@ -402,6 +408,14 @@ function isStagedManifestFileNameForPlan(plan, fileName) {
       : `staged-plugin-${plan.pluginId}-v${plan.version}-`
   if (!fileName.startsWith(prefix) || !fileName.endsWith('.json')) return false
   return PLATFORM_KEY_PATTERN.test(fileName.slice(prefix.length, -'.json'.length))
+}
+
+function isCandidateManifestFileNameForPlan(plan, fileName) {
+  const prefix =
+    plan.kind === 'software'
+      ? `candidate-desktop-v${plan.version}-`
+      : `candidate-plugin-${plan.pluginId}-v${plan.version}-`
+  return fileName.startsWith(prefix) && fileName.endsWith('.json')
 }
 
 function stagedArtifactRecord(artifact) {
@@ -747,17 +761,46 @@ class GitHubReleaseClient {
     }
     return response.json()
   }
+
+  async deleteAsset(assetId) {
+    await this.api(
+      `/repos/${this.repository}/releases/assets/${encodeURIComponent(String(assetId))}`,
+      { method: 'DELETE' },
+      [204]
+    )
+  }
+}
+
+async function remoteAssetMatches(client, remoteAsset, localArtifact) {
+  if (remoteAsset.size !== localArtifact.sizeBytes) return false
+  return (await client.remoteAssetSha256(remoteAsset)) === localArtifact.sha256
 }
 
 async function verifyRemoteAsset(client, remoteAsset, localArtifact) {
-  if (remoteAsset.size !== localArtifact.sizeBytes) {
-    throw new Error(`${localArtifact.fileName} 已存在但大小变化；同版本禁止覆盖，请先提升版本号`)
-  }
-  const remoteSha256 = await client.remoteAssetSha256(remoteAsset)
-  if (remoteSha256 !== localArtifact.sha256) {
+  if (!(await remoteAssetMatches(client, remoteAsset, localArtifact))) {
     throw new Error(
-      `${localArtifact.fileName} 已存在但 sha256 变化；同版本禁止覆盖，请先提升版本号`
+      `${localArtifact.fileName} 已存在但内容变化；同版本禁止覆盖，请先提升版本号，或显式使用 --replace-existing`
     )
+  }
+}
+
+async function reconcileRemoteAsset({ client, remoteByName, artifact, replaceExisting }) {
+  const existing = remoteByName.get(artifact.fileName)
+  if (!existing) return null
+  if (await remoteAssetMatches(client, existing, artifact)) return existing
+  if (!replaceExisting) await verifyRemoteAsset(client, existing, artifact)
+  await client.deleteAsset(existing.id)
+  remoteByName.delete(artifact.fileName)
+  console.log(`replace ${artifact.fileName}: deleted remote asset #${String(existing.id)}`)
+  return null
+}
+
+async function deleteCandidateManifestsForReplacement({ client, plan, remoteByName }) {
+  for (const [fileName, asset] of [...remoteByName]) {
+    if (!isCandidateManifestFileNameForPlan(plan, fileName)) continue
+    await client.deleteAsset(asset.id)
+    remoteByName.delete(fileName)
+    console.log(`replace ${plan.tag}: removed stale completion manifest ${fileName}`)
   }
 }
 
@@ -768,6 +811,7 @@ async function stagePlan({
   manifestDirectory,
   sourceRepository,
   sourceCommit,
+  replaceExisting = false,
 }) {
   const manifestArtifact = await writeStagedManifest(
     plan,
@@ -791,9 +835,11 @@ async function stagePlan({
 
   const remoteAssets = await client.listReleaseAssets(release.id)
   const remoteByName = new Map(remoteAssets.map((asset) => [asset.name, asset]))
+  if (replaceExisting) {
+    await deleteCandidateManifestsForReplacement({ client, plan, remoteByName })
+  }
   for (const artifact of [...plan.artifacts, manifestArtifact]) {
-    const existing = remoteByName.get(artifact.fileName)
-    if (existing) await verifyRemoteAsset(client, existing, artifact)
+    await reconcileRemoteAsset({ client, remoteByName, artifact, replaceExisting })
   }
 
   for (const artifact of plan.artifacts) {
@@ -907,6 +953,7 @@ async function publishPlan({
   dryRun,
   sourceRepository,
   sourceCommit,
+  replaceExisting = false,
 }) {
   const manifestArtifact = await writeCandidateManifest(plan, manifestDirectory)
   const expectedArtifacts = [...plan.artifacts, manifestArtifact]
@@ -941,7 +988,8 @@ async function publishPlan({
     (asset) =>
       !expectedNames.has(asset.name) &&
       !allowedChannelManifests.has(asset.name) &&
-      !isStagedManifestFileNameForPlan(plan, asset.name)
+      !isStagedManifestFileNameForPlan(plan, asset.name) &&
+      !(replaceExisting && isCandidateManifestFileNameForPlan(plan, asset.name))
   )
   if (unexpected.length > 0) {
     throw new Error(
@@ -949,12 +997,19 @@ async function publishPlan({
     )
   }
 
-  const remoteManifest = remoteByName.get(manifestArtifact.fileName)
-  if (remoteManifest) await verifyRemoteAsset(client, remoteManifest, manifestArtifact)
+  if (replaceExisting) {
+    await deleteCandidateManifestsForReplacement({ client, plan, remoteByName })
+  }
+
+  let remoteManifest = await reconcileRemoteAsset({
+    client,
+    remoteByName,
+    artifact: manifestArtifact,
+    replaceExisting,
+  })
 
   for (const artifact of plan.artifacts) {
-    const remoteAsset = remoteByName.get(artifact.fileName)
-    if (remoteAsset) await verifyRemoteAsset(client, remoteAsset, artifact)
+    await reconcileRemoteAsset({ client, remoteByName, artifact, replaceExisting })
   }
 
   const publishedAssets = []
@@ -983,7 +1038,7 @@ async function publishPlan({
   } else if (dryRun) {
     console.log(`[dry-run] would upload ${plan.tag}/${manifestArtifact.fileName} last`)
   } else {
-    await client.uploadAsset(release.id, manifestArtifact)
+    remoteManifest = await client.uploadAsset(release.id, manifestArtifact)
     console.log(`uploaded ${plan.tag}/${manifestArtifact.fileName} last`)
   }
 
@@ -1052,9 +1107,15 @@ function signCatalogPayload(payload, signingConfig) {
   }
 }
 
-function buildCloudImportCatalog(results, sourceCommit, signingOptions = {}) {
+function buildCloudImportCatalog(
+  results,
+  sourceCommit,
+  signingOptions = {},
+  { replaceExisting = false } = {}
+) {
   const payload = {
     schemaVersion: CATALOG_SCHEMA_VERSION,
+    ...(replaceExisting ? { replaceExisting: true } : {}),
     artifacts: results.flatMap(({ plan, assets }) =>
       assets.map(({ artifact, assetId }) => {
         if (!assetId) throw new Error('无法为未上传的 dry-run 资产生成 Cloud 导入清单')
@@ -1198,6 +1259,9 @@ async function run(options) {
       }))
     )
   }
+  if (options.replaceExisting && plans.some((plan) => plan.kind !== 'software')) {
+    throw new Error('--replace-existing 只允许用于 --kind software，插件版本仍保持不可变')
+  }
 
   if (options.attestationsPath) {
     const attestations = JSON.parse(await readFile(options.attestationsPath, 'utf8'))
@@ -1252,11 +1316,14 @@ async function run(options) {
         dryRun: false,
         sourceRepository: options.sourceRepository,
         sourceCommit,
+        replaceExisting: options.replaceExisting,
       })
     )
   }
 
-  const catalog = buildCloudImportCatalog(results, sourceCommit, catalogSigningOptions)
+  const catalog = buildCloudImportCatalog(results, sourceCommit, catalogSigningOptions, {
+    replaceExisting: options.replaceExisting,
+  })
   await mkdir(dirname(options.catalogPath), { recursive: true })
   await writeFile(options.catalogPath, `${JSON.stringify(catalog, null, 2)}\n`)
   console.log(`Cloud candidate import catalog written: ${options.catalogPath}`)

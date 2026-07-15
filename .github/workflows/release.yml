@@ -21,6 +21,10 @@ on:
         description: Explicitly confirm writing candidates to the private release repository
         type: boolean
         default: false
+      replace_existing:
+        description: Explicitly replace Desktop assets under the current version
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -91,6 +95,9 @@ jobs:
           args=(--plan dist-release/release-build-plan.json)
           if [[ "$RELEASE_DRY_RUN" == "true" ]]; then
             args+=(--dry-run)
+          fi
+          if [[ "${{ inputs.replace_existing || 'false' }}" == "true" ]]; then
+            args+=(--replace-existing)
           fi
           node scripts/publishing/planReleaseBuilds.mjs "${args[@]}"
 
@@ -265,6 +272,7 @@ jobs:
           RELEASE_CHANNEL: ${{ inputs.channel || 'stable' }}
           RELEASE_DRY_RUN: ${{ inputs.dry_run || 'false' }}
           RELEASE_CONFIRM_UPLOAD: ${{ inputs.confirm_upload || 'false' }}
+          RELEASE_REPLACE_EXISTING: ${{ inputs.replace_existing || 'false' }}
         run: |
           if [[ "$RELEASE_DRY_RUN" != "true" && "$RELEASE_CONFIRM_UPLOAD" != "true" ]]; then
             echo "::error::Real uploads require confirm_upload=true."
@@ -280,6 +288,9 @@ jobs:
             args+=(--dry-run)
           else
             args+=(--require-staged-platform darwin-arm64)
+          fi
+          if [[ "$RELEASE_REPLACE_EXISTING" == "true" ]]; then
+            args+=(--replace-existing)
           fi
           node scripts/publishing/publishReleaseCandidates.mjs "${args[@]}"
 

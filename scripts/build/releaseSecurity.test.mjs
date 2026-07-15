@@ -1,11 +1,13 @@
 // 用途：锁定正式构建门禁会拒绝源码、source map 文件和内嵌 sourceMappingURL。
 import assert from 'node:assert/strict'
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, test } from 'node:test'
 
 import { assertSafeFileTree, assertSafeUnpackedTree } from './releaseSecurity.mjs'
+
+const repoRoot = join(import.meta.dirname, '../..')
 
 const cleanupRoots = []
 
@@ -64,4 +66,10 @@ test('rejects executable code and source maps in app.asar.unpacked', async () =>
 
   const sourceRoot = await fixture({ 'node_modules/native-addon/index.js.map': '{}' })
   await assert.rejects(assertSafeUnpackedTree(sourceRoot), /源码或 source map/u)
+})
+
+test('keeps browser-process-specific V8 snapshot loading disabled', async () => {
+  const builderConfig = await readFile(join(repoRoot, 'electron-builder.yml'), 'utf8')
+  assert.match(builderConfig, /^\s*loadBrowserProcessSpecificV8Snapshot:\s*false\s*$/mu)
+  assert.doesNotMatch(builderConfig, /^\s*loadBrowserProcessSpecificV8Snapshot:\s*true\s*$/mu)
 })

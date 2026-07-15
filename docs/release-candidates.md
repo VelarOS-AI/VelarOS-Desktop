@@ -30,6 +30,17 @@
 bun run release:one-click --channel canary
 ```
 
+只有在修复已经上线的同版本 Desktop 坏包时，才允许显式替换：
+
+```bash
+APPLE_KEYCHAIN_PROFILE=velaros-notary \
+  bun run release:one-click --channel canary --replace-existing
+```
+
+该参数只替换 Desktop 三个平台资产，不允许覆盖插件。上传器会先移除旧完成清单，逐个
+删除并重传内容变化的 GitHub asset，最后生成带 `replaceExisting: true` 的 Cloud 清单；
+Cloud 原位更新同版本记录并保留当前版本状态。未传该参数时仍严格执行不可变规则。
+
 这个命令先检查版本、clean tree、upstream、Apple Silicon 宿主、`gh auth`、Actions variable、远端发布 secret 和目标仓库私有性。然后它在本机原生构建 macOS 软件及缺失的 macOS 资源插件，直接把二进制和 `staged-*.json` 上传到目标私有 Release，最后 dispatch 只包含 Windows/Linux 的远端工作流。远端校验 staged 清单的 SHA-256、大小和 source commit，补齐另外两个平台后才上传最终 `candidate-*.json` 完成标记。
 
 它不会自动改版本、提交或 push。可以用 `--check-only` 只预检；`--dry-run` 会在本机验证 macOS、在 Actions 验证 Windows/Linux，但不会访问或修改目标 Release 仓库。中途中断后重跑会复用同一 commit 已上传的 macOS staged 资产，不会重复等待 Apple 公证。
@@ -64,7 +75,8 @@ bun run release:candidates --dry-run \
 - Desktop 版本来自根 `package.json`，tag 为 `desktop-v<version>`。
 - 每个插件版本来自 `scripts/build/resourcePluginCatalog.mjs` 的发布版本源（CodeGraph 跟随依赖包版本），tag 为 `plugin-<id>-v<version>`。插件彼此独立；只提升一个插件版本时，其他插件会在构建前被跳过。
 - Release 已有同名、同大小、同 SHA-256 的资产时跳过上传。
-- 同一个版本下只要文件大小或 SHA-256 改变，脚本就失败并要求提升版本号；不会删除或覆盖远端资产。
+- 同一个版本下只要文件大小或 SHA-256 改变，脚本默认失败并要求提升版本号；只有显式
+  `--replace-existing` 的 Desktop 故障修复流程可以删除并重传远端资产。
 - 本机先上传不代表完成的 `staged-*-darwin-arm64.json`，内容绑定 source commit、平台资产 SHA-256 和大小。远端最后上传带 channel 的确定性 `candidate-*-<channel>.json`；只有它才是完整候选标记。最后上传可让中途失败的 Release 在重跑时补齐，而不会把只有 macOS 的候选误认为完整。
 
 主程序构建不再生成或携带 codegraph、markitdown、cloakbrowser、computer-use、whisper。插件由 `plugins:build [ids...]` 独立构建，再由 `plugins:archive [ids...]` 归档，因此插件更新不再扩大安装包或触发 Desktop 重新签名、公证。

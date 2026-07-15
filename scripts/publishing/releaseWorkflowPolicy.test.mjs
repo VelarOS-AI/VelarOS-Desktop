@@ -17,6 +17,10 @@ test('release workflow keeps macOS local, pins actions, and exposes release cred
     workflow,
     / {6}confirm_upload:\n {8}description: [^\n]+\n {8}type: boolean\n {8}default: false/u
   )
+  assert.match(
+    workflow,
+    / {6}replace_existing:\n {8}description: [^\n]+\n {8}type: boolean\n {8}default: false/u
+  )
   assert.match(workflow, /if: \$\{\{ !inputs\.dry_run && !inputs\.confirm_upload \}\}/u)
   const actionReferences = [...workflow.matchAll(/uses:\s+([^\s#]+)(?:\s+#\s*(v\d+))?/gu)]
   assert.ok(actionReferences.length > 0)
@@ -26,6 +30,7 @@ test('release workflow keeps macOS local, pins actions, and exposes release cred
   }
 
   assert.match(workflow, /name: Check immutable versions before native builds/u)
+  assert.match(workflow, /args\+=\(--replace-existing\)/u)
   assert.match(
     workflow,
     /software_needed: \$\{\{ steps\.release-plan\.outputs\.software_needed \}\}/u

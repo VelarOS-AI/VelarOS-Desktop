@@ -16,7 +16,12 @@ const RELEASE_ENVIRONMENT = 'release-candidates'
 const REQUIRED_PUBLISH_SECRETS = ['VELAROS_RELEASE_REPO_TOKEN']
 
 function parseArguments(argv) {
-  const options = { channel: 'stable', dryRun: false, checkOnly: false }
+  const options = {
+    channel: 'stable',
+    dryRun: false,
+    checkOnly: false,
+    replaceExisting: false,
+  }
   for (let index = 0; index < argv.length; index += 1) {
     const argument = argv[index]
     if (argument === '--dry-run') {
@@ -25,6 +30,10 @@ function parseArguments(argv) {
     }
     if (argument === '--check-only') {
       options.checkOnly = true
+      continue
+    }
+    if (argument === '--replace-existing') {
+      options.replaceExisting = true
       continue
     }
     if (argument === '--help' || argument === '-h') {
@@ -47,12 +56,15 @@ function printHelp() {
   console.log(`
 用法：
   bun run release:one-click --channel stable
+  bun run release:one-click --channel canary --replace-existing
   bun run release:one-click --channel canary --dry-run
   bun run release:one-click --check-only
 
 说明：
   --dry-run     本机验证 macOS，远端验证 Windows/Linux；不修改目标 Release 仓库
   --check-only  只做本机和 GitHub 配置预检，不构建、不上传、不触发 Actions
+  --replace-existing
+                显式替换当前 Desktop 同版本资产并让 Cloud 原位重绑定；插件仍保持不可变
 
 真实发布先在本机构建并上传 macOS staged 资产，再让 GitHub 只构建 Windows/Linux 并补齐完整候选。
 `)
@@ -63,6 +75,7 @@ function buildDispatchInputs(options) {
     channel: options.channel,
     dry_run: options.dryRun ? 'true' : 'false',
     confirm_upload: options.dryRun ? 'false' : 'true',
+    replace_existing: options.replaceExisting ? 'true' : 'false',
   }
 }
 
@@ -209,6 +222,7 @@ async function run(options) {
     sourceCommit: context.localHead,
     targetRepository: context.targetRepository ?? '',
     releaseToken: context.releaseToken,
+    replaceExisting: options.replaceExisting,
     runCommand: inheritedCommand,
   })
 
@@ -227,6 +241,8 @@ async function run(options) {
     `dry_run=${dispatchInputs.dry_run}`,
     '-f',
     `confirm_upload=${dispatchInputs.confirm_upload}`,
+    '-f',
+    `replace_existing=${dispatchInputs.replace_existing}`,
   ])
   console.log(
     `dispatched Windows/Linux Release Candidates (${options.channel}${options.dryRun ? ', dry-run' : ''})`

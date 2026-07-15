@@ -28,7 +28,9 @@ electronFuses:
   enableNodeCliInspectArguments: false
   enableEmbeddedAsarIntegrityValidation: true
   onlyLoadAppFromAsar: true
-  loadBrowserProcessSpecificV8Snapshot: true
+  # Electron 发行包不携带 browser_v8_context_snapshot.bin；开启该 Fuse 会让主进程
+  # 在业务代码执行前因找不到专用 snapshot 而直接 SIGTRAP。
+  loadBrowserProcessSpecificV8Snapshot: false
   # 当前 renderer 仍由 loadFile(file://) 加载；迁移到自定义 app:// 协议后才能安全关闭。
   grantFileProtocolExtraPrivileges: true
 
