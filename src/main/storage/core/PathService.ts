@@ -94,12 +94,12 @@ class StoragePathService extends Singleton {
     return this.ensureDir(join(this.getBaseDataDir(), StoragePaths.APP_ROOT_DIR))
   }
 
-  /** VelarOS Cloud 登录会话的本机加密文件。 */
+  /** VelarOS Cloud 设备身份、登录会话与离线授权的单一加密状态文件。 */
   public getCloudAccountSessionPath(): string {
     return join(this.getRootDir(), 'cloud-account-session.bin')
   }
 
-  /** Cloud 离线授权绑定的本机安装身份；退出账户时保留。 */
+  /** v2 遗留安装身份路径；迁移到单一加密状态后删除。 */
   public getCloudInstallationIdentityPath(): string {
     return join(this.getRootDir(), 'cloud-installation-identity.bin')
   }
