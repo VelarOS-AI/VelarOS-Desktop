@@ -292,7 +292,7 @@ async function buildSoftwarePlan({ installersDirectory, version, channel }) {
     const { platform, arch } = inferInstallerPlatform(path, installersDirectory)
     const rule = softwareArtifactRule(path)
     const fileName = versionedFileName(basename(path), version)
-    const platformRoleKey = softwareArtifactRoleKey({ platform, arch, ...rule, fileName })
+    const platformRoleKey = softwareArtifactRoleKey({ ...rule, platform, arch, fileName })
     if (platformRoleKeys.has(platformRoleKey)) {
       throw new Error(`同一软件版本只能有一个 ${platformRoleKey} 资产`)
     }
@@ -926,10 +926,7 @@ async function loadStagedArtifacts({ plan, platformKey, client, sourceCommit, re
 function mergeStagedArtifacts(plan, stagedArtifacts) {
   const byFileName = new Map(plan.artifacts.map((artifact) => [artifact.fileName, artifact]))
   const byRole = new Map(
-    plan.artifacts.map((artifact) => [
-      softwareArtifactRoleKey(artifact),
-      artifact,
-    ])
+    plan.artifacts.map((artifact) => [softwareArtifactRoleKey(artifact), artifact])
   )
   for (const artifact of stagedArtifacts) {
     if (byFileName.has(artifact.fileName)) {

@@ -35,7 +35,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          gh repo clone "${GITHUB_REPOSITORY}" . -- --no-checkout --filter=blob:none
+          if [[ ! -d .git ]]; then
+            gh repo clone "${GITHUB_REPOSITORY}" . -- --no-checkout --filter=blob:none
+          fi
           git fetch --depth=1 origin "${GITHUB_SHA}"
           git checkout --detach "${GITHUB_SHA}"
 

@@ -192,6 +192,29 @@ describe('release candidate publisher', () => {
     )
   })
 
+  test('keeps Windows and Linux update metadata in separate platform roles', async () => {
+    const root = await temporaryRoot()
+    await writeFileWithParents(
+      join(root, 'velaros-installer-win32-x64', 'latest.yml'),
+      'windows-metadata'
+    )
+    await writeFileWithParents(
+      join(root, 'velaros-installer-linux-x64', 'latest-linux.yml'),
+      'linux-metadata'
+    )
+
+    const plan = await buildSoftwarePlan({
+      installersDirectory: root,
+      version: '0.1.0',
+      channel: 'canary',
+    })
+
+    assert.deepEqual(plan.artifacts.map(({ platform, arch }) => `${platform}-${arch}`).sort(), [
+      'linux-x64',
+      'win32-x64',
+    ])
+  })
+
   test('uploads manifest last, then gives an entirely skipped rerun one source commit', async () => {
     const root = await temporaryRoot()
     const installers = join(root, 'installers')
