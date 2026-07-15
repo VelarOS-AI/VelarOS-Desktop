@@ -14,7 +14,7 @@ const FULL_ROOT_SCRIPT_COMMANDS = new Map([
   ['build:icon', 'node scripts/build/generateAppIcon.mjs'],
   [
     'package:mac',
-    'node scripts/build/assertNativePackageHost.mjs darwin && bun run scripts:run release:1.0 && electron-vite build && node scripts/build/releaseSecurity.mjs && bun run scripts:run build:icon && electron-builder --mac --publish never',
+    'node scripts/build/assertNativePackageHost.mjs darwin && bun run scripts:run release:1.0 && electron-vite build && node scripts/build/releaseSecurity.mjs && bun run scripts:run build:icon && electron-builder --mac --publish never && node scripts/build/finalizeMacReleaseArtifacts.mjs',
   ],
   [
     'package:win',
@@ -24,7 +24,10 @@ const FULL_ROOT_SCRIPT_COMMANDS = new Map([
     'package:linux',
     'node scripts/build/assertNativePackageHost.mjs linux && bun run scripts:run release:1.0 && electron-vite build && node scripts/build/releaseSecurity.mjs && bun run scripts:run build:icon && electron-builder --linux --publish never',
   ],
-  ['package:dir', 'node scripts/build/releaseSecurity.mjs && electron-builder --dir --publish never'],
+  [
+    'package:dir',
+    'node scripts/build/releaseSecurity.mjs && electron-builder --dir --publish never',
+  ],
   ['package:bundle', 'node scripts/build/packageDistributionBundle.mjs'],
   ['release:mac', 'bun run scripts:run package:mac && bun run scripts:run package:bundle'],
   ['release:candidates', 'node scripts/publishing/publishReleaseCandidates.mjs'],
