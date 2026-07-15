@@ -1,0 +1,153 @@
+import { createDecipheriv, createHash } from 'node:crypto'
+
+import { registerProviderScriptManifests } from '@velaros/core/constants/chat'
+import { AppError } from '@velaros/core/error'
+import type { ChatProviderId, CloudOfficialPluginUnlock } from '@velaros/core/types'
+import { type ProviderScriptRegistry, providerScriptRegistry } from '@velaros/model-runtime'
+
+import type { ConfigService } from '../config/Service'
+import {
+  type AirJellyInjectorArtifactReader,
+  airJellyInjectorArtifactStore,
+  type AirJellyInjectorRuntimeSpec,
+} from '../storage/resources/AirJellyInjectorArtifactStore'
+
+interface OfficialPluginUnlockClient {
+  unlockOfficialPlugin(
+    pluginId: 'airjelly-injector',
+    keyId: string
+  ): Promise<CloudOfficialPluginUnlock>
+}
+
+interface AirJellyInjectorRuntimeOptions {
+  cloud: OfficialPluginUnlockClient
+  config: Pick<ConfigService, 'refreshProviderScriptAvailability'>
+  registry?: ProviderScriptRegistry
+  artifactStore?: AirJellyInjectorArtifactReader
+  onChanged?: () => void
+}
+
+const AirJellyProviderId = 'airjelly' as ChatProviderId
+
+/**
+ * 官方 AirJelly Injector 的 fail-closed 运行时：磁盘只保存 AES-GCM 密文；
+ * Cloud 实时确认官方身份并返回对应 release key 后，源码才在主进程内存中短暂解密执行。
+ */
+export class AirJellyInjectorRuntime {
+  readonly #cloud: OfficialPluginUnlockClient
+  readonly #config: Pick<ConfigService, 'refreshProviderScriptAvailability'>
+  readonly #registry: ProviderScriptRegistry
+  readonly #artifactStore: AirJellyInjectorArtifactReader
+  readonly #onChanged: () => void
+  #officialAccess = false
+  #activeFingerprint: Nullable<string> = null
+  #transition: Promise<void> = Promise.resolve()
+
+  public constructor(options: AirJellyInjectorRuntimeOptions) {
+    this.#cloud = options.cloud
+    this.#config = options.config
+    this.#registry = options.registry ?? providerScriptRegistry
+    this.#artifactStore = options.artifactStore ?? airJellyInjectorArtifactStore
+    this.#onChanged = options.onChanged ?? (() => undefined)
+  }
+
+  public setOfficialAccess(allowed: boolean): Promise<void> {
+    this.#officialAccess = allowed
+    return this.synchronize()
+  }
+
+  public synchronize(): Promise<void> {
+    const operation = this.#transition.then(() => this.#synchronizeNow())
+    this.#transition = operation.catch(() => undefined)
+    return operation
+  }
+
+  async #synchronizeNow(): Promise<void> {
+    const spec = this.#artifactStore.resolve()
+    if (!this.#officialAccess || !spec) {
+      this.#deactivate()
+      return
+    }
+
+    const fingerprint = `${spec.version}:${spec.encryption.ciphertextSha256}:${spec.encryption.keyId}`
+    if (this.#activeFingerprint === fingerprint) return
+
+    this.#deactivate()
+    const unlock = await this.#cloud.unlockOfficialPlugin(
+      'airjelly-injector',
+      spec.encryption.keyId
+    )
+    const source = await this.#decrypt(spec, unlock)
+    try {
+      const providerId = this.#registry.registerSource({
+        source,
+        scriptPath: `${spec.encryptedEntryPath}.memory.js`,
+        configPath: spec.manifestPath,
+      })
+      if (providerId !== AirJellyProviderId) {
+        this.#registry.unregisterProvider(providerId)
+        throw new AppError('SECURITY', 'AirJelly Injector 注册了意外的 provider。')
+      }
+      this.#activeFingerprint = fingerprint
+      this.#publishRegistryChange()
+    } finally {
+      // JS 字符串由 V8 管理，无法可靠原地擦除；这里只确保 key/cipher/plain Buffer 不持久化。
+      // registerSource 返回后不再保留 source 引用，等待 GC 回收。
+    }
+  }
+
+  async #decrypt(
+    spec: AirJellyInjectorRuntimeSpec,
+    unlock: CloudOfficialPluginUnlock
+  ): Promise<string> {
+    if (unlock.algorithm !== 'aes-256-gcm' || unlock.keyId !== spec.encryption.keyId) {
+      throw new AppError('SECURITY', 'AirJelly Injector 解锁响应与本地产物不匹配。')
+    }
+
+    const key = Buffer.from(unlock.keyBase64, 'base64')
+    const iv = Buffer.from(spec.encryption.ivBase64, 'base64')
+    const authTag = Buffer.from(spec.encryption.authTagBase64, 'base64')
+    const ciphertext = await this.#artifactStore.readEncryptedEntry(spec)
+    let plaintext: Nullable<Buffer> = null
+    try {
+      if (key.byteLength !== 32 || iv.byteLength !== 12 || authTag.byteLength !== 16) {
+        throw new AppError('SECURITY', 'AirJelly Injector 加密参数无效。')
+      }
+      if (sha256(ciphertext) !== spec.encryption.ciphertextSha256) {
+        throw new AppError('SECURITY', 'AirJelly Injector 本地密文校验失败。')
+      }
+
+      const decipher = createDecipheriv('aes-256-gcm', key, iv)
+      decipher.setAAD(Buffer.from(spec.encryption.aad, 'utf8'))
+      decipher.setAuthTag(authTag)
+      plaintext = Buffer.concat([decipher.update(ciphertext), decipher.final()])
+      if (sha256(plaintext) !== spec.encryption.plaintextSha256) {
+        throw new AppError('SECURITY', 'AirJelly Injector 明文完整性校验失败。')
+      }
+      return plaintext.toString('utf8')
+    } finally {
+      key.fill(0)
+      iv.fill(0)
+      authTag.fill(0)
+      ciphertext.fill(0)
+      plaintext?.fill(0)
+    }
+  }
+
+  #deactivate(): void {
+    if (!this.#activeFingerprint && !this.#registry.supportsProvider(AirJellyProviderId)) return
+    this.#registry.unregisterProvider(AirJellyProviderId)
+    this.#activeFingerprint = null
+    this.#publishRegistryChange()
+  }
+
+  #publishRegistryChange(): void {
+    registerProviderScriptManifests(this.#registry.listProviderManifests())
+    this.#config.refreshProviderScriptAvailability()
+    this.#onChanged()
+  }
+}
+
+function sha256(value: Uint8Array): string {
+  return createHash('sha256').update(value).digest('hex')
+}

@@ -108,7 +108,7 @@ bun run release --channel canary --replace-existing
 
 ## 资源插件打包（全部按需下载）
 
-`codegraph`、`markitdown`、`cloakbrowser`、`computeruse`、`whisper` 全部与 Desktop 主程序分离，不进入应用包。根 `build` 只构建 Desktop；资源插件通过 `plugins:build [ids...]` 单独生成，再通过 `plugins:archive [ids...]` 归档。Whisper 的源码、编译产物和模型仍复用 `out/.whisper-build/` 缓存，但缓存和最终 runtime 都不会进入 Desktop 安装包。
+`codegraph`、`markitdown`、`cloakbrowser`、`computeruse`、`whisper`、`airjelly-injector` 全部与 Desktop 主程序分离，不进入应用包。根 `build` 只构建 Desktop；资源插件通过 `plugins:build [ids...]` 单独生成，再通过 `plugins:archive [ids...]` 归档。Whisper 的源码、编译产物和模型仍复用 `out/.whisper-build/` 缓存，但缓存和最终 runtime 都不会进入 Desktop 安装包。
 
 ### 前端库「双份重复」瘦身
 
@@ -132,6 +132,8 @@ bun run scripts:run plugins:archive           # 生成当前平台 tar.gz + mani
 
 插件使用完全独立的发布通道。正式发布按每个 `plugin id + version` 查询私有 GitHub Release：单个插件版本已有完成 manifest 时只跳过该插件；其余变化插件继续构建；全部插件都一致时整条 Plugins 工作流不触发。缺失版本先在本机生成并 staged 上传 `darwin-arm64`，再由独立的 Windows/Linux plugin job 构建另外两个平台。Cloud 保存 tag + asset ID，使用只读 GitHub 凭据取得下载响应；Desktop 固定通过 `/v1/plugins/*` 下载，不保存或推断上游地址。
 
-**本地端到端验证**：为本地 Cloud 配置一个 HTTPS 测试产物源，登录 Desktop 后从插件面板安装；验证 Cloud 返回 401/403 权限结果以及年度版、永久版、试用账户的安装成功路径。
+`airjelly-injector` 是官方专用密文插件。构建前必须配置 `VELAROS_AIRJELLY_INJECTOR_KEY_ID` 和 32 字节标准 Base64 的 `VELAROS_AIRJELLY_INJECTOR_KEY_BASE64`；三平台、GitHub `release-candidates` Environment 与 VelarOS Cloud 必须使用同一组值。产物只包含 AES-256-GCM 密文和完整性元数据，不包含明文 JavaScript。Cloud 仅向 `official`/`administrator` 账号显示清单、提供下载并返回会话内解锁密钥。
+
+**本地端到端验证**：为本地 Cloud 配置一个 HTTPS 测试产物源，登录 Desktop 后从插件面板安装；公开插件需验证所有账号都能读取清单并完成安装。AirJelly Injector 另行验证普通账号不可见且下载/解锁均返回 404，官方或管理员账号可安装并在内存中解锁。
 
 > 本地执行 `plugins:archive` 仍只生成当前机器的平台。一键发布会先把有变化的 darwin-arm64 插件 staged 上传；`Release Plugins` 工作流只处理这些插件 ID 的 win32-x64、linux-x64 产物，并从三个 staged 清单汇总部署。

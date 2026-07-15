@@ -15,6 +15,8 @@ const missingPlugin: AppResourcePluginRecord = {
   canInstall: true,
   fallbackAvailable: false,
   missingReason: 'computeruse-resource-missing',
+  audience: 'public',
+  publisher: 'PyAutoGUI',
   upstreamUrl: 'https://github.com/asweigart/pyautogui',
   capabilities: [{ id: 'desktop-control', status: 'disabled' }],
 }

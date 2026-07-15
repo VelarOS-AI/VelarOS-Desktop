@@ -1,4 +1,4 @@
-# `.velaros/dev.json` Provider Script（开发者暗门）
+# `.velaros/dev.json` Provider Script（本地开发扩展）
 
 VelarOS 支持在**不改动应用本体**的前提下，从 `.velaros/dev.json` 注入自定义模型 provider 脚本。这套机制走 `packages/model-runtime/src/ProviderScriptRegistry.ts`。
 
@@ -46,15 +46,15 @@ VelarOS 支持在**不改动应用本体**的前提下，从 `.velaros/dev.json`
 
 定义对象 `ProviderScriptDefinition` 必须提供 `manifest`；运行能力按需实现：
 
-| 字段 | 作用 |
-|---|---|
-| `manifest` | provider 唯一 id、名称、说明、默认地址/密钥、默认模型、模型目录和可选能力声明；不得覆盖内置 provider |
-| `createLanguageModelFactory(input)` | 返回语言模型工厂（对话/推理） |
-| `createEmbeddingRequest(input)` | 返回 embedding 请求 |
-| `validate(input)` | 校验鉴权/连通性 |
-| `listModels(input)` | 返回可用模型目录 |
-| `resolveRuntimeMetadata(input)` | 运行时元数据（上下文窗口等） |
-| `fetchTavily(input)` | 代理 Tavily 搜索/提取 |
+| 字段                                | 作用                                                                                                 |
+| ----------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `manifest`                          | provider 唯一 id、名称、说明、默认地址/密钥、默认模型、模型目录和可选能力声明；不得覆盖内置 provider |
+| `createLanguageModelFactory(input)` | 返回语言模型工厂（对话/推理）                                                                        |
+| `createEmbeddingRequest(input)`     | 返回 embedding 请求                                                                                  |
+| `validate(input)`                   | 校验鉴权/连通性                                                                                      |
+| `listModels(input)`                 | 返回可用模型目录                                                                                     |
+| `resolveRuntimeMetadata(input)`     | 运行时元数据（上下文窗口等）                                                                         |
+| `fetchTavily(input)`                | 代理 Tavily 搜索/提取                                                                                |
 
 `helpers` 提供：`createOpenAI` / `createAnthropic` / `createGoogleGenerativeAI`（AI SDK provider 构造器）、`fetch`、`require`（相对脚本解析）、`hostRequire`（宿主解析）、`log`、`paths`（cwd/homeDir/velarosDir/scriptDir 等）、`host`（`openExternal` / `getUserDataPath` / `getAppVersion`）。
 
@@ -74,4 +74,4 @@ cp /path/to/example-provider.js ~/.velaros/provider-scripts/
 
 装好后重启应用（或触发 provider 脚本 reload），脚本 manifest 声明的 provider 才会进入配置和模型选择面。移除脚本后，旧持久化配置会在归一化阶段被丢弃，不会继续展示。
 
-> 这套是「开发者暗门」：面向内测/受信用户手动注入，不经过应用内插件市场。分发时通常随 `package:bundle` 一起打进发行包的 `.velaros/` 目录，由安装 Skill 指导对方 AI 放到 `~/.velaros/`。见 [packaging.md](packaging.md)。
+> 这套机制仅用于本地开发和受信调试，不经过应用内插件市场，也不会随 `package:bundle` 分发。AirJelly 的正式接入使用插件市场中的官方专用 AirJelly Injector：普通账号不可见，产物以密文落盘，并在官方账号在线授权后于主进程内存解锁。

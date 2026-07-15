@@ -889,10 +889,11 @@ export function ChatInput({ control, density = 'default' }: ChatInputProps): Rea
     canToggleProposalFeature: !!onPromptFeaturesChange,
     proposalModeActive: selectedPromptFeatures.has('proposal'),
     updateProposalMode: handleProposalModeChange,
-    // HTML Artifact 与「AI 操控编辑器」仍在开发中，暂时隐藏这两个开关（就绪后改回原判断即可）。
-    canToggleHtmlArtifacts: false,
+    // HTML Artifact 是所有用户可用的本地展示能力，不依赖 Cloud 套餐或实验功能权限。
+    canToggleHtmlArtifacts: !!onPromptFeaturesChange,
     htmlArtifactsActive: selectedPromptFeatures.has('html-artifact'),
     updateHtmlArtifacts: handleHtmlArtifactsChange,
+    // 「AI 操控编辑器」仍在开发中，暂时隐藏。
     canToggleWorkbenchEditorControl: false,
     workbenchEditorControlActive: selectedPromptFeatures.has('workbench-editor'),
     updateWorkbenchEditorControl: handleWorkbenchEditorControlChange,

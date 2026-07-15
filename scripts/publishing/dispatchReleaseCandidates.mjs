@@ -13,7 +13,10 @@ const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const ALLOWED_CHANNELS = new Set(['stable', 'beta', 'canary'])
 const REPOSITORY_PATTERN = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/u
 const RELEASE_ENVIRONMENT = 'release-candidates'
-const REQUIRED_PUBLISH_SECRETS = ['VELAROS_RELEASE_REPO_TOKEN']
+const REQUIRED_PUBLISH_SECRETS = [
+  'VELAROS_RELEASE_REPO_TOKEN',
+  'VELAROS_AIRJELLY_INJECTOR_KEY_BASE64',
+]
 
 function parseArguments(argv) {
   const options = {
@@ -189,6 +192,16 @@ async function preflight({ requirePublishConfig = true, execute = command } = {}
     if (!REPOSITORY_PATTERN.test(targetRepository)) {
       throw new Error('Actions variable VELAROS_RELEASE_REPOSITORY 未配置为 owner/repository')
     }
+    const airJellyInjectorKeyId = await execute('gh', [
+      'variable',
+      'get',
+      'VELAROS_AIRJELLY_INJECTOR_KEY_ID',
+      '--repo',
+      sourceRepository,
+    ])
+    if (!/^[A-Za-z0-9._-]{1,128}$/u.test(airJellyInjectorKeyId)) {
+      throw new Error('Actions variable VELAROS_AIRJELLY_INJECTOR_KEY_ID 未配置或格式无效')
+    }
     const visibility = await execute('gh', [
       'repo',
       'view',
@@ -226,6 +239,9 @@ async function preflight({ requirePublishConfig = true, execute = command } = {}
       throw new Error(
         '本机缺少可写 Release 仓库的凭据；请登录 gh 或设置 VELAROS_RELEASE_REPO_TOKEN'
       )
+    }
+    if (!process.env.VELAROS_AIRJELLY_INJECTOR_KEY_ID?.trim()) {
+      process.env.VELAROS_AIRJELLY_INJECTOR_KEY_ID = airJellyInjectorKeyId
     }
   }
 

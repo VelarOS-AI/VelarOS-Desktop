@@ -10,10 +10,7 @@ import { fileURLToPath } from 'node:url'
 import * as tar from 'tar'
 
 import { AppError } from '@velaros/core/error'
-import type {
-  AppResourcePluginId,
-  AppResourcePluginInstallState,
-} from '@velaros/core/types'
+import type { AppResourcePluginId, AppResourcePluginInstallState } from '@velaros/core/types'
 import { asRecord } from '@velaros/core/utils/unknownJsonRecord'
 
 import { storagePathService } from '../storage/core/PathService'
@@ -46,6 +43,7 @@ const PluginToolDirs: Record<AppResourcePluginId, string> = {
   cloakbrowser: 'cloakbrowser',
   computeruse: 'computer-use',
   whisper: 'whisper',
+  'airjelly-injector': 'airjelly-injector',
 }
 
 interface AppResourcePluginInstallerDependencies {
@@ -53,6 +51,7 @@ interface AppResourcePluginInstallerDependencies {
   artifactBase: () => string
   fetchImpl: typeof fetch
   now?: () => number
+  onPluginInstalled?: (id: AppResourcePluginId) => Promise<void> | void
 }
 
 type InstallListener = () => void
@@ -70,15 +69,18 @@ class AppResourcePluginInstaller {
   private readonly artifactBase: () => string
   private readonly fetchImpl: typeof fetch
   private readonly now: () => number
+  private readonly onPluginInstalled: (id: AppResourcePluginId) => Promise<void> | void
   private readonly states = new Map<AppResourcePluginId, AppResourcePluginInstallState>()
   private readonly inflight = new Map<AppResourcePluginId, Promise<void>>()
   private readonly listeners = new Set<InstallListener>()
 
   constructor(dependencies: AppResourcePluginInstallerDependencies) {
-    this.installRoot = dependencies.installRoot ?? (() => storagePathService.getPluginResourcesDir())
+    this.installRoot =
+      dependencies.installRoot ?? (() => storagePathService.getPluginResourcesDir())
     this.artifactBase = dependencies.artifactBase
     this.fetchImpl = dependencies.fetchImpl
     this.now = dependencies.now ?? Date.now
+    this.onPluginInstalled = dependencies.onPluginInstalled ?? (() => undefined)
   }
 
   /** 订阅安装状态变化（每次 phase/percent 变化触发一次）。 */
@@ -109,6 +111,23 @@ class AppResourcePluginInstaller {
     return task
   }
 
+  /** 启停或账号身份变化后，重新同步依赖该插件的内存运行时。 */
+  public async synchronizeRuntime(id: AppResourcePluginId): Promise<void> {
+    try {
+      await this.onPluginInstalled(id)
+      this.notify()
+    } catch (error) {
+      const reason = error instanceof AppError ? error.message : 'plugin-activation-failed'
+      this.log.warn('插件运行时同步失败', { id, error })
+      this.setState(id, { phase: 'failed', error: reason })
+    }
+  }
+
+  /** 账号身份导致市场目录或运行时变化时，通知所有现有观察者重新读取。 */
+  public announceChange(): void {
+    this.notify()
+  }
+
   private async runInstall(id: AppResourcePluginId): Promise<void> {
     this.setState(id, { phase: 'downloading' })
 
@@ -132,6 +151,9 @@ class AppResourcePluginInstaller {
       const toolDir = join(root, PluginToolDirs[id])
       await rm(toolDir, { recursive: true, force: true })
       await rename(extractDir, toolDir)
+
+      this.setState(id, { phase: 'activating' })
+      await this.onPluginInstalled(id)
 
       this.clearState(id)
     } finally {

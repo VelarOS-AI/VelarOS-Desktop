@@ -16,6 +16,7 @@ void describe('AppResourcePluginService marketplace catalog', () => {
       cloakBrowserResolver: missingResolver,
       computerUseResolver: missingResolver,
       whisperResolver: missingResolver,
+      airJellyInjectorResolver: missingResolver,
       now: () => 123,
     })
 
@@ -24,7 +25,7 @@ void describe('AppResourcePluginService marketplace catalog', () => {
     assert.equal(catalog.generatedAt, 123)
     assert.deepEqual(
       catalog.plugins.map((plugin) => plugin.id),
-      AppResourcePluginIdList
+      AppResourcePluginIdList.filter((id) => id !== 'airjelly-injector')
     )
     for (const plugin of catalog.plugins) {
       assert.equal(plugin.installed, false)
@@ -32,5 +33,27 @@ void describe('AppResourcePluginService marketplace catalog', () => {
       assert.equal(plugin.canInstall, true)
       assert.equal(plugin.installSource, 'not-installed')
     }
+  })
+
+  void test('publishes the official injector only for verified official accounts', () => {
+    const service = new AppResourcePluginService({
+      codeGraphResolver: missingResolver,
+      markItDownResolver: missingResolver,
+      cloakBrowserResolver: missingResolver,
+      computerUseResolver: missingResolver,
+      whisperResolver: missingResolver,
+      airJellyInjectorResolver: missingResolver,
+      officialPluginAccess: () => true,
+      now: () => 123,
+    })
+
+    const plugin = service
+      .listCatalog()
+      .plugins.find((candidate) => candidate.id === 'airjelly-injector')
+
+    assert.ok(plugin)
+    assert.equal(plugin.audience, 'official')
+    assert.equal(plugin.publisher, 'VelarOS × AirJelly')
+    assert.equal(plugin.upstreamUrl, undefined)
   })
 })

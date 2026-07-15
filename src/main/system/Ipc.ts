@@ -169,6 +169,7 @@ class SystemIpc extends IpcEndpoint {
         isTrue(request.enabled)
       )
       appResourceRuntime.setDisabledPlugins(disabled)
+      void this.appResourcePluginInstaller.synchronizeRuntime(request.id)
       const catalog = this.appResourcePluginService.listCatalog()
       this.broadcastAppResourcePluginsChanged(catalog)
       return catalog
@@ -179,7 +180,11 @@ class SystemIpc extends IpcEndpoint {
     const payload = catalog ?? this.appResourcePluginService.listCatalog()
     for (const window of BrowserWindow.getAllWindows()) {
       if (window.isDestroyed() || window.webContents.isDestroyed()) continue
-      typedIpc.renderer.send(window.webContents, IpcChannel.System_AppResourcePluginsChanged, payload)
+      typedIpc.renderer.send(
+        window.webContents,
+        IpcChannel.System_AppResourcePluginsChanged,
+        payload
+      )
     }
   }
 
@@ -344,19 +349,13 @@ class SystemIpc extends IpcEndpoint {
         request: SystemBrowserUserScriptsRequest
       ): Promise<BrowserUserScriptMutationResult> => {
         const normalized = withResolvedSystemSession(event, request)
-        return this.systemService.manageBrowserUserScripts(
-          normalized.sessionId,
-          normalized.request
-        )
+        return this.systemService.manageBrowserUserScripts(normalized.sessionId, normalized.request)
       }
     )
 
     this.handleResult(
       IpcChannel.System_ReadBrowserWorkspaceFile,
-      (
-        event,
-        request: SystemBrowserWorkspaceFileRequest
-      ): Promise<WorkspaceReadFileResult> => {
+      (event, request: SystemBrowserWorkspaceFileRequest): Promise<WorkspaceReadFileResult> => {
         const normalized = withResolvedSystemSession(event, request)
         return this.systemService.readBrowserWorkspaceFile(
           normalized.sessionId,
@@ -580,9 +579,8 @@ class SystemIpc extends IpcEndpoint {
       (): Promise<ScreenRecordingPermissionStatus> => requestScreenRecordingPermission()
     )
 
-    this.handleResult(
-      IpcChannel.System_GetAccessibilityPermissionStatus,
-      (): boolean => getAccessibilityPermissionStatus()
+    this.handleResult(IpcChannel.System_GetAccessibilityPermissionStatus, (): boolean =>
+      getAccessibilityPermissionStatus()
     )
 
     this.handleResult(
@@ -723,7 +721,10 @@ class SystemIpc extends IpcEndpoint {
 
     this.handleResult(
       IpcChannel.System_InitializeWorkspaceGitRepository,
-      (event, request?: SystemSessionRequest): Promise<SystemWorkspaceGitInitializeRepositoryResult> =>
+      (
+        event,
+        request?: SystemSessionRequest
+      ): Promise<SystemWorkspaceGitInitializeRepositoryResult> =>
         this.systemService.initializeWorkspaceGitRepository(
           withResolvedSystemSession(event, request).sessionId
         )

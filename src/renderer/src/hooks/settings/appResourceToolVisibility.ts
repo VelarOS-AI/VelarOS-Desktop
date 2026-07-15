@@ -13,6 +13,7 @@ const ResourceToolNamesByPlugin = {
     'computer_key',
   ],
   whisper: [],
+  'airjelly-injector': [],
 } as const satisfies Record<AppResourcePluginId, readonly string[]>
 
 export const AllAppResourceToolNames = Object.values(ResourceToolNamesByPlugin).flat()

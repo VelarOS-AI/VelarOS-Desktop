@@ -24,6 +24,10 @@ import {
 } from '../codeIntelligence/codegraph/CodeGraphBinaryResolver'
 import { storagePathService } from '../storage/core/PathService'
 import {
+  airJellyInjectorArtifactStore,
+  type AirJellyInjectorRuntimeSpec,
+} from '../storage/resources/AirJellyInjectorArtifactStore'
+import {
   whisperRuntimeResolver,
   type WhisperRuntimeSpec,
 } from '../storage/speech/WhisperRuntimeResolver'
@@ -40,6 +44,9 @@ interface AppResourcePluginServiceDependencies {
   cloakBrowserResolver?: CloakBrowserRuntimeProvider & AppResourceResolver<CloakBrowserRuntimeSpec>
   computerUseResolver?: AppResourceResolver<ComputerHelperLaunchSpec>
   whisperResolver?: AppResourceResolver<WhisperRuntimeSpec>
+  airJellyInjectorResolver?: AppResourceResolver<AirJellyInjectorRuntimeSpec>
+  /** 由已验证 Cloud 账号快照驱动；false 时官方插件从主进程目录中消失。 */
+  officialPluginAccess?: () => boolean
   /** 用户停用集（来源：持久化配置）。 */
   disabledPlugins?: () => readonly AppResourcePluginId[]
   /** 安装进行中/失败状态（来源：AppResourcePluginInstaller）。 */
@@ -54,6 +61,8 @@ interface AppResourcePluginDescriptor {
   id: AppResourcePluginId
   category: AppResourcePluginCategory
   upstreamUrl: string
+  publisher: string
+  audience: 'public' | 'official'
   /** 安装并启用后点亮的增强能力。 */
   enhancedCapabilities: string[]
   /** 缺失/停用时顶上的兜底能力；没有则功能整体禁用。 */
@@ -67,6 +76,8 @@ const PluginDescriptors: Record<AppResourcePluginId, AppResourcePluginDescriptor
     id: 'codegraph',
     category: 'code-intelligence',
     upstreamUrl: 'https://github.com/colbymchenry/codegraph',
+    publisher: 'CodeGraph',
+    audience: 'public',
     enhancedCapabilities: ['workbench-code-graph', 'code-intelligence-tool'],
     fallbackCapability: 'language-service-fallback',
     fallbackReason: 'built-in-language-services',
@@ -76,6 +87,8 @@ const PluginDescriptors: Record<AppResourcePluginId, AppResourcePluginDescriptor
     id: 'markitdown',
     category: 'document',
     upstreamUrl: 'https://github.com/microsoft/markitdown',
+    publisher: 'Microsoft',
+    audience: 'public',
     enhancedCapabilities: ['convert-document-to-markdown'],
     missingReason: 'markitdown-resource-missing',
   },
@@ -83,6 +96,8 @@ const PluginDescriptors: Record<AppResourcePluginId, AppResourcePluginDescriptor
     id: 'cloakbrowser',
     category: 'browser',
     upstreamUrl: 'https://github.com/CloakHQ/cloakbrowser',
+    publisher: 'CloakHQ',
+    audience: 'public',
     enhancedCapabilities: ['background-browser-delegate'],
     fallbackCapability: 'foreground-webview-browser',
     fallbackReason: 'foreground-webview-browser',
@@ -92,6 +107,8 @@ const PluginDescriptors: Record<AppResourcePluginId, AppResourcePluginDescriptor
     id: 'computeruse',
     category: 'desktop-control',
     upstreamUrl: 'https://github.com/asweigart/pyautogui',
+    publisher: 'PyAutoGUI',
+    audience: 'public',
     enhancedCapabilities: ['desktop-control'],
     // 无兜底：未安装 = 桌面控制整体不可用（由权限网关引导安装）。
     missingReason: 'computeruse-resource-missing',
@@ -100,10 +117,21 @@ const PluginDescriptors: Record<AppResourcePluginId, AppResourcePluginDescriptor
     id: 'whisper',
     category: 'speech',
     upstreamUrl: 'https://github.com/ggml-org/whisper.cpp',
+    publisher: 'whisper.cpp',
+    audience: 'public',
     enhancedCapabilities: ['local-speech-to-text'],
     fallbackCapability: 'chromium-web-speech',
     fallbackReason: 'chromium-web-speech',
     missingReason: 'whisper-resource-missing',
+  },
+  'airjelly-injector': {
+    id: 'airjelly-injector',
+    category: 'internal-connector',
+    upstreamUrl: '',
+    publisher: 'VelarOS × AirJelly',
+    audience: 'official',
+    enhancedCapabilities: ['airjelly-provider-bridge'],
+    missingReason: 'airjelly-injector-resource-missing',
   },
 }
 
@@ -121,6 +149,8 @@ class AppResourcePluginService {
   private readonly cloakBrowserResolver: AppResourceResolver<CloakBrowserRuntimeSpec>
   private readonly computerUseResolver: AppResourceResolver<ComputerHelperLaunchSpec>
   private readonly whisperResolver: AppResourceResolver<WhisperRuntimeSpec>
+  private readonly airJellyInjectorResolver: AppResourceResolver<AirJellyInjectorRuntimeSpec>
+  private readonly officialPluginAccess: () => boolean
   private readonly disabledPlugins: () => readonly AppResourcePluginId[]
   private readonly installState: (
     id: AppResourcePluginId
@@ -134,6 +164,9 @@ class AppResourcePluginService {
     this.cloakBrowserResolver = dependencies.cloakBrowserResolver ?? cloakBrowserRuntimeResolver
     this.computerUseResolver = dependencies.computerUseResolver ?? computerHelperResolver
     this.whisperResolver = dependencies.whisperResolver ?? whisperRuntimeResolver
+    this.airJellyInjectorResolver =
+      dependencies.airJellyInjectorResolver ?? airJellyInjectorArtifactStore
+    this.officialPluginAccess = dependencies.officialPluginAccess ?? (() => false)
     this.disabledPlugins = dependencies.disabledPlugins ?? (() => [])
     this.installState = dependencies.installState ?? (() => null)
     this.userInstallRoot =
@@ -156,6 +189,15 @@ class AppResourcePluginService {
         toComputerUseRuntime
       ),
       this.describePlugin('whisper', this.resolvePhysical(this.whisperResolver), toWhisperRuntime),
+      ...(this.officialPluginAccess()
+        ? [
+            this.describePlugin(
+              'airjelly-injector',
+              this.resolvePhysical(this.airJellyInjectorResolver),
+              toAirJellyInjectorRuntime
+            ),
+          ]
+        : []),
     ]
     return {
       generatedAt: this.now(),
@@ -195,7 +237,9 @@ class AppResourcePluginService {
       installSource: installed ? this.detectInstallSource(spec.packageRoot) : 'not-installed',
       canInstall: !installed,
       fallbackAvailable,
-      upstreamUrl: descriptor.upstreamUrl,
+      audience: descriptor.audience,
+      publisher: descriptor.publisher,
+      upstreamUrl: optionalWhen(!descriptor.upstreamUrl.isBlank, descriptor.upstreamUrl),
       capabilities: this.describeCapabilities(descriptor, { installed, enabled }),
     }
 
@@ -279,6 +323,14 @@ function toWhisperRuntime(spec: WhisperRuntimeSpec): AppResourcePluginRuntime {
   return {
     packageRoot: spec.packageRoot,
     command: spec.command,
+    version: spec.version,
+  }
+}
+
+function toAirJellyInjectorRuntime(spec: AirJellyInjectorRuntimeSpec): AppResourcePluginRuntime {
+  return {
+    packageRoot: spec.packageRoot,
+    moduleEntry: spec.encryptedEntryPath,
     version: spec.version,
   }
 }

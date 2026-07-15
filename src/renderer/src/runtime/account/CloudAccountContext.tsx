@@ -34,8 +34,8 @@ import {
   type FeedbackSubmission,
   type ManagedModelConfig,
   type ManagedModelTier,
-  NoCloudFeatureAccess,
   type RedeemCodeResult,
+  StandardCloudFeatureAccess,
 } from './cloudAccountModel'
 
 export interface CloudFeatureAccess extends CloudFeatureAccessSnapshot {
@@ -361,7 +361,12 @@ export function CloudAccountProvider({
   }, [heartbeatTimers, previewEnabled, state.status])
 
   useEffect((): void => {
-    if (state.status !== 'ready' || state.snapshot.features.experimentalFeatures) return
+    if (
+      state.status !== 'ready' ||
+      !!state.snapshot.account.official ||
+      !!state.snapshot.account.administrator
+    )
+      return
     if (
       !advancedRuntime.config.workspaceSandboxEnabled &&
       advancedRuntime.config.runProfileOverride === 'auto'
@@ -411,12 +416,15 @@ export function useCloudFeatureAccess(): CloudFeatureAccess {
     () =>
       state.status === 'ready'
         ? {
-            ...state.snapshot.features,
+            workbenchEditor: true,
+            pluginMarketplace: true,
+            experimentalFeatures:
+              !!state.snapshot.account.official || !!state.snapshot.account.administrator,
             managedModel: !!state.snapshot.managedModel?.enabled,
             resolved: true,
           }
         : {
-            ...NoCloudFeatureAccess,
+            ...StandardCloudFeatureAccess,
             managedModel: false,
             resolved: state.status !== 'loading',
           },

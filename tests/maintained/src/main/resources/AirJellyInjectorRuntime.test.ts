@@ -1,0 +1,109 @@
+import '../../../../../packages/core/src/extensions'
+
+import assert from 'node:assert/strict'
+import { createCipheriv, createHash } from 'node:crypto'
+import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { describe, test } from 'node:test'
+
+import type { ChatProviderId, CloudOfficialPluginUnlock } from '@velaros/core/types'
+import { ProviderScriptRegistry } from '@velaros/model-runtime'
+
+import { AirJellyInjectorRuntime } from '../../../../../src/main/resources/AirJellyInjectorRuntime'
+import type { AirJellyInjectorRuntimeSpec } from '../../../../../src/main/storage/resources/AirJellyInjectorArtifactStore'
+
+const AirJellyProviderId = 'airjelly' as ChatProviderId
+
+void describe('AirJellyInjectorRuntime', () => {
+  void test('keeps ciphertext on disk, registers from memory, and revokes on access loss', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'velaros-airjelly-injector-'))
+    try {
+      const key = Buffer.alloc(32, 7)
+      const iv = Buffer.alloc(12, 9)
+      const aad = 'velaros-official-plugin-v1:airjelly-injector:0.1.0:test-key'
+      const source = Buffer.from(`
+        module.exports = {
+          manifest: {
+            id: 'airjelly',
+            label: 'AirJelly',
+            description: 'Test connector',
+            defaultModel: 'auto',
+            models: [{ id: 'auto', label: 'Auto' }]
+          }
+        }
+      `)
+      const cipher = createCipheriv('aes-256-gcm', key, iv)
+      cipher.setAAD(Buffer.from(aad))
+      const ciphertext = Buffer.concat([cipher.update(source), cipher.final()])
+      const authTag = cipher.getAuthTag()
+      const encryptedEntryPath = join(root, 'injector.enc')
+      await writeFile(encryptedEntryPath, ciphertext)
+
+      let installed = true
+      const spec: AirJellyInjectorRuntimeSpec = {
+        packageRoot: root,
+        manifestPath: join(root, 'plugin.json'),
+        encryptedEntryPath,
+        version: '0.1.0',
+        encryption: {
+          algorithm: 'aes-256-gcm',
+          keyId: 'test-key',
+          ivBase64: iv.toString('base64'),
+          authTagBase64: authTag.toString('base64'),
+          aad,
+          plaintextSha256: sha256(source),
+          ciphertextSha256: sha256(ciphertext),
+        },
+      }
+      const registry = new ProviderScriptRegistry({
+        cwd: root,
+        homeDir: root,
+        configPaths: [],
+      })
+      let refreshes = 0
+      let changes = 0
+      const runtime = new AirJellyInjectorRuntime({
+        cloud: {
+          async unlockOfficialPlugin(): Promise<CloudOfficialPluginUnlock> {
+            return {
+              algorithm: 'aes-256-gcm',
+              keyId: 'test-key',
+              keyBase64: key.toString('base64'),
+            }
+          },
+        },
+        config: {
+          refreshProviderScriptAvailability() {
+            refreshes += 1
+          },
+        },
+        registry,
+        artifactStore: {
+          resolve: () => (installed ? spec : null),
+          readEncryptedEntry: async () => Buffer.from(ciphertext),
+        },
+        onChanged: () => {
+          changes += 1
+        },
+      })
+
+      await runtime.setOfficialAccess(true)
+      assert.equal(registry.supportsProvider(AirJellyProviderId), true)
+      assert.equal(refreshes, 1)
+      assert.equal(changes, 1)
+
+      installed = false
+      await runtime.synchronize()
+      assert.equal(registry.supportsProvider(AirJellyProviderId), false)
+      assert.equal(refreshes, 2)
+      assert.equal(changes, 2)
+    } finally {
+      await rm(root, { recursive: true, force: true })
+    }
+  })
+})
+
+function sha256(value: Uint8Array): string {
+  return createHash('sha256').update(value).digest('hex')
+}

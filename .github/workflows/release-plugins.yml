@@ -103,6 +103,8 @@ jobs:
       - name: Build only changed Windows plugins
         env:
           VELAROS_MARKITDOWN_PYTHON: python
+          VELAROS_AIRJELLY_INJECTOR_KEY_ID: ${{ vars.VELAROS_AIRJELLY_INJECTOR_KEY_ID }}
+          VELAROS_AIRJELLY_INJECTOR_KEY_BASE64: ${{ secrets.VELAROS_AIRJELLY_INJECTOR_KEY_BASE64 }}
         run: >-
           node scripts/build/buildResourcePlugins.mjs
           ${{ needs.plugin-release-gate.outputs.plugin_ids }}
@@ -152,6 +154,8 @@ jobs:
       - name: Build only changed Linux plugins
         env:
           VELAROS_MARKITDOWN_PYTHON: python
+          VELAROS_AIRJELLY_INJECTOR_KEY_ID: ${{ vars.VELAROS_AIRJELLY_INJECTOR_KEY_ID }}
+          VELAROS_AIRJELLY_INJECTOR_KEY_BASE64: ${{ secrets.VELAROS_AIRJELLY_INJECTOR_KEY_BASE64 }}
         run: >-
           node scripts/build/buildResourcePlugins.mjs
           ${{ needs.plugin-release-gate.outputs.plugin_ids }}

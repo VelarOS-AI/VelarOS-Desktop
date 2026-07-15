@@ -48,9 +48,9 @@ export interface CloudFeatureAccessSnapshot {
   readonly experimentalFeatures: boolean
 }
 
-export const NoCloudFeatureAccess: CloudFeatureAccessSnapshot = {
-  workbenchEditor: false,
-  pluginMarketplace: false,
+export const StandardCloudFeatureAccess: CloudFeatureAccessSnapshot = {
+  workbenchEditor: true,
+  pluginMarketplace: true,
   experimentalFeatures: false,
 }
 
@@ -146,6 +146,7 @@ export interface RedeemCodeResult {
   readonly softwareDays: number
   readonly modelCreditMicros: number
   readonly softwareValidUntil?: string
+  readonly officialAccess?: true
 }
 
 export type CloudAccountState =
@@ -210,7 +211,7 @@ export const CloudAccountPreviewSnapshot: CloudAccountSnapshot = {
   features: {
     workbenchEditor: true,
     pluginMarketplace: true,
-    experimentalFeatures: true,
+    experimentalFeatures: false,
   },
   api: {
     currency: 'USD',

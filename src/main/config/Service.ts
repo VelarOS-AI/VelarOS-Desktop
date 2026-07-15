@@ -1,4 +1,9 @@
-import { DefaultChatConfig, getModelProviderManifest } from '@velaros/core/constants/chat'
+import {
+  ChatProviderPresets,
+  createDefaultProviderRuntimeConfigs,
+  DefaultChatConfig,
+  getModelProviderManifest,
+} from '@velaros/core/constants/chat'
 import { type AppConfigMap, ConfigKey, type ConfigKeyValue } from '@velaros/core/constants/config'
 import { AppError } from '@velaros/core/error'
 import type { ChatConfig, ChatProviderId, SystemConfig } from '@velaros/core/types'
@@ -94,6 +99,13 @@ class ConfigService {
     return [...disabled]
   }
 
+  /** 动态 provider 注册/撤销后重新对齐运行配置，并把最新 manifest 下发给 renderer。 */
+  public refreshProviderScriptAvailability(): void {
+    const current = this.configStore.store
+    const synchronized = this.applyProviderScriptAvailability(current)
+    if (synchronized !== current) this.configStore.writeStore(synchronized)
+  }
+
   /**
    * 按提示段标识持久化启停覆盖。
    *
@@ -163,8 +175,22 @@ class ConfigService {
   }
 
   private applyProviderScriptAvailability(store: ConfigStoreShape): ConfigStoreShape {
-    let providerRuntimeConfigsChanged = false
-    const providerRuntimeConfigs = store.system.providerRuntimeConfigs.map((runtimeConfig) => {
+    const knownProviderIds = new Set(ChatProviderPresets.map(({ id }) => id))
+    const currentByProvider = new Map(
+      store.system.providerRuntimeConfigs
+        .filter(({ provider }) => knownProviderIds.has(provider))
+        .map((runtimeConfig) => [runtimeConfig.provider, runtimeConfig] as const)
+    )
+    let providerRuntimeConfigsChanged =
+      currentByProvider.size !== store.system.providerRuntimeConfigs.length
+    const providerRuntimeConfigs = createDefaultProviderRuntimeConfigs().map((fallback) => {
+      const current = currentByProvider.get(fallback.provider)
+      const runtimeConfig = current
+        ? { ...fallback, ...current, providerScript: fallback.providerScript }
+        : fallback
+      if (!current || current.providerScript !== fallback.providerScript) {
+        providerRuntimeConfigsChanged = true
+      }
       const manifest = getModelProviderManifest(runtimeConfig.provider)
       if (manifest.adapterKind !== 'provider-script') return runtimeConfig
 
@@ -185,10 +211,11 @@ class ConfigService {
 
     const selectedManifest = getModelProviderManifest(store.chat.provider)
     const selectedProviderUnavailable =
-      selectedManifest.adapterKind === 'provider-script' &&
-      !providerRuntimeConfigs.some(
-        (runtimeConfig) => runtimeConfig.provider === store.chat.provider && runtimeConfig.enabled
-      )
+      !knownProviderIds.has(store.chat.provider) ||
+      (selectedManifest.adapterKind === 'provider-script' &&
+        !providerRuntimeConfigs.some(
+          (runtimeConfig) => runtimeConfig.provider === store.chat.provider && runtimeConfig.enabled
+        ))
     if (!providerRuntimeConfigsChanged && !selectedProviderUnavailable) return store
 
     const chat = selectedProviderUnavailable

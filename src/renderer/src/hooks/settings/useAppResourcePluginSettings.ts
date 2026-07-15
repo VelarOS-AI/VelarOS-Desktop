@@ -26,8 +26,10 @@ export interface AppResourcePluginCardViewModel {
   title: string
   description: string
   versionLabel: Nullable<string>
-  upstreamUrl: string
+  upstreamUrl: Nullable<string>
   upstreamLabel: string
+  badgeLabel: Nullable<string>
+  canAskModel: boolean
   errorLabel: Nullable<string>
   action: AppResourcePluginActionViewModel
 }
@@ -62,6 +64,10 @@ const PluginCopyKeys = {
     title: 'settings.pluginWhisperTitle',
     description: 'settings.pluginWhisperDescription',
   },
+  'airjelly-injector': {
+    title: 'settings.pluginAirJellyInjectorTitle',
+    description: 'settings.pluginAirJellyInjectorDescription',
+  },
 } as const satisfies Record<AppResourcePluginId, { title: MessageKey; description: MessageKey }>
 
 /** installer 失败原因码 → 用户可读文案。 */
@@ -72,6 +78,7 @@ const InstallErrorCopyKeys = {
   'artifact-unavailable-for-platform': 'settings.pluginInstallErrorArtifactUnavailableForPlatform',
   'artifact-unavailable': 'settings.pluginInstallErrorArtifactUnavailable',
   'checksum-mismatch': 'settings.pluginInstallErrorChecksumMismatch',
+  'plugin-activation-failed': 'settings.pluginInstallErrorActivationFailed',
 } as const satisfies Record<string, MessageKey>
 
 function translateInstallError(error: Nullable<string>, t: Translate): string {
@@ -123,6 +130,15 @@ function buildActionViewModel(
             phaseLabel: t('settings.pluginInstallPhaseExtracting'),
           },
         }
+      case 'activating':
+        return {
+          errorLabel: null,
+          action: {
+            kind: 'progress',
+            percent: null,
+            phaseLabel: t('settings.pluginInstallPhaseActivating'),
+          },
+        }
     }
   }
 
@@ -163,8 +179,10 @@ function buildPluginViewModel(
     title: t(copy.title),
     description: t(copy.description),
     versionLabel: version ? t('settings.pluginVersion', { version }) : null,
-    upstreamUrl: plugin.upstreamUrl,
+    upstreamUrl: toNullable(plugin.upstreamUrl),
     upstreamLabel: t('settings.pluginUpstreamLink'),
+    badgeLabel: plugin.audience === 'official' ? t('settings.pluginOfficialOnlyBadge') : null,
+    canAskModel: plugin.audience !== 'official',
     errorLabel,
     action,
   }

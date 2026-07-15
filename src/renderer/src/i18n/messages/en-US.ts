@@ -179,20 +179,22 @@ export const enUSMessages = {
     trialUntil: 'Free trial until {date}',
     activeAccess: 'Access is active',
     redeemCodeUntil: 'Redeemed access valid until {date}',
-    featureRequiresFullPlanTitle: 'This feature is not included in your plan',
-    workbenchRequiresFullPlan:
-      'The Workbench editor is available with annual, lifetime, and trial access.',
+    featureRequiresFullPlanTitle: 'Released feature access',
+    workbenchRequiresFullPlan: 'Workbench is a released feature available to every user.',
     pluginMarketplaceRequiresFullPlan:
-      'The plugin marketplace is available with annual, lifetime, and trial access.',
+      'The public plugin marketplace is a released feature available to every user.',
     viewFullPlans: 'View full plans',
     redeemTitle: 'Use redemption code',
-    redeemDescription: 'Apply a code directly to the software access or benefits on this account.',
+    redeemDescription:
+      'Apply a code to this account. A one-time official invitation activates official identity.',
     redeemCodeLabel: 'Redemption code',
     redeemCodePlaceholder: 'Enter a redemption code',
     redeemSubmit: 'Redeem',
     redeemSubmitting: 'Redeeming…',
     redeemSuccess: '{days} days of software access were added to your account.',
     redeemSuccessGeneric: 'Redeemed successfully. Your account benefits were updated.',
+    redeemSuccessOfficial:
+      'Official identity is active. Experimental features and official-only resources are now available.',
     redeemFailed: 'Redemption failed. Check the code and try again.',
     inviteTitle: 'Invite friends aboard',
     inviteDescription:
@@ -2716,6 +2718,10 @@ export const enUSMessages = {
     pluginWhisperTitle: 'Local Speech Recognition (Whisper)',
     pluginWhisperDescription:
       'Downloads whisper.cpp and the multilingual small model for offline speech-to-text. Chromium Web Speech remains the fallback when it is not installed.',
+    pluginAirJellyInjectorTitle: 'AirJelly Injector',
+    pluginAirJellyInjectorDescription:
+      'AirJelly Injector is an official internal forwarding connector between VelarOS and AirJelly. It only uses the AirJelly account already signed in on this device to access official AirJelly services. You must sign in to the local AirJelly app first; access, quota, and billing remain governed by that account and AirJelly server policies. This plugin does not bypass authentication, compromise the backend, steal credits, or evade usage limits. Its code stays encrypted on disk and unlocks only in main-process memory for an authorized official account.',
+    pluginOfficialOnlyBadge: 'Official only',
     pluginVersion: 'Version {version}',
     pluginUpstreamLink: 'View on GitHub — download and place it in the target directory yourself',
     pluginInstallAction: 'Download',
@@ -2728,6 +2734,7 @@ export const enUSMessages = {
     pluginInstallPhaseDownloadingIndeterminate: 'Downloading…',
     pluginInstallPhaseVerifying: 'Verifying…',
     pluginInstallPhaseExtracting: 'Extracting…',
+    pluginInstallPhaseActivating: 'Verifying official access and unlocking in memory…',
     pluginInstallFailed: 'Install failed: {reason}',
     pluginInstallErrorManifestUnavailable:
       'Could not fetch the artifact manifest. Check the network or artifact source.',
@@ -2736,6 +2743,7 @@ export const enUSMessages = {
     pluginInstallErrorArtifactUnavailableForPlatform: 'No prebuilt artifact for this platform yet.',
     pluginInstallErrorArtifactUnavailable: 'Artifact download failed.',
     pluginInstallErrorChecksumMismatch: 'Artifact checksum mismatch; install aborted.',
+    pluginInstallErrorActivationFailed: 'Official plugin unlock failed.',
     pluginInstallErrorGeneric: 'Unexpected error during install.',
     pluginReasonCodeGraphResourceMissing:
       'CodeGraph resource package is missing; graph and code intelligence features are disabled.',

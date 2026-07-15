@@ -3,6 +3,7 @@ import {
   ChatCircleDotsIcon,
   DownloadSimpleIcon,
   GithubLogoIcon,
+  ShieldCheckIcon,
 } from '@phosphor-icons/react'
 import type { ReactElement } from 'react'
 import { useNavigate } from 'react-router-dom'
@@ -45,17 +46,19 @@ function PluginActionZone(props: {
               <DownloadSimpleIcon size={17} />
             </IconButton>
           </BubbleTooltip>
-          <BubbleTooltip content={askModelLabel}>
-            <IconButton label={askModelLabel} variant="ghost" size="icon-sm" onClick={onAskModel}>
-              <ChatCircleDotsIcon size={17} />
-            </IconButton>
-          </BubbleTooltip>
+          {plugin.canAskModel && (
+            <BubbleTooltip content={askModelLabel}>
+              <IconButton label={askModelLabel} variant="ghost" size="icon-sm" onClick={onAskModel}>
+                <ChatCircleDotsIcon size={17} />
+              </IconButton>
+            </BubbleTooltip>
+          )}
         </>
       )
     case 'progress':
       return (
         <div className={styles.progressZone}>
-          <Progress size="sm" value={action.percent ?? 0} indeterminate={action.percent === null} />
+          <Progress size="sm" value={action.percent ?? 0} indeterminate={isNull(action.percent)} />
           <span className={styles.progressLabel}>{action.phaseLabel}</span>
         </div>
       )
@@ -73,8 +76,7 @@ function PluginActionZone(props: {
 
 export function AppResourcePluginMarketplacePanel(): ReactElement {
   const featureAccess = useCloudFeatureAccess()
-  if (!featureAccess.pluginMarketplace)
-    return <CloudPlanFeatureGate feature="pluginMarketplace" />
+  if (!featureAccess.pluginMarketplace) return <CloudPlanFeatureGate feature="pluginMarketplace" />
   return <AuthorizedPluginMarketplacePanel />
 }
 
@@ -120,7 +122,7 @@ function AuthorizedPluginMarketplacePanel(): ReactElement {
         </SettingsCard>
       )}
 
-      {(!model.stateMessage && model.plugins.isEmpty) && (
+      {!model.stateMessage && model.plugins.isEmpty && (
         <SettingsCard>
           <div className={styles.stateRow}>
             {model.loading ? t('settings.pluginCatalogLoading') : t('settings.pluginCatalogEmpty')}
@@ -132,18 +134,26 @@ function AuthorizedPluginMarketplacePanel(): ReactElement {
         <SettingsCard key={plugin.id} className={styles.pluginCard}>
           <div className={styles.pluginMain}>
             <div className={styles.pluginTitleRow}>
-              <BubbleTooltip content={plugin.upstreamLabel}>
-                <a
-                  className={styles.upstreamLink}
-                  href={plugin.upstreamUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  aria-label={`${plugin.upstreamLabel} · ${plugin.title}`}
-                >
-                  <GithubLogoIcon size={16} />
-                </a>
-              </BubbleTooltip>
+              {!!plugin.upstreamUrl && (
+                <BubbleTooltip content={plugin.upstreamLabel}>
+                  <a
+                    className={styles.upstreamLink}
+                    href={plugin.upstreamUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    aria-label={`${plugin.upstreamLabel} · ${plugin.title}`}
+                  >
+                    <GithubLogoIcon size={16} />
+                  </a>
+                </BubbleTooltip>
+              )}
               <h3 className={styles.pluginTitle}>{plugin.title}</h3>
+              {!!plugin.badgeLabel && (
+                <span className={styles.officialBadge}>
+                  <ShieldCheckIcon size={13} weight="fill" />
+                  {plugin.badgeLabel}
+                </span>
+              )}
               {!!plugin.versionLabel && (
                 <span className={styles.pluginVersion}>{plugin.versionLabel}</span>
               )}

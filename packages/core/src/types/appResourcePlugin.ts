@@ -4,6 +4,7 @@ export type AppResourcePluginId =
   | 'cloakbrowser'
   | 'computeruse'
   | 'whisper'
+  | 'airjelly-injector'
 
 export type AppResourcePluginCategory =
   | 'code-intelligence'
@@ -11,6 +12,9 @@ export type AppResourcePluginCategory =
   | 'browser'
   | 'desktop-control'
   | 'speech'
+  | 'internal-connector'
+
+export type AppResourcePluginAudience = 'public' | 'official'
 
 export type AppResourcePluginStatus = 'available' | 'disabled' | 'fallback' | 'missing'
 
@@ -39,6 +43,7 @@ export type AppResourcePluginInstallPhase =
   | 'downloading'
   | 'verifying'
   | 'extracting'
+  | 'activating'
   | 'failed'
 
 export interface AppResourcePluginInstallState {
@@ -60,8 +65,10 @@ export interface AppResourcePluginRecord {
   fallbackAvailable: boolean
   fallbackReason?: string
   missingReason?: string
-  /** 上游开源项目主页。 */
-  upstreamUrl: string
+  audience: AppResourcePluginAudience
+  publisher: string
+  /** 上游开源项目主页；内部官方插件没有公开上游。 */
+  upstreamUrl?: string
   install?: AppResourcePluginInstallState
   runtime?: AppResourcePluginRuntime
   capabilities: AppResourcePluginCapability[]

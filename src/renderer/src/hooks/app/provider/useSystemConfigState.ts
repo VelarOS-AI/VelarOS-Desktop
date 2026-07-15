@@ -15,7 +15,10 @@ export interface UseSystemConfigStateReturn {
   persistConfig: (updater: SystemConfigUpdater) => Promise<Result<void>>
 }
 
-type SystemConfigApi = Pick<typeof rendererIpc.settings, 'getSystemConfig' | 'setSystemConfig'>
+type SystemConfigApi = Pick<
+  typeof rendererIpc.settings,
+  'getSystemConfig' | 'setSystemConfig' | 'onAppResourcePluginsChanged'
+>
 
 function getSystemConfigApi(): Nullable<SystemConfigApi> {
   if (!rendererIpcAvailable) return null
@@ -52,27 +55,33 @@ export function useSystemConfigState(): UseSystemConfigStateReturn {
 
     if (!systemConfigApi) return
 
-    const generation = startHydrate()
-    void systemConfigApi
-      .getSystemConfig()
-      .then((result) => {
-        if (!isHydrateGenerationActive(generation)) return
+    const hydrate = (): void => {
+      const generation = startHydrate()
+      void systemConfigApi
+        .getSystemConfig()
+        .then((result) => {
+          if (!isHydrateGenerationActive(generation)) return
 
-        if (result.ok) {
-          registerProviderScriptManifests(
-            result.data.providerRuntimeConfigs.flatMap((config) =>
-              config.providerScript ? [config.providerScript] : []
+          if (result.ok) {
+            registerProviderScriptManifests(
+              result.data.providerRuntimeConfigs.flatMap((config) =>
+                config.providerScript ? [config.providerScript] : []
+              )
             )
-          )
-          runtimeConfigRef.current = result.data
-          setRuntimeConfig(result.data)
-        }
-      })
-      .finally(() => {
-        completeHydrateIfActive(generation)
-      })
+            runtimeConfigRef.current = result.data
+            setRuntimeConfig(result.data)
+          }
+        })
+        .finally(() => {
+          completeHydrateIfActive(generation)
+        })
+    }
+
+    hydrate()
+    const unsubscribe = systemConfigApi.onAppResourcePluginsChanged(hydrate)
 
     return () => {
+      unsubscribe()
       abandonHydrate()
     }
   }, [abandonHydrate, completeHydrateIfActive, isHydrateGenerationActive, startHydrate])

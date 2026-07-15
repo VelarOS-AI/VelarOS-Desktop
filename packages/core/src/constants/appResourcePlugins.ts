@@ -7,6 +7,7 @@ export const AppResourcePluginIdList = [
   'cloakbrowser',
   'computeruse',
   'whisper',
+  'airjelly-injector',
 ] as const
 
 const APP_RESOURCE_PLUGIN_ID_SET = new Set<string>(AppResourcePluginIdList)

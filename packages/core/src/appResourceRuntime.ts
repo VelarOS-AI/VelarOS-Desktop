@@ -11,7 +11,6 @@ import type { AppResourcePluginId } from './types/appResourcePlugin'
 class AppResourceRuntimeRegistry {
   private readonly extraRoots: string[] = []
   private userDisabled: ReadonlySet<AppResourcePluginId> = new Set()
-  private pluginEntitlementAllowed = true
 
   /** 注册额外的资源扫描根（幂等，保持注册顺序，优先于内置默认根）。 */
   public registerExtraResourceRoots(roots: readonly string[]): void {
@@ -31,19 +30,12 @@ class AppResourceRuntimeRegistry {
     this.userDisabled = new Set(ids)
   }
 
-  /** 套餐总门禁；关闭时即使磁盘已存在插件，resolver 也一律不加载。 */
-  public setPluginEntitlementAllowed(allowed: boolean): void {
-    this.pluginEntitlementAllowed = allowed
-  }
-
   public isDisabled(id: AppResourcePluginId): boolean {
-    return !this.pluginEntitlementAllowed || this.userDisabled.has(id)
+    return this.userDisabled.has(id)
   }
 
   public disabledPlugins(): AppResourcePluginId[] {
-    return this.pluginEntitlementAllowed
-      ? [...this.userDisabled]
-      : [...AppResourcePluginIdList]
+    return AppResourcePluginIdList.filter((id) => this.userDisabled.has(id))
   }
 }
 

@@ -11,6 +11,7 @@ import type {
   CloudManagedModelTier,
   CloudModelBillingQuery,
   CloudModelBillingSummary,
+  CloudOfficialPluginUnlock,
   CloudPasswordSession,
   CloudRedeemCodeResult,
   CloudSoftwareFeatureAccessSnapshot,
@@ -85,6 +86,7 @@ export class CloudAccountService {
   readonly #onFeatureAccess: (features: Nullable<CloudSoftwareFeatureAccessSnapshot>) => void
   readonly #sessionAccess: CloudSessionAccess
   readonly #isActivelyUsed: () => boolean
+  readonly #onAccountSnapshot: (snapshot: Nullable<CloudAccountSnapshot>) => void
   #session: Nullable<CloudPasswordSession> = null
   #sessionRevision = 0
   #sessionMutationTail: Promise<void> = Promise.resolve()
@@ -110,7 +112,8 @@ export class CloudAccountService {
     onFeatureAccess: (features: Nullable<CloudSoftwareFeatureAccessSnapshot>) => void = () =>
       undefined,
     sessionAccess: CloudSessionAccess = cloudSessionAccess,
-    isActivelyUsed: () => boolean = () => true
+    isActivelyUsed: () => boolean = () => true,
+    onAccountSnapshot: (snapshot: Nullable<CloudAccountSnapshot>) => void = () => undefined
   ) {
     this.#endpoints = isString(endpoint) ? new StaticCloudEndpointProvider(endpoint) : endpoint
     this.#websiteOrigin = this.#normalizeWebsiteOrigin(websiteOrigin)
@@ -121,6 +124,7 @@ export class CloudAccountService {
     this.#onFeatureAccess = onFeatureAccess
     this.#sessionAccess = sessionAccess
     this.#isActivelyUsed = isActivelyUsed
+    this.#onAccountSnapshot = onAccountSnapshot
   }
 
   public async signIn(email: string, password: string): Promise<CloudAccountSnapshot> {
@@ -158,6 +162,7 @@ export class CloudAccountService {
     this.#storedSessionLoadAllowed = false
     this.#sessionAccess.setAuthenticated(false)
     this.#onFeatureAccess(null)
+    this.#onAccountSnapshot(null)
     this.#accountLinks = null
     await this.#mutateStoredSession(() => this.#tokens.clear())
     if (session && deviceId) await this.#releaseOfflineSeat(session, deviceId)
@@ -461,6 +466,19 @@ export class CloudAccountService {
     return response
   }
 
+  public async unlockOfficialPlugin(
+    pluginId: 'airjelly-injector',
+    keyId: string
+  ): Promise<CloudOfficialPluginUnlock> {
+    if (pluginId !== 'airjelly-injector') {
+      throw new AppError('VALIDATION', '未知官方插件。')
+    }
+    return this.#authorizedJson<CloudOfficialPluginUnlock>('/v1/plugins/airjelly-injector/unlock', {
+      method: 'POST',
+      body: { keyId },
+    })
+  }
+
   async #authorizedJson<T>(path: string, options: AuthorizedJsonOptions<T> = {}): Promise<T> {
     return (await this.#authorizedJsonWithEndpoint(path, options)).value
   }
@@ -659,6 +677,7 @@ export class CloudAccountService {
   async #storeNewSession(session: CloudPasswordSession): Promise<void> {
     // 新登录可能替换当前账号；先锁住旧能力，使旧 Hook/agent lease 永远不能被新会话复活。
     this.#sessionAccess.setAuthenticated(false)
+    this.#onAccountSnapshot(null)
     const revision = ++this.#sessionRevision
     await this.#mutateStoredSession(async () => {
       this.#assertCurrentSessionRevision(revision)
@@ -686,6 +705,7 @@ export class CloudAccountService {
     this.#accountLinks = snapshot.links
     this.#sessionAccess.setAuthenticated(true)
     this.#onFeatureAccess(snapshot.features)
+    this.#onAccountSnapshot(snapshot)
   }
 
   async #mutateStoredSession<T>(mutation: () => Promise<T>): Promise<T> {
@@ -794,6 +814,7 @@ export class CloudAccountService {
   #suspendCloudAccess(): void {
     this.#sessionAccess.setAuthenticated(false)
     this.#onFeatureAccess(null)
+    this.#onAccountSnapshot(null)
     this.#accountLinks = null
   }
 

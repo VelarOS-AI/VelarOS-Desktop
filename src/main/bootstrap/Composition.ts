@@ -53,6 +53,7 @@ import { createMemoryRuntime } from '../memory/Runtime'
 import { MemoryService } from '../memory/Service'
 import { MemoryTurnRecallCoordinator } from '../memory/TurnRecallCoordinator'
 import { ModelService } from '../model/Service'
+import { AirJellyInjectorRuntime } from '../resources/AirJellyInjectorRuntime'
 import { AppResourcePluginInstaller } from '../resources/AppResourcePluginInstaller'
 import { AppResourcePluginService } from '../resources/AppResourcePluginService'
 import { AgentScheduledTaskRunner } from '../scheduler/AgentTaskRunner'
@@ -139,7 +140,6 @@ class MainComposition {
     // 用户安装根参与扫描、持久化的停用集立即生效（消费方走各 resolver 的 resolve() 收口）。
     appResourceRuntime.registerExtraResourceRoots([storagePathService.getPluginResourcesDir()])
     appResourceRuntime.setDisabledPlugins(configService.getDisabledAppResourcePlugins())
-    appResourceRuntime.setPluginEntitlementAllowed(false)
     const cloudMarket = resolveCloudMarket()
     const cloudRoutingManifestUrls =
       cloudMarket === 'cn'
@@ -167,6 +167,9 @@ class MainComposition {
         app.quit()
       },
     })
+    let officialPluginAccess = false
+    let synchronizeOfficialPluginAccess = async (_allowed: boolean): Promise<void> => undefined
+    let announcePluginCatalogChange = (): void => undefined
     const cloudAccountService = new CloudAccountService(
       cloudEndpointResolver,
       deploymentConfiguration.websiteOrigin,
@@ -174,12 +177,19 @@ class MainComposition {
       cloudAccountStore,
       (url) => shell.openExternal(url),
       fetch,
-      (features) => appResourceRuntime.setPluginEntitlementAllowed(!!features?.pluginMarketplace),
+      () => undefined,
       cloudSessionAccess,
       () =>
         BrowserWindow.getAllWindows().some(
           (window) => !window.isDestroyed() && window.isFocused()
-        ) && powerMonitor.getSystemIdleTime() < 5 * 60
+        ) && powerMonitor.getSystemIdleTime() < 5 * 60,
+      (snapshot) => {
+        officialPluginAccess = !!snapshot?.account.official || !!snapshot?.account.administrator
+        void synchronizeOfficialPluginAccess(officialPluginAccess).catch((error) => {
+          Log.tag('airjelly-injector').warn('官方插件身份同步失败', error)
+        })
+        announcePluginCatalogChange()
+      }
     )
     const desktopUpdateService = new DesktopUpdateService(cloudAccountService, autoUpdater, {
       currentVersion: app.getVersion(),
@@ -189,14 +199,31 @@ class MainComposition {
       baseURL: cloudAccountService.getManagedModelBaseUrl(),
       fetch: (input, init) => cloudAccountService.fetchManagedModel(input, init),
     })
+    let synchronizeInstalledPlugin = async (_id: string): Promise<void> => undefined
     const appResourcePluginInstaller = new AppResourcePluginInstaller({
       artifactBase: () => cloudAccountService.getPluginArtifactBaseUrl(),
       fetchImpl: (input, init) => cloudAccountService.fetchPluginResource(input, init),
+      onPluginInstalled: (id) => synchronizeInstalledPlugin(id),
     })
     // 提为具名依赖:bundle 与 hook gateway 的 plugin_op 适配器共用同一实例。
     const appResourcePluginService = new AppResourcePluginService({
       disabledPlugins: () => appResourceRuntime.disabledPlugins(),
       installState: (id) => appResourcePluginInstaller.installState(id),
+      officialPluginAccess: () => officialPluginAccess,
+    })
+    const airJellyInjectorRuntime = new AirJellyInjectorRuntime({
+      cloud: cloudAccountService,
+      config: configService,
+      onChanged: () => appResourcePluginInstaller.announceChange(),
+    })
+    synchronizeOfficialPluginAccess = (allowed) =>
+      airJellyInjectorRuntime.setOfficialAccess(allowed)
+    synchronizeInstalledPlugin = async (id) => {
+      if (id === 'airjelly-injector') await airJellyInjectorRuntime.synchronize()
+    }
+    announcePluginCatalogChange = () => appResourcePluginInstaller.announceChange()
+    void airJellyInjectorRuntime.setOfficialAccess(officialPluginAccess).catch((error) => {
+      Log.tag('airjelly-injector').warn('官方插件启动同步失败', error)
     })
     // 旧配置式 skill → 技能文件（marker 保证只跑一次）。
     migrateLegacyConfigSkills(skillFileStore)
@@ -862,6 +889,7 @@ function createVelarHookCommandGateway(
       }
       const disabled = configService.setAppResourcePluginEnabled(pluginId, command.enabled === true)
       appResourceRuntime.setDisabledPlugins(disabled)
+      void appResourcePluginInstaller.synchronizeRuntime(pluginId)
       const catalog = appResourcePluginService.listCatalog()
       for (const window of BrowserWindow.getAllWindows()) {
         if (window.isDestroyed() || window.webContents.isDestroyed()) continue

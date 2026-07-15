@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { homedir } from 'node:os'
 import { dirname, isAbsolute, join, resolve } from 'node:path'
+import { runInThisContext } from 'node:vm'
 
 import { createAnthropic } from '@ai-sdk/anthropic'
 import { createGoogleGenerativeAI } from '@ai-sdk/google'
@@ -204,6 +205,51 @@ class ProviderScriptRegistry {
     this.ensureLoaded()
   }
 
+  /**
+   * 注册只存在于内存中的受信 provider 源码。调用方负责来源鉴权、密文校验与解密；
+   * 本方法不会把明文写回磁盘。
+   */
+  public registerSource(input: {
+    source: string
+    scriptPath: string
+    configPath?: string
+  }): ChatProviderId {
+    this.ensureLoaded()
+    const scriptPath = resolve(input.scriptPath)
+    const configPath = input.configPath ? resolve(input.configPath) : scriptPath
+    try {
+      const scriptRequire = createRequire(scriptPath)
+      const module = { exports: {} as unknown }
+      const wrapper = runInThisContext(
+        `(function (exports, require, module, __filename, __dirname) {\n${input.source}\n})`,
+        { filename: scriptPath }
+      ) as (
+        exports: unknown,
+        require: NodeRequire,
+        module: { exports: unknown },
+        filename: string,
+        directory: string
+      ) => void
+      wrapper(module.exports, scriptRequire, module, scriptPath, dirname(scriptPath))
+      return this.registerExportedDefinition({
+        exported: module.exports,
+        configPath,
+        velarosDir: dirname(configPath),
+        scriptPath,
+      })
+    } catch (error) {
+      throw new AppError(
+        'VALIDATION',
+        `加载内存 provider script 失败：${scriptPath}: ${AppError.getMessage(error)}`
+      )
+    }
+  }
+
+  public unregisterProvider(provider: ChatProviderId): boolean {
+    this.ensureLoaded()
+    return this.scripts.delete(provider)
+  }
+
   public supportsProvider(provider: ChatProviderId): boolean {
     return !!this.getProviderScript(provider)
   }
@@ -378,26 +424,10 @@ class ProviderScriptRegistry {
       if (this.clearRequireCache) delete scriptRequire.cache[resolvedScriptPath]
 
       const exported = scriptRequire(resolvedScriptPath) as unknown
-      const helpers = this.createHelpers({
+      this.registerExportedDefinition({
+        exported,
         configPath,
         velarosDir,
-        scriptPath: resolvedScriptPath,
-      })
-      const definition = this.normalizeLoadedDefinition(exported, helpers)
-      const manifest = normalizeProviderScriptManifest(definition.manifest)
-      const providerId = manifest.id
-
-      this.scripts.set(providerId, {
-        providerId,
-        label: manifest.label,
-        manifest,
-        scriptPath: resolvedScriptPath,
-        configPath,
-        definition,
-        helpers,
-      })
-      ProviderScriptLog.info('provider script loaded', {
-        providerId,
         scriptPath: resolvedScriptPath,
       })
     } catch (error) {
@@ -406,6 +436,33 @@ class ProviderScriptRegistry {
         `加载 provider script 失败：${scriptPath}: ${AppError.getMessage(error)}`
       )
     }
+  }
+
+  private registerExportedDefinition(input: {
+    exported: unknown
+    configPath: string
+    velarosDir: string
+    scriptPath: string
+  }): ChatProviderId {
+    const helpers = this.createHelpers(input)
+    const definition = this.normalizeLoadedDefinition(input.exported, helpers)
+    const manifest = normalizeProviderScriptManifest(definition.manifest)
+    const providerId = manifest.id
+
+    this.scripts.set(providerId, {
+      providerId,
+      label: manifest.label,
+      manifest,
+      scriptPath: input.scriptPath,
+      configPath: input.configPath,
+      definition,
+      helpers,
+    })
+    ProviderScriptLog.info('provider script loaded', {
+      providerId,
+      scriptPath: input.scriptPath,
+    })
+    return providerId
   }
 
   private normalizeLoadedDefinition(

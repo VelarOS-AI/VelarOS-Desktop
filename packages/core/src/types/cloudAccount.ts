@@ -64,6 +64,12 @@ export interface CloudAccountSnapshot {
   runtime?: CloudAccountRuntimeStatus
 }
 
+export interface CloudOfficialPluginUnlock {
+  algorithm: 'aes-256-gcm'
+  keyId: string
+  keyBase64: string
+}
+
 export interface CloudAccountRuntimeStatus {
   connection: 'online' | 'offline-grace'
   endpoint?: string
@@ -158,6 +164,7 @@ export interface CloudRedeemCodeResult {
   softwareDays: number
   modelCreditMicros: number
   softwareValidUntil?: string
+  officialAccess?: true
 }
 
 export interface CloudPasswordSession {

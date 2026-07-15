@@ -38,6 +38,12 @@ const ResourcePlugins = [
     buildScript: 'scripts/build/packageWhisperResources.mjs',
     version: '1.8.6',
   },
+  {
+    id: 'airjelly-injector',
+    dir: 'airjelly-injector',
+    buildScript: 'scripts/build/packageAirJellyInjectorResources.mjs',
+    version: '0.1.0',
+  },
 ]
 
 async function resolvePluginVersion(plugin) {

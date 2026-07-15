@@ -128,19 +128,19 @@ export default function ProfilePage(): ReactElement {
   const featureRows = [
     {
       key: 'workbench',
-      enabled: snapshot.features.workbenchEditor,
+      enabled: true,
       label: t('account.profileWorkbench'),
       description: t('account.profileWorkbenchDescription'),
     },
     {
       key: 'plugins',
-      enabled: snapshot.features.pluginMarketplace,
+      enabled: true,
       label: t('account.profilePluginMarketplace'),
       description: t('account.profilePluginMarketplaceDescription'),
     },
     {
       key: 'experimental',
-      enabled: snapshot.features.experimentalFeatures,
+      enabled: !!snapshot.account.official || !!snapshot.account.administrator,
       label: t('account.profileExperimental'),
       description: t('account.profileExperimentalDescription'),
     },
