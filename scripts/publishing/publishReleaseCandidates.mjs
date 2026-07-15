@@ -219,6 +219,15 @@ function versionedFileName(fileName, version) {
   return `${stem}-${version}${extension}`
 }
 
+function softwareArtifactRoleKey({ platform, arch, artifactRole, format, fileName }) {
+  const baseKey = `${platform}-${arch}-${artifactRole}-${format}`
+  // electron-builder emits one blockmap per update payload. macOS therefore
+  // legitimately has both ZIP and DMG blockmaps in the same version.
+  return artifactRole === 'update-metadata' && format === 'blockmap'
+    ? `${baseKey}-${fileName}`
+    : baseKey
+}
+
 function validateVersion(version, label) {
   if (typeof version !== 'string' || !/^[0-9][0-9A-Za-z.+_-]*$/u.test(version)) {
     throw new Error(`${label} 版本号无效：${String(version)}`)
@@ -282,7 +291,8 @@ async function buildSoftwarePlan({ installersDirectory, version, channel }) {
   for (const path of files) {
     const { platform, arch } = inferInstallerPlatform(path, installersDirectory)
     const rule = softwareArtifactRule(path)
-    const platformRoleKey = `${platform}-${arch}-${rule.artifactRole}-${rule.format}`
+    const fileName = versionedFileName(basename(path), version)
+    const platformRoleKey = softwareArtifactRoleKey({ platform, arch, ...rule, fileName })
     if (platformRoleKeys.has(platformRoleKey)) {
       throw new Error(`同一软件版本只能有一个 ${platformRoleKey} 资产`)
     }
@@ -290,7 +300,7 @@ async function buildSoftwarePlan({ installersDirectory, version, channel }) {
     artifacts.push(
       await createArtifact({
         path,
-        fileName: versionedFileName(basename(path), version),
+        fileName,
         platform,
         arch,
         kind: 'software',
@@ -917,7 +927,7 @@ function mergeStagedArtifacts(plan, stagedArtifacts) {
   const byFileName = new Map(plan.artifacts.map((artifact) => [artifact.fileName, artifact]))
   const byRole = new Map(
     plan.artifacts.map((artifact) => [
-      `${artifact.platform}-${artifact.arch}-${artifact.artifactRole}-${artifact.format}`,
+      softwareArtifactRoleKey(artifact),
       artifact,
     ])
   )
@@ -925,7 +935,7 @@ function mergeStagedArtifacts(plan, stagedArtifacts) {
     if (byFileName.has(artifact.fileName)) {
       throw new Error(`${plan.tag} staged 资产文件名与远端构建冲突：${artifact.fileName}`)
     }
-    const roleKey = `${artifact.platform}-${artifact.arch}-${artifact.artifactRole}-${artifact.format}`
+    const roleKey = softwareArtifactRoleKey(artifact)
     if (byRole.has(roleKey)) throw new Error(`${plan.tag} staged 资产角色重复：${roleKey}`)
     byFileName.set(artifact.fileName, artifact)
     byRole.set(roleKey, artifact)
