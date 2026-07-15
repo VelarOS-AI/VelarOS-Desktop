@@ -22,7 +22,6 @@ jobs:
     environment: release-candidates
     timeout-minutes: 30
     env:
-      GH_TOKEN: ${{ secrets.VELAROS_RELEASE_REPO_TOKEN }}
       VELAROS_RELEASE_REPOSITORY: ${{ vars.VELAROS_RELEASE_REPOSITORY }}
       VELAROS_RELEASE_REPO_TOKEN: ${{ secrets.VELAROS_RELEASE_REPO_TOKEN }}
       VELAROS_RELEASE_CATALOG_URL: ${{ vars.VELAROS_RELEASE_CATALOG_URL }}
@@ -30,10 +29,20 @@ jobs:
       VELAROS_RELEASE_ATTESTATION_PRIVATE_KEY: ${{ secrets.VELAROS_RELEASE_ATTESTATION_PRIVATE_KEY }}
       VELAROS_RELEASE_ATTESTATION_KEY_ID: ${{ vars.VELAROS_RELEASE_ATTESTATION_KEY_ID }}
     steps:
-      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+      - name: Check out the exact workflow commit without external Actions
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh repo clone "${GITHUB_REPOSITORY}" . -- --no-checkout --filter=blob:none
+          git fetch --depth=1 origin "${GITHUB_SHA}"
+          git checkout --detach "${GITHUB_SHA}"
 
       - name: Download the existing non-macOS release assets
         shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.VELAROS_RELEASE_REPO_TOKEN }}
         run: |
           set -euo pipefail
           root="dist-release/staged-mac-recovery/installers"
