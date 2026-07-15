@@ -14,30 +14,34 @@ const AiSdkMaxRetries = 0
 
 const NonConnectionApiErrorCodes = new Set([
   'authentication_error',
+  'authentication_required',
   'bad_request',
   'billing_error',
   'billing_hard_limit_reached',
   'content_policy_violation',
   'context_length_exceeded',
+  'dependency_unavailable',
+  'desktop_offline_seat_occupied',
   'forbidden',
   'insufficient_quota',
+  'internal_error',
   'invalid_api_key',
   'invalid_prompt',
   'invalid_request_error',
   'model_not_available',
   'model_not_found',
+  'not_configured',
   'not_found',
   'not_found_error',
   'permission_denied',
   'permission_error',
+  'rate_limited',
   'unauthorized',
   'unsupported_parameter',
+  'validation_failed',
 ])
 
-const TransientApiErrorCodes = new Set([
-  'rate_limit_error',
-  'rate_limit_exceeded',
-])
+const TransientApiErrorCodes = new Set(['rate_limit_error', 'rate_limit_exceeded'])
 
 interface NonConnectionApiErrorMatcher {
   pattern: RegExp
@@ -45,9 +49,7 @@ interface NonConnectionApiErrorMatcher {
 }
 
 /** 上下文超限专用错误码：与 NonConnectionApiErrorCodes 的“context”子集对应。 */
-const ContextOverflowErrorCodes = new Set([
-  'context_length_exceeded',
-])
+const ContextOverflowErrorCodes = new Set(['context_length_exceeded'])
 
 /** 上下文超限专用消息匹配器：仅命中“窗口/上下文/token 过多”这一类语义。 */
 const ContextOverflowMessageMatchers: RegExp[] = [
@@ -218,7 +220,8 @@ class RetryPolicy {
     if (
       this.hasExplicitNonConnectionApiFailure(error) ||
       this.hasExplicitNonConnectionApiFailure(appError)
-    ) return 'non_connection_api_error'
+    )
+      return 'non_connection_api_error'
 
     return this.isTransientConnectionError(appError) ? null : 'not_transient_connection_error'
   }
@@ -236,14 +239,18 @@ class RetryPolicy {
     if (ContextOverflowMessageMatchers.some((pattern) => pattern.test(fingerprint))) return true
 
     const appError = AppError.from(error)
-    if (isString(appError.code) && ContextOverflowErrorCodes.has(appError.code.toLowerCase())) return true
+    if (isString(appError.code) && ContextOverflowErrorCodes.has(appError.code.toLowerCase()))
+      return true
 
     if (isObject(error)) {
       const record = error as Record<string, unknown>
       const code = isString(record.code) ? record.code.toLowerCase() : null
       const type = isString(record.type) ? record.type.toLowerCase() : null
-      if ((code && ContextOverflowErrorCodes.has(code)) ||
-        (type && ContextOverflowErrorCodes.has(type))) return true
+      if (
+        (code && ContextOverflowErrorCodes.has(code)) ||
+        (type && ContextOverflowErrorCodes.has(type))
+      )
+        return true
     }
 
     return false
@@ -400,12 +407,8 @@ class RetryPolicy {
     const headers =
       record.responseHeaders ??
       record.headers ??
-      (isObject(record.response)
-        ? (record.response as Record<string, unknown>).headers
-        : null) ??
-      (isObject(record.data)
-        ? (record.data as Record<string, unknown>).responseHeaders
-        : null)
+      (isObject(record.response) ? (record.response as Record<string, unknown>).headers : null) ??
+      (isObject(record.data) ? (record.data as Record<string, unknown>).responseHeaders : null)
     const retryAfterMs = this.parseRetryAfterMsHeader(this.readHeader(headers, 'retry-after-ms'))
     if (isPresent(retryAfterMs)) return retryAfterMs
 
@@ -470,7 +473,8 @@ class RetryPolicy {
 
     if (!isObject(error)) return false
 
-    if (isArray(error)) return error.some((item) => this.hasExplicitNonConnectionApiFailure(item, depth + 1))
+    if (isArray(error))
+      return error.some((item) => this.hasExplicitNonConnectionApiFailure(item, depth + 1))
 
     if (error instanceof Error) {
       const withDetails = error as Error & {
@@ -480,6 +484,7 @@ class RetryPolicy {
         statusCode?: unknown
         cause?: unknown
         error?: unknown
+        data?: unknown
         lastError?: unknown
         errors?: unknown
       }
@@ -490,6 +495,7 @@ class RetryPolicy {
         this.isNonConnectionApiStatus(withDetails.status) ||
         this.isNonConnectionApiStatus(withDetails.statusCode) ||
         this.isNonConnectionApiMessage(error.message) ||
+        this.hasExplicitNonConnectionApiFailure(withDetails.data, depth + 1) ||
         this.hasExplicitNonConnectionApiFailure(withDetails.cause, depth + 1) ||
         this.hasExplicitNonConnectionApiFailure(withDetails.error, depth + 1) ||
         this.hasExplicitNonConnectionApiFailure(withDetails.lastError, depth + 1) ||
@@ -504,6 +510,7 @@ class RetryPolicy {
       this.isNonConnectionApiStatus(record.status) ||
       this.isNonConnectionApiStatus(record.statusCode) ||
       this.isNonConnectionApiMessage(record.message) ||
+      this.hasExplicitNonConnectionApiFailure(record.data, depth + 1) ||
       this.hasExplicitNonConnectionApiFailure(record.error, depth + 1) ||
       this.hasExplicitNonConnectionApiFailure(record.cause, depth + 1) ||
       this.hasExplicitNonConnectionApiFailure(record.lastError, depth + 1) ||
@@ -603,8 +610,7 @@ class RetryPolicy {
 
     const source = error.context?.source
     return (
-      source === 'stream-empty-before-first-chunk' ||
-      source === 'query-empty-before-first-chunk'
+      source === 'stream-empty-before-first-chunk' || source === 'query-empty-before-first-chunk'
     )
   }
 
@@ -651,7 +657,8 @@ function isContextOverflowReplayUnsafe(error: unknown, depth = 0): boolean {
 
   if (isContextOverflowReplayUnsafe(record.cause, depth + 1)) return true
   const nestedErrors = record.errors
-  if (isArray(nestedErrors)) return nestedErrors.some((nestedError) => isContextOverflowReplayUnsafe(nestedError, depth + 1))
+  if (isArray(nestedErrors))
+    return nestedErrors.some((nestedError) => isContextOverflowReplayUnsafe(nestedError, depth + 1))
   return false
 }
 

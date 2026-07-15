@@ -111,7 +111,8 @@ const PluginDescriptors: Record<AppResourcePluginId, AppResourcePluginDescriptor
  * 应用托管资源插件目录服务。
  *
  * 把「物理安装状态（resolver）+ 用户启停（config）+ 安装进度（installer）」
- * 合成一份 installed-only catalog：未安装资源不发布任何记录；已安装资源可随时停用。
+ * 合成一份完整的受支持插件目录：未安装资源仍发布 missing 记录供市场展示/下载；
+ * 已安装资源可随时停用。
  * Chromium Web Speech、前台 WebView 等内建能力独立存在，不伪装成缺失插件的 fallback 条目。
  */
 class AppResourcePluginService {
@@ -158,8 +159,8 @@ class AppResourcePluginService {
     ]
     return {
       generatedAt: this.now(),
-      // 物理包不存在时不发布记录；消费方把它当成从未存在的能力。
-      plugins: plugins.filter((plugin) => plugin.installed),
+      // 市场展示受支持插件全集；物理安装状态只决定下载/启停操作。
+      plugins,
     }
   }
 

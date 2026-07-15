@@ -11,6 +11,8 @@ import type { MessageKey } from '@/i18n'
 import { useI18n } from '@/i18n'
 import { rendererIpc } from '@/ipc'
 
+import { getMarketplacePluginRecords } from './appResourcePluginMarketplace.pure'
+
 type Translate = (key: MessageKey, params?: Record<string, string>) => string
 
 /** 操作区三态：可下载 / 安装进行中 / 已装可启停。 */
@@ -168,6 +170,14 @@ function buildPluginViewModel(
   }
 }
 
+/** 插件市场展示 catalog 全集；安装状态只负责把操作映射为下载或启停。 */
+function buildMarketplacePluginViewModels(
+  catalog: Nullable<AppResourcePluginCatalog>,
+  t: Translate
+): AppResourcePluginCardViewModel[] {
+  return getMarketplacePluginRecords(catalog).map((plugin) => buildPluginViewModel(plugin, t))
+}
+
 export function useAppResourcePluginSettings(): UseAppResourcePluginSettingsReturn {
   const { t } = useI18n()
   const { run, loading, error } = useResult()
@@ -211,13 +221,7 @@ export function useAppResourcePluginSettings(): UseAppResourcePluginSettingsRetu
     [run]
   )
 
-  const plugins = useMemo(
-    () =>
-      (catalog?.plugins ?? [])
-        .filter((plugin) => plugin.installed)
-        .map((plugin) => buildPluginViewModel(plugin, t)),
-    [catalog?.plugins, t]
-  )
+  const plugins = useMemo(() => buildMarketplacePluginViewModels(catalog, t), [catalog, t])
 
   const stateMessage =
     error?.message ?? (!catalog && !loading ? t('settings.pluginCatalogEmpty') : null)
