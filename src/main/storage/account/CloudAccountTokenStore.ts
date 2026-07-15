@@ -15,6 +15,10 @@ interface CloudAccountLocalState {
   readonly offlineRuntime: Nullable<CloudOfflineRuntimeCache>
 }
 
+interface CloudAccountTokenStoreOptions {
+  readonly onSecureStorageAccessRejected?: (error: AppError) => void
+}
+
 function isCloudPasswordSession(value: unknown): value is CloudPasswordSession {
   if (!isObject(value)) return false
   const record = value as Record<string, unknown>
@@ -33,7 +37,24 @@ function isCloudPasswordSession(value: unknown): value is CloudPasswordSession {
 
 export class CloudAccountTokenStore {
   readonly #path = storagePathService.getCloudAccountSessionPath()
+  readonly #installationIdentityPath = storagePathService.getCloudInstallationIdentityPath()
   #mutationTail: Promise<void> = Promise.resolve()
+  #deviceIdLoad: Nullable<Promise<string>> = null
+
+  constructor(private readonly options: CloudAccountTokenStoreOptions = {}) {}
+
+  public async getDeviceId(): Promise<string> {
+    if (this.#deviceIdLoad) return this.#deviceIdLoad
+    const operation = this.#loadOrCreateDeviceId()
+    this.#deviceIdLoad = operation
+    try {
+      return await operation
+    } catch (error) {
+      // 退出若被宿主或测试桩拦截，下一次调用仍要重新申请，不能缓存一次拒绝到进程结束。
+      if (this.#deviceIdLoad === operation) this.#deviceIdLoad = null
+      throw error
+    }
+  }
 
   public async load(): Promise<Nullable<CloudPasswordSession>> {
     return (await this.#readState()).session
@@ -46,8 +67,9 @@ export class CloudAccountTokenStore {
   async #readState(): Promise<CloudAccountLocalState> {
     try {
       const encrypted = await readFile(this.#path)
-      if (!safeStorage.isEncryptionAvailable()) return this.#emptyState()
-      const parsed: unknown = JSON.parse(safeStorage.decryptString(encrypted))
+      const parsed: unknown = JSON.parse(
+        this.#decrypt(encrypted, 'VelarOS 无法读取钥匙串中的登录状态。')
+      )
       if (isCloudPasswordSession(parsed))
         return { schemaVersion: 2, session: parsed, offlineRuntime: null }
       if (!isObject(parsed)) return this.#emptyState()
@@ -63,6 +85,7 @@ export class CloudAccountTokenStore {
     } catch (error) {
       if (isObject(error) && (error as { code?: unknown }).code === 'ENOENT')
         return this.#emptyState()
+      if (error instanceof AppError && error.code === 'SECURE_STORAGE_ACCESS_REJECTED') throw error
       Log.tag('cloud-account').warn('读取本机 Cloud 登录会话失败', error)
       return this.#emptyState()
     }
@@ -105,6 +128,55 @@ export class CloudAccountTokenStore {
     await rm(this.#path, { force: true })
   }
 
+  async #loadOrCreateDeviceId(): Promise<string> {
+    try {
+      const encrypted = await readFile(this.#installationIdentityPath)
+      const deviceId = this.#decrypt(encrypted, 'VelarOS 无法读取钥匙串中的设备身份。')
+        .trim()
+        .toLowerCase()
+      if (!this.#isDeviceId(deviceId)) throw new AppError('SECURITY', 'VelarOS 设备身份文件无效。')
+      return deviceId
+    } catch (error) {
+      if (!isObject(error) || (error as { code?: unknown }).code !== 'ENOENT') throw error
+    }
+
+    const deviceId = crypto.randomUUID()
+    await writeFileAtomically(
+      this.#installationIdentityPath,
+      this.#encrypt(deviceId, 'VelarOS 无法在钥匙串中创建设备身份。'),
+      { mode: 0o600 }
+    )
+    return deviceId
+  }
+
+  #decrypt(encrypted: Buffer, message: string): string {
+    if (!safeStorage.isEncryptionAvailable()) throw this.#secureStorageAccessRejected(message)
+    try {
+      return safeStorage.decryptString(encrypted)
+    } catch (error) {
+      throw this.#secureStorageAccessRejected(message, error)
+    }
+  }
+
+  #encrypt(value: string, message: string): Buffer {
+    if (!safeStorage.isEncryptionAvailable()) throw this.#secureStorageAccessRejected(message)
+    try {
+      return safeStorage.encryptString(value)
+    } catch (error) {
+      throw this.#secureStorageAccessRejected(message, error)
+    }
+  }
+
+  #secureStorageAccessRejected(message: string, cause?: unknown): AppError {
+    const error = new AppError('SECURE_STORAGE_ACCESS_REJECTED', message, cause)
+    this.options.onSecureStorageAccessRejected?.(error)
+    return error
+  }
+
+  #isDeviceId(value: string): boolean {
+    return /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu.test(value)
+  }
+
   async #mutate(
     mutation: (state: CloudAccountLocalState) => Promise<CloudAccountLocalState>
   ): Promise<void> {
@@ -120,10 +192,7 @@ export class CloudAccountTokenStore {
   }
 
   async #writeState(state: CloudAccountLocalState): Promise<void> {
-    if (!safeStorage.isEncryptionAvailable()) {
-      throw new AppError('UNAVAILABLE', '当前系统无法安全保存 VelarOS 登录状态。')
-    }
-    const encrypted = safeStorage.encryptString(JSON.stringify(state))
+    const encrypted = this.#encrypt(JSON.stringify(state), 'VelarOS 无法把登录状态保存到钥匙串。')
     await writeFileAtomically(this.#path, encrypted, { mode: 0o600 })
   }
 

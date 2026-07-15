@@ -11,6 +11,8 @@ import {
   resolveOfflineAccountSnapshot,
 } from '../../../../../src/main/account/CloudOfflineRuntime'
 
+const DeviceId = '11111111-1111-4111-8111-111111111111'
+
 const Snapshot: CloudAccountSnapshot = {
   account: {
     id: 'account-1',
@@ -44,7 +46,10 @@ const Snapshot: CloudAccountSnapshot = {
   updatedAt: '2026-07-14T00:00:00.000Z',
 }
 
-function createRuntime(sessionFamilyId = 'family-1'): CloudAccountRuntimeResponse {
+function createRuntime(
+  sessionFamilyId = 'family-1',
+  deviceId = DeviceId
+): CloudAccountRuntimeResponse {
   const { privateKey, publicKey } = generateKeyPairSync('ed25519')
   const payload = {
     schemaVersion: 1 as const,
@@ -54,6 +59,7 @@ function createRuntime(sessionFamilyId = 'family-1'): CloudAccountRuntimeRespons
     deploymentId: 'cn-primary',
     accountId: Snapshot.account.id,
     sessionFamilyId,
+    deviceId,
     accountSnapshotDigest: digestCloudAccountSnapshot(Snapshot),
     issuedAt: '2026-07-14T00:00:00.000Z',
     revalidateAfterActiveSeconds: 60,
@@ -88,6 +94,7 @@ void describe('Cloud offline account runtime', () => {
     )
     const offline = resolveOfflineAccountSnapshot(
       { ...cache, consumedActiveSeconds: 90 },
+      DeviceId,
       new Date('2026-07-15T00:00:00.000Z')
     )
     assert.equal(offline.runtime?.connection, 'offline-grace')
@@ -103,13 +110,16 @@ void describe('Cloud offline account runtime', () => {
       new Date('2026-07-14T00:00:01.000Z')
     )
     assert.throws(() =>
-      resolveOfflineAccountSnapshot({
-        ...cache,
-        snapshot: {
-          ...cache.snapshot,
-          features: { ...cache.snapshot.features, pluginMarketplace: false },
+      resolveOfflineAccountSnapshot(
+        {
+          ...cache,
+          snapshot: {
+            ...cache.snapshot,
+            features: { ...cache.snapshot.features, pluginMarketplace: false },
+          },
         },
-      })
+        DeviceId
+      )
     )
   })
 
@@ -120,8 +130,12 @@ void describe('Cloud offline account runtime', () => {
       null,
       new Date('2026-07-14T00:00:01.000Z')
     )
-    assert.throws(() => resolveOfflineAccountSnapshot({ ...cache, consumedActiveSeconds: 300 }))
-    assert.throws(() => resolveOfflineAccountSnapshot(cache, new Date('2026-07-28T00:00:00.000Z')))
+    assert.throws(() =>
+      resolveOfflineAccountSnapshot({ ...cache, consumedActiveSeconds: 300 }, DeviceId)
+    )
+    assert.throws(() =>
+      resolveOfflineAccountSnapshot(cache, DeviceId, new Date('2026-07-28T00:00:00.000Z'))
+    )
   })
 
   void test('rejects an offline lease issued for another login session', () => {
@@ -133,6 +147,32 @@ void describe('Cloud offline account runtime', () => {
         new Date('2026-07-14T00:00:01.000Z'),
         undefined,
         'family-1'
+      )
+    )
+  })
+
+  void test('rejects a signed offline lease copied from another device', () => {
+    const cache = acceptOnlineAccountRuntime(
+      createRuntime(),
+      'https://8.152.209.233/api',
+      null,
+      new Date('2026-07-14T00:00:01.000Z'),
+      undefined,
+      'family-1',
+      DeviceId
+    )
+    assert.throws(() =>
+      resolveOfflineAccountSnapshot(cache, '22222222-2222-4222-8222-222222222222')
+    )
+    assert.throws(() =>
+      acceptOnlineAccountRuntime(
+        createRuntime('family-1', '22222222-2222-4222-8222-222222222222'),
+        'https://8.152.209.233/api',
+        null,
+        new Date('2026-07-14T00:00:01.000Z'),
+        undefined,
+        'family-1',
+        DeviceId
       )
     )
   })

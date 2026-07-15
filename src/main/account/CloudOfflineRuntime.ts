@@ -58,6 +58,7 @@ function verifyLease(
     !payload.dataSourceId ||
     !payload.deploymentId ||
     !payload.sessionFamilyId ||
+    !payload.deviceId ||
     payload.accountId !== snapshot.account.id ||
     payload.accountSnapshotDigest !== digestCloudAccountSnapshot(snapshot) ||
     !Number.isSafeInteger(payload.revalidateAfterActiveSeconds) ||
@@ -112,7 +113,8 @@ export function acceptOnlineAccountRuntime(
   previous: Nullable<CloudOfflineRuntimeCache>,
   now: Date = new Date(),
   expectedDataSourceId?: string,
-  expectedSessionFamilyId?: string
+  expectedSessionFamilyId?: string,
+  expectedDeviceId?: string
 ): CloudOfflineRuntimeCache {
   verifyLease(response.snapshot, response.offlineLease, previous?.trustedLeaseKey)
   if (expectedDataSourceId && response.offlineLease.payload.dataSourceId !== expectedDataSourceId) {
@@ -123,6 +125,9 @@ export function acceptOnlineAccountRuntime(
     response.offlineLease.payload.sessionFamilyId !== expectedSessionFamilyId
   ) {
     throw new AppError('SECURITY', 'Cloud 离线授权不属于当前登录会话。')
+  }
+  if (expectedDeviceId && response.offlineLease.payload.deviceId !== expectedDeviceId) {
+    throw new AppError('SECURITY', 'Cloud 离线授权不属于当前设备。')
   }
   const issuedAt = Date.parse(response.offlineLease.payload.issuedAt)
   if (issuedAt > now.getTime() + 5 * 60_000) {
@@ -143,10 +148,14 @@ export function acceptOnlineAccountRuntime(
 
 export function resolveOfflineAccountSnapshot(
   cache: CloudOfflineRuntimeCache,
+  expectedDeviceId: string,
   now: Date = new Date()
 ): CloudAccountSnapshot {
   verifyLease(cache.snapshot, cache.offlineLease, cache.trustedLeaseKey)
   const { payload } = cache.offlineLease
+  if (payload.deviceId !== expectedDeviceId) {
+    throw new AppError('SECURITY', '本机离线授权与当前设备身份不匹配。')
+  }
   if (
     Date.parse(payload.hardExpiresAt) <= now.getTime() ||
     cache.consumedActiveSeconds >= payload.maxOfflineActiveSeconds

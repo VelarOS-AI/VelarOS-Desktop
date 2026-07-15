@@ -71,6 +71,8 @@ class MainServices {
       userDataRoot: storagePathService.getElectronUserDataDir(),
       velarHookEndpointFilePath: resolveVelarHookEndpointFilePath(),
     })
+    // 必须在创建主窗口前完成钥匙串授权；用户拒绝时立即退出，下次启动重新申请。
+    await this.services.cloudAccountService.ensureSecureStorageAccess()
     // Hook localhost 入口常驻以返回清晰登录提示；调度和操作能力仍只在认证后恢复。
     await this.cloudAuthenticatedRuntime.start()
     this.cloudSessionHeartbeatTimers.every(CloudSessionHeartbeatMs, () => {

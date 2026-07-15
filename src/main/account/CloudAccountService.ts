@@ -39,8 +39,10 @@ import { cloudSessionAccess } from './CloudSessionAccess'
 const RefreshBeforeExpiryMs = 60_000
 const GoogleSignInWaitMaxMs = 3 * 60_000
 const ModelPricingClientCacheMs = 15 * 60_000
+const DesktopDeviceIdHeader = 'X-VelarOS-Device-Id'
 
 interface CloudAccountSessionStore {
+  getDeviceId(): Promise<string>
   load(): Promise<Nullable<CloudPasswordSession>>
   save(session: CloudPasswordSession): Promise<void>
   clear(): Promise<void>
@@ -54,8 +56,14 @@ interface CloudAccountSessionLease {
   readonly revision: number
 }
 
+interface RevisionBoundRequest<T> {
+  readonly revision: number
+  readonly promise: Promise<T>
+}
+
 interface AuthorizedJsonOptions<T> {
   readonly method?: 'GET' | 'POST' | 'PATCH'
+  readonly headers?: Record<string, string>
   readonly body?: unknown
   readonly onSuccess?: (value: T) => void
 }
@@ -80,6 +88,8 @@ export class CloudAccountService {
   #session: Nullable<CloudPasswordSession> = null
   #sessionRevision = 0
   #sessionMutationTail: Promise<void> = Promise.resolve()
+  #storedSessionLoad: Nullable<RevisionBoundRequest<Nullable<CloudPasswordSession>>> = null
+  #snapshotRequest: Nullable<RevisionBoundRequest<CloudAccountSnapshot>> = null
   #sessionRefresh: Nullable<Promise<CloudPasswordSession>> = null
   #storedSessionLoadAllowed = true
   #googleSignIn: Nullable<Promise<CloudAccountSnapshot>> = null
@@ -115,9 +125,11 @@ export class CloudAccountService {
 
   public async signIn(email: string, password: string): Promise<CloudAccountSnapshot> {
     this.#requireConfigured()
+    const deviceId = await this.#tokens.getDeviceId()
     const session = await this.#postJsonAcrossEndpoints<CloudPasswordSession>(
       '/v1/auth/password/session',
       {
+        headers: { [DesktopDeviceIdHeader]: deviceId },
         body: { email, password },
         errorContext: 'VelarOS 登录',
       }
@@ -126,7 +138,21 @@ export class CloudAccountService {
     return this.getSnapshot()
   }
 
+  /** 启动窗口前触发钥匙串授权；拒绝时由主进程退出，下次启动重新申请。 */
+  public async ensureSecureStorageAccess(): Promise<void> {
+    await this.#tokens.getDeviceId()
+  }
+
   public async signOut(): Promise<void> {
+    const session = this.#session
+    let deviceId: Nullable<string> = null
+    if (session) {
+      try {
+        deviceId = await this.#tokens.getDeviceId()
+      } catch (error) {
+        Log.tag('cloud-account').warn('读取设备身份失败，继续清除本机登录状态', error)
+      }
+    }
     this.#sessionRevision += 1
     this.#session = null
     this.#storedSessionLoadAllowed = false
@@ -134,6 +160,7 @@ export class CloudAccountService {
     this.#onFeatureAccess(null)
     this.#accountLinks = null
     await this.#mutateStoredSession(() => this.#tokens.clear())
+    if (session && deviceId) await this.#releaseOfflineSeat(session, deviceId)
   }
 
   public signInWithGoogle(): Promise<CloudAccountSnapshot> {
@@ -145,16 +172,31 @@ export class CloudAccountService {
     return operation
   }
 
-  public async getSnapshot(): Promise<CloudAccountSnapshot> {
+  public getSnapshot(): Promise<CloudAccountSnapshot> {
+    const revision = this.#sessionRevision
+    if (this.#snapshotRequest?.revision === revision) return this.#snapshotRequest.promise
+
+    const operation = this.#loadSnapshot()
+    const shared = operation.finally(() => {
+      if (this.#snapshotRequest?.promise === shared) this.#snapshotRequest = null
+    })
+    this.#snapshotRequest = { revision, promise: shared }
+    return shared
+  }
+
+  async #loadSnapshot(): Promise<CloudAccountSnapshot> {
     if (!this.#tokens.loadOfflineRuntime || !this.#tokens.saveOfflineRuntime)
       return this.#authorizedJson<CloudAccountSnapshot>('/v1/account/usage', {
         onSuccess: (snapshot) => this.#applySnapshot(snapshot),
       })
 
     await this.#recordActiveUse()
+    const deviceId = await this.#tokens.getDeviceId()
     try {
-      const online =
-        await this.#authorizedJsonWithEndpoint<CloudAccountRuntimeResponse>('/v1/account/runtime')
+      const online = await this.#authorizedJsonWithEndpoint<CloudAccountRuntimeResponse>(
+        '/v1/account/runtime',
+        { headers: { [DesktopDeviceIdHeader]: deviceId } }
+      )
       const previous = await this.#tokens.loadOfflineRuntime()
       const cache = acceptOnlineAccountRuntime(
         online.value,
@@ -162,7 +204,8 @@ export class CloudAccountService {
         previous,
         new Date(),
         this.#endpoints.expectedDataSourceId(online.baseUrl),
-        this.#session?.sessionFamilyId
+        this.#session?.sessionFamilyId,
+        deviceId
       )
       await this.#tokens.saveOfflineRuntime(cache)
       const snapshot: CloudAccountSnapshot = {
@@ -183,7 +226,7 @@ export class CloudAccountService {
       }
       let snapshot: CloudAccountSnapshot
       try {
-        snapshot = resolveOfflineAccountSnapshot(cache)
+        snapshot = resolveOfflineAccountSnapshot(cache, deviceId)
       } catch (offlineError) {
         this.#suspendCloudAccess()
         this.#accountLinks = null
@@ -430,7 +473,10 @@ export class CloudAccountService {
     try {
       const result = await this.#requestJsonAcrossEndpoints<T>(path, {
         method: options.method ?? 'GET',
-        headers: { Authorization: `Bearer ${lease.session.accessToken}` },
+        headers: {
+          ...options.headers,
+          Authorization: `Bearer ${lease.session.accessToken}`,
+        },
         body: options.body,
         errorContext: 'VelarOS 账户服务',
       })
@@ -449,9 +495,13 @@ export class CloudAccountService {
 
   async #performGoogleSignIn(): Promise<CloudAccountSnapshot> {
     this.#requireConfigured()
+    const deviceId = await this.#tokens.getDeviceId()
     const started = await this.#postJsonAcrossEndpoints<CloudGoogleDesktopStart>(
       '/v1/auth/google/desktop/start',
-      { errorContext: 'Google 登录' }
+      {
+        headers: { [DesktopDeviceIdHeader]: deviceId },
+        errorContext: 'Google 登录',
+      }
     )
     this.#requireTrustedGoogleUrl(started.authorizationUrl)
     await this.#openExternal(started.authorizationUrl)
@@ -466,6 +516,7 @@ export class CloudAccountService {
       const result = await this.#postJsonAcrossEndpoints<CloudGoogleDesktopSession>(
         '/v1/auth/google/desktop/session',
         {
+          headers: { [DesktopDeviceIdHeader]: deviceId },
           body: {
             attemptId: started.attemptId,
             exchangeToken: started.exchangeToken,
@@ -535,8 +586,7 @@ export class CloudAccountService {
     this.#requireConfigured()
     await this.#sessionMutationTail
     const revision = this.#sessionRevision
-    const session =
-      this.#session ?? (this.#storedSessionLoadAllowed ? await this.#tokens.load() : null)
+    const session = this.#session ?? (await this.#loadStoredSession(revision))
     if (revision !== this.#sessionRevision) return this.#requireSession()
     if (!session) throw new AppError('AUTH', '请先登录 VelarOS。')
     this.#session = session
@@ -555,6 +605,18 @@ export class CloudAccountService {
       throw new AppError('STALE_SESSION', '登录状态已被更新，忽略旧会话结果。')
     }
     return { session: currentSession, revision }
+  }
+
+  #loadStoredSession(revision: number): Promise<Nullable<CloudPasswordSession>> {
+    if (!this.#storedSessionLoadAllowed) return Promise.resolve(null)
+    if (this.#storedSessionLoad?.revision === revision) return this.#storedSessionLoad.promise
+
+    const operation = this.#tokens.load()
+    const shared = operation.finally(() => {
+      if (this.#storedSessionLoad?.promise === shared) this.#storedSessionLoad = null
+    })
+    this.#storedSessionLoad = { revision, promise: shared }
+    return shared
   }
 
   async #refresh(refreshToken: string): Promise<CloudPasswordSession> {
@@ -659,6 +721,23 @@ export class CloudAccountService {
     }
     await this.signOut()
     return true
+  }
+
+  async #releaseOfflineSeat(session: CloudPasswordSession, deviceId: string): Promise<void> {
+    try {
+      await this.#requestJsonAcrossEndpoints('/v1/auth/session/logout', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${session.accessToken}`,
+          [DesktopDeviceIdHeader]: deviceId,
+        },
+        body: { refreshToken: session.refreshToken },
+        errorContext: 'VelarOS 退出登录',
+      })
+    } catch (error) {
+      // 离线退出仍应立即清除本机凭据；Cloud 端设备占用会在离线授权到期后自动释放。
+      Log.tag('cloud-account').warn('Cloud 端离线授权占用释放失败', error)
+    }
   }
 
   #requireConfigured(): void {

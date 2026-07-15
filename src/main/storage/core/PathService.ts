@@ -99,6 +99,11 @@ class StoragePathService extends Singleton {
     return join(this.getRootDir(), 'cloud-account-session.bin')
   }
 
+  /** Cloud 离线授权绑定的本机安装身份；退出账户时保留。 */
+  public getCloudInstallationIdentityPath(): string {
+    return join(this.getRootDir(), 'cloud-installation-identity.bin')
+  }
+
   /** 已验签 Desktop 路由清单的本机缓存。 */
   public getDesktopRoutingManifestPath(market: 'cn' | 'global'): string {
     return join(this.getRootDir(), `desktop-routing-${market}.json`)

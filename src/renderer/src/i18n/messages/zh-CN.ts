@@ -126,6 +126,9 @@ export const zhCNMessages = {
     googleSignInSubmit: '使用 Google 一键注册/登录',
     googleSignInWaiting: '请在浏览器中完成登录…',
     googleSignInFailed: 'Google 登录未完成，请重新尝试。',
+    offlineSeatOccupiedTitle: '无法在此设备登录',
+    offlineSeatOccupiedDescription:
+      '另一台设备仍持有此账户的有效离线授权。请先让原设备联网并退出登录，或等待离线授权到期后再试。',
     signInWithEmail: '或使用邮箱',
     registerPrompt: '还没有账号？',
     registerLink: '前往官网注册',
@@ -2934,7 +2937,7 @@ export const zhCNMessages = {
     auxiliaryModelTask: {
       thinkingTranslation: {
         label: '自动翻译',
-        hint: '把模型思考过程翻译成界面语言。',
+        hint: '在模型思考结束之后自动翻译。',
       },
       gitCommitMessage: {
         label: 'Git 提交标题',

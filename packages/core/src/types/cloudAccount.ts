@@ -80,6 +80,7 @@ export interface CloudOfflineAccountLeasePayload {
   deploymentId: string
   accountId: string
   sessionFamilyId: string
+  deviceId: string
   accountSnapshotDigest: string
   issuedAt: string
   revalidateAfterActiveSeconds: number

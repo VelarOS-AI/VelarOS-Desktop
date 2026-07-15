@@ -127,6 +127,9 @@ export const enUSMessages = {
     googleSignInSubmit: 'Sign up or sign in with Google',
     googleSignInWaiting: 'Finish signing in in your browser…',
     googleSignInFailed: 'Google sign-in was not completed. Please try again.',
+    offlineSeatOccupiedTitle: 'Cannot sign in on this device',
+    offlineSeatOccupiedDescription:
+      'Another device still holds a valid offline authorization for this account. Bring that device online and sign out, or wait for its offline authorization to expire.',
     signInWithEmail: 'or use email',
     registerPrompt: 'New to VelarOS?',
     registerLink: 'Sign up on the website',

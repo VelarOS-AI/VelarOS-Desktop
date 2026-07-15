@@ -1,12 +1,13 @@
 import { app } from 'electron'
 
+import { resolveAppDisplayName } from './ApplicationIdentity'
 import { MainComposition } from './Composition'
 import { MainProcessEnvironment } from './ProcessEnvironment'
 import { MainProcessLifecycle } from './ProcessLifecycle'
 import { MainServices } from './Services'
 import { MainWindowManager } from './WindowManager'
 
-const APP_DISPLAY_NAME = 'VelarOS Desktop'
+const APP_DISPLAY_NAME = resolveAppDisplayName(app.isPackaged)
 
 /**
  * Electron 主进程启动编排器。

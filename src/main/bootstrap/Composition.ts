@@ -161,7 +161,12 @@ class MainComposition {
       minimumRevision: 2,
       manifestStore: new DesktopRoutingManifestStore(cloudMarket),
     })
-    const cloudAccountStore = new CloudAccountTokenStore()
+    const cloudAccountStore = new CloudAccountTokenStore({
+      onSecureStorageAccessRejected: (error) => {
+        Log.tag('cloud-account').warn('钥匙串访问被拒绝，退出应用并在下次启动时重新申请', error)
+        app.quit()
+      },
+    })
     const cloudAccountService = new CloudAccountService(
       cloudEndpointResolver,
       deploymentConfiguration.websiteOrigin,

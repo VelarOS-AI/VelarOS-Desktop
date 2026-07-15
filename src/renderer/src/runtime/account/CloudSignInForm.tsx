@@ -1,12 +1,15 @@
 import { type FormEvent, type ReactElement, useState } from 'react'
 
+import { AppError } from '@velaros/core/error'
 import { Button } from '@velaros/ui/primitives/buttons/Button'
 import { Input } from '@velaros/ui/primitives/forms/Input'
 
 import { GoogleBrandIcon } from '@components/brand'
+import { useGlobalMessage } from '@/contexts/GlobalMessageContext'
 import { useI18n } from '@/i18n'
 
 import { useCloudAccount } from './CloudAccountContext'
+import { resolveCloudSignInRejectionPresentation } from './cloudSignInRejection.pure'
 
 import styles from '@/styles/components/shell/CloudSignInDialog.module.css'
 
@@ -20,6 +23,7 @@ export function CloudSignInForm({
   readonly onSubmittingChange?: (submitting: boolean) => void
 }): ReactElement {
   const { t } = useI18n()
+  const globalMessage = useGlobalMessage()
   const { signIn, signInWithGoogle, openWebsitePage } = useCloudAccount()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -28,7 +32,19 @@ export function CloudSignInForm({
 
   const setSubmittingMethod = (method: Nullable<CloudSignInMethod>): void => {
     setSubmitting(method)
-    onSubmittingChange?.(method !== null)
+    onSubmittingChange?.(isPresent(method))
+  }
+
+  const showLoginRejection = (reason: unknown): boolean => {
+    const error = AppError.from(reason)
+    const presentation = resolveCloudSignInRejectionPresentation(error.code)
+    if (!presentation) return false
+    globalMessage.error({
+      title: t('account.offlineSeatOccupiedTitle'),
+      description: t('account.offlineSeatOccupiedDescription'),
+      ...presentation,
+    })
+    return true
   }
 
   const submit = async (event: FormEvent<HTMLFormElement>): Promise<void> => {
@@ -41,7 +57,7 @@ export function CloudSignInForm({
       onSignedIn?.()
     } catch (reason) {
       Log.tag('cloud-account').warn('VelarOS account sign in failed', reason)
-      setError(t('account.signInFailed'))
+      setError(showLoginRejection(reason) ? null : t('account.signInFailed'))
     } finally {
       setSubmittingMethod(null)
     }
@@ -55,7 +71,7 @@ export function CloudSignInForm({
       onSignedIn?.()
     } catch (reason) {
       Log.tag('cloud-account').warn('VelarOS Google sign in failed', reason)
-      setError(t('account.googleSignInFailed'))
+      setError(showLoginRejection(reason) ? null : t('account.googleSignInFailed'))
     } finally {
       setSubmittingMethod(null)
     }

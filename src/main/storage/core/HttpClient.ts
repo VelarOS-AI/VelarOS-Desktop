@@ -8,6 +8,11 @@ const log = Log.tag('HttpClient')
 
 type HeaderEntry = [string, string]
 
+interface HttpErrorDetail {
+  readonly code?: string
+  readonly message: string
+}
+
 /** JSON 请求参数。 */
 interface JsonRequestOptions {
   url: string
@@ -60,16 +65,19 @@ class HttpClient extends Singleton {
       )
 
       if (!response.ok) {
-        const detail = await this.readErrorText(response)
+        const detail = await this.readErrorDetail(response)
         if (response.status === 401) {
           throw new AppError(
             'AUTH',
             `${this.getErrorPrefix(options.errorContext)}登录状态已失效，请重新登录。`
           )
         }
+        if (detail.code === 'DESKTOP_OFFLINE_SEAT_OCCUPIED') {
+          throw new AppError(detail.code, detail.message)
+        }
         throw new AppError(
           'NETWORK',
-          `${this.getErrorPrefix(options.errorContext)}请求失败：${response.status} ${response.statusText}${detail ? ` - ${detail}` : ''}`
+          `${this.getErrorPrefix(options.errorContext)}请求失败：${response.status} ${response.statusText}${detail.message ? ` - ${detail.message}` : ''}`
         )
       }
 
@@ -104,16 +112,32 @@ class HttpClient extends Singleton {
     })
   }
 
-  /** 读取错误响应正文，最多保留 200 字符用于提示。 */
-  private async readErrorText(response: Response): Promise<string> {
+  /** 读取 Cloud 标准错误信封；未知正文只保留 200 字符用于诊断。 */
+  private async readErrorDetail(response: Response): Promise<HttpErrorDetail> {
     try {
       const text = (await response.text()).trim()
-      return text ? text.slice(0, 200) : ''
+      if (!text) return { message: '' }
+      try {
+        const parsed: unknown = JSON.parse(text)
+        if (isObject(parsed) && isObject((parsed as Record<string, unknown>).error)) {
+          const error = (parsed as { error: Record<string, unknown> }).error
+          if (isString(error.message))
+            return {
+              code: optionalWhen(isString, error.code),
+              message: error.message.slice(0, 200),
+            }
+        }
+      } catch (error) {
+        log.debug('HTTP 错误响应不是标准 JSON 信封，沿用纯文本提示', {
+          error: String(error),
+        })
+      }
+      return { message: text.slice(0, 200) }
     } catch (error) {
       log.debug('读取 HTTP 错误响应正文失败，使用空详情', {
         error: String(error),
       })
-      return ''
+      return { message: '' }
     }
   }
 
