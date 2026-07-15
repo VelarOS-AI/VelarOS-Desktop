@@ -33,6 +33,7 @@ import type { WhisperTranscriptionService } from '../storage/speech/WhisperTrans
 import type { SystemDomainService } from '../system/domain/Service'
 import type { SystemService } from '../system/service/SystemService'
 import type { ToolService } from '../tools/Service'
+import type { DesktopUpdateService } from '../updates/DesktopUpdateService'
 import type {
   WorkspaceAgentSignalsCoordinator,
   WorkspaceCollaborationCoordinator,
@@ -47,6 +48,8 @@ import type { WorkbenchService } from '../workspace/workbench/Service'
 interface ServiceBundle {
   /** VelarOS Cloud 登录、授权、兑换与反馈。 */
   cloudAccountService: CloudAccountService
+  /** Desktop 新版本检查、后台下载与退出安装状态机。 */
+  desktopUpdateService: DesktopUpdateService
   /** 配置读写与运行时配置快照。 */
   configService: ConfigService
   /** 聊天入口服务，负责把 renderer 请求交给执行协调器。 */

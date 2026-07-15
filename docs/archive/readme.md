@@ -29,7 +29,6 @@
 | [../chat-shell-refactor-plan.md](../chat-shell-refactor-plan.md) | 已完成阶段的 UI 重构计划 | [../modules/renderer.md](../modules/renderer.md) |
 | [../context-attention-router-research-brief.md](../context-attention-router-research-brief.md) | 研究简报，不是产品契约 | [../context-management-architecture.md](../context-management-architecture.md) |
 | [../desktop-runtime.md](../desktop-runtime.md) | 早期“桌面验证产品”边界已过时 | [../product.md](../product.md)、[../architecture-map.md](../architecture-map.md) |
-| [../airjelly-openai-gateway.md](../airjelly-openai-gateway.md) | 特定旧接入说明，不属于当前产品入口 | [../modules/model-runtime.md](../modules/model-runtime.md) |
 | [../workspace-kernel-desktop-refactor.md](../workspace-kernel-desktop-refactor.md) | 重构过程记录 | [../modules/domain-workspace.md](../modules/domain-workspace.md) |
 | [../tool-layer-simplification-plan.md](../tool-layer-simplification-plan.md) | 已实施的工具层方案 | [../modules/tools.md](../modules/tools.md) |
 | [../absorption-conformance-audit.md](../absorption-conformance-audit.md) | 点时审计 | [../architecture-map.md](../architecture-map.md) |

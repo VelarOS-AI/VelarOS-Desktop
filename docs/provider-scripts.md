@@ -1,6 +1,6 @@
 # `.velaros/dev.json` Provider Script（开发者暗门）
 
-VelarOS 支持在**不改动应用本体**的前提下，从 `.velaros/dev.json` 注入自定义模型 provider 脚本（例如 AirJelly）。这套机制走 `packages/model-runtime/src/ProviderScriptRegistry.ts`。
+VelarOS 支持在**不改动应用本体**的前提下，从 `.velaros/dev.json` 注入自定义模型 provider 脚本。这套机制走 `packages/model-runtime/src/ProviderScriptRegistry.ts`。
 
 ## 加载位置与顺序
 
@@ -17,7 +17,7 @@ VelarOS 支持在**不改动应用本体**的前提下，从 `.velaros/dev.json`
 {
   "providerScripts": {
     "enabled": true,
-    "scripts": ["provider-scripts/airjelly-provider.js"]
+    "scripts": ["provider-scripts/example-provider.js"]
   }
 }
 ```
@@ -32,7 +32,7 @@ VelarOS 支持在**不改动应用本体**的前提下，从 `.velaros/dev.json`
 ~/.velaros/
 ├── dev.json
 └── provider-scripts/
-    └── airjelly-provider.js
+    └── example-provider.js
 ```
 
 ## Provider 脚本契约
@@ -42,14 +42,13 @@ VelarOS 支持在**不改动应用本体**的前提下，从 `.velaros/dev.json`
 - 直接导出定义对象；
 - 导出 `default` 对象；
 - 导出 `{ createProviderScript({ helpers }) { return def } }`；
-- 导出工厂函数 `({ helpers }) => def`（AirJelly 用的就是这种）。
+- 导出工厂函数 `({ helpers }) => def`。
 
-定义对象 `ProviderScriptDefinition` 关键字段（全部可选，按需实现）：
+定义对象 `ProviderScriptDefinition` 必须提供 `manifest`；运行能力按需实现：
 
 | 字段 | 作用 |
 |---|---|
-| `providerId` / `id` | provider 唯一 id（必填其一），需与预设 provider 对应 |
-| `label` | 显示名 |
+| `manifest` | provider 唯一 id、名称、说明、默认地址/密钥、默认模型、模型目录和可选能力声明；不得覆盖内置 provider |
 | `createLanguageModelFactory(input)` | 返回语言模型工厂（对话/推理） |
 | `createEmbeddingRequest(input)` | 返回 embedding 请求 |
 | `validate(input)` | 校验鉴权/连通性 |
@@ -61,21 +60,18 @@ VelarOS 支持在**不改动应用本体**的前提下，从 `.velaros/dev.json`
 
 缺失时会抛：`<provider> 需要先在 .velaros/dev.json 注入 provider script。`
 
-## AirJelly：现成脚本
+`manifest.models[].available` 会直接控制模型是否可选；`listModels()` 返回的同名模型状态会覆盖 manifest 初始状态。向量默认模型、是否锁定向量模型、内联补全模型也分别由 `embeddingModel`、`embeddingModelLocked`、`inlineCompletionModel` 声明。
 
-仓库已带：
+## 安装脚本
 
-- 脚本：`scripts/provider-scripts/airjelly-provider.js`
-- 配置示例：`scripts/provider-scripts/dev.example.json`
-
-**给最终用户安装**（把脚本装到全局 `~/.velaros`）：
+把受信脚本和配置装到全局 `~/.velaros`：
 
 ```bash
 mkdir -p ~/.velaros/provider-scripts
-cp scripts/provider-scripts/airjelly-provider.js ~/.velaros/provider-scripts/
-cp scripts/provider-scripts/dev.example.json ~/.velaros/dev.json   # 若已存在 dev.json，改为合并 scripts[]
+cp /path/to/example-provider.js ~/.velaros/provider-scripts/
+# 若已存在 dev.json，只合并 providerScripts.scripts[]，不要覆盖
 ```
 
-装好后重启应用（或触发 provider 脚本 reload），AirJelly provider 即可用。
+装好后重启应用（或触发 provider 脚本 reload），脚本 manifest 声明的 provider 才会进入配置和模型选择面。移除脚本后，旧持久化配置会在归一化阶段被丢弃，不会继续展示。
 
 > 这套是「开发者暗门」：面向内测/受信用户手动注入，不经过应用内插件市场。分发时通常随 `package:bundle` 一起打进发行包的 `.velaros/` 目录，由安装 Skill 指导对方 AI 放到 `~/.velaros/`。见 [packaging.md](packaging.md)。

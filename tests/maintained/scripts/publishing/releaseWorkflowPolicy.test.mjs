@@ -1,0 +1,125 @@
+// 用途：锁定 Desktop 三平台与插件独立通道、发布凭据边界和单一 release 入口。
+import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
+import { dirname, resolve } from 'node:path'
+import { test } from 'node:test'
+import { fileURLToPath } from 'node:url'
+
+import { getFullRootScriptCommand } from '../../../../scripts/package-scripts/full-root-scripts.mjs'
+
+const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../../../..')
+
+function assertPinnedActions(workflow) {
+  const actionReferences = [...workflow.matchAll(/uses:\s+([^\s#]+)(?:\s+#\s*(v\d+))?/gu)]
+  assert.ok(actionReferences.length > 0)
+  for (const [, reference, versionComment] of actionReferences) {
+    assert.match(reference, /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+@[a-f0-9]{40}$/u)
+    assert.match(versionComment ?? '', /^v\d+$/u)
+  }
+}
+
+test('Desktop release keeps three platform channels independent and excludes plugin deployment', async () => {
+  const workflow = await readFile(resolve(repoRoot, '.github/workflows/release.yml'), 'utf8')
+  assert.match(workflow, /^name: Release Desktop$/mu)
+  assert.match(workflow, /^on:\n {2}workflow_dispatch:/mu)
+  assert.doesNotMatch(workflow, /^ {2}push:/mu)
+  assertPinnedActions(workflow)
+
+  assert.match(
+    workflow,
+    /software_needed: \$\{\{ steps\.release-plan\.outputs\.software_needed \}\}/u
+  )
+  assert.doesNotMatch(workflow, /plugins_needed:|plugin_ids:/u)
+  assert.match(workflow, / {2}release-windows:\n {4}name: Windows release channel/u)
+  assert.match(workflow, / {2}release-linux:\n {4}name: Linux release channel/u)
+  assert.match(workflow, /group: release-win32-x64-/u)
+  assert.match(workflow, /group: release-linux-x64-/u)
+  assert.match(workflow, /--stage-platform win32-x64/u)
+  assert.match(workflow, /--stage-platform linux-x64/u)
+  assert.equal(
+    (workflow.match(/--require-staged-platform (?:darwin-arm64|win32-x64|linux-x64)/gu) ?? [])
+      .length,
+    3
+  )
+  assert.match(workflow, /--finalize-staged\n {12}--kind software/u)
+  assert.doesNotMatch(workflow, /buildResourcePlugins|packagePluginArtifacts|--kind plugins/u)
+  assert.doesNotMatch(workflow, /runs-on: macos-/u)
+  assert.doesNotMatch(workflow, /secrets\.(?:CSC_|APPLE_)/u)
+  assert.match(workflow, /name: Finalize staged Desktop candidate and deploy catalog/u)
+})
+
+test('plugin workflow skips by plugin id and never mixes Desktop assets', async () => {
+  const workflow = await readFile(
+    resolve(repoRoot, '.github/workflows/release-plugins.yml'),
+    'utf8'
+  )
+  assert.match(workflow, /^name: Release Plugins$/mu)
+  assert.match(
+    workflow,
+    /plugins_needed: \$\{\{ steps\.release-plan\.outputs\.plugins_needed \}\}/u
+  )
+  assert.match(workflow, /plugin_ids: \$\{\{ steps\.release-plan\.outputs\.plugin_ids \}\}/u)
+  assert.match(
+    workflow,
+    /if: \$\{\{ needs\.plugin-release-gate\.outputs\.plugins_needed == 'true' \}\}/u
+  )
+  assert.match(workflow, /name: Build only changed Windows plugins/u)
+  assert.match(workflow, /name: Build only changed Linux plugins/u)
+  assert.equal(
+    (
+      workflow.match(
+        /buildResourcePlugins\.mjs\n {10}\$\{\{ needs\.plugin-release-gate\.outputs\.plugin_ids \}\}/gu
+      ) ?? []
+    ).length,
+    2
+  )
+  assert.match(workflow, /--stage-platform win32-x64/u)
+  assert.match(workflow, /--stage-platform linux-x64/u)
+  assert.match(workflow, /--finalize-staged\n {12}--kind plugins/u)
+  assert.match(workflow, /for plugin_id in \$PLUGIN_IDS/u)
+  assert.equal((workflow.match(/--plugin-id "\$plugin_id"/gu) ?? []).length, 1)
+  assert.doesNotMatch(workflow, /package:win|package:linux|--kind software|--installers-dir/u)
+  assert.doesNotMatch(workflow, /replace_existing/u)
+  assertPinnedActions(workflow)
+})
+
+test('one public release entry dispatches Desktop and plugin workflows selectively', async () => {
+  const packageJson = JSON.parse(await readFile(resolve(repoRoot, 'package.json'), 'utf8'))
+  assert.equal(
+    packageJson.scripts.release,
+    'node scripts/package-scripts/run.mjs release:one-click'
+  )
+  assert.equal(packageJson.scripts['release:mac'], undefined)
+  assert.equal(packageJson.scripts['release:one-click'], undefined)
+
+  const dispatcher = await readFile(
+    resolve(repoRoot, 'scripts/publishing/dispatchReleaseCandidates.mjs'),
+    'utf8'
+  )
+  assert.ok(
+    dispatcher.indexOf('await stageMacReleaseCandidates(') <
+      dispatcher.indexOf("workflow: 'release.yml'"),
+    'macOS staged assets must exist before Desktop CI channels start'
+  )
+  assert.match(dispatcher, /workflow: 'release\.yml'/u)
+  assert.match(dispatcher, /workflow: 'release-plugins\.yml'/u)
+  assert.match(dispatcher, /changedPluginIds\.length > 0/u)
+  assert.match(dispatcher, /all plugin versions already complete; skipped plugin workflow/u)
+  assert.match(dispatcher, /APPLE_KEYCHAIN_PROFILE\?\.trim\(\) \|\| 'velaros-notary'/u)
+})
+
+test('native package commands keep implicit publisher disabled', async () => {
+  const packageScripts = await readFile(
+    resolve(repoRoot, 'scripts/package-scripts/full-root-scripts.mjs'),
+    'utf8'
+  )
+  assert.match(packageScripts, /package:mac[\s\S]+release:1\.0[\s\S]+electron-vite build/u)
+  assert.doesNotMatch(packageScripts, /package:mac[\s\S]+bun run build/u)
+  for (const commandName of ['package:mac', 'package:win', 'package:linux', 'package:dir']) {
+    assert.match(
+      getFullRootScriptCommand(commandName) ?? '',
+      /electron-builder [^\n]+ --publish never/u,
+      `${commandName} must never let electron-builder publish implicitly`
+    )
+  }
+})

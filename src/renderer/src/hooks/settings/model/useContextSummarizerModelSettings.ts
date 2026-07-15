@@ -6,19 +6,22 @@ import { type SelectOption } from '@velaros/ui/primitives/forms/Select'
 
 import type { ContextSummarizerModelSettingsCardProps } from '@components/business/model'
 import { useRendererPreferences, useSystemConfig } from '@hooks/app/provider/AppConfigProvider'
+import { isProviderAvailableForModelSelection } from '@utils/model/modelOptions.utils'
 import { useI18n } from '@/i18n'
 
 export function useContextSummarizerModelSettings(): ContextSummarizerModelSettingsCardProps {
   const { t } = useI18n()
   const { debugFeaturesEnabled } = useRendererPreferences()
-  const { contextSummarizer, setContextSummarizerConfig } = useSystemConfig().modelProvider
+  const { contextSummarizer, providerRuntimeConfigs, setContextSummarizerConfig } =
+    useSystemConfig().modelProvider
   const [modelDraft, setModelDraft] = useState(contextSummarizer.model)
 
   useEffect(() => {
     setModelDraft(contextSummarizer.model)
   }, [contextSummarizer.model])
 
-  const providerOptions = useMemo((): Array<SelectOption<ContextSummarizerProviderTarget>> => [
+  const providerOptions = useMemo(
+    (): Array<SelectOption<ContextSummarizerProviderTarget>> => [
       {
         value: 'chat-config',
         label: t('settings.providerFollowChatAuto'),
@@ -26,13 +29,16 @@ export function useContextSummarizerModelSettings(): ContextSummarizerModelSetti
       },
       ...ChatProviderPresets.filter(
         (preset) =>
-          !preset.debugOnly || debugFeaturesEnabled || preset.id === contextSummarizer.provider
+          isProviderAvailableForModelSelection(preset.id, providerRuntimeConfigs) &&
+          (!preset.debugOnly || debugFeaturesEnabled || preset.id === contextSummarizer.provider)
       ).map((preset) => ({
         value: preset.id,
         label: preset.label,
         description: preset.description,
       })),
-    ], [contextSummarizer.provider, debugFeaturesEnabled, t])
+    ],
+    [contextSummarizer.provider, debugFeaturesEnabled, providerRuntimeConfigs, t]
+  )
 
   const optionValueSet = useMemo(
     () => new Set(providerOptions.map((opt) => opt.value)),

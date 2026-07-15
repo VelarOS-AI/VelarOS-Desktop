@@ -16,6 +16,12 @@ const AbnormalProviderFinishReasonMessages: Record<string, string> = {
   content_filter: 'Provider response may be blocked or truncated by content filtering.',
   repetition_truncation: 'Provider response may be truncated because the model repetition guard stopped generation.',
 }
+const ProviderFinishReasonAliases: Record<string, string> = {
+  max_completion_tokens: 'length',
+  max_output_tokens: 'length',
+  max_tokens: 'length',
+  token_limit: 'length',
+}
 
 type StreamActivityDiagnostics = Pick<
   StreamDiagnostics,
@@ -413,7 +419,8 @@ class StreamDiagnosticRecorder {
 }
 
 function normalizeFinishReason(reason: string): string {
-  return reason.trim().toLowerCase().replace(/-/g, '_')
+  const normalized = reason.trim().toLowerCase().replace(/-/g, '_')
+  return ProviderFinishReasonAliases[normalized] ?? normalized
 }
 
 export { StreamDiagnosticRecorder }

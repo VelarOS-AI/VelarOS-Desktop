@@ -6,6 +6,8 @@ import { mkdir, readdir, readFile, stat, writeFile } from 'node:fs/promises'
 import { basename, dirname, extname, join, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
+import { getResourcePluginCatalog } from '../build/resourcePluginCatalog.mjs'
+
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const DEFAULT_INSTALLERS_DIRECTORY = join(repoRoot, 'release-candidates', 'installers')
 const DEFAULT_PLUGINS_DIRECTORY = join(repoRoot, 'release-candidates', 'plugins')
@@ -41,6 +43,9 @@ function parseArguments(argv) {
     kind: 'all',
     dryRun: false,
     replaceExisting: false,
+    finalizeStaged: false,
+    stagePlatform: '',
+    pluginIds: [],
     requiredStagedPlatforms: [],
   }
 
@@ -56,6 +61,10 @@ function parseArguments(argv) {
     }
     if (argument === '--replace-existing') {
       options.replaceExisting = true
+      continue
+    }
+    if (argument === '--finalize-staged') {
+      options.finalizeStaged = true
       continue
     }
 
@@ -90,6 +99,12 @@ function parseArguments(argv) {
       case '--kind':
         options.kind = value
         break
+      case '--stage-platform':
+        options.stagePlatform = value
+        break
+      case '--plugin-id':
+        options.pluginIds.push(value)
+        break
       case '--require-staged-platform':
         options.requiredStagedPlatforms.push(value)
         break
@@ -109,6 +124,26 @@ function parseArguments(argv) {
       throw new Error(`--require-staged-platform 平台标识无效：${platformKey}`)
     }
   }
+  if (options.stagePlatform && !PLATFORM_KEY_PATTERN.test(options.stagePlatform)) {
+    throw new Error(`--stage-platform 平台标识无效：${options.stagePlatform}`)
+  }
+  if (options.stagePlatform && options.finalizeStaged) {
+    throw new Error('--stage-platform 与 --finalize-staged 不能同时使用')
+  }
+  if (options.stagePlatform && options.requiredStagedPlatforms.length > 0) {
+    throw new Error('--stage-platform 不能同时读取其他 staged 平台')
+  }
+  if (options.finalizeStaged && options.requiredStagedPlatforms.length === 0) {
+    throw new Error('--finalize-staged 至少需要一个 --require-staged-platform')
+  }
+  if (options.finalizeStaged && options.dryRun) {
+    throw new Error('--finalize-staged 需要读取远端 staged 资产，不能与 --dry-run 同时使用')
+  }
+  for (const pluginId of options.pluginIds) {
+    if (!/^[a-z0-9][a-z0-9_-]*$/u.test(pluginId)) {
+      throw new Error(`--plugin-id 无效：${pluginId}`)
+    }
+  }
   if (options.repository && !/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/u.test(options.repository)) {
     throw new Error('目标仓库必须使用 owner/repository 格式')
   }
@@ -120,8 +155,8 @@ function printHelp() {
 VelarOS 私有 Release 候选上传器
 
 用法：
-  bun run release:candidates --dry-run [选项]
-  bun run release:candidates [选项]
+  bun run scripts:run release:candidates --dry-run [选项]
+  bun run scripts:run release:candidates [选项]
 
 选项：
   --dry-run                 只生成本地计划，不访问或修改 GitHub
@@ -133,6 +168,10 @@ VelarOS 私有 Release 候选上传器
   --channel CHANNEL        stable / beta / canary，默认 stable
   --kind KIND              all / software / plugins，默认 all
   --replace-existing       显式替换同版本 Desktop 资产；默认仍禁止覆盖，且不支持插件
+  --stage-platform PLATFORM-ARCH
+                           只上传当前原生平台资产和 staged 清单，不生成完整候选
+  --finalize-staged        不读取本地产物，只合并各平台 staged 清单并生成完整候选
+  --plugin-id ID           staged 汇总时只处理指定插件；可重复指定
   --require-staged-platform PLATFORM-ARCH
                            合并并校验已由目标平台上传的 staged 资产；可重复指定
   --source-commit SHA      源提交（CI 默认 GITHUB_SHA）
@@ -378,6 +417,48 @@ async function buildPluginPlans({ pluginsDirectory, channel }) {
     })
   }
   if (plans.length === 0) throw new Error(`插件 manifest 为空：${manifestPath}`)
+  return plans
+}
+
+async function buildStagedOnlyPlans({ kind, desktopVersion, channel, pluginIds = [] }) {
+  const plans = []
+  if (kind === 'all' || kind === 'software') {
+    plans.push({
+      kind: 'software',
+      version: desktopVersion,
+      channel,
+      tag: `desktop-v${desktopVersion}`,
+      title: `VelarOS Desktop v${desktopVersion} candidate`,
+      artifacts: [],
+    })
+  }
+
+  if (kind === 'all' || kind === 'plugins') {
+    const pluginCatalog = await getResourcePluginCatalog()
+    const requestedIds = new Set(pluginIds)
+    const selectedPlugins =
+      requestedIds.size === 0
+        ? pluginCatalog
+        : pluginCatalog.filter((plugin) => requestedIds.has(plugin.id))
+    const missingIds = [...requestedIds].filter(
+      (pluginId) => !selectedPlugins.some((plugin) => plugin.id === pluginId)
+    )
+    if (missingIds.length > 0) {
+      throw new Error(`未知资源插件：${missingIds.join(', ')}`)
+    }
+    for (const plugin of selectedPlugins) {
+      plans.push({
+        kind: 'plugin',
+        pluginId: plugin.id,
+        version: plugin.version,
+        channel,
+        tag: `plugin-${plugin.id}-v${plugin.version}`,
+        title: `VelarOS ${plugin.id} plugin v${plugin.version} candidate`,
+        artifacts: [],
+      })
+    }
+  }
+
   return plans
 }
 
@@ -1248,8 +1329,15 @@ async function run(options) {
       `触发标签 ${process.env.GITHUB_REF_NAME} 与 package.json 版本 v${desktopVersion} 不一致`
     )
   }
-  const plans = []
-  if (options.kind === 'all' || options.kind === 'software') {
+  const plans = options.finalizeStaged
+    ? await buildStagedOnlyPlans({
+        kind: options.kind,
+        desktopVersion,
+        channel: options.channel,
+        pluginIds: options.pluginIds,
+      })
+    : []
+  if (!options.finalizeStaged && (options.kind === 'all' || options.kind === 'software')) {
     plans.push(
       await buildSoftwarePlan({
         installersDirectory: options.installersDirectory,
@@ -1258,7 +1346,7 @@ async function run(options) {
       })
     )
   }
-  if (options.kind === 'all' || options.kind === 'plugins') {
+  if (!options.finalizeStaged && (options.kind === 'all' || options.kind === 'plugins')) {
     plans.push(
       ...(await buildPluginPlans({
         pluginsDirectory: options.pluginsDirectory,
@@ -1270,8 +1358,10 @@ async function run(options) {
     throw new Error('--replace-existing 只允许用于 --kind software，插件版本仍保持不可变')
   }
 
-  if (options.attestationsPath) {
-    const attestations = JSON.parse(await readFile(options.attestationsPath, 'utf8'))
+  const attestations = options.attestationsPath
+    ? JSON.parse(await readFile(options.attestationsPath, 'utf8'))
+    : null
+  if (attestations && !options.finalizeStaged) {
     applyAttestations(plans, attestations)
   }
 
@@ -1299,6 +1389,25 @@ async function run(options) {
     token: options.token,
   })
   await client.assertPrivateRepository()
+  const manifestDirectory = join(dirname(options.catalogPath), 'release-manifests')
+  if (options.stagePlatform) {
+    if (!sourceCommit) throw new Error('--stage-platform 必须提供 --source-commit 或 GITHUB_SHA')
+    const stagedResults = []
+    for (const plan of plans) {
+      stagedResults.push(
+        await stagePlan({
+          plan,
+          platformKey: options.stagePlatform,
+          client,
+          manifestDirectory,
+          sourceRepository: options.sourceRepository,
+          sourceCommit,
+          replaceExisting: options.replaceExisting,
+        })
+      )
+    }
+    return { plans, stagedResults }
+  }
   for (const plan of plans) {
     await hydratePlanFromStagedPlatforms({
       plan,
@@ -1307,12 +1416,12 @@ async function run(options) {
       sourceCommit,
     })
   }
+  if (attestations && options.finalizeStaged) applyAttestations(plans, attestations)
   const signingConfig = parseCatalogSigningConfig(catalogSigningOptions)
   assertCatalogCanBeEmitted(
     plans.flatMap((plan) => plan.artifacts),
     signingConfig
   )
-  const manifestDirectory = join(dirname(options.catalogPath), 'release-manifests')
   const results = []
   for (const plan of plans) {
     results.push(
@@ -1357,6 +1466,7 @@ export {
   buildPluginPlans,
   buildSoftwarePlan,
   buildStagedReleaseManifest,
+  buildStagedOnlyPlans,
   canonicalJson,
   GitHubReleaseClient,
   hydratePlanFromStagedPlatforms,

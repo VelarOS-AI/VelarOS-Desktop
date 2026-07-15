@@ -194,7 +194,7 @@ batch 依赖语义已修正：`dependsOn` 表示依赖任务必须成功完成�
 
 - `bun run scripts:run check:architecture`
 - `bun run typecheck`
-- `packages/workspace/test/workspace.test.mjs`
+- `tests/maintained/packages/workspace/workspace.test.mjs`
 
 ### AI SDK record schema 修复
 
@@ -332,7 +332,7 @@ compact batch bad= false good= true
 - `packages/workspace/src/Workspace.tool.ts`
 - `packages/workspace/src/agent-tools.ts`
 - `packages/workspace/src/tool-schema.ts`
-- `packages/workspace/test/fixtures/workspace-tool-schema-contract.json`
+- `tests/maintained/packages/workspace/fixtures/workspace-tool-schema-contract.json`
 
 桥接：
 
@@ -344,9 +344,9 @@ compact batch bad= false good= true
 
 测试：
 
-- `packages/workspace/test/workspace.test.mjs`
-- `packages/workspace/test/cli-runner.test.mjs`
-- `packages/workspace/test/production.mjs`
+- `tests/maintained/packages/workspace/workspace.test.mjs`
+- `tests/maintained/packages/workspace/cli-runner.test.mjs`
+- `tests/maintained/packages/workspace/production.test.mjs`
 - `bun run scripts:run check:architecture`
 - `bun run typecheck`
 

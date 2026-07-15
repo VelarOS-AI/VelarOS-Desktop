@@ -77,6 +77,7 @@ class MainServices {
       void this.refreshCloudSession()
     })
     void this.refreshCloudSession()
+    this.services.desktopUpdateService.start()
     await Promise.all([
       this.services.knowledgeService.warmup(),
       this.services.memoryService.warmup(),
@@ -99,6 +100,7 @@ class MainServices {
   /** 应用退出时 flush 挂起写入、再释放所有长期资源。 */
   public async disposeAsync(): Promise<void> {
     this.cloudSessionHeartbeatTimers.dispose()
+    await this.services.desktopUpdateService.dispose()
     await this.cloudAuthenticatedRuntime.disposeAsync()
     await this.services.chatService.flushPendingWrites()
     await this.services.executionService.disposeAsync()

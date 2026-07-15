@@ -1,10 +1,31 @@
 import { BrowserWorkspaceArtifactManager } from '@velaros/browser-runtime'
 import { AppError } from '@velaros/core/error'
+import type { BrowserPendingEventKind } from '@velaros/core/types'
 
 import type { VelaTool } from './Types'
 
 /** Browser 工具 execute 函数拿到的上下文类型。 */
 type BrowserToolContext = Parameters<VelaTool<Record<string, never>>['execute']>[1]
+
+/**
+ * 只在实时快照确认存在 pending 事件时暴露对应处理工具。
+ *
+ * 处理器不是普通浏览器动作：常驻会诱导模型在每次页面操作前先探测权限、弹窗或下载。
+ * 快照缺失时保持隐藏，调用方仍可用 browser_wait_for_pending_event 等待预期事件出现。
+ */
+export function hasPendingBrowserEvent(
+  ctx: BrowserToolContext,
+  kind?: BrowserPendingEventKind
+): boolean {
+  if (!ctx.browser.isActive()) return false
+
+  const pendingEvents = ctx.browser.getTurnContextSnapshot?.()?.pendingEvents
+  if (!pendingEvents) return false
+
+  return kind
+    ? pendingEvents[kind] > 0
+    : pendingEvents.dialog + pendingEvents.download + pendingEvents.permission > 0
+}
 
 /** 确保当前 session 已进入 browser site 模式。 */
 export function requireActiveBrowserSite(ctx: BrowserToolContext): void {
@@ -39,4 +60,3 @@ export function getActiveBrowserContext(ctx: BrowserToolContext) {
   // isActive() 与 getContext() 共享同一 session 状态；激活后 context 必定存在。
   return ctx.browser.getContext()!
 }
-

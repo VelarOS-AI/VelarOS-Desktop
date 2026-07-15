@@ -22,6 +22,10 @@ import type {
 import { TimerScope } from '@velaros/core/utils/TimerScope'
 
 import type { HttpClient, JsonRequestOptions } from '../storage/core/HttpClient'
+import type {
+  CurrentSoftwareReleaseCatalog,
+  ResolvedSoftwareReleaseCatalog,
+} from '../updates/ReleaseSource'
 
 import { type CloudEndpointProvider, StaticCloudEndpointProvider } from './CloudEndpointResolver'
 import {
@@ -306,6 +310,51 @@ export class CloudAccountService {
   public getManagedModelBaseUrl(): string {
     this.#requireConfigured()
     return `${this.#endpoints.currentBaseUrl()}/v1/model`
+  }
+
+  /** 读取公开/当前账号可见的 Desktop 当前版本目录，并保留实际命中的可信 Cloud 源站。 */
+  public async getCurrentSoftwareReleases(input: {
+    readonly channel: string
+    readonly platform: NodeJS.Platform
+    readonly arch: string
+  }): Promise<ResolvedSoftwareReleaseCatalog> {
+    const search = new URLSearchParams({
+      channel: input.channel,
+      platform: input.platform,
+      arch: input.arch,
+    })
+    const result = await this.#requestJsonAcrossEndpoints<CurrentSoftwareReleaseCatalog>(
+      `/v1/releases/current?${search.toString()}`,
+      { method: 'GET', errorContext: 'VelarOS 更新目录' }
+    )
+    return { baseUrl: result.baseUrl, catalog: result.value }
+  }
+
+  /**
+   * 更新下载只接受刚由可信路由解析器返回的 Cloud base 与封闭 downloadPath。
+   * stable/beta 是 Cloud 公开通道，不把账户 Authorization 头带到可能发生的 GitHub 重定向。
+   */
+  public async fetchSoftwareReleaseArtifact(
+    input: { readonly baseUrl: string; readonly downloadPath: string },
+    init?: RequestInit
+  ): Promise<Response> {
+    const candidates = await this.#endpoints.candidates()
+    if (!candidates.includes(input.baseUrl)) {
+      throw new AppError('SECURITY', '更新下载源站不受信任。')
+    }
+    if (!/^\/v1\/releases\/download\/[A-Za-z0-9._~%-]+$/u.test(input.downloadPath)) {
+      throw new AppError('SECURITY', '更新下载路径不受信任。')
+    }
+    const response = await this.#fetch(`${input.baseUrl}${input.downloadPath}`, {
+      ...init,
+      method: 'GET',
+      redirect: 'follow',
+    })
+    if (!response.ok) {
+      throw new AppError('NETWORK', `更新产物下载失败：${response.status}`)
+    }
+    this.#endpoints.markHealthy(input.baseUrl)
+    return response
   }
 
   public async fetchManagedModel(

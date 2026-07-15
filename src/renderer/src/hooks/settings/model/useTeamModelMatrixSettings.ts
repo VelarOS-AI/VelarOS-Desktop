@@ -6,7 +6,7 @@ import {
   getVisibleProviderModels,
 } from '@velaros/core/constants/chat'
 import { isOpenRouterCompatibleProvider } from '@velaros/core/constants/modelCatalog'
-import { TeamWorkerOrder,ThinkingDepthOrder } from '@velaros/core/constants/team'
+import { TeamWorkerOrder, ThinkingDepthOrder } from '@velaros/core/constants/team'
 import type {
   AgentProviderRuntimeConfig,
   ChatProviderId,
@@ -23,6 +23,7 @@ import type {
 } from '@components/business/model'
 import { useRendererPreferences, useSystemConfig } from '@hooks/app/provider/AppConfigProvider'
 import { useChatConfig } from '@hooks/chat/config/useChatConfig'
+import { isProviderAvailableForModelSelection } from '@utils/model/modelOptions.utils'
 import { useI18n } from '@/i18n'
 
 const PROVIDER_DEFAULT_MODEL_VALUE = '__team-provider-default__'
@@ -135,7 +136,9 @@ function resolveModelOptions(
 ): Array<{ value: string; label: string }> {
   const providerIds =
     providerTarget === 'auto'
-      ? ChatProviderPresets.map((preset) => preset.id)
+      ? ChatProviderPresets.filter((preset) =>
+          isProviderAvailableForModelSelection(preset.id, providerRuntimeConfigs)
+        ).map((preset) => preset.id)
       : [providerTarget === 'chat-config' ? chatProvider : providerTarget]
 
   const suggestions = dedupe([
@@ -190,17 +193,18 @@ export function useTeamModelMatrixSettings(): TeamModelMatrixCardProps {
       },
       ...ChatProviderPresets.filter(
         (preset) =>
-          !preset.debugOnly ||
-          debugFeaturesEnabled ||
-          TeamWorkerOrder.some(
-            (workerType) => teamModelMatrix[editingStrategy][workerType].provider === preset.id
-          )
+          isProviderAvailableForModelSelection(preset.id, providerRuntimeConfigs) &&
+          (!preset.debugOnly ||
+            debugFeaturesEnabled ||
+            TeamWorkerOrder.some(
+              (workerType) => teamModelMatrix[editingStrategy][workerType].provider === preset.id
+            ))
       ).map((preset) => ({
         value: preset.id,
         label: preset.label,
       })),
     ],
-    [debugFeaturesEnabled, editingStrategy, t, teamModelMatrix]
+    [debugFeaturesEnabled, editingStrategy, providerRuntimeConfigs, t, teamModelMatrix]
   )
 
   const rows = useMemo(

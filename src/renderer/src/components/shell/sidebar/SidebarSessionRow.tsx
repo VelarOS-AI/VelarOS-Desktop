@@ -1,6 +1,5 @@
 import { type ReactElement, useEffect, useRef, useState } from 'react'
 import {
-  ArchiveIcon,
   PencilSimpleIcon,
   PushPinSimpleIcon,
   PushPinSimpleSlashIcon,
@@ -12,7 +11,7 @@ import { Button } from '@velaros/ui/primitives/buttons/Button'
 import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
 import { Input } from '@velaros/ui/primitives/forms/Input'
 
-import { useLatest, useMemoizedFn, useTimerScope } from '@hooks/generic'
+import { useLatest, useTimerScope } from '@hooks/generic'
 import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
 import { StyleUtils } from '@utils/style/style.utils'
 
@@ -55,21 +54,6 @@ export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactEle
   const [marqueeActive, setMarqueeActive] = useState(false)
   const { session, state, actions } = control
   const actionsLatest = useLatest(actions)
-  const showArchiveError = useMemoizedFn((error: AppError): void => {
-    messageLatest.current.open({
-      title: tLatest.current('sidebar.archiveErrorTitle'),
-      description: error.message.trim() || tLatest.current('sidebar.archiveErrorFallback'),
-      tone: error.code === 'VALIDATION' || error.code === 'NOT_FOUND' ? 'warning' : 'error',
-      showClose: true,
-    })
-  })
-  const archiveSession = useMemoizedFn(async (): Promise<void> => {
-    try {
-      await actionsLatest.current.onArchiveSession(session.id)
-    } catch (error) {
-      showArchiveError(AppError.from(error))
-    }
-  })
   // 重命名作用于成员（工作区）会话：用 workspaceContextId（成员 id），而非 session.id（=folderId）。
   const canRenameSession = isSidebarSessionRenameAllowed(session)
   const isEditing =
@@ -95,7 +79,6 @@ export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactEle
   const titleAnimationKey = titleRenderState.key
   const titleAnimationActive = titleRenderState.frame.caretVisible
   const isDeletingThisSession = control.deletingSessionId === session.id
-  const isDeleteActionDisabled = control.isDeleteDisabled || isPresent(control.deletingSessionId)
 
   useEffect(() => {
     visibleTitleFrameRef.current = titleRenderState.frame
@@ -341,19 +324,6 @@ export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactEle
                 <PencilSimpleIcon className={styles.sessionActionIcon} />
               </IconButton>
             )}
-            <IconButton
-              label={t('sidebar.archive')}
-              variant="ghost"
-              size="icon-sm"
-              className={styles.sessionAction}
-              disabled={isDeleteActionDisabled}
-              onClick={(event) => {
-                event.stopPropagation()
-                void archiveSession()
-              }}
-            >
-              <ArchiveIcon className={styles.sessionActionIcon} />
-            </IconButton>
           </>
         )}
       </div>

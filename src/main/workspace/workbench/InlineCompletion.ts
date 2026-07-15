@@ -1,5 +1,6 @@
 import {
   getDefaultProviderRuntimeConfig,
+  getModelProviderManifest,
   getResolvedProviderModel,
 } from '@velaros/core/constants/chat'
 import { pickFastInlineCompletionModel } from '@velaros/core/constants/inlineCompletionModel'
@@ -13,15 +14,6 @@ import { findProviderRuntimeConfig } from '@velaros/core/utils/ProviderRuntimeAv
 import { AgentModelResolver, ModelRequestService } from '@velaros/model-runtime'
 
 import type { ConfigService } from '../../config/Service'
-
-/**
- * AirJelly 内联补全固定走最快档 'lite'。
- *
- * AirJelly 主聊天默认模型是服务端自动路由的 'auto'；实测把 'auto' 原样用于短 FIM 补全请求，
- * 网关几乎总是返回空补全(约 9 成),补全“看似从不生效”。必须像 velar('velar/fast')那样钉到
- * 具体的快档模型才有稳定输出。lite 是最快档,最适合低延迟内联补全。
- */
-const AirJellyInlineCompletionModel = 'lite'
 
 const InlineCompletionMaxOutputTokens = 160
 /** 单次补全最长字符数；超过即停止流式生成，避免整段函数式的过长建议。 */
@@ -104,7 +96,9 @@ class InlineCompletionGenerator {
 
     if (!taskConfig || taskConfig.provider === 'chat-config') {
       if (chatConfig.provider === 'velar') return { ...chatConfig, model: 'velar/fast' }
-      if (chatConfig.provider === 'airjelly') return { ...chatConfig, model: AirJellyInlineCompletionModel }
+      const injectedModel = getModelProviderManifest(chatConfig.provider).providerScript
+        ?.inlineCompletionModel
+      if (injectedModel) return { ...chatConfig, model: injectedModel }
     }
 
     if (taskConfig && taskConfig.provider !== 'chat-config') {
@@ -122,9 +116,9 @@ class InlineCompletionGenerator {
         model:
           taskConfig.provider === 'velar'
             ? 'velar/fast'
-            : taskConfig.provider === 'airjelly'
-              ? AirJellyInlineCompletionModel
-              : getResolvedProviderModel(taskConfig.provider, model || undefined),
+            : (getModelProviderManifest(taskConfig.provider).providerScript
+                ?.inlineCompletionModel ??
+              getResolvedProviderModel(taskConfig.provider, model || undefined)),
         apiKey: providerRuntime.apiKey,
         baseURL: providerRuntime.baseURL,
       }

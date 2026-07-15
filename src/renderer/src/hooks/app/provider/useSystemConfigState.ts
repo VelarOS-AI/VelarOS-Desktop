@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 
+import { registerProviderScriptManifests } from '@velaros/core/constants/chat'
 import { DefaultSystemConfig } from '@velaros/core/constants/config'
 import type { Result } from '@velaros/core/result'
 import { Result as ResultFactory } from '@velaros/core/result'
@@ -58,6 +59,11 @@ export function useSystemConfigState(): UseSystemConfigStateReturn {
         if (!isHydrateGenerationActive(generation)) return
 
         if (result.ok) {
+          registerProviderScriptManifests(
+            result.data.providerRuntimeConfigs.flatMap((config) =>
+              config.providerScript ? [config.providerScript] : []
+            )
+          )
           runtimeConfigRef.current = result.data
           setRuntimeConfig(result.data)
         }

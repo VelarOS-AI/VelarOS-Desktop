@@ -7,7 +7,7 @@
 main 已收敛为按能力聚合的 `src/main/*`，通用实现进入可独立安装的 `packages/*`：
 
 - agent loop/history/prompt/tool executor/team helpers -> `packages/agent-runtime`
-- model provider/resolver/AirJelly gateway -> `packages/model-runtime`
+- model provider/resolver/provider-script runtime -> `packages/model-runtime`
 - memory/knowledge domain/storage/tools -> `packages/memory`
 - browser runtime -> `packages/browser-runtime`
 - browser/workspace/system/office tools -> `packages/*-tools`

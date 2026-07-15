@@ -6,9 +6,7 @@ import {
   getDefaultProviderRuntimeConfig,
   getModelProviderManifest,
   getResolvedProviderModel,
-  getVisibleProviderModels,
 } from '@velaros/core/constants/chat'
-import { getAirJellyModelLabel } from '@velaros/core/constants/modelCatalog'
 import type { Result } from '@velaros/core/result'
 import type {
   AgentProviderRuntimeConfig,
@@ -20,6 +18,11 @@ import {
   type ProviderValidationState,
   useProviderValidation,
 } from '@hooks/settings/model/useProviderValidation'
+import { isProviderAvailableForModelSelection } from '@utils/model/modelOptions.utils'
+import {
+  buildProviderSuggestedModelOptions,
+  type ProviderSuggestedModelOption,
+} from '@utils/model/providerSuggestedModelOptions.utils'
 import { createLocalStorageJsonStore } from '@utils/storage'
 import type { MessageKey } from '@/i18n'
 
@@ -78,13 +81,6 @@ export interface ProviderPresetChatConfigPatch {
   model: string
 }
 
-export interface ProviderSuggestedModelOption {
-  value: string
-  label: string
-  description?: string
-  disabled?: boolean
-}
-
 export type ProviderModelCatalogStatus = 'idle' | 'loading' | 'loaded' | 'error'
 
 interface ProviderModelCatalogState {
@@ -129,25 +125,6 @@ function resolveRuntimeDefaultModel(
   return getResolvedProviderModel(provider, runtimeConfig.defaultModel || undefined)
 }
 
-function appendModelOption(
-  options: ProviderSuggestedModelOption[],
-  seen: Set<string>,
-  provider: ChatProviderId,
-  value: string,
-  label?: string,
-  optionsState: { readonly disabled?: boolean; readonly description?: string } = {}
-): void {
-  const trimmed = value.trim()
-  if (trimmed.isBlank || seen.has(trimmed)) return
-
-  seen.add(trimmed)
-  options.push({
-    value: trimmed,
-    label: label?.trim() || (provider === 'airjelly' ? getAirJellyModelLabel(trimmed) : trimmed),
-    ...optionsState,
-  })
-}
-
 function hashModelCatalogSignaturePart(value: string): string {
   let hash = 2166136261
   for (let index = 0; index < value.length; index += 1) {
@@ -155,35 +132,6 @@ function hashModelCatalogSignaturePart(value: string): string {
     hash = Math.imul(hash, 16777619)
   }
   return (hash >>> 0).toString(16).padStart(8, '0')
-}
-
-export function buildProviderSuggestedModelOptions({
-  provider,
-  currentModel,
-  catalog,
-}: {
-  provider: ChatProviderId
-  currentModel: string
-  catalog: Nullable<ProviderModelCatalog>
-}): ProviderSuggestedModelOption[] {
-  const options: ProviderSuggestedModelOption[] = []
-  const seen = new Set<string>()
-
-  appendModelOption(options, seen, provider, currentModel)
-
-  getVisibleProviderModels(provider, getModelProviderManifest(provider).modelSuggestions).forEach(
-    (model) => {
-      appendModelOption(options, seen, provider, model)
-    }
-  )
-
-  if (catalog?.provider !== provider) return options
-
-  catalog.models.forEach((entry) => {
-    appendModelOption(options, seen, provider, entry.id, entry.label)
-  })
-
-  return options
 }
 
 export function shouldDisableProviderModelSelection({
@@ -311,16 +259,19 @@ export function buildProviderPresetChatConfigPatch(
 export function buildProviderSettingsOptions({
   presets,
   selectedProvider,
+  providerRuntimeConfigs,
   includeDebugProviders,
   includeManagedProviders = false,
 }: {
   presets: readonly ChatProviderPreset[]
   selectedProvider: ChatProviderId
+  providerRuntimeConfigs: AgentProviderRuntimeConfig[]
   includeDebugProviders: boolean
   includeManagedProviders?: boolean
 }): Array<{ value: ChatProviderId; label: string; description: string }> {
   const visiblePresets = presets.filter(
     (preset) =>
+      isProviderAvailableForModelSelection(preset.id, providerRuntimeConfigs) &&
       (!preset.debugOnly || includeDebugProviders || preset.id === selectedProvider) &&
       (!preset.managedByCloud || includeManagedProviders)
   )
@@ -384,6 +335,7 @@ export function useProviderModelSettings({
   const providerOptions = buildProviderSettingsOptions({
     presets: ChatProviderPresets,
     selectedProvider,
+    providerRuntimeConfigs,
     includeDebugProviders,
     includeManagedProviders,
   })

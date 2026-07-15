@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 用途：本机构建并 staged 上传 macOS 候选后，一键触发 GitHub 补齐 Windows/Linux 候选。
+// 用途：一键发布 Desktop 三平台与独立插件通道，并把完整候选部署到 Cloud。
 import { execFile, spawn } from 'node:child_process'
 import { readFile } from 'node:fs/promises'
 import { dirname, resolve } from 'node:path'
@@ -55,10 +55,10 @@ function parseArguments(argv) {
 function printHelp() {
   console.log(`
 用法：
-  bun run release:one-click --channel stable
-  bun run release:one-click --channel canary --replace-existing
-  bun run release:one-click --channel canary --dry-run
-  bun run release:one-click --check-only
+  bun run release --channel stable
+  bun run release --channel canary --replace-existing
+  bun run release --channel canary --dry-run
+  bun run release --check-only
 
 说明：
   --dry-run     本机验证 macOS，远端验证 Windows/Linux；不修改目标 Release 仓库
@@ -66,7 +66,7 @@ function printHelp() {
   --replace-existing
                 显式替换当前 Desktop 同版本资产并让 Cloud 原位重绑定；插件仍保持不可变
 
-真实发布先在本机构建并上传 macOS staged 资产，再让 GitHub 只构建 Windows/Linux 并补齐完整候选。
+Desktop 与插件使用两条独立工作流；插件按 id + version 逐个跳过未变化项。
 `)
 }
 
@@ -108,6 +108,39 @@ async function inheritedCommand(executable, args) {
       }
     })
   })
+}
+
+async function ensureNotaryProfile(execute = command) {
+  const profile = process.env.APPLE_KEYCHAIN_PROFILE?.trim() || 'velaros-notary'
+  await execute('xcrun', [
+    'notarytool',
+    'history',
+    '--keychain-profile',
+    profile,
+    '--output-format',
+    'json',
+  ])
+  process.env.APPLE_KEYCHAIN_PROFILE = profile
+  return profile
+}
+
+async function dispatchWorkflow({ workflow, context, inputs, execute = command }) {
+  await execute('gh', [
+    'workflow',
+    'run',
+    workflow,
+    '--repo',
+    context.sourceRepository,
+    '--ref',
+    context.branch,
+    '-f',
+    `channel=${inputs.channel}`,
+    '-f',
+    `dry_run=${inputs.dry_run}`,
+    '-f',
+    `confirm_upload=${inputs.confirm_upload}`,
+    ...(workflow === 'release.yml' ? ['-f', `replace_existing=${inputs.replace_existing}`] : []),
+  ])
 }
 
 async function preflight({ requirePublishConfig = true, execute = command } = {}) {
@@ -209,13 +242,16 @@ async function preflight({ requirePublishConfig = true, execute = command } = {}
 async function run(options) {
   assertMacPackagingHost()
   const context = await preflight({ requirePublishConfig: !options.dryRun })
+  const notaryProfile = await ensureNotaryProfile()
   console.log(
     `preflight ok: ${context.sourceRepository}@${context.localHead.slice(0, 12)}${context.targetRepository ? ` -> ${context.targetRepository}` : ' (build-only dry-run)'}`
   )
   console.log(`Desktop version: ${context.version}; no version bump was performed.`)
+  console.log(`Apple notarization profile: ${notaryProfile}`)
   if (options.checkOnly) return context
 
-  await stageMacReleaseCandidates({
+  const desktopStage = await stageMacReleaseCandidates({
+    kind: 'software',
     channel: options.channel,
     dryRun: options.dryRun,
     sourceRepository: context.sourceRepository,
@@ -225,32 +261,51 @@ async function run(options) {
     replaceExisting: options.replaceExisting,
     runCommand: inheritedCommand,
   })
+  const pluginStage = await stageMacReleaseCandidates({
+    kind: 'plugins',
+    channel: options.channel,
+    dryRun: options.dryRun,
+    sourceRepository: context.sourceRepository,
+    sourceCommit: context.localHead,
+    targetRepository: context.targetRepository ?? '',
+    releaseToken: context.releaseToken,
+    runCommand: inheritedCommand,
+  })
 
   const dispatchInputs = buildDispatchInputs(options)
-  await command('gh', [
-    'workflow',
-    'run',
-    'release.yml',
-    '--repo',
-    context.sourceRepository,
-    '--ref',
-    context.branch,
-    '-f',
-    `channel=${dispatchInputs.channel}`,
-    '-f',
-    `dry_run=${dispatchInputs.dry_run}`,
-    '-f',
-    `confirm_upload=${dispatchInputs.confirm_upload}`,
-    '-f',
-    `replace_existing=${dispatchInputs.replace_existing}`,
-  ])
+  const desktopNeeded = desktopStage.buildPlan.software.needed
+  const changedPluginIds = pluginStage.buildPlan.plugins
+    .filter(({ needed }) => needed)
+    .map(({ id }) => id)
+
+  if (desktopNeeded) {
+    await dispatchWorkflow({
+      workflow: 'release.yml',
+      context,
+      inputs: dispatchInputs,
+    })
+    console.log(`dispatched Desktop Windows/Linux channels (${options.channel})`)
+  } else {
+    console.log('Desktop version already complete; skipped Desktop workflow')
+  }
+
+  if (changedPluginIds.length > 0) {
+    await dispatchWorkflow({
+      workflow: 'release-plugins.yml',
+      context,
+      inputs: dispatchInputs,
+    })
+    console.log(`dispatched plugin channel: ${changedPluginIds.join(', ')}`)
+  } else {
+    console.log('all plugin versions already complete; skipped plugin workflow')
+  }
   console.log(
-    `dispatched Windows/Linux Release Candidates (${options.channel}${options.dryRun ? ', dry-run' : ''})`
+    `Track Desktop: gh run list --repo ${context.sourceRepository} --workflow release.yml`
   )
   console.log(
-    `Track it with: gh run list --repo ${context.sourceRepository} --workflow release.yml`
+    `Track plugins: gh run list --repo ${context.sourceRepository} --workflow release-plugins.yml`
   )
-  return context
+  return { ...context, desktopNeeded, changedPluginIds }
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1])) {
@@ -264,4 +319,11 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1
   }
 }
 
-export { buildDispatchInputs, parseArguments, preflight, run }
+export {
+  buildDispatchInputs,
+  dispatchWorkflow,
+  ensureNotaryProfile,
+  parseArguments,
+  preflight,
+  run,
+}

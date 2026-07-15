@@ -115,7 +115,8 @@ export interface SidebarSessionListActions {
   onSetFolderPinned: (folderId: string, pinned: boolean) => void
   onSetSessionPinned: (memberSessionId: string, pinned: boolean) => void
   onSelectSession: (sessionId: string, memberSessionId?: LooseOptional<string>) => void
-  onArchiveSession: (sessionId: string) => Promise<void>
+  /** 归档整个 folder；workspace 成员行不能调用这个目录级动作。 */
+  onArchiveFolder: (folderId: string) => Promise<void>
   onTerminateSessionBackgroundTasks: (sessionId: string) => Promise<number>
   onBeginRename: (sessionId: string, itemId: string, title: string) => void
   onCommitRename: () => void
@@ -138,6 +139,9 @@ export interface SidebarSessionListControl {
   onToggleSidebar: () => void
 }
 
+/** workspace 成员行只接收成员级动作，目录归档只能留在 folder 标题行。 */
+export type SidebarSessionRowActions = Omit<SidebarSessionListActions, 'onArchiveFolder'>
+
 export interface SidebarSessionMemberDragControl {
   draggingMemberSessionId: Nullable<string>
   dropPlacement: Nullable<'before' | 'after'>
@@ -151,12 +155,11 @@ export interface SidebarSessionRowControl {
   session: ChatSessionListItem
   activeSessionId: string
   activeMemberSessionId: string
-  isDeleteDisabled: boolean
   deletingSessionId: Nullable<string>
   hasRunningBackgroundTasks: boolean
   onRefreshRunningBackgroundTasks: () => void
   state: SidebarSessionListState
-  actions: SidebarSessionListActions
+  actions: SidebarSessionRowActions
   memberDrag: SidebarSessionMemberDragControl
 }
 

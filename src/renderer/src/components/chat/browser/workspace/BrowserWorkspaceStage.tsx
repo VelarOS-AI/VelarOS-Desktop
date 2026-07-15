@@ -42,6 +42,7 @@ interface BrowserWorkspaceStageProps {
   currentUrl?: LooseOptional<string>
   currentUrlLabel?: LooseOptional<string>
   fitViewportWidth?: boolean
+  hasPresentedPage?: boolean
   isNavigating?: boolean
   isPagePending?: boolean
   isZooming?: boolean
@@ -63,6 +64,7 @@ export function BrowserWorkspaceStage({
   currentUrl,
   currentUrlLabel,
   fitViewportWidth = false,
+  hasPresentedPage = false,
   isNavigating = false,
   isPagePending = false,
   isZooming = false,
@@ -86,8 +88,9 @@ export function BrowserWorkspaceStage({
     ? formatBrowserAddressLabel(currentUrl, currentUrl)
     : currentUrlLabel || t('browser.stageTitle')
   const errorCode = toNullable(presentationError?.match(/\b[A-Z][A-Z0-9_]{2,}\b/)?.[0])
-  const showLoading = isPagePending && !presentationError
-  const showStartPage = !currentUrl && !showLoading && !presentationError
+  const showInitialLoading = isPagePending && !hasPresentedPage && !presentationError
+  const showNavigationProgress = isPagePending && hasPresentedPage && !presentationError
+  const showStartPage = !currentUrl && !isPagePending && !presentationError
   const normalizedZoomPercent = Math.round(pageZoomFactor * 100)
   const showZoomOverlay = !!onPageZoom && (isZoomOverlayVisible || isZooming)
   const viewportPresentation = computeBrowserViewportPresentation(
@@ -95,8 +98,12 @@ export function BrowserWorkspaceStage({
     viewport,
     fitViewportWidth
   )
-  const { displayScale, emulated, layoutHeight: frameHeight, layoutWidth: frameWidth } =
-    viewportPresentation
+  const {
+    displayScale,
+    emulated,
+    layoutHeight: frameHeight,
+    layoutWidth: frameWidth,
+  } = viewportPresentation
   const viewportStyle = useMemo(
     () =>
       ({
@@ -210,12 +217,12 @@ export function BrowserWorkspaceStage({
                 partition={webviewPartition}
                 src="about:blank"
                 className={styles.webview}
-                data-loading={showLoading}
-                aria-busy={showLoading}
+                data-loading={showInitialLoading}
+                aria-busy={isPagePending}
               />
             </div>
           )}
-          {showLoading && (
+          {showInitialLoading && (
             <div
               className={styles.loadingOverlay}
               role="status"
@@ -234,6 +241,11 @@ export function BrowserWorkspaceStage({
                   </div>
                 </div>
               </div>
+            </div>
+          )}
+          {showNavigationProgress && (
+            <div className={styles.navigationProgress} aria-hidden="true">
+              <span />
             </div>
           )}
           {presentationError && (

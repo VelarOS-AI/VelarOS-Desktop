@@ -96,6 +96,11 @@ const ROOT_SCRIPT_METADATA = {
     audience: AUDIENCE_LABELS.release,
     summary: '先跑完整根门禁，再构建 Electron 应用。',
   },
+  release: {
+    category: CATEGORY_LABELS.packaging,
+    audience: AUDIENCE_LABELS.release,
+    summary: '一键发布 Desktop 三平台和独立插件通道，并部署完整候选清单。',
+  },
   'build:icon': {
     category: CATEGORY_LABELS.build,
     audience: AUDIENCE_LABELS.rare,
@@ -139,7 +144,7 @@ const ROOT_SCRIPT_METADATA = {
   'release:one-click': {
     category: CATEGORY_LABELS.packaging,
     audience: AUDIENCE_LABELS.release,
-    summary: '本机构建上传 macOS staged 资产，再触发 GitHub 构建 Windows/Linux 并补齐候选。',
+    summary: '实现 release 入口：Desktop 三平台独立 staged，插件逐个跳过并走独立工作流。',
   },
   'plugins:archive': {
     category: CATEGORY_LABELS.packaging,
@@ -207,11 +212,6 @@ const ROOT_SCRIPT_METADATA = {
     category: CATEGORY_LABELS.componentLibrary,
     audience: AUDIENCE_LABELS.packageMaintainer,
     summary: '重新生成组件 API，并验证组件库文档是否同步。',
-  },
-  'component-library:browser': {
-    category: CATEGORY_LABELS.componentLibrary,
-    audience: AUDIENCE_LABELS.packageMaintainer,
-    summary: '打开独立网页版组件库（不经 Electron 主应用）。',
   },
   check: {
     category: CATEGORY_LABELS.quality,
@@ -429,13 +429,11 @@ const PACKAGE_SCRIPT_OVERRIDES = {
     },
   },
   '@velaros/ui': {
-    build: {
-      category: CATEGORY_LABELS.build,
-      audience: AUDIENCE_LABELS.release,
-      summary: '编译 UI primitives，并把发布用 CSS 复制到 dist。',
+    dev: {
+      category: CATEGORY_LABELS.componentLibrary,
+      audience: AUDIENCE_LABELS.packageMaintainer,
+      summary: '启动独立网页版组件库（不经 Electron 主应用）。',
     },
-  },
-  '@velaros/ui': {
     build: {
       category: CATEGORY_LABELS.build,
       audience: AUDIENCE_LABELS.release,

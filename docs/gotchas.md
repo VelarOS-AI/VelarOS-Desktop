@@ -49,19 +49,19 @@
 ### 多 provider 聊天与记忆向量不是同一层能力
 - **现象**：Claude / Gemini 已经能正常聊天，但 memory 的向量索引和向量召回不一定可用
 - **根因**：当前聊天 runtime 已支持 `@ai-sdk/anthropic`、`@ai-sdk/google` 和多种 HTTP 模型服务；但 embedding 是单独能力，不是每个 provider 都兼容 `/embeddings`
-- **当前处理**：`EmbeddingService` 使用独立的 embedding provider/model；Settings 里的 Auto 保持为可见选项，并按当前供应商填入一个固定的向量模型。AirJelly 使用脚本提供的 `airjelly/default-embedding` 可见模型标识，实际请求仍由 Gateway 默认 embedding 链路处理；`memory` 和 `knowledge` 启动时也会增量重建 provider/model 过期的索引。
+- **当前处理**：`EmbeddingService` 使用独立的 embedding provider/model；Settings 里的 Auto 保持为可见选项，并按当前供应商填入一个固定的向量模型。注入式 provider 的默认向量模型及锁定策略由脚本 manifest 提供；`memory` 和 `knowledge` 启动时也会增量重建 provider/model 过期的索引。
 - **兜底**：如果显式指定了不兼容的 provider 或 model，写入仍会退化成 `partial`，检索仍会自动退回文本检索，不会阻塞主聊天链路
 - **结论**：多 provider 的稳定性要分别验证聊天和 embedding 两条链路；不能误以为“模型能聊 = 向量索引也都通”
 
 ### Tool schema 顶层不要用 `z.union`
-- **现象**：AirJelly 走 Bedrock / Anthropic Messages 流式请求时，HTTP 和 SSE 都成功，但模型不输出任何文本、reasoning 或 tool call；日志只看到 `stream-start` / `response-metadata`，没有明确错误。
+- **现象**：注入式 provider 走 Bedrock / Anthropic Messages 流式请求时，HTTP 和 SSE 都成功，但模型不输出任何文本、reasoning 或 tool call；日志只看到 `stream-start` / `response-metadata`，没有明确错误。
 - **根因**：`global_search` 的工具 schema 被改成顶层 `z.union([...])` 后，转换出的 LLM tool `input_schema` 很可能是顶层 `anyOf`。Anthropic / Bedrock 工具输入 schema 对顶层 object 更敏感，bridge 没有把 schema 错误正常冒泡，而是返回了空流。
 - **解决**：所有暴露给模型的工具 schema 顶层保持 `z.object(...)`；条件必填、互斥等约束用 `.superRefine(...)` 表达，不要用顶层 union / discriminated union。
 - **防回归**：`ToolInputBounds.test.ts` 里检查所有 bundled tool 的 schema 都是顶层 `z.ZodObject`，避免类似问题再次悄悄进入运行时。
 
 ### 模型历史里不能重复 replay 同一个 `toolCallId`
-- **现象**：用户在长工具链任务后继续请求，AirJelly / Anthropic Bedrock 流式请求没有明确 validation error，但返回空响应；界面只看到“模型返回了空响应”。同一任务重新导出调试上下文后，发现修复前第 1 轮 assistant 里有 72 个 `tool-call`，但唯一 `toolCallId` 只有 36 个；紧随其后的 tool 消息也有 72 个 `tool-result`，唯一 `toolCallId` 同样只有 36 个。
-- **重点：这不是上下文窗口超限。** 当时请求体约 `149,709 chars`，AirJelly 返回的运行模型窗口是 `1,000,000`；修复后后续轮次达到约 `155,228 chars` 仍能正常输出。压缩算法没有触发“超出”是合理的，真正问题是 tool-use 历史结构非法。
+- **现象**：用户在长工具链任务后继续请求，注入式 provider / Anthropic Bedrock 流式请求没有明确 validation error，但返回空响应；界面只看到“模型返回了空响应”。同一任务重新导出调试上下文后，发现修复前第 1 轮 assistant 里有 72 个 `tool-call`，但唯一 `toolCallId` 只有 36 个；紧随其后的 tool 消息也有 72 个 `tool-result`，唯一 `toolCallId` 同样只有 36 个。
+- **重点：这不是上下文窗口超限。** 当时请求体约 `149,709 chars`，运行模型窗口是 `1,000,000`；修复后后续轮次达到约 `155,228 chars` 仍能正常输出。压缩算法没有触发“超出”是合理的，真正问题是 tool-use 历史结构非法。
 - **重点：同一个 provider tool-use 历史里，`tool-call` / `tool-result` 必须按 id 唯一且配对。** 同一条 assistant 历史里重复出现相同 `toolCallId`，再重复 replay 对应 result，可能让 Anthropic / Bedrock bridge 进入“HTTP/SSE 成功但无内容”的空流状态，而不是返回清晰错误。
 - **根因**：流式工具事件或会话恢复路径把同一轮 assistant 文本、tool call 和 tool result 重复写入了会话历史；生成大文件只是放大了请求体和复现概率，不是 HTML / 文件内容本身不支持。
 - **解决**：

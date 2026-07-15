@@ -105,6 +105,8 @@
     "src/preload/**/*.d.ts",
     "src/shared/**/*.ts",
     "src/shared/**/*.d.ts",
+    "tests/maintained/src/**/*.ts",
+    "tests/maintained/setup.ts",
     "dev/**/*.ts",
     "electron.vite.config.ts"
   ]

@@ -41,6 +41,10 @@ import {
   filterLeakedToolMarkupDelta,
   flushLeakedToolMarkupTail,
 } from './leaked-tool-markup'
+import {
+  createOutputTruncationError,
+  isRecoverableOutputTruncationDiagnostic,
+} from './OutputTruncationRecovery'
 import { createProviderTurnToolCallIdAllocator } from './tool-call-id'
 import {
   applyProviderToolInputStreamPart,
@@ -523,8 +527,22 @@ class StreamConsumer {
       })
     }
 
-    this.recordAbnormalFinishReasonDiagnostic(diagnostics, args.providerTurnReducer)
+    const finishDiagnostic = this.recordAbnormalFinishReasonDiagnostic(
+      diagnostics,
+      args.providerTurnReducer
+    )
     this.emitUsageTelemetry(diagnostics, turnState, args)
+    if (
+      !turnState.hasToolUse &&
+      isRecoverableOutputTruncationDiagnostic(finishDiagnostic)
+    ) {
+      // Provider 正常关流不代表回答完整；保留已展示正文并交给 StreamTurn 自动续写。
+      captureInterruptedPartial()
+      throw createOutputTruncationError(finishDiagnostic, {
+        model: args.model,
+        turn: turnState.turn,
+      })
+    }
 
     return assistantContent
   }
@@ -600,14 +618,15 @@ class StreamConsumer {
   private recordAbnormalFinishReasonDiagnostic(
     diagnostics: StreamDiagnostics,
     providerTurnReducer?: ProviderTurnEventReducer
-  ): void {
+  ): ReturnType<AgentStreamDiagnosticHelper['buildAbnormalFinishReasonDiagnostic']> {
     const diagnostic = this.streamDiagnosticHelper.buildAbnormalFinishReasonDiagnostic(diagnostics)
-    if (!diagnostic) return
+    if (!diagnostic) return null
 
     providerTurnReducer?.apply({
       type: 'diagnostic',
       ...diagnostic,
     })
+    return diagnostic
   }
 
   private createIdleReconnectNotifier(

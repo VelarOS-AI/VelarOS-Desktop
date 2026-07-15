@@ -46,6 +46,12 @@ export {
   flushLeakedToolMarkupTail,
 } from './leaked-tool-markup'
 export {
+  buildOutputTruncationContinuationPrompt,
+  createOutputTruncationError,
+  isOutputTruncationError,
+  isRecoverableOutputTruncationDiagnostic,
+} from './OutputTruncationRecovery'
+export {
   AgentRawStreamTextExtractor,
   AgentRawStreamTextExtractor as RawStreamText,
 } from './raw-text'

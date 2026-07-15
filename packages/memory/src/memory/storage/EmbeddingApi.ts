@@ -16,7 +16,7 @@ interface EmbeddingApiResponse {
 /**
  * Embedding API 辅助方法。
  *
- * 构造 provider adapter 的 embedding 请求，并把 OpenAI/AirJelly/单向量等不同响应格式
+ * 构造 provider adapter 的 embedding 请求，并把 OpenAI/注入式 provider/单向量等响应格式
  * 归一化成 { data: [{ embedding }] }，供上层服务统一处理。
  */
 export class EmbeddingApi {

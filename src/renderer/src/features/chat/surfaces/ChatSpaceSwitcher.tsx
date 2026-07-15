@@ -187,7 +187,9 @@ export function ChatSpaceSwitcher({
       case 'browser-site':
         if (!action.targetUrl) return
         if (!selectBrowserChatContext(action.targetUrl, action.targetContextId)) return
-        void enterBrowserSite(action.targetUrl)
+        // 选择既有浏览器成员时，选择动作会用该 member session id 恢复它的运行时。
+        // 这里若立刻用旧 render 的 sessionId 再 enter，会把目标 URL 写进上一个工作区。
+        if (!action.targetContextId) void enterBrowserSite(action.targetUrl)
         return
       case 'add-system':
         onCloseBrowserStartPage?.()

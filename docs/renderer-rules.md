@@ -65,7 +65,7 @@
 ## 组件库与可见性
 
 - dev-only 组件库页面位于 `/component-library`，用于展示基础组件、业务组件、视觉域、token 和交互状态；该入口必须保持 fixture-only，不接真实业务写入
-- 单独浏览组件库使用 `bun run scripts:run component-library:browser`；该命令只启动 browser-only renderer server，不启动 Electron 主窗口
+- 单独浏览组件库使用 `bun run --cwd packages/ui dev`；该命令归属 `@velaros/ui` package，只启动 browser-only renderer server，不启动 Electron 主窗口
 - 组件库应保持单组件文档结构：左侧分组/组件目录和中间全宽单组件文档；正文顺序为导入 → 适用场景 → 推荐用法（与真实源码路径一致的片段 + 实时预览；业务夹具同列）→ 通用用法（**仅**收录与推荐不重复的扩展；无内容则隐藏该节）→ Props/API，不把全部组件的统计、状态 badge 或契约表堆在同一页面
 - 组件库页面框架文案必须接入 i18n；fixture 内部样例文案可以保留为开发样例数据，只有晋升为正式用户可见组件文案时才必须本地化
 - 组件库必须支持无 Electron preload 的普通浏览器预览；该 preview 只能挂组件库所需 provider，不加载 ChatProvider/AppRuntime 或真实 IPC runtime

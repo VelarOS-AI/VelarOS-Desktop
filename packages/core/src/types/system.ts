@@ -41,7 +41,7 @@ export interface AppOpenFileHistoryWindowRequest {
   mode: 'local' | 'git'
 }
 
-export type ChatProviderId =
+export type BuiltInChatProviderId =
   | 'velar'
   | 'openrouter'
   | 'openai'
@@ -59,8 +59,12 @@ export type ChatProviderId =
   | 'ollama'
   | 'lmstudio'
   | 'freellmapi'
-  | 'airjelly'
   | 'custom'
+declare const InjectedChatProviderIdBrand: unique symbol
+export type InjectedChatProviderId = string & {
+  readonly [InjectedChatProviderIdBrand]: true
+}
+export type ChatProviderId = BuiltInChatProviderId | InjectedChatProviderId
 export type EmbeddingProviderTarget = 'auto' | 'chat-config' | ChatProviderId
 export type AuxiliaryModelProviderTarget = 'chat-config' | ChatProviderId
 export type AuxiliaryModelTaskId =
@@ -114,7 +118,25 @@ export interface AgentProviderRuntimeConfig {
   apiKey: string
   baseURL: string
   defaultModel: string
+  providerScript?: LooseOptional<ProviderScriptManifest>
   adapter?: LooseOptional<AgentProviderAdapterConfig>
+}
+
+/** 由本地 provider script 注入，并随运行配置只读下发给 renderer 的展示/能力描述。 */
+export interface ProviderScriptManifest {
+  id: ChatProviderId
+  label: string
+  description: string
+  defaultBaseURL: string
+  defaultApiKey: string
+  apiKeyOptional: boolean
+  baseURLConfigurable: boolean
+  enabledByDefault: boolean
+  defaultModel: string
+  models: ProviderModelCatalogEntry[]
+  embeddingModel?: LooseOptional<string>
+  embeddingModelLocked?: LooseOptional<boolean>
+  inlineCompletionModel?: LooseOptional<string>
 }
 
 export interface AgentProviderAdapterConfig {

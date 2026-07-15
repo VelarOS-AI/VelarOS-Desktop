@@ -1,0 +1,189 @@
+import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
+import { EventEmitter } from 'node:events'
+import { describe, test } from 'node:test'
+
+import type { AppUpdater, UpdateCheckResult, UpdateInfo } from 'electron-updater'
+
+import { DesktopUpdateService } from '../../../../../src/main/updates/DesktopUpdateService'
+import type {
+  CurrentSoftwareReleaseArtifact,
+  ResolvedSoftwareReleaseCatalog,
+  SoftwareReleaseSource,
+} from '../../../../../src/main/updates/ReleaseSource'
+
+class FakeUpdater extends EventEmitter {
+  public autoDownload = true
+  public autoInstallOnAppQuit = false
+  public autoRunAppAfterInstall = false
+  public disableDifferentialDownload = false
+  public logger: unknown = null
+  public feedUrl = ''
+  public metadata = ''
+  public restartArguments: readonly boolean[] | null = null
+
+  public setFeedURL(options: { url: string }): void {
+    this.feedUrl = options.url
+  }
+
+  public async checkForUpdates(): Promise<UpdateCheckResult> {
+    const response = await fetch(`${this.feedUrl}latest-mac.yml`)
+    assert.equal(response.status, 200)
+    this.metadata = await response.text()
+    const updateInfo = this.updateInfo()
+    this.emit('update-available', updateInfo)
+    return {
+      isUpdateAvailable: true,
+      updateInfo,
+      versionInfo: updateInfo,
+      downloadPromise: null,
+    }
+  }
+
+  public async downloadUpdate(): Promise<string[]> {
+    const response = await fetch(`${this.feedUrl}VelarOS-0.2.0-arm64-mac.zip`)
+    assert.equal(response.status, 200)
+    const body = Buffer.from(await response.arrayBuffer())
+    this.emit('download-progress', {
+      percent: 100,
+      transferred: body.byteLength,
+      total: body.byteLength,
+      bytesPerSecond: body.byteLength,
+      delta: body.byteLength,
+    })
+    this.emit('update-downloaded', { ...this.updateInfo(), downloadedFile: '/tmp/update.zip' })
+    return ['/tmp/update.zip']
+  }
+
+  public quitAndInstall(isSilent: boolean, isForceRunAfter: boolean): void {
+    this.restartArguments = [isSilent, isForceRunAfter]
+  }
+
+  private updateInfo(): UpdateInfo {
+    return {
+      version: '0.2.0',
+      files: [
+        {
+          url: 'VelarOS-0.2.0-arm64-mac.zip',
+          sha512: 'test',
+          size: 7,
+        },
+      ],
+      path: 'VelarOS-0.2.0-arm64-mac.zip',
+      sha512: 'test',
+      releaseDate: '2026-07-15T00:00:00.000Z',
+    }
+  }
+}
+
+function artifact(
+  input: Pick<CurrentSoftwareReleaseArtifact, 'artifactRole' | 'fileName' | 'format'>,
+  body: Uint8Array
+): CurrentSoftwareReleaseArtifact {
+  return {
+    id: input.fileName,
+    artifactRole: input.artifactRole,
+    format: input.format,
+    version: '0.2.0',
+    channel: 'stable',
+    platform: 'darwin',
+    arch: 'arm64',
+    fileName: input.fileName,
+    sha256: createHash('sha256').update(body).digest('hex'),
+    sizeBytes: body.byteLength,
+    signatureStatus: input.format === 'zip' ? 'notarized' : 'verified',
+    attestationVerified: true,
+    isCurrent: true,
+    downloadPath: `/v1/releases/download/${encodeURIComponent(input.fileName)}`,
+  }
+}
+
+function createReleaseSource(options: { unsignedMetadata?: boolean } = {}): {
+  readonly source: SoftwareReleaseSource
+  readonly catalog: ResolvedSoftwareReleaseCatalog
+} {
+  const metadata = Buffer.from(
+    [
+      'version: 0.2.0',
+      'files:',
+      '  - url: VelarOS-0.2.0-arm64-mac.zip',
+      '    sha512: test',
+      '    size: 7',
+      'path: VelarOS-0.2.0-arm64-mac.zip',
+      'sha512: test',
+      '',
+    ].join('\n')
+  )
+  const updatePackage = Buffer.from('package')
+  const metadataArtifact = artifact(
+    { artifactRole: 'update-metadata', fileName: 'latest-mac.yml', format: 'yml' },
+    metadata
+  )
+  const packageArtifact = artifact(
+    {
+      artifactRole: 'update-package',
+      fileName: 'VelarOS-0.2.0-arm64-mac.zip',
+      format: 'zip',
+    },
+    updatePackage
+  )
+  const artifacts = [
+    options.unsignedMetadata
+      ? { ...metadataArtifact, signatureStatus: 'unsigned' as const }
+      : metadataArtifact,
+    packageArtifact,
+  ]
+  const catalog = {
+    baseUrl: 'https://updates.example.com/api',
+    catalog: { channel: 'stable', artifacts },
+  } satisfies ResolvedSoftwareReleaseCatalog
+  const bodies = new Map([
+    [metadataArtifact.downloadPath, metadata],
+    [packageArtifact.downloadPath, updatePackage],
+  ])
+  const source: SoftwareReleaseSource = {
+    getCurrentSoftwareReleases: async () => catalog,
+    fetchSoftwareReleaseArtifact: async ({ downloadPath }) => {
+      const body = bodies.get(downloadPath)
+      assert.ok(body)
+      return new Response(body)
+    },
+  }
+  return { source, catalog }
+}
+
+void describe('DesktopUpdateService', () => {
+  void test('checks, downloads in the background, and enables immediate restart', async () => {
+    const { source } = createReleaseSource()
+    const updater = new FakeUpdater()
+    const service = new DesktopUpdateService(source, updater as unknown as AppUpdater, {
+      currentVersion: '0.1.0',
+      isPackaged: true,
+      platform: 'darwin',
+      arch: 'arm64',
+    })
+
+    assert.equal((await service.checkForUpdates()).phase, 'available')
+    assert.match(updater.metadata, /version: 0\.2\.0/u)
+    assert.equal((await service.downloadUpdate()).phase, 'downloaded')
+    service.restartToUpdate()
+    assert.deepEqual(updater.restartArguments, [true, true])
+    await service.dispose()
+  })
+
+  void test('rejects an unsigned stable metadata artifact before updater access', async () => {
+    const { source } = createReleaseSource({ unsignedMetadata: true })
+    const updater = new FakeUpdater()
+    const service = new DesktopUpdateService(source, updater as unknown as AppUpdater, {
+      currentVersion: '0.1.0',
+      isPackaged: true,
+      platform: 'darwin',
+      arch: 'arm64',
+    })
+
+    await assert.rejects(service.checkForUpdates(), /完整性校验/u)
+    assert.equal(service.getState().phase, 'error')
+    assert.equal(updater.feedUrl, '')
+    await service.dispose()
+  })
+})

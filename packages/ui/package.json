@@ -47,6 +47,7 @@
     "typescript": "^5.7.0"
   },
   "scripts": {
+    "dev": "cd ../.. && node scripts/package-scripts/run.mjs component-library:verify && bun scripts/dev/devComponentLibraryBrowser.mjs",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "clean": "rm -rf dist",
     "build": "bun run clean && tsc -p tsconfig.build.json && mkdir -p dist/styles/tokens dist/styles/components dist/styles/components/primitives && cp -R src/styles/tokens/*.css dist/styles/tokens/ && cp -R src/styles/components/*.css dist/styles/components/ && cp -R src/styles/components/primitives/*.css dist/styles/components/primitives/ && node ../../scripts/build/copy-velaros-globals-to-dist.mjs",

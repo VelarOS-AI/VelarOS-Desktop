@@ -175,10 +175,8 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
     (folderId: string, anchor: HTMLElement): void => {
       cancelAddMenuClose()
       const anchorRect = anchor.getBoundingClientRect()
-      const sidebarRect = anchor.closest('aside')?.getBoundingClientRect() ?? anchorRect
       const position = resolveSidebarFolderAddMenuPosition({
         anchorRect,
-        sidebarRect,
         viewport: { width: window.innerWidth, height: window.innerHeight },
       })
       setAddMenu({ folderId, ...position })
@@ -836,7 +834,6 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
                     session: member,
                     activeSessionId,
                     activeMemberSessionId,
-                    isDeleteDisabled,
                     deletingSessionId,
                     hasRunningBackgroundTasks: runningSessionIds.has(member.memberSessionId),
                     onRefreshRunningBackgroundTasks: () => {
@@ -957,7 +954,7 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
               onClick={() => {
                 const folderId = pendingArchiveFolder?.folderId
                 setPendingArchiveFolder(null)
-                if (folderId) void actions.onArchiveSession(folderId)
+                if (folderId) void actions.onArchiveFolder(folderId)
               }}
             >
               {t('sidebar.archiveConfirmAction')}

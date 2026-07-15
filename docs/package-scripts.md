@@ -24,16 +24,15 @@ bun run scripts:run check:architecture:fix
 
 ## 日常优先入口
 
-| 需求             | 命令                              | 说明                                                                                 |
-| ---------------- | --------------------------------- | ------------------------------------------------------------------------------------ |
-| 启动桌面开发环境 | `bun run dev`                     | 日常开发入口。                                                                       |
-| 完整仓库门禁     | `bun run check`                   | 发布前或高风险跨层改动再跑。                                                         |
-| 1.0 发布门禁     | `bun run scripts:run release:1.0` | 组件 API、工具 schema、全仓类型、workspace preflight、当前差异架构和 diff 空白检查。 |
-| 构建桌面应用     | `bun run build`                   | 会先跑完整 `check`，用于全仓清理与完整构建。                                         |
-| 本机打 macOS 包  | `bun run release:mac`             | 只在本机生成签名、公证后的 macOS 安装产物和分发 bundle。                             |
-| 发布三平台候选   | `bun run release:one-click`       | 本机 staged 上传 macOS，再由 GitHub 构建 Windows/Linux 并补齐私有候选。              |
-| 使用统一 CLI     | `velaros help`                    | `@velaros/cli` 提供的正式命令行门面。                                                |
-| 查看脚本说明     | `bun run scripts:help`            | 默认只看常用命令；加 `-- --full` 查看完整命令表。                                    |
+| 需求             | 命令                              | 说明                                                                                      |
+| ---------------- | --------------------------------- | ----------------------------------------------------------------------------------------- |
+| 启动桌面开发环境 | `bun run dev`                     | 日常开发入口。                                                                            |
+| 完整仓库门禁     | `bun run check`                   | 发布前或高风险跨层改动再跑。                                                              |
+| 1.0 发布门禁     | `bun run scripts:run release:1.0` | 组件 API、工具 schema、全仓类型、workspace preflight、当前差异架构和 diff 空白检查。      |
+| 构建桌面应用     | `bun run build`                   | 会先跑完整 `check`，用于全仓清理与完整构建。                                              |
+| 一键发布三平台   | `bun run release`                 | 本机签名、公证并分通道上传 macOS，GitHub 独立构建 Windows/Linux；Desktop 与插件互不影响。 |
+| 使用统一 CLI     | `velaros help`                    | `@velaros/cli` 提供的正式命令行门面。                                                     |
+| 查看脚本说明     | `bun run scripts:help`            | 默认只看常用命令；加 `-- --full` 查看完整命令表。                                         |
 
 ## 完整命令表
 
@@ -59,7 +58,9 @@ Agent 和包级工具优先走正式 CLI 门面。旧的 Agent / dev-workbench �
 
 ## Packages 通用脚本
 
-绝大多数 `packages/*/package.json` 里的脚本是固定生命周期，不是日常开发入口：
+绝大多数 `packages/*/package.json` 里的脚本是固定生命周期；`@velaros/ui` 额外提供组件库开发入口：
+
+- `bun run --cwd packages/ui dev`：启动独立网页版组件库；自动化验证可追加 `-- --no-open`。
 
 | 脚本         | 何时使用                       | 说明                                                       |
 | ------------ | ------------------------------ | ---------------------------------------------------------- |

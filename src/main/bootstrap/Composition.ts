@@ -3,10 +3,12 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 import { app, BrowserWindow, Notification, powerMonitor, shell } from 'electron'
+import { autoUpdater } from 'electron-updater'
 
 import { AgentPermissionPolicy, ChatMessageHelper } from '@velaros/agent-runtime'
 import { appResourceRuntime } from '@velaros/core'
 import { isAppResourcePluginId } from '@velaros/core/constants/appResourcePlugins'
+import { registerProviderScriptManifests } from '@velaros/core/constants/chat'
 import { resolveWorkspaceSpaceKind } from '@velaros/core/constants/typedFieldAsserts'
 import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import { AppError } from '@velaros/core/error'
@@ -14,7 +16,7 @@ import type { UserActionCardResult } from '@velaros/core/types'
 import { TimerScope } from '@velaros/core/utils/TimerScope'
 import { onTurnContextAppend } from '@velaros/core/utils/TurnContextLedger'
 import { IpcChannel } from '@velaros/ipc'
-import { velarCloudModelRuntime } from '@velaros/model-runtime'
+import { providerScriptRegistry, velarCloudModelRuntime } from '@velaros/model-runtime'
 
 import { CloudAccountService } from '../account/CloudAccountService'
 import { CloudEndpointResolver, type CloudMarket } from '../account/CloudEndpointResolver'
@@ -77,6 +79,7 @@ import { BuiltinProvider } from '../tools/BuiltinProvider'
 import { ToolService } from '../tools/Service'
 import { ToolBootstrap } from '../tools/ToolBootstrap'
 import { ToolRegistry } from '../tools/ToolRegistry'
+import { DesktopUpdateService } from '../updates/DesktopUpdateService'
 import { createWorkspaceRuntime } from '../workspace/Runtime'
 import { ProjectMemoryLifecycle } from '../workspace/workbench/ProjectMemoryLifecycle'
 import { WorkbenchService } from '../workspace/workbench/Service'
@@ -124,8 +127,11 @@ class MainComposition {
   public createServiceBundle(): ServiceBundle {
     const deploymentConfiguration = this.deploymentConfiguration
     // 配置和工具注册表是横向依赖，先创建，后面的运行时都会用到。
+    registerProviderScriptManifests(providerScriptRegistry.listProviderManifests())
     const configStore = new ConfigStore()
-    const configService = new ConfigService(configStore)
+    const configService = new ConfigService(configStore, {
+      isProviderScriptAvailable: (provider) => providerScriptRegistry.supportsProvider(provider),
+    })
     const systemNotificationService = createSystemNotificationService(configService)
     // 注意力路由内置常开；回放记录落盘给 context:replay / context:benchmark 用。
     installContextAttentionReplayPersistence()
@@ -170,6 +176,10 @@ class MainComposition {
           (window) => !window.isDestroyed() && window.isFocused()
         ) && powerMonitor.getSystemIdleTime() < 5 * 60
     )
+    const desktopUpdateService = new DesktopUpdateService(cloudAccountService, autoUpdater, {
+      currentVersion: app.getVersion(),
+      isPackaged: app.isPackaged,
+    })
     velarCloudModelRuntime.register({
       baseURL: cloudAccountService.getManagedModelBaseUrl(),
       fetch: (input, init) => cloudAccountService.fetchManagedModel(input, init),
@@ -375,6 +385,7 @@ class MainComposition {
     // Service 层只拿自己需要的领域对象；IPC 适配器会在 MainServices 中注册。
     return {
       cloudAccountService,
+      desktopUpdateService,
       configService,
       // TODO[主链路-05]: ChatService 是 chat:send 进入业务层后的门面；它会把请求交给 ChatExecutionCoordinator 进入统一执行路径。
       chatService,

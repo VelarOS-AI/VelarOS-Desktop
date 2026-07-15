@@ -27,25 +27,24 @@
 日常发布只需在干净、已推送的分支执行：
 
 ```bash
-bun run release:one-click --channel canary
+bun run release --channel canary
 ```
 
 只有在修复已经上线的同版本 Desktop 坏包时，才允许显式替换：
 
 ```bash
-APPLE_KEYCHAIN_PROFILE=velaros-notary \
-  bun run release:one-click --channel canary --replace-existing
+bun run release --channel canary --replace-existing
 ```
 
 该参数只替换 Desktop 三个平台资产，不允许覆盖插件。上传器会先移除旧完成清单，逐个
 删除并重传内容变化的 GitHub asset，最后生成带 `replaceExisting: true` 的 Cloud 清单；
 Cloud 原位更新同版本记录并保留当前版本状态。未传该参数时仍严格执行不可变规则。
 
-这个命令先检查版本、clean tree、upstream、Apple Silicon 宿主、`gh auth`、Actions variable、远端发布 secret 和目标仓库私有性。然后它在本机原生构建 macOS 软件及缺失的 macOS 资源插件，直接把二进制和 `staged-*.json` 上传到目标私有 Release，最后 dispatch 只包含 Windows/Linux 的远端工作流。远端校验 staged 清单的 SHA-256、大小和 source commit，补齐另外两个平台后才上传最终 `candidate-*.json` 完成标记。
+这个命令先检查版本、clean tree、upstream、Apple Silicon 宿主、`gh auth`、Apple 公证 profile、Actions variable、远端发布 secret 和目标仓库私有性。然后它把 macOS Desktop 与变化插件分别 staged，再按需触发两条互不混跑的工作流：`Release Desktop` 只处理 Windows/Linux 主程序，`Release Plugins` 只处理逐个版本检查后仍需构建的插件 ID。各平台直接上传自己的 staged 资产；汇总 job 校验三个 staged 清单的 SHA-256、大小和 source commit 后才写最终 `candidate-*.json` 并部署 Cloud catalog。
 
 它不会自动改版本、提交或 push。可以用 `--check-only` 只预检；`--dry-run` 会在本机验证 macOS、在 Actions 验证 Windows/Linux，但不会访问或修改目标 Release 仓库。中途中断后重跑会复用同一 commit 已上传的 macOS staged 资产，不会重复等待 Apple 公证。
 
-在 GitHub Actions 中运行 **Build Release Candidates**：
+通常只运行本机 `bun run release`。需要单独恢复某条通道时，GitHub Actions 提供 **Release Desktop** 与 **Release Plugins** 两个手动工作流：
 
 - `channel` 选择候选将来的目标通道：`stable`、`beta` 或 `canary`。
 - `dry_run=true` 只负责远端 Windows/Linux 构建验证；完整的一键 dry-run 仍应从本机执行上面的命令，以同时验证本机 macOS。
@@ -55,14 +54,14 @@ Cloud 原位更新同版本记录并保留当前版本状态。未传该参数�
 
 工作流只支持手动 `workflow_dispatch`，推送分支或 tag 都不会自动发布。
 
-本机和远端都会先查询私有 GitHub Release。某个版本只要已经存在最后上传的 `candidate-*.json` 完成标记，就不会再次构建或上传；只有版本缺失、或上一次中断而没有完成标记时才会继续。`staged-*.json` 只证明 macOS 资产已按某个 source commit 就绪，不代表三平台完整。Desktop 和插件矩阵互不依赖，插件版本变化不会触发 Desktop 重打。
+本机和远端都会先查询私有 GitHub Release。Desktop 同版本已有完成标记时整条 Desktop 工作流跳过。插件则逐个按 `plugin id + version` 判断：相同的单个插件跳过，变化项继续，全部一致时整条 Plugins 工作流跳过。`staged-*.json` 只证明单个平台资产已按某个 source commit 就绪，不代表三平台完整；任一平台失败不会取消其他平台已经完成的 staged 上传，重跑可幂等复用。
 
 Actions 中间构建产物只保留 1 天；最终二进制以私有 GitHub Release 为准。Cloud 导入清单和构建计划保留 7 天。
 
 本地已有完整三平台产物时可以预检：
 
 ```bash
-bun run release:candidates --dry-run \
+bun run scripts:run release:candidates --dry-run \
   --installers-dir release-candidates/installers \
   --plugins-dir release-candidates/plugins \
   --channel stable

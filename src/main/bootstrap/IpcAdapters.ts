@@ -13,6 +13,7 @@ import { SchedulerIpc } from '../scheduler/Ipc'
 import { ScheduleRuleGenerator } from '../scheduler/ScheduleRuleGenerator'
 import { SystemIpc } from '../system/Ipc'
 import { ToolIpc } from '../tools/Ipc'
+import { DesktopUpdateIpc } from '../updates/Ipc'
 import { WorkbenchIpc } from '../workspace/Ipc'
 
 import type { ServiceBundle } from './RuntimeTypes'
@@ -31,6 +32,10 @@ interface IpcDefinition {
  * 仍留在各 adapter 内部，避免把窗口/session/流式事件细节塞进一个全局大表。
  */
 const IpcDefinitions = [
+  {
+    id: 'desktop-update',
+    create: (services): IpcAdapter => new DesktopUpdateIpc(services.desktopUpdateService),
+  },
   {
     id: 'account',
     create: (services): IpcAdapter => new CloudAccountIpc(services.cloudAccountService),

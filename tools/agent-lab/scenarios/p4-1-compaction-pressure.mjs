@@ -1,4 +1,4 @@
-// Phase4 P4-1：长上下文压力下的治理与连续性。真机实测（2026-07-11）：airjelly/auto 解析到
+// Phase4 P4-1：长上下文压力下的治理与连续性。真机实测（2026-07-11）：注入式自动路由解析到
 // 1M token 窗口，80% 压缩水位≈78 万 tokens——大体量 user 正文（每轮 45K 字符）推 3 轮才 3.3%，
 // **view/loop 压缩在这种配置下水位不可达**；真正治理请求的是注意力路由器（ContextAttentionRouter）：
 // 陈旧大轮次被 summarize（45K 字符→~1.4K），末轮请求 108K→32K tokens，且验证码保留在摘要里。
@@ -55,7 +55,11 @@ export default {
         `routedActions=${routedActions.length} inputTokens=${inputTrail.join('→')} percent=${estimate.percent}`
       ),
       check('压后连续性:验证码答对', text.includes(Needle), text.slice(-160)),
-      check('会话未 brick(末轮有实质回答)', text.trim().length > 0, `window=${estimate.contextWindow}`),
+      check(
+        '会话未 brick(末轮有实质回答)',
+        text.trim().length > 0,
+        `window=${estimate.contextWindow}`
+      ),
     ]
   },
 }

@@ -171,7 +171,7 @@ function StandaloneWorkbenchApp({
 function MainApp(): ReactElement {
   const location = useLocation()
   const navigate = useNavigate()
-  const { sidebarCollapsed, setSidebarCollapsed, toggleSidebar } = useLayout()
+  const { sidebarCollapsed, toggleSidebar } = useLayout()
   const [chatDebugPanelOpen, setChatDebugPanelOpenState] = useState(false)
   const { debugFeaturesEnabled } = useRendererPreferences()
   const featureAccess = useCloudFeatureAccess()
@@ -179,7 +179,6 @@ function MainApp(): ReactElement {
   const [browserStartPageActive, setBrowserStartPageActive] = useState(false)
   // App 外壳只订阅低频切片：流式 delta 不触发根组件重渲染（值比较 selector）。
   const { session: chatShellSession, actions: chatShellActions } = useChatAppShell()
-  const browserLayoutWasActiveRef = useRef(false)
   const page = getPageIdFromPath(location.pathname)
   const pageDefinition = getPageDefinition(page)
   const isChatPage = page === 'chat'
@@ -259,21 +258,12 @@ function MainApp(): ReactElement {
   const closeBrowserStartPage = useCallback((): void => {
     setBrowserStartPageActive(false)
     setBrowserLayoutActive(false)
-    browserLayoutWasActiveRef.current = false
-    setSidebarCollapsed(false)
-  }, [setSidebarCollapsed])
+  }, [])
 
-  const handleBrowserLayoutActiveChange = useCallback(
-    (active: boolean): void => {
-      setBrowserLayoutActive(active)
-      // 首次进入浏览器布局时自动收起侧栏，释放横向空间；仅在该过渡沿线上触发一次。
-      if (active && !browserLayoutWasActiveRef.current && !sidebarCollapsed) {
-        setSidebarCollapsed(true)
-      }
-      browserLayoutWasActiveRef.current = active
-    },
-    [setSidebarCollapsed, sidebarCollapsed]
-  )
+  const handleBrowserLayoutActiveChange = useCallback((active: boolean): void => {
+    // 侧边栏展开状态属于用户偏好；浏览器布局装载/卸载不能替用户改写它。
+    setBrowserLayoutActive(active)
+  }, [])
 
   useEffect(() => {
     if (previousPageTransitionSignalRef.current === pageTransitionSignal) return

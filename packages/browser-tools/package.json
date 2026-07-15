@@ -26,7 +26,7 @@
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "clean": "rm -rf dist",
     "build": "bun run clean && tsc -p tsconfig.build.json && node ../../scripts/build/fix-esm-extensions.mjs dist && chmod +x dist/cli.js && node ../../scripts/build/copy-velaros-globals-to-dist.mjs",
-    "test": "bun run build && node --test test/*.mjs",
+    "test": "bun run build && node --test ../../tests/maintained/packages/browser-tools/*.mjs",
     "prepack": "bun run --cwd ../core build && bun run --cwd ../browser-runtime build && bun run build"
   },
   "dependencies": {

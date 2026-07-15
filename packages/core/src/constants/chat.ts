@@ -1,15 +1,22 @@
 import '../extensions'
 
-import type { AgentProviderRuntimeConfig, ChatConfig, ChatProviderId } from '@velaros/core/types'
+import type {
+  AgentProviderRuntimeConfig,
+  ChatConfig,
+  ChatProviderId,
+  ProviderScriptManifest,
+} from '@velaros/core/types'
 
 import {
   DefaultProviderModels,
   getResolvedProviderModel,
   getSharedProviderSuggestedModels,
+  replaceProviderScriptCatalogs,
 } from './modelCatalog'
 import {
   type ModelProviderOperationalManifest,
   ModelProviderOperationalManifests,
+  replaceProviderScriptOperationalManifests,
 } from './modelProviderManifest'
 
 export type { ProviderModelResolution } from './modelCatalog'
@@ -20,7 +27,6 @@ export {
   resolveProviderModelSelection,
 } from './modelCatalog'
 export {
-  AirJellyGatewayBaseURL,
   DirectOpenAICompatibleProviderIds,
   getModelProviderIdsByAdapterKind,
   getModelProviderOperationalManifest,
@@ -37,16 +43,18 @@ export interface ChatProviderPreset extends ModelProviderOperationalManifest {
   defaultModel: string
 }
 
-export const ModelProviderManifests: ChatProviderPreset[] = ModelProviderOperationalManifests.map(
-  (manifest) => ({
+function createModelProviderManifests(): ChatProviderPreset[] {
+  return ModelProviderOperationalManifests.map((manifest) => ({
     ...manifest,
     modelSuggestions: getSharedProviderSuggestedModels(manifest.id),
     defaultModel: getResolvedProviderModel(
       manifest.id,
       DefaultProviderModels[manifest.id] ?? getSharedProviderSuggestedModels(manifest.id).first
     ),
-  })
-)
+  }))
+}
+
+export const ModelProviderManifests: ChatProviderPreset[] = createModelProviderManifests()
 
 export const ChatProviderPresets: ChatProviderPreset[] = ModelProviderManifests
 
@@ -54,8 +62,29 @@ const ModelProviderManifestMap = new Map(
   ModelProviderManifests.map((manifest) => [manifest.id, manifest])
 )
 
+/** 注册当前进程已加载的 provider scripts；未注入的 provider 不进入任何产品配置。 */
+export function registerProviderScriptManifests(
+  manifests: readonly ProviderScriptManifest[]
+): void {
+  replaceProviderScriptCatalogs(manifests)
+  replaceProviderScriptOperationalManifests(manifests)
+  const next = createModelProviderManifests()
+  ModelProviderManifests.splice(0, ModelProviderManifests.length, ...next)
+  ModelProviderManifestMap.clear()
+  ModelProviderManifests.forEach((manifest) => {
+    ModelProviderManifestMap.set(manifest.id, manifest)
+  })
+}
+
 export function getModelProviderManifest(providerId: ChatProviderId): ChatProviderPreset {
   return ModelProviderManifestMap.get(providerId) ?? ModelProviderManifests[0]
+}
+
+export function getProviderModelLabel(providerId: ChatProviderId, model: string): string {
+  return (
+    getModelProviderManifest(providerId).providerScript?.models.find((entry) => entry.id === model)
+      ?.label ?? model
+  )
 }
 
 export function getChatProviderApiKeyEnv(providerId: ChatProviderId): string {
@@ -74,7 +103,7 @@ export function resolveChatBaseURL(config: Pick<ChatConfig, 'provider' | 'baseUR
   return normalizeChatBaseURLValue(raw)
 }
 
-const DefaultChatProviderId: ChatProviderId = 'airjelly'
+const DefaultChatProviderId: ChatProviderId = 'velar'
 
 export const DefaultChatConfig: ChatConfig = {
   provider: DefaultChatProviderId,
@@ -91,6 +120,7 @@ export function createDefaultProviderRuntimeConfigs(): AgentProviderRuntimeConfi
     apiKey: preset.defaultApiKey ?? '',
     baseURL: preset.defaultBaseURL,
     defaultModel: preset.defaultModel,
+    providerScript: preset.providerScript,
   }))
 }
 
@@ -105,6 +135,7 @@ export function getDefaultProviderRuntimeConfig(
       apiKey: preset.defaultApiKey ?? '',
       baseURL: preset.defaultBaseURL,
       defaultModel: preset.defaultModel,
+      providerScript: preset.providerScript,
     }
   )
 }

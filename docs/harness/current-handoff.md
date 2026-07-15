@@ -5,7 +5,7 @@
 main 已从旧的 `services/domain/infrastructure` 大目录和多层桥接文件，收敛为按能力聚合的 `src/main/*` 加可独立安装的 `packages/*`：
 
 - Agent loop / history / prompt / tool executor / team helpers：`packages/agent-runtime`
-- Model provider / resolver / AirJelly gateway：`packages/model-runtime`
+- Model provider / resolver / provider-script runtime：`packages/model-runtime`
 - Memory / Knowledge domain、storage、tools：`packages/memory`
 - Browser runtime：`packages/browser-runtime`
 - Browser / Workspace / System / Office 工具：`packages/*-tools`
@@ -58,4 +58,3 @@ main 已从旧的 `services/domain/infrastructure` 大目录和多层桥接文�
 ## 已知测试风险
 
 完整测试里历史遗留的 `src/test/main/agent/utils/AgentContextHelper.test.ts` 有旧期望失败记录；不要把它当成本轮拆包新增问题，修它需要单独处理 workspace root admission / cwd mutation mock 语义。
-

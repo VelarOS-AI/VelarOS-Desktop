@@ -1,9 +1,11 @@
-import { type ReactElement, useState } from 'react'
+import { type CSSProperties, type ReactElement, useState } from 'react'
 import {
   ArchiveIcon,
+  ArrowClockwiseIcon,
   ChartDonutIcon,
   ChartLineUpIcon,
   ChatCircleTextIcon,
+  DownloadSimpleIcon,
   SealCheckIcon,
   ShieldCheckIcon,
   SignInIcon,
@@ -16,6 +18,7 @@ import { AnchoredPopover } from '@velaros/ui/primitives/overlays/AnchoredPopover
 
 import { RedeemCodeDialog } from '@components/account/RedeemCodeDialog'
 import type { PageId } from '@/config/pages.config'
+import { useDesktopUpdate } from '@/hooks/app/useDesktopUpdate'
 import { useI18n } from '@/i18n'
 import { useCloudAccount } from '@/runtime/account/CloudAccountContext'
 
@@ -37,6 +40,7 @@ export function SidebarAccountMenu({
 }: SidebarAccountMenuProps): ReactElement {
   const { t } = useI18n()
   const { state, signOut } = useCloudAccount()
+  const desktopUpdate = useDesktopUpdate()
   const [open, setOpen] = useState(false)
   const [feedbackOpen, setFeedbackOpen] = useState(false)
   const [redeemCodeOpen, setRedeemCodeOpen] = useState(false)
@@ -44,6 +48,17 @@ export function SidebarAccountMenu({
   const [openSupportAfterSignIn, setOpenSupportAfterSignIn] = useState(false)
   const snapshot = state.status === 'ready' ? state.snapshot : null
   const displayName = snapshot?.account.displayName ?? t('account.signedOutLabel')
+  const updatePercent = Math.round(desktopUpdate.state.percent ?? 0)
+  const updateVisible =
+    desktopUpdate.state.phase === 'available' ||
+    desktopUpdate.state.phase === 'downloading' ||
+    (desktopUpdate.state.phase === 'error' && !!desktopUpdate.state.targetVersion)
+  const updateLabel =
+    desktopUpdate.state.phase === 'downloading'
+      ? t('sidebar.updateDownloadingLabel', { percent: updatePercent })
+      : desktopUpdate.state.phase === 'error'
+        ? t('sidebar.updateRetryLabel', { version: desktopUpdate.state.targetVersion ?? '' })
+        : t('sidebar.updateAvailableLabel', { version: desktopUpdate.state.targetVersion ?? '' })
 
   const navigate = (page: PageId): void => {
     setOpen(false)
@@ -187,6 +202,30 @@ export function SidebarAccountMenu({
           )}
         </nav>
       </AnchoredPopover>
+      {updateVisible && (
+        <button
+          type="button"
+          className={styles.updateButton}
+          data-phase={desktopUpdate.state.phase}
+          aria-label={updateLabel}
+          title={updateLabel}
+          disabled={desktopUpdate.state.phase === 'downloading'}
+          style={
+            {
+              '--desktop-update-progress': `${updatePercent * 3.6}deg`,
+            } as CSSProperties
+          }
+          onClick={desktopUpdate.download}
+        >
+          {desktopUpdate.state.phase === 'downloading' ? (
+            <span className={styles.updateProgress}>{updatePercent}</span>
+          ) : desktopUpdate.state.phase === 'error' ? (
+            <ArrowClockwiseIcon size={16} weight="bold" />
+          ) : (
+            <DownloadSimpleIcon size={17} weight="bold" />
+          )}
+        </button>
+      )}
       <FeedbackDialog open={feedbackOpen} onOpenChange={setFeedbackOpen} />
       <RedeemCodeDialog open={redeemCodeOpen} onOpenChange={setRedeemCodeOpen} />
       <CloudSignInDialog

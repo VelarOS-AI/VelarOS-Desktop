@@ -497,7 +497,7 @@ button.sessionFolderMain {
 }
 
 /* 经 portal 渲染到 body，position:fixed 逃逸侧边栏 overflow/backdrop-filter 裁剪；
-   坐标由 JS 放到整个侧边栏边界之外，不能覆盖下方会话的操作按钮。 */
+   坐标由 JS 锚定在文件夹 + 按钮正下方，并在视口边缘做翻转/夹取。 */
 .folderAddPopover {
   @apply fixed z-[60] flex flex-col items-center gap-1 p-1;
   border-radius: var(--ui-radius-panel);

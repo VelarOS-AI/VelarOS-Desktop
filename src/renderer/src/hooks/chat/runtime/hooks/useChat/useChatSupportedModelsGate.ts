@@ -43,8 +43,7 @@ export function useChatSupportedModelsGateEffect(params: {
         if (
           session.selectedModel.isBlank ||
           provider !== chatProvider ||
-          supportedModels.has(session.selectedModel) ||
-          provider === 'airjelly'
+          supportedModels.has(session.selectedModel)
         ) return session
 
         didChange = true

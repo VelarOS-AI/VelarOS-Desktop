@@ -53,10 +53,7 @@ function sendSyncIpc<C extends IpcRequestChannel>(
   return window.electron.ipcRenderer.sendSync(channel, ...args) as IpcResponse<C>
 }
 
-function sendIpc<C extends IpcRequestChannel>(
-  channel: C,
-  ...args: IpcRequestArgs<C>
-): void {
+function sendIpc<C extends IpcRequestChannel>(channel: C, ...args: IpcRequestArgs<C>): void {
   window.electron.ipcRenderer.send(channel, ...args)
 }
 
@@ -70,6 +67,10 @@ function onIpc<C extends IpcEventChannel>(
 export const rendererIpc = {
   app: {
     getVersion: () => invokeIpc(IpcChannel.App_GetVersion),
+    getUpdateState: () => invokeIpc(IpcChannel.App_GetUpdateState),
+    downloadUpdate: () => invokeIpc(IpcChannel.App_DownloadUpdate),
+    restartToUpdate: () => invokeIpc(IpcChannel.App_RestartToUpdate),
+    onUpdateStateChanged: (listener) => onIpc(IpcChannel.App_UpdateStateChanged, listener),
     openChatWindow: () => invokeIpc(IpcChannel.App_OpenChatWindow),
     openSettingsWindow: (request?) => invokeIpc(IpcChannel.App_OpenSettingsWindow, request),
     openWorkbenchWindow: (request?) => invokeIpc(IpcChannel.App_OpenWorkbenchWindow, request),

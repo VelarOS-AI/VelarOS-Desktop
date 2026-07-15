@@ -1,7 +1,6 @@
 import { type RefObject, useEffect, useRef, useState } from 'react'
 
 import { useRendererPreferences } from '@hooks/app/provider/AppConfigProvider'
-import { useInstalledAppResourcePluginIds } from '@hooks/app/useAppResourcePluginAvailability'
 import { requestScrollIntoView } from '@utils/dom/scroll.utils'
 import {
   DefaultSettingsTab,
@@ -26,7 +25,6 @@ interface SettingsPageModel {
   activeTab: SettingsTab
   debugFeaturesEnabled: boolean
   featureAccess: CloudFeatureAccessSnapshot
-  hasInstalledAppResourcePlugins: boolean
   providerCardRef: ProviderCardRef
   setActiveTab(tab: SettingsTab): void
 }
@@ -38,38 +36,21 @@ export function useSettingsPageModel({
 }: UseSettingsPageModelInput): SettingsPageModel {
   const { debugFeaturesEnabled } = useRendererPreferences()
   const featureAccess = useCloudFeatureAccess()
-  const hasInstalledAppResourcePlugins = useInstalledAppResourcePluginIds().size > 0
   const [activeTab, setActiveTab] = useState<SettingsTab>(DefaultSettingsTab)
   const providerCardRef = useRef<LooseOptional<HTMLDivElement>>(null)
 
   // 关闭调试能力时若仍停在 tools 分页，强制回到 system，避免出现空路由。
   useEffect(() => {
-    if (
-      !isSettingsTabVisible(
-        activeTab,
-        debugFeaturesEnabled,
-        featureAccess,
-        hasInstalledAppResourcePlugins
-      )
-    ) {
+    if (!isSettingsTabVisible(activeTab, debugFeaturesEnabled, featureAccess)) {
       setActiveTab(DefaultSettingsTab)
     }
-  }, [activeTab, debugFeaturesEnabled, featureAccess, hasInstalledAppResourcePlugins])
+  }, [activeTab, debugFeaturesEnabled, featureAccess])
 
   useEffect(() => {
     const nextTab =
       requestedTab ?? (requestedFocus ? getSettingsTabForFocusTarget(requestedFocus) : null)
 
-    if (
-      !nextTab ||
-      !isSettingsTabVisible(
-        nextTab,
-        debugFeaturesEnabled,
-        featureAccess,
-        hasInstalledAppResourcePlugins
-      )
-    )
-      return
+    if (!nextTab || !isSettingsTabVisible(nextTab, debugFeaturesEnabled, featureAccess)) return
 
     setActiveTab(nextTab)
 
@@ -77,20 +58,12 @@ export function useSettingsPageModel({
     if (requestedFocus) {
       requestScrollIntoView(() => getSettingsFocusElement(requestedFocus, { providerCardRef }))
     }
-  }, [
-    debugFeaturesEnabled,
-    featureAccess,
-    hasInstalledAppResourcePlugins,
-    requestedFocus,
-    requestedKey,
-    requestedTab,
-  ])
+  }, [debugFeaturesEnabled, featureAccess, requestedFocus, requestedKey, requestedTab])
 
   return {
     activeTab,
     debugFeaturesEnabled,
     featureAccess,
-    hasInstalledAppResourcePlugins,
     providerCardRef,
     setActiveTab,
   }

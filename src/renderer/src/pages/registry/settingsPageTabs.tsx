@@ -79,16 +79,12 @@ export interface SettingsFocusTargets {
 
 export function getVisibleSettingsTabDefinitions(
   debugFeaturesEnabled: boolean,
-  featureAccess: CloudFeatureAccessSnapshot,
-  hasInstalledAppResourcePlugins: boolean
+  featureAccess: CloudFeatureAccessSnapshot
 ): readonly SettingsTabDefinition[] {
   return SettingsTabDefinitions.filter((definition) => {
     const debugOnly = (definition as { debugOnly?: boolean }).debugOnly
     if (debugOnly && !debugFeaturesEnabled) return false
-    return (
-      definition.value !== 'plugins' ||
-      (featureAccess.pluginMarketplace && hasInstalledAppResourcePlugins)
-    )
+    return definition.value !== 'plugins' || featureAccess.pluginMarketplace
   })
 }
 
@@ -101,14 +97,11 @@ export function isSettingsTab(value: LooseOptional<string>): value is SettingsTa
 export function isSettingsTabVisible(
   value: SettingsTab,
   debugFeaturesEnabled: boolean,
-  featureAccess: CloudFeatureAccessSnapshot,
-  hasInstalledAppResourcePlugins: boolean
+  featureAccess: CloudFeatureAccessSnapshot
 ): boolean {
-  return getVisibleSettingsTabDefinitions(
-    debugFeaturesEnabled,
-    featureAccess,
-    hasInstalledAppResourcePlugins
-  ).some((definition) => definition.value === value)
+  return getVisibleSettingsTabDefinitions(debugFeaturesEnabled, featureAccess).some(
+    (definition) => definition.value === value
+  )
 }
 
 export function isSettingsFocusTarget(value: LooseOptional<string>): value is SettingsFocusTarget {

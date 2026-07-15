@@ -124,6 +124,7 @@ async function hasCurrentStage({ client, plan, sourceCommit, allowSourceReplacem
 }
 
 async function stageMacReleaseCandidates({
+  kind = 'all',
   channel,
   dryRun,
   sourceRepository,
@@ -135,6 +136,9 @@ async function stageMacReleaseCandidates({
 }) {
   assertMacPackagingHost()
   if (typeof runCommand !== 'function') throw new Error('缺少本机发布命令执行器')
+  if (!new Set(['all', 'software', 'plugins']).has(kind)) {
+    throw new Error(`macOS staged kind 无效：${kind}`)
+  }
 
   const probe = dryRun
     ? null
@@ -147,6 +151,7 @@ async function stageMacReleaseCandidates({
 
   const softwareDescriptor = softwarePlanDescriptor(buildPlan.software.version, channel)
   const softwareAlreadyStaged =
+    kind !== 'plugins' &&
     !dryRun &&
     buildPlan.software.needed &&
     (await hasCurrentStage({
@@ -155,10 +160,11 @@ async function stageMacReleaseCandidates({
       sourceCommit,
       allowSourceReplacement: replaceExisting,
     }))
-  const softwareNeedsLocalBuild = buildPlan.software.needed && !softwareAlreadyStaged
+  const softwareNeedsLocalBuild =
+    kind !== 'plugins' && buildPlan.software.needed && !softwareAlreadyStaged
 
   const pluginsNeedingLocalBuild = []
-  for (const plugin of buildPlan.plugins.filter(({ needed }) => needed)) {
+  for (const plugin of buildPlan.plugins.filter(({ needed }) => kind !== 'software' && needed)) {
     const descriptor = pluginPlanDescriptor(plugin, channel)
     const alreadyStaged =
       !dryRun && (await hasCurrentStage({ client, plan: descriptor, sourceCommit }))

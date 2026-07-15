@@ -1,6 +1,5 @@
-import type { ChatProviderId } from '@velaros/core/types'
+import type { ChatProviderId, ProviderScriptManifest } from '@velaros/core/types'
 
-export const AirJellyGatewayBaseURL = 'https://airjelly-server-production.up.railway.app'
 export const OpenAICompatibleGatewayDefaultBaseURL = 'http://localhost:3001/v1'
 
 export const OpenRouterCompatibleProviderIds = [
@@ -54,6 +53,7 @@ export interface ModelProviderOperationalManifest {
   debugOnly?: boolean
   baseURLConfigurable?: boolean
   managedByCloud?: boolean
+  providerScript?: ProviderScriptManifest
 }
 
 const BaseModelProviderOperationalManifests = [
@@ -64,7 +64,7 @@ const BaseModelProviderOperationalManifests = [
     description: '由 VelarOS Cloud 按工作类型自动选择和编排模型，无需配置密钥或模型。',
     defaultApiKey: 'velar-managed',
     apiKeyOptional: true,
-    enabledByDefault: false,
+    enabledByDefault: true,
     managedByCloud: true,
     adapterKind: 'openai-compatible',
     validationKind: 'velar-managed',
@@ -232,21 +232,11 @@ const BaseModelProviderOperationalManifests = [
     validationKind: 'custom-adapter-source',
     baseURLConfigurable: true,
   },
-  {
-    id: 'airjelly',
-    label: 'AirJelly',
-    defaultBaseURL: AirJellyGatewayBaseURL,
-    description: '通过 AirJelly 线上 Gateway 使用 AirJelly 授权和额度，模型由服务端自动选择。',
-    defaultApiKey: 'airjelly-dev',
-    apiKeyOptional: true,
-    enabledByDefault: true,
-    adapterKind: 'provider-script',
-    validationKind: 'provider-script',
-  },
 ] as const satisfies readonly ModelProviderOperationalManifest[]
 
-export const ModelProviderOperationalManifests: readonly ModelProviderOperationalManifest[] =
-  BaseModelProviderOperationalManifests
+export const ModelProviderOperationalManifests: ModelProviderOperationalManifest[] = [
+  ...BaseModelProviderOperationalManifests,
+]
 
 const ModelProviderOperationalManifestMap = new Map(
   ModelProviderOperationalManifests.map((manifest) => [manifest.id, manifest])
@@ -256,6 +246,39 @@ export function getModelProviderOperationalManifest(
   providerId: ChatProviderId
 ): ModelProviderOperationalManifest {
   return ModelProviderOperationalManifestMap.get(providerId) ?? ModelProviderOperationalManifests[0]
+}
+
+/** 用当前已加载脚本的 manifest 原子替换动态 provider；静态内置 provider 不允许被覆盖。 */
+export function replaceProviderScriptOperationalManifests(
+  manifests: readonly ProviderScriptManifest[]
+): void {
+  const builtInIds = new Set<string>(BaseModelProviderOperationalManifests.map(({ id }) => id))
+  const next = [
+    ...BaseModelProviderOperationalManifests,
+    ...manifests
+      .filter((manifest) => !builtInIds.has(manifest.id))
+      .map(
+        (manifest): ModelProviderOperationalManifest => ({
+          id: manifest.id,
+          label: manifest.label,
+          description: manifest.description,
+          defaultBaseURL: manifest.defaultBaseURL,
+          defaultApiKey: manifest.defaultApiKey,
+          apiKeyOptional: manifest.apiKeyOptional,
+          baseURLConfigurable: manifest.baseURLConfigurable,
+          enabledByDefault: manifest.enabledByDefault,
+          adapterKind: 'provider-script',
+          validationKind: 'provider-script',
+          providerScript: manifest,
+        })
+      ),
+  ]
+
+  ModelProviderOperationalManifests.splice(0, ModelProviderOperationalManifests.length, ...next)
+  ModelProviderOperationalManifestMap.clear()
+  ModelProviderOperationalManifests.forEach((manifest) => {
+    ModelProviderOperationalManifestMap.set(manifest.id, manifest)
+  })
 }
 
 export function getModelProviderIdsByAdapterKind(

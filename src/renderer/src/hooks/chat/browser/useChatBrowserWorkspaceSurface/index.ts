@@ -64,6 +64,11 @@ export function useChatBrowserWorkspaceSurface({
     onExit: leaveBrowserSite,
   })
   const openOrSelectBrowserSite = useMemoizedFn((url: string): void => {
+    if (browserContext) {
+      void stage.navigate('goto', url)
+      return
+    }
+
     void enterBrowserSite(url)
   })
   const openBrowserHome = useMemoizedFn(async (): Promise<void> => {

@@ -5,6 +5,7 @@ import type { Result } from '@velaros/core/result'
 import type { SystemOverview } from '@velaros/core/types'
 
 interface WorkspaceRootSyncApi {
+  getSystemOverview?: (sessionId: string) => Promise<Result<SystemOverview>>
   setActiveWorkspaceRoot: (sessionId: string, path: string) => Promise<Result<SystemOverview>>
   setSystemWorkspaceActive?: (sessionId: string) => Promise<Result<SystemOverview>>
   enterBrowserSite?: (sessionId: string, url: string) => Promise<Result<SystemOverview>>

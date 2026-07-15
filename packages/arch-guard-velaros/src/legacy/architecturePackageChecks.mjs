@@ -69,9 +69,7 @@ const ROOT_PACKAGE_SCRIPT_CONTRACT = new Map([
   ['prepare', 'husky'],
   ['dev', 'node scripts/dev/devFast.mjs'],
   ['build', 'bun run check && electron-vite build'],
-  ['release:mac', 'bun run scripts:run package:mac && bun run scripts:run package:bundle'],
-  ['release:candidates', 'node scripts/package-scripts/run.mjs release:candidates'],
-  ['release:one-click', 'node scripts/package-scripts/run.mjs release:one-click'],
+  ['release', 'node scripts/package-scripts/run.mjs release:one-click'],
   [
     'check',
     'node scripts/package-scripts/run.mjs check:component-library && node scripts/package-scripts/run.mjs check:architecture && node scripts/package-scripts/run.mjs check:scripts && node scripts/package-scripts/run.mjs check:migrations && node scripts/package-scripts/run.mjs check:schemas && bun run lint && bun run typecheck',

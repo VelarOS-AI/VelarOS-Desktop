@@ -1,11 +1,11 @@
 import {
   getModelProviderManifest,
+  getProviderModelLabel,
   type ModelProviderValidationKind,
   resolveChatBaseURL,
   resolveModelContextWindow,
 } from '@velaros/core/constants/chat'
 import { OllamaProviderId, resolveOllamaContextWindow } from '@velaros/core/constants/localModelEnv'
-import { getAirJellyModelLabel } from '@velaros/core/constants/modelCatalog'
 import { AppError } from '@velaros/core/error'
 import type {
   ChatProviderId,
@@ -213,11 +213,18 @@ class ModelService {
     }
   }
 
-  /** 读取本地 provider script 的模型列表；脚本失败时退回 manifest preset，避免阻塞模型选择。 */
+  /** 读取本地 provider script 的模型列表；未注入或脚本失败时返回空目录，避免泄漏内部档位。 */
   private async listProviderScriptModels(
     request: ListProviderModelsRequest,
     fetchedAt: number
   ): Promise<ProviderModelCatalog> {
+    if (!providerScriptRegistry.supportsProvider(request.provider))
+      return this.createEmptyRemoteProviderModelCatalog(
+        request.provider,
+        fetchedAt,
+        `${request.provider} provider script 未注入。`
+      )
+
     const baseURL = resolveChatBaseURL({
       provider: request.provider,
       baseURL: request.baseURL,
@@ -245,7 +252,11 @@ class ModelService {
         provider: request.provider,
         error: AppError.getMessage(error),
       })
-      return this.createPresetProviderModelCatalog(request.provider, fetchedAt, request.purpose)
+      return this.createEmptyRemoteProviderModelCatalog(
+        request.provider,
+        fetchedAt,
+        AppError.getMessage(error)
+      )
     }
   }
 
@@ -519,7 +530,7 @@ class ModelService {
 
     return normalizedValues.map((value) => ({
       id: value,
-      label: provider === 'airjelly' ? getAirJellyModelLabel(value) : value,
+      label: getProviderModelLabel(provider, value),
       contextWindow:
         provider === OllamaProviderId
           ? (resolveOllamaContextWindow(resolveModelContextWindow(value)) ??

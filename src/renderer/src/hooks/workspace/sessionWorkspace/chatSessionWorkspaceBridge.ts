@@ -25,6 +25,7 @@ export interface ChatOutboundWorkspaceDeps {
 }
 
 export interface WorkspaceContextRootSelectionApi {
+  getSystemOverview?: (sessionId: string) => Promise<ReturnType<typeof Result.ok<SystemOverview>>>
   setActiveWorkspaceRoot: (
     sessionId: string,
     path: string
@@ -171,6 +172,27 @@ export async function syncBrowserWorkspaceForSelectedWorkspaceContext(
 ): Promise<Nullable<SystemOverview>> {
   const normalizedBrowserSiteUrl = browserSiteUrl?.trim()
   if (!normalizedBrowserSiteUrl || !api.enterBrowserSite) return null
+
+  if (api.getSystemOverview) {
+    try {
+      const liveOverview = Result.unwrap(await api.getSystemOverview(sessionId))
+      if (liveOverview.browserSiteContext) {
+        // browserSiteUrl 是会话成员创建时的身份 URL，不是页面导航后的实时 URL。
+        // 发送消息或 workspaceVersion 变化时必须保留主进程已有 context，
+        // 否则每次 enterBrowserSite 都会把受控页面拉回初始地址。
+        persistSessionWorkspaceOverview(sessionId, liveOverview)
+        return liveOverview
+      }
+    } catch (error) {
+      // 读不到实时 context 时保守不改导航；冷启动恢复会由水合链重试。
+      log.debug('读取 browser workspace 实时 context 失败，跳过初始 URL 回写', {
+        sessionId,
+        browserSiteUrl: normalizedBrowserSiteUrl,
+        error: String(error),
+      })
+      return null
+    }
+  }
 
   try {
     const overview = Result.unwrap(await api.enterBrowserSite(sessionId, normalizedBrowserSiteUrl))

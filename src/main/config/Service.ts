@@ -1,12 +1,17 @@
+import { DefaultChatConfig, getModelProviderManifest } from '@velaros/core/constants/chat'
 import { type AppConfigMap, ConfigKey, type ConfigKeyValue } from '@velaros/core/constants/config'
 import { AppError } from '@velaros/core/error'
-import type { ChatConfig, SystemConfig } from '@velaros/core/types'
+import type { ChatConfig, ChatProviderId, SystemConfig } from '@velaros/core/types'
 
-import type { ConfigStore } from './Store'
+import type { ConfigStore, ConfigStoreShape } from './Store'
 
 interface ConfigBinding {
   get: () => AppConfigMap[ConfigKeyValue]
   set: (value: any) => void
+}
+
+interface ConfigServiceOptions {
+  isProviderScriptAvailable?: (provider: ChatProviderId) => boolean
 }
 
 /**
@@ -17,6 +22,7 @@ interface ConfigBinding {
  */
 class ConfigService {
   private readonly log = Log.tag('ConfigService')
+  private readonly isProviderScriptAvailable: (provider: ChatProviderId) => boolean
   private readonly configBindings: Record<ConfigKeyValue, ConfigBinding> = {
     [ConfigKey.CHAT]: {
       get: () => this.chatConfig,
@@ -32,14 +38,20 @@ class ConfigService {
     },
   }
 
-  constructor(private readonly configStore: ConfigStore) {}
+  constructor(
+    private readonly configStore: Pick<ConfigStore, 'store' | 'writeStore'>,
+    options: ConfigServiceOptions = {}
+  ) {
+    this.isProviderScriptAvailable = options.isProviderScriptAvailable ?? (() => false)
+    this.synchronizeProviderScriptAvailability()
+  }
 
   get chatConfig(): ChatConfig {
     return this.configStore.store.chat
   }
 
   set chatConfig(config: ChatConfig) {
-    this.configStore.writeStore({
+    this.writeStore({
       ...this.configStore.store,
       chat: config,
     })
@@ -50,7 +62,7 @@ class ConfigService {
   }
 
   set systemConfig(config: SystemConfig) {
-    this.configStore.writeStore({
+    this.writeStore({
       ...this.configStore.store,
       system: config,
     })
@@ -135,5 +147,76 @@ class ConfigService {
 
     return binding
   }
+
+  /**
+   * provider-script 是注入能力，不是普通的生产内置 provider。
+   * 运行配置必须服从脚本注册表，避免旧配置在未注入时继续暴露档位或被执行链路选中。
+   */
+  private synchronizeProviderScriptAvailability(): void {
+    const current = this.configStore.store
+    const synchronized = this.applyProviderScriptAvailability(current)
+    if (synchronized !== current) this.configStore.writeStore(synchronized)
+  }
+
+  private writeStore(store: ConfigStoreShape): void {
+    this.configStore.writeStore(this.applyProviderScriptAvailability(store))
+  }
+
+  private applyProviderScriptAvailability(store: ConfigStoreShape): ConfigStoreShape {
+    let providerRuntimeConfigsChanged = false
+    const providerRuntimeConfigs = store.system.providerRuntimeConfigs.map((runtimeConfig) => {
+      const manifest = getModelProviderManifest(runtimeConfig.provider)
+      if (manifest.adapterKind !== 'provider-script') return runtimeConfig
+
+      let available = false
+      try {
+        available = this.isProviderScriptAvailable(runtimeConfig.provider)
+      } catch (error) {
+        this.log.warn('provider script availability check failed', {
+          provider: runtimeConfig.provider,
+          error: AppError.getMessage(error),
+        })
+      }
+      if (runtimeConfig.enabled === available) return runtimeConfig
+
+      providerRuntimeConfigsChanged = true
+      return { ...runtimeConfig, enabled: available }
+    })
+
+    const selectedManifest = getModelProviderManifest(store.chat.provider)
+    const selectedProviderUnavailable =
+      selectedManifest.adapterKind === 'provider-script' &&
+      !providerRuntimeConfigs.some(
+        (runtimeConfig) => runtimeConfig.provider === store.chat.provider && runtimeConfig.enabled
+      )
+    if (!providerRuntimeConfigsChanged && !selectedProviderUnavailable) return store
+
+    const chat = selectedProviderUnavailable
+      ? {
+          ...store.chat,
+          provider: DefaultChatConfig.provider,
+          apiKey: DefaultChatConfig.apiKey,
+          baseURL: DefaultChatConfig.baseURL,
+          model: DefaultChatConfig.model,
+        }
+      : store.chat
+    const synchronizedRuntimeConfigs = selectedProviderUnavailable
+      ? providerRuntimeConfigs.map((runtimeConfig) =>
+          runtimeConfig.provider === DefaultChatConfig.provider && !runtimeConfig.enabled
+            ? { ...runtimeConfig, enabled: true }
+            : runtimeConfig
+        )
+      : providerRuntimeConfigs
+
+    return {
+      ...store,
+      chat,
+      system: {
+        ...store.system,
+        providerRuntimeConfigs: synchronizedRuntimeConfigs,
+      },
+    }
+  }
 }
 export { ConfigService }
+export type { ConfigServiceOptions }

@@ -4,7 +4,7 @@ import type { BrowserPendingEventKind } from '@velaros/core/types'
 import { renderParameterDescription as parameterDescription } from '@velaros/core/utils/ToolDescription'
 
 import { BrowserControlCapability, BrowserObserveCapability } from './Capabilities'
-import { requireActiveBrowserSite } from './Context'
+import { hasPendingBrowserEvent, requireActiveBrowserSite } from './Context'
 import { waitForPendingEvent } from './PendingEvents'
 import { defineBrowserTool } from './Types'
 
@@ -23,7 +23,7 @@ const browserListPendingEvents = defineBrowserTool<Record<string, never>>({
   schema: z.object({}),
   permissions: ['network'],
   capabilities: BrowserObserveCapability,
-  isAvailable: (ctx) => ctx.browser.isActive(),
+  isAvailable: (ctx) => hasPendingBrowserEvent(ctx),
   isConcurrencySafe: () => true,
   execute: async (_args, ctx) => {
     ctx.abortSignal.throwIfAborted()
@@ -118,7 +118,7 @@ const browserHandleDialog = defineBrowserTool<{
   }),
   permissions: ['network'],
   capabilities: BrowserControlCapability,
-  isAvailable: (ctx) => ctx.browser.isActive(),
+  isAvailable: (ctx) => hasPendingBrowserEvent(ctx, 'dialog'),
   isConcurrencySafe: () => false,
   execute: async (args, ctx) => {
     ctx.abortSignal.throwIfAborted()
@@ -170,7 +170,7 @@ const browserHandleDownload = defineBrowserTool<{
     }),
   permissions: ['network'],
   capabilities: BrowserControlCapability,
-  isAvailable: (ctx) => ctx.browser.isActive(),
+  isAvailable: (ctx) => hasPendingBrowserEvent(ctx, 'download'),
   isConcurrencySafe: () => false,
   execute: async (args, ctx) => {
     ctx.abortSignal.throwIfAborted()
@@ -205,7 +205,7 @@ const browserHandlePermission = defineBrowserTool<{
   }),
   permissions: ['network'],
   capabilities: BrowserControlCapability,
-  isAvailable: (ctx) => ctx.browser.isActive(),
+  isAvailable: (ctx) => hasPendingBrowserEvent(ctx, 'permission'),
   isConcurrencySafe: () => false,
   execute: async (args, ctx) => {
     ctx.abortSignal.throwIfAborted()

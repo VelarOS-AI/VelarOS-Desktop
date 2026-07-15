@@ -1,6 +1,6 @@
-name: Build Release Candidates
+name: Release Desktop
 
-# 发布门禁：macOS 由本机 staged 上传；Actions 只构建 Windows/Linux，补齐私有 GitHub prerelease。
+# Desktop 专属通道：macOS 由本机 staged；Windows/Linux 独立构建并 staged，最后只汇总主程序。
 
 on:
   workflow_dispatch:
@@ -29,10 +29,6 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: release-${{ github.ref }}
-  cancel-in-progress: false
-
 jobs:
   release-gate:
     runs-on: ubuntu-latest
@@ -40,9 +36,6 @@ jobs:
     environment: release-candidates
     outputs:
       software_needed: ${{ steps.release-plan.outputs.software_needed }}
-      plugins_needed: ${{ steps.release-plan.outputs.plugins_needed }}
-      plugin_ids: ${{ steps.release-plan.outputs.plugin_ids }}
-      all_existing: ${{ steps.release-plan.outputs.all_existing }}
     steps:
       - name: Require explicit upload confirmation
         if: ${{ !inputs.dry_run && !inputs.confirm_upload }}
@@ -76,13 +69,14 @@ jobs:
       - name: Packaging script tests
         run: >-
           node --test
-          scripts/build/assertNativePackageHost.test.mjs
-          scripts/build/mergePluginManifests.test.mjs
-          scripts/build/releaseSecurity.test.mjs
-          scripts/publishing/dispatchReleaseCandidates.test.mjs
-          scripts/publishing/planReleaseBuilds.test.mjs
-          scripts/publishing/publishReleaseCandidates.test.mjs
-          scripts/publishing/releaseWorkflowPolicy.test.mjs
+          tests/maintained/scripts/build/assertNativePackageHost.test.mjs
+          tests/maintained/scripts/build/mergePluginManifests.test.mjs
+          tests/maintained/scripts/build/releaseSecurity.test.mjs
+          tests/maintained/scripts/publishing/dispatchReleaseCandidates.test.mjs
+          tests/maintained/scripts/publishing/planReleaseBuilds.test.mjs
+          tests/maintained/scripts/publishing/publishReleaseCandidates.test.mjs
+          tests/maintained/scripts/publishing/releaseWorkflowPolicy.test.mjs
+          tests/maintained/testLocationPolicy.test.mjs
 
       - name: Check immutable versions before native builds
         id: release-plan
@@ -109,22 +103,16 @@ jobs:
           retention-days: 7
           path: dist-release/release-build-plan.json
 
-  package-software:
+  release-windows:
+    name: Windows release channel
     needs: release-gate
     if: ${{ needs.release-gate.outputs.software_needed == 'true' }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - platform_key: win32-x64
-            runner: windows-latest
-            package_command: package:win
-          - platform_key: linux-x64
-            runner: ubuntu-latest
-            package_command: package:linux
-    runs-on: ${{ matrix.runner }}
+    runs-on: windows-latest
     timeout-minutes: 120
     environment: release-candidates
+    concurrency:
+      group: release-win32-x64-${{ github.ref }}-${{ inputs.channel }}
+      cancel-in-progress: false
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
         with:
@@ -137,130 +125,89 @@ jobs:
       - name: Install dependencies
         run: bun install --frozen-lockfile
 
-      - name: Build native installer
-        run: bun run scripts:run ${{ matrix.package_command }}
+      - name: Build Windows installer
+        run: bun run scripts:run package:win
 
-      - name: Upload installer
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: velaros-installer-${{ matrix.platform_key }}
-          if-no-files-found: error
-          retention-days: 1
-          path: |
-            release/*.dmg
-            release/*.zip
-            release/*.exe
-            release/*.AppImage
-            release/*.yml
-            release/*.blockmap
+      - name: Stage Windows installer directly
+        if: ${{ !inputs.dry_run }}
+        shell: bash
+        env:
+          VELAROS_RELEASE_REPOSITORY: ${{ vars.VELAROS_RELEASE_REPOSITORY }}
+          VELAROS_RELEASE_REPO_TOKEN: ${{ secrets.VELAROS_RELEASE_REPO_TOKEN }}
+        run: |
+          args=(
+            --kind software
+            --installers-dir release
+            --channel "${{ inputs.channel }}"
+            --stage-platform win32-x64
+          )
+          if [[ "${{ inputs.replace_existing }}" == "true" ]]; then
+            args+=(--replace-existing)
+          fi
+          node scripts/publishing/publishReleaseCandidates.mjs "${args[@]}"
 
-  package-plugins:
+  release-linux:
+    name: Linux release channel
     needs: release-gate
-    if: ${{ needs.release-gate.outputs.plugins_needed == 'true' }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - platform_key: win32-x64
-            runner: windows-latest
-          - platform_key: linux-x64
-            runner: ubuntu-latest
-    runs-on: ${{ matrix.runner }}
+    if: ${{ needs.release-gate.outputs.software_needed == 'true' }}
+    runs-on: ubuntu-latest
     timeout-minutes: 120
+    environment: release-candidates
+    concurrency:
+      group: release-linux-x64-${{ github.ref }}-${{ inputs.channel }}
+      cancel-in-progress: false
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+        with:
+          fetch-depth: 0
 
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         with:
           bun-version: 1.2.15
 
-      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
-        with:
-          # MarkItDown 0.1.6 的依赖尚未支持 hosted runner 默认的 Python 3.14。
-          python-version: '3.13'
-
       - name: Install dependencies
         run: bun install --frozen-lockfile
 
-      - name: Build only missing current-platform resource plugins
-        # 直接调用脚本，避免 Windows cmd 把通用脚本运行器的 POSIX 单引号当成参数内容。
+      - name: Build Linux installer
+        run: bun run scripts:run package:linux
+
+      - name: Stage Linux installer directly
+        if: ${{ !inputs.dry_run }}
+        shell: bash
         env:
-          # setup-python 已把选定版本注册为 python；显式传入，避免 Windows 的 py
-          # 启动器绕过 3.13 并选到 hosted runner 自带的 3.14。
-          VELAROS_MARKITDOWN_PYTHON: python
-        run: node scripts/build/buildResourcePlugins.mjs ${{ needs.release-gate.outputs.plugin_ids }}
-
-      - name: Archive only missing current-platform resource plugins
-        run: node scripts/build/packagePluginArtifacts.mjs ${{ needs.release-gate.outputs.plugin_ids }}
-
-      - name: Upload platform plugin artifacts
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: velaros-plugins-${{ matrix.platform_key }}
-          if-no-files-found: error
-          retention-days: 1
-          path: dist-plugins/**
-
-  merge-plugin-manifests:
-    needs:
-      - release-gate
-      - package-plugins
-    if: ${{ needs.release-gate.outputs.plugins_needed == 'true' && needs.package-plugins.result == 'success' }}
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
-
-      - name: Download platform plugin artifacts
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
-        with:
-          pattern: velaros-plugins-*
-          path: dist-plugins-platforms
-
-      - name: Merge and verify platform manifests
-        run: node scripts/build/mergePluginManifests.mjs dist-plugins-platforms dist-plugins
-
-      - name: Upload merged plugin catalog
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: velaros-plugins-all-platforms
-          if-no-files-found: error
-          retention-days: 1
-          path: dist-plugins/**
+          VELAROS_RELEASE_REPOSITORY: ${{ vars.VELAROS_RELEASE_REPOSITORY }}
+          VELAROS_RELEASE_REPO_TOKEN: ${{ secrets.VELAROS_RELEASE_REPO_TOKEN }}
+        run: |
+          args=(
+            --kind software
+            --installers-dir release
+            --channel "${{ inputs.channel }}"
+            --stage-platform linux-x64
+          )
+          if [[ "${{ inputs.replace_existing }}" == "true" ]]; then
+            args+=(--replace-existing)
+          fi
+          node scripts/publishing/publishReleaseCandidates.mjs "${args[@]}"
 
   publish-candidates:
     needs:
       - release-gate
-      - package-software
-      - package-plugins
-      - merge-plugin-manifests
+      - release-windows
+      - release-linux
     if: >-
       ${{ always() && (inputs.dry_run || inputs.confirm_upload) &&
           needs.release-gate.result == 'success' &&
-          needs.release-gate.outputs.all_existing != 'true' &&
-          (needs.release-gate.outputs.software_needed != 'true' || needs.package-software.result == 'success') &&
-          (needs.release-gate.outputs.plugins_needed != 'true' || needs.merge-plugin-manifests.result == 'success') }}
+          needs.release-gate.outputs.software_needed == 'true' &&
+          needs.release-windows.result == 'success' &&
+          needs.release-linux.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     environment: release-candidates
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
 
-      - name: Download native installers
-        if: ${{ needs.release-gate.outputs.software_needed == 'true' }}
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
-        with:
-          pattern: velaros-installer-*
-          path: release-candidates/installers
-
-      - name: Download merged plugin catalog
-        if: ${{ needs.release-gate.outputs.plugins_needed == 'true' }}
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
-        with:
-          name: velaros-plugins-all-platforms
-          path: release-candidates/plugins
-
-      - name: Upload immutable Desktop prerelease candidate
-        if: ${{ needs.release-gate.outputs.software_needed == 'true' }}
+      - name: Finalize staged Desktop candidate and deploy catalog
+        if: ${{ !inputs.dry_run }}
         shell: bash
         env:
           VELAROS_RELEASE_REPOSITORY: ${{ vars.VELAROS_RELEASE_REPOSITORY }}
@@ -279,56 +226,24 @@ jobs:
             exit 1
           fi
           args=(
+            --finalize-staged
             --kind software
-            --installers-dir release-candidates/installers
             --catalog dist-release/candidate-catalog-software.json
             --channel "$RELEASE_CHANNEL"
+            --require-staged-platform darwin-arm64
+            --require-staged-platform win32-x64
+            --require-staged-platform linux-x64
           )
-          if [[ "$RELEASE_DRY_RUN" == "true" ]]; then
-            args+=(--dry-run)
-          else
-            args+=(--require-staged-platform darwin-arm64)
-          fi
           if [[ "$RELEASE_REPLACE_EXISTING" == "true" ]]; then
             args+=(--replace-existing)
           fi
           node scripts/publishing/publishReleaseCandidates.mjs "${args[@]}"
 
-      - name: Upload immutable plugin prerelease candidates
-        if: ${{ needs.release-gate.outputs.plugins_needed == 'true' }}
-        shell: bash
-        env:
-          VELAROS_RELEASE_REPOSITORY: ${{ vars.VELAROS_RELEASE_REPOSITORY }}
-          VELAROS_RELEASE_REPO_TOKEN: ${{ secrets.VELAROS_RELEASE_REPO_TOKEN }}
-          VELAROS_RELEASE_CATALOG_URL: ${{ vars.VELAROS_RELEASE_CATALOG_URL }}
-          VELAROS_RELEASE_INGEST_TOKEN: ${{ secrets.VELAROS_RELEASE_INGEST_TOKEN }}
-          VELAROS_RELEASE_ATTESTATION_PRIVATE_KEY: ${{ secrets.VELAROS_RELEASE_ATTESTATION_PRIVATE_KEY }}
-          VELAROS_RELEASE_ATTESTATION_KEY_ID: ${{ vars.VELAROS_RELEASE_ATTESTATION_KEY_ID }}
-          RELEASE_CHANNEL: ${{ inputs.channel || 'stable' }}
-          RELEASE_DRY_RUN: ${{ inputs.dry_run || 'false' }}
-          RELEASE_CONFIRM_UPLOAD: ${{ inputs.confirm_upload || 'false' }}
-        run: |
-          if [[ "$RELEASE_DRY_RUN" != "true" && "$RELEASE_CONFIRM_UPLOAD" != "true" ]]; then
-            echo "::error::Real uploads require confirm_upload=true."
-            exit 1
-          fi
-          args=(
-            --kind plugins
-            --plugins-dir release-candidates/plugins
-            --catalog dist-release/candidate-catalog-plugins.json
-            --channel "$RELEASE_CHANNEL"
-          )
-          if [[ "$RELEASE_DRY_RUN" == "true" ]]; then
-            args+=(--dry-run)
-          else
-            args+=(--require-staged-platform darwin-arm64)
-          fi
-          node scripts/publishing/publishReleaseCandidates.mjs "${args[@]}"
-
       - name: Preserve candidate catalog for admin import
+        if: ${{ !inputs.dry_run }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: velaros-release-candidate-catalog
+          name: velaros-desktop-candidate-catalog
           if-no-files-found: error
           retention-days: 7
           path: dist-release/candidate-catalog*.json

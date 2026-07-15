@@ -1,3 +1,4 @@
+import { ChatProviderPresets } from '@velaros/core/constants/chat'
 import type {
   AppLocale,
   ChatProviderId,
@@ -202,6 +203,9 @@ function resolveRange(
 }
 
 function formatProviderLabel(provider: string): string {
+  const injectedLabel = ChatProviderPresets.find((preset) => preset.id === provider)?.label
+  if (injectedLabel) return injectedLabel
+
   const labels: Record<string, string> = {
     anthropic: 'Anthropic',
     openai: 'OpenAI',
@@ -225,7 +229,6 @@ function formatProviderLabel(provider: string): string {
     volcengine: 'Volcengine',
     meta: 'Meta',
     'meta-llama': 'Meta',
-    airjelly: 'AirJelly',
   }
   return labels[provider] ?? provider
 }

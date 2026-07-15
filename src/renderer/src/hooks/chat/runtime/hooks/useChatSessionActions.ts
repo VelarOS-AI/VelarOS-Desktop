@@ -337,16 +337,16 @@ export function useChatSessionActions({
         bumpConversationVersion()
         flushSessionCache(memberId)
         if (target.space === WorkspaceSpaceKind.System) {
-          void syncSystemWorkspaceForSelectedWorkspaceContext(target.folderId, rendererIpc.workspace)
+          void syncSystemWorkspaceForSelectedWorkspaceContext(target.id, rendererIpc.workspace)
         } else if (target.space === WorkspaceSpaceKind.Browser) {
           void syncBrowserWorkspaceForSelectedWorkspaceContext(
-            target.folderId,
+            target.id,
             target.browserSiteUrl,
             rendererIpc.workspace
           )
         } else {
           void syncWorkspaceRootForSelectedWorkspaceContext(
-            target.folderId,
+            target.id,
             target.rootPath,
             rendererIpc.workspace
           )
@@ -432,16 +432,16 @@ export function useChatSessionActions({
       bumpConversationVersion()
       flushSessionCache(normalizedId)
       if (target.space === WorkspaceSpaceKind.System) {
-        void syncSystemWorkspaceForSelectedWorkspaceContext(target.folderId, rendererIpc.workspace)
+        void syncSystemWorkspaceForSelectedWorkspaceContext(target.id, rendererIpc.workspace)
       } else if (target.space === WorkspaceSpaceKind.Browser) {
         void syncBrowserWorkspaceForSelectedWorkspaceContext(
-          target.folderId,
+          target.id,
           target.browserSiteUrl,
           rendererIpc.workspace
         )
       } else {
         void syncWorkspaceRootForSelectedWorkspaceContext(
-          target.folderId,
+          target.id,
           target.rootPath,
           rendererIpc.workspace
         )
@@ -507,7 +507,7 @@ export function useChatSessionActions({
         flushSessionCache(targetMember.id)
         if (targetMember.browserSiteUrl) {
           void syncBrowserWorkspaceForSelectedWorkspaceContext(
-            folder.id,
+            targetMember.id,
             targetMember.browserSiteUrl,
             rendererIpc.workspace
           )
@@ -564,8 +564,11 @@ export function useChatSessionActions({
           space,
           projectRef,
           title: resolveWorkspaceBaseTitle(space, projectRef),
-          // 系统工作区无区分键：强制新建以支持一个 folder 内多个系统工作区。
-          forceNew: !!options?.forceNew || space === WorkspaceSpaceKind.System,
+          // 侧边栏/切换器里的「新增」是显式创建动作；系统和浏览器都允许同 folder 多实例。
+          forceNew:
+            !!options?.forceNew ||
+            space === WorkspaceSpaceKind.System ||
+            space === WorkspaceSpaceKind.Browser,
         })
         memberId = toNullable(getActiveSession(next))?.id ?? ''
         return next
@@ -580,11 +583,11 @@ export function useChatSessionActions({
         } catch {
           // 挂载失败不阻断工作区切换：保持已创建的成员，用户可重试。
         }
-        void syncWorkspaceRootForSelectedWorkspaceContext(folderId, projectRef, rendererIpc.workspace)
+        void syncWorkspaceRootForSelectedWorkspaceContext(memberId, projectRef, rendererIpc.workspace)
       } else if (space === WorkspaceSpaceKind.Browser) {
-        void syncBrowserWorkspaceForSelectedWorkspaceContext(folderId, null, rendererIpc.workspace)
+        void syncBrowserWorkspaceForSelectedWorkspaceContext(memberId, null, rendererIpc.workspace)
       } else {
-        void syncSystemWorkspaceForSelectedWorkspaceContext(folderId, rendererIpc.workspace)
+        void syncSystemWorkspaceForSelectedWorkspaceContext(memberId, rendererIpc.workspace)
       }
       return true
     },

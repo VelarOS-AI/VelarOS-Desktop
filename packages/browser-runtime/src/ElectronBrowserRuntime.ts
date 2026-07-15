@@ -181,6 +181,12 @@ import { CloakBrowserLauncher } from './CloakBrowserLauncher'
 
 const TurnContextRecentErrorWindowMs = 5 * 60 * 1000
 
+interface BrowserPagePresentationTarget {
+  context: BrowserSiteContext
+  webContentsId: number
+  navigationHistory?: BrowserNavigationHistoryRestore
+}
+
 /**
  * Electron 内嵌浏览器运行时。
  *
@@ -207,6 +213,11 @@ class ElectronBrowserRuntime {
   private readonly sessionManager: BrowserSessionManager
   /** 外部浏览器页面会话；当前通过 CDP driver 接入，不依赖 Electron WebContents。 */
   private readonly externalPageSessions = new Map<string, ExternalBrowserPageSession>()
+  /**
+   * Renderer URL 同步可能在 Agent 导航仍占用 action queue 时连续触发 present。
+   * 只保留每个 session 最新的展示目标，避免旧请求出队后把页面拉回旧 URL。
+   */
+  private readonly latestPresentationTargets = new Map<string, BrowserPagePresentationTarget>()
   /** 各领域 engine 依赖的内核面；只暴露取会话/刷状态/共享工具，防止 engine 反向抓 runtime。 */
   private readonly kernel: BrowserRuntimeKernel = {
     getLivePageDriverSession: (sessionId, abortSignal) =>
@@ -555,17 +566,32 @@ class ElectronBrowserRuntime {
     navigationHistory?: BrowserNavigationHistoryRestore,
     abortSignal?: AbortSignal
   ): Promise<BrowserPageWindowState> {
+    this.latestPresentationTargets.set(sessionId, {
+      context,
+      webContentsId,
+      navigationHistory,
+    })
+
     return this.actionQueue.run(sessionId, async () => {
       abortSignal?.throwIfAborted()
-      const embeddedWebContents = electron.webContents.fromId(webContentsId)
+      const target = this.latestPresentationTargets.get(sessionId) ?? {
+        context,
+        webContentsId,
+        navigationHistory,
+      }
+      const embeddedWebContents = electron.webContents.fromId(target.webContentsId)
       if (!embeddedWebContents || embeddedWebContents.isDestroyed()) {
         throw new AppError('VALIDATION', '内嵌浏览器页面不可用，无法接管页面会话。')
       }
 
       this.sessionManager.attachWebContents(sessionId, embeddedWebContents)
       // 恢复历史只是优化，失败时 ensureContextPageUnlocked 会正常加载 context.url。
-      await this.restoreNavigationHistory(embeddedWebContents, navigationHistory, abortSignal)
-      const session = await this.ensureContextPageUnlocked(sessionId, context, abortSignal)
+      await this.restoreNavigationHistory(
+        embeddedWebContents,
+        target.navigationHistory,
+        abortSignal
+      )
+      const session = await this.ensureContextPageUnlocked(sessionId, target.context, abortSignal)
       session.visible = true
       if (session.viewport) {
         await this.getPageDriver(sessionId, session).setViewport?.(session.viewport)
@@ -710,6 +736,7 @@ class ElectronBrowserRuntime {
   /** 关闭会话并清空队列。 */
   public async closeSession(sessionId: string): Promise<void> {
     await this.actionQueue.run(sessionId, async () => {
+      this.latestPresentationTargets.delete(sessionId)
       const externalSession = this.externalPageSessions.get(sessionId)
       if (externalSession) {
         this.disposeExternalPageSession(externalSession)
@@ -732,6 +759,7 @@ class ElectronBrowserRuntime {
     this.actionQueue.clearAll()
     this.interaction.dispose()
     this.targetRefs.clearAll()
+    this.latestPresentationTargets.clear()
     this.performance.dispose()
     this.externalPageSessions.forEach((session) => this.disposeExternalPageSession(session))
     this.externalPageSessions.clear()
@@ -1259,6 +1287,7 @@ class ElectronBrowserRuntime {
         const previousCommittedUrl = this.getLoadedPageUrl(session) ?? session.url
         const previousUrl = previousCommittedUrl ?? this.normalizeUrl(context.url)
         let targetUrl = this.normalizeUrl(options.url)
+        let didStartControlledPageLoad = false
         if (previousUrl === targetUrl) {
           // 目标 URL 已加载时避免重复 loadURL 打断页面状态。
           return this.buildNavigationResult(session, options.action, false)
@@ -1267,13 +1296,33 @@ class ElectronBrowserRuntime {
         try {
           // 先用隐藏窗口探测，避免失败导航污染当前受控 WebContents。
           targetUrl = await this.probeUrlLoadWithSearchFallback(targetUrl, abortSignal)
+          didStartControlledPageLoad = true
           await this.pageWaiter.loadUrl(session.webContents, targetUrl, abortSignal)
         } catch (error) {
+          const navigationError = AppError.from(error)
           if (!session.webContents.isDestroyed()) {
-            session.url = previousCommittedUrl ?? this.getLoadedPageUrl(session) ?? session.url
+            if (
+              navigationError.code !== 'EXECUTION_ABORTED' &&
+              didStartControlledPageLoad &&
+              this.getLoadedPageUrl(session) !== previousUrl
+            ) {
+              try {
+                // 预探测通过后真实加载仍可能因网络竞态失败；必须恢复
+                // 上一张已提交页面，不能只回滚 session.url 而把用户留在白屏。
+                await this.pageWaiter.loadUrl(session.webContents, previousUrl)
+              } catch (recoveryError) {
+                this.log.warn('失败导航后恢复上一页失败', {
+                  sessionId,
+                  previousUrl,
+                  targetUrl,
+                  error: AppError.from(recoveryError).message,
+                })
+              }
+            }
+            session.url = this.getLoadedPageUrl(session) ?? previousUrl
           }
 
-          throw error
+          throw navigationError
         }
         navigated = true
       } else if (options.action === 'reload') {

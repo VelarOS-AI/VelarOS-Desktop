@@ -34,7 +34,7 @@ function hostTimezone(): string {
 /**
  * 自然语言 → RRULE 生成器。
  *
- * 借鉴 AirJelly 的思路（重写）：让模型产出 RRULE + 人类可读描述，并对结果做
+ * 让模型产出 RRULE + 人类可读描述，并对结果做
  * **回环验证**——归一化 RRULE 后用真实调度计算确认能算出下一次触发，算不出就降级为 unknown，
  * 避免把无效规则交给用户。非时间类输入由模型返回 unknown 兜底。
  */

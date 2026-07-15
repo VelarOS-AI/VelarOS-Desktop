@@ -10,9 +10,17 @@ import type {
   BrowserWebviewElement,
 } from '@hooks/chat/browser/browserPageStage.shared'
 import { useLatest, useTimerScope } from '@hooks/generic'
+import { resolveBrowserNavigationInput } from '@utils/browser/browserAddress.utils'
 import { rendererIpc } from '@/ipc'
 
 const log = Log.tag('browser-page-stage-attachment')
+
+function isCurrentBrowserPresentationTarget(
+  requestedUrl: Nullable<string>,
+  currentUrl: Nullable<string>
+): boolean {
+  return resolveBrowserNavigationInput(requestedUrl) === resolveBrowserNavigationInput(currentUrl)
+}
 
 export interface UseBrowserPageStageAttachmentOptions {
   sessionId: string
@@ -72,6 +80,7 @@ export function useBrowserPageStageAttachment({
   const attachBrowserPage = useCallback(async (): Promise<boolean> => {
     const targetSessionId = sessionId
     const targetScopeId = scopeId
+    const requestedBrowserUrl = browserUrlLatest.current
 
     if (!hasBrowserContext) return true
 
@@ -84,6 +93,8 @@ export function useBrowserPageStageAttachment({
       )
 
       if (sessionIdRef.current !== targetSessionId || scopeIdRef.current !== targetScopeId)
+        return true
+      if (!isCurrentBrowserPresentationTarget(requestedBrowserUrl, browserUrlLatest.current))
         return true
 
       setPageState({
@@ -112,7 +123,8 @@ export function useBrowserPageStageAttachment({
 
     const attachKey = [targetScopeId, webContentsId, browserUrlRef.current ?? ''].join(':')
 
-    if (pendingAttachKeyRef.current === attachKey || lastAttachKeyRef.current === attachKey) return true
+    if (pendingAttachKeyRef.current === attachKey || lastAttachKeyRef.current === attachKey)
+      return true
 
     try {
       pendingAttachKeyRef.current = attachKey
@@ -126,6 +138,8 @@ export function useBrowserPageStageAttachment({
       )
 
       if (sessionIdRef.current !== targetSessionId || scopeIdRef.current !== targetScopeId)
+        return true
+      if (!isCurrentBrowserPresentationTarget(requestedBrowserUrl, browserUrlLatest.current))
         return true
 
       lastAttachKeyRef.current = attachKey

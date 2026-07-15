@@ -46,10 +46,6 @@ const ProviderCapabilityAdjustments: Partial<
     reasoning: 0.76,
     coding: 0.76,
   },
-  airjelly: {
-    efficiency: 0.66,
-    speed: 0.67,
-  },
 }
 
 const StrategyWeights: Record<ThinkingDepth, TeamModelStrategyWeights> = {

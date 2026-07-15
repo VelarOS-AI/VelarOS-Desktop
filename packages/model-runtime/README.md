@@ -2,7 +2,7 @@
 
 ## Responsibility
 
-`@velaros/model-runtime` owns model provider adapters, model registry behavior, AirJelly gateway access, gateway session signing, runtime model resolution, and the backend auxiliary model request service.
+`@velaros/model-runtime` owns model provider adapters, provider-script loading, runtime model resolution, and the backend auxiliary model request service.
 
 ## Public Imports
 

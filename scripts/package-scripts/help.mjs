@@ -17,9 +17,7 @@ const ROOT_PACKAGE_DIRECT_SCRIPT_NAMES = new Set([
   'prepare',
   'dev',
   'build',
-  'release:mac',
-  'release:candidates',
-  'release:one-click',
+  'release',
   'check',
   'lint',
   'typecheck',
@@ -253,10 +251,7 @@ function printTable(rows) {
   ]
 
   const widths = columns.map(([header, read, maxWidth]) =>
-    Math.min(
-      maxWidth,
-      Math.max(header.length, ...rows.map((row) => String(read(row)).length))
-    )
+    Math.min(maxWidth, Math.max(header.length, ...rows.map((row) => String(read(row)).length)))
   )
 
   console.log(columns.map(([header], index) => pad(header, widths[index])).join('  '))
@@ -294,8 +289,7 @@ function printMarkdown(rows) {
 | --- | --- |
 | 启动桌面开发环境 | \`bun run dev\` |
 | 完整发布门禁 | \`bun run check\` |
-| 本机打 macOS 包 | \`bun run release:mac\` |
-| 发布三平台候选 | \`bun run release:one-click --channel canary\` |
+| 发布 Desktop 三平台与独立插件通道 | \`bun run release --channel canary\` |
 | 查看脚本说明 | \`bun run scripts:help\` |
 | 运行完整命令表 | \`bun run scripts:run <script>\` |
 

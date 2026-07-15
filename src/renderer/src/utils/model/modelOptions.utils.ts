@@ -11,10 +11,7 @@ import {
   resolveOllamaVisibleChatModels,
 } from '@velaros/core/constants/localModelEnv'
 import {
-  AirJellyAutoModelId,
   CustomModelProviderIds,
-  getAirJellyModelLabel,
-  isAirJellyModelTierId,
   isOpenRouterCompatibleProvider,
   OpenRouterFreeModelId,
 } from '@velaros/core/constants/modelCatalog'
@@ -74,19 +71,19 @@ export function parseVelarManagedTierOptionValue(value: string): CloudManagedMod
     : undefined
 }
 
-function isAirJellyCatalogModel(model: string): boolean {
-  return model === AirJellyAutoModelId || isAirJellyModelTierId(model)
-}
-
 export function createModelSelectOption(
   provider: ChatProviderId,
   model: string,
   t: Translate
 ): ModelSelectOption {
-  if (provider === 'airjelly' && isAirJellyCatalogModel(model))
+  const injectedModel = getModelProviderManifest(provider).providerScript?.models.find(
+    (entry) => entry.id === model
+  )
+  if (injectedModel)
     return {
       value: model,
-      label: getAirJellyModelLabel(model),
+      label: injectedModel.label,
+      disabled: isFalse(injectedModel.available),
     }
 
   if (isOpenRouterCompatibleProvider(provider) && model === OpenRouterFreeModelId)
@@ -112,9 +109,10 @@ export function buildComposerModelOptions({
 }
 
 function shouldIncludeRuntimeDefaultModel(provider: ChatProviderId, model: string): boolean {
-  if (!CustomModelProviderIds.includes(provider)) return false
-
-  return provider !== 'airjelly' || !isAirJellyCatalogModel(model)
+  return (
+    CustomModelProviderIds.includes(provider as (typeof CustomModelProviderIds)[number]) &&
+    !model.isBlank
+  )
 }
 
 function isProviderRuntimeSelectableInChat(runtimeConfig: AgentProviderRuntimeConfig): boolean {
@@ -144,11 +142,28 @@ function mergeChatConfigRuntime(
 
   return {
     ...runtimeConfig,
-    enabled: true,
+    enabled:
+      getModelProviderManifest(runtimeConfig.provider).adapterKind === 'provider-script'
+        ? runtimeConfig.enabled
+        : true,
     apiKey: config.apiKey || runtimeConfig.apiKey,
     baseURL: config.baseURL || runtimeConfig.baseURL,
     defaultModel: config.model || runtimeConfig.defaultModel,
   }
+}
+
+/** provider-script 只有主进程确认脚本已注入并启用后，才允许出现在任何选择面。 */
+export function isProviderAvailableForModelSelection(
+  provider: ChatProviderId,
+  providerRuntimeConfigs: AgentProviderRuntimeConfig[]
+): boolean {
+  const manifest = getModelProviderManifest(provider)
+  if (manifest.adapterKind !== 'provider-script') return true
+
+  return (
+    providerRuntimeConfigs.find((runtimeConfig) => runtimeConfig.provider === provider) ??
+    getDefaultProviderRuntimeConfig(provider)
+  ).enabled
 }
 
 function resolveRuntimeConfig(

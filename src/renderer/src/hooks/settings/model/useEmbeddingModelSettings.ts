@@ -4,8 +4,8 @@ import {
   ChatProviderPresets,
   getDefaultProviderRuntimeConfig,
   getModelProviderManifest,
+  getProviderModelLabel,
 } from '@velaros/core/constants/chat'
-import { getAirJellyModelLabel } from '@velaros/core/constants/modelCatalog'
 import { AppError } from '@velaros/core/error'
 import type {
   AgentProviderRuntimeConfig,
@@ -24,6 +24,7 @@ import type { TextSelectOption } from '@velaros/ui/primitives/forms/TextSelect'
 
 import type { EmbeddingModelSettingsCardProps } from '@components/business/model'
 import { useRendererPreferences, useSystemConfig } from '@hooks/app/provider/AppConfigProvider'
+import { isProviderAvailableForModelSelection } from '@utils/model/modelOptions.utils'
 import { useI18n } from '@/i18n'
 
 const DefaultEmbeddingProviderTarget = 'auto' satisfies EmbeddingProviderTarget
@@ -107,7 +108,7 @@ function appendEmbeddingModelOption(
   seen.add(trimmed)
   options.push({
     value: trimmed,
-    label: label?.trim() || (provider === 'airjelly' ? getAirJellyModelLabel(trimmed) : trimmed),
+    label: label?.trim() || getProviderModelLabel(provider, trimmed),
   })
 }
 
@@ -150,7 +151,10 @@ export function resolveEmbeddingModelControlState(
   const visible = providerSelection !== 'auto' && providerSelection !== 'chat-config'
   return {
     visible,
-    disabled: !visible || providerSelection === 'airjelly',
+    disabled:
+      !visible ||
+      (isConcreteEmbeddingProviderTarget(providerSelection) &&
+        isTrue(getModelProviderManifest(providerSelection).providerScript?.embeddingModelLocked)),
   }
 }
 
@@ -191,7 +195,10 @@ export function resolveEmbeddingModelDraft({
   currentProvider: ChatProviderId
   candidateModels: readonly string[]
 }): string {
-  if (providerSelection === 'airjelly')
+  if (
+    isConcreteEmbeddingProviderTarget(providerSelection) &&
+    getModelProviderManifest(providerSelection).providerScript?.embeddingModelLocked
+  )
     return resolveDefaultEmbeddingModelForProvider(providerSelection)
 
   const model = configuredModel.trim()
@@ -215,23 +222,23 @@ export function useEmbeddingModelSettings({
   const { knowledgeEmbedding, providerRuntimeConfigs, setKnowledgeEmbeddingConfig } =
     useSystemConfig().modelProvider
   const providerOptions = useMemo(
-    (): Array<SelectOption<EmbeddingProviderTarget>> =>
-      [
-        {
-          value: 'auto',
-          label: t('settings.embeddingProviderAutoLabel'),
-          description: t('settings.embeddingProviderAutoHint'),
-        },
-        ...ChatProviderPresets.filter(
-          (preset) =>
-            !preset.debugOnly || debugFeaturesEnabled || preset.id === knowledgeEmbedding.provider
-        ).map((preset) => ({
-          value: preset.id,
-          label: preset.label,
-          description: preset.description,
-        })),
-      ],
-    [debugFeaturesEnabled, knowledgeEmbedding.provider, t]
+    (): Array<SelectOption<EmbeddingProviderTarget>> => [
+      {
+        value: 'auto',
+        label: t('settings.embeddingProviderAutoLabel'),
+        description: t('settings.embeddingProviderAutoHint'),
+      },
+      ...ChatProviderPresets.filter(
+        (preset) =>
+          isProviderAvailableForModelSelection(preset.id, providerRuntimeConfigs) &&
+          (!preset.debugOnly || debugFeaturesEnabled || preset.id === knowledgeEmbedding.provider)
+      ).map((preset) => ({
+        value: preset.id,
+        label: preset.label,
+        description: preset.description,
+      })),
+    ],
+    [debugFeaturesEnabled, knowledgeEmbedding.provider, providerRuntimeConfigs, t]
   )
 
   const optionValueSet = useMemo(
@@ -240,8 +247,7 @@ export function useEmbeddingModelSettings({
   )
 
   const providerSelection = useMemo((): EmbeddingProviderTarget => {
-    if (optionValueSet.has(knowledgeEmbedding.provider))
-      return knowledgeEmbedding.provider
+    if (optionValueSet.has(knowledgeEmbedding.provider)) return knowledgeEmbedding.provider
 
     return optionValueSet.has(DefaultEmbeddingProviderTarget)
       ? DefaultEmbeddingProviderTarget
@@ -463,12 +469,16 @@ export function useEmbeddingModelSettings({
   }, [loadModelOptions, modelControlState.disabled, modelControlState.visible])
 
   useEffect(() => {
-    if (providerSelection !== 'airjelly') return
+    if (
+      !isConcreteEmbeddingProviderTarget(providerSelection) ||
+      !getModelProviderManifest(providerSelection).providerScript?.embeddingModelLocked
+    )
+      return
 
-    const airJellyModel = resolveDefaultEmbeddingModelForProvider(providerSelection)
-    if (knowledgeEmbedding.model === airJellyModel) return
+    const lockedModel = resolveDefaultEmbeddingModelForProvider(providerSelection)
+    if (knowledgeEmbedding.model === lockedModel) return
 
-    void setKnowledgeEmbeddingConfig({ model: airJellyModel })
+    void setKnowledgeEmbeddingConfig({ model: lockedModel })
   }, [knowledgeEmbedding.model, providerSelection, setKnowledgeEmbeddingConfig])
 
   const commitModelDraft = useCallback(

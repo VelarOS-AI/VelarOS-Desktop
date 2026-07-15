@@ -60,6 +60,7 @@ export function WorkbenchAgentBrowserPanel({
       webviewRef={stage.webviewRef}
       currentUrl={toNullable(stage.addressUrl ?? browserSurface.browserContext?.url)}
       currentUrlLabel={stage.addressLabel}
+      hasPresentedPage={!!stage.pageState.url}
       isNavigating={stage.isNavigating}
       isPagePending={stage.isPagePending}
       isZooming={stage.isZooming}

@@ -8,11 +8,8 @@ const EmbeddingAdapterKinds = new Set([
   'custom-js',
 ])
 
-export const AirJellyDefaultEmbeddingModelId = 'airjelly/default-embedding'
-
 const DefaultEmbeddingModelsByProvider: Partial<Record<ChatProviderId, string>> = {
   velar: 'velar/embedding',
-  airjelly: AirJellyDefaultEmbeddingModelId,
   openai: 'text-embedding-3-large',
   openrouter: 'openai/text-embedding-3-large',
   qwen: 'text-embedding-v4',
@@ -57,7 +54,11 @@ export function isModelProviderEmbeddingCapable(provider: ChatProviderId): boole
 }
 
 export function resolveDefaultEmbeddingModelForProvider(provider: ChatProviderId): string {
-  return DefaultEmbeddingModelsByProvider[provider] ?? ''
+  return (
+    getModelProviderManifest(provider).providerScript?.embeddingModel ??
+    DefaultEmbeddingModelsByProvider[provider] ??
+    ''
+  )
 }
 
 export function selectEmbeddingModelCandidate(candidateModels: readonly string[]): string {
@@ -79,12 +80,10 @@ export function selectEmbeddingModelCandidate(candidateModels: readonly string[]
 }
 
 export function filterEmbeddingModelCandidates(candidateModels: readonly string[]): string[] {
-  return candidateModels
-    .map(normalizeCandidateModel)
-    .filter((candidate, index, list) => {
-      if (candidate.isBlank || list.indexOf(candidate) !== index) return false
-      return getEmbeddingCandidateScore(candidate) > 0 || candidate === AirJellyDefaultEmbeddingModelId
-    })
+  return candidateModels.map(normalizeCandidateModel).filter((candidate, index, list) => {
+    if (candidate.isBlank || list.indexOf(candidate) !== index) return false
+    return getEmbeddingCandidateScore(candidate) > 0
+  })
 }
 
 export function resolveAutoEmbeddingSelection({

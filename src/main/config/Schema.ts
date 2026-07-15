@@ -21,12 +21,37 @@ export const PersistedProviderAdapterConfigSchema = z.object({
   source: z.string().default(''),
 })
 
+const PersistedProviderScriptManifestSchema = z.object({
+  id: z.string().trim(),
+  label: z.string().trim(),
+  description: z.string().default(''),
+  defaultBaseURL: z.string().default(''),
+  defaultApiKey: z.string().default(''),
+  apiKeyOptional: z.boolean().default(false),
+  baseURLConfigurable: z.boolean().default(false),
+  enabledByDefault: z.boolean().default(true),
+  defaultModel: z.string().default(''),
+  models: z.array(
+    z.object({
+      id: z.string().trim(),
+      label: z.string().trim(),
+      contextWindow: z.number().int().positive().optional(),
+      available: z.boolean().optional(),
+      minPlan: z.string().trim().optional(),
+    })
+  ),
+  embeddingModel: z.string().trim().optional(),
+  embeddingModelLocked: z.boolean().optional(),
+  inlineCompletionModel: z.string().trim().optional(),
+})
+
 export const PersistedProviderRuntimeConfigSchema = z.object({
   provider: z.string().trim(),
   enabled: z.boolean().default(true),
   apiKey: z.string().default(''),
   baseURL: z.string().default(''),
   defaultModel: z.string().default(''),
+  providerScript: PersistedProviderScriptManifestSchema.nullable().optional(),
   adapter: PersistedProviderAdapterConfigSchema.nullable().optional(),
 })
 
@@ -58,7 +83,10 @@ export const PersistedAuxiliaryModelConfigSchema = z.object({
 export const PersistedAdvancedRuntimeConfigSchema = z
   .object({
     // 退役档（如旧的 'tiny'）落到 undefined，等价回退 auto，不让历史配置卡住加载。
-    runProfileOverride: z.enum(['auto', 'compact', 'balanced', 'expanded']).optional().catch(undefined),
+    runProfileOverride: z
+      .enum(['auto', 'compact', 'balanced', 'expanded'])
+      .optional()
+      .catch(undefined),
     /** 旧配置迁移入口；当前权威字段是 system.memory.enabled。 */
     autoMemoryEnabled: z.boolean().optional(),
     maxConcurrentSubAgents: z.number().int().min(1).max(16).optional(),

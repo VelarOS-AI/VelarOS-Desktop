@@ -10,6 +10,7 @@ import { type SelectOption } from '@velaros/ui/primitives/forms/Select'
 
 import type { AuxiliaryModelSettingsCardProps } from '@components/business/model'
 import { useRendererPreferences, useSystemConfig } from '@hooks/app/provider/AppConfigProvider'
+import { isProviderAvailableForModelSelection } from '@utils/model/modelOptions.utils'
 import { useI18n } from '@/i18n'
 
 export const GeneralAuxiliaryModelTaskOrder: AuxiliaryModelTaskId[] = [
@@ -31,7 +32,8 @@ export function useAuxiliaryModelSettings(
 ): AuxiliaryModelSettingsCardProps {
   const { t } = useI18n()
   const { debugFeaturesEnabled } = useRendererPreferences()
-  const { auxiliaryModels, thinking, setAuxiliaryModelConfig } = useSystemConfig().modelProvider
+  const { auxiliaryModels, providerRuntimeConfigs, thinking, setAuxiliaryModelConfig } =
+    useSystemConfig().modelProvider
   const [modelDrafts, setModelDrafts] = useState(() => createModelDrafts(auxiliaryModels))
 
   useEffect(() => {
@@ -48,14 +50,16 @@ export function useAuxiliaryModelSettings(
         description: t('settings.providerFollowChatAutoHint'),
       },
       ...ChatProviderPresets.filter(
-        (preset) => !preset.debugOnly || debugFeaturesEnabled || preset.id === selectedProvider
+        (preset) =>
+          isProviderAvailableForModelSelection(preset.id, providerRuntimeConfigs) &&
+          (!preset.debugOnly || debugFeaturesEnabled || preset.id === selectedProvider)
       ).map((preset) => ({
         value: preset.id,
         label: preset.label,
         description: preset.description,
       })),
     ],
-    [debugFeaturesEnabled, t]
+    [debugFeaturesEnabled, providerRuntimeConfigs, t]
   )
 
   return useMemo(

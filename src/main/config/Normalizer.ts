@@ -1,6 +1,7 @@
 import { isAppResourcePluginId } from '@velaros/core/constants/appResourcePlugins'
 import {
   ChatProviderPresets,
+  createDefaultProviderRuntimeConfigs,
   DefaultChatConfig,
   getChatProviderApiKeyEnv,
   getDefaultProviderRuntimeConfig,
@@ -40,8 +41,6 @@ import {
 } from '@shared/constants/defaultEditor'
 
 import { type PersistedConfigStoreInput, PersistedConfigStoreSchema } from './Schema'
-
-const KnownProviderIds = new Set(ChatProviderPresets.map((preset) => preset.id))
 
 type PersistedChatConfigInput = PersistedConfigStoreInput['chat']
 type PersistedSystemConfigInput = PersistedConfigStoreInput['system']
@@ -202,10 +201,7 @@ class ConfigNormalizer {
       auxiliaryModels: this.normalizeAuxiliaryModelConfigs(input?.auxiliaryModels),
       browser: this.normalizeBrowserConfig(input?.browser),
       appResourcePlugins: this.normalizeAppResourcePluginConfig(input?.appResourcePlugins),
-      memory: this.normalizeMemoryConfig(
-        input?.memory,
-        input?.advancedRuntime?.autoMemoryEnabled
-      ),
+      memory: this.normalizeMemoryConfig(input?.memory, input?.advancedRuntime?.autoMemoryEnabled),
       advancedRuntime: this.normalizeAdvancedRuntimeConfig(input?.advancedRuntime),
     }
   }
@@ -261,7 +257,7 @@ class ConfigNormalizer {
 
   /** 默认 provider runtime 配置，同时应用 API Key 环境变量兜底。 */
   private get defaultProviderRuntimeConfigs(): AgentProviderRuntimeConfig[] {
-    return DefaultSystemConfig.providerRuntimeConfigs.map((config) =>
+    return createDefaultProviderRuntimeConfigs().map((config) =>
       this.applyApiKeyFallback(this.applyProviderEnvFallback(config))
     )
   }
@@ -322,6 +318,7 @@ class ConfigNormalizer {
         fallback.provider,
         input?.defaultModel || this.applyProviderEnvFallback(fallback).defaultModel
       ),
+      providerScript: fallback.providerScript,
       adapter: this.normalizeProviderAdapterConfig(input?.adapter),
     })
     const envAwareBaseConfig = this.applyProviderEnvFallback(baseConfig)
@@ -367,7 +364,7 @@ class ConfigNormalizer {
   private normalizeProviderId(providerId?: LooseOptional<string>): Nullable<ChatProviderId> {
     if (!isString(providerId) || providerId.isBlank) return null
 
-    return KnownProviderIds.has(providerId as ChatProviderId)
+    return ChatProviderPresets.some((preset) => preset.id === providerId)
       ? (providerId as ChatProviderId)
       : null
   }
@@ -450,8 +447,8 @@ class ConfigNormalizer {
     if (raw === 'auto') return { provider: 'auto', model }
     if (raw === 'chat-config') return { provider: 'auto', model }
 
-    if (KnownProviderIds.has(raw as ChatProviderId))
-      return { provider: raw as ChatProviderId, model }
+    const provider = this.normalizeProviderId(raw)
+    if (provider) return { provider, model }
 
     return { provider: fallback, model }
   }
@@ -465,8 +462,8 @@ class ConfigNormalizer {
     const fallback = DefaultSystemConfig.contextSummarizer.provider
     if (!raw || raw === 'chat-config') return { provider: 'chat-config', model }
 
-    if (KnownProviderIds.has(raw as ChatProviderId))
-      return { provider: raw as ChatProviderId, model }
+    const provider = this.normalizeProviderId(raw)
+    if (provider) return { provider, model }
 
     return { provider: fallback, model }
   }
@@ -485,11 +482,8 @@ class ConfigNormalizer {
       if (!rawProvider || rawProvider === 'chat-config')
         return [taskId, { provider: 'chat-config', model, ...enabledPatch }] as const
 
-      if (KnownProviderIds.has(rawProvider as ChatProviderId))
-        return [
-          taskId,
-          { provider: rawProvider as ChatProviderId, model, ...enabledPatch },
-        ] as const
+      const provider = this.normalizeProviderId(rawProvider)
+      if (provider) return [taskId, { provider, model, ...enabledPatch }] as const
 
       return [taskId, { provider: defaultConfig.provider, model, ...enabledPatch }] as const
     })

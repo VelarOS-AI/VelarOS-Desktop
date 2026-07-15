@@ -329,6 +329,26 @@ export interface AppOpenSettingsWindowRequest {
   request?: number
 }
 
+export type DesktopUpdatePhase =
+  | 'idle'
+  | 'checking'
+  | 'available'
+  | 'downloading'
+  | 'downloaded'
+  | 'error'
+
+export interface DesktopUpdateState {
+  revision: number
+  phase: DesktopUpdatePhase
+  currentVersion: string
+  targetVersion?: string
+  percent?: number
+  transferredBytes?: number
+  totalBytes?: number
+  bytesPerSecond?: number
+  error?: string
+}
+
 export interface AppCrewBrowserPreviewWindowIdentity {
   parentCrewSessionId: string
   instanceId: string
@@ -351,6 +371,9 @@ export interface SystemSetAppResourcePluginEnabledRequest {
 
 export type IpcRequestContracts = {
   [IpcChannel.App_GetVersion]: IpcRequestContract<void, string>
+  [IpcChannel.App_GetUpdateState]: IpcRequestContract<void, Result<DesktopUpdateState>>
+  [IpcChannel.App_DownloadUpdate]: IpcRequestContract<void, Result<DesktopUpdateState>>
+  [IpcChannel.App_RestartToUpdate]: IpcRequestContract<void, Result<void>>
   [IpcChannel.App_OpenChatWindow]: IpcRequestContract<void, void>
   [IpcChannel.App_OpenSettingsWindow]: IpcRequestContract<
     AppOpenSettingsWindowRequest | undefined,
@@ -1076,6 +1099,7 @@ export type IpcRequestContracts = {
 
 export type IpcEventContracts = {
   [IpcChannel.App_LightOpenFile]: IpcEventContract<string>
+  [IpcChannel.App_UpdateStateChanged]: IpcEventContract<DesktopUpdateState>
   [IpcChannel.App_CrewBrowserPreviewWindowsChanged]: IpcEventContract<
     AppCrewBrowserPreviewWindowIdentity[]
   >

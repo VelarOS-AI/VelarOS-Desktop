@@ -108,7 +108,7 @@ class Embeddings {
     // 每次生成前读取最新配置，用户切换 provider 后无需重启进程。
     const runtime = this.getEmbeddingRuntimeConfig({ requireConfigured: true })
     const request = this.embeddingApi.buildEmbeddingRequest(runtime, texts)
-    // AirJelly 等 provider 可以提供自定义 execute；普通 provider 走通用 HTTP JSON 客户端。
+    // 注入式 provider 可以提供自定义 execute；普通 provider 走通用 HTTP JSON 客户端。
     const payload = request.execute
       ? await request.execute()
       : await this.httpClient.postJson<unknown>(request.url, {
@@ -188,7 +188,7 @@ class Embeddings {
 
     throw new AppError(
       'VALIDATION',
-      'OpenAI embedding provider 配置了 JWT/Gateway token。请改用 OpenAI sk- key，或把向量供应商切到 AirJelly/OpenRouter。'
+      'OpenAI embedding provider 配置了 JWT/Gateway token。请改用 OpenAI sk- key，或切换到支持 embedding 的 provider。'
     )
   }
 
@@ -216,7 +216,7 @@ class Embeddings {
     return target
   }
 
-  /** 解析 embedding model；AirJelly 的可见默认模型由 provider script 在请求阶段映射到 Gateway 默认。 */
+  /** 解析 embedding model；注入式 provider 的默认模型由脚本 manifest 声明。 */
   private resolveEmbeddingModel(provider: ChatProviderId, requestedModel: string): string {
     const model = requestedModel.trim() || resolveDefaultEmbeddingModelForProvider(provider)
     if (!model.isBlank) return model

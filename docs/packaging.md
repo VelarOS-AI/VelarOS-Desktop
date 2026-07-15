@@ -50,23 +50,22 @@ xcrun notarytool store-credentials "velaros-notary" \
   --apple-id "你的 Apple 账户邮箱" \
   --team-id BQLV66VD9C
 
-APPLE_KEYCHAIN_PROFILE=velaros-notary bun run release:mac
+APPLE_KEYCHAIN_PROFILE=velaros-notary bun run scripts:run release:mac
 ```
 
 完整候选发布使用同一个本机钥匙串 profile：
 
 ```bash
-APPLE_KEYCHAIN_PROFILE=velaros-notary bun run release:one-click --channel canary
+bun run release --channel canary
 ```
 
 修复已发布的同版本 Desktop 坏包时必须额外显式传入 `--replace-existing`；普通发布不要使用：
 
 ```bash
-APPLE_KEYCHAIN_PROFILE=velaros-notary \
-  bun run release:one-click --channel canary --replace-existing
+bun run release --channel canary --replace-existing
 ```
 
-该入口在本机构建、公证并 staged 上传 macOS 资产，然后让 GitHub Actions 只构建 Windows/Linux。Apple 证书和公证凭据不进入 GitHub；如果本机 `gh auth token` 无权写目标私有 Release 仓库，可仅在当前终端设置 `VELAROS_RELEASE_REPO_TOKEN`。
+`release` 会自动使用 `APPLE_KEYCHAIN_PROFILE`，未设置时默认检查 `velaros-notary`。它先在本机构建、公证并 staged 上传 macOS 资产，再分别触发 Desktop 与 Plugins 两条 GitHub 工作流；Apple 证书和公证凭据不进入 GitHub。如果本机 `gh auth token` 无权写目标私有 Release 仓库，可仅在当前终端设置 `VELAROS_RELEASE_REPO_TOKEN`。
 
 一键入口会先完成候选资产布局与远端配置预检，再开始耗时的 macOS 签名/公证。相同源码提交已经成功 staged 的 macOS 资产会在重试时直接复用，包括 `--replace-existing` 修复发布；因此 Windows/Linux 工作流或后续网络步骤失败时，不会再次提交 Apple 公证。公证仍必须发生在最终 DMG/ZIP 生成之前，确保安装包内是已经装订票据的应用。
 
@@ -121,8 +120,8 @@ bun run scripts:run plugins:build             # 或在后面追加指定插件 i
 bun run scripts:run plugins:archive           # 生成当前平台 tar.gz + manifest.json
 ```
 
-正式发布会先按插件版本查询私有 GitHub Release：版本已经有完成 manifest 时跳过；缺失版本先在本机生成并 staged 上传 `darwin-arm64`，再由 Windows/Linux runner 构建另外两个平台。Cloud 保存 tag + asset ID，使用只读 GitHub 凭据取得下载响应；Desktop 固定通过 `/v1/plugins/*` 下载，不保存或推断上游地址。
+插件使用完全独立的发布通道。正式发布按每个 `plugin id + version` 查询私有 GitHub Release：单个插件版本已有完成 manifest 时只跳过该插件；其余变化插件继续构建；全部插件都一致时整条 Plugins 工作流不触发。缺失版本先在本机生成并 staged 上传 `darwin-arm64`，再由独立的 Windows/Linux plugin job 构建另外两个平台。Cloud 保存 tag + asset ID，使用只读 GitHub 凭据取得下载响应；Desktop 固定通过 `/v1/plugins/*` 下载，不保存或推断上游地址。
 
 **本地端到端验证**：为本地 Cloud 配置一个 HTTPS 测试产物源，登录 Desktop 后从插件面板安装；验证 Cloud 返回 401/403 权限结果以及年度版、永久版、试用账户的安装成功路径。
 
-> 本地执行 `plugins:archive` 仍只生成当前机器的平台。一键发布会先把 darwin-arm64 插件 staged 上传；Release CI 只归档 win32-x64、linux-x64，并在最终发布时把远端 staged 清单与两平台合并校验。
+> 本地执行 `plugins:archive` 仍只生成当前机器的平台。一键发布会先把有变化的 darwin-arm64 插件 staged 上传；`Release Plugins` 工作流只处理这些插件 ID 的 win32-x64、linux-x64 产物，并从三个 staged 清单汇总部署。

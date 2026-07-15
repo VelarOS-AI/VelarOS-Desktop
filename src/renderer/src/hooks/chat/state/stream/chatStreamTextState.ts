@@ -79,7 +79,7 @@ function findMergeableThinkingBlockIndex(blocks: readonly ContentBlock[]): numbe
   // 纯按「相邻」判定,不看 id:只有紧邻的最后一块是思考块才续写。
   //   - 中间夹了 tool-call/文本 → 是模型的另一段思考,自然拆成新块(修掉了旧代码
   //     跨过 tool-call 向前找、把工具前后两段不同思考并成一块的 bug)。
-  //   - 不引入 id 拆分:部分 provider(如 AirJelly)几乎每个 reasoning 增量都换一个 id,
+  //   - 不引入 id 拆分:部分 provider 几乎每个 reasoning 增量都换一个 id,
   //     一旦按 id 拆,一整段思考会被打散成大量碎块。id 在这里不可靠,一律忽略。
   const lastIndex = blocks.length - 1
   const lastBlock = blocks[lastIndex]

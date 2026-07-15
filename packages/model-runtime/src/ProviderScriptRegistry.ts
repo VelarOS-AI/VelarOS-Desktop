@@ -8,7 +8,7 @@ import { createGoogleGenerativeAI } from '@ai-sdk/google'
 import { createOpenAI } from '@ai-sdk/openai'
 import type { LanguageModel } from 'ai'
 
-import { ChatProviderPresets } from '@velaros/core/constants/chat'
+import { ModelProviderOperationalManifests } from '@velaros/core/constants/modelProviderManifest'
 import { AppError } from '@velaros/core/error'
 import { logRuntime } from '@velaros/core/logger'
 import type {
@@ -16,6 +16,7 @@ import type {
   ListProviderModelsRequest,
   ModelRequestOptions,
   ProviderModelCatalogEntry,
+  ProviderScriptManifest,
   ValidateProviderRuntimeRequest,
 } from '@velaros/core/types'
 
@@ -116,9 +117,7 @@ export interface ProviderScriptHelpers {
 }
 
 export interface ProviderScriptDefinition {
-  providerId?: LooseOptional<string>
-  id?: LooseOptional<string>
-  label?: LooseOptional<string>
+  manifest: ProviderScriptManifest
   createLanguageModelFactory?: (input: ProviderScriptInput) => LanguageModelFactory
   createEmbeddingRequest?: (
     input: ProviderScriptInput & {
@@ -144,6 +143,7 @@ export interface ProviderScriptDefinition {
 export interface LoadedProviderScript {
   providerId: ChatProviderId
   label: string
+  manifest: ProviderScriptManifest
   scriptPath: string
   configPath: string
   definition: ProviderScriptDefinition
@@ -154,7 +154,9 @@ const ProviderScriptLog = logRuntime.tag('ProviderScriptRegistry')
 const ProviderScriptRequire = createRequire(
   typeof __filename === 'string' ? __filename : import.meta.url
 )
-const KnownProviderIds = new Set(ChatProviderPresets.map((preset) => preset.id))
+const BuiltInProviderIds = new Set<string>(
+  ModelProviderOperationalManifests.map((manifest) => manifest.id)
+)
 
 function resolveProviderScriptDevConfigCandidates(
   cwd = process.cwd(),
@@ -214,6 +216,11 @@ class ProviderScriptRegistry {
   public getProviderScript(provider: ChatProviderId): Nullable<LoadedProviderScript> {
     this.ensureLoaded()
     return toNullable(this.scripts.get(provider))
+  }
+
+  public listProviderManifests(): ProviderScriptManifest[] {
+    this.ensureLoaded()
+    return [...this.scripts.values()].map((script) => script.manifest)
   }
 
   public requireProviderScript(provider: ChatProviderId): LoadedProviderScript {
@@ -292,15 +299,17 @@ class ProviderScriptRegistry {
   }
 
   public async fetchTavily(
-    provider: ChatProviderId,
     path: '/api/tavily/search' | '/api/tavily/extract',
     body: Record<string, unknown>,
-    signal?: AbortSignal
+    signal?: AbortSignal,
+    provider?: ChatProviderId
   ): Promise<unknown> {
-    const script = this.requireProviderScript(provider)
-    if (!script.definition.fetchTavily) {
-      throw new AppError('VALIDATION', `${provider} provider script 未提供 fetchTavily。`)
-    }
+    this.ensureLoaded()
+    const script = provider
+      ? this.requireProviderScript(provider)
+      : [...this.scripts.values()].find((candidate) => candidate.definition.fetchTavily)
+    if (!script?.definition.fetchTavily)
+      throw new AppError('VALIDATION', '当前注入的 provider script 未提供 fetchTavily。')
 
     return script.definition.fetchTavily({
       path,
@@ -375,17 +384,13 @@ class ProviderScriptRegistry {
         scriptPath: resolvedScriptPath,
       })
       const definition = this.normalizeLoadedDefinition(exported, helpers)
-      const providerId = normalizeProviderId(definition.providerId ?? definition.id)
-      if (!providerId) {
-        throw new AppError(
-          'VALIDATION',
-          `provider script 缺少有效 providerId：${resolvedScriptPath}`
-        )
-      }
+      const manifest = normalizeProviderScriptManifest(definition.manifest)
+      const providerId = manifest.id
 
       this.scripts.set(providerId, {
         providerId,
-        label: definition.label?.trim() || providerId,
+        label: manifest.label,
+        manifest,
         scriptPath: resolvedScriptPath,
         configPath,
         definition,
@@ -415,7 +420,7 @@ class ProviderScriptRegistry {
       if (!isPlainObject(generated)) {
         throw new AppError('VALIDATION', 'provider script factory 必须返回对象。')
       }
-      return generated as ProviderScriptDefinition
+      return generated as unknown as ProviderScriptDefinition
     }
 
     if (!isPlainObject(candidate)) {
@@ -428,10 +433,10 @@ class ProviderScriptRegistry {
       if (!isPlainObject(generated)) {
         throw new AppError('VALIDATION', 'createProviderScript 必须返回对象。')
       }
-      return generated as ProviderScriptDefinition
+      return generated as unknown as ProviderScriptDefinition
     }
 
-    return candidate as ProviderScriptDefinition
+    return candidate as unknown as ProviderScriptDefinition
   }
 
   private createHelpers(input: {
@@ -599,11 +604,53 @@ function normalizeRuntimeMetadata(value: unknown): Nullable<ProviderScriptRuntim
   }
 }
 
-function normalizeProviderId(value: unknown): Nullable<ChatProviderId> {
-  const providerId = isString(value) ? value.trim() : ''
-  if (!KnownProviderIds.has(providerId as ChatProviderId)) return null
+function normalizeInjectedProviderId(value: unknown): Nullable<ChatProviderId> {
+  const providerId = trimmedStringOrEmpty(value)
+  if (!/^[a-z][a-z0-9._-]{1,63}$/u.test(providerId)) return null
+  if (BuiltInProviderIds.has(providerId)) return null
 
   return providerId as ChatProviderId
+}
+
+function normalizeProviderScriptManifest(value: unknown): ProviderScriptManifest {
+  if (!isPlainObject(value)) throw new AppError('VALIDATION', 'provider script 缺少 manifest。')
+
+  const id = normalizeInjectedProviderId(value.id)
+  if (!id)
+    throw new AppError('VALIDATION', 'provider script manifest.id 无效或与内置 provider 冲突。')
+
+  const label = trimmedStringOrEmpty(value.label)
+  const description = trimmedStringOrEmpty(value.description)
+  const defaultModel = trimmedStringOrEmpty(value.defaultModel)
+  const models = normalizeProviderScriptModels(value.models)
+  if (!label || !description || !defaultModel || models.isEmpty)
+    throw new AppError(
+      'VALIDATION',
+      'provider script manifest 必须声明 label、description、defaultModel 和 models。'
+    )
+  if (!models.some((model) => model.id === defaultModel))
+    throw new AppError('VALIDATION', 'provider script manifest.defaultModel 必须存在于 models。')
+
+  return {
+    id,
+    label,
+    description,
+    defaultBaseURL: trimmedStringOrEmpty(value.defaultBaseURL),
+    defaultApiKey: trimmedStringOrEmpty(value.defaultApiKey),
+    apiKeyOptional: optionalWhen(isBoolean, value.apiKeyOptional) ?? true,
+    baseURLConfigurable: optionalWhen(isBoolean, value.baseURLConfigurable) ?? false,
+    enabledByDefault: optionalWhen(isBoolean, value.enabledByDefault) ?? true,
+    defaultModel,
+    models,
+    embeddingModel: optionalTrimmedString(value.embeddingModel),
+    embeddingModelLocked: optionalWhen(isBoolean, value.embeddingModelLocked),
+    inlineCompletionModel: optionalTrimmedString(value.inlineCompletionModel),
+  }
+}
+
+function optionalTrimmedString(value: unknown): string | undefined {
+  const normalized = trimmedStringOrEmpty(value)
+  return normalized || undefined
 }
 
 function toPositiveInteger(value: unknown): Nullable<number> {

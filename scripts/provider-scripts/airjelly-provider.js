@@ -1136,8 +1136,26 @@ module.exports = ({ helpers }) => {
   const client = new AirJellyGatewayClient()
 
   return {
-    providerId: 'airjelly',
-    label: 'AirJelly',
+    manifest: {
+      id: 'airjelly',
+      label: 'AirJelly',
+      description: '由本地注入脚本提供的模型与认证服务。',
+      defaultBaseURL: DEFAULT_GATEWAY_URL,
+      defaultApiKey: 'airjelly-managed',
+      apiKeyOptional: true,
+      baseURLConfigurable: true,
+      enabledByDefault: true,
+      defaultModel: AUTO_MODEL_ID,
+      models: [AUTO_MODEL_ID, ...TIER_IDS].map((id) => ({
+        id,
+        label: getAirJellyModelLabel(id),
+        contextWindow: AUTO_FALLBACK_CONTEXT_WINDOW,
+        available: true,
+      })),
+      embeddingModel: DEFAULT_EMBEDDING_MODEL_ID,
+      embeddingModelLocked: true,
+      inlineCompletionModel: 'lite',
+    },
 
     async validate({ baseURL }) {
       await client.getAgentModelConfig(client.resolveGatewayUrl(baseURL))

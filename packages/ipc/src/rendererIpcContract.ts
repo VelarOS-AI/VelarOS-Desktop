@@ -264,6 +264,7 @@ import type {
   AppOpenSettingsWindowRequest,
   CustomAgentIdRequest,
   CustomAgentSaveRequest,
+  DesktopUpdateState,
   SkillIdRequest,
   SystemInstallAppResourcePluginRequest,
   SystemInstallCliConnectorRequest,
@@ -277,6 +278,10 @@ import type {
 
 export interface RendererIpcMethodTable {
   getVersion: () => Promise<string>
+  getUpdateState: () => Promise<Result<DesktopUpdateState>>
+  downloadUpdate: () => Promise<Result<DesktopUpdateState>>
+  restartToUpdate: () => Promise<Result<void>>
+  onUpdateStateChanged: (listener: (state: DesktopUpdateState) => void) => () => void
   openChatWindow: () => Promise<void>
   openSettingsWindow: (request?: AppOpenSettingsWindowRequest) => Promise<void>
   openWorkbenchWindow: (request?: AppOpenWorkbenchWindowRequest) => Promise<void>
@@ -831,6 +836,10 @@ type RendererIpcMethodPick<K extends keyof RendererIpcMethodTable> = Pick<Render
 export interface RendererIpcApi {
   app: RendererIpcMethodPick<
     | 'getVersion'
+    | 'getUpdateState'
+    | 'downloadUpdate'
+    | 'restartToUpdate'
+    | 'onUpdateStateChanged'
     | 'openChatWindow'
     | 'openSettingsWindow'
     | 'openWorkbenchWindow'

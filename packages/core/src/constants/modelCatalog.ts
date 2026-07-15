@@ -1,6 +1,6 @@
 import '../extensions'
 
-import type { ChatProviderId } from '@velaros/core/types'
+import type { ChatProviderId, ProviderScriptManifest } from '@velaros/core/types'
 
 import {
   DirectOpenAICompatibleProviderIds,
@@ -12,28 +12,9 @@ export {
   OpenRouterCompatibleProviderIds,
 } from './modelProviderManifest'
 
-export const AirJellyAutoModelId = 'auto'
-export const AirJellyAutoFallbackContextWindow = 200_000
-export const AirJellyModelTierIds = ['lite', 'pro', 'ultra'] as const
-export type AirJellyModelTierId = (typeof AirJellyModelTierIds)[number]
-export type AirJellyModelSelectionId = typeof AirJellyAutoModelId | AirJellyModelTierId
-export const AirJellyModelLabels = {
-  [AirJellyAutoModelId]: 'Auto',
-  lite: 'Lite',
-  pro: 'Pro',
-  ultra: 'Ultra',
-} as const satisfies Record<AirJellyModelSelectionId, string>
 export const OpenRouterAutoModelId = 'openrouter/auto'
 export const OpenRouterFreeModelId = 'openrouter/free'
 export const VelarAutoModelId = 'velar/auto'
-
-export function isAirJellyModelTierId(value: unknown): value is AirJellyModelTierId {
-  return AirJellyModelTierIds.includes(value as AirJellyModelTierId)
-}
-
-export function getAirJellyModelLabel(model: string): string {
-  return AirJellyModelLabels[model as AirJellyModelSelectionId] ?? model
-}
 
 export function isOpenRouterCompatibleProvider(providerId: ChatProviderId): boolean {
   return OpenRouterCompatibleProviderIds.includes(
@@ -56,7 +37,6 @@ export const CustomModelProviderIds = [
   'deepseek',
   ...DirectOpenAICompatibleProviderIds,
   'custom',
-  'airjelly',
 ] as const satisfies readonly ChatProviderId[]
 
 export interface ModelCapabilityProfile {
@@ -162,15 +142,6 @@ const OpenRouterCompatibleModelCatalog: ProviderModelDefinition[] = [
   { id: 'cohere/command-a', contextWindow: 256_000 },
   { id: 'ai21/jamba-large-1.7', contextWindow: 256_000 },
 ]
-
-const AirJellySharedProviderCatalog = {
-  provider: 'airjelly',
-  defaultModel: AirJellyAutoModelId,
-  models: [AirJellyAutoModelId, ...AirJellyModelTierIds].map((id) => ({
-    id,
-    contextWindow: AirJellyAutoFallbackContextWindow,
-  })),
-} satisfies SharedProviderCatalog
 
 const VelarSharedProviderCatalog = {
   provider: 'velar',
@@ -349,8 +320,8 @@ const LmStudioProviderCatalog = {
 
 const OpenAICompatibleGatewayProviderCatalog = {
   provider: 'freellmapi',
-  defaultModel: AirJellyAutoModelId,
-  models: [{ id: AirJellyAutoModelId, contextWindow: AirJellyAutoFallbackContextWindow }],
+  defaultModel: 'auto',
+  models: [{ id: 'auto', contextWindow: 200_000 }],
 } satisfies SharedProviderCatalog
 
 const sharedProviderCatalogs = [
@@ -392,7 +363,6 @@ const sharedProviderCatalogs = [
   OpenAICompatibleGatewayProviderCatalog,
   CustomProviderCatalog,
   VelarSharedProviderCatalog,
-  AirJellySharedProviderCatalog,
 ] as const satisfies readonly SharedProviderCatalog[]
 
 export const SharedProviderCatalogs: SharedProviderCatalog[] = sharedProviderCatalogs.map(
@@ -412,6 +382,47 @@ const SharedProviderCatalogMap = new Map(
 export const DefaultProviderModels: Record<ChatProviderId, string> = Object.fromEntries(
   SharedProviderCatalogs.map((catalog) => [catalog.provider, catalog.defaultModel])
 ) as Record<ChatProviderId, string>
+
+const ProviderScriptCatalogIds = new Set<ChatProviderId>()
+
+/** 用已加载脚本声明的模型目录替换动态 provider 目录。 */
+export function replaceProviderScriptCatalogs(manifests: readonly ProviderScriptManifest[]): void {
+  ProviderScriptCatalogIds.forEach((providerId) => {
+    delete DefaultProviderModels[providerId]
+  })
+
+  const retained = SharedProviderCatalogs.filter(
+    (catalog) => !ProviderScriptCatalogIds.has(catalog.provider)
+  )
+  const injected = manifests.map(
+    (manifest): SharedProviderCatalog => ({
+      provider: manifest.id,
+      defaultModel: manifest.defaultModel,
+      models: manifest.models.map((model) => ({
+        id: model.id,
+        contextWindow: model.contextWindow,
+      })),
+    })
+  )
+
+  ProviderScriptCatalogIds.clear()
+  manifests.forEach((manifest) => ProviderScriptCatalogIds.add(manifest.id))
+  SharedProviderCatalogs.splice(0, SharedProviderCatalogs.length, ...retained, ...injected)
+  SharedProviderCatalogMap.clear()
+  SharedProviderCatalogs.forEach((catalog) => {
+    SharedProviderCatalogMap.set(catalog.provider, catalog)
+    DefaultProviderModels[catalog.provider] = catalog.defaultModel
+  })
+
+  KnownModelContextWindows.clear()
+  SharedProviderCatalogs.forEach((catalog) => {
+    catalog.models.forEach((model) => {
+      if (isNumber(model.contextWindow)) {
+        KnownModelContextWindows.set(model.id, model.contextWindow)
+      }
+    })
+  })
+}
 
 export const OpenAiOnlyModels = new Set(
   SharedProviderCatalogMap.get('openai')
@@ -899,62 +910,6 @@ function resolveKnownModelContextWindow(model: string): Nullable<number> {
   return null
 }
 
-function buildAirJellyModelLookupCandidates(
-  model: string,
-  provider?: LooseOptional<string>
-): string[] {
-  const candidates: string[] = []
-  const seen = new Set<string>()
-  const normalizedProvider = provider?.trim().toLowerCase() ?? ''
-  const normalizedModel = model.trim().toLowerCase()
-
-  if (normalizedProvider && normalizedModel && !normalizedModel.includes('/')) {
-    addCandidate(candidates, seen, `${normalizedProvider}/${normalizedModel}`)
-  }
-
-  buildModelLookupCandidates(model).forEach((candidate) => {
-    addCandidate(candidates, seen, candidate)
-  })
-
-  return candidates
-}
-
-function normalizeAirJellyBedrockAnthropicModel(candidate: string): Nullable<string> {
-  const normalized = candidate.trim().toLowerCase()
-  const match = /^(?:global|us|eu|apac)\.anthropic\.(.+)$/u.exec(normalized)
-  return toNullable(match?.[1])
-}
-
-function resolveAirJellySpecificModelContextWindow(
-  model: string,
-  provider?: LooseOptional<string>
-): Nullable<number> {
-  const candidates = buildAirJellyModelLookupCandidates(model, provider)
-
-  for (const candidate of candidates) {
-    const bedrockAnthropicModel = normalizeAirJellyBedrockAnthropicModel(candidate)
-    if (!bedrockAnthropicModel) {
-      continue
-    }
-
-    const contextWindow = resolveKnownModelContextWindow(bedrockAnthropicModel)
-    if (isNumber(contextWindow)) return contextWindow
-  }
-
-  return null
-}
-
-export function resolveAirJellyAutoContextWindow(
-  model: string,
-  provider?: LooseOptional<string>
-): number {
-  return (
-    resolveAirJellySpecificModelContextWindow(model, provider) ??
-    resolveOpenRouterCompatibleModelContextWindow(model, provider) ??
-    AirJellyAutoFallbackContextWindow
-  )
-}
-
 export interface ProviderModelResolution {
   model: string
   didFallback: boolean
@@ -988,7 +943,10 @@ export function resolveProviderModelSelection(
   const requestedModel = currentModel?.trim() ?? ''
   const suggestions = getVisibleProviderModels(providerId, getSharedProviderModels(providerId))
 
-  if (CustomModelProviderIds.includes(providerId) && !requestedModel.isBlank)
+  if (
+    CustomModelProviderIds.includes(providerId as (typeof CustomModelProviderIds)[number]) &&
+    !requestedModel.isBlank
+  )
     return {
       model: requestedModel,
       didFallback: false,

@@ -52,8 +52,10 @@ import {
   MaxConnectionRetryAttempts,
 } from './retry'
 import {
+  buildOutputTruncationContinuationPrompt,
   type ConsumeAssistantStreamArgs,
   type InterruptedStreamPartial,
+  isOutputTruncationError,
   isReasoningOnlyEmptyResponseError,
   StreamConsumer,
   type StreamConsumerEvents,
@@ -63,6 +65,7 @@ import {
 
 const PromptCacheMinStableSystemChars = 2000
 const MaxStreamContinuationRecoveryAttempts = 1
+const MaxOutputTruncationRecoveryAttempts = 2
 const MaxReasoningOnlyVisibleAnswerRecoveryAttempts = 2
 
 interface SystemPromptDelivery {
@@ -478,20 +481,27 @@ class StreamTurn<TToolContext extends StreamTurnToolContext = StreamTurnToolCont
           streamContinuationRecoveries += 1
           this.emitProviderTurnSnapshot(args, providerTurnReducer, { requirePendingTools: true })
           providerTurnReducer = null
+          const outputWasTruncated = isOutputTruncationError(appError)
+          const maxContinuationAttempts = outputWasTruncated
+            ? MaxOutputTruncationRecoveryAttempts
+            : MaxStreamContinuationRecoveryAttempts
           const appendedAssistant = this.appendInterruptedStreamRecoveryMessages(
             args.history,
-            interruptedPartial
+            interruptedPartial,
+            outputWasTruncated ? 'output-truncation' : 'connection'
           )
           args.events.emitRuntime(
             ChatRuntimeEvents.retryingTurn(
               args.turn,
               streamContinuationRecoveries,
-              MaxStreamContinuationRecoveryAttempts,
+              maxContinuationAttempts,
               appError.message
             )
           )
           this.log.warn(
-            'model stream interrupted after partial output, requesting continuation',
+            outputWasTruncated
+              ? 'model output truncated after partial output, requesting continuation'
+              : 'model stream interrupted after partial output, requesting continuation',
             {
               turn: args.turn,
               model: args.model,
@@ -601,15 +611,19 @@ class StreamTurn<TToolContext extends StreamTurnToolContext = StreamTurnToolCont
   ): partial is InterruptedStreamPartial {
     if (!partial) return false
     if (args.abortSignal.aborted) return false
-    if (recoveryAttempts >= MaxStreamContinuationRecoveryAttempts) return false
     if (partial.assistantContent.isEmpty && !partial.hasPendingToolCalls) return false
 
-    return this.connectionRetryHelper.isTransientConnectionError(AppError.from(error))
+    const appError = AppError.from(error)
+    if (isOutputTruncationError(appError)) return recoveryAttempts < MaxOutputTruncationRecoveryAttempts
+    if (recoveryAttempts >= MaxStreamContinuationRecoveryAttempts) return false
+
+    return this.connectionRetryHelper.isTransientConnectionError(appError)
   }
 
   private appendInterruptedStreamRecoveryMessages(
     history: ModelMessage[],
-    partial: InterruptedStreamPartial
+    partial: InterruptedStreamPartial,
+    reason: 'connection' | 'output-truncation'
   ): boolean {
     const beforeLength = history.length
     this.turnHistoryHelper.appendAssistantMessage(history, partial.assistantContent)
@@ -617,7 +631,9 @@ class StreamTurn<TToolContext extends StreamTurnToolContext = StreamTurnToolCont
 
     history.push(
       createInternalFollowUpMessage(
-        this.buildInterruptedStreamRecoveryPrompt(partial, appendedAssistant)
+        reason === 'output-truncation'
+          ? buildOutputTruncationContinuationPrompt(appendedAssistant)
+          : this.buildInterruptedStreamRecoveryPrompt(partial, appendedAssistant)
       )
     )
     return appendedAssistant

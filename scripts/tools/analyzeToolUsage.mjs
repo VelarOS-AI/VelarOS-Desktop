@@ -294,7 +294,7 @@ function str(v) {
 /**
  * 从 turnContexts 抽取本会话实际跑过的真实底层模型（去重、按首次出现排序）。
  *
- * AirJelly 等网关会把用户选的档位（如 `auto`）在运行时解析成真实模型，真实值落在
+ * 注入式网关会把用户选择在运行时解析成真实模型，真实值落在
  * `roleRuntimeModel.providerModel`；`selectedModel` 只是用户选择、可能为空或为档位名。
  * 字段路径参见 packages/core/src/types/agent.ts 的 StreamTurnContextPayload。
  */
@@ -462,7 +462,7 @@ function renderMarkdown(a, opts, warnings) {
     )
   }
   L.push('')
-  // 按模型（真实底层模型；AirJelly 等隐藏档在此还原成实跑模型）
+  // 按模型（真实底层模型；注入式网关的逻辑选择在此还原成实跑模型）
   L.push(`## 按模型（实际运行的底层模型）`)
   L.push('')
   L.push(`| 模型 | 会话 | 调用 | 成功 | 失败 | 成功率 |`)

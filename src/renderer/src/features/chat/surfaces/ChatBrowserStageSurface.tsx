@@ -470,6 +470,7 @@ function ChatBrowserMainPane({
         currentUrl={toNullable(stage.addressUrl ?? browserSurface.browserContext?.url)}
         currentUrlLabel={stage.addressLabel}
         fitViewportWidth={fitViewportWidth}
+        hasPresentedPage={!!stage.pageState.url}
         isNavigating={stage.isNavigating}
         isPagePending={stage.isPagePending}
         isZooming={stage.isZooming}

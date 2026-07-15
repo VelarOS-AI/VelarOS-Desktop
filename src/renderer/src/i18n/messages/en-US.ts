@@ -855,6 +855,18 @@ export const enUSMessages = {
       'Agent-created scripts remain off until you explicitly enable them.',
   },
   sidebar: {
+    updateAvailableLabel: 'Download VelarOS {version}',
+    updateDownloadingLabel: 'Downloading update: {percent}%',
+    updateRetryLabel: 'Retry VelarOS {version} download',
+    updateDownloadedTitle: 'Update downloaded',
+    updateDownloadedDescription: 'VelarOS {version} will be applied the next time it starts.',
+    updateRestartNow: 'Restart now',
+    updateDownloadFailedTitle: 'Update download failed',
+    updateDownloadFailedDescription:
+      'Check your connection, then click the update button to retry.',
+    updateRestartFailedTitle: 'Could not restart now',
+    updateRestartFailedDescription:
+      'The update will be applied the next time VelarOS starts normally.',
     primaryNavigationAriaLabel: 'Primary navigation',
     expand: 'Expand navigation',
     collapse: 'Collapse navigation',
@@ -3035,7 +3047,7 @@ export const enUSMessages = {
       'Use the same provider and credentials as the active chat; follows the session provider when one is active.',
     embeddingModelLabel: 'Embedding model',
     embeddingModelHint:
-      'Auto fills this in. AirJelly uses the default embedding model from its script.',
+      'Auto fills this in. Injected providers use the default embedding model declared by their script.',
     embeddingModelPlaceholder: 'For example text-embedding-3-large',
     summarizerProviderLabel: 'Context summarizer provider',
     summarizerProviderHint:

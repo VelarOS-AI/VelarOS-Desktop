@@ -2,6 +2,10 @@
 
 VelarOS unified UI component library: cross-project **primitives** + VelarOS **product shell**.
 
+## Development
+
+Run `bun run --cwd packages/ui dev` from the repository root to start the standalone browser component library. Pass `-- --no-open` to skip opening the browser automatically.
+
 ## Responsibility
 
 This package owns reusable UI primitives, product-level VelarOS shell components, shared CSS component classes, and design token CSS for renderer surfaces. It must stay independent from renderer features, IPC, storage, and app-specific business models.

@@ -228,7 +228,7 @@ Agent 内核越复杂，越需要 trace、replay、scenario eval 和 regression 
 
 完成标准：
 
-- AirJelly 类产品可以实现事件、画像、偏好、任务记忆
+- 上层产品可以实现事件、画像、偏好、任务记忆
 - Coding 产品可以实现项目决策、验证经验、代码约定
 - 两类产品复用同一套 memory substrate，而不是复制存储和召回链路
 
@@ -282,7 +282,7 @@ Agent 内核越复杂，越需要 trace、replay、scenario eval 和 regression 
 - 持续截屏产品体验
 - 主动提醒和日报产品闭环
 - 用户增长、订阅、运营后台
-- AirJelly 具体 UI 或交互复刻
+- 特定外部产品的 UI 或交互复刻
 - 将某个产品的 memory schema 写死进核心
 - 为单个 shell 优化而牺牲 kernel API 稳定性
 

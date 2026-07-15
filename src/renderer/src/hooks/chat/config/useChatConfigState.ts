@@ -154,7 +154,11 @@ export function useChatConfigState({
   const modelOptions = useMemo(() => {
     const preset = getModelProviderManifest(config.provider)
     const values = [
-      CustomModelProviderIds.includes(config.provider) ? config.model : '',
+      CustomModelProviderIds.includes(
+        config.provider as (typeof CustomModelProviderIds)[number]
+      )
+        ? config.model
+        : '',
       ...getVisibleProviderModels(config.provider, preset.modelSuggestions),
     ].filter((model, index, list) => !model.isBlank && list.indexOf(model) === index)
 

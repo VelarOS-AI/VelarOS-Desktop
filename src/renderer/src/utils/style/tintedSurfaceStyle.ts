@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react'
 
-/** 仅前景：在既有背景上推导可读文字色（AirJelly eventTagColors 文字分支）。 */
+/** 仅前景：在既有背景上推导可读文字色。 */
 export type TintedSurfaceForegroundStyle = CSSProperties & {
   '--tinted-surface-fg': string
 }

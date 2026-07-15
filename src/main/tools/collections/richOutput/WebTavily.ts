@@ -1,4 +1,5 @@
 import { AppError } from '@velaros/core/error'
+import type { ChatProviderId } from '@velaros/core/types'
 import { providerScriptRegistry } from '@velaros/model-runtime'
 
 import { env } from '../../../EnvSchema'
@@ -6,7 +7,7 @@ import { env } from '../../../EnvSchema'
 import { normalizeSnippet, truncateText } from './Helpers'
 
 type TavilySearchDepth = 'basic' | 'advanced'
-type TavilyTransport = 'airjelly' | 'tavily'
+type TavilyTransport = { kind: 'provider-script'; provider?: ChatProviderId } | { kind: 'tavily' }
 
 interface TavilySearchResult {
   title: string
@@ -18,7 +19,7 @@ interface TavilySearchResult {
 interface TavilySearchResponse {
   query: string
   answer?: string
-  source: 'airjelly_tavily' | 'tavily'
+  source: 'provider_script_tavily' | 'tavily'
   results: TavilySearchResult[]
 }
 
@@ -40,24 +41,23 @@ const TavilyErrorBodyMaxChars = 900
 const TavilyDefaultBaseUrl = 'https://api.tavily.com'
 const WebSearchProviderEnvName = 'VELAROS_WEB_SEARCH_PROVIDER'
 
-/** 按环境变量选择 AirJelly Gateway 或直连 Tavily；留空默认走 AirJelly。 */
+/** 按环境变量选择已注入 provider script 或直连 Tavily；留空默认走脚本。 */
 function resolveTavilyTransport(): TavilyTransport {
   const configured = String(process.env[WebSearchProviderEnvName] || '')
     .trim()
     .toLowerCase()
 
-  if (!configured) return 'airjelly'
+  if (!configured || configured === 'provider-script') return { kind: 'provider-script' }
+  if (configured === 'tavily') return { kind: 'tavily' }
 
-  switch (configured) {
-    case 'airjelly':
-    case 'tavily':
-      return configured
-    default:
-      throw new AppError(
-        'VALIDATION',
-        `${WebSearchProviderEnvName} only supports "airjelly" or "tavily".`
-      )
-  }
+  const provider = configured as ChatProviderId
+  if (providerScriptRegistry.supportsProvider(provider))
+    return { kind: 'provider-script', provider }
+
+  throw new AppError(
+    'VALIDATION',
+    `${WebSearchProviderEnvName} must be "provider-script", "tavily", or an injected provider id.`
+  )
 }
 
 function getTavilyApiKey(): string {
@@ -69,30 +69,31 @@ function getTavilyBaseUrl(): string {
   return configured.endsWith('/') ? configured.slice(0, -1) : configured
 }
 
-/** 调用 Tavily；AirJelly 模式走 provider script，tavily 模式要求外部提供 Tavily API key。 */
+/** 调用 Tavily；脚本模式走注入能力，tavily 模式要求外部提供 Tavily API key。 */
 async function fetchTavily<T>(
   path: '/api/tavily/search' | '/api/tavily/extract',
   body: Record<string, any>,
   signal?: AbortSignal,
   transport: TavilyTransport = resolveTavilyTransport()
 ): Promise<T> {
-  return transport === 'tavily'
+  return transport.kind === 'tavily'
     ? fetchTavilyApi<T>(path, body, signal)
-    : fetchTavilyProviderScript<T>(path, body, signal)
+    : fetchTavilyProviderScript<T>(path, body, signal, transport.provider)
 }
 
 /** 通过本地 provider script 调用 Tavily，登录、JWT 和签名链路由脚本实现。 */
 async function fetchTavilyProviderScript<T>(
   path: '/api/tavily/search' | '/api/tavily/extract',
   body: Record<string, any>,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  provider?: ChatProviderId
 ): Promise<T> {
   try {
-    return (await providerScriptRegistry.fetchTavily('airjelly', path, body, signal)) as T
+    return (await providerScriptRegistry.fetchTavily(path, body, signal, provider)) as T
   } catch (error) {
     throw new AppError(
       'NETWORK',
-      `AirJelly Tavily request failed: ${AppError.getMessage(error)}`,
+      `Provider script Tavily request failed: ${AppError.getMessage(error)}`,
       error
     )
   }
@@ -108,7 +109,7 @@ async function fetchTavilyApi<T>(
   if (!apiKey) {
     throw new AppError(
       'VALIDATION',
-      'Tavily API key is required when VELAROS_WEB_SEARCH_PROVIDER=tavily. Set TAVILY_API_KEY, or set VELAROS_WEB_SEARCH_PROVIDER=airjelly to use AirJelly Gateway.'
+      'Tavily API key is required when VELAROS_WEB_SEARCH_PROVIDER=tavily. Set TAVILY_API_KEY, or use an injected provider script.'
     )
   }
 
@@ -164,7 +165,7 @@ export async function tavilySearch(
   return {
     query: normalizeSnippet(isString(payload.query) ? payload.query : query),
     answer: optionalWhenLazy(rawAnswer, () => normalizeSnippet(rawAnswer!)),
-    source: transport === 'tavily' ? 'tavily' : 'airjelly_tavily',
+    source: transport.kind === 'tavily' ? 'tavily' : 'provider_script_tavily',
     results: normalizeTavilySearchResults(payload.results),
   }
 }

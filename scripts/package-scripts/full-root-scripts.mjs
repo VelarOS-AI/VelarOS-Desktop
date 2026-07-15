@@ -46,10 +46,6 @@ const FULL_ROOT_SCRIPT_COMMANDS = new Map([
     'node scripts/component-library/generateComponentApi.mjs && node scripts/checks/componentLibraryDocsFreshness.mjs',
   ],
   [
-    'component-library:browser',
-    'node scripts/package-scripts/run.mjs component-library:verify && bun scripts/dev/devComponentLibraryBrowser.mjs',
-  ],
-  [
     'check',
     'node scripts/package-scripts/run.mjs check:component-library && node scripts/package-scripts/run.mjs check:architecture && node scripts/package-scripts/run.mjs check:scripts && node scripts/package-scripts/run.mjs check:migrations && node scripts/package-scripts/run.mjs check:schemas && bun run lint && bun run typecheck',
   ],

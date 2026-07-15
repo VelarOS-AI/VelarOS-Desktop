@@ -39,6 +39,7 @@ import { TextSelect, type TextSelectOption } from '@velaros/ui/primitives/forms/
 
 import { useSystemConfig } from '@hooks/app/provider/AppConfigProvider'
 import { useTimerScope } from '@hooks/generic'
+import { isProviderAvailableForModelSelection } from '@utils/model/modelOptions.utils'
 import type { WorkbenchKeymapConflict } from '@/features/workbench/hooks/useWorkbenchKeymapController'
 import {
   getWorkbenchLanguagePluginInstallState,
@@ -286,13 +287,15 @@ export function WorkbenchSettingsDialog({
         label: t('workbench.settingsAiCompletionProviderFollowChat'),
       },
       ...ChatProviderPresets.filter(
-        (preset) => !preset.debugOnly || preset.id === aiCompletionModelConfig.provider
+        (preset) =>
+          isProviderAvailableForModelSelection(preset.id, providerRuntimeConfigs) &&
+          (!preset.debugOnly || preset.id === aiCompletionModelConfig.provider)
       ).map((preset) => ({
         value: preset.id as AuxiliaryModelProviderTarget,
         label: preset.label,
       })),
     ],
-    [aiCompletionModelConfig.provider, t]
+    [aiCompletionModelConfig.provider, providerRuntimeConfigs, t]
   )
 
   const aiCompletionModelOptions = useMemo((): TextSelectOption[] => {
@@ -510,9 +513,7 @@ export function WorkbenchSettingsDialog({
             </span>
           </span>
         </button>
-        {isExpanded && (
-          <pre className={styles.workbenchSettingsAiRuleContent}>{file.content}</pre>
-        )}
+        {isExpanded && <pre className={styles.workbenchSettingsAiRuleContent}>{file.content}</pre>}
       </div>
     )
   }

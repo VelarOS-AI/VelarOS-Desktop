@@ -1,6 +1,9 @@
 export enum IpcChannel {
   // App
   App_GetVersion = 'app:get-version',
+  App_GetUpdateState = 'app:get-update-state',
+  App_DownloadUpdate = 'app:download-update',
+  App_RestartToUpdate = 'app:restart-to-update',
   App_OpenChatWindow = 'app:open-chat-window',
   App_OpenSettingsWindow = 'app:open-settings-window',
   App_OpenWorkbenchWindow = 'app:open-workbench-window',
@@ -15,6 +18,7 @@ export enum IpcChannel {
   App_LightOpenFile = 'app:light-open-file',
   App_CrewBrowserPreviewWindowsChanged = 'app:crew-browser-preview-windows-changed',
   App_BackendLogNotification = 'app:backend-log-notification',
+  App_UpdateStateChanged = 'app:update-state-changed',
 
   // VelarOS 账户
   Account_SignIn = 'account:sign-in',
