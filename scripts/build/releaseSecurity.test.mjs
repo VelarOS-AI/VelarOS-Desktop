@@ -5,7 +5,11 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, test } from 'node:test'
 
-import { assertSafeFileTree, assertSafeUnpackedTree } from './releaseSecurity.mjs'
+import {
+  assertNoExternalizedVelarosPackages,
+  assertSafeFileTree,
+  assertSafeUnpackedTree,
+} from './releaseSecurity.mjs'
 
 const repoRoot = join(import.meta.dirname, '../..')
 
@@ -66,6 +70,19 @@ test('rejects executable code and source maps in app.asar.unpacked', async () =>
 
   const sourceRoot = await fixture({ 'node_modules/native-addon/index.js.map': '{}' })
   await assert.rejects(assertSafeUnpackedTree(sourceRoot), /源码或 source map/u)
+})
+
+test('rejects internal ESM workspaces externalized from the main-process bundle', async () => {
+  const safeRoot = await fixture({ 'index.js': 'const value=require("electron")' })
+  await assert.doesNotReject(assertNoExternalizedVelarosPackages(safeRoot))
+
+  const brokenRoot = await fixture({
+    'index.js': 'const artifacts=require("@velaros/html-artifacts")',
+  })
+  await assert.rejects(
+    assertNoExternalizedVelarosPackages(brokenRoot),
+    /@velaros\/html-artifacts/u
+  )
 })
 
 test('keeps browser-process-specific V8 snapshot loading disabled', async () => {

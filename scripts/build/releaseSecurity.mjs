@@ -92,6 +92,22 @@ async function assertSafeUnpackedTree(root) {
   return files
 }
 
+async function assertNoExternalizedVelarosPackages(root) {
+  const references = []
+  for (const path of await collectFiles(root)) {
+    if (!/\.[cm]?js$/iu.test(path)) continue
+    const source = await readFile(path, 'utf8')
+    for (const match of source.matchAll(/\brequire\(\s*(['"])(@velaros\/[^'"]+)\1\s*\)/gu)) {
+      references.push(`${relative(root, path)} -> ${match[2]}`)
+    }
+  }
+  if (references.length > 0) {
+    throw new Error(
+      `生产主进程不得 externalize 内部 ESM workspace：${references.join(', ')}`
+    )
+  }
+}
+
 async function verifyProductionBuild(root = repoRoot) {
   const requiredRoots = [
     join(root, 'out', 'main'),
@@ -111,6 +127,7 @@ async function verifyProductionBuild(root = repoRoot) {
     fileCount += files.length
     for (const path of files) byteCount += (await stat(path)).size
   }
+  await assertNoExternalizedVelarosPackages(join(root, 'out', 'main'))
 
   const viteConfig = await readFile(join(root, 'electron.vite.config.ts'), 'utf8')
   if (!viteConfig.includes("const isProduction = mode === 'production'")) {
@@ -299,4 +316,11 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
   })
 }
 
-export { afterPack, afterSign, assertSafeFileTree, assertSafeUnpackedTree, verifyProductionBuild }
+export {
+  afterPack,
+  afterSign,
+  assertNoExternalizedVelarosPackages,
+  assertSafeFileTree,
+  assertSafeUnpackedTree,
+  verifyProductionBuild,
+}
