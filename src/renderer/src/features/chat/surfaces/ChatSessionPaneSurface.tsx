@@ -5,13 +5,9 @@
  *   ChatSessionPaneSurface
  *   └─ ChatConversationSurface（懒加载面板钩子见对应文件）
  */
-import {
-  type ReactElement,
-  type ReactNode,
-  type RefObject,
-  useMemo,
-} from 'react'
+import { type ReactElement, type ReactNode, type RefObject, useMemo } from 'react'
 
+import type { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import type {
   ChatMessage,
   ChatSuggestionItem,
@@ -27,6 +23,7 @@ import type {
   ChatConversationState,
 } from '@components/chat/conversation/layout/ChatConversationPane'
 import type { BrowserScreenshotDisplayMode } from '@components/chat/conversation/tools/BrowserScreenshotGroup'
+import { ChatThinkingVisibilityProvider } from '@hooks/chat/conversation/ChatThinkingVisibilityContext'
 import { ChatToolRenderCapabilitiesProvider } from '@hooks/chat/toolRender/chatToolRenderCapabilitiesContext'
 import { createLiveChatToolRenderCapabilities } from '@hooks/chat/toolRender/createLiveChatToolRenderCapabilities'
 import { ChatConversationSurface } from '@/features/chat/surfaces/ChatConversationSurface'
@@ -87,6 +84,7 @@ export interface ChatSessionPaneSurfaceProps {
   conversationReadOnly?: boolean
   conversationRefreshKey?: string | number
   workspaceVersion: number
+  workspaceSpace: WorkspaceSpaceKind
   variant?: 'default' | 'side'
   onOpenBrowserLink?: (url: string) => void | Promise<void>
   onOpenFileChange?: (entry: FileChangeSummaryListEntry) => void | Promise<void>
@@ -112,6 +110,7 @@ export function ChatSessionPaneSurface({
   conversationReadOnly = false,
   conversationRefreshKey,
   workspaceVersion,
+  workspaceSpace,
   variant = 'default',
   onOpenBrowserLink,
   onOpenFileChange,
@@ -125,60 +124,64 @@ export function ChatSessionPaneSurface({
   // 不要在 transcript 绘制后再 lazy/双 RAF 挂载：workspace chrome 的 Suspense 切换会重挂
   // ChatPane，进而重跑延迟流程，并在 dev 下形成数秒 composer 模块瀑布。
   const composer = <ChatComposer control={composerControl} density={composerDensity} />
+  const showThinkingProcess = composerControl.input.thinkingVisibility?.value ?? true
 
   return (
-    <ChatToolRenderCapabilitiesProvider value={toolRenderCapabilities}>
-      <ChatConversationSurface
-        composer={composer}
-        browserScreenshotDisplayMode={browserScreenshotDisplayMode}
-        conversation={conversation}
-        conversationRefreshKey={conversationRefreshKey}
-        isLanding={isLanding}
-        landingSideLayout={landingSideLayout}
-        workspaceControl={landingWorkspaceControl}
-        landingSuggestions={capabilities.composer.suggestions.landing}
-        preflightUserActionCard={capabilities.composer.planModePreflightCard}
-        showLandingWorkspaceControl={showLandingWorkspaceControl}
-        scrollRef={scrollRef}
-        sessionId={sessionId}
-        streamSlot={streamSlot}
-        workspaceVersion={workspaceVersion}
-        variant={variant}
-        onOpenBrowserLink={onOpenBrowserLink}
-        onOpenFileChange={onOpenFileChange}
-        selectedWorkerThreadId={selectedWorkerThreadId}
-        onOpenWorkerThread={onOpenWorkerThread}
-        onOpenWorkspacePath={onOpenWorkspacePath}
-        onReviewFileChanges={onReviewFileChanges}
-        onResolveConfirmation={optionalWhen(!conversationReadOnly, (...args) => {
-          void capabilities.execution.resolveConfirmation(...args)
-        })}
-        onSubmitInput={optionalWhen(
-          !conversationReadOnly,
-          capabilities.composer.submitAwaitingInput
-        )}
-        onContinueGoal={optionalWhen(!conversationReadOnly, capabilities.composer.continueGoal)}
-        onRewindToMessage={optionalWhen(!conversationReadOnly, async (messageId, options) => {
-          const rewoundMessage = await capabilities.execution.rewindToMessage(messageId, options)
-          await capabilities.composer.restoreMessageToInput(rewoundMessage)
-        })}
-        onTranslateThinkingBlock={optionalWhen(
-          !conversationReadOnly,
-          capabilities.execution.translateThinkingBlock
-        )}
-        onDismissStickyDockItem={optionalWhen(
-          !conversationReadOnly,
-          capabilities.execution.dismissStickyDockItem
-        )}
-        onResolvePreflightUserActionCard={optionalWhen(
-          !conversationReadOnly,
-          capabilities.composer.resolvePlanModePreflightCard
-        )}
-        onSelectLandingSuggestion={optionalWhen(
-          !conversationReadOnly,
-          capabilities.composer.suggestions.applyLandingSuggestion
-        )}
-      />
-    </ChatToolRenderCapabilitiesProvider>
+    <ChatThinkingVisibilityProvider visible={showThinkingProcess}>
+      <ChatToolRenderCapabilitiesProvider value={toolRenderCapabilities}>
+        <ChatConversationSurface
+          composer={composer}
+          browserScreenshotDisplayMode={browserScreenshotDisplayMode}
+          conversation={conversation}
+          conversationRefreshKey={conversationRefreshKey}
+          isLanding={isLanding}
+          landingSideLayout={landingSideLayout}
+          workspaceControl={landingWorkspaceControl}
+          landingSuggestions={capabilities.composer.suggestions.landing}
+          preflightUserActionCard={capabilities.composer.planModePreflightCard}
+          showLandingWorkspaceControl={showLandingWorkspaceControl}
+          scrollRef={scrollRef}
+          sessionId={sessionId}
+          streamSlot={streamSlot}
+          workspaceVersion={workspaceVersion}
+          workspaceSpace={workspaceSpace}
+          variant={variant}
+          onOpenBrowserLink={onOpenBrowserLink}
+          onOpenFileChange={onOpenFileChange}
+          selectedWorkerThreadId={selectedWorkerThreadId}
+          onOpenWorkerThread={onOpenWorkerThread}
+          onOpenWorkspacePath={onOpenWorkspacePath}
+          onReviewFileChanges={onReviewFileChanges}
+          onResolveConfirmation={optionalWhen(!conversationReadOnly, (...args) => {
+            void capabilities.execution.resolveConfirmation(...args)
+          })}
+          onSubmitInput={optionalWhen(
+            !conversationReadOnly,
+            capabilities.composer.submitAwaitingInput
+          )}
+          onContinueGoal={optionalWhen(!conversationReadOnly, capabilities.composer.continueGoal)}
+          onRewindToMessage={optionalWhen(!conversationReadOnly, async (messageId, options) => {
+            const rewoundMessage = await capabilities.execution.rewindToMessage(messageId, options)
+            await capabilities.composer.restoreMessageToInput(rewoundMessage)
+          })}
+          onTranslateThinkingBlock={optionalWhen(
+            !conversationReadOnly,
+            capabilities.execution.translateThinkingBlock
+          )}
+          onDismissStickyDockItem={optionalWhen(
+            !conversationReadOnly,
+            capabilities.execution.dismissStickyDockItem
+          )}
+          onResolvePreflightUserActionCard={optionalWhen(
+            !conversationReadOnly,
+            capabilities.composer.resolvePlanModePreflightCard
+          )}
+          onSelectLandingSuggestion={optionalWhen(
+            !conversationReadOnly,
+            capabilities.composer.suggestions.applyLandingSuggestion
+          )}
+        />
+      </ChatToolRenderCapabilitiesProvider>
+    </ChatThinkingVisibilityProvider>
   )
 }

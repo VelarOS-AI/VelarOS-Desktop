@@ -482,6 +482,14 @@ button.sessionFolderMain {
   pointer-events: auto;
 }
 
+/* 引导指向悬浮入口时先把真实按钮显出来，用户仍需亲手点击。 */
+:global(html[data-tour-step='workspace-folder-add']) .folderAddControl,
+:global(html[data-tour-step='workspace-pick']) .folderAddControl {
+  width: var(--shell-sidebar-action-size);
+  opacity: 1;
+  pointer-events: auto;
+}
+
 .folderAddButton {
   @apply flex h-5 w-5 shrink-0 items-center justify-center rounded text-muted-foreground/80 transition-colors;
   cursor: default;
@@ -513,6 +521,12 @@ button.sessionFolderMain {
 .folderAddItem:hover {
   @apply text-foreground;
   background: var(--chrome-rail-hover-bg);
+}
+
+.folderAddItem[data-recommended='true'] {
+  color: var(--primary);
+  background: color-mix(in srgb, var(--primary) 10%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--primary) 32%, transparent);
 }
 
 /* 图标右侧气泡说明。 */

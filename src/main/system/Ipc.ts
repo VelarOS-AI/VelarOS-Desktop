@@ -101,6 +101,7 @@ import type { WhisperTranscriptionService } from '../storage/speech/WhisperTrans
 import type { SystemService } from './service/SystemService'
 import {
   captureSenderWindow,
+  createProjectDirectory,
   getAccessibilityPermissionStatus,
   getMicrophonePermissionStatus,
   getScreenRecordingPermissionStatus,
@@ -591,6 +592,12 @@ class SystemIpc extends IpcEndpoint {
     this.handleResult(
       IpcChannel.System_PickDirectory,
       (): Promise<Nullable<string>> => pickDirectory(log)
+    )
+
+    this.handleResult(
+      IpcChannel.System_CreateProjectDirectory,
+      (_event, request: { name: string }): Promise<string> =>
+        createProjectDirectory(request.name)
     )
   }
 

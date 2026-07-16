@@ -168,6 +168,11 @@ export function buildChatPageComposerControl({
           wiring.isStreaming || wiring.isAwaitingInteraction || wiring.isPlanModePreflightPending,
         onChange: wiring.composerDraft.setThinkingDepth,
       },
+      thinkingVisibility: {
+        value: draft.showThinkingProcess,
+        // 这是纯展示开关，运行中也允许即时隐藏/恢复，不参与执行状态。
+        onChange: wiring.composerDraft.setShowThinkingProcess,
+      },
       pureChat: optionalWhen(isPresent(wiring.composerModeControls.setPureChatMode), {
         value: wiring.composerModeControls.pureChatMode,
         disabled:

@@ -1,7 +1,7 @@
 import { join } from 'node:path'
 
 import { is } from '@electron-toolkit/utils'
-import { app, BrowserWindow, nativeImage, screen, shell } from 'electron'
+import { app, BrowserWindow, Menu, nativeImage, screen, shell } from 'electron'
 
 import { WORKBENCH_DESKTOP_VIEWPORT } from '@velaros/core/constants/workbenchViewport'
 import { AppError } from '@velaros/core/error'
@@ -19,6 +19,7 @@ import {
   buildMainSettingsWindowRoute,
   IpcChannel,
   type PetChatReplyEvent,
+  type PetOpenContextMenuRequest,
   type PetWindowResizeResult,
 } from '@velaros/ipc'
 
@@ -122,6 +123,7 @@ class MainWindowManager {
     typedIpc.main.handle(IpcChannel.App_GetLightOpenFiles, this.handleGetLightOpenFiles)
     typedIpc.main.handle(IpcChannel.App_OpenPetWindow, this.handleOpenPetWindow)
     typedIpc.main.handle(IpcChannel.Pet_Dismiss, this.handlePetDismiss)
+    typedIpc.main.handle(IpcChannel.Pet_OpenContextMenu, this.handlePetOpenContextMenu)
     typedIpc.main.handle(IpcChannel.Pet_GetState, this.handlePetGetState)
     typedIpc.main.handle(IpcChannel.Pet_SetExpanded, this.handlePetSetExpanded)
     typedIpc.main.on(IpcChannel.Pet_Move, this.handlePetMove)
@@ -606,9 +608,32 @@ class MainWindowManager {
    * 单实例；重复打开即前置。窗口位置固定，不跟随光标也不自动漫游。
    */
   public readonly openPetWindow = async (request?: AppOpenPetWindowRequest): Promise<void> => {
+    const sendGreeting = (window: BrowserWindow): void => {
+      const greeting = request?.greeting
+      if (!greeting || window.isDestroyed()) return
+
+      const showGreeting = (): void => {
+        if (window.isDestroyed()) return
+        typedIpc.renderer.send(window.webContents, IpcChannel.Pet_ChatReply, {
+          kind: 'reply',
+          text: greeting,
+          autoDismissMs: request?.greetingAutoDismissMs,
+        })
+      }
+
+      if (!request?.wakeBeforeGreeting) {
+        showGreeting()
+        return
+      }
+
+      typedIpc.renderer.send(window.webContents, IpcChannel.Pet_ChatReply, { kind: 'wake' })
+      setTimeout(showGreeting, 500)
+    }
+
     const alive = this.getAliveWindow(this.petWindow)
     if (alive) {
       alive.showInactive()
+      sendGreeting(alive)
       return
     }
 
@@ -660,9 +685,7 @@ class MainWindowManager {
           created.on('close', () => {
             if (created.isDestroyed()) return
             const bounds = created.getBounds()
-            const layout = this.petWindowExpanded
-              ? PetExpandedWindowLayout
-              : PetCompactWindowLayout
+            const layout = this.petWindowExpanded ? PetExpandedWindowLayout : PetCompactWindowLayout
             this.petWindowStateStore.write({
               x: bounds.x + layout.spriteOffset.x,
               y: bounds.y + layout.spriteOffset.y,
@@ -689,6 +712,14 @@ class MainWindowManager {
     })
     // 透明无边框窗的 ready-to-show 不可靠：加载完成后兜底强制显示。
     if (!window.isDestroyed() && !window.isVisible()) window.showInactive()
+    if (request?.greeting) {
+      const scheduleGreeting = (): void => {
+        setTimeout(() => sendGreeting(window), 300)
+      }
+      if (window.webContents.isLoading())
+        window.webContents.once('did-finish-load', scheduleGreeting)
+      else scheduleGreeting()
+    }
     this.log.info('pet window opened', { bounds: window.getBounds() })
   }
 
@@ -708,6 +739,23 @@ class MainWindowManager {
     this.getAliveWindow(this.petWindow)?.close()
   }
 
+  /** 原生右键菜单只接受宠物窗自身请求；退出复用用户主动收回的持久化路径。 */
+  private readonly handlePetOpenContextMenu = async (
+    event: Electron.IpcMainInvokeEvent,
+    request: PetOpenContextMenuRequest
+  ): Promise<void> => {
+    const window = this.getAliveWindow(this.petWindow)
+    const dismissLabel = request.dismissLabel.trim()
+    if (!window || event.sender !== window.webContents || dismissLabel.isBlank) return
+
+    Menu.buildFromTemplate([
+      {
+        label: dismissLabel,
+        click: () => void this.handlePetDismiss(),
+      },
+    ]).popup({ window })
+  }
+
   /** 设置页开关读取当前常驻状态（窗口活着即视为开）。 */
   private readonly handlePetGetState = async (): Promise<{ enabled: boolean }> => {
     if (this.getAliveWindow(this.petWindow)) return { enabled: true }
@@ -723,9 +771,7 @@ class MainWindowManager {
     if (!window || event.sender !== window.webContents || this.petWindowExpanded === expanded)
       return { deltaX: 0, deltaY: 0 }
 
-    const currentLayout = this.petWindowExpanded
-      ? PetExpandedWindowLayout
-      : PetCompactWindowLayout
+    const currentLayout = this.petWindowExpanded ? PetExpandedWindowLayout : PetCompactWindowLayout
     const nextLayout = expanded ? PetExpandedWindowLayout : PetCompactWindowLayout
     const bounds = window.getBounds()
     const display = screen.getDisplayNearestPoint({ x: bounds.x, y: bounds.y })

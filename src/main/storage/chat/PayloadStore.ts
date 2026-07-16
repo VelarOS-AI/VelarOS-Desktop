@@ -685,7 +685,10 @@ class ChatPayloadStore {
 
   /**
    * renderer 增量 save 时保留 content-addressed tool blob：
-   * 仅当 existing 键为 ctx-payload 且 hash 仍出现在 next snapshot 中。
+   * existing 键为 ctx-payload 且（hash 仍出现在 next snapshot 中，或仍被 next snapshot
+   * 任一 payload 正文引用）。后一条为内核大结果原文 blob 而设——超阈值结果的模型视图是
+   * `__contextRef` 折叠信封,信封只携带 ctx-payload 引用而 hash 是原文的,按 hash 过滤会把
+   * 原文 GC 掉,让信封上的 recall_context 指引变成死链（召回 found=false）。
    */
   private mergeContentAddressedToolResults(
     existing: ChatSessionWorkspacePayloadSnapshot,
@@ -696,10 +699,12 @@ class ChatPayloadStore {
         payload.hash ?? this.hashSerializedToolResult(payload.serializedResult)
       )
     )
+    const referencedKeys = this.collectReferencedContextPayloadKeys(next)
     const preserved = Object.fromEntries(
       Object.entries(existing.toolResults).filter(([key, payload]) =>
         this.isContentAddressedToolPayload(key, payload) &&
-        nextHashes.has(payload.hash ?? this.hashSerializedToolResult(payload.serializedResult))
+        (nextHashes.has(payload.hash ?? this.hashSerializedToolResult(payload.serializedResult)) ||
+          referencedKeys.has(key))
       )
     )
 
@@ -712,6 +717,31 @@ class ChatPayloadStore {
             ...next.toolResults,
           },
         }
+  }
+
+  /** 扫描 snapshot 各 payload 正文里仍被引用的 ctx-payload 键（折叠信封的 ref/payloadRef）。 */
+  private collectReferencedContextPayloadKeys(
+    snapshot: ChatSessionWorkspacePayloadSnapshot
+  ): Set<string> {
+    const referenced = new Set<string>()
+    const pattern = /ctx-payload:[A-Za-z0-9%._-]+:[A-Za-z0-9]+/g
+
+    for (const payload of Object.values(snapshot.toolResults)) {
+      const haystacks = [payload.serializedResult]
+      if (isPresent(payload.displayResult)) {
+        try {
+          haystacks.push(JSON.stringify(payload.displayResult))
+        } catch {
+          // displayResult 不可序列化时跳过——引用扫描是尽力而为的保底。
+        }
+      }
+      for (const haystack of haystacks) {
+        if (!isString(haystack)) continue
+        for (const match of haystack.match(pattern) ?? []) referenced.add(match)
+      }
+    }
+
+    return referenced
   }
 
   /** 判断 tool blob 是否为 Context OS 内容寻址条目（键或 payloadRef 以 ctx-payload: 开头）。 */

@@ -71,6 +71,24 @@ class MainProcessEnvironment {
     this.registerAppIpcHandlers()
     handleLanguageGrammarProtocol()
     this.cleanupLegacyBrowserPartitions()
+    this.clearDevHttpCache()
+  }
+
+  /**
+   * dev 专属：启动即清默认 session 的 HTTP 缓存。
+   *
+   * Vite dev 给 .vite/deps 产物发 max-age=31536000+immutable，而 deps 缓存可能被并行
+   * dev 实例/重启以同一 browserHash 重写（?v= 不变 → 缓存永不失效）。被毒化的 importer
+   * 会引用已不存在的懒加载 chunk 文件，聊天消息渲染必然抛
+   * 「Failed to fetch dynamically imported module」，且普通 reload 与重启 app 都无法自愈。
+   * 嵌入式浏览器走独立 partition，不受影响。
+   */
+  private clearDevHttpCache(): void {
+    if (!is.dev) return
+
+    void session.defaultSession.clearCache().catch((error) => {
+      this.log.warn('failed to clear dev http cache', { error })
+    })
   }
 
   /** 登录态已全局化：启动时 GC 旧的按会话浏览器 partition（必须在 webview 挂载前）。 */
@@ -165,6 +183,14 @@ class MainProcessEnvironment {
 
   private registerAppIpcHandlers(): void {
     typedIpc.main.handle(IpcChannel.App_GetVersion, () => app.getVersion())
+    // 陈旧模块自愈通道：渲染层撞到失效的懒加载 chunk 时请求硬刷新。必须绕过 HTTP 缓存
+    // （reloadIgnoringCache），location.reload() 会再次命中 immutable 缓存里的坏 importer。
+    typedIpc.main.handle(IpcChannel.App_ReloadWindowIgnoringCache, (event) => {
+      const sender = event.sender
+      setImmediate(() => {
+        if (!sender.isDestroyed()) sender.reloadIgnoringCache()
+      })
+    })
   }
 }
 

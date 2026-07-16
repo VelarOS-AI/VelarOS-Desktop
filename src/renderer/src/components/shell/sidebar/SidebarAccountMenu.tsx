@@ -22,7 +22,7 @@ import type { PageId } from '@/config/pages.config'
 import { NewUserTour, requestTourStart } from '@/features/onboarding'
 import { useDesktopUpdate } from '@/hooks/app/useDesktopUpdate'
 import { useI18n } from '@/i18n'
-import { useCloudAccount, useCloudFeatureAccess } from '@/runtime/account/CloudAccountContext'
+import { useCloudAccount } from '@/runtime/account/CloudAccountContext'
 
 import { CloudSignInDialog } from './CloudSignInDialog'
 import { FeedbackDialog } from './FeedbackDialog'
@@ -42,7 +42,6 @@ export function SidebarAccountMenu({
 }: SidebarAccountMenuProps): ReactElement {
   const { t } = useI18n()
   const { state, signOut } = useCloudAccount()
-  const featureAccess = useCloudFeatureAccess()
   const desktopUpdate = useDesktopUpdate()
   const [open, setOpen] = useState(false)
   const [feedbackOpen, setFeedbackOpen] = useState(false)
@@ -176,18 +175,16 @@ export function SidebarAccountMenu({
             <ArchiveIcon size={17} />
             <span>{t('account.menuArchive')}</span>
           </button>
-          {featureAccess.experimentalFeatures && (
-            <button
-              type="button"
-              onClick={() => {
-                setOpen(false)
-                requestTourStart(NewUserTour.id)
-              }}
-            >
-              <MapTrifoldIcon size={17} />
-              <span>{t('account.menuTour')}</span>
-            </button>
-          )}
+          <button
+            type="button"
+            onClick={() => {
+              setOpen(false)
+              requestTourStart(NewUserTour.id)
+            }}
+          >
+            <MapTrifoldIcon size={17} />
+            <span>{t('account.menuTour')}</span>
+          </button>
           <button
             type="button"
             onClick={() => {

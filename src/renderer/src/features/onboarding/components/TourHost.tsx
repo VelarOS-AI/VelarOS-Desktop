@@ -13,15 +13,22 @@ import { useLocation, useNavigate } from 'react-router-dom'
 import { useMemoizedFn, useTimerScope } from '@hooks/generic'
 import { getPageIdFromPath, getPagePath } from '@utils/app/layout.utils'
 import { requestInsertChatDraft } from '@utils/chat/chatDraftInsertion.utils'
+import { readOnboardingProjectRoot } from '@utils/onboarding/onboardingInteractionEvents'
+import { resolveWorkbenchProjectForRootPath } from '@/features/workbench/models/project/workbenchProjectResolution'
+import { readWorkbenchProjects } from '@/features/workbench/models/project/workbenchProjects'
 import { useI18n } from '@/i18n'
 import { rendererIpc } from '@/ipc'
-import { useCloudFeatureAccess } from '@/runtime/account/CloudAccountContext'
+import { useCloudAccount, useCloudFeatureAccess } from '@/runtime/account/CloudAccountContext'
 
 import { showLocalDynamicGuideBubble } from '../model/dynamicGuideStore'
+import { readOnboardingProfile } from '../model/onboardingProfileStore'
 import {
   advanceTour,
   clearTourStartRequest,
   getTourCurrentStep,
+  goToTourStep,
+  handoffTour,
+  retreatTour,
   shouldAutoStartTour,
   skipTour,
   startTour,
@@ -29,6 +36,11 @@ import {
   useTourStore,
 } from '../model/tourController'
 import type { TourDefinition, TourEligibilityContext } from '../model/tourTypes'
+import {
+  clearWorkbenchTourContinuation,
+  consumeMainTourContinuation,
+  requestWorkbenchTourContinuation,
+} from '../model/workbenchTourContinuation'
 import { NewUserTour } from '../tours/newUserTour'
 
 import { TourOverlay } from './TourOverlay'
@@ -43,9 +55,10 @@ function isStartupIntroPresent(): boolean {
 export function TourHost(): Nullable<ReactElement> {
   const navigate = useNavigate()
   const location = useLocation()
+  const { state: cloudAccountState } = useCloudAccount()
   const featureAccess = useCloudFeatureAccess()
   const timers = useTimerScope('TourHost')
-  const { t } = useI18n()
+  const { t, locale } = useI18n()
 
   const status = useTourStore((state) => state.status)
   const tour = useTourStore((state) => state.tour)
@@ -55,26 +68,38 @@ export function TourHost(): Nullable<ReactElement> {
   const currentStep = useTourStore(getTourCurrentStep)
 
   /** 拉取资格上下文并按 when 过滤步骤后开播。 */
-  const launchTour = useMemoizedFn(async (definition: TourDefinition): Promise<void> => {
-    if (tourStore.getState().status === 'running') return
+  const launchTour = useMemoizedFn(
+    async (definition: TourDefinition, startStepId?: string): Promise<void> => {
+      if (tourStore.getState().status === 'running') return
 
-    const [catalogResult, chatConfigResult] = await Promise.all([
-      rendererIpc.settings.listAppResourcePlugins(),
-      rendererIpc.settings.getChatConfig(),
-    ])
-    const context: TourEligibilityContext = {
-      plugins: catalogResult.ok ? catalogResult.data.plugins : [],
-      chatProvider: chatConfigResult.ok ? chatConfigResult.data.provider : null,
-      featureAccess,
+      const [catalogResult, chatConfigResult] = await Promise.all([
+        rendererIpc.settings.listAppResourcePlugins(),
+        rendererIpc.settings.getChatConfig(),
+      ])
+      const context: TourEligibilityContext = {
+        plugins: catalogResult.ok ? catalogResult.data.plugins : [],
+        chatProvider: chatConfigResult.ok ? chatConfigResult.data.provider : null,
+        featureAccess,
+        officialAccount:
+          cloudAccountState.status === 'ready' && !!cloudAccountState.snapshot.account.official,
+      }
+      let eligibleSteps = definition.steps.filter((step) => !step.when || step.when(context))
+      if (startStepId) {
+        const selectedFeatures = new Set(readOnboardingProfile()?.featureInterests ?? [])
+        eligibleSteps = eligibleSteps.filter(
+          (step) => !step.optionalFeature || selectedFeatures.has(step.optionalFeature)
+        )
+        const startIndex = eligibleSteps.findIndex((step) => step.id === startStepId)
+        if (startIndex >= 0) eligibleSteps = eligibleSteps.slice(startIndex)
+      }
+
+      log.debug('launching tour', {
+        tourId: definition.id,
+        steps: eligibleSteps.map((step) => step.id),
+      })
+      startTour(definition, eligibleSteps)
     }
-    const eligibleSteps = definition.steps.filter((step) => !step.when || step.when(context))
-
-    log.debug('launching tour', {
-      tourId: definition.id,
-      steps: eligibleSteps.map((step) => step.id),
-    })
-    startTour(definition, eligibleSteps)
-  })
+  )
 
   /** 步骤位置强制：不在目标页/目标设置 tab 时替用户导航过去（幂等）。 */
   const ensureStepLocation = useMemoizedFn((): void => {
@@ -101,10 +126,10 @@ export function TourHost(): Nullable<ReactElement> {
     void navigate(getPagePath(target.page))
   })
 
-  // 首启自动开播：内测门控（official/administrator）+ 功能开关解析完成 +
-  // 未看过 + 启动过场已退场。普通用户暂不开放，见 velar-ai-driven-guide 决策。
+  // 首启自动开播：账号与功能开关已解析 + 未看过 + 启动过场已退场。
+  // 官方与普通用户都开放，账号差异只由 step.when 控制具体内容。
   useEffect(() => {
-    if (!featureAccess.resolved || !featureAccess.experimentalFeatures) return
+    if (!featureAccess.resolved) return
     if (!shouldAutoStartTour(NewUserTour)) return
 
     const lease = timers.every(
@@ -118,7 +143,7 @@ export function TourHost(): Nullable<ReactElement> {
     )
 
     return () => lease.dispose()
-  }, [featureAccess.resolved, featureAccess.experimentalFeatures, timers, launchTour])
+  }, [featureAccess.resolved, timers, launchTour])
 
   // 「重新观看」请求：无视完成记录直接开播。
   useEffect(() => {
@@ -128,13 +153,29 @@ export function TourHost(): Nullable<ReactElement> {
     void launchTour(NewUserTour)
   }, [requestedTourId, launchTour])
 
-  // 真机演示预填：带提示词的步骤激活时，把固定提示词塞进聊天输入框（懒加载重试）。
+  // 独立 Workbench 演示结束后，回到主窗口继续顶部切换器与公共/可选功能教学。
   useEffect(() => {
-    if (status !== 'running' || !currentStep?.demoDraftKey) return
+    const resume = (): void => {
+      const startStepId = consumeMainTourContinuation()
+      if (startStepId) void launchTour(NewUserTour, startStepId)
+    }
+    resume()
+    window.addEventListener('storage', resume)
+    return () => window.removeEventListener('storage', resume)
+  }, [launchTour])
 
-    const prompt = t(currentStep.demoDraftKey)
+  // 真机演示输入框准备：可预填固定提示词，也可清空后让用户亲手输入。
+  useEffect(() => {
+    if (
+      status !== 'running' ||
+      !currentStep ||
+      (!currentStep.demoDraftKey && !currentStep.resetComposer)
+    )
+      return
+
+    const prompt = currentStep.demoDraftKey ? t(currentStep.demoDraftKey) : ''
     const tryInsert = (attempt: number): void => {
-      if (requestInsertChatDraft(prompt) || attempt >= 15) return
+      if (requestInsertChatDraft(prompt, { replace: true }) || attempt >= 15) return
       timers.after(250, () => tryInsert(attempt + 1), { label: 'tour.demoDraftRetry' })
     }
     tryInsert(0)
@@ -184,6 +225,57 @@ export function TourHost(): Nullable<ReactElement> {
     })
   })
 
+  const handleProjectSurfaceChoice = useMemoizedFn(
+    async (choice: 'current' | 'workbench'): Promise<void> => {
+      if (choice === 'current') {
+        advanceTour()
+        return
+      }
+
+      const projectRoot = readOnboardingProjectRoot()
+      if (!projectRoot) {
+        advanceTour()
+        return
+      }
+
+      requestWorkbenchTourContinuation(projectRoot)
+      try {
+        const resolution = resolveWorkbenchProjectForRootPath(projectRoot, readWorkbenchProjects())
+        await rendererIpc.app.openWorkbenchWindow({
+          projectId: resolution.created ? null : resolution.project.id,
+          projectRootPath: projectRoot,
+          projectName: resolution.project.name,
+        })
+        handoffTour()
+      } catch (error) {
+        clearWorkbenchTourContinuation()
+        log.warn('failed to hand off onboarding tour to workbench', { projectRoot, error })
+      }
+    }
+  )
+
+  const handleChatFollowupChoice = useMemoizedFn(
+    (choice: 'continue' | 'next', targetStepId?: string): void => {
+      if (choice === 'continue' && targetStepId) {
+        goToTourStep(targetStepId)
+        return
+      }
+      advanceTour()
+    }
+  )
+
+  const handleAdvance = useMemoizedFn((): void => {
+    if (currentStep?.id === 'finish') {
+      void rendererIpc.app.openPetWindow({
+        locale,
+        greeting: t('tour.petTourGreeting'),
+        wakeBeforeGreeting: true,
+        greetingAutoDismissMs: 6000,
+      })
+    }
+    advanceTour()
+  })
+
   if (status !== 'running' || !currentStep) return null
 
   return (
@@ -192,9 +284,12 @@ export function TourHost(): Nullable<ReactElement> {
       step={currentStep}
       stepNumber={stepIndex + 1}
       totalSteps={steps.length}
-      onAdvance={advanceTour}
+      onAdvance={handleAdvance}
+      onRetreat={retreatTour}
       onSkipTour={handleSkipTour}
       onEnsureLocation={ensureStepLocation}
+      onProjectSurfaceChoice={handleProjectSurfaceChoice}
+      onChatFollowupChoice={handleChatFollowupChoice}
     />
   )
 }

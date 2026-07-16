@@ -15,8 +15,7 @@ import type {
   WorkspaceAutoApprovalNotice,
 } from '@velaros/core/types'
 import {
-  extractSerializationHintsFromToolInput,
-  serializeToolResultForModel,
+  serializeToolResultForRecall,
 } from '@velaros/core/utils/toolResultSerialization'
 
 import type { ChatSession } from '@hooks/chat'
@@ -385,10 +384,9 @@ export function applyToolResultToSession(
             const completedBlock: ToolCallBlock = {
               ...block,
               result: payload.result,
-              serializedResult: serializeToolResultForModel(
-                payload.result,
-                extractSerializationHintsFromToolInput(block.args) || undefined
-              ),
+              // 全保真持久化:serializedResult 是 recall_context 的数据源,写入即裁=永久销毁;
+              // 模型视图预算在 history 写入/回放 sanitize 收敛。
+              serializedResult: serializeToolResultForRecall(payload.result),
               error: payload.error,
               isRunning: false,
               finishedAt,

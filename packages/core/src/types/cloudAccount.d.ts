@@ -140,7 +140,6 @@ export interface CloudRedeemCodeResult {
     softwareDays: number;
     modelCreditMicros: number;
     softwareValidUntil?: string;
-    officialAccess?: true;
 }
 export interface CloudPasswordSession {
     account: {

@@ -13,6 +13,8 @@ export interface WorkspaceSpaceDescriptor {
   labelKey: MessageKey
   /** 定位说明（如「处理日常事务与轻量编码」）——悬浮提示等场景使用。 */
   hintKey: MessageKey
+  /** 空会话落地页标题——明确当前工作区的任务边界。 */
+  startTitleKey: MessageKey
 }
 
 export const WORKSPACE_SPACE_DESCRIPTORS: Readonly<
@@ -22,16 +24,19 @@ export const WORKSPACE_SPACE_DESCRIPTORS: Readonly<
     kind: WorkspaceSpaceKind.System,
     labelKey: 'workspace.systemRoot',
     hintKey: 'workspace.systemRootHint',
+    startTitleKey: 'workspace.systemStartTitle',
   },
   [WorkspaceSpaceKind.Project]: {
     kind: WorkspaceSpaceKind.Project,
     labelKey: 'workspace.projectRoot',
     hintKey: 'workspace.projectRootHint',
+    startTitleKey: 'workspace.projectStartTitle',
   },
   [WorkspaceSpaceKind.Browser]: {
     kind: WorkspaceSpaceKind.Browser,
     labelKey: 'workspace.browserSite',
     hintKey: 'workspace.browserSiteHint',
+    startTitleKey: 'workspace.browserStartTitle',
   },
 }
 
@@ -42,8 +47,6 @@ export const WORKSPACE_SPACE_ORDER: readonly WorkspaceSpaceKind[] = [
   WorkspaceSpaceKind.Browser,
 ]
 
-export function getWorkspaceSpaceDescriptor(
-  kind: WorkspaceSpaceKind
-): WorkspaceSpaceDescriptor {
+export function getWorkspaceSpaceDescriptor(kind: WorkspaceSpaceKind): WorkspaceSpaceDescriptor {
   return WORKSPACE_SPACE_DESCRIPTORS[kind]
 }

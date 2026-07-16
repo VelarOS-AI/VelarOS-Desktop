@@ -3,8 +3,8 @@ import {
   type PointerEvent as ReactPointerEvent,
   type ReactElement,
 } from 'react'
-import { GlobeSimpleIcon } from '@phosphor-icons/react'
 
+import { ChromeBrowserIcon } from '@components/brand'
 import { WorkbenchAiChangeDiffPanel } from '@/features/workbench/components/aiChanges/WorkbenchAiChangeDiffPanel'
 import { WorkbenchAiChangesPanel } from '@/features/workbench/components/aiChanges/WorkbenchAiChangesPanel'
 import {
@@ -53,7 +53,7 @@ export function WorkbenchEmbeddedKernel({
       id: tab.id,
       title: tab.title,
       label: tab.title,
-      icon: <GlobeSimpleIcon size={13} />,
+      icon: <ChromeBrowserIcon size={13} />,
       active: debug.activeTabId === tab.id,
       kind: 'webview-debug',
       content: null,
@@ -66,7 +66,7 @@ export function WorkbenchEmbeddedKernel({
             id: debug.agentBrowser.id,
             title: debug.agentBrowser.title,
             label: debug.agentBrowser.title,
-            icon: <GlobeSimpleIcon size={13} weight="duotone" />,
+            icon: <ChromeBrowserIcon size={13} />,
             active: debug.agentBrowser.active,
             kind: 'agent-browser',
             content: null,
@@ -169,7 +169,7 @@ export function WorkbenchEmbeddedKernel({
     </div>
   )
   const editorPanel = (
-    <section className={styles.ideMainPane}>
+    <section className={styles.ideMainPane} data-tour-id="workbench-editor">
       <EditorPanel
         chrome={editor.chrome}
         showTopBar={editor.showTopBar}
@@ -190,6 +190,7 @@ export function WorkbenchEmbeddedKernel({
     return (
       <div
         className={`${styles.workbenchShell} ${styles.embeddedKernelRoot}`}
+        data-tour-id="workbench-overview"
         data-file-panel-open={embeddedChrome.isFilePanelOpen}
         data-file-panel-inline={embeddedChrome.isFilePanelInline}
         data-workbench-theme={editor.workbenchTheme}
@@ -200,7 +201,9 @@ export function WorkbenchEmbeddedKernel({
           } as CSSProperties
         }
       >
-        <aside className={styles.embeddedFilePane}>{leftPanel}</aside>
+        <aside className={styles.embeddedFilePane} data-tour-id="workbench-file-tree">
+          {leftPanel}
+        </aside>
         {embeddedChrome.isFilePanelOpen && (
           <div
             className={styles.embeddedFileResizeHandle}

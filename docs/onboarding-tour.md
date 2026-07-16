@@ -12,12 +12,14 @@ features/onboarding/
     tourTypes.ts          # 声明式步骤类型（推进规则/位置强制/资格条件）
     tourController.ts     # zustand vanilla 状态机（跑到哪一步 + 完成落盘）
     tourProgressStore.ts  # localStorage velaros.onboarding.tour.v1（完成/跳过 + 内容版本）
+    workbenchTourContinuation.ts # 主窗口 → 独立 Workbench 窗口的引导接力请求
     bubbleGeometry.ts     # 聚光灯/选边/挖孔纯函数（静态 tour 与动态引导共用）
     dynamicGuideStore.ts  # AI 动态气泡状态（主进程 guide_op 推送驱动）
   tours/newUserTour.ts    # 新用户引导内容（唯一改动点：步骤/文案 key/资格条件/事件源）
   components/
     TourHost.tsx          # 挂 MainApp：自动开播门控/位置强制/event 订阅/重看请求消费
     TourOverlay.tsx       # 静态步骤遮罩浮字（i18n key 文案）
+    WorkbenchTourContinuationHost.tsx # 独立 Workbench 内消费接力并继续教学
     DynamicGuideHost.tsx  # 订阅 Onboarding_GuideCommand，应答回投 Onboarding_GuideResult
     DynamicGuideOverlay.tsx # AI 浮字（最终字符串文案 + 选项/自由输入/继续/结束）
 样式：styles/features/onboarding/TourOverlay.module.css（z-9500，两套 overlay 共用）
@@ -69,26 +71,48 @@ features/onboarding/
   存位置；「收回」走 Pet_Dismiss（置 enabled=false）。入口：设置→系统→「召唤哈基米」
   （official 门控）+ hook op `pet_op open|close`。坑：透明窗 html/body/#root 三层透明；
   语泡不能 backdrop-filter；透明无边框窗 ready-to-show 不可靠须 loadURL 后 showInactive()。
-- 暗层色板与主题无关，全部组件局部变量（--tour-*）；accent 用
-  `color-mix(primary 34%, white)`（primary 深藏青直接用在暗底上不可见）。
-- 坑：非交互步骤的孔需要透明盖片（holeCover）挡点击；scrim 的 clip-path path() 结构
-  固定（同段数）才能被 transition 插值；`optionalWhen` 立即求值不能包挖孔样式。
+- 聚光环、边缘呼吸光、CTA 与选中态都读取 `--primary-rgb`；用户在入门开场选择主题色后，
+  后续引导会立即跟随。
+- 所有聚光框里的真实界面都可直接操作；scrim 的 clip-path path() 结构固定（同段数）
+  才能被 transition 插值；`optionalWhen` 立即求值不能包挖孔样式。
 
-## 静态引导（新用户 v2，2026-07-16）
+## 静态引导（新用户 v7，2026-07-16）
 
 - **推进规则**：`next`（按钮）/ `anchor-click`（点高亮元素才走）/ `event`（具名事件源，
-  如 `chat-demo-sent` 以基线校准轮询 hooks 事件流，用户亲手点发送才推进）。
-- **步骤序列（9 步）**：欢迎 → **引导屏内嵌插件推荐**（`content:'plugin-offer'`，
-  AirJelly + Whisper 语音**不跳页直接列卡安装**；AirJelly 装完 `TourPluginOffer`
+  如 `chat-turn-started` 只认步骤开始后的真实发送；`chat-turn-completed` 通过
+  `wait_for_idle` 等模型、工具、确认卡、队列全部结束）。所有带锚点的聚光孔都可直接操作，
+  包括悬浮后出现的按钮、菜单、输入框、输出卡和链接。
+- **决策驱动序列**：欢迎 → 选择主题色 → 收集角色、AI 使用经验、首选工作区，
+  并多选感兴趣的进阶能力 → **官方成员专属 AirJelly 推荐**（`content:'plugin-offer'`，
+  **不跳页直接列卡安装**；AirJelly 装完 `TourPluginOffer`
   自动写 chat 配置为 airjelly/lite——provider 脚本注册有延迟、normalizer 会静默回退，
-  故写后验证 + 8×1.2s 重试，成功亮 ✓ 并自动进下一步）→ 聊天页讲解 → **真机演示**
-  （`demoDraftKey` 把固定提示词预填进输入框，等 `chat-demo-sent` 事件；可跳过）→
-  三空间 → 侧边栏页面 → **模型配置详解**（服务商/默认模型/辅助模型都是干嘛的）→
-  **权限确认模式**（锚 `data-settings-advanced-runtime`）→ 收尾（指路桌宠 Vela）。
-  资格：插件推荐步 `when` = 目录里有任一推荐插件（AirJelly 只对 official 下发，
-  Whisper 公开）。内容版本 bump 到 2，v1 完成记录自动失效重新展示。
-- **门控**：自动开播与设置页「重新观看」入口都要求 `featureAccess.experimentalFeatures`
-  （official/administrator）——普通用户暂不开放（产品决策：内部先测）。
+  故写后验证 + 8×1.2s 重试）→ **紧接跳到设置的插件页，高亮真实插件列表，
+  说明用途/来源/版本与下载、启停操作**
+  → 聊天与侧边栏讲解 → 悬浮文件夹「+」→ 用户从
+  **日常任务 / 项目开发 / 网页办公三选一**，未选分支立即从运行序列移除。
+- **每个工作区的真机演示共用同一条闭环**：用户先选感兴趣的话题（含可选多 Agent 协同）→
+  真实输入框「+」菜单教学（附件/快捷提示词/技能/插件/任务模式）→ 用户选择模型、运行档位、
+  思考深度 → 亲手发送 → 聚光聊天输出区并保持可操作 → 完整回答后按实际内容可选讲
+  子 Agent 卡片和文件/网页链接 → 用户决定继续追问（回到选题）或继续引导。
+- **单工作区演示结束后**：再高亮顶部工作区切换器，开放真实下拉菜单，
+  让用户亲手切换已有成员或从菜单底部创建新工作区；菜单打开时聚光孔会同步扩展，
+  点击「操作好了」后自动收起。
+- **项目分支**：先在侧边栏创建未绑定的项目成员，再选已有目录；随后用户决定留在项目工作区，
+  还是打开绑定同一目录的独立 Workbench。后者通过 `workbenchTourContinuation` 接力，继续教学
+  文件树、编辑器、底部工具、右侧 AI，并在 Workbench 内完成同一套选题/配置/发送/等待闭环；
+  演示结束后再通过跨窗口 continuation 回到主窗口的顶部切换器和公共尾段，不会漏掉可选功能。
+- **网页分支**：除发送闭环外，继续介绍并开放操作受控网页区、顶部工具栏、地址栏与右上角
+  网页区/辅助区/对话区显隐按钮；浏览器退出只隐藏网页区，不切换工作区。
+- **公共收尾**：侧边栏页面 → 仅按用户开场勾选结果进入定时任务、记忆、Skills、
+  多 Agent 的真实功能页教学（没有勾选就不插入步骤）→ **普通用户在这里真实进入插件页，
+  高亮可用插件选项并介绍操作** →
+  **模型配置详解**（服务商/默认模型/辅助模型）→
+  **权限确认模式**（锚 `data-settings-advanced-runtime`）→ 收尾（介绍桌宠哈基米）。
+  点击完成会召唤哈基米并主动显示问候气泡，说明可直接提问或让它按问题定制引导。
+  资格：AirJelly 推荐步 `when` = `officialAccount` 且目录已下发 AirJelly；
+  管理员不自动等同官方成员。内容版本为 7，旧完成记录自动失效重新展示。
+- **开放范围**：自动开播与账号菜单「重新观看」对官方、管理员和普通用户全部开放；
+  账号差异只用于过滤插件内容。
 - **不可卡死设计**：锚点等待超时按步骤声明 skip/降级居中；event 源缺失跳步；
   位置强制在锚点等待期间周期性补触发。
 

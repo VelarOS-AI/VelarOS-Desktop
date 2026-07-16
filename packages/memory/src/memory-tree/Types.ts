@@ -122,6 +122,11 @@ export interface MemoryRecallOptions {
   limit?: number
   workspaceRoot?: string
   scopeId?: string
+  /**
+   * 作用域查询是否同时放行真正的 global Claim。默认保持通用召回的既有行为；
+   * 需要严格实体隔离的入口（例如工作区建议卡）应显式传 false。
+   */
+  includeGlobal?: boolean
   /** 自动回合召回使用：避免把本轮刚写入的会话文本再次当作历史上下文注入。 */
   excludeSessionId?: string
   /** 自动回合召回使用：Evidence 保留，但不把纯 assistant 会话复述再次喂回模型。 */

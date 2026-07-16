@@ -133,6 +133,13 @@ function listSystemWorkspaceContexts(
   )
 }
 
+function getWorkspaceContextLabel(
+  context: ChatSpaceSwitcherWorkspaceContextSummary,
+  fallback: string
+): string {
+  return context.title.trim() || fallback
+}
+
 function pushBrowserSiteAction(
   actions: ChatSpaceSwitcherMenuAction[],
   input: {
@@ -151,8 +158,15 @@ function pushBrowserSiteAction(
   actions.push({
     kind: 'browser-site',
     space: WorkspaceSpaceKind.Browser,
-    // 还停在起始页的浏览器成员没有 URL，标签回落「浏览器起始页」而不是空白行。
-    label: url ? getBrowserWorkspaceLabel(url) : input.t('browser.startPage'),
+    // 与侧边栏共用 member.title；只有历史数据无标题时才从 URL / 起始页回落。
+    label: input.context
+      ? getWorkspaceContextLabel(
+          input.context,
+          url ? getBrowserWorkspaceLabel(url) : input.t('browser.startPage')
+        )
+      : url
+        ? getBrowserWorkspaceLabel(url)
+        : input.t('browser.startPage'),
     detail: input.t(spaceHintKey(WorkspaceSpaceKind.Browser)),
     active,
     disabled: active,
@@ -195,7 +209,7 @@ export function resolveChatSpaceSwitcherItems({
     activeBrowserWorkspaceContext?.browserSiteUrl ??
     activeBrowserUrl ??
     toNullable(workspace.browserSiteUrls[0])
-  // 顶部段标题固定为分类名（日常任务/项目开发/浏览器自动化），不随活跃成员变化；
+  // 顶部段标题固定为分类名（日常任务/项目开发/网页办公），不随活跃成员变化；
   // 具体工作区的名称在各自下拉里逐项展示。detail 为分类定位说明，用于悬浮提示。
   const projectLabel = t(spaceLabelKey(WorkspaceSpaceKind.Project))
   const browserLabel = t(spaceLabelKey(WorkspaceSpaceKind.Browser))
@@ -257,17 +271,15 @@ export function resolveChatSpaceSwitcherMenuActions({
       disabled: workspace.isSystemWorkspaceActive && !isBrowserWorkspaceActive,
     })
   } else {
-    systemContexts.forEach((context, index) => {
+    systemContexts.forEach((context) => {
       const active = context.id === activeMemberSessionId && !isBrowserWorkspaceActive
-      // 工作区名 = 分类身份（日常任务），不用 context.title（那是对话主题）；多个时按序号区分。
-      const label =
-        systemContexts.length > 1
-          ? `${t(spaceLabelKey(WorkspaceSpaceKind.System))} ${index + 1}`
-          : t(spaceLabelKey(WorkspaceSpaceKind.System))
       actions.push({
         kind: 'system',
         space: WorkspaceSpaceKind.System,
-        label,
+        label: getWorkspaceContextLabel(
+          context,
+          t(spaceLabelKey(WorkspaceSpaceKind.System))
+        ),
         detail: t(spaceHintKey(WorkspaceSpaceKind.System)),
         active,
         disabled: active,
@@ -290,9 +302,12 @@ export function resolveChatSpaceSwitcherMenuActions({
     actions.push({
       kind: 'project-root',
       space: WorkspaceSpaceKind.Project,
-      label: context.rootPath
-        ? getWorkspaceLabel(context.rootPath)
-        : t(spaceLabelKey(WorkspaceSpaceKind.Project)),
+      label: getWorkspaceContextLabel(
+        context,
+        context.rootPath
+          ? getWorkspaceLabel(context.rootPath)
+          : t(spaceLabelKey(WorkspaceSpaceKind.Project))
+      ),
       detail: t(spaceHintKey(WorkspaceSpaceKind.Project)),
       active,
       disabled: active,
@@ -301,7 +316,8 @@ export function resolveChatSpaceSwitcherMenuActions({
     })
   })
 
-  if (workspace.browserSiteUrls.isEmpty) {
+  const browserContexts = listBrowserWorkspaceContexts(currentSession)
+  if (browserContexts.isEmpty) {
     actions.push({
       kind: 'browser-start',
       space: WorkspaceSpaceKind.Browser,
@@ -315,7 +331,7 @@ export function resolveChatSpaceSwitcherMenuActions({
   // 一个会话一个浏览器工作区：下拉只列「浏览器成员会话」（每个成员 = 一个浏览器工作区，URL=当前页），
   // 不再按历史 browserSiteUrls 一个网址列一项（那会出现同 host 不同 URL 的重复项）。
   const seenBrowserSiteKeys = new Set<string>()
-  listBrowserWorkspaceContexts(currentSession).forEach((context) => {
+  browserContexts.forEach((context) => {
     if (seenBrowserSiteKeys.has(context.id)) return
     seenBrowserSiteKeys.add(context.id)
     pushBrowserSiteAction(actions, {

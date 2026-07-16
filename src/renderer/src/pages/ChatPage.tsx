@@ -6,10 +6,7 @@
  */
 import { lazy, type ReactElement, Suspense, useEffect, useState } from 'react'
 
-import type {
-  AgentDeveloperContext,
-  AgentSurfaceId,
-} from '@velaros/core/types'
+import type { AgentDeveloperContext, AgentSurfaceId } from '@velaros/core/types'
 
 import { ChatWindow } from '@components/chat/ChatWindow'
 import type { ChatInputSkillOption } from '@components/chat/composer/chatInputTypes'
@@ -133,10 +130,6 @@ function ChatPage({
       `请对 ${relativePath} 执行 browser_run_recipe_skeleton，dryRun=true 预检。`
     )
   })
-  const handleBrowserWorkspaceExited = useMemoizedFn((): void => {
-    workspace.clearActiveSessionSelection()
-  })
-
   const chatPaneVariant = isBrowserLayoutActive ? 'side' : 'default'
   const [requestedWorkspacePath, setRequestedWorkspacePath] = useState<Nullable<string>>(null)
   const [requestedWorkspaceRootPath, setRequestedWorkspaceRootPath] =
@@ -272,6 +265,7 @@ function ChatPage({
       scrollRef={conversation.scrollRef}
       sessionId={session.id}
       workspaceVersion={session.workspaceVersion}
+      workspaceSpace={session.space}
       landingWorkspaceControl={{
         browserStartPageActive,
         onCloseBrowserStartPage,
@@ -368,8 +362,6 @@ function ChatPage({
             isWorkspaceMutating={execution.isWorkspaceMutating}
             sessionId={session.id}
             onBrowserElementPicked={composer.addBrowserElementSelection}
-            onBrowserStartPageClose={onCloseBrowserStartPage}
-            onBrowserWorkspaceExited={handleBrowserWorkspaceExited}
             onDryRunRecipe={handleDryRunRecipe}
             onDebugOpenChange={debug.onOpenChange}
             onOpenBrowserHome={onOpenBrowserStartPage}

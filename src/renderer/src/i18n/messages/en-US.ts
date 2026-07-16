@@ -48,6 +48,7 @@ export const enUSMessages = {
     renderErrorSubtitle:
       'A rendering error occurred. Reloading should recover; details were logged.',
     renderErrorReload: 'Reload',
+    renderErrorStaleRecovering: 'Interface resources were updated — recovering automatically…',
     paginationPrev: 'Previous',
     paginationNext: 'Next',
     paginationPageSize: 'Rows per page',
@@ -192,16 +193,13 @@ export const enUSMessages = {
       'The public plugin marketplace is a released feature available to every user.',
     viewFullPlans: 'View full plans',
     redeemTitle: 'Use redemption code',
-    redeemDescription:
-      'Apply a code to this account. A one-time official invitation activates official identity.',
+    redeemDescription: 'Apply a redemption code to this account.',
     redeemCodeLabel: 'Redemption code',
     redeemCodePlaceholder: 'Enter a redemption code',
     redeemSubmit: 'Redeem',
     redeemSubmitting: 'Redeeming…',
     redeemSuccess: '{days} days of software access were added to your account.',
     redeemSuccessGeneric: 'Redeemed successfully. Your account benefits were updated.',
-    redeemSuccessOfficial:
-      'Official identity is active. Experimental features and official-only resources are now available.',
     redeemFailed: 'Redemption failed. Check the code and try again.',
     inviteTitle: 'Invite friends aboard',
     inviteDescription:
@@ -726,12 +724,24 @@ export const enUSMessages = {
     add: 'Add workspace',
     empty: 'No workspace roots are available in this session yet.',
     select: 'Select workspace',
+    launchEyebrow: 'VELAROS',
+    launchTitle: 'Start from a workspace',
+    launchDescription: 'Choose the workspace that fits this task.',
+    launchAriaLabel: 'Available workspaces',
     systemRoot: 'Daily tasks',
     systemRootHint: 'Everyday tasks and light coding',
+    systemStartTitle: 'Start with a daily task',
     projectRoot: 'Project coding',
     projectRootHint: 'Focused coding bound to a project folder',
-    browserSite: 'Browser automation',
+    projectStartTitle: 'Start a project workspace',
+    browserSite: 'Web work',
     browserSiteHint: 'Automated web tasks in the managed browser',
+    browserStartTitle: 'Start a browser task',
+    openFolder: 'Open folder',
+    createFolder: 'New folder',
+    projectNameDialogTitle: 'Project name',
+    newProjectPlaceholder: 'New project',
+    projectCreateLocationHint: 'Will be created in ~/VelarOSProjects',
     operationFailed: 'Workspace action failed',
   },
   browser: {
@@ -786,6 +796,8 @@ export const enUSMessages = {
     closeLinkedChatWindow: 'Close chat window',
     showSidePane: 'Show side pane',
     hideSidePane: 'Hide side pane',
+    showWorkspacePanel: 'Show browser area',
+    hideWorkspacePanel: 'Hide browser area',
     showLinkedChat: 'Show linked chat',
     hideLinkedChat: 'Hide linked chat',
     resizeLinkedChat: 'Resize browser linked chat',
@@ -963,16 +975,11 @@ export const enUSMessages = {
     subtitle:
       'Archived sessions stay out of the sidebar while their messages and workspace data remain available.',
     searchPlaceholder: 'Search archived sessions',
-    filterAll: 'All',
-    filterChat: 'Chats',
-    filterWorkbench: 'Workbench',
+    sectionChat: 'Chats',
+    sectionWorkbench: 'Workbench',
     filterMemory: 'Memory',
-    allLocations: 'All locations',
     projectSection: 'Project · {name}',
-    systemWorkspace: 'System space',
-    browserWorkspace: 'Browser',
     unknownProject: 'Other workspace',
-    workbenchBadge: 'Workbench',
     memoryBadge: 'Memory',
     spaceSystem: 'System',
     spaceProject: 'Project',
@@ -984,7 +991,7 @@ export const enUSMessages = {
     emptyTitle: 'No archived sessions',
     emptyDescription: 'Sessions you archive will appear here.',
     noResultsTitle: 'No matching sessions',
-    noResultsDescription: 'Try changing your search or filters.',
+    noResultsDescription: 'Try a different search term.',
     deleteDialogTitle: 'Permanently delete "{title}"?',
     deleteDialogDescription:
       'Messages, workspace state, and checkpoints in this session will be permanently deleted. This cannot be undone.',
@@ -993,6 +1000,9 @@ export const enUSMessages = {
     deleteErrorFallback: 'Something went wrong while deleting the session. Please try again.',
     restoreErrorTitle: 'Failed to unarchive session',
     restoreErrorFallback: 'Something went wrong while restoring the session. Please try again.',
+    restoredToWorkbenchTitle: 'Restored to Workbench',
+    restoredToWorkbenchDescription:
+      'Open the "{name}" project in Workbench to find this conversation in its session list.',
   },
   chat: {
     workspaceAriaLabel: 'Chat workspace',
@@ -1145,9 +1155,19 @@ export const enUSMessages = {
     rewindWhileActive:
       'The current run is still active, so the conversation cannot be rewound yet.',
     rewindMessageNotFound: 'The message to rewind to could not be found.',
-    messageRenderFailed:
-      'This message failed to render. The rest of the conversation is unaffected.',
-    messageRenderRetry: 'Retry rendering',
+    messageRenderFailed: 'This message is temporarily unavailable',
+    messageRenderDescription:
+      'VelarOS ran into a software problem. This was not caused by anything you did.',
+    messageRenderRetry: 'Retry',
+    messageRenderFeedback: 'Send error report',
+    messageRenderFeedbackSending: 'Sending…',
+    messageRenderFeedbackSent: 'Report sent',
+    messageRenderFeedbackFailed: 'Failed to send — retry',
+    messageRenderStaleTitle: 'This message is temporarily unavailable',
+    messageRenderStaleRecovering:
+      'VelarOS could not load an interface resource and is recovering automatically…',
+    messageRenderStaleFailed:
+      'VelarOS could not load an interface resource. Reload the interface and try again.',
     workspaceMutationInFlight: 'A workspace change is still in progress. Please wait.',
     thinkingProcess: 'Reasoning',
     thinkingTranslate: 'Translate',
@@ -1245,7 +1265,8 @@ export const enUSMessages = {
     composerRunProfile: 'Run mode',
     composerThinkingDepth: 'Thinking',
     composerThinkingDepthHint:
-      'Controls reasoning effort, independent of run mode: Off = no thinking & fastest, Ultra = max thinking budget & steadiest.',
+      'Controls reasoning effort only; the switch below independently controls whether reasoning is shown.',
+    composerThinkingVisibility: 'Reasoning process',
     composerThinkingDepth_off: 'Off',
     composerThinkingDepth_low: 'Low',
     composerThinkingDepth_medium: 'Medium',
@@ -2787,7 +2808,8 @@ export const enUSMessages = {
     pluginReasonMarkItDownResourceMissing:
       'MarkItDown resource package is missing; document-to-Markdown conversion is disabled.',
     petLabel: 'Desktop pet',
-    petHint: 'Keep Hajimi on your desktop: click to explore features or tell it what to do — it drives VelarOS for you. The switch persists across launches.',
+    petHint:
+      'Keep Hajimi on your desktop: click to explore features or tell it what to do — it drives VelarOS for you. The switch persists across launches.',
     petSummonAction: 'Summon Hajimi',
     cliConnectorTitle: 'External CLI connectors',
     cliConnectorDescription:
@@ -3164,39 +3186,223 @@ export const enUSMessages = {
   },
   tour: {
     stepCounter: '{current} / {total}',
+    previous: 'Back',
     next: 'Next',
+    close: 'Exit tour',
     skip: 'Skip tour',
     skipStep: 'Skip this step',
     interactionHint: 'Click the highlighted area to continue',
     waitingHint: 'Continues automatically once done',
     welcomeTitle: 'Welcome to VelarOS',
     welcomeBody:
-      'VelarOS is an AI workbench that brings chat, browser automation, and project development onto one desktop.\nTake a minute to meet the core modules and key settings — just follow the bubbles.',
+      'VelarOS is an AI workbench that brings chat, web work, and project development onto one desktop.\nFollow the bubbles to learn the core modules and key settings.',
     welcomeCta: 'Start tour',
-    pluginOfferTitle: 'Two enhancements to start',
+    themeChoiceTitle: 'Choose a theme color first',
+    themeChoiceBody:
+      'Your choice applies immediately. The tour glow, spotlight ring, and buttons will follow it.',
+    themeChoiceCta: 'Use this color',
+    themeIndigo: 'Indigo',
+    themeBlue: 'Blue',
+    themeTeal: 'Teal',
+    themeGreen: 'Green',
+    themeOrange: 'Orange',
+    themeRose: 'Rose',
+    profileTitle: 'Tell me how you prefer to work',
+    profileBody:
+      'Choose your role, primary workspace interest, and experience. Advanced topics are optional; the tour only includes what you select.',
+    profileHint: 'Complete the required choices to continue',
+    profileRoleLabel: 'Your role',
+    profileRoleDeveloper: 'Developer',
+    profileRoleProduct: 'Product / Design',
+    profileRoleOperations: 'Operations / Office',
+    profileRoleStudent: 'Student',
+    profileRoleOther: 'Other',
+    profileInterestLabel: 'Workspace you want to try first',
+    profileExperienceLabel: 'Experience with AI tools',
+    profileExperienceNew: 'Just getting started',
+    profileExperienceFamiliar: 'Already familiar',
+    profileExperienceAdvanced: 'Power user',
+    profileFeatureInterestLabel: 'Which advanced features interest you?',
+    profileFeatureInterestHint:
+      'Choose any number, including none. Unselected topics stay out of this tour.',
+    profileFeatureScheduledTasks: 'Scheduled tasks',
+    profileFeatureMemory: 'Long-term memory',
+    profileFeatureSkills: 'Skills',
+    profileFeatureMultiAgent: 'Multi-agent teamwork',
+    profileContinue: 'Start with my preferences',
+    profileRecommended: 'Recommended for you',
+    pluginOfferTitle: 'For official members: AirJelly',
     pluginOfferBody:
-      'Install right here — no page hopping. AirJelly connects official models (I’ll auto-configure it once installed); Whisper lets you send voice messages to the model later.',
+      'AirJelly connects the AirJelly account already signed in on this device to VelarOS. Install it here and I’ll configure AirJelly Lite automatically.',
     pluginAirJellyBlurb:
-      'Official model access — auto-configured as AirJelly Lite after install, no API key needed.',
-    pluginWhisperBlurb:
-      'Local speech recognition — hold to talk in the chat composer and your voice becomes the message.',
+      'Use your signed-in AirJelly account for official model access; permissions, quota, and billing remain tied to that account.',
+    pluginMarketplaceOfficialTitle: 'Find other plugins in the marketplace',
+    pluginMarketplaceOfficialBody:
+      'This is the plugin marketplace. Each card explains a plugin’s purpose and source, while the controls on the right let you download, enable, or disable it. Beyond AirJelly, you can add other plugins as needed.',
+    pluginMarketplaceRegularTitle: 'Plugin marketplace',
+    pluginMarketplaceRegularBody:
+      'These are the available plugin options. Each card shows its purpose, source, and version; use the controls on the right to download, enable, or disable it, or ask the AI to install a public plugin.',
     pluginInstallAction: 'Install',
     pluginInstalled: 'Installed',
     pluginConfigured: 'Auto-configured as AirJelly Lite — AI is ready ✓',
-    demoTitle: 'Try it yourself',
-    demoBody:
-      'I put a demo prompt in the composer. Hit send and watch VelarOS understand the task, use tools, and deliver — this is how you’ll assign any work from now on.',
-    demoHint: 'Continues automatically after you send',
-    demoPrompt: 'Introduce yourself: what can you do for me on this computer? Give three examples.',
     chatHomeTitle: 'Chat: where everything starts',
     chatHomeBody:
       'The chat page is your main entry for working with the AI: assign tasks, follow up on results, and dispatch long-running background work. Use / for skills and @ to reference files and comments in the composer.',
-    workspaceSpacesTitle: 'Three workspace spaces',
+    workspaceSpacesTitle: 'Try the workspace switcher',
     workspaceSpacesBody:
-      'Every session works inside a space: System for everyday tasks and light coding, Project for a specific repository, and Browser for letting the AI drive the web. Use the switcher at the top to add or switch spaces anytime.',
+      'You have finished one workspace demo. Open Daily tasks, Project coding, or Web work here: select an existing member to switch immediately, or use the item at the bottom to create another workspace.',
+    workspaceSpacesCta: 'Done exploring',
+    sidebarWorkspacesTitle: 'Sidebar: conversations and workspaces',
+    sidebarWorkspacesBody:
+      'Each conversation folder can contain Daily tasks, Project coding, and Web work members. Selecting one switches the page on the right; the folder + adds another member.',
+    workspaceFolderAddTitle: 'Open the workspace choices',
+    workspaceFolderAddBody:
+      'Hover any conversation folder and click the + that appears on its right.',
+    workspaceFolderAddHint: 'Click the + beside the folder',
+    workspacePickTitle: 'Pick one of three',
+    workspacePickBody:
+      'The monitor is Daily tasks, the folder is Project coding, and the monochrome Chrome icon is Web work. The theme-colored option is your preference-based recommendation; any choice creates and opens a real workspace.',
+    workspacePickHint: 'Click any workspace icon',
+    topicChoiceBody:
+      'Choose something that interests you. I’ll put it in the real composer, where you can still edit it before sending.',
+    systemTopicTitle: 'What would you like it to handle?',
+    systemTopicFiles: 'Organize files safely',
+    systemTopicFilesPrompt:
+      'Do not change any files yet. Inspect my Downloads folder and suggest a safe organization plan.',
+    systemTopicDocuments: 'Learn about document help',
+    systemTopicDocumentsPrompt:
+      'Explain how you can help with documents on this computer and give three concrete examples.',
+    systemTopicPlan: 'Plan today’s work',
+    systemTopicPlanPrompt:
+      'Create a simple work plan for today and tell me which steps I could delegate to you.',
+    topicMultiAgent: 'See multi-agent teamwork',
+    systemTopicMultiAgentPrompt:
+      'Dispatch at least two sub-agents in parallel: one proposes a Downloads organization plan and another checks its risks. Summarize both without changing files.',
+    projectTopicTitle: 'What interests you in this project?',
+    projectTopicStructure: 'Understand the structure',
+    projectTopicStructurePrompt:
+      'Read this project and briefly explain its folder structure and main modules. Do not modify files.',
+    projectTopicEntry: 'Find the key entry files',
+    projectTopicEntryPrompt:
+      'Find the three best entry files to read first and explain why. Do not modify files.',
+    projectTopicRun: 'Learn how to run it',
+    projectTopicRunPrompt:
+      'Inspect this project and tell me the correct commands to run and verify it locally. Do not execute them yet.',
+    projectTopicMultiAgentPrompt:
+      'Dispatch at least two sub-agents to inspect this project in parallel: one maps the architecture and one finds key entry points. Summarize without changing files.',
+    browserTopicTitle: 'What would you like it to research?',
+    browserTopicNews: 'Today’s technology news',
+    browserTopicNewsPrompt:
+      'Browse the web for three technology developments worth knowing today and summarize their sources.',
+    browserTopicLearn: 'Find a beginner tutorial',
+    browserTopicLearnPrompt:
+      'Find a practical beginner-friendly tutorial and explain why you recommend it.',
+    browserTopicCompare: 'Compare two options',
+    browserTopicComparePrompt:
+      'Compare two popular AI coding tools on the web, including who each suits and their main differences.',
+    browserTopicMultiAgentPrompt:
+      'Dispatch at least two sub-agents to research and compare two popular AI coding tools in parallel, then summarize agreements and differences.',
+    composerAddOpenTitle: 'See what the + can add',
+    composerAddOpenBody: 'Click the + at the lower left of the composer to open task enhancements.',
+    composerAddOpenHint: 'Click + to open the menu',
+    composerAddMenuTitle: 'Add only what this task needs',
+    composerAddMenuBody:
+      'Attach files, use quick prompts, skills, and plugins, or enable planning, proposal, and goal modes. Turn on only what helps this task.',
+    composerMenuDone: 'Got it',
+    modelChoiceOpenTitle: 'Choose the model and run settings',
+    modelChoiceOpenBody:
+      'Click the current model and profile to configure this run before sending.',
+    modelChoiceOpenHint: 'Click the model and profile',
+    modelChoiceTitle: 'Decide how this run should work',
+    modelChoiceBody:
+      'The profile controls resource use, thinking depth controls reasoning effort, and the model decides who handles the task. Choose a combination, or keep the defaults.',
+    modelChoiceDone: 'Done choosing',
+    topicSendTitle: 'Review it, then send',
+    topicSendBody:
+      'Your chosen topic is in the composer. Edit it if you like, then click Send when ready.',
+    topicSendHint: 'Click Send to start the demo',
+    chatOutputTitle: 'Watch the complete response',
+    chatOutputBody:
+      'This is the chat output area. While the answer runs, only this region stays open; tool progress, approval cards, and the final response all remain here. You choose what happens after it fully finishes.',
+    chatOutputHint: 'Waiting for the complete response',
+    workerThreadsTitle: 'Multi-agent work appears here',
+    workerThreadsBody:
+      'Each card is a sub-agent with its own status, progress, and result. The main agent waits for them and then combines the findings.',
+    resultLinkTitle: 'Links in answers are interactive',
+    resultLinkBody:
+      'File links open the matching file in the project or workspace; web links open in the web area. Try one now or continue.',
+    chatFollowupTitle: 'What would you like to do now?',
+    chatFollowupBody: 'Choose whether to ask another question or return to the tour.',
+    chatFollowupHint: 'Choose the next action',
+    chatContinueAsking: 'Ask a follow-up',
+    chatContinueAskingHint: 'Return to the composer with another question',
+    chatContinueTour: 'Continue the tour',
+    chatContinueTourHint: 'Keep this conversation and move to the next feature',
+    projectOpenExistingTitle: 'Choose an existing project',
+    projectOpenExistingBody:
+      'Click Open folder and choose an existing project directory. Once it is bound, decide whether to stay here or continue in Workbench.',
+    projectOpenExistingHint: 'Open a folder and choose the project',
+    projectSurfaceChoiceTitle: 'Where should this project continue?',
+    projectSurfaceChoiceBody:
+      'Choose the interface that fits this task. This only controls the demo; you can switch later.',
+    projectSurfaceChoiceHint: 'Choose a way to work',
+    projectContinueCurrent: 'Stay in project workspace',
+    projectContinueCurrentHint: 'Keep working in this conversation with the project attached',
+    projectOpenWorkbench: 'Demo in Workbench',
+    projectOpenWorkbenchHint:
+      'Open the standalone IDE and continue with files, editor, and terminal',
+    browserMainPaneTitle: 'The left side is the controlled webpage',
+    browserMainPaneBody:
+      'Pages appear here. You can click and type directly, and the AI’s browser actions are shown in the same area as they happen.',
+    browserToolbarTitle: 'The top toolbar controls the page',
+    browserToolbarBody:
+      'Home, back, forward, and reload are on the left; search or enter a URL in the middle; artifacts, scripts, screenshots, and exit are on the right. Exit only hides the web area.',
+    browserAddressTitle: 'Open a webpage yourself',
+    browserAddressBody:
+      'Click the address bar, enter a URL or search terms, and press Enter. You can also skip this and continue to layout controls.',
+    browserAddressHint: 'Enter text and press Enter',
+    browserLayoutControlsTitle: 'Choose which areas stay visible',
+    browserLayoutControlsBody:
+      'The three upper-right buttons toggle the web area, auxiliary panel, and current chat. Pick one and see the layout respond.',
+    browserLayoutControlsHint: 'Try any one of the buttons',
+    workbenchOverviewTitle: 'Continuing in Workbench',
+    workbenchOverviewBody:
+      'This standalone IDE is bound to the current project: files on the left, editing in the middle, AI on the right, and commands below.',
+    workbenchFilesTitle: 'Left: project and changes',
+    workbenchFilesBody:
+      'Browse and open files from the tree. Nearby tools switch to commits, AI changes, and issue lists.',
+    workbenchEditorTitle: 'Middle: edit and review',
+    workbenchEditorBody:
+      'Files open here in tabs. Editing, diffs, diagnostics, and web debugging share this main area.',
+    workbenchBottomToolsTitle: 'What do you want below?',
+    workbenchBottomToolsBody:
+      'Choose Run, Problems, Terminal, or Git. The matching tool window opens below.',
+    workbenchBottomToolsHint: 'Choose any bottom tool',
+    workbenchCommandPanelTitle: 'The bottom tool window',
+    workbenchCommandPanelBody:
+      'It follows your choice with run output, diagnostics, a terminal, or Git state. Click the same tool again to collapse it.',
+    workbenchAiTitle: 'Right: hand work to the AI',
+    workbenchAiBody:
+      'Chat is already open on the right, and the bottom tool panel will collapse automatically. The AI can use the current project and file while you review changes in the editor.',
+    workbenchAiHint: 'Chat stays open during the demo',
+    workbenchFinishTitle: 'Workbench is ready',
+    workbenchFinishBody:
+      'The project, editor, tool windows, and AI now point at the same directory. Finish here, then return to the main VelarOS window for the workspace switcher and the optional topics you selected.',
     sidebarPagesTitle: 'Sidebar: page navigation',
     sidebarPagesBody:
-      'Besides chat, you’ll find Workbench (the built-in IDE for editing, running, and reviewing code) and Tasks (scheduled and background runs at a glance).',
+      'Besides Chat, the sidebar opens Workbench, Tasks, and Settings. Advanced topics such as scheduling, memory, and Skills only appear next if you selected them earlier.',
+    optionalScheduledTasksTitle: 'Scheduled tasks: run work on time',
+    optionalScheduledTasksBody:
+      'Create a scheduled task here and choose its timing, workspace, model, and reasoning depth. You can pause, run now, edit, and inspect every run.',
+    optionalMemoryTitle: 'Long-term memory: you control what persists',
+    optionalMemoryBody:
+      'Enable or disable memory here, choose sources such as chat and workspaces, and inspect runtime health. Every switch remains under your control.',
+    optionalSkillsTitle: 'Skills: reusable ways for the AI to work',
+    optionalSkillsBody:
+      'Use Installed to preview, enable, export, and manage Skills. The marketplace adds more capabilities, and you can import local Skill files.',
+    optionalMultiAgentTitle: 'Multi-agent: split complex work across a team',
+    optionalMultiAgentBody:
+      'Ask for multiple sub-agents in the composer and define each role. Their cards show progress and results while the main agent coordinates the final answer.',
     modelDeepTitle: 'Model settings that matter',
     modelDeepBody:
       '“Provider” decides whose models the AI uses (AirJelly is configured for you; any BYOK provider works too). “Default model” powers chat and the workbench. “Auxiliary models” below let you assign faster models to small jobs like translation and completion.',
@@ -3205,7 +3411,9 @@ export const enUSMessages = {
       'This controls whether the AI asks before sensitive actions (editing files, running commands). The safe default shows an approval card; loosen it later for more autonomy. Sandbox and notification switches live here too.',
     finishTitle: 'You’re all set',
     finishBody:
-      'That’s the tour. Hajimi the desktop cat can keep showing you around — give it a click. To replay it, click your avatar in the lower-left corner and choose “Onboarding tour.”',
+      'Hajimi will say hello when you finish. Ask it whenever you are unsure — it can take tasks and build a custom walkthrough around your question. Replay this tour from your avatar menu.',
+    petTourGreeting:
+      'Hi, I’m Hajimi. Ask me whenever something is unclear, and I’ll build a walkthrough around what you want to learn.',
     finishCta: 'Done',
     skipRestartTitle: 'Come back whenever you’re ready',
     skipRestartBody:
@@ -3256,7 +3464,7 @@ export const enUSMessages = {
     petStatusBusy: 'Hold on meow, still thinking about the last thing…',
     petStatusFailed: 'Mrrp, lost my train of thought. Say it again?',
     petStatusModelMissing: 'No model configured yet, meow — pick one in Settings',
-    petClose: 'Dismiss',
+    petClose: 'Quit Hajimi',
   },
   memory: {
     panelDescription:

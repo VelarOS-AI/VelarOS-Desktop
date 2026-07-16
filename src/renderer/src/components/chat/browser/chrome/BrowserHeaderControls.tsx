@@ -40,6 +40,7 @@ import {
   resolveBrowserNavigationInput,
   resolveBrowserSearchOrNavigationInput,
 } from '@utils/browser/browserAddress.utils'
+import { dispatchOnboardingBrowserNavigationSubmitted } from '@utils/onboarding/onboardingInteractionEvents'
 import { StyleUtils } from '@utils/style/style.utils'
 import { useI18n } from '@/i18n'
 
@@ -107,14 +108,11 @@ function BrowserHeaderControlsInner({
     [browserSiteUrls]
   )
   const activeSiteKey = getBrowserSiteKey(addressUrl)
-  const switchableBrowserSiteUrls = useMemo(
-    () => {
-      if (!activeSiteKey) return savedBrowserSiteUrls
+  const switchableBrowserSiteUrls = useMemo(() => {
+    if (!activeSiteKey) return savedBrowserSiteUrls
 
-      return savedBrowserSiteUrls.filter((url) => getBrowserSiteKey(url) !== activeSiteKey)
-    },
-    [activeSiteKey, savedBrowserSiteUrls]
-  )
+    return savedBrowserSiteUrls.filter((url) => getBrowserSiteKey(url) !== activeSiteKey)
+  }, [activeSiteKey, savedBrowserSiteUrls])
   const canOpenSiteMenu =
     !!onSelectBrowserSite &&
     !!switchableBrowserSiteUrls.length &&
@@ -140,31 +138,43 @@ function BrowserHeaderControlsInner({
     setIsAddressEditing(false)
   }, [fullAddress])
 
-  const handleAddressSubmit = useCallback((event: FormEvent<HTMLFormElement>): void => {
-    event.preventDefault()
+  const handleAddressSubmit = useCallback(
+    (event: FormEvent<HTMLFormElement>): void => {
+      event.preventDefault()
 
-    if (controlsDisabled) {
-      resetAddressDraft()
-      return
-    }
+      if (controlsDisabled) {
+        resetAddressDraft()
+        return
+      }
 
-    const nextUrl = resolveBrowserSearchOrNavigationInput(addressDraft, {
-      searchEngine: browserConfig.searchEngine,
-    })
-    if (!nextUrl) {
-      resetAddressDraft()
-      return
-    }
+      const nextUrl = resolveBrowserSearchOrNavigationInput(addressDraft, {
+        searchEngine: browserConfig.searchEngine,
+      })
+      if (!nextUrl) {
+        resetAddressDraft()
+        return
+      }
 
-    const currentUrl = resolveBrowserNavigationInput(addressUrl)
-    setAddressDraft(nextUrl)
-    setIsAddressEditing(false)
-    setSiteMenuOpen(false)
+      dispatchOnboardingBrowserNavigationSubmitted()
 
-    if (nextUrl !== currentUrl) {
-      void navigate('goto', nextUrl)
-    }
-  }, [addressDraft, addressUrl, browserConfig.searchEngine, controlsDisabled, navigate, resetAddressDraft])
+      const currentUrl = resolveBrowserNavigationInput(addressUrl)
+      setAddressDraft(nextUrl)
+      setIsAddressEditing(false)
+      setSiteMenuOpen(false)
+
+      if (nextUrl !== currentUrl) {
+        void navigate('goto', nextUrl)
+      }
+    },
+    [
+      addressDraft,
+      addressUrl,
+      browserConfig.searchEngine,
+      controlsDisabled,
+      navigate,
+      resetAddressDraft,
+    ]
+  )
 
   const handleAddressFocus = useCallback((): void => {
     if (controlsDisabled) return
@@ -176,18 +186,24 @@ function BrowserHeaderControlsInner({
     })
   }, [controlsDisabled, fullAddress, timers])
 
-  const handleOpenExternal = useCallback((event: MouseEvent<HTMLButtonElement>): void => {
-    event.preventDefault()
-    event.stopPropagation()
-    if (!externalUrl) return
+  const handleOpenExternal = useCallback(
+    (event: MouseEvent<HTMLButtonElement>): void => {
+      event.preventDefault()
+      event.stopPropagation()
+      if (!externalUrl) return
 
-    window.open(externalUrl, '_blank', 'noopener,noreferrer')
-  }, [externalUrl])
+      window.open(externalUrl, '_blank', 'noopener,noreferrer')
+    },
+    [externalUrl]
+  )
 
-  const handleSelectSavedSite = useCallback((url: string): void => {
-    setSiteMenuOpen(false)
-    onSelectBrowserSite?.(url)
-  }, [onSelectBrowserSite])
+  const handleSelectSavedSite = useCallback(
+    (url: string): void => {
+      setSiteMenuOpen(false)
+      onSelectBrowserSite?.(url)
+    },
+    [onSelectBrowserSite]
+  )
 
   const handleOpenHome = useCallback((): void => {
     if (controlsDisabled || !onOpenBrowserHome) return
@@ -211,7 +227,11 @@ function BrowserHeaderControlsInner({
   }, [exitBrowser, onExitBrowserWorkspace])
 
   return (
-    <div className={styles.topBarChrome} aria-label={t('browser.stageTitle')}>
+    <div
+      className={styles.topBarChrome}
+      data-tour-id="browser-toolbar"
+      aria-label={t('browser.stageTitle')}
+    >
       <div className={styles.navControls}>
         <IconButton
           variant="ghost"
@@ -263,6 +283,7 @@ function BrowserHeaderControlsInner({
         <PopoverAnchor asChild>
           <form
             className={styles.addressForm}
+            data-tour-id="browser-address"
             aria-label={t('browser.addressInput')}
             onSubmit={handleAddressSubmit}
             onBlur={(event) => {

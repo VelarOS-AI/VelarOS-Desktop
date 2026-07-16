@@ -1,0 +1,55 @@
+{
+  "records": [
+    {
+      "task": "F1-multistep-edit",
+      "sessionId": "friction-F1-multistep-edit-1784194745660",
+      "durationMs": 49445,
+      "timedOut": false,
+      "firedCount": 2,
+      "failCount": 0,
+      "failedTools": [],
+      "answerHead": "先读取 `src/greeter.ts` 当前内容。\n\n\n`shout` 和 `whisper` 已经存在于 `src/greeter.ts` 中，无需新增。直接跑 typecheck 验证\n两个函数已经存在于 `src/greeter.t"
+    },
+    {
+      "task": "F2-refactor",
+      "sessionId": "friction-F2-refactor-1784194795467",
+      "durationMs": 65175,
+      "timedOut": false,
+      "firedCount": 2,
+      "failCount": 0,
+      "failedTools": [],
+      "answerHead": "先读取当前文件状态，然后用 `rename_symbol` 做 dry run 预览影响\n当前文件已经是 `makeGreeting` 了——之前已经重命名过了。让我确认还有没有残留的旧引用。\n再搜一下全项目范围，确保没有任何 `greet"
+    },
+    {
+      "task": "F3-search-analyze",
+      "sessionId": "friction-F3-search-analyze-1784194860788",
+      "durationMs": 68216,
+      "timedOut": false,
+      "firedCount": 4,
+      "failCount": 0,
+      "failedTools": [],
+      "answerHead": "先了解项目结构，然后搜索所有导出函数。\n\n\n项目很小，只有 4 个源文件。先并行读取所有源文件和符号表\n数据已齐全。以下是项目中所有导出函数的汇总：\n\n| 函数名 | 所在文件 | 被引用次数 |\n|---|---|---|\n| `heal"
+    },
+    {
+      "task": "F4-git-flow",
+      "sessionId": "friction-F4-git-flow-1784194929308",
+      "durationMs": 57978,
+      "timedOut": false,
+      "firedCount": 3,
+      "failCount": 0,
+      "failedTools": [],
+      "answerHead": "有 7 个未暂存改动，来拉 diff 看内容。\n## Git 状态\n\n**分支**：`master`，无 upstream tracking，工作区不干净。\n\n**7 个未暂存文件**：\n\n| 状态 | 文件 | 类别 |\n|------|"
+    },
+    {
+      "task": "F5-goal-mode",
+      "sessionId": "friction-F5-goal-mode-1784194987584",
+      "durationMs": 250584,
+      "timedOut": false,
+      "firedCount": 5,
+      "failCount": 0,
+      "failedTools": [],
+      "answerHead": "好的，我来演示目标模式的完整流程。先检查当前活动目标和项目现状。\n没有活动目标。先看一下现有测试文件，确认当前已有几个用例。\n当前测试文件已有 10 个用例（远超 3 个），但用户要求的是**演示目标全流程**，不真写测试。现在创建目标并拆"
+    }
+  ],
+  "aggregate": {}
+}

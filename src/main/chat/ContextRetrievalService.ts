@@ -170,7 +170,9 @@ class ChatContextRetrievalService {
       request.sessionLineage
     )
     const maxChars = chatSearchText.clampMaxChars(request.maxChars)
-    const countKey = `${sessionId}:${retrievalScopeId}:${handleId}:${jsonPath ?? ''}`
+    const offset = Math.max(0, Math.round(request.offset ?? 0))
+    // offset 纳入去重键:分页续读不是重复检索,不该吃 repeated 告警。
+    const countKey = `${sessionId}:${retrievalScopeId}:${handleId}:${jsonPath ?? ''}:${offset}`
     const retrievalCount = this.retrievalCounts.increment(countKey)
     const repeated = retrievalCount > 1
 
@@ -183,6 +185,7 @@ class ChatContextRetrievalService {
         retrievalScopeId,
         maxChars,
         jsonPath,
+        offset,
         repeated,
         retrievalCount,
       })
@@ -448,6 +451,7 @@ class ChatContextRetrievalService {
         payloadRef ||
         (toolCallId?.startsWith('tool:') ? toolCallId : `tool:${toolCallId ?? ''}`),
       jsonPath: request.jsonPath,
+      offset: request.offset,
       retrievalScopeId: request.retrievalScopeId,
       sessionLineage: request.sessionLineage,
       reason: request.reason ?? '读取指定已保存工具 payload',

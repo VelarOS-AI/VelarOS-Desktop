@@ -44,20 +44,14 @@ import type {
   StoredChatSession,
 } from '../../runtime/models/chatTypes'
 
-import {
-  createFolder,
-  createRuntimeState,
-  createSession,
-} from './chatSessionFactories'
+import { createFolder, createRuntimeState, createSession } from './chatSessionFactories'
 import {
   deriveSessionTitle,
   rewindSessionBeforeMessage,
   type RewindSessionBeforeMessageResult,
 } from './chatSessionMessageState'
 import { sanitizeSessionModelPayloads } from './chatSessionWorkspacePayloads'
-import {
-  createCheckpointTimeline,
-} from './conversationCheckpoints.pure'
+import { createCheckpointTimeline } from './conversationCheckpoints.pure'
 
 // ─── 分页常量 ─────────────────────────────────────────────────────────────────
 
@@ -119,9 +113,9 @@ export function deriveFoldersFromSessions(
         memberSessionIds: existing.memberSessionIds.includes(session.id)
           ? existing.memberSessionIds
           : [...existing.memberSessionIds, session.id],
-      isPinned: existing.isPinned || session.isPinned,
-      sidebarOrder: mergeSidebarOrder(existing.sidebarOrder, session.sidebarOrder),
-      updatedAt: Math.max(existing.updatedAt, session.updatedAt),
+        isPinned: existing.isPinned || session.isPinned,
+        sidebarOrder: mergeSidebarOrder(existing.sidebarOrder, session.sidebarOrder),
+        updatedAt: Math.max(existing.updatedAt, session.updatedAt),
       })
       continue
     }
@@ -188,19 +182,18 @@ export function restoreFoldersFromRegistry(
   }))
   const sessionById = new Map(sessions.map((session) => [session.id, session]))
 
-  return deriveFoldersFromSessions(registryFolders, sessions)
-    .map((folder) => {
-      const memberSessionIds = folder.memberSessionIds.filter((memberId) =>
-        sessionById.get(memberId)?.folderId === folder.id
-      )
-      return {
-        ...folder,
-        memberSessionIds,
-        activeMemberSessionId: memberSessionIds.includes(folder.activeMemberSessionId)
-          ? folder.activeMemberSessionId
-          : memberSessionIds[0] ?? '',
-      }
-    })
+  return deriveFoldersFromSessions(registryFolders, sessions).map((folder) => {
+    const memberSessionIds = folder.memberSessionIds.filter(
+      (memberId) => sessionById.get(memberId)?.folderId === folder.id
+    )
+    return {
+      ...folder,
+      memberSessionIds,
+      activeMemberSessionId: memberSessionIds.includes(folder.activeMemberSessionId)
+        ? folder.activeMemberSessionId
+        : (memberSessionIds[0] ?? ''),
+    }
+  })
 }
 
 function normalizeStoredChatProvider(value: unknown): Nullable<ChatProviderId> {
@@ -333,7 +326,8 @@ function normalizeRuntimeContextUsageLedgerEntry(
     !isFiniteNumber(record.estimatedTokens) ||
     !isString(record.action) ||
     !isString(record.reason)
-  ) return null
+  )
+    return null
 
   return {
     id: record.id,
@@ -368,7 +362,8 @@ function normalizeRuntimeContextAttentionTraceEntry(
     ) ||
     !isString(record.target) ||
     !isString(record.reason)
-  ) return null
+  )
+    return null
 
   return {
     stage: record.stage,
@@ -376,9 +371,7 @@ function normalizeRuntimeContextAttentionTraceEntry(
     target: record.target,
     reason: record.reason,
     score: optionalWhen(isFiniteNumber, record.score),
-    metadata: isObject(record.metadata)
-      ? (record.metadata as Record<string, unknown>)
-      : undefined,
+    metadata: isObject(record.metadata) ? (record.metadata as Record<string, unknown>) : undefined,
   }
 }
 
@@ -403,7 +396,8 @@ function normalizeRuntimeContextUsageEstimate(
     !isRuntimeContextUsagePressureKind(record.pressureKind) ||
     !isArray(record.ledger) ||
     !isFiniteNumber(record.timestamp)
-  ) return null
+  )
+    return null
 
   const {
     turn,
@@ -487,7 +481,8 @@ function resolveRestoredPendingInteraction(
   if (
     rawRuntime.status === 'awaiting-confirmation' &&
     isNonBlankString(rawRuntime.awaitingConfirmationExecutionId)
-  ) return {
+  )
+    return {
       restoreStatus: 'awaiting-confirmation',
       awaitingConfirmationExecutionId: rawRuntime.awaitingConfirmationExecutionId,
       awaitingConfirmationMessage: toNullable(rawRuntime.awaitingConfirmationMessage),
@@ -502,7 +497,8 @@ function resolveRestoredPendingInteraction(
     rawRuntime.status === 'awaiting-input' &&
     isNonBlankString(rawRuntime.awaitingInputExecutionId) &&
     isNonBlankString(rawRuntime.awaitingInputQuestion)
-  ) return {
+  )
+    return {
       restoreStatus: 'awaiting-input',
       ...cleared,
       awaitingInputExecutionId: rawRuntime.awaitingInputExecutionId,
@@ -772,9 +768,7 @@ function normalizeStoredWorkerThreads(value: unknown): ChatWorkerThread[] {
     })
     .map((thread) => ({
       threadId: thread.threadId,
-      activationId: isNonBlankString(thread.activationId)
-        ? thread.activationId
-        : thread.threadId,
+      activationId: isNonBlankString(thread.activationId) ? thread.activationId : thread.threadId,
       taskId: isString(thread.taskId) ? thread.taskId : null,
       nodeId: isString(thread.nodeId) ? thread.nodeId : null,
       title: thread.title,
@@ -802,7 +796,6 @@ function normalizeBrowserWorkspaceContextUrl(value: unknown): Nullable<string> {
   if (!isString(value)) return null
   return toNullable(normalizeBrowserDisplayUrl(value))
 }
-
 
 const WorkspaceCrewRunStatuses = new Set<ChatWorkspaceCrewRunStatus>([
   'idle',
@@ -858,11 +851,14 @@ function normalizeWorkspaceCrewSpaceKind(value: unknown): Nullable<WorkspaceSpac
     value === WorkspaceSpaceKind.Project ||
     value === WorkspaceSpaceKind.Browser ||
     value === WorkspaceSpaceKind.System
-  ) return value
+  )
+    return value
   return null
 }
 
-function normalizeWorkspaceCrewArtifactRefs(value: unknown): ChatWorkspaceCrewAgentRunRecord['artifactRefs'] {
+function normalizeWorkspaceCrewArtifactRefs(
+  value: unknown
+): ChatWorkspaceCrewAgentRunRecord['artifactRefs'] {
   if (!isArray(value)) return []
   return value.flatMap((entry) => {
     if (!entry || !isObject(entry)) return []
@@ -872,13 +868,16 @@ function normalizeWorkspaceCrewArtifactRefs(value: unknown): ChatWorkspaceCrewAg
       !isString(record.kind) ||
       !isString(record.label) ||
       !isString(record.ref)
-    ) return []
-    return [{
-      artifactId: record.artifactId,
-      kind: record.kind,
-      label: record.label,
-      ref: record.ref,
-    }]
+    )
+      return []
+    return [
+      {
+        artifactId: record.artifactId,
+        kind: record.kind,
+        label: record.label,
+        ref: record.ref,
+      },
+    ]
   })
 }
 
@@ -903,7 +902,9 @@ type StoredCrewRunRefs = Pick<
   'transcriptRef' | 'debugRef' | 'artifactRefs'
 >
 
-function normalizeStoredCrewRunIdentity(record: StoredCrewRunInput): Nullable<StoredCrewRunIdentity> {
+function normalizeStoredCrewRunIdentity(
+  record: StoredCrewRunInput
+): Nullable<StoredCrewRunIdentity> {
   const spaceKind = normalizeWorkspaceCrewSpaceKind(record.spaceKind)
   if (
     !isString(record.runId) ||
@@ -913,7 +914,8 @@ function normalizeStoredCrewRunIdentity(record: StoredCrewRunInput): Nullable<St
     (record.runKind !== 'principal' && record.runKind !== 'background') ||
     !spaceKind ||
     !isString(record.title)
-  ) return null
+  )
+    return null
 
   return {
     runId: record.runId,
@@ -927,13 +929,11 @@ function normalizeStoredCrewRunIdentity(record: StoredCrewRunInput): Nullable<St
   }
 }
 
-function normalizeStoredCrewRunLifecycle(record: StoredCrewRunInput): Nullable<StoredCrewRunLifecycle> {
+function normalizeStoredCrewRunLifecycle(
+  record: StoredCrewRunInput
+): Nullable<StoredCrewRunLifecycle> {
   const runStatus = normalizeWorkspaceCrewRunStatus(record.runStatus)
-  if (
-    !runStatus ||
-    !isNumber(record.createdAt) ||
-    !isNumber(record.updatedAt)
-  ) return null
+  if (!runStatus || !isNumber(record.createdAt) || !isNumber(record.updatedAt)) return null
 
   return {
     runStatus,
@@ -944,10 +944,7 @@ function normalizeStoredCrewRunLifecycle(record: StoredCrewRunInput): Nullable<S
 }
 
 function normalizeStoredCrewRunRefs(record: StoredCrewRunInput): Nullable<StoredCrewRunRefs> {
-  if (
-    !isString(record.transcriptRef) ||
-    !isString(record.debugRef)
-  ) return null
+  if (!isString(record.transcriptRef) || !isString(record.debugRef)) return null
 
   return {
     transcriptRef: record.transcriptRef,
@@ -966,11 +963,13 @@ function normalizeStoredCrewAgentRuns(value: unknown): ChatWorkspaceCrewAgentRun
     const refs = normalizeStoredCrewRunRefs(record)
     if (!identity || !lifecycle || !refs) return []
 
-    return [{
-      ...identity,
-      ...lifecycle,
-      ...refs,
-    }]
+    return [
+      {
+        ...identity,
+        ...lifecycle,
+        ...refs,
+      },
+    ]
   })
 }
 
@@ -1066,9 +1065,11 @@ function liftWorkspaceAutoApprovalNoticeFromMessages(session: ChatSession): Chat
     (item) => item.kind === 'workspace-auto-approval'
   )
 
-  if (hasWorkspaceDock) return nextMessages === session.messages ? session : { ...session, messages: nextMessages }
+  if (hasWorkspaceDock)
+    return nextMessages === session.messages ? session : { ...session, messages: nextMessages }
 
-  if (!lifted) return nextMessages === session.messages ? session : { ...session, messages: nextMessages }
+  if (!lifted)
+    return nextMessages === session.messages ? session : { ...session, messages: nextMessages }
 
   const notice = lifted
 
@@ -1159,7 +1160,9 @@ export function restoreSessionFromDisk(stored: StoredChatSession): ChatSession {
       executionGraph: null,
       workerThreads: normalizeStoredWorkerThreads(stored.workerThreads),
       crewAgentRuns: normalizeStoredCrewAgentRuns(stored.crewAgentRuns),
-      rootPath: normalizeProjectRef((stored as { rootPath?: unknown }).rootPath) ?? normalizeProjectRef(stored.workspaceSourceRoot),
+      rootPath:
+        normalizeProjectRef((stored as { rootPath?: unknown }).rootPath) ??
+        normalizeProjectRef(stored.workspaceSourceRoot),
       checkpoints,
       headSnapshot: null,
       ...normalizeStoredBranches(
@@ -1322,10 +1325,7 @@ function resolveInsertedMemberIds(
   const next = memberIds.filter((id) => id !== memberSessionId)
   const targetMemberId = targetMemberSessionId?.trim()
   const targetIndex = targetMemberId ? next.indexOf(targetMemberId) : -1
-  const insertIndex =
-    targetIndex >= 0
-      ? targetIndex + (placement === 'after' ? 1 : 0)
-      : next.length
+  const insertIndex = targetIndex >= 0 ? targetIndex + (placement === 'after' ? 1 : 0) : next.length
   next.splice(insertIndex, 0, memberSessionId)
   return next
 }
@@ -1375,7 +1375,8 @@ export function moveSidebarFolderMember(
     return state
 
   const folders = state.folders.map((folder) => {
-    if (folder.id === sourceFolder.id && sameFolder) return {
+    if (folder.id === sourceFolder.id && sameFolder)
+      return {
         ...folder,
         memberSessionIds: targetMemberIds,
         activeMemberSessionId: resolveMovedFolderActiveMemberId(
@@ -1385,7 +1386,8 @@ export function moveSidebarFolderMember(
         ),
       }
 
-    if (folder.id === sourceFolder.id) return {
+    if (folder.id === sourceFolder.id)
+      return {
         ...folder,
         memberSessionIds: sourceMemberIds,
         activeMemberSessionId: resolveMovedFolderActiveMemberId(
@@ -1395,7 +1397,8 @@ export function moveSidebarFolderMember(
         ),
       }
 
-    if (folder.id === targetFolder.id) return {
+    if (folder.id === targetFolder.id)
+      return {
         ...folder,
         memberSessionIds: targetMemberIds,
         activeMemberSessionId: memberSessionId,
@@ -1557,18 +1560,48 @@ export interface CreateFolderMemberSessionOptions {
 }
 
 /** folder 内成员命名去重：基础名已存在则追加最小可用编号。 */
-function dedupeFolderMemberTitle(state: ChatState, folderId: string, baseTitle: string): string {
+function dedupeFolderMemberTitle(
+  state: ChatState,
+  folderId: string,
+  baseTitle: string,
+  excludeSessionId?: string
+): string {
   const base = baseTitle.trim()
   if (!base) return base
   const existing = new Set(
     state.sessions
-      .filter((session) => session.folderId === folderId)
+      .filter((session) => session.folderId === folderId && session.id !== excludeSessionId)
       .map((session) => session.title.trim())
   )
   if (!existing.has(base)) return base
   let suffix = 2
   while (existing.has(`${base} ${suffix}`)) suffix += 1
   return `${base} ${suffix}`
+}
+
+function bindUnboundProjectFolderMember(
+  state: ChatState,
+  folderId: string,
+  sessionId: string,
+  projectRef: string,
+  requestedTitle: Nullable<string>
+): ChatState {
+  const stateWithBoundProject: ChatState = {
+    ...state,
+    sessions: state.sessions.map((session) =>
+      session.id === sessionId
+        ? {
+            ...session,
+            rootPath: projectRef,
+            title: requestedTitle
+              ? dedupeFolderMemberTitle(state, folderId, requestedTitle, sessionId)
+              : session.title,
+            updatedAt: Date.now(),
+          }
+        : session
+    ),
+  }
+  return selectFolderMemberSession(stateWithBoundProject, sessionId)
 }
 
 /** 在某 folder 内新建一个工作区固定的成员会话并置活跃（允许同类型多个）。 */
@@ -1614,9 +1647,31 @@ export function selectOrCreateFolderMemberSession(
   if (!options.forceNew) {
     const projectRef = toNullable(options.projectRef?.trim())
     const browserSiteUrl = normalizeBrowserWorkspaceContextUrl(options.browserSiteUrl)
+    const requestedTitle = toNullable(options.title?.trim())
+    const activeMemberSessionId = state.folders.find(
+      (folder) => folder.id === folderId
+    )?.activeMemberSessionId
+    const activeUnboundProjectSession = projectRef
+      ? state.sessions.find(
+          (session) =>
+            session.id === activeMemberSessionId &&
+            session.folderId === folderId &&
+            session.space === WorkspaceSpaceKind.Project &&
+            !session.rootPath?.trim()
+        )
+      : null
+    if (activeUnboundProjectSession && projectRef)
+      return bindUnboundProjectFolderMember(
+        state,
+        folderId,
+        activeUnboundProjectSession.id,
+        projectRef,
+        requestedTitle
+      )
     const existing = state.sessions.find((session) => {
       if (session.folderId !== folderId || session.space !== options.space) return false
-      if (options.space === WorkspaceSpaceKind.Project) return session.rootPath?.trim() === projectRef
+      if (options.space === WorkspaceSpaceKind.Project)
+        return toNullable(session.rootPath?.trim()) === projectRef
       // 一个会话一个浏览器工作区：folder 内已有任意浏览器成员就复用它，不再按 URL 区分成员。
       if (options.space === WorkspaceSpaceKind.Browser) return true
       return true
@@ -1639,6 +1694,25 @@ export function selectOrCreateFolderMemberSession(
         return selectFolderMemberSession(stateWithUrl, existing.id)
       }
       return selectFolderMemberSession(state, existing.id)
+    }
+
+    // 项目工作区允许先创建一个未绑定目录的成员。首次选择目录时原地完成绑定，
+    // 保留 sidebar member 身份，不额外创建第二个项目工作区。
+    if (options.space === WorkspaceSpaceKind.Project && projectRef) {
+      const unboundProjectSession = state.sessions.find(
+        (session) =>
+          session.folderId === folderId &&
+          session.space === WorkspaceSpaceKind.Project &&
+          !session.rootPath?.trim()
+      )
+      if (unboundProjectSession)
+        return bindUnboundProjectFolderMember(
+          state,
+          folderId,
+          unboundProjectSession.id,
+          projectRef,
+          requestedTitle
+        )
     }
   }
   return createFolderMemberSession(state, folderId, options)
@@ -1688,8 +1762,12 @@ export function serializeSessionForDiskSnapshot(
   const activeBranchId = normalizedSession.activeBranchId || 'main'
   const activeTimelineKey = branchTimelineKey(activeBranchId)
 
-  pushTimeline(timelines, activeTimelineKey, normalizedSession.messages, normalizedSession.messagePaging)
-
+  pushTimeline(
+    timelines,
+    activeTimelineKey,
+    normalizedSession.messages,
+    normalizedSession.messagePaging
+  )
 
   return {
     version: 1,
@@ -1700,16 +1778,12 @@ export function serializeSessionForDiskSnapshot(
 }
 
 export function getActiveFolder(state: ChatState): ChatFolder {
-  return (
-    state.folders.find(
-      (folder) => folder.id === state.activeFolderId && !isPresent(folder.archivedAt)
-    ) ?? state.folders.find((folder) => !isPresent(folder.archivedAt))
-  )!
+  return (state.folders.find(
+    (folder) => folder.id === state.activeFolderId && !isPresent(folder.archivedAt)
+  ) ?? state.folders.find((folder) => !isPresent(folder.archivedAt)))!
 }
 
-export function getChatFolderSurfaceActiveKey(
-  surfaceScope: ChatFolderSurfaceScope
-): string {
+export function getChatFolderSurfaceActiveKey(surfaceScope: ChatFolderSurfaceScope): string {
   return [surfaceScope.surface, surfaceScope.projectRoot.trim()].join(':')
 }
 
@@ -1739,7 +1813,8 @@ function getActiveFolderPatchForFolder(
   folder: Pick<ChatFolder, 'id' | 'surfaceScope'>
 ): Pick<ChatState, 'activeFolderId' | 'surfaceActiveFolderIds'> {
   const surfaceKey = getFolderSurfaceActiveKey(folder)
-  if (!surfaceKey) return {
+  if (!surfaceKey)
+    return {
       activeFolderId: folder.id,
       surfaceActiveFolderIds: state.surfaceActiveFolderIds ?? {},
     }
@@ -1829,7 +1904,9 @@ export function updateActiveSession(
   const next = updater(active)
   return {
     ...state,
-    sessions: sortSessions(state.sessions.map((session) => (session.id === active.id ? next : session))),
+    sessions: sortSessions(
+      state.sessions.map((session) => (session.id === active.id ? next : session))
+    ),
   }
 }
 

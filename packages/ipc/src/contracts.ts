@@ -335,9 +335,19 @@ export interface AppOpenSettingsWindowRequest {
   request?: number
 }
 
-/** 打开桌面宠物窗口；locale 由调用方（设置页 renderer）传入，宠物窗用 StaticI18nProvider。 */
+/** 打开桌面宠物窗口；可附带一条立即显示的问候气泡。 */
 export interface AppOpenPetWindowRequest {
   locale?: string
+  greeting?: string
+  /** 展示问候前先唤醒正在睡觉的宠物。 */
+  wakeBeforeGreeting?: boolean
+  /** 问候气泡自动收起时间；普通管家回复仍使用自己的默认时长。 */
+  greetingAutoDismissMs?: number
+}
+
+/** 宠物窗请求主进程弹出原生右键菜单；文案由当前 renderer locale 统一提供。 */
+export interface PetOpenContextMenuRequest {
+  dismissLabel: string
 }
 
 /** 宠物窗收放后的左上角位移；renderer 用它校准同一屏幕光标的新 client 坐标。 */
@@ -365,7 +375,8 @@ export interface PetChatSendResult {
 
 /** 主进程 → 宠物窗的管家回复推送；error 走错误码由渲染层 i18n 成状态提示。 */
 export type PetChatReplyEvent =
-  | { kind: 'reply'; text: string }
+  | { kind: 'wake' }
+  | { kind: 'reply'; text: string; autoDismissMs?: number }
   | { kind: 'error'; code: 'model-missing' | 'failed' }
 
 export type DesktopUpdatePhase =
@@ -413,6 +424,7 @@ export type IpcRequestContracts = {
   [IpcChannel.App_GetUpdateState]: IpcRequestContract<void, Result<DesktopUpdateState>>
   [IpcChannel.App_DownloadUpdate]: IpcRequestContract<void, Result<DesktopUpdateState>>
   [IpcChannel.App_RestartToUpdate]: IpcRequestContract<void, Result<void>>
+  [IpcChannel.App_ReloadWindowIgnoringCache]: IpcRequestContract<void, void>
   [IpcChannel.App_OpenChatWindow]: IpcRequestContract<void, void>
   [IpcChannel.App_OpenSettingsWindow]: IpcRequestContract<
     AppOpenSettingsWindowRequest | undefined,
@@ -659,15 +671,10 @@ export type IpcRequestContracts = {
     VelarHookCommand,
     Result<VelarHookCommandResult>
   >
-  [IpcChannel.Onboarding_GuideResult]: IpcRequestContract<
-    VelarHookGuideBubbleResult,
-    Result<void>
-  >
-  [IpcChannel.App_OpenPetWindow]: IpcRequestContract<
-    AppOpenPetWindowRequest | undefined,
-    void
-  >
+  [IpcChannel.Onboarding_GuideResult]: IpcRequestContract<VelarHookGuideBubbleResult, Result<void>>
+  [IpcChannel.App_OpenPetWindow]: IpcRequestContract<AppOpenPetWindowRequest | undefined, void>
   [IpcChannel.Pet_Dismiss]: IpcRequestContract<undefined, void>
+  [IpcChannel.Pet_OpenContextMenu]: IpcRequestContract<PetOpenContextMenuRequest, void>
   [IpcChannel.Pet_GetState]: IpcRequestContract<undefined, { enabled: boolean }>
   [IpcChannel.Pet_SetExpanded]: IpcRequestContract<boolean, PetWindowResizeResult>
   [IpcChannel.Pet_Move]: IpcRequestContract<PetWindowMoveRequest, void>
@@ -1082,6 +1089,7 @@ export type IpcRequestContracts = {
     Result<SystemToolInstallResult>
   >
   [IpcChannel.System_PickDirectory]: IpcRequestContract<void, Result<Nullable<string>>>
+  [IpcChannel.System_CreateProjectDirectory]: IpcRequestContract<{ name: string }, Result<string>>
   [IpcChannel.System_RescanProjectDiscovery]: IpcRequestContract<
     SystemSessionRequest | undefined,
     Result<SystemProjectRescanResult>

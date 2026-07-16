@@ -253,6 +253,19 @@ export const recallContextSchema = z
           notes: ['用于读取工具结果截断节点上的 jsonPath。'],
         })
       ),
+    offset: z
+      .number()
+      .transform((value) => Math.max(0, Math.round(value)))
+      .optional()
+      .describe(
+        parameterDescription({
+          description: 'jsonPath 命中数组时从第几项开始返回（0 起）。',
+          notes: [
+            '配合工具结果里 __truncatedItems 标记的 nextOffset 续读剩余条目。',
+            '返回若仍有剩余,结果会带新的 nextOffset。',
+          ],
+        })
+      ),
     reason: z
       .string()
       .min(1)

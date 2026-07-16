@@ -406,7 +406,8 @@ export interface ConversationBranch {
 
 /**
  * ChatSession：工作区固定的「会话」（由旧 ChatWorkspaceContext 提升为一等公民）。
- * 隶属于一个 ChatFolder（folderId）；workspace（space/rootPath/browserSiteUrl）创建即固定、不可改。
+ * 隶属于一个 ChatFolder（folderId）；workspace 身份创建即固定。项目成员可先以 rootPath=null
+ * 创建，并在首次选择目录时完成一次性绑定；绑定后的 rootPath 不再改写。
  * state.sessions 是所有成员会话的扁平表；分组由 ChatFolder.memberSessionIds 表达。
  */
 export interface ChatSession {

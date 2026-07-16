@@ -3,8 +3,8 @@
 /*
  * 引导遮罩层——「聚光舞台」视觉语言（静态 tour 与 AI 动态引导共用）。
  *
- * 舞台：纯磨砂玻璃——**去掉夜幕色，只留 backdrop 高斯模糊 + 极淡白纱兜底**
- * （用户裁决：背景颜色去掉只模糊处理），应用本身失焦成底；目标处 clip-path
+ * 舞台：轻磨砂玻璃——**保留足够清晰的应用背景 + 极淡白纱兜底**，让用户在引导时
+ * 仍能辨认自己所在的页面；目标处 clip-path
  * path() 挖圆角孔，
  * 孔内画面清晰锐利且点击直达应用（视觉与命中共用一条路径）。
  * 目标：孔沿主题色细环，交互步骤外圈有一道缓慢旋转的流光弧。
@@ -37,7 +37,7 @@
   pointer-events: none;
 }
 
-/* —— 舞台：纯磨砂玻璃（无色纯模糊 + 白纱兜底；孔内画面因 clip 裁切保持锐利） —— */
+/* —— 舞台：轻磨砂玻璃（背景仍可辨认；孔内画面因 clip 裁切保持锐利） —— */
 
 /* 舞台激活（html[data-tour-stage]，stageBackdropLock 打标）时中和底下所有
    backdrop-filter 图层：Chromium 不会把这类图层并入上层 scrim 的 backdrop 采样，
@@ -58,37 +58,85 @@
 .scrim {
   position: fixed;
   inset: 0;
-  /* 极淡白纱不算「背景色」：磨砂玻璃本身的乳白感，兼作 backdrop-filter
-     失效环境的兜底（blur 全丢时墨字仍有基础对比）。 */
-  background: rgb(255 255 255 / 30%);
-  backdrop-filter: blur(1.25rem);
+  /* 只做轻度失焦，保留页面结构和当前位置；白纱兼作滤镜失效时的文字对比兜底。 */
+  background: rgb(255 255 255 / 12%);
+  backdrop-filter: blur(0.375rem);
   pointer-events: auto;
   animation: fade-in 320ms ease both;
   transition: clip-path 460ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
+/* 静态引导每个步骤会独立重挂载。只在第一步入场淡入，后续步骤保持遮罩连续，
+   否则点击「看完了」/「选好了」时新 scrim 会从透明重播动画，看起来像引导退出又回来。 */
+.staticScrim {
+  animation: none;
+}
+
+.root[data-tour-first-step='true'] .staticScrim {
+  animation: fade-in 320ms ease both;
+}
+
 /* 舞台自己的磨砂必须从上面的全局中和里活下来（更高特异性 + 同表后写胜出）。 */
 :global(html[data-tour-stage]) .scrim {
-  backdrop-filter: blur(1.25rem) !important;
-  -webkit-backdrop-filter: blur(1.25rem) !important;
+  backdrop-filter: blur(0.375rem) !important;
+  -webkit-backdrop-filter: blur(0.375rem) !important;
 }
 
 /* —— 全屏边缘流光：AI 在场的窗口级信号（引导激活时整个软件在「呼吸」） —— */
 
-/* 边缘光（用户裁决 2026-07-16：黑色，无流光）：直角贴边墨色晕影多层晕开 +
-   透明度呼吸。流光彗星试过又撤（border-image conic 有渲染瑕疵，用户裁决取消）。 */
+/* 边缘光跟随用户在入门第一步选定的主题色；只做呼吸，不使用会产生渲染瑕疵的彗星。 */
 .stageGlow {
   position: fixed;
   inset: 0;
   pointer-events: none;
   box-shadow:
-    inset 0 0 0 1px rgb(0 0 0 / 38%),
-    inset 0 0 1.5rem rgb(0 0 0 / 28%),
-    inset 0 0 4.5rem rgb(0 0 0 / 18%),
-    inset 0 0 10rem rgb(0 0 0 / 10%);
+    inset 0 0 0 1px rgba(var(--primary-rgb), 0.55),
+    inset 0 0 1.5rem rgba(var(--primary-rgb), 0.35),
+    inset 0 0 4.5rem rgba(var(--primary-rgb), 0.22),
+    inset 0 0 10rem rgba(var(--primary-rgb), 0.12);
   animation:
     fade-in 700ms ease both,
     tour-halo-breath 5s ease-in-out 700ms infinite;
+}
+
+.staticStageGlow {
+  animation: tour-halo-breath 5s ease-in-out infinite;
+}
+
+.root[data-tour-first-step='true'] .staticStageGlow {
+  animation:
+    fade-in 700ms ease both,
+    tour-halo-breath 5s ease-in-out 700ms infinite;
+}
+
+.closeButton {
+  @apply fixed z-10 flex cursor-pointer items-center justify-center border-none;
+  top: var(--ui-space-4);
+  right: var(--ui-space-4);
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: var(--ui-radius-round);
+  background: rgb(255 255 255 / 82%);
+  color: var(--tour-ink-soft);
+  box-shadow:
+    0 0 0 1px rgba(var(--primary-rgb), 0.18),
+    0 0.5rem 1.75rem rgb(18 20 30 / 14%);
+  pointer-events: auto;
+  transition:
+    color var(--ui-transition-fast),
+    background var(--ui-transition-fast),
+    box-shadow var(--ui-transition-fast),
+    transform var(--ui-transition-fast);
+}
+
+.closeButton:hover,
+.closeButton:focus-visible {
+  background: rgb(255 255 255 / 96%);
+  color: var(--tour-accent);
+  box-shadow:
+    0 0 0 1px rgba(var(--primary-rgb), 0.5),
+    0 0.5rem 2rem rgba(var(--primary-rgb), 0.22);
+  transform: translateY(-1px);
 }
 
 @keyframes tour-halo-breath {
@@ -101,7 +149,7 @@
   }
 }
 
-/* 非交互步骤：孔只做视觉露出，透明盖片挡住孔内点击。 */
+/* 动态 AI 气泡仍由文字层接管应答，孔只做视觉露出；静态教学不使用盖片。 */
 .holeCover {
   position: fixed;
   pointer-events: auto;
@@ -246,6 +294,117 @@
 
 .captionCentered::after {
   display: none;
+}
+
+.choiceGrid {
+  @apply grid w-full grid-cols-2 gap-2;
+  min-width: min(28rem, calc(100vw - var(--ui-space-6) * 2));
+}
+
+.choiceButton {
+  @apply flex min-h-20 flex-col items-start gap-1 rounded-lg border px-3 py-3 text-left transition-colors;
+  border-color: var(--tour-hairline);
+  background: var(--tour-glass-strong);
+  color: var(--tour-ink);
+}
+
+.choiceButton:hover,
+.choiceButton:focus-visible {
+  border-color: rgba(var(--primary-rgb), 0.55);
+  background: rgb(255 255 255 / 92%);
+}
+
+.choiceButton strong {
+  @apply text-sm font-semibold;
+}
+
+.choiceButton span {
+  @apply text-xs leading-5;
+  color: var(--tour-ink-soft);
+}
+
+.themeChoiceGrid {
+  @apply grid w-full grid-cols-3 gap-2;
+  min-width: min(28rem, calc(100vw - var(--ui-space-6) * 2));
+}
+
+.themeChoice {
+  @apply flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 text-left;
+  border-color: var(--tour-hairline);
+  background: var(--tour-glass-strong);
+  color: var(--tour-ink);
+  font-size: var(--ui-font-body-sm);
+}
+
+.themeChoice[data-selected='true'],
+.themeChoice:hover,
+.themeChoice:focus-visible {
+  border-color: rgba(var(--primary-rgb), 0.7);
+  box-shadow: 0 0 1.2rem rgba(var(--primary-rgb), 0.2);
+}
+
+.themeSwatch {
+  @apply flex size-6 shrink-0 items-center justify-center rounded-full text-white;
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 75%);
+}
+
+.preferenceForm {
+  @apply flex w-full flex-col gap-3 text-left;
+  min-width: min(32rem, calc(100vw - var(--ui-space-6) * 2));
+}
+
+.preferenceGroup {
+  @apply flex flex-col gap-2;
+}
+
+.preferenceLabel {
+  font-size: var(--ui-font-body-sm);
+  font-weight: 650;
+  color: var(--tour-ink);
+}
+
+.preferenceHint {
+  margin-top: -0.25rem;
+  font-size: var(--ui-font-caption);
+  color: var(--tour-ink-faint);
+}
+
+.preferenceOptions,
+.interestOptions {
+  @apply flex flex-wrap gap-2;
+}
+
+.preferenceOption,
+.interestOption {
+  @apply flex cursor-pointer items-center gap-2 rounded-full border px-3 py-2;
+  border-color: var(--tour-hairline);
+  background: var(--tour-glass-strong);
+  color: var(--tour-ink-soft);
+  font-size: var(--ui-font-body-sm);
+  transition:
+    border-color var(--ui-transition-fast),
+    background var(--ui-transition-fast),
+    color var(--ui-transition-fast),
+    box-shadow var(--ui-transition-fast);
+}
+
+.preferenceOption[data-selected='true'],
+.interestOption[data-selected='true'] {
+  border-color: rgba(var(--primary-rgb), 0.65);
+  background: rgba(var(--primary-rgb), 0.14);
+  color: var(--tour-ink);
+  box-shadow: 0 0 1rem rgba(var(--primary-rgb), 0.18);
+}
+
+.preferenceOption:hover,
+.preferenceOption:focus-visible,
+.interestOption:hover,
+.interestOption:focus-visible {
+  border-color: rgba(var(--primary-rgb), 0.5);
+}
+
+.preferenceForm > .ctaButton {
+  align-self: flex-end;
 }
 
 /* 引导线：从文字块指向目标的发光细线。 */
@@ -393,8 +552,8 @@
   @apply relative cursor-pointer overflow-hidden border-none;
   padding: 0.55rem 1.5rem;
   border-radius: var(--ui-radius-round);
-  background: rgb(18 20 30 / 92%);
-  color: rgb(255 255 255 / 96%);
+  background: rgb(var(--primary-rgb));
+  color: var(--primary-foreground);
   font-size: var(--ui-font-body-sm);
   font-weight: 600;
   box-shadow:
@@ -409,12 +568,7 @@
   content: '';
   position: absolute;
   inset: 0;
-  background: linear-gradient(
-    110deg,
-    transparent 32%,
-    rgb(255 255 255 / 45%) 50%,
-    transparent 68%
-  );
+  background: linear-gradient(110deg, transparent 32%, rgb(255 255 255 / 45%) 50%, transparent 68%);
   transform: translateX(-130%);
   pointer-events: none;
 }
@@ -438,6 +592,12 @@
 
 .ctaButton:active {
   transform: translateY(0);
+}
+
+.ctaButton:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+  transform: none;
 }
 
 .ghostButton {
@@ -555,8 +715,8 @@
   @apply cursor-pointer border-none;
   padding: 0.4rem 1rem;
   border-radius: var(--ui-radius-round);
-  background: rgb(18 20 30 / 92%);
-  color: rgb(255 255 255 / 96%);
+  background: rgb(var(--primary-rgb));
+  color: var(--primary-foreground);
   font-size: var(--ui-font-caption);
   font-weight: 650;
   box-shadow: 0 0.2rem 1rem rgb(0 0 0 / 18%);
@@ -612,11 +772,11 @@
 }
 
 .dotDone {
-  background: rgb(18 20 30 / 45%);
+  background: rgba(var(--primary-rgb), 0.42);
 }
 
 .dotCurrent {
-  background: var(--tour-ink);
+  background: var(--tour-accent);
   box-shadow: 0 0 0.6rem rgba(var(--primary-rgb), 0.4);
 }
 

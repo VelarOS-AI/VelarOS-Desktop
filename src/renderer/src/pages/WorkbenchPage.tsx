@@ -4,6 +4,7 @@
 import { type ReactElement } from 'react'
 
 import { ChatProvider } from '@hooks/chat/runtime/hooks/useChat'
+import { WorkbenchTourContinuationHost } from '@/features/onboarding/components/WorkbenchTourContinuationHost'
 import {
   ProjectManager,
   StandaloneWorkbenchPagePresentation,
@@ -31,8 +32,7 @@ function WorkbenchPage({
 }: WorkbenchPageProps): ReactElement {
   const featureAccess = useCloudFeatureAccess()
   if (!featureAccess.resolved) return <></>
-  if (!featureAccess.workbenchEditor)
-    return <CloudPlanFeatureGate feature="workbenchEditor" />
+  if (!featureAccess.workbenchEditor) return <CloudPlanFeatureGate feature="workbenchEditor" />
 
   if (!standalone) return <WorkbenchProjectManagerRoute />
 
@@ -102,6 +102,9 @@ function StandaloneWorkbenchPageContent({
   return (
     <WorkbenchPageModelProvider model={model}>
       <StandaloneWorkbenchPagePresentation />
+      {!!lockedProjectRootPath && (
+        <WorkbenchTourContinuationHost projectRoot={lockedProjectRootPath} />
+      )}
     </WorkbenchPageModelProvider>
   )
 }

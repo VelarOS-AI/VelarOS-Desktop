@@ -146,7 +146,6 @@ export interface RedeemCodeResult {
   readonly softwareDays: number
   readonly modelCreditMicros: number
   readonly softwareValidUntil?: string
-  readonly officialAccess?: true
 }
 
 export type CloudAccountState =

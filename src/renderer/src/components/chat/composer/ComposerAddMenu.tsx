@@ -1,10 +1,11 @@
+import { type ReactElement, useEffect } from 'react'
 import { CaretRightIcon, PlusIcon } from '@phosphor-icons/react'
-import type { ReactElement } from 'react'
 
 import { cn } from '@velaros/ui/lib/cn'
 import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
 
 import { BusinessCascadingMenu } from '@components/business/menu'
+import { OnboardingCloseComposerMenusEventName } from '@utils/onboarding/onboardingInteractionEvents'
 
 import type { ComposerAddMenuProps } from './addMenu/composerAddMenu.types'
 import { ComposerAddMenuPrimaryPanel } from './addMenu/ComposerAddMenuPrimaryPanel'
@@ -36,6 +37,12 @@ export function ComposerAddMenu({
   const SubmenuDisclosureIcon = CaretRightIcon
   const isCompact = density === 'compact'
 
+  useEffect(() => {
+    const closeMenu = (): void => onMenuOpenChange(false)
+    window.addEventListener(OnboardingCloseComposerMenusEventName, closeMenu)
+    return () => window.removeEventListener(OnboardingCloseComposerMenusEventName, closeMenu)
+  }, [onMenuOpenChange])
+
   return (
     <BusinessCascadingMenu
       open={menuOpen}
@@ -57,6 +64,7 @@ export function ComposerAddMenu({
           size="icon"
           disabled={disabled}
           className={styles.attachButton}
+          data-tour-id="chat-add-menu-trigger"
         >
           <PlusIcon size={14} weight="bold" />
         </IconButton>

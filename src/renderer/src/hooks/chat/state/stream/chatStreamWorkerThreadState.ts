@@ -12,8 +12,7 @@ import type {
   WorkspaceAutoApprovalNotice,
 } from '@velaros/core/types'
 import {
-  extractSerializationHintsFromToolInput,
-  serializeToolResultForModel,
+  serializeToolResultForRecall,
 } from '@velaros/core/utils/toolResultSerialization'
 
 import type { ChatSession, ChatWorkerThread } from '@hooks/chat'
@@ -315,10 +314,8 @@ function applyToolResult(
       return {
         ...block,
         result: event.result,
-        serializedResult: serializeToolResultForModel(
-          event.result,
-          extractSerializationHintsFromToolInput(block.args) || undefined
-        ),
+        // 全保真持久化:同 chatStreamToolState——serializedResult 供召回,不做模型档预裁。
+        serializedResult: serializeToolResultForRecall(event.result),
         error: event.error,
         effects: event.effects,
         isRunning: false,

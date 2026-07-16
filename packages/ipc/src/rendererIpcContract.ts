@@ -275,6 +275,7 @@ import type {
   PetChatReplyEvent,
   PetChatSendRequest,
   PetChatSendResult,
+  PetOpenContextMenuRequest,
   PetWindowMoveRequest,
   PetWindowResizeResult,
   SkillIdRequest,
@@ -293,6 +294,8 @@ export interface RendererIpcMethodTable {
   getUpdateState: () => Promise<Result<DesktopUpdateState>>
   downloadUpdate: () => Promise<Result<DesktopUpdateState>>
   restartToUpdate: () => Promise<Result<void>>
+  /** 硬刷新当前窗口（绕过 HTTP 缓存）：用于陈旧模块 chunk 自愈，普通 reload 命中 immutable 缓存无效。 */
+  reloadWindowIgnoringCache: () => Promise<void>
   onUpdateStateChanged: (listener: (state: DesktopUpdateState) => void) => () => void
   openChatWindow: () => Promise<void>
   openSettingsWindow: (request?: AppOpenSettingsWindowRequest) => Promise<void>
@@ -300,6 +303,7 @@ export interface RendererIpcMethodTable {
   openFileHistoryWindow: (request: AppOpenFileHistoryWindowRequest) => Promise<void>
   openPetWindow: (request?: AppOpenPetWindowRequest) => Promise<void>
   petDismiss: () => Promise<void>
+  petOpenContextMenu: (request: PetOpenContextMenuRequest) => Promise<void>
   getPetState: () => Promise<{ enabled: boolean }>
   petSetExpanded: (expanded: boolean) => Promise<PetWindowResizeResult>
   petMove: (position: PetWindowMoveRequest) => void
@@ -792,6 +796,7 @@ export interface RendererIpcMethodTable {
   refreshShellEnvironment: () => Promise<Result<SystemShellEnvironmentRefreshResult>>
   installSystemTool: (request: SystemToolInstallRequest) => Promise<Result<SystemToolInstallResult>>
   pickDirectory: () => Promise<Result<Nullable<string>>>
+  createProjectDirectory: (name: string) => Promise<Result<string>>
   rescanProjectDiscovery: (sessionId?: string) => Promise<Result<SystemProjectRescanResult>>
   addWorkspaceRoot: (
     sessionId: string,
@@ -872,6 +877,7 @@ export interface RendererIpcApi {
     | 'getUpdateState'
     | 'downloadUpdate'
     | 'restartToUpdate'
+    | 'reloadWindowIgnoringCache'
     | 'onUpdateStateChanged'
     | 'openChatWindow'
     | 'openSettingsWindow'
@@ -879,6 +885,7 @@ export interface RendererIpcApi {
     | 'openFileHistoryWindow'
     | 'openPetWindow'
     | 'petDismiss'
+    | 'petOpenContextMenu'
     | 'getPetState'
     | 'petSetExpanded'
     | 'petMove'
@@ -1050,6 +1057,7 @@ export interface RendererIpcApi {
   workspace: RendererIpcMethodPick<
     | 'getSystemOverview'
     | 'pickDirectory'
+    | 'createProjectDirectory'
     | 'addWorkspaceRoot'
     | 'removeWorkspaceRoot'
     | 'setActiveWorkspaceRoot'

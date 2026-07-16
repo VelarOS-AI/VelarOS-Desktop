@@ -13,6 +13,10 @@ export async function ensureStorageDirectory(path: string): Promise<void> {
   await mkdir(path, { recursive: true })
 }
 
+export async function createStorageDirectory(path: string): Promise<void> {
+  await mkdir(path)
+}
+
 export async function writeStorageTextFile(path: string, content: string): Promise<void> {
   await writeFile(path, content)
 }

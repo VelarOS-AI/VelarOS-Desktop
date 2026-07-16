@@ -1,4 +1,4 @@
-import { memo, type ReactElement, useCallback, useMemo, useState } from 'react'
+import { memo, type ReactElement, useCallback, useEffect, useMemo, useState } from 'react'
 import { CaretDownIcon, CaretRightIcon, QuestionIcon } from '@phosphor-icons/react'
 
 import type { RunProfileSelectionId } from '@velaros/core/types'
@@ -15,6 +15,7 @@ import {
   BusinessCascadingSubmenuSection,
 } from '@components/business/menu'
 import type { ModelSelectOption, ProviderModelSelectOption } from '@utils/model/modelOptions.utils'
+import { OnboardingCloseComposerMenusEventName } from '@utils/onboarding/onboardingInteractionEvents'
 import type { MessageKey } from '@/i18n'
 import { useCloudFeatureAccess } from '@/runtime/account/CloudAccountContext'
 
@@ -23,6 +24,7 @@ import type {
   ChatInputPureChatControl,
   ChatInputRunProfileControl,
   ChatInputThinkingDepthControl,
+  ChatInputThinkingVisibilityControl,
 } from './chatInputTypes'
 import { ComposerTierSlider } from './ComposerTierSlider'
 
@@ -43,6 +45,7 @@ export interface ComposerModelRunSelectorProps {
   modelSelector?: ChatComposerModelSelectorControl
   runProfile?: ChatInputRunProfileControl
   thinkingDepth?: ChatInputThinkingDepthControl
+  thinkingVisibility?: ChatInputThinkingVisibilityControl
   pureChat?: ChatInputPureChatControl
   density?: 'default' | 'compact'
 }
@@ -54,11 +57,15 @@ const RunProfileOptions: ComposerRunProfileOption[] = [
 ]
 
 const ThinkingDepthOptions: ComposerThinkingDepthOption[] = [
-  { value: 'off', labelKey: 'chat.composerThinkingDepth_off' },
   { value: 'low', labelKey: 'chat.composerThinkingDepth_low' },
   { value: 'medium', labelKey: 'chat.composerThinkingDepth_medium' },
   { value: 'high', labelKey: 'chat.composerThinkingDepth_high' },
   { value: 'ultra', labelKey: 'chat.composerThinkingDepth_ultra' },
+]
+
+const LegacyThinkingDepthOptions: ComposerThinkingDepthOption[] = [
+  { value: 'off', labelKey: 'chat.composerThinkingDepth_off' },
+  ...ThinkingDepthOptions,
 ]
 
 function getSelectedModelLabel(
@@ -116,6 +123,7 @@ function ComposerModelRunSelectorImpl({
   modelSelector,
   runProfile,
   thinkingDepth,
+  thinkingVisibility,
   pureChat,
   density = 'default',
 }: ComposerModelRunSelectorProps): ReactElement {
@@ -156,19 +164,25 @@ function ComposerModelRunSelectorImpl({
   const selectedRunProfileLabel = runProfile
     ? t(
         visibleRunProfileOptions.find((option) => option.value === visibleRunProfileValue)
-          ?.labelKey ??
-          'chat.composerRunProfile_auto'
+          ?.labelKey ?? 'chat.composerRunProfile_auto'
       )
     : t('chat.composerRunProfile_auto')
   const disabled =
     (!modelSelector || modelSelector.disabled || modelSelector.providers.isEmpty) &&
     (!runProfile || runProfile.disabled) &&
     (!thinkingDepth || thinkingDepth.disabled) &&
+    (!thinkingVisibility || thinkingVisibility.disabled) &&
     (!pureChat || pureChat.disabled)
   const handleOpenChange = useCallback((nextOpen: boolean): void => {
     setOpen(nextOpen)
     if (!nextOpen) setActiveProvider(null)
   }, [])
+
+  useEffect(() => {
+    const closeMenu = (): void => handleOpenChange(false)
+    window.addEventListener(OnboardingCloseComposerMenusEventName, closeMenu)
+    return () => window.removeEventListener(OnboardingCloseComposerMenusEventName, closeMenu)
+  }, [handleOpenChange])
 
   return (
     <BusinessCascadingMenu
@@ -192,6 +206,7 @@ function ComposerModelRunSelectorImpl({
           {...getAnchorProps<HTMLButtonElement>({ disabled })}
           disabled={disabled}
           className={styles.composerModelRunSelectorButton}
+          data-tour-id="chat-model-run-controls"
           data-open={open}
           title={`${selectedModelDisplayLabel} / ${selectedRunProfileLabel}`}
         >
@@ -215,6 +230,8 @@ function ComposerModelRunSelectorImpl({
                 isCompact && styles.composerModelRunMenuPrimaryCompact
               ),
             })}
+            data-tour-id="chat-model-run-menu"
+            data-tour-include-menu-panels="true"
           >
             {!!runProfile && (
               <MenuSectionHeader
@@ -238,15 +255,19 @@ function ComposerModelRunSelectorImpl({
             )}
 
             {!!thinkingDepth && (
-              <Text className={styles.composerModelRunMenuHeader}>
-                {t('chat.composerThinkingDepth')}
-              </Text>
+              <MenuSectionHeader
+                label={t('chat.composerThinkingDepth')}
+                hint={t('chat.composerThinkingDepthHint')}
+              />
             )}
             {!!thinkingDepth && (
               <div className={styles.composerModelRunMenuSegment}>
                 <ComposerTierSlider
                   value={thinkingDepth.value}
-                  options={ThinkingDepthOptions.map((option) => ({
+                  options={(thinkingVisibility
+                    ? ThinkingDepthOptions
+                    : LegacyThinkingDepthOptions
+                  ).map((option) => ({
                     value: option.value,
                     label: t(option.labelKey),
                   }))}
@@ -306,6 +327,28 @@ function ComposerModelRunSelectorImpl({
                     className={styles.composerMenuSwitch}
                     onClick={(event) => event.stopPropagation()}
                     onCheckedChange={pureChat.onChange}
+                  />
+                }
+              />
+            )}
+
+            {!!thinkingVisibility && (
+              <BusinessCascadingMenuItem
+                menu={menu}
+                interaction="leaf"
+                selected={thinkingVisibility.value}
+                showSelectedIndicator={false}
+                label={t('chat.composerThinkingVisibility')}
+                disabled={thinkingVisibility.disabled}
+                onClick={() => thinkingVisibility.onChange(!thinkingVisibility.value)}
+                trailing={
+                  <Switch
+                    size="xs"
+                    checked={thinkingVisibility.value}
+                    disabled={thinkingVisibility.disabled}
+                    className={styles.composerMenuSwitch}
+                    onClick={(event) => event.stopPropagation()}
+                    onCheckedChange={thinkingVisibility.onChange}
                   />
                 }
               />

@@ -8,8 +8,7 @@ import type {
 } from '@velaros/core/types'
 import {
   compactToolInputForModel,
-  extractSerializationHintsFromToolInput,
-  serializeToolResultForModel,
+  serializeToolResultForRecall,
 } from '@velaros/core/utils/toolResultSerialization'
 
 import { translateMessage } from '@/i18n'
@@ -246,12 +245,9 @@ export function serializeMessages(messages: ChatMessage[]): SerializedMessage[] 
           toolCallId: block.toolCallId,
           toolName: block.toolName,
           args: compactToolInputForModel(block.args),
+          // 回放走全保真档:超模型预算的部分由 main 侧 sanitize 统一重裁,存储层不预裁。
           serializedResult:
-            block.serializedResult ??
-            serializeToolResultForModel(
-              block.result,
-              extractSerializationHintsFromToolInput(block.args) || undefined
-            ),
+            block.serializedResult ?? serializeToolResultForRecall(block.result),
         }))
     )
 

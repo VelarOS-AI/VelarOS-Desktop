@@ -217,7 +217,7 @@ export function SkillSettingsPanel(): ReactElement {
         </div>
       }
     >
-      <Tabs defaultValue="installed">
+      <Tabs defaultValue="installed" data-tour-id="skill-settings-options">
         <div className={styles.tabsToolbar}>
           <TabsList className={styles.tabsList}>
             <TabsTrigger value="installed">{t('settings.skillTabInstalled')}</TabsTrigger>

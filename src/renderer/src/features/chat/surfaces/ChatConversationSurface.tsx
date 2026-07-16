@@ -16,6 +16,7 @@ import {
   useEffect,
 } from 'react'
 
+import type { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import type { ChatSuggestionItem, UserActionCard, UserActionCardResult } from '@velaros/core/types'
 
 import { ChatConversationSkeleton } from '@components/chat/conversation/cards/ChatConversationSkeleton'
@@ -50,6 +51,7 @@ interface ChatConversationSurfaceProps {
   sessionId: string
   streamSlot?: ReactNode
   workspaceVersion: number
+  workspaceSpace: WorkspaceSpaceKind
   variant?: ChatConversationSurfaceVariant
   workspaceControl?: ComponentProps<typeof ChatLandingPane>['workspaceControl']
   landingSuggestions?: ChatSuggestionItem[]
@@ -86,6 +88,7 @@ export function ChatConversationSurface({
   sessionId,
   streamSlot,
   workspaceVersion,
+  workspaceSpace,
   variant = 'default',
   workspaceControl,
   landingSuggestions,
@@ -125,6 +128,7 @@ export function ChatConversationSurface({
     return (
       <ChatLandingPane
         sessionId={sessionId}
+        workspaceSpace={workspaceSpace}
         workspaceVersion={workspaceVersion}
         composer={composer}
         sideLayout={landingSideLayout}

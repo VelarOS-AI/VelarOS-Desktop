@@ -93,7 +93,11 @@ export interface UseChatReturn {
   addWorkspaceToFolder: (
     folderId: string,
     space: WorkspaceSpaceKind,
-    options?: { projectRef?: LooseOptional<string>; forceNew?: boolean }
+    options?: {
+      projectRef?: LooseOptional<string>
+      forceNew?: boolean
+      deferProjectBinding?: boolean
+    }
   ) => Promise<boolean>
   bindActiveSessionProject: (projectRef: string) => boolean
   reorderSidebarFolders: (orderedFolderIds: readonly string[]) => void

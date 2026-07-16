@@ -12,10 +12,12 @@ export interface WorkbenchSurfaceState {
   isCommandPanelCollapsed: boolean
   isQuickOpenOpen: boolean
   isRightToolOpen: boolean
+  collapseCommandPanel: () => void
   closeQuickOpen: () => void
   closeRightTool: () => void
   openBottomTool: (tool: BottomTool) => void
   openQuickOpen: () => void
+  openRightTool: (tool: RightToolWindow) => void
   setActiveLeftTool: (tool: WorkbenchLeftTool) => void
   setActiveBottomTool: (tool: BottomTool) => void
   toggleCommandPanelCollapsed: () => void
@@ -41,6 +43,10 @@ export function useWorkbenchSurfaceState(): WorkbenchSurfaceState {
     setActiveRightTool(null)
   }
 
+  function openRightTool(tool: RightToolWindow): void {
+    setActiveRightTool(tool)
+  }
+
   function toggleRightTool(tool: RightToolWindow): void {
     setActiveRightTool((currentTool) => (currentTool === tool ? null : tool))
   }
@@ -59,6 +65,10 @@ export function useWorkbenchSurfaceState(): WorkbenchSurfaceState {
     setIsCommandPanelCollapsed((collapsed) => !collapsed)
   }
 
+  function collapseCommandPanel(): void {
+    setIsCommandPanelCollapsed(true)
+  }
+
   return {
     activeBottomTool,
     activeLeftTool,
@@ -66,10 +76,12 @@ export function useWorkbenchSurfaceState(): WorkbenchSurfaceState {
     isCommandPanelCollapsed,
     isQuickOpenOpen,
     isRightToolOpen: isPresent(activeRightTool),
+    collapseCommandPanel,
     closeQuickOpen,
     closeRightTool,
     openBottomTool,
     openQuickOpen,
+    openRightTool,
     setActiveLeftTool,
     setActiveBottomTool,
     toggleCommandPanelCollapsed,

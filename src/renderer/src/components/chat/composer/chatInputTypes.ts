@@ -19,11 +19,18 @@ export interface ChatInputRunProfileControl {
   onChange: (value: RunProfileSelectionId) => void
 }
 
-/** Composer 思考力度 5 档（off/low/medium/high/ultra）；映射到 chat:send 的 reasoningLevel。 */
+/** 思考力度控制；聊天 Composer 配有独立展示开关时只暴露 low/medium/high/ultra。 */
 export interface ChatInputThinkingDepthControl {
   value: ReasoningLevel
   disabled?: boolean
   onChange: (value: ReasoningLevel) => void
+}
+
+/** 仅控制思考块是否渲染，不参与请求参数或模型推理力度。 */
+export interface ChatInputThinkingVisibilityControl {
+  value: boolean
+  disabled?: boolean
+  onChange: (visible: boolean) => void
 }
 
 export interface ChatInputPureChatControl {

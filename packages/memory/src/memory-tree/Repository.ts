@@ -1236,6 +1236,10 @@ export class MemoryTreeRepository {
     const excludeSessionId = options.excludeSessionId?.trim() ?? ''
     const effectiveScope = scopeId || (workspaceRoot ? buildProjectMemoryScope(workspaceRoot) : '')
     const normalizedQuery = query.trim()
+    const includeGlobal = options.includeGlobal ?? true
+    const scopeClause = includeGlobal
+      ? `AND (? = '' OR concept.scope_id = ? OR concept.scope_type = 'global')`
+      : `AND (? = '' OR concept.scope_id = ?)`
     const predicates = [
       ...new Set((options.categories ?? []).map((category) => RecallPredicateByCategory[category])),
     ]
@@ -1276,7 +1280,7 @@ export class MemoryTreeRepository {
            FROM memory_claims c
            JOIN memory_concepts concept ON concept.id = c.subject_concept_id
              WHERE c.lifecycle_state IN ${lifecycle}
-               AND (? = '' OR concept.scope_id = ? OR concept.scope_type = 'global')
+               ${scopeClause}
              ${provenanceClause}
              ${predicateClause}
            ORDER BY CASE WHEN c.predicate = 'conversation_observation' THEN 1 ELSE 0 END ASC,
@@ -1309,7 +1313,7 @@ export class MemoryTreeRepository {
              WHERE memory_recall_fts MATCH ?
                AND memory_recall_fts.subject_type = 'claim'
                AND c.lifecycle_state IN ${lifecycle}
-               AND (? = '' OR concept.scope_id = ? OR concept.scope_type = 'global')
+               ${scopeClause}
                ${provenanceClause}
                ${predicateClause}
              ORDER BY CASE WHEN c.predicate = 'conversation_observation' THEN 1 ELSE 0 END ASC,
@@ -1346,7 +1350,7 @@ export class MemoryTreeRepository {
          JOIN memory_concepts concept ON concept.id = c.subject_concept_id
          WHERE c.lifecycle_state IN ${lifecycle}
            AND (${likeClause})
-           AND (? = '' OR concept.scope_id = ? OR concept.scope_type = 'global')
+           ${scopeClause}
            ${provenanceClause}
            ${predicateClause}
          ORDER BY CASE WHEN c.predicate = 'conversation_observation' THEN 1 ELSE 0 END ASC,

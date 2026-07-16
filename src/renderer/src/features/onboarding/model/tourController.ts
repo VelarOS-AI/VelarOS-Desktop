@@ -7,6 +7,7 @@
 import { useStore } from 'zustand'
 import { createStore, type StoreApi } from 'zustand/vanilla'
 
+import type { OnboardingOptionalFeature } from './onboardingProfileStore'
 import { isTourFinished, markTourFinished, type TourFinishStatus } from './tourProgressStore'
 import type { TourDefinition, TourStepDefinition } from './tourTypes'
 
@@ -15,6 +16,10 @@ export interface TourRuntimeState {
   tour: Nullable<TourDefinition>
   /** 启动时按 when 过滤后的实跑步骤序列。 */
   steps: readonly TourStepDefinition[]
+  /** 未经过用户运行时决策裁剪的资格步骤，用于返回修改选择后重新计算。 */
+  sourceSteps: readonly TourStepDefinition[]
+  branchSelections: Readonly<Record<string, string>>
+  optionalFeatures: Nullable<readonly OnboardingOptionalFeature[]>
   stepIndex: number
   /** 「重新观看」入口发出的启动请求；由 TourHost 消费（它持有资格上下文）。 */
   requestedTourId: Nullable<string>
@@ -25,6 +30,9 @@ function createInitialTourState(): TourRuntimeState {
     status: 'idle',
     tour: null,
     steps: [],
+    sourceSteps: [],
+    branchSelections: {},
+    optionalFeatures: null,
     stepIndex: 0,
     requestedTourId: null,
   }
@@ -66,13 +74,92 @@ export function clearTourStartRequest(): void {
 export function startTour(tour: TourDefinition, steps: readonly TourStepDefinition[]): void {
   if (steps.isEmpty) return
 
+  tour.onStart?.()
+
   tourStore.setState({
     status: 'running',
     tour,
     steps,
+    sourceSteps: steps,
+    branchSelections: {},
+    optionalFeatures: null,
     stepIndex: 0,
     requestedTourId: null,
   })
+}
+
+function applyRuntimeSelections(
+  sourceSteps: readonly TourStepDefinition[],
+  branchSelections: Readonly<Record<string, string>>,
+  optionalFeatures: Nullable<readonly OnboardingOptionalFeature[]>
+): readonly TourStepDefinition[] {
+  const selectedOptionalFeatures = optionalFeatures ? new Set(optionalFeatures) : null
+  return sourceSteps.filter((step) => {
+    if (step.runtimeBranch) {
+      const branch = branchSelections[step.runtimeBranch.group]
+      if (branch && branch !== step.runtimeBranch.value) return false
+    }
+    return (
+      !step.optionalFeature ||
+      !selectedOptionalFeatures ||
+      selectedOptionalFeatures.has(step.optionalFeature)
+    )
+  })
+}
+
+function preserveCurrentStepIndex(
+  state: TourRuntimeState,
+  steps: readonly TourStepDefinition[]
+): number {
+  const currentStepId = state.steps[state.stepIndex]?.id
+  if (!currentStepId) return Math.min(state.stepIndex, Math.max(0, steps.length - 1))
+  const nextIndex = steps.findIndex((step) => step.id === currentStepId)
+  return nextIndex >= 0 ? nextIndex : Math.min(state.stepIndex, Math.max(0, steps.length - 1))
+}
+
+/** 用户做出分支选择后，按完整资格序列重新保留公共步骤与当前分支。 */
+export function selectTourBranch(group: string, value: string): void {
+  const state = tourStore.getState()
+  if (state.status !== 'running') return
+
+  const branchSelections = { ...state.branchSelections, [group]: value }
+  const steps = applyRuntimeSelections(
+    state.sourceSteps,
+    branchSelections,
+    state.optionalFeatures
+  )
+  tourStore.setState({
+    steps,
+    branchSelections,
+    stepIndex: preserveCurrentStepIndex(state, steps),
+  })
+}
+
+/** 入门偏好提交后，只保留用户明确感兴趣的进阶功能教学。 */
+export function selectTourOptionalFeatures(features: readonly OnboardingOptionalFeature[]): void {
+  const state = tourStore.getState()
+  if (state.status !== 'running') return
+
+  const optionalFeatures = [...features]
+  const steps = applyRuntimeSelections(
+    state.sourceSteps,
+    state.branchSelections,
+    optionalFeatures
+  )
+  tourStore.setState({
+    steps,
+    optionalFeatures,
+    stepIndex: preserveCurrentStepIndex(state, steps),
+  })
+}
+
+/** 在同一分支内回到指定步骤（用于“继续追问 → 再次发送 → 等完整回答”的循环）。 */
+export function goToTourStep(stepId: string): void {
+  const state = tourStore.getState()
+  if (state.status !== 'running') return
+  const stepIndex = state.steps.findIndex((step) => step.id === stepId)
+  if (stepIndex < 0) return
+  tourStore.setState({ stepIndex })
 }
 
 function finishTour(status: TourFinishStatus): void {
@@ -95,10 +182,24 @@ export function advanceTour(): void {
   tourStore.setState({ stepIndex: state.stepIndex + 1 })
 }
 
+/** 返回上一步；首步保持不动，避免越界。 */
+export function retreatTour(): void {
+  const state = tourStore.getState()
+  if (state.status !== 'running' || state.stepIndex <= 0) return
+
+  tourStore.setState({ stepIndex: state.stepIndex - 1 })
+}
+
 /** 用户主动放弃整个引导：记跳过，之后不再自动弹出。 */
 export function skipTour(): void {
   if (tourStore.getState().status !== 'running') return
   finishTour('skipped')
+}
+
+/** 把主窗口引导交给另一个窗口继续，不提前写完成记录。 */
+export function handoffTour(): void {
+  if (tourStore.getState().status !== 'running') return
+  tourStore.setState(createInitialTourState())
 }
 
 /** 是否应该自动开播（未看完过当前版本）。 */

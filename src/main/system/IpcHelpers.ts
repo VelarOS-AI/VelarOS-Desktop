@@ -1,3 +1,6 @@
+import { homedir } from 'node:os'
+import { dirname, join, resolve } from 'node:path'
+
 import {
   app,
   BrowserWindow,
@@ -22,6 +25,10 @@ import { TimerScope } from '@velaros/core/utils/TimerScope'
 import { readStringScalar } from '@velaros/core/utils/unknownJsonRecord'
 
 import { env } from '../EnvSchema'
+import {
+  createStorageDirectory,
+  ensureStorageDirectory,
+} from '../storage/core/FileSystem'
 
 type SystemIpcSessionRequest = { sessionId?: string }
 type ResolvedSystemIpcRequest<TRequest extends SystemIpcSessionRequest> = Omit<
@@ -245,8 +252,49 @@ async function pickDirectory(log: SystemIpcLog): Promise<Nullable<string>> {
   return selectedPath
 }
 
+const DefaultProjectDirectoryName = 'VelarOSProjects'
+const InvalidProjectNameCharacters = new Set('<>:"/\\|?*')
+
+function hasInvalidProjectNameCharacter(name: string): boolean {
+  return [...name].some(
+    (character) =>
+      (character.codePointAt(0) ?? 0) < 32 || InvalidProjectNameCharacters.has(character)
+  )
+}
+
+async function createProjectDirectory(name: string): Promise<string> {
+  const normalizedName = name.trim().normalize('NFC')
+  if (
+    normalizedName.isBlank ||
+    normalizedName === '.' ||
+    normalizedName === '..' ||
+    hasInvalidProjectNameCharacter(normalizedName)
+  ) {
+    throw new AppError('VALIDATION', '项目名称无效。')
+  }
+
+  const projectsRoot = resolve(homedir(), DefaultProjectDirectoryName)
+  const projectPath = resolve(join(projectsRoot, normalizedName))
+  if (dirname(projectPath) !== projectsRoot) {
+    throw new AppError('SECURITY', '项目目录超出默认项目空间。')
+  }
+
+  await ensureStorageDirectory(projectsRoot)
+  try {
+    await createStorageDirectory(projectPath)
+  } catch (error) {
+    const code = isObject(error)
+      ? readStringScalar((error as Record<string, unknown>).code)
+      : null
+    if (code === 'EEXIST') throw new AppError('CONFLICT', '同名项目文件夹已存在。')
+    throw new AppError('PLATFORM', '创建项目文件夹失败。', error)
+  }
+  return projectPath
+}
+
 export {
   captureSenderWindow,
+  createProjectDirectory,
   getAccessibilityPermissionStatus,
   getMicrophonePermissionStatus,
   getScreenRecordingPermissionStatus,

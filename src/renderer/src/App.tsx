@@ -6,6 +6,8 @@ import { lazy, type ReactElement, Suspense, useCallback, useEffect, useRef, useS
 import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 
 import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
+import { AppError } from '@velaros/core/error'
+import { Result } from '@velaros/core/result'
 import { AppShell } from '@velaros/ui/product/layout/AppShell'
 
 import { Sidebar, TopBar } from '@components/shell'
@@ -41,12 +43,15 @@ import { GlobalMessageProvider } from './contexts/GlobalMessageContext'
 import { scheduleChatConversationPanePreload } from './features/chat/hooks/useChatConversationPaneLazyLoad'
 import { ChatEmptyPlaceholder } from './features/chat/surfaces/ChatEmptyPlaceholder'
 import { ChatWorkspaceStageTopBarControlsId } from './features/chat/surfaces/chatTopBarControlsHost'
+import { ProjectWorkspaceSetupPlaceholder } from './features/chat/surfaces/ProjectWorkspaceSetupPlaceholder'
 import { DynamicGuideHost, TourHost } from './features/onboarding'
 import { useLayout } from './hooks/app/navigation/useLayout'
 import { useSearchParamValues } from './hooks/app/navigation/useSearchParamValues'
 import { useRendererPreferences } from './hooks/app/provider/AppConfigProvider'
 import { ChatProvider, useChatAppShell } from './hooks/chat/runtime/hooks/useChat'
 import { useCloudFeatureAccess } from './runtime/account/CloudAccountContext'
+import { dispatchOnboardingProjectBound } from './utils/onboarding/onboardingInteractionEvents'
+import { rendererIpc } from './ipc'
 
 import styles from '@/styles/app/App.module.css'
 
@@ -191,9 +196,20 @@ function MainApp(): ReactElement {
     : location.pathname
   const previousPageTransitionSignalRef = useRef(pageTransitionSignal)
   const [pageTransitionKey, setPageTransitionKey] = useState(0)
-  const effectiveBrowserStartPageActive = isBrowserLayoutCapablePage && browserStartPageActive
+  // 浏览器起始页只属于当前浏览器成员。切到/新建 system 或 project 成员时，即使全局开关
+  // 还保留着上一个浏览器成员的恢复意图，也不能继续把浏览器舞台投影到新成员上。
+  const isCurrentBrowserWorkspace =
+    chatShellSession.currentSessionSpace === WorkspaceSpaceKind.Browser
+  const effectiveBrowserStartPageActive =
+    isBrowserLayoutCapablePage && isCurrentBrowserWorkspace && browserStartPageActive
+  const isUnboundProjectWorkspaceActive =
+    chatShellSession.hasConversation &&
+    chatShellSession.currentSessionSpace === WorkspaceSpaceKind.Project &&
+    !chatShellSession.currentSessionRootPath
   const isChatBrowserLayoutActive =
-    isBrowserLayoutCapablePage && (browserLayoutActive || effectiveBrowserStartPageActive)
+    isBrowserLayoutCapablePage &&
+    isCurrentBrowserWorkspace &&
+    (browserLayoutActive || effectiveBrowserStartPageActive)
   const {
     tab: requestedTabParam,
     focus: requestedFocusParam,
@@ -249,12 +265,80 @@ function MainApp(): ReactElement {
   const showBrowserStartPage = useCallback((): void => {
     setBrowserStartPageActive(true)
   }, [])
-  // 顶部切换器「+」在当前 folder 新增一个工作区（系统/浏览器直接建，项目走选目录）；浏览器顺带进入。
+  const launchWorkspace = useCallback(
+    async (space: WorkspaceSpaceKind): Promise<void> => {
+      if (space === WorkspaceSpaceKind.System) {
+        chatShellActions.startNewChat()
+        return
+      }
+
+      if (space === WorkspaceSpaceKind.Project) {
+        const folderId = chatShellActions.startNewFolder('chat')
+        const added = await chatShellActions.addWorkspaceToFolder(folderId, space, {
+          deferProjectBinding: true,
+          forceNew: true,
+        })
+        if (!added) throw new AppError('CONFLICT', '无法创建项目工作区。')
+        return
+      }
+
+      const folderId = chatShellActions.startNewFolder('chat')
+      const added = await chatShellActions.addWorkspaceToFolder(folderId, space)
+      if (added && space === WorkspaceSpaceKind.Browser) setBrowserStartPageActive(true)
+    },
+    [
+      chatShellActions.addWorkspaceToFolder,
+      chatShellActions.startNewChat,
+      chatShellActions.startNewFolder,
+    ]
+  )
+  const bindActiveProjectWorkspaceFolder = useCallback(
+    async (projectRef: string): Promise<void> => {
+      const folderId = chatShellSession.currentSessionFolderId
+      const added = await chatShellActions.addWorkspaceToFolder(
+        folderId,
+        WorkspaceSpaceKind.Project,
+        {
+          projectRef,
+        }
+      )
+      if (!added) throw new AppError('CONFLICT', '项目工作区已不可用。')
+      dispatchOnboardingProjectBound(projectRef)
+    },
+    [chatShellActions.addWorkspaceToFolder, chatShellSession.currentSessionFolderId]
+  )
+  const openPendingProjectWorkspaceFolder = useCallback(async (): Promise<void> => {
+    const projectRef = toNullable(
+      toNullable(Result.unwrap(await rendererIpc.workspace.pickDirectory()))?.trim()
+    )
+    if (projectRef) await bindActiveProjectWorkspaceFolder(projectRef)
+  }, [bindActiveProjectWorkspaceFolder])
+  const createPendingProjectWorkspaceFolder = useCallback(
+    async (name: string): Promise<void> => {
+      const projectRef = Result.unwrap(await rendererIpc.workspace.createProjectDirectory(name))
+      await bindActiveProjectWorkspaceFolder(projectRef)
+    },
+    [bindActiveProjectWorkspaceFolder]
+  )
+  // 顶部切换器「+」在当前 folder 新增一个工作区；项目先进入选择页，浏览器直接进入起始页。
   const addWorkspaceToActiveFolder = useCallback(
-    (space: WorkspaceSpaceKind): Promise<void> =>
-      chatShellActions.addWorkspaceToFolder(chatShellSession.currentSessionFolderId, space).then((added) => {
-        if (added && space === WorkspaceSpaceKind.Browser) setBrowserStartPageActive(true)
-      }),
+    async (space: WorkspaceSpaceKind): Promise<void> => {
+      if (space === WorkspaceSpaceKind.Project) {
+        const folderId = chatShellSession.currentSessionFolderId
+        const added = await chatShellActions.addWorkspaceToFolder(folderId, space, {
+          deferProjectBinding: true,
+          forceNew: true,
+        })
+        if (!added) throw new AppError('CONFLICT', '无法创建项目工作区。')
+        return
+      }
+
+      const added = await chatShellActions.addWorkspaceToFolder(
+        chatShellSession.currentSessionFolderId,
+        space
+      )
+      if (added && space === WorkspaceSpaceKind.Browser) setBrowserStartPageActive(true)
+    },
     [chatShellActions.addWorkspaceToFolder, chatShellSession.currentSessionFolderId]
   )
   const closeBrowserStartPage = useCallback((): void => {
@@ -339,9 +423,15 @@ function MainApp(): ReactElement {
         region="actions"
         showWorkspaceSwitcher={chatShellSession.hasStartedChatSession}
         browserStartPageActive={effectiveBrowserStartPageActive}
-        onSelectProjectWorkspaceContext={chatShellActions.selectOrCreateActiveSessionProjectWorkspaceContext}
-        onSelectBrowserWorkspaceContext={chatShellActions.selectOrCreateActiveSessionBrowserWorkspaceContext}
-        onSelectSystemWorkspaceContext={chatShellActions.selectOrCreateActiveSessionSystemWorkspaceContext}
+        onSelectProjectWorkspaceContext={
+          chatShellActions.selectOrCreateActiveSessionProjectWorkspaceContext
+        }
+        onSelectBrowserWorkspaceContext={
+          chatShellActions.selectOrCreateActiveSessionBrowserWorkspaceContext
+        }
+        onSelectSystemWorkspaceContext={
+          chatShellActions.selectOrCreateActiveSessionSystemWorkspaceContext
+        }
         onCloseBrowserStartPage={closeBrowserStartPage}
         onOpenBrowserStartPage={optionalWhen(isBrowserLayoutCapablePage, openBrowserStartPage)}
       />
@@ -349,7 +439,11 @@ function MainApp(): ReactElement {
   )
   const chatSpaceDock = optionalWhen(
     isBrowserLayoutCapablePage && chatShellSession.hasConversation && !!chatTopBarSession,
-    <div className={styles.chatSpaceDock} data-chat-space-dock>
+    <div
+      className={styles.chatSpaceDock}
+      data-chat-space-dock
+      data-tour-include-menu-panels="workspace-dock"
+    >
       <Suspense fallback={null}>
         <LazyChatTopBarControls
           currentSession={chatTopBarSession!}
@@ -357,9 +451,15 @@ function MainApp(): ReactElement {
           region="dock"
           showWorkspaceSwitcher
           browserStartPageActive={effectiveBrowserStartPageActive}
-          onSelectProjectWorkspaceContext={chatShellActions.selectOrCreateActiveSessionProjectWorkspaceContext}
-          onSelectBrowserWorkspaceContext={chatShellActions.selectOrCreateActiveSessionBrowserWorkspaceContext}
-          onSelectSystemWorkspaceContext={chatShellActions.selectOrCreateActiveSessionSystemWorkspaceContext}
+          onSelectProjectWorkspaceContext={
+            chatShellActions.selectOrCreateActiveSessionProjectWorkspaceContext
+          }
+          onSelectBrowserWorkspaceContext={
+            chatShellActions.selectOrCreateActiveSessionBrowserWorkspaceContext
+          }
+          onSelectSystemWorkspaceContext={
+            chatShellActions.selectOrCreateActiveSessionSystemWorkspaceContext
+          }
           onSelectWorkspaceContext={chatShellActions.selectActiveSessionWorkspaceContext}
           onAddWorkspace={addWorkspaceToActiveFolder}
           onCloseBrowserStartPage={closeBrowserStartPage}
@@ -428,8 +528,13 @@ function MainApp(): ReactElement {
         header={appHeader}
       >
         <div className={styles.pageTransitionRoot}>
-          {!chatShellSession.hasConversation && isChatPage ? (
-            <ChatEmptyPlaceholder />
+          {isUnboundProjectWorkspaceActive && isChatPage ? (
+            <ProjectWorkspaceSetupPlaceholder
+              onCreateFolder={createPendingProjectWorkspaceFolder}
+              onOpenFolder={openPendingProjectWorkspaceFolder}
+            />
+          ) : !chatShellSession.hasConversation && isChatPage ? (
+            <ChatEmptyPlaceholder onLaunchWorkspace={launchWorkspace} />
           ) : (
             <Routes>
               <Route path="/" element={<Navigate to={DefaultPagePath} replace />} />
@@ -443,7 +548,7 @@ function MainApp(): ReactElement {
               <Route path="*" element={<Navigate to={DefaultPagePath} replace />} />
             </Routes>
           )}
-          {(pageTransitionKey > 0) && (
+          {pageTransitionKey > 0 && (
             <div
               key={pageTransitionKey}
               className={styles.pageTransitionSweep}

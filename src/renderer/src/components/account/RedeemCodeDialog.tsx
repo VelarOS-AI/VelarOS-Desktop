@@ -35,11 +35,9 @@ export function RedeemCodeDialog({
       const result = await redeemCode(normalized)
       setCode('')
       setMessage(
-        result.officialAccess
-          ? t('account.redeemSuccessOfficial')
-          : result.softwareDays > 0
-            ? t('account.redeemSuccess', { days: result.softwareDays })
-            : t('account.redeemSuccessGeneric')
+        result.softwareDays > 0
+          ? t('account.redeemSuccess', { days: result.softwareDays })
+          : t('account.redeemSuccessGeneric')
       )
       await refresh()
     } catch (reason) {

@@ -150,12 +150,14 @@ export function buildScrimClipPath(spot: Nullable<SpotlightRect>, radius: number
   const viewportWidth = window.innerWidth
   const viewportHeight = window.innerHeight
   const outer = `M0 0H${viewportWidth}V${viewportHeight}H0Z`
-  if (!spot) return `path(evenodd, "${outer}")`
+  // 锚点切换/懒加载期间把退化孔放到视口外：蒙层始终存在，同时保持 path 命令结构一致，
+  // 新锚点出现时可以直接过渡为真实聚光孔，不会先整层退出再突然回来。
+  const target = spot ?? { top: -2, left: -2, width: 1, height: 1 }
 
-  const x = Math.max(spot.left, 0)
-  const y = Math.max(spot.top, 0)
-  const w = Math.max(spot.width, 1)
-  const h = Math.max(spot.height, 1)
+  const x = spot ? Math.max(target.left, 0) : target.left
+  const y = spot ? Math.max(target.top, 0) : target.top
+  const w = Math.max(target.width, 1)
+  const h = Math.max(target.height, 1)
   const r = Math.min(radius, w / 2, h / 2)
   const hole =
     `M${x + r} ${y}` +

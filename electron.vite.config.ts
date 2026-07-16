@@ -118,6 +118,16 @@ export default defineConfig(({ mode }) => {
         minify: isProduction,
         reportCompressedSize: !isProduction,
       },
+      // STABILITY GUARD: 扫描全部 renderer 源码（含 React.lazy 的字面量动态 import）,
+      // 让依赖预构建集合在 dev server 启动时一次性固化。默认只从 index.html 静态爬,
+      // 懒加载路径首次触达新依赖会触发会话中途 re-optimization——deps chunk 全部换名而
+      // ?v=browserHash 不变,已打开窗口的 immutable HTTP 缓存被毒化,聊天消息渲染必抛
+      // 「Failed to fetch dynamically imported module」且无法页内恢复。依赖集固化后,
+      // 重复预构建产物逐字节一致,并行 dev 实例共写 node_modules/.vite 也不再互相破坏。
+      // glob 相对 vite root（src/renderer）解析。
+      optimizeDeps: {
+        entries: ['index.html', 'index.component-library.html', 'src/**/*.{ts,tsx}'],
+      },
       server: {
         headers: {
           'Content-Security-Policy': rendererDevCsp,

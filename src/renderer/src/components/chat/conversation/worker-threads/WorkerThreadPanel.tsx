@@ -99,10 +99,7 @@ function WorkerThreadStopButton({
   )
 }
 
-function renderWorkerThreadStatusIcon(
-  thread: ChatWorkerThread,
-  statusLabel: string
-): ReactElement {
+function renderWorkerThreadStatusIcon(thread: ChatWorkerThread, statusLabel: string): ReactElement {
   const isWaitingForUser =
     thread.status === 'awaiting_confirmation' || thread.status === 'awaiting_input'
   const statusIconClassName = cx(
@@ -204,6 +201,7 @@ export function WorkerThreadPanel({
         layoutKind === 'three' && 'workerThreadPanelThree',
         layoutKind === 'grid' && 'workerThreadPanelGrid'
       )}
+      data-tour-id="chat-worker-threads"
       aria-label={groupLabel}
     >
       <div className={styles.workerThreadPanelViewport}>
@@ -255,10 +253,7 @@ export function WorkerThreadPanel({
                 }
                 meta={
                   threadIsActive ? (
-                    <WorkerThreadStopButton
-                      sessionId={sessionId}
-                      thread={thread}
-                    />
+                    <WorkerThreadStopButton sessionId={sessionId} thread={thread} />
                   ) : undefined
                 }
                 subtitle={<WorkerThreadSummarySubtitle thread={thread} />}

@@ -217,7 +217,7 @@ export function StandaloneWorkbenchPagePresentation(): ReactElement {
                   <FlagPennantIcon size={18} weight="duotone" />
                 </IconButton>
               </div>
-              <div className={styles.leftToolRailBottom}>
+              <div className={styles.leftToolRailBottom} data-tour-id="workbench-bottom-tools">
                 {bottomToolItems.map((item) => (
                   <IconButton
                     key={item.id}
@@ -287,7 +287,11 @@ export function StandaloneWorkbenchPagePresentation(): ReactElement {
               </div>
             )}
           </div>
-          <aside className={styles.rightToolRail} aria-label={t('workbench.rightToolWindows')}>
+          <aside
+            className={styles.rightToolRail}
+            data-tour-id="workbench-ai-controls"
+            aria-label={t('workbench.rightToolWindows')}
+          >
             <RightToolStrip
               activeTool={surface.activeRightTool}
               topActions={editorChrome}
@@ -296,7 +300,7 @@ export function StandaloneWorkbenchPagePresentation(): ReactElement {
           </aside>
         </section>
         {!surface.isCommandPanelCollapsed && (
-          <section className={styles.bottomToolWindowSlot}>
+          <section className={styles.bottomToolWindowSlot} data-tour-id="workbench-command-panel">
             <div
               className={styles.horizontalResizeHandle}
               role="separator"

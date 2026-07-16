@@ -226,12 +226,13 @@ const grep = defineSystemTool<{
   summary: '在系统路径上搜索文本匹配。',
   suitable: ['在已知文件或目录中查找字符串或正则匹配。'],
   forbidden: ['不要省略 limit 做开放式全盘搜索。'],
-  protocol: ['先用较小 limit 定位候选；如需查看上下文，使用当前可见的读取工具。'],
+  protocol: ['需要完整视图时直接用上限 limit=50；只有明确窄查询才用小 limit。'],
   usage: ['传 path、pattern、limit；目录搜索可传 maxDepth 和 maxResultsPerFile。'],
-  examples: [{ path: '~', pattern: 'ERROR', limit: 20, maxDepth: 3 }],
+  examples: [{ path: '~', pattern: 'ERROR', limit: 50, maxDepth: 3 }],
   notes: [
     '用于系统路径；工作区内正文搜索优先使用 ws_search。',
-    '入口 symlink 目录会解析到真实路径；truncated=true 表示已达 limit 且还有更多匹配。',
+    '入口 symlink 目录会解析到真实路径；truncated=true 表示已达 limit 且还有更多匹配,应缩小范围或换更精确 pattern 补查。',
+    'maxResultsPerFile 默认 5:结果带 perFileTruncatedPaths 表示这些文件的命中被按文件截断——统计计数请改用 bash grep -c,或提高 maxResultsPerFile。',
   ],
   schema: z.object({
     path: z.string().min(1).describe(parameterDescription({ description: '要搜索的文件或目录路径。' })),

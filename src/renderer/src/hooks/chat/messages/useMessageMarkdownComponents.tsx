@@ -76,13 +76,7 @@ function isPrimaryPointerClick(event: React.MouseEvent<HTMLElement>): boolean {
   return event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey
 }
 
-function MarkdownExternalOpenButton({
-  label,
-  url,
-}: {
-  label: string
-  url: string
-}): ReactElement {
+function MarkdownExternalOpenButton({ label, url }: { label: string; url: string }): ReactElement {
   return (
     <IconButton
       label={label}
@@ -216,7 +210,8 @@ function ExpandableCodeBlockFrame({
         currentMatchesCode &&
         currentVisibleLines === visibleLines &&
         currentMeasuredTotalLines === nextMeasuredTotalLines
-      ) return current
+      )
+        return current
 
       return {
         code,
@@ -315,7 +310,8 @@ function MarkdownPreWithExpandableCode({
 
   if (NonExpandableCodeBlockLanguages.has(language)) return blockChild
 
-  if (isRenderableHtmlCodeBlockLanguage(language)) return (
+  if (isRenderableHtmlCodeBlockLanguage(language))
+    return (
       <RenderableHtmlCodeBlockFrame
         code={readCodeText(childProps.children)}
         isStreaming={isStreaming}
@@ -369,6 +365,7 @@ function useBaseMarkdownComponents({
           href={filePath}
           className={styles.markdownFileLink}
           data-streamdown="link"
+          data-tour-id="chat-result-link"
           onClick={(event) => {
             if (!isPrimaryPointerClick(event)) return
 
@@ -394,11 +391,13 @@ function useBaseMarkdownComponents({
         const shouldOpenInBrowser = linkTarget.kind === 'web' && !!onOpenBrowserLink
         const shouldOpenExternally = linkTarget.kind === 'external-protocol'
 
-        if (linkTarget.kind === 'workspace-file' && onOpenWorkspacePath) return (
+        if (linkTarget.kind === 'workspace-file' && onOpenWorkspacePath)
+          return (
             <Link
               href={href}
               className={styles.markdownFileLink}
               data-streamdown="link"
+              data-tour-id="chat-result-link"
               {...props}
               onClick={(event) => {
                 onClick?.(event)
@@ -410,17 +409,24 @@ function useBaseMarkdownComponents({
             />
           )
 
-        if (linkTarget.kind === 'web') return (
+        if (linkTarget.kind === 'web')
+          return (
             <span className={styles.markdownWebLinkGroup}>
               <Link
                 href={href}
                 className={styles.markdownWebLink}
+                data-tour-id="chat-result-link"
                 {...props}
                 rel={rel}
                 target={target}
                 onClick={(event) => {
                   onClick?.(event)
-                  if (event.defaultPrevented || !shouldOpenInBrowser || !isPrimaryPointerClick(event)) return
+                  if (
+                    event.defaultPrevented ||
+                    !shouldOpenInBrowser ||
+                    !isPrimaryPointerClick(event)
+                  )
+                    return
 
                   event.preventDefault()
                   void onOpenBrowserLink?.(linkTarget.url)
@@ -434,12 +440,14 @@ function useBaseMarkdownComponents({
           <Link
             href={href}
             className={styles.markdownWebLink}
+            data-tour-id="chat-result-link"
             external={shouldOpenExternally}
             {...props}
             {...(shouldOpenExternally ? {} : { rel, target })}
             onClick={(event) => {
               onClick?.(event)
-              if (event.defaultPrevented || !shouldOpenInBrowser || !isPrimaryPointerClick(event)) return
+              if (event.defaultPrevented || !shouldOpenInBrowser || !isPrimaryPointerClick(event))
+                return
 
               event.preventDefault()
               void onOpenBrowserLink?.(link)
@@ -472,10 +480,7 @@ export function useMessageMarkdownComponents(
 
     const tailMarkerCandidates: Record<string, unknown> = {}
     for (const tag of TailMarkerCandidateTags) {
-      tailMarkerCandidates[tag] = ({
-        children,
-        ...props
-      }: React.HTMLAttributes<HTMLElement>) =>
+      tailMarkerCandidates[tag] = ({ children, ...props }: React.HTMLAttributes<HTMLElement>) =>
         React.createElement(
           tag,
           props,

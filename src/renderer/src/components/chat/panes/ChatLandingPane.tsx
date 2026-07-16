@@ -1,5 +1,6 @@
 import type { ReactElement, ReactNode } from 'react'
 
+import type { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import type { ChatSuggestionItem } from '@velaros/core/types'
 import { ScrollArea } from '@velaros/ui/primitives/layout/ScrollArea'
 import { Stack } from '@velaros/ui/primitives/layout/Stack'
@@ -15,6 +16,7 @@ const cx = StyleUtils.bindCx(styles)
 
 interface ChatLandingPaneProps {
   sessionId: string
+  workspaceSpace: WorkspaceSpaceKind
   workspaceVersion: number
   composer: ReactNode
   sideLayout?: 'default' | 'center' | 'centerDock'
@@ -36,6 +38,7 @@ interface ChatLandingPaneProps {
 
 export function ChatLandingPane({
   sessionId,
+  workspaceSpace,
   workspaceVersion,
   composer,
   sideLayout = 'default',
@@ -51,6 +54,8 @@ export function ChatLandingPane({
   const emptyState = (
     <EmptyState
       sessionId={sessionId}
+      workspaceSpace={workspaceSpace}
+      compact={variant === 'side'}
       refreshKey={workspaceVersion}
       showWorkspaceControl={showWorkspaceControl}
       workspaceControl={workspaceControl}

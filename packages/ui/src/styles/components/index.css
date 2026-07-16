@@ -1,7 +1,6 @@
 /* @velaros-no-tailwind */
 /* Velar UI global layer — pure CSS + design tokens (no Tailwind @apply). */
 
-@import './primitives/alert.css';
 @import './primitives/badge.css';
 @import './primitives/breadcrumb.css';
 @import './primitives/hover-reveal-row.css';

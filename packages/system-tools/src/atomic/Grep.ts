@@ -28,6 +28,12 @@ export interface AtomicGrepResult {
   pattern: string
   count: number
   truncated: boolean
+  /**
+   * 单文件命中数超过 maxResultsPerFile 被丢弃的文件（最多列 10 个）。
+   * 诚实截断铁律：静默丢弃 + truncated:false 会让模型把不完整结果当全量
+   * （真机取证:200 条 ERROR 被报成 25 条还声称"数据完整"）。
+   */
+  perFileTruncatedPaths?: string[]
   matches: AtomicGrepMatch[]
 }
 
@@ -78,9 +84,9 @@ function grepFileContent(
   const matches: AtomicGrepMatch[] = []
   const lines = content.split(/\r?\n/)
 
-  for (let lineIndex = 0; lineIndex < lines.length; lineIndex += 1) {
+  // 按文件累计计数(曾误写成按行计数:单行命中数达 limit 才停,且直接中断整个文件扫描)。
+  outer: for (let lineIndex = 0; lineIndex < lines.length; lineIndex += 1) {
     const line = lines[lineIndex] ?? ''
-    let perFileCount = 0
     for (const column of matcher(line)) {
       matches.push({
         path: filePath,
@@ -88,10 +94,8 @@ function grepFileContent(
         column,
         excerpt: line.trim(),
       })
-      perFileCount += 1
-      if (perFileCount >= perFileLimit) break
+      if (matches.length >= perFileLimit) break outer
     }
-    if (perFileCount >= perFileLimit) break
   }
 
   return matches
@@ -116,17 +120,16 @@ export async function executeAtomicGrep(
 
   if (stats.isFile()) {
     const textFile = await readSystemTextFile(rootPath)
-    matches.push(
-      ...grepFileContent(rootPath, textFile.content, matcher, perFileLimit).slice(
-        0,
-        input.limit
-      )
-    )
+    // 多扫 1 条用于检测溢出:超过 perFileLimit 说明还有命中被丢,必须如实上报。
+    const fileMatches = grepFileContent(rootPath, textFile.content, matcher, perFileLimit + 1)
+    const perFileOverflow = fileMatches.length > perFileLimit
+    matches.push(...fileMatches.slice(0, Math.min(perFileLimit, input.limit)))
     return {
       rootPath,
       pattern: input.pattern,
       count: matches.length,
-      truncated: matches.length >= input.limit,
+      truncated: matches.length >= input.limit || perFileOverflow,
+      ...(perFileOverflow ? { perFileTruncatedPaths: [rootPath] } : {}),
       matches,
     }
   }
@@ -142,14 +145,23 @@ export async function executeAtomicGrep(
       rootPath,
       limit: input.limit,
       maxDepth: input.maxDepth ?? 8,
-      maxResultsPerFile: perFileLimit,
+      // 多要 1 条用于按文件检测溢出,返回前再裁回 perFileLimit。
+      maxResultsPerFile: perFileLimit + 1,
       regex: input.regex,
       caseSensitive: input.caseSensitive,
     },
     ctx.abortSignal
   )
 
+  const perFileCounts = new Map<string, number>()
+  const perFileTruncatedPaths: string[] = []
   for (const hit of search.matches ?? []) {
+    const seen = (perFileCounts.get(hit.path) ?? 0) + 1
+    perFileCounts.set(hit.path, seen)
+    if (seen > perFileLimit) {
+      if (!perFileTruncatedPaths.includes(hit.path)) perFileTruncatedPaths.push(hit.path)
+      continue
+    }
     matches.push({
       path: hit.path,
       line: hit.line,
@@ -159,11 +171,13 @@ export async function executeAtomicGrep(
     if (matches.length >= input.limit) break
   }
 
+  const perFileOverflow = perFileTruncatedPaths.length > 0
   return {
     rootPath,
     pattern: input.pattern,
     count: matches.length,
-    truncated: matches.length >= input.limit || search.truncated,
+    truncated: matches.length >= input.limit || search.truncated || perFileOverflow,
+    ...(perFileOverflow ? { perFileTruncatedPaths: perFileTruncatedPaths.slice(0, 10) } : {}),
     matches,
   }
 }

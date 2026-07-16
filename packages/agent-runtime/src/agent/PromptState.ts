@@ -691,8 +691,10 @@ class PromptStateBuilder {
 
   private collectRecentToolFailures(messages: ModelMessage[]): string[] {
     const failures: string[] = []
+    // 「最近」必须真的最近:只看尾部窗口。曾无窗口全历史扫描,两条陈年记录就让提醒永久驻留。
+    const windowStart = Math.max(0, messages.length - 24)
 
-    for (let index = messages.length - 1; index >= 0 && failures.length < 4; index -= 1) {
+    for (let index = messages.length - 1; index >= windowStart && failures.length < 4; index -= 1) {
       const message = messages[index]
       if (message.role !== 'tool' || !isArray(message.content)) {
         continue
@@ -708,15 +710,14 @@ class PromptStateBuilder {
           output && isObject(output) ? (output as PromptStateToolOutputRecord) : null
         const value = outputRecord ? String(outputRecord.value ?? '') : ''
         const isErrorOutput = outputRecord?.type === 'error-text'
-        const looksTruncated =
-          /"?(?:__)?truncated"?\s*:\s*true/i.test(value) ||
-          /"hasMore"\s*:\s*true/i.test(value) ||
-          /"has_more"\s*:\s*true/i.test(value)
+        // 截断的成功结果不是失败(真机取证:truncated:true 的 grep 命中、上下文系统自产的
+        // excerptTruncated:true 折叠信封都曾被记成失败,凑满 2 条就注入「工具失败提醒」,
+        // 把裁剪层造成的迭代补查反过来指控成模型空转)。裸 "not found" 同理——会匹配到
+        // 正常结果正文里的任意短语。只认真正的失败信号。
         const looksLikeFailure =
           isErrorOutput ||
-          looksTruncated ||
           /^Error:/i.test(value) ||
-          /command not found|not found|success":false/i.test(value)
+          /command not found|"success"\s*:\s*false/i.test(value)
 
         if (looksLikeFailure) {
           failures.push(`${part.toolName}: ${value.replace(/\s+/g, ' ').trim().truncate(140)}`)

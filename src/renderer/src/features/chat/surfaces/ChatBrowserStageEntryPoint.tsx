@@ -6,7 +6,6 @@ import {
   useChatBrowserWorkspaceSurface,
   type UseChatBrowserWorkspaceSurfaceOptions,
 } from '@hooks/chat/browser/useChatBrowserWorkspaceSurface'
-import { useMemoizedFn } from '@hooks/generic'
 
 import {
   ChatBrowserStageSurface,
@@ -25,16 +24,12 @@ const LazyBrowserSaveRecipeStepButton = lazy(async () =>
 )
 
 export interface ChatBrowserStageEntryPointProps
-  extends Omit<
-      ChatBrowserStageSurfaceProps,
-      'browserSurface' | 'onExitBrowserWorkspace' | 'stageToolbarSlot'
-    >,
+  extends
+    Omit<ChatBrowserStageSurfaceProps, 'browserSurface' | 'stageToolbarSlot'>,
     UseChatBrowserWorkspaceSurfaceOptions {
   forceBrowserLayoutActive?: boolean
   browserElementSelection?: LooseOptional<BrowserElementSelection>
   onBrowserElementPicked: (selection: BrowserElementSelection) => void
-  onBrowserStartPageClose?: () => void
-  onBrowserWorkspaceExited?: () => void
 }
 
 export function ChatBrowserStageEntryPoint({
@@ -47,8 +42,6 @@ export function ChatBrowserStageEntryPoint({
   forceBrowserLayoutActive = false,
   browserElementSelection = null,
   onBrowserElementPicked,
-  onBrowserStartPageClose,
-  onBrowserWorkspaceExited,
   isWorkspaceMutating,
   sessionId,
   ...surfaceProps
@@ -69,13 +62,6 @@ export function ChatBrowserStageEntryPoint({
         : baseBrowserSurface,
     [baseBrowserSurface, forceBrowserLayoutActive]
   )
-  const handleExitBrowserWorkspace = useMemoizedFn(async (): Promise<void> => {
-    onBrowserStartPageClose?.()
-    if (browserSurface.browserContext) {
-      await browserSurface.openBrowserHome()
-    }
-    onBrowserWorkspaceExited?.()
-  })
   const stageToolbarSlot = (
     <Suspense fallback={null}>
       <LazyBrowserElementPickerButton
@@ -98,7 +84,6 @@ export function ChatBrowserStageEntryPoint({
       isWorkspaceMutating={isWorkspaceMutating}
       sessionId={sessionId}
       stageToolbarSlot={stageToolbarSlot}
-      onExitBrowserWorkspace={handleExitBrowserWorkspace}
     />
   )
 }

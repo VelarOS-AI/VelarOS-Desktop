@@ -52,7 +52,8 @@ interface WorkbenchBrowserElementSelectionDelivery {
   selection: BrowserElementSelection
 }
 
-const EmptyWorkbenchBrowserElementSelections: readonly WorkbenchBrowserElementSelectionDelivery[] = []
+const EmptyWorkbenchBrowserElementSelections: readonly WorkbenchBrowserElementSelectionDelivery[] =
+  []
 
 interface WorkbenchChatPanelProps {
   projectRoot: string
@@ -118,8 +119,7 @@ function getWorkbenchChatActiveMember(
   group: WorkbenchChatFolderGroup
 ): WorkbenchChatFolderMember | undefined {
   return (
-    group.members.find((member) => member.itemId === group.activeMemberItemId) ??
-    group.members[0]
+    group.members.find((member) => member.itemId === group.activeMemberItemId) ?? group.members[0]
   )
 }
 
@@ -285,9 +285,7 @@ function WorkbenchChatSessionPanel({
     sessionSelections.forEach((item) => {
       composer.addBrowserElementSelection(item.selection)
     })
-    onBrowserElementSelectionsConsumed?.(
-      sessionSelections.map((item) => item.deliveryId)
-    )
+    onBrowserElementSelectionsConsumed?.(sessionSelections.map((item) => item.deliveryId))
   }, [
     composer.addBrowserElementSelection,
     onBrowserElementSelectionsConsumed,
@@ -379,6 +377,7 @@ function WorkbenchChatSessionPanel({
       sessionId={session.id}
       showLandingWorkspaceControl={false}
       workspaceVersion={session.workspaceVersion}
+      workspaceSpace={session.space}
       variant="side"
       onOpenFileChange={onOpenFileChange}
       onOpenWorkspacePath={onOpenWorkspacePath}
@@ -421,10 +420,7 @@ export function WorkbenchChatPanel({
   const [pendingStartFolderId, setPendingStartFolderId] = useState<Nullable<string>>(null)
 
   const workbenchChatSessionGroups = useMemo(
-    () =>
-      folderGroups.filter((group) =>
-        isWorkbenchChatSessionGroup(group, normalizedProjectRoot)
-      ),
+    () => folderGroups.filter((group) => isWorkbenchChatSessionGroup(group, normalizedProjectRoot)),
     [folderGroups, normalizedProjectRoot]
   )
   const workbenchProjectFolderGroup = useMemo(
@@ -432,7 +428,11 @@ export function WorkbenchChatPanel({
     [workbenchChatSessionGroups]
   )
   const workbenchProjectChatMembers = useMemo(
-    () => getWorkbenchChatProjectMembers(toNullable(workbenchProjectFolderGroup), normalizedProjectRoot),
+    () =>
+      getWorkbenchChatProjectMembers(
+        toNullable(workbenchProjectFolderGroup),
+        normalizedProjectRoot
+      ),
     [normalizedProjectRoot, workbenchProjectFolderGroup]
   )
   const activeGroup = workbenchProjectFolderGroup
@@ -447,8 +447,7 @@ export function WorkbenchChatPanel({
   const unstartedWorkbenchChatSessionMember = workbenchProjectChatMembers.find(
     isWorkbenchChatSessionMemberUnstarted
   )
-  const isActiveWorkbenchChatSessionUnstarted =
-    !!activeProjectMember && activeProjectMember.isEmpty
+  const isActiveWorkbenchChatSessionUnstarted = !!activeProjectMember && activeProjectMember.isEmpty
   const isActiveGroupStreaming = workbenchProjectChatMembers.some((member) => member.isStreaming)
   const isDeletingActiveGroup = !!activeGroup && deletingSessionId === activeGroup.folderId
   const isDeleteDisabled = !activeGroup || isActiveGroupStreaming || !!deletingSessionId
@@ -569,12 +568,8 @@ export function WorkbenchChatPanel({
       const appError = AppError.from(error)
       messageLatest.current.open({
         title: tLatest.current('sidebar.archiveErrorTitle'),
-        description:
-          appError.message.trim() || tLatest.current('sidebar.archiveErrorFallback'),
-        tone:
-          appError.code === 'VALIDATION' || appError.code === 'NOT_FOUND'
-            ? 'warning'
-            : 'error',
+        description: appError.message.trim() || tLatest.current('sidebar.archiveErrorFallback'),
+        tone: appError.code === 'VALIDATION' || appError.code === 'NOT_FOUND' ? 'warning' : 'error',
         showClose: true,
       })
     }
@@ -675,9 +670,7 @@ export function WorkbenchChatPanel({
               disabled={isDeleteDisabled}
               onClick={() => void handleArchiveSession()}
             >
-              {isDeletingActiveGroup && (
-                <SpinnerGapIcon size={14} className={styles.spinIcon} />
-              )}
+              {isDeletingActiveGroup && <SpinnerGapIcon size={14} className={styles.spinIcon} />}
               {isDeletingActiveGroup
                 ? t('sidebar.archivePendingAction')
                 : t('sidebar.archiveConfirmAction')}

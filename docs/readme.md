@@ -58,6 +58,8 @@
 | [frontend-development.md](./frontend-development.md) | 前端开发速查 |
 | [frontend/css-standard.md](./frontend/css-standard.md) | CSS 与布局标准 |
 | [frontend/chat-stream-serial-rendering.md](./frontend/chat-stream-serial-rendering.md) | 聊天流式渲染串行铁律（单一起搏权威） |
+| [frontend/renderer-stale-chunk-selfheal.md](./frontend/renderer-stale-chunk-selfheal.md) | 消息渲染失败根治：陈旧 chunk 机制与四层防御 |
+| [tool-result-truncation-root-cure.md](./tool-result-truncation-root-cure.md) | 工具结果截断根治：预算体系、数据保全与续读契约 |
 | [ui-velar-surfaces.md](./ui-velar-surfaces.md) | Velar 浅色业务表面约定 |
 | [harness/readme.md](./harness/readme.md) | AI 修改、验证与交接总协议 |
 | [harness/documentation-sync.md](./harness/documentation-sync.md) | 代码变化应同步哪份文档 |

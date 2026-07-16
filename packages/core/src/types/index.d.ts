@@ -357,6 +357,7 @@ export interface ChatContextRetrievePayloadRequest {
     sessionId: string;
     handleId: string;
     jsonPath?: LooseOptional<string>;
+    offset?: LooseOptional<number>;
     retrievalScopeId?: LooseOptional<string>;
     sessionLineage?: LooseOptional<SessionLineageContext>;
     reason?: LooseOptional<string>;
@@ -428,6 +429,7 @@ export interface ChatContextReadToolPayloadRequest {
     toolCallId?: string;
     payloadRef?: string;
     jsonPath?: LooseOptional<string>;
+    offset?: LooseOptional<number>;
     retrievalScopeId?: LooseOptional<string>;
     sessionLineage?: LooseOptional<SessionLineageContext>;
     reason?: LooseOptional<string>;

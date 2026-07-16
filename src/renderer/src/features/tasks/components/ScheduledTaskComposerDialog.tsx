@@ -18,7 +18,6 @@ import {
   CalendarCheckIcon,
   CaretDownIcon,
   FolderOpenIcon,
-  GlobeIcon,
   PuzzlePieceIcon,
 } from '@phosphor-icons/react'
 
@@ -44,6 +43,7 @@ import { ImagePreviewDialog } from '@velaros/ui/primitives/overlays/ImagePreview
 import { Popover, PopoverAnchor, PopoverContent } from '@velaros/ui/primitives/overlays/Popover'
 import { SettingsPanelDialog } from '@velaros/ui/primitives/overlays/SettingsPanelDialog'
 
+import { ChromeBrowserIcon } from '@components/brand'
 import { WorkspaceSpaceIcon } from '@components/business/workspace/WorkspaceSpaceIcon'
 import type { ChatComposerModelSelectorControl } from '@components/chat/composer/ChatComposer'
 import type { ChatInputThinkingDepthControl } from '@components/chat/composer/chatInputTypes'
@@ -662,7 +662,7 @@ export function ScheduledTaskComposerBody({
 
         {space === WorkspaceSpaceKind.Browser && (
           <label className={cx('scheduledTaskToolbarUrlField')} htmlFor={browserUrlInputId}>
-            <GlobeIcon size={16} />
+            <ChromeBrowserIcon size={16} />
             <Input
               id={browserUrlInputId}
               value={browserUrl}

@@ -5,6 +5,7 @@ import type { PageId } from '@/config/pages.config'
 import type { MessageKey } from '@/i18n'
 import type { CloudFeatureAccessSnapshot } from '@/runtime/account/cloudAccountModel'
 
+import type { OnboardingOptionalFeature } from './onboardingProfileStore'
 import type { TourAnchorId } from './tourAnchors'
 
 /**
@@ -27,12 +28,14 @@ export interface TourStepLocation {
   settingsFocus?: SettingsFocusTarget
 }
 
-/** 步骤资格判定的输入：启动引导那一刻的插件目录、当前模型服务商与云端功能开关。 */
+/** 步骤资格判定的输入：启动引导那一刻的账号、插件目录与云端功能开关。 */
 export interface TourEligibilityContext {
   plugins: readonly AppResourcePluginRecord[]
   /** 当前 chat 配置选中的服务商 id；读取失败为 null。 */
   chatProvider: Nullable<string>
   featureAccess: CloudFeatureAccessSnapshot
+  /** 仅 Cloud 账号明确标记 official 时为 true，管理员不自动等同官方成员。 */
+  officialAccount: boolean
 }
 
 export interface TourStepDefinition {
@@ -46,17 +49,39 @@ export interface TourStepDefinition {
   /** 「下一步」按钮的自定义文案（欢迎步「开始引导」、收尾步「完成」）。 */
   ctaKey?: MessageKey
   location?: TourStepLocation
-  /** 步骤专属内容板块：plugin-offer = 引导屏内嵌插件推荐卡（不跳页安装 + 自动配置）。 */
-  content?: 'plugin-offer'
+  /** 步骤专属内容板块：入门设置、插件推荐与运行时决策等。 */
+  content?:
+    | 'theme-choice'
+    | 'onboarding-profile'
+    | 'plugin-offer'
+    | 'project-surface-choice'
+    | 'topic-choice'
+    | 'chat-followup-choice'
+  /** topic-choice 展示的用户决策项；选中后把 prompt 写入真实输入框。 */
+  topicChoices?: ReadonlyArray<{ labelKey: MessageKey; promptKey: MessageKey }>
+  /** chat-followup-choice 选择继续追问时回到的发送步骤。 */
+  followupTargetStepId?: string
   /** 演示预填：进入本步后把该提示词填进聊天输入框，让用户亲手点发送。 */
   demoDraftKey?: MessageKey
+  /** 进入本步时清空输入框，让用户亲手输入内容。 */
+  resetComposer?: boolean
   advance: TourAdvanceRule
   /** 交互步骤是否允许「跳过此步」（例如安装可能因网络失败）。 */
   allowSkipStep?: boolean
   /** 锚点等待超时后的行为：跳过该步（默认）或降级为居中卡片。 */
   missingAnchor?: 'skip' | 'center'
+  /** 个别分支锚点可用更短等待时间快速跳过；默认由 Overlay 使用 8 秒。 */
+  anchorTimeoutMs?: number
+  /** 点击本步“下一步”时收起输入框内已打开的级联菜单。 */
+  closeComposerMenusOnAdvance?: boolean
+  /** 点击本步“下一步”时收起顶部工作区切换菜单。 */
+  closeWorkspaceMenusOnAdvance?: boolean
   placement?: 'top' | 'bottom' | 'left' | 'right' | 'auto'
   spotlightPadding?: number
+  /** 运行时分支；用户做出选择后，同组未选中的后续步骤会从序列移除。 */
+  runtimeBranch?: { group: string; value: string }
+  /** 仅当用户在入门偏好中主动勾选该功能时保留。 */
+  optionalFeature?: OnboardingOptionalFeature
   /** 启动引导时判定本步是否纳入；不填恒纳入。 */
   when?: (context: TourEligibilityContext) => boolean
 }
@@ -71,6 +96,7 @@ export interface TourDefinition {
    * 老用户不会被重新打扰（判定见 tourProgressStore.isTourFinished）。
    */
   version: number
+  onStart?: () => void
   steps: readonly TourStepDefinition[]
   eventSources?: Record<string, TourEventSource>
 }

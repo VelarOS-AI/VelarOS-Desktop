@@ -30,7 +30,6 @@ export default defineComponentLibraryEntry({
       'Panel',
       'ActionCard',
       'ActionCardIconButton',
-      'Alert',
       'Progress',
       'Result',
       'Skeleton',

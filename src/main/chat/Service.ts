@@ -6,7 +6,6 @@ import { resolveThinkingDepth } from '@velaros/core/constants/typedFieldAsserts'
 import type { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import type { SerializedError } from '@velaros/core/error'
 import { AppError } from '@velaros/core/error'
-import { resolveActiveMemoryScope } from '@velaros/core/memory/memoryScope'
 import type {
   ActiveContextArtifact,
   ActiveContextGovernanceApplyResult,
@@ -106,6 +105,7 @@ import {
   formatSuggestionMemoryContext,
   MinimumNewSessionSuggestionMemoryCount,
   normalizeChatSuggestionDrafts,
+  resolveChatSuggestionMemoryScope,
   selectEligibleSuggestionMemories,
 } from './ChatSuggestions'
 import type { ChatContextRetrievalService } from './ContextRetrievalService'
@@ -691,25 +691,27 @@ class ChatService {
       return { suggestions: [], memoryCount: 0 }
 
     const recallQuery = payload.phase === 'next-turn' ? transcript.slice(-2_000) : ''
-    // 与回合自动召回同一套空间作用域：browser=site:<origin>、project=project:<root>、
-    // 其余落 system 共享池。scopeId 恒非空，避免浏览器/系统会话无 workspaceRoot 时
-    // 召回退化成全库扫描，把项目记忆泄漏进别的工作区的建议卡。
-    const memoryScopeId = resolveActiveMemoryScope({
+    // 建议卡比正常回合召回更严格：必须先有可验证的空间实体键，且只允许当前 scope。
+    // browser 起始页 / 无根 project 不降级到 system 共享池，global Claim 也不逃逸进来。
+    const memoryScopeId = resolveChatSuggestionMemoryScope({
       space: payload.space,
-      browserModeActive: !!payload.browserSiteUrl?.trim(),
       browserSiteUrl: payload.browserSiteUrl,
-      activeProjectRoot: payload.workspaceRoot,
+      workspaceRoot: payload.workspaceRoot,
     })
-    const recalledMemories =
-      this.memorySuggestionSource?.recall(recallQuery, {
-        limit: payload.phase === 'new-session' ? 18 : 8,
-        scopeId: memoryScopeId,
-        workspaceRoot: payload.workspaceRoot?.trim() || undefined,
-        excludeSessionId: payload.sessionId,
-        excludeAgentConversationEchoes: true,
-        categories: ['preference', 'goal', 'task', 'project', 'interest', 'procedure', 'fact'],
-      }) ?? []
-    const memories = selectEligibleSuggestionMemories(recalledMemories)
+    const recalledMemories = memoryScopeId
+      ? (this.memorySuggestionSource?.recall(recallQuery, {
+          limit: payload.phase === 'new-session' ? 18 : 8,
+          scopeId: memoryScopeId,
+          workspaceRoot: payload.workspaceRoot?.trim() || undefined,
+          includeGlobal: false,
+          excludeSessionId: payload.sessionId,
+          excludeAgentConversationEchoes: true,
+          categories: ['preference', 'goal', 'task', 'project', 'interest', 'procedure', 'fact'],
+        }) ?? [])
+      : []
+    const memories = memoryScopeId
+      ? selectEligibleSuggestionMemories(recalledMemories, memoryScopeId)
+      : []
 
     // 新会话推荐宁缺毋滥：稳定 Claim 不够时直接返回空，不让模型从零猜用户。
     if (payload.phase === 'new-session' && memories.length < MinimumNewSessionSuggestionMemoryCount)

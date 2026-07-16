@@ -1,23 +1,225 @@
+@reference "../../../index.css";
+
 .root {
-  position: relative;
+  @apply flex h-full w-full items-center justify-center overflow-y-auto bg-background;
+  padding: clamp(28px, 6vh, 72px) clamp(24px, 5vw, 64px);
+}
+
+.launcher {
+  display: grid;
+  width: min(100%, 900px);
+  grid-template-columns: minmax(0, 0.94fr) minmax(340px, 1.06fr);
+  align-items: center;
+  gap: clamp(40px, 6vw, 68px);
+  animation: launcher-enter 300ms ease-out both;
+}
+
+.intro {
+  min-width: 0;
+}
+
+.eyebrow {
+  display: block;
+  margin-bottom: 12px;
+  color: var(--foreground-secondary);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.title {
+  max-width: 390px;
+  color: var(--foreground);
+  font-size: clamp(30px, 3.2vw, 38px);
+  font-weight: 640;
+  letter-spacing: -0.035em;
+  line-height: 1.14;
+  text-wrap: balance;
+}
+
+.description {
+  max-width: 360px;
+  margin-top: 13px;
+  color: var(--foreground-tertiary);
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.workspaceList {
   display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.workspaceButton {
+  display: grid;
   width: 100%;
-  height: 100%;
+  min-height: 58px;
+  grid-template-columns: 24px minmax(0, 1fr) 18px;
+  align-items: center;
+  gap: 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--ui-radius-control-sm);
+  padding: 9px 13px;
+  background: var(--card);
+  color: var(--foreground);
+  text-align: left;
+  transition:
+    border-color var(--ui-transition-fast),
+    background-color var(--ui-transition-fast);
+}
+
+.workspaceButton:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--foreground) 24%, var(--border));
+  background: var(--background-muted);
+}
+
+.workspaceButton:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+.workspaceButton:disabled {
+  cursor: default;
+}
+
+.workspaceButton:disabled:not([data-launching='true']) {
+  opacity: 0.5;
+}
+
+.workspaceButtonSecondary {
+  border-color: var(--border);
+  background: transparent;
+  color: var(--foreground-secondary);
+}
+
+.workspaceIcon {
+  display: inline-flex;
+  width: 22px;
+  height: 22px;
   align-items: center;
   justify-content: center;
+  color: var(--foreground-secondary);
+}
+
+.workspaceCopy {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.workspaceTitle {
+  font-size: 13px;
+  font-weight: 580;
+  line-height: 1.3;
+}
+
+.workspaceHint {
   overflow: hidden;
-  user-select: none;
+  color: var(--foreground-tertiary);
+  font-size: 11px;
+  line-height: 1.35;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.canvas {
-  position: absolute;
-  inset: 0;
-  display: block;
-  pointer-events: none;
+.workspaceArrow {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--foreground-tertiary);
 }
 
-.sail {
-  position: relative;
-  transform: scale(2);
-  transform-origin: center;
+.spinner {
+  animation: workspace-spinner 800ms linear infinite;
+}
+
+.error {
+  grid-column: 2;
+  margin-top: -22px;
+  color: var(--status-red);
+  font-size: 12px;
+}
+
+.projectNameDialog {
+  width: min(calc(100vw - 32px), 440px);
+}
+
+.projectNameForm {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.projectNameHint {
+  color: var(--foreground-tertiary);
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+.projectNameHint[data-error='true'] {
+  color: var(--status-red);
+}
+
+.projectNameFooter {
+  margin-top: 6px;
+}
+
+@keyframes launcher-enter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes workspace-spinner {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (max-width: 840px) {
+  .launcher {
+    width: min(100%, 560px);
+    grid-template-columns: minmax(0, 1fr);
+    gap: 30px;
+  }
+
+  .error {
+    grid-column: 1;
+    margin-top: -18px;
+  }
+}
+
+@media (max-width: 520px) {
+  .root {
+    align-items: flex-start;
+    padding-inline: 18px;
+  }
+
+  .title {
+    font-size: 30px;
+  }
+
+  .workspaceHint {
+    white-space: normal;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .launcher,
+  .workspaceButton,
+  .spinner {
+    animation: none;
+    transition: none;
+  }
 }

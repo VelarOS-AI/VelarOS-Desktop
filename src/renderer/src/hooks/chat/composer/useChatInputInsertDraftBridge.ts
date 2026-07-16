@@ -6,7 +6,7 @@ import { focusComposerTextareaNextFrame } from '@components/chat/composer/chatIn
 import { useEventListener, useMemoizedFn } from '@hooks/generic'
 import {
   appendChatDraftText,
-  claimInsertChatDraftText,
+  claimChatDraftInsertion,
   InsertChatDraftEventName,
 } from '@utils/chat/chatDraftInsertion.utils'
 
@@ -17,11 +17,13 @@ export function useChatInputInsertDraftBridge(
   timers: TimerScope
 ): void {
   const handleInsertChatDraft = useMemoizedFn((event: Event): void => {
-    const text = claimInsertChatDraftText(event)
+    const insertion = claimChatDraftInsertion(event)
 
-    if (!text) return
+    if (!insertion) return
 
-    const nextValue = appendChatDraftText(valueRef.current, text)
+    const nextValue = insertion.replace
+      ? insertion.text
+      : appendChatDraftText(valueRef.current, insertion.text)
     valueRef.current = nextValue
     onValueChangeLatest.current(nextValue)
     focusComposerTextareaNextFrame(textareaRef, timers)

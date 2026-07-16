@@ -70,6 +70,7 @@ import type {
   ChatInputSkillDetailHandler,
   ChatInputSkillOption,
   ChatInputThinkingDepthControl,
+  ChatInputThinkingVisibilityControl,
   ChatVirtualPasteReference,
 } from './chatInputTypes'
 import { formatChatInputFileSize, hasDraggedFiles } from './chatInputUtils'
@@ -169,6 +170,7 @@ export interface ChatInputControl {
   execution?: ChatInputExecutionControl
   runProfile?: ChatInputRunProfileControl
   thinkingDepth?: ChatInputThinkingDepthControl
+  thinkingVisibility?: ChatInputThinkingVisibilityControl
   pureChat?: ChatInputPureChatControl
   features?: ChatInputFeaturesControl
   chrome?: ChatInputChromeControl

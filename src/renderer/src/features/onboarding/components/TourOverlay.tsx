@@ -4,7 +4,7 @@
  * 分层（同一 portal 容器，DOM 顺序即层叠顺序）：
  * 1. scrim —— 压暗+高斯虚化整屏，目标处用 clip-path path 挖圆角孔（孔内画面清晰且
  *    点击直达应用）；同时承担事件拦截，视觉与命中共用一条路径；
- * 2. ring —— 贴孔沿的发光细环，交互步骤呼吸提示；非交互步骤加透明盖片挡住孔内点击；
+ * 2. ring —— 贴孔沿的发光细环；所有高亮目标都可直接操作；
  * 3. caption —— 文字直接浮在暗层上（徽标/标题/正文/动作错落入场），发光引导线指向目标。
  *
  * 组件按 step.id 重挂载（TourHost 传 key），锚点解析/推进防抖等内部状态天然复位。
@@ -18,9 +18,16 @@ import {
   useState,
 } from 'react'
 import { createPortal } from 'react-dom'
+import { XIcon } from '@phosphor-icons/react'
 
 import { useMemoizedFn, useTimerScope } from '@hooks/generic'
+import { requestInsertChatDraft } from '@utils/chat/chatDraftInsertion.utils'
+import {
+  dispatchOnboardingCloseComposerMenus,
+  dispatchOnboardingCloseWorkspaceDockMenus,
+} from '@utils/onboarding/onboardingInteractionEvents'
 import { StyleUtils } from '@utils/style/style.utils'
+import type { MessageKey } from '@/i18n'
 import { useI18n } from '@/i18n'
 
 import {
@@ -34,8 +41,10 @@ import {
 } from '../model/bubbleGeometry'
 import { acquireStageBackdrop } from '../model/stageBackdropLock'
 import { findTourAnchorElement } from '../model/tourAnchors'
+import { selectTourOptionalFeatures } from '../model/tourController'
 import type { TourStepDefinition } from '../model/tourTypes'
 
+import { TourOnboardingProfile, TourThemeChoice } from './TourOnboardingSetup'
 import { TourPluginOffer } from './TourPluginOffer'
 
 import styles from '@/styles/features/onboarding/TourOverlay.module.css'
@@ -51,13 +60,64 @@ const HoleRadiusPx = 10
 /** 入场光圈收拢的外扩量。 */
 const HoleIrisInflatePx = 42
 
+function measureAnchorElement(element: HTMLElement): SpotlightRect {
+  const baseRect = element.getBoundingClientRect()
+  const includeMenuPanels = element.dataset.tourIncludeMenuPanels
+  if (!includeMenuPanels)
+    return {
+      top: baseRect.top,
+      left: baseRect.left,
+      width: baseRect.width,
+      height: baseRect.height,
+    }
+
+  const menuPanels =
+    includeMenuPanels === 'workspace-dock'
+      ? Array.from(document.querySelectorAll<HTMLElement>('[data-tour-workspace-dock-menu]'))
+      : Array.from(
+          element
+            .closest('.velar-cascading-menu-grid')
+            ?.querySelectorAll<HTMLElement>('.velar-cascading-menu-submenu-panel') ?? []
+        )
+  const panelRects = [
+    baseRect,
+    ...menuPanels
+      .map((panel) => panel.getBoundingClientRect())
+      .filter((rect) => rect.width > 0 && rect.height > 0),
+  ]
+  const left = Math.min(...panelRects.map((rect) => rect.left))
+  const top = Math.min(...panelRects.map((rect) => rect.top))
+  const right = Math.max(...panelRects.map((rect) => rect.right))
+  const bottom = Math.max(...panelRects.map((rect) => rect.bottom))
+
+  return { top, left, width: right - left, height: bottom - top }
+}
+
+interface InitialAnchorSnapshot {
+  element: Nullable<HTMLElement>
+  rect: Nullable<SpotlightRect>
+}
+
+/**
+ * 步骤切换时在首次 render 就拿到已存在的锚点，避免等 useEffect 的空白帧。
+ * 懒加载锚点仍会走后面的轮询。
+ */
+function resolveInitialAnchor(anchorId: TourStepDefinition['anchorId']): InitialAnchorSnapshot {
+  if (!anchorId) return { element: null, rect: null }
+  const element = findTourAnchorElement(anchorId)
+  return element ? { element, rect: measureAnchorElement(element) } : { element: null, rect: null }
+}
+
 interface TourOverlayProps {
   step: TourStepDefinition
   stepNumber: number
   totalSteps: number
   onAdvance: () => void
+  onRetreat: () => void
   onSkipTour: () => void
   onEnsureLocation: () => void
+  onProjectSurfaceChoice?: (choice: 'current' | 'workbench') => void
+  onChatFollowupChoice?: (choice: 'continue' | 'next', targetStepId?: string) => void
 }
 
 export function TourOverlay({
@@ -65,23 +125,38 @@ export function TourOverlay({
   stepNumber,
   totalSteps,
   onAdvance,
+  onRetreat,
   onSkipTour,
   onEnsureLocation,
+  onProjectSurfaceChoice,
+  onChatFollowupChoice,
 }: TourOverlayProps): Nullable<ReactElement> {
   // 舞台激活期间中和全应用 backdrop-filter 图层（vibrancy 侧边栏会逃出舞台模糊）。
-  useEffect(() => acquireStageBackdrop(), [])
+  useLayoutEffect(() => acquireStageBackdrop(), [])
   const { t } = useI18n()
   const timers = useTimerScope('TourOverlay')
-  const [anchorElement, setAnchorElement] = useState<Nullable<HTMLElement>>(null)
-  const [anchorRect, setAnchorRect] = useState<Nullable<SpotlightRect>>(null)
+  const [initialAnchor] = useState(() => resolveInitialAnchor(step.anchorId))
+  const [anchorElement, setAnchorElement] = useState<Nullable<HTMLElement>>(initialAnchor.element)
+  const [anchorRect, setAnchorRect] = useState<Nullable<SpotlightRect>>(initialAnchor.rect)
   const [centerFallbackActive, setCenterFallbackActive] = useState(false)
   const [bubbleSize, setBubbleSize] = useState<Nullable<BubbleSize>>(null)
   const [holeSettled, setHoleSettled] = useState(false)
   const bubbleRef = useRef<Nullable<HTMLDivElement>>(null)
   const advancedRef = useRef(false)
+  const skippedRef = useRef(false)
+
+  // 步骤标记必须在浏览器重算悬浮命中前同步切换。否则从「+」进入弹出菜单时，
+  // 旧步骤的 mouseleave 会先关掉菜单，新步骤锚点随即脱挂，造成遮罩退出和闪烁循环。
+  useLayoutEffect(() => {
+    document.documentElement.dataset.tourStep = step.id
+    return () => {
+      if (document.documentElement.dataset.tourStep === step.id)
+        delete document.documentElement.dataset.tourStep
+    }
+  }, [step.id])
 
   const isCentered = !step.anchorId || centerFallbackActive
-  const isInteractive = step.advance.kind !== 'next'
+  const isInteractive = !isCentered
 
   /** 双击/事件重复触发只推进一次；组件按 step 重挂载后自动复位。 */
   const advanceOnce = useMemoizedFn((): void => {
@@ -89,6 +164,30 @@ export function TourOverlay({
     advancedRef.current = true
     onAdvance()
   })
+
+  /** 与推进共用锁，避免快速连点跨过多个步骤。 */
+  const retreatOnce = useMemoizedFn((): void => {
+    if (advancedRef.current) return
+    advancedRef.current = true
+    onRetreat()
+  })
+
+  const skipOnce = useMemoizedFn((): void => {
+    if (skippedRef.current) return
+    skippedRef.current = true
+    onSkipTour()
+  })
+
+  useEffect(() => {
+    const handleEscape = (event: KeyboardEvent): void => {
+      if (event.key !== 'Escape' || event.repeat) return
+      event.preventDefault()
+      event.stopPropagation()
+      skipOnce()
+    }
+    window.addEventListener('keydown', handleEscape, { capture: true })
+    return () => window.removeEventListener('keydown', handleEscape, { capture: true })
+  }, [skipOnce])
 
   // 锚点解析：轮询等待元素出现；超时按 missingAnchor 降级或跳过该步。
   useEffect(() => {
@@ -118,7 +217,7 @@ export function TourOverlay({
 
         if (polls % LocationNudgePollCadence === 0) onEnsureLocation()
 
-        if (polls * AnchorPollIntervalMs >= AnchorPollTimeoutMs) {
+        if (polls * AnchorPollIntervalMs >= (step.anchorTimeoutMs ?? AnchorPollTimeoutMs)) {
           lease.dispose()
           if (step.missingAnchor === 'center') {
             setCenterFallbackActive(true)
@@ -144,25 +243,24 @@ export function TourOverlay({
         return
       }
 
-      const rect = anchorElement.getBoundingClientRect()
-      const next: SpotlightRect = {
-        top: rect.top,
-        left: rect.left,
-        width: rect.width,
-        height: rect.height,
-      }
+      const next = measureAnchorElement(anchorElement)
       setAnchorRect((previous) => (isSameSpotlightRect(previous, next) ? previous : next))
     }
 
     measure()
     const resizeObserver = new ResizeObserver(measure)
     resizeObserver.observe(anchorElement)
+    const menuObserver = anchorElement.dataset.tourIncludeMenuPanels
+      ? new MutationObserver(measure)
+      : null
+    menuObserver?.observe(document.body, { childList: true, subtree: true })
     window.addEventListener('resize', measure)
     document.addEventListener('scroll', measure, { capture: true, passive: true })
     const lease = timers.every(300, measure, { label: 'tour.rectTrack' })
 
     return () => {
       resizeObserver.disconnect()
+      menuObserver?.disconnect()
       window.removeEventListener('resize', measure)
       document.removeEventListener('scroll', measure, { capture: true })
       lease.dispose()
@@ -208,9 +306,6 @@ export function TourOverlay({
         }
       : null
 
-  // 解析期间不渲染任何遮挡（导航/懒加载完成后锚点会出现）。
-  if (!isCentered && !spotlightRect) return null
-
   const displaySpotlightRect =
     spotlightRect && !holeSettled
       ? inflateSpotlightRect(spotlightRect, HoleIrisInflatePx)
@@ -243,14 +338,45 @@ export function TourOverlay({
 
   const ctaLabel = t(step.ctaKey ?? (stepNumber >= totalSteps ? 'tour.finishCta' : 'tour.next'))
 
+  const handleNext = (): void => {
+    if (step.closeComposerMenusOnAdvance) dispatchOnboardingCloseComposerMenus()
+    if (step.closeWorkspaceMenusOnAdvance) dispatchOnboardingCloseWorkspaceDockMenus()
+    advanceOnce()
+  }
+
+  const chooseTopic = (promptKey: MessageKey): void => {
+    const insert = (attempt: number): void => {
+      if (requestInsertChatDraft(t(promptKey), { replace: true }) || attempt >= 12) {
+        advanceOnce()
+        return
+      }
+      timers.after(200, () => insert(attempt + 1), { label: 'tour.topicDraftRetry' })
+    }
+    insert(0)
+  }
+
   return createPortal(
-    <div className={styles.root} data-tour-step={step.id}>
+    <div
+      className={styles.root}
+      data-tour-step={step.id}
+      data-tour-first-step={stepNumber === 1 ? 'true' : undefined}
+    >
       <div
-        className={styles.scrim}
+        className={cx('scrim', 'staticScrim')}
         style={{ clipPath: buildScrimClipPath(displaySpotlightRect, HoleRadiusPx) }}
       />
 
-      <div className={styles.stageGlow} aria-hidden />
+      <div className={cx('stageGlow', 'staticStageGlow')} aria-hidden />
+
+      <button
+        type="button"
+        className={styles.closeButton}
+        title={t('tour.close')}
+        aria-label={t('tour.close')}
+        onClick={skipOnce}
+      >
+        <XIcon size={18} />
+      </button>
 
       {!!displaySpotlightRect && (
         <div
@@ -260,19 +386,6 @@ export function TourOverlay({
             left: displaySpotlightRect.left,
             width: displaySpotlightRect.width,
             height: displaySpotlightRect.height,
-          }}
-        />
-      )}
-
-      {/* 非交互步骤：孔只做视觉露出，透明盖片挡住孔内点击（防误触导航破坏流程）。 */}
-      {!!spotlightRect && !isInteractive && (
-        <div
-          className={styles.holeCover}
-          style={{
-            top: spotlightRect.top,
-            left: spotlightRect.left,
-            width: spotlightRect.width,
-            height: spotlightRect.height,
           }}
         />
       )}
@@ -303,7 +416,78 @@ export function TourOverlay({
 
         <p className={styles.body}>{t(step.bodyKey)}</p>
 
-        {step.content === 'plugin-offer' && <TourPluginOffer onAutoAdvance={advanceOnce} />}
+        {step.content === 'theme-choice' && <TourThemeChoice />}
+
+        {step.content === 'onboarding-profile' && (
+          <TourOnboardingProfile
+            onComplete={(profile) => {
+              selectTourOptionalFeatures(profile.featureInterests)
+              advanceOnce()
+            }}
+          />
+        )}
+
+        {step.content === 'plugin-offer' && <TourPluginOffer />}
+
+        {step.content === 'project-surface-choice' && !!onProjectSurfaceChoice && (
+          <div className={styles.choiceGrid}>
+            <button
+              type="button"
+              className={styles.choiceButton}
+              onClick={() => onProjectSurfaceChoice('current')}
+            >
+              <strong>{t('tour.projectContinueCurrent')}</strong>
+              <span>{t('tour.projectContinueCurrentHint')}</span>
+            </button>
+            <button
+              type="button"
+              className={styles.choiceButton}
+              onClick={() => onProjectSurfaceChoice('workbench')}
+            >
+              <strong>{t('tour.projectOpenWorkbench')}</strong>
+              <span>{t('tour.projectOpenWorkbenchHint')}</span>
+            </button>
+          </div>
+        )}
+
+        {step.content === 'topic-choice' && !!step.topicChoices?.length && (
+          <div className={styles.choiceGrid}>
+            {step.topicChoices.map((choice) => (
+              <button
+                key={choice.promptKey}
+                type="button"
+                className={styles.choiceButton}
+                onClick={() => chooseTopic(choice.promptKey)}
+              >
+                <strong>{t(choice.labelKey)}</strong>
+              </button>
+            ))}
+          </div>
+        )}
+
+        {step.content === 'chat-followup-choice' && (
+          <div className={styles.choiceGrid}>
+            <button
+              type="button"
+              className={styles.choiceButton}
+              onClick={() => {
+                requestInsertChatDraft('', { replace: true })
+                onChatFollowupChoice?.('continue', step.followupTargetStepId)
+              }}
+            >
+              <strong>{t('tour.chatContinueAsking')}</strong>
+              <span>{t('tour.chatContinueAskingHint')}</span>
+            </button>
+            <button
+              type="button"
+              className={styles.choiceButton}
+              onClick={() => onChatFollowupChoice?.('next')}
+            >
+              <strong>{t('tour.chatContinueTour')}</strong>
+              <span>{t('tour.chatContinueTourHint')}</span>
+            </button>
+          </div>
+        )}
 
         {!!hintText && (
           <div className={styles.hint}>
@@ -313,17 +497,22 @@ export function TourOverlay({
         )}
 
         <div className={styles.footer}>
-          <button type="button" className={styles.ghostButton} onClick={onSkipTour}>
+          <button type="button" className={styles.ghostButton} onClick={skipOnce}>
             {t('tour.skip')}
           </button>
           <span className={styles.footerSpacer} />
+          {stepNumber > 1 && (
+            <button type="button" className={styles.ghostButton} onClick={retreatOnce}>
+              {t('tour.previous')}
+            </button>
+          )}
           {!!step.allowSkipStep && (
             <button type="button" className={styles.ghostButton} onClick={advanceOnce}>
               {t('tour.skipStep')}
             </button>
           )}
           {step.advance.kind === 'next' && (
-            <button type="button" className={styles.ctaButton} onClick={advanceOnce}>
+            <button type="button" className={styles.ctaButton} onClick={handleNext}>
               {ctaLabel}
             </button>
           )}

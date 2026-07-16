@@ -23,11 +23,13 @@ const recallContext = defineVelaTool<RecallContextInput>({
   usage: [
     '搜索未知内容时传 query，kind 默认 all，会同时查会话历史和终端日志。',
     '精确取回时只需传 ref（refKind/reason 可省略，系统按 ref 形状自动判别）。',
+    '工具结果里出现 {__truncatedItems,jsonPath,nextOffset} 标记时:传同一 ref + 该 jsonPath + offset=nextOffset 续读剩余条目,返回会告知新的 nextOffset 直到读完。',
   ],
   examples: [
     { query: "BASE_REVISION_MISMATCH", kind: "all" },
     { ref: "ev_123", refKind: "evidence", reason: "need pinned evidence" },
     { ref: "call_abc", refKind: "tool-payload", reason: "need full tool result" },
+    { ref: "call_abc", jsonPath: "$.entries", offset: 400, reason: "continue truncated array" },
     { ref: "message:12", refKind: "context-handle", reason: "need prior requirement" },
   ],
   notes: [
@@ -62,6 +64,7 @@ const recallContext = defineVelaTool<RecallContextInput>({
               sessionId: ctx.sessionId,
               toolCallId: input.ref,
               jsonPath: input.jsonPath,
+              offset: input.offset,
               reason,
               maxChars,
             }),
@@ -73,6 +76,7 @@ const recallContext = defineVelaTool<RecallContextInput>({
               sessionId: ctx.sessionId,
               payloadRef: input.ref,
               jsonPath: input.jsonPath,
+              offset: input.offset,
               reason,
               maxChars,
             }),

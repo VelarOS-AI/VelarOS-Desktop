@@ -70,6 +70,7 @@ export const rendererIpc = {
     getUpdateState: () => invokeIpc(IpcChannel.App_GetUpdateState),
     downloadUpdate: () => invokeIpc(IpcChannel.App_DownloadUpdate),
     restartToUpdate: () => invokeIpc(IpcChannel.App_RestartToUpdate),
+    reloadWindowIgnoringCache: () => invokeIpc(IpcChannel.App_ReloadWindowIgnoringCache),
     onUpdateStateChanged: (listener) => onIpc(IpcChannel.App_UpdateStateChanged, listener),
     openChatWindow: () => invokeIpc(IpcChannel.App_OpenChatWindow),
     openSettingsWindow: (request?) => invokeIpc(IpcChannel.App_OpenSettingsWindow, request),
@@ -77,6 +78,7 @@ export const rendererIpc = {
     openFileHistoryWindow: (request) => invokeIpc(IpcChannel.App_OpenFileHistoryWindow, request),
     openPetWindow: (request?) => invokeIpc(IpcChannel.App_OpenPetWindow, request),
     petDismiss: () => invokeIpc(IpcChannel.Pet_Dismiss),
+    petOpenContextMenu: (request) => invokeIpc(IpcChannel.Pet_OpenContextMenu, request),
     getPetState: () => invokeIpc(IpcChannel.Pet_GetState),
     petSetExpanded: (expanded) => invokeIpc(IpcChannel.Pet_SetExpanded, expanded),
     petMove: (position) => sendIpc(IpcChannel.Pet_Move, position),
@@ -477,6 +479,8 @@ export const rendererIpc = {
   workspace: {
     getSystemOverview: (sessionId) => invokeIpc(IpcChannel.System_GetOverview, { sessionId }),
     pickDirectory: () => invokeIpc(IpcChannel.System_PickDirectory),
+    createProjectDirectory: (name) =>
+      invokeIpc(IpcChannel.System_CreateProjectDirectory, { name }),
     addWorkspaceRoot: (sessionId, path, options?: SystemWorkspaceRootAddOptions) =>
       invokeIpc(IpcChannel.System_AddWorkspaceRoot, {
         sessionId,

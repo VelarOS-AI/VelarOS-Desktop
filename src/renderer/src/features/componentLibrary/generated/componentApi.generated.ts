@@ -113,51 +113,6 @@ export const generatedComponentApiRows: Record<string, ComponentLibraryApiRow[]>
       "defaultValue": "'round'"
     }
   ],
-  Alert: [
-    {
-      "name": "Alert.title",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "React.ReactNode"
-    },
-    {
-      "name": "Alert.description",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "React.ReactNode"
-    },
-    {
-      "name": "Alert.icon",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "React.ReactNode"
-    },
-    {
-      "name": "Alert.showIcon",
-      "description": "为假时不显示前置图标，除非显式传入图标。",
-      "type": "boolean",
-      "defaultValue": "true"
-    },
-    {
-      "name": "Alert.closable",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "boolean",
-      "defaultValue": "false"
-    },
-    {
-      "name": "Alert.onClose",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "(() => void)"
-    },
-    {
-      "name": "Alert.closeLabel",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "string"
-    },
-    {
-      "name": "Alert.variant",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "\"info\" | \"success\" | \"warning\" | \"error\" | null",
-      "defaultValue": "'info'"
-    }
-  ],
   AnchorControl: [
     {
       "name": "AnchorControl.onClick",
@@ -892,6 +847,14 @@ export const generatedComponentApiRows: Record<string, ComponentLibraryApiRow[]>
       "description": "Auto-generated from TypeScript props.",
       "type": "\"sm\" | \"default\" | null",
       "defaultValue": "'default'"
+    }
+  ],
+  ChromeBrowserIcon: [
+    {
+      "name": "ChromeBrowserIcon.size",
+      "description": "Auto-generated from TypeScript props.",
+      "type": "string | number",
+      "defaultValue": "16"
     }
   ],
   Col: [

@@ -11,8 +11,7 @@ import type {
 import {
   compactToolInputForModel,
   compactToolResultForDisplay,
-  extractSerializationHintsFromToolInput,
-  serializeToolResultForModel,
+  serializeToolResultForRecall,
 } from '@velaros/core/utils/toolResultSerialization'
 
 import type {
@@ -233,13 +232,11 @@ export function sanitizeSessionModelPayloads(session: SessionStorageShape): Sess
 
 function buildStoredToolResult(
   result: any,
-  serializedResult?: string,
-  toolInput?: any
+  serializedResult?: string
 ): ChatSessionWorkspaceToolResultPayload {
   return {
-    serializedResult:
-      serializedResult ??
-      serializeToolResultForModel(result, extractSerializationHintsFromToolInput(toolInput) || undefined),
+    // 全保真持久化:serializedResult 是 recall_context 唯一数据源,预算收敛在读取/回放侧。
+    serializedResult: serializedResult ?? serializeToolResultForRecall(result),
     displayResult: compactToolResultForDisplay(result),
   }
 }
@@ -253,11 +250,7 @@ function collectToolResults(
     message.blocks.forEach((block) => {
       if (block.type !== 'tool-call' || !isPresent(block.result)) return
 
-      toolResults[block.toolCallId] = buildStoredToolResult(
-        block.result,
-        block.serializedResult,
-        block.args
-      )
+      toolResults[block.toolCallId] = buildStoredToolResult(block.result, block.serializedResult)
     })
   })
 

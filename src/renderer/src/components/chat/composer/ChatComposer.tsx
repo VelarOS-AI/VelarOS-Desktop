@@ -38,24 +38,27 @@ interface ChatComposerProps {
   density?: 'default' | 'compact'
 }
 
-export function ChatComposer({
-  control,
-  density = 'default',
-}: ChatComposerProps): ReactElement {
+export function ChatComposer({ control, density = 'default' }: ChatComposerProps): ReactElement {
   const { t } = useStableGlobalMessageTranslate()
   const { input, modelSelector, leftSlot, rightSlot, bottomSlot } = control
 
-  const combinedModelRunSelectorAction =
-    !!(modelSelector || input.runProfile || input.thinkingDepth || input.pureChat) && (
-      <ComposerModelRunSelector
-        t={t}
-        modelSelector={modelSelector}
-        runProfile={input.runProfile}
-        thinkingDepth={input.thinkingDepth}
-        pureChat={input.pureChat}
-        density={density}
-      />
-    )
+  const combinedModelRunSelectorAction = !!(
+    modelSelector ||
+    input.runProfile ||
+    input.thinkingDepth ||
+    input.thinkingVisibility ||
+    input.pureChat
+  ) && (
+    <ComposerModelRunSelector
+      t={t}
+      modelSelector={modelSelector}
+      runProfile={input.runProfile}
+      thinkingDepth={input.thinkingDepth}
+      thinkingVisibility={input.thinkingVisibility}
+      pureChat={input.pureChat}
+      density={density}
+    />
+  )
 
   const chatInputControl: ChatInputControl = {
     ...input,
@@ -77,11 +80,5 @@ export function ChatComposer({
     },
   }
 
-  return (
-    <ChatInput
-      key={control.scopeKey}
-      density={density}
-      control={chatInputControl}
-    />
-  )
+  return <ChatInput key={control.scopeKey} density={density} control={chatInputControl} />
 }

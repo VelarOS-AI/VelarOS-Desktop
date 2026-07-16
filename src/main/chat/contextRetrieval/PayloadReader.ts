@@ -200,6 +200,63 @@ function selectJsonPath(serialized: string, path: string): JsonPathSelection {
   return { found: true, value: current }
 }
 
+interface PaginatedJsonPathSelection {
+  offset: number
+  returnedItems: number
+  totalItems: number
+  nextOffset: Nullable<number>
+  serialized: string
+}
+
+/**
+ * jsonPath 命中数组时按 maxChars 预算从 offset 开始装填条目，供模型分页续读
+ * （配合工具结果里 `__truncatedItems` 标记的 `nextOffset`）。非数组返回 null 走原路径。
+ * 单条目超预算时退化为该条目的字符截断,保证永远有推进,分页不会卡死。
+ */
+function paginateJsonPathSelection(
+  value: unknown,
+  offsetInput: LooseOptional<number>,
+  maxChars: number
+): Nullable<PaginatedJsonPathSelection> {
+  if (!isArray(value)) return null
+
+  const totalItems = value.length
+  const offset = Math.min(Math.max(0, Math.round(offsetInput ?? 0)), totalItems)
+  const budget = Math.max(1_000, maxChars)
+  const parts: string[] = []
+  let used = 2 // '[' + ']'
+  let index = offset
+
+  while (index < totalItems) {
+    let serializedItem: string
+    try {
+      serializedItem = JSON.stringify(value[index], undefined, 1) ?? 'null'
+    } catch {
+      serializedItem = '"[unserializable item]"'
+    }
+
+    if (parts.length > 0 && used + serializedItem.length + 2 > budget) break
+
+    if (parts.length === 0 && serializedItem.length + 2 > budget) {
+      parts.push(`${serializedItem.slice(0, budget - 6)}...`)
+      index += 1
+      break
+    }
+
+    parts.push(serializedItem)
+    used += serializedItem.length + 2
+    index += 1
+  }
+
+  return {
+    offset,
+    returnedItems: index - offset,
+    totalItems,
+    nextOffset: index < totalItems ? index : null,
+    serialized: `[\n${parts.join(',\n')}\n]`,
+  }
+}
+
 /**
  * 按 **`handle`** 从隐藏系统工作区解析并展开 `payload` 正文。
  *
@@ -269,6 +326,8 @@ class ContextRetrievalPayloadReader {
     retrievalScopeId: string
     maxChars: number
     jsonPath?: LooseOptional<string>
+    /** jsonPath 命中数组时的起始条目（0 起）,配合 __truncatedItems.nextOffset 续读。 */
+    offset?: LooseOptional<number>
     repeated: boolean
     retrievalCount: number
   }): Promise<ChatContextRetrievedPayload> {
@@ -306,13 +365,22 @@ class ContextRetrievalPayloadReader {
     const jsonSelection = jsonPath ? selectJsonPath(payload.serializedResult, jsonPath) : null
 
     if (jsonPath && jsonSelection?.found) {
+      const paged = paginateJsonPathSelection(jsonSelection.value, input.offset, input.maxChars)
+
       const content = [
         toolCallId ? `toolCallId: ${toolCallId}` : null,
         payload.toolName ? `toolName: ${payload.toolName}` : null,
         payloadRef ? `payloadRef: ${payloadRef}` : null,
         `jsonPath: ${jsonPath}`,
+        paged
+          ? `items: ${paged.returnedItems}/${paged.totalItems} (offset ${paged.offset}${
+              isPresent(paged.nextOffset) ? `, 续读传 offset=${paged.nextOffset}` : ', 已到末尾'
+            })`
+          : null,
         'serializedResultAtPath:',
-        chatSearchText.stringifyPayload(jsonSelection.value, input.maxChars),
+        paged
+          ? paged.serialized
+          : chatSearchText.stringifyPayload(jsonSelection.value, input.maxChars),
       ]
         .filter((item): item is string => Boolean(item))
         .join('\n')
@@ -336,6 +404,14 @@ class ContextRetrievalPayloadReader {
           retrievalScopeId: input.retrievalScopeId,
           jsonPath,
           jsonPathFound: true,
+          ...(paged
+            ? {
+                offset: paged.offset,
+                returnedItems: paged.returnedItems,
+                totalItems: paged.totalItems,
+                nextOffset: paged.nextOffset,
+              }
+            : {}),
         },
       }
     }

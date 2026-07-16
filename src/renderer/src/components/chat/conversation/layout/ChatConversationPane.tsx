@@ -49,6 +49,7 @@ import {
   type UserActionResolution,
 } from '@components/chat/conversation/tools/UserActionCard'
 import { groupWorkerThreadsByTranscriptAnchor } from '@components/chat/conversation/worker-threads/workerThreadTimeline.pure'
+import { useChatThinkingVisibility } from '@hooks/chat/conversation/ChatThinkingVisibilityContext'
 import { useAwaitingConfirmationUserActionCards } from '@hooks/chat/conversation/useAwaitingConfirmationUserActionCards'
 import { useChatConversationScroll } from '@hooks/chat/conversation/useChatConversationScroll'
 import { useChatConversationTranscriptModel } from '@hooks/chat/conversation/useChatConversationTranscriptModel'
@@ -238,6 +239,7 @@ export function ChatConversationPane({
   onDismissStickyDockItem,
   onResolvePreflightUserActionCard,
 }: ChatConversationPaneProps): ReactElement {
+  const showThinkingProcess = useChatThinkingVisibility()
   const { t } = useI18n()
   const objectAssemblySource524 = conversation
   const {
@@ -277,6 +279,7 @@ export function ChatConversationPane({
     isRunActive,
     liveStatusResetKey
   )
+  const visibleLiveTraceSummary = showThinkingProcess ? displayedLiveTraceSummary : null
 
   const isAwaitingInput = interactionState === 'awaiting-input'
   const isAwaitingConfirmation = interactionState === 'awaiting-confirmation'
@@ -391,15 +394,15 @@ export function ChatConversationPane({
   const inlineNotice = shouldHideInlineNoticeForAwaitingInteraction
     ? null
     : getChatInlineNoticeMeta(runtime, t, {
-        liveTraceSummary: displayedLiveTraceSummary,
+        liveTraceSummary: toOptional(visibleLiveTraceSummary),
       })
   const inlineNoticeRuntimeSource = useMemo(() => {
     if (inlineNotice?.tone !== 'running' || runtime.status !== 'running') return null
 
-    return isPresent(displayedLiveTraceSummary)
-      ? { runtime, liveTraceSummary: displayedLiveTraceSummary }
+    return isPresent(visibleLiveTraceSummary)
+      ? { runtime, liveTraceSummary: visibleLiveTraceSummary }
       : { runtime }
-  }, [displayedLiveTraceSummary, inlineNotice?.tone, runtime])
+  }, [inlineNotice?.tone, runtime, visibleLiveTraceSummary])
   const {
     messageRunMarkerMap,
     runtimeCostContextMap,
@@ -677,6 +680,7 @@ export function ChatConversationPane({
         <ScrollArea
           ref={scrollRef}
           className={styles.messageList}
+          data-tour-id="chat-output"
           aria-label={t('chat.messagesRegionAriaLabel')}
         >
           <Stack
@@ -684,7 +688,7 @@ export function ChatConversationPane({
             gap="lg"
           >
             {/* 向上翻页哨兵：窗口已在已加载顶端时，满屏前即触发从磁盘加载更旧消息 */}
-            {(hasOlderMessages && isWindowAtLoadedTop) && (
+            {hasOlderMessages && isWindowAtLoadedTop && (
               <div ref={loadMoreSentinelRef} className={styles.loadMoreSentinel}>
                 {isLoadingOlderMessages ? '...' : null}
               </div>
@@ -780,14 +784,16 @@ export function ChatConversationPane({
                 onReject={(rejectionMessage) => onResolveConfirmation(false, rejectionMessage)}
               />
             )}
-            {isStreaming && !hasStreamingThinkingBlock && !inlineNotice && (
-              <div className={styles.thinkingRow}>
-                <div className={styles.thinkingText}>
-                  <span className={styles.thinkingDot} />
-                  <Paragraph spacing="none">{displayedLiveTraceSummary ?? runningLabel}</Paragraph>
+            {isStreaming &&
+              (!showThinkingProcess || !hasStreamingThinkingBlock) &&
+              !inlineNotice && (
+                <div className={styles.thinkingRow}>
+                  <div className={styles.thinkingText}>
+                    <span className={styles.thinkingDot} />
+                    <Paragraph spacing="none">{visibleLiveTraceSummary ?? runningLabel}</Paragraph>
+                  </div>
                 </div>
-              </div>
-            )}
+              )}
           </Stack>
         </ScrollArea>
 

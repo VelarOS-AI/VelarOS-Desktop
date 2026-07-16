@@ -11,6 +11,8 @@ import type { ChatInputSelectionRange } from '@components/chat/composer/chatInpu
 import { clampChatComposerInput } from '@utils/chat/chatComposerLimits'
 import type { ChatVirtualPasteReference } from '@utils/chat/chatVirtualPasteReferences'
 
+import { normalizeChatComposerThinkingPreference } from './chatComposerThinkingPreference.pure'
+
 interface ComposerDraftState {
   files: File[]
   browserElementSelections: BrowserElementSelection[]
@@ -19,6 +21,8 @@ interface ComposerDraftState {
   input: string
   runProfile: RunProfileSelectionId
   thinkingDepth: ReasoningLevel
+  /** 纯渲染偏好：不进入发送 payload，也不改变 thinkingDepth。 */
+  showThinkingProcess: boolean
   promptFeatures: ChatPromptFeatureId[]
   goalMode: boolean
   selection: Nullable<ChatInputSelectionRange>
@@ -60,6 +64,7 @@ export interface UseChatComposerDraftStateReturn {
   setInput: (input: string) => void
   setRunProfile: (profile: RunProfileSelectionId) => void
   setThinkingDepth: (depth: ReasoningLevel) => void
+  setShowThinkingProcess: (visible: boolean) => void
   setPromptFeatures: (promptFeatures: ChatPromptFeatureId[]) => void
   setGoalMode: (enabled: boolean) => void
   setSelection: (selection: ChatInputSelectionRange) => void
@@ -111,6 +116,7 @@ function createEmptyComposerDraftState(
     dismissedTurnContextDeltaIds: [],
     runProfile: 'balanced',
     thinkingDepth: 'medium',
+    showThinkingProcess: true,
     promptFeatures: [],
     goalMode: isTrue(input.goalMode),
     selection: null,
@@ -133,10 +139,12 @@ function normalizeComposerDraftSelection(
 
 function normalizeComposerDraftState(draft: ComposerDraftState): ComposerDraftState {
   const input = clampChatComposerInput(draft.input).value
+  const thinkingPreference = normalizeChatComposerThinkingPreference(draft)
 
   return {
     ...draft,
     input,
+    ...thinkingPreference,
     browserElementSelections: normalizeBrowserElementSelections(draft.browserElementSelections),
     dismissedTurnContextDeltaIds: draft.dismissedTurnContextDeltaIds ?? [],
     virtualPasteReferences: draft.virtualPasteReferences ?? [],
@@ -240,10 +248,7 @@ export function useChatComposerDraftState({
   const dismissTurnContextDelta = useCallback(
     (id: string): void => {
       setDraft((previous) => ({
-        dismissedTurnContextDeltaIds: uniqueValues([
-          ...previous.dismissedTurnContextDeltaIds,
-          id,
-        ]),
+        dismissedTurnContextDeltaIds: uniqueValues([...previous.dismissedTurnContextDeltaIds, id]),
       }))
     },
     [setDraft]
@@ -341,6 +346,12 @@ export function useChatComposerDraftState({
     },
     [setDraft]
   )
+  const setShowThinkingProcess = useCallback(
+    (showThinkingProcess: boolean): void => {
+      setDraft({ showThinkingProcess })
+    },
+    [setDraft]
+  )
   const setPromptFeatures = useCallback(
     (promptFeatures: ChatPromptFeatureId[]): void => {
       setDraft({ promptFeatures })
@@ -401,6 +412,7 @@ export function useChatComposerDraftState({
     setInput,
     setRunProfile,
     setThinkingDepth,
+    setShowThinkingProcess,
     setPromptFeatures,
     setGoalMode,
     setSelection,

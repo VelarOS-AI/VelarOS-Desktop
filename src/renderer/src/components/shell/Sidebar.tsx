@@ -254,7 +254,11 @@ export function Sidebar({ control }: SidebarProps): ReactElement {
       return folderId
     },
     onAddWorkspaceToFolder: (folderId: string, space: WorkspaceSpaceKind): void => {
-      void chatSessionList.addWorkspaceToFolder(folderId, space).then((added) => {
+      const projectOptions = optionalWhenLazy(space === WorkspaceSpaceKind.Project, () => ({
+        deferProjectBinding: true,
+        forceNew: true,
+      }))
+      void chatSessionList.addWorkspaceToFolder(folderId, space, projectOptions).then((added) => {
         if (!added) return
         routeToSessionKind(activeSessionKind ?? 'chat')
         // 浏览器工作区:成员已建好,翻开浏览器起始页进入浏览器视图。

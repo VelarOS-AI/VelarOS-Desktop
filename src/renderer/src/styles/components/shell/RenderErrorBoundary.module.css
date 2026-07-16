@@ -4,3 +4,43 @@
   min-height: 100vh;
   justify-content: center;
 }
+
+.chatMessageRenderFailure {
+  min-width: 0;
+}
+
+.chatMessageRenderFailureTitle {
+  font-size: var(--ui-font-body-sm);
+  line-height: var(--ui-line-compact);
+  font-weight: 600;
+  color: var(--foreground);
+}
+
+.chatMessageRenderFailureDescription {
+  margin-top: 2px;
+  font-size: var(--ui-font-caption);
+  line-height: var(--ui-line-default);
+  color: var(--foreground-secondary);
+}
+
+.chatMessageRenderFailureActions {
+  display: flex;
+  align-items: center;
+  gap: var(--ui-space-2);
+  margin-top: var(--ui-space-1);
+}
+
+/* 降级正文：富渲染失败时原样保全消息文本,保证回答不因视图层故障而"被截断"。 */
+.chatMessageRenderFailureBody {
+  margin-top: var(--ui-space-2);
+  padding: var(--ui-space-2);
+  border-radius: var(--ui-radius-control-sm);
+  background: var(--background-secondary);
+  font-size: var(--ui-font-body-sm);
+  line-height: var(--ui-line-default);
+  color: var(--foreground);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 480px;
+  overflow-y: auto;
+}

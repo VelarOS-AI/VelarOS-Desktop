@@ -1,4 +1,4 @@
-import { type ReactElement, useState } from 'react'
+import { type ReactElement, useEffect, useState } from 'react'
 import { CaretDownIcon, CheckIcon, PlusIcon } from '@phosphor-icons/react'
 
 import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
@@ -17,6 +17,7 @@ import {
 import { getWorkspaceSpaceDescriptor } from '@components/business/workspace/workspaceSpaceDescriptors'
 import { WorkspaceSpaceIcon } from '@components/business/workspace/WorkspaceSpaceIcon'
 import { useWorkspaceSessionControlViewModel } from '@hooks/workspace/useWorkspaceSessionControlViewModel'
+import { OnboardingCloseWorkspaceDockMenusEventName } from '@utils/onboarding/onboardingInteractionEvents'
 import { StyleUtils } from '@utils/style/style.utils'
 
 import {
@@ -86,6 +87,18 @@ export function ChatSpaceSwitcher({
   const [systemMenuOpen, setSystemMenuOpen] = useState(false)
   const [projectMenuOpen, setProjectMenuOpen] = useState(false)
   const [browserMenuOpen, setBrowserMenuOpen] = useState(false)
+
+  useEffect(() => {
+    const closeWorkspaceMenus = (): void => {
+      setMenuOpen(false)
+      setSystemMenuOpen(false)
+      setProjectMenuOpen(false)
+      setBrowserMenuOpen(false)
+    }
+    window.addEventListener(OnboardingCloseWorkspaceDockMenusEventName, closeWorkspaceMenus)
+    return () =>
+      window.removeEventListener(OnboardingCloseWorkspaceDockMenusEventName, closeWorkspaceMenus)
+  }, [])
   const {
     t,
     flyoutWorkspace,
@@ -240,7 +253,10 @@ export function ChatSpaceSwitcher({
     menu: BusinessCascadingMenuRenderProps,
     actions: readonly ChatSpaceSwitcherMenuAction[]
   ): ReactElement => (
-    <div {...menu.getPrimaryPanelProps({ role: 'menu', className: styles.menuList })}>
+    <div
+      {...menu.getPrimaryPanelProps({ role: 'menu', className: styles.menuList })}
+      data-tour-workspace-dock-menu
+    >
       {actions.map((action) => {
         const disabled =
           action.disabled || (action.kind === 'browser-start' && !onOpenBrowserStartPage)
@@ -360,7 +376,11 @@ export function ChatSpaceSwitcher({
           {variant === 'dock' ? (
             <>
               {!!systemItem && (
-                <div className={cx('workspaceCell', 'workspaceCellSystem')} data-menu-kind="system">
+                <div
+                  className={cx('workspaceCell', 'workspaceCellSystem')}
+                  data-menu-kind="system"
+                  data-tour-id="workspace-dock-system"
+                >
                   {!readOnly
                     ? renderSegmentMenu({
                         actions: systemMenuActions,
@@ -374,7 +394,11 @@ export function ChatSpaceSwitcher({
                 </div>
               )}
               {!!projectItem && (
-                <div className={styles.workspaceCell} data-menu-kind="project">
+                <div
+                  className={styles.workspaceCell}
+                  data-menu-kind="project"
+                  data-tour-id="workspace-dock-project"
+                >
                   {!readOnly
                     ? renderSegmentMenu({
                         actions: projectMenuActions,
@@ -388,7 +412,11 @@ export function ChatSpaceSwitcher({
                 </div>
               )}
               {!!browserItem && (
-                <div className={styles.workspaceCell} data-menu-kind="browser">
+                <div
+                  className={styles.workspaceCell}
+                  data-menu-kind="browser"
+                  data-tour-id="workspace-dock-browser"
+                >
                   {!readOnly
                     ? renderSegmentMenu({
                         actions: browserMenuActions,

@@ -57,6 +57,7 @@ import type { StartNewChatOptions } from './useChat/chatContext'
 
 type ChatSessionGoalMode = ChatSession['goalMode']
 type ChatSessionPureChatMode = ChatSession['pureChatMode']
+const log = Log.tag('chat-session-actions')
 
 function areChatFolderSurfaceScopesEqual(
   left: LooseOptional<ChatFolderSurfaceScope>,
@@ -100,7 +101,8 @@ function activateFolderInChatState(state: ChatState, folderId: string): ChatStat
   const folder = state.folders.find((entry) => entry.id === folderId)
   if (!folder || isPresent(folder.archivedAt)) return state
 
-  if (!folder.surfaceScope) return state.activeFolderId === folderId ? state : { ...state, activeFolderId: folderId }
+  if (!folder.surfaceScope)
+    return state.activeFolderId === folderId ? state : { ...state, activeFolderId: folderId }
 
   const surfaceKey = getChatFolderSurfaceActiveKey(folder.surfaceScope)
   if (state.surfaceActiveFolderIds?.[surfaceKey] === folderId) return state
@@ -140,7 +142,11 @@ export interface UseChatSessionActionsReturn {
   addWorkspaceToFolder: (
     folderId: string,
     space: WorkspaceSpaceKind,
-    options?: { projectRef?: LooseOptional<string>; forceNew?: boolean }
+    options?: {
+      projectRef?: LooseOptional<string>
+      forceNew?: boolean
+      deferProjectBinding?: boolean
+    }
   ) => Promise<boolean>
   bindActiveSessionProject: (projectRef: string) => boolean
   reorderSidebarFolders: (orderedFolderIds: readonly string[]) => void
@@ -180,15 +186,18 @@ export function useChatSessionActions({
 }: UseChatSessionActionsOptions): UseChatSessionActionsReturn {
   const [deletingSessionId, setDeletingSessionId] = useState<Nullable<string>>(null)
 
-  const persistProjectBindingWorkspace = useCallback((sessionId: string, projectRef: string): void => {
-    const previous = loadPersistedSessionWorkspace(sessionId)
-    persistSessionWorkspace(sessionId, {
-      ...previous,
-      roots: [projectRef, ...previous.roots.filter((root) => root !== projectRef)],
-      activeRoot: projectRef,
-      browserSiteUrl: null,
-    })
-  }, [])
+  const persistProjectBindingWorkspace = useCallback(
+    (sessionId: string, projectRef: string): void => {
+      const previous = loadPersistedSessionWorkspace(sessionId)
+      persistSessionWorkspace(sessionId, {
+        ...previous,
+        roots: [projectRef, ...previous.roots.filter((root) => root !== projectRef)],
+        activeRoot: projectRef,
+        browserSiteUrl: null,
+      })
+    },
+    []
+  )
 
   // 工作区基础名（本地化）：系统/浏览器用分类名，项目用 repo 名；去重编号由 state 原语负责。
   const resolveWorkspaceBaseTitle = useCallback(
@@ -236,13 +245,16 @@ export function useChatSessionActions({
         })
         folderId = folder.id
         changed = true
-        return activateFolderInChatState({
-          ...prev,
-          folders: [folder, ...prev.folders],
-          sessions: sortSessions([session, ...prev.sessions]),
-          activeFolderId: prev.activeFolderId,
-          surfaceActiveFolderIds: prev.surfaceActiveFolderIds,
-        }, folder.id)
+        return activateFolderInChatState(
+          {
+            ...prev,
+            folders: [folder, ...prev.folders],
+            sessions: sortSessions([session, ...prev.sessions]),
+            activeFolderId: prev.activeFolderId,
+            surfaceActiveFolderIds: prev.surfaceActiveFolderIds,
+          },
+          folder.id
+        )
       })
       if (changed) bumpConversationVersion()
       return folderId
@@ -285,7 +297,8 @@ export function useChatSessionActions({
         if (
           currentState.activeFolderId === selection.folderId &&
           activeSession?.id === selection.memberSessionId
-        ) return
+        )
+          return
 
         // 切换 folder 类型时：后台 execution 继续运行（不 abort），切回时选中该
         // folder 的目标 kind 成员，并 flush 其积压事件，不能沿用 memory 活跃成员。
@@ -317,7 +330,7 @@ export function useChatSessionActions({
       bumpConversationVersion()
       flushSessionCache(selectedMemberSessionId)
     },
-    [bumpConversationVersion, flushSessionCache]
+    [bumpConversationVersion, flushSessionCache, resolveWorkspaceBaseTitle]
   )
 
   // sessionId 现在是 folder id；memberSessionId 是成员会话 id（成员即工作区）。
@@ -386,19 +399,13 @@ export function useChatSessionActions({
     [bumpConversationVersion, persistProjectBindingWorkspace]
   )
 
-  const reorderSidebarFolderGroups = useCallback(
-    (orderedFolderIds: readonly string[]): void => {
-      setChatState((prev) => reorderSidebarFolders(prev, orderedFolderIds))
-    },
-    []
-  )
+  const reorderSidebarFolderGroups = useCallback((orderedFolderIds: readonly string[]): void => {
+    setChatState((prev) => reorderSidebarFolders(prev, orderedFolderIds))
+  }, [])
 
-  const setSidebarFolderPinnedState = useCallback(
-    (folderId: string, pinned: boolean): void => {
-      setChatState((prev) => setSidebarFolderPinned(prev, folderId, pinned))
-    },
-    []
-  )
+  const setSidebarFolderPinnedState = useCallback((folderId: string, pinned: boolean): void => {
+    setChatState((prev) => setSidebarFolderPinned(prev, folderId, pinned))
+  }, [])
 
   const moveSidebarFolderMemberState = useCallback(
     (request: SidebarFolderMemberMoveRequest): void => {
@@ -522,8 +529,7 @@ export function useChatSessionActions({
     const folder = toNullable(getActiveFolder(getChatState()))
     if (!folder || !canSelectSessionWorkspaceContext(folder.id)) return false
     const existing = getChatState().sessions.find(
-      (session) =>
-        session.folderId === folder.id && session.space === WorkspaceSpaceKind.System
+      (session) => session.folderId === folder.id && session.space === WorkspaceSpaceKind.System
     )
     setChatState((prev) =>
       selectOrCreateFolderMemberSession(prev, folder.id, {
@@ -544,19 +550,24 @@ export function useChatSessionActions({
     async (
       folderId: string,
       space: WorkspaceSpaceKind,
-      options?: { projectRef?: LooseOptional<string>; forceNew?: boolean }
+      options?: {
+        projectRef?: LooseOptional<string>
+        forceNew?: boolean
+        deferProjectBinding?: boolean
+      }
     ): Promise<boolean> => {
       const folder = getChatState().folders.find((entry) => entry.id === folderId)
       if (!folder || !canSelectSessionWorkspaceContext(folderId)) return false
 
       let projectRef: Nullable<string> = toNullable(options?.projectRef?.trim())
-      if (space === WorkspaceSpaceKind.Project && !projectRef) {
+      if (space === WorkspaceSpaceKind.Project && !projectRef && !options?.deferProjectBinding) {
         projectRef = toNullable(
           toNullable(Result.unwrap(await rendererIpc.workspace.pickDirectory()))?.trim()
         )
         if (!projectRef) return false
       }
 
+      const stateBeforeSelection = getChatState()
       let memberId = ''
       setChatState((prev) => {
         const activated = activateFolderInChatState(prev, folderId)
@@ -577,13 +588,47 @@ export function useChatSessionActions({
       if (!memberId) return false
       flushSessionCache(memberId)
 
-      if (space === WorkspaceSpaceKind.Project && projectRef) {
-        try {
-          Result.unwrap(await rendererIpc.workspace.addWorkspaceRoot(memberId, projectRef))
-        } catch {
-          // 挂载失败不阻断工作区切换：保持已创建的成员，用户可重试。
+      if (space === WorkspaceSpaceKind.Project) {
+        if (projectRef) {
+          try {
+            Result.unwrap(await rendererIpc.workspace.addWorkspaceRoot(memberId, projectRef))
+          } catch (error) {
+            const previousMember = stateBeforeSelection.sessions.find(
+              (session) => session.id === memberId
+            )
+            // 首次绑定失败必须回到“未绑定”状态，启动页才能继续让用户重试；
+            // 已经稳定绑定过的历史成员不因一次 hydrate 失败被拆掉身份。
+            if (!previousMember?.rootPath?.trim()) {
+              setChatState((prev) => ({
+                ...prev,
+                sessions: prev.sessions.map((session) =>
+                  session.id === memberId
+                    ? {
+                        ...session,
+                        rootPath: null,
+                        title:
+                          previousMember?.title ??
+                          resolveWorkspaceBaseTitle(WorkspaceSpaceKind.Project),
+                        updatedAt: Date.now(),
+                      }
+                    : session
+                ),
+              }))
+              bumpConversationVersion()
+            }
+            log.warn('挂载项目工作区目录失败', {
+              error,
+              memberId,
+              projectRef,
+            })
+            return false
+          }
+          void syncWorkspaceRootForSelectedWorkspaceContext(
+            memberId,
+            projectRef,
+            rendererIpc.workspace
+          )
         }
-        void syncWorkspaceRootForSelectedWorkspaceContext(memberId, projectRef, rendererIpc.workspace)
       } else if (space === WorkspaceSpaceKind.Browser) {
         void syncBrowserWorkspaceForSelectedWorkspaceContext(memberId, null, rendererIpc.workspace)
       } else {
@@ -595,12 +640,10 @@ export function useChatSessionActions({
   )
 
   const setSessionGoalMode = useCallback(
-    (
-      goalMode: ChatSessionGoalMode,
-      options?: { sessionId?: LooseOptional<string> }
-    ): void => {
+    (goalMode: ChatSessionGoalMode, options?: { sessionId?: LooseOptional<string> }): void => {
       setChatState((prev) => {
-        const activeId = toNullable(options?.sessionId?.trim()) ?? toNullable(getActiveSession(prev))?.id
+        const activeId =
+          toNullable(options?.sessionId?.trim()) ?? toNullable(getActiveSession(prev))?.id
         return {
           ...prev,
           sessions: prev.sessions.map((session) =>
@@ -621,7 +664,8 @@ export function useChatSessionActions({
     ): void => {
       // pureChatMode 与 space 正交：只切换当前成员会话的纯聊天开关，不改 space。
       setChatState((prev) => {
-        const activeId = toNullable(options?.sessionId?.trim()) ?? toNullable(getActiveSession(prev))?.id
+        const activeId =
+          toNullable(options?.sessionId?.trim()) ?? toNullable(getActiveSession(prev))?.id
         return {
           ...prev,
           sessions: prev.sessions.map((session) =>
@@ -647,7 +691,8 @@ export function useChatSessionActions({
         normalizedModel.isBlank || normalizedModel === normalizedDefaultModel ? '' : normalizedModel
 
       setChatState((prev) => {
-        const activeId = toNullable(options?.sessionId?.trim()) ?? toNullable(getActiveSession(prev))?.id
+        const activeId =
+          toNullable(options?.sessionId?.trim()) ?? toNullable(getActiveSession(prev))?.id
         return {
           ...prev,
           sessions: prev.sessions.map((session) => {
@@ -696,7 +741,8 @@ export function useChatSessionActions({
           : normalizedModel
 
       setChatState((prev) => {
-        const activeId = toNullable(options?.sessionId?.trim()) ?? toNullable(getActiveSession(prev))?.id
+        const activeId =
+          toNullable(options?.sessionId?.trim()) ?? toNullable(getActiveSession(prev))?.id
         return {
           ...prev,
           sessions: prev.sessions.map((session) =>
@@ -723,38 +769,37 @@ export function useChatSessionActions({
     []
   )
 
-  const renameSession = useCallback(
-    (sessionId: string, title: string): boolean => {
-      const normalizedTitle = normalizeManualSessionTitle(title)
-      if (!normalizedTitle) return false
+  const renameSession = useCallback((sessionId: string, title: string): boolean => {
+    const normalizedTitle = normalizeManualSessionTitle(title)
+    if (!normalizedTitle) return false
 
-      const targetSession = getChatState().sessions.find((session) => session.id === sessionId)
-      if (!targetSession || !isWorkspaceSessionRenameAllowed(targetSession)) return false
+    const targetSession = getChatState().sessions.find((session) => session.id === sessionId)
+    if (!targetSession || !isWorkspaceSessionRenameAllowed(targetSession)) return false
 
-      setChatState((prev) => ({
-        ...prev,
-        sessions: prev.sessions.map((session) =>
-          session.id === sessionId
-            ? {
-                ...session,
-                title: normalizedTitle,
-                titleManuallyEdited: true,
-                updatedAt: Date.now(),
-              }
-            : session
-        ),
-      }))
-      return true
-    },
-    []
-  )
+    setChatState((prev) => ({
+      ...prev,
+      sessions: prev.sessions.map((session) =>
+        session.id === sessionId
+          ? {
+              ...session,
+              title: normalizedTitle,
+              titleManuallyEdited: true,
+              updatedAt: Date.now(),
+            }
+          : session
+      ),
+    }))
+    return true
+  }, [])
 
   const archiveSession = useCallback(
     (sessionId: string): Promise<void> => {
       const currentState = getChatState()
       const targetFolder = currentState.folders.find((folder) => folder.id === sessionId)
       if (!targetFolder || isPresent(targetFolder.archivedAt)) return Promise.resolve()
-      const folderMembers = currentState.sessions.filter((session) => session.folderId === sessionId)
+      const folderMembers = currentState.sessions.filter(
+        (session) => session.folderId === sessionId
+      )
       if (folderMembers.some((member) => member.isStreaming)) {
         throw new AppError('VALIDATION', readMessage(locale, 'sidebar.archiveWhileStreaming'))
       }
@@ -803,7 +848,9 @@ export function useChatSessionActions({
       const currentState = getChatState()
       const targetFolder = currentState.folders.find((folder) => folder.id === sessionId)
       if (!targetFolder) return
-      const folderMembers = currentState.sessions.filter((session) => session.folderId === sessionId)
+      const folderMembers = currentState.sessions.filter(
+        (session) => session.folderId === sessionId
+      )
       if (folderMembers.some((member) => member.isStreaming)) {
         throw new AppError('VALIDATION', readMessage(locale, 'sidebar.deleteWhileStreaming'))
       }
@@ -844,11 +891,7 @@ export function useChatSessionActions({
         setDeletingSessionId((current) => (current === sessionId ? null : current))
       }
     },
-    [
-      bumpConversationVersion,
-      deletingSessionId,
-      locale,
-    ]
+    [bumpConversationVersion, deletingSessionId, locale]
   )
 
   return {

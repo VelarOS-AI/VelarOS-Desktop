@@ -19,7 +19,10 @@ export function MemorySettingsSection(): ReactElement {
       title={t('settings.memoryTitle')}
       description={t('settings.memoryDescription')}
     >
-      <SettingsSection title={t('settings.memoryOverviewTitle')}>
+      <SettingsSection
+        title={t('settings.memoryOverviewTitle')}
+        data-tour-id="memory-settings-options"
+      >
         <SettingsCard>
           <SettingsRow
             title={t('settings.memoryEnabledLabel')}

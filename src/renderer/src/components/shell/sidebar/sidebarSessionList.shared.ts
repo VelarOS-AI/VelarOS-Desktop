@@ -27,8 +27,7 @@ export interface SidebarKeyboardNavigationShortcutEvent {
   targetIsEditable: boolean
 }
 
-export interface SidebarKeyboardNavigationToggleEvent
-  extends SidebarKeyboardNavigationShortcutEvent {
+export interface SidebarKeyboardNavigationToggleEvent extends SidebarKeyboardNavigationShortcutEvent {
   keyboardNavigationArmed: boolean
   collapsed: boolean
 }
@@ -47,13 +46,7 @@ export function shouldEnableSidebarKeyboardNavigationFromShortcut(
 ): boolean {
   if (event.targetIsEditable || event.repeat) return false
 
-  return (
-    event.key === 'Alt' &&
-    event.altKey &&
-    !event.ctrlKey &&
-    !event.metaKey &&
-    !event.shiftKey
-  )
+  return event.key === 'Alt' && event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey
 }
 
 export function resolveSidebarKeyboardNavigationToggleAction(

@@ -22,7 +22,11 @@ const JUNK_SESSION_PREFIXES = [
   'agentlab-',
   'marathon-',
   'labp',
+  'lab-',
   'hookseed',
+  'hook-trunc-',
+  'session-hook-',
+  'trunc-',
 ]
 // harness 实验项目的 placeholder 工作区路径特征。
 const JUNK_WORKSPACE_MARKERS = ['VelarLab', 'agent-lab-runs', 'tools-agent-lab-runs']
@@ -40,8 +44,21 @@ function isJunkSessionId(id) {
   return JUNK_SESSION_PREFIXES.some((p) => id.startsWith(p))
 }
 
+// --ids a,b,c:点名删除指定会话 id(用于清理不匹配前缀的一次性垃圾,如只回敷衍话的废会话)。
+function readTargetIds() {
+  const index = process.argv.indexOf('--ids')
+  if (index === -1 || !process.argv[index + 1]) return new Set()
+  return new Set(
+    process.argv[index + 1]
+      .split(',')
+      .map((value) => value.trim())
+      .filter(Boolean)
+  )
+}
+
 function main() {
   const apply = process.argv.includes('--apply')
+  const targetIds = readTargetIds()
   if (apply && appRunning()) {
     console.error('app 正在运行。清扫直接改注册表文件,必须先停 app(否则内存态会覆写回去)。')
     process.exit(1)
@@ -52,7 +69,10 @@ function main() {
   const junkFolders = registry.folders.filter((f) => {
     const ids = [...(f.memberSessionIds ?? []), f.activeMemberSessionId ?? ''].map(String)
     return ids.some(
-      (i) => isJunkSessionId(i) || JUNK_WORKSPACE_MARKERS.some((m) => i.includes(m))
+      (i) =>
+        isJunkSessionId(i) ||
+        targetIds.has(i) ||
+        JUNK_WORKSPACE_MARKERS.some((m) => i.includes(m))
     )
   })
   const junkSessionIds = new Set()
@@ -62,6 +82,7 @@ function main() {
   const orphanDirs = readdirSync(sessionsDir).filter(
     (name) =>
       isJunkSessionId(name) ||
+      targetIds.has(name) ||
       (name.startsWith('placeholder-session-workbench') &&
         JUNK_WORKSPACE_MARKERS.some((m) => name.includes(m)))
   )

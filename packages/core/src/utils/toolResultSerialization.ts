@@ -17,16 +17,32 @@ interface ToolInputCompactionLimits {
   maxArrayItems: number
 }
 
-export const ModelToolResultMaxSerializedLength = 8_000
+// 2026-07 真机取证（Downloads 整理会话 9 轮空转）后校准：8_000/50 会把一次 137 条目录列表
+// 裁成 50 条,模型被迫 grep 分批+三连 recall 补查,一个 ls 级任务烧 9 轮。上限对齐业界
+// agent CLI 的单发预算（~30K 字符）;历史膨胀由注意力路由/微压缩按压力回收,不在写入时预裁。
+export const ModelToolResultMaxSerializedLength = 32_000
 
 const ModelToolResultLimits: ToolResultCompactionLimits = {
   maxSerializedLength: ModelToolResultMaxSerializedLength,
-  maxStringLength: 700,
+  maxStringLength: 2_000,
   maxDepth: 8,
-  // 12 太激进：常见结果（35 条目录列表、20+ 搜索命中）会被截断成 12 条，且注入的 __truncatedItems
-  // 与工具自身 truncated:false 字段矛盾、误导模型。放宽到 50；总大小仍由 maxSerializedLength 兜底。
-  maxArrayItems: 50,
+  // 条目裁剪只是「海量小条目」的兜底,真正的预算闸门是 maxSerializedLength。
+  // 曾为 12/50:与工具自身 truncated:false 矛盾、静默否决模型显式 limit（铁律⑦）,已放宽。
+  maxArrayItems: 400,
   preserveLargeContent: false,
+}
+
+/**
+ * 持久化/召回用全保真档位：serializedResult 是 recall_context 的唯一数据源,写入时裁剪
+ * 等于永久销毁数据（第 51 条之后任何路径都取不回,真机已复现）。此档只做防爆兜底,
+ * 模型视图的预算收敛交给 serializeToolResultForModel / sanitize 的回放重裁。
+ */
+const RecallToolResultLimits: ToolResultCompactionLimits = {
+  maxSerializedLength: 400_000,
+  maxStringLength: 16_000,
+  maxDepth: 12,
+  maxArrayItems: 5_000,
+  preserveLargeContent: true,
 }
 
 const ToolSpaceResultOps = new Set(['find', 'page', 'map', 'read', 'replace'])
@@ -648,6 +664,14 @@ export function serializeToolResultForModel(result: unknown, hints?: Serializati
     contentBudget
   )
   return compactToolResult(preprocessed, limits).serialized
+}
+
+/**
+ * 全保真序列化：供 serializedResult 持久化（recall_context 的数据源）。
+ * 与模型档的区别:不为省上下文预裁——数据完整性优先,预算收敛在读取侧做。
+ */
+export function serializeToolResultForRecall(result: unknown): string {
+  return compactToolResult(result, RecallToolResultLimits).serialized
 }
 
 export function compactToolInputForModel(input: Record<string, unknown>): Record<string, unknown> {

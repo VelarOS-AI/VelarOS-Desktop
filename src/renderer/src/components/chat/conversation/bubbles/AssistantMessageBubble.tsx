@@ -34,6 +34,7 @@ import {
   hasVisibleToolModelImages,
   ToolModelImageGroup,
 } from '@components/chat/conversation/tools/ToolModelImageGroup'
+import { useChatThinkingVisibility } from '@hooks/chat/conversation/ChatThinkingVisibilityContext'
 import { useChatMessageActionViewModel } from '@hooks/chat/messages/useChatMessageActionViewModel'
 import type {
   ChatMessageRunMarker,
@@ -141,6 +142,7 @@ export function AssistantMessageBubble({
   }) => Promise<void>
 }): Nullable<ReactElement> {
   const { t, locale } = useI18n()
+  const showThinkingProcess = useChatThinkingVisibility()
   const { catalog: pricingCatalog } = useModelPricing()
   const copyText = useMemo(() => extractMessageText(message), [message])
   const blockIndexByRef = useMemo(() => {
@@ -206,6 +208,7 @@ export function AssistantMessageBubble({
       hidePlanToolBlocks,
       hideGoalToolBlocks,
       activeUserActionCardIds,
+      showThinkingProcess,
     })
     const isPlanAwareToolActivityExcluded = createPlanAwareToolActivityExclusionPredicate(
       latestPlanUpdateToolCallId
@@ -230,6 +233,7 @@ export function AssistantMessageBubble({
     hidePlanToolBlocks,
     latestPlanUpdateToolCallId,
     message,
+    showThinkingProcess,
     showToolDetails,
   ])
   const hasBrowserScreenshotGroup = useMemo(

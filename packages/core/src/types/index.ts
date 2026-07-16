@@ -483,6 +483,8 @@ export interface ChatContextRetrievePayloadRequest {
   sessionId: string
   handleId: string
   jsonPath?: LooseOptional<string>
+  /** jsonPath 命中数组时的起始条目（0 起）；配合 __truncatedItems 标记的 nextOffset 续读。 */
+  offset?: LooseOptional<number>
   retrievalScopeId?: LooseOptional<string>
   sessionLineage?: LooseOptional<SessionLineageContext>
   reason?: LooseOptional<string>
@@ -561,6 +563,8 @@ export interface ChatContextReadToolPayloadRequest {
   toolCallId?: string
   payloadRef?: string
   jsonPath?: LooseOptional<string>
+  /** jsonPath 命中数组时的起始条目（0 起）；配合 __truncatedItems 标记的 nextOffset 续读。 */
+  offset?: LooseOptional<number>
   retrievalScopeId?: LooseOptional<string>
   sessionLineage?: LooseOptional<SessionLineageContext>
   reason?: LooseOptional<string>

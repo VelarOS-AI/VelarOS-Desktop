@@ -15,6 +15,13 @@ export const Suites = {
     entries: ['batteries/friction.mjs'],
     minutes: 12,
   },
+  truncation: {
+    label: '截断回归门',
+    desc: '工具结果截断/句柄化/召回续读全链路:2 条长任务并发,fixtures 自生成零机器依赖',
+    kind: 'batteries',
+    entries: ['batteries/truncation.mjs'],
+    minutes: 6,
+  },
   scenarios: {
     label: '基础能力场景',
     desc: '声明式场景全集:编辑/自知/浏览器/记忆/上下文连续性/越界拒绝/派发/压缩/韧性',

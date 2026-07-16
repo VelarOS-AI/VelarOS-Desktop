@@ -566,6 +566,7 @@ function useBaseMarkdownComponents({
         <Link
           href={filePath}
           className={styles.markdownFileLink}
+          data-tour-id="chat-result-link"
           onClick={(event) => {
             if (!isPrimaryPointerClick(event)) return
 
@@ -596,6 +597,7 @@ function useBaseMarkdownComponents({
             <Link
               href={href}
               className={styles.markdownFileLink}
+              data-tour-id="chat-result-link"
               {...props}
               onClick={(event) => {
                 onClick?.(event)
@@ -613,6 +615,7 @@ function useBaseMarkdownComponents({
               <Link
                 href={href}
                 className={styles.markdownWebLink}
+                data-tour-id="chat-result-link"
                 {...props}
                 rel={rel}
                 target={target}
@@ -637,6 +640,7 @@ function useBaseMarkdownComponents({
           <Link
             href={href}
             className={styles.markdownWebLink}
+            data-tour-id="chat-result-link"
             external={shouldOpenExternally}
             {...props}
             {...(shouldOpenExternally ? {} : { rel, target })}

@@ -37,20 +37,28 @@
   @apply h-full min-w-0 flex-1 border-0 bg-transparent p-0 text-sm text-foreground shadow-none outline-none;
 }
 
-.sourceFilter {
-  @apply shrink-0;
-}
-
-.locationSelect {
-  @apply h-9 shrink-0 rounded-lg;
-}
-
 .sections {
   @apply flex flex-col gap-6;
 }
 
 .section {
   @apply flex flex-col gap-2;
+}
+
+.subsections {
+  @apply flex flex-col gap-3;
+}
+
+.subsection {
+  @apply flex flex-col gap-1.5;
+}
+
+.subsectionHeader {
+  @apply flex min-w-0 items-center gap-1.5 px-0.5 text-muted-foreground;
+}
+
+.subsectionHeader h3 {
+  @apply m-0 truncate text-xs font-medium;
 }
 
 .sectionHeader {
@@ -109,12 +117,6 @@
 
 .chip {
   @apply rounded-full bg-muted px-1.5 text-[11px] leading-[18px] text-muted-foreground;
-}
-
-.chipAccent {
-  @apply rounded-full px-1.5 text-[11px] leading-[18px];
-  background: color-mix(in srgb, var(--primary) 12%, transparent);
-  color: var(--primary);
 }
 
 .hostText {

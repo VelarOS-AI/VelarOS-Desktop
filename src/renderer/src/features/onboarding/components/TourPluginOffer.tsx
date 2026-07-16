@@ -1,11 +1,10 @@
 /**
  * 引导屏内嵌插件推荐面板：不跳插件市场，直接在暗幕舞台上列卡安装。
  *
- * - 推荐 AirJelly（官方模型直连，官方账号才在目录里）+ Whisper（本地语音识别，
- *   装完聊天输入框就能语音发消息）；
+ * - 只为官方成员推荐 AirJelly，并单独说明它如何使用本机已登录账号接入官方模型；
  * - AirJelly 安装完成后**自动配置** chat 服务商为 airjelly / 模型 lite（provider-script
- *   可用性由主进程 normalizer 兜底，注册有延迟所以带重试），配置成功给出 ✓ 并
- *   稍候自动进入下一步。
+ *   可用性由主进程 normalizer 兜底，注册有延迟所以带重试），配置成功给出 ✓；
+ * - 不自动推进，让用户有时间确认官方账号专属的推荐内容并主动进入下一步。
  */
 import { type ReactElement, useEffect, useRef, useState } from 'react'
 
@@ -18,25 +17,18 @@ import { rendererIpc } from '@/ipc'
 
 import styles from '@/styles/features/onboarding/TourOverlay.module.css'
 
-const OfferedPluginIds: readonly AppResourcePluginId[] = ['airjelly-injector', 'whisper']
+const OfferedPluginIds: readonly AppResourcePluginId[] = ['airjelly-injector']
 // provider-script 服务商 id 运行时注册，静态联合类型里没有，此处显式收窄。
 const AirJellyProviderId = 'airjelly' as ChatProviderId
 const AutoConfigureModel = 'lite'
 const AutoConfigureRetryMs = 1200
 const AutoConfigureRetryLimit = 8
-const AutoAdvanceDelayMs = 1800
 
 const OfferBlurbKeys = {
   'airjelly-injector': 'tour.pluginAirJellyBlurb',
-  whisper: 'tour.pluginWhisperBlurb',
 } as const
 
-interface TourPluginOfferProps {
-  /** AirJelly 装好并自动配置成功后，稍候自动推进引导。 */
-  onAutoAdvance: () => void
-}
-
-export function TourPluginOffer({ onAutoAdvance }: TourPluginOfferProps): ReactElement {
+export function TourPluginOffer(): ReactElement {
   const { t } = useI18n()
   const timers = useTimerScope('TourPluginOffer')
   const model = useAppResourcePluginSettings()
@@ -58,7 +50,6 @@ export function TourPluginOffer({ onAutoAdvance }: TourPluginOfferProps): ReactE
     if (!current.ok) return
     if (current.data.provider === AirJellyProviderId) {
       setConfigured(true)
-      timers.after(AutoAdvanceDelayMs, onAutoAdvance, { label: 'tourOffer.autoAdvance' })
       return
     }
 
@@ -72,7 +63,6 @@ export function TourPluginOffer({ onAutoAdvance }: TourPluginOfferProps): ReactE
     const verify = await rendererIpc.settings.getChatConfig()
     if (verify.ok && verify.data.provider === AirJellyProviderId) {
       setConfigured(true)
-      timers.after(AutoAdvanceDelayMs, onAutoAdvance, { label: 'tourOffer.autoAdvance' })
       return
     }
     if (attempt >= AutoConfigureRetryLimit) return

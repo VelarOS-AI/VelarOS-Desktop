@@ -11,6 +11,7 @@
  * 与外部 agent 同一条控制面；按住本体才拖动，点击本体开合语泡。
  */
 import {
+  type MouseEvent as ReactMouseEvent,
   type PointerEvent as ReactPointerEvent,
   type ReactElement,
   useEffect,
@@ -23,10 +24,7 @@ import { useMemoizedFn, useTimerScope } from '@hooks/generic'
 import { useI18n } from '@/i18n'
 import { rendererIpc } from '@/ipc'
 
-import {
-  type ExplorationEntry,
-  pickExplorationEntries,
-} from '../onboarding/tours/explorationPool'
+import { type ExplorationEntry, pickExplorationEntries } from '../onboarding/tours/explorationPool'
 
 import onekoSheetUrl from './assets/oneko.gif'
 
@@ -379,6 +377,14 @@ export function PetWindowPage(): ReactElement {
     toggleMenu()
   })
 
+  const handleCreatureContextMenu = useMemoizedFn(
+    (event: ReactMouseEvent<HTMLDivElement>): void => {
+      event.preventDefault()
+      markInteraction()
+      void rendererIpc.app.petOpenContextMenu({ dismissLabel: t('tour.petClose') })
+    }
+  )
+
   /** 收起回复气泡。 */
   const dismissReply = useMemoizedFn((): void => {
     replyHoldLeaseRef.current?.dispose()
@@ -387,9 +393,11 @@ export function PetWindowPage(): ReactElement {
   })
 
   /** 管家回复弹在头顶；停留超时自动收起。 */
-  const showReply = useMemoizedFn((text: string): void => {
+  const showReply = useMemoizedFn((text: string, autoDismissMs = ReplyHoldMs): void => {
     replyHoldLeaseRef.current?.dispose()
-    replyHoldLeaseRef.current = timers.after(ReplyHoldMs, dismissReply, { label: 'pet.replyHold' })
+    replyHoldLeaseRef.current = timers.after(autoDismissMs, dismissReply, {
+      label: 'pet.replyHold',
+    })
     setReplyText(text)
   })
 
@@ -408,9 +416,7 @@ export function PetWindowPage(): ReactElement {
           .then((result) => {
             if (!result.ok) return
             eventSequenceRef.current = result.data.nextSequence
-            const excited = result.data.events.some((event) =>
-              event.kind.startsWith('execution')
-            )
+            const excited = result.data.events.some((event) => event.kind.startsWith('execution'))
             if (!excited) return
 
             setMood('active')
@@ -496,11 +502,16 @@ export function PetWindowPage(): ReactElement {
   useEffect(
     () =>
       rendererIpc.app.onPetChatReply((event) => {
+        markInteraction()
+        if (event.kind === 'wake') {
+          setMood('active')
+          return
+        }
         thinkingGuardLeaseRef.current?.dispose()
         thinkingGuardLeaseRef.current = null
         setThinking(false)
         if (event.kind === 'reply') {
-          showReply(event.text)
+          showReply(event.text, event.autoDismissMs)
           celebrate()
           return
         }
@@ -508,7 +519,7 @@ export function PetWindowPage(): ReactElement {
           t(event.code === 'model-missing' ? 'tour.petStatusModelMissing' : 'tour.petStatusFailed')
         )
       }),
-    [celebrate, showReply, showStatus, t]
+    [celebrate, markInteraction, showReply, showStatus, t]
   )
 
   const toggleMenu = useMemoizedFn((): void => {
@@ -670,6 +681,7 @@ export function PetWindowPage(): ReactElement {
         className={styles.creature}
         data-grabbed={grabbed}
         onClick={handleCreatureClick}
+        onContextMenu={handleCreatureContextMenu}
         onLostPointerCapture={finishDrag}
         onPointerCancel={finishDrag}
         onPointerDown={handleCreaturePointerDown}

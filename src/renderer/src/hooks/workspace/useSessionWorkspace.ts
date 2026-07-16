@@ -38,6 +38,12 @@ interface UseSessionWorkspaceResult {
   leaveBrowserSite: () => Promise<void>
 }
 
+interface SessionWorkspaceViewState {
+  sessionId: string
+  overview: Nullable<SystemOverview>
+  persistedWorkspace: PersistedSessionWorkspace
+}
+
 function formatWorkspaceError(error: any, fallback: string): string {
   return AppError.from(error).message.trim() || fallback
 }
@@ -47,10 +53,22 @@ export function useSessionWorkspace(
   refreshKey?: number
 ): UseSessionWorkspaceResult {
   const { tLatest } = useStableTranslate()
-  const [overview, setOverview] = useState<Nullable<SystemOverview>>(null)
-  const [persistedWorkspace, setPersistedWorkspace] = useState<PersistedSessionWorkspace>(() =>
-    loadPersistedSessionWorkspace(sessionId)
-  )
+  const [viewState, setViewState] = useState<SessionWorkspaceViewState>(() => ({
+    sessionId,
+    overview: null,
+    persistedWorkspace: loadPersistedSessionWorkspace(sessionId),
+  }))
+  // session 切换发生在 hydration 之前。旧 overview 绝不能在这段窗口里冒充新成员的状态，
+  // 否则旧浏览器 context 会让新建的 system/project 工作区继续挂载浏览器舞台。
+  const activeViewState =
+    viewState.sessionId === sessionId
+      ? viewState
+      : {
+          sessionId,
+          overview: null,
+          persistedWorkspace: loadPersistedSessionWorkspace(sessionId),
+        }
+  const { overview, persistedWorkspace } = activeViewState
   const [isLoading, setIsLoading] = useState(false)
   const [isMutating, setIsMutating] = useState(false)
   const [error, setError] = useState<Nullable<string>>(null)
@@ -87,8 +105,11 @@ export function useSessionWorkspace(
       const nextOverview = await ensureSessionWorkspaceHydratedWithIpc(owningSessionId)
       if (!isActive(generation) || sessionIdRef.current !== owningSessionId) return
 
-      setOverview(nextOverview)
-      setPersistedWorkspace(loadPersistedSessionWorkspace(owningSessionId))
+      setViewState({
+        sessionId: owningSessionId,
+        overview: nextOverview,
+        persistedWorkspace: loadPersistedSessionWorkspace(owningSessionId),
+      })
     } catch (err) {
       if (!isActive(generation) || sessionIdRef.current !== owningSessionId) return
 
@@ -117,8 +138,11 @@ export function useSessionWorkspace(
 
       if (sessionIdRef.current !== owningSessionId) return
 
-      setPersistedWorkspace(persistSessionWorkspaceOverview(owningSessionId, nextOverview))
-      setOverview(nextOverview)
+      setViewState({
+        sessionId: owningSessionId,
+        overview: nextOverview,
+        persistedWorkspace: persistSessionWorkspaceOverview(owningSessionId, nextOverview),
+      })
       addedRootPath = normalizedPath
     })
 
@@ -155,8 +179,11 @@ export function useSessionWorkspace(
 
         if (sessionIdRef.current !== owningSessionId) return
 
-        setPersistedWorkspace(persistSessionWorkspaceOverview(owningSessionId, nextOverview))
-        setOverview(nextOverview)
+        setViewState({
+          sessionId: owningSessionId,
+          overview: nextOverview,
+          persistedWorkspace: persistSessionWorkspaceOverview(owningSessionId, nextOverview),
+        })
       })
     },
     [mutateWorkspaceOverview, sessionId]
@@ -173,8 +200,11 @@ export function useSessionWorkspace(
 
         if (sessionIdRef.current !== owningSessionId) return
 
-        setPersistedWorkspace(persistSessionWorkspaceOverview(owningSessionId, nextOverview))
-        setOverview(nextOverview)
+        setViewState({
+          sessionId: owningSessionId,
+          overview: nextOverview,
+          persistedWorkspace: persistSessionWorkspaceOverview(owningSessionId, nextOverview),
+        })
       })
     },
     [mutateWorkspaceOverview, sessionId]
@@ -185,12 +215,17 @@ export function useSessionWorkspace(
       await mutateWorkspaceOverview(async (): Promise<void> => {
         const owningSessionId = sessionId
 
-        const nextOverview = Result.unwrap(await rendererIpc.workspace.enterBrowserSite(owningSessionId, url))
+        const nextOverview = Result.unwrap(
+          await rendererIpc.workspace.enterBrowserSite(owningSessionId, url)
+        )
 
         if (sessionIdRef.current !== owningSessionId) return
 
-        setPersistedWorkspace(persistSessionWorkspaceOverview(owningSessionId, nextOverview))
-        setOverview(nextOverview)
+        setViewState({
+          sessionId: owningSessionId,
+          overview: nextOverview,
+          persistedWorkspace: persistSessionWorkspaceOverview(owningSessionId, nextOverview),
+        })
       })
     },
     [mutateWorkspaceOverview, sessionId]
@@ -206,8 +241,11 @@ export function useSessionWorkspace(
 
       if (sessionIdRef.current !== owningSessionId) return
 
-      setPersistedWorkspace(persistSessionWorkspaceOverview(owningSessionId, nextOverview))
-      setOverview(nextOverview)
+      setViewState({
+        sessionId: owningSessionId,
+        overview: nextOverview,
+        persistedWorkspace: persistSessionWorkspaceOverview(owningSessionId, nextOverview),
+      })
     })
   }, [mutateWorkspaceOverview, sessionId])
 
@@ -216,12 +254,17 @@ export function useSessionWorkspace(
       async (): Promise<void> => {
         const owningSessionId = sessionId
 
-        const nextOverview = Result.unwrap(await rendererIpc.workspace.leaveBrowserSite(owningSessionId))
+        const nextOverview = Result.unwrap(
+          await rendererIpc.workspace.leaveBrowserSite(owningSessionId)
+        )
 
         if (sessionIdRef.current !== owningSessionId) return
 
-        setPersistedWorkspace(persistSessionWorkspaceOverview(owningSessionId, nextOverview))
-        setOverview(nextOverview)
+        setViewState({
+          sessionId: owningSessionId,
+          overview: nextOverview,
+          persistedWorkspace: persistSessionWorkspaceOverview(owningSessionId, nextOverview),
+        })
       },
       { rethrow: true }
     )
@@ -231,8 +274,11 @@ export function useSessionWorkspace(
     const detail = (event as CustomEvent<SessionWorkspaceChangedEventDetail>).detail
     if (detail.sessionId !== sessionId) return
 
-    setOverview(detail.overview)
-    setPersistedWorkspace(loadPersistedSessionWorkspace(sessionId))
+    setViewState({
+      sessionId,
+      overview: detail.overview,
+      persistedWorkspace: loadPersistedSessionWorkspace(sessionId),
+    })
     setError(null)
   })
 
@@ -242,23 +288,39 @@ export function useSessionWorkspace(
     void refresh()
   }, [refresh, refreshKey])
 
-  useEffect(() => rendererIpc.workspace.onBrowserSiteChanged((event) => {
-      if (event.sessionId !== sessionId) return
+  useEffect(
+    () =>
+      rendererIpc.workspace.onBrowserSiteChanged((event) => {
+        if (event.sessionId !== sessionId) return
 
-      setPersistedWorkspace(
-        persistSessionWorkspaceOverview(sessionId, event.overview, event.navigationHistory)
-      )
-      setOverview(event.overview)
-      setError(null)
-    }), [sessionId])
+        setViewState({
+          sessionId,
+          overview: event.overview,
+          persistedWorkspace: persistSessionWorkspaceOverview(
+            sessionId,
+            event.overview,
+            event.navigationHistory
+          ),
+        })
+        setError(null)
+      }),
+    [sessionId]
+  )
 
-  useEffect(() => rendererIpc.workspace.onWorkspaceRootsChanged((event) => {
-      if (event.sessionId !== sessionId) return
+  useEffect(
+    () =>
+      rendererIpc.workspace.onWorkspaceRootsChanged((event) => {
+        if (event.sessionId !== sessionId) return
 
-      setPersistedWorkspace(persistSessionWorkspaceOverview(sessionId, event.overview))
-      setOverview(event.overview)
-      setError(null)
-    }), [sessionId])
+        setViewState({
+          sessionId,
+          overview: event.overview,
+          persistedWorkspace: persistSessionWorkspaceOverview(sessionId, event.overview),
+        })
+        setError(null)
+      }),
+    [sessionId]
+  )
 
   return {
     overview,

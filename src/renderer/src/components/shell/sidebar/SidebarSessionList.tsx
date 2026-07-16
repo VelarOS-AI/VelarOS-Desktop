@@ -43,6 +43,8 @@ import { WorkspaceSpaceIcon } from '@components/business/workspace/WorkspaceSpac
 import type { ChatSessionListItem } from '@hooks/chat'
 import { useTimerScope } from '@hooks/generic'
 import { useSidebarSessionBackgroundTasks } from '@hooks/shell/useSidebarSessionBackgroundTasks'
+import { dispatchOnboardingWorkspaceDemoSelected } from '@utils/onboarding/onboardingInteractionEvents'
+import { readOnboardingProfile } from '@/features/onboarding/model/onboardingProfileStore'
 import { useI18n } from '@/i18n'
 
 import { resolveSidebarFolderAddMenuPosition } from './sidebarFolderAddMenuPosition.pure'
@@ -133,6 +135,7 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
   const [activeFolderTitleMarqueeId, setActiveFolderTitleMarqueeId] =
     useState<Nullable<string>>(null)
   const addMenuCloseTimerRef = useRef<Nullable<TimerLease>>(null)
+  const addMenuPinnedByTourRef = useRef(false)
   const [keyboardNavigationActive, setKeyboardNavigationActive] = useState(false)
   const sidebarWasCollapsedRef = useRef(collapsed)
   const keyboardNavigationWasActiveRef = useRef(false)
@@ -186,6 +189,7 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
 
   const scheduleAddMenuClose = useCallback((): void => {
     cancelAddMenuClose()
+    if (document.documentElement.dataset.tourStep === 'workspace-pick') return
     addMenuCloseTimerRef.current = timers.after(140, () => {
       setAddMenu(null)
       addMenuCloseTimerRef.current = null
@@ -197,6 +201,7 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
       cancelAddMenuClose()
       setAddMenu(null)
       actions.onAddWorkspaceToFolder(folderId, space)
+      dispatchOnboardingWorkspaceDemoSelected(space)
     },
     [actions, cancelAddMenuClose]
   )
@@ -442,6 +447,25 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
 
   useEffect(() => cancelAddMenuClose, [cancelAddMenuClose])
 
+  // 引导从文件夹「+」切到三选一菜单后，菜单就是当前锚点。
+  // 此时 scrim 会接管原「+」所在位置的命中，必须锁住菜单，不能再由 mouseleave 关闭。
+  useEffect(() => {
+    const syncTourMenuPin = (): void => {
+      const pinned = document.documentElement.dataset.tourStep === 'workspace-pick'
+      if (pinned) cancelAddMenuClose()
+      else if (addMenuPinnedByTourRef.current) setAddMenu(null)
+      addMenuPinnedByTourRef.current = pinned
+    }
+
+    syncTourMenuPin()
+    const observer = new MutationObserver(syncTourMenuPin)
+    observer.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ['data-tour-step'],
+    })
+    return () => observer.disconnect()
+  }, [cancelAddMenuClose])
+
   const sessionKeyboardItemIds = useMemo(() => {
     const ids: string[] = []
     for (const group of folderGroups) {
@@ -454,6 +478,7 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
     return ids
   }, [collapsedFolderIds, folderGroups])
   const visualKeyboardNavigationActive = keyboardNavigationActive
+  const recommendedWorkspaceSpace = readOnboardingProfile()?.primaryInterest
 
   const revealScrollBar = useCallback((): void => {
     setScrollBarVisible(true)
@@ -803,6 +828,7 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
 
           <div
             className={styles.folderAddControl}
+            data-tour-id="sidebar-folder-add"
             data-folder-drag-exempt="true"
             draggable={false}
             onMouseEnter={(event) => openAddMenu(group.folderId, event.currentTarget)}
@@ -894,6 +920,7 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
               className={`${styles.sessionList} ${
                 visualKeyboardNavigationActive ? styles.sessionListKeyboardActive : ''
               }`}
+              data-tour-id="sidebar-workspace-list"
               aria-labelledby={sessionsLabelId}
             >
               {folderGroups.map((group) => renderFolderGroup(group))}
@@ -906,6 +933,7 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
         ? createPortal(
             <div
               className={styles.folderAddPopover}
+              data-tour-id="sidebar-folder-add-menu"
               style={{ top: addMenu.top, left: addMenu.left }}
               role="menu"
               onMouseEnter={cancelAddMenuClose}
@@ -913,16 +941,22 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
             >
               {WORKSPACE_SPACE_ORDER.map((space) => {
                 const descriptor = getWorkspaceSpaceDescriptor(space)
+                const recommended = recommendedWorkspaceSpace === space
                 return (
                   <button
                     key={space}
                     type="button"
                     className={styles.folderAddItem}
-                    title={t(descriptor.hintKey)}
+                    data-tour-id={`sidebar-folder-add-${space}`}
+                    data-recommended={recommended}
+                    title={`${t(descriptor.hintKey)}${recommended ? ` · ${t('tour.profileRecommended')}` : ''}`}
                     onClick={() => addWorkspaceToFolder(addMenu.folderId, space)}
                   >
                     <WorkspaceSpaceIcon space={space} size={15} />
-                    <span className={styles.folderAddItemTip}>{t(descriptor.labelKey)}</span>
+                    <span className={styles.folderAddItemTip}>
+                      {t(descriptor.labelKey)}
+                      {recommended ? ` · ${t('tour.profileRecommended')}` : ''}
+                    </span>
                   </button>
                 )
               })}

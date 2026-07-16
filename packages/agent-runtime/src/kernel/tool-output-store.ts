@@ -51,7 +51,11 @@ export interface ContextPayloadKernelToolOutputStoreOptions {
   projectionChars?: number
 }
 
-const DefaultProjectionChars = 12_000
+// 当轮句柄化阈值：低于此值的新鲜结果原样直达模型（模型档序列化预算 32K,见
+// toolResultSerialization.ts）。曾为 12_000——比模型档预算还小,导致 12.8K 的目录列表
+// 当轮变存根、再被下游对半砍成 ~4K 头尾拼接,模型三连 recall 也补不齐（真机 9 轮空转取证）。
+// 保持略低于模型档预算,让超大结果走「摘要+可召回句柄」而非盲目对半砍。
+const DefaultProjectionChars = 24_000
 const ProjectionTruncationMarker = '...'
 
 function isHighSurrogate(codeUnit: number): boolean {

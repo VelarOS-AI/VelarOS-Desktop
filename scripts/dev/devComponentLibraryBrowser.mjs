@@ -40,6 +40,14 @@ const server = await createServer({
   root: RendererRoot,
   configFile: false,
   mode: 'development',
+  // 独占依赖预构建缓存：本服务与 app dev server 同 root 但插件集不同（config hash 必不同），
+  // 共用 node_modules/.vite 会在 app 运行中重写 deps 产物，毒化其 immutable HTTP 缓存,
+  // 造成聊天消息「Failed to fetch dynamically imported module」渲染失败。绝对路径,避免落进源码树。
+  cacheDir: resolve('node_modules/.vite-component-library'),
+  // 与主配置同理：启动时固化依赖预构建集合,避免会话中途 re-optimization 自毒（glob 相对 root）。
+  optimizeDeps: {
+    entries: ['index.component-library.html', 'src/**/*.{ts,tsx}'],
+  },
   server: {
     host: '127.0.0.1',
     port: readPort(),

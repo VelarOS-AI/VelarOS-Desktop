@@ -26,6 +26,7 @@ import { ChatCircleIcon, SidebarSimpleIcon, WrenchIcon } from '@phosphor-icons/r
 
 import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
 
+import { ChromeBrowserIcon } from '@components/brand'
 import { ChatWindow } from '@components/chat/ChatWindow'
 import { useRendererPreferences } from '@hooks/app/provider/AppConfigProvider'
 import type { ChatBrowserWorkspaceSurfaceModel } from '@hooks/chat/browser/useChatBrowserWorkspaceSurface'
@@ -104,7 +105,6 @@ export interface ChatBrowserStageSurfaceProps {
   stageToolbarSlot?: ReactNode
   onDryRunRecipe?: (relativePath: string) => void
   onDebugOpenChange?: (open: boolean) => void
-  onExitBrowserWorkspace?: () => Promise<void> | void
   onOpenBrowserHome?: () => void
   onRequestedBrowserWorkspacePathConsumed?: () => void
   requestedBrowserWorkspacePath?: LooseOptional<string>
@@ -126,7 +126,6 @@ export function ChatBrowserStageSurface({
   stageToolbarSlot,
   onDryRunRecipe,
   onDebugOpenChange,
-  onExitBrowserWorkspace,
   onOpenBrowserHome,
   onRequestedBrowserWorkspacePathConsumed,
   requestedBrowserWorkspacePath = null,
@@ -139,6 +138,7 @@ export function ChatBrowserStageSurface({
   const { debugFeaturesEnabled } = useRendererPreferences()
   const [activeBrowserPanel, setActiveBrowserPanel] =
     useState<Nullable<'artifacts' | 'user-scripts'>>(null)
+  const [browserMainPaneOpen, setBrowserMainPaneOpen] = useState(true)
   const [browserSideChatOpen, setBrowserSideChatOpen] = useState(true)
   const [browserSidePaneOverrideOpen, setBrowserSidePaneOverrideOpen] = useState(true)
   const [browserSideChatWidth, setBrowserSideChatWidth] = useState(DefaultBrowserSideChatWidth)
@@ -153,12 +153,13 @@ export function ChatBrowserStageSurface({
     browserChatPopoutOpen: chromeState.browserChatPopoutOpen,
     hasDebugPane: !!debugPane,
     debugSidePaneExpanded,
-    isBrowserLayoutActive,
+    isBrowserLayoutActive: isBrowserLayoutActive && browserMainPaneOpen,
   })
   const hasBrowserSidePaneOverride = !!sidePaneOverride
   const artifactsPanelOpen = activeBrowserPanel === 'artifacts'
   const userScriptsPanelOpen = activeBrowserPanel === 'user-scripts'
-  const showBrowserSidePaneOverride = hasBrowserSidePaneOverride && browserSidePaneOverrideOpen
+  const showBrowserSidePaneOverride =
+    browserMainPaneOpen && hasBrowserSidePaneOverride && browserSidePaneOverrideOpen
   const showBrowserSidePane = layout.showBrowserSidePane && browserSideChatOpen
   const shouldFitBrowserViewportWidth =
     !!activeBrowserPanel || (!debugPane && (showBrowserSidePaneOverride || showBrowserSidePane))
@@ -245,13 +246,35 @@ export function ChatBrowserStageSurface({
   }, [hasBrowserSidePaneOverride])
 
   useEffect(() => {
+    setBrowserMainPaneOpen(true)
+  }, [sessionId])
+
+  useEffect(() => {
     if (isBrowserLayoutActive && requestedBrowserWorkspacePath?.trim()) {
       setActiveBrowserPanel('artifacts')
     }
   }, [isBrowserLayoutActive, requestedBrowserWorkspacePath])
 
   const topBarControls = optionalWhenLazy(isBrowserLayoutActive, () => (
-    <div className={workspaceStageStyles.workspaceStageControls}>
+    <div
+      className={workspaceStageStyles.workspaceStageControls}
+      data-tour-id="browser-layout-controls"
+    >
+      <IconButton
+        variant="ghost"
+        size="icon-sm"
+        className={`${workspaceStageStyles.workspaceStageControlButton} ${workspaceStageStyles.workspaceStageControlLeadingButton}`}
+        title={
+          browserMainPaneOpen ? t('browser.hideWorkspacePanel') : t('browser.showWorkspacePanel')
+        }
+        label={
+          browserMainPaneOpen ? t('browser.hideWorkspacePanel') : t('browser.showWorkspacePanel')
+        }
+        data-active={browserMainPaneOpen}
+        onClick={() => setBrowserMainPaneOpen((open) => !open)}
+      >
+        <ChromeBrowserIcon size={18} />
+      </IconButton>
       <IconButton
         variant="ghost"
         size="icon-sm"
@@ -267,7 +290,7 @@ export function ChatBrowserStageSurface({
       <IconButton
         variant="ghost"
         size="icon-sm"
-        className={workspaceStageStyles.workspaceStageControlButton}
+        className={`${workspaceStageStyles.workspaceStageControlButton} ${workspaceStageStyles.workspaceStageControlLeadingButton}`}
         title={browserSideChatOpen ? t('browser.hideLinkedChat') : t('browser.showLinkedChat')}
         label={browserSideChatOpen ? t('browser.hideLinkedChat') : t('browser.showLinkedChat')}
         data-active={browserSideChatOpen}
@@ -290,36 +313,46 @@ export function ChatBrowserStageSurface({
       )}
     </div>
   ))
-  const browserHeaderTrailingActions = optionalWhenLazy(isBrowserLayoutActive, () => (
-    <>{stageToolbarSlot}</>
-  ))
-  const browserHeaderControls = optionalWhenLazy(isBrowserLayoutActive, () => (
-    <Suspense fallback={null}>
-      <LazyBrowserHeaderControls
-        controller={browserSurface.stage}
-        browserSiteUrls={browserSurface.browserSiteUrls}
-        isSwitchingBrowserSite={browserSurface.stage.isNavigating || isWorkspaceMutating}
-        onSelectBrowserSite={browserSurface.selectBrowserSite}
-        onOpenBrowserHome={handleOpenBrowserHome}
-        onExitBrowserWorkspace={onExitBrowserWorkspace}
-        artifactsPanelOpen={artifactsPanelOpen}
-        onToggleArtifactsPanel={() =>
-          setActiveBrowserPanel((previous) => (previous === 'artifacts' ? null : 'artifacts'))
-        }
-        userScriptsPanelOpen={userScriptsPanelOpen}
-        onToggleUserScriptsPanel={() =>
-          setActiveBrowserPanel((previous) => (previous === 'user-scripts' ? null : 'user-scripts'))
-        }
-        trailingActions={browserHeaderTrailingActions}
-      />
-    </Suspense>
-  ))
-  const browserStageToolbarSlot = optionalWhenLazy(isBrowserLayoutActive, () => (
-    <>{browserHeaderControls}</>
-  ))
+  const browserHeaderTrailingActions = optionalWhenLazy(
+    isBrowserLayoutActive && browserMainPaneOpen,
+    () => <>{stageToolbarSlot}</>
+  )
+  const browserHeaderControls = optionalWhenLazy(
+    isBrowserLayoutActive && browserMainPaneOpen,
+    () => (
+      <Suspense fallback={null}>
+        <LazyBrowserHeaderControls
+          controller={browserSurface.stage}
+          browserSiteUrls={browserSurface.browserSiteUrls}
+          isSwitchingBrowserSite={browserSurface.stage.isNavigating || isWorkspaceMutating}
+          onSelectBrowserSite={browserSurface.selectBrowserSite}
+          onOpenBrowserHome={handleOpenBrowserHome}
+          onExitBrowserWorkspace={() => setBrowserMainPaneOpen(false)}
+          artifactsPanelOpen={artifactsPanelOpen}
+          onToggleArtifactsPanel={() =>
+            setActiveBrowserPanel((previous) => (previous === 'artifacts' ? null : 'artifacts'))
+          }
+          userScriptsPanelOpen={userScriptsPanelOpen}
+          onToggleUserScriptsPanel={() =>
+            setActiveBrowserPanel((previous) =>
+              previous === 'user-scripts' ? null : 'user-scripts'
+            )
+          }
+          trailingActions={browserHeaderTrailingActions}
+        />
+      </Suspense>
+    )
+  )
+  const browserStageToolbarSlot = optionalWhenLazy(
+    isBrowserLayoutActive && browserMainPaneOpen,
+    () => <>{browserHeaderControls}</>
+  )
 
-  const mainPane = (
-    <div style={{ display: 'flex', minHeight: 0, minWidth: 0, flex: 1 }}>
+  const browserMainPane = (
+    <div
+      style={{ display: 'flex', minHeight: 0, minWidth: 0, flex: 1 }}
+      data-tour-id="browser-main-pane"
+    >
       <ChatBrowserMainPane
         browserSurface={browserSurface}
         fallbackChatPane={chatPane}
@@ -352,6 +385,7 @@ export function ChatBrowserStageSurface({
       )}
     </div>
   )
+  const mainPane = browserMainPaneOpen ? browserMainPane : chatPane
 
   const browserSidePaneContent = optionalWhenLazy(showBrowserSidePane, () => (
     <Suspense fallback={null}>

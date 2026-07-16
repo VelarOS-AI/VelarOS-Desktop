@@ -51,7 +51,6 @@ export interface UseChatPageSurfaceResult {
     setSystemWorkspaceActive: ReturnType<
       typeof useChatPageWorkspaceSlice
     >['setSystemWorkspaceActive']
-    clearActiveSessionSelection: ReturnType<typeof useChat>['clearActiveSessionSelection']
     selectOrCreateSystemWorkspaceContext: ReturnType<
       typeof useChat
     >['selectOrCreateActiveSessionSystemWorkspaceContext']
@@ -142,7 +141,6 @@ export function useChatPageSurface({
       selectOrCreateBrowserWorkspaceContext:
         chatContext.chatRuntime.selectOrCreateActiveSessionBrowserWorkspaceContext,
       setSystemWorkspaceActive: workspaceBrowser.setSystemWorkspaceActive,
-      clearActiveSessionSelection: chatContext.chatRuntime.clearActiveSessionSelection,
       selectOrCreateSystemWorkspaceContext:
         chatContext.chatRuntime.selectOrCreateActiveSessionSystemWorkspaceContext,
     },

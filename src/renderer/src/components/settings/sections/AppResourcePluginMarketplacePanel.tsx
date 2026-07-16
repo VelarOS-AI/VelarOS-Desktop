@@ -116,68 +116,72 @@ function AuthorizedPluginMarketplacePanel(): ReactElement {
         </IconButton>
       }
     >
-      {!!model.stateMessage && (
-        <SettingsCard>
-          <div className={styles.stateRow}>{model.stateMessage}</div>
-        </SettingsCard>
-      )}
+      <div data-tour-id="plugin-marketplace-options">
+        {!!model.stateMessage && (
+          <SettingsCard>
+            <div className={styles.stateRow}>{model.stateMessage}</div>
+          </SettingsCard>
+        )}
 
-      {!model.stateMessage && model.plugins.isEmpty && (
-        <SettingsCard>
-          <div className={styles.stateRow}>
-            {model.loading ? t('settings.pluginCatalogLoading') : t('settings.pluginCatalogEmpty')}
-          </div>
-        </SettingsCard>
-      )}
-
-      {model.plugins.map((plugin) => (
-        <SettingsCard
-          key={plugin.id}
-          className={styles.pluginCard}
-          data-tour-id={`plugin-card-${plugin.id}`}
-        >
-          <div className={styles.pluginMain}>
-            <div className={styles.pluginTitleRow}>
-              {!!plugin.upstreamUrl && (
-                <BubbleTooltip content={plugin.upstreamLabel}>
-                  <a
-                    className={styles.upstreamLink}
-                    href={plugin.upstreamUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    aria-label={`${plugin.upstreamLabel} · ${plugin.title}`}
-                  >
-                    <GithubLogoIcon size={16} />
-                  </a>
-                </BubbleTooltip>
-              )}
-              <h3 className={styles.pluginTitle}>{plugin.title}</h3>
-              {!!plugin.badgeLabel && (
-                <span className={styles.officialBadge}>
-                  <ShieldCheckIcon size={13} weight="fill" />
-                  {plugin.badgeLabel}
-                </span>
-              )}
-              {!!plugin.versionLabel && (
-                <span className={styles.pluginVersion}>{plugin.versionLabel}</span>
-              )}
+        {!model.stateMessage && model.plugins.isEmpty && (
+          <SettingsCard>
+            <div className={styles.stateRow}>
+              {model.loading
+                ? t('settings.pluginCatalogLoading')
+                : t('settings.pluginCatalogEmpty')}
             </div>
-            <p className={styles.pluginDescription}>{plugin.description}</p>
-            {!!plugin.errorLabel && <p className={styles.errorText}>{plugin.errorLabel}</p>}
-          </div>
+          </SettingsCard>
+        )}
 
-          <div className={styles.pluginAction}>
-            <PluginActionZone
-              plugin={plugin}
-              action={plugin.action}
-              onInstall={() => model.install(plugin.id)}
-              onToggle={(enabled) => model.setEnabled(plugin.id, enabled)}
-              onAskModel={() => askModelToInstall(plugin)}
-              askModelLabel={t('settings.pluginAskModelAction')}
-            />
-          </div>
-        </SettingsCard>
-      ))}
+        {model.plugins.map((plugin) => (
+          <SettingsCard
+            key={plugin.id}
+            className={styles.pluginCard}
+            data-tour-id={`plugin-card-${plugin.id}`}
+          >
+            <div className={styles.pluginMain}>
+              <div className={styles.pluginTitleRow}>
+                {!!plugin.upstreamUrl && (
+                  <BubbleTooltip content={plugin.upstreamLabel}>
+                    <a
+                      className={styles.upstreamLink}
+                      href={plugin.upstreamUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      aria-label={`${plugin.upstreamLabel} · ${plugin.title}`}
+                    >
+                      <GithubLogoIcon size={16} />
+                    </a>
+                  </BubbleTooltip>
+                )}
+                <h3 className={styles.pluginTitle}>{plugin.title}</h3>
+                {!!plugin.badgeLabel && (
+                  <span className={styles.officialBadge}>
+                    <ShieldCheckIcon size={13} weight="fill" />
+                    {plugin.badgeLabel}
+                  </span>
+                )}
+                {!!plugin.versionLabel && (
+                  <span className={styles.pluginVersion}>{plugin.versionLabel}</span>
+                )}
+              </div>
+              <p className={styles.pluginDescription}>{plugin.description}</p>
+              {!!plugin.errorLabel && <p className={styles.errorText}>{plugin.errorLabel}</p>}
+            </div>
+
+            <div className={styles.pluginAction}>
+              <PluginActionZone
+                plugin={plugin}
+                action={plugin.action}
+                onInstall={() => model.install(plugin.id)}
+                onToggle={(enabled) => model.setEnabled(plugin.id, enabled)}
+                onAskModel={() => askModelToInstall(plugin)}
+                askModelLabel={t('settings.pluginAskModelAction')}
+              />
+            </div>
+          </SettingsCard>
+        ))}
+      </div>
     </SettingsSection>
   )
 }

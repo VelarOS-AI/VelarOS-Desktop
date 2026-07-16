@@ -2,109 +2,186 @@
 
 .root {
   @apply flex w-full flex-col items-center;
-  gap: 10px;
+  gap: 18px;
 }
 
-.brandMark {
-  margin-bottom: -2px;
-  color: var(--foreground);
+.launchRow {
+  display: grid;
+  width: min(100%, 48rem);
+  grid-template-columns: minmax(0, 0.94fr) minmax(18rem, 1.06fr);
+  align-items: center;
+  gap: clamp(36px, 5vw, 54px);
+}
+
+.launchRow[data-has-suggestions='false'] {
+  width: min(100%, 38rem);
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.identity {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: left;
+}
+
+.launchRow[data-has-suggestions='false'] .identity {
+  align-items: center;
+  text-align: center;
+}
+
+.workspaceLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--foreground-tertiary);
+  font-size: 10px;
+  font-weight: 550;
+  letter-spacing: 0.02em;
+}
+
+.workspaceLabel > span {
+  display: inline-flex;
+  align-items: center;
 }
 
 .title {
-  @apply text-center font-semibold tracking-tight text-foreground;
-  font-size: 30px;
-  line-height: 1.15;
+  margin-top: 10px;
+  color: var(--foreground);
+  font-size: clamp(25px, 2.6vw, 31px);
+  font-weight: 630;
+  letter-spacing: -0.03em;
+  line-height: 1.16;
+  text-wrap: balance;
+}
+
+.subtitle {
+  max-width: 31rem;
+  margin-top: 8px;
+  color: var(--foreground-tertiary);
+  font-size: 13px;
+  line-height: 1.55;
 }
 
 .promptSection {
   width: 100%;
-  max-width: 52rem;
-  margin-top: 14px;
+  min-width: 0;
 }
 
 .promptSectionHeader {
-  @apply flex flex-col items-center gap-1 text-center;
-  margin-bottom: 10px;
+  margin-bottom: 8px;
+  color: var(--foreground-tertiary);
+  font-size: 10px;
+  font-weight: 550;
+  letter-spacing: 0.02em;
 }
 
 .promptSectionTitle {
-  @apply font-semibold text-foreground;
-  font-size: var(--ui-font-body);
+  color: inherit;
 }
 
 .promptRow {
-  @apply flex flex-wrap items-stretch justify-center;
-  gap: 10px;
+  display: flex;
   width: 100%;
+  flex-direction: column;
+  gap: 8px;
 }
 
 .promptCard {
-  @apply flex w-full items-start justify-start text-left;
-  flex: 0 1 16.5rem;
-  max-width: 16.5rem;
-  min-height: 78px;
-  border-radius: var(--ui-radius-control);
-  padding: 12px 14px;
+  display: flex;
+  width: 100%;
+  min-height: 54px;
+  align-items: flex-start;
+  justify-content: flex-start;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--ui-radius-control-sm);
+  padding: 9px 12px;
   background: var(--card);
-  border-color: var(--border);
-  box-shadow: var(--shadow-sm);
-  animation: prompt-card-enter 340ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  color: var(--foreground);
+  text-align: left;
   transition:
-    transform 160ms ease,
-    background-color 160ms ease,
-    border-color 160ms ease,
-    box-shadow 160ms ease;
-}
-
-.promptCard:nth-child(2) {
-  animation-delay: 55ms;
-}
-
-.promptCard:nth-child(3) {
-  animation-delay: 110ms;
+    border-color var(--ui-transition-fast),
+    background-color var(--ui-transition-fast);
 }
 
 .promptCard:hover {
-  transform: translateY(-2px);
-  background: var(--surface-interaction-card);
-  border-color: color-mix(in srgb, var(--foreground) 16%, var(--border));
-  box-shadow: var(--shadow-md);
+  border-color: color-mix(in srgb, var(--foreground) 24%, var(--border));
+  background: var(--background-muted);
+}
+
+.promptCard:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
 }
 
 .promptBody {
-  @apply flex min-w-0 flex-1 flex-col;
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
 }
 
 .promptTitle {
-  @apply font-semibold text-foreground;
-  font-size: var(--ui-font-body-sm);
-  line-height: var(--ui-line-compact);
+  overflow: hidden;
+  color: var(--foreground);
+  font-size: 12px;
+  font-weight: 580;
+  line-height: 1.3;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .promptText {
-  margin-top: 5px;
+  display: -webkit-box;
+  overflow: hidden;
   color: var(--foreground-tertiary);
-  font-size: 11px;
+  font-size: 10px;
   line-height: 1.35;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
 
-@keyframes prompt-card-enter {
-  from {
-    opacity: 0;
-    transform: translateY(8px) scale(0.98);
+.root[data-compact='true'] .launchRow {
+  width: min(100%, 26rem);
+  grid-template-columns: minmax(0, 1fr);
+  gap: 22px;
+}
+
+.root[data-compact='true'] .identity,
+.root[data-compact='true'] .promptSectionHeader {
+  align-items: center;
+  text-align: center;
+}
+
+.root[data-compact='true'] .title {
+  margin-top: 8px;
+  font-size: 22px;
+}
+
+.root[data-compact='true'] .subtitle {
+  max-width: 24rem;
+  margin-top: 6px;
+  font-size: 12px;
+}
+
+@media (max-width: 760px) {
+  .launchRow {
+    width: min(100%, 32rem);
+    grid-template-columns: minmax(0, 1fr);
+    gap: 24px;
   }
 
-  to {
-    opacity: 1;
-    transform: translateY(0) scale(1);
+  .identity,
+  .promptSectionHeader {
+    align-items: center;
+    text-align: center;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .promptCard,
-  .promptCard:hover {
-    animation: none;
+  .promptCard {
     transition: none;
-    transform: none;
   }
 }

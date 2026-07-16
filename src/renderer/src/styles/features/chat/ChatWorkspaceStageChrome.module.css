@@ -46,6 +46,10 @@
   @apply shrink-0;
 }
 
+.workspaceStageControlLeadingButton {
+  order: -1;
+}
+
 .workspaceStageControlButton[data-active='true'] {
   color: var(--primary);
   background: color-mix(in srgb, var(--primary) 10%, transparent);

@@ -1,5 +1,7 @@
 import { z } from 'zod'
 
+import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
+import { resolveActiveMemoryScope } from '@velaros/core/memory/memoryScope'
 import type { ChatSuggestionItem, ChatSuggestionPhase } from '@velaros/core/types'
 import type { MemoryRecallItem } from '@velaros/memory'
 
@@ -20,17 +22,45 @@ export const ChatSuggestionDraftSetSchema = z.object({
 
 export type ChatSuggestionDraftSet = z.infer<typeof ChatSuggestionDraftSetSchema>
 
+export function resolveChatSuggestionMemoryScope(input: {
+  space?: WorkspaceSpaceKind
+  workspaceRoot?: string
+  browserSiteUrl?: string
+}): Nullable<string> {
+  const space =
+    input.space ??
+    (input.browserSiteUrl?.trim()
+      ? WorkspaceSpaceKind.Browser
+      : input.workspaceRoot?.trim()
+        ? WorkspaceSpaceKind.Project
+        : WorkspaceSpaceKind.System)
+  const scopeId = resolveActiveMemoryScope({
+    space,
+    browserModeActive: !!input.browserSiteUrl?.trim(),
+    browserSiteUrl: input.browserSiteUrl,
+    activeProjectRoot: input.workspaceRoot,
+  })
+
+  // 浏览器起始页和无根项目尚无可验证的实体归属。此时宁可没有建议，也不能把它们
+  // 降级到 system 共享池，从其他工作区捞内容来填满卡片。
+  if (space === WorkspaceSpaceKind.Browser && !scopeId.startsWith('site:')) return null
+  if (space === WorkspaceSpaceKind.Project && !scopeId.startsWith('project:')) return null
+  return scopeId
+}
+
 /**
  * 新会话推荐只建立在已经成为稳定 Claim 的记忆上。低置信度、空摘要和重复 Claim
  * 不参与“记忆量够不够”的门槛，避免用原始聊天数量伪装成真实了解。
  */
 export function selectEligibleSuggestionMemories(
-  memories: readonly MemoryRecallItem[]
+  memories: readonly MemoryRecallItem[],
+  expectedScopeId?: string
 ): MemoryRecallItem[] {
   const seenClaimIds = new Set<string>()
   const eligible: MemoryRecallItem[] = []
 
   for (const memory of memories) {
+    if (expectedScopeId && memory.scopeId !== expectedScopeId) continue
     if (memory.confidence < 0.45) continue
     if (!memory.title.trim() && !memory.summary.trim()) continue
     if (seenClaimIds.has(memory.claimId)) continue

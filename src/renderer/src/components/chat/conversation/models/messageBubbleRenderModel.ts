@@ -37,6 +37,8 @@ export interface MessageRenderSegmentOptions {
 export interface VisibleMessageBlockOptions {
   hidePlanToolBlocks?: boolean
   hideGoalToolBlocks?: boolean
+  /** 纯展示过滤：false 时保留消息数据，只从当前渲染树移除 thinking block。 */
+  showThinkingProcess?: boolean
   /** 当前仍在等待作答的阻塞式动作卡 id；用于判断卡片是「待答」还是「已答」，据此决定是否隐藏同消息内的叙述文本。 */
   activeUserActionCardIds?: readonly string[]
 }
@@ -230,6 +232,7 @@ export function getVisibleMessageBlocks(
   const visibleBlocks: ContentBlock[] = []
   message.blocks.forEach((block) => {
     if (block.type === 'workspace-auto-approval') return
+    if (isFalse(options.showThinkingProcess) && block.type === 'thinking') return
     if (hasPendingBlockingUserActionCard && block.type === 'text') return
     if (block.type !== 'tool-call') {
       visibleBlocks.push(block)
@@ -306,16 +309,10 @@ export function getStreamingTextSegmentKey(segments: ToolRenderSegment[]): strin
   )
 }
 
-export function getLastTextSegmentKey(
-  segments: readonly ToolRenderSegment[]
-): string | undefined {
+export function getLastTextSegmentKey(segments: readonly ToolRenderSegment[]): string | undefined {
   for (let index = segments.length - 1; index >= 0; index -= 1) {
     const segment = segments[index]
-    if (
-      segment?.kind === 'block' &&
-      segment.block.type === 'text' &&
-      !segment.block.text.isBlank
-    )
+    if (segment?.kind === 'block' && segment.block.type === 'text' && !segment.block.text.isBlank)
       return segment.key
   }
 

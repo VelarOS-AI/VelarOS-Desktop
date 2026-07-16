@@ -211,6 +211,7 @@ export function TasksPagePresentation({ scheduled, background }: TasksPageModel)
               <section
                 className={cx('section', 'taskListPane')}
                 aria-label={t('tasksPage.scheduledTitle')}
+                data-tour-id="scheduled-task-options"
               >
                 <div className={cx('sectionHeader')}>
                   <div className={cx('sectionHeading')}>
