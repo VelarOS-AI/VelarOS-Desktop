@@ -1061,6 +1061,8 @@ export const zhCNMessages = {
     htmlArtifactReload: '重新运行',
     htmlArtifactShowCode: '显示源码',
     htmlArtifactHideCode: '隐藏源码',
+    htmlArtifactRenderError: '这个页面渲染时出了点问题。',
+    htmlArtifactRetry: '重试',
     richExpand: '展开',
     richCollapse: '收起',
     richSearchTitle: '网页搜索',
@@ -3060,6 +3062,7 @@ export const zhCNMessages = {
     skipStep: '跳过此步',
     interactionHint: '点击高亮区域继续',
     waitingHint: '完成后会自动进入下一步',
+    anchorUnavailableHint: '暂时没有定位到这个位置，可以直接进入下一步',
     welcomeTitle: '欢迎使用 VelarOS',
     welcomeBody:
       'VelarOS 是一个把日常工作、网页办公和项目开发装进同一张桌面的 AI 工作台。\n接下来带你认识常用模块和关键配置，跟着气泡一步步做就好。',
@@ -3084,10 +3087,10 @@ export const zhCNMessages = {
     profileFeatureScheduledTasks: '定时任务',
     profileFeatureMemory: '长期记忆',
     profileFeatureSkills: 'Skills',
+    profileFeatureVelarOSControl: 'VelarOS Control',
     profileFeatureOffice: 'Office 文档',
     profileFeatureWidget: 'Widget 作图',
     profileFeatureHtmlArtifact: 'HTML 流式预览',
-    profileFeatureMultiAgent: '多 Agent 协同',
     profileContinue: '按我的偏好开始',
     profileRecommended: '为你推荐',
     pluginOfferTitle: '官方成员专属：AirJelly',
@@ -3104,9 +3107,14 @@ export const zhCNMessages = {
     pluginInstallAction: '下载安装',
     pluginInstalled: '已安装',
     pluginConfigured: '已自动配置为 AirJelly Lite，AI 能力就绪 ✓',
-    chatHomeTitle: '聊天：一切从这里开始',
+    chatHomeTitle: '对话：一切从这里开始',
     chatHomeBody:
-      '聊天页是与 AI 协作的主入口：布置任务、追问结果、派发长时间后台工作。输入框里可以用 / 唤起技能，用 @ 引用文件与评论。',
+      '点击左侧「对话」会进入右侧工作区启动页，再选择日常任务、项目开发或网页办公。已有会话仍可从下方会话列表直接打开。',
+    chatHomeHint: '点击左侧「对话」',
+    workspaceLauncherTitle: '直接选择要开始的工作区',
+    workspaceLauncherBody:
+      '右侧就是新用户的工作区启动页。直接选择日常任务、项目开发或网页办公，VelarOS 会创建真实会话并进入对应页面。',
+    workspaceLauncherHint: '点击右侧任意一个工作区',
     workspaceSpacesTitle: '再试试顶部工作区切换',
     workspaceSpacesBody:
       '刚才已经完成了一个工作区演示。现在可以点击「日常任务」「项目开发」或「网页办公」打开下拉：点已有成员会立即切换，点底部的新建项可以再创建一个。',
@@ -3129,9 +3137,9 @@ export const zhCNMessages = {
     systemTopicDocumentsPrompt: '介绍一下你能怎样帮我处理电脑上的文档，并给出三个具体例子。',
     systemTopicPlan: '规划今天要做的事',
     systemTopicPlanPrompt: '帮我设计一个简单的今日工作清单，并告诉我哪些步骤可以交给你完成。',
-    topicMultiAgent: '看看多 Agent 协同',
-    systemTopicMultiAgentPrompt:
-      '请派至少两个子 Agent 并行研究：分别给出整理下载目录的方案和风险检查，最后汇总；不要修改任何文件。',
+    systemTopicEmail: '起草一封工作邮件',
+    systemTopicEmailPrompt:
+      '请起草一封简洁的工作邮件模板，用于向团队同步今天的进展、风险和下一步，不要发送。',
     projectTopicTitle: '你对这个项目的哪部分感兴趣？',
     projectTopicStructure: '快速看懂项目结构',
     projectTopicStructurePrompt: '先阅读这个项目，简要介绍目录结构和主要模块，不要修改文件。',
@@ -3139,8 +3147,9 @@ export const zhCNMessages = {
     projectTopicEntryPrompt: '找出这个项目最值得先看的三个入口文件，并说明原因，不要修改文件。',
     projectTopicRun: '了解如何启动项目',
     projectTopicRunPrompt: '请检查这个项目，告诉我本地启动和验证它的正确命令，先不要执行。',
-    projectTopicMultiAgentPrompt:
-      '请派至少两个子 Agent 并行阅读这个项目：一个梳理架构，一个寻找关键入口，最后汇总；不要修改文件。',
+    projectTopicRisk: '检查潜在风险',
+    projectTopicRiskPrompt:
+      '请只读检查这个项目，指出三个最值得关注的潜在风险或维护问题，并给出依据，不要修改文件。',
     browserTopicTitle: '你想让它上网查什么？',
     browserTopicNews: '看看今天的科技动态',
     browserTopicNewsPrompt: '请浏览网页，找出今天值得关注的三条科技动态，并简要总结来源。',
@@ -3148,8 +3157,9 @@ export const zhCNMessages = {
     browserTopicLearnPrompt: '请找一份适合初学者的实用教程，并告诉我为什么推荐它。',
     browserTopicCompare: '比较两个选择',
     browserTopicComparePrompt: '请在网页上比较两款热门 AI 编程工具，列出各自适合的人群和主要差异。',
-    browserTopicMultiAgentPrompt:
-      '请派至少两个子 Agent 并行浏览并比较两款热门 AI 编程工具，最后汇总共同结论和分歧。',
+    browserTopicVerify: '核实一个热门说法',
+    browserTopicVerifyPrompt:
+      '请浏览网页，核实近期一个热门 AI 说法，至少引用两个可靠来源，并说明结论和不确定性。',
     composerAddOpenTitle: '先看看「+」里有什么',
     composerAddOpenBody: '点击输入框左下角的「+」，打开任务增强菜单。',
     composerAddOpenHint: '点击 + 打开菜单',
@@ -3171,9 +3181,6 @@ export const zhCNMessages = {
     chatOutputBody:
       '这里是聊天输出区。回答生成期间只开放这个区域，工具过程、确认卡和最终结果都会留在这里；完整结束后再让你决定去向。',
     chatOutputHint: '等待模型完整回答',
-    workerThreadsTitle: '多 Agent 会在这里协同',
-    workerThreadsBody:
-      '每张卡片是一名子 Agent，可查看各自状态、过程和结果；主 Agent 会等待它们完成后统一汇总。',
     resultLinkTitle: '回答里的链接可以直接操作',
     resultLinkBody:
       '文件链接会在项目或工作区中打开对应文件，网页链接会在网页区打开。现在可以点一下试试，也可以继续。',
@@ -3181,9 +3188,12 @@ export const zhCNMessages = {
     chatFollowupBody: '由你决定继续追问，还是回到引导认识下一个功能。',
     chatFollowupHint: '选择下一步',
     chatContinueAsking: '继续追问',
-    chatContinueAskingHint: '回到输入框，再问一个你关心的问题',
+    chatContinueAskingHint: '高亮聊天区域，持续输入并和 Agent 对话',
     chatContinueTour: '进入下一步',
     chatContinueTourHint: '保留当前对话，继续认识其他功能',
+    chatFreeConversationTitle: '继续和 Agent 对话',
+    chatFreeConversationBody:
+      '聊天区域会保持高亮并可直接操作。你可以持续输入、发送和追问；想继续引导时，再点击「进入下一步」。',
     projectOpenExistingTitle: '选择一个已有项目',
     projectOpenExistingBody:
       '点击「打开文件夹」，从电脑里选择一个已有项目目录。绑定完成后，再决定留在项目工作区还是打开 Workbench。',
@@ -3241,6 +3251,12 @@ export const zhCNMessages = {
     optionalSkillsTitle: 'Skills：给 AI 一套可复用的做事方法',
     optionalSkillsBody:
       '已安装页用于预览、启停、导出和管理 Skills；市场页可以安装更多能力，也可以导入本地 Skill 文件。',
+    optionalVelarOSControlMarketTitle: '在 Skill 市场找到 VelarOS Control',
+    optionalVelarOSControlMarketBody: '点击「市场」，接下来看看这项用于连接其他 Agent 的 Skill。',
+    optionalVelarOSControlMarketHint: '点击「市场」继续',
+    optionalVelarOSControlTitle: 'VelarOS Control：让其他 Agent 使用当前服务商',
+    optionalVelarOSControlBody:
+      '安装后可在「已安装」中导出这项 Skill，交给 Codex、Claude Code、Cursor 等其他 Agent。它们会通过仅限本机的安全控制面向 VelarOS 发送任务，并使用你当前配置的服务商完成工作，也可以等待并读取结果、导航界面；敏感操作仍需你的确认。',
     optionalOfficeTitle: 'Office：直接交付可编辑文档',
     optionalOfficeBody:
       '从输入框左下角「+」进入「插件 → Office」，可以整体开启，也可以只选 Word、Excel、PowerPoint、PDF 或 LaTeX。告诉 AI 内容、数据和保存位置，它会生成可继续编辑的真实文件。',
@@ -3250,9 +3266,6 @@ export const zhCNMessages = {
     optionalHtmlArtifactTitle: 'HTML Artifact：边生成边预览页面',
     optionalHtmlArtifactBody:
       '从输入框左下角「+」开启 HTML Artifact 后，AI 会把 HTML、CSS 和 JavaScript 以流式增量写入隔离预览块，生成过程中就能看到页面逐步成形。适合原型、仪表盘和交互网页，完成后还可全屏预览、查看源码或下载 HTML。',
-    optionalMultiAgentTitle: '多 Agent：把复杂任务拆开并行做',
-    optionalMultiAgentBody:
-      '在输入框里明确要求派多个子 Agent，并说明各自分工。运行时会出现子 Agent 卡片，可以展开查看进度和结果，再由主 Agent 汇总。',
     modelDeepTitle: '模型配置：这几项最常用',
     modelDeepBody:
       '「服务商」决定 AI 用谁的模型（AirJelly 已为你配好，也支持自带 API Key 的任何服务商）；「默认模型」是聊天与工作台的主力；下方「辅助模型」可以为翻译、补全、摘要这类小任务单独指定更快的模型，省钱提速。',
@@ -3261,11 +3274,12 @@ export const zhCNMessages = {
       '这里决定 AI 执行敏感操作（改文件、跑命令）前要不要先征求确认。默认稳妥模式会弹卡片等你批准；熟悉之后可以放宽，让它更自主。旁边还有沙箱和系统通知开关。',
     finishTitle: '就绪，开始使用吧',
     finishBody:
-      '完成后哈基米会出来打招呼。以后哪里不懂，直接问它；它既能接任务，也能按你的问题定制引导。想重看：点击左下角头像，选择「新手引导」。',
+      '完成后哈基米会出来打招呼。以后哪里不懂，直接问它；它既能接任务，也能按你的问题定制引导。接下来会直接打开左下角账户面板，并标出重新观看入口。',
     petTourGreeting: '你好，我是哈基米喵。有不懂的地方就问我，我会按你想学的内容定制引导。',
     finishCta: '完成',
-    skipRestartTitle: '以后想继续，随时回来',
-    skipRestartBody: '点击左下角头像，在账户菜单中选择「新手引导」，就能从头重新开始。',
+    skipRestartTitle: '从这里重新打开新手引导',
+    skipRestartBody:
+      '左下角账户面板已经打开，聚焦的「新手引导」就是重新观看入口。每个版本只会自动展示一次，之后需要时可以从这里手动打开。',
     guideBadge: 'AI 引导',
     guideInputPlaceholder: '想看哪里？告诉我…',
     guideInputSend: '发送',

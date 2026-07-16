@@ -173,6 +173,26 @@ function formatToolSpaceTargets(targets: string[], locale?: AppLocale): Nullable
   return targets.map((target) => formatToolSpaceTarget(target, locale)).join(separator)
 }
 
+function getToolReadSkillNames(toolName: string, args: Nullable<Record<string, any>>): string[] {
+  if (toolName !== 'tool_read') return []
+
+  return readStringArray(args, 'ids')
+    .map((id) => id.trim().replace(/^skill:/iu, '').trim())
+    .filter((id) => !id.isBlank)
+}
+
+function formatToolReadSkillNames(
+  toolName: string,
+  args: Nullable<Record<string, any>>,
+  locale?: AppLocale
+): Nullable<string> {
+  const skillNames = getToolReadSkillNames(toolName, args)
+  if (skillNames.isEmpty) return null
+
+  const separator = locale ? translateMessage(locale, 'common.shortListSeparator') : ', '
+  return skillNames.join(separator)
+}
+
 function getPrimaryArgPreview(
   args: Nullable<Record<string, any>>,
   pathFormatter?: PathDisplayFormatter,
@@ -220,7 +240,7 @@ function getPrimaryArgPreview(
 }
 
 export function getToolDetailItems(
-  block: Pick<ToolCallBlock, 'args'>,
+  block: Pick<ToolCallBlock, 'toolName' | 'args'>,
   pathFormatter?: PathDisplayFormatter,
   locale?: AppLocale
 ): string[] {
@@ -251,6 +271,9 @@ export function getToolDetailItems(
 
     details.push(detail)
   }
+
+  getToolReadSkillNames(block.toolName, args).forEach(pushDetail)
+  if (!details.isEmpty) return details
 
   readStringArray(args, 'paths').forEach((path) => pushDetail(formatPath(path, cwdFormatter)))
   pathValues.forEach((path) => pushDetail(path ? formatPath(path, cwdFormatter) : null))
@@ -373,7 +396,9 @@ export function getToolActivitySummary(
   const args = asRecord(block.args)
   const cwdFormatter = wrapFormatterWithCwd(pathFormatter, readString(args, 'cwd'))
   const displayName = getToolDisplayName(block.toolName, locale)
-  const preview = getPrimaryArgPreview(args, cwdFormatter, locale)
+  const preview =
+    formatToolReadSkillNames(block.toolName, args, locale) ??
+    getPrimaryArgPreview(args, cwdFormatter, locale)
   const action = preview ? `${displayName} · ${preview}` : displayName
 
   return block.isRunning
@@ -382,13 +407,16 @@ export function getToolActivitySummary(
 }
 
 export function getToolDetailSummary(
-  block: Pick<ToolCallBlock, 'args'>,
+  block: Pick<ToolCallBlock, 'toolName' | 'args'>,
   pathFormatter?: PathDisplayFormatter,
   locale?: AppLocale
 ): Nullable<string> {
   const args = asRecord(block.args)
   const cwdFormatter = wrapFormatterWithCwd(pathFormatter, readString(args, 'cwd'))
-  return getPrimaryArgPreview(args, cwdFormatter, locale)
+  return (
+    formatToolReadSkillNames(block.toolName, args, locale) ??
+    getPrimaryArgPreview(args, cwdFormatter, locale)
+  )
 }
 
 export function getToolResultSummary(

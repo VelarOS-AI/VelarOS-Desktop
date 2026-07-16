@@ -286,6 +286,9 @@ export function shouldRenderSegmentOutsideProcessedActivityDisclosure(
   if (block.type === 'scheduled-task-proposal')
     return !options.consumedScheduledTaskProposalIds?.has(block.proposal.id)
 
+  // HTML artifact 是用户要看的成品预览,始终展开在「已处理」折叠外,不能被工具活动收起。
+  if (block.type === 'html-artifact') return true
+
   return block.type === 'tool-call' && isToolActivitySummaryExcludedToolCall(block)
 }
 

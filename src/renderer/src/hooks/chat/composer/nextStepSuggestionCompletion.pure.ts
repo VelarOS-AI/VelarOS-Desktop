@@ -5,19 +5,29 @@ function normalizeCompletionText(value: string): string {
 }
 
 /**
- * 下一步建议不是默认抽屉：只有用户已经输入了非空前缀，且该前缀能命中提示词时才展示。
+ * 输入框为空时展示全部下一步建议；用户开始输入后只保留前缀命中项。
  */
 export function matchNextStepSuggestionPrefix(
   suggestions: readonly ChatSuggestionItem[],
   input: string
 ): ChatSuggestionItem[] {
   if (input.includes('\n')) return []
+  if (input.length === 0) return [...suggestions]
 
   const normalizedPrefix = normalizeCompletionText(input)
   if (!normalizedPrefix) return []
 
   return suggestions.filter((suggestion) =>
     normalizeCompletionText(suggestion.prompt).startsWith(normalizedPrefix)
+  )
+}
+
+export function findHighestConfidenceNextStepSuggestion(
+  suggestions: readonly ChatSuggestionItem[]
+): ChatSuggestionItem | undefined {
+  return suggestions.reduce<ChatSuggestionItem | undefined>(
+    (best, suggestion) => (!best || suggestion.confidence > best.confidence ? suggestion : best),
+    undefined
   )
 }
 

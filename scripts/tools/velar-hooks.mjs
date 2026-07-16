@@ -38,6 +38,7 @@ Folder+Session 模型：--session 既可是对话(folder)id，也可是其中某
 
 Usage:
   node scripts/tools/velar-hooks.mjs list                                                   # 列出所有对话+工作区成员(id/space/标题/活跃)
+  node scripts/tools/velar-hooks.mjs ping [--timeout-ms N]                                   # renderer hook 桥活性探测(ping/pong 往返;零副作用,不建会话)
   node scripts/tools/velar-hooks.mjs events [--after N] [--session ID] [--kind KIND]
   node scripts/tools/velar-hooks.mjs send --session ID [--workspace-context ID] [--workspace-root PATH] [发送配置] <message>   # 每次都把会话窗口带到前台聚焦（操作可见）
   node scripts/tools/velar-hooks.mjs guide --session ID [--workspace-context ID] <message>
@@ -58,7 +59,7 @@ Usage:
   node scripts/tools/velar-hooks.mjs plugin list|install <id>|enable <id>|disable <id>          # 资源插件运维（headless 驱动插件市场链路；装态轮询 plugin list）
   node scripts/tools/velar-hooks.mjs navigate --page settings [--tab plugins] [--focus provider]   # 主窗口页面导航（控制面，官方账号）
   node scripts/tools/velar-hooks.mjs config get --key chat|system                               # 读配置（控制面，官方账号）
-  node scripts/tools/velar-hooks.mjs config patch --key chat --json '{"provider":"airjelly"}'   # 顶层浅合并改配置（控制面，官方账号）
+  node scripts/tools/velar-hooks.mjs config patch --key chat --json '{"provider":"<provider-id>","model":"<model-id>"}'   # 顶层浅合并改配置（控制面，官方账号）
   node scripts/tools/velar-hooks.mjs bubble show --title T --body B [--anchor ID] [--options a=选项A,b=选项B] [--input] [--next]  # AI 引导气泡
   node scripts/tools/velar-hooks.mjs bubble wait [--bubble ID] [--timeout-ms N]                 # 等用户应答（optionId/text/next/dismiss）
   node scripts/tools/velar-hooks.mjs bubble hide
@@ -1013,6 +1014,18 @@ async function main() {
     console.log(
       JSON.stringify(listResult, null, 2)
     )
+    return
+  }
+
+  if (command === 'ping') {
+    // renderer hook 桥活性探测(ping/pong 往返):不建会话、不发消息、不聚焦窗口。
+    // 取代旧的「回一个字:好」send 探针;alive=false 多为 HMR 杀桥/renderer 编译错误。
+    const timeoutMs = Number.parseInt(optionalFlag(flags, 'timeout-ms') ?? '', 10)
+    const pingResult = await postHookCommand({
+      kind: 'bridge_ping',
+      ...(Number.isFinite(timeoutMs) ? { timeoutMs } : {}),
+    })
+    console.log(JSON.stringify(pingResult, null, 2))
     return
   }
 

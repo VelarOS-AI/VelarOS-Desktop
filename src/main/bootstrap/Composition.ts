@@ -42,7 +42,7 @@ import { ConfigStore } from '../config/Store'
 import type { VelarOSDeploymentConfiguration } from '../EnvSchema'
 import { env, readVelarOSDeploymentConfiguration } from '../EnvSchema'
 import { createExecutionRuntime } from '../execution/Runtime'
-import { velarHookBridgeReady } from '../hooks/VelarHookBridgeReady'
+import { velarHookBridgePing, velarHookBridgeReady } from '../hooks/VelarHookBridgeReady'
 import { VelarHookCommandGateway } from '../hooks/VelarHookCommandGateway'
 import { VelarHookGuideRelay } from '../hooks/VelarHookGuideRelay'
 import { VelarHookHttpServer } from '../hooks/VelarHookHttpServer'
@@ -1063,6 +1063,27 @@ function createVelarHookCommandGateway(
       await openPetWindow({ locale: toOptional(normalizeHookText(command.locale)) })
       authorization.assertCurrent()
       return { opened: true }
+    },
+    bridgePing: async (command, authorization) => {
+      // 无副作用活性探测:向主窗口 renderer 桥发 ping(nonce),等 pong 往返。
+      // 不建会话、不发消息、不聚焦窗口——取代 agent-lab 旧的「回一个字:好」send 探针
+      // (那会在用户侧边栏留下探活会话垃圾)。ready 锁存抓不到 HMR 假死,往返才算数。
+      const window = getVelarHookTargetWindow()
+      if (!window) return { alive: false, reason: 'no_window' }
+
+      const nonce = `bridge-ping-${randomUUID()}`
+      const timeoutMs = Math.min(Math.max(command.timeoutMs ?? 5_000, 500), 30_000)
+      const startedAt = Date.now()
+      // 先登记 waiter 再发事件,避免 pong 抢在登记前到达。
+      const pongPromise = velarHookBridgePing.waitForPong(nonce, timeoutMs)
+      typedIpc.renderer.send(window.webContents, IpcChannel.Chat_HookBridgePing, { nonce })
+      const alive = await pongPromise
+      authorization.assertCurrent()
+      return {
+        alive,
+        roundTripMs: alive ? Date.now() - startedAt : null,
+        timeoutMs,
+      }
     },
     resolveSessionId: async (rawSessionId) => chatService.resolveHookMemberSessionId(rawSessionId),
   })

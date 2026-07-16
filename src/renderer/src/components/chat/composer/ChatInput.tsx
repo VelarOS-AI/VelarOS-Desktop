@@ -14,6 +14,7 @@ import { ImagePreviewDialog } from '@velaros/ui/primitives/overlays/ImagePreview
 import { useAppResourcePluginAvailabilitySnapshot } from '@hooks/app/useAppResourcePluginAvailability'
 import { buildChatInputComposerAddMenuProps } from '@hooks/chat/composer/buildChatInputComposerAddMenuProps'
 import {
+  findHighestConfidenceNextStepSuggestion,
   isNextStepSuggestionExactMatch,
   matchNextStepSuggestionPrefix,
 } from '@hooks/chat/composer/nextStepSuggestionCompletion.pure'
@@ -99,7 +100,7 @@ export interface ChatInputFieldControl {
 }
 
 export interface ChatInputSuggestionControl {
-  /** 单轮完成后的候选提示词；输入命中前缀时才打开，与 Skill 共用输入框上方的位置。 */
+  /** 单轮完成后的候选提示词；空输入时全部展示，输入后按前缀过滤。 */
   options?: ChatSuggestionItem[]
   selectedId?: LooseOptional<string>
   onSelect?: (id: string) => void
@@ -456,7 +457,9 @@ export function ChatInput({ control, density = 'default' }: ChatInputProps): Rea
     () => matchNextStepSuggestionPrefix(followUpSuggestions, value),
     [followUpSuggestions, value]
   )
-  const recommendedFollowUpSuggestion = visibleFollowUpSuggestions.first
+  const recommendedFollowUpSuggestion = findHighestConfidenceNextStepSuggestion(
+    visibleFollowUpSuggestions
+  )
   const canAcceptInlineCompletion =
     !composerDisabled &&
     !!recommendedFollowUpSuggestion &&
@@ -469,12 +472,21 @@ export function ChatInput({ control, density = 'default' }: ChatInputProps): Rea
     ? selectedFollowUpSuggestionId
     : undefined
 
-  const acceptFollowUpSuggestion = (suggestion: ChatSuggestionItem): void => {
+  const completeFollowUpSuggestion = (suggestion: ChatSuggestionItem): void => {
     onSelectFollowUpSuggestion?.(suggestion.id)
     handleSelectManualTestPrompt({
       id: `next-step:${suggestion.id}`,
       title: suggestion.prompt,
       prompt: suggestion.prompt,
+    })
+  }
+
+  const sendFollowUpSuggestion = (suggestion: ChatSuggestionItem): void => {
+    onSelectFollowUpSuggestion?.(suggestion.id)
+    void requestSend({
+      value: suggestion.prompt,
+      files,
+      virtualPasteReferences: [...virtualPasteReferences],
     })
   }
 
@@ -985,7 +997,7 @@ export function ChatInput({ control, density = 'default' }: ChatInputProps): Rea
       <ComposerNextStepSuggestionMenu
         suggestions={visibleFollowUpSuggestions}
         selectedId={visibleSelectedFollowUpSuggestionId}
-        onSelect={acceptFollowUpSuggestion}
+        onSelect={sendFollowUpSuggestion}
         label={t('chat.nextStepSuggestionsTitle')}
         disabled={composerDisabled}
       />
@@ -1098,7 +1110,7 @@ export function ChatInput({ control, density = 'default' }: ChatInputProps): Rea
                   recommendedFollowUpSuggestion
                 ) {
                   event.preventDefault()
-                  acceptFollowUpSuggestion(recommendedFollowUpSuggestion)
+                  completeFollowUpSuggestion(recommendedFollowUpSuggestion)
                   return
                 }
                 if (commentMentionMenu.handleKeyDown(event)) return

@@ -42,7 +42,7 @@ export function ComposerNextStepSuggestionMenu({
               className={cx('item', selected && 'itemSelected')}
               disabled={disabled}
               onMouseDown={(event) => {
-                // 保持 textarea 焦点；点击箭头所在行会直接补全提示词。
+                // 保持 textarea 焦点；点击建议行会直接发送该提示词。
                 event.preventDefault()
               }}
               onClick={() => onSelect(suggestion)}

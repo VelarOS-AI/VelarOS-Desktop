@@ -149,26 +149,23 @@ export async function waitForTranscript(
 }
 
 /**
- * 桥活性前置探针:发一条极小任务,确认 renderer 真在消费 hook send(会话落地)。
+ * 桥活性前置探针:bridge_ping(main→renderer→main 往返),确认 renderer 桥真在消费事件。
  *
  * 背景坑:编辑 chat runtime hook 触发 HMR 后,hook 桥监听会静默断掉——main 侧命令照常
- * accepted/completed,renderer 却不处理,所有会话 sessionFound:false,整轮电池白烧。
- * 电池开跑前调用本探针可立刻发现;恢复法=touch src/renderer/index.html 触发 vite 整页重载。
+ * accepted/completed,renderer 却不处理,整轮电池白烧。ping 往返能抓到这种假死。
+ * 探活零副作用:不建会话、不发消息、不聚焦窗口(旧版发「回一个字:好」的 send 探针会在
+ * 用户侧边栏留下探活会话垃圾,用户多次投诉后废除,勿改回)。
+ * 恢复法=touch src/renderer/index.html 触发 vite 整页重载。
  */
 export async function ensureBridgeAlive({ timeoutMs = 45_000, autoHeal = true } = {}) {
   const probeOnce = async (ms) => {
-    // 固定单例会话:探针曾用时间戳 id 每次新开会话,把用户侧边栏刷成 173 个「回一个字:好」
-    // 心跳垃圾(用户实拍投诉)。复用固定 id 后全 harness 生命周期至多 1 个条目。
-    const sid = 'bridge-probe'
-    const sent = await command({ kind: 'send_task', sessionId: sid, message: '回一个字:好' })
-    if (!sent?.ok) throw new Error(`bridge probe send 被拒: ${JSON.stringify(sent?.error)}`)
     const deadline = Date.now() + ms
-    while (Date.now() < deadline) {
-      const res = await command({ kind: 'get_transcript', sessionId: sid, limit: 2 }).catch(() => null)
-      if (res?.data?.sessionFound) return true
+    for (;;) {
+      const res = await command({ kind: 'bridge_ping', timeoutMs: 5_000 }).catch(() => null)
+      if (res?.ok && res?.data?.alive) return true
+      if (Date.now() >= deadline) return false
       await sleep(2_000)
     }
-    return false
   }
 
   if (await probeOnce(timeoutMs)) return true
@@ -185,7 +182,7 @@ export async function ensureBridgeAlive({ timeoutMs = 45_000, autoHeal = true } 
   }
 
   throw new Error(
-    'hook 桥断开(send accepted 但会话从未落地)且自愈失败。多为 renderer HMR 杀桥/编译错误——' +
+    'hook 桥断开(bridge_ping 无 pong)且自愈失败。多为 renderer HMR 杀桥/编译错误——' +
       '查 vite 输出;手动恢复:touch src/renderer/index.html 或重启 app。'
   )
 }

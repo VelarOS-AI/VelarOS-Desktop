@@ -1,16 +1,17 @@
 /**
- * 引导完成状态持久化：纯渲染层标志，走 localStorage（判例：renderer-preferences）。
- * 每个引导按 id 记录完成/跳过与对应内容版本；重置即删记录。
+ * 引导展示状态持久化：纯渲染层标志，走 localStorage（判例：renderer-preferences）。
+ * 每个引导按 id 记录首次展示/完成/跳过与对应内容版本；重置即删记录。
  */
 import { createLocalStorageJsonStore } from '@utils/storage'
 
 import type { TourDefinition } from './tourTypes'
 
 export type TourFinishStatus = 'completed' | 'skipped'
+type TourProgressStatus = TourFinishStatus | 'shown'
 
 interface TourProgressRecord {
   version: number
-  status: TourFinishStatus
+  status: TourProgressStatus
   finishedAt: number
 }
 
@@ -30,7 +31,12 @@ function normalizeTourProgressState(value: unknown): TourProgressState {
 
     const candidate = raw as Partial<TourProgressRecord>
     if (!isNumber(candidate.version)) continue
-    if (candidate.status !== 'completed' && candidate.status !== 'skipped') continue
+    if (
+      candidate.status !== 'shown' &&
+      candidate.status !== 'completed' &&
+      candidate.status !== 'skipped'
+    )
+      continue
 
     records[tourId] = {
       version: candidate.version,
@@ -48,10 +54,19 @@ const tourProgressStore = createLocalStorageJsonStore<TourProgressState>({
   normalize: normalizeTourProgressState,
 })
 
-/** 完成记录版本 >= 当前内容版本才算已看过；版本升级会让老记录失效。 */
-export function isTourFinished(tour: Pick<TourDefinition, 'id' | 'version'>): boolean {
+/** 首次展示记录版本 >= 当前内容版本就算已展示；每个版本只自动出现一次。 */
+export function hasTourBeenShown(tour: Pick<TourDefinition, 'id' | 'version'>): boolean {
   const record = tourProgressStore.read().records[tour.id]
   return !!record && record.version >= tour.version
+}
+
+export function markTourShown(tour: Pick<TourDefinition, 'id' | 'version'>): void {
+  tourProgressStore.update((state) => ({
+    records: {
+      ...state.records,
+      [tour.id]: { version: tour.version, status: 'shown', finishedAt: Date.now() },
+    },
+  }))
 }
 
 export function markTourFinished(

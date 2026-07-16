@@ -59,6 +59,7 @@
 | [frontend/css-standard.md](./frontend/css-standard.md) | CSS 与布局标准 |
 | [frontend/chat-stream-serial-rendering.md](./frontend/chat-stream-serial-rendering.md) | 聊天流式渲染串行铁律（单一起搏权威） |
 | [frontend/renderer-stale-chunk-selfheal.md](./frontend/renderer-stale-chunk-selfheal.md) | 消息渲染失败根治：陈旧 chunk 机制与四层防御 |
+| [frontend/html-artifact-streaming.md](./frontend/html-artifact-streaming.md) | HTML artifact 流式渲染：协议解析开关的权威来源（会话级 feature） |
 | [tool-result-truncation-root-cure.md](./tool-result-truncation-root-cure.md) | 工具结果截断根治：预算体系、数据保全与续读契约 |
 | [office-tools-hardening.md](./office-tools-hardening.md) | Office 工具族首次验收：三个致命 bug 根治与依赖清单 |
 | [ui-velar-surfaces.md](./ui-velar-surfaces.md) | Velar 浅色业务表面约定 |

@@ -262,6 +262,7 @@ class WorkspaceRootService {
     const state = this.ensureSessionState(sessionId)
     const browserSiteContext = this.createBrowserSiteContext(sessionId, url)
     state.browserSiteContext = browserSiteContext
+    this.syncBrowserSiteContextIntoRunScope(sessionId, state, browserSiteContext)
     return browserSiteContext
   }
 
@@ -269,6 +270,28 @@ class WorkspaceRootService {
   public clearBrowserSiteContext(sessionId: string): void {
     const state = this.ensureSessionState(sessionId)
     state.browserSiteContext = null
+    this.syncBrowserSiteContextIntoRunScope(sessionId, state, null)
+  }
+
+  /**
+   * 把站点上下文写穿进当前执行的 ALS 克隆态。
+   *
+   * runWithSessionContext 用浅拷贝快照包住整个执行；run 中途 enter/leave 站点只写
+   * 持久 map 态的话，同一 run 内所有经 getCurrentState 的读取（isBrowserModeActive/
+   * getBrowserSiteContext）仍看到克隆里的旧值——enter_browser_site 会当场自相矛盾
+   * （绑定成功却报「尚未激活」）。这里只同步 browserSiteContext 一个字段；
+   * runWithBrowserWorkspace 等显式覆盖作用域（crew lane）不经此路径，不受影响。
+   */
+  private syncBrowserSiteContextIntoRunScope(
+    sessionId: string,
+    persistentState: WorkspaceSessionState,
+    browserSiteContext: Nullable<BrowserSiteContext>
+  ): void {
+    const contextState = this.contextStorage.getStore()
+    if (!contextState || contextState === persistentState) return
+    if (contextState.sessionId !== sessionId) return
+
+    contextState.browserSiteContext = browserSiteContext
   }
 
   /** 获取当前/指定 session 的浏览器站点上下文。 */

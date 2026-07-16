@@ -16,8 +16,10 @@ export type TourTopicChoiceIcon =
   | 'file-text'
   | 'folder'
   | 'list-checks'
-  | 'multi-agent'
   | 'news'
+  | 'pencil'
+  | 'search'
+  | 'shield-check'
   | 'terminal'
   | 'tree'
 
@@ -84,8 +86,10 @@ export interface TourStepDefinition {
   topicChoiceWorkspace?: WorkspaceSpaceKind
   /** topic-choice 展示的用户决策项；选中后把 prompt 写入真实输入框。 */
   topicChoices?: readonly TourTopicChoiceDefinition[]
-  /** chat-followup-choice 选择继续追问时回到的发送步骤。 */
+  /** chat-followup-choice 选择继续追问时进入的自由对话步骤。 */
   followupTargetStepId?: string
+  /** chat-followup-choice 选择继续引导时应跳过自由对话并进入的步骤。 */
+  followupNextStepId?: string
   /** 演示预填：进入本步后把该提示词填进聊天输入框，让用户亲手点发送。 */
   demoDraftKey?: MessageKey
   /** 进入本步时清空输入框，让用户亲手输入内容。 */
@@ -95,6 +99,8 @@ export interface TourStepDefinition {
   allowSkipStep?: boolean
   /** 锚点等待超时后的行为：跳过该步（默认）或降级为居中卡片。 */
   missingAnchor?: 'skip' | 'center'
+  /** 锚点缺失时点“下一步”所需的默认分支，避免交互分支未决导致后续步骤全部保留。 */
+  fallbackBranches?: ReadonlyArray<{ group: string; value: string }>
   /** 个别分支锚点可用更短等待时间快速跳过；默认由 Overlay 使用 8 秒。 */
   anchorTimeoutMs?: number
   /** 点击本步“下一步”时收起输入框内已打开的级联菜单。 */
@@ -117,8 +123,8 @@ export type TourEventSource = (emit: () => void) => () => void
 export interface TourDefinition {
   id: string
   /**
-   * 内容版本。已完成记录绑定版本号；未来引导内容大改时把版本 +1，
-   * 老用户不会被重新打扰（判定见 tourProgressStore.isTourFinished）。
+   * 当前内容版本。代码只维护最新步骤定义；内容大改时提升此值，
+   * 让旧展示记录失效并自动展示当前版（判定见 tourProgressStore.hasTourBeenShown）。
    */
   version: number
   onStart?: () => void

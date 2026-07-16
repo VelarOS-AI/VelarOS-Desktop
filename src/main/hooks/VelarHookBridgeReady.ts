@@ -65,3 +65,36 @@ export class VelarHookBridgeReadyRegistry {
 }
 
 export const velarHookBridgeReady = new VelarHookBridgeReadyRegistry()
+
+/**
+ * Hook 桥活性 ping/pong 注册表。
+ *
+ * ready 是一次性锁存：renderer 订阅挂上后上报，HMR/整页重载把监听杀掉时不清位，
+ * 会留下「假就绪」。bridge_ping 走真实往返——主进程发 Chat_HookBridgePing(nonce)，
+ * renderer 桥收到后回 Chat_HookBridgePong(nonce)，等到 pong 才算活。
+ */
+export class VelarHookBridgePingRegistry {
+  private readonly waitersByNonce = new Map<string, (alive: boolean) => void>()
+
+  /** 登记 nonce 并等待 pong；超时返回 false。 */
+  public async waitForPong(nonce: string, timeoutMs: number): Promise<boolean> {
+    return new Promise<boolean>((resolve) => {
+      const timer = setTimeout(() => {
+        this.waitersByNonce.delete(nonce)
+        resolve(false)
+      }, timeoutMs)
+      this.waitersByNonce.set(nonce, (alive) => {
+        clearTimeout(timer)
+        this.waitersByNonce.delete(nonce)
+        resolve(alive)
+      })
+    })
+  }
+
+  /** renderer 回报 pong。未知 nonce（已超时/重复回报）静默忽略。 */
+  public resolvePong(nonce: string): void {
+    this.waitersByNonce.get(nonce)?.(true)
+  }
+}
+
+export const velarHookBridgePing = new VelarHookBridgePingRegistry()

@@ -32,8 +32,14 @@ const JUNK_SESSION_PREFIXES = [
 const JUNK_WORKSPACE_MARKERS = ['VelarLab', 'agent-lab-runs', 'tools-agent-lab-runs']
 
 function appRunning() {
+  // 只认「本仓的 Electron 主进程」：注册表内存态由它持有。曾用 pgrep "bun run dev" 误伤
+  // 其他项目(如 AirJelly)的 dev 服务器——任何仓的 dev 命令都会命中,导致 app 已停仍拒绝清扫。
+  const repoRoot = new URL('../../', import.meta.url).pathname.replace(/\/$/, '')
   try {
-    const out = execSync('pgrep -f "bun run dev" || true', { encoding: 'utf8' }).trim()
+    const out = execSync(
+      `pgrep -f ${JSON.stringify(`${repoRoot}/node_modules/.bun/electron`)} || true`,
+      { encoding: 'utf8' }
+    ).trim()
     return out.length > 0
   } catch {
     return false

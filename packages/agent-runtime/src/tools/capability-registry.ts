@@ -172,6 +172,7 @@ class ToolCapabilityRegistry {
         roleId: ctx.role.id,
         browserModeActive: ctx.isBrowserModeActive(),
         hasWorkspaceRoot: ctx.hasWorkspaceRoot(),
+        activeWorkspaceSpace: ctx.codingSession.getActiveWorkspaceSpace?.(),
       })
       const systemEnabled = ctx.isToolSystemEnabled(name)
       const categoryAllowed = ctx.codingSession.isToolCategoryAllowed(entry.categoryId)

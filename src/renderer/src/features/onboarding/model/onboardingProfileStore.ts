@@ -8,10 +8,10 @@ export type OnboardingOptionalFeature =
   | 'scheduled-tasks'
   | 'memory'
   | 'skills'
+  | 'velaros-control'
   | 'office'
   | 'widget'
   | 'html-artifact'
-  | 'multi-agent'
 
 export interface OnboardingProfile {
   role: OnboardingRole
@@ -39,10 +39,10 @@ const OptionalFeatureValues = new Set<OnboardingOptionalFeature>([
   'scheduled-tasks',
   'memory',
   'skills',
+  'velaros-control',
   'office',
   'widget',
   'html-artifact',
-  'multi-agent',
 ])
 
 function normalizeOnboardingProfileState(value: unknown): OnboardingProfileState {

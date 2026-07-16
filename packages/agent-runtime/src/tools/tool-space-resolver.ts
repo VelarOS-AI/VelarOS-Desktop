@@ -11,6 +11,7 @@ import {
   expandToolSpaceCategoryList,
   isToolCategoryHiddenByWorkspaceIsolation,
 } from '@velaros/core/constants/toolSpacePolicy'
+import type { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import type {
   AgentRoleId,
   ChatPromptFeatureId,
@@ -29,6 +30,7 @@ import { buildToolAccessDecision, type ToolAccessDecision } from './access-decis
 import {
   decideToolCategoryAccess,
   resolveActiveWorkspaceSpace,
+  type ToolAccessRuntimeState,
   type ToolCategoryAccessDecision,
   type ToolCategoryUnavailableReason,
 } from './access-policy'
@@ -97,6 +99,8 @@ interface ToolSpaceResolverCodingSession {
   hasToolCategoryAccess(categoryId: ToolCategoryId): boolean
   isToolCategoryAllowed?: (categoryId: ToolCategoryId) => boolean
   getEnabledPromptFeatures(): ChatPromptFeatureId[]
+  /** 会话声明/切换后的当前工作区身份；可选——缺失时空间判定回退运行态推断。 */
+  getActiveWorkspaceSpace?: () => WorkspaceSpaceKind
 }
 
 interface ToolSpaceResolverContext {
@@ -696,11 +700,9 @@ function hasRuntimeToolInWorkspaceBundle(
   )
 }
 
-function resolveWorkspaceBundleCapabilityAccess(input: {
-  roleId: AgentRoleId
-  browserModeActive: boolean
-  hasWorkspaceRoot: boolean
-}): ToolCategoryAccessDecision {
+function resolveWorkspaceBundleCapabilityAccess(
+  input: ToolAccessRuntimeState
+): ToolCategoryAccessDecision {
   const decisions = expandToolSpaceCategoryList(['workspace']).map((categoryId) =>
     decideToolCategoryAccess(categoryId, input)
   )
@@ -715,11 +717,7 @@ function resolveWorkspaceBundleCapabilityAccess(input: {
 
 function resolveCapabilityCategoryAccess(
   categoryId: ToolCategoryId,
-  input: {
-    roleId: AgentRoleId
-    browserModeActive: boolean
-    hasWorkspaceRoot: boolean
-  },
+  input: ToolAccessRuntimeState,
   toolCategoryAccess: ToolCategoryAccessDecision
 ): ToolCategoryAccessDecision {
   if (categoryId === 'workspace') return resolveWorkspaceBundleCapabilityAccess(input)
@@ -813,10 +811,11 @@ function buildToolSpacePages(ctx: ToolSpaceResolverContext): ToolSpacePage[] {
       : runtimeTools.map((tool) => tool.categoryId).filter(isPresent)
   )
   const cards: ToolSpacePage[] = []
-  const runtimeState = {
+  const runtimeState: ToolAccessRuntimeState = {
     roleId: ctx.role?.id ?? 'solo-agent',
     browserModeActive: !!ctx.isBrowserModeActive?.(),
     hasWorkspaceRoot: ctx.hasWorkspaceRoot?.() ?? true,
+    activeWorkspaceSpace: ctx.codingSession.getActiveWorkspaceSpace?.(),
   }
   // 并列工作区隔离：归属其他工作区（项目/浏览器/系统）的分类整类不发卡——不暴露
   // 工具页/能力页/插件页/toolNames。跨工作区能力改走「派子 agent」或「申请整体切换」。

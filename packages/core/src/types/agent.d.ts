@@ -244,7 +244,7 @@ export type StreamWorkerThreadChatEvent = {
     modelImage?: StreamToolResultModelImage;
 } | {
     type: 'notice';
-    kind: 'capability-auto-approval' | 'user-action-card' | 'workspace-auto-approval' | 'system-tool-install' | 'scheduled-task-proposal';
+    kind: 'capability-auto-approval' | 'user-action-card' | 'workspace-auto-approval' | 'system-tool-install' | 'scheduled-task-proposal' | 'flagged-task';
     payload: unknown;
 };
 export interface StreamWorkerThreadPayload {
@@ -465,7 +465,7 @@ export type AgentEvent = {
 } | {
     type: 'notice';
     /** notice 种类 */
-    kind: 'capability-auto-approval' | 'user-action-card' | 'workspace-auto-approval' | 'system-tool-install' | 'scheduled-task-proposal';
+    kind: 'capability-auto-approval' | 'user-action-card' | 'workspace-auto-approval' | 'system-tool-install' | 'scheduled-task-proposal' | 'flagged-task';
     /** notice 载荷，根据 kind 取不同类型 */
     payload: unknown;
 };

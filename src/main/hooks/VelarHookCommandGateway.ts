@@ -42,6 +42,7 @@ interface VelarHookCommandAdapters {
   configOp: VelarHookCommandAdapter<'config_op'>
   guideOp: VelarHookCommandAdapter<'guide_op'>
   petOp: VelarHookCommandAdapter<'pet_op'>
+  bridgePing: VelarHookCommandAdapter<'bridge_ping'>
   /** 把传入 id（可能是 folder 或成员 id）解析到「成员（工作区）会话 id」，统一 send/读/控的寻址。 */
   resolveSessionId: (rawSessionId: string) => Promise<{ sessionId: string; found: boolean }>
 }
@@ -95,7 +96,8 @@ class VelarHookCommandGateway {
       const enriched =
         resolvedCommand.kind === 'list_sessions' ||
         resolvedCommand.kind === 'start_workbench_session' ||
-        resolvedCommand.kind === 'plugin_op'
+        resolvedCommand.kind === 'plugin_op' ||
+        resolvedCommand.kind === 'bridge_ping'
           ? data
           : { ...data, resolvedSessionId: resolved.sessionId, sessionFound: resolved.found }
       this.recordCommandEvent('command.completed', resolvedCommand, commandId, { result: enriched })
@@ -132,6 +134,7 @@ class VelarHookCommandGateway {
       command.kind === 'config_op' ||
       command.kind === 'guide_op' ||
       command.kind === 'pet_op' ||
+      command.kind === 'bridge_ping' ||
       !this.isNonBlank(command.sessionId)
     )
       return { sessionId: (command.sessionId ?? '').trim(), found: true }
@@ -191,6 +194,8 @@ class VelarHookCommandGateway {
         return this.adapters.guideOp(command, authorization)
       case 'pet_op':
         return this.adapters.petOp(command, authorization)
+      case 'bridge_ping':
+        return this.adapters.bridgePing(command, authorization)
     }
   }
 
@@ -257,6 +262,9 @@ class VelarHookCommandGateway {
       }
       return null
     }
+
+    // bridge_ping 是无副作用活性探测，无需 sessionId、无必填参数。
+    if (command.kind === 'bridge_ping') return null
 
     // list_sessions 是会话发现命令，无需 sessionId，但过滤值仍需在边界校验。
     if (command.kind === 'list_sessions') {

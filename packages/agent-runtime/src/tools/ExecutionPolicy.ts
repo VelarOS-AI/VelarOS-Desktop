@@ -2,6 +2,7 @@ import { ToolCategoryDefinitions } from '@velaros/core/constants/toolCategories'
 import {
   getToolSurfaceFallbackChain,
 } from '@velaros/core/constants/toolSurfaceProfiles'
+import type { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import { AppError } from '@velaros/core/error'
 import type { ScopedLog } from '@velaros/core/logger'
 import { logRuntime } from '@velaros/core/logger'
@@ -139,6 +140,8 @@ interface ToolExecutionPolicyCodingSession {
   setToolSurfaceProfile: (profile: ToolSurfaceProfileId, reason?: string) => ToolSurfaceProfileId
   getRunProfile: () => RunProfileSelectionId
   setRunProfile: (profile: RunProfileSelectionId, reason?: string) => RunProfileSelectionId
+  /** 会话声明/切换后的当前工作区身份；可选——缺失时空间判定回退运行态推断。 */
+  getActiveWorkspaceSpace?: () => WorkspaceSpaceKind
 }
 
 interface ToolExecutionPolicyExecution {
@@ -633,6 +636,7 @@ class ToolExecutionPolicy {
         roleId: toolContext.role.id,
         browserModeActive: toolContext.isBrowserModeActive(),
         hasWorkspaceRoot: toolContext.hasWorkspaceRoot(),
+        activeWorkspaceSpace: toolContext.codingSession.getActiveWorkspaceSpace?.(),
       })
       if (!access.allowed) {
         const categoryLabel = ToolCategoryDefinitions[categoryId]?.label ?? categoryId

@@ -129,6 +129,19 @@ const ExplorationPool: readonly ExplorationEntry[] = [
       missingAnchor: 'center',
     },
   },
+  {
+    labelKey: 'tour.profileFeatureVelarOSControl',
+    step: {
+      id: 'explore-velaros-control',
+      anchorId: 'skill-market-tab',
+      titleKey: 'tour.optionalVelarOSControlMarketTitle',
+      bodyKey: 'tour.optionalVelarOSControlBody',
+      location: { page: 'settings', settingsTab: 'skills' },
+      advance: { kind: 'next' },
+      placement: 'bottom',
+      missingAnchor: 'center',
+    },
+  },
 ]
 
 /** 随机抽 N 个探索项（每次点开引导球组合都不同）。 */

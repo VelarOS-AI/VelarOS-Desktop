@@ -64,6 +64,59 @@
   background: color-mix(in srgb, var(--background-panel) 58%, transparent);
 }
 
+/* 无壳制品：不加卡片包装,直接和聊天页融为一体;工具按钮悬浮右上角、hover 才显。 */
+.chromelessRoot {
+  position: relative;
+  width: 100%;
+  min-width: 0;
+}
+
+.floatingActions {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border-radius: var(--ui-radius-control);
+  background: color-mix(in srgb, var(--background-panel-strong, var(--background)) 72%, transparent);
+  backdrop-filter: blur(6px);
+  /* 默认隐藏,悬浮制品才显露右上角工具组。 */
+  opacity: 0;
+  transition: opacity 150ms ease;
+}
+
+.chromelessRoot:hover .floatingActions,
+.chromelessRoot:focus-within .floatingActions {
+  opacity: 1;
+}
+
+.chromelessFrameShell {
+  overflow: visible;
+  width: 100%;
+  min-width: 0;
+  background: transparent;
+}
+
+/* 渲染真损坏时的不打扰内联提示：细条、次要色，仅一句说明 + 重试链接。 */
+.renderErrorNotice {
+  display: flex;
+  align-items: center;
+  gap: var(--ui-space-2);
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--border-subtle, var(--border));
+  background: var(--surface-settings-card);
+}
+
+.renderErrorText {
+  min-width: 0;
+  color: var(--foreground-secondary);
+  font-size: var(--ui-font-caption);
+  line-height: var(--ui-line-compact);
+}
+
 .frameHost {
   width: 100%;
   max-width: 100%;

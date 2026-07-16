@@ -164,10 +164,12 @@
 
 .messageListInner {
   @apply mx-auto flex w-full max-w-[48rem] flex-col gap-5 px-4 pb-44 pt-6;
+  padding-bottom: max(11rem, calc(var(--chat-input-dock-height, 0px) + 0.75rem));
 }
 
 .messageListInnerSide {
   @apply max-w-none gap-3 px-3 pb-36 pt-4;
+  padding-bottom: max(9rem, calc(var(--chat-input-dock-height, 0px) + 0.75rem));
 }
 
 .messageSequence {

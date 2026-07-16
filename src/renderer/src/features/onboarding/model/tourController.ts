@@ -8,7 +8,7 @@ import { useStore } from 'zustand'
 import { createStore, type StoreApi } from 'zustand/vanilla'
 
 import type { OnboardingOptionalFeature } from './onboardingProfileStore'
-import { isTourFinished, markTourFinished, type TourFinishStatus } from './tourProgressStore'
+import { hasTourBeenShown, markTourFinished, type TourFinishStatus } from './tourProgressStore'
 import type { TourDefinition, TourStepDefinition } from './tourTypes'
 
 export interface TourRuntimeState {
@@ -145,7 +145,7 @@ export function selectTourOptionalFeatures(features: readonly OnboardingOptional
   })
 }
 
-/** 在同一分支内回到指定步骤（用于“继续追问 → 再次发送 → 等完整回答”的循环）。 */
+/** 在当前运行序列中跳到指定步骤（用于自由对话与“继续引导”的显式分流）。 */
 export function goToTourStep(stepId: string): void {
   const state = tourStore.getState()
   if (state.status !== 'running') return
@@ -198,7 +198,7 @@ export function handoffTour(): void {
   tourStore.setState(createInitialTourState())
 }
 
-/** 是否应该自动开播（未看完过当前版本）。 */
+/** 是否应该自动开播（当前版本从未自动展示过）。 */
 export function shouldAutoStartTour(tour: TourDefinition): boolean {
-  return tourStore.getState().status === 'idle' && !isTourFinished(tour)
+  return tourStore.getState().status === 'idle' && !hasTourBeenShown(tour)
 }

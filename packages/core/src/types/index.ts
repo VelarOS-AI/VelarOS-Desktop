@@ -1362,6 +1362,11 @@ export interface ChatHookProvideGuidanceEvent {
   timestamp: number
 }
 
+/** hook bridge_ping：主进程探测 renderer hook 桥活性的 ping 事件；renderer 收到后以同 nonce 回 pong。 */
+export interface ChatHookBridgePingEvent {
+  nonce: string
+}
+
 /** hook compact_session：驱动 renderer 对目标会话执行一次真实的手动上下文压缩。 */
 export interface ChatHookCompactSessionEvent {
   sessionId: string

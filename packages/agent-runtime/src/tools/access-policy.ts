@@ -16,6 +16,14 @@ interface ToolAccessRuntimeState {
   browserModeActive: boolean
   /** 当前 session 是否已有工作区 root。 */
   hasWorkspaceRoot: boolean
+  /**
+   * 会话声明（或运行态切换后）的当前工作区身份，声明即事实。
+   *
+   * 缺省时才回退 browserModeActive/hasWorkspaceRoot 推断——推断会把「浏览器工作区
+   * 但尚未绑定站点」的起始页会话误判成 System，导致 browser 工具整族隐身且无法自举
+   * （绑站点本身需要 browser 工具）。
+   */
+  activeWorkspaceSpace?: WorkspaceSpaceKind
 }
 
 /** 类别访问决策结果。 */
@@ -30,6 +38,7 @@ function shouldIsolateBrowserMode(_roleId: AgentRoleId): boolean {
 }
 
 function resolveActiveWorkspaceSpace(state: ToolAccessRuntimeState): WorkspaceSpaceKind {
+  if (state.activeWorkspaceSpace) return state.activeWorkspaceSpace
   if (state.browserModeActive) return WorkspaceSpaceKind.Browser
   if (state.hasWorkspaceRoot) return WorkspaceSpaceKind.Project
 
@@ -45,8 +54,9 @@ function decideToolCategoryAccess(
   categoryId: ToolCategoryId,
   state: ToolAccessRuntimeState
 ): ToolCategoryAccessDecision {
+  const activeSpace = resolveActiveWorkspaceSpace(state)
   const decision = canUseToolCategoryInSpace(categoryId, {
-    activeSpace: resolveActiveWorkspaceSpace(state),
+    activeSpace,
     hasProjectWorkspace: state.hasWorkspaceRoot,
   })
 
@@ -55,8 +65,8 @@ function decideToolCategoryAccess(
       reason: null,
     }
 
-  // Browser site 模式只允许浏览器空间能力，降低网页任务误触本地能力的风险。
-  if (state.browserModeActive && shouldIsolateBrowserMode(state.roleId)) return {
+  // 浏览器工作区只允许浏览器空间能力，降低网页任务误触本地能力的风险。
+  if (activeSpace === WorkspaceSpaceKind.Browser && shouldIsolateBrowserMode(state.roleId)) return {
       allowed: false,
       reason: 'browser-mode-isolation',
     }

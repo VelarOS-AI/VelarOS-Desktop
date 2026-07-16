@@ -1,6 +1,6 @@
 /**
  * 引导宿主：挂在 MainApp 里，持有路由与云端功能上下文，负责——
- * 1. 首次启动自动开播（等启动过场退场，且本引导未完成/未跳过）；
+ * 1. 当前版本首次启动自动开播（等启动过场退场，每个版本只自动展示一次）；
  * 2. 「重新观看」请求消费（设置页按钮 → requestTourStart）；
  * 3. 步骤位置强制（step.location 不满足时替用户导航过去）；
  * 4. event 型推进规则的订阅生命周期。
@@ -13,7 +13,10 @@ import { useLocation, useNavigate } from 'react-router-dom'
 import { useMemoizedFn, useTimerScope } from '@hooks/generic'
 import { getPageIdFromPath, getPagePath } from '@utils/app/layout.utils'
 import { requestInsertChatDraft } from '@utils/chat/chatDraftInsertion.utils'
-import { readOnboardingProjectRoot } from '@utils/onboarding/onboardingInteractionEvents'
+import {
+  dispatchOnboardingOpenAccountMenu,
+  readOnboardingProjectRoot,
+} from '@utils/onboarding/onboardingInteractionEvents'
 import { resolveWorkbenchProjectForRootPath } from '@/features/workbench/models/project/workbenchProjectResolution'
 import { readWorkbenchProjects } from '@/features/workbench/models/project/workbenchProjects'
 import { useI18n } from '@/i18n'
@@ -35,6 +38,7 @@ import {
   tourStore,
   useTourStore,
 } from '../model/tourController'
+import { markTourShown } from '../model/tourProgressStore'
 import type { TourDefinition, TourEligibilityContext } from '../model/tourTypes'
 import {
   clearWorkbenchTourContinuation,
@@ -69,7 +73,11 @@ export function TourHost(): Nullable<ReactElement> {
 
   /** 拉取资格上下文并按 when 过滤步骤后开播。 */
   const launchTour = useMemoizedFn(
-    async (definition: TourDefinition, startStepId?: string): Promise<void> => {
+    async (
+      definition: TourDefinition,
+      startStepId?: string,
+      options: { recordShown?: boolean } = {}
+    ): Promise<void> => {
       if (tourStore.getState().status === 'running') return
 
       const [catalogResult, chatConfigResult] = await Promise.all([
@@ -97,6 +105,7 @@ export function TourHost(): Nullable<ReactElement> {
         tourId: definition.id,
         steps: eligibleSteps.map((step) => step.id),
       })
+      if (options.recordShown) markTourShown(definition)
       startTour(definition, eligibleSteps)
     }
   )
@@ -137,7 +146,8 @@ export function TourHost(): Nullable<ReactElement> {
       () => {
         if (isStartupIntroPresent()) return
         lease.dispose()
-        if (shouldAutoStartTour(NewUserTour)) void launchTour(NewUserTour)
+        if (shouldAutoStartTour(NewUserTour))
+          void launchTour(NewUserTour, undefined, { recordShown: true })
       },
       { label: 'tour.autoStartGate' }
     )
@@ -215,14 +225,19 @@ export function TourHost(): Nullable<ReactElement> {
     }
   }, [status, currentStep, tour])
 
-  const handleSkipTour = useMemoizedFn((): void => {
-    skipTour()
-    showLocalDynamicGuideBubble(`tour-skip-restart-${Date.now()}`, {
-      anchorId: 'sidebar-account',
+  const showRestartLocation = useMemoizedFn((): void => {
+    dispatchOnboardingOpenAccountMenu()
+    showLocalDynamicGuideBubble(`tour-restart-location-${Date.now()}`, {
+      anchorId: 'sidebar-account-tour',
       title: t('tour.skipRestartTitle'),
       body: t('tour.skipRestartBody'),
       placement: 'right',
     })
+  })
+
+  const handleSkipTour = useMemoizedFn((): void => {
+    skipTour()
+    showRestartLocation()
   })
 
   const handleProjectSurfaceChoice = useMemoizedFn(
@@ -256,7 +271,7 @@ export function TourHost(): Nullable<ReactElement> {
 
   const handleChatFollowupChoice = useMemoizedFn(
     (choice: 'continue' | 'next', targetStepId?: string): void => {
-      if (choice === 'continue' && targetStepId) {
+      if (targetStepId) {
         goToTourStep(targetStepId)
         return
       }
@@ -272,6 +287,9 @@ export function TourHost(): Nullable<ReactElement> {
         wakeBeforeGreeting: true,
         greetingAutoDismissMs: 6000,
       })
+      advanceTour()
+      showRestartLocation()
+      return
     }
     advanceTour()
   })

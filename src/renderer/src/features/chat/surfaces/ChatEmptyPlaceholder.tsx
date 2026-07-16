@@ -8,6 +8,7 @@ import {
   WORKSPACE_SPACE_ORDER,
   WorkspaceSpaceIcon,
 } from '@components/business/workspace'
+import { dispatchOnboardingWorkspaceDemoSelected } from '@utils/onboarding/onboardingInteractionEvents'
 import { useI18n } from '@/i18n'
 
 import styles from '@/styles/features/chat/ChatEmptyPlaceholder.module.css'
@@ -35,6 +36,7 @@ export function ChatEmptyPlaceholder({
     setLaunchFailed(false)
     try {
       await onLaunchWorkspace(space)
+      dispatchOnboardingWorkspaceDemoSelected(space, 'launcher')
     } catch (error) {
       log.warn('从启动页创建工作区失败', { error, space })
       setLaunchFailed(true)
@@ -54,7 +56,11 @@ export function ChatEmptyPlaceholder({
           <p className={styles.description}>{t('workspace.launchDescription')}</p>
         </header>
 
-        <div className={styles.workspaceList} aria-label={t('workspace.launchAriaLabel')}>
+        <div
+          className={styles.workspaceList}
+          aria-label={t('workspace.launchAriaLabel')}
+          data-tour-id="workspace-launcher-options"
+        >
           {WORKSPACE_SPACE_ORDER.map((space) => {
             const descriptor = getWorkspaceSpaceDescriptor(space)
             const isLaunching = launchingSpace === space

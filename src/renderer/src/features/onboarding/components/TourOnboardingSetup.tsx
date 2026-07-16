@@ -45,10 +45,10 @@ const OptionalFeatureOptions = [
   { value: 'scheduled-tasks', labelKey: 'tour.profileFeatureScheduledTasks' },
   { value: 'memory', labelKey: 'tour.profileFeatureMemory' },
   { value: 'skills', labelKey: 'tour.profileFeatureSkills' },
+  { value: 'velaros-control', labelKey: 'tour.profileFeatureVelarOSControl' },
   { value: 'office', labelKey: 'tour.profileFeatureOffice' },
   { value: 'widget', labelKey: 'tour.profileFeatureWidget' },
   { value: 'html-artifact', labelKey: 'tour.profileFeatureHtmlArtifact' },
-  { value: 'multi-agent', labelKey: 'tour.profileFeatureMultiAgent' },
 ] as const satisfies ReadonlyArray<{
   value: OnboardingOptionalFeature
   labelKey: MessageKey

@@ -1,3 +1,4 @@
+import type { FlaggedTaskSuggestion } from './flaggedTask';
 import type { ScheduledTaskProposal } from './scheduledTask';
 export type JsonObject = Record<string, unknown>;
 /**
@@ -9,6 +10,16 @@ export type JsonObject = Record<string, unknown>;
 export interface ScheduledTaskProposalBlock {
     type: 'scheduled-task-proposal';
     proposal: ScheduledTaskProposal;
+}
+/**
+ * Agent 顺手发现沉淀成的建议任务卡区块。
+ *
+ * 由 `flag_task` 工具结果经 notice 通道转成；用户「采纳」后由主进程派
+ * 无头 agent 执行，状态经 IPC 推送在卡片上翻转。
+ */
+export interface FlaggedTaskSuggestionBlock {
+    type: 'flagged-task';
+    suggestion: FlaggedTaskSuggestion;
 }
 /** 当前会话可见历史的线性边界。 */
 export interface SessionLineageContext {

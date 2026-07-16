@@ -6,6 +6,7 @@ import {
   type HtmlArtifactRenderPatch,
   normalizeHtmlArtifactExternalUrl,
   resolveHtmlArtifactFrameFit,
+  WIDGET_WHEEL_MESSAGE_TYPE,
 } from '@velaros/html-artifacts'
 
 import { useEventListener, useLatest, useMemoizedFn, useTimerScope } from '@hooks/generic'
@@ -321,6 +322,15 @@ export function WidgetFrame({
       return
     }
 
+    if (data.type === WIDGET_WHEEL_MESSAGE_TYPE) {
+      const wheelData = data as { deltaY?: unknown; deltaX?: unknown }
+      scrollHostContainer(
+        isNumber(wheelData.deltaY) ? wheelData.deltaY : 0,
+        isNumber(wheelData.deltaX) ? wheelData.deltaX : 0
+      )
+      return
+    }
+
     if (data.type === WIDGET_MSG_SEND_PROMPT) {
       const prompt = readString(data.prompt)
       if (prompt) {
@@ -367,8 +377,18 @@ export function WidgetFrame({
 
   useEventListener('message', handleIframeMessage)
 
-  const handleWheelCapture = useMemoizedFn((event: React.WheelEvent<HTMLDivElement>): void => {
-    event.stopPropagation()
+  // 平铺后 iframe 内部无可滚,滚轮必须交还页面:iframe 文档转发的 wheel 消息在这里代滚宿主。
+  const scrollHostContainer = useMemoizedFn((deltaY: number, deltaX: number): void => {
+    let current: Nullable<HTMLElement> = hostRef.current?.parentElement ?? null
+    while (current) {
+      const style = window.getComputedStyle(current)
+      if (/(auto|scroll|overlay)/u.test(style.overflowY) && current.scrollHeight > current.clientHeight) {
+        current.scrollBy({ top: deltaY, left: deltaX })
+        return
+      }
+      current = current.parentElement
+    }
+    window.scrollBy({ top: deltaY, left: deltaX })
   })
 
   const frameHostStyle: React.CSSProperties = fillHost
@@ -381,7 +401,6 @@ export function WidgetFrame({
     <div
       ref={hostRef}
       className={cx('frameHost', fillHost ? 'frameHostFill' : false)}
-      onWheelCapture={handleWheelCapture}
       style={frameHostStyle}
     />
   )

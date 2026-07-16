@@ -68,6 +68,7 @@ class TurnPayload {
         roleId: roleResolution.id,
         browserModeActive: toolContext.isBrowserModeActive(),
         hasWorkspaceRoot: toolContext.hasWorkspaceRoot(),
+        activeWorkspaceSpace: toolContext.codingSession.getActiveWorkspaceSpace(),
       })
     )
 

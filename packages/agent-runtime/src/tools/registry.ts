@@ -33,7 +33,7 @@ class ToolRegistry {
     private readonly promptFeaturePolicy: RuntimePromptFeaturePolicy = defaultRuntimePromptFeaturePolicy
   ) {}
 
-  /** 结合角色、browser 模式、工作区 root 判断类别是否可见。 */
+  /** 结合会话声明空间（优先）与角色、browser 模式、工作区 root 判断类别是否可见。 */
   public isCategoryAvailable(
     ctx: ToolRegistryContext,
     categoryId: RegisteredTool['categoryId']
@@ -42,6 +42,7 @@ class ToolRegistry {
       roleId: ctx.role.id,
       browserModeActive: ctx.isBrowserModeActive(),
       hasWorkspaceRoot: ctx.hasWorkspaceRoot(),
+      activeWorkspaceSpace: ctx.codingSession.getActiveWorkspaceSpace?.(),
     })
   }
 

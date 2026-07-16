@@ -247,13 +247,17 @@ class ToolRegistry {
     // 并列工作区隔离：归属其他工作区的工具（系统类 system-control、项目类 ws_*/git_*、浏览器类）
     // 不暴露为可调用工具。逃生门（workspace_*/dispatch_agent/tool_map，均为 general）与共享能力
     // （web/memory/knowledge）不受影响。历史占位工具单独追加，不走此过滤以保历史完整。
+    // 空间判定声明优先：浏览器工作区未绑定站点时（起始页）运行态推断会误判成 System，
+    // 把 browser 工具整族剥掉且无法自举（绑站点本身需要 browser 工具）。
     const browserModeActive = !!ctx.isBrowserModeActive?.()
     const hasProjectWorkspace = ctx.hasWorkspaceRoot?.() ?? true
-    const activeSpace = browserModeActive
-      ? WorkspaceSpaceKind.Browser
-      : hasProjectWorkspace
-        ? WorkspaceSpaceKind.Project
-        : WorkspaceSpaceKind.System
+    const activeSpace =
+      ctx.codingSession?.getActiveWorkspaceSpace?.() ??
+      (browserModeActive
+        ? WorkspaceSpaceKind.Browser
+        : hasProjectWorkspace
+          ? WorkspaceSpaceKind.Project
+          : WorkspaceSpaceKind.System)
     for (const [name, entry] of entries) {
       if (
         isToolCategoryHiddenByWorkspaceIsolation(entry.categoryId, {

@@ -118,9 +118,21 @@ const WorkbenchTourSteps: readonly TourStepDefinition[] = [
     bodyKey: 'tour.chatFollowupBody',
     hintKey: 'tour.chatFollowupHint',
     content: 'chat-followup-choice',
-    followupTargetStepId: 'workbench-project-topic',
+    followupTargetStepId: 'workbench-project-free-chat',
+    followupNextStepId: 'workbench-finish',
     retreatTargetStepId: 'workbench-project-topic',
     advance: { kind: 'anchor-click' },
+  },
+  {
+    id: 'workbench-project-free-chat',
+    anchorId: 'chat-conversation',
+    titleKey: 'tour.chatFreeConversationTitle',
+    bodyKey: 'tour.chatFreeConversationBody',
+    ctaKey: 'tour.chatContinueTour',
+    placement: 'auto',
+    missingAnchor: 'center',
+    advance: { kind: 'next' },
+    retreatTargetStepId: 'workbench-project-followup',
   },
   {
     id: 'workbench-finish',
@@ -225,7 +237,7 @@ export function WorkbenchTourContinuationHost({
       onSkipTour={() => finish('skipped')}
       onEnsureLocation={() => undefined}
       onChatFollowupChoice={(choice, targetStepId) => {
-        if (choice === 'continue' && targetStepId) {
+        if (targetStepId) {
           const targetIndex = WorkbenchTourSteps.findIndex(
             (candidate) => candidate.id === targetStepId
           )

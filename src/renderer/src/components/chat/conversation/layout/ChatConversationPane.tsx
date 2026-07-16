@@ -1,10 +1,12 @@
 import {
+  type CSSProperties,
   lazy,
   type ReactElement,
   type ReactNode,
   Suspense,
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -241,6 +243,8 @@ export function ChatConversationPane({
 }: ChatConversationPaneProps): ReactElement {
   const showThinkingProcess = useChatThinkingVisibility()
   const { t } = useI18n()
+  const inputDockRef = useRef<HTMLElement>(null)
+  const [inputDockHeight, setInputDockHeight] = useState(0)
   const objectAssemblySource524 = conversation
   const {
     sessionId,
@@ -272,6 +276,30 @@ export function ChatConversationPane({
   const [goalLifecycleArtifact, setGoalLifecycleArtifact] =
     useState<Nullable<ActiveContextArtifact>>(null)
   const [goalLifecycleBusy, setGoalLifecycleBusy] = useState(false)
+
+  useLayoutEffect(() => {
+    const inputDock = inputDockRef.current
+    if (!inputDock) return
+
+    const syncInputDockHeight = (): void => {
+      const nextHeight = Math.ceil(inputDock.getBoundingClientRect().height)
+      setInputDockHeight((currentHeight) =>
+        currentHeight === nextHeight ? currentHeight : nextHeight
+      )
+    }
+
+    syncInputDockHeight()
+
+    const ResizeObserverConstructor = globalThis.ResizeObserver
+    if (!ResizeObserverConstructor) {
+      globalThis.addEventListener('resize', syncInputDockHeight)
+      return () => globalThis.removeEventListener('resize', syncInputDockHeight)
+    }
+
+    const observer = new ResizeObserverConstructor(syncInputDockHeight)
+    observer.observe(inputDock)
+    return () => observer.disconnect()
+  }, [])
 
   const liveStatusResetKey = [sessionId, runtime.lastRunStartedAt ?? ''].join(':')
   const displayedLiveTraceSummary = useQueuedLiveStatusText(
@@ -675,7 +703,11 @@ export function ChatConversationPane({
     [renderWorkerThreadPanel, workerThreadPlacement]
   )
   return (
-    <section className={cx('chatPane', variant === 'side' && 'chatPaneSide')}>
+    <section
+      className={cx('chatPane', variant === 'side' && 'chatPaneSide')}
+      data-tour-id="chat-conversation"
+      style={{ '--chat-input-dock-height': `${inputDockHeight}px` } as CSSProperties}
+    >
       <div key={conversationRefreshKey} className={styles.conversationBody}>
         <ScrollArea
           ref={scrollRef}
@@ -803,7 +835,11 @@ export function ChatConversationPane({
         />
       </div>
 
-      <section className={styles.inputDock} aria-label={t('chat.composerRegionAriaLabel')}>
+      <section
+        ref={inputDockRef}
+        className={styles.inputDock}
+        aria-label={t('chat.composerRegionAriaLabel')}
+      >
         <div className={cx('inputDockInner', variant === 'side' && 'inputDockInnerSide')}>
           <div className={styles.inputDockSurface}>{composer}</div>
         </div>

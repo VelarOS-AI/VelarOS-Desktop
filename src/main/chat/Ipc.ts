@@ -27,6 +27,7 @@ import type {
   ChatContextRetrievalIndexDiagnosticsRequest,
   ChatGenerateSuggestionsRequest,
   ChatGetGoalLifecycleRequest,
+  ChatHookBridgePingEvent,
   ChatLoadOlderMessagesRequest,
   ChatLoadSessionWorkspacePayloadRequest,
   ChatLoadWorkerThreadDetailRequest,
@@ -59,7 +60,7 @@ import type {
 import { IpcChannel } from '@velaros/ipc'
 
 import { cloudSessionAccess } from '../account/CloudSessionAccess'
-import { velarHookBridgeReady } from '../hooks/VelarHookBridgeReady'
+import { velarHookBridgePing, velarHookBridgeReady } from '../hooks/VelarHookBridgeReady'
 import { IpcEndpoint } from '../ipc/Base'
 import { typedIpc } from '../ipc/TypedIpc'
 
@@ -168,6 +169,15 @@ class ChatIpc extends IpcEndpoint {
       velarHookBridgeReady.markReady(webContentsId)
       event.sender.once('destroyed', () => velarHookBridgeReady.forget(webContentsId))
     })
+
+    // hook 桥活性 pong：renderer 对 Chat_HookBridgePing(nonce) 的回执，证明桥监听真在消费事件。
+    this.handleRaw(
+      IpcChannel.Chat_HookBridgePong,
+      (_event, payload: ChatHookBridgePingEvent): void => {
+        cloudSessionAccess.assertAuthenticated()
+        velarHookBridgePing.resolvePong(payload.nonce)
+      }
+    )
 
     this.handleRaw(
       IpcChannel.Chat_GetStreamSnapshots,

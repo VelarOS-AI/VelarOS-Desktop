@@ -124,7 +124,10 @@ const ResidentControlToolNames = [
 // 注意:注册面只暴露聚合器(导航是 browser_act 的 action、正文提取是 browser_extract),
 // 别再写细粒度旧名 browser_navigate_page/browser_extract_page_content——那是已收敛进
 // 聚合器的内部 dispatch,常驻名单挂旧名会静默 no-op(审计抓出的陈旧指针)。
+// enter_browser_site 必须常驻:起始页会话尚未绑定站点时,页面操作聚合器全部被
+// isAvailable(browser.isActive) 门隐藏,它是唯一的自举入口(绑定首个站点)。
 const BrowserSpaceResidentToolNames = [
+  'enter_browser_site',
   'browser_get_page_state',
   'browser_inspect_page',
   'browser_act',

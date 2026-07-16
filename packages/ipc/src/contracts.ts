@@ -40,6 +40,7 @@ import type {
   ChatGetGoalLifecycleRequest,
   ChatGetGoalLifecycleResponse,
   ChatHookArmHandoffEvent,
+  ChatHookBridgePingEvent,
   ChatHookCompactSessionEvent,
   ChatHookProvideGuidanceEvent,
   ChatHookResolveConfirmationEvent,
@@ -489,6 +490,7 @@ export type IpcRequestContracts = {
 
   [IpcChannel.Chat_Send]: IpcRequestContract<ChatSendRequest, void>
   [IpcChannel.Chat_HookBridgeReady]: IpcRequestContract<void, void>
+  [IpcChannel.Chat_HookBridgePong]: IpcRequestContract<ChatHookBridgePingEvent, void>
   [IpcChannel.Chat_Abort]: IpcRequestContract<ChatAbortRequest, void>
   [IpcChannel.Chat_TranslateThinking]: IpcRequestContract<
     ChatTranslateThinkingRequest,
@@ -1195,6 +1197,7 @@ export type IpcEventContracts = {
   [IpcChannel.Chat_StreamDelta]: IpcEventContract<ChatStreamDeltaEnvelope>
   [IpcChannel.Chat_StreamEvent]: IpcEventContract<ChatStreamEventEnvelope>
   [IpcChannel.Chat_HookSendTask]: IpcEventContract<ChatHookSendTaskEvent>
+  [IpcChannel.Chat_HookBridgePing]: IpcEventContract<ChatHookBridgePingEvent>
   [IpcChannel.Chat_HookProvideGuidance]: IpcEventContract<ChatHookProvideGuidanceEvent>
   [IpcChannel.Chat_HookCompactSession]: IpcEventContract<ChatHookCompactSessionEvent>
   [IpcChannel.Chat_HookResolveConfirmation]: IpcEventContract<ChatHookResolveConfirmationEvent>

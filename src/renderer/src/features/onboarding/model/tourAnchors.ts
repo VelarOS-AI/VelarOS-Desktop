@@ -15,6 +15,7 @@ export const TourAnchorSelectors = {
   'sidebar-nav-settings': '[data-tour-id="sidebar-nav-settings"]',
   /** 侧边栏底部账号入口（重开新手引导的入口）。 */
   'sidebar-account': '[data-tour-id="sidebar-account"]',
+  'sidebar-account-tour': '[data-tour-id="sidebar-account-tour"]',
   /** 设置页顶部 tab 触发器（value 与 SettingsTab 一致）。 */
   'settings-tab-plugins': '[data-tour-id="settings-tab-plugins"]',
   'settings-tab-model': '[data-tour-id="settings-tab-model"]',
@@ -27,11 +28,14 @@ export const TourAnchorSelectors = {
   'scheduled-task-options': '[data-tour-id="scheduled-task-options"]',
   'memory-settings-options': '[data-tour-id="memory-settings-options"]',
   'skill-settings-options': '[data-tour-id="skill-settings-options"]',
+  'skill-market-tab': '[data-tour-id="skill-market-tab"]',
+  'skill-card-velaros-control': '[data-tour-id="skill-card-velaros-control"]',
   /** 模型设置的服务商配置卡（复用既有属性）。 */
   'model-provider-card': '[data-business-model-provider-config-card]',
   /** 系统设置的高级运行时区块（权限确认模式等）。 */
   'settings-advanced-runtime': '[data-settings-advanced-runtime]',
   /** 聊天输入框根节点（复用既有属性）。 */
+  'chat-conversation': '[data-tour-id="chat-conversation"]',
   'chat-composer': '[data-chat-input-root]',
   'chat-output': '[data-tour-id="chat-output"]',
   'chat-model-run-controls': '[data-tour-id="chat-model-run-controls"]',
@@ -39,7 +43,6 @@ export const TourAnchorSelectors = {
   'chat-add-menu-trigger': '[data-tour-id="chat-add-menu-trigger"]',
   'chat-add-menu': '[data-tour-id="chat-add-menu"]',
   'chat-result-link': '[data-tour-id="chat-result-link"]',
-  'chat-worker-threads': '[data-tour-id="chat-worker-threads"]',
   /** 顶部工作区切换 dock（复用既有属性；无会话时不存在）。 */
   'workspace-dock': '[data-chat-space-dock]',
   'workspace-dock-system': '[data-tour-id="workspace-dock-system"]',
@@ -47,6 +50,8 @@ export const TourAnchorSelectors = {
   'workspace-dock-browser': '[data-tour-id="workspace-dock-browser"]',
   /** 左侧会话文件夹与工作区成员列表。 */
   'sidebar-workspace-list': '[data-tour-id="sidebar-workspace-list"]',
+  /** 无会话时右侧占位页的三种工作区启动入口。 */
+  'workspace-launcher-options': '[data-tour-id="workspace-launcher-options"]',
   /** 文件夹行悬浮后出现的添加入口，以及入口弹出的项目工作区按钮。 */
   'sidebar-folder-add': '[data-tour-id="sidebar-folder-add"]',
   'sidebar-folder-add-menu': '[data-tour-id="sidebar-folder-add-menu"]',

@@ -150,7 +150,10 @@ function MarketSkillCard(props: {
   const { skill, onInstall } = props
 
   return (
-    <SettingsCard className={styles.skillCard}>
+    <SettingsCard
+      className={styles.skillCard}
+      data-tour-id={skill.id === 'velaros-control' ? 'skill-card-velaros-control' : undefined}
+    >
       <div className={styles.skillMain}>
         <div className={styles.skillTitleRow}>
           <h3 className={styles.skillTitle}>{skill.name}</h3>
@@ -221,7 +224,9 @@ export function SkillSettingsPanel(): ReactElement {
         <div className={styles.tabsToolbar}>
           <TabsList className={styles.tabsList}>
             <TabsTrigger value="installed">{t('settings.skillTabInstalled')}</TabsTrigger>
-            <TabsTrigger value="market">{t('settings.skillTabMarket')}</TabsTrigger>
+            <TabsTrigger value="market" data-tour-id="skill-market-tab">
+              {t('settings.skillTabMarket')}
+            </TabsTrigger>
           </TabsList>
           <IconButton
             className={styles.importAction}

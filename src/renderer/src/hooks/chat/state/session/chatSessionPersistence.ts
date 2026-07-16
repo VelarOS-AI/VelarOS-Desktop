@@ -1147,6 +1147,10 @@ export function restoreSessionFromDisk(stored: StoredChatSession): ChatSession {
         goalMode: stored.goalMode,
         space: stored.space,
         pureChatMode: stored.pureChatMode,
+        // 漏传时 resolver 会返回 [],在 spread 顺序上把顶部展开带进来的磁盘值覆盖掉——
+        // 曾导致 promptFeatures 会话粘性不跨重启(重启后旧会话 html-artifact 等 feature 全灭,
+        // 流式协议解析降级,真机取证)。
+        promptFeatures: stored.promptFeatures,
       }),
       isPinned: isTrue(stored.isPinned),
       isMemberPinned: isTrue(stored.isMemberPinned),

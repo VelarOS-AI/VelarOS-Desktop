@@ -41,12 +41,50 @@ function resolveWidgetBodyStyle(kind: HtmlArtifactContentKind): string {
     : 'margin:0;padding:16px;overscroll-behavior:contain;font-family:var(--font-sans);background:transparent;color:var(--color-text-primary);'
 }
 
+// iframe 与宿主隔离,不继承 app 的 CSS 变量。渲染时把 app 当前主题+品牌 token 读出来注入,
+// 让制品自动贴合明暗主题与品牌色(见 skill:html-artifact-output 的品牌变量约定)。
+// app token → 制品变量的映射:左侧是制品里可用的名字,右侧是从宿主根读取的 app 变量。
+const BRAND_TOKEN_MAP: ReadonlyArray<readonly [artifactVar: string, appVar: string]> = [
+  ['--color-text-primary', '--foreground'],
+  ['--color-text-secondary', '--foreground-secondary'],
+  ['--color-text-tertiary', '--foreground-tertiary'],
+  ['--color-border-primary', '--border'],
+  ['--brand-bg', '--background'],
+  ['--brand-surface', '--surface-settings-card'],
+  ['--brand-fg', '--foreground'],
+  ['--brand-fg-secondary', '--foreground-secondary'],
+  ['--brand-border', '--border'],
+  ['--brand-primary', '--primary'],
+  ['--brand-primary-foreground', '--primary-foreground'],
+  ['--brand-accent', '--accent'],
+  ['--brand-radius', '--radius'],
+  ['--brand-font', '--font-sans'],
+]
+
+function buildBrandTokenRootCss(): string {
+  try {
+    const rootStyle = window.getComputedStyle(document.documentElement)
+    const declarations = BRAND_TOKEN_MAP.map(([artifactVar, appVar]) => {
+      const value = rootStyle.getPropertyValue(appVar).trim()
+      return value ? `${artifactVar}:${value};` : ''
+    })
+      .filter((declaration) => declaration.length > 0)
+      .join('')
+
+    return declarations ? `:root{${declarations}}` : ''
+  } catch {
+    // 非浏览器环境(如 SSR/单测)无 window——制品沙箱回落到内置浅色 token。
+    return ''
+  }
+}
+
 function buildWidgetDocumentOptions(widgetCode: string): HtmlArtifactDocumentOptions {
   const contentKind = inferHtmlArtifactContentKind(widgetCode)
 
   return {
     contentKind,
-    designCss: WIDGET_DESIGN_CSS,
+    // 品牌 token 覆盖块必须排在沙箱基础 CSS 之后,才能覆盖后者的硬编码浅色默认值。
+    designCss: `${WIDGET_DESIGN_CSS}${buildBrandTokenRootCss()}`,
     svgFitCss: WIDGET_SVG_FIT_CSS,
     bodyStyle: resolveWidgetBodyStyle(contentKind),
     bridgeMessages: WIDGET_BRIDGE_MESSAGES,

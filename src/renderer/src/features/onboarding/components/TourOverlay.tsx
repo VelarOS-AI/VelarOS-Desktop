@@ -25,10 +25,12 @@ import {
   FileTextIcon,
   FolderOpenIcon,
   ListChecksIcon,
+  MagnifyingGlassIcon,
   NewspaperIcon,
+  NotePencilIcon,
+  ShieldCheckIcon,
   TerminalWindowIcon,
   TreeStructureIcon,
-  UsersThreeIcon,
   XIcon,
 } from '@phosphor-icons/react'
 
@@ -53,7 +55,7 @@ import {
 } from '../model/bubbleGeometry'
 import { acquireStageBackdrop } from '../model/stageBackdropLock'
 import { findTourAnchorElement } from '../model/tourAnchors'
-import { selectTourOptionalFeatures } from '../model/tourController'
+import { selectTourBranch, selectTourOptionalFeatures } from '../model/tourController'
 import type { TourStepDefinition, TourTopicChoiceIcon } from '../model/tourTypes'
 
 import { TourOnboardingProfile } from './TourOnboardingSetup'
@@ -89,10 +91,14 @@ function TopicChoiceIcon({ icon }: { icon: TourTopicChoiceIcon }): ReactElement 
       return <FolderOpenIcon {...props} />
     case 'list-checks':
       return <ListChecksIcon {...props} />
-    case 'multi-agent':
-      return <UsersThreeIcon {...props} />
     case 'news':
       return <NewspaperIcon {...props} />
+    case 'pencil':
+      return <NotePencilIcon {...props} />
+    case 'search':
+      return <MagnifyingGlassIcon {...props} />
+    case 'shield-check':
+      return <ShieldCheckIcon {...props} />
     case 'terminal':
       return <TerminalWindowIcon {...props} />
     case 'tree':
@@ -370,18 +376,22 @@ export function TourOverlay({
       : { top: bubblePosition.arrowOffset }
     : undefined
 
-  const hintText =
-    step.advance.kind === 'anchor-click'
+  const hintText = centerFallbackActive
+    ? t('tour.anchorUnavailableHint')
+    : step.advance.kind === 'anchor-click'
       ? t(step.hintKey ?? 'tour.interactionHint')
       : step.advance.kind === 'event'
         ? t(step.hintKey ?? 'tour.waitingHint')
         : null
 
   const ctaLabel = t(step.ctaKey ?? (stepNumber >= totalSteps ? 'tour.finishCta' : 'tour.next'))
+  const canAdvanceWithButton = step.advance.kind === 'next' || centerFallbackActive
   const useContinuousProgress = totalSteps > SegmentedProgressLimit
   const progressPercent = Math.min(100, Math.max(0, (stepNumber / totalSteps) * 100))
 
   const handleNext = (): void => {
+    if (centerFallbackActive)
+      for (const branch of step.fallbackBranches ?? []) selectTourBranch(branch.group, branch.value)
     if (step.closeComposerMenusOnAdvance) dispatchOnboardingCloseComposerMenus()
     if (step.closeWorkspaceMenusOnAdvance) dispatchOnboardingCloseWorkspaceDockMenus()
     advanceOnce()
@@ -544,7 +554,7 @@ export function TourOverlay({
             <button
               type="button"
               className={styles.choiceButton}
-              onClick={() => onChatFollowupChoice?.('next')}
+              onClick={() => onChatFollowupChoice?.('next', step.followupNextStepId)}
             >
               <strong>{t('tour.chatContinueTour')}</strong>
               <span>{t('tour.chatContinueTourHint')}</span>
@@ -569,14 +579,14 @@ export function TourOverlay({
               {t('tour.previous')}
             </button>
           )}
-          {!!step.allowSkipStep && (
+          {!!step.allowSkipStep && !centerFallbackActive && (
             <button type="button" className={styles.ghostButton} onClick={advanceOnce}>
               {t('tour.skipStep')}
             </button>
           )}
-          {step.advance.kind === 'next' && (
+          {canAdvanceWithButton && (
             <button type="button" className={styles.ctaButton} onClick={handleNext}>
-              {ctaLabel}
+              {centerFallbackActive ? t('tour.next') : ctaLabel}
             </button>
           )}
         </div>

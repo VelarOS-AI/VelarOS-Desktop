@@ -7,9 +7,11 @@ export const OnboardingBrowserNavigationSubmittedEventName =
 export const OnboardingCloseComposerMenusEventName = 'velaros:onboarding-close-composer-menus'
 export const OnboardingCloseWorkspaceDockMenusEventName =
   'velaros:onboarding-close-workspace-dock-menus'
+export const OnboardingOpenAccountMenuEventName = 'velaros:onboarding-open-account-menu'
 
 interface WorkspaceDemoSelectedDetail {
   space: WorkspaceSpaceKind
+  entry: 'launcher' | 'sidebar'
 }
 
 interface ProjectBoundDetail {
@@ -24,11 +26,14 @@ export function resetOnboardingInteractionState(): void {
   selectedProjectRoot = null
 }
 
-export function dispatchOnboardingWorkspaceDemoSelected(space: WorkspaceSpaceKind): void {
+export function dispatchOnboardingWorkspaceDemoSelected(
+  space: WorkspaceSpaceKind,
+  entry: WorkspaceDemoSelectedDetail['entry'] = 'sidebar'
+): void {
   selectedWorkspaceDemo = space
   window.dispatchEvent(
     new CustomEvent<WorkspaceDemoSelectedDetail>(OnboardingWorkspaceDemoSelectedEventName, {
-      detail: { space },
+      detail: { space, entry },
     })
   )
 }
@@ -63,4 +68,8 @@ export function dispatchOnboardingCloseComposerMenus(): void {
 
 export function dispatchOnboardingCloseWorkspaceDockMenus(): void {
   window.dispatchEvent(new CustomEvent(OnboardingCloseWorkspaceDockMenusEventName))
+}
+
+export function dispatchOnboardingOpenAccountMenu(): void {
+  window.dispatchEvent(new CustomEvent(OnboardingOpenAccountMenuEventName))
 }

@@ -1,3 +1,4 @@
+import type { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import type {
   AgentRoleId,
   ChatPromptFeatureId,
@@ -16,6 +17,8 @@ interface ToolRegistryCodingSession {
   hasActiveToolCategoryAccess: (categoryId: ToolCategoryId) => boolean
   hasPromptFeatureAccess: (feature: ChatPromptFeatureId) => boolean
   getToolSurfaceProfile: () => ToolSurfaceProfileId
+  /** 会话声明/切换后的当前工作区身份；可选——外部 stub 缺失时空间判定回退运行态推断。 */
+  getActiveWorkspaceSpace?: () => WorkspaceSpaceKind
 }
 
 interface ToolRegistryContext {

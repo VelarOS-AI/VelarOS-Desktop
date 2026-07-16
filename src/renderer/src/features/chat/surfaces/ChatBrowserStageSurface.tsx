@@ -95,6 +95,7 @@ type ChatPageChromeStateModel = ReturnType<typeof useChatPageChromeState>
 export interface ChatBrowserStageSurfaceProps {
   browserSurface: ChatBrowserWorkspaceSurfaceModel
   chatPane: ReactNode
+  fullChatPane: ReactNode
   chromeState: ChatPageChromeStateModel
   debugOpen?: boolean
   debugPane?: ReactNode
@@ -116,6 +117,7 @@ export interface ChatBrowserStageSurfaceProps {
 export function ChatBrowserStageSurface({
   browserSurface,
   chatPane,
+  fullChatPane,
   chromeState,
   debugOpen = false,
   debugPane,
@@ -385,7 +387,7 @@ export function ChatBrowserStageSurface({
       )}
     </div>
   )
-  const mainPane = browserMainPaneOpen ? browserMainPane : chatPane
+  const mainPane = browserMainPaneOpen ? browserMainPane : fullChatPane
 
   const browserSidePaneContent = optionalWhenLazy(showBrowserSidePane, () => (
     <Suspense fallback={null}>

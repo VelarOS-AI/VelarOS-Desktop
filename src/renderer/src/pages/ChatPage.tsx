@@ -253,12 +253,15 @@ function ChatPage({
     conversation.conversationState.activeMemberSessionId,
   ].join(':workspace:')
   const renderChatPane = (
-    workspaceStageActions: ChatWorkspaceStageFileActions = EmptyChatWorkspaceStageFileActions
+    workspaceStageActions: ChatWorkspaceStageFileActions = EmptyChatWorkspaceStageFileActions,
+    variant: 'default' | 'side' = chatPaneVariant
   ): ReactElement => (
     <ChatSessionPaneSurface
       capabilities={{ composer, execution }}
       composerControl={composer.control}
-      composerDensity={chromeState.browserChatPopoutOpen ? 'compact' : 'default'}
+      composerDensity={
+        variant === 'side' && chromeState.browserChatPopoutOpen ? 'compact' : 'default'
+      }
       conversation={conversation.conversationState}
       conversationRefreshKey={scopedConversationRefreshKey}
       isLanding={conversation.isLanding}
@@ -272,7 +275,7 @@ function ChatPage({
         onOpenBrowserStartPage,
       }}
       showLandingWorkspaceControl={false}
-      variant={chatPaneVariant}
+      variant={variant}
       onOpenBrowserLink={enterBrowserSite}
       onOpenFileChange={workspaceStageActions.onOpenFileChange}
       selectedWorkerThreadId={selectedWorkerThreadId}
@@ -282,6 +285,7 @@ function ChatPage({
     />
   )
   const chatPane = renderChatPane()
+  const fullChatPane = renderChatPane(EmptyChatWorkspaceStageFileActions, 'default')
   const workspaceChromeChatPane = isBrowserLayoutActive ? (
     chatPane
   ) : (
@@ -355,6 +359,7 @@ function ChatPage({
             forceBrowserLayoutActive={browserStartPageActive}
             browserElementSelection={lastBrowserElementSelection}
             chatPane={workspaceChromeChatPane}
+            fullChatPane={fullChatPane}
             chromeState={chromeState}
             debugOpen={debug.open}
             debugPane={debugPane}

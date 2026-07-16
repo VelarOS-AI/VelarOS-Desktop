@@ -186,7 +186,9 @@ export function Sidebar({ control }: SidebarProps): ReactElement {
       return
     }
 
-    if (pageId === 'chat') chatSessionList.ensureSessionKind('chat')
+    // 主导航「对话」代表回到工作区启动页；具体会话行走 routeToSessionKind，
+    // 会先选中成员再导航，因此不会被这里清空。
+    if (pageId === 'chat') chatSessionList.clearActiveSessionSelection()
     onNavigate(pageId)
   }
   const sessionListState = {

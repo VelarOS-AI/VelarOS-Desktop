@@ -5,6 +5,7 @@ export * from './cliConnector';
 export * from './cloudAccount';
 export * from './codeIntelligence';
 export * from './execution';
+export * from './flaggedTask';
 export * from './knowledge';
 export * from './modelPricing';
 export * from './runProfile';

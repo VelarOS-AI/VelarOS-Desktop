@@ -1100,6 +1100,8 @@ export const enUSMessages = {
     htmlArtifactReload: 'Rerun',
     htmlArtifactShowCode: 'Show source',
     htmlArtifactHideCode: 'Hide source',
+    htmlArtifactRenderError: 'This page ran into a rendering problem.',
+    htmlArtifactRetry: 'Retry',
     richExpand: 'Expand',
     richCollapse: 'Collapse',
     richSearchTitle: 'Web search',
@@ -3200,6 +3202,7 @@ export const enUSMessages = {
     skipStep: 'Skip this step',
     interactionHint: 'Click the highlighted area to continue',
     waitingHint: 'Continues automatically once done',
+    anchorUnavailableHint: 'This location is not available right now; continue to the next step',
     welcomeTitle: 'Welcome to VelarOS',
     welcomeBody:
       'VelarOS is an AI workbench that brings everyday work, web work, and project development onto one desktop.\nFollow the bubbles to learn the core modules and key settings.',
@@ -3225,10 +3228,10 @@ export const enUSMessages = {
     profileFeatureScheduledTasks: 'Scheduled tasks',
     profileFeatureMemory: 'Long-term memory',
     profileFeatureSkills: 'Skills',
+    profileFeatureVelarOSControl: 'VelarOS Control',
     profileFeatureOffice: 'Office documents',
     profileFeatureWidget: 'Widget visuals',
     profileFeatureHtmlArtifact: 'Streaming HTML preview',
-    profileFeatureMultiAgent: 'Multi-agent teamwork',
     profileContinue: 'Start with my preferences',
     profileRecommended: 'Recommended for you',
     pluginOfferTitle: 'For official members: AirJelly',
@@ -3245,9 +3248,14 @@ export const enUSMessages = {
     pluginInstallAction: 'Install',
     pluginInstalled: 'Installed',
     pluginConfigured: 'Auto-configured as AirJelly Lite — AI is ready ✓',
-    chatHomeTitle: 'Chat: where everything starts',
+    chatHomeTitle: 'Conversations: where everything starts',
     chatHomeBody:
-      'The chat page is your main entry for working with the AI: assign tasks, follow up on results, and dispatch long-running background work. Use / for skills and @ to reference files and comments in the composer.',
+      'Click Conversations on the left to open the workspace launcher on the right, then choose Daily tasks, Project coding, or Web work. Existing conversations still open directly from the list below.',
+    chatHomeHint: 'Click Conversations on the left',
+    workspaceLauncherTitle: 'Choose a workspace to begin',
+    workspaceLauncherBody:
+      'The page on the right is the new-user workspace launcher. Choose Daily tasks, Project coding, or Web work to create a real conversation and open the matching page.',
+    workspaceLauncherHint: 'Choose any workspace on the right',
     workspaceSpacesTitle: 'Try the workspace switcher',
     workspaceSpacesBody:
       'You have finished one workspace demo. Open Daily tasks, Project coding, or Web work here: select an existing member to switch immediately, or use the item at the bottom to create another workspace.',
@@ -3275,9 +3283,9 @@ export const enUSMessages = {
     systemTopicPlan: 'Plan today’s work',
     systemTopicPlanPrompt:
       'Create a simple work plan for today and tell me which steps I could delegate to you.',
-    topicMultiAgent: 'See multi-agent teamwork',
-    systemTopicMultiAgentPrompt:
-      'Dispatch at least two sub-agents in parallel: one proposes a Downloads organization plan and another checks its risks. Summarize both without changing files.',
+    systemTopicEmail: 'Draft a work email',
+    systemTopicEmailPrompt:
+      'Draft a concise work email template that updates the team on today’s progress, risks, and next steps. Do not send it.',
     projectTopicTitle: 'What interests you in this project?',
     projectTopicStructure: 'Understand the structure',
     projectTopicStructurePrompt:
@@ -3288,8 +3296,9 @@ export const enUSMessages = {
     projectTopicRun: 'Learn how to run it',
     projectTopicRunPrompt:
       'Inspect this project and tell me the correct commands to run and verify it locally. Do not execute them yet.',
-    projectTopicMultiAgentPrompt:
-      'Dispatch at least two sub-agents to inspect this project in parallel: one maps the architecture and one finds key entry points. Summarize without changing files.',
+    projectTopicRisk: 'Check potential risks',
+    projectTopicRiskPrompt:
+      'Inspect this project read-only, identify the three most important risks or maintenance concerns, and cite the evidence. Do not modify files.',
     browserTopicTitle: 'What would you like it to research?',
     browserTopicNews: 'Today’s technology news',
     browserTopicNewsPrompt:
@@ -3300,8 +3309,9 @@ export const enUSMessages = {
     browserTopicCompare: 'Compare two options',
     browserTopicComparePrompt:
       'Compare two popular AI coding tools on the web, including who each suits and their main differences.',
-    browserTopicMultiAgentPrompt:
-      'Dispatch at least two sub-agents to research and compare two popular AI coding tools in parallel, then summarize agreements and differences.',
+    browserTopicVerify: 'Verify a popular claim',
+    browserTopicVerifyPrompt:
+      'Browse the web to verify a recent popular claim about AI. Cite at least two reliable sources and explain the conclusion and remaining uncertainty.',
     composerAddOpenTitle: 'See what the + can add',
     composerAddOpenBody: 'Click the + at the lower left of the composer to open task enhancements.',
     composerAddOpenHint: 'Click + to open the menu',
@@ -3325,9 +3335,6 @@ export const enUSMessages = {
     chatOutputBody:
       'This is the chat output area. While the answer runs, only this region stays open; tool progress, approval cards, and the final response all remain here. You choose what happens after it fully finishes.',
     chatOutputHint: 'Waiting for the complete response',
-    workerThreadsTitle: 'Multi-agent work appears here',
-    workerThreadsBody:
-      'Each card is a sub-agent with its own status, progress, and result. The main agent waits for them and then combines the findings.',
     resultLinkTitle: 'Links in answers are interactive',
     resultLinkBody:
       'File links open the matching file in the project or workspace; web links open in the web area. Try one now or continue.',
@@ -3335,9 +3342,12 @@ export const enUSMessages = {
     chatFollowupBody: 'Choose whether to ask another question or return to the tour.',
     chatFollowupHint: 'Choose the next action',
     chatContinueAsking: 'Ask a follow-up',
-    chatContinueAskingHint: 'Return to the composer with another question',
+    chatContinueAskingHint: 'Highlight the chat area and keep talking with the agent',
     chatContinueTour: 'Continue the tour',
     chatContinueTourHint: 'Keep this conversation and move to the next feature',
+    chatFreeConversationTitle: 'Keep talking with the agent',
+    chatFreeConversationBody:
+      'The full chat area stays highlighted and interactive. Keep typing, sending, and asking follow-ups for as long as you like; choose “Continue the tour” when you are ready.',
     projectOpenExistingTitle: 'Choose an existing project',
     projectOpenExistingBody:
       'Click Open folder and choose an existing project directory. Once it is bound, decide whether to stay here or continue in Workbench.',
@@ -3400,6 +3410,13 @@ export const enUSMessages = {
     optionalSkillsTitle: 'Skills: reusable ways for the AI to work',
     optionalSkillsBody:
       'Use Installed to preview, enable, export, and manage Skills. The marketplace adds more capabilities, and you can import local Skill files.',
+    optionalVelarOSControlMarketTitle: 'Find VelarOS Control in the Skill marketplace',
+    optionalVelarOSControlMarketBody:
+      'Open Marketplace to see the Skill that connects VelarOS with other agents.',
+    optionalVelarOSControlMarketHint: 'Click Marketplace to continue',
+    optionalVelarOSControlTitle: 'VelarOS Control: let other agents use your active provider',
+    optionalVelarOSControlBody:
+      'Install this Skill, then export it from Installed and give it to Codex, Claude Code, Cursor, or another agent. Through the local-only control plane, they can send tasks to VelarOS and use your currently configured provider to do the work, then wait for and read results or navigate the interface. Sensitive actions still require your confirmation.',
     optionalOfficeTitle: 'Office: deliver editable documents',
     optionalOfficeBody:
       'Open “+ → Plugins → Office” in the composer. Enable the full suite or only Word, Excel, PowerPoint, PDF, or LaTeX. Give the AI the content, data, and destination, and it will create a real file you can keep editing.',
@@ -3409,9 +3426,6 @@ export const enUSMessages = {
     optionalHtmlArtifactTitle: 'HTML Artifact: preview the page as it streams',
     optionalHtmlArtifactBody:
       'Enable HTML Artifact from the composer’s “+” menu. The AI streams HTML, CSS, and JavaScript into an isolated preview block so you can watch the page take shape while it is generated. It works well for prototypes, dashboards, and interactive pages, with fullscreen preview, source view, and HTML download afterward.',
-    optionalMultiAgentTitle: 'Multi-agent: split complex work across a team',
-    optionalMultiAgentBody:
-      'Ask for multiple sub-agents in the composer and define each role. Their cards show progress and results while the main agent coordinates the final answer.',
     modelDeepTitle: 'Model settings that matter',
     modelDeepBody:
       '“Provider” decides whose models the AI uses (AirJelly is configured for you; any BYOK provider works too). “Default model” powers chat and the workbench. “Auxiliary models” below let you assign faster models to small jobs like translation and completion.',
@@ -3420,13 +3434,13 @@ export const enUSMessages = {
       'This controls whether the AI asks before sensitive actions (editing files, running commands). The safe default shows an approval card; loosen it later for more autonomy. Sandbox and notification switches live here too.',
     finishTitle: 'You’re all set',
     finishBody:
-      'Hajimi will say hello when you finish. Ask it whenever you are unsure — it can take tasks and build a custom walkthrough around your question. Replay this tour from your avatar menu.',
+      'Hajimi will say hello when you finish. Ask it whenever you are unsure — it can take tasks and build a custom walkthrough around your question. Next, the lower-left account panel will open and highlight the replay entry.',
     petTourGreeting:
       'Hi, I’m Hajimi. Ask me whenever something is unclear, and I’ll build a walkthrough around what you want to learn.',
     finishCta: 'Done',
-    skipRestartTitle: 'Come back whenever you’re ready',
+    skipRestartTitle: 'Reopen the onboarding tour here',
     skipRestartBody:
-      'Click your avatar in the lower-left corner and choose “Onboarding tour” to start again from the beginning.',
+      'The lower-left account panel is open, and “Onboarding tour” is highlighted. Each version appears automatically only once; reopen it manually here whenever you need it.',
     guideBadge: 'AI guide',
     guideInputPlaceholder: 'Where to? Tell me…',
     guideInputSend: 'Send',

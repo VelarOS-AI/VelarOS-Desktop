@@ -438,10 +438,18 @@ export function useChatGatewayBridges({
     if (!isDiskSessionHydrated) return
 
     const unsubscribe = rendererIpc.chat.onHookSendTask(handleHookSendTask)
+    // 桥活性 ping/pong 与 send_task 订阅同一 effect 同生共死:pong 能回=本代订阅真挂着,
+    // 供 hook bridge_ping 做无副作用探活(不建会话/不发消息,取代旧的「回一个字:好」探针)。
+    const unsubscribePing = rendererIpc.chat.onHookBridgePing((event) => {
+      void rendererIpc.chat.hookBridgePong({ nonce: event.nonce }).catch(() => undefined)
+    })
     // 订阅挂上后上报就绪：主进程新开 Workbench 窗口投递 hook 任务前会等待该信号，
     // 避免事件早于水合到达被静默丢弃。
     void rendererIpc.chat.hookBridgeReady().catch(() => undefined)
-    return unsubscribe
+    return () => {
+      unsubscribe()
+      unsubscribePing()
+    }
   }, [handleHookSendTask, isDiskSessionHydrated])
 
   useEffect(() => {

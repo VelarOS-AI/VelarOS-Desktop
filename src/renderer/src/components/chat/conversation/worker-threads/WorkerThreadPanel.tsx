@@ -201,7 +201,6 @@ export function WorkerThreadPanel({
         layoutKind === 'three' && 'workerThreadPanelThree',
         layoutKind === 'grid' && 'workerThreadPanelGrid'
       )}
-      data-tour-id="chat-worker-threads"
       aria-label={groupLabel}
     >
       <div className={styles.workerThreadPanelViewport}>

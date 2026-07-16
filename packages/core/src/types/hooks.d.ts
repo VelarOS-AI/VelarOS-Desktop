@@ -4,7 +4,7 @@ import type { ScheduledTaskSchedule } from './scheduledTask';
 import type { ChatProviderId } from './system';
 import type { ReasoningLevel } from './team';
 export type VelarHookEventKind = 'chat.send.accepted' | 'chat.abort.requested' | 'session.created' | 'session.saved' | 'session.loaded' | 'session.deleted' | 'execution.agent' | 'execution.state' | 'execution.debug' | 'command.received' | 'command.accepted' | 'command.completed' | 'command.rejected' | 'command.failed';
-export type VelarHookCommandKind = 'send_task' | 'start_workbench_session' | 'abort_session' | 'provide_guidance' | 'provide_input' | 'focus_session' | 'capture_window' | 'show_browser_preview' | 'get_status' | 'get_transcript' | 'get_debug' | 'resolve_confirmation' | 'get_runtime_status' | 'wait_for_idle' | 'list_sessions' | 'compact_session' | 'arm_handoff' | 'resolve_handoff' | 'create_scheduled_task' | 'plugin_op' | 'navigate_page' | 'config_op' | 'guide_op' | 'pet_op';
+export type VelarHookCommandKind = 'send_task' | 'start_workbench_session' | 'abort_session' | 'provide_guidance' | 'provide_input' | 'focus_session' | 'capture_window' | 'show_browser_preview' | 'get_status' | 'get_transcript' | 'get_debug' | 'resolve_confirmation' | 'get_runtime_status' | 'wait_for_idle' | 'list_sessions' | 'compact_session' | 'arm_handoff' | 'resolve_handoff' | 'create_scheduled_task' | 'plugin_op' | 'navigate_page' | 'config_op' | 'guide_op' | 'pet_op' | 'bridge_ping';
 export interface VelarHookEvent {
     id: string;
     sequence: number;
@@ -392,7 +392,22 @@ export interface VelarHookPetOpCommand {
     /** open 时宠物窗界面语言；省略 zh-CN。 */
     locale?: 'zh-CN' | 'en-US';
 }
-export type VelarHookCommand = VelarHookSendTaskCommand | VelarHookStartWorkbenchSessionCommand | VelarHookAbortSessionCommand | VelarHookProvideGuidanceCommand | VelarHookProvideInputCommand | VelarHookFocusSessionCommand | VelarHookCaptureWindowCommand | VelarHookShowBrowserPreviewCommand | VelarHookGetStatusCommand | VelarHookGetTranscriptCommand | VelarHookGetDebugCommand | VelarHookResolveConfirmationCommand | VelarHookGetRuntimeStatusCommand | VelarHookWaitForIdleCommand | VelarHookListSessionsCommand | VelarHookCompactSessionCommand | VelarHookArmHandoffCommand | VelarHookResolveHandoffCommand | VelarHookCreateScheduledTaskCommand | VelarHookPluginOpCommand | VelarHookNavigatePageCommand | VelarHookConfigOpCommand | VelarHookGuideOpCommand | VelarHookPetOpCommand;
+/**
+ * 探测 renderer hook 桥是否真在消费事件（main→renderer ping / renderer→main pong 往返）。
+ * 与 list/runtime 等 main 侧命令的区别：HMR/整页重载可能让 renderer 监听静默断掉，
+ * main 侧命令照常 completed 而 send_task 事件被丢弃——只有 renderer 往返能抓到这种假活。
+ * 不建会话、不发消息、不聚焦窗口，零 UI 副作用。无需 sessionId。
+ */
+export interface VelarHookBridgePingCommand {
+    kind: 'bridge_ping';
+    id?: string;
+    source?: string;
+    sessionId?: string;
+    metadata?: Record<string, unknown>;
+    /** 等待 pong 的最长时间（ms）；省略用服务端默认，服务端会 clamp 到安全上限。 */
+    timeoutMs?: number;
+}
+export type VelarHookCommand = VelarHookSendTaskCommand | VelarHookStartWorkbenchSessionCommand | VelarHookAbortSessionCommand | VelarHookProvideGuidanceCommand | VelarHookProvideInputCommand | VelarHookFocusSessionCommand | VelarHookCaptureWindowCommand | VelarHookShowBrowserPreviewCommand | VelarHookGetStatusCommand | VelarHookGetTranscriptCommand | VelarHookGetDebugCommand | VelarHookResolveConfirmationCommand | VelarHookGetRuntimeStatusCommand | VelarHookWaitForIdleCommand | VelarHookListSessionsCommand | VelarHookCompactSessionCommand | VelarHookArmHandoffCommand | VelarHookResolveHandoffCommand | VelarHookCreateScheduledTaskCommand | VelarHookPluginOpCommand | VelarHookNavigatePageCommand | VelarHookConfigOpCommand | VelarHookGuideOpCommand | VelarHookPetOpCommand | VelarHookBridgePingCommand;
 export interface VelarHookCommandResult {
     ok: boolean;
     commandId: string;

@@ -36,6 +36,7 @@ import type {
   ChatGetGoalLifecycleRequest,
   ChatGetGoalLifecycleResponse,
   ChatHookArmHandoffEvent,
+  ChatHookBridgePingEvent,
   ChatHookCompactSessionEvent,
   ChatHookProvideGuidanceEvent,
   ChatHookResolveConfirmationEvent,
@@ -575,6 +576,10 @@ export interface RendererIpcMethodTable {
   onHookSendTask: (cb: (event: ChatHookSendTaskEvent) => void) => () => void
   /** hook 桥订阅就绪上报：主进程等到该信号后才向本窗口投递 hook 任务事件。 */
   hookBridgeReady: () => Promise<void>
+  /** hook 桥活性 ping：主进程 bridge_ping 命令的 renderer 侧探测事件（收到即回 pong）。 */
+  onHookBridgePing: (cb: (event: ChatHookBridgePingEvent) => void) => () => void
+  /** hook 桥活性 pong 回执：以同 nonce 回应 ping，证明桥监听真在消费事件。 */
+  hookBridgePong: (payload: ChatHookBridgePingEvent) => Promise<void>
   onHookProvideGuidance: (cb: (event: ChatHookProvideGuidanceEvent) => void) => () => void
   onHookCompactSession: (cb: (event: ChatHookCompactSessionEvent) => void) => () => void
   onHookResolveConfirmation: (cb: (event: ChatHookResolveConfirmationEvent) => void) => () => void
@@ -977,6 +982,8 @@ export interface RendererIpcApi {
     | 'onStreamEvent'
     | 'onHookSendTask'
     | 'hookBridgeReady'
+    | 'onHookBridgePing'
+    | 'hookBridgePong'
     | 'onHookProvideGuidance'
     | 'onHookCompactSession'
     | 'onHookResolveConfirmation'

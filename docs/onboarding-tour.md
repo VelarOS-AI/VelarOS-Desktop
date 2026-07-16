@@ -11,7 +11,7 @@ features/onboarding/
     tourAnchors.ts        # 锚点注册表（data-tour-id 单源）；步骤只准引用 TourAnchorId
     tourTypes.ts          # 声明式步骤类型（推进规则/位置强制/资格条件）
     tourController.ts     # zustand vanilla 状态机（跑到哪一步 + 完成落盘）
-    tourProgressStore.ts  # localStorage velaros.onboarding.tour.v1（完成/跳过 + 内容版本）
+    tourProgressStore.ts  # localStorage velaros.onboarding.tour.v1（首次展示/完成/跳过 + 内容版本）
     workbenchTourContinuation.ts # 主窗口 → 独立 Workbench 窗口的引导接力请求
     bubbleGeometry.ts     # 聚光灯/选边/挖孔纯函数（静态 tour 与动态引导共用）
     dynamicGuideStore.ts  # AI 动态气泡状态（主进程 guide_op 推送驱动）
@@ -61,7 +61,7 @@ features/onboarding/
 - **桌面宠物「哈基米」**（`features/pet/PetWindowPage.tsx`，窗口 `WindowManager.openPetWindow`）：
   独立透明置顶小窗（路由 `/pet` 走 RootRuntime 短路分支 + StaticI18nProvider +
   RenderErrorBoundary 可见兜底）。形象 = **开源 oneko 雪碧图**（`features/pet/assets/
-  oneko.gif`，来源 adryd325/oneko.js，经用户批准引入；256×128 = 8×4 帧 32px），
+oneko.gif`，来源 adryd325/oneko.js，经用户批准引入；256×128 = 8×4 帧 32px），
   **原版配色不染色**（用户裁决）。
   帧引擎 200ms 一拍按状态机切帧：idle / 拖拽 alert / 瞌睡（先 tired 后 sleeping 双帧）/
   闲时 26s 挠痒 / VelarOS 干活时 scratchSelf。**操控 VelarOS 走 hooks 控制面**：探索芯片
@@ -76,7 +76,10 @@ features/onboarding/
 - 所有聚光框里的真实界面都可直接操作；scrim 的 clip-path path() 结构固定（同段数）
   才能被 transition 插值；`optionalWhen` 立即求值不能包挖孔样式。
 
-## 静态引导（新用户 v10，2026-07-16）
+## 静态引导（新用户当前版 v14，2026-07-17）
+
+代码只保留当前版步骤定义，不维护历史步骤分支；版本号仅用于让旧展示记录失效。
+当前版本首次真正开播时立即落盘，同一版本只自动展示一次；账户菜单里的手动重看不受限制。
 
 - **推进规则**：`next`（按钮）/ `anchor-click`（点高亮元素才走）/ `event`（具名事件源，
   如 `chat-turn-started` 只认步骤开始后的真实发送；`chat-turn-completed` 通过
@@ -88,12 +91,15 @@ features/onboarding/
   自动写 chat 配置为 airjelly/lite——provider 脚本注册有延迟、normalizer 会静默回退，
   故写后验证 + 8×1.2s 重试）→ **紧接跳到设置的插件页，高亮真实插件列表，
   说明用途/来源/版本与下载、启停操作**
-  → 聊天与侧边栏讲解 → 悬浮文件夹「+」→ 用户从
-  **日常任务 / 项目开发 / 网页办公三选一**，未选分支立即从运行序列移除。
-- **每个工作区的真机演示共用同一条闭环**：用户先选感兴趣的话题（含可选多 Agent 协同）→
+  → 用户亲手点击左侧「对话」，主导航清空当前会话选择并打开右侧占位启动页 →
+  **新用户优先直接高亮右侧无会话占位页**，用户从
+  **日常任务 / 项目开发 / 网页办公三选一**并走正式创建链路；右侧占位页不存在时，
+  才回退到左侧会话文件夹的「+」入口。选择完成后，未选分支立即从运行序列移除。
+- **每个工作区的真机演示共用同一条闭环**：用户先从四张 2×2 卡片中选择感兴趣的话题 →
   真实输入框「+」菜单教学（附件/快捷提示词/技能/插件/任务模式）→ 用户选择模型、运行档位、
   思考深度 → 亲手发送 → 聚光聊天输出区并保持可操作 → 完整回答后按实际内容可选讲
-  子 Agent 卡片和文件/网页链接 → 用户决定继续追问（回到选题）或继续引导。
+  文件/网页链接 → 用户决定继续追问或继续引导；选择继续追问后会高亮完整聊天区域，
+  用户可持续输入、发送并与 Agent 对话，准备好后再主动继续引导。
 - **单工作区演示结束后**：再高亮顶部工作区切换器，开放真实下拉菜单，
   让用户亲手切换已有成员或从菜单底部创建新工作区；菜单打开时聚光孔会同步扩展，
   点击「操作好了」后自动收起。
@@ -102,9 +108,11 @@ features/onboarding/
   文件树、编辑器、底部工具、右侧 AI，并在 Workbench 内完成同一套选题/配置/发送/等待闭环；
   演示结束后再通过跨窗口 continuation 回到主窗口的顶部切换器和公共尾段，不会漏掉可选功能。
 - **网页分支**：除发送闭环外，继续介绍并开放操作受控网页区、顶部工具栏、地址栏与右上角
-  网页区/辅助区/对话区显隐按钮；浏览器退出只隐藏网页区，不切换工作区。
+  网页区/辅助区/对话区显隐按钮；浏览器退出只隐藏网页区，不切换工作区。全屏聊天会恢复
+  普通工作区的单栏宽度与左右留白，浏览器侧栏聊天仍使用紧凑布局。
 - **公共收尾**：侧边栏页面 → 仅按用户开场勾选结果进入定时任务、记忆、Skills、
-  Office 文档、Widget 作图、HTML Artifact 流式预览与多 Agent 教学（没有勾选就不插入步骤；
+  VelarOS Control、Office 文档、Widget 作图与 HTML Artifact 流式预览
+  （没有勾选就不插入步骤；VelarOS Control 会引导用户打开 Skill 市场并高亮真实卡片，
   Office/Widget/HTML Artifact 会高亮输入框「+」入口并说明真实启用路径）→
   **普通用户在这里真实进入插件页，
   高亮可用插件选项并介绍操作** →
@@ -112,11 +120,13 @@ features/onboarding/
   **权限确认模式**（锚 `data-settings-advanced-runtime`）→ 收尾（介绍桌宠哈基米）。
   点击完成会召唤哈基米并主动显示问候气泡，说明可直接提问或让它按问题定制引导。
   资格：AirJelly 推荐步 `when` = `officialAccount` 且目录已下发 AirJelly；
-  管理员不自动等同官方成员。内容版本为 10，旧完成记录自动失效重新展示。
+  管理员不自动等同官方成员。内容版本为 14，旧展示记录自动失效并展示一次。
 - **开放范围**：自动开播与账号菜单「重新观看」对官方、管理员和普通用户全部开放；
-  账号差异只用于过滤插件内容。
+  账号差异只用于过滤插件内容。完成或跳过后会直接展开左下角账户面板，并聚焦真实的
+  「新手引导」菜单项，明确之后从哪里手动重开。
 - **不可卡死设计**：锚点等待超时按步骤声明 skip/降级居中；event 源缺失跳步；
-  位置强制在锚点等待期间周期性补触发。
+  位置强制在锚点等待期间周期性补触发。需要真实交互的步骤若定位失败并降级为居中说明，
+  会额外显示「下一步」作为兜底；涉及运行时分支时同时写入安全默认分支，避免后续分支全部展开。
 
 ## 锚点约定
 

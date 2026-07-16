@@ -58,6 +58,11 @@
 常用配方（发现会话→发任务→wait→读 transcript；引导气泡序列）→ 安全规则（破坏性操作先 confirm）。
 扔给任意 agent 即可操控 VelarOS。
 
+分发入口：VelarOS「设置 → 技能 → 市场 → VelarOS Control」。安装后可在「已安装」中导出 `.md`
+交给 Codex、Claude Code、Cursor 等外部 Agent。市场源文件是
+`skills-market/velaros-control.md`；仓库内 Claude 开发副本仍位于
+`.claude/skills/velaros-control/SKILL.md`。
+
 ## 新 op 契约（已实现）
 
 | kind | op/参数 | 返回 | 说明 |
@@ -79,7 +84,8 @@ CLI 动词：`navigate` / `config get|patch` / `bubble show|wait|hide` / `schedu
 - S4 ⏳ 编排器：新 agent surface `guide` + 精确工具白名单（映射控制面 op）+ 辅助模型任务
   id `guideOrchestrator` + `SoloExecutionService.run`（配方 = scheduled-task 模式，事件总线
   驱动气泡不进聊天 transcript）；起手静态段收尾后触发接管
-- S5 ✅ skill 打包（`.claude/skills/velaros-control/SKILL.md`）+ 文档收口
+- S5 ✅ skill 打包（`.claude/skills/velaros-control/SKILL.md` + 技能市场版
+  `skills-market/velaros-control.md`）+ 文档收口
 
 ## S4 编排器落地配方（给下一步实现）
 

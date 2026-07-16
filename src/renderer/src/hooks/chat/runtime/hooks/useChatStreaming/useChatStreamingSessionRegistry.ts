@@ -78,18 +78,33 @@ export function useChatStreamingSessionRegistry(): ChatStreamingSessionRegistry 
     return text.slice(Math.max(0, text.length - STREAM_TEXT_TAIL_SEED_LENGTH))
   })
 
+  // 协议解析开关的权威来源是会话的 html-artifact feature（贯穿整个 run 稳定），
+  // 而非 stream-start 的一次性布尔。ReAct 工具调用后的续流会新建 pending、丢失 stream-start
+  // 传入的 flag——直接输出 artifact 稳定成功、读 skill(tool_map)后续流却降级成文本,就是这个
+  // 竞态（真机复现）。这里从会话 promptFeatures 兜底派生,保证续流仍解析协议。
+  const resolveSessionHtmlArtifactEnabled = useMemoizedFn((streamScopeId: string): boolean => {
+    const sourceSessionId = readChatStreamSourceSessionIdFromScope(streamScopeId)
+    const session = getChatState().sessions.find((entry) => entry.id === sourceSessionId)
+    return !!session?.promptFeatures?.includes('html-artifact')
+  })
+
   const getPendingStreamState = useMemoizedFn((streamScopeId: string): PendingStreamSessionState => {
+    const sessionEnabled = resolveSessionHtmlArtifactEnabled(streamScopeId)
     const existing = s.streamSessions.get(streamScopeId)
     if (existing) {
       existing.pendingMarkdownBlock ??= null
       existing.emittedTextTail ??= getSessionTextTail(streamScopeId)
       existing.htmlArtifactProtocolState ??= createHtmlArtifactProtocolStreamState()
       existing.htmlArtifactProtocolEnabled ??= !!existing.htmlArtifactProtocolState.enabled
-      setPendingHtmlArtifactProtocolEnabled(existing, existing.htmlArtifactProtocolEnabled)
+      setPendingHtmlArtifactProtocolEnabled(
+        existing,
+        existing.htmlArtifactProtocolEnabled || sessionEnabled
+      )
       return existing
     }
 
     const next = createPendingStreamSessionState(getSessionTextTail(streamScopeId))
+    setPendingHtmlArtifactProtocolEnabled(next, sessionEnabled)
     s.streamSessions.set(streamScopeId, next)
     return next
   })

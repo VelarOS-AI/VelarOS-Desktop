@@ -45,6 +45,7 @@ export type VelarHookCommandKind =
   | 'config_op'
   | 'guide_op'
   | 'pet_op'
+  | 'bridge_ping'
 
 export interface VelarHookEvent {
   id: string
@@ -477,6 +478,22 @@ export interface VelarHookPetOpCommand {
   locale?: 'zh-CN' | 'en-US'
 }
 
+/**
+ * 探测 renderer hook 桥是否真在消费事件（main→renderer ping / renderer→main pong 往返）。
+ * 与 list/runtime 等 main 侧命令的区别：HMR/整页重载可能让 renderer 监听静默断掉，
+ * main 侧命令照常 completed 而 send_task 事件被丢弃——只有 renderer 往返能抓到这种假活。
+ * 不建会话、不发消息、不聚焦窗口，零 UI 副作用。无需 sessionId。
+ */
+export interface VelarHookBridgePingCommand {
+  kind: 'bridge_ping'
+  id?: string
+  source?: string
+  sessionId?: string
+  metadata?: Record<string, unknown>
+  /** 等待 pong 的最长时间（ms）；省略用服务端默认，服务端会 clamp 到安全上限。 */
+  timeoutMs?: number
+}
+
 export type VelarHookCommand =
   | VelarHookSendTaskCommand
   | VelarHookStartWorkbenchSessionCommand
@@ -502,6 +519,7 @@ export type VelarHookCommand =
   | VelarHookConfigOpCommand
   | VelarHookGuideOpCommand
   | VelarHookPetOpCommand
+  | VelarHookBridgePingCommand
 
 export interface VelarHookCommandResult {
   ok: boolean

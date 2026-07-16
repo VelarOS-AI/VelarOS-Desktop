@@ -7,7 +7,7 @@ import type { ChatContextEvidenceRecord, ChatContextUsageAccountingConfidence, C
 import type { ExecutionEventRecord, ExecutionPlanView, ExecutionStatus, ExecutionTaskExecutionAdvice, ExecutionTaskRecord } from './execution';
 import type { VelarHookSendTaskConfig } from './hooks';
 import type { RunProfileSelectionId } from './runProfile';
-import type { ScheduledTaskProposalBlock, SessionLineageContext } from './storage';
+import type { FlaggedTaskSuggestionBlock, ScheduledTaskProposalBlock, SessionLineageContext } from './storage';
 import type { AgentProviderAdapterConfig, AgentRoleId, AppLocale, BrowserElementSelection, ChatProviderId } from './system';
 import type { SystemToolInstallSuggestionBlock } from './systemTool';
 import type { ReasoningLevel, ThinkingDepth } from './team';
@@ -21,6 +21,7 @@ export * from './cliConnector';
 export * from './cloudAccount';
 export * from './codeIntelligence';
 export * from './execution';
+export * from './flaggedTask';
 export * from './knowledge';
 export * from './modelPricing';
 export * from './runProfile';
@@ -138,7 +139,7 @@ export interface HtmlArtifactProtocolDiagnostic {
     patchId?: string;
     createdAt?: number;
 }
-export type ContentBlock = TextBlock | ThinkingBlock | ToolCallBlock | HtmlArtifactBlock | SystemToolInstallSuggestionBlock | CapabilityAutoApprovalNoticeBlock | UserActionCardBlock | WorkspaceAutoApprovalNoticeBlock | ScheduledTaskProposalBlock;
+export type ContentBlock = TextBlock | ThinkingBlock | ToolCallBlock | HtmlArtifactBlock | SystemToolInstallSuggestionBlock | CapabilityAutoApprovalNoticeBlock | UserActionCardBlock | WorkspaceAutoApprovalNoticeBlock | ScheduledTaskProposalBlock | FlaggedTaskSuggestionBlock;
 export interface ChatAttachmentMeta {
     id: string;
     kind: 'image' | 'file';
@@ -274,7 +275,11 @@ export interface ChatGenerateSuggestionsRequest {
     sessionId: string;
     phase: ChatSuggestionPhase;
     locale: AppLocale;
+    /** 会话所在空间；记忆召回按空间实体作用域过滤，防止跨工作区建议泄漏。 */
+    space?: WorkspaceSpaceKind;
     workspaceRoot?: string;
+    /** browser 空间当前站点 URL（起始页为空）；用于派生 `site:<origin>` 记忆作用域。 */
+    browserSiteUrl?: string;
     workspaceHint?: string;
     /** next-turn only：renderer 已裁剪并序列化的最近对话。 */
     transcript?: string;
@@ -357,6 +362,7 @@ export interface ChatContextRetrievePayloadRequest {
     sessionId: string;
     handleId: string;
     jsonPath?: LooseOptional<string>;
+    /** jsonPath 命中数组时的起始条目（0 起）；配合 __truncatedItems 标记的 nextOffset 续读。 */
     offset?: LooseOptional<number>;
     retrievalScopeId?: LooseOptional<string>;
     sessionLineage?: LooseOptional<SessionLineageContext>;
@@ -429,6 +435,7 @@ export interface ChatContextReadToolPayloadRequest {
     toolCallId?: string;
     payloadRef?: string;
     jsonPath?: LooseOptional<string>;
+    /** jsonPath 命中数组时的起始条目（0 起）；配合 __truncatedItems 标记的 nextOffset 续读。 */
     offset?: LooseOptional<number>;
     retrievalScopeId?: LooseOptional<string>;
     sessionLineage?: LooseOptional<SessionLineageContext>;
@@ -1057,7 +1064,7 @@ export interface StreamExecutionGraphPayload {
 export type StreamDebugPayload = StreamTurnContextPayload | StreamAssistantRawPayload | StreamExecutionGraphPayload;
 export type ChatStreamNoticeEvent = {
     type: 'notice';
-    kind: 'capability-auto-approval' | 'user-action-card' | 'workspace-auto-approval' | 'system-tool-install' | 'scheduled-task-proposal';
+    kind: 'capability-auto-approval' | 'user-action-card' | 'workspace-auto-approval' | 'system-tool-install' | 'scheduled-task-proposal' | 'flagged-task';
     payload: unknown;
 };
 export type ChatStreamEvent = {
@@ -1124,6 +1131,10 @@ export interface ChatHookProvideGuidanceEvent {
     messageId: string;
     message: string;
     timestamp: number;
+}
+/** hook bridge_ping：主进程探测 renderer hook 桥活性的 ping 事件；renderer 收到后以同 nonce 回 pong。 */
+export interface ChatHookBridgePingEvent {
+    nonce: string;
 }
 /** hook compact_session：驱动 renderer 对目标会话执行一次真实的手动上下文压缩。 */
 export interface ChatHookCompactSessionEvent {

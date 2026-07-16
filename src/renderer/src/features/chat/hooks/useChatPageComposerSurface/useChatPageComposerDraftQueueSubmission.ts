@@ -15,7 +15,6 @@ import type {
   UserActionCardResult,
 } from '@velaros/core/types'
 
-import { useHtmlArtifactRepairBridge } from '@hooks/chat/bridges/useHtmlArtifactRepairBridge'
 import { usePromptFeaturesEnabledBridge } from '@hooks/chat/bridges/usePromptFeaturesEnabledBridge'
 import { useWidgetPromptBridge } from '@hooks/chat/bridges/useWidgetPromptBridge'
 import { useChatComposerDraftState } from '@hooks/chat/composer/useChatComposerDraftState'
@@ -245,15 +244,10 @@ export function useChatPageComposerDraftQueueSubmission({
     validateBeforeSend,
   })
 
-  useHtmlArtifactRepairBridge({
-    clearPreflightNotice,
-    isStreaming,
-    locale,
-    messages: currentSession.messages,
-    runtimeStatus: runtime.status,
-    sendMessage,
-    validateBeforeSend,
-  })
+  // HTML artifact 自动修复已彻底移除（2026-07 用户裁定）：曾用 velaros:widget-error 触发一次
+  // 可见的引导对话往返修复,但触发信号是 iframe 的任意 window.onerror/unhandledrejection——
+  // 渲染正常的页面照样抛良性运行时错误,导致对话被无意义的「异步修复收尾请求」污染。
+  // 现改为:渲染真损坏时只在 artifact 卡片上显示不打扰的重试提示（HtmlArtifactBlock）,由用户决定。
 
   const planModePreflight = usePlanModePreflight({
     enabled: true,
