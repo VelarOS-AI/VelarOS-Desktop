@@ -18,6 +18,11 @@ function createDefaultAuxiliaryModelConfigs() {
             provider: 'chat-config',
             model: '',
         },
+        chatSuggestions: {
+            provider: 'chat-config',
+            model: '',
+            enabled: true,
+        },
         // 编辑器 Tab 内联补全。默认沿用主聊天服务商与密钥；model 留空表示自动挑该服务商下更快的补全型号。
         editorTabCompletion: {
             provider: 'chat-config',

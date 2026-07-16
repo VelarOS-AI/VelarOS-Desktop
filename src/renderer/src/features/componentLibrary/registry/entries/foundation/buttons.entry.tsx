@@ -17,7 +17,7 @@ export default defineComponentLibraryEntry({
     layer: 'UI',
     status: 'ready',
     domain: 'Main window',
-    source: '@velaros/ui (CopyButton, DeleteOutlineIconButton)',
+    source: '@velaros/ui',
     usage:
       'Button: text or icon+text actions in settings dialogs, destructive confirms, and TopBar secondary actions. IconButton: icon-only anchors in section search popovers and SettingsSection titleAddon rows. CopyButton + DeleteOutlineIconButton: clipboard and destructive icon affordances.',
     avoid:

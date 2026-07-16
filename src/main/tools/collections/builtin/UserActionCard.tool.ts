@@ -16,8 +16,8 @@ import type { ShowUserActionCardsInput } from './UserActionCard'
 
 const parameterDescriptionText = (text: string): string =>
   renderParameterDescription({ description: text })
-import { buildConfirmationMessage, buildUserActionCards, enablePromptFeatureActions, guidedUserActionCardsSchema, hasBlockingUserActionCard, normalizeGuidedUserActionCards, normalizePresetUserActionCards, presetUserActionCardsSchema, readActionCardResults, userActionCardsSchema } from './UserActionCard'
 import { ActionCardGuideModules, getActionCardGuide } from './ActionCardGuide'
+import { buildConfirmationMessage, buildUserActionCards, enablePromptFeatureActions, guidedUserActionCardsSchema, hasBlockingUserActionCard, normalizeGuidedUserActionCards, normalizePresetUserActionCards, presetUserActionCardsSchema, readActionCardResults, userActionCardsSchema } from './UserActionCard'
 
 // ─── action_card_read_me：按需加载 show_user_action_cards 的完整用法（省常驻 token） ───
 const actionCardReadMeSchema = z.object({

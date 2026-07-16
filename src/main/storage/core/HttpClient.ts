@@ -11,6 +11,7 @@ type HeaderEntry = [string, string]
 interface HttpErrorDetail {
   readonly code?: string
   readonly message: string
+  readonly details?: Record<string, unknown>
 }
 
 /** JSON 请求参数。 */
@@ -73,7 +74,7 @@ class HttpClient extends Singleton {
           )
         }
         if (detail.code === 'DESKTOP_OFFLINE_SEAT_OCCUPIED') {
-          throw new AppError(detail.code, detail.message)
+          throw new AppError(detail.code, detail.message, undefined, detail.details ?? {})
         }
         throw new AppError(
           'NETWORK',
@@ -125,6 +126,9 @@ class HttpClient extends Singleton {
             return {
               code: optionalWhen(isString, error.code),
               message: error.message.slice(0, 200),
+              details: optionalWhen(isObject, error.details) as
+                | Record<string, unknown>
+                | undefined,
             }
         }
       } catch (error) {

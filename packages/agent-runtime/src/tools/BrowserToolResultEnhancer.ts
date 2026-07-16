@@ -18,8 +18,8 @@ import { buildBrowserLoginDetectionScript } from '@velaros/core/utils/BrowserLog
 import { buildBrowserScreenshotOptions } from '@velaros/core/utils/BrowserScreenshotPolicy'
 
 import {
-  isTargetActionResult,
   annotateBrowserTargetActionMiss,
+  isTargetActionResult,
 } from './BrowserTargetActionRecovery'
 import type { ToolExecutionPolicyContext } from './ExecutionPolicy'
 import type { PendingTool, ToolExecutorEvents, ToolResult } from './Executor'

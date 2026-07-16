@@ -1,12 +1,12 @@
 import { type WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import { AppError } from '@velaros/core/error'
 import { resolveActiveMemoryScope, scopeTypeForScopeId } from '@velaros/core/memory/memoryScope'
-import { TurnContextBlockOpenTag } from '@velaros/core/utils/TurnContextFormat'
 import type {
   ChatMessage,
   ChatSendRequest,
   ChatSessionStateSaveSnapshot,
 } from '@velaros/core/types'
+import { TurnContextBlockOpenTag } from '@velaros/core/utils/TurnContextFormat'
 import type { MemoryDomain, MemoryEvidenceInput } from '@velaros/memory'
 
 interface MemoryEvidenceBridgeOptions {

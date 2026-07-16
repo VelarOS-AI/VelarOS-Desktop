@@ -780,20 +780,22 @@ class SoloStreamLoop<
           tickLoopReminders,
           runAutomaticVerification,
           consumeGuidance: args.consumeGuidance,
-          goalMode: isTrue(args.config.goalMode),
-          inspectGoalState: isTrue(args.config.goalMode)
-            ? () => inspectSoloGoalState(args.toolContext)
-            : undefined,
-          recordGoalCompletionAttempt: isTrue(args.config.goalMode)
-            ? () => recordSoloGoalCompletionAttempt(args.toolContext)
-            : undefined,
+          // 显式 goalMode 与模型通过 create_goal 自主建立的目标都进入同一收尾门。
+          // 非 goal 普通任务没有目标时把 missing 视为无需门控，避免被强迫创建目标。
+          goalMode: true,
+          inspectGoalState: async () => {
+            const state = await inspectSoloGoalState(args.toolContext)
+            if (isTrue(args.config.goalMode) || state.exists) return state
+            return { ...state, terminal: true }
+          },
+          recordGoalCompletionAttempt: () => recordSoloGoalCompletionAttempt(args.toolContext),
           finishingGateBlockTracker,
           log: this.log,
         })
         if (finishingGate.status === 'continue') {
           continue
         }
-        if (finishingGate.status === 'error' && isTrue(args.config.goalMode)) {
+        if (finishingGate.status === 'error') {
           await recordSoloGoalBlockedTerminal(args.toolContext)
         }
         // 隐式等待：模型想收尾，但本会话还有后台子 agent 在跑 → 不结束对话，阻塞等它们完成再继续。
@@ -838,7 +840,7 @@ class SoloStreamLoop<
           args.events,
           this.log
         )
-        if (!args.abortController.signal.aborted && isTrue(args.config.goalMode)) {
+        if (!args.abortController.signal.aborted) {
           await recordSoloGoalBlockedTerminal(args.toolContext)
         }
         // 错误分支也必须 emit turnEnd，否则 UI 上对应轮次会一直停在“进行中”，

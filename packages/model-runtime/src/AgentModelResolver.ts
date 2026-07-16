@@ -38,8 +38,8 @@ import {
 import type { LanguageModelFactory } from './ModelAdapter'
 import { modelAdapterRegistry } from './ModelAdapterRegistry'
 import {
-  type ProviderScriptRuntimeMetadata,
   providerScriptRegistry,
+  type ProviderScriptRuntimeMetadata,
 } from './ProviderScriptRegistry'
 import { createThinkingDepthProviderOptions } from './ThinkingDepthModelOptions'
 

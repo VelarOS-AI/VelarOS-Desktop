@@ -46,3 +46,6 @@ build/icon.png
 tools/agent-lab/runs/
 
 S
+
+# electron-vite 加载配置时的临时编译产物（崩溃残留）
+electron.vite.config.*.mjs

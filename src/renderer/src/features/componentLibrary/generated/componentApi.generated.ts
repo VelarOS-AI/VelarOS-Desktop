@@ -25,6 +25,21 @@ export const generatedComponentApiRows: Record<string, ComponentLibraryApiRow[]>
       "type": "React.ReactNode"
     },
     {
+      "name": "ActionCard.onDismiss",
+      "description": "存在时在卡右上角渲染统一的关闭按钮。",
+      "type": "(() => void)"
+    },
+    {
+      "name": "ActionCard.dismissLabel",
+      "description": "Auto-generated from TypeScript props.",
+      "type": "string"
+    },
+    {
+      "name": "ActionCard.muted",
+      "description": "已消费/失活态：整卡降不透明度（取代各卡自写的 .cardConsumed）。",
+      "type": "boolean"
+    },
+    {
       "name": "ActionCard.iconClassName",
       "description": "Auto-generated from TypeScript props.",
       "type": "string"
@@ -44,6 +59,18 @@ export const generatedComponentApiRows: Record<string, ComponentLibraryApiRow[]>
       "description": "Auto-generated from TypeScript props.",
       "type": "\"neutral\" | \"info\" | \"success\" | \"warning\" | \"error\" | null",
       "defaultValue": "'neutral'"
+    },
+    {
+      "name": "ActionCard.layout",
+      "description": "row（默认）：图标居中的单行卡，标题溢出省略——最简通知/确认卡。\nstack：图标顶对齐、标题换行、正文纵向堆叠——富卡（含展开/footer/结论块）。\n取代各卡自写的 align-items/title-nowrap 覆盖与 grid+display:contents hack。",
+      "type": "\"row\" | \"stack\" | null",
+      "defaultValue": "'row'"
+    },
+    {
+      "name": "ActionCard.density",
+      "description": "Auto-generated from TypeScript props.",
+      "type": "\"default\" | \"compact\" | null",
+      "defaultValue": "'default'"
     }
   ],
   ActionCardIconButton: [
@@ -329,6 +356,12 @@ export const generatedComponentApiRows: Record<string, ComponentLibraryApiRow[]>
       "description": "Auto-generated from TypeScript props.",
       "type": "boolean",
       "defaultValue": "true"
+    },
+    {
+      "name": "BubbleTooltip.disabled",
+      "description": "触发器保持挂载但不弹内容——供按条件启用的气泡使用，避免包裹层增减导致子树重挂载。",
+      "type": "boolean",
+      "defaultValue": "false"
     },
     {
       "name": "BubbleTooltip.side",

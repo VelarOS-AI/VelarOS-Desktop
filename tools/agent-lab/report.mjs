@@ -65,7 +65,7 @@ export function renderReport(runId, results) {
     lines.push('')
     for (const r of problems) {
       lines.push(`### ${statusMark(r.status)} ${r.id}`)
-      if (r.error) lines.push('```\n' + r.error.split('\n').slice(0, 6).join('\n') + '\n```')
+      if (r.error) lines.push(`\`\`\`\n${  r.error.split('\n').slice(0, 6).join('\n')  }\n\`\`\``)
       for (const a of (r.assertions ?? []).filter((x) => !x.ok)) {
         lines.push(`- ✗ **${a.name}**${a.detail ? ` — ${a.detail}` : ''}`)
       }

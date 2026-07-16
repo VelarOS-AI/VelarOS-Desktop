@@ -14,6 +14,7 @@
 | 界面 | `focus` / `screenshot` | 窗口前置/截图存 PNG(自证界面反馈) |
 | 治理 | `compact` / `arm-handoff` / `resolve-handoff` | 驱动压缩/转交建议卡链路 |
 | 运维 | `plugin list\|install\|enable\|disable` | headless 插件市场链路 |
+| 控制面 | `navigate` / `config get\|patch` / `bubble show\|wait\|hide` / `schedule-create` | AI 操控应用（页面导航/配置读写/引导气泡/定时任务直建）；**official/administrator 账号门控**，架构见 [ai-guide-control-plane.md](./ai-guide-control-plane.md) |
 
 会话 id 解析:`--session` 既可传对话(folder)id 也可传工作区成员 id,统一解析到最近活跃成员;返回里的 `resolvedSessionId` 告诉你实际命中谁。
 
@@ -22,6 +23,7 @@
 - **窗口先行**:`send` 每次把会话窗口带到前台聚焦(操作可见是硬要求);workbench 任务先注册项目工作区+开窗+ready 握手后才投递,不允许后台隐形执行。
 - **确认链路**:hook 的 `approve` 走专用 IPC(`Chat_HookResolveConfirmation`)让 renderer 正确 re-prime 流——早期版本 hook 批准后会话尾段不落盘,已修;如果观察到"批准后 transcript 冻结在确认点",先怀疑这条链路回归。
 - **发送即冻结 turn-context**:hook 发送与 UI 发送同样携带环境上下文冻结(项目根 anchors 等);纯文本 hook 消息也会构造 serialized。
+- **模型解析链**:每次发送实际使用的 provider/model = `send --provider/--model`(显式发送配置) > 会话粘性(该会话 composer 上次手选) > **全局 chat 配置**(设置页默认)。hook 无中生有创建的会话没有粘性值,一律落到全局默认——如果你平时只在自己会话里手选过模型(如 AirJelly/Auto),全局默认可能还是出厂 velar,hook 会话就会跑在 Velar 上。要 headless 会话稳定用某模型:发送时带 `--provider airjelly --model auto`,或 `config patch --key chat --json '{"provider":"airjelly","model":"auto"}'` 改全局默认。
 
 ## 坑
 
@@ -29,6 +31,7 @@
 - **探针会话**:桥健康探测使用固定单例会话 `bridge-probe`(不要改成动态 id——历史上时间戳 id 把用户侧边栏刷出 173 个心跳会话)。
 - **测试会话是真会话**:会进侧边栏与存储;批量测试后用 `bun tools/agent-lab/clean.mjs --apply`(需停 app)清理。
 - **app 重启流程**(main 进程改动不热载):`pkill -f "bun run dev"` → `nohup bun run dev &` → 轮询 `list` 到桥活 → `osascript activate`(不激活窗口时 send 被接受但不执行)。
+- **插件 provider 曾被冷启动重置(已修)**:provider-script 动态 provider(如 airjelly)注册晚于配置首读,旧版 ConfigNormalizer 会把 `chat.provider` 判非法→重置回 velar 并**写回磁盘**,表现为"过几天全局默认自己变回 Velar Free"。2026-07-16 修复:归一化以磁盘 providerRuntimeConfigs 里带 providerScript 清单的行为存在证据,原样保留动态 provider 的 chat 配置与运行配置行(src/main/config/Normalizer.ts)。再见到这个症状先怀疑这条链路回归。
 
 ## 相关
 

@@ -398,8 +398,7 @@ export class MemoryDream {
       })
     )
     const existing = this.repository.findDreamRunByFingerprint(fingerprint)
-    if (existing?.state === 'committed' || existing?.state === 'skipped') {
-      return {
+    if (existing?.state === 'committed' || existing?.state === 'skipped') return {
         runId: existing.id,
         state: 'skipped',
         frontierBefore: frontier,
@@ -410,7 +409,6 @@ export class MemoryDream {
         treeVersionBefore,
         treeVersionAfter: existing.tree_version_after,
       }
-    }
 
     const runId = this.repository.startDreamRun({
       id: randomUUID(),

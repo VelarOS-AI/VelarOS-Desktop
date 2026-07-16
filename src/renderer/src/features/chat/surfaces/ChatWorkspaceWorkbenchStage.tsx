@@ -14,12 +14,12 @@ import {
 } from '@/features/workbench/components/embedded/workbenchEmbeddedKernelAdapter'
 import type { WorkbenchEmbeddedSessionChangeItem } from '@/features/workbench/components/embedded/workbenchEmbeddedKernelModel'
 import { useStandaloneWorkbenchPageModel } from '@/features/workbench/hooks/useStandaloneWorkbenchPageModel'
+import { resolveWorkbenchChatWorkspacePath } from '@/features/workbench/models/chat/workbenchChatWorkspacePath'
 import { resolveWorkbenchProjectForRootPath } from '@/features/workbench/models/project/workbenchProjectResolution'
 import {
   readWorkbenchProjects,
   type WorkbenchProject,
 } from '@/features/workbench/models/project/workbenchProjects'
-import { resolveWorkbenchChatWorkspacePath } from '@/features/workbench/models/chat/workbenchChatWorkspacePath'
 
 import styles from '@/styles/features/chat/ChatWorkspaceStageChrome.module.css'
 

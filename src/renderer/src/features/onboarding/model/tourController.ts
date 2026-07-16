@@ -1,0 +1,107 @@
+/**
+ * 引导运行时状态机（zustand vanilla 单例，模式对齐 chatStore）。
+ *
+ * 职责边界：这里只管「跑到哪一步」的纯状态推进与完成落盘；
+ * 锚点解析/位置强制/事件订阅等 DOM 与 IPC 副作用在 TourHost / TourOverlay。
+ */
+import { useStore } from 'zustand'
+import { createStore, type StoreApi } from 'zustand/vanilla'
+
+import { isTourFinished, markTourFinished, type TourFinishStatus } from './tourProgressStore'
+import type { TourDefinition, TourStepDefinition } from './tourTypes'
+
+export interface TourRuntimeState {
+  status: 'idle' | 'running'
+  tour: Nullable<TourDefinition>
+  /** 启动时按 when 过滤后的实跑步骤序列。 */
+  steps: readonly TourStepDefinition[]
+  stepIndex: number
+  /** 「重新观看」入口发出的启动请求；由 TourHost 消费（它持有资格上下文）。 */
+  requestedTourId: Nullable<string>
+}
+
+function createInitialTourState(): TourRuntimeState {
+  return {
+    status: 'idle',
+    tour: null,
+    steps: [],
+    stepIndex: 0,
+    requestedTourId: null,
+  }
+}
+
+function createTourStore(): StoreApi<TourRuntimeState> {
+  return createStore<TourRuntimeState>(() => createInitialTourState())
+}
+
+const hotData = import.meta.hot?.data as LooseOptional<{
+  tourStore?: StoreApi<TourRuntimeState>
+}>
+
+export const tourStore: StoreApi<TourRuntimeState> = hotData?.tourStore ?? createTourStore()
+
+if (import.meta.hot) {
+  import.meta.hot.data.tourStore = tourStore
+}
+
+export function useTourStore<T>(selector: (state: TourRuntimeState) => T): T {
+  return useStore(tourStore, selector)
+}
+
+export function getTourCurrentStep(state: TourRuntimeState): Nullable<TourStepDefinition> {
+  if (state.status !== 'running') return null
+  return toNullable(state.steps[state.stepIndex])
+}
+
+/** 任意组件可调用的启动请求（例如设置页「重新观看」按钮）。 */
+export function requestTourStart(tourId: string): void {
+  tourStore.setState({ requestedTourId: tourId })
+}
+
+export function clearTourStartRequest(): void {
+  tourStore.setState({ requestedTourId: null })
+}
+
+/** 启动引导；steps 为已按资格过滤的序列，空序列直接忽略。 */
+export function startTour(tour: TourDefinition, steps: readonly TourStepDefinition[]): void {
+  if (steps.isEmpty) return
+
+  tourStore.setState({
+    status: 'running',
+    tour,
+    steps,
+    stepIndex: 0,
+    requestedTourId: null,
+  })
+}
+
+function finishTour(status: TourFinishStatus): void {
+  const { tour } = tourStore.getState()
+  if (tour) markTourFinished(tour, status)
+
+  tourStore.setState(createInitialTourState())
+}
+
+/** 推进一步；越过最后一步即完成落盘。 */
+export function advanceTour(): void {
+  const state = tourStore.getState()
+  if (state.status !== 'running') return
+
+  if (state.stepIndex + 1 >= state.steps.length) {
+    finishTour('completed')
+    return
+  }
+
+  tourStore.setState({ stepIndex: state.stepIndex + 1 })
+}
+
+/** 用户主动放弃整个引导：记跳过，之后不再自动弹出。 */
+export function skipTour(): void {
+  if (tourStore.getState().status !== 'running') return
+  finishTour('skipped')
+}
+
+/** 是否应该自动开播（未看完过当前版本）。 */
+export function shouldAutoStartTour(tour: TourDefinition): boolean {
+  return tourStore.getState().status === 'idle' && !isTourFinished(tour)
+}

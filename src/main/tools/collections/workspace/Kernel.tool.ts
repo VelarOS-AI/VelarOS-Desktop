@@ -14,14 +14,10 @@
  * 本模块面向模型的工具描述和 schema `.describe()` 文案统一使用中文。
  */
 
-import { executeWorkspaceRead } from '@velaros/workspace'
 import { asRecord } from '@velaros/core/utils/unknownJsonRecord'
+import { executeWorkspaceRead } from '@velaros/workspace'
 
 import { executeCommitEditWithGating } from './commitGating'
-import {
-  buildRedundantWorkspaceReadNotice,
-  checkAndRecordWorkspaceRead,
-} from './WorkspaceReadLedger'
 import {
   applyWorkspaceToolDescriptionDetail,
   buildWorkspaceFileTree,
@@ -48,6 +44,10 @@ import {
   desktopSymbolsSchema,
 } from './workspaceDesktopExtensions'
 import { defineDesktopWorkspaceTool } from './workspaceKernelToolAdapter'
+import {
+  buildRedundantWorkspaceReadNotice,
+  checkAndRecordWorkspaceRead,
+} from './WorkspaceReadLedger'
 import { defineWorkspaceVelaTool, type WorkspaceToolRunContext } from './workspaceToolMiddleware'
 
 // ---------------------------------------------------------------------------
@@ -79,9 +79,7 @@ function dedupeRepeatedWorkspaceReads(
       !isNonBlankString(path) ||
       !isNonBlankString(revision) ||
       !('content' in fileRecord)
-    ) {
-      return file
-    }
+    ) return file
     const servedRange = (asRecord(fileRecord.range) ?? requestedRange) as
       | { startLine?: number; endLine?: number }
       | undefined

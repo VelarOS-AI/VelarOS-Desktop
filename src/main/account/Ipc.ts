@@ -11,9 +11,11 @@ export class CloudAccountIpc extends IpcEndpoint {
 
   protected registerHandlers(): void {
     this.handleResult(IpcChannel.Account_SignIn, (_event, request) =>
-      this.service.signIn(request.email, request.password)
+      this.service.signIn(request.email, request.password, { takeover: request.takeover })
     )
-    this.handleResult(IpcChannel.Account_SignInGoogle, () => this.service.signInWithGoogle())
+    this.handleResult(IpcChannel.Account_SignInGoogle, (_event, request) =>
+      this.service.signInWithGoogle({ takeover: request?.takeover })
+    )
     this.handleResult(IpcChannel.Account_SignOut, () => this.service.signOut())
     this.handleResult(IpcChannel.Account_GetSnapshot, () => this.service.getSnapshot())
     this.handleResult(IpcChannel.Account_GetBenefits, () => this.service.getBenefits())

@@ -1,6 +1,5 @@
 import { memo, type ReactElement, type ReactNode } from 'react'
 import {
-  ArchiveBoxIcon,
   ArrowCounterClockwiseIcon,
   ArrowsClockwiseIcon,
   BinocularsIcon,
@@ -9,9 +8,7 @@ import {
   BrainIcon,
   CpuIcon,
   CrosshairIcon,
-  FileMagnifyingGlassIcon,
   FileTextIcon,
-  FloppyDiskIcon,
   FlowArrowIcon,
   FoldersIcon,
   GaugeIcon,
@@ -20,7 +17,6 @@ import {
   GlobeIcon,
   InfoIcon,
   LaptopIcon,
-  LayoutIcon,
   ListBulletsIcon,
   ListChecksIcon,
   MagnifyingGlassIcon,
@@ -31,14 +27,9 @@ import {
   PathIcon,
   PencilSimpleIcon,
   PlugIcon,
-  ShieldCheckIcon,
   SquaresFourIcon,
-  StackIcon,
   SwapIcon,
-  TargetIcon,
   TerminalIcon,
-  TrayArrowUpIcon,
-  TreeEvergreenIcon,
   WrenchIcon,
 } from '@phosphor-icons/react'
 

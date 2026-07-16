@@ -21,9 +21,7 @@ const BaselinePath = join(HERE, 'baselines', 'browser-input-schemas.json')
 
 function stableStringify(value) {
   return JSON.stringify(value, (_key, val) => {
-    if (val && typeof val === 'object' && !Array.isArray(val)) {
-      return Object.fromEntries(Object.entries(val).sort(([a], [b]) => a.localeCompare(b)))
-    }
+    if (val && typeof val === 'object' && !Array.isArray(val)) return Object.fromEntries(Object.entries(val).sort(([a], [b]) => a.localeCompare(b)))
     return val
   })
 }

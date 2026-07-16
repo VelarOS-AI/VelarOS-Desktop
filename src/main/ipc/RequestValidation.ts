@@ -91,7 +91,9 @@ const ChatSaveFolderRegistryRequestSchema = z.looseObject({
 const ChatGenerateSuggestionsRequestSchema = withSession({
   phase: z.enum(['new-session', 'next-turn']),
   locale: z.enum(['zh-CN', 'en-US']),
+  space: z.enum(WorkspaceSpaceKindValues).optional(),
   workspaceRoot: z.string().max(4_096).optional(),
+  browserSiteUrl: z.string().max(4_096).optional(),
   workspaceHint: z.string().max(4_096).optional(),
   transcript: z.string().max(60_000).optional(),
   provider: z.string().max(120).optional(),
@@ -361,6 +363,11 @@ const SystemLocalSpeechTranscriptionRequestSchema = z.looseObject({
 const CloudAccountSignInRequestSchema = z.looseObject({
   email: z.string().trim().email().max(320),
   password: z.string().min(1).max(1_024),
+  takeover: z.boolean().optional(),
+})
+
+const CloudAccountGoogleSignInRequestSchema = z.looseObject({
+  takeover: z.boolean().optional(),
 })
 
 const CloudAccountRedeemRequestSchema = z.looseObject({
@@ -402,7 +409,7 @@ const IpcRequestArgSchemas = {
   [IpcChannel.App_DownloadUpdate]: EmptyArgsSchema,
   [IpcChannel.App_RestartToUpdate]: EmptyArgsSchema,
   [IpcChannel.Account_SignIn]: single(CloudAccountSignInRequestSchema),
-  [IpcChannel.Account_SignInGoogle]: EmptyArgsSchema,
+  [IpcChannel.Account_SignInGoogle]: single(CloudAccountGoogleSignInRequestSchema),
   [IpcChannel.Account_SignOut]: EmptyArgsSchema,
   [IpcChannel.Account_GetSnapshot]: EmptyArgsSchema,
   [IpcChannel.Account_GetBenefits]: EmptyArgsSchema,
@@ -440,6 +447,16 @@ const IpcRequestArgSchemas = {
   [IpcChannel.Chat_RetryWorkspaceCrewEnvelope]: single(ChatWorkspaceCrewRetryRequestSchema),
   [IpcChannel.Chat_UpdateGoalLifecycle]: single(ChatUpdateGoalLifecycleRequestSchema),
   [IpcChannel.Chat_GetGoalLifecycle]: single(SessionRequestSchema),
+  [IpcChannel.Chat_FlaggedTaskList]: single(SessionRequestSchema),
+  [IpcChannel.Chat_FlaggedTaskListByRoot]: single(
+    z.looseObject({ workspaceRoot: OptionalStringSchema })
+  ),
+  [IpcChannel.Chat_FlaggedTaskDetail]: single(z.looseObject({ taskId: RequiredStringSchema })),
+  [IpcChannel.Chat_FlaggedTaskAccept]: single(z.looseObject({ taskId: RequiredStringSchema })),
+  [IpcChannel.Chat_FlaggedTaskAcceptMany]: single(
+    z.looseObject({ taskIds: z.array(RequiredStringSchema).max(200) })
+  ),
+  [IpcChannel.Chat_FlaggedTaskDismiss]: single(z.looseObject({ taskId: RequiredStringSchema })),
   [IpcChannel.Chat_GenerateSuggestions]: single(ChatGenerateSuggestionsRequestSchema),
   [IpcChannel.Chat_SaveSessionState]: single(ChatSaveSessionStateRequestSchema),
   [IpcChannel.Chat_DeleteSessionState]: single(SessionRequestSchema),

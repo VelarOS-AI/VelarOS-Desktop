@@ -18,16 +18,13 @@ import {
 import { type Components as StreamdownComponents, Streamdown } from 'streamdown'
 
 import type { TextBlock, ThinkingBlock as ThinkingContentBlock } from '@velaros/core/types'
-import type { TimerLease } from '@velaros/core/utils/TimerScope'
 import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
 import { Link } from '@velaros/ui/primitives/display/Link'
 
 import { MessageStatusMarker } from '@components/chat/conversation/bubbles/MessageStatusMarker'
-import { isAssistantTextRevealComplete } from '@components/chat/conversation/models/messageBubbleRenderModel'
 import { useSystemConfig } from '@hooks/app/provider/AppConfigProvider'
 import type { ChatMessageRunMarker } from '@hooks/chat'
 import { useMessageMarkdownComponents } from '@hooks/chat/messages/useMessageMarkdownComponents'
-import { useTimerScope } from '@hooks/generic'
 import { useDisclosurePresence } from '@hooks/ui/useDisclosurePresence'
 import {
   getStreamingThinkingDisplayText,
@@ -54,10 +51,6 @@ import {
   STREAMDOWN_MARKDOWN_PLUGINS,
 } from '@utils/markdown/streamdownMarkdown.config'
 import { prepareStreamdownMarkdownText } from '@utils/markdown/streamdownMarkdownSource.utils'
-import {
-  STREAMING_REVEAL_INTERVAL_MS,
-  takeNextStreamingRevealText,
-} from '@utils/streaming/streamingRevealText.utils'
 import { StyleUtils } from '@utils/style/style.utils'
 import { useI18n } from '@/i18n'
 
@@ -67,12 +60,8 @@ const cx = StyleUtils.bindCx(styles)
 const MESSAGE_STREAMDOWN_CLASS_NAME = 'space-y-0'
 const CodeLanguageClassPattern = /(?:^|\s)language-([^\s]+)/u
 const NonExpandableCodeBlockLanguages = new Set(['mermaid'])
-const MaxAnimatedThinkingRevealKeys = 500
-const AnimatedThinkingRevealKeys = new Set<string>()
-const ThinkingRevealAnimatedTextLengthByKey = new Map<string, number>()
-const MaxRememberedStreamingRevealKeys = 500
-const StreamingRevealVisibleTextByKey = new Map<string, string>()
-const StreamingRevealInstantTextLengthByKey = new Map<string, number>()
+const MaxThinkingAnimatedTextKeys = 500
+const ThinkingAnimatedTextLengthByKey = new Map<string, number>()
 
 interface ExpandableCodeBlockState {
   code: string
@@ -95,40 +84,26 @@ function activateLastMarkdownTailMarkerSlot(container: Nullable<HTMLElement>): v
   }
 }
 
-function pruneOldestThinkingRevealKey(): void {
-  if (AnimatedThinkingRevealKeys.size >= MaxAnimatedThinkingRevealKeys) {
-    const oldestKey = AnimatedThinkingRevealKeys.values().next().value
-    if (isString(oldestKey)) {
-      AnimatedThinkingRevealKeys.delete(oldestKey)
-      ThinkingRevealAnimatedTextLengthByKey.delete(oldestKey)
-      StreamingRevealVisibleTextByKey.delete(oldestKey)
-      StreamingRevealInstantTextLengthByKey.delete(oldestKey)
-    }
-  }
-}
-
-function reserveThinkingRevealAnimation(revealKey: string): boolean {
-  if (AnimatedThinkingRevealKeys.has(revealKey)) return false
-
-  pruneOldestThinkingRevealKey()
-
-  AnimatedThinkingRevealKeys.add(revealKey)
-  return true
-}
-
 function countDisplayCharacters(text: string): number {
   return Array.from(text).length
 }
 
-function rememberStreamingRevealInstantTextLength(revealKey: string, text: string): void {
-  StreamingRevealInstantTextLengthByKey.set(revealKey, countDisplayCharacters(text))
-}
-
-function rememberThinkingRevealAnimatedTextLength(revealKey: string, textLength: number): void {
-  const previousLength = ThinkingRevealAnimatedTextLengthByKey.get(revealKey) ?? 0
-  if (textLength > previousLength) {
-    ThinkingRevealAnimatedTextLengthByKey.set(revealKey, textLength)
+function rememberThinkingAnimatedTextLength(blockKey: string, textLength: number): void {
+  const previousLength = ThinkingAnimatedTextLengthByKey.get(blockKey)
+  if (isPresent(previousLength)) {
+    if (textLength > previousLength) {
+      ThinkingAnimatedTextLengthByKey.set(blockKey, textLength)
+    }
+    return
   }
+
+  if (ThinkingAnimatedTextLengthByKey.size >= MaxThinkingAnimatedTextKeys) {
+    const oldestKey = ThinkingAnimatedTextLengthByKey.keys().next().value
+    if (isString(oldestKey)) {
+      ThinkingAnimatedTextLengthByKey.delete(oldestKey)
+    }
+  }
+  ThinkingAnimatedTextLengthByKey.set(blockKey, textLength)
 }
 
 function renderStreamingThinkingText(
@@ -155,244 +130,38 @@ function renderStreamingThinkingText(
   )
 }
 
+/**
+ * 思考块新增字符的进场动画起点：只对「本组件观察到之后新追加」的字符做淡入。
+ *
+ * 屏显节奏的唯一权威是状态层的 ChatStreamPacer（思考/正文/工具单 FIFO 按到达顺序逐帧吐），
+ * 组件不再维护落后于状态的影子揭示文本——这里只算 CSS 进场动画从哪个字符开始。
+ * 首次观察（含切会话/重挂载时已积累的长文）一律视为已揭示，避免整段文字齐刷刷补动画；
+ * module 级 Map 记住每个块已动画过的长度，重挂载 / StrictMode 双调用不重放。
+ */
 function useStreamingThinkingAnimationStartIndex({
   isStreaming,
-  revealKey,
+  blockKey,
   text,
-  shouldAnimateInitialText,
 }: {
   isStreaming: boolean
-  revealKey: string
+  blockKey: string
   text: string
-  shouldAnimateInitialText: boolean
 }): number {
   const textLength = useMemo(() => countDisplayCharacters(text), [text])
   const animatedTextStartIndex = useMemo(() => {
     if (!isStreaming) return textLength
 
-    const rememberedLength = ThinkingRevealAnimatedTextLengthByKey.get(revealKey)
-    if (isPresent(rememberedLength)) return Math.min(rememberedLength, textLength)
-
-    const instantLength = StreamingRevealInstantTextLengthByKey.get(revealKey)
-    if (isPresent(instantLength)) return Math.min(instantLength, textLength)
-
-    return shouldAnimateInitialText ? 0 : textLength
-  }, [isStreaming, revealKey, shouldAnimateInitialText, textLength])
+    const rememberedLength = ThinkingAnimatedTextLengthByKey.get(blockKey)
+    return isPresent(rememberedLength) ? Math.min(rememberedLength, textLength) : textLength
+  }, [blockKey, isStreaming, textLength])
 
   useLayoutEffect(() => {
     if (!isStreaming) return
-    if (
-      !shouldAnimateInitialText &&
-      !ThinkingRevealAnimatedTextLengthByKey.has(revealKey) &&
-      !StreamingRevealInstantTextLengthByKey.has(revealKey)
-    )
-      return
 
-    rememberThinkingRevealAnimatedTextLength(revealKey, textLength)
-  }, [isStreaming, revealKey, shouldAnimateInitialText, textLength])
+    rememberThinkingAnimatedTextLength(blockKey, textLength)
+  }, [blockKey, isStreaming, textLength])
 
   return animatedTextStartIndex
-}
-
-function readStreamingRevealInitialText({
-  targetText,
-  isStreaming,
-  revealKey,
-  rememberVisibleText,
-}: {
-  targetText: string
-  isStreaming: boolean
-  revealKey: string
-  rememberVisibleText: boolean
-}): string {
-  if (!isStreaming) return targetText
-  if (!rememberVisibleText) return ''
-
-  // 首次出现的 revealKey（map 里还没有任何记录）→ 从空开始逐字揭示。
-  // 关键场景：思考揭示门控解除后，正文块才首次挂载，此刻 session 往往已积累整段正文；
-  // 若把它当作"已揭示"返回整段，就会一帧瞬现（正文"一帧出一堆"的根因）。从空开始即可逐字打出。
-  // 已有记录的 key（重挂载 / HMR / 滚出再滚回视口）维持原状：把当前文本视为已揭示，避免重复动画。
-  // 注意：fresh 分支不写 map（保持 useState 惰性初始化在 StrictMode 双调用下幂等），
-  // 由后续揭示流程首帧自行登记可见文本。
-  const hasRevealedBefore =
-    StreamingRevealVisibleTextByKey.has(revealKey) ||
-    StreamingRevealInstantTextLengthByKey.has(revealKey)
-  if (!hasRevealedBefore) return ''
-
-  rememberStreamingRevealInstantTextLength(revealKey, targetText)
-  return targetText
-}
-
-function rememberStreamingRevealVisibleText({
-  revealKey,
-  text,
-  rememberVisibleText,
-}: {
-  revealKey: string
-  text: string
-  rememberVisibleText: boolean
-}): void {
-  if (!rememberVisibleText) return
-
-  if (StreamingRevealVisibleTextByKey.has(revealKey)) {
-    StreamingRevealVisibleTextByKey.delete(revealKey)
-  } else if (StreamingRevealVisibleTextByKey.size >= MaxRememberedStreamingRevealKeys) {
-    const oldestKey = StreamingRevealVisibleTextByKey.keys().next().value
-    if (isString(oldestKey)) {
-      StreamingRevealVisibleTextByKey.delete(oldestKey)
-      StreamingRevealInstantTextLengthByKey.delete(oldestKey)
-      ThinkingRevealAnimatedTextLengthByKey.delete(oldestKey)
-    }
-  }
-
-  StreamingRevealVisibleTextByKey.set(revealKey, text)
-}
-
-function useThinkingRevealAnimationOnce({
-  isStreaming,
-  revealKey,
-}: {
-  isStreaming: boolean
-  revealKey: string
-}): boolean {
-  const [animatedRevealKey, setAnimatedRevealKey] = useState<Nullable<string>>(() =>
-    isStreaming && reserveThinkingRevealAnimation(revealKey) ? revealKey : null
-  )
-
-  useEffect(() => {
-    if (!isStreaming) {
-      setAnimatedRevealKey(null)
-      return
-    }
-
-    setAnimatedRevealKey((current) => {
-      if (current === revealKey) return current
-      return reserveThinkingRevealAnimation(revealKey) ? revealKey : null
-    })
-  }, [isStreaming, revealKey])
-
-  return animatedRevealKey === revealKey
-}
-
-function useStreamingRevealDisplayText({
-  targetText,
-  isStreaming,
-  revealKey,
-  rememberVisibleText = false,
-}: {
-  targetText: string
-  isStreaming: boolean
-  revealKey: string
-  rememberVisibleText?: boolean
-}): string {
-  const [visibleText, setVisibleText] = useState(() =>
-    readStreamingRevealInitialText({
-      targetText,
-      isStreaming,
-      revealKey,
-      rememberVisibleText,
-    })
-  )
-  const targetTextRef = useRef(targetText)
-  const visibleTextRef = useRef(visibleText)
-  const revealKeyRef = useRef(revealKey)
-  const rememberVisibleTextRef = useRef(rememberVisibleText)
-  const hasRevealedStreamingTextRef = useRef(isStreaming)
-  const isStreamingRef = useRef(isStreaming)
-  const revealTimerRef = useRef<LooseOptional<TimerLease>>(null)
-  const timers = useTimerScope('useStreamingRevealDisplayText')
-
-  const clearRevealTimer = useCallback(() => {
-    if (!revealTimerRef.current) return
-
-    revealTimerRef.current.cancel()
-    revealTimerRef.current = null
-  }, [])
-
-  const revealNextCharacter = useCallback(() => {
-    revealTimerRef.current = null
-
-    setVisibleText((currentText) => {
-      const nextText = takeNextStreamingRevealText(currentText, targetTextRef.current)
-      visibleTextRef.current = nextText
-      rememberStreamingRevealVisibleText({
-        revealKey: revealKeyRef.current,
-        text: nextText,
-        rememberVisibleText: rememberVisibleTextRef.current,
-      })
-      if (nextText === targetTextRef.current && !isStreamingRef.current) {
-        hasRevealedStreamingTextRef.current = false
-      }
-      return nextText
-    })
-  }, [])
-
-  useLayoutEffect(() => {
-    targetTextRef.current = targetText
-    isStreamingRef.current = isStreaming
-    rememberVisibleTextRef.current = rememberVisibleText
-
-    if (revealKeyRef.current !== revealKey) {
-      revealKeyRef.current = revealKey
-      hasRevealedStreamingTextRef.current = isStreaming
-      clearRevealTimer()
-      const nextText = readStreamingRevealInitialText({
-        targetText,
-        isStreaming,
-        revealKey,
-        rememberVisibleText,
-      })
-      visibleTextRef.current = nextText
-      rememberStreamingRevealVisibleText({ revealKey, text: nextText, rememberVisibleText })
-      setVisibleText(nextText)
-    }
-
-    if (isStreaming) {
-      hasRevealedStreamingTextRef.current = true
-    }
-
-    const shouldReveal =
-      isStreaming || (hasRevealedStreamingTextRef.current && visibleTextRef.current !== targetText)
-
-    if (!shouldReveal) {
-      clearRevealTimer()
-      visibleTextRef.current = targetText
-      rememberStreamingRevealVisibleText({ revealKey, text: targetText, rememberVisibleText })
-      setVisibleText(targetText)
-      return
-    }
-
-    const alignedText = takeNextStreamingRevealText(visibleTextRef.current, targetText)
-    if (alignedText === visibleTextRef.current && revealTimerRef.current) return
-
-    if (visibleTextRef.current !== targetText && !revealTimerRef.current) {
-      revealTimerRef.current = timers.after(STREAMING_REVEAL_INTERVAL_MS, revealNextCharacter, {
-        label: 'chat.markdown.streamingReveal.next',
-      })
-    }
-  }, [
-    clearRevealTimer,
-    isStreaming,
-    rememberVisibleText,
-    revealKey,
-    revealNextCharacter,
-    targetText,
-    timers,
-  ])
-
-  useEffect(() => clearRevealTimer, [clearRevealTimer])
-
-  useEffect(() => {
-    const shouldReveal =
-      isStreaming || (hasRevealedStreamingTextRef.current && visibleText !== targetText)
-    if (!shouldReveal || visibleText === targetText || revealTimerRef.current) return
-
-    revealTimerRef.current = timers.after(STREAMING_REVEAL_INTERVAL_MS, revealNextCharacter, {
-      label: 'chat.markdown.streamingReveal.catchup',
-    })
-  }, [isStreaming, revealNextCharacter, targetText, timers, visibleText])
-
-  return visibleText
 }
 
 function ThinkingBlockInner({
@@ -402,8 +171,6 @@ function ThinkingBlockInner({
   messageId,
   blockIndex,
   onTranslateThinkingBlock,
-  streamingRevealSegmentKey,
-  onStreamingThinkingRevealStateChange,
 }: {
   block: ThinkingContentBlock
   isStreaming?: boolean
@@ -415,11 +182,6 @@ function ThinkingBlockInner({
     blockIndex: number
     text: string
   }) => Promise<void>
-  streamingRevealSegmentKey?: string
-  onStreamingThinkingRevealStateChange?: (request: {
-    segmentKey: string
-    isComplete: boolean
-  }) => void
 }): Nullable<ReactElement> {
   const { t, locale } = useI18n()
   const { autoTranslateThinking } = useSystemConfig().modelProvider.thinking
@@ -430,22 +192,11 @@ function ThinkingBlockInner({
   const { mounted: isMounted, visible: isVisible } = useDisclosurePresence(expanded)
   const fullDisplayText = getThinkingBlockDisplayText(block, locale)
   const displayText = getStreamingThinkingDisplayText(fullDisplayText, { streaming: isStreaming })
-  const revealKey = `${messageId}:${blockIndex ?? 'thinking'}:${block.streamId ?? 'stream'}`
-  const visibleDisplayText = useStreamingRevealDisplayText({
-    targetText: displayText,
-    isStreaming,
-    revealKey,
-    rememberVisibleText: true,
-  })
-  const shouldAnimateStreamingText = useThinkingRevealAnimationOnce({
-    isStreaming,
-    revealKey,
-  })
+  const blockKey = `${messageId}:${blockIndex ?? 'thinking'}:${block.streamId ?? 'stream'}`
   const animatedTextStartIndex = useStreamingThinkingAnimationStartIndex({
     isStreaming,
-    revealKey,
-    text: visibleDisplayText,
-    shouldAnimateInitialText: shouldAnimateStreamingText,
+    blockKey,
+    text: displayText,
   })
   const buttonKind = getThinkingTranslationButtonKind(block, locale)
   const canTranslate =
@@ -463,20 +214,6 @@ function ThinkingBlockInner({
       setTranslateError(null)
     }
   }, [buttonKind, locale])
-
-  useEffect(() => {
-    if (!streamingRevealSegmentKey || !onStreamingThinkingRevealStateChange) return
-
-    onStreamingThinkingRevealStateChange({
-      segmentKey: streamingRevealSegmentKey,
-      isComplete: visibleDisplayText === displayText,
-    })
-  }, [
-    displayText,
-    onStreamingThinkingRevealStateChange,
-    streamingRevealSegmentKey,
-    visibleDisplayText,
-  ])
 
   const handleTranslate = useCallback(async (): Promise<void> => {
     if (!canTranslate || isTranslating || !isPresent(blockIndex)) return
@@ -568,7 +305,7 @@ function ThinkingBlockInner({
             <div className={styles.toolActivityBody}>
               <pre className={styles.thinkingPlainText}>
                 {isStreaming
-                  ? renderStreamingThinkingText(visibleDisplayText, animatedTextStartIndex)
+                  ? renderStreamingThinkingText(displayText, animatedTextStartIndex)
                   : displayText}
               </pre>
               {canTranslate && (
@@ -1001,47 +738,27 @@ function StreamingTextBlockInner({
   block,
   animateText,
   isMessageStreaming,
-  revealKey,
-  streamingRevealSegmentKey,
   tailMarker,
   onOpenBrowserLink,
   onOpenWorkspacePath,
-  onStreamingTextRevealStateChange,
 }: {
   block: TextBlock
   animateText: boolean
   isMessageStreaming: boolean
-  revealKey: string
-  streamingRevealSegmentKey?: string
   tailMarker?: LooseOptional<ChatMessageRunMarker>
   formatPathForDisplay?: (path: string) => string
   onOpenBrowserLink?: (url: string) => void | Promise<void>
   onOpenWorkspacePath?: (path: string) => unknown
-  onStreamingTextRevealStateChange?: (request: { segmentKey: string; isComplete: boolean }) => void
 }): Nullable<ReactElement> {
   const { t } = useI18n()
   const markdownContentRef = useRef<HTMLDivElement>(null)
-  const targetStreamdownText = useMemo(
-    () => prepareStreamdownMarkdownText(block.text),
-    [block.text]
-  )
-  const visibleStreamdownText = useStreamingRevealDisplayText({
-    targetText: targetStreamdownText,
-    isStreaming: animateText,
-    revealKey,
-    rememberVisibleText: animateText,
-  })
-  const isTextRevealComplete = isAssistantTextRevealComplete({
-    isStreaming: isMessageStreaming,
-    targetText: targetStreamdownText,
-    visibleText: visibleStreamdownText,
-  })
-  const visibleTailMarker = isTextRevealComplete ? tailMarker : null
+  // 直接渲染状态层文本:打字节奏由 ChatStreamPacer 单点起搏,组件不再叠加第二层揭示动画。
+  const streamdownText = useMemo(() => prepareStreamdownMarkdownText(block.text), [block.text])
+  const visibleTailMarker = isMessageStreaming ? null : tailMarker
   const tailMarkerNode = useMemo(
     () => (visibleTailMarker ? <MessageStatusMarker marker={visibleTailMarker} /> : null),
     [visibleTailMarker]
   )
-  const streamdownText = visibleStreamdownText
   const components = useMessageMarkdownComponents(
     onOpenBrowserLink,
     onOpenWorkspacePath,
@@ -1052,19 +769,6 @@ function StreamingTextBlockInner({
   useLayoutEffect(() => {
     activateLastMarkdownTailMarkerSlot(markdownContentRef.current)
   }, [streamdownText, visibleTailMarker])
-
-  useEffect(() => {
-    if (!streamingRevealSegmentKey || !onStreamingTextRevealStateChange) return
-
-    onStreamingTextRevealStateChange({
-      segmentKey: streamingRevealSegmentKey,
-      isComplete: isTextRevealComplete,
-    })
-  }, [
-    isTextRevealComplete,
-    onStreamingTextRevealStateChange,
-    streamingRevealSegmentKey,
-  ])
 
   if (block.text.isBlank) return null
 

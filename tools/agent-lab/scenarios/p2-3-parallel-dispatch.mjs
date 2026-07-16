@@ -1,6 +1,7 @@
 // Phase2 P2-3：并行 dispatch。显式让父同一轮并行派两个子 agent 各探索一个模块，再合并。
 // 验证:多次 dispatch_agent（并发上限 4 内）、两个子结果都回流、父正确合并两个 marker。
 import { check, finalText } from '../analyze.mjs'
+
 import { makeProject } from './_helpers.mjs'
 
 export default {

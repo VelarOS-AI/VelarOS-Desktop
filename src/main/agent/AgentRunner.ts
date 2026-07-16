@@ -26,6 +26,7 @@ import type {
 } from '@velaros/core/types'
 import type { ToolCategoryId } from '@velaros/core/types'
 import { ChatRuntimeEvents } from '@velaros/core/types'
+import { findCurrentGoalArtifact, getGoalLifecycleStatus } from '@velaros/core/utils/goalLifecycle'
 import { normalizeSessionLineageId } from '@velaros/core/utils/sessionLineage'
 import { TimerScope } from '@velaros/core/utils/TimerScope'
 import type { KnowledgeDomain, MemoryDomain } from '@velaros/memory'
@@ -568,19 +569,52 @@ class AgentRunner {
         })
         // 循环会向 history 追加 assistant/tool 结果；复制数组避免修改调用方消息对象。
         const history: ModelMessage[] = [...messages]
-        const executionWallClockDeadlineMs = resolveExecutionWallClockDeadlineMs(
-          loopConfig.goalMode
-        )
+        const executionStartedAt = Date.now()
+        const executionWallClockDeadlineMs = resolveExecutionWallClockDeadlineMs(loopConfig.goalMode)
         executionTimers.after(
           executionWallClockDeadlineMs,
           () => {
-            if (!abortController.signal.aborted) {
+            const abortForWallClockDeadline = (deadlineMs: number): void => {
+              if (abortController.signal.aborted) return
               this.log.warn('执行墙钟超时已到达', {
                 sessionId,
-                deadlineMs: executionWallClockDeadlineMs,
+                deadlineMs,
               })
               abortController.abort()
             }
+
+            if (isTrue(loopConfig.goalMode)) {
+              abortForWallClockDeadline(executionWallClockDeadlineMs)
+              return
+            }
+
+            // 普通执行先保留默认 4h 上限；若模型已自主 create_goal，则从执行起点延长到
+            // goal 的 24h 上限。没有活动目标或目标状态读取失败时仍按默认上限收尾。
+            void hasActiveExecutionGoal(toolContext)
+              .then((hasActiveGoal) => {
+                if (!hasActiveGoal) {
+                  abortForWallClockDeadline(executionWallClockDeadlineMs)
+                  return
+                }
+                if (executionTimers.isDisposed || abortController.signal.aborted) return
+
+                const elapsedMs = Date.now() - executionStartedAt
+                const remainingMs = Math.max(0, GoalExecutionWallClockDeadlineMs - elapsedMs)
+                this.log.info('检测到模型自主目标，延长执行墙钟上限', {
+                  sessionId,
+                  deadlineMs: GoalExecutionWallClockDeadlineMs,
+                  remainingMs,
+                })
+                executionTimers.after(
+                  remainingMs,
+                  () => abortForWallClockDeadline(GoalExecutionWallClockDeadlineMs),
+                  { label: 'execution-goal-wall-clock-deadline', unref: true }
+                )
+              })
+              .catch((error) => {
+                this.log.warn('自主目标状态读取失败，沿用默认执行墙钟上限', AppError.from(error))
+                abortForWallClockDeadline(executionWallClockDeadlineMs)
+              })
           },
           { label: 'execution-wall-clock-deadline', unref: true }
         )
@@ -1043,6 +1077,17 @@ function buildApprovalRegistryKey(
 
 function resolveExecutionWallClockDeadlineMs(goalMode?: AgentConfig['goalMode']): number {
   return isTrue(goalMode) ? GoalExecutionWallClockDeadlineMs : DefaultExecutionWallClockDeadlineMs
+}
+
+async function hasActiveExecutionGoal(
+  toolContext: Pick<ToolContext, 'activeContext'>
+): Promise<boolean> {
+  const artifacts = await toolContext.activeContext.listActiveContextArtifacts({
+    status: 'all',
+    kinds: ['requirement'],
+  })
+  const goal = findCurrentGoalArtifact(artifacts)
+  return !!goal && getGoalLifecycleStatus(goal) === 'active'
 }
 
 export { AgentRunner }

@@ -56,6 +56,14 @@ Usage:
   node scripts/tools/velar-hooks.mjs transcript --session ID [--workspace-context ID] [--limit N]
   node scripts/tools/velar-hooks.mjs debug --session ID [--workspace-context ID] [--limit N]   # providerTurns（调试面板下载等价，按工作区分区）
   node scripts/tools/velar-hooks.mjs plugin list|install <id>|enable <id>|disable <id>          # 资源插件运维（headless 驱动插件市场链路；装态轮询 plugin list）
+  node scripts/tools/velar-hooks.mjs navigate --page settings [--tab plugins] [--focus provider]   # 主窗口页面导航（控制面，官方账号）
+  node scripts/tools/velar-hooks.mjs config get --key chat|system                               # 读配置（控制面，官方账号）
+  node scripts/tools/velar-hooks.mjs config patch --key chat --json '{"provider":"airjelly"}'   # 顶层浅合并改配置（控制面，官方账号）
+  node scripts/tools/velar-hooks.mjs bubble show --title T --body B [--anchor ID] [--options a=选项A,b=选项B] [--input] [--next]  # AI 引导气泡
+  node scripts/tools/velar-hooks.mjs bubble wait [--bubble ID] [--timeout-ms N]                 # 等用户应答（optionId/text/next/dismiss）
+  node scripts/tools/velar-hooks.mjs bubble hide
+  node scripts/tools/velar-hooks.mjs pet open [--locale en-US] | pet close             # 召唤/收回桌面宠物（控制面，官方账号）
+  node scripts/tools/velar-hooks.mjs schedule-create --name N --prompt P --schedule-json '<JSON>'  # 直通创建定时任务
   node scripts/tools/velar-hooks.mjs compact --session ID                                      # 驱动一次真实手动上下文压缩（headless 验证压缩链路）
   node scripts/tools/velar-hooks.mjs arm-handoff --session ID                                  # 测试驱动：直接布防转交建议卡（绕过降级判定）
   node scripts/tools/velar-hooks.mjs resolve-handoff --session ID approve|reject               # 等价点击转交卡「开新会话续跑/暂不」
@@ -417,6 +425,155 @@ async function main() {
     console.log(
       JSON.stringify(
         await postHookCommand({ kind: 'plugin_op', source: 'codex', ...payload }),
+        null,
+        2
+      )
+    )
+    return
+  }
+
+  if (command === 'navigate') {
+    // navigate --page chat|workbench|tasks|archive|profile|usage|token-usage|settings [--tab plugins] [--focus provider]
+    console.log(
+      JSON.stringify(
+        await postHookCommand({
+          kind: 'navigate_page',
+          source: 'codex',
+          page: requireFlag(flags, 'page'),
+          settingsTab: optionalFlag(flags, 'tab'),
+          settingsFocus: optionalFlag(flags, 'focus'),
+        }),
+        null,
+        2
+      )
+    )
+    return
+  }
+
+  if (command === 'config') {
+    // config get --key chat|system | config patch --key chat|system --json '<JSON>'（顶层浅合并）
+    const sub = rest[0]
+    if (sub !== 'get' && sub !== 'patch') {
+      throw new Error("用法: config get --key chat|system | config patch --key chat|system --json '<JSON>'")
+    }
+    console.log(
+      JSON.stringify(
+        await postHookCommand({
+          kind: 'config_op',
+          source: 'codex',
+          op: sub,
+          key: requireFlag(flags, 'key'),
+          patch: sub === 'patch' ? JSON.parse(requireFlag(flags, 'json')) : undefined,
+        }),
+        null,
+        2
+      )
+    )
+    return
+  }
+
+  if (command === 'bubble') {
+    // AI 动态引导气泡：
+    //   bubble show --title T --body B [--anchor ID] [--options id=标签,id2=标签2] [--input] [--next] [--placement bottom]
+    //   bubble wait [--bubble ID] [--timeout-ms N]   # 长轮询用户应答（点选/输入/继续/关闭）
+    //   bubble hide
+    const sub = rest[0]
+    if (sub === 'show') {
+      const optionPairs = (optionalFlag(flags, 'options') ?? '')
+        .split(',')
+        .map((pair) => {
+          const splitAt = pair.indexOf('=')
+          if (splitAt <= 0) return null
+          return { id: pair.slice(0, splitAt).trim(), label: pair.slice(splitAt + 1).trim() }
+        })
+        .filter((option) => option && option.id && option.label)
+      console.log(
+        JSON.stringify(
+          await postHookCommand({
+            kind: 'guide_op',
+            source: 'codex',
+            op: 'show',
+            bubble: {
+              anchorId: optionalFlag(flags, 'anchor'),
+              title: requireFlag(flags, 'title'),
+              body: requireFlag(flags, 'body'),
+              options: optionPairs.length ? optionPairs : undefined,
+              allowInput: optionalBooleanFlag(flags, 'input'),
+              inputPlaceholder: optionalFlag(flags, 'input-placeholder'),
+              showNext: optionalBooleanFlag(flags, 'next'),
+              placement: optionalFlag(flags, 'placement'),
+            },
+          }),
+          null,
+          2
+        )
+      )
+      return
+    }
+    if (sub === 'wait') {
+      console.log(
+        JSON.stringify(
+          await postHookCommand({
+            kind: 'guide_op',
+            source: 'codex',
+            op: 'wait_result',
+            bubbleId: optionalFlag(flags, 'bubble'),
+            timeoutMs: optionalFlag(flags, 'timeout-ms')
+              ? Number(optionalFlag(flags, 'timeout-ms'))
+              : undefined,
+          }),
+          null,
+          2
+        )
+      )
+      return
+    }
+    if (sub === 'hide') {
+      console.log(
+        JSON.stringify(
+          await postHookCommand({ kind: 'guide_op', source: 'codex', op: 'hide' }),
+          null,
+          2
+        )
+      )
+      return
+    }
+    throw new Error('用法: bubble show|wait|hide（见 --help）')
+  }
+
+  if (command === 'pet') {
+    // pet open [--locale en-US] | pet close  —— 召唤/收回桌面宠物（控制面，官方账号）
+    const sub = rest[0]
+    if (sub !== 'open' && sub !== 'close') throw new Error('用法: pet open [--locale en-US] | pet close')
+    console.log(
+      JSON.stringify(
+        await postHookCommand({
+          kind: 'pet_op',
+          source: 'codex',
+          op: sub,
+          locale: optionalFlag(flags, 'locale'),
+        }),
+        null,
+        2
+      )
+    )
+    return
+  }
+
+  if (command === 'schedule-create') {
+    // schedule-create --name N --prompt P --schedule-json '<ScheduledTaskSchedule JSON>' [--workspace-root PATH] [--space system|project|browser] [--disabled]
+    console.log(
+      JSON.stringify(
+        await postHookCommand({
+          kind: 'create_scheduled_task',
+          source: 'codex',
+          name: requireFlag(flags, 'name'),
+          prompt: requireFlag(flags, 'prompt'),
+          schedule: JSON.parse(requireFlag(flags, 'schedule-json')),
+          workspaceRoot: optionalFlag(flags, 'workspace-root'),
+          space: optionalFlag(flags, 'space'),
+          enabled: optionalBooleanFlag(flags, 'disabled') === true ? false : undefined,
+        }),
         null,
         2
       )

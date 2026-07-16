@@ -1,0 +1,236 @@
+@reference "../../../../index.css";
+
+.panel {
+  @apply flex min-h-0 min-w-0 flex-1 flex-col;
+  overflow: hidden;
+  background: var(--workbench-bg);
+}
+
+.header {
+  @apply flex shrink-0 items-center border-b;
+  height: 34px;
+  min-height: 34px;
+  padding: 0 10px;
+  border-color: var(--workbench-border);
+  background: var(--workbench-toolbar);
+}
+
+.titleRow {
+  @apply flex min-w-0 items-center gap-1.5;
+}
+
+.titleIcon {
+  @apply shrink-0;
+  color: var(--workbench-text-muted);
+}
+
+.title {
+  @apply min-w-0 truncate;
+  color: var(--workbench-text);
+  font-size: var(--ui-font-body-sm);
+  font-weight: 600;
+}
+
+.countBadge {
+  @apply inline-flex shrink-0 items-center justify-center;
+  min-width: 20px;
+  height: 18px;
+  padding-inline: 6px;
+  border-radius: 999px;
+  background: var(--status-amber-soft);
+  color: var(--status-amber);
+  font-size: 11px;
+  line-height: 18px;
+}
+
+.toolbar {
+  @apply flex shrink-0 items-center justify-between gap-2 border-b;
+  padding: 6px 10px;
+  border-color: var(--workbench-border);
+  background: var(--workbench-surface-muted);
+}
+
+.selectAllControl {
+  @apply flex min-w-0 items-center gap-1.5;
+}
+
+.selectAllLabel {
+  @apply min-w-0 truncate border-0 bg-transparent p-0 text-left;
+  color: var(--workbench-text);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.selectAllLabel:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+
+.toolbarActions {
+  @apply flex shrink-0 items-center gap-1.5;
+}
+
+.scroll {
+  @apply min-h-0 flex-1;
+}
+
+.list {
+  @apply flex min-h-full min-w-0 flex-col gap-2;
+  padding: 8px 10px 12px;
+}
+
+.notice {
+  @apply m-0 text-muted-foreground;
+  padding-block: 8px;
+  font-size: 12px;
+  line-height: var(--ui-line-relaxed);
+}
+
+.empty {
+  @apply flex min-h-40 flex-col items-center justify-center gap-2 px-5 text-center;
+}
+
+.emptyIcon {
+  color: var(--workbench-text-muted);
+  opacity: 0.7;
+}
+
+.emptyText {
+  @apply m-0;
+  color: var(--workbench-text-muted);
+  font-size: 12px;
+  line-height: var(--ui-line-relaxed);
+}
+
+.cardRow {
+  @apply flex min-w-0 items-start gap-2;
+}
+
+.rowCheckbox {
+  @apply shrink-0;
+  margin-top: 9px;
+}
+
+.card {
+  @apply min-w-0 flex-1;
+  margin: 0;
+}
+
+.cardTitleRow {
+  @apply flex flex-wrap items-center gap-x-2 gap-y-1;
+}
+
+.cardTitleText {
+  @apply text-[13px] font-semibold leading-snug text-foreground;
+}
+
+.tldr {
+  @apply m-0 text-[13px] leading-relaxed text-foreground/90;
+}
+
+.prompt {
+  @apply mt-2 max-h-64 max-w-full overflow-auto rounded-md p-2.5 text-xs leading-relaxed;
+  background: var(--surface-subtle);
+  color: var(--foreground-secondary);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.fileList {
+  @apply mt-1.5 grid list-none gap-1 p-0;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.fileItem {
+  @apply flex min-w-0 items-start gap-1.5 text-[11px] text-muted-foreground;
+}
+
+.fileIcon {
+  @apply mt-0.5 flex-shrink-0;
+}
+
+.filePath {
+  @apply min-w-0 font-mono;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.transcriptSection {
+  @apply mt-2 flex flex-col gap-1.5;
+}
+
+.transcriptToggle {
+  @apply flex items-center gap-1 border-0 bg-transparent p-0 text-left text-xs text-muted-foreground;
+  cursor: pointer;
+}
+
+.transcriptToggle:hover {
+  color: var(--workbench-text);
+}
+
+.transcriptCaret {
+  @apply transition-transform;
+}
+
+.transcriptToggle[data-open='true'] .transcriptCaret {
+  transform: rotate(90deg);
+}
+
+.transcript {
+  @apply flex flex-col gap-1.5 rounded-md p-2.5;
+  background: var(--surface-subtle);
+}
+
+.transcriptNotice {
+  @apply m-0 text-[11px] text-muted-foreground;
+  padding-block: 4px;
+}
+
+.transcriptText {
+  @apply m-0 text-xs leading-relaxed text-foreground/90;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.transcriptThinking {
+  @apply text-[11px] text-muted-foreground;
+}
+
+.transcriptThinkingSummary {
+  @apply cursor-pointer select-none;
+}
+
+.transcriptThinkingText {
+  @apply mt-1 mb-0 italic;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.transcriptTool {
+  @apply flex min-w-0 flex-col gap-1 rounded p-1.5;
+  background: var(--workbench-surface);
+}
+
+.transcriptToolName {
+  @apply flex min-w-0 items-center gap-1 text-[11px] font-medium;
+  color: var(--workbench-text);
+}
+
+.transcriptToolArgs {
+  @apply min-w-0 rounded px-1.5 py-1 font-mono text-[10.5px];
+  background: var(--surface-subtle);
+  color: var(--foreground-secondary);
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.transcriptToolError {
+  @apply text-[10.5px];
+  color: var(--status-red, var(--destructive));
+  overflow-wrap: anywhere;
+}
+
+.spin {
+  @apply animate-spin;
+}

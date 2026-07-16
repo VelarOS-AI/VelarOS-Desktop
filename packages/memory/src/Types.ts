@@ -1,11 +1,11 @@
 import type BetterSqlite3 from 'better-sqlite3'
 
+import type { MemoryScopeId } from '@velaros/core/memory/memoryScope'
 import {
   defineToolRuntimeSpec,
   type DefineToolRuntimeSpecInput,
   type ToolContractRuntimeSpec,
 } from '@velaros/core/tool-contract'
-import type { MemoryScopeId } from '@velaros/core/memory/memoryScope'
 import type {
   AgentProviderRuntimeConfig,
   ChatProviderId,
@@ -26,9 +26,9 @@ import type {
   MemoryCaptureResult,
   MemoryDreamRunOptions,
   MemoryDreamRunResult,
-  MemoryEvidenceInput,
   MemoryEvidenceEligibilityResult,
   MemoryEvidenceEligibilityState,
+  MemoryEvidenceInput,
   MemoryForgetResult,
   MemoryRecallItem,
   MemoryRecallOptions,

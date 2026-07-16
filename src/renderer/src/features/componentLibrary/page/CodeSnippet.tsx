@@ -28,17 +28,16 @@ export const CodeSnippet = memo(function CodeSnippet({
   )
 
   return (
-    <div className={styles.codeBlock}>
-      <Streamdown
-        mode={resolveStreamdownMarkdownMode({ isStreaming: false })}
-        plugins={STREAMDOWN_MARKDOWN_PLUGINS}
-        controls={STREAMDOWN_MARKDOWN_CONTROLS}
-        linkSafety={STREAMDOWN_MARKDOWN_LINK_SAFETY}
-        className={styles.codeStreamdown}
-      >
-        {markdown}
-      </Streamdown>
-    </div>
+    <Streamdown
+      key={markdown}
+      mode={resolveStreamdownMarkdownMode({ isStreaming: false })}
+      plugins={STREAMDOWN_MARKDOWN_PLUGINS}
+      controls={STREAMDOWN_MARKDOWN_CONTROLS}
+      linkSafety={STREAMDOWN_MARKDOWN_LINK_SAFETY}
+      className={`${styles.codeBlock} ${styles.codeStreamdown}`}
+    >
+      {markdown}
+    </Streamdown>
   )
 })
 

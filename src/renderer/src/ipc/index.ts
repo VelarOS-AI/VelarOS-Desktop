@@ -75,6 +75,15 @@ export const rendererIpc = {
     openSettingsWindow: (request?) => invokeIpc(IpcChannel.App_OpenSettingsWindow, request),
     openWorkbenchWindow: (request?) => invokeIpc(IpcChannel.App_OpenWorkbenchWindow, request),
     openFileHistoryWindow: (request) => invokeIpc(IpcChannel.App_OpenFileHistoryWindow, request),
+    openPetWindow: (request?) => invokeIpc(IpcChannel.App_OpenPetWindow, request),
+    petDismiss: () => invokeIpc(IpcChannel.Pet_Dismiss),
+    getPetState: () => invokeIpc(IpcChannel.Pet_GetState),
+    petSetExpanded: (expanded) => invokeIpc(IpcChannel.Pet_SetExpanded, expanded),
+    petMove: (position) => sendIpc(IpcChannel.Pet_Move, position),
+    petSetMousePassthrough: (passthrough) =>
+      sendSyncIpc(IpcChannel.Pet_SetMousePassthrough, passthrough),
+    petChat: (request) => invokeIpc(IpcChannel.Pet_Chat, request),
+    onPetChatReply: (listener) => onIpc(IpcChannel.Pet_ChatReply, listener),
     getLightOpenFiles: () => invokeIpc(IpcChannel.App_GetLightOpenFiles),
     toggleCrewBrowserPreviewWindow: (request) =>
       invokeIpc(IpcChannel.App_ToggleCrewBrowserPreviewWindow, request),
@@ -92,7 +101,8 @@ export const rendererIpc = {
     onBackendLogNotification: (listener) => onIpc(IpcChannel.App_BackendLogNotification, listener),
     account: {
       signInCloudAccount: (request) => invokeIpc(IpcChannel.Account_SignIn, request),
-      signInCloudAccountWithGoogle: () => invokeIpc(IpcChannel.Account_SignInGoogle),
+      signInCloudAccountWithGoogle: (request?) =>
+        invokeIpc(IpcChannel.Account_SignInGoogle, request ?? {}),
       signOutCloudAccount: () => invokeIpc(IpcChannel.Account_SignOut),
       getCloudAccountSnapshot: () => invokeIpc(IpcChannel.Account_GetSnapshot),
       getCloudAccountBenefits: () => invokeIpc(IpcChannel.Account_GetBenefits),
@@ -177,6 +187,14 @@ export const rendererIpc = {
     compactChatContext: (request) => invokeIpc(IpcChannel.Chat_CompactContext, request),
     turnContextPeek: (request) => invokeIpc(IpcChannel.Chat_TurnContextPeek, request),
     onTurnContextChanged: (listener) => onIpc(IpcChannel.Chat_TurnContextChanged, listener),
+    listFlaggedTasks: (sessionId) => invokeIpc(IpcChannel.Chat_FlaggedTaskList, { sessionId }),
+    listFlaggedTasksByRoot: (workspaceRoot) =>
+      invokeIpc(IpcChannel.Chat_FlaggedTaskListByRoot, { workspaceRoot }),
+    getFlaggedTaskDetail: (taskId) => invokeIpc(IpcChannel.Chat_FlaggedTaskDetail, { taskId }),
+    acceptFlaggedTask: (taskId) => invokeIpc(IpcChannel.Chat_FlaggedTaskAccept, { taskId }),
+    acceptFlaggedTasks: (taskIds) => invokeIpc(IpcChannel.Chat_FlaggedTaskAcceptMany, { taskIds }),
+    dismissFlaggedTask: (taskId) => invokeIpc(IpcChannel.Chat_FlaggedTaskDismiss, { taskId }),
+    onFlaggedTaskChanged: (listener) => onIpc(IpcChannel.Chat_FlaggedTaskChanged, listener),
     saveSessionState: (request) => invokeIpc(IpcChannel.Chat_SaveSessionState, request),
     deleteSessionState: (sessionId) => invokeIpc(IpcChannel.Chat_DeleteSessionState, { sessionId }),
     saveSessionStateSync: (request) => sendSyncIpc(IpcChannel.Chat_SaveSessionStateSync, request),
@@ -281,6 +299,8 @@ export const rendererIpc = {
   hooks: {
     listVelarHookEvents: (query?) => invokeIpc(IpcChannel.VelarHooks_ListEvents, query),
     invokeVelarHookCommand: (command) => invokeIpc(IpcChannel.VelarHooks_InvokeCommand, command),
+    onGuideCommand: (listener) => onIpc(IpcChannel.Onboarding_GuideCommand, listener),
+    submitGuideResult: (result) => invokeIpc(IpcChannel.Onboarding_GuideResult, result),
   },
   scheduler: {
     listScheduledTasks: () => invokeIpc(IpcChannel.Scheduler_ListTasks),

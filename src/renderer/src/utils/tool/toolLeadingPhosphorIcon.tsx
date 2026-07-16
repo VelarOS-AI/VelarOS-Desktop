@@ -9,9 +9,7 @@ import {
   BrowserIcon,
   CrosshairSimpleIcon,
   FileDocIcon,
-  FileMagnifyingGlassIcon,
   FileTextIcon,
-  FloppyDiskIcon,
   FoldersIcon,
   GaugeIcon,
   GitBranchIcon,
@@ -35,7 +33,6 @@ import {
   TargetIcon,
   TerminalWindowIcon,
   TrayArrowUpIcon,
-  TreeEvergreenIcon,
   UserFocusIcon,
   WrenchIcon,
 } from '@phosphor-icons/react'

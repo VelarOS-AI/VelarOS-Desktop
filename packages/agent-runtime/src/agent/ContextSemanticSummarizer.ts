@@ -27,7 +27,7 @@ import {
   findProviderRuntimeConfig,
   isProviderRuntimeConfigured,
 } from '@velaros/core/utils/ProviderRuntimeAvailability'
-import { ModelRequestService, modelAdapterRegistry } from '@velaros/model-runtime'
+import { modelAdapterRegistry,ModelRequestService } from '@velaros/model-runtime'
 
 const log = logRuntime.tag('ContextSemanticSummarizer')
 const defaultModelRequestService = new ModelRequestService()

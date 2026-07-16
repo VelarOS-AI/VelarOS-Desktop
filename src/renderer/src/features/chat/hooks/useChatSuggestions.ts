@@ -61,6 +61,7 @@ export function useChatSuggestions({
     const cacheKey = [
       'new-session',
       currentSession.id,
+      currentSession.space,
       currentSession.rootPath ?? '',
       currentSession.browserSiteUrl ?? '',
       locale,
@@ -79,7 +80,9 @@ export function useChatSuggestions({
         sessionId: currentSession.id,
         phase: 'new-session',
         locale,
+        space: currentSession.space,
         workspaceRoot: toOptional(currentSession.rootPath),
+        browserSiteUrl: toOptional(currentSession.browserSiteUrl),
         workspaceHint: workspaceHint(currentSession),
         provider: toOptional(currentSession.selectedProvider),
         model: currentSession.selectedModel || undefined,
@@ -103,6 +106,7 @@ export function useChatSuggestions({
     currentSession.rootPath,
     currentSession.selectedModel,
     currentSession.selectedProvider,
+    currentSession.space,
     enabled,
     isStreaming,
     locale,
@@ -150,7 +154,9 @@ export function useChatSuggestions({
         phase: 'next-turn',
         locale,
         transcript,
+        space: currentSession.space,
         workspaceRoot: toOptional(currentSession.rootPath),
+        browserSiteUrl: toOptional(currentSession.browserSiteUrl),
         workspaceHint: workspaceHint(currentSession),
         provider: toOptional(currentSession.selectedProvider),
         model: currentSession.selectedModel || undefined,
@@ -169,10 +175,12 @@ export function useChatSuggestions({
       active = false
     }
   }, [
+    currentSession.browserSiteUrl,
     currentSession.id,
     currentSession.rootPath,
     currentSession.selectedModel,
     currentSession.selectedProvider,
+    currentSession.space,
     enabled,
     isStreaming,
     locale,

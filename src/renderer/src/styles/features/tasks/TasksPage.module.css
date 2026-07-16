@@ -717,34 +717,7 @@
   @apply mt-2 flex flex-col gap-3;
 }
 
-.scheduledTaskProposalCard:global(.velar-action-card) {
-  display: grid;
-  grid-template-columns: 30px minmax(0, 1fr);
-  align-items: start;
-  gap: 0 var(--ui-space-3);
-}
-
-.scheduledTaskProposalCard :global(.velar-action-card-icon) {
-  grid-column: 1;
-  grid-row: 1 / span 2;
-}
-
-.scheduledTaskProposalCardBody:global(.velar-action-card-body),
-.scheduledTaskProposalCardBody :global(.velar-action-card-main) {
-  display: contents;
-}
-
-.scheduledTaskProposalCardBody :global(.velar-action-card-title),
-.scheduledTaskProposalCardBody :global(.velar-action-card-description) {
-  grid-column: 2;
-  min-width: 0;
-}
-
-.scheduledTaskProposalCardBody :global(.velar-action-card-content) {
-  grid-column: 1 / -1;
-  width: 100%;
-  margin-top: 14px;
-}
+/* stack 布局已由 ActionCard layout="stack" 内建，原 grid+display:contents hack 已删。 */
 
 .scheduledTaskToolbarPlaceholder {
   @apply text-muted-foreground;

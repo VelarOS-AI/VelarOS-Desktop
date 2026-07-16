@@ -31,7 +31,11 @@ export function SidebarNavigation({ control }: SidebarNavigationProps): ReactEle
   }))
 
   return (
-    <nav className={styles.navBlock} aria-label={t('sidebar.primaryNavigationAriaLabel')}>
+    <nav
+      className={styles.navBlock}
+      aria-label={t('sidebar.primaryNavigationAriaLabel')}
+      data-tour-id="sidebar-nav"
+    >
       <Stack gap="xs">
         <List
           items={navItems}
@@ -48,6 +52,7 @@ export function SidebarNavigation({ control }: SidebarNavigationProps): ReactEle
                     item.id
                   ),
                 }}
+                data-tour-id={`sidebar-nav-${item.id}`}
                 key={item.id}
                 variant="ghost"
                 className={cx(

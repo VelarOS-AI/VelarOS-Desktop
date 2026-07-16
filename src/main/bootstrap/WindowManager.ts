@@ -14,15 +14,19 @@ import { optionalWhen, optionalWhenLazy } from '@velaros/core/utils/optionalWhen
 import {
   type AppCrewBrowserPreviewWindowIdentity,
   type AppCrewBrowserPreviewWindowRequest,
+  type AppOpenPetWindowRequest,
   type AppOpenSettingsWindowRequest,
   buildMainSettingsWindowRoute,
   IpcChannel,
+  type PetChatReplyEvent,
+  type PetWindowResizeResult,
 } from '@velaros/ipc'
 
 import { BrowserChatPopoutWindowFrameName } from '@shared/constants/windows'
 
 import appIconPath from '../../renderer/public/velaros-icon.png?asset'
 import { typedIpc } from '../ipc/TypedIpc'
+import { PetWindowStateStore } from '../storage/pet/PetWindowStateStore'
 
 import {
   BrowserPreviewWindowChromeHeight,
@@ -63,6 +67,21 @@ interface CrewBrowserPreviewWindowRecord {
  * 负责 BrowserWindow 的创建、复用、样式、路由导航、快捷键与安全策略；
  * 不承载服务装配、IPC 业务 handler 注册或进程退出逻辑。
  */
+/** 无语泡时窗口只保留 96px 雪碧画布；展开时以同一只猫的位置为锚点向上扩展。 */
+const PetCompactWindowLayout = {
+  width: 96,
+  height: 96,
+  spriteOffset: { x: 0, y: 0 },
+} as const
+const PetExpandedWindowLayout = {
+  width: 300,
+  height: 340,
+  spriteOffset: { x: 102, y: 244 },
+} as const
+const PetWindowLayoutVersion = 2
+/** Electron 只有 macOS/Windows 能在鼠标穿透时继续把 move 事件转发给 renderer。 */
+const SupportsForwardedPetMouseMoves = process.platform === 'darwin' || process.platform === 'win32'
+
 class MainWindowManager {
   private readonly DEFAULT_VELAROS_WINDOW_SIZE = { width: 1280, height: 820 } as const
   private readonly DEFAULT_MAIN_WINDOW_MIN_SIZE = { minWidth: 288 } as const
@@ -80,6 +99,13 @@ class MainWindowManager {
   private crewBrowserPreviewWindows = new Map<string, CrewBrowserPreviewWindowRecord>()
   /** 独立 Light 文件窗口；所有非 Workbench 文件打开都汇入这个窗口的 tab。 */
   private lightWindow: Nullable<BrowserWindow> = null
+  private petWindow: Nullable<BrowserWindow> = null
+  private petWindowExpanded = false
+
+  private readonly petWindowStateStore = new PetWindowStateStore(
+    join(app.getPath('userData'), 'pet-window.json')
+  )
+
   /** Light 窗口当前已请求打开的文件列表；renderer 初次加载时用它恢复 tab。 */
   private lightWindowFilePaths: Set<string> = new Set()
   /** 应用图标按进程缓存，避免每次创建窗口都重复解码图片。 */
@@ -94,6 +120,12 @@ class MainWindowManager {
     typedIpc.main.handle(IpcChannel.App_OpenWorkbenchWindow, this.handleOpenWorkbenchWindow)
     typedIpc.main.handle(IpcChannel.App_OpenFileHistoryWindow, this.handleOpenFileHistoryWindow)
     typedIpc.main.handle(IpcChannel.App_GetLightOpenFiles, this.handleGetLightOpenFiles)
+    typedIpc.main.handle(IpcChannel.App_OpenPetWindow, this.handleOpenPetWindow)
+    typedIpc.main.handle(IpcChannel.Pet_Dismiss, this.handlePetDismiss)
+    typedIpc.main.handle(IpcChannel.Pet_GetState, this.handlePetGetState)
+    typedIpc.main.handle(IpcChannel.Pet_SetExpanded, this.handlePetSetExpanded)
+    typedIpc.main.on(IpcChannel.Pet_Move, this.handlePetMove)
+    typedIpc.main.on(IpcChannel.Pet_SetMousePassthrough, this.handlePetSetMousePassthrough)
     typedIpc.main.handle(
       IpcChannel.App_ToggleCrewBrowserPreviewWindow,
       this.handleToggleCrewBrowserPreviewWindow
@@ -569,6 +601,229 @@ class MainWindowManager {
     return this.createWorkbenchWindow(windowKey, projectName, route)
   }
 
+  /**
+   * 桌面宠物窗口：无边框透明置顶小窗，独立活在桌面上（主窗口最小化也在）。
+   * 单实例；重复打开即前置。窗口位置固定，不跟随光标也不自动漫游。
+   */
+  public readonly openPetWindow = async (request?: AppOpenPetWindowRequest): Promise<void> => {
+    const alive = this.getAliveWindow(this.petWindow)
+    if (alive) {
+      alive.showInactive()
+      return
+    }
+
+    const persisted = this.petWindowStateStore.read()
+    const locale = request?.locale ?? persisted.locale
+    const localeQuery = locale === 'en-US' ? '?locale=en-US' : ''
+    const display = screen.getPrimaryDisplay()
+    const fallbackX = display.workArea.x + 48
+    const fallbackY =
+      display.workArea.y + display.workArea.height - PetCompactWindowLayout.height - 24
+    let initialX = persisted.x ?? fallbackX
+    let initialY = persisted.y ?? fallbackY
+    if (persisted.layoutVersion !== PetWindowLayoutVersion) {
+      if (isPresent(persisted.x)) initialX += PetExpandedWindowLayout.spriteOffset.x
+      if (isPresent(persisted.y)) initialY += PetExpandedWindowLayout.spriteOffset.y
+    }
+    initialX = Math.min(
+      Math.max(initialX, display.workArea.x),
+      display.workArea.x + display.workArea.width - PetCompactWindowLayout.width
+    )
+    initialY = Math.min(
+      Math.max(initialY, display.workArea.y),
+      display.workArea.y + display.workArea.height - PetCompactWindowLayout.height
+    )
+    const window = await this.createManagedWindow(
+      {
+        width: PetCompactWindowLayout.width,
+        height: PetCompactWindowLayout.height,
+        x: initialX,
+        y: initialY,
+        frame: false,
+        transparent: true,
+        backgroundColor: '#00000000',
+        alwaysOnTop: true,
+        resizable: false,
+        minimizable: false,
+        maximizable: false,
+        fullscreenable: false,
+        skipTaskbar: true,
+        hasShadow: false,
+        titleBarStyle: 'default',
+        rendererRoute: `/pet${localeQuery}`,
+        onClosed: () => {
+          this.petWindow = null
+          this.petWindowExpanded = false
+        },
+        onCreated: (created) => {
+          // 持久化猫本体的规范位置；展开语泡时窗口左上角会临时向左上偏移。
+          created.on('close', () => {
+            if (created.isDestroyed()) return
+            const bounds = created.getBounds()
+            const layout = this.petWindowExpanded
+              ? PetExpandedWindowLayout
+              : PetCompactWindowLayout
+            this.petWindowStateStore.write({
+              x: bounds.x + layout.spriteOffset.x,
+              y: bounds.y + layout.spriteOffset.y,
+              layoutVersion: PetWindowLayoutVersion,
+            })
+          })
+        },
+      },
+      { includePreload: true }
+    )
+    window.setAlwaysOnTop(true, 'floating')
+    this.petWindow = window
+    this.petWindowExpanded = false
+    if (SupportsForwardedPetMouseMoves) {
+      // 默认让整块透明画布穿透；renderer 在猫或可见语泡下方时再临时接管鼠标。
+      window.setIgnoreMouseEvents(true, { forward: true })
+    }
+    this.petWindowStateStore.write({
+      enabled: true,
+      locale,
+      x: initialX,
+      y: initialY,
+      layoutVersion: PetWindowLayoutVersion,
+    })
+    // 透明无边框窗的 ready-to-show 不可靠：加载完成后兜底强制显示。
+    if (!window.isDestroyed() && !window.isVisible()) window.showInactive()
+    this.log.info('pet window opened', { bounds: window.getBounds() })
+  }
+
+  /** 收回桌面宠物窗（幂等）。 */
+  public readonly closePetWindow = (): void => {
+    this.getAliveWindow(this.petWindow)?.close()
+  }
+
+  private readonly handleOpenPetWindow = async (
+    _event: unknown,
+    request?: AppOpenPetWindowRequest
+  ): Promise<void> => this.openPetWindow(request)
+
+  /** 收回宠物（用户主动）：关窗并关掉跨启动常驻。 */
+  private readonly handlePetDismiss = async (): Promise<void> => {
+    this.petWindowStateStore.write({ enabled: false })
+    this.getAliveWindow(this.petWindow)?.close()
+  }
+
+  /** 设置页开关读取当前常驻状态（窗口活着即视为开）。 */
+  private readonly handlePetGetState = async (): Promise<{ enabled: boolean }> => {
+    if (this.getAliveWindow(this.petWindow)) return { enabled: true }
+    return { enabled: this.petWindowStateStore.read().enabled }
+  }
+
+  /** 语泡出现时向左上扩展窗口，收起后立即回到只覆盖猫本体的 96px 画布。 */
+  private readonly handlePetSetExpanded = async (
+    event: Electron.IpcMainInvokeEvent,
+    expanded: boolean
+  ): Promise<PetWindowResizeResult> => {
+    const window = this.getAliveWindow(this.petWindow)
+    if (!window || event.sender !== window.webContents || this.petWindowExpanded === expanded)
+      return { deltaX: 0, deltaY: 0 }
+
+    const currentLayout = this.petWindowExpanded
+      ? PetExpandedWindowLayout
+      : PetCompactWindowLayout
+    const nextLayout = expanded ? PetExpandedWindowLayout : PetCompactWindowLayout
+    const bounds = window.getBounds()
+    const display = screen.getDisplayNearestPoint({ x: bounds.x, y: bounds.y })
+    const nextBounds = {
+      x: bounds.x + currentLayout.spriteOffset.x - nextLayout.spriteOffset.x,
+      y: bounds.y + currentLayout.spriteOffset.y - nextLayout.spriteOffset.y,
+      width: nextLayout.width,
+      height: nextLayout.height,
+    }
+    nextBounds.x = Math.min(
+      Math.max(nextBounds.x, display.workArea.x),
+      display.workArea.x + display.workArea.width - nextBounds.width
+    )
+    nextBounds.y = Math.min(
+      Math.max(nextBounds.y, display.workArea.y),
+      display.workArea.y + display.workArea.height - nextBounds.height
+    )
+    window.setBounds(nextBounds, false)
+    this.petWindowExpanded = expanded
+    if (!expanded) {
+      this.petWindowStateStore.write({
+        x: nextBounds.x,
+        y: nextBounds.y,
+        layoutVersion: PetWindowLayoutVersion,
+      })
+    }
+    return { deltaX: nextBounds.x - bounds.x, deltaY: nextBounds.y - bounds.y }
+  }
+
+  /** 只响应 renderer 的按住拖动帧；没有后台追踪器，停止发送后窗口立即停住。 */
+  private readonly handlePetMove = (
+    event: Electron.IpcMainEvent,
+    position: { x: number; y: number }
+  ): void => {
+    const window = this.getAliveWindow(this.petWindow)
+    if (
+      !window ||
+      event.sender !== window.webContents ||
+      !Number.isFinite(position?.x) ||
+      !Number.isFinite(position?.y)
+    )
+      return
+
+    const bounds = window.getBounds()
+    const requested = { x: Math.round(position.x), y: Math.round(position.y) }
+    const display = screen.getDisplayNearestPoint({
+      x: requested.x + Math.floor(bounds.width / 2),
+      y: requested.y + Math.floor(bounds.height / 2),
+    })
+    const x = Math.min(
+      Math.max(requested.x, display.workArea.x),
+      display.workArea.x + display.workArea.width - bounds.width
+    )
+    const y = Math.min(
+      Math.max(requested.y, display.workArea.y),
+      display.workArea.y + display.workArea.height - bounds.height
+    )
+    window.setPosition(x, y, false)
+  }
+
+  /** 透明窗只在猫与当前可见语泡上命中；其余画布把点击交还给下方应用。 */
+  private readonly handlePetSetMousePassthrough = (
+    event: Electron.IpcMainEvent,
+    passthrough: boolean
+  ): void => {
+    const window = this.getAliveWindow(this.petWindow)
+    if (!SupportsForwardedPetMouseMoves || !window || event.sender !== window.webContents) {
+      event.returnValue = undefined
+      return
+    }
+
+    if (passthrough) {
+      window.setIgnoreMouseEvents(true, { forward: true })
+    } else {
+      window.setIgnoreMouseEvents(false)
+    }
+    // sendSync 必须在窗口命中状态真正切换后再解除 renderer 阻塞，消除快速点击竞态。
+    event.returnValue = undefined
+  }
+
+  /** 桌宠管家回复推送：PetButlerService 经 desktopActions 调用；窗口已关则静默丢弃。 */
+  public readonly sendPetChatReply = (event: PetChatReplyEvent): void => {
+    const window = this.getAliveWindow(this.petWindow)
+    if (!window) return
+    typedIpc.renderer.send(window.webContents, IpcChannel.Pet_ChatReply, event)
+  }
+
+  /** app 启动时按持久化开关自动召唤宠物。 */
+  public readonly restorePetWindowIfEnabled = async (): Promise<void> => {
+    const persisted = this.petWindowStateStore.read()
+    if (!persisted.enabled) return
+    await this.openPetWindow({ locale: persisted.locale })
+  }
+
+  /** hook 控制面 navigate_page 用的公开导航入口（路由已在 gateway 侧按白名单校验）。 */
+  public readonly focusMainWindowAtPagePath = async (pagePath: string): Promise<void> =>
+    this.focusMainWindowAtHash(pagePath)
+
   /** 把主窗口切到指定 hash 路由，并确保窗口可见、聚焦。 */
   private async focusMainWindowAtHash(pagePath: string): Promise<void> {
     const window = await this.getOrCreateMainWindow()
@@ -932,7 +1187,7 @@ class MainWindowManager {
 
   /** 为单个文件创建/复用独立的历史窗口；复用时切到新的 hash 路由并聚焦。 */
   private async openFileHistoryWindowFor(request: AppOpenFileHistoryWindowRequest): Promise<void> {
-    const windowKey = `${request.projectRoot} ${request.path}`
+    const windowKey = `${request.projectRoot}\u0000${request.path}`
     const rendererRoute = this.getFileHistoryRendererRoute(request)
     const existing = this.getAliveWindow(this.fileHistoryWindows.get(windowKey))
 

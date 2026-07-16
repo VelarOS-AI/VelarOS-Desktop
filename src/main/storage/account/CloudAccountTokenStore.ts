@@ -1,4 +1,7 @@
+import { execFile } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import { readFile, rm } from 'node:fs/promises'
+import { promisify } from 'node:util'
 
 import electron from 'electron'
 
@@ -36,6 +39,63 @@ export interface CloudAccountTokenStoreOptions {
 
 const electronSafeStorage = (electron as unknown as { safeStorage: CloudSecureStorageAdapter })
   .safeStorage
+
+const execFileAsync = promisify(execFile)
+
+/** 读取操作系统级机器标识；拿不到时返回 null（回退随机 UUID）。 */
+async function readMachineIdentifier(): Promise<Nullable<string>> {
+  try {
+    if (process.platform === 'darwin') {
+      const { stdout } = await execFileAsync(
+        '/usr/sbin/ioreg',
+        ['-rd1', '-c', 'IOPlatformExpertDevice'],
+        { timeout: 5_000 }
+      )
+      const match = /"IOPlatformUUID"\s*=\s*"([^"]+)"/u.exec(stdout)
+      return match?.[1]?.trim() || null
+    }
+    if (process.platform === 'win32') {
+      const { stdout } = await execFileAsync(
+        'reg',
+        ['query', String.raw`HKLM\SOFTWARE\Microsoft\Cryptography`, '/v', 'MachineGuid'],
+        { timeout: 5_000 }
+      )
+      const match = /MachineGuid\s+REG_SZ\s+(\S+)/u.exec(stdout)
+      return match?.[1]?.trim() || null
+    }
+    for (const path of ['/etc/machine-id', '/var/lib/dbus/machine-id']) {
+      try {
+        const value = (await readFile(path, 'utf8')).trim()
+        if (value) return value
+      } catch {
+        // arch-guard:silent-catch-ok 逐个候选路径尝试，单个缺失属于正常情况。
+      }
+    }
+    return null
+  } catch (error) {
+    Log.tag('cloud-account').warn('读取机器标识失败，设备身份将回退随机 UUID', error)
+    return null
+  }
+}
+
+/**
+ * 把机器标识哈希成 UUIDv4 形状的稳定设备身份。
+ *
+ * 同一台机器卸载重装后仍派生出同一 deviceId，从而复用服务端同一个设备座位，
+ * 不会把旧安装留下的座位越占越多。哈希后不含可还原的硬件信息。
+ */
+async function deriveMachineDeviceId(): Promise<Nullable<string>> {
+  const machineId = await readMachineIdentifier()
+  if (!machineId) return null
+  const bytes = createHash('sha256')
+    .update(`velaros-device-identity:${machineId.toLowerCase()}`)
+    .digest()
+    .subarray(0, 16)
+  bytes[6] = (bytes[6]! & 0x0f) | 0x40
+  bytes[8] = (bytes[8]! & 0x3f) | 0x80
+  const hex = bytes.toString('hex')
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`
+}
 
 function isCloudPasswordSession(value: unknown): value is CloudPasswordSession {
   if (!isObject(value)) return false
@@ -176,6 +236,8 @@ export class CloudAccountTokenStore {
       if (!isObject(error) || (error as { code?: unknown }).code !== 'ENOENT') throw error
     }
 
+    const derived = await deriveMachineDeviceId()
+    if (derived && this.#isDeviceId(derived)) return derived
     return crypto.randomUUID()
   }
 

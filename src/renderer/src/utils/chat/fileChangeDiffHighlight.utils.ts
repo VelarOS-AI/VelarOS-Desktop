@@ -173,9 +173,7 @@ export function inferDiffCodeLanguageFromPath(path: string): DiffCodeLanguage {
   if (JsonExtensions.has(extension)) return 'json'
   if (CssExtensions.has(extension)) return 'css'
   if (MarkupExtensions.has(extension)) return 'markup'
-  if (ShellExtensions.has(extension) || extension === 'dockerfile' || extension === 'makefile') {
-    return 'shell'
-  }
+  if (ShellExtensions.has(extension) || extension === 'dockerfile' || extension === 'makefile') return 'shell'
 
   return 'text'
 }
@@ -250,9 +248,7 @@ function tokenizeJavaScriptLine(line: string): DiffCodeToken[] {
       return 'plain'
     }
     if (/^[{}()[\].,;:?]$/u.test(value)) return 'punctuation'
-    if (/^(?:=>|===|!==|==|!=|<=|>=|\+\+|--|&&|\|\||[+\-*/%=&|!<>~^]+)$/u.test(value)) {
-      return 'operator'
-    }
+    if (/^(?:=>|===|!==|==|!=|<=|>=|\+\+|--|&&|\|\||[+\-*/%=&|!<>~^]+)$/u.test(value)) return 'operator'
 
     return 'plain'
   })

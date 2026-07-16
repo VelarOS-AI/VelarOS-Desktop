@@ -49,6 +49,11 @@ export interface CloudAccountSnapshot {
     /** 仅供 Desktop 展示的连接状态；Cloud 响应本身不包含该字段。 */
     runtime?: CloudAccountRuntimeStatus;
 }
+export interface CloudOfficialPluginUnlock {
+    algorithm: 'aes-256-gcm';
+    keyId: string;
+    keyBase64: string;
+}
 export interface CloudAccountRuntimeStatus {
     connection: 'online' | 'offline-grace';
     endpoint?: string;
@@ -64,6 +69,7 @@ export interface CloudOfflineAccountLeasePayload {
     deploymentId: string;
     accountId: string;
     sessionFamilyId: string;
+    deviceId: string;
     accountSnapshotDigest: string;
     issuedAt: string;
     revalidateAfterActiveSeconds: number;
@@ -167,6 +173,17 @@ export type CloudGoogleDesktopSession = {
 export interface CloudAccountSignInRequest {
     email: string;
     password: string;
+    /** 抢占登录：把当前持有离线座位的设备下线后在本机登录。 */
+    takeover?: boolean;
+}
+export interface CloudAccountGoogleSignInRequest {
+    takeover?: boolean;
+}
+/** DESKTOP_OFFLINE_SEAT_OCCUPIED 错误 details 里的占用设备信息。 */
+export interface CloudSeatOccupiedDeviceInfo {
+    deviceName?: string;
+    platform?: string;
+    lastSeenAt?: string;
 }
 export interface CloudAccountRedeemRequest {
     code: string;

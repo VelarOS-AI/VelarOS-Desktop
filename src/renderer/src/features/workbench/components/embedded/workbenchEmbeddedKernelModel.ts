@@ -27,7 +27,7 @@ import type {
   WorkbenchEditorSurfaceBundle,
 } from '@/features/workbench/types/workbenchSurfaceBundles'
 
-export type WorkbenchEmbeddedKernelLeftMode = 'ai-changes' | 'files' | 'changes'
+export type WorkbenchEmbeddedKernelLeftMode = 'ai-changes' | 'files' | 'changes' | 'issues'
 
 export interface WorkbenchEmbeddedFilePanelModel {
   tree: WorkbenchFilePanelTreeProps

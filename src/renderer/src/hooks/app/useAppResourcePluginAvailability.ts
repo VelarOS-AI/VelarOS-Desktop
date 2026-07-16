@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Result } from '@velaros/core/result'
 import type { AppResourcePluginCatalog, AppResourcePluginId } from '@velaros/core/types'
 
-import { rendererIpc } from '@/ipc'
+import { rendererIpc, rendererIpcAvailable } from '@/ipc'
 
 export function getAvailableAppResourcePluginIds(
   catalog: AppResourcePluginCatalog
@@ -23,6 +23,8 @@ function useAppResourcePluginCatalog(): Nullable<AppResourcePluginCatalog> {
   const [catalog, setCatalog] = useState<Nullable<AppResourcePluginCatalog>>(null)
 
   useEffect(() => {
+    if (!rendererIpcAvailable) return
+
     let mounted = true
     const applyCatalog = (nextCatalog: AppResourcePluginCatalog): void => {
       if (mounted) setCatalog(nextCatalog)

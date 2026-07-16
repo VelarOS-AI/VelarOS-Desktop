@@ -44,7 +44,7 @@ function installLogStub() {
 function createModelToolContext(activeCategories, cwd) {
   return {
     abortSignal: new AbortController().signal,
-    log: Log.tag('AgentToolExecutionMatrix'),
+    log: globalThis.Log.tag('AgentToolExecutionMatrix'),
     grantedPermissions: new Set(),
     hasWorkspaceRoot: () => true,
     isBrowserModeActive: () => false,

@@ -13,10 +13,9 @@ import {
   type LanguageSymbolRecord,
   type LanguageToolsPlugin,
 } from './LanguageService'
+import { DefaultNavigationLimit as DefaultLimit } from './LanguageService'
 import { pythonLanguageService } from './PythonNavigation'
 import type { VelaTool } from './Types'
-
-import { DefaultNavigationLimit as DefaultLimit } from './LanguageService'
 
 export { DefaultLimit }
 export const DefaultMaxDepth = 12

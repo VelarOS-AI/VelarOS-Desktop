@@ -95,6 +95,8 @@ export interface BubbleTooltipProps {
   ariaLabel?: string
   delayDuration?: number
   disableHoverableContent?: boolean
+  /** 触发器保持挂载但不弹内容——供按条件启用的气泡使用，避免包裹层增减导致子树重挂载。 */
+  disabled?: boolean
   side?: TooltipContentProps['side']
   align?: TooltipContentProps['align']
   sideOffset?: number
@@ -110,6 +112,7 @@ export function BubbleTooltip({
   ariaLabel,
   delayDuration = 120,
   disableHoverableContent = true,
+  disabled = false,
   side = 'top',
   align = 'center',
   sideOffset = 8,
@@ -147,19 +150,21 @@ export function BubbleTooltip({
     >
       <Tooltip disableHoverableContent={disableHoverableContent}>
         <TooltipTrigger asChild>{trigger}</TooltipTrigger>
-        <TooltipContent
-          side={side}
-          align={align}
-          sideOffset={sideOffset}
-          portalContainer={portalContainer}
-          className={cn('velar-tooltip-bubble', contentClassName)}
-          arrowClassName={cn('velar-tooltip-bubble-arrow', arrowClassName)}
-          arrowWidth={arrowWidth}
-          arrowHeight={arrowHeight}
-          aria-label={ariaLabel}
-        >
-          {content}
-        </TooltipContent>
+        {!disabled && (
+          <TooltipContent
+            side={side}
+            align={align}
+            sideOffset={sideOffset}
+            portalContainer={portalContainer}
+            className={cn('velar-tooltip-bubble', contentClassName)}
+            arrowClassName={cn('velar-tooltip-bubble-arrow', arrowClassName)}
+            arrowWidth={arrowWidth}
+            arrowHeight={arrowHeight}
+            aria-label={ariaLabel}
+          >
+            {content}
+          </TooltipContent>
+        )}
       </Tooltip>
     </TooltipProvider>
   )

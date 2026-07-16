@@ -1,5 +1,6 @@
 import { CloudAccountIpc } from '../account/Ipc'
 import { CustomAgentIpc } from '../agent/custom-agents/Ipc'
+import { FlaggedTaskIpc } from '../agent/FlaggedTaskIpc'
 import { getSystemSkillCatalog } from '../agent/skills'
 import { SkillIpc } from '../agent/skills/Ipc'
 import { ChatIpc } from '../chat/Ipc'
@@ -52,7 +53,11 @@ const IpcDefinitions = [
   {
     id: 'velar-hooks',
     create: (services): IpcAdapter =>
-      new VelarHooksIpc(services.velarHookRuntime, services.velarHookCommandGateway),
+      new VelarHooksIpc(
+        services.velarHookRuntime,
+        services.velarHookCommandGateway,
+        services.velarHookGuideRelay
+      ),
   },
   {
     id: 'skill',
@@ -98,6 +103,10 @@ const IpcDefinitions = [
         services.scheduledTaskService,
         new ScheduleRuleGenerator(services.configService)
       ),
+  },
+  {
+    id: 'flagged-task',
+    create: (services): IpcAdapter => new FlaggedTaskIpc(services.flaggedTaskService),
   },
   {
     id: 'tool',

@@ -1,6 +1,7 @@
 // Phase2 P2-2：async dispatch + 完成通知 + 收束。显式让父派 async 子 agent、先不等，
 // 第二轮再收结果。验证:async dispatch→后台 job→task.lifecycle 完成通知→read_background_job_output 收束。
 import { check, finalText, toolsUsed } from '../analyze.mjs'
+
 import { makeProject } from './_helpers.mjs'
 
 export default {

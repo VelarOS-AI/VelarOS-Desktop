@@ -44,25 +44,15 @@ class SystemNotificationService {
 
   public send(request: SystemNotificationRequest): SystemNotificationResult {
     const normalized = this.normalizeRequest(request)
-    if (!normalized) {
-      return this.suppressed('invalid-request', '通知标题不能为空。')
-    }
+    if (!normalized) return this.suppressed('invalid-request', '通知标题不能为空。')
 
-    if (!this.dependencies.isNotificationSupported()) {
-      return this.suppressed('unsupported', '当前运行环境不支持 OS 通知。')
-    }
+    if (!this.dependencies.isNotificationSupported()) return this.suppressed('unsupported', '当前运行环境不支持 OS 通知。')
 
-    if ((this.dependencies.getPermissionStatus?.() ?? 'unknown') !== 'granted') {
-      return this.suppressed('permission-denied', '系统通知权限未授权。')
-    }
+    if ((this.dependencies.getPermissionStatus?.() ?? 'unknown') !== 'granted') return this.suppressed('permission-denied', '系统通知权限未授权。')
 
-    if (!this.configReader.systemConfig.advancedRuntime.systemNotificationsEnabled) {
-      return this.suppressed('disabled', '系统通知已关闭。')
-    }
+    if (!this.configReader.systemConfig.advancedRuntime.systemNotificationsEnabled) return this.suppressed('disabled', '系统通知已关闭。')
 
-    if (this.dependencies.isAppFocused()) {
-      return this.suppressed('app-focused', 'VelarOS 当前在前台，已跳过 OS 通知。')
-    }
+    if (this.dependencies.isAppFocused()) return this.suppressed('app-focused', 'VelarOS 当前在前台，已跳过 OS 通知。')
 
     try {
       const notification = this.dependencies.createNotification({

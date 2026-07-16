@@ -902,7 +902,7 @@ export class BrowserCdpNetworkController {
     const seen = new Set<string>()
 
     const appendPattern = (urlPattern: string, resourceType?: string): void => {
-      const key = `${urlPattern} ${resourceType ?? ''}`
+      const key = `${urlPattern}\u0000${resourceType ?? ''}`
       if (seen.has(key)) return
 
       seen.add(key)

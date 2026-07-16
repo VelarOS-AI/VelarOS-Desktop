@@ -50,7 +50,6 @@ import type {
   ToolPermission,
   WorkspaceRootEntry,
 } from '@velaros/core/types'
-
 // 授权契约权威在 @velaros/core/types/workspace(本地旧版曾把 notice 退化成 unknown)。
 import type { WorkspaceAuthorizationDecision } from '@velaros/core/types'
 

@@ -1,10 +1,10 @@
-import { buildContextRefEnvelope, type ContextRefEnvelope } from '../agent/context/contextRefEnvelope'
 import { AppError } from '@velaros/core/error'
 
 import type {
   ContextPayloadRecord,
   ContextPayloadStore,
 } from '../agent/context/ContextPayloadStore'
+import { buildContextRefEnvelope, type ContextRefEnvelope } from '../agent/context/contextRefEnvelope'
 import { ToolResultCanonicalizer } from '../agent/context/ToolResultCanonicalizer'
 
 // B3:kernel 页出桩统一为 ContextRefEnvelope(唯一持久化桩;旧 __kernelRef 归档由

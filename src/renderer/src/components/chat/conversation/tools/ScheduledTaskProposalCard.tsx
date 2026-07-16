@@ -122,6 +122,7 @@ function ScheduledTaskProposalCardInner({
 
   return (
     <InteractionSuggestionCard
+      layout="stack"
       tone={created ? 'success' : 'info'}
       icon={
         created
@@ -134,8 +135,6 @@ function ScheduledTaskProposalCardInner({
           ? t('chat.scheduledTaskCardCreatedDescription', { name: name.trim() })
           : t('chat.scheduledTaskCardDescription')
       }
-      className={cx('scheduledTaskProposalCard')}
-      bodyClassName={cx('scheduledTaskProposalCardBody')}
       aria-disabled={created}
     >
       <div className={cx('proposalForm')}>

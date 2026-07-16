@@ -172,18 +172,14 @@ export function classifyScheduledTaskLedgerStatus(
       normalizedDetail.includes('cancel') ||
       detail?.includes('终止') ||
       detail?.includes('取消')
-    ) {
-      return 'aborted'
-    }
+    ) return 'aborted'
     return 'blocked'
   }
   if (
     normalizedDetail.includes('refuse') ||
     detail?.includes('拒绝') ||
     detail?.includes('不应继续')
-  ) {
-    return 'refused'
-  }
+  ) return 'refused'
   return 'failed'
 }
 

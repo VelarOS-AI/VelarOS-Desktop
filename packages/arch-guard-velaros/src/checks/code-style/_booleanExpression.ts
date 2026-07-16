@@ -13,9 +13,7 @@ function formatNegatedCondition(condition: ts.Expression, sourceFile: ts.SourceF
   if (
     ts.isPrefixUnaryExpression(unwrapped) &&
     unwrapped.operator === ts.SyntaxKind.ExclamationToken
-  ) {
-    return formatBooleanCondition(unwrapped.operand, sourceFile)
-  }
+  ) return formatBooleanCondition(unwrapped.operand, sourceFile)
 
   return `!${formatPrefixOperand(unwrapped, sourceFile)}`
 }
@@ -72,12 +70,10 @@ function isSyntacticBooleanExpression(expression: ts.Expression): boolean {
     if (
       unwrapped.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken ||
       unwrapped.operatorToken.kind === ts.SyntaxKind.BarBarToken
-    ) {
-      return (
+    ) return (
         isSyntacticBooleanExpression(unwrapped.left) &&
         isSyntacticBooleanExpression(unwrapped.right)
       )
-    }
     return false
   }
 

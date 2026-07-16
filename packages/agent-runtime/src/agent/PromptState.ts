@@ -31,6 +31,7 @@ import type {
   WorkflowType,
   WorkspaceVerificationStatus,
 } from '@velaros/core/types'
+import { getGoalLifecycleStatus, isGoalArtifact } from '@velaros/core/utils/goalLifecycle'
 
 import {
   createRuntimePromptSegments,
@@ -383,6 +384,9 @@ class PromptStateBuilder {
       toolContext,
       overview.activeWorkspaceRoot
     )
+    const hasActiveGoal = activeContextArtifacts.some(
+      (artifact) => isGoalArtifact(artifact) && getGoalLifecycleStatus(artifact) === 'active'
+    )
     const sessionActiveDirectives = activeContextArtifacts.filter(isSessionActiveDirectiveArtifact)
     const visibleActiveContextArtifacts = activeContextArtifacts.filter(
       (artifact) =>
@@ -437,7 +441,7 @@ class PromptStateBuilder {
       canUpdatePlan,
       userRequestedPlan,
       proposalMode,
-      goalMode: isTrue(goalMode),
+      goalMode: isTrue(goalMode) || hasActiveGoal,
       executionPlanPreview,
       activeContextArtifacts: visibleActiveContextArtifacts,
       activeContextGovernanceReport,

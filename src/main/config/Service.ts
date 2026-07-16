@@ -1,7 +1,6 @@
 import {
   ChatProviderPresets,
   createDefaultProviderRuntimeConfigs,
-  DefaultChatConfig,
   getModelProviderManifest,
 } from '@velaros/core/constants/chat'
 import { type AppConfigMap, ConfigKey, type ConfigKeyValue } from '@velaros/core/constants/config'
@@ -209,38 +208,19 @@ class ConfigService {
       return { ...runtimeConfig, enabled: available }
     })
 
-    const selectedManifest = getModelProviderManifest(store.chat.provider)
-    const selectedProviderUnavailable =
-      !knownProviderIds.has(store.chat.provider) ||
-      (selectedManifest.adapterKind === 'provider-script' &&
-        !providerRuntimeConfigs.some(
-          (runtimeConfig) => runtimeConfig.provider === store.chat.provider && runtimeConfig.enabled
-        ))
-    if (!providerRuntimeConfigsChanged && !selectedProviderUnavailable) return store
-
-    const chat = selectedProviderUnavailable
-      ? {
-          ...store.chat,
-          provider: DefaultChatConfig.provider,
-          apiKey: DefaultChatConfig.apiKey,
-          baseURL: DefaultChatConfig.baseURL,
-          model: DefaultChatConfig.model,
-        }
-      : store.chat
-    const synchronizedRuntimeConfigs = selectedProviderUnavailable
-      ? providerRuntimeConfigs.map((runtimeConfig) =>
-          runtimeConfig.provider === DefaultChatConfig.provider && !runtimeConfig.enabled
-            ? { ...runtimeConfig, enabled: true }
-            : runtimeConfig
-        )
-      : providerRuntimeConfigs
+    // 不因插件 provider 未就绪就重置用户选择：provider-script（AirJelly 等插件注入）
+    // 的可用性依赖插件异步加载/解锁，而本自愈在启动时同步先行——此刻 provider 还没
+    // 注册进 preset 清单（`!knownProviderIds.has`）或 runtimeConfig 尚未 enabled 都是
+    // 时序常态，不代表失效。若据此把 chat.provider 打回默认，会导致每次重启把用户选
+    // 的 airjelly 静默重置成 velar。插件加载完成后 provider 自然可用；真正失效（插件
+    // 卸载）由发送前 preflight 校验提示，绝不在此静默改写用户选择。
+    if (!providerRuntimeConfigsChanged) return store
 
     return {
       ...store,
-      chat,
       system: {
         ...store.system,
-        providerRuntimeConfigs: synchronizedRuntimeConfigs,
+        providerRuntimeConfigs,
       },
     }
   }

@@ -1,6 +1,7 @@
 // Phase2 P2-1：sync dispatch（阻塞内联）。显式让父派一个 explore 子 agent 探索并返回摘要，
 // 验证:dispatch_agent 被调用、子 agent 结果内联回父、父的最终答复反映子的发现。
 import { check, finalText, toolsUsed } from '../analyze.mjs'
+
 import { makeProject } from './_helpers.mjs'
 
 export default {

@@ -249,6 +249,28 @@ export function createTaskRuntimePromptSegments(
       ].join('\n'),
     }),
     createTextPromptSegment({
+      id: 'runtime.autonomous-work-modes',
+      label: 'Autonomous Work Modes',
+      stability: 'dynamic',
+      source: 'runtime',
+      priority: PromptSegmentPriority.runtimeAdvice - 19,
+      when: () => snapshot.canUpdatePlan || hasGoalLifecycleTools(snapshot),
+      text: [
+        '自主工作模式选择：',
+        ...(snapshot.canUpdatePlan
+          ? [
+              '- 复杂任务：当任务明显需要多个相互依赖的步骤、跨模块修改、调研后实施或分阶段验证时，主动调用 update_plan 建立可见计划；简单单步任务直接完成，不要套计划。首次自主建计划后按计划模式流程等待用户确认再实施。',
+            ]
+          : []),
+        ...(hasGoalLifecycleTools(snapshot)
+          ? [
+              '- 长时间工作：当任务预计需要长时间持续推进、跨很多轮执行、等待后台工作或长期监控时，开始实质工作前主动用 create_goal 建立目标，并持续维护到 complete/blocked；普通短任务不要创建目标。',
+            ]
+          : []),
+        '- 用户明确要求不要使用计划或目标模式时，以用户要求为准，不得自主启用。计划用于组织复杂步骤，目标用于约束长时间生命周期；两者条件同时满足时可以同时使用，但各自状态必须分别维护。',
+      ].join('\n'),
+    }),
+    createTextPromptSegment({
       id: 'runtime.goal-mode',
       label: 'Goal Mode',
       stability: 'dynamic',
@@ -256,7 +278,7 @@ export function createTaskRuntimePromptSegments(
       priority: PromptSegmentPriority.runtimeAdvice - 18,
       when: () => snapshot.goalMode,
       text: [
-        '目标模式：本次执行由用户要求持续推进直到目标完成，必须使用目标生命周期工具对齐状态。',
+        '目标模式已启用：本次执行必须持续推进直到目标完成，并使用目标生命周期工具对齐状态。',
         '- 首轮先用 get_goal 检查是否已有活动目标；没有活动目标时用 create_goal 创建本次目标。只有用户明确给 token 预算时才传 token_budget。',
         '- 完成某个目标步骤时优先调用 update_goal({complete_step:"步骤 id/标题/序号"})，让系统标记该步完成并推进下一个 pending；只有需要整体改写目标步骤时才传完整 steps。',
         '- 不要因为时间或步数预算提前收尾；只有目标已完成并且 update_goal({status:"complete"}) 成功、用户中止、或出现明确阻塞且 update_goal({status:"blocked"}) 在连续阻塞审计达标后成功，才允许结束。',

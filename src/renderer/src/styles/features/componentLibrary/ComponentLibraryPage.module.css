@@ -233,11 +233,7 @@
 }
 
 .codeBlock {
-  @apply min-w-0 overflow-x-auto border;
-  padding: 12px;
-  border-color: var(--border);
-  border-radius: var(--ui-radius-control-sm);
-  background: var(--background-panel);
+  @apply min-w-0;
   color: var(--foreground);
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   font-size: 12px;
@@ -249,7 +245,31 @@
 }
 
 .codeStreamdown {
-  min-width: max-content;
+  min-width: 0;
+}
+
+.codeStreamdown :global([data-streamdown='code-block']) {
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border-radius: var(--ui-radius-control-sm);
+  background: var(--background-panel);
+}
+
+.codeStreamdown :global([data-streamdown='code-block-header']) {
+  padding: 0 12px;
+}
+
+.codeStreamdown :global([data-streamdown='code-block-actions']) {
+  margin-right: 8px;
+}
+
+.codeStreamdown :global([data-streamdown='code-block-body']) {
+  padding: 14px 16px;
+  border: 0;
+  border-top: 1px solid var(--border);
+  border-radius: 0;
 }
 
 .codeStreamdown :global(pre) {

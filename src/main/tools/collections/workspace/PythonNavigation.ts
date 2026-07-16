@@ -2,8 +2,6 @@ import nodePath from 'node:path'
 
 import { pythonLanguage } from '@codemirror/lang-python'
 
-import { optionalWhenLazy } from '@velaros/core/utils/optionalWhen'
-
 import type {
   FindImportersInput,
   FindImportsInput,
@@ -21,27 +19,20 @@ import type {
   LanguageToolContext,
   ListExportsInput,
 } from './LanguageService'
-
 // 共享脚手架(LanguageService):三份逐行同构拷贝已收敛,语言差异只剩默认扩展名表。
 import {
   collectSourceFiles,
-  DefaultNavigationLimit,
-  scanImporters,
-  scanReferences,
   compactStatement,
-  hasMatchingExtension as isPythonFile,
+  DefaultNavigationLimit,
   lineAt,
-  normalizeExtensionsWithDefault,
   normalizeSourcePath as normalizePath,
   readSourceFile,
+  scanImporters,
+  scanReferences,
   type SourceFileSelection as FileSelection,
 } from './LanguageService'
 
 const DefaultPythonExtensions = ['py', 'pyi'] as const
-
-function normalizeExtensions(input?: string[]): string[] {
-  return normalizeExtensionsWithDefault(input, DefaultPythonExtensions)
-}
 
 function collectPythonFiles(
   ctx: LanguageToolContext,

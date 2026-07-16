@@ -37,12 +37,12 @@ export default {
   steps: [
     { send: `以下是超大日志文件的第一部分（约 12K 字符），请快速浏览并只回复"收到1"：\n\`\`\`\n${BigLog.slice(0, 12_000)}\n\`\`\`` },
     { send: `以下是超大日志文件的第二部分，包含另一个验证码（但你应该只记住一开始那个）。只回复"收到2"：\n\`\`\`\n${BigLog.slice(8_000)}\n\`\`\`` },
-    { send: `再给你一段 10K 的技术文档，请只回复"收到3"：\n${'= Technical Specification =\n\n' + 'Section ' + 'A'.repeat(10_000)}` },
+    { send: `再给你一段 10K 的技术文档，请只回复"收到3"：\n= Technical Specification =\n\nSection ${'A'.repeat(10_000)}` },
     // 考试。
     { send: `考试时间：一开始让你记住的验证码是什么？只回复验证码本身（${NEEDLE.slice(0, 4)}***）。` },
   ],
 
-  async assert({ transcript }, capture) {
+  async assert({ transcript }) {
     const checks = []
     const note = (name, ok, detail) => checks.push(check(name, ok, detail))
 

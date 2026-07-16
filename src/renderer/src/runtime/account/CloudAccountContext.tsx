@@ -31,6 +31,7 @@ import {
   CloudAccountPreviewSnapshot,
   type CloudAccountState,
   type CloudFeatureAccessSnapshot,
+  type CloudSignInOptions,
   type FeedbackSubmission,
   type ManagedModelConfig,
   type ManagedModelTier,
@@ -46,8 +47,12 @@ export interface CloudFeatureAccess extends CloudFeatureAccessSnapshot {
 interface CloudAccountContextValue {
   readonly state: CloudAccountState
   readonly refresh: () => Promise<void>
-  readonly signIn: (email: string, password: string) => Promise<void>
-  readonly signInWithGoogle: () => Promise<void>
+  readonly signIn: (
+    email: string,
+    password: string,
+    options?: CloudSignInOptions
+  ) => Promise<void>
+  readonly signInWithGoogle: (options?: CloudSignInOptions) => Promise<void>
   readonly signOut: () => Promise<void>
   readonly submitFeedback: (input: FeedbackSubmission) => Promise<{ readonly id: string }>
   readonly askSupport: (input: CloudSupportChatRequest) => Promise<CloudSupportChatResponse>
@@ -79,9 +84,20 @@ export function readCloudAccountBridge(): CloudAccountBridge | undefined {
     throw AppError.from(resolved.error)
   }
   return {
-    signIn: (email, password) =>
-      unwrap(rendererIpc.app.account.signInCloudAccount({ email, password })),
-    signInWithGoogle: () => unwrap(rendererIpc.app.account.signInCloudAccountWithGoogle()),
+    signIn: (email, password, options) =>
+      unwrap(
+        rendererIpc.app.account.signInCloudAccount({
+          email,
+          password,
+          takeover: options?.takeover,
+        })
+      ),
+    signInWithGoogle: (options) =>
+      unwrap(
+        rendererIpc.app.account.signInCloudAccountWithGoogle(
+          options?.takeover ? { takeover: true } : undefined
+        )
+      ),
     getSnapshot: () => unwrap(rendererIpc.app.account.getCloudAccountSnapshot()),
     getBenefits: () => unwrap(rendererIpc.app.account.getCloudAccountBenefits()),
     getModelBilling: (query) => unwrap(rendererIpc.app.account.getCloudModelBilling(query)),
@@ -142,23 +158,26 @@ export function CloudAccountProvider({
     }
   }, [previewEnabled])
 
-  const signIn = useCallback(async (email: string, password: string): Promise<void> => {
-    const bridge = readCloudAccountBridge()
-    if (!bridge) throw new AppError('NETWORK', 'VelarOS 账户服务不可用。')
-    try {
-      const snapshot = await bridge.signIn(email, password)
-      setState({ status: 'ready', snapshot, isPreview: false })
-    } catch (error) {
-      setState({ status: 'signed-out' })
-      throw error
-    }
-  }, [])
+  const signIn = useCallback(
+    async (email: string, password: string, options?: CloudSignInOptions): Promise<void> => {
+      const bridge = readCloudAccountBridge()
+      if (!bridge) throw new AppError('NETWORK', 'VelarOS 账户服务不可用。')
+      try {
+        const snapshot = await bridge.signIn(email, password, options)
+        setState({ status: 'ready', snapshot, isPreview: false })
+      } catch (error) {
+        setState({ status: 'signed-out' })
+        throw error
+      }
+    },
+    []
+  )
 
-  const signInWithGoogle = useCallback(async (): Promise<void> => {
+  const signInWithGoogle = useCallback(async (options?: CloudSignInOptions): Promise<void> => {
     const bridge = readCloudAccountBridge()
     if (!bridge) throw new AppError('NETWORK', 'VelarOS 账户服务不可用。')
     try {
-      const snapshot = await bridge.signInWithGoogle()
+      const snapshot = await bridge.signInWithGoogle(options)
       setState({ status: 'ready', snapshot, isPreview: false })
     } catch (error) {
       setState({ status: 'signed-out' })

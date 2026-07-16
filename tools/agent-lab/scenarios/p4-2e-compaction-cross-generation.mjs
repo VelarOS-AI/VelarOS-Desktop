@@ -1,7 +1,7 @@
 // Phase4 P4-2e：跨代压缩 — 多次 compact 后 needle 的跨代追踪。
 // 在完成多轮对话 + 第一次 compact 后，继续追加对话并做第二次 compact，
 // 验证二代压缩后第 1 轮的 needle 仍可答对、二代 view 与一代 view 数据隔离。
-import { check, finalText, contextMetrics } from '../analyze.mjs'
+import { check, contextMetrics,finalText } from '../analyze.mjs'
 
 export default {
   id: 'p4-2e-compaction-cross-generation',
@@ -31,7 +31,7 @@ Data 是持久化层，数据落地到 .data/electron 目录，使用 JSON 文�
 
 现在请你基于以上信息，写一段 200 字左右的 Orion 项目简介。写完之后我会做压缩测试。`,
 
-  async assert({ sessionId, projectRoot, scenarioDir }, capture) {
+  async assert(_ctx, capture) {
     const checks = []
     const note = (name, ok, detail) => checks.push(check(name, ok, detail))
 

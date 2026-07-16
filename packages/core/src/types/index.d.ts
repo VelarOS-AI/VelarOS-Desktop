@@ -821,7 +821,7 @@ export interface ChatMessagePaging {
  *
  * - 写出：`serializeSessionForDisk`（renderer，不含 executionGraph）
  * - 重组：`ChatStateStore.loadAllSessions` → `entry.data`
- * - 持久化 v4：manifest 中的 `session` 为去掉 messages 后的 metadata；完整快照由上述路径重组
+ * - 持久化：manifest 中的 `session` 为去掉 messages 后的 metadata；完整快照由上述路径重组
  *
  * renderer `chatTypes.StoredChatSession` 与之同构。
  */

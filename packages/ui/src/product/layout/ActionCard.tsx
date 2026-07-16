@@ -1,4 +1,5 @@
 import React, { memo } from 'react'
+import { XIcon } from '@phosphor-icons/react'
 import { cva,type VariantProps } from 'class-variance-authority'
 
 import { cn } from '@velaros/ui/lib/cn'
@@ -12,9 +13,24 @@ const actionCardVariants = cva('velar-action-card', {
       warning: 'velar-action-card-tone-warning',
       error: 'velar-action-card-tone-error',
     },
+    /**
+     * row（默认）：图标居中的单行卡，标题溢出省略——最简通知/确认卡。
+     * stack：图标顶对齐、标题换行、正文纵向堆叠——富卡（含展开/footer/结论块）。
+     * 取代各卡自写的 align-items/title-nowrap 覆盖与 grid+display:contents hack。
+     */
+    layout: {
+      row: '',
+      stack: 'velar-action-card-stack',
+    },
+    density: {
+      default: '',
+      compact: 'velar-action-card-compact',
+    },
   },
   defaultVariants: {
     tone: 'neutral',
+    layout: 'row',
+    density: 'default',
   },
 })
 
@@ -24,6 +40,11 @@ export interface ActionCardProps
   title: React.ReactNode
   description?: React.ReactNode
   actions?: React.ReactNode
+  /** 存在时在卡右上角渲染统一的关闭按钮。 */
+  onDismiss?: () => void
+  dismissLabel?: string
+  /** 已消费/失活态：整卡降不透明度（取代各卡自写的 .cardConsumed）。 */
+  muted?: boolean
   iconClassName?: string
   bodyClassName?: string
   actionsClassName?: string
@@ -33,17 +54,30 @@ export const ActionCard = memo(
   ({
     className,
     tone,
+    layout,
+    density,
     icon,
     title,
     description,
     actions,
+    onDismiss,
+    dismissLabel,
+    muted,
     children,
     iconClassName,
     bodyClassName,
     actionsClassName,
     ...props
   }: ActionCardProps): React.ReactElement => (
-    <div className={cn(actionCardVariants({ tone }), className)} {...props}>
+    <div
+      className={cn(
+        actionCardVariants({ tone, layout, density }),
+        muted && 'velar-action-card-muted',
+        onDismiss && 'velar-action-card-dismissable',
+        className
+      )}
+      {...props}
+    >
       {!!icon && (
         <div className={cn('velar-action-card-icon', iconClassName)} aria-hidden="true">
           {icon}
@@ -61,6 +95,16 @@ export const ActionCard = memo(
           <div className={cn('velar-action-card-actions', actionsClassName)}>{actions}</div>
         )}
       </div>
+      {!!onDismiss && (
+        <button
+          type="button"
+          className="velar-action-card-dismiss"
+          aria-label={dismissLabel ?? 'Dismiss'}
+          onClick={onDismiss}
+        >
+          <XIcon size={13} weight="bold" />
+        </button>
+      )}
     </div>
   )
 )

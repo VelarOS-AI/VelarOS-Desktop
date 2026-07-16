@@ -1,3 +1,6 @@
+// ToolBrowserApi / BrowserPageState 的权威定义在 @velaros/browser-tools(包工具与 app 共用,
+// 曾双份维护并漂移过 getTurnContextSnapshot——不要在本文件重新定义)。
+import type { BrowserPageState, ToolBrowserApi } from '@velaros/browser-tools'
 import type {
   BrowserCaptureScreenshotOptions,
   BrowserClickCoordinatesOptions,
@@ -75,25 +78,13 @@ import type {
   BrowserTypeTextResult,
   BrowserUploadFileOptions,
   BrowserUploadFileResult,
-  BrowserUserActivitySummary,
   BrowserUserScriptLastRun,
-  BrowserUserScriptManageRequest,
-  BrowserUserScriptMutationResult,
   BrowserUserScriptRecord,
   BrowserViewportOptions,
   BrowserViewportResult,
   BrowserWaitForSelectorOptions,
   BrowserWaitForSelectorResult,
-  WorkspaceFileEntry,
-  WorkspaceListOptions,
-  WorkspaceReadFileResult,
-  WorkspaceWriteFileOptions,
-  WorkspaceWriteFileResult,
 } from '@velaros/core/types'
-
-// ToolBrowserApi / BrowserPageState 的权威定义在 @velaros/browser-tools(包工具与 app 共用,
-// 曾双份维护并漂移过 getTurnContextSnapshot——不要在本文件重新定义)。
-import type { BrowserPageState, ToolBrowserApi } from '@velaros/browser-tools'
 
 export type { BrowserPageState, ToolBrowserApi }
 

@@ -132,10 +132,17 @@ const createGoal = defineVelaTool<{
   name: 'create_goal',
   role: 'control',
   category: 'general',
-  summary: '为目标模式创建一个当前 session 的活动目标。',
-  suitable: ['目标模式刚开始且尚未存在活动目标。'],
-  forbidden: ['不要在已有活动目标时重复创建；改完成/阻塞状态请用 update_goal。'],
+  summary: '为需要长时间持续工作的任务创建当前 session 活动目标。',
+  suitable: [
+    '模型判断任务需要长时间持续工作时，应自主创建活动目标。',
+    '目标模式刚开始且尚未存在活动目标。',
+  ],
+  forbidden: [
+    '不要为短小、可立即完成的任务创建目标；用户明确要求不用目标模式时不得自主启用。',
+    '不要在已有活动目标时重复创建；改完成/阻塞状态请用 update_goal。',
+  ],
   usage: [
+    '预计任务会长时间运行、跨多轮推进或等待后台工作时，可主动创建目标；普通任务不要创建。',
     'objective 写清本次要达成的结果；token_budget 只有用户明确给预算时才传。',
     '目标生命周期步骤写入 steps；如果用户同时要求可见 plan/计划，另行调用 update_plan 维护 execution plan；需要持续遵守的用户约束写入 constraints。',
   ],

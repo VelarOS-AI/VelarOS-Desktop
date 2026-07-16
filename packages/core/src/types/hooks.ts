@@ -41,6 +41,10 @@ export type VelarHookCommandKind =
   | 'resolve_handoff'
   | 'create_scheduled_task'
   | 'plugin_op'
+  | 'navigate_page'
+  | 'config_op'
+  | 'guide_op'
+  | 'pet_op'
 
 export interface VelarHookEvent {
   id: string
@@ -356,6 +360,123 @@ export interface VelarHookPluginOpCommand {
   enabled?: boolean
 }
 
+/** 主窗口可导航页面 id（与 renderer 页面注册表一致；主进程侧映射到 hash 路径）。 */
+export type VelarHookNavigatePageId =
+  | 'chat'
+  | 'workbench'
+  | 'tasks'
+  | 'archive'
+  | 'profile'
+  | 'usage'
+  | 'token-usage'
+  | 'settings'
+
+/**
+ * 把主窗口导航到指定页面（AI 操控应用的基础动作之一）。page=settings 时可带
+ * settingsTab/settingsFocus 深链（值由 renderer 设置路由契约校验，非法值按默认 tab 落地）。
+ * 无需 sessionId。内测门控：official/administrator 账号。
+ */
+export interface VelarHookNavigatePageCommand {
+  kind: 'navigate_page'
+  id?: string
+  source?: string
+  sessionId?: string
+  metadata?: Record<string, unknown>
+  page: VelarHookNavigatePageId
+  settingsTab?: string
+  settingsFocus?: string
+}
+
+/**
+ * 配置读写命令（AI 操控应用的基础动作之一）。get 返回整段配置；patch 做**顶层浅合并**
+ * read-merge-write（嵌套域需传完整对象），写入走 ConfigService 既有 normalizer 兜底。
+ * 无需 sessionId。内测门控：official/administrator 账号。
+ */
+export interface VelarHookConfigOpCommand {
+  kind: 'config_op'
+  id?: string
+  source?: string
+  sessionId?: string
+  metadata?: Record<string, unknown>
+  op: 'get' | 'patch'
+  key: 'chat' | 'system'
+  /** op=patch 时的顶层浅合并补丁。 */
+  patch?: Record<string, unknown>
+}
+
+export interface VelarHookGuideBubbleOption {
+  id: string
+  label: string
+}
+
+/**
+ * 动态引导气泡内容（AI 引导编排器逐步下发；文案是最终字符串，不走 i18n key）。
+ * anchorId 引用 renderer 锚点注册表（tourAnchors）；未知/缺省 → 居中卡片。
+ */
+export interface VelarHookGuideBubbleInput {
+  anchorId?: string
+  title: string
+  body: string
+  /** 选项按钮（AI 生成的兴趣方向等）；用户点选后经 wait_result 回报 optionId。 */
+  options?: VelarHookGuideBubbleOption[]
+  /** 是否显示自由输入框（用户自定义想去哪）。 */
+  allowInput?: boolean
+  inputPlaceholder?: string
+  /** 是否显示「继续」按钮（纯讲解步骤）。 */
+  showNext?: boolean
+  placement?: 'top' | 'bottom' | 'left' | 'right' | 'auto'
+}
+
+export type VelarHookGuideResultKind = 'option' | 'input' | 'next' | 'dismiss'
+
+/** 用户对动态引导气泡的应答（renderer 回报，经 guide_op wait_result 取回）。 */
+export interface VelarHookGuideBubbleResult extends Record<string, unknown> {
+  bubbleId: string
+  kind: VelarHookGuideResultKind
+  optionId?: string
+  text?: string
+}
+
+/**
+ * 动态引导气泡命令：show 在主窗口显示一个气泡（返回 bubbleId），wait_result 长轮询
+ * 用户应答（点选/输入/继续/关闭），hide 收起。配合 navigate_page/send_task 组成
+ * 「AI 带用户逛」的完整原语。无需 sessionId。内测门控：official/administrator 账号。
+ */
+export interface VelarHookGuideOpCommand {
+  kind: 'guide_op'
+  id?: string
+  source?: string
+  sessionId?: string
+  metadata?: Record<string, unknown>
+  op: 'show' | 'hide' | 'wait_result'
+  /** op=show 的气泡内容。 */
+  bubble?: VelarHookGuideBubbleInput
+  /** op=wait_result 的目标气泡；省略等待最近一次 show 的气泡。 */
+  bubbleId?: string
+  /** op=wait_result 的最长挂起时间（ms）；服务端 clamp 到安全上限。 */
+  timeoutMs?: number
+}
+
+/** 主进程 → renderer 的引导气泡推送载荷。 */
+export type OnboardingGuideCommandEvent =
+  | { kind: 'show'; bubbleId: string; bubble: VelarHookGuideBubbleInput }
+  | { kind: 'hide' }
+
+/**
+ * 桌面宠物命令：open 召唤（幂等，已开则前置）、close 收回。
+ * 无需 sessionId。内测门控：official/administrator 账号。
+ */
+export interface VelarHookPetOpCommand {
+  kind: 'pet_op'
+  id?: string
+  source?: string
+  sessionId?: string
+  metadata?: Record<string, unknown>
+  op: 'open' | 'close'
+  /** open 时宠物窗界面语言；省略 zh-CN。 */
+  locale?: 'zh-CN' | 'en-US'
+}
+
 export type VelarHookCommand =
   | VelarHookSendTaskCommand
   | VelarHookStartWorkbenchSessionCommand
@@ -377,6 +498,10 @@ export type VelarHookCommand =
   | VelarHookResolveHandoffCommand
   | VelarHookCreateScheduledTaskCommand
   | VelarHookPluginOpCommand
+  | VelarHookNavigatePageCommand
+  | VelarHookConfigOpCommand
+  | VelarHookGuideOpCommand
+  | VelarHookPetOpCommand
 
 export interface VelarHookCommandResult {
   ok: boolean

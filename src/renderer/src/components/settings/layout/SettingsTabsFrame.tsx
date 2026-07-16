@@ -34,7 +34,11 @@ export function SettingsTabsFrame({
             <h1 className={styles.pageTitle}>{title}</h1>
             <TabsList className={styles.tabsList}>
               {tabs.map((tab) => (
-                <TabsTrigger key={tab.value} value={tab.value}>
+                <TabsTrigger
+                  key={tab.value}
+                  value={tab.value}
+                  data-tour-id={`settings-tab-${tab.value}`}
+                >
                   {tab.label}
                 </TabsTrigger>
               ))}

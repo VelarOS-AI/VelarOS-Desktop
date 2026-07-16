@@ -146,15 +146,17 @@ function pushBrowserSiteAction(
   const active = input.context?.id
     ? input.context.id === input.activeMemberSessionId
     : areBrowserSiteUrlsEquivalent(input.activeBrowserUrl, input.url)
+  const url = input.url.trim()
 
   actions.push({
     kind: 'browser-site',
     space: WorkspaceSpaceKind.Browser,
-    label: getBrowserWorkspaceLabel(input.url),
+    // 还停在起始页的浏览器成员没有 URL，标签回落「浏览器起始页」而不是空白行。
+    label: url ? getBrowserWorkspaceLabel(url) : input.t('browser.startPage'),
     detail: input.t(spaceHintKey(WorkspaceSpaceKind.Browser)),
     active,
     disabled: active,
-    targetUrl: input.url,
+    targetUrl: url || undefined,
     targetContextId: input.context?.id,
   })
 }

@@ -9,6 +9,7 @@ import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import { AppShell } from '@velaros/ui/product/layout/AppShell'
 
 import { Sidebar, TopBar } from '@components/shell'
+import { RenderErrorBoundary } from '@components/shell/RenderErrorBoundary'
 import { getPageIdFromPath, getPagePath } from '@utils/app/layout.utils'
 import {
   isSettingsFocusTarget,
@@ -40,6 +41,7 @@ import { GlobalMessageProvider } from './contexts/GlobalMessageContext'
 import { scheduleChatConversationPanePreload } from './features/chat/hooks/useChatConversationPaneLazyLoad'
 import { ChatEmptyPlaceholder } from './features/chat/surfaces/ChatEmptyPlaceholder'
 import { ChatWorkspaceStageTopBarControlsId } from './features/chat/surfaces/chatTopBarControlsHost'
+import { DynamicGuideHost, TourHost } from './features/onboarding'
 import { useLayout } from './hooks/app/navigation/useLayout'
 import { useSearchParamValues } from './hooks/app/navigation/useSearchParamValues'
 import { useRendererPreferences } from './hooks/app/provider/AppConfigProvider'
@@ -451,6 +453,11 @@ function MainApp(): ReactElement {
           )}
         </div>
       </AppShell>
+      {/* 引导子树独立降级：引导层任何渲染异常只让引导消失，不许砸主界面。 */}
+      <RenderErrorBoundary scope="onboarding-tour" fallback={() => null}>
+        <TourHost />
+        <DynamicGuideHost />
+      </RenderErrorBoundary>
     </GlobalMessageProvider>
   )
 }

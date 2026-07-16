@@ -9,7 +9,7 @@ export interface ComposerTierSliderOption<T extends string> {
 
 export interface ComposerTierSliderProps<T extends string> {
   value: T
-  options: ComposerTierSliderOption<T>[]
+  options: Array<ComposerTierSliderOption<T>>
   onChange: (value: T) => void
   disabled?: boolean
   ariaLabel?: string

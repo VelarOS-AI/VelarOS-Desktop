@@ -12,6 +12,7 @@ import type { RunContext } from '../agent/context/RunContext'
 import type { ToolContextBuilder } from '../agent/context/ToolContext'
 import type { CustomAgentFileStore } from '../agent/custom-agents/CustomAgentFileStore'
 import type { CustomAgentMarketClient } from '../agent/custom-agents/CustomAgentMarketClient'
+import type { FlaggedTaskService } from '../agent/FlaggedTaskService'
 import type { ModelRuntime } from '../agent/ModelRuntime'
 import type { SkillFileStore } from '../agent/skills/SkillFileStore'
 import type { SkillMarketClient } from '../agent/skills/SkillMarketClient'
@@ -21,6 +22,7 @@ import type { ConfigService } from '../config/Service'
 import type { ExecutionService } from '../execution/domain/ExecutionService'
 import type { SoloExecutionService } from '../execution/Solo'
 import type { VelarHookCommandGateway } from '../hooks/VelarHookCommandGateway'
+import type { VelarHookGuideRelay } from '../hooks/VelarHookGuideRelay'
 import type { VelarHookHttpServer } from '../hooks/VelarHookHttpServer'
 import type { VelarHookRuntime } from '../hooks/VelarHookRuntime'
 import type { KnowledgeService } from '../knowledge/Service'
@@ -60,6 +62,8 @@ interface ServiceBundle {
   velarHookCommandGateway: VelarHookCommandGateway
   /** 本机 loopback 调试/联动入口。 */
   velarHookHttpServer: VelarHookHttpServer
+  /** 动态引导气泡的应答中继（guide_op wait_result 的挂起点）。 */
+  velarHookGuideRelay: VelarHookGuideRelay
   /** 系统能力门面：项目发现、路径打开、浏览器、Git 等。 */
   systemService: SystemService
   /** Workbench 文件树、编辑器、搜索、终端等能力。 */
@@ -72,6 +76,8 @@ interface ServiceBundle {
   modelService: ModelService
   /** 定时任务 CRUD、调度 tick 和立即运行。 */
   scheduledTaskService: ScheduledTaskService
+  /** 建议任务卡账本与采纳执行（flag_task 工具的服务端）。 */
+  flaggedTaskService: FlaggedTaskService
   /** 工具注册、目录和启用状态。 */
   toolService: ToolService
   /** 文件式技能仓库（storage/skills）。 */

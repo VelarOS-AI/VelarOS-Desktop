@@ -1,0 +1,119 @@
+# 新手引导（Onboarding Tour）
+
+> 静态气泡引导 + AI 动态引导的展示基元。代码在 `src/renderer/src/features/onboarding/`。
+> AI 动态引导的整体架构见 [ai-guide-control-plane.md](./ai-guide-control-plane.md)。
+
+## 结构
+
+```text
+features/onboarding/
+  model/
+    tourAnchors.ts        # 锚点注册表（data-tour-id 单源）；步骤只准引用 TourAnchorId
+    tourTypes.ts          # 声明式步骤类型（推进规则/位置强制/资格条件）
+    tourController.ts     # zustand vanilla 状态机（跑到哪一步 + 完成落盘）
+    tourProgressStore.ts  # localStorage velaros.onboarding.tour.v1（完成/跳过 + 内容版本）
+    bubbleGeometry.ts     # 聚光灯/选边/挖孔纯函数（静态 tour 与动态引导共用）
+    dynamicGuideStore.ts  # AI 动态气泡状态（主进程 guide_op 推送驱动）
+  tours/newUserTour.ts    # 新用户引导内容（唯一改动点：步骤/文案 key/资格条件/事件源）
+  components/
+    TourHost.tsx          # 挂 MainApp：自动开播门控/位置强制/event 订阅/重看请求消费
+    TourOverlay.tsx       # 静态步骤遮罩浮字（i18n key 文案）
+    DynamicGuideHost.tsx  # 订阅 Onboarding_GuideCommand，应答回投 Onboarding_GuideResult
+    DynamicGuideOverlay.tsx # AI 浮字（最终字符串文案 + 选项/自由输入/继续/结束）
+样式：styles/features/onboarding/TourOverlay.module.css（z-9500，两套 overlay 共用）
+```
+
+## 视觉语言「磨砂舞台」（无面板，2026-07-16 改版定稿）
+
+- **舞台**：**纯磨砂玻璃**——夜幕/极光整体退役（用户裁决：背景颜色去掉只模糊处理），
+  scrim = 极淡白纱 `rgb(255 255 255 / 30%)`（磨砂乳白感 + backdrop 失效兜底）+
+  `backdrop-filter: blur(1.25rem)`，应用本身失焦成底。
+- **目标**：`clip-path: path()` 挖圆角孔——孔内画面**不受 backdrop-filter 影响**（清晰
+  锐利），且 clip 同时裁掉命中区（交互步骤孔内点击直达应用）。孔沿主题色细环；交互步骤
+  外圈一道旋转流光弧（@property --tour-ring-angle + conic-gradient + mask exclude）。
+  入场「光圈收拢」：孔先外扩 42px 出现，30ms 后收拢到实位（clip-path transition 插值）。
+- **文字**：**墨色**（用户裁决反转，亮底磨砂上深色可读）无面板浮字，杂志化排版——超大
+  幽灵步骤数字（5rem/墨 8%）垫在标题后、渐变墨色大标题（background-clip:text，居中
+  英雄态 2.5rem）、左侧主题色竖规钉住文字柱、字距拉开的小徽标带发光品牌点；逐层
+  「失焦→聚焦」入场（blur 0.375rem→0 stagger）。羽化白晕（radial-gradient ::before，
+  非面板）保证模糊底上墨字清晰。
+- **动作**：墨胶囊 CTA（白字，hover 流光扫过 + primary 辉光）、幽灵文字按钮、横排玻璃
+  芯片选项（wrap）、下划线式输入行；进度点改细分段进度条。
+- **backdrop 采样三坑（2026-07-16 实测，改磨砂时全部踩过）**：
+  1. **vibrancy 半透明底对 backdrop-filter 隐形**：主窗 transparent+vibrancy，侧边栏
+     半透明底在 OS 层与原生毛玻璃合成，web 合成器的采样缓冲里没有这块像素——scrim
+     的模糊/反色对整个侧边栏完全跳过。修 = 舞台激活（`html[data-tour-stage]`，
+     stageBackdropLock 计数打标）时把 `--shell-sidebar-bg` 覆写为不透明等价色。
+  2. **backdrop-filter 图层不被上层 backdrop-filter 重新采样**：舞台激活时全局
+     `* { backdrop-filter: none !important }` 中和（scrim 自己同表更高特异性重申保活）。
+  3. **`rgb(var(--primary-rgb) / 45%)` 是无效色**：`--primary-rgb` 是逗号通道表
+     （`51, 51, 102`），代入后新旧语法混用，整条声明静默丢弃（聚光环曾因此隐形）。
+     本仓一律写 `rgba(var(--primary-rgb), 0.45)` 逗号形式。
+- **边缘光**（stageGlow，2026-07-16 定稿）：**黑色、无流光**（产品裁决）——
+  直角贴边墨色晕影（1px 描边 + 三层内发光 box-shadow 晕开）+ 透明度呼吸。
+  流光彗星做过又撤（border-image conic 可行但有渲染瑕疵，用户裁决取消）；
+  mask-composite 边框技术在此环境不可靠（渲染不出来），历史备考。
+- **不接管窗体**（2026-07-16 裁决）：舞台只在当前窗口内铺开，不 maximize 也不进
+  系统全屏（曾实现 `Tour_SetStageFullscreen` 全屏接管后整体撤除——IPC 通道/
+  WindowManager handler/标志位已删干净，别再加回）。
+- **桌面宠物「哈基米」**（`features/pet/PetWindowPage.tsx`，窗口 `WindowManager.openPetWindow`）：
+  独立透明置顶小窗（路由 `/pet` 走 RootRuntime 短路分支 + StaticI18nProvider +
+  RenderErrorBoundary 可见兜底）。形象 = **开源 oneko 雪碧图**（`features/pet/assets/
+  oneko.gif`，来源 adryd325/oneko.js，经用户批准引入；256×128 = 8×4 帧 32px），
+  **原版配色不染色**（用户裁决）。
+  帧引擎 200ms 一拍按状态机切帧：idle / 拖拽 alert / 瞌睡（先 tired 后 sleeping 双帧）/
+  闲时 26s 挠痒 / VelarOS 干活时 scratchSelf。**操控 VelarOS 走 hooks 控制面**：探索芯片
+  → navigate_page + guide_op show 主窗聚光讲解；自由输入 → send_task 建会话开跑 →
+  wait_for_idle 盯到干完回报「搞定」+挠痒庆祝。**跨启动常驻**：userData/pet-window.json
+  （PetWindowStateStore：enabled/位置/locale），Bootstrap 启动自动恢复；拖拽结束与关窗
+  存位置；「收回」走 Pet_Dismiss（置 enabled=false）。入口：设置→系统→「召唤哈基米」
+  （official 门控）+ hook op `pet_op open|close`。坑：透明窗 html/body/#root 三层透明；
+  语泡不能 backdrop-filter；透明无边框窗 ready-to-show 不可靠须 loadURL 后 showInactive()。
+- 暗层色板与主题无关，全部组件局部变量（--tour-*）；accent 用
+  `color-mix(primary 34%, white)`（primary 深藏青直接用在暗底上不可见）。
+- 坑：非交互步骤的孔需要透明盖片（holeCover）挡点击；scrim 的 clip-path path() 结构
+  固定（同段数）才能被 transition 插值；`optionalWhen` 立即求值不能包挖孔样式。
+
+## 静态引导（新用户 v2，2026-07-16）
+
+- **推进规则**：`next`（按钮）/ `anchor-click`（点高亮元素才走）/ `event`（具名事件源，
+  如 `chat-demo-sent` 以基线校准轮询 hooks 事件流，用户亲手点发送才推进）。
+- **步骤序列（9 步）**：欢迎 → **引导屏内嵌插件推荐**（`content:'plugin-offer'`，
+  AirJelly + Whisper 语音**不跳页直接列卡安装**；AirJelly 装完 `TourPluginOffer`
+  自动写 chat 配置为 airjelly/lite——provider 脚本注册有延迟、normalizer 会静默回退，
+  故写后验证 + 8×1.2s 重试，成功亮 ✓ 并自动进下一步）→ 聊天页讲解 → **真机演示**
+  （`demoDraftKey` 把固定提示词预填进输入框，等 `chat-demo-sent` 事件；可跳过）→
+  三空间 → 侧边栏页面 → **模型配置详解**（服务商/默认模型/辅助模型都是干嘛的）→
+  **权限确认模式**（锚 `data-settings-advanced-runtime`）→ 收尾（指路桌宠 Vela）。
+  资格：插件推荐步 `when` = 目录里有任一推荐插件（AirJelly 只对 official 下发，
+  Whisper 公开）。内容版本 bump 到 2，v1 完成记录自动失效重新展示。
+- **门控**：自动开播与设置页「重新观看」入口都要求 `featureAccess.experimentalFeatures`
+  （official/administrator）——普通用户暂不开放（产品决策：内部先测）。
+- **不可卡死设计**：锚点等待超时按步骤声明 skip/降级居中；event 源缺失跳步；
+  位置强制在锚点等待期间周期性补触发。
+
+## 锚点约定
+
+界面元素挂 `data-tour-id="<id>"`，id 必须在 `tourAnchors.ts` 注册表登记；优先复用已有稳定
+属性（`data-chat-input-root`、`data-chat-space-dock`、`data-business-model-provider-config-card`）。
+锚点漂移只改注册表一处。已 stamp：侧边栏 nav 项（`sidebar-nav-<pageId>`）、设置 tab
+（`settings-tab-<tab>`）、插件卡（`plugin-card-<pluginId>`）。
+
+## AI 动态引导（guide_op）
+
+主进程 hook 控制面 `guide_op show/wait_result/hide`（见 [ai-guide-control-plane.md](./ai-guide-control-plane.md)
+与 [headless-driving.md](./headless-driving.md)）→ `Onboarding_GuideCommand` 推到主窗口 →
+`DynamicGuideHost` 落 store → 用户点选/输入/继续/关闭 → `Onboarding_GuideResult` 回投 →
+`VelarHookGuideRelay` 唤醒挂起的 `wait_result` 调用方。文案是最终字符串（AI 生成），
+不走 i18n；未知锚点降级居中卡片；应答即收起（编排器决定下一个气泡）。
+
+## 已知边界
+
+- 动态气泡是全屏拦截（无挖孔交互）：编排器要让用户亲手操作时应先 `bubble hide` 再
+  `navigate`/等待，观察结果后再出下一个气泡。
+- `config patch` 改配置后已开窗口的 renderer 不会自动感知 chat 配置变化（无推送通道）；
+  引导链路里靠轮询（`chat-demo-sent` 事件源、`TourPluginOffer` 自动配置验证均此模式）。
+- hooks 会话窗口解析（`getVelarHookTargetWindow`）必须排除工具窗（`/pet`、`/light`、
+  `/file-history`）：宠物窗常驻置顶且可能先于主窗创建，曾把 screenshot/send/focus
+  劫持到宠物窗（2026-07-16 修，`isAuxiliaryUtilityWindow`）。
+- 真机验证依赖登录态；headless 驱动见 skill `.claude/skills/velaros-control/SKILL.md`。

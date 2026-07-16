@@ -319,9 +319,7 @@ function hasExecutionPlanMaintenanceAccess(
 ): boolean {
   if (!isPlainObject(toolContext)) return false
   const codingSession = toolContext.codingSession
-  if (!isPlainObject(codingSession) || !isFunction(codingSession.hasPromptFeatureAccess)) {
-    return false
-  }
+  if (!isPlainObject(codingSession) || !isFunction(codingSession.hasPromptFeatureAccess)) return false
 
   try {
     return Boolean(codingSession.hasPromptFeatureAccess('plan'))

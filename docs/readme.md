@@ -38,7 +38,10 @@
 | [chat-session-persistence.md](./chat-session-persistence.md) | 会话写入、恢复和生命周期 |
 | [storage-schema.md](./storage-schema.md) | 正式存储基线与版本化迁移规则 |
 | [workbench-editor.md](./workbench-editor.md) | Workbench 编辑器结构与行为 |
-| [hooks.md](./hooks.md) | Velar Hooks 控制面 |
+| [hooks.md](./hooks.md) | renderer React hooks 选择手册（ahooks/项目专有） |
+| [ai-guide-control-plane.md](./ai-guide-control-plane.md) | AI 引导与应用控制面架构（hooks 升格正式能力） |
+| [onboarding-tour.md](./onboarding-tour.md) | 新手引导系统（静态 tour + AI 动态气泡基元） |
+| [pet-butler.md](./pet-butler.md) | 桌宠管家：headless agent + 临时对话窗口 + 记忆沉淀 |
 | [workspace-collaboration-coordinator.md](./workspace-collaboration-coordinator.md) | 工作区协作和租约 |
 | [dev-environment-context-plan.md](./dev-environment-context-plan.md) | 系统观测、项目发现与证据化推断的实施规划 |
 
@@ -54,6 +57,7 @@
 | [renderer-rules.md](./renderer-rules.md) | renderer 组件、hooks 与样式规则 |
 | [frontend-development.md](./frontend-development.md) | 前端开发速查 |
 | [frontend/css-standard.md](./frontend/css-standard.md) | CSS 与布局标准 |
+| [frontend/chat-stream-serial-rendering.md](./frontend/chat-stream-serial-rendering.md) | 聊天流式渲染串行铁律（单一起搏权威） |
 | [ui-velar-surfaces.md](./ui-velar-surfaces.md) | Velar 浅色业务表面约定 |
 | [harness/readme.md](./harness/readme.md) | AI 修改、验证与交接总协议 |
 | [harness/documentation-sync.md](./harness/documentation-sync.md) | 代码变化应同步哪份文档 |
@@ -68,6 +72,7 @@
 | [webstorm-tailwind-process-storm.md](./webstorm-tailwind-process-storm.md) | WebStorm 进程风暴专项 |
 | [dev-startup-performance.md](./dev-startup-performance.md) | 开发启动性能与测量 |
 | [packaging.md](./packaging.md) | 打包、签名、资源和分发 |
+| [account-device-seats.md](./account-device-seats.md) | 账号设备座位模型：登录抢占、官网设备管理、离线租约参数（跨 Cloud/Desktop/Website） |
 | [release-candidates.md](./release-candidates.md) | 当前私有 Release 候选链路 |
 | [headless-driving.md](./headless-driving.md) | Velar Hooks 无头驱动与常见失败 |
 

@@ -183,21 +183,6 @@ const SkillGateAlwaysKeptToolNames = new Set<string>([
   'recall_context',
   'distill_context',
 ])
-const GoalLifecycleToolNameSet = new Set<string>(GoalModeRequiredToolNames)
-
-/**
- * goal 生命周期工具（get/create/update_goal）只在 goal 模式下可用：
- * 开启时它们被保护（见 resolvePromptFeatureProtectedToolNames），关闭时则不应进入 allowed 集。
- * 对称地把它们从 configured/role-allowed 输入里剔除，避免非 goal 轮把它们暴露为常驻工具。
- */
-function excludeGoalLifecycleToolsWhenDisabled<T extends readonly string[] | undefined>(
-  tools: T,
-  goalMode?: boolean
-): T {
-  if (!tools || isTrue(goalMode)) return tools
-  return tools.filter((tool) => !GoalLifecycleToolNameSet.has(tool)) as unknown as T
-}
-
 function excludeProposalLifecycleToolsWhenDisabled<T extends readonly string[] | undefined>(
   tools: T,
   promptFeatures?: readonly ChatPromptFeatureId[]
@@ -438,13 +423,12 @@ async function prepareSoloRunPlanForTurn<TContext extends SoloRunPlanToolContext
     budgetOverrideToolNames: input.toolContext.codingSession.getBudgetOverrideToolNames(),
   })
   const hasWorkspaceRoot = input.toolContext.hasWorkspaceRoot()
-  // 非 goal 轮剔除 goal 生命周期工具，后续所有 allowed/configured 派生都用这两个有效集。
   const effectiveConfiguredTools = excludeProposalLifecycleToolsWhenDisabled(
-    excludeGoalLifecycleToolsWhenDisabled(input.configuredTools, input.goalMode),
+    input.configuredTools,
     input.promptFeatures
   )
   const effectiveRoleAllowedTools = excludeProposalLifecycleToolsWhenDisabled(
-    excludeGoalLifecycleToolsWhenDisabled(input.roleAllowedTools, input.goalMode),
+    input.roleAllowedTools,
     input.promptFeatures
   )
   const planningSnapshotSignature = buildTurnPlanningSnapshotSignature({

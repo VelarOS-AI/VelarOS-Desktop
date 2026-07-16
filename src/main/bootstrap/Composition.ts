@@ -15,7 +15,7 @@ import { AppError } from '@velaros/core/error'
 import type { UserActionCardResult } from '@velaros/core/types'
 import { TimerScope } from '@velaros/core/utils/TimerScope'
 import { onTurnContextAppend } from '@velaros/core/utils/TurnContextLedger'
-import { IpcChannel } from '@velaros/ipc'
+import { buildMainSettingsWindowRoute, IpcChannel } from '@velaros/ipc'
 import { providerScriptRegistry, velarCloudModelRuntime } from '@velaros/model-runtime'
 
 import { CloudAccountService } from '../account/CloudAccountService'
@@ -24,6 +24,7 @@ import { cloudSessionAccess } from '../account/CloudSessionAccess'
 import { installContextAttentionReplayPersistence } from '../agent/context/ContextAttentionReplayWiring'
 import { customAgentFileStore } from '../agent/custom-agents/CustomAgentFileStore'
 import { CustomAgentMarketClient } from '../agent/custom-agents/CustomAgentMarketClient'
+import { FlaggedTaskService } from '../agent/FlaggedTaskService'
 import { migrateLegacyConfigSkills } from '../agent/skills/LegacySkillMigration'
 import { skillFileStore } from '../agent/skills/SkillFileStore'
 import { SkillMarketClient } from '../agent/skills/SkillMarketClient'
@@ -43,6 +44,7 @@ import { env, readVelarOSDeploymentConfiguration } from '../EnvSchema'
 import { createExecutionRuntime } from '../execution/Runtime'
 import { velarHookBridgeReady } from '../hooks/VelarHookBridgeReady'
 import { VelarHookCommandGateway } from '../hooks/VelarHookCommandGateway'
+import { VelarHookGuideRelay } from '../hooks/VelarHookGuideRelay'
 import { VelarHookHttpServer } from '../hooks/VelarHookHttpServer'
 import { VelarHookRuntime } from '../hooks/VelarHookRuntime'
 import { typedIpc } from '../ipc/TypedIpc'
@@ -53,6 +55,7 @@ import { createMemoryRuntime } from '../memory/Runtime'
 import { MemoryService } from '../memory/Service'
 import { MemoryTurnRecallCoordinator } from '../memory/TurnRecallCoordinator'
 import { ModelService } from '../model/Service'
+import { PetButlerService } from '../pet/PetButlerService'
 import { AirJellyInjectorRuntime } from '../resources/AirJellyInjectorRuntime'
 import { AppResourcePluginInstaller } from '../resources/AppResourcePluginInstaller'
 import { AppResourcePluginService } from '../resources/AppResourcePluginService'
@@ -77,6 +80,8 @@ import { SystemNotificationService } from '../system/notifications/SystemNotific
 import { createSystemRuntime, type SystemRuntimeDesktopActions } from '../system/Runtime'
 import { SystemService } from '../system/service/SystemService'
 import { BuiltinProvider } from '../tools/BuiltinProvider'
+import { bindFlaggedTaskService } from '../tools/collections/builtin/FlagTask.tool'
+import { bindPetButlerControl } from '../tools/collections/builtin/PetButler.tool'
 import { ToolService } from '../tools/Service'
 import { ToolBootstrap } from '../tools/ToolBootstrap'
 import { ToolRegistry } from '../tools/ToolRegistry'
@@ -310,6 +315,20 @@ class MainComposition {
     // 让 scheduling 分类的工具能读到列表/更新/删除/立即运行。
     executionRuntime.contextHelper.attachSchedulingService(scheduledTaskService)
 
+    // 建议任务卡：flag_task 工具的账本与采纳执行器。工具经模块级绑定拿到
+    // 服务（工具定义在 registry 构建期即存在，服务此刻才可组装）。
+    const flaggedTaskService = new FlaggedTaskService(
+      executionRuntime.soloExecutionService,
+      configService,
+      {
+        getActiveRootPath: (sessionId) =>
+          workspaceRuntime.workspaceRootService.getActiveRootPath(sessionId),
+        runWithRootOverride: (sessionId, rootPath, action) =>
+          workspaceRuntime.workspaceRootService.runWithRootOverride(sessionId, rootPath, action),
+      }
+    )
+    bindFlaggedTaskService(flaggedTaskService)
+
     // 环境回合上下文：唯一聚合权威。各领域 owner 自产 adapter；可见 source 走
     // renderer pre-send chips / SoloLoop mid-run 双投递，模型专用 source 只走 mid-run。
     const turnContextFanIn = new ChatTurnContextFanIn()
@@ -397,11 +416,19 @@ class MainComposition {
         memorySuggestionSource: memoryRuntime.memoryDomainService,
       }
     )
+    const velarHookGuideRelay = new VelarHookGuideRelay()
     const velarHookCommandGateway = createVelarHookCommandGateway(
       velarHookRuntime,
       chatService,
       scheduledTaskService,
-      { appResourcePluginService, appResourcePluginInstaller, configService },
+      {
+        appResourcePluginService,
+        appResourcePluginInstaller,
+        configService,
+        guideRelay: velarHookGuideRelay,
+        // 控制面新 op 家族（导航/配置/引导气泡）内测门控：official/administrator。
+        controlPlaneAccess: () => officialPluginAccess,
+      },
       this.desktopActions
     )
     const velarHookHttpServer = new VelarHookHttpServer({
@@ -414,6 +441,20 @@ class MainComposition {
       endpointStore: new VelarHookEndpointStore(resolveVelarHookEndpointFilePath()),
     })
 
+    // 桌宠管家：pet_* 工具经模块级绑定直调命令网关（先例 flag_task）；
+    // 聊天走 Pet_Chat IPC，headless 执行，回复推回宠物窗，不产生正式会话。
+    bindPetButlerControl((command) => velarHookCommandGateway.execute(command))
+    const petButlerService = new PetButlerService(
+      executionRuntime.soloExecutionService,
+      configService,
+      memoryRuntime.memoryDomainService,
+      {
+        sendReply: (event) => this.desktopActions.sendPetChatReply?.(event),
+        isMemoryEnabled: () => configService.systemConfig.memory.enabled,
+      }
+    )
+    petButlerService.registerIpcHandlers()
+
     // Service 层只拿自己需要的领域对象；IPC 适配器会在 MainServices 中注册。
     return {
       cloudAccountService,
@@ -424,6 +465,7 @@ class MainComposition {
       velarHookRuntime,
       velarHookCommandGateway,
       velarHookHttpServer,
+      velarHookGuideRelay,
       systemService: new SystemService(
         systemRuntime.systemDomainService,
         workspaceRuntime.workspaceRootService,
@@ -447,6 +489,7 @@ class MainComposition {
       }),
       modelService: new ModelService({ websiteOrigin: deploymentConfiguration.websiteOrigin }),
       scheduledTaskService,
+      flaggedTaskService,
       toolService: new ToolService(toolBootstrap, toolRegistry, configService),
       skillFileStore,
       customAgentFileStore,
@@ -473,6 +516,10 @@ interface VelarHookPluginOpDependencies {
   appResourcePluginService: AppResourcePluginService
   appResourcePluginInstaller: AppResourcePluginInstaller
   configService: ConfigService
+  /** 动态引导气泡应答中继（guide_op）。 */
+  guideRelay: VelarHookGuideRelay
+  /** 控制面 op（navigate_page/config_op/guide_op）的内测门控判定。 */
+  controlPlaneAccess: () => boolean
 }
 
 function createVelarHookCommandGateway(
@@ -482,8 +529,25 @@ function createVelarHookCommandGateway(
   pluginOpDependencies: VelarHookPluginOpDependencies,
   desktopActions: SystemRuntimeDesktopActions = {}
 ): VelarHookCommandGateway {
-  const { appResourcePluginService, appResourcePluginInstaller, configService } =
+  const { appResourcePluginService, appResourcePluginInstaller, configService, guideRelay, controlPlaneAccess } =
     pluginOpDependencies
+  /** 控制面 op 内测门（official/administrator）；未达标直接判失败，不泄漏能力面。 */
+  const assertControlPlaneAccess = (): void => {
+    if (!controlPlaneAccess()) {
+      throw new AppError('VALIDATION', 'FEATURE_GATED: control-plane ops require an official/administrator account.')
+    }
+  }
+  /** 主窗口页面 id → hash 路径（settings 走 buildMainSettingsWindowRoute 深链）。 */
+  const navigatePagePathById: Record<string, string> = {
+    chat: '/chat',
+    workbench: '/workbench',
+    tasks: '/tasks',
+    archive: '/archive',
+    profile: '/account/profile',
+    usage: '/account/usage',
+    'token-usage': '/account/token-usage',
+    settings: '/settings',
+  }
   /**
    * hook 目标窗口解析+聚焦（所有可见性操作的共同前置）。
    * 界面反馈硬要求：不论 send/focus/screenshot，都要把用户视线带到实际操作的会话上。
@@ -901,6 +965,105 @@ function createVelarHookCommandGateway(
       }
       return { pluginId, enabled: command.enabled === true, catalog }
     },
+    navigatePage: async (command, authorization) => {
+      // AI 操控基础动作：把主窗口导航到指定页面（settings 支持 tab/focus 深链）。
+      assertControlPlaneAccess()
+      const focusMainWindowAtPagePath = desktopActions.focusMainWindowAtPagePath
+      if (!focusMainWindowAtPagePath) {
+        throw new AppError('VALIDATION', 'Main window navigation is unavailable.')
+      }
+
+      const route =
+        command.page === 'settings'
+          ? buildMainSettingsWindowRoute({
+              tab: toOptional(normalizeHookText(command.settingsTab)),
+              focus: toOptional(normalizeHookText(command.settingsFocus)),
+              request: Date.now(),
+            })
+          : navigatePagePathById[command.page]
+      await focusMainWindowAtPagePath(route)
+      authorization.assertCurrent()
+      return { navigated: true, page: command.page, route }
+    },
+    configOp: async (command, authorization) => {
+      // AI 操控基础动作：读/改配置。patch 是顶层浅合并 read-merge-write，
+      // 写入走 ConfigService 既有 normalizer（含 provider-script 可用性收敛）兜底。
+      assertControlPlaneAccess()
+      if (command.key === 'chat') {
+        if (command.op === 'patch') {
+          configService.chatConfig = { ...configService.chatConfig, ...command.patch }
+          authorization.assertCurrent()
+        }
+        return { key: 'chat', patched: command.op === 'patch', config: configService.chatConfig }
+      }
+
+      if (command.op === 'patch') {
+        configService.systemConfig = { ...configService.systemConfig, ...command.patch }
+        authorization.assertCurrent()
+      }
+      return { key: 'system', patched: command.op === 'patch', config: configService.systemConfig }
+    },
+    guideOp: async (command, authorization) => {
+      // 动态引导气泡：show 推送到主窗口（窗口先行聚焦），wait_result 挂起等用户应答，hide 清场。
+      assertControlPlaneAccess()
+      if (command.op === 'wait_result') {
+        const result = await guideRelay.waitForResult(
+          toOptional(normalizeHookText(command.bubbleId)) ?? null,
+          command.timeoutMs
+        )
+        authorization.assertCurrent()
+        return { waited: true, resolved: !!result, result: result ?? null }
+      }
+
+      const window = getVelarHookTargetWindow()
+      if (!window) {
+        throw new AppError('VALIDATION', 'No Velar main window is available for guide commands.')
+      }
+
+      if (command.op === 'hide') {
+        guideRelay.clear()
+        typedIpc.renderer.send(window.webContents, IpcChannel.Onboarding_GuideCommand, {
+          kind: 'hide',
+        })
+        return { dispatched: true }
+      }
+
+      const ready = await velarHookBridgeReady.waitFor(
+        window.webContents,
+        HookWorkbenchBridgeReadyTimeoutMs
+      )
+      authorization.assertCurrent()
+      if (!ready) {
+        throw new AppError('TIMEOUT', 'Window renderer did not become hook-ready in time.')
+      }
+
+      const bubbleId = `guide-${randomUUID()}`
+      guideRelay.register(bubbleId)
+      if (window.isMinimized()) window.restore()
+      if (!window.isVisible()) window.show()
+      window.focus()
+      typedIpc.renderer.send(window.webContents, IpcChannel.Onboarding_GuideCommand, {
+        kind: 'show',
+        bubbleId,
+        bubble: command.bubble!,
+      })
+      return { dispatched: true, bubbleId }
+    },
+    petOp: async (command, authorization) => {
+      // 桌面宠物召唤/收回：与设置页按钮同一入口（WindowManager 单例窗口）。
+      assertControlPlaneAccess()
+      if (command.op === 'close') {
+        desktopActions.closePetWindow?.()
+        return { closed: true }
+      }
+      const openPetWindow = desktopActions.openPetWindow
+      if (!openPetWindow) {
+        throw new AppError('VALIDATION', 'Pet window is unavailable in this runtime.')
+      }
+      await openPetWindow({ locale: toOptional(normalizeHookText(command.locale)) })
+      authorization.assertCurrent()
+      return { opened: true }
+    },
     resolveSessionId: async (rawSessionId) => chatService.resolveHookMemberSessionId(rawSessionId),
   })
 }
@@ -922,16 +1085,30 @@ function isBrowserPreviewWindow(window: BrowserWindow): boolean {
   return new URL(routeText, 'http://velaros.local').pathname === '/browser-preview'
 }
 
+/** 桌面宠物/轻窗/本地历史等工具窗：不挂 MainApp，没有聊天 hook 桥，不能当会话窗口。 */
+const AuxiliaryUtilityWindowRoutes = new Set(['/pet', '/light', '/file-history'])
+
+function isAuxiliaryUtilityWindow(window: BrowserWindow): boolean {
+  const rendererUrlText = window.webContents.getURL()
+  if (!URL.canParse(rendererUrlText)) return false
+  const routeText = new URL(rendererUrlText).hash.slice(1)
+  if (!URL.canParse(routeText, 'http://velaros.local')) return false
+  return AuxiliaryUtilityWindowRoutes.has(new URL(routeText, 'http://velaros.local').pathname)
+}
+
 function getVelarHookTargetWindow(projectRoot?: string): Nullable<BrowserWindow> {
   const windows = BrowserWindow.getAllWindows().filter((window) => !window.isDestroyed())
   const normalizedProjectRoot = projectRoot?.trim()
   // 无 projectRoot（chat 会话）：优先主窗口（承载 chat + 全部 folder），
-  // 别落到恰好排在前面的 standalone 工作台或画中画窗口：前者的 ChatProvider 被项目
-  // scope 隔离，后者只挂了预览页，二者都没有主聊天 hook bridge。
+  // 别落到恰好排在前面的 standalone 工作台/画中画/宠物等工具窗：它们要么 ChatProvider
+  // 被项目 scope 隔离，要么根本不挂 MainApp，都没有主聊天 hook bridge。
   if (!normalizedProjectRoot)
     return toNullable(
       windows.find(
-        (window) => !isStandaloneWorkbenchWindow(window) && !isBrowserPreviewWindow(window)
+        (window) =>
+          !isStandaloneWorkbenchWindow(window) &&
+          !isBrowserPreviewWindow(window) &&
+          !isAuxiliaryUtilityWindow(window)
       ) ?? windows[0]
     )
 

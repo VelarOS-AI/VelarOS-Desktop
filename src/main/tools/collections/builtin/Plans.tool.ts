@@ -31,9 +31,13 @@ const updatePlan = defineVelaTool<UpdatePlanInput>({
   role: 'control',
   category: 'general',
   summary: '更新当前 execution 的可见执行计划。',
-  suitable: ['任务需要多个具体步骤，或需要同步现有计划进度。'],
-  forbidden: ['不要为简单单步任务创建计划。'],
+  suitable: [
+    '任务复杂、需要多个具体步骤时，应由模型自主创建计划。',
+    '需要同步现有计划进度。',
+  ],
+  forbidden: ['不要为简单单步任务创建计划；用户明确要求不用计划时不得自主启用。'],
   usage: [
+    '首次为复杂任务传入 plan 会自主启用计划模式；先只建立计划，再按计划模式要求向用户确认后实施。',
     '维护计划最省心的方式:直接传完整 plan 列表(每步带 status:pending/in_progress/completed),这一项就能建立并同步整个计划,想改哪步就改它的 status。',
     '完成某步的简写:传 complete_step(1-based 序号或精确标题;步骤没有 id,别自造 "step-1"),host 标记 completed 并自动推进下一个 pending。',
     'plan 和 complete_step 可以一起传(先按 plan 重建、再完成引用步骤);两个都不传则视为读取当前计划、不报错。',
@@ -43,7 +47,9 @@ const updatePlan = defineVelaTool<UpdatePlanInput>({
     { complete_step: 1 },
     { complete_step: ['实现', '验证'] },
   ],
-  notes: ['返回里的 steps 字段给出每步 ref(序号)+标题+状态,下次引用照它传。同一轮还要执行工具时尽量同批发出。'],
+  notes: [
+    '返回里的 steps 字段给出每步 ref(序号)+标题+状态,下次引用照它传。首次自主建计划不要与实施工具同批；进入实施后，进度更新可与对应执行工具同批发出。',
+  ],
   schema: z
     .object({
       explanation: z.string().min(1).max(500).optional().describe(
@@ -121,7 +127,6 @@ const updatePlan = defineVelaTool<UpdatePlanInput>({
         ),
     }),
   permissions: [],
-  isAvailable: (ctx) => ctx.codingSession.hasPromptFeatureAccess('plan'),
   isConcurrencySafe: () => true,
   execute: async (input, ctx) => {
     ctx.abortSignal.throwIfAborted()
@@ -160,6 +165,13 @@ const updatePlan = defineVelaTool<UpdatePlanInput>({
         plan: previousPlan,
         steps: describePlanStepRefsForModel(previousPlan),
       }
+
+    ctx.codingSession.enablePromptFeatures(
+      ['plan'],
+      previousPlan.length === 0
+        ? 'model autonomously created a complex-task plan'
+        : 'model maintained an execution plan'
+    )
 
     const updateWithPlan = {
       explanation: input.explanation,

@@ -332,27 +332,7 @@
   white-space: nowrap;
 }
 
-/* 对齐确认卡（ChatConfirmationCard）的配色：正向动作绿、拒绝红。 */
-.actionApprove:global(.velar-button) {
-  color: var(--status-green);
-}
-
-.actionApprove:global(.velar-button:hover),
-.actionApprove:global(.velar-button:focus-visible) {
-  color: color-mix(in srgb, var(--status-green) 82%, var(--foreground));
-  background: transparent;
-}
-
-.actionReject:global(.velar-button) {
-  color: var(--status-red);
-}
-
-.actionReject:global(.velar-button:hover),
-.actionReject:global(.velar-button:focus-visible) {
-  color: color-mix(in srgb, var(--status-red) 82%, var(--foreground));
-  background: transparent;
-}
-
+/* approve/reject 文字钮配色已迁至 CardKit 的 CardTextButton（velar-card-text-button-*）。 */
 .actionTextButton:global(.velar-button):hover:not(:disabled),
 .actionTextButton:global(.velar-button):focus-visible {
   background: transparent;

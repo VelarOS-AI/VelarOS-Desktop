@@ -1,0 +1,248 @@
+@reference "../../../index.css";
+
+/*
+ * 桌面宠物「哈基米」——oneko 经典像素猫（开源雪碧图 + 运行时主题色画布染色）。
+ * 帧动画由 TSX 帧引擎驱动（background-position 按 32px 帧格切换）；
+ * 本文件只管舞台布局、语泡、状态提示与投影。
+ */
+
+/* 透明窗硬要求：根链路全透明，透出桌面。 */
+:global(html.petWindowRoot),
+:global(body.petWindowRoot),
+:global(body.petWindowRoot #root) {
+  background: transparent !important;
+  overflow: hidden;
+}
+
+.stage {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  padding-bottom: 0;
+  user-select: none;
+}
+
+/* —— 猫本体：oneko 雪碧图（几何由帧引擎内联掌管） —— */
+
+.creature {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  width: 6.5rem;
+  height: 6.5rem;
+  cursor: grab;
+  touch-action: none;
+}
+
+.creature[data-grabbed='true'] {
+  cursor: grabbing;
+}
+
+.sprite {
+  image-rendering: pixelated;
+}
+
+/* idle 呼吸：容器级轻微起伏，让静帧也有生命感。 */
+.creature {
+  animation: pet-breath 3.2s ease-in-out infinite;
+}
+
+@keyframes pet-breath {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-0.14rem);
+  }
+}
+
+/* —— 语泡：像素 UI 风（与 oneko 原版同语言：白底 + 黑描边 + 硬阴影） —— */
+
+.speech {
+  --pet-ink: rgb(24 24 24);
+  --pet-paper: rgb(252 252 250);
+  position: relative;
+  width: calc(100% - 1.5rem);
+  margin-bottom: 1rem;
+  padding: 0.8rem 0.9rem 0.9rem;
+  border: 0.125rem solid var(--pet-ink);
+  border-radius: 0.25rem;
+  background: var(--pet-paper);
+  color: var(--pet-ink);
+  box-shadow: 0.3rem 0.3rem 0 rgb(0 0 0 / 30%);
+  animation: pet-speech-in 200ms steps(3, jump-none) both;
+}
+
+@keyframes pet-speech-in {
+  from {
+    opacity: 0;
+    transform: translateY(0.5rem);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* 像素尾巴：白方块旋转 45°，右下两边压黑描边。 */
+.speechTail {
+  position: absolute;
+  bottom: -0.45rem;
+  left: 50%;
+  width: 0.8rem;
+  height: 0.8rem;
+  background: var(--pet-paper);
+  border-right: 0.125rem solid var(--pet-ink);
+  border-bottom: 0.125rem solid var(--pet-ink);
+  transform: translateX(-50%) rotate(45deg);
+}
+
+.speechTitle {
+  font-size: var(--ui-font-body-sm);
+  font-weight: 700;
+  margin-bottom: 0.6rem;
+}
+
+/* 管家回复正文：短句为主，长回复限高内滚，不许把小窗撑爆。 */
+.speechReply {
+  max-height: 9.5rem;
+  overflow-y: auto;
+  font-size: var(--ui-font-body-sm);
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* 思考中「…」：三个像素点轮流亮（steps 保像素味）。 */
+.thinkingDots {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  padding: 0.2rem 0;
+}
+
+.thinkingDots span {
+  width: 0.5rem;
+  height: 0.5rem;
+  background: var(--pet-ink);
+  animation: pet-think-blink 1.2s steps(2, jump-none) infinite;
+}
+
+.thinkingDots span:nth-child(2) {
+  animation-delay: 0.2s;
+}
+
+.thinkingDots span:nth-child(3) {
+  animation-delay: 0.4s;
+}
+
+@keyframes pet-think-blink {
+  0%,
+  100% {
+    opacity: 0.25;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+.speechChips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 0.7rem;
+}
+
+/* 像素按钮：硬阴影，按下时位移+阴影收起（经典按压手感）。 */
+.chip {
+  @apply cursor-pointer;
+  padding: 0.3rem 0.7rem;
+  border: 0.125rem solid var(--pet-ink);
+  border-radius: 0.25rem;
+  background: var(--pet-paper);
+  color: var(--pet-ink);
+  font-size: var(--ui-font-caption);
+  font-weight: 600;
+  box-shadow: 0.2rem 0.2rem 0 var(--pet-ink);
+  transition: none;
+}
+
+.chip:hover {
+  background: rgb(240 240 236);
+}
+
+.chip:active {
+  transform: translate(0.2rem, 0.2rem);
+  box-shadow: 0 0 0 var(--pet-ink);
+}
+
+.speechInputRow {
+  display: flex;
+  align-items: stretch;
+  gap: 0.45rem;
+}
+
+.speechInput {
+  @apply min-w-0 flex-1 outline-none;
+  padding: 0.3rem 0.5rem;
+  border: 0.125rem solid var(--pet-ink);
+  border-radius: 0.25rem;
+  background: rgb(255 255 255);
+  color: var(--pet-ink);
+  font-size: var(--ui-font-caption);
+}
+
+.speechInput::placeholder {
+  color: rgb(24 24 24 / 40%);
+}
+
+.speechSend {
+  @apply cursor-pointer;
+  padding: 0.3rem 0.75rem;
+  border: 0.125rem solid var(--pet-ink);
+  border-radius: 0.25rem;
+  background: var(--pet-ink);
+  color: rgb(252 252 250);
+  font-size: var(--ui-font-caption);
+  font-weight: 700;
+  box-shadow: 0.2rem 0.2rem 0 rgb(0 0 0 / 30%);
+}
+
+.speechSend:active {
+  transform: translate(0.2rem, 0.2rem);
+  box-shadow: none;
+}
+
+/* —— 悬浮控件与状态：同一套像素纸片 —— */
+
+.status {
+  position: absolute;
+  bottom: 9rem;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 0.3rem 0.7rem;
+  border: 0.125rem solid rgb(24 24 24);
+  border-radius: 0.25rem;
+  background: rgb(252 252 250);
+  color: rgb(24 24 24);
+  font-size: var(--ui-font-caption);
+  font-weight: 600;
+  box-shadow: 0.2rem 0.2rem 0 rgb(0 0 0 / 30%);
+  white-space: nowrap;
+  animation: pet-speech-in 180ms steps(2, jump-none) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .creature,
+  .speech,
+  .status,
+  .thinkingDots span {
+    animation: none;
+  }
+}

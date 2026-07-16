@@ -81,6 +81,7 @@ import type {
   ChatWorkspaceCrewSessionReconcileRequest,
   CliConnectorCatalog,
   CloudAccountBenefitsSnapshot,
+  CloudAccountGoogleSignInRequest,
   CloudAccountPageTarget,
   CloudAccountRedeemRequest,
   CloudAccountSignInRequest,
@@ -105,6 +106,9 @@ import type {
   ExecutionRelaySubAgentGuidanceRequest,
   ExecutionRelaySubAgentGuidanceResult,
   ExecutionResolveConfirmationRequest,
+  FlaggedTaskChangedEvent,
+  FlaggedTaskDetail,
+  FlaggedTaskRecord,
   GeneratedScheduleRule,
   GenerateScheduleRuleInput,
   KnowledgeDiagnostics,
@@ -117,6 +121,7 @@ import type {
   MemoryTreeDreamRunSummary,
   MicrophonePermissionStatus,
   ModelPricingCatalog,
+  OnboardingGuideCommandEvent,
   ProviderModelCatalog,
   ScheduledTask,
   ScheduledTaskCreateInput,
@@ -213,6 +218,7 @@ import type {
   VelarHookCommand,
   VelarHookCommandResult,
   VelarHookEventQuery,
+  VelarHookGuideBubbleResult,
   VelarHookSnapshot,
   WorkbenchCreateEntryRequest,
   WorkbenchDeleteEntryRequest,
@@ -329,6 +335,39 @@ export interface AppOpenSettingsWindowRequest {
   request?: number
 }
 
+/** 打开桌面宠物窗口；locale 由调用方（设置页 renderer）传入，宠物窗用 StaticI18nProvider。 */
+export interface AppOpenPetWindowRequest {
+  locale?: string
+}
+
+/** 宠物窗收放后的左上角位移；renderer 用它校准同一屏幕光标的新 client 坐标。 */
+export interface PetWindowResizeResult {
+  deltaX: number
+  deltaY: number
+}
+
+/** 用户按住宠物本体拖动时发送的原生窗口左上角坐标。 */
+export interface PetWindowMoveRequest {
+  x: number
+  y: number
+}
+
+/** 桌宠管家聊天：发送即受理（临时对话窗口，纯内存），回复经 Pet_ChatReply 事件推回宠物窗。 */
+export interface PetChatSendRequest {
+  message: string
+}
+
+export interface PetChatSendResult {
+  accepted: boolean
+  /** 未受理原因：busy=管家正在想上一件事；unavailable=运行时未接线。 */
+  reason?: 'busy' | 'unavailable'
+}
+
+/** 主进程 → 宠物窗的管家回复推送；error 走错误码由渲染层 i18n 成状态提示。 */
+export type PetChatReplyEvent =
+  | { kind: 'reply'; text: string }
+  | { kind: 'error'; code: 'model-missing' | 'failed' }
+
 export type DesktopUpdatePhase =
   | 'idle'
   | 'checking'
@@ -405,7 +444,10 @@ export type IpcRequestContracts = {
     CloudAccountSignInRequest,
     Result<CloudAccountSnapshot>
   >
-  [IpcChannel.Account_SignInGoogle]: IpcRequestContract<void, Result<CloudAccountSnapshot>>
+  [IpcChannel.Account_SignInGoogle]: IpcRequestContract<
+    CloudAccountGoogleSignInRequest,
+    Result<CloudAccountSnapshot>
+  >
   [IpcChannel.Account_SignOut]: IpcRequestContract<void, Result<void>>
   [IpcChannel.Account_GetSnapshot]: IpcRequestContract<void, Result<CloudAccountSnapshot>>
   [IpcChannel.Account_GetBenefits]: IpcRequestContract<void, Result<CloudAccountBenefitsSnapshot>>
@@ -455,6 +497,30 @@ export type IpcRequestContracts = {
   [IpcChannel.Chat_TurnContextPeek]: IpcRequestContract<
     ChatTurnContextPeekRequest,
     Nullable<TurnContextPeekSnapshot>
+  >
+  [IpcChannel.Chat_FlaggedTaskList]: IpcRequestContract<
+    { sessionId: string },
+    Result<FlaggedTaskRecord[]>
+  >
+  [IpcChannel.Chat_FlaggedTaskListByRoot]: IpcRequestContract<
+    { workspaceRoot: Nullable<string> },
+    Result<FlaggedTaskRecord[]>
+  >
+  [IpcChannel.Chat_FlaggedTaskDetail]: IpcRequestContract<
+    { taskId: string },
+    Result<FlaggedTaskDetail>
+  >
+  [IpcChannel.Chat_FlaggedTaskAccept]: IpcRequestContract<
+    { taskId: string },
+    Result<FlaggedTaskRecord>
+  >
+  [IpcChannel.Chat_FlaggedTaskAcceptMany]: IpcRequestContract<
+    { taskIds: string[] },
+    Result<FlaggedTaskRecord[]>
+  >
+  [IpcChannel.Chat_FlaggedTaskDismiss]: IpcRequestContract<
+    { taskId: string },
+    Result<FlaggedTaskRecord>
   >
   [IpcChannel.Chat_GetStreamSnapshots]: IpcRequestContract<
     ChatStreamSnapshotRequest | undefined,
@@ -593,6 +659,20 @@ export type IpcRequestContracts = {
     VelarHookCommand,
     Result<VelarHookCommandResult>
   >
+  [IpcChannel.Onboarding_GuideResult]: IpcRequestContract<
+    VelarHookGuideBubbleResult,
+    Result<void>
+  >
+  [IpcChannel.App_OpenPetWindow]: IpcRequestContract<
+    AppOpenPetWindowRequest | undefined,
+    void
+  >
+  [IpcChannel.Pet_Dismiss]: IpcRequestContract<undefined, void>
+  [IpcChannel.Pet_GetState]: IpcRequestContract<undefined, { enabled: boolean }>
+  [IpcChannel.Pet_SetExpanded]: IpcRequestContract<boolean, PetWindowResizeResult>
+  [IpcChannel.Pet_Move]: IpcRequestContract<PetWindowMoveRequest, void>
+  [IpcChannel.Pet_SetMousePassthrough]: IpcRequestContract<boolean, void>
+  [IpcChannel.Pet_Chat]: IpcRequestContract<PetChatSendRequest, PetChatSendResult>
 
   [IpcChannel.Config_Get]: IpcRequestContract<ConfigKeyValue, Result<AppConfigMap[ConfigKeyValue]>>
   [IpcChannel.Config_Set]: IpcRequestContract<
@@ -1112,9 +1192,12 @@ export type IpcEventContracts = {
   [IpcChannel.Chat_HookResolveConfirmation]: IpcEventContract<ChatHookResolveConfirmationEvent>
   [IpcChannel.Chat_HookArmHandoff]: IpcEventContract<ChatHookArmHandoffEvent>
   [IpcChannel.Chat_HookResolveHandoff]: IpcEventContract<ChatHookResolveHandoffEvent>
+  [IpcChannel.Onboarding_GuideCommand]: IpcEventContract<OnboardingGuideCommandEvent>
+  [IpcChannel.Pet_ChatReply]: IpcEventContract<PetChatReplyEvent>
   [IpcChannel.Chat_WorkspaceCrewDebugSnapshotChanged]: IpcEventContract<ChatWorkspaceCrewDebugSnapshotChangedEvent>
   [IpcChannel.Chat_WorkspaceCrewBrowserPreviewEvent]: IpcEventContract<BrowserPagePreviewStreamEvent>
   [IpcChannel.Chat_TurnContextChanged]: IpcEventContract<ChatTurnContextChangedEvent>
+  [IpcChannel.Chat_FlaggedTaskChanged]: IpcEventContract<FlaggedTaskChangedEvent>
   [IpcChannel.Scheduler_TasksChanged]: IpcEventContract<ScheduledTasksChangedEvent>
   [IpcChannel.Workbench_RunCommandOutput]: IpcEventContract<WorkbenchRunCommandOutputEvent>
   [IpcChannel.Workbench_TerminalOutput]: IpcEventContract<WorkbenchTerminalOutputEvent>

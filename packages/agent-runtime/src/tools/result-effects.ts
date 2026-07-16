@@ -74,6 +74,7 @@ function extractNoticeFields(result: unknown): {
     'capabilityAutoApprovalNotice',
     'userActionCards',
     'scheduledTaskProposal',
+    'flaggedTaskSuggestion',
   ] as const
 
   const kindMap: Record<string, NoticeLike['kind']> = {
@@ -82,6 +83,7 @@ function extractNoticeFields(result: unknown): {
     capabilityAutoApprovalNotice: 'capability-auto-approval',
     userActionCards: 'user-action-card',
     scheduledTaskProposal: 'scheduled-task-proposal',
+    flaggedTaskSuggestion: 'flagged-task',
   }
 
   const cleanRecord: Record<string, unknown> = {}

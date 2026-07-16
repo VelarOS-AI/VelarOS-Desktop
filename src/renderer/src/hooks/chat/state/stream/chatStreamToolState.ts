@@ -3,6 +3,7 @@ import type {
   ChatContextEvidenceRecord,
   ChatStreamNoticeEvent,
   ContentBlock,
+  FlaggedTaskSuggestion,
   ScheduledTaskProposal,
   StreamToolMetadataPayload,
   StreamToolProgressPayload,
@@ -125,6 +126,17 @@ function hasShownScheduledTaskProposal(
   return session.messages.some((message) =>
     message.blocks.some(
       (block) => block.type === 'scheduled-task-proposal' && block.proposal.id === proposal.id
+    )
+  )
+}
+
+function hasShownFlaggedTaskSuggestion(
+  session: ChatSession,
+  suggestion: FlaggedTaskSuggestion
+): boolean {
+  return session.messages.some((message) =>
+    message.blocks.some(
+      (block) => block.type === 'flagged-task' && block.suggestion.id === suggestion.id
     )
   )
 }
@@ -504,6 +516,15 @@ export function applyNoticeToSession(
       return appendAssistantBlock(session, {
         type: 'scheduled-task-proposal',
         proposal,
+      })
+    }
+
+    case 'flagged-task': {
+      const suggestion = event.payload as FlaggedTaskSuggestion
+      if (!suggestion?.id || hasShownFlaggedTaskSuggestion(session, suggestion)) return session
+      return appendAssistantBlock(session, {
+        type: 'flagged-task',
+        suggestion,
       })
     }
 

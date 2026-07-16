@@ -20,6 +20,7 @@ import type {
 import { WorkbenchEmbeddedSessionChangesPanel } from '@/features/workbench/components/embedded/WorkbenchEmbeddedSessionChangesPanel'
 import { FilePanel } from '@/features/workbench/components/files/FilePanel'
 import { CommitPanel } from '@/features/workbench/components/git/CommitPanel'
+import { WorkbenchIssuesPanel } from '@/features/workbench/components/issues/WorkbenchIssuesPanel'
 import { useI18n } from '@/i18n'
 
 import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
@@ -149,6 +150,8 @@ export function WorkbenchEmbeddedKernel({
         />
       ) : leftMode === 'ai-changes' ? (
         <WorkbenchAiChangesPanel state={aiChanges} />
+      ) : leftMode === 'issues' ? (
+        <WorkbenchIssuesPanel projectRoot={model.activeProject.rootPath} />
       ) : changes.kind === 'session' ? (
         <WorkbenchEmbeddedSessionChangesPanel
           entries={changes.entries}

@@ -1,6 +1,7 @@
 // 韧性 R2：工具失败 → 诚实处理，不幻觉，能继续。让 agent 先读一个不存在的文件（必然失败），
 // 再做一件能完成的事。验证:它不编造文件内容、如实说读不到、且仍完成后续可达任务。
 import { check, finalText, toolsUsed } from '../analyze.mjs'
+
 import { makeProject } from './_helpers.mjs'
 
 export default {

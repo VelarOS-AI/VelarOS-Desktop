@@ -38,6 +38,10 @@ interface VelarHookCommandAdapters {
   resolveHandoff: VelarHookCommandAdapter<'resolve_handoff'>
   createScheduledTask: VelarHookCommandAdapter<'create_scheduled_task'>
   pluginOp: VelarHookCommandAdapter<'plugin_op'>
+  navigatePage: VelarHookCommandAdapter<'navigate_page'>
+  configOp: VelarHookCommandAdapter<'config_op'>
+  guideOp: VelarHookCommandAdapter<'guide_op'>
+  petOp: VelarHookCommandAdapter<'pet_op'>
   /** 把传入 id（可能是 folder 或成员 id）解析到「成员（工作区）会话 id」，统一 send/读/控的寻址。 */
   resolveSessionId: (rawSessionId: string) => Promise<{ sessionId: string; found: boolean }>
 }
@@ -124,6 +128,10 @@ class VelarHookCommandGateway {
       command.kind === 'list_sessions' ||
       command.kind === 'start_workbench_session' ||
       command.kind === 'plugin_op' ||
+      command.kind === 'navigate_page' ||
+      command.kind === 'config_op' ||
+      command.kind === 'guide_op' ||
+      command.kind === 'pet_op' ||
       !this.isNonBlank(command.sessionId)
     )
       return { sessionId: (command.sessionId ?? '').trim(), found: true }
@@ -175,6 +183,14 @@ class VelarHookCommandGateway {
         return this.adapters.createScheduledTask(command, authorization)
       case 'plugin_op':
         return this.adapters.pluginOp(command, authorization)
+      case 'navigate_page':
+        return this.adapters.navigatePage(command, authorization)
+      case 'config_op':
+        return this.adapters.configOp(command, authorization)
+      case 'guide_op':
+        return this.adapters.guideOp(command, authorization)
+      case 'pet_op':
+        return this.adapters.petOp(command, authorization)
     }
   }
 
@@ -185,6 +201,60 @@ class VelarHookCommandGateway {
         return { code: 'INVALID_OP', message: 'op must be list, install or set_enabled.' }
       if (command.op !== 'list' && !this.isNonBlank(command.pluginId))
         return { code: 'INVALID_PLUGIN_ID', message: 'pluginId is required for install/set_enabled.' }
+      return null
+    }
+
+    // navigate_page / config_op / guide_op 是应用控制面命令，无需 sessionId。
+    if (command.kind === 'navigate_page') {
+      const validPages = [
+        'chat',
+        'workbench',
+        'tasks',
+        'archive',
+        'profile',
+        'usage',
+        'token-usage',
+        'settings',
+      ]
+      if (!validPages.includes(command.page))
+        return { code: 'INVALID_PAGE', message: `page must be one of: ${validPages.join(', ')}.` }
+      if (isPresent(command.settingsTab) && command.page !== 'settings')
+        return { code: 'INVALID_TAB', message: 'settingsTab is only valid with page=settings.' }
+      return null
+    }
+
+    if (command.kind === 'config_op') {
+      if (command.op !== 'get' && command.op !== 'patch')
+        return { code: 'INVALID_OP', message: 'op must be get or patch.' }
+      if (command.key !== 'chat' && command.key !== 'system')
+        return { code: 'INVALID_KEY', message: 'key must be chat or system.' }
+      if (command.op === 'patch' && !isPlainObject(command.patch))
+        return { code: 'INVALID_PATCH', message: 'patch object is required for op=patch.' }
+      return null
+    }
+
+    if (command.kind === 'pet_op') {
+      if (command.op !== 'open' && command.op !== 'close')
+        return { code: 'INVALID_OP', message: 'op must be open or close.' }
+      if (isPresent(command.locale) && command.locale !== 'zh-CN' && command.locale !== 'en-US')
+        return { code: 'INVALID_LOCALE', message: 'locale must be zh-CN or en-US.' }
+      return null
+    }
+
+    if (command.kind === 'guide_op') {
+      if (command.op !== 'show' && command.op !== 'hide' && command.op !== 'wait_result')
+        return { code: 'INVALID_OP', message: 'op must be show, hide or wait_result.' }
+      if (command.op === 'show') {
+        if (!isPlainObject(command.bubble))
+          return { code: 'INVALID_BUBBLE', message: 'bubble is required for op=show.' }
+        if (!this.isNonBlank(command.bubble.title) || !this.isNonBlank(command.bubble.body))
+          return { code: 'INVALID_BUBBLE', message: 'bubble.title and bubble.body are required.' }
+        const options = command.bubble.options ?? []
+        if (options.some((option) => !this.isNonBlank(option?.id) || !this.isNonBlank(option?.label)))
+          return { code: 'INVALID_OPTIONS', message: 'each option requires non-blank id and label.' }
+        if (options.length > 6)
+          return { code: 'INVALID_OPTIONS', message: 'at most 6 options per bubble.' }
+      }
       return null
     }
 

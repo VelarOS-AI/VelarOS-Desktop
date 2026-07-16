@@ -5,6 +5,7 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { check, finalText, toolsUsed } from '../analyze.mjs'
+
 import { makeProject } from './_helpers.mjs'
 
 function readSessionArchiveText(sessionId) {
@@ -32,7 +33,7 @@ export default {
   },
   // harness 对非 workbench 场景也会把 setup 返回的 projectRoot 作为 workspaceRoot 传给 send_task
   task: '派一个 explore 子 agent(dispatch_agent, target:{kind:"project"}, 同步模式)去读已登记项目里的 src/marker.ts,把里面常量的完整值告诉我。',
-  async assert({ sessionId }, { transcript }) {
+  async assert(_ctx, { transcript }) {
     const tools = toolsUsed(transcript)
     const text = finalText(transcript)
     // 两态变体的确定性验证在 tests/main/agent/promptDedupTwoState.test.ts(段渲染层);

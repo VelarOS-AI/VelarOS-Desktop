@@ -1,3 +1,5 @@
+import os from 'node:os'
+
 import { AppError } from '@velaros/core/error'
 import type {
   CloudAccountBenefitsSnapshot,
@@ -41,6 +43,28 @@ const RefreshBeforeExpiryMs = 60_000
 const GoogleSignInWaitMaxMs = 3 * 60_000
 const ModelPricingClientCacheMs = 15 * 60_000
 const DesktopDeviceIdHeader = 'X-VelarOS-Device-Id'
+
+export interface CloudSignInOptions {
+  readonly takeover?: boolean
+}
+
+const DevicePlatformLabels: Readonly<Record<string, string>> = {
+  darwin: 'macOS',
+  win32: 'Windows',
+  linux: 'Linux',
+}
+
+/** 登录时上报的设备元数据，用于官网设备管理页与抢占提示。 */
+function describeThisDevice(): { deviceName?: string; devicePlatform: string } {
+  const platform = DevicePlatformLabels[process.platform] ?? process.platform
+  try {
+    const hostname = os.hostname().replace(/\.(local|lan|home)$/iu, '').trim()
+    return hostname ? { deviceName: hostname.slice(0, 120), devicePlatform: platform } : { devicePlatform: platform }
+  } catch {
+    // arch-guard:silent-catch-ok 设备名只是展示用元数据，读取失败不能影响登录。
+    return { devicePlatform: platform }
+  }
+}
 
 interface CloudAccountSessionStore {
   getDeviceId(): Promise<string>
@@ -127,14 +151,23 @@ export class CloudAccountService {
     this.#onAccountSnapshot = onAccountSnapshot
   }
 
-  public async signIn(email: string, password: string): Promise<CloudAccountSnapshot> {
+  public async signIn(
+    email: string,
+    password: string,
+    options: CloudSignInOptions = {}
+  ): Promise<CloudAccountSnapshot> {
     this.#requireConfigured()
     const deviceId = await this.#tokens.getDeviceId()
     const session = await this.#postJsonAcrossEndpoints<CloudPasswordSession>(
       '/v1/auth/password/session',
       {
         headers: { [DesktopDeviceIdHeader]: deviceId },
-        body: { email, password },
+        body: {
+          email,
+          password,
+          ...describeThisDevice(),
+          ...(options.takeover ? { takeover: true } : {}),
+        },
         errorContext: 'VelarOS 登录',
       }
     )
@@ -168,9 +201,9 @@ export class CloudAccountService {
     if (session && deviceId) await this.#releaseOfflineSeat(session, deviceId)
   }
 
-  public signInWithGoogle(): Promise<CloudAccountSnapshot> {
+  public signInWithGoogle(options: CloudSignInOptions = {}): Promise<CloudAccountSnapshot> {
     if (this.#googleSignIn) return this.#googleSignIn
-    const operation = this.#performGoogleSignIn().finally(() => {
+    const operation = this.#performGoogleSignIn(options).finally(() => {
       this.#googleSignIn = null
     })
     this.#googleSignIn = operation
@@ -511,7 +544,7 @@ export class CloudAccountService {
     }
   }
 
-  async #performGoogleSignIn(): Promise<CloudAccountSnapshot> {
+  async #performGoogleSignIn(options: CloudSignInOptions = {}): Promise<CloudAccountSnapshot> {
     this.#requireConfigured()
     const deviceId = await this.#tokens.getDeviceId()
     const started = await this.#postJsonAcrossEndpoints<CloudGoogleDesktopStart>(
@@ -538,6 +571,8 @@ export class CloudAccountService {
           body: {
             attemptId: started.attemptId,
             exchangeToken: started.exchangeToken,
+            ...describeThisDevice(),
+            ...(options.takeover ? { takeover: true } : {}),
           },
           errorContext: 'Google 登录',
         }

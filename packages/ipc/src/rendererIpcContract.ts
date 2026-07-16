@@ -75,6 +75,7 @@ import type {
   ChatWorkspaceCrewSessionReconcileRequest,
   CliConnectorCatalog,
   CloudAccountBenefitsSnapshot,
+  CloudAccountGoogleSignInRequest,
   CloudAccountPageTarget,
   CloudAccountSignInRequest,
   CloudAccountSnapshot,
@@ -98,6 +99,9 @@ import type {
   ExecutionRelaySubAgentGuidanceRequest,
   ExecutionRelaySubAgentGuidanceResult,
   ExecutionResolveConfirmationRequest,
+  FlaggedTaskChangedEvent,
+  FlaggedTaskDetail,
+  FlaggedTaskRecord,
   GeneratedScheduleRule,
   GenerateScheduleRuleInput,
   KnowledgeDiagnostics,
@@ -110,6 +114,7 @@ import type {
   MemoryTreeDreamRunSummary,
   MicrophonePermissionStatus,
   ModelPricingCatalog,
+  OnboardingGuideCommandEvent,
   ProviderModelCatalog,
   ScheduledTask,
   ScheduledTaskCreateInput,
@@ -190,6 +195,7 @@ import type {
   VelarHookCommand,
   VelarHookCommandResult,
   VelarHookEventQuery,
+  VelarHookGuideBubbleResult,
   VelarHookSnapshot,
   WorkbenchCreateEntryRequest,
   WorkbenchDeleteEntryRequest,
@@ -261,10 +267,16 @@ import type {
   AppCrewBrowserPreviewWindowIdentity,
   AppCrewBrowserPreviewWindowMoveRequest,
   AppCrewBrowserPreviewWindowRequest,
+  AppOpenPetWindowRequest,
   AppOpenSettingsWindowRequest,
   CustomAgentIdRequest,
   CustomAgentSaveRequest,
   DesktopUpdateState,
+  PetChatReplyEvent,
+  PetChatSendRequest,
+  PetChatSendResult,
+  PetWindowMoveRequest,
+  PetWindowResizeResult,
   SkillIdRequest,
   SystemInstallAppResourcePluginRequest,
   SystemInstallCliConnectorRequest,
@@ -286,6 +298,14 @@ export interface RendererIpcMethodTable {
   openSettingsWindow: (request?: AppOpenSettingsWindowRequest) => Promise<void>
   openWorkbenchWindow: (request?: AppOpenWorkbenchWindowRequest) => Promise<void>
   openFileHistoryWindow: (request: AppOpenFileHistoryWindowRequest) => Promise<void>
+  openPetWindow: (request?: AppOpenPetWindowRequest) => Promise<void>
+  petDismiss: () => Promise<void>
+  getPetState: () => Promise<{ enabled: boolean }>
+  petSetExpanded: (expanded: boolean) => Promise<PetWindowResizeResult>
+  petMove: (position: PetWindowMoveRequest) => void
+  petSetMousePassthrough: (passthrough: boolean) => void
+  petChat: (request: PetChatSendRequest) => Promise<PetChatSendResult>
+  onPetChatReply: (listener: (event: PetChatReplyEvent) => void) => () => void
   getLightOpenFiles: () => Promise<string[]>
   toggleCrewBrowserPreviewWindow: (request: AppCrewBrowserPreviewWindowRequest) => Promise<boolean>
   getCrewBrowserPreviewWindows: () => Promise<AppCrewBrowserPreviewWindowIdentity[]>
@@ -300,7 +320,9 @@ export interface RendererIpcMethodTable {
   onBackendLogNotification: (listener: (event: BackendLogNotificationEvent) => void) => () => void
 
   signInCloudAccount: (request: CloudAccountSignInRequest) => Promise<Result<CloudAccountSnapshot>>
-  signInCloudAccountWithGoogle: () => Promise<Result<CloudAccountSnapshot>>
+  signInCloudAccountWithGoogle: (
+    request?: CloudAccountGoogleSignInRequest
+  ) => Promise<Result<CloudAccountSnapshot>>
   signOutCloudAccount: () => Promise<Result<void>>
   getCloudAccountSnapshot: () => Promise<Result<CloudAccountSnapshot>>
   getCloudAccountBenefits: () => Promise<Result<CloudAccountBenefitsSnapshot>>
@@ -338,6 +360,15 @@ export interface RendererIpcMethodTable {
     request: ChatTurnContextPeekRequest
   ) => Promise<Nullable<TurnContextPeekSnapshot>>
   onTurnContextChanged: (cb: (event: ChatTurnContextChangedEvent) => void) => () => void
+  listFlaggedTasks: (sessionId: string) => Promise<Result<FlaggedTaskRecord[]>>
+  listFlaggedTasksByRoot: (
+    workspaceRoot: Nullable<string>
+  ) => Promise<Result<FlaggedTaskRecord[]>>
+  getFlaggedTaskDetail: (taskId: string) => Promise<Result<FlaggedTaskDetail>>
+  acceptFlaggedTask: (taskId: string) => Promise<Result<FlaggedTaskRecord>>
+  acceptFlaggedTasks: (taskIds: string[]) => Promise<Result<FlaggedTaskRecord[]>>
+  dismissFlaggedTask: (taskId: string) => Promise<Result<FlaggedTaskRecord>>
+  onFlaggedTaskChanged: (cb: (event: FlaggedTaskChangedEvent) => void) => () => void
   saveSessionState: (request: ChatSaveSessionStateRequest) => Promise<Result<void>>
   deleteSessionState: (sessionId: string) => Promise<Result<void>>
   saveSessionStateSync: (request: ChatSaveSessionStateRequest) => void
@@ -426,6 +457,8 @@ export interface RendererIpcMethodTable {
   ) => Promise<Result<ExecutionRelaySubAgentGuidanceResult>>
   listVelarHookEvents: (query?: VelarHookEventQuery) => Promise<Result<VelarHookSnapshot>>
   invokeVelarHookCommand: (command: VelarHookCommand) => Promise<Result<VelarHookCommandResult>>
+  onGuideCommand: (listener: (event: OnboardingGuideCommandEvent) => void) => () => void
+  submitGuideResult: (result: VelarHookGuideBubbleResult) => Promise<Result<void>>
   listWorkbenchDirectory: (
     request: WorkbenchListDirectoryRequest
   ) => Promise<Result<WorkbenchListDirectoryResult>>
@@ -844,6 +877,14 @@ export interface RendererIpcApi {
     | 'openSettingsWindow'
     | 'openWorkbenchWindow'
     | 'openFileHistoryWindow'
+    | 'openPetWindow'
+    | 'petDismiss'
+    | 'getPetState'
+    | 'petSetExpanded'
+    | 'petMove'
+    | 'petSetMousePassthrough'
+    | 'petChat'
+    | 'onPetChatReply'
     | 'getLightOpenFiles'
     | 'toggleCrewBrowserPreviewWindow'
     | 'getCrewBrowserPreviewWindows'
@@ -880,6 +921,13 @@ export interface RendererIpcApi {
     | 'compactChatContext'
     | 'turnContextPeek'
     | 'onTurnContextChanged'
+    | 'listFlaggedTasks'
+    | 'listFlaggedTasksByRoot'
+    | 'getFlaggedTaskDetail'
+    | 'acceptFlaggedTask'
+    | 'acceptFlaggedTasks'
+    | 'dismissFlaggedTask'
+    | 'onFlaggedTaskChanged'
     | 'saveSessionState'
     | 'deleteSessionState'
     | 'saveSessionStateSync'
@@ -937,7 +985,9 @@ export interface RendererIpcApi {
     | 'terminateBackgroundTask'
     | 'terminateSessionBackgroundTasks'
   >
-  hooks: RendererIpcMethodPick<'listVelarHookEvents' | 'invokeVelarHookCommand'>
+  hooks: RendererIpcMethodPick<
+    'listVelarHookEvents' | 'invokeVelarHookCommand' | 'onGuideCommand' | 'submitGuideResult'
+  >
   scheduler: RendererIpcMethodPick<
     | 'listScheduledTasks'
     | 'getScheduledTask'

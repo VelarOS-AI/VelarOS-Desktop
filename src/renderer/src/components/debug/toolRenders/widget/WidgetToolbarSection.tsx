@@ -3,13 +3,12 @@ import {
   ArrowsClockwiseIcon,
   CheckIcon,
   CodeIcon,
-  CornersOutIcon,
   CopyIcon,
+  CornersOutIcon,
   DownloadSimpleIcon,
 } from '@phosphor-icons/react'
 
 import type { TimerLease } from '@velaros/core/utils/TimerScope'
-
 import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
 
 import { useTimerScope } from '@hooks/generic'

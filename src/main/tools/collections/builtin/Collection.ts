@@ -8,6 +8,7 @@ import { cliConnectorTools } from './CliConnectors'
 import { contextDistillTools } from './ContextDistill.tool'
 import { contextRetrievalTools } from './ContextRetrieval.tool'
 import { dispatchAgentTools } from './DispatchAgent.tool'
+import { flagTaskTools } from './FlagTask.tool'
 import { goalTools } from './Goals.tool'
 import { plansTools } from './Plans.tool'
 import { proposalTools } from './Proposals.tool'
@@ -28,6 +29,7 @@ const rawBuiltinTools = {
   ...activeDirectiveTools,
   ...userActionCardTools,
   ...scheduledTaskProposalTools,
+  ...flagTaskTools,
   ...dispatchAgentTools,
   ...backgroundJobTools,
   ...contextRetrievalTools,

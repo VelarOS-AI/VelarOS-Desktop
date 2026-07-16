@@ -1020,8 +1020,7 @@ function compactToolResultOutputValue(value: string): string {
 function buildHistoryBudgetToolResultSummary(reference: ToolResultReference): string {
   // B3:有 toolCallId 即升级统一信封;没有则保留旧 __truncated 形
   // (旧键嗅探永久兜底——core toolResultSerialization 也独立生产该键)。
-  if (reference.toolCallId) {
-    return JSON.stringify(
+  if (reference.toolCallId) return JSON.stringify(
       buildContextRefEnvelope({
         __contextRef: 'history-budget-truncated',
         ref: reference.toolCallId,
@@ -1042,7 +1041,6 @@ function buildHistoryBudgetToolResultSummary(reference: ToolResultReference): st
         },
       })
     )
-  }
   return JSON.stringify({
     __truncated: true,
     originalLength: reference.value.length,

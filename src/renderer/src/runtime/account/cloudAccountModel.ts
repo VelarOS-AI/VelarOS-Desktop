@@ -174,9 +174,17 @@ export interface FeedbackSubmission {
   readonly platform?: string
 }
 
+export interface CloudSignInOptions {
+  readonly takeover?: boolean
+}
+
 export interface CloudAccountBridge {
-  signIn(email: string, password: string): Promise<CloudAccountSnapshot>
-  signInWithGoogle(): Promise<CloudAccountSnapshot>
+  signIn(
+    email: string,
+    password: string,
+    options?: CloudSignInOptions
+  ): Promise<CloudAccountSnapshot>
+  signInWithGoogle(options?: CloudSignInOptions): Promise<CloudAccountSnapshot>
   getSnapshot(): Promise<CloudAccountSnapshot>
   getBenefits(): Promise<AccountBenefitsSnapshot>
   getModelPricing(): Promise<ModelPricingCatalog>

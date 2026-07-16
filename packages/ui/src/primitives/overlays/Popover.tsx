@@ -99,9 +99,7 @@ function getElementWindow(element: Nullable<HTMLElement>): Window {
 }
 
 function getPopoverPortalElement(anchorElement: Nullable<HTMLElement>): Nullable<HTMLElement> {
-  if (!anchorElement) {
-    return toNullable(globalThis.document?.body)
-  }
+  if (!anchorElement) return toNullable(globalThis.document?.body)
 
   const modalInteractionLayer = anchorElement.closest<HTMLElement>(ModalInteractionLayerSelector)
   if (isPresent(modalInteractionLayer)) return modalInteractionLayer

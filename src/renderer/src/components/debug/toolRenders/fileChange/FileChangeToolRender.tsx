@@ -18,8 +18,8 @@ import {
 import { useChatToolRenderCapabilities } from '@hooks/chat/toolRender/chatToolRenderCapabilitiesContext'
 import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
 import { buildInlineWriteFileChangePreview } from '@utils/chat/messageFileChangeSummary.utils'
-import { toolLeadingPhosphorIconForTool } from '@utils/tool/toolLeadingPhosphorIcon'
 import { getToolDisplayName, getToolStatusLabel } from '@utils/tool/toolCallSummary.utils'
+import { toolLeadingPhosphorIconForTool } from '@utils/tool/toolLeadingPhosphorIcon'
 import { buildFileDiffSummary } from '@utils/workspace/fileChangeDiff.utils'
 
 import styles from '@/styles/components/debug/toolRenders/fileChange/FileChangeToolRender.module.css'
@@ -36,12 +36,9 @@ interface FileChangeToolRenderProps {
 type CompactToolTone = NonNullable<React.ComponentProps<typeof CompactToolRow>['tone']>
 
 function readChangeDescriptor(result: unknown): Nullable<WorkspaceFileChangeDescriptor> {
-  const resultRecord =
-    result && isObject(result) ? (result as Record<string, unknown>) : null
+  const resultRecord = result && isObject(result) ? (result as Record<string, unknown>) : null
   const source =
-    resultRecord && !Object.is(resultRecord.change, undefined)
-      ? resultRecord.change
-      : result
+    resultRecord && !Object.is(resultRecord.change, undefined) ? resultRecord.change : result
 
   if (!isPresent(source) || !isObject(source)) return null
 
@@ -92,8 +89,9 @@ function readKernelTransactionDescriptor(result: unknown): Nullable<WorkspaceFil
       (entry): entry is Record<string, unknown> => !!entry && isObject(entry)
     )
   }
-  const firstFromPatches = optionalWhenLazy(firstPatch && isString(firstPatch.path), () =>
-    firstPatch!.path as string
+  const firstFromPatches = optionalWhenLazy(
+    firstPatch && isString(firstPatch.path),
+    () => firstPatch!.path as string
   )
 
   const path: string | undefined = firstFromChanged ?? firstFromPatches
@@ -336,7 +334,10 @@ const SingleFileChangeToolRender = memo(
     const effectivePreview = preview ?? inlinePreview
     const entryKey = change?.changeId ?? inlinePreview?.changeId ?? path
     const diffSummary = useMemo(
-      () => (effectivePreview ? buildFileDiffSummary(effectivePreview.beforeContent, effectivePreview.afterContent) : null),
+      () =>
+        effectivePreview
+          ? buildFileDiffSummary(effectivePreview.beforeContent, effectivePreview.afterContent)
+          : null,
       [effectivePreview]
     )
     const canToggleChange = !!change?.changeId && !isFalse(effectivePreview?.revertAvailable)
@@ -350,8 +351,14 @@ const SingleFileChangeToolRender = memo(
       disabled: !diffSummary,
       rolledBack: !!effectivePreview?.rolledBack,
       isToggling: isTogglingChange,
-      addedLabel: optionalWhenLazy((isLoadingPreview && change?.changeId && !diffSummary), () => '+...'),
-      removedLabel: optionalWhenLazy((isLoadingPreview && change?.changeId && !diffSummary), () => '-...'),
+      addedLabel: optionalWhenLazy(
+        isLoadingPreview && change?.changeId && !diffSummary,
+        () => '+...'
+      ),
+      removedLabel: optionalWhenLazy(
+        isLoadingPreview && change?.changeId && !diffSummary,
+        () => '-...'
+      ),
     }
     const detail = block.error
       ? getErrorMessage(block.error, t('chat.fileChangeErrorFallback'))
@@ -421,7 +428,8 @@ const SingleFileChangeToolRender = memo(
         isTogglingChange ||
         !restoreFileChange ||
         !rollbackFileChange
-      ) return
+      )
+        return
 
       setIsTogglingChange(true)
 
@@ -446,7 +454,8 @@ const SingleFileChangeToolRender = memo(
       }
     }
 
-    if (block.error) return (
+    if (block.error)
+      return (
         <CompactToolRow
           tone="error"
           icon={<NotePencilIcon size={12} />}
@@ -494,12 +503,14 @@ const SingleFileChangeToolRender = memo(
 
 SingleFileChangeToolRender.displayName = 'SingleFileChangeToolRender'
 
-const FileChangeToolRender = memo((props: FileChangeToolRenderProps): React.ReactElement => {
-  // 所有写盘的文件编辑工具（ws_edit / ws_rollback / move_file 等）都渲染成
-  // 紧凑的「工具调用」行：工具名 + 变更文件 + 状态。不再逐工具单独渲染差异卡——每条改动的 +/-
-  // 差异统一由消息末尾那张汇总卡展示（见 MessageFileChangeSummary），避免中途一堆 +0-0 小卡。
-  return <WorkspaceApplyEditRow {...props} />
-})
+const FileChangeToolRender = memo(
+  (props: FileChangeToolRenderProps): React.ReactElement => (
+    // 所有写盘的文件编辑工具（ws_edit / ws_rollback / move_file 等）都渲染成
+    // 紧凑的「工具调用」行：工具名 + 变更文件 + 状态。不再逐工具单独渲染差异卡——每条改动的 +/-
+    // 差异统一由消息末尾那张汇总卡展示（见 MessageFileChangeSummary），避免中途一堆 +0-0 小卡。
+    <WorkspaceApplyEditRow {...props} />
+  )
+)
 
 FileChangeToolRender.displayName = 'FileChangeToolRender'
 

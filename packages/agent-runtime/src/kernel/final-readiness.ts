@@ -66,15 +66,6 @@ function blockFinalReadiness(
   }
 }
 
-function buildMissingVerificationMessage(snapshot: CodingSessionSnapshot): string {
-  const paths = snapshot.modifiedPaths.slice(0, 8).join(', ')
-  return [
-    'Host final-answer readiness check failed: code changes are still missing verification.',
-    `Changed paths: ${paths || '(unknown)'}`,
-    'Run a targeted verification command or explain why verification is intentionally skipped before finalizing.',
-  ].join('\n')
-}
-
 function buildFailedVerificationMessage(snapshot: CodingSessionSnapshot): string {
   const failure = snapshot.activeVerificationFailure
   const issues = failure?.issues.slice(0, 5).map((issue) => `- ${issue}`).join('\n')

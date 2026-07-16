@@ -3,6 +3,7 @@ import ts from 'typescript'
 import { defineCheck } from '@velaros/arch-guard'
 import type { FixContext } from '@velaros/arch-guard/core'
 
+import { formatBooleanCondition, formatNegatedCondition } from './_booleanExpression'
 import {
   collectCodeStyleFiles,
   getCachedSourceFile,
@@ -11,7 +12,6 @@ import {
   unwrapParensExpression,
   walk,
 } from './_shared'
-import { formatBooleanCondition, formatNegatedCondition } from './_booleanExpression'
 import { VelarosCodeStyleFixPhase } from './fixPhases'
 
 /**
@@ -75,28 +75,22 @@ function readBooleanDataAttributeReplacement(
   const expression = attribute.initializer.expression
   if (!expression) return undefined
   const rootExpression = unwrapParensExpression(expression)
-  if (ts.isCallExpression(rootExpression)) {
-    return readOptionalWhenDataAttributeReplacement(attributeName, rootExpression, sourceFile)
-  }
+  if (ts.isCallExpression(rootExpression)) return readOptionalWhenDataAttributeReplacement(attributeName, rootExpression, sourceFile)
   if (!ts.isConditionalExpression(rootExpression)) return undefined
 
   const conditional = rootExpression
   const whenTrue = readBooleanAttributeLiteral(unwrapParensExpression(conditional.whenTrue))
   const whenFalse = readBooleanAttributeLiteral(unwrapParensExpression(conditional.whenFalse))
-  if (whenTrue === 'true' && whenFalse === 'false') {
-    return {
+  if (whenTrue === 'true' && whenFalse === 'false') return {
       attributeName,
       node: conditional,
       replacement: formatBooleanCondition(conditional.condition, sourceFile),
     }
-  }
-  if (whenTrue === 'false' && whenFalse === 'true') {
-    return {
+  if (whenTrue === 'false' && whenFalse === 'true') return {
       attributeName,
       node: conditional,
       replacement: formatNegatedCondition(conditional.condition, sourceFile),
     }
-  }
   return undefined
 }
 

@@ -20,12 +20,10 @@ export function resolveHistoryMessageRewindFileEffects(
 ): HistoryMessageRewindFileEffects {
   const space = session.space ?? WorkspaceSpaceKind.System
 
-  if (space !== WorkspaceSpaceKind.Project || !options?.restoreFiles) {
-    return {
+  if (space !== WorkspaceSpaceKind.Project || !options?.restoreFiles) return {
       restoreCheckpoint: false,
       rollbackFileChanges: false,
     }
-  }
 
   return {
     restoreCheckpoint: context.hasWorkspaceCheckpoint,

@@ -151,7 +151,6 @@ function AssistantMessageSegmentsInner({
   activeUserActionCardIds,
   onResolveUserActionCard,
   onTranslateThinkingBlock,
-  onStreamingTextRevealStateChange,
   activityLeadingElement = null,
   activityTrailingElement = null,
   goalCompletionSummary = null,
@@ -178,10 +177,6 @@ function AssistantMessageSegmentsInner({
     blockIndex: number
     text: string
   }) => Promise<void>
-  onStreamingTextRevealStateChange?: (request: {
-    segmentKey: string
-    isComplete: boolean
-  }) => void
   activityLeadingElement?: LooseOptional<ReactElement>
   activityTrailingElement?: LooseOptional<ReactElement>
   goalCompletionSummary?: LooseOptional<GoalCompletionActivitySummary>
@@ -189,8 +184,6 @@ function AssistantMessageSegmentsInner({
 }): ReactElement {
   const { locale } = useI18n()
   const recentlyStreamingMessageIdRef = useRef<Nullable<string>>(null)
-  const [, setCompletedStreamingThinkingSegmentKeys] =
-    useState<ReadonlySet<string>>(() => new Set())
   const [consumedScheduledTaskProposalIds, setConsumedScheduledTaskProposalIds] =
     useState<ReadonlySet<string>>(() => new Set())
   const shouldRevealStreamingText =
@@ -214,35 +207,9 @@ function AssistantMessageSegmentsInner({
   }, [isStreaming])
 
   useEffect(() => {
-    setCompletedStreamingThinkingSegmentKeys(new Set())
     setConsumedScheduledTaskProposalIds(new Set())
   }, [messageId])
 
-  useEffect(() => {
-    if (isStreaming) return
-
-    setCompletedStreamingThinkingSegmentKeys((current) =>
-      current.size === 0 ? current : new Set()
-    )
-  }, [isStreaming])
-
-  const onStreamingThinkingRevealStateChange = useCallback(
-    ({ segmentKey, isComplete }: { segmentKey: string; isComplete: boolean }): void => {
-      setCompletedStreamingThinkingSegmentKeys((current) => {
-        const hasKey = current.has(segmentKey)
-        if (hasKey === isComplete) return current
-
-        const next = new Set(current)
-        if (isComplete) {
-          next.add(segmentKey)
-        } else {
-          next.delete(segmentKey)
-        }
-        return next
-      })
-    },
-    []
-  )
   const onScheduledTaskProposalConsumed = useCallback((proposalId: string): void => {
     setConsumedScheduledTaskProposalIds((current) => {
       if (current.has(proposalId)) return current
@@ -253,8 +220,10 @@ function AssistantMessageSegmentsInner({
     })
   }, [])
 
-  // 不再因「思考块还在流式揭示」而隐藏其后的工具调用/内容——用户明确不需要这种隐藏。
-  // 思考块自身仍按流式动画揭示，但下方的工具卡与文本照常即时展示。
+  // 串行传播由状态层保证：ChatStreamPacer 把思考/正文/工具归并成单 FIFO 按到达顺序逐帧吐进
+  // session，思考中途的工具调用会截断思考块、后续思考在工具卡下方新开一块（见
+  // chatStreamTextState 的相邻合并判定）。组件直接渲染状态文本，不再有落后于状态的影子揭示，
+  // 因此无需任何"隐藏下方内容"的门控。
   const visibleMessageRenderSegments = messageRenderSegments
 
   const responseDurationMs = useMemo(
@@ -367,14 +336,6 @@ function AssistantMessageSegmentsInner({
           consumedScheduledTaskProposalIds={consumedScheduledTaskProposalIds}
           onScheduledTaskProposalConsumed={onScheduledTaskProposalConsumed}
           onTranslateThinkingBlock={onTranslateThinkingBlock}
-          streamingTextRevealSegmentKey={
-            segment.block.type === 'text' ? segment.key : undefined
-          }
-          onStreamingTextRevealStateChange={onStreamingTextRevealStateChange}
-          streamingThinkingSegmentKey={
-            segment.block.type === 'thinking' ? segment.key : undefined
-          }
-          onStreamingThinkingRevealStateChange={onStreamingThinkingRevealStateChange}
         />
       </React.Fragment>
     )

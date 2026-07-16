@@ -41,12 +41,10 @@ export function formatBackgroundTaskDuration(
 
   const elapsedMinutes = Math.floor(elapsedSeconds / 60)
   const seconds = elapsedSeconds % 60
-  if (elapsedMinutes < 60) {
-    return t('status.elapsedMinutesSeconds', {
+  if (elapsedMinutes < 60) return t('status.elapsedMinutesSeconds', {
       minutes: elapsedMinutes,
       seconds,
     })
-  }
 
   return t('status.elapsedHoursMinutes', {
     hours: Math.floor(elapsedMinutes / 60),

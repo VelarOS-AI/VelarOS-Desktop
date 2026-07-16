@@ -1,0 +1,446 @@
+/**
+ * FlaggedTaskService — 项目问题库的权威服务：登记、去重、并行修复调度。
+ *
+ * agent（主 agent 或子 agent）干活时用 `flag_task` 把界外发现沉淀成问题库
+ * 条目（SQLite，按 workspaceRoot 归档）；聊天流内只落一张只读记录卡，
+ * 管理与决策集中在 workbench「问题」面板。
+ *
+ * 修复执行照定时任务的无头模式在派生会话中运行；批量采纳时按**文件集冲突
+ * 感知调度**并行：同一项目内声明文件集不相交的修复并行执行，相交或未声明
+ * 文件的串行排队；全局并发受 {@link MaxConcurrentFixes} 约束。执行过程
+ * transcript 终态落库供 workbench 回放；状态翻转经 IPC 推送。
+ */
+import { createHash } from 'node:crypto'
+
+import type { ModelMessage } from 'ai'
+import { BrowserWindow } from 'electron'
+
+import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
+import { AppError } from '@velaros/core/error'
+import type {
+  FlaggedTaskDetail,
+  FlaggedTaskRecord,
+  FlaggedTaskStatus,
+  FlaggedTaskSuggestion,
+} from '@velaros/core/types'
+import { IpcChannel } from '@velaros/ipc'
+
+import type { ConfigService } from '../config/Service'
+import { ExecutionEventBus } from '../execution/Events'
+import type { SoloExecutionService } from '../execution/Solo'
+import { typedIpc } from '../ipc/TypedIpc'
+import { resolveExecutionChatConfig } from '../model/ExecutionChatConfig'
+import { resolveScheduledTaskToolPolicy } from '../scheduler/ScheduledTaskToolPolicy'
+import { ScheduledTaskTranscriptRecorder } from '../scheduler/ScheduledTaskTranscriptRecorder'
+import { FlaggedTaskRepository } from '../storage/agent/FlaggedTaskRepository'
+
+import type { AgentRunnerConfig } from './AgentRunner'
+
+const log = Log.tag('FlaggedTaskService')
+
+/** 单来源会话未决条目上限：防滥用，超出后 flag 请求被温和拒绝。 */
+const MaxPendingSuggestionsPerSession = 6
+/** 修复执行的全局并发上限（对齐子 agent 并发默认值）。 */
+const MaxConcurrentFixes = 4
+/** 执行结论摘要的展示上限。 */
+const MaxSummaryChars = 600
+const FlaggedTaskSessionPrefix = 'flagged-task-'
+
+export interface FlaggedTaskWorkspaceRuntime {
+  getActiveRootPath(sessionId: string): Nullable<string>
+  runWithRootOverride?(
+    sessionId: string,
+    rootPath: string,
+    action: () => Promise<void>
+  ): Promise<void>
+}
+
+interface FlagInput {
+  title: string
+  tldr: string
+  prompt: string
+  files: string[]
+}
+
+interface FlagOutcome {
+  accepted: boolean
+  suggestion?: FlaggedTaskSuggestion
+  /** 指纹去重命中：同一问题已在库中。 */
+  duplicateOf?: FlaggedTaskSuggestion
+  reason?: string
+}
+
+/** 同一 workspaceRoot 的修复调度车道。 */
+interface RootLane {
+  /** 正在运行的修复占用的（归一化）文件集。 */
+  runningFiles: Set<string>
+  /** 未声明文件的修复独占整条车道。 */
+  runningExclusive: boolean
+  runningCount: number
+  queue: string[]
+}
+
+export class FlaggedTaskService {
+  readonly #lanes = new Map<string, RootLane>()
+  #globalRunning = 0
+  #recovered = false
+
+  constructor(
+    private readonly soloExecutionService: SoloExecutionService,
+    private readonly configService: ConfigService,
+    private readonly workspaceRuntime: FlaggedTaskWorkspaceRuntime,
+    private readonly repository: FlaggedTaskRepository = new FlaggedTaskRepository()
+  ) {}
+
+  /** agent 沉淀一个发现；指纹重复合并计数，超未决上限温和拒绝。 */
+  public async flag(sessionId: string, input: FlagInput): Promise<FlagOutcome> {
+    this.#recoverInterruptedRuns()
+    const workspaceRoot = this.workspaceRuntime.getActiveRootPath(sessionId)
+    const fingerprint = buildFingerprint(workspaceRoot, input.title)
+
+    const existing = this.repository.findOpenByFingerprint(fingerprint)
+    if (existing) {
+      const bumped = this.repository.incrementDuplicateCount(existing.suggestion.id, Date.now())
+      if (bumped) this.#broadcast(bumped)
+      return {
+        accepted: false,
+        duplicateOf: existing.suggestion,
+        reason: `同一问题已在问题库中（「${existing.suggestion.title}」，已被发现 ${
+          (bumped ?? existing).duplicateCount + 1
+        } 次），本次不再重复登记。继续当前任务。`,
+      }
+    }
+
+    const pendingCount = this.repository.countPendingBySourceSession(sessionId)
+    if (pendingCount >= MaxPendingSuggestionsPerSession)
+      return {
+        accepted: false,
+        reason: `当前会话已沉淀 ${pendingCount} 个未决问题，先等用户处理再登记新的；也检查是否把同一发现重复上报了。`,
+      }
+
+    const suggestion: FlaggedTaskSuggestion = {
+      id: crypto.randomUUID(),
+      title: input.title,
+      tldr: input.tldr,
+      prompt: input.prompt,
+      files: input.files,
+      workspaceRoot,
+      space: workspaceRoot ? WorkspaceSpaceKind.Project : WorkspaceSpaceKind.System,
+      createdAt: Date.now(),
+    }
+    const record: FlaggedTaskRecord = {
+      suggestion,
+      sessionId,
+      status: 'pending',
+      summary: null,
+      duplicateCount: 0,
+      updatedAt: Date.now(),
+    }
+    this.repository.insert(record, fingerprint)
+    this.#broadcast(record)
+    return { accepted: true, suggestion }
+  }
+
+  public async listBySourceSession(sessionId: string): Promise<FlaggedTaskRecord[]> {
+    this.#recoverInterruptedRuns()
+    return this.repository.listBySourceSession(sessionId)
+  }
+
+  public async listByWorkspaceRoot(workspaceRoot: Nullable<string>): Promise<FlaggedTaskRecord[]> {
+    this.#recoverInterruptedRuns()
+    return this.repository.listByWorkspaceRoot(workspaceRoot ?? null)
+  }
+
+  public async getDetail(taskId: string): Promise<FlaggedTaskDetail> {
+    const record = this.repository.get(taskId)
+    if (!record) throw new AppError('NOT_FOUND', '建议任务不存在或已被清理。')
+    return { record, transcript: this.repository.getTranscript(taskId) }
+  }
+
+  public async dismiss(taskId: string): Promise<FlaggedTaskRecord> {
+    const record = this.repository.get(taskId)
+    if (!record) throw new AppError('NOT_FOUND', '建议任务不存在或已被清理。')
+    if (record.status !== 'pending') return record
+    return this.#transition(taskId, 'dismissed', null)
+  }
+
+  public async accept(taskId: string): Promise<FlaggedTaskRecord> {
+    const records = await this.acceptMany([taskId])
+    const record = records[0]
+    if (!record) throw new AppError('NOT_FOUND', '建议任务不存在或已被清理。')
+    return record
+  }
+
+  /**
+   * 批量采纳：全部先落 queued，再按车道调度。
+   * 文件集不相交的修复并行执行；相交或未声明文件的自动串行。
+   */
+  public async acceptMany(taskIds: string[]): Promise<FlaggedTaskRecord[]> {
+    this.#recoverInterruptedRuns()
+    const results: FlaggedTaskRecord[] = []
+    for (const taskId of taskIds) {
+      const record = this.repository.get(taskId)
+      if (!record) continue
+      if (record.status !== 'pending') {
+        results.push(record)
+        continue
+      }
+      const queued = this.#transition(taskId, 'queued', null)
+      results.push(queued)
+      const lane = this.#laneFor(queued.suggestion.workspaceRoot)
+      lane.queue.push(taskId)
+    }
+    this.#pumpAllLanes()
+    return results
+  }
+
+  // ─── 车道调度 ───────────────────────────────────────────────────────────────
+
+  #laneFor(workspaceRoot: Nullable<string>): RootLane {
+    const key = workspaceRoot ?? '#no-root'
+    let lane = this.#lanes.get(key)
+    if (!lane) {
+      lane = { runningFiles: new Set(), runningExclusive: false, runningCount: 0, queue: [] }
+      this.#lanes.set(key, lane)
+    }
+    return lane
+  }
+
+  #pumpAllLanes(): void {
+    for (const lane of this.#lanes.values()) this.#pumpLane(lane)
+  }
+
+  #pumpLane(lane: RootLane): void {
+    while (this.#globalRunning < MaxConcurrentFixes) {
+      const nextIndex = lane.queue.findIndex((taskId) => this.#canStartInLane(lane, taskId))
+      if (nextIndex < 0) return
+      const [taskId] = lane.queue.splice(nextIndex, 1)
+      const record = this.repository.get(taskId!)
+      if (!record || record.status !== 'queued') continue
+      this.#startRun(lane, record)
+    }
+  }
+
+  #canStartInLane(lane: RootLane, taskId: string): boolean {
+    if (lane.runningExclusive) return false
+    const record = this.repository.get(taskId)
+    if (!record) return true
+    const files = normalizeFiles(record.suggestion.files)
+    // 未声明文件：独占车道，等到车道空闲。
+    if (files.length === 0) return lane.runningCount === 0
+    return files.every((file) => !lane.runningFiles.has(file))
+  }
+
+  #startRun(lane: RootLane, record: FlaggedTaskRecord): void {
+    const files = normalizeFiles(record.suggestion.files)
+    const exclusive = files.length === 0
+    lane.runningCount += 1
+    lane.runningExclusive = lane.runningExclusive || exclusive
+    files.forEach((file) => lane.runningFiles.add(file))
+    this.#globalRunning += 1
+
+    const running = this.#transition(record.suggestion.id, 'running', null)
+    void this.#run(running)
+      .catch((error) => {
+        log.error('建议任务执行意外失败', {
+          taskId: record.suggestion.id,
+          error: AppError.getMessage(error),
+        })
+        this.#transition(record.suggestion.id, 'failed', AppError.getMessage(error))
+      })
+      .finally(() => {
+        lane.runningCount -= 1
+        if (exclusive) lane.runningExclusive = false
+        files.forEach((file) => lane.runningFiles.delete(file))
+        this.#globalRunning -= 1
+        this.#pumpAllLanes()
+      })
+  }
+
+  // ─── 无头执行 ───────────────────────────────────────────────────────────────
+
+  async #run(record: FlaggedTaskRecord): Promise<void> {
+    const { suggestion } = record
+    const config = this.#buildAgentConfig(suggestion)
+    if (config.provider.isBlank || config.model.isBlank) {
+      this.#transition(suggestion.id, 'failed', '尚未配置模型供应商或模型，无法执行修复。')
+      return
+    }
+    const abortController = new AbortController()
+    const sourceSessionId = `${FlaggedTaskSessionPrefix}${suggestion.id}`
+    const recorder = new ScheduledTaskTranscriptRecorder()
+    const summaryRecorder = createSummaryRecorder()
+    const events = new ExecutionEventBus({
+      agent: (event) => {
+        // transcript 与摘要都是旁路记录，绝不让记录失败打断执行。
+        try {
+          recorder.handle(event)
+          summaryRecorder.handle(event)
+        } catch (tapError) {
+          log.warn('建议任务 transcript 记录失败', { error: AppError.getMessage(tapError) })
+        }
+      },
+    })
+    const messages: ModelMessage[] = [{ role: 'user', content: this.#buildTaskPrompt(suggestion) }]
+
+    try {
+      const runAction = async (): Promise<void> => {
+        await this.soloExecutionService.run({
+          sourceSessionId,
+          messages,
+          config,
+          abortSignal: abortController.signal,
+          events,
+        })
+      }
+      if (suggestion.workspaceRoot && this.workspaceRuntime.runWithRootOverride) {
+        await this.workspaceRuntime.runWithRootOverride(
+          sourceSessionId,
+          suggestion.workspaceRoot,
+          runAction
+        )
+      } else {
+        await runAction()
+      }
+      this.repository.saveTranscript(suggestion.id, recorder.getBlocks())
+      this.#transition(
+        suggestion.id,
+        'completed',
+        summaryRecorder.read() ?? '执行完成，但 agent 未产出文字结论。'
+      )
+    } catch (error) {
+      this.repository.saveTranscript(suggestion.id, recorder.getBlocks())
+      this.#transition(suggestion.id, 'failed', AppError.getMessage(error))
+    }
+  }
+
+  /** 照定时任务的无人值守配置组装：精确工具白名单、never-ask、独立 surface。 */
+  #buildAgentConfig(suggestion: FlaggedTaskSuggestion): AgentRunnerConfig {
+    const chatConfig = resolveExecutionChatConfig(
+      this.configService.chatConfig,
+      this.configService.systemConfig,
+      {}
+    )
+    const space = suggestion.space ?? WorkspaceSpaceKind.System
+    const toolPolicy = resolveScheduledTaskToolPolicy({
+      space,
+      promptFeatures: [],
+      goalMode: false,
+    })
+    return {
+      provider: chatConfig.provider,
+      model: chatConfig.model,
+      apiKey: chatConfig.apiKey,
+      baseURL: chatConfig.baseURL,
+      space,
+      thinkingDepth: this.configService.systemConfig.thinkingDepth,
+      permissionConfirmationMode: 'never-ask',
+      unattended: true,
+      workspaceSandboxEnabled: false,
+      autoMemoryEnabled: false,
+      promptFeatures: toolPolicy.promptFeatures,
+      goalMode: false,
+      tools: toolPolicy.tools,
+      browserActionPolicy: toolPolicy.browserActionPolicy,
+      agentSurfaceId: 'scheduled-task',
+    }
+  }
+
+  #buildTaskPrompt(suggestion: FlaggedTaskSuggestion): string {
+    return [
+      '当前运行上下文：VelarOS 问题库修复任务（用户在问题面板采纳了一条 agent 顺手发现）。',
+      '这不是普通聊天；请按无人值守任务执行，不要向用户提问。',
+      `任务标题：${suggestion.title}`,
+      suggestion.workspaceRoot ? `关联工作区目录：${suggestion.workspaceRoot}` : null,
+      suggestion.files.length
+        ? `声明涉及文件（改动尽量控制在此范围内，超出范围前先确认必要性）：\n${suggestion.files.map((file) => `- ${file}`).join('\n')}`
+        : null,
+      '',
+      '任务描述（自包含，按此执行）：',
+      suggestion.prompt,
+      '',
+      '硬要求：',
+      '1. 改动保持最小，只做任务描述里的事。',
+      '2. 修复完成后必须验证（类型检查/构建/或任务描述给出的完成判据），验证不过不要宣称完成。',
+      '3. 最后一段话给出简短结论：做了什么改动、验证结果如何。这段话会展示在用户的问题面板上。',
+    ]
+      .filter((line): line is string => line !== null)
+      .join('\n')
+  }
+
+  #transition(
+    taskId: string,
+    status: FlaggedTaskStatus,
+    summary: Nullable<string>
+  ): FlaggedTaskRecord {
+    const record = this.repository.updateStatus(
+      taskId,
+      status,
+      summary ? summary.slice(0, MaxSummaryChars) : null,
+      Date.now()
+    )
+    this.#broadcast(record)
+    return record
+  }
+
+  #broadcast(record: FlaggedTaskRecord): void {
+    for (const window of BrowserWindow.getAllWindows()) {
+      if (window.isDestroyed()) continue
+      typedIpc.renderer.send(window.webContents, IpcChannel.Chat_FlaggedTaskChanged, {
+        sessionId: record.sessionId,
+        workspaceRoot: record.suggestion.workspaceRoot,
+        record,
+      })
+    }
+  }
+
+  /** 惰性一次性回灌：把上次进程终止时中断的 queued/running 落为 failed。 */
+  #recoverInterruptedRuns(): void {
+    if (this.#recovered) return
+    this.#recovered = true
+    try {
+      this.repository.failInterruptedRuns(Date.now())
+    } catch (error) {
+      log.warn('问题库启动回灌失败', { error: AppError.getMessage(error) })
+    }
+  }
+}
+
+function buildFingerprint(workspaceRoot: Nullable<string>, title: string): string {
+  const normalizedTitle = title.toLowerCase().replaceAll(/\s+/gu, ' ').trim()
+  return createHash('sha256')
+    .update(`${workspaceRoot ?? ''}\n${normalizedTitle}`)
+    .digest('hex')
+}
+
+function normalizeFiles(files: string[]): string[] {
+  return [...new Set(files.map((file) => file.trim()).filter((file) => !!file))]
+}
+
+/** 累积无头执行的文本输出，取最后一段作为展示给用户的结论摘要。 */
+function createSummaryRecorder(): {
+  handle: (event: { type: string; [key: string]: unknown }) => void
+  read: () => Nullable<string>
+} {
+  const segments: string[] = []
+  let activeText = false
+  return {
+    handle: (event) => {
+      if (event.type === 'text-delta' && isString(event.text)) {
+        if (event.text.length === 0) return
+        if (!activeText) {
+          segments.push(event.text)
+          activeText = true
+        } else {
+          segments[segments.length - 1] += event.text
+        }
+        return
+      }
+      if (event.type !== 'reasoning-delta') activeText = false
+    },
+    read: () => {
+      const last = segments.findLast((segment) => !segment.trim().isBlank)
+      return last ? last.trim() : null
+    },
+  }
+}

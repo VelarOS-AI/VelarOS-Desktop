@@ -31,6 +31,7 @@ import { Radio, RadioGroup } from '@velaros/ui/primitives/forms/RadioGroup'
 import { Select } from '@velaros/ui/primitives/forms/Select'
 import { Textarea } from '@velaros/ui/primitives/forms/Textarea'
 import { ActionCard, ActionCardIconButton } from '@velaros/ui/product/layout/ActionCard'
+import { CardTextButton } from '@velaros/ui/product/layout/CardKit'
 
 import {
   fieldHtmlId,
@@ -421,15 +422,13 @@ export function UserActionCard({
           />
           {!!formSubmitEntry && (
             <div className={styles.formSubmitRow}>
-              <Button
-                size="sm"
-                variant="ghost"
-                className={cx('actionTextButton', 'actionApprove')}
+              <CardTextButton
+                tone="approve"
                 disabled={viewModel.isActionButtonDisabled(formSubmitEntry)}
                 onClick={() => viewModel.submitAction(formSubmitEntry)}
               >
                 {t('userActionForm.submit')}
-              </Button>
+              </CardTextButton>
             </div>
           )}
         </div>
@@ -478,9 +477,8 @@ export function UserActionCard({
     if (!viewModel.shouldShowSkipButton) return null
 
     return (
-      <Button
-        size="sm"
-        variant="ghost"
+      <CardTextButton
+        tone="neutral"
         hoverBackground={false}
         className={className}
         disabled={
@@ -489,7 +487,7 @@ export function UserActionCard({
         onClick={viewModel.skipCard}
       >
         {t('common.skip')}
-      </Button>
+      </CardTextButton>
     )
   }
   const renderChoiceActions = (): Nullable<ReactElement> => {
@@ -587,19 +585,14 @@ export function UserActionCard({
                 if (shouldRenderTextAction(action))
                   // 只留文字（卡片左侧已有语义图标）；对齐确认卡的配色：拒绝红、其它正向动作绿。
                   return (
-                    <Button
+                    <CardTextButton
                       key={entry.key}
-                      size="sm"
-                      variant="ghost"
-                      className={cx(
-                        'actionTextButton',
-                        action.kind === 'reject' ? 'actionReject' : 'actionApprove'
-                      )}
+                      tone={action.kind === 'reject' ? 'reject' : 'approve'}
                       disabled={buttonDisabled}
                       onClick={() => viewModel.submitAction(entry)}
                     >
                       {label}
-                    </Button>
+                    </CardTextButton>
                   )
 
                 return (

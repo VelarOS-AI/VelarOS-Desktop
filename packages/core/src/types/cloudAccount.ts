@@ -203,6 +203,19 @@ export type CloudGoogleDesktopSession =
 export interface CloudAccountSignInRequest {
   email: string
   password: string
+  /** 抢占登录：把当前持有离线座位的设备下线后在本机登录。 */
+  takeover?: boolean
+}
+
+export interface CloudAccountGoogleSignInRequest {
+  takeover?: boolean
+}
+
+/** DESKTOP_OFFLINE_SEAT_OCCUPIED 错误 details 里的占用设备信息。 */
+export interface CloudSeatOccupiedDeviceInfo {
+  deviceName?: string
+  platform?: string
+  lastSeenAt?: string
 }
 
 export interface CloudAccountRedeemRequest {

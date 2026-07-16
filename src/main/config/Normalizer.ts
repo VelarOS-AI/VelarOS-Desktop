@@ -91,13 +91,33 @@ class ConfigNormalizer {
 
   /** 归一化完整配置。 */
   public normalizeStore(input: PersistedConfigStoreInput): ConfigStoreShape {
+    const persistedDynamicProviderIds = this.collectPersistedDynamicProviderIds(input.system)
     const chat = this.normalizeChatConfig(input.chat)
-    const system = this.normalizeSystemConfig(input.system, chat)
+    const system = this.normalizeSystemConfig(input.system, chat, persistedDynamicProviderIds)
 
     return {
       chat,
       system,
     }
+  }
+
+  /**
+   * 从持久化 providerRuntimeConfigs 收集 provider-script 动态 provider id。
+   *
+   * 插件注入的 provider（如 airjelly）在插件运行时启动后才进入静态清单，而 ConfigStore
+   * 的首次读取发生在插件注册之前。磁盘上带 providerScript 清单的行就是该 provider 存在的
+   * 持久化证据——归一化不得因“此刻查不到”把用户选择重置回默认 provider 并写回磁盘
+   * （那等于永久删掉用户的模型选择）。
+   */
+  private collectPersistedDynamicProviderIds(
+    system?: PersistedSystemConfigInput
+  ): ReadonlySet<string> {
+    const ids = new Set<string>()
+    system?.providerRuntimeConfigs?.forEach((item) => {
+      const id = item.provider.trim()
+      if (!id.isBlank && isPresent(item.providerScript)) ids.add(id)
+    })
+    return ids
   }
 
   /** 判断归一化是否改变了原始持久化数据，若改变则可以写回磁盘。 */
@@ -141,7 +161,23 @@ class ConfigNormalizer {
   }
 
   /** 归一化聊天配置。 */
-  private normalizeChatConfig(input?: PersistedChatConfigInput): ChatConfig {
+  private normalizeChatConfig(input: PersistedChatConfigInput): ChatConfig {
+    const rawProvider = input?.provider?.trim() ?? ''
+    // provider-script 动态 provider（AirJelly 等插件注入）注册晚于本次读取：静态清单此刻
+    // 查不到它。任何非空但静态清单不认识的 provider 一律视作「等待插件注册的动态 provider」
+    // 原样保留其持久化字段——绝不因「此刻查不到」把用户选择重置回默认并写回磁盘（那等于每次
+    // 重启永久删掉用户的模型选择，正是 airjelly 被打回 velar 的根因）。插件注入器只在内存注册、
+    // 不持久化 providerScript 行，所以不能依赖 persistedDynamicProviderIds 作为唯一证据。
+    // 真正失效（provider 拼写错误/插件永久卸载）由发送前 preflight 校验提示，此处不做裁决。
+    if (!rawProvider.isBlank && !this.normalizeProviderId(rawProvider))
+      return {
+        provider: rawProvider as ChatProviderId,
+        apiKey: input?.apiKey ?? DefaultChatConfig.apiKey,
+        baseURL: input?.baseURL ?? '',
+        model: input?.model ?? '',
+        systemPromptAppend: input?.systemPromptAppend ?? DefaultChatConfig.systemPromptAppend,
+      }
+
     const inputProvider = this.normalizeProviderId(input?.provider)
     const provider = inputProvider ?? DefaultChatConfig.provider
     const providerDefaults = this.getProviderRuntimeDefaults(provider)
@@ -171,7 +207,8 @@ class ConfigNormalizer {
   /** 归一化系统配置。 */
   private normalizeSystemConfig(
     input: PersistedSystemConfigInput,
-    chatConfig: ChatConfig
+    chatConfig: ChatConfig,
+    persistedDynamicProviderIds: ReadonlySet<string>
   ): SystemConfig {
     return {
       thinkingDepth: isNotUndefined(input?.thinkingDepth)
@@ -193,7 +230,8 @@ class ConfigNormalizer {
       prompt: this.normalizePromptConfig(input?.prompt),
       providerRuntimeConfigs: this.normalizeProviderRuntimeConfigs(
         input?.providerRuntimeConfigs ?? [],
-        chatConfig
+        chatConfig,
+        persistedDynamicProviderIds
       ),
       openRouter: this.normalizeOpenRouterConfig(input?.openRouter),
       knowledgeEmbedding: this.normalizeKnowledgeEmbeddingConfig(input?.knowledgeEmbedding),
@@ -270,18 +308,47 @@ class ConfigNormalizer {
    */
   private normalizeProviderRuntimeConfigs(
     providerRuntimeConfigs: PersistedProviderRuntimeConfigInput[],
-    chatConfig: Pick<ChatConfig, 'provider' | 'apiKey' | 'baseURL' | 'model'>
+    chatConfig: Pick<ChatConfig, 'provider' | 'apiKey' | 'baseURL' | 'model'>,
+    persistedDynamicProviderIds: ReadonlySet<string>
   ): AgentProviderRuntimeConfig[] {
     const fallbackConfigs = this.defaultProviderRuntimeConfigs
     const matchedByProvider = this.createProviderRuntimeConfigMap(providerRuntimeConfigs)
-
-    return fallbackConfigs.map((fallback) =>
+    const normalized = fallbackConfigs.map((fallback) =>
       this.normalizeProviderRuntimeConfig(
         fallback,
         matchedByProvider.get(fallback.provider),
         chatConfig
       )
     )
+
+    // provider-script 动态 provider 尚未注册时不在 fallback 清单里：磁盘行（含 providerScript
+    // 清单）原样保留，避免首读归一化把插件 provider 的运行配置从磁盘上抹掉。
+    const knownProviders = new Set<string>(normalized.map((config) => config.provider))
+    const preservedDynamicRows = providerRuntimeConfigs
+      .filter((item) => {
+        const id = item.provider.trim()
+        return !knownProviders.has(id) && persistedDynamicProviderIds.has(id)
+      })
+      .map((item) => this.preservePersistedDynamicProviderRuntimeConfig(item, chatConfig))
+
+    return [...normalized, ...preservedDynamicRows]
+  }
+
+  /** 未注册动态 provider 的持久化运行配置：字段原样透传，仅补类型层缺省。 */
+  private preservePersistedDynamicProviderRuntimeConfig(
+    input: PersistedProviderRuntimeConfigInput,
+    chatConfig: Pick<ChatConfig, 'provider'>
+  ): AgentProviderRuntimeConfig {
+    const provider = input.provider.trim() as ChatProviderId
+    return {
+      provider,
+      enabled: provider === chatConfig.provider ? true : input.enabled,
+      apiKey: input.apiKey,
+      baseURL: input.baseURL,
+      defaultModel: input.defaultModel,
+      providerScript: (input.providerScript ?? null) as AgentProviderRuntimeConfig['providerScript'],
+      adapter: this.normalizeProviderAdapterConfig(input.adapter),
+    }
   }
 
   /** 把持久化 provider runtime 配置按 provider id 建索引。 */

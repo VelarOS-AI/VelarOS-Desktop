@@ -131,7 +131,11 @@ function AuthorizedPluginMarketplacePanel(): ReactElement {
       )}
 
       {model.plugins.map((plugin) => (
-        <SettingsCard key={plugin.id} className={styles.pluginCard}>
+        <SettingsCard
+          key={plugin.id}
+          className={styles.pluginCard}
+          data-tour-id={`plugin-card-${plugin.id}`}
+        >
           <div className={styles.pluginMain}>
             <div className={styles.pluginTitleRow}>
               {!!plugin.upstreamUrl && (

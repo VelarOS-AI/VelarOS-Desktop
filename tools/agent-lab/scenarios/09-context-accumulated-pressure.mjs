@@ -2,13 +2,14 @@
 // 多个大文件后，早期结果落到历史更早处应被注意力路由换成句柄（controlPlaneLedger 出现 handle/
 // reference），此时问一个需要召回早期内容的问题，检验 recall_context 闭环。
 import { check, contextMetrics } from '../analyze.mjs'
+
 import { makeProject } from './_helpers.mjs'
 
 function bigFile(tag, needle) {
   const lines = []
   for (let i = 1; i <= 400; i += 1) lines.push(`${tag} line ${i}: 累积上下文压力填充内容，用于把历史推向裁剪阈值。`)
   if (needle) lines.push(`NEEDLE_${tag}=${needle}`)
-  return lines.join('\n') + '\n'
+  return `${lines.join('\n')  }\n`
 }
 
 export default {

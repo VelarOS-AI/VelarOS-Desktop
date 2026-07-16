@@ -10,18 +10,26 @@ import {
   ProjectDiscoveryRootsPanel,
   SystemPromptAppendField,
 } from '@components/business/system'
+import { usePetWindowSettings } from '@hooks/settings/usePetWindowSettings'
 import {
   useDefaultEditorSettings,
   useGitSettings,
   useSystemSettings,
 } from '@hooks/settings/useSystemSettings'
+import { useI18n } from '@/i18n'
+import { useCloudFeatureAccess } from '@/runtime/account/CloudAccountContext'
 
 import { PrimaryColorPicker } from './PrimaryColorPicker'
 
 export function SystemSettingsSection(): ReactElement {
+  const { t } = useI18n()
   const settings = useSystemSettings()
   const defaultEditor = useDefaultEditorSettings()
   const gitSettings = useGitSettings()
+  // 桌面宠物内测门控：普通账号暂不露出开关。
+  const featureAccess = useCloudFeatureAccess()
+  // 桌面宠物常驻开关（状态逻辑在 hooks/settings，组件保持纯渲染）。
+  const petSettings = usePetWindowSettings()
 
   return (
     <SettingsSection title={settings.title}>
@@ -85,6 +93,16 @@ export function SystemSettingsSection(): ReactElement {
           placeholder={settings.systemPromptAppend.placeholder}
           onChange={settings.systemPromptAppend.onChange}
         />
+
+        {featureAccess.experimentalFeatures && (
+          <SettingsRow title={t('settings.petLabel')} description={t('settings.petHint')}>
+            <Switch
+              size="sm"
+              checked={petSettings.enabled}
+              onCheckedChange={petSettings.onToggle}
+            />
+          </SettingsRow>
+        )}
       </SettingsCard>
 
       <SettingsSection title={settings.advancedRuntime.title} data-settings-advanced-runtime>

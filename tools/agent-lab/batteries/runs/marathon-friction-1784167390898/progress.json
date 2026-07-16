@@ -1,0 +1,15 @@
+{
+  "records": [
+    {
+      "task": "F1-multistep-edit",
+      "sessionId": "friction-F1-multistep-edit-1784167390956",
+      "durationMs": 78730,
+      "timedOut": false,
+      "firedCount": 0,
+      "failCount": 0,
+      "failedTools": [],
+      "answerHead": "Internal Server Error"
+    }
+  ],
+  "aggregate": {}
+}

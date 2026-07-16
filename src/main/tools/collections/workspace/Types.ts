@@ -3,7 +3,6 @@ import type {
   SystemToolInstallSuggestion,
   ToolExecutionApi,
   ToolPermission,
-  WorkspaceAutoApprovalNotice,
   WorkspaceCommandResult,
   WorkspaceFileEntry,
   WorkspaceFindFilesOptions,
@@ -20,16 +19,15 @@ import type {
   WorkspaceVerificationRunResult,
   WorkspaceVerificationStatus,
 } from '@velaros/core/types'
-import type { WorkspaceKernel } from '@velaros/workspace'
-
-import type { CodingVerificationFailure } from '../../context/CodingSessionTypes'
-import type { ToolWorkspaceSandboxApi } from '../../ToolContextTypes'
-
 // 授权契约权威在 @velaros/core/types/workspace,别在这里重新定义(曾漂移)。
 import type {
   WorkspaceAuthorizationDecision,
   WorkspaceMutationAuthorizationInput,
 } from '@velaros/core/types'
+import type { WorkspaceKernel } from '@velaros/workspace'
+
+import type { CodingVerificationFailure } from '../../context/CodingSessionTypes'
+import type { ToolWorkspaceSandboxApi } from '../../ToolContextTypes'
 
 export type { WorkspaceAuthorizationDecision }
 

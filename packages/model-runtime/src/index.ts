@@ -32,9 +32,6 @@ export type {
 } from './ModelRequestTypes'
 export { OpenAICompatibleModelAdapter } from './OpenAICompatibleModelAdapter'
 export { OpenAIModelAdapter } from './OpenAIModelAdapter'
-export { velarCloudModelRuntime } from './VelarCloudModelRuntime'
-export type { VelarCloudModelRuntimeBinding } from './VelarCloudModelRuntime'
-export { VelarModelAdapter } from './VelarModelAdapter'
 export {
   applyPromptCacheCallOptions,
   applyPromptCacheProviderOptions,
@@ -43,18 +40,18 @@ export {
   mergeSessionPromptCacheProviderOptions,
   resolveSessionPromptCacheKey,
 } from './PromptCacheModelOptions'
+export { ProviderRawStreamText } from './ProviderRawStreamText'
 export {
-  ProviderScriptModelAdapter,
-  ProviderScriptRegistry,
-  providerScriptRegistry,
-  resolveProviderScriptDevConfigCandidates,
   type ProviderScriptDefinition,
   type ProviderScriptHelpers,
   type ProviderScriptHostBridge,
+  ProviderScriptModelAdapter,
+  ProviderScriptRegistry,
+  providerScriptRegistry,
   type ProviderScriptRegistryOptions,
   type ProviderScriptRuntimeMetadata,
+  resolveProviderScriptDevConfigCandidates,
 } from './ProviderScriptRegistry'
-export { ProviderRawStreamText } from './ProviderRawStreamText'
 export { readProviderCacheWriteInputTokens } from './ProviderStreamUsage'
 export {
   applyThinkingDepthProviderOptions,
@@ -64,3 +61,6 @@ export {
   resolveThinkingBudget,
   resolveThinkingDepthEffort,
 } from './ThinkingDepthModelOptions'
+export type { VelarCloudModelRuntimeBinding } from './VelarCloudModelRuntime'
+export { velarCloudModelRuntime } from './VelarCloudModelRuntime'
+export { VelarModelAdapter } from './VelarModelAdapter'

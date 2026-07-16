@@ -255,6 +255,10 @@ class ExecutionEventBus {
         }
 
         if (event.type === 'notice' && options) {
+          // 建议任务卡要渲染在主会话流里（用户在那里决策），不能只埋进
+          // 子 agent 的 worker 线程详情——上浮为父级 notice；主会话侧按
+          // suggestion id 去重，双份不会产生重复卡。
+          if (event.kind === 'flagged-task') this.emitNotice(event)
           this.emitWorkerThread({
             kind: 'worker-thread',
             event: 'chat-event',

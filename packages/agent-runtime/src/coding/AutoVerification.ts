@@ -76,7 +76,6 @@ function buildCapabilityResolver(toolContext: AutoVerificationToolContext): Remi
       .map((tool) => tool.name)
 }
 
-const AUTO_VERIFY_TOOL_NAME = 'auto_verify'
 
 function buildAutoVerificationReminderInput(
   toolContext: AutoVerificationToolContext,

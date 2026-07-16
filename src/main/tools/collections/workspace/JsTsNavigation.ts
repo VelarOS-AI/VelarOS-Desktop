@@ -32,29 +32,20 @@ import type {
   LanguageToolContext,
   ListExportsInput,
 } from './LanguageService'
-
 // 共享脚手架(LanguageService):三份逐行同构拷贝已收敛,语言差异只剩默认扩展名表。
 import {
   collectSourceFiles,
-  DefaultNavigationLimit,
-  scanImporters,
-  scanReferences,
   compactStatement,
-  DefaultNavigationMaxDepth as DefaultMaxDepth,
-  hasMatchingExtension as isJsTsFile,
+  DefaultNavigationLimit,
   lineAt,
-  normalizeExtensionsWithDefault,
   normalizeSourcePath as normalizePath,
   readSourceFile,
+  scanImporters,
+  scanReferences,
   type SourceFileSelection as FileSelection,
-  sourceFileExtension as fileExtension,
 } from './LanguageService'
 
 const DefaultJsTsExtensions = ['ts', 'tsx', 'js', 'jsx', 'mts', 'cts', 'mjs', 'cjs'] as const
-
-function normalizeExtensions(input?: string[]): string[] {
-  return normalizeExtensionsWithDefault(input, DefaultJsTsExtensions)
-}
 
 function collectJsTsFiles(
   ctx: LanguageToolContext,

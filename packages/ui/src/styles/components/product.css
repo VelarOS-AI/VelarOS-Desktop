@@ -197,6 +197,251 @@
     flex-shrink: 0;
   }
 
+/* ─── ActionCard 富卡：stack 布局 / dismiss / muted ─────────────────────────── */
+
+/* stack：图标顶对齐、标题换行、正文纵向堆叠——取代各卡的 align-items/title-nowrap
+   覆盖与 grid+display:contents hack。 */
+.velar-action-card-stack {
+  align-items: flex-start;
+}
+
+.velar-action-card-stack .velar-action-card-icon {
+  margin-top: 1px;
+}
+
+.velar-action-card-stack .velar-action-card-body {
+  align-items: flex-start;
+}
+
+.velar-action-card-stack .velar-action-card-title,
+.velar-action-card-stack .velar-action-card-description {
+  overflow: visible;
+  white-space: normal;
+  text-overflow: clip;
+}
+
+/* 关键：content 区子项必须能收缩到 0，否则长不可断内容（绝对路径/长 token）
+   会撑破卡宽横向溢出。单列 minmax(0,1fr) + 子项 min-width:0 兜住所有 stack 卡。 */
+.velar-action-card-stack .velar-action-card-content {
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.velar-action-card-stack .velar-action-card-content > * {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.velar-action-card-compact {
+  padding: 10px 12px;
+}
+
+.velar-action-card-muted {
+  opacity: 0.68;
+}
+
+.velar-action-card-dismissable {
+  position: relative;
+}
+
+.velar-action-card-dismiss {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border: none;
+  border-radius: var(--ui-radius-control);
+  background: transparent;
+  color: var(--foreground-tertiary);
+  cursor: pointer;
+  transition: background var(--ui-transition-fast), color var(--ui-transition-fast);
+}
+
+.velar-action-card-dismiss:hover {
+  background: rgba(17, 17, 17, 0.06);
+  color: var(--foreground-secondary);
+}
+
+/* ─── CardKit 零件 ─────────────────────────────────────────────────────────── */
+
+/* tone → (soft 底, solid 字)。零件盒统一从这套变量取色，消除各卡 20+ 份 --status-* 死值。 */
+.velar-card-pill-neutral {
+  --card-accent: var(--foreground-tertiary);
+  --card-accent-soft: var(--surface-subtle);
+}
+.velar-card-pill-info {
+  --card-accent: var(--status-blue);
+  --card-accent-soft: var(--status-blue-soft);
+}
+.velar-card-pill-success {
+  --card-accent: var(--status-green);
+  --card-accent-soft: var(--status-green-soft);
+}
+.velar-card-pill-warning {
+  --card-accent: var(--status-amber);
+  --card-accent-soft: var(--status-amber-soft);
+}
+.velar-card-pill-error {
+  --card-accent: var(--status-red);
+  --card-accent-soft: var(--status-red-soft);
+}
+
+.velar-card-pill {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--card-accent-soft);
+  color: var(--card-accent);
+  font-size: var(--ui-font-xs);
+  font-weight: 500;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+.velar-card-pill-mini {
+  padding: 1px 6px;
+  font-size: 10px;
+}
+
+.velar-card-meta {
+  display: inline-flex;
+  min-width: 0;
+  max-width: 100%;
+  align-items: center;
+  gap: 4px;
+  color: var(--foreground-tertiary);
+  font-size: var(--ui-font-xs);
+  line-height: var(--ui-line-compact);
+}
+
+.velar-card-meta > :not(.velar-card-meta-icon) {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.velar-card-meta-icon {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+}
+
+.velar-card-disclosure {
+  font-size: var(--ui-font-xs);
+}
+
+.velar-card-disclosure-summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border-radius: var(--ui-radius-control);
+  color: var(--foreground-secondary);
+  font-size: var(--ui-font-xs);
+  font-weight: 500;
+  cursor: pointer;
+  user-select: none;
+  transition: color var(--ui-transition-fast);
+}
+
+.velar-card-disclosure-summary::-webkit-details-marker {
+  display: none;
+}
+
+.velar-card-disclosure-summary:hover {
+  color: var(--foreground);
+}
+
+.velar-card-disclosure-caret {
+  flex-shrink: 0;
+  transition: transform var(--ui-transition-fast);
+}
+
+.velar-card-disclosure[open] .velar-card-disclosure-caret {
+  transform: rotate(90deg);
+}
+
+.velar-card-footer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.velar-card-footer-right {
+  justify-content: flex-end;
+}
+
+.velar-card-footer-between {
+  justify-content: space-between;
+}
+
+.velar-card-result {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: var(--ui-radius-control);
+  background: var(--card-accent-soft);
+  color: var(--foreground);
+  font-size: var(--ui-font-body-sm);
+  line-height: var(--ui-line-relaxed);
+  white-space: pre-wrap;
+}
+
+.velar-card-result.velar-card-pill-error {
+  color: var(--card-accent);
+}
+
+/* 文字动作按钮：ghost + tone 配色（对齐确认卡：正向绿、拒绝红、中性灰）。 */
+.velar-card-text-button.velar-button {
+  gap: 5px;
+  min-width: 0;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.velar-card-text-button.velar-button:hover,
+.velar-card-text-button.velar-button:focus-visible {
+  background: transparent;
+  transform: none;
+}
+
+.velar-card-text-button-approve.velar-button {
+  color: var(--status-green);
+}
+.velar-card-text-button-approve.velar-button:hover,
+.velar-card-text-button-approve.velar-button:focus-visible {
+  color: color-mix(in srgb, var(--status-green) 82%, var(--foreground));
+}
+
+.velar-card-text-button-reject.velar-button {
+  color: var(--status-red);
+}
+.velar-card-text-button-reject.velar-button:hover,
+.velar-card-text-button-reject.velar-button:focus-visible {
+  color: color-mix(in srgb, var(--status-red) 82%, var(--foreground));
+}
+
+.velar-card-text-button-neutral.velar-button {
+  color: var(--foreground-secondary);
+}
+.velar-card-text-button-neutral.velar-button:hover,
+.velar-card-text-button-neutral.velar-button:focus-visible {
+  color: var(--foreground);
+}
+
+.velar-card-text-button-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: currentColor;
+}
+
 .velar-app-shell {
   overflow: hidden;
   background: transparent;
@@ -437,51 +682,12 @@
   padding-right: calc(var(--ui-space-3) + 28px);
 }
 
-.velar-compact-tool-row-detail-bubble {
-  position: absolute;
-  left: 50%;
-  bottom: calc(100% + 8px);
-  z-index: 30;
-  box-sizing: border-box;
-  width: max-content;
-  max-width: 100%;
-  padding: 7px 9px;
-  border-radius: 8px;
-  border: 1px solid rgba(15, 23, 42, 0.12);
-  background: var(--popover);
-  color: var(--popover-foreground);
-  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.16);
-  font-size: 11px;
-  font-weight: var(--font-weight-medium);
-  line-height: 16px;
-  opacity: 0;
+/* 行内 detail 溢出时的全文气泡（BubbleTooltip portal 到 body，免疫祖先 overflow 剪裁）。 */
+.velar-compact-tool-row-detail-tooltip {
+  max-width: min(560px, 92vw);
   overflow-wrap: anywhere;
-  pointer-events: none;
   text-align: left;
-  transform: translate(-50%, 4px);
-  transition: opacity 140ms ease, transform 140ms ease, visibility 140ms ease;
-  visibility: hidden;
   white-space: normal;
-}
-
-.velar-compact-tool-row-detail-bubble::after {
-  position: absolute;
-  left: 50%;
-  bottom: -4px;
-  width: 8px;
-  height: 8px;
-  background: inherit;
-  border-right: 1px solid rgba(15, 23, 42, 0.12);
-  border-bottom: 1px solid rgba(15, 23, 42, 0.12);
-  content: '';
-  transform: translateX(-50%) rotate(45deg);
-}
-
-.velar-compact-tool-row[data-overflowing='true']:hover > .velar-compact-tool-row-detail-bubble,
-.velar-compact-tool-row[data-overflowing='true']:focus-within > .velar-compact-tool-row-detail-bubble {
-  opacity: 1;
-  transform: translate(-50%, 0);
-  visibility: visible;
 }
 
 .velar-compact-tool-row-neutral {

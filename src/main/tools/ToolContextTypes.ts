@@ -24,7 +24,6 @@ import type {
   ToolExecutionApi,
   ToolPermission,
   ToolSurfaceProfileId,
-  WorkspaceAutoApprovalNotice,
   WorkspaceCommandResult,
   WorkspaceFileEntry,
   WorkspaceFindFilesOptions,

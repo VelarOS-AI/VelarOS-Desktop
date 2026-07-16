@@ -20,8 +20,8 @@ import type {
   CustomSubAgentDescriptor,
 } from '@velaros/core/types/subAgentTask'
 
-import { parseFrontmatter } from '../skills/SkillFileStore'
 import { storagePathService } from '../../storage/core/PathService'
+import { parseFrontmatter } from '../skills/SkillFileStore'
 
 interface CustomAgentFileStoreDependencies {
   agentsDir?: () => string

@@ -29,6 +29,7 @@ import type {
 import type { VelarHookSendTaskConfig } from './hooks'
 import type { RunProfileSelectionId } from './runProfile'
 import type {
+  FlaggedTaskSuggestionBlock,
   ScheduledTaskProposalBlock,
   SessionLineageContext,
 } from './storage'
@@ -57,6 +58,7 @@ export * from './cliConnector'
 export * from './cloudAccount'
 export * from './codeIntelligence'
 export * from './execution'
+export * from './flaggedTask'
 export * from './knowledge'
 export * from './modelPricing'
 export * from './runProfile'
@@ -183,6 +185,7 @@ export type ContentBlock =
   | UserActionCardBlock
   | WorkspaceAutoApprovalNoticeBlock
   | ScheduledTaskProposalBlock
+  | FlaggedTaskSuggestionBlock
 
 export interface ChatAttachmentMeta {
   id: string
@@ -335,7 +338,11 @@ export interface ChatGenerateSuggestionsRequest {
   sessionId: string
   phase: ChatSuggestionPhase
   locale: AppLocale
+  /** 会话所在空间；记忆召回按空间实体作用域过滤，防止跨工作区建议泄漏。 */
+  space?: WorkspaceSpaceKind
   workspaceRoot?: string
+  /** browser 空间当前站点 URL（起始页为空）；用于派生 `site:<origin>` 记忆作用域。 */
+  browserSiteUrl?: string
   workspaceHint?: string
   /** next-turn only：renderer 已裁剪并序列化的最近对话。 */
   transcript?: string
@@ -1295,6 +1302,7 @@ export type ChatStreamNoticeEvent = {
     | 'workspace-auto-approval'
     | 'system-tool-install'
     | 'scheduled-task-proposal'
+    | 'flagged-task'
   payload: unknown
 }
 

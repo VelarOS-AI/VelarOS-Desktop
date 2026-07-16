@@ -200,8 +200,8 @@ export {
   isGoalArtifact,
 }
 export type {
-  GoalDockPrimaryAction,
   GoalDockAction,
+  GoalDockPrimaryAction,
   GoalDockTone,
   GoalDockViewModel,
   GoalLifecycleAction,

@@ -9,6 +9,7 @@ import { officeTools } from '@velaros/office-tools'
 import { systemProjectTools, systemTools } from '@velaros/system-tools'
 
 import { builtinTools } from './collections/builtin/Collection'
+import { petButlerTools } from './collections/builtin/PetButler.tool'
 import { scheduledTaskManagementTools } from './collections/builtin/ScheduledTask.tool'
 import { richOutputTools, webTools } from './collections/richOutput/Collection'
 import { widgetTools } from './collections/Widget.tool'
@@ -58,6 +59,8 @@ const ToolCollectionsByCategory = {
     ...builtinTools,
     ...widgetTools,
     ...richOutputTools,
+    // 桌宠管家专属（isAvailable 按 pet: 会话前缀门控，普通会话不可见）。
+    ...petButlerTools,
   },
   web: webTools,
   browser: browserTools,

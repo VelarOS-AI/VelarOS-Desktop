@@ -4,6 +4,7 @@
  */
 import { type ReactElement } from 'react'
 import {
+  FlagPennantIcon,
   FolderIcon,
   GitBranchIcon,
   GitCommitIcon,
@@ -204,6 +205,17 @@ export function StandaloneWorkbenchPagePresentation(): ReactElement {
                 >
                   <GitDiffIcon size={18} weight="duotone" />
                 </IconButton>
+                <IconButton
+                  variant="ghost"
+                  size="icon-sm"
+                  className={styles.leftToolButton}
+                  title={t('workbench.issuesToolWindow')}
+                  label={t('workbench.issuesToolWindow')}
+                  data-active={surface.activeLeftTool === 'issues'}
+                  onClick={() => surface.setActiveLeftTool('issues')}
+                >
+                  <FlagPennantIcon size={18} weight="duotone" />
+                </IconButton>
               </div>
               <div className={styles.leftToolRailBottom}>
                 {bottomToolItems.map((item) => (
@@ -232,7 +244,9 @@ export function StandaloneWorkbenchPagePresentation(): ReactElement {
                 ? 'files'
                 : surface.activeLeftTool === 'commit'
                   ? 'changes'
-                  : 'ai-changes'
+                  : surface.activeLeftTool === 'issues'
+                    ? 'issues'
+                    : 'ai-changes'
             }
             embeddedChrome={{
               filePanelWidth: layout.filePaneWidth,

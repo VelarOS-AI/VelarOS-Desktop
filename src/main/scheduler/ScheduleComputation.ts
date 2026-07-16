@@ -156,9 +156,7 @@ function floatingWallClockMsToEpochMs(
     { disambiguation: 'compatible' }
   )
   const resolvedFloatingMs = zonedDateTimeToFloatingWallClockMs(zoned)
-  if (resolvedFloatingMs !== floatingMs) {
-    return { epochMs: null, nextCursorFloatingMs: resolvedFloatingMs }
-  }
+  if (resolvedFloatingMs !== floatingMs) return { epochMs: null, nextCursorFloatingMs: resolvedFloatingMs }
   return { epochMs: zoned.epochMilliseconds, nextCursorFloatingMs: floatingMs }
 }
 
