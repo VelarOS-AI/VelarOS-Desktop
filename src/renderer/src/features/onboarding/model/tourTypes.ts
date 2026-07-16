@@ -1,3 +1,4 @@
+import type { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import type { AppResourcePluginRecord } from '@velaros/core/types'
 
 import type { SettingsFocusTarget, SettingsTab } from '@utils/settings/settingsRouteGuards'
@@ -7,6 +8,24 @@ import type { CloudFeatureAccessSnapshot } from '@/runtime/account/cloudAccountM
 
 import type { OnboardingOptionalFeature } from './onboardingProfileStore'
 import type { TourAnchorId } from './tourAnchors'
+
+export type TourTopicChoiceIcon =
+  | 'book'
+  | 'compare'
+  | 'file-code'
+  | 'file-text'
+  | 'folder'
+  | 'list-checks'
+  | 'multi-agent'
+  | 'news'
+  | 'terminal'
+  | 'tree'
+
+export interface TourTopicChoiceDefinition {
+  labelKey: MessageKey
+  promptKey: MessageKey
+  icon: TourTopicChoiceIcon
+}
 
 /**
  * 步骤推进规则：
@@ -48,17 +67,23 @@ export interface TourStepDefinition {
   hintKey?: MessageKey
   /** 「下一步」按钮的自定义文案（欢迎步「开始引导」、收尾步「完成」）。 */
   ctaKey?: MessageKey
+  /**
+   * 「上一步」应返回的稳定步骤。临时菜单等锚点步骤关闭后无法直接恢复，
+   * 这类场景显式指向“重新打开”步骤，避免返回后因锚点缺失立即又跳回。
+   */
+  retreatTargetStepId?: string
   location?: TourStepLocation
   /** 步骤专属内容板块：入门设置、插件推荐与运行时决策等。 */
   content?:
-    | 'theme-choice'
     | 'onboarding-profile'
     | 'plugin-offer'
     | 'project-surface-choice'
     | 'topic-choice'
     | 'chat-followup-choice'
+  /** topic-choice 按工作区类型展示不同的卡片语言。 */
+  topicChoiceWorkspace?: WorkspaceSpaceKind
   /** topic-choice 展示的用户决策项；选中后把 prompt 写入真实输入框。 */
-  topicChoices?: ReadonlyArray<{ labelKey: MessageKey; promptKey: MessageKey }>
+  topicChoices?: readonly TourTopicChoiceDefinition[]
   /** chat-followup-choice 选择继续追问时回到的发送步骤。 */
   followupTargetStepId?: string
   /** 演示预填：进入本步后把该提示词填进聊天输入框，让用户亲手点发送。 */

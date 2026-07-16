@@ -1,5 +1,5 @@
 /**
- * 新用户功能引导（v7，偏好与决策驱动版）：
+ * 新用户功能引导（v10，偏好与决策驱动版）：
  * 欢迎 → 官方成员专属 AirJelly 推荐与插件市场说明（普通用户后置说明市场）
  * → 聊天讲解 → 三工作区三选一 → 选择感兴趣的话题 →
  * 亲手发送 → 聚光输出区等完整回答 → 决定继续追问或进入下一步 → 通用设置 → 收尾。
@@ -18,6 +18,7 @@ import {
 } from '@utils/onboarding/onboardingInteractionEvents'
 import { rendererIpc } from '@/ipc'
 
+import { resolveHookEventAfterSequence } from '../model/hookEventCursor'
 import { selectTourBranch } from '../model/tourController'
 import type { TourDefinition, TourEligibilityContext, TourStepDefinition } from '../model/tourTypes'
 
@@ -25,22 +26,70 @@ const AirJellyPluginId = 'airjelly-injector'
 let activeOnboardingSessionId: Nullable<string> = null
 
 const SystemTopicChoices = [
-  { labelKey: 'tour.systemTopicFiles', promptKey: 'tour.systemTopicFilesPrompt' },
-  { labelKey: 'tour.systemTopicDocuments', promptKey: 'tour.systemTopicDocumentsPrompt' },
-  { labelKey: 'tour.systemTopicPlan', promptKey: 'tour.systemTopicPlanPrompt' },
-  { labelKey: 'tour.topicMultiAgent', promptKey: 'tour.systemTopicMultiAgentPrompt' },
+  {
+    labelKey: 'tour.systemTopicFiles',
+    promptKey: 'tour.systemTopicFilesPrompt',
+    icon: 'folder',
+  },
+  {
+    labelKey: 'tour.systemTopicDocuments',
+    promptKey: 'tour.systemTopicDocumentsPrompt',
+    icon: 'file-text',
+  },
+  {
+    labelKey: 'tour.systemTopicPlan',
+    promptKey: 'tour.systemTopicPlanPrompt',
+    icon: 'list-checks',
+  },
+  {
+    labelKey: 'tour.topicMultiAgent',
+    promptKey: 'tour.systemTopicMultiAgentPrompt',
+    icon: 'multi-agent',
+  },
 ] as const
 export const NewUserProjectTopicChoices = [
-  { labelKey: 'tour.projectTopicStructure', promptKey: 'tour.projectTopicStructurePrompt' },
-  { labelKey: 'tour.projectTopicEntry', promptKey: 'tour.projectTopicEntryPrompt' },
-  { labelKey: 'tour.projectTopicRun', promptKey: 'tour.projectTopicRunPrompt' },
-  { labelKey: 'tour.topicMultiAgent', promptKey: 'tour.projectTopicMultiAgentPrompt' },
+  {
+    labelKey: 'tour.projectTopicStructure',
+    promptKey: 'tour.projectTopicStructurePrompt',
+    icon: 'tree',
+  },
+  {
+    labelKey: 'tour.projectTopicEntry',
+    promptKey: 'tour.projectTopicEntryPrompt',
+    icon: 'file-code',
+  },
+  {
+    labelKey: 'tour.projectTopicRun',
+    promptKey: 'tour.projectTopicRunPrompt',
+    icon: 'terminal',
+  },
+  {
+    labelKey: 'tour.topicMultiAgent',
+    promptKey: 'tour.projectTopicMultiAgentPrompt',
+    icon: 'multi-agent',
+  },
 ] as const
 const BrowserTopicChoices = [
-  { labelKey: 'tour.browserTopicNews', promptKey: 'tour.browserTopicNewsPrompt' },
-  { labelKey: 'tour.browserTopicLearn', promptKey: 'tour.browserTopicLearnPrompt' },
-  { labelKey: 'tour.browserTopicCompare', promptKey: 'tour.browserTopicComparePrompt' },
-  { labelKey: 'tour.topicMultiAgent', promptKey: 'tour.browserTopicMultiAgentPrompt' },
+  {
+    labelKey: 'tour.browserTopicNews',
+    promptKey: 'tour.browserTopicNewsPrompt',
+    icon: 'news',
+  },
+  {
+    labelKey: 'tour.browserTopicLearn',
+    promptKey: 'tour.browserTopicLearnPrompt',
+    icon: 'book',
+  },
+  {
+    labelKey: 'tour.browserTopicCompare',
+    promptKey: 'tour.browserTopicComparePrompt',
+    icon: 'compare',
+  },
+  {
+    labelKey: 'tour.topicMultiAgent',
+    promptKey: 'tour.browserTopicMultiAgentPrompt',
+    icon: 'multi-agent',
+  },
 ] as const
 
 interface ComposerTourStepOptions {
@@ -93,6 +142,7 @@ export function buildNewUserComposerPreparationSteps(
       placement: 'top',
       advance: { kind: 'anchor-click' },
       allowSkipStep: true,
+      retreatTargetStepId: `${idPrefix}-add-menu-open`,
       missingAnchor: 'center',
       ...shared,
     },
@@ -132,6 +182,7 @@ export function buildNewUserResponseDetailSteps(
       bodyKey: 'tour.workerThreadsBody',
       placement: 'right',
       advance: { kind: 'next' },
+      retreatTargetStepId: `${idPrefix}-topic`,
       ...shared,
     },
     {
@@ -141,6 +192,7 @@ export function buildNewUserResponseDetailSteps(
       bodyKey: 'tour.resultLinkBody',
       placement: 'right',
       advance: { kind: 'next' },
+      retreatTargetStepId: `${idPrefix}-topic`,
       ...shared,
     },
   ]
@@ -158,15 +210,19 @@ function isPluginOfferEligible(context: TourEligibilityContext): boolean {
 
 export const NewUserTour: TourDefinition = {
   id: 'new-user',
-  version: 7,
+  version: 10,
   onStart: resetNewUserTourRuntime,
   eventSources: {
     /** 只认本步骤开始后的真实 UI 发送，并记下成员 session 供“等完整回答”使用。 */
     'chat-turn-started': (emit) => {
       const timers = new TimerScope({ name: 'tour.chatTurnStarted' })
       const startedAt = Date.now()
+      activeOnboardingSessionId = null
       let baseline = 0
+      let polling = false
       const poll = (): void => {
+        if (polling) return
+        polling = true
         void rendererIpc.hooks
           .listVelarHookEvents({
             afterSequence: Math.max(baseline, 0),
@@ -175,7 +231,7 @@ export const NewUserTour: TourDefinition = {
           })
           .then((result) => {
             if (timers.isDisposed || !result.ok) return
-            baseline = result.data.nextSequence
+            baseline = Math.max(baseline, resolveHookEventAfterSequence(result.data.nextSequence))
             const accepted = result.data.events.find(
               (event) =>
                 event.kind === 'chat.send.accepted' &&
@@ -185,6 +241,9 @@ export const NewUserTour: TourDefinition = {
             if (!accepted?.sessionId) return
             activeOnboardingSessionId = accepted.sessionId
             emit()
+          })
+          .finally(() => {
+            polling = false
           })
       }
       poll()
@@ -273,14 +332,6 @@ export const NewUserTour: TourDefinition = {
       advance: { kind: 'next' },
     },
     {
-      id: 'theme-choice',
-      titleKey: 'tour.themeChoiceTitle',
-      bodyKey: 'tour.themeChoiceBody',
-      content: 'theme-choice',
-      ctaKey: 'tour.themeChoiceCta',
-      advance: { kind: 'next' },
-    },
-    {
       id: 'profile-preferences',
       titleKey: 'tour.profileTitle',
       bodyKey: 'tour.profileBody',
@@ -355,6 +406,8 @@ export const NewUserTour: TourDefinition = {
       bodyKey: 'tour.topicChoiceBody',
       content: 'topic-choice',
       topicChoices: SystemTopicChoices,
+      topicChoiceWorkspace: WorkspaceSpaceKind.System,
+      retreatTargetStepId: 'workspace-folder-add',
       advance: { kind: 'anchor-click' },
       runtimeBranch: { group: 'workspace-demo', value: WorkspaceSpaceKind.System },
     },
@@ -372,6 +425,8 @@ export const NewUserTour: TourDefinition = {
       placement: 'top',
       missingAnchor: 'center',
       advance: { kind: 'event', event: 'chat-turn-started' },
+      allowSkipStep: true,
+      retreatTargetStepId: 'system-model-menu-open',
       runtimeBranch: { group: 'workspace-demo', value: WorkspaceSpaceKind.System },
     },
     {
@@ -384,6 +439,8 @@ export const NewUserTour: TourDefinition = {
       placement: 'right',
       missingAnchor: 'center',
       advance: { kind: 'event', event: 'chat-turn-completed' },
+      allowSkipStep: true,
+      retreatTargetStepId: 'system-topic',
       runtimeBranch: { group: 'workspace-demo', value: WorkspaceSpaceKind.System },
     },
     ...buildNewUserResponseDetailSteps('system', {
@@ -397,6 +454,7 @@ export const NewUserTour: TourDefinition = {
       hintKey: 'tour.chatFollowupHint',
       content: 'chat-followup-choice',
       followupTargetStepId: 'system-topic',
+      retreatTargetStepId: 'system-topic',
       advance: { kind: 'anchor-click' },
       runtimeBranch: { group: 'workspace-demo', value: WorkspaceSpaceKind.System },
     },
@@ -410,6 +468,8 @@ export const NewUserTour: TourDefinition = {
       placement: 'top',
       missingAnchor: 'center',
       advance: { kind: 'event', event: 'project-bound' },
+      allowSkipStep: true,
+      retreatTargetStepId: 'workspace-folder-add',
       runtimeBranch: { group: 'workspace-demo', value: WorkspaceSpaceKind.Project },
     },
     {
@@ -418,6 +478,7 @@ export const NewUserTour: TourDefinition = {
       bodyKey: 'tour.projectSurfaceChoiceBody',
       hintKey: 'tour.projectSurfaceChoiceHint',
       content: 'project-surface-choice',
+      retreatTargetStepId: 'workspace-folder-add',
       advance: { kind: 'anchor-click' },
       runtimeBranch: { group: 'workspace-demo', value: WorkspaceSpaceKind.Project },
     },
@@ -427,6 +488,7 @@ export const NewUserTour: TourDefinition = {
       bodyKey: 'tour.topicChoiceBody',
       content: 'topic-choice',
       topicChoices: NewUserProjectTopicChoices,
+      topicChoiceWorkspace: WorkspaceSpaceKind.Project,
       advance: { kind: 'anchor-click' },
       runtimeBranch: { group: 'workspace-demo', value: WorkspaceSpaceKind.Project },
     },
@@ -444,6 +506,8 @@ export const NewUserTour: TourDefinition = {
       placement: 'top',
       missingAnchor: 'center',
       advance: { kind: 'event', event: 'chat-turn-started' },
+      allowSkipStep: true,
+      retreatTargetStepId: 'project-model-menu-open',
       runtimeBranch: { group: 'workspace-demo', value: WorkspaceSpaceKind.Project },
     },
     {
@@ -456,6 +520,8 @@ export const NewUserTour: TourDefinition = {
       placement: 'right',
       missingAnchor: 'center',
       advance: { kind: 'event', event: 'chat-turn-completed' },
+      allowSkipStep: true,
+      retreatTargetStepId: 'project-topic',
       runtimeBranch: { group: 'workspace-demo', value: WorkspaceSpaceKind.Project },
     },
     ...buildNewUserResponseDetailSteps('project', {
@@ -469,6 +535,7 @@ export const NewUserTour: TourDefinition = {
       hintKey: 'tour.chatFollowupHint',
       content: 'chat-followup-choice',
       followupTargetStepId: 'project-topic',
+      retreatTargetStepId: 'project-topic',
       advance: { kind: 'anchor-click' },
       runtimeBranch: { group: 'workspace-demo', value: WorkspaceSpaceKind.Project },
     },
@@ -478,6 +545,8 @@ export const NewUserTour: TourDefinition = {
       bodyKey: 'tour.topicChoiceBody',
       content: 'topic-choice',
       topicChoices: BrowserTopicChoices,
+      topicChoiceWorkspace: WorkspaceSpaceKind.Browser,
+      retreatTargetStepId: 'workspace-folder-add',
       advance: { kind: 'anchor-click' },
       runtimeBranch: { group: 'workspace-demo', value: WorkspaceSpaceKind.Browser },
     },
@@ -495,6 +564,8 @@ export const NewUserTour: TourDefinition = {
       placement: 'top',
       missingAnchor: 'center',
       advance: { kind: 'event', event: 'chat-turn-started' },
+      allowSkipStep: true,
+      retreatTargetStepId: 'browser-model-menu-open',
       runtimeBranch: { group: 'workspace-demo', value: WorkspaceSpaceKind.Browser },
     },
     {
@@ -507,6 +578,8 @@ export const NewUserTour: TourDefinition = {
       placement: 'left',
       missingAnchor: 'center',
       advance: { kind: 'event', event: 'chat-turn-completed' },
+      allowSkipStep: true,
+      retreatTargetStepId: 'browser-topic',
       runtimeBranch: { group: 'workspace-demo', value: WorkspaceSpaceKind.Browser },
     },
     ...buildNewUserResponseDetailSteps('browser', {
@@ -520,6 +593,7 @@ export const NewUserTour: TourDefinition = {
       hintKey: 'tour.chatFollowupHint',
       content: 'chat-followup-choice',
       followupTargetStepId: 'browser-topic',
+      retreatTargetStepId: 'browser-topic',
       advance: { kind: 'anchor-click' },
       runtimeBranch: { group: 'workspace-demo', value: WorkspaceSpaceKind.Browser },
     },
@@ -623,6 +697,39 @@ export const NewUserTour: TourDefinition = {
       missingAnchor: 'center',
       advance: { kind: 'next' },
       optionalFeature: 'skills',
+    },
+    {
+      id: 'optional-office',
+      anchorId: 'chat-add-menu-trigger',
+      titleKey: 'tour.optionalOfficeTitle',
+      bodyKey: 'tour.optionalOfficeBody',
+      location: { page: 'chat' },
+      placement: 'top',
+      missingAnchor: 'center',
+      advance: { kind: 'next' },
+      optionalFeature: 'office',
+    },
+    {
+      id: 'optional-widget',
+      anchorId: 'chat-add-menu-trigger',
+      titleKey: 'tour.optionalWidgetTitle',
+      bodyKey: 'tour.optionalWidgetBody',
+      location: { page: 'chat' },
+      placement: 'top',
+      missingAnchor: 'center',
+      advance: { kind: 'next' },
+      optionalFeature: 'widget',
+    },
+    {
+      id: 'optional-html-artifact',
+      anchorId: 'chat-add-menu-trigger',
+      titleKey: 'tour.optionalHtmlArtifactTitle',
+      bodyKey: 'tour.optionalHtmlArtifactBody',
+      location: { page: 'chat' },
+      placement: 'top',
+      missingAnchor: 'center',
+      advance: { kind: 'next' },
+      optionalFeature: 'html-artifact',
     },
     {
       id: 'optional-multi-agent',

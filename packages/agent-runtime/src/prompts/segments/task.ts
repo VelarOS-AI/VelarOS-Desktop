@@ -380,5 +380,18 @@ export function createTaskRuntimePromptSegments(
           '- 如果下一步仍不明确，优先向用户说明卡点并请求补充信息、替代工具或偏好；不要在同一失败路径继续空转。',
         ].join('\n'),
     },
+    {
+      // 反虚构统计:马拉松真机取证——压缩后收尾报告里"未显式累计过的聚合量"会被模型用
+      // 内部自洽的假数字填空(逐条事实全对,按服务计数全错)。只在已压缩会话注入,不加提示词税。
+      id: 'runtime.recompute-statistics',
+      label: 'Recompute Statistics',
+      stability: 'dynamic',
+      source: 'runtime',
+      priority: PromptSegmentPriority.runtimeAdvice + 26,
+      when: () => snapshot.hasCompactedContext,
+      render: () =>
+        '统计红线：本会话早期上下文已被压缩。给出任何数量/计数/分布/排名类结论前,必须从落盘产物' +
+        '（本任务写出的文件、工具结果）重新计算,或用 recall_context 取回原始数据核实;禁止凭记忆或摘要补数字。',
+    },
   ]
 }

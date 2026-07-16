@@ -1,5 +1,4 @@
 import { type ReactElement, useState } from 'react'
-import { CheckIcon } from '@phosphor-icons/react'
 
 import {
   WorkspaceSpaceKind,
@@ -8,8 +7,6 @@ import {
 
 import { getWorkspaceSpaceDescriptor } from '@components/business/workspace/workspaceSpaceDescriptors'
 import { WorkspaceSpaceIcon } from '@components/business/workspace/WorkspaceSpaceIcon'
-import { useRendererPreferences } from '@hooks/app/provider/AppConfigProvider'
-import { normalizePrimaryColor } from '@utils/style/primaryColorTheme'
 import type { MessageKey } from '@/i18n'
 import { useI18n } from '@/i18n'
 
@@ -23,15 +20,6 @@ import {
 } from '../model/onboardingProfileStore'
 
 import styles from '@/styles/features/onboarding/TourOverlay.module.css'
-
-const ThemeOptions = [
-  { color: '#333366', labelKey: 'tour.themeIndigo' },
-  { color: '#2563EB', labelKey: 'tour.themeBlue' },
-  { color: '#0F766E', labelKey: 'tour.themeTeal' },
-  { color: '#3F7D4D', labelKey: 'tour.themeGreen' },
-  { color: '#C2410C', labelKey: 'tour.themeOrange' },
-  { color: '#BE3A68', labelKey: 'tour.themeRose' },
-] as const satisfies ReadonlyArray<{ color: string; labelKey: MessageKey }>
 
 const RoleOptions = [
   { value: 'developer', labelKey: 'tour.profileRoleDeveloper' },
@@ -57,40 +45,14 @@ const OptionalFeatureOptions = [
   { value: 'scheduled-tasks', labelKey: 'tour.profileFeatureScheduledTasks' },
   { value: 'memory', labelKey: 'tour.profileFeatureMemory' },
   { value: 'skills', labelKey: 'tour.profileFeatureSkills' },
+  { value: 'office', labelKey: 'tour.profileFeatureOffice' },
+  { value: 'widget', labelKey: 'tour.profileFeatureWidget' },
+  { value: 'html-artifact', labelKey: 'tour.profileFeatureHtmlArtifact' },
   { value: 'multi-agent', labelKey: 'tour.profileFeatureMultiAgent' },
 ] as const satisfies ReadonlyArray<{
   value: OnboardingOptionalFeature
   labelKey: MessageKey
 }>
-
-export function TourThemeChoice(): ReactElement {
-  const { t } = useI18n()
-  const { primaryColor, setPrimaryColor } = useRendererPreferences()
-  const selectedColor = normalizePrimaryColor(primaryColor)
-
-  return (
-    <div className={styles.themeChoiceGrid}>
-      {ThemeOptions.map((option) => {
-        const selected = selectedColor === normalizePrimaryColor(option.color)
-        return (
-          <button
-            key={option.color}
-            type="button"
-            className={styles.themeChoice}
-            data-selected={selected}
-            aria-pressed={selected}
-            onClick={() => void setPrimaryColor(option.color)}
-          >
-            <span className={styles.themeSwatch} style={{ backgroundColor: option.color }}>
-              {selected && <CheckIcon size={16} weight="bold" aria-hidden />}
-            </span>
-            <span>{t(option.labelKey)}</span>
-          </button>
-        )
-      })}
-    </div>
-  )
-}
 
 export function TourOnboardingProfile({
   onComplete,

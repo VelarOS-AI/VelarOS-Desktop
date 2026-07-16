@@ -1,3 +1,4 @@
+import { hasHtmlArtifactPromptFeature } from '@velaros/core/constants/promptFeatures'
 import type { AppLocale, UserActionCardResult } from '@velaros/core/types'
 
 import { useMemoizedFn } from '@hooks/ahooks'
@@ -74,8 +75,12 @@ export function useChatExecutionResolveConfirmation({
         )
       )
       const streamScopeId = getChatStreamScopeId(sessionId)
+      const sessionFeatures = getChatState().sessions.find(
+        (session) => session.id === sessionId
+      )?.promptFeatures
       prepareSessionStreamStart(sessionId, {
-        htmlArtifactProtocolEnabled: false,
+        // 批准恢复流同样按会话 feature 决定协议解析(曾写死 false 致协议全局失效)。
+        htmlArtifactProtocolEnabled: hasHtmlArtifactPromptFeature(sessionFeatures),
       })
       markSessionStreaming(streamScopeId, true)
 

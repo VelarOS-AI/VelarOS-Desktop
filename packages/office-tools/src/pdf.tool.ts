@@ -10,6 +10,10 @@
  */
 import { readFile } from 'node:fs/promises'
 
+// docx 必须与 wordTool 同一种导入方式（静态）:曾用动态 import('docx') 拿 Document/Packer,
+// 在 packages:'external' 构建下解析到 ESM 副本,与 buildWordChildren 产的 CJS 实例原型不匹配,
+// Packer 把段落序列化成 <rootKey> 垃圾——PDF 转 Word 静默产出空文档(真机取证)。
+import { Document, Packer } from 'docx'
 import { degrees, PDFDocument, StandardFonts } from 'pdf-lib'
 
 import { AppError } from '@velaros/core/error'
@@ -219,7 +223,6 @@ const convertPdfToWord = defineOfficeTool<ConvertPdfToWordInput>({
       ])
 
       // 复用 wordTool 的 block -> docx children 构建逻辑，保持 Word 输出样式一致。
-      const { Document, Packer } = await import('docx')
       const document = new Document({
         title: input.title ?? `Converted from ${input.inputPath}`,
         creator: input.author ?? 'VelarOS',

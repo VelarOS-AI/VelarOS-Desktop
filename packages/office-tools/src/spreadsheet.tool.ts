@@ -118,13 +118,21 @@ const createSpreadsheet = defineOfficeTool<CreateSpreadsheetInput>({
         const freezeCols = sheetInput.freezeCols ?? 0
         const hasFreezeRows = freezeRows > 0
         const hasFreezeCols = freezeCols > 0
+        // showGridLines 曾是 schema 收但从不使用的死参数（静默否决显式意图）;统一接进 view。
+        const showGridLines = sheetInput.showGridLines ?? true
+        const hasFrozenPanes = hasFreezeRows || hasFreezeCols
         const sheet = workbook.addWorksheet(normalizeSheetName(sheetInput.name, sheetIndex), {
           views:
-            optionalWhenLazy((hasFreezeRows || hasFreezeCols), () => [
+            optionalWhenLazy(hasFrozenPanes || !showGridLines, () => [
                   {
-                    state: 'frozen',
-                    xSplit: hasFreezeCols ? freezeCols : 0,
-                    ySplit: hasFreezeRows ? freezeRows : 0,
+                    ...(hasFrozenPanes
+                      ? {
+                          state: 'frozen' as const,
+                          xSplit: hasFreezeCols ? freezeCols : 0,
+                          ySplit: hasFreezeRows ? freezeRows : 0,
+                        }
+                      : {}),
+                    showGridLines,
                   },
                 ]),
           properties: optionalWhenLazy(sheetInput.tabColor, () => ({

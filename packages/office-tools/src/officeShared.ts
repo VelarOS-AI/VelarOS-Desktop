@@ -198,9 +198,19 @@ export const outputPathSchema = z
 
 // ─── Path & workspace helpers ──────────────────────────────────────────────────
 
-/** Office 工具必须有工作区 root，因为产物只能写入工作区内。 */
+/**
+ * Office 工具必须有可解析的执行根，因为产物只能写入根内。
+ * 判据是执行根而非 Project 空间：系统空间回落会话 scratch 根、浏览器空间用浏览器工作区根,
+ * 三空间皆可产出文档。曾用 ctx.hasWorkspaceRoot()（Project-only）,与分类的 system 作用域
+ * 互斥,整族工具从未可达过（2026-07 真机实锤）。
+ */
 export function toolRequiresWorkspace(ctx: ToolContext): boolean {
-  return ctx.hasWorkspaceRoot()
+  try {
+    return !!ctx.workspace.getRootPath()
+  } catch {
+    // 无任何可用根（未激活工作区）时执行根解析会抛错——此时工具确实不可用。
+    return false
+  }
 }
 
 /** 在可选 cwd 下执行 Office 操作。 */

@@ -123,11 +123,7 @@ export function selectTourBranch(group: string, value: string): void {
   if (state.status !== 'running') return
 
   const branchSelections = { ...state.branchSelections, [group]: value }
-  const steps = applyRuntimeSelections(
-    state.sourceSteps,
-    branchSelections,
-    state.optionalFeatures
-  )
+  const steps = applyRuntimeSelections(state.sourceSteps, branchSelections, state.optionalFeatures)
   tourStore.setState({
     steps,
     branchSelections,
@@ -141,11 +137,7 @@ export function selectTourOptionalFeatures(features: readonly OnboardingOptional
   if (state.status !== 'running') return
 
   const optionalFeatures = [...features]
-  const steps = applyRuntimeSelections(
-    state.sourceSteps,
-    state.branchSelections,
-    optionalFeatures
-  )
+  const steps = applyRuntimeSelections(state.sourceSteps, state.branchSelections, optionalFeatures)
   tourStore.setState({
     steps,
     optionalFeatures,
@@ -182,12 +174,16 @@ export function advanceTour(): void {
   tourStore.setState({ stepIndex: state.stepIndex + 1 })
 }
 
-/** 返回上一步；首步保持不动，避免越界。 */
-export function retreatTour(): void {
+/** 返回上一个可恢复步骤；未声明目标时按实跑序列回退一步。 */
+export function retreatTour(targetStepId?: string): void {
   const state = tourStore.getState()
   if (state.status !== 'running' || state.stepIndex <= 0) return
 
-  tourStore.setState({ stepIndex: state.stepIndex - 1 })
+  const targetIndex = targetStepId ? state.steps.findIndex((step) => step.id === targetStepId) : -1
+  tourStore.setState({
+    stepIndex:
+      targetIndex >= 0 && targetIndex < state.stepIndex ? targetIndex : state.stepIndex - 1,
+  })
 }
 
 /** 用户主动放弃整个引导：记跳过，之后不再自动弹出。 */

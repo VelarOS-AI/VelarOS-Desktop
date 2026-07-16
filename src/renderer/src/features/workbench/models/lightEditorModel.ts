@@ -1,8 +1,12 @@
+import { AppError } from '@velaros/core/error'
 import { Result } from '@velaros/core/result'
 import type { SystemLocalAttachmentFileResult } from '@velaros/core/types'
 
 import type { WorkbenchProjectContextIndex } from '@/features/workbench/models/project/workbenchProjectContextIndex'
-import type { WorkbenchLightEditorTab } from '@/features/workbench/types/workbenchTypes'
+import type {
+  WorkbenchLightEditorTab,
+  WorkbenchOfficePreviewKind,
+} from '@/features/workbench/types/workbenchTypes'
 
 export const LIGHT_EDITOR_SESSION_ID = 'light-window'
 export const LIGHT_EDITOR_MAX_CHARS = 300_000
@@ -54,6 +58,32 @@ function countLines(content: string): number {
   return content ? content.split('\n').length : 1
 }
 
+const OFFICE_PREVIEW_EXTENSIONS: Readonly<Record<string, WorkbenchOfficePreviewKind>> = {
+  docx: 'docx',
+  pptx: 'pptx',
+  xlsx: 'xlsx',
+}
+
+export function resolveOfficePreviewKind(
+  path: string,
+  mediaType = ''
+): Nullable<WorkbenchOfficePreviewKind> {
+  const extension = fileNameFromPath(path).split('.').at(-1)?.toLowerCase() ?? ''
+  const extensionKind = OFFICE_PREVIEW_EXTENSIONS[extension]
+  if (extensionKind) return extensionKind
+
+  const normalizedMediaType = mediaType.toLowerCase()
+  if (normalizedMediaType.includes('wordprocessingml')) return 'docx'
+  if (normalizedMediaType.includes('spreadsheetml')) return 'xlsx'
+  if (normalizedMediaType.includes('presentationml')) return 'pptx'
+
+  return null
+}
+
+function copyFileBuffer(data: Uint8Array): ArrayBuffer {
+  return new Uint8Array(data).buffer
+}
+
 export function decodeFileContent(file: SystemLocalAttachmentFileResult): {
   content: string
   totalLines: number
@@ -71,6 +101,24 @@ export function decodeFileContent(file: SystemLocalAttachmentFileResult): {
 }
 
 export function buildLightEditorTab(file: SystemLocalAttachmentFileResult): WorkbenchLightEditorTab {
+  const officePreviewKind = resolveOfficePreviewKind(file.path, file.mediaType)
+  if (officePreviewKind)
+    return {
+      id: file.path,
+      projectRoot: parentPathFromPath(file.path),
+      path: fileNameFromPath(file.path),
+      content: '',
+      size: file.size,
+      modifiedAt: file.lastModified,
+      totalLines: 1,
+      truncated: false,
+      sourceLabel: file.path,
+      officePreview: {
+        kind: officePreviewKind,
+        buffer: copyFileBuffer(file.data),
+      },
+    }
+
   const decoded = decodeFileContent(file)
 
   return {
@@ -105,6 +153,9 @@ export async function saveLightEditorTab(
     }) => Promise<Result<{ size: number; lastModified: number }>>
   }
 ): Promise<{ size: number; modifiedAt: number }> {
+  if (tab.officePreview)
+    throw new AppError('VALIDATION', 'Office 预览为只读内容，不能作为纯文本保存。')
+
   const target = resolveLightEditorSaveTarget(tab)
 
   if (target.mode === 'workbench') {

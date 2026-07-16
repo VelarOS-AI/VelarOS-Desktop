@@ -239,6 +239,16 @@ export function isOfficePromptFeature(feature: ChatPromptFeatureId): boolean {
   return feature === 'office' || OfficePromptFeatures.includes(feature)
 }
 
+/**
+ * 渲染端流式 `<artifact>` 协议解析器的开关必须镜像本 feature：
+ * 曾在所有流启动点写死 false,导致模型按协议输出的 HTML 全部降级成 markdown 文本渲染。
+ */
+export function hasHtmlArtifactPromptFeature(
+  features: LooseOptional<readonly ChatPromptFeatureId[]>
+): boolean {
+  return !!features?.includes('html-artifact')
+}
+
 export function normalizePromptFeatures(
   features: readonly ChatPromptFeatureId[] = []
 ): ChatPromptFeatureId[] {

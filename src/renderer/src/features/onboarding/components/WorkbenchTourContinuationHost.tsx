@@ -1,5 +1,7 @@
 import { type ReactElement, useCallback, useEffect, useState } from 'react'
 
+import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
+
 import { useMemoizedFn } from '@hooks/generic'
 import { useWorkbenchPageContext } from '@/features/workbench/WorkbenchPageModelContext'
 
@@ -81,6 +83,7 @@ const WorkbenchTourSteps: readonly TourStepDefinition[] = [
     bodyKey: 'tour.topicChoiceBody',
     content: 'topic-choice',
     topicChoices: NewUserProjectTopicChoices,
+    topicChoiceWorkspace: WorkspaceSpaceKind.Project,
     advance: { kind: 'anchor-click' },
   },
   ...buildNewUserComposerPreparationSteps('workbench-project'),
@@ -93,6 +96,8 @@ const WorkbenchTourSteps: readonly TourStepDefinition[] = [
     placement: 'top',
     missingAnchor: 'center',
     advance: { kind: 'event', event: 'chat-turn-started' },
+    allowSkipStep: true,
+    retreatTargetStepId: 'workbench-project-model-menu-open',
   },
   {
     id: 'workbench-project-output',
@@ -103,6 +108,8 @@ const WorkbenchTourSteps: readonly TourStepDefinition[] = [
     placement: 'left',
     missingAnchor: 'center',
     advance: { kind: 'event', event: 'chat-turn-completed' },
+    allowSkipStep: true,
+    retreatTargetStepId: 'workbench-project-topic',
   },
   ...buildNewUserResponseDetailSteps('workbench-project'),
   {
@@ -112,6 +119,7 @@ const WorkbenchTourSteps: readonly TourStepDefinition[] = [
     hintKey: 'tour.chatFollowupHint',
     content: 'chat-followup-choice',
     followupTargetStepId: 'workbench-project-topic',
+    retreatTargetStepId: 'workbench-project-topic',
     advance: { kind: 'anchor-click' },
   },
   {
@@ -174,6 +182,14 @@ export function WorkbenchTourContinuationHost({
     }
     finish('completed')
   }, [finish, stepIndex])
+  const retreat = useCallback((): void => {
+    const targetIndex = step?.retreatTargetStepId
+      ? WorkbenchTourSteps.findIndex((candidate) => candidate.id === step.retreatTargetStepId)
+      : -1
+    setStepIndex((currentIndex) =>
+      targetIndex >= 0 && targetIndex < currentIndex ? targetIndex : Math.max(0, currentIndex - 1)
+    )
+  }, [step])
 
   useEffect(() => {
     if (!running || !step || step.advance.kind !== 'event') return
@@ -205,7 +221,7 @@ export function WorkbenchTourContinuationHost({
       stepNumber={stepIndex + 1}
       totalSteps={WorkbenchTourSteps.length}
       onAdvance={advance}
-      onRetreat={() => setStepIndex((index) => Math.max(0, index - 1))}
+      onRetreat={retreat}
       onSkipTour={() => finish('skipped')}
       onEnsureLocation={() => undefined}
       onChatFollowupChoice={(choice, targetStepId) => {

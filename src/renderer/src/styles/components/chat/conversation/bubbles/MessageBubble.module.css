@@ -739,6 +739,10 @@
     margin-bottom: 0;
   }
 
+  &.markdownContentWithTailMarker > :first-child {
+    margin-bottom: 0;
+  }
+
   & :where(h1, h2, h3, h4) {
     color: var(--foreground);
     font-weight: 650;
@@ -794,6 +798,20 @@
 
   & .markdownTailMarkerSlot[data-active-tail-marker='true'] {
     display: inline-flex;
+  }
+
+  & .markdownTailMarkerFallbackSlot {
+    display: none;
+  }
+
+  & .markdownTailMarkerFallbackSlot[data-active-tail-marker='true'] {
+    display: flex;
+    width: fit-content;
+    margin-top: 0.38rem;
+  }
+
+  & .markdownTailMarkerFallbackSlot .statusMarker {
+    margin-left: 0;
   }
 
   & :where(em) {

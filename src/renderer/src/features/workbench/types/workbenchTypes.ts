@@ -17,6 +17,13 @@ export interface WorkbenchOpenEditorTab {
   externalChange?: WorkbenchOpenEditorExternalChange
 }
 
+export type WorkbenchOfficePreviewKind = 'docx' | 'pptx' | 'xlsx'
+
+export interface WorkbenchOfficePreview {
+  kind: WorkbenchOfficePreviewKind
+  buffer: ArrayBuffer
+}
+
 export interface WorkbenchLightEditorTab {
   id: string
   projectRoot: string
@@ -27,6 +34,7 @@ export interface WorkbenchLightEditorTab {
   totalLines: number
   truncated: boolean
   sourceLabel?: LooseOptional<string>
+  officePreview?: LooseOptional<WorkbenchOfficePreview>
 }
 
 export interface WorkbenchOpenEditorExternalChange {

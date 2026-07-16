@@ -2788,7 +2788,13 @@ export const zhCNMessages = {
     browserAutomationModeWebviewLabel: '内嵌 webview',
     browserAutomationModeExternalLabel: '外部浏览器（CDP）',
     primaryColorLabel: '主色',
-    primaryColorHint: '用于系统界面主题色；编辑器继续使用自己的配色体系。',
+    primaryColorHint: '从低饱和色板中选择系统界面主色；编辑器继续使用自己的配色体系。',
+    primaryColorPresetInk: '墨黑',
+    primaryColorPresetIndigo: '经典靛青',
+    primaryColorPresetMidnight: '午夜蓝',
+    primaryColorPresetOcean: '深海',
+    primaryColorPresetPine: '松针绿',
+    primaryColorPresetSlate: '石板灰',
     advancedRuntimeLabel: '高级运行时',
     advancedRuntimeHint: '低频运行参数放在这里统一管理，不占用聊天输入区的常用操作空间。',
     runProfileOverrideLabel: '实验 runProfile override',
@@ -3056,17 +3062,8 @@ export const zhCNMessages = {
     waitingHint: '完成后会自动进入下一步',
     welcomeTitle: '欢迎使用 VelarOS',
     welcomeBody:
-      'VelarOS 是一个把聊天、网页办公和项目开发装进同一张桌面的 AI 工作台。\n接下来带你认识常用模块和关键配置，跟着气泡一步步做就好。',
+      'VelarOS 是一个把日常工作、网页办公和项目开发装进同一张桌面的 AI 工作台。\n接下来带你认识常用模块和关键配置，跟着气泡一步步做就好。',
     welcomeCta: '开始引导',
-    themeChoiceTitle: '先选一个你喜欢的主题色',
-    themeChoiceBody: '选择会立即应用；后续引导的边缘光、聚光环和按钮都会跟随这个颜色。',
-    themeChoiceCta: '就用这个颜色',
-    themeIndigo: '靛蓝',
-    themeBlue: '蓝色',
-    themeTeal: '青色',
-    themeGreen: '绿色',
-    themeOrange: '橙色',
-    themeRose: '玫红',
     profileTitle: '告诉我你偏好的使用方式',
     profileBody:
       '选择你的角色、最感兴趣的工作区和熟悉程度。进阶功能完全可选，只介绍你主动勾选的内容。',
@@ -3087,6 +3084,9 @@ export const zhCNMessages = {
     profileFeatureScheduledTasks: '定时任务',
     profileFeatureMemory: '长期记忆',
     profileFeatureSkills: 'Skills',
+    profileFeatureOffice: 'Office 文档',
+    profileFeatureWidget: 'Widget 作图',
+    profileFeatureHtmlArtifact: 'HTML 流式预览',
     profileFeatureMultiAgent: '多 Agent 协同',
     profileContinue: '按我的偏好开始',
     profileRecommended: '为你推荐',
@@ -3155,7 +3155,7 @@ export const zhCNMessages = {
     composerAddOpenHint: '点击 + 打开菜单',
     composerAddMenuTitle: '按任务补充能力',
     composerAddMenuBody:
-      '这里可以附加文件、选择快捷提示词、技能和插件，也能打开计划、提案、目标等工作模式。需要哪个再开，不必全部启用。',
+      '这里可以附加文件、选择快捷提示词、技能和插件；还能按需开启 Office 文档、Widget 图表/交互可视化与 HTML Artifact 流式预览。计划、提案、目标等工作模式也在这里，需要哪个再开。',
     composerMenuDone: '看完了',
     modelChoiceOpenTitle: '发送前选模型和档位',
     modelChoiceOpenBody: '点击当前模型与档位，打开本次任务的运行设置。',
@@ -3241,6 +3241,15 @@ export const zhCNMessages = {
     optionalSkillsTitle: 'Skills：给 AI 一套可复用的做事方法',
     optionalSkillsBody:
       '已安装页用于预览、启停、导出和管理 Skills；市场页可以安装更多能力，也可以导入本地 Skill 文件。',
+    optionalOfficeTitle: 'Office：直接交付可编辑文档',
+    optionalOfficeBody:
+      '从输入框左下角「+」进入「插件 → Office」，可以整体开启，也可以只选 Word、Excel、PowerPoint、PDF 或 LaTeX。告诉 AI 内容、数据和保存位置，它会生成可继续编辑的真实文件。',
+    optionalWidgetTitle: 'Widget：在对话里直接作图',
+    optionalWidgetBody:
+      '从「+ → 插件」按需开启 Widget，就能让 AI 在回答中展示图表、SVG、流程图和交互组件；适合快速看数据关系、方案对比或做可操作的小工具。',
+    optionalHtmlArtifactTitle: 'HTML Artifact：边生成边预览页面',
+    optionalHtmlArtifactBody:
+      '从输入框左下角「+」开启 HTML Artifact 后，AI 会把 HTML、CSS 和 JavaScript 以流式增量写入隔离预览块，生成过程中就能看到页面逐步成形。适合原型、仪表盘和交互网页，完成后还可全屏预览、查看源码或下载 HTML。',
     optionalMultiAgentTitle: '多 Agent：把复杂任务拆开并行做',
     optionalMultiAgentBody:
       '在输入框里明确要求派多个子 Agent，并说明各自分工。运行时会出现子 Agent 卡片，可以展开查看进度和结果，再由主 Agent 汇总。',

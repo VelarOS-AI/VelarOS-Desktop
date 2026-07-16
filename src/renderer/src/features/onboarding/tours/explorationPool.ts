@@ -90,6 +90,45 @@ const ExplorationPool: readonly ExplorationEntry[] = [
       missingAnchor: 'center',
     },
   },
+  {
+    labelKey: 'tour.profileFeatureOffice',
+    step: {
+      id: 'explore-office',
+      anchorId: 'chat-add-menu-trigger',
+      titleKey: 'tour.optionalOfficeTitle',
+      bodyKey: 'tour.optionalOfficeBody',
+      location: { page: 'chat' },
+      advance: { kind: 'next' },
+      placement: 'top',
+      missingAnchor: 'center',
+    },
+  },
+  {
+    labelKey: 'tour.profileFeatureWidget',
+    step: {
+      id: 'explore-widget',
+      anchorId: 'chat-add-menu-trigger',
+      titleKey: 'tour.optionalWidgetTitle',
+      bodyKey: 'tour.optionalWidgetBody',
+      location: { page: 'chat' },
+      advance: { kind: 'next' },
+      placement: 'top',
+      missingAnchor: 'center',
+    },
+  },
+  {
+    labelKey: 'tour.profileFeatureHtmlArtifact',
+    step: {
+      id: 'explore-html-artifact',
+      anchorId: 'chat-add-menu-trigger',
+      titleKey: 'tour.optionalHtmlArtifactTitle',
+      bodyKey: 'tour.optionalHtmlArtifactBody',
+      location: { page: 'chat' },
+      advance: { kind: 'next' },
+      placement: 'top',
+      missingAnchor: 'center',
+    },
+  },
 ]
 
 /** 随机抽 N 个探索项（每次点开引导球组合都不同）。 */

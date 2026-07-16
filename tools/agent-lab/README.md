@@ -31,6 +31,8 @@ bun tools/agent-lab/run.mjs friction     # ③ 跑摩擦回归门(~12 分钟,基
 | 套件 | 干什么 | 何时跑 |
 |---|---|---|
 | `friction` | 10 个真实任务扫全工具面调用失败 | **默认门**:改完 agent 链路必跑 |
+| `truncation` | 截断/句柄化/召回续读全链路(2 长任务并发,fixtures 自生成) | 改动工具结果序列化/上下文裁剪/recall 后 |
+| `office` | office 9 工具全链路(金标 token 开箱验内容,--only A|B) | 改动 office 工具/空间策略/写授权后 |
 | `resilience` | 中止/工具失败/权限拒绝不 brick 会话 | 动了执行循环/错误处理 |
 | `scenarios` | 全部声明式基础场景 | 大改后全面体检 |
 | `dispatch` | 子 agent 派发 + 后台 job + 并发隔离 | 动了 SubAgentDispatcher/后台任务 |

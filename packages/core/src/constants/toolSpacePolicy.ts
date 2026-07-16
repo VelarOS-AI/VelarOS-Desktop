@@ -88,9 +88,12 @@ const ToolSpaceCategoryRules = {
   },
   office: {
     categoryId: 'office',
-    scope: 'system',
-    tier: 'space-extension',
-    parentCategoryId: 'system-control',
+    // 曾为 scope:'system'+工具级 Project-only 可用性判据,两个门互斥导致整族工具在任何空间
+    // 都不可达(2026-07 真机实锤:分类可开启但 9 个工具全部 runtime.unavailable)。
+    // 对齐 memory/knowledge 先例:shared+on-demand——三空间可用,经 promptFeatures 按需开启;
+    // 输出根=执行根(项目 root / 系统空间会话 scratch / 浏览器工作区)。
+    scope: 'shared',
+    tier: 'on-demand',
   },
   'system-control': {
     categoryId: 'system-control',

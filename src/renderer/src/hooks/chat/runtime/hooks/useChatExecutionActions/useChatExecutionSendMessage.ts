@@ -1,3 +1,4 @@
+import { hasHtmlArtifactPromptFeature } from '@velaros/core/constants/promptFeatures'
 import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import type { AppLocale, ChatMessage, ChatProviderId, ChatSendContextView } from '@velaros/core/types'
 
@@ -304,7 +305,9 @@ export function useChatExecutionSendMessage({
         )
       )
       prepareSessionStreamStart(sessionId, {
-        htmlArtifactProtocolEnabled: false,
+        htmlArtifactProtocolEnabled: hasHtmlArtifactPromptFeature(
+          sessionForStreamingChecks.promptFeatures
+        ),
       })
       markSessionStreaming(streamScopeId, true)
 
@@ -352,7 +355,8 @@ export function useChatExecutionSendMessage({
       : submission.promptFeatures ?? currentSession.promptFeatures
 
     prepareSessionStreamStart(sessionId, {
-      htmlArtifactProtocolEnabled: false,
+      // 流式 <artifact> 协议解析随本次生效 feature 开关(曾写死 false 致协议全局失效)。
+      htmlArtifactProtocolEnabled: hasHtmlArtifactPromptFeature(effectivePromptFeatures),
     })
     markSessionStreaming(streamScopeId, true)
     updateChatSession(sessionId, (session) =>

@@ -314,6 +314,33 @@ export function normalizeCreateSpreadsheetGuided(
 
 // ─── Content normalization ──────────────────────────────────────────────────────
 
+// 模型高频把结构化 sheets 序列化成 JSON 字符串传入（union 收字符串,完全合法）;曾被文本
+// 行解析分支当行数据处理,行内容与 showGridLines/freeze 等字段全部静默丢弃且报成功
+// (真机取证)。铁律⑦:自动解析不得静默否决显式结构——能解析出「每项都带 rows 数组的对象
+// 数组」就按结构化 sheets 校验使用,缺 name 自动补齐。
+export function parseStringifiedSpreadsheetSheets(
+  content: string
+): Nullable<SpreadsheetSheetInput[]> {
+  if (!content.trim().startsWith('[')) return null
+  try {
+    const parsed = JSON.parse(content)
+    if (!isArray(parsed) || parsed.isEmpty) return null
+    const looksLikeSheets = parsed.every(
+      (item) => isObject(item) && !isArray(item) && isArray((item as { rows?: unknown }).rows)
+    )
+    if (!looksLikeSheets) return null
+
+    const withNames = parsed.map((item, index) => ({
+      name: `Sheet ${index + 1}`,
+      ...(item as Record<string, unknown>),
+    }))
+    const validated = spreadsheetSheetArraySchema.safeParse(withNames)
+    return validated.success ? (validated.data as SpreadsheetSheetInput[]) : null
+  } catch {
+    return null
+  }
+}
+
 // 将工具入口的 sheets/content 统一整理成 SpreadsheetSheetInput[]，执行阶段只处理这一种结构。
 export function normalizeSpreadsheetSheets(input: CreateSpreadsheetInput): SpreadsheetSheetInput[] {
   // 结构化 sheets 已经包含完整工作表信息，直接返回。
@@ -321,6 +348,8 @@ export function normalizeSpreadsheetSheets(input: CreateSpreadsheetInput): Sprea
   // 字符串 sheets 优先于 content，二者都会走自动表格解析。
   const content = isString(input.sheets) ? input.sheets : input.content
   if (!isString(content)) return []
+  const stringifiedSheets = parseStringifiedSpreadsheetSheets(content)
+  if (stringifiedSheets) return stringifiedSheets
   const rows = parseSpreadsheetContentRows(content)
   if (rows.isEmpty) return []
   // 文本输入默认生成单张工作表，并在有表头时冻结第一行。

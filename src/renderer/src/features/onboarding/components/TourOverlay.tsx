@@ -18,7 +18,19 @@ import {
   useState,
 } from 'react'
 import { createPortal } from 'react-dom'
-import { XIcon } from '@phosphor-icons/react'
+import {
+  ArrowsLeftRightIcon,
+  BookOpenTextIcon,
+  FileCodeIcon,
+  FileTextIcon,
+  FolderOpenIcon,
+  ListChecksIcon,
+  NewspaperIcon,
+  TerminalWindowIcon,
+  TreeStructureIcon,
+  UsersThreeIcon,
+  XIcon,
+} from '@phosphor-icons/react'
 
 import { useMemoizedFn, useTimerScope } from '@hooks/generic'
 import { requestInsertChatDraft } from '@utils/chat/chatDraftInsertion.utils'
@@ -42,9 +54,9 @@ import {
 import { acquireStageBackdrop } from '../model/stageBackdropLock'
 import { findTourAnchorElement } from '../model/tourAnchors'
 import { selectTourOptionalFeatures } from '../model/tourController'
-import type { TourStepDefinition } from '../model/tourTypes'
+import type { TourStepDefinition, TourTopicChoiceIcon } from '../model/tourTypes'
 
-import { TourOnboardingProfile, TourThemeChoice } from './TourOnboardingSetup'
+import { TourOnboardingProfile } from './TourOnboardingSetup'
 import { TourPluginOffer } from './TourPluginOffer'
 
 import styles from '@/styles/features/onboarding/TourOverlay.module.css'
@@ -59,6 +71,34 @@ const DefaultSpotlightPadding = 6
 const HoleRadiusPx = 10
 /** 入场光圈收拢的外扩量。 */
 const HoleIrisInflatePx = 42
+/** 长引导不逐项画分段，避免几十个短线形成视觉噪音。 */
+const SegmentedProgressLimit = 12
+
+function TopicChoiceIcon({ icon }: { icon: TourTopicChoiceIcon }): ReactElement {
+  const props = { size: 20, weight: 'regular' as const, 'aria-hidden': true }
+  switch (icon) {
+    case 'book':
+      return <BookOpenTextIcon {...props} />
+    case 'compare':
+      return <ArrowsLeftRightIcon {...props} />
+    case 'file-code':
+      return <FileCodeIcon {...props} />
+    case 'file-text':
+      return <FileTextIcon {...props} />
+    case 'folder':
+      return <FolderOpenIcon {...props} />
+    case 'list-checks':
+      return <ListChecksIcon {...props} />
+    case 'multi-agent':
+      return <UsersThreeIcon {...props} />
+    case 'news':
+      return <NewspaperIcon {...props} />
+    case 'terminal':
+      return <TerminalWindowIcon {...props} />
+    case 'tree':
+      return <TreeStructureIcon {...props} />
+  }
+}
 
 function measureAnchorElement(element: HTMLElement): SpotlightRect {
   const baseRect = element.getBoundingClientRect()
@@ -144,6 +184,7 @@ export function TourOverlay({
   const bubbleRef = useRef<Nullable<HTMLDivElement>>(null)
   const advancedRef = useRef(false)
   const skippedRef = useRef(false)
+  const topicInsertGenerationRef = useRef(0)
 
   // 步骤标记必须在浏览器重算悬浮命中前同步切换。否则从「+」进入弹出菜单时，
   // 旧步骤的 mouseleave 会先关掉菜单，新步骤锚点随即脱挂，造成遮罩退出和闪烁循环。
@@ -337,6 +378,8 @@ export function TourOverlay({
         : null
 
   const ctaLabel = t(step.ctaKey ?? (stepNumber >= totalSteps ? 'tour.finishCta' : 'tour.next'))
+  const useContinuousProgress = totalSteps > SegmentedProgressLimit
+  const progressPercent = Math.min(100, Math.max(0, (stepNumber / totalSteps) * 100))
 
   const handleNext = (): void => {
     if (step.closeComposerMenusOnAdvance) dispatchOnboardingCloseComposerMenus()
@@ -344,15 +387,26 @@ export function TourOverlay({
     advanceOnce()
   }
 
+  const handlePrevious = (): void => {
+    // 临时菜单不属于可恢复页面；先收起再返回“重新打开”步骤。
+    dispatchOnboardingCloseComposerMenus()
+    dispatchOnboardingCloseWorkspaceDockMenus()
+    retreatOnce()
+  }
+
   const chooseTopic = (promptKey: MessageKey): void => {
-    const insert = (attempt: number): void => {
-      if (requestInsertChatDraft(t(promptKey), { replace: true }) || attempt >= 12) {
+    const generation = topicInsertGenerationRef.current + 1
+    topicInsertGenerationRef.current = generation
+    const insert = (): void => {
+      if (topicInsertGenerationRef.current !== generation) return
+      if (requestInsertChatDraft(t(promptKey), { replace: true })) {
         advanceOnce()
         return
       }
-      timers.after(200, () => insert(attempt + 1), { label: 'tour.topicDraftRetry' })
+      // 输入框还在跨页/会话重挂载时留在选题步，绝不带着空草稿进入发送步。
+      timers.after(200, insert, { label: 'tour.topicDraftRetry' })
     }
-    insert(0)
+    insert()
   }
 
   return createPortal(
@@ -416,8 +470,6 @@ export function TourOverlay({
 
         <p className={styles.body}>{t(step.bodyKey)}</p>
 
-        {step.content === 'theme-choice' && <TourThemeChoice />}
-
         {step.content === 'onboarding-profile' && (
           <TourOnboardingProfile
             onComplete={(profile) => {
@@ -451,14 +503,25 @@ export function TourOverlay({
         )}
 
         {step.content === 'topic-choice' && !!step.topicChoices?.length && (
-          <div className={styles.choiceGrid}>
-            {step.topicChoices.map((choice) => (
+          <div
+            className={cx('choiceGrid', 'topicChoiceGrid')}
+            data-workspace={step.topicChoiceWorkspace}
+          >
+            {step.topicChoices.map((choice, index) => (
               <button
                 key={choice.promptKey}
                 type="button"
-                className={styles.choiceButton}
+                className={cx('choiceButton', 'topicChoiceButton')}
                 onClick={() => chooseTopic(choice.promptKey)}
               >
+                <span className={styles.topicChoiceMeta} aria-hidden>
+                  <span className={styles.topicChoiceIcon}>
+                    <TopicChoiceIcon icon={choice.icon} />
+                  </span>
+                  <span className={styles.topicChoiceIndex}>
+                    {String(index + 1).padStart(2, '0')}
+                  </span>
+                </span>
                 <strong>{t(choice.labelKey)}</strong>
               </button>
             ))}
@@ -502,7 +565,7 @@ export function TourOverlay({
           </button>
           <span className={styles.footerSpacer} />
           {stepNumber > 1 && (
-            <button type="button" className={styles.ghostButton} onClick={retreatOnce}>
+            <button type="button" className={styles.ghostButton} onClick={handlePrevious}>
               {t('tour.previous')}
             </button>
           )}
@@ -519,16 +582,22 @@ export function TourOverlay({
         </div>
 
         <div className={styles.dots} aria-hidden>
-          {Array.from({ length: totalSteps }, (_, index) => (
-            <span
-              key={index}
-              className={cx(
-                'dot',
-                index < stepNumber - 1 && 'dotDone',
-                index === stepNumber - 1 && 'dotCurrent'
-              )}
-            />
-          ))}
+          {useContinuousProgress ? (
+            <span className={styles.progressTrack}>
+              <span className={styles.progressFill} style={{ width: `${progressPercent}%` }} />
+            </span>
+          ) : (
+            Array.from({ length: totalSteps }, (_, index) => (
+              <span
+                key={index}
+                className={cx(
+                  'dot',
+                  index < stepNumber - 1 && 'dotDone',
+                  index === stepNumber - 1 && 'dotCurrent'
+                )}
+              />
+            ))
+          )}
         </div>
       </div>
     </div>,

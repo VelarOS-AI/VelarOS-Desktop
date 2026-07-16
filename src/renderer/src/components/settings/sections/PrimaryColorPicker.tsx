@@ -1,11 +1,12 @@
 import { type ReactElement } from 'react'
-import { CaretDownIcon } from '@phosphor-icons/react'
-import { HexColorInput, HexColorPicker } from 'react-colorful'
+import { CaretDownIcon, CheckIcon } from '@phosphor-icons/react'
 
 import { Button } from '@velaros/ui/primitives/buttons/Button'
 import { AnchoredPopover } from '@velaros/ui/primitives/overlays/AnchoredPopover'
 
 import { usePrimaryColorPicker } from '@hooks/settings/usePrimaryColorPicker'
+import { type PrimaryColorPresetId, PrimaryColorPresets } from '@utils/style/primaryColorTheme'
+import { useI18n } from '@/i18n'
 
 import styles from '@/styles/components/settings/SystemPrimaryColorPicker.module.css'
 
@@ -15,12 +16,22 @@ export interface PrimaryColorPickerProps {
   onChange: (value: string) => void
 }
 
+const PrimaryColorPresetLabelKeys = {
+  ink: 'settings.primaryColorPresetInk',
+  indigo: 'settings.primaryColorPresetIndigo',
+  midnight: 'settings.primaryColorPresetMidnight',
+  ocean: 'settings.primaryColorPresetOcean',
+  pine: 'settings.primaryColorPresetPine',
+  slate: 'settings.primaryColorPresetSlate',
+} as const satisfies Record<PrimaryColorPresetId, `settings.${string}`>
+
 export function PrimaryColorPicker({
   label,
   value,
   onChange,
 }: PrimaryColorPickerProps): ReactElement {
   const { open, setOpen, color, handleColorChange } = usePrimaryColorPicker({ value, onChange })
+  const { t } = useI18n()
 
   return (
     <AnchoredPopover
@@ -53,18 +64,30 @@ export function PrimaryColorPicker({
         )
       }}
     >
-      <div className={styles.panel}>
-        <HexColorPicker color={color} onChange={handleColorChange} aria-label={label} />
-        <label className={styles.hexInputRow}>
-          <span className={styles.hexInputLabel}>HEX</span>
-          <HexColorInput
-            aria-label={`${label} HEX`}
-            className={`velar-input velar-input-size-sm velar-input-variant-default ${styles.hexInput}`}
-            color={color}
-            onChange={handleColorChange}
-            prefixed
-          />
-        </label>
+      <div className={styles.panel} role="group" aria-label={label}>
+        {PrimaryColorPresets.map((preset) => {
+          const selected = color === preset.color
+          return (
+            <button
+              key={preset.id}
+              type="button"
+              className={styles.presetButton}
+              data-selected={selected}
+              aria-pressed={selected}
+              onClick={() => {
+                handleColorChange(preset.color)
+                setOpen(false)
+              }}
+            >
+              <span className={styles.presetSwatch} style={{ backgroundColor: preset.color }}>
+                {selected && <CheckIcon size={14} weight="bold" aria-hidden="true" />}
+              </span>
+              <span className={styles.presetLabel}>
+                {t(PrimaryColorPresetLabelKeys[preset.id])}
+              </span>
+            </button>
+          )
+        })}
       </div>
     </AnchoredPopover>
   )

@@ -413,3 +413,24 @@ Active context 是长期计划、需求和决策的保留层，不随聊天历�
 - 多轮工具执行中的事实保真摘要
 
 而不是替代真正的离线总结系统。
+
+## 统计红线：压缩后的编造式聚合（2026-07 真机取证与根治）
+
+30 分钟马拉松（170 工作单元、单会话、1 次压缩）暴露的失效模式：压缩后模型写收尾报告时,
+**逐条个体事实全对**（事故编号/服务/根因/人数/修复时长十几处引用与生成公式完全一致）,
+但**从未显式累计过的聚合量被"合理填空"**——按服务计数编成内部自洽的 5/5/5+5,真实是 7/7/6。
+细节折叠后,模型对缺失的统计量倾向补一个像样的数字而不是重算。
+
+根治（两层,均已落地）:
+
+1. `CompactionSummaryInstruction`（packages/agent-runtime/src/agent/history/contextOSMessage.ts）
+   追加统计红线——警示随压缩摘要旅行,正好出现在记忆变有损的现场;
+2. `runtime.recompute-statistics` 提示词段（prompts/segments/task.ts,由 PromptState 的
+   `hasCompactedContext` 门控,检测历史中的 CompactionSummaryMarker）——只在已压缩会话注入,
+   不给普通会话加提示词税。
+
+真机验证:压缩至 21% 后重问同一统计问题,模型 13 次工具调用从 incidents.jsonl 逐行重算,
+答出精确 7/7/6,并**主动发现并修正了自己此前报告里的编造**。
+
+铁律:给长任务加任何"收尾汇总"类能力时,统计断言必须可追溯到落盘产物;新的合成消息说明文
+（instruction）一律引用 contextOSMessage.ts 的单源常量,不要复制字面量。

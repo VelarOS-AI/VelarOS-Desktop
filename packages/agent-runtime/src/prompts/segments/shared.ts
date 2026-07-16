@@ -126,6 +126,8 @@ export interface RuntimePromptSnapshot {
   browserModeProjectActivityCount: Nullable<number>
   currentExecutionAdvice: Nullable<string>
   recentToolFailures: string[]
+  /** 历史里已存在压缩摘要：收尾统计断言必须从落盘产物重算的提醒按此开关注入。 */
+  hasCompactedContext: boolean
   autoMemoryEnabled: boolean
   projectExecutionWorkflow: Nullable<string>
   projectAiRulesPrompt: Nullable<string>

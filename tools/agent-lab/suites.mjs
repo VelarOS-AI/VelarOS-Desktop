@@ -22,6 +22,13 @@ export const Suites = {
     entries: ['batteries/truncation.mjs'],
     minutes: 6,
   },
+  office: {
+    label: 'Office 回归门',
+    desc: '9 工具创建/预览/简化面/PDF链/转换器兜底;金标 token 开箱验内容;--only A|B 分类跑',
+    kind: 'batteries',
+    entries: ['batteries/office.mjs'],
+    minutes: 8,
+  },
   scenarios: {
     label: '基础能力场景',
     desc: '声明式场景全集:编辑/自知/浏览器/记忆/上下文连续性/越界拒绝/派发/压缩/韧性',

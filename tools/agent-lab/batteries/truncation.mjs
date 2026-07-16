@@ -7,7 +7,9 @@
 //  B(大载荷链):>24K 结果走信封+recall found:true、recall offset 分页续读可用、
 //    存储层全保真(条目数=真实数,无 __truncatedItems 早裁)。
 // 设计约束(用户裁定):连续长任务而非散装小任务;能并发的并发(A/B 两会话并行);
-// fixtures 自生成于 ~/VelarLab,零机器依赖。
+// fixtures 自生成于 ~/VelarLab,零机器依赖;支持分类跑——只验证与本次改动相关的类:
+//   bun tools/agent-lab/batteries/truncation.mjs --only A   # 只跑文件系统链(工具级截断诚实)
+//   bun tools/agent-lab/batteries/truncation.mjs --only B   # 只跑大载荷链(信封/召回/分页)
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
@@ -130,13 +132,30 @@ async function runTask(task) {
   }
 }
 
+// --only A|B(或任务 id 前缀):分类跑,只验证与本次改动相关的链路。
+function readOnlyFilter() {
+  const index = process.argv.indexOf('--only')
+  if (index === -1 || !process.argv[index + 1]) return null
+  return process.argv[index + 1].trim().toUpperCase()
+}
+
 async function main() {
   mkdirSync(RUN_DIR, { recursive: true })
   buildFixtures()
   await ensureBridgeAlive()
 
-  console.info('━━ 电池 batteries/truncation.mjs(A/B 并发)━━')
-  const results = await Promise.all(Tasks.map((task) => runTask(task)))
+  const only = readOnlyFilter()
+  const selected = only ? Tasks.filter((t) => t.id.toUpperCase().startsWith(only)) : Tasks
+  if (selected.length === 0) {
+    console.error(`--only ${only} 未匹配任何任务;可选:${Tasks.map((t) => t.id).join(', ')}`)
+    process.exitCode = 1
+    return
+  }
+  const skipped = Tasks.filter((t) => !selected.includes(t))
+  if (skipped.length > 0) console.info(`(分类跑:跳过 ${skipped.map((t) => t.id).join(', ')})`)
+
+  console.info(`━━ 电池 batteries/truncation.mjs(${selected.map((t) => t.id).join('+')} 并发)━━`)
+  const results = await Promise.all(selected.map((task) => runTask(task)))
 
   let failed = 0
   for (const r of results) {

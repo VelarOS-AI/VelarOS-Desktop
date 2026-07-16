@@ -23,14 +23,16 @@
 }
 
 .root {
+  /* 引导是独立视觉系统，固定使用中性黑，不跟随应用主题偏好漂移。 */
+  --tour-accent-rgb: 18, 20, 24;
   --tour-ink: rgb(18 20 30 / 94%);
   --tour-ink-soft: rgb(18 20 30 / 72%);
   --tour-ink-faint: rgb(18 20 30 / 46%);
-  --tour-accent: rgb(var(--primary-rgb));
+  --tour-accent: rgb(var(--tour-accent-rgb));
   --tour-glass: rgb(255 255 255 / 55%);
   --tour-glass-strong: rgb(255 255 255 / 78%);
   --tour-hairline: rgb(18 20 30 / 14%);
-  --tour-glow: rgba(var(--primary-rgb), 0.45);
+  --tour-glow: rgba(var(--tour-accent-rgb), 0.45);
   position: fixed;
   inset: 0;
   z-index: 9500;
@@ -84,16 +86,16 @@
 
 /* —— 全屏边缘流光：AI 在场的窗口级信号（引导激活时整个软件在「呼吸」） —— */
 
-/* 边缘光跟随用户在入门第一步选定的主题色；只做呼吸，不使用会产生渲染瑕疵的彗星。 */
+/* 边缘光使用引导固定色；只做呼吸，不使用会产生渲染瑕疵的彗星。 */
 .stageGlow {
   position: fixed;
   inset: 0;
   pointer-events: none;
   box-shadow:
-    inset 0 0 0 1px rgba(var(--primary-rgb), 0.55),
-    inset 0 0 1.5rem rgba(var(--primary-rgb), 0.35),
-    inset 0 0 4.5rem rgba(var(--primary-rgb), 0.22),
-    inset 0 0 10rem rgba(var(--primary-rgb), 0.12);
+    inset 0 0 0 1px rgba(var(--tour-accent-rgb), 0.55),
+    inset 0 0 1.5rem rgba(var(--tour-accent-rgb), 0.35),
+    inset 0 0 4.5rem rgba(var(--tour-accent-rgb), 0.22),
+    inset 0 0 10rem rgba(var(--tour-accent-rgb), 0.12);
   animation:
     fade-in 700ms ease both,
     tour-halo-breath 5s ease-in-out 700ms infinite;
@@ -115,28 +117,30 @@
   right: var(--ui-space-4);
   width: 2.25rem;
   height: 2.25rem;
-  border-radius: var(--ui-radius-round);
-  background: rgb(255 255 255 / 82%);
+  padding: 0;
+  background: transparent;
   color: var(--tour-ink-soft);
-  box-shadow:
-    0 0 0 1px rgba(var(--primary-rgb), 0.18),
-    0 0.5rem 1.75rem rgb(18 20 30 / 14%);
+  box-shadow: none;
+  opacity: 0.72;
   pointer-events: auto;
   transition:
     color var(--ui-transition-fast),
-    background var(--ui-transition-fast),
-    box-shadow var(--ui-transition-fast),
+    opacity var(--ui-transition-fast),
     transform var(--ui-transition-fast);
 }
 
 .closeButton:hover,
 .closeButton:focus-visible {
-  background: rgb(255 255 255 / 96%);
+  background: transparent;
   color: var(--tour-accent);
-  box-shadow:
-    0 0 0 1px rgba(var(--primary-rgb), 0.5),
-    0 0.5rem 2rem rgba(var(--primary-rgb), 0.22);
-  transform: translateY(-1px);
+  box-shadow: none;
+  opacity: 1;
+  transform: scale(1.08);
+}
+
+.closeButton:focus-visible {
+  outline: 1px solid rgba(var(--tour-accent-rgb), 0.65);
+  outline-offset: 0.25rem;
 }
 
 @keyframes tour-halo-breath {
@@ -162,9 +166,9 @@
   pointer-events: none;
   border-radius: calc(var(--ui-radius-panel) + 0.125rem);
   box-shadow:
-    0 0 0 1px rgba(var(--primary-rgb), 0.55),
-    0 0 1.8rem rgba(var(--primary-rgb), 0.14),
-    0 0 5rem rgba(var(--primary-rgb), 0.22);
+    0 0 0 1px rgba(var(--tour-accent-rgb), 0.55),
+    0 0 1.8rem rgba(var(--tour-accent-rgb), 0.14),
+    0 0 5rem rgba(var(--tour-accent-rgb), 0.22);
   transition:
     top 460ms cubic-bezier(0.2, 0.8, 0.2, 1),
     left 460ms cubic-bezier(0.2, 0.8, 0.2, 1),
@@ -183,8 +187,8 @@
   background: conic-gradient(
     from var(--tour-ring-angle),
     transparent 0deg,
-    rgba(var(--primary-rgb), 0.92) 32deg,
-    rgba(var(--primary-rgb), 0.4) 68deg,
+    rgba(var(--tour-accent-rgb), 0.92) 32deg,
+    rgba(var(--tour-accent-rgb), 0.4) 68deg,
     transparent 120deg
   );
   mask:
@@ -235,12 +239,12 @@
   border-radius: var(--ui-radius-round);
   background: linear-gradient(
     to bottom,
-    rgba(var(--primary-rgb), 0.9),
+    rgba(var(--tour-accent-rgb), 0.9),
     var(--tour-accent) 35%,
-    rgba(var(--primary-rgb), 0.25) 70%,
+    rgba(var(--tour-accent-rgb), 0.25) 70%,
     transparent
   );
-  box-shadow: 0 0 0.9rem rgba(var(--primary-rgb), 0.28);
+  box-shadow: 0 0 0.9rem rgba(var(--tour-accent-rgb), 0.28);
 }
 
 /* 失焦→聚焦逐层入场。 */
@@ -310,7 +314,7 @@
 
 .choiceButton:hover,
 .choiceButton:focus-visible {
-  border-color: rgba(var(--primary-rgb), 0.55);
+  border-color: rgba(var(--tour-accent-rgb), 0.55);
   background: rgb(255 255 255 / 92%);
 }
 
@@ -323,29 +327,175 @@
   color: var(--tour-ink-soft);
 }
 
-.themeChoiceGrid {
-  @apply grid w-full grid-cols-3 gap-2;
-  min-width: min(28rem, calc(100vw - var(--ui-space-6) * 2));
+/* 话题选择卡按工作区使用三套不同的单色语言，避免只换文案不换语境。 */
+.topicChoiceGrid {
+  gap: 0.65rem;
 }
 
-.themeChoice {
-  @apply flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 text-left;
-  border-color: var(--tour-hairline);
-  background: var(--tour-glass-strong);
+.topicChoiceButton {
+  position: relative;
+  min-height: 7.5rem;
+  overflow: hidden;
+  gap: 0.7rem;
+  transition:
+    transform var(--ui-transition-fast),
+    border-color var(--ui-transition-fast),
+    background var(--ui-transition-fast),
+    box-shadow var(--ui-transition-fast);
+}
+
+.topicChoiceButton > * {
+  position: relative;
+  z-index: 1;
+}
+
+.topicChoiceButton:hover,
+.topicChoiceButton:focus-visible {
+  border-color: rgba(var(--tour-accent-rgb), 0.42);
+}
+
+.topicChoiceMeta {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.topicChoiceIcon {
+  display: inline-flex;
+  width: 2.25rem;
+  height: 2.25rem;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid rgba(var(--tour-accent-rgb), 0.12);
   color: var(--tour-ink);
-  font-size: var(--ui-font-body-sm);
 }
 
-.themeChoice[data-selected='true'],
-.themeChoice:hover,
-.themeChoice:focus-visible {
-  border-color: rgba(var(--primary-rgb), 0.7);
-  box-shadow: 0 0 1.2rem rgba(var(--primary-rgb), 0.2);
+.topicChoiceIndex {
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.08em;
+  color: var(--tour-ink-faint);
 }
 
-.themeSwatch {
-  @apply flex size-6 shrink-0 items-center justify-center rounded-full text-white;
-  box-shadow: 0 0 0 1px rgb(255 255 255 / 75%);
+.topicChoiceButton strong {
+  font-size: 0.95rem;
+  line-height: 1.4;
+}
+
+/* 日常任务：宽松、圆润的工作台便签。 */
+.topicChoiceGrid[data-workspace='system'] .topicChoiceButton {
+  border-radius: 1.15rem;
+  background: rgb(255 255 255 / 72%);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 72%);
+}
+
+.topicChoiceGrid[data-workspace='system'] .topicChoiceButton::after {
+  content: '';
+  position: absolute;
+  right: -2.25rem;
+  bottom: -3rem;
+  width: 8rem;
+  height: 8rem;
+  border: 1px solid rgba(var(--tour-accent-rgb), 0.06);
+  border-radius: 50%;
+  background: rgba(var(--tour-accent-rgb), 0.025);
+}
+
+.topicChoiceGrid[data-workspace='system'] .topicChoiceIcon {
+  border-radius: 50%;
+  background: rgba(var(--tour-accent-rgb), 0.06);
+}
+
+.topicChoiceGrid[data-workspace='system'] .topicChoiceIndex {
+  display: none;
+}
+
+.topicChoiceGrid[data-workspace='system'] .topicChoiceButton:hover,
+.topicChoiceGrid[data-workspace='system'] .topicChoiceButton:focus-visible {
+  transform: translateY(-2px);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 82%),
+    0 0.75rem 2rem rgb(18 20 24 / 9%);
+}
+
+/* 项目开发：更硬朗的文件块，用侧边索引与等宽序号表达结构感。 */
+.topicChoiceGrid[data-workspace='project'] .topicChoiceButton {
+  border-radius: 0.45rem;
+  background: linear-gradient(135deg, rgb(255 255 255 / 82%), rgb(245 245 247 / 72%));
+  box-shadow: inset 0.2rem 0 0 rgba(var(--tour-accent-rgb), 0.78);
+}
+
+.topicChoiceGrid[data-workspace='project'] .topicChoiceButton::after {
+  content: '</>';
+  position: absolute;
+  right: 0.75rem;
+  bottom: -0.4rem;
+  font-family: var(--font-mono);
+  font-size: 2.6rem;
+  font-weight: 700;
+  letter-spacing: -0.12em;
+  color: rgba(var(--tour-accent-rgb), 0.05);
+}
+
+.topicChoiceGrid[data-workspace='project'] .topicChoiceIcon {
+  border-radius: 0.3rem;
+  background: rgb(var(--tour-accent-rgb));
+  color: white;
+}
+
+.topicChoiceGrid[data-workspace='project'] .topicChoiceButton:hover,
+.topicChoiceGrid[data-workspace='project'] .topicChoiceButton:focus-visible {
+  transform: translateX(2px);
+  box-shadow:
+    inset 0.2rem 0 0 rgb(var(--tour-accent-rgb)),
+    0 0.7rem 1.8rem rgb(18 20 24 / 8%);
+}
+
+/* 网页办公：直接用微型浏览器窗口作为卡片轮廓。 */
+.topicChoiceGrid[data-workspace='browser'] .topicChoiceButton {
+  min-height: 8.25rem;
+  padding-top: 2.55rem;
+  border-radius: 0.8rem;
+  background: rgb(255 255 255 / 80%);
+}
+
+.topicChoiceGrid[data-workspace='browser'] .topicChoiceButton::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  height: 1.75rem;
+  border-bottom: 1px solid rgba(var(--tour-accent-rgb), 0.1);
+  background:
+    radial-gradient(circle at 0.75rem 0.85rem, rgb(18 20 24 / 42%) 0 0.12rem, transparent 0.14rem),
+    radial-gradient(circle at 1.25rem 0.85rem, rgb(18 20 24 / 24%) 0 0.12rem, transparent 0.14rem),
+    radial-gradient(circle at 1.75rem 0.85rem, rgb(18 20 24 / 14%) 0 0.12rem, transparent 0.14rem),
+    linear-gradient(rgb(18 20 24 / 2%), rgb(18 20 24 / 2%));
+}
+
+.topicChoiceGrid[data-workspace='browser'] .topicChoiceButton::after {
+  content: '';
+  position: absolute;
+  top: 0.55rem;
+  right: 0.75rem;
+  width: 42%;
+  height: 0.55rem;
+  border-radius: var(--ui-radius-round);
+  background: rgba(var(--tour-accent-rgb), 0.06);
+}
+
+.topicChoiceGrid[data-workspace='browser'] .topicChoiceIcon {
+  border-radius: 0.55rem;
+  background: rgba(var(--tour-accent-rgb), 0.05);
+}
+
+.topicChoiceGrid[data-workspace='browser'] .topicChoiceButton:hover,
+.topicChoiceGrid[data-workspace='browser'] .topicChoiceButton:focus-visible {
+  transform: translateY(-2px);
+  box-shadow: 0 0.8rem 2rem rgb(18 20 24 / 9%);
 }
 
 .preferenceForm {
@@ -390,17 +540,17 @@
 
 .preferenceOption[data-selected='true'],
 .interestOption[data-selected='true'] {
-  border-color: rgba(var(--primary-rgb), 0.65);
-  background: rgba(var(--primary-rgb), 0.14);
+  border-color: rgba(var(--tour-accent-rgb), 0.65);
+  background: rgba(var(--tour-accent-rgb), 0.14);
   color: var(--tour-ink);
-  box-shadow: 0 0 1rem rgba(var(--primary-rgb), 0.18);
+  box-shadow: 0 0 1rem rgba(var(--tour-accent-rgb), 0.18);
 }
 
 .preferenceOption:hover,
 .preferenceOption:focus-visible,
 .interestOption:hover,
 .interestOption:focus-visible {
-  border-color: rgba(var(--primary-rgb), 0.5);
+  border-color: rgba(var(--tour-accent-rgb), 0.5);
 }
 
 .preferenceForm > .ctaButton {
@@ -552,13 +702,13 @@
   @apply relative cursor-pointer overflow-hidden border-none;
   padding: 0.55rem 1.5rem;
   border-radius: var(--ui-radius-round);
-  background: rgb(var(--primary-rgb));
-  color: var(--primary-foreground);
+  background: rgb(var(--tour-accent-rgb));
+  color: white;
   font-size: var(--ui-font-body-sm);
   font-weight: 600;
   box-shadow:
     0 0.25rem 1.75rem rgb(0 0 0 / 20%),
-    0 0 2.5rem rgba(var(--primary-rgb), 0.25);
+    0 0 2.5rem rgba(var(--tour-accent-rgb), 0.25);
   transition:
     transform var(--ui-transition-fast),
     box-shadow var(--ui-transition-fast);
@@ -577,7 +727,7 @@
   transform: translateY(-1px);
   box-shadow:
     0 0.375rem 2.25rem rgb(0 0 0 / 26%),
-    0 0 3rem rgba(var(--primary-rgb), 0.4);
+    0 0 3rem rgba(var(--tour-accent-rgb), 0.4);
 }
 
 .ctaButton:hover::after {
@@ -645,7 +795,7 @@
 .optionPill:hover {
   background: var(--tour-glass-strong);
   border-color: var(--tour-glow);
-  box-shadow: 0 0 1.25rem rgba(var(--primary-rgb), 0.35);
+  box-shadow: 0 0 1.25rem rgba(var(--tour-accent-rgb), 0.35);
   transform: translateY(-1px);
 }
 
@@ -715,8 +865,8 @@
   @apply cursor-pointer border-none;
   padding: 0.4rem 1rem;
   border-radius: var(--ui-radius-round);
-  background: rgb(var(--primary-rgb));
-  color: var(--primary-foreground);
+  background: rgb(var(--tour-accent-rgb));
+  color: white;
   font-size: var(--ui-font-caption);
   font-weight: 650;
   box-shadow: 0 0.2rem 1rem rgb(0 0 0 / 18%);
@@ -741,9 +891,9 @@
 /* 自动配置完成提示：主题色描边的胜利行。 */
 .offerConfigured {
   padding: 0.5rem 0.9rem;
-  border: 1px solid rgba(var(--primary-rgb), 0.45);
+  border: 1px solid rgba(var(--tour-accent-rgb), 0.45);
   border-radius: var(--ui-radius-panel);
-  background: rgba(var(--primary-rgb), 0.12);
+  background: rgba(var(--tour-accent-rgb), 0.12);
   color: var(--tour-ink);
   font-size: var(--ui-font-body-sm);
   font-weight: 650;
@@ -753,7 +903,7 @@
 /* —— 分段进度条 —— */
 
 .dots {
-  @apply flex items-center;
+  @apply flex max-w-full items-center;
   gap: 0.375rem;
   margin-top: var(--ui-space-2);
 }
@@ -764,6 +914,7 @@
 
 .dot {
   @apply inline-block;
+  flex: 0 0 1.1rem;
   width: 1.1rem;
   height: 0.125rem;
   border-radius: var(--ui-radius-round);
@@ -772,12 +923,30 @@
 }
 
 .dotDone {
-  background: rgba(var(--primary-rgb), 0.42);
+  background: rgba(var(--tour-accent-rgb), 0.42);
 }
 
 .dotCurrent {
   background: var(--tour-accent);
-  box-shadow: 0 0 0.6rem rgba(var(--primary-rgb), 0.4);
+  box-shadow: 0 0 0.6rem rgba(var(--tour-accent-rgb), 0.4);
+}
+
+.progressTrack {
+  display: block;
+  width: min(12rem, 100%);
+  height: 0.1875rem;
+  overflow: hidden;
+  border-radius: var(--ui-radius-round);
+  background: rgb(18 20 30 / 14%);
+}
+
+.progressFill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--tour-accent);
+  box-shadow: 0 0 0.6rem rgba(var(--tour-accent-rgb), 0.4);
+  transition: width var(--ui-transition-default);
 }
 
 @media (prefers-reduced-motion: reduce) {

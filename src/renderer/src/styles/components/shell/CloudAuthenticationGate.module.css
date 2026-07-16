@@ -35,7 +35,7 @@
   display: flex;
   align-items: center;
   gap: 14px;
-  color: var(--foreground);
+  color: #181818;
   font-size: 23px;
   font-weight: 760;
   letter-spacing: -0.035em;

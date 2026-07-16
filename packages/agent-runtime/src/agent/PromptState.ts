@@ -40,6 +40,7 @@ import {
 } from '../prompts'
 import { defaultRuntimePromptFeaturePolicy, type RuntimePromptFeaturePolicy } from '../tools'
 
+import { CompactionSummaryMarker } from './history/contextOSMessage'
 import {
   detectBrowserIntentHint,
   ProjectAiRulesPrompt,
@@ -361,6 +362,7 @@ class PromptStateBuilder {
     // 调用 summarize_current_dev_environment 自行探测，不在每轮自动探测注入。
     const systemToolHints: SystemToolPromptHint[] = []
     const recentToolFailures = this.collectRecentToolFailures(messages)
+    const hasCompactedContext = this.hasCompactedContextInHistory(messages)
     const allowedToolNames = new Set(roleResolution.allowedTools)
     const toolCategoryOverviews = this.resolveToolCategoryOverviews(
       toolContext,
@@ -458,6 +460,7 @@ class PromptStateBuilder {
       availableSkills,
       customSubAgents: this.safeListCustomSubAgents(),
       recentToolFailures,
+      hasCompactedContext,
       autoMemoryEnabled,
       projectExecutionWorkflow: devEnvironmentPromptState.projectExecutionWorkflow,
       projectAiRulesPrompt,
@@ -687,6 +690,23 @@ class PromptStateBuilder {
       this.log.debug('提示词状态的活动上下文治理不可用', { error })
       return null
     }
+  }
+
+  /** 历史里是否已存在压缩摘要（含 marker 的合成助手消息）。 */
+  private hasCompactedContextInHistory(messages: ModelMessage[]): boolean {
+    return messages.some((message) => {
+      if (message.role !== 'assistant') return false
+      if (isString(message.content)) return message.content.startsWith(CompactionSummaryMarker)
+      if (!isArray(message.content)) return false
+
+      return message.content.some(
+        (part) =>
+          isObject(part) &&
+          (part as { type?: unknown }).type === 'text' &&
+          isString((part as { text?: unknown }).text) &&
+          ((part as { text: string }).text).startsWith(CompactionSummaryMarker)
+      )
+    })
   }
 
   private collectRecentToolFailures(messages: ModelMessage[]): string[] {

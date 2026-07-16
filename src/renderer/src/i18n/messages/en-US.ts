@@ -2896,7 +2896,14 @@ export const enUSMessages = {
     browserAutomationModeWebviewLabel: 'Embedded webview',
     browserAutomationModeExternalLabel: 'External browser (CDP)',
     primaryColorLabel: 'Primary color',
-    primaryColorHint: 'Used for the system UI theme color. The editor keeps its own color system.',
+    primaryColorHint:
+      'Choose a system UI accent from a muted palette. The editor keeps its own color system.',
+    primaryColorPresetInk: 'Ink',
+    primaryColorPresetIndigo: 'Classic indigo',
+    primaryColorPresetMidnight: 'Midnight',
+    primaryColorPresetOcean: 'Deep ocean',
+    primaryColorPresetPine: 'Pine',
+    primaryColorPresetSlate: 'Slate',
     advancedRuntimeLabel: 'Advanced runtime',
     advancedRuntimeHint:
       'Low-frequency runtime parameters live here so the composer stays focused on common actions.',
@@ -3195,18 +3202,8 @@ export const enUSMessages = {
     waitingHint: 'Continues automatically once done',
     welcomeTitle: 'Welcome to VelarOS',
     welcomeBody:
-      'VelarOS is an AI workbench that brings chat, web work, and project development onto one desktop.\nFollow the bubbles to learn the core modules and key settings.',
+      'VelarOS is an AI workbench that brings everyday work, web work, and project development onto one desktop.\nFollow the bubbles to learn the core modules and key settings.',
     welcomeCta: 'Start tour',
-    themeChoiceTitle: 'Choose a theme color first',
-    themeChoiceBody:
-      'Your choice applies immediately. The tour glow, spotlight ring, and buttons will follow it.',
-    themeChoiceCta: 'Use this color',
-    themeIndigo: 'Indigo',
-    themeBlue: 'Blue',
-    themeTeal: 'Teal',
-    themeGreen: 'Green',
-    themeOrange: 'Orange',
-    themeRose: 'Rose',
     profileTitle: 'Tell me how you prefer to work',
     profileBody:
       'Choose your role, primary workspace interest, and experience. Advanced topics are optional; the tour only includes what you select.',
@@ -3228,6 +3225,9 @@ export const enUSMessages = {
     profileFeatureScheduledTasks: 'Scheduled tasks',
     profileFeatureMemory: 'Long-term memory',
     profileFeatureSkills: 'Skills',
+    profileFeatureOffice: 'Office documents',
+    profileFeatureWidget: 'Widget visuals',
+    profileFeatureHtmlArtifact: 'Streaming HTML preview',
     profileFeatureMultiAgent: 'Multi-agent teamwork',
     profileContinue: 'Start with my preferences',
     profileRecommended: 'Recommended for you',
@@ -3307,7 +3307,7 @@ export const enUSMessages = {
     composerAddOpenHint: 'Click + to open the menu',
     composerAddMenuTitle: 'Add only what this task needs',
     composerAddMenuBody:
-      'Attach files, use quick prompts, skills, and plugins, or enable planning, proposal, and goal modes. Turn on only what helps this task.',
+      'Attach files or add quick prompts, skills, and plugins. You can also enable Office documents, Widget charts or interactive visuals, and streaming HTML Artifacts; planning, proposal, and goal modes are here too. Turn on only what helps this task.',
     composerMenuDone: 'Got it',
     modelChoiceOpenTitle: 'Choose the model and run settings',
     modelChoiceOpenBody:
@@ -3400,6 +3400,15 @@ export const enUSMessages = {
     optionalSkillsTitle: 'Skills: reusable ways for the AI to work',
     optionalSkillsBody:
       'Use Installed to preview, enable, export, and manage Skills. The marketplace adds more capabilities, and you can import local Skill files.',
+    optionalOfficeTitle: 'Office: deliver editable documents',
+    optionalOfficeBody:
+      'Open “+ → Plugins → Office” in the composer. Enable the full suite or only Word, Excel, PowerPoint, PDF, or LaTeX. Give the AI the content, data, and destination, and it will create a real file you can keep editing.',
+    optionalWidgetTitle: 'Widget: visualize inside the conversation',
+    optionalWidgetBody:
+      'Enable Widget from “+ → Plugins” when needed. The AI can render charts, SVGs, diagrams, and interactive components directly in its answer—useful for data relationships, comparisons, and small interactive tools.',
+    optionalHtmlArtifactTitle: 'HTML Artifact: preview the page as it streams',
+    optionalHtmlArtifactBody:
+      'Enable HTML Artifact from the composer’s “+” menu. The AI streams HTML, CSS, and JavaScript into an isolated preview block so you can watch the page take shape while it is generated. It works well for prototypes, dashboards, and interactive pages, with fullscreen preview, source view, and HTML download afterward.',
     optionalMultiAgentTitle: 'Multi-agent: split complex work across a team',
     optionalMultiAgentBody:
       'Ask for multiple sub-agents in the composer and define each role. Their cards show progress and results while the main agent coordinates the final answer.',

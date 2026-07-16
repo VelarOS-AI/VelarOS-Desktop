@@ -11,6 +11,18 @@ export interface ClaimedChatDraftInsertion {
   replace: boolean
 }
 
+type ChatDraftInsertionTarget = Pick<
+  HTMLTextAreaElement,
+  'disabled' | 'getClientRects' | 'isConnected'
+>
+
+/** 多工作区共存时，只允许当前可见且可编辑的输入框消费全局草稿事件。 */
+export function canClaimChatDraftInsertion(
+  target: Nullable<ChatDraftInsertionTarget>
+): target is ChatDraftInsertionTarget {
+  return !!(target && target.isConnected && !target.disabled && target.getClientRects().length > 0)
+}
+
 export function appendChatDraftText(currentValue: string, text: string): string {
   return currentValue.isBlank ? text : `${currentValue.trimEnd()}\n\n${text}`
 }

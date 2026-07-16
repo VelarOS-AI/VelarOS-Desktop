@@ -40,6 +40,7 @@ import {
   shouldCollapseCodeBlock,
   shouldShowCodeBlockCollapseButton,
 } from '@utils/markdown/expandableCodeBlock.utils'
+import { activateMarkdownTailMarker } from '@utils/markdown/markdownTailMarker.utils'
 import {
   normalizeMessageMarkdownFileReference,
   resolveMessageMarkdownHrefTarget,
@@ -67,21 +68,6 @@ interface ExpandableCodeBlockState {
   code: string
   visibleLines: number
   measuredTotalLines: Nullable<number>
-}
-
-function activateLastMarkdownTailMarkerSlot(container: Nullable<HTMLElement>): void {
-  const slots = Array.from(
-    container?.querySelectorAll<HTMLElement>(`.${styles.markdownTailMarkerSlot}`) ?? []
-  )
-
-  for (const slot of slots) {
-    delete slot.dataset.activeTailMarker
-  }
-
-  const tailSlot = slots[slots.length - 1]
-  if (tailSlot) {
-    tailSlot.dataset.activeTailMarker = 'true'
-  }
 }
 
 function countDisplayCharacters(text: string): number {
@@ -716,7 +702,11 @@ function MessageMarkdownBlockInner({
   )
 
   useLayoutEffect(() => {
-    activateLastMarkdownTailMarkerSlot(markdownContentRef.current)
+    activateMarkdownTailMarker({
+      container: markdownContentRef.current,
+      inlineSlotSelector: `.${styles.markdownTailMarkerSlot}`,
+      fallbackSlotSelector: `.${styles.markdownTailMarkerFallbackSlot}`,
+    })
   }, [streamdownText, tailMarker])
 
   if (block.text.isBlank) return null
@@ -731,6 +721,9 @@ function MessageMarkdownBlockInner({
       )}
     >
       <MessageStreamdown text={streamdownText} isStreaming={false} components={components} />
+      {!!tailMarkerNode && (
+        <span className={styles.markdownTailMarkerFallbackSlot}>{tailMarkerNode}</span>
+      )}
     </div>
   )
 }
@@ -771,7 +764,11 @@ function StreamingTextBlockInner({
   )
 
   useLayoutEffect(() => {
-    activateLastMarkdownTailMarkerSlot(markdownContentRef.current)
+    activateMarkdownTailMarker({
+      container: markdownContentRef.current,
+      inlineSlotSelector: `.${styles.markdownTailMarkerSlot}`,
+      fallbackSlotSelector: `.${styles.markdownTailMarkerFallbackSlot}`,
+    })
   }, [streamdownText, visibleTailMarker])
 
   if (block.text.isBlank) return null
@@ -791,6 +788,9 @@ function StreamingTextBlockInner({
           isStreaming={animateText}
           components={components}
         />
+        {!!tailMarkerNode && (
+          <span className={styles.markdownTailMarkerFallbackSlot}>{tailMarkerNode}</span>
+        )}
       </div>
     </div>
   )

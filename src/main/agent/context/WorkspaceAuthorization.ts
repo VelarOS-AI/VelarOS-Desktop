@@ -2,6 +2,7 @@ import { dirname, isAbsolute, resolve } from 'node:path'
 
 import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import type { WorkspaceAutoApprovalNotice } from '@velaros/core/types'
+import { isPathInsideRoot } from '@velaros/core/utils/PathContainmentHelper'
 
 import type {
   ToolCodingSessionApi,
@@ -61,7 +62,15 @@ class WorkspaceAuthorization {
     )
     const activeRoot = args.workspaceRootService.getActiveRootPath(args.sessionId)
     const executionRoot = this.resolveExecutionRootPath(args)
-    const wasActive = activeRoot === rootPath || executionRoot === rootPath
+    // 全等之外还要认「根内包含」：目标在执行根/激活根的子目录时同属该根。
+    // 曾只做全等比较——project 空间靠 findProjectRootForPath 兜住子目录,而 system 空间的
+    // scratch 执行根不在注册表里,任何子目录写入(如 office 产物 office-test/x.docx)都被误拒,
+    // 且拒绝文案误导为「跨项目执行」(2026-07 office 工具族验收真机实锤)。
+    const wasActive =
+      activeRoot === rootPath ||
+      executionRoot === rootPath ||
+      (isPresent(activeRoot) && isPathInsideRoot(activeRoot, rootPath)) ||
+      (isPresent(executionRoot) && isPathInsideRoot(executionRoot, rootPath))
 
     // 变更类操作要求目标根已激活。目标未激活时直接拒绝：Project 可派子 Agent，
     // System/Browser 则引导用户或 Workbench 切回 Project。

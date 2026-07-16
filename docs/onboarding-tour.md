@@ -71,18 +71,18 @@ features/onboarding/
   存位置；「收回」走 Pet_Dismiss（置 enabled=false）。入口：设置→系统→「召唤哈基米」
   （official 门控）+ hook op `pet_op open|close`。坑：透明窗 html/body/#root 三层透明；
   语泡不能 backdrop-filter；透明无边框窗 ready-to-show 不可靠须 loadURL 后 showInactive()。
-- 聚光环、边缘呼吸光、CTA 与选中态都读取 `--primary-rgb`；用户在入门开场选择主题色后，
-  后续引导会立即跟随。
+- 聚光环、边缘呼吸光、CTA 与选中态统一使用引导层固定中性黑，不跟随应用主题偏好，
+  也不再在入门开场修改用户的应用主题。
 - 所有聚光框里的真实界面都可直接操作；scrim 的 clip-path path() 结构固定（同段数）
   才能被 transition 插值；`optionalWhen` 立即求值不能包挖孔样式。
 
-## 静态引导（新用户 v7，2026-07-16）
+## 静态引导（新用户 v10，2026-07-16）
 
 - **推进规则**：`next`（按钮）/ `anchor-click`（点高亮元素才走）/ `event`（具名事件源，
   如 `chat-turn-started` 只认步骤开始后的真实发送；`chat-turn-completed` 通过
   `wait_for_idle` 等模型、工具、确认卡、队列全部结束）。所有带锚点的聚光孔都可直接操作，
   包括悬浮后出现的按钮、菜单、输入框、输出卡和链接。
-- **决策驱动序列**：欢迎 → 选择主题色 → 收集角色、AI 使用经验、首选工作区，
+- **决策驱动序列**：欢迎 → 收集角色、AI 使用经验、首选工作区，
   并多选感兴趣的进阶能力 → **官方成员专属 AirJelly 推荐**（`content:'plugin-offer'`，
   **不跳页直接列卡安装**；AirJelly 装完 `TourPluginOffer`
   自动写 chat 配置为 airjelly/lite——provider 脚本注册有延迟、normalizer 会静默回退，
@@ -104,13 +104,15 @@ features/onboarding/
 - **网页分支**：除发送闭环外，继续介绍并开放操作受控网页区、顶部工具栏、地址栏与右上角
   网页区/辅助区/对话区显隐按钮；浏览器退出只隐藏网页区，不切换工作区。
 - **公共收尾**：侧边栏页面 → 仅按用户开场勾选结果进入定时任务、记忆、Skills、
-  多 Agent 的真实功能页教学（没有勾选就不插入步骤）→ **普通用户在这里真实进入插件页，
+  Office 文档、Widget 作图、HTML Artifact 流式预览与多 Agent 教学（没有勾选就不插入步骤；
+  Office/Widget/HTML Artifact 会高亮输入框「+」入口并说明真实启用路径）→
+  **普通用户在这里真实进入插件页，
   高亮可用插件选项并介绍操作** →
   **模型配置详解**（服务商/默认模型/辅助模型）→
   **权限确认模式**（锚 `data-settings-advanced-runtime`）→ 收尾（介绍桌宠哈基米）。
   点击完成会召唤哈基米并主动显示问候气泡，说明可直接提问或让它按问题定制引导。
   资格：AirJelly 推荐步 `when` = `officialAccount` 且目录已下发 AirJelly；
-  管理员不自动等同官方成员。内容版本为 7，旧完成记录自动失效重新展示。
+  管理员不自动等同官方成员。内容版本为 10，旧完成记录自动失效重新展示。
 - **开放范围**：自动开播与账号菜单「重新观看」对官方、管理员和普通用户全部开放；
   账号差异只用于过滤插件内容。
 - **不可卡死设计**：锚点等待超时按步骤声明 skip/降级居中；event 源缺失跳步；

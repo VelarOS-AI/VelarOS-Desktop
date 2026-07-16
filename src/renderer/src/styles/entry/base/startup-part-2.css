@@ -265,8 +265,7 @@
     width: 38%;
     height: 100%;
     border-radius: inherit;
-    background: linear-gradient(90deg, #1d1d1f, var(--status-blue), #1d1d1f);
-    background-size: 180% 100%;
+    background: #181818;
     transform-origin: left center;
     animation: startup-progress-wait 1.18s cubic-bezier(0.45, 0, 0.2, 1) infinite;
   }

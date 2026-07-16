@@ -7,6 +7,7 @@
  */
 import { useEffect } from 'react'
 
+import { hasHtmlArtifactPromptFeature } from '@velaros/core/constants/promptFeatures'
 import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import type {
   AppLocale,
@@ -251,7 +252,8 @@ export function useChatGatewayBridges({
       : config.promptFeatures ?? sessionForSend.promptFeatures
 
     prepareSessionStreamStart(memberId, {
-      htmlArtifactProtocolEnabled: false,
+      // 流式 <artifact> 协议解析随本次生效 feature 开关(曾写死 false 致协议全局失效)。
+      htmlArtifactProtocolEnabled: hasHtmlArtifactPromptFeature(effectivePromptFeatures),
     })
     markSessionStreaming(streamScopeId, true)
     setPendingClientRequest(streamScopeId, requestPayload)
@@ -397,7 +399,12 @@ export function useChatGatewayBridges({
       const sessionId = event.sessionId.trim()
       if (!sessionId) return
       const streamScopeId = getChatStreamScopeId(sessionId)
-      prepareSessionStreamStart(sessionId, { htmlArtifactProtocolEnabled: false })
+      const sessionFeatures = resolveHookTargetMemberSession(getChatState(), {
+        sessionId,
+      })?.promptFeatures
+      prepareSessionStreamStart(sessionId, {
+        htmlArtifactProtocolEnabled: hasHtmlArtifactPromptFeature(sessionFeatures),
+      })
       markSessionStreaming(streamScopeId, true)
     }
   )

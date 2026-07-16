@@ -64,6 +64,7 @@
 
 .brandTitle {
   @apply truncate whitespace-nowrap text-[14px] font-semibold text-foreground;
+  color: #181818;
 }
 
 .collapsedBrandMark {

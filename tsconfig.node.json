@@ -109,5 +109,11 @@
     "tests/maintained/setup.ts",
     "dev/**/*.ts",
     "electron.vite.config.ts"
+  ],
+  "exclude": [
+    // 退役测试层里的 renderer 测试用相对路径引 renderer 源码,会把带 @utils/@hooks/@/ 别名
+    // 的文件拽进本(node)项目——别名不在本配置,renderer 任何重构都可能炸 node typecheck
+    // (2026-07-16 messageBubbleRenderModel 事故)。renderer 源码只归 tsconfig.web.json 检查。
+    "tests/maintained/src/renderer/**"
   ]
 }

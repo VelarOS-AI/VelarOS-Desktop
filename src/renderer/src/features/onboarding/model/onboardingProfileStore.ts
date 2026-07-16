@@ -4,7 +4,14 @@ import { createLocalStorageJsonStore } from '@utils/storage'
 
 export type OnboardingRole = 'developer' | 'product' | 'operations' | 'student' | 'other'
 export type OnboardingExperience = 'new' | 'familiar' | 'advanced'
-export type OnboardingOptionalFeature = 'scheduled-tasks' | 'memory' | 'skills' | 'multi-agent'
+export type OnboardingOptionalFeature =
+  | 'scheduled-tasks'
+  | 'memory'
+  | 'skills'
+  | 'office'
+  | 'widget'
+  | 'html-artifact'
+  | 'multi-agent'
 
 export interface OnboardingProfile {
   role: OnboardingRole
@@ -32,6 +39,9 @@ const OptionalFeatureValues = new Set<OnboardingOptionalFeature>([
   'scheduled-tasks',
   'memory',
   'skills',
+  'office',
+  'widget',
+  'html-artifact',
   'multi-agent',
 ])
 

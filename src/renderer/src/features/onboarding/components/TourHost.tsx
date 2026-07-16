@@ -276,6 +276,10 @@ export function TourHost(): Nullable<ReactElement> {
     advanceTour()
   })
 
+  const handleRetreat = useMemoizedFn((): void => {
+    retreatTour(currentStep?.retreatTargetStepId)
+  })
+
   if (status !== 'running' || !currentStep) return null
 
   return (
@@ -285,7 +289,7 @@ export function TourHost(): Nullable<ReactElement> {
       stepNumber={stepIndex + 1}
       totalSteps={steps.length}
       onAdvance={handleAdvance}
-      onRetreat={retreatTour}
+      onRetreat={handleRetreat}
       onSkipTour={handleSkipTour}
       onEnsureLocation={ensureStepLocation}
       onProjectSurfaceChoice={handleProjectSurfaceChoice}

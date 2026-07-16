@@ -22,6 +22,14 @@ const LazyCodeMirrorEditor = lazy(async () => {
   return { default: module.CodeMirrorEditor }
 })
 
+const LazyWorkbenchOfficeFilePanel = lazy(async () => {
+  const module = await import(
+    '@/features/workbench/components/editor/WorkbenchOfficeFilePanel'
+  )
+
+  return { default: module.WorkbenchOfficeFilePanel }
+})
+
 interface WorkbenchLightFilePanelProps {
   tab: WorkbenchLightEditorTab
   workbenchTheme?: WorkbenchThemeId
@@ -38,6 +46,21 @@ export function WorkbenchLightFilePanel({
   onSave,
 }: WorkbenchLightFilePanelProps): ReactElement {
   const { t } = useI18n()
+  if (tab.officePreview)
+    return (
+      <section className={styles.lightEditorPanel}>
+        <Suspense
+          fallback={
+            <div className={styles.officePreviewLoading} role="status">
+              <Text tone="secondary">{t('common.loading')}</Text>
+            </div>
+          }
+        >
+          <LazyWorkbenchOfficeFilePanel tab={tab} />
+        </Suspense>
+      </section>
+    )
+
   const languagePath = resolveLightEditorLanguagePath(tab)
   const language = fileLanguage(languagePath)
 
