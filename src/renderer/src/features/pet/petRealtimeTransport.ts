@@ -28,6 +28,22 @@ export interface PetRealtimeTransport {
   sendFunctionOutputs: (outputs: PetRealtimeFunctionOutput[]) => void
 }
 
+export type PetRealtimeOpenAIAnswerFactory = (offerSdp: string) => Promise<string>
+
+function stopMediaStream(stream: MediaStream): void {
+  stream.getTracks().forEach((track) => track.stop())
+}
+
+function readAbortReason(signal: AbortSignal): Error {
+  return signal.reason instanceof Error
+    ? signal.reason
+    : new AppError('TIMEOUT', '实时语音连接已取消。')
+}
+
+function throwIfAborted(signal?: AbortSignal): void {
+  if (signal?.aborted) throw readAbortReason(signal)
+}
+
 interface OpenAIRealtimeServerEvent {
   type?: unknown
   delta?: unknown
@@ -149,23 +165,58 @@ export async function connectOpenAIRealtime(
   secret: RealtimeAudioClientSecret,
   microphone: MediaStream,
   openingPrompt: string,
-  callbacks: PetRealtimeTransportCallbacks
+  callbacks: PetRealtimeTransportCallbacks,
+  signal?: AbortSignal,
+  answerFactory?: PetRealtimeOpenAIAnswerFactory
 ): Promise<PetRealtimeTransport> {
+  try {
+    throwIfAborted(signal)
+  } catch (error) {
+    stopMediaStream(microphone)
+    throw error
+  }
+
   const peer = new RTCPeerConnection()
   const audio = new Audio()
   audio.autoplay = true
   const channel = peer.createDataChannel('oai-events')
   let disposed = false
+  let ready = false
+  let resolveReady!: () => void
+  let rejectReady!: (error: Error) => void
+  const readyPromise = new Promise<void>((resolve, reject) => {
+    resolveReady = resolve
+    rejectReady = reject
+  })
+  // 连接可能在 SDP 请求完成前失败；立即挂 rejection handler，避免出现未处理拒绝。
+  void readyPromise.catch(() => undefined)
 
   const dispose = (): void => {
     if (disposed) return
     disposed = true
-    microphone.getTracks().forEach((track) => track.stop())
+    signal?.removeEventListener('abort', handleAbort)
+    stopMediaStream(microphone)
     channel.close()
     peer.close()
     audio.pause()
     audio.srcObject = null
   }
+
+  const failConnection = (message: string): void => {
+    if (disposed) return
+    const error = new AppError('NETWORK', message)
+    if (ready) callbacks.onError(message)
+    else rejectReady(error)
+    dispose()
+  }
+
+  function handleAbort(): void {
+    if (disposed) return
+    rejectReady(readAbortReason(signal!))
+    dispose()
+  }
+
+  signal?.addEventListener('abort', handleAbort, { once: true })
 
   const microphoneTrack = microphone.getAudioTracks()[0]
   if (!microphoneTrack) {
@@ -182,22 +233,42 @@ export async function connectOpenAIRealtime(
   peer.addEventListener('connectionstatechange', () => {
     if (disposed || (peer.connectionState !== 'failed' && peer.connectionState !== 'disconnected'))
       return
-    callbacks.onError('Realtime connection was interrupted')
-    dispose()
+    failConnection(
+      ready ? 'Realtime connection was interrupted' : 'Realtime connection could not be established'
+    )
   })
   channel.addEventListener('open', () => {
-    callbacks.onListening()
-    channel.send(
-      JSON.stringify({
-        type: 'conversation.item.create',
-        item: {
-          type: 'message',
-          role: 'user',
-          content: [{ type: 'input_text', text: openingPrompt }],
-        },
-      })
+    if (disposed || ready) return
+    try {
+      channel.send(
+        JSON.stringify({
+          type: 'conversation.item.create',
+          item: {
+            type: 'message',
+            role: 'user',
+            content: [{ type: 'input_text', text: openingPrompt }],
+          },
+        })
+      )
+      channel.send(JSON.stringify({ type: 'response.create' }))
+      ready = true
+      callbacks.onListening()
+      resolveReady()
+    } catch (error) {
+      // arch-guard:silent-catch-ok 错误通过 failConnection 回传 UI，并关闭半连接资源。
+      failConnection(`Realtime data channel 初始化失败：${AppError.getMessage(error)}`)
+    }
+  })
+  channel.addEventListener('error', () =>
+    failConnection(
+      ready ? 'Realtime data channel was interrupted' : 'Realtime data channel could not be opened'
     )
-    channel.send(JSON.stringify({ type: 'response.create' }))
+  )
+  channel.addEventListener('close', () => {
+    if (disposed) return
+    failConnection(
+      ready ? 'Realtime data channel was interrupted' : 'Realtime data channel closed before ready'
+    )
   })
   channel.addEventListener('message', (messageEvent) => {
     if (!isString(messageEvent.data)) return
@@ -237,18 +308,31 @@ export async function connectOpenAIRealtime(
   try {
     const offer = await peer.createOffer()
     await peer.setLocalDescription(offer)
-    const response = await fetch(secret.realtimeEndpoint, {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${secret.value}`,
-        'Content-Type': 'application/sdp',
-      },
-      body: offer.sdp,
-    })
-    if (!response.ok) {
-      throw new AppError('NETWORK', `Realtime WebRTC 连接失败（HTTP ${response.status}）。`)
+    const offerSdp = offer.sdp?.trim()
+    if (!offerSdp) throw new AppError('PLATFORM', '浏览器未生成有效的 WebRTC SDP。')
+    let answerSdp: string
+    if (answerFactory) {
+      answerSdp = (await answerFactory(offerSdp)).trim()
+    } else {
+      const response = await fetch(secret.realtimeEndpoint, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${secret.value}`,
+          'Content-Type': 'application/sdp',
+        },
+        body: offerSdp,
+        signal,
+      })
+      if (!response.ok) {
+        throw new AppError('NETWORK', `Realtime WebRTC 连接失败（HTTP ${response.status}）。`)
+      }
+      answerSdp = (await response.text()).trim()
     }
-    await peer.setRemoteDescription({ type: 'answer', sdp: await response.text() })
+    if (!answerSdp.startsWith('v=0')) {
+      throw new AppError('NETWORK', 'Realtime WebRTC 返回了无效 SDP。')
+    }
+    await peer.setRemoteDescription({ type: 'answer', sdp: answerSdp })
+    await readyPromise
   } catch (error) {
     dispose()
     throw error
@@ -317,10 +401,18 @@ export async function connectGeminiRealtime(
   secret: RealtimeAudioClientSecret,
   microphone: MediaStream,
   openingPrompt: string,
-  callbacks: PetRealtimeTransportCallbacks
+  callbacks: PetRealtimeTransportCallbacks,
+  signal?: AbortSignal
 ): Promise<PetRealtimeTransport> {
+  try {
+    throwIfAborted(signal)
+  } catch (error) {
+    stopMediaStream(microphone)
+    throw error
+  }
+
   if (!microphone.getAudioTracks()[0]) {
-    microphone.getTracks().forEach((track) => track.stop())
+    stopMediaStream(microphone)
     throw new AppError('PLATFORM', '麦克风没有提供可用的音频轨道。')
   }
   const socketURL = `${secret.realtimeEndpoint}?access_token=${encodeURIComponent(secret.value)}`
@@ -337,14 +429,23 @@ export async function connectGeminiRealtime(
   silentGain.connect(inputContext.destination)
   let disposed = false
   let readyForAudio = false
+  let ready = false
   let nextOutputAt = 0
   const playingSources = new Set<AudioBufferSourceNode>()
+  let resolveReady!: () => void
+  let rejectReady!: (error: Error) => void
+  const readyPromise = new Promise<void>((resolve, reject) => {
+    resolveReady = resolve
+    rejectReady = reject
+  })
+  void readyPromise.catch(() => undefined)
 
   const dispose = (): void => {
     if (disposed) return
     disposed = true
     readyForAudio = false
-    microphone.getTracks().forEach((track) => track.stop())
+    signal?.removeEventListener('abort', handleAbort)
+    stopMediaStream(microphone)
     processor.disconnect()
     source.disconnect()
     silentGain.disconnect()
@@ -354,6 +455,22 @@ export async function connectGeminiRealtime(
     void inputContext.close().catch(() => undefined)
     void outputContext.close().catch(() => undefined)
   }
+
+  const failConnection = (message: string): void => {
+    if (disposed) return
+    const error = new AppError('NETWORK', message)
+    if (ready) callbacks.onError(message)
+    else rejectReady(error)
+    dispose()
+  }
+
+  function handleAbort(): void {
+    if (disposed) return
+    rejectReady(readAbortReason(signal!))
+    dispose()
+  }
+
+  signal?.addEventListener('abort', handleAbort, { once: true })
 
   const playPCM = (encoded: string): void => {
     const bytes = base64ToBytes(encoded)
@@ -397,24 +514,29 @@ export async function connectGeminiRealtime(
   })
 
   socket.addEventListener('open', () => {
-    socket.send(
-      JSON.stringify({
-        setup: {
-          model: `models/${secret.model.replace(/^models\//u, '')}`,
-          generationConfig: {
-            responseModalities: ['AUDIO'],
-            speechConfig: {
-              voiceConfig: { prebuiltVoiceConfig: { voiceName: secret.voice } },
+    try {
+      socket.send(
+        JSON.stringify({
+          setup: {
+            model: `models/${secret.model.replace(/^models\//u, '')}`,
+            generationConfig: {
+              responseModalities: ['AUDIO'],
+              speechConfig: {
+                voiceConfig: { prebuiltVoiceConfig: { voiceName: secret.voice } },
+              },
+              thinkingConfig: { thinkingLevel: mapGeminiThinkingLevel(secret.reasoningEffort) },
             },
-            thinkingConfig: { thinkingLevel: mapGeminiThinkingLevel(secret.reasoningEffort) },
+            systemInstruction: { parts: [{ text: HajimiInstructions }] },
+            tools: GeminiTools,
+            inputAudioTranscription: {},
+            outputAudioTranscription: {},
           },
-          systemInstruction: { parts: [{ text: HajimiInstructions }] },
-          tools: GeminiTools,
-          inputAudioTranscription: {},
-          outputAudioTranscription: {},
-        },
-      })
-    )
+        })
+      )
+    } catch (error) {
+      // arch-guard:silent-catch-ok 错误通过 failConnection 回传 UI，并关闭半连接资源。
+      failConnection(`Gemini Live setup 请求失败：${AppError.getMessage(error)}`)
+    }
   })
   socket.addEventListener('message', (event) => {
     if (!isString(event.data)) return
@@ -426,22 +548,27 @@ export async function connectGeminiRealtime(
       return
     }
     if (message.setupComplete) {
-      readyForAudio = true
-      void inputContext.resume()
-      void outputContext.resume()
-      callbacks.onListening()
-      socket.send(
-        JSON.stringify({
-          clientContent: {
-            turns: [{ role: 'user', parts: [{ text: openingPrompt }] }],
-            turnComplete: true,
-          },
-        })
-      )
+      if (ready || disposed) return
+      try {
+        socket.send(
+          JSON.stringify({
+            clientContent: {
+              turns: [{ role: 'user', parts: [{ text: openingPrompt }] }],
+              turnComplete: true,
+            },
+          })
+        )
+        readyForAudio = true
+        ready = true
+        callbacks.onListening()
+        resolveReady()
+      } catch (error) {
+        // arch-guard:silent-catch-ok 错误通过 failConnection 回传 UI，并关闭半连接资源。
+        failConnection(`Gemini Live 会话初始化失败：${AppError.getMessage(error)}`)
+      }
     }
     if (isString(message.error?.message)) {
-      callbacks.onError(message.error.message)
-      dispose()
+      failConnection(message.error.message)
       return
     }
     if (isString(message.serverContent?.inputTranscription?.text)) {
@@ -472,17 +599,22 @@ export async function connectGeminiRealtime(
   })
   socket.addEventListener('error', () => {
     if (disposed) return
-    callbacks.onError('Gemini Live connection failed')
-    dispose()
+    failConnection(
+      ready ? 'Gemini Live connection was interrupted' : 'Gemini Live connection failed'
+    )
   })
   socket.addEventListener('close', () => {
     if (disposed) return
-    callbacks.onError('Gemini Live connection was interrupted')
-    dispose()
+    failConnection(
+      ready
+        ? 'Gemini Live connection was interrupted'
+        : 'Gemini Live connection closed before ready'
+    )
   })
 
   try {
     await Promise.all([inputContext.resume(), outputContext.resume()])
+    await readyPromise
   } catch (error) {
     dispose()
     throw error

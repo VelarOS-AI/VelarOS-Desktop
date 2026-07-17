@@ -31,6 +31,7 @@ const cx = StyleUtils.bindCx(styles)
 export interface ModelProviderConfigCardModelOption {
   value: string
   label: string
+  disabled?: boolean
 }
 
 export interface ModelProviderValidationState {
@@ -144,6 +145,19 @@ function ModelProviderConfigCardImpl({
           onChange={provider.onChange}
         />
       </SettingsRow>
+
+      {control.managedByCloud && (
+        <SettingsRow title={copy.modelLabel} description={copy.modelHint}>
+          <Select
+            className={styles.selectControl}
+            size="sm"
+            value={control.model.value}
+            options={control.model.options}
+            disabled={control.model.disabled}
+            onChange={control.model.onChange}
+          />
+        </SettingsRow>
+      )}
 
       {!control.managedByCloud && (
         <>

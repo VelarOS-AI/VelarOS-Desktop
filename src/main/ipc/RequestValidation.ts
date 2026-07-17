@@ -50,6 +50,11 @@ const RealtimeAudioClientSecretRequestSchema = z.looseObject({
   safetyIdentifier: z.string().max(512).optional(),
 })
 
+const RealtimeAudioWebRtcCallRequestSchema = z.looseObject({
+  sdp: z.string().min(1).max(128_000),
+  safetyIdentifier: z.string().max(512).optional(),
+})
+
 const SessionRequestSchema = z.looseObject({
   sessionId: RequiredStringSchema,
 })
@@ -497,6 +502,7 @@ const IpcRequestArgSchemas = {
   [IpcChannel.RealtimeAudio_CreateClientSecret]: optionalSingle(
     RealtimeAudioClientSecretRequestSchema
   ),
+  [IpcChannel.RealtimeAudio_CreateWebRtcCall]: single(RealtimeAudioWebRtcCallRequestSchema),
   [IpcChannel.Execution_AbortSubAgentWorker]: single(ExecutionAbortSubAgentWorkerRequestSchema),
   [IpcChannel.Execution_ProvideGuidance]: single(ExecutionProvideGuidanceRequestSchema),
   [IpcChannel.Execution_ProvideInput]: single(ExecutionProvideInputRequestSchema),

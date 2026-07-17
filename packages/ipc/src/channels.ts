@@ -171,6 +171,7 @@ export enum IpcChannel {
   RealtimeAudio_GetSettings = 'realtime-audio:get-settings',
   RealtimeAudio_UpdateSettings = 'realtime-audio:update-settings',
   RealtimeAudio_CreateClientSecret = 'realtime-audio:create-client-secret',
+  RealtimeAudio_CreateWebRtcCall = 'realtime-audio:create-webrtc-call',
 
   // Scheduler（定时任务）
   Scheduler_ListTasks = 'scheduler:list-tasks',

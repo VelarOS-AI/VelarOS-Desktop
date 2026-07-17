@@ -32,9 +32,9 @@ export function ProjectManager({
   const projectTitleLabels = useMemo(() => createWorkbenchProjectTitleLabels(projects), [projects])
 
   return (
-    <main className={styles.root}>
+    <main className={styles.root} data-tour-id="workbench-project-manager">
       <div className={styles.managerShell}>
-        <header className={styles.managerHeader}>
+        <header className={styles.managerHeader} data-tour-id="workbench-project-actions">
           <div>
             <Title level={3} className={styles.pageTitle}>
               {t('workbench.title')}
@@ -47,6 +47,7 @@ export function ProjectManager({
         </header>
 
         <section
+          data-tour-id="workbench-project-list"
           className={
             projects.length
               ? styles.projectGrid

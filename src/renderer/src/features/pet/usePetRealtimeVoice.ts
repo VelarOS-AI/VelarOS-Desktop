@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 
 import { AppError } from '@velaros/core/error'
 import type { VelarHookNavigatePageId } from '@velaros/core/types'
+import { TimerScope } from '@velaros/core/utils/TimerScope'
 
 import { useMemoizedFn } from '@hooks/generic'
 import { rendererIpc } from '@/ipc'
@@ -15,6 +16,7 @@ import {
 } from './petRealtimeTransport'
 
 const log = Log.tag('pet-realtime-voice')
+const RealtimeVoiceStartTimeoutMs = 35_000
 
 export type PetRealtimeVoiceState =
   | 'idle'
@@ -33,6 +35,43 @@ export interface PetRealtimeVoiceModel {
   stop: () => void
 }
 
+function stopMediaStream(stream: MediaStream): void {
+  stream.getTracks().forEach((track) => track.stop())
+}
+
+function readAbortReason(signal: AbortSignal): Error {
+  return signal.reason instanceof Error
+    ? signal.reason
+    : new AppError('TIMEOUT', '实时语音连接已取消。')
+}
+
+async function requestMicrophone(signal: AbortSignal): Promise<MediaStream> {
+  const pending = navigator.mediaDevices.getUserMedia({
+    audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+  })
+  let handleAbort = (): void => undefined
+  const abortWaiter = new Promise<never>((_, reject) => {
+    handleAbort = () => {
+      // getUserMedia 本身不可取消；若系统权限面板稍后才返回，立即回收迟到的轨道。
+      void pending.then(stopMediaStream, () => undefined)
+      reject(readAbortReason(signal))
+    }
+    signal.addEventListener('abort', handleAbort, { once: true })
+  })
+
+  if (signal.aborted) handleAbort()
+  try {
+    const microphone = await Promise.race([pending, abortWaiter])
+    if (signal.aborted) {
+      stopMediaStream(microphone)
+      throw readAbortReason(signal)
+    }
+    return microphone
+  } finally {
+    signal.removeEventListener('abort', handleAbort)
+  }
+}
+
 /** 哈基米语音控制器：厂商传输可替换，VelarOS hooks 工具执行保持同一条控制面。 */
 export function usePetRealtimeVoice(): PetRealtimeVoiceModel {
   const [state, setState] = useState<PetRealtimeVoiceState>('idle')
@@ -41,6 +80,7 @@ export function usePetRealtimeVoice(): PetRealtimeVoiceModel {
   const sessionRef = useRef<Nullable<PetRealtimeTransport>>(null)
   const transcriptRef = useRef('')
   const startGenerationRef = useRef(0)
+  const startAbortRef = useRef<Nullable<AbortController>>(null)
 
   const disposeSession = useMemoizedFn((): void => {
     const session = sessionRef.current
@@ -48,8 +88,15 @@ export function usePetRealtimeVoice(): PetRealtimeVoiceModel {
     session?.dispose()
   })
 
+  const disposePendingStart = useMemoizedFn((): void => {
+    const controller = startAbortRef.current
+    startAbortRef.current = null
+    controller?.abort()
+  })
+
   const stop = useMemoizedFn((): void => {
     startGenerationRef.current += 1
+    disposePendingStart()
     disposeSession()
     transcriptRef.current = ''
     setTranscript('')
@@ -57,7 +104,13 @@ export function usePetRealtimeVoice(): PetRealtimeVoiceModel {
     setState('idle')
   })
 
-  useEffect(() => () => disposeSession(), [disposeSession])
+  useEffect(
+    () => () => {
+      disposePendingStart()
+      disposeSession()
+    },
+    [disposePendingStart, disposeSession]
+  )
 
   const executeFunctionCall = useMemoizedFn(
     async (call: PetRealtimeFunctionCall): Promise<Record<string, unknown>> => {
@@ -134,60 +187,106 @@ export function usePetRealtimeVoice(): PetRealtimeVoiceModel {
   const start = useMemoizedFn(async (openingPrompt: string): Promise<void> => {
     if (state !== 'idle' && state !== 'error') return
     const generation = ++startGenerationRef.current
+    disposePendingStart()
     disposeSession()
+    const startController = new AbortController()
+    startAbortRef.current = startController
+    const timers = new TimerScope({ name: 'PetRealtimeVoice.start' })
     transcriptRef.current = ''
     setTranscript('')
     setErrorMessage(null)
     setState('connecting')
 
     try {
-      const secretResult = await rendererIpc.settings.createRealtimeAudioClientSecret({
-        safetyIdentifier: 'desktop-owner',
-      })
-      if (!secretResult.ok) throw new AppError('IPC', secretResult.error.message)
-      if (generation !== startGenerationRef.current) return
-      if (!navigator.mediaDevices?.getUserMedia) {
-        throw new AppError('PLATFORM', '当前环境无法访问麦克风。')
-      }
+      const session = await timers.withTimeout(
+        RealtimeVoiceStartTimeoutMs,
+        async (signal) => {
+          const isCurrent = (): boolean =>
+            generation === startGenerationRef.current && !signal.aborted
+          const secretResult = await rendererIpc.settings.createRealtimeAudioClientSecret({
+            safetyIdentifier: 'desktop-owner',
+          })
+          if (!secretResult.ok) throw new AppError('IPC', secretResult.error.message)
+          if (!isCurrent()) throw readAbortReason(signal)
+          if (!navigator.mediaDevices?.getUserMedia) {
+            throw new AppError('PLATFORM', '当前环境无法访问麦克风。')
+          }
 
-      const microphone = await navigator.mediaDevices.getUserMedia({
-        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
-      })
-      if (generation !== startGenerationRef.current) {
-        microphone.getTracks().forEach((track) => track.stop())
-        return
-      }
-
-      const callbacks = {
-        onListening: (): void => setState('listening'),
-        onSpeechStarted: (): void => {
-          transcriptRef.current = ''
-          setTranscript('')
-          setState('listening')
+          const microphone = await requestMicrophone(signal)
+          const callbacks = {
+            onListening: (): void => {
+              if (isCurrent()) setState('listening')
+            },
+            onSpeechStarted: (): void => {
+              if (!isCurrent()) return
+              transcriptRef.current = ''
+              setTranscript('')
+              setState('listening')
+            },
+            onSpeaking: (): void => {
+              if (isCurrent()) setState('speaking')
+            },
+            onTranscriptDelta: (delta: string): void => {
+              if (!isCurrent()) return
+              transcriptRef.current += delta
+              setTranscript(transcriptRef.current)
+              setState('speaking')
+            },
+            onTranscriptDone: (nextTranscript: string): void => {
+              if (!isCurrent()) return
+              transcriptRef.current = nextTranscript
+              setTranscript(nextTranscript)
+            },
+            onFunctionCalls: (calls: PetRealtimeFunctionCall[]): void => {
+              if (isCurrent()) void handleFunctionCalls(calls)
+            },
+            onError: (message: string): void => {
+              if (!isCurrent()) return
+              setErrorMessage(message)
+              setState('error')
+              disposeSession()
+            },
+          }
+          try {
+            return secretResult.data.transport === 'gemini-live-websocket'
+              ? await connectGeminiRealtime(
+                  secretResult.data,
+                  microphone,
+                  openingPrompt,
+                  callbacks,
+                  signal
+                )
+              : await connectOpenAIRealtime(
+                  secretResult.data,
+                  microphone,
+                  openingPrompt,
+                  callbacks,
+                  signal,
+                  secretResult.data.transport === 'velar-openai-webrtc'
+                    ? async (offerSdp) => {
+                        const callResult = await rendererIpc.settings.createRealtimeAudioWebRtcCall(
+                          {
+                            sdp: offerSdp,
+                            safetyIdentifier: 'desktop-owner',
+                          }
+                        )
+                        if (!callResult.ok) {
+                          throw new AppError('IPC', callResult.error.message)
+                        }
+                        return callResult.data.sdp
+                      }
+                    : undefined
+                )
+          } catch (error) {
+            stopMediaStream(microphone)
+            throw error
+          }
         },
-        onSpeaking: (): void => setState('speaking'),
-        onTranscriptDelta: (delta: string): void => {
-          transcriptRef.current += delta
-          setTranscript(transcriptRef.current)
-          setState('speaking')
-        },
-        onTranscriptDone: (nextTranscript: string): void => {
-          transcriptRef.current = nextTranscript
-          setTranscript(nextTranscript)
-        },
-        onFunctionCalls: (calls: PetRealtimeFunctionCall[]): void => {
-          void handleFunctionCalls(calls)
-        },
-        onError: (message: string): void => {
-          setErrorMessage(message)
-          setState('error')
-          disposeSession()
-        },
-      }
-      const session =
-        secretResult.data.transport === 'gemini-live-websocket'
-          ? await connectGeminiRealtime(secretResult.data, microphone, openingPrompt, callbacks)
-          : await connectOpenAIRealtime(secretResult.data, microphone, openingPrompt, callbacks)
+        {
+          signal: startController.signal,
+          timeoutMessage: '实时语音连接超时，请检查网络后重试。',
+        }
+      )
       if (generation !== startGenerationRef.current) {
         session.dispose()
         return
@@ -199,6 +298,9 @@ export function usePetRealtimeVoice(): PetRealtimeVoiceModel {
       disposeSession()
       setErrorMessage(AppError.getMessage(error))
       setState('error')
+    } finally {
+      if (startAbortRef.current === startController) startAbortRef.current = null
+      timers.dispose()
     }
   })
 

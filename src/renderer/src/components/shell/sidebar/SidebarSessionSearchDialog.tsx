@@ -1,10 +1,8 @@
-import { type ReactElement, type ReactNode, useCallback } from 'react'
+import { type ReactElement, type ReactNode, useCallback, useRef } from 'react'
 import { MagnifyingGlassIcon } from '@phosphor-icons/react'
 
 import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
-import {
-  extractSessionSearchTerms,
-} from '@velaros/core/utils/sessionSearchText'
+import { extractSessionSearchTerms } from '@velaros/core/utils/sessionSearchText'
 import { Button } from '@velaros/ui/primitives/buttons/Button'
 import { Text } from '@velaros/ui/primitives/display/Text'
 import { Input } from '@velaros/ui/primitives/forms/Input'
@@ -17,7 +15,10 @@ import {
 } from '@velaros/ui/primitives/overlays/Dialog'
 
 import type { ChatSessionListItem } from '@hooks/chat'
-import { type SidebarSessionSearchGroupView, useSidebarSessionSearch } from '@hooks/shell/useSidebarSessionSearch'
+import {
+  type SidebarSessionSearchGroupView,
+  useSidebarSessionSearch,
+} from '@hooks/shell/useSidebarSessionSearch'
 import { StyleUtils } from '@utils/style/style.utils'
 import type { PageSessionKind } from '@/config/pages.config'
 import { useI18n } from '@/i18n'
@@ -81,22 +82,17 @@ export function SidebarSessionSearchDialog({
   onSelectSession,
 }: SidebarSessionSearchDialogProps): ReactElement {
   const { locale, t } = useI18n()
+  const searchInputRef = useRef<HTMLInputElement>(null)
   const chatFallbackTitle = t('sidebar.newChat')
   const chatKindLabel = t('common.chat')
-  const {
-    query,
-    setQuery,
-    searching,
-    hasContentQuery,
-    localResults,
-    groupedResults,
-  } = useSidebarSessionSearch({
-    open,
-    sessions,
-    sessionKind,
-    chatFallbackTitle,
-    chatKindLabel,
-  })
+  const { query, setQuery, searching, hasContentQuery, localResults, groupedResults } =
+    useSidebarSessionSearch({
+      open,
+      sessions,
+      sessionKind,
+      chatFallbackTitle,
+      chatKindLabel,
+    })
 
   const handleSelectSession = useCallback(
     (session: ChatSessionListItem, memberSessionId?: LooseOptional<string>): void => {
@@ -132,7 +128,13 @@ export function SidebarSessionSearchDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className={styles.sessionSearchDialog}>
+      <DialogContent
+        className={styles.sessionSearchDialog}
+        onOpenAutoFocus={(event) => {
+          event.preventDefault()
+          searchInputRef.current?.focus({ preventScroll: true })
+        }}
+      >
         <DialogHeader>
           <DialogTitle>{t('sidebar.sessionSearchTitle')}</DialogTitle>
         </DialogHeader>
@@ -140,6 +142,7 @@ export function SidebarSessionSearchDialog({
         <div className={styles.sessionSearchField}>
           <MagnifyingGlassIcon className={styles.sessionSearchFieldIcon} size={16} />
           <Input
+            ref={searchInputRef}
             autoFocus
             size="sm"
             value={query}
@@ -177,16 +180,10 @@ export function SidebarSessionSearchDialog({
                 const timeRange = `${createdAt} - ${updatedAt}`
 
                 return (
-                  <li
-                    key={view.group.sessionId}
-                    className={styles.sessionSearchListItem}
-                  >
+                  <li key={view.group.sessionId} className={styles.sessionSearchListItem}>
                     <Button
                       variant="ghost"
-                      className={cx(
-                        'sessionSearchResult',
-                        active && 'sessionSearchResultActive'
-                      )}
+                      className={cx('sessionSearchResult', active && 'sessionSearchResultActive')}
                       onClick={() => handleSelectGroup(view)}
                     >
                       <SidebarSessionWorkspaceIcon
@@ -207,10 +204,7 @@ export function SidebarSessionSearchDialog({
                             <ul className={styles.sessionSearchMatches}>
                               {view.group.matches.map((match) => (
                                 <li
-                                  key={[
-                                    match.messageId,
-                                    match.messageIndex,
-                                  ].join(':')}
+                                  key={[match.messageId, match.messageIndex].join(':')}
                                   className={styles.sessionSearchMatchItem}
                                 >
                                   <Text className={styles.sessionSearchMatchSnippet}>
@@ -241,10 +235,7 @@ export function SidebarSessionSearchDialog({
                   <li key={session.itemId} className={styles.sessionSearchListItem}>
                     <Button
                       variant="ghost"
-                      className={cx(
-                        'sessionSearchResult',
-                        active && 'sessionSearchResultActive'
-                      )}
+                      className={cx('sessionSearchResult', active && 'sessionSearchResultActive')}
                       onClick={() => handleSelectSession(session)}
                     >
                       <SidebarSessionWorkspaceIcon

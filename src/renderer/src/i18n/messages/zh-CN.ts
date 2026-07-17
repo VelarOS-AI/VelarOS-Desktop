@@ -192,7 +192,7 @@ export const zhCNMessages = {
     noAccess: '尚未购买软件授权',
     trialUntil: '免费试用至 {date}',
     campaignFreeAccess:
-      '春节限时免费体验至 {freeAccessEndsAt}；随后三个月继续享当前市场优惠价，至 {promotionalPricingEndsAt}。',
+      '春节前免费使用至 {freeAccessEndsAt}；随后三个月使用当前市场优惠价，至 {promotionalPricingEndsAt}。',
     campaignPromotionalPricing: '当前市场优惠价持续至 {promotionalPricingEndsAt}。',
     activeAccess: '当前可用',
     redeemCodeUntil: '兑换权益有效至 {date}',
@@ -3097,7 +3097,7 @@ export const zhCNMessages = {
     welcomeTitle: '你好，欢迎来到 VelarOS',
     welcomeTitleNamed: '你好，{name}',
     welcomeBody:
-      '接下来，我们会先按你的偏好完成几项基础设置，再陪你亲手走一遍最适合你的工作区、会话管理和关键能力。\nVelarOS 是属于你的个人 AI 操作系统；Desktop 是基于 VelarOS Kernel 打造的首款产品。',
+      '欢迎来到 VelarOS，很高兴见到你。\n接下来，我们会先按你的偏好完成几项基础设置，再陪你亲手体验最适合你的工作区、会话管理和关键能力。',
     welcomeCta: '开始引导',
     themeChoiceTitle: '选择你喜欢的主题色',
     themeChoiceBody: '可以从这些常见颜色中快速选择，也可以点「任意颜色」自由挑选。',
@@ -3321,7 +3321,36 @@ export const zhCNMessages = {
       '项目、编辑器、工具窗口和 AI 都已绑定到同一个目录。点完成后回到 VelarOS 主窗口，继续认识侧边栏会话组，以及与它等效的顶部工作区 Dock。',
     sidebarPagesTitle: '侧边栏：页面导航',
     sidebarPagesBody:
-      '除聊天外，这里还有工作台、任务和设置。定时任务、记忆、Skills 等进阶能力只在你刚才勾选感兴趣时继续介绍。',
+      '这里不只是一组入口。点击工作台、任务或设置，引导会跟着切换页面并讲解对应板块；每个板块结束都会回到这里。想先整理会话，也可以直接继续。',
+    sidebarPagesCta: '页面看完，继续会话栏',
+    returnToPageNavigation: '返回页面导航',
+    workbenchPageTitle: '工作台：管理你的代码项目',
+    workbenchPageBody:
+      '工作台首页集中管理已经绑定的本地项目。它是进入完整 IDE 的项目入口，不会和聊天里的项目工作区混在一起。',
+    workbenchProjectActionsTitle: '从这里添加本地项目',
+    workbenchProjectActionsBody:
+      '右上角按钮用于选择项目文件夹，工作台会记住这个目录。添加只建立入口，不会移动、复制或改写原文件。',
+    workbenchProjectListTitle: '点击项目卡进入完整 Workbench',
+    workbenchProjectListBody:
+      '已有项目会显示在这里。项目卡用于打开独立 Workbench，在同一个窗口里使用文件树、编辑器、终端、运行、Git、CodeGraph 和项目 AI；右侧删除只移除入口，不删除磁盘文件。',
+    tasksPageTitle: '任务：自动化工作集中在这里',
+    tasksPageBody:
+      '任务页把定时任务和正在后台执行的工作分开管理。上半区负责按计划反复运行，下半区用来查看与终止当前后台任务。',
+    tasksCreateTitle: '新建一个定时任务',
+    tasksCreateBody:
+      '右上角的「+」是创建入口。创建面板可以填写任务内容、执行周期、目标工作区、模型与思考深度；保存后系统会按计划自动运行。',
+    tasksManageTitle: '查看、运行和管理计划',
+    tasksManageBody:
+      '任务会列在这里。选择一项时会打开详情与运行历史，也可以暂停、恢复、编辑、立即运行、终止本次运行或删除任务。',
+    tasksBackgroundTitle: '后台任务和定时计划分开查看',
+    tasksBackgroundBody:
+      '这里显示当前由聊天、工作区或系统启动的后台任务。你可以刷新状态或终止异常任务；它们不会被误当成可重复执行的定时计划。',
+    settingsPageTitle: '设置：所有能力配置都在同一板块',
+    settingsPageBody:
+      '顶部标签按系统、权限、模型、记忆、Skills、插件等领域拆分。接下来只在设置页内部切换这些标签，不再把模型或插件当成独立页面。',
+    settingsFinishTitle: '设置板块已经介绍完了',
+    settingsFinishBody:
+      '模型、权限以及你选择的记忆与 Skills 都在设置中管理，插件市场位于这个板块最后。以后需要调整能力时，直接从侧边栏进入设置即可。',
     sidebarSessionNewFolderTitle: '文件夹会新建一个会话组',
     sidebarSessionNewFolderBody:
       '点击会话标题右侧的文件夹按钮会立即创建一个新的会话组。一个组可以围绕同一件事放入日常任务、项目开发和网页办公等多个工作区。',
@@ -3346,8 +3375,7 @@ export const zhCNMessages = {
       '点击确认后，这个演示组会从侧边栏消失。等归档真正完成，引导会自动继续。',
     sidebarFolderArchiveConfirmHint: '点击“归档”并等待完成',
     sidebarArchiveAccountTitle: '归档内容从左下角管理',
-    sidebarArchiveAccountBody:
-      '会话归档后不会丢失。点击左下角账户入口，里面有统一的“归档”管理页。',
+    sidebarArchiveAccountBody: '会话归档后不会丢失。点击左下角账户入口，里面有统一的“归档”管理页。',
     sidebarArchiveAccountHint: '点击左下角账户入口',
     sidebarArchiveEntryTitle: '进入归档管理页',
     sidebarArchiveEntryBody:

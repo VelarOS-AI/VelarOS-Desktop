@@ -26,6 +26,13 @@ export const OnboardingSidebarDemoFolderArchivedEventName =
   'velaros:onboarding-sidebar-demo-folder-archived'
 export const OnboardingSidebarDemoFolderRestoredEventName =
   'velaros:onboarding-sidebar-demo-folder-restored'
+export const OnboardingSidebarPageSelectedEventName = 'velaros:onboarding-sidebar-page-selected'
+
+export type OnboardingSidebarPage = 'chat' | 'workbench' | 'tasks' | 'settings'
+
+interface SidebarPageSelectedDetail {
+  page: OnboardingSidebarPage
+}
 
 interface WorkspaceDemoSelectedDetail {
   space: WorkspaceSpaceKind
@@ -88,6 +95,16 @@ export function dispatchOnboardingSidebarDemoFolderRestored(folderId: string): v
   if (folderId.trim() !== sidebarDemoFolderId) return
   window.dispatchEvent(
     new CustomEvent(OnboardingSidebarDemoFolderRestoredEventName, { detail: { folderId } })
+  )
+}
+
+export function dispatchOnboardingSidebarPageSelected(page: string): void {
+  if (page !== 'chat' && page !== 'workbench' && page !== 'tasks' && page !== 'settings') return
+
+  window.dispatchEvent(
+    new CustomEvent<SidebarPageSelectedDetail>(OnboardingSidebarPageSelectedEventName, {
+      detail: { page },
+    })
   )
 }
 

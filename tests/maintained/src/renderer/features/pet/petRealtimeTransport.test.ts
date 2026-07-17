@@ -1,0 +1,215 @@
+import assert from 'node:assert/strict'
+import { afterEach, describe, test } from 'node:test'
+
+import type { RealtimeAudioClientSecret } from '@velaros/core/types'
+
+import {
+  connectOpenAIRealtime,
+  type PetRealtimeTransportCallbacks,
+} from '../../../../../../src/renderer/src/features/pet/petRealtimeTransport'
+
+class FakeMediaStreamTrack {
+  public stopped = false
+
+  public stop(): void {
+    this.stopped = true
+  }
+}
+
+class FakeDataChannel extends EventTarget {
+  public readyState: RTCDataChannelState = 'connecting'
+  public readonly sent: string[] = []
+
+  public close(): void {
+    if (this.readyState === 'closed') return
+    this.readyState = 'closed'
+    this.dispatchEvent(new Event('close'))
+  }
+
+  public open(): void {
+    this.readyState = 'open'
+    this.dispatchEvent(new Event('open'))
+  }
+
+  public send(value: string): void {
+    if (this.readyState !== 'open') throw new Error('channel is not open')
+    this.sent.push(value)
+  }
+}
+
+class FakePeerConnection extends EventTarget {
+  public static latest: FakePeerConnection | undefined
+
+  public readonly channel = new FakeDataChannel()
+  public connectionState: RTCPeerConnectionState = 'new'
+  public closed = false
+
+  constructor() {
+    super()
+    FakePeerConnection.latest = this
+  }
+
+  public addTrack(): void {}
+
+  public close(): void {
+    this.closed = true
+    this.connectionState = 'closed'
+  }
+
+  public createDataChannel(): RTCDataChannel {
+    return this.channel as unknown as RTCDataChannel
+  }
+
+  public async createOffer(): Promise<RTCSessionDescriptionInit> {
+    return { type: 'offer', sdp: 'test-offer' }
+  }
+
+  public async setLocalDescription(): Promise<void> {}
+
+  public async setRemoteDescription(): Promise<void> {}
+}
+
+class FakeAudio {
+  public autoplay = false
+  public srcObject: MediaProvider | null = null
+
+  public pause(): void {}
+
+  public play(): Promise<void> {
+    return Promise.resolve()
+  }
+}
+
+const secret: RealtimeAudioClientSecret = {
+  provider: 'openai',
+  transport: 'openai-webrtc',
+  value: 'ek_test',
+  expiresAt: 123,
+  realtimeEndpoint: 'https://api.openai.com/v1/realtime/calls',
+  model: 'gpt-realtime-2.1',
+  voice: 'marin',
+  reasoningEffort: 'low',
+}
+
+const callbacks: PetRealtimeTransportCallbacks = {
+  onListening: () => undefined,
+  onSpeechStarted: () => undefined,
+  onSpeaking: () => undefined,
+  onTranscriptDelta: () => undefined,
+  onTranscriptDone: () => undefined,
+  onFunctionCalls: () => undefined,
+  onError: () => undefined,
+}
+
+const originalPeerConnection = globalThis.RTCPeerConnection
+const originalAudio = globalThis.Audio
+const originalFetch = globalThis.fetch
+
+function createMicrophone(): {
+  readonly stream: MediaStream
+  readonly track: FakeMediaStreamTrack
+} {
+  const track = new FakeMediaStreamTrack()
+  return {
+    stream: {
+      getAudioTracks: () => [track],
+      getTracks: () => [track],
+    } as unknown as MediaStream,
+    track,
+  }
+}
+
+function installBrowserFakes(): void {
+  Object.defineProperty(globalThis, 'RTCPeerConnection', {
+    configurable: true,
+    value: FakePeerConnection,
+  })
+  Object.defineProperty(globalThis, 'Audio', { configurable: true, value: FakeAudio })
+  globalThis.fetch = (async () => new Response('v=0\r\no=test-answer')) as typeof fetch
+}
+
+afterEach(() => {
+  Object.defineProperty(globalThis, 'RTCPeerConnection', {
+    configurable: true,
+    value: originalPeerConnection,
+  })
+  Object.defineProperty(globalThis, 'Audio', { configurable: true, value: originalAudio })
+  globalThis.fetch = originalFetch
+  FakePeerConnection.latest = undefined
+})
+
+void describe('pet realtime WebRTC transport', () => {
+  void test('does not report a connected session until the event data channel is open', async () => {
+    installBrowserFakes()
+    const { stream } = createMicrophone()
+    let listeningCount = 0
+    let settled = false
+
+    const pending = connectOpenAIRealtime(secret, stream, 'hello', {
+      ...callbacks,
+      onListening: () => {
+        listeningCount += 1
+      },
+    }).finally(() => {
+      settled = true
+    })
+
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    assert.equal(settled, false)
+    assert.equal(listeningCount, 0)
+
+    const peer = FakePeerConnection.latest
+    assert.ok(peer)
+    peer.channel.open()
+    const session = await pending
+
+    assert.equal(listeningCount, 1)
+    assert.equal(peer.channel.sent.length, 2)
+    session.dispose()
+  })
+
+  void test('aborts and cleans up a half-open WebRTC session', async () => {
+    installBrowserFakes()
+    const { stream, track } = createMicrophone()
+    const controller = new AbortController()
+    const pending = connectOpenAIRealtime(secret, stream, 'hello', callbacks, controller.signal)
+
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    controller.abort(new DOMException('voice startup timed out', 'TimeoutError'))
+
+    await assert.rejects(pending, /voice startup timed out/u)
+    assert.equal(track.stopped, true)
+    assert.equal(FakePeerConnection.latest?.closed, true)
+  })
+
+  void test('uses Velar-owned signaling without contacting the upstream from renderer', async () => {
+    installBrowserFakes()
+    const { stream } = createMicrophone()
+    let upstreamFetchCount = 0
+    let relayedOffer = ''
+    globalThis.fetch = (async () => {
+      upstreamFetchCount += 1
+      return new Response('unexpected')
+    }) as typeof fetch
+
+    const pending = connectOpenAIRealtime(
+      { ...secret, provider: 'velar', transport: 'velar-openai-webrtc' },
+      stream,
+      'hello',
+      callbacks,
+      undefined,
+      async (offerSdp) => {
+        relayedOffer = offerSdp
+        return 'v=0\r\no=velar-answer'
+      }
+    )
+
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    FakePeerConnection.latest?.channel.open()
+    const session = await pending
+
+    assert.equal(relayedOffer, 'test-offer')
+    assert.equal(upstreamFetchCount, 0)
+    session.dispose()
+  })
+})

@@ -335,6 +335,8 @@ export const rendererIpc = {
       invokeIpc(IpcChannel.RealtimeAudio_UpdateSettings, request),
     createRealtimeAudioClientSecret: (request?) =>
       invokeIpc(IpcChannel.RealtimeAudio_CreateClientSecret, request),
+    createRealtimeAudioWebRtcCall: (request) =>
+      invokeIpc(IpcChannel.RealtimeAudio_CreateWebRtcCall, request),
     getToolOverview: () => invokeIpc(IpcChannel.Tool_GetOverview),
     listAppResourcePlugins: () => invokeIpc(IpcChannel.System_ListAppResourcePlugins),
     installAppResourcePlugin: (request) =>

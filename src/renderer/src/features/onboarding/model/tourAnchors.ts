@@ -13,6 +13,10 @@ export const TourAnchorSelectors = {
   'sidebar-nav-workbench': '[data-tour-id="sidebar-nav-workbench"]',
   'sidebar-nav-tasks': '[data-tour-id="sidebar-nav-tasks"]',
   'sidebar-nav-settings': '[data-tour-id="sidebar-nav-settings"]',
+  /** 工作台项目管理页。 */
+  'workbench-project-manager': '[data-tour-id="workbench-project-manager"]',
+  'workbench-project-actions': '[data-tour-id="workbench-project-actions"]',
+  'workbench-project-list': '[data-tour-id="workbench-project-list"]',
   /** 侧边栏下半区：会话工具、工作区成员列表与文件夹新增菜单。 */
   'sidebar-session-search': '[data-tour-id="sidebar-session-search"]',
   'sidebar-session-new-folder': '[data-tour-id="sidebar-session-new-folder"]',
@@ -34,11 +38,15 @@ export const TourAnchorSelectors = {
   'settings-tab-model': '[data-tour-id="settings-tab-model"]',
   'settings-tab-memory': '[data-tour-id="settings-tab-memory"]',
   'settings-tab-skills': '[data-tour-id="settings-tab-skills"]',
+  'settings-navigation': '[data-tour-id="settings-navigation"]',
   /** 插件市场里的单个插件卡片。 */
   'plugin-marketplace-options': '[data-tour-id="plugin-marketplace-options"]',
   'plugin-card-airjelly-injector': '[data-tour-id="plugin-card-airjelly-injector"]',
   /** 用户主动选择后才进入的进阶功能实际页面。 */
   'scheduled-task-options': '[data-tour-id="scheduled-task-options"]',
+  'scheduled-task-create': '[data-tour-id="scheduled-task-create"]',
+  'scheduled-task-list': '[data-tour-id="scheduled-task-list"]',
+  'background-task-list': '[data-tour-id="background-task-list"]',
   'memory-settings-options': '[data-tour-id="memory-settings-options"]',
   'skill-settings-options': '[data-tour-id="skill-settings-options"]',
   'skill-market-tab': '[data-tour-id="skill-market-tab"]',
@@ -142,4 +150,31 @@ export function findTourAnchorElement(id: TourAnchorId): Nullable<HTMLElement> {
 
   const elements = Array.from(document.querySelectorAll<HTMLElement>(TourAnchorSelectors[id]))
   return elements.find(hasRenderedBox) ?? elements[0] ?? null
+}
+
+/**
+ * 滚轮桥接不能沿用普通锚点的“第一个可见元素”策略。同一聊天会在全屏、分栏切换时
+ * 短暂保留多个输出区；真正承载当前消息的通常是最后挂载且确实产生溢出的那个。
+ */
+export function selectTourScrollTargetElement(
+  elements: readonly HTMLElement[]
+): Nullable<HTMLElement> {
+  const rendered = elements.filter(hasRenderedBox)
+  const candidates = rendered.isEmpty ? elements : rendered
+
+  for (let index = candidates.length - 1; index >= 0; index -= 1) {
+    const candidate = candidates[index]
+    if (
+      candidate.scrollHeight > candidate.clientHeight + 1 ||
+      candidate.scrollWidth > candidate.clientWidth + 1
+    )
+      return candidate
+  }
+
+  return candidates.at(-1) ?? null
+}
+
+export function findTourScrollTargetElement(id: TourAnchorId): Nullable<HTMLElement> {
+  const elements = Array.from(document.querySelectorAll<HTMLElement>(TourAnchorSelectors[id]))
+  return selectTourScrollTargetElement(elements)
 }

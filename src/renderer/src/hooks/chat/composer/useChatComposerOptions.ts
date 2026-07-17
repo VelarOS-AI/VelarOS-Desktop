@@ -13,9 +13,9 @@ import type { ChatInputExecutionControl } from '@components/chat/composer/ChatIn
 import type { ChatInputSkillOption } from '@components/chat/composer/chatInputTypes'
 import {
   buildAvailableProviderModelOptions,
+  getVelarManagedTierSelectionValue,
   parseVelarManagedTierOptionValue,
   resolveEffectiveProviderModelSelection,
-  toVelarManagedTierOptionValue,
 } from '@utils/model/modelOptions.utils'
 import { useI18n } from '@/i18n'
 import { useCloudAccount, useCloudManagedModelConfig } from '@/runtime/account/CloudAccountContext'
@@ -114,7 +114,7 @@ export function useChatComposerOptions({
   const execution: ChatInputExecutionControl = {}
   const visibleModel =
     effectiveSelection.provider === 'velar' && managedModel
-      ? toVelarManagedTierOptionValue(managedModel.routePolicy.selectedTier)
+      ? getVelarManagedTierSelectionValue(managedModel)
       : effectiveSelection.model
   const handleModelSelectionChange = useCallback(
     (provider: ChatProviderId, model: string): void => {

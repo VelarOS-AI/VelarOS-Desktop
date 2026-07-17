@@ -3242,7 +3242,7 @@ export const enUSMessages = {
     welcomeTitle: 'Hi, welcome to VelarOS',
     welcomeTitleNamed: 'Hi, {name}',
     welcomeBody:
-      'First, we will tune a few basics to your preferences, then walk through the workspace, conversation management, and core capabilities that fit you best.\nVelarOS is your personal AI operating system, and Desktop is the first product built on VelarOS Kernel.',
+      'Welcome to VelarOS. It is great to meet you.\nNext, we will tune a few basics to your preferences, then walk through the workspace, conversation management, and core capabilities that fit you best.',
     welcomeCta: 'Start tour',
     themeChoiceTitle: 'Choose a theme color',
     themeChoiceBody:
@@ -3481,7 +3481,36 @@ export const enUSMessages = {
       'The project, editor, tool windows, and AI now point at the same directory. Finish here, then return to the main VelarOS window to learn conversation groups in the sidebar and the equivalent workspace Dock at the top.',
     sidebarPagesTitle: 'Sidebar: page navigation',
     sidebarPagesBody:
-      'Besides Chat, the sidebar opens Workbench, Tasks, and Settings. Advanced topics such as scheduling, memory, and Skills only appear next if you selected them earlier.',
+      'These are more than shortcuts. Select Workbench, Tasks, or Settings and the tour follows you into that section. Each section returns here when finished. You can also continue directly to conversation organization.',
+    sidebarPagesCta: 'Continue to conversations',
+    returnToPageNavigation: 'Back to page navigation',
+    workbenchPageTitle: 'Workbench: manage your code projects',
+    workbenchPageBody:
+      'The Workbench home keeps your bound local projects in one place. It is the project entrance to the full IDE and stays distinct from Project workspaces inside Chat.',
+    workbenchProjectActionsTitle: 'Add a local project here',
+    workbenchProjectActionsBody:
+      'The upper-right action selects a project folder. Workbench remembers the directory without moving, copying, or rewriting its files.',
+    workbenchProjectListTitle: 'Open the full Workbench from a project card',
+    workbenchProjectListBody:
+      'Projects appear here. A project card opens a standalone Workbench with the file tree, editor, terminal, Run, Git, CodeGraph, and project AI. Removing a card only removes the entry; it does not delete files from disk.',
+    tasksPageTitle: 'Tasks: one place for automated work',
+    tasksPageBody:
+      'Tasks separates scheduled plans from work currently running in the background. The upper area manages recurring work; the lower area shows and controls active background tasks.',
+    tasksCreateTitle: 'Create a scheduled task',
+    tasksCreateBody:
+      'The “+” in the upper right is the creation entry. Its panel defines the instruction, schedule, target workspace, model, and reasoning depth, then VelarOS runs it automatically on time.',
+    tasksManageTitle: 'Inspect, run, and manage schedules',
+    tasksManageBody:
+      'Scheduled tasks appear here. Select one for details and run history, or pause, resume, edit, run now, stop the current run, or delete it.',
+    tasksBackgroundTitle: 'Background work stays separate from schedules',
+    tasksBackgroundBody:
+      'This area shows background work started by Chat, a workspace, or the system. Refresh its state or terminate a stuck task without confusing it with a reusable schedule.',
+    settingsPageTitle: 'Settings: every capability configuration in one section',
+    settingsPageBody:
+      'The tabs divide System, Permissions, Models, Memory, Skills, Plugins, and related areas. The tour now stays inside Settings while explaining them instead of treating models or plugins as separate pages.',
+    settingsFinishTitle: 'You now know the Settings section',
+    settingsFinishBody:
+      'Models, permissions, and your selected Memory and Skills options all live in Settings, with the plugin marketplace last in this section. Return here from the sidebar whenever you need to adjust a capability.',
     sidebarSessionNewFolderTitle: 'The folder button creates a conversation group',
     sidebarSessionNewFolderBody:
       'Select the folder button beside the Conversations heading to create a conversation group immediately. One group can hold Daily tasks, Project coding, and Web workspaces for the same piece of work.',

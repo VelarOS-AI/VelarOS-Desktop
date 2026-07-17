@@ -37,6 +37,7 @@ import {
 import { useMemoizedFn, useTimerScope } from '@hooks/generic'
 import { requestInsertChatDraft } from '@utils/chat/chatDraftInsertion.utils'
 import { requestActivateChatPromptFeature } from '@utils/chat/chatPromptFeatureActivation.utils'
+import { AutoScrollSuspendEventName } from '@utils/dom/scrollBehavior.utils'
 import {
   dispatchOnboardingBrowserPageChoiceSelected,
   dispatchOnboardingCloseComposerMenus,
@@ -57,8 +58,13 @@ import {
   unionSpotlightRects,
 } from '../model/bubbleGeometry'
 import { acquireStageBackdrop } from '../model/stageBackdropLock'
-import { findTourAnchorElement } from '../model/tourAnchors'
-import { selectTourBranch, selectTourOptionalFeatures, tourStore } from '../model/tourController'
+import { findTourAnchorElement, findTourScrollTargetElement } from '../model/tourAnchors'
+import {
+  goToTourStep,
+  selectTourBranch,
+  selectTourOptionalFeatures,
+  tourStore,
+} from '../model/tourController'
 import {
   resolveTourTopicChoices,
   resolveTourTopicPromptEnhancement,
@@ -254,6 +260,10 @@ export function TourOverlay({
     if (step.closeComposerMenusOnAdvance) dispatchOnboardingCloseComposerMenus()
     if (step.closeWorkspaceMenusOnAdvance) dispatchOnboardingCloseWorkspaceDockMenus()
     if (step.closeBrowserElementPickerOnAdvance) dispatchOnboardingStopBrowserElementPicker()
+    if (step.advanceTargetStepId) {
+      goToTourStep(step.advanceTargetStepId)
+      return
+    }
     onAdvance()
   })
 
@@ -389,13 +399,23 @@ export function TourOverlay({
     if (!scrollTargetAnchorId) return
 
     const handleWheel = (event: WheelEvent): void => {
-      const scrollTarget = findTourAnchorElement(scrollTargetAnchorId)
+      const scrollTarget = findTourScrollTargetElement(scrollTargetAnchorId)
       if (!scrollTarget) return
+
+      const left = normalizeWheelDelta(event.deltaX, event.deltaMode, scrollTarget.clientWidth)
+      const top = normalizeWheelDelta(event.deltaY, event.deltaMode, scrollTarget.clientHeight)
+      if (left === 0 && top === 0) return
+
+      // 鼠标可能停在说明气泡或 scrim 上，真实消息列表收不到原始 wheel。先显式解除
+      // 流式回答的贴底跟随，否则本次 scrollBy 会被下一次内容增长立刻拉回底部。
+      if (top < 0) {
+        scrollTarget.dispatchEvent(new Event(AutoScrollSuspendEventName, { bubbles: true }))
+      }
 
       event.preventDefault()
       scrollTarget.scrollBy({
-        left: normalizeWheelDelta(event.deltaX, event.deltaMode, scrollTarget.clientWidth),
-        top: normalizeWheelDelta(event.deltaY, event.deltaMode, scrollTarget.clientHeight),
+        left,
+        top,
         behavior: 'auto',
       })
     }
@@ -478,7 +498,8 @@ export function TourOverlay({
 
   const ctaLabel = t(step.ctaKey ?? (stepNumber >= totalSteps ? 'tour.finishCta' : 'tour.next'))
   const topicChoices = resolveTourTopicChoices(step, tourStore.getState().branchSelections)
-  const canAdvanceWithButton = step.advance.kind === 'next' || centerFallbackActive
+  const canAdvanceWithButton =
+    step.advance.kind === 'next' || !!step.showAdvanceButton || centerFallbackActive
   const useContinuousProgress = totalSteps > SegmentedProgressLimit
   const progressPercent = Math.min(100, Math.max(0, (stepNumber / totalSteps) * 100))
 

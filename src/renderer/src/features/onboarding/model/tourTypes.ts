@@ -87,6 +87,10 @@ export interface TourStepDefinition {
   hintKey?: MessageKey
   /** 「下一步」按钮的自定义文案（欢迎步「开始引导」、收尾步「完成」）。 */
   ctaKey?: MessageKey
+  /** 非 next 步骤也显示继续按钮；用于既可点击真实页面、也可结束该选择阶段的导航枢纽。 */
+  showAdvanceButton?: boolean
+  /** 点击继续或完成真实交互后跳到稳定步骤；用于页面教学结束后返回导航枢纽。 */
+  advanceTargetStepId?: string
   /**
    * 「上一步」应返回的稳定步骤。临时菜单等锚点步骤关闭后无法直接恢复，
    * 这类场景显式指向“重新打开”步骤，避免返回后因锚点缺失立即又跳回。

@@ -23,6 +23,8 @@ import type {
   ModelPricingCatalog,
   RealtimeAudioClientSecret,
   RealtimeAudioClientSecretRequest,
+  RealtimeAudioWebRtcCallRequest,
+  RealtimeAudioWebRtcCallResponse,
 } from '@velaros/core/types'
 import { TimerScope } from '@velaros/core/utils/TimerScope'
 
@@ -531,6 +533,16 @@ export class CloudAccountService {
     request: RealtimeAudioClientSecretRequest
   ): Promise<RealtimeAudioClientSecret> {
     return this.#authorizedJson<RealtimeAudioClientSecret>('/v1/model/realtime/client_secrets', {
+      method: 'POST',
+      body: request,
+    })
+  }
+
+  /** Velar 实时语音 SDP 信令由主进程携带登录态交给 Cloud，上游地址不暴露给 renderer。 */
+  public async createRealtimeAudioWebRtcCall(
+    request: RealtimeAudioWebRtcCallRequest
+  ): Promise<RealtimeAudioWebRtcCallResponse> {
+    return this.#authorizedJson<RealtimeAudioWebRtcCallResponse>('/v1/model/realtime/calls', {
       method: 'POST',
       body: request,
     })

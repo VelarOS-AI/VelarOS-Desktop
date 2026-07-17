@@ -825,7 +825,8 @@
 
 .footer {
   @apply flex items-center;
-  gap: var(--ui-space-3);
+  flex-wrap: nowrap;
+  gap: var(--ui-space-2);
   margin-top: var(--ui-space-2);
 }
 
@@ -843,12 +844,14 @@
 
 .ctaButton {
   @apply relative cursor-pointer overflow-hidden border-none;
-  padding: 0.55rem 1.5rem;
+  flex: 0 0 auto;
+  padding: 0.55rem 1rem;
   border-radius: var(--ui-radius-round);
   background: rgb(var(--tour-control-accent-rgb));
   color: white;
   font-size: var(--ui-font-body-sm);
   font-weight: 600;
+  white-space: nowrap;
   box-shadow:
     0 0.25rem 1.75rem rgb(0 0 0 / 20%),
     0 0 2.5rem rgba(var(--tour-control-accent-rgb), 0.25);
@@ -895,10 +898,12 @@
 
 .ghostButton {
   @apply cursor-pointer border-none bg-transparent;
-  padding: 0.5rem 0.9rem;
+  flex: 0 0 auto;
+  padding: 0.5rem;
   border-radius: var(--ui-radius-round);
   color: var(--tour-ink-faint);
   font-size: var(--ui-font-body-sm);
+  white-space: nowrap;
   transition:
     color var(--ui-transition-fast),
     background var(--ui-transition-fast);

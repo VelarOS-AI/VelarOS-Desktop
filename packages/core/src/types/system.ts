@@ -371,7 +371,10 @@ export type SystemOpenAIRealtimeAudioVoice =
 export type SystemRealtimeAudioReasoningEffort = 'low' | 'medium' | 'high'
 export type SystemRealtimeAudioProviderId = 'velar' | 'openai' | 'google'
 export type SystemDirectRealtimeAudioProviderId = Exclude<SystemRealtimeAudioProviderId, 'velar'>
-export type SystemRealtimeAudioTransport = 'openai-webrtc' | 'gemini-live-websocket'
+export type SystemRealtimeAudioTransport =
+  | 'openai-webrtc'
+  | 'velar-openai-webrtc'
+  | 'gemini-live-websocket'
 
 export interface SystemRealtimeAudioProviderConfig {
   baseURL: string
@@ -424,6 +427,16 @@ export interface RealtimeAudioClientSecret {
   model: string
   voice: string
   reasoningEffort: SystemRealtimeAudioReasoningEffort
+}
+
+/** Velar 托管 WebRTC 信令请求；账号令牌由主进程附加，renderer 只提交 SDP。 */
+export interface RealtimeAudioWebRtcCallRequest {
+  sdp: string
+  safetyIdentifier?: string
+}
+
+export interface RealtimeAudioWebRtcCallResponse {
+  sdp: string
 }
 
 /** Settings IPC 使用的只读记忆树诊断快照。 */

@@ -6,6 +6,7 @@ import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 
 import { unionSpotlightRects } from '../../../../../../src/renderer/src/features/onboarding/model/bubbleGeometry'
 import { resolveHookEventAfterSequence } from '../../../../../../src/renderer/src/features/onboarding/model/hookEventCursor'
+import { selectTourScrollTargetElement } from '../../../../../../src/renderer/src/features/onboarding/model/tourAnchors'
 import type { OnboardingOptionalFeature } from '../../../../../../src/renderer/src/features/onboarding/model/onboardingOptionalFeatures'
 import {
   clearTourStartRequest,
@@ -54,10 +55,12 @@ import {
   dispatchOnboardingSidebarDemoFolderArchived,
   dispatchOnboardingSidebarDemoFolderCreated,
   dispatchOnboardingSidebarDemoFolderRestored,
+  dispatchOnboardingSidebarPageSelected,
   dispatchOnboardingWorkspaceDemoSelected,
   OnboardingBrowserStartPageSubmittedEventName,
   OnboardingSidebarDemoFolderArchivedEventName,
   OnboardingSidebarDemoFolderRestoredEventName,
+  OnboardingSidebarPageSelectedEventName,
   OnboardingWorkspaceDemoSelectedEventName,
   readOnboardingBrowserPageChoice,
   readOnboardingProjectSelection,
@@ -177,6 +180,86 @@ void describe('onboarding runtime', () => {
         { top: 12, left: 980, width: 32, height: 32 },
       ]),
       { top: 12, left: 900, width: 112, height: 32 }
+    )
+  })
+
+  void test('routes tour wheel scrolling to the latest rendered overflowing chat output', () => {
+    const createElement = ({
+      rendered,
+      scrollHeight,
+      clientHeight,
+    }: {
+      rendered: boolean
+      scrollHeight: number
+      clientHeight: number
+    }): HTMLElement =>
+      ({
+        clientHeight,
+        clientWidth: 320,
+        scrollHeight,
+        scrollWidth: 320,
+        getBoundingClientRect: () => ({
+          width: rendered ? 320 : 0,
+          height: rendered ? clientHeight : 0,
+        }),
+        querySelectorAll: () => [],
+      }) as unknown as HTMLElement
+
+    const staleOutput = createElement({ rendered: true, scrollHeight: 800, clientHeight: 400 })
+    const currentOutput = createElement({ rendered: true, scrollHeight: 1200, clientHeight: 500 })
+
+    assert.equal(selectTourScrollTargetElement([staleOutput, currentOutput]), currentOutput)
+  })
+
+  void test('keeps guided interaction chrome usable while the tour is active', () => {
+    const overlaySource = readFileSync(
+      new URL(
+        '../../../../../../src/renderer/src/features/onboarding/components/TourOverlay.tsx',
+        import.meta.url
+      ),
+      'utf8'
+    )
+    const overlayStyles = readFileSync(
+      new URL(
+        '../../../../../../src/renderer/src/styles/features/onboarding/TourOverlay.module.css',
+        import.meta.url
+      ),
+      'utf8'
+    )
+    const searchDialogSource = readFileSync(
+      new URL(
+        '../../../../../../src/renderer/src/components/shell/sidebar/SidebarSessionSearchDialog.tsx',
+        import.meta.url
+      ),
+      'utf8'
+    )
+    const workbenchHostSource = readFileSync(
+      new URL(
+        '../../../../../../src/renderer/src/features/onboarding/components/WorkbenchTourContinuationHost.tsx',
+        import.meta.url
+      ),
+      'utf8'
+    )
+
+    assert.match(overlaySource, /findTourScrollTargetElement/)
+    assert.match(overlaySource, /AutoScrollSuspendEventName/)
+    assert.equal(
+      [...overlayStyles.matchAll(/\.ctaButton \{[\s\S]*?\}/g)].some((match) =>
+        match[0].includes('white-space: nowrap')
+      ),
+      true
+    )
+    assert.equal(
+      [...overlayStyles.matchAll(/\.ghostButton \{[\s\S]*?\}/g)].some((match) =>
+        match[0].includes('white-space: nowrap')
+      ),
+      true
+    )
+    assert.match(searchDialogSource, /onOpenAutoFocus/)
+    assert.match(searchDialogSource, /searchInputRef\.current\?\.focus/)
+    assert.ok(
+      workbenchHostSource.indexOf("requestMainTourContinuation('sidebar-pages')") <
+        workbenchHostSource.indexOf('window.close()')
     )
   })
 
@@ -381,6 +464,10 @@ void describe('onboarding runtime', () => {
 
       const normalizedOptionalFeatures = new Set(tourStore.getState().optionalFeatures ?? [])
       for (const feature of optionalFeatures) {
+        if (feature === 'scheduled-tasks') {
+          assert.equal(selectedIds.has('tasks-page-overview'), true)
+          continue
+        }
         const shouldIncludeFeature =
           normalizedOptionalFeatures.has(feature) &&
           (!['office', 'widget', 'html-artifact'].includes(feature) ||
@@ -401,6 +488,7 @@ void describe('onboarding runtime', () => {
           )
         }
         for (const targetId of [
+          step.advanceTargetStepId,
           step.retreatTargetStepId,
           step.skipTargetStepId,
           step.followupTargetStepId,
@@ -772,6 +860,22 @@ void describe('onboarding runtime', () => {
       'system-model-menu-open',
       'system-send',
       'sidebar-pages',
+      'workbench-page-overview',
+      'workbench-project-actions',
+      'workbench-project-list',
+      'tasks-page-overview',
+      'tasks-create',
+      'tasks-manage',
+      'tasks-background',
+      'settings-page-overview',
+      'model-deep',
+      'permission-mode',
+      'optional-memory',
+      'optional-skills',
+      'optional-velaros-control-market-open',
+      'plugin-marketplace-official',
+      'plugin-marketplace-regular',
+      'settings-section-finish',
       'sidebar-session-new-folder',
       'sidebar-workspaces',
       'workspace-folder-add',
@@ -784,15 +888,125 @@ void describe('onboarding runtime', () => {
       'archive-demo-restore',
       'sidebar-session-search',
       'workspace-spaces',
-      'optional-scheduled-tasks',
+    ])
+  })
+
+  void test('keeps models, permissions, memory, Skills and plugins inside Settings', () => {
+    const featureStageIds = [
+      'settings-page-overview',
+      'model-deep',
+      'permission-mode',
       'optional-memory',
       'optional-skills',
       'optional-velaros-control-market-open',
+      'optional-velaros-control',
       'plugin-marketplace-official',
       'plugin-marketplace-regular',
-      'model-deep',
-      'permission-mode',
+      'settings-section-finish',
+    ]
+    const featureIndexes = featureStageIds.map((stepId) =>
+      NewUserTour.steps.findIndex((step) => step.id === stepId)
+    )
+    const pluginIndexes = [
+      NewUserTour.steps.findIndex((step) => step.id === 'plugin-marketplace-official'),
+      NewUserTour.steps.findIndex((step) => step.id === 'plugin-marketplace-regular'),
+    ]
+    const earlierFeatureIndexes = featureIndexes.slice(0, -3).filter((index) => index >= 0)
+
+    assert.equal(
+      pluginIndexes.every((pluginIndex) =>
+        earlierFeatureIndexes.every((featureIndex) => featureIndex < pluginIndex)
+      ),
+      true
+    )
+    assert.equal(
+      pluginIndexes.every(
+        (pluginIndex) =>
+          pluginIndex < NewUserTour.steps.findIndex((step) => step.id === 'settings-section-finish')
+      ),
+      true
+    )
+    assert.equal(
+      NewUserTour.steps.some((step) => step.id === 'optional-scheduled-tasks'),
+      false
+    )
+  })
+
+  void test('follows sidebar page clicks into independent page teaching modules', () => {
+    withTestWindow(() => {
+      resetTourStore()
+      startTour(NewUserTour, NewUserTour.steps)
+      goToTourStep('sidebar-pages')
+
+      const hub = tourStore.getState().steps[tourStore.getState().stepIndex]
+      assert.deepEqual(hub?.advance, { kind: 'event', event: 'sidebar-page-selected' })
+      assert.equal(hub?.showAdvanceButton, true)
+      assert.equal(hub?.advanceTargetStepId, 'sidebar-session-new-folder')
+
+      const cleanup = NewUserTour.eventSources?.['sidebar-page-selected']?.(() => {})
+      dispatchOnboardingSidebarPageSelected('tasks')
+      cleanup?.()
+
+      assert.equal(
+        tourStore.getState().steps[tourStore.getState().stepIndex]?.id,
+        'tasks-page-overview'
+      )
+      resetTourStore()
+    })
+  })
+
+  void test('publishes sidebar page selections for the active tour hub', () => {
+    withTestWindow(() => {
+      let page: unknown = null
+      const handleSelection = (event: Event): void => {
+        page = event instanceof CustomEvent ? event.detail?.page : null
+      }
+      window.addEventListener(OnboardingSidebarPageSelectedEventName, handleSelection)
+
+      dispatchOnboardingSidebarPageSelected('settings')
+
+      window.removeEventListener(OnboardingSidebarPageSelectedEventName, handleSelection)
+      assert.equal(page, 'settings')
+    })
+  })
+
+  void test('anchors every page teaching module to its real page controls', () => {
+    const projectManagerSource = readFileSync(
+      new URL(
+        '../../../../../../src/renderer/src/features/workbench/components/project/ProjectManager.tsx',
+        import.meta.url
+      ),
+      'utf8'
+    )
+    const tasksPageSource = readFileSync(
+      new URL(
+        '../../../../../../src/renderer/src/features/tasks/TasksPagePresentation.tsx',
+        import.meta.url
+      ),
+      'utf8'
+    )
+    const settingsFrameSource = readFileSync(
+      new URL(
+        '../../../../../../src/renderer/src/components/settings/layout/SettingsTabsFrame.tsx',
+        import.meta.url
+      ),
+      'utf8'
+    )
+
+    for (const anchor of [
+      'workbench-project-manager',
+      'workbench-project-actions',
+      'workbench-project-list',
     ])
+      assert.match(projectManagerSource, new RegExp(`data-tour-id="${anchor}"`))
+    for (const anchor of [
+      'scheduled-task-options',
+      'scheduled-task-create',
+      'scheduled-task-list',
+      'background-task-list',
+    ])
+      assert.match(tasksPageSource, new RegExp(`data-tour-id="${anchor}"`))
+    assert.match(settingsFrameSource, /data-tour-id="settings-navigation"/)
   })
 
   void test('closes the create-archive-manage-restore loop before search and the Dock', () => {
@@ -806,9 +1020,7 @@ void describe('onboarding runtime', () => {
     const archiveConfirm = NewUserTour.steps.find(
       (step) => step.id === 'sidebar-folder-archive-confirm'
     )
-    const archiveAccount = NewUserTour.steps.find(
-      (step) => step.id === 'sidebar-archive-account'
-    )
+    const archiveAccount = NewUserTour.steps.find((step) => step.id === 'sidebar-archive-account')
     const archiveEntry = NewUserTour.steps.find((step) => step.id === 'sidebar-archive-entry')
     const archiveSession = NewUserTour.steps.find((step) => step.id === 'archive-demo-session')
     const archiveRestore = NewUserTour.steps.find((step) => step.id === 'archive-demo-restore')
@@ -952,7 +1164,7 @@ void describe('onboarding runtime', () => {
   })
 
   void test('ships only the latest onboarding content version', () => {
-    assert.equal(NewUserTour.version, 34)
+    assert.equal(NewUserTour.version, 37)
   })
 
   void test('greets the signed-in user before explaining the tour', () => {
@@ -960,7 +1172,10 @@ void describe('onboarding runtime', () => {
       key === 'tour.welcomeTitleNamed' ? `你好，${params?.name ?? ''}` : '你好，欢迎来到 VelarOS'
 
     assert.equal(normalizeTourDisplayName('  Zhang   Zhenglian  '), 'Zhang Zhenglian')
-    assert.equal(resolveTourWelcomeTitle(translate, '  Zhang   Zhenglian  '), '你好，Zhang Zhenglian')
+    assert.equal(
+      resolveTourWelcomeTitle(translate, '  Zhang   Zhenglian  '),
+      '你好，Zhang Zhenglian'
+    )
     assert.equal(resolveTourWelcomeTitle(translate, '   '), '你好，欢迎来到 VelarOS')
   })
 

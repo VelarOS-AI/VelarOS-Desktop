@@ -18,5 +18,8 @@ export class RealtimeAudioIpc extends IpcEndpoint {
     this.handleResult(IpcChannel.RealtimeAudio_CreateClientSecret, (_event, request?) =>
       this.service.createClientSecret(request)
     )
+    this.handleResult(IpcChannel.RealtimeAudio_CreateWebRtcCall, (_event, request) =>
+      this.service.createWebRtcCall(request)
+    )
   }
 }

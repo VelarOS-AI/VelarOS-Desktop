@@ -92,6 +92,7 @@ import type {
   CloudWebsitePageTarget,
   CustomAgentMarketCatalog,
   CustomSubAgentDescriptor,
+  DesktopUpdateChannel,
   ExecutionAbortSubAgentWorkerRequest,
   ExecutionAbortSubAgentWorkerResult,
   ExecutionHasPendingInteractionRequest,
@@ -122,6 +123,8 @@ import type {
   RealtimeAudioClientSecretRequest,
   RealtimeAudioSettingsSnapshot,
   RealtimeAudioSettingsUpdateRequest,
+  RealtimeAudioWebRtcCallRequest,
+  RealtimeAudioWebRtcCallResponse,
   ScheduledTask,
   ScheduledTaskCreateInput,
   ScheduledTaskRun,
@@ -298,9 +301,7 @@ import type {
 export interface RendererIpcMethodTable {
   getVersion: () => Promise<string>
   getUpdateState: () => Promise<Result<DesktopUpdateState>>
-  setUpdateChannel: (
-    channel: import('@velaros/core/types').DesktopUpdateChannel
-  ) => Promise<Result<DesktopUpdateState>>
+  setUpdateChannel: (channel: DesktopUpdateChannel) => Promise<Result<DesktopUpdateState>>
   downloadUpdate: () => Promise<Result<DesktopUpdateState>>
   restartToUpdate: () => Promise<Result<void>>
   /** 硬刷新当前窗口（绕过 HTTP 缓存）：用于陈旧模块 chunk 自愈，普通 reload 命中 immutable 缓存无效。 */
@@ -611,6 +612,9 @@ export interface RendererIpcMethodTable {
   createRealtimeAudioClientSecret: (
     request?: RealtimeAudioClientSecretRequest
   ) => Promise<Result<RealtimeAudioClientSecret>>
+  createRealtimeAudioWebRtcCall: (
+    request: RealtimeAudioWebRtcCallRequest
+  ) => Promise<Result<RealtimeAudioWebRtcCallResponse>>
 
   // Scheduler（定时任务）
   listScheduledTasks: () => Promise<Result<ScheduledTask[]>>
@@ -1138,6 +1142,7 @@ export interface RendererIpcApi {
     | 'getRealtimeAudioSettings'
     | 'updateRealtimeAudioSettings'
     | 'createRealtimeAudioClientSecret'
+    | 'createRealtimeAudioWebRtcCall'
     | 'getToolOverview'
     | 'listAppResourcePlugins'
     | 'installAppResourcePlugin'

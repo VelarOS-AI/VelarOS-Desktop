@@ -222,6 +222,7 @@ export function TasksPagePresentation({ scheduled, background }: TasksPageModel)
                   </div>
                   <div className={cx('sectionActions')}>
                     <IconButton
+                      data-tour-id="scheduled-task-create"
                       size="icon-sm"
                       shape="round"
                       className={cx('scheduledCreateButton')}
@@ -235,35 +236,40 @@ export function TasksPagePresentation({ scheduled, background }: TasksPageModel)
                   </div>
                 </div>
 
-                {scheduled.loading ? (
-                  <div className={cx('loadingRow')}>
-                    <Spin spinning />
-                  </div>
-                ) : scheduled.tasks.isEmpty ? (
-                  <div className={cx('emptyState')}>{t('tasksPage.scheduledEmpty')}</div>
-                ) : (
-                  <ScheduledTaskList
-                    tasks={scheduled.tasks}
-                    selectedTaskId={selectedTaskId}
-                    onSelect={(task) =>
-                      setSelectedTaskId((current) =>
-                        resolveScheduledTaskSelection(current, task.id)
-                      )
-                    }
-                    onRunNow={(task) => {
-                      void scheduled.runNow(task.id)
-                    }}
-                    onEdit={(task) => setFormState({ mode: 'edit', task })}
-                    onToggleEnabled={handleToggleEnabled}
-                    onDelete={(task) => setDeleteTarget(task)}
-                    onTerminateRun={(task) => {
-                      void scheduled.terminateRun(task.id)
-                    }}
-                  />
-                )}
+                <div data-tour-id="scheduled-task-list">
+                  {scheduled.loading ? (
+                    <div className={cx('loadingRow')}>
+                      <Spin spinning />
+                    </div>
+                  ) : scheduled.tasks.isEmpty ? (
+                    <div className={cx('emptyState')}>{t('tasksPage.scheduledEmpty')}</div>
+                  ) : (
+                    <ScheduledTaskList
+                      tasks={scheduled.tasks}
+                      selectedTaskId={selectedTaskId}
+                      onSelect={(task) =>
+                        setSelectedTaskId((current) =>
+                          resolveScheduledTaskSelection(current, task.id)
+                        )
+                      }
+                      onRunNow={(task) => {
+                        void scheduled.runNow(task.id)
+                      }}
+                      onEdit={(task) => setFormState({ mode: 'edit', task })}
+                      onToggleEnabled={handleToggleEnabled}
+                      onDelete={(task) => setDeleteTarget(task)}
+                      onTerminateRun={(task) => {
+                        void scheduled.terminateRun(task.id)
+                      }}
+                    />
+                  )}
+                </div>
               </section>
 
-              <section className={cx('section', 'backgroundTaskSection')}>
+              <section
+                className={cx('section', 'backgroundTaskSection')}
+                data-tour-id="background-task-list"
+              >
                 <div className={cx('sectionHeader')}>
                   <div className={cx('sectionHeading')}>
                     <Title level={3}>{t('tasksPage.backgroundTitle')}</Title>

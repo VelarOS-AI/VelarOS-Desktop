@@ -512,8 +512,8 @@ export function PetWindowPage(): ReactElement {
   // 连接或麦克风失败时，语音面板收起并在猫上方给出可见反馈。
   useEffect(() => {
     if (realtimeVoice.state !== 'error') return
-    showStatus(t('tour.petRealtimeFailed'))
-  }, [realtimeVoice.state, showStatus, t])
+    showStatus(realtimeVoice.errorMessage ?? t('tour.petRealtimeFailed'))
+  }, [realtimeVoice.errorMessage, realtimeVoice.state, showStatus, t])
 
   /** 庆祝一下：挠痒两秒。 */
   const celebrate = useMemoizedFn((): void => {

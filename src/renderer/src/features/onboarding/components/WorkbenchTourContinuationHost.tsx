@@ -60,6 +60,9 @@ export function WorkbenchTourContinuationHost({
       markTourFinished(NewUserTour, status)
     }
     setRunning(false)
+    // 这个独立 Workbench 窗口由主引导临时打开；接力状态落盘后立即关闭，主窗口会
+    // 从 sidebar-pages 继续，不让用户手动清理演示窗口。
+    window.close()
   }, [])
   const advance = useCallback((): void => {
     if (stepIndex + 1 < steps.length) {

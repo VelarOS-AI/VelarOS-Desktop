@@ -99,6 +99,7 @@ import type {
   CloudWebsitePageTarget,
   CustomAgentMarketCatalog,
   CustomSubAgentDescriptor,
+  DesktopUpdateChannel,
   ExecutionAbortSubAgentWorkerRequest,
   ExecutionAbortSubAgentWorkerResult,
   ExecutionHasPendingInteractionRequest,
@@ -129,6 +130,8 @@ import type {
   RealtimeAudioClientSecretRequest,
   RealtimeAudioSettingsSnapshot,
   RealtimeAudioSettingsUpdateRequest,
+  RealtimeAudioWebRtcCallRequest,
+  RealtimeAudioWebRtcCallResponse,
   ScheduledTask,
   ScheduledTaskCreateInput,
   ScheduledTaskRun,
@@ -396,7 +399,7 @@ export type DesktopUpdatePhase =
 export interface DesktopUpdateState {
   revision: number
   phase: DesktopUpdatePhase
-  channel: import('@velaros/core/types').DesktopUpdateChannel
+  channel: DesktopUpdateChannel
   currentVersion: string
   targetVersion?: string
   percent?: number
@@ -430,7 +433,7 @@ export type IpcRequestContracts = {
   [IpcChannel.App_GetVersion]: IpcRequestContract<void, string>
   [IpcChannel.App_GetUpdateState]: IpcRequestContract<void, Result<DesktopUpdateState>>
   [IpcChannel.App_SetUpdateChannel]: IpcRequestContract<
-    import('@velaros/core/types').DesktopUpdateChannel,
+    DesktopUpdateChannel,
     Result<DesktopUpdateState>
   >
   [IpcChannel.App_DownloadUpdate]: IpcRequestContract<void, Result<DesktopUpdateState>>
@@ -709,6 +712,10 @@ export type IpcRequestContracts = {
   [IpcChannel.RealtimeAudio_CreateClientSecret]: IpcRequestContract<
     RealtimeAudioClientSecretRequest | undefined,
     Result<RealtimeAudioClientSecret>
+  >
+  [IpcChannel.RealtimeAudio_CreateWebRtcCall]: IpcRequestContract<
+    RealtimeAudioWebRtcCallRequest,
+    Result<RealtimeAudioWebRtcCallResponse>
   >
 
   [IpcChannel.Skill_List]: IpcRequestContract<

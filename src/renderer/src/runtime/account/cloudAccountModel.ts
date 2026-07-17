@@ -252,7 +252,7 @@ export const CloudAccountPreviewSnapshot: CloudAccountSnapshot = {
     endpointPath: '/v1/model',
     defaultModel: 'velar/auto',
     routePolicy: {
-      selectedTier: 'balance',
+      selectedTier: 'lite',
       tiers: [
         {
           tier: 'free',

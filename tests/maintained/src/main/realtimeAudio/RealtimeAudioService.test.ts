@@ -203,13 +203,14 @@ void describe('RealtimeAudioService', () => {
     const cloudSecret: RealtimeAudioClientSecret = {
       provider: 'openai',
       transport: 'openai-webrtc',
-      value: 'ek_velar',
+      value: 'ek_legacy_cloud_response',
       expiresAt: 123,
       realtimeEndpoint: 'https://api.openai.com/v1/realtime/calls',
       model: 'server-selected',
       voice: 'server-selected',
       reasoningEffort: 'low',
     }
+    let forwardedSdp = ''
     const { service } = createFixture({
       provider: 'velar',
       velarClient: {
@@ -217,11 +218,25 @@ void describe('RealtimeAudioService', () => {
           requestCount += 1
           return cloudSecret
         },
+        createRealtimeAudioWebRtcCall: async (request) => {
+          forwardedSdp = request.sdp
+          return { sdp: 'v=0\r\no=cloud-answer' }
+        },
       },
     })
 
-    assert.deepEqual(await service.createClientSecret(), cloudSecret)
+    assert.deepEqual(await service.createClientSecret(), {
+      ...cloudSecret,
+      provider: 'velar',
+      transport: 'velar-openai-webrtc',
+      value: 'velar-managed',
+      realtimeEndpoint: 'velar://realtime/calls',
+    })
     assert.equal(requestCount, 1)
+    assert.deepEqual(await service.createWebRtcCall({ sdp: '  v=0\r\no=desktop-offer  ' }), {
+      sdp: 'v=0\r\no=cloud-answer',
+    })
+    assert.equal(forwardedSdp, 'v=0\r\no=desktop-offer')
   })
 
   void test('refuses to mint a client secret while realtime voice is disabled', async () => {

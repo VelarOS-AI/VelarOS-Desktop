@@ -7,6 +7,8 @@ import type {
   RealtimeAudioClientSecretRequest,
   RealtimeAudioSettingsSnapshot,
   RealtimeAudioSettingsUpdateRequest,
+  RealtimeAudioWebRtcCallRequest,
+  RealtimeAudioWebRtcCallResponse,
   SystemDirectRealtimeAudioProviderId,
   SystemRealtimeAudioConfig,
   SystemRealtimeAudioProviderConfig,
@@ -19,6 +21,7 @@ import type { RealtimeAudioCredentialStore } from '../storage/speech/RealtimeAud
 const OpenAIClientSecretTtlSeconds = 600
 const GoogleTokenTtlMs = 30 * 60_000
 const GoogleNewSessionTtlMs = 60_000
+const log = Log.tag('realtime-audio')
 
 const HajimiRealtimeInstructions = [
   '你是哈基米（Hajimi），VelarOS 的实时语音桌面管家猫。',
@@ -100,6 +103,9 @@ export interface VelarRealtimeAudioClient {
   createRealtimeAudioClientSecret(
     request: RealtimeAudioClientSecretRequest
   ): Promise<RealtimeAudioClientSecret>
+  createRealtimeAudioWebRtcCall(
+    request: RealtimeAudioWebRtcCallRequest
+  ): Promise<RealtimeAudioWebRtcCallResponse>
 }
 
 export interface RealtimeAudioServiceOptions {
@@ -169,7 +175,20 @@ export class RealtimeAudioService {
 
     if (config.provider === 'velar') {
       if (!this.#velarClient) throw new AppError('NOT_CONFIGURED', 'Velar 实时语音服务暂时不可用。')
-      return this.#velarClient.createRealtimeAudioClientSecret(request)
+      log.info('开始申请 Velar 实时语音信令描述')
+      const cloudDescriptor = await this.#velarClient.createRealtimeAudioClientSecret(request)
+      const descriptor: RealtimeAudioClientSecret = {
+        ...cloudDescriptor,
+        provider: 'velar',
+        transport: 'velar-openai-webrtc',
+        value: 'velar-managed',
+        realtimeEndpoint: 'velar://realtime/calls',
+      }
+      log.info('Velar 实时语音信令描述已就绪', {
+        transport: descriptor.transport,
+        provider: descriptor.provider,
+      })
+      return descriptor
     }
 
     const profile = config.providers[config.provider]
@@ -183,6 +202,31 @@ export class RealtimeAudioService {
     return config.provider === 'openai'
       ? this.createOpenAIClientSecret(profile, apiKey, request)
       : this.createGoogleClientSecret(profile, apiKey)
+  }
+
+  /** Velar 线路的 WebRTC HTTPS/SDP 信令必须经 Cloud；直连厂商仍由 renderer 使用短期凭据。 */
+  public async createWebRtcCall(
+    request: RealtimeAudioWebRtcCallRequest
+  ): Promise<RealtimeAudioWebRtcCallResponse> {
+    const config = this.normalizeConfig(this.configService.systemConfig.realtimeAudio)
+    if (!config.enabled) throw new AppError('VALIDATION', '请先在模型设置中启用哈基米实时语音。')
+    if (config.provider !== 'velar') {
+      throw new AppError('VALIDATION', '只有 Velar 实时语音线路使用 Cloud WebRTC 信令。')
+    }
+    if (!this.#velarClient) throw new AppError('NOT_CONFIGURED', 'Velar 实时语音服务暂时不可用。')
+    const sdp = request.sdp.trim()
+    if (!sdp.startsWith('v=0') || sdp.length > 128_000) {
+      throw new AppError('VALIDATION', 'Realtime WebRTC SDP 无效。')
+    }
+    log.info('开始中继 Velar 实时语音 WebRTC offer', { sdpLength: sdp.length })
+    try {
+      const response = await this.#velarClient.createRealtimeAudioWebRtcCall({ ...request, sdp })
+      log.info('Velar 实时语音 WebRTC answer 已就绪', { sdpLength: response.sdp.length })
+      return response
+    } catch (error) {
+      log.warn('Velar 实时语音 WebRTC 信令失败', error)
+      throw error
+    }
   }
 
   private async createOpenAIClientSecret(

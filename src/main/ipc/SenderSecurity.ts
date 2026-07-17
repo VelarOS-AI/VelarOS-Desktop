@@ -61,6 +61,7 @@ const HighRiskRendererIpcChannels: ReadonlySet<IpcRequestChannel> = new Set([
   IpcChannel.Config_Set,
   IpcChannel.RealtimeAudio_UpdateSettings,
   IpcChannel.RealtimeAudio_CreateClientSecret,
+  IpcChannel.RealtimeAudio_CreateWebRtcCall,
   IpcChannel.Execution_AbortSubAgentWorker,
   IpcChannel.Execution_ProvideGuidance,
   IpcChannel.Execution_ProvideInput,
